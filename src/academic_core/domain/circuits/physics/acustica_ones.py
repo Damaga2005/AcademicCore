@@ -117,8 +117,43 @@ def calculadora_ona_mecanica_corda(entrada: dict[str, Any], traza: Trace) -> dic
     }
 
 
+def _niveles_fuente_puntual(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Fuente puntual isótropa: potencia, intensidad y nivel a una distancia; n fuentes iguales suman intensidad."""
+    r = num(entrada, "distancia_m")
+    n = _entero_positivo(entrada, "numero_fuentes") if _hay(entrada, "numero_fuentes") else 1
+    if r <= 0:
+        raise error("BAD_INPUT", "La distancia debe ser positiva")
+    if _hay(entrada, "potencia_acustica_W"):
+        P = num(entrada, "potencia_acustica_W")
+    elif _hay(entrada, "nivel_referencia_dB"):  # nivel medido de una fuente a distancia_referencia_m
+        r0 = num(entrada, "distancia_referencia_m")
+        if r0 <= 0:
+            raise error("BAD_INPUT", "La distancia de referencia debe ser positiva")
+        P = I_0_ACOUSTIC * 10.0 ** (num(entrada, "nivel_referencia_dB") / 10.0) * 4.0 * math.pi * r0 ** 2
+    else:
+        raise falta("potencia_acustica_W", "nivel_referencia_dB (con distancia_referencia_m)")
+    if P <= 0:
+        raise error("BAD_INPUT", "La potencia acústica debe ser positiva")
+    I = n * P / (4.0 * math.pi * r ** 2)
+    L = 10.0 * math.log10(I / I_0_ACOUSTIC)
+    ida_vuelta = abs(I_0_ACOUSTIC * 10.0 ** (L / 10.0) * 4.0 * math.pi * r ** 2 / n - P) <= 1e-9 * P
+    traza.add(kind="metodo", rule="acustica.fuente_puntual", label="Fuente puntual isótropa",
+              before=f"P={P:.3g} W, r={r} m, n={n}", after=f"I={I:.3g} W/m2, L={L:.1f} dB",
+              why="Conservación de la potencia sobre esferas; las intensidades de fuentes incoherentes se suman.")
+    return {
+        "valores": {"potencia_acustica_W": P, "intensidad_I_W_m2": I, "nivel_intensidad_dB": L, "distancia_m": r},
+        "unidades": {"potencia_acustica_W": "W", "intensidad_I_W_m2": "W/m2", "nivel_intensidad_dB": "dB",
+                     "distancia_m": "m"},
+        "sello": Seal(VERIFIED if ida_vuelta else DISCREPANT, "acustica.fuente_puntual", f"dB={L:.1f}"),
+        "hipotesis": (("fuente_puntual_isotropa_sin_absorcion", "cumplida"),),
+    }
+
+
 def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para velocidad del sonido en gases, intensidad sonora y escala de decibelios."""
+    # Problemas solo de niveles: sin datos del gas no hay velocidad, impedancia ni presión eficaz
+    if not _hay(entrada, "temperatura_K", "coeficiente_adiabatico_gamma", "masa_molar_kg_mol", "presion_estatica_Pa"):
+        return _niveles_fuente_puntual(entrada, traza)
     T_K = num(entrada, "temperatura_K")
     gamma = num(entrada, "coeficiente_adiabatico_gamma")
     M_gas = num(entrada, "masa_molar_kg_mol")
@@ -209,7 +244,13 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
     if sistema not in SISTEMAS_AMBOS_IGUALES + SISTEMAS_ABIERTO_CERRADO:
         raise error("BAD_INPUT", f"Sistema de cavidad acústica no reconocido: {sistema}")
     L = num(entrada, "longitud_L_m")
-    v = num(entrada, "velocidad_propagacion_m_s")
+    if entrada.get("velocidad_propagacion_m_s") is None and _hay(entrada, "velocidad_sonido_0C_m_s"):
+        T = num(entrada, "temperatura_C") + 273.15  # v(T) = v0 sqrt(T / 273,15 K)
+        if T <= 0:
+            raise error("BAD_INPUT", "La temperatura está por debajo del cero absoluto")
+        v = num(entrada, "velocidad_sonido_0C_m_s") * math.sqrt(T / 273.15)
+    else:
+        v = num(entrada, "velocidad_propagacion_m_s")
     n_armonico = _entero_positivo(entrada, "armonico_n")
 
     if L <= 0 or v <= 0 or n_armonico < 1:

@@ -12,6 +12,7 @@ import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 
+from academic_core.domain.circuits.physics.nombres_operaciones import NOMBRES
 from academic_core.domain.circuits.physics import (
     formulas_electricidad,
     formulas_examenes_metrologia,
@@ -45,6 +46,9 @@ class EntradaFormula:
 
 
 def nombre_legible(operacion: str) -> str:
+    """Nombre en castellano; el identificador en claro si la operación no estuviera en la tabla."""
+    if operacion in NOMBRES:
+        return NOMBRES[operacion]
     nombre = operacion.removeprefix("calculadora_").replace("_", " ")
     return nombre[:1].upper() + nombre[1:]
 

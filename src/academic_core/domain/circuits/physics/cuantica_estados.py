@@ -6,6 +6,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import numpy as np
+
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics import modos_inversos
@@ -227,12 +229,21 @@ def rotor_rigido_energetico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     Segundo camino: enumeración explícita de los m = −l..l (conteo) y la
     identidad de espaciado E_l − E_{l−1} = ħ²·l/I entre niveles consecutivos.
     """
-    inercia = num(entrada, "momento_inercia_kg_m2")
+    if "momento_inercia_kg_m2" in entrada or "masa1_u" not in entrada:
+        inercia = num(entrada, "momento_inercia_kg_m2")
+    else:  # molécula diatómica: I = μ·r²
+        m1, m2, r = (num(entrada, k) for k in ("masa1_u", "masa2_u", "distancia_m"))
+        if min(m1, m2, r) <= 0:
+            raise error("BAD_INPUT", "masas y distancia deben ser > 0")
+        u_kg = _cte("u_mev") * 1e6 * _cte("e") / _cte("c") ** 2
+        inercia = m1 * m2 / (m1 + m2) * u_kg * r * r
     l_crudo = req(entrada, "l")
     if isinstance(l_crudo, bool) or not isinstance(l_crudo, (int, float)) \
             or int(l_crudo) != l_crudo or int(l_crudo) < 0:
         raise error("BAD_INPUT", f"«l» debe ser un entero ≥ 0, llegó {l_crudo!r}")
     l_cu = int(l_crudo)
+    if l_cu > 100_000:
+        raise error("DOMAIN", f"«l» demasiado grande para enumerar los estados (máximo 100000), llegó {l_cu}")
     if inercia <= 0:
         raise error("BAD_INPUT", "momento_inercia_kg_m2 debe ser > 0")
     hbar = _cte("hbar")
@@ -357,17 +368,22 @@ def _momentos_radiales(n: int, l: int) -> list[float]:
     tope = 6.0 * n + 60.0
     pasos = 6000
     h = tope / pasos
-    momentos = [0.0, 0.0, 0.0, 0.0]
-    for i in range(pasos + 1):
-        rho = i * h
-        anterior, actual = 0.0, 1.0
-        for k in range(grado):
-            anterior, actual = actual, ((2 * k + 1 + alfa - rho) * actual - (k + alfa) * anterior) / (k + 1)
-        termino = rho ** (2 * l) * math.exp(-rho) * actual * actual
-        termino *= 1 if i in (0, pasos) else (4 if i % 2 else 2)
-        for k in range(4):
-            momentos[k] += termino * h / 3.0
-            termino *= rho
+    # sobre toda la malla a la vez; potencia y exponencial con las de ``math`` (las de numpy pueden
+    # diferir en el último bit) y suma acumulada en orden, como el bucle punto a punto
+    rho = np.arange(pasos + 1, dtype=float) * h
+    puntos = rho.tolist()
+    anterior, actual = np.zeros(pasos + 1), np.ones(pasos + 1)
+    for k in range(grado):
+        anterior, actual = actual, ((2 * k + 1 + alfa - rho) * actual - (k + alfa) * anterior) / (k + 1)
+    potencia = np.array([r ** (2 * l) for r in puntos])
+    peso = np.full(pasos + 1, 2.0)
+    peso[1::2] = 4.0
+    peso[0] = peso[-1] = 1.0
+    termino = potencia * np.array([math.exp(-r) for r in puntos]) * actual * actual * peso
+    momentos = []
+    for _ in range(4):
+        momentos.append(float(np.add.accumulate(termino * h / 3.0)[-1]))
+        termino = termino * rho
     return momentos
 
 
@@ -1124,6 +1140,8 @@ def degeneracion_sistema_cuantico(entrada: dict[str, Any], traza: Trace) -> dict
         if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) \
                 or int(crudo) != crudo or int(crudo) < minimo:
             raise error("BAD_INPUT", f"'{clave}' debe ser un entero >= {minimo}, llego {crudo!r}")
+        if int(crudo) > 2000:
+            raise error("DOMAIN", f"'{clave}' demasiado grande para enumerar los estados (máximo 2000)")
         return int(crudo)
 
     params: dict[str, float] = {}

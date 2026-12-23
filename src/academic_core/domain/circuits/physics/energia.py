@@ -405,7 +405,7 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
     m = num(entrada, "m")
     R = num(entrada, "R")  # longitud de cuerda / radio
     g = num(entrada, "g")
-    modo = req(entrada, "modo").lower()
+    modo = str(req(entrada, "modo")).lower()
 
     if m <= 0 or R <= 0 or g <= 0:
         raise error("BAD_INPUT", "m, R y g deben ser estrictamente positivos")
@@ -898,14 +898,19 @@ def periodo_oscilacion_cuadratura(entrada: dict[str, Any], traza: Trace) -> dict
     semianchura = 0.5 * (x2 - x1)
     lim1 = math.sqrt(2.0 * semianchura / abs(pend1))
     lim2 = math.sqrt(2.0 * semianchura / abs(pend2))
+    def _integrando(theta: float) -> float:
+        x_val = punto_medio + semianchura * math.sin(theta)
+        return semianchura * math.cos(theta) / math.sqrt(energia - _u(x_val))
+    paso_fino = math.pi / 4000
+    nodos = [_integrando(-math.pi / 2.0 + i * paso_fino) for i in range(1, 4000)]
+
     def _integral(n_nodos: int) -> float:
-        def _integrando(theta: float) -> float:
-            x_val = punto_medio + semianchura * math.sin(theta)
-            return semianchura * math.cos(theta) / math.sqrt(energia - _u(x_val))
+        # la malla gruesa son los nodos pares de la fina (su paso es el doble, exacto en binario)
+        salto = 4000 // n_nodos
         paso = math.pi / n_nodos
         suma = lim1 + lim2
         for i in range(1, n_nodos):
-            suma += (4.0 if i % 2 else 2.0) * _integrando(-math.pi / 2.0 + i * paso)
+            suma += (4.0 if i % 2 else 2.0) * nodos[i * salto - 1]
         return suma * paso / 3.0
     integral_nodo = _integral(4000)
     periodo = 2.0 * math.sqrt(masa / 2.0) * integral_nodo

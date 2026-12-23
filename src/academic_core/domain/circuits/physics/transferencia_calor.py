@@ -54,8 +54,13 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
         cuerpos = _lista_de_objetos(entrada, "cuerpos")  # temperaturas en K
     else:
         # Formato simple de 2 cuerpos
-        Ca = num(entrada, "C_A")
-        Cb = num(entrada, "C_B")
+        def _capacidad(x: str) -> float:  # C directa o masa y calor específico, como da el enunciado
+            if entrada.get(f"C_{x}") is None and entrada.get(f"m_{x}_kg") is not None:
+                return num(entrada, f"m_{x}_kg") * num(entrada, f"c_{x}_J_kgK")
+            return num(entrada, f"C_{x}")
+
+        Ca = _capacidad("A")
+        Cb = _capacidad("B")
         Ta = num(entrada, "T_A")  # °C o K
         Tb = num(entrada, "T_B")
         es_kelvin = _booleano(entrada, "en_kelvin")

@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import html
 import json
+import atexit
 import os
 from pathlib import Path
 
@@ -162,6 +163,22 @@ def pasos_html(pasos, *, con_tex: bool = True, tokens=None, con_datos: bool = Fa
 _WEB = None          # módulos de QtWebEngine, o la razón por la que no están
 _PERFIL = None
 _INTERCEPTOR = None
+#: páginas vivas: hay que destruirlas antes que el perfil, o Qt cae al salir
+_PAGINAS: list = []
+
+
+def _soltar_paginas() -> None:
+    """Destruye las páginas web y después el perfil, mientras la aplicación aún existe."""
+    global _PERFIL
+    if _PERFIL is None:
+        return
+    import shiboken6
+
+    for objeto in [*_PAGINAS, _PERFIL]:
+        if shiboken6.isValid(objeto):
+            shiboken6.delete(objeto)
+    _PAGINAS.clear()
+    _PERFIL = None
 
 
 def _carga_webengine():
@@ -204,6 +221,8 @@ def _perfil(core):
     perfil = core.QWebEngineProfile(QCoreApplication.instance())
     _INTERCEPTOR = _SoloLocal()
     perfil.setUrlRequestInterceptor(_INTERCEPTOR)
+    # atexit corre antes de que PySide destruya la aplicación; aboutToQuit no llega en las pruebas
+    atexit.register(_soltar_paginas)
     _PERFIL = perfil
     return _PERFIL, _INTERCEPTOR
 
@@ -308,6 +327,7 @@ class LatexStepsView(QWidget):
         except Exception:  # pragma: no cover - depende del sistema
             self.motivo_texto = "no se pudo crear la vista web en este equipo"
             return
+        _PAGINAS.append(pagina)
         self._web, self._pagina = web, pagina
         self._pila.addWidget(web)
 
@@ -363,7 +383,15 @@ class LatexStepsView(QWidget):
             self.resultado = (0, 0)
             self.renderizado.emit(0, 0)
 
+    def _sigue_viva(self) -> bool:
+        """Las respuestas del navegador llegan tarde: el panel puede haberse cerrado ya."""
+        import shiboken6
+
+        return shiboken6.isValid(self) and shiboken6.isValid(self._pila) and self._web is not None
+
     def _cargado(self, ok: bool) -> None:
+        if not self._sigue_viva():
+            return
         if not ok:
             self._cae_a_texto("la vista web no pudo cargar el documento")
             return
@@ -374,6 +402,8 @@ class LatexStepsView(QWidget):
             0, self._resultado_js)
 
     def _resultado_js(self, valor) -> None:
+        if not self._sigue_viva():
+            return
         try:
             ok, errores = (int(x) for x in json.loads(valor))
         except Exception:

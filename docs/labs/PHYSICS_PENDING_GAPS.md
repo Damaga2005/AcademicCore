@@ -6,18 +6,20 @@
 
 > Este documento separa funcionalidades realmente pendientes de evidencia que todavía no se ha auditado. No convierte una fila enlazada, una operación registrada o un test existente en cobertura universal.
 
-## Actualización 2026-12-22 (§9.409–§9.418 de PHYSICS_LAB.md)
+## Actualización 2026-12-22 (§9.409–§9.433 de PHYSICS_LAB.md)
 
 | Punto | Estado hoy |
 |---|---|
 | PHY-GAP-01 datos espectroscópicos | **Bloqueado por fuente/datos**: sin cambios; no se han añadido coeficientes |
-| PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel (`PHYSICS_TRAZABILIDAD_UI.md`); todas las magnitudes numéricas de los ejemplos tienen unidad o la indicación «según los datos/el campo»; sin revisión visual humana, ni exportación, ni matriz por las 36 áreas |
-| PHY-GAP-03 diagramas | **Pendiente**: sin cambios |
-| PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige magnitudes y expresiones paso a paso en 329 operaciones; no prosa ni métodos alternativos |
-| PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 114 casos (68 de OpenStax); 279 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
-| Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles solo la primera vuelta |
-| Presentación del paso a paso y LaTeX (§9.412–§9.417) | **Parcial**: sin probar en Windows ni con pantalla real; texto del motor con «T H»; con paso a paso, mediana 1,98 ms (§9.418) |
-| Entradas no físicas (negativas) | **Parcial**: se rechazan las magnitudes de la lista cerrada; el resto no |
+| PHY-GAP-02 trazabilidad UI/visualización | **Parcial**: recorrido automático de las 332 por el panel, con sus exportaciones abiertas una a una y matriz por las 36 áreas (`PHYSICS_TRAZABILIDAD_UI.md`, §9.437); sin revisión visual humana, y la matriz no dice que cada área esté completa |
+| PHY-GAP-03 diagramas | **Parcial**: 332 de 332 con dibujo sobre su ejemplo, 332 con mapa del cálculo (§9.427) y 307 con «Cómo varía» (§9.428); revisados en imagen y con comprobaciones automáticas de física para una parte (§9.436); sin revisión de una persona ni comprobación de cada modo de cada operación |
+| PHY-GAP-04 corrector de procedimientos | **Parcial**: corrige sobre el texto del alumno (§9.420) y, desde §9.437, saca igualdades de frases sencillas, comprueba pasos de otro método y juzga una lista cerrada de hipótesis; no entiende razonamientos ni juzga si un paso propio es el que toca |
+| PHY-GAP-05 validación externa | **Parcial**: 76 comprobaciones independientes nuevas; 249 casos (112 de OpenStax, §9.434); 230 operaciones sin ninguno; los 3 ejemplos antes sin soporte ya resueltos |
+| Sustituciones intermedias en el paso a paso | **Cubierto en los 332 ejemplos** con sustituciones tomadas del cálculo; de los bucles, las tres primeras vueltas (§9.437) |
+| Presentación del paso a paso y LaTeX (§9.412–§9.417) | **Parcial**: sin probar en Windows ni con pantalla real; con paso a paso, mediana 0,90 ms (`PHYSICS_TIEMPOS.md`) |
+| Rendimiento (§9.432) | Cálculo por debajo de 1 ms en 327 de 332; siguen por encima los operadores de Maxwell (álgebra simbólica de MathLab), Navier-Stokes, las dos simulaciones de calor y el periodo por cuadratura |
+| Pruebas (§9.437) | 3.911 tests de física en verde en local; sin CI ni Windows |
+| Entradas no físicas (negativas) | **Parcial**: clasificadas clave por clave las de los 332 ejemplos (§9.437); no se comprueban los datos que no salen en los ejemplos ni límites distintos del signo |
 
 ## 1. Estado que sí está acreditado
 
@@ -25,8 +27,8 @@
 
 - Registro de **332 operaciones**, reconciliadas con `MAPA_PHY`.
 - Matriz de 36 áreas: **35 Cubierto y 1 Parcial-Cubierto** (9.12.2, átomos/moléculas).
-- Validación externa documentada: **46 casos** (40 oficiales UPC/EAFO, 2 analíticos y 4 experimentales), más 3 casos no soportados declarados (NO02–NO04; NO04 se amplió posteriormente mediante un solver Navier–Stokes 2D MAC acotado, según §9.195).
-- La suite específica histórica de cierre declara 76 ficheros / 1.332 tests en verde en la ejecución local de §9.408. No equivale a CI remota ni a certificación de cada modalidad.
+- Validación externa (2026-12-22): **249 casos** coincidentes (83 UPC/EAFO, 5 de MIT, 27 de Saskatchewan, 1 de la LMU, 2 de la NTNU, 13 de Dispositivos Electrónicos UPC y 112 de OpenStax oficiales, 2 analíticos, 4 experimentales); 99 de 332 operaciones tienen caso oficial. El 2026-12-16 eran 46.
+- Suite de física: 91 ficheros / 3.116 tests en verde en local el 2026-12-22 (el 2026-12-16 eran 76 / 1.332). No equivale a CI remota ni a certificación de cada modalidad.
 - La rama de seguimiento añade correcciones al corrector de unidades/tolerancias y sus pruebas de regresión; esta actualización no ejecuta tests ni CI.
 
 ## 2. Pendientes funcionales explícitos
@@ -62,6 +64,7 @@ El primer corte de visualización ya existe (DCL editable, campo 3D, animación 
 - Esquemas de experimentos e instrumentos con detalle suficiente (conexiones, escalas, incertidumbre, calibración y lectura).
 - Diagramas de circuitos con enlace real al modelo/circuito de CircuitsLab; el circuito sencillo editable de §9.81 no tiene acoplamiento de código con CircuitsLab.
 - Redes extendidas más allá del límite documentado de superceldas 4×4×4.
+- Revisión de la corrección física de los dibujos por una persona distinta de quien los generó, comprobaciones automáticas para las operaciones que no las tienen y revisión de los modos distintos del ejemplo (§9.436).
 - Reconciliar los tipos de diagrama restantes de §9.15.3 y declarar por separado los que no pertenecen al alcance de PhysicsLab.
 
 ### PHY-GAP-04 — Corrector académico: límites de interpretación
@@ -69,7 +72,7 @@ El primer corte de visualización ya existe (DCL editable, campo 3D, animación 
 El corrector actualizado clasifica resultados numéricos, unidades, dimensiones, tolerancias y referencias inválidas. No debe presentarse como corrector integral de razonamiento.
 
 Pendiente:
-- Interpretar y evaluar procedimientos escritos paso a paso, no solo el resultado numérico.
+- Entender prosa, hipótesis físicas y métodos alternativos: las igualdades escritas ya se corrigen (§9.420–§9.423).
 - Detectar errores algebraicos intermedios, hipótesis físicas incorrectas y errores conceptuales cuando la respuesta contiene desarrollo.
 - Explicar propagación causal del primer error a los pasos posteriores, conservando el grado de certeza.
 - Separar errores de planteamiento, modelo, método numérico, unidades, redondeo e incertidumbre.
@@ -77,7 +80,7 @@ Pendiente:
 
 ### PHY-GAP-05 — Validación externa y límites de certificación
 
-Los 46 casos oficiales/analíticos/experimentales son una muestra finita. No cubren automáticamente las 332 operaciones, todas las unidades, modalidades, dominios y condiciones límite.
+Los 249 casos oficiales/analíticos/experimentales son una muestra finita. No cubren automáticamente las 332 operaciones, todas las unidades, modalidades, dominios y condiciones límite.
 
 Pendiente:
 - Ampliar el corpus oficial por familia y registrar explícitamente casos no disponibles o no soportados.
@@ -95,6 +98,10 @@ Pendiente:
 - Pruebas de regresión añadidas para magnitudes pequeñas, unidades y temperaturas.
 
 Estas correcciones están documentadas en `PHYSICS_TRACEABILITY_AUDIT.md` y en la PR #320; no se han ejecutado tests/CI en esta rama.
+
+### Estado a 2026-12-22 (PHY-GAP-04 y PHY-GAP-05)
+
+Parcial con límite (`PHYSICS_LAB.md` §9.438). PHY-GAP-04: hay corrección paso a paso sobre el desarrollo del motor; no sigue métodos con otro orden de pasos. PHY-GAP-05 (actualizado 2026-12-23, §9.440): 330 operaciones con segundo camino escrito por el mismo autor que el motor (no es un oráculo externo); 2 ejemplos en «solo numérico»; 221 de 332 operaciones sin caso oficial (las 36 áreas tienen al menos uno). Pendiente revisar con fuente las convenciones listadas en §9.439 (la de H_e y superiores, resuelta en §9.440).
 
 ## 4. Orden recomendado de cierre documental
 

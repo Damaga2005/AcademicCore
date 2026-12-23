@@ -20,6 +20,7 @@ from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -50,6 +51,26 @@ def _vk(e1, e2, e3, r1, r2, r3, vb):
 def _linea_rho(rho0, alpha, T, T0, rho_T) -> str:
     return LF.ec(r"\rho(T)", r"«r0»·\left[1 + «al»·\left(«T» - «T0»\right)\right]",
                  _v(r0=(r"\rho_{0}", rho0), al=(r"\alpha", alpha), T=("T", T), T0=("T_{0}", T0)), rho_T, r"\Omega\cdot m")
+
+
+def _resistencia_desde_referencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """R(T) = R0·[1 + α(T − T0)] cuando se conoce la resistencia a la temperatura de referencia."""
+    R0, alpha, T, T0 = (num(entrada, k) for k in ("R0_Ohm", "alpha", "T", "T0"))
+    R_T = R0 * (1.0 + alpha * (T - T0))
+    if R0 <= 0 or R_T <= 0:
+        raise error("BAD_INPUT", "R0 > 0 y 1 + alpha·(T − T0) > 0 requeridos por el modelo lineal")
+    traza.add(
+        kind="metodo", rule="resistencia.desde_referencia",
+        label="Resistencia a otra temperatura", why="Variación lineal de la resistividad con la temperatura",
+        latex=LF.ec("R", r"«R0»·\left[1 + «al»·\left(«T» - «T0»\right)\right]",
+                    _v(R0=("R_{0}", R0), al=(r"\alpha", alpha), T=("T", T), T0=("T_{0}", T0)), R_T, r"\Omega"),
+    )
+    return {
+        "valores": {"resistencia_Ohm": R_T},
+        "unidades": {"resistencia_Ohm": "Ohm"},
+        "sello": Seal(NUMERIC_ONLY, "resistencia.desde_referencia", "sustitución directa"),
+        "hipotesis": (("variacion_termica_lineal_valida", "asumida"),),
+    }
 
 
 def velocitat_deriva_densitat_corrent(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -132,10 +153,14 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     2. 'cilindrica_radial': R = rho * ln(R2 / R1) / (2 * pi * h) (M. Net Cap. 2 P7)
     3. 'esferica_radial': R = rho * (1/R1 - 1/R2) / (4 * pi)
     """
+    if "R0_Ohm" in entrada:
+        return _resistencia_desde_referencia(entrada, traza)
     geom = str(req(entrada, "geometria")).lower()
-    T = num(entrada, "T")
-    T0 = num(entrada, "T0")
-    alpha = num(entrada, "alpha")
+    # sin temperatura en el enunciado, la resistividad dada ya es la de trabajo
+    con_temperatura = any(k in entrada for k in ("T", "T0", "alpha"))
+    T = num(entrada, "T") if con_temperatura else 0.0
+    T0 = num(entrada, "T0") if con_temperatura else 0.0
+    alpha = num(entrada, "alpha") if con_temperatura else 0.0
     delta_T = T - T0
 
     if "sigma" in entrada or "conductivitat" in entrada:
@@ -252,8 +277,8 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     elif "radi" in entrada:
         r = float(entrada["radi"])
         area = math.pi * r**2
-    elif "diametre" in entrada:
-        d = float(entrada["diametre"])
+    elif "diametre" in entrada or "diametro_m" in entrada:
+        d = num(entrada, "diametre", "diametro_m")
         area = math.pi * (d / 2.0)**2
     else:
         raise falta("area", "radi", "diametre")

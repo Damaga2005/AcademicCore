@@ -3,8 +3,8 @@
 
 Solo cuando se pide el desarrollo: se vuelve a ejecutar la operación observando cada asignación
 del código de Física y se escribe «símbolo = expresión = expresión con sus valores = resultado».
-No hay fórmulas escritas aparte que puedan desviarse del cálculo. De un bucle solo sale la
-primera vuelta. El cálculo normal no se instrumenta ni pierde velocidad.
+No hay fórmulas escritas aparte que puedan desviarse del cálculo. De un bucle se desarrollan las
+primeras ``VUELTAS`` vueltas, numeradas; las demás no se escriben. El cálculo normal no se instrumenta ni pierde velocidad.
 """
 
 from __future__ import annotations
@@ -23,6 +23,10 @@ from academic_core.domain.circuits.physics import simbolos_nombres as simbolos
 
 #: pasos intermedios como mucho por resultado
 MAX_PASOS = 40
+#: vueltas de un bucle que se desarrollan
+VUELTAS = 3
+#: pasos de vueltas 2.ª y siguientes como mucho: no quitan sitio a los demás
+MAX_REPETIDOS = 24
 #: eventos de línea tras los que se deja de observar (bucles largos)
 MAX_EVENTOS = 20_000
 #: veces que se intenta una asignación cuyo resultado no es un número
@@ -124,6 +128,21 @@ def _clave_leida(nodo: ast.Call) -> str | None:
     return arg.value if isinstance(arg, ast.Constant) and isinstance(arg.value, str) else None
 
 
+def _iguales(a: ast.AST, b: ast.AST) -> bool:
+    """¿La misma expresión? ``ast.dump`` es caro: solo se usa si los dos nodos son del mismo tipo."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, ast.Name):
+        return a.id == b.id
+    return ast.dump(a) == ast.dump(b)
+
+
+@lru_cache(maxsize=4096)
+def _algebraica(nodo: ast.AST, largos: frozenset[str]) -> str:
+    """La fórmula sin números: depende solo del código y de qué nombres no se abrevian."""
+    return _latex(nodo, None)[0]
+
+
 def _latex(nodo: ast.AST, valores: dict[str, Any] | None, cifras: int = 6) -> tuple[str, int]:
     """(LaTeX, precedencia). Con ``valores`` se sustituye cada nombre por su número."""
     if isinstance(nodo, ast.Constant):
@@ -173,7 +192,7 @@ def _latex(nodo: ast.AST, valores: dict[str, Any] | None, cifras: int = 6) -> tu
                 return _latex(nodo, valores, 15)
             return f"{a} - {par(b, pb, 4)}", 3
         if isinstance(nodo.op, ast.Mult):
-            if ast.dump(nodo.left) == ast.dump(nodo.right):  # t·t → t²
+            if _iguales(nodo.left, nodo.right):  # t·t → t²
                 return f"{{{a if pa >= 9 else chr(92) + 'left(' + a + chr(92) + 'right)'}}}^{{2}}", 7
             punto = r" \cdot " if valores is not None else r"\, "
             return f"{par(a, pa, 5)}{punto}{par(b, pb, 5)}", 5
@@ -273,15 +292,15 @@ def _calcula(valor: ast.AST) -> bool:
 
 
 @lru_cache(maxsize=None)
-def _asignaciones(fichero: str) -> dict[int, tuple[int, str, ast.AST, bool]]:
-    """{línea inicial: (línea final, destino, expresión, parcial)} de cada asignación simple.
+def _asignaciones(fichero: str) -> dict[int, tuple[int, str, ast.AST, bool, bool]]:
+    """{línea inicial: (línea final, destino, expresión, parcial, en bucle)} de cada asignación simple.
 
     Va indexado por línea porque se consulta en cada línea que ejecuta el cálculo.
     """
     arbol = ast.parse("".join(linecache.getlines(fichero)))
     bucles = [(b.lineno, b.end_lineno or b.lineno) for b in ast.walk(arbol)
               if isinstance(b, (ast.For, ast.While))]
-    salida: dict[int, tuple[int, str, ast.AST, bool]] = {}
+    salida: dict[int, tuple[int, str, ast.AST, bool, bool]] = {}
     for n in ast.walk(arbol):
         if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
             destino, valor = n.targets[0].id, n.value
@@ -294,7 +313,7 @@ def _asignaciones(fichero: str) -> dict[int, tuple[int, str, ast.AST, bool]]:
             continue
         acumula = any(isinstance(x, ast.Name) and x.id == destino for x in ast.walk(valor))
         bucle = any(a < n.lineno <= b for a, b in bucles)
-        salida.setdefault(n.lineno, (n.end_lineno or n.lineno, destino, valor, acumula or bucle))
+        salida.setdefault(n.lineno, (n.end_lineno or n.lineno, destino, valor, acumula or bucle, bucle))
     return salida
 
 
@@ -425,7 +444,7 @@ def _escribir(recogidos: list[dict[str, Any]]) -> list[dict[str, Any]]:
             paso["corto"] = simbolos.texto(destino, abreviar=destino not in _LARGOS.get())
             try:
                 paso["simbolo"] = _simbolo(destino)
-                partes = [paso["simbolo"], _latex(valor, None)[0]]
+                partes = [paso["simbolo"], _algebraica(valor, _LARGOS.get())]
                 try:
                     numerica = _latex(valor, paso["antes"])[0]
                     if numerica != partes[-1]:
@@ -462,14 +481,16 @@ def _observar(operacion, entrada, traza, umbral: int | None) -> list[dict[str, s
     recogidos: list[dict[str, str]] = []
     vistas: set[tuple[str, int]] = set()
     pendientes: dict[int, tuple] = {}
+    vueltas: Counter = Counter()
+    repetidos = [0]
     eventos = [0]
     intentos: Counter = Counter()
 
     def cierra(marco: Any) -> None:
         pendiente = pendientes.pop(id(marco), None)
-        if pendiente is None or len(recogidos) >= MAX_PASOS:
+        if pendiente is None or len(recogidos) - repetidos[0] >= MAX_PASOS:
             return
-        (ini, _fin), destino, valor, antes, parcial = pendiente
+        (ini, _fin), destino, valor, antes, parcial, en_bucle = pendiente
         clave = (marco.f_code.co_filename, ini)
         intentos[clave] += 1
         if destino not in marco.f_locals:
@@ -477,11 +498,19 @@ def _observar(operacion, entrada, traza, umbral: int | None) -> list[dict[str, s
         resultado = marco.f_locals[destino]
         if isinstance(resultado, bool) or not isinstance(resultado, (int, float, complex)):
             return
-        vistas.add((marco.f_code.co_filename, ini))
+        vueltas[clave] += 1
+        vuelta = vueltas[clave]
+        intentos[clave] = 0  # los intentos fallidos se cuentan seguidos
+        if vuelta > 1 and repetidos[0] >= MAX_REPETIDOS:
+            vistas.add(clave)
+            return
+        repetidos[0] += vuelta > 1
+        if not en_bucle or vuelta >= VUELTAS:
+            vistas.add(clave)
         texto = f"{resultado:.6g}"
         paso = {"nombre": destino, "expresion": ast.unparse(valor), "resultado": texto, "latex": "",
                 "valor": resultado, "antes": antes, "ambito": marco.f_globals,
-                "parcial": parcial, "arbol": valor, "simbolo": "", "comprueba": ini in _de_comprobacion(marco.f_code.co_filename)}
+                "parcial": parcial, "vuelta": vuelta if en_bucle else 0, "arbol": valor, "simbolo": "", "comprueba": ini in _de_comprobacion(marco.f_code.co_filename)}
         paso["nombres"] = {destino} | {n.id for n in ast.walk(valor) if isinstance(n, ast.Name)}
         recogidos.append(paso)
 
@@ -499,9 +528,17 @@ def _observar(operacion, entrada, traza, umbral: int | None) -> list[dict[str, s
         clave = (fichero, linea)
         if asignacion is None or clave in vistas or intentos[clave] >= MAX_INTENTOS:
             return False
-        fin, destino, valor, parcial = asignacion
-        pendientes[id(marco)] = ((linea, fin), destino, valor, _leidos(valor, marco), parcial)
+        fin, destino, valor, parcial, en_bucle = asignacion
+        pendientes[id(marco)] = ((linea, fin), destino, valor, _leidos(valor, marco), parcial, en_bucle)
         return True
+
+    def quedan_vueltas(fichero: str, linea: int) -> bool:
+        """¿Línea de bucle a la que aún le quedan vueltas por escribir?"""
+        asignacion = _asignaciones(fichero).get(linea)
+        clave = (fichero, linea)
+        return bool(asignacion and asignacion[4]) and clave not in vistas and intentos[clave] < MAX_INTENTOS
+
+    linea_nueva.quedan_vueltas = quedan_vueltas
 
     def interesa(codigo: Any) -> bool:
         fichero = codigo.co_filename.replace("\\", "/")
@@ -523,7 +560,7 @@ def _con_settrace(operacion, entrada, traza, interesa, linea_nueva, cierra, pend
         eventos[0] += 1
         if umbral and eventos[0] > umbral:
             raise _Largo
-        if eventos[0] > MAX_EVENTOS or len(recogidos) >= MAX_PASOS:
+        if eventos[0] > MAX_EVENTOS or len(recogidos) >= MAX_PASOS + MAX_REPETIDOS:
             marco.f_trace_lines = False
             return None
         if evento == "return":
@@ -582,7 +619,7 @@ def _con_monitoring(operacion, entrada, traza, interesa, linea_nueva, cierra, pe
             if threading.get_ident() != hilo:
                 return None
             eventos[0] += 1
-            if eventos[0] > MAX_EVENTOS or len(recogidos) >= MAX_PASOS:
+            if eventos[0] > MAX_EVENTOS or len(recogidos) >= MAX_PASOS + MAX_REPETIDOS:
                 return mon.DISABLE
             marco = sys._getframe(1)
             if linea_nueva(marco, linea):
@@ -591,6 +628,8 @@ def _con_monitoring(operacion, entrada, traza, interesa, linea_nueva, cierra, pe
                     apagados.clear()
                 return None
             if id(marco) in pendientes:
+                return None
+            if linea_nueva.quedan_vueltas(codigo.co_filename, linea):
                 return None
             apagados.add(codigo)
             return mon.DISABLE

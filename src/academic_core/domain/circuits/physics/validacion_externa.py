@@ -18,6 +18,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.validacion_examenes_mit import CASOS as CASOS_MIT
+from academic_core.domain.circuits.physics.validacion_examenes_dispositivos import CASOS as CASOS_DE
+from academic_core.domain.circuits.physics.validacion_examenes_ntnu import CASOS as CASOS_NTNU
+from academic_core.domain.circuits.physics.validacion_examenes_lmu import CASOS as CASOS_LMU
+from academic_core.domain.circuits.physics.validacion_examenes_usask import CASOS as CASOS_USASK
+from academic_core.domain.circuits.physics.validacion_examenes_upc import CASOS as CASOS_UPC
 from academic_core.domain.circuits.physics.validacion_openstax import EJEMPLOS, SIN_RESOLVER
 
 
@@ -469,6 +475,18 @@ def _casos_openstax() -> tuple[CasoValidacion, ...]:
 CASOS_VALIDACION += _casos_openstax()
 
 
+def _casos_upc() -> tuple[CasoValidacion, ...]:
+    return tuple(
+        CasoValidacion(
+            id=f"{ident}-{i}", fuente=fuente, tipo="oficial", operacion=op, entrada=entrada,
+            cantidad=cantidad, esperado=esperado, unidad=unidad, tol_rel=tol, tol_abs=0.0, nota_tolerancia=nota)
+        for ident, fuente, op, entrada, respuestas, nota in CASOS_UPC + CASOS_MIT + CASOS_USASK + CASOS_LMU + CASOS_NTNU + CASOS_DE
+        for i, (cantidad, esperado, unidad, tol) in enumerate(respuestas, 1))
+
+
+CASOS_VALIDACION += _casos_upc()
+
+
 def ejecutar_validacion_externa() -> dict[str, Any]:
     """Ejecuta el catálogo a través del motor y devuelve el informe trazable.
 
@@ -499,12 +517,17 @@ def ejecutar_validacion_externa() -> dict[str, Any]:
             fila["detalle_error"] = "resultado no ok del motor"
             detalle.append(fila)
             continue
-        # `cantidad` admite rutas punteadas (p. ej. "rho_TE.modulo") sobre dicts anidados
+        # `cantidad` admite rutas punteadas ("rho_TE.modulo", "r_CM.1") sobre dicts y vectores
         motor = res.valores
         for parte in caso.cantidad.split("."):
-            motor = motor.get(parte) if isinstance(motor, dict) else None
+            if isinstance(motor, (list, tuple)) and parte.isdigit():
+                motor = motor[int(parte)] if int(parte) < len(motor) else None
+            else:
+                motor = motor.get(parte) if isinstance(motor, dict) else None
             if motor is None:
                 break
+        if caso.unidad == "sí/no" and isinstance(motor, bool):
+            motor = float(motor)  # respuestas «se conserva / no se conserva»
         if not isinstance(motor, (int, float)) or isinstance(motor, bool):
             fila["estado"] = "sin_valor"
             detalle.append(fila)

@@ -670,6 +670,9 @@ def indicador_capacitiu_combustible(entrada: dict[str, Any], traza: Trace) -> di
             "porcentaje_combustible": "%",
             "capacidad_vacio_C0_pF": "pF",
         },
+        "avisos": (() if fraccion_acotada == fraccion_combustible else
+                   (f"La lectura queda fuera del rango del depósito (h/H = {fraccion_combustible:.3g}); "
+                    "se muestra acotada a [0, 1]. Revisa las capacidades.",)),
         "sello": sello,
         "hipotesis": (
             ("deposito_y_sensor_cilindricos_verticales", "cumplida"),

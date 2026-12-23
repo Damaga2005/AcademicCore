@@ -26,7 +26,7 @@ def test_los_datos_de_relleno_no_cambian_lo_pedido(caso):
             otra[clave] = not v
         elif isinstance(v, list):
             otra[clave] = [x + 1.0 for x in v]
-        elif clave in ("numero_lineas_iluminadas",):
+        elif clave in ("numero_lineas_iluminadas", "n", "n2", "grados_libertad"):
             otra[clave] = v + 1
         else:
             otra[clave] = v * 1.5 + 1e-3
@@ -37,8 +37,8 @@ def test_los_datos_de_relleno_no_cambian_lo_pedido(caso):
 
 def test_catalogo_sin_ids_repetidos_y_con_gaps_declarados():
     ids = [c[0] for c in EJEMPLOS]
-    assert len(ids) == len(set(ids)) == 50
-    assert not SIN_RESOLVER
+    assert len(ids) == len(set(ids)) == 103
+    assert [e for e, _ in SIN_RESOLVER] == ["2:4.1", "2:4.9", "2:16.1", "3:11.6", "1:11.27"]
 
 
 @pytest.mark.parametrize("op, entrada", [

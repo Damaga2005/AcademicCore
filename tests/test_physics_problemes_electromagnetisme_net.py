@@ -673,7 +673,7 @@ def test_m_net_cap1_p50_conductors_esferics_connectats():
     assert math.isclose(v["campo_superficial_1_V_m"], 1664.0, rel_tol=0.01)
     assert math.isclose(v["campo_superficial_2_V_m"], 3328.0, rel_tol=0.01)
     assert math.isclose(v["razon_campos_E2_sobre_E1"], 2.0, rel_tol=1e-5)
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
 
 
 def test_m_net_cap2_p08_resistencia_esferica():
@@ -859,7 +859,7 @@ def test_m_net_cap4_p12_inductancia_mutua_solenoides():
     v = res.valores
     m_teor = MU_0 * n1 * n2 * (math.pi * (R1 ** 2)) * L_sol
     assert math.isclose(v["M_H"], m_teor, rel_tol=1e-5)
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
 
 
 def test_m_net_cap5_p02_corrent_desplacament_condensador():
@@ -884,7 +884,7 @@ def test_m_net_cap5_p02_corrent_desplacament_condensador():
     assert math.isclose(v["Id_total_A"], I_carga, rel_tol=1e-5)
     b_teor = (MU_0 * I_carga * r_int) / (2.0 * math.pi * (R_placa ** 2))
     assert math.isclose(v["B_T"], b_teor, rel_tol=1e-5)
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
 
 
 def test_m_net_cap6_p02_condensador_multicapa():

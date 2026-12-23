@@ -42,7 +42,7 @@ def test_fotoelectric_compton_i_de_broglie():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
     assert res.valores["hay_emision"] is True
     assert math.isclose(res.valores["potencial_frenado_v"], 4.199, rel_tol=1e-2)
     assert res.valores["lambda_de_broglie_nm"] > 0
@@ -65,7 +65,7 @@ def test_schrodinger_pozo_i_tunel():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
     assert math.isclose(res.valores["energia_nivel_ev"], 1.505, rel_tol=1e-2)
     # Transmisión túnel debe estar en (0, 1) y R + T == 1
     assert 0.0 < res.valores["coeficiente_transmision_tunel"] < 1.0
@@ -88,7 +88,7 @@ def test_semiconductores_fermi_i_dopatge():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
     assert res.valores["concentracion_electrones_m3"] >= 1.0e22
     # Ley de acción de masas: n * p = ni^2 -> p = ni^2 / n << n
     assert res.valores["concentracion_huecos_m3"] < res.valores["concentracion_intrinseca_m3"]
@@ -160,7 +160,7 @@ def test_hidrostatica_arquimedes_pascal():
         },
     })
     assert res_flota.ok
-    assert res_flota.sello.verdict == "solo_numerico"
+    assert res_flota.sello.verdict == "verificado"
     # Prensa: F2 = 100 * (0.20 / 0.02) = 1000 N
     assert math.isclose(res_flota.valores["fuerza_prensa_f2_n"], 1000.0, rel_tol=1e-4)
     # Fracción sumergida = 75%
@@ -187,7 +187,7 @@ def test_hidrodinamica_bernoulli_poiseuille_reynolds():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
     assert math.isclose(res.valores["velocidad_2_m_s"], 8.0, rel_tol=1e-4)
     # Por Bernoulli (tubo horizontal): p2 = p1 - 1/2 rho (v2^2 - v1^2) = 250000 - 0.5 * 1000 * (64 - 4) = 250000 - 30000 = 220000 Pa = 220 kPa
     assert math.isclose(res.valores["presion_2_kpa"], 220.0, rel_tol=1e-3)

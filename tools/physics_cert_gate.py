@@ -14,20 +14,68 @@ import collections
 import pathlib
 import sys
 
-from academic_core.domain.circuits.physics import comprobaciones, formulas, validacion_externa
+from academic_core.domain.circuits.physics import comprobaciones, formulas, segundo_camino, validacion_externa
 from academic_core.domain.circuits.physics.bloques import BLOQUES_FISICA
-from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular
+from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular, normalizar_entradas
 from academic_core.domain.circuits.physics.muestras import MUESTRAS
 
 FISICA = pathlib.Path(__file__).resolve().parents[1] / "src/academic_core/domain/circuits/physics"
 #: palabras que delatan una condición de verificación alrededor del sello
 _PISTAS = ("isclose", "abs(", "verif", "residu", "disc", "camino", "check", "err", "cierre", "coincide", "ok")
+#: ejemplos que hoy quedan en «solo numérico». La lista solo puede encoger: una operación nueva
+#: necesita un segundo camino o figurar aquí a la vista.
+SOLO_NUMERICO_DECLARADAS = frozenset("""
+actividad_optica secciones_eficaces_235u_evaluadas
+""".split())
+
+
+def _alterar(x):
+    if isinstance(x, bool):
+        return not x
+    if isinstance(x, str):
+        return x + "?"
+    if isinstance(x, list):
+        return [_alterar(y) for y in x]
+    if isinstance(x, dict):
+        return {k: _alterar(v) for k, v in x.items()}
+    return x * 1.07 if x else 1.0
+
+
+def revisar_segundos_caminos(ops: set[str]) -> tuple[dict, list[str]]:
+    """Cada segundo camino coincide en su ejemplo y rechaza todas sus magnitudes alteradas un 7 %."""
+    fallos, magnitudes, alteradas_no_vistas = [], 0, []
+    sobran = sorted(set(segundo_camino.SEGUNDOS) - ops)
+    if sobran:
+        fallos.append(f"segundos caminos de operaciones inexistentes: {sobran}")
+    for op, (funcion, _, tol) in segundo_camino.SEGUNDOS.items():
+        if op not in ops:
+            continue
+        try:
+            entrada = normalizar_entradas(MUESTRAS[op])
+            valores = calcular({"operacion": op, "entrada": MUESTRAS[op]}).valores
+            esperados = funcion(entrada, valores)
+            cuantas, malas = segundo_camino.discrepancias(op, entrada, valores)
+        except Exception as exc:  # noqa: BLE001 - la puerta informa, no oculta
+            fallos.append(f"segundo camino {op}: {exc!r}")
+            continue
+        magnitudes += cuantas
+        if malas:
+            fallos.append(f"segundo camino {op}: no cuadra {malas}")
+        for clave, x in esperados.items():
+            if segundo_camino.cuadra(_alterar(segundo_camino.leer(valores, clave)), x, tol):
+                alteradas_no_vistas.append(f"{op}.{clave}")
+    if alteradas_no_vistas:
+        fallos.append(f"alteraciones que no se detectan: {alteradas_no_vistas[:5]}")
+    return {"operaciones_con_segundo_camino": len(segundo_camino.SEGUNDOS),
+            "magnitudes_recalculadas_en_ejemplos": magnitudes}, fallos
 
 
 def sellos_incondicionales() -> list[tuple[str, str]]:
     """(fichero, método) de cada ``Seal(VERIFIED, …)`` que no está detrás de una comprobación."""
     salida = []
     for fichero in sorted(FISICA.glob("*.py")):
+        if fichero.name == "segundo_camino.py":  # su sello lo revisa ``revisar_segundos_caminos``
+            continue
         arbol = ast.parse(fichero.read_text(encoding="utf-8"))
         for fn in (n for n in arbol.body if isinstance(n, ast.FunctionDef)):
             padres = {h: p for p in ast.walk(fn) for h in ast.iter_child_nodes(p)}
@@ -60,11 +108,19 @@ def informe() -> tuple[dict, list[str]]:
         if conjunto != ops:
             fallos.append(f"{nombre}: faltan {sorted(ops - conjunto)[:5]}, sobran {sorted(conjunto - ops)[:5]}")
     sellos: collections.Counter = collections.Counter()
+    sin_declarar = []
     for op, entrada in MUESTRAS.items():
         try:
-            sellos[calcular({"operacion": op, "entrada": entrada}).sello.verdict] += 1
+            veredicto = calcular({"operacion": op, "entrada": entrada}).sello.verdict
+            sellos[veredicto] += 1
+            if veredicto == "solo_numerico" and op not in SOLO_NUMERICO_DECLARADAS:
+                sin_declarar.append(op)
         except Exception as exc:  # noqa: BLE001 - la puerta informa, no oculta
             fallos.append(f"ejemplo {op}: {exc}")
+    if sin_declarar:
+        fallos.append(f"«solo numérico» sin declarar: {sorted(sin_declarar)}")
+    segundos, mas = revisar_segundos_caminos(ops)
+    fallos += mas
     if sellos["discrepa"]:
         fallos.append(f"{sellos['discrepa']} ejemplos discrepan")
     sueltos = sellos_incondicionales()
@@ -81,6 +137,7 @@ def informe() -> tuple[dict, list[str]]:
         "formulas": sum(len(f) for f in formulas.FORMULAS.values()),
         "ejemplos_ejecutados": sum(sellos.values()),
         "sellos_en_ejemplos": dict(sellos),
+        **segundos,
         "metodos_con_comprobacion_propia": len(comprobaciones.COMPROBACIONES),
         "validacion_externa": {k: externa[k] for k in
                                ("en_alcance", "coinciden", "difieren", "sin_valor_o_error", "no_soportados")},

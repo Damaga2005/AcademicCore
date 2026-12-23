@@ -390,25 +390,42 @@ def ciclo_carnot(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     Coeficiente de operación refrigerador: COP_R = T_C / (T_H - T_C)
     Coeficiente de operación bomba de calor: COP_HP = T_H / (T_H - T_C) = COP_R + 1
     """
-    TH_in = num(entrada, "T_H")  # K o °C
-    TC_in = num(entrada, "T_C")
+    TC_in = num(entrada, "T_C")  # K o °C
     es_kelvin = req(entrada, "en_kelvin")
     if not isinstance(es_kelvin, bool):
         raise error("BAD_INPUT", f"«en_kelvin» debe ser true o false, llegó {es_kelvin!r}")
-    TH = TH_in if es_kelvin else TH_in + 273.15
     TC = TC_in if es_kelvin else TC_in + 273.15
+    if entrada.get("T_H") is None and entrada.get("rendimiento") is not None:
+        # problema inverso: foco caliente a partir del rendimiento
+        eta_dado = num(entrada, "rendimiento")
+        if not 0.0 < eta_dado < 1.0:
+            raise error("BAD_INPUT", "el rendimiento debe estar entre 0 y 1")
+        TH = TC / (1.0 - eta_dado)
+    else:
+        TH_in = num(entrada, "T_H")
+        TH = TH_in if es_kelvin else TH_in + 273.15
 
     if TC >= TH or TC <= 0:
         raise error("BAD_TEMPERATURES", "Se requiere T_H > T_C > 0 K")
 
-    n = num(entrada, "n")
-    razon_expansion = num(entrada, "razon_expansion")  # V2 / V1
-    if n <= 0 or razon_expansion <= 1.0:
-        raise error("BAD_INPUT", "n > 0 y razon_expansion = V2/V1 > 1 requeridos")
-
     eta_carnot = 1.0 - (TC / TH)
-    QH = n * R_GAS * TH * math.log(razon_expansion)
-    QC = -n * R_GAS * TC * math.log(razon_expansion)
+    # la escala del ciclo: trabajo por ciclo, calor del foco caliente o los datos del gas
+    if entrada.get("trabajo_J") is not None:
+        QH = num(entrada, "trabajo_J") / eta_carnot
+        escala = f"W={num(entrada, 'trabajo_J'):.4g} J"
+    elif entrada.get("calor_caliente_J") is not None:
+        QH = num(entrada, "calor_caliente_J")
+        escala = f"Q_H={QH:.4g} J"
+    else:
+        n = num(entrada, "n")
+        razon_expansion = num(entrada, "razon_expansion")  # V2 / V1
+        if n <= 0 or razon_expansion <= 1.0:
+            raise error("BAD_INPUT", "n > 0 y razon_expansion = V2/V1 > 1 requeridos")
+        QH = n * R_GAS * TH * math.log(razon_expansion)
+        escala = f"razon_V2_V1={razon_expansion}"
+    if QH <= 0:
+        raise error("BAD_INPUT", "el calor o el trabajo por ciclo debe ser positivo")
+    QC = -QH * TC / TH
     W_neto = -(QH + QC)  # IUPAC: W < 0 para máquina que produce trabajo útil
     trabajo_util = abs(W_neto)
 
@@ -419,7 +436,7 @@ def ciclo_carnot(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         kind="metodo",
         rule="termodinamica.ciclo.carnot",
         label="Rendimiento del ciclo reversible de Carnot",
-        before=f"T_H={TH:.4g} K, T_C={TC:.4g} K, razon_V2_V1={razon_expansion}",
+        before=f"T_H={TH:.4g} K, T_C={TC:.4g} K, {escala}",
         after=f"eta_Carnot={eta_carnot*100:.3g}%, Q_H={QH:.4g} J, Q_C={QC:.4g} J, W_util={trabajo_util:.4g} J",
         why="Teorema de Carnot: el rendimiento de cualquier ciclo reversible entre dos focos es eta = 1 - T_C/T_H (Ecs. C.5.14 y C.5.18).",
     )

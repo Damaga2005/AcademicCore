@@ -22,13 +22,17 @@ def test_no_pisa_lo_declarado_ni_pone_unidad_a_textos():
     assert unidades == {"v_m_s": "km/h", "dist_m": "m"}
 
 
-def test_las_332_operaciones_abren_calculan_y_muestran_en_el_panel(qtbot):
+PARTES = 8
+
+
+@pytest.mark.parametrize("parte", range(PARTES))
+def test_las_332_operaciones_abren_calculan_y_muestran_en_el_panel(qtbot, parte):
     ruta = pathlib.Path(__file__).resolve().parents[1] / "tools/physics_trazabilidad_ui.py"
     spec = importlib.util.spec_from_file_location("trazabilidad_ui", ruta)
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
-    filas = modulo.recorrer()
-    assert len(filas) == 332
+    filas = modulo.recorrer(parte, PARTES)
+    assert len(filas) == len(range(parte, 332, PARTES))  # las partes suman las 332
     for criterio in ("menú", "calcula", "magnitudes visibles", "paso a paso", "fórmulas"):
         assert not [f["operacion"] for f in filas if not f[criterio]], criterio
 

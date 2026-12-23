@@ -194,9 +194,10 @@ def test_prisma_entrando_desde_el_aire_da_desviacion_positiva():
 
 def test_apertura_general_y_H_con_el_signo_de_k_por_E():
     r = _calc("flux_potencia_superficie_finita_apertura", area_m2=2.0, normal_superficie=[0.0, 3.0, 0.0])
-    assert r.ok and r.sello.verdict == "solo_numerico"
+    assert r.ok and r.sello.verdict == "verificado"
     r = _calc("reconstruccio_ona_restriccions_geometriches")
-    assert r.valores["Hz_A_m"] < 0 and r.sello.verdict == "solo_numerico"
+    # verificado desde §9.440: la amplitud se rehace con el Poynting promediado en un periodo
+    assert r.valores["Hz_A_m"] < 0 and r.sello.verdict == "verificado"
 
 
 def test_seidel_esferica_coincide_con_el_trazado_exacto():
@@ -347,7 +348,7 @@ def test_semiconductor_tipo_p_muy_dopado_cumple_accion_de_masas():
 
 def test_exergia_negativa_por_debajo_de_la_presion_muerta_es_correcta():
     r = _calc("exergia_flujo_gas_ideal", p_Pa=1000.0, T_K=300.0, T0_K=300.0)
-    assert r.valores["exergia_especifica_J_kg"] < 0 and r.sello.verdict == "solo_numerico"
+    assert r.valores["exergia_especifica_J_kg"] < 0 and r.sello.verdict == "verificado"
 
 
 def test_equilibrio_2d_con_direcciones_no_unitarias_da_fuerzas_en_newton():

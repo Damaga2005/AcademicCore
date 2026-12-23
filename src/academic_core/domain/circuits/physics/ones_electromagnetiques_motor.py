@@ -525,7 +525,8 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
         label=f"Metrología de Pulso ({envolvente.upper()}, FWHM={T_fwhm*1e9:.2f} ns)",
         before=f"T_fwhm={T_fwhm*1e9:.2f} ns, n={n:.2f}, area={area_haz:.4e} m2",
         after=f"P_pk={P_pk:.4e} W, Up={Up:.4e} J, E_pk={E_pk:.2f} V/m, H_pk={H_pk:.4f} A/m",
-        why="Integración analítica de potencia de envolvente temporal y balance energético de Poynting.",
+        why="FWHM medida sobre la amplitud del campo (la potencia sigue su cuadrado); "
+            "integración analítica de la envolvente y balance de Poynting.",
     )
 
     return {

@@ -21,7 +21,7 @@ def test_ona_mecanica_corda_potencia_i_velocitat():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
     # v = sqrt(100 / 0.01) = 100 m/s
     assert math.isclose(res.valores["velocidad_fase_m_s"], 100.0, rel_tol=1e-4)
     # lambda = 100 / 50 = 2 m
@@ -45,7 +45,7 @@ def test_acustica_velocitat_i_decibels():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
     # v_sonido a 20°C ~ 343 m/s
     assert 340.0 <= res.valores["velocidad_sonido_m_s"] <= 345.0
     # Intensidad a 10m: I = P / (4 * pi * r^2) = 1 / (400 pi) ~ 7.9577e-4 W/m2

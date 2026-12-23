@@ -17,22 +17,23 @@ import math
 import re
 from typing import Any
 from PySide6.QtCore import QBuffer, QPoint, Qt, QTimer
-from PySide6.QtGui import QFontDatabase, QKeySequence, QPainter, QPdfWriter, QPen, QShortcut
+from PySide6.QtGui import QColor, QFontDatabase, QKeySequence, QPainter, QPdfWriter, QPen, QShortcut
 from PySide6.QtSvg import QSvgGenerator
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QCompleter,
     QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
+    QMenu,
     QPlainTextEdit,
     QPushButton,
     QSlider,
     QSplitter,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QTextBrowser,
@@ -43,7 +44,11 @@ from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.physics_corrector import PanelCorrector
+from academic_core.ui.physics_esquema import PanelEsquema
+from academic_core.ui.physics_formulario import FormularioEntrada
 from academic_core.ui.physics_formulas import PanelFormulas
+from academic_core.ui.physics_resultados import html_resultados
+from academic_core.ui.physics_selector import Buscador, ComboOperacion
 from academic_core.ui.lab_view import PlotView, PlotView3D
 from academic_core.domain.circuits.physics.graficas import campo_carga_puntual_en, campo_cargas_en, csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, isosuperficie_potencial_cargas, lineas_campo_carga_puntual, mallas_equipotenciales_carga, proyecto_dcl_a_texto, proyecto_dcl_desde_texto
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
@@ -218,10 +223,10 @@ class LienzoDCL(QWidget):
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
         cx, cy = ancho / 2.0, alto / 2.0
-        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.setPen(QPen(QColor(theme.live.hairline)))
         pintor.drawLine(0, int(cy), ancho, int(cy))
         pintor.drawLine(int(cx), 0, int(cx), alto)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawRect(int(cx - 14), int(cy - 10), 28, 20)
         for tipo in self.elementos:
             if tipo == "apoyo_simple":
@@ -244,11 +249,11 @@ class LienzoDCL(QWidget):
                 pintor.drawLine(int(cx + 16), int(py), int(cx + 14), int(cy - 10))
                 pintor.drawText(int(cx + 20), int(py), "polea fija")
             elif tipo == "restriccion_lisa":
-                pluma = QPen(Qt.GlobalColor.black)
+                pluma = QPen(QColor(theme.live.ink))
                 pluma.setDashPattern([6.0, 4.0])
                 pintor.setPen(pluma)
                 pintor.drawLine(int(cx - 70), int(cy + 34), int(cx + 70), int(cy + 34))
-                pintor.setPen(QPen(Qt.GlobalColor.black))
+                pintor.setPen(QPen(QColor(theme.live.ink)))
                 pintor.drawText(int(cx + 74), int(cy + 38), "restricción lisa")
         mag_max = max((math.hypot(fx, fy) for _, fx, fy in self.fuerzas), default=0.0)
         if mag_max > 0:
@@ -258,8 +263,8 @@ class LienzoDCL(QWidget):
                 pintor.drawLine(int(cx), int(cy), int(ex), int(ey))
                 ang = math.atan2(cy - ey, ex - cx)
                 for des in (2.6, -2.6):
-                    hx = ex - 9 * math.cos(ang + des)
-                    hy = ey + 9 * math.sin(ang + des)
+                    hx = ex + 9 * math.cos(ang + des)  # las barbas, detrás de la punta
+                    hy = ey - 9 * math.sin(ang + des)
                     pintor.drawLine(int(ex), int(ey), int(hx), int(hy))
                 pintor.drawText(int(ex) + 4, int(ey) - 4, nombre)
         pintor.end()
@@ -285,8 +290,6 @@ class LienzoSeccionCapas(QWidget):
     librería: el nombre lo suministra el usuario.
     """
 
-    _PALETA = ("#8ecae6", "#ffb703", "#90be6d", "#f28482", "#bdb2ff", "#ffc8dd")
-
     def __init__(self, parent=None):
         super().__init__(parent)
         self.capas: list[tuple[str, float]] = []
@@ -311,13 +314,12 @@ class LienzoSeccionCapas(QWidget):
             pintor.drawText(10, 24, "sin capas: añade la primera capa")
             pintor.end()
             return
-        from PySide6.QtGui import QColor as _QC
         y = 8.0
         disponible = alto - 16.0
         for i, (nombre, espesor) in enumerate(self.capas):
             h_i = disponible * espesor / total
-            pintor.setBrush(_QC(self._PALETA[i % len(self._PALETA)]))
-            pintor.setPen(QPen(Qt.GlobalColor.black))
+            pintor.setBrush(QColor(getattr(theme.live, f"series{i}")))
+            pintor.setPen(QPen(QColor(theme.live.ink)))
             pintor.drawRect(16, int(y), ancho - 32, max(2, int(h_i)))
             pintor.drawText(22, int(y + min(h_i, 18.0)), f"{nombre} ({espesor:g})")
             y += h_i
@@ -374,7 +376,7 @@ class LienzoNivelesEnergia(QWidget):
         emax += margen
         def y_de(e: float) -> float:
             return alto - 24 - (e - emin) / (emax - emin) * (alto - 48)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         for i, e in enumerate(self.niveles):
             yy = y_de(e)
             pintor.drawLine(90, int(yy), ancho - 16, int(yy))
@@ -459,7 +461,6 @@ class LienzoRedCristalina(QWidget):
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
-        from PySide6.QtGui import QColor as _QC
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
         rango = max([max(p) for p in self.atomos] + [1.0])
@@ -469,15 +470,15 @@ class LienzoRedCristalina(QWidget):
         def proy(p):
             return (OX + (p[0] + 0.45 * p[2]) * escala / divisor,
                     OY + (-p[1] + 0.45 * p[2]) * escala / divisor)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawText(8, 20, f"Red {self.estructura}: {len(self.atomos)} átomos en la celda")
-        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.setPen(QPen(QColor(theme.live.hairline)))
         for i, j in self.enlaces:
             x1, y1 = proy(self.atomos[i])
             x2, y2 = proy(self.atomos[j])
             pintor.drawLine(int(x1), int(y1), int(x2), int(y2))
         orden = sorted(range(len(self.atomos)), key=lambda i: self.atomos[i][2])
-        pintor.setBrush(_QC("#4a7fb5"))
+        pintor.setBrush(QColor(theme.live.accent))
         for i in orden:
             x, y = proy(self.atomos[i])
             pintor.drawEllipse(int(x) - 7, int(y) - 7, 14, 14)
@@ -549,10 +550,10 @@ class LienzoRayosOptica(QWidget):
             return x0 + x * escala
         def PY(y: float) -> float:
             return eje_y - y * escala
-        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.setPen(QPen(QColor(theme.live.hairline)))
         pintor.drawLine(8, int(eje_y), ancho - 8, int(eje_y))
         # Lente en x=0: convergente (flechas) o divergente (barras)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawLine(int(PX(0.0)), int(eje_y - 70), int(PX(0.0)), int(eje_y + 70))
         if f > 0:
             for sgn in (1, -1):
@@ -680,7 +681,7 @@ class LienzoCircuitoSimple(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawRect(44, 44, ancho - 88, alto - 88)
         if not self.componentes:
             pintor.drawText(54, 64, "sin componentes: añade el primero")
@@ -753,7 +754,7 @@ class LienzoExperimento(QWidget):
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
         banco_y = int(alto * 0.68)
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawLine(16, banco_y, ancho - 16, banco_y)
         for x_band in range(24, ancho - 16, 28):
             pintor.drawLine(x_band, banco_y, x_band - 8, banco_y + 10)
@@ -872,10 +873,10 @@ class LienzoCicloPV(QWidget):
             return x0 + v / v_max * span_x
         def PY(p: float) -> float:
             return y0 - p / p_max * span_y
-        pintor.setPen(QPen(Qt.GlobalColor.gray))
+        pintor.setPen(QPen(QColor(theme.live.hairline)))
         pintor.drawLine(int(x0), int(y0), int(x0 + span_x), int(y0))
         pintor.drawLine(int(x0), int(y0), int(x0), int(y0 - span_y))
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pares = list(zip(self.estados, self.estados[1:]))
         if self.cerrar_ciclo and len(self.estados) > 2:
             pares.append((self.estados[-1], self.estados[0]))
@@ -967,7 +968,7 @@ class LienzoEsquemasEM(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         titulos = {"condensador": "Condensador plano con dielectrico",
                    "conductor": "Conductor recto con corriente",
                    "espira": "Espira circular con corriente",
@@ -981,12 +982,12 @@ class LienzoEsquemasEM(QWidget):
             for x, signo in ((cx - 70.0, "+"), (cx + 70.0, "-")):
                 pintor.drawRect(int(x) - 5, int(cy - 70), 10, 140)
                 pintor.drawText(int(x) - 4, int(cy - 80), signo)
-            pintor.setPen(QPen(Qt.GlobalColor.gray))
+            pintor.setPen(QPen(QColor(theme.live.hairline)))
             hx = int(cx - 56)
             while hx < int(cx + 58):
                 pintor.drawLine(hx, int(cy - 56), hx, int(cy + 56))
                 hx += 18
-            pintor.setPen(QPen(Qt.GlobalColor.black))
+            pintor.setPen(QPen(QColor(theme.live.ink)))
             for yy in (cy - 45.0, cy, cy + 45.0):
                 self._flecha(pintor, cx - 56, yy, cx + 56, yy)
             pintor.drawText(int(cx - 120), int(cy + 92),
@@ -1106,7 +1107,7 @@ class LienzoVolumenControl(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         pintor.drawText(8, 18, "Volumen de control y balance (Q > 0 entra; W > 0 sale)")
         balance = self.magnitudes()["balance_dEdt_W"]
         pintor.drawText(8, 36, f"dE/dt = entradas - salidas + Q - W = {balance:.6g} W"
@@ -1216,7 +1217,7 @@ class LienzoInstrumentos(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         pintor = QPainter(self)
         ancho, alto = self.width(), self.height()
-        pintor.setPen(QPen(Qt.GlobalColor.black))
+        pintor.setPen(QPen(QColor(theme.live.ink)))
         titulos = {"multimetro": f"Multimetro (modo {self.modo})",
                    "osciloscopio": "Osciloscopio (senoide; 2 periodos en pantalla, escala declarada)",
                    "termopar": "Termopar (sensor de temperatura)"}
@@ -1257,12 +1258,12 @@ class LienzoInstrumentos(QWidget):
             bw, bh = ancho * 0.74, alto * 0.66
             pintor.drawRect(int(bx), int(by), int(bw), int(bh))
             sx, sy, sw, sh = bx + 18, by + 16, bw * 0.62, bh - 32
-            pintor.setPen(QPen(Qt.GlobalColor.gray))
+            pintor.setPen(QPen(QColor(theme.live.hairline)))
             for i in range(11):
                 pintor.drawLine(int(sx + sw * i / 10.0), int(sy), int(sx + sw * i / 10.0), int(sy + sh))
             for i in range(9):
                 pintor.drawLine(int(sx), int(sy + sh * i / 8.0), int(sx + sw), int(sy + sh * i / 8.0))
-            pintor.setPen(QPen(Qt.GlobalColor.black))
+            pintor.setPen(QPen(QColor(theme.live.ink)))
             pintor.drawRect(int(sx), int(sy), int(sw), int(sh))
             escala = (sh / 2.0 - 8.0) / (p["amplitud_V"] + abs(p["offset_V"]) + 1e-30)
             n_puntos = 90
@@ -1371,12 +1372,13 @@ class PhysicsLabPanel(QWidget):
         self.bloque_combo.setAccessibleName("Dominio o bloque temático de física")
         for b_name, _ in BLOQUES_FISICA:
             self.bloque_combo.addItem(b_name)
-        self.op_combo = QComboBox()
+        self.op_combo = ComboOperacion()
         self.op_combo.setAccessibleName("Operación física")
-        self.buscador = QCompleter(list(calculadoras.OPERACIONES.keys()))
-        self.buscador.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        self.buscador.setFilterMode(Qt.MatchFlag.MatchContains)
-        self.op_combo.setCompleter(self.buscador)
+        self.buscador = Buscador()
+        self.buscador.elegida.connect(self._elegir_operacion)
+        self.shortcut_buscar = QShortcut(QKeySequence("Ctrl+F"), self)
+        self.shortcut_buscar.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.shortcut_buscar.activated.connect(self.buscador.setFocus)
         self.btn_cargar_muestra = QPushButton("Cargar muestra")
         self.btn_cargar_muestra.setToolTip("Carga la muestra canónica de esta operación física")
         # Sin emoji y con el atajo en el tooltip (spec §8.1, D17).
@@ -1389,6 +1391,7 @@ class PhysicsLabPanel(QWidget):
         # -- Panel «Configuración»: Dominio y Operación apilados, etiqueta encima (spec §8.1, D15, D8) --
         from academic_core.ui.workspace import PageHeader, Panel, Tabs
         configuracion = Panel("Configuración")
+        configuracion.add(self.buscador)
         for texto, combo in (("Dominio", self.bloque_combo), ("Operación", self.op_combo)):
             etiqueta = QLabel(texto)
             etiqueta.setProperty("role", "key")
@@ -1398,7 +1401,17 @@ class PhysicsLabPanel(QWidget):
             # El ancho lo pone el panel, no el texto más largo de la lista.
             combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             combo.setMinimumContentsLength(12)
-        # -- Panel «Parámetros de entrada (JSON)» --
+        self.etiqueta_variante = QLabel("Forma de dar los datos")
+        self.etiqueta_variante.setProperty("role", "key")
+        self.variante_combo = QComboBox()
+        self.variante_combo.setAccessibleName("Forma de dar los datos")
+        self.variante_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.variante_combo.setMinimumContentsLength(12)
+        self.etiqueta_variante.setBuddy(self.variante_combo)
+        self.variante_combo.activated.connect(self._al_cambiar_variante)
+        configuracion.add(self.etiqueta_variante)
+        configuracion.add(self.variante_combo)
+        # -- Panel «Datos»: formulario o JSON --
         self.editor_entrada = QPlainTextEdit()
         self.editor_entrada.setAccessibleName("Parámetros de entrada de la operación física en formato JSON")
         self.editor_entrada.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
@@ -1410,11 +1423,30 @@ class PhysicsLabPanel(QWidget):
         self.btn_sugerir_enunciado.setToolTip(
             "Propone la operación y pre-rellena el JSON desde el texto del enunciado"
         )
-        panel_enunciado = Panel("Enunciado (texto)")
+        panel_enunciado = Panel("Enunciado (texto)", collapsible=True)
         panel_enunciado.add(self.editor_enunciado)
         panel_enunciado.add(self.btn_sugerir_enunciado)
-        grupo_entrada = Panel("Parámetros de entrada (JSON)")
-        grupo_entrada.add(self.editor_entrada, 1)
+        panel_enunciado.set_collapsed(True, persist=False)
+        self.editor_enunciado.setPlaceholderText("Pega aquí el enunciado del ejercicio…")
+        # Recálculo tras editar un dato o elegir operación, agrupando cambios seguidos.
+        self._timer_calculo = QTimer(self)
+        self._timer_calculo.setSingleShot(True)
+        self._timer_calculo.setInterval(150)
+        self._timer_calculo.timeout.connect(self.ejecutar_calculo)
+        self.formulario = FormularioEntrada(self.editor_entrada)
+        self.formulario.editado.connect(self._timer_calculo.start)
+        self.formulario.calcular.connect(self.ejecutar_calculo)
+        self.pila_entrada = QStackedWidget()
+        self.pila_entrada.addWidget(self.formulario)
+        self.pila_entrada.addWidget(self.editor_entrada)
+        self.btn_json = QPushButton("JSON")
+        self.btn_json.setCheckable(True)
+        self.btn_json.setProperty("class", "subtle")
+        self.btn_json.setToolTip("Editar los datos como JSON")
+        self.btn_json.toggled.connect(lambda si: self.pila_entrada.setCurrentIndex(int(si)))
+        grupo_entrada = Panel("Datos")
+        grupo_entrada.actions.addWidget(self.btn_json)
+        grupo_entrada.add(self.pila_entrada, 1)
         # -- Panel «Resultados»: pestañas de resultados y traza (spec §7.3) --
         self.pestañas_resultados = Tabs()
         # Pestaña 1: Resumen y Magnitudes
@@ -1425,8 +1457,8 @@ class PhysicsLabPanel(QWidget):
         # Pestaña 3: Informe Técnico Completo
         self.texto_informe = QTextBrowser()
         self.texto_informe.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
-        self.pestañas_resultados.addTab(self.texto_resumen, "Magnitudes y Resultados")
-        self.pestañas_resultados.addTab(self.visor_traza, "Desarrollo Paso a Paso")
+        self.pestañas_resultados.addTab(self.texto_resumen, "Resultados")
+        self.pestañas_resultados.addTab(self.visor_traza, "Paso a paso")
         self.grafica = PlotView("Gráfica")
         self.lbl_grafica_desc = QLabel("este resultado no tiene gráfica")
         widget_grafica = QWidget()
@@ -1444,7 +1476,8 @@ class PhysicsLabPanel(QWidget):
         self._timer_anim.setInterval(60)
         self._timer_anim.timeout.connect(self._avanzar_animacion)
         fila_anim = QHBoxLayout()
-        self.btn_reproducir = QPushButton("▶ Reproducir")
+        from academic_core.ui.workspace import button_icon
+        self.btn_reproducir = button_icon(QPushButton("Reproducir"), "play")
         self.btn_reproducir.setToolTip("Reproduce/pausa la animación temporal de la gráfica")
         self.btn_reproducir.clicked.connect(self._alternar_reproduccion)
         self.btn_paso_anim = QPushButton("Paso →")
@@ -1470,8 +1503,10 @@ class PhysicsLabPanel(QWidget):
             fila_exp.addWidget(_btn)
         fila_exp.addStretch(1)
         lay_grafica.addLayout(fila_exp)
-        self.pestañas_resultados.addTab(self.texto_informe, "Informe Textual")
+        self.pestañas_resultados.addTab(self.texto_informe, "Informe")
         self.pestañas_resultados.addTab(widget_grafica, "Gráfica")
+        self.panel_esquema = PanelEsquema()
+        self.pestañas_resultados.addTab(self.panel_esquema, "Esquema")
         # DCL editable (PHY-VIS-002): tabla de fuerzas + lienzo vectorial.
         widget_dcl = QWidget()
         lay_dcl = QVBoxLayout(widget_dcl)
@@ -1512,7 +1547,7 @@ class PhysicsLabPanel(QWidget):
         lay_dcl.addWidget(self.lista_elementos)
         lay_dcl.addWidget(self.lienzo_dcl, 1)
         lay_dcl.addWidget(self.lbl_resultante_dcl)
-        self.pestañas_resultados.addTab(widget_dcl, "DCL (editable)")
+        self.pestañas_resultados.addTab(widget_dcl, "Cuerpo libre")
         # Campo 3D (PHY-VIS-003): reutiliza PlotView3D con líneas radiales.
         widget_campo = QWidget()
         lay_campo = QVBoxLayout(widget_campo)
@@ -2010,7 +2045,7 @@ class PhysicsLabPanel(QWidget):
         self.pestañas_resultados.addTab(self.panel_formulas, "Fórmulas")
         self.panel_corrector = PanelCorrector(
             lambda: (self.op_combo.currentText(), self.editor_entrada.toPlainText()))
-        self.pestañas_resultados.addTab(self.panel_corrector, "Corregir desarrollo")
+        self.pestañas_resultados.addTab(self.panel_corrector, "Corregir")
         self._actualizar_instrumento()
         self.lienzo_experimento.anadir_elemento("fuente", "Láser")
         self.lienzo_experimento.anadir_elemento("muestra", "Muestra")
@@ -2044,6 +2079,7 @@ class PhysicsLabPanel(QWidget):
         theme.apply_status_style(self.lbl_sello, "IDLE")
         panel_derecho = Panel("Resultados")
         panel_derecho.add(self.pestañas_resultados, 1)
+        self._agrupar_herramientas()
         izquierda = QWidget()
         lay_izq = QVBoxLayout(izquierda)
         lay_izq.setContentsMargins(0, 0, 0, 0)
@@ -2055,7 +2091,9 @@ class PhysicsLabPanel(QWidget):
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(izquierda)
         splitter.addWidget(panel_derecho)
-        splitter.setSizes([380, 520])
+        splitter.setSizes([400, 1040])
+        splitter.setStretchFactor(1, 1)
+        splitter.setChildrenCollapsible(False)
         self.page_header = hdr = PageHeader()  # spec §8.1
         hdr.set_primary(self.btn_calcular)
         hdr.add_secondary(self.btn_cargar_muestra)
@@ -2073,6 +2111,39 @@ class PhysicsLabPanel(QWidget):
         self.btn_sugerir_enunciado.clicked.connect(self._sugerir_desde_enunciado)
         self.btn_calcular.clicked.connect(self.ejecutar_calculo)
         self._al_cambiar_bloque(0)
+        # Solo las acciones del usuario recalculan (``activated`` no salta por código).
+        self.bloque_combo.activated.connect(lambda _i: self._timer_calculo.start())
+        self.op_combo.activated.connect(lambda _i: self._timer_calculo.start())
+
+    #: pestañas siempre visibles; el resto son herramientas, en el menú de la esquina
+    PESTANAS_FIJAS = ("Resultados", "Paso a paso", "Gráfica", "Esquema", "Informe", "Fórmulas", "Corregir")
+
+    def _agrupar_herramientas(self) -> None:
+        tabs = self.pestañas_resultados
+        menu = QMenu(self)
+        self._herramientas = [i for i in range(tabs.count()) if tabs.tabText(i) not in self.PESTANAS_FIJAS]
+        for i in self._herramientas:
+            tabs.setTabVisible(i, False)
+            menu.addAction(tabs.tabText(i), lambda i=i: self.abrir_herramienta(i))
+        self.btn_herramientas = QPushButton("Herramientas")
+        self.btn_herramientas.setProperty("class", "subtle")
+        self.btn_herramientas.setAccessibleName("Abrir una herramienta interactiva")
+        self.btn_herramientas.setMenu(menu)
+        tabs.setCornerWidget(self.btn_herramientas, Qt.Corner.TopRightCorner)
+        tabs.currentChanged.connect(self._ocultar_herramientas)
+
+    def abrir_herramienta(self, indice: int) -> None:
+        self.pestañas_resultados.setTabVisible(indice, True)
+        self.pestañas_resultados.setCurrentIndex(indice)
+
+    def _ocultar_herramientas(self, actual: int) -> None:
+        for i in self._herramientas:
+            self.pestañas_resultados.setTabVisible(i, i == actual)
+
+    def _elegir_operacion(self, operacion: str) -> None:
+        self.abrir_operacion(operacion)
+        self._timer_calculo.start()
+
     def _al_cambiar_bloque(self, index: int) -> None:
         if 0 <= index < len(BLOQUES_FISICA):
             _, ops = BLOQUES_FISICA[index]
@@ -2093,6 +2164,7 @@ class PhysicsLabPanel(QWidget):
         self.cargar_muestra_actual()
     def _sugerir_desde_enunciado(self) -> None:
         borrador = enunciado.proponer_borrador(self.editor_enunciado.toPlainText())
+        self.lbl_sello.setToolTip("")  # el de un cálculo anterior ya no vale
         if borrador.operacion is None:
             self.lbl_sello.setText("Sin sugerencia: describe el fenómeno del ejercicio")
             theme.apply_status_style(self.lbl_sello, "IDLE")
@@ -2122,8 +2194,19 @@ class PhysicsLabPanel(QWidget):
     def cargar_muestra_actual(self) -> None:
         op = self.op_combo.currentText().strip()
         muestra = muestras.MUESTRAS.get(op, {})
+        variantes = muestras.VARIANTES[op] if op in muestras.VARIANTES else ()
+        self.variante_combo.clear()
+        self.variante_combo.addItems(["Ejemplo general", *(nombre for nombre, _ in variantes)])
+        self.etiqueta_variante.setVisible(bool(variantes))
+        self.variante_combo.setVisible(bool(variantes))
         self.editor_entrada.setPlainText(json.dumps(muestra, indent=2, ensure_ascii=False))
+    def _al_cambiar_variante(self, indice: int) -> None:
+        op = self.op_combo.currentText().strip()
+        datos = muestras.VARIANTES[op][indice - 1][1] if indice > 0 else muestras.MUESTRAS[op]
+        self.editor_entrada.setPlainText(json.dumps(datos, indent=2, ensure_ascii=False))
+        self.ejecutar_calculo()
     def ejecutar_calculo(self) -> None:
+        self._timer_calculo.stop()
         op = self.op_combo.currentText().strip()
         if not op:
             return
@@ -2133,6 +2216,7 @@ class PhysicsLabPanel(QWidget):
         except Exception as exc:
             self.lbl_sello.setText(f"Error de formato JSON: {exc}")
             theme.apply_status_style(self.lbl_sello, "ERROR")
+            self.lbl_sello.setToolTip(f"Error de formato JSON: {exc}")
             return
         try:
             res = calculadoras.calcular({"operacion": op, "entrada": entrada})
@@ -2141,56 +2225,41 @@ class PhysicsLabPanel(QWidget):
         except Exception as exc:
             self.lbl_sello.setText(f"Error de cálculo: {exc}")
             theme.apply_status_style(self.lbl_sello, "ERROR")
+            self.lbl_sello.setToolTip(f"Error de cálculo: {exc}")
             self.texto_resumen.setPlainText(f"Excepción ocurrida durante el cálculo:\n{exc}")
             self.grafica.set_series([])
             self._series_completas = []
             self._fotogramas = ()
             self._grafica_actual = None
+            self.panel_esquema.mostrar(None)
             self.grafica_banda.set_series([])
             self.grafica_residuos.set_series([])
             self.lbl_incert_desc.setText(
                 "este resultado no incluye visualización de incertidumbre/residuos")
             self._timer_anim.stop()
             self.lbl_lectura.setText("sin gráfica temporal")
-            self.btn_reproducir.setText("▶ Reproducir")
+            self._rotular_reproducir(False)
             self.lbl_grafica_desc.setText("este resultado no tiene gráfica")
     def _mostrar_resultado(self, res: ResultadoFisica) -> None:
         # 1. Actualizar sello de verificación
         if res.sello.verdict == VERIFIED:
-            self.lbl_sello.setText(f"✔ VERIFICADO · {res.sello.method}: {res.sello.detail}")
-            theme.apply_status_style(self.lbl_sello, "SUCCESS")
+            texto, estado = "✔ Verificado", "SUCCESS"
         elif res.sello.verdict == DISCREPANT:
-            self.lbl_sello.setText(f"✖ DISCREPANTE · {res.sello.method}: {res.sello.detail}")
-            theme.apply_status_style(self.lbl_sello, "ERROR")
+            texto, estado = "✖ Discrepante", "ERROR"
         else:
-            self.lbl_sello.setText(f"ℹ {res.sello.method}: {res.sello.detail}")
-            theme.apply_status_style(self.lbl_sello, "WARNING")
-        # 2. Renderizar tabla de magnitudes e hipótesis
-        t = theme.current_tokens()
-        filas_html = [
-            f"<h3>Resultados Físicos Calculados: <code>{html.escape(res.operacion)}</code></h3>",
-            f"<table border='1' cellpadding='6' cellspacing='0' style='border-collapse:collapse; width:100%; border:1px solid {t.hairline};'>",
-            f"<tr style='background:{t.field};'><th>Magnitud</th><th>Valor</th><th>Unidades</th></tr>"]
-        for k, v in res.valores.items():
-            u = res.unidades.get(k, "—")
-            v_str = f"{v:.6g}" if isinstance(v, float) else str(v)
-            filas_html.append(f"<tr><td><b>{html.escape(k)}</b></td><td><code>{html.escape(v_str)}</code></td><td>{html.escape(u)}</td></tr>")
-        filas_html.append("</table>")
-        if res.hipotesis:
-            filas_html.append("<h4>Hipótesis Físicas Contrastadas</h4><ul>")
-            for h, estado in res.hipotesis:
-                filas_html.append(f"<li><b>{html.escape(h)}</b>: <i>{html.escape(estado)}</i></li>")
-            filas_html.append("</ul>")
-        if res.avisos:
-            filas_html.append(f"<h4>Avisos Físicos</h4><ul style='color:{t.error_ink};'>")
-            for a in res.avisos:
-                filas_html.append(f"<li>⚠ {html.escape(a)}</li>")
-            filas_html.append("</ul>")
-        self.texto_resumen.setHtml("".join(filas_html))
+            texto, estado = "Solo numérico", "IDLE"
+        # La píldora dice el veredicto; el método y el detalle, al pasar el ratón.
+        self.lbl_sello.setText(texto)
+        theme.apply_status_style(self.lbl_sello, estado)
+        self.lbl_sello.setMaximumWidth(16777215)
+        self.lbl_sello.setToolTip(f"{res.sello.method}: {res.sello.detail}")
+        # 2. Tabla de magnitudes e hipótesis
+        self.texto_resumen.setHtml(html_resultados(res, theme.current_tokens()))
         # 3. Actualizar traza paso a paso
         self.visor_traza.actualizar_traza(res.desarrollo())
         # 4. Actualizar informe textual plano
         self.texto_informe.setPlainText(res.como_texto())
+        self.panel_esquema.mostrar(res)
         series_graf = [(s.name, list(s.xs), list(s.ys)) for s in (res.grafica.series if res.grafica else ())]
         self.grafica.set_series(series_graf)
         # Animación/paneles coordinados: fotogramas por prefijo de la 1ª serie.
@@ -2336,15 +2405,20 @@ class PhysicsLabPanel(QWidget):
             f"(fotograma {idx + 1}/{len(self._fotogramas)})"
         )
 
+    def _rotular_reproducir(self, sonando: bool) -> None:
+        from academic_core.ui.workspace import button_icon
+        self.btn_reproducir.setText("Pausar" if sonando else "Reproducir")
+        button_icon(self.btn_reproducir, "square" if sonando else "play")
+
     def _alternar_reproduccion(self) -> None:
         if self._timer_anim.isActive():
             self._timer_anim.stop()
-            self.btn_reproducir.setText("▶ Reproducir")
+            self._rotular_reproducir(False)
             return
         if self.slider_anim.value() >= 100:
             self.slider_anim.setValue(0)
         self._timer_anim.start()
-        self.btn_reproducir.setText("⏸ Pausar")
+        self._rotular_reproducir(True)
 
     def _avanzar_animacion(self) -> None:
         valor = self.slider_anim.value() + 2

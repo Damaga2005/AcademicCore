@@ -413,10 +413,9 @@ def seidel_stop_desde_posicion(entrada: dict[str, Any], traza: Trace) -> dict[st
         u_m, u_p = u_marg0, u_prin_ini
         s_i = s_ii = s_iii = s_v = 0.0
         petzval = 0.0
-        altura_stop = None
+        # stop antes de la primera superficie: se retrocede la distancia desde su vértice
+        altura_stop = (y_m - dist_stop * u_m, y_p - dist_stop * u_p) if hasta_stop and k_stop == 0 else None
         for j in range(len(radios)):
-            if hasta_stop and j == k_stop:
-                altura_stop = (y_m + dist_stop * u_m, y_p + dist_stop * u_p)
             phi = (n_despues[j] - n_antes[j]) / radios[j]
             u_m2 = (n_antes[j] * u_m - y_m * phi) / n_despues[j]
             u_p2 = (n_antes[j] * u_p - y_p * phi) / n_despues[j]
@@ -424,11 +423,11 @@ def seidel_stop_desde_posicion(entrada: dict[str, Any], traza: Trace) -> dict[st
             s_i, s_ii, s_iii = s_i + t[0], s_ii + t[1], s_iii + t[2]
             petzval, s_v = petzval + t[3], s_v + t[4]
             u_m, u_p = u_m2, u_p2
+            if hasta_stop and k_stop == j + 1:  # tras esta superficie, antes de transferir a la siguiente
+                altura_stop = (y_m + dist_stop * u_m, y_p + dist_stop * u_p)
             if j < len(espesores):
                 y_m += espesores[j] * u_m
                 y_p += espesores[j] * u_p
-        if hasta_stop and k_stop == len(radios):
-            altura_stop = (y_m + dist_stop * u_m, y_p + dist_stop * u_p)
         return (s_i, s_ii, s_iii, s_v, petzval, altura_stop, y_m, y_p, u_m, u_p)
 
     _si, _sii, _siii, _sv, _petz, altura_stop, *_resto = trazar(y_prin0, u_prin0, True)

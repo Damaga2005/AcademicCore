@@ -16,6 +16,7 @@ from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import fisica_base
 from academic_core.domain.circuits.mathlab import mecanica_estadistica
 from academic_core.domain.circuits.mathlab import mecanica_potencial
+from academic_core.domain.circuits.mathlab import graficas
 from academic_core.domain.circuits.mathlab import graficas_verificacion
 from academic_core.domain.circuits.mathlab import ramas as RA
 from academic_core.errors import ValidationError
@@ -101,7 +102,19 @@ def test_numero_enorme_es_bad_input():
 # --- limpieza ----------------------------------------------------------------------
 
 def test_graficas_all_solo_nombra_lo_que_existe():
-    assert all(hasattr(_G, n) for n in graficas_verificacion.__all__)
+    assert all(hasattr(graficas_verificacion, n) for n in graficas_verificacion.__all__)
+    assert hasattr(graficas, "verifica") and hasattr(graficas, "caracteristicas")
+
+
+def test_ningun_all_de_mathlab_nombra_lo_que_no_existe():
+    """Al dividir módulos por tema quedaron listas que rompían ``import *``."""
+    rotos = {}
+    for m in pkgutil.iter_modules(pkg.__path__):
+        modulo = importlib.import_module(f"{pkg.__name__}.{m.name}")
+        falta = [n for n in getattr(modulo, "__all__", []) if not hasattr(modulo, n)]
+        if falta:
+            rotos[m.name] = falta
+    assert rotos == {}
 
 
 def test_ramas_dominio_de_no_arrastra_codigo_muerto():

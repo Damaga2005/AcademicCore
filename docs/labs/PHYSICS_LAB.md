@@ -11,7 +11,7 @@ Estado: **Aprobada la arquitectura y principios de diseño (Decisiones D1 a D5)*
 
 ## Estado actual (2026-12-22) — leer primero
 
-> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.418 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
+> Resumen de una página del estado vigente. El detalle por área está en `PHYSICS_GAP_MATRIX.md` (veredictos §9.4–§9.12), el inventario operación a operación en `PHYSICS_INVENTARIO_PHY.md` (332 operaciones) y la entrega por oleadas en §9.46–§9.433 de este documento. Las secciones anteriores a §9.46 son especificación normativa e historia: sus cifras son fotografías de su fecha (véase el addendum anterior).
 
 **Exámenes: qué no cuenta como resuelto (regla 11, 2026-12-22).** Los 21 tests que hacían parte del trabajo se han revisado: 19 pasan ahora los datos al motor y comparan su salida, y 2 quedan **no soportados** (xfail, sin ejecutar): la σ de la interferometría costera (Final enero 2022 P1.3) y las cuestiones teóricas de noviembre de 2025. `tests/test_fisica_examenes_parciales_motor.py` vigila que no aparezcan nuevos. El análisis es sintáctico: no detecta números deducidos a mano y escritos como literales, así que no demuestra que el resto cumpla la regla.
 
@@ -23,15 +23,15 @@ Los enunciados solo constan como resumen en los propios tests. Sin el original q
 
 | Bloque | Estado | Evidencia (resumen) | Hueco / límite declarado |
 |---|---|---|---|
-| Registro y núcleo común (contrato, constantes, unidades, materiales canónicos Si/Ge/GaAs/GaN (§9.181), inventario PHY) | **Cubierto** | 332 operaciones registradas; `audita_laboratorio_fisica()` 332/332; suite de física 76 ficheros / 1332 tests, exit 0 en local (sin CI, rerun de la suite de física sobre el árbol de este bloque el 2026-12-16 (§9.408)); suite completa del repositorio: **timeout de 7200 s al 15 % sin completar** (2026-12-13, con `tests/test_circuits_ci5_variantes_ngspice.py` excluido; §9.93) | — |
+| Registro y núcleo común (contrato, constantes, unidades, materiales canónicos Si/Ge/GaAs/GaN (§9.181), inventario PHY) | **Cubierto** | 332 operaciones registradas; `audita_laboratorio_fisica()` 332/332; suite de física 91 ficheros / 3.116 tests en verde en local el 2026-12-22, sin CI (`tools/physics_tests.py`, §9.433); suite completa del repositorio: **timeout de 7200 s al 15 % sin completar** (2026-12-13, con `tests/test_circuits_ci5_variantes_ngspice.py` excluido; §9.93) | — |
 | Cobertura fundamental por áreas (§9.4–§9.12): mecánica, electromagnetismo, termodinámica, ondas, óptica, fluidos… | **Cubierto / Parcial-Cubierto (9.12.2)** (matriz re-auditada: 35 Cubierto, 1 Parcial-Cubierto (9.12.2), 0 Parcial de 36 filas; §9.195 cerró el último parcial y §§9.196–§9.406 acotan 9.12.2 sin cambio de veredictos) | Operaciones con doble camino y sello por familia; detalle fila a fila en la matriz | Ver filas parciales siguientes |
 | Materiales y semiconductores (§9.10.2/§9.30–§9.31): cristalografía, difusión, vacantes, palanca, bandas/DOS, transporte, uniones | **Cubierto** | Catálogo canónico Si/Ge/GaAs/GaN (§9.181) + oleada 5 (`materiales_avanzados.py`) + magnetización Langevin/Brillouin e histéresis elemental play/Preisach + interacción de campo medio (§9.184) | — (acoplamiento de campo medio lineal como único modelo de interacción declarado, §9.184) |
 | Cuántica, átomos, nuclear y partículas (§9.12.1–§9.12.4) | **Parcial-Cubierto** (solo 9.12.2) | Pozo/túnel, niveles hidrogenoides y esperanzas ⟨r⟩/⟨1/r⟩/⟨T⟩, escalera armónica y momento angular, oscilador cuántico 1D y oscilador 3D isótropo, rotor rígido, partícula en caja 3D, pozo finito 1D ligado, acoplamiento de momento angular sin interacción (espectro J y dimensiones; sin energías), sistema de dos, tres y N estados con evolución (Rabi), niveles moleculares hasta h_e/O_e (sexto orden) + dataset CCCBDB de 125 diatomicas, conservación y colisiones relativistas (creación, multicuerpo CM y elástica/inelástica dinámica con ángulo CM y cascada a tres cuerpos y reparto N-cuerpos en marco arbitrario (§9.183)) | Formalismo general de otros sistemas: hueco. La degeneración de los sistemas canónicos queda demostrada por enumeración en §9.182. Datos espectroscópicos más allá de CCCBDB (CO/SiS/SiO/PN/NaCl/KCl/CaO/41K35Cl/23Na37Cl/39K37Cl/41K37Cl sexto, HF/AlH/C2/CS/MgO/LiH/NaH/ScH/NaD/HeH+/3HeH+/HeD+/HD+/3He2H+/13C2/26AlH/AlD/N2/15N2/14N-15N cuarto desde ExoMol y HCl (6 isotopologos) completo Dunham (44 Ylj c/u) desde IAO, CO completo Dunham (31 Ylj, Pastorek 2021) desde JQSRT, HF/DF completo Dunham (41 Yij c/u, Horiai-Uehara 2011) desde Chem. Phys. y NaCl completo Dunham (23 Yij Watson, Cabezas 2016) desde ApJ, §9.196–§9.406) y términos aún superiores: huecos |
 | Experimentación y simulación (§9.13–§9.14, oleada 4) | **Cubierto en su alcance** | Regresión con residuos/incertidumbre, calibración, integrador EDO Euler/RK4 con convergencia, calor explícito 1D/2D (FTCS) | Navier-Stokes numérico: **fuera de alcance** (NO04). Sin CFD |
 | Visualización científica (§9.15, oleadas 3 + VIS-002…007) | **Cubierto en su alcance declarado** | Gráficas en 23 operaciones (las 23 muestran gráfica en el panel, §9.409), pestaña «Fórmulas» filtrable, pestaña Gráfica con animación coordinada, DCL editable con apoyos/polea/restricción, campo 3D con líneas y mallas equipotenciales, banda ±1σ/residuos, exportación SVG/PDF/PNG/CSV e informe HTML, snapshots por huella | Isosuperficies generales por ray-casting, niveles por capas y selección por clic implementados (§9.69, §9.72). Diagramas §9.15.3 implementados: DCL, secciones, niveles, red cristalina, rayos, circuito sencillo, experimento, superceldas, ciclo p-V, esquemas E/M (condensador con dieléctrico, conductor, espira, solenoide y fuente), volumen de control con balance, instrumentos detallados (multímetro, osciloscopio y termopar) y exportación SPICE a CircuitsLab desde Circuito (§9.52–§9.99) |
 | Sellos, fórmulas y paso a paso (§9.409–§9.410) | **Parcial** | 34 métodos con comprobación externa propia y 186 rebajados por reformulación (§9.410); 770 fórmulas en 332 operaciones; desarrollo con datos, fórmulas, pasos del motor, sustituciones intermedias, resultados y comprobación; corrector de desarrollos; puerta `tools/physics_cert_gate.py` | 283 operaciones sin caso oficial (279 sin ningún caso externo); 0 ejemplos OpenStax sin soporte (114/114); 2 exámenes sin soporte en el motor (19 parciales resueltos el 2026-12-22); sin CI |
-| Presentación del paso a paso (§9.412–§9.417) | **Parcial** | Símbolos de física (constantes y subíndices), unidades, comprobación plegada, fórmulas anchas partidas y reajustadas; 4.284 vistas con fórmula en el visor (QtWebEngine, Linux sin pantalla) sin errores ni desbordes | Sin probar en Windows ni con pantalla real; no revisadas en imagen una a una tras los últimos cambios; en el texto del motor `T_H` sale como «T H»; con paso a paso, mediana 1,98 ms y 32 de 332 por debajo de 1 ms (§9.418) |
-| Validación externa (regla 11, oleada 6 y §9.409) | **114 casos coincidentes** | Matriz ejecutable `physics/validacion_externa.py`: 108 oficiales (40 UPC/EAFO y 68 magnitudes de ejemplos de OpenStax), 2 oráculos analíticos, 4 referencias experimentales (PAU) — 114 coinciden, 0 difieren (reejecutado el 2026-12-22) | Solo 49 de 332 operaciones tienen caso oficial; ningún ejemplo elegido queda sin soporte. Algunas entradas se derivaron a mano del enunciado y 12 ejemplos necesitaron modos añadidos después de conocer la respuesta (§9.409). NO01–NO04 cerrados (§9.54, §9.181, §9.186–§9.187, §9.195) |
+| Presentación del paso a paso (§9.412–§9.417) | **Parcial** | Símbolos de física (constantes y subíndices), unidades, comprobación plegada, fórmulas anchas partidas y reajustadas; 4.284 vistas con fórmula en el visor (QtWebEngine, Linux sin pantalla) sin errores ni desbordes | Sin probar en Windows ni con pantalla real; no revisadas en imagen una a una tras los últimos cambios; `PHYSICS_TIEMPOS.md` (2026-12-22, una máquina): cálculo, mediana 0,033 ms y 327 de 332 por debajo de 1 ms; con paso a paso, mediana 0,90 ms y 180 de 332 |
+| Validación externa (regla 11, oleada 6 y §9.409) | **249 casos coincidentes** (§9.434) | Matriz ejecutable `physics/validacion_externa.py`: 243 oficiales (83 UPC/EAFO, 5 MIT, 27 Saskatchewan, 1 LMU, 2 NTNU, 13 UPC Dispositivos y 112 magnitudes de ejemplos de OpenStax), 2 oráculos analíticos, 4 referencias experimentales (PAU) — 249 coinciden, 0 difieren (reejecutado el 2026-12-22) | Solo 99 de 332 operaciones tienen caso oficial; ningún ejemplo elegido queda sin soporte. Algunas entradas se derivaron a mano del enunciado y 12 ejemplos necesitaron modos añadidos después de conocer la respuesta (§9.409). NO01–NO04 cerrados (§9.54, §9.181, §9.186–§9.187, §9.195) |
 | Rankine con vapor real (saturado y sobrecalentado) | **Cubierto** (NO02 cerrado en §9.187) | Tablas de saturación y sobrecalentado IAPWS-IF97 integradas; Rankine resuelto desde el enunciado en ambos regímenes (§9.186–§9.187) | — (interpolación bilineal declarada en rejilla; salida de turbina como mezcla saturada declarada en la op con sobrecalentamiento) |
 
 **Ajustes Dunham «sexto orden».** El nombre indica cuántos términos tiene el modelo, no que sea más preciso. Comparando los residuos declarados en `datos_dunham_exomol.py` para el mismo dominio (2026-12-22, 74 parejas), en nueve especies el ajuste de sexto orden queda más de un 5 % peor que el de cuarto: CS, CaO, 7Li37Cl, 6Li35Cl, 6Li37Cl, 13C32S, C2, 13C2 y 12C13C (en los dos últimos, ≈0,34 frente a ≈0,15 cm⁻¹). Es una propiedad de los ajustes declarados, no un error de copia (ver el párrafo siguiente).
@@ -4234,3 +4234,379 @@ Valores y sellos de los ejemplos: idénticos. **Coste:** la suma del paso a paso
 - Con paso a paso: mediana 0,74 → 1,98 ms y suma de las 332, 730 → 1145 ms; por debajo de 1 ms pasan de 226 a
   32. La medición anterior es previa a §9.413. No se ha aislado cuánto aporta cada cambio posterior; el perfil
   señala sobre todo la escritura en LaTeX de las sustituciones. No se ha optimizado en esta entrega.
+
+### 9.419 Paso a paso más rápido y «T H» en el texto (2026-12-22)
+
+- Caché de los símbolos (`simbolos_nombres.py`) y de la parte sin números de cada fórmula, y comparación barata
+  antes de `ast.dump` (`sustituciones.py`). La salida del desarrollo de las 332 salió idéntica antes y después
+  de este cambio.
+- Antes y después medidos en la misma máquina con `tools/physics_tiempos.py`: cálculo, mediana 0,039 → 0,038 ms;
+  con paso a paso, mediana 2,22 → 1,06 ms, suma 1317 → 876 ms y por debajo de 1 ms 19 → 148 de 332. No son
+  comparables con las cifras de §9.418, tomadas en otra máquina. Es el tiempo de ejemplos repetidos: la primera
+  vez que se pide cada fórmula la caché está vacía.
+- En el texto del motor, un símbolo de una letra con subíndice sin Unicode se escribe pegado (`T_H` → «TH»).
+
+### 9.420 Corrector sobre el texto del alumno (2026-12-22)
+
+- La pestaña «Corregir desarrollo» deja de pedir JSON: se escribe una igualdad por línea y se devuelve el
+  mismo texto marcado (bien, mal, arrastre, no evaluada), con el trozo señalado y la causa al lado.
+  Módulos: `correccion_lectura.py`, `correccion_causas.py`, `correccion_escrita.py`. Sin IA y sin `eval`.
+- Una causa solo se afirma si, con ese cambio, sale el número escrito. Con la fórmula delante se exige además
+  que la fórmula cambiada coincida con la suya al variar los datos que nombra. Con solo el número se presenta
+  como «Tu número sale así». Si nada lo explica, lo dice.
+- **Comprobado:** escribiendo los resultados correctos del motor, 1.249 líneas en las 311 operaciones con
+  plantilla, ninguna marcada como mal (comprobación contra el propio motor: solo demuestra que no hay falsos
+  «mal» por lectura o nombres). Con números al azar, 950 «no sé», 1 causa (factor 2 por casualidad) y 2 sin
+  marcar como mal. Errores puestos a propósito en `ciclo_carnot`: `tests/test_fisica_correccion_escrita.py`.
+- **Límites:** no entiende prosa; las causas buscadas son una lista cerrada (logaritmo, seno/coseno, datos
+  intercambiados, factor, término, signo, cociente, exponente, °C, grados, prefijos; como mucho dos a la vez y
+  solo con fórmula); las causas se han probado caso a caso en pocas operaciones; no evalúa hipótesis físicas.
+  21 operaciones no tienen plantilla (sus resultados no salen de un paso escalar).
+- El corrector anterior por pasos (`corrector_procedimiento`) se conserva como API.
+
+### 9.421 Corrector: unidades, dato culpable y sustitución (2026-12-22)
+
+- Un banco de errores inyectados (`tools/physics_corrector_banco.py`) midió que §9.420 marcaba como mal 1.043
+  de 1.045 respuestas correctas con prefijo (km, mV…), daba por buenas 1.041 con unidad de otra magnitud y
+  casi nunca decía qué dato estaba mal.
+- Añadido: conversión y comprobación de unidades (`correccion_unidades.py`); dato concreto sin convertir, al
+  cuadrado, invertido, doble o mitad (`correccion_causas.por_dato`); número mal puesto al sustituir
+  (`correccion_sustitucion.py`); número que es el de otra magnitud; magnitudes calculadas en varios pasos.
+- **Medido tras el cambio** (mismo banco, el motor como referencia): 2.303 respuestas correctas y 751 con
+  prefijo, ninguna marcada como mal; 751 con unidad equivocada, todas marcadas; en conversión sin hacer (×0,001)
+  1.651 nombran el dato y 568 dan otra causa; con un dato al cuadrado, 2.007 y 81. «Nombra el dato» significa
+  que la variable aparece entre las candidatas; a menudo son varias, porque en un producto dan el mismo número.
+  Con números al azar: 950 «no sé», 1 causa casual.
+- El banco comprueba qué dice el corrector ante errores generados por él mismo, no errores reales de alumnos.
+
+### 9.422 Esquemas generados desde el cálculo (2026-12-22)
+
+- Hasta ahora los diagramas §9.15.3 eran editores que se rellenaban a mano; ningún resultado llegaba a ellos.
+  La pestaña «Esquema» dibuja ahora, al calcular, con los datos y resultados del motor, y exporta SVG, PDF y PNG.
+- 31 operaciones (`physics/esquemas.py`): planos inclinados (3), choques (3), proyectil, Atwood, viga, escalera,
+  fuerzas en un punto (2), movimiento circular, lente delgada, Snell, incidencia normal, circuitos (7), Carnot
+  T-S, Otto p-V, proceso p-V, pared térmica, cargas puntuales (2), niveles hidrogenoides y pozo infinito.
+- Si un modo no admite un dibujo honesto (reflexión total aparte, n > 6 en el pozo, cargas fuera de un plano
+  de coordenadas, más de 6 ramas o montaje mixto) no se dibuja. Cada dibujo declara qué está a escala y qué no.
+- **Comprobado:** los 31 con su caso de muestra: SVG válido, coordenadas dentro del lienzo, revisados en imagen;
+  geometría contra el cálculo en refracción, lente, plano, rozamiento y choques
+  (`tests/test_fisica_esquemas.py`). Con otros datos pueden solaparse rótulos: no está comprobado.
+  Sin probar en Windows ni en pantalla real.
+- Aviso previo, no causado por esto: una prueba que muestre un resultado en `PhysicsLabPanel` pasa, pero el
+  proceso termina con violación de segmento al cerrar (perfil de QtWebEngine sin liberar).
+
+### 9.423 Corrector: formas de escribir, todos los resultados y cierre sin caída (2026-12-22)
+
+- **Formas de escribir** (`correccion_formato.py`): viñetas, conectores («por tanto», «⇒»), comentarios al
+  final, «≈», potencias en superíndice o ×10^, millares con punto, «nombre: valor», cuentas en dos renglones,
+  varias en uno, LaTeX, negrita Markdown y unidades dentro de la cuenta. Medido con
+  `tools/physics_corrector_estilos.py` sobre 232 operaciones: antes 8 de 14 estilos no se entendían en ningún
+  caso; después los 14 en todos, y con el valor multiplicado por 1,37 los 14 siguen saliendo mal.
+- **Todos los resultados** (`correccion_resultados.py`): vectores, listas y diccionarios se piden componente a
+  componente y se admite «v = (1, 2, 3)». Las 332 operaciones tienen plantilla (antes 311); rellenada con los
+  valores del motor, 2.171 líneas y ninguna marcada mal (no prueba que el motor calcule bien).
+- **Sigue sin hacer:** entender frases o razonamientos; plantillas de más de 30 renglones se cortan; de las
+  series largas solo se piden máximo y mínimo cuando no hay otro resultado.
+- **Caída al salir**: las páginas web se destruyen antes que su perfil (`latex_view.py`). Probado en las
+  pruebas y abriendo y cerrando la vista en Linux sin pantalla.
+
+### 9.424 Mapa del cálculo y rótulos que no se pisan (2026-12-22)
+
+- **Mapa del cálculo** (`esquemas_calculo.py`): datos, pasos y resultados, con una flecha cuando un nombre
+  aparece en la fórmula del siguiente. Sale de los pasos que ejecuta el motor; no es el montaje físico.
+  329 de 332 operaciones (las 3 restantes solo devuelven ceros o series). **Límite:** 1.242 de 2.156
+  resultados quedan unidos a un paso; el resto el motor lo calcula en código que la traza no observa
+  (vectores, bucles) y se dibuja a trazos.
+- **Rótulos**: el lienzo coloca los textos al final y aparta los que se pisan. Con
+  `tools/physics_esquemas_banco.py` (datos multiplicados al azar por 0,3–3): antes 26 de 559 dibujos con
+  rótulos montados; después 1 de 559 (1 de 2.796 en 100 vueltas). El ancho de letra es una estimación.
+
+### 9.425 Sesenta operaciones con dibujo físico (2026-12-22)
+
+- De 31 a 60: oscilador (libre y amortiguado), tubos, Doppler, doble rendija, red, fibra, Brewster, Venturi,
+  flotación, compuerta, vasos comunicantes, intercambiador, peralte, cúpula, péndulo, frenado viscoso, río,
+  Lennard-Jones, círculo de Mohr, Hohmann, órbita, carga en campo, selector, espectrómetro, hilos, varilla,
+  cuerpo negro y regla de la palanca. Las otras 272 tienen solo el mapa del cálculo (§9.424).
+- Revisando las imágenes salieron tres errores de dibujo (campo del selector al revés, impulsos de Hohmann sin
+  invertir al bajar de órbita y líquido ligero en la rama equivocada), corregidos y con prueba propia.
+- `tools/physics_esquemas_banco.py 40`: 2.112 dibujos sin rótulos montados (ancho de letra estimado); 270
+  juegos de datos al azar rechazados por el motor y 18 sin dibujo (órdenes de difracción no visibles).
+- **No probado:** la mayoría de los dibujos solo se han revisado a ojo con los datos de ejemplo.
+
+### 9.426 Corrector: grados Celsius donde van kelvin (2026-12-22)
+
+- Si el número sale con una o todas las temperaturas en °C (o con 273,15 sumado de más), se nombra la
+  causa. Probado con dos casos de Carnot; la detección mira nombres que empiezan por «T».
+
+### 9.427 Mapa del cálculo para las 332 operaciones (2026-12-22)
+
+- Los resultados sin fórmula que los una a un dato se enlazan **por perturbación**: se cambia cada dato,
+  se recalcula y se ve qué resultado se mueve (línea a trazos). Antes: 329 mapas y 1.242 de 2.156
+  resultados enlazados. Ahora: 332 mapas y 2.091 de 2.171 (1.248 por fórmula y 843 por perturbación).
+- 80 resultados quedan sueltos: no cambian con ningún dato numérico que el motor admita.
+- Una perturbación muestra que hay dependencia con los datos de ese ejemplo; no que no la haya en otros.
+- Medido aquí: mediana 3,1 ms, p95 50 ms, máximo 2,27 s (`navier_stokes_canal_2d`). Se calcula al elegirlo.
+
+### 9.428 Vista «Cómo varía» (2026-12-22)
+
+- Curva de un resultado frente a un dato, entre ×0,25 y ×2,5 de su valor, con cada punto calculado por
+  el motor; se corta donde el motor rechaza el dato. Se eligen dato y resultado.
+- Disponible en 307 de 332 operaciones (las demás no tienen un dato numérico suelto que mueva un resultado).
+- Tiene un presupuesto de 1,5 s: en las operaciones lentas la curva sale con menos puntos.
+
+### 9.429 Dibujo físico en 322 operaciones (2026-12-22)
+
+- De 60 a 322. Módulos nuevos por tema: `esquemas_sistemas_opticos`, `esquemas_ondas_em`,
+  `esquemas_niveles`, `esquemas_electrico`, `esquemas_particulas`, `esquemas_cuerpos`, `esquemas_medios`,
+  `esquemas_curvas`, `esquemas_montajes`, `esquemas_fuentes`, `esquemas_diagramas`.
+- Sin dibujo (10): acoplamiento de momento angular, pozo de potencial 1D por tipo, degeneración,
+  ecuaciones de Maxwell en forma integral, masas efectivas, números adimensionales, operadores diferenciales, potenciales
+  gauge, propagación de errores y verificación de contorno.
+- No todos son dibujos del montaje: parte son gráficas, diagramas de niveles o de bloques. Cada uno dice
+  al pie qué está a escala y qué es esquemático.
+- Un dibujo solo se muestra en los modos que representa (p. ej. no hay telescopio para una lupa).
+- La revisión visual encontró errores físicos, corregidos: barrera de la unión p-n (restaba la tensión
+  inversa), rozamiento dibujado con Fr = 0, eje del disco y de la lámina en el plano en vez de
+  perpendicular, y una fuerza nula dibujada como flecha.
+- `tools/physics_esquemas_banco.py 25`: 6.878 dibujos con datos al azar sin rótulos montados (ancho de
+  letra estimado); 1.159 juegos rechazados por el motor y 13 sin dibujo.
+- **No probado:** los dibujos se han revisado a ojo, casi siempre con un único juego de datos; que no
+  haya rótulos montados no demuestra que la física del dibujo sea correcta en otros casos. Solo unos
+  pocos tienen prueba de geometría. Sin probar en Windows ni en la ventana real.
+
+### 9.430 Auditoría automática de dibujos, mapa y fórmulas (2026-12-22)
+
+- **Signo de los datos:** se cambió el signo de cada dato y se miró si el dibujo reaccionaba (71 casos sin
+  reacción, revisados). Errores corregidos: la onda plana se dibujaba igual en cualquier dirección; el
+  selector trazaba recta una partícula que se desvía; la doble rendija no situaba el punto pedido; el dipolo
+  no seguía su eje; la fuerza sobre la espira no tenía sentido; el momento angular ignoraba r_CM y v_CM;
+  el trazado de rayos perdía el signo de la altura; faltaban las cargas en los conductores concéntricos.
+- **Datos ausentes o extremos:** ocho modos se quedaban sin dibujo por un dato opcional; seis ya dibujan.
+  Los dos restantes son degenerados (velocidades nulas, tiempo de 10⁶ s).
+- **Contraste:** los niveles vecinos que calcula el dibujo (hidrogenoide, oscilador, rotor) coinciden con
+  los que da el motor al pedírselos.
+- **Mapa:** salía código del programa en 190 de 2.086 fórmulas; ahora ninguna (las que no se pueden escribir
+  se cuentan al pie). Con más de 40 flechas se abre siguiendo un solo resultado; se puede elegir otro o todos.
+- **No probado:** la auditoría detecta dibujos que no reaccionan, no dibujos que reaccionen mal. Sigue sin
+  haber revisión independiente de la física de cada dibujo, ni prueba en Windows.
+
+### 9.431 Explorar el problema moviendo un dato (2026-12-22)
+
+- En la vista «Dibujo»: se elige un dato y un control lo mueve de ×0,2 a ×3 (enteros, ±10); el motor
+  recalcula, el dibujo se rehace y se ven los resultados junto a los del enunciado. «Animar» recorre el
+  intervalo y «Volver» restaura. Si el motor rechaza el valor, se dice por qué.
+- Disponible en las 298 operaciones con dibujo y algún dato numérico suelto. En 262 el dibujo cambia al
+  mover el dato elegido por defecto; en las demás cambian los resultados escritos o nada visible.
+- Probadas 5.420 posiciones (cuatro por dato): ninguna excepción; 9 tardaron más de 200 ms.
+- Corregido: «transmitancia T» y dos fracciones salían con unidad (teslas, faradios, henrios).
+- **No probado:** no hay prueba en ventana real ni en Windows. En una de las pasadas con cuatro procesos
+  se cayó un proceso de pruebas (violación de segmento en la prueba del informe HTML); no se reprodujo en
+  8 pasadas posteriores ni en 4 sin este cambio, y la causa no está determinada.
+
+### 9.432 Seis operaciones más rápidas, con los mismos resultados (2026-12-22)
+
+| Operación | Antes (ms) | Ahora (ms) | Cambio |
+|---|--:|--:|---|
+| `navier_stokes_canal_2d` | 79–98 | 38 | con divergencia exactamente nula la presión es nula: no se transforma |
+| `esperanzas_hidrogenoides` | 2,4 | 0,73 | recurrencia sobre toda la malla |
+| `rotacion_libre_euler_general` | 2,3 | 0,87 | RK4 por componentes, mismas operaciones y orden |
+| `periodo_oscilacion_cuadratura` | 2,1–3,3 | 1,55 | la malla gruesa reutiliza los nodos de la fina |
+| `simulacion_calor_1d` / `2d` | 8,0 / 12,4–12,7 | 7,0 / 11 | vistas de los búferes cortadas una vez |
+
+- **Igualdad:** las 332 con su ejemplo (valores, sellos y pasos) y 720 casos al azar de estas seis (incluidos
+  los rechazados) salen idénticos al código anterior. Los casos al azar no forman parte del repositorio.
+- Tiempos de cálculo en una máquina de 4 hilos, mínimo de varias repeticiones; no son un umbral.
+- `operadors_diferencials_maxwell` (17 ms) sigue igual: su tiempo es álgebra simbólica de MathLab.
+
+### 9.433 Pruebas de Física más rápidas (2026-12-22)
+
+- `python tools/physics_tests.py` ejecuta las pruebas de Física, arquitectura y LaTeX en paralelo, dando a
+  pytest la carpeta y filtrando por nombre. Con los ficheros sueltos recorría `tests/` una vez por fichero:
+  la recogida tardaba 14,6 s por proceso y ahora 2 s. Se recogen las mismas pruebas.
+- La prueba de claves repetidas ya no retiene en memoria los árboles de los ~1.500 ficheros de prueba
+  (12,7 → 6 s) y la de «hay mapa para todas» se reparte en ocho trozos.
+- En una máquina de 4 hilos: 43–54 s en tres ejecuciones, frente a 59–78 s con la orden anterior. 3.241
+  pasan, 1 omitida, 2 fallos esperados. CI no se ha cambiado.
+- Las puertas de arquitectura de todo `src` leen y recorren cada fichero una sola vez y guardan solo
+  importaciones, nombres visibles y anotaciones: el fichero pasa de 29,6 s a unos 14 s. Con un módulo con
+  cuatro infracciones inyectadas, antes y después fallan igual.
+
+# 9.434 Validación externa: exámenes universitarios resueltos y más ejemplos de OpenStax
+
+Matriz ejecutable: **249 casos en alcance, 249 coinciden, 0 difieren** (antes 114): 83 UPC/EAFO, 5 de MIT, 27 de Saskatchewan, 1 de la LMU, 2 de la NTNU, 13 de Dispositivos Electrónicos UPC y 112 de OpenStax oficiales,
+2 analíticos, 4 experimentales. Operaciones con caso oficial: **99 de 332** (233 sin él; 230 sin ningún caso externo).
+
+- UPC (`validacion_examenes_upc.py`, U01–U18): Física (parciales 2018, 2020, 2021, 2021-22) y Electromagnetismo (parciales 2020, 2022, 2024, 2025 y finales
+  2021–2024) y final EAFO 2024. Fuente leída como imagen: la capa de texto de esos PDF pierde los signos menos. Tolerancias 0,5–1 % por el
+  redondeo y por K = 9·10⁹; una energía oficial truncada («13 µJ» por 13,5) lleva 4 %.
+- OpenStax (`validacion_openstax.py`, OS51–OS78): impulso, rodadura, onda electromagnética, pozo, fisión, fuerza magnética, selector de velocidades, efecto Hall, ciclotrón, Biot-Savart, dieléctrico, Lorentz, inductancia mutua, calorimetría, tobera, solenoide, onda plana,
+  resistencias, RL, fem de movimiento, reflexión total, cuerpo negro, cuantización, hidrógeno, degeneración y oscilador.
+- **Discrepancias con la solución oficial, no incluidas en la matriz** (2): parcial 09/04/2025 P1b, la solución da
+  Ex = −0,455·Ka/R y el motor +0,455 (con λ = a·sin(θ/4) la integral ∫sin(θ/4)·cos θ es negativa, luego Ex > 0:
+  errata de signo); parcial 04/04/2022 P3d, la carga se imprime positiva (3,54·10⁻¹⁴ C) pese a ρ = −4ε₀.
+- MIT 3.091SC (`validacion_examenes_mit.py`, M01–M02): fracción de vacantes en cobre. Para no derivar la entropía en el
+  test, `vacantes_concentracion` admite ahora el prefactor A del enunciado.
+- MIT 10.302 (M03): aguja con punta aislada; `aleta_e_intercambiador_cruzado` admite ahora `diametro_m`,
+  `punta_adiabatica: true` y devuelve `T_extremo_K`.
+- MIT 3.091SC (M04): longitud de difusión; `difusion_arrhenius` admite `D_m2_s` dado en lugar de `D0_m2_s` y `Q_J_mol`.
+- University of Saskatchewan PHYS 117.3 (`validacion_examenes_usask.py`, S01–S14, respuestas oficiales de 2015, 2016, 2019 y 2021):
+  empuje, continuidad, Venturi, Poiseuille, niveles sonoros, bloque contra muelle, tubo cerrado, desintegración y lente. Motor ampliado: cuerpo por
+  masa (densidad o pesada sumergida), caudal másico, radios, Venturi y longitud por Poiseuille; fuente puntual solo con
+  niveles; muelle fijo a una pared; velocidad del sonido por temperatura; decaimiento desde dos actividades. Un dato del fluido solo se omite declarando
+  `fluido_ideal`, `horizontal`, `seccion_uniforme` o `solo_diferencia`.
+- LMU München PN1 WS 2018/19 (`validacion_examenes_lmu.py`, L01): despegue vertical; `leyes_newton` admite `gravedad_m_s2`.
+- NTNU Taiwán, final dic. 2025 (`validacion_examenes_ntnu.py`, N01): `rotacion_radio_variable`; la masa es relleno declarado.
+- UPC Dispositivos Electrónicos (`validacion_examenes_dispositivos.py`, D01–D10): cuestiones de fundamentos, un examen final de 2020, un ejercicio de unión PN y una
+  entrega resuelta. `calculadora_semiconductors_fermi_i_dopatge` admite `ni_m3` (sin Eg, Nc ni Nv) y
+  `sin_transporte` (sin movilidades); `union_pn_canonica` admite `ni_m3` y `eps_r` en lugar de `material_id`. En D09 los
+  índices h, k, l son relleno declarado.
+- Cambio del comparador: `cantidad` admite índices de vector (`r_CM.1`).
+- Descartados a propósito porque el test habría tenido que derivar un dato: generador (ω a partir de un cuarto de vuelta),
+  sonido (rms a partir de la amplitud), Bernoulli (velocidades a partir del caudal), equilibrio térmico (capacidades m·c).
+
+**No demostrado:** cada caso valida solo las magnitudes listadas. La búsqueda **no** ha recorrido todas las universidades ni
+todos los cursos: copias locales de exámenes y material resuelto de UPC (parte), OpenStax vols. 1–3 (parte), algunos cursos de MIT OCW
+(con casos solo de 3.091SC y 10.302) y una parte de los exámenes de Saskatchewan. De Europa fuera de la UPC solo se han abierto la LMU, Halle y TUM. En Asia: NTNU (Taiwán); el examen de ingreso de Kioto (2026) publica intenciones y respuestas simbólicas; la tarea resuelta de Chonnam (Corea) no incluye enunciados; en China solo se localizaron plataformas de documentos de terceros.
+
+# 9.435 Interfaz del panel (2026-12-22)
+
+Sin cambios en el motor. Módulos nuevos: `ui/physics_selector.py` (nombres legibles y buscador, Ctrl+F),
+`ui/physics_formulario.py` (un campo por dato, sincronizado con el JSON, que sigue siendo la fuente de verdad) y
+`ui/physics_resultados.py` (tabla de resultados e hipótesis; las series largas se recortan y completas quedan en «Informe»).
+
+- Siete pestañas fijas; las herramientas interactivas, en el menú «Herramientas».
+- Elegir una operación o editar un dato recalcula (150 ms después). El sello muestra solo el veredicto
+  («Verificado», «Discrepante», «Solo numérico»); método y detalle, al pasar el ratón.
+- Los lienzos usan los colores del tema; en el cuerpo libre las puntas de flecha se dibujaban al revés.
+- Medido en un contenedor Linux sin pantalla, las 332 con su ejemplo (abrir y calcular): mediana 21 ms, percentil 95
+  65 ms, máximo 490 ms (`operadors_diferencials_maxwell`, por el motor).
+- Pruebas: `tests/test_fisica_interfaz.py`.
+
+**Límites:** sin probar en Windows ni con pantalla real. Las tildes de nombres y etiquetas salen de una lista cerrada;
+los nombres se derivan del identificador (quedaban algunos en catalán o abreviados; resuelto en §9.436). Las etiquetas de los resultados y de las
+herramientas interactivas no se han revisado una a una.
+
+### 9.436 Nombres en castellano, los diez dibujos que faltaban y revisión de los demás (2026-12-22)
+
+**Nombres.** `physics/nombres_operaciones.py` da un nombre en castellano a cada una de las 332 operaciones (antes
+se derivaba del identificador y salían en catalán o abreviados). El identificador no cambia. Una prueba exige que
+estén las 332 y que no se repitan.
+
+**Dibujos que faltaban.** Las diez operaciones sin dibujo ya lo tienen (`esquemas_campos.py`,
+`esquemas_cuanticos.py`, `esquemas_medidas.py`). El de las ecuaciones de Maxwell es cualitativo y el pozo de
+potencial solo cubre el tipo `racional_upc`.
+
+**Revisión.** Se miraron en imagen las 332 sobre sus datos de ejemplo. Errores encontrados y corregidos:
+
+- fuerza hidrostática: la flecha de presión no era perpendicular a la placa;
+- condiciones de contorno generales: la normal (del medio 1 al 2) apuntaba al medio 1;
+- reacción con varios cuerpos: se dibujaba un producto habiendo tres;
+- desintegración de una partícula: se dibujaba como un proyectil contra un blanco;
+- balances de volumen de control: las flechas de calor y trabajo no seguían el signo;
+- textos: velocidad de deriva ausente, datos sin unidades, restos en catalán y expresiones con `*` y `^`; en el
+  calor 2D, bordes fríos en rojo; en el choque relativista, ruido de redondeo rotulado como velocidad.
+
+`tests/test_fisica_esquemas_fisica.py` lee la geometría del SVG y comprueba perpendicularidad, sentidos,
+recuentos y proporciones en los casos corregidos y en parte de los nuevos.
+
+**No comprobado:** la revisión la hizo quien generó los dibujos, no una persona independiente; las comprobaciones
+automáticas cubren unas decenas de operaciones, no las 332; solo se miró el ejemplo de cada una (otros modos y
+otros signos pueden tener errores); no se probó en Windows ni en pantalla real.
+
+### 9.437 Corrector, datos sin signo, trazabilidad y bucles (2026-12-22)
+
+**Corrector.** Tres añadidos, todos deterministas y sin IA:
+
+- Frases (`correccion_prosa.py`): de «como el gas es ideal, QH = … J» o «η vale 0,5» se saca la igualdad. Solo si el nombre es una magnitud del problema (o el último de una frase de tres palabras o más antes del «=»); una frase negada no se toma.
+- Otro método: un paso con una magnitud que el motor no calcula se comprueba como cuenta (marca «≡») y su valor sirve para las líneas siguientes. No se juzga si ese paso es físicamente el que toca. Solo se marca mal cuando la cuenta es de números puros; con nombres que no cuadran queda sin evaluar.
+- Hipótesis (`correccion_hipotesis.py`), lista cerrada: con o sin rozamiento, sin amortiguamiento, choque elástico o inelástico y energía cinética, proceso isotermo, isobaro, isocoro o adiabático, y «no relativista». Si los datos no lo deciden, se dice que no se comprueba. Una frase fuera de la lista no se evalúa.
+
+Banco de respuestas: ninguna respuesta correcta de `physics_corrector_banco.py` marcada como mal (2.434 de esas), y los 14 estilos de escritura reconocidos en 260 operaciones. Ese banco no prueba frases ni hipótesis: esas solo tienen los casos de `test_fisica_correccion_escrita.py`.
+
+**Datos sin signo** (`entradas_fisicas.py`). Clasificación por clave, con excepciones por operación cuando la misma letra significa otra cosa. Quedan fuera a propósito cargas, corrientes, campos, posiciones, velocidades, temperaturas que pueden venir en °C, incrementos, radios de curvatura, índices, permitividades y la altura del taco sobre el centro de la bola. La clasificación es de criterio y solo cubre las claves que aparecen en los ejemplos.
+
+**Trazabilidad de la interfaz.** `tools/physics_trazabilidad_ui.py` exporta el dibujo de las 332 (SVG, PDF, PNG) y las 23 gráficas (SVG, PDF, PNG, CSV, informe) y comprueba que cada archivo se abre y no está vacío; no mira su aspecto. La matriz por áreas usa `areas.py`: la asignación operación → área es nuestra, a partir del PHY-ID. Diez operaciones (experimentación, cómputo, fabricación, fotónica) no caben en las 36. Las áreas Maxwell y potenciales, Segundo principio, Ciclos y Partículas no tenían ninguna operación con caso oficial (estado posterior en §9.438).
+
+**Bucles.** El paso a paso desarrolla las tres primeras vueltas de cada asignación de un bucle, numeradas, con un máximo de 24 pasos añadidos. Las demás vueltas, incluida la última, no se escriben.
+
+### 9.438 Segundos caminos, casos nuevos y corrección paso a paso (2026-12-22)
+
+**Segundos caminos** (`segundo_camino.py` y `segundos_*.py`). 116 operaciones vuelven a obtener magnitudes del resultado por una ruta distinta (integración o derivación numérica, raíces, balances, sumas de fasores). En los 332 ejemplos quedan 311 «verificado» y 21 «solo numérico»; antes eran 195 y 137. Límites:
+
+- «verificado» cubre las magnitudes que la comprobación recalcula, no todas las del resultado; el detalle del sello dice cuántas son;
+- los escribió quien escribió el motor: usan otro método, pero pueden compartir una mala interpretación del enunciado o una convención;
+- varios solo cubren un modo de la operación (un tipo de lente, de proceso o de geometría);
+- si no coinciden, ante el usuario el resultado queda «solo numérico» con el motivo, nunca «discrepa»: con ceros o factores de 10⁶ los métodos numéricos pierden precisión. La coincidencia exacta solo se exige en los ejemplos (puerta y pruebas);
+- las 21 restantes son sustituciones directas en una fórmula, o no tienen una ruta independiente que se haya escrito.
+
+**Fallos del motor encontrados al hacerlos, ya corregidos:**
+
+- el momento lineal en el umbral de producción se dividía por c² en vez de por c, y salía con sello «verificado»;
+- se admitía un rozamiento cinético mayor que el estático, y el bloque salía acelerando en contra;
+- el sensor de combustible recortaba el nivel a [0, 1] sin avisar;
+- la energía cinética umbral perdía precisión por cancelación.
+
+**Ampliaciones:** `ciclo_carnot` admite el rendimiento en lugar de T_H, y el trabajo o el calor por ciclo en lugar de los datos del gas; `cambio_fase_energia` da ΔS (y la del universo si se da el foco); la conservación en partículas incluye π⁰, antiprotón, kaones y la extrañeza.
+
+**Casos oficiales.** Diez ejemplos más de OpenStax (13 magnitudes): 262 de 262 coinciden en total. Cuatro ejemplos quedan declarados sin soporte (2:4.1, 2:4.9, 2:16.1 y 3:11.6). En una segunda tanda, cuatro problemas de final de capítulo con solución publicada (4.45, 4.55, 4.57 y 16.37; 7 magnitudes): 269 de 269 coinciden. Para el 16.37, `corrent_desplacament_camp_induit_condensador` admite área, separación y dV/dt en lugar de la corriente. Después, el problema 3:11.59 (π⁻ → μ⁻ + ν; 3 magnitudes) con una entrada alternativa de `decaimiento_cascada_tres_cuerpos` (desintegración en dos cuerpos en reposo, masas en MeV/c²): 272 de 272 coinciden, y las 36 áreas tienen al menos un caso oficial. Un caso por área no valida el resto de sus operaciones: siguen 228 de 332 sin ninguno. El modo de dos cuerpos tiene dibujo propio y pruebas en `test_fisica_desintegracion_dos_cuerpos.py`; en la interfaz se elige en «Forma de dar los datos», igual que la corriente desde la tensión y el Carnot inverso (`muestras.VARIANTES`). Última tanda: OpenStax 1:11.23a, 2:10.53 y 2:12.31 (7 magnitudes): 279 de 279 coinciden y quedan 225 de 332 operaciones sin caso oficial. 1:11.27 queda declarado sin resolver porque su respuesta publicada contradice la condición de rodadura con sus propios datos. Después se añadió 2:2.43b (energía de traslación por molécula): 280 de 280 y 224 operaciones sin caso oficial.
+
+**Paso a paso** (`correccion_guiada.py`, botón «Paso a paso» del corrector). Lista los pasos del motor con su estado (bien, mal, arrastre, pendiente) y da una pista del siguiente en tres niveles: qué calcular, con qué fórmula y cuánto da. El orden de los pasos es el del motor; un desarrollo correcto por otro camino deja esos pasos como pendientes.
+
+**Puerta.** `physics_cert_gate.py` exige además que cada segundo camino coincida en su ejemplo y detecte cada magnitud alterada un 7 %, y que ningún ejemplo quede «solo numérico» sin estar en una lista declarada. Sigue sin ser una certificación externa.
+
+### 9.439 Endurecimiento de las 332 operaciones y segundos caminos (2026-12-23)
+
+**Datos hostiles.** `test_fisica_endurecimiento.py` recorre las 332 operaciones (un caso por operación) cambiando cada dato de su ejemplo por valores hostiles. Se rechazan los infinitos y NaN donde no tienen sentido físico, se han puesto topes a pasos y estados que colgaban el cálculo y los fallos salen como errores del laboratorio. No cubre combinaciones arbitrarias de datos ni los modos que no tienen ejemplo.
+
+**Segundos caminos.** Hay 327 registrados. En los ejemplos quedan 328 «verificado» y 4 «solo numérico» (antes 311 y 21). Sin segundo camino quedan cinco:
+
+- `propiedades_sobrecalentado_agua` (consulta de tabla; su sello viene del motor);
+- `reconstruccio_ona_restriccions_geometriches`, `actividad_optica`, `calculadora_fisica_nuclear_i_particules` y `secciones_eficaces_235u_evaluadas`, que quedan «solo numérico».
+
+Límites, además de los de §9.438:
+
+- los escribió quien escribió el motor; no son un oráculo externo;
+- algunos (Dunham, secciones, Seidel) son la misma fórmula con otra implementación, que detecta errores de programación pero no de modelo;
+- varios no se aplican fuera de las condiciones en que su ruta es válida (guiado débil, datos coherentes, un modo concreto); entonces el sello no cambia;
+- la prueba de «sin falsas alarmas» usa seis variaciones aleatorias por operación, no todo el dominio.
+
+**Errores de cálculo encontrados y corregidos:**
+
+- `seidel_stop_desde_posicion`: con el stop entre superficies sumaba un espesor de más, y con el stop delante de la primera (índice 0) lo ponía detrás de ella. En el ejemplo, ε pasa de −0,496875 a −0,498986. El sello anterior no lo veía porque su comprobación compartía el error.
+- `equilibrio_general_3d`: no normalizaba las direcciones, y la magnitud en newtons salía dividida por la longitud del vector dado (la versión 2D sí normalizaba).
+
+**Convenciones que conviene revisar (no se han cambiado):**
+
+- `niveles_moleculares_orden_superior` a `..._sexto_orden` usan E = … − H_e[J(J+1)]³ − L_e[J(J+1)]⁴…, como dice su documentación. Creo que la convención espectroscópica habitual es +H_e (sin verificar; contrastar con Huber–Herzberg). `..._dunham_completo` usa los Y con su signo;
+- `fibra_dispersion_modal` usa la aproximación de guiado débil τ = L(n₁ − n₂)/c;
+- `calculadora_medis_amb_perdues_general` mezcla c = 3·10⁸ con ε₀ de CODATA en la conductividad;
+- varias operaciones de ondas planas toman η₀ = 120π aunque se dé c = 299 792 458 m/s;
+- `triangulacio_radar_directe_i_reflexio_terra`: los datos del enunciado sobredeterminan la figura (en el ejemplo, unos 0,02 m en 108 m).
+
+**Pruebas.** El recorrido del panel se reparte en ocho partes. Con `pytest-xdist` (ya en las dependencias de desarrollo), `tools/physics_tests.py` tarda unos 100–115 s en una máquina de 4 núcleos, frente a unos 240 s en serie: una medida de cada, sin repetir.
+
+**Comprobado en local (2026-12-23):** 5.288 pruebas pasan, 1 omitida y 2 `xfail`; `physics_cert_gate.py` pasa; 280 de 280 magnitudes de la validación externa coinciden; 224 operaciones siguen sin caso oficial. No se ha ejecutado la CI ni se ha probado en Windows.
+
+### 9.440 Signo de las constantes rotacionales superiores y tres rutas independientes (2026-12-23)
+
+**Signo corregido.** En `niveles_moleculares_orden_superior` a `..._sexto_orden`, H_e, L_e, M_e, N_e y O_e entraban restando. Ahora suman: E = … − D_e[J(J+1)]² + H_e[J(J+1)]³ + L_e[J(J+1)]⁴ + … La referencia es la tabla de Dunham de Wikipedia (Y₀₃ = +He, Y₀₄ = +Le), que declara seguir a Huber y Herzberg (1979); no se ha consultado el libro. Para M_e en adelante se extiende la misma regla. Sustituye a las fórmulas de §9.90 y §9.113–§9.116.
+
+`datos_dunham_exomol.py` compensaba el error cambiando el signo de los coeficientes ajustados, así que sus niveles no cambian (las pruebas contra ExoMol siguen pasando). Cambian los resultados de quien escribiera a mano una H_e o superior tabulada.
+
+**Rutas nuevas**, que dejan en «solo numérico» dos ejemplos:
+
+- `propiedades_sobrecalentado_agua`: ecuación IAPWS-IF97 de la región 2 (documento R7-97(2012), tablas 10 y 11; comprobada contra sus valores de control de la tabla 15). Solo verifica en nodos de la tabla. Entre nodos la interpolación no reproduce la ecuación y el sello es «solo numérico»; antes salía «verificado» por repetir la misma interpolación en otro orden. La región 3 no está cubierta.
+- `calculadora_fisica_nuclear_i_particules`, modo defecto de masa: energía de enlace de AME2020, solo si la masa dada es la de ese nucleido (margen 2·10⁻⁶ u). Los demás modos no cambian.
+- `reconstruccio_ona_restriccions_geometriches`: amplitud hallada con el vector de Poynting promediado en un periodo.
+
+**Se quedan en «solo numérico» a propósito:** `actividad_optica` (la ley de Biot con la rotación específica dada es la propia definición) y `secciones_eficaces_235u_evaluadas` (entre nodos es una interpolación de datos evaluados, sin otra fuente en el repositorio). Marcarlas «verificado» sería repetir el mismo cálculo.
+
+Comprobado en local: 5.302 pruebas pasan, 1 omitida, 2 `xfail`; la puerta pasa. Sin CI ni Windows.
+
+### 9.441 Cinco ejemplos más de OpenStax (2026-12-23)
+
+Casos OS99–OS103: ejemplos 2:9.5 y 2:9.6 (resistencia), 1:14.1 (fuerza sobre una presa) y 3:9.2 (niveles rotacionales del HCl, l = 1 y 2). Seis magnitudes nuevas; 286 de 286 coinciden y quedan 221 de 332 operaciones sin caso oficial (antes 224). Cubre tres operaciones que no tenían ninguno.
+
+Para que el motor resolviera cada enunciado sin cálculos previos del test se admiten tres formas de entrada nuevas: el hilo por su diámetro o la resistencia a la temperatura de referencia (`R0_Ohm`), la molécula diatómica por sus dos masas y distancia, y la presa vertical por la profundidad del agua. La sustitución desde `R0_Ohm` sale «solo numérico». Tolerancias: las del redondeo impreso (2 % en 2:9.5, que da la resistencia con dos cifras).
+
+Comprobado en local: 5.316 pruebas pasan, 1 omitida, 2 `xfail`; la puerta pasa. Sin CI ni Windows.

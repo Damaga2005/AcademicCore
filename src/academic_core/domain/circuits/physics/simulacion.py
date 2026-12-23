@@ -199,13 +199,16 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
         a, b = temp, temp.copy()
         lap, doble = np.empty(n - 2), np.empty(n - 2)
 
+        # las vistas de cada búfer se cortan una sola vez
+        vistas = {id(m): (m[1:-1], m[:-2], m[2:]) for m in (a, b)}
+
         def paso(o, d):
-            c = o[1:-1]
+            c, izq, der = vistas[id(o)]
             np.multiply(c, 2.0, out=doble)
-            np.subtract(o[:-2], doble, out=lap)
-            np.add(lap, o[2:], out=lap)
+            np.subtract(izq, doble, out=lap)
+            np.add(lap, der, out=lap)
             np.multiply(lap, r_coef, out=lap)
-            np.add(c, lap, out=d[1:-1])
+            np.add(c, lap, out=vistas[id(d)][0])
 
         return _avanzar(paso, a, b, n_pasos).tolist()
 
@@ -306,17 +309,19 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
         forma = (nyp - 2, nxp - 2)
         lx_, ly_, doble = np.empty(forma), np.empty(forma), np.empty(forma)
 
+        vistas = {id(m): (m[1:-1, 1:-1], m[1:-1, :-2], m[1:-1, 2:], m[:-2, 1:-1], m[2:, 1:-1]) for m in (a, b)}
+
         def paso(o, d):
-            c = o[1:-1, 1:-1]
+            c, oeste, este, sur, norte = vistas[id(o)]
             np.multiply(c, 2.0, out=doble)
-            np.subtract(o[1:-1, :-2], doble, out=lx_)
-            np.add(lx_, o[1:-1, 2:], out=lx_)
+            np.subtract(oeste, doble, out=lx_)
+            np.add(lx_, este, out=lx_)
             np.multiply(lx_, rx, out=lx_)
             np.add(c, lx_, out=lx_)
-            np.subtract(o[:-2, 1:-1], doble, out=ly_)
-            np.add(ly_, o[2:, 1:-1], out=ly_)
+            np.subtract(sur, doble, out=ly_)
+            np.add(ly_, norte, out=ly_)
             np.multiply(ly_, ry, out=ly_)
-            np.add(lx_, ly_, out=d[1:-1, 1:-1])
+            np.add(lx_, ly_, out=vistas[id(d)][0])
 
         return _avanzar(paso, a, b, n_pasos).tolist()
 

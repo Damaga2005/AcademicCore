@@ -176,7 +176,7 @@ class TestCampGravitatori:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == "solo_numerico"
+        assert res.sello.verdict == "verificado"
         # Teorema del virial en órbita circular: 2*Ek + Ep == 0 => Em = -Ek
         Ek = res.valores["energia_cinetica_Ek_J"]
         Ep = res.valores["energia_potencial_Ep_J"]
@@ -251,7 +251,7 @@ class TestElectromagnetismoCanonico:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == "solo_numerico"
+        assert res.sello.verdict == "verificado"
         # Comprobar energía cinética = 1000 eV
         assert math.isclose(res.valores["energia_cinetica_eV"], 1000.0, rel_tol=1e-5)
         # Comprobar radio de ciclotrón R = m*v / (q*B)
@@ -369,7 +369,7 @@ class TestVibracionsOnesIOptica:
             },
         })
         assert res_lente.ok is True
-        assert res_lente.sello.verdict == "solo_numerico"
+        assert res_lente.sello.verdict == "verificado"
         assert math.isclose(res_lente.valores["distancia_imagen_s_prime_m"], 0.60, rel_tol=1e-4)
         assert math.isclose(res_lente.valores["aumento_lateral_m"], -2.0, rel_tol=1e-4)
         assert res_lente.valores["naturaleza_imagen"] == "real"
@@ -442,7 +442,8 @@ class TestFisicaNuclearCuanticaYParticulas:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == "solo_numerico"
+        # verificado desde §9.440: coincide con la energía de enlace evaluada en AME2020
+        assert res.sello.verdict == "verificado"
         # Energía de enlace del He-4 ~ 28.3 MeV, ~ 7.07 MeV por nucleón
         assert math.isclose(res.valores["energia_enlace_total_MeV"], 28.3, rel_tol=0.02)
         assert math.isclose(res.valores["energia_enlace_por_nucleon_MeV"], 7.07, rel_tol=0.02)

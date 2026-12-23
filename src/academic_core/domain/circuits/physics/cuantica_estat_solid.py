@@ -334,13 +334,18 @@ def calculadora_schrodinger_pou_i_tunel(entrada: dict[str, Any], traza: Trace) -
 def calculadora_semiconductors_fermi_i_dopatge(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para semiconductores (distribución de Fermi, concentración de portadores y dopaje)."""
     temperatura_k = num(entrada, "temperatura_k")
-    bandgap_ev = num(entrada, "bandgap_ev")
-    nc_m3 = num(entrada, "nc_efectivo_m3")       # densidad efectiva de estados de la BC
-    nv_m3 = num(entrada, "nv_efectivo_m3")       # densidad efectiva de estados de la BV
+    ni_dado = "ni_m3" in entrada  # el enunciado da ni: no hacen falta Eg, Nc ni Nv
+    if ni_dado:
+        bandgap_ev = nc_m3 = nv_m3 = 1.0  # sin uso en esta rama; no salen en el resultado
+    else:
+        bandgap_ev = num(entrada, "bandgap_ev")
+        nc_m3 = num(entrada, "nc_efectivo_m3")       # densidad efectiva de estados de la BC
+        nv_m3 = num(entrada, "nv_efectivo_m3")       # densidad efectiva de estados de la BV
     nd_donantes_m3 = num(entrada, "nd_donantes_m3")
     na_aceptores_m3 = num(entrada, "na_aceptores_m3")
-    mu_n_m2_vs = num(entrada, "mu_n_movilidad")  # m^2 / (V * s) electrones
-    mu_p_m2_vs = num(entrada, "mu_p_movilidad")  # m^2 / (V * s) huecos
+    transporte = entrada.get("sin_transporte") is not True
+    mu_n_m2_vs = num(entrada, "mu_n_movilidad") if transporte else 0.0  # m^2 / (V * s) electrones
+    mu_p_m2_vs = num(entrada, "mu_p_movilidad") if transporte else 0.0  # m^2 / (V * s) huecos
     if nd_donantes_m3 < 0 or na_aceptores_m3 < 0:
         raise error("BAD_INPUT", "Las concentraciones de dopantes deben ser >= 0")
     if mu_n_m2_vs < 0 or mu_p_m2_vs < 0:
@@ -351,13 +356,19 @@ def calculadora_semiconductors_fermi_i_dopatge(entrada: dict[str, Any], traza: T
 
     k_b_t_ev = (K_BOLTZMANN * temperatura_k) / Q_E
 
-    # 1. Concentración intrínseca: ni = sqrt(Nc * Nv) * exp(-Eg / (2 * kB * T))
-    ni_m3 = math.sqrt(nc_m3 * nv_m3) * math.exp(-bandgap_ev / (2.0 * k_b_t_ev))
+    if ni_dado:
+        ni_m3 = num(entrada, "ni_m3")
+        if ni_m3 <= 0:
+            raise error("BAD_INPUT", "ni_m3 > 0")
+        ln_ni = math.log(ni_m3)
+    else:
+        # 1. Concentración intrínseca: ni = sqrt(Nc * Nv) * exp(-Eg / (2 * kB * T))
+        ni_m3 = math.sqrt(nc_m3 * nv_m3) * math.exp(-bandgap_ev / (2.0 * k_b_t_ev))
+        # ln(ni) aparte: a baja temperatura ni es 0 en coma flotante pero el nivel de Fermi sigue definido
+        ln_ni = 0.5 * (math.log(nc_m3) + math.log(nv_m3)) - bandgap_ev / (2.0 * k_b_t_ev)
 
     # 2. Régimen extrínseco por dopaje neto: N_net = Nd - Na
     n_net = nd_donantes_m3 - na_aceptores_m3
-    # ln(ni) aparte: a baja temperatura ni es 0 en coma flotante pero el nivel de Fermi sigue definido
-    ln_ni = 0.5 * (math.log(nc_m3) + math.log(nv_m3)) - bandgap_ev / (2.0 * k_b_t_ev)
 
     if n_net > 0:
         tipo = "n"
@@ -399,13 +410,13 @@ def calculadora_semiconductors_fermi_i_dopatge(entrada: dict[str, Any], traza: T
     return {
         "valores": {
             "temperatura_k": temperatura_k,
-            "bandgap_ev": bandgap_ev,
+            **({} if ni_dado else {"bandgap_ev": bandgap_ev}),
             "concentracion_intrinseca_m3": ni_m3,
             "concentracion_electrones_m3": n_electrones,
             "concentracion_huecos_m3": p_huecos,
             "delta_ef_respecto_ei_ev": delta_ef_ev,
-            "conductividad_s_m": conductividad_s_m,
-            "resistividad_ohm_m": resistividad_ohm_m,
+            **({"conductividad_s_m": conductividad_s_m,
+                "resistividad_ohm_m": resistividad_ohm_m} if transporte else {}),
         },
         "unidades": {
             "temperatura_k": "K",
