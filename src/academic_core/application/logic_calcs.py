@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Las calculadoras de «Lógica digital» como las pide una pantalla: qué datos tienen, ejecutarlas y ordenar lo que dan.
 
-Reúne las de ``digital_calc`` y las de ``logic_calcs_hardware``. Las dos que trabajan sobre un circuito dibujado (costes
+Reúne las de ``digital_calc``, ``logic_calcs_hardware`` y ``logic_calcs_electrical``. Las dos que trabajan sobre un circuito dibujado (costes
 y retardo) no están: necesitan el editor. Las cuentas a mano son de ``logic_sheets``."""
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.application import digital_calc as D
+from academic_core.application.logic_calcs_electrical import CALCS as ELECTRICAL
 from academic_core.application.logic_calcs_hardware import CALCS as HARDWARE
 from academic_core.application.logic_sheets import sheets
 from academic_core.domain.circuits.circuits.glosario import normaliza
@@ -20,14 +21,14 @@ from academic_core.domain.digital.calc.comun import Resultado, entero
 
 #: El orden en que se estudian; lo que quede fuera va detrás.
 _ORDER = ("Números", "Enteros con signo", "Multiplicación y división", "Códigos", "Coma fija y flotante", "Detección y corrección", "Lógica y expresiones",
-          "Del analógico al digital", "Transmisión y texto", "Tamaños y tiempos", "Memorias y módulos")
-CALCS = {c.id: c for c in (*D.CALCULADORAS, *HARDWARE) if not c.circuito}
+          "Del analógico al digital", "Electrónica de las puertas", "Transmisión y texto", "Tamaños y tiempos", "Memorias y módulos")
+CALCS = {c.id: c for c in (*D.CALCULADORAS, *HARDWARE, *ELECTRICAL) if not c.circuito}
 GROUPS = tuple((g, tuple(c.id for c in CALCS.values() if str(c.grupo) == g)) for g in sorted({str(c.grupo) for c in CALCS.values()}, key=lambda g: _ORDER.index(g) if g in _ORDER else len(_ORDER)))
 
 #: Lo que se busca y no está en el título.
 _ALSO = {"bases": "binario hexadecimal octal decimal cambio de base", "suma_c2": "overflow desbordamiento acarreo ca2 complemento", "codificar": "ca1 ca2 complemento signo magnitud exceso", "decodificar": "ca1 ca2 complemento signo",
          "tabla_rep": "ca1 ca2 complemento", "ieee_cod": "float coma flotante", "ieee_dec": "float coma flotante", "ieee_op": "float coma flotante", "adc": "sar flash aproximaciones sucesivas", "camino": "skew holgura slack metaestabilidad frecuencia",
-         "segmentar": "pipeline speedup", "cache": "amat lru fallo", "crc": "redundancia polinomio", "linea": "manchester nrz ami rz", "uart": "rs232 serie baudios", "niveles": "ttl cmos lvcmos vih vil", "gf2m": "galois cuerpo finito",
+         "segmentar": "pipeline speedup", "cache": "amat lru fallo", "crc": "redundancia polinomio", "linea": "manchester nrz ami rz", "uart": "rs232 serie baudios", "familias": "ttl cmos lvcmos fan-out fanout margen de ruido", "pullup": "drenador abierto colector i2c resistencia", "niveles": "ttl cmos lvcmos vih vil", "gf2m": "galois cuerpo finito",
          "modulos": "mux multiplexor decodificador expansión", "ampliar": "banco chip select expansión rom ram", "bcd": "aiken exceso 3", "convertir": "nand nor minterms maxterms canónica", "logica": "tautología implicación"}
 
 #: Unidad que lleva un número escrito solo: sin ella el motor lo toma por segundos o hercios.
@@ -198,6 +199,7 @@ _TILES: dict[str, Callable[[dict], list[dict]]] = {
     "segmentar": lambda d: [_tile("Periodo de reloj", number(d["t_con"]) + " ns"), _tile("Frecuencia", number(d["f"]) + " MHz"), _tile("Ciclos", d["ciclos"]), _tile("Aceleración máxima", d["tope"], "con muchas operaciones")],
     "ampliar": lambda d: [_tile("Chips", d["chips"]), _tile("Por banco", d["ancho"]), _tile("Bancos", d["bancos"]), _tile("Bits de dirección", d["total"], f"{d['chip']} al chip y {d['banco']} al decodificador")],
     "cache": lambda d: [_tile("Aciertos", d["aciertos"]), _tile("Fallos", d["fallos"]), _tile("Tasa de aciertos", number(d["tasa"] * 100) + " %"), _tile("Tiempo medio", number(d["amat"]) + " ciclos"), _tile("Conjuntos", d["conjuntos"])],
+    "familias": lambda d: [_tile("Margen a 1", d["alto"], "V"), _tile("Margen a 0", d["bajo"], "V"), _tile("Caben", d["fanout"], "puertas, por corriente"), _tile("Retardo de más", d["retardo"], "ns, por la carga")],
     "modulos": lambda d: [_tile(f"Nivel {i + 1}", n, "módulos") for i, n in enumerate(d["niveles"])],
     "uart": lambda d: [_tile("Un bit", number(d["bit"]) + " µs"), _tile("La trama", number(d["total"]) + " µs"), _tile("Como mucho", number(d["bytes"]) + " bytes/s")],
 }

@@ -294,3 +294,33 @@ def test_going_on_with_the_result():
     assert _run("ieee_dec", **step["values"]).headline == "0,5"
     assert L.follow("suma_c2", {"bits": "x"}) == []
     assert _run("convertir").expression and _run("logica").expression
+
+
+# --------------------------------------------------------------------------- familias y pull-up
+
+def test_two_families_by_hand():
+    from fractions import Fraction
+
+    from academic_core.application import logic_calcs_electrical as E
+
+    r = E.families("TTL_5V", "CMOS_5V", 4, "10")                                    # V_OH = 2,4 V no llega a V_IH = 3,5 V
+    assert "no se pueden" in r.valor and r.datos["alto"] == Fraction("-1.1")
+    assert E.families("CMOS_5V", "TTL_5V", 1, "0").valor == "se pueden conectar"
+    assert any("toleran" in a for a in E.families("CMOS_5V", "LVCMOS_3V3", 1, "0").avisos)
+    top = E.families("CMOS_5V", "TTL_5V", 1, "0").datos["fanout"]
+    assert E.families("CMOS_5V", "TTL_5V", top, "0").valor == "se pueden conectar" and "demasiadas" in E.families("CMOS_5V", "TTL_5V", top + 1, "0").valor
+
+
+def test_a_pull_up_by_hand():
+    from academic_core.application import logic_calcs_electrical as E
+
+    r = E.pull_up("5", "3,5", "0,4", "4", "20", "50", "300").datos
+    assert float(r["minima"]) == pytest.approx(4.6 / 4e-3) and float(r["continua"]) == pytest.approx(1.5 / 20e-6)
+    c, volts, t, dt = 50e-12, 0.0, 0.0, 1e-11                                       # la subida del 10 al 90 %, paso a paso
+    start = None
+    while volts < 4.5:
+        volts += (5 - volts) / (float(r["subida"]) * c) * dt
+        t += dt
+        start = t if start is None and volts >= 0.5 else start
+    assert t - start == pytest.approx(300e-9, rel=2e-3)
+    assert E.pull_up("5", "3,5", "0,4", "4", "20", "5000", "300").valor == "ninguna vale"

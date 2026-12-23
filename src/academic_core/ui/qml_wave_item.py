@@ -122,6 +122,11 @@ class WaveItem(QQuickPaintedItem):
         path, last = QPainterPath(), None
         for a, b, v in runs:
             xa, xb = self._x(a), self._x(b)
+            if v == "Z":                                     # nadie lo mueve: a media altura
+                last = None
+                painter.setPen(QPen(tone, 1.4, Qt.PenStyle.DashLine))
+                painter.drawLine(QPointF(xa, (high + low) / 2), QPointF(xb, (high + low) / 2))
+                continue
             if v not in "01":
                 last = None
                 if v == "X":

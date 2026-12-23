@@ -237,7 +237,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | App de widgets: `ui/math_lab.py`. QML: `Maths.qml`, `Math*.qml` y `Graph*.qml` + `ui/qml_math.py`, `ui/qml_drill.py`, `ui/qml_math_graph.py` y `ui/formula.py` sobre `application/math_catalog.py`, `math_entry.py`, `math_detect.py`, `math_solver.py`, `math_drill.py`, `math_graph.py`, `plot_reading.py` y `point_table.py`; `tests/test_math_*.py`, `tests/test_qml_math*.py` | Parcial | Los ejercicios de `math/ex` no cuentan en «Dominio» (sí los de Practicar) (ver «UI-8: comparación con la maqueta») | |
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | App de widgets: `ui/physics_lab.py`. QML: `Physics.qml` y `Phys*.qml` + `ui/qml_physics.py`, `ui/qml_physics_play.py`, `ui/qml_drill.py` y `ui/qml_physics_data.py` sobre `application/physics_{catalog,titles,terms,detect,desk,data,drill}.py`; `tests/test_physics_{desk,data,drill}.py`, `tests/test_fisica_ajuste_nist.py`, `tests/test_qml_physics*.py` | Parcial | Faltan más dibujos y más pasos (ver «Laboratorio de Física») | FI-2 |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `Convolution.qml` y `Overlap*.qml` + `ui/qml_convolution.py` sobre `application/convolution_study.py`; `Multiplex.qml` y `Channel*.qml` + `ui/qml_multiplex.py` sobre `application/multiplex_study.py` y `application/sampling_study.py`; `Dft*.qml` + `ui/qml_dft.py` sobre `application/dft_study.py`; `Listen*.qml` y `SoundPicture.qml` + `ui/qml_audio.py` sobre `application/audio_study.py`; `FilterDesign.qml`, `FilterSpec.qml`, `FilterCompare.qml` y `FilterResult.qml` + `ui/qml_filter_design.py` sobre `application/filter_study.py`; `Comms.qml` y `Samples.qml`, las dos con `Study{Page,Form,Result}.qml` y `PickTable.qml` + `ui/qml_study.py`, `ui/qml_comms.py` y `ui/qml_samples.py`, sobre `application/{digital_link,analog_modulation,line_code,noise_cascade}_study.py` y `application/{quantization,rate_change,window,noise_spectrum,pulse_detection}_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_convolution_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py`, `tests/test_qml_convolution.py`, `tests/test_multiplex_study.py`, `tests/test_qml_multiplex.py`, `tests/test_dft_study.py`, `tests/test_qml_dft.py`, `tests/test_audio_study.py`, `tests/test_qml_audio.py`, `tests/test_filter_spec.py`, `tests/test_qml_filter_design.py` | Parcial | «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT» y «Escuchar» hechas; de «Más del motor», «Diseñar un filtro». Ver «UI-10: comparación con la maqueta» | SS- |
-| UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor); en QML, `ui/qml/Logic.qml` | En curso | En QML: tabla de verdad → circuito, logigrama, cronogramas y calculadoras. Faltan foto y CMOS. Ver «Lógica digital en QML» | DG- |
+| UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor); en QML, `ui/qml/Logic.qml` | En curso | En QML: tabla de verdad → circuito, logigrama, cronogramas, transistores CMOS y calculadoras. Falta la foto. Ver «Lógica digital en QML» | DG- |
 | UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control», «Medida e incertidumbre», «Alta frecuencia», «Energía y tecnología» y «Calculadoras» están en QML (`ui/qml/Calculators.qml`, `application/circuit_tools.py`, `application/circuit_tool_basics.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`, `ui/qml_converter.py`, `application/converter_bench.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`, `ui/qml_smith.py`, `application/smith_bench.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
@@ -1450,11 +1450,11 @@ Pantallas del rediseño:
 | DG-4 | Falta | Bases, Ca2, BCD/Gray y aritmética | pendiente |
 | DG-5 | Existe · falta conectarlo | Calculadoras en vivo | pendiente |
 | DG-6 | Fuera del alcance de esta fase | Logigrama desde una foto | pendiente |
-| DG-7 | Falta | CMOS: redes de transistores como interruptores | pendiente |
-| DG-8 | Falta | CMOS: retardos RC, consumo y dimensionado | pendiente |
-| DG-9 | Falta | CMOS: síntesis desde expresión y corrección de redes | pendiente |
+| DG-7 | Falta | CMOS: redes de transistores como interruptores | hecho |
+| DG-8 | Falta | CMOS: retardos RC, consumo y dimensionado | hecho |
+| DG-9 | Falta | CMOS: síntesis desde expresión y corrección de redes | hecho |
 | DG-10 | Falta | CMOS: realimentación y oscilador en anillo | pendiente |
-| DG-11 | Validar | Validar CMOS contra el motor | pendiente |
+| DG-11 | Validar | Validar CMOS contra el motor | en parte |
 | DG-12 | Validar | Transcribir el resto de los exámenes de Disseny Digital | pendiente |
 
 #### DG-1 · explain_transition explica otra transición
@@ -1500,21 +1500,21 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** Redes serie-paralelo NMOS/PMOS, tabla de verdad, salida flotante (retiene carga) o en cortocircuito, transistor de paso con «1 degradado».
 - **Evidencia / dónde:** Exámenes DD QT24, QT23, QP26, Reav. QP26, QP24.
-- **Estado:** pendiente
+- **Estado:** hecho. `domain/digital/redes_cmos.py` (`evaluar`, `tabla`).
 
 #### DG-8 · CMOS: retardos RC, consumo y dimensionado
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** R = R_s·L/W y red equivalente, C de puertas + carga, retardo por camino y peor caso; consumo C·V²·f y peor caso; W_P para igualar t_PHL y t_PLH.
 - **Evidencia / dónde:** QT24 b–c, QT23 c–d, QP26 c–d, QP24 Q3, QT25 a.
-- **Estado:** pendiente
+- **Estado:** hecho. `redes_cmos.py` (`retardo`, `peor_retardo`, `consumo`, `peor_consumo`, `dimensionar`).
 
 #### DG-9 · CMOS: síntesis desde expresión y corrección de redes
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Red NMOS y PMOS dual desde F, con o sin inversor, NAND-NAND/NOR-NOR, nº de transistores; corregir redes dibujadas a mano.
 - **Evidencia / dónde:** QP24 Q4 (8 transistores).
-- **Estado:** pendiente
+- **Estado:** hecho. `application/cmos_circuit.py` (`synthesize`, `judge`).
 
 #### DG-10 · CMOS: realimentación y oscilador en anillo
 
@@ -1527,7 +1527,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** Los 18 apartados de examen CMOS se comprobaron con el modelo del prototipo (12 cuadran, 3 no cuadran por datos inconsistentes de QP26, 1 parcial, 2 no soportados). Hay que repetirlo cuando esté en el motor.
-- **Estado:** pendiente
+- **Estado:** en parte. Repetido con el motor en `tests/test_cmos_examenes_oficiales.py`: 16 apartados, 12 cuadran, 3 no (QP26 c1, c2 y d1: la solución usa datos distintos de los del enunciado) y 1 es parcial (QT25 a). Fuera: QT25 b-d y QP25 P1. Se copiaron de la maqueta, sin cotejar con los PDF.
 
 #### DG-12 · Transcribir el resto de los exámenes de Disseny Digital
 
@@ -2211,12 +2211,12 @@ Límites: los pulsos falsos son los de una sola entrada que cambia; el mapa a ma
 
 Hecho — **Calculadoras** (`application/logic_calcs.py`, `logic_calcs_hardware.py`, `logic_sheets.py`; `ui/qml_logic_calcs.py`; `LogicCalcs.qml`, `LogicSheet.qml` y las piezas `Tool*.qml` de circuitos):
 
-- 48 calculadoras: 36 de `digital_calc` y 12 que el motor tenía sueltas (código lineal, síndrome, cotas, GF(2ᵐ), conversión A/D, niveles, setup/hold con sesgo, segmentación, ampliar memoria, caché, ampliar módulos y UART).
+- 50 calculadoras: 36 de `digital_calc` y 14 que el motor tenía sueltas (conectar dos familias lógicas y resistencia de pull-up, en `logic_calcs_electrical.py`, código lineal, síndrome, cotas, GF(2ᵐ), conversión A/D, niveles, setup/hold con sesgo, segmentación, ampliar memoria, caché, ampliar módulos y UART).
 - 18 enseñan la cuenta como en papel: columnas con acarreos, división con XOR, campos IEEE 754, pesos de cada bit, qué mira cada paridad de Hamming, direcciones de caché, etapas por ciclo… La hoja se rehace desde los datos; si no acaba en lo que dice el motor, no se enseña.
 - Desde un resultado se pasa a la calculadora que lo deshace o lo comprueba, o a la tabla de verdad. Ctrl+K las encuentra.
 - Diferencia con la maqueta: no hay «prototipo» y «motor» por separado; todo es del motor.
 
-Límites: la división del CRC en papel solo sale con el mensaje en bits y sin valor inicial ni bits reflejados. «Qué nivel lee cada familia» sale «Sin comprobar». La comprobación de «Ampliar decodificadores» es del reparto de códigos, no de una simulación por niveles. La caché es de lecturas, con LRU. Faltan «Costes» y «Camino crítico» (piden un circuito del logigrama). No hay todavía ejercicios oficiales resueltos pasados por estas 12 calculadoras (regla 11).
+Límites: la división del CRC en papel solo sale con el mensaje en bits y sin valor inicial ni bits reflejados. «Qué nivel lee cada familia» sale «Sin comprobar». La comprobación de «Ampliar decodificadores» es del reparto de códigos, no de una simulación por niveles. La caché es de lecturas, con LRU. Faltan «Costes» y «Camino crítico» (piden un circuito del logigrama). No hay todavía ejercicios oficiales resueltos pasados por estas 14 calculadoras (regla 11).
 
 Hecho — **Logigrama** (`application/logic_drawing.py`, `logic_parts.py`; `ui/qml_logic_draw.py`, `ui/qml_digital_canvas.py`, `ui/digital_orden.py`; `LogicDraw.qml`; el lienzo es el del editor de ventanas, en `ui/digital_lienzo.py` y `ui/digital_pintura.py`):
 
@@ -2226,6 +2226,16 @@ Hecho — **Logigrama** (`application/logic_drawing.py`, `logic_parts.py`; `ui/q
 - Va a la tabla y al cronograma y viene de ellos. JSON, SVG, PNG y BLIF.
 
 Límites: en «Cómo llega el cambio» todas las puertas tardan 1; con tres estados no hay pasos ni texto; el parpadeo se estudia al cambiar una sola entrada; los transistores son los de puertas CMOS estáticas y no cuentan los biestables ni los bloques; la tabla de estados pide biestables con el mismo reloj, sin borrado asíncrono, y un inicio definido. «Usar como estímulos» (las ondas de un cronograma sobre el dibujo) no está. No se han pasado logigramas de examen con solución oficial por esta pantalla (regla 11).
+
+Hecho — **Transistores CMOS** (`domain/digital/redes_cmos.py`, `application/cmos_circuit.py`; `ui/qml_cmos.py`, `ui/qml_cmos_item.py`; `LogicCmos.qml`):
+
+- Desde una función: hasta seis entradas y varias formas de montarla, con sus transistores y etapas. O se escribe el circuito: puertas, las dos redes por separado, transistores de paso y puertas de transmisión, con medidas y cargas.
+- Conmutar: qué transistores unen la salida a V_DD o a masa, tabla de verdad, cortocircuito, salida al aire que guarda su carga, y 1 o 0 débiles.
+- Retardos de un valor a otro, con cada nodo, su R, su C, la fórmula y el peor caso; consumo dinámico y su peor caso; W_P que iguala subida y bajada; cronograma con memoria.
+- Completar una red: se da media puerta y se escribe o se construye la otra; si falla, se dice en qué caso y se ve.
+- Diferencia con la maqueta: el circuito se escribe, y la curva eléctrica del inversor es la calculadora de Dispositivos.
+
+Límites: retardo RC de primer orden, sin nodos internos, capacidad de difusión ni el factor 0,69; los transistores de paso no aportan retardo ni capacidad de canal; sin fugas ni corriente de cortocircuito; los peores casos se buscan hasta 5 entradas. Los lazos se reconocen, pero no se halla su periodo (DG-10). Las formas de montar una función son las mejores entre las que se prueban, no el mínimo demostrado.
 
 Hecho — **Cronogramas** (`application/logic_netlist.py`, `logic_waves.py`; `ui/qml_logic_waves.py`, `ui/qml_wave_item.py`; `LogicWaves.qml`):
 

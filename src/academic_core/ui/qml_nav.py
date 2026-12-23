@@ -17,6 +17,7 @@ from .qml_audio import AudioBridge
 from .qml_budget import BudgetBridge
 from .qml_bench import BenchBridge
 from .qml_coverage import CoverageBridge
+from .qml_cmos import CmosBridge
 from .qml_comms import CommsBridge
 from .qml_control import ControlBridge
 from .qml_converter import ConverterBridge
@@ -448,6 +449,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("logic", place)
     widget.rootContext().setContextProperty("logicwaves", waves := LogicWavesBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("logicdraw", LogicDrawBridge(nav, place, truth, waves, widget))
+    widget.rootContext().setContextProperty("cmos", CmosBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("logickit", LogicCalcsBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("physdata", PhysicsDataBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("physplay", PhysicsPlayBridge(nav, physics, widget))

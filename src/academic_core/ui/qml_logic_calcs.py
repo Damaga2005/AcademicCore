@@ -26,7 +26,7 @@ _LOOK = {"main": ("series0", "continua"), "ref": ("series1", "discontinua")}
 class LogicPlaceBridge(QObject):
     changed = Signal()
 
-    PLACES = (("table", "Tabla de verdad → circuito"), ("draw", "Logigrama"), ("waves", "Cronogramas"), ("calcs", "Calculadoras"))
+    PLACES = (("table", "Tabla de verdad → circuito"), ("draw", "Logigrama"), ("waves", "Cronogramas"), ("cmos", "Transistores"), ("calcs", "Calculadoras"))
 
     def __init__(self, nav, parent=None) -> None:
         super().__init__(parent)

@@ -135,7 +135,7 @@ class _Reader:
             self.seen += cut
             for w in cut:
                 back.setdefault(w, f"z{len(back) + 1}")
-            return "(" + "·".join(back[w] for w in cut) + ")" if len(cut) > 1 else f" {back[cut[0]]} "
+            return f" {'·'.join(back[w] for w in cut)} "         # sin paréntesis: AB' es A·B', no (A·B)'
 
         try:
             found = parse_expr(_WORD.sub(swap, text))

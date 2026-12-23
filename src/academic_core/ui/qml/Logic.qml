@@ -13,6 +13,7 @@ PageFlick {
     PickStrip { width: root.room; bar.objectName: "logicScreen"; rows: logic.places; now: logic.place; onChosen: id => { logic.go(id); root.contentY = 0 } }
     Loader { active: logic.place === "table"; visible: active; width: root.room; sourceComponent: LogicTable { width: root.room } }
     Loader { active: logic.place === "draw"; visible: active; width: root.room; sourceComponent: LogicDraw { width: root.room } }
+    Loader { active: logic.place === "cmos"; visible: active; width: root.room; sourceComponent: LogicCmos { width: root.room } }
     Loader { active: logic.place === "waves"; visible: active; width: root.room; sourceComponent: LogicWaves { width: root.room } }
     Loader { active: logic.place === "calcs"; visible: active; width: root.room; sourceComponent: LogicCalcs { width: root.room; onReach: item => Qt.callLater(() => { root.contentY = Math.max(0, Math.min(root.contentHeight - root.height, item.mapToItem(root.contentItem, 0, 0).y - 12)) }) } }
 }

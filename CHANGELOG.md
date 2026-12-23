@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: transistores CMOS (UI-11), en la rama `ui/qml-base`
+
+- De una función a sus transistores, o al revés: se escribe el circuito y sale lo que hace. Con puertas, redes sueltas, transistores de paso, tres estados y latches dinámicos.
+- Se tocan las entradas o los propios transistores y se ve por dónde conduce, si hay cortocircuito o si la salida queda al aire.
+- Retardos con su fórmula y su peor caso, consumo, medidas para igualar subida y bajada, y cronograma.
+- «Completar una red»: se da media puerta, se pone la otra y se corrige enseñando el caso que falla.
+- Dos calculadoras más: conectar dos familias lógicas y resistencia de pull-up.
+- Fallo corregido en el circuito escrito de Cronogramas y Logigrama: `AB'` se leía como (A·B)' y ahora es A·B'. Un circuito guardado que lo use cambia de resultado.
+- Pruebas: `tests/test_cmos_circuit.py` (las redes contra una búsqueda de caminos y un análisis por nudos hechos en la prueba), `tests/test_cmos_examenes_oficiales.py` (16 apartados de examen: 12 cuadran, 3 no porque la solución usa otros datos que el enunciado, y 1 es parcial) y `tests/test_qml_cmos.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: logigrama (UI-11), en la rama `ui/qml-base`
 
 - Editor de logigramas en QML, con el mismo motor de dibujo que el de ventanas: puertas, biestables, buses, tres estados, visores y los bloques del catálogo (multiplexores, sumadores, memorias, ALU…) con sus datos.
