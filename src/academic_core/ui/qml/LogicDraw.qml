@@ -62,6 +62,13 @@ Column {
             AcSegmented { objectName: "drawSymbols"; small: true; controlled: true; model: ["Americanos", "Europeos (IEC)"]; currentIndex: root.a.iec ? 1 : 0; onPicked: i => logicdraw.symbols(i === 1) }
         }
         Flow {
+            visible: root.v.photo ?? false
+            width: board.inside
+            spacing: 8
+            AcText { height: 26; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary; text: "Foto de fondo, para calcarla" }
+            Repeater { model: [["smaller", "Más pequeña", 0.8], ["bigger", "Más grande", 1.25], ["off", "Quitarla", 0]]; AcButton { required property var modelData; objectName: "drawPhoto:" + modelData[0]; small: true; text: modelData[1]; onClicked: logicdraw.tracing(modelData[2]) } }
+        }
+        Flow {
             objectName: "drawParts"
             visible: !root.a.live
             width: board.inside
@@ -144,7 +151,7 @@ Column {
                     Accessible.name: "Logigrama"
                     Accessible.description: logicdraw.picked.about || (root.a.empty ? "Vacío" : "")
                 }
-                AcText { visible: root.a.empty; anchors.centerIn: parent; width: parent.width - 40; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: Theme.secondary; text: "Añade una entrada y una puerta. Para unirlas, arrastra de una salida a un pin." }
+                AcText { visible: root.a.empty && !(root.v.photo ?? false); anchors.centerIn: parent; width: parent.width - 40; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; color: Theme.secondary; text: "Añade una entrada y una puerta. Para unirlas, arrastra de una salida a un pin." }
                 Row {
                     anchors { right: parent.right; top: parent.top; margins: 8 }
                     spacing: 4

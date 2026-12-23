@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: desde una foto (UI-11), en la rama `ui/qml-base`
+
+- Se abre, pega o arrastra la foto de un enunciado y se lee en este equipo: circuitos, expresiones, tablas, mapas de Karnaugh, cronogramas y diagramas de estados. Es para dibujos impresos; a mano alzada falla a menudo.
+- Lo leído se corrige antes de usarlo. De ahí salen la función, la tabla y las ecuaciones, y se compara con la del enunciado.
+- Se abre en la tabla de verdad, en el logigrama o en Cronogramas. También se puede poner la foto de fondo en el logigrama y calcarla.
+- Los PNG y SVG que guarda el logigrama llevan ahora el circuito dentro y se recuperan exactos.
+- El logigrama vuelve a encajarse si cambia su hueco y no se ha movido la vista.
+- Pruebas: `tests/test_logic_photo.py` y `tests/test_qml_logic_photo.py`. Las que leen imágenes se saltan si faltan OpenCV o Tesseract; aquí se han ejecutado. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: transistores CMOS (UI-11), en la rama `ui/qml-base`
 
 - De una función a sus transistores, o al revés: se escribe el circuito y sale lo que hace. Con puertas, redes sueltas, transistores de paso, tres estados y latches dinámicos.

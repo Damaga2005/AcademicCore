@@ -40,6 +40,7 @@ from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
 from .qml_logic_calcs import LogicCalcsBridge, LogicPlaceBridge
 from .qml_logic_draw import LogicDrawBridge
+from .qml_logic_photo import LogicPhotoBridge
 from .qml_logic_table import LogicTableBridge
 from .qml_logic_waves import LogicWavesBridge
 from .qml_mastery import DailyPlanBridge, MasteryBridge
@@ -448,7 +449,8 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("logictable", truth)
     widget.rootContext().setContextProperty("logic", place)
     widget.rootContext().setContextProperty("logicwaves", waves := LogicWavesBridge(nav, place, truth, widget))
-    widget.rootContext().setContextProperty("logicdraw", LogicDrawBridge(nav, place, truth, waves, widget))
+    widget.rootContext().setContextProperty("logicdraw", drawing := LogicDrawBridge(nav, place, truth, waves, widget))
+    widget.rootContext().setContextProperty("logicphoto", LogicPhotoBridge(nav, place, truth, drawing, waves, widget))
     widget.rootContext().setContextProperty("cmos", CmosBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("logickit", LogicCalcsBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("physdata", PhysicsDataBridge(nav, physics, widget))

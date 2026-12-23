@@ -383,7 +383,11 @@ class LogicWavesBridge(_Saved):
         except Exception as exc:  # noqa: BLE001
             self._refuse(exc)
             return
-        self._file, self._file_name, self._unit = text, file.name, ""
+        self.take(text, file.name)
+
+    def take(self, text: str, name: str) -> None:
+        """Un CSV con tiempo, ya comprobado."""
+        self._file, self._file_name, self._unit = text, name, ""
         self._marks, self._view = [], None
         self._loose()
         self._renew()

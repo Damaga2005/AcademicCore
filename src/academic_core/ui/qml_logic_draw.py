@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QBuffer, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QImage, QPainter
 from PySide6.QtWidgets import QFileDialog
 
@@ -17,6 +17,7 @@ from academic_core.application import logic_waves as W
 from academic_core.application.digital_design import FLIPFLOPS, GATES, INPUT, JOIN, LABEL, NOTE, OUTPUT, SPLIT, DigitalDesign
 from academic_core.application.digital_galeria import EJEMPLOS, ejemplo
 from academic_core.application.digital_intercambio import blif_a_diseno, diseno_a_blif
+from academic_core.application.digital_marca_imagen import incrustar_png, incrustar_svg
 from academic_core.domain.digital import descripcion
 from academic_core.domain.digital.esquema import MSI
 from academic_core.errors import ValidationError
@@ -86,6 +87,7 @@ class LogicDrawBridge(_Saved):
         self._asked, self._verdict = "", None
         self._touched, self._previous = False, None         # el dibujo hecho a mano que ha quitado otro: (texto, ejemplo)
         self._fresh = True                                  # hay que encajarlo cuando se vea
+        self._fitted: tuple | None = None                   # el ancho y la vista con que se encajó
         super().__init__(nav, parent)
         self._board.setParent(self)
         if not self._board.design.elements:
@@ -235,7 +237,7 @@ class LogicDrawBridge(_Saved):
         b, (facts, states, refused) = self._board, self._known or (D.Facts(problem=" "), None, "")
         ready = self._known is not None and bool(b.design.elements)
         out = {"ready": ready, "problem": facts.problem.strip() if ready else "", "kind": facts.kind, "findings": self._findings(), "inputs": self._inputs(), "steps": [], "risks": [], "table": {}, "states": {}, "facts": [], "path": [], "renamed": facts.renamed, "toTable": bool(facts.table), "refused": refused,
-               "error": self._message, "at": self._at, "verdict": {"good": self._verdict[0], "text": self._verdict[1], "show": bool(self._verdict[2])} if self._verdict else {}}
+               "error": self._message, "at": self._at, "photo": b.photo is not None, "verdict": {"good": self._verdict[0], "text": self._verdict[1], "show": bool(self._verdict[2])} if self._verdict else {}}
         if not ready or facts.problem and facts.kind == "gates":
             return out
         name = lambda k: k.replace("_", "") if k.rsplit("_", 1)[-1].isdigit() else k  # noqa: E731
@@ -277,12 +279,15 @@ class LogicDrawBridge(_Saved):
     # -- dibujar
     @Slot(result=bool)
     def settle(self) -> bool:
-        """Encaja el dibujo la primera vez que se ve; devuelve si lo ha hecho."""
-        if self._fresh and self._board.width() > 50:
+        """Encaja el dibujo la primera vez que se ve, y otra vez si el hueco cambia y nadie ha movido la vista; devuelve si lo ha hecho."""
+        vp, wide = self._board.vp, self._board.width()
+        moved = self._fitted is None or self._fitted[1:] != (vp.zoom, vp.pan_x, vp.pan_y)
+        if wide > 50 and (self._fresh or not moved and self._fitted[0] != wide):
             self._fresh = False
             self._board.fit()
             if self._board.vp.zoom > 1.3:
                 self._board.zoom(1.3 / self._board.vp.zoom)
+            self._fitted = (wide, vp.zoom, vp.pan_x, vp.pan_y)
             return True
         return False
 
@@ -581,6 +586,27 @@ class LogicDrawBridge(_Saved):
         self._example = -1
         self._after()
 
+    def take(self, design: DigitalDesign) -> None:
+        """Un circuito ya hecho en otra parte."""
+        self._open_design(design)
+        self._example = -1
+        self._after()
+
+    # -- calcar una foto
+    def trace(self, image: QImage) -> None:
+        """La foto, de fondo en un dibujo nuevo."""
+        self.new()
+        self._board.lay(image)
+        self._fresh = True
+        self.live(False)
+        self.changed.emit()
+
+    @Slot(float)
+    def tracing(self, times: float) -> None:
+        """El tamaño de la foto respecto a las piezas; 0 la quita."""
+        self._board.lay(None) if times <= 0 else self._board.stretch(times)
+        self.changed.emit()
+
     @Slot(result=str)
     def text(self) -> str:
         try:
@@ -656,10 +682,12 @@ class LogicDrawBridge(_Saved):
         b = self._board
         try:
             if kind == "png":
-                if not self._picture().save(path, "PNG"):
-                    raise OSError
+                box = QBuffer()
+                box.open(QBuffer.OpenModeFlag.WriteOnly)
+                self._picture().save(box, "PNG")
+                Path(path).write_bytes(incrustar_png(bytes(box.data()), b.design))      # con el circuito dentro: «Desde una foto» lo recupera
             else:
-                text = b.design.to_json() if kind == "json" else esquema_svg(b.design, estilo=b.style_id) if kind == "svg" else diseno_a_blif(b.design)
+                text = b.design.to_json() if kind == "json" else incrustar_svg(esquema_svg(b.design, estilo=b.style_id), b.design) if kind == "svg" else diseno_a_blif(b.design)
                 Path(path).write_text(text, encoding="utf-8")
         except OSError:
             self._refuse(ValidationError("No se ha podido guardar ahí."))

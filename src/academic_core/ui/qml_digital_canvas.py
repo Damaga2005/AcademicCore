@@ -6,7 +6,7 @@ Cambia respecto al de widgets: se cablea arrastrando de una salida a un pin (o a
 from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPalette, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPalette, QPen
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
@@ -38,6 +38,8 @@ class Board(LienzoDigital, QObject):
         self._at: QPointF | None = None                     # hasta dónde llega el cable que se está tendiendo
         self._pin: tuple[str, int] | None = None            # el pin del que sale, si se tira al revés
         self.names = True
+        self.photo: QImage | None = None                    # la foto que se calca, y lo ancha que es en cuadros
+        self.photo_wide = 60.0
         self._empezar()
         self.style_id = "ansi"
 
@@ -223,9 +225,38 @@ class Board(LienzoDigital, QObject):
         else:
             e.ignore()                                      # la página tiene que poder correr
 
+    # -- la foto de fondo
+    def lay(self, image: QImage | None) -> None:
+        self.photo, self.photo_wide = image, 60.0
+        self._night = None if image is None else image.copy()
+        if self._night is not None:
+            self._night.invertPixels()
+        self.update()
+
+    def stretch(self, times: float) -> None:
+        self.photo_wide = max(12.0, min(400.0, self.photo_wide * times))
+        self.update()
+
+    def fit(self) -> None:
+        super().fit()
+        if self.photo is not None:
+            boxes = [G.caja(e) for e in self.design.elements.values()]
+            tall = self.photo_wide * self.photo.height() / self.photo.width()
+            self.vp.fit([(0, 0), (self.photo_wide, tall), *((c.x0, c.y0) for c in boxes), *((c.x1, c.y1) for c in boxes)], max(1, self.width()), max(1, self.height()))
+            self.update()
+
     # -- pintar
     def pintar(self, p: QPainter) -> None:
         super().pintar(p)
+        if self.photo is not None:                          # encima y en tenue: el papel blanco no tapa la rejilla
+            a, b = self._px(0, 0), self._px(self.photo_wide, self.photo_wide * self.photo.height() / self.photo.width())
+            day = self.palette().base().color().lightness() > 127
+            p.save()
+            p.setOpacity(0.35)
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply if day else QPainter.CompositionMode.CompositionMode_Screen)
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            p.drawImage(QRectF(a, b), self.photo if day else self._night)
+            p.restore()
         ref = self._src or (self._pin and self._pin[0])
         if ref and self._at is not None:
             els = self.design.elements
