@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: registros (UI-11), en la rama `ui/qml-base`
+
+- «Estados» tiene una segunda parte: registros de 2 a 8 bits. Se dice qué hacen con cada combinación de control: guardar, cargar, desplazar, girar, invertir, borrar.
+- Ciclo a ciclo, con una flecha por bit y lo que significa en números. Se puede meter un dato en serie de una vez.
+- Realimentación: contadores en anillo y Johnson, y registros de números pseudoaleatorios, con cada cuánto se repiten y en qué valores se quedan parados.
+- Ecuaciones con biestables D, T, JK o SR y cuál sale más barato. Se abre en el logigrama.
+- Cinco tipos de ejercicio que explican el error cuando es uno habitual.
+- Pruebas: `tests/test_logic_registers.py` (200 registros al azar contra listas desplazadas a mano, y un ejercicio publicado que ya constaba) y `tests/test_qml_logic_registers.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: latches y varios relojes (UI-11), en la rama `ui/qml-base`
 
 - «Tiempos» tiene una segunda parte: circuitos con latches, con flancos de subida y de bajada, y con relojes de distinto periodo.

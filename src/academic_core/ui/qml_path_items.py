@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""``PathItem`` y ``EdgeItem`` en QML: el circuito desplegado de registro a registro, y el cronograma de uno de sus caminos.
+"""``PathItem``, ``EdgeItem`` y ``ShiftItem`` en QML: el circuito desplegado de registro a registro, el cronograma de uno de sus caminos y un registro que se desplaza.
 
-Solo pintan: lo que se ve lo prepara ``application.logic_timing``."""
+Solo pintan: lo que se ve lo preparan ``application.logic_timing`` y ``application.logic_registers``."""
 
 from __future__ import annotations
 
@@ -127,6 +127,75 @@ class PathItem(_Drawn):
         self._words(painter, QRectF(inner.left(), inner.top(), inner.width(), 19), n["name"], 13, True)
         painter.setPen(self._color("dim"))
         self._words(painter, QRectF(inner.left(), inner.top() + 19, inner.width(), 18), n["sub"], 11)
+
+
+CELL, GAP, SIDE = 34, 46, 58
+
+
+class ShiftItem(_Drawn):
+    """Un registro antes y después del flanco, con una flecha por bit: lo prepara ``application.logic_registers.moves``."""
+
+    def _size(self) -> None:
+        self.setImplicitHeight(2 * CELL + GAP + 26 + (30 if (self._plot or {}).get("top") else 0))
+
+    def _cell(self) -> float:
+        return min(56.0, max(18.0, (self.width() - 2 * SIDE) / max(1, len((self._plot or {}).get("names") or ()))))
+
+    def paint(self, painter: QPainter) -> None:
+        p = self._plot or {}
+        names = p.get("names") or []
+        if not names:
+            return
+        n, w = len(names), self._cell()
+        x0 = (self.width() - n * w) / 2
+        y1 = 20 + (30 if p["top"] else 0)
+        y2 = y1 + CELL + GAP
+        mid = Qt.AlignmentFlag.AlignCenter
+        painter.setPen(self._color("dim"))
+        for i, name in enumerate(names):
+            self._words(painter, QRectF(x0 + i * w, 0, w, 18), name, 12)
+        for y, bits, hot in ((y1, p["before"], False), (y2, p["after"], True)):
+            for i, b in enumerate(bits):
+                painter.setPen(QPen(self._color("hot" if hot else "ink"), 1.6 if hot else 1.2))
+                painter.setBrush(self._color("soft" if hot else "card"))
+                box = QRectF(x0 + i * w, y, w, CELL)
+                painter.drawRect(box)
+                painter.setPen(self._color("ink"))
+                self._words(painter, box, b, 15, True)
+        for i, b in enumerate(p["top"]):                    # la carga entra de golpe, por arriba
+            painter.setPen(self._color("input"))
+            self._words(painter, QRectF(x0 + i * w, 20, w, 18), b, 13, True)
+        if p["set"]:
+            painter.setPen(self._color("dim"))
+            self._words(painter, QRectF(0, y1 + CELL, self.width(), GAP), p["set"], 12)
+            return
+        spot = lambda i: x0 + (i + 0.5) * w  # noqa: E731
+        for i in range(n) if p["top"] else ():
+            self._arrow(painter, QPointF(spot(i), y1 + CELL + 8), QPointF(spot(i), y2), "input")
+        for a, b in p["links"]:
+            self._arrow(painter, QPointF(spot(a), y1 + CELL), QPointF(spot(b), y2), "hot")
+        for word, at, start, where in ((p["left"], 0, x0 - 22, Qt.AlignmentFlag.AlignRight), (p["right"], n - 1, x0 + n * w + 22, Qt.AlignmentFlag.AlignLeft)):
+            if word:
+                painter.setPen(self._color("input"))
+                box = QRectF(start - 60 if at == 0 else start - 14, y1 + CELL + 4, 74, 18)
+                self._words(painter, box.intersected(QRectF(0, 0, self.width(), self.height())), word, 12, True, mid if box.left() < 0 else where)
+                self._arrow(painter, QPointF(start + (8 if at == 0 else -8), y1 + CELL + 24), QPointF(spot(at) - (6 if at == 0 else -6), y2), "input")
+        if p["gone"] >= 0:                                  # el bit que se pierde
+            edge = x0 + n * w if p["gone"] else x0
+            away = 26 if p["gone"] else -26
+            self._arrow(painter, QPointF(spot(p["gone"]), y1 + CELL), QPointF(edge + away, y1 + CELL + 16), "dim")
+
+    def _arrow(self, painter: QPainter, a: QPointF, b: QPointF, role: str) -> None:
+        color = self._color(role)
+        painter.setPen(QPen(color, 1.5))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        size = max(1e-6, ((b.x() - a.x()) ** 2 + (b.y() - a.y()) ** 2) ** 0.5)
+        ux, uy = (b.x() - a.x()) / size, (b.y() - a.y()) / size
+        neck = QPointF(b.x() - 7 * ux, b.y() - 7 * uy)
+        painter.drawLine(a, neck)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawPolygon(QPolygonF([b, QPointF(neck.x() - 4 * uy, neck.y() + 4 * ux), QPointF(neck.x() + 4 * uy, neck.y() - 4 * ux)]))
 
 
 ROW, WAVE, DIM = 38, 20, 24
@@ -263,5 +332,6 @@ class EdgeItem(_Drawn):
 
 qmlRegisterType(PathItem, "AcademicCore", 1, 0, "PathItem")
 qmlRegisterType(EdgeItem, "AcademicCore", 1, 0, "EdgeItem")
+qmlRegisterType(ShiftItem, "AcademicCore", 1, 0, "ShiftItem")
 
-__all__ = ["EdgeItem", "PathItem"]
+__all__ = ["EdgeItem", "PathItem", "ShiftItem"]

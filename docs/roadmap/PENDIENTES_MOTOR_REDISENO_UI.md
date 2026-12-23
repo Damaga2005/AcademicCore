@@ -1468,7 +1468,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Retardos o modelo con reloj, lazos que se estabilizan (hoy INVALID_CYCLE), biestables D/JK/T/SR, contadores y máquinas de estados.
-- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental y contadores de rizado, con retardos y borrado asíncrono, en «Asíncronos». Latches, préstamo de tiempo y varios relojes, en «Tiempos», «Latches y varios relojes». Faltan los latches con pulso
+- **Estado:** en parte: biestables, contadores, máquinas de estados y registros en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental y contadores de rizado, con retardos y borrado asíncrono, en «Asíncronos». Latches, préstamo de tiempo y varios relojes, en «Tiempos», «Latches y varios relojes». Faltan los latches con pulso
 
 #### DG-3 · Minimización
 
@@ -2263,6 +2263,15 @@ Hecho — **Asíncronos** (`application/logic_async.py`; `ui/qml_logic_async.py`
 - En el motor, la búsqueda de códigos recorre cada columna por separado. Con una tabla de cinco filas pasó de 141 s a 0,06 s, con la misma respuesta en los casos ya probados.
 
 Límites: hasta 3 entradas, 4 variables y 12 estados; las entradas cambian de una en una y con el circuito quieto. Con más de cinco filas que necesiten cuatro variables no se prueban todos los códigos, y se dice. Al tomar un logigrama se corta por las menos señales posibles: las demás puertas se dan por inmediatas.
+
+Hecho — **Registros**, dentro de «Estados» (`application/logic_registers.py`; `ui/qml_logic_registers.py`; `LogicRegisters.qml`, `LogicRecall.qml`; las cuentas, de `seq/registros_diseno.py`). No está en la maqueta:
+
+- De 2 a 8 bits y hasta 3 entradas de control. Nueve operaciones. R y L vienen de fuera o de una función de los propios biestables.
+- Cada ciclo se ve con flechas de bit a bit y con números: desplazar es multiplicar o dividir, con y sin signo.
+- Cronograma, ecuaciones con los cuatro biestables, y cada cuánto se repite si se realimenta, con los valores en los que se queda parado.
+- Practicar: qué queda guardado, en qué orden entran los bits, la ecuación de un bit, cuándo se repite y desplazar como cuenta.
+
+Límites: un solo reloj; el borrado asíncrono pone todo a 0; hasta 32 ciclos. Ejercicios publicados por esta entrada: uno (Oakland, 2024), ya contado en DL-14.
 
 Hecho — **Latches y varios relojes**, dentro de «Tiempos» (`application/logic_phases.py`; `ui/qml_logic_phases.py`; `LogicPhases.qml`, `LogicPace.qml`; las cuentas, de `seq/sta.py`). No está en la maqueta:
 

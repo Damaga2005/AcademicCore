@@ -13,7 +13,7 @@ PageFlick {
     PickStrip { width: root.room; bar.objectName: "logicScreen"; bar.small: root.room < 740; rows: root.room < 960 ? logic.places.map(p => ({ id: p.id, text: p.short })) : logic.places; now: logic.place; onChosen: id => { logic.go(id); root.contentY = 0 } }
     Loader { active: logic.place === "table"; visible: active; width: root.room; sourceComponent: LogicTable { width: root.room } }
     Loader { active: logic.place === "draw"; visible: active; width: root.room; sourceComponent: LogicDraw { width: root.room } }
-    Loader { active: logic.place === "states"; visible: active; width: root.room; sourceComponent: LogicStates { width: root.room } }
+    Loader { active: logic.place === "states"; visible: active; width: root.room; sourceComponent: LogicRecall { width: root.room } }
     Loader { active: logic.place === "times"; visible: active; width: root.room; sourceComponent: LogicPace { width: root.room } }
     Loader { active: logic.place === "async"; visible: active; width: root.room; sourceComponent: LogicNoClock { width: root.room } }
     Loader { active: logic.place === "photo"; visible: active; width: root.room; sourceComponent: LogicPhoto { width: root.room } }
