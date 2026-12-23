@@ -697,8 +697,9 @@ def test_words_beside_a_symbol_or_around_a_gap_are_not_retyped():
         for g in part:
             g.obj, g.x = number, g.left
     lifted = ["".join(g.char for g in piece).strip() for piece in H.editable_pieces(glyphs, 10.0)]
-    assert "titulo de la figura" in lifted and "sea x" not in lifted
-    assert not any("vector" in text and "modulo" in text for text in lifted)
+    assert "titulo de la figura" in lifted and "sea x" in lifted  # words beside a symbol are retyped
+    assert not any("=" in text for text in lifted)  # the symbol itself stays painted
+    assert "vector" in lifted and "y modulo" in lifted  # split around what sits in the gap
 
 
 def test_two_columns_become_cells_and_a_decorated_page_is_retyped_on_top():
@@ -739,3 +740,59 @@ def test_hidden_text_leaves_the_page_and_nothing_else(core):
     assert inked(cutter.cut(0, box)[0]) > 50
     assert inked(cutter.cut(0, box, hide=H.origins([glyphs]))[0]) == 0
     assert inked(cutter.cut(0, box, hide=H.origins([glyphs[:3]]))[0]) > 50  # an object hides only whole
+
+
+def test_matrices_systems_accents_and_signs_without_unicode():
+    from academic_core.documents import pdf_math
+    from academic_core.pdf import pdfium
+
+    def big(code, left, font="CMEX10"):
+        return _tex(chr(code), left, 700, font=font)
+
+    cells = _tex("a", 80, 706) + _tex("b", 110, 706) + _tex("c", 80, 694) + _tex("d", 110, 694)
+    opening, closing = big(0xE030, 70), big(0xE031, 122)
+    for g in opening + closing:
+        g.bottom, g.top = 688.0, 718.0
+    assert pdf_math.to_latex(opening + cells + closing) == r"\begin{pmatrix} a & b \\ c & d \end{pmatrix}"
+    brace = big(0xE038, 70)
+    brace[0].bottom, brace[0].top = 688.0, 718.0
+    assert pdf_math.to_latex(brace + cells) == r"\begin{cases} a & b \\ c & d \end{cases}"
+    accent = _tex("x", 80, 700) + _tex("ˆ", 81, 704.5, font="CMR10")
+    assert pdf_math.to_latex(accent) == r"\hat{x}"
+    assert pdfium._slot("ABC+CMSY10", 0, 0) == "−" and pdfium._slot("CMMI10", 11, 0) == "α"
+    assert pdfium._slot("CMR10", 2, 0, 0.6) == "-" and pdfium._slot("CMR10", 2, 0, 7.0) == "Θ"
+    assert pdfium._slot("CMSY10", 0, 1) is None and pdfium._slot("Arial", 0, 0) is None
+
+
+def test_scanned_page_retypes_only_what_was_surely_read():
+    import io
+    import zipfile
+
+    from academic_core.documents import pdf_docx
+
+    seen = []
+
+    def cut(number, box, trim=False, hide=None, erase=()):
+        seen.append(erase)
+        return _png(), box
+
+    scan = lambda number, size: [("Texto leido con seguridad", 72.0, 700.0, 300.0, 712.0, (255, 255, 255), 0x3366CC)]  # noqa: E731
+    data = pdf_docx.render([([], [(0.0, 0.0, 600.0, 800.0)], (600.0, 800.0))], cut, "t", scan)
+    xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode("utf-8")
+    assert "Texto leido con seguridad" in xml and "<wps:wsp>" in xml and seen[0] and "3366CC" in xml
+
+
+def test_line_reader_drops_a_line_with_a_doubtful_word(monkeypatch):
+    from academic_core.infrastructure import pdf_ocr
+
+    head = "level\tpage\tblock\tpar\tline\tword\tleft\ttop\twidth\theight\tconf\ttext\n"
+    rows = ["5\t1\t1\t1\t1\t1\t10\t10\t40\t12\t96\tsegura", "5\t1\t1\t1\t2\t1\t10\t30\t40\t12\t96\tdudosa",
+            "5\t1\t1\t1\t2\t2\t60\t30\t40\t12\t40\tl1nea"]
+
+    class Done:
+        stdout = head + "\n".join(rows)
+
+    monkeypatch.setattr(pdf_ocr, "tesseract", lambda: "tesseract")
+    monkeypatch.setattr(pdf_ocr, "_languages", lambda program: "spa")
+    monkeypatch.setattr(pdf_ocr.subprocess, "run", lambda *a, **k: Done())
+    assert [line[0] for line in pdf_ocr.available_line_reader()(b"png")] == ["segura"]

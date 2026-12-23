@@ -14,7 +14,7 @@ from academic_core.documents import ast as A
 from academic_core.documents import dispatch
 from academic_core.documents.decode import decode_text
 from academic_core.documents.plaintext import rows_as_lines, to_text
-from academic_core.infrastructure.pdf_ocr import available_ocr
+from academic_core.infrastructure.pdf_ocr import available_line_reader, available_ocr
 
 
 MAX_INDEX_CHARS = 200_000
@@ -83,7 +83,13 @@ class DocumentService:
             raise ValueError(f"demasiadas páginas (más de {MAX_PICTURED_PAGES})")
         pages = pdfium.layout(data)
         if fmt == "docx":
-            return pdf_docx.render(pages, pdfium.Cutter(data).cut, res.title)
+            cutter = pdfium.Cutter(data)
+            read = available_line_reader()
+
+            def scan(number, size):
+                return pdfium.scan_lines(cutter, number, size, read)
+
+            return pdf_docx.render(pages, cutter.cut, res.title, scan if read else None)
         doc = pdf_hybrid.build(pages, res.title)
         return X.standalone_html(doc, pdfium.crops(data)).encode("utf-8")
 

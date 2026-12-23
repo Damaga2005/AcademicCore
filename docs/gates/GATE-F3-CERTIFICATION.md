@@ -349,3 +349,28 @@ puntos: hay que revisar las ecuaciones antes de fiarse de ellas.
 No cubierto: matrices, sistemas, acentos (vector, sombrero); texto dentro de
 imágenes rasterizadas; líneas con símbolos en páginas superpuestas; Microsoft
 Word y Windows.
+
+### Undécima tanda (2026-12-23, matrices, sistemas, acentos, líneas con símbolos, escaneados; no recertificada)
+
+- `pdf_math`: matrices y determinantes (delimitadores TeX unidos pieza a
+  pieza), sistemas por casos, gorro, vector, barra, tilde y punto.
+- `pdfium`: PDF TeX sin tabla Unicode. Los símbolos que el lector tiraba (entre
+  ellos el signo menos: 893 en las primeras 40 páginas de cada PDF) se leen por
+  su posición en la fuente. **La novena y décima tandas tenían ese defecto: hubo
+  ecuaciones con el signo menos perdido.** El texto de la biblioteca (lectura y
+  búsqueda) usa otra ruta y en ellos sigue saliendo mal: no corregido.
+- Líneas con símbolos en páginas superpuestas: la prosa se reescribe por tramos;
+  vectores, subíndices y gorros quedan dibujados.
+- Escaneados: con Tesseract, solo las líneas impresas cuyas palabras tienen
+  confianza de 92 o más se borran y se reescriben con su color. El manuscrito y
+  lo dudoso quedan como imagen. Una palabra mal leída con confianza alta se
+  colaría: no medido.
+
+Medido: 312 PDF, 0 errores, 0 caracteres perdidos (antes de la corrección del
+guion, que no cambia el número de glifos); unas 1.660 ecuaciones (antes 1.247).
+KaTeX sobre 50: 26 iguales, 1 distinta (número combinatorio leído como columna,
+de aspecto igual), 23 rechazadas. Muestras de 24 ecuaciones comparadas a ojo
+destaparon el signo menos, la barra fina y el punto final; no descartan otros.
+
+No cubierto: matrices o barras que el PDF dibuja con trazos en lugar de fuentes;
+texto dentro de fotos sobre fondo no liso; Microsoft Word y Windows.

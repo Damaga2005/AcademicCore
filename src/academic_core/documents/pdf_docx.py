@@ -367,7 +367,7 @@ def _columns_table(left: _Flow, right: _Flow, cells: tuple, page: _Page) -> str:
 
 
 def _page(number: int, glyphs, boxes, width: float, height: float, cut, pictures: _Pictures,
-          closes: bool) -> tuple[str, str]:
+          closes: bool, scan=None) -> tuple[str, str]:
     """``(body XML, section properties)`` of one page."""
     glyphs = H.compose(glyphs)
     x = H._gutter(H._bands(glyphs), H.body_size(glyphs), width) if glyphs else None
@@ -377,9 +377,20 @@ def _page(number: int, glyphs, boxes, width: float, height: float, cut, pictures
         page = _Page([], width, height)
         page.left, page.right, page.top, page.bottom = 0.0, width, 0.0, 0.0
         pieces = [] if empty else H.editable_pieces(glyphs, H.body_size(glyphs))
-        data, _ = cut(number, (0, 0, width, height), hide=H.origins(pieces) if pieces else None)
+        read = scan(number, (width, height)) if empty and scan is not None else []
+        if read:
+            data, _ = cut(number, (0, 0, width, height), erase=tuple(line[1:6] for line in read))
+        else:
+            data, _ = cut(number, (0, 0, width, height), hide=H.origins(pieces) if pieces else None)
         run = pictures.drawing(data, width * 0.985, height * 0.985)
         run += _labels(pieces, pictures, 0.0, height, 0.0, 0.985)
+        for text, left, bottom, right, top, _paper, ink in read:
+            points = max(min((top - bottom) * 0.82, 48.0), 5.0)
+            estimate = _width(text, "Arial", points, False)
+            squeeze = min(max(int(98 * (right - left) / estimate), 65), 130) if estimate else 100
+            glyph = H.Glyph("x", left, bottom, right, top, points, bottom, "Arial", ink)
+            run += pictures.text_box(_run(text, glyph, 0, points, squeeze), left * 0.985,
+                                     (height - top) * 0.985, (right - left) * 1.2, 1.35 * points)
         properties = '<w:spacing w:before="0" w:after="0"/>'
         return _paragraphs([(properties, run)], page.section() if closes else ""), page.section()
     whole = _Page(H.grouped(glyphs, boxes), width, height)
@@ -430,17 +441,18 @@ _STYLES = (
     + "</w:styles>")
 
 
-def render(pages, cut, title: str = "") -> bytes:
+def render(pages, cut, title: str = "", scan=None) -> bytes:
     """DOCX bytes (deterministic) from ``pdfium.layout`` pages.
 
-    ``cut(number, box, trim=False, hide=None)`` returns ``(png, box)`` of a piece of a page.
+    ``scan(number, size)`` reads a page that has no text (``pdfium.scan_lines``).
+    ``cut(number, box, trim=False, hide=None, erase=())`` returns ``(png, box)`` of a piece of a page.
     """
     pictures = _Pictures()
     body: list[str] = []
     last_section = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>'
     for number, (glyphs, boxes, (width, height)) in enumerate(pages):
         content, last_section = _page(number, glyphs, boxes, width, height, cut, pictures,
-                                      number < len(pages) - 1)
+                                      number < len(pages) - 1, scan)
         body.append(content)
     document = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
                 f'<w:document xmlns:w="{_W}" xmlns:r="{_R}" xmlns:wp="{_WP}" xmlns:a="{_A}" '

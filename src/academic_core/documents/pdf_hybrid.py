@@ -18,6 +18,8 @@ from academic_core.documents.pdf_text import repair
 
 #: fonts that only typeset mathematics
 _MATH_FONT = re.compile(r"CM(MI|SY|EX|BSY|MIB)|MSAM|MSBM|EUFM|EUSM|RSFS|Math|Symbol|MTEX|MTMI|MTSY", re.I)
+_FUNCTION_WORDS = {"sin", "cos", "tan", "sen", "log", "lim", "exp", "max", "min"}
+_VECTOR_FONT = re.compile(r"BoldItalic|BoldIt\b|BXTI|CMMI", re.I)
 _EXTENSIBLE = re.compile(r"CMEX|MTEX|txex|pxex", re.I)
 _MATH_CHAR = re.compile("[=<>+±×÷∑∏∫∮√∞∂∇≤≥≠≈≡∈∉⊂⊆∪∩→←↔⇒⇔⟶⟹⟺∀∃·∘|^−]")
 #: symbol fonts whose character codes do not say what they draw
@@ -81,7 +83,9 @@ def compose(glyphs: list) -> list:
             if not 0 <= j < len(glyphs) or j in merged:
                 continue
             letter = glyphs[j]
-            if (letter.char.isalpha() and letter.left - 0.5 <= middle <= letter.right + 0.5
+            if g.char in "ˆ˜^~" and _VECTOR_FONT.search(letter.font):
+                continue  # a unit vector's hat is mathematics, not spelling
+            if (letter.char.isalpha() and not _MATH_FONT.search(letter.font) and letter.left - 0.5 <= middle <= letter.right + 0.5
                     and -0.7 * letter.size <= g.bottom - letter.top <= 0.4 * letter.size):
                 base = "i" if letter.char == "ı" else letter.char
                 whole = unicodedata.normalize("NFC", base + mark)
@@ -227,39 +231,50 @@ def _is_math(g: Glyph) -> bool:
 def editable_pieces(glyphs, size: float) -> list[list[Glyph]]:
     """Plain-text line segments that can be lifted off the page and retyped on top of it.
 
-    A segment with any mathematics stays painted; so does every segment that shares
-    a text object with one, because an object can only be hidden whole.
+    A segment ends wherever something else sits between its words (a symbol, a
+    vector letter), so retyped words never cover what stays painted. An object
+    can only be hidden whole, so it is lifted only if all of it is.
     """
+    inked = sorted((g for g in glyphs if not g.char.isspace()), key=lambda g: g.left)
+    lefts = [g.left for g in inked]
+
+    def between_(a: Glyph, b: Glyph, own: set) -> bool:
+        for other in inked[bisect.bisect_left(lefts, a.right - 2 * size):bisect.bisect_right(lefts, b.left)]:
+            middle = (other.left + other.right) / 2
+            if id(other) not in own and a.right - 0.5 < middle < b.left + 0.5 and abs(
+                    other.baseline - a.baseline) < 0.8 * size:
+                return True
+        return False
+
     segments: list[list[Glyph]] = []
     for line in _bands(glyphs):
         current: list[Glyph] = []
-        edge = None
+        last: Glyph | None = None
         for g in line.glyphs:  # the order the PDF writes them in, spaces included
             if not g.char.isspace():
-                if edge is not None and (g.left - edge > 1.5 * size or g.left < edge - size):
+                if last is not None and (_is_math(g) != _is_math(last) or g.left - last.right > 1.5 * size
+                                         or g.left < last.right - 0.5 * size or abs(g.baseline - last.baseline) > 0.6 * size
+                                         or g.left - last.right > 0.2 * size and between_(last, g, {id(h) for h in current} | {id(g)})):
                     segments.append(current)
                     current = []
-                edge = g.right
+                last = g
             if current or not g.char.isspace():
                 current.append(g)
         if current:
             segments.append(current)
     painted = {g.obj for s in segments for g in s if _is_math(g)} | {-1}
-    # retyped words must have the room to themselves: a symbol or another run inside
-    # their span (a vector sitting in a gap, an arrow above) would be written over
-    inked = sorted((g for g in glyphs if not g.char.isspace()), key=lambda g: g.left)
-    lefts = [g.left for g in inked]
+    mathematical = {id(g) for line in _bands(glyphs) if any(_is_math(g) for g in line.glyphs) for g in line.glyphs}
     for segment in segments:
         ink = [g for g in segment if not g.char.isspace()]
-        own = {id(g) for g in ink}
-        left, right = min(g.left for g in ink) - 1, max(g.right for g in ink) + 1
-        baseline = statistics.median(g.baseline for g in ink)
-        for other in inked[bisect.bisect_left(lefts, left - 2 * size):bisect.bisect_right(lefts, right)]:
-            middle = (other.left + other.right) / 2
-            if (id(other) not in own and left < middle < right
-                    and -0.6 * size < other.baseline - baseline < (1.1 if _is_math(other) else 0.6) * size):
-                painted |= {g.obj for g in ink}
-                break
+        if len(ink) < 3 and any(_VECTOR_FONT.search(g.font) for g in ink):
+            painted |= {g.obj for g in ink}  # a vector letter: its arrow is drawn apart
+        if not any(id(g) in mathematical for g in ink):
+            continue
+        # beside symbols only real prose is retyped: vectors, subscripts and hats stay painted
+        sizes = [g.size for g in ink]
+        if (min(sizes) < 0.85 * max(sizes) or any(g.char in "ˆ˜^~→" for g in ink)
+                or not set(_PROSE_WORD.findall("".join(g.char for g in segment))) - _FUNCTION_WORDS):
+            painted |= {g.obj for g in ink}
     while True:
         more = {g.obj for s in segments for g in s if not g.char.isspace()
                 if any(h.obj in painted for h in s if not h.char.isspace())}

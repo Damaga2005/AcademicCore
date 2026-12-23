@@ -256,8 +256,26 @@ def _highlight(page, image, marks):
         textpage.close()
 
 
-#: TeX symbol fonts, where a control code is a drawn symbol and not a space
-_UNCODED = re.compile(r"CMEX|CMSY|CMBSY|MSAM|MSBM|MTEX", re.I)
+#: what the first slots of the TeX fonts hold, for PDFs that do not say Unicode
+_OT1 = "ΓΔΘΛΞΠΣΥΦΨΩ"
+_TEX_SLOTS = {
+    "CMSY": "−⋅×∗÷⋄±∓⊕⊖⊗⊘⊙◯∘∙≍≡⊆⊇≤≥⪯⪰∼≈⊂⊃≪≫≺≻←",
+    "CMMI": _OT1 + "αβγδϵζηθικλμνξπρστυϕχψ",
+    "CMR": _OT1, "CMBX": _OT1, "CMTI": _OT1,
+}
+
+
+def _slot(font: str, code: int, generated: int, height: float = 10.0) -> str | None:
+    """The character a control code stands for in a TeX font, None when unknown."""
+    if generated == 1:
+        return None  # a space the reader made up
+    name = font.split("+")[-1].upper().replace("CMBSY", "CMSY").replace("CMMIB", "CMMI")
+    if name.startswith(("CMEX", "MSAM", "MSBM", "MTEX")):
+        return chr(0xE000 + code)  # a drawn symbol known only by its TeX code
+    if code == 2 and height < 1.5 and not name.startswith("CMSY"):
+        return "-"  # the reader's mark for a word broken at the end of a line
+    table = _TEX_SLOTS.get(name.rstrip("0123456789"), "")
+    return table[code] if code < len(table) else None
 
 
 def layout(data: bytes):
@@ -318,8 +336,14 @@ def layout(data: bytes):
                         if key:
                             fonts[key] = style
                     char = chr(code) if code >= 32 else " "
-                    if code < 32 and code not in (9, 10, 13) and _UNCODED.search(style[0]):
-                        char = "\ufffd"  # a big delimiter or operator with no code: still ink
+                    if code <= 32 and code not in (10, 13) and (right - left > 1 or top - bottom > 2):
+                        # TeX fonts that do not say Unicode: the code is the slot in the font
+                        slot = _slot(style[0], code, raw.FPDFText_IsGenerated(handle, index), top - bottom)
+                        if slot is None and code != 32 and code != 9:
+                            continue
+                        char = slot or " "
+                    elif code < 32 and code not in (9, 10, 13):
+                        continue
                     elif not code:
                         continue
                     glyphs.append(Glyph(char, left - x0, bottom - y0,
@@ -377,7 +401,7 @@ class Cutter:
                     document.close()
         return self._page[1:]
 
-    def cut(self, number: int, box, *, trim: bool = False, hide=None):
+    def cut(self, number: int, box, *, trim: bool = False, hide=None, erase=()):
         """``(png, box)``; with ``trim`` the box shrinks to the ink it holds.
 
         ``hide`` (glyph origins) is left out, to lay editable text over the piece.
@@ -389,6 +413,13 @@ class Cutter:
         area = (int(left * scale), int((height - top) * scale),
                 int(right * scale) + 1, int((height - bottom) * scale) + 1)
         piece = image.crop(area).convert("RGB")
+        if erase:
+            from PIL import ImageDraw
+
+            draw = ImageDraw.Draw(piece)
+            for a, b, c, d, paper in erase:  # points of the page, and the colour around them
+                draw.rectangle((a * scale - area[0], (height - d) * scale - area[1],
+                                c * scale - area[0], (height - b) * scale - area[1]), fill=paper)
         if trim:
             ink = ImageChops.difference(piece, Image.new("RGB", piece.size, (255, 255, 255))).getbbox()
             if ink:
@@ -441,3 +472,33 @@ def crops(data: bytes, dpi: int = 200):
         return cutter.cut(int(number), tuple(map(float, box)))[0]
 
     return picture
+
+
+def scan_lines(cutter: "Cutter", number: int, size, read) -> list[tuple]:
+    """``(text, left, bottom, right, top, paper, ink)`` for the surely read lines of a page image.
+
+    ``paper`` is the colour around the line and ``ink`` that of its letters (as
+    ``0xRRGGBB``); lines on an uneven background are skipped.
+    """
+    from PIL import Image, ImageStat
+
+    width, height = size
+    png, _ = cutter.cut(number, (0, 0, width, height))
+    image = Image.open(io.BytesIO(png)).convert("RGB")
+    scale = image.width / width
+    found = []
+    for text, left, top, right, bottom in read(png):
+        pad = 4
+        ring = image.crop((max(left - pad, 0), max(top - pad, 0), right + pad, top))
+        if ring.width < 1 or ring.height < 1:
+            continue
+        stats = ImageStat.Stat(ring)
+        if max(stats.stddev) > 18:
+            continue  # not plain paper: erasing would leave a patch
+        paper = tuple(int(v) for v in stats.median)
+        pixels = image.crop((left, top, right, bottom)).getdata()
+        letters = sorted((p for p in pixels if sum(paper) - sum(p) > 120), key=sum)
+        ink = letters[len(letters) // 4] if letters else (0, 0, 0)
+        found.append((text, left / scale, height - (bottom + 1) / scale, right / scale, height - (top - 1) / scale,
+                      paper, (ink[0] << 16) | (ink[1] << 8) | ink[2]))
+    return found
