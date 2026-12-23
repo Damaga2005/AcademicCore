@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Dispositivos en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- Curvas y punto de trabajo de BJT, diodo, MOSFET y JFET, bandas de la unión PN, y las 87 calculadoras de dispositivos del motor con sus pasos. `application/device_curves.py`, `application/circuit_tool*.py`, `ui/qml_devices.py`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`. Sin migración.
+- Motor: **resultados que cambian**: MOSFET con R_S y JFET en tríodo, regulación del zener, signo de los pseudoniveles de Fermi con tensión aplicada y n_i con la temperatura. Una unidad de otra magnitud ahora es un error. **Cambia también en la app de widgets.**
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Diferencias y lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Dispositivos».
+
 ## 2026-12-22 — Pendientes de Circuitos cerrados, en la rama `ui/qml-base`
 
 - Resolver: alterna, H y corte con diodos y transistores; peor caso con todas las combinaciones de extremos hasta seis piezas, y aviso si la respuesta da la vuelta; un resultado propio equivocado queda en el Cuaderno de errores. Desde un proyecto se abre un circuito en Transformar.

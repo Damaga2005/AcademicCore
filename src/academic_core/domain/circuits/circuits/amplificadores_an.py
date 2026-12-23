@@ -157,7 +157,7 @@ def calc_cascode(tipo: str, gm: str, ro: str, cpi: str, cmu: str, rs: str, rl: s
     tp = tipo.strip().lower()
     if tp not in ("bjt", "mos"):
         raise EntradaInvalida("tipo: bjt o mos")
-    Gm, Ro, Cp, Cm, Rs, RL = _num(gm, "gm"), _q(ro, "ohm", "ro"), _q(cpi, "F", "Cpi"), _q(cmu, "F", "Cmu"), \
+    Gm, Ro, Cp, Cm, Rs, RL = _q(gm, "S", "gm"), _q(ro, "ohm", "ro"), _q(cpi, "F", "Cpi"), _q(cmu, "F", "Cmu"), \
         _q(rs, "ohm", "Rs"), _q(rl, "ohm", "RL")
     Rpi = _q(rpi, "ohm", "rpi") if (tp == "bjt") else None
     if tp == "bjt" and rpi is None:

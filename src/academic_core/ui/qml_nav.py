@@ -9,11 +9,13 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
 
 from academic_core.application import home
+from academic_core.application.circuit_tools import AREAS
 from academic_core.application.projects import CLOSED
 
 from . import qml_base, routes, state_store
 from .qml_bench import BenchBridge
 from .qml_coverage import CoverageBridge
+from .qml_devices import CurvesBridge, ToolsBridge
 from .qml_labs import SERIES_OF, SERIES_OTHER, LabsBridge
 from .qml_exercises import ExercisesBridge
 from .qml_library import LibraryBridge, LibraryPictures
@@ -258,8 +260,12 @@ class Nav(QObject):
             self.go("errors")
             self.mistakeRequested.emit(key[len("mistake:"):])
             return
-        if key.startswith("calculator:"):  # la calculadora elegida la abrirá su pantalla (UI-12)
-            self.go("engineering/calculators")
+        if key.startswith("calculator:"):  # las de una pantalla ya hecha se abren en ella
+            tool = key[len("calculator:"):].removeprefix("CI-CALC-")
+            area = next((a for a, x in AREAS.items() if tool in x.examples), "")
+            self.go(f"engineering/{area or 'calculators'}")
+            if area:
+                self.asked.emit(f"engineering/{area}", tool)
             return
         if key.startswith("exercise:"):
             self.exerciseRequested.emit(key[len("exercise:"):])
@@ -386,6 +392,8 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("sim", SimBridge(nav, bench, widget))
     widget.rootContext().setContextProperty("turn", TransformBridge(nav, bench, widget))
     widget.rootContext().setContextProperty("lab", LabBridge(nav, bench, widget))
+    widget.rootContext().setContextProperty("curves", CurvesBridge(nav, bench, widget))
+    widget.rootContext().setContextProperty("kit", ToolsBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))

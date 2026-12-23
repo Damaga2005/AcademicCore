@@ -23,7 +23,7 @@ PHASES = {"CLASSIFY": "Clasificar", "CHOOSE_METHOD": "Elegir método", "ASSUME":
 _UNIT = {"V": "V", "I": "A", "P": "W", "ZIN": "Ω", "ZOUT": "Ω", "AV": ""}
 _NUM = r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
 _QUANTITY = re.compile(rf"(?<![\w.,])({_NUM})(\s*\(= [^)]*\))?(\s*∠\s*{_NUM}°)?\s?(V|A|W|Ω|s|Hz)(?![\w/·+])")
-_PLAIN = re.compile(rf"(?<![\w.,])({_NUM})(?![\w,])")
+_PLAIN = re.compile(rf"(?<![\w.,])({_NUM})(?!\w|[.,]\d)")
 
 
 def split(asks: str) -> list[str]:
@@ -56,7 +56,7 @@ def pretty(text: str) -> str:
     out = re.sub(r"\b(\w+)\^2\b", r"\1²", out)
     out = re.sub(r"(\d)([kM]?Hz)\b", r"\1 \2", out)
     out = out.replace("da IC=, iniciales o el circuito de antes de t = 0", "escribe en la pieza su valor en t = 0").replace(" | regiones: ", " · ")
-    return out.replace("*", "·").replace("Ohm", "Ω").replace("≈", " ≈ ").replace("--", "").strip()
+    return out.replace("*", "·").replace("Ohm", "Ω").replace("≈", " ≈ ").replace("  ≈  ", " ≈ ").replace("--", "").strip()
 
 
 @dataclass

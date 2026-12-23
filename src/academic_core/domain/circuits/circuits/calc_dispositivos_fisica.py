@@ -563,7 +563,8 @@ def calc_transporte(mu: str, p: str | None = None, dpdx: str | None = None, v: s
                     raise EntradaInvalida("E_eq solo para huecos (p)")
         if v is not None:
             out["E_v"] = _num(v, "v (m/s)") / Mu
-    tr.anade("transporte", "D = VT·μ; J_dif; E_eq", despues=str(out), motivo="Einstein y equilibrio")
+    tr.anade("transporte", "D = VT·μ; J_dif; E_eq", despues=", ".join(f"{k} = {v} {u}" for k, v, u in (("D", out["D"], "m²/s"), ("J_dif", out.get("J_dif"), "A/m²"), ("E_eq", out.get("E_eq"), "V/m"))
+                               if v is not None), motivo="Einstein y equilibrio")
     return _res(calc, "J = q μ p E − q D dp/dx = 0", out, f"μ={mu}", tr, ok,
                 "J_deriva + J_dif = 0 en E_eq" if ok else "DIFIERE", "m²/s/A·m⁻²/V·m⁻¹")
 
@@ -1115,7 +1116,7 @@ def calc_fotorresistencia(largo: str, seccion: str, ni: str, mu_n: str, mu_p: st
     calc = CALC["CI-CALC-fotorresistencia"]
     L, A = _leer(largo, "longitud", "L"), _leer(seccion, "area", "A")
     NI = _num(ni, "n_i (m⁻³)")
-    MUN, MUP = _num(mu_n, "μ_n"), _num(mu_p, "μ_p")
+    MUN, MUP = _num(mu_n, "μ_n (m²/V·s)"), _num(mu_p, "μ_p (m²/V·s)")
     T0 = _q(tau0, "s", "τ_0")
     G = _num(g, "G (m⁻³s⁻¹)")
     QQ = _q(q, "C", "q") if q is not None else Q_C

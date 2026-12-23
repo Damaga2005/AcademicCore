@@ -238,7 +238,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
-| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar» y «Laboratorio virtual» están en QML (`ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
+| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual» y «Dispositivos» están en QML (`ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
@@ -716,6 +716,39 @@ Lo que falta:
 - La sesión se guarda en un fichero, no en un proyecto.
 - No se ha medido con circuitos grandes.
 
+##### Dispositivos
+
+Arriba, un banco de curvas con su punto de trabajo; abajo, las 87 calculadoras de semiconductores, diodos y transistores del motor. Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale de la página se comprueba a 1440, 1024, 800 y 640 px con tres curvas y cuatro calculadoras (`tests/test_qml_devices.py`). Todo en Linux sin pantalla, no en Windows.
+
+| Qué | Dónde | Pruebas |
+|---|---|---|
+| Curvas, recta de carga y punto Q de BJT, diodo, MOSFET y JFET; bandas de la unión PN | `application/device_curves.py` | `tests/test_device_curves.py`: contra cuentas aparte (Thévenin, bisección, segundo grado) y contra el simulador del motor con el mismo circuito, en siete casos |
+| Calculadoras de una pantalla: datos con unidad, ejecución y resultados rotulados | `application/circuit_tools.py`, `circuit_tool_devices.py`, `circuit_tool_words.py` | `tests/test_circuit_tools.py`: el ejemplo de cada una sale y el motor lo da por comprobado; un dato mal escrito da error o se dice que no se usa |
+| Puentes y pantalla | `ui/qml_devices.py`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml` | `tests/test_qml_devices.py` |
+
+Más allá de la maqueta:
+
+- **JFET** con autopolarización, **resistencia de fuente** en el MOSFET, **recta de señal** con la carga acoplada, **hipérbola de potencia máxima** y la excursión de salida sin recortar.
+- **«Abrir en Resolver»** lleva el mismo circuito a la mesa, donde se resuelve con pasos y se simula.
+- Cada calculadora dice su fórmula, los pasos, las hipótesis, hasta dónde vale y cómo se ha comprobado; las tablas de números se dibujan y todo se copia como texto. Se encuentran también desde la búsqueda (Ctrl+K).
+- Si un dato escrito no se usa con los demás, lo dice.
+
+Del motor, arreglado al conectarlo; **vale también para la app de widgets**:
+
+- Unidades: cada dato admite solo las de su magnitud. Antes una concentración en `cm^2/s` se calculaba sin avisar.
+- El zener regulaba mal con R_z y daba mal la regulación de carga; el exceso de portadores podía no terminar.
+- **MOSFET con R_S y JFET en tríodo** se resolvían como si estuvieran en saturación. La comprobación del JFET tenía un margen que lo aceptaba todo.
+- Bandas con tensión aplicada: los pseudoniveles de Fermi salían con el signo cambiado.
+- n_i sigue a la temperatura en la unión PN, la I_S del diodo, el umbral del MOS y la ruptura; antes se quedaba en la de 300 K.
+- g_m del MOSFET a partir de K en la linealización.
+
+Lo que falta:
+
+- El BJT del banco supone V_BE = 0,7 V y no tiene efecto Early; al abrirlo en Resolver el punto cambia algo (hasta un 5 % en V_CE en los dos casos probados). El MOSFET, sin modulación del canal ni efecto cuerpo.
+- Solo NPN y canal n. No se puede llevar aquí un transistor de un circuito de Resolver.
+- La unión del diagrama de bandas es abrupta y de silicio.
+- Los ejemplos prueban un caso por calculadora, no todas sus modalidades. No se han validado contra exámenes resueltos en esta entrega.
+
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
 ## Puntos apuntados al rediseñar las pantallas
@@ -1097,7 +1130,7 @@ Pantallas del rediseño:
 | CI-21 | Fallo del motor | Calculadoras de RF: «» en resultados y pasos | hecho: los complejos se escriben «a + jb»; probado en las cinco calculadoras (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`) |
 | CI-22 | Fallo del motor | «1M» significa mega en las calculadoras y mili en una netlist, sin aviso | hecho: aviso en Resolver, «Simular y medir» y Laboratorio virtual cuando una R lleva «M»; el valor no se cambia (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`) |
 | CI-23 | Falta | Calculadoras: dos sin ejemplo ejecutable | hecho: `fiabilidad` acepta listas y `polos-inferiores` tiene ejemplo. Al probarlo salió un fallo: con la entrada escrita `AC 1` daba un corte falso (`tests/test_circuits_pendientes_ci12_ci21_ci22_ci23.py`) |
-| CI-24 | Existe · falta conectarlo | Pestañas nuevas de electrónica: entrada libre por el motor | pendiente |
+| CI-24 | Existe · falta conectarlo | Pestañas nuevas de electrónica: entrada libre por el motor | parcial 2026-12-23 |
 | CI-13 | Falta | Exámenes de circuitos para la Biblioteca | pendiente |
 
 #### CI-1 · Pantallas de la app aún sin rediseñar
@@ -1259,7 +1292,7 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** El prototipo trae Transformar, Dispositivos, Analógico y filtros, Control, Medida e incertidumbre, Alta frecuencia y Energía. Con datos nuevos calcula la maqueta; la app debe llamar al motor: dibujo.pasos (Transformar, cualquier circuito); curvas y punto Q de diodo/BJT/MOS sobre la netlist (calc_bjt_polarizacion, calc_mos_q, solve del diodo) y diagrama_bandas con cualquier dopado y tensión; diseño de filtros por etapas (filtros_aprox, filtros_opamp, diseno_banda) con su Bode; solve_estabilidad con LGR dibujable (hoy da asíntotas, rupturas y cruces, no las ramas); evaluate_gum con cualquier modelo; trayectoria_smith y la adaptación; el convertidor DC-DC con sus formas de onda; sim_mc y sim_parametrico en Simular y medir. Las 210 calculadoras ya se pueden llamar con calcular(); lo que falta es devolver salidas uniformes (números, no objetos) para pintarlas.
 - **Evidencia / dónde:** Contraste de la maqueta con el motor en los ejemplos: bjt-q, bjt-polarizacion, zener, mos-q, orden-filtro, sallen-key, dcdc (todas las salidas coinciden); solve_estabilidad en 4 lazos (diagnóstico, MF y K crítica coinciden); evaluate_gum (u_c, k, U coinciden); trayectoria_smith (Γ en βl = 45° coincide); Transformar: mismas sustituciones que dibujo.pasos en 26 de 31 combinaciones circuito × modo (las 5 restantes: fasores, por CI-19, y Laplace con «AC 1», por CI-4; en media banda con BJT ninguno sustituye nada porque el motor no lo admite, CI-18); rd, rπ, gm, Vth y Rth coinciden donde se comparan. Nada de esto prueba las pestañas con otros datos.
-- **Estado:** pendiente
+- **Estado:** parcial 2026-12-23: Transformar, Simular y medir y Dispositivos ya llaman al motor (ver «UI-12: comparación con la maqueta»). Faltan Analógico y filtros, Control, Medida e incertidumbre, Alta frecuencia y Energía
 
 #### CI-13 · Exámenes de circuitos para la Biblioteca
 

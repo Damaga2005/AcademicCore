@@ -22,10 +22,11 @@ motor de producción ``mna``…). Los modelos empíricos se declaran como tales.
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 
 from academic_core.domain.circuits.circuits.calc_dispositivos import (
-    EPS0, K_B, NI_SI_300, Q_C, _num, _q,
+    EPS0, K_B, NI_SI_300, Q_C, _num, _q, _triodo_con_rs,
 )
 from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
@@ -43,8 +44,14 @@ EG_SI = Decimal("1.12")
 EPS_SI, EPS_OX = Decimal("11.7"), Decimal("3.9")
 
 
-def _ni(txt) -> Decimal:
-    return _leer(txt, "concentracion", "ni") if txt is not None else NI_SI_300
+def _ni(txt, t: Decimal = Decimal(300)) -> Decimal:
+    """``n_i`` dada, o la del silicio a la temperatura ``t`` (hasta 2026-12-23, la de 300 K a cualquiera)."""
+    if txt is not None:
+        return _leer(txt, "concentracion", "ni")
+    if t == 300:
+        return NI_SI_300
+    with con_precision():
+        return _ni_t(NI_SI_300, Decimal(300), t, EG_SI, False)
 
 
 _PREF = {"k": Decimal("1e3"), "m": Decimal("1e-3"), "u": Decimal("1e-6"), "µ": Decimal("1e-6"),
@@ -53,7 +60,7 @@ _PREF = {"k": Decimal("1e3"), "m": Decimal("1e-3"), "u": Decimal("1e-6"), "µ": 
 
 def _kfac(txt, que: str) -> Decimal:
     """Transconductancia en A/V²: número plano, con prefijo SI opcional («0.5m») y/o «A/V2»."""
-    t = str(txt).replace("A/V²", "").replace("A/V2", "").replace(" ", "").strip()
+    t = re.sub(r"A/V(²|\^?2)", "", str(txt)).replace(" ", "")
     f = Decimal(1)
     if t and t[-1] in _PREF:
         f, t = _PREF[t[-1]], t[:-1]
@@ -87,7 +94,7 @@ def calc_union_pn(na: str, nd: str, v: str = "0 V", area: str = "1e-6 m2",
     A = _leer(area, "area", "A")
     V = _q(v, "V", "V")
     T = _temperatura(t, "T")
-    NI = _ni(ni)
+    NI = _ni(ni, T)
     er = _num(eps_r, "ε_r")
     if min(NA, ND, A, NI, er) <= 0:
         raise EntradaInvalida("Na, Nd, A, ni y ε_r deben ser > 0")
@@ -554,9 +561,9 @@ def calc_is_diodo(dn: str, dp: str, ln: str | None, lp: str | None, na: str, nd:
     VT_dato = _q(vt, "V", "kT/q") if vt is not None else None
     if VT_dato is not None and VT_dato <= 0:
         raise EntradaInvalida("kT/q debe ser > 0")
-    NI = _ni(ni)
     V = _q(v, "V", "V")
     T = _temperatura(t, "T")
+    NI = _ni(ni, T)
     if min(Dn_, Dp_, Ln_, Lp_, NA, ND, A, NI) <= 0:
         raise EntradaInvalida("difusividades, longitudes, dopajes, área y ni deben ser > 0")
     Wp = _leer(wp, "longitud", "Wp") if wp is not None else None
@@ -907,7 +914,7 @@ def calc_umbral_mos(na: str, tox: str, vsb: str = "0 V", vfb: str | None = None,
     Tox = _leer(tox, "longitud", "tox")
     VSB = _q(vsb, "V", "VSB")
     T = _temperatura(t, "T")
-    NI = _ni(ni)
+    NI = _ni(ni, T)
     if NA <= 0 or Tox <= 0:
         raise EntradaInvalida("NA > 0 y tox > 0")
     tr = Traza()
@@ -1124,7 +1131,11 @@ def calc_mos_q_rs(vdd: str, rg1: str, rg2: str, rd: str, rs: str, k: str, vt: st
         i_d, vgs = sol["ID"], sol["VGS"]
         vds = VDD - i_d * (RD + RS)
         region = "saturación" if vds >= vgs - Vt else "tríodo"
-        gm = 2 * K * (vgs - Vt)
+        if region == "tríodo":
+            i_sat = i_d
+            i_d = _triodo_con_rs(K, vg - Vt, VDD, RD, RS)
+            vgs, vds = vg - i_d * RS, VDD - i_d * (RD + RS)
+        gm = 2 * K * min(vgs - Vt, vds)
         tr.anade("divisor", "V_G = V_DD·R_G2/(R_G1+R_G2)", despues=f"V_G = {vg} V",
                  motivo="la puerta no toma corriente: el divisor se resuelve sin carga")
         tr.anade("cuadratica", "K(V_G − V_T − I_D·R_S)² = I_D",
@@ -1135,19 +1146,24 @@ def calc_mos_q_rs(vdd: str, rg1: str, rg2: str, rd: str, rs: str, k: str, vt: st
                 tr.anade("espuria", f"I_D = {x['ID']} A", despues=f"V_GS = {x['VGS']} V ≤ V_T: DESCARTADA",
                          motivo="con V_GS ≤ V_T el transistor está cortado: no cumple la ecuación de saturación "
                                 "que se resolvió (error clásico de examen)")
-        tr.anade("region", "V_DS ≥ V_GS − V_T", despues=f"V_DS = {vds} V → {region}",
-                 motivo="la hipótesis de saturación se comprueba al final")
+        if region == "saturación":
+            tr.anade("region", "V_DS ≥ V_GS − V_T", despues=f"V_DS = {vds} V → {region}",
+                     motivo="la hipótesis de saturación se comprueba al final")
+        else:
+            tr.anade("region", "V_DS ≥ V_GS − V_T",
+                     despues=f"con {i_sat} A saldría V_DS = {VDD - i_sat * (RD + RS)} V: no está en saturación",
+                     motivo="la hipótesis de saturación se comprueba al final, y aquí falla")
+            tr.anade("triodo", "I_D = K·[2(V_GS − V_T)·V_DS − V_DS²], con las rectas de R_D y R_S",
+                     despues=f"I_D = {i_d} A, V_GS = {vgs} V, V_DS = {vds} V",
+                     motivo="se repite con la ecuación de tríodo: vuelve a salir una de 2.º grado en I_D")
     ok, det = _mos_rs_vs_motor(VDD, R1, R2, RD, RS, K, Vt, i_d, vds)
-    ok = ok and region == "saturación"
-    if region != "saturación":
-        det = f"FUERA DE RANGO: V_DS < V_GS − V_T ⇒ tríodo; la hipótesis de saturación falla ({det})"
     return _res(calc, "K·R_S²·I_D² − (2K·R_S(V_G−V_T)+1)·I_D + K(V_G−V_T)² = 0",
                 {"VG": vg, "raices": info, "ID": i_d, "VGS": vgs, "VDS": vds, "region": region,
                  "gm": gm, "descartada": [x for x in info if not x["valida"]],
                  # 2026-11-29: lo que entrega la fuente (divisor de puerta + drenador)
                  "I_fuente": VDD / (R1 + R2) + i_d},
                 f"VDD={vdd}, RG1={rg1}, RG2={rg2}, RD={rd}, RS={rs}, K={k}, Vt={vt}", tr, ok, det,
-                "A", hipotesis=("saturación", "λ = 0", "corriente de puerta nula"))
+                "A", hipotesis=(region, "λ = 0", "corriente de puerta nula"))
 
 
 def _mos_rs_vs_motor(VDD, R1, R2, RD, RS, K, Vt, i_d, vds) -> tuple:
@@ -1470,8 +1486,10 @@ registra(Calculadora(
 
 
 def calc_linealizacion(modelo: str, iq: str | None = None, n: str = "1", vt: str = "25.85 mV",
-                       vov: str | None = None, tol: str = "0.05"):
-    """``g = ∂i/∂v`` en ``Q`` y el mayor ``|Δv|`` con error relativo ≤ ``tol``."""
+                       vov: str | None = None, tol: str = "0.05", k: str | None = None):
+    """``g = ∂i/∂v`` en ``Q`` y el mayor ``|Δv|`` con error relativo ≤ ``tol``.
+
+    En el MOS, ``g`` va en siemens si se da ``k`` (A/V²) y dividida entre K si no."""
     calc = CALC["CI-CALC-linealizacion"]
     md = modelo.strip().lower()
     if md not in ("diodo", "bjt", "mos"):
@@ -1515,12 +1533,14 @@ def calc_linealizacion(modelo: str, iq: str | None = None, n: str = "1", vt: str
             Vov = _q(vov, "V", "Vov")
             if Vov <= 0:
                 raise EntradaInvalida("V_ov > 0")
-            Kk = Decimal(1)                                  # g = 2K·Vov con K = 1 (se factoriza)
-            g = 2 * Vov                                      # en unidades de K
+            Kk = Decimal(1) if k is None else _kfac(k, "K")   # sin K, g sale dividida entre K
+            if Kk <= 0:
+                raise EntradaInvalida("K > 0")
+            g = 2 * Kk * Vov
             err = lambda dv: abs(dv) / abs(2 * Vov + dv)
             mp = 2 * tl * Vov / (1 - tl)
             mn = -2 * tl * Vov / (1 + tl)
-            tr.anade("g", "g = 2K·(V_GS − V_T)", despues=f"g = 2K·{Vov} V",
+            tr.anade("g", "g = 2K·(V_GS − V_T)", despues=f"g = 2K·{Vov} V" if k is None else f"g = {g} S, r = {1 / g} Ω",
                      motivo="derivada de la ley cuadrática en el punto de trabajo")
             tr.anade("margen", "error = |Δv|/|2(V_GS−V_T) + Δv|",
                      despues=f"Δv ∈ [{mn} V, +{mp} V] para error ≤ {tl}",
@@ -1535,7 +1555,7 @@ def calc_linealizacion(modelo: str, iq: str | None = None, n: str = "1", vt: str
             ok = _cerca(g_num, g, Decimal("1e-15"))
         else:
             h = Decimal("1e-12")
-            i_cuad = lambda dv: (Vov + dv) ** 2          # i/K
+            i_cuad = lambda dv: Kk * (Vov + dv) ** 2
             g_num = (i_cuad(h) - i_cuad(-h)) / (2 * h)
             ok = _cerca(g_num, g, Decimal("1e-15"))
         ok = ok and abs(f_err(mp) - tl) <= Decimal("1e-15") and abs(f_err(mn) - tl) <= Decimal("1e-15")
