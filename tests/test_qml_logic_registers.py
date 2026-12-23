@@ -21,7 +21,7 @@ def _open(screen, w=1440, h=2400, on=True, **look):  # noqa: F811
     context = widget.rootContext()
     context.contextProperty("logic").go("states")
     b = context.contextProperty("logicregisters")
-    b.show(on)
+    b.show("registers" if on else "states")
     nav.go(ROUTE)
     _wait(b if on else context.contextProperty("logicstates"))
     QTest.qWait(80)
@@ -148,7 +148,7 @@ def test_it_is_kept(screen):  # noqa: F811
     _wait(b)
     b.section("loops")
     again = type(b)(b.nav, b.place, b.draw)
-    assert again.on and again.ask["right"] == "Q0'" and again.ask["steps"] == b.ask["steps"] and again.ask["section"] == "loops"
+    assert again.part == "registers" and again.ask["right"] == "Q0'" and again.ask["steps"] == b.ask["steps"] and again.ask["section"] == "loops"
 
 
 @pytest.mark.parametrize("w", [390, 800, 1440])

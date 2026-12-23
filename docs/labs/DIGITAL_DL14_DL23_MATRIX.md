@@ -12,7 +12,7 @@
 | **DL-14 C** | Diseño guiado con MSI: MUX por Shannon, DEC+OR/NAND, ROM/LUT, expansión de módulos y comparativa de costes (§22.3-C) | `domain/digital/msi_diseno.py` | Tablas sin don't-care para síntesis exacta; potencias de 2 en expansión | `tests/test_dl14_analisis_msi.py` | Verificación exhaustiva sobre las $2^n$ filas de la tabla de verdad y todos los canales/códigos en expansión | **Implementada y verificada (dominio)** |
 | **DL-15** | CMOS (familias editables, márgenes, compatibilidad, VTC analítica, redes duales PDN/PUN, fan-out, potencia, pull-up) y temporización (setup/hold, inverso, reset, sincronizador 2 etapas) (§22.3-E/F) | `domain/digital/cmos.py`, `domain/digital/temporizacion_avanzada.py` | Aritmética exacta `Decimal`; valores típicos didácticos con aviso explícito; modelo cuadrático Shichman–Hodges | `tests/test_dl15_cmos_temporizacion.py` | Valores analíticos exactos de libro (inversor simétrico/asimétrico, márgenes TTL/CMOS, $R_{\min}/R_{\max}$, holguras setup/hold) | **Implementada y verificada (dominio)** |
 | **DL-16** | Cartas ASM (Moore/Mealy), conversión ASM→FSM, datapath+control (multiplicador sumas/desplazamientos, contador de unos), microprogramación y FSM concurrentes con detección de interbloqueo (§22.3-G, §22.4) | `domain/digital/seq/asm.py` | Cartas deterministas; operandos sin signo 1–16 bits | `tests/test_dl16_asm.py` | Simulación ASM frente a FSM sintetizada; multiplicador verificado exhaustivamente en $16 \times 16 = 256$ pares frente a `a * b` | **Implementada y verificada (dominio)** |
-| **DL-17** | Expansión de memorias, mapa de direcciones (decodificación total/parcial, solapes, huecos, ecuaciones `CS`), temporización SRAM/ROM, programación PLA y mapeo a $k$-LUT (§22.3-I/J) | `domain/digital/memorias_pld.py` | Tamaños potencia de 2; buses 2–20 bits; $k \in [2, 6]$ | `tests/test_dl17_memorias_pld.py` | Simulación exhaustiva de planos AND/OR de PLA y árbol de LUTs frente a todas las filas de la tabla de verdad | **Implementada y verificada (dominio)** |
+| **DL-17** | Expansión de memorias, mapa de direcciones (decodificación total/parcial, solapes, huecos, ecuaciones `CS`), temporización SRAM/ROM, programación PLA y mapeo a $k$-LUT (§22.3-I/J) | `domain/digital/memorias_pld.py` | Tamaños potencia de 2; buses 2–24 bits (hasta 2^20 bloques); $k \in [2, 6]$ | `tests/test_dl17_memorias_pld.py`, `tests/test_logic_memory.py` (pantalla nueva) | Simulación exhaustiva de planos AND/OR de PLA y árbol de LUTs frente a todas las filas de la tabla de verdad; 60 mapas al azar dirección a dirección; oficiales, § «Mapa de direcciones» | **Implementada y verificada (dominio)** |
 | **DL-18** | Plantilla común de ejercicio con gráfica (§22.8), generador determinista sembrado para los 4 temas (§22.9) y corrector por eventos con tolerancia `Decimal` | `domain/digital/ejercicios_grafica.py` | Gráficas generadas siempre desde el motor (§22.11 #8); español (D12) | `tests/test_dl18_ejercicios_grafica.py` | Autoverificación determinista de todos los temas y casos de error/tolerancia | **Implementada y verificada (dominio)** |
 | **DL-19** | Scan chain, BIST (LFSR + MISR), ahorro por clock gating, pipelining con diagrama espacio-tiempo y burbujas, cruce de dominios de reloj CDC (§22.4) | `domain/digital/test_consumo_pipe.py` | LFSR/MISR 2–16 bits; aritmética exacta `Decimal` | `tests/test_dl19_test_consumo_pipe.py` | Detección de fallo stuck-at por firma MISR; periodo/ciclos/CDC frente a cálculo exacto | **Implementada y verificada (dominio)** |
 | **DL-20** | Coma fija `Qm.n`, SQNR, FIR directa/transpuesta, CORDIC rotación/vectorial, ADC flash/SAR, protocolos UART/SPI/I2C y paso MAC de LMS (§22.6) | `domain/digital/dsp_hw.py` | 100 % `int`/`Decimal` sin `float`; CORDIC 1–16 iteraciones | `tests/test_dl20_dsp_hw.py` | FIR directa ≡ transpuesta ≡ referencia exacta; CORDIC frente a $\cos(\pi/4),\sin(\pi/4),\|(3,4)\|$; round-trip UART + inyección de error | **Implementada y verificada (dominio)** |
@@ -33,3 +33,25 @@
 - **Lo que NO está demostrado**:
   - **Validación externa en CI**: todas las pruebas de esta matriz se han ejecutado localmente en Windows/Python 3.14; no se ha ejecutado CI remoto.
   - **Datos de familias lógicas (D15)**: los valores incorporados en `cmos.py` son típicos didácticos (marcados explícitamente como tales) y deben contrastarse con hojas de fabricante cuando se apliquen a hardware real.
+
+## Mapa de direcciones: ejemplos publicados (2026-12-23)
+
+Prueba: `tests/test_logic_memory.py`, por `application.logic_memory.chart` (entrada pública sobre
+`memorias_pld.analizar_mapa_direcciones`). Comparación exacta. Transcripción nuestra.
+
+- KSU: M. A. Arafah, *Memory Interface*, CEN433, King Saud University,
+  <https://faculty.ksu.edu.sa/sites/default/files/part4_memory_interface_0.pdf> (bus de 20 líneas).
+- TAMU: R. Gutierrez-Osuna, *Microprocessor-based System Design*, lección 16,
+  <https://people.engr.tamu.edu/rgutier/lectures/mbsd/mbsd_l16.pdf> (bus de 24 líneas).
+- UBC: E. Casas, ELEC 464, tarea 5 (1996), <https://people.ece.ubc.ca/~edc/464/solutions/sol5.pdf>.
+
+| Caso | Se da | Oficial | Motor | Resultado |
+|---|---|---|---|---|
+| KSU, ejemplo 3 | 32K desde 10000 | hasta 17FFF; A19…A15 = 00010 | igual | coincide |
+| KSU, ejemplo 5 | 64K desde F0000 | hasta FFFFF; A19…A16 = 1111 | igual | coincide |
+| KSU, ejemplo 8 (3 chips) | 32K desde E8000, F0000 y F8000 | EFFFF, F7FFF, FFFFF; 11101, 11110, 11111 | igual | coinciden los 3 |
+| TAMU, ejemplo 1 | RAM desde 480000, dos chips de 64K × 8 | hasta 49FFFF | igual | parcial: la prueba pone los 128K |
+| TAMU, ejemplo 2 (EPROM y RAM) | 16K palabras desde 600000 y 700000 | hasta 607FFF y 707FFF | igual | 2 parciales: la prueba pone los 32K en bytes |
+| UBC, tarea 5, EPROM | 64K en F8000 | se activa con A19…A16 = 1111 | lo rechaza: 64K no pueden empezar en F8000 | excluido: enunciado y solución no concuerdan |
+
+En alcance, 8: 5 coinciden, 3 parciales, 0 fallan. Excluidos, 1. No prueba otros mapas.

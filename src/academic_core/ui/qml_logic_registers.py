@@ -14,6 +14,7 @@ from academic_core.errors import AcademicCoreError
 
 from .qml_devices import _Saved
 
+PARTS = ("states", "registers", "memory")
 SECTIONS = (("waves", "Cronograma"), ("equations", "Ecuaciones"), ("loops", "Cuándo se repite"))
 _OPS = dict(L.OPS)
 _CELLS = ("right", "left", "word")
@@ -28,7 +29,7 @@ class LogicRegistersBridge(_Saved):
 
     def __init__(self, nav, place, draw, parent=None) -> None:
         self.place, self.draw = place, draw
-        self._on, self._section = False, "waves"
+        self._part, self._section = PARTS[0], "waves"
         self._example = 0
         self._plan = replace(L.EXAMPLES[0][1])
         self._found: L.Study | None = None
@@ -45,13 +46,13 @@ class LogicRegistersBridge(_Saved):
         ops = tuple(str(x) for x in p["ops"])
         steps = tuple(L.Step(*(str(s[k]) for k in ("comb", *_CELLS)), bool(s["clear"])) for s in p["steps"])
         n = len(ops).bit_length() - 1
-        if len(ops) not in (1, 2, 4, 8) or any(x and x not in _OPS for x in ops) or int(p["bits"]) not in L.BITS or p["flip"] not in L.FLIPS or d["section"] not in dict(SECTIONS) or len(steps) > L.MAX_STEPS or any(len(s.comb) != n or set(s.comb) - {"0", "1"} for s in steps):
+        if len(ops) not in (1, 2, 4, 8) or any(x and x not in _OPS for x in ops) or int(p["bits"]) not in L.BITS or p["flip"] not in L.FLIPS or d["part"] not in PARTS or d["section"] not in dict(SECTIONS) or len(steps) > L.MAX_STEPS or any(len(s.comb) != n or set(s.comb) - {"0", "1"} for s in steps):
             return
         self._plan = L.Plan(int(p["bits"]), ops, p["flip"], str(p["right"]), str(p["left"]), str(p["start"]), steps)
-        self._on, self._section, self._example, self._serial = bool(d["on"]), d["section"], int(d["example"]), str(d["serial"])
+        self._part, self._section, self._example, self._serial = d["part"], d["section"], int(d["example"]), str(d["serial"])
 
     def _save(self) -> None:
-        self._keep({"plan": asdict(self._plan), "on": self._on, "section": self._section, "example": self._example, "serial": self._serial})
+        self._keep({"plan": asdict(self._plan), "part": self._part, "section": self._section, "example": self._example, "serial": self._serial})
 
     # -- calcular
     def _job(self) -> tuple:
@@ -82,17 +83,17 @@ class LogicRegistersBridge(_Saved):
         if self._found is None:
             self._again()
 
-    @Slot(bool)
-    def show(self, on: bool) -> None:
-        """Los registros, o las máquinas de estados."""
-        if on != self._on:
-            self._on = on
+    @Slot(str)
+    def show(self, part: str) -> None:
+        """Las máquinas de estados, los registros o las memorias."""
+        if part in PARTS and part != self._part:
+            self._part = part
             self._save()
             self.turned.emit()
 
-    @Property(bool, notify=turned)
-    def on(self) -> bool:
-        return self._on
+    @Property(str, notify=turned)
+    def part(self) -> str:
+        return self._part
 
     # -- el registro
     @Slot(int)

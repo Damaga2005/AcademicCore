@@ -1468,7 +1468,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Retardos o modelo con reloj, lazos que se estabilizan (hoy INVALID_CYCLE), biestables D/JK/T/SR, contadores y máquinas de estados.
-- **Estado:** en parte: biestables, contadores, máquinas de estados y registros en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental y contadores de rizado, con retardos y borrado asíncrono, en «Asíncronos». Latches, préstamo de tiempo y varios relojes, en «Tiempos», «Latches y varios relojes». Faltan los latches con pulso
+- **Estado:** en parte: biestables, contadores, máquinas de estados, registros y memorias en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental y contadores de rizado, con retardos y borrado asíncrono, en «Asíncronos». Latches, préstamo de tiempo y varios relojes, en «Tiempos», «Latches y varios relojes». Faltan los latches con pulso
 
 #### DG-3 · Minimización
 
@@ -2263,6 +2263,17 @@ Hecho — **Asíncronos** (`application/logic_async.py`; `ui/qml_logic_async.py`
 - En el motor, la búsqueda de códigos recorre cada columna por separado. Con una tabla de cinco filas pasó de 141 s a 0,06 s, con la misma respuesta en los casos ya probados.
 
 Límites: hasta 3 entradas, 4 variables y 12 estados; las entradas cambian de una en una y con el circuito quieto. Con más de cinco filas que necesiten cuatro variables no se prueban todos los códigos, y se dice. Al tomar un logigrama se corta por las menos señales posibles: las demás puertas se dan por inmediatas.
+
+Hecho — **Memorias**, dentro de «Estados» (`application/logic_memory.py`; `ui/qml_logic_memory.py`; `LogicMemory.qml`; las cuentas, de `seq/memorias.py` y `memorias_pld.py`). No está en la maqueta:
+
+- Leer y escribir una RAM: sin reloj, o con reloj y saliendo lo viejo o lo nuevo. Lo que nunca se ha escrito sale como «?».
+- Cola FIFO: las marcas de entrada y salida, qué se pierde al llenarse, y cuántos sitios pide una ráfaga. Se enseña también la cuenta rápida de muchos apuntes, que a veces da uno menos.
+- Varias memorias en un bus: mapa, función de cada una, choques, huecos, y qué pasa si no se miran todas las líneas.
+- Practicar: qué sale de la RAM y de la cola, líneas de dirección y chips, dónde acaba una memoria, cuándo se activa y cuánta cola hace falta.
+
+Límites: RAM de 4 líneas y 16 bits, cola de 16 sitios, 32 ciclos y 12 memorias. La cola tiene un solo reloj; la de dos relojes solo se dimensiona. Sin tiempos de acceso. Falta abrirlas en el logigrama.
+
+Ejercicios publicados: 8 en alcance; 5 coinciden (King Saud University, CEN433: ejemplos 3, 5 y 8) y 3 parciales (Texas A&M, lección 16, ejemplos 1 y 2: el tamaño en bytes lo pone la prueba). Fuera, uno de la UBC (ELEC 464, tarea 5, EPROM): el enunciado da F8000 y la solución activa la EPROM desde F0000.
 
 Hecho — **Registros**, dentro de «Estados» (`application/logic_registers.py`; `ui/qml_logic_registers.py`; `LogicRegisters.qml`, `LogicRecall.qml`; las cuentas, de `seq/registros_diseno.py`). No está en la maqueta:
 

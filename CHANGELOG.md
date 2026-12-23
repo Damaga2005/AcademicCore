@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: memorias (UI-11), en la rama `ui/qml-base`
+
+- «Estados» tiene una tercera parte, «Memorias». RAM de hasta 16 palabras, con y sin reloj: qué sale en cada acceso y cómo queda.
+- Cola FIFO ciclo a ciclo, con lo que se pierde al llenarse, y cuántos sitios hacen falta para una ráfaga.
+- Varias memorias en un bus de hasta 24 líneas: mapa, función que activa cada una, choques, huecos y memorias que salen repetidas.
+- Seis tipos de ejercicio que explican el error cuando es uno habitual.
+- Motor: el análisis del mapa de direcciones admite 24 líneas (antes, 20), y avisa si los bloques son demasiado pequeños para recorrerlas.
+- Pruebas: `tests/test_logic_memory.py` (contra diccionarios, listas y cada dirección del bus; cinco casos publicados que coinciden y tres parciales) y `tests/test_qml_logic_memory.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: registros (UI-11), en la rama `ui/qml-base`
 
 - «Estados» tiene una segunda parte: registros de 2 a 8 bits. Se dice qué hacen con cada combinación de control: guardar, cargar, desplazar, girar, invertir, borrar.
