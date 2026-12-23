@@ -253,19 +253,20 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
         dot_Pav_n = abs(Pav_x * n_unit[0] + Pav_y * n_unit[1] + Pav_z * n_unit[2])
         flujo_potencia_W = dot_Pav_n * area
 
-    # Clasificación del estado de polarización
-    # Proyección en plano transversal con ejes principales
-    ax = abs(Ex)
-    ay = abs(Ey)
-    delta_phi = cmath.phase(Ey) - cmath.phase(Ex) if (ax > 0 and ay > 0) else 0.0
-    delta_phi_norm = (delta_phi + math.pi) % (2.0 * math.pi) - math.pi
-
-    if abs(ax) < 1e-7 or abs(ay) < 1e-7 or math.isclose(abs(delta_phi_norm), 0.0, abs_tol=1e-3) or math.isclose(abs(delta_phi_norm), math.pi, abs_tol=1e-3):
+    # Estado de polarización por el invariante S3 = Im[(E* x E)·u_k], que vale para cualquier
+    # dirección de propagación. Mismo convenio que calculadora_polaritzacio_i_cascada_retardadors
+    # (fasores e^{jwt}, mirando hacia donde va la onda): S3 > 0 a izquierdas, S3 < 0 a derechas.
+    S3 = 2.0 * sum(
+        u_k[i] * (a.conjugate() * b).imag
+        for i, a, b in ((0, Ey, Ez), (1, Ez, Ex), (2, Ex, Ey))
+    )
+    elipticidad = S3 / norma_E_sq if norma_E_sq > 0 else 0.0   # 0 lineal, ±1 circular
+    if abs(elipticidad) < 1e-3:
         tipo_polarizacion = "lineal"
-    elif math.isclose(ax, ay, rel_tol=1e-2) and math.isclose(abs(delta_phi_norm), math.pi / 2.0, rel_tol=1e-2):
-        tipo_polarizacion = "circular_dextrogira" if delta_phi_norm > 0 else "circular_levogira"
+    elif abs(elipticidad) > 1.0 - 1e-4:
+        tipo_polarizacion = "circular_levogira" if elipticidad > 0 else "circular_dextrogira"
     else:
-        tipo_polarizacion = "eliptica"
+        tipo_polarizacion = "eliptica_levogira" if elipticidad > 0 else "eliptica_dextrogira"
 
     # (antes, con P y sin dirección se daba por verificado sin comprobar: la dirección era +z inventada)
     verificado = (

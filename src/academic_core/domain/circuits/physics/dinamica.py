@@ -711,8 +711,8 @@ def masa_variable_general(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         i = min(max(bisect.bisect_right(tiempos, t) - 1, 0), len(tiempos) - 2)
         f = (t - tiempos[i]) / (tiempos[i + 1] - tiempos[i])
         return valores[i] + f * (valores[i + 1] - valores[i])
-    def _rhs(t: float) -> float:
-        i = min(max(bisect.bisect_right(tiempos, t) - 1, 0), len(tiempos) - 2)
+    def _rhs(t: float, i: int) -> float:
+        # la pendiente es la del tramo i también en su extremo final (antes tomaba la del siguiente)
         dm_dt = (masas[i + 1] - masas[i]) / (tiempos[i + 1] - tiempos[i])
         return _interp(t, fuerzas) / _interp(t, masas) - u_escape * dm_dt / _interp(t, masas)
     velocidad = v0
@@ -721,10 +721,10 @@ def masa_variable_general(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         paso = (tiempos[i + 1] - tiempos[i]) / sub
         t_act = tiempos[i]
         for _paso_i in range(sub):
-            k1 = _rhs(t_act)
-            k2 = _rhs(t_act + paso / 2.0)
-            k3 = _rhs(t_act + paso / 2.0)
-            k4 = _rhs(t_act + paso)
+            k1 = _rhs(t_act, i)
+            k2 = _rhs(t_act + paso / 2.0, i)
+            k3 = _rhs(t_act + paso / 2.0, i)
+            k4 = _rhs(t_act + paso, i)
             velocidad += paso * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
             t_act += paso
     dv_gas = u_escape * math.log(masas[0] / masas[-1]) if masas[-1] > 0 else 0.0

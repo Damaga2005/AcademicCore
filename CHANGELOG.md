@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-23 — Operaciones de Física que solo acertaban con los datos de su examen
+
+Un barrido movió los datos de las 332 operaciones para ver qué comprobaciones se rompían y qué datos no cambiaban nada. **Cambia también en la app de widgets**:
+
+- `reconstruccio_ona_restriccions_geometriches`: las componentes del campo estaban fijas para 60°; con otro ángulo salía un campo no transversal con sello «verificado». Además H_z tenía el signo cambiado, también con 60°.
+- `calculadora_ona_plana_general`: el giro se llamaba al revés que en el resto de Física y no contaba la dirección de propagación (una circular que viaja por x salía «lineal»). Ahora usa el invariante S₃ y dice también el giro de las elípticas.
+- `espira_poligonal_regular_biot_savart`: pedía la distancia sobre el eje y no la usaba; ahora da el campo en ese punto.
+- `flux_potencia_superficie_finita_apertura`: con una normal que no fuera unitaria el campo salía mal.
+- `ona_plana_condicions_contorn_fase_i_polaritzacio`: H llevaba escrito el A del examen.
+- `masa_variable_general`: error de hasta un 0,4 % cuando el caudal cambia de un tramo a otro.
+- Polarización lineal en contrafase: la inclinación salía con el signo contrario.
+- Sellos que decían «discrepa» sin motivo: selector de velocidades y decibelios con aire caliente.
+
+Pruebas en `tests/test_fisica_generaliza.py`, con las leyes escritas aparte. El barrido encuentra comprobaciones rotas y datos sin usar, no cualquier error: no prueba que las demás operaciones generalicen bien.
+
 ## 2026-12-23 — Más dibujos de Física en QML (UI-9), en la rama `ui/qml-base`
 
 - De 18 a 50 operaciones con dibujo de la situación (86 casos): giro, momentos de inercia, elasticidad y equilibrio en 3D; flotación, compuerta, tubo en U y tubería; satélites, Hohmann y Kepler; dipolo, hilos, bobinas, espectrómetro y varilla en raíles; dioptrio, rendijas, red, película y polarizadores; niveles del hidrógeno, efecto fotoeléctrico y Compton. Un módulo por tema: `application/physics_sketches_*.py`, con la pizarra común en `physics_board.py`.

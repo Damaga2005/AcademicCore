@@ -633,16 +633,21 @@ def flux_potencia_superficie_finita_apertura(entrada: dict[str, Any], traza: Tra
     n_sup = req(entrada, "normal_superficie")
     area = req(entrada, "area_m2")
 
-    dot_kn = abs(sum(u * n for u, n in zip(u_k, n_sup)))
+    norma_n = math.sqrt(sum(float(x) ** 2 for x in n_sup))
+    if norma_n <= 0:
+        raise error("BAD_INPUT", "normal_superficie no puede ser el vector nulo")
+    dot_kn = abs(sum(u * float(x) / norma_n for u, x in zip(u_k, n_sup)))
+    if dot_kn < 1e-12 or area <= 0 or potencia_total_W < 0:
+        raise error("BAD_INPUT", "la onda debe atravesar la superficie (normal no perpendicular a k), con area_m2 > 0 y potencia >= 0")
 
     eta = ETA_0
     factor_geom = dot_kn * area
     E0_a = math.sqrt((2.0 * eta * potencia_total_W) / factor_geom)
 
-    denom_b = (2.0 * (longitud_onda**2) / (2.0 * math.sqrt(2.0) * eta))
-    E0_b = math.sqrt(potencia_total_W / denom_b)
-
-    verificado = math.isclose(E0_a, E0_b, rel_tol=1e-4, abs_tol=1e-7)
+    # segundo camino: el flujo del vector de Poynting <S> = E0^2/(2 eta) u_k con el E0 hallado
+    S_vec = [E0_a**2 / (2.0 * eta) * u for u in u_k]
+    potencia_b = abs(sum(s * float(x) / norma_n for s, x in zip(S_vec, n_sup))) * area
+    verificado = math.isclose(potencia_b, potencia_total_W, rel_tol=1e-9, abs_tol=1e-300)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "flux.integracio_poynting", f"E0={E0_a:.4f} V/m")
 
     traza.add(
@@ -696,16 +701,20 @@ def reconstruccio_ona_restriccions_geometriches(entrada: dict[str, Any], traza: 
     u_kx = math.sin(angulo_y_rad)
     u_k = [u_kx, u_ky, u_kz]
 
-    Ex_a = math.sqrt(eta * Pav_mod / 2.0)
-    Ey_a = -math.sqrt(3.0) * Ex_a
+    # E está en el plano XY (Ez = 0) y es perpendicular a u_k = (sen a, cos a, 0):
+    # E = |E| (cos a, -sen a, 0). (Antes las componentes 1/2 y -sqrt(3)/2 estaban fijas: solo valían con 60°.)
+    E_tot = math.sqrt(2.0 * eta * Pav_mod)
+    Ex_a = E_tot * u_ky
+    Ey_a = -E_tot * u_kx
 
-    E_tot_b = math.sqrt(2.0 * eta * Pav_mod)
-    Ex_b = E_tot_b / 2.0
-
-    verificado = math.isclose(Ex_a, Ex_b, rel_tol=1e-5, abs_tol=1e-8)
+    # segundo camino: transversalidad y potencia con el campo ya resuelto
+    verificado = (
+        math.isclose(u_kx * Ex_a + u_ky * Ey_a, 0.0, abs_tol=1e-9 * max(E_tot, 1e-300))
+        and math.isclose((Ex_a**2 + Ey_a**2) / (2.0 * eta), Pav_mod, rel_tol=1e-9)
+    )
     sello = Seal(VERIFIED if verificado else DISCREPANT, "geometria.reconstruccio_ona", f"Ex={Ex_a:.4f} V/m")
 
-    Hz = -(u_kx * Ey_a - u_ky * Ex_a) / eta
+    Hz = (u_kx * Ey_a - u_ky * Ex_a) / eta   # H = u_k x E / eta (antes con el signo cambiado: E x H iba hacia atrás)
 
     traza.add(
         kind="metodo",

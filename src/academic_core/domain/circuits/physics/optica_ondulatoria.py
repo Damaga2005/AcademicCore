@@ -537,7 +537,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         tipo_polarizacion = "lineal"
         sentido_giro = "lineal"
         AR = float("inf")
-        psi_deg = math.degrees(math.atan2(abs(E2), abs(E1)))
+        psi_deg = math.degrees(math.atan2(math.copysign(abs(E2), math.cos(phi_rad)), abs(E1)))   # en contrafase, hacia el otro lado
     elif math.isclose(abs(E1), abs(E2), rel_tol=0.03) and math.isclose(abs(math.cos(phi_rad)), 0.0, abs_tol=0.03):
         tipo_polarizacion = "circular"
         sentido_giro = "circular_a_izquierdas" if math.sin(phi_rad) > 0 else "circular_a_derechas"

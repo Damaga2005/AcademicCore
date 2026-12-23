@@ -165,8 +165,10 @@ def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> di
     p_rms_calc = math.sqrt(intensidad_I * impedancia_acustica_Z)
     nivel_presion_dBSPL = 20.0 * math.log10(p_rms_calc / P_0_ACOUSTIC)
 
-    # Doble vía de verificación: nivel_dB vs nivel_presion_dBSPL
-    verificado = math.isclose(nivel_dB, nivel_presion_dBSPL, rel_tol=1e-2, abs_tol=1.0)
+    # Doble vía de verificación: los dos niveles difieren exactamente en 10·log10(Z·I0/p0²), que solo es
+    # casi 0 con aire a temperatura ambiente (antes se exigía que coincidieran a 1 dB en cualquier gas)
+    salto_dB = 10.0 * math.log10(impedancia_acustica_Z * I_0_ACOUSTIC / P_0_ACOUSTIC**2)
+    verificado = math.isclose(nivel_presion_dBSPL, nivel_dB + salto_dB, rel_tol=1e-9, abs_tol=1e-9)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "acustica.decibels_laplace", f"v={v_sonido:.2f} m/s, dB={nivel_dB:.1f}")
 
     traza.add(

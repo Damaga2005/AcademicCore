@@ -281,7 +281,7 @@ def selector_velocitats_wien(entrada: dict[str, Any], traza: Trace) -> dict[str,
     f_neta = f_magn - f_elec
 
     v_camino2 = abs(f_elec) / (abs(q) * B)
-    sello = Seal(VERIFIED if abs(v_sel - v_camino2) < 1e-12 else DISCREPANT, "selector.velocitats.wien", f"v={v_sel:.4e}")
+    sello = Seal(VERIFIED if math.isclose(v_sel, v_camino2, rel_tol=1e-12) else DISCREPANT, "selector.velocitats.wien", f"v={v_sel:.4e}")
 
     if abs(v_particula - v_sel) < 1e-9 * v_sel:
         desviacio = "sense_desviacio"

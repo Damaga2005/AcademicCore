@@ -1153,21 +1153,24 @@ def ona_plana_condicions_contorn_fase_i_polaritzacio(entrada: dict[str, Any], tr
 
     lado_der = (2.0 * eta * Pav_mod) / (E0**2)
     mod_A_sq = lado_der - 4.0
-    mod_A = math.sqrt(max(mod_A_sq, 0.0))
+    if mod_A_sq < 0.0:
+        raise error("BAD_INPUT", "con ese E0 la potencia media es al menos 2·E0²/eta: no hay ningún A que dé menos")
+    mod_A = math.sqrt(mod_A_sq)
 
     A_re = 0.0
     A_im = mod_A
     A_complex = complex(A_re, A_im)
 
-    camino_a = abs(A_complex)
-    camino_b = 2.0 / math.sqrt(3.0)
-    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5, abs_tol=1e-8)
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "polaritzacio.condicio_contorn", f"A={A_complex}")
-
+    # H = u_k x E / eta con E = E0 (A, j sqrt(3), -j). (Antes Hy y Hz llevaban escrito A = 2j/sqrt(3).)
     factor_H = E0 / eta
     Hx = complex(0.0, -2.0 * factor_H)
-    Hy = complex(0.0, 1.0 * factor_H)
-    Hz = complex(0.0, -1.0 / math.sqrt(3.0) * factor_H)
+    Hy = u_k[2] * A_complex * factor_H
+    Hz = -u_k[1] * A_complex * factor_H
+
+    # segundo camino: la potencia, por el campo magnético
+    camino_b = 0.5 * eta * (abs(Hx) ** 2 + abs(Hy) ** 2 + abs(Hz) ** 2)
+    verificado = math.isclose(Pav_mod, camino_b, rel_tol=1e-9)
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "polaritzacio.condicio_contorn", f"A={A_complex}")
 
     traza.add(
         kind="metodo",
