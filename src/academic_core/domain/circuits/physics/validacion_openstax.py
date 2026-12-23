@@ -345,6 +345,10 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
      ("masa_kg", "radio_m", "coeficiente_rozamiento_estatico", "coeficiente_rozamiento_cinetico",
       "altura_descenso_m"),
      (("aceleracion_centro_masas_m_s2", 3.5, "m/s2"),), 1e-2),
+    # se pide la energía de traslación (3 grados de libertad, «monoatomico»), también para el H2;
+    # la cantidad de gas no interviene en la energía por molécula
+    ("OS98", "2:problema 2.43b", "equiparticion_energia_gas", {"tipo": "monoatomico", "n": 1.0, "T": 273.15},
+     ("n",), (("energia_media_por_particula_J", 5.65e-21, "J"),), 2e-3),
 )
 
 #: Ejemplos del libro que el motor no resuelve tal como se enuncian.
