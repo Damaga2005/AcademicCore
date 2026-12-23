@@ -92,7 +92,7 @@ class PhysicsPlayBridge(_Saved):
         if self._path not in movers:
             self._path = next((p for p in movers if float(P.at(self._base.entry, p)) and p.split("_")[0] not in ("g", "gravedad", "G")), movers[0] if movers else "")
         if self._result not in results:
-            self._result = self._base.kpis[0].key if self._base and self._base.kpis else results[0] if results else ""
+            self._result = next((r.key for r in self._base.kpis if r.key in results), results[0] if results else "") if self._base else ""
 
     @Slot(bool)
     def open(self, on: bool) -> None:

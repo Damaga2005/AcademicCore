@@ -16,5 +16,5 @@ Item {
     Accessible.role: Accessible.StaticText
     Accessible.name: words.text
     Formula { id: formula; source: root.tex; pixelSize: root.size; room: root.width; color: root.color; visible: valid }
-    AcText { id: words; visible: !formula.valid; width: root.width; wrapMode: Text.Wrap; text: root.show; font.pixelSize: Math.min(root.size, root.strong ? 17 : 14); font.weight: root.strong ? Font.DemiBold : Font.Normal; color: root.color }
+    AcText { id: words; visible: !formula.valid; width: root.width; wrapMode: Text.Wrap; text: root.show || root.tex; font.pixelSize: Math.min(root.size, root.strong ? 17 : 14); font.weight: root.strong ? Font.DemiBold : Font.Normal; color: root.color }
 }

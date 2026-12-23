@@ -20,13 +20,14 @@ _GREEK = {n: c for n, c in zip(
     "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi rho sigma tau upsilon phi varphi chi psi omega".split(),
     "αβγδεεζηθϑικλμνξπρστυφφχψω", strict=True)}
 _CAPITAL = dict(zip("Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega".split(), "ΓΔΘΛΞΠΣΦΨΩ", strict=True))
-_PLAIN = {"infty": "∞", "nabla": "∇", "partial": "∂", "ldots": "…", "dots": "…", "cdots": "⋯", "hbar": "ℏ", "ell": "ℓ", "emptyset": "∅", "forall": "∀", "exists": "∃", "circ": "°", "prime": "′", "Re": "Re", "Im": "Im", "mathbb{R}": "ℝ"}
-_BIN = {"cdot": "·", "times": "×", "pm": "±", "mp": "∓", "cup": "∪", "cap": "∩", "wedge": "∧", "vee": "∨", "ast": "∗", "setminus": "∖"}
+_PLAIN = {"infty": "∞", "nabla": "∇", "partial": "∂", "ldots": "…", "dots": "…", "cdots": "⋯", "hbar": "ℏ", "ell": "ℓ", "emptyset": "∅", "forall": "∀", "exists": "∃", "circ": "°", "prime": "′", "Re": "Re", "Im": "Im", "mathbb{R}": "ℝ", "angle": "∠", "varnothing": "∅", "top": "⊤", "dagger": "†"}
+_BIN = {"cdot": "·", "times": "×", "pm": "±", "mp": "∓", "cup": "∪", "cap": "∩", "wedge": "∧", "vee": "∨", "ast": "∗", "setminus": "∖", "oplus": "⊕", "otimes": "⊗", "odot": "⊙", "bullet": "•", "star": "⋆", "div": "÷"}
 _REL = {"to": "→", "Longrightarrow": "⇒", "longrightarrow": "→", "rightarrow": "→", "Rightarrow": "⇒", "implies": "⇒", "iff": "⇔", "Leftrightarrow": "⇔", "in": "∈", "notin": "∉", "leq": "≤", "le": "≤", "geq": "≥", "ge": "≥", "neq": "≠", "ne": "≠", "approx": "≈", "sim": "∼", "equiv": "≡",
-        "subset": "⊂", "subseteq": "⊆", "mid": "|", "quad": None}
+        "subset": "⊂", "subseteq": "⊆", "mid": "|", "perp": "⊥", "parallel": "∥", "propto": "∝", "ll": "≪", "gg": "≫", "simeq": "≃", "cong": "≅", "mapsto": "↦", "leftarrow": "←", "leftrightarrow": "↔", "supset": "⊃", "supseteq": "⊇", "quad": None}
 _NAMES = {n: n for n in "cos tan sec cot csc cosh tanh sinh ln log exp arcsin det dim ker gcd arg deg".split()} | {"sin": "sen", "arccos": "arccos", "arctan": "arctan"}
 _LIMITS = {"lim": "lím", "sup": "sup", "inf": "inf", "max": "máx", "min": "mín"}
 _BIG = {"sum": "∑", "prod": "∏", "int": "∫", "iint": "∬", "iiint": "∭", "oint": "∮"}
+_SCRIPT = {"B": "ℬ", "E": "ℰ", "F": "ℱ", "H": "ℋ", "I": "ℐ", "L": "ℒ", "M": "ℳ", "R": "ℛ"}   # las de \\mathcal que están en las fuentes de texto
 _SPACE = {",": 0.17, ":": 0.22, ";": 0.28, " ": 0.25, "!": -0.1, "quad": 1.0, "qquad": 2.0}
 _FENCE = {"(": "(", ")": ")", "[": "[", "]": "]", "|": "|", ".": "", r"\{": "{", r"\}": "}", r"\lfloor": "⌊", r"\rfloor": "⌋", r"\lceil": "⌈", r"\rceil": "⌉", r"\langle": "⟨", r"\rangle": "⟩", r"\|": "‖"}
 _TOKEN = re.compile(r"\\[A-Za-z]+|\\.|\d+(?:[.,]\d+)?|\s+|.", re.DOTALL)
@@ -252,7 +253,11 @@ def _bar(body: Box, px: float, how: str) -> Box:
         p.save()
         _pen(p, thick)
         top, end = y - body.up - 0.12 * px, x + body.w + body.over
-        if how == "hat":
+        if how in ("dot", "ddot"):
+            p.setBrush(p.pen().color())
+            for dx in ((0.0,) if how == "dot" else (-0.13, 0.13)):
+                p.drawEllipse(QPointF((x + end) / 2 + dx * px, top + 0.02 * px), 0.035 * px, 0.035 * px)
+        elif how in ("hat", "tilde"):
             p.drawPolyline([QPointF(x, top + 0.02 * px), QPointF((x + end) / 2, top - 0.12 * px), QPointF(end, top + 0.02 * px)])
         else:
             p.drawLine(QPointF(x, top), QPointF(end, top))
@@ -289,6 +294,7 @@ class _Reader:
         self.tokens = _TOKEN.findall(source)
         self.i = 0
         self.depth = 0
+        self.upright = False                                # dentro de \\mathrm: unidades, sin cursiva
 
     def peek(self) -> str:
         while self.i < len(self.tokens) and self.tokens[self.i].isspace():
@@ -316,6 +322,13 @@ class _Reader:
                 return "".join(out)
             out.append(t)
         raise ValueError("falta }")
+
+    def _ahead(self) -> str:
+        """El grupo que viene, sin consumirlo."""
+        at = self.i
+        text = self.raw()
+        self.i = at
+        return text
 
     def row(self, px: float, *ends: str) -> list[Box]:
         self.depth += 1
@@ -348,7 +361,9 @@ class _Reader:
         small = max(9.0, 0.7 * px)
         while self.peek() in ("^", "_", "'", "!"):
             t = self.take()
-            if t == "!":
+            if t == "^" and self._degree():                 # un ángulo: el circulito no es un exponente
+                base = _join([base, _text("°", px)], px)
+            elif t == "!":
                 base = _join([base, _text("!", px)], px)
             elif t == "'":
                 primes += 1
@@ -364,6 +379,17 @@ class _Reader:
         if high is None and low is None:
             return base
         return (_stack if limits else _scripts)(base, high, low, px)
+
+    def _degree(self) -> bool:
+        """¿Sigue «{\\circ}»? Si es así, lo consume."""
+        self.peek()
+        rest = [t for t in self.tokens[self.i:self.i + 5] if not t.isspace()]
+        for shape in (["{", r"\circ", "}"], [r"\circ"]):
+            if rest[:len(shape)] == shape:
+                for _ in shape:
+                    self.take()
+                return True
+        return False
 
     def atom(self, px: float) -> Box:  # noqa: C901 - un caso por orden
         t = self.take()
@@ -387,7 +413,7 @@ class _Reader:
                 return _text(t, px, kind="close")
             if t in "^_&~#%$":
                 raise ValueError(f"no esperaba {t!r}")
-            return _text(t, px, t.isalpha())
+            return _text(t, px, t.isalpha() and not self.upright)
         name = t[1:]
         if name in _SPACE:
             return _space(_SPACE[name], px)
@@ -413,13 +439,18 @@ class _Reader:
             if a is None or b is None:
                 raise ValueError("delimitador desconocido")
             return _wrap(a, body, b, px)
+        if name == "mathrm" and re.search(r"[\^_\\]", self._ahead()):
+            before, self.upright = self.upright, True
+            box = self.group(px)
+            self.upright = before
+            return box
         if name in ("mathrm", "text", "textrm"):
             return _text(self.raw().replace("\\", ""), px)
         if name in ("mathit", "mathbf"):
             return _text(self.raw(), px, name == "mathit")
         if name == "operatorname":
             return _text(self.raw(), px, kind="op")
-        if name in ("bar", "overline", "hat", "vec"):
+        if name in ("bar", "overline", "hat", "tilde", "vec", "dot", "ddot"):
             return _bar(self.group(px), px, name)
         if name == "begin":
             return self.table(px)
@@ -433,7 +464,7 @@ class _Reader:
         if name in _NAMES:
             return _text(_NAMES[name], px, kind="op")
         if name in _GREEK:
-            return _text(_GREEK[name], px, True)
+            return _text(_GREEK[name], px, not self.upright)
         for table, kind in ((_CAPITAL, "ord"), (_PLAIN, "ord"), (_BIN, "bin"), (_REL, "rel")):
             if table.get(name):
                 return _text(table[name], px, kind=kind)
@@ -441,6 +472,9 @@ class _Reader:
             return _text(_FENCE[t], px, kind="open" if name in ("{", "lfloor", "lceil", "langle") else "close")
         if name in "%#&_$":
             return _text(name, px)
+        if name == "mathcal":
+            letters = self.raw()
+            return _text("".join(_SCRIPT.get(c, c) for c in letters), px, not all(c in _SCRIPT for c in letters))
         if name == "mathbb":
             letter = self.raw()
             return _text({"R": "ℝ", "C": "ℂ", "N": "ℕ", "Z": "ℤ", "Q": "ℚ"}.get(letter, letter), px)

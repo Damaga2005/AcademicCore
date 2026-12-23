@@ -80,8 +80,10 @@ def calculadora_snell_reflexio_total(entrada: dict[str, Any], traza: Trace) -> d
     if entrada.get("angulo_vertice_prisma_deg") is not None and not reflexion_total:
         A_deg = num(entrada, "angulo_vertice_prisma_deg")
         A_rad = math.radians(A_deg)
-        # Desviación mínima en prisma simétrico: sin((delta_min + A)/2) = n * sin(A/2)
-        sin_min = (n1 / n2) * math.sin(0.5 * A_rad)
+        # Desviación mínima en prisma simétrico: sin((delta_min + A)/2) = n * sin(A/2),
+        # con n el del prisma respecto a lo que lo rodea. El prisma es el medio de mayor índice:
+        # el rayo puede llegar a él desde fuera (n1 < n2) o a su cara de salida desde dentro (n1 > n2).
+        sin_min = (max(n1, n2) / min(n1, n2)) * math.sin(0.5 * A_rad)
         if sin_min <= 1.0:
             delta_min_rad = 2.0 * math.asin(sin_min) - A_rad
             desviacion_prisma_deg = math.degrees(delta_min_rad)

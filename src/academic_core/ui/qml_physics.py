@@ -11,10 +11,11 @@ from PySide6.QtGui import QGuiApplication
 from academic_core.application import physics_catalog as K
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
+from academic_core.application.physics_charts import Chart
 from academic_core.application.physics_terms import term, unit_text
 from academic_core.errors import UnsupportedError, ValidationError
 
-from .plot import Curva, Ejes, limites_redondos
+from .plot import Curva, Ejes, Marcador, limites_redondos
 from .qml_devices import _Saved
 from .qml_math import _dec, pieces, window
 
@@ -337,14 +338,22 @@ class PhysicsBridge(_Saved):
         if g is None or not g.series:
             return None
         rows = [(s.name, s.xs, s.ys, set(s.discontinuities)) for s in g.series if len(s.xs)]
-        lo, hi = window(rows)
+        lo, hi = (min(y for _n, _x, c, _d in rows for y in c), max(y for _n, _x, c, _d in rows for y in c)) if isinstance(g, Chart) else window(rows)
         xs = [x for _n, c, _y, _d in rows for x in c]
         low, high = limites_redondos([_dec(lo), _dec(hi)])
         (x, xu), (y, yu) = axis(g.x_label), axis(g.y_label)
         axes = Ejes(x, y, x_min=_dec(min(xs)), x_max=_dec(max(xs) if max(xs) > min(xs) else min(xs) + 1), y_min=low, y_max=high, unidad_x=xu, unidad_izq=yu)
         out = [Curva(name if not k else "", tuple((_dec(a), _dec(b)) for a, b in run), estilo="continua" if len(run) > 1 else "puntos", color=f"series{i % 6}")
                for i, (name, cx, cy, cuts) in enumerate(rows) for k, run in enumerate(pieces(cx, cy, cuts, float(low), float(high)))]
-        return axes, tuple(out), ()
+        return axes, tuple(out), (), tuple(Marcador(_dec(a), _dec(b), t) for a, b, t in getattr(g, "marks", ()))
+
+    @Property("QVariant", notify=figured)
+    def sketch(self):
+        return self._found.sketch if self._found else None
+
+    @Property("QVariant", notify=figured)
+    def sketchNotes(self) -> list:  # noqa: N802
+        return [f"{t}." for t in self._found.sketch.notes] if self._found and self._found.sketch else []
 
     @Property(str, notify=figured)
     def plotAbout(self) -> str:  # noqa: N802

@@ -218,6 +218,8 @@ def colision_dos_cuerpos_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     Ek_i = 0.5 * m1 * (v1i ** 2) + 0.5 * m2 * (v2i ** 2)
     Ek_f = 0.5 * m1 * (v1f ** 2) + 0.5 * m2 * (v2f ** 2)
     delta_Ek = Ek_f - Ek_i
+    if abs(delta_Ek) <= 1e-12 * (Ek_i + Ek_f):              # restos de redondeo en un choque elástico
+        delta_Ek = 0.0
 
     # Pérdida teórica mediante masa reducida
     delta_Ek_teorica = -0.5 * (1.0 - e ** 2) * mu * ((v1i - v2i) ** 2)

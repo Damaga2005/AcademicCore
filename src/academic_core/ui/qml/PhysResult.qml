@@ -32,6 +32,8 @@ AcCard {
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: root.v.seal ? root.v.seal.why + "." : "" }
     }
     Repeater { model: (root.v.doubts ?? []).concat(root.v.warnings ?? []); WarnNote { required property string modelData; objectName: "physWarning"; width: root.inside; text: modelData } }
+    PhysSketch { objectName: "physSketch"; visible: !!physics.sketch; width: root.inside; height: Math.min(380, Math.max(250, width * 0.62)); drawing: physics.sketch }
+    Repeater { model: physics.sketchNotes; Words { required property string modelData; width: root.inside; font.pixelSize: 12; color: Theme.secondary; text: modelData } }
     PickStrip { width: root.inside; bar.objectName: "physTabs"; bar.small: true; rows: root.v.tabs; now: root.v.tab; onChosen: id => physics.show(id) }
     Column {
         objectName: "physSteps"

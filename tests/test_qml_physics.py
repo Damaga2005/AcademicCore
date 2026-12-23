@@ -252,3 +252,51 @@ def test_nothing_overflows(opened, width):
 def test_other_themes(opened, theme):
     _widget, _nav, physics = opened(**theme)
     assert physics.view["ready"]
+
+
+@pytest.mark.parametrize("width, theme", [(560, {}), (1440, {"mode": "dark"})])
+def test_the_drawing_labels_are_all_readable(screen, width, theme):  # noqa: F811
+    """Cada rótulo del dibujo cabe entero, sin pisar a otro."""
+    from academic_core.application.physics_desk import datos
+    from academic_core.application.physics_sketches import OPS
+
+    widget, _nav = screen("learn/physics", width, 1200, **theme)
+    physics = widget.rootContext().contextProperty("physics")
+    for op in OPS:
+        case = "espejo" if op == "calculadora_vibracions_ones_harmonica_optica" else ""
+        physics.take(op, case, datos(op, case))
+        _wait(physics)
+        QTest.qWait(60)
+        widget.grab()
+        item = _named(widget, "physSketch")
+        wanted = [i.text for i in physics.sketch.items if i.text]
+        assert item.property("visible") and sorted(t for t, _b in item.labels) == sorted(wanted), op
+        for k, (text, box) in enumerate(item.labels):
+            assert box.left() >= 0 and box.right() <= item.width() + 1 and box.top() >= 0 and box.bottom() <= item.height() + 1, (op, text)
+            assert not any(box.intersects(o.adjusted(2, 3, -2, -3)) for _t, o in item.labels[:k]), (op, text)
+    assert _overflowing(_page(widget)) == []
+
+
+def test_every_formula_of_every_case_can_be_drawn(qapp):
+    """Con una orden que el dibujante no conoce, la línea del desarrollo saldría en blanco."""
+    from academic_core.application.physics_catalog import TITLES
+    from academic_core.ui.formula import layout
+
+    seen = 0
+    for op in TITLES:
+        for case in [v for v, _t in P.casos(op)] or [""]:
+            for step in P.solve(op, P.datos(op, case), case).steps:
+                for line in step["lines"]:
+                    assert layout(line, 18, 600).width > 5, (op, case, line)
+                    seen += 1
+    assert seen > 500
+
+
+def test_the_result_says_first_what_is_asked(pair):
+    bridge = pair[0]
+    bridge.take("calculadora_dinamica_newton_general", "", P.datos("calculadora_dinamica_newton_general", ""))
+    _wait(bridge)
+    assert [k["name"] for k in bridge.view["kpis"]] == ["Sentido del movimiento", "Aceleración", "Fuerza normal", "Fuerza de rozamiento real"]
+    bridge.take("colision_dos_cuerpos_1d", "", P.datos("colision_dos_cuerpos_1d", ""))
+    _wait(bridge)
+    assert [k["name"] for k in bridge.view["kpis"]][:2] == ["Velocidad final v₁", "Velocidad final v₂"] and bridge.view["kpis"][3]["value"] == "0 J"

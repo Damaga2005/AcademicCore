@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Dibujos y gráficas de Física en QML (UI-9), en la rama `ui/qml-base`
+
+- Dibujo a escala de la situación en 18 operaciones (fuerzas, rayos, líneas de campo, cortante y flector, círculo de Mohr) y gráfica con sus puntos marcados en otras 14. `application/physics_{sketches,charts}.py`, `ui/qml_sketch.py`, `ui/qml/PhysSketch.qml`.
+- El resultado principal es lo que se pregunta (en un plano inclinado, la aceleración y si desliza).
+- Arreglado, y **cambia también en la app de widgets**: la desviación mínima de un prisma de vidrio en aire salía −21° (son 37,2°) y un choque elástico dejaba un residuo de redondeo en ΔEk.
+- Las fórmulas con `⊥`, puntos de derivada, letras caligráficas o unidades con exponente salían en blanco o sin formato (`ui/formula.py`).
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI.
+
 ## 2026-12-23 — «Datos medidos» en QML (UI-9), en la rama `ui/qml-base`
 
 - De una tabla del laboratorio a la ley que sigue y a la magnitud buscada con su error: errores en x y en y, ejes transformados, 16 leyes, χ², residuos, comparación con el valor aceptado e informe. `domain/circuits/physics/ajuste_leyes.py`, `application/physics_data.py`, `ui/qml_physics_data.py`, `ui/qml/PhysData.qml`.

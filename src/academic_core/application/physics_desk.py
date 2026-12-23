@@ -14,6 +14,8 @@ from dataclasses import dataclass, field, replace
 from academic_core.application.math_solver import number
 from academic_core.application.math_text import pretty
 from academic_core.application.physics_catalog import TITLES
+from academic_core.application.physics_charts import chart
+from academic_core.application.physics_sketches import sketch
 from academic_core.application.physics_terms import OUT, WORDS, Term, symbol, term, unit_text
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.unidades import convertir, convertir_salto
@@ -233,7 +235,8 @@ class Solved:
     hypotheses: tuple[dict, ...] = ()
     warnings: tuple[str, ...] = ()
     steps: tuple[dict, ...] = ()
-    graph: object = None
+    graph: object = None                                    # la del motor o, si no trae, la de ``physics_charts``
+    sketch: object = None                                   # ``physics_sketches.Sketch``
 
 
 _SEALS = {"verificado": ("ok", "Comprobado", "El resultado se ha comprobado por otro camino"), "solo_numerico": ("warn", "Solo numérico", "Es una aproximación numérica, sin una comprobación exacta"),
@@ -242,7 +245,7 @@ _STATES = {"cumplida": ("ok", ""), "valida": ("ok", ""), "verificada": ("ok", "c
            "aproximacion_al_limite": ("warn", "está al límite de lo válido"), "usar_formulas_exactas": ("warn", "aquí harían falta las fórmulas exactas"), "verificada_V_CM_cero": ("ok", "comprobada: el centro de masas no se mueve"), "refutada_W_no_nulo": ("bad", "no se cumple: el trabajo no es cero"),
            "violacion": ("bad", "no se cumple"), "no_cumplida": ("bad", "no se cumple")}
 #: Palabras de las hipótesis y de los estados que ``WORDS`` no acentúa.
-_MORE = {"ecuacion": "ecuación", "vacio": "vacío", "termico": "térmico", "termica": "térmica", "regimen": "régimen", "paraxial": "paraxial", "homogeneo": "homogéneo", "homogenea": "homogénea", "movimiento": "movimiento", "numero": "número", "metodo": "método", "monocromatica": "monocromática", "traslacion": "traslación", "rotacion": "rotación", "termodinamico": "termodinámico", "pequenas": "pequeñas",
+_MORE = {"ecuacion": "ecuación", "elastico": "elástico", "elastica": "elástica", "vacio": "vacío", "termico": "térmico", "termica": "térmica", "regimen": "régimen", "paraxial": "paraxial", "homogeneo": "homogéneo", "homogenea": "homogénea", "movimiento": "movimiento", "numero": "número", "metodo": "método", "monocromatica": "monocromática", "traslacion": "traslación", "rotacion": "rotación", "termodinamico": "termodinámico", "pequenas": "pequeñas",
          "pequeno": "pequeño", "pequena": "pequeña", "rapido": "rápido", "rapida": "rápida", "aproximacion": "aproximación", "simetria": "simetría", "relativista": "relativista", "solido": "sólido", "rigido": "rígido", "constantes": "constantes", "teorica": "teórica", "logica": "lógica", "atenuacion": "atenuación", "propagacion": "propagación", "interaccion": "interacción", "radiacion": "radiación", "estatica": "estática", "mecanica": "mecánica", "clasica": "clásica", "sinusoidal": "sinusoidal", "sin": "sin", "distribucion": "distribución", "poblacion": "población",
          "acumulacion": "acumulación", "perdidas": "pérdidas", "perdida": "pérdida", "union": "unión", "unica": "única", "unico": "único", "isotropo": "isótropo", "correccion": "corrección", "conservacion": "conservación", "gravitatorio": "gravitatorio", "analitico": "analítico", "analitica": "analítica", "critico": "crítico", "infinitamente": "infinitamente", "esferica": "esférica", "cilindrica": "cilíndrica", "ley": "ley", "dimension": "dimensión", "parametros": "parámetros", "angulo": "ángulo"}
 
@@ -273,6 +276,7 @@ def _line(text: str) -> str:
     t = re.sub(r"(?<=\d), (?=[\w(])", "; ", t)
     t = re.sub(r"(?<=\d)\.(?=\d)", ",", t)
     t = re.sub(r"(\d),0(?!\d)", r"\1", t)
+    t = re.sub(r"\bTrue\b", "sí", re.sub(r"\bFalse\b", "no", re.sub(r"(?<=[à-ÿ])(n|l)?_(?=[a-zà-ÿ]{3})", lambda m: (m[1] or "") + " ", t)))
     t = re.sub(r"(?<![\w·])([A-Za-z]+)_(\w+)", lambda m: symbol(m[1]) + _SUBS.get(m[2], " " + WORDS.get(m[2], m[2]).replace("_", " ")), t)
     t = re.sub(r"(?<![\w·])[A-Za-z]+\d*(?![\w(])", lambda m: symbol(m[0]) if re.fullmatch(r"[A-Za-z]\d+", m[0]) or m[0] in _GREEKS else _MORE.get(m[0], m[0]) if m[0].islower() and len(m[0]) > 4 else m[0], t)
     return re.sub(r"\s*->\s*", " → ", t).replace("+/-", "±")
@@ -357,11 +361,39 @@ def rows(op: str, entry: dict, values: dict, units: dict) -> tuple[Row, ...]:
 _MAIN = re.compile(r"max|total|alcance|imagen|imatge|aument|final|impact|rendim|periodo|periode|equilibri|result|neta|normal|aceleracion$|acceleracio|req|ceq|eficien|orbita|fem|umbral|cinetica_max|refrac")
 
 
-def _best(found: tuple[Row, ...]) -> tuple[Row, ...]:
+#: Lo que se pregunta en los problemas más comunes, en su orden. Los demás usan ``_MAIN``.
+_FIRST = {
+    "calculadora_dinamica_newton_general": "sentido_movimiento aceleracion_m_s2 fuerza_normal_N fuerza_rozamiento_real_N",
+    "calculadora_solido_rigido_rodadura_general": "aceleracion_centro_masas_m_s2 velocidad_tras_descenso_h_m_s fuerza_rozamiento_N desliza",
+    "rodadura_plano_inclinado": "aceleracion_CM fuerza_rozamiento_Fr rueda_sin_deslizar angulo_maximo_rodadura_grados",
+    "curva_peraltada_rozamiento": "velocidad_optima_m_s velocidad_minima_m_s velocidad_maxima_m_s",
+    "escalera_apoyada_estatica": "escalera_estable normal_suelo_N1 normal_pared_N2 coeficiente_rozamiento_minimo",
+    "equilibrio_general_2d": "magnitud_1_N magnitud_2_N", "equilibrio_general_3d": "magnitud_1_N magnitud_2_N magnitud_3_N",
+    "atwood_con_inercia_polea": "aceleracion_a_m_s2 tension_cuerda_m1_T1_N tension_cuerda_m2_T2_N velocidad_final_v_m_s",
+    "colision_dos_cuerpos_1d": "v1f v2f V_CM variacion_energia_cinetica",
+    "choque_con_muelle_1d": "compresion_maxima_muelle_m velocidad_v1f_SLAB velocidad_v2f_SLAB velocidad_CM",
+    "calculadora_sistemes_particules_colisions_general": "v1_final_m_s v2_final_m_s energia_disipada_choque_J velocidad_cm_m_s masa_total_kg posicion_cm_m",
+    "cruce_rio_relativo": "menor_tiempo.tiempo_segundos menor_tiempo.desviacion_aguas_abajo_metros cruce_enfrente.angulo_aguas_arriba_grados cruce_enfrente.tiempo_segundos",
+    "calculadora_vibracions_ones_harmonica_optica": "distancia_imagen_s_prime_m aumento_lateral_m naturaleza_imagen orientacion_imagen periodo_s frecuencia_hz velocidad_propagacion_m_s elongacion_x_m elongacion_y_m velocidad_m_s velocidad_transversal_m_s",
+    "calculadora_lents_primes_i_dioptres": "posicion_imagen_s_prima_m aumento_lateral tipo_imagen potencia_dioptrias_D potencia_dioptrio",
+    "calculadora_snell_reflexio_total": "angulo_refraccion_deg reflexion_total_interna desviacion_minima_prisma_deg angulo_critico_deg reflectancia_R",
+    "energia_solido_rodante": "v_CM velocidad_angular_omega energia_cinetica_traslacion energia_cinetica_rotacion",
+    "ciclo_carnot": "rendimiento_porcentaje trabajo_util_J calor_absorbido_QH_J calor_cedido_QC_J", "ciclo_otto": "rendimiento_porcentaje trabajo_util_neto_J calor_absorbido_Q_in_J calor_cedido_Q_out_J",
+    "proceso_termodinamico": "trabajo_realizado_por_gas_J calor_Q_J variacion_energia_interna_Delta_U_J T2_K",
+    "calculadora_termodinamica_processos_cicles_general": "rendimiento_porcentual trabajo_neto_W_J trabajo_W_J calor_transferido_Q_J calor_absorbido_Qin_J variacion_energia_interna_J P2_Pa",
+    "tensor_tensiones_2d": "sigma1_Pa sigma2_Pa sigma_von_mises_Pa estado", "oscilador_amortiguado": "regimen factor_calidad_Q pseudoperiodo_T_prime constante_tiempo_tau",
+    "oscilador_forzado_estacionario": "amplitud_posicion_A frecuencia_propia_omega0 factor_calidad_Q potencia_media_absorbida",
+}
+
+
+def _best(found: tuple[Row, ...], op: str = "") -> tuple[Row, ...]:
     """Hasta cuatro resultados que no eran datos, sin repetir una magnitud en otra unidad."""
+    by = {r.key: r for r in found if not r.given}
+    if asked := [by[k] for k in _FIRST.get(op, "").split() if k in by][:KPIS]:
+        return tuple(asked)
     out: list[Row] = []
     for r in found:
-        if r.value is None or r.given or any(o.name == r.name or r.value and o.value and o.unit != r.unit and abs(math.log10(abs(o.value / r.value)) % 3) < 1e-9 and r.name.split()[0] == o.name.split()[0] for o in out):
+        if r.value is None or r.given or any(o.name == r.name and o.symbol == r.symbol or r.value and o.value and o.unit != r.unit and abs(math.log10(abs(o.value / r.value)) % 3) < 1e-9 and r.name.split()[0] == o.name.split()[0] for o in out):
             continue
         if re.search(r"error|residu|discrep|numeric|verific|^numero_(cargas|masas|particulas)", r.key):
             continue
@@ -380,7 +412,7 @@ def solve(op: str, entry: dict, case: str = "") -> Solved:
     found = rows(op, entry, r.valores, r.unidades)
     level, name, why = _SEALS.get(r.sello.verdict, ("warn", _words(r.sello.verdict), "El motor no lo da por comprobado"))
     hyps = tuple(hypothesis(h) for h in r.hipotesis)
-    return Solved(op, case, entry, found, _best(found), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_line(str(a)) for a in r.avisos), steps(r.traza.steps), r.grafica)
+    return Solved(op, case, entry, found, _best(found, op), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_line(str(a)) for a in r.avisos), steps(r.traza.steps), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
 
 
 def report(s: Solved) -> str:
