@@ -12,6 +12,7 @@ import statistics
 import zipfile
 from xml.sax.saxutils import escape
 
+from academic_core.documents import math_omml, pdf_math
 from academic_core.documents import pdf_hybrid as H
 from academic_core.documents.render_docx import _CONTENT_TYPES, _DOC_RELS, _FECHA, _ILEGAL, _RELS, _W, _core
 
@@ -20,6 +21,7 @@ _PIC = "http://schemas.openxmlformats.org/drawingml/2006/picture"
 _R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
 _EMU = 12700  # per point
+_WPS = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
 
 #: PDF font names (TeX, PostScript) to the families Word machines have
 _FAMILIES = (
@@ -28,7 +30,7 @@ _FAMILIES = (
     (r"calibri|carlito", "Calibri"),
     (r"cambria|caladea", "Cambria"),
     (r"times|nimbusrom|liberationserif|tex.?gyretermes", "Times New Roman"),
-    (r"palatino|pagella", "Palatino Linotype"),
+    (r"palatino|pagella", "Cambria"),  # its stand-ins set far wider and would overlap
     (r"verdana", "Verdana"),
     (r"georgia", "Georgia"),
     (r"tahoma", "Tahoma"),
@@ -39,6 +41,26 @@ _BOLD = re.compile(r"bold|cmbx|cmb\d|black|semib|demi|[-,]bd\b", re.I)
 _ITALIC = re.compile(r"italic|oblique|cm(ti|sl|mi|bxti|itt)|[-,]it\b", re.I)
 
 
+#: advance widths of ASCII 32..126 in thousandths of an em (Times and Helvetica)
+_SERIF = tuple(map(int, (
+    "250 333 408 500 500 833 778 180 333 333 500 564 250 333 250 278 500 500 500 500 500 500 500 500 500 "
+    "500 278 278 564 564 564 444 921 722 667 667 722 611 556 722 722 333 389 722 611 889 722 722 556 722 667 556 611 722 722 944 722 722 611 333 278 333 469 500 333 444 500 444 500 444 333 500 500 278 278 500 278 778 500 500 500 500 333 389 278 500 500 722 500 500 444 480 200 480 541").split()))
+_SANS = tuple(map(int, (
+    "278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 "
+    "556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584").split()))
+#: how wide a family sets compared with that base (approximate for those not metric twins)
+_WIDER = {"Palatino Linotype": 1.1, "Verdana": 1.16, "Georgia": 1.1, "Tahoma": 1.03, "Courier New": 0.0}
+
+
+def _width(text: str, font: str, points: float, bold: bool) -> float:
+    table = _SANS if font in ("Arial", "Calibri", "Verdana", "Tahoma", "Trebuchet MS", "Aptos") else _SERIF
+    units = sum(table[ord(c) - 32] if 32 <= ord(c) <= 126 else 500 for c in text)
+    if font == "Courier New":
+        return 0.6 * points * len(text)
+    scale = _WIDER.get(font, 0.9 if font == "Calibri" else 1.0) * (1.05 if bold else 1.0)
+    return units * points * scale / 1000
+
+
 def family(name: str) -> str:
     plain = name.split("+")[-1].lower().replace(" ", "")
     for pattern, word in _FAMILIES:
@@ -47,7 +69,7 @@ def family(name: str) -> str:
     return "Cambria"  # an unknown face is most often a book serif
 
 
-def _run(text: str, glyph: H.Glyph, level: int, size: float) -> str:
+def _run(text: str, glyph: H.Glyph, level: int, size: float, squeeze: int = 100) -> str:
     if not text:
         return ""
     font = family(glyph.font)
@@ -60,6 +82,8 @@ def _run(text: str, glyph: H.Glyph, level: int, size: float) -> str:
         properties += "<w:i/>"
     if glyph.colour:
         properties += f'<w:color w:val="{glyph.colour:06X}"/>'
+    if squeeze != 100:
+        properties += f'<w:w w:val="{squeeze}"/>'
     half = max(int(round(points * 2)), 2)
     properties += f'<w:sz w:val="{half}"/><w:szCs w:val="{half}"/>'
     if level:
@@ -189,6 +213,7 @@ def _text_properties(kind: str, lines: list[H.Region], page: _Page, size: float,
 class _Pictures:
     def __init__(self):
         self.parts: list[tuple[str, bytes]] = []
+        self.shapes = 0
 
     def drawing(self, data: bytes, width: float, height: float) -> str:
         number = len(self.parts) + 1
@@ -204,52 +229,191 @@ class _Pictures:
                 '</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
                 '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>')
 
+    def text_box(self, runs: str, x: float, y: float, width: float, height: float) -> str:
+        """An editable label floating ``x``, ``y`` points from this column and paragraph."""
+        self.shapes += 1
+        number = 100000 + self.shapes
+        cx, cy = int(width * _EMU), int(height * _EMU)
+        return (f'<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" '
+                f'relativeHeight="{number}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">'
+                f'<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>{int(x * _EMU)}'
+                f'</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>'
+                f'{int(y * _EMU)}</wp:posOffset></wp:positionV><wp:extent cx="{cx}" cy="{cy}"/><wp:wrapNone/>'
+                f'<wp:docPr id="{number}" name="Texto {self.shapes}"/><a:graphic><a:graphicData uri="{_WPS}">'
+                f'<wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/>'
+                f'<a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+                f'<a:noFill/><a:ln><a:noFill/></a:ln></wps:spPr><wps:txbx><w:txbxContent><w:p><w:pPr>'
+                f'<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>{runs}</w:p>'
+                f'</w:txbxContent></wps:txbx><wps:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0">'
+                '<a:noAutofit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:anchor>'
+                "</w:drawing></w:r>")
 
-def _page(number: int, glyphs, boxes, width: float, height: float, cut, pictures: _Pictures):
-    """``(paragraphs as (properties, runs), page geometry)``."""
+
+def _equation(latex: str, points: float) -> str:
+    """The OMML of a rebuilt formula, at the size it was printed."""
+    half = max(int(round(points * 2)), 2)
+    omml = math_omml.to_omml(latex, False)
+    return omml.replace("<m:t", f'<w:rPr><w:sz w:val="{half}"/></w:rPr><m:t')
+
+
+def _labels(pieces, pictures: _Pictures, left: float, top: float, shift: float, scale: float) -> str:
+    """Editable text over a picture whose corner is (``left``, ``top``) on the page."""
+    out = ""
+    for piece in pieces:
+        ink = [g for g in piece if not g.char.isspace()]
+        start, end = min(g.left for g in ink), max(g.right for g in ink)
+        points = max(g.size for g in ink)
+        region = H.Region(start, min(g.bottom for g in ink), end, max(g.top for g in ink), False, piece)
+        runs = H.line_runs(region, points)
+        estimate = sum(_width(t.replace("\t", " "), family(g.font), points * 0.65 if level else g.size,
+                              bool(_BOLD.search(g.font))) for t, g, level in runs)
+        # fit the retyped words into the room the printed ones had
+        squeeze = min(max(int(98 * (end - start) / estimate), 65), 120) if estimate else 100
+        content = "".join(_run(t, g, level, points, squeeze) for t, g, level in runs)
+        baseline = statistics.median(g.baseline for g in ink)
+        # one line of Word text reaches about 0.95 em above its baseline
+        out += pictures.text_box(content, shift + (start - left) * scale,
+                                 (top - baseline) * scale - 0.95 * points * scale,
+                                 (end - start) * 1.2 + points, 1.35 * points)
+    return out
+
+
+class _Flow:
+    """The blocks of one stretch of a page (the page, or one of its columns)."""
+
+    def __init__(self, glyphs, boxes, page: _Page | None, width: float, height: float):
+        self.size = H.body_size(glyphs)
+        self.boxes = boxes
+        self.width, self.height = width, height
+        self.found = H.regions(glyphs, boxes)
+        self.blocks = H.grouped(glyphs, boxes, self.found)
+        self.page = page or _Page(self.blocks, width, height)
+
+    def plan(self, floor: float) -> float:
+        """Place the blocks under ``floor``; returns the bottom they reach."""
+        self.placed = []  # (kind, lines, gap, crop box)
+        for kind, lines in self.blocks:
+            box = H.picture_box(lines[0], self.found, self.width, self.height) if kind == "picture" else None
+            if kind == "picture" and not box:
+                continue
+            self.placed.append((kind, lines, max(floor - lines[0].top, 0.0), box))
+            floor = min(floor, lines[-1].bottom)
+        # part of each gap is already in the line height of the text
+        self.spaces = [max(gap - 0.35 * self.size, 0.0) for _, _, gap, _ in self.placed]
+        self.texts = sum(_text_height(lines, self.size) for kind, lines, _, _ in self.placed
+                         if kind in ("text", "heading"))
+        self.tall = sum(box[3] - box[1] + 1.0 for _, _, _, box in self.placed if box)
+        return floor
+
+    def emit(self, number: int, cut, pictures: _Pictures, closer: float, smaller: float) -> list[tuple]:
+        out: list[tuple[str, str]] = []
+        for (kind, lines, gap, box), space in zip(self.placed, self.spaces):
+            first, space = lines[0], space * closer
+            if kind == "rule":
+                out.append((f'<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/></w:pBdr>'
+                            f'<w:spacing w:before="0" w:after="0" w:line="{int(max(gap * closer, 2) * 20)}" '
+                            f'w:lineRule="exact"/><w:ind w:left="{int(max(first.left - self.page.left, 0) * 20)}" '
+                            f'w:right="{int(max(self.page.right - first.right, 0) * 20)}"/>', ""))
+            elif kind == "picture":
+                out.append(self._picture(first, box, space, number, cut, pictures, smaller))
+            else:
+                out.append((_text_properties(kind, lines, self.page, self.size, space),
+                            _lines_runs(lines, self.size)))
+        return out
+
+    def _picture(self, region, box, space, number, cut, pictures, smaller) -> tuple[str, str]:
+        """An equation when it can be rebuilt whole, editable labels over a drawing, or a crop."""
+        before = f'<w:spacing w:before="{int(space * 20)}" w:after="0"/>'
+        inside = [d for d in self.boxes if d[0] >= region.left - 1 and d[2] <= region.right + 1
+                  and d[1] >= region.bottom - 1 and d[3] <= region.top + 1]
+        latex = pdf_math.to_latex(region.glyphs, inside) if region.glyphs else None
+        if latex is not None:
+            ink = [g for g in region.glyphs if not g.char.isspace()]
+            points = max(g.size for g in ink)
+            return (before + _placement(region.left, region.right, self.page), _equation(latex, points))
+        drawn = any(d[3] - d[1] >= 3 and d[2] - d[0] >= 3 for d in inside)
+        pieces = H.editable_pieces(region.glyphs, self.size) if drawn and region.glyphs else []
+        if pieces:
+            data, _ = cut(number, box, hide=H.origins(pieces))
+        else:
+            data, box = cut(number, box, trim=True)
+        wide, high = box[2] - box[0], box[3] - box[1]
+        scale = min(smaller, (self.page.content + 8) / wide)
+        picture = pictures.drawing(data, wide * scale, high * scale)
+        if not pieces:
+            return (before + _placement(box[0], box[2], self.page), picture)
+        indent = max(box[0] - self.page.left, 0.0)
+        return (before + f'<w:ind w:left="{int(indent * 20)}"/>',
+                picture + _labels(pieces, pictures, box[0], box[3], indent, scale))
+
+
+def _paragraphs(items: list[tuple], section: str = "") -> str:
+    items = items or [("", "")]
+    return "".join(f"<w:p><w:pPr>{properties}{section if i == len(items) - 1 else ''}</w:pPr>{runs}</w:p>"
+                   for i, (properties, runs) in enumerate(items))
+
+
+def _columns_table(left: _Flow, right: _Flow, cells: tuple, page: _Page) -> str:
+    """Two borderless cells: each column stays where it was and stays editable."""
+    widths = [int(round((cells[0] - page.left) * 20)), int(round((page.right - cells[0]) * 20))]
+    none = "".join(f'<w:{side} w:val="nil"/>' for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
+    zero = "".join(f'<w:{side} w:w="0" w:type="dxa"/>' for side in ("top", "left", "bottom", "right"))
+    cell = "".join(f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/></w:tcPr>{_paragraphs(content)}</w:tc>'
+                   for width, content in zip(widths, cells[1:]))
+    grid = "".join(f'<w:gridCol w:w="{width}"/>' for width in widths)
+    return (f'<w:tbl><w:tblPr><w:tblW w:w="{sum(widths)}" w:type="dxa"/><w:tblBorders>{none}</w:tblBorders>'
+            f'<w:tblLayout w:type="fixed"/><w:tblCellMar>{zero}</w:tblCellMar></w:tblPr>'
+            f"<w:tblGrid>{grid}</w:tblGrid><w:tr>{cell}</w:tr></w:tbl>")
+
+
+def _page(number: int, glyphs, boxes, width: float, height: float, cut, pictures: _Pictures,
+          closes: bool) -> tuple[str, str]:
+    """``(body XML, section properties)`` of one page."""
     glyphs = H.compose(glyphs)
-    if H.stays_whole(glyphs, width):
-        data, _ = cut(number, (0, 0, width, height))
+    x = H._gutter(H._bands(glyphs), H.body_size(glyphs), width) if glyphs else None
+    empty = all(g.char.isspace() for g in glyphs)
+    if empty or x is not None and not H.clean_columns(boxes):
+        # the page as designed; its plain text lifted off and retyped on top
         page = _Page([], width, height)
         page.left, page.right, page.top, page.bottom = 0.0, width, 0.0, 0.0
+        pieces = [] if empty else H.editable_pieces(glyphs, H.body_size(glyphs))
+        data, _ = cut(number, (0, 0, width, height), hide=H.origins(pieces) if pieces else None)
         run = pictures.drawing(data, width * 0.985, height * 0.985)
-        return [('<w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/>', run)], page
-    size = H.body_size(glyphs)
-    found = H.regions(glyphs, boxes)
-    blocks = H.grouped(glyphs, boxes, found)
-    page = _Page(blocks, width, height)
-    placed: list[tuple] = []  # (kind, lines, gap, crop box)
-    floor = page.height - page.top  # bottom of what has been placed
-    for kind, lines in blocks:
-        box = H.picture_box(lines[0], found, width, height) if kind == "picture" else None
-        if kind == "picture" and not box:
-            continue
-        placed.append((kind, lines, max(floor - lines[0].top, 0.0), box))
-        floor = min(floor, lines[-1].bottom)
-    # part of each gap is already in the line height of the text
-    spaces = [max(gap - 0.35 * size, 0.0) for _, _, gap, _ in placed]
-    texts = sum(_text_height(lines, size) for kind, lines, _, _ in placed if kind in ("text", "heading"))
-    tall = sum(box[3] - box[1] + 1.0 for _, _, _, box in placed if box)
-    closer, smaller = _fit(spaces, texts, tall, page.height - page.top - min(page.bottom, 24.0) - 6)
-    out: list[tuple[str, str]] = []
-    for (kind, lines, gap, box), space in zip(placed, spaces):
-        first = lines[0]
-        space *= closer
-        if kind == "rule":
-            out.append((f'<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/></w:pBdr>'
-                        f'<w:spacing w:before="0" w:after="0" w:line="{int(max(gap * closer, 2) * 20)}" '
-                        f'w:lineRule="exact"/><w:ind w:left="{int(max(first.left - page.left, 0) * 20)}" '
-                        f'w:right="{int(max(page.right - first.right, 0) * 20)}"/>', ""))
-        elif kind == "picture":
-            data, box = cut(number, box, trim=True)
-            wide, high = box[2] - box[0], box[3] - box[1]
-            scale = min(smaller, (page.content + 8) / wide)
-            out.append((f'<w:spacing w:before="{int(space * 20)}" w:after="0"/>'
-                        + _placement(box[0], box[2], page),
-                        pictures.drawing(data, wide * scale, high * scale)))
+        run += _labels(pieces, pictures, 0.0, height, 0.0, 0.985)
+        properties = '<w:spacing w:before="0" w:after="0"/>'
+        return _paragraphs([(properties, run)], page.section() if closes else ""), page.section()
+    whole = _Page(H.grouped(glyphs, boxes), width, height)
+    zones = H.zones(glyphs, boxes, x) if x is not None else [("full", (glyphs, boxes))]
+    plans: list[tuple] = []
+    floor = whole.height - whole.top
+    for kind, *parts in zones:
+        if kind == "full":
+            flows = [_Flow(*parts[0], whole, width, height)]
         else:
-            out.append((_text_properties(kind, lines, page, size, space), _lines_runs(lines, size)))
-    return out, page
+            flows = []
+            for side, (part, drawings) in enumerate(parts):
+                cell = _Page(H.grouped(part, drawings), width, height)
+                cell.left, cell.right = (whole.left, x) if side == 0 else (max(x, cell.left - 2), whole.right)
+                flows.append(_Flow(part, drawings, cell, width, height))
+        floor = min([flow.plan(floor) for flow in flows])
+        plans.append((kind, flows))
+    # a zone is as tall as its tallest column
+    tallest = [max(flows, key=lambda f: sum(f.spaces) + f.texts + f.tall) for _, flows in plans]
+    closer, smaller = _fit([s for f in tallest for s in f.spaces], sum(f.texts for f in tallest),
+                           sum(f.tall for f in tallest), whole.height - whole.top - min(whole.bottom, 24.0) - 6)
+    section = whole.section()
+    body = ""
+    for index, (kind, flows) in enumerate(plans):
+        last = index == len(plans) - 1
+        items = [flow.emit(number, cut, pictures, closer, smaller) for flow in flows]
+        if kind == "full":
+            body += _paragraphs(items[0], section if last and closes else "")
+        else:
+            body += _columns_table(flows[0], flows[1], (x, *items), whole)
+            if last:  # a table cannot end a section: a hairline paragraph does
+                body += _paragraphs([('<w:spacing w:line="20" w:lineRule="exact"/>', "")],
+                                    section if closes else "")
+    return body or _paragraphs([], section if closes else ""), section
 
 
 _STYLES = (
@@ -269,23 +433,18 @@ _STYLES = (
 def render(pages, cut, title: str = "") -> bytes:
     """DOCX bytes (deterministic) from ``pdfium.layout`` pages.
 
-    ``cut(number, box, trim=False)`` returns ``(png, box)`` of a piece of a page.
+    ``cut(number, box, trim=False, hide=None)`` returns ``(png, box)`` of a piece of a page.
     """
     pictures = _Pictures()
     body: list[str] = []
     last_section = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>'
     for number, (glyphs, boxes, (width, height)) in enumerate(pages):
-        paragraphs, page = _page(number, glyphs, boxes, width, height, cut, pictures)
-        if not paragraphs:
-            paragraphs = [("", "")]
-        for index, (properties, runs) in enumerate(paragraphs):
-            closes = index == len(paragraphs) - 1 and number < len(pages) - 1
-            section = page.section() if closes else ""
-            body.append(f"<w:p><w:pPr>{properties}{section}</w:pPr>{runs}</w:p>")
-        last_section = page.section()
+        content, last_section = _page(number, glyphs, boxes, width, height, cut, pictures,
+                                      number < len(pages) - 1)
+        body.append(content)
     document = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
                 f'<w:document xmlns:w="{_W}" xmlns:r="{_R}" xmlns:wp="{_WP}" xmlns:a="{_A}" '
-                f'xmlns:pic="{_PIC}"><w:body>{"".join(body)}{last_section}</w:body></w:document>')
+                f'xmlns:pic="{_PIC}" xmlns:wps="{_WPS}" xmlns:m="{math_omml.NAMESPACE}"><w:body>{"".join(body)}{last_section}</w:body></w:document>')
     links = "".join(f'<Relationship Id="rIdImg{i}" Type="{_R}/image" Target="media/{name}"/>'
                     for i, (name, _) in enumerate(pictures.parts, 1))
     types = _CONTENT_TYPES.replace("{images}", '<Default Extension="png" ContentType="image/png"/>')

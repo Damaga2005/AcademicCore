@@ -256,6 +256,10 @@ def _highlight(page, image, marks):
         textpage.close()
 
 
+#: TeX symbol fonts, where a control code is a drawn symbol and not a space
+_UNCODED = re.compile(r"CMEX|CMSY|CMBSY|MSAM|MSBM|MTEX", re.I)
+
+
 def layout(data: bytes):
     """Per page: ``(glyphs, drawing boxes, size)`` for ``documents.pdf_hybrid``.
 
@@ -283,6 +287,7 @@ def layout(data: bytes):
                 textpage = page.get_textpage()
                 handle = textpage.raw
                 glyphs, fonts = [], {}
+                objects = 0
                 name, flags = ctypes.create_string_buffer(128), ctypes.c_int()
                 x, y = ctypes.c_double(), ctypes.c_double()
                 box = [ctypes.c_double() for _ in range(4)]
@@ -290,7 +295,7 @@ def layout(data: bytes):
                 matrix = raw.FS_MATRIX()
                 for index in range(textpage.count_chars()):
                     code = raw.FPDFText_GetUnicode(handle, index)
-                    if not code or 0xD800 <= code <= 0xDFFF:
+                    if 0xD800 <= code <= 0xDFFF:
                         continue
                     raw.FPDFText_GetCharBox(handle, index, *box)
                     left, right, bottom, top = (value.value for value in box)
@@ -307,11 +312,19 @@ def layout(data: bytes):
                         colour = 0
                         if raw.FPDFText_GetFillColor(handle, index, *rgba):
                             colour = (rgba[0].value << 16) | (rgba[1].value << 8) | rgba[2].value
-                        style = (name.value.decode("latin-1"), size, colour)
+                        objects += 1
+                        upright = abs(matrix.b) < 1e-3 and abs(matrix.c) < 1e-3
+                        style = (name.value.decode("latin-1"), size, colour, objects if upright else -1)
                         if key:
                             fonts[key] = style
-                    glyphs.append(Glyph(chr(code) if code >= 32 else " ", left - x0, bottom - y0,
-                                        right - x0, top - y0, style[1], y.value - y0, style[0], style[2]))
+                    char = chr(code) if code >= 32 else " "
+                    if code < 32 and code not in (9, 10, 13) and _UNCODED.search(style[0]):
+                        char = "\ufffd"  # a big delimiter or operator with no code: still ink
+                    elif not code:
+                        continue
+                    glyphs.append(Glyph(char, left - x0, bottom - y0,
+                                        right - x0, top - y0, style[1], y.value - y0, style[0], style[2],
+                                        style[3], x.value - x0))
                 boxes = []
                 for item in page.get_objects():
                     if item.type not in (raw.FPDF_PAGEOBJ_PATH, raw.FPDF_PAGEOBJ_IMAGE,
@@ -347,25 +360,31 @@ class Cutter:
     def __init__(self, data: bytes, dpi: int = 200):
         self.data, self.dpi, self._page = data, dpi, None
 
-    def _render(self, number: int):
-        if self._page is None or self._page[0] != number:
+    def _render(self, number: int, hide=None):
+        key = (number, hide)
+        if self._page is None or self._page[0] != key:
             pdfium = _module()
             with _LOCK:
                 document = pdfium.PdfDocument(self.data)
                 try:
                     page = document[number]
                     scale = min(self.dpi / 72, _MAX_SIDE / max(page.get_size()))
-                    self._page = (number, page.render(scale=scale).to_pil(), scale, page.get_size()[1])
+                    if hide is not None:
+                        _hide_text(pdfium.raw, page, hide)
+                    self._page = (key, page.render(scale=scale).to_pil(), scale, page.get_size()[1])
                     page.close()
                 finally:
                     document.close()
         return self._page[1:]
 
-    def cut(self, number: int, box, *, trim: bool = False):
-        """``(png, box)``; with ``trim`` the box shrinks to the ink it holds."""
+    def cut(self, number: int, box, *, trim: bool = False, hide=None):
+        """``(png, box)``; with ``trim`` the box shrinks to the ink it holds.
+
+        ``hide`` (glyph origins) is left out, to lay editable text over the piece.
+        """
         from PIL import Image, ImageChops
 
-        image, scale, height = self._render(number)
+        image, scale, height = self._render(number, hide)
         left, bottom, right, top = box
         area = (int(left * scale), int((height - top) * scale),
                 int(right * scale) + 1, int((height - bottom) * scale) + 1)
@@ -383,6 +402,34 @@ class Cutter:
         buffer = io.BytesIO()
         piece.save(buffer, "PNG", compress_level=4)
         return buffer.getvalue(), (left, bottom, right, top)
+
+
+def _hide_text(raw, page, wanted: frozenset) -> None:
+    """Make invisible the text objects whose every glyph is in ``wanted``.
+
+    ``wanted`` holds glyph origins of the visible page, rounded to a tenth.
+    """
+    import ctypes
+
+    x0, y0 = page.get_cropbox()[:2]
+    textpage = page.get_textpage()
+    handle = textpage.raw
+    x, y = ctypes.c_double(), ctypes.c_double()
+    hidden: dict[int, list] = {}  # object address -> [object, every glyph wanted]
+    try:
+        for index in range(textpage.count_chars()):
+            code = raw.FPDFText_GetUnicode(handle, index)
+            item = raw.FPDFText_GetTextObject(handle, index)
+            if code <= 32 or not item:
+                continue
+            raw.FPDFText_GetCharOrigin(handle, index, x, y)
+            entry = hidden.setdefault(ctypes.addressof(item.contents), [item, True])
+            entry[1] = entry[1] and (round(x.value - x0, 1), round(y.value - y0, 1)) in wanted
+        for item, every in hidden.values():
+            if every:
+                raw.FPDFTextObj_SetTextRenderMode(item, raw.FPDF_TEXTRENDERMODE_INVISIBLE)
+    finally:
+        textpage.close()
 
 
 def crops(data: bytes, dpi: int = 200):

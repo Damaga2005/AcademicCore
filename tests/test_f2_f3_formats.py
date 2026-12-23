@@ -613,7 +613,7 @@ def test_word_from_a_pdf_keeps_page_font_colour_and_raised_text():
     for glyph in title:
         glyph.colour = 0x1F4E79
     data = pdf_docx.render([(title + body, [], (600.0, 800.0)), ([], [], (800.0, 600.0))],
-                           lambda number, box, trim=False: (_png(), box), "t")
+                           lambda number, box, trim=False, hide=None: (_png(), box), "t")
     xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode("utf-8")
     ET.fromstring(xml.encode("utf-8"))
     for expected in ('w:ascii="Cambria"', "<w:b/>", "<w:i/>", 'w:ascii="Arial"', 'w:val="1F4E79"',
@@ -621,7 +621,7 @@ def test_word_from_a_pdf_keeps_page_font_colour_and_raised_text():
                      'w:w="12000" w:h="16000"', 'w:orient="landscape"', "<w:drawing>"):
         assert expected in xml, expected
     assert data == pdf_docx.render([(title + body, [], (600.0, 800.0)), ([], [], (800.0, 600.0))],
-                                   lambda number, box, trim=False: (_png(), box), "t")
+                                   lambda number, box, trim=False, hide=None: (_png(), box), "t")
 
 
 def _png() -> bytes:
@@ -651,3 +651,91 @@ def test_accent_and_position_survive_a_real_pdf(core):
     assert "".join(g.char for g in glyphs).startswith("introducción")
     assert glyphs[0].left == pytest.approx(72, abs=1.5) and glyphs[0].baseline == pytest.approx(700, abs=0.5)
     assert glyphs[0].size == pytest.approx(12, abs=0.1) and "Helvetica" in glyphs[0].font
+
+
+def _tex(text, left, baseline, size=10.0, font="CMMI10"):
+    return _line(text, left, baseline, size, font)
+
+
+def test_formula_rebuilt_from_glyph_positions():
+    from academic_core.documents import pdf_math
+
+    bar = (100.0, 703.0, 120.0, 703.4)
+    fraction = _tex("a", 105, 706) + _tex("b", 105, 694)
+    assert pdf_math.to_latex(fraction, [bar]) == r"\frac{a}{b}"
+    power = _tex("x", 72, 700) + _tex("2", 78, 704, 7.0, "CMR7") + _tex("+1", 84, 700, font="CMR10")
+    assert pdf_math.to_latex(power) == "x^{2} + 1"
+    integral = _tex("Z", 72, 697, font="CMEX10") + _tex("x", 80, 700) + _tex("dx", 86, 700)
+    assert pdf_math.to_latex(integral) == r"\int x d x"
+    prime = _tex("y", 72, 700) + _tex("0", 78, 704, 7.0, "CMSY7")
+    assert pdf_math.to_latex(prime) == "y'"
+
+
+@pytest.mark.parametrize("glyphs,drawings", [
+    (_tex("x", 72, 700), [(70.0, 690.0, 90.0, 712.0)]),  # a drawn radical or arrow would be lost
+    (_tex("n", 72, 700, font="CMEX10"), []),  # a big brace with no name
+    (_tex("a=b", 72, 700) + _tex("c=d", 72, 680), []),  # two lines
+    (_tex("x", 72, 700, font="Arial"), []),  # not a TeX font: codes not to be trusted
+    (_tex("lim", 72, 700, font="CMR10") + _tex("n", 72, 693, 7.0), []),  # a limit set underneath
+    (_tex("entonces la funcion", 72, 700, font="CMR10") + _tex("=x", 180, 700), []),  # a sentence
+])
+def test_formula_that_cannot_be_read_whole_stays_a_picture(glyphs, drawings):
+    from academic_core.documents import pdf_math
+
+    assert pdf_math.to_latex(glyphs, drawings) is None
+
+
+def test_words_beside_a_symbol_or_around_a_gap_are_not_retyped():
+    from academic_core.documents import pdf_hybrid as H
+
+    plain = _line("titulo de la figura", 72, 760)
+    beside = _line("sea x", 72, 700) + _line("=1", 98, 700, font="CMSY10")
+    around = _line("vector", 72, 640) + _line("y modulo", 108, 640)
+    vector = _line("B", 102, 640, font="Palatino-BoldItalic")
+    glyphs = plain + beside + around + vector
+    for number, part in enumerate((plain, beside[:5], beside[5:], around[:6], around[6:], vector), 1):
+        for g in part:
+            g.obj, g.x = number, g.left
+    lifted = ["".join(g.char for g in piece).strip() for piece in H.editable_pieces(glyphs, 10.0)]
+    assert "titulo de la figura" in lifted and "sea x" not in lifted
+    assert not any("vector" in text and "modulo" in text for text in lifted)
+
+
+def test_two_columns_become_cells_and_a_decorated_page_is_retyped_on_top():
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    from academic_core.documents import pdf_docx
+
+    two = [g for row in range(14) for x in (50, 330) for g in _line("palabras de una columna", x, 700 - 20 * row)]
+    for number, g in enumerate(two):
+        g.obj, g.x = number // 23 + 1, g.left
+    for boxes, expected, absent in (([], "<w:tbl>", "<wps:wsp>"),
+                                    ([(20.0, 300.0, 580.0, 760.0)], "<wps:wsp>", "<w:tbl>")):
+        data = pdf_docx.render([(two, boxes, (600.0, 800.0))], lambda n, box, trim=False, hide=None: (_png(), box))
+        xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode("utf-8")
+        ET.fromstring(xml.encode("utf-8"))
+        assert expected in xml and absent not in xml and "palabras" in xml
+
+
+def test_hidden_text_leaves_the_page_and_nothing_else(core):
+    pytest.importorskip("pypdfium2")
+    import io
+
+    from PIL import Image
+
+    from academic_core.documents import pdf_hybrid as H
+    from academic_core.pdf import pdfium
+
+    data = _two_page_pdf()
+    glyphs = pdfium.layout(data)[0][0]
+    cutter = pdfium.Cutter(data, 72)
+
+    def inked(png):
+        return sum(1 for value in Image.open(io.BytesIO(png)).convert("L").getdata() if value < 128)
+
+    box = (0.0, 0.0, 595.0, 842.0)
+    assert inked(cutter.cut(0, box)[0]) > 50
+    assert inked(cutter.cut(0, box, hide=H.origins([glyphs]))[0]) == 0
+    assert inked(cutter.cut(0, box, hide=H.origins([glyphs[:3]]))[0]) > 50  # an object hides only whole

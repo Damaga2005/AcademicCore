@@ -325,3 +325,27 @@ LibreOffice: 39 conservan el número de páginas (una se pasa en 1).
 
 No medido: Microsoft Word y Windows (las fuentes reales difieren de las de este
 contenedor); parecido visual más allá de unas pocas páginas revisadas a ojo.
+
+### Décima tanda (2026-12-23, PDF a Word: ecuaciones, columnas y rótulos; no recertificada)
+
+- `documents/pdf_math.py`: reconstruye como ecuación de Word las fórmulas de
+  fuentes TeX formadas por filas, fracciones, raíces, índices y operadores
+  grandes. Con cualquier símbolo, trazo o línea sin explicar, se deja la imagen.
+- Columnas sin adornos: dos celdas sin bordes con texto editable. Páginas con
+  fondos o recuadros: la página dibujada sin la prosa, y cada línea de prosa
+  como cuadro de texto en su sitio (lo matemático queda en el fondo).
+- Diagramas: igual, el dibujo sin rótulos y los rótulos editables encima.
+
+Medido sobre 312 PDF (3.566 páginas): 0 errores, 0 caracteres perdidos; 1.247
+ecuaciones, ~48.000 cuadros de texto, 57 tablas de columnas. Con KaTeX como
+composición independiente del banco de 50: 20 iguales, 0 distintas, 30
+rechazadas. Las 40 muestras de la novena tanda conservan ahora todas el número
+de páginas. **KaTeX no reproduce las fuentes TeX originales**: la primera versión
+pasaba esa prueba y sin embargo leía mal ∑, ∫, primas y barras en PDF reales.
+Tras corregirlo, una muestra aleatoria de 24 ecuaciones comparada a ojo dio 23
+correctas y 1 dudosa. Una muestra así no descarta una tasa de error de varios
+puntos: hay que revisar las ecuaciones antes de fiarse de ellas.
+
+No cubierto: matrices, sistemas, acentos (vector, sombrero); texto dentro de
+imágenes rasterizadas; líneas con símbolos en páginas superpuestas; Microsoft
+Word y Windows.

@@ -7,6 +7,7 @@ from the page, so nothing is guessed. Pure layout logic: the glyphs come from
 """
 from __future__ import annotations
 
+import bisect
 import re
 import statistics
 import unicodedata
@@ -44,6 +45,8 @@ class Glyph:
     baseline: float = 0.0
     font: str = ""
     colour: int = 0  # 0xRRGGBB
+    obj: int = 0  # text object it was drawn by; -1 when it cannot be taken out (rotated)
+    x: float = 0.0  # origin, which with the baseline identifies the glyph
 
 
 @dataclass
@@ -85,7 +88,8 @@ def compose(glyphs: list) -> list:
                 if len(whole) != 1:
                     continue
                 out[j] = Glyph(whole, letter.left, letter.bottom, letter.right, max(letter.top, g.top),
-                               letter.size, letter.baseline, letter.font, letter.colour)
+                               letter.size, letter.baseline, letter.font, letter.colour,
+                               letter.obj, letter.x)
                 out[i] = None
                 merged.add(j)
                 break
@@ -169,6 +173,111 @@ def _gutter(bands, size: float, width: float) -> float | None:
         _PROSE_WORD.search("".join(g.char for g in b.glyphs if (g.left >= x) == side))
         for side in (False, True)))
     return float(x) if prose >= 0.6 * len(split) else None
+
+
+def zones(glyphs, boxes, x: float) -> list[tuple]:
+    """A two-column page top to bottom: ``("full", glyphs, boxes)`` and
+    ``("columns", (glyphs, boxes), (glyphs, boxes))``; ``x`` is the gutter.
+
+    A line or drawing that crosses the gutter ends both columns above it.
+    """
+    size = body_size(glyphs)
+    order = {id(g): i for i, g in enumerate(glyphs)}
+    taken: set[int] = set()
+    items: list[tuple] = []  # (top, side or None for full width, glyphs, boxes)
+    crossing = [b for b in boxes if b[0] < x - 2 and b[2] > x + 2]
+    for box in crossing:
+        held = [g for g in glyphs if id(g) not in taken and box[3] - box[1] > 3 * size
+                and box[0] <= (g.left + g.right) / 2 <= box[2] and box[1] <= (g.bottom + g.top) / 2 <= box[3]]
+        taken.update(id(g) for g in held)
+        items.append((box[3], None, held, [box]))
+    for box in boxes:
+        if box not in crossing:
+            items.append((box[3], int(box[0] >= x), [], [box]))
+    for band in _bands([g for g in glyphs if id(g) not in taken]):
+        ink = [g for g in band.glyphs if not g.char.isspace()]
+        if any(g.left < x + 1 and g.right > x - 1 for g in ink):
+            items.append((band.top, None, band.glyphs, []))
+        else:
+            for side in (0, 1):
+                part = [g for g in band.glyphs if (g.left >= x) == bool(side)]
+                if any(not g.char.isspace() for g in part):
+                    items.append((band.top, side, part, []))
+    out: list[list] = []
+    for _top, side, part, drawings in sorted(items, key=lambda item: -item[0]):
+        kind = "full" if side is None else "columns"
+        if not out or out[-1][0] != kind:
+            out.append([kind, [[], []]] if kind == "full" else [kind, [[], []], [[], []]])
+        target = out[-1][1] if side is None else out[-1][1 + side]
+        target[0] += part
+        target[1] += drawings
+    done = []
+    for zone in out:
+        for target in zone[1:]:
+            target[0].sort(key=lambda g: order[id(g)])
+        done.append((zone[0], *[(t[0], t[1]) for t in zone[1:]]))
+    return done
+
+
+def _is_math(g: Glyph) -> bool:
+    return bool(_MATH_FONT.search(g.font) or _EXTENSIBLE.search(g.font) or _UNMAPPED.search(g.font)
+                or g.char == "\ufffd" or "\ue000" <= g.char <= "\uf8ff")
+
+
+def editable_pieces(glyphs, size: float) -> list[list[Glyph]]:
+    """Plain-text line segments that can be lifted off the page and retyped on top of it.
+
+    A segment with any mathematics stays painted; so does every segment that shares
+    a text object with one, because an object can only be hidden whole.
+    """
+    segments: list[list[Glyph]] = []
+    for line in _bands(glyphs):
+        current: list[Glyph] = []
+        edge = None
+        for g in line.glyphs:  # the order the PDF writes them in, spaces included
+            if not g.char.isspace():
+                if edge is not None and (g.left - edge > 1.5 * size or g.left < edge - size):
+                    segments.append(current)
+                    current = []
+                edge = g.right
+            if current or not g.char.isspace():
+                current.append(g)
+        if current:
+            segments.append(current)
+    painted = {g.obj for s in segments for g in s if _is_math(g)} | {-1}
+    # retyped words must have the room to themselves: a symbol or another run inside
+    # their span (a vector sitting in a gap, an arrow above) would be written over
+    inked = sorted((g for g in glyphs if not g.char.isspace()), key=lambda g: g.left)
+    lefts = [g.left for g in inked]
+    for segment in segments:
+        ink = [g for g in segment if not g.char.isspace()]
+        own = {id(g) for g in ink}
+        left, right = min(g.left for g in ink) - 1, max(g.right for g in ink) + 1
+        baseline = statistics.median(g.baseline for g in ink)
+        for other in inked[bisect.bisect_left(lefts, left - 2 * size):bisect.bisect_right(lefts, right)]:
+            middle = (other.left + other.right) / 2
+            if (id(other) not in own and left < middle < right
+                    and -0.6 * size < other.baseline - baseline < (1.1 if _is_math(other) else 0.6) * size):
+                painted |= {g.obj for g in ink}
+                break
+    while True:
+        more = {g.obj for s in segments for g in s if not g.char.isspace()
+                if any(h.obj in painted for h in s if not h.char.isspace())}
+        if more <= painted:
+            break
+        painted |= more
+    return [s for s in segments if not any(g.obj in painted for g in s if not g.char.isspace())]
+
+
+def origins(pieces) -> frozenset:
+    """The identity of every lifted glyph, to hide exactly those."""
+    return frozenset((round(g.x, 1), round(g.baseline, 1)) for piece in pieces for g in piece
+                     if not g.char.isspace())
+
+
+def clean_columns(boxes) -> bool:
+    """Columns can be rebuilt as cells only when nothing but thin rules is drawn."""
+    return all(b[3] - b[1] < 3 or b[2] - b[0] < 3 for b in boxes)
 
 
 def regions(glyphs, boxes=()) -> list[Region]:
