@@ -34,6 +34,7 @@ def ok(r):
                                         ("corriente", "1000")])
 def test_conversion_entre_cuatro_tipos(tipo, valor):
     r = an.calc_conversion_amplificador(tipo, valor, "10 kohm", "1 kohm")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-conversion-amplificador
     ok(r)
     Ri, Ro = 1e4, 1e3
     # las relaciones de Sedra: A_v0 = G_m R_o = R_m/R_i = A_is R_o/R_i con A_v0 = 100
@@ -92,6 +93,7 @@ def nodal(casc, gm, rpi, ro, cpi, cmu, Rs, RL, w):
 
 def test_cascode_bjt_contra_nodal_numpy():
     r = an.calc_cascode("bjt", "0.04", "50 kohm", "10 pF", "2 pF", "1 kohm", "5 kohm", "2.5 kohm")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-cascode
     ok(r)
     gm, rpi, ro, cpi, cmu, Rs, RL = 0.04, 2500.0, 50e3, 10e-12, 2e-12, 1e3, 5e3
     for casc, clave in ((False, "ce"), (True, "cascode")):
@@ -123,6 +125,7 @@ def test_cascode_mos_y_dominio():
 # --- AN-07 ---------------------------------------------------------------------------------
 def test_par_diferencial_contra_numpy_y_fsolve():
     r = an.calc_par_diferencial("1 mA", "100 kohm", "10 kohm", "100", "200 ohm")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-par-diferencial
     ok(r)
     Vt = F(VT_300)
     gm = 0.5e-3 / Vt
@@ -236,6 +239,7 @@ def test_polos_inferiores_contra_numpy_y_formula():
     c = ce_polos()
     entrada = [x.ref for x in c.components if x.type == "V"][0]
     r = an.calc_polos_inferiores(c, entrada, "out")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-polos-inferiores
     ok(r)
     # resistencias vistas por cada C (fuente = cortocircuito, otros C en corto), calculadas a mano
     esperado = {"C1": 10e3 * 2500 / (10e3 + 2500), "C2": 3000 + 5000, "CE": 1000 * (2500 / 101) / (1000 + 2500 / 101)}
@@ -267,6 +271,7 @@ def test_polos_inferiores_dominio():
 # --- AN-18 ---------------------------------------------------------------------------------
 def test_instrumentacion_spec_y_cmrr():
     r = an.calc_instrumentacion("25 kohm", "1 kohm", "10 kohm", "10 kohm", "0.001")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-instrumentacion
     ok(r)
     assert v(r, "G1") == pytest.approx(51) and v(r, "G") == pytest.approx(51)                  # spec: G = 1 + 2R/Rg = 51
     assert v(r, "CMRR") == pytest.approx(51 * 2 / 0.001, rel=1e-12)
@@ -307,6 +312,7 @@ def howland_numpy(R1, R2, R3, R4, Vin, RL):
 
 def test_howland_ajustada_y_desajustada():
     r = an.calc_howland("10 kohm", "100 kohm", "100 kohm", "10 kohm", "1 V", "1 kohm", "12 V")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-howland
     ok(r)
     for RL in (1e2, 1e3, 5e3):
         assert howland_numpy(1e4, 1e5, 1e5, 1e4, 1.0, RL)[0] == pytest.approx(-1e-4, rel=1e-9)         # I = −V_in/R₄
@@ -332,6 +338,7 @@ def test_howland_dominio():
 # --- AN-24 ---------------------------------------------------------------------------------
 def test_ota_y_gmc():
     r = an.calc_ota_cfa("100 uA", "10 mV", "1 nF")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-ota-cfa
     ok(r)
     Vt = 0.02585
     assert v(r, "gm") == pytest.approx(100e-6 / (2 * Vt), rel=2e-3)                              # g_m = I_abc/(2V_T)

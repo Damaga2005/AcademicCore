@@ -103,6 +103,8 @@ class ModeloBJTTramos:
     vbc_on: Fraction | None = None
     #: β inversa; si se da, se enumera también la activa inversa (``INVERSA``)
     beta_r: Fraction | None = None
+    #: resistencia de salida por efecto Early en activa (r_o = V_A / I_C0, Ω); None = Early infinito
+    ro: Fraction | None = None
 
     def __post_init__(self):
         if self.polaridad not in ("NPN", "PNP"):
@@ -115,6 +117,8 @@ class ModeloBJTTramos:
             raise EntradaInvalida(f"{self.ref}: V_BE,sat no es negativa")
         if self.beta_r is not None and Fraction(self.beta_r) <= 0:
             raise EntradaInvalida(f"{self.ref}: β_R debe ser > 0")
+        if self.ro is not None and Fraction(self.ro) <= 0:
+            raise EntradaInvalida(f"{self.ref}: r_o debe ser > 0")
 
     @property
     def vbe_s(self) -> Fraction:
@@ -331,13 +335,18 @@ def _equivalente(circuito: Circuit, diodos: dict, bjts: dict, estado: dict):
                                 {"+": b, "-": em} if npn else {"+": em, "-": b}))
             entrada = {"vb": vb}
             if e == "ACTIVA":
-                # I_C = β·I_B: fuente controlada por la corriente de la sustituta de
-                # base (mismo estampado que bjt_asignatura, espejado en el PNP)
+                # I_C = β·I_B (+ V_CE / r_o si se declara efecto Early): fuente controlada
+                # por la corriente de la sustituta de base (mismo estampado que bjt_asignatura)
                 f = _nuevo_ref(usados, "F")
                 copia.add(Component(f, "F", _qv(Fraction(mod.beta), ""),
                                     {"+": em, "-": col} if npn else {"+": col, "-": em},
                                     {"control_ref": vb}))
                 entrada["f"] = f
+                if mod.ro is not None:
+                    r_early = _nuevo_ref(usados, "R")
+                    copia.add(Component(r_early, "R", _qty(Fraction(mod.ro), "ohm"),
+                                        {"1": col, "2": em}))
+                    entrada["ro"] = r_early
             else:
                 vc = _nuevo_ref(usados, "V")
                 copia.add(Component(vc, "V", _qty(Fraction(mod.vce_sat), "V"),
@@ -433,19 +442,26 @@ def _comprueba(circuito, diodos, bjts, estado, equiv, sust, t, i, tol=Fraction(0
 
 
 def _mos_de(circuito: Circuit) -> list:
-    """Los MOS del circuito; cada uno debe traer parámetros de nivel 1 válidos."""
+    """Los MOS (nivel 1) y JFET del circuito; pasan al OP no lineal en cada estado a tramos."""
+    from academic_core.domain.circuits.mna.jfet import extract_jfet_params
     from academic_core.domain.circuits.mna.mosfet import extract_mosfet_params
     out = []
     for c in circuito.components:
-        if c.type.upper() != "M":
-            continue
-        try:
-            p = extract_mosfet_params(c)
-        except Exception as exc:
-            raise EntradaInvalida(f"{c.ref}: MOS sin parámetros de nivel 1 válidos ({exc})")
-        if p.model != "L1":
-            raise EntradaInvalida(f"{c.ref}: solo MOS de nivel 1 (no {p.model})")
-        out.append(c.ref.upper())
+        t = c.type.upper()
+        if t == "M":
+            try:
+                p = extract_mosfet_params(c)
+            except Exception as exc:
+                raise EntradaInvalida(f"{c.ref}: MOS sin parámetros de nivel 1 válidos ({exc})")
+            if p.model != "L1":
+                raise EntradaInvalida(f"{c.ref}: solo MOS de nivel 1 (no {p.model})")
+            out.append(c.ref.upper())
+        elif t == "J":
+            try:
+                extract_jfet_params(c)
+            except Exception as exc:
+                raise EntradaInvalida(f"{c.ref}: JFET sin parámetros válidos ({exc})")
+            out.append(c.ref.upper())
     return out
 
 
@@ -684,7 +700,7 @@ def _resuelve_no_lineal(equiv: Circuit):
     i = {k.upper(): Fraction(v) for k, v in r.medidas.get("corrientes", {}).items() if ":" not in k}
     mos = {}
     for ref, d in r.medidas.get("dispositivos", {}).items():
-        if d.get("tipo") == "M":
+        if d.get("tipo") in ("M", "J"):
             mos[ref.upper()] = {"region": d["region"], "id": Fraction(d["Id"]),
                                 "vgs": Fraction(d["Vgs"]), "vds": Fraction(d["Vds"]),
                                 "p": Fraction(d["P"])}
@@ -704,7 +720,12 @@ def _lee(circuito, diodos, bjts, estado, equiv, sust, t, i) -> tuple[dict, dict]
         else:
             ib = i.get(sust[r]["vb"])
             if e == "ACTIVA":
-                ic = None if ib is None else Fraction(mod.beta) * ib
+                if ib is None:
+                    ic = None
+                else:
+                    ic = Fraction(mod.beta) * ib
+                    if mod.ro is not None and vce is not None:
+                        ic = ic + (s * vce) / Fraction(mod.ro)
             elif e == "INVERSA":
                 ic = None if ib is None else -(Fraction(mod.beta_r) + 1) * ib
             else:
@@ -746,11 +767,10 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
         else:
             raise EntradaInvalida(f"{r}: modelo {type(mod).__name__} no admitido")
     sin_modelo = [c.ref for c in circuito.components
-                  if c.type.upper() in ("D", "Q", "J") and c.ref.upper() not in modelos]
+                  if c.type.upper() in ("D", "Q") and c.ref.upper() not in modelos]
     if sin_modelo:
         raise EntradaInvalida(
-            "elementos no lineales sin modelo a tramos: " + ", ".join(sin_modelo)
-            + " (el JFET no se admite aquí)")
+            "elementos no lineales sin modelo a tramos: " + ", ".join(sin_modelo))
     mos_refs = _mos_de(circuito)
     if not bjts and not diodos and not mos_refs:
         raise EntradaInvalida("sin diodos, BJT ni MOS no hay nada no lineal que resolver")

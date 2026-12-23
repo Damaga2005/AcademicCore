@@ -213,6 +213,7 @@ class TestMargenBJT:
     def test_valores_a_mano(self):
         # R_ac = 3300∥10000 + 0 = 2481.2; corte: Δi = 2 mA; sat: (6−0,1)/2481,2 = 2,378 mA
         r = E.calc_margen_dinamico_bjt("2 mA", "6 V", "3300", "10000", vcesat="0.1 V")
+        assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-margen-bjt
         rac = D(3300) * 10000 / 13300
         assert _rel(r.valor["R_ac"], rac) < D("1e-24")
         assert r.valor["limita"] == "corte"
@@ -419,6 +420,7 @@ class TestClasificacion:
 class TestAcoplamiento:
     def test_bien_diseñado(self):
         r = E.calc_acoplamiento("-50", "10k", "1k", "2k", "20k")
+        assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-acoplamiento
         assert r.valor["veredicto"] == "bien diseñado"
         assert _rel(r.valor["Gv"], D(-50) * D(10) / 11 * D(20) / 22) < D("1e-24")
         assert _rel(r.valor["porcentaje_entrada"], D(1000) / 11) < D("1e-24")

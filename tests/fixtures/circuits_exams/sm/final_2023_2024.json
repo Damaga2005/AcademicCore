@@ -1,0 +1,69 @@
+{
+  "id": "UPC-SM-2023-24-FINAL-P1",
+  "asignatura": "SM (Sistemas de Medida, 230920 — UPC ETSETB)",
+  "fuente": "Examen Final 2024-01-16, Problema 1 (UPCommons hdl.handle.net/2117/408090)",
+  "notas": "Transcripción local-only (§19.1, D17). Sin datos personales ni PDF incrustado.",
+  "casos": [
+    {
+      "id": "SM-2324-P1-ab",
+      "operacion": "medida.calc_aberrantes",
+      "apartado": "1a y 1b (Chauvenet Dmax=3 e independencia por autocorrelación)",
+      "entrada": {
+        "datos": [
+          "3.31313", "3.31290", "3.31386", "3.31337", "3.31308",
+          "3.31371", "3.31315", "3.31360", "3.31410", "3.31383",
+          "3.31331", "3.32179", "3.31430", "3.31331", "3.31353",
+          "3.31354", "3.31382", "3.31349", "3.31356", "3.31354",
+          "3.31466", "3.31380", "3.31297", "3.31281", "3.31262"
+        ],
+        "dmax": "3"
+      },
+      "oficial": {
+        "curso": [11],
+        "dependiente": false,
+        "s": "0.0017"
+      },
+      "tolerancia_rel": {
+        "s": "0.02"
+      },
+      "motivo_tolerancia": "La solución oficial redondea s = 0,0017 V a 2 cifras significativas."
+    },
+    {
+      "id": "SM-2324-P1-cde",
+      "operacion": "trazabilidad_metrologica.calc_trazabilidad_metrologica",
+      "apartado": "1c, 1d y 1e (u_A, u_B Keysight 34465A 2 años 10 V k=2, u_c y valor medio)",
+      "entrada": {
+        "instrumento": "Keysight 34465A (10 V DC, 2 años)",
+        "cadena": [
+          {
+            "nivel": "calibracion_fabricante",
+            "certificado": "KEYSIGHT-34465A-2Y-10V",
+            "u_expandida": "0.00018911",
+            "k": "2"
+          }
+        ],
+        "lecturas": [
+          "3.31313", "3.31290", "3.31386", "3.31337", "3.31308",
+          "3.31371", "3.31315", "3.31360", "3.31410", "3.31383",
+          "3.31331", "3.31430", "3.31331", "3.31353", "3.31354",
+          "3.31382", "3.31349", "3.31356", "3.31354", "3.31466",
+          "3.31380", "3.31297", "3.31281", "3.31262"
+        ],
+        "unidad": "V"
+      },
+      "oficial": {
+        "valor_corregido": "3.31350",
+        "u_a": "0.0000976",
+        "u_cadena": "0.0000946",
+        "u_c": "0.000136"
+      },
+      "tolerancia_rel": {
+        "valor_corregido": "0.00001",
+        "u_a": "0.005",
+        "u_cadena": "0.005",
+        "u_c": "0.005"
+      },
+      "motivo_tolerancia": "La solución oficial expresa u_A=97,6 uV, u_B=94,6 uV, u_c=136 uV (3 cifras significativas) y V=3,31350 V."
+    }
+  ]
+}

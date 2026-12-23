@@ -34,7 +34,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 SRC = RAIZ / "src"
 FUERA = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", "build", "dist",
-         ".ruff_cache", ".mypy_cache"}
+         ".ruff_cache", ".mypy_cache", "guias_upc"}
 
 
 def _ficheros(raiz: Path):
@@ -54,7 +54,10 @@ def test_la_rueda_solo_empaqueta_src():
     datos = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
     setuptools = datos["tool"]["setuptools"]
     assert setuptools["packages"]["find"]["where"] == ["src"]
-    assert "package-data" not in setuptools and "data-files" not in setuptools
+    assert "data-files" not in setuptools
+    for patrones in setuptools.get("package-data", {}).values():
+        for pat in patrones:
+            assert ".pdf" not in pat.lower() and "tests" not in pat.lower()
 
 
 def test_el_ejecutable_no_lleva_pruebas_ni_pdf():

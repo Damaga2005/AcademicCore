@@ -70,6 +70,7 @@ def test_p1d_campo_de_deriva_parcial():
 def test_p2_barra_el_motor_da_R_rho_y_movilidad():
     # tabla 1 V/25 mA; W = 5 um, t = 1 um, L = 20 um; N = 1e20 cm^-3
     r = F.calc_barra("1 V", "0.025 A", "5 um", "1 um", "20 um", n="1e26")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-barra
     assert _f(r, "R") == pytest.approx(40.0)
     assert _f(r, "rho") * 100 == pytest.approx(1e-3, rel=1e-9)        # ohm m -> ohm cm
     assert _f(r, "mu") * 1e4 == pytest.approx(62.5, rel=0.01)         # m2/Vs -> cm2/Vs

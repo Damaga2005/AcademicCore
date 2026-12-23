@@ -44,7 +44,7 @@ from __future__ import annotations
 import threading
 from decimal import Decimal
 
-from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex, _mk
 from academic_core.domain.circuits.math.linsolve.result import SolveStatus
 from academic_core.domain.circuits.math.linsolve.scaling import equilibrate, unscale
 from academic_core.domain.circuits.math.trig import make_context
@@ -92,13 +92,21 @@ def hp_solve(
     growth_factor, scales, and notes. Inputs are never mutated.
     """
     ctx = make_context()
-    key = (ctx.prec, ctx.rounding, _representation(A))
     rec = getattr(_CACHE, "entry", None)
-    if rec is not None and rec[0] == key:
-        return _replay(rec[1], A, b, ctx)
+    if rec is not None and rec[0] == (ctx.prec, ctx.rounding):
+        # Fast O(1) path for repeated fixed-step transient solves with the exact same immutable A
+        if rec[2] is A:
+            return _replay(rec[1], A, b, ctx)
+        rep = _representation(A)
+        if rec[3] == rep:
+            return _replay(rec[1], A, b, ctx)
+    else:
+        rep = None
     out, record = _hp_solve_full(A, b, ctx)
     if record is not None:
-        _CACHE.entry = (key, record)
+        if rep is None:
+            rep = _representation(A)
+        _CACHE.entry = ((ctx.prec, ctx.rounding), record, A, rep)
     return out
 
 
@@ -106,9 +114,40 @@ def _replay(rec: dict, A, b, ctx) -> dict:
     """The recorded elimination of ``A`` applied to ``b``: same ops, same order, same values."""
     n = len(A)
     row_scale, col_scale = rec["row_scale"], rec["col_scale"]
-    bcol = [DecimalComplex(ctx.multiply(row_scale[i], b[i].re),
-                           ctx.multiply(row_scale[i], b[i].im)) for i in range(n)]
     growth_sq = rec["growth_A_sq"]
+    c_mul = ctx.multiply
+    if rec.get("es_real") and all(not bi.im for bi in b):
+        zero_d = Decimal(0)
+        c_div = ctx.divide
+        c_sub = ctx.subtract
+        bcol_r = [c_mul(row_scale[i], b[i].re) for i in range(n)]
+        for v in bcol_r:
+            if v:
+                m = c_mul(v, v)
+                if m > growth_sq:
+                    growth_sq = m
+        for row, best, piv, factors in rec["ops"]:
+            bcol_r[row], bcol_r[best] = bcol_r[best], bcol_r[row]
+            nv = c_div(bcol_r[row], piv.re)
+            bcol_r[row] = nv
+            if nv:
+                m = c_mul(nv, nv)
+                if m > growth_sq:
+                    growth_sq = m
+            for r, factor in factors:
+                nv_r = c_sub(bcol_r[r], c_mul(factor.re, nv))
+                bcol_r[r] = nv_r
+                if nv_r:
+                    m = c_mul(nv_r, nv_r)
+                    if m > growth_sq:
+                        growth_sq = m
+        growth = ctx.sqrt(growth_sq) if growth_sq != 0 else zero_d
+        x_prime = [DecimalComplex.zero()] * n
+        for col, r in rec["pivot_row_of_col"].items():
+            x_prime[col] = _mk(bcol_r[r], zero_d)
+        return _full_rank_tail(A, b, x_prime, row_scale, col_scale, growth, rec["amax"],
+                               rec["pivot_sqmods"], [rec["note0"]], ctx)
+    bcol = [_mk(c_mul(row_scale[i], b[i].re), c_mul(row_scale[i], b[i].im)) for i in range(n)]
     for e in bcol:
         m = e.squared_modulus()
         if m > growth_sq:
@@ -140,56 +179,205 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
         "scaling: two-sided diagonal equilibration A'=D_L A D_R, b'=D_L b; "
         "solution recovered as x=D_R x'"
     )
-    aug: list[list[DecimalComplex]] = [list(a2[i]) + [b2[i]] for i in range(n)]
-    initial_sq = _max_entry_sqmod(a2)
-    growth_sq = initial_sq
-    growth_A_sq = initial_sq          # the same maximum over the A-part only (for replay)
-    ops: list = []
-    for e in b2:
-        m = e.squared_modulus()
-        if m > growth_sq:
-            growth_sq = m
-    pivot_row_of_col: dict[int, int] = {}
-    pivot_sqmods: list[Decimal] = []
-    row = 0
-    for col in range(n):
-        best = None
-        bestm = Decimal(0)
-        for r in range(row, n):
-            m = aug[r][col].squared_modulus()
-            if best is None or m > bestm:
-                best, bestm = r, m
-        if best is None or bestm == 0:
-            # Entire column remainder is exactly zero: structural rank
-            # deficiency in the working-precision computation.
-            continue
-        aug[row], aug[best] = aug[best], aug[row]
-        piv = aug[row][col]
-        aug[row] = [v / piv for v in aug[row]]
-        for k, v in enumerate(aug[row]):
-            m = v.squared_modulus()
-            if m > growth_sq:
-                growth_sq = m
-            if k < n and m > growth_A_sq:
-                growth_A_sq = m
-        factors = []
-        for r in range(n):
-            if r == row:
+    es_real = all(not e.im for row in a2 for e in row) and all(not e.im for e in b2)
+    if es_real:
+        zero_d = Decimal(0)
+        c_mul = ctx.multiply
+        c_div = ctx.divide
+        c_sub = ctx.subtract
+        aug_r_mat: list[list[Decimal]] = [[e.re for e in a2[i]] + [b2[i].re] for i in range(n)]
+        initial_sq = Decimal(0)
+        for i in range(n):
+            row_i = aug_r_mat[i]
+            for k in range(n):
+                v = row_i[k]
+                if v:
+                    m = c_mul(v, v)
+                    if m > initial_sq:
+                        initial_sq = m
+        growth_sq = initial_sq
+        growth_A_sq = initial_sq
+        for i in range(n):
+            v = aug_r_mat[i][n]
+            if v:
+                m = c_mul(v, v)
+                if m > growth_sq:
+                    growth_sq = m
+        ops: list = []
+        pivot_row_of_col: dict[int, int] = {}
+        pivot_sqmods: list[Decimal] = []
+        row = 0
+        for col in range(n):
+            best = None
+            bestm = zero_d
+            for r in range(row, n):
+                v = aug_r_mat[r][col]
+                if v:
+                    m = c_mul(v, v)
+                    if best is None or m > bestm:
+                        best, bestm = r, m
+            if best is None or bestm == 0:
                 continue
-            factor = aug[r][col]
-            if not factor.is_zero_exact():
-                factors.append((r, factor))
-                aug[r] = [aug[r][k] - factor * aug[row][k] for k in range(n + 1)]
-                for k, v in enumerate(aug[r]):
-                    m = v.squared_modulus()
+            aug_r_mat[row], aug_r_mat[best] = aug_r_mat[best], aug_r_mat[row]
+            aug_row = aug_r_mat[row]
+            piv = aug_row[col]
+            nz_piv_a: list[tuple[int, Decimal]] = []
+            for k in range(n):
+                v = aug_row[k]
+                if v:
+                    nv = c_div(v, piv)
+                    aug_row[k] = nv
+                    nz_piv_a.append((k, nv))
+                    m = c_mul(nv, nv)
                     if m > growth_sq:
                         growth_sq = m
-                    if k < n and m > growth_A_sq:
+                    if m > growth_A_sq:
                         growth_A_sq = m
-        ops.append((row, best, piv, tuple(factors)))
-        pivot_row_of_col[col] = row
-        pivot_sqmods.append(bestm)
-        row += 1
+            nv_b = c_div(aug_row[n], piv)
+            aug_row[n] = nv_b
+            m_b = c_mul(nv_b, nv_b)
+            if m_b > growth_sq:
+                growth_sq = m_b
+            factors = []
+            for r in range(n):
+                if r == row:
+                    continue
+                aug_r = aug_r_mat[r]
+                factor = aug_r[col]
+                if factor:
+                    factors.append((r, _mk(factor, zero_d)))
+                    for k, pv in nz_piv_a:
+                        nv = c_sub(aug_r[k], c_mul(factor, pv))
+                        aug_r[k] = nv
+                        if nv:
+                            m = c_mul(nv, nv)
+                            if m > growth_sq:
+                                growth_sq = m
+                            if m > growth_A_sq:
+                                growth_A_sq = m
+                    nv_rb = c_sub(aug_r[n], c_mul(factor, nv_b))
+                    aug_r[n] = nv_rb
+                    if nv_rb:
+                        m_rb = c_mul(nv_rb, nv_rb)
+                        if m_rb > growth_sq:
+                            growth_sq = m_rb
+            ops.append((row, best, _mk(piv, zero_d), tuple(factors)))
+            pivot_row_of_col[col] = row
+            pivot_sqmods.append(bestm)
+            row += 1
+        aug = (
+            None
+            if row == n
+            else [[_mk(v, zero_d) for v in aug_r_mat[i]] for i in range(n)]
+        )
+    else:
+        zero_d = Decimal(0)
+        c_mul = ctx.multiply
+        c_div = ctx.divide
+        c_add = ctx.add
+        c_sub = ctx.subtract
+        aug_re: list[list[Decimal]] = [[e.re for e in a2[i]] + [b2[i].re] for i in range(n)]
+        aug_im: list[list[Decimal]] = [[e.im for e in a2[i]] + [b2[i].im] for i in range(n)]
+        initial_sq = zero_d
+        for i in range(n):
+            r_re, r_im = aug_re[i], aug_im[i]
+            for k in range(n):
+                vr, vi = r_re[k], r_im[k]
+                if vr or vi:
+                    m = c_add(c_mul(vr, vr), c_mul(vi, vi)) if vi else c_mul(vr, vr)
+                    if m > initial_sq:
+                        initial_sq = m
+        growth_sq = initial_sq
+        growth_A_sq = initial_sq
+        for i in range(n):
+            vr, vi = aug_re[i][n], aug_im[i][n]
+            if vr or vi:
+                m = c_add(c_mul(vr, vr), c_mul(vi, vi)) if vi else c_mul(vr, vr)
+                if m > growth_sq:
+                    growth_sq = m
+        ops = []
+        pivot_row_of_col = {}
+        pivot_sqmods = []
+        row = 0
+        for col in range(n):
+            best = None
+            bestm = zero_d
+            for r in range(row, n):
+                vr, vi = aug_re[r][col], aug_im[r][col]
+                if vr or vi:
+                    m = c_add(c_mul(vr, vr), c_mul(vi, vi)) if vi else c_mul(vr, vr)
+                    if best is None or m > bestm:
+                        best, bestm = r, m
+            if best is None or bestm == 0:
+                continue
+            aug_re[row], aug_re[best] = aug_re[best], aug_re[row]
+            aug_im[row], aug_im[best] = aug_im[best], aug_im[row]
+            row_re, row_im = aug_re[row], aug_im[row]
+            pr, pi = row_re[col], row_im[col]
+            piv_dc = _mk(pr, pi)
+            piv_den = c_add(c_mul(pr, pr), c_mul(pi, pi)) if pi else None
+            nz_piv_c: list[tuple[int, Decimal, Decimal]] = []
+            for k in range(n):
+                vr, vi = row_re[k], row_im[k]
+                if vr or vi:
+                    if piv_den is None:
+                        if not vi:
+                            nr, ni = c_div(vr, pr), zero_d
+                        else:
+                            nr, ni = c_div(vr, pr), c_div(vi, pr)
+                    else:
+                        nr = c_div(c_add(c_mul(vr, pr), c_mul(vi, pi)), piv_den)
+                        ni = c_div(c_sub(c_mul(vi, pr), c_mul(vr, pi)), piv_den)
+                    row_re[k], row_im[k] = nr, ni
+                    nz_piv_c.append((k, nr, ni))
+                    m = c_add(c_mul(nr, nr), c_mul(ni, ni)) if ni else c_mul(nr, nr)
+                    if m > growth_sq:
+                        growth_sq = m
+                    if m > growth_A_sq:
+                        growth_A_sq = m
+            piv_b_dc = _mk(row_re[n], row_im[n]) / piv_dc
+            row_re[n], row_im[n] = piv_b_dc.re, piv_b_dc.im
+            m_b = piv_b_dc.squared_modulus()
+            if m_b > growth_sq:
+                growth_sq = m_b
+            factors = []
+            for r in range(n):
+                if r == row:
+                    continue
+                r_re, r_im = aug_re[r], aug_im[r]
+                fr, fi = r_re[col], r_im[col]
+                if fr or fi:
+                    factor_dc = _mk(fr, fi)
+                    factors.append((r, factor_dc))
+                    for k, pvr, pvi in nz_piv_c:
+                        if not fi and not pvi:
+                            mr, mi = c_mul(fr, pvr), zero_d
+                        else:
+                            mr = c_sub(c_mul(fr, pvr), c_mul(fi, pvi))
+                            mi = c_add(c_mul(fr, pvi), c_mul(fi, pvr))
+                        nr = c_sub(r_re[k], mr)
+                        ni = c_sub(r_im[k], mi)
+                        r_re[k], r_im[k] = nr, ni
+                        if nr or ni:
+                            m = c_add(c_mul(nr, nr), c_mul(ni, ni)) if ni else c_mul(nr, nr)
+                            if m > growth_sq:
+                                growth_sq = m
+                            if m > growth_A_sq:
+                                growth_A_sq = m
+                    rb_dc = _mk(r_re[n], r_im[n]) - factor_dc * piv_b_dc
+                    r_re[n], r_im[n] = rb_dc.re, rb_dc.im
+                    m_rb = rb_dc.squared_modulus()
+                    if m_rb > growth_sq:
+                        growth_sq = m_rb
+            ops.append((row, best, piv_dc, tuple(factors)))
+            pivot_row_of_col[col] = row
+            pivot_sqmods.append(bestm)
+            row += 1
+        aug = (
+            None
+            if row == n
+            else [[_mk(aug_re[i][k], aug_im[i][k]) for k in range(n + 1)] for i in range(n)]
+        )
     rank_aug = row
     bmax = Decimal(0)
     for e in b2:
@@ -244,11 +432,16 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
 
     # Full rank: recover solution and check the evidence.
     x_prime = [DecimalComplex.zero()] * n
-    for col, r in pivot_row_of_col.items():
-        x_prime[col] = aug[r][n]
+    if es_real:
+        for col, r in pivot_row_of_col.items():
+            x_prime[col] = _mk(aug_r_mat[r][n], zero_d)
+    else:
+        for col, r in pivot_row_of_col.items():
+            x_prime[col] = _mk(aug_re[r][n], aug_im[r][n])
     record = {"row_scale": row_scale, "col_scale": col_scale, "growth_A_sq": growth_A_sq,
               "ops": tuple(ops), "pivot_row_of_col": dict(pivot_row_of_col),
-              "pivot_sqmods": tuple(pivot_sqmods), "amax": amax, "note0": notes[0]}
+              "pivot_sqmods": tuple(pivot_sqmods), "amax": amax, "note0": notes[0],
+              "es_real": es_real}
     return _full_rank_tail(A, b, x_prime, row_scale, col_scale, growth, amax,
                            list(pivot_sqmods), notes, ctx), record
 
@@ -268,12 +461,8 @@ def _full_rank_tail(A, b, x_prime, row_scale, col_scale, growth, amax, pivot_sqm
         return out
 
     x = unscale(tuple(x_prime), col_scale)
-    residual = _residual(A, b, x)
-    residual_norm = Decimal(0)
-    for e in residual:
-        m = e.modulus()
-        if m > residual_norm:
-            residual_norm = m
+    residual = _residual(A, b, x, ctx)
+    residual_norm = _max_mod_seq(residual, ctx)
     backward_error = _backward_error(A, b, x, residual, residual_norm, ctx)
     pmin_sq = pivot_sqmods[0]
     for p in pivot_sqmods[1:]:
@@ -319,16 +508,67 @@ def pivot_sqmods_tiny(pivot_sqmods: list[Decimal], initial_sq: Decimal) -> bool:
     return False
 
 
-def _residual(A, b, x) -> tuple[DecimalComplex, ...]:
-    """r = A x - b on the original system, under the working context."""
+def _residual(A, b, x, ctx=None) -> tuple[DecimalComplex, ...]:
+    """r = A x - b on the original system, under the working context (skipping exact zeros)."""
+    if ctx is None:
+        ctx = make_context()
     n = len(A)
+    zero_d = Decimal(0)
+    c_mul = ctx.multiply
+    c_add = ctx.add
+    c_sub = ctx.subtract
+    all_real = (
+        all(not e.im for e in x)
+        and all(not e.im for e in b)
+        and all(not e.im for row in A for e in row)
+    )
     out = []
-    for i in range(n):
-        acc = DecimalComplex.zero()
-        for j in range(n):
-            acc = acc + A[i][j] * x[j]
-        out.append(acc - b[i])
+    if all_real:
+        x_re = [e.re for e in x]
+        for i in range(n):
+            acc = zero_d
+            row_i = A[i]
+            for j in range(n):
+                ar = row_i[j].re
+                if ar:
+                    xr = x_re[j]
+                    if xr:
+                        acc = c_add(acc, c_mul(ar, xr))
+            out.append(_mk(c_sub(acc, b[i].re), zero_d))
+    else:
+        for i in range(n):
+            acc_r = zero_d
+            acc_i = zero_d
+            row_i = A[i]
+            for j in range(n):
+                aij = row_i[j]
+                ar, ai = aij.re, aij.im
+                if ar or ai:
+                    xj = x[j]
+                    xr, xi = xj.re, xj.im
+                    if xr or xi:
+                        if not ai and not xi:
+                            acc_r = c_add(acc_r, c_mul(ar, xr))
+                        else:
+                            acc_r = c_add(acc_r, c_sub(c_mul(ar, xr), c_mul(ai, xi)))
+                            acc_i = c_add(acc_i, c_add(c_mul(ar, xi), c_mul(ai, xr)))
+            bi = b[i]
+            out.append(_mk(c_sub(acc_r, bi.re), c_sub(acc_i, bi.im)))
     return tuple(out)
+
+
+def _max_mod_seq(seq, ctx) -> Decimal:
+    best_sq = Decimal(0)
+    best_e = None
+    for e in seq:
+        if e.re or e.im:
+            sq = e.squared_modulus()
+            if sq > best_sq:
+                best_sq = sq
+                best_e = e
+    if best_e is None:
+        return Decimal(0)
+    return best_e.re.copy_abs() if not best_e.im else ctx.sqrt(best_sq)
 
 
 def _backward_error(A, b, x, residual, residual_norm, ctx) -> Decimal | None:
@@ -340,22 +580,18 @@ def _backward_error(A, b, x, residual, residual_norm, ctx) -> Decimal | None:
     the elimination paths above; it yields None (never NaN/Infinity —
     no division by zero is ever executed).
     """
-    a_norm = Decimal(0)
+    best_a_sq = Decimal(0)
+    best_a = None
     for row in A:
         for e in row:
-            m = e.modulus()
-            if m > a_norm:
-                a_norm = m
-    x_norm = Decimal(0)
-    for e in x:
-        m = e.modulus()
-        if m > x_norm:
-            x_norm = m
-    b_norm = Decimal(0)
-    for e in b:
-        m = e.modulus()
-        if m > b_norm:
-            b_norm = m
+            if e.re or e.im:
+                sq = e.squared_modulus()
+                if sq > best_a_sq:
+                    best_a_sq = sq
+                    best_a = e
+    a_norm = Decimal(0) if best_a is None else (best_a.re.copy_abs() if not best_a.im else ctx.sqrt(best_a_sq))
+    x_norm = _max_mod_seq(x, ctx)
+    b_norm = _max_mod_seq(b, ctx)
     scale = ctx.add(ctx.multiply(a_norm, x_norm), b_norm)
     if scale == 0:
         if residual_norm == 0:

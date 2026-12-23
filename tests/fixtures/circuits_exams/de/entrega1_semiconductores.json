@@ -1,0 +1,69 @@
+{
+  "id": "UPC-DE-ENTREGA1-SEMICONDUCTORES",
+  "asignatura": "DE (Dispositivos Electrónicos — UPC ETSETB)",
+  "fuente": "Entrega 1 Resuelta, Problemas 1, 3 y 4",
+  "notas": "Transcripción local-only (§19.1, D17). Sin datos personales ni PDF incrustado.",
+  "casos": [
+    {
+      "id": "DE-E1-P1-fcc",
+      "operacion": "fisica_semiconductores.calc_cristal",
+      "apartado": "Problema 1 (red fcc con a = 5,2 Å: átomos por celda y densidad volumétrica)",
+      "entrada": {
+        "red": "fcc",
+        "a": "5.2 Å"
+      },
+      "oficial": {
+        "atomos_celda": 4,
+        "densidad_volumen_cm3": "2.84e22"
+      },
+      "tolerancia_rel": {
+        "densidad_volumen_cm3": "0.005"
+      },
+      "motivo_tolerancia": "La solución oficial redondea 4/(5,2e-8)^3 = 2,8448e22 a 2,84e22 at/cm3 (3 cifras)."
+    },
+    {
+      "id": "DE-E1-P4-300K",
+      "operacion": "fisica_semiconductores.calc_portadores",
+      "apartado": "Problema 4a (Si compensado ND=3e15, NA=1e15 cm-3 a 300 K)",
+      "entrada": {
+        "material": "Si",
+        "t": "300 K",
+        "nd": "3e15 cm-3",
+        "na": "1e15 cm-3",
+        "ni": "1e10 cm-3",
+        "varshni": false
+      },
+      "oficial": {
+        "n_cm3": "2e15",
+        "aproximacion_valida": true
+      },
+      "tolerancia_rel": {
+        "n_cm3": "0.001"
+      },
+      "motivo_tolerancia": "Dopado efectivo ND_eff = 2e15 cm-3 >> ni = 1e10 cm-3."
+    },
+    {
+      "id": "DE-E1-P3-P4-650K",
+      "operacion": "fisica_semiconductores.calc_portadores",
+      "apartado": "Problemas 3 y 4b (Si a 650 K con ni(300 K)=1e10 cm-3, Eg=1,12 eV)",
+      "entrada": {
+        "material": "Si",
+        "t": "650 K",
+        "nd": "3e15 cm-3",
+        "na": "1e15 cm-3",
+        "ni": "1e10 cm-3",
+        "varshni": false
+      },
+      "oficial": {
+        "ni_cm3": "3.55e15",
+        "n_cm3": "4.688e15",
+        "aproximacion_valida": false
+      },
+      "tolerancia_rel": {
+        "ni_cm3": "0.05",
+        "n_cm3": "0.05"
+      },
+      "motivo_tolerancia": "El enunciado oficial usa kB redondeada a 8,62e-5 eV/K frente al valor CODATA exacto del motor (8,617333e-5 eV/K), lo que desplaza el exponencial ~4,4 %."
+    }
+  ]
+}

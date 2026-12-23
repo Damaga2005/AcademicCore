@@ -91,6 +91,7 @@ ARM = [(1, "10", "20"), (3, "3", "10"), (5, "2", "40"), (7, "1", "-30")]
 
 def test_potencia_armonicos_contra_quad():
     r = pa.calc_potencia_armonicos("230 V", ARM, "50 Hz")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-potencia-armonicos
     ok(r)
     w = 2 * math.pi * 50
     i = lambda t: sum(math.sqrt(2) * I * math.sin(n * w * t - math.radians(ph)) for n, I, ph in

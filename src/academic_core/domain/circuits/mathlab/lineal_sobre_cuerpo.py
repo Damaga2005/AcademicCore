@@ -81,10 +81,16 @@ class Cuerpo:
         return str(a)
 
 
+_F0 = Fraction(0)
+_F1 = Fraction(1)
+
+
 class Racionales(Cuerpo):
     nombre = "ℚ"
 
     def de(self, valor):
+        if type(valor) is Fraction:
+            return valor
         if isinstance(valor, str):
             from academic_core.domain.circuits.mathlab import mvexpr_parser
             from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
@@ -99,19 +105,23 @@ class Racionales(Cuerpo):
         return Fraction(valor)
 
     def preparar(self, M) -> None:
-        """Pasa las entradas al cuerpo **antes** de eliminar.
-
-        Sin esto, dar la matriz con enteros (lo natural) dejaba enteros en la
-        matriz, ``inv`` devolvía un float y Gauss calculaba en coma flotante:
-        el determinante salía con error de redondeo y su propio control contra
-        Laplace lo detectaba y se negaba a certificarlo. ``de()`` convierte y
-        además rechaza los decimales, que en ℚ no son exactos — que es lo que
-        corresponde decir en vez de calcular en coma flotante y llamarlo ℚ.
-        """
+        """Pasa las entradas al cuerpo **antes** de eliminar."""
         for fila in M:
             for j, x in enumerate(fila):
-                if not isinstance(x, Fraction):
+                if type(x) is not Fraction:
                     fila[j] = self.de(x)
+
+    def cero(self):
+        return _F0
+
+    def uno(self):
+        return _F1
+
+    def es_cero(self, a) -> bool:
+        return not a
+
+    def igual(self, a, b) -> bool:
+        return a == b
 
     def suma(self, a, b):
         return a + b
@@ -481,13 +491,14 @@ def escalonar(A: Matriz, K: Cuerpo, trace: Trace | None = None,
     ``columnas`` limits the pivot search (for an augmented matrix the last
     column is not a variable).
     """
-    trace = trace if trace is not None else Trace()
     M = [list(f) for f in A]
     K.preparar(M)
     filas, total = len(M), len(M[0])
     columnas = total if columnas is None else columnas
     pivotes: list[int] = []
     factor = K.uno()
+    cero = K.cero()
+    uno = K.uno()
     r = 0
     for c in range(columnas):
         fila = K.elegir_pivote(M, r, c)
@@ -495,25 +506,33 @@ def escalonar(A: Matriz, K: Cuerpo, trace: Trace | None = None,
             continue
         if fila != r:
             M[r], M[fila] = M[fila], M[r]
-            factor = K.resta(K.cero(), factor)
-            trace.regla("gauss.intercambio", f"F{r + 1} ↔ F{fila + 1}",
-                        after=texto_matriz(M, K),
-                        why=f"la columna {c + 1} necesita un pivote no nulo en la fila {r + 1}")
+            factor = K.resta(cero, factor)
+            if trace is not None:
+                trace.regla("gauss.intercambio", f"F{r + 1} ↔ F{fila + 1}",
+                            after=texto_matriz(M, K),
+                            why=f"la columna {c + 1} necesita un pivote no nulo en la fila {r + 1}")
         pivote = M[r][c]
-        if not K.igual(pivote, K.uno()):
+        if not K.igual(pivote, uno):
             inverso = K.inv(pivote)
-            M[r] = [K.mul(inverso, x) for x in M[r]]
+            M[r] = [cero if K.es_cero(x) else K.mul(inverso, x) for x in M[r]]
             factor = K.mul(factor, pivote)
-            trace.regla("gauss.escala", f"F{r + 1} ← ({K.texto(inverso)})·F{r + 1}",
-                        after=texto_matriz(M, K), why="pivote igual a 1")
+            if trace is not None:
+                trace.regla("gauss.escala", f"F{r + 1} ← ({K.texto(inverso)})·F{r + 1}",
+                            after=texto_matriz(M, K), why="pivote igual a 1")
+        fila_r = M[r]
         for i in range(filas):
             if i != r and not K.es_cero(M[i][c]):
                 k = M[i][c]
-                M[i] = [K.resta(x, K.mul(k, y)) for x, y in zip(M[i], M[r])]
-                M[i][c] = K.cero()
-                trace.regla("gauss.eliminar", f"F{i + 1} ← F{i + 1} − ({K.texto(k)})·F{r + 1}",
-                            after=texto_matriz(M, K),
-                            why=f"se anula la entrada ({i + 1}, {c + 1}) con el pivote")
+                fila_i = M[i]
+                for j in range(total):
+                    y = fila_r[j]
+                    if not K.es_cero(y):
+                        fila_i[j] = K.resta(fila_i[j], K.mul(k, y))
+                fila_i[c] = cero
+                if trace is not None:
+                    trace.regla("gauss.eliminar", f"F{i + 1} ← F{i + 1} − ({K.texto(k)})·F{r + 1}",
+                                after=texto_matriz(M, K),
+                                why=f"se anula la entrada ({i + 1}, {c + 1}) con el pivote")
         pivotes.append(c)
         r += 1
         if r == filas:
@@ -525,63 +544,209 @@ def rango(A: Matriz, K: Cuerpo, trace: Trace | None = None) -> int:
     return escalonar(A, K, trace).rango
 
 
+def _enteros_por_filas(A: Matriz) -> tuple[list[list[int]], int]:
+    """Limpia denominadores por fila con mcm: det(A) = det(M_int) / den_prod."""
+    import math
+
+    filas_int: list[list[int]] = []
+    den_prod = 1
+    for fila in A:
+        d = 1
+        for x in fila:
+            xd = x.denominator
+            if xd != 1:
+                d = math.lcm(d, xd)
+        if d == 1:
+            filas_int.append([x.numerator for x in fila])
+        else:
+            filas_int.append([x.numerator * (d // x.denominator) for x in fila])
+            den_prod *= d
+    return filas_int, den_prod
+
+
+def _bareiss_det_int(M: list[list[int]]) -> int:
+    """Determinante exacto sin fracciones (algoritmo de Bareiss sobre enteros)."""
+    n = len(M)
+    if n == 0:
+        return 1
+    if n == 1:
+        return M[0][0]
+    if n == 2:
+        return M[0][0] * M[1][1] - M[0][1] * M[1][0]
+    A = [row[:] for row in M]
+    sign = 1
+    prev_piv = 1
+    for k in range(n - 1):
+        piv_row = k
+        while piv_row < n and A[piv_row][k] == 0:
+            piv_row += 1
+        if piv_row == n:
+            return 0
+        if piv_row != k:
+            A[k], A[piv_row] = A[piv_row], A[k]
+            sign = -sign
+        piv = A[k][k]
+        row_k = A[k]
+        for i in range(k + 1, n):
+            row_i = A[i]
+            aik = row_i[k]
+            if aik == 0:
+                if prev_piv != 1:
+                    for j in range(k + 1, n):
+                        row_i[j] = (piv * row_i[j]) // prev_piv
+                else:
+                    for j in range(k + 1, n):
+                        row_i[j] = piv * row_i[j]
+            else:
+                if prev_piv != 1:
+                    for j in range(k + 1, n):
+                        row_i[j] = (piv * row_i[j] - aik * row_k[j]) // prev_piv
+                else:
+                    for j in range(k + 1, n):
+                        row_i[j] = piv * row_i[j] - aik * row_k[j]
+        prev_piv = piv
+    return sign * A[n - 1][n - 1]
+
+
+def _laplace_int(M: list[list[int]]) -> int:
+    """Desarrollo de Laplace exacto sobre enteros con poda por fila más dispersa."""
+    n = len(M)
+    if n == 1:
+        return M[0][0]
+    if n == 2:
+        return M[0][0] * M[1][1] - M[0][1] * M[1][0]
+    if n == 3:
+        a, b, c = M[0]
+        d, e, f = M[1]
+        g, h, i = M[2]
+        return (
+            (a * (e * i - f * h) if a else 0)
+            - (b * (d * i - f * g) if b else 0)
+            + (c * (d * h - e * g) if c else 0)
+        )
+    best_i = 0
+    best_nz = n + 1
+    for i, fila in enumerate(M):
+        nz = 0
+        for x in fila:
+            if x:
+                nz += 1
+        if nz == 0:
+            return 0
+        if nz < best_nz:
+            best_nz = nz
+            best_i = i
+            if nz == 1:
+                break
+    total = 0
+    otras = M[:best_i] + M[best_i + 1:]
+    for j, a in enumerate(M[best_i]):
+        if not a:
+            continue
+        menor = [f[:j] + f[j + 1:] for f in otras]
+        term = a * _laplace_int(menor)
+        if (best_i + j) & 1:
+            total -= term
+        else:
+            total += term
+    return total
+
+
 def determinante(A: Matriz, K: Cuerpo, trace: Trace | None = None):
-    trace = trace if trace is not None else Trace()
     n = len(A)
     if any(len(f) != n for f in A):
         raise _error("NOT_SQUARE", "el determinante solo existe para matrices cuadradas")
+    if trace is None and isinstance(K, Racionales):
+        M_int, den_prod = _enteros_por_filas(A)
+        det_int = _bareiss_det_int(M_int)
+        if n <= MAX_LAPLACE:
+            lap_int = _laplace_int(M_int)
+            if lap_int != det_int:
+                raise _error("INTERNAL", "el determinante por Gauss no coincide con Laplace")
+        return Fraction(det_int, den_prod)
     E = escalonar(A, K, trace)
     det = K.cero() if E.rango < n else E.factor
-    trace.regla("det.gauss", f"det = {K.texto(det)}",
-                why=("cada intercambio cambia el signo y cada fila escalada saca su "
-                     "factor; si el rango no es completo, es 0"))
+    if trace is not None:
+        trace.regla("det.gauss", f"det = {K.texto(det)}",
+                    why=("cada intercambio cambia el signo y cada fila escalada saca su "
+                         "factor; si el rango no es completo, es 0"))
     if n <= MAX_LAPLACE:
-        laplace = _laplace(A, K)
+        if isinstance(K, Racionales):
+            M_int, den_prod = _enteros_por_filas(A)
+            laplace = Fraction(_laplace_int(M_int), den_prod)
+        else:
+            laplace = _laplace(A, K)
         if not K.igual(laplace, det):
             raise _error("INTERNAL", "el determinante por Gauss no coincide con Laplace")
-        trace.verificacion("det.laplace", "coincide con el desarrollo de Laplace",
-                           after=K.texto(laplace))
+        if trace is not None:
+            trace.verificacion("det.laplace", "coincide con el desarrollo de Laplace",
+                               after=K.texto(laplace))
     return det
 
 
 def _laplace(A: Matriz, K: Cuerpo):
-    if len(A) == 1:
+    n = len(A)
+    if n == 1:
         return A[0][0]
+    if n == 2:
+        return K.resta(K.mul(A[0][0], A[1][1]), K.mul(A[0][1], A[1][0]))
+    if n == 3:
+        a, b, c = A[0]
+        d, e, f = A[1]
+        g, h, i = A[2]
+        t1 = K.cero() if K.es_cero(a) else K.mul(a, K.resta(K.mul(e, i), K.mul(f, h)))
+        t2 = K.cero() if K.es_cero(b) else K.mul(b, K.resta(K.mul(d, i), K.mul(f, g)))
+        t3 = K.cero() if K.es_cero(c) else K.mul(c, K.resta(K.mul(d, h), K.mul(e, g)))
+        return K.suma(K.resta(t1, t2), t3)
+    # Elegir la fila con menos entradas no nulas (poda exacta del árbol de Laplace)
+    best_i = 0
+    best_nz = n + 1
+    for i, fila in enumerate(A):
+        nz = sum(1 for x in fila if not K.es_cero(x))
+        if nz == 0:
+            return K.cero()
+        if nz < best_nz:
+            best_nz = nz
+            best_i = i
+            if nz == 1:
+                break
     total = K.cero()
-    for j, a in enumerate(A[0]):
+    otras = A[:best_i] + A[best_i + 1:]
+    for j, a in enumerate(A[best_i]):
         if K.es_cero(a):
             continue
-        menor = [f[:j] + f[j + 1:] for f in A[1:]]
+        menor = [f[:j] + f[j + 1:] for f in otras]
         termino = K.mul(a, _laplace(menor, K))
-        total = K.suma(total, termino) if j % 2 == 0 else K.resta(total, termino)
+        total = K.suma(total, termino) if (best_i + j) % 2 == 0 else K.resta(total, termino)
     return total
 
 
 def inversa(A: Matriz, K: Cuerpo, trace: Trace | None = None) -> Matriz:
-    trace = trace if trace is not None else Trace()
     n = len(A)
     if any(len(f) != n for f in A):
         raise _error("NOT_SQUARE", "solo una matriz cuadrada puede tener inversa")
-    ampliada = [list(f) + [K.uno() if i == j else K.cero() for j in range(n)]
+    cero, uno = K.cero(), K.uno()
+    ampliada = [list(f) + [uno if i == j else cero for j in range(n)]
                 for i, f in enumerate(A)]
-    trace.metodo("inversa.gauss_jordan", "Gauss–Jordan sobre [A | I]",
-                 why="las operaciones que llevan A a I llevan I a A⁻¹")
+    if trace is not None:
+        trace.metodo("inversa.gauss_jordan", "Gauss–Jordan sobre [A | I]",
+                     why="las operaciones que llevan A a I llevan I a A⁻¹")
     E = escalonar(ampliada, K, trace, columnas=n)
     if E.rango < n:
         raise _error("SINGULAR", f"la matriz tiene rango {E.rango} < {n} en {K.nombre}: "
                                  "no es invertible")
     inv = [f[n:] for f in E.matriz]
-    identidad = [[K.uno() if i == j else K.cero() for j in range(n)] for i in range(n)]
+    identidad = [[uno if i == j else cero for j in range(n)] for i in range(n)]
     if not all(K.igual(x, y) for f, g in zip(producto(A, inv, K), identidad)
                for x, y in zip(f, g)):
         raise _error("INTERNAL", "A·A⁻¹ no es la identidad")
-    trace.verificacion("inversa.producto", "A·A⁻¹ = I", after=texto_matriz(inv, K))
+    if trace is not None:
+        trace.verificacion("inversa.producto", "A·A⁻¹ = I", after=texto_matriz(inv, K))
     return inv
 
 
 def nucleo(A: Matriz, K: Cuerpo, trace: Trace | None = None) -> list[list]:
     """A basis of ``{v : A·v = 0}``, one vector per free variable."""
-    trace = trace if trace is not None else Trace()
     E = escalonar(A, K, trace)
     n = len(A[0])
     libres = [j for j in range(n) if j not in E.pivotes]
@@ -595,8 +760,9 @@ def nucleo(A: Matriz, K: Cuerpo, trace: Trace | None = None) -> list[list]:
     for v in base:
         if any(not K.es_cero(_dot(f, v, K)) for f in A):
             raise _error("INTERNAL", "un vector del núcleo no se anula")
-    trace.verificacion("nucleo.comprobacion",
-                       f"dim núcleo = {len(base)} = {n} − rango {E.rango}, y A·v = 0 para cada v")
+    if trace is not None:
+        trace.verificacion("nucleo.comprobacion",
+                           f"dim núcleo = {len(base)} = {n} − rango {E.rango}, y A·v = 0 para cada v")
     return base
 
 

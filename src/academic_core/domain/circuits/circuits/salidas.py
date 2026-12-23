@@ -165,7 +165,7 @@ CONVENCIONES_SUPUESTAS = (
 
 def informe_practica(circuito: Circuit, biblioteca: dict[str, SubSheet] | None = None,
                      *, titulo: str = "", enunciado: str = "", hipotesis: str = "",
-                     resultados=(), medidas=(), pasos=(), notas: str = "",
+                     resultados=(), medidas=(), pasos=(), traza=None, notas: str = "",
                      aplanar_bom: bool = True, metodo: str = "", convenciones=None,
                      sellos=()) -> A.Document:
     """El informe de práctica como `Document` de `documents/`.
@@ -209,6 +209,21 @@ def informe_practica(circuito: Circuit, biblioteca: dict[str, SubSheet] | None =
     if pasos:
         hijos.append(_seccion("Pasos de transformación", A.bullet_list(
             [A.list_item(_parrafos(str(p))) for p in pasos], ordered=True)))
+    if traza is not None:
+        from academic_core.domain.circuits.circuits.latex_pasos import paso_a_latex
+        pasos_traza = getattr(getattr(traza, "traza", traza), "pasos", ()) or ()
+        if pasos_traza:
+            bloques = []
+            for idx, p in enumerate(pasos_traza, start=1):
+                regla = getattr(p, "regla", "") or f"Paso {idx}"
+                bloques.append(A.paragraph([A.text(f"Paso {idx} — {regla}")]))
+                tex = paso_a_latex(p)
+                if tex:
+                    bloques.append(A.paragraph([A.equation(tex, format="latex", display=True)]))
+                motivo = getattr(p, "motivo", "")
+                if motivo:
+                    bloques.append(A.paragraph([A.text(f"Justificación: {motivo}")]))
+            hijos.append(_seccion("Desarrollo paso a paso", *bloques))
     if resultados:
         hijos.append(_seccion("Resultados", _tabla_resultados(resultados)))
     if medidas:

@@ -56,35 +56,63 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex, _mk
 from academic_core.domain.circuits.math.trig import make_context
+
+_ZERO_DC = _mk(Decimal(0), Decimal(0))
 
 
 def _row_scales(A: tuple[tuple[DecimalComplex, ...], ...]) -> tuple[Decimal, ...]:
     ctx = make_context()
+    c_div = ctx.divide
+    c_sqrt = ctx.sqrt
+    one = Decimal(1)
+    zero = Decimal(0)
     scales = []
     for row in A:
-        m = Decimal(0)
+        best_sq = zero
+        best_e = None
         for e in row:
-            mod = e.modulus()
-            if mod > m:
-                m = mod
-        scales.append(ctx.divide(Decimal(1), m) if m != 0 else Decimal(1))
+            if e.re or e.im:
+                sq = e.squared_modulus()
+                if sq > best_sq:
+                    best_sq = sq
+                    best_e = e
+        if best_e is None:
+            scales.append(one)
+        elif not best_e.im:
+            scales.append(c_div(one, best_e.re.copy_abs()))
+        else:
+            scales.append(c_div(one, c_sqrt(best_sq)))
     return tuple(scales)
 
 
 def _col_scales(A: tuple[tuple[DecimalComplex, ...], ...]) -> tuple[Decimal, ...]:
     ctx = make_context()
+    c_div = ctx.divide
+    c_sqrt = ctx.sqrt
     n = len(A)
-    scales = []
+    zero = Decimal(0)
+    one = Decimal(1)
+    max_sq = [zero] * n
+    best_e: list[DecimalComplex | None] = [None] * n
+    for row in A:
+        for j, e in enumerate(row):
+            if e.re or e.im:
+                sq = e.squared_modulus()
+                if sq > max_sq[j]:
+                    max_sq[j] = sq
+                    best_e[j] = e
+    out = []
     for j in range(n):
-        m = Decimal(0)
-        for i in range(n):
-            mod = A[i][j].modulus()
-            if mod > m:
-                m = mod
-        scales.append(ctx.divide(Decimal(1), m) if m != 0 else Decimal(1))
-    return tuple(scales)
+        be = best_e[j]
+        if be is None:
+            out.append(one)
+        elif not be.im:
+            out.append(c_div(one, be.re.copy_abs()))
+        else:
+            out.append(c_div(one, c_sqrt(max_sq[j])))
+    return tuple(out)
 
 
 def equilibrate(
@@ -98,29 +126,28 @@ def equilibrate(
     rank analysis, not scaling failures.
     """
     ctx = make_context()
+    c_mul = ctx.multiply
     n = len(A)
     row_scale = _row_scales(A)
+    z = _ZERO_DC
     a1 = tuple(
         tuple(
-            DecimalComplex(ctx.multiply(row_scale[i], row[j].re),
-                           ctx.multiply(row_scale[i], row[j].im))
-            for j in range(n)
+            z if (not e.re and not e.im) else _mk(c_mul(rs, e.re), c_mul(rs, e.im))
+            for e in row
         )
-        for i, row in enumerate(A)
+        for rs, row in zip(row_scale, A)
     )
     col_scale = _col_scales(a1)
     a2 = tuple(
         tuple(
-            DecimalComplex(ctx.multiply(a1[i][j].re, col_scale[j]),
-                           ctx.multiply(a1[i][j].im, col_scale[j]))
-            for j in range(n)
+            z if (not e.re and not e.im) else _mk(c_mul(e.re, cs), c_mul(e.im, cs))
+            for e, cs in zip(row, col_scale)
         )
-        for i in range(n)
+        for row in a1
     )
     b2 = tuple(
-        DecimalComplex(ctx.multiply(row_scale[i], b[i].re),
-                       ctx.multiply(row_scale[i], b[i].im))
-        for i in range(n)
+        _mk(c_mul(rs, bi.re), c_mul(rs, bi.im))
+        for rs, bi in zip(row_scale, b)
     )
     return a2, b2, row_scale, col_scale
 
@@ -131,8 +158,8 @@ def unscale(
 ) -> tuple[DecimalComplex, ...]:
     """Recover ``x = D_R x'`` from the scaled solution."""
     ctx = make_context()
+    c_mul = ctx.multiply
     return tuple(
-        DecimalComplex(ctx.multiply(x2[j].re, col_scale[j]),
-                       ctx.multiply(x2[j].im, col_scale[j]))
-        for j in range(len(x2))
+        _mk(c_mul(xj.re, cs), c_mul(xj.im, cs))
+        for xj, cs in zip(x2, col_scale)
     )

@@ -109,17 +109,17 @@ def differentiate(expr: mx.Expr, var: str, trace: Trace | None = None) -> mx.Exp
     With several, the same rules are applied variable by variable through the
     bridge, so the *results* still come from the certified engine.
     """
-    trace = trace if trace is not None else Trace()
     names = sorted(mx.variables(expr))
     if var not in names:
-        trace.regla(
-            "derivada.constante",
-            f"la derivada respecto a «{var}» de una expresión que no depende de ella es 0",
-            before=mx.text(expr), after="0",
-            why=f"«{var}» no aparece en la expresión, y la tasa de cambio respecto a "
-                f"una variable ausente es cero",
-            latex=L.paso(mx.Derivative(expr, var), mx.ZERO, relacion=L.IGUAL),
-        )
+        if trace is not None:
+            trace.regla(
+                "derivada.constante",
+                f"la derivada respecto a «{var}» de una expresión que no depende de ella es 0",
+                before=mx.text(expr), after="0",
+                why=f"«{var}» no aparece en la expresión, y la tasa de cambio respecto a "
+                    f"una variable ausente es cero",
+                latex=L.paso(mx.Derivative(expr, var), mx.ZERO, relacion=L.IGUAL),
+            )
         return mx.ZERO
     if not _expressible(expr):
         raise _no_rule(
@@ -134,34 +134,36 @@ def differentiate(expr: mx.Expr, var: str, trace: Trace | None = None) -> mx.Exp
         # sueltas…: reglas propias (suma, producto, cociente, cadena y
         # f^g = e^(g·ln f)), cada paso a la traza
         d = derivada_directa(expr, var)
-        trace.regla("derivada.reglas_propias", f"d/d{var}[{mx.text(expr)}] = {mx.text(d)}",
-                    why="regla de la cadena con la tabla ampliada (W, erf, Si, Ci, Ei, "
-                        "Fresnel) y f^g = e^(g·ln f) para base y exponente variables",
-                    latex=L.paso(mx.Derivative(expr, var), d, relacion=L.IGUAL))
+        if trace is not None:
+            trace.regla("derivada.reglas_propias", f"d/d{var}[{mx.text(expr)}] = {mx.text(d)}",
+                        why="regla de la cadena con la tabla ampliada (W, erf, Si, Ci, Ei, "
+                            "Fresnel) y f^g = e^(g·ln f) para base y exponente variables",
+                        latex=L.paso(mx.Derivative(expr, var), d, relacion=L.IGUAL))
         return d
-    _translate(log.steps, trace)
     derivada = mx.from_symbolic(result)
-    # The method step goes *after* the rules it chose: it explains the sequence
-    # the student is looking at, and a step whose "after" is empty teaches
-    # nothing.
-    trace.metodo(
-        "derivada.producto_cadena",
-        f"se deriva respecto a «{var}» con las reglas del motor E0.1",
-        why=(f"«{var}» aparece en {len(names)} variable(s) y la expresión es una "
-             "combinación de sumas, productos, cocientes, potencias y funciones "
-             "derivables; las reglas del producto, el cociente y la cadena se "
-             "aplican en ese orden"),
-        alternatives=(
-            ("diferencias finitas como resultado",
-             "dan un número, no una expresión, y no muestran la regla (§5.4)"),
-            ("derivar numéricamente toda la expresión",
-             "perdería la forma exacta y los pasos"),
-        ),
-        before=mx.text(expr),
-        after=mx.text(derivada),
-        uses=tuple(range(len(log.steps))),
-        latex=L.paso(mx.Derivative(expr, var), derivada, relacion=L.IGUAL),
-    )
+    if trace is not None:
+        _translate(log.steps, trace)
+        # The method step goes *after* the rules it chose: it explains the sequence
+        # the student is looking at, and a step whose "after" is empty teaches
+        # nothing.
+        trace.metodo(
+            "derivada.producto_cadena",
+            f"se deriva respecto a «{var}» con las reglas del motor E0.1",
+            why=(f"«{var}» aparece en {len(names)} variable(s) y la expresión es una "
+                 "combinación de sumas, productos, cocientes, potencias y funciones "
+                 "derivables; las reglas del producto, el cociente y la cadena se "
+                 "aplican en ese orden"),
+            alternatives=(
+                ("diferencias finitas como resultado",
+                 "dan un número, no una expresión, y no muestran la regla (§5.4)"),
+                ("derivar numéricamente toda la expresión",
+                 "perdería la forma exacta y los pasos"),
+            ),
+            before=mx.text(expr),
+            after=mx.text(derivada),
+            uses=tuple(range(len(log.steps))),
+            latex=L.paso(mx.Derivative(expr, var), derivada, relacion=L.IGUAL),
+        )
     return derivada
 
 

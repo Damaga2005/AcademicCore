@@ -45,6 +45,59 @@ class Explicacion:
     pasos_referidos: tuple = ()   # n de los pasos que cita (para pintarlos en el esquema)
 
 
+def explica_latex(e: Explicable, nivel: str = NIVEL_POR_DEFECTO) -> str:
+    """Explicación determinista en Markdown + LaTeX sobre un ``Explicable`` (los 5 niveles).
+
+    Conserva exactamente las cifras, hipótesis y sello de la traza del motor,
+    tipografiando fórmulas, sustituciones y resultados finales en bloques LaTeX.
+    """
+    from academic_core.domain.circuits.circuits.latex_pasos import (
+        expresion_a_latex,
+        paso_a_latex,
+        resumen_cajas_latex,
+    )
+
+    valida_nivel(nivel)
+    lineas: list[str] = [f"# {e.titulo}", ""]
+    rs = {r.nombre: r.mostrar for r in e.resultados if r.mostrar}
+    if nivel == "frase":
+        if rs:
+            pares = ", \\; ".join(f"{expresion_a_latex(k)} = {expresion_a_latex(v)}" for k, v in list(rs.items())[:MAX_RESULTADOS_FRASE])
+            lineas.append(f"$$\n\\boxed{{{pares}}}\n$$")
+        else:
+            lineas.append("Sin resultado numérico.")
+        return "\n".join(lineas)
+
+    lineas.append(f"**Método:** {e.metodo}")
+    if e.validez:
+        lineas.append(f"**Validez:** {e.validez}")
+    if rs:
+        lineas.extend(["", "$$", resumen_cajas_latex(rs), "$$"])
+
+    if nivel in ("pasos", "detallado", "demostracion") and e.pasos:
+        lineas.extend(["", "## Desarrollo paso a paso", ""])
+        det = nivel in ("detallado", "demostracion")
+        for p in e.pasos:
+            lineas.append(f"### Paso {p.n} — `{p.fase}` · {p.metodo}: {p.regla}")
+            tex = paso_a_latex(p)
+            if tex:
+                lineas.extend(["", "$$", tex, "$$"])
+            if p.sustitucion:
+                lineas.append(f"- **Sustitución:** ${expresion_a_latex(p.sustitucion)}$")
+            if det and p.motivo:
+                lineas.append(f"- **Por qué:** {p.motivo}")
+            if det and p.motivo_no:
+                lineas.append(f"- **Por qué no otros métodos:** {p.motivo_no}")
+            if p.comprobacion:
+                lineas.append(f"- **Comprobación:** {p.comprobacion}")
+            lineas.append("")
+
+    lineas.extend(["## Hipótesis", ""] + _hipotesis_lineas(e))
+    if e.sello:
+        lineas.extend(["", f"**Sello:** {e.sello}"])
+    return "\n".join(lineas).strip()
+
+
 def valida_nivel(nivel) -> str:
     if nivel not in NIVELES:
         raise NivelDesconocido(f"nivel {nivel!r}; los niveles son {', '.join(NIVELES)}")
