@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from academic_core.application.comms_report import Figure, Line, Study, bad, check, db, guarded, need, num, row, si, signed, tile
+from academic_core.application.study_report import Figure, Line, Study, bad, check, db, guarded, need, num, row, si, signed, tile
 from academic_core.domain.signals.eye_pattern import eye, raised_cosine
 from academic_core.domain.signals.gray_ber import points, psk_ber, qam_ber
 

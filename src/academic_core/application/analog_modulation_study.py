@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from academic_core.application.comms_report import Figure, Line, Study, bad, check, db, guarded, need, num, row, si, signed, tile
+from academic_core.application.study_report import Figure, Line, Study, bad, check, db, guarded, need, num, row, si, signed, tile
 from academic_core.domain.signals.trs_analog import bessel_j
 
 FIELDS = ("kind", "ac", "fc", "fm", "depth", "load", "gamma")

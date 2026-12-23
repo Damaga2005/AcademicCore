@@ -236,7 +236,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | App de widgets: no hay portada; el área abre Circuitos. QML: `ui/qml/Labs.qml` + `ui/qml_labs.py` sobre `application/labs_catalog.py` (búsqueda, seguir donde lo dejaste, tus asignaturas, los 15 laboratorios y herramientas); `tests/test_qml_labs.py` | Parcial | Ver «UI-7: comparación con la maqueta» | NX-1 |
 | UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | `ui/math_lab.py`: pestañas Pasos, Gráfica, Gráfica 3D, Calculadoras, Ejercicios | Otra forma | Organizar por bloques de tema como la maqueta; «desde una gráfica» | MA- |
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
-| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `Convolution.qml` y `Overlap*.qml` + `ui/qml_convolution.py` sobre `application/convolution_study.py`; `Multiplex.qml` y `Channel*.qml` + `ui/qml_multiplex.py` sobre `application/multiplex_study.py` y `application/sampling_study.py`; `Dft*.qml` + `ui/qml_dft.py` sobre `application/dft_study.py`; `Listen*.qml` y `SoundPicture.qml` + `ui/qml_audio.py` sobre `application/audio_study.py`; `FilterDesign.qml`, `FilterSpec.qml`, `FilterCompare.qml` y `FilterResult.qml` + `ui/qml_filter_design.py` sobre `application/filter_study.py`; `Comms*.qml` y `PickTable.qml` + `ui/qml_comms.py` sobre `application/{digital_link,analog_modulation,line_code,noise_cascade}_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_convolution_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py`, `tests/test_qml_convolution.py`, `tests/test_multiplex_study.py`, `tests/test_qml_multiplex.py`, `tests/test_dft_study.py`, `tests/test_qml_dft.py`, `tests/test_audio_study.py`, `tests/test_qml_audio.py`, `tests/test_filter_spec.py`, `tests/test_qml_filter_design.py` | Parcial | «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT» y «Escuchar» hechas; de «Más del motor», «Diseñar un filtro». Ver «UI-10: comparación con la maqueta» | SS- |
+| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `Convolution.qml` y `Overlap*.qml` + `ui/qml_convolution.py` sobre `application/convolution_study.py`; `Multiplex.qml` y `Channel*.qml` + `ui/qml_multiplex.py` sobre `application/multiplex_study.py` y `application/sampling_study.py`; `Dft*.qml` + `ui/qml_dft.py` sobre `application/dft_study.py`; `Listen*.qml` y `SoundPicture.qml` + `ui/qml_audio.py` sobre `application/audio_study.py`; `FilterDesign.qml`, `FilterSpec.qml`, `FilterCompare.qml` y `FilterResult.qml` + `ui/qml_filter_design.py` sobre `application/filter_study.py`; `Comms.qml` y `Samples.qml`, las dos con `Study{Page,Form,Result}.qml` y `PickTable.qml` + `ui/qml_study.py`, `ui/qml_comms.py` y `ui/qml_samples.py`, sobre `application/{digital_link,analog_modulation,line_code,noise_cascade}_study.py` y `application/{quantization,rate_change,window,noise_spectrum,pulse_detection}_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_convolution_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py`, `tests/test_qml_convolution.py`, `tests/test_multiplex_study.py`, `tests/test_qml_multiplex.py`, `tests/test_dft_study.py`, `tests/test_qml_dft.py`, `tests/test_audio_study.py`, `tests/test_qml_audio.py`, `tests/test_filter_spec.py`, `tests/test_qml_filter_design.py` | Parcial | «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT» y «Escuchar» hechas; de «Más del motor», «Diseñar un filtro». Ver «UI-10: comparación con la maqueta» | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
 | UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control», «Medida e incertidumbre», «Alta frecuencia», «Energía y tecnología» y «Calculadoras» están en QML (`ui/qml/Calculators.qml`, `application/circuit_tools.py`, `application/circuit_tool_basics.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`, `ui/qml_converter.py`, `application/converter_bench.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`, `ui/qml_smith.py`, `application/smith_bench.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
@@ -943,7 +943,7 @@ Lo que falta:
 
 #### UI-10: comparación con la maqueta
 
-Están «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT» y «Escuchar». «Más del motor» en la maqueta es solo una lista de lo que no tiene pantalla; se va haciendo por temas. Están «Diseñar un filtro» y «Comunicaciones»; el resto sigue en la app de widgets.
+Están «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT» y «Escuchar». «Más del motor» en la maqueta es solo una lista de lo que no tiene pantalla; se va haciendo por temas. Están «Diseñar un filtro», «Comunicaciones» y «Procesar muestras»; el resto sigue en la app de widgets.
 
 ##### Sistemas discretos
 
@@ -1142,7 +1142,7 @@ La maqueta tampoco la dibuja: junta «TRS analógica», «TRS digital» y «Enla
 | AM, DBL, BLU, FM y PM de un tono | `application/analog_modulation_study.py` | Rayas contra la FFT de la señal real muestreada; Bessel contra SciPy hasta x = 200 |
 | Diez códigos de línea | `application/line_code_study.py`, `domain/signals/line_codes.py` | Espectro contra un periodograma; HDB3 se deshace en 300 secuencias |
 | Ruido por etapas y sensibilidad | `application/noise_cascade_study.py` | Suma etapa a etapa y fórmula escrita aparte |
-| La pantalla | `ui/qml_comms.py`, `ui/qml/Comms{,Form,Result}.qml`, `PickTable.qml` | `tests/test_qml_comms.py`: ejemplos, gráficas, estado estropeado y anchos de 640 a 1440 |
+| La pantalla | `ui/qml_comms.py` y `ui/qml_study.py`, `ui/qml/Comms.qml`, `Study*.qml`, `PickTable.qml` | `tests/test_qml_studies.py`: ejemplos, gráficas, estado estropeado y anchos de 640 a 1440 |
 
 Fallos del motor arreglados (cambian también en la app de widgets):
 
@@ -1160,7 +1160,32 @@ Lo que falta:
 - Desvanecimientos, desfase de portadora y errores de reloj.
 - Etapas con intermodulación (IP3) o a otra temperatura que 290 K.
 - El balance de enlace con distancia y antenas está en «Alta frecuencia»: no se pasan los datos de una a otra.
-- El filtro adaptado, la cuantificación y PCM.
+- El filtro adaptado visto como receptor digital (BER con el pulso equivocado).
+
+##### Procesar muestras
+
+La maqueta no la dibuja: junta «Ventanas», «Multitasa», «Cuantización», «PSD de Welch» y «Filtro adaptado» de «Más del motor».
+
+| Parte | Dónde | Pruebas (`tests/test_samples_studies.py`) |
+|---|---|---|
+| Cuantificar, uniforme o con las leyes µ y A | `application/quantization_study.py`, `domain/signals/pcm.py` | Códigos a mano, 6,02·B + 1,76 y la fórmula cerrada de la ley µ |
+| Cambiar fm por L/M, con el filtro que hace falta | `application/rate_change_study.py`, `domain/signals/rate_change.py` | Igual que filtrar entero y que `upfirdn` en seis cambios |
+| Ocho ventanas medidas y dos tonos | `application/window_study.py`, `domain/signals/window_measure.py` | SciPy, y la tabla de Harris (1978) en seis ventanas |
+| Densidad espectral de un tono con ruido | `application/noise_spectrum_study.py` | `scipy.signal.welch`, y la dispersión contra 400 repeticiones |
+| Distancia por el eco de un pulso | `application/pulse_detection_study.py`, `domain/signals/pulse_compression.py` | Códigos y correlación contra SciPy; aciertos sin ruido y al azar |
+| La pantalla | `ui/qml_samples.py` | `tests/test_qml_studies.py` |
+
+Fallo del motor arreglado (cambia también en la app de widgets): la potencia que daba `estimate_psd_welch` al integrar perdía un tercio de una continua con la ventana de Hann.
+
+No hay ningún problema oficial (regla 11) resuelto con esta pantalla todavía.
+
+Lo que falta:
+
+- Señales propias: un WAV o unas muestras pegadas. Ahora son tonos, ruido y pulsos hechos dentro.
+- La ley de tramos rectos de G.711, dither y conversores sigma-delta.
+- Cambios de fm en varias etapas y filtros de media banda.
+- Eco con Doppler, varios ecos o interpolación del pico.
+- Las estimaciones de la app de widgets (`multirate.py`, `quantize.py`) siguen por su lado: su filtro es corto (4·M + 1) y no mira la atenuación.
 
 ## Puntos apuntados al rediseñar las pantallas
 

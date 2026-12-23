@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Lo que comparten los estudios de «Comunicaciones»: qué se enseña, cómo se leen los campos y cómo se escriben los números."""
+"""Lo que comparten los estudios de «Comunicaciones» y «Procesar muestras»: qué se enseña, cómo se leen los campos y cómo se escriben los números."""
 
 from __future__ import annotations
 
@@ -97,6 +97,23 @@ def signed(text: str, what: str, lo: float = -400.0, hi: float = 400.0) -> float
     return v
 
 
+def whole(text: str, what: str, lo: int, hi: int) -> int:
+    v = need(text, what, lo, hi)
+    if v != int(v):
+        raise bad(f"{what} tiene que ser un número entero")
+    return int(v)
+
+
+def two(text: str, what: str) -> tuple[float, float]:
+    """Dos números con signo, de menor a mayor. Con uno solo, v, son −v y v."""
+    parts = [signed(p, what, -1e9, 1e9) for p in text.split(";") if p.strip()]
+    if len(parts) == 1 and parts[0]:
+        return -abs(parts[0]), abs(parts[0])
+    if len(parts) != 2 or parts[0] >= parts[1]:
+        raise bad(f"{what} se escribe con sus dos extremos, de menor a mayor: 0; 5")
+    return parts[0], parts[1]
+
+
 def guarded(fn: Callable[..., Study]) -> Callable[..., Study]:
     @wraps(fn)
     def run(*args, **kwargs) -> Study:
@@ -110,4 +127,4 @@ def guarded(fn: Callable[..., Study]) -> Callable[..., Study]:
     return run
 
 
-__all__ = ["Figure", "Line", "Study", "bad", "check", "db", "guarded", "need", "num", "row", "si", "signed", "tile"]
+__all__ = ["Figure", "Line", "Study", "bad", "check", "db", "guarded", "need", "num", "row", "si", "signed", "tile", "two", "whole"]

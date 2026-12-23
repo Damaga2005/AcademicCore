@@ -38,6 +38,10 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 | [`gray_ber.py`](gray_ber.py) | BER exacta de M-PSK y M-QAM con etiquetas Gray, y los símbolos con su etiqueta. |
 | [`eye_pattern.py`](eye_pattern.py) | Diagrama de ojo de una PAM con coseno alzado, medido sobre las trazas. |
 | [`line_codes.py`](line_codes.py) | Diez códigos de línea: niveles, espectro con bits al azar y rachas sin cambios. |
+| [`pcm.py`](pcm.py) | Cuantificar con escalón uniforme o con las leyes µ y A, con el ruido previsto. |
+| [`rate_change.py`](rate_change.py) | Cambiar fm por L/M: filtro de Kaiser con la atenuación pedida y cuentas en polifase. |
+| [`window_measure.py`](window_measure.py) | Ocho ventanas medidas (lóbulos, ruido, pérdida entre bins) y si separan dos tonos. |
+| [`pulse_compression.py`](pulse_compression.py) | Pulsos codificados, filtro adaptado y probabilidad de acertar el eco. |
 | [`sound_map.py`](sound_map.py) | Espectrograma de un sonido, cambio de $f_m$ con filtro ideal y teclas DTMF dentro de una grabación. |
 | [`sampling_rules.py`](sampling_rules.py) | Plegado de frecuencias, $f_m$ válidas para una banda (también paso banda) y caída del convertidor D/A. |
 | [`fir_design.py`](fir_design.py) | Síntesis FIR por ventanas y muestreo en frecuencia, estimador Bellanger/Herrmann, clasificador de fase lineal (Tipos I a IV). |

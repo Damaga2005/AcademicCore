@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from academic_core.application.comms_report import Figure, Line, Study, bad, check, guarded, need, num, row, si, tile
+from academic_core.application.study_report import Figure, Line, Study, bad, check, guarded, need, num, row, si, tile
 from academic_core.domain.signals import line_codes as L
 
 FIELDS = ("code", "bits", "rb", "a")

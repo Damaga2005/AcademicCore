@@ -42,6 +42,7 @@ from .qml_mocks import MocksBridge
 from .qml_palette import PaletteBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
+from .qml_samples import SamplesBridge
 from .qml_settings import SettingsBridge
 from .qml_lab import LabBridge
 from .qml_sim import SimBridge
@@ -421,6 +422,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("ear", AudioBridge(nav, widget))
     widget.rootContext().setContextProperty("spec", FilterDesignBridge(nav, widget))
     widget.rootContext().setContextProperty("comms", CommsBridge(nav, widget))
+    widget.rootContext().setContextProperty("samples", SamplesBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))

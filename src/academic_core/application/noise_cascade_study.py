@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from academic_core.application.comms_report import Figure, Line, Study, bad, check, db, guarded, need, num, row, si, signed, tile
+from academic_core.application.study_report import Figure, Line, Study, bad, check, db, guarded, need, num, row, si, signed, tile
 from academic_core.domain.signals.trs_noise_link import BOLTZMANN_K, T0_STANDARD, StageNoise, compute_friis_cascade
 
 FIELDS = ("stages", "ta", "band", "snr", "signal")

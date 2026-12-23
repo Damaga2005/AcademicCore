@@ -1,8 +1,15 @@
 # Changelog
 
+## 2026-12-23 — Procesar muestras en QML (UI-10, parcial), en la rama `ui/qml-base`
+
+- Cuantificar (uniforme, µ y A), cambiar fm por L/M, comparar ocho ventanas, densidad espectral con Welch y medir una distancia por el eco de un pulso. `application/{quantization,rate_change,window,noise_spectrum,pulse_detection}_study.py`, `domain/signals/{pcm,rate_change,window_measure,pulse_compression}.py`, `ui/qml_samples.py`. Ruta nueva `engineering/samples`.
+- `ui/qml_study.py` y `ui/qml/Study*.qml`: la pantalla de estudios, común a ésta y a «Comunicaciones».
+- Arreglado, y **cambia también en la app de widgets**: `estimate_psd_welch` perdía un tercio de la potencia de una continua al integrar.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Procesar muestras».
+
 ## 2026-12-23 — Comunicaciones en QML (UI-10, parcial), en la rama `ui/qml-base`
 
-- Modulaciones digitales comparadas (banda, BER, constelación, ojo), AM y FM de un tono, diez códigos de línea y ruido por etapas. `application/{digital_link,analog_modulation,line_code,noise_cascade}_study.py`, `domain/signals/{gray_ber,eye_pattern,line_codes}.py`, `ui/qml_comms.py`, `ui/qml/Comms*.qml`. Ruta nueva `engineering/comms`.
+- Modulaciones digitales comparadas (banda, BER, constelación, ojo), AM y FM de un tono, diez códigos de línea y ruido por etapas. `application/{digital_link,analog_modulation,line_code,noise_cascade}_study.py`, `domain/signals/{gray_ber,eye_pattern,line_codes}.py`, `ui/qml_comms.py`, `ui/qml/Comms.qml`. Ruta nueva `engineering/comms`.
 - Arreglado en el motor, y **cambia también en la app de widgets**: la BER de 8-PSK, 16-QAM y 64-QAM se quedaba corta con poca señal, la anchura del ojo no se medía, al espectro de RZ le faltaban las rayas del reloj y las Bessel fallaban desde x = 20.
 - Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Comunicaciones».
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""UI-10: la pantalla «Comunicaciones»."""
+"""UI-10: las pantallas hechas de estudios: «Comunicaciones» y «Procesar muestras»."""
 
 from __future__ import annotations
 
@@ -15,34 +15,40 @@ from test_qml_sim import _named, _wait  # noqa: E402
 from test_qml_subjects import _click, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
 
 from academic_core.ui import qml_nav, state_store  # noqa: E402
-from academic_core.ui.qml_comms import MODES, CommsBridge  # noqa: E402
+from academic_core.ui.qml_comms import CommsBridge  # noqa: E402
+from academic_core.ui.qml_samples import SamplesBridge  # noqa: E402
 
-EVERY = [(m[0], e[0]) for m in MODES for e in m[2].EXAMPLES]
+PANELS = {"comms": CommsBridge, "samples": SamplesBridge}
+EVERY = [(p, t.id, e[0]) for p, b in PANELS.items() for t in b.TOOLS for e in t.study.EXAMPLES]
 
 
-def _bridge():
-    b = CommsBridge(qml_nav.Nav(core=None))
+def _bridge(panel="comms"):
+    b = PANELS[panel](qml_nav.Nav(core=None))
     b.start()
     _wait(b)
     return b
 
 
+def _values(b):
+    return {f["key"]: f["value"] for f in b.view["fields"]}
+
+
 @pytest.fixture
 def opened(screen):  # noqa: F811
-    def open_(w=1440, h=900, **theme):
+    def open_(w=1440, h=900, panel="comms", **theme):
         widget, nav = screen("home", w, h, **theme)
-        nav.go("engineering/comms")
+        nav.go("engineering/" + panel)
         QTest.qWait(50)
-        comms = widget.rootContext().contextProperty("comms")
+        comms = widget.rootContext().contextProperty(panel)
         _wait(comms)
         QTest.qWait(80)
         return widget, nav, comms
     return open_
 
 
-@pytest.mark.parametrize("mode, name", EVERY)
-def test_every_example_and_every_plot(qapp, mode, name):
-    b = _bridge()
+@pytest.mark.parametrize("panel, mode, name", EVERY)
+def test_every_example_and_every_plot(qapp, panel, mode, name):
+    b = _bridge(panel)
     b.choose(mode)
     b.example(name)
     _wait(b)
@@ -60,7 +66,7 @@ def test_a_row_chooses(qapp):
     b = _bridge()
     b.pickRow(5)
     _wait(b)
-    assert b.view["picked"] == "qam64" and b.view["now"] == 5
+    assert _values(b)["mod"] == "qam64" and b.view["now"] == 5
     b.pickRow(99)
     b.pickRow(-1)
     b.choose("noise")
@@ -77,10 +83,10 @@ def test_the_depth_means_something_else_in_fm(qapp):
     fields = {f["key"]: f for f in b.view["fields"]}
     assert fields["depth"]["label"] == "Desviación Δf (Hz)" and fields["depth"]["value"] == "5000" and b.view["error"] == ""
     b.put("kind", "pm")
-    assert {f["key"]: f["value"] for f in b.view["fields"]}["depth"] == "1"
+    assert _values(b)["depth"] == "1"
     b.put("kind", "usb")
     _wait(b)
-    assert {f["key"]: f["value"] for f in b.view["fields"]}["depth"] == "0,5" and b.view["error"] == ""
+    assert _values(b)["depth"] == "0,5" and b.view["error"] == ""
 
 
 def test_wrong_things_change_nothing(qapp):
@@ -104,7 +110,7 @@ def test_what_was_written_is_kept(qapp):
     b.put("bits", "1100")
     _wait(b)
     again = _bridge()
-    assert again.view["mode"] == "codes" and again.view["fields"][0]["value"] == "1100"
+    assert again.view["mode"] == "codes" and _values(again)["bits"] == "1100"
     for broken in ("{", json.dumps({"mode": "codes"}), json.dumps({"mode": "x", "texts": {}})):
         state_store.shell_settings().setValue(CommsBridge.KEY, broken)
         assert _bridge().view["mode"] == "digital"
@@ -117,15 +123,26 @@ def test_the_screen(opened):
     QTest.qWait(60)
     _click(widget, _named(widget, "commsTable:4")[0])
     _wait(comms)
-    assert comms.view["picked"] == "qam16"
+    assert _values(comms)["mod"] == "qam16"
+
+
+def test_a_combo_in_the_form_chooses(opened):
+    widget, _nav, samples = opened(panel="samples")
+    law, source = _named(widget, "samplesPick:law")[0], _named(widget, "samplesPick:source")[0]
+    assert law.property("currentText") == "Uniforme, con nivel cero" and source.property("currentText") == "Tono"
+    samples.put("source", "gauss")
+    _wait(samples)
+    QTest.qWait(50)
+    assert _named(widget, "samplesPick:source")[0].property("currentText") == "Ruido gaussiano"
+    assert any(f["label"] == "Desviación típica (V)" for f in samples.view["fields"])
 
 
 @pytest.mark.parametrize("w", [640, 800, 1000, 1440])
-@pytest.mark.parametrize("mode", [m[0] for m in MODES])
-def test_it_fits(opened, w, mode):
-    widget, _nav, comms = opened(w, 900, mode="dark")
-    comms.choose(mode)
-    _wait(comms)
-    _named(widget, "commsChecks")[0].setProperty("open", True)
+@pytest.mark.parametrize("panel, mode", [(p, t.id) for p, b in PANELS.items() for t in b.TOOLS])
+def test_it_fits(opened, w, panel, mode):
+    widget, _nav, bridge = opened(w, 900, panel=panel, mode="dark")
+    bridge.choose(mode)
+    _wait(bridge)
+    _named(widget, panel + "Checks")[0].setProperty("open", True)
     QTest.qWait(80)
     assert _overflowing(_page(widget)) == []
