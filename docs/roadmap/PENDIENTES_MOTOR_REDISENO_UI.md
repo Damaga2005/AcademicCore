@@ -2272,6 +2272,12 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Placa DE2**, en «Probar» del logigrama (`application/logic_board.py`; `ui/qml_logic_board.py`, `LogicBoard.qml`). No está en la maqueta:
+
+- Los pines salen de *DE2 User Manual*, tablas 4.1 a 4.4, <https://www.cs.columbia.edu/%7Esedwards/classes/2012/4840/DE2_UserManual.pdf> (SHA-256 `733460b221f078f606d6216b2606d79379fa2a6f4b955a03ee2bacdd1f12b65f`). No se han contrastado con otra fuente ni en una placa, y el `.qsf` no se ha abierto en Quartus.
+
+Límites: el reloj de 50 MHz se puede asignar, pero no corre; sin LCD, teclado, memorias ni conectores; el teclado de la práctica 2 y los modelos de las prácticas 0 a 3 siguen solo en la ventana antigua.
+
 Hecho — **Consumo**, dentro de «Tiempos» (`application/logic_power.py`, `logic_gated_clock.py`, `logic_power_drill.py`; `ui/qml_logic_power.py`, `LogicPower.qml`). No está en la maqueta:
 
 - Contrastado contando cargas ciclo a ciclo, con `estimar_ahorro_clock_gating` y, el reloj parado, con muestras muy juntas.

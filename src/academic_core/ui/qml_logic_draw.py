@@ -20,7 +20,7 @@ from academic_core.application.digital_intercambio import blif_a_diseno, diseno_
 from academic_core.application.digital_marca_imagen import incrustar_png, incrustar_svg
 from academic_core.domain.digital import descripcion
 from academic_core.domain.digital.esquema import MSI
-from academic_core.errors import ValidationError
+from academic_core.errors import AcademicCoreError, ValidationError
 
 from . import digital_geometria as G
 from . import textos_digital as TX
@@ -63,6 +63,10 @@ def _work(text: str, known: tuple | None, moved: tuple | None) -> tuple:
             risks = D.risks(design, before, after) if len(design.elements) <= 60 else []
         except ValidationError:
             risks = []
+        except AcademicCoreError as exc:
+            if "STATE_LIMIT" not in str(exc):
+                raise
+            risks = [("Carreras", False, "no se han mirado, porque cambian demasiadas puertas a la vez. Prueba a cambiar un solo bit.")]
     return known, steps, risks
 
 

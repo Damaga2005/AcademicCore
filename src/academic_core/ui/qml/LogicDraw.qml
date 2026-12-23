@@ -214,6 +214,7 @@ Column {
             AcCheckBox { objectName: "drawNames"; text: "Nombres de las puertas"; checked: root.a.names; onToggled: logicdraw.showNames(checked) }
         }
     }
+    LogicBoard { visible: root.a.live && !root.a.empty; width: root.width }
     WarnNote { objectName: "drawFailed"; visible: root.v.error !== ""; width: root.width; text: root.v.error }
     GridLayout {
         width: root.width

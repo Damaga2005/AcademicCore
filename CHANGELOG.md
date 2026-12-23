@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: el logigrama en una placa DE2 (UI-11), en la rama `ui/qml-base`
+
+- En «Probar», el circuito dibujado se enchufa a una DE2: interruptores, pulsadores, luces y cifras de 7 segmentos.
+- Cada señal se reparte sola o se escribe a qué pin va, y se avisa si dos chocan.
+- Los pines, para Quartus (`.qsf`), copiados o en un fichero.
+- El motor tiene ya los 105 pines de interruptores, pulsadores, luces y cifras, del manual de la placa.
+- Corregido: al cambiar más de 12 puertas a la vez, el logigrama decía «El valor no es válido». Ahora dice que no se han mirado las carreras.
+- Pruebas: `tests/test_logic_board.py` y `tests/test_qml_logic_board.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: consumo y reloj parado (UI-11), en la rama `ui/qml-base`
 
 - «Tiempos» tiene «Consumo»: lógica, reloj y fugas de cada bloque, y lo que se ahorra parando su reloj o apagándolo.

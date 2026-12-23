@@ -41,6 +41,7 @@ from .qml_orbit import OrbitBridge
 from .qml_logic_asmd import LogicAsmdBridge
 from .qml_logic_concurrent import LogicGroupBridge
 from .qml_logic_cache import LogicCacheBridge
+from .qml_logic_board import LogicBoardBridge
 from .qml_logic_crossing import LogicCrossingBridge
 from .qml_logic_interrupts import LogicInterruptsBridge
 from .qml_logic_pipeline import LogicPipelineBridge
@@ -471,6 +472,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("logicplay", player := LogicPlaybackBridge(place, drawing, waves, widget))
     widget.rootContext().setContextProperty("logicfaults", faults := LogicFaultsBridge(nav, truth, drawing, widget))
     widget.rootContext().setContextProperty("logicprobe", LogicProbeBridge(nav, faults, player, widget))
+    widget.rootContext().setContextProperty("logicboard", LogicBoardBridge(drawing, widget))
     drawing.faults = faults
     widget.rootContext().setContextProperty("logicstates", states := LogicStatesBridge(nav, place, truth, drawing, widget))
     drawing.cycle = states
