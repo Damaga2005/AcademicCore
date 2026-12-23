@@ -2,6 +2,7 @@
 import pytest
 
 from academic_core.domain.circuits.exercises import enunciado as EN
+from academic_core.infrastructure import circuits_enunciado_archivos as AR
 from academic_core.domain.circuits.units import parse_quantity as q
 
 VALORES = {"kohm": "4.7", "V": "12", "mA": "250", "nF": "100", "Hz": "1000"}
@@ -109,16 +110,16 @@ def test_ocr_otros_formatos_y_fallo_total(monkeypatch):
         sufijos.append(cmd[1])
         return _R(0, "Con Vs = 12 V, calcula I1.")
 
-    monkeypatch.setattr(EN.shutil, "which", lambda _: "/fake/tesseract")
-    monkeypatch.setattr(EN.subprocess, "run", fake_ok)
-    EN.analiza_imagen(b"\xff\xd8\xff.jpeg-falso")
-    EN.analiza_imagen(b"BM bmp-falso")
-    EN.analiza_imagen(b"II*\x00 tiff-falso")
+    monkeypatch.setattr(AR.shutil, "which", lambda _: "/fake/tesseract")
+    monkeypatch.setattr(AR.subprocess, "run", fake_ok)
+    AR.analiza_imagen(b"\xff\xd8\xff.jpeg-falso")
+    AR.analiza_imagen(b"BM bmp-falso")
+    AR.analiza_imagen(b"II*\x00 tiff-falso")
     assert [s.rsplit(".", 1)[-1] for s in sufijos] == ["jpg", "bmp", "tiff"]
 
-    monkeypatch.setattr(EN.subprocess, "run", lambda *a, **k: _R(1, "", "sin datos"))
+    monkeypatch.setattr(AR.subprocess, "run", lambda *a, **k: _R(1, "", "sin datos"))
     with pytest.raises(EN.EnunciadoInvalido, match="tesseract falló"):
-        EN.analiza_imagen(b"\x89PNG fakepng")
+        AR.analiza_imagen(b"\x89PNG fakepng")
 
 
 @pytest.mark.parametrize("hostil", [

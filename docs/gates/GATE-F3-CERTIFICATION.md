@@ -374,3 +374,5 @@ destaparon el signo menos, la barra fina y el punto final; no descartan otros.
 
 No cubierto: matrices o barras que el PDF dibuja con trazos en lugar de fuentes;
 texto dentro de fotos sobre fondo no liso; Microsoft Word y Windows.
+
+Estado conjunto (hecho y pendiente): `docs/F2_F3_BIBLIOTECA_Y_CONVERSION.md`.

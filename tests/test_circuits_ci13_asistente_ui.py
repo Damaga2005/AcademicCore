@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from academic_core.application.circuits_exercises import CircuitExercisesService
 from academic_core.domain.circuits.exercises import enunciado as EN
+from academic_core.infrastructure import circuits_enunciado_archivos as AR
 from academic_core.infrastructure.circuit_exercises import CircuitExercisesRepository
 from academic_core.infrastructure.database import Database
 from academic_core.ui import circuits_ejercicios as UI
@@ -101,7 +102,7 @@ def test_ui_asistente_pdf(panel, monkeypatch, tmp_path):
 def test_ui_asistente_imagen_sin_ocr_declara(panel, monkeypatch, tmp_path):
     ruta = tmp_path / "foto.png"
     ruta.write_bytes(b"\x89PNG falso")
-    monkeypatch.setattr(EN.shutil, "which", lambda _: None)
+    monkeypatch.setattr(AR.shutil, "which", lambda _: None)
     monkeypatch.setattr(
         UI.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(ruta), "Imágenes")))
     panel.btn_asist_imagen.click()

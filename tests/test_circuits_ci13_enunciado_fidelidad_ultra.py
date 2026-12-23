@@ -5,6 +5,7 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.circuits.exercises import enunciado as EN
+from academic_core.infrastructure import circuits_enunciado_archivos as AR
 from academic_core.domain.circuits.units import parse_quantity as q
 
 
@@ -60,9 +61,9 @@ def test_hostil_sin_cuelgues_ni_invenciones():
         b = EN.analiza(hostil)
         assert isinstance(b, EN.Borrador)
     with pytest.raises(EN.EnunciadoInvalido):
-        EN.analiza_pdf(b"esto no es un pdf en absoluto, son bytes")
+        AR.analiza_pdf(b"esto no es un pdf en absoluto, son bytes")
     with pytest.raises(EN.EnunciadoInvalido):
-        EN.analiza_pdf(b"%PDF-1.4 basura rota")
+        AR.analiza_pdf(b"%PDF-1.4 basura rota")
 
 
 def test_notaciones_cientificas_y_signos():
@@ -72,15 +73,15 @@ def test_notaciones_cientificas_y_signos():
 
 
 def test_limpieza_pdf_ligaduras_y_guiones():
-    assert EN._limpia_pdf("transfe-\nrencia \ufb01n") == "transferencia fin"
-    assert EN._limpia_pdf("sin cambios\ncon\ttabs") == "sin cambios\ncon\ttabs"
+    assert EN.limpia_pdf("transfe-\nrencia \ufb01n") == "transferencia fin"
+    assert EN.limpia_pdf("sin cambios\ncon\ttabs") == "sin cambios\ncon\ttabs"
 
 
 def test_ocr_basura_no_inventa_datos(monkeypatch):
     class _R:
         returncode, stdout, stderr = 0, "### @@@ texto ilegible ###", ""
 
-    monkeypatch.setattr(EN.shutil, "which", lambda _: "/fake/tesseract")
-    monkeypatch.setattr(EN.subprocess, "run", lambda *a, **k: _R())
-    b = EN.analiza_imagen(b"\x89PNG fakepng")
+    monkeypatch.setattr(AR.shutil, "which", lambda _: "/fake/tesseract")
+    monkeypatch.setattr(AR.subprocess, "run", lambda *a, **k: _R())
+    b = AR.analiza_imagen(b"\x89PNG fakepng")
     assert b.datos == () and not b.listo
