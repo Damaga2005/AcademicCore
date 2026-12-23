@@ -63,7 +63,8 @@ def exportaciones(carpeta: pathlib.Path, exportar, formatos: tuple[str, ...]) ->
     return fallan
 
 
-def recorrer() -> list[dict]:
+def recorrer(parte: int = 0, partes: int = 1) -> list[dict]:
+    """Recorre las operaciones por el panel real; con «partes» > 1, solo una de cada tantas (para repartir)."""
     app = QApplication.instance() or QApplication(sys.argv)
     from academic_core.ui.physics_lab import PhysicsLabPanel
 
@@ -71,44 +72,44 @@ def recorrer() -> list[dict]:
     carpeta = pathlib.Path(tempfile.mkdtemp(prefix="trazabilidad_"))
     oficiales = {f["operacion"] for f in validacion_externa.ejecutar_validacion_externa()["detalle"] if f["tipo"] == "oficial"}
     filas = []
-    for bloque, ops in BLOQUES_FISICA:
-        for op in ops:
-            panel.abrir_operacion(op)
-            menu = panel.op_combo.currentText() == op
-            panel._resultado_actual = None
-            panel.ejecutar_calculo()
-            app.processEvents()
-            res = panel._resultado_actual
-            fila = {"bloque": bloque, "operacion": op, "area": areas.area_de_operacion(op),
-                    "oficial": op in oficiales, "menú": menu,
-                    "calcula": res is not None and res.operacion == op}
-            if fila["calcula"]:
-                texto = panel.texto_resumen.toPlainText()
-                fila["invisibles"] = [k for k in res.valores if k not in texto]
-                fila["magnitudes visibles"] = not fila["invisibles"]
-                # textos, banderas y valores vacíos no llevan unidad
-                sin = [k for k, v in res.valores.items()
-                       if not res.unidades.get(k) and v is not None and not isinstance(v, (bool, str))]
-                fila["con unidad"] = not sin
-                fila["sin_unidad"] = sin
-                fila["hipótesis"] = bool(res.hipotesis)
-                fila["paso a paso"] = len(res.desarrollo().steps) > 1
-                fila["fórmulas"] = bool(FORMULAS.get(op))
-                fila["gráfica"] = bool(res.grafica and res.grafica.series)
-                esquema = panel.panel_esquema
-                fila["dibujo"] = esquema.actual is not None
-                if fila["dibujo"]:
-                    fila["fallos dibujo"] = exportaciones(carpeta, esquema.exportar, ("svg", "pdf", "png"))
-                    fila["exporta dibujo"] = not fila["fallos dibujo"]
-                if fila["gráfica"]:
-                    def grafica(ruta, formato):
-                        if formato == "informe":
-                            return panel._exportar_informe_a(ruta)
-                        return panel._renderizar_grafica_a(ruta, formato)
+    todas = [(bloque, op) for bloque, ops in BLOQUES_FISICA for op in ops]
+    for bloque, op in todas[parte::partes]:
+        panel.abrir_operacion(op)
+        menu = panel.op_combo.currentText() == op
+        panel._resultado_actual = None
+        panel.ejecutar_calculo()
+        app.processEvents()
+        res = panel._resultado_actual
+        fila = {"bloque": bloque, "operacion": op, "area": areas.area_de_operacion(op),
+                "oficial": op in oficiales, "menú": menu,
+                "calcula": res is not None and res.operacion == op}
+        if fila["calcula"]:
+            texto = panel.texto_resumen.toPlainText()
+            fila["invisibles"] = [k for k in res.valores if k not in texto]
+            fila["magnitudes visibles"] = not fila["invisibles"]
+            # textos, banderas y valores vacíos no llevan unidad
+            sin = [k for k, v in res.valores.items()
+                   if not res.unidades.get(k) and v is not None and not isinstance(v, (bool, str))]
+            fila["con unidad"] = not sin
+            fila["sin_unidad"] = sin
+            fila["hipótesis"] = bool(res.hipotesis)
+            fila["paso a paso"] = len(res.desarrollo().steps) > 1
+            fila["fórmulas"] = bool(FORMULAS.get(op))
+            fila["gráfica"] = bool(res.grafica and res.grafica.series)
+            esquema = panel.panel_esquema
+            fila["dibujo"] = esquema.actual is not None
+            if fila["dibujo"]:
+                fila["fallos dibujo"] = exportaciones(carpeta, esquema.exportar, ("svg", "pdf", "png"))
+                fila["exporta dibujo"] = not fila["fallos dibujo"]
+            if fila["gráfica"]:
+                def grafica(ruta, formato):
+                    if formato == "informe":
+                        return panel._exportar_informe_a(ruta)
+                    return panel._renderizar_grafica_a(ruta, formato)
 
-                    fila["fallos gráfica"] = exportaciones(carpeta, grafica, ("svg", "pdf", "png", "csv", "informe"))
-                    fila["exporta gráfica"] = not fila["fallos gráfica"]
-            filas.append(fila)
+                fila["fallos gráfica"] = exportaciones(carpeta, grafica, ("svg", "pdf", "png", "csv", "informe"))
+                fila["exporta gráfica"] = not fila["fallos gráfica"]
+        filas.append(fila)
     return filas
 
 

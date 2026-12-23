@@ -109,6 +109,8 @@ def raiz(f: Callable[[float], float], a: float, b: float, pasos: int = 200) -> f
         raise ValueError("sin cambio de signo")
     for _ in range(pasos):
         m = 0.5 * (a + b)
+        if m == a or m == b:  # el intervalo ya no se puede partir en coma flotante
+            break
         fm = f(m)
         if fa * fm <= 0:
             b = m

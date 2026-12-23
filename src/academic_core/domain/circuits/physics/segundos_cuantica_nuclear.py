@@ -44,8 +44,9 @@ def caja(e, v):
 
     E = HBAR ** 2 / (2 * m) * sum(nivel(k) / a ** 2 for k, a in zip(n, L))
     w = sum((k / a) ** 2 for k, a in zip(n, L))
-    deg = sum(1 for a in range(1, 26) for b in range(1, 26) for c in range(1, 26)
-              if math.isclose((a / L[0]) ** 2 + (b / L[1]) ** 2 + (c / L[2]) ** 2, w, rel_tol=1e-12))
+    ejes = [(np.arange(1, 26) / a) ** 2 for a in L]
+    todas = ejes[0][:, None, None] + ejes[1][None, :, None] + ejes[2][None, None, :]
+    deg = int(np.sum(np.abs(todas - w) <= 1e-12 * w))
     return {"energia_J": E, "energia_eV": E / QE, "degeneracion_enumerada": float(deg)}
 
 
