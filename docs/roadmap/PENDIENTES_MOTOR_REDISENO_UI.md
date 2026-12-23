@@ -2272,6 +2272,12 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Entre dos relojes**, dentro de «Tiempos» (`application/logic_crossing.py`, `logic_crossing_drill.py`; `ui/qml_logic_crossing.py`, `LogicCrossing.qml`). No está en la maqueta:
+
+- Se siguen todas las maneras de que acabe cada duda, no una al azar. Contrastado con las ondas escritas aparte, con `simular_cruce_dominios` (un pulso) y, con respuesta, con que en 200 parejas de relojes al azar llegue todo lo que sale, una vez y en orden.
+
+Límites: 24 avisos; el primer biestable se decide antes del siguiente flanco (si no, es el MTBF de «Un solo reloj»); relojes sin deriva; el dato que acompaña al aviso y la cola entre dos relojes no se dibujan. No se ha encontrado un problema publicado con solución oficial.
+
 Hecho — **Interrupciones**, dentro de «Estados» (`application/logic_interrupts.py`, `logic_interrupts_drill.py`; `ui/qml_logic_interrupts.py`, `LogicInterrupts.qml`). No está en la maqueta:
 
 - El reparto de la CPU, contrastado con una máquina tic a tic y, sin anidar, con el motor. El peor caso se alcanza en la simulación en todos los casos probados en que ninguna pierde peticiones.

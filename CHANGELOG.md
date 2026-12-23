@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: avisos entre dos relojes (UI-11), en la rama `ui/qml-base`
+
+- «Tiempos» tiene «Entre dos relojes»: qué ve un reloj de lo que avisa el otro, con las ondas de cada biestable y los flancos en que no se sabe.
+- Tres maneras de pasar el aviso (pulso, cambio de nivel, petición y respuesta), comparadas: cuántos salen, cuántos llegan y cuánto tardan.
+- Varios bits a la vez: lo que se puede leer mal en binario y en código Gray.
+- Cuatro tipos de ejercicio.
+- Pruebas: `tests/test_logic_crossing.py` y `tests/test_qml_logic_crossing.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: interrupciones (UI-11), en la rama `ui/qml-base`
 
 - «Estados» tiene «Interrupciones»: quién tiene el procesador en cada momento, qué corta a qué, cuánto espera cada una y qué peticiones se pierden.
