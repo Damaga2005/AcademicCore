@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Calculadoras en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- Las 223 calculadoras del motor en una pantalla, con filtros, recientes y buscador; las 24 básicas (continua, alterna, transitorios y señales) no estaban en ninguna. `application/circuit_tool_basics.py`, `application/circuit_tool_adapters_basics.py`, `domain/circuits/circuits/integracion_lineal.py`, `ui/qml/Calculators.qml`. Sin migración.
+- Motor: **resultados que cambian**: rendimiento de `calc_thevenin_carga` (era siempre 1/2), `error_rel` de `calc_divisor_diseno` (ahora sobre V_out) y `calc_rlc_2orden` en paralelo (fallaba). Seis comprobaciones que no comparaban ahora comparan. `valor_final` vuelve a admitir un polo en el origen. **Cambia también en la app de widgets.**
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Calculadoras».
+
 ## 2026-12-23 — Energía y tecnología en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - Convertidor DC-DC (buck, boost, buck-boost, Ćuk y SEPIC) con ondas, esfuerzo de cada pieza, pérdidas, rendimiento, elección de L y C y su planta para «Control»; y las 30 calculadoras de potencia, magnéticos, calor, EMC y baterías. `domain/circuits/circuits/convertidor_regimen.py`, `application/converter_bench.py`, `application/circuit_tool_power.py`, `application/circuit_tool_adapters_power.py`, `ui/qml_converter.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`. Sin migración.
