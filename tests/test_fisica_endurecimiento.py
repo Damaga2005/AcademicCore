@@ -90,3 +90,12 @@ def test_endurecida(op):
             del resto[clave]
             res = _probar(op, resto)
             assert res is None or not _nan(res.valores), ("falta", clave)
+
+
+@pytest.mark.parametrize("escala", [1.0, 2.0, 1e-3, 1e3])
+def test_equilibrio_3d_da_newtons_sea_cual_sea_la_longitud_de_la_direccion(escala):
+    """Regresión: en 3D las direcciones no se normalizaban y la «magnitud en N» salía dividida."""
+    r = calcular({"operacion": "equilibrio_general_3d", "entrada": {
+        "fuerzas_conocidas_N": [[-500.0, 0.0, 0.0]],
+        "direcciones": [[escala, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]}})
+    assert r.valores["magnitud_1_N"] == pytest.approx(500.0, rel=1e-12)

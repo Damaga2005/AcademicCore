@@ -16,13 +16,25 @@ from academic_core.domain.circuits.physics import comprobaciones as _sellos
 from academic_core.domain.circuits.physics import segundo_camino as _segundo
 from academic_core.domain.circuits.physics import (  # noqa: F401  (registran sus segundos caminos)
     segundos_campos_em,
+    segundos_campos_geometrias,
+    segundos_cinematica_fuerzas,
     segundos_cuantica_materia,
+    segundos_cuantica_nuclear,
     segundos_electro,
+    segundos_electromagnetismo_basico,
     segundos_fluidos_medidas,
+    segundos_fotonica_relatividad,
+    segundos_generales_materiales,
+    segundos_moleculas,
     segundos_mecanica,
     segundos_ondas,
+    segundos_ondas_planas,
+    segundos_oscilaciones_medidas,
     segundos_optica_mecanica,
+    segundos_solido_energia,
     segundos_termo,
+    segundos_termo_balances,
+    segundos_trazado_rayos,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.physics import (

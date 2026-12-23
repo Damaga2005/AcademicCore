@@ -600,3 +600,30 @@ def test_trazado_skew_3d_reduccion_meridional_y_simetria():
         _calc("trazado_optico_skew_3d",
               {**base, "desplazamiento_objeto_x_m": 0.02, "desplazamiento_objeto_y_m": 0.0,
                "posicion_stop_m": -0.5, "angulo_marginal_stop_rad": 0.0})
+
+
+_DOS = {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0],
+        "espesores_siguientes_m": [0.01], "altura_marginal_inicial_m": 0.01,
+        "altura_principal_inicial_m": 0.005, "angulo_marginal_inicial_rad": 0.01,
+        "angulo_principal_inicial_rad": 0.002}
+
+
+@pytest.mark.parametrize("k, distancia, z", [(0, 0.02, -0.02), (1, 0.005, 0.005), (2, 0.004, 0.014)])
+def test_stop_desde_posicion_entre_superficies(k, distancia, z):
+    """Regresión: con el stop entre superficies se sumaba además el espesor siguiente."""
+    r = _calc("seidel_stop_desde_posicion",
+              {**_DOS, "superficies_antes_del_stop": k, "distancia_stop_m": distancia})
+    # trazado paraxial escrito aparte: recta por tramos y corte con el plano z del stop
+    alturas = []
+    for y, u in ((0.01, 0.01), (0.005, 0.002)):
+        u1 = (1.0 * u - y * 0.5 / 0.1) / 1.5
+        y2 = y + 0.01 * u1
+        u2 = (1.5 * u1 - y2 * (-0.5) / -0.1) / 1.0
+        if z < 0:
+            alturas.append(y + z * u)
+        elif z <= 0.01:
+            alturas.append(y + z * u1)
+        else:
+            alturas.append(y2 + (z - 0.01) * u2)
+    assert r.valores["epsilon_stop"] == pytest.approx(-alturas[1] / alturas[0], rel=1e-12)
+    assert r.valores["altura_principal_en_stop_m"] == pytest.approx(alturas[1], rel=1e-12)

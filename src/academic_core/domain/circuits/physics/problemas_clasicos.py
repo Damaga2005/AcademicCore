@@ -72,6 +72,11 @@ def equilibrio_general_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     direcciones = _lista_vectores(entrada, "direcciones", 3)
     if len(direcciones) != 3:
         raise error("BAD_INPUT", "equilibrio_general_3d requiere exactamente 3 direcciones incógnita")
+    normas = [math.hypot(*u) for u in direcciones]
+    if min(normas) == 0:
+        raise error("BAD_INPUT", "una dirección incógnita es el vector nulo")
+    # direcciones unitarias: así cada incógnita es el módulo (con signo) de la fuerza en N
+    direcciones = [[x / n for x in u] for u, n in zip(direcciones, normas)]
     suma = [sum(f[i] for f in conocidas) for i in range(3)]
     matriz = [[direcciones[j][i] for j in range(3)] for i in range(3)]
     mags = _resolver_3x3(matriz, [-suma[0], -suma[1], -suma[2]])
