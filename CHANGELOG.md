@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: el procesador (UI-11), en la rama `ui/qml-base`
+
+- «Estados» tiene una sexta parte, «Procesador»: se escribe un programa en ensamblador y se ve instrucción a instrucción, con registros, banderas, pila, memoria y la palabra en binario.
+- Motor: cinco instrucciones más (`JNZ`, `JC`, `LDX`, `STX` y `MOV`), en códigos que estaban libres. Los programas ya escritos dan las mismas palabras.
+- Cuatro tipos de ejercicio. En «Escribir un programa» se ejecuta el tuyo con más de treinta juegos de datos y, si falla, se enseña uno.
+- Pruebas: `tests/test_logic_cpu.py` (600 programas al azar contra un tercer intérprete que lee los bits) y `tests/test_qml_logic_cpu.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI. El procesador es propio, así que no hay ejercicios oficiales.
+
 ## 2026-12-23 — Lógica digital: varias máquinas a la vez (UI-11), en la rama `ui/qml-base`
 
 - «Estados» tiene una quinta parte, «Varias a la vez»: hasta cuatro máquinas con el mismo reloj que se miran entre ellas, ciclo a ciclo y con cronograma.

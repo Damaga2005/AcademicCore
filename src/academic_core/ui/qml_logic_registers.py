@@ -14,7 +14,7 @@ from academic_core.errors import AcademicCoreError
 
 from .qml_devices import _Saved
 
-PARTS = ("states", "registers", "memory", "asmd", "group")
+PARTS = ("states", "registers", "memory", "asmd", "group", "cpu")
 SECTIONS = (("waves", "Cronograma"), ("equations", "Ecuaciones"), ("loops", "Cuándo se repite"))
 _OPS = dict(L.OPS)
 _CELLS = ("right", "left", "word")

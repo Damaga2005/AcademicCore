@@ -2272,6 +2272,13 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Procesador**, sexta parte de «Estados» (`application/logic_cpu.py`, `logic_cpu_drill.py`; `ui/qml_logic_cpu.py`, `LogicCpu.qml`; el motor, `cpu_educativa.py`, con `JNZ`, `JC`, `LDX`, `STX` y `MOV`). No está en la maqueta:
+
+- Programa con etiquetas y datos, paso a paso, memoria de programa en binario y tabla de instrucciones. Si los dos intérpretes del motor no coinciden, no se enseña el resultado.
+- Los programas que se escriben como ejercicio se corrigen con datos fijos y al azar: acertar no demuestra que valgan para cualquiera, y se dice cuántos casos son.
+
+Límites: 256 instrucciones y 2000 pasos; cada instrucción es un paso, sin fases ni segmentación; sin interrupciones ni entrada y salida. No se dibuja el camino de datos.
+
 Hecho — **Varias a la vez**, quinta parte de «Estados» (`application/logic_concurrent.py`, `logic_concurrent_drill.py`; `ui/qml_logic_concurrent.py`, `LogicGroup.qml`). No está en la maqueta:
 
 - Máquinas que se comunican en el mismo ciclo, sin biestable en medio. No usa `simular_concurrentes`, que solo admite dos máquinas con una señal cada una y un ciclo de retraso.

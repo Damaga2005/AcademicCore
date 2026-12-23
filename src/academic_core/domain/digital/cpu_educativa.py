@@ -6,6 +6,9 @@ Formato de instrucción (16 bits):
 ``[15:12] opcode (4 bits) | [11:10] rd (2 bits) | [9:8] rs (2 bits) | [7:0] imm/addr (8 bits)``
 Registros: ``R0..R3`` (16 bits), ``PC`` (8 bits), ``SP`` (8 bits, pila en 0xFF hacia abajo),
 banderas ``Z`` (cero) y ``C`` (acarreo).
+
+En los huecos de ``NOP`` y ``HALT`` van cinco más: ``JNZ`` y ``JC`` (opcode 0 con rd = 1 y 2, y la dirección en imm8) y ``LDX Rd, Rs``
+(Rd = MEM[Rs]), ``STX Rd, Rs`` (MEM[Rs] = Rd) y ``MOV Rd, Rs`` (opcode F con imm8 = 2, 3 y 4). ``MOV`` y ``STX`` no tocan las banderas.
 """
 
 from __future__ import annotations
@@ -34,6 +37,8 @@ OPCODES: dict[str, int] = {
     "HALT": 0xF,  # si imm8==1 -> RET (pop PC), si imm8==0 -> HALT
 }
 _POR_OPCODE = {v: k for k, v in OPCODES.items()}
+_SALTOS = {"JNZ": 1, "JC": 2}      # opcode 0, en rd
+_CON_RS = {"LDX": 2, "STX": 3, "MOV": 4}   # opcode F, en imm8
 
 
 def _reg_num(tok: str) -> int:
@@ -76,6 +81,12 @@ def ensamblar(codigo: str) -> tuple[int, ...]:
         if mnem == "RET":
             palabras.append((OPCODES["HALT"] << 12) | 1)
             continue
+        if mnem in _SALTOS:
+            palabras.append(_SALTOS[mnem] << 10 | _imm8(partes[1], etiquetas))
+            continue
+        if mnem in _CON_RS:
+            palabras.append(OPCODES["HALT"] << 12 | _reg_num(partes[1]) << 10 | _reg_num(partes[2]) << 8 | _CON_RS[mnem])
+            continue
         if mnem not in OPCODES:
             raise ValidationError(f"INVALID_CPU: instrucción desconocida: {mnem!r}")
         op = OPCODES[mnem]
@@ -105,7 +116,13 @@ def desensamblar(palabras: Sequence[int]) -> tuple[str, ...]:
         rs = (w >> 8) & 0x3
         imm = w & 0xFF
         mnem = _POR_OPCODE[op]
-        if mnem == "HALT" and imm == 1:
+        salto = next((k for k, v in _SALTOS.items() if mnem == "NOP" and v == rd), "")
+        con_rs = next((k for k, v in _CON_RS.items() if mnem == "HALT" and v == imm), "")
+        if salto:
+            out.append(f"{salto} {imm}")
+        elif con_rs:
+            out.append(f"{con_rs} R{rd}, R{rs}")
+        elif mnem == "HALT" and imm == 1:
             out.append("RET")
         elif mnem in ("NOP", "HALT"):
             out.append(mnem)
@@ -170,8 +187,9 @@ def ejecutar_cpu(
         rs = (ir >> 8) & 0x3
         imm = ir & 0xFF
 
-        if op == 0x0:  # NOP
-            pass
+        if op == 0x0:  # NOP, JNZ, JC
+            if rd == 1 and not fz or rd == 2 and fc:
+                pc_next = imm
         elif op == 0x1:  # LDI
             regs[rd] = imm
             fz = 1 if regs[rd] == 0 else 0
@@ -228,6 +246,13 @@ def ejecutar_cpu(
             if imm == 1:  # RET
                 sp = (sp + 1) & 0xFF
                 pc_next = mem[sp] & 0xFF
+            elif imm == 2:  # LDX
+                regs[rd] = mem[regs[rs] & 0xFF]
+                fz = 1 if regs[rd] == 0 else 0
+            elif imm == 3:  # STX
+                mem[regs[rs] & 0xFF] = regs[rd]
+            elif imm == 4:  # MOV
+                regs[rd] = regs[rs]
             else:  # HALT
                 halt = True
                 traza.append(EstadoCicloCPU(ciclo, pc, ir, tuple(regs), sp, fz, fc, True))
@@ -252,7 +277,7 @@ def interpretar_isa_referencia(
     mem = {k & 0xFF: v & 0xFFFF for k, v in (memoria_inicial or {}).items()}
     pc = 0
     sp = 0xFF
-    z = 0
+    z = c = 0
     for _ in range(max_ciclos):
         if pc >= len(instrucciones):
             break
@@ -265,34 +290,38 @@ def interpretar_isa_referencia(
             continue
         elif mn == "LDI":
             r[toks[1]] = int(toks[2])
-            z = int(r[toks[1]] == 0)
+            z, c = int(r[toks[1]] == 0), 0
         elif mn == "LD":
             r[toks[1]] = mem.get(int(toks[2]), 0)
             z = int(r[toks[1]] == 0)
         elif mn == "ST":
             mem[int(toks[2])] = r[toks[1]]
         elif mn == "ADD":
+            c = (r[toks[1]] + r[toks[2]]) >> 16
             r[toks[1]] = (r[toks[1]] + r[toks[2]]) & 0xFFFF
             z = int(r[toks[1]] == 0)
         elif mn == "SUB":
+            c = int(r[toks[1]] < r[toks[2]])
             r[toks[1]] = (r[toks[1]] - r[toks[2]]) & 0xFFFF
             z = int(r[toks[1]] == 0)
         elif mn == "AND":
             r[toks[1]] &= r[toks[2]]
-            z = int(r[toks[1]] == 0)
+            z, c = int(r[toks[1]] == 0), 0
         elif mn == "OR":
             r[toks[1]] |= r[toks[2]]
-            z = int(r[toks[1]] == 0)
+            z, c = int(r[toks[1]] == 0), 0
         elif mn == "XOR":
             r[toks[1]] ^= r[toks[2]]
-            z = int(r[toks[1]] == 0)
+            z, c = int(r[toks[1]] == 0), 0
         elif mn == "NOT":
             r[toks[1]] = (~r[toks[1]]) & 0xFFFF
-            z = int(r[toks[1]] == 0)
+            z, c = int(r[toks[1]] == 0), 0
         elif mn == "SHL":
+            c = int(r[toks[1]] >= 0x8000)
             r[toks[1]] = (r[toks[1]] << 1) & 0xFFFF
             z = int(r[toks[1]] == 0)
         elif mn == "SHR":
+            c = r[toks[1]] % 2
             r[toks[1]] >>= 1
             z = int(r[toks[1]] == 0)
         elif mn == "JMP":
@@ -300,6 +329,17 @@ def interpretar_isa_referencia(
         elif mn == "JZ":
             if z:
                 pc = int(toks[1])
+        elif mn == "JNZ":
+            pc = pc if z else int(toks[1])
+        elif mn == "JC":
+            pc = int(toks[1]) if c else pc
+        elif mn == "LDX":
+            r[toks[1]] = mem.get(r[toks[2]] % 256, 0)
+            z = int(r[toks[1]] == 0)
+        elif mn == "STX":
+            mem[r[toks[2]] % 256] = r[toks[1]]
+        elif mn == "MOV":
+            r[toks[1]] = r[toks[2]]
         elif mn == "CALL":
             mem[sp] = pc
             sp = (sp - 1) & 0xFF
