@@ -45,6 +45,51 @@ def _private_use(textpage, raw) -> list[tuple[int, str]]:
     return found
 
 
+def _loose_box(textpage, raw, index: int) -> tuple[float, float, float, float] | None:
+    rect = raw.FS_RECTF()
+    if not raw.FPDFText_GetLooseCharBox(textpage.raw, index, ctypes.byref(rect)):
+        return None
+    return rect.left, rect.bottom, rect.right, rect.top
+
+
+def _same_line(before: tuple, after: tuple) -> str | None:
+    """How to join two boxes split by a line break, or ``None`` to keep the break.
+
+    Only text that continues to the right at the same height is joined (exponents,
+    subscripts, formula pieces); fractions, new lines and new columns are not.
+    """
+    height = max(before[3] - before[1], after[3] - after[1], 1.0)
+    overlap = min(before[3], after[3]) - max(before[1], after[1])
+    gap = after[0] - before[2]
+    if overlap < 0.35 * min(before[3] - before[1], after[3] - after[1]) or not -0.3 * height <= gap <= 2.5 * height:
+        return None
+    return " " if gap > 0.12 * height else ""
+
+
+def _join_fragments(textpage, raw, text: str) -> str:
+    """``text`` without the line breaks that fall inside one visual line."""
+    # character indexes of the page only line up with the string without surrogates
+    if len(text) != textpage.count_chars():
+        return text
+    lines = text.split("\r\n")
+    out, position, previous = [lines[0]], len(lines[0]), lines[0]
+    for line in lines[1:]:
+        start = position + 2
+        joint = None
+        head, tail = out[-1].rstrip(), line.lstrip()
+        if head and tail:
+            left = _loose_box(textpage, raw, position - (len(previous) - len(previous.rstrip())) - 1)
+            right = _loose_box(textpage, raw, start + (len(line) - len(tail)))
+            if left and right:
+                joint = _same_line(left, right)
+        if joint is None:
+            out.append(line)
+        else:
+            out[-1] = head + joint + tail
+        position, previous = start + len(line), line
+    return "\r\n".join(out)
+
+
 def _read(data: bytes, limit: int | None = None) -> tuple[list[str], list[list[bool]], list, int]:
     """Raw text of each page and, for its private-use characters, the accent flags."""
     pdfium = _module()
@@ -59,7 +104,8 @@ def _read(data: bytes, limit: int | None = None) -> tuple[list[str], list[list[b
                 page = document[number]
                 textpage = page.get_textpage()
                 try:
-                    text = textpage.get_text_range().replace("\r\n", "\n").replace("\r", "\n")
+                    text = _join_fragments(textpage, raw, textpage.get_text_range())
+                    text = text.replace("\r\n", "\n").replace("\r", "\n")
                     glyphs.append(_private_use(textpage, raw) if _PRIVATE.search(text) else [])
                     texts.append(text)
                 finally:

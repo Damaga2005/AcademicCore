@@ -461,3 +461,25 @@ def test_pdfium_is_really_what_reads_the_pdf():
 
 def test_tall_bracket_leftovers_do_not_split_the_text():
     assert repair("A =\n\x0c\n\x0c\n1 0\x0c\n\x0c") == "A =\n1 0\n"
+
+
+def test_fragments_of_one_visual_line_are_joined():
+    pytest.importorskip("pypdfium2")
+    import io
+
+    from reportlab.pdfgen import canvas
+
+    from academic_core.pdf import pdfium
+
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer)
+    page.drawString(72, 700, "x")
+    page.setFont("Helvetica", 8)
+    page.drawString(79, 705, "2")  # exponent
+    page.setFont("Helvetica", 12)
+    page.drawString(72, 660, "segunda línea")
+    page.drawString(400, 660, "")
+    page.drawString(72, 640, "tercera")
+    page.save()
+    assert pdfium.page_texts(buffer.getvalue())[0].split("\n") == ["x2", "segunda línea", "tercera"]
+    assert repair("Aquests s on´ els punts") == "Aquests són els punts"

@@ -25,6 +25,8 @@ _JUNK = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\ue000-\uf8ff\ufffe\ufffd\xad]|/H\d{
 _FORMFEED_LINES = re.compile(r"^[ \t]*\x0c[\x0c \t]*(?:\n|\Z)", re.MULTILINE)
 # leftovers of an accent already applied or drawn apart from its letter
 _IS = re.compile(r"(?<!\w)([Ee])s ?´(?!\w)")
+# Catalan "són", whose accent the text layer places after the word
+_SON = re.compile(r"(?<!\w)([Ss]) ?on ?´")
 _STRAY = re.compile(r"(?<=[áéíóúàèìòùïü])[´¨]|(?<!\S)[´¨](?!\S)", re.IGNORECASE)
 # Catalan geminated l split over two lines, raised exponents and orphan punctuation
 _GEMINATED = re.compile(r"(?<=[^\W\d_]l)\.\s*\n\s*(?=l[aeiouàèéíòóú])|(?<=[^\W\d_]l)\.(?=l[aeiouàèéíòóú])")
@@ -41,6 +43,7 @@ def _compose(match: re.Match) -> str:
 
 def _clean(text: str) -> str:
     text = _IS.sub(lambda m: ("É" if m.group(1) == "E" else "é") + "s", text)
+    text = _SON.sub(lambda m: m.group(1) + "ón", text)
     text = _ACCENTED.sub(_compose, _STRAY.sub("", text))
     text = _TRAILING.sub(lambda m: unicodedata.normalize("NFC", m.group(1) + _COMBINING[m.group(2)]), text)
     return _STRAY.sub("", text)
