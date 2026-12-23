@@ -17,7 +17,7 @@ from academic_core.errors import AcademicCoreError, ValidationError
 
 from .qml_devices import _Saved
 
-_PLACES = ("study", "hand")
+_PLACES = ("study", "hand", "faults")
 
 
 class LogicTableBridge(_Saved):

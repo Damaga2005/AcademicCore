@@ -2272,6 +2272,13 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Averías**, tercera parte de «Tabla de verdad → circuito» (`application/logic_faults.py`; `ui/qml_logic_faults.py`, `LogicFaults.qml`). No está en la maqueta:
+
+- Averías de un cable o de una entrada de puerta, con todas las filas: dónde se notan, cuáles no se distinguen, cuáles no se notan y el juego de pruebas más corto.
+- Buscar una avería con lo medido, con la medida que más separa. El motor (`testability.atpg`) solo mira cables enteros; se usa en las pruebas para contrastar.
+
+Límites: una avería cada vez, 10 entradas, 60 puertas y sin biestables; sin cortocircuitos entre dos cables. Quedan en el motor sin pantalla la cadena de scan y el BIST (`test_consumo_pipe.py`).
+
 Hecho — **Procesador**, sexta parte de «Estados» (`application/logic_cpu.py`, `logic_cpu_drill.py`; `ui/qml_logic_cpu.py`, `LogicCpu.qml`; el motor, `cpu_educativa.py`, con `JNZ`, `JC`, `LDX`, `STX` y `MOV`). No está en la maqueta:
 
 - Programa con etiquetas y datos, paso a paso, memoria de programa en binario y tabla de instrucciones. Si los dos intérpretes del motor no coinciden, no se enseña el resultado.

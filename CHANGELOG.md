@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: averías (UI-11), en la rama `ui/qml-base`
+
+- «Tabla de verdad → circuito» tiene una tercera parte, «Averías»: un cable, o una sola entrada de puerta, que se queda a 0 o a 1.
+- Dice con qué entradas se nota cada una, cuáles dan siempre lo mismo, cuáles no se notan nunca y las menos pruebas que las descubren todas.
+- Se puede buscar una avería escribiendo lo que se mide, o pedirle que esconda una. Aconseja qué entradas probar después.
+- El circuito se escribe o se trae del logigrama. Tres tipos de ejercicio.
+- Pruebas: `tests/test_logic_faults.py` (fila a fila con otra simulación, contra el buscador del motor, y seis ejemplos publicados que coinciden) y `tests/test_qml_logic_faults.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: el procesador (UI-11), en la rama `ui/qml-base`
 
 - «Estados» tiene una sexta parte, «Procesador»: se escribe un programa en ensamblador y se ve instrucción a instrucción, con registros, banderas, pila, memoria y la palabra en binario.

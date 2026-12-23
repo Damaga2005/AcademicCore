@@ -273,6 +273,7 @@ Column {
             AcButton { objectName: "drawToAsync"; visible: root.v.problem.startsWith("Tiene un lazo"); small: true; text: "Ver en qué estados se queda"; onClicked: logicdraw.toAsync() }
             SimKpis { objectName: "drawFacts"; width: facts.inside; most: 2; rows: root.v.facts }
             AcButton { objectName: "drawPath"; visible: root.v.path.length > 0; small: true; text: "Marcar el camino más largo"; onClicked: logicdraw.light(root.v.path) }
+            AcButton { objectName: "drawToFaults"; visible: root.v.path.length > 0; small: true; text: "Buscar averías"; onClicked: logicdraw.toFaults() }
             Repeater {
                 model: root.v.findings
                 Column {

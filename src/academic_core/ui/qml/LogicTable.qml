@@ -12,9 +12,10 @@ Column {
     Column {
         width: root.width
         spacing: 4
-        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Da la tabla o una expresión y sale qué función es, su mapa de Karnaugh, las formas mínimas y el circuito. O hazla tú a mano y se corrige." }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Da la tabla o una expresión y sale qué función es, su mapa de Karnaugh, las formas mínimas y el circuito. O hazla tú a mano y se corrige. En «Averías» se ve qué pasa si un cable del circuito se queda fijo." }
     }
-    PickStrip { width: root.width; bar.objectName: "logicPlace"; rows: [{ id: "study", text: "Analizar" }, { id: "hand", text: "Hacerla a mano" }]; now: root.t.place; onChosen: id => logictable.go(id) }
+    PickStrip { width: root.width; bar.objectName: "logicPlace"; rows: [{ id: "study", text: "Analizar" }, { id: "hand", text: "Hacerla a mano" }, { id: "faults", text: "Averías" }]; now: root.t.place; onChosen: id => logictable.go(id) }
     Loader { active: root.t.place === "study"; visible: active; width: root.width; sourceComponent: LogicStudy { width: root.width } }
     Loader { active: root.t.place === "hand"; visible: active; width: root.width; sourceComponent: LogicHand { width: root.width } }
+    Loader { active: root.t.place === "faults"; visible: active; width: root.width; sourceComponent: LogicFaults { width: root.width } }
 }

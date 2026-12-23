@@ -84,3 +84,23 @@ entradas del cronograma, transcritos por nosotros.
 
 En alcance, 1: 1 coincide. No dice nada de otros algoritmos; los ejemplos de la pantalla se comprueban contra la aritmética de Python
 (multiplicar y dividir, todos los valores de 4 bits; contar unos, los 256; máximo común divisor, 80 parejas al azar).
+
+## Averías: ejemplos publicados (2026-12-23)
+
+J.-H. R. Jiang, *Introduction to EDA: Testing*, National Taiwan University, primavera de 2014,
+<https://cc.ee.ntu.edu.tw/~jhjiang/instruction/courses/spring14-eda/lec07.pdf> (SHA-256
+`53e8fb698e075a11c681d57320c3b4754b0064e96e9700908ccac17ce087b2cf`). Son ejemplos resueltos de clase, no un examen. Prueba:
+`tests/test_logic_faults.py`, por `application.logic_faults`. Comparación exacta; las figuras, transcritas por nosotros.
+
+| Lámina | Se pide | Oficial | Resultado |
+|---|---|---|---|
+| 28 | si 100 descubre x2 a 1 en la primera puerta | sí, z1 pasa de 0 a 1 | coincide |
+| 30 | si 1011 descubre G2 a 1 | sí, z pasa de 0 a 1 | coincide |
+| 32 | si se puede descubrir G1 a 0 | no | coincide |
+| 41 | qué entradas descubren la rama A a 1 y el tronco C a 1 | C=0, D=1; y 010 o 001 | coincide |
+| 42 | tabla de averías de una puerta AND y cuáles son iguales | tabla | coincide |
+| 65 a 68 | de B/1, F/0 y J/0, cuáles se ven con 101 y con 001 | F/0 y J/0; las tres | coincide |
+
+En alcance, 6: 6 coinciden. Excluida la lámina 47 (30 averías, 12 primas): las conexiones de la figura no se leen con seguridad y las
+«averías primas» no están en la pantalla. En la lámina 67 la lista final no lleva H/0, aunque la fórmula que la precede sí lo incluye; el
+motor dice que se descubre. Se toma por errata y no se cuenta, porque el enunciado solo pide las otras tres.
