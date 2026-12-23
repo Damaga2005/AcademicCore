@@ -414,6 +414,8 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
 
     # Incidencia normal desde medio 1 (por defecto aire n1 = 1)
     n1 = num(entrada, "n1")
+    if n1 <= 0:
+        raise error("BAD_INPUT", "el índice del medio de partida, «n1», debe ser positivo")
     # con las impedancias, que valen también si el medio es magnético (con mu_r = 1 es (n1 - n)/(n1 + n))
     eta1 = ETA_0 / n1
     rho = (eta_tilde - eta1) / (eta_tilde + eta1)

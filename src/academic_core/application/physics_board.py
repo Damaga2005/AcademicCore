@@ -93,6 +93,14 @@ def num(v: float) -> str:
     return "0" if v == 0 else number(float(v), 3)
 
 
+def metres(m: float) -> str:
+    """Una longitud en la unidad que se lee mejor."""
+    for size, unit in ((1e3, "km"), (1.0, "m"), (1e-2, "cm"), (1e-3, "mm"), (1e-6, "µm")):
+        if abs(m) >= size:
+            return f"{num(m / size)} {unit}"
+    return f"{num(m / 1e-9)} nm"
+
+
 def sub(i: int) -> str:
     return str(i).translate(str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉"))
 
@@ -139,4 +147,4 @@ def span(b: Board, a: Point, c: Point, text: str) -> None:
     b.items.append(Item("arrow", (a, c), "soft", text, middle=True))
 
 
-__all__ = ["DRAW", "ROLES", "Board", "Item", "Point", "Sketch", "draws", "into", "num", "out_of", "polar", "ring", "span", "sub"]
+__all__ = ["DRAW", "ROLES", "Board", "Item", "Point", "Sketch", "draws", "into", "metres", "num", "out_of", "polar", "ring", "span", "sub"]

@@ -7,6 +7,7 @@ Punto de entrada unificado:
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable
 
 from academic_core.domain.circuits.mathlab.trace import Trace
@@ -497,6 +498,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
 }
 
 
+#: lo que dice ``math`` cuando el argumento no vale (el texto cambia con la versión de Python)
+_DOMINIO = re.compile(r"math domain error|expected a (?:non|pos|finite|number)")
+
+
 def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     """Ejecuta una operación del laboratorio de física bajo el contrato unificado."""
     if isinstance(peticion, dict):
@@ -524,6 +529,11 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
         raise error("BAD_INPUT", "con esos datos la fórmula divide por cero") from exc
     except OverflowError as exc:
         raise error("BAD_INPUT", "con esos datos el resultado no cabe en un número") from exc
+    except ValueError as exc:                               # raíz o logaritmo de un número negativo; lo demás no se tapa
+        if type(exc) is not ValueError or not _DOMINIO.search(str(exc)):
+            raise
+        negativos = [k for k, v in peticion_obj.entrada.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and v < 0]
+        raise error("BAD_INPUT", "con esos datos sale la raíz o el logaritmo de un número negativo" + ("; es negativo " + ", ".join(f"«{k}»" for k in negativos) if negativos else "")) from exc
 
     hipotesis = tuple(res.get("hipotesis", ()))
     avisos = tuple(res.get("avisos", ()))

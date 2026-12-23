@@ -295,6 +295,9 @@ def phy_de_operacion(operacion: str) -> str:
 # Símbolos públicos no-operación, superficies UI y gates (oleada 1, §9.37 paso 1).
 
 SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
+    "bessel.bessel_j": ("src/academic_core/domain/circuits/physics/bessel.py", "PHY-WAV-002"),
+    "bessel.cero_bessel": ("src/academic_core/domain/circuits/physics/bessel.py", "PHY-WAV-002"),
+    "bessel.signo_por_serie": ("src/academic_core/domain/circuits/physics/bessel.py", "PHY-WAV-002"),
     "calculadoras.OPERACIONES": ("src/academic_core/domain/circuits/physics/calculadoras.py", "PHY-CORE-003"),
     "calculadoras.calcular": ("src/academic_core/domain/circuits/physics/calculadoras.py", "PHY-CORE-003"),
     "constantes.CATALOGO": ("src/academic_core/domain/circuits/physics/constantes.py", "PHY-CORE-002"),

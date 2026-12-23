@@ -397,3 +397,122 @@ def test_the_small_sphere_has_its_charge_more_crowded():
         signs = [i.points[0] for i in s.items if i.kind == "line" and i.role == ("plus" if total > 0 else "minus") and i.points[0][1] == i.points[1][1]]
         near = [sum(math.dist(p, c.points[0]) < c.r + 0.6 for p in signs) for c in (big, small)]
         assert near[1] / near[0] == pytest.approx(big.r / small.r, rel=0.1)                    # σ ∝ 1/R a igual potencial
+
+
+# -- ondas, bandas y ecos ----------------------------------------------------------------------------------------------------
+
+def _curve(sketch, role, dash=False):
+    return next(i.points for i in sketch.items if i.kind == "line" and i.role == role and i.dash == dash)
+
+
+@pytest.mark.parametrize("case, count", [("corda_fixa_fixa", lambda n: n + 1), ("tub_obert_obert", lambda n: n), ("tub_obert_tancat", lambda n: n)])
+@pytest.mark.parametrize("n", [1, 2, 5])
+def test_the_nodes_of_a_standing_wave(case, count, n):
+    s = _go("calculadora_ones_estacionaries_tubs", case, armonico_n=n).sketch
+    nodes = [i.points[0][0] for i in s.items if i.kind == "dot"]
+    assert len(nodes) == count(n)
+    curve = _curve(s, "speed")
+    crossings = [x0 for (x0, y0), (_x1, y1) in itertools.pairwise(curve) if y0 * y1 < 0]
+    assert all(min(abs(x - c) for x in nodes) < 0.06 for c in crossings) and all(abs(b - a - (nodes[1] - nodes[0])) < 1e-9 for a, b in itertools.pairwise(nodes))
+    ends = abs(curve[0][1]), abs(curve[-1][1])               # extremo fijo o cerrado, quieto; abierto, al máximo
+    assert ends == pytest.approx({"corda_fixa_fixa": (0, 0), "tub_obert_obert": (1, 1), "tub_obert_tancat": (1, 0)}[case], abs=1e-9)
+
+
+@pytest.mark.parametrize("way", ["+x", "-x"])
+@pytest.mark.parametrize("t", [0.0, 0.03, 0.1, 0.25])
+def test_the_photo_of_a_wave_moves_the_right_way(way, t):
+    """El punto está sobre la curva, y la curva de un instante después es la misma corrida hacia donde avanza."""
+    def photo(when):
+        s = _go("calculadora_vibracions_ones_harmonica_optica", "onda_wk", sentido=way, t_tiempo_s=when).sketch
+        return _curve(s, "speed"), next(i.points[0] for i in s.items if i.kind == "dot")
+    (now, dot), (later, _d) = photo(t), photo(t + 0.002)
+    assert min(math.dist(dot, p) for p in now) < 0.05
+    step = 5 * 0.002 * 20.0 / (2 * math.pi) * (1 if way == "+x" else -1)     # v·Δt en unidades del dibujo, con λ = 5
+    wave = lambda x, c: c[0][1] * math.cos(2 * math.pi * x / 5) + c[25][1] * math.sin(2 * math.pi * x / 5)  # noqa: E731 - c[25] está a λ/4
+    assert all(wave(x, later) == pytest.approx(wave(x - step, now), abs=1e-9) for x in (0.3, 1.7, 4.1))
+
+
+def test_doppler_crests_are_as_far_apart_as_the_wavelength_heard():
+    for near in (True, False):
+        r = _go("calculadora_doppler_acustic", fuente_se_acerca=near)
+        rings = sorted((i.points[0][0] + i.r for i in r.sketch.items if i.kind == "circle"))
+        heard = {x.key: x.value for x in r.rows}["longitud_onda_aparente_m"]
+        assert rings[1] - rings[0] == pytest.approx(heard / (343.0 / 1200.0), rel=1e-9)
+
+
+def test_the_still_lines_of_a_drum():
+    s = _go("membrana_circular_modos", modo_angular=2, modo_radial=3).sketch
+    circles = sorted(i.r for i in s.items if i.kind == "circle")
+    zeros = (5.1356223, 8.4172441, 11.6198412)               # ceros de J₂, de tablas
+    assert circles == pytest.approx([4 * z / zeros[2] for z in zeros], rel=1e-6)
+    assert sum(i.kind == "line" and i.role == "weight" for i in s.items) == 2 and sum(i.text in ("+", "−") for i in s.items) == 12
+
+
+def test_coupled_masses_keep_the_centre_still_in_the_fast_mode():
+    """Sin paredes que tiren (k1 = k3 → 0) el modo 2 no mueve el centro de masas: m₁x₁ + m₂x₂ = 0."""
+    s = _go("osciladores_acoplados_modos_normales", m2_kg=3.0, k1_N_m=1e-6, k3_N_m=1e-6).sketch
+    a, b = [_vector(i)[0] for i in s.items if i.kind == "arrow" and i.role == "speed"][-2:]
+    assert a + 3 * b == pytest.approx(0, abs=1e-6)
+
+
+@pytest.mark.parametrize("nd, na", [(1e22, 1e22), (4e22, 1e22), (1e21, 3e21)])
+def test_the_bands_of_a_junction_join_smoothly_and_drop_the_whole_step(nd, na):
+    r = _go("union_pn_canonica", Nd_m3=nd, Na_m3=na)
+    band = next(i.points for i in r.sketch.items if i.kind == "line" and len(i.points) == 121)
+    v = {x.key: x.value for x in r.rows}
+    assert band[0][1] - band[-1][1] == pytest.approx(v["Vbi_V"] + 2.0)
+    slopes = [(q[1] - p[1]) / (q[0] - p[0]) for p, q in itertools.pairwise(band)]
+    worst = max(abs(b - a) for a, b in itertools.pairwise(slopes))
+    assert worst < 0.12 * max(map(abs, slopes)) and max(slopes) <= 1e-12                          # sin picos y siempre hacia abajo
+    steepest = band[slopes.index(min(slopes))][0]
+    assert abs(steepest) < 0.2                              # el campo es máximo en la unión
+    assert max(map(abs, slopes)) == pytest.approx(v["Emax_V_m"] * v["anchura_W_m"] / 6, rel=0.05)
+
+
+def test_fermi_level_side():
+    def level(op, **what):
+        s = _go(op, **what).sketch
+        ei = next(i.points[0][1] for i in s.items if i.kind == "line" and i.dash)
+        ef = next(i.points[0][1] for i in s.items if i.kind == "line" and i.role == "force")
+        return ef - ei
+    assert level("semiconductor_canonico", Nd_m3=1e22, Na_m3=0.0) == pytest.approx(0.36986, abs=1e-4)
+    assert level("semiconductor_canonico", Nd_m3=0.0, Na_m3=1e22) == pytest.approx(-0.36986, abs=1e-4)
+    assert level("calculadora_semiconductors_fermi_i_dopatge", nd_donantes_m3=0.0, na_aceptores_m3=1e22) < 0
+
+
+@pytest.mark.parametrize("level", [0, 1, 2])
+def test_the_wave_in_a_well_is_smooth_at_the_walls_and_has_its_nodes(level):
+    s = _go("pozo_finito_1d_enlazados", indice_estado_s=level).sketch
+    psi = _curve(s, "speed")
+    base = next(i.points[0][1] for i in s.items if i.kind == "line" and i.role == "soft" and i.dash)
+    slopes = [(q[1] - p[1]) / (q[0] - p[0]) for p, q in itertools.pairwise(psi)]
+    assert max(abs(b - a) for a, b in itertools.pairwise(slopes)) < 0.12 * max(map(abs, slopes))
+    side = [p[1] > base for p in psi if abs(p[0]) < 6 and abs(p[1] - base) > 1e-9]
+    assert sum(a != b for a, b in itertools.pairwise(side)) == level
+
+
+def test_waves_match_at_the_border_and_echoes_add_up():
+    s = _go("incidencia_normal_dielectric_reflexio_transmissio", n2=2.5).sketch
+    come, back, on = _curve(s, "ray"), _curve(s, "force"), _curve(s, "speed")
+    axes = [i.points[0][1] for i in s.items if i.kind == "line" and i.role == "soft"]
+    assert (come[-1][1] - axes[0]) + (back[-1][1] - axes[1]) == pytest.approx(on[0][1] - axes[2])
+    # sin pérdidas, la potencia de todos los ecos es la que entra (misma n a los dos lados)
+    r = _go("multiples_reflexions_slab_dielectric")
+    power = sum(float(i.text.split()[0].replace(",", ".").replace("−", "-")) ** 2 for i in r.sketch.items if i.kind == "arrow" and i.role in ("force", "speed"))
+    assert power == pytest.approx(2.3 ** 2, rel=0.01)
+
+
+@pytest.mark.parametrize("mode", ["TE10", "TE20", "TE01", "TE11", "TM11"])
+def test_the_field_in_a_guide_meets_the_walls_head_on(mode):
+    """Condición de conductor: junto a una pared, la parte paralela es mucho menor que el campo máximo."""
+    s = _go("calculadora_guia_ones_rectangular_i_slab", mode).sketch
+    arrows = [((i.points[0][0] + i.points[1][0]) / 2, (i.points[0][1] + i.points[1][1]) / 2, *_vector(i)) for i in s.items if i.kind == "arrow" and i.role == "force"]
+    top = max(math.hypot(p, q) for _x, _y, p, q in arrows)
+    for x, y, p, q in arrows:
+        if x < 0.5 or x > 9.5:
+            assert abs(q) < 0.36 * top
+        if y < 0.5 or y > 3.5:
+            assert abs(p) < 0.36 * top
+    if mode in ("TE10", "TE20", "TE01"):                    # un lóbulo empuja todo hacia un lado; dos, se compensan
+        total = math.hypot(sum(a[2] for a in arrows), sum(a[3] for a in arrows))
+        assert (total < 1e-6) == (mode == "TE20")

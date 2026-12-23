@@ -293,8 +293,8 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     """Semiconductor con el catalogo canonico de materiales (PHY-MAT-001).
 
     Eg(T) Varshni, Nc/Nv(T) escalados desde 300 K y concentraciones por
-    neutralidad cuadratica. Segundo camino: ley de accion de masas n*p = ni^2
-    y contraste con el ni de libro a 300 K escalado (modelo practica).
+    neutralidad cuadratica. Segundo camino: el nivel de Fermi por la forma
+    n - p = 2 ni senh(u), y contraste con el ni de libro a 300 K escalado (modelo practica).
     """
     material_id = req(entrada, "material_id")
     if not isinstance(material_id, str):
@@ -315,10 +315,16 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     kt_ev = _cte("k_B") / _cte("e") * temp
     ni = math.sqrt(nc * nv) * math.exp(-eg / (2.0 * kt_ev))
     dif = nd - na
-    nport = (dif + math.sqrt(dif * dif + 4.0 * ni * ni)) / 2.0
-    pport = ni * ni / nport if nport > 0 else ni
-    ef_menos_ei = -kt_ev * math.log(nport / ni) if nport > 0 and ni > 0 else 0.0
-    residuo_accion = abs(nport * pport / (ni * ni) - 1.0) if ni > 0 else 0.0
+    # primero el portador mayoritario, que es una suma: al reves se restan dos numeros casi iguales
+    mayor = (abs(dif) + math.hypot(dif, 2.0 * ni)) / 2.0
+    menor = ni * ni / mayor if mayor > 0 else 0.0
+    nport, pport = (mayor, menor) if dif >= 0 else (menor, mayor)
+    if ni > 0:
+        u = math.asinh(dif / (2.0 * ni))                     # u = (EF - Ei)/kT, sin pasar por la cuadratica
+        residuo = max(abs(ni * math.exp(u) / nport - 1.0), abs(ni * math.exp(-u) / pport - 1.0), abs(nport - pport - dif) / mayor)
+    else:                                                   # tan frio que ni no cabe en un numero: no se puede comprobar
+        u, residuo = 0.0, math.inf
+    ef_menos_ei = kt_ev * u
     degenerado = nport > 0.1 * nc or pport > 0.1 * nv
     eg300 = eg_ev(material_id, 300.0)
     kt300 = _cte("k_B") / _cte("e") * 300.0
@@ -332,13 +338,13 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             f"ni de libro a 300 K escalado difiere de sqrt(Nc*Nv)*exp(-Eg/2kT) por factor {ratio_libro:.3g} "
             "(inconsistencia conocida de las tablas; se declara el modelo usado)"
         )
-    verificado = residuo_accion < 1e-9 and not degenerado
+    verificado = residuo < 1e-9 and not degenerado
     traza.add(
         kind="metodo", rule="semiconductor.canonico",
         label=f"Semiconductor canónico {material_id} (Eg Varshni, neutralidad)",
         before=f"material={material_id}, T={temp:g} K, Nd={nd:g} m^-3, Na={na:g} m^-3",
         after=f"Eg={eg:.6g} eV, ni={ni:.6g} m^-3, n={nport:.6g} m^-3, p={pport:.6g} m^-3",
-        why="Neutralidad de carga con estadistica de Boltzmann; segundo camino: ley de accion de masas n*p=ni^2.",
+        why="Neutralidad de carga con estadistica de Boltzmann; segundo camino: nivel de Fermi por n - p = 2 ni senh((EF-Ei)/kT).",
     )
     return {
         "valores": {
@@ -353,8 +359,8 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
         },
         "sello": Seal(
             VERIFIED if verificado else DISCREPANT,
-            "accion_masas_y_no_degeneracion",
-            f"residuo_n*p/ni^2-1={residuo_accion:.3e}, degenerado={degenerado}",
+            "nivel_de_fermi_y_no_degeneracion",
+            f"residuo={residuo:.3e}, degenerado={degenerado}",
         ),
         "hipotesis": (
             ("equilibrio_termico", "cumplida"),

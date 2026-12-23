@@ -15,6 +15,7 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
+from academic_core.domain.circuits.physics.bessel import cero_bessel, signo_por_serie
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
@@ -987,48 +988,44 @@ def transmisibilidad_vibracion(entrada: dict[str, Any], traza: Trace) -> dict[st
 def membrana_circular_modos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Modos propios de una membrana circular tensa (PHY-WAV-002).
 
-    f_mn = alfa_mn * c / (2*pi*a), c = sqrt(T/sigma), con ceros de Bessel
-    tabulados para los modos soportados. Segundo camino: omega = alfa*c/a
-    y f = omega/(2*pi).
+    f_mn = alfa_mn * c / (2*pi*a), c = sqrt(T/sigma), con alfa_mn el
+    n-esimo cero de J_m. Segundo camino: la serie de J_m cambia de signo ahi.
     """
     tension = num(entrada, "tension_superficial_N_m")
     densidad_sup = num(entrada, "densidad_superficial_kg_m2")
     radio = num(entrada, "radio_m")
     m_raw = req(entrada, "modo_angular")
     n_raw = req(entrada, "modo_radial")
-    ceros = {
-        (0, 1): 2.4048, (0, 2): 5.5201, (1, 1): 3.8317, (1, 2): 7.0156,
-        (2, 1): 5.1356, (2, 2): 8.4172, (3, 1): 8.5363,
-    }
     if isinstance(m_raw, bool) or isinstance(n_raw, bool) or int(m_raw) != m_raw or int(n_raw) != n_raw:
         raise error("BAD_INPUT", "modo_angular y modo_radial deben ser enteros")
     clave_modo = (int(m_raw), int(n_raw))
-    if clave_modo not in ceros:
-        raise error("BAD_INPUT", f"modo no tabulado: {clave_modo}; disponibles: {sorted(ceros)}")
+    if not (0 <= clave_modo[0] <= 50 and 1 <= clave_modo[1] <= 50):
+        raise error("BAD_INPUT", "modo_angular va de 0 a 50 y modo_radial de 1 a 50")
     if min(tension, densidad_sup, radio) <= 0:
         raise error("BAD_INPUT", "tension/densidad_superficial/radio deben ser > 0")
     velocidad_onda = math.sqrt(tension / densidad_sup)
-    omega = ceros[clave_modo] * velocidad_onda / radio
+    cero = cero_bessel(*clave_modo)
+    omega = cero * velocidad_onda / radio
     frecuencia = omega / (2.0 * math.pi)
-    frecuencia2 = ceros[clave_modo] * velocidad_onda / (2.0 * math.pi * radio)
-    verificado = math.isclose(frecuencia, frecuencia2, rel_tol=1e-12, abs_tol=0.0)
+    # la serie de potencias cambia de signo justo ahi, y del modo n-esimo del lado que toca
+    verificado = signo_por_serie(clave_modo[0], cero * (1 - 1e-11)) == (-1) ** (clave_modo[1] - 1) == -signo_por_serie(clave_modo[0], cero * (1 + 1e-11))
     traza.add(
         kind="metodo", rule="ondas.membrana_circular_modos",
         label="Modos propios de membrana circular tensa",
         before=f"modo={clave_modo}, a={radio:g} m, c={velocidad_onda:.6g} m/s",
         after=f"f={frecuencia:.6g} Hz, omega={omega:.6g} rad/s",
-        why="Separacion de variables en coordenadas polares con ceros de Bessel; segundo camino: omega/(2pi) directo.",
+        why="Separacion de variables en coordenadas polares con ceros de Bessel; segundo camino: la serie de potencias de J_m cambia de signo en el cero.",
     )
     return {
         "valores": {
             "frecuencia_Hz": frecuencia, "omega_rad_s": omega,
-            "velocidad_onda_m_s": velocidad_onda, "cero_de_bessel": ceros[clave_modo],
+            "velocidad_onda_m_s": velocidad_onda, "cero_de_bessel": cero,
         },
         "unidades": {
             "frecuencia_Hz": "Hz", "omega_rad_s": "rad/s",
             "velocidad_onda_m_s": "m/s", "cero_de_bessel": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "f_omega_doble_imagen", f"f={frecuencia:.6g}"),
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "cero_de_bessel_por_serie", f"alfa={cero:.6g}"),
         "hipotesis": (
             ("membrana_flexible_sin_rigidez_a_flexion", "asumida"),
             ("borde_fijo_circular", "asumida"),

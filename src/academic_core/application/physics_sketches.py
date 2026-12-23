@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""El dibujo de un problema de Física: fuerzas, rayos, cargas, choques… Los de circuitos, conductores cargados, calor, rotación, fluidos, gravitación, campos magnéticos, luz y átomos están en ``physics_sketches_*``."""
+"""El dibujo de un problema de Física: fuerzas, rayos, cargas, choques… Los de circuitos, conductores cargados, calor, rotación, fluidos, gravitación, campos magnéticos, luz, átomos, ondas, ecos y bandas de energía están en ``physics_sketches_*``."""
 
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ import math
 
 from academic_core.application import (  # noqa: F401 - al importarlos apuntan sus dibujos
     physics_sketches_atoms,
+    physics_sketches_bands,
     physics_sketches_circuits,
+    physics_sketches_echoes,
     physics_sketches_electrostatics,
     physics_sketches_fluids,
     physics_sketches_gravity,
@@ -15,6 +17,7 @@ from academic_core.application import (  # noqa: F401 - al importarlos apuntan s
     physics_sketches_light,
     physics_sketches_magnetism,
     physics_sketches_rotation,
+    physics_sketches_waves,
 )
 from academic_core.application.physics_board import DRAW, ROLES, Board, Item, Point, Sketch, draws, num, polar, sub
 from academic_core.application.physics_fields import field_line
@@ -341,7 +344,7 @@ def _lens(e: dict, v: dict) -> Sketch | None:
     elif e.get("tipo") == "dioptrio_esferico":
         return physics_sketches_light.dioptre(e, v)
     else:
-        return None
+        return physics_sketches_waves.vibration(e, v)
     if s >= 0 or not h or not f:
         return None
     far = s2 is None or not math.isfinite(s2) or abs(s2) > 40 * abs(s)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Física: dibujos de ondas, bandas y ecos, y cuatro fallos del motor (UI-9), en la rama `ui/qml-base`
+
+- De 72 a 90 operaciones con dibujo (161 casos): ondas estacionarias con sus nodos, ondas que viajan, péndulo, muelle, osciladores acoplados, membranas, Doppler, bandas de semiconductores, unión pn, heterounión, contacto con un metal, pozo de energía, ecos en una lámina, cambio de medio y el campo dentro de una guía.
+- Arreglado en el motor; **cambia también en la app de widgets**:
+  - `semiconductor_canonico`: E_F − E_i tenía el signo cambiado, y con mucho dopaje p se perdían cifras: con N_a = 10²⁴ m⁻³ daba p = 5,6·10²³ con sello «verificado». El sello comprobaba n·p = n_i², que se cumplía siempre; ahora usa otro camino;
+  - membrana circular: el modo (3,1) usaba 8,5363, que es un cero de J₁′; el suyo es 6,3802. Los ceros ahora se calculan (`physics/bessel.py`) y valen todos los modos hasta 50;
+  - 21 operaciones enseñaban «math domain error» con un dato negativo imposible; ahora dicen qué dato es negativo.
+- Pruebas: `tests/test_physics_figures.py` (nodos, sentido de avance, empalme de bandas, potencia de los ecos, paredes de la guía…), `tests/test_fisica_{problemas_clasicos_campos,cobertura_fundamental,nucleo_comun}.py`; los ceros de Bessel, contra SciPy. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Física: enunciados al revés y fórmulas en el informe (UI-9), en la rama `ui/qml-base`
 
 - «Un péndulo tiene un periodo de 2 s. ¿Qué longitud tiene?»: si lo que se pregunta es un dato de la operación, se halla probando con el motor (`application/physics_inverse.py`) y sale la respuesta, con aviso de lo que se ha supuesto. Sin solución, no se propone nada.

@@ -30,6 +30,15 @@ _ROT = {
     "f": r"\nu|frecuencia_vibracion_Hz|Hz", "B": "B|constante_rotacional_Hz|Hz", "h": _H, "c": _C, "e": _E, "v": "v|v_inicial|", "J": "J|J_inicial|", "K": "J'|J_final|", "E": r"\Delta E|delta_E_J|J", "V": r"\Delta E|delta_E_eV|eV", "l": r"\lambda|lambda_m|m",
 }
 
+def _portadores(datos):
+    """Primero el portador que abunda, como lo hace el motor."""
+    hay, uno, otro = ("«D» - «A»", "n", "p") if datos["Nd_m3"] >= datos["Na_m3"] else ("«A» - «D»", "p", "n")
+    return {"i": "n_{i}|ni_m3|m^{-3}", "n": "n|n_m3|m^{-3}", "p": "p|p_m3|m^{-3}", "D": "N_{d}|Nd_m3|m^{-3}", "A": "N_{a}|Na_m3|m^{-3}", "C": "N_{c}|Nc_m3|m^{-3}", "V": "N_{v}|Nv_m3|m^{-3}", "G": "E_{g}|Eg_eV|eV", "T": "T|T_K|K", "k": _K, "e": _E,
+            "t": "k_{B}T||eV", "f": "E_{F} - E_{i}|EF_menos_Ei_eV|eV"}, [
+        ("Portadores sin dopar", "t", r"\frac{«k»·«T»}{«e»}"), ("", "i", r"\sqrt{«C»·«V»}·\exp\left(-\frac{«G»}{2·«t»}\right)"), ("Neutralidad y acción de masas", "", r"n + N_{a}\;=\;p + N_{d},\quad n\,p\;=\;n_{i}^{2}"),
+        ("", uno, rf"\frac{{{hay}}}{{2}} + \sqrt{{\left(\frac{{{hay}}}{{2}}\right)^{{2}} + «i»^{{2}}}}"), ("", otro, rf"\frac{{«i»^{{2}}}}{{«{uno}»}}"), ("Nivel de Fermi", "f", r"«t»·\ln\left(\frac{«n»}{«i»}\right)")]
+
+
 def _valor_q(d):
     """Q con los excesos de masa de la tabla AME2020."""
     grupos = (("i", d["iniciales"]), ("f", d["finales"]))
@@ -131,9 +140,7 @@ LEYES: list[Ley] = [
         "A": "N_{a}|na_aceptores_m3|m^{-3}", "k": _K, "e": _E, "t": "k_{B}T||eV", "i": "n_{i}|concentracion_intrinseca_m3|m^{-3}", "n": "n|concentracion_electrones_m3|m^{-3}", "p": "p|concentracion_huecos_m3|m^{-3}", "F": "E_{F} - E_{i}|delta_ef_respecto_ei_ev|eV", "s": r"\sigma|conductividad_s_m|S/m", "r": r"\rho|resistividad_ohm_m|\Omega\cdot m"}, [
         ("Portadores sin dopar", "t", r"\frac{«k»·«T»}{«e»}"), ("", "i", r"\sqrt{«C»·«V»}·\exp\left(-\frac{«G»}{2·«t»}\right)"), ("Neutralidad y acción de masas", "", r"n + N_{a}\;=\;p + N_{d},\quad n\,p\;=\;n_{i}^{2}"),
         ("", "n", r"\frac{«D» - «A»}{2} + \sqrt{\left(\frac{«D» - «A»}{2}\right)^{2} + «i»^{2}}"), ("", "p", r"\frac{«i»^{2}}{«n»}"), ("Nivel de Fermi", "F", r"«t»·\ln\left(\frac{«n»}{«i»}\right)"), ("Conductividad", "s", r"«e»·\left(«n»·«u» + «p»·«w»\right)"), ("", "r", r"\frac{1}{«s»}")]),
-    Ley("semiconductor_canonico", {"i": "n_{i}|ni_m3|m^{-3}", "n": "n|n_m3|m^{-3}", "p": "p|p_m3|m^{-3}", "D": "N_{d}|Nd_m3|m^{-3}", "A": "N_{a}|Na_m3|m^{-3}", "C": "N_{c}|Nc_m3|m^{-3}", "V": "N_{v}|Nv_m3|m^{-3}", "G": "E_{g}|Eg_eV|eV", "T": "T|T_K|K", "k": _K, "e": _E, "t": "k_{B}T||eV"}, [
-        ("Portadores sin dopar", "t", r"\frac{«k»·«T»}{«e»}"), ("", "i", r"\sqrt{«C»·«V»}·\exp\left(-\frac{«G»}{2·«t»}\right)"), ("Neutralidad y acción de masas", "", r"n + N_{a}\;=\;p + N_{d},\quad n\,p\;=\;n_{i}^{2}"),
-        ("", "n", r"\frac{«D» - «A»}{2} + \sqrt{\left(\frac{«D» - «A»}{2}\right)^{2} + «i»^{2}}"), ("", "p", r"\frac{«i»^{2}}{«n»}")]),
+    Ley("semiconductor_canonico", {}, (), segun=_portadores),
     Ley("transporte_semiconductor_canonico", {
         "n": "n|n_m3|m^{-3}", "p": "p|p_m3|m^{-3}", "u": r"\mu_{n}|movilidad_e_m2_Vs|m^{2}/(V\cdot s)", "w": r"\mu_{p}|movilidad_h_m2_Vs|m^{2}/(V\cdot s)", "e": _E, "E": "E|campo_e_V_m|V/m", "I": "I|corriente_A|A", "B": "B|B_T|T", "d": "d|espesor_m|m", "s": r"\sigma|conductividad_S_m|S/m",
         "r": r"\rho|resistividad_ohm_m|\Omega\cdot m", "v": "v_{d}|velocidad_deriva_electrones_m_s|m/s", "H": "R_{H}|coeficiente_hall_m3_C|m^{3}/C", "V": "V_{H}|voltaje_hall_V|V"}, [

@@ -339,3 +339,13 @@ def test_gan_ni_desde_la_formula_de_la_fuente():
     esperado = _math.sqrt(gan.nc_cm3_300 * gan.nv_cm3_300) * _math.exp(
         -eg_ev("GaN", 300.0) / (2.0 * kt_ev))
     assert gan.ni_cm3_300 == pytest.approx(esperado, rel=1e-9)
+
+
+def test_un_dato_fuera_de_dominio_da_un_error_que_se_entiende():
+    """Antes salía el «math domain error» de Python. Se nombra el dato negativo."""
+    from academic_core.domain.circuits.physics.muestras import MUESTRAS
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.errors import ValidationError
+    for op, dato in (("ona_plana_medi_permetivitat_i_potencia_ajustada", "epsilon_r"), ("escalfament_termic_pols_electromagnetic", "calor_especific_J_kg_K")):
+        with pytest.raises(ValidationError, match=f"número negativo.*{dato}"):
+            calcular({"operacion": op, "entrada": {**MUESTRAS[op], dato: -1.0}})
