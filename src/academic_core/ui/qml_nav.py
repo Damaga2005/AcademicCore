@@ -64,6 +64,7 @@ from .qml_logic_table import LogicTableBridge
 from .qml_logic_bridges import LogicBridgesBridge
 from .qml_logic_probe import LogicProbeBridge
 from .qml_logic_playback import LogicPlaybackBridge
+from .qml_logic_walk import LogicWalkBridge
 from .qml_logic_waves import LogicWavesBridge
 from .qml_mastery import DailyPlanBridge, MasteryBridge
 from .qml_mocks import MocksBridge
@@ -486,6 +487,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("logicgroup", LogicGroupBridge(nav, states, registers, widget))
     widget.rootContext().setContextProperty("logiccpu", LogicCpuBridge(nav, widget))
     widget.rootContext().setContextProperty("logiccache", LogicCacheBridge(nav, widget))
+    widget.rootContext().setContextProperty("logicwalk", LogicWalkBridge(nav, widget))
     widget.rootContext().setContextProperty("logicpipe", LogicPipelineBridge(nav, widget))
     widget.rootContext().setContextProperty("logiccross", LogicCrossingBridge(nav, widget))
     widget.rootContext().setContextProperty("logicpower", LogicPowerBridge(nav, widget))

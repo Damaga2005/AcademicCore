@@ -212,3 +212,18 @@ En la de la UBC, los 133 ns en alto del reloj y el mínimo de 0 de la dirección
 Los 105 pines de `placa_de2.PINES_DE2_BASE` y los dos relojes son los de *DE2 User Manual*, tablas 4.1 a 4.4
 (<https://www.cs.columbia.edu/%7Esedwards/classes/2012/4840/DE2_UserManual.pdf>, SHA-256 `733460b221f078f606d6216b2606d79379fa2a6f4b955a03ee2bacdd1f12b65f`).
 Sin contrastar con una segunda fuente ni con una placa.
+
+## Recorrer la tabla de páginas (2026-12-23)
+
+Por `application.logic_walk.study`, en `tests/test_logic_walk.py`. La prueba copia la memoria, la dirección de la tabla y lo que se pide.
+Berkeley, CS 162, segundo parcial del 4 de abril de 2019, problema 5
+(<https://people.eecs.berkeley.edu/~kubitron/courses/cs162-S19/sp19/static/exams/sp19-mt2-solutions.pdf>, SHA-256 `ee65a390a9aeec36b4b36bd4b3e49133cf6ae444e8f402e977a06597dd9b3a72`).
+
+| Apartado | En el alcance | Coinciden | Resultado del motor |
+|---|---|---|---|
+| 5a, lo que ocupa la tabla entera | 1 | 1 | 4 198 400 bytes |
+| 5d, traducciones, con sus entradas | 3 | 3 | 0x00001047, 0xEEFF0665 y 0x00004555 |
+| 5e, instrucciones | 8 | 8 | 0x04, bien, solo lectura, 0x03, 0x50, no válida, 0x01 y solo lectura |
+
+Exactas. Fuera, 5b y 5c: son de explicar. El examen no trae la página de un nivel, NX ni accesos del sistema.
+Los formatos x86 de 64 bits, Sv32, Sv39 y de clase están **sin contrastar** con respuestas oficiales: solo con tablas y permisos escritos aparte en la prueba.

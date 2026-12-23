@@ -2272,6 +2272,10 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Recorrer la tabla**, en «Caché y páginas» (`application/logic_walk.py`, `logic_walk_drill.py`; `ui/qml_logic_walk.py`, `LogicWalk.qml`). No está en la maqueta: se pega la memoria del enunciado y se sigue cada acceso nivel a nivel, con permisos, páginas grandes y fallos. Formatos x86 de 32 y 64 bits, RISC-V Sv32 y Sv39, y uno de clase. Con dos ejercicios. Berkeley CS 162, segundo parcial de 2019, problema 5: coinciden 5a, las 3 traducciones de 5d y las 8 instrucciones de 5e; 5b y 5c no son de recorrer la tabla. Contrastado también con tablas hechas aparte en la prueba.
+
+Límites: no guarda en la TLB ni cambia la memoria al escribir; sin PAE, PCID, claves de protección, SMEP ni SMAP; en RISC-V, sin SUM ni MXR. Los demás formatos no se han comprobado con respuestas oficiales.
+
 Hecho — **Dos cables que se tocan**, en «Averías» (`application/logic_bridges.py`; `ui/qml_logic_bridges.py`, `LogicBridges.qml`). No está en la maqueta: todas las parejas, ganando el 0, el 1 o uno de los dos; cuáles descubren las pruebas que ya había, cuáles hay que añadir, qué se ve midiendo la corriente en reposo, las que encajan con lo medido y un ejercicio. Si el cortocircuito cierra un lazo se dice si oscila o si depende de lo de antes. Contrastado probando a mano todos los valores posibles de los cables, y con la regla de las transparencias de J. Patel (Stanford EE386).
 
 Límites: 50 cables; no se sabe cuáles van juntos en la placa; contactos perfectos, sin resistencia. No se ha encontrado un ejercicio publicado con solución oficial.
@@ -2327,7 +2331,7 @@ Hecho — **Caché y páginas**, séptima parte de «Estados» (`application/log
 - El motor (`jerarquia_memoria.py`) solo tiene LRU en la caché y FIFO en la TLB, y no quita páginas. En las pruebas se usa para contrastar esas dos.
 - Casos publicados en `docs/labs/DIGITAL_DL14_DL23_MATRIX.md`.
 
-Límites: un solo nivel de caché, 1024 líneas y 256 accesos; sin caché de víctimas ni prelectura. Al recorrer la traducción, los marcos son los de la tabla: un fallo de página se señala y no se resuelve. Sin permisos por página. La tabla de varios niveles se reparte en bits, no se recorre.
+Límites: un solo nivel de caché, 1024 líneas y 256 accesos; sin caché de víctimas ni prelectura. Al recorrer la traducción, los marcos son los de la tabla: un fallo de página se señala y no se resuelve. Permisos y tablas de varios niveles, en «Recorrer la tabla».
 
 Hecho — **Cadena de scan y autoprueba**, en «Averías» (`application/logic_scan.py`, `logic_selftest.py`, `logic_test_drill.py`; `ui/qml_logic_probe.py`, `LogicProbe.qml`). No está en la maqueta:
 

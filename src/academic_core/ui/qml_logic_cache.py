@@ -21,7 +21,7 @@ from academic_core.errors import AcademicCoreError, ValidationError
 from . import state_store
 
 KEY = "digital/cache"
-PARTS = (("cache", "Caché"), ("space", "Direcciones virtuales"), ("swap", "Qué página se quita"))
+PARTS = (("cache", "Caché"), ("space", "Direcciones virtuales"), ("swap", "Qué página se quita"), ("walk", "Recorrer la tabla"))
 _SETS = 16                                                  # los conjuntos que se dibujan si hay más
 
 
@@ -51,7 +51,7 @@ class LogicCacheBridge(QObject):
         self._refs, self._frames, self._rule = V.STRINGS[0][1], V.STRINGS[0][2], "fifo"
         self._times = {"hit": "1", "miss": "20", "tlb": "1", "memory": "100", "entry": "4"}
         self._size = {"size": "", "line": "", "page": ""}   # lo escrito, si no se ha podido usar
-        self._rows = {"cache": 0, "space": 0, "swap": 0}
+        self._rows = {"cache": 0, "space": 0, "swap": 0, "walk": 0}
         self._kind, self._seed = "", 0
         self._task: T.Task | None = None
         self._mine, self._verdict, self._shown = "", None, False
@@ -76,7 +76,7 @@ class LogicCacheBridge(QObject):
 
     # -- calcular
     def _work(self) -> None:
-        self._wrong = {"cache": "", "space": "", "swap": "", "times": ""}
+        self._wrong = {"cache": "", "space": "", "swap": "", "walk": "", "times": ""}
 
         def ask(part: str, fn):
             try:
@@ -109,6 +109,8 @@ class LogicCacheBridge(QObject):
 
     @Slot(int)
     def example(self, i: int) -> None:
+        if self._part == "walk":
+            return
         self._size = dict.fromkeys(self._size, "")
         if self._part == "cache":
             _n, self._cache, self._asked = C.EXAMPLES[i]
@@ -181,7 +183,7 @@ class LogicCacheBridge(QObject):
 
     @Slot(int)
     def look(self, i: int) -> None:
-        n = len({"cache": self._run.turns if self._run else (), "space": self._looks, "swap": self._steps}[self._part])
+        n = len({"cache": self._run.turns if self._run else (), "space": self._looks, "swap": self._steps}.get(self._part, ()))
         if n:
             self._rows[self._part] = i % n
             self.changed.emit()
@@ -229,8 +231,8 @@ class LogicCacheBridge(QObject):
     @Property("QVariant", notify=changed)
     def ask(self) -> dict:
         pick = lambda pairs: [{"id": k, "text": t} for k, t in pairs]  # noqa: E731
-        given = {"cache": C.EXAMPLES, "space": V.SPACES, "swap": V.STRINGS}[self._part]
-        now = {"cache": lambda e: e[1:] == (self._cache, self._asked), "space": lambda e: e[1:] == (self._space, self._wanted), "swap": lambda e: e[1:] == (self._refs, self._frames)}[self._part]
+        given = {"cache": C.EXAMPLES, "space": V.SPACES, "swap": V.STRINGS}.get(self._part, ())
+        now = {"cache": lambda e: e[1:] == (self._cache, self._asked), "space": lambda e: e[1:] == (self._space, self._wanted), "swap": lambda e: e[1:] == (self._refs, self._frames)}.get(self._part)
         c, s = self._cache, self._space
         most = c.size // c.line
         return {"part": self._part, "parts": pick(PARTS), "examples": [e[0] for e in given], "example": next((i for i, e in enumerate(given) if now(e)), -1), "wrong": self._wrong[self._part], "timesWrong": self._wrong["times"], "times": dict(self._times),

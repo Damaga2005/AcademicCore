@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: recorrer la tabla de páginas (UI-11), en la rama `ui/qml-base`
+
+- En «Estados → Caché y páginas»: se escribe la memoria y se sigue cada acceso por los niveles de la tabla, con sus permisos. x86, RISC-V y un formato de clase.
+- Examen de Berkeley CS 162 (2019), problema 5: 12 respuestas de 12 coinciden (5a, 5d y 5e).
+- Pruebas: `tests/test_logic_walk.py` y `tests/test_qml_logic_walk.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: dos cables que se tocan (UI-11), en la rama `ui/qml-base`
 
 - En «Averías»: cortocircuitos entre dos cables, si las pruebas que ya había los descubren, qué añadir si no, y cuántas medidas de corriente bastan. Con ejercicio.

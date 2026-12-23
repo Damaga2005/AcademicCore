@@ -56,8 +56,10 @@ Column {
     }
     AcSegmented { objectName: "cachePart"; visible: root.width >= 460; controlled: true; model: root.a.parts.map(p => p.text); currentIndex: root.a.parts.findIndex(p => p.id === root.part); onPicked: i => logiccache.go(root.a.parts[i].id) }
     SimPick { visible: root.width < 460; key: "cachePart"; label: "Ver"; field: 200; rows: root.a.parts; current: root.part; onPicked: id => logiccache.go(id) }
-    Words { width: root.width; text: root.part === "cache" ? "La caché guarda cerca lo último que se ha usado. Escribe las direcciones que pide un programa y mira cuáles acierta y por qué falla." : root.part === "space" ? "Cada programa ve sus propias direcciones. La tabla de páginas dice dónde está cada trozo de verdad, y la TLB recuerda las últimas traducciones." : "Cuando no caben todas las páginas hay que quitar una. Según cuál se quite, hay más o menos fallos." }
+    Words { visible: root.part !== "walk"; width: root.width; text: root.part === "cache" ? "La caché guarda cerca lo último que se ha usado. Escribe las direcciones que pide un programa y mira cuáles acierta y por qué falla." : root.part === "space" ? "Cada programa ve sus propias direcciones. La tabla de páginas dice dónde está cada trozo de verdad, y la TLB recuerda las últimas traducciones." : "Cuando no caben todas las páginas hay que quitar una. Según cuál se quite, hay más o menos fallos." }
+    LogicWalk { visible: root.part === "walk"; width: root.width }
     GridLayout {
+        visible: root.part !== "walk"
         width: root.width
         columns: root.wide ? 2 : 1
         columnSpacing: 18; rowSpacing: 18
@@ -211,7 +213,7 @@ Column {
         }
     }
     GridLayout {
-        visible: root.now.ready && root.a.wrong === ""
+        visible: root.part !== "walk" && root.now.ready && root.a.wrong === ""
         width: root.width
         columns: root.wide ? 2 : 1
         columnSpacing: 18; rowSpacing: 18
@@ -259,6 +261,7 @@ Column {
         }
     }
     AcCard {
+        visible: root.part !== "walk"
         id: drill
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
