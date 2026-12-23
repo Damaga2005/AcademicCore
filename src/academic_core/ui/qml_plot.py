@@ -108,12 +108,17 @@ class PlotModel(QObject):
         """``{"equal": True, "marks": {i: "stem"|"cross"|"circle"}, "fill": [i]}``.
 
         ``"axes": False`` quita escalas y rejilla (órbitas).
+        ``texts``: rótulos ``(x, y, texto)`` del fondo, como los valores de una carta de Smith.
         ``equal``: una unidad mide lo mismo en x y en y (Nyquist, polos y ceros, Smith,
         órbitas). ``marks`` se aplica a curvas de estilo ``puntos``.
         """
         if hasattr(options, "toVariant"):
             options = options.toVariant()
+        was_equal = self._options.get("equal")
         self._options = dict(options or {})
+        if was_equal and not self._options.get("equal") and self._figure:  # la escala igualada era de la figura de antes
+            self.plot.ejes = self._figure[0]
+            self.plot._cache_base_y = None
         self._fit()
         self.changed.emit()
 
@@ -214,7 +219,11 @@ class PlotModel(QObject):
         ticks_r, label_r = _ticks(trace.marcas_der, trace.rotulo_der, ejes.unidad_der,
                                   ejes.y_der_log, ejes.etiqueta_der)
         entries, _rows = _legend(plot.curvas, self._size[0] - _PAD)
+
+        def pixel(x, y) -> tuple[float, float]:
+            return x0 + (float(x) - lo_x) / ((hi_x - lo_x) or 1.0) * (x1 - x0), y1 - (float(y) - lo) / ((hi - lo) or 1.0) * (y1 - y0)
         return {
+            "texts": [[*pixel(x, y), text] for x, y, text in self._options.get("texts", [])],
             "legend": [{"text": plot.curvas[i].nombre, "color": curves[i]["color"],
                         "style": curves[i]["style"], "mark": curves[i]["mark"],
                         "x": x, "y": plot.height() + 10 + row * _ROW} for i, x, row in entries],

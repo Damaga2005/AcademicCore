@@ -302,4 +302,4 @@ def test_keeping_the_tuned_values_gives_the_same_loop():
     given = {"g": MOTOR, "kind": "PID", "tune": "margin", "pm": "50"}
     s = C.study("tf", given)
     again = C.study("tf", given | {"tune": "hand"} | s.keep)
-    assert next(k["value"] for k in again.kpi if k["name"] == "Margen de fase") in ("50 °", "50,01 °", "49,99 °", "49,98 °", "50,02 °")
+    assert next(k["value"] for k in again.kpi if k["name"] == "Margen de fase") in ("50°", "50,01°", "49,99°", "49,98°", "50,02°")

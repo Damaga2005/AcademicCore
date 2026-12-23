@@ -114,6 +114,14 @@ Item {
                 })
                 curve.columns.forEach(function(r) { c.fillRect(r[0], Math.floor(r[1]), 1, Math.floor(r[2]) - Math.floor(r[1]) + 1) })
             })
+            if (s.texts.length) {  // rótulos del fondo, con el color de la tarjeta detrás para que la línea no los tache
+                c.textAlign = "center"
+                s.texts.forEach(function(t) {
+                    var wide = c.measureText(t[2]).width + 4
+                    c.fillStyle = root.tone.card; c.fillRect(t[0] - wide / 2, t[1] - 7, wide, 13)
+                    c.fillStyle = root.tone.secondary; c.fillText(t[2], t[0], t[1] + 4)
+                })
+            }
             c.restore()
 
             c.textAlign = "left"

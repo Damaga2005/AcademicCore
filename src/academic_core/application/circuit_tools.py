@@ -17,9 +17,12 @@ from fractions import Fraction
 from academic_core.application import circuit_tool_analog as analog
 from academic_core.application import circuit_tool_measurement as measurement
 from academic_core.application import circuit_tool_devices as devices
+from academic_core.application import circuit_tool_rf as rf
 from academic_core.application import circuit_tool_words as words
 from academic_core.application.circuit_desk import pretty
 from academic_core.application.circuit_tool_adapters import ADAPTERS
+from academic_core.application.circuit_tool_adapters_rf import ADAPTERS as RF_ADAPTERS
+from academic_core.domain.circuits.circuits._complejos import Z
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.glosario import normaliza
 from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud, numero
@@ -40,13 +43,14 @@ class Area:
 
 AREAS = {"devices": Area("Dispositivos", devices.GROUPS, devices.EXAMPLES, devices.TITLES, devices.VARIANTS),
          "analog": Area("Analógico y filtros", analog.GROUPS, analog.EXAMPLES, analog.TITLES, analog.VARIANTS),
-         "measurement": Area("Medida e incertidumbre", measurement.GROUPS, measurement.EXAMPLES, measurement.TITLES, measurement.VARIANTS)}
+         "measurement": Area("Medida e incertidumbre", measurement.GROUPS, measurement.EXAMPLES, measurement.TITLES, measurement.VARIANTS),
+         "rf": Area("Alta frecuencia", rf.GROUPS, rf.EXAMPLES, rf.TITLES, rf.VARIANTS)}
 
 
 def _words_of(name: str) -> dict:
     """Las palabras comunes y, por calculadora, las propias de cada pantalla: lo escrito con la calculadora delante manda."""
     out = dict(getattr(words, name))
-    for module in (analog, measurement):
+    for module in (analog, measurement, rf):
         own = getattr(module, name)
         out |= {f"{tool}.{k}": v for tool in module.EXAMPLES for k, v in own.items() if k.partition(".")[0] not in module.EXAMPLES}
         out |= {k: v for k, v in own.items() if k.partition(".")[0] in module.EXAMPLES}
@@ -54,7 +58,7 @@ def _words_of(name: str) -> dict:
 
 
 FIELDS, RESULTS = _words_of("FIELDS"), _words_of("RESULTS")
-TABLES, REPEATED = words.TABLES | analog.TABLES | measurement.TABLES, words.REPEATED | analog.REPEATED | measurement.REPEATED
+TABLES, REPEATED = words.TABLES | analog.TABLES | measurement.TABLES | rf.TABLES, words.REPEATED | analog.REPEATED | measurement.REPEATED | rf.REPEATED
 
 
 @dataclass
@@ -88,7 +92,7 @@ def _card(tool: str):
 
 
 def _function(tool: str):
-    return ADAPTERS.get(tool) or _engine()[1][f"CI-CALC-{tool}"]
+    return ADAPTERS.get(tool) or RF_ADAPTERS.get(tool) or _engine()[1][f"CI-CALC-{tool}"]
 
 
 def groups(area: str, query: str = "") -> list[dict]:
@@ -202,8 +206,13 @@ def arguments(tool: str, texts: dict[str, str]) -> dict:
 #: De SI a la unidad de los libros.
 _BOOK = {"m⁻³": ("cm⁻³", "1e-6"), "m⁻²": ("cm⁻²", "1e-4"), "m²/V·s": ("cm²/V·s", "1e4"), "m²/s": ("cm²/s", "1e4"), "Ω·m": ("Ω·cm", "100"), "S/m": ("S/cm", "0.01"), "V/m": ("V/cm", "0.01"),
          "A/m²": ("A/cm²", "1e-4"), "C/m²": ("C/cm²", "1e-4"), "F/m²": ("F/cm²", "1e-4"), "m⁻²s⁻¹": ("cm⁻²s⁻¹", "1e-4"), "m³/C": ("cm³/C", "1e6"), "V/√Hz": ("nV/√Hz", "1e9"), "A/√Hz": ("pA/√Hz", "1e12"), "m/s": ("cm/s", "100"), "%": ("%", "100")}
+#: Con «=» delante, la unidad se deja como la da el motor: la velocidad de una onda va en m/s, no en cm/s.
+def _book(unit: str) -> tuple[str, str]:
+    return (unit[1:], "1") if unit.startswith("=") else _BOOK.get(unit, (unit, "1"))
+
+
 #: Las que admiten prefijo (mA, kΩ, µm…).
-_PREFIXED = {"V", "A", "Ω", "S", "F", "Hz", "s", "W", "J", "m", "eV", "V/K"}
+_PREFIXED = {"V", "A", "Ω", "S", "F", "H", "Hz", "s", "W", "J", "m", "eV", "V/K"}
 _TWIN = re.compile(r"_(cm[23]|V_cm|A_cm2|ohm_cm)$")
 
 
@@ -216,6 +225,20 @@ def _roots(pairs) -> str:
     return "; ".join(said)
 
 
+def phasor(z, unit: str = "") -> str:
+    """``0,72 ∠ −116°``, con la unidad en el módulo."""
+    size = float(z.abs())
+    return f"{magnitud(size, unit)} ∠ {numero(math.degrees(math.atan2(float(z.i), float(z.r))))}°" if size > 1e-24 else magnitud(0, unit)
+
+
+def rectangular(z, unit: str = "") -> str:
+    """``50 + j25 Ω``; lo que es resto del redondeo frente a la otra parte no se escribe."""
+    re_, im = (0.0 if abs(x) < 1e-15 * float(z.abs()) else x for x in (float(z.r), float(z.i)))
+    if not im:
+        return f"{numero(re_)} {unit}".strip()
+    return f"{numero(re_) + (' − ' if im < 0 else ' + ') if re_ else '−' if im < 0 else ''}j{numero(abs(im))} {unit}".strip()
+
+
 def quantity(value, unit: str) -> str:
     """Un valor del motor como se escribe a mano."""
     if value is None:
@@ -226,12 +249,16 @@ def quantity(value, unit: str) -> str:
         return pretty(_words(value))
     if isinstance(value, tuple):
         return _roots(value)
+    if isinstance(value, Z):
+        return phasor(value, unit[1:]) if unit.startswith("∠") else rectangular(value, unit)
     if isinstance(value, Fraction):
         value = Decimal(value.numerator) / Decimal(value.denominator)
-    unit, factor = _BOOK.get(unit, (unit, "1"))
+    unit, factor = _book(unit)
     value = Decimal(value) * Decimal(factor)
     if abs(value) < Decimal("1e-24"):               # el resto de una bisección, no una medida
         value = Decimal(0)
+    if unit == "°":
+        return f"{numero(float(value))}°"
     return magnitud(value, unit) if unit in _PREFIXED else f"{numero(float(value))} {unit}".strip()
 
 
@@ -253,7 +280,7 @@ def _column(tool: str, name: str) -> tuple[str, str]:
 
 
 def _head(name: str, unit: str) -> str:
-    unit = _BOOK.get(unit, (unit, ""))[0]
+    unit = _book(unit)[0]
     return f"{name} ({unit})" if unit and unit not in _PREFIXED else name
 
 
@@ -261,7 +288,7 @@ def _axis(name: str, unit: str, values: list) -> tuple[str, str, list[float]]:
     """Un eje: rótulo, unidad de las marcas y números. Las unidades que no admiten prefijo llevan la potencia al rótulo."""
     if unit in _PREFIXED:
         return name, unit, [float(v) for v in values]
-    unit, factor = _BOOK.get(unit, (unit, "1"))
+    unit, factor = _book(unit)
     numbers = [float(Decimal(v) if isinstance(v, Decimal) else Decimal(v.numerator) / Decimal(v.denominator)) * float(factor) for v in values]
     most = max(map(abs, numbers))
     power = math.floor(math.log10(most)) if most else 0
@@ -288,7 +315,7 @@ def _table(tool: str, name: str, value, given: dict) -> dict:
             columns = ((FIELDS[_key(FIELDS, tool, source)][0], columns[0][1]), *columns[1:])
             cells = [(Decimal(x) if _BARE.fullmatch(x) else x, y) for x, (_i, y) in zip(given[source], cells, strict=True)]
     heads = [_head(*c) for c in columns]
-    text = [[quantity(v, u).removesuffix(" " + _BOOK.get(u, (u,))[0]) if u and u not in _PREFIXED else quantity(v, u) for v, (_n, u) in zip(r, columns, strict=True)] for r in cells]
+    text = [[quantity(v, u).removesuffix(" " + _book(u)[0]) if u and u not in _PREFIXED else quantity(v, u) for v, (_n, u) in zip(r, columns, strict=True)] for r in cells]
     drawn = len(columns) == 2 and len(cells) > 3 and columns[0][0] != "Medida" and all(isinstance(v, (Decimal, Fraction)) for r in cells for v in r)
     names, units, numbers = zip(*(_axis(*c, [r[k] for r in cells]) for k, c in enumerate(columns)), strict=True) if drawn else ((), (), ())
     return {"title": title, "note": note, "heads": heads, "rows": text, "points": list(zip(*numbers, strict=True)), "names": names, "units": units}

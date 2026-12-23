@@ -94,7 +94,7 @@ def test_the_tuned_values_can_be_kept(loop):
     _wait(loop)
     loop.keep()
     _wait(loop)
-    assert loop.view["choice"]["tune"] == "hand" and not loop.view["tuned"] and _value(loop, "Margen de fase") in ("50 °", "50,01 °", "49,99 °")
+    assert loop.view["choice"]["tune"] == "hand" and not loop.view["tuned"] and _value(loop, "Margen de fase") in ("50°", "50,01°", "49,99°")
 
 
 def test_an_error_empties_the_screen(loop):

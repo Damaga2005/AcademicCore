@@ -238,7 +238,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
-| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control» y «Medida e incertidumbre» están en QML (`ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
+| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control», «Medida e incertidumbre» y «Alta frecuencia» están en QML (`ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`, `ui/qml_smith.py`, `application/smith_bench.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
@@ -844,6 +844,38 @@ Lo que falta:
 - La NTC con tres puntos da A, B y C de Steinhart–Hart, pero no la temperatura de una resistencia medida. La RTD no baja de 0 °C.
 - Se han reproducido dos ejemplos publicados del presupuesto; las calculadoras no se han validado contra exámenes resueltos en esta entrega (regla 11).
 
+##### Alta frecuencia
+
+| Qué | Dónde | Pruebas |
+|---|---|---|
+| Redes de adaptación, línea y banda | `domain/circuits/rf/matching_network.py`, sobre `rf/matching.py` | `tests/test_smith_bench.py`: cada red de 21 cargas y 4 familias, a cuatro frecuencias, contra una cuenta aparte con complejos de Python; los bordes de la banda; tres diseños del libro de Pozar citados de memoria (contraste, no validación oficial) |
+| La carta y el estudio | `application/smith_bench.py` | Lo mismo: la línea con pérdidas contra la cuenta aparte, la rejilla de la carta, las cuatro formas de dar la carga, 18 entradas que se rechazan, y el circuito que va a Resolver, resuelto nodo a nodo |
+| Las 17 calculadoras de RF | `application/circuit_tool_rf.py`, `circuit_tool_adapters_rf.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
+| Puente y pantalla | `ui/qml_smith.py`, `ui/qml/Rf.qml`, `SmithBench.qml` | `tests/test_qml_smith.py` |
+
+Más allá de la maqueta:
+
+- La carga se da como Z, z, Y o Γ, en binómica o polar, o «abierto» y «corto». La línea, en λ, grados o milímetros, y con pérdidas. Una longitud negativa deshace la línea: sirve para lo medido al otro lado de un cable.
+- **Todas las redes posibles**, con su banda para la ROE que se pida, si dejan pasar la continua y su recorrido en la carta: L-C, stub en paralelo, stub en serie y λ/4.
+- Con valores comerciales de una serie E se ve la ROE que queda. La red L-C se abre en Resolver con su generador y su carga.
+- ROE, pérdidas de retorno y onda estacionaria en gráficas. Seis ejemplos.
+
+Del motor, arreglado al conectarlo; **vale también para la app de widgets y cambia resultados**:
+
+- **Las redes de «Amplificador de RF» no adaptaban**: salían para la impedancia conjugada. Ahora cada una se comprueba vista desde el transistor.
+- «Rebotes» con un condensador o una bobina al final daba el valor final y la tabla de una resistencia. Las cargas rápidas y las lentas ya se comprueban.
+- `lc_match` da también las dos redes que faltaban cuando R < Z₀ con bastante reactancia. Los stubs admiten la toma a λ/4 justo.
+- Una onda que avanza por z salía TE o TM: es TEM. El doble stub da también metros.
+
+Lo que falta:
+
+- Los círculos de estabilidad, de ganancia y de ruido salen en números; no se dibujan en la carta.
+- No se lee un fichero Touchstone (`.s2p`): los parámetros S se escriben a mano, a una frecuencia.
+- Las bobinas, condensadores y stubs de la red no tienen pérdidas ni resonancia propia. No hay redes en π ni en T.
+- El diagrama de rebotes sale en tabla, no dibujado.
+- La red va junto a la carga; para adaptar al principio de la línea hay que escribir como carga la Z a la entrada.
+- No se han pasado exámenes resueltos en esta entrega (regla 11).
+
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
 ## Puntos apuntados al rediseñar las pantallas
@@ -1387,7 +1419,7 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** El prototipo trae Transformar, Dispositivos, Analógico y filtros, Control, Medida e incertidumbre, Alta frecuencia y Energía. Con datos nuevos calcula la maqueta; la app debe llamar al motor: dibujo.pasos (Transformar, cualquier circuito); curvas y punto Q de diodo/BJT/MOS sobre la netlist (calc_bjt_polarizacion, calc_mos_q, solve del diodo) y diagrama_bandas con cualquier dopado y tensión; diseño de filtros por etapas (filtros_aprox, filtros_opamp, diseno_banda) con su Bode; solve_estabilidad con LGR dibujable (hoy da asíntotas, rupturas y cruces, no las ramas); evaluate_gum con cualquier modelo; trayectoria_smith y la adaptación; el convertidor DC-DC con sus formas de onda; sim_mc y sim_parametrico en Simular y medir. Las 210 calculadoras ya se pueden llamar con calcular(); lo que falta es devolver salidas uniformes (números, no objetos) para pintarlas.
 - **Evidencia / dónde:** Contraste de la maqueta con el motor en los ejemplos: bjt-q, bjt-polarizacion, zener, mos-q, orden-filtro, sallen-key, dcdc (todas las salidas coinciden); solve_estabilidad en 4 lazos (diagnóstico, MF y K crítica coinciden); evaluate_gum (u_c, k, U coinciden); trayectoria_smith (Γ en βl = 45° coincide); Transformar: mismas sustituciones que dibujo.pasos en 26 de 31 combinaciones circuito × modo (las 5 restantes: fasores, por CI-19, y Laplace con «AC 1», por CI-4; en media banda con BJT ninguno sustituye nada porque el motor no lo admite, CI-18); rd, rπ, gm, Vth y Rth coinciden donde se comparan. Nada de esto prueba las pestañas con otros datos.
-- **Estado:** parcial 2026-12-23: Transformar, Simular y medir, Dispositivos, Analógico y filtros, Control y Medida e incertidumbre ya llaman al motor (ver «UI-12: comparación con la maqueta»). Faltan Alta frecuencia y Energía
+- **Estado:** parcial 2026-12-23: Transformar, Simular y medir, Dispositivos, Analógico y filtros, Control, Medida e incertidumbre y Alta frecuencia ya llaman al motor (ver «UI-12: comparación con la maqueta»). Falta Energía
 
 #### CI-13 · Exámenes de circuitos para la Biblioteca
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Alta frecuencia en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- Carta de Smith con la carga, la línea (con pérdidas) y todas las redes que la adaptan (L-C, stub en paralelo o en serie, λ/4), con su banda, valores comerciales y salida a Resolver; y las 17 calculadoras de RF. `domain/circuits/rf/matching_network.py`, `application/smith_bench.py`, `application/circuit_tool_rf.py`, `application/circuit_tool_adapters_rf.py`, `ui/qml_smith.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`. Sin migración.
+- Motor: **resultados que cambian**: las redes de «Amplificador de RF» salían para la impedancia conjugada y no adaptaban; «Rebotes» con C o L daba el final de una resistencia; `lc_match` da las cuatro redes cuando existen; una onda por z es TEM. **Cambia también en la app de widgets.**
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Alta frecuencia».
+
 ## 2026-12-23 — Medida e incertidumbre en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - Presupuesto de incertidumbre (GUM) con la hoja del instrumento, varias lecturas, certificado, correlación, límites y comprobación por sorteo; y las 22 calculadoras de medida y unidades. `application/uncertainty_budget.py`, `application/circuit_tool_measurement.py`, `ui/qml_budget.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml/InputFlow.qml`. Sin migración.

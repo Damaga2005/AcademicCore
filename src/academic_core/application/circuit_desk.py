@@ -51,6 +51,7 @@ def pretty(text: str) -> str:
         return f"{magnitud(num(m[1]), m[4])}{angle}"
     out = _QUANTITY.sub(one, text)
     out = _PLAIN.sub(lambda m: m[1].replace("-", "−") if m[1].lstrip("-").isdigit() and len(m[1]) < 7 else numero(num(m[1])), out)
+    out = re.sub(rf"\bj({_NUM})(?![\w.])", lambda m: "j" + numero(num(m[1])), out).replace(" - j", " − j")
     out = re.sub(r"\bs\*s\*s\b", "s³", out)
     out = re.sub(r"\bs\*s\b", "s²", out)
     out = re.sub(r"(?<=\d )u(?=[FHAVWSsm]\b)", "µ", out)

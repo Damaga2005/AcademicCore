@@ -93,7 +93,7 @@ def test_what_is_missing_or_wrong_is_said_with_its_symbol():
 
 #: Donde «inf» es un dato con sentido y el motor lo admite: sin carga, sin divisor, β ideal o contacto óhmico.
 OPEN = {("barra-iluminada-contactos", "s"), ("bjt-desde-gm", "beta"), ("bjt-configuraciones", "re"), ("bjt-configuraciones", "rl"), ("bjt-configuraciones", "rb"), ("ec-re-parcial", "rl"),
-        ("ec-re-parcial", "ra"), ("ec-re-parcial", "rb"), ("potenciometro-emisor", "rl"), ("margen-bjt", "rl"), ("margen-mos", "rl"), ("etapa-mos", "rg")}
+        ("ec-re-parcial", "ra"), ("ec-re-parcial", "rb"), ("potenciometro-emisor", "rl"), ("margen-bjt", "rl"), ("margen-mos", "rl"), ("etapa-mos", "rg"), ("rebotes", "rl")}
 
 
 @pytest.mark.parametrize(("area", "tool"), ALL)
