@@ -55,7 +55,9 @@ def test_dio13_i0_del_motor_es_la_cuenta_y_100_pa_no_sale_de_ningun_redondeo():
     a = mp.findroot(lambda x: (mp.e ** (v2 / x) - 1) / (mp.e ** (v1 / x) - 1) - i2 / i1,
                     (v2 - v1) / mp.log(i2 / i1))
     i0 = i1 / (mp.e ** (v1 / a) - 1)
-    motor = _motor(D.calc_diodo_ajuste("0.25 mA", "0.6 V", "100 mA", "0.85 V", "25 mV"), "I0")
+    res_dio = D.calc_diodo_ajuste("0.25 mA", "0.6 V", "100 mA", "0.85 V", "25 mV")
+    assert res_dio.sello.ok  # CI-8 (§25 gate evidencia): segundo camino de CI-CALC-diodo-ajuste
+    motor = _motor(res_dio, "I0")
     assert abs(motor / i0 - 1) < mp.mpf("1e-12")
     assert abs(i0 - mp.mpf("142.23e-12")) < mp.mpf("0.01e-12")
     # m redondeada a 2 decimales en [1,60; 1,70] y VT ∈ {25; 25,85; 26} mV, desde cualquiera de
@@ -73,7 +75,9 @@ def test_dio13_i0_del_motor_es_la_cuenta_y_100_pa_no_sale_de_ningun_redondeo():
 # ------------------------------------------------------------ EHU-FET-01 ---
 
 def test_fet01_rs_del_motor_y_320_ohm_con_raiz_de_un_medio_igual_a_0_7():
-    motor = _motor(D.calc_jfet_diseno("15 mA", "-8 V", "12 V", "9 V", fraccion_idss="1/2"), "RS")
+    res_fet = D.calc_jfet_diseno("15 mA", "-8 V", "12 V", "9 V", fraccion_idss="1/2")
+    assert res_fet.sello.ok  # CI-8 (§25 gate evidencia): segundo camino de CI-CALC-jfet-diseno
+    motor = _motor(res_fet, "RS")
     rs = 8 * (1 - mp.sqrt(mp.mpf("0.5"))) / mp.mpf("7.5e-3")
     assert abs(motor / rs - 1) < mp.mpf("1e-12") and abs(rs - mp.mpf("312.42")) < mp.mpf("0.01")
     assert 8 * (1 - F(7, 10)) / F(75, 10000) == 320            # exacto
@@ -85,6 +89,7 @@ def test_bjt06_beta_oficial_sale_de_gamma_y_alfa_t_redondeados():
     r = P.calc_bjt_componentes("pnp", "1e18 cm-3", "1e15 cm-3", "1e16 cm-3", "3 um", "2 um", "200 um",
                                "5 cm2/s", "7 cm2/s", "6 cm2/s", "0.3 um", "50 um", "20 um",
                                ni="1.5e10 cm-3", vt="25 mV")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-bjt-componentes
     a = _motor(r, "alfa")
     assert abs(_motor(r, "beta") - a / (1 - a)) < mp.mpf("1e-9")      # β = α/(1 − α) del motor
     a_red = F("0.9953") * F("0.9992")                              # γ y α_T oficiales, redondeados

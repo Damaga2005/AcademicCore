@@ -12,12 +12,13 @@ import xml.etree.ElementTree as ET
 
 from academic_core.documents import ast as A
 from academic_core.documents import limits as L
+from academic_core.documents import symbol_font
 from academic_core.documents.office_security import read_zip_member, safe_open_zip
 from academic_core.documents.omml import omml_to_latex
 from academic_core.errors import AdapterError, ValidationError
 
 PARSER_NAME = "docx-adapter"
-PARSER_VERSION = "1.0"
+PARSER_VERSION = "1.1"
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
@@ -41,23 +42,111 @@ def _style_of(p) -> str:
     return ""
 
 
-def _runs(p) -> list:
+_SUPERSCRIPT = str.maketrans("0123456789+-−=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ⁿⁱ")
+_SUBSCRIPT = str.maketrans("0123456789+-−=()aehiklmnoprstx", "₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎ₐₑₕᵢₖₗₘₙₒₚᵣₛₜₓ")
+#: elements that only wrap runs and equations
+_WRAPPERS = {"ins", "smartTag", "sdt", "sdtContent", "fldSimple", "customXml", "moveTo"}
+
+
+def _run_text(r) -> str:
     out = []
-    for r in p:
-        if _local(r.tag) != "r":
-            continue
-        t = "".join(t.text or "" for t in r.iter() if _local(t.tag) == "t")
-        if not t:
-            continue
-        b = any(_local(x.tag) == "b" for x in r.iter())
-        i = any(_local(x.tag) == "i" for x in r.iter())
-        node: A.Node = A.text(t)
-        if i:
-            node = A.emphasis([node])
-        if b:
-            node = A.strong([node])
-        out.append(node)
-    return out
+    for c in r:
+        name = _local(c.tag)
+        if name == "t":
+            out.append(c.text or "")
+        elif name == "tab":
+            out.append("\t")
+        elif name in ("br", "cr"):
+            out.append("\n")
+        elif name == "noBreakHyphen":
+            out.append("-")
+        elif name == "sym":  # a character of a symbol font, e.g. Symbol
+            try:
+                out.append(symbol_font.translate(chr(int(c.get(f"{_W}char", ""), 16) | 0xF000)))
+            except (ValueError, OverflowError):
+                pass
+    return "".join(out)
+
+
+def _flag(properties, name: str) -> bool:
+    element = properties.find(f"{_W}{name}") if properties is not None else None
+    return element is not None and element.get(f"{_W}val", "true") not in ("0", "false", "off", "none")
+
+
+def _run(r) -> list:
+    text = _run_text(r)
+    if not text:
+        return []
+    properties = r.find(f"{_W}rPr")
+    raised = properties.find(f"{_W}vertAlign") if properties is not None else None
+    position = raised.get(f"{_W}val", "") if raised is not None else ""
+    if position in ("superscript", "subscript"):
+        table = _SUPERSCRIPT if position == "superscript" else _SUBSCRIPT
+        converted = text.translate(table)
+        if all(a != b or a.isspace() for a, b in zip(text, converted)):
+            text = converted
+        else:  # no Unicode form for every character: keep it as math
+            mark = "^" if position == "superscript" else "_"
+            plain = "".join("\\" + c if c in "{}%#$&_" else c for c in text)
+            return [A.equation(f"{mark}{{\\text{{{plain}}}}}", "latex", False)]
+    node: A.Node = A.text(text)
+    if _flag(properties, "i"):
+        node = A.emphasis([node])
+    if _flag(properties, "b"):
+        node = A.strong([node])
+    return [node]
+
+
+class _Inline:
+    """The content of a paragraph in reading order: text, equations, links, images."""
+
+    def __init__(self, rels: dict, images: dict, warnings: list):
+        self.rels, self.images, self.warnings = rels, images, warnings
+        self.equations = 0
+
+    def math(self, element, display: bool) -> list:
+        try:
+            latex = omml_to_latex(element).strip()
+        except (AdapterError, ValidationError) as e:
+            self.warnings.append(f"omml skipped: {e}")
+            return []
+        if not latex:
+            return []
+        self.equations += 1
+        return [A.equation(latex, "latex", display)]
+
+    def of(self, parent) -> list:
+        out: list = []
+        for child in parent:
+            name = _local(child.tag)
+            if child.tag == f"{_M}oMathPara":
+                for math in child.findall(f"{_M}oMath"):
+                    out.extend(self.math(math, True))
+            elif child.tag == f"{_M}oMath":
+                out.extend(self.math(child, False))
+            elif name == "r":
+                out.extend(_run(child))
+                out.extend(self.picture(child))
+            elif name == "hyperlink":
+                inner = self.of(child)
+                target = self.rels.get(next((v for k, v in child.attrib.items() if _local(k) == "id"), ""), "")
+                if inner and target:
+                    out.append(A.link(target, inner))
+                else:
+                    out.extend(inner)
+            elif name in _WRAPPERS:
+                out.extend(self.of(child))
+        return out
+
+    def picture(self, run) -> list:
+        out = []
+        for element in run.iter():
+            if _local(element.tag) in ("blip", "imagedata"):
+                key = next((v for k, v in element.attrib.items() if _local(k) in ("embed", "id")), "")
+                blob = self.images.get(self.rels.get(key, "").split("/")[-1])
+                if blob:
+                    out.append(A.image(f"cas:{blob}", ""))
+        return out
 
 
 def parse_docx(data: bytes, put=None, filename: str = "") -> tuple[A.Document, list[str]]:
@@ -98,6 +187,18 @@ def parse_docx(data: bytes, put=None, filename: str = "") -> tuple[A.Document, l
                     meta["author"] = el.text.strip()
         except ValidationError:
             pass
+        stored: dict[str, str] = {}
+        images = 0
+        for info in zf.infolist():  # word/media → CAS, before the text that shows them
+            if info.filename.startswith("word/media/") and not info.is_dir():
+                with zf.open(info.filename) as fh:
+                    blob = fh.read(L.MAX_ASSET_BYTES + 1)
+                if len(blob) > L.MAX_ASSET_BYTES:
+                    warnings.append(f"asset skipped (oversize): {info.filename}")
+                    continue
+                if put is not None:
+                    stored[info.filename.split("/")[-1]] = put(blob)
+                images += 1
         body = None
         for c in root:
             if _local(c.tag) == "body":
@@ -105,25 +206,14 @@ def parse_docx(data: bytes, put=None, filename: str = "") -> tuple[A.Document, l
                 break
         if body is None:
             raise ValidationError("MALFORMED_DOCX: no w:body", code="AC-VAL-235")
+        inline = _Inline(rels, stored, warnings)
         blocks: list[A.Node] = []
-        math_count = images = tables = 0
+        tables = 0
         for child in body:
             kind = _local(child.tag)
             if kind == "p":
-                style = _style_of(child)
-                hm = _HEADING.search(style)
-                # OMML in paragraph
-                ommls = [g for g in child.iter() if _local(g.tag) in ("oMath", "oMathPara")]
-                inlines = _runs(child)
-                for o in ommls:
-                    try:
-                        latex = omml_to_latex(o).strip()
-                    except (AdapterError, ValidationError) as e:
-                        warnings.append(f"omml skipped: {e}")
-                        continue
-                    if latex:
-                        inlines.append(A.equation(latex, "latex", _local(o.tag) == "oMathPara"))
-                        math_count += 1
+                hm = _HEADING.search(_style_of(child))
+                inlines = inline.of(child)
                 if not inlines and not _text_of(child).strip():
                     continue
                 if hm:
@@ -140,8 +230,12 @@ def parse_docx(data: bytes, put=None, filename: str = "") -> tuple[A.Document, l
                     for tc in tr:
                         if _local(tc.tag) != "tc":
                             continue
-                        txt = " ".join(_text_of(p) for p in tc if _local(p.tag) == "p").strip()
-                        cells.append(A.table_cell([A.text(txt)]))
+                        content: list = []
+                        for p in tc:
+                            if _local(p.tag) == "p":
+                                part = inline.of(p)
+                                content.extend(([A.text(" ")] if content and part else []) + part)
+                        cells.append(A.table_cell(content or [A.text("")]))
                     if cells:
                         rows.append(A.table_row(cells))
                 if rows:
@@ -152,17 +246,7 @@ def parse_docx(data: bytes, put=None, filename: str = "") -> tuple[A.Document, l
             if len(blocks) > L.MAX_DOCUMENT_NODES:
                 raise AdapterError("TRACE_LIMIT: DOCX exceeds node budget",
                                    code="AC-ADP-237")
-        # word/media images → CAS
-        for info in zf.infolist():
-            if info.filename.startswith("word/media/") and not info.is_dir():
-                with zf.open(info.filename) as fh:
-                    blob = fh.read(L.MAX_ASSET_BYTES + 1)
-                if len(blob) > L.MAX_ASSET_BYTES:
-                    warnings.append(f"asset skipped (oversize): {info.filename}")
-                    continue
-                if put is not None:
-                    put(blob)
-                images += 1
+        math_count = inline.equations
         history = [{"parser": PARSER_NAME, "version": PARSER_VERSION, "source": filename,
                     "math_findings": math_count, "images": images, "tables": tables}]
         doc = A.Document(A.Metadata(title=meta["title"], author=meta["author"],

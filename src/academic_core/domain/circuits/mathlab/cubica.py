@@ -22,6 +22,7 @@ Incluye: Definiciones públicas: raices, raices_cuartica, raices_irreducible, se
 
 from __future__ import annotations
 
+import functools
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
@@ -48,10 +49,9 @@ def _bonito(e):
     return r
 
 
-def raices(q: list[Fraction]) -> list[tuple]:
-    """[("real", r)] o [("real", r), ("par", α, β)] (raíz α ± iβ) de la cúbica mónica q."""
-    q = [Fraction(c) / q[-1] for c in q]
-    c0, b, a = q[0], q[1], q[2]
+@functools.lru_cache(maxsize=512)
+def _raices_monica(c0: Fraction, b: Fraction, a: Fraction) -> tuple[tuple, ...]:
+    q = [c0, b, a, Fraction(1)]
     p = b - a * a / 3
     qq = 2 * a ** 3 / 27 - a * b / 3 + c0
     desp = Q.num(-a / 3)
@@ -74,7 +74,13 @@ def raices(q: list[Fraction]) -> list[tuple]:
                     _bonito(expresiones_ast.Mul(expresiones_ast.Div(expresiones_ast.Root(2, expresiones_ast.Num(3)), expresiones_ast.Num(2)),
                                    expresiones_ast.Call("abs", (expresiones_ast.Sub(u, v),))))))
     _comprueba(q, out)
-    return out
+    return tuple(out)
+
+
+def raices(q: list[Fraction]) -> list[tuple]:
+    """[("real", r)] o [("real", r), ("par", α, β)] (raíz α ± iβ) de la cúbica mónica q."""
+    lead = Fraction(q[-1])
+    return list(_raices_monica(Fraction(q[0]) / lead, Fraction(q[1]) / lead, Fraction(q[2]) / lead))
 
 
 def raices_cuartica(q: list[Fraction]) -> list[tuple]:

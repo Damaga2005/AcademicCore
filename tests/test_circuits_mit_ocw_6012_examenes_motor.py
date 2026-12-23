@@ -128,6 +128,7 @@ def test_s08_e1_p1c_phi_bi_del_diodo():
 
 def test_s08_e1_p2a_corrientes_de_difusion_parcial():
     je = P.calc_transporte("0.16", dpdx=f"{(0 - 1e13) / 2e-4 * 1e8:.12g}", vt="0.025 V", portador="n")
+    assert je.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-transporte
     jh = P.calc_transporte("0.06", dpdx=f"{(1e14 - 5e14) / 1e-4 * 1e8:.12g}", vt="0.025 V")
     je_a_cm2 = float(je.valor["J_dif"]) * 1e-4
     jh_a_cm2 = float(jh.valor["J_dif"]) * 1e-4

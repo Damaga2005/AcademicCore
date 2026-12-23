@@ -74,8 +74,8 @@ LEYES: list[Ley] = [
     # -- cuántica
     Ley("calculadora_radiacio_cos_negre_planck", {
         "T": "T|temperatura_k|K", "e": r"\varepsilon|emisividad|", "A": "A|area_m2|m^{2}", "l": r"\lambda|lambda_eval_m|m", "h": _H, "c": _C, "k": _K, "b": r"b|=2.897771955e-3|m\cdot K", "s": r"\sigma|=sigma_sb|W/(m^{2}\cdot K^{4})", "L": r"\lambda_{max}|lambda_max_m|m",
-        "M": "M|intensidad_total_w_m2|W/m^{2}", "P": "P|potencia_total_w|W", "x": "x||", "u": r"u_{\lambda}|u_planck_j_m4|J/m^{4}", "f": r"\nu_{pico}|frecuencia_pico_hz|Hz"}, [
-        ("Ley de Wien", "L", r"\frac{«b»}{«T»}"), ("", "f", r"\frac{«c»}{«L»}"), ("Ley de Stefan-Boltzmann", "M", "«e»·«s»·«T»^{4}"), ("", "P", "«M»·«A»"), ("Ley de Planck", "x", r"\frac{«h»·«c»}{«l»·«k»·«T»}"),
+        "M": "M|intensidad_total_w_m2|W/m^{2}", "P": "P|potencia_total_w|W", "x": "x||", "u": r"u_{\lambda}|u_planck_j_m4|J/m^{4}", "f": r"\nu_{pico}|frecuencia_pico_hz|Hz", "w": r"b'|=5.878925757e10|Hz/K"}, [
+        ("Ley de Wien", "L", r"\frac{«b»}{«T»}"), ("El máximo en frecuencia tiene su propia constante", "f", "«w»·«T»"), ("Ley de Stefan-Boltzmann", "M", "«e»·«s»·«T»^{4}"), ("", "P", "«M»·«A»"), ("Ley de Planck", "x", r"\frac{«h»·«c»}{«l»·«k»·«T»}"),
         ("", "u", r"\frac{8·\pi·«h»·«c»}{«l»^{5}}·\frac{1}{\exp\left(«x»\right) - 1}")]),
     Ley("calculadora_efecte_fotoelectric_compton", {
         "l": r"\lambda|lambda_incidente_m|m", "W": "W|trabajo_extraccion_ev|eV", "t": r"\theta|angulo_compton_deg|°", "h": _H, "c": _C, "e": _E, "m": _ME, "E": "E|e_fot_ev|eV", "f": r"\nu_{0}|frecuencia_umbral_hz|Hz", "L": r"\lambda_{0}|lambda_umbral_nm*1e-9|m",

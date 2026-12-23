@@ -12,20 +12,30 @@ from __future__ import annotations
 import math
 from typing import Any
 
-import numpy as np
-
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
-from academic_core.domain.circuits.physics.contrato import error, num, req
+from academic_core.domain.circuits.physics.contrato import error, num, req, unsupported
 from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy
 from academic_core.domain.circuits.physics.graficas import muestrear as _muestrear
 from academic_core.domain.circuits.physics.graficas import serie_xy as _serie_xy
+
+
+def _numpy():
+    """numpy al llamar, no al importar (CI-16 D10: numpy solo como dependencia
+    opcional). Sin numpy la operación se rehúsa con UNSUPPORTED en vez de romper."""
+    try:
+        import numpy
+    except ImportError as exc:  # pragma: no cover - depende del entorno
+        raise unsupported("esta simulación necesita numpy, que no está instalado") from exc
+    return numpy
 
 
 def _validar_n_pasos(entrada: dict[str, Any]) -> int:
     crudo = req(entrada, "n_pasos")
     if isinstance(crudo, bool) or not isinstance(crudo, (int, float)) or int(crudo) != crudo or int(crudo) <= 0:
         raise error("BAD_INPUT", f"«n_pasos» debe ser un entero positivo, llegó {crudo!r}")
+    if int(crudo) > 200_000:
+        raise error("BAD_INPUT", f"«n_pasos» ≤ 200000 (presupuesto de cálculo declarado), llegó {int(crudo)}")
     return int(crudo)
 
 
@@ -102,7 +112,8 @@ def integrador_edo_convergencia(entrada: dict[str, Any], traza: Trace) -> dict[s
         orden = float("inf")
     else:
         orden = 0.0
-    verificado = err_2n <= err_n * 1.000001 if err_n > 0 else err_2n == 0.0
+    # al nivel del redondeo doblar los pasos ya no reduce el error: eso no es una discrepancia
+    verificado = err_2n <= max(err_n * 1.000001, 1e-11 * max(abs(x_bool), abs(y_ini[0]), 1e-300))
     _xs_g, _ys_g = _muestrear(lambda tt: exacta(tt), 0.0, t_final if t_final > 0 else 1.0)
     grafica_edo = _grafica_xy(
         [_serie_xy("x(t) analítica", _xs_g, _ys_g)], "t (s)", "x",
@@ -138,6 +149,24 @@ def integrador_edo_convergencia(entrada: dict[str, Any], traza: Trace) -> dict[s
     }
 
 
+def _avanzar(paso, a, b, n_pasos: int):
+    """Aplica ``paso(origen, destino)`` ``n_pasos`` veces alternando los dos búferes.
+
+    Cerca del estacionario el campo acaba repitiéndose bit a bit, fijo o alternando entre dos
+    estados (último bit). Desde que se detecta, el resultado de los pasos restantes está
+    determinado por la paridad y se devuelve sin calcularlos: es el mismo campo, bit a bit.
+    """
+    np = _numpy()
+    for k in range(n_pasos):
+        anterior = b.copy() if k % 64 == 63 else None
+        paso(a, b)
+        a, b = b, a
+        if anterior is not None and np.array_equal(a, anterior):
+            # estado(k+1) == estado(k-1)
+            return a if (n_pasos - k - 1) % 2 == 0 else b
+    return a
+
+
 def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Calor 1D explicito FTCS en una barra con extremos Dirichlet constantes (PHY-CMP-002).
 
@@ -147,6 +176,7 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
     comparacion en el centro; ademas, contraste con el perfil lineal
     estacionario en el centro.
     """
+    np = _numpy()
     alfa = num(entrada, "difusividad_m2_s")
     longitud = num(entrada, "longitud_m")
     n_raw = req(entrada, "n_puntos")
@@ -157,6 +187,8 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
     if isinstance(n_raw, bool) or not isinstance(n_raw, (int, float)) or int(n_raw) != n_raw or int(n_raw) < 5:
         raise error("BAD_INPUT", f"«n_puntos» debe ser un entero >= 5, llegó {n_raw!r}")
     n_puntos = int(n_raw)
+    if n_puntos > 10_001:
+        raise error("BAD_INPUT", f"«n_puntos» ≤ 10001, llegó {n_puntos}")
     if alfa <= 0 or longitud <= 0 or t_final < 0:
         raise error("BAD_INPUT", "difusividad/longitud > 0 y t_final >= 0 requeridos")
 
@@ -168,19 +200,32 @@ def simulacion_calor_1d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
             return temp.tolist()
         dt_estable = 0.4 * dx * dx / alfa
         n_pasos = max(1, math.ceil(t_final / dt_estable))
+        if n_pasos > 1_000_000 or n_pasos * n > 500_000_000:
+            raise error("BAD_INPUT", f"la malla exige {n_pasos} subpasos con {n} puntos: reduce n_puntos, difusividad o t_final")
         dt = t_final / n_pasos
         r_coef = alfa * dt / (dx * dx)
-        for _ in range(n_pasos):
-            nueva = temp.copy()
-            nueva[1:-1] = temp[1:-1] + r_coef * (temp[:-2] - 2.0 * temp[1:-1] + temp[2:])
-            nueva[0], nueva[-1] = t_izq, t_der
-            temp = nueva
-        return temp.tolist()
+        # dos búferes fijos (los extremos no cambian) y operaciones en el mismo orden que
+        # T + r*(T_izq - 2T + T_der): mismo resultado bit a bit sin reservar memoria por paso
+        a, b = temp, temp.copy()
+        lap, doble = np.empty(n - 2), np.empty(n - 2)
+
+        # las vistas de cada búfer se cortan una sola vez
+        vistas = {id(m): (m[1:-1], m[:-2], m[2:]) for m in (a, b)}
+
+        def paso(o, d):
+            c, izq, der = vistas[id(o)]
+            np.multiply(c, 2.0, out=doble)
+            np.subtract(izq, doble, out=lap)
+            np.add(lap, der, out=lap)
+            np.multiply(lap, r_coef, out=lap)
+            np.add(c, lap, out=vistas[id(d)][0])
+
+        return _avanzar(paso, a, b, n_pasos).tolist()
 
     perfil = correr(n_puntos)
     perfil_doble = correr(2 * n_puntos - 1)
     centro = n_puntos // 2
-    centro_doble = perfil_doble[(2 * n_puntos - 1) // 2]
+    centro_doble = perfil_doble[2 * centro]  # el mismo punto físico en la malla fina
     diff_convergencia = abs(perfil[centro] - centro_doble)
     lineal_centro = 0.5 * (t_izq + t_der)
     verificado = diff_convergencia <= 0.01 * max(1.0, abs(perfil[centro]))
@@ -221,6 +266,7 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
     con doble resolución espacial (2Nx-1, 2Ny-1) y comparación en el centro;
     límite declarado de pasos (< 200000) para no explotar en runtime.
     """
+    np = _numpy()
     alfa = num(entrada, "difusividad_m2_s")
     lx = num(entrada, "longitud_x_m")
     ly = num(entrada, "longitud_y_m")
@@ -256,6 +302,8 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
             m[0, -1] = 0.5 * (t_der + t_abj)
             m[-1, 0] = 0.5 * (t_izq + t_arr)
             m[-1, -1] = 0.5 * (t_der + t_arr)
+        if max(nxp, nyp) > 1001:
+            raise error("BAD_INPUT", "como mucho 501 puntos por eje (la comprobación dobla la resolución)")
         aplicar_bordes(temp)
         if t_final == 0:
             return temp.tolist()
@@ -263,23 +311,36 @@ def simulacion_calor_2d_explicita(entrada: dict[str, Any], traza: Trace) -> dict
         n_pasos = math.ceil(t_final / dt_max)
         if n_pasos > 200000:
             raise error("BAD_INPUT", f"t_final exige {n_pasos} subpasos (> 200000): reduce difusividad o t_final, o baja la resolución")
+        if n_pasos * nxp * nyp > 2_000_000_000:
+            raise error("BAD_INPUT", f"{n_pasos} subpasos sobre {nxp}×{nyp} puntos exceden el presupuesto: baja la resolución o t_final")
         dt = t_final / n_pasos
         rx = alfa * dt / (dx * dx)
         ry = alfa * dt / (dy * dy)
-        for _ in range(n_pasos):
-            nueva = temp.copy()
-            nueva[1:-1, 1:-1] = temp[1:-1, 1:-1] \
-                + rx * (temp[1:-1, :-2] - 2.0 * temp[1:-1, 1:-1] + temp[1:-1, 2:]) \
-                + ry * (temp[:-2, 1:-1] - 2.0 * temp[1:-1, 1:-1] + temp[2:, 1:-1])
-            aplicar_bordes(nueva)
-            temp = nueva
-        return temp.tolist()
+        a, b = temp, temp.copy()
+        forma = (nyp - 2, nxp - 2)
+        lx_, ly_, doble = np.empty(forma), np.empty(forma), np.empty(forma)
+
+        vistas = {id(m): (m[1:-1, 1:-1], m[1:-1, :-2], m[1:-1, 2:], m[:-2, 1:-1], m[2:, 1:-1]) for m in (a, b)}
+
+        def paso(o, d):
+            c, oeste, este, sur, norte = vistas[id(o)]
+            np.multiply(c, 2.0, out=doble)
+            np.subtract(oeste, doble, out=lx_)
+            np.add(lx_, este, out=lx_)
+            np.multiply(lx_, rx, out=lx_)
+            np.add(c, lx_, out=lx_)
+            np.subtract(sur, doble, out=ly_)
+            np.add(ly_, norte, out=ly_)
+            np.multiply(ly_, ry, out=ly_)
+            np.add(lx_, ly_, out=vistas[id(d)][0])
+
+        return _avanzar(paso, a, b, n_pasos).tolist()
 
     perfil = correr(nx, ny)
     perfil_doble = correr(2 * nx - 1, 2 * ny - 1)
     cx, cy = nx // 2, ny // 2
     centro = perfil[cy][cx]
-    centro_doble = perfil_doble[(2 * ny - 1) // 2][(2 * nx - 1) // 2]
+    centro_doble = perfil_doble[2 * cy][2 * cx]  # el mismo punto físico en la malla fina
     diff = abs(centro - centro_doble)
     plano = min(min(f) for f in perfil)
     techo = max(max(f) for f in perfil)

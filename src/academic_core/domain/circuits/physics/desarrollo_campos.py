@@ -178,7 +178,7 @@ LEYES: list[Ley] = [
         ("La lámina emite a los dos lados", "H", r"\frac{«K»}{2}"), ("", "z", r"\frac{120·\pi}{«n»}"), ("", "E", "«z»·«H»"), ("Potencia", "S", "«E»·«H»"), ("", "T", "2·«S»")]),
     Ley("triangulacio_radar_directe_i_reflexio_terra", {
         "h": "H_{0}|H_torre_m|m", "p": r"\theta_{1}|theta1_deg|°", "q": r"\theta_{2}|theta2_deg|°", "L": "L|L_distancia_horitzontal_m|m", "H": "H|H_avio_m|m", "a": "d_{1}|longitud_raig_directe_m|m", "b": "d_{2}|longitud_raig_reflectit_m|m",
-        "C": "c|=c|m/s", "t": r"\Delta t|delta_T_s|s", "e": r"\Delta d|c_Delta_T_m|m", "D": r"\Delta d|diferencia_camins_m|m"}, [
+        "C": "c|c_m_s|m/s", "t": r"\Delta t|delta_T_s|s", "e": r"\Delta d|c_Delta_T_m|m", "D": r"\Delta d|diferencia_camins_m|m"}, [
         ("Diferencia de camino medida", "e", "«C»·«t»"), ("Rayo directo y rayo reflejado en el suelo", "a", r"\frac{«H» - «h»}{\sin «p»}"), ("", "b", r"-\frac{«H» + «h»}{\cos «q»}"), ("", "D", "«b» - «a»"), ("Distancia horizontal", "L", r"\frac{«H» - «h»}{\tan «p»}")]),
     Ley("histeresis_magnetica_puntos", {}, (), segun=_ciclo),
     Ley("enlace_optico_modulado", {

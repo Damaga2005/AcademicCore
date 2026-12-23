@@ -224,8 +224,7 @@ class _PlotWidget(QWidget):
             if len(pts) < 2:
                 continue
             if style == "primary":
-                color = getattr(tokens, "accent", None) or theme.AERO_CURVE
-                pen = QPen(QColor(color), 2)
+                pen = QPen(QColor(tokens.accent), 2)
             else:
                 pen = QPen(QColor(tokens.secondary), 1)
             p.setPen(pen)

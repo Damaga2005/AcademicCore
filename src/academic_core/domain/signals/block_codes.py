@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 # ---------------------------------------------------------------------------
 # Hamming de bloque
@@ -23,6 +25,7 @@ class HammingCode:
 
 def hamming_encode(code: HammingCode, data_bits: Sequence[int]) -> List[int]:
     """Hamming sistematico: posiciones potencia de dos son parity bits."""
+    require_finite("hamming_encode", locals())
     data = _check_bits(data_bits)
     if len(data) != code.k:
         raise SignalsError(SignalsStatus.INVALID, f"Se necesitan {code.k} bits de datos")
@@ -45,6 +48,7 @@ def hamming_encode(code: HammingCode, data_bits: Sequence[int]) -> List[int]:
 
 def hamming_decode(code: HammingCode, word: Sequence[int]) -> Tuple[List[int], int]:
     """Decodifica corrigiendo un error simple. Devuelve (datos, posicion_error_1index o 0)."""
+    require_finite("hamming_decode", locals())
     w = _check_bits(word)
     if len(w) != code.n:
         raise SignalsError(SignalsStatus.INVALID, f"La palabra debe tener {code.n} bits")
@@ -75,8 +79,10 @@ def hamming_decode(code: HammingCode, word: Sequence[int]) -> Tuple[List[int], i
 # Intercalador de bloque
 # ---------------------------------------------------------------------------
 
+@fail_closed
 def block_interleave(bits: Sequence[int], rows: int, cols: int) -> List[int]:
     """Escribe por filas y lee por columnas (rellena con ceros al final)."""
+    require_finite("block_interleave", locals())
     data = _check_bits(bits)
     if rows < 1 or cols < 1:
         raise SignalsError(SignalsStatus.INVALID, "rows/cols >= 1 requeridos")
@@ -87,6 +93,7 @@ def block_interleave(bits: Sequence[int], rows: int, cols: int) -> List[int]:
 
 def block_deinterleave(bits: Sequence[int], rows: int, cols: int) -> List[int]:
     """Inversa del intercalado por bloque."""
+    require_finite("block_deinterleave", locals())
     data = _check_bits(bits)
     if len(data) != rows * cols:
         raise SignalsError(SignalsStatus.INVALID, "La longitud debe ser rows*cols")

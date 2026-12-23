@@ -36,6 +36,7 @@ VI = [-5, -2, -0.5, -0.01, 0, 0.01, 0.5, 2, 5]
 
 def test_media_onda_y_completa():
     m = nl.calc_rectificador_precision("media", "10 kohm", "20 kohm", VI)
+    assert m.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-rectificador-precision
     ok(m)
     for x, y in m.valor["curva"]:
         assert F(y) == pytest.approx(-2 * min(F(x), 0.0) if F(x) < 0 else 0.0, abs=1e-12)
@@ -69,6 +70,7 @@ def test_rectificador_dominio():
 # --- AN-35 ---------------------------------------------------------------------------------
 def test_log_contra_inversion_scipy():
     r = nl.calc_log_antilog("log", "10 kohm", "1e-14 A", vi="1 V", dt="10")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-log-antilog
     ok(r)
     I = 1.0 / 1e4
     vd = optimize.brentq(lambda x: 1e-14 * (math.exp(x / VT) - 1) - I, 0, 1.5, xtol=1e-15)
@@ -105,6 +107,7 @@ def test_log_antilog_dominio():
 # --- AN-47 ---------------------------------------------------------------------------------
 def test_ruido_de_amplificador_y_rs_optima():
     r = nl.calc_figura_ruido("5e-9", "1e-12", "1 kohm", "290")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-figura-ruido
     ok(r)
     en, inn, Rs, kT = 5e-9, 1e-12, 1e3, K_B * 290
     F_ = 1 + (en ** 2 + inn ** 2 * Rs ** 2) / (4 * kT * Rs)
@@ -176,6 +179,7 @@ def test_bandgap_con_resistencias_y_dominio():
 # --- AN-49 ---------------------------------------------------------------------------------
 def test_regulador_zener():
     r = nl.calc_regulador("zener", "12 V", "10 mA", "14 V", "20 mA", "5.1 V", "10 ohm", "220 ohm")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-regulador
     ok(r)
     Vz, rz, R = 5.1, 10.0, 220.0
     vo = lambda vin, io: Vz + rz * (((vin - Vz) / R - io) / (1 + rz / R))

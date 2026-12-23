@@ -202,7 +202,7 @@ def moviment_carrega_camp_magnetic(entrada: dict[str, Any], traza: Trace) -> dic
         raise error("BAD_INPUT", "Masa y B deben ser mayores que cero, q != 0")
 
     theta_rad = math.radians(theta_deg)
-    v_perp = v_total * math.sin(theta_rad)
+    v_perp = abs(v_total * math.sin(theta_rad))
     v_para = v_total * math.cos(theta_rad)
 
     omega = abs(q) * B / m
@@ -275,6 +275,8 @@ def selector_velocitats_wien(entrada: dict[str, Any], traza: Trace) -> dict[str,
     v_sel = E / B
     v_particula = num(entrada, "v_particula")
     q = num(entrada, "q")
+    if q == 0:
+        raise error("BAD_INPUT", "la carga q no puede ser nula")
 
     f_elec = q * E
     f_magn = q * v_particula * B
@@ -497,6 +499,8 @@ def ciclotro_energia_i_frequencia(entrada: dict[str, Any], traza: Trace) -> dict
     t_periodo = 1.0 / f_rf
 
     v_max = q * B * R / m
+    if v_max >= 2.99792458e8:
+        raise error("PHYSICAL_LIMIT", "la velocidad clásica sale >= c: el ciclotrón no relativista no aplica")
     k_max_J = 0.5 * m * v_max**2
     k_max_eV = k_max_J / E_CHARGE
     k_max_MeV = k_max_eV / 1e6
@@ -551,7 +555,7 @@ def ciclotro_energia_i_frequencia(entrada: dict[str, Any], traza: Trace) -> dict
         "sello": sello,
         "hipotesis": (
             ("resonancia_sincrona_RF", "cumplida"),
-            ("regimen_no_relativista", "cumplida"),
+            ("regimen_no_relativista", "cumplida" if v_max < 0.1 * 2.99792458e8 else "no_valida_usar_relativista"),
         ),
     }
 
@@ -624,9 +628,13 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
         I = num(entrada, "I")
         B = num(entrada, "B")
         q = num(entrada, "q")
+        if t <= 0 or w <= 0 or B == 0 or q == 0 or I == 0:
+            raise error("BAD_INPUT", "gruix y amplada positivos; I, B y q no nulos")
 
         if "VH" in entrada:
             vh = float(entrada["VH"])
+            if vh == 0:
+                raise error("BAD_INPUT", "VH no puede ser nulo")
             n = abs(I) * B / (t * q * vh)
             rh = 1.0 / (n * q)
             vd = vh / (B * w)
@@ -661,6 +669,8 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
             }
         else:
             n = num(entrada, "n")
+            if n <= 0:
+                raise error("BAD_INPUT", "la densidad n debe ser positiva")
             vh = (abs(I) * B) / (n * q * t)
             vd = vh / (B * w)
             rh = 1.0 / (n * q)

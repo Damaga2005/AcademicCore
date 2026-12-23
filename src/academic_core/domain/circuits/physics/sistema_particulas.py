@@ -169,6 +169,8 @@ def centro_de_masas_continuo(entrada: dict[str, Any], traza: Trace) -> dict[str,
 
     elif geometria == "placa_semicircular":
         R = num(entrada, "R")
+        if R <= 0:
+            raise error("BAD_RADIUS", "El radio R debe ser estrictamente positivo")
         y_cm = (4.0 * R) / (3.0 * math.pi)
         r_cm = [0.0, y_cm, 0.0]
 
@@ -355,6 +357,8 @@ def masa_reducida_y_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[s
         m2 = num(entrada, "m2")
         R = num(entrada, "R")  # 384000 km en metros
 
+        if m1 <= 0 or m2 <= 0 or R <= 0:
+            raise error("BAD_INPUT", "M1, m2 y R deben ser estrictamente positivos")
         mu = (m1 * m2) / (m1 + m2)
         R_cm = (m2 * R) / (m1 + m2)
 
@@ -374,7 +378,7 @@ def masa_reducida_y_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[s
         # Segundo camino: equilibrio de fuerza centrípeta y gravitatoria de la Luna en torno al CM
         # R_luna = R - R_cm = (m1 / (m1+m2)) * R
         # G*m1*m2/R^2 = m2 * omega^2 * R_luna => omega^2 = G*m1 / (R^2 * R_luna) = G*(m1+m2)/R^3
-        omega_sq = (G_GRAV * (m1 + m2)) / (R ** 3)
+        omega_sq = (G_GRAV * m1) / ((R ** 2) * (R - R_cm))
         T_camino2 = 2.0 * math.pi / math.sqrt(omega_sq)
         disc = abs(T_segundos - T_camino2)
         sello = Seal(VERIFIED if iguales(T_segundos, T_camino2) else DISCREPANT, "equilibrio_fuerza_gravitatoria_centripeta", f"error={disc:.2e}")

@@ -274,7 +274,7 @@ registra(Calculadora(
     ("M", "D", "Vo", "IL", "dIL", "dVC", "K", "Kcrit", "modo", "eta"),
     "balance voltios-segundo: M_buck = D, M_boost = 1/(1−D), M_bb = −D/(1−D); K = 2L/(RT); "
     "DCM: buck 2/(1+√(1+4K/D²)), boost (1+√(1+4D²/K))/2, buck-boost D/√K",
-    "componentes ideales salvo los parásitos declarados; ESR del condensador sin modelar; el método "
+    "componentes ideales salvo los parásitos declarados (incl. ESR como parámetro, ripio serie); el método "
     "voltios-segundo supone rizado pequeño",
     "régimen periódico exacto del circuito conmutado (exponencial de matriz por tramos; DCM por bisección)", "PW"))
 
@@ -293,7 +293,7 @@ def _kcrit(top, D):
 def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d: str | None = None,
               vo: str | None = None, rl: str = "0 ohm", ron: str = "0 ohm", vf: str = "0 V",
               l2: str | None = None, c1: str | None = None, delta_il: str | None = None,
-              delta_vc: str | None = None, *, po: str | None = None):
+              delta_vc: str | None = None, *, po: str | None = None, esr: str = "0 ohm"):
     """Todo lo de un convertidor sin aislamiento a partir de ``D`` (o de ``V_o`` objetivo).
 
     La carga se da como ``r`` o, como en muchos enunciados, por la potencia de salida ``po``
@@ -317,7 +317,8 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
             r = f"{_q(vo, 'V', 'Vo') ** 2 / _q(po, 'W', 'Po')} ohm"
     Vg, F, L, C, R = _q(vg, "V", "Vg"), _q(f, "Hz", "f"), _q(l, "H", "L"), _q(c, "F", "C"), _q(r, "ohm", "R")
     RL, Ron, VF = _q(rl, "ohm", "RL"), _q(ron, "ohm", "Ron"), _q(vf, "V", "VF")
-    if min(Vg, F, L, C, R) <= 0 or min(RL, Ron, VF) < 0:
+    ESR = _q(esr, "ohm", "ESR")
+    if min(Vg, F, L, C, R) <= 0 or min(RL, Ron, VF, ESR) < 0:
         raise EntradaInvalida("Vg, f, L, C, R > 0 y parásitos ≥ 0")
     cuarto = top in ("cuk", "sepic")
     if cuarto:
@@ -368,9 +369,20 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
         extra = {}
         if cuarto:
             extra = {"IL2": Io, "dIL2": Vg * D * T / L2, "dVC1": Io * D * T / C1, "VC1": Vg + Vo if top == "cuk" else Vg}
+            _il1 = Io * M
+            _modo_l1 = "CCM" if _il1 >= dIL / 2 else "DCM"
+            _modo_l2 = "CCM" if Io >= extra["dIL2"] / 2 else "DCM"
+            modo_f = "CCM" if (_modo_l1 == "CCM" and _modo_l2 == "CCM") else "DCM"
+            extra.update({"K_L2": 2 * L2 / (R * T), "Kcrit_L2": 1 - D,
+                          "modo_L1": _modo_l1, "modo_L2": _modo_l2})
         # DCM: M, D2
         Mdcm = D2 = None
-        if modo_f == "DCM":
+        if modo_f == "DCM" and cuarto:
+            tr.anade("modo_cuarto", "frontera CCM de Ćuk/SEPIC (L1 y L2)",
+                     despues=f"modo_L1={extra['modo_L1']}, modo_L2={extra['modo_L2']}",
+                     motivo="alguna bobina se anula antes de acabar el ciclo: la M de CCM no vale y "
+                            "esta calculadora no da la ganancia DCM de cuarto orden (declara el hueco)")
+        if modo_f == "DCM" and not cuarto:
             if top == "buck":
                 Mdcm = 2 / (1 + decimal_sqrt(1 + 4 * K / (D * D)))
                 D2 = D * (1 / Mdcm - 1)
@@ -400,13 +412,23 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
             if dV <= 0:
                 raise EntradaInvalida("delta_vc debe ser > 0")
             sel["C_min"] = C * dVC / dV
+        # escalón de corriente en el condensador: es el que hace caer tensión en su resistencia serie
+        dic_pp = {"buck": dIL, "boost": IL, "buckboost": IL}.get(top)
+        if modo_f == "DCM":
+            dic_pp = dIL
+        if top == "sepic":
+            dic_pp = Io + extra["dIL2"] / 2
+        elif top == "cuk":
+            dic_pp = extra["dIL2"]
+        dVC_esr = dic_pp * ESR
+        dVC_total = dVC + dVC_esr
         if top in ("buck", "cuk") and modo_f != "DCM":        # en los demás la corriente del condensador no es triangular
             sel["IC_rms_triangular"] = (extra["dIL2"] if top == "cuk" else dIL) / (2 * decimal_sqrt(Decimal(3)))
         sel["IL_max"] = dIL if modo_f == "DCM" else IL + dIL / 2
         sel["IL_min"] = D0 if modo_f == "DCM" else IL - dIL / 2
         tr.anade("M", f"M({top}) por voltios-segundo", despues=f"D = {D}, M = {M}, V_o = {M * Vg} V",
                  motivo="en régimen permanente la tensión media en la bobina es cero: ∫v_L dt = 0 por periodo")
-        tr.anade("rizado", "ΔI_L, ΔV_C", despues=f"<I_L> = {IL} A, ΔI_L = {dIL} A, ΔV_C = {dVC} V",
+        tr.anade("rizado", "ΔI_L, ΔV_C", despues=f"<I_L> = {IL} A, ΔI_L = {dIL} A, ΔV_C = {dVC} V, ΔV_ESR = {dVC_esr} V",
                  motivo="la bobina se carga con la tensión del intervalo de conducción")
         if Kc is not None:
             tr.anade("modo", "K = 2L/(RT) frente a K_crit", despues=f"K = {K}, K_crit = {Kc} → {modo_f}",
@@ -427,14 +449,16 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
         idx = 3 if cuarto else 1
         vo_sim = sim["medias"][idx]
         Msim = vo_sim / Vg
-        Mref = Mdcm if modo_f == "DCM" else M
+        Mref = Mdcm if (modo_f == "DCM" and Mdcm is not None) else M
         ripple_rel = (sim["vC_max"] - sim["vC_min"]) / vo_sim if vo_sim != 0 else Decimal(1)
         tol = 3 * ripple_rel + Decimal("1e-9")
         con_parasitos = (RL > 0 or Ron > 0 or VF > 0)
         partes = []
         if cuarto:
-            ok = ccm_sim
+            ok = ccm_sim and modo_f == "CCM"
             partes.append("CCM confirmado por la simulación" if ccm_sim else "la simulación sale en DCM: fuera del alcance de esta fórmula")
+            if modo_f == "DCM":
+                partes.append("frontera L1/L2 en DCM: M de CCM no válida (declarado, sin fórmula cerrada)")
         else:
             coincide_modo = (modo_f == sim["modo"]) or con_parasitos or abs(K - Kc) <= Decimal("1e-6") * Kc
             ok = coincide_modo
@@ -462,12 +486,15 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
         rizado_il_sim = sim["iL_max"] - sim["iL_min"] if sim["modo"] == "CCM" else sim["iL_max"]
     return _res(calc, "M(D)",
                 {"topologia": top, "D": D, "M": Mdcm if Mdcm else M, "Vo": Vo, "Io": Io, "IL": IL, "dIL": dIL,
-                 "dVC": dVC, "K": K, "Kcrit": Kc, "modo": modo_f or ("CCM" if ccm_sim else "DCM"), "D2": D2,
+                 "dVC": dVC, "dVC_esr": dVC_esr, "dVC_total": dVC_total, "K": K, "Kcrit": Kc,
+                 "modo": modo_f or ("CCM" if ccm_sim else "DCM"), "D2": D2,
                  "M_sim": Msim, "modo_sim": sim["modo"], "dIL_sim": rizado_il_sim, "dVC_sim": sim["vC_max"] - sim["vC_min"],
                  "eta_formula": eta_f, "eta_sim": eta_s, "seleccion": sel, **_pendientes(top, D, T, dIL, IL, D2),
                  **extra},
                 f"{top}, Vg={vg}, f={f}, L={l}, C={c}, R={r}", tr, ok, det, "V",
-                hipotesis=("rizado pequeño en el método voltios-segundo", "condensador sin ESR"))
+                hipotesis=("rizado pequeño en el método voltios-segundo",
+                           "condensador sin ESR" if ESR == 0 else
+                           "ripio serie del condensador: ΔV_ESR = Δi_C·ESR con Δi_C declarado por topología"))
 
 
 def _pendientes(top: str, D, T, dIL, IL, D2=None) -> dict:

@@ -33,6 +33,7 @@ Y = ["0.1", "1.9", "4.2", "5.8", "8.1", "9.9"]
 # --- ME-04 --------------------------------------------------------------------------------
 def test_ajuste_lineal_contra_numpy():
     r = m.calc_ajuste_lineal(X, Y)
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-ajuste-lineal
     ok(r)
     a, b = np.polyfit(X, [float(t) for t in Y], 1)
     assert v(r, "a") == pytest.approx(a, rel=1e-12) and v(r, "b") == pytest.approx(b, rel=1e-12)
@@ -93,6 +94,7 @@ def test_ajuste_lineal_dominio():
     ("inversa", [1, 2, 3, 4, 5], ["0.52", "0.33", "0.24", "0.21", "0.17"], lambda x, p, q: 1 / (p + q * x))])
 def test_no_lineal_gauss_newton_igual_que_scipy(modelo, x, y, f):
     r = m.calc_ajuste_linealizado(modelo, x, y)
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-ajuste-linealizado
     ok(r)
     popt, _ = optimize.curve_fit(f, np.array(x, float), np.array([float(t) for t in y]), p0=[F(r.valor["p"]), F(r.valor["q"])],
                                  xtol=1e-14, ftol=1e-14)
@@ -114,6 +116,7 @@ def test_no_lineal_datos_exactos_y_dominio():
 # --- ME-06 --------------------------------------------------------------------------------
 def test_rtd_pt100_y_cables():
     r = m.calc_rtd(t="100")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-rtd
     ok(r)
     assert v(r, "R") == pytest.approx(138.51, abs=0.01)                       # spec: 138,51 Ω a 100 °C
     assert v(r, "R") == pytest.approx(100 * (1 + 3.9083e-3 * 100 - 5.775e-7 * 1e4), rel=1e-12)
@@ -131,6 +134,7 @@ def test_rtd_pt100_y_cables():
 
 def test_ntc_ejemplos_del_spec():
     r = m.calc_ntc("10 kohm", "298.15", "3950", "323.15")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-ntc
     ok(r)
     assert v(r, "R") == pytest.approx(3587, rel=2e-3)                         # spec: 3,587 kΩ a 50 °C
     assert v(r, "Rlin") == pytest.approx(7377, abs=1)                         # spec: 7,377 kΩ
@@ -160,6 +164,7 @@ def test_ntc_beta_y_steinhart_hart_por_puntos():
 # --- ME-07 --------------------------------------------------------------------------------
 def test_termopar_compensacion_independiente_de_ta():
     r = m.calc_termopar_ucf("40.6e-6", "0.0", "0", "100", "10e-3", "1 kohm")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-termopar-ucf
     ok(r)
     assert v(r, "G") == pytest.approx(10e-3 / 40.6e-6, rel=1e-12)
     assert v(r, "R2_R1") == pytest.approx(v(r, "G") - 1, rel=1e-12)
@@ -223,6 +228,7 @@ def test_interferencia_fuera_de_rango_y_dominio():
 # --- ME-11 --------------------------------------------------------------------------------
 def test_sonda_compensada_y_tiempo_de_subida():
     r = m.calc_sonda("9 Mohm", cp="13.333333333333333333333333333 pF", f3db="100 MHz")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-sonda
     ok(r)
     assert v(r, "Cp_compensacion") == pytest.approx(120e-12 / 9, rel=1e-12) and r.valor["estado"] == "compensada"
     assert v(r, "atenuacion") == pytest.approx(0.1, rel=1e-12)
@@ -259,6 +265,7 @@ def test_sonda_dominio():
 @pytest.mark.parametrize("i,p", [("4 mA", 0.0), ("12 mA", 15.0), ("20 mA", 30.0), ("8 mA", 7.5)])
 def test_lazo_4_20_spec(i, p):
     r = m.calc_lazo_4_20(i=i, p_max="30")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-lazo-4-20
     ok(r)
     assert v(r, "P") == pytest.approx(p, abs=1e-9)                                      # P = (I−4)/16·30
     back = m.calc_lazo_4_20(p=str(p), p_max="30")
@@ -283,6 +290,7 @@ DATOS = ["10.1", "10.0", "9.9", "10.2", "10.0", "9.8", "10.1", "15.0", "10.0", "
 
 def test_aberrantes_contra_scipy_numpy():
     r = m.calc_aberrantes(DATOS)
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-aberrantes
     ok(r)
     x = np.array([float(t) for t in DATOS]); N = len(x)
     z = (x - x.mean()) / x.std(ddof=1)
@@ -318,6 +326,7 @@ def test_aberrantes_dominio():
 def test_veracidad_fidelidad_rmse():
     d = ["10.1", "10.3", "10.2", "10.4"]
     r = m.calc_veracidad_fidelidad(d, "10")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-veracidad
     ok(r)
     x = np.array([float(t) for t in d])
     assert v(r, "sesgo") == pytest.approx(x.mean() - 10, rel=1e-12) and v(r, "s") == pytest.approx(x.std(ddof=1), rel=1e-12)
@@ -334,6 +343,7 @@ def test_veracidad_fidelidad_rmse():
 # --- ME-16 --------------------------------------------------------------------------------
 def test_sensor_retardo_spec():
     r = m.calc_sensor_retardo("20", "80", "5 s", "2 s")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-sensor-retardo
     ok(r)
     assert v(r, "t95") == pytest.approx(2 + 5 * math.log(20), rel=1e-12)                 # t95 = t_d + τ ln 20
     assert v(r, "t_p") == pytest.approx(2 + 5 * math.log(20), rel=1e-12)

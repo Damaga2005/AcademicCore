@@ -15,9 +15,8 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
-from academic_core.domain.circuits.mathlab.verify import NUMERIC_ONLY
 from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import error, num, req
 from academic_core.domain.circuits.physics.materiales import eg_ev, obtener_material
@@ -104,7 +103,8 @@ def elasticidad_deformacion(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         raise error("BAD_INPUT", f"modo no soportado: {modo!r} (traccion, torsion, voladizo)")
     energia2 = 0.0
     if modo == "traccion":
-        fuerza = num(entrada, "N")
+        # la carga se da como fuerza o como masa colgada (con su g)
+        fuerza = num(entrada, "masa_kg") * num(entrada, "g_m_s2") if "masa_kg" in entrada else num(entrada, "N")
         longitud = num(entrada, "L_m")
         area = num(entrada, "area_m2")
         young = num(entrada, "E_Pa")
@@ -311,6 +311,8 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     if temp <= 0 or nd < 0 or na < 0:
         raise error("BAD_INPUT", "T_K > 0 y Nd_m3, Na_m3 >= 0 requeridos")
     eg = eg_ev(material_id, temp)
+    if eg <= 0:
+        raise error("BAD_INPUT", f"a T={temp:g} K el modelo de Eg(T) da un gap no positivo: fuera de dominio")
     escala = (temp / 300.0) ** 1.5
     nc = mat.nc_cm3_300 * 1e6 * escala
     nv = mat.nv_cm3_300 * 1e6 * escala

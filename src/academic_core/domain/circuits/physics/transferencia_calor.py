@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import (
     DISCREPANT,
@@ -24,6 +25,8 @@ from academic_core.domain.circuits.physics.contrato import error, falta, num, re
 SIGMA_STEFAN = 5.670374419e-8
 #: Constante de desplazamiento de Wien (m * K)
 CONSTANTE_WIEN = 2.897771955e-3
+#: Constante de desplazamiento de Wien en frecuencia (Hz / K): máximo de B_nu, que no es c/lambda_max
+CONSTANTE_WIEN_FRECUENCIA = 5.878925757e10
 
 
 from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
@@ -45,9 +48,12 @@ def _capacidad(entrada: dict[str, Any], cuerpo: str) -> float:
     """Capacidad calorífica de un cuerpo: la dada, o C = m·c."""
     if entrada.get(f"C_{cuerpo}") is not None:
         return num(entrada, f"C_{cuerpo}")
-    if entrada.get(f"masa_{cuerpo}_kg") is None:
-        raise falta(f"C_{cuerpo}", f"masa_{cuerpo}_kg y calor_especifico_{cuerpo}_J_kgK")
-    masa, calor = num(entrada, f"masa_{cuerpo}_kg"), num(entrada, f"calor_especifico_{cuerpo}_J_kgK")
+    k_masa, k_calor = f"masa_{cuerpo}_kg", f"calor_especifico_{cuerpo}_J_kgK"
+    if entrada.get(k_masa) is None and entrada.get(f"m_{cuerpo}_kg") is not None:  # los mismos datos con nombre corto
+        k_masa, k_calor = f"m_{cuerpo}_kg", f"c_{cuerpo}_J_kgK"
+    if entrada.get(k_masa) is None:
+        raise falta(f"C_{cuerpo}", f"{k_masa} y {k_calor}")
+    masa, calor = num(entrada, k_masa), num(entrada, k_calor)
     if masa <= 0 or calor <= 0:
         raise error("BAD_CAPACITY", "La masa y el calor específico deben ser positivos")
     return masa * calor
@@ -92,6 +98,7 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
         sum_c += cap
 
     T_eq = sum_ct / sum_c
+    terminos = [(num(o, "C"), num(o, "T")) for o in cuerpos]
 
     # Calores transferidos y variación de entropía
     calores = {}
@@ -102,7 +109,7 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
             raise error("BAD_INPUT", f"nombre de cuerpo repetido: {nombre}")
         cap = num(c, "C")
         temp = num(c, "T")
-        Q_i = cap * (T_eq - temp)
+        Q_i = cap * sum(c_j * (t_j - temp) for c_j, t_j in terminos) / sum_c  # sin restar T_eq − T
         calores[nombre] = Q_i
         delta_S_total += cap * math.log(T_eq / temp)
 
@@ -150,6 +157,8 @@ def conduccion_termica_fourier(entrada: dict[str, Any], traza: Trace) -> dict[st
     Resistencia térmica total en serie: R_total = Sum(R_i)
     Corriente térmica (potencia calorífica): I = Delta(T) / R_total = Q_punto
     """
+    if "calor_latente_J_kg" in entrada:
+        return modos_inversos.fusion_por_conduccion(entrada, traza)
     S = num(entrada, "S")  # Área en m^2
     delta_T = num(entrada, "delta_T")  # K
 
@@ -317,6 +326,8 @@ def radiacion_stefan_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[st
     elif entrada.get("r") is not None or entrada.get("l") is not None:
         r = num(entrada, "r")
         l = num(entrada, "l")
+        if r <= 0 or l < 0:
+            raise error("BAD_INPUT", "el cilindro necesita r > 0 y l >= 0")
         A = 2.0 * math.pi * r * l + 2.0 * math.pi * (r ** 2)
     else:
         raise falta("A", "r y l (cilindro)")
@@ -382,15 +393,14 @@ def ley_desplazamiento_wien(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         if T <= 0:
             raise error("BAD_TEMPERATURE", "La temperatura absoluta debe ser positiva")
         lambda_max = CONSTANTE_WIEN / T
-        frecuencia_pico = 299792458.0 / lambda_max
     elif lambda_in is not None:
         lambda_max = num(entrada, "lambda_max")
         if lambda_max <= 0:
             raise error("BAD_WAVELENGTH", "La longitud de onda debe ser estrictamente positiva")
         T = CONSTANTE_WIEN / lambda_max
-        frecuencia_pico = 299792458.0 / lambda_max
     else:
         raise falta("T", "lambda_max")
+    frecuencia_pico = CONSTANTE_WIEN_FRECUENCIA * T
 
     traza.add(
         kind="metodo",
@@ -413,8 +423,10 @@ def ley_desplazamiento_wien(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             "lambda_max_micrometros": lambda_max * 1e6,
             "lambda_max_nanometros": lambda_max * 1e9,
             "frecuencia_pico_Hz": frecuencia_pico,
+            "frecuencia_en_lambda_max_Hz": 299792458.0 / lambda_max,
         },
         "unidades": {
+            "frecuencia_en_lambda_max_Hz": "Hz",
             "temperatura_K": "K",
             "lambda_max_metros": "m",
             "lambda_max_micrometros": "um",

@@ -51,6 +51,8 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     fuerzas = entrada.get("fuerzas")
     a_dada = entrada.get("aceleracion")
+    if fuerzas is not None and entrada.get("gravedad_m_s2") is not None:  # el peso, eje y hacia arriba
+        fuerzas = [*fuerzas, [0.0, -m * num(entrada, "gravedad_m_s2"), 0.0]]
 
     if fuerzas is not None:
         fx = sum(float(f[0]) for f in fuerzas)
@@ -160,8 +162,10 @@ def gravedad_efectiva(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     r_t = num(entrada, "R_T")
     m = num(entrada, "m")
 
-    if h < -r_t:
-        raise error("BAD_HEIGHT", "La altura no puede ser inferior a -R_T")
+    if r_t <= 0:
+        raise error("BAD_INPUT", "El radio R_T debe ser positivo")
+    if h < 0:
+        raise error("BAD_HEIGHT", "La altura es sobre la superficie (h >= 0): bajo tierra la ley 1/r² no vale")
 
     # Valor exacto por ley de gravitación
     g_exacto = g0 * (r_t / (r_t + h)) ** 2
@@ -373,13 +377,15 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
     v_i = tuple(float(x) for x in req(entrada, "v_inicial"))
     v_f = tuple(float(x) for x in req(entrada, "v_final"))
     delta_t = num(entrada, "delta_t")
+    if delta_t <= 0:
+        raise error("BAD_INPUT", "El tiempo de interacción delta_t debe ser positivo")
 
     p_i = (m * v_i[0], m * v_i[1], m * v_i[2])
     p_f = (m * v_f[0], m * v_f[1], m * v_f[2])
 
     delta_p = (p_f[0] - p_i[0], p_f[1] - p_i[1], p_f[2] - p_i[2])
     impulso = delta_p
-    f_media = (delta_p[0] / delta_t, delta_p[1] / delta_t, delta_p[2] / delta_t) if delta_t > 0 else (0.0, 0.0, 0.0)
+    f_media = (delta_p[0] / delta_t, delta_p[1] / delta_t, delta_p[2] / delta_t) 
 
     traza.add(
         kind="metodo",
@@ -396,7 +402,7 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
             LF.ec_vector(r"\vec{F}_{m}", r"\frac{\vec{I}}{\Delta t}",
                          [rf"\frac{{«I{c}»}}{{«dt»}}" for c in "xyz"],
                          LF.componentes("I", "I", impulso) | {"dt": (r"\Delta t", delta_t)},
-                         f_media, "N") if delta_t > 0 else "",
+                         f_media, "N"),
         ),
     )
 
@@ -434,7 +440,7 @@ def _latex_peralte(cilindro: bool, g, R, mu, th, v_opt, v_min, v_max) -> str:
     val = {"g": ("g", g), "R": ("R", R), "mu": (r"\mu_{e}", mu), "th": (r"\theta", th, "°")}
     if cilindro:
         return LF.ec(r"v_{\min}", r"\sqrt{\frac{«g»·«R»}{«mu»}}", val, v_min, "m/s")
-    lineas = [LF.ec(r"v_{\mathrm{ópt}}", r"\sqrt{«g»·«R»·\tan «th»}", val, v_opt, "m/s")]
+    lineas = [LF.ec(r"v_{\mathrm{opt}}", r"\sqrt{«g»·«R»·\tan «th»}", val, v_opt, "m/s")]
     if math.isfinite(v_max):
         lineas.append(LF.ec(r"v_{\max}", r"\sqrt{«g»·«R»·\frac{\tan «th» + «mu»}{1 - «mu»·\tan «th»}}",
                             val, v_max, "m/s"))
@@ -490,6 +496,8 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
             theta_grados = math.degrees(theta_rad)
         else:
             raise falta("theta_grados", "theta_rad")
+        if not 0.0 <= theta_rad < math.pi / 2.0:
+            raise error("BAD_ANGLE", "El peralte debe estar en [0°, 90°); el muro vertical es cilindro_vertical")
 
         if not 0.0 <= theta_rad < math.pi / 2:
             raise error("BAD_INPUT", "El peralte va de 0° a menos de 90°; una pared vertical es «cilindro_vertical»")
@@ -608,6 +616,8 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
 
     if L <= 0 or M <= 0 or not (0 < alpha_deg < 90) or g <= 0:
         raise error("BAD_INPUT", "L > 0, M > 0, 0 < alpha < 90 y g > 0 requeridos")
+    if Mp < 0 or mu < 0 or not 0 <= Lp <= L:
+        raise error("BAD_INPUT", "M_persona >= 0, mu >= 0 y 0 <= L_persona <= L requeridos")
 
     alpha_rad = math.radians(alpha_deg)
     tan_alpha = math.tan(alpha_rad)
@@ -726,10 +736,17 @@ def masa_variable_general(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         return _interp(t, fuerzas) / _interp(t, masas) - u_escape * dm_dt / _interp(t, masas)
     velocidad = v0
     for i in range(len(tiempos) - 1):
-        sub = 20
-        paso = (tiempos[i + 1] - tiempos[i]) / sub
+        base = (tiempos[i + 1] - tiempos[i]) / 20
+        dm_dt = abs(masas[i + 1] - masas[i]) / (tiempos[i + 1] - tiempos[i])
         t_act = tiempos[i]
-        for _paso_i in range(sub):
+        pasos = 0
+        while tiempos[i + 1] - t_act > 1e-12 * abs(base):
+            # el paso se acorta para que la masa no cambie más de un 1 % por paso
+            paso = min(base, tiempos[i + 1] - t_act, 0.01 * _interp(t_act, masas) / dm_dt if dm_dt else base)
+            pasos += 1
+            if pasos > 100_000 or t_act + paso == t_act:
+                raise error("DOMAIN", "con estos tiempos y masas la integración no avanza "
+                                      "(cambio de masa o intervalo desmesurado)")
             k1 = _rhs(t_act, i)
             k2 = _rhs(t_act + paso / 2.0, i)
             k3 = _rhs(t_act + paso / 2.0, i)

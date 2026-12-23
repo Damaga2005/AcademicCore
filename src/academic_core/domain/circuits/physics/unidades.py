@@ -176,6 +176,8 @@ def parse_unidad(unidad: str) -> tuple[tuple[int, ...], float] | None:
         if info is None:
             return None
         dim_tok, factor_tok = info
+        if dim_tok == _MASS:
+            factor_tok /= 1000.0  # el motor de unidades cuenta la masa en gramos; aquí la base SI es el kg
         potencia = signo * int(exp_txt or 1)
         for i in range(7):
             dim[i] += dim_tok[i] * potencia
@@ -235,6 +237,36 @@ def convertir_salto(valor: float, unidad_origen: str) -> float | None:
     if info is None or info[0] != _TEMP:
         return None
     return valor * 5.0 / 9.0 if "f" in unidad_origen.lower() else valor * info[1]
+
+
+#: trozos que, delante de otra unidad, son casi siempre numerador («velocidad_m_s»): no se admite
+#: ignorarlos. El resto son nombres de símbolo («particula_F_N», «f_MHz», «altura_H_m»)
+_NUMERADORES = frozenset({"m", "km", "cm", "mm", "kg", "g", "J", "kJ", "mJ", "N", "V", "A", "C", "W", "mW",
+                          "S", "Pa", "rad", "rev", "mol"})
+
+
+def unidades_posibles_de_clave(clave: str) -> list[str]:
+    """Unidades que puede declarar el sufijo de ``clave``, de la más a la menos probable."""
+    declarada = unidad_esperada_de_clave(clave)  # la tabla de sufijos manda («_W_m_K», «_m3» de una densidad, «T_C»)
+    otras = _unidades_del_sufijo(clave)
+    return ([declarada] if declarada and parse_unidad(declarada) is not None else []) + [u for u in otras if u != declarada]
+
+
+def _unidades_del_sufijo(clave: str) -> list[str]:
+    partes = clave.split("_")
+    if len(partes) < 2:
+        return []
+    # primero tal como está escrito (T tesla, H henrio, MHz); en minúsculas solo si así no existe
+    for trozos in (partes, [p.lower() for p in partes]):
+        previo, ultimo = trozos[-2], trozos[-1]
+        compuesta = parse_unidad(previo + "/" + ultimo) is not None
+        suelta = parse_unidad(ultimo) is not None
+        salida = [previo + "/" + ultimo, previo + "*" + ultimo] if compuesta else []
+        if suelta and not (compuesta and previo in _NUMERADORES):
+            salida.append(ultimo)
+        if salida:
+            return salida
+    return []
 
 
 def unidad_esperada_de_clave(clave: str) -> str | None:

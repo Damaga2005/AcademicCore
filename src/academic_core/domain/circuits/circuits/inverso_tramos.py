@@ -428,6 +428,8 @@ class Identificacion:
     residuo: Fraction          # máximo |residuo| (V) con los valores devueltos
     iteraciones: int
     unicidad_probada: bool = False
+    unicidad_local: bool = False
+    det_jacobiano: Fraction | None = None
     traza: Traza = field(default_factory=Traza)
 
 
@@ -611,9 +613,61 @@ def identifica_parametros(circuito: Circuit, modelos: dict, fuente: str, salida:
                 "residuos exactos con los parámetros " + ("racionales" if exacto else "en coma flotante"),
                 despues=f"máx |residuo| = {residuo}",
                 motivo="se recalcula la característica exacta con los valores devueltos")
+    # Certificado de unicidad local por el teorema de la función implícita: det(J(cand)) ≠ 0
+    det_jac: Fraction | None = None
+    unicidad_loc = False
+    try:
+        p_fin = [float(x) for x in cand]
+        r_fin = f(p_fin)
+        if r_fin is not None:
+            j_fin = [[Fraction(0)] * k for _ in range(k)]
+            ok_j = True
+            for j in range(k):
+                h = 1e-7 * max(1.0, abs(p_fin[j]))
+                q_p, q_m = list(p_fin), list(p_fin)
+                q_p[j] += h
+                q_m[j] -= h
+                rp, rm = f(q_p), f(q_m)
+                if rp is not None and rm is not None:
+                    for i in range(k):
+                        j_fin[i][j] = Fraction((rp[i] - rm[i]) / (2.0 * h))
+                elif rp is not None:
+                    for i in range(k):
+                        j_fin[i][j] = Fraction((rp[i] - r_fin[i]) / h)
+                else:
+                    ok_j = False
+                    break
+            if ok_j:
+                # Determinante exacto en Fraction por eliminación gaussiana con pivoteo
+                mat = [list(fila) for fila in j_fin]
+                det_v = Fraction(1)
+                for col in range(k):
+                    piv = next((r_i for r_i in range(col, k) if mat[r_i][col] != 0), None)
+                    if piv is None:
+                        det_v = Fraction(0)
+                        break
+                    if piv != col:
+                        mat[col], mat[piv] = mat[piv], mat[col]
+                        det_v = -det_v
+                    det_v *= mat[col][col]
+                    for r_i in range(col + 1, k):
+                        fac = mat[r_i][col] / mat[col][col]
+                        for c_i in range(col, k):
+                            mat[r_i][c_i] -= fac * mat[col][c_i]
+                det_jac = det_v
+                unicidad_loc = abs(det_v) > Fraction(1, 10**18)
+                traza.anade(
+                    "VERIFY", "INVERSO",
+                    "certificado de unicidad local por Jacobiano (teorema de la función implícita)",
+                    despues=f"det(J) = {float(det_v):.6g} → unicidad local {'certificada' if unicidad_loc else 'no probada'}",
+                    motivo="un Jacobiano invertible en la solución garantiza aislamiento local (no unicidad global)",
+                )
+    except Exception:  # noqa: BLE001
+        pass
     return Identificacion(valores=dict(zip(incs, cand)), modelos=mods, circuito=circ,
                           caracteristica=car, niveles=niv, exacto=exacto, residuo=residuo,
-                          iteraciones=it, traza=traza)
+                          iteraciones=it, unicidad_local=unicidad_loc, det_jacobiano=det_jac,
+                          traza=traza)
 
 
 #: nombre general: despeja fuentes y resistencias

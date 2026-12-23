@@ -519,13 +519,20 @@ def test_p5038_no_second_engine():
         if f.name == "report.py":
             continue
         text = f.read_text(encoding="utf-8")
+        # exact definition names (2026-12-20): "def shannon_capacity" used to match the
+        # delegating wrapper shannon_capacity_bps_from_dbm by substring.
         for marker in ("class Sequence", "def fft(", "def dft(", "def canonical_json",
                        "def chain_digest", "class ControlStatus", "class ControlError",
                        "def parse_unit", "def decimal_log10", "def decimal_exp(",
-                       "def shannon_capacity", "def q_function", "def ber_bpsk"):
+                       "def shannon_capacity(", "def q_function(", "def ber_bpsk("):
             if marker in text:
                 hits.append(f"{f.name}: {marker}")
     assert not hits, hits
+    lp = (eng / "satcom" / "link_problems.py").read_text(encoding="utf-8")
+    for fn in ast.walk(ast.parse(lp)):
+        if isinstance(fn, ast.FunctionDef) and "shannon" in fn.name and fn.name != "shannon_min_ebno_db":
+            called = {c.func.id for c in ast.walk(fn) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
+            assert called & {"shannon_capacity", "shannon_max_rate_bps", "required_cn_db"}, fn.name  # delegates
     import academic_core.domain.circuits.satcom.report as rp_mod
     import inspect as _inspect
     src = _inspect.getsource(rp_mod)

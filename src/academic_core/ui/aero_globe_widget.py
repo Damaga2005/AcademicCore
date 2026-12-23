@@ -119,7 +119,9 @@ class _GlobeWidget(QWidget):
             self.track_points, radii, self._sun_dir)
 
     def _draw_shadow_runs(self, painter, cx, cy, radius):
-        painter.setPen(QPen(QColor(theme.AERO_ECLIPSE), 3))
+        from academic_core.ui.theme import current_tokens
+
+        painter.setPen(QPen(QColor(current_tokens().secondary), 3))
         run = []
         flags = getattr(self, "_eclipse_flags", ())
         for idx, u in enumerate(self.track_points):
@@ -208,8 +210,12 @@ class _GlobeWidget(QWidget):
         return pts
 
     def _draw_night_shading(self, painter, cx, cy, radius):
-        painter.setPen(QPen(QColor(theme.AERO_NIGHT)))
-        painter.setBrush(QColor(theme.AERO_NIGHT))
+        from academic_core.ui.theme import current_tokens
+
+        shade = QColor(current_tokens().fg)
+        shade.setAlpha(120)
+        painter.setPen(QPen(shade))
+        painter.setBrush(shade)
         dot = max(1.6, radius * 0.052)
         for x, y in self._night_sample_points(cx, cy, radius):
             painter.drawEllipse(QPointF(x, y), dot, dot)
@@ -220,7 +226,7 @@ class _GlobeWidget(QWidget):
         if s[2] <= 0:
             return
         from academic_core.ui.theme import current_tokens  # noqa: F401 (tokens llega por parámetro)
-        color = getattr(tokens, "accent", None) or theme.AERO_SUN
+        color = tokens.accent
         painter.setPen(QPen(QColor(color), 2))
         ex, ey = cx + 0.82 * radius * s[0], cy - 0.82 * radius * s[1]
         painter.drawLine(QPointF(cx, cy), QPointF(ex, ey))
@@ -284,7 +290,7 @@ class _GlobeWidget(QWidget):
                          math.cos(math.radians(lat)) * math.sin(lon),
                          math.sin(math.radians(lat))) for lat in range(-90, 91, 10)]
             self._draw_front(p, meridian, cx, cy, radius)
-        color = getattr(tokens, "accent", None) or theme.AERO_ORBIT
+        color = tokens.accent
         p.setPen(QPen(QColor(color), 2))
         p.setPen(QPen(QColor(tokens.secondary), 1))
         if self.track_points:

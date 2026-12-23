@@ -295,9 +295,5 @@ def resolver_lugar_geometrico(
 
 
 __all__ = [
-    "UNIDAD", "RAMAS_POR_DEFECTO", "Complejo", "Polar", "a_polar",
-    "a_rectangular", "euler", "de_moivre", "log_multi", "potencia_principal",
-    "seno", "coseno", "tangente", "verifica_euler", "verifica_de_moivre",
-    "sin_refuso", "SolucionExponencial", "resolver_ecuacion_exponencial",
-    "LugarGeometricoResultado", "resolver_lugar_geometrico",
+    "sin_refuso", "LugarGeometricoResultado", "resolver_lugar_geometrico",
 ]

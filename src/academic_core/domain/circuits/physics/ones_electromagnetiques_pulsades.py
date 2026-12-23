@@ -239,6 +239,8 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
     area = opcional("area_m2")           # m^2 (o diametre_mm)
     diametro_mm = opcional("diametre_mm")
     n = num(entrada, "n")                 # índice de refracción
+    if n <= 0:
+        raise error("BAD_INPUT", "el índice n debe ser positivo")
 
     if area <= 0 and diametro_mm > 0:
         r_m = (diametro_mm * 1e-3) / 2.0
@@ -393,7 +395,7 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
     z_ch3 = num(entrada, "z_sensor3_m")
     area_sensor_m2 = num(entrada, "area_sensor_m2")     # 2mm x 2mm
 
-    if costat_m <= 0 or r_gen <= 0:
+    if costat_m <= 0 or r_gen <= 0 or area_sensor_m2 <= 0:
         raise error("BAD_INPUT", "Dimensiones y resistencia deben ser positivas")
 
     # Corriente de pico inyectada y densidad superficial K_f = I / L
@@ -421,8 +423,10 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
 
     # Voltajes en bornes de resistencias de 50 Ohm conectadas a sensores de corriente magnética:
     # V_sensor = R_s * I_s = R_s * H(z, t)
-    v_sensor_pic_ch2 = r_gen * h_pic_0
-    v_sensor_pic_ch3 = r_gen * h_pic_0
+    # corriente recogida = H · ancho del sensor (cuadrado): sin el ancho, R·H no son voltios
+    ancho_sensor = math.sqrt(area_sensor_m2)
+    v_sensor_pic_ch2 = r_gen * h_pic_0 * ancho_sensor
+    v_sensor_pic_ch3 = r_gen * h_pic_0 * ancho_sensor
 
     # Segundo camino de verificación: Condición de contorno de Ampère exacta
     # z_hat x (H(0+) - H(0-)) = 2 * H_pic * (z_hat x y_hat) = -2 * H_pic x_hat == K_f
@@ -466,7 +470,7 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
             "potencia_promig_sensor_W": "W",
         },
         "sello": sello,
-        "hipotesis": (("aproximacion_lamina_infinita_en_eje_central", "cumplida"),),
+        "hipotesis": (("aproximacion_lamina_infinita_en_eje_central", "cumplida"), ("sensor_cuadrado_de_lado_raiz_del_area", "asumida"),),
     }
 
 
@@ -496,6 +500,8 @@ def radar_pulsat_abast_atenuacio_i_ambiguitat(entrada: dict[str, Any], traza: Tr
         raise error("BAD_INPUT", "Atenuación, umbral y campo deben ser positivos")
 
     c_val = num(entrada, "c_m_s")
+    if n <= 0 or c_val <= 0 or t_fwhm_s <= 0 or area_rx_m2 <= 0 or rho_target <= 0:
+        raise error("BAD_INPUT", "n, c, duración, área y reflectancia deben ser positivos")
     v_prop = c_val / n
     eta = ETA_0 / n
     fwhm_en_camp = bool(req(entrada, "fwhm_en_camp"))
@@ -575,6 +581,8 @@ def escalfament_termic_pols_electromagnetic(entrada: dict[str, Any], traza: Trac
     fraccio_absorbida = num(entrada, "fraccio_absorbida") # 15% pérdidas = 85% absorbido
     c_e_aigua = num(entrada, "calor_especific_J_kg_K")  # 4184 J / (kg K)
     densitat_aigua = 1000.0                                          # kg / m^3
+    if min(radi_cilindre_m, altura_h_m, delta_t_k, alpha_espacial_m1, c_e_aigua) <= 0 or not 0 < fraccio_absorbida <= 1:
+        raise error("BAD_INPUT", "dimensiones, salto térmico, alpha y c_e positivos; fracción absorbida en (0, 1]")
 
     volum_m3 = math.pi * (radi_cilindre_m**2) * altura_h_m
     massa_kg = densitat_aigua * volum_m3
@@ -647,8 +655,10 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     theta2_deg = num(entrada, "theta2_deg")   # Ángulo antena T2
     dt_retard_s = num(entrada, "delta_T_s")   # 360 ns
 
-    if h_torre_m <= 0 or dt_retard_s <= 0:
-        raise error("BAD_INPUT", "Altura de la torre y retardo deben ser positivos")
+    c_m_s = num(entrada, "c_m_s")    # la fija el enunciado (convenio UPC: 3·10⁸ m/s)
+
+    if h_torre_m <= 0 or dt_retard_s <= 0 or c_m_s <= 0:
+        raise error("BAD_INPUT", "Altura de la torre, retardo y c deben ser positivos")
 
     # En el convenio oficial de P1.1.12 (ver resolución de examen pág 69):
     # theta1 = 45° respecto al horizonte -> sin(45°)
@@ -663,7 +673,7 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     if not (0.0 < ang1_rad < math.pi / 2 and 0.0 < ang2_rad < math.pi / 2):
         raise error("BAD_INPUT", "theta1 debe estar en (0°, 90°) y theta2 en (90°, 180°)")
 
-    c_dt = C_LIGHT * dt_retard_s
+    c_dt = c_m_s * dt_retard_s
 
     s1 = math.sin(ang1_rad)
     s2 = math.sin(ang2_rad)
@@ -673,7 +683,11 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     numerador = c_dt - h_torre_m * ((1.0 / s2) + (1.0 / s1))
     den = (1.0 / s2) - (1.0 / s1)
 
+    if den == 0:
+        raise error("PHYSICAL_LIMIT", "con theta2 - 90° = theta1 los dos rayos son paralelos: no hay corte")
     h_a = numerador / den
+    if h_a <= h_torre_m:
+        raise error("PHYSICAL_LIMIT", f"la solución (H_A = {h_a:.3g} m) no está por encima de la torre")
     l_a = (h_a - h_torre_m) / math.tan(ang1_rad)
 
     # Segundo camino de verificación: recalcular c * Delta_T a partir de H_A y comprobar
@@ -687,7 +701,7 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
         kind="metodo",
         rule="radar.triangulacio_multipath",
         label="Triangulación por multicamino directo y reflejado en el suelo",
-        before=f"H_T={h_torre_m} m, Delta_T={dt_retard_s*1e9:.1f} ns, ang1=45°, ang2=60°",
+        before=f"H_T={h_torre_m} m, c={c_m_s:.9g} m/s, Delta_T={dt_retard_s*1e9:.1f} ns, ang1={theta1_deg}°, ang2={theta2_deg - 90.0}°",
         after=f"H_A={h_a:.3f} m, L_A={l_a:.3f} m, L_dir={l_directe:.2f} m, L_ref={l_reflectit:.2f} m",
         why="Inversión analítica de las trayectorias de Fermat para eco reflejado en el plano conductor del suelo.",
     )

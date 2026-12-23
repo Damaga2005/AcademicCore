@@ -188,6 +188,8 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
     es_connectat = not es_desconnectat and ("connect" in regimen or "conect" in regimen or "constant_v" in regimen)
     if not es_desconnectat and not es_connectat:
         raise error("BAD_INPUT", f"regimen no soportado: {regimen!r} (desconnectat, connectat)")
+    if d_final <= 0:
+        raise error("BAD_INPUT", "d_final debe ser positiva")
 
     c_final = EPSILON_0 * area / d_final
     factor_c = c_final / c0
@@ -212,7 +214,7 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
 
     # Segundo camino de verificación: u_e * Volumen == U0
     u_volumen = ue_densidad * (area * d0)
-    disc = abs(u0 - u_volumen) / u0
+    disc = abs(u0 - u_volumen) / max(u0, 1e-300)
     sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "integral_densidad_vs_circuito_cv2", f"disc={disc:.2e}")
 
     traza.add(
@@ -499,8 +501,11 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
     area = num(entrada, "area_m2")  # 10x10 cm
     d = num(entrada, "d_m")        # 1 mm
     kappa = num(entrada, "kappa")    # constante dieléctrica
-    if c0 <= 0 or v0 <= 0 or kappa < 1.0 or area <= 0:
+    if c0 <= 0 or v0 <= 0 or kappa < 1.0 or area <= 0 or d <= 0:
         raise error("BAD_INPUT", "Parámetros físicos positivos y kappa >= 1 requeridos")
+    aislado = "desconnect" in regimen or "desconect" in regimen or "aislat" in regimen or "aislado" in regimen
+    if not aislado and not ("connect" in regimen or "conect" in regimen):
+        raise error("BAD_INPUT", f"régimen no reconocido: {regimen} (bateria_connectada o bateria_desconnectada)")
 
     # Determinación de capacidad y separación geométrica d
     if "C_F" in entrada or "C" in entrada or "C_final_F" in entrada:
@@ -669,6 +674,9 @@ def indicador_capacitiu_combustible(entrada: dict[str, Any], traza: Trace) -> di
             "porcentaje_combustible": "%",
             "capacidad_vacio_C0_pF": "pF",
         },
+        "avisos": (() if fraccion_acotada == fraccion_combustible else
+                   (f"La lectura queda fuera del rango del depósito (h/H = {fraccion_combustible:.3g}); "
+                    "se muestra acotada a [0, 1]. Revisa las capacidades.",)),
         "sello": sello,
         "hipotesis": (
             ("deposito_y_sensor_cilindricos_verticales", "cumplida"),

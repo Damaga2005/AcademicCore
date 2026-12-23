@@ -73,12 +73,13 @@ from academic_core.domain.circuits.control.nonlinear import (
     static_linearization,
 )
 from academic_core.domain.circuits.control.locus import locus_steps
-from academic_core.domain.circuits.control.margins import margins
+from academic_core.domain.circuits.control.margins import margins, nichols
 from academic_core.domain.circuits.control.pid import (
     pid_with_derivative_filter, simulate_pid, ultimate_gain, ultimate_gain_routh,
     ziegler_nichols, ziegler_nichols_reaction,
 )
-from academic_core.domain.circuits.control.stability import routh_of_tf
+from academic_core.domain.circuits.control.stability import jury_of_poly, routh_of_tf
+from academic_core.domain.circuits.control.steady_state import error_constants
 from academic_core.domain.circuits.control.state_design import (
     ackermann_gain, integral_action, lyapunov, lyapunov_stability, observer_gain,
     place_poles,
@@ -589,6 +590,53 @@ def pinta_nyquist(painter, rect, *, puntos=(), marcador=("-1", "0"), n=None, p=N
         _texto(painter, rect.left() + 58.0, rect.top() + 12.0, etiqueta, _tono("ink"), 9.0)
 
 
+def pinta_nichols(painter, rect, *, curva=(), m_circulos=(), n_circulos=(),
+                  critico=("-180", "0")):
+    """Pinta la carta de Nichols (fase en grados frente a ganancia en dB), contornos M/N
+    y el punto crítico (−180°, 0 dB)."""
+    if painter is None:
+        return
+    pts = _pares(curva)
+    try:
+        cx = _fin(critico[0])
+        cy = _fin(critico[1])
+    except (TypeError, IndexError):
+        cx, cy = -180.0, 0.0
+    if cx is None:
+        cx = -180.0
+    if cy is None:
+        cy = 0.0
+
+    xs = [x for (x, _y) in pts] + [cx, -270.0, 0.0]
+    ys = [y for (_x, y) in pts] + [cy, -40.0, 40.0]
+    xmin = max(-360.0, min(xs))
+    xmax = min(90.0, max(xs))
+    ymin = max(-80.0, min(ys))
+    ymax = min(80.0, max(ys))
+    if xmax <= xmin:
+        xmin, xmax = -270.0, 0.0
+    if ymax <= ymin:
+        ymin, ymax = -40.0, 40.0
+
+    _marco(painter, rect, xmin, xmax, ymin, ymax)
+    for contorno in m_circulos:
+        cpts = [(x, y) for (x, y) in _pares(contorno) if xmin <= x <= xmax and ymin <= y <= ymax]
+        if len(cpts) >= 2:
+            _linea(painter, rect, xmin, xmax, ymin, ymax, cpts, _tono("border_control"), 0.8)
+    for contorno in n_circulos:
+        cpts = [(x, y) for (x, y) in _pares(contorno) if xmin <= x <= xmax and ymin <= y <= ymax]
+        if len(cpts) >= 2:
+            _linea(painter, rect, xmin, xmax, ymin, ymax, cpts, _tono("border_control"), 0.6)
+    if len(pts) >= 2:
+        _linea(painter, rect, xmin, xmax, ymin, ymax, pts, _tono("series0"), 1.6)
+
+    px, py = mapea(rect, xmin, xmax, ymin, ymax, cx, cy)
+    _circulo(painter, px, py, 5.0, _tono("series3"), relleno=False)
+    _texto(painter, px + 6.0, py - 10.0, "-180°, 0 dB", _tono("series3"), 8.5)
+    _texto(painter, rect.left() + 58.0, rect.top() + 12.0,
+           "Carta de Nichols (fase ° / ganancia dB)", _tono("ink"), 8.5)
+
+
 # --------------------------------------------------------------------------- #
 # El lienzo de un solo pintor
 # --------------------------------------------------------------------------- #
@@ -702,6 +750,9 @@ class ControlPage(QWidget):
         self.ultimo_pasos = None
         self.ultimo_routh = None
         self.ultimo_margenes = None
+        self.ultimo_error_constantes = None
+        self.ultimo_nichols = None
+        self.ultimo_jury = None
         self.ultimo_discreto = None
         self.ultimo_error_discreto = None
         self.ultimo_ajuste_pid = None
@@ -828,6 +879,7 @@ class ControlPage(QWidget):
         self.tabs.addTab(self._tab_pid(), "PID")
         self.tabs.addTab(self._tab_identificacion(), "Identificación")
         self.tabs.addTab(self._tab_polo_cero(), "Polos y ceros (arrastrar)")
+        self.tabs.addTab(self._tab_nichols(), "Carta de Nichols")
         raiz.addWidget(self.tabs, 1)
         # El panel de pasos arranca oculto y solo aparece en la pestaña clásica.
         self.panel_pasos.setVisible(False)
@@ -1348,6 +1400,9 @@ class ControlPage(QWidget):
         self.ultimo_pasos = None
         self.ultimo_routh = None
         self.ultimo_margenes = None
+        self.ultimo_error_constantes = None
+        self.ultimo_nichols = None
+        self.ultimo_jury = None
 
         if self._k is None:
             self._declarar(ControlStatus.INVALID, "K debe ser un número positivo")
@@ -1394,9 +1449,14 @@ class ControlPage(QWidget):
             self.ultimo_margenes = margins(lazo)
         except ControlError:
             self.ultimo_margenes = None
+        try:
+            self.ultimo_error_constantes = error_constants(lazo)
+        except ControlError:
+            self.ultimo_error_constantes = None
 
         self._pinta(sp, esc, bode, nyq)
         self._escribe(sp, esc, bode, nyq)
+        self._actualizar_nichols(lazo)
 
         # Las otras dos pestañas parten del mismo lazo exacto L(s) = K·N/D.
         self._actualizar_discretizacion(lazo)
@@ -1455,6 +1515,12 @@ class ControlPage(QWidget):
             pm = mar.phase_margin_deg if mar.phase_margin_deg else "n/d"
             partes.append("MG " + gm + gm_db + " a ω_pc=" + (mar.omega_pc or "n/d")
                           + "; MF " + pm + "° a ω_gc=" + (mar.omega_gc or "n/d"))
+        if self.ultimo_error_constantes is not None:
+            ec = self.ultimo_error_constantes
+            partes.append("Tipo " + str(ec.system_type)
+                          + ": K_p=" + _fmt_numero(ec.kp)
+                          + ", K_v=" + _fmt_numero(ec.kv)
+                          + ", K_a=" + _fmt_numero(ec.ka))
         if nyq is not None:
             partes.append("Nyquist n=" + str(nyq.n) + ", p=" + str(nyq.p)
                           + ", z=" + str(nyq.z)
@@ -1924,12 +1990,27 @@ class ControlPage(QWidget):
         self.ultimo_discreto = tf
         self.ultimo_error_discreto = None
         estable = is_discrete_stable(tf.den.coeffs)
+        try:
+            jury = jury_of_poly(tf.den)
+        except ControlError:
+            jury = None
+        self.ultimo_jury = jury
         lineas = [
             cabecera,
             "num(z) = " + "  ".join(str(c) for c in tf.num.coeffs),
             "den(z) = " + "  ".join(str(c) for c in tf.den.coeffs),
             "estable (|z| < 1): " + ("sí" if estable else "no"),
         ]
+        if jury is not None:
+            lineas.append("")
+            lineas.append("Criterio de Jury — " + _estado(jury.status)
+                          + " (estable: " + ("sí" if jury.stable else "no") + "): " + jury.detail)
+            for cond in jury.conditions:
+                lineas.append("  " + cond)
+            if jury.table:
+                lineas.append("Tabla de Jury:")
+                for idx_fila, fila in enumerate(jury.table):
+                    lineas.append("  fila " + str(idx_fila) + ": " + "  ".join(fila))
         # Error en régimen permanente discreto: lo declara el motor.
         try:
             error = steady_state_error(tf, self.disc_entrada.currentData(), t)
@@ -2159,3 +2240,53 @@ class ControlPage(QWidget):
                 except (InvalidOperation, AttributeError):
                     lineas.append("equivalente continuo: INVALID: dt debe ser un número")
         self.id_salida.setPlainText("\n".join(lineas))
+
+    # -- pestaña «Carta de Nichols» -----------------------------------------
+    def _tab_nichols(self) -> QWidget:
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(8, 8, 8, 8)
+        caja.setSpacing(8)
+
+        self.lienzo_nichols = Lienzo()
+        self.lienzo_nichols.setAccessibleName("Carta de Nichols")
+        caja.addWidget(self.lienzo_nichols, 3)
+
+        self.nichols_salida = QTextEdit(readOnly=True)
+        self.nichols_salida.setAccessibleName("Resumen de la carta de Nichols")
+        self.nichols_salida.setProperty("role", "mono")
+        caja.addWidget(self.nichols_salida, 1)
+        return pagina
+
+    def _actualizar_nichols(self, lazo) -> None:
+        self.ultimo_nichols = None
+        try:
+            rep = nichols(lazo, por_decada=10)
+        except ControlError as exc:
+            self.lienzo_nichols.set_pintor(None)
+            self.nichols_salida.setPlainText(_estado(exc.status) + ": " + str(exc))
+            return
+        self.ultimo_nichols = rep
+        self.lienzo_nichols.set_pintor(
+            lambda p, r, _rep=rep: pinta_nichols(
+                p, r,
+                curva=_rep.curva,
+                m_circulos=_rep.m_circulos,
+                n_circulos=_rep.n_circulos,
+                critico=_rep.critico,
+            )
+        )
+        mar = rep.margenes
+        lineas = [
+            "Carta de Nichols — " + _estado(rep.status)
+            + (" (estable en lazo cerrado)" if rep.estable else " (inestable en lazo cerrado)"),
+            "Curva: " + str(len(rep.curva)) + " puntos; contornos M: "
+            + ", ".join(rep.m_valores) + "; contornos N: " + ", ".join(rep.n_valores) + "°",
+        ]
+        if mar is not None:
+            gm = mar.gain_margin_db or mar.gain_margin or "n/d"
+            pm = mar.phase_margin_deg or "n/d"
+            lineas.append("MG = " + gm + " dB ; MF = " + pm + "°")
+        if rep.detail:
+            lineas.append(rep.detail)
+        self.nichols_salida.setPlainText("\n".join(lineas))

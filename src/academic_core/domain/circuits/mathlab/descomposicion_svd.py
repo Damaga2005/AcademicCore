@@ -9,6 +9,7 @@ Incluye: Definiciones públicas: svd, svd_completa, matriz_proyeccion_columnas, 
 
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass
 from fractions import Fraction
@@ -39,21 +40,63 @@ from academic_core.domain.circuits.mathlab.gram_schmidt_proyectores import (
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 
-def _raiz_txt(q: Fraction) -> str:
-    """√q exacta y simplificada como texto: √(a/b) = √(a·b)/b, sacando cuadrados."""
-
+@functools.lru_cache(maxsize=4096)
+def _raiz_partes(q: Fraction) -> tuple[Fraction, int]:
+    """Descompone √q = c·√d con c ∈ ℚ⁺ y d ≥ 1 libre de cuadrados."""
     a, b = q.numerator * q.denominator, q.denominator
     fuera, dentro = 1, a
     k = 2
     while k * k <= dentro:
-        while dentro % (k * k) == 0:
-            dentro //= k * k
+        kk = k * k
+        while dentro % kk == 0:
+            dentro //= kk
             fuera *= k
         k += 1
-    c = Fraction(fuera, b)
+    return Fraction(fuera, b), dentro
+
+
+def _raiz_txt(q: Fraction) -> str:
+    """√q exacta y simplificada como texto: √(a/b) = √(a·b)/b, sacando cuadrados."""
+    c, dentro = _raiz_partes(q)
     if dentro == 1:
         return str(c)
     return f"{c}*sqrt({dentro})" if c != 1 else f"sqrt({dentro})"
+
+
+def _fmt_div_raiz(x: Fraction, q: Fraction) -> str:
+    """Racionaliza x/√q = (x / (c·d))·√d en aritmética exacta, sin pasar por el
+    simplificador simbólico general."""
+    if x == 0:
+        return "0"
+    c, dentro = _raiz_partes(q)
+    if dentro == 1:
+        return str(x / c)
+    coef = x / (c * dentro)
+    if coef == 1:
+        return f"sqrt({dentro})"
+    if coef == -1:
+        return f"-sqrt({dentro})"
+    return f"{coef}*sqrt({dentro})"
+
+
+@functools.lru_cache(maxsize=4096)
+def _eval_mx_float(t: str) -> float | None:
+    """Evalúa una cadena de entrada de U/V/σ a float con caché y atajo racional."""
+    if t == "0":
+        return 0.0
+    if t == "1":
+        return 1.0
+    if t == "-1":
+        return -1.0
+    if "sqrt" not in t and "(" not in t:
+        try:
+            return float(Fraction(t))
+        except ValueError:
+            pass
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+
+    val = mx.valor_real(mx.parse(t), {})
+    return None if val is None else float(val)
 
 
 def svd(A, trace: Trace | None = None) -> dict:
@@ -63,10 +106,6 @@ def svd(A, trace: Trace | None = None) -> dict:
     autoespacio (Gram-Schmidt exacto y normalización con raíces); uᵢ = A·vᵢ/σᵢ.
     Segundo camino: con los valores numéricos, U·Σ·Vᵀ = A, UᵀU = I y VᵀV = I.
     """
-    from academic_core.domain.circuits.mathlab import multiple as MI
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
-
-    trace = trace if trace is not None else Trace()
     A = _a_frac(A)
     if not A or not A[0] or any(len(f) != len(A[0]) for f in A):
         raise _error("BAD_INPUT", "matriz rectangular no vacía")
@@ -74,28 +113,31 @@ def svd(A, trace: Trace | None = None) -> dict:
     B = _prod(_t(A), A)
     vals = autovalores(B, trace)
     if any(not isinstance(v, Fraction) for v in vals):
-        return _svd_cuadratica(A, B, vals, trace)
+        return _svd_cuadratica(A, B, vals, trace if trace is not None else Trace())
     distintos = sorted({v for v in vals if v > 0}, reverse=True)
-    trace.regla("algebra.svd_ata", f"AᵀA = {B}; λ = " + ", ".join(map(str, sorted(vals, reverse=True))),
-                why="los valores singulares son las raíces de los autovalores de AᵀA")
+    if trace is not None:
+        trace.regla("algebra.svd_ata", f"AᵀA = {B}; λ = " + ", ".join(map(str, sorted(vals, reverse=True))),
+                    why="los valores singulares son las raíces de los autovalores de AᵀA")
     sig, Vt, Ut = [], [], []          # textos exactos
     sig_n, V_n, U_n = [], [], []      # valores numéricos para la comprobación
     for lam in distintos:
         base = autovectores(B, lam, trace)
         orto = gram_schmidt(base, trace=trace) if len(base) > 1 else base
+        s_txt = _raiz_txt(lam)
+        lam_f = float(lam)
+        sig_f = lam_f ** 0.5
         for v in orto:
             nv = sum(x * x for x in v)
-            s_txt = _raiz_txt(lam)
-            v_txt = [f"({x})/({_raiz_txt(nv)})" for x in v]
+            nv_lam = nv * lam
             Av = [sum(A[i][j] * v[j] for j in range(n)) for i in range(m)]
-            # u = A·v/(‖v‖·σ), con ‖v‖σ = √(nv·λ)
-            u_txt = [f"({x})/({_raiz_txt(nv * lam)})" for x in Av]
-            sig.append(mx.text(MI._limpio(MI.leer(s_txt))))
-            Vt.append([mx.text(MI._limpio(MI.leer(t))) for t in v_txt])
-            Ut.append([mx.text(MI._limpio(MI.leer(t))) for t in u_txt])
-            sig_n.append(float(lam) ** 0.5)
-            V_n.append([float(x) / float(nv) ** 0.5 for x in v])
-            U_n.append([float(x) / float(nv * lam) ** 0.5 for x in Av])
+            sig.append(s_txt)
+            Vt.append([_fmt_div_raiz(x, nv) for x in v])
+            Ut.append([_fmt_div_raiz(x, nv_lam) for x in Av])
+            sig_n.append(sig_f)
+            inv_nv = 1.0 / (float(nv) ** 0.5)
+            inv_nvl = 1.0 / (float(nv_lam) ** 0.5)
+            V_n.append([float(x) * inv_nv for x in v])
+            U_n.append([float(x) * inv_nvl for x in Av])
     r = len(sig)
     for i in range(m):
         for j in range(n):
@@ -107,7 +149,8 @@ def svd(A, trace: Trace | None = None) -> dict:
             for b in range(r):
                 if abs(sum(x * y for x, y in zip(X[a], X[b])) - (1.0 if a == b else 0.0)) > 1e-9:
                     raise _error("INTERNAL", "U o V no tienen columnas ortonormales")
-    trace.verificacion("algebra.svd_ok", f"U·Σ·Vᵀ = A, UᵀU = VᵀV = I (r = {r})")
+    if trace is not None:
+        trace.verificacion("algebra.svd_ok", f"U·Σ·Vᵀ = A, UᵀU = VᵀV = I (r = {r})")
     return {"sigma": sig, "U": Ut, "V": Vt, "rango": r}
 
 
@@ -122,10 +165,6 @@ def svd_completa(A, trace: Trace | None = None) -> dict:
     (multiplican σ = 0). Comprobación: U, V ortogonales y U·Σ·Vᵀ = A, en coma
     flotante sobre las expresiones exactas.
     """
-    from academic_core.domain.circuits.mathlab import multiple as MI
-    from academic_core.domain.circuits.mathlab import mvexpr as mx
-
-    trace = trace if trace is not None else Trace()
     r = svd(A, trace)
     A = _a_frac(A)
     m, n = len(A), len(A[0])
@@ -140,12 +179,12 @@ def svd_completa(A, trace: Trace | None = None) -> dict:
         cols = []
         for v in orto:
             nv = sum(x * x for x in v)
-            cols.append([mx.text(MI._limpio(MI.leer(f"({x})/({_raiz_txt(nv)})"))) for x in v])
+            cols.append([_fmt_div_raiz(x, nv) for x in v])
         return cols
 
     rango = r["rango"]
-    V_extra = completa(_prod(_t(A), A), n - rango)
-    U_extra = completa(_prod(A, _t(A)), m - rango)
+    V_extra = completa(_prod(_t(A), A), n - rango) if n > rango else []
+    U_extra = completa(_prod(A, _t(A)), m - rango) if m > rango else []
     U = r["U"] + U_extra
     V = r["V"] + V_extra
 
@@ -154,14 +193,19 @@ def svd_completa(A, trace: Trace | None = None) -> dict:
         for c in cols:
             fila = []
             for t in c:
-                val = mx.valor_real(mx.parse(t), {})
+                val = _eval_mx_float(t)
                 if val is None:
                     raise _error("DISCREPANT", f"columna no evaluable: {t}")
-                fila.append(float(val))
+                fila.append(val)
             out.append(fila)
         return out
     Un, Vn = num(U), num(V)
-    sig = [float(mx.valor_real(mx.parse(s), {})) for s in r["sigma"]]
+    sig = []
+    for s in r["sigma"]:
+        sv = _eval_mx_float(s)
+        if sv is None:
+            raise _error("DISCREPANT", f"valor singular no evaluable: {s}")
+        sig.append(sv)
     for X, d in ((Un, m), (Vn, n)):
         if len(X) != d:
             raise _error("INTERNAL", "la base completada no tiene la dimensión del espacio")
@@ -174,8 +218,9 @@ def svd_completa(A, trace: Trace | None = None) -> dict:
             val = sum(Un[k][i] * sig[k] * Vn[k][j] for k in range(rango))
             if abs(val - float(A[i][j])) > 1e-9:
                 raise _error("DISCREPANT", "U·Σ·Vᵀ ≠ A con las bases completadas")
-    trace.verificacion("algebra.svd_completa_ok",
-                       f"U ({m}×{m}) y V ({n}×{n}) ortogonales; U·Σ·Vᵀ = A")
+    if trace is not None:
+        trace.verificacion("algebra.svd_completa_ok",
+                           f"U ({m}×{m}) y V ({n}×{n}) ortogonales; U·Σ·Vᵀ = A")
     return {**r, "U": U, "V": V, "completa": True}
 
 

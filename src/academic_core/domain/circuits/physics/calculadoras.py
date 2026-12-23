@@ -7,9 +7,38 @@ Punto de entrada unificado:
 
 from __future__ import annotations
 
+import math
+
 import re
 from typing import Any, Callable
 
+from academic_core.errors import AcademicCoreError
+from academic_core.domain.circuits.physics import comprobaciones as _sellos
+from academic_core.domain.circuits.physics import segundo_camino as _segundo
+from academic_core.domain.circuits.physics import (  # noqa: F401  (registran sus segundos caminos)
+    segundos_campos_em,
+    segundos_campos_geometrias,
+    segundos_cinematica_fuerzas,
+    segundos_cuantica_materia,
+    segundos_cuantica_nuclear,
+    segundos_electro,
+    segundos_electromagnetismo_basico,
+    segundos_fluidos_medidas,
+    segundos_fotonica_relatividad,
+    segundos_generales_materiales,
+    segundos_moleculas,
+    segundos_mecanica,
+    segundos_ondas,
+    segundos_ondas_planas,
+    segundos_oscilaciones_medidas,
+    segundos_optica_mecanica,
+    segundos_otros_modos,
+    segundos_solido_energia,
+    segundos_termo,
+    segundos_termo_balances,
+    segundos_trazado_rayos,
+    segundos_vapor_if97,
+)
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.physics import (
     acustica_ones,
@@ -66,6 +95,8 @@ from academic_core.domain.circuits.physics import (
     transferencia_calor,
     vibracions_ones_optica,
 )
+from academic_core.domain.circuits.physics.entradas_fisicas import rechazar_no_fisicos
+from academic_core.domain.circuits.physics.unidades_declaradas import completar
 from academic_core.domain.circuits.physics.contrato import (
     PeticionFisica,
     ResultadoFisica,
@@ -94,8 +125,6 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "escalera_apoyada_estatica": dinamica.escalera_apoyada_estatica,
     "viga_biapoyada_cargas": cobertura_fundamental.viga_biapoyada_cargas,
     "equilibrio_general_2d": cobertura_clasica.equilibrio_general_2d,
-    "equilibrio_general_3d": problemas_clasicos.equilibrio_general_3d,
-    "equilibrio_general_3d": problemas_clasicos.equilibrio_general_3d,
     "equilibrio_general_3d": problemas_clasicos.equilibrio_general_3d,
 
     # 3. Momento Cinético y Fuerzas Centrales
@@ -257,12 +286,6 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "potenciales_gauge": problemas_clasicos.potenciales_gauge,
     "verificacion_contorno_interfaz": problemas_clasicos.verificacion_contorno_interfaz,
     "campo_cercano_lejano_dipolo": problemas_clasicos.campo_cercano_lejano_dipolo,
-    "transmisibilidad_vibracion": problemas_clasicos.transmisibilidad_vibracion,
-    "membrana_circular_modos": problemas_clasicos.membrana_circular_modos,
-    "balance_volumen_control": problemas_clasicos.balance_volumen_control,
-    "numeros_adimensionales": problemas_clasicos.numeros_adimensionales,
-    "verificacion_contorno_interfaz": problemas_clasicos.verificacion_contorno_interfaz,
-    "campo_cercano_lejano_dipolo": problemas_clasicos.campo_cercano_lejano_dipolo,
     "ona_electromagnetica_plana_relacions": ones_electromagnetiques_cw.ona_electromagnetica_plana_relacions,
     "vector_poynting_i_intensitat": ones_electromagnetiques_cw.vector_poynting_i_intensitat,
     "pressio_radiacio_i_propulsio_fotonica": maxwell_ones.pressio_radiacio_i_propulsio_fotonica,
@@ -314,7 +337,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "condiciones_contorno_em_general": guies_dones_i_incidencia.condiciones_contorno_em_general,
     "difraccio_obertura_i_criteri_ona_plana": ones_electromagnetiques_cw.difraccio_obertura_i_criteri_ona_plana,
 
-    # 24. Motores Físicos Universales y Paramétricos (Ondas, Régimen Pulsado y Fotónica)
+    # 24. Motores paramétricos (Ondas, Régimen Pulsado y Fotónica)
     "calculadora_ona_plana_general": ones_electromagnetiques_motor.calculadora_ona_plana_general,
     "calculadora_polsos_electromagnetics": ones_electromagnetiques_motor.calculadora_polsos_electromagnetics,
     "calculadora_medis_estratificats_slabs": guies_dones_i_incidencia.calculadora_medis_estratificats_slabs,
@@ -323,7 +346,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_camps_curvilinis_i_vectors": ones_electromagnetiques_motor.calculadora_camps_curvilinis_i_vectors,
     "calculadora_polaritzacio_i_cascada_retardadors": optica_ondulatoria.calculadora_polaritzacio_i_cascada_retardadors,
 
-    # 25. Motores Físicos Universales y Paramétricos (Electromagnetismo Básico e Intermedio)
+    # 25. Motores paramétricos (Electromagnetismo Básico e Intermedio)
     "calculadora_electrostatica_continua_simetries": electromagnetisme_motor.calculadora_electrostatica_continua_simetries,
     "calculadora_potencial_camp_3d_poisson": electromagnetisme_motor.calculadora_potencial_camp_3d_poisson,
     "calculadora_conductors_i_capacitat_general": electromagnetisme_motor.calculadora_conductors_i_capacitat_general,
@@ -332,7 +355,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_poynting_i_medis_general": electromagnetisme_motor.calculadora_poynting_i_medis_general,
     "calculadora_distribucio_lineal_general": electromagnetisme_motor.calculadora_distribucio_lineal_general,
 
-    # 26. Motores Físicos Universales y Paramétricos (Mecánica Clásica y Termodinámica)
+    # 26. Motores paramétricos (Mecánica Clásica y Termodinámica)
     "calculadora_cinematica_general_3d": clasica_motor.calculadora_cinematica_general_3d,
     "calculadora_dinamica_newton_general": clasica_motor.calculadora_dinamica_newton_general,
     "calculadora_energia_pozo_potencial_general": clasica_motor.calculadora_energia_pozo_potencial_general,
@@ -349,7 +372,6 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "ondas_dispersion_viga": cobertura_clasica.ondas_dispersion_viga,
     "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
     "calculadora_doppler_acustic": acustica_ones.calculadora_doppler_acustic,
-    "acustica_potencia_directividad": cobertura_clasica.acustica_potencia_directividad,
     "batidos_ondas": problemas_clasicos.batidos_ondas,
     "espectro_ruido_acustico": problemas_clasicos.espectro_ruido_acustico,
 
@@ -387,12 +409,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "recombinacion_srh": estado_solido.recombinacion_srh,
     "contacto_metal_semiconductor": estado_solido.contacto_metal_semiconductor,
     "superconductor_criticos": cobertura_clasica.superconductor_criticos,
-    "superconductor_criticos": cobertura_clasica.superconductor_criticos,
 
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
     "calculadora_gravitacio_kepler_orbites": gravitacio_i_fluids.calculadora_gravitacio_kepler_orbites,
     "mareas_potencial_efectivo": cobertura_clasica.mareas_potencial_efectivo,
-    "potencial_efectivo_orbita": problemas_clasicos.potencial_efectivo_orbita,
     "potencial_efectivo_orbita": problemas_clasicos.potencial_efectivo_orbita,
     "calculadora_maniobres_hohmann": gravitacio_i_fluids.calculadora_maniobres_hohmann,
     "calculadora_hidrostatica_arquimedes": gravitacio_i_fluids.calculadora_hidrostatica_arquimedes,
@@ -408,8 +428,6 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "histeresis_magnetica_puntos": problemas_clasicos.histeresis_magnetica_puntos,
     "membrana_rectangular_modos": problemas_clasicos.membrana_rectangular_modos,
     "plasticidad_endurecimiento_puntos": problemas_clasicos.plasticidad_endurecimiento_puntos,
-    "tensor_tensiones_2d": problemas_clasicos.tensor_tensiones_2d,
-    "histeresis_magnetica_puntos": problemas_clasicos.histeresis_magnetica_puntos,
 
     # 32. Incidencia de Ondas, Guías de Ondas Metálicas y Dieléctricas Planas (Slabs)
     "calculadora_incidencia_oblicua_i_conductors": guies_dones_i_incidencia.calculadora_incidencia_oblicua_i_conductors,
@@ -502,6 +520,67 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
 _DOMINIO = re.compile(r"math domain error|expected a (?:non|pos|finite|number)")
 
 
+_CAUSAS: tuple[tuple[type[BaseException], str], ...] = (
+    (ZeroDivisionError, "los datos llevan a una división por cero (¿alguna magnitud nula?)"),
+    (ArithmeticError, "los datos dan un número demasiado grande para calcularlo"),
+    (IndexError, "faltan elementos en alguna lista de datos"),
+    (TypeError, "algún dato no tiene el tipo esperado (número, texto o lista)"),
+)
+
+
+def _ejecutar(op: str, fn: Callable[..., dict[str, Any]], entrada: dict[str, Any],
+              traza: Trace) -> dict[str, Any]:
+    """Ejecuta la operación y convierte cualquier excepción interna en un rechazo legible."""
+    try:
+        res = fn(entrada, traza)
+    except AcademicCoreError:
+        raise
+    except ValueError as exc:
+        if type(exc) is ValueError and _DOMINIO.search(str(exc)):   # se dice qué dato es negativo
+            negativos = ", ".join(f"«{k}»" for k, v in entrada.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and v < 0)
+            raise error("DOMAIN", "con esos datos sale la raíz o el logaritmo de un número negativo" + (f"; es negativo {negativos}" if negativos else "")) from exc
+        raise error("DOMAIN", f"«{op}»: algún dato está fuera del dominio de la fórmula (¿signo o rango?) [{exc}]") from exc
+    except KeyError as exc:                                 # un dato leído sin ``req``
+        raise error("MISSING_INPUT", f"falta el dato «{exc.args[0]}»") from exc
+    except tuple(tipo for tipo, _ in _CAUSAS) as exc:
+        causa = next(texto for tipo, texto in _CAUSAS if isinstance(exc, tipo))
+        raise error("DOMAIN", f"«{op}»: {causa} [{type(exc).__name__}: {exc}]") from exc
+    nulos, infinitos = _no_finitos(res.get("valores", {}))
+    avisos = []
+    if nulos:
+        utiles = {k: v for k, v in res["valores"].items() if k not in nulos}
+        if not any(isinstance(v, (int, float)) and not isinstance(v, bool) for v in utiles.values()):
+            raise error("DOMAIN", f"«{op}»: con estos datos no hay resultado numérico en {', '.join(nulos)}")
+        res = {**res, "valores": utiles}
+        avisos.append(f"no definido con estos datos (se omite): {', '.join(nulos)}")
+    if infinitos:
+        avisos.append(f"resultado infinito en {', '.join(infinitos)}: caso límite o datos no físicos")
+    if avisos:
+        res = {**res, "avisos": tuple(res["avisos"] if "avisos" in res else ()) + tuple(avisos)}
+    return res
+
+
+def _no_finitos(valores: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Claves con NaN y claves con infinito (mira dentro de listas y diccionarios)."""
+    nulos: list[str] = []
+    infinitos: list[str] = []
+    for clave, valor in valores.items():
+        pila = [valor]
+        while pila:
+            v = pila.pop()
+            if isinstance(v, float):
+                if v != v:
+                    nulos.append(clave)
+                    break
+                if v in (math.inf, -math.inf) and clave not in infinitos:
+                    infinitos.append(clave)
+            elif isinstance(v, (list, tuple)):
+                pila.extend(v)
+            elif isinstance(v, dict):
+                pila.extend(v.values())
+    return nulos, infinitos
+
+
 def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     """Ejecuta una operación del laboratorio de física bajo el contrato unificado."""
     if isinstance(peticion, dict):
@@ -521,21 +600,17 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     fn = OPERACIONES[op]
     traza = Trace(level=peticion_obj.nivel_detalle)
 
-    try:
-        res = fn(normalizar_entradas(peticion_obj.entrada), traza)
-    except KeyError as exc:                                 # un dato leído sin ``req``
-        raise error("MISSING_INPUT", f"falta el dato «{exc.args[0]}»") from exc
-    except ZeroDivisionError as exc:
-        raise error("BAD_INPUT", "con esos datos la fórmula divide por cero") from exc
-    except OverflowError as exc:
-        raise error("BAD_INPUT", "con esos datos el resultado no cabe en un número") from exc
-    except ValueError as exc:                               # raíz o logaritmo de un número negativo; lo demás no se tapa
-        if type(exc) is not ValueError or not _DOMINIO.search(str(exc)):
-            raise
-        negativos = [k for k, v in peticion_obj.entrada.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and v < 0]
-        raise error("BAD_INPUT", "con esos datos sale la raíz o el logaritmo de un número negativo" + ("; es negativo " + ", ".join(f"«{k}»" for k in negativos) if negativos else "")) from exc
+    entrada_si = normalizar_entradas(peticion_obj.entrada)
+    rechazar_no_fisicos(entrada_si, op)
+    res = _ejecutar(op, fn, entrada_si, traza)
+    # el tipo de solución dice cómo se resolvió, no si hubo segundo camino: sale del sello original
+    veredicto_original = str(res["sello"].verdict).lower() if res.get("sello") is not None else ""
+    if res.get("sello") is not None:
+        res = {**res, "sello": _sellos.revisar(res["sello"], entrada_si, res.get("valores", {}))}
+        res = {**res, "sello": _segundo.aplicar(op, res["sello"], entrada_si, res.get("valores", {}))}
 
-    hipotesis = tuple(res.get("hipotesis", ()))
+    # contrato: pares (hipótesis, estado); algunas operaciones devuelven solo el texto
+    hipotesis = tuple((h, "supuesta") if isinstance(h, str) else h for h in res.get("hipotesis", ()))
     avisos = tuple(res.get("avisos", ()))
     if peticion_obj.modelo is not None:
         comprobaciones = {n: e == "cumplida" for n, e in hipotesis}
@@ -553,13 +628,11 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
                 f"(válidos: {', '.join(TIPOS_SOLUCION)})",
             )
     else:
-        sello_res = res.get("sello")
-        verdict = str(sello_res.verdict).lower() if sello_res is not None else ""
-        tipo_solucion = "numerica_convergida" if "num" in verdict else "analitica"
+        tipo_solucion = "numerica_convergida" if "num" in veredicto_original else "analitica"
     return ResultadoFisica(
         operacion=op,
         valores=res.get("valores", {}),
-        unidades=res.get("unidades", {}),
+        unidades=completar(res.get("valores", {}), res.get("unidades", {})),
         traza=traza,
         sello=res.get("sello"),
         hipotesis=hipotesis,
@@ -568,4 +641,5 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
         incertidumbre=incertidumbre,
         modelo=peticion_obj.modelo,
         tipo_solucion=tipo_solucion,
+        entrada=dict(peticion_obj.entrada),
     )

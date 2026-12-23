@@ -14,25 +14,50 @@ Sin dependencias externas: la diagonalizacion simetrica es propia
 from __future__ import annotations
 
 import math
+from functools import lru_cache, reduce
+from operator import add, mul
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
+from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 
 # ---------------------------------------------------------------------------
 # DCT-II ortonormal
 # ---------------------------------------------------------------------------
 
+#: longest transform whose cosine table is kept (n² floats each)
+_DCT_TABLE_MAX = 512
+
+
+def _dct_table(n: int) -> Tuple[Tuple[float, ...], ...]:
+    """table[k][j] = cos(πk(2j+1)/(2n)), the basis shared by the DCT-II and its inverse."""
+    if n <= _DCT_TABLE_MAX:
+        return _dct_table_cached(n)
+    return _dct_table_build(n)
+
+
+def _dct_table_build(n: int) -> Tuple[Tuple[float, ...], ...]:
+    return tuple(tuple(math.cos(math.pi * k * (2 * j + 1) / (2.0 * n)) for j in range(n)) for k in range(n))
+
+
+_dct_table_cached = lru_cache(maxsize=16)(_dct_table_build)
+
+
 def dct_ii(x: Sequence[float]) -> List[float]:
     """DCT-II ortonormal: X[k] = sqrt(2/N) c_k sum_n x[n] cos(pi k (2n+1)/(2N))."""
+    require_finite("dct_ii", locals())
     n = len(x)
     if n == 0:
         raise SignalsError(SignalsStatus.EMPTY, "La secuencia no puede estar vacia")
+    values = [float(v) for v in x]
     out: List[float] = []
-    for k in range(n):
-        s = sum(float(x[j]) * math.cos(math.pi * k * (2 * j + 1) / (2.0 * n)) for j in range(n))
+    for k, row in enumerate(_dct_table(n)):
+        s = sum(map(mul, values, row))
         ck = 1.0 / math.sqrt(2.0) if k == 0 else 1.0
         out.append(math.sqrt(2.0 / n) * ck * s)
     return out
@@ -40,17 +65,15 @@ def dct_ii(x: Sequence[float]) -> List[float]:
 
 def idct_ii(X: Sequence[float]) -> List[float]:
     """Inversa de la DCT-II ortonormal (su traspuesta)."""
+    require_finite("idct_ii", locals())
     n = len(X)
     if n == 0:
         raise SignalsError(SignalsStatus.EMPTY, "La secuencia no puede estar vacia")
-    out: List[float] = []
-    for j in range(n):
-        s = 0.0
-        for k in range(n):
-            ck = 1.0 / math.sqrt(2.0) if k == 0 else 1.0
-            s += ck * float(X[k]) * math.cos(math.pi * k * (2 * j + 1) / (2.0 * n))
-        out.append(math.sqrt(2.0 / n) * s)
-    return out
+    weighted = [float(X[k]) for k in range(n)]
+    weighted[0] = 1.0 / math.sqrt(2.0) * weighted[0]
+    scale = math.sqrt(2.0 / n)
+    # plain left-to-right summation: sum() would compensate and change bits
+    return [scale * reduce(add, map(mul, weighted, column), 0.0) for column in zip(*_dct_table(n))]
 
 
 def dct_ii_2d(block: Sequence[Sequence[float]]) -> List[List[float]]:
@@ -73,6 +96,51 @@ def idct_ii_2d(coeffs: Sequence[Sequence[float]]) -> List[List[float]]:
     cols_t = [idct_ii(col) for col in cols]
     rows = [[cols_t[c][i] for c in range(n)] for i in range(n)]
     return [idct_ii(row) for row in rows]
+
+
+def _dct_blocks(blocks: Sequence[Sequence[Sequence[float]]]) -> List[List[List[float]]]:
+    """``dct_ii_2d`` of a stack of 8x8 blocks on arrays: rows, then columns, with exact
+    left-to-right summation order matching :func:`dct_ii`. Callers pass finite samples."""
+    if not backend.has_numpy:
+        return [dct_ii_2d(block) for block in blocks]
+    import numpy as np
+
+    table = np.array(_dct_table(8))  # shape (8, 8): table[k, n]
+    scale = math.sqrt(2.0 / 8)
+    weights = np.ones(8)
+    weights[0] = 1.0 / math.sqrt(2.0)
+
+    def transform(values):  # forward DCT along the last axis
+        total = np.zeros(values.shape)
+        for n in range(8):
+            total += values[..., n:n + 1] * table[:, n]
+        return scale * weights * total
+
+    rows = transform(np.array(blocks, dtype=float))
+    return transform(rows.swapaxes(1, 2)).swapaxes(1, 2).tolist()
+
+
+def _idct_blocks(blocks: Sequence[Sequence[Sequence[float]]]) -> List[List[List[float]]]:
+    """``idct_ii_2d`` of a stack of 8x8 blocks on arrays: columns, then rows, each with the weights,
+    scale and left-to-right summation of :func:`idct_ii`. Callers pass finite coefficients."""
+    if not backend.has_numpy:
+        return [idct_ii_2d(block) for block in blocks]
+    import numpy as np
+
+    table = np.array(_dct_table(8))
+    scale = math.sqrt(2.0 / 8)
+    weights = np.ones(8)
+    weights[0] = 1.0 / math.sqrt(2.0)
+
+    def transform(values):  # inverse DCT along the last axis
+        weighted = values * weights
+        total = np.zeros(values.shape)
+        for k in range(8):
+            total += weighted[..., k:k + 1] * table[k]
+        return scale * total
+
+    columns = transform(np.array(blocks, dtype=float).swapaxes(1, 2)).swapaxes(1, 2)
+    return transform(columns).tolist()
 
 
 # ---------------------------------------------------------------------------
@@ -144,6 +212,7 @@ def qmf_analysis(values: Sequence[float], lowpass: Sequence[float]) -> Tuple[Lis
     a[k] = sum_j h[j] x[(2k-j) mod N]; d[k] = sum_j g[j] x[(2k-j) mod N]
     con g[j] = (-1)^j h[L-1-j] (espejo en cuadratura).
     """
+    require_finite("qmf_analysis", locals())
     n = _check_even_length(values)
     L = len(lowpass)
     if L == 0 or L > n:
@@ -166,6 +235,7 @@ def qmf_analysis(values: Sequence[float], lowpass: Sequence[float]) -> Tuple[Lis
 
 def qmf_synthesis(approx: Sequence[float], detail: Sequence[float], lowpass: Sequence[float]) -> List[float]:
     """Sintesis QMF periodica (traspuesta del analisis): reconstruccion perfecta."""
+    require_finite("qmf_synthesis", locals())
     if len(approx) != len(detail) or not approx:
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Aproximacion y detalle deben tener igual longitud no nula")
     n = 2 * len(approx)
@@ -193,8 +263,22 @@ WAVELET_FILTERS = {
 }
 
 
+def reconstruction_max_abs_error(original: Sequence[float], reconstructed: Sequence[float]) -> float:
+    """max_n |x[n] - x_rec[n]| (error de reconstruccion perfecta).
+
+    Added 2026-12-19 (SIG-GAP-03: la pestaña Transformadas lo calculaba a mano).
+    """
+    require_finite("reconstruction_max_abs_error", locals())
+    a = [float(v) for v in original]
+    b = [float(v) for v in reconstructed]
+    if not a or len(a) != len(b):
+        raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "original y reconstruida deben tener la misma longitud > 0")
+    return max(abs(x - y) for x, y in zip(a, b))
+
+
 def wavelet_dwt(values: Sequence[float], wavelet: str = "haar", levels: int = 1) -> List[float]:
     """DWT multinivel periodica: [aprox_L, detalle_L, ..., detalle_1]."""
+    require_finite("wavelet_dwt", locals())
     if wavelet not in WAVELET_FILTERS:
         raise SignalsError(SignalsStatus.INVALID, f"Wavelet desconocida: {wavelet!r} (usa {sorted(WAVELET_FILTERS)})")
     if levels < 1:
@@ -214,8 +298,10 @@ def wavelet_dwt(values: Sequence[float], wavelet: str = "haar", levels: int = 1)
     return out
 
 
+@fail_closed
 def wavelet_idwt(coeffs: Sequence[float], wavelet: str = "haar", levels: int = 1, original_length: Optional[int] = None) -> List[float]:
     """Inversa de ``wavelet_dwt`` (reconstruccion perfecta periodica)."""
+    require_finite("wavelet_idwt", locals())
     if wavelet not in WAVELET_FILTERS:
         raise SignalsError(SignalsStatus.INVALID, f"Wavelet desconocida: {wavelet!r}")
     if levels < 1:

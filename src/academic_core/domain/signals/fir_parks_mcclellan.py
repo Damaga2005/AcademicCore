@@ -18,11 +18,12 @@ import math
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
-import numpy as np
-
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.fir_design import estimate_firpm_order
+from academic_core.domain.signals.parameter_estimation import solve_linear_system as _solve_linear
 from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 Band = Tuple[float, float, float, float]  # (F_lo, F_hi, desired, weight)
 
@@ -62,27 +63,6 @@ def _basis(K: int, type_ii: bool, omega: float) -> List[float]:
     return [math.cos(k * omega) for k in range(K)]
 
 
-def _solve(matrix: List[List[float]], rhs: List[float]) -> List[float]:
-    """Eliminacion de Gauss con pivote parcial.
-
-    Sin LAPACK a proposito: con la maquina ocupada, sus hilos tardaban 0,2 s
-    en un sistema de 137 incognitas; asi son unos milisegundos.
-    """
-    a = np.column_stack([np.array(matrix, dtype=float), np.array(rhs, dtype=float)])
-    n = len(a)
-    for k in range(n):
-        p = k + int(np.argmax(np.abs(a[k:, k])))
-        if abs(a[p, k]) < 1e-300:
-            raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "El sistema de Remez es singular")
-        if p != k:
-            a[[k, p]] = a[[p, k]]
-        a[k + 1:, k:] -= (a[k + 1:, k] / a[k, k])[:, None] * a[k, k:]
-    x = np.zeros(n)
-    for k in range(n - 1, -1, -1):
-        x[k] = (a[k, -1] - float(np.sum(a[k, k + 1:n] * x[k + 1:]))) / a[k, k]
-    return x.tolist()
-
-
 def _validate_bands(bands: Sequence[Band]) -> List[Band]:
     if not bands:
         raise SignalsError(SignalsStatus.EMPTY, "Se necesita al menos una banda")
@@ -107,6 +87,7 @@ def _desired_weight_at(bands: Sequence[Band], F: float) -> Tuple[float, float, i
     raise SignalsError(SignalsStatus.INVALID, f"F={F} fuera de las bandas de diseno")
 
 
+@engine_entry
 def design_fir_parks_mcclellan_bands(
     bands: Sequence[Band],
     num_taps: int,
@@ -145,9 +126,22 @@ def design_fir_parks_mcclellan_bands(
             grid_F.append(lo + (hi - lo) * i / (n_pts - 1) if n_pts > 1 else lo)
             grid_band.append(idx)
     grid_w = [2.0 * math.pi * f for f in grid_F]
-    grid_basis = np.cos(np.outer(np.array(grid_w), np.arange(K) + (0.5 if type_ii else 0.0)))
-    grid_desired = np.array([bands[i][2] for i in grid_band])
-    grid_weight = np.array([bands[i][3] for i in grid_band])
+    grid_desired = [bands[b][2] for b in grid_band]
+    grid_weight = [bands[b][3] for b in grid_band]
+
+    from academic_core.domain.signals.backend import backend
+
+    use_np = backend.has_numpy
+    if use_np:
+        import numpy as np  # type: ignore
+
+        k_vec = np.arange(K, dtype=float) + (0.5 if type_ii else 0.0)
+        grid_basis_np = np.cos(np.outer(np.asarray(grid_w, dtype=float), k_vec))
+        grid_des_np = np.asarray(grid_desired, dtype=float)
+        grid_wgt_np = np.asarray(grid_weight, dtype=float)
+        grid_basis = None
+    else:
+        grid_basis = [_basis(K, type_ii, w) for w in grid_w]
 
     best = None
     converged = False
@@ -172,19 +166,43 @@ def design_fir_parks_mcclellan_bands(
                 extremal_F.append(bands[-1][1])
 
         for iterations in range(1, max_iterations + 1):
-            matrix: List[List[float]] = []
-            rhs: List[float] = []
-            for i, F in enumerate(extremal_F):
-                des, wgt, _ = _desired_weight_at(bands, F)
-                row = _basis(K, type_ii, 2.0 * math.pi * F) + [(-1.0) ** i / wgt]
-                matrix.append(row)
-                rhs.append(des)
-            sol = _solve(matrix, rhs)
-            coeffs = sol[:K]
-            delta = sol[K]
+            if use_np:
+                mat_np = np.empty((R, R), dtype=float)
+                rhs_np = np.empty(R, dtype=float)
+                for i, F in enumerate(extremal_F):
+                    des, wgt, _ = _desired_weight_at(bands, F)
+                    mat_np[i, :K] = np.cos((2.0 * math.pi * F) * k_vec)
+                    mat_np[i, K] = (-1.0 if (i & 1) else 1.0) / wgt
+                    rhs_np[i] = des
+                try:
+                    sol_np = np.linalg.solve(mat_np, rhs_np)
+                    coeffs = sol_np[:K].tolist()
+                    delta = float(sol_np[K])
+                except np.linalg.LinAlgError:
+                    sol = _solve_linear(mat_np.tolist(), rhs_np.tolist())
+                    coeffs = sol[:K]
+                    delta = sol[K]
+                    sol_np = np.asarray(sol, dtype=float)
+                errors_np = grid_wgt_np * (grid_des_np - grid_basis_np @ sol_np[:K])
+                errors = errors_np.tolist()
+                wmax = float(np.max(np.abs(errors_np)))
+            else:
+                matrix: List[List[float]] = []
+                rhs: List[float] = []
+                for i, F in enumerate(extremal_F):
+                    des, wgt, _ = _desired_weight_at(bands, F)
+                    row = _basis(K, type_ii, 2.0 * math.pi * F) + [(-1.0) ** i / wgt]
+                    matrix.append(row)
+                    rhs.append(des)
+                sol = _solve_linear(matrix, rhs)
+                coeffs = sol[:K]
+                delta = sol[K]
 
-            errors: List[float] = (grid_weight * (grid_desired - grid_basis @ np.array(coeffs))).tolist()
-            wmax = max(abs(e) for e in errors)
+                errors = [
+                    grid_weight[gi] * (grid_desired[gi] - sum(c * b for c, b in zip(coeffs, grid_basis[gi])))
+                    for gi in range(len(grid_F))
+                ]
+                wmax = max(abs(e) for e in errors)
             if best is None or wmax < best[0]:
                 best = (wmax, coeffs[:], abs(delta), extremal_F[:], iterations)
 
@@ -214,9 +232,8 @@ def design_fir_parks_mcclellan_bands(
             guard = 0
             while len(alt) < R and guard < 4 * R:
                 guard += 1
-                free = np.abs(errors)
-                free[[gi for gi, _ in alt]] = 0.0
-                cand_gi = int(np.argmax(free))
+                chosen = {gi for gi, _ in alt}
+                cand_gi = max(range(len(grid_F)), key=lambda gi: abs(errors[gi]) if gi not in chosen else 0.0)
                 alt.append((cand_gi, errors[cand_gi]))
                 alt.sort(key=lambda t: t[0])
                 alt2: List[Tuple[int, float]] = []
@@ -264,11 +281,25 @@ def design_fir_parks_mcclellan_bands(
             h[K + k] += coeffs[k] / 2.0
     band_errors: List[BandErrorReport] = []
     weighted_max = 0.0
-    for idx, (_, _, desired, wgt) in enumerate(bands):
-        here = np.array(grid_band) == idx
-        mae = float(np.max(np.abs(desired - grid_basis[here] @ np.array(coeffs)))) if here.any() else 0.0
-        weighted_max = max(weighted_max, mae * wgt)
-        band_errors.append(BandErrorReport(band_index=idx, desired=desired, max_abs_error=mae, max_weighted_error=mae * wgt))
+    if use_np:
+        amps_np = grid_basis_np @ np.asarray(coeffs, dtype=float)
+        gb_np = np.asarray(grid_band, dtype=int)
+        for idx, (_, _, desired, wgt) in enumerate(bands):
+            vals_np = np.abs(desired - amps_np[gb_np == idx])
+            mae = float(vals_np.max()) if vals_np.size else 0.0
+            weighted_max = max(weighted_max, mae * wgt)
+            band_errors.append(BandErrorReport(band_index=idx, desired=desired, max_abs_error=mae, max_weighted_error=mae * wgt))
+    else:
+        for idx, (_, _, desired, wgt) in enumerate(bands):
+            vals = []
+            for gi in range(len(grid_F)):
+                if grid_band[gi] != idx:
+                    continue
+                amp = sum(c * b for c, b in zip(coeffs, grid_basis[gi]))
+                vals.append(abs(desired - amp))
+            mae = max(vals) if vals else 0.0
+            weighted_max = max(weighted_max, mae * wgt)
+            band_errors.append(BandErrorReport(band_index=idx, desired=desired, max_abs_error=mae, max_weighted_error=mae * wgt))
     return ParksMcClellanResult(
         b_coefficients=h,
         order_M=M,
@@ -284,6 +315,7 @@ def design_fir_parks_mcclellan_bands(
 
 def fir_magnitude_response(b: Sequence[float], freqs_norm: Sequence[float]) -> List[float]:
     """|H(F)| = |sum_n h[n] e^{-j 2 pi F n}| para F en [0, 0.5]."""
+    require_finite("fir_magnitude_response", locals())
     out: List[float] = []
     for F in freqs_norm:
         if not (0.0 <= F <= 0.5):
@@ -295,6 +327,7 @@ def fir_magnitude_response(b: Sequence[float], freqs_norm: Sequence[float]) -> L
     return out
 
 
+@engine_entry
 def design_fir_parks_mcclellan(template: FilterTemplate, num_taps: int | None = None) -> ParksMcClellanResult:
     """Diseno Parks-McClellan desde una plantilla paso bajo/paso alto.
 

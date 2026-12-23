@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Física Cuántica, Radiación y Estado Sólido / Semiconductores.
 
-Este módulo implementa 4 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 4 motores parametrizables de cálculo físico:
 1. calculadora_radiacio_cos_negre_planck: Ley de Planck u(lambda, T), ley de desplazamiento
    de Wien lambda_max * T = b, ley de Stefan-Boltzmann I = sigma * T^4 y potencia radiada total.
 2. calculadora_efecte_fotoelectric_compton: Efecto fotoeléctrico (energía cinética máxima,
@@ -62,7 +62,7 @@ def calculadora_radiacio_cos_negre_planck(entrada: dict[str, Any], traza: Trace)
 
     # 1. Ley de desplazamiento de Wien: lambda_max = b / T
     lambda_max = WIEN_B / temperatura_k
-    frecuencia_pico = C_LIGHT / lambda_max
+    frecuencia_pico = 5.878925757e10 * temperatura_k  # máximo de B_nu (no es c / lambda_max)
 
     # 2. Ley de Stefan-Boltzmann: I = eps * sigma * T^4, Potencia = I * Area
     intensidad_total = emisividad * SIGMA_SB * (temperatura_k**4)
@@ -75,7 +75,7 @@ def calculadora_radiacio_cos_negre_planck(entrada: dict[str, Any], traza: Trace)
         u_planck = 0.0  # exp(-700) ~ 1e-304: por debajo de la precisión doble, no un default
         radianza_espectral = 0.0
     else:
-        denom = math.exp(exponente) - 1.0
+        denom = math.expm1(exponente)
         u_planck = (8.0 * math.pi * H_PLANCK * C_LIGHT) / ((lambda_eval_m**5) * denom)
         radianza_espectral = (C_LIGHT / 4.0) * u_planck
 
@@ -103,6 +103,7 @@ def calculadora_radiacio_cos_negre_planck(entrada: dict[str, Any], traza: Trace)
             "lambda_max_m": lambda_max,
             "lambda_max_nm": lambda_max * 1e9,
             "frecuencia_pico_hz": frecuencia_pico,
+            "frecuencia_en_lambda_max_hz": C_LIGHT / lambda_max,
             "intensidad_total_w_m2": intensidad_total,
             **({"area_m2": area_m2, "potencia_total_w": potencia_total} if area_m2 is not None else {}),
             **({"u_planck_j_m4": u_planck, "radianza_espectral_w_m3": radianza_espectral}
@@ -147,8 +148,10 @@ def calculadora_efecte_fotoelectric_compton(entrada: dict[str, Any], traza: Trac
         k_max_j = e_fot_j - phi_j
         k_max_ev = k_max_j / Q_E
         v_frenado = k_max_ev  # eV_s = K_max -> V_s = K_max(eV)
-        v_electron = math.sqrt(2.0 * k_max_j / M_ELECTRON)
-        p_electron = M_ELECTRON * v_electron
+        # momento y velocidad relativistas: exactos, e iguales a los clásicos a baja energía
+        e_reposo = M_ELECTRON * C_LIGHT**2
+        p_electron = math.sqrt(k_max_j * (k_max_j + 2.0 * e_reposo)) / C_LIGHT
+        v_electron = p_electron * C_LIGHT**2 / (k_max_j + e_reposo)
         lambda_de_broglie_m = H_PLANCK / p_electron
     else:
         k_max_j = 0.0
@@ -267,7 +270,7 @@ def calculadora_schrodinger_pou_i_tunel(entrada: dict[str, Any], traza: Trace) -
         e_j = e_particula_ev * Q_E
         if e_j < v0_j:
             kappa = math.sqrt(2.0 * masa_particula_kg * (v0_j - e_j)) / H_BAR
-            sinh_val = math.sinh(min(kappa * a_m, 100.0))
+            sinh_val = math.sinh(min(kappa * a_m, 350.0))
             factor_denom = (v0_j**2) / (4.0 * e_j * (v0_j - e_j))
             t_tunel = 1.0 / (1.0 + factor_denom * (sinh_val**2))
             if kappa * a_m > 1.0:
@@ -331,23 +334,38 @@ def calculadora_schrodinger_pou_i_tunel(entrada: dict[str, Any], traza: Trace) -
 def calculadora_semiconductors_fermi_i_dopatge(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para semiconductores (distribución de Fermi, concentración de portadores y dopaje)."""
     temperatura_k = num(entrada, "temperatura_k")
-    bandgap_ev = num(entrada, "bandgap_ev")
-    nc_m3 = num(entrada, "nc_efectivo_m3")       # densidad efectiva de estados de la BC
-    nv_m3 = num(entrada, "nv_efectivo_m3")       # densidad efectiva de estados de la BV
+    ni_dado = "ni_m3" in entrada  # el enunciado da ni: no hacen falta Eg, Nc ni Nv
+    if ni_dado:
+        bandgap_ev = nc_m3 = nv_m3 = 1.0  # sin uso en esta rama; no salen en el resultado
+    else:
+        bandgap_ev = num(entrada, "bandgap_ev")
+        nc_m3 = num(entrada, "nc_efectivo_m3")       # densidad efectiva de estados de la BC
+        nv_m3 = num(entrada, "nv_efectivo_m3")       # densidad efectiva de estados de la BV
     nd_donantes_m3 = num(entrada, "nd_donantes_m3")
     na_aceptores_m3 = num(entrada, "na_aceptores_m3")
-    mu_n_m2_vs = num(entrada, "mu_n_movilidad")  # m^2 / (V * s) electrones
-    mu_p_m2_vs = num(entrada, "mu_p_movilidad")  # m^2 / (V * s) huecos
+    transporte = entrada.get("sin_transporte") is not True
+    mu_n_m2_vs = num(entrada, "mu_n_movilidad") if transporte else 0.0  # m^2 / (V * s) electrones
+    mu_p_m2_vs = num(entrada, "mu_p_movilidad") if transporte else 0.0  # m^2 / (V * s) huecos
     if nd_donantes_m3 < 0 or na_aceptores_m3 < 0:
         raise error("BAD_INPUT", "Las concentraciones de dopantes deben ser >= 0")
+    if mu_n_m2_vs < 0 or mu_p_m2_vs < 0:
+        raise error("BAD_INPUT", "Las movilidades deben ser >= 0")
 
     if temperatura_k <= 0 or bandgap_ev <= 0 or nc_m3 <= 0 or nv_m3 <= 0:
         raise error("BAD_INPUT", "Temperatura, bandgap y densidades de estados deben ser positivas")
 
     k_b_t_ev = (K_BOLTZMANN * temperatura_k) / Q_E
 
-    # 1. Concentración intrínseca: ni = sqrt(Nc * Nv) * exp(-Eg / (2 * kB * T))
-    ni_m3 = math.sqrt(nc_m3 * nv_m3) * math.exp(-bandgap_ev / (2.0 * k_b_t_ev))
+    if ni_dado:
+        ni_m3 = num(entrada, "ni_m3")
+        if ni_m3 <= 0:
+            raise error("BAD_INPUT", "ni_m3 > 0")
+        ln_ni = math.log(ni_m3)
+    else:
+        # 1. Concentración intrínseca: ni = sqrt(Nc * Nv) * exp(-Eg / (2 * kB * T))
+        ni_m3 = math.sqrt(nc_m3 * nv_m3) * math.exp(-bandgap_ev / (2.0 * k_b_t_ev))
+        # ln(ni) aparte: a baja temperatura ni es 0 en coma flotante pero el nivel de Fermi sigue definido
+        ln_ni = 0.5 * (math.log(nc_m3) + math.log(nv_m3)) - bandgap_ev / (2.0 * k_b_t_ev)
 
     # 2. Régimen extrínseco por dopaje neto: N_net = Nd - Na
     n_net = nd_donantes_m3 - na_aceptores_m3
@@ -356,13 +374,13 @@ def calculadora_semiconductors_fermi_i_dopatge(entrada: dict[str, Any], traza: T
         tipo = "n"
         n_electrones = 0.5 * n_net + math.sqrt(0.25 * (n_net**2) + (ni_m3**2))
         p_huecos = (ni_m3**2) / n_electrones
-        delta_ef_ev = k_b_t_ev * math.log(max(n_electrones / ni_m3, 1e-12))
+        delta_ef_ev = k_b_t_ev * (math.log(n_electrones) - ln_ni)
     elif n_net < 0:
         tipo = "p"
         p_net = -n_net
         p_huecos = 0.5 * p_net + math.sqrt(0.25 * (p_net**2) + (ni_m3**2))
         n_electrones = (ni_m3**2) / p_huecos
-        delta_ef_ev = -k_b_t_ev * math.log(max(p_huecos / ni_m3, 1e-12))
+        delta_ef_ev = -k_b_t_ev * (math.log(p_huecos) - ln_ni)
     else:
         tipo = "intrínseco"
         n_electrones = ni_m3
@@ -392,13 +410,13 @@ def calculadora_semiconductors_fermi_i_dopatge(entrada: dict[str, Any], traza: T
     return {
         "valores": {
             "temperatura_k": temperatura_k,
-            "bandgap_ev": bandgap_ev,
+            **({} if ni_dado else {"bandgap_ev": bandgap_ev}),
             "concentracion_intrinseca_m3": ni_m3,
             "concentracion_electrones_m3": n_electrones,
             "concentracion_huecos_m3": p_huecos,
             "delta_ef_respecto_ei_ev": delta_ef_ev,
-            "conductividad_s_m": conductividad_s_m,
-            "resistividad_ohm_m": resistividad_ohm_m,
+            **({"conductividad_s_m": conductividad_s_m,
+                "resistividad_ohm_m": resistividad_ohm_m} if transporte else {}),
         },
         "unidades": {
             "temperatura_k": "K",

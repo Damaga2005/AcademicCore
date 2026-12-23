@@ -52,7 +52,11 @@ def equilibrio_general_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         raise error("BAD_INPUT", "equilibrio_general_2d requiere exactamente 2 direcciones incógnita")
     fx = sum(f[0] for f in conocidas)
     fy = sum(f[1] for f in conocidas)
-    (u1x, u1y), (u2x, u2y) = direcciones
+    normas = [math.hypot(*u) for u in direcciones]
+    if min(normas) == 0:
+        raise error("BAD_INPUT", "una dirección incógnita es el vector nulo")
+    # direcciones unitarias: así cada incógnita es el módulo (con signo) de la fuerza en N
+    (u1x, u1y), (u2x, u2y) = [(u[0] / n, u[1] / n) for u, n in zip(direcciones, normas)]
     det = u1x * u2y - u2x * u1y
     if abs(det) < 1e-12:
         raise error("BAD_INPUT", "direcciones casi paralelas: sistema indeterminado")
@@ -60,7 +64,8 @@ def equilibrio_general_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     m2 = (fx * u1y - fy * u1x) / det
     rx = fx + u1x * m1 + u2x * m2
     ry = fy + u1y * m1 + u2y * m2
-    verificado = abs(rx) < 1e-9 * max(1.0, abs(fx)) and abs(ry) < 1e-9 * max(1.0, abs(fy))
+    escala = max(1.0, abs(fx), abs(fy), abs(m1), abs(m2))
+    verificado = abs(rx) < 1e-9 * escala and abs(ry) < 1e-9 * escala
     traza.add(
         kind="metodo", rule="estatica.equilibrio_particula_2d",
         label="Equilibrio de partícula en 2D (sistema 2x2)",
@@ -152,17 +157,23 @@ def fuerza_hidrostatica_plana(entrada: dict[str, Any], traza: Trace) -> dict[str
     rho = num(entrada, "densidad_kg_m3")
     g = num(entrada, "g_m_s2")
     ancho = num(entrada, "ancho_m")
-    longitud = num(entrada, "longitud_m")
-    h_centroide = num(entrada, "profundidad_centroide_m")
-    angulo_deg = num(entrada, "angulo_inclinacion_grados")
+    if "profundidad_agua_m" in entrada:  # pared vertical mojada de la superficie al fondo (presa)
+        longitud = num(entrada, "profundidad_agua_m")
+        h_centroide, angulo_deg = longitud / 2.0, 90.0
+    else:
+        longitud = num(entrada, "longitud_m")
+        h_centroide = num(entrada, "profundidad_centroide_m")
+        angulo_deg = num(entrada, "angulo_inclinacion_grados")
     if min(rho, g, ancho, longitud) <= 0 or h_centroide <= 0 or not (0 < angulo_deg <= 90):
         raise error("BAD_INPUT", "densidad/g/ancho/longitud/profundidad > 0 y 0 < angulo <= 90 requeridos")
     theta = math.radians(angulo_deg)
     if h_centroide < 0.5 * longitud * math.sin(theta) * (1.0 - 1e-12):
-        raise error("PHYSICAL_LIMIT", f"La placa asoma fuera del agua: su centro tiene que estar al menos a {0.5 * longitud * math.sin(theta):.4g} m de profundidad")
+        raise error("BAD_INPUT", f"La placa asoma fuera del agua: su centro tiene que estar al menos a {0.5 * longitud * math.sin(theta):.4g} m de profundidad")
     area = ancho * longitud
     fuerza = rho * g * h_centroide * area
     y_centroide = h_centroide / math.sin(theta)
+    if y_centroide < longitud / 2.0:
+        raise error("BAD_INPUT", "la placa sobresale de la superficie libre: el modelo exige placa totalmente sumergida")
     inercia_superficie = ancho * longitud ** 3 / 12.0
     y_presion = y_centroide + inercia_superficie / (y_centroide * area)
     n = 200
@@ -256,7 +267,8 @@ def perdida_carga_darcy(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
             "numero_reynolds": "1", "factor_friccion": "1",
             "perdida_carga_m": "m", "caida_presion_Pa": "Pa", "regimen": "1",
         },
-        "sello": Seal(VERIFIED if verificado else NUMERIC_ONLY if not regimen_ok else DISCREPANT, "darcy_doble_camino", detalle if regimen_ok else f"{detalle}; con Re={reynolds:.4g} el régimen no es el que has dicho"),
+        # en turbulento solo se reescribe Darcy-Weisbach: no hay segundo camino
+        "sello": Seal(VERIFIED if verificado and modo == "laminar" else NUMERIC_ONLY if verificado or not regimen_ok else DISCREPANT, "darcy_doble_camino", detalle if regimen_ok else f"{detalle}; con Re={reynolds:.4g} el régimen no es el que has dicho"),
         "hipotesis": (
             ("flujo_incompresible_pleno", "asumida"),
             ("regimen_declarado_coherente", "cumplida" if regimen_ok else "incumplida"),
@@ -783,6 +795,16 @@ def cambio_fase_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     q_vap = masa * cp_v * (t_fin - t_fus)
     q_total = q_liq + q_lat + q_vap
     verificado = math.isclose(q_total, q_liq + q_lat + q_vap, rel_tol=0.0, abs_tol=0.0)
+    entropia: dict[str, float] = {}
+    if t_in > 0:  # temperaturas absolutas: ΔS = ∫dQ/T tramo a tramo
+        entropia["delta_S_J_K"] = (masa * cp_l * math.log(t_fus / t_in) + q_lat / t_fus
+                                   + masa * cp_v * math.log(t_fin / t_fus))
+        if entrada.get("T_foco_K") is not None:
+            t_foco = num(entrada, "T_foco_K")
+            if t_foco < t_fin:
+                raise error("BAD_TEMPERATURES", "el foco debe estar al menos a la temperatura final")
+            entropia["delta_S_foco_J_K"] = -q_total / t_foco
+            entropia["delta_S_universo_J_K"] = entropia["delta_S_J_K"] - q_total / t_foco
     traza.add(
         kind="metodo", rule="termodinamica.cambio_fase_energia",
         label="Calor en cambio de fase con tramos sensibles",
@@ -793,11 +815,11 @@ def cambio_fase_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     return {
         "valores": {
             "Q_sensible_liquido_J": q_liq, "Q_latente_J": q_lat,
-            "Q_sensible_vapor_J": q_vap, "Q_total_J": q_total,
+            "Q_sensible_vapor_J": q_vap, "Q_total_J": q_total, **entropia,
         },
         "unidades": {
             "Q_sensible_liquido_J": "J", "Q_latente_J": "J",
-            "Q_sensible_vapor_J": "J", "Q_total_J": "J",
+            "Q_sensible_vapor_J": "J", "Q_total_J": "J", **{k: "J/K" for k in entropia},
         },
         "sello": Seal(VERIFIED if verificado else DISCREPANT, "suma_tramos_enthalpicos", f"Q={q_total:.6g}"),
         "hipotesis": (
@@ -912,19 +934,24 @@ def propiedades_sobrecalentado_agua(entrada: dict[str, Any], traza: Trace) -> di
         detalle_sello = f"h_bilinear_Pprimero={h_alt:.6g} kJ/kg frente a h={props['h_kJ_kg']:.6g} kJ/kg"
     except (KeyError, ValueError, StopIteration):
         pass
+    t_sat = props["Tsat_C"]  # None por encima de la rejilla de saturacion
+    texto_tsat = "sin rejilla" if t_sat is None else f"{t_sat:.6g} C"
     traza.add(
         kind="metodo", rule="termodinamica.sobrecalentado_iapws",
         label="Vapor sobrecalentado (IAPWS-IF97, bilinear declarada)",
-        before=f"P={p_pres:g} MPa, T={t_c:g} C (Tsat={props['Tsat_C']:.6g} C)",
+        before=f"P={p_pres:g} MPa, T={t_c:g} C (Tsat={texto_tsat})",
         after=f"h={props['h_kJ_kg']:.6g} kJ/kg, s={props['s_kJ_kgK']:.6g} kJ/kgK",
         why="Rejilla de sobrecalentado IAPWS-IF97 con interpolacion bilineal declarada; segundo camino: orden P-T de la bilinear.",
     )
+    de_saturacion = {} if t_sat is None else {
+        "temperatura_saturacion_C": t_sat,
+        "sobrecalentamiento_K": props["T_C"] - t_sat,
+    }
     return {
         "valores": {
             "presion_MPa": props["P_MPa"],
             "T_C": props["T_C"],
-            "temperatura_saturacion_C": props["Tsat_C"],
-            "sobrecalentamiento_K": props["T_C"] - props["Tsat_C"],
+            **de_saturacion,
             "interpolado": props["interpolado"],
             "volumen_m3_kg": props["v_m3_kg"],
             "entalpia_kJ_kg": props["h_kJ_kg"],
@@ -933,8 +960,7 @@ def propiedades_sobrecalentado_agua(entrada: dict[str, Any], traza: Trace) -> di
         "unidades": {
             "presion_MPa": "MPa",
             "T_C": "degC",
-            "temperatura_saturacion_C": "degC",
-            "sobrecalentamiento_K": "K",
+            **{k: ("degC" if k == "temperatura_saturacion_C" else "K") for k in de_saturacion},
             "interpolado": "1",
             "volumen_m3_kg": "m^3/kg",
             "entalpia_kJ_kg": "kJ/kg",

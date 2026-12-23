@@ -429,6 +429,8 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
 
         if d <= 0:
             raise error("BAD_INPUT", "La distancia debe ser > 0")
+        if L <= 0:
+            raise error("BAD_INPUT", "La longitud L debe ser > 0")
 
         df_dl = (MU_0 / (2.0 * math.pi)) * (abs(i1 * i2) / d)
         f_total = df_dl * L
@@ -469,6 +471,8 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
         d = num(entrada, "distancia")
         L = num(entrada, "L")
         g = num(entrada, "g")
+        if d <= 0 or L <= 0 or g <= 0:
+            raise error("BAD_INPUT", "distancia, L y g deben ser positivas")
 
         f_repulsio = (MU_0 / (2.0 * math.pi)) * (I**2 / d) * L
         massa_kg = f_repulsio / g
@@ -707,6 +711,8 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
         b_app = num(entrada, "B_app")
         mu_atom = num(entrada, "mu_atom")
         n_atom = num(entrada, "n_atom")
+        if T <= 0 or b_app <= 0 or mu_atom <= 0 or n_atom <= 0:
+            raise error("BAD_INPUT", "T, B_app, mu_atom y n_atom deben ser positivos")
 
         ms = n_atom * mu_atom
         fraccio_alineats = (1.0 / 3.0) * (mu_atom * b_app) / (K_BOLTZMANN * T)
@@ -749,13 +755,15 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
                 "permeabilitat_relativa_Km": "adimensional",
             },
             "sello": sello,
-            "hipotesis": (("regimen_paramagnetico_lineal", "cumplida"),),
+            "hipotesis": (("regimen_paramagnetico_lineal", "cumplida" if fraccio_alineats < 0.1 else "no_valida_cerca_de_saturacion"),),
         }
 
     elif mode == "solenoide_nucli_ferro":
         n = num(entrada, "n")
         I = num(entrada, "I")
         b_total = num(entrada, "B_total")
+        if n <= 0 or I == 0:
+            raise error("BAD_INPUT", "n > 0 y corriente I no nula")
 
         b_app = MU_0 * n * I
         km = b_total / b_app

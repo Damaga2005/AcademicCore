@@ -1,10 +1,14 @@
 """Sintesis de audio: tonos, chirps, ruido y aliasing acustico."""
 from __future__ import annotations
+
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 import math
 import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.conv import apparent_frequency
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed, require_size
 
 # ---------------------------------------------------------------------------
 # 2. Audio Synthesizer Engine
@@ -14,6 +18,7 @@ class AudioSynthesizer:
     """Generates standard acoustic and test signals for audio DSP laboratory."""
 
     @staticmethod
+    @fail_closed
     def generate_sine(
         freq: float = 440.0,
         duration_s: float = 1.0,
@@ -22,12 +27,15 @@ class AudioSynthesizer:
         phase_rad: float = 0.0,
     ) -> List[float]:
         """Generate pure sine tone."""
+        require_finite("generate_sine", locals(), positive=("sample_rate",))
+        require_size("audio_synthesis", duration_s * sample_rate)
         n_samples = max(1, int(round(duration_s * sample_rate)))
         two_pi = 2.0 * math.pi
         omega = two_pi * freq / sample_rate
         return [amplitude * math.sin(omega * n + phase_rad) for n in range(n_samples)]
 
     @staticmethod
+    @fail_closed
     def generate_chirp(
         f_start: float = 100.0,
         f_end: float = 10000.0,
@@ -37,11 +45,17 @@ class AudioSynthesizer:
         method: str = "linear",
     ) -> List[float]:
         """Generate FM frequency sweep chirp."""
+        require_finite("generate_chirp", locals(), positive=("duration_s", "sample_rate"))
+        require_size("audio_synthesis", duration_s * sample_rate)
         n_samples = max(1, int(round(duration_s * sample_rate)))
         two_pi = 2.0 * math.pi
         samples: List[float] = []
 
-        if method == "logarithmic" and f_start > 0 and f_end > 0:
+        if method not in ("linear", "logarithmic"):
+            raise SignalsError(SignalsStatus.INVALID, f"method desconocido: {method!r}")
+        if method == "logarithmic" and not (f_start > 0 and f_end > 0 and f_start != f_end):
+            raise SignalsError(SignalsStatus.INVALID, "Un chirp logaritmico exige f_start y f_end positivas y distintas")
+        if method == "logarithmic":
             rate = math.pow(f_end / f_start, 1.0 / duration_s)
             log_rate = math.log(rate)
             for n in range(n_samples):
@@ -59,6 +73,7 @@ class AudioSynthesizer:
         return samples
 
     @staticmethod
+    @fail_closed
     def generate_multitone(
         freqs: Sequence[float],
         weights: Optional[Sequence[float]] = None,
@@ -67,6 +82,8 @@ class AudioSynthesizer:
         amplitude: float = 0.8,
     ) -> List[float]:
         """Generate composite harmonic multitone signal."""
+        require_finite("generate_multitone", locals(), positive=("sample_rate",))
+        require_size("audio_synthesis", duration_s * sample_rate)
         n_samples = max(1, int(round(duration_s * sample_rate)))
         if weights is None:
             weights = [1.0] * len(freqs)
@@ -83,6 +100,7 @@ class AudioSynthesizer:
         return samples
 
     @staticmethod
+    @fail_closed
     def generate_white_noise(
         duration_s: float = 1.0,
         sample_rate: int = 44100,
@@ -90,11 +108,14 @@ class AudioSynthesizer:
         seed: Optional[int] = 42,
     ) -> List[float]:
         """Generate zero-mean uniform white noise."""
+        require_finite("generate_white_noise", locals())
         rng = random.Random(seed)
+        require_size("audio_synthesis", duration_s * sample_rate)
         n_samples = max(1, int(round(duration_s * sample_rate)))
         return [rng.uniform(-amplitude, amplitude) for _ in range(n_samples)]
 
     @staticmethod
+    @fail_closed
     def generate_pink_noise(
         duration_s: float = 1.0,
         sample_rate: int = 44100,
@@ -102,7 +123,9 @@ class AudioSynthesizer:
         seed: Optional[int] = 42,
     ) -> List[float]:
         """Generate pink noise (1/f power spectrum) using Paul Kellet's filter method."""
+        require_finite("generate_pink_noise", locals())
         rng = random.Random(seed)
+        require_size("audio_synthesis", duration_s * sample_rate)
         n_samples = max(1, int(round(duration_s * sample_rate)))
 
         # Kellet 3-pole filter registers
@@ -148,8 +171,10 @@ class AcousticAliasingEngine:
     """Simulates acoustic aliasing and generates playback buffers that reveal folded tones to the human ear."""
 
     @staticmethod
+    @fail_closed
     def calculate_aliases(f0: float, fs: float, max_order: int = 3) -> Tuple[List[float], float]:
         """Calculate folded alias frequencies |f0 - k*fs| falling in baseband [0, fs/2]."""
+        require_finite("calculate_aliases", locals())
         aliases: List[float] = []
         for k in range(-max_order, max_order + 1):
             f_fold = abs(f0 + k * fs)
@@ -162,6 +187,7 @@ class AcousticAliasingEngine:
         return aliases, dom_alias
 
     @classmethod
+    @fail_closed
     def simulate_aliasing(
         cls,
         f0: float = 7000.0,
@@ -175,6 +201,7 @@ class AcousticAliasingEngine:
         When the decimated signal is played through a standard DAC running at fs_nominal,
         the sample-and-hold step creates the exact perceptual experience of spectral folding.
         """
+        require_finite("simulate_aliasing", locals(), positive=("fs_nominal",))
         nyquist = fs_decimated / 2.0
         has_aliasing = f0 > nyquist
 
@@ -186,6 +213,7 @@ class AcousticAliasingEngine:
         )
 
         # 2. Sample at fs_decimated: x[m] = A * sin(2*pi*f0 * m / fs_decimated)
+        require_size("audio_synthesis", duration_s * fs_decimated)
         n_dec = max(2, int(round(duration_s * fs_decimated)))
         two_pi = 2.0 * math.pi
         omega_dec = two_pi * f0 / fs_decimated

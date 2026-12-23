@@ -17,7 +17,8 @@ from enum import Enum
 from typing import List, Optional, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.template import FilterTemplate
+from academic_core.domain.signals.template import FilterTemplate, require_single_band
+from academic_core.domain.signals.errors import require_finite
 
 
 class IIRFamily(str, Enum):
@@ -54,9 +55,25 @@ class IIRDesignResult:
     def order(self) -> int:
         return self.order_M
 
+    @property
+    def max_pole_modulus(self) -> float:
+        """max |p| over the designed poles (the SOS poles); < 1 means stable."""
+        if not self.poles:
+            raise SignalsError(SignalsStatus.INVALID, "no poles")
+        return max(abs(p) for p in self.poles)
+
+    @property
+    def direct_form_precision(self):
+        """Precision analysis of realising this design in direct form (b, a): see
+        :mod:`academic_core.domain.signals.direct_form_precision`."""
+        from academic_core.domain.signals.direct_form_precision import analyze_direct_form_precision
+
+        return analyze_direct_form_precision(self.poles)
+
 
 def estimate_butterworth_order(template: FilterTemplate) -> int:
     """Estimate minimum order M for Butterworth lowpass filter."""
+    require_single_band(template)
     omega_p = math.tan(math.pi * template.Fp)
     omega_a = math.tan(math.pi * template.Fa)
     if omega_p <= 0 or omega_a <= omega_p:
@@ -73,6 +90,7 @@ def estimate_butterworth_order(template: FilterTemplate) -> int:
 
 def estimate_chebyshev1_order(template: FilterTemplate) -> int:
     """Estimate minimum order M for Chebyshev Type I lowpass filter."""
+    require_single_band(template)
     omega_p = math.tan(math.pi * template.Fp)
     omega_a = math.tan(math.pi * template.Fa)
     if omega_p <= 0 or omega_a <= omega_p:
@@ -111,6 +129,7 @@ def _elliptic_k(k: float) -> float:
 
 def estimate_cauer_order(template: FilterTemplate) -> int:
     """Estimate minimum order M for Cauer / Elliptic lowpass filter using exact degree equation."""
+    require_single_band(template)
     omega_p = math.tan(math.pi * template.Fp)
     omega_a = math.tan(math.pi * template.Fa)
     if omega_a <= omega_p:
@@ -135,6 +154,7 @@ def estimate_cauer_order(template: FilterTemplate) -> int:
 
 def design_butterworth_iir(template: FilterTemplate) -> IIRDesignResult:
     """Design digital Butterworth lowpass filter via bilinear transform."""
+    require_single_band(template)
     M = estimate_butterworth_order(template)
     omega_p = math.tan(math.pi * template.Fp)
     eps_p = 10.0 ** (template.alpha_p_db / 10.0) - 1.0
@@ -159,7 +179,9 @@ def design_butterworth_iir(template: FilterTemplate) -> IIRDesignResult:
     # Decompose into Second-Order Sections (SOS)
     sos_list: List[SOSSection] = []
     # Sort poles into conjugate pairs
-    pos_im_poles = [p for p in z_poles if p.imag >= 0]
+    # A real pole may come out of the bilinear map with a tiny imaginary part of either
+    # sign; classify it as real first so it is never dropped (odd orders).
+    pos_im_poles = [p for p in z_poles if abs(p.imag) < 1e-9 or p.imag > 0]
     for p in pos_im_poles:
         if abs(p.imag) < 1e-9:
             # Real pole -> 1st order in 2nd order shell: (1 - p*z^-1)
@@ -181,9 +203,14 @@ def design_butterworth_iir(template: FilterTemplate) -> IIRDesignResult:
         b_poly = _poly_mul(b_poly, b_sec)
         a_poly = _poly_mul(a_poly, a_sec)
 
-    # Normalize DC gain to 1.0 at F = 0 (z = 1)
-    sum_b = sum(b_poly)
-    sum_a = sum(a_poly)
+    # Normalize DC gain to 1.0 at F = 0 (z = 1).  B(1) and A(1) are evaluated from the
+    # factored sections, not from the expanded polynomials: at high order the expanded
+    # sums cancel catastrophically (A(1) = prod(1 - p_i) is tiny) and the gain is lost.
+    sum_b = 1.0
+    sum_a = 1.0
+    for sec in sos_list:
+        sum_b *= sec.b[0] + sec.b[1] + sec.b[2]
+        sum_a *= sec.a[0] + sec.a[1] + sec.a[2]
     if abs(sum_b) > 1e-12:
         k_dc = sum_a / sum_b
         b_poly = [v * k_dc for v in b_poly]
@@ -227,6 +254,7 @@ def sv_iir_d2(
     Given input x, numerator b and denominator a (with a[0] normalized to 1),
     iterates internal delay state v and computes filtered output y.
     """
+    require_finite("sv_iir_d2", locals())
     if len(b) == 0 or len(a) == 0:
         raise SignalsError(SignalsStatus.INVALID, "b and a must be non-empty")
     a0 = a[0]

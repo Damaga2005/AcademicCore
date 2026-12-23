@@ -31,6 +31,7 @@ from academic_core.domain.circuits.exercises import templates as TP
 from academic_core.domain.circuits.exercises import adaptativo as AD
 from academic_core.domain.circuits.exercises import conceptos as CO
 from academic_core.domain.circuits.exercises import enunciado as EN
+from academic_core.infrastructure import circuits_enunciado_archivos as AR
 from academic_core.domain.circuits.exercises import importa as IM
 from academic_core.domain.circuits.exercises import restricciones as RS
 from academic_core.domain.circuits.exercises import pistas as PI
@@ -55,7 +56,9 @@ def correccion_a_dict(c: Correccion) -> dict:
         "por_paso": [{"id": p.id, "magnitud": p.magnitud, "esperado": p.esperado,
                       "dado": p.dado, "ok": p.ok, "estado": p.estado,
                       "puntos": _dec(p.puntos), "maximo": _dec(p.maximo),
-                      "notas": list(p.notas), "errores": list(p.errores)}
+                      "notas": list(p.notas), "errores": list(p.errores),
+                      "contraejemplo": (dict(vars(p.contraejemplo))
+                                        if getattr(p, "contraejemplo", None) is not None else None)}
                      for p in c.por_paso],
         "errores_tipicos": list(c.errores_tipicos), "pistas": list(c.pistas),
         "arrastre": c.arrastre, "digest": c.digest, "modo": c.modo,
@@ -139,8 +142,36 @@ class CircuitExercisesService:
             b = EN.analiza(texto)
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
-        return {"listo": b.listo,
-                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento}
+        return {"listo": b.listo, "texto": b.texto,
+                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento, "fuente": getattr(d, "fuente", "texto")}
+                          for d in b.datos],
+                "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
+                          "fragmento": p.fragmento, "descriptiva": p.descriptiva} for p in b.pide],
+                "conflictos": [{"nombre": n, "valores": list(v)} for n, v in b.conflictos],
+                "avisos": list(b.avisos)}
+
+    def analiza_pdf_enunciado(self, contenido: bytes) -> dict:
+        """Como `analiza_enunciado`, pero desde la capa de texto de un PDF (§15.7)."""
+        try:
+            b = AR.analiza_pdf(contenido)
+        except EN.EnunciadoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"listo": b.listo, "texto": b.texto,
+                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento, "fuente": getattr(d, "fuente", "texto")}
+                          for d in b.datos],
+                "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
+                          "fragmento": p.fragmento, "descriptiva": p.descriptiva} for p in b.pide],
+                "conflictos": [{"nombre": n, "valores": list(v)} for n, v in b.conflictos],
+                "avisos": list(b.avisos)}
+
+    def analiza_imagen_enunciado(self, contenido: bytes) -> dict:
+        """Como `analiza_enunciado`, pero desde una imagen con OCR (tesseract si está)."""
+        try:
+            b = AR.analiza_imagen(contenido)
+        except EN.EnunciadoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"listo": b.listo, "texto": b.texto,
+                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento, "fuente": getattr(d, "fuente", "texto")}
                           for d in b.datos],
                 "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
                           "fragmento": p.fragmento, "descriptiva": p.descriptiva} for p in b.pide],
@@ -310,10 +341,11 @@ class CircuitExercisesService:
         return {"circuito": nombre, "sesion": sesion}
 
     def abre_respuesta(self, engineering, project: str, crudo: dict, objetivo: str,
-                       respuesta: str) -> dict:
+                       respuesta: str, estimulo: str = "1") -> dict:
         """Carga la red que entregó el alumno en un objetivo ``circuito`` como circuito del
-        proyecto, con el estímulo del corrector (1 V entre la entrada y 0), y dice qué nodo mirar
-        (el de salida). **No** lo destaca en el lienzo."""
+        proyecto, con el estímulo indicado (1 V entre la entrada y 0 por defecto; el
+        contraejemplo en continua pasa su Vin), y dice qué nodo mirar (el de salida)
+        para destacarlo en el lienzo (§15.4.3.4)."""
         ej = self.carga(crudo)
         try:
             o = ej.objetivo(objetivo)
@@ -328,7 +360,7 @@ class CircuitExercisesService:
             raise ValidationError(f"la respuesta no se puede cargar: {e}") from None
         texto = respuesta.strip()
         if not texto.startswith("{"):
-            texto = f"{ej.id} (respuesta)\n{texto}\n{CI.REF_ESTIMULO} {o.entrada} 0 1\n"
+            texto = f"{ej.id} (respuesta)\n{texto}\n{CI.REF_ESTIMULO} {o.entrada} 0 {estimulo}\n"
         nombre = self._guarda(engineering, project, texto, f"{ej.id} (respuesta)")
         return {"circuito": nombre, "nudo": o.salida, "entrada": o.entrada}
 

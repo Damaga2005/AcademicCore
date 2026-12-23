@@ -111,7 +111,8 @@ def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> 
     # Placa derecha: +P_last
     sigma_b_final = polaritzacions[-1]
 
-    suma_sigma_b = sigma_b_0 + sigma_b_interfase + sigma_b_final
+    sigma_b_interfases = [polaritzacions[i] - polaritzacions[i + 1] for i in range(len(polaritzacions) - 1)]
+    suma_sigma_b = sigma_b_0 + sum(sigma_b_interfases) + sigma_b_final
     energia = 0.5 * q_lliure * delta_v
     energia_camino2 = 0.5 * capacitat * delta_v**2
 
@@ -165,8 +166,10 @@ def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> 
             "polaritzacions_P_C_m2": polaritzacions,
             "sigma_b_inicial_C_m2": sigma_b_0,
             "sigma_b_interfase_C_m2": sigma_b_interfase,
+            "sigma_b_interfases_C_m2": sigma_b_interfases,
             "sigma_b_final_C_m2": sigma_b_final,
             "energia_J": energia,
+            "sigma_b_total_C_m2": suma_sigma_b,
         },
         "unidades": {
             "capacitat_F": "F",
@@ -176,6 +179,7 @@ def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> 
             "sigma_b_interfase_C_m2": "C/m^2",
             "sigma_b_final_C_m2": "C/m^2",
             "energia_J": "J",
+            "sigma_b_total_C_m2": "C/m^2",
         },
         "grafica": grafica,
         "sello": sello,
@@ -314,9 +318,9 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
     c_x = (EPSILON_0 * lado / d) * (lado + (t / (d - t)) * x_pen)
     fuerza_x = 0.5 * (v0**2) * (EPSILON_0 * lado * t) / (d * (d - t))
 
-    if modo not in ("desconnectat", "desconectado", "aillat", "connectat", "connectado", "bateria"):
+    if modo not in ("desconnectat", "desconectado", "aillat", "connectat", "connectado", "conectado", "bateria"):
         raise error("BAD_INPUT", f"mode «{modo}» no soportado (desconnectat, connectat)")
-    if modo == "desconnectat" or modo in ("desconectado", "aillat"):
+    if modo in ("desconnectat", "desconectado", "aillat"):
         # Q = Q0 constante
         q_final = q0
         v_final = q0 / c_tot
@@ -326,7 +330,7 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
         # Camino 2: delta_u = - 1/2 Q0 V0 (t/d)
         delta_u_camino2 = -0.5 * q0 * v0 * (t / d)
         sello = Seal(VERIFIED if iguales(delta_u, delta_u_camino2) else DISCREPANT, "placa.conductora.aillat", f"U_fin={u_final:.4e}")
-    elif modo in ("connectat", "connectado", "bateria"):
+    elif modo in ("connectat", "connectado", "conectado", "bateria"):
         # V = V0 constante
         v_final = v0
         q_final = c_tot * v0
@@ -343,13 +347,16 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
         latex=LF.sistema(
             LF.ec("C_{0}", r"\frac{«e0»·«L»^{2}}{«d»}", {"e0": _E0, "L": ("L", lado), "d": ("d", d)}, c0, "F"),
             LF.ec("C", r"\frac{«e0»·«L»^{2}}{«d» - «t»}", {"e0": _E0, "L": ("L", lado), "d": ("d", d), "t": ("t", t)}, c_tot, "F"),
-            LF.ec("V", r"\frac{«Q0»}{«C»}", {"Q0": ("Q_{0}", q0), "C": ("C", c_tot)}, v_final, "V") if modo == "desconnectat"
+            LF.ec("V", r"\frac{«Q0»}{«C»}", {"Q0": ("Q_{0}", q0), "C": ("C", c_tot)}, v_final, "V") if modo in ("desconnectat", "desconectado", "aillat")
             else LF.ec("Q", "«C»·«V0»", {"C": ("C", c_tot), "V0": ("V_{0}", v0)}, q_final, "C")),
         label=f"Placa conductora en condensador ({modo})",
         before=f"C0={c0:.3e} F, V0={v0} V, Q0={q0:.3e} C, t={t} m",
         after=f"C={c_tot:.3e} F (x{factor_c:.2f}), V_fin={v_final:.2f} V, Q_fin={q_final:.3e} C",
         why="Reducción del espesor efectivo de aire d' = d - t y aumento de capacidad.",
     )
+
+    if modo in ("desconnectat", "desconectado", "aillat"):
+        fuerza_x *= (q0 / c_x / v0) ** 2 if v0 != 0 else 0.0  # aislado: la tensión con penetración x es Q0/C(x)
 
     # Gráfica de C(x)
     xs_p: list[float] = []
@@ -376,6 +383,9 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
             "V_final_V": v_final,
             "Q_final_C": q_final,
             "energia_final_J": u_final,
+            "energia_inicial_J": u_inicial,
+            "razon_energia_final_inicial": u_final / u_inicial if u_inicial else 0.0,
+            "razon_carga_final_inicial": q_final / q0 if q0 else 0.0,
             "forca_atractiva_N": fuerza_x,
         },
         "unidades": {
@@ -386,6 +396,9 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
             "V_final_V": "V",
             "Q_final_C": "C",
             "energia_final_J": "J",
+            "energia_inicial_J": "J",
+            "razon_energia_final_inicial": "-",
+            "razon_carga_final_inicial": "-",
             "forca_atractiva_N": "N",
         },
         "grafica": grafica,
@@ -411,7 +424,7 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
         sigma2 = num(entrada, "sigma2")  # Cu
         delta_v = num(entrada, "Delta_V")
 
-        if l_cable <= 0 or r1 <= 0 or gruix <= 0 or delta_v <= 0:
+        if l_cable <= 0 or r1 <= 0 or gruix <= 0 or delta_v <= 0 or sigma1 <= 0 or sigma2 <= 0:
             raise error("BAD_INPUT", "Parámetros geométricos y tensión deben ser > 0")
 
         area1 = math.pi * r1**2
@@ -479,6 +492,8 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
         sigma = num(entrada, "sigma")
         corrent = num(entrada, "I")
 
+        if l_tram <= 0 or r1 <= 0 or r2 <= 0 or sigma <= 0:
+            raise error("BAD_INPUT", "longitud, radios y conductividad deben ser > 0")
         a1 = math.pi * r1**2
         a2 = math.pi * r2**2
         j1 = corrent / a1

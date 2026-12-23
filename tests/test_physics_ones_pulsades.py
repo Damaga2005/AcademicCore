@@ -285,13 +285,14 @@ def test_problema_1_1_12_triangulacio_aeronau_radar():
             "theta1_deg": 45.0,
             "theta2_deg": 150.0,
             "delta_T_s": 360e-9,
+            "c_m_s": 3.0e8,
         },
     })
     assert res.ok
     v = res.valores
     # Solución oficial: H_A = 252.017 m ~ 252.0 m, L_A = 184.5 m
-    assert math.isclose(v["H_avio_m"], 252.017, rel_tol=1e-2)
-    assert math.isclose(v["L_distancia_horitzontal_m"], 184.5, rel_tol=1e-2)
+    assert math.isclose(v["H_avio_m"], 252.017, rel_tol=1e-5)
+    assert math.isclose(v["L_distancia_horitzontal_m"], 184.5, rel_tol=1e-3)
 
 
 def test_triangulacio_radar_respeta_los_angulos_de_entrada():
@@ -299,7 +300,7 @@ def test_triangulacio_radar_respeta_los_angulos_de_entrada():
     def h_avio(t1, t2):
         res = calcular({
             "operacion": "triangulacio_radar_directe_i_reflexio_terra",
-            "entrada": {"H_torre_m": 67.5, "theta1_deg": t1, "theta2_deg": t2, "delta_T_s": 360e-9},
+            "entrada": {"H_torre_m": 67.5, "theta1_deg": t1, "theta2_deg": t2, "delta_T_s": 360e-9, "c_m_s": 3.0e8},
         })
         assert res.ok
         return res.valores["H_avio_m"]
@@ -310,5 +311,5 @@ def test_triangulacio_radar_respeta_los_angulos_de_entrada():
     with pytest.raises(ValidationError, match="theta2"):
         calcular({
             "operacion": "triangulacio_radar_directe_i_reflexio_terra",
-            "entrada": {"theta2_deg": 60.0, "H_torre_m": 67.5, "theta1_deg": 45.0, "delta_T_s": 3.6e-07},
+            "entrada": {"theta2_deg": 60.0, "H_torre_m": 67.5, "theta1_deg": 45.0, "delta_T_s": 3.6e-07, "c_m_s": 3.0e8},
         })

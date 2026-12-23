@@ -585,9 +585,9 @@ segundo camino y recuento, y 55 tests de dominio; 13 discrepancias como `xfail` 
 Las piezas construidas tras el inventario (capas 1–288, ver `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10) se validaron contra oráculos numéricos y referencias de implementación, **sin** caso oficial impreso: implementación de referencia SGP4 (`python-sgp4`, para SGP4 near-Earth y deep-space), procedimientos de la tesis UPC de MoC (universidad, no examen) y datos medidos del producto oficial NOAA SWPC DSD (efeméride solar). Ninguna de estas piezas es OFICIAL a efectos de las puertas (regla 11) y no cierra ningún pendiente de A-01…A-07.
 
 
-## Artefactos archivados en el repo (AE-SYS-004, capa 283)
+## Artefactos externos citados por hash (AE-SYS-004, capa 283)
 
-PDF oficiales GATE 2026 (IIT Guwahati) archivados tal cual en `docs/labs/sources/gate-2026/`; el registro de procedencia (`AEROSPACE_PROVENANCE_REGISTRY.json`) los marca `in_repo`/`archived` y `tests/test_aero_provenance_registry.py::test_fuentes_archivadas_en_repo` reverifica sha256 y bytes contra disco:
+Los PDF ya no están en el repositorio (retirados el 2026-12-21; `test_no_hay_ningun_pdf_en_el_repositorio` lo exige). Quedan identificados por nombre, tamaño, sha256 y URL de origen, y el registro de procedencia (`AEROSPACE_PROVENANCE_REGISTRY.json`) los lista con `in_repo: false`. Ningún test comprueba ya sus bytes: para verificarlos hay que descargarlos y comparar el sha256.
 
 - `GATE-2026-EC-QP.pdf` (14137852 bytes) sha256 `ba2ca8d147480695485cea9411020d5f7b6ff5766529bd8f95b6a0b850ca0773` — origen: https://gate2026.iitg.ac.in/doc/download/2026/QPs/EC.pdf
 - `GATE-2026-EC-AK.pdf` (518069 bytes) sha256 `adffe8de60903b5a74c2c8e7344ee541eea855edacc313f81cb8bf02a4486bd4` — origen: https://gate2026.iitg.ac.in/doc/download/2026/Keys/EC_Keys.pdf

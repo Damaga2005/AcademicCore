@@ -61,6 +61,13 @@ _NA = [("Apertura numérica", "A", r"\sqrt{«n»^{2} - «m»^{2}}"), ("Parámetr
 
 _X = "calculadora_difraccio_fraunhofer_i_xarxes"
 
+def _fibra(d):
+    # con NA ≥ 1 entra la luz de cualquier ángulo: no hay arcoseno que hacer
+    entra_todo = float(d["n1"]) ** 2 - float(d["n2"]) ** 2 >= 1
+    angulo = ("Entra la luz de cualquier ángulo", "", r"NA \ge 1\;\Rightarrow\;\theta_{a} = 90^{\circ}") if entra_todo else ("Ángulo de aceptación", "t", r"\arcsin\left(«A»\right)")
+    return _FIBRA, [*_NA, angulo, ("Modos que caben", "M", r"\frac{«V»^{2}}{2}"), ("Longitud de onda de corte", "c", r"\frac{2·\pi·«a»·«A»}{«j»}"), ("Pérdida total", "P", r"«k»·\frac{«L»}{1000}")]
+
+
 def _vidrio(d):
     """n² = 1 + Σ Bᵢλ²/(λ² − Cᵢ) con los coeficientes del catálogo, en el color pedido y en las tres rayas del número de Abbe."""
     try:
@@ -120,7 +127,7 @@ LEYES: list[Ley] = [
     Ley("difraccio_obertura_i_criteri_ona_plana", {
         "c": "c|c|m/s", "f": "f|frecuencia|Hz", "D": "D|diametro_apertura|m", "L": "L|distancia_L|m", "l": r"\lambda|longitud_onda_m|m", "t": r"\theta|angulo_divergencia_rad|rad", "R": "z_{R}|distancia_rayleigh_m|m", "F": "N_{F}|numero_fresnel|"}, [
         ("Longitud de onda", "l", r"\frac{«c»}{«f»}"), ("Divergencia del haz", "t", r"\frac{1.22·«l»}{«D»}"), ("Distancia de Rayleigh", "R", r"\frac{\pi·\left(\frac{«D»}{2}\right)^{2}}{«l»}"), ("Número de Fresnel", "F", r"\frac{\left(\frac{«D»}{2}\right)^{2}}{«l»·«L»}")]),
-    Ley("fibra_optica_parametros", _FIBRA, [*_NA, ("Ángulo de aceptación", "t", r"\arcsin\left(«A»\right)"), ("Modos que caben", "M", r"\frac{«V»^{2}}{2}"), ("Longitud de onda de corte", "c", r"\frac{2·\pi·«a»·«A»}{«j»}"), ("Pérdida total", "P", r"«k»·\frac{«L»}{1000}")]),
+    Ley("fibra_optica_parametros", _FIBRA, (), segun=_fibra),
     Ley("fibra_dispersion_modal", _FIBRA, [*_NA, ("Los rayos llegan a distinta hora", "s", r"\frac{«L»·\left(«n» - «m»\right)}{«C»}"), ("Dispersión cromática", "r", r"«D»·«d»·\frac{«L»}{1000}·10^{-12}"), ("Dispersión total", "x", r"\sqrt{«s»^{2} + «r»^{2}}")]),
     Ley("litografia_resolucion_dosis", {
         "l": r"\lambda|lambda_nm|nm", "A": "NA|NA|", "k": "k_{1}|factor_k1|", "D": "D|dosis_mJ_cm2|mJ/cm^{2}", "U": "D_{u}|umbral_resist_mJ_cm2|mJ/cm^{2}", "C": "CD|CD_min_nm|nm", "F": "DOF|DOF_total_nm|nm", "m": r"\frac{D}{D_{u}}|margen_dosis|"}, [
@@ -128,11 +135,11 @@ LEYES: list[Ley] = [
     Ley("dispersion_vidrio_catalogo", {}, (), segun=_vidrio),
     Ley("aberracion_esferica_lente", {
         "n": "n|indice_n|", "f": "f|focal_paraxial_m|m", "a": "a|radio_lente_m|m", "y": "y|altura_rayo_m|m", "R": "R||m", "e": "e||m", "z": "z||m", "i": "i||rad", "t": "t||rad", "Y": "y'||m", "g": r"\varphi||rad", "F": "f_{y}|focal_marginal_m|m",
-        "D": "LA|aberracion_longitudinal_m|m", "B": "D|diametro_circulo_confusion_en_foco_m|m"}, [
+        "P": "z_{p}|foco_paraxial_desde_vertice_m|m", "D": "LA|aberracion_longitudinal_m|m", "B": "D|diametro_circulo_confusion_en_foco_m|m"}, [
         ("Lente plano-convexa: radio y grosor", "R", r"\left(«n» - 1\right)·«f»"), ("", "e", r"«R» - \sqrt{«R»^{2} - «a»^{2}}"),
         ("El rayo entra por la cara curva", "z", r"«R» - \sqrt{«R»^{2} - «y»^{2}}"), ("", "i", r"\arcsin\left(\frac{«y»}{«R»}\right)"), ("", "t", r"\arcsin\left(\frac{«y»}{«n»·«R»}\right)"),
         ("Llega a la cara plana más bajo y sale", "Y", r"«y» - \left(«e» - «z»\right)·\tan\left(«i» - «t»\right)"), ("", "g", r"\arcsin\left(«n»·\sin\left(«i» - «t»\right)\right)"),
-        ("Dónde corta el eje", "F", r"«e» + \frac{«Y»}{\tan\left(«g»\right)}"), ("", "D", "«f» - «F»"), ("Mancha en el foco paraxial", "B", r"2·\left|«Y» - \left(«f» - «e»\right)·\tan\left(«g»\right)\right|")]),
+        ("Dónde corta el eje", "F", r"«e» + \frac{«Y»}{\tan\left(«g»\right)}"), ("Foco paraxial, medido desde el vértice", "P", r"«f» + «e»·\left(1 - \frac{1}{«n»}\right)"), ("", "D", "«P» - «F»"), ("Mancha en el foco paraxial", "B", r"2·\left|«Y» - \left(«P» - «e»\right)·\tan\left(«g»\right)\right|")]),
     Ley("aberraciones_seidel_aplicacion", {
         "a": "W_{040}|W040_esferica_lambdas|\\lambda", "b": "W_{131}|W131_coma_lambdas|\\lambda", "c": "W_{222}|W222_astigmatismo_lambdas|\\lambda", "d": "W_{220}|W220_curvatura_campo_lambdas|\\lambda", "e": "W_{311}|W311_distorsion_lambdas|\\lambda",
         "h": "H|altura_campo_relativa|", "l": r"\lambda|longitud_onda_nm|nm", "B": "W_{coma}|termino_coma_borde_lambdas|\\lambda", "C": "W_{ast}|termino_astigmatismo_borde_lambdas|\\lambda", "D": "W_{cur}|termino_curvatura_campo_borde_lambdas|\\lambda",

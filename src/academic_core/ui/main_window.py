@@ -11,22 +11,27 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
+from PySide6.QtCore import Qt, QThreadPool, QUrl, Signal
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QImage, QKeySequence, QPalette, QShortcut, QTextDocument
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QTextBrowser,
     QListWidgetItem, QMainWindow, QPushButton, QTabWidget,
     QTextEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 from academic_core import __version__
 from academic_core import startup_profile as profile
+from academic_core.application.ingest_batch import import_files, import_folder
+from academic_core.application.library_preview import PageViewer, preview_html
+from academic_core.application.library_view import entries, original_file
 from academic_core.ui import motion, routes
 from academic_core.ui import dialogs
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.dialogs import confirm, prompt_form
 from academic_core.ui.shell import NavTree, TopBar
 from academic_core.ui.workspace import PageHeader
+from academic_core.ui.workers import ServiceWorker
 from academic_core.ui.state_store import push_recent_route, shell_settings  # noqa: F401 (re-export)
 from academic_core.ui.theme import apply_saved_theme, apply_theme, save_mode
 from academic_core.ui import theme as _theme
@@ -62,6 +67,53 @@ class _PaginaDiferida(QWidget):
 
 
 class AcademicMainWindow(QMainWindow):
+    # Las tres páginas que más tardan en crearse (Circuitos, Aeroespacial y Lógica
+    # digital) se construyen al primer acceso: al navegar o al pedirlas por nombre.
+    @property
+    def engineering_panel(self):
+        return self._pagina_pesada("circuits")
+
+    @property
+    def aerospace_panel(self):
+        return self._pagina_pesada("aerospace")
+
+    @property
+    def logic_analyzer_panel(self):
+        return self._pagina_pesada("digital")
+
+    @property
+    def enlace_proyecto(self):
+        """Enlace simulación ↔ editor; existe en cuanto existe la página de Circuitos."""
+        self._pagina_pesada("circuits")
+        return self._enlace
+
+    def _pagina_pesada(self, clave: str):
+        if clave in self._hechas:
+            return self._hechas[clave]
+        hueco, fabrica = self._huecos[clave]
+        pagina = fabrica()
+        del self._huecos[clave]
+        self._hechas[clave] = pagina
+        i = self.tabs.indexOf(hueco)
+        self.tabs.insertTab(i, pagina, self.tabs.tabText(i))
+        self.tabs.removeTab(i + 1)
+        hueco.deleteLater()
+        self._conecta_pagina_pesada(clave, pagina)
+        return pagina
+
+    def _conecta_pagina_pesada(self, clave: str, pagina) -> None:
+        """Lo que la ventana hace con las demás páginas al arrancar, para una tardía."""
+        self._pages[clave] = pagina
+        pagina.setProperty("density", "compact")
+        pagina.installEventFilter(self)
+        cabecera = getattr(pagina, "page_header", None)
+        if isinstance(cabecera, PageHeader):
+            cabecera.crumb_clicked.connect(self.navigate_to)
+        if clave == "circuits":
+            cabecera.add_overflow(self._accion_modulos)
+            from academic_core.ui.enlace_proyecto import EnlaceProyecto
+            self._enlace = EnlaceProyecto(self.simulation_panel, pagina, self)
+
     CONTEXT_PX = 260  # «Árbol académico» panel (248, spec §6.5) + its 12 px left margin
     def __init__(self, app):
         super().__init__()
@@ -134,14 +186,18 @@ class AcademicMainWindow(QMainWindow):
         self.btn_res_import = QPushButton("Importar archivo…")
         self.btn_res_reindex = QPushButton("Reindexar")
         self.btn_res_build = QPushButton("Generar documento")
+        self.btn_res_folder = QPushButton("Importar carpeta…")
+        self.btn_res_scans = QPushButton("Leer PDF escaneados")
         self.btn_res_export_md = QPushButton("Exportar MD")
         self.btn_res_export_html = QPushButton("Exportar HTML")
+        self.btn_res_export_docx = QPushButton("Exportar Word")
+        self.btn_res_export_pdf = QPushButton("Exportar PDF")
         # PageHeader (spec §8.1): P «Importar archivo…», S «Reindexar»; «…»: Generar
         # documento, Exportar MD, Exportar HTML (botones ocultos que las acciones pulsan).
         res_header = PageHeader()
         res_header.set_primary(self.btn_res_import)
         res_header.add_secondary(self.btn_res_reindex)
-        for b in (self.btn_res_build, self.btn_res_export_md, self.btn_res_export_html):
+        for b in (self.btn_res_folder, self.btn_res_scans, self.btn_res_build, self.btn_res_export_md, self.btn_res_export_html, self.btn_res_export_docx, self.btn_res_export_pdf):
             res_row.addWidget(b)
             res_header.add_overflow_button(b)
         res_header.layout().setContentsMargins(12, 12, 12, 0)
@@ -156,16 +212,37 @@ class AcademicMainWindow(QMainWindow):
         list_panel = Panel("Recursos")
         self.res_list = QListWidget()
         self.res_list.setAccessibleName("Recursos")
+        self.res_list.setWordWrap(True)
+        self.res_list.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.res_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.res_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.res_list.setSpacing(2)
+        list_panel.setMinimumWidth(280)
         self.res_empty = EmptyState("Aún no hay recursos", "Importa un archivo para empezar tu biblioteca.")
         self.res_empty.set_action("Importar archivo…", lambda: self._import_resource())
         list_panel.add(self.res_list, 1)
         list_panel.add(self.res_empty, 1)
-        detail_panel = Panel("Detalles")
-        self.res_detail = KeyValueList()
-        self.res_detail.setAccessibleName("Detalles del recurso")
+        detail_panel = Panel("Vista previa")
+        self.btn_res_open = QPushButton("Abrir original")
+        self.btn_res_open.setEnabled(False)
+        self.btn_res_page = QPushButton("Ver página")
+        self.btn_res_page.setCheckable(True)
+        self.btn_res_prev = QPushButton("◀")
+        self.btn_res_prev.setAccessibleName("Página anterior")
+        self.btn_res_next = QPushButton("▶")
+        self.btn_res_next.setAccessibleName("Página siguiente")
+        self.lbl_res_page = QLabel("")
+        for widget in (self.btn_res_prev, self.lbl_res_page, self.btn_res_next, self.btn_res_page):
+            detail_panel.actions.addWidget(widget)
+        detail_panel.actions.addWidget(self.btn_res_open)
+        self._viewer = None
+        self._page_number = 0
+        self.res_detail = QTextBrowser()
+        self.res_detail.setAccessibleName("Vista previa del recurso")
+        self.res_detail.setOpenLinks(False)
         detail_panel.add(self.res_detail, 1)
-        res_body.addWidget(list_panel, 1)
-        res_body.addWidget(detail_panel, 1)
+        res_body.addWidget(list_panel, 2)
+        res_body.addWidget(detail_panel, 3)
         res_layout.addLayout(res_body, 1)
         self.tabs.addTab(res_tab, "Recursos")
         self.resources_panel = res_tab
@@ -173,26 +250,33 @@ class AcademicMainWindow(QMainWindow):
         from academic_core.ui.authoring import AuthoringPanel
         self.authoring_panel = AuthoringPanel(app)
         self.tabs.addTab(self.authoring_panel, "Autoría")
-        from academic_core.ui.circuits import EngineeringPanel
-        self.engineering_panel = EngineeringPanel(app)
-        self.tabs.addTab(self.engineering_panel, "Circuitos electrónicos")
-        from academic_core.ui.aerospace import OrbitPanel
-        self.aerospace_panel = OrbitPanel(app)  # its own page (spec visual-shell §8.0.1)
-        self.tabs.addTab(self.aerospace_panel, "Aeroespacial")
+        def _circuitos():
+            from academic_core.ui.circuits import EngineeringPanel
+            return EngineeringPanel(app)
+
+        def _aeroespacial():
+            from academic_core.ui.aerospace import OrbitPanel
+            return OrbitPanel(app)  # its own page (spec visual-shell §8.0.1)
+
+        def _digital():
+            from academic_core.ui.logic_analyzer import LogicAnalyzerPanel
+            return LogicAnalyzerPanel(app)
+
+        self._hechas: dict[str, QWidget] = {}
+        self._huecos = {"circuits": (QWidget(), _circuitos),
+                        "aerospace": (QWidget(), _aeroespacial),
+                        "digital": (QWidget(), _digital)}
+        self.tabs.addTab(self._huecos["circuits"][0], "Circuitos electrónicos")
+        self.tabs.addTab(self._huecos["aerospace"][0], "Aeroespacial")
         # -- F15 tabs (dashboard first, then vertical slices) ---------------
         from academic_core.ui.dashboard import DashboardPanel
         from academic_core.ui.exercises import ExercisePanel
-        from academic_core.ui.logic_analyzer import LogicAnalyzerPanel
         from academic_core.ui.simulation import SimulationPanel
         from academic_core.ui.virtual_lab import VirtualLabPanel
         self.dashboard_panel = DashboardPanel(app)
         self.exercise_panel = ExercisePanel(app)
         self.simulation_panel = SimulationPanel(app)
         self.virtual_lab_panel = VirtualLabPanel(app)
-        self.logic_analyzer_panel = LogicAnalyzerPanel(app)
-        # CI-7 ola 42 (§8.9.3): trazas de la simulación ↔ editor de esquemas del proyecto
-        from academic_core.ui.enlace_proyecto import EnlaceProyecto
-        self.enlace_proyecto = EnlaceProyecto(self.simulation_panel, self.engineering_panel, self)
         self.tabs.insertTab(0, self.dashboard_panel, "Panel")
         self.tabs.addTab(self.exercise_panel, "Ejercicios")
         from academic_core.ui.practice import MasteryPanel, PlanPanel, SessionsPanel
@@ -208,7 +292,7 @@ class AcademicMainWindow(QMainWindow):
         self.sessions_panel.attempt_submitted.connect(self.plan_panel.refresh)
         self.tabs.addTab(self.simulation_panel, "Simulación")
         self.tabs.addTab(self.virtual_lab_panel, "Laboratorio virtual")
-        self.tabs.addTab(self.logic_analyzer_panel, "Analizador lógico")
+        self.tabs.addTab(self._huecos["digital"][0], "Analizador lógico")
         profile.mark("window:paneles")
 
         def _math_lab():
@@ -404,6 +488,8 @@ class AcademicMainWindow(QMainWindow):
         self.rail = NavTree(shell_settings())
         # DL-13: el nombre de la página digital en el idioma de esa página (en español, el mismo)
         from academic_core.ui.logic_analyzer import nombre_de_la_pagina
+        from academic_core.ui import textos_digital
+        textos_digital.usar_el_del_entorno()  # la página aún no existe: el idioma se fija aquí
         _dig = self.rail.items.get("engineering/digital-logic")
         if _dig is not None:
             for _f in (_dig.setText, _dig.setAccessibleName, _dig.setToolTip):
@@ -494,12 +580,21 @@ class AcademicMainWindow(QMainWindow):
         self.btn_export.clicked.connect(self._export_json)
         self.btn_import.clicked.connect(self._import_json)
         self.btn_res_import.clicked.connect(self._import_resource)
+        self.btn_res_folder.clicked.connect(self._import_resource_folder)
+        self.btn_res_scans.clicked.connect(self._read_scans)
         self.btn_res_reindex.clicked.connect(self._reindex_resources)
         self.btn_res_build.clicked.connect(self._build_document)
         self.btn_res_export_md.clicked.connect(lambda: self._export_document("md"))
         self.btn_res_export_html.clicked.connect(lambda: self._export_document("html"))
+        self.btn_res_export_docx.clicked.connect(lambda: self._export_document("docx"))
+        self.btn_res_export_pdf.clicked.connect(lambda: self._export_document("pdf"))
         self.res_search.textChanged.connect(lambda _t: self._refresh_resources())
         self.res_list.currentRowChanged.connect(lambda _i: self._show_resource())
+        self.res_list.itemActivated.connect(lambda _item: self._open_resource())
+        self.btn_res_open.clicked.connect(self._open_resource)
+        self.btn_res_page.toggled.connect(lambda _on: self._show_resource())
+        self.btn_res_prev.clicked.connect(lambda: self._turn_page(-1))
+        self.btn_res_next.clicked.connect(lambda: self._turn_page(1))
         self._search_shortcut = QShortcut(QKeySequence("Ctrl+K"), self)
         self._search_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         self._search_shortcut.activated.connect(self._open_search)
@@ -525,10 +620,10 @@ class AcademicMainWindow(QMainWindow):
             "documents": self.authoring_panel, "exercises": self.exercise_panel,
             "sessions": self.sessions_panel, "plan": self.plan_panel,
             "mastery": self.mastery_panel,
-            "circuits": self.engineering_panel, "analysis": self.simulation_panel,
-            "lab": self.virtual_lab_panel, "digital": self.logic_analyzer_panel,
+            "circuits": self._huecos["circuits"][0], "analysis": self.simulation_panel,
+            "lab": self.virtual_lab_panel, "digital": self._huecos["digital"][0],
             "math": self.math_panel, "physics": self.physics_panel, "signals": self.signals_panel,
-            "aerospace": self.aerospace_panel, "settings": self.settings_panel,
+            "aerospace": self._huecos["aerospace"][0], "settings": self.settings_panel,
         }
         standard = {"subjects", "dashboard", "overview", "activities", "grades", "planning", "library",
                     "documents", "settings"}  # spec §4.3; every other page is compact
@@ -550,7 +645,7 @@ class AcademicMainWindow(QMainWindow):
                 page.construida.connect(self._hook_deferred_header)
         modules = QAction("Módulos de circuitos…", self)  # «…» of Circuitos (spec §8.3)
         modules.triggered.connect(self._open_modules)
-        self.engineering_panel.page_header.add_overflow(modules)
+        self._accion_modulos = modules  # se añade cuando exista la página de Circuitos
         self.topbar.search_clicked.connect(self._open_search)
         self.topbar.context_clicked.connect(self._focus_context)
         self.tree.itemSelectionChanged.connect(self._sync_context)
@@ -674,6 +769,8 @@ class AcademicMainWindow(QMainWindow):
             header.set_title(self._route.label)
 
     def _show_route(self, route: routes.Route, record: bool = True) -> None:
+        if route.target in self._huecos:
+            self._pagina_pesada(route.target)
         page = self._pages[route.target]
         changed_page = self.tabs.currentWidget() is not page
         self.tabs.setCurrentWidget(page)
@@ -1263,17 +1360,15 @@ class AcademicMainWindow(QMainWindow):
         query = self.res_search.text().strip()
         self.res_list.clear()
         self._res_cache = []
-        if query:
-            for h in self.app.fts.search(query, limit=50):
-                self._res_cache.append(h["stable_id"])
-                self.res_list.addItem(QListWidgetItem(
-                    f"{h['title']} [{h['kind']}] {h['stable_id']}"))
+        for entry in entries(self.app.records, self.app.fts, query):
+            self._res_cache.append(entry.stable_id)
+            item = QListWidgetItem(entry.label() + ("  (coincidencia parcial)" if entry.partial else ""))
+            item.setToolTip(f"{entry.stable_id} [{entry.kind}]")
+            self.res_list.addItem(item)
+        if self.res_list.count() and query:
+            self.res_list.setCurrentRow(0)
         else:
-            for sid in self.app.records.all_ids():
-                res = self.app.records.get(sid)
-                self._res_cache.append(sid)
-                self.res_list.addItem(QListWidgetItem(
-                    f"{res.title} [{res.kind}] v{res.current_version} {sid}"))
+            self._show_resource()
         empty = self.res_list.count() == 0
         self.res_list.setVisible(not empty)
         self.res_empty.setVisible(empty)
@@ -1287,32 +1382,108 @@ class AcademicMainWindow(QMainWindow):
 
     def _show_resource(self) -> None:
         sid = self._selected_resource_id()
+        self.btn_res_open.setEnabled(bool(sid))
+        self._viewer = None
+        if sid and self.btn_res_page.isChecked():
+            try:
+                self._viewer = PageViewer(self.app.records, self.app.blobs, sid)
+                self._page_number = self._viewer.first_match(self.res_search.text().strip())
+            except Exception:  # not a PDF, or one that cannot be drawn: show its text
+                self._viewer = None
+        self.btn_res_page.setText("Ver texto" if self.btn_res_page.isChecked() else "Ver página")
+        for widget in (self.btn_res_prev, self.lbl_res_page, self.btn_res_next):
+            widget.setVisible(self._viewer is not None)
+        if not sid:
+            self.res_detail.clear()
+            return
+        if self._viewer is not None:
+            self._draw_page()
+            return
+        colors = self.res_detail.palette()
+        mark = (f"background-color:{colors.color(QPalette.ColorRole.Highlight).name()};"
+                f"color:{colors.color(QPalette.ColorRole.HighlightedText).name()}")
+        self.res_detail.setHtml(preview_html(self.app.records, self.app.fts, self.app.documents, sid,
+                                             self.res_search.text().strip(), mark))
+        self.res_detail.scrollToAnchor("hit")
+
+    def _turn_page(self, step: int) -> None:
+        if self._viewer is not None:
+            self._page_number = max(0, min(self._viewer.count - 1, self._page_number + step))
+            self._draw_page()
+
+    def _draw_page(self) -> None:
+        try:
+            image = QImage.fromData(self._viewer.png(self._page_number, self.res_search.text().strip()))
+        except Exception as e:
+            show_ui_error(self, e, "Ver página")
+            return
+        self.res_detail.clear()
+        url = QUrl(f"pagina-{self._page_number}.png")
+        self.res_detail.document().addResource(QTextDocument.ResourceType.ImageResource, url, image)
+        width = max(self.res_detail.viewport().width() - 24, 320)
+        self.res_detail.setHtml(f'<img src="{url.toString()}" width="{width}">')
+        self.lbl_res_page.setText(f"{self._page_number + 1} / {self._viewer.count}")
+        self.btn_res_prev.setEnabled(self._page_number > 0)
+        self.btn_res_next.setEnabled(self._page_number < self._viewer.count - 1)
+
+    def _open_resource(self) -> None:
+        sid = self._selected_resource_id()
         if not sid:
             return
-        res = self.app.records.get(sid)
-        if not res:
+        try:
+            path = original_file(self.app.records, self.app.blobs, sid)
+        except Exception as e:
+            show_ui_error(self, e, "Abrir")
             return
-        cur = res.current()
-        p = cur.provenance
-        rows = [("id", res.stable_id), ("tipo", res.kind), ("título", res.title),
-                ("versión", f"{cur.version} (de {len(res.versions)})"),
-                ("hash", cur.content_hash), ("tamaño", f"{cur.size} bytes"),
-                ("origen", p.origin), ("fuente", p.source),
-                ("adaptador", f"{p.adapter} v{p.adapter_version}"),
-                ("importado", p.imported_at), ("extracción", p.extraction_status)]
-        self.res_detail.set_rows(rows)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _import_resource(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Importar recurso")
-        if not path:
-            return
-        try:
-            rep = self.app.ingest.import_file(path, subject_id=self._subject_id())
-        except Exception as e:
-            show_ui_error(self, e, "Importar")
-            return
-        dialogs.information(self, "Importar", f"{rep.outcome}: {rep.stable_id} v{rep.version}")
-        self._refresh_resources()
+        paths, _ = QFileDialog.getOpenFileNames(self, "Importar recursos")
+        if paths:
+            self._run_resource_job("Importar", lambda ingest, subject: import_files(ingest, paths, subject),
+                                   lambda report: report.summary())
+
+    def _import_resource_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Importar carpeta")
+        if folder:
+            self._run_resource_job("Importar", lambda ingest, subject: import_folder(ingest, folder, subject),
+                                   lambda report: report.summary())
+
+    def _read_scans(self) -> None:
+        documents = self.app.documents
+
+        def message(r):
+            if not r["ocr"]:
+                return f"Falta Tesseract: {r['pending']} PDF escaneados sin leer"
+            return (f"Leídos: {r['read']}\nSin texto legible (¿manuscritos?): {r['illegible']}\n"
+                    f"Con error: {r['failed']}")
+
+        self._run_resource_job("Leer PDF escaneados", lambda _ingest, _subject: documents.read_scans(), message)
+
+    def _run_resource_job(self, title: str, work, message) -> None:
+        """Run ``work(ingest, subject_id)`` off the UI thread; buttons stay disabled."""
+        subject = self._subject_id()
+        buttons = (self.btn_res_import, self.btn_res_folder, self.btn_res_scans, self.btn_res_build,
+                   self.btn_res_reindex)
+        for button in buttons:
+            button.setEnabled(False)
+        worker = ServiceWorker(work, self.app.ingest, subject)
+
+        def done(result=None, error=None):
+            for button in buttons:
+                button.setEnabled(True)
+            self._resource_job = None
+            if error is not None:
+                show_ui_error(self, error, title)
+                return
+            dialogs.information(self, title, message(result))
+            self._refresh_resources()
+            self._show_resource()
+
+        worker.signals.finished.connect(lambda result: done(result))
+        worker.signals.failed.connect(lambda exc: done(error=exc))
+        self._resource_job = worker
+        QThreadPool.globalInstance().start(worker)
 
     def _reindex_resources(self) -> None:
         n = self.app.ingest.reindex()
@@ -1324,31 +1495,44 @@ class AcademicMainWindow(QMainWindow):
         if not sid:
             dialogs.warning(self, "Documento", "Elige primero un recurso")
             return
-        try:
-            summary = self.app.documents.build(sid)
-        except Exception as e:
-            show_ui_error(self, e, "Documento")
-            return
-        dialogs.information(self, "Documento",
-                                f"{summary['parser']}: {summary['blocks']} bloques")
-        self._show_resource()
+        documents = self.app.documents
+        self._run_resource_job(
+            "Documento", lambda _ingest, _subject: documents.build(sid),
+            lambda summary: "\n".join([f"{summary['parser']}: {summary['blocks']} bloques", *summary["warnings"]]))
 
     def _export_document(self, fmt: str) -> None:
         sid = self._selected_resource_id()
         if not sid:
             dialogs.warning(self, "Exportar", "Elige primero un recurso")
             return
+        original = self.app.documents.original_pdf(sid)
+        faithful = False
+        if original is not None and fmt in ("html", "docx"):
+            faithful = confirm(
+                self, "Copia fiel: cada página como imagen; nada cambia, pero no se puede editar.\n"
+                "Editable: el texto se puede corregir; las fórmulas y figuras van como recortes exactos.",
+                title="Exportar", confirm_text="Copia fiel", cancel_text="Editable")
         rows = self.app.documents.list(sid)
-        if not rows:
+        if not rows and original is None:
             dialogs.warning(self, "Exportar", "Genera primero un documento")
             return
-        row = rows[0]
-        if fmt == "md":
-            out, filtr = self.app.documents.render_markdown(
-                sid, row["resource_version"], row["parser"]), "Markdown (*.md)"
-        else:
-            out, filtr = self.app.documents.render_html(
-                sid, row["resource_version"], row["parser"]), "HTML (*.html)"
-        path, _ = QFileDialog.getSaveFileName(self, f"Exportar {fmt.upper()}", "", filtr)
-        if path:
-            Path(path).write_text(out, encoding="utf-8")
+        row = max(rows, key=lambda r: (r["resource_version"], r["created_at"])) if rows else None
+        name, filtr = {"md": ("Markdown", "Markdown (*.md)"), "html": ("HTML", "HTML (*.html)"),
+                       "docx": ("Word", "Word (*.docx)"), "pdf": ("PDF", "PDF (*.pdf)")}[fmt]
+        path, _ = QFileDialog.getSaveFileName(self, f"Exportar {name}", "", filtr)
+        if not path:
+            return
+        version, parser = (row["resource_version"], row["parser"]) if row else (0, "")
+        try:
+            if original is not None and fmt == "pdf":
+                Path(path).write_bytes(original)  # already a PDF: the exact file
+            elif original is not None and fmt in ("html", "docx"):
+                service = self.app.documents
+                Path(path).write_bytes((service.export_pages if faithful else service.export_editable)(sid, fmt))
+            elif fmt == "pdf":
+                from academic_core.ui.document_pdf import html_to_pdf, katex_url
+                html_to_pdf(self.app.documents.export(sid, version, parser, "print", katex_url()), path)
+            else:
+                Path(path).write_bytes(self.app.documents.export(sid, version, parser, fmt))
+        except Exception as e:
+            show_ui_error(self, e, "Exportar")

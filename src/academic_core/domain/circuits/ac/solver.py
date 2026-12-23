@@ -133,9 +133,7 @@ def solve_ac_problem(
     ``observer=None`` nothing is recorded and the result is unchanged.
     """
     op = problem.operating_point
-    lin_problem = ComplexLinearProblem.from_sequences(
-        [list(row) for row in problem.matrix], list(problem.rhs)
-    )
+    lin_problem = ComplexLinearProblem.from_sequences(problem.matrix, problem.rhs)
     if observer is not None:
         from academic_core.domain.circuits.mna.problem import unknown_labels
         observer.ac_system(unknown_labels(problem), tuple(tuple(row) for row in problem.matrix),

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motor Físico General para Vibraciones, Ondas y Óptica Geométrica (Espejos y Lentes).
 
-Implementa el motor universal y parametrizable `calculadora_vibracions_ones_harmonica_optica`:
+Implementa el motor parametrizable `calculadora_vibracions_ones_harmonica_optica`:
 1. Movimiento Armónico Simple (MAS):
    - Cinemática: x(t) = A*cos(omega*t + phi0), v(t) = -A*omega*sin(omega*t + phi0), a(t) = -omega^2 * x(t).
    - Dinámica elástica: F = -k*x, omega = sqrt(k/m), periodo T = 2*pi*sqrt(m/k), péndulo T = 2*pi*sqrt(L/g).
@@ -56,7 +56,7 @@ def _cm(v: float | None) -> str:
 
 
 def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para MAS, ondas armónicas, interferencia, espejos esféricos y lentes delgadas."""
+    """Motor para MAS, ondas armónicas, interferencia, espejos esféricos y lentes delgadas."""
     modo = str(req(entrada, "modo")).lower()
     if modo not in MODOS_MAS + MODOS_ONDA + MODOS_OPTICA:
         raise error("BAD_INPUT", f"modo no soportado: {modo}")
@@ -292,7 +292,7 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
         # Espejo cóncavo: centro a la izquierda R < 0, foco f = R/2 < 0
         # Espejo convexo: centro a la derecha R > 0, foco f = R/2 > 0
         s = num(entrada, "s_objeto_m", "s")
-        y_obj = _opcional(entrada, "y_objeto_m", "y")  # solo para la altura de la imagen
+        y_obj = _opcional(entrada, "y_objeto_m", "altura_objeto_y_m", "y")  # solo para la altura de la imagen
 
         if _hay(entrada, "radio_curvatura_R_m"):
             R = num(entrada, "radio_curvatura_R_m")
@@ -369,7 +369,7 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
         # Convenio DIN/ISO: s < 0 objeto a la izquierda, s' > 0 imagen real a la derecha, s' < 0 imagen virtual
         # 1/s' - 1/s = 1/f'
         s = num(entrada, "s_objeto_m", "s")
-        y_obj = _opcional(entrada, "y_objeto_m", "y")  # solo para la altura de la imagen
+        y_obj = _opcional(entrada, "y_objeto_m", "altura_objeto_y_m", "y")  # solo para la altura de la imagen
 
         if _hay(entrada, "potencia_dioptrias_D", "P_dioptrias"):
             P_dioptrias = num(entrada, "potencia_dioptrias_D", "P_dioptrias")

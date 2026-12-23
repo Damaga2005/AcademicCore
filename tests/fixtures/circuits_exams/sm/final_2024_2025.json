@@ -1,0 +1,26 @@
+{
+  "id": "UPC-SM-2024-25-FINAL-E4",
+  "asignatura": "SM (Sistemas de Medida, 230920 — UPC ETSETB)",
+  "fuente": "Examen Final 2025-01-14, Ejercicio corto 4 (UPCommons hdl.handle.net/2117/427077)",
+  "notas": "Transcripción local-only (§19.1, D17). Sin datos personales ni PDF incrustado.",
+  "casos": [
+    {
+      "id": "SM-2425-E4-lazo-4-20",
+      "operacion": "medida.calc_lazo_4_20",
+      "apartado": "Ejercicio 4 (lazo de corriente 4-20 mA, rango 0-30 kPa, lectura 15 mA)",
+      "entrada": {
+        "i": "15 mA",
+        "p_min": "0",
+        "p_max": "30"
+      },
+      "oficial": {
+        "P": "20.625",
+        "estado": "normal"
+      },
+      "tolerancia_rel": {
+        "P": "0.0001"
+      },
+      "motivo_tolerancia": "Cálculo algebraico exacto: (15-4)/16 * 30 = 20,625 kPa."
+    }
+  ]
+}

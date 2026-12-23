@@ -1,5 +1,7 @@
 # Auditoría integral de trazabilidad — PhysicsLab
 
+> **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): la auditoría de abajo es la del 2026-12-16. Desde entonces: 76 comprobaciones de sello, puerta `tools/physics_cert_gate.py` y seis defectos del motor corregidos. La trazabilidad por requisito sigue sin completar.
+
 Registro consolidado de pendientes funcionales: [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md).
 **Base:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b` (2026-12-16).  
 **Tipo:** auditoría documental y estática; no se ejecutaron tests, generadores ni CI.  

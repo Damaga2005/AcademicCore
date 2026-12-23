@@ -68,32 +68,49 @@ def estimate_psd_welch(
 
     num_bins = n_fft // 2 + 1
     freqs = [k * fm / float(n_fft) for k in range(num_bins)]
-    psd_accum = [0.0] * num_bins
 
-    start = 0
-    k_segments = 0
-    while start + segment_length <= N_total:
-        segment = [vals[start + i] * w[i] for i in range(segment_length)]
-        padded = segment + [0.0] * (n_fft - segment_length)
-        fft_vals = backend.fft(padded, n=n_fft)
+    if backend.has_numpy and not any(isinstance(v, complex) for v in vals):
+        import numpy as np  # type: ignore
 
-        # Single-sided periodogram:
-        # Scale bin 0 and Nyquist bin by 1.0, interior bins by 2.0 (folding negative frequencies)
+        k_segments = (N_total - segment_length) // hop + 1
+        if k_segments <= 0:
+            raise SignalsError(SignalsStatus.INVALID, "No segments could be extracted")
+        arr = np.asarray(vals, dtype=float)
+        w_arr = np.asarray(w, dtype=float)
+        idx = np.arange(k_segments)[:, None] * hop + np.arange(segment_length)[None, :]
+        segs = arr[idx] * w_arr
+        fft_mat = np.fft.rfft(segs, n=n_fft, axis=1)
         norm_factor = 1.0 / (fm * sum_w2)
-        for k in range(num_bins):
-            mag2 = (fft_vals[k].real ** 2 + fft_vals[k].imag ** 2) * norm_factor
-            if 0 < k < (n_fft / 2.0):
-                mag2 *= 2.0
-            psd_accum[k] += mag2
+        mag2 = (fft_mat.real ** 2 + fft_mat.imag ** 2) * norm_factor
+        scale = np.ones(num_bins, dtype=float)
+        if n_fft % 2 == 0:
+            scale[1:-1] = 2.0
+        else:
+            scale[1:] = 2.0
+        psd_arr = (mag2.mean(axis=0)) * scale
+        psd_v2 = psd_arr.tolist()
+    else:
+        psd_accum = [0.0] * num_bins
+        start = 0
+        k_segments = 0
+        norm_factor = 1.0 / (fm * sum_w2)
+        while start + segment_length <= N_total:
+            segment = [vals[start + i] * w[i] for i in range(segment_length)]
+            padded = segment + [0.0] * (n_fft - segment_length)
+            fft_vals = backend.fft(padded, n=n_fft)
 
-        k_segments += 1
-        start += hop
+            for k in range(num_bins):
+                mag2 = (fft_vals[k].real ** 2 + fft_vals[k].imag ** 2) * norm_factor
+                if 0 < k < (n_fft / 2.0):
+                    mag2 *= 2.0
+                psd_accum[k] += mag2
 
-    if k_segments == 0:
-        raise SignalsError(SignalsStatus.INVALID, "No segments could be extracted")
+            k_segments += 1
+            start += hop
 
-    # Average over K segments
-    psd_v2 = [v / float(k_segments) for v in psd_accum]
+        if k_segments == 0:
+            raise SignalsError(SignalsStatus.INVALID, "No segments could be extracted")
+        psd_v2 = [v / float(k_segments) for v in psd_accum]
 
     # Convert to dB/Hz (relative to 1 V^2/Hz)
     psd_db = [10.0 * math.log10(max(1e-18, p)) for p in psd_v2]

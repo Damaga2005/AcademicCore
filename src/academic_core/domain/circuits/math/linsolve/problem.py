@@ -28,7 +28,7 @@ from enum import Enum
 from fractions import Fraction
 from typing import Union
 
-from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+from academic_core.domain.circuits.math.decimal_complex import DecimalComplex, _mk
 from academic_core.domain.circuits.math.linsolve.errors import (
     DimensionMismatchError,
     EmptySystemError,
@@ -36,6 +36,9 @@ from academic_core.domain.circuits.math.linsolve.errors import (
     NonSquareError,
 )
 from academic_core.domain.circuits.math.rational import RationalComplex
+from academic_core.domain.circuits.math.trig import make_context
+
+_ZERO_D = Decimal(0)
 
 Entry = Union[RationalComplex, DecimalComplex, int, Fraction, Decimal]
 
@@ -98,22 +101,27 @@ def _coerce_rational(value: object) -> RationalComplex:
 
 def _coerce_decimal(value: object) -> tuple[DecimalComplex, bool]:
     """Return (entry, was_approximate_conversion)."""
-    from academic_core.domain.circuits.math.trig import make_context
-
-    if isinstance(value, DecimalComplex):
+    tv = type(value)
+    if tv is Decimal:
+        return _mk(value, _ZERO_D), False
+    if tv is DecimalComplex:
         return value, False
+    if tv is int:
+        return _mk(Decimal(value), _ZERO_D), False
     if isinstance(value, bool):
         raise InvalidEntryError("bool entries are rejected (exactness boundary)")
+    if isinstance(value, DecimalComplex):
+        return value, False
     if isinstance(value, RationalComplex):
         return DecimalComplex.from_rational(value), True
     if isinstance(value, int):
-        return DecimalComplex(value, 0), False
+        return _mk(Decimal(value), _ZERO_D), False
     if isinstance(value, Decimal):
-        return DecimalComplex(value, Decimal(0)), False
+        return _mk(value, _ZERO_D), False
     if isinstance(value, Fraction):
         ctx = make_context()
         q = ctx.divide(Decimal(value.numerator), Decimal(value.denominator))
-        return DecimalComplex(q, Decimal(0)), True
+        return _mk(q, _ZERO_D), True
     raise InvalidEntryError(
         f"decimal problems accept DecimalComplex/RationalComplex/int/Decimal/Fraction, "
         f"got {type(value).__name__}"

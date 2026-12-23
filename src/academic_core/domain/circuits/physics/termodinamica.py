@@ -145,6 +145,8 @@ def equiparticion_energia_gas(entrada: dict[str, Any], traza: Trace) -> dict[str
     n = num(entrada, "n")
     T = num(entrada, "T")
 
+    if n <= 0 or T <= 0:
+        raise error("BAD_INPUT", "n y T (en kelvin) deben ser positivos")
     if tipo_gas in GASES_F:
         f = GASES_F[tipo_gas]
     elif tipo_gas in TIPOS_F_LIBRE:
@@ -204,6 +206,31 @@ def _v2(entrada: dict[str, Any]) -> float:
     return V2
 
 
+def _isotermo_por_relacion(entrada: dict[str, Any], traza: Trace, proceso: str) -> dict[str, Any]:
+    """Isotermo descrito por T y Vf/Vi (el enunciado no da presión ni volumen)."""
+    if proceso != "isotermo" or any(entrada.get(k) is not None for k in ("p1", "V1", "p2", "V2")):
+        raise error("BAD_INPUT", "«relacion_volumenes» solo vale en un isotermo sin p1, V1, p2 ni V2")
+    n, T, r = num(entrada, "n"), num(entrada, "T1"), num(entrada, "relacion_volumenes")
+    if n <= 0 or T <= 0 or r <= 0:
+        raise error("BAD_INPUT", "n, T1 y relacion_volumenes deben ser positivos")
+    W_gas = n * R_GAS * T * math.log(r)
+    traza.add(kind="metodo", rule="termodinamica.proceso.isotermo_por_relacion",
+              label="Proceso isotermo a partir de la relación de volúmenes",
+              before=f"n={n:g} mol, T={T:g} K, Vf/Vi={r:g}", after=f"W_gas=Q={W_gas:.4g} J, Delta_U=0",
+              why="La energía interna del gas ideal solo depende de T; con Delta(T)=0, Q = W_gas = nRT ln(Vf/Vi).")
+    # segunda vía: deshacer el logaritmo recupera la relación dada
+    cuadra = math.isclose(math.exp(W_gas / (n * R_GAS * T)), r, rel_tol=1e-12)
+    return {"valores": {"proceso": proceso, "T1_K": T, "T2_K": T, "trabajo_W_IUPAC_J": -W_gas,
+                        "trabajo_realizado_por_gas_J": W_gas, "calor_Q_J": W_gas,
+                        "variacion_energia_interna_Delta_U_J": 0.0,
+                        "variacion_entropia_gas_Delta_S_J_K": n * R_GAS * math.log(r)},
+            "unidades": {"T1_K": "K", "T2_K": "K", "trabajo_W_IUPAC_J": "J", "trabajo_realizado_por_gas_J": "J",
+                         "calor_Q_J": "J", "variacion_energia_interna_Delta_U_J": "J",
+                         "variacion_entropia_gas_Delta_S_J_K": "J/K"},
+            "sello": Seal(VERIFIED if cuadra else DISCREPANT, "inversion_del_logaritmo", f"Vf/Vi={r:g}"),
+            "hipotesis": (("evolucion_cuasiestatica_reversible", "supuesta"), ("gas_ideal", "supuesta"))}
+
+
 def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Cálculo analítico completo de un proceso termodinámico cuasiestático en gas ideal (UPC Tema C.4).
 
@@ -220,6 +247,8 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     proceso = str(req(entrada, "proceso")).lower()
     if proceso not in ("isocoro", "isobaro", "isotermo", "adiabatico", "isoentropico", "politropico"):
         raise unsupported(f"Proceso termodinámico «{proceso}» no soportado")
+    if entrada.get("relacion_volumenes") is not None:
+        return _isotermo_por_relacion(entrada, traza, proceso)
     n = num(entrada, "n")
     p1 = num(entrada, "p1")  # Pa
     V1 = num(entrada, "V1")  # m^3
@@ -362,25 +391,42 @@ def ciclo_carnot(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     Coeficiente de operación refrigerador: COP_R = T_C / (T_H - T_C)
     Coeficiente de operación bomba de calor: COP_HP = T_H / (T_H - T_C) = COP_R + 1
     """
-    TH_in = num(entrada, "T_H")  # K o °C
-    TC_in = num(entrada, "T_C")
+    TC_in = num(entrada, "T_C")  # K o °C
     es_kelvin = req(entrada, "en_kelvin")
     if not isinstance(es_kelvin, bool):
         raise error("BAD_INPUT", f"«en_kelvin» debe ser true o false, llegó {es_kelvin!r}")
-    TH = TH_in if es_kelvin else TH_in + 273.15
     TC = TC_in if es_kelvin else TC_in + 273.15
+    if entrada.get("T_H") is None and entrada.get("rendimiento") is not None:
+        # problema inverso: foco caliente a partir del rendimiento
+        eta_dado = num(entrada, "rendimiento")
+        if not 0.0 < eta_dado < 1.0:
+            raise error("BAD_INPUT", "el rendimiento debe estar entre 0 y 1")
+        TH = TC / (1.0 - eta_dado)
+    else:
+        TH_in = num(entrada, "T_H")
+        TH = TH_in if es_kelvin else TH_in + 273.15
 
     if TC >= TH or TC <= 0:
         raise error("BAD_TEMPERATURES", "Se requiere T_H > T_C > 0 K")
 
-    n = num(entrada, "n")
-    razon_expansion = num(entrada, "razon_expansion")  # V2 / V1
-    if n <= 0 or razon_expansion <= 1.0:
-        raise error("BAD_INPUT", "n > 0 y razon_expansion = V2/V1 > 1 requeridos")
-
     eta_carnot = 1.0 - (TC / TH)
-    QH = n * R_GAS * TH * math.log(razon_expansion)
-    QC = -n * R_GAS * TC * math.log(razon_expansion)
+    # la escala del ciclo: trabajo por ciclo, calor del foco caliente o los datos del gas
+    if entrada.get("trabajo_J") is not None:
+        QH = num(entrada, "trabajo_J") / eta_carnot
+        escala = f"W={num(entrada, 'trabajo_J'):.4g} J"
+    elif entrada.get("calor_caliente_J") is not None:
+        QH = num(entrada, "calor_caliente_J")
+        escala = f"Q_H={QH:.4g} J"
+    else:
+        n = num(entrada, "n")
+        razon_expansion = num(entrada, "razon_expansion")  # V2 / V1
+        if n <= 0 or razon_expansion <= 1.0:
+            raise error("BAD_INPUT", "n > 0 y razon_expansion = V2/V1 > 1 requeridos")
+        QH = n * R_GAS * TH * math.log(razon_expansion)
+        escala = f"razon_V2_V1={razon_expansion}"
+    if QH <= 0:
+        raise error("BAD_INPUT", "el calor o el trabajo por ciclo debe ser positivo")
+    QC = -QH * TC / TH
     W_neto = -(QH + QC)  # IUPAC: W < 0 para máquina que produce trabajo útil
     trabajo_util = abs(W_neto)
 
@@ -391,7 +437,7 @@ def ciclo_carnot(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         kind="metodo",
         rule="termodinamica.ciclo.carnot",
         label="Rendimiento del ciclo reversible de Carnot",
-        before=f"T_H={TH:.4g} K, T_C={TC:.4g} K, razon_V2_V1={razon_expansion}",
+        before=f"T_H={TH:.4g} K, T_C={TC:.4g} K, {escala}",
         after=f"eta_Carnot={eta_carnot*100:.3g}%, Q_H={QH:.4g} J, Q_C={QC:.4g} J, W_util={trabajo_util:.4g} J",
         why="Teorema de Carnot: el rendimiento de cualquier ciclo reversible entre dos focos es eta = 1 - T_C/T_H (Ecs. C.5.14 y C.5.18).",
     )
@@ -451,6 +497,9 @@ def ciclo_otto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     if Va <= 0 or Pa <= 0 or Ta <= 0 or r <= 1.0 or Tc <= Ta:
         raise error("BAD_INPUT", "Va > 0, Pa > 0, Ta > 0, r > 1 y Tc > Ta requeridos")
+    gamma_previa = (f + 2.0) / f
+    if Tc <= Ta * r ** (gamma_previa - 1.0):
+        raise error("BAD_INPUT", "Tc debe superar la temperatura al final de la compresión (si no, no hay combustión)")
 
     cv = (float(f) / 2.0) * R_GAS
     cp = ((float(f) + 2.0) / 2.0) * R_GAS

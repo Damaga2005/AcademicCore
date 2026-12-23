@@ -13,10 +13,11 @@ S_V es la forma sin cociente de (Ā/A)·(S_III + S_IV): vale también cuando el 
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
 _NOMBRES = ("S_I_esferica_m", "S_II_coma_m", "S_III_astigmatismo_m", "S_IV_curvatura_m", "S_V_distorsion_m")
@@ -34,14 +35,14 @@ def _lista(entrada: dict[str, Any], clave: str, minimo: int = 1) -> list[float]:
 
 def _superficie(radio: float, n: float, n2: float, h: float, u: float, hb: float, ub: float) -> tuple[list[float], float, float, float]:
     """Las cinco sumas de una superficie, su curvatura de Petzval y los ángulos de salida."""
-    c = 1.0 / radio
+    c = 1 / radio
     u2, ub2 = (n * u - h * c * (n2 - n)) / n2, (n * ub - hb * c * (n2 - n)) / n2
     a, ab = n * (u + h * c), n * (ub + hb * c)
-    salto, inverso, cuadrado = u2 / n2 - u / n, 1.0 / n2 - 1.0 / n, 1.0 / n2**2 - 1.0 / n**2
+    salto, inverso, cuadrado = u2 / n2 - u / n, 1 / n2 - 1 / n, 1 / n2**2 - 1 / n**2
     lagrange = a * hb - ab * h
     return [
         -a * a * h * salto, -a * ab * h * salto, -ab * ab * h * salto, -lagrange**2 * c * inverso,
-        -ab**3 * h * cuadrado + ab * hb * c * (2.0 * ab * h - a * hb) * inverso,
+        -ab**3 * h * cuadrado + ab * hb * c * (2 * ab * h - a * hb) * inverso,
     ], -c * inverso, u2, ub2
 
 
@@ -66,23 +67,48 @@ class _Sistema:
             raise error("BAD_INPUT", "radios/índices de igual longitud, y un espesor menos que superficies")
         if any(r == 0 for r in self.radios) or any(n == 0 for n in self.n + self.n2):
             raise error("BAD_INPUT", "radios e índices no nulos requeridos")
+        if any(n < 0 for n in self.n + self.n2):
+            raise error("BAD_INPUT", "los índices de refracción deben ser positivos (no se modelan espejos)")
+        if any(not math.isclose(b, a, rel_tol=1e-9) for a, b in zip(self.n[1:], self.n2)):
+            raise error("BAD_INPUT", "indices_antes[i+1] debe coincidir con indices_despues[i]: es el mismo medio")
         self.h, self.hb, self.u, self.ub = (num(entrada, k) for k in (
             "altura_marginal_inicial_m", "altura_principal_inicial_m", "angulo_marginal_inicial_rad", "angulo_principal_inicial_rad"))
 
     def traza(self, eps: float = 0.0, stop: tuple[int, float] | None = None) -> dict[str, Any]:
         """Sumas con el rayo principal corrido ε; con ``stop`` da también las alturas en su plano."""
         h, u, hb, ub = self.h, self.u, self.hb + eps * self.h, self.ub + eps * self.u
-        total, petzval, alturas, entra = [0.0] * 5, 0.0, None, self.n[0] * (hb * u - h * ub)
+        total, petzval, alturas, entra = [self.h * 0] * 5, self.h * 0, None, self.n[0] * (hb * u - h * ub)
+        if stop and stop[0] == 0:                            # delante de la primera superficie: se retrocede
+            alturas = h - stop[1] * u, hb - stop[1] * ub
         for j, radio in enumerate(self.radios):
-            if stop and stop[0] == j:
-                alturas = h + stop[1] * u, hb + stop[1] * ub
             partes, curva, u, ub = _superficie(radio, self.n[j], self.n2[j], h, u, hb, ub)
             total, petzval = [a + b for a, b in zip(total, partes)], petzval + curva
+            if stop and stop[0] == j + 1:                    # tras esta superficie, antes de avanzar a la siguiente
+                alturas = h + stop[1] * u, hb + stop[1] * ub
             if j < len(self.d):
                 h, hb = h + self.d[j] * u, hb + self.d[j] * ub
-        if stop and stop[0] == len(self.radios):
-            alturas = h + stop[1] * u, hb + stop[1] * ub
         return {"sumas": total, "petzval": petzval, "stop": alturas, "h": h, "u": u, "H1": entra, "H2": self.n2[-1] * (hb * u - h * ub)}
+
+    def _exacto(self) -> _Sistema:
+        """El mismo sistema con fracciones: el trazado paraxial solo suma, multiplica y divide."""
+        otro = object.__new__(_Sistema)
+        for k in ("radios", "n", "n2", "d"):
+            setattr(otro, k, [Fraction(x) for x in getattr(self, k)])
+        for k in ("h", "hb", "u", "ub"):
+            setattr(otro, k, Fraction(getattr(self, k)))
+        return otro
+
+    def veredicto(self, t: dict[str, Any], eps: float, cuadra: bool) -> str:
+        """Si las identidades no salen con decimales se repiten con fracciones, sin redondeo: o no se cumplen (discrepa),
+        o sí y lo que falla es la precisión con esos datos (entonces no se da por verificado)."""
+        if cuadra:
+            return VERIFIED
+        s, e, salto = self._exacto(), Fraction(eps), Fraction(7, 10)
+        x = s.traza(e)
+        bien = x["H1"] == x["H2"] and s.traza(e + salto)["sumas"] == _cambia_diafragma(x["sumas"], salto)
+        margen = 1e-3 * max(abs(float(c)) for c in x["sumas"])
+        cerca = all(abs(a - float(b)) <= margen for a, b in zip(t["sumas"], x["sumas"]))
+        return NUMERIC_ONLY if bien and cerca else DISCREPANT
 
     def cuadra(self, t: dict[str, Any], eps: float) -> bool:
         """Lagrange se conserva, y mover el diafragma da lo que dice el teorema (relaciona las cinco sumas entre sí)."""
@@ -154,7 +180,7 @@ def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     )
     extra = {"altura_marginal_final_m": t["h"], "angulo_marginal_salida_rad": t["u"], "invariante_lagrange_entrada": t["H1"], "invariante_lagrange_salida": t["H2"]}
     return _salida(t, len(s.radios), extra, _LAGRANGE | {"altura_marginal_final_m": "m", "angulo_marginal_salida_rad": "rad"}) | {
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_y_cambio_de_diafragma", f"H_in={t['H1']:.6g}, H_out={t['H2']:.6g}"),
+        "sello": Seal(s.veredicto(t, 0.0, verificado), "lagrange_y_cambio_de_diafragma", f"H_in={t['H1']:.6g}, H_out={t['H2']:.6g}"),
         "hipotesis": (("aproximacion_paraxial", "asumida"), ("geometria_suministrada", "cumplida"), ("aberraciones_de_tercer_orden", "asumida")),
     }
 
@@ -174,7 +200,7 @@ def seidel_con_stop_desplazado(entrada: dict[str, Any], traza: Trace) -> dict[st
     )
     extra = {"desplazamiento_stop_relativo": eps, "invariante_lagrange_entrada": t["H1"], "invariante_lagrange_salida": t["H2"]}
     return _salida(t, len(s.radios), extra, _LAGRANGE | {"desplazamiento_stop_relativo": "1"}) | {
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_y_cambio_de_diafragma", f"H_in={t['H1']:.6g}, H_out={t['H2']:.6g}"),
+        "sello": Seal(s.veredicto(t, eps, verificado), "lagrange_y_cambio_de_diafragma", f"H_in={t['H1']:.6g}, H_out={t['H2']:.6g}"),
         "hipotesis": (("aproximacion_paraxial", "asumida"), ("desplazamiento_stop_suministrado", "cumplida"), ("aberraciones_de_tercer_orden", "asumida")),
     }
 
@@ -205,6 +231,6 @@ def seidel_stop_desde_posicion(entrada: dict[str, Any], traza: Trace) -> dict[st
     )
     extra = {"epsilon_stop": eps, "altura_principal_en_stop_m": yb, "invariante_lagrange_entrada": t["H1"], "invariante_lagrange_salida": t["H2"]}
     return _salida(t, len(s.radios), extra, _LAGRANGE | {"epsilon_stop": "1", "altura_principal_en_stop_m": "m"}) | {
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "cruce_eje_en_stop", f"altura en el diafragma={t['stop'][1]:.3e} m, H_in={t['H1']:.6g}"),
+        "sello": Seal(s.veredicto(t, eps, verificado), "cruce_eje_en_stop", f"altura en el diafragma={t['stop'][1]:.3e} m, H_in={t['H1']:.6g}"),
         "hipotesis": (("stop_centrado_en_el_eje", "cumplida"), ("aproximacion_paraxial", "asumida"), ("aberraciones_de_tercer_orden", "asumida")),
     }

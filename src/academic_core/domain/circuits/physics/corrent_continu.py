@@ -16,10 +16,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contraste import avanzar, contraste, iguales, integral
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -52,8 +54,30 @@ def _linea_rho(rho0, alpha, T, T0, rho_T) -> str:
                  _v(r0=(r"\rho_{0}", rho0), al=(r"\alpha", alpha), T=("T", T), T0=("T_{0}", T0)), rho_T, r"\Omega\cdot m")
 
 
+def _resistencia_desde_referencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """R(T) = R0·[1 + α(T − T0)] cuando se conoce la resistencia a la temperatura de referencia."""
+    R0, alpha, T, T0 = (num(entrada, k) for k in ("R0_Ohm", "alpha", "T", "T0"))
+    R_T = R0 * (1.0 + alpha * (T - T0))
+    if R0 <= 0 or R_T <= 0:
+        raise error("BAD_INPUT", "R0 > 0 y 1 + alpha·(T − T0) > 0 requeridos por el modelo lineal")
+    traza.add(
+        kind="metodo", rule="resistencia.desde_referencia",
+        label="Resistencia a otra temperatura", why="Variación lineal de la resistividad con la temperatura",
+        latex=LF.ec("R", r"«R0»·\left[1 + «al»·\left(«T» - «T0»\right)\right]",
+                    _v(R0=("R_{0}", R0), al=(r"\alpha", alpha), T=("T", T), T0=("T_{0}", T0)), R_T, r"\Omega"),
+    )
+    return {
+        "valores": {"resistencia_Ohm": R_T},
+        "unidades": {"resistencia_Ohm": "Ohm"},
+        "sello": Seal(NUMERIC_ONLY, "resistencia.desde_referencia", "sustitución directa"),
+        "hipotesis": (("variacion_termica_lineal_valida", "asumida"),),
+    }
+
+
 def velocitat_deriva_densitat_corrent(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Velocidad de desplazamiento y densidad de corriente en un conductor (Tipler & Mosca §25.1)."""
+    if "masa_molar_kg_mol" in entrada:
+        return modos_inversos.deriva_desde_material(entrada, traza)
     corrent = num(entrada, "I")  # A
     if "area" in entrada:
         area = float(entrada["area"])
@@ -70,8 +94,8 @@ def velocitat_deriva_densitat_corrent(entrada: dict[str, Any], traza: Trace) -> 
     q = num(entrada, "q")
     L = num(entrada, "L")
 
-    if n <= 0 or q <= 0:
-        raise error("BAD_INPUT", "La densidad n y la carga q deben ser positivas")
+    if n <= 0 or q <= 0 or L <= 0 or corrent == 0:
+        raise error("BAD_INPUT", "n, q y L positivas y una corriente I no nula")
 
     vd = abs(corrent) / (n * q * area)
     J = abs(corrent) / area
@@ -130,12 +154,16 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     2. 'cilindrica_radial': R = rho * ln(R2 / R1) / (2 * pi * h) (M. Net Cap. 2 P7)
     3. 'esferica_radial': R = rho * (1/R1 - 1/R2) / (4 * pi)
     """
+    if "R0_Ohm" in entrada:
+        return _resistencia_desde_referencia(entrada, traza)
     geom = str(req(entrada, "geometria")).lower()
     if not any(g in geom for g in ("esfer", "cilind", "radial", "fil", "hilo")):
         raise error("BAD_INPUT", f"geometria no soportada: {geom!r} (fil_longitudinal, cilindrica_radial, esferica_radial)")
-    T = num(entrada, "T")
-    T0 = num(entrada, "T0")
-    alpha = num(entrada, "alpha")
+    # sin temperatura en el enunciado, la resistividad dada ya es la de trabajo
+    con_temperatura = any(k in entrada for k in ("T", "T0", "alpha"))
+    T = num(entrada, "T") if con_temperatura else 0.0
+    T0 = num(entrada, "T0") if con_temperatura else 0.0
+    alpha = num(entrada, "alpha") if con_temperatura else 0.0
     delta_T = T - T0
 
     if "sigma" in entrada or "conductivitat" in entrada:
@@ -150,6 +178,8 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
         raise error("BAD_INPUT", "Resistividad rho0 debe ser mayor que cero")
 
     rho_T = rho0 * (1.0 + alpha * delta_T)
+    if rho_T <= 0:
+        raise error("BAD_INPUT", "con ese alpha y ese salto la resistividad sale <= 0: fuera del modelo lineal")
     conductivitat = 1.0 / rho_T if rho_T > 0 else float("inf")
     corrent = num(entrada, "I")
 
@@ -245,8 +275,8 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     elif "radi" in entrada:
         r = float(entrada["radi"])
         area = math.pi * r**2
-    elif "diametre" in entrada:
-        d = float(entrada["diametre"])
+    elif "diametre" in entrada or "diametro_m" in entrada:
+        d = num(entrada, "diametre", "diametro_m")
         area = math.pi * (d / 2.0)**2
     else:
         raise falta("area", "radi", "diametre")
@@ -537,6 +567,8 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
         r1 = num(entrada, "R1")
         r2 = num(entrada, "R2")
         rl = entrada.get("RL")
+        if r1 <= 0 or r2 <= 0:
+            raise error("BAD_INPUT", "R1 y R2 deben ser positivas")
 
         vout_buit = vin * r2 / (r1 + r2)
 
@@ -544,7 +576,7 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
             rl_val = float(rl)
             r2_par = (r2 * rl_val) / (r2 + rl_val)
             vout_carrega = vin * r2_par / (r1 + r2_par)
-            caiguda_pct = abs(vout_buit - vout_carrega) / vout_buit * 100.0
+            caiguda_pct = abs(1.0 - r2_par * (r1 + r2) / (r2 * (r1 + r2_par))) * 100.0
             r_th = (r1 * r2) / (r1 + r2)
             vout_th = vout_buit * (rl_val / (r_th + rl_val))
             sello = Seal(VERIFIED if iguales(vout_carrega, vout_th) else DISCREPANT, "divisor.tensio.carrega", f"Vout={vout_carrega:.4f}")
@@ -601,6 +633,8 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
     elif mode == "escala_infinita":
         r1 = num(entrada, "R1")
         r2 = num(entrada, "R2")
+        if r1 <= 0 or r2 <= 0:
+            raise error("BAD_INPUT", "R1 y R2 deben ser positivas")
         disc = r1**2 + 4.0 * r1 * r2
         r_eq = (r1 + math.sqrt(disc)) / 2.0
         req_camino2 = r1 + (r2 * r_eq) / (r2 + r_eq)

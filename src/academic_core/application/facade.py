@@ -57,7 +57,8 @@ class AcademicApp:
         self.ingest = IngestionService(
             self.blobs, self.records, self.fts, self.academic, self.planning,
             max_bytes=settings.ingest.max_bytes)
-        self.documents = DocumentService(self.blobs, self.records, self.db)
+        self.documents = DocumentService(self.blobs, self.records, self.db, indexer=self.fts)
+        self.ingest.derived_text = self.documents.derived_text
         self.backup = BackupService(self.db.path)
         self.io = AcademicIO(self)
         self.lock = AppLock()

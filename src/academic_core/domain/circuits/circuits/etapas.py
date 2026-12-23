@@ -607,23 +607,40 @@ def calc_acoplamiento(av0: str, rin: str, rg: str, rout: str, rl: str, criterio:
 # ---------------------------------------------------------------------------
 
 registra(Calculadora(
-    "CI-CALC-bjt-modelos", "dispositivos", "BJT: parámetros del modelo híbrido-π y del modelo T",
-    (("IC", "A"), ("beta", "1"), ("Vt", "V"), ("VA", "V")),
-    ("gm", "r_pi", "re", "ro", "alfa", "equivalencias"),
-    "g_m = I_C/V_T; r_π = β/g_m; r_e = V_T/I_E; α = β/(β+1); r_o = V_A/I_C",
-    "activa directa, baja frecuencia; sin rb, rc ni capacidades",
-    "los dos modelos resueltos como circuitos: misma R_in y misma ganancia", "AC"))
+    "CI-CALC-bjt-modelos", "dispositivos", "BJT: parámetros del modelo híbrido-π y del modelo T (con r_b, r_c, C_π, C_μ opcionales)",
+    (("IC", "A"), ("beta", "1"), ("Vt", "V"), ("VA", "V"), ("rb", "Ω"), ("rc", "Ω"), ("cpi", "F"), ("cmu", "F")),
+    ("gm", "r_pi", "re", "ro", "alfa", "rb", "rc", "cpi", "cmu", "f_beta", "f_T", "equivalencias"),
+    "g_m = I_C/V_T; r_π = β/g_m; r_e = V_T/I_E; α = β/(β+1); r_o = V_A/I_C; f_T = g_m/(2π(C_π+C_μ)); f_β = f_T/β",
+    "activa directa; r_b, r_c, C_π y C_μ opcionales para alta frecuencia",
+    "los dos modelos resueltos como circuitos (con r_b y r_c): misma R_in y misma ganancia; f_T = β·f_β", "AC"))
 
 
-def calc_bjt_modelos(ic: str, beta: str, vt: str | None = None, va: str | None = None):
-    """Parámetros del híbrido-π y del modelo T, y sus equivalencias."""
+def calc_bjt_modelos(
+    ic: str,
+    beta: str,
+    vt: str | None = None,
+    va: str | None = None,
+    rb: str | None = None,
+    rc: str | None = None,
+    cpi: str | None = None,
+    cmu: str | None = None,
+):
+    """Parámetros del híbrido-π y del modelo T (con r_b, r_c, C_π y C_μ opcionales), y sus equivalencias."""
     calc = CALC["CI-CALC-bjt-modelos"]
     Ic = _q(ic, "A", "IC")
     B = _num(beta, "beta")
     V_T = _vt(vt)
     Va = _q(va, "V", "VA") if va is not None else None
+    Rb = _q(rb, "ohm", "rb") if rb is not None else Decimal(0)
+    Rc_int = _q(rc, "ohm", "rc") if rc is not None else Decimal(0)
+    Cpi = _q(cpi, "F", "cpi") if cpi is not None else None
+    Cmu = _q(cmu, "F", "cmu") if cmu is not None else None
     if Ic <= 0 or B <= 0 or (Va is not None and Va <= 0):
         raise EntradaInvalida("IC > 0, β > 0 y V_A > 0")
+    if Rb < 0 or Rc_int < 0:
+        raise EntradaInvalida("r_b y r_c deben ser >= 0")
+    if (Cpi is not None and Cpi < 0) or (Cmu is not None and Cmu < 0):
+        raise EntradaInvalida("C_π y C_μ deben ser >= 0")
     tr = Traza()
     with con_precision():
         gm = Ic / V_T
@@ -632,34 +649,60 @@ def calc_bjt_modelos(ic: str, beta: str, vt: str | None = None, va: str | None =
         ie = Ic * (B + 1) / B
         re = V_T / ie
         ro = Va / Ic if Va is not None else None
+        rin_base = Rb + rpi
         tr.anade("pi", "g_m = I_C/V_T; r_π = β/g_m", despues=f"g_m = {gm} S, r_π = {rpi} Ω",
                  motivo="la corriente de colector sigue exponencialmente a v_BE: su derivada es g_m")
         tr.anade("T", "r_e = V_T/I_E = α/g_m", despues=f"r_e = {re} Ω, α = {alfa}",
                  motivo="el modelo T pone la resistencia en el emisor y la fuente controlada α·i_e")
         tr.anade("equivalencia", "r_π = (β+1)·r_e; g_m·r_π = β",
-                 despues=f"(β+1)·r_e = {(B + 1) * re} Ω", motivo="ambos modelos describen el "
-                 "mismo dispositivo: la resistencia de base es la de emisor reflejada por (β+1)")
-    # segundo camino: los dos circuitos resueltos con Gauss exacto (R_in y ganancia con R_C)
+                 despues=f"(β+1)·r_e = {(B + 1) * re} Ω, R_in,base = r_b + r_π = {rin_base} Ω",
+                 motivo="ambos modelos describen el mismo dispositivo: la resistencia de base es la de emisor reflejada por (β+1) más r_b")
+        f_beta = None
+        f_t = None
+        if Cpi is not None or Cmu is not None:
+            ctot = (Cpi or Decimal(0)) + (Cmu or Decimal(0))
+            if ctot <= 0:
+                raise EntradaInvalida("C_π + C_μ debe ser > 0 cuando se especifican capacidades")
+            two_pi = Decimal(2) * Decimal("3.1415926535897932384626433832795028841971693993751")
+            f_t = gm / (two_pi * ctot)
+            f_beta = Decimal(1) / (two_pi * rpi * ctot)
+            tr.anade(
+                "alta_frecuencia",
+                "f_T = g_m / (2π(C_π + C_μ)); f_β = 1 / (2π·r_π·(C_π + C_μ)) = f_T / β",
+                despues=f"f_T = {f_t:.6g} Hz, f_β = {f_beta:.6g} Hz",
+                motivo="frecuencia de transición (|h_fe| = 1) y polo dominante de corriente en cortocircuito",
+            )
+    # segundo camino: los dos circuitos resueltos con Gauss exacto (R_in y ganancia con R_C, incluyendo r_b y r_c)
     with con_precision():
-        rc = Decimal(1000)
+        rc_carga = Decimal(1000)
         f = Fraction
-        # híbrido-π: vb=1; nodo C: vo/rc + gm·1 = 0 → vo = −gm·rc ; i_b = 1/rπ → R_in = rπ
-        vo_pi = -_frac(gm) * f(rc)
-        rin_pi = _frac(rpi)
-        # T: vb=1, vπ→ emisor: i_e = 1/re (e a masa por re); colector α·i_e entra por C: vo = −α·rc/re
-        vo_t = -_frac(alfa) * f(rc) / _frac(re)
-        # R_in del T: i_b = i_e − α i_e = (1−α)/re → R_in = re/(1−α) = (β+1)·re
-        rin_t = _frac(re) / (1 - _frac(alfa))
+        # divisor de entrada por r_b: v_pi = v_b * r_pi / (r_b + r_pi)
+        att = _frac(rpi) / (_frac(Rb) + _frac(rpi))
+        # híbrido-π: vo = −gm·v_pi·R_C ; R_in = r_b + r_π
+        vo_pi = -_frac(gm) * att * f(rc_carga)
+        rin_pi = _frac(Rb) + _frac(rpi)
+        # T: i_b = v_b / (r_b + (β+1)r_e) ; i_e = (β+1)·i_b = v_b·(β+1)/(r_b + (β+1)r_e); vo = −α·i_e·R_C
+        rin_t = _frac(Rb) + _frac(re) / (1 - _frac(alfa))
+        vo_t = -_frac(alfa) * (f(1) / (rin_t * (1 - _frac(alfa)))) * f(rc_carga)
+        ok_hf = True if f_t is None else _cerca(f_t / B, f_beta, Decimal("1e-20"))
         ok = (_cerca(_dec(vo_pi), _dec(vo_t), Decimal("1e-20"))
               and _cerca(_dec(rin_pi), _dec(rin_t), Decimal("1e-20"))
-              and _cerca(gm * rpi, B, Decimal("1e-24")))
-    det = "híbrido-π y modelo T dan la misma R_in y la misma ganancia" if ok else "DIFIERE"
-    return _res(calc, "r_π = (β+1)·r_e",
+              and _cerca(gm * rpi, B, Decimal("1e-24"))
+              and ok_hf)
+    det = "híbrido-π y modelo T dan la misma R_in y la misma ganancia (y f_T = β·f_β)" if ok else "DIFIERE"
+    hip = ["r_o solo si se da V_A"]
+    if Rb == 0 and Rc_int == 0 and Cpi is None and Cmu is None:
+        hip.insert(0, "sin rb, rc ni capacidades")
+    else:
+        hip.insert(0, f"incluye parásitos indicados (r_b={Rb} Ω, r_c={Rc_int} Ω, C_π={Cpi}, C_μ={Cmu})")
+    return _res(calc, "r_π = (β+1)·r_e; f_T = g_m/(2π(C_π+C_μ))",
                 {"gm": gm, "r_pi": rpi, "re": re, "ro": ro, "alfa": alfa, "Ie": ie,
-                 "Rin_base": rpi,
+                 "rb": Rb, "rc": Rc_int, "cpi": Cpi, "cmu": Cmu,
+                 "f_beta": f_beta, "f_T": f_t,
+                 "Rin_base": rin_base,
                  "equivalencias": {"r_pi=(beta+1)re": (B + 1) * re, "gm=alfa/re": alfa / re}},
                 f"IC={ic}, beta={beta}", tr, ok, det, "S/Ω",
-                hipotesis=("sin rb, rc ni capacidades", "r_o solo si se da V_A"))
+                hipotesis=tuple(hip))
 
 
 # ---------------------------------------------------------------------------

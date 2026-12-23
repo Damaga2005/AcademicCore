@@ -155,29 +155,51 @@ def _newton_root(xv: Decimal, n: int, y: Decimal, g: Context, eps: Decimal,
     return None
 
 
+_ODD_DECIMALS = tuple(Decimal(2 * k + 1) for k in range(128))
+
+
 def _atanh_series(t: Decimal, ctx: Context) -> Decimal:
     """S(t) = t + t^3/3 + t^5/5 + ... ; caller keeps |t| well below 1."""
     eps = ctx.scaleb(Decimal(1), -(ctx.prec + 2))
     total = ctx.plus(Decimal(0))
     t2 = ctx.multiply(t, t)
     power = t
-    k = 0
-    for _ in range(_MAX_SERIES_TERMS):
-        term = ctx.divide(power, Decimal(2 * k + 1))
-        total = ctx.add(total, term)
-        power = ctx.multiply(power, t2)
-        k += 1
+    odds = _ODD_DECIMALS
+    n_odds = len(odds)
+    mul = ctx.multiply
+    add = ctx.add
+    div = ctx.divide
+    for k in range(_MAX_SERIES_TERMS):
+        term = div(power, odds[k] if k < n_odds else Decimal(2 * k + 1))
+        total = add(total, term)
         if term.copy_abs() < eps:
             return total
+        power = mul(power, t2)
     raise ArithmeticError(
         "atanh series failed to converge; refusing silent truncation"
     )
 
 
+_D1 = Decimal(1)
+_D2 = Decimal(2)
+_D_LO = Decimal("0.8")
+_D_HI = Decimal("1.25")
+
+
 def _ln_of(m: Decimal, ctx: Context) -> Decimal:
-    """ln(m) for m > 0 via t = (m-1)/(m+1), ln = 2*S(t)."""
-    t = ctx.divide(ctx.subtract(m, Decimal(1)), ctx.add(m, Decimal(1)))
-    return ctx.multiply(Decimal(2), _atanh_series(t, ctx))
+    """ln(m) for m > 0 via argument reduction m -> m^(1/2^r) and t = (u-1)/(u+1)."""
+    u = m
+    mult = 2
+    # Reduce u towards 1 via up to 4 exact square roots so |t| <= 0.08 -> ~25 series terms
+    if u > _D_HI or u < _D_LO:
+        sqrt = ctx.sqrt
+        for _ in range(4):
+            u = sqrt(u)
+            mult <<= 1
+            if _D_LO <= u <= _D_HI:
+                break
+    t = ctx.divide(ctx.subtract(u, _D1), ctx.add(u, _D1))
+    return ctx.multiply(Decimal(mult), _atanh_series(t, ctx))
 
 
 _LN10_CACHE: dict[int, Decimal] = {}

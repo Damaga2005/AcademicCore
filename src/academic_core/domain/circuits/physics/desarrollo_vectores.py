@@ -89,14 +89,15 @@ def _equilibrio(d):
     """Tres fuerzas de dirección conocida: regla de Cramer."""
     n = len(d["fuerzas_conocidas_N"])
     s = {f"{'abc'[j]}{e}": f"d_{{{j + 1}{e}}}|direcciones.{j}.{k}|" for j in range(3) for k, e in enumerate(_EJES)} | {f"P{e}": f"P_{{{e}}}||N" for e in _EJES} | {f"k{i}{e}": f"P_{{{i + 1}{e}}}|fuerzas_conocidas_N.{i}.{k}|N" for i in range(n) for k, e in enumerate(_EJES)}
-    s |= {"D": "D||", **{f"F{j}": f"F_{{{j + 1}}}|magnitud_{j + 1}_N|N" for j in range(3)}}
+    s |= {"D": "D||", **{f"n{j}": f"n_{{{j + 1}}}||" for j in range(3)}, **{f"F{j}": f"F_{{{j + 1}}}|magnitud_{j + 1}_N|N" for j in range(3)}}
 
     def det(a: str, b: str, c: str) -> str:
         return rf"«{a}x»·\left(«{b}y»·«{c}z» - «{b}z»·«{c}y»\right) - «{a}y»·\left(«{b}x»·«{c}z» - «{b}z»·«{c}x»\right) + «{a}z»·\left(«{b}x»·«{c}y» - «{b}y»·«{c}x»\right)"
     return s, [
         ("Las fuerzas conocidas, sumadas", "Px", " + ".join(f"«k{i}x»" for i in range(n))), ("", "Py", " + ".join(f"«k{i}y»" for i in range(n))), ("", "Pz", " + ".join(f"«k{i}z»" for i in range(n))),
-        ("En equilibrio la suma es cero en los tres ejes", "", r"F_{1}\hat d_{1} + F_{2}\hat d_{2} + F_{3}\hat d_{3} + \vec P\;=\;\vec 0"), ("Determinante de las direcciones", "D", det("a", "b", "c")),
-        ("Cada fuerza: su columna, cambiada por −P", "F0", rf"-\frac{{{det('P', 'b', 'c')}}}{{«D»}}"), ("", "F1", rf"-\frac{{{det('a', 'P', 'c')}}}{{«D»}}"), ("", "F2", rf"-\frac{{{det('a', 'b', 'P')}}}{{«D»}}"),
+        ("En equilibrio la suma es cero en los tres ejes", "", r"F_{1}\frac{\vec d_{1}}{n_{1}} + F_{2}\frac{\vec d_{2}}{n_{2}} + F_{3}\frac{\vec d_{3}}{n_{3}} + \vec P\;=\;\vec 0"),
+        *(("Largo de cada dirección (no tiene por qué ser unitaria)" if not j else "", f"n{j}", rf"\sqrt{{«{x}x»^{{2}} + «{x}y»^{{2}} + «{x}z»^{{2}}}}") for j, x in enumerate("abc")), ("Determinante de las direcciones", "D", det("a", "b", "c")),
+        ("Cada fuerza: su columna, cambiada por −P", "F0", rf"-«n0»·\frac{{{det('P', 'b', 'c')}}}{{«D»}}"), ("", "F1", rf"-«n1»·\frac{{{det('a', 'P', 'c')}}}{{«D»}}"), ("", "F2", rf"-«n2»·\frac{{{det('a', 'b', 'P')}}}{{«D»}}"),
     ]
 
 

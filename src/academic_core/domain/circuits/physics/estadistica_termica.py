@@ -235,8 +235,8 @@ def entropia_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             raise falta("N", "n")
         V1 = num(entrada, "V1")
         V2 = num(entrada, "V2")
-        if V2 <= 0 or V1 <= 0 or N <= 0:
-            raise error("BAD_INPUT", "V1, V2 y N deben ser estrictamente positivos")
+        if V2 <= 0 or V1 <= 0 or N <= 0 or V1 == V2:
+            raise error("BAD_INPUT", "V1, V2 y N deben ser estrictamente positivos y V2 distinto de V1")
 
         # Camino 1: estadístico microscópico S = k_B * ln(Omega_2 / Omega_1) = N * k_B * ln(V2 / V1)
         delta_S_micro = N * K_B * math.log(V2 / V1)
@@ -254,7 +254,7 @@ def entropia_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             why="La multiplicidad espacial es Omega propto V^N, dando S = k_B * ln(Omega) (Ecs. C.5.26 y C.5.30).",
         )
 
-        disc = abs(delta_S_micro - delta_S_macro) / delta_S_micro
+        disc = abs(delta_S_micro - delta_S_macro) / abs(delta_S_micro)
         sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "equivalencia_micro_macro_boltzmann", f"error_relativo={disc:.2e}")
 
         return {
@@ -278,8 +278,8 @@ def entropia_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     elif modo == "microestados":
         omega = num(entrada, "Omega")
-        if omega <= 0:
-            raise error("BAD_OMEGA", "El número de microestados Omega debe ser > 0")
+        if omega < 1:
+            raise error("BAD_OMEGA", "El número de microestados Omega debe ser >= 1")
         S = K_B * math.log(omega)
 
         traza.add(
@@ -384,6 +384,8 @@ def distribucion_maxwell_boltzmann_velocidades(entrada: dict[str, Any], traza: T
     f_v = None
     if v_eval is not None:
         v_val = num(entrada, "v")
+        if v_val < 0:
+            raise error("BAD_INPUT", "una rapidez no puede ser negativa")
         cte = 4.0 * math.pi * ((M_mol / (2.0 * math.pi * R_GAS * T)) ** 1.5)
         f_v = cte * (v_val ** 2) * math.exp(-M_mol * (v_val ** 2) / (2.0 * R_GAS * T))
 
@@ -530,18 +532,17 @@ def distribucion_maxwell_boltzmann_energias(entrada: dict[str, Any], traza: Trac
     prob_exacta = math.erfc(sqrt_x) + termino_asintotico
 
     # Camino 2: cuadratura numérica de Gauss-Legendre / Simpson sobre la integral normalizada
-    # P = int_x^(x + 30) (2 / sqrt(pi)) * t^(1/2) * exp(-t) dt
+    # Con t = x + u² el integrando es suave también en x = 0 (sin la singularidad de sqrt(t))
     steps = 400
-    lim_sup = x + 35.0
-    h = (lim_sup - x) / steps
+    u_sup = 6.0  # cola despreciada: del orden de e^(-36) respecto de P
+    h = u_sup / steps
 
-    def f_adim(t: float) -> float:
-        return (2.0 / math.sqrt(math.pi)) * math.sqrt(t) * math.exp(-t)
+    def f_u(u: float) -> float:
+        return (4.0 / math.sqrt(math.pi)) * u * math.sqrt(x + u * u) * math.exp(-x - u * u)
 
-    s_int = f_adim(x) + f_adim(lim_sup)
+    s_int = f_u(0.0) + f_u(u_sup)
     for i in range(1, steps):
-        t_i = x + i * h
-        s_int += 4.0 * f_adim(t_i) if i % 2 == 1 else 2.0 * f_adim(t_i)
+        s_int += (4.0 if i % 2 == 1 else 2.0) * f_u(i * h)
     prob_numerica = (h / 3.0) * s_int
 
     traza.add(

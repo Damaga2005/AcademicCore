@@ -167,7 +167,7 @@ def test_lo_imposible_se_dice():
     ):
         with pytest.raises(ValidationError) as fallo:
             corre(op, **entrada)
-        assert str(fallo.value).startswith(("BAD_INPUT", "PHYSICAL_LIMIT")), (op, fallo.value)
+        assert str(fallo.value).startswith(("BAD_INPUT", "BAD_ANGLE", "PHYSICAL_LIMIT")), (op, fallo.value)
 
 
 def test_un_resultado_que_no_cuadra_sale_en_rojo():

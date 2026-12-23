@@ -14,13 +14,23 @@ from academic_core.infrastructure.database import Database
 
 
 def _match_expr(query: str) -> str:
-    """Turn free user text into a safe FTS5 MATCH expression: alphanumeric
-    tokens AND-ed, each double-quoted (hyphens/quotes in input can never
-    become operators or column references)."""
-    tokens = re.findall(r"[\w]+", query, re.UNICODE)
-    if not tokens:
-        return '"__no_match_possible__"'
-    return " AND ".join('"' + t.replace('"', '""') + '"' for t in tokens)
+    """Turn free user text into a safe FTS5 MATCH expression, AND-ed.
+
+    Every word is double-quoted (hyphens/quotes in input can never become
+    operators or column references). Words of 4+ characters also match their
+    prefix (plurals, partial typing); text typed between quotes is an exact
+    phrase.
+    """
+    terms = []
+    for index, chunk in enumerate(query.split('"')):
+        words = re.findall(r"[\w]+", chunk, re.UNICODE)
+        if not words:
+            continue
+        if index % 2 and query.count('"') % 2 == 0:
+            terms.append('"' + " ".join(words) + '"')
+        else:
+            terms.extend(f'"{w}"*' if len(w) >= 4 else f'"{w}"' for w in words)
+    return " AND ".join(terms) if terms else '"__no_match_possible__"'
 
 
 class SqliteResourceRecords:
@@ -112,6 +122,16 @@ class SqliteResourceRecords:
         cx.close()
         return row["stable_id"] if row else None
 
+    def listing(self) -> list[dict]:
+        """One row per resource (current version), in one query."""
+        cx = self.db.connect()
+        rows = cx.execute(
+            "SELECT r.stable_id, r.kind, r.title, r.current_version, v.source, v.original_filename"
+            " FROM resources r JOIN resource_versions v ON v.stable_id=r.stable_id"
+            " AND v.version=r.current_version ORDER BY r.stable_id").fetchall()
+        cx.close()
+        return [dict(r) for r in rows]
+
     def all_ids(self) -> list[str]:
         cx = self.db.connect()
         rows = cx.execute("SELECT stable_id FROM resources ORDER BY stable_id").fetchall()
@@ -129,13 +149,22 @@ class FtsResourceIndexer:
     def __init__(self, db: Database):
         self.db = db
 
-    def index(self, stable_id: str, kind: str, title: str, text: str) -> None:
+    _INSERT = "INSERT INTO resources_fts(stable_id, kind, title, body) VALUES (?,?,?,?)"
+
+    def index(self, stable_id: str, kind: str, title: str, text: str, *, new: bool = False) -> None:
+        """``new`` skips the delete, which scans the whole index (stable_id is unindexed)."""
         cx = self.db.connect()
-        cx.execute("DELETE FROM resources_fts WHERE stable_id=?", (stable_id,))
-        cx.execute("INSERT INTO resources_fts(stable_id, kind, title, body) VALUES (?,?,?,?)",
-                   (stable_id, kind, title, text))
+        if not new:
+            cx.execute("DELETE FROM resources_fts WHERE stable_id=?", (stable_id,))
+        cx.execute(self._INSERT, (stable_id, kind, title, text))
         cx.commit()
         cx.close()
+
+    def body(self, stable_id: str) -> str:
+        cx = self.db.connect()
+        row = cx.execute("SELECT body FROM resources_fts WHERE stable_id=?", (stable_id,)).fetchone()
+        cx.close()
+        return row["body"] if row else ""
 
     def remove(self, stable_id: str) -> None:
         cx = self.db.connect()
@@ -151,6 +180,15 @@ class FtsResourceIndexer:
 
     def search(self, query: str, kind: str = "", subject: str = "",
                limit: int = 20) -> list[dict]:
+        expression = _match_expr(query)
+        found = self._run(expression, kind, subject, limit)
+        if not found and " AND " in expression:
+            # nothing has every word: show what has some, and say so
+            found = [{**hit, "partial": True}
+                     for hit in self._run(expression.replace(" AND ", " OR "), kind, subject, limit)]
+        return found
+
+    def _run(self, expression: str, kind: str, subject: str, limit: int) -> list[dict]:
         cx = self.db.connect()
         # FTS5 match query passed as parameter (no string interpolation).
         # F4.1: kind/subject filters run inside SQL and snippet() is computed
@@ -163,18 +201,26 @@ class FtsResourceIndexer:
             " AND (? = '' OR f.kind = ?)"
             " AND (? = '' OR EXISTS (SELECT 1 FROM resource_refs r"
             "      WHERE r.resource_id = f.stable_id AND r.subject_id = ?))"
+            # title hits first: weights for (stable_id, kind, title, body)
+            " ORDER BY bm25(resources_fts, 0.0, 0.0, 10.0, 1.0), f.stable_id"
             " LIMIT ?",
-            (_match_expr(query), kind, kind, subject, subject, limit)).fetchall()
+            (expression, kind, kind, subject, subject, limit)).fetchall()
         out = [{"stable_id": r["stable_id"], "kind": r["kind"],
                 "title": r["title"], "snippet": r["snippet"]} for r in rows]
         cx.close()
         return out
 
     def rebuild(self, records: SqliteResourceRecords, bodies: dict[str, tuple[str, str, str]]) -> int:
-        """bodies: stable_id -> (kind, title, text). Returns entries indexed."""
-        self.clear()
-        n = 0
-        for sid, (kind, title, text) in bodies.items():
-            self.index(sid, kind, title, text)
-            n += 1
-        return n
+        """bodies: stable_id -> (kind, title, text). Returns entries indexed.
+
+        One transaction: the old index stays in place if anything fails.
+        """
+        cx = self.db.connect()
+        try:
+            cx.execute("BEGIN IMMEDIATE")
+            cx.execute("DELETE FROM resources_fts")
+            cx.executemany(self._INSERT, [(sid, *row) for sid, row in bodies.items()])
+            cx.execute("COMMIT")
+        finally:
+            cx.close()  # an open transaction is rolled back
+        return len(bodies)

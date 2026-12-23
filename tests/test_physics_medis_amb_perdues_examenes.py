@@ -70,13 +70,12 @@ def test_problema_2_muro_piedra_balance_potencias():
 
 def test_problema_3_semiespacio_dielectrico_disipacion():
     """Problema 3: Semiespacio con eps_r=2.25, tan(delta)=0.3, Ei = 10*x*exp(-j6z)."""
-    # k0 = 6 rad/m -> f = k0*c/(2*pi) = 6 * 3e8 / (2*pi) ~ 286.478 MHz
-    f_calc = (6.0 * 3.0e8) / (2.0 * math.pi)
+    # El enunciado da la fase e^{-j6z}: k0 = 6 rad/m
     res = calcular({
         "operacion": "calculadora_medis_amb_perdues_general",
         "entrada": {
             "modo": "general_semiespacio",
-            "frecuencia_hz": f_calc,
+            "k0_rad_m": 6.0,
             "epsilon_r": 2.25,
             "tan_delta": 0.3,
             "E0_incidente_V_m": 10.0,
@@ -204,6 +203,8 @@ def test_problema_7_radar_pulsat_antartida():
             "E0_incidente_V_m": 10.0,
             "distancia_evaluacion_m": 0.01,
             "distancia_sensor_m": 0.05,
+            "pulso_reflejado": {"intensidad_pico_W_m2": 17.0, "area_captacion_m2": 0.006,
+                                "T_fwhm_s": 2.0e-9, "fwhm_en_camp": True},
         },
     })
     assert res_nieve.ok
@@ -213,9 +214,7 @@ def test_problema_7_radar_pulsat_antartida():
     # Coeficiente de reflexión en nieve |rho_an| ~ 0.376
     assert math.isclose(vn["coeficiente_reflexion_rho"]["modulo"], 0.376, rel_tol=2e-2)
     # Energía del pulso reflejado U_PR ~ 21.7 pJ
-    mod_rho = vn["coeficiente_reflexion_rho"]["modulo"]
-    U_PR_J = (mod_rho**2) * 17.0 * 0.006 * (2.0e-9 * math.sqrt(math.pi)) / (2.0 * math.sqrt(2.0 * math.log(2.0)))
-    assert math.isclose(U_PR_J * 1e12, 21.7, rel_tol=2e-2)
+    assert math.isclose(vn["energia_pulso_reflejado_J"], 21.7e-12, rel_tol=2e-2)
 
     # b) Roca: sigma_r = 100 S/m -> buen conductor, n_R = 94.82*(1-j), alpha_R = 198.6 Np/m
     res_roca = calcular({

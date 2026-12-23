@@ -17,9 +17,12 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
+from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.mimo_communications import complex_matrix_inverse
 from academic_core.domain.signals.stochastic_processes import estimate_cross_correlation
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 Position = Tuple[float, float]
 
@@ -33,9 +36,11 @@ def _check_positions(positions: Sequence[Sequence[float]]) -> List[Position]:
 
 def direction_vector(angle_rad: float) -> Tuple[float, float]:
     """Vector unitario hacia la fuente para un angulo (rad, desde el eje x)."""
+    require_finite("direction_vector", locals())
     return (math.cos(angle_rad), math.sin(angle_rad))
 
 
+@fail_closed
 def steering_vector(positions: Sequence[Sequence[float]], angle_rad: float, wavelength: float) -> List[complex]:
     """Vector director de banda estrecha h_m = exp(j k p_m . u), k=2pi/lambda.
 
@@ -43,6 +48,7 @@ def steering_vector(positions: Sequence[Sequence[float]], angle_rad: float, wave
     sensor en p_m con adelanto (p_m.u)/c respecto al origen, es decir
     fase +k (p_m.u) en banda estrecha.
     """
+    require_finite("steering_vector", locals())
     if wavelength <= 0:
         raise SignalsError(SignalsStatus.INVALID, "wavelength debe ser > 0")
     pos = _check_positions(positions)
@@ -61,12 +67,35 @@ def _interp_real(values: Sequence[float], pos: float) -> float:
     return float(values[lo]) * (1.0 - frac) + float(values[lo + 1]) * frac
 
 
+def _delayed_average(signals, shifts: List[float], n: int) -> List[float]:
+    """Mean of the series read at ``index - shift``: ``_interp_real`` on arrays, same operations in the
+    same order (sensor by sensor)."""
+    import numpy as np
+
+    index = np.arange(n, dtype=float)
+    total = np.zeros(n)
+    with np.errstate(all="ignore"):
+        for series, shift in zip(signals, shifts):
+            values = np.fromiter(map(float, series), dtype=float, count=n)
+            at = index - shift
+            sample = np.where(at <= 0.0, values[0], values[-1])
+            inner = (at > 0.0) & (at < n - 1)
+            position = at[inner]
+            lo = np.floor(position).astype(np.intp)
+            frac = position - lo
+            sample[inner] = values[lo] * (1.0 - frac) + values[lo + 1] * frac
+            total += sample
+        return (total / len(shifts)).tolist()
+
+
+@fail_closed
 def apply_array_delays(signal: Sequence[float], positions: Sequence[Sequence[float]], angle_rad: float, wave_speed: float, dt: float) -> List[List[float]]:
     """Genera las senales de cada sensor para una onda plana incidente.
 
     x_m[n] = s(n*dt + (p_m.u)/c): el sensor mas cercano a la fuente
     (p.u > 0) recibe la senal adelantada.
     """
+    require_finite("apply_array_delays", locals())
     if wave_speed <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "wave_speed y dt deben ser > 0")
     pos = _check_positions(positions)
@@ -79,8 +108,10 @@ def apply_array_delays(signal: Sequence[float], positions: Sequence[Sequence[flo
     return out
 
 
+@fail_closed
 def delay_and_sum_beamform(signals: Sequence[Sequence[float]], positions: Sequence[Sequence[float]], angle_rad: float, wave_speed: float, dt: float) -> List[float]:
     """Beamforming DAS en tiempo: realinea con -(p.u)/c y promedia."""
+    require_finite("delay_and_sum_beamform", locals())
     if wave_speed <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "wave_speed y dt deben ser > 0")
     pos = _check_positions(positions)
@@ -90,18 +121,22 @@ def delay_and_sum_beamform(signals: Sequence[Sequence[float]], positions: Sequen
     n = len(signals[0])
     if any(len(s) != n for s in signals):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Todas las series deben tener igual longitud")
+    shifts = [(p[0] * u[0] + p[1] * u[1]) / (wave_speed * dt) for p in pos]
+    if backend.has_numpy and all(map(math.isfinite, shifts)):
+        return _delayed_average(signals, shifts, n)
     out: List[float] = []
     for idx in range(n):
         acc = 0.0
-        for m, p in enumerate(pos):
-            shift_samples = (p[0] * u[0] + p[1] * u[1]) / (wave_speed * dt)
-            acc += _interp_real(signals[m], idx - shift_samples)
+        for series, shift_samples in zip(signals, shifts):
+            acc += _interp_real(series, idx - shift_samples)
         out.append(acc / len(pos))
     return out
 
 
+@fail_closed
 def array_response(weights: Sequence[complex], positions: Sequence[Sequence[float]], angle_rad: float, wavelength: float) -> float:
     """Respuesta normalizada |w^H a(theta)| (base de datos del haz)."""
+    require_finite("array_response", locals())
     a = steering_vector(positions, angle_rad, wavelength)
     if len(weights) != len(a):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "weights y posiciones incompatibles")
@@ -120,8 +155,10 @@ class MvdrResult:
     output_power: float
 
 
+@fail_closed
 def mvdr_beamformer(signals: Sequence[Sequence[float]], positions: Sequence[Sequence[float]], angle_rad: float, wavelength: float, regularization: float = 1e-6) -> MvdrResult:
     """MVDR: w = R^-1 a / (a^H R^-1 a) con R la covarianza muestral."""
+    require_finite("mvdr_beamformer", locals())
     pos = _check_positions(positions)
     n_sens = len(pos)
     if len(signals) != n_sens or not signals or not signals[0]:
@@ -148,12 +185,14 @@ def mvdr_beamformer(signals: Sequence[Sequence[float]], positions: Sequence[Sequ
     return MvdrResult(weights=w, array_gain_db=gain_db, output_power=out_pow)
 
 
+@fail_closed
 def estimate_direction_of_arrival(signals: Sequence[Sequence[float]], positions: Sequence[Sequence[float]], wave_speed: float, dt: float, angles_rad: Optional[Sequence[float]] = None) -> Tuple[float, List[float], List[float]]:
     """DoA por barrido DAS: angulo que maximiza la potencia del haz.
 
     Devuelve (angulo_agudo, angulos_barridos, potencias). Por defecto
     barre [-pi, pi) en 181 puntos.
     """
+    require_finite("estimate_direction_of_arrival", locals())
     if angles_rad is None:
         angles = [-math.pi + 2.0 * math.pi * i / 180 for i in range(181)]
     else:
@@ -168,12 +207,15 @@ def estimate_direction_of_arrival(signals: Sequence[Sequence[float]], positions:
 
 def estimate_delay_between_sensors(x1: Sequence[float], x2: Sequence[float], max_lag: int) -> float:
     """Retardo fraccionario de x2 respecto a x1 (muestras) por correlacion + parabola."""
+    require_finite("estimate_delay_between_sensors", locals())
     est = estimate_cross_correlation(x1, x2, max_lag, remove_mean=True)
     # est.lags[k] con r[k] = sum x1[n] x2[n+k]: pico en k = retardo de x2.
-    k_peak = max(range(len(est.unbiased)), key=lambda i: est.unbiased[i])
-    if k_peak == 0 or k_peak == len(est.unbiased) - 1:
+    # Se usa la estimacion sesgada (suma / N): la insesgada divide por N-|k|, lo que
+    # inclina el pico y desplazaba el retardo (corregido el 2026-12-22).
+    k_peak = max(range(len(est.biased)), key=lambda i: est.biased[i])
+    if k_peak == 0 or k_peak == len(est.biased) - 1:
         return float(est.lags[k_peak])
-    y0, y1, y2 = est.unbiased[k_peak - 1], est.unbiased[k_peak], est.unbiased[k_peak + 1]
+    y0, y1, y2 = est.biased[k_peak - 1], est.biased[k_peak], est.biased[k_peak + 1]
     denom = (y0 - 2.0 * y1 + y2)
     if denom == 0:
         return float(est.lags[k_peak])
@@ -181,6 +223,7 @@ def estimate_delay_between_sensors(x1: Sequence[float], x2: Sequence[float], max
     return float(est.lags[k_peak] + delta)
 
 
+@fail_closed
 def localize_source_tdoa(
     positions: Sequence[Sequence[float]],
     tdoa_seconds_relative_to_first: Sequence[float],
@@ -193,6 +236,7 @@ def localize_source_tdoa(
     ``tdoa_seconds[i] = t_i - t_0``. Minimiza sum_i (|p-p_i|-|p-p_0| - c*tdoa_i)^2.
     Devuelve (x, y, residuo_rms_m).
     """
+    require_finite("localize_source_tdoa", locals())
     pos = _check_positions(positions)
     if len(tdoa_seconds_relative_to_first) != len(pos) - 1:
         raise SignalsError(SignalsStatus.INVALID, "tdoa debe tener len(positions)-1 valores")
@@ -220,6 +264,7 @@ def localize_source_tdoa(
 
 def range_from_roundtrip_delay(delay_samples: float, sample_rate_hz: float, wave_speed: float) -> float:
     """Distancia desde el retardo ida+vuelta: r = c * delay / (2 fs)."""
+    require_finite("range_from_roundtrip_delay", locals())
     if sample_rate_hz <= 0 or wave_speed <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sample_rate y wave_speed > 0 requeridos")
     return wave_speed * float(delay_samples) / (2.0 * sample_rate_hz)
@@ -232,6 +277,7 @@ class KalmanTrackResult:
     position_variance: List[float]
 
 
+@fail_closed
 def kalman_track(
     measurements: Sequence[float],
     dt: float,
@@ -245,6 +291,7 @@ def kalman_track(
     medida de posicion con varianza dada. Estado inicial por defecto de la
     primera medida con velocidad cero y covarianza grande.
     """
+    require_finite("kalman_track", locals())
     if dt <= 0 or measurement_variance <= 0 or process_accel_variance < 0:
         raise SignalsError(SignalsStatus.INVALID, "Parametros Kalman invalidos")
     meas = [float(v) for v in measurements]

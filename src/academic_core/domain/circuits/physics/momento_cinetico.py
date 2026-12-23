@@ -131,6 +131,8 @@ def momento_fuerza_y_fuerzas_centrales(entrada: dict[str, Any], traza: Trace) ->
     Velocidad areolar: v_A = dA/dt = L / (2*m) = (r * v * sin(alpha)) / 2
     """
     m = num(entrada, "m")
+    if m <= 0:
+        raise error("BAD_MASS", "La masa debe ser estrictamente positiva")
     r_raw = [float(x) for x in req(entrada, "r")]
     v_raw = [float(x) for x in req(entrada, "v")]
     F_raw = [float(x) for x in req(entrada, "F")]
@@ -153,8 +155,8 @@ def momento_fuerza_y_fuerzas_centrales(entrada: dict[str, Any], traza: Trace) ->
     L_vec = _cross(r_vec, p_vec)
     L_mod = _norm(L_vec)
 
-    es_central = M_mod < 1e-9
-    velocidad_areolar = L_mod / (2.0 * m) if m > 0 else 0.0
+    es_central = M_mod <= 1e-9 * _norm(r_vec) * _norm(F_vec)
+    velocidad_areolar = L_mod / (2.0 * m)
 
     traza.add(
         kind="metodo",

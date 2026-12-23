@@ -111,12 +111,12 @@ Vistas durante la rama; `main` tiene después un arreglo de pruebas (`cebfd4b`) 
 
 Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas** después de los dibujos de bloques. Pregunta antes de empezar cualquiera.
 
-1. **Fusionar con `main`** (§ 6). Cuanto más se espere, peor.
+1. **Llevar la rama a `main`** (§ 6). `main` ya está dentro de la rama; falta el paso contrario.
 2. **Abrir la app nueva**: un arranque con el marco QML y, cuando convenza, quitar la ventana antigua. Falta `learn/documents`.
-3. **Fallo conocido del motor, AE-1**: `satcom/link.py`, `g_over_t_dbk` no resta las pérdidas del receptor, así que C/N₀ no baja al subirlas. La pantalla «Balance de enlace» no usa esa función.
+3. *(AE-1, las pérdidas del receptor en G/T y C/N₀, quedó arreglado al traer `main`.)*
 4. **Informes, NX-3**: si una fuente tiene parte alterna, la netlist del informe enseña líneas internas `*@ …`. NX-4 (si compila el LaTeX con `∠`) y NX-6 (informes fuera de Circuitos), sin hacer.
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
-6. **Aeroespacial**: las pantallas llaman al motor sin pasar por un servicio de `application/` (AE-11), y hay tres balances de enlace distintos en el motor (AE-12).
+6. **Aeroespacial**: las pantallas llaman al motor sin pasar por un servicio de `application/` (AE-11).
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
 8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; abrir VCD y leer UART, SPI e I²C; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
 9. **Señales**: `windows.analyze_window` usa una fórmula aproximada para Kaiser; los resultados de Laplace y Z no se normalizan.
@@ -127,27 +127,14 @@ La lista completa, con su estado, es la de `PENDIENTES_MOTOR_REDISENO_UI.md`.
 
 ## 6. La fusión con `main`
 
-Punto común: `2e09cfcef` (2026-12-21). Medido el 2026-12-23 contra `731d46a`:
+`main` (`731d46a`) está fusionado **dentro** de `ui/qml-base` desde el 2026-12-23. Chocaban 68 ficheros, 43 de ellos en Física. Se resolvió fichero a fichero, no quedándose con un lado entero:
 
-| Dónde | Ficheros en conflicto |
-|---|---|
-| `domain/circuits/physics/` | 43 |
-| `domain/signals/` | 5 |
-| `tests/` | 5 |
-| `ui/` | 4 |
-| `docs/labs/` | 4 |
-| `domain/circuits/circuits/` | 3 |
-| `domain/circuits/rf/` | 1 |
-| `CHANGELOG.md`, `PENDIENTES_MOTOR_REDISENO_UI.md` y `packaging/windows/academicore.spec` | 1 cada uno |
+- **Física**: comparaciones más estrictas y segundas cuentas de la rama, junto con el sistema de comprobaciones de `main` (`comprobaciones.py`, `segundo_camino.py`). Un método deja de ser «solo numérico» únicamente si su comprobación recorre otro camino.
+- **Modos sin segundo camino**: `segundos_otros_modos.py` añade 22 comprobaciones. Todavía salen «solo numérico» los modos que solo tienen la misma fórmula reescrita; es lo correcto hasta que alguien les escriba una.
+- **Señales, circuitos y RF**: de cada función, la versión más general o más exacta, con las pruebas de los dos lados.
+- **Documentos generados** (`CIRCUITS_MATRIX`, inventarios): vueltos a generar.
 
-Para volver a sacarla sin tocar nada:
-
-```bash
-git fetch origin main
-git merge-tree --write-tree --name-only HEAD origin/main
-```
-
-En Física y Señales los dos lados han corregido el motor: no vale quedarse con uno entero. Hay que mirar cada fichero y pasar las pruebas de los dos lados. Las migraciones 037 a 042 no chocan hoy (`main` acaba en la 036); vuelve a mirarlo antes de fusionar.
+Al traer más cambios de `main`, repite el método: mira qué corrige cada lado en cada fichero, pasa las pruebas de los dos y compara los números si no coinciden. Las migraciones 037 a 042 son de esta rama; `main` acababa en la 036. Vuelve a mirarlo cada vez.
 
 ## 7. Cada puente, con sus módulos y sus pruebas
 

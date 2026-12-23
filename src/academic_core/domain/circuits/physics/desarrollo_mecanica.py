@@ -171,10 +171,11 @@ LEYES: list[Ley] = [
     Ley("viga_biapoyada_cargas", {}, (), segun=_viga),
     Ley("equilibrio_general_2d", {
         "a": "u_{1x}|direcciones.0.0|", "b": "u_{1y}|direcciones.0.1|", "c": "u_{2x}|direcciones.1.0|", "d": "u_{2y}|direcciones.1.1|",
-        "X": "F_{x}|suma_conocidas_x_N|N", "Y": "F_{y}|suma_conocidas_y_N|N", "D": "D||", "A": "F_{1}|magnitud_1_N|N", "B": "F_{2}|magnitud_2_N|N",
+        "X": "F_{x}|suma_conocidas_x_N|N", "Y": "F_{y}|suma_conocidas_y_N|N", "D": "D||", "p": "n_{1}||", "q": "n_{2}||", "A": "F_{1}|magnitud_1_N|N", "B": "F_{2}|magnitud_2_N|N",
     }, [
-        ("La suma de fuerzas es cero", "", r"F_{1}\,u_{1x} + F_{2}\,u_{2x} + F_{x}\;=\;0"), ("", "", r"F_{1}\,u_{1y} + F_{2}\,u_{2y} + F_{y}\;=\;0"),
-        ("", "D", "«a»·«d» - «c»·«b»"), ("Despejar las dos fuerzas", "A", r"\frac{«c»·«Y» - «d»·«X»}{«D»}"), ("", "B", r"\frac{«b»·«X» - «a»·«Y»}{«D»}"),
+        ("La suma de fuerzas es cero", "", r"F_{1}\,\frac{u_{1x}}{n_{1}} + F_{2}\,\frac{u_{2x}}{n_{2}} + F_{x}\;=\;0"), ("", "", r"F_{1}\,\frac{u_{1y}}{n_{1}} + F_{2}\,\frac{u_{2y}}{n_{2}} + F_{y}\;=\;0"),
+        ("Largo de cada dirección (u no tiene por qué ser unitario)", "p", r"\sqrt{«a»^{2} + «b»^{2}}"), ("", "q", r"\sqrt{«c»^{2} + «d»^{2}}"),
+        ("", "D", "«a»·«d» - «c»·«b»"), ("Despejar las dos fuerzas", "A", r"«p»·\frac{«c»·«Y» - «d»·«X»}{«D»}"), ("", "B", r"«q»·\frac{«b»·«X» - «a»·«Y»}{«D»}"),
     ]),
     Ley("dinamica_inversa_analitica", {"m": "m|masa_kg|kg", "v": "v|velocidad_m_s|m/s", "a": "a|aceleracion_m_s2|m/s^{2}", "F": "F|fuerza_N|N", "E": "E_{c}|energia_cinetica_J|J"}, [
         ("Derivar la posición", "", r"v\;=\;\frac{\mathrm{d}x}{\mathrm{d}t},\quad a\;=\;\frac{\mathrm{d}^{2}x}{\mathrm{d}t^{2}}"), ("Segunda ley de Newton", "F", "«m»·«a»"), ("Energía cinética", "E", r"\frac{1}{2}·«m»·«v»^{2}"),

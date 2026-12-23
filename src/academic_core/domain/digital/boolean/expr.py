@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
+from functools import lru_cache
 
 from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import con_detalle, registrar
@@ -252,17 +253,24 @@ def xor_(*xs: BoolExpr) -> BoolExpr:
 # -- consultas ------------------------------------------------------------------
 
 def walk(e: BoolExpr) -> Iterable[BoolExpr]:
-    """Recorrido en preorden (iterativo)."""
+    """Recorrido en preorden (iterativo, sin crear tuplas en hojas)."""
     stack = [e]
     while stack:
         n = stack.pop()
         yield n
+        t = type(n)
+        if t is Var or t is Const:
+            continue
+        if t is Not:
+            stack.append(n.arg)
+            continue
         stack.extend(reversed(n.children))
 
 
+@lru_cache(maxsize=4096)
 def variables(e: BoolExpr) -> tuple[str, ...]:
     """Variables en orden canónico (alfabético natural: ``A < B < a < x2 < x10``)."""
-    names = {n.name for n in walk(e) if isinstance(n, Var)}
+    names = {n.name for n in walk(e) if type(n) is Var}
     return tuple(sorted(names, key=lambda s: (_natural(s), s)))
 
 

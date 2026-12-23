@@ -248,6 +248,7 @@ def _ss(top, Vg, L, C, R, D):
                                             ("buckboost", 12, 0.4, 100e-6, 100e-6, 10)])
 def test_gvd_contra_scipy_ss2tf(top, Vg, D, L, C, R):
     r = cv.calc_gvd(top, f"{Vg} V", str(D), f"{L} H", f"{C} F", f"{R} ohm")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-gvd
     ok(r)
     A, Bd, X = _ss(top, Vg, L, C, R, D)
     num, den = signal.ss2tf(A, Bd.reshape(2, 1), np.array([[0, 1]]), np.zeros((1, 1)))

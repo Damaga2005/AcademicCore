@@ -1,6 +1,6 @@
 """Motores Físicos Generales para Ondas Electromagnéticas, Régimen Pulsado y Fotónica.
 
-Este módulo implementa motores universales y parametrizables de cálculo físico para:
+Este módulo implementa motores parametrizables de cálculo físico para:
 1. Ondas Planas Uniformes 3D Armónicas (CW) con componentes complejas, transversales de Maxwell,
    polarización completa (lineal, circular, elíptica con parámetros de Stokes), vector de Poynting
    instantáneo/medio y flujo a través de aperturas planas orientadas.
@@ -30,6 +30,7 @@ from academic_core.domain.circuits.physics.contrato import (
     falta,
     num,
     req,
+    vector,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -61,6 +62,8 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     else:
         n = math.sqrt(num(entrada, "epsilon_r") * mu_r)
 
+    if c_light <= 0 or n <= 0 or (f_dada and frecuencia <= 0):
+        raise error("BAD_INPUT", "c, n y la frecuencia deben ser positivas")
     v_fase = c_light / n
     if f_dada:
         omega = 2.0 * math.pi * frecuencia
@@ -158,6 +161,8 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
         raise error("BAD_INPUT", f"despejar_componente_E no soportado: {despejar_componente_E}")
 
     # Si se pide despejar una componente por transversalidad k · E = 0
+    if despejar_componente_E and abs(u_k[("Ex", "Ey", "Ez").index(despejar_componente_E)]) <= 1e-12:
+        raise error("BAD_INPUT", f"{despejar_componente_E} no se puede despejar: k no tiene componente en ese eje")
     if despejar_componente_E == "Ex":
         if abs(u_k[0]) > 1e-12:
             Ex = -(u_k[1] * Ey + u_k[2] * Ez) / u_k[0]
@@ -241,6 +246,16 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     transversal_ok = (abs(k_dot_E) <= 1e-6 * math.sqrt(sum(x * x for x in k_in)) * math.hypot(abs(Ex), abs(Ey), abs(Ez))) and (abs(k_dot_H) <= 1e-6 * math.sqrt(sum(x * x for x in k_in)) * math.hypot(abs(Hx), abs(Hy), abs(Hz)))
 
     # Integración de Flujo a través de una superficie dada
+    # polarizador lineal ideal opcional: transmite la componente de E sobre su eje transversal
+    tras_polarizador: dict[str, float] = {}
+    if entrada.get("eje_polarizador") is not None:
+        eje = vector(entrada, "eje_polarizador")
+        mod_eje = math.sqrt(sum(x * x for x in eje))
+        if len(eje) != 3 or mod_eje <= 0 or abs(sum(a * b for a, b in zip(eje, u_k))) > 1e-9 * mod_eje:
+            raise error("BAD_INPUT", "eje_polarizador debe ser un vector de 3 componentes transversal a k")
+        e_eje = sum(a / mod_eje * e for a, e in zip(eje, (Ex, Ey, Ez)))
+        tras_polarizador["densidad_potencia_tras_polarizador_W_m2"] = abs(e_eje) ** 2 / (2.0 * eta)
+
     flujo_potencia_W = 0.0
     if "superficie_flujo" in entrada:
         sup = entrada["superficie_flujo"]
@@ -292,6 +307,7 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
             "k_modulo_rad_m": k_mod,
             "frecuencia_hz": frecuencia,
             "frecuencia_MHz": frecuencia / 1.0e6,
+            "omega_rad_s": omega,
             "longitud_onda_m": longitud_onda,
             "velocidad_fase_m_s": v_fase,
             "impedancia_intrinseca_ohm": eta,
@@ -304,15 +320,18 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
             "Hz_re": Hz.real, "Hz_im": Hz.imag,
             "vector_poynting_medio": Pav_vector,
             "densidad_potencia_media_W_m2": Pav_modulo_a,
+            **tras_polarizador,
             "flujo_potencia_W": flujo_potencia_W,
             "tipo_polarizacion": tipo_polarizacion,
         },
         "unidades": {
             "frecuencia_hz": "Hz",
+            "omega_rad_s": "rad/s",
             "longitud_onda_m": "m",
             "velocidad_fase_m_s": "m/s",
             "impedancia_intrinseca_ohm": "Ohm",
             "densidad_potencia_media_W_m2": "W/m2",
+            **{c: "W/m2" for c in tras_polarizador},
             "flujo_potencia_W": "W",
         },
         "sello": sello,
@@ -332,6 +351,8 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
                           "rectangular", "rect"):
         raise error("BAD_INPUT", f"envolvente no soportada: {envolvente}")
     n = num(entrada, "n")
+    if c_light <= 0 or n <= 0:
+        raise error("BAD_INPUT", "c y n deben ser positivos")
     v = c_light / n
     eta = ETA_0 / n
 
@@ -486,7 +507,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
         area_antena = num(entrada, "area_antena_rx_m2")
         # Energía interceptada inicial
         u_tx_captable = Up * (area_antena / area_haz)
-        if alpha > 0 and u_tx_captable > u_min:
+        if alpha > 0 and u_min > 0 and u_tx_captable * rho_target > u_min:
             alcance_maximo_L = (1.0 / (4.0 * alpha)) * math.log((u_tx_captable * rho_target) / u_min)
             tiempo_vuelo_ida_vuelta = 2.0 * alcance_maximo_L / v
             if tiempo_vuelo_ida_vuelta > 0:
@@ -503,7 +524,8 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
         label=f"Metrología de Pulso ({envolvente.upper()}, FWHM={T_fwhm*1e9:.2f} ns)",
         before=f"T_fwhm={T_fwhm*1e9:.2f} ns, n={n:.2f}, area={area_haz:.4e} m2",
         after=f"P_pk={P_pk:.4e} W, Up={Up:.4e} J, E_pk={E_pk:.2f} V/m, H_pk={H_pk:.4f} A/m",
-        why="Integración analítica de potencia de envolvente temporal y balance energético de Poynting.",
+        why="FWHM medida sobre la amplitud del campo (la potencia sigue su cuadrado); "
+            "integración analítica de la envolvente y balance de Poynting.",
     )
 
     return {
@@ -540,7 +562,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
             "incremento_termico_K": "K",
         },
         "sello": sello,
-        "hipotesis": (("envolvente_temporal_homogenea", "cumplida"),),
+        "hipotesis": (("envolvente_temporal_homogenea", "cumplida"), ("fwhm_referida_a_la_amplitud_del_campo", "asumida"),),
     }
 
 
@@ -671,6 +693,14 @@ def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: T
             camino = sum(x * (x - 2.0 * f) for x, f in zip(d_i, lejos)) / (math.hypot(*a_i) + math.hypot(*lejos))
             pares.append((retardo, camino / v, tope / v))
         sello = contraste("sensors.retards_ona_plana", f"retardo_max={max(retardos_relativos):.4e} s", *pares, rel=1e-6)
+        traza.add(
+            kind="metodo",
+            rule="sensors.retards_ona_plana",
+            label="Retardos de una onda plana en una matriz de sensores",
+            before=f"u={u_p}, v={v:.4g} m/s, sensores={sensores}",
+            after="; ".join(f"T{i + 1}1 = (r{i + 1} - r1)·u / v = {t:.4e} s" for i, t in enumerate(retardos_relativos)),
+            why="El frente de onda plano llega a cada sensor con un retardo proporcional a su proyección sobre u.",
+        )
         return {
             "valores": {
                 "u_p": u_p,
@@ -772,7 +802,15 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
         q = [vi - pi for vi, pi in zip(v, p)]
 
         dot_pq = sum(pi * qi for pi, qi in zip(p, q))
-        verificado = math.isclose(dot_pq, 0.0, abs_tol=1e-8)
+        verificado = abs(dot_pq) <= 1e-9 * sum(vi**2 for vi in v)
+        traza.add(
+            kind="metodo",
+            rule="vector.gram_schmidt",
+            label="Descomposición ortogonal de un vector",
+            before=f"v={v}, u={u}",
+            after=f"p = (v·u/|u|²)·u = {factor_proy:.6g}·u = {p}; q = v - p = {q}; p·q = {dot_pq:.2e}",
+            why="Proyección ortogonal y residuo perpendicular.",
+        )
 
         sello = Seal(VERIFIED if verificado else DISCREPANT, "vector.gram_schmidt", f"p_dot_q={dot_pq:.2e}")
         return {

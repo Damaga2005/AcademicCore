@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from html import escape
 
+from academic_core.documents.math_mathml import to_mathml
+from academic_core.documents.math_tex import MathError
 from academic_core.documents.security import (
     is_javascript_scheme as _is_javascript_scheme,
 )
 
-_INLINE = {"text", "emphasis", "strong", "link", "inline_code", "image", "equation"}
+_INLINE = {"text", "emphasis", "strong", "link", "inline_code", "image", "equation", "ready_equation"}
 
 
 def _any_block(n) -> str:
@@ -17,8 +19,33 @@ def _any_block(n) -> str:
     return _block(n)
 
 
-def render(doc) -> str:
-    return '<div class="document">\n' + "\n".join(_block(c) for c in doc.children) + "\n</div>"
+def render(doc, *, equation=None) -> str:
+    """``equation(attrs) -> html`` replaces the MathML writer (used to print PDF)."""
+    body = "\n".join(_block(c) for c in doc.children)
+    if equation is not None:
+        body = "\n".join(_block(c) for c in _with_equations(doc.children, equation))
+    return '<div class="document">\n' + body + "\n</div>"
+
+
+class _Ready:
+    """An equation already turned into HTML."""
+
+    kind, children = "ready_equation", ()
+
+    def __init__(self, html: str):
+        self.attrs = {"html": html}
+
+
+def _with_equations(nodes, writer):
+    out = []
+    for node in nodes:
+        if node.kind == "equation":
+            out.append(_Ready(writer(node.attrs)))
+        elif node.children:
+            out.append(type(node)(node.kind, node.attrs, tuple(_with_equations(node.children, writer))))
+        else:
+            out.append(node)
+    return out
 
 
 def _inline(n) -> str:
@@ -39,11 +66,25 @@ def _inline(n) -> str:
         return f'<a href="{escape(target)}"{title}>' + "".join(_inline(c) for c in n.children) + "</a>"
     if k == "image":
         ref = escape(a.get("blob_ref") or a.get("title") or "")
-        return f'<img src="{ref}" alt="{escape(a.get("alt", ""))}"/>'
+        size = "".join(f' {name}="{int(a[name])}"' for name in ("width", "height") if a.get(name))
+        return f'<img src="{ref}" alt="{escape(a.get("alt", ""))}"{size}/>'
     if k == "equation":
-        cls = "math-display" if a.get("display") else "math-inline"
-        return f'<span class="{cls}">{escape(a["source"])}</span>'
+        return _equation(a)
+    if k == "ready_equation":
+        return a["html"]
     return "".join(_inline(c) for c in n.children)
+
+
+def _equation(a) -> str:
+    display = bool(a.get("display"))
+    cls = "math-display" if display else "math-inline"
+    if a.get("format", "latex") == "latex":
+        try:
+            return f'<span class="{cls}">{to_mathml(a["source"], display)}</span>'
+        except MathError:
+            pass
+    # not understood: the source as written, never a guessed formula
+    return f'<span class="{cls} math-source"><code>{escape(a["source"])}</code></span>'
 
 
 def _block(n) -> str:

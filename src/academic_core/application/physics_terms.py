@@ -763,6 +763,8 @@ E2_proyeccion.im Campo según e₂, parte imaginaria|V/m
 D_re Componente D del campo eléctrico, parte real|V/m
 D_im Componente D del campo eléctrico, parte imaginaria|V/m
 A_re Amplitud A, parte real|V/m
+A_alternativa_re Amplitud A, la otra solución: parte real|V/m
+A_alternativa_im Amplitud A, la otra solución: parte imaginaria|V/m
 A_im Amplitud A, parte imaginaria|V/m
 EF_menos_Ei_eV Nivel de Fermi, sobre el intrínseco|eV
 energia_en_k_eV Energía para ese k|eV
@@ -834,7 +836,7 @@ def warm(t: Term, entry: dict) -> Term:
 def unit_text(unit: str) -> str:
     """La unidad que da el motor, escrita bien."""
     u = str(unit)
-    if u in ("", "1", "-", "adimensional", "SI"):          # «SI»: la del vector que se haya dado
+    if u in ("", "1", "-", "adimensional", "SI", "varias") or u.startswith("según "):      # «SI», «según los datos»: la de lo que se haya dado
         return ""
     u = UNITS.get(u, u) if u not in ("m1", "n_N") else u
     for a, b in (("^2", "²"), ("^3", "³"), ("^4", "⁴"), ("^-1", "⁻¹"), ("^-3", "⁻³"), ("*", "·"), (" ", "·"), ("Ohm", "Ω"), ("ohm", "Ω")):

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Cinemática Elemental 1D/2D y Movimiento Circular.
 
-Implementa los motores universales y parametrizables de cinemática clásica:
+Implementa los motores parametrizables de cinemática clásica:
 1. `calculadora_cinematica_mru_mrua_parabolico`:
    - Movimiento Rectilíneo Uniforme (MRU): x(t) = x0 + v*t, problemas de encuentro y alcance.
    - Movimiento Rectilíneo Uniformemente Acelerado (MRUA): v(t) = v0 + a*t,
@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
@@ -72,7 +73,11 @@ def _latex_parabolico(x0, y0, v0, ang, g, v0x, v0y, y_max, t_vuelo, alcance) -> 
 
 
 def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para cinemática 1D/2D (MRU, MRUA, caída libre y tiro parabólico)."""
+    """Motor para cinemática 1D/2D (MRU, MRUA, caída libre y tiro parabólico)."""
+    if "altura_objetivo_m" in entrada:
+        return modos_inversos.paso_por_altura(entrada, traza)
+    if "tiempo_vuelo_s" in entrada:
+        return modos_inversos.vuelo_vertical(entrada, traza)
     modo = str(req(entrada, "modo")).lower()
 
     # -----------------------------------------------------------------------
@@ -269,7 +274,7 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
         # Independencia de movimientos y conservación de energía mecánica: E_m/m = (1/2)*v^2 + g*y = cte
         em_0 = 0.5 * (v0**2) + g * y0
         em_t = 0.5 * (v_total_t**2) + g * y_t
-        verificado = math.isclose(em_0, em_t, rel_tol=1e-5)
+        verificado = math.isclose(em_0, em_t, rel_tol=1e-5, abs_tol=1e-12 * (g * abs(y_t - y0) + v0 ** 2))
 
         sello = Seal(VERIFIED if verificado else DISCREPANT, "cinematica.parabolico", f"X_max={alcance_max:.2f} m, Y_max={y_max:.2f} m")
 
@@ -419,7 +424,7 @@ def _latex_mcu(entrada, R, t, omega, v, a_c, T, vueltas) -> str:
 
 
 def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para movimiento circular uniforme (MCU) y acelerado (MCUA)."""
+    """Motor para movimiento circular uniforme (MCU) y acelerado (MCUA)."""
     modo = str(req(entrada, "modo")).lower()
     r = num(entrada, "radio_m", "R")
 

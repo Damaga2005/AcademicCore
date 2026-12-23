@@ -1,5 +1,7 @@
 # SIGNALS_LAB — Validación oficial regla 11: corpus global (EE. UU., Europa, India, Corea) (SS-17)
 
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la búsqueda de fuentes. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+
 Fecha de proceso: 2026-12-14. Método: búsqueda web (DuckDuckGo Lite vía fetch; el buscador
 integrado devolvía HTTP 402) + descarga directa desde dominios oficiales (verificado %PDF y
 HTTP 200 por fichero). Los PDF no se commitean; quedan fuera del repo.
@@ -73,7 +75,7 @@ Tests nuevos: `tests/test_signals_exam_global2.py` (**ES-137..ES-148**, 12 tests
 | Fuente | Examen | Cobertura |
 |---|---|---|
 | UC Berkeley EE120 Spring 2021 (vía TBP, tbp.studentorg.berkeley.edu) | Midterm 1 + soluciones mecanografiadas | ES-137 (P1 periodos), ES-138 (P2 clasificacion), ES-139 (P4.3 DSF), ES-140 (P4.6a pesos), ES-141 (P4.2 eco), ES-142 (P5 RL) |
-| UT Austin EE313 (Bevans, users.ece.utexas.edu oficial) | Finales Fall 2024 y Fall 2023 + soluciones | ES-143 (F24 P2 convoluciones), ES-144 (F23 P4 polo-cero), ES-145 (F24 P1 clasificacion), ES-146 (F24 P6b cubo) |
+| UT Austin EE313 (Bevans, users.ece.utexas.edu oficial) | Finales Fall 2024 y Fall 2023 + soluciones | ES-143 (F24 P2 convoluciones; el apartado (a) se pasa también por `convolution_frames`, la entrada de la animación, 2026-12-19), ES-144 (F23 P4 polo-cero), ES-145 (F24 P1 clasificacion), ES-146 (F24 P6b cubo) |
 | Tsinghua (China) vía espejo GitHub de estudiantes | Finales 2019 y 2006 (solo enunciados, sin soluciones) | ES-147 (2019 Q2 circular/lineal), ES-148 (2019 Q3 Z bilateral) — **derivados, no oficiales** |
 
 Notas de la segunda pasada:
@@ -331,3 +333,38 @@ Imperial intranet inalcanzable, Stanford EE102A tras SUNet SSO, China sin
 examen+solución en dominio oficial) quedan inventariadas como **fuera del
 alcance certificado**, no como resueltas. Reapertura solo con nuevas fuentes
 oficiales aportadas (p. ej. ficheros UIUC descargados por el usuario).
+
+
+## Pasada de renderers (2026-12-19): retardo de grupo, P_FA/P_D, superficie de error, barridos e histograma (ES-172..ES-178)
+
+Casos en `tests/test_signals_exam_group_delay_detection.py`, resueltos por el motor (`SignalsService.group_delay`, `binary_performance_ml`, `binary_statistic_densities`). Las respuestas oficiales son cualitativas; el test transcribe el sistema y compara la propiedad oficial.
+
+| Caso | Fuente oficial | Enunciado transcrito | Respuesta oficial | Motor | Resultado |
+|---|---|---|---|---|---|
+| ES-172 | MIT OCW 6.341 F05 PS2 2.2(a) + soluciones (ocw.mit.edu) | B(z) = 1 − ½ z⁻¹ (causal) | FALSO: τ(ω) negativo cerca de ω = 0 | τ_g(0) = −1 < 0 | coincide |
+| ES-173 | MIT OCW 6.341 F05 PS2 2.2(b) + soluciones | H(z) = 1 + 2z⁻¹ + z⁻² | FALSO: τ entero positivo constante sin ser retardo puro | τ_g constante = 1 en F < 0,5 (variación < 1e-9) | coincide |
+| ES-174 | UIUC ECE 313 FA2017 Final 11(d) con soluciones (courses.physics.illinois.edu) | H0: N(0,1), H1: N(1,1), regla ML | TRUE: P_FA = P_miss | P_FA = P_miss = 0,30854 (\|Δ\| < 1e-12) | coincide |
+| ES-175 | UMD ENEE630 F12, Recitación II «w/ solution», P7(b2) (ece.umd.edu) | r(0)=1,25, r(±1)=0,5, r(k)=0 si \|k\|≥2; predecir u(n+1) con u(n), u(n−1) | w = (10/21, −4/21), MSE = 1,25 − 5/21 | `autocorrelation_mse_statistics` + `error_surface`: w_o y J_min iguales (1e-12) | coincide |
+| ES-176 | UMD ENEE630 F12, Recitación II, P7(b3) | igual, con u(n), u(n−2) | w = (2/5, 0), MSE = 1,05 | w_o = (0,4, 0), J_min = 1,05 | coincide |
+| ES-177 | MIT OCW 6.341 F05 PS2 2.3(a) + soluciones | H(z) = (1−2z⁻¹)(1−0,75z⁻¹)/(z⁻¹(1−0,5z⁻¹)) = fase mínima × paso todo de ganancia unidad | fase mínima: cero en 3/4; paso todo: cero en 2, polo en 1/2 y polo en ∞; única salvo escala | `minimum_phase_allpass`: mismas raíces; barrido §19.3 del paso todo con \|H_ap\| = 0 dB (< 1e-9 dB) en 61 fotogramas | coincide |
+| ES-66 (barrido) | UPC control 29-05-2019 Ej2b (ya en el corpus) | espectro hasta 1 kHz | f_m ≥ 2000 | fotograma de Nyquist del barrido: f_m = 2000, sin aliasing; el anterior, con aliasing | coincide |
+| ES-76 (barrido) | UPC parcial 20-12-2022 Ej1, ap. 6-8 (ya en el corpus) | 4cos(2π·2 kHz·t), f_m = 1 kHz | salida constante: alias en 0 Hz | fotograma con `fm_values=[1000]`: aliasing, 2000 → 0 Hz | coincide |
+| ES-178 | UNR CS474 Sample Midterm Solutions, P5 (cse.unr.edu; solución manuscrita, página 6) | imagen 3×3 [[3,1,1],[1,7,6],[0,2,1]], niveles 0..7 | n_r = 1,4,1,1,0,0,1,1; s = 1,4,5,5,5,5,6,7; ecualizada [[5,4,4],[4,7,6],[1,5,4]] | `histogram_equalization` (histograma de `histogram_density`): todo igual | coincide |
+
+Revisadas sin caso utilizable: UIUC ECE313 SP2024 Midterm 2 (detección discreta, no gaussiana), SP2009 Hour Exam II (sin soluciones), segunda afirmación de FA2017 11(d) (es una fórmula, no un cálculo del motor). Motor ampliado para que el test no haga parte de la solución: `binary_performance_ml`, P_miss en las densidades, `autocorrelation_mse_statistics`, `minimum_phase_allpass` (módulo nuevo `minimum_phase.py`), `fm_values` en el barrido de f_m y `histogram_equalization`. Recuento de esta pasada: 9 casos en alcance, 9 resueltos por el motor y coincidentes, 0 discrepantes, 0 no soportados. Las respuestas de ES-172..174 son cualitativas. Estos casos validan solo esos ejercicios, no la corrección general.
+
+## Auditoría estricta de la regla 11 (2026-12-19)
+
+Revisión a mano, prueba a prueba, de si el motor resuelve el ejercicio y la prueba solo
+transcribe enunciado y respuesta oficial (detalle y criterios en
+[`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md), generado por
+`python tools/signals_regla11_audit.py --write`). **Esta auditoría corrige a la baja los
+recuentos de «resuelto por el motor» de las secciones anteriores**: solo «cumple» cuenta
+como resuelto por el motor; «parcial» (la prueba hace parte de la solución: entradas
+deducidas, cuentas sobre la salida, barridos de un parámetro, fórmulas del valor pedido),
+«derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba),
+«sin motor» y «discrepancia» (la prueba aserta el valor del motor y no el oficial) no cuentan. Todas las pruebas de examen tienen veredicto a mano.
+
+- `test_signals_exam_global.py` (27 pruebas): **cumple** 26 (ES-110, ES-111, ES-112, ES-113, ES-114, ES-115, ES-116, ES-117, ES-118, ES-119, ES-120, ES-121, ES-122, ES-123, ES-124, ES-125, ES-126, ES-127, ES-128, ES-129, ES-130, ES-131, ES-132, ES-133, ES-134, ES-135); **excluido** 1 (ES-136).
+- `test_signals_exam_global2.py` (36 pruebas): **cumple** 28 (ES-137, ES-138, ES-139, ES-140, ES-141, ES-142, ES-143, ES-143A, ES-144, ES-145, ES-146, ES-149, ES-150, ES-157, ES-158, ES-159, ES-160, ES-161, ES-162, ES-163, ES-164, ES-165, ES-166, ES-167, ES-168, ES-169, ES-170, ES-171); **excluido** 8 (ES-147, ES-148, ES-151, ES-152, ES-153, ES-154, ES-155, ES-156).
+- `test_signals_exam_group_delay_detection.py` (9 pruebas): **cumple** 9 (ES-172, ES-173, ES-174, ES-175, ES-176, ES-177, ES-66, ES-76, ES-178).

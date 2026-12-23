@@ -17,12 +17,16 @@ import cmath
 import math
 import random
 from dataclasses import dataclass
+from functools import lru_cache
+from operator import mul
 from typing import List, Sequence, Tuple, Union
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.welch import estimate_psd_welch
 from academic_core.domain.signals.windows import WindowKind
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 Number = Union[float, complex]
 
@@ -103,6 +107,7 @@ def _mean(vals: Sequence[Number]) -> complex:
 
 def estimate_autocorrelation(values: Sequence[Number], max_lag: int, remove_mean: bool = True) -> AutocorrelationEstimate:
     """r^[k] sesgada (1/N) y no sesgada (1/(N-k)) para k = 0..max_lag."""
+    require_finite("estimate_autocorrelation", locals())
     vals = _check_series(values)
     n = len(vals)
     if not (0 <= max_lag < n):
@@ -111,8 +116,9 @@ def estimate_autocorrelation(values: Sequence[Number], max_lag: int, remove_mean
     centered = [complex(v) - mu for v in vals]
     biased: List[float] = []
     unbiased: List[float] = []
+    conjugates = [v.conjugate() for v in centered]
     for k in range(max_lag + 1):
-        s = sum(centered[i].conjugate() * centered[i + k] for i in range(n - k))
+        s = sum(map(mul, conjugates, centered[k:]))  # n - k products, i = 0..n-k-1
         # Para series reales el resultado es real; se toma la parte real
         # (la imaginaria es cero por construccion en k=0 y ~0 en general).
         biased.append(float((s / n).real))
@@ -120,8 +126,10 @@ def estimate_autocorrelation(values: Sequence[Number], max_lag: int, remove_mean
     return AutocorrelationEstimate(lags=list(range(max_lag + 1)), biased=biased, unbiased=unbiased, remove_mean=remove_mean, n_samples=n)
 
 
+@fail_closed
 def estimate_cross_correlation(x: Sequence[Number], y: Sequence[Number], max_lag: int, remove_mean: bool = True) -> CrossCorrelationEstimate:
     """r_xy[k] = E[x[n] conj(y[n+k])] estimada, k = -max_lag..max_lag."""
+    require_finite("estimate_cross_correlation", locals())
     xs = _check_series(x)
     ys = _check_series(y)
     if len(xs) != len(ys):
@@ -148,6 +156,7 @@ def estimate_cross_correlation(x: Sequence[Number], y: Sequence[Number], max_lag
 
 def toeplitz_covariance_matrix(autocorr_zero_to_lag: Sequence[float]) -> List[List[float]]:
     """R[i][j] = r[|i-j|] (secuencia real; r[0] en la diagonal)."""
+    require_finite("toeplitz_covariance_matrix", locals())
     r = list(autocorr_zero_to_lag)
     if not r:
         raise SignalsError(SignalsStatus.EMPTY, "Se necesita al menos r[0]")
@@ -155,6 +164,7 @@ def toeplitz_covariance_matrix(autocorr_zero_to_lag: Sequence[float]) -> List[Li
     return [[r[abs(i - j)] for j in range(n)] for i in range(n)]
 
 
+@engine_entry
 def symmetric_eigen_decomposition(matrix: Sequence[Sequence[float]]) -> Tuple[List[float], List[List[float]]]:
     """Autovalores/autovectores de una matriz real simetrica (Jacobi clasico).
 
@@ -206,8 +216,10 @@ def symmetric_eigen_decomposition(matrix: Sequence[Sequence[float]]) -> Tuple[Li
     return sorted_values, vectors
 
 
+@fail_closed
 def covariance_properties(autocorr_zero_to_lag: Sequence[float]) -> CovariancePropertiesReport:
     """Toeplitz + autovalores: definicion positiva y condicionamiento."""
+    require_finite("covariance_properties", locals())
     mat = toeplitz_covariance_matrix(autocorr_zero_to_lag)
     values, _vecs = symmetric_eigen_decomposition(mat)
     lo = min(values)
@@ -222,12 +234,21 @@ def covariance_properties(autocorr_zero_to_lag: Sequence[float]) -> CovariancePr
     )
 
 
+@fail_closed
 def generate_ar1_process(a: float, sigma: float, n_samples: int, seed: int, burn_in: int = 200) -> List[float]:
     """AR(1) estacionario: x[n] = a x[n-1] + w[n], w ~ N(0, sigma^2)."""
+    require_finite("generate_ar1_process", locals())
     if abs(a) >= 1.0:
         raise SignalsError(SignalsStatus.INVALID, "AR(1) estacionario requiere |a| < 1")
     if sigma < 0 or n_samples <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sigma >= 0 y n_samples >= 1 requeridos")
+    if seed is None or n_samples > 100_000:  # not reproducible, or too long to keep
+        return list(_ar1_samples.__wrapped__(a, sigma, n_samples, seed, burn_in))
+    return list(_ar1_samples(a, sigma, n_samples, seed, burn_in))
+
+
+@lru_cache(maxsize=4, typed=True)  # one click asks for the same series several times
+def _ar1_samples(a, sigma, n_samples, seed, burn_in) -> tuple:
     rng = random.Random(seed)
     x = 0.0
     out: List[float] = []
@@ -235,11 +256,13 @@ def generate_ar1_process(a: float, sigma: float, n_samples: int, seed: int, burn
         x = a * x + rng.gauss(0.0, sigma)
         if i >= burn_in:
             out.append(x)
-    return out
+    return tuple(out)
 
 
+@fail_closed
 def generate_ma_process(b: Sequence[float], sigma: float, n_samples: int, seed: int) -> List[float]:
     """MA(q): x[n] = sum_k b[k] w[n-k], b[0] coeficiente del termino actual."""
+    require_finite("generate_ma_process", locals())
     if not b:
         raise SignalsError(SignalsStatus.EMPTY, "b no puede estar vacio")
     if sigma < 0 or n_samples <= 0:
@@ -250,28 +273,36 @@ def generate_ma_process(b: Sequence[float], sigma: float, n_samples: int, seed: 
     return [sum(b[k] * w[n + q - k] for k in range(q + 1)) for n in range(n_samples)]
 
 
+@fail_closed
 def generate_arma_process(a: Sequence[float], b: Sequence[float], sigma: float, n_samples: int, seed: int, burn_in: int = 500) -> List[float]:
     """ARMA: x[n] = -sum_{i>=1} a[i] x[n-i] + sum_k b[k] w[n-k] (a[0]=1)."""
+    require_finite("generate_arma_process", locals())
     if not a or a[0] == 0:
         raise SignalsError(SignalsStatus.INVALID, "a debe ser no vacio con a[0] != 0")
     if not b:
         raise SignalsError(SignalsStatus.EMPTY, "b no puede estar vacio")
     if sigma < 0 or n_samples <= 0:
         raise SignalsError(SignalsStatus.INVALID, "sigma >= 0 y n_samples >= 1 requeridos")
+    # A(z) X = B(z) W con a[0] cualquiera: se normalizan a y b por a[0]. Corregido el
+    # 2026-12-20 (SIG-GAP-04): antes solo se dividía a, y con a[0] != 1 el proceso salía
+    # escalado por a[0].
     aa = [v / a[0] for v in a]
+    bb = [v / a[0] for v in b]
     rng = random.Random(seed)
     total = burn_in + n_samples
     w = [rng.gauss(0.0, sigma) for _ in range(total)]
     x = [0.0] * total
     for n in range(total):
-        val = sum(b[k] * w[n - k] for k in range(len(b)) if n - k >= 0)
+        val = sum(bb[k] * w[n - k] for k in range(len(bb)) if n - k >= 0)
         val -= sum(aa[i] * x[n - i] for i in range(1, len(aa)) if n - i >= 0)
         x[n] = val
     return x[burn_in:]
 
 
+@fail_closed
 def theoretical_autocorrelation_ar1(a: float, sigma2: float, max_lag: int) -> List[float]:
     """r[k] = sigma^2/(1-a^2) * a^|k|."""
+    require_finite("theoretical_autocorrelation_ar1", locals())
     if abs(a) >= 1.0:
         raise SignalsError(SignalsStatus.INVALID, "AR(1) estacionario requiere |a| < 1")
     var = sigma2 / (1.0 - a * a)
@@ -286,8 +317,10 @@ def _freq_response_poly(coeffs: Sequence[float], F: float) -> complex:
     return acc
 
 
+@fail_closed
 def theoretical_psd_ar1(a: float, sigma2: float, freqs_norm: Sequence[float]) -> List[float]:
     """S(F) = sigma^2 / |1 - a e^{-j2piF}|^2 (bilateral, por ciclo/muestra)."""
+    require_finite("theoretical_psd_ar1", locals())
     out = []
     for F in freqs_norm:
         den = abs(_freq_response_poly([1.0, -a], F)) ** 2
@@ -295,35 +328,51 @@ def theoretical_psd_ar1(a: float, sigma2: float, freqs_norm: Sequence[float]) ->
     return out
 
 
+@fail_closed
 def theoretical_psd_ma(b: Sequence[float], sigma2: float, freqs_norm: Sequence[float]) -> List[float]:
     """S(F) = sigma^2 |B(e^{j2piF})|^2."""
+    require_finite("theoretical_psd_ma", locals())
     return [sigma2 * abs(_freq_response_poly(list(b), F)) ** 2 for F in freqs_norm]
 
 
+def _normalize_arma(b: Sequence[float], a: Sequence[float]) -> tuple:
+    """(a, b) divided by a[0]; an empty ``a`` means 1. Until 2026-12-22 only ``a`` was divided."""
+    if not a:
+        return [1.0], list(b)
+    if a[0] == 0:
+        raise SignalsError(SignalsStatus.INVALID, "a[0] no puede ser cero")
+    return [v / a[0] for v in a], [v / a[0] for v in b]
+
+
+@fail_closed
 def theoretical_psd_arma(a: Sequence[float], b: Sequence[float], sigma2: float, freqs_norm: Sequence[float]) -> List[float]:
     """S(F) = sigma^2 |B|^2 / |A|^2 con A en convencion z^-1 (a[0]=1)."""
-    aa = [v / a[0] for v in a] if a else [1.0]
+    require_finite("theoretical_psd_arma", locals())
+    aa, bb = _normalize_arma(b, a)
     out = []
     for F in freqs_norm:
         den = abs(_freq_response_poly(aa, F)) ** 2
-        out.append(sigma2 * abs(_freq_response_poly(list(b), F)) ** 2 / den)
+        out.append(sigma2 * abs(_freq_response_poly(bb, F)) ** 2 / den)
     return out
 
 
 def output_psd_from_filter(freqs_norm: Sequence[float], input_psd: Sequence[float], b: Sequence[float], a: Sequence[float]) -> List[float]:
     """S_y(F) = |H(e^{j2piF})|^2 S_x(F) para un LTI discreto (b, a)."""
+    require_finite("output_psd_from_filter", locals())
     if len(freqs_norm) != len(input_psd):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "freqs_norm e input_psd deben tener igual longitud")
-    aa = [v / a[0] for v in a] if a else [1.0]
+    aa, bb = _normalize_arma(b, a)
     out = []
     for F, sx in zip(freqs_norm, input_psd):
-        H = _freq_response_poly(list(b), F) / _freq_response_poly(aa, F)
+        H = _freq_response_poly(bb, F) / _freq_response_poly(aa, F)
         out.append(abs(H) ** 2 * sx)
     return out
 
 
+@fail_closed
 def ergodicity_report(a: float, sigma: float, n_samples: int, n_realizations: int, seed: int) -> ErgodicityReport:
     """Conjunto (a tiempo fijo) frente a temporal (media sobre realizaciones)."""
+    require_finite("ergodicity_report", locals())
     if n_realizations < 2 or n_samples < 2:
         raise SignalsError(SignalsStatus.INVALID, "Se necesitan >= 2 realizaciones y >= 2 muestras")
     series = [generate_ar1_process(a, sigma, n_samples, seed + i) for i in range(n_realizations)]
@@ -349,8 +398,10 @@ def ergodicity_report(a: float, sigma: float, n_samples: int, n_realizations: in
     )
 
 
+@fail_closed
 def stochastic_scene_ar1(a: float, sigma: float, n_samples: int = 8192, seed: int = 12345, max_lag: int = 10, fm_hz: float = 1000.0) -> StochasticSceneReport:
     """Escena completa AR(1): generacion, estimacion, teoria, Welch y covarianza."""
+    require_finite("stochastic_scene_ar1", locals(), positive=("fm_hz",))
     if n_samples < 256:
         raise SignalsError(SignalsStatus.INVALID, "La escena requiere n_samples >= 256")
     values = generate_ar1_process(a, sigma, n_samples, seed)

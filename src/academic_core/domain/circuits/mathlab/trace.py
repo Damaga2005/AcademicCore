@@ -173,6 +173,23 @@ class Step:
             parts.append("   usa los pasos: " + ", ".join(str(u + 1) for u in self.uses))
         return "\n".join(parts)
 
+    def latex_auto(self) -> str:
+        """Fórmula LaTeX del paso: usa ``self.latex`` si existe; si no, sintetiza
+        LaTeX editorial a partir de ``before``/``after`` (o ``label`` con fórmulas)."""
+        if self.latex:
+            return self.latex
+        from academic_core.domain.circuits.circuits.latex_pasos import expresion_a_latex
+
+        if self.before and self.after:
+            return rf"{expresion_a_latex(self.before)} \;\Longrightarrow\; {expresion_a_latex(self.after)}"
+        if self.after:
+            return expresion_a_latex(self.after)
+        if self.before:
+            return expresion_a_latex(self.before)
+        if any(ch in self.label for ch in ("=", "λ", "√", "∫", "≤", "≥", "≠", "→", "⇒", "^", "/")):
+            return expresion_a_latex(self.label)
+        return ""
+
     def to_pairs(self) -> list[tuple[str, str]]:
         pairs = [
             ("index", str(self.index)),
@@ -352,6 +369,128 @@ class Trace:
 
     def conventions(self) -> list[str]:
         return [s.label for s in self.steps if s.kind == CONVENCION]
+
+    def a_markdown_latex(self, level: str | None = None, *, titulo: str | None = None) -> str:
+        """Renderiza la traza de MathLab en Markdown con fórmulas LaTeX paso a paso."""
+        want = level or self.level
+        pasos = self.at(want)
+        lineas: list[str] = []
+        if titulo:
+            lineas.extend([f"## {titulo}", ""])
+        for idx, s in enumerate(pasos, 1):
+            lineas.append(f"{idx}. **[{s.rule}]** {s.label}")
+            tex = s.latex_auto()
+            if tex:
+                lineas.extend(["", "$$", tex, "$$", ""])
+            if s.conditions and want != RESUMEN:
+                lineas.append("   - *Condiciones:* " + "; ".join(s.conditions))
+            if s.why and want != RESUMEN:
+                lineas.append(f"   - *Justificación:* {s.why}")
+            if s.alternatives and want == DETALLADO:
+                for m, motivo in s.alternatives:
+                    lineas.append(f"   - *Descartado «{m}»:* {motivo}")
+        return "\n".join(lineas).strip()
+
+    def a_latex(self, level: str | None = None, *, titulo: str | None = None) -> str:
+        """Renderiza la traza de MathLab en cuerpo LaTeX (``enumerate`` + ``\\[...\\]``)."""
+        want = level or self.level
+        pasos = self.at(want)
+        lineas: list[str] = []
+        if titulo:
+            lineas.append(rf"\section*{{{titulo.replace('_', chr(92) + '_')}}}")
+        if not pasos:
+            return "\n".join(lineas)
+        lineas.append(r"\begin{enumerate}")
+        for s in pasos:
+            lbl = s.label.replace("\\", r"\textbackslash ").replace("_", r"\_").replace("%", r"\%")
+            lineas.append(rf"  \item \textbf{{{s.rule.replace('_', chr(92) + '_')}}}: {lbl}")
+            tex = s.latex_auto()
+            if tex:
+                lineas.append(rf"  \[ {tex} \]")
+            if s.why and want != RESUMEN:
+                why = s.why.replace("_", r"\_").replace("%", r"\%")
+                lineas.append(rf"  \par\textit{{Justificación:}} {why}")
+        lineas.append(r"\end{enumerate}")
+        return "\n".join(lineas)
+
+    def documento_latex(self, level: str | None = None, *, titulo: str = "Resolución paso a paso (MathLab)") -> str:
+        """Documento LaTeX completo y compilable con ``pdflatex`` para esta traza."""
+        cuerpo = self.a_latex(level)
+        tit_esc = titulo.replace("_", r"\_")
+        return "\n".join([
+            r"\documentclass[11pt,a4paper]{article}",
+            r"\usepackage[utf8]{inputenc}",
+            r"\usepackage[T1]{fontenc}",
+            r"\usepackage[spanish]{babel}",
+            r"\usepackage{amsmath,amssymb,booktabs}",
+            r"\usepackage[margin=2.2cm]{geometry}",
+            rf"\title{{{tit_esc}}}",
+            r"\date{}",
+            r"\begin{document}",
+            r"\maketitle",
+            cuerpo,
+            r"\end{document}",
+            "",
+        ])
+
+    def guia_estudiante_markdown_latex(
+        self,
+        *,
+        titulo: str = "Resolución paso a paso (MathLab)",
+        enunciado: str | None = None,
+        resultado: str | None = None,
+        level: str | None = None,
+    ) -> str:
+        """Hoja completa de estudio/examen en Markdown + LaTeX para una traza de MathLab:
+        enunciado, desarrollo paso a paso, resultado destacado en ``\\boxed``, hipótesis,
+        convenciones, comprobaciones independientes y errores típicos."""
+        from academic_core.domain.circuits.circuits.latex_pasos import expresion_a_latex
+
+        want = level or DETALLADO
+        lineas: list[str] = [f"# {titulo}", ""]
+        if enunciado:
+            lineas.extend([f"> **Enunciado:** {enunciado}", ""])
+        cuerpo = self.a_markdown_latex(want, titulo="Desarrollo paso a paso")
+        if cuerpo:
+            lineas.extend([cuerpo, ""])
+        if resultado:
+            lineas.extend([
+                "## Resultado final",
+                "",
+                "$$",
+                rf"\boxed{{{expresion_a_latex(resultado)}}}",
+                "$$",
+                "",
+            ])
+        verifs = [s for s in self.steps if s.kind == VERIFICACION]
+        if verifs:
+            lineas.extend(["## Comprobación («¿Cómo sé que está bien?»)", ""])
+            for v in verifs:
+                lineas.append(f"- **{v.rule}:** {v.label}")
+            lineas.append("")
+        hips = self.hypotheses()
+        convs = self.conventions()
+        if hips or convs:
+            lineas.extend(["## Hipótesis y convenciones", ""])
+            for h_lbl, h_res in hips:
+                lineas.append(f"- **Hipótesis:** {h_lbl}" + (f" → {h_res}" if h_res else ""))
+            for cv in convs:
+                lineas.append(f"- **Convención:** {cv}")
+            lineas.append("")
+        reglas_txt = " ".join(s.rule for s in self.steps).lower()
+        errores: list[str] = []
+        if any(k in reglas_txt for k in ("det", "inversa", "cramer", "gauss", "nucleo")):
+            errores.append("Antes de invertir o aplicar Cramer, comprueba que $\\det(A) \\ne 0$ y que el rango es completo.")
+        if any(k in reglas_txt for k in ("autoval", "svd", "diagonal", "gram")):
+            errores.append("Verifica $\\sum \\lambda_i = \\operatorname{tr}(A)$ y $\\prod \\lambda_i = \\det(A)$ como comprobación rápida de examen.")
+        if any(k in reglas_txt for k in ("deriv", "integ", "limit", "edo")):
+            errores.append("Comprueba siempre el dominio, los signos de la regla de la cadena y la constante de integración $+C$ cuando proceda.")
+        if not errores:
+            errores.append("Sustituye el resultado final en la ecuación o condición de partida para confirmar que se cumple exactamente.")
+        lineas.extend(["## Errores típicos a evitar en examen", ""])
+        for err in errores:
+            lineas.append(f"- {err}")
+        return "\n".join(lineas).strip()
 
     def to_text(self, level: str | None = None) -> str:
         """The versioned key-value serialisation of §5.9."""

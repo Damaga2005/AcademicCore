@@ -21,7 +21,7 @@ Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO
 
 ## Resumen de los puntos de la parte 3
 
-La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-23: 61 hechos o cerrados, 18 en parte (DG-2, DG-6, DG-10, DG-11, FI-2, FI-4, CI-24, AE-6, AE-8, AE-10, AE-13, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 10 pendientes (DG-12, CI-1, CI-15, CI-13, AE-1, AE-11, AE-12, NX-3, NX-4, NX-6). «Hecho» es con sus pruebas propias, no certificado.
+La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-23: 64 hechos o cerrados, 17 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-10, AE-13, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 8 pendientes (DG-12, CI-1, CI-15, CI-13, AE-11, NX-3, NX-4, NX-6). «Hecho» es con sus pruebas propias, no certificado.
 
 | Laboratorio | Puntos | Fallos | Falta | Conectar | Validar | Fuera |
 |---|---|---|---|---|---|---|
@@ -75,13 +75,13 @@ Reglas para usar esta sección:
 | Especificación | `docs/labs/PHYSICS_LAB.md` (bloques PH-1 a PH-5 en §3, estado en §7, interfaz en §8) | §7 dice «138 operaciones, certificación 100 %»; §8 habla de 196 operaciones en 28 bloques |
 | Exámenes | `docs/labs/PHYSICS_EXAMS_UPC.md` (26 convocatorias, trampas, procedimientos, gráficas) | §5 dice «149 calculadoras certificadas» |
 | Datos obligatorios | `docs/specs/FISICA-DATOS-OBLIGATORIOS.md` | — |
-| Cobertura | **No está en `COVERAGE_CATALOG.md`**, que solo cubre cinco laboratorios | Sin familias ni estados |
+| Cobertura | `COVERAGE_CATALOG.md` § PHYSICS_LAB (añadida el 2026-12-22) | 21 bloques; no certificada |
 
+- **Actualización 2026-12-22:** el registro tiene **332** operaciones (PHYSICS_LAB.md §9.409). Las cifras siguientes son del 2026-12-07.
 - **Contradicción a reconciliar:**
   - **Recuentos:** los documentos dan 138, 149 y 196 operaciones. `audita_laboratorio_fisica()` devuelve **198** comprobadas y 0 fallos (medido 2026-12-07).
   - **«Certificación»:** esa auditoría comprueba una muestra por operación. Según `AGENTS.md` (reglas 1, 2 y 7) eso no es certificación: hay que reescribir la afirmación como «198 operaciones con muestra canónica comprobada».
 - **Pendiente:**
-  - añadir Física a `COVERAGE_CATALOG.md` con familias y estados;
   - la validación por regla 11 con trazabilidad (fuente, respuesta oficial, respuesta del motor y resultado por caso);
   - los puntos FI-1 a FI-4 de abajo (menú con operaciones desconocidas, pasos, gráficas, detección del enunciado).
 - **Futuro:** los bloques PH-4 (ondas y óptica) y PH-5 (cuántica y estado sólido) están en la especificación, y §7 no dice si están completos. Hay que inventariarlos.
@@ -1591,7 +1591,7 @@ Pantallas del rediseño:
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
 | FI-1 | Fallo del motor | Menús que apuntan a operaciones inexistentes | hecho |
-| FI-2 | Falta | Paso a paso de verdad | parcial: 311 de 332 con fórmulas |
+| FI-2 | Falta | Paso a paso de verdad | hecho en los 332 ejemplos (2026-12-22) |
 | FI-3 | Existe · falta conectarlo | Mostrar las gráficas | hecho en QML (sin superficies) |
 | FI-4 | Fuera del alcance de esta fase | Detectar la operación desde el enunciado | parcial (QML) |
 
@@ -1605,13 +1605,14 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Cada operación da como mucho 1 paso (194 con 1, 4 con ninguno). Matemáticas tiene una mediana de 5.
-- **Estado:** parcial: 311 operaciones enseñan sus fórmulas con números (solo en QML las 210 de tabla); las otras 21, una frase con el método
+- **Estado (2026-12-22):** hecho en los 332 ejemplos: datos, fórmulas, pasos, sustituciones tomadas del cálculo, resultados y comprobación; de los bucles solo la primera vuelta. En la app QML se ven igual, con las fórmulas del paso a paso.
 
 #### FI-3 · Mostrar las gráficas
 
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** 10 operaciones calculan una gráfica que el laboratorio real nunca enseña.
 - **Estado:** hecho en QML para las curvas (24 operaciones); las superficies no
+- **Estado (2026-12-22):** hecho: las 23 operaciones que emiten gráfica la muestran en el panel.
 
 #### FI-4 · Detectar la operación desde el enunciado
 
@@ -1842,7 +1843,7 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| AE-1 | Fallo del motor | C/N₀ y G/T no restan L_rx | pendiente |
+| AE-1 | Fallo del motor | C/N₀ y G/T no restan L_rx | resuelto (2026-12-20) |
 | AE-2 | Falta | Propagar la órbita en el tiempo | hecho |
 | AE-3 | Falta | Órbita desde a y e o desde el periodo | hecho |
 | AE-4 | Falta | Maniobras: Hohmann, cambio de plano y cohete | hecho |
@@ -1853,7 +1854,7 @@ Pantallas del rediseño:
 | AE-9 | Falta | Balance con plato, NF y cascada | hecho |
 | AE-10 | Falta | Pasos del balance de enlace (traza E0) | en parte |
 | AE-11 | Existe · falta conectarlo | Servicio de aplicación aeroespacial | pendiente |
-| AE-12 | Existe · falta conectarlo | Unificar los tres balances de enlace | pendiente |
+| AE-12 | Existe · falta conectarlo | Unificar los tres balances de enlace | resuelto (2026-12-20) |
 | AE-13 | Fuera del alcance de esta fase | Lluvia, gases y ruido de cielo según la UIT | en parte |
 | AE-14 | Validar | Validar con problemas resueltos oficiales | en parte |
 
@@ -1862,7 +1863,7 @@ Pantallas del rediseño:
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** satcom.link.g_over_t_dbk llama a la G/T de noise.py sin restar lrx_db, aunque el docstring del módulo y de la función dicen G/T = Grx − Lrx − 10log Tsys. received_power_dbw sí resta Lrx, así que C/N₀ ≠ C − N₀ cuando Lrx > 0. Los tests de satcom solo usan lrx_db = 0, por eso no lo detectan. Arreglar y añadir un test con Lrx ≠ 0 (C/N₀ debe bajar dB a dB con Lrx).
 - **Evidencia / dónde:** src/academic_core/domain/circuits/satcom/link.py:217-221. Ejemplo: Ptx 100 W, Gtx 34 dBi, Ltx 1 dB, 12 GHz, 38 000 km, Grx 40 dBi, Tsys 150 K: con Lrx = 0, 3 y 10 dB el motor da C/N₀ = 94,21 dBHz las tres veces, mientras que C − N₀ = 94,21 / 91,21 / 84,21. Pantalla Balance de enlace: con el ejemplo por defecto (Lrx 0,5 dB) G/T, C/N₀ y Eb/N₀ difieren 0,5 dB del motor, y el C/N₀ total del transpondedor 0,29 dB.
-- **Estado:** pendiente (repetido el 2026-12-23: C/N₀ = 94,21 dBHz con Lrx = 0, 3 y 10 dB). La pantalla QML no usa esa función: va por `satcom/link_problems.py`.
+- **Estado:** resuelto el 2026-12-20 (rama `claude/modest-heisenberg-2ash32`, verificación local, sin CI). Se corrige el código, no el docstring, porque la especificación del módulo y la de la función dicen G/T = Grx − Lrx − 10·log10 Tsys: `g_over_t_dbk` resta ahora `leg.lrx_db`. `tests/test_satcom_friis_gt_contract.py` pasa el ejemplo de arriba por el motor y obtiene C/N₀ = 94,21 / 91,21 / 84,21 dBHz con Lrx = 0 / 3 / 10 dB, igual a la forma cerrada y a C − N₀. Pantalla Balance de enlace (2026-12-21): `tests/test_satcom_maqueta_link_budget.py` ejecuta la maqueta `docs/ux/maqueta/proto.html` con Playwright y pasa sus enlaces de bajada y subida por el motor; G/T, C/N₀, Eb/N₀, Prx y el C/N₀ total del transpondedor coinciden dentro de 1e-5 dB, y al revertir AE-1 la prueba falla. Se contrasta la maqueta HTML, no la aplicación Qt real.
 
 #### AE-2 · Propagar la órbita en el tiempo
 
@@ -1939,7 +1940,16 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** Hay tres implementaciones de balance o cascada de ruido: satcom (Decimal), signals/trs_noise_link.py (float: compute_friis_cascade, compute_link_budget, compute_free_space_path_loss) y circuits/rf_sistemas.calc_ruido_rf (etapas con NF). Decidir cuál es la canónica y que las otras la reutilicen, comprobando que dan lo mismo.
 - **Evidencia / dónde:** src/academic_core/domain/signals/trs_noise_link.py:73-172; src/academic_core/domain/circuits/circuits/rf_sistemas.py:274.
-- **Estado:** pendiente: siguen las tres. «Comunicaciones» (Señales) usa la de `trs_noise_link.py` y Aeroespacial, la de `satcom`.
+- **Estado:** resuelto el 2026-12-20 (verificación local, sin CI). La canónica es satcom, que es Decimal.
+  - Hay un único motor de cascada en forma de factor de ruido: `satcom.noise.friis_noise_factor`, para 1..64 etapas, con F ≥ 1 y G > 0. Lo usan `rf_sistemas.calc_ruido_rf`, que antes tenía su Friis en float, y `trs_noise_link.compute_friis_cascade`.
+  - La FSPL única es `satcom.link.free_space_path_loss_db`. La usan `fspl_db`, `link_problems` y `link_diagram`.
+  - `trs_noise_link` delega además EIRP, Prx, G/T y kTB desde SIG-GAP-07.
+  - Pruebas:
+    - `tests/test_satcom_friis_gt_contract.py`: `friis_noise_factor` frente a `friis_temperature` y frente a la forma cerrada, a 60 dígitos; comprobación AST de que `rf_sistemas` usa el motor; sello VERIFICADO.
+    - `tests/test_signals_lab_boundaries.py`: contraste de Signals, satcom y `rf_sistemas`.
+  - Revisados y **no** duplicados:
+    - `execution/linkbudget.py` es una traza E0 de `link_problems.statement_link_budget`, con un segundo camino de comprobación deliberado;
+    - `orbital/system_model.py` solo consume el margen del enlace.
 
 #### AE-13 · Lluvia, gases y ruido de cielo según la UIT
 

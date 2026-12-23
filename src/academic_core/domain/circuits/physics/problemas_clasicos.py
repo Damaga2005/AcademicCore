@@ -74,11 +74,17 @@ def equilibrio_general_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     direcciones = _lista_vectores(entrada, "direcciones", 3)
     if len(direcciones) != 3:
         raise error("BAD_INPUT", "equilibrio_general_3d requiere exactamente 3 direcciones incógnita")
+    normas = [math.hypot(*u) for u in direcciones]
+    if min(normas) == 0:
+        raise error("BAD_INPUT", "una dirección incógnita es el vector nulo")
+    # direcciones unitarias: así cada incógnita es el módulo (con signo) de la fuerza en N
+    direcciones = [[x / n for x in u] for u, n in zip(direcciones, normas)]
     suma = [sum(f[i] for f in conocidas) for i in range(3)]
     matriz = [[direcciones[j][i] for j in range(3)] for i in range(3)]
     mags = _resolver_3x3(matriz, [-suma[0], -suma[1], -suma[2]])
     residuo = [suma[i] + sum(direcciones[j][i] * mags[j] for j in range(3)) for i in range(3)]
-    verificado = all(abs(r) < 1e-9 * max(1.0, abs(s)) for r, s in zip(residuo, suma))
+    escala_res = max([1.0] + [abs(x) for x in mags] + [abs(x) for x in suma])
+    verificado = all(abs(r) < 1e-9 * escala_res for r in residuo)
     traza.add(
         kind="metodo", rule="estatica.equilibrio_particula_3d",
         label="Equilibrio de partícula en 3D (sistema 3x3)",
@@ -170,7 +176,8 @@ def precesion_y_rotacion_libre(entrada: dict[str, Any], traza: Trace) -> dict[st
     )
     return {
         "valores": valores, "unidades": unidades,
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_rotacional", despues),
+        # en el peón la precesión sale de despejar el mismo par que se comprueba
+        "sello": Seal((VERIFIED if modo == "libre" else NUMERIC_ONLY) if verificado else DISCREPANT, "conservacion_rotacional", despues),
         "hipotesis": (
             ("solido_axisimetrico", "cumplida" if modo == "libre" else "asumida"),
             ("sin_torque_externo" if modo == "libre" else "trompo_rapido_precesion_lenta", "asumida"),
@@ -207,19 +214,30 @@ def osciladores_acoplados_modos_normales(entrada: dict[str, Any], traza: Trace) 
     raiz = math.sqrt(disc)
     lam1 = (-b_coef - raiz) / (2.0 * a_coef)
     lam2 = (-b_coef + raiz) / (2.0 * a_coef)
+    lam1 = c_coef / (a_coef * lam2)  # Vieta: restar dos números casi iguales perdía la raíz pequeña
     if lam1 <= 0 or lam2 <= 0:
         raise error("BAD_INPUT", "frecuencias propias no positivas con estos valores")
-    def _ratio(lam: float) -> float:
-        # las dos ecuaciones dan la misma razón; se usa la que no resta números casi iguales
-        una, otra = k1 + k2 - lam * m1, k2 + k3 - lam * m2
-        return una / k2 if abs(una) * m2 >= abs(otra) * m1 else k2 / otra
-    r1, r2 = _ratio(lam1), _ratio(lam2)
+    # x2/x1 = m1·(a − λ)/k2, con a − λ = semi ± h escrito para que no cancele
+    semi = ((k1 + k2) / m1 - (k2 + k3) / m2) / 2.0
+    acople = k2 * k2 / (m1 * m2)
+    h = math.hypot(semi, math.sqrt(acople))
+    if semi >= 0:
+        dif1, dif2 = semi + h, -acople / (semi + h)
+    else:
+        dif1, dif2 = -acople / (semi - h), semi - h
+    r1, r2 = m1 * dif1 / k2, m1 * dif2 / k2
+
+    def _cumple(lam: float, r: float) -> bool:
+        """Las dos ecuaciones de movimiento con (1, r) y esa pulsación: es lo que ata la razón con la frecuencia."""
+        una, otra = ((k1 + k2), -lam * m1, -k2 * r), ((k2 + k3) * r, -lam * m2 * r, -k2)
+        return all(abs(sum(x)) <= 1e-9 * sum(abs(y) for y in x) for x in (una, otra))
     ortogonalidad = m1 * 1.0 * 1.0 + m2 * r1 * r2
     residuo1 = a_coef * lam1 * lam1 + b_coef * lam1 + c_coef
     residuo2 = a_coef * lam2 * lam2 + b_coef * lam2 + c_coef
     escala = b_coef * b_coef / a_coef
     verificado = (
-        abs(residuo1) <= 1e-9 * escala and abs(residuo2) <= 1e-9 * escala
+        _cumple(lam1, r1) and _cumple(lam2, r2)
+        and abs(residuo1) <= 1e-9 * escala and abs(residuo2) <= 1e-9 * escala
         and abs(ortogonalidad) <= 1e-9 * (abs(m1) + abs(m2 * r1 * r2))
     )
     traza.add(
@@ -306,8 +324,15 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         raise error("BAD_INPUT", f"modo no soportado: {modo!r} (aleta, ntu_cruzado)")
     if modo == "aleta":
         k_cond = num(entrada, "k_W_mK")
-        perimetro = num(entrada, "perimetro_m")
-        area_t = num(entrada, "area_transversal_m2")
+        if "diametro_m" in entrada:  # aleta de aguja: sección circular del enunciado
+            if "perimetro_m" in entrada or "area_transversal_m2" in entrada:
+                raise error("BAD_INPUT", "da diametro_m o perimetro_m y area_transversal_m2, no ambos")
+            diametro = num(entrada, "diametro_m")
+            perimetro, area_t = math.pi * diametro, math.pi * diametro**2 / 4.0
+        else:
+            perimetro = num(entrada, "perimetro_m")
+            area_t = num(entrada, "area_transversal_m2")
+        adiabatica = entrada.get("punta_adiabatica") is True  # sin declararlo: longitud corregida
         longitud = num(entrada, "longitud_m")
         h_conv = num(entrada, "h_W_m2K")
         t_base = num(entrada, "T_base_K")
@@ -316,7 +341,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
             raise error("BAD_INPUT", "k/perimetro/area/longitud/h deben ser > 0")
         theta_b = t_base - t_fluido
         m_param = math.sqrt(h_conv * perimetro / (k_cond * area_t))
-        lc = longitud + area_t / perimetro
+        lc = longitud + (0.0 if adiabatica else area_t / perimetro)
         calor = math.sqrt(h_conv * perimetro * k_cond * area_t) * theta_b * math.tanh(m_param * lc)
         q_max = h_conv * perimetro * lc * theta_b
         eficiencia = calor / q_max if q_max else 0.0
@@ -330,9 +355,11 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         valores = {
             "Q_aleta_W": calor, "eficiencia_aleta": eficiencia,
             "parametro_m_1_m": m_param, "Q_max_con_longitud_corregida_W": q_max,
+            "T_extremo_K": t_fluido + _theta(lc),
         }
         unidades = {"Q_aleta_W": "W", "eficiencia_aleta": "1",
-                    "parametro_m_1_m": "1/m", "Q_max_con_longitud_corregida_W": "W"}
+                    "parametro_m_1_m": "1/m", "Q_max_con_longitud_corregida_W": "W",
+                    "T_extremo_K": "K"}
         despues = f"Q={calor:.6g} W, eta={eficiencia:.6g}"
         regla = "calor.aleta_recta_longitud_corregida"
         hipotesis = (
@@ -384,7 +411,8 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
     )
     return {
         "valores": valores, "unidades": unidades,
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "doble_camino_modo", despues),
+        # en NTU el calor del fluido frío se deduce del mismo q: no hay segundo camino
+        "sello": Seal((VERIFIED if modo == "aleta" else NUMERIC_ONLY) if verificado else DISCREPANT, "doble_camino_modo", despues),
         "hipotesis": hipotesis,
     }
 
@@ -436,31 +464,34 @@ def aberracion_esferica_lente(entrada: dict[str, Any], traza: Trace) -> dict[str
             raise error("BAD_INPUT", "el rayo marginal no converge al eje en este modelo")
         return espesor + d3[1] * (-y_in / d3[0]), y_in, d3
 
+    # foco paraxial medido desde el vértice convexo: espesor + BFL = f + t·(1 - 1/n)
+    z_par = f_par + espesor * (1.0 - 1.0 / indice)
     f_marg, y_in, d3 = foco_marginal(altura)
     f_marg_pequena, _y2, _d = foco_marginal(altura * 0.01)
-    convergencia = abs(f_marg_pequena - f_par) < abs(f_marg - f_par)
-    altura_en_foco = y_in + d3[0] * ((f_par - espesor) / d3[1]) if d3[1] != 0 else y_in
+    convergencia = abs(f_marg_pequena - z_par) < abs(f_marg - z_par)
+    altura_en_foco = y_in + d3[0] * ((z_par - espesor) / d3[1]) if d3[1] != 0 else y_in
     blur = 2.0 * abs(altura_en_foco)
-    verificado = convergencia and abs(f_marg_pequena - f_par) <= 0.01 * f_par
+    verificado = convergencia and abs(f_marg_pequena - z_par) <= 1e-3 * abs(z_par - f_marg) + 1e-12 * f_par
     traza.add(
         kind="metodo", rule="optica.aberracion_esferica_plano_convexa",
         label="Aberración esférica longitudinal (trazado exacto plano-convexa)",
         before=f"n={indice:g}, f_par={f_par:g} m, y={altura:g} m",
-        after=f"f_marginal={f_marg:.6g} m, aberracion={f_par - f_marg:.6g} m, blur={blur:.6g} m",
+        after=f"f_marginal={f_marg:.6g} m, aberracion={z_par - f_marg:.6g} m, blur={blur:.6g} m",
         why="Snell vectorial en ambas superficies; segundo camino: convergencia al limite paraxial con altura/100.",
     )
     return {
         "valores": {
             "focal_marginal_m": f_marg,
-            "aberracion_longitudinal_m": f_par - f_marg,
+            "aberracion_longitudinal_m": z_par - f_marg,
+            "foco_paraxial_desde_vertice_m": z_par,
             "diametro_circulo_confusion_en_foco_m": blur,
             "focal_paraxial_m": f_par,
         },
         "unidades": {
-            "focal_marginal_m": "m", "aberracion_longitudinal_m": "m",
+            "focal_marginal_m": "m", "aberracion_longitudinal_m": "m", "foco_paraxial_desde_vertice_m": "m",
             "diametro_circulo_confusion_en_foco_m": "m", "focal_paraxial_m": "m",
         },
-        "sello": Seal(VERIFIED if verificado else NUMERIC_ONLY, "convergencia_limite_paraxial", f"f(y/100)={f_marg_pequena:.6g}, f_par={f_par:.6g}"),
+        "sello": Seal(VERIFIED if verificado else NUMERIC_ONLY, "convergencia_limite_paraxial", f"z(y/100)={f_marg_pequena:.6g}, z_paraxial={z_par:.6g}"),
         "hipotesis": (
             ("lente_plano_convexa_declarada", "asumida"),
             ("rayo_meridional_unico", "asumida"),
@@ -550,26 +581,30 @@ def rotacion_libre_euler_general(entrada: dict[str, Any], traza: Trace) -> dict[
     if isinstance(n_pasos_raw, bool) or not isinstance(n_pasos_raw, (int, float)) or int(n_pasos_raw) != n_pasos_raw or int(n_pasos_raw) <= 0:
         raise error("BAD_INPUT", f"«n_pasos» debe ser un entero positivo, llegó {n_pasos_raw!r}")
     n_pasos = int(n_pasos_raw)
+    if n_pasos > 500_000:
+        raise error("BAD_INPUT", f"«n_pasos» ≤ 500000 (presupuesto de cálculo declarado), llegó {n_pasos}")
     if min(i1, i2, i3) <= 0 or t_eval < 0:
         raise error("BAD_INPUT", "I1/I2/I3 > 0 y t_evaluacion_s >= 0 requeridos")
     inertias = (i1, i2, i3)
 
-    def deriv(w: list[float]) -> list[float]:
-        return [
-            (i2 - i3) * w[1] * w[2] / i1,
-            (i3 - i1) * w[2] * w[0] / i2,
-            (i1 - i2) * w[0] * w[1] / i3,
-        ]
-
     w = list(w0)
     if t_eval > 0:
         dt = t_eval / n_pasos
+        # RK4 escrito por componentes: las mismas operaciones y en el mismo orden, sin listas por etapa
+        x, y, z = w
+        d1, d2, d3, h = i2 - i3, i3 - i1, i1 - i2, 0.5 * dt
         for _ in range(n_pasos):
-            k1v = deriv(w)
-            k2v = deriv([w[i] + 0.5 * dt * k1v[i] for i in range(3)])
-            k3v = deriv([w[i] + 0.5 * dt * k2v[i] for i in range(3)])
-            k4v = deriv([w[i] + dt * k3v[i] for i in range(3)])
-            w = [w[i] + dt * (k1v[i] + 2 * k2v[i] + 2 * k3v[i] + k4v[i]) / 6.0 for i in range(3)]
+            a1, b1, c1 = d1 * y * z / i1, d2 * z * x / i2, d3 * x * y / i3
+            u, v, s = x + h * a1, y + h * b1, z + h * c1
+            a2, b2, c2 = d1 * v * s / i1, d2 * s * u / i2, d3 * u * v / i3
+            u, v, s = x + h * a2, y + h * b2, z + h * c2
+            a3, b3, c3 = d1 * v * s / i1, d2 * s * u / i2, d3 * u * v / i3
+            u, v, s = x + dt * a3, y + dt * b3, z + dt * c3
+            a4, b4, c4 = d1 * v * s / i1, d2 * s * u / i2, d3 * u * v / i3
+            x = x + dt * (a1 + 2 * a2 + 2 * a3 + a4) / 6.0
+            y = y + dt * (b1 + 2 * b2 + 2 * b3 + b4) / 6.0
+            z = z + dt * (c1 + 2 * c2 + 2 * c3 + c4) / 6.0
+        w = [x, y, z]
 
     def energia(v: list[float]) -> float:
         return 0.5 * sum(inertias[i] * v[i] ** 2 for i in range(3))
@@ -623,7 +658,7 @@ def potencial_efectivo_orbita(entrada: dict[str, Any], traza: Trace) -> dict[str
     if min(mu, h_esp, r_eval) <= 0:
         raise error("BAD_INPUT", "mu_m3_s2, h_especifico_m2_s y r_m deben ser > 0")
     disc = mu * mu + 2.0 * eps * h_esp * h_esp
-    if disc < 0:
+    if disc < -1e-12 * mu * mu:
         raise error("BAD_INPUT", "estado imposible: discriminante negativo (eps por debajo del minimo de U_eff)")
     raiz = math.sqrt(disc)
     if eps == 0.0:
@@ -783,6 +818,9 @@ def histeresis_magnetica_puntos(entrada: dict[str, Any], traza: Trace) -> dict[s
             h1, b1 = puntos[i]
             h2, b2 = puntos[(i + 1) % len(puntos)]
             v1, v2 = (h1, h2) if eje == 0 else (b1, b2)
+            if v1 == objetivo:
+                vals.append(b1 if eje == 0 else h1)
+                continue
             if v1 == v2:
                 continue
             if (v1 - objetivo) * (v2 - objetivo) < 0:
@@ -847,9 +885,9 @@ def verificacion_contorno_interfaz(entrada: dict[str, Any], traza: Trace) -> dic
     mu1 = num(entrada, "mu1_H_m")
     mu2 = num(entrada, "mu2_H_m")
     sigma_libre = num(entrada, "sigma_libre_C_m2")
-    if fnorm := math.sqrt(sum(x * x for x in nrm_raw)):
-        if fnorm <= 0:
-            raise error("BAD_INPUT", "normal debe ser no nula")
+    fnorm = math.sqrt(sum(x * x for x in nrm_raw))
+    if fnorm <= 0:
+        raise error("BAD_INPUT", "normal debe ser no nula")
     nrm = [x / fnorm for x in nrm_raw]
     if min(eps1, eps2, mu1, mu2) <= 0:
         raise error("BAD_INPUT", "eps1/eps2/mu1/mu2 deben ser > 0")
@@ -964,9 +1002,11 @@ def transmisibilidad_vibracion(entrada: dict[str, Any], traza: Trace) -> dict[st
     r_coc = f_exc / f_natural
     denom = math.sqrt((1.0 - r_coc * r_coc) ** 2 + (2.0 * zeta * r_coc) ** 2)
     numerador = math.sqrt(1.0 + (2.0 * zeta * r_coc) ** 2)
-    tr = numerador / denom if denom > 0 else float("inf")
+    if denom == 0:
+        raise error("BAD_INPUT", "resonancia sin amortiguamiento (r = 1, zeta = 0): transmisibilidad infinita")
+    tr = numerador / denom
     complejo = abs(complex(1.0, 2.0 * zeta * r_coc) / complex(1.0 - r_coc * r_coc, 2.0 * zeta * r_coc))
-    verificado = math.isclose(tr, complejo, rel_tol=1e-9, abs_tol=1e-15) if math.isfinite(tr) else denom == 0.0
+    verificado = math.isclose(tr, complejo, rel_tol=1e-9, abs_tol=1e-15)
     zona = "aislamiento (r > sqrt(2))" if r_coc > math.sqrt(2.0) else "amplificacion (r < sqrt(2))"
     traza.add(
         kind="metodo", rule="vibraciones.transmisibilidad_1gl",
@@ -1310,7 +1350,7 @@ def aberracion_cromatica_lente(entrada: dict[str, Any], traza: Trace) -> dict[st
     h_azul = altura * (1.0 - f_media / f_azul)
     h_rojo = altura * (1.0 - f_media / f_roja)
     blur = abs(h_azul - h_rojo)
-    abbe = n_media / (n_azul - n_rojo) if n_azul != n_rojo else float("inf")
+    abbe = (n_media - 1.0) / (n_azul - n_rojo) if n_azul != n_rojo else float("inf")
     delta_rel = delta_f / f_media if f_media > 0 else 0.0
     delta_rel2 = (n_azul - n_rojo) / ((n_azul - 1.0) * (n_rojo - 1.0)) * (n_media - 1.0) * (f_media / f_media)
     # Identidad exacta: df/f_media con f_media=(f_a+f_r)/2 => (f_r-f_a)/f_media; se verifica contra la forma en indices:

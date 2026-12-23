@@ -607,12 +607,26 @@ def coincidencias(e: BoolExpr, ley: Ley, *, ruta_fija: tuple[int, ...] | None = 
     """Aplicaciones de ``ley`` en ``e`` (en un nodo concreto si ``ruta_fija``), sin
     duplicados (mismo resultado y mismo subtérmino), en orden determinista: preorden de
     los nodos y, en cada nodo, el orden de :func:`_locales`. Como mucho ``limite``."""
+    tp_pat = None if ley.nario else type(ley.patron)
+    filtrar_tipo = (tp_pat is not None and tp_pat is not Var)
+    nodos = [(ruta_fija, _nodo(e, ruta_fija))] if ruta_fija is not None else _recorrer(e)
+    if limite == 1:
+        for ruta, t in nodos:
+            if filtrar_tipo and type(t) is not tp_pat:
+                continue
+            comprobar()
+            loc = _locales(ley, t)
+            if loc:
+                idx, sus, antes, despues, nuevo = loc[0]
+                return [Coincidencia(ley, ruta, idx, sus, antes, despues, reemplazar(e, ruta, nuevo))]
+        return []
     uniq: dict = {}
     crudas = 0                            # con repetidas: el corte entre nodos de siempre
-    nodos = [(ruta_fija, _nodo(e, ruta_fija))] if ruta_fija is not None else _recorrer(e)
     for ruta, t in nodos:
         if crudas >= limite:
             break
+        if filtrar_tipo and type(t) is not tp_pat:
+            continue
         comprobar()                       # cancelación (DL-13): la UI calcula en un hilo
         for idx, sus, antes, despues, nuevo in _locales(ley, t):
             if len(uniq) >= limite:       # lo que siga ya no entraría en la lista
@@ -662,11 +676,18 @@ def _rehacer(cls, resto: list[BoolExpr], nuevo: BoolExpr) -> BoolExpr:
 
 
 def _recorrer(e: BoolExpr, ruta: tuple[int, ...] = ()) -> Iterator[tuple[tuple[int, ...], BoolExpr]]:
-    """Nodos en preorden con su ruta (iterativo)."""
+    """Nodos en preorden con su ruta (iterativo, sin construir tuplas temporales en hojas)."""
     stack = [(ruta, e)]
     while stack:
         r, n = stack.pop()
         yield r, n
-        for i in reversed(range(len(n.children))):
-            stack.append(((*r, i), n.children[i]))
+        tn = type(n)
+        if tn is Var or tn is Const:
+            continue
+        if tn is Not:
+            stack.append(((*r, 0), n.arg))
+            continue
+        ch = n.children
+        for i in range(len(ch) - 1, -1, -1):
+            stack.append(((*r, i), ch[i]))
 

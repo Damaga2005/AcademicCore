@@ -18,6 +18,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.validacion_examenes_mit import CASOS as CASOS_MIT
+from academic_core.domain.circuits.physics.validacion_examenes_dispositivos import CASOS as CASOS_DE
+from academic_core.domain.circuits.physics.validacion_examenes_ntnu import CASOS as CASOS_NTNU
+from academic_core.domain.circuits.physics.validacion_examenes_lmu import CASOS as CASOS_LMU
+from academic_core.domain.circuits.physics.validacion_examenes_usask import CASOS as CASOS_USASK
+from academic_core.domain.circuits.physics.validacion_examenes_upc import CASOS as CASOS_UPC
+from academic_core.domain.circuits.physics.validacion_openstax import EJEMPLOS, SIN_RESOLVER
 
 
 @dataclass(frozen=True)
@@ -398,7 +405,7 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
     CasoValidacion(
         id="V41", fuente="UPC Reevaluación EAFO Junio 2024 P1 (láser 680 nm 45°, rho_perp=-0.71)",
         tipo="oficial", operacion="calculadora_incidencia_oblicua_i_conductors",
-        entrada={"frecuencia_hz": 441176470.5882353, "n1": 1.0, "n2": 4.23,
+        entrada={"frecuencia_hz": 441176470588235.3, "n1": 1.0, "n2": 4.23,
                  "angulo_incidencia_deg": 45.0, "alpha_i_deg": 0.0, "c": 300000000.0,
                  "tipo_medio_2": "dielectrico", "potencia_incidente_W_m2": 1.0},
         cantidad="rho_TE.modulo", esperado=0.71, unidad="1",
@@ -451,7 +458,33 @@ CASOS_VALIDACION: tuple[CasoValidacion, ...] = (
 
 # Casos conocidos que el motor NO resuelve directamente desde el enunciado.
 # Se cuentan aparte y nunca como resueltos (regla 11).
-CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = ()
+CASOS_NO_SOPORTADOS: tuple[dict[str, str], ...] = tuple(
+    {"id": f"OpenStax {ejemplo}", "motivo": f"SIN SOPORTE: {motivo}"} for ejemplo, motivo in SIN_RESOLVER)
+
+
+def _casos_openstax() -> tuple[CasoValidacion, ...]:
+    return tuple(
+        CasoValidacion(
+            id=f"{ident}-{i}", fuente=f"OpenStax University Physics, ejemplo {ejemplo}", tipo="oficial",
+            operacion=op, entrada=entrada, cantidad=cantidad, esperado=esperado, unidad=unidad,
+            tol_rel=tol, tol_abs=0.0, nota_tolerancia="redondeo de la respuesta impresa")
+        for ident, ejemplo, op, entrada, _relleno, respuestas, tol in EJEMPLOS
+        for i, (cantidad, esperado, unidad) in enumerate(respuestas, 1))
+
+
+CASOS_VALIDACION += _casos_openstax()
+
+
+def _casos_upc() -> tuple[CasoValidacion, ...]:
+    return tuple(
+        CasoValidacion(
+            id=f"{ident}-{i}", fuente=fuente, tipo="oficial", operacion=op, entrada=entrada,
+            cantidad=cantidad, esperado=esperado, unidad=unidad, tol_rel=tol, tol_abs=0.0, nota_tolerancia=nota)
+        for ident, fuente, op, entrada, respuestas, nota in CASOS_UPC + CASOS_MIT + CASOS_USASK + CASOS_LMU + CASOS_NTNU + CASOS_DE
+        for i, (cantidad, esperado, unidad, tol) in enumerate(respuestas, 1))
+
+
+CASOS_VALIDACION += _casos_upc()
 
 
 def ejecutar_validacion_externa() -> dict[str, Any]:
@@ -484,12 +517,17 @@ def ejecutar_validacion_externa() -> dict[str, Any]:
             fila["detalle_error"] = "resultado no ok del motor"
             detalle.append(fila)
             continue
-        # `cantidad` admite rutas punteadas (p. ej. "rho_TE.modulo") sobre dicts anidados
+        # `cantidad` admite rutas punteadas ("rho_TE.modulo", "r_CM.1") sobre dicts y vectores
         motor = res.valores
         for parte in caso.cantidad.split("."):
-            motor = motor.get(parte) if isinstance(motor, dict) else None
+            if isinstance(motor, (list, tuple)) and parte.isdigit():
+                motor = motor[int(parte)] if int(parte) < len(motor) else None
+            else:
+                motor = motor.get(parte) if isinstance(motor, dict) else None
             if motor is None:
                 break
+        if caso.unidad == "sí/no" and isinstance(motor, bool):
+            motor = float(motor)  # respuestas «se conserva / no se conserva»
         if not isinstance(motor, (int, float)) or isinstance(motor, bool):
             fila["estado"] = "sin_valor"
             detalle.append(fila)

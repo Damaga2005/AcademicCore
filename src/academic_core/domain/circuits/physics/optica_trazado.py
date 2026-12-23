@@ -9,13 +9,33 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics import datos_vidrios as _vidrios
-from academic_core.domain.circuits.physics.contrato import error, num, req
+from academic_core.domain.circuits.physics.contrato import error, num, req, veredicto_con_redondeo
 from academic_core.domain.circuits.physics.seidel import (  # noqa: F401 - se movieron a seidel.py
     seidel_con_stop_desplazado,
     seidel_desde_geometria,
     seidel_desde_traza_paraxial,
     seidel_stop_desde_posicion,
 )
+
+
+def _en_rama(zeta: float, radio: float, k: float) -> bool:
+    """True si el punto está en la hoja del vértice (no en la otra cara de la esfera o cuádrica)."""
+    return (1.0 + k) * zeta / radio <= 1.0 + 1e-9
+
+
+def _medios(n_antes: list, n_despues: list) -> None:
+    """El índice tras una superficie es el de antes de la siguiente; todos positivos (sin espejos)."""
+    if any(n < 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "los índices de refracción deben ser positivos (no se modelan espejos)")
+    if any(not math.isclose(b, a, rel_tol=1e-9) for a, b in zip(n_antes[1:], n_despues)):
+        raise error("BAD_INPUT", "indices_antes[i+1] debe coincidir con indices_despues[i]: es el mismo medio")
+
+
+def _limite_paraxial_ok(trazar, ym_paraxial: float, escala: float) -> bool:
+    """El trazado exacto con apertura 1e-5 veces menor debe reproducir la altura paraxial de salida."""
+    return math.isclose(trazar(1e-5)[0][-1] / 1e-5, ym_paraxial, rel_tol=1e-5, abs_tol=1e-6 * escala)
+
+
 
 
 def aberraciones_seidel_aplicacion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -49,7 +69,7 @@ def aberraciones_seidel_aplicacion(entrada: dict[str, Any], traza: Trace) -> dic
     w90 = onda(1.0, math.pi / 2.0)
     w180 = onda(1.0, math.pi)
     identidad = 2.0 * (w131 * h_campo + w311 * h_campo ** 3)
-    verificado = math.isclose(w0 - w180, identidad, rel_tol=1e-12, abs_tol=1e-15)
+    verificado = math.isclose(w0 - w180, identidad, rel_tol=1e-12, abs_tol=1e-15 + 1e-14 * max(abs(w0), abs(w180)))
     traza.add(
         kind="metodo", rule="optica.seidel_tercer_orden",
         label="Aplicación de coeficientes de Seidel (tercer orden)",
@@ -109,6 +129,7 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
         raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
@@ -143,7 +164,7 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             return None
         raiz = math.sqrt(disc)
         for t_par in (-b - raiz, -b + raiz):
-            if t_par > 1e-12:
+            if t_par > 1e-12 and _en_rama(oz + dz * t_par - zv, radio, 0.0):
                 return (oz + dz * t_par, oy + dy * t_par)
         return None
 
@@ -167,11 +188,11 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         ty = eta * dy + (eta * cos_i - cos_t) * ny
         return normalizar(tz, ty)
 
-    def trazar_exactos() -> tuple[list[float], list[float]]:
+    def trazar_exactos(escala: float = 1.0) -> tuple[list[float], list[float]]:
         alturas_m: list[float] = []
         alturas_p: list[float] = []
         origen = (-dist_obj, 0.0)
-        dir_m = normalizar(z_stop + dist_obj, radio_stop)
+        dir_m = normalizar(z_stop + dist_obj, radio_stop * escala)
         dir_p = normalizar(z_stop + dist_obj, 0.0)
         oz_m, oy_m = origen
         oz_p, oy_p = origen
@@ -219,10 +240,10 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
                 ym_c += espesores[j] * um_c
                 yp_c += espesores[j] * up_c
         h_out = n_despues[-1] * (yp_c * um_c - ym_c * up_c)
-        return h_in, h_out
+        return h_in, h_out, ym_c
 
-    h_in, h_out = trazar_paraxial()
-    verificado = math.isclose(h_in, h_out, rel_tol=1e-9)
+    h_in, h_out, ym_salida = trazar_paraxial()
+    verificado = _limite_paraxial_ok(trazar_exactos, ym_salida, radio_stop)
     # Foco imagen aproximado desde el rayo marginal a la salida
     traza.add(
         kind="metodo", rule="optica.trazado_exacto_stop",
@@ -248,7 +269,8 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             "invariante_lagrange_salida": "1",
             "numero_superficies": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_paraxial_companero", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
+        # con el objeto muy lejano el trazado exacto pierde cifras del orden de eps·d²/R: sin decidir
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(trazar_exactos(1e-5)[0][-1] / 1e-5, ym_salida, dist_obj ** 2 / min(abs(r) for r in radios)), "limite_apertura_pequena_companero", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
         "hipotesis": (
             ("trazado_meridional_exacto_2d", "cumplida"),
             ("objeto_puntual_en_el_eje", "cumplida"),
@@ -283,6 +305,7 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
@@ -325,9 +348,10 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
             if disc < 0:
                 return None
             raiz = math.sqrt(disc)
-            raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+            q_par = -0.5 * (coef_b + math.copysign(raiz, coef_b if coef_b != 0 else 1.0))
+            raices = sorted([q_par / coef_a, coef_c / q_par]) if q_par != 0 else [0.0]
         for t_par in raices:
-            if t_par > 1e-12:
+            if t_par > 1e-12 and _en_rama(oz + dz * t_par - zv, radio, conicas[j]):
                 return (oz + dz * t_par, oy + dy * t_par)
         return None
 
@@ -350,11 +374,11 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         ty = eta * dy + (eta * cos_i - cos_t) * ny
         return normalizar(tz, ty)
 
-    def trazar_exactos() -> tuple[list[float], list[float]]:
+    def trazar_exactos(escala: float = 1.0) -> tuple[list[float], list[float]]:
         alturas_m: list[float] = []
         alturas_p: list[float] = []
         origen = (-dist_obj, 0.0)
-        dir_m = normalizar(z_stop + dist_obj, radio_stop)
+        dir_m = normalizar(z_stop + dist_obj, radio_stop * escala)
         dir_p = normalizar(z_stop + dist_obj, 0.0)
         oz_m, oy_m = origen
         oz_p, oy_p = origen
@@ -391,7 +415,7 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
             ym_c += espesores[j] * um_c
             yp_c += espesores[j] * up_c
     h_out = n_despues[-1] * (yp_c * um_c - ym_c * up_c)
-    verificado = math.isclose(h_in, h_out, rel_tol=1e-9)
+    verificado = _limite_paraxial_ok(trazar_exactos, ym_c, radio_stop)
     traza.add(
         kind="metodo", rule="optica.trazado_exacto_conico_stop",
         label="Trazado exacto meridional con superficies conicas y stop fisico",
@@ -416,7 +440,7 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
             "invariante_lagrange_salida": "1",
             "numero_superficies": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_paraxial_conico", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "limite_apertura_pequena_conico", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
         "hipotesis": (
             ("trazado_meridional_exacto_2d", "cumplida"),
             ("superficies_conicas_cristal_homogeneo", "cumplida"),
@@ -456,6 +480,7 @@ def sensibilidad_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
@@ -514,9 +539,10 @@ def sensibilidad_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
                 if disc < 0:
                     return None
                 raiz = math.sqrt(disc)
-                raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+                q_par = -0.5 * (coef_b + math.copysign(raiz, coef_b if coef_b != 0 else 1.0))
+                raices = sorted([q_par / coef_a, coef_c / q_par]) if q_par != 0 else [0.0]
             for t_par in raices:
-                if t_par > 1e-12:
+                if t_par > 1e-12 and _en_rama(oz + dz * t_par - zv, radio, k_con):
                     return (oz + dz * t_par, oy + dy * t_par)
             return None
 
@@ -596,7 +622,7 @@ def sensibilidad_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
     delta_d_sal = realizaciones["descentrado_mas"][0][-1] - nom_m[-1]
     delta_r_sal = realizaciones["radio_mas"][0][-1] - nom_m[-1]
     def _acuerda(central: float, unilateral: float) -> bool:
-        return abs(central - unilateral) <= 0.1 * max(1.0, abs(central))
+        return abs(central - unilateral) <= 0.05 * abs(central) + 1e-6
     verificado = (_acuerda(sens_d_sal, delta_d_sal / paso_d)
                   and _acuerda(sens_r_sal, delta_r_sal / paso_r))
     traza.add(
@@ -644,7 +670,7 @@ def sensibilidad_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
     }
 
 
-def presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+def _presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Presupuesto RSS de tolerancias sobre el trazado exacto conico (PHY-OPT-001).
 
     Misma entrada base que trazado_optico_conico, mas los pasos de
@@ -678,6 +704,7 @@ def presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dic
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     n_sup = len(radios)
@@ -743,9 +770,10 @@ def presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dic
                 if disc < 0:
                     return None
                 raiz = math.sqrt(disc)
-                raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+                q_par = -0.5 * (coef_b + math.copysign(raiz, coef_b if coef_b != 0 else 1.0))
+                raices = sorted([q_par / coef_a, coef_c / q_par]) if q_par != 0 else [0.0]
             for t_par in raices:
-                if t_par > 1e-12:
+                if t_par > 1e-12 and _en_rama(oz + dz * t_par - zv, radio, k_con):
                     return (oz + dz * t_par, oy + dy * t_par)
             return None
 
@@ -891,7 +919,7 @@ def presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dic
     }
 
 
-def presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+def _presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Presupuesto correlacionado de tolerancias sobre el trazado exacto (PHY-OPT-001).
 
     Misma entrada base y pasos FD que presupuesto_tolerancias_optica,
@@ -920,6 +948,7 @@ def presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trace
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     n_sup = len(radios)
@@ -1022,9 +1051,10 @@ def presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trace
                 if disc < 0:
                     return None
                 raiz = math.sqrt(disc)
-                raices = sorted([(-coef_b - raiz) / (2.0 * coef_a), (-coef_b + raiz) / (2.0 * coef_a)])
+                q_par = -0.5 * (coef_b + math.copysign(raiz, coef_b if coef_b != 0 else 1.0))
+                raices = sorted([q_par / coef_a, coef_c / q_par]) if q_par != 0 else [0.0]
             for t_par in raices:
-                if t_par > 1e-12:
+                if t_par > 1e-12 and _en_rama(oz + dz * t_par - zv, radio, k_con):
                     return (oz + dz * t_par, oy + dy * t_par)
             return None
 
@@ -1195,6 +1225,7 @@ def epsilon_stop_trazado_exacto(entrada: dict[str, Any], traza: Trace) -> dict[s
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
@@ -1246,6 +1277,8 @@ def epsilon_stop_trazado_exacto(entrada: dict[str, Any], traza: Trace) -> dict[s
             else:
                 raices = sorted([q_par / coef_a, coef_c / q_par])
         for t_par in raices:
+            if not _en_rama(oz + dz * t_par - zv, radio, k_con):
+                continue
             if t_par > 1e-12:
                 return (oz + dz * t_par, oy + dy * t_par)
             if t_par >= -1e-15:
@@ -1273,7 +1306,8 @@ def epsilon_stop_trazado_exacto(entrada: dict[str, Any], traza: Trace) -> dict[s
 
     def trazar(y0: float, u0: float):
         # Segmentos: (origen, direccion, punto_final o None para la prolongacion)
-        oz, oy = 0.0, y0
+        retroceso = 0.5 * abs(radios[0]) if math.isfinite(radios[0]) else 0.0
+        oz, oy = -retroceso, y0 - u0 * retroceso
         direccion = normalizar(1.0, u0)
         segmentos: list[tuple[tuple[float, float], tuple[float, float], tuple[float, float] | None]] = []
         puntos: list[tuple[float, float]] = [(oz, oy)]
@@ -1406,6 +1440,7 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
@@ -1499,6 +1534,8 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             else:
                 raices = sorted([q_par / coef_a, coef_c / q_par])
         for t_par in raices:
+            if not _en_rama(oz + dz * t_par - zv, radio, k_con):
+                continue
             if t_par > 1e-12:
                 return t_par
             if t_par >= -1e-15:
@@ -1565,11 +1602,11 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         ty = eta * dy + (eta * cos_i - cos_t) * ny
         return normalizar(tz, ty)
 
-    def trazar_exactos() -> tuple[list[float], list[float]]:
+    def trazar_exactos(escala: float = 1.0) -> tuple[list[float], list[float]]:
         alturas_m: list[float] = []
         alturas_p: list[float] = []
         origen = (-dist_obj, 0.0)
-        dir_m = normalizar(z_stop + dist_obj, radio_stop)
+        dir_m = normalizar(z_stop + dist_obj, radio_stop * escala)
         dir_p = normalizar(z_stop + dist_obj, 0.0)
         oz_m, oy_m = origen
         oz_p, oy_p = origen
@@ -1604,7 +1641,7 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             ym_c += espesores[j] * um_c
             yp_c += espesores[j] * up_c
     h_out = n_despues[-1] * (yp_c * um_c - ym_c * up_c)
-    verificado = math.isclose(h_in, h_out, rel_tol=1e-9)
+    verificado = _limite_paraxial_ok(trazar_exactos, ym_c, radio_stop)
     traza.add(
         kind="metodo", rule="optica.trazado_exacto_asferico_stop",
         label="Trazado exacto meridional asferico polinomico con stop fisico",
@@ -1629,7 +1666,7 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             "invariante_lagrange_salida": "1",
             "numero_superficies": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_paraxial_asferico", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "limite_apertura_pequena_asferico", f"H_in={h_in:.6g}, H_out={h_out:.6g}"),
         "hipotesis": (
             ("trazado_meridional_exacto_2d", "cumplida"),
             ("coeficientes_asfericos_suministrados", "cumplida"),
@@ -1670,6 +1707,7 @@ def trazado_optico_skew_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     radios = _lista("radios_m")
     n_antes = _lista("indices_antes")
     n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
     espesores = _lista("espesores_siguientes_m", minimo=0)
     conicas = _lista("constantes_conicas_k")
     if len({len(radios), len(n_antes), len(n_despues), len(conicas)}) != 1 \
@@ -1726,6 +1764,8 @@ def trazado_optico_skew_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             else:
                 raices = sorted([q_par / coef_a, coef_c / q_par])
         for t_par in raices:
+            if not _en_rama(p0[2] + dvec[2] * t_par - zv, radio, k_con):
+                continue
             if t_par > 1e-12:
                 return (p0[0] + dvec[0] * t_par, p0[1] + dvec[1] * t_par, p0[2] + dvec[2] * t_par)
             if t_par >= -1e-15:
@@ -1891,3 +1931,31 @@ def dispersion_vidrio_catalogo(entrada: dict[str, Any], traza: Trace) -> dict[st
             ("longitud_dentro_de_rango_fuente", "cumplida"),
         ),
     }
+
+
+def _con_paso_reducido(calcular_presupuesto, entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Segundo camino: repetir con los pasos de diferencias finitas a la mitad y comparar la sigma."""
+    r = calcular_presupuesto(entrada, traza)
+    mitad = dict(entrada)
+    for clave in ("paso_descentrado_m", "paso_radio_m", "paso_constante_conica"):
+        mitad[clave] = num(entrada, clave) / 2.0
+    otra = calcular_presupuesto(mitad, Trace())["valores"]["sigma_marginal_salida_m"]
+    sigma = r["valores"]["sigma_marginal_salida_m"]
+    escala = max(sigma, r["valores"].get("sigma_marginal_salida_independiente_m") or 0.0)
+    ok = abs(sigma - otra) <= 1e-3 * escala
+    r["sello"] = Seal(VERIFIED if ok else DISCREPANT, "convergencia_del_paso_fd", f"sigma={sigma:.6g} m, con paso/2={otra:.6g} m")
+    return r
+
+
+def presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    return _con_paso_reducido(_presupuesto_tolerancias_optica, entrada, traza)
+
+
+presupuesto_tolerancias_optica.__doc__ = _presupuesto_tolerancias_optica.__doc__
+
+
+def presupuesto_tolerancias_correlacionado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    return _con_paso_reducido(_presupuesto_tolerancias_correlacionado, entrada, traza)
+
+
+presupuesto_tolerancias_correlacionado.__doc__ = _presupuesto_tolerancias_correlacionado.__doc__

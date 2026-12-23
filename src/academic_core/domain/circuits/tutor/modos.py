@@ -214,11 +214,36 @@ class SesionAsistida:
                      if k != "0"}
         self._ref.update({f"I({k})": Fraction(v) for k, v in self.informe.solucion.corrientes.items()})
         self._ref = {(k if k.startswith("I(") else f"V({k})"): v for k, v in self._ref.items()}
+        self._unidades = {k: ("A" if k.startswith("I(") else "V") for k in self._ref}
         self.orden = sorted(self._ref)
         self.hechas: dict = {}
         self.desvios: list = []
         self.metodo_elegido = None
         self._validos = None
+
+    @classmethod
+    def desde_explicable(cls, explicable) -> "SesionAsistida":
+        """Crea una sesión asistida paso a paso desde cualquier ``Explicable``
+        (transitorio, fasores, calculadoras, etc.), no solo DC lineal."""
+        self = cls.__new__(cls)
+        self.circuito = None
+        self.informe = explicable
+        self._ref = {}
+        self._unidades = {}
+        for r in explicable.resultados:
+            if _preguntable(r):
+                d = _dec(r.valor)
+                if d is not None:
+                    self._ref[r.nombre] = Fraction(d)
+                    self._unidades[r.nombre] = r.unidad
+        if not self._ref:
+            raise ModoInvalido("el explicable no tiene incógnitas numéricas para el modo asistido")
+        self.orden = list(self._ref)
+        self.hechas = {}
+        self.desvios = []
+        self.metodo_elegido = explicable.metodo
+        self._validos = (explicable.metodo,) if explicable.metodo else ()
+        return self
 
     # -- método --
     def metodos_validos(self) -> tuple:
@@ -260,7 +285,7 @@ class SesionAsistida:
         k = self.siguiente
         if k is None:
             raise ModoInvalido("ya están todas las incógnitas")
-        unidad = "A" if k.startswith("I(") else "V"
+        unidad = self._unidades.get(k, "A" if k.startswith("I(") else "V")
         ref = self._ref[k]
         p = Pregunta(f"num:{k}", "numero", k, unidad, (), str(_dec(ref)), "", None)
         ev = evalua(p, valor)

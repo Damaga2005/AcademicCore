@@ -20,14 +20,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from academic_core.ui.workspace import Tabs, button_icon
-from academic_core.domain.signals.audio_lab import (
-    AudioPlaybackService,
-    AudioSynthesizer,
-)
-from academic_core.domain.signals.dtmf import (
-    detect_dtmf_key,
-    generate_dtmf_tone,
-)
 from academic_core.ui.signals_plots import (
     AudioOscilloscopeWidget,
     AudioSpectrumPlotWidget,
@@ -254,7 +246,7 @@ class AudioSynthesisTabMixin:
 
         btn_stop = button_icon(QPushButton("Detener toda reproducción"), "square")
         btn_stop.setProperty("class", "danger")
-        btn_stop.clicked.connect(AudioPlaybackService.stop)
+        btn_stop.clicked.connect(self.svc.stop_audio)
         ctrl_lay.addWidget(btn_stop)
         ctrl_lay.addStretch(1)
 
@@ -298,26 +290,26 @@ class AudioSynthesisTabMixin:
     def _get_dither_test_signal(self) -> List[float]:
         idx = self.combo_dither_sig.currentIndex()
         if idx == 1:
-            return AudioSynthesizer.generate_chirp(100.0, 5000.0, duration_s=1.2, sample_rate=44100, amplitude=0.7)
+            return self.svc.audio_chirp(100.0, 5000.0, duration_s=1.2, sample_rate=44100, amplitude=0.7)
         elif idx == 2:
-            return AudioSynthesizer.generate_pink_noise(duration_s=1.2, sample_rate=44100, amplitude=0.6)
+            return self.svc.audio_pink_noise(duration_s=1.2, sample_rate=44100, amplitude=0.6)
         elif idx == 3:
-            return AudioSynthesizer.generate_multitone([440.0, 880.0, 1320.0], [1.0, 0.5, 0.25], duration_s=1.2, sample_rate=44100)
-        return AudioSynthesizer.generate_sine(440.0, duration_s=1.2, sample_rate=44100, amplitude=0.7)
+            return self.svc.audio_multitone([440.0, 880.0, 1320.0], [1.0, 0.5, 0.25], duration_s=1.2, sample_rate=44100)
+        return self.svc.audio_sine(440.0, duration_s=1.2, sample_rate=44100, amplitude=0.7)
 
     def _get_filter_test_signal(self) -> List[float]:
         idx = self.combo_filter_sig.currentIndex()
         if idx == 1:
-            return AudioSynthesizer.generate_white_noise(duration_s=1.5, sample_rate=44100, amplitude=0.4)
+            return self.svc.audio_white_noise(duration_s=1.5, sample_rate=44100, amplitude=0.4)
         elif idx == 2:
-            return AudioSynthesizer.generate_sine(1000.0, duration_s=1.5, sample_rate=44100, amplitude=0.7)
-        return AudioSynthesizer.generate_chirp(100.0, 10000.0, duration_s=1.5, sample_rate=44100, amplitude=0.7)
+            return self.svc.audio_sine(1000.0, duration_s=1.5, sample_rate=44100, amplitude=0.7)
+        return self.svc.audio_chirp(100.0, 10000.0, duration_s=1.5, sample_rate=44100, amplitude=0.7)
 
     def _run_audio_lab_analysis(self) -> None:
         """Initial baseline analysis on panel startup (DTMF Key '5')."""
         if hasattr(self, "plot_audio_dtmf"):
-            sig = generate_dtmf_tone(key="5", duration_s=0.08, fm=8000.0)
-            det = detect_dtmf_key(sig)
+            sig = self.svc.generate_dtmf(key="5", duration_s=0.08, fm=8000.0)
+            det = self.svc.detect_dtmf(sig)
             self.plot_audio_dtmf.set_powers(
                 low_powers=det.low_group_powers,
                 high_powers=det.high_group_powers,

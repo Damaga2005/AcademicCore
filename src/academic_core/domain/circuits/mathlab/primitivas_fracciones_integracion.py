@@ -484,43 +484,40 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
                        trace: Trace | None = None) -> Fracciones:
     from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
-    trace = trace if trace is not None else Trace()
     N, D = RZ._recorta(list(N)), RZ._recorta(list(D))
     entera: list[Fraction] = [Fraction(0)]
     if len(N) >= len(D):
         N_original = list(N)
         entera, N = RZ._divmod(N, D)
-        trace.regla("fracciones.division", f"división: cociente {mvexpr_presentacion.text(_poly_expr(entera, x))}, "
-                                           f"resto {mvexpr_presentacion.text(_poly_expr(N, x))}",
-                    why="el grado del numerador tiene que ser menor que el del denominador",
-                    latex=_tex_division(N_original, D, entera, N, x))
+        if trace is not None:
+            trace.regla("fracciones.division", f"división: cociente {mvexpr_presentacion.text(_poly_expr(entera, x))}, "
+                                               f"resto {mvexpr_presentacion.text(_poly_expr(N, x))}",
+                        why="el grado del numerador tiene que ser menor que el del denominador",
+                        latex=_tex_division(N_original, D, entera, N, x))
     try:
         lider, factores = factoriza(D)
     except UnsupportedError:
-        # irreducible sobre ℚ no significa irreducible en todas partes: x⁸+1 se
-        # parte sobre ℚ(√2) y x³+2 tiene la raíz exacta ∛2. Y un factor repetido
-        # puede no impedir nada si la repetición se quita antes. Se prueban las
-        # cosas de la más específica a la más general, y lo último es la suma
-        # sobre las raíces: vale para cualquier grado porque no necesita forma.
-        cubico = _fracciones_cubico(entera, N, D, x, trace)
+        tr_sub = trace if trace is not None else Trace()
+        cubico = _fracciones_cubico(entera, N, D, x, tr_sub)
         if cubico is not None:
             return cubico
-        mixtas = _fracciones_mixtas(entera, N, D, x, trace)
+        mixtas = _fracciones_mixtas(entera, N, D, x, tr_sub)
         if mixtas is not None:
             return mixtas
-        con_repetidos = _fracciones_hermite_extension(entera, N, D, x, trace)
+        con_repetidos = _fracciones_hermite_extension(entera, N, D, x, tr_sub)
         if con_repetidos is not None:
             return con_repetidos
         try:
-            return _fracciones_extension_externa(entera, N, D, x, trace)
+            return _fracciones_extension_externa(entera, N, D, x, tr_sub)
         except UnsupportedError:
-            return _fracciones_raices(entera, N, D, x, trace)
-    texto_fact = " · ".join(
-        f"({mvexpr_presentacion.text(_poly_expr(list(f.poli), x))})" + (f"^{f.multiplicidad}" if f.multiplicidad > 1 else "")
-        for f in factores)
-    trace.regla("fracciones.factorizacion", f"denominador = {lider}·{texto_fact}",
-                latex=_tex_fact(D, x, lider, texto_fact),
-                why="raíces racionales con su multiplicidad; el resto, cuadráticos sin raíces reales")
+            return _fracciones_raices(entera, N, D, x, tr_sub)
+    if trace is not None:
+        texto_fact = " · ".join(
+            f"({mvexpr_presentacion.text(_poly_expr(list(f.poli), x))})" + (f"^{f.multiplicidad}" if f.multiplicidad > 1 else "")
+            for f in factores)
+        trace.regla("fracciones.factorizacion", f"denominador = {lider}·{texto_fact}",
+                    latex=_tex_fact(D, x, lider, texto_fact),
+                    why="raíces racionales con su multiplicidad; el resto, cuadráticos sin raíces reales")
     # unknowns
     incognitas = []      # (kind, factor, potencia j, índice del numerador k)
     for f in factores:
@@ -553,13 +550,14 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
     filas = [[columnas[c][k] for c in range(len(incognitas))] for k in range(n)]
     Nm = [c / lider for c in N] + [Fraction(0)] * n
     Q = L.cuerpo("Q")
-    sistema = L.resolver_sistema(filas, Nm[:n], Q, Trace())
+    sistema = L.resolver_sistema(filas, Nm[:n], Q, None)
     if sistema.particular is None or sistema.nucleo:
         raise _no("el sistema de coeficientes no tiene solución única")
     valores = sistema.particular
-    trace.regla("fracciones.sistema", "igualando coeficientes: sistema lineal de "
-                                      f"{len(incognitas)} incógnitas, resuelto exacto",
-                why="dos polinomios son iguales si lo son sus coeficientes")
+    if trace is not None:
+        trace.regla("fracciones.sistema", "igualando coeficientes: sistema lineal de "
+                                          f"{len(incognitas)} incógnitas, resuelto exacto",
+                    why="dos polinomios son iguales si lo son sus coeficientes")
     terminos = []
     i = 0
     for kind, f, j, k in incognitas:
@@ -577,13 +575,14 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
             terminos.append(("raices", list(f.poli), j, *valores[i:i + d]))
             i += d
     terminos = [t for t in terminos if any(v != 0 for v in t[3:])]
-    primitiva = _integra(entera, terminos, x, trace)
+    primitiva = _integra(entera, terminos, x, trace if trace is not None else Trace())
     frac = Fracciones(entera, terminos, primitiva)
-    trace.regla("fracciones.descomposicion", f"integrando = {frac.descomposicion(x)}",
-                latex=_tex_desc(entera, N, D, x, frac.descomposicion(x)))
-    trace.regla("fracciones.primitiva", f"∫ = {mvexpr_presentacion.text(primitiva)} + C",
-                latex=_tex_frac(entera, N, D, x, primitiva),
-                why="cada fracción tiene primitiva de tabla: ln|x − r|, potencia, ln y arctan")
+    if trace is not None:
+        trace.regla("fracciones.descomposicion", f"integrando = {frac.descomposicion(x)}",
+                    latex=_tex_desc(entera, N, D, x, frac.descomposicion(x)))
+        trace.regla("fracciones.primitiva", f"∫ = {mvexpr_presentacion.text(primitiva)} + C",
+                    latex=_tex_frac(entera, N, D, x, primitiva),
+                    why="cada fracción tiene primitiva de tabla: ln|x − r|, potencia, ln y arctan")
     return frac
 
 

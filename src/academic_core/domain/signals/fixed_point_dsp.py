@@ -7,20 +7,41 @@ desbordamiento (saturacion, wrap en complemento a dos), crecimiento de
 palabra en el acumulador, filtrado FIR con acumulacion entera exacta,
 biquad DF1 con estados cuantizados y deteccion de ciclos limite, ruido
 de cuantizacion y modelo de coste (multiplicadores, memoria, latencia).
-Complementa (no duplica) a ``biquad_sos.FixedPointQuantizer``, limitado
-a coeficientes biquad con redondeo unico.
+``biquad_sos.FixedPointQuantizer`` delega su aritmetica aqui (SIG-GAP-07).
+
+Contrato con DigitalLab (DIGITAL_DESIGN_LAB §22.6, fase DL-20): este modulo es
+el motor de punto fijo de Signals.  DL-20 (``domain/digital/dsp_hw``) tiene su
+propio cuantizador Qm.n en Decimal; las dos implementaciones se contrastan en
+``tests/test_signals_fixed_point_dl20_contrast.py`` (2026-12-22), que es la
+prueba de que comparten las convenciones de ``FIXED_POINT_CONVENTIONS``.
 """
 
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import require_finite
 
 ROUNDING_MODES = ("nearest_even", "nearest_away", "truncation", "floor")
 OVERFLOW_MODES = ("saturate", "wrap")
+
+#: Convenciones compartidas con DigitalLab (contrato SIG-GAP-07).
+FIXED_POINT_CONVENTIONS = {
+    "representation": "two's complement",
+    "format": "FixedPointFormat(total_bits=B, frac_bits=F): Q(B-F).F, the integer part includes the sign bit",
+    "value": "value = code / 2**F, code in [-2**(B-1), 2**(B-1) - 1]",
+    "total_bits": "2..64",
+    "rounding": ROUNDING_MODES,
+    "default_rounding": "nearest_even",
+    "overflow": OVERFLOW_MODES,
+    "default_overflow": "saturate",
+    "product": "frac(a*b) = Fa + Fb; accumulator growth ceil(log2(N)) bits (accumulator_format)",
+    "noise_model": "uniform, step**2 / 12 (quantization_noise_power)",
+}
 
 
 @dataclass(frozen=True)
@@ -72,15 +93,32 @@ class FixedPointValue:
     overflowed: bool
 
 
-def _round_real_to_int(v: float, mode: str) -> int:
-    if mode == "nearest_even":
-        return int(round(v))
-    if mode == "nearest_away":
-        return int(math.floor(v + 0.5)) if v >= 0 else -int(math.floor(-v + 0.5))
-    if mode == "truncation":
-        return int(v)
+def _round_real_to_int(v, mode: str) -> int:
+    """Round an exact rational ``v`` (``Fraction``) to an integer.
+
+    Exact by construction: until 2026-12-20 the input was the float v/step and
+    nearest_away used floor(v + 0.5), whose float sum rounds: −0.49999999999999994
+    gave −1 instead of 0, and 4503599627370495.5 in Q.1 gave code 2^53 instead of
+    2^53 − 1 (found by the Fraction oracle in tests/test_signals_fixed_point_oracles.py)."""
+    return _round_ratio(v.numerator, v.denominator, mode)
+
+
+def _round_ratio(num: int, den: int, mode: str) -> int:
+    """``num/den`` (den > 0) rounded to an integer, in integer arithmetic."""
+    fl, rem = divmod(num, den)  # floor and remainder: rem/den in [0, 1)
+    twice = 2 * rem
     if mode == "floor":
-        return int(math.floor(v))
+        return fl
+    if mode == "truncation":
+        return fl if (num >= 0 or rem == 0) else fl + 1
+    if mode == "nearest_even":
+        if twice != den:
+            return fl + 1 if twice > den else fl
+        return fl if fl % 2 == 0 else fl + 1
+    if mode == "nearest_away":
+        if twice != den:
+            return fl + 1 if twice > den else fl
+        return fl + 1 if num > 0 else fl
     raise SignalsError(SignalsStatus.INVALID, f"Modo de redondeo desconocido: {mode!r}")
 
 
@@ -102,7 +140,11 @@ def quantize_fixed_point(value: float, fmt: FixedPointFormat, rounding: str = "n
         raise SignalsError(SignalsStatus.INVALID, f"rounding debe ser uno de {ROUNDING_MODES}")
     if overflow not in OVERFLOW_MODES:
         raise SignalsError(SignalsStatus.INVALID, f"overflow debe ser uno de {OVERFLOW_MODES}")
-    code_raw = _round_real_to_int(float(value) / fmt.step, rounding)
+    v = float(value)
+    if not math.isfinite(v):
+        raise SignalsError(SignalsStatus.INVALID, "el valor a cuantizar debe ser finito")
+    num, den = v.as_integer_ratio()  # the exact binary value of v
+    code_raw = _round_ratio(num << fmt.frac_bits, den, rounding)
     code, ovf = _apply_overflow(code_raw, fmt, overflow)
     return FixedPointValue(value=code * fmt.step, code=code, overflowed=ovf)
 
@@ -306,6 +348,7 @@ def estimate_dsp_cost(
     memoria 9*S (5 coef + 4 estados), latencia 0 algoritmica + pipeline.
     ``fits_clock``: MACs requeridas <= frecuencia de reloj (1 MAC/ciclo).
     """
+    require_finite("estimate_dsp_cost", locals())
     if sample_rate_hz <= 0 or clock_hz <= 0 or order_or_sections < 1 or word_bits < 2:
         raise SignalsError(SignalsStatus.INVALID, "Parametros de coste invalidos")
     k = kind.lower().strip()

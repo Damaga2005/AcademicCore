@@ -37,6 +37,8 @@ def teorema_konig_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     if not particulas:
         raise error("BAD_INPUT", "Se requiere lista de 'particulas' con 'm' y 'v'")
 
+    if any(num(p, "m") <= 0 for p in particulas):
+        raise error("BAD_MASS", "Todas las masas deben ser positivas")
     M_total = sum(num(p, "m") for p in particulas)
     if M_total <= 0:
         raise error("BAD_MASS", "La masa total debe ser positiva")
@@ -126,6 +128,8 @@ def energia_solido_rodante(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     if tipo_solido not in coef:
         raise unsupported(f"tipo de sólido «{tipo_solido}» no soportado (válidos: {', '.join(coef)})")
     c = coef[tipo_solido]
+    if m <= 0 or R <= 0 or g <= 0 or h < 0:
+        raise error("BAD_INPUT", "m, R y g deben ser positivos y h >= 0")
 
     # m*g*h = 0.5*m*(1 + c)*v_CM^2 => v_CM = sqrt( 2*g*h / (1 + c) )
     v_cm = math.sqrt((2.0 * g * h) / (1.0 + c))
@@ -285,6 +289,8 @@ def colision_masa_pesada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     v_yi = num(entrada, "v_yi")
     V0_x = num(entrada, "V0_x")  # velocidad de la pared/cuerpo masivo
     e = num(entrada, "e")
+    if not 0.0 <= e <= 1.0:
+        raise error("BAD_RESTITUTION", "El coeficiente de restitución e debe pertenecer al intervalo [0, 1]")
 
     # Velocidad final (Ec. B.3.30 con e=1: v_xf = -v_xi + 2*V0_x)
     v_xf = -e * v_xi + (1.0 + e) * V0_x
@@ -332,6 +338,28 @@ def colision_masa_pesada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     }
 
 
+def _choque_muelle_pared(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Un bloque contra un muelle fijo a una pared; si queda unido, oscila con f = sqrt(k/m)/2pi."""
+    m, v, k = num(entrada, "m1"), num(entrada, "v1i"), num(entrada, "k")
+    if m <= 0 or k <= 0 or v == 0:
+        raise error("BAD_INPUT", "Masa y constante positivas y velocidad no nula")
+    E = 0.5 * m * v * v
+    dmax = abs(v) * math.sqrt(m / k)
+    f = math.sqrt(k / m) / (2.0 * math.pi)
+    ok = abs(0.5 * k * dmax ** 2 - E) <= 1e-9 * E
+    traza.add(kind="metodo", rule="colisiones.muelle.pared", label="Bloque contra muelle fijo",
+              before=f"m={m} kg, v={v} m/s, k={k} N/m", after=f"E={E:.4g} J, delta_max={dmax:.4g} m, f={f:.4g} Hz",
+              why="Toda la energía cinética pasa al muelle en la compresión máxima.")
+    return {
+        "valores": {"energia_total_E_J": E, "compresion_maxima_muelle_m": dmax,
+                    "velocidad_v1f_SLAB": -v, "frecuencia_si_queda_unido_Hz": f},
+        "unidades": {"energia_total_E_J": "J", "compresion_maxima_muelle_m": "m",
+                     "velocidad_v1f_SLAB": "m/s", "frecuencia_si_queda_unido_Hz": "Hz"},
+        "sello": Seal(VERIFIED if ok else DISCREPANT, "energia_muelle", f"E={E:.4g} J"),
+        "hipotesis": (("muelle_ideal_sin_rozamiento", "cumplida"),),
+    }
+
+
 def choque_con_muelle_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Modelo de choque elástico 1D con muelle intermedio entre dos bloques (UPC Problema B.3.8).
 
@@ -345,6 +373,8 @@ def choque_con_muelle_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
         En SCM: u1f = -u1i, u2f = -u2i
         En SLAB: v1f = V_CM + u1f, v2f = V_CM + u2f
     """
+    if entrada.get("m2") is None and entrada.get("v2i") is None:
+        return _choque_muelle_pared(entrada, traza)
     m1 = num(entrada, "m1")
     m2 = num(entrada, "m2")
     v1i = num(entrada, "v1i")

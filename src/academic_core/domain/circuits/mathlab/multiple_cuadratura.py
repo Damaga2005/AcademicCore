@@ -10,6 +10,7 @@ Incluye: Definiciones públicas: compilar, numerica.
 from __future__ import annotations
 
 import math
+import operator
 
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
@@ -156,6 +157,11 @@ def compilar(e: expresiones_ast.Expr, nombres: list[str]):
 
     Se compila a clausuras anidadas, no a texto con ``eval`` (prohibido por la
     prueba de seguridad F15-017; antes fallaba el CI)."""
+    binarias = (
+        (expresiones_ast.Add, operator.add), (expresiones_ast.Sub, operator.sub),
+        (expresiones_ast.Mul, operator.mul), (expresiones_ast.Div, operator.truediv),
+    )
+
     def c(n):
         if isinstance(n, expresiones_ast.Num):
             k = float(n.value)
@@ -166,15 +172,9 @@ def compilar(e: expresiones_ast.Expr, nombres: list[str]):
         if isinstance(n, expresiones_ast.Const):
             k = {"pi": math.pi, "e": math.e}[n.name]
             return lambda v: k
-        if isinstance(n, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
-            a, b = c(n.left), c(n.right)
-            if isinstance(n, expresiones_ast.Add):
-                return lambda v: a(v) + b(v)
-            if isinstance(n, expresiones_ast.Sub):
-                return lambda v: a(v) - b(v)
-            if isinstance(n, expresiones_ast.Mul):
-                return lambda v: a(v) * b(v)
-            return lambda v: a(v) / b(v)
+        for clase, op in binarias:
+            if isinstance(n, clase):
+                return _binaria(op, n.left, n.right)
         if isinstance(n, expresiones_ast.Pow):
             a, b = c(n.base), c(n.exponent)
             return lambda v: _pot(a(v), b(v))
@@ -188,6 +188,21 @@ def compilar(e: expresiones_ast.Expr, nombres: list[str]):
             f, a = _FUNCIONES[n.name], c(n.args[0])
             return lambda v: f(a(v))
         raise KeyError(type(n).__name__)
+
+    def _binaria(op, izquierda, derecha):
+        # un operando constante o una variable suelta se leen sin otra llamada:
+        # el integrando se evalúa cientos de miles de veces por integral.
+        a, b = c(izquierda), c(derecha)
+        if isinstance(izquierda, expresiones_ast.Num):
+            k = float(izquierda.value)
+            return lambda v: op(k, b(v))
+        if isinstance(derecha, expresiones_ast.Num):
+            q = float(derecha.value)
+            return lambda v: op(a(v), q)
+        if isinstance(izquierda, expresiones_ast.Sym) and isinstance(derecha, expresiones_ast.Sym):
+            i, j = nombres.index(izquierda.name), nombres.index(derecha.name)
+            return lambda v: op(v[i], v[j])
+        return lambda v: op(a(v), b(v))
 
     try:
         return c(e)
@@ -235,10 +250,25 @@ def numerica(f: expresiones_ast.Expr, L, nodos=None, partir: bool = False) -> fl
     if fc is None or any(a is None or b is None for a, b in lims):
         raise _no("el integrando o un límite no se pueden evaluar numéricamente")
     v = [0.0] * len(L)
+    # Si ni el integrando ni los límites de los niveles 0..k usan variables exteriores a k,
+    # la integral interior vale lo mismo en todos los nodos exteriores: se calcula una vez.
+    usadas: set[str] = set(mvexpr_walk.variables(f))
+    constante = []
+    for k, (_, lo, hi) in enumerate(L):
+        usadas |= set(mvexpr_walk.variables(lo)) | set(mvexpr_walk.variables(hi))
+        constante.append(not usadas.intersection(nombres[k + 1:]))
+    hechas: dict[int, float] = {}
+    # en el nivel más interior, si el integrando no usa su variable, se evalúa una vez por tramo
+    fijo_en_0 = nombres[0] not in mvexpr_walk.variables(f)
+
+    def interior(k: int) -> float:
+        if not constante[k]:
+            return rec(k)
+        if k not in hechas:
+            hechas[k] = rec(k)
+        return hechas[k]
 
     def rec(k: int) -> float:
-        if k < 0:
-            return fc(v)
         a, b = lims[k][0](v), lims[k][1](v)
         signo = 1.0
         if a > b:
@@ -249,11 +279,22 @@ def numerica(f: expresiones_ast.Expr, L, nodos=None, partir: bool = False) -> fl
             for a_, b_ in tramos:
                 m, h = (a_ + b_) / 2, (b_ - a_) / 2
                 parcial = 0.0
-                for x, w in nodos:
-                    v[k] = m + h * x
-                    if v[k] == a_ or v[k] == b_:
-                        continue    # el nodo se redondea al extremo: no se evalúa nunca
-                    parcial += w * rec(k - 1)
+                if k:
+                    for x, w in nodos:
+                        v[k] = m + h * x
+                        if v[k] == a_ or v[k] == b_:
+                            continue    # el nodo se redondea al extremo: no se evalúa nunca
+                        parcial += w * interior(k - 1)
+                else:                   # nivel interior: el integrando, sin recursión
+                    valor = None
+                    for x, w in nodos:
+                        t = m + h * x
+                        if t == a_ or t == b_:
+                            continue
+                        v[0] = t
+                        if valor is None or not fijo_en_0:
+                            valor = fc(v)
+                        parcial += w * valor
                 total += parcial * h
             return signo * total
         for x, w in nodos:
@@ -272,7 +313,7 @@ def numerica(f: expresiones_ast.Expr, L, nodos=None, partir: bool = False) -> fl
             if not math.isfinite(y) or y == a or y == b:
                 continue
             v[k] = y
-            total += w * dy * rec(k - 1)
+            total += w * dy * (interior(k - 1) if k else fc(v))
         return signo * total
     try:
         r = rec(len(L) - 1)

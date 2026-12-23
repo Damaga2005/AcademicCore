@@ -26,13 +26,14 @@ from tests.fisica_latex_comun import corpus, oraculo, reglas_de_fuente
 from tests.test_mathlab_latex_expr import katex_errores
 
 FICHEROS = ("electrostatica.py", "capacitat.py", "corrent_continu.py")
-N_REGLAS = 31  # + multipolos_cargas_puntuales (§9.190) + singularidades_campos_electrostaticos (§9.194)
+N_REGLAS = 32  # + multipolos_cargas_puntuales (§9.190) + singularidades_campos_electrostaticos (§9.194) + resistencia.desde_referencia (§9.441)
 
 OPERACIONES = tuple(op for op, fn in C.OPERACIONES.items()
                     if fn.__module__.rsplit(".", 1)[-1] in {f[:-3] for f in FICHEROS})
 
 #: entradas que recorren las ramas que las muestras no tocan
 EXTRA: list[tuple[str, dict]] = [
+    ("resistencia_geometria_temperatura", {"R0_Ohm": 0.350, "alpha": 4.5e-3, "T": 2850.0, "T0": 20.0}),
     # cambio de base: las 9 combinaciones relevantes de origen y destino
     *[("canvi_base_cilindriques_esferiques",
        {"sistema_origen": o, "sistema_destino": d, "vector": [1.0, -2.0, 0.5], "posicion": p})

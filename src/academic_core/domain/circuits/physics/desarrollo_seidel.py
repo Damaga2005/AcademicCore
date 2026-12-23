@@ -77,8 +77,9 @@ def _propia(d):
     lineas = list(rayo("h", "u", "v", "Rayo marginal, de superficie en superficie"))
     if sitio:
         k = int(d["superficies_antes_del_stop"])
-        antes = ("«h0»", "«u0»") if not k else (f"«h{k}»", f"«u{k}»") if k < n else (f"«h{n - 1}»", f"«v{n - 1}»")
-        lineas += [("El rayo principal tiene que pasar por el centro del diafragma", "Y", f"{antes[0]} + «z»·{antes[1]}"), ("", "e", r"-\frac{«y»}{«Y»}")]
+        # delante de la primera superficie se retrocede; detrás de la k se avanza con el ángulo ya refractado
+        altura = f"«h{k - 1}» + «z»·«v{k - 1}»" if k else "«h0» - «z»·«u0»"
+        lineas += [("El rayo principal tiene que pasar por el centro del diafragma", "Y", altura), ("", "e", r"-\frac{«y»}{«Y»}")]
     if corrido or sitio:
         lineas += [("Rayo principal con el diafragma en su nuevo sitio", "g0", "«g» + «e»·«h0»"), ("", "q0", "«q» + «e»·«u0»")]
     return s, [*lineas, *rayo("g", "q", "w", "Rayo principal, de superficie en superficie"), *_totales(n)]

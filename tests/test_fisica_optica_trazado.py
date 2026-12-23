@@ -102,6 +102,22 @@ def test_seidel_terminos_aislados_y_borde():
         0.05 + 0.02 * h + 0.03 * h * h + 0.01 * h * h + 0.015 * h ** 3)
 
 
+def test_seidel_una_superficie_a_mano():
+    r = _calc("seidel_desde_traza_paraxial")
+    assert r.ok
+    # n=1->1.5, R=0.1 (Phi=5/m), y=0.01, ybar=0.005, u=0.01, ubar=0.002
+    # u' = (0.01 - 0.01*5)/1.5 = -0.0266667; du/n = u'/1.5 - u = -0.0277778
+    du_n = (0.01 - 0.05) / 1.5 / 1.5 - 0.01
+    a_marg, a_prin, y = 0.01 + 0.01 / 0.1, 0.002 + 0.005 / 0.1, 0.01  # A = n (u + y/R)
+    # ubar' con la misma refraccion: du_p/n usa ubar: (0.002-0.005*5)/1.5/1.5 - 0.002
+    du_p = (0.002 - 0.005 * 5) / 1.5 / 1.5 - 0.002
+    assert du_n == pytest.approx(-0.027777777777777776)
+    assert r.valores["S_I_esferica_m"] == pytest.approx(-a_marg * a_marg * y * du_n)
+    assert r.valores["S_III_astigmatismo_m"] == pytest.approx(
+        -a_prin * a_prin * y * du_n)  # Delta(u/n) es siempre el del rayo marginal
+    assert r.valores["S_IV_petzval_1_m"] == pytest.approx(5.0 / 1.5)
+
+
 def test_seidel_desde_geometria_una_superficie():
     # Misma superficie que seidel_desde_traza_paraxial: mismos S_I/S_III/Petzval
     entrada = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
@@ -121,6 +137,45 @@ def test_seidel_desde_geometria_una_superficie():
         r.valores["invariante_lagrange_entrada"], rel=1e-12)
 
 
+def test_seidel_desde_geometria_dos_superficies():
+    r = _calc("seidel_desde_geometria")
+    assert r.ok
+    # Oráculo independiente: trazado a mano en el test (2 superficies)
+    y, yb, u, ub = 0.01, 0.005, 0.01, 0.002
+    s1 = s3 = 0.0
+    petz = 0.0
+    for (rad, na, nd, d) in ((0.1, 1.0, 1.5, 0.01), (-0.1, 1.5, 1.0, 0.0)):
+        phi = (nd - na) / rad
+        u2 = (na * u - y * phi) / nd
+        ub2 = (na * ub - yb * phi) / nd
+        dm = u2 / nd - u / na
+        s1 -= (na * (u + y / rad)) ** 2 * y * dm
+        s3 -= (na * (ub + yb / rad)) ** 2 * y * dm
+        petz += phi / (na * nd)
+        u, ub = u2, ub2
+        y += d * u
+        yb += d * ub
+    assert r.valores["S_I_esferica_m"] == pytest.approx(s1, rel=1e-9)
+    assert r.valores["S_III_astigmatismo_m"] == pytest.approx(s3, rel=1e-9)
+    assert r.valores["S_IV_petzval_1_m"] == pytest.approx(petz, rel=1e-9)
+    assert r.valores["altura_marginal_final_m"] == pytest.approx(y, rel=1e-9)
+
+
+def test_seidel_sv_superficie_unica():
+    # S_V (convencion del codigo) = -Abar^2 * ybar * delta(u_p/n) en una superficie
+    entrada = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+               "espesores_siguientes_m": [],
+               "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005,
+               "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002}
+    r = _calc("seidel_desde_geometria", entrada)
+    assert r.ok
+    # forma clasica con A != 0: S_V = (Abar/A)·(S_III + H²·Petzval)
+    a, ab = 0.01 + 0.1, 0.002 + 0.05
+    h = 0.005 * 0.01 - 0.01 * 0.002
+    esperado = ab / a * (r.valores["S_III_astigmatismo_m"] + h * h * r.valores["S_IV_petzval_1_m"])
+    assert r.valores["S_V_distorsion_m"] == pytest.approx(esperado, rel=1e-12)
+
+
 def test_seidel_stop_eps_cero_reproduce_sv_cruda():
     base = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
             "espesores_siguientes_m": [],
@@ -138,6 +193,24 @@ def test_seidel_stop_eps_cero_reproduce_sv_cruda():
         r_cruda.valores["S_I_esferica_m"], rel=1e-12)
     assert r0.valores["S_IV_petzval_1_m"] == pytest.approx(
         r_cruda.valores["S_IV_petzval_1_m"], rel=1e-12)
+
+
+def test_seidel_stop_eps_mitad_superficie_unica():
+    # Una superficie: ȳ' = 0.005+0.5*0.01=0.01, ū' = 0.002+0.5*0.01=0.007
+    entrada = {"radios_m": [0.1], "indices_antes": [1.0], "indices_despues": [1.5],
+               "espesores_siguientes_m": [],
+               "altura_marginal_inicial_m": 0.01, "altura_principal_inicial_m": 0.005,
+               "angulo_marginal_inicial_rad": 0.01, "angulo_principal_inicial_rad": 0.002,
+               "desplazamiento_stop_relativo": 0.5}
+    r = _calc("seidel_con_stop_desplazado", entrada)
+    assert r.ok
+    # principal desplazado: yb = 0.01, ub = 0.007; S_V = (Abar/A)·(S_III + H²·Petzval)
+    a_marg, a_prin = 0.01 + 0.1, 0.007 + 0.1
+    h = 0.01 * 0.01 - 0.01 * 0.007
+    esperado_sv = a_prin / a_marg * (r.valores["S_III_astigmatismo_m"] + h * h * r.valores["S_IV_petzval_1_m"])
+    assert r.valores["S_V_distorsion_m"] == pytest.approx(esperado_sv, rel=1e-12)
+    assert r.valores["invariante_lagrange_salida"] == pytest.approx(
+        r.valores["invariante_lagrange_entrada"], rel=1e-12)
 
 
 def test_stop_desde_posicion_eps_cruzado():
@@ -527,3 +600,30 @@ def test_trazado_skew_3d_reduccion_meridional_y_simetria():
         _calc("trazado_optico_skew_3d",
               {**base, "desplazamiento_objeto_x_m": 0.02, "desplazamiento_objeto_y_m": 0.0,
                "posicion_stop_m": -0.5, "angulo_marginal_stop_rad": 0.0})
+
+
+_DOS = {"radios_m": [0.1, -0.1], "indices_antes": [1.0, 1.5], "indices_despues": [1.5, 1.0],
+        "espesores_siguientes_m": [0.01], "altura_marginal_inicial_m": 0.01,
+        "altura_principal_inicial_m": 0.005, "angulo_marginal_inicial_rad": 0.01,
+        "angulo_principal_inicial_rad": 0.002}
+
+
+@pytest.mark.parametrize("k, distancia, z", [(0, 0.02, -0.02), (1, 0.005, 0.005), (2, 0.004, 0.014)])
+def test_stop_desde_posicion_entre_superficies(k, distancia, z):
+    """Regresión: con el stop entre superficies se sumaba además el espesor siguiente."""
+    r = _calc("seidel_stop_desde_posicion",
+              {**_DOS, "superficies_antes_del_stop": k, "distancia_stop_m": distancia})
+    # trazado paraxial escrito aparte: recta por tramos y corte con el plano z del stop
+    alturas = []
+    for y, u in ((0.01, 0.01), (0.005, 0.002)):
+        u1 = (1.0 * u - y * 0.5 / 0.1) / 1.5
+        y2 = y + 0.01 * u1
+        u2 = (1.5 * u1 - y2 * (-0.5) / -0.1) / 1.0
+        if z < 0:
+            alturas.append(y + z * u)
+        elif z <= 0.01:
+            alturas.append(y + z * u1)
+        else:
+            alturas.append(y2 + (z - 0.01) * u2)
+    assert r.valores["epsilon_stop"] == pytest.approx(-alturas[1] / alturas[0], rel=1e-12)
+    assert r.valores["altura_principal_en_stop_m"] == pytest.approx(alturas[1], rel=1e-12)

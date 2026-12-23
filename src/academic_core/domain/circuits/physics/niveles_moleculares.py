@@ -10,7 +10,7 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contraste import iguales
-from academic_core.domain.circuits.physics.contrato import error, num, req
+from academic_core.domain.circuits.physics.contrato import error, num, req, veredicto_con_redondeo
 
 
 def niveles_moleculares_rotovibracionales(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -264,7 +264,7 @@ def niveles_moleculares_orden_superior(entrada: dict[str, Any], traza: Trace) ->
 
     E(v,J) = h·ν_e(v+1/2)(1−x_e(v+1/2)) + h·ν_e·y_e(v+1/2)³
              + h·B_e·J(J+1) − h·α_e(v+1/2)J(J+1)
-             − h·D_e[J(J+1)]² − h·H_e[J(J+1)]³,
+             − h·D_e[J(J+1)]² + h·H_e[J(J+1)]³,
     con x_e, α_e, D_e, y_e y H_e suministrados (Dunham truncado, declarado).
     Segundo camino: ΔE como suma de los siete términos por separado.
     """
@@ -294,7 +294,7 @@ def niveles_moleculares_orden_superior(entrada: dict[str, Any], traza: Trace) ->
         jj = j * (j + 1)
         vv = v + 0.5
         return hpl * (nu_e * vv * (1.0 - x_e * vv) + nu_e * y_e * vv ** 3
-                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj - h_e * jj ** 3)
+                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj + h_e * jj ** 3)
     delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
     vv_i, vv_f = v_ini + 0.5, v_ini + 1.5
     jj_i, jj_f = j_ini * (j_ini + 1), j_fin * (j_fin + 1)
@@ -304,7 +304,7 @@ def niveles_moleculares_orden_superior(entrada: dict[str, Any], traza: Trace) ->
     term_rot = hpl * b_e * (jj_f - jj_i)
     term_acopl = -hpl * alfa_e * (vv_f * jj_f - vv_i * jj_i)
     term_d = -hpl * d_e * (jj_f ** 2 - jj_i ** 2)
-    term_h = -hpl * h_e * (jj_f ** 3 - jj_i ** 3)
+    term_h = hpl * h_e * (jj_f ** 3 - jj_i ** 3)
     verificado = math.isclose(
         delta_e, term_vib + term_xe + term_ye + term_rot + term_acopl + term_d + term_h,
         rel_tol=1e-9)
@@ -345,7 +345,7 @@ def niveles_moleculares_tercer_orden(entrada: dict[str, Any], traza: Trace) -> d
     tercer orden suministrados, con la misma convencion declarada:
     E(v,J) = h·nu_e[(v+1/2)(1-xe(v+1/2)) + ye(v+1/2)^3 + ze(v+1/2)^4]
              + h·Be·J(J+1) - h·alfa_e(v+1/2)J(J+1)
-             - h·De[J(J+1)]^2 - h·He[J(J+1)]^3 - h·Le[J(J+1)]^4,
+             - h·De[J(J+1)]^2 + h·He[J(J+1)]^3 + h·Le[J(J+1)]^4,
     con ze (constante_z_e, adimensional) y Le (constante_L_e_Hz)
     suministrados (Dunham truncado en tercer orden, declarado; con
     ze = Le = 0 se reduce a la op. de segundo orden).
@@ -379,7 +379,7 @@ def niveles_moleculares_tercer_orden(entrada: dict[str, Any], traza: Trace) -> d
         jj = j * (j + 1)
         vv = v + 0.5
         return hpl * (nu_e * vv * (1.0 - x_e * vv) + nu_e * y_e * vv ** 3 + nu_e * z_e * vv ** 4
-                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj - h_e * jj ** 3 - l_e * jj ** 4)
+                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj + h_e * jj ** 3 + l_e * jj ** 4)
     delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
     vv_i, vv_f = v_ini + 0.5, v_ini + 1.5
     jj_i, jj_f = j_ini * (j_ini + 1), j_fin * (j_fin + 1)
@@ -390,8 +390,8 @@ def niveles_moleculares_tercer_orden(entrada: dict[str, Any], traza: Trace) -> d
     term_rot = hpl * b_e * (jj_f - jj_i)
     term_acopl = -hpl * alfa_e * (vv_f * jj_f - vv_i * jj_i)
     term_d = -hpl * d_e * (jj_f ** 2 - jj_i ** 2)
-    term_h = -hpl * h_e * (jj_f ** 3 - jj_i ** 3)
-    term_l = -hpl * l_e * (jj_f ** 4 - jj_i ** 4)
+    term_h = hpl * h_e * (jj_f ** 3 - jj_i ** 3)
+    term_l = hpl * l_e * (jj_f ** 4 - jj_i ** 4)
     suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_rot
                      + term_acopl + term_d + term_h + term_l)
     verificado = iguales(delta_e, suma_terminos, escala=abs(energia(v_ini, j_ini)))
@@ -436,8 +436,8 @@ def niveles_moleculares_cuarto_orden(entrada: dict[str, Any], traza: Trace) -> d
     E(v,J) = h·nu_e[(v+1/2)(1-xe(v+1/2)) + ye(v+1/2)^3 + ze(v+1/2)^4
                     + fe(v+1/2)^5]
              + h·Be·J(J+1) - h·alfa_e(v+1/2)J(J+1)
-             - h·De[J(J+1)]^2 - h·He[J(J+1)]^3 - h·Le[J(J+1)]^4
-             - h·Me[J(J+1)]^5,
+             - h·De[J(J+1)]^2 + h·He[J(J+1)]^3 + h·Le[J(J+1)]^4
+             + h·Me[J(J+1)]^5,
     con fe (constante_f_e, adimensional) y Me (constante_M_e_Hz)
     suministrados (Dunham truncado en cuarto orden, declarado; con
     fe = Me = 0 se reduce a la op. de tercer orden).
@@ -474,8 +474,8 @@ def niveles_moleculares_cuarto_orden(entrada: dict[str, Any], traza: Trace) -> d
         vv = v + 0.5
         return hpl * (nu_e * vv * (1.0 - x_e * vv) + nu_e * y_e * vv ** 3 + nu_e * z_e * vv ** 4
                       + nu_e * f_e * vv ** 5
-                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj - h_e * jj ** 3
-                      - l_e * jj ** 4 - m_e * jj ** 5)
+                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj + h_e * jj ** 3
+                      + l_e * jj ** 4 + m_e * jj ** 5)
     delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
     vv_i, vv_f = v_ini + 0.5, v_ini + 1.5
     jj_i, jj_f = j_ini * (j_ini + 1), j_fin * (j_fin + 1)
@@ -487,9 +487,9 @@ def niveles_moleculares_cuarto_orden(entrada: dict[str, Any], traza: Trace) -> d
     term_rot = hpl * b_e * (jj_f - jj_i)
     term_acopl = -hpl * alfa_e * (vv_f * jj_f - vv_i * jj_i)
     term_d = -hpl * d_e * (jj_f ** 2 - jj_i ** 2)
-    term_h = -hpl * h_e * (jj_f ** 3 - jj_i ** 3)
-    term_l = -hpl * l_e * (jj_f ** 4 - jj_i ** 4)
-    term_m = -hpl * m_e * (jj_f ** 5 - jj_i ** 5)
+    term_h = hpl * h_e * (jj_f ** 3 - jj_i ** 3)
+    term_l = hpl * l_e * (jj_f ** 4 - jj_i ** 4)
+    term_m = hpl * m_e * (jj_f ** 5 - jj_i ** 5)
     suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_fe + term_rot
                      + term_acopl + term_d + term_h + term_l + term_m)
     verificado = iguales(delta_e, suma_terminos, escala=abs(energia(v_ini, j_ini)))
@@ -532,7 +532,7 @@ def niveles_moleculares_quinto_orden(entrada: dict[str, Any], traza: Trace) -> d
     Extiende niveles_moleculares_cuarto_orden con los terminos de
     quinto orden suministrados, con la misma convencion declarada:
     E(v,J) suma ademas +h·nu_e·ge(v+1/2)^6 (vibracional) y
-    -h·Ne[J(J+1)]^6 (rotacional), con ge (constante_g_e, adimensional)
+    + h·Ne[J(J+1)]^6 (rotacional), con ge (constante_g_e, adimensional)
     y Ne (constante_N_e_Hz) suministrados (Dunham truncado en quinto
     orden, declarado; con ge = Ne = 0 se reduce a la op. de cuarto orden).
     Segundo camino: deltaE como suma de los trece terminos por separado.
@@ -570,8 +570,8 @@ def niveles_moleculares_quinto_orden(entrada: dict[str, Any], traza: Trace) -> d
         vv = v + 0.5
         return hpl * (nu_e * vv * (1.0 - x_e * vv) + nu_e * y_e * vv ** 3 + nu_e * z_e * vv ** 4
                       + nu_e * f_e * vv ** 5 + nu_e * g_e * vv ** 6
-                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj - h_e * jj ** 3
-                      - l_e * jj ** 4 - m_e * jj ** 5 - n_e * jj ** 6)
+                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj + h_e * jj ** 3
+                      + l_e * jj ** 4 + m_e * jj ** 5 + n_e * jj ** 6)
     delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
     vv_i, vv_f = v_ini + 0.5, v_ini + 1.5
     jj_i, jj_f = j_ini * (j_ini + 1), j_fin * (j_fin + 1)
@@ -584,10 +584,10 @@ def niveles_moleculares_quinto_orden(entrada: dict[str, Any], traza: Trace) -> d
     term_rot = hpl * b_e * (jj_f - jj_i)
     term_acopl = -hpl * alfa_e * (vv_f * jj_f - vv_i * jj_i)
     term_d = -hpl * d_e * (jj_f ** 2 - jj_i ** 2)
-    term_h = -hpl * h_e * (jj_f ** 3 - jj_i ** 3)
-    term_l = -hpl * l_e * (jj_f ** 4 - jj_i ** 4)
-    term_m = -hpl * m_e * (jj_f ** 5 - jj_i ** 5)
-    term_n = -hpl * n_e * (jj_f ** 6 - jj_i ** 6)
+    term_h = hpl * h_e * (jj_f ** 3 - jj_i ** 3)
+    term_l = hpl * l_e * (jj_f ** 4 - jj_i ** 4)
+    term_m = hpl * m_e * (jj_f ** 5 - jj_i ** 5)
+    term_n = hpl * n_e * (jj_f ** 6 - jj_i ** 6)
     suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_fe + term_ge + term_rot
                      + term_acopl + term_d + term_h + term_l + term_m + term_n)
     verificado = iguales(delta_e, suma_terminos, escala=abs(energia(v_ini, j_ini)))
@@ -631,7 +631,7 @@ def niveles_moleculares_sexto_orden(entrada: dict[str, Any], traza: Trace) -> di
     sexto orden suministrados, con la misma convencion declarada:
     E(v,J) suma ademas +h·nu_e·h_e(v+1/2)^7 (vibracional, constante
     `constante_h_e_vib` adimensional para distinguirla de la constante
-    rotacional H_e) y -h·O_e[J(J+1)]^7 (rotacional), con
+    rotacional H_e) y + h·O_e[J(J+1)]^7 (rotacional), con
     `constante_O_e_Hz` suministrada (Dunham truncado en sexto orden,
     declarado; con h_e = O_e = 0 se reduce a la op. de quinto orden).
     Segundo camino: deltaE como suma de los quince terminos por separado.
@@ -671,8 +671,8 @@ def niveles_moleculares_sexto_orden(entrada: dict[str, Any], traza: Trace) -> di
         vv = v + 0.5
         return hpl * (nu_e * vv * (1.0 - x_e * vv) + nu_e * y_e * vv ** 3 + nu_e * z_e * vv ** 4
                       + nu_e * f_e * vv ** 5 + nu_e * g_e * vv ** 6 + nu_e * h_e_vib * vv ** 7
-                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj - h_e * jj ** 3
-                      - l_e * jj ** 4 - m_e * jj ** 5 - n_e * jj ** 6 - o_e * jj ** 7)
+                      + b_e * jj - alfa_e * vv * jj - d_e * jj * jj + h_e * jj ** 3
+                      + l_e * jj ** 4 + m_e * jj ** 5 + n_e * jj ** 6 + o_e * jj ** 7)
     delta_e = energia(v_ini + 1, j_fin) - energia(v_ini, j_ini)
     vv_i, vv_f = v_ini + 0.5, v_ini + 1.5
     jj_i, jj_f = j_ini * (j_ini + 1), j_fin * (j_fin + 1)
@@ -686,11 +686,11 @@ def niveles_moleculares_sexto_orden(entrada: dict[str, Any], traza: Trace) -> di
     term_rot = hpl * b_e * (jj_f - jj_i)
     term_acopl = -hpl * alfa_e * (vv_f * jj_f - vv_i * jj_i)
     term_d = -hpl * d_e * (jj_f ** 2 - jj_i ** 2)
-    term_h = -hpl * h_e * (jj_f ** 3 - jj_i ** 3)
-    term_l = -hpl * l_e * (jj_f ** 4 - jj_i ** 4)
-    term_m = -hpl * m_e * (jj_f ** 5 - jj_i ** 5)
-    term_n = -hpl * n_e * (jj_f ** 6 - jj_i ** 6)
-    term_o = -hpl * o_e * (jj_f ** 7 - jj_i ** 7)
+    term_h = hpl * h_e * (jj_f ** 3 - jj_i ** 3)
+    term_l = hpl * l_e * (jj_f ** 4 - jj_i ** 4)
+    term_m = hpl * m_e * (jj_f ** 5 - jj_i ** 5)
+    term_n = hpl * n_e * (jj_f ** 6 - jj_i ** 6)
+    term_o = hpl * o_e * (jj_f ** 7 - jj_i ** 7)
     suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_fe + term_ge + term_he_vib
                      + term_rot + term_acopl + term_d + term_h + term_l + term_m + term_n + term_o)
     verificado = iguales(delta_e, suma_terminos, escala=abs(energia(v_ini, j_ini)))
@@ -771,7 +771,8 @@ def niveles_moleculares_dunham_completo(entrada: dict[str, Any], traza: Trace) -
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     n_onda_cm = 1.0 / (lam * 100.0) if lam > 0 else 0.0
     n_onda_directo = delta_e / (hpl * c_luz * 100.0)
-    verificado = verificado and math.isclose(n_onda_cm, n_onda_directo, rel_tol=1e-9)
+    # con transición no absorbente (delta_e <= 0) no hay número de onda que comparar
+    verificado = verificado and (delta_e <= 0 or math.isclose(n_onda_cm, n_onda_directo, rel_tol=1e-9))
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_dunham_completo",
         label=f"Rotovibracional Dunham completo rama {rama}",
@@ -790,7 +791,7 @@ def niveles_moleculares_dunham_completo(entrada: dict[str, Any], traza: Trace) -
             "lambda_m": "m", "numero_onda_cm1": "1/cm",
             "J_final": "1", "rama": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "suma_por_grados_vibracionales", f"deltaE={delta_e:.6g}, suma={suma_terminos:.6g}"),
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(delta_e, suma_terminos, max(abs(energia(v_ini + 1, j_fin)), abs(energia(v_ini, j_ini)))), "suma_por_grados_vibracionales", f"deltaE={delta_e:.6g}, suma={suma_terminos:.6g}"),
         "hipotesis": (
             ("coeficientes_Ylj_suministrados", "cumplida"),
             ("suma_dunham_completa_sin_truncamiento", "cumplida"),

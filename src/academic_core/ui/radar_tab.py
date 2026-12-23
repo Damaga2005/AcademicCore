@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import List
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QComboBox,
     QDoubleSpinBox,
     QGroupBox,
     QHBoxLayout,
@@ -17,7 +18,9 @@ from PySide6.QtWidgets import (
 )
 from academic_core.ui.workspace import Tabs
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
-from academic_core.domain.signals.stft import compute_spectrogram
+from academic_core.ui.xy_curve_plots import XYCurvePlotWidget
+from academic_core.ui.signals_curve_specs import welch_psd_spec
+from academic_core.ui.signals_plot_common import SPECTROGRAM_COLORMAPS
 from academic_core.ui.signals_plots import (
     CorrelationRadarPlotWidget,
     SpectrogramPlotWidget,
@@ -53,6 +56,14 @@ class RadarTabMixin:
         self.spin_radar_fs.setValue(100.0)
         ctrl_lay.addWidget(self.spin_radar_fs)
 
+        # §19.2 (SIG-GAP-01): colour-map alternatives for the spectrogram.
+        ctrl_lay.addWidget(QLabel("Mapa de color del espectrograma:"))
+        self.combo_spec_cmap = QComboBox()
+        self.combo_spec_cmap.setAccessibleName("Mapa de color del espectrograma")
+        for key, (label, _fn) in SPECTROGRAM_COLORMAPS.items():
+            self.combo_spec_cmap.addItem(label, key)
+        ctrl_lay.addWidget(self.combo_spec_cmap)
+
         btn_radar = QPushButton("Simular eco y detección de retardo")
         btn_radar.setProperty("class", "primary")
         btn_radar.clicked.connect(self._run_radar_detection)
@@ -66,6 +77,22 @@ class RadarTabMixin:
         self.plot_spectrogram = SpectrogramPlotWidget("Espectrograma STFT del Eco Radar")
         self.graph_tabs_radar.addTab(self.plot_radar, "Correlación r_xy[τ]")
         self.graph_tabs_radar.addTab(self.plot_spectrogram, "Espectrograma STFT")
+        self.combo_spec_cmap.currentIndexChanged.connect(
+            lambda _i: self.plot_spectrogram.set_colormap(self.combo_spec_cmap.currentData())
+        )
+        # §19 (SIG-GAP-01): Welch PSD of the received echo.
+        self.plot_radar_psd = XYCurvePlotWidget("PSD del eco recibido (Welch)")
+        self.graph_tabs_radar.addTab(self.plot_radar_psd, "PSD Welch")
+        # §19.3 (SIG-GAP-01): synchronised frequency axes (PSD f ↔ spectrogram f, both Hz).
+        from academic_core.ui.plot_interaction import AxisLink
+
+        self.radar_f_link = AxisLink()
+        self.radar_f_link.add(self.plot_radar_psd, self.plot_radar_psd.set_x_view)
+        self.radar_f_link.add(self.plot_spectrogram, self.plot_spectrogram.set_freq_view)
+        self.plot_radar_psd.x_view_changed.connect(
+            lambda r: self.radar_f_link.changed(self.plot_radar_psd, r))
+        self.plot_spectrogram.f_view_changed.connect(
+            lambda r: self.radar_f_link.changed(self.plot_spectrogram, r))
 
         self.txt_radar_res = QTextBrowser()
         right_splitter.addWidget(self.graph_tabs_radar)
@@ -117,14 +144,7 @@ class RadarTabMixin:
         self.txt_radar_res.setHtml("".join(html_out))
 
         tau_range = list(range(len(rx_vals)))
-        r_xy: List[float] = []
-        for tau in tau_range:
-            corr_val = sum(
-                rx_vals[tau + i] * s_vals[i]
-                for i in range(len(s_vals))
-                if tau + i < len(rx_vals)
-            )
-            r_xy.append(corr_val)
+        r_xy: List[float] = self.svc.cross_correlation_at_lags(rx, tx, tau_range)
 
         th_val = 0.5 * max(r_xy) if r_xy else 1.0
         if hasattr(self, "plot_radar"):
@@ -135,8 +155,12 @@ class RadarTabMixin:
                 threshold=th_val,
             )
 
+        if hasattr(self, "plot_radar_psd"):
+            seg = max(8, min(32, len(rx_vals) // 2))
+            self.plot_radar_psd.set_spec(welch_psd_spec(self.svc.estimate_psd_welch(rx, segment_length=seg)))
+
         if hasattr(self, "plot_spectrogram"):
-            spec_data = compute_spectrogram(rx, window_length=min(16, len(rx_vals)), hop_size=4)
+            spec_data = self.svc.compute_spectrogram(rx, window_length=min(16, len(rx_vals)), hop_size=4)
             n_frames = len(spec_data.power_db_matrix)
             n_freqs = len(spec_data.freqs_hz)
             mat_f_t = [
@@ -147,5 +171,6 @@ class RadarTabMixin:
                 times=spec_data.time_points_sec,
                 freqs=spec_data.freqs_hz,
                 matrix_db=mat_f_t,
+                layout="freq_time",
             )
 

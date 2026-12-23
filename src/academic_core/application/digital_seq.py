@@ -1892,3 +1892,10 @@ def maestro_esclavo_jk(j: str, k: str, clk: str) -> str:
     else:
         lin.append(_m("app.seq.b.me.igual"))
     return lineas(lin)
+
+
+def diagrama_de_fsm_desde_texto(texto: str):
+    """Parsea una FSM en texto y construye su diagrama (puente aplicación→dominio)."""
+    from academic_core.domain.digital.seq import texto as FT
+
+    return diagrama_de_fsm(FT.desde_texto(texto))

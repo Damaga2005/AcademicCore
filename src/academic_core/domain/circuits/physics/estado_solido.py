@@ -113,20 +113,29 @@ def union_pn_canonica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     queda fuera de esta operacion. Segundo camino: area del triangulo de
     campo E_max*W/2 frente a Vbi + V_inversa.
     """
-    material_id = _material_input(entrada)
+    # ni y eps_r dados por el enunciado en lugar de un material catalogado
+    material_id = None if "ni_m3" in entrada else _material_input(entrada)
     temp = num(entrada, "T_K")
     nd = num(entrada, "Nd_m3")
     na = num(entrada, "Na_m3")
     v_inv = num(entrada, "V_aplicada_V")
     if temp <= 0 or nd <= 0 or na <= 0 or v_inv < 0:
         raise error("BAD_INPUT", "T_K, Nd_m3 y Na_m3 > 0 y V_aplicada_V >= 0 (inversa) requeridos")
-    mat = obtener_material(material_id)
-    base = _portadores(material_id, temp, nd, na, traza)
-    ni = float(base["valores"]["ni_m3"])
+    if material_id is None:
+        ni, eps_r = num(entrada, "ni_m3"), num(entrada, "eps_r")
+        if ni <= 0 or eps_r <= 0:
+            raise error("BAD_INPUT", "ni_m3 y eps_r > 0 requeridos")
+        base: dict[str, Any] = {"valores": {}}
+    else:
+        eps_r = obtener_material(material_id).eps_r
+        base = _portadores(material_id, temp, nd, na, traza)
+        ni = float(base["valores"]["ni_m3"])
     ecarga = _cte("e")
     kt_ev = _cte("k_B") / ecarga * temp
     vbi = kt_ev * math.log(nd * na / (ni * ni))
-    eps = mat.eps_r * _cte("eps0")
+    if vbi + v_inv <= 0:
+        raise error("BAD_INPUT", "Vbi + V_inversa <= 0 (Nd*Na < ni^2): la aproximacion de depletion no se aplica")
+    eps = eps_r * _cte("eps0")
     anchura = math.sqrt(2.0 * eps * (nd + na) / (ecarga * nd * na) * (vbi + v_inv))
     xn = anchura * na / (nd + na)
     xp = anchura * nd / (nd + na)
@@ -143,7 +152,8 @@ def union_pn_canonica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     return {
         "valores": {
             "Vbi_V": vbi, "anchura_W_m": anchura, "xn_m": xn, "xp_m": xp,
-            "Emax_V_m": emax, "ni_m3": ni, "Eg_eV": float(base["valores"]["Eg_eV"]),
+            "Emax_V_m": emax, "ni_m3": ni,
+            **({"Eg_eV": float(base["valores"]["Eg_eV"])} if material_id is not None else {}),
         },
         "unidades": {
             "Vbi_V": "V", "anchura_W_m": "m", "xn_m": "m", "xp_m": "m",
@@ -182,9 +192,9 @@ def heterounion_bandas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     ec2 = ec1 + d_ec
     ev2 = ec2 - eg2
     residuo = abs((ev2 - ev1) - d_ev21)
-    if d_ec <= -eg1:
+    if d_ec <= -eg1 or d_ev21 >= eg1:
         tipo = "Tipo III (broken gap)"
-    elif d_ec >= 0 and d_ev21 <= 0:
+    elif (d_ec >= 0 and d_ev21 <= 0) or (d_ec <= 0 and d_ev21 >= 0):
         tipo = "Tipo I (straddle)"
     else:
         tipo = "Tipo II (staggered)"
@@ -285,7 +295,7 @@ def contacto_metal_semiconductor(entrada: dict[str, Any], traza: Trace) -> dict[
     else:
         clasificacion = "Schottky (barrera)"
     residuo = abs((phi_bn + phi_bp) - eg)
-    verificado = residuo <= 1e-12 * max(1.0, abs(eg))
+    verificado = residuo <= 1e-12 * max(1.0, abs(eg), abs(phi_bn), abs(phi_bp))
     traza.add(
         kind="metodo", rule="contacto.schottky_mott",
         label=f"Contacto metal-semiconductor tipo {tipo} (Schottky-Mott)",

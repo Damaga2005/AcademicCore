@@ -13,6 +13,7 @@ import pytest
 
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.variantes import datos
+from academic_core.errors import ValidationError
 
 ETA = 120 * math.pi
 
@@ -47,7 +48,7 @@ def test_el_flujo_no_depende_del_largo_de_la_normal(normal):
 
 def test_el_flujo_rechaza_lo_que_no_cruza():
     for normal in ([0.0, 0.0, 0.0], [0.0, 0.0, 1.0]):
-        with pytest.raises(Exception, match="BAD_INPUT"):
+        with pytest.raises(ValidationError, match="BAD_INPUT|PHYSICAL_LIMIT"):
             _go("flux_potencia_superficie_finita_apertura", normal_superficie=normal)
 
 

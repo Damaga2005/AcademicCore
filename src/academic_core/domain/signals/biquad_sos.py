@@ -21,6 +21,8 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.transfer_function import (
     find_polynomial_roots,
 )
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -79,8 +81,13 @@ class BiquadSection:
         p1, _ = self.poles
         return abs(cmath.phase(p1)) / (2.0 * math.pi)
 
+    @engine_entry
     def evaluate_z(self, z: complex) -> complex:
         """Evaluate H_k(z) at complex z."""
+        return self._evaluate_z(z)
+
+    def _evaluate_z(self, z: complex) -> complex:
+        """:meth:`evaluate_z` without the entry checks, for the engine's own loops."""
         z_inv = 1.0 / z if abs(z) > 1e-15 else complex(1e15, 0.0)
         z_inv2 = z_inv * z_inv
         num = self.b0 + self.b1 * z_inv + self.b2 * z_inv2
@@ -103,6 +110,26 @@ class QuantizationReport:
     limit_cycle_amplitude: float
     ideal_poles: List[complex]
     quantized_poles: List[complex]
+
+
+@fail_closed
+def polynomial_group_delay(coeffs: Sequence[float], w: float) -> float:
+    """Exact group delay [samples] of C(z) = sum_k c_k z^-k at w [rad/sample].
+
+    tau_C(w) = Re{ sum_k k c_k e^{-jwk} / C(e^{jw}) }. NaN where
+    |C(e^{jw})| < 1e-12 * sum|c_k| (the phase is undefined at a zero).
+    """
+    require_finite("polynomial_group_delay", locals(), nonempty=("coeffs",))
+    return _group_delay_at(coeffs, w)
+
+
+def _group_delay_at(coeffs: Sequence[float], w: float) -> float:
+    """:func:`polynomial_group_delay` for already validated arguments."""
+    e = [cmath.exp(-1j * w * k) for k in range(len(coeffs))]
+    c = sum(ck * ek for ck, ek in zip(coeffs, e))
+    if abs(c) < 1e-12 * max(1.0, sum(abs(ck) for ck in coeffs)):
+        return float("nan")
+    return (sum(k * ck * ek for k, (ck, ek) in enumerate(zip(coeffs, e))) / c).real
 
 
 class BiquadCascade:
@@ -143,6 +170,7 @@ class BiquadCascade:
         Pairs complex-conjugate poles with closest zeros to minimize peak gain
         and orders sections by increasing Q-factor for optimal dynamic range.
         """
+        require_finite("from_poles_zeros", locals())
         p_list = [complex(p) for p in poles]
         z_list = [complex(z) for z in zeros]
 
@@ -254,6 +282,15 @@ class BiquadCascade:
 
             sections.append(BiquadSection(b0=b0, b1=b1, b2=b2, a1=a1, a2=a2))
 
+        # Zero pairs left without a pole pair (FIR, or more zeros than
+        # poles) become all-zero sections (poles at the origin). Before
+        # 2026-12-18 they were silently dropped: from_tf(b, [1]) returned an
+        # empty cascade H(z) = gain (SIG-GAP-01, found by the group-delay plot).
+        for k in range(len(z_pairs)):
+            if not z_paired[k]:
+                z1, z2 = z_pairs[k]
+                sections.append(BiquadSection(b0=1.0, b1=-(z1 + z2).real, b2=(z1 * z2).real, a1=0.0, a2=0.0))
+
         # Order sections by increasing Q-factor for optimal SNR
         sections.sort(key=lambda s: s.q_factor)
 
@@ -267,6 +304,7 @@ class BiquadCascade:
         fm_hz: Optional[float] = None,
     ) -> BiquadCascade:
         """Synthesize BiquadCascade from canonical polynomial coefficients b and a."""
+        require_finite("from_tf", locals())
         if len(a) == 0 or abs(a[0]) < 1e-15:
             raise SignalsError(SignalsStatus.INVALID, "Denominator a cannot be empty and a[0] != 0")
         a0 = float(a[0].real if isinstance(a[0], complex) else a[0])
@@ -284,13 +322,19 @@ class BiquadCascade:
 
         return cls.from_poles_zeros(poles, zeros, gain=gain, fm_hz=fm_hz)
 
+    @engine_entry
     def evaluate_z(self, z: complex) -> complex:
         """Evaluate cascaded H(z) = g * prod(H_k(z))."""
+        return self._evaluate_z(z)
+
+    def _evaluate_z(self, z: complex) -> complex:
+        """:meth:`evaluate_z` without the entry checks, for the engine's own loops."""
         res = complex(self.gain, 0.0)
         for s in self.sections:
-            res *= s.evaluate_z(z)
+            res *= s._evaluate_z(z)
         return res
 
+    @engine_entry
     def frequency_response(
         self, num_points: int = 512, whole_circle: bool = False
     ) -> Tuple[List[float], List[float], List[float]]:
@@ -309,7 +353,7 @@ class BiquadCascade:
         for F in f_norm:
             w = 2.0 * math.pi * F
             z = cmath.rect(1.0, w)
-            val = self.evaluate_z(z)
+            val = self._evaluate_z(z)
             m = abs(val)
             ph = cmath.phase(val)
             mag_db.append(20.0 * math.log10(max(1e-12, m)))
@@ -317,6 +361,7 @@ class BiquadCascade:
 
         return f_norm, mag_db, phase_deg
 
+    @fail_closed
     def group_delay(
         self, num_points: int = 512
     ) -> Tuple[List[float], List[float], List[float]]:
@@ -328,12 +373,54 @@ class BiquadCascade:
         Returns:
             (freqs_norm, group_delay_samples, phase_delay_samples)
         """
+        require_finite("group_delay", locals(), positive=("num_points",))
+        f_norm, unwrapped = self._unwrapped_phase(num_points)
+
+        # Exact group delay (SIG-GAP-01, 2026-12-18): for a polynomial
+        # C(z) = sum c_k z^-k, tau_C(w) = Re{ sum k c_k e^{-jwk} / C(e^{jw}) };
+        # numerators add, denominators subtract. The former numerical
+        # derivative of the unwrapped phase produced spikes at zeros on the
+        # unit circle (a unit-circle zero contributes exactly 1/2 sample
+        # everywhere except at its own frequency, where tau is undefined and
+        # NaN is returned instead of a spurious finite value).
+        group_delays = []
+        phase_delays = []
+        for i, F in enumerate(f_norm):
+            w = 2.0 * math.pi * F
+            tg = self._group_delay_sum(w)
+            group_delays.append(tg)
+
+            # Phase delay tau_p = -phi / w
+            if abs(w) > 1e-6:
+                tp = -unwrapped[i] / w
+            else:
+                tp = tg
+            phase_delays.append(tp)
+
+        return f_norm, group_delays, phase_delays
+
+    def _group_delay_sum(self, w: float) -> float:
+        tg = 0.0
+        for sec in self.sections:
+            tg += polynomial_group_delay((sec.b0, sec.b1, sec.b2), w) - polynomial_group_delay((1.0, sec.a1, sec.a2), w)
+        return tg
+
+    def _phase_delays(self, num_points: int) -> Tuple[List[float], List[float]]:
+        """(F, tau_p): the group delay is only needed where w ~ 0."""
+        f_norm, unwrapped = self._unwrapped_phase(num_points)
+        out = []
+        for i, F in enumerate(f_norm):
+            w = 2.0 * math.pi * F
+            out.append(-unwrapped[i] / w if abs(w) > 1e-6 else self._group_delay_sum(w))
+        return f_norm, out
+
+    def _unwrapped_phase(self, num_points: int) -> Tuple[List[float], List[float]]:
         f_norm = [i * 0.5 / float(num_points - 1) for i in range(num_points)]
         raw_phases = []
         for F in f_norm:
             w = 2.0 * math.pi * F
             z = cmath.rect(1.0, w)
-            raw_phases.append(cmath.phase(self.evaluate_z(z)))
+            raw_phases.append(cmath.phase(self._evaluate_z(z)))
 
         # Unwrapping phase
         unwrapped = [raw_phases[0]]
@@ -343,33 +430,9 @@ class BiquadCascade:
             diff = (diff + math.pi) % (2.0 * math.pi) - math.pi
             unwrapped.append(unwrapped[-1] + diff)
 
-        # Numerical differentiation for Group Delay
-        group_delays = []
-        phase_delays = []
-        df = f_norm[1] - f_norm[0] if len(f_norm) > 1 else 1e-4
+        return f_norm, unwrapped
 
-        for i in range(len(f_norm)):
-            # Group delay tau_g = -1/(2*pi) * d(phi)/dF
-            if i == 0:
-                dphi_df = (unwrapped[1] - unwrapped[0]) / df
-            elif i == len(f_norm) - 1:
-                dphi_df = (unwrapped[-1] - unwrapped[-2]) / df
-            else:
-                dphi_df = (unwrapped[i + 1] - unwrapped[i - 1]) / (2.0 * df)
-
-            tg = -dphi_df / (2.0 * math.pi)
-            group_delays.append(tg)
-
-            # Phase delay tau_p = -phi / w
-            w = 2.0 * math.pi * f_norm[i]
-            if abs(w) > 1e-6:
-                tp = -unwrapped[i] / w
-            else:
-                tp = tg
-            phase_delays.append(tp)
-
-        return f_norm, group_delays, phase_delays
-
+    @fail_closed
     def filter(
         self, x: Sequence[float], topology: str = "TDF2"
     ) -> List[float]:
@@ -380,7 +443,10 @@ class BiquadCascade:
         - 'DF1': Direct Form I (Four delay registers per biquad)
         - 'DF2': Direct Form II (Canonical two delay registers)
         """
+        require_finite("filter", locals())
         top_up = topology.upper()
+        if top_up not in ("TDF2", "DF1", "DF2"):
+            raise SignalsError(SignalsStatus.INVALID, f"topology desconocida: {topology!r}")
         y = [v * self.gain for v in x]
 
         for s in self.sections:
@@ -420,12 +486,24 @@ class BiquadCascade:
     filter_signal = filter
 
 
+@fail_closed
 def group_delay(
     b: Sequence[float], a: Sequence[float], num_points: int = 128, fm_hz: Optional[float] = None
 ) -> Tuple[List[float], List[float], List[float]]:
     """Compute normalized frequencies, group delay in samples, and phase delay for rational transfer function B(z)/A(z)."""
+    require_finite("group_delay", locals(), positive=("num_points",), nonempty=("b", "a"))
     cascade = BiquadCascade.from_tf(b=b, a=a, fm_hz=fm_hz)
-    return cascade.group_delay(num_points=num_points)
+    f_norm, phase_delays = cascade._phase_delays(num_points)
+    # tau_g straight from B and A (no root finding): a multiple zero on the unit
+    # circle factored numerically lands ~eps^(1/m) off the circle and would
+    # give a huge finite spike at its frequency instead of NaN (SIG-GAP-01).
+    b_r = [float(x.real if isinstance(x, complex) else x) for x in b]
+    a_r = [float(x.real if isinstance(x, complex) else x) for x in a]
+    # the public call validates the coefficients once; the rest reuse them
+    group_delays = [(polynomial_group_delay if i == 0 else _group_delay_at)(b_r, 2.0 * math.pi * F)
+                    - (polynomial_group_delay if i == 0 else _group_delay_at)(a_r, 2.0 * math.pi * F)
+                    for i, F in enumerate(f_norm)]
+    return f_norm, group_delays, phase_delays
 
 
 # ---------------------------------------------------------------------------
@@ -436,29 +514,34 @@ class FixedPointQuantizer:
     """Simulates B-bit integer / fixed-point coefficient and state quantization."""
 
     def __init__(self, bits: int = 16, fractional_bits: Optional[int] = None):
-        self.bits = max(4, min(32, int(bits)))
+        """Format Q(bits, fractional_bits) in two's complement.
+
+        SIG-GAP-07: the arithmetic is ``fixed_point_dsp.quantize_fixed_point``
+        (one convention for SignalsLab and the future DigitalLab realisation).
+        ``bits`` outside [4, 32] and unknown overflow modes are rejected; they
+        were silently clamped / treated as wrap before.
+        """
+        from academic_core.domain.signals.fixed_point_dsp import FixedPointFormat
+
+        if isinstance(bits, bool) or not isinstance(bits, int) or not 4 <= bits <= 32:
+            raise ValueError("bits must be an integer in [4, 32]")
+        self.bits = bits
         # For standard IIR biquad sections, denominator coefficients satisfy |a1| < 2.
         # Default fractional bits = bits - 2 ensures dynamic range [-2.0, 2.0) without clipping stable poles.
         self.fractional_bits = (
             fractional_bits if fractional_bits is not None else max(1, self.bits - 2)
         )
+        self.format = FixedPointFormat(total_bits=self.bits, frac_bits=self.fractional_bits)
         self.scale = 2.0 ** self.fractional_bits
-        self.max_int = (1 << (self.bits - 1)) - 1
-        self.min_int = -(1 << (self.bits - 1))
+        self.max_int = self.format.max_code
+        self.min_int = self.format.min_code
 
     def quantize_val(self, val: float, overflow_mode: str = "saturate") -> float:
-        """Quantize floating point value to B-bit fixed-point representation."""
-        scaled = round(val * self.scale)
-        if overflow_mode == "saturate":
-            if scaled > self.max_int:
-                scaled = self.max_int
-            elif scaled < self.min_int:
-                scaled = self.min_int
-        else:
-            # Two's complement wrap-around
-            span = 1 << self.bits
-            scaled = ((scaled - self.min_int) % span) + self.min_int
-        return scaled / self.scale
+        """Quantize to the B-bit format: round to nearest (ties to even), then
+        saturate or wrap (``fixed_point_dsp.quantize_fixed_point``)."""
+        from academic_core.domain.signals.fixed_point_dsp import quantize_fixed_point
+
+        return quantize_fixed_point(val, self.format, rounding="nearest_even", overflow=overflow_mode).value
 
     def quantize_cascade(
         self, cascade: BiquadCascade, overflow_mode: str = "saturate"
@@ -510,6 +593,7 @@ class FixedPointQuantizer:
 
         return q_cascade, report
 
+    @engine_entry
     def simulate_zero_input_limit_cycle(
         self, cascade: BiquadCascade, num_steps: int = 150
     ) -> Tuple[bool, float]:

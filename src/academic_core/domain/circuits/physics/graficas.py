@@ -225,19 +225,24 @@ def mallas_equipotenciales_carga(
 def huella_grafica(graph: Graph) -> str:
     """Huella determinista (sha256) de los datos de una gráfica (PHY-VIS-006).
 
-    Arnés de snapshot de regresión visual a nivel de datos: misma entrada
-    numérica -> misma huella en cualquier máquina; cualquier cambio en
-    ejes, descripción, nombres o puntos la altera. No es una captura de
-    píxeles (fuentes/render) ni una prueba de corrección física.
+    Arnés de snapshot de regresión a nivel de datos. Cada eje de cada serie se
+    escribe como su escala (máximo en valor absoluto) y los puntos divididos
+    por ella, con 12 cifras decimales: el último bit de la libm de cada
+    plataforma (p. ej. un cos(π/2) de 6e-17) no la altera; un cambio en ejes,
+    descripción, nombres, número de puntos o valores por encima de ~1e-12 de
+    la escala, sí. No es una captura de píxeles ni una prueba de corrección
+    física.
     """
     h = hashlib.sha256()
-    h.update(graph.x_label.encode("utf-8"))
-    h.update(graph.y_label.encode("utf-8"))
-    h.update(graph.description.encode("utf-8"))
+    for texto in (graph.x_label, graph.y_label, graph.description):
+        h.update(texto.encode("utf-8"))
     for serie in graph.series:
         h.update(serie.name.encode("utf-8"))
-        for x, y in zip(serie.xs, serie.ys):
-            h.update(f"{x:.17g},{y:.17g};".encode("utf-8"))
+        for valores in (serie.xs, serie.ys):
+            escala = max((abs(v) for v in valores), default=0.0) or 1.0
+            h.update(f"|{len(valores)};{escala:.12g};".encode())
+            # «+ 0.0» convierte -0.0 en 0.0
+            h.update("".join(f"{round(v / escala, 12) + 0.0:.12f};" for v in valores).encode())
     return h.hexdigest()
 
 

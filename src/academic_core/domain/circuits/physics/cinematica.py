@@ -59,6 +59,8 @@ def analisis_datos_discretos_1d(entrada: dict[str, Any], traza: Trace) -> dict[s
 
     if len(ts) != len(xs) or len(ts) < 2:
         raise error("BAD_INPUT", "Se requieren listas 't' y 'x' con al menos 2 mediciones del mismo tamaño")
+    if any(b <= a for a, b in zip(ts, ts[1:])):
+        raise error("BAD_INPUT", "Los instantes 't' deben ser estrictamente crecientes (sin repetidos)")
 
     traza.add(
         kind="metodo",
@@ -157,7 +159,6 @@ def integrar_aceleracion_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     Admite:
     - a(t) = a0 (constante, MRUA)
     - a(t) = alpha * t (lineal en el tiempo)
-    - a(t) = alpha * t^n
     """
     tipo = req(entrada, "tipo")
     alpha = num(entrada, "alpha")
@@ -273,10 +274,12 @@ def componentes_intrinsecas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     a_n = _norm(vec_a_n)
 
     # Vector normal unitario en
-    if a_n > 1e-12:
+    # una normal que es solo redondeo de a − a_t·e_t (a paralela a v) es cero
+    if a_n > 1e-12 * max(1.0, a_mod):
         e_n = (vec_a_n[0] / a_n, vec_a_n[1] / a_n, vec_a_n[2] / a_n)
         rho = (v_mod ** 2) / a_n
     else:
+        a_n = 0.0
         e_n = (0.0, 0.0, 0.0)
         rho = float("inf")
 
@@ -295,7 +298,6 @@ def componentes_intrinsecas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     v_cross_a = _cross(v_vec, a_vec)
     cross_norm = _norm(v_cross_a)
     a_n_camino2 = cross_norm / v_mod
-    rho_camino2 = (v_mod ** 3) / cross_norm if cross_norm > 1e-12 else float("inf")
     a_rec = math.sqrt(a_t * a_t + a_n * a_n)
 
     disc_an = abs(a_n - a_n_camino2)
@@ -376,6 +378,8 @@ def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict
 
     v_a = tuple(float(x) for x in req(entrada, "v_a"))
     a_a = tuple(float(x) for x in req(entrada, "a_a"))
+    if any(len(u) != 3 for u in (r_prime, v_rel, a_rel, omega, alpha, v_a, a_a)):
+        raise error("BAD_INPUT", "Los vectores del movimiento relativo deben tener 3 componentes")
 
     # omega x r'
     w_x_r = _cross(omega, r_prime)
@@ -436,8 +440,9 @@ def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict
             "a_coriolis": list(a_coriolis),
             "a_centripeta": list(a_centripeta),
             "a_centrifuga_inercial": list(a_cen_inercial),
-            "v_arrastre": list(v_a),
-            "a_arrastre": list(a_a),
+            # arrastre = velocidad/aceleración del punto fijo al sistema móvil, no solo las de su origen
+            "v_arrastre": [v_a[i] + w_x_r[i] for i in range(3)],
+            "a_arrastre": [a_a[i] + alpha_x_r[i] + a_centripeta[i] for i in range(3)],
         },
         "unidades": {
             "v_absoluta": "m/s",
@@ -571,14 +576,14 @@ def cinematica_polar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
 
 def _latex_rio(ancho, v_rio, v_barca, t1, desv, phi_grados, v_perp, t2) -> str:
-    val = {"d": ("d", ancho), "vr": (r"v_{\mathrm{río}}", v_rio), "vb": (r"v_{\mathrm{barca}}", v_barca),
+    val = {"d": ("d", ancho), "vr": (r"v_{\mathrm{rio}}", v_rio), "vb": (r"v_{\mathrm{barca}}", v_barca),
            "t1": ("t_{1}", t1), "vp": (r"v_{\perp}", v_perp or 0.0)}
     lineas = [
         LF.ec("t_{1}", r"\frac{«d»}{«vb»}", val, t1, "s"),
         LF.ec(r"\Delta x", r"«vr»·«t1»", val, desv, "m"),
     ]
     if v_perp is None:
-        lineas.append(r"v_{\mathrm{barca}} \le v_{\mathrm{río}} \;\Longrightarrow\; "
+        lineas.append(r"v_{\mathrm{barca}} \le v_{\mathrm{rio}} \;\Longrightarrow\; "
                       r"\text{no se puede llegar enfrente}")
     else:
         lineas += [

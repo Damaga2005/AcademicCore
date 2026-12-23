@@ -9,7 +9,7 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
-from academic_core.domain.circuits.physics.contrato import error, num, req
+from academic_core.domain.circuits.physics.contrato import error, num, req, veredicto_con_redondeo
 
 
 def tensor_tensiones_3d_principales(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -216,7 +216,7 @@ def dinamica_inversa_analitica(entrada: dict[str, Any], traza: Trace) -> dict[st
             "energia_cinetica_J": "J",
             "tiempo_evaluacion_s": "s",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "segunda_derivada_centrada", f"analitica={aceleracion:.6g}, numerica={a_num:.6g} m/s^2"),
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(aceleracion, a_num, 4 * abs(posicion) / h_paso ** 2), "segunda_derivada_centrada", f"analitica={aceleracion:.6g}, numerica={a_num:.6g} m/s^2"),
         "hipotesis": (
             ("modelo_polinomico_declarado", "cumplida"),
             ("coeficientes_suministrados", "cumplida"),

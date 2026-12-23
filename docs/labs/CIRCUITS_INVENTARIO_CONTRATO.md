@@ -35,20 +35,20 @@
 | 23 | CI | no: la CI de GitHub no se ha ejecutado para ninguna fase de Circuitos |
 | 24 | estado | el del inventario de familias |
 
-## Recuento (viñetas con símbolos: 126 de 128)
+## Recuento (viñetas con símbolos: 128 de 128)
 
 | Punto §2 | sí | módulo / tubería | no |
 |---|---|---|---|
-| 12 fallback y error | 118 | 7 / 1 | 0 |
-| 13 trazabilidad de pasos | 96 | 9 / 0 | 21 |
-| 14 verificación independiente | 76 | 15 / 6 | 29 |
-| 11 resultado exacto | Fraction 95 · Decimal 28 | — | 3 |
-| 16 calculadora | 59 | — | 67 |
-| 19 tests unitarios | 126 | — | 0 |
-| 20 tests de propiedades/generativos | 84 | — | 42 |
-| 21 integración | 68 | — | 58 |
-| 22 documentación | 124 | — | 2 |
-| 23 CI | 0 | — | 126 |
+| 12 fallback y error | 121 | 6 / 1 | 0 |
+| 13 trazabilidad de pasos | 100 | 9 / 0 | 19 |
+| 14 verificación independiente | 78 | 17 / 6 | 27 |
+| 11 resultado exacto | Fraction 98 · Decimal 27 | — | 3 |
+| 16 calculadora | 63 | — | 65 |
+| 19 tests unitarios | 128 | — | 0 |
+| 20 tests de propiedades/generativos | 90 | — | 38 |
+| 21 integración | 68 | — | 60 |
+| 22 documentación | 124 | — | 4 |
+| 23 CI | 0 | — | 128 |
 
 Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 de 21; 1280 casillas).
 
@@ -67,7 +67,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | fuentes dependientes | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | transformación de fuentes | Fraction | sí | sí | módulo | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 | Millman | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO |
-| reciprocidad | Decimal | módulo | no | no | no | sí | no | sí | sí | no | PARCIAL |
+| reciprocidad | Fraction | sí | sí | sí | sí | sí | no | sí | sí | no | ENLAZADO |
 | Tellegen | Decimal | módulo | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |
 | selección y justificación de método | no | sí | sí | tubería | no | sí | no | sí | sí | no | ENLAZADO |
 
@@ -106,7 +106,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | factor de potencia | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 | resonancia | Fraction | sí | no | no | no | sí | no | no | sí | no | ENLAZADO |
 | frecuencia | Fraction | sí | módulo | no | no | sí | sí | no | sí | no | ENLAZADO |
-| convenciones RMS/pico | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | PARCIAL |
+| convenciones RMS/pico | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 
 ## C-05 Transitorios
 
@@ -143,7 +143,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | z/y/h/g/ABCD | Decimal | módulo | no | no | no | sí | no | no | sí | no | ENLAZADO |
 | conversiones | Decimal | módulo | no | no | no | sí | no | no | sí | no | ENLAZADO |
-| cascada | Decimal | sí | no | no | no | sí | no | no | sí | no | ENLAZADO |
+| cascada | Decimal | sí | no | no | no | sí | sí | no | sí | no | ENLAZADO |
 | terminación | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | ganancia | Decimal | sí | sí | módulo | no | sí | sí | sí | sí | no | ENLAZADO |
 | impedancias de entrada/salida | Decimal | sí | sí | módulo | no | sí | sí | sí | sí | no | ENLAZADO |
@@ -172,14 +172,14 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | Zener | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 | rectificación | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 | BJT | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
-| MOSFET | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | PARCIAL |
-| JFET | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | PARCIAL |
+| MOSFET | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
+| JFET | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO |
 | regiones | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | polarización | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | punto Q | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | pequeña señal | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
-| modelos | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | PARCIAL |
-| límites | — | — | — | — | — | — | — | — | — | no | SIN_ENLACE |
+| modelos | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
+| límites | Fraction | sí | sí | módulo | sí | sí | no | no | no | no | ENLAZADO |
 | térmica | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO |
 
 ## C-10 Analógico
@@ -196,25 +196,25 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | filtros | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | ruido | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | referencias | Decimal | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO_CON_LIMITE |
-| PLL | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | PARCIAL |
-| ADC/DAC | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | PARCIAL |
+| PLL | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
+| ADC/DAC | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 
 ## C-11 RF
 
 | Viñeta | 11 | 12 | 13 | 14 | 16 | 19 | 20 | 21 | 22 | 23 | 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| líneas | Decimal | sí | no | no | no | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
-| impedancia característica | Decimal | sí | no | no | no | sí | no | no | sí | no | ENLAZADO |
+| líneas | Decimal | sí | sí | módulo | sí | sí | sí | no | sí | no | ENLAZADO_CON_LIMITE |
+| impedancia característica | Decimal | sí | no | no | no | sí | sí | no | sí | no | ENLAZADO |
 | reflexión | Decimal | sí | no | no | no | sí | sí | sí | sí | no | ENLAZADO |
 | VSWR | Decimal | sí | no | no | no | sí | sí | sí | sí | no | ENLAZADO |
 | Smith | Decimal | sí | sí | no | no | sí | sí | sí | sí | no | ENLAZADO |
 | adaptación | Decimal | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | S | Decimal | sí | no | sí | no | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
-| ABCD | Decimal | sí | no | no | no | sí | no | no | sí | no | ENLAZADO |
+| ABCD | Decimal | sí | no | no | no | sí | sí | no | sí | no | ENLAZADO |
 | ruido | Decimal | sí | sí | módulo | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | Friis | Decimal | sí | sí | módulo | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | guías | Decimal | sí | sí | módulo | sí | sí | sí | no | sí | no | ENLAZADO_CON_LIMITE |
-| pérdidas | Decimal | sí | no | no | no | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
+| pérdidas | Decimal | sí | no | no | no | sí | sí | no | sí | no | ENLAZADO_CON_LIMITE |
 | potencia | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 
 ## C-12 Energía y tecnología
@@ -239,12 +239,12 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | GUM | Decimal | sí | no | no | no | sí | sí | sí | sí | no | ENLAZADO |
 | incertidumbre | Fraction | sí | no | sí | no | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | propagación | Decimal | sí | no | no | no | sí | sí | sí | sí | no | ENLAZADO |
-| calibración | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | PARCIAL |
+| calibración | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 | ajuste | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 | sensores | Fraction | sí | sí | sí | sí | sí | no | sí | sí | no | ENLAZADO_CON_LIMITE |
 | instrumentación | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | valores aberrantes | Fraction | sí | sí | módulo | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
-| trazabilidad metrológica | — | — | — | — | — | — | — | — | — | no | SIN_ENLACE |
+| trazabilidad metrológica | Fraction | sí | sí | sí | sí | sí | no | no | no | no | ENLAZADO |
 
 ## Lo que esta pasada no establece
 

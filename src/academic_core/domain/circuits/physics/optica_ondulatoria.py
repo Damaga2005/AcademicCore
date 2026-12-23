@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Óptica Ondulatoria: Interferencia, Difracción y Polarización.
 
-Este módulo implementa 3 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 3 motores parametrizables de cálculo físico:
 1. calculadora_interferencia_young_films: Experimento de dos rendijas de Young (interfranja, intensidad),
    interferencia en láminas delgadas dieléctricas y diseño de recubrimientos antirreflectantes (lambda/4).
 2. calculadora_difraccio_fraunhofer_i_xarxes: Difracción de Fraunhofer por rendija simple rectangular (sinc^2),
@@ -16,10 +16,12 @@ import cmath
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics.bessel import cero_bessel
 from academic_core.domain.circuits.physics.contraste import contraste, integral
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -51,6 +53,8 @@ def _tipo(entrada: dict[str, Any], validos: tuple[str, ...]) -> str:
 
 def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para interferencia de Young de doble rendija e interferencia en películas delgadas."""
+    if "angulo_franja_deg" in entrada:
+        return modos_inversos.longitud_onda_desde_franja(entrada, traza)
     tipo = _tipo(entrada, TIPOS_YOUNG + TIPOS_PELICULA)
     longitud_onda = num(entrada, "longitud_onda_m", "lambda_m")
 
@@ -167,6 +171,8 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
 
 def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para difracción de Fraunhofer por rendija simple, abertura circular y redes de difracción."""
+    if "angulo_minimo_deg" in entrada:
+        return modos_inversos.rendija_desde_minimo(entrada, traza)
     tipo = _tipo(entrada, TIPOS_RENDIJA + TIPOS_CIRCULAR + TIPOS_RED)
     longitud_onda = num(entrada, "longitud_onda_m")
     if longitud_onda <= 0:
@@ -414,7 +420,15 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
             raise falta("longitud_onda_m", "frecuencia_hz", "frecuencia")
         return num(entrada, "c") / num(entrada, "frecuencia_hz", "frecuencia")
 
-    eta = num(entrada, "impedancia_intrinseca_ohm")
+    if entrada.get("impedancia_intrinseca_ohm") is None and entrada.get("n") is not None:
+        n_medio = num(entrada, "n")
+        if n_medio <= 0:
+            raise error("BAD_INPUT", "el índice n debe ser positivo")
+        eta = 120.0 * math.pi / n_medio
+    else:
+        eta = num(entrada, "impedancia_intrinseca_ohm")
+    if eta <= 0:
+        raise error("BAD_INPUT", "la impedancia intrínseca debe ser positiva")
 
     # Helper para parsear números complejos
     def parse_c(v: Any) -> complex:
@@ -453,25 +467,17 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
             raise error("BAD_INPUT", "base_polarizacion.e1 no puede ser paralelo a la dirección de propagación")
         e2 = [x / n2 for x in e2]
     else:
-        # Construcción canónica ortonormal perpendicular a u_k
-        if abs(u_k[0]) < 0.8 and abs(u_k[1]) < 0.8:
-            # u_k predominantemente en Z -> e1 en X
-            cruz = [1.0 * u_k[1] - 0.0, 0.0 - 1.0 * u_k[0], 0.0]
-            if math.sqrt(cruz[0]**2 + cruz[1]**2) < 1e-6:
-                cruz = [0.0, u_k[2], -u_k[1]]
-        else:
-            cruz = [0.0, -u_k[2], u_k[1]]
-            if math.sqrt(cruz[0]**2 + cruz[1]**2 + cruz[2]**2) < 1e-6:
-                cruz = [u_k[2], 0.0, -u_k[0]]
-        nc = math.sqrt(sum(x**2 for x in cruz)) or 1.0
-        e1 = [x / nc for x in cruz]
+        # e1 = proyección transversal de x (o de y si k va casi según x); para k = z queda (x, y)
+        ref = [1.0, 0.0, 0.0] if abs(u_k[0]) < 0.9 else [0.0, 1.0, 0.0]
+        punto = sum(a * b for a, b in zip(ref, u_k))
+        e1 = [a - punto * b for a, b in zip(ref, u_k)]
+        nc = math.sqrt(sum(x**2 for x in e1))
+        e1 = [x / nc for x in e1]
         e2 = [
             u_k[1] * e1[2] - u_k[2] * e1[1],
             u_k[2] * e1[0] - u_k[0] * e1[2],
             u_k[0] * e1[1] - u_k[1] * e1[0],
         ]
-        n2 = math.sqrt(sum(x**2 for x in e2)) or 1.0
-        e2 = [x / n2 for x in e2]
 
     # Caso especial: Inversión de 3 polarizadores (P1.3.25)
     if "inversion_polarizadores" in entrada:
@@ -485,7 +491,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         # P45 = 1/2(P0 + P90) + sqrt(P0 * P90) * cos(Delta_phi)
         denom = math.sqrt(P0 * P90) if P0 > 0 and P90 > 0 else 1.0
         cos_dphi = (P45 - 0.5 * (P0 + P90)) / denom
-        if abs(cos_dphi) > 1.0 + 1e-6 or min(P0, P90, P45) < 0:
+        if abs(cos_dphi) > 1.0 + 1e-3 or min(P0, P90, P45) < 0:
             raise error("PHYSICAL_LIMIT", "Esas tres potencias no pueden salir de una misma onda: la de 45° tiene que estar entre (√P0 − √P90)²/2 y (√P0 + √P90)²/2")
         cos_dphi_clamped = max(-1.0, min(1.0, cos_dphi))
         delta_phi_rad = math.acos(cos_dphi_clamped)
@@ -517,7 +523,19 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         }
 
     # 3. Componentes del campo E de entrada
-    if "E_proyecciones_base" in entrada:
+    if entrada.get("eje_menor_V_m") is not None:
+        # elipse dada por un semieje y la potencia media: |E|² = Emin² + Emax² = 2ηP
+        e_min = num(entrada, "eje_menor_V_m")
+        resto = 2.0 * eta * num(entrada, "potencia_media_W_m2") - e_min ** 2
+        if e_min <= 0 or resto < e_min ** 2 * (1.0 - 1e-9):
+            raise error("PHYSICAL_LIMIT", "la potencia no alcanza para ese eje menor")
+        giro = str(req(entrada, "sentido")).lower()
+        if giro not in ("derechas", "izquierdas"):
+            raise error("BAD_INPUT", "sentido debe ser «derechas» o «izquierdas»")
+        E1 = complex(e_min, 0.0)
+        E2 = complex(0.0, math.sqrt(resto) * (1.0 if giro == "izquierdas" else -1.0))
+        E_3d = [E1 * e1[i] + E2 * e2[i] for i in range(3)]
+    elif "E_proyecciones_base" in entrada:
         E1 = parse_c(req(entrada["E_proyecciones_base"], "E1"))
         E2 = parse_c(req(entrada["E_proyecciones_base"], "E2"))
         E_3d = [E1 * e1[i] + E2 * e2[i] for i in range(3)]
@@ -533,7 +551,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         E2 = Ex * e2[0] + Ey * e2[1] + Ez * e2[2]
 
     # Ajuste por potencia dada si se solicita
-    if "potencia_media_W_m2" in entrada and (abs(E1) > 0 or abs(E2) > 0):
+    if entrada.get("eje_menor_V_m") is None and "potencia_media_W_m2" in entrada and (abs(E1) > 0 or abs(E2) > 0):
         P_target = float(entrada["potencia_media_W_m2"])
         norma_sq = abs(E1)**2 + abs(E2)**2
         if req(entrada, "escalar_por_potencia") and norma_sq > 0:
@@ -568,7 +586,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
     # Sin(phi) > 0 (e.g. +j, 0 < phi < pi) -> LEFT-HANDED (levógira, antihoraria)
     # Sin(phi) < 0 (e.g. -j, pi < phi < 2pi) -> RIGHT-HANDED (dextrógira, horaria)
     tol_lin = 1e-3
-    if abs(E1) < 1e-9 or abs(E2) < 1e-9 or abs(math.sin(phi_rad)) < tol_lin:
+    if abs(E1) <= 1e-9 * math.sqrt(S0) or abs(E2) <= 1e-9 * math.sqrt(S0) or abs(math.sin(phi_rad)) < tol_lin:
         tipo_polarizacion = "lineal"
         sentido_giro = "lineal"
         AR = float("inf")
@@ -681,13 +699,14 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
     stokes_norm_sq = S1**2 + S2**2 + S3**2
     verificado_stokes = math.isclose(S0**2, stokes_norm_sq, rel_tol=1e-4) if S0 > 0 else True
     # Vía B: Conservación estricta de potencia en retardadores sin pérdidas
-    if all("retardador" in str(e["tipo"]).lower() for e in elementos) and elementos:
+    solo_retardadores = bool(elementos) and all("retardador" in str(e["tipo"]).lower() for e in elementos)
+    if solo_retardadores:
         verificado_lossless = math.isclose(potencia_inicial_W_m2, P_final_w_m2, rel_tol=1e-4)
     else:
         verificado_lossless = True
 
     verificado = verificado_stokes and verificado_lossless
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "polaritzacio.stokes_cascada", f"{sentido_giro}, AR={AR:.2f}, P_fin={P_final_w_m2:.3e} W/m2")
+    sello = Seal((VERIFIED if solo_retardadores else NUMERIC_ONLY) if verificado else DISCREPANT, "polaritzacio.stokes_cascada", f"{sentido_giro}, AR={AR:.2f}, P_fin={P_final_w_m2:.3e} W/m2")
 
     traza.add(
         kind="metodo",

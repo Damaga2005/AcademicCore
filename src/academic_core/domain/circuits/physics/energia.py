@@ -200,6 +200,8 @@ def trabajo_circulacion_poligonal(entrada: dict[str, Any], traza: Trace) -> dict
     """
     c = num(entrada, "c")
     a = num(entrada, "a")
+    if a <= 0:
+        raise error("BAD_INPUT", "El lado a del recorrido debe ser positivo")
 
     # Tramos del rectángulo [-a, 2a] x [0, a]
     w_ab = 0.0                           # y=0, dy=0
@@ -208,7 +210,7 @@ def trabajo_circulacion_poligonal(entrada: dict[str, Any], traza: Trace) -> dict
     w_da = (-c * a) * (0.0 - a)          # int_a^0 (-ca) dy = -ca * (0 - a) = c*a^2
     w_total = w_ab + w_bc + w_cd + w_da
 
-    es_conservativa = abs(w_total) < 1e-12
+    es_conservativa = c == 0
 
     traza.add(
         kind="metodo",
@@ -295,6 +297,8 @@ def analisis_pozo_potencial_1d(entrada: dict[str, Any], traza: Trace) -> dict[st
     tipo = req(entrada, "tipo")
     m = num(entrada, "m")  # 20 g en el ejemplo 3.e6
     E_total = num(entrada, "E")
+    if m <= 0:
+        raise error("BAD_INPUT", "La masa m debe ser positiva")
 
     if tipo == "racional_upc":
         # U(x) = -2*x / (x^2 + 1) (Ejemplo 3.e6 de UPC)
@@ -308,11 +312,15 @@ def analisis_pozo_potencial_1d(entrada: dict[str, Any], traza: Trace) -> dict[st
         omega0 = math.sqrt(k_aprox / m)
 
         # Puntos de retorno: U(x) = E => -2x / (x^2 + 1) = E => E*x^2 + 2x + E = 0
+        # E < 0: oscila entre las dos raíces. 0 <= E <= 1: escapa hacia +inf y solo rebota en la
+        # raíz mayor. E > 1: no hay retorno.
         disc_eq = 4.0 - 4.0 * (E_total ** 2)
-        if disc_eq >= 0:
-            x_retorno_1 = (-2.0 + math.sqrt(disc_eq)) / (2.0 * E_total)
-            x_retorno_2 = (-2.0 - math.sqrt(disc_eq)) / (2.0 * E_total)
-            puntos_retorno = sorted([x_retorno_1, x_retorno_2])
+        if E_total == 0.0:
+            puntos_retorno = [0.0]
+        elif disc_eq >= 0:
+            raices = sorted([(-2.0 + math.sqrt(disc_eq)) / (2.0 * E_total),
+                             (-2.0 - math.sqrt(disc_eq)) / (2.0 * E_total)])
+            puntos_retorno = raices if E_total < 0 else [raices[1]]
         else:
             puntos_retorno = []
 
@@ -333,7 +341,7 @@ def analisis_pozo_potencial_1d(entrada: dict[str, Any], traza: Trace) -> dict[st
             after=f"xe={x_min} m, U_min={U_min} J, k={k_aprox} N/m, v_max={v_max:.4g} m/s, x_retorno={puntos_retorno}",
             why="Condición de equilibrio dU/dx = 0, estabilidad d2U/dx2 > 0 y puntos de retorno en E = U(x) (Ecs. 3.44 y 3.47).",
             latex=_latex_pozo_racional(m, E_total, x_min, U_min, k_aprox, omega0, v_max,
-                                       (x_retorno_1, x_retorno_2) if puntos_retorno else ()),
+                                       tuple(puntos_retorno) if len(puntos_retorno) == 2 else ()),
         )
 
         # Segundo camino: aproximación armónica de segundo orden U(x) ≈ U(1) + 0.5*k*(x-1)^2
@@ -342,7 +350,12 @@ def analisis_pozo_potencial_1d(entrada: dict[str, Any], traza: Trace) -> dict[st
         x_ret_aprox_2 = 1.0 + amplitud_aprox
         err_retorno = abs(puntos_retorno[1] - x_ret_aprox_2) if len(puntos_retorno) == 2 else 0.0
 
-        sello = Seal(VERIFIED if err_retorno < 0.05 else NUMERIC_ONLY, "aproximacion_armonica_taylor", f"x_exacto={puntos_retorno[1]:.4f} vs x_armonico={x_ret_aprox_2:.4f}")
+        if len(puntos_retorno) == 2:
+            sello = Seal(VERIFIED if err_retorno < 0.05 else NUMERIC_ONLY, "aproximacion_armonica_taylor",
+                         f"x_exacto={puntos_retorno[1]:.4f} vs x_armonico={x_ret_aprox_2:.4f}")
+        else:
+            sello = Seal(NUMERIC_ONLY, "aproximacion_armonica_taylor",
+                         "con E >= 0 el movimiento no está ligado: no hay oscilación que comparar")
 
         return {
             "valores": {
@@ -393,7 +406,7 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
     m = num(entrada, "m")
     R = num(entrada, "R")  # longitud de cuerda / radio
     g = num(entrada, "g")
-    modo = req(entrada, "modo").lower()
+    modo = str(req(entrada, "modo")).lower()
 
     if m <= 0 or R <= 0 or g <= 0:
         raise error("BAD_INPUT", "m, R y g deben ser estrictamente positivos")
@@ -407,6 +420,8 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
             th0_deg = math.degrees(th0_rad)
         else:
             raise falta("theta0_grados", "theta0_rad")
+        if abs(th0_deg) > 90.0 + 1e-9:
+            raise error("BAD_ANGLE", "Suelta desde reposo con |theta0| > 90°: la cuerda no se mantiene tensa")
 
         # Evaluar en el punto más bajo (theta = 0)
         T_fondo = m * g * (3.0 - 2.0 * math.cos(th0_rad))
@@ -441,7 +456,7 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
             # Comprobación de consistencia centrípeta T - mg == m*v^2/R
             disc = abs((T_fondo - m * g) - (m * (v_fondo ** 2) / R))
 
-        sello = Seal(VERIFIED if iguales(T_fondo - m * g, m * (v_fondo ** 2) / R) else DISCREPANT, "conservacion_energia_acoplada_fuerza_normal", f"error={disc:.2e}")
+        sello = Seal(VERIFIED if iguales(T_fondo - m * g, m * (v_fondo ** 2) / R, escala=m * g) else DISCREPANT, "conservacion_energia_acoplada_fuerza_normal", f"error={disc:.2e}")
 
         return {
             "valores": {
@@ -862,9 +877,14 @@ def periodo_oscilacion_cuadratura(entrada: dict[str, Any], traza: Trace) -> dict
         u1 = us[i + 1] - energia
         pendiente = (us[i + 1] - us[i]) / (xs[i + 1] - xs[i])
         if u0 == 0.0:
+            # retorno justo sobre una muestra: cuenta la pendiente del tramo permitido (U < E)
+            if i and us[i - 1] < energia:
+                pendiente = (us[i] - us[i - 1]) / (xs[i] - xs[i - 1])
             cruces.append((xs[i], pendiente))
         elif u0 * u1 < 0:
             cruces.append((xs[i] - u0 * (xs[i + 1] - xs[i]) / (u1 - u0), pendiente))
+    if us[-1] == energia:
+        cruces.append((xs[-1], (us[-1] - us[-2]) / (xs[-1] - xs[-2])))
     if len(cruces) != 2:
         raise error("BAD_INPUT", f"se esperaban exactamente 2 puntos de retorno (U=E), llegaron {len(cruces)}")
     (x1, pend1), (x2, pend2) = cruces
@@ -879,14 +899,19 @@ def periodo_oscilacion_cuadratura(entrada: dict[str, Any], traza: Trace) -> dict
     semianchura = 0.5 * (x2 - x1)
     lim1 = math.sqrt(2.0 * semianchura / abs(pend1))
     lim2 = math.sqrt(2.0 * semianchura / abs(pend2))
+    def _integrando(theta: float) -> float:
+        x_val = punto_medio + semianchura * math.sin(theta)
+        return semianchura * math.cos(theta) / math.sqrt(energia - _u(x_val))
+    paso_fino = math.pi / 4000
+    nodos = [_integrando(-math.pi / 2.0 + i * paso_fino) for i in range(1, 4000)]
+
     def _integral(n_nodos: int) -> float:
-        def _integrando(theta: float) -> float:
-            x_val = punto_medio + semianchura * math.sin(theta)
-            return semianchura * math.cos(theta) / math.sqrt(energia - _u(x_val))
+        # la malla gruesa son los nodos pares de la fina (su paso es el doble, exacto en binario)
+        salto = 4000 // n_nodos
         paso = math.pi / n_nodos
         suma = lim1 + lim2
         for i in range(1, n_nodos):
-            suma += (4.0 if i % 2 else 2.0) * _integrando(-math.pi / 2.0 + i * paso)
+            suma += (4.0 if i % 2 else 2.0) * nodos[i * salto - 1]
         return suma * paso / 3.0
     integral_nodo = _integral(4000)
     periodo = 2.0 * math.sqrt(masa / 2.0) * integral_nodo

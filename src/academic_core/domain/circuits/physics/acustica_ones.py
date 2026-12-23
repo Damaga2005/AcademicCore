@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Ondas Mecánicas, Acústica y Efecto Doppler.
 
-Este módulo implementa 4 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 4 motores parametrizables de cálculo físico:
 1. calculadora_ona_mecanica_corda: Ecuación de ondas 1D en cuerdas elásticas tensas,
    velocidad de fase v = sqrt(T/mu), transporte de energía, densidad lineal y potencia media transmitida.
 2. calculadora_acustica_i_decibels: Propagación sonora en fluidos/gases, velocidad adiabática
@@ -117,8 +117,43 @@ def calculadora_ona_mecanica_corda(entrada: dict[str, Any], traza: Trace) -> dic
     }
 
 
+def _niveles_fuente_puntual(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Fuente puntual isótropa: potencia, intensidad y nivel a una distancia; n fuentes iguales suman intensidad."""
+    r = num(entrada, "distancia_m")
+    n = _entero_positivo(entrada, "numero_fuentes") if _hay(entrada, "numero_fuentes") else 1
+    if r <= 0:
+        raise error("BAD_INPUT", "La distancia debe ser positiva")
+    if _hay(entrada, "potencia_acustica_W"):
+        P = num(entrada, "potencia_acustica_W")
+    elif _hay(entrada, "nivel_referencia_dB"):  # nivel medido de una fuente a distancia_referencia_m
+        r0 = num(entrada, "distancia_referencia_m")
+        if r0 <= 0:
+            raise error("BAD_INPUT", "La distancia de referencia debe ser positiva")
+        P = I_0_ACOUSTIC * 10.0 ** (num(entrada, "nivel_referencia_dB") / 10.0) * 4.0 * math.pi * r0 ** 2
+    else:
+        raise falta("potencia_acustica_W", "nivel_referencia_dB (con distancia_referencia_m)")
+    if P <= 0:
+        raise error("BAD_INPUT", "La potencia acústica debe ser positiva")
+    I = n * P / (4.0 * math.pi * r ** 2)
+    L = 10.0 * math.log10(I / I_0_ACOUSTIC)
+    ida_vuelta = abs(I_0_ACOUSTIC * 10.0 ** (L / 10.0) * 4.0 * math.pi * r ** 2 / n - P) <= 1e-9 * P
+    traza.add(kind="metodo", rule="acustica.fuente_puntual", label="Fuente puntual isótropa",
+              before=f"P={P:.3g} W, r={r} m, n={n}", after=f"I={I:.3g} W/m2, L={L:.1f} dB",
+              why="Conservación de la potencia sobre esferas; las intensidades de fuentes incoherentes se suman.")
+    return {
+        "valores": {"potencia_acustica_W": P, "intensidad_I_W_m2": I, "nivel_intensidad_dB": L, "distancia_m": r},
+        "unidades": {"potencia_acustica_W": "W", "intensidad_I_W_m2": "W/m2", "nivel_intensidad_dB": "dB",
+                     "distancia_m": "m"},
+        "sello": Seal(VERIFIED if ida_vuelta else DISCREPANT, "acustica.fuente_puntual", f"dB={L:.1f}"),
+        "hipotesis": (("fuente_puntual_isotropa_sin_absorcion", "cumplida"),),
+    }
+
+
 def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para velocidad del sonido en gases, intensidad sonora y escala de decibelios."""
+    # Problemas solo de niveles: sin datos del gas no hay velocidad, impedancia ni presión eficaz
+    if not _hay(entrada, "temperatura_K", "coeficiente_adiabatico_gamma", "masa_molar_kg_mol", "presion_estatica_Pa"):
+        return _niveles_fuente_puntual(entrada, traza)
     T_K = num(entrada, "temperatura_K")
     gamma = num(entrada, "coeficiente_adiabatico_gamma")
     M_gas = num(entrada, "masa_molar_kg_mol")
@@ -217,6 +252,11 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
         v = math.sqrt(tension * L / masa)
         propias = {"densidad_lineal_kg_m": masa / L, "velocidad_propagacion_m_s": v}
         unidades_propias = {"densidad_lineal_kg_m": "kg/m", "velocidad_propagacion_m_s": "m/s"}
+    elif entrada.get("velocidad_propagacion_m_s") is None and _hay(entrada, "velocidad_sonido_0C_m_s"):
+        T = num(entrada, "temperatura_C") + 273.15  # v(T) = v0 sqrt(T / 273,15 K)
+        if T <= 0:
+            raise error("BAD_INPUT", "La temperatura está por debajo del cero absoluto")
+        v = num(entrada, "velocidad_sonido_0C_m_s") * math.sqrt(T / 273.15)
     else:
         v = num(entrada, "velocidad_propagacion_m_s")
     n_armonico = _entero_positivo(entrada, "armonico_n")
@@ -302,6 +342,8 @@ def calculadora_doppler_acustic(entrada: dict[str, Any], traza: Trace) -> dict[s
     # Fórmula general de Doppler acústico: f' = f0 * (v_sonido + signo_obs * v_obs) / (v_sonido + signo_fuente * v_fuente)
     numerador = v_sonido + signo_obs * abs(v_obs)
     denominador = v_sonido + signo_fuente * abs(v_fuente)
+    if numerador <= 0:
+        raise error("BAD_INPUT", "El observador se aleja a la velocidad del sonido o más: la onda no lo alcanza")
     f_percibida = f_emisor * (numerador / denominador)
 
     # Segundo camino de verificación: corrimiento de longitud de onda aparente

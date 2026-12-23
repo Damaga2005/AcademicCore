@@ -854,7 +854,7 @@ def solve_small_signal_ac(
             ))
             if getattr(mp, "model", "L1") == "L2":
                 # MOS2: Meyer en el OP (2*C(x)+solape: estado0+estado1 del
-                # AC de ngspice) + uniones por superficie, desde el motor
+                # AC de SPICE) + uniones por superficie, desde el motor
                 from academic_core.domain.circuits.mna.mosfet_nivel2 import (
                     mos2_meyer_caps,
                 )

@@ -4,14 +4,15 @@
 from __future__ import annotations
 
 import math
+import sys
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
+from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics import datos_nucleares as _ame
 from academic_core.domain.circuits.physics import datos_secciones as _dsec
 from academic_core.domain.circuits.physics.constantes import valor as _cte
-from academic_core.domain.circuits.physics.contrato import error, num, req
+from academic_core.domain.circuits.physics.contrato import error, num, req, veredicto_con_redondeo
 
 
 def umbral_produccion_relativista(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -28,8 +29,9 @@ def umbral_produccion_relativista(entrada: dict[str, Any], traza: Trace) -> dict
         raise error("BAD_INPUT", "masas > 0 y masa_total_productos ≥ m_proyectil + m_blanco requeridas")
     c2 = _cte("c") * _cte("c")
     ea2, eb2, ef2 = m_a * c2, m_b * c2, m_f * c2
-    e_umbral = (ef2 * ef2 - ea2 * ea2 - eb2 * eb2) / (2.0 * eb2)
-    kin_umbral = e_umbral - ea2
+    # factorizada: sin cancelación cuando Σm_f apenas supera m_a + m_b
+    kin_umbral = c2 * max(0.0, m_f - m_a - m_b) * (m_f + m_a + m_b) / (2.0 * m_b)
+    e_umbral = kin_umbral + ea2
     s_umbral = ea2 * ea2 + eb2 * eb2 + 2.0 * eb2 * e_umbral
     verificado = math.isclose(s_umbral, ef2 * ef2, rel_tol=1e-9)
     momento = math.sqrt(max(0.0, e_umbral * e_umbral - ea2 * ea2)) / _cte("c")
@@ -95,7 +97,7 @@ def colision_relativista_creacion(entrada: dict[str, Any], traza: Trace) -> dict
     e2_cm = raiz_s - e1_cm
     p_cm = math.sqrt(max(0.0, e1_cm * e1_cm - e1m * e1m)) / c_luz
     beta_cm = p_tot * c_luz / e_tot
-    gamma_cm = 1.0 / math.sqrt(1.0 - beta_cm * beta_cm)
+    gamma_cm = e_tot / math.sqrt(s_inv)
     # Impulso desde el CM al laboratorio (producto 1 sale en +x en el CM)
     e1_lab = gamma_cm * (e1_cm + beta_cm * p_cm * c_luz)
     p1_lab = gamma_cm * (p_cm + beta_cm * e1_cm / c_luz)
@@ -256,7 +258,7 @@ def colision_relativista_multicuerpo(entrada: dict[str, Any], traza: Trace) -> d
         raise error("BAD_INPUT", "energia_proyectil_total_J debe ser ≥ m_proyectil·c²")
     p_a = math.sqrt(max(0.0, e_a * e_a - ea * ea)) / c_luz
     e_tot = e_a + eb
-    s_inv = e_tot * e_tot - (p_a * c_luz) ** 2
+    s_inv = ea * ea + eb * eb + 2.0 * e_a * eb  # exacta: sin restar E² − p²c²
     raiz_s = math.sqrt(s_inv)
     suma_px = sum(p[0] for p in momentos)
     suma_py = sum(p[1] for p in momentos)
@@ -269,7 +271,7 @@ def colision_relativista_multicuerpo(entrada: dict[str, Any], traza: Trace) -> d
     if not math.isclose(sum(energias_cm), raiz_s, rel_tol=1e-9):
         raise error("BAD_INPUT", "ΣE* de los productos no iguala √s: estado final incompatible con la entrada")
     beta_cm = p_a * c_luz / e_tot
-    gamma_cm = 1.0 / math.sqrt(1.0 - beta_cm * beta_cm)
+    gamma_cm = e_tot / math.sqrt(s_inv)
     energias_lab = [gamma_cm * (e_star + beta_cm * px * c_luz)
                     for (px, _py, _pz), e_star in zip(momentos, energias_cm)]
     suma_e_lab = sum(energias_lab)
@@ -341,13 +343,13 @@ def colision_relativista_dinamica(entrada: dict[str, Any], traza: Trace) -> dict
         raise error("BAD_INPUT", "energia_proyectil_total_J debe ser >= m_proyectil*c^2")
     p_a = math.sqrt(max(0.0, e_a * e_a - ea * ea)) / c_luz
     e_tot = e_a + eb
-    s_inv = e_tot * e_tot - (p_a * c_luz) ** 2
+    s_inv = ea * ea + eb * eb + 2.0 * e_a * eb  # exacta: sin restar E² − p²c²
     raiz_s = math.sqrt(s_inv)
     e1_cm = (s_inv + ea * ea - eb * eb) / (2.0 * raiz_s)
     e2_cm = raiz_s - e1_cm
     p_cm = math.sqrt(max(0.0, e1_cm * e1_cm - ea * ea)) / c_luz
     beta_cm = p_a * c_luz / e_tot
-    gamma_cm = 1.0 / math.sqrt(1.0 - beta_cm * beta_cm)
+    gamma_cm = e_tot / math.sqrt(s_inv)
     cos_t, sin_t = math.cos(theta), math.sin(theta)
     p1x_cm, p1z_cm = p_cm * cos_t, p_cm * sin_t
     p2x_cm, p2z_cm = -p1x_cm, -p1z_cm
@@ -362,8 +364,8 @@ def colision_relativista_dinamica(entrada: dict[str, Any], traza: Trace) -> dict
     suma_pz = p1z_lab + p2z_lab
     s_final = suma_e * suma_e - c2 * (suma_px * suma_px + suma_pz * suma_pz)
     verificado = (math.isclose(suma_e, e_tot, rel_tol=1e-9)
-                  and math.isclose(suma_px, p_a, rel_tol=1e-9, abs_tol=1e-30)
-                  and math.isclose(suma_pz, 0.0, abs_tol=1e-27)
+                  and abs(suma_px - p_a) <= 1e-9 * max(p_a, p_cm)
+                  and abs(suma_pz) <= 1e-9 * max(p_a, p_cm)
                   and math.isclose(s_final, s_inv, rel_tol=1e-9))
     traza.add(
         kind="metodo", rule="relatividad.colision_elastica_dinamica",
@@ -399,7 +401,8 @@ def colision_relativista_dinamica(entrada: dict[str, Any], traza: Trace) -> dict
             "momento_producto2_y_kg_m_s": "kg m/s",
             "momento_producto2_z_kg_m_s": "kg m/s",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_e_p_s_dinamica", f"sumaE={suma_e:.6g} J, sumaPx={suma_px:.6g} kg·m/s"),
+        "sello": Seal(VERIFIED if verificado else (veredicto_con_redondeo(s_final, s_inv, e_tot ** 2) if math.isclose(suma_e, e_tot, rel_tol=1e-12)
+                      and abs(suma_px - p_a) <= 1e-12 * max(p_a, p_cm) and abs(suma_pz) <= 1e-12 * max(p_a, p_cm) else DISCREPANT), "conservacion_e_p_s_dinamica", f"sumaE={suma_e:.6g} J, sumaPx={suma_px:.6g} kg·m/s"),
         "hipotesis": (
             ("choque_elastico_dos_cuerpos", "asumida"),
             ("blanco_en_reposo_en_el_laboratorio", "cumplida"),
@@ -443,7 +446,7 @@ def colision_relativista_dinamica_inelastica(entrada: dict[str, Any], traza: Tra
         raise error("BAD_INPUT", "energia_proyectil_total_J debe ser >= m_proyectil*c^2")
     p_a = math.sqrt(max(0.0, e_a * e_a - ea * ea)) / c_luz
     e_tot = e_a + eb
-    s_inv = e_tot * e_tot - (p_a * c_luz) ** 2
+    s_inv = ea * ea + eb * eb + 2.0 * e_a * eb  # exacta: sin restar E² − p²c²
     raiz_s = math.sqrt(s_inv)
     if raiz_s < e1m + e2m:
         raise error("BAD_INPUT", "bajo el umbral del canal: sqrt(s) < (m1+m2)c^2 (sin creacion posible)")
@@ -451,7 +454,7 @@ def colision_relativista_dinamica_inelastica(entrada: dict[str, Any], traza: Tra
     e2_cm = raiz_s - e1_cm
     p_cm = math.sqrt(max(0.0, e1_cm * e1_cm - e1m * e1m)) / c_luz
     beta_cm = p_a * c_luz / e_tot
-    gamma_cm = 1.0 / math.sqrt(1.0 - beta_cm * beta_cm)
+    gamma_cm = e_tot / math.sqrt(s_inv)
     cos_t, sin_t = math.cos(theta), math.sin(theta)
     p1x_cm, p1z_cm = p_cm * cos_t, p_cm * sin_t
     p2x_cm, p2z_cm = -p1x_cm, -p1z_cm
@@ -466,8 +469,8 @@ def colision_relativista_dinamica_inelastica(entrada: dict[str, Any], traza: Tra
     suma_pz = p1z_lab + p2z_lab
     s_final = suma_e * suma_e - c2 * (suma_px * suma_px + suma_pz * suma_pz)
     verificado = (math.isclose(suma_e, e_tot, rel_tol=1e-9)
-                  and math.isclose(suma_px, p_a, rel_tol=1e-9, abs_tol=1e-30)
-                  and math.isclose(suma_pz, 0.0, abs_tol=1e-27)
+                  and abs(suma_px - p_a) <= 1e-9 * max(p_a, p_cm)
+                  and abs(suma_pz) <= 1e-9 * max(p_a, p_cm)
                   and math.isclose(s_final, s_inv, rel_tol=1e-9))
     traza.add(
         kind="metodo", rule="relatividad.colision_inelastica_dinamica",
@@ -505,13 +508,50 @@ def colision_relativista_dinamica_inelastica(entrada: dict[str, Any], traza: Tra
             "momento_producto2_y_kg_m_s": "kg m/s",
             "momento_producto2_z_kg_m_s": "kg m/s",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_e_p_s_inelastica", f"sumaE={suma_e:.6g} J, sumaPx={suma_px:.6g} kg·m/s"),
+        "sello": Seal(VERIFIED if verificado else (veredicto_con_redondeo(s_final, s_inv, e_tot ** 2) if math.isclose(suma_e, e_tot, rel_tol=1e-12)
+                      and abs(suma_px - p_a) <= 1e-12 * max(p_a, p_cm) and abs(suma_pz) <= 1e-12 * max(p_a, p_cm) else DISCREPANT), "conservacion_e_p_s_inelastica", f"sumaE={suma_e:.6g} J, sumaPx={suma_px:.6g} kg·m/s"),
         "hipotesis": (
             ("canal_dos_cuerpos_masas_finales_suministradas", "asumida"),
             ("blanco_en_reposo_en_el_laboratorio", "cumplida"),
             ("plano_scattering_xz_declarado", "asumida"),
             ("angulo_cm_suministrado", "cumplida"),
         ),
+    }
+
+
+def _desintegracion_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Desintegración en dos cuerpos con la partícula madre en reposo; masas en MeV/c²."""
+    masa = num(entrada, "masa_padre_MeV")
+    m1, m2 = num(entrada, "masa_producto1_MeV"), num(entrada, "masa_producto2_MeV")
+    if masa <= 0 or m1 < 0 or m2 < 0 or m1 + m2 >= masa:
+        raise error("BAD_INPUT", "se requiere masa_padre > m1 + m2, con masas no negativas")
+    momento = math.sqrt((masa**2 - (m1 + m2) ** 2) * (masa**2 - (m1 - m2) ** 2)) / (2.0 * masa)
+    e1 = (masa**2 + m1**2 - m2**2) / (2.0 * masa)
+    e2 = (masa**2 + m2**2 - m1**2) / (2.0 * masa)
+    cierra = math.isclose(math.hypot(momento, m1) + math.hypot(momento, m2), masa, rel_tol=1e-9)
+    traza.add(
+        kind="metodo", rule="relatividad.desintegracion_dos_cuerpos",
+        label="Desintegración en dos cuerpos en reposo",
+        before=f"M={masa:g} MeV, m1={m1:g} MeV, m2={m2:g} MeV",
+        after=f"Q={masa - m1 - m2:.4g} MeV, p={momento:.4g} MeV/c, T1={e1 - m1:.4g} MeV, T2={e2 - m2:.4g} MeV",
+        why="Momentos iguales y opuestos; E1 + E2 = M c² con E² = (pc)² + (mc²)².",
+    )
+    return {
+        "valores": {
+            "Q_MeV": masa - m1 - m2,
+            "momento_MeV_c": momento,
+            "energia_cinetica_producto1_MeV": e1 - m1,
+            "energia_cinetica_producto2_MeV": e2 - m2,
+        },
+        "unidades": {
+            "Q_MeV": "MeV",
+            "momento_MeV_c": "MeV/c",
+            "energia_cinetica_producto1_MeV": "MeV",
+            "energia_cinetica_producto2_MeV": "MeV",
+        },
+        "sello": Seal(VERIFIED if cierra else DISCREPANT, "conservacion_energia_dos_cuerpos",
+                      "E1 + E2 reconstruidas desde el momento"),
+        "hipotesis": (("particula_madre_en_reposo", "asumida"),),
     }
 
 
@@ -535,6 +575,8 @@ def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> d
     al padre, e invariantes (p1+X) = (m_P c^2)^2 y (p2+p3) = (m_X c^2)^2
     reconstruidos desde las salidas.
     """
+    if entrada.get("masa_intermedia_kg") is None and entrada.get("masa_padre_MeV") is not None:
+        return _desintegracion_dos_cuerpos(entrada, traza)
     m_padre = num(entrada, "masa_padre_kg")
     m1 = num(entrada, "masa_producto1_kg")
     m_x = num(entrada, "masa_intermedia_kg")
@@ -633,8 +675,9 @@ def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> d
     suma_p = tuple(p1_lab[m] + p2_lab[m] + p3_lab[m] for m in range(3))
     s_1x = _invariante(e1_lab, p1_lab, ex_lab, px_lab)
     s_23 = _invariante(e2_lab, p2_lab, e3_lab, p3_lab)
+    escala_p = max(_norma(p_padre), p1_star, p2_star)
     verificado = (math.isclose(suma_e, e_padre, rel_tol=1e-9)
-                  and all(math.isclose(suma_p[m], p_padre[m], rel_tol=1e-9, abs_tol=1e-27)
+                  and all(abs(suma_p[m] - p_padre[m]) <= 1e-9 * escala_p
                           for m in range(3))
                   and math.isclose(s_1x, (m_padre * c2) ** 2, rel_tol=1e-9)
                   and math.isclose(s_23, (m_x * c2) ** 2, rel_tol=1e-9))
@@ -684,7 +727,11 @@ def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> d
             "energia_intermedia_lab_J": "J",
             "invariante_p2p3_J2": "J^2",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "conservacion_e_p_invariantes_cascada", f"sumaE={suma_e:.6g} J"),
+        "sello": Seal(VERIFIED if verificado else (NUMERIC_ONLY if math.isclose(suma_e, e_padre, rel_tol=1e-12)
+                      and all(abs(suma_p[m] - p_padre[m]) <= 1e-9 * escala_p for m in range(3))
+                      and abs(s_1x - (m_padre * c2) ** 2) <= 64 * sys.float_info.epsilon * suma_e ** 2
+                      and abs(s_23 - (m_x * c2) ** 2) <= 64 * sys.float_info.epsilon * suma_e ** 2
+                      else DISCREPANT), "conservacion_e_p_invariantes_cascada", f"sumaE={suma_e:.6g} J"),
         "hipotesis": (
             ("cascada_dos_vertices_dos_cuerpos", "cumplida"),
             ("angulos_por_vertice_suministrados", "cumplida"),

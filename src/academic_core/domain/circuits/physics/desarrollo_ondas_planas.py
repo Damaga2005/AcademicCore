@@ -92,6 +92,39 @@ _LAM = {
 }
 
 
+def _inversion(d):
+    """k = b·(d₀ + c′·d₁) y E = E₀·(F + a′·G): se escriben con los números del enunciado, sean los que sean."""
+    s = {"f": "f|frecuencia|Hz", "c": _C, "k": "k|k_modulo_rad_m|rad/m", "b": "b|parametro_b|rad/m", "C": "c'|parametro_c|", "A": "a'|parametro_a|", "D": "D||", "M": "M||",
+         "S": rf"S|potencia_media|{_W}", "N": _ETA0, "E": "E_{0}|E0_V_m|V/m"}
+    ejes, campo, lineas = [], [], []
+    for i, eje in enumerate("xyz"):
+        if d["direccion_fija"][i] or d["direccion_por_c"][i]:
+            s |= {f"p{eje}": f"d_{{0{eje}}}|direccion_fija.{i}|", f"q{eje}": f"d_{{1{eje}}}|direccion_por_c.{i}|", f"u{eje}": f"u_{{{eje}}}|u_k.{i}|"}
+            ejes.append((eje, rf"«p{eje}» + «C»·«q{eje}»"))
+        for j, parte in enumerate(("re", "im")):
+            if d["campo_fijo"][i][j] or d["campo_por_a"][i][j]:
+                s |= {f"F{eje}{j}": f"F_{{{eje},{parte}}}|campo_fijo.{i}.{j}|", f"G{eje}{j}": f"G_{{{eje},{parte}}}|campo_por_a.{i}.{j}|"}
+                campo.append(rf"\left(«F{eje}{j}» + «A»·«G{eje}{j}»\right)^{{2}}")
+    lineas = [("Número de onda", "k", r"\frac{2·\pi·«f»}{«c»}"), ("Largo de la dirección de propagación", "D", r"\sqrt{" + " + ".join(rf"\left({x}\right)^{{2}}" for _e, x in ejes) + "}"),
+              ("", "b", r"\frac{«k»}{«D»}")]
+    lineas += [("", f"u{eje}", rf"\frac{{{x}}}{{«D»}}") for eje, x in ejes]
+    return s, [*lineas, ("Tamaño del campo sin la amplitud", "M", r"\sqrt{" + " + ".join(campo) + "}"), ("Amplitud que da la potencia media", "E", r"\frac{\sqrt{2·«N»·«S»}}{«M»}")]
+
+
+def _ajustada(d):
+    s = {"e": r"\varepsilon_{r}|epsilon_r|", "n": "n|indice_refraccion|", "z": _ETA0, "N": r"\eta|impedancia_intrinseca_ohm|\Omega", "k": "k|k_y|rad/m", "c": _C, "f": "f|frecuencia_hz|Hz", "E": "E_{0}|E0_V_m|V/m",
+         "S": rf"S|potencia_media_W_m2|{_W}", "r": r"\frac{S}{\eta}|potencia_sobre_eta|", "M": "M||"}
+    campo = []
+    for i, eje in enumerate("xyz"):
+        for j, parte in enumerate(("re", "im")):
+            if d["campo"][i][j]:
+                s[f"F{eje}{j}"] = f"F_{{{eje},{parte}}}|campo.{i}.{j}|"
+                campo.append(f"«F{eje}{j}»^{{2}}")
+    pedida = [("La potencia pedida va en proporción a η", "S", "«r»·«N»")] if d.get("potencia_sobre_eta") is not None else []
+    return s, [("Medio", "n", r"\sqrt{«e»}"), ("", "N", r"\frac{«z»}{«n»}"), ("Frecuencia", "f", r"\frac{\left|«k»\right|·«c»}{2·\pi·«n»}"), *pedida,
+               ("Tamaño del campo sin la amplitud", "M", r"\sqrt{" + " + ".join(campo) + "}"), ("Amplitud que da la potencia media", "E", r"\frac{\sqrt{2·«N»·«S»}}{«M»}")]
+
+
 def _fasor(d):
     simbolos, lineas = {}, []
     for e, amplitud, fase in (("x", "a", "p"), ("y", "b", "q"), ("z", "c", "r")):
@@ -252,7 +285,7 @@ LEYES: list[Ley] = [
     Ley("calculadora_sensors_triangulacio_multicami", {}, (), segun=_retardos("sensores_posiciones", "retardos_relativos_s", "direccion_onda"), si={"modo": "matriz_sensores"}),
     Ley("lamina_corrent_emissio_ones_hertz", _LAM, [
         ("Corriente en la lámina", "I", r"\frac{«V»}{«R»}"), ("", "K", r"\frac{«I»}{«L»}"), ("La mitad del salto de H va a cada lado", "H", r"\frac{«K»}{2}"), ("", "E", "«z»·«H»"), ("Potencia de pico", "S", "«E»·«H»"),
-        ("Retardo hasta cada sensor", "t", r"\frac{\left|«x»\right|}{«c»}"), ("", "u", r"\frac{\left|«y»\right|}{«c»}"), ("Energía que recoge un sensor de un pulso sech", "U", "2·«T»·«S»·«A»"), ("", "P", r"\frac{«U»}{«r»}"), ("Tensión en el osciloscopio", "v", "«R»·«H»"),
+        ("Retardo hasta cada sensor", "t", r"\frac{\left|«x»\right|}{«c»}"), ("", "u", r"\frac{\left|«y»\right|}{«c»}"), ("Energía que recoge un sensor de un pulso sech", "U", "2·«T»·«S»·«A»"), ("", "P", r"\frac{«U»}{«r»}"), ("Tensión en el osciloscopio: el sensor es un cuadrado de área A", "v", r"«R»·«H»·\sqrt{«A»}"),
     ]),
     Ley("conversio_temporal_fasorial_i_poynting", {}, (), segun=_fasor, si={"modo": "fasor_a_temporal"}),
     Ley("conversio_temporal_fasorial_i_poynting", {}, (), segun=_suma_fasores, si={"modo": "temporal_a_fasor"}),
@@ -261,13 +294,8 @@ LEYES: list[Ley] = [
         ("El campo es perpendicular a la propagación", "", r"\vec k\cdot\vec E\;=\;0"), ("", "R", r"-\frac{«Y»·«A» + «Z»·«C»}{«X»}"), ("", "I", r"-\frac{«Y»·«B» + «Z»·«D»}{«X»}"),
         ("Densidad media de potencia", "N", r"\frac{«z»}{«n»}"), ("", "S", r"\frac{«R»^{2} + «I»^{2} + «A»^{2} + «B»^{2} + «C»^{2} + «D»^{2}}{2·«N»}"),
     ]),
-    Ley("inversio_parametres_ona_plana_i_potencia", {
-        "f": "f|frecuencia|Hz", "c": _C, "k": "k|k_modulo_rad_m|rad/m", "b": "b|parametro_b|rad/m", "C": "c'|parametro_c|", "x": "u_{x}|u_k.0|", "z": "u_{z}|u_k.2|", "S": rf"S|potencia_media|{_W}", "N": _ETA0, "E": "E_{0}|E0_V_m|V/m"}, [
-        ("Número de onda", "k", r"\frac{2·\pi·«f»}{«c»}"), ("Propagación en la dirección (c′, 0, √3)", "b", r"\frac{«k»}{\sqrt{«C»^{2} + 3}}"), ("", "x", r"\frac{«b»·«C»}{«k»}"), ("", "z", r"\frac{«b»·\sqrt{3}}{«k»}"),
-        ("Amplitud, con |E|² = 40·E₀²", "E", r"\sqrt{\frac{2·«N»·«S»}{40}}")]),
-    Ley("ona_plana_medi_permetivitat_i_potencia_ajustada", {
-        "e": r"\varepsilon_{r}|epsilon_r|", "n": "n|indice_refraccion|", "z": _ETA0, "N": r"\eta|impedancia_intrinseca_ohm|\Omega", "k": "k|k_y|rad/m", "c": _C, "f": "f|frecuencia_hz|Hz", "E": "E_{0}|E0_V_m|V/m"}, [
-        ("Medio", "n", r"\sqrt{«e»}"), ("", "N", r"\frac{«z»}{«n»}"), ("Frecuencia", "f", r"\frac{\left|«k»\right|·«c»}{2·\pi·«n»}"), ("La potencia pedida es η/2", "", r"\frac{4E_{0}^{2}}{2\eta}\;=\;\frac{\eta}{2}"), ("", "E", r"\frac{«N»}{2}")]),
+    Ley("inversio_parametres_ona_plana_i_potencia", {}, (), segun=_inversion),
+    Ley("ona_plana_medi_permetivitat_i_potencia_ajustada", {}, (), segun=_ajustada),
     Ley("ona_plana_triada_ortogonal_camp_i_propagacio", _TRI, [
         ("Direcciones de E y de H, con largo 1", "a", r"\frac{«A»}{\sqrt{«A»^{2} + «B»^{2} + «C»^{2}}}"), ("", "b", r"\frac{«B»}{\sqrt{«A»^{2} + «B»^{2} + «C»^{2}}}"), ("", "d", r"\frac{«C»}{\sqrt{«A»^{2} + «B»^{2} + «C»^{2}}}"),
         ("", "p", r"\frac{«D»}{\sqrt{«D»^{2} + «E»^{2} + «F»^{2}}}"), ("", "q", r"\frac{«E»}{\sqrt{«D»^{2} + «E»^{2} + «F»^{2}}}"), ("", "r", r"\frac{«F»}{\sqrt{«D»^{2} + «E»^{2} + «F»^{2}}}"),

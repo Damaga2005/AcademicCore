@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contraste import avanzar, contraste, integral
 from academic_core.domain.circuits.physics.contrato import (
@@ -40,9 +41,13 @@ _MU = (r"\mu_{0}", MU_0)
 from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def llei_faraday_camp_induit_no_conservatiu(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Ley de Faraday-Lenz y campo eléctrico inducido no conservativo (Tipler §§28.2, 28.3)."""
-    R_regio = num(entrada, "R_regio")
-    db_dt = num(entrada, "dB_dt")
-    r = num(entrada, "r")
+    # Los diámetros y el solenoide se admiten tal como los da un enunciado
+    R_regio = num(entrada, "diametro_region_m") / 2.0 if "diametro_region_m" in entrada else num(entrada, "R_regio")
+    if "dI_dt" in entrada and "dB_dt" not in entrada:  # solenoide largo: B = mu0 n I
+        db_dt = 4e-7 * math.pi * num(entrada, "n_vueltas_por_m") * num(entrada, "dI_dt")
+    else:
+        db_dt = num(entrada, "dB_dt")
+    r = num(entrada, "diametro_m") / 2.0 if "diametro_m" in entrada else num(entrada, "r")
     N = num(entrada, "N")
 
     if R_regio <= 0 or r < 0 or N <= 0:
@@ -165,7 +170,7 @@ def fem_moviment_vareta_rails_frenat(entrada: dict[str, Any], traza: Trace) -> d
     grafica_fem = _grafica_xy([_serie_xy("v(t)", _xs_g, _ys_g)], "t (s)", "v (m/s)", "Frenado exponencial de la varilla en raíles")
 
     return {
-        "grafica": grafica_fem,
+        **({"grafica": grafica_fem} if grafica_fem is not None else {}),
         "valores": valores,
         "unidades": unidades,
         "sello": sello,
@@ -188,6 +193,8 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
 
     if mode == "generador_ca":
         N = num(entrada, "N")
+        if N <= 0:
+            raise error("BAD_INPUT", "el número de espiras debe ser positivo")
         B = num(entrada, "B")
         A = _area(entrada)
 
@@ -203,14 +210,14 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
             omega = num(entrada, "omega")
             f = omega / (2.0 * math.pi)
 
-        fem_max = N * B * A * omega
+        fem_max = N * abs(B) * A * abs(omega)  # amplitud: el signo de B solo cambia la fase
         fem_rms = fem_max / math.sqrt(2.0)
 
         # Faraday sobre el flujo N·B·A·cos(ωt): la derivada cuando pasa por cero y la media del cuadrado en una vuelta
         paso = 1e-3                                          # rad
         pico = omega * N * B * A * (math.cos(math.pi / 2 - paso) - math.cos(math.pi / 2 + paso)) / (2.0 * paso) if omega else 0.0
         media = integral(lambda a: (N * B * A * omega * math.sin(a)) ** 2, 0.0, 2.0 * math.pi) / (2.0 * math.pi)
-        sello = contraste("generador.ca.sinusoidal", f"fem_max={fem_max:.2f} V", (fem_max, pico), (abs(fem_rms), math.sqrt(media)), rel=1e-6)
+        sello = contraste("generador.ca.sinusoidal", f"fem_max={fem_max:.2f} V", (fem_max, abs(pico)), (abs(fem_rms), math.sqrt(media)), rel=1e-6)
         traza.add(
             kind="metodo",
             rule="generador.ca.rotacio",
@@ -290,6 +297,8 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
 
 def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Autoinducción L de geometrías canónicas de inductores (Tipler §28.6)."""
+    if "fem_V" in entrada:
+        return modos_inversos.autoinduccion_desde_fem(entrada, traza)
     tipo = str(req(entrada, "tipo")).lower()
 
     if tipo == "solenoide":
@@ -303,6 +312,8 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
             raise falta("area", "radi")
 
         km = num(entrada, "Km")
+        if N <= 0 or l_longitud <= 0 or A <= 0 or km <= 0:
+            raise error("BAD_INPUT", "N, l, área y Km deben ser positivos")
         mu_efectiva = km * MU_0
         n = N / l_longitud
         L_ind = mu_efectiva * (n**2) * A * l_longitud

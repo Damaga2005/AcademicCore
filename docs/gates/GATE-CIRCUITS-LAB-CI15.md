@@ -1,6 +1,6 @@
 # Gate — Circuitos, CI-15 «Persistencia e informes» (2026-11-15)
 
-**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y ninguna fila «parcial» desde el 2026-11-27 (la 2.10, LTspice/KiCad/Falstad, pasó a «hecho», §9, con dos pasadas más que corrigen cinco defectos, §10 y §11; la 2.2, SPICE, y la 2.7, exportación «por paso», el 2026-11-23, §6 y §7).**
+**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas. **Cierre con desviaciones (2026-12-15): cerrada en su alcance con esas desviaciones (verificación solo local; CI de GitHub no ejecutada por instrucción expresa)**, y ninguna fila «parcial» desde el 2026-11-27 (la 2.10, LTspice/KiCad/Falstad, pasó a «hecho», §9, con dos pasadas más que corrigen cinco defectos, §10 y §11; la 2.2, SPICE, y la 2.7, exportación «por paso», el 2026-11-23, §6 y §7).**
 Local, Linux, Python 3.13.18, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0), ngspice 42 y scikit-rf 2.2.0 instalados
 solo para las pruebas. **No es CI**: la CI de GitHub no se ha ejecutado. Spec: `CIRCUITS_LAB.md` §18 y §19.1 (lo que toca a ficheros).
 Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 63, parcial 0, no hecho 0, previo 0, n/a 1; actualizado el 2026-11-27: la 5.5 se reauditó, no se guardaba nada y se implementó (migración 032); la 2.10 pasó a «hecho», §9).
@@ -470,3 +470,11 @@ del adjunto «cuaderno» del proyecto (4 fallos en `test_circuits_ci15_adjuntos.
 Comandos: `python -m pytest -o addopts="" -q tests/test_circuits_ci15_raw_ltspice.py` → 15 passed (con red);
 `ACORE_TOUCHSTONE_DIR=… python -m pytest -o addopts="" -q tests/test_circuits_ci15_touchstone_reales.py` → 30 passed;
 `python -m pytest -o addopts="" -q tests/test_circuits_ci15_*.py -m "not external"` → ver el informe de la sesión.
+
+
+## Cierre con desviaciones (2026-12-15)
+
+Se declara **CI-15 cerrada con desviaciones**: verificación solo local. Desviaciones
+declaradas (las de §5, sin cambios): sin CI de GitHub (instrucción expresa), sin prueba
+en Windows/macOS, OneDrive ni ficheros reales de otras marcas; la fila 5.4 (exámenes
+reales como fixtures) sigue n/a bloqueada por el conjunto dorado de CI-13.

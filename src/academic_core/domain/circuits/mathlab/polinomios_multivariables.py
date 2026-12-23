@@ -87,9 +87,22 @@ def no_rule(message: str) -> UnsupportedError:
 # ---------------------------------------------------------------------------
 
 
+_F0 = Fraction(0)
+
+
 def mono_mul(a: Monomial, b: Monomial) -> Monomial:
-    out: dict[str, int] = {}
-    for var, exp in (*a, *b):
+    if not a:
+        return b
+    if not b:
+        return a
+    if len(a) == 1 and len(b) == 1:
+        va, ea = a[0]
+        vb, eb = b[0]
+        if va == vb:
+            return ((va, ea + eb),)
+        return (a[0], b[0]) if va < vb else (b[0], a[0])
+    out: dict[str, int] = dict(a)
+    for var, exp in b:
         out[var] = out.get(var, 0) + exp
     return tuple(sorted((v, e) for v, e in out.items() if e))
 
@@ -140,7 +153,9 @@ def degree_in(p: Polynomial, var: str) -> int:
 def add(a: Polynomial, b: Polynomial, sign: int = 1) -> Polynomial:
     out = dict(a)
     for mono, coeff in b.items():
-        total = out.get(mono, Fraction(0)) + sign * coeff
+        delta = coeff if sign == 1 else -coeff
+        prev = out.get(mono)
+        total = delta if prev is None else prev + delta
         if total == 0:
             out.pop(mono, None)
         else:
@@ -149,7 +164,7 @@ def add(a: Polynomial, b: Polynomial, sign: int = 1) -> Polynomial:
 
 
 def scale(a: Polynomial, factor) -> Polynomial:
-    k = Fraction(factor)
+    k = factor if type(factor) is Fraction else Fraction(factor)
     return {} if k == 0 else {m: c * k for m, c in a.items()}
 
 
@@ -157,12 +172,19 @@ def mul(a: Polynomial, b: Polynomial) -> Polynomial:
     if not a or not b:
         return {}
     out: Polynomial = {}
+    b_items = [(mb, cb, mono_degree(mb)) for mb, cb in b.items()]
     for ma, ca in a.items():
-        for mb, cb in b.items():
-            mono = mono_mul(ma, mb)
-            if mono_degree(mono) > MAX_TOTAL_DEGREE:
+        da = mono_degree(ma)
+        for mb, cb, db in b_items:
+            if da + db > MAX_TOTAL_DEGREE:
                 raise invalid("EXPRESSION_LIMIT", f"grado total mayor que {MAX_TOTAL_DEGREE}")
-            out[mono] = out.get(mono, Fraction(0)) + ca * cb
+            mono = mono_mul(ma, mb)
+            prod = ca * cb
+            prev = out.get(mono)
+            if prev is None:
+                out[mono] = prod
+            else:
+                out[mono] = prev + prod
     return _check({m: c for m, c in out.items() if c != 0})
 
 

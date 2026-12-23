@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — `main` fusionado dentro de `ui/qml-base`
+
+- `main` (`731d46a`) entra en la rama. 68 ficheros en conflicto, resueltos uno a uno; el criterio está en `docs/ux/ESTADO_APP_QML.md`, § 6.
+- Física: 22 comprobaciones independientes para modos que solo reescribían su fórmula (`segundos_otros_modos.py`); fórmulas del paso a paso que valen con cualquier dato; unidades que se leían mal del nombre del dato (constante del muelle, aumento lateral, núcleos, desviación típica).
+- Pruebas: Física por ficheros, en Linux, menos `test_fisica_informe_snapshot`; su puerta pasa (286 de 286 en alcance, 5 no soportados). Señales, Circuitos, resto de la app y pantallas QML: pendientes de terminar y revisar al hacer esta entrada. Sin la suite completa ni CI.
+
 ## 2026-12-23 — Documentación de la app nueva (QML), en la rama `ui/qml-base`
 
 - Nuevos: `docs/ux/ESTADO_APP_QML.md` (qué hay hecho, qué falta, estado de la rama) y `docs/ux/COMO_SE_TRABAJA_QML.md` (cómo se trabaja, para quien continúe).
@@ -642,6 +648,84 @@ Pruebas en `tests/test_fisica_generaliza.py`, con las leyes escritas aparte. El 
 - Cambios que afectan también a la app actual (`ui/plot.py`, `ui/lab_view.py`): marcas correctas en ejes logarítmicos, eje derecho sin recortar y color de la superficie 3D igual al de su leyenda.
 - Comprobado: `test_qml_orbit`, `test_qml_shell`, `test_qml_base`, `test_theme_no_hex` y `test_architecture` → 85 pasan; `test_qml_charts`, `test_qml_plot` y `test_qml_bridge` en sus commits y antes de este. Los casos de Aeroespacial comparan con cifras de la maqueta y fórmulas a mano, **no** con soluciones oficiales de exámenes (regla 11 de `AGENTS.md`): no certifican el motor.
 - Límites: sin comparación píxel a píxel con la maqueta; J2 de Órbitas difiere de la maqueta (dΩ/dt −4,969 frente a −4,958 °/día) sin causa averiguada; instalador y rueda no probados.
+
+## 2026-12-23 — SignalsLab: cuatro piezas de motor e integración en main
+
+- Ventana flat-top, sonificación de curvas, `waveform_to_signal` y `AnalogFilterPrototype` (paso bajo y alto, sobre los prototipos de Circuitos). Solo motor, sin interfaz.
+- La lectura inversa falla, en lugar de suponer `L = N`, al deducir `L` de un cero con Blackman, Kaiser o flat-top.
+- Lo que queda por construir y los límites: `docs/labs/SIGNALS_ESTADO.md` §3 y §4. Integrado en `main` sin ejecutar la CI.
+
+## 2026-12-23 — SignalsLab: endurecimiento del motor
+
+- Las entradas públicas fallan con `SignalsError` (que conserva la clase original) en lugar de excepciones crudas, NaN silencioso, bucles o falta de memoria; límites de magnitud y tamaño en la entrada.
+- Resultados con entradas válidas sin cambios (44 935 filas, 0 diferencias); +3 % en el tiempo de las acciones de la interfaz. Detalle y límites en `docs/labs/SIGNALS_PENDING_GAPS.md`. Sin CI.
+
+## 2026-12-22 — SignalsLab: auditoría del motor función por función
+
+- Corregidos, con test: guardas de entrada, `bessel_i0`, validación de biquads, estabilidad digital con polos en z = ±1, PSD ARMA con a[0] ≠ 1, retardo entre sensores, FIR por muestreo en frecuencia de longitud par y modos desconocidos sustituidos en silencio.
+- Añadidos contrastes `tests/test_signals_oracle_*.py` y resultados de mutación por función en el inventario. Índice y estado en `docs/labs/SIGNALS_ESTADO.md`. Sin CI.
+
+## 2026-12-23 — PhysicsLab: endurecimiento, segundos caminos y dos errores de cálculo
+
+- Corregidos `seidel_stop_desde_posicion` (posición del stop entre superficies) y `equilibrio_general_3d` (direcciones sin normalizar).
+- Endurecimiento frente a datos hostiles, con una prueba por operación sobre su ejemplo.
+- 327 segundos caminos; en los ejemplos, 328 «verificado» y 4 «solo numérico». Límites y convenciones por revisar en `PHYSICS_LAB.md` §9.439.
+- Pruebas de Física repartidas en paralelo.
+- Corregido el signo de H_e, L_e, M_e, N_e y O_e en los niveles moleculares de orden superior (§9.440).
+- El vapor sobrecalentado se contrasta con IAPWS-IF97 y entre nodos deja de salir «verificado»; quedan 2 ejemplos en «solo numérico».
+- Cinco ejemplos más de OpenStax (286 de 286 magnitudes); 221 operaciones sin caso oficial (§9.441).
+
+## 2026-12-22 — PhysicsLab: segundos caminos, casos nuevos y paso a paso
+
+- 116 operaciones con un segundo cálculo independiente: en los ejemplos, 311 «verificado» y 21 «solo numérico» (antes 195 y 137).
+- Corregidos el momento en el umbral de producción (dividido por c²), el rozamiento cinético mayor que el estático, el recorte sin aviso del sensor de combustible y una cancelación numérica.
+- Diez ejemplos y cuatro problemas más de OpenStax (280 de 280 magnitudes coinciden; cinco declarados sin soporte). Las 36 áreas tienen algún caso oficial.
+- Botón «Paso a paso» en el corrector, con pistas por niveles.
+- La puerta comprueba los segundos caminos y la lista de «solo numérico» (`PHYSICS_LAB.md` §9.438, con los límites).
+
+## 2026-12-22 — PhysicsLab: corrector, datos sin signo, trazabilidad y bucles
+
+- El corrector saca las igualdades de frases sencillas, comprueba las cuentas de un método propio y contrasta con el enunciado una lista cerrada de hipótesis (rozamiento, amortiguamiento, tipo de choque, proceso termodinámico).
+- Se rechazan en negativo las masas, longitudes, temperaturas absolutas y demás magnitudes sin signo, clave por clave.
+- La trazabilidad de la interfaz abre cada archivo exportado y añade la matriz por las 36 áreas.
+- El paso a paso desarrolla hasta tres vueltas de cada bucle (`PHYSICS_LAB.md` §9.437).
+
+## 2026-12-22 — PhysicsLab: nombres y dibujos
+
+- Las 332 operaciones tienen nombre en castellano.
+- Dibujo en las diez operaciones que no lo tenían; revisados en imagen los 332 y corregidos errores de física en la presión sobre una placa, la normal de una interfaz, las reacciones con varios cuerpos y las desintegraciones, y los signos de los balances (`PHYSICS_LAB.md` §9.436, con lo que no queda comprobado).
+
+## 2026-12-22 — PhysicsLab: interfaz
+
+- Buscador de operaciones (Ctrl+F) y nombres legibles; formulario de datos con unidades (el JSON queda a un clic); resultados en tabla con series recortadas; siete pestañas fijas y el resto en «Herramientas»; los cambios del usuario recalculan solos; dibujos legibles en modo oscuro y puntas de flecha del cuerpo libre al derecho (`PHYSICS_LAB.md` §9.435).
+
+## 2026-12-22 — Paso a paso más rápido y arreglos en MathLab
+
+- PhysicsLab: el paso a paso pasa de una mediana de 2,22 a 1,06 ms (misma máquina) y «T H» se escribe «TH» (`PHYSICS_LAB.md` §9.419).
+- PhysicsLab: el corrector entiende las formas corrientes de escribir y corrige cualquier resultado de las 332 operaciones (§9.423).
+- PhysicsLab: pruebas más rápidas con `tools/physics_tests.py` (§9.433).
+- PhysicsLab: seis cálculos numéricos más rápidos con resultados idénticos (`PHYSICS_LAB.md` §9.432).
+- PhysicsLab: en el dibujo se puede mover un dato (o animarlo) y ver cambiar el dibujo y los resultados (§9.431).
+- PhysicsLab: tres resultados sin dimensión dejaban de salir con unidad (§9.431).
+- PhysicsLab: corregidos dibujos que ignoraban signos y direcciones, y fórmulas del mapa que salían como código; el mapa permite seguir un resultado (§9.430).
+- PhysicsLab: dibujo en 322 de 332 operaciones (§9.429); antes, 60.
+- PhysicsLab: vista «Cómo varía», con la curva calculada por el motor, en 307 operaciones (§9.428).
+- PhysicsLab: mapa del cálculo en las 332 operaciones, con enlaces por perturbación (§9.427).
+- PhysicsLab: «Mapa del cálculo» para 329 operaciones y rótulos de los esquemas que no se pisan (§9.424).
+- Arreglada la violación de segmento al salir con una vista de fórmulas abierta.
+- PhysicsLab: pestaña «Esquema», que dibuja el problema resuelto en 31 operaciones y lo exporta en SVG, PDF y PNG (§9.422).
+- PhysicsLab: el corrector entiende unidades, nombra el dato mal puesto y señala el número mal sustituido (§9.421).
+- PhysicsLab: corrector que marca los errores sobre la resolución escrita y explica la causa (`PHYSICS_LAB.md` §9.420).
+- MathLab: cuatro pruebas rotas desde la división de módulos y listas `__all__` que hacían fallar `import *`.
+- No se ejecutó CI de GitHub.
+
+## 2026-12-22 — PhysicsLab: repaso del motor, sellos, validación y paso a paso
+
+- **Motor:** defectos corregidos tras releer los módulos (unidades, sellos que repetían el cálculo, falsos «discrepa», lectura de enunciados); exámenes parciales pasados al motor (19 de 21; 2 quedan sin soporte); rendimiento, incluida una cuadratura anidada más rápida en MathLab.
+- **Validación:** `physics/validacion_externa.py` con 114 casos coincidentes. 283 operaciones siguen sin caso oficial (279 sin ningún caso externo).
+- **Paso a paso y LaTeX:** datos, fórmulas, sustituciones y resultados; símbolos de física, unidades, comprobación plegada y fórmulas anchas partidas.
+- **Tiempos:** el cálculo no cambia; con paso a paso la mediana sube a 1,98 ms (`PHYSICS_LAB.md` §9.418).
+- **Límites:** no se ejecutó la suite completa ni CI de GitHub; sin probar en Windows; no se declara certificación. Detalle en `docs/labs/PHYSICS_LAB.md` §9.409–§9.418.
 
 ## 2026-12-16 — Documentos maestros: resumen de pendientes (Señales, Circuitos, Física, Diseño Digital)
 
@@ -4690,7 +4774,27 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. **CI-6 cerrada con desviac
   manuales del motor, todas detectadas.
 - **No hecho**: bielíptica, cambio de plano, ecuación del cohete, propagación, J2, huella, visibilidad,
   traza E0, interfaz y ejercicios. CI de GitHub sin ejecutar. Matriz:
-  `docs/labs/AEROSPACE_AE_TRANSFERS_MATRIX.md`.
+  `docs/labs/AEROSPACE_AE_TRANSFERS_MATRIX.md`.## 2026-12-08 - CI-16: la guía de usuario fallaba según el orden de las pruebas
+
+- **Defecto** (en la prueba, no en la aplicación): `textos_de` (`tests/test_circuits_ci16_literales.py`)
+  llama a `QAction.menu()` sobre acciones sacadas de una lista temporal `actions()`. En PySide6 6.11.1
+  eso hace al objeto Python del submenú «hijo» del de la acción. Al liberarse la acción, shiboken lo
+  invalida aunque el `QMenu` de C++ siga vivo. Solo afecta a submenús creados en C++
+  (`addMenu("texto")`). En la ventana principal es «&Ver», que el recorrido alcanza por el botón de
+  desbordamiento de la barra de menús oculta (`qt_menubar_ext_button`). Qt crea ese botón al procesar
+  eventos pendientes, así que el fallo dependía del momento. Tras `test_circuits_ci16_literales.py`,
+  el botón ya existía cuando la guía recorría la ventana, y las 4 pruebas de
+  `test_circuits_ci16_guia_usuario.py` daban «Internal C++ object (QMenu) already deleted». Sola
+  también falla si antes se dejan correr los eventos pendientes. La ventana de la otra prueba no
+  interviene.
+- **Arreglo**: `textos_de` guarda las acciones con submenú hasta acabar el recorrido. No cambia lo que
+  recorre ni lo que comprueba. La aplicación no cambia.
+- **Prueba de regresión**: `test_textos_de_no_invalida_submenus_creados_en_cpp`. Falla sin el arreglo
+  con el mismo error y pasa con él.
+- **Comprobado aquí** (PySide6 6.11.1, `QT_QPA_PLATFORM=offscreen`): los dos órdenes, 11 pasan cada
+  uno; con `-n 4 --dist each` y los dos ficheros, 44 pasan en cada orden (sin el arreglo, 4 fallos y
+  16 errores); los 49 ficheros `test_circuits_ci16_*` con `-n 4` (`load`, `loadfile` y `loadscope`)
+  dan 1073 pasan, 5 omitidas y 3 xfail cada vez.
 
 ## 2026-12-06 - CI-16 F13: `calc_perdidas_magneticos` por debajo de 50 ms
 

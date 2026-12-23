@@ -25,30 +25,75 @@ from academic_core.errors import UnsupportedError
 
 def polinomio_caracteristico(A, trace: Trace | None = None) -> list[Fraction]:
     """Coeficientes [c0..cn] del mónico det(λI − A), exactos (Faddeev-Leverrier)."""
-    trace = trace if trace is not None else Trace()
     A = _a_frac(A)
     n = _cuadrada(A)
     if n > MAX_N:
         raise _no(f"característico de {n}×{n}: hasta {MAX_N}×{MAX_N}")
     coefs = _leverrier(A)
-    trace.regla("algebra.caracteristico", f"p(λ) = {_texto_poli(coefs)}",
-                why="Faddeev-Leverrier exacto: Mₖ = A·Mₖ₋₁ + cₙ₋ₖ₊₁·I, cₙ₋ₖ = −tr(A·Mₖ)/k")
+    if trace is not None:
+        trace.regla("algebra.caracteristico", f"p(λ) = {_texto_poli(coefs)}",
+                    why="Faddeev-Leverrier exacto: Mₖ = A·Mₖ₋₁ + cₙ₋ₖ₊₁·I, cₙ₋ₖ = −tr(A·Mₖ)/k")
     if coefs[0] != (-1) ** n * _det_frac(A):
         raise _error("INTERNAL", "p(0) ≠ (−1)ⁿ·det(A)")
     return coefs
 
 
 def _leverrier(A) -> list[Fraction]:
+    from math import lcm as _lcm
+
     n = len(A)
-    c = [Fraction(0)] * (n + 1)
-    c[n] = Fraction(1)
-    Mk = [[Fraction(0)] * n for _ in range(n)]
+    den = 1
+    for fila in A:
+        for v in fila:
+            if type(v) is Fraction and v.denominator != 1:
+                den = _lcm(den, v.denominator)
+    if den == 1:
+        Ai = [[int(v.numerator) if type(v) is Fraction else int(v) for v in fila] for fila in A]
+    else:
+        Ai = [
+            [
+                v.numerator * (den // v.denominator) if type(v) is Fraction else int(v) * den
+                for v in fila
+            ]
+            for fila in A
+        ]
+    c_int = [0] * (n + 1)
+    c_int[n] = 1
+    # M_1 = I -> A*M_1 = A -> c_{n-1} = -tr(A)
+    # En general: M_k = A*M_{k-1} + c_{n-k+1}*I, luego AM = A*M_k y c_{n-k} = -tr(AM)//k
+    # Solo 1 multiplicación matricial por paso (y en k=n solo la traza diagonal!)
+    AM = [[0] * n for _ in range(n)]
     for k in range(1, n + 1):
-        AM = [[sum(A[i][t] * Mk[t][j] for t in range(n)) for j in range(n)] for i in range(n)]
-        Mk = [[AM[i][j] + (c[n - k + 1] if i == j else 0) for j in range(n)] for i in range(n)]
-        AMk = [[sum(A[i][t] * Mk[t][j] for t in range(n)) for j in range(n)] for i in range(n)]
-        c[n - k] = -sum(AMk[i][i] for i in range(n)) / k
-    return c
+        ck_prev = c_int[n - k + 1]
+        if k == 1:
+            # M_1 = I -> AM = A_i
+            AM = Ai
+        else:
+            # M_k = AM + ck_prev * I
+            Mk = [row[:] for row in AM]
+            for i in range(n):
+                Mk[i][i] += ck_prev
+            if k == n:
+                # En el último paso solo hace falta la traza de A_i @ Mk
+                tr = sum(Ai[i][t] * Mk[t][i] for i in range(n) for t in range(n))
+                c_int[0] = -tr // n
+                break
+            AM = [
+                [sum(Ai[i][t] * Mk[t][j] for t in range(n)) for j in range(n)]
+                for i in range(n)
+            ]
+        tr = sum(AM[i][i] for i in range(n))
+        c_int[n - k] = -tr // k
+
+    if den == 1:
+        return [Fraction(v) for v in c_int]
+    out: list[Fraction] = [Fraction(0)] * (n + 1)
+    out[n] = Fraction(1)
+    pot = 1
+    for k in range(1, n + 1):
+        pot *= den
+        out[n - k] = Fraction(c_int[n - k], pot)
+    return out
 
 
 def _texto_poli(coefs: list[Fraction]) -> str:
@@ -146,12 +191,11 @@ def autovalores(A, trace: Trace | None = None) -> list:
     no hay forma exacta sencilla: UNSUPPORTED (ver ``autovalores_numericos``)."""
     from academic_core.domain.circuits.mathlab import raices as RZ
 
-    trace = trace if trace is not None else Trace()
     A = _a_frac(A)
     _cuadrada(A)
     coefs = polinomio_caracteristico(A, trace)
     racionales, resto = _quitar_racionales(list(coefs))
-    if racionales:
+    if racionales and trace is not None:
         trace.regla("algebra.ruffini", "raíces racionales: " + ", ".join(
             str(v) for v in racionales), why="regla de las raíces racionales y Ruffini exacto")
     vals: list = sorted(racionales)
@@ -179,28 +223,32 @@ def autovalores(A, trace: Trace | None = None) -> list:
                         from academic_core.domain.circuits.mathlab import mvexpr as mx
 
                         exactas.extend([(t[1], t[2]), (t[1], mx.Neg(t[2]))])
-                trace.regla("algebra.cardano" if len(libre) == 4 else "algebra.ferrari",
-                            f"{_texto_poli(libre)} = 0 sin raíces racionales: "
-                            + ("Cardano / forma trigonométrica" if len(libre) == 4 else "Ferrari"),
-                            why="el característico de grado 3 o 4 se resuelve por radicales; "
-                                "la forma trigonométrica evita los complejos cuando las tres "
-                                "raíces son reales")
+                if trace is not None:
+                    trace.regla("algebra.cardano" if len(libre) == 4 else "algebra.ferrari",
+                                f"{_texto_poli(libre)} = 0 sin raíces racionales: "
+                                + ("Cardano / forma trigonométrica" if len(libre) == 4 else "Ferrari"),
+                                why="el característico de grado 3 o 4 se resuelve por radicales; "
+                                    "la forma trigonométrica evita los complejos cuando las tres "
+                                    "raíces son reales")
                 for v in exactas:
                     vals.extend([v] * mult)
-                trace.regla("algebra.autovalores", "λ = " + ", ".join(texto_autovalor(v) for v in vals))
+                if trace is not None:
+                    trace.regla("algebra.autovalores", "λ = " + ", ".join(texto_autovalor(v) for v in vals))
                 _verifica_autovalores(A, coefs, vals, trace)
                 return vals
         if len(libre) != 3:
             raise _no(f"factor irreducible de grado {len(libre) - 1} sin raíces racionales: "
                       "sin forma exacta; usa los autovalores numéricos")
         pares = _cuadratica_exacta(libre)
-        trace.regla("algebra.cuadratica", f"{_texto_poli(libre)} = 0 → λ = " + ", ".join(
-            texto_autovalor(v) for v in pares) + (f" (mult. {mult})" if mult > 1 else ""),
-            why="discriminante " + ("> 0: reales en ℚ(√r)" if not isinstance(pares[0], tuple)
-                                    else "< 0: par complejo conjugado exacto"))
+        if trace is not None:
+            trace.regla("algebra.cuadratica", f"{_texto_poli(libre)} = 0 → λ = " + ", ".join(
+                texto_autovalor(v) for v in pares) + (f" (mult. {mult})" if mult > 1 else ""),
+                why="discriminante " + ("> 0: reales en ℚ(√r)" if not isinstance(pares[0], tuple)
+                                        else "< 0: par complejo conjugado exacto"))
         for v in pares:
             vals.extend([v] * mult)
-    trace.regla("algebra.autovalores", "λ = " + ", ".join(texto_autovalor(v) for v in vals))
+    if trace is not None:
+        trace.regla("algebra.autovalores", "λ = " + ", ".join(texto_autovalor(v) for v in vals))
     _verifica_autovalores(A, coefs, vals, trace)
     return vals
 
@@ -212,28 +260,75 @@ def autovalores_numericos(A) -> list[complex]:
 
 
 def raices_complejas(p) -> list[complex]:
-    """Durand-Kerner sobre un polinomio MÓNICO (coeficientes de grado 0 en adelante)."""
+    """Aberth-Ehrlich (convergencia cúbica, actualización Gauss-Seidel) sobre un
+    polinomio MÓNICO (coeficientes de grado 0 en adelante)."""
+    import cmath
+    import math
+
     coefs = [float(c) for c in p]
     n = len(coefs) - 1
-    z = [complex(0.4, 0.9) ** k for k in range(n)]
+    if n <= 0:
+        return []
+    lead = coefs[-1]
+    if lead != 1.0 and lead != 0.0:
+        coefs = [c / lead for c in coefs]
+    if n == 1:
+        r = -coefs[0]
+        return [complex(round(r, 12), 0.0)]
 
-    def p(x):
-        t = 0j
-        for c in reversed(coefs):
-            t = t * x + c
-        return t
-    for _ in range(2000):
-        nuevo = []
-        for i, zi in enumerate(z):
-            den = 1 + 0j
-            for j, zj in enumerate(z):
-                if i != j:
-                    den *= zi - zj
-            nuevo.append(zi - p(zi) / den if den != 0 else zi + 1e-9)
-        if max(abs(a - b) for a, b in zip(nuevo, z)) < 1e-15:
-            z = nuevo
+    # Centro de masas de las raíces y cota de Fujiwara para el radio inicial
+    center = -coefs[n - 1] / n
+    r_max = 0.0
+    for k in range(1, n + 1):
+        ak = abs(coefs[n - k])
+        if ak > 0.0:
+            val = ak ** (1.0 / k)
+            if val > r_max:
+                r_max = val
+    radius = max(1.0, 2.0 * r_max)
+    two_pi_n = 2.0 * math.pi / n
+    z = [center + radius * cmath.exp(1j * (two_pi_n * k + 0.1234567)) for k in range(n)]
+
+    rev = coefs[::-1]
+    rev_tail = rev[1:]
+    abs_tail = [abs(c) for c in rev_tail]
+    c0 = rev[0]
+    abs_c0 = abs(c0)
+    # Criterio de parada de Adams: error de redondeo de Horner ≤ 8·n·ε·Σ|c_k||z|^k
+    eps_bound = 8.0 * n * 2.220446049250313e-16
+    for _ in range(500):
+        max_rel = 0.0
+        for i in range(n):
+            zi = z[i]
+            azi = abs(zi)
+            val = c0
+            der = 0j
+            err = abs_c0
+            for c, ac in zip(rev_tail, abs_tail):
+                der = der * zi + val
+                val = val * zi + c
+                err = err * azi + ac
+            if abs(val) <= eps_bound * err:
+                continue
+            if der == 0j:
+                z[i] = zi + (1e-9 + 1e-9j)
+                max_rel = 1.0
+                continue
+            w = val / der
+            s = 0j
+            for j in range(n):
+                if j != i:
+                    d = zi - z[j]
+                    if d != 0j:
+                        s += 1.0 / d
+            denom = 1.0 - w * s
+            delta = w / denom if denom != 0j else w
+            z[i] = zi - delta
+            rel = abs(delta) / (1.0 + azi)
+            if rel > max_rel:
+                max_rel = rel
+        if max_rel < 1e-13:
             break
-        z = nuevo
     z = [complex(round(w.real, 12), round(w.imag, 12)) for w in z]
     return sorted(z, key=lambda w: (w.real, w.imag))
 
@@ -250,7 +345,8 @@ def _verifica_autovalores(A, coefs, vals, trace) -> None:
         if isinstance(v, Fraction) and RZ._eval(coefs, v) != 0:
             raise _error("INTERNAL", f"λ = {v} no anula el característico")
     traza_a = sum(A[i][i] for i in range(n))
-    det_a = _det_frac(A)
+    # polinomio_caracteristico ya verificó coefs[0] == (-1)^n * det(A)
+    det_a = coefs[0] if (n & 1) == 0 else -coefs[0]
     if all(isinstance(v, Fraction) for v in vals):
         prod = Fraction(1)
         for v in vals:
@@ -273,39 +369,44 @@ def _verifica_autovalores(A, coefs, vals, trace) -> None:
                 pz = pz * z + float(c)
             if abs(pz) > 1e-8 * escala:
                 raise _error("INTERNAL", "un λ no anula el característico")
-    trace.verificacion("algebra.traza_det", "Σλ = traza, Πλ = det y p(λ) = 0 para cada λ")
+    if trace is not None:
+        trace.verificacion("algebra.traza_det", "Σλ = traza, Πλ = det y p(λ) = 0 para cada λ")
 
 
 def _det_frac(A) -> Fraction:
     from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
     K = L.cuerpo("Q")
-    M = [[K.de(x) for x in fila] for fila in A]
-    return L.determinante(M, K)
+    return L.determinante(A, K)
 
 
 def autovectores(A, lam, trace: Trace | None = None) -> list[list[Fraction]]:
     """Base del núcleo de (A − λI) con el motor lineal; λ tiene que ser racional."""
     from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
-    trace = trace if trace is not None else Trace()
     A = _a_frac(A)
     n = _cuadrada(A)
     try:
-        lam = Fraction(lam)
+        lam = lam if type(lam) is Fraction else Fraction(lam)
     except (TypeError, ValueError, ArithmeticError) as exc:
         raise _error("BAD_INPUT", f"λ = {lam}: tiene que ser racional exacto") from exc
-    M = [[L.cuerpo("Q").de(A[i][j] - (lam if i == j else 0)) for j in range(n)]
-         for i in range(n)]
+    M = [[A[i][j] - lam if i == j else A[i][j] for j in range(n)] for i in range(n)]
     K = L.cuerpo("Q")
-    base = L.nucleo([list(f) for f in M], K, trace)
+    base = L.nucleo(M, K, trace)
     if not base:
         raise _error("DEFECTIVE", f"λ = {lam} no tiene autovector (¿multiplicidad mal?)")
-    trace.regla("algebra.autovectores", f"dim ker(A − {lam}I) = {len(base)}",
-                why="autovector = núcleo de (A − λI) por Gauss exacto")
+    if trace is not None:
+        trace.regla("algebra.autovectores", f"dim ker(A − {lam}I) = {len(base)}",
+                    why="autovector = núcleo de (A − λI) por Gauss exacto")
     for v in base:
-        Av = [sum(A[i][j] * v[j] for j in range(n)) for i in range(n)]
-        if any(Av[i] != lam * v[i] for i in range(n)):
-            raise _error("INTERNAL", "A·v ≠ λ·v")
-    trace.verificacion("algebra.av_sub", "A·v = λ·v para cada vector de la base")
-    return [[Fraction(x) for x in v] for v in base]
+        for i in range(n):
+            Ai = A[i]
+            s = Fraction(0)
+            for j in range(n):
+                if Ai[j] and v[j]:
+                    s += Ai[j] * v[j]
+            if s != lam * v[i]:
+                raise _error("INTERNAL", "A·v ≠ λ·v")
+    if trace is not None:
+        trace.verificacion("algebra.av_sub", "A·v = λ·v para cada vector de la base")
+    return base

@@ -67,6 +67,14 @@ def win(qapp, tmp_path_factory):
 def textos_de(widget) -> list[str]:
     from PySide6.QtWidgets import QAbstractButton, QComboBox, QTabBar, QTableWidget, QWidget
     out = []
+    # `QAction.menu()` (PySide6 6.11.1) hace al objeto Python del submenú «hijo» del objeto Python
+    # de la acción. Si la acción viene de una lista temporal `actions()` y se libera, shiboken
+    # invalida el submenú aunque C++ no lo haya borrado; si ese submenú está más adelante en la
+    # lista de `findChildren`, usarlo da «Internal C++ object (QMenu) already deleted». Pasa con
+    # los menús creados en C++ (`addMenu("texto")`), como «&Ver» de la barra de menús, que se
+    # alcanza por su botón de desbordamiento `qt_menubar_ext_button`. Por eso las acciones con
+    # submenú se guardan hasta el final del recorrido.
+    acciones_vivas = []
     for x in [widget, *widget.findChildren(QWidget)]:
         for campo in ("text", "title", "toolTip", "accessibleName", "accessibleDescription",
                       "placeholderText", "statusTip"):
@@ -88,6 +96,7 @@ def textos_de(widget) -> list[str]:
             for a in x.menu().actions():
                 out.append(a.text())
                 if a.menu():
+                    acciones_vivas.append(a)
                     out += [b.text() for b in a.menu().actions()]
     return [t for t in out if t]
 
@@ -133,3 +142,24 @@ def test_la_busqueda_detecta_lo_que_dice_que_detecta():
         ("Run", "Run simulation"), ("Save", "Guardar (Save)"), ("Voltage", "Voltage: 5 V")]
     assert palabras_inglesas(["Back-cálculo", "Error de cálculo", "Nodo de salida", "Runge-Kutta"]) == []
     assert PATRON_ING.search("Módulos de ingeniería") and PATRON_ING.search("engineering")
+
+
+def test_textos_de_no_invalida_submenus_creados_en_cpp(qapp):
+    """Regresión: recorrer el menú de un botón no deja inservible un submenú que va después.
+
+    Reproduce sin ventana principal la situación de la guía de usuario: un botón cuyo menú tiene un
+    submenú creado en C++ (`addMenu("texto")`), y ese submenú aparece después del botón en
+    `findChildren`. Antes del arreglo, `textos_de` fallaba con «Internal C++ object (QMenu)
+    already deleted» al llegar al submenú.
+    """
+    from PySide6.QtWidgets import QMenu, QPushButton, QWidget
+    raiz = QWidget()
+    boton = QPushButton("Botón", raiz)            # va antes que el menú en findChildren
+    menu = QMenu(raiz)
+    sub = menu.addMenu("Submenú")                  # creado en C++, hijo de `menu`
+    sub.addAction("Acción del submenú")
+    menu.addAction("Acción directa")
+    boton.setMenu(menu)
+    del sub                                        # como en la app: nadie guarda el submenú
+    textos = textos_de(raiz)
+    assert {"Submenú", "Acción del submenú", "Acción directa"} <= set(textos)

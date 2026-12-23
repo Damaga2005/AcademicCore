@@ -17,6 +17,7 @@ from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
+from .errors import engine_entry
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,7 @@ def downsample(
     )
 
 
+@engine_entry
 def upsample(
     signal: Signal,
     factor_L: int,
@@ -157,6 +159,7 @@ def upsample(
     )
 
 
+@engine_entry
 def resample_rational(
     signal: Signal,
     up_factor_L: int,

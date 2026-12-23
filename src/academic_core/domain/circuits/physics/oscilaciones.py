@@ -57,14 +57,20 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
     # Deducción de parámetros base
     if k is not None:
         k_val = float(k)
+        if k_val <= 0:
+            raise error("BAD_INPUT", "k debe ser positiva")
         omega0 = math.sqrt(k_val / m)
     elif omega0_in is not None:
         omega0 = float(omega0_in)
+        if omega0 <= 0:
+            raise error("BAD_INPUT", "omega0 debe ser positiva")
         k_val = m * (omega0 ** 2)
     elif v0_in is not None and a0_in is not None:
         # Ejemplo 3.e7: v0 = 0.808 m/s, a0 = 6.53 m/s^2 => omega0 = a0 / v0
         v_max = float(v0_in)
         a_max = float(a0_in)
+        if v_max <= 0 or a_max <= 0:
+            raise error("BAD_INPUT", "v0 y a0 deben ser positivas")
         omega0 = a_max / v_max
         k_val = m * (omega0 ** 2)
         A_in = v_max / omega0
@@ -365,7 +371,7 @@ def oscilador_forzado_estacionario(entrada: dict[str, Any], traza: Trace) -> dic
     term_omega0 = omega0 * math.sqrt(radicando_corte)
     omega_c1 = term_omega0 - 1.0 / (2.0 * tau)
     omega_c2 = term_omega0 + 1.0 / (2.0 * tau)
-    ancho_banda = omega_c2 - omega_c1  # = 1 / tau = b / m
+    ancho_banda = 1.0 / tau  # = omega_c2 - omega_c1 = b/m, sin restar dos frecuencias casi iguales
 
     traza.add(
         kind="metodo",
@@ -382,14 +388,10 @@ def oscilador_forzado_estacionario(entrada: dict[str, Any], traza: Trace) -> dic
     P_corte1 = 0.5 * (F0 ** 2 / (Z0_corte1 ** 2)) * b
     disc_corte = abs(P_corte1 - 0.5 * P_max_res) / P_max_res
 
-    # Comprobar además que Q = omega0 / Delta_omega
-    Q_rec = omega0 / ancho_banda
-    disc_Q = abs(Q - Q_rec)
-
     sello = Seal(
-        VERIFIED if (disc_corte < 1e-4 and iguales(Q, Q_rec)) else DISCREPANT,
+        VERIFIED if (disc_corte < 1e-4 and iguales(omega_c2 - omega_c1, ancho_banda, escala=omega_c2)) else DISCREPANT,
         "frecuencias_corte_mitad_potencia_y_ancho_banda",
-        f"err_corte={disc_corte*100:.2e}%, |Q - omega0/B|={disc_Q:.2e}",
+        f"err_corte={disc_corte*100:.2e}%",
     )
 
     return {

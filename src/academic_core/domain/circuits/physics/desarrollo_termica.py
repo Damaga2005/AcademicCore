@@ -76,8 +76,8 @@ LEYES: list[Ley] = [
         "R": "R|resistencia_termica|K/W", "m": "m|masa_fluido_kg|kg", "C": "C|capacidad_calorifica_fluido|J/K", "t": r"\tau|constante_tiempo_tau_s|s", "I": "P_{0}|corriente_termica_inicial_W|W"}, [
         ("Resistencia de la pared cilíndrica", "R", r"\frac{\ln\left(\frac{«b»}{«a»}\right)}{2·\pi·«k»·«L»}"), ("Capacidad del fluido", "m", r"«d»·\pi·«a»^{2}·«L»"), ("", "C", "«m»·«c»"),
         ("Constante de tiempo", "t", "«R»·«C»"), ("Potencia al empezar", "I", r"\frac{\left|«E» - «T»\right|}{«R»}")]),
-    Ley("ley_desplazamiento_wien", {"b": r"b|=2.897771955e-3|m\cdot K", "T": "T|T|K", "l": r"\lambda_{max}|lambda_max|m", "L": r"\lambda_{max}|lambda_max_metros|m", "K": "T|temperatura_K|K", "f": "f|frecuencia_pico_Hz|Hz", "c": "c|=c|m/s"}, [
-        ("Ley de Wien", "L", r"\frac{«b»}{«T»}"), ("", "K", r"\frac{«b»}{«l»}"), ("Frecuencia de esa longitud de onda", "f", r"\frac{«c»}{«L»}"), ("", "f", r"\frac{«c»}{«l»}")]),
+    Ley("ley_desplazamiento_wien", {"b": r"b|=2.897771955e-3|m\cdot K", "T": "T|T|K", "l": r"\lambda_{max}|lambda_max|m", "L": r"\lambda_{max}|lambda_max_metros|m", "K": "T|temperatura_K|K", "f": "f|frecuencia_pico_Hz|Hz", "c": r"b'|=5.878925757e10|Hz/K"}, [
+        ("Ley de Wien", "L", r"\frac{«b»}{«T»}"), ("", "K", r"\frac{«b»}{«l»}"), ("El máximo en frecuencia no está en c/λ_max: tiene su propia constante", "f", "«c»·«T»"), ("", "f", "«c»·«K»")]),
     Ley("conveccion_termica", {"h": r"h|h|W/(m^{2}\cdot K)", "S": "S|S|m^{2}", "H": "T_{H}|T_H|", "C": "T_{0}|T_0|", "D": r"\Delta T|salto_termico|K", "P": "P|potencia_convectiva_W|W", "R": "R|resistencia_convectiva|K/W"}, [
         ("Salto de temperatura", "D", "«H» - «C»"), ("Ley de Newton del enfriamiento", "P", "«h»·«S»·«D»"), ("Resistencia térmica", "R", r"\frac{1}{«h»·«S»}")]),
     Ley("gas_ideal_estado", _GAS, [

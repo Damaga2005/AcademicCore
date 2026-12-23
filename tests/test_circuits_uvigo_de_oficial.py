@@ -120,4 +120,5 @@ def test_uvigo_de_02_limita_la_potencia_no_vdsmax():
     assert r.valor["limita"] == "P_J,max"
     sin_p = calc_jfet_fuente_corriente("16 mA", "3.7 V", "1.2 kohm", vgamma="0.7 V", rf="220 mohm",
                                        vds_max="23 V")
+    assert sin_p.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-jfet-fuente-corriente
     assert float(sin_p.valor["UE_max"]) == pytest.approx(42.9035, rel=1e-5)

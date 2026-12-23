@@ -15,6 +15,8 @@ from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import linear_conv_bounds
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal, SignalKind
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,14 @@ class DiscreteConvResult:
     regimes: List[ConvolutionRegime]
     sum_y: float
     sum_product_check: bool  # sum(y) == sum(x) * sum(h)
+
+    @property
+    def n_axis(self) -> List[int]:
+        """Sample indices n_ini, ..., n_fin of the output y[n].
+
+        Added 2026-12-20 (SIG-GAP-03: the convolution tab built this axis as
+        ``res.n_ini + k``)."""
+        return list(range(self.n_ini, self.n_ini + self.length))
 
 
 def linear_convolve_discrete(x: Signal, h: Signal) -> DiscreteConvResult:
@@ -103,12 +113,14 @@ def linear_convolve_discrete(x: Signal, h: Signal) -> DiscreteConvResult:
     )
 
 
+@fail_closed
 def exponential_step_regimes(a: float, L: int, count: int = 50) -> Tuple[List[float], List[ConvolutionRegime]]:
     """Exact analytical formula for y[n] = (a^n * u[n]) * p_L[n].
 
     For 0 <= n < L: y[n] = (1 - a^{n+1}) / (1 - a)   [Transient]
     For n >= L:     y[n] = (a^{-(L-1)} - a) / (1 - a) * a^n [Permanent]
     """
+    require_finite("exponential_step_regimes", locals())
     if L <= 0 or count <= 0:
         raise SignalsError(SignalsStatus.INVALID, "L and count must be positive integers")
     if abs(a - 1.0) < 1e-12:
@@ -179,6 +191,7 @@ class CircularConvResult:
     aliased_samples_count: int
 
 
+@fail_closed
 def circular_convolve_discrete(
     x_vals: List[float | complex], h_vals: List[float | complex], N: int
 ) -> CircularConvResult:
@@ -186,6 +199,7 @@ def circular_convolve_discrete(
 
     Detects if N >= Lx + Lh - 1 for exact linear match, or if time aliasing occurs.
     """
+    require_finite("circular_convolve_discrete", locals())
     if N <= 0:
         raise SignalsError(SignalsStatus.INVALID, "N must be > 0")
     Lx = len(x_vals)
@@ -219,6 +233,7 @@ def circular_convolve_discrete(
     )
 
 
+@fail_closed
 def continuous_convolution_rect_pulses(
     t_points: Sequence[float],
     pulse1: Tuple[float, float, float],
@@ -231,6 +246,7 @@ def continuous_convolution_rect_pulses(
     trapezoidal/triangular por tramos, exacta en cada t (sin integración
     numérica). Soporte: [a1+a2, b1+b2].
     """
+    require_finite("continuous_convolution_rect_pulses", locals(), nonempty=("pulse1", "pulse2"))
     a1_amp, a1, b1 = (float(pulse1[0]), float(pulse1[1]), float(pulse1[2]))
     a2_amp, a2, b2 = (float(pulse2[0]), float(pulse2[1]), float(pulse2[2]))
     if not (a1 < b1 and a2 < b2):
@@ -244,6 +260,7 @@ def continuous_convolution_rect_pulses(
     return out
 
 
+@fail_closed
 def periodic_rect_autocorrelation(
     tau_points: Sequence[float],
     period: float,
@@ -256,6 +273,7 @@ def periodic_rect_autocorrelation(
     de solape circular del pulso consigo desplazado τ: triangular en
     τ∈[-width, width] (módulo T), con copias en τ±T.
     """
+    require_finite("periodic_rect_autocorrelation", locals())
     if period <= 0 or not (0.0 < width <= period):
         raise SignalsError(SignalsStatus.INVALID, "Se requiere 0 < width <= period")
     out: List[float] = []
@@ -269,3 +287,70 @@ def periodic_rect_autocorrelation(
             total_overlap += max(0.0, hi - lo)
         out.append(amplitude * amplitude * total_overlap / period)
     return out
+
+# ---------------------------------------------------------------------------
+# Animated convolution frames (§19.2 "Convolución animada", SIG-GAP-01,
+# 2026-12-18)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ConvolutionFrame:
+    """One step ``n`` of y[n] = Σ_k x[k] h[n−k] (the sliding-sum picture).
+
+    ``k`` spans the union of the supports of x[k] and h[n−k]; ``x_k``,
+    ``h_flip`` (= h[n−k]) and ``product`` are aligned with it (0 outside each
+    support). ``y_partial`` holds y[m] for m = n_ini … n (the output drawn so
+    far) and ``y_n`` = Σ product.
+    """
+
+    n: int
+    k: Tuple[int, ...]
+    x_k: Tuple[float, ...]
+    h_flip: Tuple[float, ...]
+    product: Tuple[float, ...]
+    y_n: float
+    n_out: Tuple[int, ...]
+    y_partial: Tuple[float, ...]
+    breakpoints: Tuple[int, ...]  # n where the overlap starts/ends changing regime
+
+
+def convolution_frames(x_vals: Sequence[float], h_vals: Sequence[float],
+                       x_origin: int = 0, h_origin: int = 0) -> List[ConvolutionFrame]:
+    """All frames n = n_ini … n_fin of the linear convolution of finite
+    real sequences ``x`` (starting at ``x_origin``) and ``h`` (``h_origin``).
+
+    Breakpoints are the n at which an edge of h[n−k] crosses an edge of
+    x[k]: n_ini, n_ini + min(Lx, Lh) − 1, n_ini + max(Lx, Lh) − 1, n_fin.
+    """
+    xs = [float(v) for v in x_vals]
+    hs = [float(v) for v in h_vals]
+    if not xs or not hs:
+        raise SignalsError(SignalsStatus.INVALID, "x y h deben tener al menos una muestra")
+    if not all(v == v and abs(v) != float("inf") for v in xs + hs):
+        raise SignalsError(SignalsStatus.INVALID, "x y h deben ser finitas")
+    lx, lh = len(xs), len(hs)
+    n_ini, n_fin, _ = linear_conv_bounds(int(x_origin), lx, int(h_origin), lh)
+    bps = tuple(sorted({n_ini, n_ini + min(lx, lh) - 1, n_ini + max(lx, lh) - 1, n_fin}))
+
+    def x_at(k: int) -> float:
+        i = k - x_origin
+        return xs[i] if 0 <= i < lx else 0.0
+
+    def h_at(m: int) -> float:
+        i = m - h_origin
+        return hs[i] if 0 <= i < lh else 0.0
+
+    frames: List[ConvolutionFrame] = []
+    y_hist: List[float] = []
+    for n in range(n_ini, n_fin + 1):
+        k_lo = min(x_origin, n - (h_origin + lh - 1))
+        k_hi = max(x_origin + lx - 1, n - h_origin)
+        ks = tuple(range(k_lo, k_hi + 1))
+        xk = tuple(x_at(k) for k in ks)
+        hf = tuple(h_at(n - k) for k in ks)
+        prod = tuple(a * b for a, b in zip(xk, hf))
+        y_n = float(sum(prod))
+        y_hist.append(y_n)
+        frames.append(ConvolutionFrame(n, ks, xk, hf, prod, y_n,
+                                       tuple(range(n_ini, n + 1)), tuple(y_hist), bps))
+    return frames

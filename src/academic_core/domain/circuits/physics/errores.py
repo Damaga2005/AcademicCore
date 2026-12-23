@@ -63,7 +63,7 @@ def formatear_cifra_error(valor: float, error_val: float) -> str:
         orden_error += 1
 
     dec = max(0, -orden_error)
-    val_redondeado = round(valor, dec)
+    val_redondeado = round(valor, -orden_error)  # con error 100, también el valor va a las centenas
     return f"{val_redondeado:.{dec}f} ± {err_redondeado:.{dec}f}"
 
 
@@ -251,8 +251,9 @@ def estadistica_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str,
     )
 
     # Segundo camino: suma de cuadrados directa sum(x^2) - N*media^2
-    suma_sq = sum(x ** 2 for x in muestras)
-    var_camino2 = (suma_sq - N * (media ** 2)) / float(N - 1)
+    # sobre los datos desplazados al primero: sin cancelación cuando la media es grande frente a la dispersión
+    d = [x - muestras[0] for x in muestras]
+    var_camino2 = (sum(x * x for x in d) - sum(d) ** 2 / N) / float(N - 1)
     disc = abs(varianza_muestral - var_camino2)
 
     sello = Seal(VERIFIED if iguales(varianza_muestral, var_camino2) else DISCREPANT, "formula_computacional_suma_cuadrados", f"error={disc:.2e}")
@@ -316,8 +317,9 @@ def regresion_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     correlacion = sxy / math.sqrt(sxx * syy) if syy > 0 else 0.0
     r_cuadrado_corr = correlacion * correlacion
     r_cuadrado_sse = 1.0 - sse_directo / syy if syy > 0 else 0.0
-    verificado = math.isclose(sse_directo, sse_forma, rel_tol=1e-9) \
-        and math.isclose(r_cuadrado_corr, r_cuadrado_sse, rel_tol=1e-9, abs_tol=1e-12)
+    # Syy − b·Sxy se cancela en un ajuste casi perfecto: su error escala con Syy
+    verificado = math.isclose(sse_directo, sse_forma, rel_tol=1e-9, abs_tol=1e-9 * syy) \
+        and math.isclose(r_cuadrado_corr, r_cuadrado_sse, rel_tol=1e-9, abs_tol=1e-9)
     s2 = 0.0
     if n > 2 and sse_directo >= 0:
         s2 = sse_directo / (n - 2)
@@ -408,7 +410,7 @@ def calibracion_instrumento(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     tipo_a = math.sqrt(varianza) / math.sqrt(n) if n > 1 else 0.0
     error_max = max(abs(e) for e in errores)
     cumple = error_max <= tolerancia
-    verificado = math.isclose(sesgo, sesgo_caminos, rel_tol=1e-9)
+    verificado = math.isclose(sesgo, sesgo_caminos, rel_tol=1e-9, abs_tol=1e-12 * max(1.0, max(map(abs, lects))))
     traza.add(
         kind="metodo", rule="experimental.calibracion_instrumento",
         label="Calibración de instrumento frente a referencias",

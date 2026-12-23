@@ -110,6 +110,7 @@ def test_profundidad_de_piel_del_spec_y_cobre():
 def test_perdidas_mosfet_y_diodo():
     r = mg.calc_perdidas_semiconductor("10 A", "48 V", "100 kHz", "0.4", "2 A", "10 mohm", "0.006", "100",
                                        "20 ns", "30 ns", "30 nC", "10 V", "200 pF", "0.5 V", "10 mohm")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-perdidas-semiconductor
     ok(r)
     Rt = 0.01 * (1 + 0.006 * 75)
     irms2 = 0.4 * (100 + 4 / 12)
@@ -164,6 +165,7 @@ def test_bateria_capacidad_nominal_y_limites():
 # --- PW-22 --------------------------------------------------------------------------------
 def test_emc_sumas_y_conversion():
     r = tc.calc_emc_db([60, 60], [0, 0], "64")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-emc-db
     ok(r)
     assert v(r, "suma_nocoherente") == pytest.approx(60 + 10 * math.log10(2), rel=1e-12)            # +3,01 dB
     assert v(r, "suma_coherente") == pytest.approx(60 + 20 * math.log10(2), rel=1e-12)              # en fase: +6,02 dB
@@ -227,6 +229,7 @@ def test_acoplamiento_dominio():
 # --- PW-24 --------------------------------------------------------------------------------
 def test_filtro_emi_contra_numpy():
     r = tc.calc_filtro_emi("10 uH", "1 uF", "50 ohm", "50 ohm", "1 MHz")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-filtro-emi
     ok(r)
     assert v(r, "fc") == pytest.approx(1 / (2 * math.pi * math.sqrt(10e-6 * 1e-6)), rel=1e-12)
     w = 2 * math.pi * 1e6
@@ -271,6 +274,7 @@ def test_fiabilidad_serie_paralelo_contra_enumeracion():
     est = ("serie", ["a", ("paralelo", ["b", "c"])])
     lam = {"a": 100, "b": 500, "c": 500}
     r = tc.calc_fiabilidad(est, lam, "10000")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-fiabilidad
     ok(r)
     l = {k: x * 1e-9 for k, x in lam.items()}
     ra, rb, rc = (math.exp(-l[k] * 1e4) for k in "abc")

@@ -50,6 +50,7 @@ from academic_core.domain.circuits.math.trig import (
     decimal_cos,
     decimal_pi,
     decimal_sin,
+    decimal_sincos,
     make_context,
 )
 
@@ -93,6 +94,10 @@ def decimal_modulus_of_fractions(re: Fraction, im: Fraction) -> Decimal:
     den = b * b * d * d
     value = ctx.divide(Decimal(num), Decimal(den))
     return ctx.sqrt(value)
+
+
+_WORK_CTX = make_context()
+_ZERO = Decimal(0)
 
 
 def _mk(re: Decimal, im: Decimal) -> "DecimalComplex":
@@ -198,10 +203,10 @@ class DecimalComplex:
             if coerced is None:
                 return NotImplemented
             rhs, _ = coerced
-        ctx = make_context()
+        ctx = _WORK_CTX
         a, b, c, d = self.re, self.im, rhs.re, rhs.im
         if not b and not d:
-            zero = Decimal(0)
+            zero = _ZERO
             if op == "+":
                 return _mk(ctx.add(a, c), zero)
             if op == "-":
@@ -258,24 +263,70 @@ class DecimalComplex:
 
     # -- arithmetic ------------------------------------------------------------
     def __add__(self, other: object):
+        if type(other) is DecimalComplex:
+            b, d = self.im, other.im
+            ctx = _WORK_CTX
+            if not b and not d:
+                return _mk(ctx.add(self.re, other.re), _ZERO)
+            return _mk(ctx.add(self.re, other.re), ctx.add(b, d))
         return self._binary(other, "+")
 
     def __radd__(self, other: object):
         return self._reflected(other, "+")
 
     def __sub__(self, other: object):
+        if type(other) is DecimalComplex:
+            b, d = self.im, other.im
+            ctx = _WORK_CTX
+            if not b and not d:
+                return _mk(ctx.subtract(self.re, other.re), _ZERO)
+            return _mk(ctx.subtract(self.re, other.re), ctx.subtract(b, d))
         return self._binary(other, "-")
 
     def __rsub__(self, other: object):
         return self._reflected(other, "-")
 
     def __mul__(self, other: object):
+        if type(other) is DecimalComplex:
+            a, b, c, d = self.re, self.im, other.re, other.im
+            ctx = _WORK_CTX
+            if not b and not d:
+                return _mk(ctx.multiply(a, c), _ZERO)
+            mul = ctx.multiply
+            return _mk(
+                ctx.subtract(mul(a, c), mul(b, d)),
+                ctx.add(mul(a, d), mul(b, c)),
+            )
         return self._binary(other, "*")
 
     def __rmul__(self, other: object):
         return self._reflected(other, "*")
 
     def __truediv__(self, other: object):
+        if type(other) is DecimalComplex:
+            a, b, c, d = self.re, self.im, other.re, other.im
+            ctx = _WORK_CTX
+            if not b and not d:
+                if c == 0:
+                    raise ZeroDivisionError(
+                        "DecimalComplex division by exactly zero; "
+                        "near-zero denominators are NOT collapsed to zero here "
+                        "(singularity policy belongs to the solver layer)"
+                    )
+                return _mk(ctx.divide(a, c), _ZERO)
+            mul = ctx.multiply
+            denom = ctx.add(mul(c, c), mul(d, d))
+            if denom == 0:
+                raise ZeroDivisionError(
+                    "DecimalComplex division by exactly zero; "
+                    "near-zero denominators are NOT collapsed to zero here "
+                    "(singularity policy belongs to the solver layer)"
+                )
+            div = ctx.divide
+            return _mk(
+                div(ctx.add(mul(a, c), mul(b, d)), denom),
+                div(ctx.subtract(mul(b, c), mul(a, d)), denom),
+            )
         return self._binary(other, "/")
 
     def __rtruediv__(self, other: object):
@@ -299,7 +350,7 @@ class DecimalComplex:
         """|z|^2 under the working context (controlled precision)."""
         re = self.re
         im = self.im
-        ctx = make_context()
+        ctx = _WORK_CTX
         if not im:
             return ctx.multiply(re, re)
         return ctx.add(ctx.multiply(re, re), ctx.multiply(im, im))
@@ -461,10 +512,9 @@ def complex_from_polar(
             f"angle must be an explicitly approximate Decimal (radians), "
             f"got {type(angle).__name__}"
         )
-    ctx = make_context()
-    c = decimal_cos(angle, ctx)
-    s = decimal_sin(angle, ctx)
-    return DecimalComplex(ctx.multiply(mag, c), ctx.multiply(mag, s))
+    ctx = _WORK_CTX
+    s, c = decimal_sincos(angle, ctx)
+    return _mk(ctx.multiply(mag, c), ctx.multiply(mag, s))
 
 
 def decimal_pi_value() -> Decimal:

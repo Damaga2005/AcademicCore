@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motor Físico General para Electromagnetismo Canónico (PAU / Bachillerato / Universidad).
 
-Implementa el motor universal y parametrizable `calculadora_electromagnetisme_canonico_pau`:
+Implementa el motor parametrizable `calculadora_electromagnetisme_canonico_pau`:
 1. Electrostática y Potencial: Ley de Coulomb, campo eléctrico E, potencial V, principio de superposición
    y trabajo electrostático W_(A->B) = q * (V_A - V_B) = -Delta_Ep.
 2. Partículas cargadas en campos: aceleración entre placas deflectoras (v = sqrt(2*q*Delta_V/m)),
@@ -111,7 +111,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
             if "punto_B" in entrada:
                 # Calcular potencial en B y trabajo W_AB = q0*(VA - VB)
                 pB = [float(x) for x in entrada["punto_B"]]
-                VB = sum(Ke * num(c, "q_C", "q") / max(1e-9, math.sqrt(sum((pb - q)**2 for pb, q in zip(pB, [float(x) for x in req(c, "pos")])))) for c in cargas)
+                distancias = [math.dist(pB, [float(x) for x in req(c, "pos")]) for c in cargas]
+                if min(distancias) < 1e-9:
+                    raise error("BAD_INPUT", "punto_B coincide con una carga: el potencial es infinito")
+                VB = sum(Ke * num(c, "q_C", "q") / dist for c, dist in zip(cargas, distancias))
                 W_AB = q0 * (V_total - VB)
                 trabajo_info["potencial_B_V"] = VB
                 trabajo_info["trabajo_A_a_B_J"] = W_AB
@@ -154,6 +157,8 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         q = num(entrada, "q_C", "q")
         m = num(entrada, "m_kg", "m")
         B = num(entrada, "B_T", "B")
+        if m <= 0:
+            raise error("BAD_INPUT", "La masa debe ser positiva")
 
         # Velocidad inicial directa o tras aceleración por diferencia de potencial Delta_V:
         if "delta_V_acelerador_V" in entrada or "V_acelerador" in entrada:
@@ -171,13 +176,13 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
 
         # Fuerza de Lorentz magnética con B perpendicular:
         # F = q * v * B
-        fuerza_lorentz = abs(q) * v_particula * B
+        fuerza_lorentz = abs(q) * v_particula * abs(B)
 
         # Radio de curvatura circular y periodo ciclotrón:
         # m * v^2 / R = q * v * B  =>  R = m * v / (q * B)
         if abs(q * B) > 1e-35:
-            radio_ciclotron_m = (m * v_particula) / (abs(q) * B)
-            periodo_ciclotron_s = (2.0 * math.pi * m) / (abs(q) * B)
+            radio_ciclotron_m = (m * v_particula) / (abs(q) * abs(B))
+            periodo_ciclotron_s = (2.0 * math.pi * m) / (abs(q) * abs(B))
             frecuencia_ciclotron_hz = 1.0 / periodo_ciclotron_s
             omega_ciclotron = 2.0 * math.pi * frecuencia_ciclotron_hz
         else:
@@ -317,8 +322,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         R_res = num(entrada, "resistencia_ohm", "resistencia_R_ohm", "R_ohm", "R")
 
         # FEM cinética: fem = B * L * v
+        if R_res <= 0:
+            raise error("BAD_INPUT", "La resistencia del circuito debe ser > 0")
         fem = B * L * v
-        corriente_inducida = fem / R_res if R_res > 0 else float("inf")
+        corriente_inducida = fem / R_res
         # Fuerza magnética de frenado (Lenz): F = I * L * B = B^2 * L^2 * v / R
         fuerza_frenado = corriente_inducida * L * B
         # Potencia mecánica requerida: P_mec = F * v
@@ -370,7 +377,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
 
     elif submodo in ("alternador", "espira", "espira_giratoria", "generador"):
         # Alternador / Espira giratoria:
-        N = int(req(entrada, "num_espiras_N"))
+        N_dato = num(entrada, "num_espiras_N")
+        if N_dato < 1 or N_dato != int(N_dato):
+            raise error("BAD_INPUT", f"«num_espiras_N» debe ser un entero positivo, llegó {N_dato:g}")
+        N = int(N_dato)
         B = num(entrada, "B_T")
         S = num(entrada, "area_espira_S_m2")  # 100 cm^2
         if entrada.get("omega_rad_s") is not None:

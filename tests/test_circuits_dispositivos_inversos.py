@@ -17,6 +17,7 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 def test_exceso_limites_y_rechazos():
     r = D.calc_exceso_portadores("1e18", "1e-6", t="0 s")       # t = 0: aún no ha decaído
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-exceso-portadores
     assert r.valor["exceso"] == Decimal("1e12") == r.valor["exceso_t"]
     assert D.calc_exceso_portadores("0", "1e-6").valor["exceso"] == 0
     # alta inyección: exceso comparable a los mayoritarios → se avisa
@@ -75,6 +76,7 @@ def test_diodo_ajuste_recupera_parametros_conocidos():
 
 def test_mos_canal_sin_mu_y_con_vds_sat():
     con = P.calc_mos_canal("3.5e-3", "50 um", "10 um", "0.05", "6 V", "2.5 V", vt="1 V")
+    assert con.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-mos-canal
     sin = P.calc_mos_canal("3.5e-3", "50 um", "10 um", None, "6 V", "2.5 V", vt="1 V")
     sat = P.calc_mos_canal("3.5e-3", "50 um", "10 um", None, None, "2.5 V", vt="1 V", vds_sat="5 V")
     for k in ("Qn0", "QnL", "qN0", "qNL", "region"):

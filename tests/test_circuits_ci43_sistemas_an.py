@@ -70,6 +70,7 @@ def test_pll_sintetizador_detector_senoidal_y_dominio():
 # --- AN-52 ---------------------------------------------------------------------------------
 def test_dac_r2r_ejemplo_del_spec():
     r = sa.calc_dac("r2r", "8", "5 V", "163")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-dac
     ok(r)
     assert v(r, "Vo") == pytest.approx(-163 / 256 * 5, rel=1e-12) and v(r, "Vo_magnitud") == pytest.approx(3.184, abs=1e-3)
     assert v(r, "LSB") == pytest.approx(5 / 256, rel=1e-12) and bin(163) == "0b10100011"
@@ -133,6 +134,7 @@ TAB = ["0", "1.02", "1.95", "3.1", "3.9", "5.2", "5.9", "7.1"]
 
 def test_inl_dnl_extremos_contra_numpy():
     r = sa.calc_inl_dnl("dac", TAB)
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-inl-dnl
     ok(r)
     y = np.array([float(t) for t in TAB]); c = np.arange(8)
     lsb = (y[-1] - y[0]) / 7
@@ -162,6 +164,7 @@ def test_inl_dnl_minimos_cuadrados_y_codigos_perdidos():
 # --- AN-55 ---------------------------------------------------------------------------------
 def test_antialias_contra_buttord():
     r = sa.calc_antialias("48 kHz", "20 kHz", "60", "3.0103", "30 kHz")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-antialias
     ok(r)
     n, _ = signal.buttord(2 * math.pi * 20e3, 2 * math.pi * 28e3, 3.0103, 60, analog=True)
     assert v(r, "n") == n == 21
@@ -185,6 +188,7 @@ def test_antialias_sobremuestreo_baja_el_orden_y_dominio():
 # --- AN-56 ---------------------------------------------------------------------------------
 def test_interruptor_y_sample_hold():
     r = sa.calc_interruptor_sh("100 ohm", "10 kohm", "1 nF", "1 kohm", "10 pA", "12", "5 V", "1 ms", "5 pC", "0.1 pF", "1 MHz")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-interruptor-sh
     ok(r)
     assert v(r, "ganancia_Ron") == pytest.approx(1e4 / (1e4 + 100), rel=1e-12)
     assert v(r, "droop") == pytest.approx(10e-12 / 1e-9, rel=1e-12) and v(r, "error_hold") == pytest.approx(10e-12 * 1e-3 / 1e-9, rel=1e-12)
