@@ -61,6 +61,7 @@ from .qml_logic_photo import LogicPhotoBridge
 from .qml_logic_states import LogicStatesBridge
 from .qml_logic_timing import LogicTimingBridge
 from .qml_logic_table import LogicTableBridge
+from .qml_logic_bridges import LogicBridgesBridge
 from .qml_logic_probe import LogicProbeBridge
 from .qml_logic_playback import LogicPlaybackBridge
 from .qml_logic_waves import LogicWavesBridge
@@ -473,6 +474,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("logicdraw", drawing := LogicDrawBridge(nav, place, truth, waves, widget))
     widget.rootContext().setContextProperty("logicplay", player := LogicPlaybackBridge(place, drawing, waves, widget))
     widget.rootContext().setContextProperty("logicfaults", faults := LogicFaultsBridge(nav, truth, drawing, widget))
+    widget.rootContext().setContextProperty("logicbridges", LogicBridgesBridge(nav, faults, widget))
     widget.rootContext().setContextProperty("logicprobe", LogicProbeBridge(nav, faults, player, widget))
     widget.rootContext().setContextProperty("logicdelay", LogicDelayBridge(drawing, widget))
     widget.rootContext().setContextProperty("logicboard", LogicBoardBridge(drawing, widget))

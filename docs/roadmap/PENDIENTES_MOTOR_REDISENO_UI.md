@@ -1468,7 +1468,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Retardos o modelo con reloj, lazos que se estabilizan (hoy INVALID_CYCLE), biestables D/JK/T/SR, contadores y máquinas de estados.
-- **Estado:** en parte: biestables, contadores, máquinas de estados, registros y memorias en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental y contadores de rizado, con retardos y borrado asíncrono, en «Asíncronos». Latches, préstamo de tiempo y varios relojes, en «Tiempos», «Latches y varios relojes». Faltan los latches con pulso
+- **Estado:** en parte: biestables, contadores, máquinas de estados, registros y memorias en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental y contadores de rizado, con retardos y borrado asíncrono, en «Asíncronos». Latches, préstamo de tiempo y varios relojes, en «Tiempos», «Latches y varios relojes», también con latches de pulso
 
 #### DG-3 · Minimización
 
@@ -2272,6 +2272,10 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Dos cables que se tocan**, en «Averías» (`application/logic_bridges.py`; `ui/qml_logic_bridges.py`, `LogicBridges.qml`). No está en la maqueta: todas las parejas, ganando el 0, el 1 o uno de los dos; cuáles descubren las pruebas que ya había, cuáles hay que añadir, qué se ve midiendo la corriente en reposo, las que encajan con lo medido y un ejercicio. Si el cortocircuito cierra un lazo se dice si oscila o si depende de lo de antes. Contrastado probando a mano todos los valores posibles de los cables, y con la regla de las transparencias de J. Patel (Stanford EE386).
+
+Límites: 50 cables; no se sabe cuáles van juntos en la placa; contactos perfectos, sin resistencia. No se ha encontrado un ejercicio publicado con solución oficial.
+
 Hecho — **Cuánto tarda**, en el logigrama (`application/logic_delay.py`; `ui/qml_logic_delay.py`, `LogicDelay.qml`). No está en la maqueta: tiempo máximo y mínimo por tipo de puerta, camino largo y corto de cada salida, y si el largo se recorre de verdad. MIT 6.004, tutorial 4 (P1.C y P6.B): coinciden t_pd y t_cd. Lo de «de verdad» se ha contrastado con el simulador de eventos en cuatro circuitos.
 
 Límites: un tiempo por tipo, no por puerta, ni distinto al subir y al bajar; lo de «de verdad» vale para esos tiempos exactos, no para puertas algo más rápidas, y solo se mira en circuitos pequeños.
@@ -2344,7 +2348,7 @@ Hecho — **Averías**, tercera parte de «Tabla de verdad → circuito» (`appl
 - Averías de un cable o de una entrada de puerta, con todas las filas: dónde se notan, cuáles no se distinguen, cuáles no se notan y el juego de pruebas más corto.
 - Buscar una avería con lo medido, con la medida que más separa. El motor (`testability.atpg`) solo mira cables enteros; se usa en las pruebas para contrastar.
 
-Límites: una avería cada vez, 10 entradas, 60 puertas; sin cortocircuitos entre dos cables. Con biestables, ver «Cadena de scan».
+Límites: una avería cada vez, 10 entradas, 60 puertas. Con biestables, ver «Cadena de scan»; cortocircuitos, en «Dos cables que se tocan».
 
 Hecho — **Procesador**, sexta parte de «Estados» (`application/logic_cpu.py`, `logic_cpu_drill.py`; `ui/qml_logic_cpu.py`, `LogicCpu.qml`; el motor, `cpu_educativa.py`, con `JNZ`, `JC`, `LDX`, `STX` y `MOV`). No está en la maqueta:
 

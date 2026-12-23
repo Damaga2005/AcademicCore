@@ -9,6 +9,7 @@ import random
 
 from PySide6.QtCore import Property, Signal, Slot
 
+from academic_core.application import logic_bridges as B
 from academic_core.application import logic_faults as L
 from academic_core.application import logic_test_drill as T
 from academic_core.application.logic_states import failure
@@ -19,6 +20,13 @@ from .qml_devices import _Saved
 
 def _word(outs: tuple[int, ...], m: int) -> str:
     return "".join(str(o >> m & 1) for o in outs)
+
+
+_TASKS = L.TASKS + B.TASKS + T.TASKS
+
+
+def _teacher(kind: str):
+    return next(m for m in (L, B, T) if kind in dict(m.TASKS))
 
 
 class LogicFaultsBridge(_Saved):
@@ -148,7 +156,7 @@ class LogicFaultsBridge(_Saved):
     # -- practicar
     @Slot(str)
     def practise(self, kind: str) -> None:
-        if kind in dict(L.TASKS + T.TASKS):
+        if kind in dict(_TASKS):
             self._kind = kind
             self._deal()
 
@@ -158,7 +166,7 @@ class LogicFaultsBridge(_Saved):
         self._deal()
 
     def _deal(self) -> None:
-        self._task = (T if self._kind in dict(T.TASKS) else L).task(self._kind, self._seed)
+        self._task = _teacher(self._kind).task(self._kind, self._seed)
         self._mine, self._verdict, self._shown = "", None, False
         self.changed.emit()
 
@@ -167,7 +175,7 @@ class LogicFaultsBridge(_Saved):
         if self._task is not None:
             self._mine = text
             try:
-                self._verdict = (T if self._kind in dict(T.TASKS) else L).judge(text, self._task)
+                self._verdict = _teacher(self._kind).judge(text, self._task)
             except AcademicCoreError as exc:
                 self._verdict = (False, failure(exc))
             self.changed.emit()
@@ -179,13 +187,17 @@ class LogicFaultsBridge(_Saved):
 
     @Slot()
     def study(self) -> None:
-        if isinstance(self._task, L.Task):
+        if isinstance(self._task, (L.Task, B.Task)):
             self.write("\n".join(L.lines(self._task.study.circuit)))
 
     # -- lo que se ve
     @property
     def found(self) -> L.Study | None:
         return self._found
+
+    @property
+    def reads(self) -> dict[int, str]:
+        return {m: r for m, r in self._reads.items() if r}
 
     @property
     def text(self) -> str:
@@ -231,7 +243,7 @@ class LogicFaultsBridge(_Saved):
     @Property("QVariant", notify=changed)
     def hand(self) -> dict:
         t, v = self._task, self._verdict
-        return {"kinds": [{"id": i, "text": n} for i, n in L.TASKS + T.TASKS], "canStudy": isinstance(t, L.Task), "kind": self._kind if t else "", "text": t.text if t else "", "given": list(t.given) if t else [], "mine": self._mine, "said": v[1] if v else "", "good": bool(v and v[0]), "steps": list(t.steps) if t and self._shown else [], "shown": self._shown}
+        return {"kinds": [{"id": i, "text": n} for i, n in _TASKS], "canStudy": isinstance(t, (L.Task, B.Task)), "kind": self._kind if t else "", "text": t.text if t else "", "given": list(t.given) if t else [], "mine": self._mine, "said": v[1] if v else "", "good": bool(v and v[0]), "steps": list(t.steps) if t and self._shown else [], "shown": self._shown}
 
 
 __all__ = ["LogicFaultsBridge"]

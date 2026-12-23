@@ -117,6 +117,7 @@ Column {
             Small { width: hunt.inside; text: "Se escribe un bit por salida" + (root.r.size > 1 ? ", en el orden " + root.r.outs : "") + ". Vale para una sola avería, en un cable o en una entrada de puerta." }
         }
     }
+    LogicBridges { visible: root.v.ready; width: root.width }
     LogicProbe { visible: root.v.ready; width: root.width }
     AcCard {
         id: drill

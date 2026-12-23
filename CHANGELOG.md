@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: dos cables que se tocan (UI-11), en la rama `ui/qml-base`
+
+- En «Averías»: cortocircuitos entre dos cables, si las pruebas que ya había los descubren, qué añadir si no, y cuántas medidas de corriente bastan. Con ejercicio.
+- Pruebas: `tests/test_logic_bridges.py` y `tests/test_qml_logic_bridges.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: latches de pulso (UI-11), en la rama `ui/qml-base`
 
 - En «Tiempos → Latches y varios relojes», latches que se abren en un flanco y se cierran al acabar un pulso, con su ejemplo y su ejercicio. También se dice cuánto tiene que tardar la lógica como poco para el hold, y lo que sobra de setup aunque falle el hold.

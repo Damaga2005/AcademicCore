@@ -16,7 +16,7 @@ from test_qml_subjects import _click, _items, _overflowing, _page, core, screen 
 from academic_core.ui.qml_logic_calcs import ROUTE  # noqa: E402
 
 
-def _open(screen, w=1440, h=2800, **look):  # noqa: F811
+def _open(screen, w=1440, h=3800, **look):  # noqa: F811
     widget, nav = screen("home", w, h, **look)
     context = widget.rootContext()
     context.contextProperty("logic").go("table")
