@@ -368,7 +368,9 @@ def _normaliza(e: mx.Expr) -> mx.Expr:
         return e
     if q is None:
         return e
-    return T.simplify(P.to_expr(q))
+    res = T.simplify(P.to_expr(q))
+    val = mx.exact_value(res)
+    return mx.Num(val) if val is not None else res
 
 
 def _suma(a: mx.Expr, b: mx.Expr) -> mx.Expr:

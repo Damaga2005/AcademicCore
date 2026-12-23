@@ -144,7 +144,7 @@ def test_every_control_tab_fits_at_1440(win, qapp):
     page = win._pages["circuits"]
     from academic_core.ui.control import ControlPage
     control = p.findChild(ControlPage)
-    assert control is not None and control.tabs.count() == 7
+    assert control is not None and control.tabs.count() == 8
     over = []
     for i in range(control.tabs.count()):
         control.tabs.setCurrentIndex(i)

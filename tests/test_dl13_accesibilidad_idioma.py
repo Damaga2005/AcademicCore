@@ -168,7 +168,7 @@ def _cuenta(raiz) -> int:
 def test_las_doce_pestanas_estan_construidas(pagina):
     from PySide6.QtWidgets import QTabWidget
     t = pagina.tabs
-    assert isinstance(t, QTabWidget) and t.count() == 12
+    assert isinstance(t, QTabWidget) and t.count() == 14
     assert _cuenta(pagina) >= 200, "la página no se construyó: la prueba no miraría nada"
 
 

@@ -30,6 +30,8 @@ from academic_core.domain.digital.boolean.truth import TruthTable, truth_table
 from academic_core.domain.digital.seq import analisis_circuito, asm, fundamental
 from academic_core.domain.digital.seq import circuito as seq_circuito
 
+FAMILIAS_LOGICAS = cmos.FAMILIAS_LOGICAS
+
 
 # ---------------------------------------------------------------------------
 # DL-14 A (asíncronos modo fundamental) y B (análisis circuito → FSM)

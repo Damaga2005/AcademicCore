@@ -48,9 +48,9 @@ class DigitalDE2View(QWidget):
         root.addWidget(self.lbl_estado_placa)
 
         barra = QHBoxLayout()
-        self.lbl_ledr = QLabel("LEDR: 000000000000000000")
-        self.lbl_ledg = QLabel("LEDG: 000000000")
-        self.lbl_hex = QLabel("HEX6:— | HEX4:— | HEX1:— | HEX0:—")
+        self.lbl_ledr = QLabel(TX.t("de2.ledr", bits="0" * 18))
+        self.lbl_ledg = QLabel(TX.t("de2.ledg", bits="0" * 9))
+        self.lbl_hex = QLabel(TX.t("de2.hex", h6="—", h4="—", h1="—", h0="—"))
         barra.addWidget(self.lbl_ledr)
         barra.addWidget(self.lbl_ledg)
         barra.addWidget(self.lbl_hex, 1)
@@ -65,13 +65,11 @@ class DigitalDE2View(QWidget):
         root.addWidget(self.hojas, 1)
 
     def _actualizar_placa(self, st: DE2.EstadoPlacaDE2) -> None:
-        self.lbl_ledr.setText(f"LEDR: {st.ledr:018b}")
-        self.lbl_ledg.setText(f"LEDG: {st.ledg:09b}")
+        self.lbl_ledr.setText(TX.t("de2.ledr", bits=f"{st.ledr:018b}"))
+        self.lbl_ledg.setText(TX.t("de2.ledg", bits=f"{st.ledg:09b}"))
         self.lbl_hex.setText(
-            f"HEX6:{_hex_patron_texto(st.hex_displays[6])} | "
-            f"HEX4:{_hex_patron_texto(st.hex_displays[4])} | "
-            f"HEX1:{_hex_patron_texto(st.hex_displays[1])} | "
-            f"HEX0:{_hex_patron_texto(st.hex_displays[0])}"
+            TX.t("de2.hex", h6=_hex_patron_texto(st.hex_displays[6]), h4=_hex_patron_texto(st.hex_displays[4]),
+                 h1=_hex_patron_texto(st.hex_displays[1]), h0=_hex_patron_texto(st.hex_displays[0]))
         )
 
     def _tab_p0(self) -> QWidget:
@@ -81,13 +79,14 @@ class DigitalDE2View(QWidget):
         grid = QGridLayout(box)
         self.sw_checks: list[QCheckBox] = []
         for idx in range(18):
-            cb = QCheckBox(f"SW[{idx}]")
+            cb = QCheckBox(TX.t("de2.sw", idx=idx))
             cb.stateChanged.connect(self._run_p0)
             self.sw_checks.append(cb)
             grid.addWidget(cb, idx // 6, idx % 6)
         lay.addWidget(box)
         self.out_p0 = QPlainTextEdit()
         self.out_p0.setReadOnly(True)
+        self.out_p0.setAccessibleName(TX.t("de2.p0.out"))
         lay.addWidget(self.out_p0)
         self._run_p0()
         return w
@@ -103,8 +102,7 @@ class DigitalDE2View(QWidget):
         b = (sw >> 10) & 0xF
         sel = sw & 1
         self.out_p0.setPlainText(
-            f"A = {a} (HEX6) | B = {b} (HEX4) | sel = {sel} → HEX0 = {b if sel else a}\n"
-            f"HEX0 (active-low): 0b{st.hex_displays[0]:07b}"
+            TX.t("de2.p0.fmt", a=a, b=b, sel=sel, res=(b if sel else a), hex0=f"{st.hex_displays[0]:07b}")
         )
 
     def _tab_p1(self) -> QWidget:
@@ -121,10 +119,10 @@ class DigitalDE2View(QWidget):
             sp.setRange(0, 7)
             sp.setValue(val)
         form.addRow(TX.t("de2.p1.pieza"), self.p1_fitxa)
-        form.addRow("Xi:", self.p1_xi)
-        form.addRow("Yi:", self.p1_yi)
-        form.addRow("Xf:", self.p1_xf)
-        form.addRow("Yf:", self.p1_yf)
+        form.addRow(TX.t("de2.p1.xi"), self.p1_xi)
+        form.addRow(TX.t("de2.p1.yi"), self.p1_yi)
+        form.addRow(TX.t("de2.p1.xf"), self.p1_xf)
+        form.addRow(TX.t("de2.p1.yf"), self.p1_yf)
         lay.addLayout(form)
         row = QHBoxLayout()
         self.btn_p1_eval = QPushButton(TX.t("de2.p1.eval"))
@@ -136,6 +134,7 @@ class DigitalDE2View(QWidget):
         lay.addLayout(row)
         self.out_p1 = QPlainTextEdit()
         self.out_p1.setReadOnly(True)
+        self.out_p1.setAccessibleName(TX.t("de2.p1.out"))
         lay.addWidget(self.out_p1)
         return w
 
@@ -144,14 +143,15 @@ class DigitalDE2View(QWidget):
         xi, yi, xf, yf = self.p1_xi.value(), self.p1_yi.value(), self.p1_xf.value(), self.p1_yf.value()
         mok = DE2.nucli_p1_bloques(xi, yi, xf, yf, fitxa)
         self.out_p1.setPlainText(
-            f"fitxa={fitxa} ({xi},{yi}) → ({xf},{yf}) | "
-            f"DX={DE2.delta_abs(xi, xf)}, DY={DE2.delta_abs(yi, yf)} → MOK = {mok}"
+            TX.t("de2.p1.eval_fmt", fitxa=fitxa, xi=xi, yi=yi, xf=xf, yf=yf,
+                 dx=DE2.delta_abs(xi, xf), dy=DE2.delta_abs(yi, yf), mok=mok)
         )
 
     def _run_p1_all(self) -> None:
         ok, total, contra = DE2.verificar_nucli_p1_exhaustivo()
+        est = TX.t("de2.p1.ok") if ok else TX.t("de2.p1.fail")
         self.out_p1.setPlainText(
-            f"Nucli_P1: {'COINCIDE' if ok else 'FALLA'} en {total} combinaciones (contraejemplo: {contra})."
+            TX.t("de2.p1.all_fmt", est=est, total=total, contra=contra)
         )
 
     def _tab_p2(self) -> QWidget:
@@ -168,6 +168,7 @@ class DigitalDE2View(QWidget):
         lay.addLayout(grid)
         self.out_p2 = QPlainTextEdit()
         self.out_p2.setReadOnly(True)
+        self.out_p2.setAccessibleName(TX.t("de2.p2.out"))
         lay.addWidget(self.out_p2)
         return w
 
@@ -175,8 +176,7 @@ class DigitalDE2View(QWidget):
         st = self._calc.pulsar(tecla)
         self._actualizar_placa(st)
         self.out_p2.setPlainText(
-            f"Key '{tecla}' | {self._calc.estado} | "
-            f"A={self._calc.reg_a}, B={self._calc.reg_b}, resultado={self._calc.resultado}"
+            TX.t("de2.p2.fmt", tecla=tecla, est=self._calc.estado, a=self._calc.reg_a, b=self._calc.reg_b, res=self._calc.resultado)
         )
 
     def _tab_p3(self) -> QWidget:
@@ -186,6 +186,7 @@ class DigitalDE2View(QWidget):
         self.p3_num = QSpinBox()
         self.p3_num.setRange(0, 99)
         self.p3_num.setValue(50)
+        self.p3_num.setAccessibleName(TX.t("de2.p3.intento"))
         self.btn_p3_try = QPushButton(TX.t("de2.p3.probar"))
         self.btn_p3_rst = QPushButton(TX.t("de2.p3.reiniciar"))
         self.btn_p3_try.clicked.connect(self._run_p3_try)
@@ -197,6 +198,7 @@ class DigitalDE2View(QWidget):
         lay.addLayout(row)
         self.out_p3 = QPlainTextEdit()
         self.out_p3.setReadOnly(True)
+        self.out_p3.setAccessibleName(TX.t("de2.p3.out"))
         lay.addWidget(self.out_p3)
         return w
 
@@ -204,13 +206,13 @@ class DigitalDE2View(QWidget):
         st = self._juego.probar(self.p3_num.value())
         self._actualizar_placa(st)
         self.out_p3.setPlainText(
-            f"{self.p3_num.value()} → {self._juego.indicacion} | LEDG = 0b{st.ledg:08b}"
+            TX.t("de2.p3.try_fmt", n=self.p3_num.value(), ind=self._juego.indicacion, ledg=f"{st.ledg:08b}")
         )
 
     def _run_p3_rst(self) -> None:
         st = self._juego.reiniciar()
         self._actualizar_placa(st)
-        self.out_p3.setPlainText("LFSR reset OK.")
+        self.out_p3.setPlainText(TX.t("de2.p3.reset"))
 
     def _tab_quartus(self) -> QWidget:
         w = QWidget()
@@ -218,6 +220,7 @@ class DigitalDE2View(QWidget):
         self.btn_quartus = QPushButton(TX.t("de2.quartus.btn"))
         self.out_quartus = QPlainTextEdit()
         self.out_quartus.setReadOnly(True)
+        self.out_quartus.setAccessibleName(TX.t("de2.quartus.out"))
         self.btn_quartus.clicked.connect(self._run_quartus)
         lay.addWidget(self.btn_quartus)
         lay.addWidget(self.out_quartus)
@@ -226,7 +229,7 @@ class DigitalDE2View(QWidget):
     def _run_quartus(self) -> None:
         cron = DE2.cronograma_quartus(800, 20, {"A": 800, "B": 400, "C": 200})
         combos = sorted({(v["A"], v["B"], v["C"]) for _t, v in cron})
-        lineas = [f"Samples: {len(cron)} | Combinaciones cubiertas: {len(combos)}/8"]
+        lineas = [TX.t("de2.quartus.hdr", n=len(cron), c=len(combos))]
         for t, v in cron[:12]:
             lineas.append(f"  t={t:3d} ns: A={v['A']} B={v['B']} C={v['C']}")
         self.out_quartus.setPlainText("\n".join(lineas))

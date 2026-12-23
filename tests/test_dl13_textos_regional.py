@@ -278,7 +278,7 @@ def test_la_interfaz_lee_el_catalogo(qtbot):
 def test_titulos_de_las_pestanas_del_catalogo():
     src = (UI / "logic_analyzer.py").read_text()
     tabs = re.findall(r"self\.tabs\.addTab\([^,]+, ([^)]+)\)", src)
-    assert len(tabs) == 12 and all(t.startswith('TX.t("pestana.') for t in tabs), tabs
+    assert len(tabs) == 14 and all(t.startswith('TX.t("pestana.') for t in tabs), tabs
 
 
 # -- inventario con trinquete ---------------------------------------------------------------

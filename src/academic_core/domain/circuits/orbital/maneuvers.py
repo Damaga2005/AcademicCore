@@ -1228,7 +1228,7 @@ def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
 
     def _prop(dv):
         return ctx.multiply(mass, ctx.subtract(
-            Decimal(1), (-ctx.divide(dv, exhaust)).exp()))
+            Decimal(1), ctx.exp(ctx.minus(ctx.divide(dv, exhaust)))))
 
 
     def _tof_ellipse(a_sma):
@@ -1263,7 +1263,7 @@ def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
                 corr = new_corr
             total_loss = ctx.add(total_loss, ctx.subtract(corr, dv_b))
             total_corr = ctx.add(total_corr, corr)
-            m_cur = ctx.multiply(m_cur, (-ctx.divide(corr, exhaust)).exp())
+            m_cur = ctx.multiply(m_cur, ctx.exp(ctx.minus(ctx.divide(corr, exhaust))))
         return total_loss, total_corr
     candidates = []
     if r1 == r2:
@@ -1307,7 +1307,7 @@ def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
                 va = math.sqrt(mu_f * (2.0 / rb_f - 1.0 / a_sma))
                 dv2p = math.sqrt(max(0.0, vp * vp + va * va
                                      - 2.0 * vp * va * float(cos_di)))
-                return abs(vp - vc) + dv2p + abs(vc - va)
+                return math.fabs(vp - vc) + dv2p + math.fabs(vc - va)
             bt = bielliptic_transfer(r1, r2, Decimal(str(rb_f)), mu)
             v1, v2 = float(bt.v1_rb), float(bt.v2_rb)
             dv2p = math.sqrt(max(0.0, v1 * v1 + v2 * v2
@@ -1343,7 +1343,8 @@ def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
             dv2p = decimal_sqrt(ctx.subtract(
                 ctx.add(ctx.multiply(vp, vp), ctx.multiply(va, va)),
                 ctx.multiply(ctx.multiply(2, ctx.multiply(vp, va)), cos_di)))
-            total = (abs(vp - vc) + dv2p + abs(vc - va))
+            total = ctx.add(ctx.add(ctx.abs(ctx.subtract(vp, vc)), dv2p),
+                            ctx.abs(ctx.subtract(vc, va)))
         else:
             bt = bielliptic_transfer(r1, r2, rb_opt, mu)
             dv2p = decimal_sqrt(ctx.subtract(
@@ -1400,8 +1401,8 @@ def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
 def _solve3f(matrix, rhs):
     aug = [list(matrix[i]) + [rhs[i]] for i in range(3)]
     for col in range(3):
-        piv = max(range(col, 3), key=lambda r: abs(aug[r][col]))
-        if abs(aug[piv][col]) < 1e-300:
+        piv = max(range(col, 3), key=lambda r: math.fabs(aug[r][col]))
+        if math.fabs(aug[piv][col]) < 1e-300:
             return None
         aug[col], aug[piv] = aug[piv], aug[col]
         pv = aug[col][col]
@@ -1483,7 +1484,7 @@ def _lambert_float(r1v, r2v, tof, mu_f):
             jtj = [[sum(jac[k][i] * jac[k][j] for k in range(3))
                     for j in range(3)] for i in range(3)]
             for i in range(3):
-                jtj[i][i] += lam * (abs(jtj[i][i]) + 1e-300)
+                jtj[i][i] += lam * (math.fabs(jtj[i][i]) + 1e-300)
             rhs = [-sum(jac[k][i] * r_vec[k] for k in range(3)) for i in range(3)]
             delta = _solve3f(jtj, rhs)
             if delta is None:
