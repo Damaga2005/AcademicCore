@@ -7,8 +7,9 @@ Writes the minimal OOXML package Word, LibreOffice and python-docx open:
 map to ``Heading{level}``, sections to a ``Heading2`` with their title, tables
 to ``w:tbl`` with the header row repeated, code blocks to one ``Code``
 paragraph per line, lists to paragraphs with a bullet or number prefix. Images
-are written as their alt text (the AST stores a blob reference, not bytes) and
-equations as their LaTeX source in ``Code`` style.
+are written as their alt text (the AST stores a blob reference, not bytes).
+Equations become native Word equations (OMML); one the converter does not
+understand is written as its LaTeX source in ``Code`` style, never guessed.
 
 Determinism: fixed member order and a fixed ZIP timestamp, so the same AST
 gives the same bytes (the digest of an exported report is reproducible).
@@ -17,8 +18,12 @@ gives the same bytes (the digest of an exported report is reproducible).
 from __future__ import annotations
 
 import io
+import re
 import zipfile
 from xml.sax.saxutils import escape
+
+from academic_core.documents import math_omml
+from academic_core.documents.math_tex import MathError
 
 _W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 _FECHA = (2000, 1, 1, 0, 0, 0)
@@ -104,8 +109,21 @@ def _inline(n, *, negrita=False, cursiva=False) -> str:
     if k == "image":
         return _run(f"[imagen: {a.get('alt', '') or a.get('title', '')}]", cursiva=True)
     if k == "equation":
-        return _run(a["source"], codigo=True)
+        return _equation(a)
     return "".join(_inline(c, negrita=negrita, cursiva=cursiva) for c in n.children)
+
+
+def _equation(a) -> str:
+    if a.get("format", "latex") == "latex":
+        try:
+            return math_omml.to_omml(a["source"], bool(a.get("display")))
+        except MathError:
+            pass
+    return _run(a["source"], codigo=True)
+
+
+#: characters XML 1.0 cannot carry: one of them would make Word refuse the file
+_ILEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 def _p(runs: str, estilo: str = "") -> str:
@@ -179,7 +197,7 @@ def render(doc) -> bytes:
     for c in doc.children:
         cuerpo.extend(_bloques(c))
     documento = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-                 f'<w:document xmlns:w="{_W}"><w:body>{"".join(cuerpo)}'
+                 f'<w:document xmlns:w="{_W}" xmlns:m="{math_omml.NAMESPACE}"><w:body>{"".join(cuerpo)}'
                  '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
                  '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/>'
                  '</w:sectPr></w:body></w:document>')
@@ -191,7 +209,7 @@ def render(doc) -> bytes:
                               ("word/document.xml", documento), ("word/styles.xml", _STYLES)):
             info = zipfile.ZipInfo(nombre, _FECHA)
             info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, texto.encode("utf-8"))
+            z.writestr(info, _ILEGAL.sub("", texto).encode("utf-8"))
     return buf.getvalue()
 
 

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 """OMML → LaTeX (F3.1 §9): adapted from Conversor `omml_to_latex`.
 
-Covers frac/sup/sub/rad/delim/matrix/nary/lim/accents + cases/borderBox.
+Covers fractions, scripts, roots, delimiters, matrices, n-ary operators,
+functions, limits, accents, bars, braces, cases and aligned equations. The
+output is checked in the tests by reading it back (``tests/test_math_fidelity.py``).
 Safe XML: stdlib ElementTree (no external entities), explicit depth/node
 limits, byte cap. Never executes macros. Stdlib-only: safe in documents layer.
 """
@@ -12,6 +14,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from academic_core.documents import limits as L
+from academic_core.documents import math_tex as T
 from academic_core.errors import AdapterError, ValidationError
 
 OMML_OPERATOR_MAP = {
@@ -62,198 +65,272 @@ def parse_omml_fragment(xml_text: str | bytes) -> ET.Element:
         raise ValidationError(f"MALFORMED_OMML: {e}", code="AC-VAL-220") from None
 
 
-def omml_to_latex(node: ET.Element | None, *, _depth: int = 0,
-                  _budget: _Budget | None = None) -> str:
-    """Recursive OMML element → LaTeX (pure, deterministic)."""
-    if node is None:
-        return ""
-    if _depth > L.MAX_XML_DEPTH:
-        raise AdapterError("TRACE_LIMIT: OMML nesting too deep", code="AC-ADP-223")
-    budget = _budget or _Budget()
-    budget.tick()
+_ESCAPE = {"{": r"\{", "}": r"\}", "%": r"\%", "#": r"\#", "$": r"\$", "_": r"\_", "&": r"\&",
+           "\\": r"\backslash ", "^": r"\text{^}", "~": r"\sim "}
+#: one LaTeX command per character (the first name in the parser's tables wins)
+_COMMANDS: dict[str, str] = {}
+for _table in (T.LETTERS, T.OPERATORS, T.BIG):
+    for _name, _char in _table.items():
+        if len(_char) == 1 and not _char.isascii():
+            _COMMANDS.setdefault(_char, "\\" + _name)
+_COMMANDS.update({a: b for a, b in OMML_OPERATOR_MAP.items()})
+_COMMANDS.update({"−": "-", "′": "'", "″": "''", "‖": r"\Vert", "∣": r"\mid"})
+_ACCENTS = {"\u0302": "hat", "^": "hat", "ˆ": "hat", "\u0303": "tilde", "~": "tilde", "˜": "tilde",
+            "\u20d7": "vec", "→": "vec", "\u20d6": "overleftarrow", "\u0307": "dot", ".": "dot", "˙": "dot",
+            "\u0308": "ddot", "..": "ddot", "¨": "ddot", "\u20db": "dddot", "\u030c": "check",
+            "\u0306": "breve", "\u0301": "acute", "\u0300": "grave", "\u030a": "mathring",
+            "\u0305": "bar", "\u0304": "bar", "¯": "bar", "‾": "bar"}
+_DELIMITERS = {"(": "(", ")": ")", "[": "[", "]": "]", "{": r"\{", "}": r"\}", "|": "|", "∣": "|",
+               "‖": r"\Vert", "∥": r"\Vert", "⟨": r"\langle", "⟩": r"\rangle", "〈": r"\langle",
+               "〉": r"\rangle", "⌊": r"\lfloor", "⌋": r"\rfloor", "⌈": r"\lceil", "⌉": r"\rceil"}
+_MATRICES = {("(", ")"): "pmatrix", ("[", "]"): "bmatrix", ("{", "}"): "Bmatrix", ("|", "|"): "vmatrix",
+             ("‖", "‖"): "Vmatrix"}
+_NAMED = set(T.FUNCTIONS) | set(T.LOCAL_FUNCTIONS)
+_LIMITS = {value: key for key, value in T.LIMIT_FUNCTIONS.items()}
+#: mathematical alphabets back to their plain letter and LaTeX command
+_PLAIN: dict[str, tuple[str, str]] = {}
+for _style in ("mathbf", "boldsymbol", "mathbb", "mathcal", "mathfrak", "mathsf", "mathtt"):
+    for _char in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789αβγδθλμπρστφωΓΔΘΛΠΣΦΨΩ":
+        _styled = T.styled(_char, _style)
+        if _styled != _char:
+            _PLAIN.setdefault(_styled, (_style, _char))
 
-    def kids(tag: ET.Element) -> list[ET.Element]:
-        return [c for c in tag if isinstance(c.tag, str)]
 
-    def find_child(tag: ET.Element, *names: str) -> ET.Element | None:
-        for c in kids(tag):
-            if _local(c.tag) in names:
+def _join(parts) -> str:
+    """Concatenate LaTeX, keeping a command apart from a letter that follows it."""
+    out = ""
+    for part in parts:
+        if out and part[:1].isalpha() and re.search(r"\\[A-Za-z]+$", out):
+            out += " "
+        out += part
+    return out
+
+
+def _symbol(char: str) -> str:
+    if char in _PLAIN:
+        style, plain = _PLAIN[char]
+        return f"\\{style}{{{_symbol(plain)}}}"
+    if char in _ESCAPE:
+        return _ESCAPE[char]
+    command = _COMMANDS.get(char)
+    if command:
+        return command + " " if command[-1].isalpha() else command
+    return char
+
+
+class _Reader:
+    def __init__(self, budget: _Budget):
+        self.budget = budget
+        self.depth = 0
+
+    @staticmethod
+    def child(node, name: str):
+        for c in node:
+            if isinstance(c.tag, str) and _local(c.tag) == name:
                 return c
         return None
 
-    def text_of(tag: ET.Element) -> str:
-        parts: list[str] = []
-        for c in tag.iter():
-            if _local(c.tag) == "t" and c.text:
-                t = c.text
-                for a, b in OMML_OPERATOR_MAP.items():
-                    t = t.replace(a, f" {b} ")
-                parts.append(t)
-        return "".join(parts)
+    def prop(self, node, group: str, name: str) -> str | None:
+        """``m:val`` of ``group/name``; ``None`` when the element is absent."""
+        properties = self.child(node, group)
+        element = self.child(properties, name) if properties is not None else None
+        if element is None:
+            return None
+        return element.get(f"{_M_NS}val", element.get("val", ""))
 
-    name = _local(node.tag) if isinstance(node.tag, str) else ""
-    if name == "t":
-        t = node.text or ""
-        for a, b in OMML_OPERATOR_MAP.items():
-            t = t.replace(a, f" {b} ")
-        return t
-    if name in ("oMath", "oMathPara", "e", "r", "deg", "sup", "sub", "lim",
-                "f", "sSup", "sSub", "sSubSup", "sPre", "rad", "d", "m",
-                "nary", "limLow", "limUpp", "bar", "acc", "box", "borderBox",
-                "groupChr", "eqArr", "mr", "mc", "ctrlPr"):
-        pass  # handled below; unknown wrappers fall through to generic concat
-    else:
-        return "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                       for c in kids(node)) + (node.text or "")
+    def part(self, node, name: str) -> str:
+        found = self.child(node, name)
+        return self.children(found).strip() if found is not None else ""
 
-    if name == "f":
-        num = find_child(node, "num")
-        den = find_child(node, "den")
-        n = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                    for c in kids(num)) if num is not None else ""
-        d = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                    for c in kids(den)) if den is not None else ""
-        return f"\\frac{{{n.strip()}}}{{{d.strip()}}}"
-    if name in ("sSup", "sSub", "sSubSup", "sPre"):
-        e = find_child(node, "e")
-        base = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                       for c in kids(e)) if e is not None else ""
+    def children(self, node) -> str:
+        return _join(self.read(c) for c in node if isinstance(c.tag, str)).replace("\u200b", "")
+
+    def read(self, node) -> str:
+        self.depth += 1
+        if self.depth > L.MAX_XML_DEPTH:
+            raise AdapterError("TRACE_LIMIT: OMML nesting too deep", code="AC-ADP-223")
+        self.budget.tick()
+        name = _local(node.tag) if isinstance(node.tag, str) else ""
+        handler = getattr(self, "_" + name, None) if name.isalpha() else None
+        if handler is not None:
+            out = handler(node)
+        elif name.endswith("Pr"):
+            out = ""
+        else:
+            out = self.children(node) or (node.text or "" if name == "t" else "")
+        self.depth -= 1
+        return out
+
+    # -- runs -------------------------------------------------------------------
+    def _r(self, node) -> str:
+        text = "".join(c.text or "" for c in node if _local(c.tag) == "t").replace("\u200b", "")
+        if not text:
+            return ""
+        properties = self.child(node, "rPr")
+        if properties is not None and self.child(properties, "nor") is not None:
+            if text.strip() in ("|", "∣", "&"):
+                return text.strip()
+            if re.fullmatch(r"[\d.,]+", text):
+                return text.replace(",", "{,}")
+            return r"\text{" + "".join(_ESCAPE.get(c, c) if c in "%&#_$" else c for c in text) + "}"
+        if not text.strip():
+            return r"\quad " if "\u2003" in text else r"\, "
+        style = self.prop(node, "rPr", "sty")
+        script = self.prop(node, "rPr", "scr")
+        stripped = text.strip()
+        if script == "double-struck" or script == "script":
+            return ("\\mathbb" if script == "double-struck" else "\\mathcal") + "{" + stripped + "}"
+        if style == "b" and stripped.isalnum():
+            return "\\mathbf{" + stripped + "}"
+        if style == "p" and len(stripped) > 1 and stripped.isalpha() and stripped.isascii():
+            return "\\" + stripped + " " if stripped in _NAMED else "\\mathrm{" + stripped + "}"
+        return "".join(_symbol(c) if c != " " else " " for c in text)
+
+    def _t(self, node) -> str:
+        return "".join(_symbol(c) for c in node.text or "")
+
+    # -- constructs ---------------------------------------------------------------
+    def _f(self, node) -> str:
+        num, den = self.part(node, "num"), self.part(node, "den")
+        if self.prop(node, "fPr", "type") == "noBar":
+            return f"\\genfrac{{}}{{}}{{0pt}}{{}}{{{num}}}{{{den}}}"
+        return f"\\frac{{{num}}}{{{den}}}"
+
+    def _base(self, node) -> str:
+        base = self.part(node, "e")
+        # one atom can take a script as it is; anything longer needs braces
+        if re.fullmatch(r"\\[A-Za-z]+ ?|.|\\left.*\\right[^ ]*|\\math[a-z]+\{[^{}]*\}", base):
+            return base
+        return "{" + base + "}"
+
+    def _scripts(self, node, base: str) -> str:
         out = base.strip()
-        for role, wrap in (("sub", "_{%s}"), ("sup", "^{%s}")):
-            part = find_child(node, role)
-            if part is not None:
-                t = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                            for c in kids(part)).strip()
-                if t:
-                    out += wrap % t
+        for role, mark in (("sub", "_"), ("sup", "^")):
+            part = self.part(node, role)
+            if part and role == "sup" and set(part) == {"'"}:
+                out += part  # primes
+            elif part:
+                out += f"{mark}{{{part}}}"
         return out
-    if name == "rad":
-        deg = find_child(node, "deg")
-        e = find_child(node, "e")
-        body = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                       for c in kids(e)).strip() if e is not None else ""
-        idx = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                      for c in kids(deg)).strip() if deg is not None else ""
-        if idx:
-            return f"\\sqrt[{idx}]{{{body}}}"
-        return f"\\sqrt{{{body}}}"
-    if name == "d":
-        beg = end = ""
-        for c in kids(node):
-            if _local(c.tag) in ("dPr",):
-                for g in kids(c):
-                    if _local(g.tag) in ("begChr", "endChr"):
-                        val = g.get(f"{_M_NS}val", "") or g.get("val", "")
-                        if _local(g.tag) == "begChr":
-                            beg = val or "("
-                        else:
-                            end = val or ")"
-        e = find_child(node, "e")
-        inner = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                        for c in kids(e)).strip() if e is not None else ""
-        left = {"(": r"\left(", "[": r"\left[", "{": r"\left\{"}.get(beg, f"\\left{beg}" if beg else "")
-        right = {")": r"\right)", "]": r"\right]", "}": r"\right\}"}.get(end, f"\\right{end}" if end else "")
-        return f"{left} {inner} {right}".strip()
-    if name == "m":
-        rows = []
-        for r in kids(node):
-            if _local(r.tag) != "mr":
-                continue
-            cells = []
-            for c in kids(r):
-                if _local(c.tag) == "e":
-                    cells.append("".join(omml_to_latex(g, _depth=_depth + 1, _budget=budget)
-                                        for g in kids(c)).strip())
-            rows.append(" & ".join(cells))
-        return "\\begin{matrix} " + " \\\\ ".join(rows) + " \\end{matrix}"
-    if name == "nary":
-        op = r"\int"
-        for c in kids(node):
-            if _local(c.tag) in ("naryPr",):
-                for g in kids(c):
-                    if _local(g.tag) == "chr":
-                        op = OMML_OPERATOR_MAP.get(g.get(f"{_M_NS}val", "")
-                                                   or g.get("val", ""), op)
-        out = op
-        for role, wrap in (("sub", "_{%s}"), ("sup", "^{%s}")):
-            part = find_child(node, role)
-            if part is not None:
-                t = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                            for c in kids(part)).strip()
-                if t:
-                    out += wrap % t
-        e = find_child(node, "e")
-        if e is not None:
-            body = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                           for c in kids(e)).strip()
-            if body:
-                out += f" {body}"
-        return out
-    if name == "limLow":
-        e = find_child(node, "e")
-        lim = find_child(node, "lim")
-        body = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                       for c in kids(e)).strip() if e is not None else ""
-        under = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                        for c in kids(lim)).strip() if lim is not None else ""
-        if body.strip() in (r"\lim", "lim"):
-            return f"\\lim_{{{under}}}"
-        return f"\\underset{{{under}}}{{{body}}}"
-    if name == "limUpp":
-        e = find_child(node, "e")
-        lim = find_child(node, "lim")
-        body = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                       for c in kids(e)).strip() if e is not None else ""
-        over = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                       for c in kids(lim)).strip() if lim is not None else ""
-        return f"\\overset{{{over}}}{{{body}}}"
-    if name == "bar":
-        e = find_child(node, "e")
-        body = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                       for c in kids(e)).strip() if e is not None else ""
-        pos = ""
-        for c in kids(node):
-            if _local(c.tag) == "barPr":
-                for g in kids(c):
-                    if _local(g.tag) == "pos":
-                        pos = g.get(f"{_M_NS}val", "") or g.get("val", "")
-        return f"\\underline{{{body}}}" if pos == "bot" else f"\\overline{{{body}}}"
-    if name == "acc":
-        e = find_child(node, "e")
-        body = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                       for c in kids(e)).strip() if e is not None else ""
-        chr_v = ""
-        for c in kids(node):
-            if _local(c.tag) == "accPr":
-                for g in kids(c):
-                    if _local(g.tag) == "chr":
-                        chr_v = g.get(f"{_M_NS}val", "") or g.get("val", "")
-        return {"^": f"\\hat{{{body}}}", "→": f"\\vec{{{body}}}",
-                ".": f"\\dot{{{body}}}", "..": f"\\ddot{{{body}}}",
-                "~": f"\\tilde{{{body}}}", "¯": f"\\bar{{{body}}}"}.get(chr_v, f"\\hat{{{body}}}")
-    if name in ("box", "borderBox"):
-        inner = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                        for c in kids(node)).strip()
-        inner = re.sub(r"\\boxed\{(.*)\}", r"\1", inner)
+
+    def _sSup(self, node) -> str:
+        return self._scripts(node, self._base(node))
+
+    _sSub = _sSubSup = _sSup
+
+    def _sPre(self, node) -> str:
+        return self._scripts(node, "{}") + self.part(node, "e")
+
+    def _rad(self, node) -> str:
+        degree, body = self.part(node, "deg"), self.part(node, "e")
+        return f"\\sqrt[{degree}]{{{body}}}" if degree else f"\\sqrt{{{body}}}"
+
+    def _nary(self, node) -> str:
+        char = self.prop(node, "naryPr", "chr")
+        out = _symbol(char).strip() if char else r"\int"
+        for role, mark in (("sub", "_"), ("sup", "^")):
+            part = self.part(node, role)
+            if part and self.prop(node, "naryPr", role + "Hide") not in ("1", "on", "true"):
+                out += f"{mark}{{{part}}}"
+        body = self.part(node, "e")
+        return out + (" " + body if body else " ")
+
+    def _func(self, node) -> str:
+        name_node = self.child(node, "fName")
+        label = self.children(name_node).strip() if name_node is not None else ""
+        plain = re.sub(r"^\\mathrm\{([A-Za-z ]+)\}", r"\1", label)
+        head = re.match(r"[A-Za-z]+(?: (?:sup|inf|max|min))?", plain)
+        if head and not label.startswith(("\\underset", "\\overset")):
+            word, rest = head.group(0), plain[head.end():]
+            if word in _LIMITS:
+                label = "\\" + _LIMITS[word] + rest
+            elif word in _NAMED:
+                label = "\\" + word + rest
+            else:
+                label = "\\operatorname{" + word + "}" + rest
+        body = self.part(node, "e")
+        return label + " " + body if body else label + " "
+
+    def _limit(self, node, mark: str, command: str) -> str:
+        base, limit = self.part(node, "e"), self.part(node, "lim")
+        word = re.sub(r"^\\(?:mathrm\{)?|\}$", "", base).strip()
+        if word in _LIMITS or word in T.LIMIT_FUNCTIONS:
+            return f"\\{_LIMITS.get(word, word)}{mark}{{{limit}}}"
+        if base.startswith((r"\underbrace", r"\overbrace")):
+            return f"{base}{mark}{{{limit}}}"
+        return f"\\{command}{{{limit}}}{{{base}}}"
+
+    def _limLow(self, node) -> str:
+        return self._limit(node, "_", "underset")
+
+    def _limUpp(self, node) -> str:
+        return self._limit(node, "^", "overset")
+
+    def _d(self, node) -> str:
+        begin, end = self.prop(node, "dPr", "begChr"), self.prop(node, "dPr", "endChr")
+        begin = "(" if begin is None else begin  # absent means parentheses; empty means none
+        end = ")" if end is None else end
+        parts = [c for c in node if _local(c.tag) == "e"]
+        if len(parts) == 1:
+            inside = [c for c in parts[0] if not _local(c.tag).endswith("Pr")]
+            only = _local(inside[0].tag) if len(inside) == 1 else ""
+            if only == "m" and (begin, end) in _MATRICES:
+                return self._matrix(inside[0], _MATRICES[(begin, end)])
+            if only in ("m", "eqArr") and begin == "{" and not end:
+                return self._matrix(inside[0], "cases")
+            if only == "f" and (begin, end) == ("(", ")") and self.prop(inside[0], "fPr", "type") == "noBar":
+                return f"\\binom{{{self.part(inside[0], 'num')}}}{{{self.part(inside[0], 'den')}}}"
+        separator = self.prop(node, "dPr", "sepChr") or "|"
+        inner = f" {_symbol(separator).strip()} ".join(self.children(c).strip() for c in parts)
+        left = _DELIMITERS.get(begin, ".") if begin else "."
+        right = _DELIMITERS.get(end, ".") if end else "."
+        return f"\\left{left} {inner} \\right{right}"
+
+    def _rows(self, node) -> list[str]:
+        if _local(node.tag) == "eqArr":
+            return [self.children(e).strip() for e in node if _local(e.tag) == "e"]
+        return [" & ".join(self.children(e).strip() for e in row if _local(e.tag) == "e")
+                for row in node if _local(row.tag) == "mr"]
+
+    def _matrix(self, node, environment: str) -> str:
+        rows = " \\\\ ".join(self._rows(node))
+        return f"\\begin{{{environment}}} {rows} \\end{{{environment}}}"
+
+    def _m(self, node) -> str:
+        justify = [self.prop(mc, "mcPr", "mcJc") for mc in node.iter() if _local(mc.tag) == "mc"]
+        if len(justify) > 1 and justify == ["right", "left"] * (len(justify) // 2):
+            return self._matrix(node, "aligned")
+        return self._matrix(node, "matrix")
+
+    def _eqArr(self, node) -> str:
+        return self._matrix(node, "aligned")
+
+    def _bar(self, node) -> str:
+        command = "underline" if self.prop(node, "barPr", "pos") == "bot" else "overline"
+        return f"\\{command}{{{self.part(node, 'e')}}}"
+
+    def _acc(self, node) -> str:
+        char = self.prop(node, "accPr", "chr")
+        command = _ACCENTS.get(char if char else "\u0302", "hat")
+        return f"\\{command}{{{self.part(node, 'e')}}}"
+
+    def _box(self, node) -> str:
+        inner = re.sub(r"^\\boxed\{(.*)\}$", r"\1", self.part(node, "e") or self.children(node))
         return f"\\boxed{{{inner}}}"
-    if name == "groupChr":
-        e = find_child(node, "e")
-        body = "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                       for c in kids(e)).strip() if e is not None else ""
-        pos = ""
-        for c in kids(node):
-            if _local(c.tag) == "groupChrPr":
-                for g in kids(c):
-                    if _local(g.tag) == "pos":
-                        pos = g.get(f"{_M_NS}val", "") or g.get("val", "")
-        return f"\\underbrace{{{body}}}" if pos == "bot" else f"\\overbrace{{{body}}}"
-    if name == "eqArr":
-        rows = []
-        for c in kids(node):
-            if _local(c.tag) == "e":
-                rows.append("".join(omml_to_latex(g, _depth=_depth + 1, _budget=budget)
-                                    for g in kids(c)).strip())
-        return "\\begin{aligned} " + " \\\\ ".join(rows) + " \\end{aligned}"
-    # generic container (oMath, e, r, mr, mc, ctrlPr...)
-    return "".join(omml_to_latex(c, _depth=_depth + 1, _budget=budget)
-                   for c in kids(node)) + (text_of(node) if not kids(node) else "")
+
+    _borderBox = _box
+
+    def _groupChr(self, node) -> str:
+        position = self.prop(node, "groupChrPr", "pos")
+        char = self.prop(node, "groupChrPr", "chr")
+        above = position == "top" or char == "⏞"
+        if char in ("→", "←"):
+            return f"\\{'overrightarrow' if char == '→' else 'overleftarrow'}{{{self.part(node, 'e')}}}"
+        return f"\\{'overbrace' if above else 'underbrace'}{{{self.part(node, 'e')}}}"
+
+
+def omml_to_latex(node: ET.Element | None, *, _budget: _Budget | None = None) -> str:
+    """OMML element → LaTeX (pure, deterministic)."""
+    if node is None:
+        return ""
+    return _Reader(_budget or _Budget()).read(node).strip()

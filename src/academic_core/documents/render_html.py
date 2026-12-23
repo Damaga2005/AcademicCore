@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from html import escape
 
+from academic_core.documents.math_mathml import to_mathml
+from academic_core.documents.math_tex import MathError
 from academic_core.documents.security import (
     is_javascript_scheme as _is_javascript_scheme,
 )
@@ -41,9 +43,20 @@ def _inline(n) -> str:
         ref = escape(a.get("blob_ref") or a.get("title") or "")
         return f'<img src="{ref}" alt="{escape(a.get("alt", ""))}"/>'
     if k == "equation":
-        cls = "math-display" if a.get("display") else "math-inline"
-        return f'<span class="{cls}">{escape(a["source"])}</span>'
+        return _equation(a)
     return "".join(_inline(c) for c in n.children)
+
+
+def _equation(a) -> str:
+    display = bool(a.get("display"))
+    cls = "math-display" if display else "math-inline"
+    if a.get("format", "latex") == "latex":
+        try:
+            return f'<span class="{cls}">{to_mathml(a["source"], display)}</span>'
+        except MathError:
+            pass
+    # not understood: the source as written, never a guessed formula
+    return f'<span class="{cls} math-source"><code>{escape(a["source"])}</code></span>'
 
 
 def _block(n) -> str:
