@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: interrupciones (UI-11), en la rama `ui/qml-base`
+
+- «Estados» tiene «Interrupciones»: quién tiene el procesador en cada momento, qué corta a qué, cuánto espera cada una y qué peticiones se pierden.
+- Con anidamiento o sin él, máscara, lo que cuesta guardar y recuperar el estado, y prioridades según el plazo.
+- El peor caso de cada una, con la cuenta paso a paso, contra su plazo.
+- Cuatro tipos de ejercicio.
+- Corregido en el motor: `simular_interrupciones` atendía por orden de llegada aunque esperase otra más prioritaria.
+- Pruebas: `tests/test_logic_interrupts.py` y `tests/test_qml_logic_interrupts.py`; un caso más en `tests/test_dl21_arquitectura.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: segmentación (UI-11), en la rama `ui/qml-base`
 
 - «Estados» tiene «Segmentación»: el programa (sintaxis MIPS) se ejecuta y se ve cada instrucción en sus cinco etapas, cuánto espera, a quién, y qué dato se adelanta.

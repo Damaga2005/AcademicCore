@@ -2272,6 +2272,13 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Interrupciones**, dentro de «Estados» (`application/logic_interrupts.py`, `logic_interrupts_drill.py`; `ui/qml_logic_interrupts.py`, `LogicInterrupts.qml`). No está en la maqueta:
+
+- El reparto de la CPU, contrastado con una máquina tic a tic y, sin anidar, con el motor. El peor caso se alcanza en la simulación en todos los casos probados en que ninguna pierde peticiones.
+- Sin anidar se miran también las peticiones siguientes, porque la primera no es siempre la peor.
+
+Límites: 8 interrupciones y 300 llegadas; guardar y recuperar el estado se puede cortar como el resto de la rutina; sin ratos con todas prohibidas dentro del programa; el peor caso pide periodos, prioridades distintas y plazos que no pasen del periodo. No se enlaza con el programa de «Procesador».
+
 Hecho — **Segmentación**, dentro de «Estados» (`application/logic_pipeline.py`, `logic_pipeline_drill.py`; `ui/qml_logic_pipeline.py`, `LogicPipeline.qml`). No está en la maqueta:
 
 - El programa se ejecuta de verdad y cada instrucción se coloca en su ciclo. El motor (`analizar_pipeline`) solo reparte retardos entre etapas y no miraba dependencias.

@@ -160,3 +160,23 @@ Prueba: `tests/test_logic_pipeline.py`, por `application.logic_pipeline`. Compar
 | NKU 4 y 5, coma flotante | diagramas | no soportado |
 
 En alcance, 14: 6 coinciden, 5 parciales, 3 sin soporte, 0 fallan. KFUPM usa 100 vueltas y la prueba 3: se compara el coste de cada una.
+
+## Interrupciones: ejemplos publicados (2026-12-23)
+
+Son problemas de tareas periódicas con prioridad fija, que es la misma cuenta. No se ha encontrado uno de interrupciones con solución
+oficial. Prueba: `tests/test_logic_interrupts.py`, por `application.logic_interrupts`. Comparación exacta (la ocupación de A, a dos decimales).
+
+- Linköping: TDDD07, *Example Exam, Jan 2019*, solución, <https://www.ida.liu.se/~TDDD07/lectures/TDDD07-Solution-ExamJan19.pdf>
+  (SHA-256 `da9688473d3e7a887d5c0d6519e652ed74c72ecb284978fb1898efe7d44d1114`).
+- Padua: T. Vardanega, *Real-time systems* 2010/11, lección 4, <https://www.math.unipd.it/~tullio/RTS/2011/L04.pdf>
+  (`1e4b5d3e6578593415b45c813385e24b19f96b3896462b24476e50bb8ac6c614`).
+
+| Caso | Oficial | Resultado |
+|---|---|---|
+| Linköping, apartado 3 | respuestas 13, 19,5, 45,5 y 39 ms; ocupación 0,79625 | coincide |
+| Padua, conjunto D | 3, 6 y 20; vueltas 5, 11, 14, 17, 20, 20 | coincide |
+| Padua, conjunto C | 80, 15 y 5; ocupación 1 | coincide |
+| Padua, conjunto A | ocupación 0,82 | coincide |
+| Linköping, apartado 4 | tiempos con recursos compartidos | no soportado |
+
+En alcance, 5: 4 coinciden, 1 sin soporte, 0 fallan.
