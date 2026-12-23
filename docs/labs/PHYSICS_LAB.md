@@ -4553,3 +4553,36 @@ Banco de respuestas: ninguna respuesta correcta de `physics_corrector_banco.py` 
 **Paso a paso** (`correccion_guiada.py`, botón «Paso a paso» del corrector). Lista los pasos del motor con su estado (bien, mal, arrastre, pendiente) y da una pista del siguiente en tres niveles: qué calcular, con qué fórmula y cuánto da. El orden de los pasos es el del motor; un desarrollo correcto por otro camino deja esos pasos como pendientes.
 
 **Puerta.** `physics_cert_gate.py` exige además que cada segundo camino coincida en su ejemplo y detecte cada magnitud alterada un 7 %, y que ningún ejemplo quede «solo numérico» sin estar en una lista declarada. Sigue sin ser una certificación externa.
+
+### 9.439 Endurecimiento de las 332 operaciones y segundos caminos (2026-12-23)
+
+**Datos hostiles.** `test_fisica_endurecimiento.py` recorre las 332 operaciones (un caso por operación) cambiando cada dato de su ejemplo por valores hostiles. Se rechazan los infinitos y NaN donde no tienen sentido físico, se han puesto topes a pasos y estados que colgaban el cálculo y los fallos salen como errores del laboratorio. No cubre combinaciones arbitrarias de datos ni los modos que no tienen ejemplo.
+
+**Segundos caminos.** Hay 327 registrados. En los ejemplos quedan 328 «verificado» y 4 «solo numérico» (antes 311 y 21). Sin segundo camino quedan cinco:
+
+- `propiedades_sobrecalentado_agua` (consulta de tabla; su sello viene del motor);
+- `reconstruccio_ona_restriccions_geometriches`, `actividad_optica`, `calculadora_fisica_nuclear_i_particules` y `secciones_eficaces_235u_evaluadas`, que quedan «solo numérico».
+
+Límites, además de los de §9.438:
+
+- los escribió quien escribió el motor; no son un oráculo externo;
+- algunos (Dunham, secciones, Seidel) son la misma fórmula con otra implementación, que detecta errores de programación pero no de modelo;
+- varios no se aplican fuera de las condiciones en que su ruta es válida (guiado débil, datos coherentes, un modo concreto); entonces el sello no cambia;
+- la prueba de «sin falsas alarmas» usa seis variaciones aleatorias por operación, no todo el dominio.
+
+**Errores de cálculo encontrados y corregidos:**
+
+- `seidel_stop_desde_posicion`: con el stop entre superficies sumaba un espesor de más, y con el stop delante de la primera (índice 0) lo ponía detrás de ella. En el ejemplo, ε pasa de −0,496875 a −0,498986. El sello anterior no lo veía porque su comprobación compartía el error.
+- `equilibrio_general_3d`: no normalizaba las direcciones, y la magnitud en newtons salía dividida por la longitud del vector dado (la versión 2D sí normalizaba).
+
+**Convenciones que conviene revisar (no se han cambiado):**
+
+- `niveles_moleculares_orden_superior` a `..._sexto_orden` usan E = … − H_e[J(J+1)]³ − L_e[J(J+1)]⁴…, como dice su documentación. Creo que la convención espectroscópica habitual es +H_e (sin verificar; contrastar con Huber–Herzberg). `..._dunham_completo` usa los Y con su signo;
+- `fibra_dispersion_modal` usa la aproximación de guiado débil τ = L(n₁ − n₂)/c;
+- `calculadora_medis_amb_perdues_general` mezcla c = 3·10⁸ con ε₀ de CODATA en la conductividad;
+- varias operaciones de ondas planas toman η₀ = 120π aunque se dé c = 299 792 458 m/s;
+- `triangulacio_radar_directe_i_reflexio_terra`: los datos del enunciado sobredeterminan la figura (en el ejemplo, unos 0,02 m en 108 m).
+
+**Pruebas.** El recorrido del panel se reparte en ocho partes. Con `pytest-xdist` (ya en las dependencias de desarrollo), `tools/physics_tests.py` tarda unos 100–115 s en una máquina de 4 núcleos, frente a unos 240 s en serie: una medida de cada, sin repetir.
+
+**Comprobado en local (2026-12-23):** 5.288 pruebas pasan, 1 omitida y 2 `xfail`; `physics_cert_gate.py` pasa; 280 de 280 magnitudes de la validación externa coinciden; 224 operaciones siguen sin caso oficial. No se ha ejecutado la CI ni se ha probado en Windows.

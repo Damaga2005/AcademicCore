@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 — PhysicsLab: endurecimiento, segundos caminos y dos errores de cálculo
+
+- Corregidos `seidel_stop_desde_posicion` (posición del stop entre superficies) y `equilibrio_general_3d` (direcciones sin normalizar).
+- Endurecimiento frente a datos hostiles, con una prueba por operación sobre su ejemplo.
+- 327 segundos caminos; en los ejemplos, 328 «verificado» y 4 «solo numérico». Límites y convenciones por revisar en `PHYSICS_LAB.md` §9.439.
+- Pruebas de Física repartidas en paralelo.
+
 ## 2026-12-22 — PhysicsLab: segundos caminos, casos nuevos y paso a paso
 
 - 116 operaciones con un segundo cálculo independiente: en los ejemplos, 311 «verificado» y 21 «solo numérico» (antes 195 y 137).

@@ -25,13 +25,8 @@ _PISTAS = ("isclose", "abs(", "verif", "residu", "disc", "camino", "check", "err
 #: ejemplos que hoy quedan en «solo numérico». La lista solo puede encoger: una operación nueva
 #: necesita un segundo camino o figurar aquí a la vista.
 SOLO_NUMERICO_DECLARADAS = frozenset("""
-aberraciones_seidel_aplicacion actividad_optica balance_volumen_control calculadora_fisica_nuclear_i_particules
-calculadora_polaritzacio_i_cascada_retardadors campo_cercano_lejano_dipolo contacto_metal_semiconductor
-heterounion_bandas litografia_resolucion_dosis niveles_moleculares_dunham_completo numeros_adimensionales
-niveles_moleculares_cuarto_orden niveles_moleculares_quinto_orden niveles_moleculares_sexto_orden
-ona_plana_1d_harmonico_medi ona_plana_condicions_contorn_fase_i_polaritzacio ona_plana_direccio_arbitraria_i_retards
-ona_plana_medi_permetivitat_i_potencia_ajustada radar_pulsat_abast_atenuacio_i_ambiguitat
-reconstruccio_ona_restriccions_geometriches secciones_eficaces_235u_evaluadas
+actividad_optica calculadora_fisica_nuclear_i_particules reconstruccio_ona_restriccions_geometriches
+secciones_eficaces_235u_evaluadas
 """.split())
 
 
