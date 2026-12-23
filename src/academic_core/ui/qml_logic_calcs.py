@@ -23,10 +23,13 @@ _KEY = "digital/place"
 _LOOK = {"main": ("series0", "continua"), "ref": ("series1", "discontinua")}
 
 
+_SHORT = {"table": "Tabla", "photo": "Foto"}                # con poco ancho
+
+
 class LogicPlaceBridge(QObject):
     changed = Signal()
 
-    PLACES = (("table", "Tabla de verdad → circuito"), ("draw", "Logigrama"), ("waves", "Cronogramas"), ("cmos", "Transistores"), ("photo", "Desde una foto"), ("calcs", "Calculadoras"))
+    PLACES = (("table", "Tabla de verdad → circuito"), ("draw", "Logigrama"), ("waves", "Cronogramas"), ("states", "Estados"), ("cmos", "Transistores"), ("photo", "Desde una foto"), ("calcs", "Calculadoras"))
 
     def __init__(self, nav, parent=None) -> None:
         super().__init__(parent)
@@ -43,7 +46,7 @@ class LogicPlaceBridge(QObject):
 
     @Property("QVariant", constant=True)
     def places(self) -> list[dict]:
-        return [{"id": i, "text": t} for i, t in self.PLACES]
+        return [{"id": i, "text": t, "short": _SHORT.get(i, t)} for i, t in self.PLACES]
 
     @Property(str, notify=changed)
     def place(self) -> str:

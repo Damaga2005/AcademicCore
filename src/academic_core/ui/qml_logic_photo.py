@@ -30,9 +30,9 @@ class LogicPhotoBridge(Bridge):
     changed = Signal()
     advanced = Signal()
 
-    def __init__(self, nav, place, table, draw, waves, parent=None) -> None:
+    def __init__(self, nav, place, table, draw, waves, states, parent=None) -> None:
         super().__init__(parent)
-        self.nav, self.place, self.table, self.draw, self.waves = nav, place, table, draw, waves
+        self.nav, self.place, self.table, self.draw, self.waves, self.states = nav, place, table, draw, waves, states
         self._kind = P.KINDS[0][0]
         self._image: QImage | None = None
         self._data, self._raw = b"", b""                    # lo que se lee y el fichero tal como se abrió
@@ -315,6 +315,17 @@ class LogicPhotoBridge(Bridge):
         if self._means is not None and self._means.waves:
             self.waves.take(self._means.waves, "Leído de una foto")
             self.place.go("waves")
+
+    @Slot()
+    def toStates(self) -> None:  # noqa: N802
+        if self._kind == "diagrama_estados" and self._means is not None:
+            try:
+                self.states.take(self._text)
+            except (ValidationError, ValueError) as exc:
+                self._wrong = P.failure(exc)
+                self.changed.emit()
+                return
+            self.place.go("states")
 
     @Slot()
     def trace(self) -> None:

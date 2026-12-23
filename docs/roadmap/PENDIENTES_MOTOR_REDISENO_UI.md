@@ -1445,7 +1445,7 @@ Pantallas del rediseño:
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
 | DG-1 | Fallo del motor | explain_transition explica otra transición | pendiente |
-| DG-2 | Falta | Lógica secuencial | pendiente |
+| DG-2 | Falta | Lógica secuencial | en parte (UI-11, «Estados») |
 | DG-3 | Falta | Minimización | pendiente |
 | DG-4 | Falta | Bases, Ca2, BCD/Gray y aritmética | pendiente |
 | DG-5 | Existe · falta conectarlo | Calculadoras en vivo | pendiente |
@@ -1468,7 +1468,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Retardos o modelo con reloj, lazos que se estabilizan (hoy INVALID_CYCLE), biestables D/JK/T/SR, contadores y máquinas de estados.
-- **Estado:** pendiente
+- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Falta llevar a la pantalla nueva la temporización (periodo mínimo, setup y hold), la metaestabilidad y los circuitos asíncronos, que el motor ya calcula
 
 #### DG-3 · Minimización
 
@@ -2226,6 +2226,18 @@ Hecho — **Logigrama** (`application/logic_drawing.py`, `logic_parts.py`; `ui/q
 - Va a la tabla y al cronograma y viene de ellos. JSON, SVG, PNG y BLIF.
 
 Límites: en «Cómo llega el cambio» todas las puertas tardan 1; con tres estados no hay pasos ni texto; el parpadeo se estudia al cambiar una sola entrada; los transistores son los de puertas CMOS estáticas y no cuentan los biestables ni los bloques; la tabla de estados pide biestables con el mismo reloj, sin borrado asíncrono, y un inicio definido. «Usar como estímulos» (las ondas de un cronograma sobre el dibujo) no está. No se han pasado logigramas de examen con solución oficial por esta pantalla (regla 11).
+
+Hecho — **Estados** (`application/logic_states.py`; `ui/qml_logic_states.py`, `ui/qml_state_item.py`; `LogicStates.qml`). No está en la maqueta:
+
+- Se parte de una tabla de estados (en casillas o como texto), de una secuencia que detectar, de los valores de un contador, de las ecuaciones de un circuito o de lo que hay en el logigrama.
+- Diagrama de Moore o Mealy, con los estados que se pueden mover. Al simular se ve por dónde va.
+- Quitar estados: cada vuelta de la partición y por qué se separa cada uno.
+- Circuito con biestables D, T, JK o SR y código binario, Gray o uno por estado: qué necesita cada biestable y por qué, ecuaciones mínimas, qué combinación sale más corta y qué pasa si arranca en un código sin estado. Cada ecuación se abre en su mapa de Karnaugh y el circuito, en el logigrama.
+- Simular: una secuencia escrita o una que pasa por todas las flechas, con su cronograma.
+- Practicar: detectores, contadores, quitar estados y analizar un circuito. Vale cualquier respuesta que haga lo mismo; si no, se ve la secuencia más corta en que falla.
+- Ejercicios con solución publicada por esta entrada: 8 (4 de ecuaciones, 3 de reducción y 1 de análisis; MIT 6.004 y Harris & Harris). Coinciden los 8. Ya estaban en `DIGITAL_VALIDACION_OFICIAL.md`: no son casos nuevos.
+
+Límites: hasta 4 entradas, 32 estados y 64 ciclos; un solo reloj y sin borrado asíncrono; sin retardos. «Qué sale más corto» suma las letras de cada ecuación y solo prueba esos códigos, no todos los repartos posibles.
 
 Hecho — **Desde una foto** (`application/logic_photo.py`, `ui/qml_logic_photo.py`, `LogicPhoto.qml`; la lectura es la de DL-11):
 

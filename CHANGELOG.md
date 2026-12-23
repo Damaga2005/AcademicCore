@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: máquinas de estados (UI-11), en la rama `ui/qml-base`
+
+- Pantalla nueva, «Estados»: de una tabla, una secuencia que detectar, un contador, unas ecuaciones o el logigrama salen el diagrama, los estados que sobran y el circuito con biestables D, T, JK o SR.
+- Explica por qué se separa cada estado y qué necesita cada biestable. Compara códigos y biestables para ver qué sale más corto.
+- Simulación ciclo a ciclo sobre el diagrama y con cronograma.
+- Ejercicios que se corrigen por lo que hacen; si no coinciden, se ve la secuencia más corta en que fallan.
+- Un diagrama de estados leído de una foto se abre aquí, y el logigrama también.
+- Pruebas: `tests/test_logic_states.py` (contra búsquedas, listas y tablas escritas en la prueba, y 8 ejercicios con solución publicada: coinciden los 8) y `tests/test_qml_logic_states.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: desde una foto (UI-11), en la rama `ui/qml-base`
 
 - Se abre, pega o arrastra la foto de un enunciado y se lee en este equipo: circuitos, expresiones, tablas, mapas de Karnaugh, cronogramas y diagramas de estados. Es para dibujos impresos; a mano alzada falla a menudo.
