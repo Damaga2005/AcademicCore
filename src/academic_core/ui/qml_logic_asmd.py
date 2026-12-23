@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, Property, Signal, Slot
 from academic_core.application import logic_asm as ASM
 from academic_core.application import logic_asmd as L
 from academic_core.application import logic_asmd_drill as P
+from academic_core.application import logic_micro as M
 from academic_core.application.logic_states import failure
 from academic_core.errors import AcademicCoreError
 
@@ -19,7 +20,7 @@ from . import state_store
 
 KEY = "digital/asmd"
 BASES = (("dec", "Decimal"), ("bin", "Binario"), ("hex", "Hexadecimal"))
-SECTIONS = (("waves", "Cronograma"), ("parts", "Circuito"), ("control", "Control"))
+SECTIONS = (("waves", "Cronograma"), ("parts", "Circuito"), ("control", "Control"), ("micro", "Microprograma"))
 
 
 class LogicAsmdBridge(QObject):
@@ -45,8 +46,8 @@ class LogicAsmdBridge(QObject):
         self._work()
 
     def _work(self) -> None:
-        self._plan = self._run = self._machine = None
-        self._wrong = self._apart = ""
+        self._plan = self._run = self._machine = self._micro = self._match = None
+        self._wrong = self._apart = self._unwritten = ""
         self._legend: list[tuple[str, str]] = []
         try:
             self._plan = L.read(self._text)
@@ -59,6 +60,12 @@ class LogicAsmdBridge(QObject):
                 self._machine, self._legend = L.control(self._plan)
             except (AcademicCoreError, ValueError) as exc:
                 self._apart = failure(exc)
+            try:
+                self._micro = M.build(self._plan)
+                if self._run is not None:
+                    self._match = M.compare(self._plan, self._micro, self._over)
+            except (AcademicCoreError, ValueError) as exc:
+                self._unwritten = failure(exc)
         self._row = max(0, min(self._row, len(self._run.cycles) - 1)) if self._run else 0
 
     def _tell(self) -> None:
@@ -116,6 +123,15 @@ class LogicAsmdBridge(QObject):
             self.states.chart(ASM.written(self._machine))
             self.registers.show("states")
 
+    @Slot()
+    def toMicro(self) -> None:  # noqa: N802
+        """El microprograma, en el editor, con los mismos valores."""
+        if self._micro is not None:
+            over = dict(self._over)
+            self._put(self._micro.text)
+            for k, v in over.items():
+                self.feed(k, v)
+
     # -- practicar
     @Slot(str)
     def practise(self, kind: str) -> None:
@@ -150,7 +166,7 @@ class LogicAsmdBridge(QObject):
 
     @Slot()
     def study(self) -> None:
-        if self._task is not None:
+        if self._task is not None and self._task.chart:
             self._put(self._task.chart)
 
     # -- lo que se ve
@@ -183,6 +199,17 @@ class LogicAsmdBridge(QObject):
                 "status": hw.status and "El control mira: " + ", ".join(hw.status) + "." or "El control no mira nada.",
                 "apart": self._apart, "legend": [f"{n}: {t}" for n, t in self._legend], "opens": self._machine is not None}
 
+    @Property("QVariant", notify=changed)
+    def micro(self) -> dict:
+        m = self._micro
+        if m is None:
+            return {"ready": False, "wrong": self._unwritten}
+        heads, rows, legend = M.table(m)
+        n = len(m.words)
+        size = f"{n} {'palabra' if n == 1 else 'palabras'} de {m.width()} bits: {len(m.orders)} de órdenes, {m.select} para elegir qué se mira y {2 * m.address} de las dos direcciones. En una memoria de 2^{m.address} direcciones son {m.width() << m.address} bits."
+        less = f"Numerando las combinaciones de órdenes que salen bastan {m.packed} bits en vez de {len(m.orders)}, pero hace falta un decodificador detrás." if m.packed < len(m.orders) else ""
+        return {"ready": True, "wrong": "", "heads": heads, "rows": rows, "legend": legend, "size": size, "less": less, "said": self._match.said if self._match else "", "same": bool(self._match and self._match.same)}
+
     @Property("QVariant", notify=figured)
     def waves(self) -> dict:
         if self._run is None or not self._run.cycles or self._section != "waves":
@@ -198,7 +225,7 @@ class LogicAsmdBridge(QObject):
     @Property("QVariant", notify=changed)
     def hand(self) -> dict:
         t, v = self._task, self._verdict
-        return {"kinds": [{"id": i, "text": n} for i, n in P.TASKS], "kind": self._kind if t else "", "text": t.text if t else "", "given": list(t.given) if t else [], "mine": self._mine, "said": v[1] if v else "", "good": bool(v and v[0]), "steps": list(t.steps) if t and self._shown else [], "shown": self._shown}
+        return {"kinds": [{"id": i, "text": n} for i, n in P.TASKS], "kind": self._kind if t else "", "text": t.text if t else "", "given": list(t.given) if t else [], "mine": self._mine, "said": v[1] if v else "", "good": bool(v and v[0]), "steps": list(t.steps) if t and self._shown else [], "shown": self._shown, "opens": bool(t and t.chart)}
 
 
 __all__ = ["LogicAsmdBridge"]

@@ -62,7 +62,20 @@ def test_parts_and_control(screen):  # noqa: F811
     assert _all(widget, "logicStates") and states.ask["states"] == ["Reposo", "Suma", "Mueve"] and states.ask["way"] == "asm"
 
 
-@pytest.mark.parametrize("kind", ["edge", "trace", "cycles"])
+def test_microprogram(screen):  # noqa: F811
+    widget, b = _open(screen)
+    b.feed("b", "2")
+    b.section("micro")
+    QTest.qWait(80)
+    assert b.micro["same"] and len(b.micro["rows"]) == 5 and b.micro["size"].startswith("5 palabras de 12 bits")
+    end = b.view["end"].split(":")[1]
+    _press(widget, "asmdToMicro")
+    assert b.view["end"].split(":")[1] == end and b.view["rows"][0][1] == "d0"
+    b.write("registros: A 32\nX\n A = 5 → X\n A ≠ 5 → X")
+    assert "No se ha podido comprobar" in b.micro["wrong"] and not b.micro["ready"]
+
+
+@pytest.mark.parametrize("kind", ["edge", "trace", "cycles", "rom"])
 def test_practising(screen, kind):  # noqa: F811
     widget, b = _open(screen)
     _press(widget, f"asmdTask:{kind}")
@@ -72,6 +85,9 @@ def test_practising(screen, kind):  # noqa: F811
     assert b.hand["good"]
     _press(widget, "asmdReveal")
     assert b.hand["steps"]
+    if kind == "rom":
+        assert not b.hand["opens"]
+        return
     _press(widget, "asmdStudy")
     assert b.view["ready"] and b.ask["example"] == -1
 
@@ -88,7 +104,7 @@ def test_it_is_kept(screen):  # noqa: F811
 @pytest.mark.parametrize("w, mode", [(390, "light"), (800, "dark"), (1440, "light")])
 def test_fits(screen, w, mode):  # noqa: F811
     widget, b = _open(screen, w, 3400, mode=mode)
-    for i, section in ((0, "waves"), (1, "parts"), (5, "control")):
+    for i, section in ((0, "waves"), (1, "parts"), (5, "control"), (0, "micro")):
         b.example(i)
         b.section(section)
         b.practise("trace")

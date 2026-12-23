@@ -5,8 +5,9 @@
 - «Estados» tiene una cuarta parte, «Control y datos»: se escribe un algoritmo con registros y se sigue ciclo a ciclo, con su cronograma.
 - Dice qué circuito pide (de dónde carga cada registro y cuántas operaciones coinciden) y separa el control, que se puede abrir en «Máquinas de estados».
 - Seis ejemplos: multiplicar, dividir, máximo común divisor, contar unos, intercambiar, y el control separado de su circuito.
-- Tres tipos de ejercicio que explican el error cuando es uno habitual.
-- Pruebas: `tests/test_logic_asmd.py` (los algoritmos contra la aritmética de Python, 500 expresiones al azar y un ejercicio publicado de 16 ciclos que coincide) y `tests/test_qml_logic_asmd.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+- El control se da también como microprograma: el contenido de su memoria, bit a bit, lo que ocupa y cuántos ciclos más tarda.
+- Cuatro tipos de ejercicio que explican el error cuando es uno habitual.
+- Pruebas: `tests/test_logic_micro.py` (el mismo resultado que la carta, también en cartas al azar, y la memoria leída bit a bit), `tests/test_logic_asmd.py` (los algoritmos contra la aritmética de Python, 500 expresiones al azar y un ejercicio publicado de 16 ciclos que coincide) y `tests/test_qml_logic_asmd.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
 
 ## 2026-12-23 — Lógica digital: cartas ASM (UI-11), en la rama `ui/qml-base`
 

@@ -10,6 +10,7 @@ Column {
     readonly property var a: logicasmd.ask
     readonly property var v: logicasmd.view
     readonly property var h: logicasmd.hand
+    readonly property var m: logicasmd.micro
     readonly property bool wide: width >= 940
     spacing: 18
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
@@ -102,8 +103,8 @@ Column {
         visible: root.v.ready
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
-        AcSegmented { objectName: "asmdSection"; visible: root.width >= 440; small: true; controlled: true; model: root.a.sections.map(s => s.text); currentIndex: root.a.sections.findIndex(s => s.id === root.a.section); onPicked: i => logicasmd.section(root.a.sections[i].id) }
-        SimPick { visible: root.width < 440; key: "asmdSection"; label: "Ver"; field: 160; rows: root.a.sections; current: root.a.section; onPicked: id => logicasmd.section(id) }
+        AcSegmented { objectName: "asmdSection"; visible: root.width >= 560; small: true; controlled: true; model: root.a.sections.map(s => s.text); currentIndex: root.a.sections.findIndex(s => s.id === root.a.section); onPicked: i => logicasmd.section(root.a.sections[i].id) }
+        SimPick { visible: root.width < 560; key: "asmdSection"; label: "Ver"; field: 160; rows: root.a.sections; current: root.a.section; onPicked: id => logicasmd.section(id) }
         WaveItem {
             id: wave
             objectName: "asmdWaves"
@@ -140,6 +141,20 @@ Column {
             AcButton { objectName: "asmdToStates"; visible: root.v.opens ?? false; kind: "primary"; text: "Abrir en «Máquinas de estados»"; onClicked: logicasmd.toStates() }
             Small { visible: root.v.opens ?? false; text: "Allí salen sus ecuaciones y su circuito con biestables. Con valores que no pueden darse a la vez, se toma el primer camino." }
         }
+        Column {
+            visible: root.a.section === "micro"
+            width: board.inside
+            spacing: 10
+            Words { text: "El mismo control guardado en una memoria: una palabra por ciclo. Cada una da sus órdenes, mira una condición y dice a qué dirección se va si se cumple y si no." }
+            WarnNote { visible: root.m.wrong !== ""; width: parent.width; text: root.m.wrong }
+            Repeater { model: root.m.legend ?? []; Line { required property string modelData; width: board.inside; text: modelData } }
+            PickTable { objectName: "asmdMicro"; visible: root.m.ready; width: parent.width; heads: root.m.heads ?? []; shares: [8, 10, 14, 10, 6, 6, 20]; least: 62; rows: root.m.rows ?? []; now: -1 }
+            Words { objectName: "asmdSize"; visible: root.m.ready; color: Theme.ink; text: root.m.size ?? "" }
+            Words { visible: text !== ""; text: root.m.less ?? "" }
+            Words { objectName: "asmdSame"; visible: text !== ""; color: root.m.same ? Theme.ink : Theme.warning_ink; text: root.m.said ?? "" }
+            AcButton { objectName: "asmdToMicro"; visible: root.m.ready; kind: "primary"; text: "Seguirlo ciclo a ciclo"; onClicked: logicasmd.toMicro() }
+            Small { visible: root.m.ready; text: "Tarda más porque en un ciclo no puede mirar dos cosas, ni mirar y decidir la orden a la vez." }
+        }
     }
     AcCard {
         id: drill
@@ -161,7 +176,7 @@ Column {
                 AcButton { objectName: "asmdJudge"; small: true; kind: "primary"; text: "Corregir"; onClicked: logicasmd.answer(mine.text) }
                 AcButton { objectName: "asmdReveal"; small: true; text: root.h.shown ? "Ocultar la solución" : "Ver la solución"; onClicked: logicasmd.reveal() }
                 AcButton { objectName: "asmdAnother"; small: true; text: "Otro"; onClicked: logicasmd.another() }
-                AcButton { objectName: "asmdStudy"; small: true; kind: "ghost"; text: "Verlo arriba"; onClicked: logicasmd.study() }
+                AcButton { objectName: "asmdStudy"; small: true; kind: "ghost"; visible: root.h.opens ?? false; text: "Verlo arriba"; onClicked: logicasmd.study() }
             }
             AcText { objectName: "asmdVerdict"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: root.h.good ? Theme.success_ink : Theme.error_ink; text: (root.h.good && root.h.said !== "" ? "✓ " : "") + root.h.said }
             Repeater { model: root.h.steps; Line { required property string modelData; objectName: "asmdSolution"; width: drill.inside; text: modelData } }

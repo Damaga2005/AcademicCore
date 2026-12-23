@@ -183,7 +183,7 @@ def test_exercises(kind):
         assert P.judge(str(t.answer), t) == (True, "Correcto.") and P.judge(hex(t.answer), t)[0]
         for v, why in t.traps:
             assert P.judge(str(v), t) == (False, why)
-        assert D.run(D.read(t.chart)).rests
+        assert not t.chart or D.run(D.read(t.chart)).rests
     with pytest.raises(ValidationError):
         P.judge("", P.task(kind, 0))
 

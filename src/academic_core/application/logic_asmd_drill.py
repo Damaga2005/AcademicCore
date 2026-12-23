@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from academic_core.application import logic_asmd as D
 from academic_core.errors import ValidationError
 
-TASKS = (("edge", "Qué deja un flanco"), ("trace", "Seguir un algoritmo"), ("cycles", "Contar ciclos"))
+TASKS = (("edge", "Qué deja un flanco"), ("trace", "Seguir un algoritmo"), ("cycles", "Contar ciclos"), ("rom", "Memoria de control"))
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class Task:
 def task(kind: str, seed: int) -> Task:
     r = random.Random(f"asmd-{kind}-{seed}")
     while True:
-        t = {"edge": _edge, "trace": _trace, "cycles": _cycles}[kind](r)
+        t = {"edge": _edge, "trace": _trace, "cycles": _cycles, "rom": _rom}[kind](r)
         if t is not None:
             traps, seen = [], {t.answer}
             for v, why in t.traps:
@@ -94,6 +94,20 @@ def _cycles(r: random.Random) -> Task | None:
     seen = [c.state for c in run.cycles]
     return Task("cycles", "¿Cuántos ciclos pasa este algoritmo fuera de Reposo, desde que ve s = 1 hasta que vuelve?", tuple(chart.splitlines()), n, (" → ".join([*seen[:n + 1], p.start]), f"Son {n} ciclos fuera de Reposo."),
                 ((n + 1, "Has contado también el ciclo de Reposo en el que se ve s = 1."), (n - 1, "Te falta uno: el último ciclo, en el que se decide volver, también cuenta."), (n + 2, "Has contado los dos ciclos de Reposo, el de antes y el de después.")), chart)
+
+
+def _rom(r: random.Random) -> Task:
+    """El tamaño, contado a mano: órdenes + elegir condición + dos direcciones, por cada palabra direccionable."""
+    words, tests, orders = r.randint(5, 60), r.randint(2, 7), r.randint(4, 14)
+    whole = r.random() < 0.5
+    a, c, c0 = (words - 1).bit_length(), tests.bit_length(), (tests - 1).bit_length()
+    one = orders + c + 2 * a
+    k = 2**a if whole else 1
+    given = (f"{words} palabras", f"{orders} órdenes, un bit cada una", f"{tests} condiciones para elegir; hay palabras que no miran ninguna", "dos direcciones en cada palabra: la de «sí» y la de «no»")
+    ask = "¿Cuántos bits tiene la memoria en total, con todas las direcciones que se pueden escribir?" if whole else "¿Cuántos bits tiene cada palabra?"
+    return Task("rom", f"Un control microprogramado. {ask}", given, one * k,
+                (f"Dirección: {words} palabras piden {a} bits.", f"Elegir qué se mira: {tests} condiciones y «ninguna», {tests + 1} opciones, {c} bits.", f"Palabra: {orders} + {c} + {a} + {a} = {one} bits.", *((f"Memoria: 2^{a} · {one} = {one * k} bits.",) if whole else ())),
+                (((orders + c0 + 2 * a) * k, "«No mirar nada» también es una opción que hay que poder elegir."), ((one - a) * k, "Cada palabra lleva dos direcciones, no una."), ((orders + tests + 2 * a) * k, "La condición se elige con un número, no con un bit para cada una."), *((((one * words, f"Con {a} bits de dirección la memoria tiene {k} palabras, aunque se usen {words}."), (one, "Eso es una palabra. Se pide la memoria entera.")) if whole else ((one * 2**a, "Eso es la memoria entera. Se pide una palabra."),)))), "")
 
 
 def judge(text: str, t: Task) -> tuple[bool, str]:
