@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import ast
 import math
+import operator
 
 import numpy as np
 
@@ -76,12 +78,34 @@ def antena(e, v):
     return {"B_rms_T": B, "area_espira_m2": A, "fem_rms_V": rms}
 
 
+_BINARIAS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+
+
+def _valor(nodo, variables: dict[str, float]) -> float:
+    """Evalúa un polinomio o cociente en x, y, z recorriendo su árbol; cualquier otra cosa, ValueError."""
+    if isinstance(nodo, ast.Constant) and type(nodo.value) in (int, float):
+        return float(nodo.value)
+    if isinstance(nodo, ast.Name) and nodo.id in variables:
+        return variables[nodo.id]
+    if isinstance(nodo, ast.UnaryOp) and isinstance(nodo.op, (ast.USub, ast.UAdd)):
+        x = _valor(nodo.operand, variables)
+        return -x if isinstance(nodo.op, ast.USub) else x
+    if isinstance(nodo, ast.BinOp):
+        x, y = _valor(nodo.left, variables), _valor(nodo.right, variables)
+        if type(nodo.op) in _BINARIAS:
+            return _BINARIAS[type(nodo.op)](x, y)
+        if isinstance(nodo.op, ast.Pow) and abs(y) <= 12:  # sin torres de potencias
+            return x ** y
+    raise ValueError("expresión no admitida")
+
+
 @segundo("operadors_diferencials_maxwell", "diferencias finitas y flujo numérico sobre el cubo", 1e-6)
 def operadores(e, v):
     exprs = [str(s).replace("^", "**") for s in e["camp"]]
     if any(ch not in "0123456789xyz+-*/(). " for s in exprs for ch in s):
         return {}
-    F = lambda x, y, z: [eval(s, {"__builtins__": {}}, {"x": x, "y": y, "z": z}) for s in exprs]  # noqa: E731,S307
+    arboles = [ast.parse(s.strip(), mode="eval").body for s in exprs]
+    F = lambda x, y, z: [_valor(t, {"x": x, "y": y, "z": z}) for t in arboles]  # noqa: E731
     a = float(e["a"])
     div = lambda x, y, z: (derivada(lambda s: F(x + s, y, z)[0], 0, 1e-3)  # noqa: E731
                            + derivada(lambda s: F(x, y + s, z)[1], 0, 1e-3)
