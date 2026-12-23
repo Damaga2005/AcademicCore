@@ -362,7 +362,12 @@ def rows(op: str, entry: dict, values: dict, units: dict) -> tuple[Row, ...]:
         t = _named(op, path, unit)
         plain = isinstance(v, (int, float)) and not isinstance(v, bool)
         given = plain and any(float(entry[k]) == float(v) and (k == path or k.split("_")[0] == path.split("_")[0] or i.name == t.name) for k, i in inputs.items())
-        out.append(Row(path, t.name, t.symbol, t.unit, _say(v), float(v) if plain and math.isfinite(v) else None, given))
+        row = Row(path, t.name, t.symbol, t.unit, _say(v), float(v) if plain and math.isfinite(v) else None, given)
+        twin = next((i for i, o in enumerate(out) if (o.name, o.unit, o.text) == (row.name, row.unit, row.text) and (o.symbol == row.symbol or not (o.symbol and row.symbol))), None)
+        if twin is None:
+            out.append(row)
+        elif row.symbol and not out[twin].symbol:            # el motor da el mismo resultado con dos claves: se enseña una vez
+            out[twin] = replace(out[twin], symbol=row.symbol)
     return tuple(out)
 
 

@@ -665,6 +665,115 @@ delta_lambda_compton_pm Aumento de la longitud de onda (Compton)|pm
 energia_nivel_ev Energía del nivel|eV
 presion_interior_exceso_Pa Exceso de presión en el interior|Pa
 tiempo_hasta_rodadura_s Tiempo hasta que rueda sin deslizar|s
+componentes_intrinsecas.a_t Aceleración tangencial aₜ|m/s²
+componentes_intrinsecas.a_n Aceleración normal aₙ|m/s²
+cinematica_polar.v_r Velocidad radial vᵣ|m/s
+cinematica_polar.v_phi Velocidad transversal vᵩ|m/s
+cinematica_polar.a_r Aceleración radial aᵣ|m/s²
+cinematica_polar.a_phi Aceleración transversal aᵩ|m/s²
+integrar_aceleracion_1d.exp_v Exponente del tiempo en la velocidad|
+integrar_aceleracion_1d.exp_x Exponente del tiempo en la posición|
+suma_conocidas_x_N Suma de las fuerzas conocidas, en x|N
+suma_conocidas_y_N Suma de las fuerzas conocidas, en y|N
+potencia_t1 Potencia al empezar|W
+potencia_t2 Potencia al acabar|W
+W_AB Trabajo de A a B|J
+W_BC Trabajo de B a C|J
+W_CD Trabajo de C a D|J
+W_DA Trabajo de D a A|J
+relacion_modo1_x2_x1 x₂/x₁ en el modo 1|
+relacion_modo2_x2_x1 x₂/x₁ en el modo 2|
+omega1_en_t_rad_s Velocidad angular ω₁ en ese instante|rad/s
+omega2_en_t_rad_s Velocidad angular ω₂ en ese instante|rad/s
+omega3_en_t_rad_s Velocidad angular ω₃ en ese instante|rad/s
+flujo_momento_x_kg_m_s2 Flujo de cantidad de movimiento, en x|N
+flujo_momento_y_kg_m_s2 Flujo de cantidad de movimiento, en y|N
+flujo_momento_z_kg_m_s2 Flujo de cantidad de movimiento, en z|N
+T_H_Kelvin Temperatura del foco caliente|K
+T_C_Kelvin Temperatura del foco frío|K
+sigma1_Pa Tensión principal σ₁|Pa
+sigma2_Pa Tensión principal σ₂|Pa
+altura_interfaz_rama1_m Altura de la separación en la rama 1|m
+altura_interfaz_rama2_m Altura de la separación en la rama 2|m
+Ex_centre_V_m Campo eléctrico en el centro, Ex|V/m
+Ey_centre_V_m Campo eléctrico en el centro, Ey|V/m
+potencial_V_R1_V Potencial en R₁|V
+potencial_V_R2_V Potencial en R₂|V
+V_R1_V Potencial en R₁|V
+V_R2_V Potencial en R₂|V
+sigma_b_R1_C_m2 Carga ligada por m² en la cara de dentro|C/m²
+sigma_b_R2_C_m2 Carga ligada por m² en la cara de fuera|C/m²
+V1_nou_terra_V Potencial V₁ con la nueva toma de tierra|V
+V2_nou_terra_V Potencial V₂ con la nueva toma de tierra|V
+condensador_amb_dielectric_polaritzacio.E0_V_m Campo sin dieléctrico E₀|V/m
+transitori_circuit_rc_carrega_descarrega.V_C_V Tensión del condensador|V
+transitori_circuit_rc_carrega_descarrega.V_R_V Tensión de la resistencia|V
+transitori_circuit_rl_i_superconductivitat.V_L_V Tensión de la bobina|V
+transitori_circuit_rl_i_superconductivitat.V_R_V Tensión de la resistencia|V
+M_H Inductancia mutua M|H
+camp_magnetic_B_a_T Campo magnético en r = a|T
+camp_magnetic_B_b_T Campo magnético en r = b|T
+E_pred_x_V_m Campo eléctrico previsto, Ex|V/m
+E_pred_y_V_m Campo eléctrico previsto, Ey|V/m
+E_pred_z_V_m Campo eléctrico previsto, Ez|V/m
+B_pred_x_T Campo magnético previsto, Bx|T
+B_pred_y_T Campo magnético previsto, By|T
+B_pred_z_T Campo magnético previsto, Bz|T
+amplitud_eco_r1_V Amplitud del eco en la primera cara|V
+amplitud_eco_r2_V Amplitud del eco en la segunda cara|V
+norma_p Módulo de p|
+norma_q Módulo de q|
+K_pic_A_m Corriente máxima por metro de lámina|A/m
+H_pic_0_A_m Campo H máximo junto a la lámina|A/m
+tau_retard_sensor2_s Retardo hasta el sensor 2|s
+tau_retard_sensor3_s Retardo hasta el sensor 3|s
+V_sensor_pic_CH2_V Tensión máxima del canal 2|V
+V_sensor_pic_CH3_V Tensión máxima del canal 3|V
+Hx_re Hx, parte real|A/m
+Hy_re Hy, parte real|A/m
+Hz_re Hz, parte real|A/m
+Hx_im Hx, parte imaginaria|A/m
+Hy_im Hy, parte imaginaria|A/m
+Hz_im Hz, parte imaginaria|A/m
+movilidad_e_m2_Vs Movilidad de los electrones|m²/(V·s)
+movilidad_h_m2_Vs Movilidad de los huecos|m²/(V·s)
+Eg1_eV Banda prohibida del material 1|eV
+Eg2_eV Banda prohibida del material 2|eV
+dEc_eV Salto de la banda de conducción|eV
+dEv_eV Salto de la banda de valencia|eV
+barrera_n_eV Barrera para los electrones|eV
+barrera_p_eV Barrera para los huecos|eV
+EF_n_menos_Ei_eV Nivel de Fermi de los electrones, sobre el intrínseco|eV
+Ei_menos_EF_p_eV Nivel intrínseco, sobre el de Fermi de los huecos|eV
+operadores_momento_angular.numero_cuantico_l Número cuántico l|
+operadores_momento_angular.numero_cuantico_m Número cuántico m|
+reflectividad_TE_R Reflectividad con polarización TE|
+reflectividad_TM_R Reflectividad con polarización TM|
+cortante_en_x_N Esfuerzo cortante en ese punto|N
+momento_en_x_N_m Momento flector en ese punto|N·m
+tension_fondo_en_mg Tensión al fondo, en veces el peso|
+diferencia_tension_en_mg Diferencia de tensión, en veces el peso|
+x_donde_Ek_igual_U Posición donde se igualan las dos energías|m
+envolvente_en_t Envolvente en ese instante|
+valor_en_t Valor en ese instante|
+E1_proyeccion.re Campo según e₁, parte real|V/m
+E1_proyeccion.im Campo según e₁, parte imaginaria|V/m
+E2_proyeccion.re Campo según e₂, parte real|V/m
+E2_proyeccion.im Campo según e₂, parte imaginaria|V/m
+D_re Componente D del campo eléctrico, parte real|V/m
+D_im Componente D del campo eléctrico, parte imaginaria|V/m
+A_re Amplitud A, parte real|V/m
+A_im Amplitud A, parte imaginaria|V/m
+EF_menos_Ei_eV Nivel de Fermi, sobre el intrínseco|eV
+energia_en_k_eV Energía para ese k|eV
+dos_en_E_por_J_m3 Densidad de estados a esa energía|1/(J·m³)
+dos_en_E_por_eV_cm3 Densidad de estados a esa energía|1/(eV·cm³)
+dEv2_menos_Ev1_eV Salto de la banda de valencia, Ev₂ − Ev₁|eV
+concentracion_relativa_en_x Concentración a esa profundidad, sobre la de la superficie|
+numero_por_m3 Vacantes por metro cúbico|1/m³
+energia_nivel_menos_J Energía del nivel de abajo|J
+energia_nivel_mas_J Energía del nivel de arriba|J
+prediccion_en_x Valor de la recta en ese x|
 """
 SURE: dict[str, tuple[str, str]] = {}
 for _row in _SURE.strip().splitlines():

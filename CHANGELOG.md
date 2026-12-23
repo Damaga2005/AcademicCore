@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-23 — Física: 38 operaciones más con dibujo y resultados que no se confunden (UI-9), en la rama `ui/qml-base`
+
+- Dibujos nuevos, con sentidos y proporciones que salen del motor:
+  - movimiento: coordenadas polares, partes tangente y normal con el círculo que se ciñe a la curva, momento de una fuerza y momento cinético con su brazo, suma de fuerzas, impulso, plataforma que gira (centrípeta y Coriolis), hodógrafa, centro de masas de un semicírculo y rebote en un muro que se mueve;
+  - piezas: condensadores (placas, cilindro, esfera), antes y después de meter un dieléctrico, indicador de combustible, corteza dieléctrica, resistencias, hilos de dos metales, bobinas, inductancia mutua, cable coaxial, y los campos que nacen de otro que cambia;
+  - partículas y materia: selector de velocidades, ciclotrón, haz de Thomson, espira en un campo, efecto Hall, celda de un cristal con su plano (hkl), y niveles de giro y vibración de una molécula;
+  - luz: lo que recorre la punta del campo, con su sentido de giro, y los polarizadores y láminas que cruza; actividad óptica.
+- Resultados: «Velocidad» y «Velocidad» pasan a ser «Velocidad radial» y «Velocidad transversal», y así unos ochenta. Si el motor da el mismo resultado con dos claves, sale una vez.
+- Los vectores que se salen del papel no se dibujan. Faltan dibujos en 204 de las 332 operaciones.
+- Pruebas: `tests/test_physics_figures_pieces.py` (sentidos por la regla de la mano derecha, radios y ángulos con cuentas aparte), rótulos legibles en los 211 casos (`test_qml_physics.py`) y nombres distintos (`test_physics_desk.py`). Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Física: «Comprobado» solo cuando hay una segunda cuenta que cuadra (UI-9), en la rama `ui/qml-base`
 
 **Cambia también en la app de widgets.**

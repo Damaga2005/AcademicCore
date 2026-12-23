@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import Property, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
@@ -78,6 +78,11 @@ class SketchItem(QQuickPaintedItem):
                     busy += zip(pts, pts[1:], strict=False)
             elif i.kind == "circle":
                 painter.drawEllipse(pts[0], max(3.0, scale * i.r), max(3.0, scale * i.r))
+            elif i.kind == "ring":
+                hollow = QPainterPath()                      # las dos vueltas en un mismo trazo: lo de dentro queda sin pintar
+                hollow.addEllipse(pts[0], scale * i.r, scale * i.r)
+                hollow.addEllipse(pts[0], scale * i.hole, scale * i.hole)
+                painter.drawPath(hollow)
             elif i.kind == "dot":
                 painter.setBrush(color)
                 painter.drawEllipse(pts[0], 3.5, 3.5)

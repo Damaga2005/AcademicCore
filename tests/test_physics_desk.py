@@ -209,3 +209,11 @@ def test_the_boxes_change_the_unit():
     entry = P.read("cruce_rio_relativo", P.datos("cruce_rio_relativo", "") | {"en_kmh": False}, {"v_barca": "18 km/h", "v_rio": "3", "ancho": "120 m"})
     assert entry["v_barca"] == pytest.approx(5)
     assert next(r.value for r in P.solve("cruce_rio_relativo", entry).rows if r.key == "cruce_enfrente.tiempo_segundos") == pytest.approx(30)
+
+
+def test_every_result_can_be_told_apart():
+    """Dos resultados de la misma operación no se llaman igual, ni sale dos veces el mismo valor porque el motor lo dé con dos claves."""
+    for op, case in ((o, c) for o in K.TITLES for c in ([v for v, _t in P.casos(o)] or [""])):
+        seen = [(r.name, r.symbol, r.unit) for r in P.solve(op, P.datos(op, case), case).rows]
+        assert len(seen) == len(set(seen)), (op, case, sorted(x for x in seen if seen.count(x) > 1))
+        assert not [n for n, _s, _u in seen if n.split()[-1] in ("en", "de", "del", "por", "con", "menos", "re", "im") or "_" in n], op

@@ -19,11 +19,12 @@ ROLES = ("body", "ground", "soft", "weight", "normal", "friction", "force", "spe
 
 @dataclass(frozen=True)
 class Item:
-    kind: str                                               # line, arrow, circle, dot, text
+    kind: str                                               # line, arrow, circle, ring, dot, text
     points: tuple[Point, ...]
     role: str = "body"
     text: str = ""
     r: float = 0.0                                          # radio de un círculo, en unidades del problema
+    hole: float = 0.0                                       # el del hueco, si es una corona
     dash: bool = False
     fill: bool = False
     middle: bool = False                                    # el rótulo, a media flecha y no en la punta
@@ -136,8 +137,7 @@ def out_of(b: Board, c: Point, r: float, role: str = "body") -> None:
 
 def ring(b: Board, inner: float, outer: float, role: str = "body") -> None:
     """Una corona alrededor del origen, hueca por dentro."""
-    turn = range(0, 361, 5)
-    b.line(*(polar((0.0, 0.0), outer, a) for a in turn), *(polar((0.0, 0.0), inner, a) for a in reversed(turn)), polar((0.0, 0.0), outer, 0), role=role, fill=True)
+    b.items.append(Item("ring", ((0.0, 0.0),), role, r=outer, hole=inner, fill=True))
 
 
 def span(b: Board, a: Point, c: Point, text: str) -> None:
