@@ -167,6 +167,21 @@ def _ampere(e: dict, v: dict) -> Sketch | None:
         ring(b, k * e["a"], k * R, "ground")
         for j in range(36):
             b.line(polar((0.0, 0.0), k * e["a"], 10 * j), polar((0.0, 0.0), k * R, 10 * j), role="soft")
+    elif e["tipo"] == "lamina_plana":
+        if not e["js"]:
+            return None
+        way = 1 if e["js"] > 0 else -1                       # corriente que sale: por encima, el campo va a la izquierda
+        for j in range(-4, 5):
+            (out_of if way > 0 else into)(b, (1.2 * j, 0.0), 0.3)
+        b.line((-5.6, 0.0), (5.6, 0.0), role="soft")
+        for y in (1.4, 2.8):
+            for x in (-3.4, 0.6, 4.6):
+                b.arrow((x, y), (x - 2.4 * way, y), "force", f"B = {num(1e6 * abs(v['B_T']))} µT" if (x, y) == (0.6, 2.8) else "")
+                b.arrow((x - 2.4 * way, -y), (x, -y), "force", "")
+        b.line((-1.8, -2.1), (1.8, -2.1), (1.8, 2.1), (-1.8, 2.1), (-1.8, -2.1), role="soft", dash=True)
+        b.said.append(f"campo de {num(1e6 * abs(v['B_T']))} microteslas a los dos lados, en sentidos contrarios")
+        b.notes.append("A trazos, el camino de la ley de Ampère. El campo no depende de la distancia mientras la lámina se vea muy grande")
+        return b.done("Lámina con corriente, vista de canto")
     else:
         return None
     b.circle((0.0, 0.0), k * r, "ray", fill=False, dash=True)
@@ -208,8 +223,35 @@ def _solenoid(e: dict, v: dict) -> Sketch | None:
     return b.done("Solenoide y su campo por dentro")
 
 
+def _charge_force(e: dict, v: dict) -> Sketch | None:
+    """El plano del papel es el de la velocidad y el campo, con B hacia la derecha: la fuerza sale o entra."""
+    q, u, f = e["q"], (*e["v_vec"], 0.0, 0.0)[:3], (*e["B_vec"], 0.0, 0.0)[:3]
+    speed, field = math.hypot(*u), math.hypot(*f)
+    if not q or not speed or not field:
+        return None
+    th = math.degrees(math.acos(max(-1.0, min(1.0, sum(a * c for a, c in zip(u, f, strict=True)) / speed / field))))
+    b = Board()
+    for y in (-2.4, -0.8, 0.8, 2.4):
+        b.arrow((-5.0, y), (5.0, y), "ray", f"B = {num(1e3 * field)} mT" if y == 2.4 else "")
+    b.arrow((0.0, 0.0), polar((0.0, 0.0), 3.6, th), "speed", f"v = {num(speed / 1e3)} km/s")
+    b.angle((0.0, 0.0), 1.1, 0, th, f"{num(th)}°")
+    if v["F_modul_N"] <= 1e-12 * abs(q) * speed * field:
+        b.dot((0.0, 0.0), "plus" if q > 0 else "minus")
+        b.notes.append("Va en la dirección del campo: no hay fuerza")
+        return b.done("Partícula que se mueve a lo largo de un campo magnético")
+    enters = q > 0                                           # v × B, con v por encima de B: hacia dentro
+    (into if enters else out_of)(b, (0.0, 0.0), 0.32, "force")
+    b.text((1.2, -1.6), f"F = {num(v['F_modul_N'])} N")
+    b.said.append(f"fuerza de {num(v['F_modul_N'])} N, con {num(th)} grados entre la velocidad y el campo")
+    b.notes.append("El papel es el plano de la velocidad y el campo. La fuerza es perpendicular: " + ("entra" if enters else "sale"))
+    b.notes.append("Da vueltas alrededor de las líneas de campo" + ("" if abs(th - 90) < 1e-6 else " y a la vez avanza a lo largo de ellas: una hélice"))
+    return b.done(f"Partícula con carga {'positiva' if q > 0 else 'negativa'} dentro de un campo magnético")
+
+
 @draws("forca_lorentz_particula_i_fil")
 def _wire_force(e: dict, v: dict) -> Sketch | None:
+    if e["mode"] == "particula":
+        return _charge_force(e, v)
     if e["mode"] != "fil" or min(abs(e["I"]), abs(e["B"]), e["L"]) <= 0 or not 0 < e["theta_deg"] < 180:
         return None
     b, th = Board(), e["theta_deg"]

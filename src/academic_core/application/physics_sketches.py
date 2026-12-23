@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""El dibujo de un problema de Física: fuerzas, rayos, cargas, choques… Los de rotación, fluidos, gravitación, campos magnéticos, luz y átomos están en ``physics_sketches_*``."""
+"""El dibujo de un problema de Física: fuerzas, rayos, cargas, choques… Los de circuitos, conductores cargados, calor, rotación, fluidos, gravitación, campos magnéticos, luz y átomos están en ``physics_sketches_*``."""
 
 from __future__ import annotations
 
@@ -7,8 +7,11 @@ import math
 
 from academic_core.application import (  # noqa: F401 - al importarlos apuntan sus dibujos
     physics_sketches_atoms,
+    physics_sketches_circuits,
+    physics_sketches_electrostatics,
     physics_sketches_fluids,
     physics_sketches_gravity,
+    physics_sketches_heat,
     physics_sketches_light,
     physics_sketches_magnetism,
     physics_sketches_rotation,
@@ -204,6 +207,19 @@ def _atwood(e: dict, v: dict) -> Sketch:
 
 @draws("pendulo_vertical_huygens")
 def _pendulum(e: dict, v: dict) -> Sketch | None:
+    if e.get("modo") == "vuelta_completa" and e["R"] > 0:
+        b = Board()
+        b.circle((0.0, 0.0), 4.0, "soft", fill=False, dash=True)
+        b.dot((0.0, 0.0))
+        for at, value, turn in ((90, v["velocidad_minima_cima_vA"], 180), (0, v["velocidad_minima_intermedio_vC"], 90), (-90, v["velocidad_minima_fondo_vB"], 0)):
+            c = polar((0.0, 0.0), 4.0, at)
+            b.line((0.0, 0.0), c, role="soft")
+            b.circle(c, 0.3)
+            b.arrow(c, polar(c, 3.0 * value / v["velocidad_minima_fondo_vB"], turn), "speed", f"{num(value)} m/s")
+            b.said.append(f"{num(value)} m/s")
+        b.label((0.0, -2.0), (-1.0, 0.0), f"R = {num(e['R'])} m")
+        b.notes.append("Son las velocidades justas para dar la vuelta: arriba, la cuerda no tira y basta con el peso")
+        return b.done("Bola atada que da la vuelta completa, con la velocidad mínima arriba, a media altura y abajo")
     if "tension_fondo_N" not in v or not 0 < e["theta0_grados"] <= 180:
         return None
     b = Board()
@@ -248,6 +264,13 @@ def _impact(m1: float, m2: float, before: Point, after: Point, about: str, sprin
 def _collision(e: dict, v: dict) -> Sketch:
     kind = "elástico" if e["e"] == 1 else "en el que quedan pegados" if e["e"] == 0 else f"con restitución {num(e['e'])}"
     return _impact(e["m1"], e["m2"], (e["v1i"], e["v2i"]), (v["v1f"], v["v2f"]), f"Choque {kind}")
+
+
+@draws("calculadora_sistemes_particules_colisions_general")
+def _general_collision(e: dict, v: dict) -> Sketch | None:
+    if e["modo"] != "colision_1d" or min(e["m1_kg"], e["m2_kg"]) <= 0:
+        return None
+    return _impact(e["m1_kg"], e["m2_kg"], (e["v1_inicial_m_s"], e["v2_inicial_m_s"]), (v["v1_final_m_s"], v["v2_final_m_s"]), f"Choque con restitución {num(e['coeficiente_restitucion_e'])}")
 
 
 @draws("choque_con_muelle_1d")

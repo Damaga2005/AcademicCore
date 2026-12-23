@@ -91,6 +91,10 @@ class SketchItem(QQuickPaintedItem):
                     d = pts[1] - pts[0]
                     n = math.hypot(d.x(), d.y()) or 1.0
                     words.append(((pts[0] + pts[1]) / 2, QPointF(-d.y() / n, d.x() / n), i) if i.middle else (pts[1], QPointF(d.x() / n, d.y() / n), i))
+            elif len(pts) == 2:                             # junto a un punto, hacia ese lado
+                d = pts[1] - pts[0]
+                n = math.hypot(d.x(), d.y()) or 1.0
+                words.append((pts[0], QPointF(d.x() / n, d.y() / n), i))
             else:
                 words.append((pts[0], None, i))
         for tip, way, item in sorted(words, key=lambda w: w[1] is not None):       # primero los que tienen su sitio fijo

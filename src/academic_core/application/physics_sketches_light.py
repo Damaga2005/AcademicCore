@@ -108,6 +108,23 @@ def _diffraction(e: dict, v: dict) -> Sketch | None:
             b.said.append(f"el orden {e['orden_m']} sale a {num(v['angulo_orden_m_deg'])} grados")
         b.notes.append("Los ángulos son los de verdad. " + (f"Hay más órdenes, hasta el {int(d / lam)}" if d / lam >= 5 else f"No hay más órdenes: con esta red y esta luz, el último es el {top}"))
         return b.done("Red de difracción y los rayos que salen de ella")
+    if e["tipo"] == "abertura_circular":
+        th = v["angulo_resolucion_rayleigh_rad"]
+        if th <= 0:
+            return None
+        for lo, hi in ((-3.4, -0.9), (0.9, 3.4)):
+            b.line((0.0, lo), (0.0, hi))
+        b.text((0.0, 4.0), f"D = {num(1e3 * e['diametro_apertura_D_m'])} mm")
+        b.arrow((-3.8, 0.0), (-0.5, 0.0), "ray", _wave(e["longitud_onda_m"]), middle=True)
+        for a in (-1, 1):
+            b.line((0.0, 0.0), (6.6, 1.6 * a), role="soft", dash=True)
+        b.circle((9.6, 0.0), 1.6, "ray", fill=True)
+        for r in (2.1, 2.6):
+            b.circle((9.6, 0.0), r, "soft", fill=False)
+        b.label((3.3, 0.8), (0.0, 1.0), f"θ = {num(v['angulo_resolucion_rayleigh_arcsec'])}″")
+        b.said.append(f"el primer anillo oscuro está a {num(v['angulo_resolucion_rayleigh_arcsec'])} segundos de arco")
+        b.notes += ["La mancha, vista de frente: un disco claro rodeado de anillos. El ángulo está muy exagerado", "Dos puntos más juntos que ese ángulo se ven como uno (criterio de Rayleigh)"]
+        return b.done("Luz que pasa por un agujero redondo y la mancha que deja")
     if e["tipo"] == "rendija_simple":
         for lo, hi in ((-4.4, -0.5), (0.5, 4.4)):
             b.line((0.0, lo), (0.0, hi))
@@ -128,6 +145,63 @@ def _diffraction(e: dict, v: dict) -> Sketch | None:
         b.notes.append("No está a escala. A la derecha, la intensidad de la luz en la pantalla")
         return b.done("Una rendija y su franja central")
     return None
+
+
+@draws("fibra_optica_parametros")
+def _fiber(e: dict, v: dict) -> Sketch | None:
+    n1, n2 = e["n1"], e["n2"]
+    if not n1 > n2 >= 1 or e["radio_nucleo_m"] <= 0:
+        return None
+    b, long = Board(), 14.0
+    for y, h, role in ((-2.2, 1.0, "soft"), (-1.2, 2.4, "body"), (1.2, 1.0, "soft")):
+        b.line((0.0, y), (long, y), (long, y + h), (0.0, y + h), (0.0, y), role=role, fill=True)
+    x, y, way, path = 0.0, 0.0, 1, [(0.0, 0.0)]
+    while x < long:                                          # rebota con el mismo ángulo en las dos paredes
+        x2 = x + (1.2 - way * y) / 0.6
+        path.append((x2, 1.2 * way) if x2 < long else (long, y + way * 0.6 * (long - x)))
+        x, y, way = x2, 1.2 * way, -way
+    b.line((-3.2, -2.4), (0.0, 0.0), role="ray")
+    b.line((-3.2, 2.4), (0.0, 0.0), role="soft", dash=True)
+    b.line((-3.2, 0.0), (0.0, 0.0), role="soft", dash=True)
+    b.line(*path, role="ray")
+    b.label((-2.2, -0.7), (-1.0, 0.0), f"{num(math.degrees(v['angulo_aceptacion_rad']))}°")
+    b.text((long - 2.0, 1.7), f"n₂ = {num(n2)}")
+    b.label((long, 0.0), (1.0, 0.0), f"n₁ = {num(n1)}")
+    b.label((long / 2, -2.2), (0.0, -1.0), f"núcleo de {num(2e6 * e['radio_nucleo_m'])} µm")
+    b.said.append(f"entra la luz que llega a menos de {num(math.degrees(v['angulo_aceptacion_rad']))} grados del eje")
+    b.notes += [f"Lo que llegue con más de {num(math.degrees(v['angulo_aceptacion_rad']))}° respecto al eje se escapa por la pared", "Los ángulos están exagerados"]
+    return b.done("Fibra óptica cortada a lo largo, con un rayo que rebota dentro")
+
+
+@draws("calculadora_incidencia_oblicua_i_conductors")
+def _oblique(e: dict, v: dict) -> Sketch | None:
+    i = v["angulo_incidencia_deg"]
+    if not 0 <= i < 90:
+        return None
+    b, metal = Board(), v["tipo_interfaz"] == "conductor_perfecto"
+    b.line((-5.0, 0.0), (5.0, 0.0), (5.0, -4.6), (-5.0, -4.6), (-5.0, 0.0), role="ground", fill=True)
+    b.line((0.0, 4.6), (0.0, 0.0 if metal else -4.6), role="soft", dash=True)
+    b.arrow(polar((0.0, 0.0), 4.4, 90 + i), (0.0, 0.0), "ray")
+    b.angle((0.0, 0.0), 1.5, 90, 90 + i, f"{num(i)}°")
+    if metal:
+        b.arrow((0.0, 0.0), polar((0.0, 0.0), 4.4, 90 - i), "friction", "reflejada")
+        b.text((0.0, -2.3), "conductor perfecto")
+        b.notes.append("El metal la devuelve entera: delante se forma una onda parada, con nulos cada " + f"{num(100 * v['distancia_entre_nulos_m'])} cm")
+        b.said.append(f"nulos cada {num(100 * v['distancia_entre_nulos_m'])} cm")
+        return b.done("Onda que llega inclinada a un metal")
+    b.text((-4.0, 0.6), f"n₁ = {num(v['n1'])}")
+    b.text((-4.0, -0.7), f"n₂ = {num(v['n2'])}")
+    te, tm = 100 * v["reflectividad_TE_R"], 100 * v["reflectividad_TM_R"]
+    b.arrow((0.0, 0.0), polar((0.0, 0.0), 4.4, 90 - i), "friction", "reflejada")
+    if v["es_reflexio_total"]:
+        b.notes.append(f"Reflexión total: al otro lado solo hay un campo que se apaga en {num(1e3 * v['profundidad_penetracion_m'])} mm")
+        return b.done("Onda que llega inclinada y se refleja entera")
+    out = v["angulo_refraccion_deg"]
+    b.arrow((0.0, 0.0), polar((0.0, 0.0), 4.4, -90 + out), "ray", "transmitida")
+    b.angle((0.0, 0.0), 1.5, -90, -90 + out, f"{num(out)}°")
+    b.said += [f"pasa a {num(out)} grados", f"se refleja el {num(te)} % en TE y el {num(tm)} % en TM"]
+    b.notes.append(f"Se refleja el {num(te)} % de la potencia con el campo eléctrico perpendicular al papel (TE) y el {num(tm)} % con el campo en el papel (TM)")
+    return b.done("Onda que llega inclinada a la frontera de dos medios")
 
 
 @draws("calculadora_polaritzacio_malus_brewster")

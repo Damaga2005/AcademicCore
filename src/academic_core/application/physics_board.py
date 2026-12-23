@@ -59,6 +59,10 @@ class Board:
     def text(self, at: Point, text: str, role: str = "soft") -> None:
         self.items.append(Item("text", (at,), role, text))
 
+    def label(self, at: Point, side: Point, text: str) -> None:
+        """Un rótulo junto a ``at``, hacia el lado ``side``: el sitio justo lo busca la pantalla."""
+        self.items.append(Item("text", (at, (at[0] + side[0], at[1] + side[1])), "body", text))
+
     def angle(self, c: Point, r: float, a: float, b: float, text: str) -> None:
         """El arco de un ángulo, de ``a`` a ``b`` grados, con su valor."""
         if abs(b - a) < 0.5:

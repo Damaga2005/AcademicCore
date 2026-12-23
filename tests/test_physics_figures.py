@@ -321,3 +321,79 @@ def test_grating_brewster_and_malus():
 def test_numbers_are_written_as_people_write_them():
     from academic_core.application.physics_board import num
     assert [num(v) for v in (0, 999.6, 1000, 35792.2, -5647, 999600, 1.2e7, 0.00012)] == ["0", "1000", "1000", "35\u202f800", "−5650", "1·10⁶", "1,2·10⁷", "0,00012"]
+
+
+# -- circuitos, calor y conductores ------------------------------------------------------------------------------------------
+
+def test_kirchhoff_currents_are_drawn_as_they_flow():
+    """Las corrientes dibujadas cierran el nudo, y cada rama cumple V = E − I·R con la flecha que lleva."""
+    for what in ({}, {"E2": -7.0}, {"E1": -12.0, "E3": 9.0}):
+        op = "lleis_kirchhoff_malles_nusos"
+        e, s = {**datos(op, ""), **what}, _go(op, **what).sketch
+        r = [sum(1 / e[f"R{i}"] for i in (1, 2, 3)), sum(e[f"E{i}"] / e[f"R{i}"] for i in (1, 2, 3))]
+        v = r[1] / r[0]                                      # Millman, sin pasar por el motor
+        for i, sign in enumerate("₁₂₃", 1):
+            now = (e[f"E{i}"] - v) / e[f"R{i}"]
+            if abs(now) > 1e-9:
+                a = _arrow(s, f"I{sign}")
+                assert math.copysign(1, _vector(a)[1]) == math.copysign(1, now) and a.text == f"I{sign} = {K.num(abs(now))} A"
+
+
+def test_the_capacitor_pushes_the_current_back_when_it_empties():
+    load, drain = (_vector(_arrow(_go("transitori_circuit_rc_carrega_descarrega", c).sketch, "I"))[0] for c in ("carrega", "descarrega"))
+    assert load > 0 > drain
+
+
+def test_the_temperature_falls_more_in_the_layer_that_insulates():
+    layers = [{"espesor": 0.1, "conductividad": 1.0}, {"espesor": 0.05, "conductividad": 0.04}]
+    e = {"S": 10.0, "delta_T": 20.0, "capas": layers}
+    s = solve("conduccion_termica_fourier", e, "").sketch
+    ys = [p[1] for p in next(i for i in s.items if i.role == "minus").points[1:-1]]
+    falls = [a - b for a, b in itertools.pairwise(ys)]
+    assert falls[1] / falls[0] == pytest.approx((0.05 / 0.04) / (0.1 / 1.0))
+    assert _vector(next(i for i in s.items if i.role == "weight"))[0] > 0                     # el calor va hacia donde baja
+
+
+@pytest.mark.parametrize("case", ["contracorriente", "paralelo"])
+@pytest.mark.parametrize("cold", [1.5, 1.0, 0.4])
+def test_the_exchanger_curves_end_at_the_outlet_temperatures(case, cold):
+    op = "intercambiador_calor_ntu"
+    e, r = {**datos(op, case), "m_frio_kg_s": cold}, _go(op, case, m_frio_kg_s=cold)
+    curves = [i.points for i in r.sketch.items if i.kind == "line" and len(i.points) == 41]
+    gap = e["T_caliente_in_K"] - e["T_frio_in_K"]
+    hot, chill = ([e["T_frio_in_K"] + gap * (p[1] - 4.4) / 4.0 for p in c] for c in curves)
+    q = e["m_caliente_kg_s"] * e["cp_caliente_J_kgK"] * (hot[0] - hot[-1])
+    assert hot[0] == pytest.approx(e["T_caliente_in_K"]) and chill[-1 if case == "contracorriente" else 0] == pytest.approx(e["T_frio_in_K"])
+    assert q == pytest.approx(cold * e["cp_frio_J_kgK"] * abs(chill[-1] - chill[0]))           # lo que pierde uno lo gana el otro
+    d0, d1 = hot[0] - chill[0], hot[-1] - chill[-1]
+    mean = d0 if d0 == pytest.approx(d1) else (d0 - d1) / math.log(d0 / d1)
+    assert q == pytest.approx(e["UA_WK"] * mean, rel=1e-6)                                      # y es UA por la media logarítmica
+
+
+@pytest.mark.parametrize("q", [1.6e-19, -1.6e-19])
+def test_the_force_on_a_slanted_charge_and_the_field_of_a_sheet(q):
+    r = _go("forca_lorentz_particula_i_fil", "particula", q=q, v_vec=[2e6, 1e6, 0.0], B_vec=[0.1, 0.0, 0.0])
+    v, b = _vector(_arrow(r.sketch, "v")), _vector(_arrow(r.sketch, "B"))
+    assert v[1] / v[0] == pytest.approx(0.5)
+    into_paper = q * (v[0] * b[1] - v[1] * b[0]) < 0         # (v × B)·z, hacia quien mira
+    assert (len([i for i in r.sketch.items if i.role == "force" and i.kind == "line"]) == 2) is into_paper
+    sheet = _go("llei_ampere_geometries_simetriques", "lamina_plana", js=math.copysign(100.0, q)).sketch
+    for i in sheet.items:
+        if i.kind == "arrow":                                # con la corriente hacia quien mira, B gira en sentido antihorario
+            assert _cross((*i.points[0], 0.0), (*_vector(i), 0.0))[2] * q > 0
+
+
+def test_light_bounces_inside_the_fiber():
+    path = max((i.points for i in _go("fibra_optica_parametros").sketch.items if i.role == "ray"), key=len)
+    slopes = [abs((b[1] - a[1]) / (b[0] - a[0])) for a, b in itertools.pairwise(path)]
+    assert slopes == pytest.approx([slopes[0]] * len(slopes)) and all(abs(abs(y) - 1.2) < 1e-9 for _x, y in path[1:-1]) and abs(path[-1][1]) <= 1.2 + 1e-9
+
+
+def test_the_small_sphere_has_its_charge_more_crowded():
+    op = "equilibri_conductors_esferics_connectats"
+    for total in (8e-8, -8e-8):
+        s = _go(op, Q_total=total).sketch
+        big, small = (i for i in s.items if i.kind == "circle")
+        signs = [i.points[0] for i in s.items if i.kind == "line" and i.role == ("plus" if total > 0 else "minus") and i.points[0][1] == i.points[1][1]]
+        near = [sum(math.dist(p, c.points[0]) < c.r + 0.6 for p in signs) for c in (big, small)]
+        assert near[1] / near[0] == pytest.approx(big.r / small.r, rel=0.1)                    # σ ∝ 1/R a igual potencial

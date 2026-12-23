@@ -213,6 +213,25 @@ def _strain(e: dict, v: dict) -> Sketch | None:
         b.text((8.0 + grow / 2, 1.4), f"ΔL = {num(1e3 * v['alargamiento_m'])} mm")
         b.notes.append("El alargamiento está muy exagerado")
         return b.done("Barra sujeta por un extremo de la que se tira")
+    if e["modo"] == "torsion":
+        turn = math.degrees(v["angulo_giro_rad"])
+        shown = math.copysign(min(max(abs(turn), 12.0), 80.0), turn)
+
+        def rim(x: float, a: float) -> tuple[float, float]:      # un punto del borde, con el cilindro visto un poco de lado
+            return max(0.0, x + 0.5 * math.cos(math.radians(a))), 1.6 * math.sin(math.radians(a))
+        b.line((0.0, 1.6), (8.0, 1.6))
+        b.line((0.0, -1.6), (8.0, -1.6))
+        b.line(*(rim(8.0, a) for a in range(0, 361, 10)), fill=True)
+        b.line((0.0, 0.0), (8.0, 0.0), role="soft", dash=True)
+        b.line(*(rim(8.0 * k / 20, 180.0 + shown * k / 20) for k in range(21)), role="force")
+        b.line((8.0, 0.0), rim(8.0, 180.0), role="soft", dash=True)
+        b.line((8.0, 0.0), rim(8.0, 180.0 + shown), role="force")
+        b.label((8.6, 0.0), (1.0, 0.0), f"{num(turn)}°")
+        b.label((4.0, 1.6), (0.0, 1.0), f"par de {num(e['torque_N_m'])} N·m")
+        span(b, (0.0, -2.9), (8.0, -2.9), f"L = {num(e['L_m'])} m")
+        b.said.append(f"el extremo gira {num(turn)} grados")
+        b.notes.append("El giro está exagerado" if abs(shown) > abs(turn) + 1e-9 else "La raya azul era recta antes de torcerlo")
+        return b.done("Eje sujeto por un extremo que se retuerce por el otro") if turn else None
     if e["modo"] == "voladizo":
         bend = [(8.0 * k / 30, -2.0 * ((s := k / 30) ** 2 * (3 - s) / 2) * (1 if e["F_N"] >= 0 else -1)) for k in range(31)]
         b.line((0.0, 0.0), (8.0, 0.0), role="soft", dash=True)

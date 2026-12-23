@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Dibujos de circuitos, calor y conductores en Física (UI-9), en la rama `ui/qml-base`
+
+- De 50 a 72 operaciones con dibujo (128 casos): resistencias y condensadores en serie y en paralelo, divisor, escalera infinita, dos mallas, RC y RL, pila con resistencia interna, amperímetro y voltímetro; paredes por capas, tubo, convección, aleta e intercambiadores con sus temperaturas; esferas unidas, corteza a tierra y placa dentro de un condensador; fibra óptica, incidencia inclinada, agujero redondo, lámina con corriente, carga que entra inclinada en un campo, torsión y vuelta completa.
+- Las corrientes se dibujan en su sentido real: una negativa sale al revés, con su valor sin signo.
+- Contrastado con cuentas aparte (Millman, media logarítmica, regla de la mano derecha) y sin rótulos que se pisen a dos anchuras. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Más fórmulas en Física y sumas de Seidel corregidas (UI-9, FI-2)
 
 - 61 operaciones más enseñan la ley con sus números: ondas planas, relatividad, moléculas, guías, vectores, Seidel, térmica, óptica y materia. Van 311 de 332; a las otras 21 (cálculo numérico y tablas) les queda la frase con el método.
