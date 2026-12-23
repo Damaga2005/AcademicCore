@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 from fractions import Fraction
 from itertools import product
 
@@ -147,7 +148,7 @@ def test_what_each_line_means():
             assert [r.valores["F"] for r in R.tabla(w.circuit)] == [int(m.bit_count() % 2 == parity) for m in range(1 << k)]
 
 
-@pytest.mark.parametrize(("text", "word"), [("", "al menos una puerta"), ("F", "Línea 1"), ("F = A'\nF = B'", "ya está"), ("F = 1", "ninguna entrada"), ("F = (A·1)'", "constante"), ("OR = A'", "operación"),
+@pytest.mark.parametrize(("text", "word"), [("", "al menos una puerta"), ("F", "Línea 1"), ("F = A'\nF = B'", "ya está"), ("F = 1", "constante"), ("F = (A·1)'", "constante"), ("OR = A'", "operación"),
                                             ("F = A' [Q=2]", "corchetes"), ("F = A' [WN=0]", "mayor que cero"), ("F = A' [C=x]", "carga de F"), ("F = PASO(A)", "PASO\\(entrada"), ("F = PASO(A·B, C)", "no una expresión"),
                                             ("F = N(A⊕B) P(A)", "solo van señales"), ("F = (A+B+C+D+E+G+H)'", "6 entradas"), ("F = (A +)'", "Línea 1"), ("entradas: F\nF = A'", "está definida")])
 def test_what_does_not_make_sense(text, word):
@@ -235,7 +236,61 @@ def test_a_network_by_hand():
 def test_the_examples(e):
     w = C.read(e[1])
     d = C.values(DATA, w.loads)
+    if e[0] == "Anillo":                                    # con EN = 1 no hay estado quieto
+        assert [R.oscila(w.circuit, d, {"EN": x}) is not None for x in (0, 1)] == [False, True]
+        return
     for s in R.tabla(w.circuit):
         assert "corto" not in s.estados.values() and ("X" not in s.valores.values() or "flotante" in s.estados.values())
     for o in w.outs:
         assert R.peor_retardo(w.circuit, d, o) and R.peor_consumo(w.circuit, d, Fraction(1000))[0] > 0
+
+
+# --------------------------------------------------------------------------- lazos que oscilan
+
+def _ring(stages: int, start: str = "V{n}'"):
+    lines = ["V1 = " + start.format(n=stages)] + [f"V{k} = V{k - 1}'" for k in range(2, stages + 1)]
+    w = C.read("\n".join(lines))
+    return w.circuit, C.values({k: v for k, _l, _u, v in C.DATA}, w.loads)
+
+
+@pytest.mark.parametrize("n", [3, 5, 7])
+def test_a_ring_against_the_closed_formula(n):
+    """T = N·(t_PHL + t_PLH), con los retardos de un inversor que mueve a otro igual, calculados a mano."""
+    c, d = _ring(n)
+    q = d.cox * (d.wn * d.ln + d.wp * d.lp)
+    o = R.oscila(c, d, {})
+    assert o.periodo == n * q * (d.rsn * d.ln / d.wn + d.rsp * d.lp / d.wp)
+    assert len(o.cambios) == 2 * n and sum(x[3] for x in o.cambios) == o.periodo
+
+
+def test_an_even_ring_and_a_stopped_one_are_quiet():
+    c, d = _ring(4)
+    assert R.oscila(c, d, {}) is None
+    c, d = _ring(3, "(EN·V{n})'")
+    assert R.oscila(c, d, {"EN": 0}) is None and R.oscila(c, d, {"EN": 1}) is not None
+    w = C.read("Q = (S·P)'\nP = (R·Q)'")                   # un latch: dos estados quietos
+    assert all(R.oscila(w.circuit, d, w.circuit.vector(m)) is None for m in range(4))
+    w = C.read("a = PASO(b, EN)\nb = a'")                   # con transistor de paso no se asegura nada
+    assert R.oscila(w.circuit, d, {"EN": 1}) is None
+
+
+def test_a_ring_against_a_step_by_step_simulation():
+    """Anillo con NAND y una carga: contra una simulación de paso fijo escrita aquí."""
+    c, d = _ring(3, "(EN·V{n})'")
+    d = replace(d, cargas={"V2": Fraction("3e-15")})
+    q = {k: float(R.capacidad(c, d, k).total) for k in c.nodos}
+    rn, rp = float(d.rsn * d.ln / d.wn), float(d.rsp * d.lp / d.wp)
+    v, count, ups, dt = {"V1": 1, "V2": 0, "V3": 0}, dict.fromkeys(c.nodos, 0), [], 2e-15
+    late = {k: (int(round((2 * rn if k == "V1" else rn) * q[k] / dt)), int(round(rp * q[k] / dt))) for k in c.nodos}
+    for step in range(2_000_000):
+        want = {"V1": 1 - v["V3"], "V2": 1 - v["V1"], "V3": 1 - v["V2"]}
+        for k in c.nodos:
+            count[k] = count[k] + 1 if want[k] != v[k] else 0
+        for k in c.nodos:
+            if count[k] and count[k] >= late[k][want[k]]:
+                v[k], count[k] = want[k], 0
+                if k == "V1" and v[k]:
+                    ups.append(step)
+        if len(ups) == 6:
+            break
+    assert (ups[-1] - ups[-2]) * dt == pytest.approx(float(R.oscila(c, d, {"EN": 1}).periodo), rel=0.01)

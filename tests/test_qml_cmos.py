@@ -255,3 +255,32 @@ def test_nothing_sticks_out(screen, w, look):  # noqa: F811
             b.section(s)
             QTest.qWait(20)
             assert not _overflowing(_page(widget)), (b.ask["examples"][i], s)
+
+
+def test_a_ring_oscillates(gate):
+    gate.example(8)
+    _wait(gate)
+    assert _facts(gate)["V3"] == "oscila si EN = 1; si no, 1"
+    gate.flip("EN")
+    assert any("oscila" in s for s in gate.view["states"])
+    assert gate.plot["stages"][0]["value"] == "" and gate.plot["values"] == {"EN": 1}
+    gate.section("delay")
+    assert [t["name"] for t in gate.view["tiles"]] == ["Periodo", "Frecuencia", "Potencia dinámica"] and len(gate.view["steps"]) == 6
+    runs = gate.waves["rows"][0]["runs"]
+    assert runs[0][0] == 0 and runs[-1][1] == 2 and all(a[1] == b[0] and a[2] != b[2] for a, b in zip(runs, runs[1:]))
+    gate.section("power")
+    assert "oscila" in gate.view["warn"][0] and "tiles" not in gate.view and "burnt" not in gate.view
+    gate.section("delay")
+    gate.swap()
+    assert "punto de partida" in gate.view["warn"][0]
+    gate.swap()
+    gate.side(1, "EN")
+    assert not gate.waves["rows"]
+    gate.write("V1 = V3'\nV2 = V1'\nV3 = V2'")              # sin entradas
+    _wait(gate)
+    assert _facts(gate)["V3"] == "oscila"
+    for s, _t in SECTIONS:
+        gate.section(s)
+        assert gate.view["ready"] and gate.plot["stages"]
+    gate.section("waves")
+    assert len(gate.waves["rows"]) == 3

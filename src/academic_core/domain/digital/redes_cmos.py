@@ -311,6 +311,84 @@ def peor_retardo(c: Circuito, d: Datos, nodo: str) -> dict[int, tuple[Fraction, 
     return peor
 
 
+# --------------------------------------------------------------------------- lazos que oscilan
+
+@dataclass(frozen=True)
+class Oscilacion:
+    """Una vuelta entera: ``cambios`` son (momento, nodo, valor nuevo, lo que ha tardado) desde 0 y ``valores``, lo que vale cada nodo al empezarla."""
+
+    periodo: Fraction
+    valores: dict[str, int]
+    cambios: tuple[tuple[Fraction, str, int, Fraction], ...]
+
+
+def _dentro_de_lazo(c: Circuito) -> list[str]:
+    lee = {e.salida: {g for r in (e.nmos, e.pmos) for _k, g in hojas(r)} & set(c.nodos) for e in c.elementos if isinstance(e, Etapa)}
+
+    def llega(desde: str, a: str) -> bool:
+        vistos, faltan = set(), [desde]
+        while faltan:
+            for y in lee.get(faltan.pop(), ()):
+                if y == a:
+                    return True
+                if y not in vistos:
+                    vistos.add(y)
+                    faltan.append(y)
+        return False
+
+    return [n for n in c.nodos if llega(n, n)]
+
+
+def oscila(c: Circuito, d: Datos, entradas: dict[str, int]) -> Oscilacion | None:
+    """Con las entradas quietas, el circuito cambia solo una y otra vez: su periodo, con los mismos ``R·C`` que ``retardo``.
+
+    ``None`` si se queda quieto o si no se puede asegurar: hay transistores de paso, un nodo en cortocircuito o sin capacidad, o no se repite.
+    Se arranca con un único cambio dando vueltas, que es el modo que se mantiene en un anillo."""
+    lazo = _dentro_de_lazo(c)
+    if not lazo or any(isinstance(e, Paso) for e in c.elementos):
+        return None
+    v: dict = {**dict.fromkeys(c.nodos, "X"), **entradas}
+    for semilla in lazo:                                    # se fija un nodo y el resto se deduce; si con eso no basta, otro
+        if all(v[n] in (0, 1) for n in c.nodos):
+            break
+        if v[semilla] == "X":
+            v[semilla] = 0
+        fijos = {n for n in c.nodos if v[n] in (0, 1)}
+        for _ in c.nodos:
+            for e in c.elementos:
+                if e.salida not in fijos and v[e.salida] == "X" and (y := _etapa(e, v, v)[0]) in (0, 1):
+                    v[e.salida] = y
+    if any(v[n] not in (0, 1) for n in c.nodos):
+        return None
+    cs = {n: capacidad(c, d, n).total for n in c.nodos}
+    ahora, espera, vistos, hechos = Fraction(0), {}, {}, []
+    for _ in range(64 * len(c.nodos)):
+        for e in c.elementos:
+            x = e.salida
+            y, como = _etapa(e, v, v)
+            if como not in ("ok", "flotante"):
+                return None
+            if y == v[x]:
+                espera.pop(x, None)
+            elif x not in espera:
+                r = cuadros(e.pmos if y else e.nmos, v, "p" if y else "n") * resistencia(e, d, "p" if y else "n")
+                if not (r and cs[x]):
+                    return None
+                espera[x] = (ahora + r * cs[x], y, r * cs[x])
+        if not espera:
+            return None
+        clave = (tuple(v[n] for n in c.nodos), tuple(sorted((n, t - ahora, y) for n, (t, y, _r) in espera.items())))
+        if clave in vistos:
+            desde, k, valores = vistos[clave]
+            return Oscilacion(ahora - desde, valores, tuple((t - desde, n, y, r) for t, n, y, r in hechos[k:]))
+        vistos[clave] = (ahora, len(hechos), {n: v[n] for n in c.nodos})
+        ahora = min(t for t, _y, _r in espera.values())
+        for n in [n for n, (t, _y, _r) in espera.items() if t == ahora]:
+            _t, v[n], tarda = espera.pop(n)
+            hechos.append((ahora, n, v[n], tarda))
+    return None
+
+
 # --------------------------------------------------------------------------- consumo
 
 @dataclass(frozen=True)
@@ -405,5 +483,5 @@ def factoriza(productos: list[frozenset[str]]) -> Red:
     return hazlo(frozenset(productos))
 
 
-__all__ = ["Capacidad", "Circuito", "Datos", "Estado", "Etapa", "Gasto", "Medidas", "Paso", "Salto", "Transicion", "area", "camino", "capacidad", "con_medidas", "conduce", "consumo", "cuadros",
-           "dimensionar", "dual", "evaluar", "factoriza", "hojas", "medida", "peor_consumo", "peor_retardo", "plana", "resistencia", "retardo", "tabla"]
+__all__ = ["Capacidad", "Circuito", "Datos", "Estado", "Etapa", "Gasto", "Medidas", "Oscilacion", "Paso", "Salto", "Transicion", "area", "camino", "capacidad", "con_medidas", "conduce", "consumo", "cuadros",
+           "dimensionar", "dual", "evaluar", "factoriza", "hojas", "medida", "oscila", "peor_consumo", "peor_retardo", "plana", "resistencia", "retardo", "tabla"]

@@ -30,15 +30,19 @@ def _work(text: str, texts: dict, f: str) -> dict:
     c = w.circuit
     rows = R.tabla(c)
     worst, burnt = {}, None
-    if len(c.entradas) <= C.WORST_INPUTS and all(r.estable for r in rows):
+    if len(c.entradas) <= C.WORST_INPUTS and all(r.estable for r in rows) and not any(R.oscila(c, d, c.vector(m)) for m in range(len(rows))):
         worst = {o: R.peor_retardo(c, d, o) for o in w.outs}
         burnt = R.peor_consumo(c, d, C.number(f, "La frecuencia"))
-    return {"w": w, "d": d, "rows": rows, "worst": worst, "burnt": burnt, "sizes": {e.salida: R.dimensionar(c, d, e.salida) for e in c.elementos if isinstance(e, R.Etapa)}, "says": {o: _function(w, rows, o) for o in w.outs}}
+    return {"w": w, "d": d, "rows": rows, "worst": worst, "burnt": burnt, "sizes": {e.salida: R.dimensionar(c, d, e.salida) for e in c.elementos if isinstance(e, R.Etapa)}, "says": {o: _function(w, d, rows, o) for o in w.outs}}
 
 
-def _function(w: C.Written, rows, node: str) -> str:
+def _function(w: C.Written, d: R.Datos, rows, node: str) -> str:
     values = [r.valores[node] for r in rows]
     names = w.circuit.entradas
+    rings = [int(v == "X" and R.oscila(w.circuit, d, w.circuit.vector(m)) is not None) for m, v in enumerate(values)]
+    if any(rings):
+        rest = [v for v, ring in zip(values, rings) if not ring]
+        return "oscila" if not rest else f"oscila si {C.minimal(names, rings)} = 1" + (f"; si no, {C.minimal(names, values)}" if all(v in (0, 1) for v in rest) else "")
     text = C.minimal(names, values)
     if any(v in ("Z", "X") for v in values):
         if any(not r.estable or r.estados[node] == "indeterminado" and "flotante" not in r.estados.values() for r in rows):
@@ -182,10 +186,13 @@ class CmosBridge(_Saved):
             t = self._change()
             state, hot = t.ahora, t
         v = {} if self._section == "size" or self._section == "hand" and not self._hand.get("shown") or state is None else state.valores
+        turning = bool(v) and self._turns_with(state) is not None
+        if turning:                                         # no hay un valor que enseñar: solo lo que hacen las entradas
+            v, hot = {x: state.valores[x] for x in c.entradas}, None
         stages = []
         for e in c.elementos:
             x = v.get(e.salida)
-            s = {"name": e.salida, "value": "" if x is None else str(x), "tone": "bad" if v and state.estados[e.salida] == "corto" else "ink", "hotN": [], "hotP": [], "hide": ""}
+            s = {"name": e.salida, "value": "" if x is None else str(x), "tone": "bad" if v and not turning and state.estados[e.salida] == "corto" else "ink", "hotN": [], "hotP": [], "hide": ""}
             if isinstance(e, R.Paso):
                 on = None if not v else v.get(e.puerta) == (0 if e.tipo == "p" else 1)
                 s |= {"pass": [e.entrada, e.puerta, e.tipo, on], "other": e.negada}
@@ -196,7 +203,7 @@ class CmosBridge(_Saved):
                     s["hide"] = which if self._hand["tree"] is None else ""
                     n, p = (self._hand["tree"] or n, p) if which == "n" else (n, self._hand["tree"] or p)
                 s |= {"n": _tree(n), "p": _tree(p)}
-                if v and (hot is None or hot.salto(e.salida)):
+                if v and not turning and (hot is None or hot.salto(e.salida)):
                     for key, r, kind in (("hotN", n, "n"), ("hotP", p, "p")):
                         s[key] = [".".join(map(str, k)) for k, _g in R.camino(r, v, kind)]
             stages.append(s)
@@ -276,9 +283,11 @@ class CmosBridge(_Saved):
 
     @Property("QVariant", notify=changed)
     def waves(self) -> dict:
-        if self._found is None or self._section != "waves":
+        if self._found is None or self._section not in ("waves", "delay"):
             return {"rows": []}
         c = self._found["w"].circuit
+        if self._section == "delay" or not c.entradas:
+            return self._ring_waves()
         seen: dict[str, str] = dict.fromkeys(c.nodos, "")
         v: dict | None = None
         for k in range(SLOTS):
@@ -288,6 +297,37 @@ class CmosBridge(_Saved):
                 seen[x] += str(v[x])
         rows = [{"name": x, "tone": "input", "runs": _runs(b)} for x, b in self._bits.items()] + [{"name": x, "tone": "made", "runs": _runs(b)} for x, b in seen.items()]
         return {"rows": rows, "start": 0.0, "end": float(SLOTS), "total": float(SLOTS), "step": 1.0, "lines": [float(k) for k in range(SLOTS + 1)], "ticks": [[float(k), str(k)] for k in range(0, SLOTS + 1, 2)], "marks": [], "lates": []}
+
+    def _ring(self) -> R.Oscilacion | None:
+        return R.oscila(self._found["w"].circuit, self._found["d"], self._pair[1])
+
+    def _turns_with(self, s: R.Estado) -> R.Oscilacion | None:
+        if s.estable and "X" not in s.valores.values():
+            return None
+        c = self._found["w"].circuit
+        return R.oscila(c, self._found["d"], {x: s.valores[x] for x in c.entradas})
+
+    def _ring_waves(self) -> dict:
+        """Dos vueltas de la oscilación."""
+        o = self._ring()
+        if o is None:
+            return {"rows": []}
+        T = float(o.periodo)
+        rows = []
+        for x, v in o.valores.items():
+            cuts, value = [0.0], v
+            runs = []
+            for t, y in [(float(t) + k * T, y) for k in (0, 1) for t, n, y, _r in o.cambios if n == x]:
+                if y != value:
+                    if t > cuts[-1]:
+                        runs.append([cuts[-1] / T, t / T, str(value)])
+                    cuts.append(t)
+                    value = y
+            if cuts[-1] < 2 * T:
+                runs.append([cuts[-1] / T, 2.0, str(value)])
+            rows.append({"name": x, "tone": "made", "runs": runs})
+        quarter = [k / 2 for k in range(5)]
+        return {"rows": rows, "start": 0.0, "end": 2.0, "total": 2.0, "step": 0.5, "lines": quarter, "ticks": [[q, C.show(o.periodo * Fraction(q), "s")] for q in quarter], "marks": [], "lates": []}
 
     # -- completar una red
     def _begin(self, node: str = "", net: str = "p") -> None:
@@ -377,7 +417,8 @@ class CmosBridge(_Saved):
                "facts": [{"name": o, "value": f["says"][o], "note": ""} for o in w.outs] + [{"name": "Transistores", "value": str(c.transistores), "note": f"en {len(c.elementos)} etapa{'s' if len(c.elementos) != 1 else ''}"}]}
         if self._section == "see":
             s = self._state
-            out["states"] = [f"{x}: {_STATE[e]}." for x, e in s.estados.items() if e in _STATE] + ([] if s.estable else ["El circuito no se queda quieto: es un lazo que oscila."])
+            ring = self._turns_with(s)
+            out["states"] = [f"Con estas entradas el circuito oscila: un cambio da vueltas y cada {C.show(ring.periodo, 's')} se repite todo ({C.show(1 / ring.periodo, 'Hz')})."] if ring else [f"{x}: {_STATE[e]}." for x, e in s.estados.items() if e in _STATE] + ([] if s.estable else ["El circuito no se queda quieto: es un lazo que oscila."])
             if len(names) <= 6:
                 out["table"] = {"heads": [*names, *c.nodos], "rows": [[*(str(x) for x in c.vector(m).values()), *(str(r.valores[x]) for x in c.nodos)] for m, r in enumerate(f["rows"])]}
                 out["now"] = sum(self._inputs[x] << (len(names) - 1 - i) for i, x in enumerate(names))
@@ -398,6 +439,11 @@ class CmosBridge(_Saved):
 
     def _delays(self, f: dict) -> dict:
         w, c = f["w"], f["w"].circuit
+        ring = self._ring()
+        if ring:
+            return self._turns(f, ring)
+        if R.oscila(c, f["d"], self._pair[0]):
+            return {"warn": ["Con las entradas de «Antes» el circuito oscila: no hay un punto de partida desde el que medir."]}
         t = self._change()
         rows, lead = [], []
         for s in t.saltos:
@@ -420,6 +466,19 @@ class CmosBridge(_Saved):
             out["warn"] = ["No cambia ningún nodo entre los dos valores."]
         return out
 
+    def _turns(self, f: dict, ring: R.Oscilacion) -> dict:
+        """Una vuelta de la oscilación."""
+        c, d = f["w"].circuit, f["d"]
+        T, rows, power = ring.periodo, [], Fraction(0)
+        for t, x, y, late in ring.cambios:
+            q = R.capacidad(c, d, x).total
+            rows.append([x, "sube" if y else "baja", C.show(late / q, "Ω"), C.show(q, "F"), C.show(t - late, "s"), C.show(t, "s")])
+            power += y * q * d.vdd**2 / T
+        one = sum(r[3] for r in ring.cambios) == T
+        return {"tiles": [{"name": "Periodo", "value": C.show(T, "s"), "note": "la suma de los retardos de una vuelta" if one else ""}, {"name": "Frecuencia", "value": C.show(1 / T, "Hz"), "note": "1/T"},
+                          {"name": "Potencia dinámica", "value": C.show(power, "W"), "note": "Σ C·V_DD²·f"}],
+                "steps": rows, "warn": ["Con las entradas de «Después» el circuito no se queda quieto: oscila. Cada etapa cambia una vez arriba y otra abajo en cada vuelta." if one else "Con las entradas de «Después» el circuito no se queda quieto: oscila."], "worst": [], "caps": self._caps(f, list(ring.valores))}
+
     @staticmethod
     def _caps(f: dict, nodes: list[str]) -> list[str]:
         """De dónde sale la capacidad de cada nodo."""
@@ -432,6 +491,8 @@ class CmosBridge(_Saved):
 
     def _powers(self, f: dict) -> dict:
         c, d = f["w"].circuit, f["d"]
+        if any(R.oscila(c, d, v) for v in self._pair):
+            return {"warn": ["Con esas entradas el circuito oscila y gasta sin que cambie nada más. Lo que gasta está en Retardos."]}
         hz = C.number(self._f, "La frecuencia")
         spent = R.consumo(c, d, self._pair, hz)
         total = sum((g.potencia for g in spent), Fraction(0))

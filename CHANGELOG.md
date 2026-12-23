@@ -5,6 +5,7 @@
 - De una función a sus transistores, o al revés: se escribe el circuito y sale lo que hace. Con puertas, redes sueltas, transistores de paso, tres estados y latches dinámicos.
 - Se tocan las entradas o los propios transistores y se ve por dónde conduce, si hay cortocircuito o si la salida queda al aire.
 - Retardos con su fórmula y su peor caso, consumo, medidas para igualar subida y bajada, y cronograma.
+- Osciladores en anillo: periodo, frecuencia, consumo y sus ondas.
 - «Completar una red»: se da media puerta, se pone la otra y se corrige enseñando el caso que falla.
 - Dos calculadoras más: conectar dos familias lógicas y resistencia de pull-up.
 - Fallo corregido en el circuito escrito de Cronogramas y Logigrama: `AB'` se leía como (A·B)' y ahora es A·B'. Un circuito guardado que lo use cambia de resultado.

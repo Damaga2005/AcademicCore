@@ -133,7 +133,7 @@ Column {
         WaveItem {
             id: wave
             objectName: "cmosWaves"
-            visible: root.a.now === "waves"
+            visible: (plot?.rows?.length ?? 0) > 0
             width: board.inside
             height: implicitHeight
             names: Math.min(140, Math.max(64, width * 0.12))
@@ -143,7 +143,7 @@ Column {
             property int row: 0
             property int slot: 0
             picked: activeFocus ? ({ row: row, slot: slot, c0: -1, c1: -1, r0: -1, r1: -1 }) : ({})
-            activeFocusOnTab: visible
+            activeFocusOnTab: root.a.now === "waves" && inputs > 0
             Accessible.role: Accessible.Graphic
             Accessible.name: "Cronograma"
             readonly property int inputs: (root.v.inputs ?? []).length
@@ -152,9 +152,9 @@ Column {
             Keys.onUpPressed: row = Math.max(0, row - 1)
             Keys.onDownPressed: row = Math.min(inputs - 1, row + 1)
             Keys.onSpacePressed: cmos.draw(row, slot)
-            TapHandler { onTapped: point => { const s = wave.under(point.position.x, point.position.y); if (s.inside && s.row >= 0) cmos.draw(s.row, s.slot) } }
+            TapHandler { onTapped: point => { const s = wave.under(point.position.x, point.position.y); if (root.a.now === "waves" && s.inside && s.row >= 0) cmos.draw(s.row, s.slot) } }
         }
-        Words { visible: root.a.now === "waves"; font.pixelSize: 12; text: "Pulsa una entrada para cambiarla en ese tramo. Sin retardos: cada nodo, ya asentado. A media altura y a rayas, un nodo que nadie mueve." }
+        Words { visible: root.a.now === "waves" && wave.inputs > 0; font.pixelSize: 12; text: "Pulsa una entrada para cambiarla en ese tramo. Sin retardos: cada nodo, ya asentado. A media altura y a rayas, un nodo que nadie mueve." }
         Words { visible: root.a.now === "see"; font.pixelSize: 12; text: "Pulsa una entrada o un transistor. En color y más gruesos, los transistores por los que la salida se une a V_DD o a masa." }
         Repeater { model: root.v.states ?? []; Words { required property string modelData; objectName: "cmosState"; width: board.inside; color: Theme.warning_ink; text: modelData } }
         Repeater { model: root.v.warn ?? []; Words { required property string modelData; objectName: "cmosWarn"; width: board.inside; color: Theme.warning_ink; text: modelData } }

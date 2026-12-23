@@ -39,6 +39,7 @@ EXAMPLES = (
     ("Multiplexor", "nS = S'\nF = (nS·A' + S·B')' [C=50f]", "S elige qué entrada pasa: A con S = 0 y B con S = 1."),
     ("Tres estados", "nA = A'\nnE = E'\nF = N(nA·E) P(nA·nE) [C=50f]", "Con E = 0 no conduce ninguna red: la salida queda en alta impedancia (Z)."),
     ("Latch dinámico", "a = PASO(D, CLK)\nb = a'\nQ = b'", "Con CLK = 0 nadie mueve «a»: guarda su carga, y Q recuerda el dato."),
+    ("Anillo", "V1 = (EN·V3)'\nV2 = V1'\nV3 = V2'", "Tres inversiones en lazo. Con EN = 1 un cambio da vueltas sin parar: oscila, y su periodo está en Retardos."),
 )
 
 _LINE = re.compile(r"([A-Za-z_]+\d*)\s*=\s*([^\[\]]*?)\s*(?:\[([^\[\]]*)\])?\Z", re.S)
@@ -172,8 +173,6 @@ def read(text: str) -> Written:
         made[name] = _body(reader, body, n)
     used = {x for e in made.values() for x in _names(e)}
     inputs = tuple(dict.fromkeys([x for x in declared if x in used] + [x for x in reader.seen if x not in made]))
-    if not inputs:
-        raise ValidationError("No hay ninguna entrada: todas las señales están definidas.")
     if len(inputs) > MAX_INPUTS:
         raise ValidationError(f"Como mucho {MAX_INPUTS} entradas; hay {len(inputs)}.")
     maker = _Maker(made, names | set(inputs))

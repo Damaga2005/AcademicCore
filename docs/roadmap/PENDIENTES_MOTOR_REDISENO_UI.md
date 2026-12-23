@@ -1453,7 +1453,7 @@ Pantallas del rediseño:
 | DG-7 | Falta | CMOS: redes de transistores como interruptores | hecho |
 | DG-8 | Falta | CMOS: retardos RC, consumo y dimensionado | hecho |
 | DG-9 | Falta | CMOS: síntesis desde expresión y corrección de redes | hecho |
-| DG-10 | Falta | CMOS: realimentación y oscilador en anillo | pendiente |
+| DG-10 | Falta | CMOS: realimentación y oscilador en anillo | en parte |
 | DG-11 | Validar | Validar CMOS contra el motor | en parte |
 | DG-12 | Validar | Transcribir el resto de los exámenes de Disseny Digital | pendiente |
 
@@ -1521,7 +1521,7 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** Circuitos con lazo (oscilador en anillo, transistor de paso realimentado): periodo, conflicto de niveles.
 - **Evidencia / dónde:** QT25 b–d, QP25 (no soportados).
-- **Estado:** pendiente
+- **Estado:** en parte. Periodo, frecuencia y consumo de un lazo que oscila, en `redes_cmos.oscila` (contra N·(t_PHL + t_PLH) y una simulación de paso fijo). Faltan los lazos con transistores de paso y el conflicto de niveles; QT25 b-d no se ha pasado porque la maqueta no trae su solución.
 
 #### DG-11 · Validar CMOS contra el motor
 
@@ -2235,7 +2235,7 @@ Hecho — **Transistores CMOS** (`domain/digital/redes_cmos.py`, `application/cm
 - Completar una red: se da media puerta y se escribe o se construye la otra; si falla, se dice en qué caso y se ve.
 - Diferencia con la maqueta: el circuito se escribe, y la curva eléctrica del inversor es la calculadora de Dispositivos.
 
-Límites: retardo RC de primer orden, sin nodos internos, capacidad de difusión ni el factor 0,69; los transistores de paso no aportan retardo ni capacidad de canal; sin fugas ni corriente de cortocircuito; los peores casos se buscan hasta 5 entradas. Los lazos se reconocen, pero no se halla su periodo (DG-10). Las formas de montar una función son las mejores entre las que se prueban, no el mínimo demostrado.
+Límites: retardo RC de primer orden, sin nodos internos, capacidad de difusión ni el factor 0,69; los transistores de paso no aportan retardo ni capacidad de canal; sin fugas ni corriente de cortocircuito; los peores casos se buscan hasta 5 entradas. El periodo de un lazo que oscila se halla con un solo cambio dando vueltas, y no si hay transistores de paso (DG-10). Las formas de montar una función son las mejores entre las que se prueban, no el mínimo demostrado.
 
 Hecho — **Cronogramas** (`application/logic_netlist.py`, `logic_waves.py`; `ui/qml_logic_waves.py`, `ui/qml_wave_item.py`; `LogicWaves.qml`):
 
