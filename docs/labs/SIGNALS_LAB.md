@@ -9,7 +9,8 @@
 
 El texto de abajo se conserva como se escribió: es un diseño, y **no todo lo diseñado se construyó**. «Cerrado» (siguiente párrafo) se refiere al núcleo y al bloque TRS con el alcance de la matriz, no a todo este documento. Comprobado hoy contra el árbol:
 
-- **No existe:** las pestañas «Prácticas», «Ejercicios» y «Calculadoras» ni los guiones P0–P11; el generador sembrado de ejercicios, el corrector y el tipo de pregunta «señales»; el informe de práctica; el formato `signals-lab/1`; la sonificación; la ventana flat-top; MP3; los adaptadores `waveform_to_signal` y `AnalogFilterPrototype`; los módulos `generator.py`, `resolution.py`, `process.py`, `exact.py`, `verify.py`, los `application/signals_*` salvo la fachada, `infrastructure/audio.py` y `oracles.py`, `ui/signals_page.py` y `ui/plot/`.
+- **No existe:** las pestañas «Prácticas», «Ejercicios» y «Calculadoras» ni los guiones P0–P11; el generador sembrado de ejercicios, el corrector y el tipo de pregunta «señales»; el informe de práctica; el formato `signals-lab/1`; MP3; los módulos `generator.py`, `resolution.py`, `process.py`, `exact.py`, `verify.py`, los `application/signals_*` salvo la fachada, `infrastructure/audio.py` y `oracles.py`, `ui/signals_page.py` y `ui/plot/`.
+- **Añadido el 2026-12-23, solo en el motor (sin interfaz):** la ventana flat-top (`windows`), la sonificación (`sonification.sonify_curve`), `application/signals_waveform.waveform_to_signal` y `AnalogFilterPrototype` (`analog_filter_prototype`; importa orden y polos de `circuits/filtros_aprox.py`, solo paso bajo y paso alto, sin `AnalogFilterRealization`).
 - **Existe de otra forma:** la fachada es `application/signals_service.py`; la interfaz son 17 pestañas (`SIGNALS_UI_TABS.md`) en `ui/signals_lab.py` y `ui/signals_*.py`; las pruebas se llaman `tests/test_signals_*.py`; la generación de código es solo para cascadas biquad (C, Python, MATLAB).
 - **Menos de lo diseñado:** la reproducción de audio solo funciona en Windows (`winsound`), no hay QtMultimedia; NumPy no está en `requirements.txt` (D2 decía añadirlo como recomendado).
 - **No están en el repositorio:** `math_catalog/`, `guias_upc/` y el material de OneDrive que se citan como fuentes.
@@ -751,7 +752,7 @@ Los enunciados traen una gráfica de `\|X[k]\|` que la aplicación no puede leer
 | Hamming | `0,54 − 0,46 cos(2πn/(L−1))` | 2 | `4/L` | −42,5 dB | `≈ 0,54 L` | 1,36 | 1,78 dB |
 | Blackman | `0,42 − 0,5cos(2πn/(L−1)) + 0,08cos(4πn/(L−1))` | 3 | `6/L` | −58,1 dB | `≈ 0,42 L` | 1,73 | 1,10 dB |
 | Kaiser `β` | `I₀(β√(1−(2n/(L−1)−1)²))/I₀(β)` | depende de `β` | creciente con `β` | decreciente con `β` (`β = 0` es la rectangular) | integral | creciente | decreciente |
-| Flat-top *(hoy: no implementada)* | suma de 5 cosenos | muy ancho | ≈ 10 bins | muy bajo | — | alto | < 0,01 dB (medida de amplitud) |
+| Flat-top *(hoy: implementada; medido: primer cero ≈ 5 bins, lateral −93 dB con L grande, −88 dB con L = 64, rizado < 0,01 dB)* | suma de 5 cosenos | muy ancho | ≈ 10 bins | muy bajo | — | alto | < 0,01 dB (medida de amplitud) |
 
 Los valores del flat-top y la dependencia de `β` de la Kaiser se **miden** en SG-2 y se fijan como dorados; no se citan aquí números sin medirlos.
 

@@ -37,7 +37,7 @@ TYPES = [
     ("Transformada Z y funciones de transferencia", "transfer_function minimum_phase unit_circle_sweep dsp/ztrans "
      "dsp/margins_d dsp/report dsp/__init__"),
     ("Filtros FIR", "template fir_design fir_parks_mcclellan fir_window_template dsp/filters"),
-    ("Filtros IIR, precisión y coma fija", "iir_design iir_prototypes biquad_sos direct_form_precision fixed_point_dsp"),
+    ("Filtros IIR, precisión y coma fija", "analog_filter_prototype iir_design iir_prototypes biquad_sos direct_form_precision fixed_point_dsp"),
     ("Multitasa y transformadas", "multirate polyphase_multirate discrete_transforms"),
     ("Procesos, detección, estimación y adaptativo", "stochastic_processes empirical_distribution error_surface "
      "wiener_filtering adaptive_filtering signal_detection parameter_estimation measurement_uncertainty gaussian_q"),
@@ -47,7 +47,7 @@ TYPES = [
     ("Canal, multiportadora, sincronización y arrays", "channel_impairments monte_carlo_ber ofdm_modulation "
      "mimo_communications carrier_symbol_synchronization sensor_array_processing radar_doppler trs_noise_link"),
     ("RF y líneas", "transmission_lines s_parameters touchstone_io rf_lines"),
-    ("Audio", "audio_synthesis audio_filtering audio_dither audio_wav_io audio_playback audio_lab"),
+    ("Audio", "audio_synthesis audio_filtering audio_dither audio_wav_io audio_playback audio_lab sonification"),
     ("Imagen y vídeo", "jpeg_baseline media_compression media_profiles media_quality_metrics motion_compensation"),
     ("Calculadoras", "calculators"),
 ]

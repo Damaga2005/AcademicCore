@@ -20,7 +20,7 @@ from typing import List, Optional, Tuple
 from academic_core.domain.circuits.mathlab.senales_energia_correlacion import periodo_comun
 from academic_core.domain.signals.conv import F_to_f
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.windows import WindowKind
+from academic_core.domain.signals.windows import WindowKind, get_window_samples
 from academic_core.domain.signals.errors import require_member
 from academic_core.domain.signals.errors import require_finite
 from .errors import engine_entry, fail_closed
@@ -118,6 +118,9 @@ def solve_inverse_spectrum(
 
     # 2. Deduce Window Length L
     L = L_hint or N
+    if nulls and L_hint is None and window_kind in (WindowKind.BLACKMAN, WindowKind.KAISER, WindowKind.FLATTOP):
+        # Until 2026-12-23 these fell through and returned L = N without saying so.
+        raise SignalsError(SignalsStatus.INVALID, f"reading L from a null is not supported for {window_kind.value}: give L_hint")
     if nulls and L_hint is None:
         # Find distance between first null and closest peak
         delta_k = min(abs(n - p[0]) for n in nulls for p in peaks) / float(null_order)
@@ -179,6 +182,8 @@ def solve_inverse_spectrum(
         sum_w = 0.54 * float(L)
     elif window_kind == WindowKind.BLACKMAN:
         sum_w = 0.42 * float(L)
+    elif window_kind == WindowKind.FLATTOP:
+        sum_w = sum(get_window_samples(WindowKind.FLATTOP, int(L)))
     else:
         sum_w = float(L)
 

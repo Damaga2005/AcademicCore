@@ -6,12 +6,12 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 
 | Clase | Evidencia | Funciones | % |
 |---|---|---:|---:|
-| A | solución oficial | 273 | 31.7 |
-| B | implementación de referencia externa | 240 | 27.9 |
-| C | valores o fórmulas escritos en el test | 340 | 39.5 |
+| A | solución oficial | 274 | 31.7 |
+| B | implementación de referencia externa | 244 | 28.2 |
+| C | valores o fórmulas escritos en el test | 339 | 39.2 |
 | D | solo propiedades, tipos o errores | 8 | 0.9 |
 | E | ningún test la nombra | 0 | 0.0 |
-| | **Total** | 861 | 100 |
+| | **Total** | 865 | 100 |
 
 ## Prueba de mutación
 
@@ -24,7 +24,7 @@ Se altera un operador o una constante dentro de la función (hasta dos alteracio
 | abierta | alguna alteración que cambia el resultado no se detecta | 0 |
 | salida | sin operador que alterar: al cambiar el valor devuelto (o borrar el cuerpo) algún test falla | 171 |
 | sin-punto | no hay nada que alterar ni se ha perturbado la salida: esta prueba no dice nada | 0 |
-| sin-medir | función posterior a la medición | 3 |
+| sin-medir | función posterior a la medición | 7 |
 
 Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687 contando las equivalentes (100.0 %).
 
@@ -75,18 +75,18 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 |---:|---|---:|---:|---:|---:|---:|---:|
 | 1 | Base y soporte | 38 | 35 | 28 | 7 | 0 | 108 |
 | 2 | Señales y sistemas en tiempo | 83 | 7 | 6 | 1 | 0 | 97 |
-| 3 | Fourier y espectro | 25 | 24 | 17 | 0 | 0 | 66 |
+| 3 | Fourier y espectro | 25 | 25 | 16 | 0 | 0 | 66 |
 | 4 | Muestreo y cuantificación | 10 | 6 | 16 | 0 | 0 | 32 |
 | 5 | Transformada Z y funciones de transferencia | 62 | 19 | 23 | 0 | 0 | 104 |
 | 6 | Filtros FIR | 12 | 10 | 7 | 0 | 0 | 29 |
-| 7 | Filtros IIR, precisión y coma fija | 20 | 11 | 25 | 0 | 0 | 56 |
+| 7 | Filtros IIR, precisión y coma fija | 21 | 13 | 25 | 0 | 0 | 59 |
 | 8 | Multitasa y transformadas | 0 | 3 | 19 | 0 | 0 | 22 |
 | 9 | Procesos, detección, estimación y adaptativo | 5 | 28 | 54 | 0 | 0 | 87 |
 | 10 | Modulación y comunicaciones digitales | 9 | 12 | 38 | 0 | 0 | 59 |
 | 11 | Codificación de canal | 2 | 3 | 14 | 0 | 0 | 19 |
 | 12 | Canal, multiportadora, sincronización y arrays | 2 | 26 | 34 | 0 | 0 | 62 |
 | 13 | RF y líneas | 4 | 28 | 27 | 0 | 0 | 59 |
-| 14 | Audio | 0 | 12 | 17 | 0 | 0 | 29 |
+| 14 | Audio | 0 | 13 | 17 | 0 | 0 | 30 |
 | 15 | Imagen y vídeo | 0 | 16 | 9 | 0 | 0 | 25 |
 | 16 | Calculadoras | 1 | 0 | 6 | 0 | 0 | 7 |
 
@@ -141,7 +141,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `backend` | `BackendAdapter.fftshift` | B | detectada | `test_signals_oracle_dsp_misc.py::test_spectrum_size_with_zero_padding` |
 | `backend` | `BackendAdapter.ifft` | B | detectada | `test_signals_fourier_series_ops.py::test_dfs_synthesis_matches_numpy_ifft` |
 | `backend` | `BackendAdapter.ifftshift` | B | detectada | `test_signals_oracle_core_math.py::test_backend_and_decibels` |
-| `backend` | `BackendAdapter.linspace` | B | detectada | `test_signals_block_diagrams.py::test_series_parallel_feedback_match_frequency_algebra` |
+| `backend` | `BackendAdapter.linspace` | B | detectada | `test_signals_analog_filter_prototype.py::test_template_is_met_on_both_bands_and_poles_are_stable` |
 | `backend` | `BackendAdapter.ones` | B | equivalente | `test_signals_fdm_dft_reading.py::test_recovers_gains_against_numpy_fft` |
 | `backend` | `BackendAdapter.unwrap` | B | detectada | `test_signals_oracle_sensitivity.py::test_backend_against_numpy` |
 | `backend` | `BackendAdapter.zeros` | A | detectada | `test_circuits_mit_ocw_6003_examenes.py::test_f09q3_p2_diseno_ct_ceros_y_ganancia_en_continua_parcial` |
@@ -362,7 +362,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `stft` | `stft_roundtrip` | C | detectada | `test_signals_audit_fixes.py::test_stft_roundtrip_rectangular_is_exact` |
 | `welch` | `estimate_psd_welch` | B | detectada | `test_signals_stimulus_outcomes.py::test_welch_matches_time_power_on_a_stationary_stimulus` |
 | `windows` | `WindowSpec.first_null_F` | B | detectada | `test_signals_ui_engine_helpers.py::test_window_reference_first_null_and_sidelobe_match_measured_spectrum` |
-| `windows` | `analyze_window` | C | detectada | `test_signals_oracle_dsp_misc.py::test_kaiser_figures_and_bessel` |
+| `windows` | `analyze_window` | B | detectada | `test_signals_windows_flattop.py::test_flat_main_lobe_low_sidelobes_and_first_null` |
 | `windows` | `bessel_i0` | C | equivalente | `test_signals_oracle_dsp_misc.py::test_kaiser_figures_and_bessel` |
 | `windows` | `get_window_samples` | B | detectada | `test_signals_stimulus_outcomes.py::test_gaussian_reaches_the_gabor_bound` |
 | `windows` | `make_window_signal` | C | detectada | `test_signals_oracle_filters_audio.py::test_window_analysis_matches_scipy` |
@@ -560,6 +560,9 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 
 | Módulo | Función | Clase | Mutación | Test que la respalda |
 |---|---|---|---|---|
+| `analog_filter_prototype` | `AnalogFilterPrototype.attenuation_db_at_hz` | B | sin-medir | `test_signals_analog_filter_prototype.py::test_template_is_met_on_both_bands_and_poles_are_stable` |
+| `analog_filter_prototype` | `AnalogFilterPrototype.magnitude_at_hz` | A | sin-medir | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
+| `analog_filter_prototype` | `analog_filter_prototype` | B | sin-medir | `test_signals_analog_filter_prototype.py::test_template_is_met_on_both_bands_and_poles_are_stable` |
 | `iir_design` | `IIRDesignResult.direct_form_precision` | A | salida | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` |
 | `iir_design` | `IIRDesignResult.max_pole_modulus` | A | salida | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` |
 | `iir_design` | `IIRDesignResult.order` | A | salida | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` |
@@ -988,6 +991,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `audio_playback` | `AudioPlaybackService.play_samples` | C | detectada | `test_signals_oracle_core_math.py::test_audio_playback_reports_whether_it_could_play` |
 | `audio_playback` | `AudioPlaybackService.play_wav_bytes` | C | salida | `test_signals_oracle_core_math.py::test_audio_playback_reports_whether_it_could_play` |
 | `audio_playback` | `AudioPlaybackService.stop` | B | salida | `test_signals_fir_window_template.py::test_design_meets_the_template_on_an_independent_grid` |
+| `sonification` | `sonify_curve` | B | sin-medir | `test_signals_sonification.py::test_pitch_follows_the_curve_and_ends_are_faded` |
 
 ## 15. Imagen y vídeo
 

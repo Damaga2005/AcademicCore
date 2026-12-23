@@ -27,6 +27,7 @@ class WindowKind(str, Enum):
     HAMMING = "HAMMING"
     BLACKMAN = "BLACKMAN"
     KAISER = "KAISER"
+    FLATTOP = "FLATTOP"
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,10 @@ class WindowSpec:
         """First null of the main lobe in cycles/sample: null_F_factor / L.
         Added 2026-12-19 (SIG-GAP-03: the filter tab wrote 2/L by hand)."""
         return self.null_F_factor / float(self.L)
+
+
+#: a0..a4 of the flat-top window; its coherent gain tends to a0.
+FLATTOP_COEFFS = (0.21557895, 0.41663158, 0.277263158, 0.083578947, 0.006947368)
 
 
 @engine_entry
@@ -126,6 +131,14 @@ def get_window_samples(
             else:
                 out.append(1.0)
 
+        elif kind == WindowKind.FLATTOP:
+            # 5-term flat-top (the coefficients of MATLAB/SciPy ``flattopwin``), centered:
+            # every term adds at n = 0. For amplitude reading; it takes negative values.
+            if M <= 0.5:
+                raise SignalsError(SignalsStatus.INVALID, "the flat-top window needs L >= 3")
+            x = math.pi * n_c / M
+            out.append(sum(a * math.cos(i * x) for i, a in enumerate(FLATTOP_COEFFS)))
+
         elif kind == WindowKind.KAISER:
             if M > 0 and abs(n_c) <= M:
                 arg = beta * math.sqrt(max(0.0, 1.0 - (n_c / M) ** 2))
@@ -197,6 +210,9 @@ def analyze_window(
     elif kind == WindowKind.BLACKMAN:
         sidelobe_db = -58.0
         null_F = 3.0
+    elif kind == WindowKind.FLATTOP:
+        sidelobe_db = -93.0  # measured, L = 64 and 1024 (tests)
+        null_F = 5.0
     elif kind == WindowKind.KAISER:
         # empirical sidelobe relation for Kaiser
         sidelobe_db = -20.0 - 14.1 * beta / math.pi
