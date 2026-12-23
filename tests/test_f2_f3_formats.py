@@ -546,3 +546,45 @@ def test_word_powers_stay_text_not_loose_equations():
                         "<w:t xml:space=\'preserve\'>−12 </w:t></w:r>")
     (node,) = _run(run)
     assert node.kind == "text" and node.attrs["value"] == "⁻¹² "
+
+
+def _line(text, left, baseline, size=10.0, font="CMR10"):
+    from academic_core.documents.pdf_hybrid import Glyph
+
+    return [Glyph(c, left + 5 * i, baseline, left + 5 * i + 4, baseline + 0.7 * size, size, baseline, font)
+            for i, c in enumerate(text)]
+
+
+def test_editable_pdf_keeps_prose_as_text_and_formulas_as_pictures():
+    from academic_core.documents import pdf_hybrid as H
+
+    prose = _line("Sea la funcion continua", 72, 700) + _line("2", 190, 704, 7.0)
+    fraction = _line("x+1", 200, 660, font="CMMI10") + _line("x-1", 200, 649, font="CMMI10")
+    arrow = _line("campo electrico S", 72, 600, font="MathematicalPi-One")
+    blocks = H.page_blocks(prose + fraction + arrow)
+    assert [kind for kind, _ in blocks] == ["text", "picture", "picture"]
+    assert blocks[0][1] == "Sea la funcion continua²"
+    placed = sum(len([g for g in r.glyphs if not g.char.isspace()]) for r in H.regions(prose + fraction + arrow))
+    assert placed == sum(not g.char.isspace() for g in prose + fraction + arrow)  # nothing is lost
+
+
+def test_two_column_and_empty_pages_stay_whole():
+    from academic_core.documents import pdf_hybrid as H
+
+    two = [g for row in range(14) for x in (50, 330)
+           for g in _line("palabras de una columna", x, 700 - 20 * row)]
+    doc = H.build([(two, [], (600.0, 800.0)), ([], [], (600.0, 800.0))])
+    refs = [n.children[0].attrs["blob_ref"] for n in doc.children]
+    assert refs == ["crop:0:0.00:0.00:600.00:800.00", "crop:1:0.00:0.00:600.00:800.00"]
+
+
+def test_editable_export_of_a_real_pdf(core):
+    pytest.importorskip("pypdfium2")
+    import io
+    import zipfile
+
+    rep = core.ingest.import_bytes(_two_page_pdf(), "s.pdf")
+    page = core.documents.export_editable(rep.stable_id, "html").decode("utf-8")
+    assert "teorema de Stokes" in page and "crop:" not in page
+    package = zipfile.ZipFile(io.BytesIO(core.documents.export_editable(rep.stable_id, "docx")))
+    assert "teorema de Stokes" in package.read("word/document.xml").decode("utf-8")

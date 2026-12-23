@@ -53,7 +53,7 @@ def _inline_images(body: str, images: Images) -> str:
             return match.group(0)
         return f'src="data:{kind[1]};base64,{base64.b64encode(data).decode("ascii")}"'
 
-    return re.sub(r'src="(cas:[0-9a-f]+)"', swap, body)
+    return re.sub(r'src="((?:cas|crop):[0-9a-f:.]+)"', swap, body)
 
 
 def page(doc, body: str, head: str = "") -> str:

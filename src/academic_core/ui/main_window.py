@@ -1509,11 +1509,11 @@ class AcademicMainWindow(QMainWindow):
         faithful = False
         if original is not None and fmt in ("html", "docx"):
             faithful = confirm(
-                self, "La copia fiel pone cada página como imagen: fórmulas exactas, texto no editable.\n"
-                "El texto editable es el extraído del PDF: las fórmulas salen mal.", title="Exportar",
-                confirm_text="Copia fiel", cancel_text="Texto editable")
+                self, "Copia fiel: cada página como imagen; nada cambia, pero no se puede editar.\n"
+                "Editable: el texto se puede corregir; las fórmulas y figuras van como recortes exactos.",
+                title="Exportar", confirm_text="Copia fiel", cancel_text="Editable")
         rows = self.app.documents.list(sid)
-        if not rows and not (faithful or (original is not None and fmt == "pdf")):
+        if not rows and original is None:
             dialogs.warning(self, "Exportar", "Genera primero un documento")
             return
         row = max(rows, key=lambda r: (r["resource_version"], r["created_at"])) if rows else None
@@ -1526,8 +1526,9 @@ class AcademicMainWindow(QMainWindow):
         try:
             if original is not None and fmt == "pdf":
                 Path(path).write_bytes(original)  # already a PDF: the exact file
-            elif faithful:
-                Path(path).write_bytes(self.app.documents.export_pages(sid, fmt))
+            elif original is not None and fmt in ("html", "docx"):
+                service = self.app.documents
+                Path(path).write_bytes((service.export_pages if faithful else service.export_editable)(sid, fmt))
             elif fmt == "pdf":
                 from academic_core.ui.document_pdf import html_to_pdf, katex_url
                 html_to_pdf(self.app.documents.export(sid, version, parser, "print", katex_url()), path)

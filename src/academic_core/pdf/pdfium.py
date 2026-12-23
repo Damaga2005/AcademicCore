@@ -254,3 +254,91 @@ def _highlight(page, image, marks):
         return ImageChops.multiply(image, overlay) if spans else image
     finally:
         textpage.close()
+
+
+def layout(data: bytes):
+    """Per page: ``(glyphs, drawing boxes, size)`` for ``documents.pdf_hybrid``."""
+    import ctypes
+
+    from academic_core.documents.pdf_hybrid import Glyph
+
+    pdfium = _module()
+    raw = pdfium.raw
+    pages = []
+    with _LOCK:
+        document = pdfium.PdfDocument(data)
+        try:
+            for number in range(len(document)):
+                page = document[number]
+                textpage = page.get_textpage()
+                width, height = page.get_size()
+                glyphs = []
+                name, flags = ctypes.create_string_buffer(128), ctypes.c_int()
+                x, y = ctypes.c_double(), ctypes.c_double()
+                for index in range(textpage.count_chars()):
+                    code = raw.FPDFText_GetUnicode(textpage.raw, index)
+                    if not code or 0xD800 <= code <= 0xDFFF:
+                        continue
+                    left, bottom, right, top = textpage.get_charbox(index)
+                    raw.FPDFText_GetCharOrigin(textpage.raw, index, x, y)
+                    raw.FPDFText_GetFontInfo(textpage.raw, index, name, 128, ctypes.byref(flags))
+                    char = chr(code)
+                    glyphs.append(Glyph(" " if code < 32 else char, left, bottom, right, top,
+                                        raw.FPDFText_GetFontSize(textpage.raw, index), y.value,
+                                        name.value.decode("latin-1")))
+                boxes = []
+                for item in page.get_objects():
+                    if item.type not in (raw.FPDF_PAGEOBJ_PATH, raw.FPDF_PAGEOBJ_IMAGE,
+                                         raw.FPDF_PAGEOBJ_SHADING, raw.FPDF_PAGEOBJ_FORM):
+                        continue
+                    if item.type == raw.FPDF_PAGEOBJ_PATH:
+                        fill, stroke = ctypes.c_int(), ctypes.c_int()
+                        raw.FPDFPath_GetDrawMode(item.raw, fill, stroke)
+                        if not fill.value and not stroke.value:
+                            continue  # a clipping path draws nothing
+                        colour = [ctypes.c_uint() for _ in range(4)]
+                        if not stroke.value and raw.FPDFPageObj_GetFillColor(item.raw, *colour) and all(
+                                c.value >= 250 for c in colour[:3]):
+                            continue  # nor does a white background
+                    # named get_bounds from pypdfium2 5, get_pos before
+                    where = getattr(item, "get_bounds", None) or item.get_pos
+                    left, bottom, right, top = where()
+                    left, bottom = max(left, 0.0), max(bottom, 0.0)
+                    right, top = min(right, width), min(top, height)
+                    area = max(right - left, 0) * max(top - bottom, 0)
+                    if right >= left and top >= bottom and area < 0.9 * width * height:
+                        boxes.append((left, bottom, right, top))
+                pages.append((glyphs, boxes, (width, height)))
+                textpage.close()
+                page.close()
+        finally:
+            document.close()
+    return pages
+
+
+def crops(data: bytes, dpi: int = 200):
+    """``picture(ref)`` cutting ``crop:page:left:bottom:right:top`` out of the pages."""
+    pdfium = _module()
+    rendered: dict[int, tuple] = {}
+
+    def picture(ref: str) -> bytes:
+        _, number, *box = ref.split(":")
+        number, (left, bottom, right, top) = int(number), map(float, box)
+        if number not in rendered:
+            rendered.clear()  # pictures are asked for in page order: keep one page
+            with _LOCK:
+                document = pdfium.PdfDocument(data)
+                try:
+                    page = document[number]
+                    scale = min(dpi / 72, _MAX_SIDE / max(page.get_size()))
+                    rendered[number] = (page.render(scale=scale).to_pil(), scale, page.get_size()[1])
+                    page.close()
+                finally:
+                    document.close()
+        image, scale, height = rendered[number]
+        buffer = io.BytesIO()
+        image.crop((int(left * scale), int((height - top) * scale),
+                    int(right * scale) + 1, int((height - bottom) * scale) + 1)).save(buffer, "PNG")
+        return buffer.getvalue()
+
+    return picture

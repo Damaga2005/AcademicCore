@@ -293,3 +293,19 @@ Las fórmulas de un PDF no se pueden reconstruir desde su texto; en su lugar:
 
 Límites: necesita pypdfium2; copia fiel hasta 300 páginas; en un escaneado no hay
 texto que resaltar.
+
+### Octava tanda (2026-12-23, PDF a Word/HTML editable; no recertificada)
+
+`documents/pdf_hybrid.py`: la prosa sale como texto editable (acentos de LaTeX
+recompuestos, exponentes y subíndices) y las fórmulas, figuras y tablas como
+recortes de la página. Las páginas a dos columnas y las que no tienen texto
+salen enteras como imagen.
+
+Medido sobre un corpus privado de 312 PDF (3.566 páginas): 0 errores; todos los
+caracteres con tinta acaban en el texto o dentro de un recorte. Eso no mide que
+el texto extraído sea correcto ni que cada recorte esté bien cortado: la
+apariencia se revisó a ojo en pocas páginas.
+
+Límites: la clasificación texto/fórmula es heurística (una fórmula corta en
+línea puede quedar como texto linealizado); el texto de una imagen o de un
+recorte no se puede editar.

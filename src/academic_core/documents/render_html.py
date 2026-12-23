@@ -66,7 +66,8 @@ def _inline(n) -> str:
         return f'<a href="{escape(target)}"{title}>' + "".join(_inline(c) for c in n.children) + "</a>"
     if k == "image":
         ref = escape(a.get("blob_ref") or a.get("title") or "")
-        return f'<img src="{ref}" alt="{escape(a.get("alt", ""))}"/>'
+        size = "".join(f' {name}="{int(a[name])}"' for name in ("width", "height") if a.get(name))
+        return f'<img src="{ref}" alt="{escape(a.get("alt", ""))}"{size}/>'
     if k == "equation":
         return _equation(a)
     if k == "ready_equation":

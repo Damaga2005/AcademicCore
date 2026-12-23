@@ -136,7 +136,8 @@ class _Media:
         extension, mime, width, height = kind
         number = len(self.parts) + 1
         self.parts.append((f"image{number}.{extension}", mime, data))
-        cx = min(width * 9525, _PAGE_EMU)  # 96 dpi, never wider than the page
+        shown = int(attrs.get("width") or 0) or width  # the printed size wins over the pixels
+        cx = min(shown * 9525, _PAGE_EMU)  # 96 dpi, never wider than the page
         cy = int(cx * height / width)
         alt = escape(attrs.get("alt", ""), {'"': "&quot;"})
         a = "http://schemas.openxmlformats.org/drawingml/2006/main"
