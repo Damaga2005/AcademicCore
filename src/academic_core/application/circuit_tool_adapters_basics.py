@@ -44,7 +44,7 @@ def divisor_diseno(vin: str, vout: str, serie: str = "E12", r_total: str | None 
 
 
 def millman(ramas: str):
-    """«12 V : 4; 0.5 A; 10 ohm»: fuente con su resistencia, corriente que entra al nudo y resistencia a masa."""
+    """«12 V : 4; 0.5 A; 10 ohm»: fuente con su resistencia, corriente que entra al nodo y resistencia a masa."""
     out = []
     for branch in (b.strip() for b in ramas.replace(",", ".").split(";") if b.strip()):
         source, colon, r = (x.strip() for x in branch.partition(":"))

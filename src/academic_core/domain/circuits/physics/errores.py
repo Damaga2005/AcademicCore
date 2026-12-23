@@ -18,6 +18,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
+from academic_core.domain.circuits.physics.contraste import contraste, iguales
 from academic_core.domain.circuits.physics.contrato import (
     error,
     num,
@@ -104,7 +105,10 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
             why="Para suma y resta de variables independientes, las incertidumbres absolutas se suman en el caso más desfavorable (Ec. 6.10).",
         )
 
-        sello = Seal(VERIFIED, "doble_criterio_desfavorable_y_gaussiano", f"dc_lineal={dc:.4g}, dc_gauss={dc_gauss:.4g}")
+        # el peor de los cuatro casos extremos, probados uno a uno
+        signo = 1.0 if op == "suma" else -1.0
+        peor = max(abs((a + s * da + signo * (b + t * db)) - c) for s in (-1, 1) for t in (-1, 1))
+        sello = contraste("doble_criterio_desfavorable_y_gaussiano", f"dc_lineal={dc:.4g}, dc_gauss={dc_gauss:.4g}", (dc, peor, 1e-6 * max(abs(a), abs(b))))
         return {
             "valores": {
                 "resultado": c,
@@ -197,7 +201,9 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
             why="Diferenciación logarítmica d(ln c) = n * d(ln a) => Delta(c)/c = |n| * Delta(a)/a.",
         )
 
-        sello = Seal(VERIFIED, "derivada_potencia_analitica", f"n={n}")
+        h = 1e-4 * abs(a) / max(1.0, abs(n))                 # la pendiente de a^n, medida entre dos puntos
+        pendiente = abs((a + h) ** n - (a - h) ** n) / (2.0 * h) if a != 0 else (1.0 if n == 1 else 0.0)
+        sello = contraste("derivada_potencia_analitica", f"n={n}", (dc, pendiente * da), rel=1e-6)
         return {
             "valores": {
                 "resultado": c,
@@ -249,7 +255,7 @@ def estadistica_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str,
     var_camino2 = (suma_sq - N * (media ** 2)) / float(N - 1)
     disc = abs(varianza_muestral - var_camino2)
 
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "formula_computacional_suma_cuadrados", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(varianza_muestral, var_camino2) else DISCREPANT, "formula_computacional_suma_cuadrados", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -310,7 +316,7 @@ def regresion_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     correlacion = sxy / math.sqrt(sxx * syy) if syy > 0 else 0.0
     r_cuadrado_corr = correlacion * correlacion
     r_cuadrado_sse = 1.0 - sse_directo / syy if syy > 0 else 0.0
-    verificado = math.isclose(sse_directo, sse_forma, rel_tol=1e-9, abs_tol=1e-12) \
+    verificado = math.isclose(sse_directo, sse_forma, rel_tol=1e-9) \
         and math.isclose(r_cuadrado_corr, r_cuadrado_sse, rel_tol=1e-9, abs_tol=1e-12)
     s2 = 0.0
     if n > 2 and sse_directo >= 0:
@@ -402,7 +408,7 @@ def calibracion_instrumento(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     tipo_a = math.sqrt(varianza) / math.sqrt(n) if n > 1 else 0.0
     error_max = max(abs(e) for e in errores)
     cumple = error_max <= tolerancia
-    verificado = math.isclose(sesgo, sesgo_caminos, rel_tol=1e-9, abs_tol=1e-12)
+    verificado = math.isclose(sesgo, sesgo_caminos, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="experimental.calibracion_instrumento",
         label="Calibración de instrumento frente a referencias",

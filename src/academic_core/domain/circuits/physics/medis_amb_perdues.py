@@ -34,6 +34,7 @@ import cmath
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.contraste import contraste, integral
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     NUMERIC_ONLY,
@@ -104,7 +105,10 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
             "resistencia_lamina_Rs_ohm": "Ω",
             "resistencia_electrodos_ohm": "Ω",
         }
-        sello = Seal(VERIFIED, "perdues.inversion_db", f"delta={skin_depth*1e6:.2f} um, g={g_conductividad:.2e} S/m")
+        # de vuelta: con esa conductividad, la onda √(jωμg) pierde lo medido y la superficie vale √(jωμ/g)
+        onda = cmath.sqrt(1j * 2.0 * math.pi * frecuencia * mu_val * g_conductividad)
+        placa = cmath.sqrt(1j * 2.0 * math.pi * frecuencia * mu_val / g_conductividad)
+        sello = contraste("perdues.inversion_db", f"delta={skin_depth*1e6:.2f} um, g={g_conductividad:.2e} S/m", (delta_dB, 20.0 * onda.real * delta_d / math.log(10.0)), (Rs, placa.real))
         traza.add(
             kind="metodo",
             rule="medis_perdues.inversion_atenuacio_db",
@@ -191,7 +195,17 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
             "grosor_pared_roca_cm": "cm",
             "grosor_pared_nieve_m": "m",
         }
-        sello = Seal(VERIFIED, "perdues.avalancha", f"n_nieve={n_nieve:.2f}, g_roca={g_roca:.2f} S/m, L_roca={L_roca_m*100:.1f} cm")
+        # de vuelta: esos índices dan las ROE medidas, y esas paredes dejan pasar una milmillonésima
+        def _roe(indice: complex) -> float:
+            refleja = abs((1.0 - indice) / (1.0 + indice))
+            return (1.0 + refleja) / (1.0 - refleja)
+
+        def _pasa(indice: complex, atenua: float, grueso: float) -> float:
+            return abs(4.0 * indice / (1.0 + indice) ** 2 * math.exp(-atenua * grueso)) ** 2
+
+        sello = contraste("perdues.avalancha", f"n_nieve={n_nieve:.2f}, g_roca={g_roca:.2f} S/m, L_roca={L_roca_m*100:.1f} cm",
+                          (roe_nieve, _roe(complex(n_nieve, -gamma_val))), (roe_roca, _roe(gamma_r * (1 - 1j))),
+                          (1e-9, _pasa(n_tilde_roca_mod * (1 - 1j), alpha_roca_wifi, L_roca_m)), (1e-9, _pasa(n_nieve, alpha_nieve_wifi, L_nieve_m)), rel=1e-7)
         traza.add(
             kind="metodo",
             rule="medis_perdues.inversion_avalancha",
@@ -231,9 +245,10 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
             alpha = n_medio * num(entrada, "tan_delta") / 2.0
 
         # Energía del pulso recibido a distancia L_R (ida y vuelta: factor 4 * alpha * L_R en potencia):
-        # U_rx = (Epk^2 * A_rx * exp(-4 * alpha * L_R) / (60 * sqrt(2 * pi * ln(2)))) * tau_fwhm
-        # L_R <= (1 / (4 * alpha)) * ln( (Epk^2 * A_rx * tau_fwhm) / (U_min * 60 * sqrt(2 * pi * ln(2))) )
-        denom_U = 60.0 * math.sqrt(2.0 * math.pi * math.log(2.0))
+        # U_rx = (n * Epk^2 * A_rx * exp(-4 * alpha * L_R) / (240 * sqrt(2 * pi * ln(2)))) * tau_fwhm
+        # La impedancia del medio es 120π/n. Antes estaba escrito 60·√(2π·ln 2), que es el valor para n = 4
+        # (el agua del examen) y daba mal el alcance en cualquier otro medio.
+        denom_U = 240.0 * math.sqrt(2.0 * math.pi * math.log(2.0)) / n_medio
         arg_ln = (Epk**2 * A_rx * tau_fwhm) / (U_min * denom_U)
         if arg_ln > 1.0:
             L_R_max = (1.0 / (4.0 * alpha)) * math.log(arg_ln)
@@ -260,7 +275,11 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
             "tiempo_vuelo_ns": "ns",
             "frecuencia_repeticion_maxima_MHz": "MHz",
         }
-        sello = Seal(VERIFIED, "perdues.radar_pulsat", f"LR={L_R_max:.2f} m, Tf={T_vuelo*1e9:.1f} ns, f_rep={f_rep_max/1e6:.2f} MHz")
+        # la energía que vuelve, sumando la potencia del pulso instante a instante: E²/η por el área; τ es la anchura de E
+        pulso = integral(lambda s: math.exp(-8.0 * math.log(2.0) * s * s), -5.0, 5.0, 40) * tau_fwhm
+        vuelve = Epk**2 / (ETA_0 / n_medio) * A_rx * pulso * math.exp(-4.0 * alpha * L_R_max)
+        detalle = f"LR={L_R_max:.2f} m, Tf={T_vuelo*1e9:.1f} ns, f_rep={f_rep_max/1e6:.2f} MHz"
+        sello = contraste("perdues.radar_pulsat", detalle, (U_min, vuelve)) if L_R_max > 0 else contraste("perdues.radar_pulsat", "ni pegado al radar llega la energía mínima", (min(vuelve, U_min), vuelve))
         traza.add(
             kind="metodo",
             rule="medis_perdues.radar_pulsat",

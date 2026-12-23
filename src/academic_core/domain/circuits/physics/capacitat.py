@@ -16,6 +16,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -316,7 +317,7 @@ def associacio_condensadors_circuits(entrada: dict[str, Any], traza: Trace) -> d
     # Segundo camino de verificación: Balance energético total sum(1/2 Ci Vi^2) == 1/2 Ceq Vtot^2
     u_sum = sum(0.5 * (capacidades[i] * 1e-6) * (v_individuales[i] ** 2) for i in range(n))
     u_eq = 0.5 * (c_eq * 1e-6) * (v_total ** 2)
-    disc = abs(u_sum - u_eq) / max(u_eq, 1e-12)
+    disc = abs(u_sum - u_eq) / u_eq if u_eq else 0.0
     sello = Seal(VERIFIED if disc < 1e-7 else DISCREPANT, "conservacion_energia_red_capacitiva", f"disc={disc:.2e}")
 
     traza.add(
@@ -415,7 +416,7 @@ def reconnexio_condensadors_dissipacio(entrada: dict[str, Any], traza: Trace) ->
     v_diff = (v1_i + v2_i) if polaridad_invertida else (v1_i - v2_i)
     u_dis_teorica = 0.5 * (C1 * C2 / (C1 + C2)) * (v_diff ** 2)
 
-    disc = abs(U_disipada - u_dis_teorica) / max(U_inicial, 1e-6)
+    disc = abs(U_disipada - u_dis_teorica) / U_inicial if U_inicial else 0.0
     sello = Seal(VERIFIED if disc < 1e-7 else DISCREPANT, "balance_joule_analitico_vs_delta_energia", f"disc={disc:.2e}")
 
     traza.add(
@@ -549,8 +550,8 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
 
     # Segundo camino: E_neto == (sigma_f - sigma_b) / eps0
     e_neto_teorico = (sigma_f - sigma_b) / EPSILON_0
-    disc = abs(e_final - e_neto_teorico) / max(e_final, 1.0)
-    sello = Seal(VERIFIED if disc < 1e-7 else DISCREPANT, "polarizacion_sigma_b_vs_campo_neto", f"disc={disc:.2e}")
+    disc = abs(e_final - e_neto_teorico)
+    sello = Seal(VERIFIED if iguales(e_final, e_neto_teorico) else DISCREPANT, "polarizacion_sigma_b_vs_campo_neto", f"disc={disc:.2e}")
 
     traza.add(
         kind="metodo",

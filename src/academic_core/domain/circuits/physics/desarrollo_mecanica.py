@@ -229,7 +229,7 @@ LEYES: list[Ley] = [
         ("Momento de inercia de la polea", "I", r"\frac{1}{2}·«M»·«R»^{2}"),
         ("Las tres ecuaciones de movimiento", "", r"T_{1} - m_{1}g\;=\;m_{1}a"), ("", "", r"m_{2}g - T_{2}\;=\;m_{2}a"), ("", "", r"\left(T_{2} - T_{1}\right)R\;=\;I\,\frac{a}{R}"),
         ("Aceleración", "a", r"\frac{\left(«a2» - «a1»\right)·«g»}{«a1» + «a2» + \frac{«I»}{«R»^{2}}}"), ("Tensiones", "T1", r"«a1»·\left(«g» + «a»\right)"), ("", "T2", r"«a2»·\left(«g» - «a»\right)"),
-        ("Velocidad tras recorrer h", "v", r"\sqrt{2·«a»·«h»}"), ("", "w", r"\frac{«v»}{«R»}"),
+        ("Velocidad tras recorrer h", "v", r"\sqrt{2·|«a»|·«h»}"), ("", "w", r"\frac{«v»}{«R»}"),
     ]),
     *(Ley("cilindro_deslizamiento_a_rodadura", {
         "g": "g|g|m/s^{2}", "v": "v_{0}|v0|m/s", "mu": r"\mu|mu|", "R": "R|R|m", "b": f"\\beta|={BETA[t]}|", "a": "a|aceleracion_lineal_deslizamiento|m/s^{2}", "al": r"\alpha|aceleracion_angular_deslizamiento|rad/s^{2}",

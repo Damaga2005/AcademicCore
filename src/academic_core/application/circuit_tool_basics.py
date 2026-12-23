@@ -90,12 +90,12 @@ FIELDS: dict[str, tuple[str, ...]] = {
 
 RESULTS: dict[str, tuple[str, str, str]] = {
     "V": ("V", "V", ""), "I": ("I", "A", ""), "R": ("R", "Ω", ""), "P": ("P", "W", ""), "Req": ("Equivalente", "Ω", ""), "Leq": ("Equivalente", "H", ""), "Ceq": ("Equivalente", "F", ""),
-    "Rab": ("R_ab", "Ω", ""), "Rbc": ("R_bc", "Ω", ""), "Rca": ("R_ca", "Ω", ""), "Ra": ("R_a", "Ω", "del centro al nudo a"), "Rb": ("R_b", "Ω", ""), "Rc": ("R_c", "Ω", ""),
+    "Rab": ("R_ab", "Ω", ""), "Rbc": ("R_bc", "Ω", ""), "Rca": ("R_ca", "Ω", ""), "Ra": ("R_a", "Ω", "del centro al nodo a"), "Rb": ("R_b", "Ω", ""), "Rc": ("R_c", "Ω", ""),
     "Vout": ("V_out", "V", ""), "error": ("Baja por la carga", "%", ""), "RL_min_1": ("R_L para bajar un 1 %", "Ω", "99 veces R_1 ‖ R_2"), "candidatos": ("Parejas", "", "la más cercana, primero"), "R1": ("R_1", "Ω", ""), "R2": ("R_2", "Ω", ""), "error_rel": ("Error", "%", ""),
     "equilibrio": ("¿Equilibrado?", "", "R_1·R_4 = R_2·R_3"), "Vdiag": ("V_B − V_C", "V", "entre los puntos medios"),
     "Vo": ("V_o", "V", ""), "Vo_lineal": ("V_o, aproximada", "V", "proporcional a ε"), "no_linealidad": ("No linealidad", "%", ""), "sensibilidad": ("dV_o/dε", "V", "por unidad de ε"), "Vo_sin_deformacion": ("V_o con ε = 0", "V", "por los hilos"), "deformacion_aparente": ("ε aparente", "", "lo que parecen los hilos"),
     "Vth": ("V_th", "V", ""), "Rth": ("R_th", "Ω", ""), "In": ("I_N", "A", ""), "Rn": ("R_N", "Ω", ""), "th-norton.V": ("V en R_L", "V", ""), "th-norton.I": ("I en R_L", "A", ""),
-    "thevenin-carga.V": ("V en la carga", "V", ""), "thevenin-carga.I": ("I en la carga", "A", ""), "thevenin-carga.P": ("P en la carga", "W", ""), "Pmax": ("P máxima", "W", "con R_L = R_th"), "rendimiento": ("Rendimiento", "%", "P en la carga / P total"), "Vm": ("V_m", "V", "del nudo común"),
+    "thevenin-carga.V": ("V en la carga", "V", ""), "thevenin-carga.I": ("I en la carga", "A", ""), "thevenin-carga.P": ("P en la carga", "W", ""), "Pmax": ("P máxima", "W", "con R_L = R_th"), "rendimiento": ("Rendimiento", "%", "P en la carga / P total"), "Vm": ("V_m", "V", "del nodo común"),
     "V_carga": ("V en la carga", "V", ""), "V_carga_sin": ("Sin ella", "V", ""), "superfluo": ("¿Sobra?", "", "para la carga"), "potencia_fuente": ("P de la fuente", "W", ""), "potencia_fuente_sin": ("P sin ella", "W", "esta sí cambia"),
     "C": ("C", "F", ""), "L": ("L", "H", ""), "M": ("M", "H", ""),
     "Z": ("Z", "Ω", ""), "Z_mod": ("|Z|", "Ω", ""), "Z_fase_deg": ("Fase de Z", "°", "V respecto a I"), "Y_mod": ("|Y|", "S", ""), "mag": ("Módulo", "", ""), "fase_deg": ("Fase", "°", ""), "rect": ("Binómica", "", ""),

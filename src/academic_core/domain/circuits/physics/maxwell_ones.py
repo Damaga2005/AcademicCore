@@ -15,6 +15,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.mathlab.verify import NUMERIC_ONLY
+from academic_core.domain.circuits.physics.contraste import avanzar, contraste, integral
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -56,7 +58,9 @@ def corrent_desplacament_camp_induit_condensador(entrada: dict[str, Any], traza:
         b_val = (MU_0 * corrent_I) / (2.0 * math.pi * r)
         ubicacio = "exterior_plaques"
 
-    sello = Seal(VERIFIED, "ampere_maxwell.corrent_desplacament", f"B={b_val:.4e} T")
+    # Ampère-Maxwell: la vuelta de B por el círculo es μ₀ε₀ por lo que cambia el flujo de E dentro
+    flujo = de_dt * integral(lambda s: 2.0 * math.pi * s, 0.0, min(r, R_placa), 4)
+    sello = contraste("ampere_maxwell.corrent_desplacament", f"B={b_val:.4e} T", (2.0 * math.pi * r * b_val, MU_0 * EPSILON_0 * flujo), (id_encerrada, EPSILON_0 * flujo))
     traza.add(
         kind="metodo",
         rule="maxwell.corrent_desplacament.camp",
@@ -138,7 +142,11 @@ def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace)
         t_arribada = math.sqrt(2.0 * dist / acel) if acel > 0 else float("inf")
         v_final = acel * t_arribada
 
-        sello = Seal(VERIFIED, "propulsio.fotonica.laser", f"t={t_arribada:.1f} s")
+        # energía: la fuerza por la distancia es la energía de movimiento; y la distancia, paso a paso
+        pares = [(fuerza, factor_refl * P_laser * math.sqrt(MU_0 * EPSILON_0))]
+        if acel > 0:
+            pares += [(fuerza * dist, 0.5 * m * v_final**2), (dist, avanzar(lambda _t, y: (y[1], fuerza / m), (0.0, 0.0), t_arribada, 50)[0])]
+        sello = contraste("propulsio.fotonica.laser", f"t={t_arribada:.1f} s", *pares, rel=1e-8)
         traza.add(
             kind="metodo",
             rule="propulsio.fotonica.acceleracio",
@@ -177,7 +185,11 @@ def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace)
 
         pr = factor_refl * intensitat / C_LIGHT
         u_av = intensitat / C_LIGHT
-        sello = Seal(VERIFIED, "pressio.radiacio.superficie", f"Pr={pr:.4e} Pa")
+        # la presión es la densidad de energía del campo junto a la pared: si refleja, E se anula y B se dobla
+        e_ef = math.sqrt(intensitat * math.sqrt(MU_0 / EPSILON_0))
+        b_ef = e_ef * math.sqrt(MU_0 * EPSILON_0)
+        una = 0.5 * EPSILON_0 * e_ef**2 + b_ef**2 / (2.0 * MU_0)
+        sello = contraste("pressio.radiacio.superficie", f"Pr={pr:.4e} Pa", (pr, (2.0 * b_ef) ** 2 / (2.0 * MU_0) if es_reflector else una), (u_av, una), rel=1e-8)
 
         traza.add(
             kind="metodo",
@@ -216,7 +228,9 @@ def antena_dipol_radiacio_i_espectre(entrada: dict[str, Any], traza: Trace) -> d
         b_rms = e_rms / C_LIGHT
         area_espira = math.pi * r_espira**2
         fem_rms = omega * area_espira * b_rms
-        sello = Seal(VERIFIED, "antena.espira.faraday", f"fem_rms={fem_rms*1e6:.2f} uV")
+        paso = 1e-3                                          # rad: lo que cambia el flujo al pasar por cero
+        cambio = omega * (math.sin(paso) - math.sin(-paso)) / (2.0 * paso) * e_rms * math.sqrt(MU_0 * EPSILON_0) * integral(lambda s: 2.0 * math.pi * s, 0.0, r_espira, 4)
+        sello = contraste("antena.espira.faraday", f"fem_rms={fem_rms*1e6:.2f} uV", (fem_rms, cambio), rel=1e-6)
 
         traza.add(
             kind="metodo",
@@ -250,7 +264,9 @@ def antena_dipol_radiacio_i_espectre(entrada: dict[str, Any], traza: Trace) -> d
 
         theta_rad = math.radians(theta_deg)
         intensitat = i_max_1m * (math.sin(theta_rad)**2) / (r_dist**2)
-        sello = Seal(VERIFIED, "dipol.patro_angular", f"I={intensitat:.4e} W/m2")
+        # el campo radiado es la parte del dipolo que no va con la línea de mirada: 1 − cos²θ
+        lejos = i_max_1m / r_dist**2
+        sello = contraste("dipol.patro_angular", f"I={intensitat:.4e} W/m2", (intensitat, lejos * (1.0 - math.cos(theta_rad)) * (1.0 + math.cos(theta_rad)), lejos))
 
         traza.add(
             kind="metodo",
@@ -321,6 +337,7 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
     flux_vol = 0.0
     flux_sup = 0.0
     gauss_verificat = False
+    calculados = 0                                           # de los dos teoremas, cuántos se han podido calcular
     try:
         reg_vol = [["x", 0.0, lado_a], ["y", 0.0, lado_a], ["z", 0.0, lado_a]]
         flux_vol = float(multiple_iterada_coordenadas.iterada(div_txt, reg_vol).numerico)
@@ -340,6 +357,7 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
 
         flux_sup = (fx_a - fx_0) + (fy_a - fy_0) + (fz_a - fz_0)
         gauss_verificat = math.isclose(flux_vol, flux_sup, rel_tol=1e-3, abs_tol=1e-6)
+        calculados += 1
     except Exception:
         pass
 
@@ -358,10 +376,12 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
         c4 = -float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "x", mvexpr_parser.num(0.0)), "z", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a]]).numerico)
         circ_stokes = c1 + c2 + c3 + c4
         stokes_verificat = math.isclose(flux_rot, circ_stokes, rel_tol=1e-3, abs_tol=1e-6)
+        calculados += 1
     except Exception:
         pass
 
-    sello = Seal(VERIFIED, "maxwell.operadors_diferencials", f"solenoidal={es_solenoidal}, conservatiu={es_conservatiu}, gauss={gauss_verificat}")
+    veredicto = NUMERIC_ONLY if calculados < 2 else VERIFIED if gauss_verificat and stokes_verificat else DISCREPANT
+    sello = Seal(veredicto, "maxwell.operadors_diferencials", f"solenoidal={es_solenoidal}, conservatiu={es_conservatiu}, gauss={gauss_verificat}, stokes={stokes_verificat}")
     traza.add(
         kind="metodo",
         rule="maxwell.operadors_vectorials",

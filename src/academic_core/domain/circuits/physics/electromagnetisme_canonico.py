@@ -20,6 +20,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import LEJOS, contraste, integral, menos_gradiente
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -88,8 +89,8 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
             pos = [float(x) for x in req(c, "pos")]
             diff = [p - q for p, q in zip(punto_eval, pos)]
             dist = math.sqrt(sum(d**2 for d in diff))
-            if dist < 1e-9:
-                continue
+            if dist < 1e-9:                                  # antes se saltaba la carga en silencio
+                raise error("BAD_INPUT", "El punto de evaluación coincide con una carga puntual: ahí el campo no existe")
 
             # Campo eléctrico E_i = Ke * q / dist^2 * (diff / dist)
             factor_E = Ke * q_val / (dist**3)
@@ -115,7 +116,9 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
                 trabajo_info["potencial_B_V"] = VB
                 trabajo_info["trabajo_A_a_B_J"] = W_AB
 
-        sello = Seal(VERIFIED, "electromagnetismo.electrostatica", f"|E|={E_mod:.2e} V/m, V={V_total:.2e} V")
+        # el campo es la pendiente del potencial, cambiada de signo
+        pendiente, tope = menos_gradiente(Ke, [(num(c, "q_C", "q"), [float(x) for x in req(c, "pos")]) for c in cargas], punto_eval)
+        sello = contraste("electromagnetismo.electrostatica", f"|E|={E_mod:.2e} V/m, V={V_total:.2e} V", *((e, p, tope) for e, p in zip(E_vec, pendiente)), rel=1e-7)
 
         traza.add(
             kind="metodo",
@@ -262,7 +265,8 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         f_por_longitud = (MU_0 * I1 * I2) / (2.0 * math.pi * d)
         tipo_fuerza = "atraccion" if mismo_sentido else "repulsion"
 
-        sello = Seal(VERIFIED, "magnetismo.hilos", f"B={B_hilo*1e6:.2f} uT, F/L={f_por_longitud*1e6:.2f} uN/m")
+        campo = MU_0 * I1 / (4.0 * math.pi * d) * integral(lambda w: 1.0 / math.cosh(w) ** 2, -LEJOS, LEJOS)      # Biot-Savart, con x = d·senh(w)
+        sello = contraste("magnetismo.hilos", f"B={B_hilo*1e6:.2f} uT, F/L={f_por_longitud*1e6:.2f} uN/m", (B_hilo, campo), (f_por_longitud, I2 * campo))
 
         traza.add(
             kind="metodo",
@@ -382,7 +386,11 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         fem_pico = phi_max * omega
         fem_eficaz = fem_pico / math.sqrt(2.0)
 
-        sello = Seal(VERIFIED, "induccion.alternador", f"fem_pico={fem_pico:.2f} V, fem_rms={fem_eficaz:.2f} V")
+        # Faraday sobre el flujo N·B·S·cos(ωt): la derivada cuando pasa por cero y la media del cuadrado en una vuelta
+        paso = 1e-3                                          # rad
+        pico = omega * phi_max * (math.cos(math.pi / 2 - paso) - math.cos(math.pi / 2 + paso)) / (2.0 * paso)
+        media = integral(lambda a: (phi_max * omega * math.sin(a)) ** 2, 0.0, 2.0 * math.pi) / (2.0 * math.pi)
+        sello = contraste("induccion.alternador", f"fem_pico={fem_pico:.2f} V, fem_rms={fem_eficaz:.2f} V", (fem_pico, pico), (abs(fem_eficaz), math.sqrt(media)), rel=1e-6)
 
         traza.add(
             kind="metodo",

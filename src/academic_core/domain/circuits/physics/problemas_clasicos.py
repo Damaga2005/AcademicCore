@@ -17,6 +17,7 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics.bessel import cero_bessel, signo_por_serie
 from academic_core.domain.circuits.physics.constantes import valor as _cte
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
 
@@ -209,15 +210,17 @@ def osciladores_acoplados_modos_normales(entrada: dict[str, Any], traza: Trace) 
     if lam1 <= 0 or lam2 <= 0:
         raise error("BAD_INPUT", "frecuencias propias no positivas con estos valores")
     def _ratio(lam: float) -> float:
-        return (k1 + k2 - lam * m1) / k2
+        # las dos ecuaciones dan la misma razón; se usa la que no resta números casi iguales
+        una, otra = k1 + k2 - lam * m1, k2 + k3 - lam * m2
+        return una / k2 if abs(una) * m2 >= abs(otra) * m1 else k2 / otra
     r1, r2 = _ratio(lam1), _ratio(lam2)
     ortogonalidad = m1 * 1.0 * 1.0 + m2 * r1 * r2
     residuo1 = a_coef * lam1 * lam1 + b_coef * lam1 + c_coef
     residuo2 = a_coef * lam2 * lam2 + b_coef * lam2 + c_coef
-    escala = max(1.0, abs(c_coef))
+    escala = b_coef * b_coef / a_coef
     verificado = (
         abs(residuo1) <= 1e-9 * escala and abs(residuo2) <= 1e-9 * escala
-        and abs(ortogonalidad) <= 1e-9 * max(1.0, abs(m1) + abs(m2 * r1 * r2))
+        and abs(ortogonalidad) <= 1e-9 * (abs(m1) + abs(m2 * r1 * r2))
     )
     traza.add(
         kind="metodo", rule="oscilaciones.acoplados_modos_normales",
@@ -262,7 +265,7 @@ def batidos_ondas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     envolvente = 2.0 * amplitud * math.cos(math.pi * (f1 - f2) * t_eval)
     y_producto = envolvente * math.cos(math.pi * (f1 + f2) * t_eval)
     y_directa = amplitud * (math.cos(w1 * t_eval) + math.cos(w2 * t_eval))
-    verificado = math.isclose(y_producto, y_directa, rel_tol=0.0, abs_tol=1e-9 * max(1.0, abs(y_directa)))
+    verificado = math.isclose(y_producto, y_directa, rel_tol=0.0, abs_tol=amplitud * (1e-9 + 1e-15 * math.pi * (f1 + f2) * t_eval))
     periodo_batido = 1.0 / f_batido if f_batido > 0 else 0.0
     traza.add(
         kind="metodo", rule="ondas.batidos_suma_senoidal",
@@ -323,7 +326,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         h_step = lc * 1e-6
         derivada_base = (_theta(h_step) - _theta(0.0)) / h_step
         calor2 = -k_cond * area_t * derivada_base
-        verificado = math.isclose(calor, calor2, rel_tol=1e-3, abs_tol=1e-9)
+        verificado = math.isclose(calor, calor2, rel_tol=1e-3)
         valores = {
             "Q_aleta_W": calor, "eficiencia_aleta": eficiencia,
             "parametro_m_1_m": m_param, "Q_max_con_longitud_corregida_W": q_max,
@@ -357,7 +360,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         t_h_out = t_h_in - q / ch
         t_c_out = t_c_in + q / cc
         q_frio = cc * (t_c_out - t_c_in)
-        verificado = math.isclose(q, q_frio, rel_tol=1e-9, abs_tol=1e-9)
+        verificado = math.isclose(q, q_frio, rel_tol=1e-9)
         valores = {
             "efectividad": efectividad, "NTU": ntu, "relacion_capacidades_Cr": cr,
             "Q_W": q, "T_caliente_out_K": t_h_out, "T_frio_out_K": t_c_out,
@@ -577,8 +580,8 @@ def rotacion_libre_euler_general(entrada: dict[str, Any], traza: Trace) -> dict[
     e0, et = energia(w0), energia(w)
     l0, lt = modulo_l(w0), modulo_l(w)
     verificado = (
-        math.isclose(e0, et, rel_tol=1e-6, abs_tol=1e-12)
-        and math.isclose(l0, lt, rel_tol=1e-6, abs_tol=1e-12)
+        math.isclose(e0, et, rel_tol=1e-6)
+        and math.isclose(l0, lt, rel_tol=1e-6)
     )
     traza.add(
         kind="metodo", rule="solido.rotacion_libre_euler_rk4",
@@ -626,7 +629,7 @@ def potencial_efectivo_orbita(entrada: dict[str, Any], traza: Trace) -> dict[str
     if eps == 0.0:
         raices = [h_esp * h_esp / (2.0 * mu)]
     else:
-        raices = sorted(r for r in ((-2.0 * mu + 2.0 * raiz) / (4.0 * eps), (-2.0 * mu - 2.0 * raiz) / (4.0 * eps)) if r > 0)
+        raices = sorted(r for r in (h_esp * h_esp / (mu + raiz), -(mu + raiz) / (2.0 * eps)) if r > 0)      # sin restar mu de raiz
     if not raices:
         raise error("BAD_INPUT", "sin puntos de retorno positivos con estos datos")
     r_peri = raices[0]
@@ -635,7 +638,7 @@ def potencial_efectivo_orbita(entrada: dict[str, Any], traza: Trace) -> dict[str
     excentricidad = math.sqrt(max(0.0, 1.0 + 2.0 * eps * h_esp * h_esp / (mu * mu)))
     u_eval = h_esp * h_esp / (2.0 * r_eval * r_eval) - mu / r_eval
     residuo_peri = abs(h_esp * h_esp / (2.0 * r_peri * r_peri) - mu / r_peri - eps)
-    verificado = residuo_peri <= 1e-9 * max(1.0, abs(eps))
+    verificado = residuo_peri <= 1e-9 * (abs(eps) + mu / r_peri)
     traza.add(
         kind="metodo", rule="gravitacion.potencial_efectivo_orbital",
         label="Potencial efectivo orbital y puntos de retorno",
@@ -736,7 +739,7 @@ def tensor_tensiones_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     vm = math.sqrt(0.5 * ((s1 - s2) ** 2 + (s2 - sz) ** 2 + (sz - s1) ** 2))
     i1 = sx + sy + sz
     i1_p = s1 + s2 + sz
-    verificado = math.isclose(i1, i1_p, rel_tol=1e-9, abs_tol=1e-6)
+    verificado = iguales(i1, i1_p, escala=abs(sx) + abs(sy) + abs(sz))
     fluencia = "en fluencia (von Mises >= limite)" if vm >= limite else "en regimen elastico"
     traza.add(
         kind="metodo", rule="continuo.tensor_tensiones_mohr",

@@ -19,6 +19,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import contraste, iguales
 from academic_core.domain.circuits.physics.contrato import (
     angulo_rad,
     error,
@@ -80,7 +81,7 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         # Segundo camino: equilibrio dinámico de d'Alembert Sum(F) - m*a = 0
         inercia = (m * a_calc[0], m * a_calc[1], m * a_calc[2])
         res_dalembert = math.hypot(fx - inercia[0], fy - inercia[1], fz - inercia[2])
-        sello = Seal(VERIFIED if res_dalembert < 1e-9 else DISCREPANT, "equilibrio_dinamico_dalembert", f"res={res_dalembert:.2e}")
+        sello = Seal(VERIFIED if res_dalembert <= 1e-9 * math.hypot(fx, fy, fz) else DISCREPANT, "equilibrio_dinamico_dalembert", f"res={res_dalembert:.2e}")
 
         return {
             "valores": {
@@ -120,7 +121,7 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
                                LF.componentes("a", "a", (ax, ay, az)) | {"m": ("m", m)}, f_res, "N"),
         )
 
-        sello = Seal(VERIFIED, "consistencia_dimensional", "F = m*a verificado")
+        sello = contraste("segunda_ley_al_reves", "F/m devuelve la aceleración dada", *((f / m, a) for f, a in zip(f_res, (ax, ay, az))))
         return {
             "valores": {
                 "m": m,
@@ -261,7 +262,7 @@ def cuna_sin_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
 
     disc_a = abs(a_req - a_camino2)
     disc_N = abs(N - N_camino2)
-    sello = Seal(VERIFIED if (disc_a < 1e-9 and disc_N < 1e-9) else DISCREPANT, "marco_no_inercial_fuerza_ficticia", f"err_a={disc_a:.2e}, err_N={disc_N:.2e}")
+    sello = Seal(VERIFIED if (iguales(a_req, a_camino2) and iguales(N, N_camino2)) else DISCREPANT, "marco_no_inercial_fuerza_ficticia", f"err_a={disc_a:.2e}, err_N={disc_N:.2e}")
 
     return {
         "valores": {
@@ -333,7 +334,7 @@ def friccion_viscosa_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     delta_ek = 0.5 * m * (v_t ** 2) - 0.5 * m * (v0 ** 2)
     disc_energia = abs(w_viscoso - delta_ek)
 
-    sello = Seal(VERIFIED if disc_energia < 1e-9 else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W_viscoso - Delta_Ek|={disc_energia:.2e}")
+    sello = Seal(VERIFIED if iguales(w_viscoso, delta_ek) else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W_viscoso - Delta_Ek|={disc_energia:.2e}")
 
     return {
         "valores": {
@@ -402,7 +403,7 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
     # Segundo camino: F_media * delta_t == m * (v_f - v_i)
     rec_delta_p = (f_media[0] * delta_t, f_media[1] * delta_t, f_media[2] * delta_t)
     disc = math.hypot(rec_delta_p[0] - delta_p[0], rec_delta_p[1] - delta_p[1], rec_delta_p[2] - delta_p[2])
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "definicion_fuerza_media_temporal", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * math.hypot(*delta_p) else DISCREPANT, "definicion_fuerza_media_temporal", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -490,6 +491,8 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
         else:
             raise falta("theta_grados", "theta_rad")
 
+        if not 0.0 <= theta_rad < math.pi / 2:
+            raise error("BAD_INPUT", "El peralte va de 0° a menos de 90°; una pared vertical es «cilindro_vertical»")
         tan_th = math.tan(theta_rad)
 
         # Velocidad ideal sin rozamiento
@@ -528,12 +531,18 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
 
     # Segundo camino: equilibrio de d'Alembert con fuerza centrífuga F_c = m*v^2/R
     # Para v_optima: m*g*sin(theta) == (m*v^2/R)*cos(theta) => v^2 == g*R*tan(theta)
-    if not es_cilindro_vertical:
-        disc = abs(v_optima ** 2 - g * R * math.tan(theta_rad))
-    else:
-        disc = abs(mu_e * (v_min ** 2 / R) - g)
+    # Y en los extremos el neumático está al límite: rozamiento = mu·N, hacia arriba en v_min y hacia abajo en v_max
+    def _uso(v: float) -> float:
+        """Lo que pide de rozamiento esa velocidad, entre la normal."""
+        radial = v ** 2 / R
+        return (radial * math.cos(theta_rad) - g * math.sin(theta_rad)) / (radial * math.sin(theta_rad) + g * math.cos(theta_rad))
 
-    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "equilibrio_centripeto_vs_dalembert", f"error={disc:.2e}")
+    if not es_cilindro_vertical:
+        disc = max(abs(_uso(v_optima)), abs(_uso(v_max) - mu_e) if math.isfinite(v_max) else 0.0, abs(_uso(v_min) + mu_e) if v_min > 0 else 0.0) / max(1.0, mu_e)
+    else:
+        disc = abs(mu_e * (v_min ** 2 / R) - g) / g
+
+    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "equilibrio_centripeto_vs_dalembert", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -645,7 +654,7 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
         - Mp * g * (L - Lp) * math.cos(alpha_rad)
     )
     disc = abs(momento_superior)
-    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "equilibrio_momentos_dos_puntos", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * L * (abs(N1) + abs(Fr)) else DISCREPANT, "equilibrio_momentos_dos_puntos", f"error={disc:.2e}")
 
     valores: dict[str, Any] = {
         "normal_suelo_N1": N1,
@@ -739,7 +748,7 @@ def masa_variable_general(entrada: dict[str, Any], traza: Trace) -> dict[str, An
             suma += peso * _interp(t_m, fuerzas) / _interp(t_m, masas)
         dv_ext += suma * paso / 3.0
     velocidad_alt = v0 + dv_gas + dv_ext
-    verificado = math.isclose(velocidad, velocidad_alt, rel_tol=1e-6, abs_tol=1e-9)
+    verificado = math.isclose(velocidad, velocidad_alt, rel_tol=1e-6)
     traza.add(
         kind="metodo", rule="dinamica.masa_variable",
         label="Masa variable general (Meshchersky integrada)",

@@ -20,6 +20,7 @@ import cmath
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.contraste import contraste, iguales
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -237,7 +238,7 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     # Transversalidad de Maxwell: k · E == 0 y k · H == 0
     k_dot_E = k_in[0] * Ex + k_in[1] * Ey + k_in[2] * Ez
     k_dot_H = k_in[0] * Hx + k_in[1] * Hy + k_in[2] * Hz
-    transversal_ok = (abs(k_dot_E) < 1e-6) and (abs(k_dot_H) < 1e-6)
+    transversal_ok = (abs(k_dot_E) <= 1e-6 * math.sqrt(sum(x * x for x in k_in)) * math.hypot(abs(Ex), abs(Ey), abs(Ez))) and (abs(k_dot_H) <= 1e-6 * math.sqrt(sum(x * x for x in k_in)) * math.hypot(abs(Hx), abs(Hy), abs(Hz)))
 
     # Integración de Flujo a través de una superficie dada
     flujo_potencia_W = 0.0
@@ -270,7 +271,7 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
 
     # (antes, con P y sin dirección se daba por verificado sin comprobar: la dirección era +z inventada)
     verificado = (
-        math.isclose(Pav_modulo_a, Pav_modulo_b, rel_tol=1e-4, abs_tol=1e-7)
+        math.isclose(Pav_modulo_a, Pav_modulo_b, rel_tol=1e-4)
         and transversal_ok
     )
     sello = Seal(VERIFIED if verificado else DISCREPANT, "ona_plana.maxwell_3d", f"Pav={Pav_modulo_a:.4e} W/m2")
@@ -493,7 +494,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
 
     camino_a = Up
     camino_b = P_pk * duracion_efectiva
-    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-4, abs_tol=1e-7)
+    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-4)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "pulsos.metrologia_temporal", f"Up={Up:.4e} J")
 
     traza.add(
@@ -660,7 +661,16 @@ def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: T
             T_i1 = dot_prod / v
             retardos_relativos.append(T_i1)
 
-        sello = Seal(VERIFIED, "sensors.retards_ona_plana", f"retardo_max={max(retardos_relativos):.4e} s")
+        # una onda plana es la de un foco muy lejano: la diferencia de caminos desde él
+        tope = max(math.dist(r_i, r_ref) for r_i in sensores) or 1.0
+        lejos = [-1e7 * tope * u for u in u_p]               # el foco, visto desde el primer sensor
+        pares = []
+        for r_i, retardo in zip(sensores, retardos_relativos):
+            d_i = [ri - r0 for ri, r0 in zip(r_i, r_ref)]
+            a_i = [x - f for x, f in zip(d_i, lejos)]
+            camino = sum(x * (x - 2.0 * f) for x, f in zip(d_i, lejos)) / (math.hypot(*a_i) + math.hypot(*lejos))
+            pares.append((retardo, camino / v, tope / v))
+        sello = contraste("sensors.retards_ona_plana", f"retardo_max={max(retardos_relativos):.4e} s", *pares, rel=1e-6)
         return {
             "valores": {
                 "u_p": u_p,
@@ -857,7 +867,7 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
             raise error("BAD_INPUT", f"Destino no soportado: {desti}")
 
         diff_norm = abs(norm_orig - norm_dest)
-        verificado = diff_norm < 1e-6
+        verificado = iguales(norm_orig, norm_dest)
         sello = Seal(VERIFIED if verificado else DISCREPANT, "vector.invariancia_norma", f"diff={diff_norm:.2e}")
 
         traza.add(

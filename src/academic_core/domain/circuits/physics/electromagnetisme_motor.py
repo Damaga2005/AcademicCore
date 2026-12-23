@@ -30,6 +30,7 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.contrato import Graph, Serie
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -124,8 +125,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         q_num = sum((sigma_func(i * dz) * (4.0 if i % 2 == 1 else 2.0)) for i in range(1, pasos_z))
         q_num = (q_num + sigma_func(0.0) + sigma_func(H_cil)) * (2.0 * math.pi * R_cil * dz / 3.0)
 
-        disc = abs(Q_total_an - q_num) / max(abs(Q_total_an), 1.0)
-        sello = Seal(VERIFIED if disc < 1e-4 else DISCREPANT, "electrostatica.cilindre_superficial", f"Q={Q_total_an:.4e} C")
+        sello = Seal(VERIFIED if iguales(Q_total_an, q_num, 1e-4) else DISCREPANT, "electrostatica.cilindre_superficial", f"Q={Q_total_an:.4e} C")
         traza.add(
             kind="metodo",
             rule="electrostatica.distribucio_superficial_cilindre",
@@ -136,7 +136,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
                 LF.dato(r"Q_{\mathrm{Simpson}}", q_num, "C")),
             label=f"Superficie Cilíndrica Cargada (R={R_cil*1e2:.1f} cm, H={H_cil*1e2:.1f} cm)",
             before=f"R={R_cil} m, H={H_cil} m, n={n_z}, sigma_0={sigma_0:.3e} C/m2",
-            after=f"Q_total={Q_total_an:.6e} C, Q_Simpson={q_num:.6e} C, disc={disc:.2e}",
+            after=f"Q_total={Q_total_an:.6e} C, Q_Simpson={q_num:.6e} C, disc={abs(Q_total_an - q_num):.2e}",
             why="Integración analítica de la densidad superficial de carga dQ = sigma(z) 2 pi R dz y contraprueba por cuadratura de Simpson (M. Net Cap. 1 P4).",
         )
         return {
@@ -546,7 +546,7 @@ def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace)
     flujo_por_gauss = Q_encerrada / EPSILON_0
 
     diferencia_flujo = abs(flujo_total_superficial - flujo_por_gauss)
-    verificado = math.isclose(flujo_total_superficial, flujo_por_gauss, rel_tol=1e-5, abs_tol=1e-12)
+    verificado = math.isclose(flujo_total_superficial, flujo_por_gauss, rel_tol=1e-5)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "poisson.divergencia_gauss", f"diff_flujo={diferencia_flujo:.2e}")
 
     # Valores en origen y extremo (para compatibilidad de exámenes)
@@ -696,7 +696,7 @@ def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: T
     u_final_b = u_capa1 + u_capa2
 
     diferencia_u = abs(u_final_a - u_final_b)
-    verificado = math.isclose(u_final_a, u_final_b, rel_tol=1e-4, abs_tol=1e-12)
+    verificado = math.isclose(u_final_a, u_final_b, rel_tol=1e-4)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "conductores.balance_energia", f"disc_u={diferencia_u:.2e}")
 
     traza.add(
@@ -1031,7 +1031,7 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
 
         # Contraprueba cruzada: balance electromecánico o concordancia de fem
         if omega > 0 and R_esp > 0 and abs(math.sin(alpha)) > 1e-6:
-            verificado = math.isclose(p_mecanica, p_joule, rel_tol=1e-3, abs_tol=1e-7)
+            verificado = math.isclose(p_mecanica, p_joule, rel_tol=1e-3)
         else:
             verificado = math.isclose(M_alpha, M_0 * math.cos(alpha), rel_tol=1e-7)
 
@@ -1436,6 +1436,7 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
             segs = req(entrada, "segmentos")
             p_eval = [float(x) for x in req(entrada, "punto_evaluacion")]
 
+        tope_E = 0.0                                         # los módulos de cada varilla, por si entre todas se anulan
         E_total_an = [0.0, 0.0, 0.0]
         E_total_num = [0.0, 0.0, 0.0]
         V_total_an = 0.0
@@ -1479,9 +1480,13 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
 
                 E_seg_vec = [E_perp * n_hat[j] + E_paral * u_hat[j] for j in range(3)]
                 V_seg = K_COULOMB * lam_seg * math.log((u2 + r2) / max(1e-15, (u1 + r1)))
-            else:
-                E_seg_vec = [0.0, 0.0, 0.0]
-                V_seg = 0.0
+            elif -s1 < 0.0 < L - s1 or min(abs(s1), abs(L - s1)) < 1e-12:
+                raise error("SINGULARITY", "El punto está sobre una varilla cargada: ahí el campo no existe")
+            else:                                            # en la prolongación de la varilla (antes salía cero)
+                r1, r2 = abs(s1), abs(L - s1)
+                E_seg_vec = [K_COULOMB * lam_seg * (1.0 / r2 - 1.0 / r1) * u_hat[j] for j in range(3)]
+                V_seg = K_COULOMB * lam_seg * abs(math.log(r2 / r1))
+            tope_E += math.hypot(*E_seg_vec)
 
             for j in range(3):
                 E_total_an[j] += E_seg_vec[j]
@@ -1505,9 +1510,7 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
                     V_total_num += (K_COULOMB * lam_seg * ds / 3.0) * peso / dist_r
 
         mod_E_an = math.sqrt(sum(c**2 for c in E_total_an))
-        mod_E_num = math.sqrt(sum(c**2 for c in E_total_num))
-        disc_E = abs(mod_E_an - mod_E_num) / max(mod_E_an, 1.0)
-        sello = Seal(VERIFIED if disc_E < 1e-4 else DISCREPANT, "varetes.coulomb_exacte_vs_quadratura", f"|E|={mod_E_an:.2f} V/m")
+        sello = Seal(VERIFIED if all(iguales(x, y, 1e-4, 1e-3 * tope_E) for x, y in zip(E_total_an, E_total_num)) else DISCREPANT, "varetes.coulomb_exacte_vs_quadratura", f"|E|={mod_E_an:.2f} V/m")
 
         traza.add(
             kind="metodo",
@@ -1597,8 +1600,7 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
             Ex_num += (K_COULOMB * dq * vec_r[0]) / (dist_r**3)
             V_num += (K_COULOMB * dq) / dist_r
 
-        disc_ring = abs(Ex_an - Ex_num) / max(abs(Ex_an), 1.0)
-        sello = Seal(VERIFIED if disc_ring < 1e-4 else DISCREPANT, "anell.eix_coulomb_vs_discret", f"Ex={Ex_an:.2f} V/m")
+        sello = Seal(VERIFIED if iguales(Ex_an, Ex_num, 1e-9, K_COULOMB * Q_ring / R_ring**2) else DISCREPANT, "anell.eix_coulomb_vs_discret", f"Ex={Ex_an:.2f} V/m")
 
         traza.add(
             kind="metodo",
@@ -1710,7 +1712,7 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
         ey = -factor * int_y
         modul_E = math.sqrt(ex**2 + ey**2)
 
-        disc_q = abs(q_analitica - q_num) / max(abs(q_analitica), 1e-12)
+        disc_q = abs(q_analitica - q_num) / (abs(q_analitica) + 1e-3 * abs(a_coef * r_arc * (th2 - th1)) + 1e-300)
         sello = Seal(VERIFIED if disc_q < 1e-4 else DISCREPANT, "arc.coulomb_simpson", f"Q={q_arc:.4e} C, Vo={v_o:.2f} V")
 
         traza.add(

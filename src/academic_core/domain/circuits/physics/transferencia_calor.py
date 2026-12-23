@@ -17,6 +17,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import error, falta, num, req
 
 #: Constante de Stefan-Boltzmann (SI: W / (m^2 K^4))
@@ -117,7 +118,7 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
     # Segundo camino: balance estricto Sum(Q_i) == 0
     sum_q = sum(calores.values())
     disc = abs(sum_q)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "balance_conservacion_calor_cero", f"Sum(Q)={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * sum(map(abs, calores.values())) + 1e-12 * sum_c * T_eq else DISCREPANT, "balance_conservacion_calor_cero", f"Sum(Q)={disc:.2e}")
 
     return {
         "valores": {
@@ -191,7 +192,7 @@ def conduccion_termica_fourier(entrada: dict[str, Any], traza: Trace) -> dict[st
     # Delta(T)_calc = Sum(I * R_i) == Delta(T)
     delta_T_rec = sum(I * r_i for r_i in resistencias_capas)
     disc = abs(delta_T - delta_T_rec)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "suma_caidas_termicas_serie", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(delta_T, delta_T_rec) else DISCREPANT, "suma_caidas_termicas_serie", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -263,7 +264,7 @@ def conduccion_cilindrica_transitorio(entrada: dict[str, Any], traza: Trace) -> 
     # tau = (ln(R2/R1) / (2*kappa)) * (rho * ce * R1^2)
     tau_camino2 = (math.log(R2 / R1) / (2.0 * kappa)) * densidad * ce * (R1 ** 2)
     disc = abs(tau - tau_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "formula_analitica_simplificada", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(tau, tau_camino2) else DISCREPANT, "formula_analitica_simplificada", f"error={disc:.2e}")
 
     _xs_g, _ys_g = _muestrear(lambda t: T_ext + (T_int - T_ext) * math.exp(-t / tau), 0.0, 4.0 * tau)
     grafica_cond = _grafica_xy([_serie_xy("T(t)", _xs_g, _ys_g)], "t (s)", "T (K)", "Enfriamiento transitorio exponencial (cilindro)")
@@ -340,7 +341,7 @@ def radiacion_stefan_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[st
     # Segundo camino: cálculo factorizado A * alfa * sigma * (T_H^4 - T_C^4)
     Q_neto_camino2 = A * alfa * SIGMA_STEFAN * (T_H ** 4 - T_C ** 4)
     disc = abs(Q_neta - Q_neto_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "balance_radiante_stefan_boltzmann", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(Q_neta, Q_neto_camino2) else DISCREPANT, "balance_radiante_stefan_boltzmann", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -403,7 +404,7 @@ def ley_desplazamiento_wien(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     # Segundo camino: comprobación del producto lambda_max * T == b_Wien
     prod = lambda_max * T
     disc = abs(prod - CONSTANTE_WIEN)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "producto_wien_universal", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(prod, CONSTANTE_WIEN) else DISCREPANT, "producto_wien_universal", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -454,7 +455,7 @@ def conveccion_termica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     R_conv = 1.0 / (h * S)
     Q_camino2 = delta_T / R_conv
     disc = abs(Q_punto - Q_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "resistencia_termica_convectiva", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(Q_punto, Q_camino2) else DISCREPANT, "resistencia_termica_convectiva", f"error={disc:.2e}")
 
     return {
         "valores": {

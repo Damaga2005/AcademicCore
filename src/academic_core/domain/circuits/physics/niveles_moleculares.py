@@ -9,6 +9,7 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
 
@@ -42,7 +43,7 @@ def niveles_moleculares_rotovibracionales(entrada: dict[str, Any], traza: Trace)
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     n_onda_cm = 1.0 / (lam * 100.0) if lam > 0 else 0.0
     n_onda_directo = delta_e / (hpl * c_luz * 100.0)
-    verificado = math.isclose(n_onda_cm, n_onda_directo, rel_tol=1e-12)
+    verificado = math.isclose(n_onda_cm, n_onda_directo, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_armonico_rigido",
         label=f"Transición rotovibracional rama {rama} (armónico/rígido)",
@@ -101,7 +102,7 @@ def niveles_moleculares_acoplados(entrada: dict[str, Any], traza: Trace) -> dict
     term_vib = hpl * nu_e
     term_rot = hpl * b_e * (j_fin * (j_fin + 1) - j_ini * (j_ini + 1))
     term_acopl = -hpl * alfa_e * ((v_ini + 1.5) * j_fin * (j_fin + 1) - (v_ini + 0.5) * j_ini * (j_ini + 1))
-    verificado = math.isclose(delta_e, term_vib + term_rot + term_acopl, rel_tol=1e-12)
+    verificado = math.isclose(delta_e, term_vib + term_rot + term_acopl, rel_tol=1e-9)
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_acoplado",
@@ -163,7 +164,7 @@ def niveles_moleculares_anarmonicos(entrada: dict[str, Any], traza: Trace) -> di
     term_vib = hpl * nu_e * ((v_ini + 1.5) * (1.0 - x_e * (v_ini + 1.5)) - (v_ini + 0.5) * (1.0 - x_e * (v_ini + 0.5)))
     term_rot = hpl * b_e * (j_fin * (j_fin + 1) - j_ini * (j_ini + 1))
     term_acopl = -hpl * alfa_e * ((v_ini + 1.5) * j_fin * (j_fin + 1) - (v_ini + 0.5) * j_ini * (j_ini + 1))
-    verificado = math.isclose(delta_e, term_vib + term_rot + term_acopl, rel_tol=1e-12)
+    verificado = math.isclose(delta_e, term_vib + term_rot + term_acopl, rel_tol=1e-9)
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_anarmonico",
@@ -229,7 +230,7 @@ def niveles_moleculares_distorsion_centrifuga(entrada: dict[str, Any], traza: Tr
     term_rot = hpl * b_e * (j_fin * (j_fin + 1) - j_ini * (j_ini + 1))
     term_acopl = -hpl * alfa_e * ((v_ini + 1.5) * j_fin * (j_fin + 1) - (v_ini + 0.5) * j_ini * (j_ini + 1))
     term_centr = -hpl * d_e * ((j_fin * (j_fin + 1)) ** 2 - (j_ini * (j_ini + 1)) ** 2)
-    verificado = math.isclose(delta_e, term_vib + term_rot + term_acopl + term_centr, rel_tol=1e-12)
+    verificado = math.isclose(delta_e, term_vib + term_rot + term_acopl + term_centr, rel_tol=1e-9)
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_distorsion",
@@ -306,7 +307,7 @@ def niveles_moleculares_orden_superior(entrada: dict[str, Any], traza: Trace) ->
     term_h = -hpl * h_e * (jj_f ** 3 - jj_i ** 3)
     verificado = math.isclose(
         delta_e, term_vib + term_xe + term_ye + term_rot + term_acopl + term_d + term_h,
-        rel_tol=1e-12)
+        rel_tol=1e-9)
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_orden_superior",
@@ -393,7 +394,7 @@ def niveles_moleculares_tercer_orden(entrada: dict[str, Any], traza: Trace) -> d
     term_l = -hpl * l_e * (jj_f ** 4 - jj_i ** 4)
     suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_rot
                      + term_acopl + term_d + term_h + term_l)
-    verificado = math.isclose(delta_e, suma_terminos, rel_tol=1e-12)
+    verificado = iguales(delta_e, suma_terminos, escala=abs(energia(v_ini, j_ini)))
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_tercer_orden",
@@ -491,7 +492,7 @@ def niveles_moleculares_cuarto_orden(entrada: dict[str, Any], traza: Trace) -> d
     term_m = -hpl * m_e * (jj_f ** 5 - jj_i ** 5)
     suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_fe + term_rot
                      + term_acopl + term_d + term_h + term_l + term_m)
-    verificado = math.isclose(delta_e, suma_terminos, rel_tol=1e-12)
+    verificado = iguales(delta_e, suma_terminos, escala=abs(energia(v_ini, j_ini)))
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_cuarto_orden",
@@ -589,7 +590,7 @@ def niveles_moleculares_quinto_orden(entrada: dict[str, Any], traza: Trace) -> d
     term_n = -hpl * n_e * (jj_f ** 6 - jj_i ** 6)
     suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_fe + term_ge + term_rot
                      + term_acopl + term_d + term_h + term_l + term_m + term_n)
-    verificado = math.isclose(delta_e, suma_terminos, rel_tol=1e-12)
+    verificado = iguales(delta_e, suma_terminos, escala=abs(energia(v_ini, j_ini)))
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_quinto_orden",
@@ -692,7 +693,7 @@ def niveles_moleculares_sexto_orden(entrada: dict[str, Any], traza: Trace) -> di
     term_o = -hpl * o_e * (jj_f ** 7 - jj_i ** 7)
     suma_terminos = (term_vib + term_xe + term_ye + term_ze + term_fe + term_ge + term_he_vib
                      + term_rot + term_acopl + term_d + term_h + term_l + term_m + term_n + term_o)
-    verificado = math.isclose(delta_e, suma_terminos, rel_tol=1e-12)
+    verificado = iguales(delta_e, suma_terminos, escala=abs(energia(v_ini, j_ini)))
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_sexto_orden",
@@ -766,11 +767,11 @@ def niveles_moleculares_dunham_completo(entrada: dict[str, Any], traza: Trace) -
             coef[(l, j)] * (vv_f ** l * jj_f ** j - vv_i ** l * jj_i ** j)
             for j in range(9) if (l, j) in coef
         )
-    verificado = math.isclose(delta_e, suma_terminos, rel_tol=1e-12)
+    verificado = iguales(delta_e, suma_terminos, escala=abs(energia(v_ini, j_ini)))
     lam = hpl * c_luz / delta_e if delta_e > 0 else float("inf")
     n_onda_cm = 1.0 / (lam * 100.0) if lam > 0 else 0.0
     n_onda_directo = delta_e / (hpl * c_luz * 100.0)
-    verificado = verificado and math.isclose(n_onda_cm, n_onda_directo, rel_tol=1e-12)
+    verificado = verificado and math.isclose(n_onda_cm, n_onda_directo, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="atomicos.rotovibracional_dunham_completo",
         label=f"Rotovibracional Dunham completo rama {rama}",

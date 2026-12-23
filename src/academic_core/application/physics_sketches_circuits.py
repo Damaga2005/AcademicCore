@@ -183,13 +183,13 @@ def _meshes(e: dict, v: dict) -> Sketch | None:
             _part(b, a, c, "V", f"E{sub(i)} = {num(abs(fem))} V", -1 if fem > 0 else 1)
         else:
             b.line((x, low), (x, 0.0))
-        # la corriente de cada rama se cuenta hacia el nudo de arriba
+        # la corriente de cada rama se cuenta hacia el nodo de arriba
         _current(b, (x - 0.55, 0.9), (x - 0.55, 2.7), v[f"I{i}_A"], f"I{sub(i)}")
     b.dot((wide, top), "force", f"{num(v['V_nudo_superior_V'])} V")
     b.dot((wide, low), "body", "0 V")
-    b.said.append(f"el nudo de arriba está a {num(v['V_nudo_superior_V'])} V")
+    b.said.append(f"el nodo de arriba está a {num(v['V_nudo_superior_V'])} V")
     b.notes.append("Las flechas llevan el sentido real de cada corriente")
-    return b.done("Dos mallas con tres ramas entre dos nudos")
+    return b.done("Dos mallas con tres ramas entre dos nodos")
 
 
 def _loop(b: Board, first: tuple[str, str], second: tuple[str, str], fem: float | None) -> None:

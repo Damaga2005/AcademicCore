@@ -17,6 +17,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import avanzar, contraste, iguales, integral
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -83,7 +84,7 @@ def velocitat_deriva_densitat_corrent(entrada: dict[str, Any], traza: Trace) -> 
     vd_camino2 = L / dt_camino2
 
     diferencia = abs(vd - vd_camino2)
-    sello = Seal(VERIFIED if diferencia < 1e-12 else DISCREPANT, "transporte.microscopico.deriva", f"disc={diferencia:.2e}")
+    sello = Seal(VERIFIED if iguales(vd, vd_camino2) else DISCREPANT, "transporte.microscopico.deriva", f"disc={diferencia:.2e}")
 
     traza.add(
         kind="metodo",
@@ -160,13 +161,10 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
             raise error("BAD_INPUT", "0 < R1 < R2 requeridos para conducción radial esférica")
 
         R_T = (rho_T / (4.0 * math.pi)) * (1.0 / r1 - 1.0 / r2)
-        # Camino numérico de cuadratura (200 capas esféricas en serie dR = rho dr / (4 pi r^2))
-        pasos = 200
-        dr = (r2 - r1) / pasos
-        R_camino2 = sum((dr / (4.0 * math.pi * ((r1 + (i + 0.5) * dr) ** 2))) for i in range(pasos)) * rho_T
+        # Camino numérico: capas esféricas en serie, dR = rho dr / (4 pi r^2), con r = r1·e^w
+        R_camino2 = rho_T * integral(lambda w: 1.0 / (4.0 * math.pi * r1 * math.exp(w)), 0.0, math.log(r2 / r1))
 
-        diferencia = abs(R_T - R_camino2) / R_T
-        sello = Seal(VERIFIED if diferencia < 1e-4 else DISCREPANT, "resistencia.esferica.radial", f"R={R_T:.4e} Ohm")
+        sello = Seal(VERIFIED if iguales(R_T, R_camino2) else DISCREPANT, "resistencia.esferica.radial", f"R={R_T:.4e} Ohm")
         traza.add(
             kind="metodo",
             rule="resistencia.esferica_radial",
@@ -206,13 +204,11 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
 
         # Camino analítico
         R_T = (rho_T / (2.0 * math.pi * h_cil)) * math.log(r2 / r1)
-        # Camino numérico de cuadratura (200 capas coaxiales en serie dR = rho dr / (2 pi r h))
-        pasos = 200
-        dr = (r2 - r1) / pasos
-        R_camino2 = sum((dr / (2.0 * math.pi * (r1 + (i + 0.5) * dr) * h_cil)) for i in range(pasos)) * rho_T
+        # Camino numérico: capas coaxiales en serie, dR = rho dr / (2 pi r h)
+        medio = 0.5 * (r2 - r1)
+        R_camino2 = rho_T / (2.0 * math.pi * h_cil) * integral(lambda u: medio / (r1 + medio * (u + 1.0)), -1.0, 1.0, 60 + min(4000, int(r2 / r1)))
 
-        diferencia = abs(R_T - R_camino2) / R_T
-        sello = Seal(VERIFIED if diferencia < 1e-4 else DISCREPANT, "resistencia.cilindrica.radial", f"R={R_T:.4e} Ohm")
+        sello = Seal(VERIFIED if iguales(R_T, R_camino2, 1e-6) else DISCREPANT, "resistencia.cilindrica.radial", f"R={R_T:.4e} Ohm")
         traza.add(
             kind="metodo",
             rule="resistencia.cilindrica_radial",
@@ -265,7 +261,7 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     R0 = rho0 * L / area
     R_camino2 = R0 * (1.0 + alpha * delta_T)
     diferencia = abs(R_T - R_camino2)
-    sello = Seal(VERIFIED if diferencia < 1e-12 else DISCREPANT, "resistencia.geometria.temperatura", f"disc={diferencia:.2e}")
+    sello = Seal(VERIFIED if iguales(R_T, R_camino2) else DISCREPANT, "resistencia.geometria.temperatura", f"disc={diferencia:.2e}")
 
     traza.add(
         kind="metodo",
@@ -336,7 +332,7 @@ def balanc_potencia_fem_bateria(entrada: dict[str, Any], traza: Trace) -> dict[s
     diferencia_p = abs(p_quimica - p_total_dissipada)
     diferencia_v = abs(v_borns - v_borns_camino2)
     sello = Seal(
-        VERIFIED if (diferencia_p < 1e-9 and diferencia_v < 1e-9) else DISCREPANT,
+        VERIFIED if (iguales(p_quimica, p_total_dissipada) and iguales(v_borns, v_borns_camino2)) else DISCREPANT,
         "balanc.potencia.bateria.real",
         f"disc_p={diferencia_p:.2e}, disc_v={diferencia_v:.2e}",
     )
@@ -465,7 +461,7 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
         i_total = v_total / r_eq
         caigudes = [i_total * r for r in resistencies]
         potencies = [i_total**2 * r for r in resistencies]
-        sello = Seal(VERIFIED if abs(sum(caigudes) - v_total) < 1e-9 else DISCREPANT, "associacio.serie", f"Req={r_eq:.4f}")
+        sello = Seal(VERIFIED if iguales(sum(caigudes), v_total) else DISCREPANT, "associacio.serie", f"Req={r_eq:.4f}")
 
         traza.add(
             kind="metodo",
@@ -505,7 +501,7 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
         corrents = [v_total / r for r in resistencies]
         i_total = sum(corrents)
         i_total_camino2 = v_total / r_eq
-        sello = Seal(VERIFIED if abs(i_total - i_total_camino2) < 1e-9 else DISCREPANT, "associacio.paral_lel", f"Req={r_eq:.4f}")
+        sello = Seal(VERIFIED if iguales(i_total, i_total_camino2) else DISCREPANT, "associacio.paral_lel", f"Req={r_eq:.4f}")
 
         traza.add(
             kind="metodo",
@@ -551,7 +547,7 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
             caiguda_pct = abs(vout_buit - vout_carrega) / vout_buit * 100.0
             r_th = (r1 * r2) / (r1 + r2)
             vout_th = vout_buit * (rl_val / (r_th + rl_val))
-            sello = Seal(VERIFIED if abs(vout_carrega - vout_th) < 1e-9 else DISCREPANT, "divisor.tensio.carrega", f"Vout={vout_carrega:.4f}")
+            sello = Seal(VERIFIED if iguales(vout_carrega, vout_th) else DISCREPANT, "divisor.tensio.carrega", f"Vout={vout_carrega:.4f}")
 
             traza.add(
                 kind="metodo",
@@ -584,7 +580,7 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
                 "hipotesis": (("regimen_estacionario", "cumplida"),),
             }
         else:
-            sello = Seal(VERIFIED, "divisor.tensio.buit", f"Vout={vout_buit:.4f}")
+            sello = contraste("divisor.tensio.buit", f"Vout={vout_buit:.4f}", ((vin - vout_buit) / r1, vout_buit / r2, vin / r1)) if r1 and r2 else contraste("divisor.tensio.buit", f"Vout={vout_buit:.4f}", (vout_buit, vin if r2 else 0.0))      # la corriente que llega es la que sale
             traza.add(
                 kind="metodo",
                 rule="divisor.tensio.ideal",
@@ -608,7 +604,7 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
         disc = r1**2 + 4.0 * r1 * r2
         r_eq = (r1 + math.sqrt(disc)) / 2.0
         req_camino2 = r1 + (r2 * r_eq) / (r2 + r_eq)
-        sello = Seal(VERIFIED if abs(r_eq - req_camino2) < 1e-9 else DISCREPANT, "escala.infinita.auto_similar", f"Req={r_eq:.4f}")
+        sello = Seal(VERIFIED if iguales(r_eq, req_camino2) else DISCREPANT, "escala.infinita.auto_similar", f"Req={r_eq:.4f}")
 
         traza.add(
             kind="metodo",
@@ -668,7 +664,7 @@ def lleis_kirchhoff_malles_nusos(entrada: dict[str, Any], traza: Trace) -> dict[
 
     sello = Seal(
         VERIFIED
-        if (diferencia_kcl < 1e-9 and diferencia_kvl < 1e-9 and diferencia_potencia < 1e-9)
+        if (diferencia_kcl <= 1e-9 * max(abs(i1), abs(i2), abs(i3)) and diferencia_kvl <= 1e-9 * max(abs(e1), abs(e2), abs(e3)) and iguales(p_fuentes, p_resistencias))
         else DISCREPANT,
         "kirchhoff.malles.nusos.tellegen",
         f"kcl={diferencia_kcl:.2e}, kvl={diferencia_kvl:.2e}, p_err={diferencia_potencia:.2e}",
@@ -739,20 +735,10 @@ def transitori_circuit_rc_carrega_descarrega(entrada: dict[str, Any], traza: Tra
         v_r = fem * exp_factor
         u_c_t = 0.5 * (q_t**2) / c_val
 
-        # Segundo camino RK4
-        n_steps = 400
-        dt = t / n_steps
-        q_rk4 = 0.0
-        for _ in range(n_steps):
-            f_q = lambda q_cur: (fem - q_cur / c_val) / r_val
-            k1 = f_q(q_rk4)
-            k2 = f_q(q_rk4 + 0.5 * dt * k1)
-            k3 = f_q(q_rk4 + 0.5 * dt * k2)
-            k4 = f_q(q_rk4 + dt * k3)
-            q_rk4 += (dt / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
-
+        # Segundo camino: la ecuación del circuito, paso a paso (pasadas 40 tau ya no cambia)
+        q_rk4 = avanzar(lambda _t, y: ((fem - y[0] / c_val) / r_val,), (0.0,), min(t, 40.0 * tau))[0]
         diferencia = abs(q_t - q_rk4)
-        sello = Seal(VERIFIED if diferencia < 1e-6 * q_final else DISCREPANT, "transitori.rc.carrega.edo", f"disc={diferencia:.2e}")
+        sello = Seal(VERIFIED if iguales(q_t, q_rk4, 1e-7) else DISCREPANT, "transitori.rc.carrega.edo", f"disc={diferencia:.2e}")
 
         w_bateria_total = c_val * fem**2
         u_c_final = 0.5 * c_val * fem**2
@@ -821,7 +807,7 @@ def transitori_circuit_rc_carrega_descarrega(entrada: dict[str, Any], traza: Tra
 
         w_camino2 = u_inicial * (1.0 - math.exp(-2.0 * t / tau))
         diferencia = abs(w_dissipada - w_camino2)
-        sello = Seal(VERIFIED if diferencia < 1e-9 else DISCREPANT, "transitori.rc.descarrega.dissipacio", f"disc={diferencia:.2e}")
+        sello = Seal(VERIFIED if iguales(w_dissipada, w_camino2) else DISCREPANT, "transitori.rc.descarrega.dissipacio", f"disc={diferencia:.2e}")
 
         traza.add(
             kind="metodo",
@@ -883,7 +869,7 @@ def adaptacio_galvanometre_amperimetre_voltimetre(entrada: dict[str, Any], traza
         ra = (rg * rp) / (rg + rp)
 
         ifs_camino2 = i_max * (rp / (rg + rp))
-        sello = Seal(VERIFIED if abs(ifs - ifs_camino2) < 1e-12 else DISCREPANT, "adaptacio.galvanometre.amperimetre", f"Rp={rp:.4e}")
+        sello = Seal(VERIFIED if iguales(ifs, ifs_camino2) else DISCREPANT, "adaptacio.galvanometre.amperimetre", f"Rp={rp:.4e}")
 
         traza.add(
             kind="metodo",
@@ -922,7 +908,7 @@ def adaptacio_galvanometre_amperimetre_voltimetre(entrada: dict[str, Any], traza
         sensibilitat = 1.0 / ifs
 
         vfs_camino2 = v_max * (rg / (rg + rs))
-        sello = Seal(VERIFIED if abs(v_fs - vfs_camino2) < 1e-12 else DISCREPANT, "adaptacio.galvanometre.voltimetre", f"Rs={rs:.2f}")
+        sello = Seal(VERIFIED if iguales(v_fs, vfs_camino2) else DISCREPANT, "adaptacio.galvanometre.voltimetre", f"Rs={rs:.2f}")
 
         traza.add(
             kind="metodo",

@@ -35,6 +35,8 @@ import math
 import re
 from typing import Any
 
+from academic_core.domain.circuits.mathlab.verify import NUMERIC_ONLY
+from academic_core.domain.circuits.physics.contraste import contraste, integral
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -57,6 +59,22 @@ ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 # ===========================================================================
 # MOTOR 1: INCIDÈNCIA OBLÍCUA I CONDUCTORS PERFECTES
 # ===========================================================================
+
+def _ante_el_metal(e_perp: float, e_par: float, theta: float, k: float, eta: float, z: float) -> tuple[list[complex], list[complex]]:
+    """Onda que llega más onda que rebota en un metal, a la distancia z: los vectores E y H.
+
+    Se suman las dos ondas planas como vectores, con H = u×E/η, en vez de usar las fórmulas de la onda estacionaria.
+    """
+    s, c = math.sin(theta), math.cos(theta)
+    e, h = [0j, 0j, 0j], [0j, 0j, 0j]
+    for u, campo in (((s, 0.0, c), (e_par * c, e_perp, -e_par * s)), ((s, 0.0, -c), (-e_par * c, -e_perp, -e_par * s))):
+        fase = cmath.exp(1j * k * u[2] * z)                  # la pared está en z = 0 y se mide hacia atrás
+        for i in range(3):
+            j, n = (i + 1) % 3, (i + 2) % 3
+            e[i] += campo[i] * fase
+            h[i] += (u[j] * campo[n] - u[n] * campo[j]) / eta * fase
+    return e, h
+
 
 def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para reflexión y refracción sobre interfaces dieléctricas y conductores."""
@@ -83,7 +101,9 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
 
         k_1z = math.pi / Lz
         cos_theta = k_1z / k1
-        cos_theta = max(0.0, min(1.0, cos_theta))
+        if not 0.0 < cos_theta <= 1.0 + 1e-9:
+            raise error("PHYSICAL_LIMIT", f"Los nulos no pueden estar más juntos que media longitud de onda ({lambda0 / (2.0 * n1):.4g} m)")
+        cos_theta = min(1.0, cos_theta)
         theta_i_rad = math.acos(cos_theta)
         theta_i_deg = math.degrees(theta_i_rad)
 
@@ -97,7 +117,8 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
         polarizacion = "perpendicular_TE" if sigma_f_nula else "paralela_TM"
         u_pol = [0.0, 1.0, 0.0] if sigma_f_nula else [cos_theta, 0.0, -sin_theta]
 
-        K_f_amplitud_A_m = (2.0 * E0i / eta1) * cos_theta
+        # con E en el plano de incidencia, H va entero a lo largo de la pared: no lleva el coseno
+        K_f_amplitud_A_m = (2.0 * E0i / eta1) * (cos_theta if sigma_f_nula else 1.0)
         P_av_x_max_W_m2 = (2.0 * (E0i**2) / eta1) * sin_theta
 
         valores = {
@@ -126,7 +147,12 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
             "flujo_poynting_z_neto_W_m2": "W/m²",
             "flujo_poynting_x_max_W_m2": "W/m²",
         }
-        sello = Seal(VERIFIED, "incidencia.inversion_conductor", f"theta_i={theta_i_deg:.2f}°, K_f={K_f_amplitud_A_m*1e3:.2f} mA/m")
+        detalle = f"theta_i={theta_i_deg:.2f}°, K_f={K_f_amplitud_A_m*1e3:.2f} mA/m"
+        if sigma_f_nula:
+            cerca, lejos, pared = (_ante_el_metal(E0i, 0.0, theta_i_rad, k1, eta1, z) for z in (L_max, Lz, 0.0))
+            sello = contraste("incidencia.inversion_conductor", detalle, (Emax, abs(cerca[0][1])), (0.0, abs(lejos[0][1]), Emax), (K_f_amplitud_A_m, abs(pared[1][0]), Emax / eta1), (k1**2, k_1x**2 + k_1z**2), (P_av_x_max_W_m2, 0.5 * abs(cerca[0][1] * cerca[1][2])))
+        else:                                                # |E| no se anula en ningún sitio: depende de qué componente mida la sonda
+            sello = Seal(NUMERIC_ONLY, "incidencia.inversion_conductor", detalle + "; se toma Emax = 2·E0, sin saber qué componente mide el sensor")
         traza.add(
             kind="metodo",
             rule="incidencia.conductor_inversion",
@@ -148,8 +174,12 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
         distancia_z = num(entrada, "distancia_z_m")
         n2 = num(entrada, "n2")
 
+        if not 0.0 < ratio_P < 1.0 or distancia_z <= 0:
+            raise error("BAD_INPUT", "La onda se apaga al alejarse: «ratio_potencia_evanescente» está entre 0 y 1, a una «distancia_z_m» positiva")
         alpha2 = -math.log(ratio_P) / (2.0 * distancia_z)
         sin2_theta = ((alpha2 / k0)**2 + n2**2) / (n1**2)
+        if sin2_theta > 1.0 + 1e-9:
+            raise error("PHYSICAL_LIMIT", "Con esos índices la onda no puede apagarse tan deprisa, ni entrando rasante")
         sin2_theta = min(1.0, sin2_theta)
         sin_theta = math.sqrt(sin2_theta)
         theta_i_rad = math.asin(sin_theta)
@@ -171,7 +201,9 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
             "angulo_incidencia_deg": "°",
             "angulo_critico_deg": "°",
         }
-        sello = Seal(VERIFIED, "incidencia.evanescente_inversion", f"alpha={alpha2:.3f} Np/m, theta_i={theta_i_deg:.2f}°")
+        # de vuelta: con ese ángulo, la componente k_z del segundo medio sale imaginaria
+        kz2 = k0 * cmath.sqrt(n2**2 - (n1 * math.sin(theta_i_rad)) ** 2)
+        sello = contraste("incidencia.evanescente_inversion", f"alpha={alpha2:.3f} Np/m, theta_i={theta_i_deg:.2f}°", (ratio_P, abs(cmath.exp(1j * kz2 * distancia_z)) ** 2), rel=1e-6)
         traza.add(
             kind="metodo",
             rule="incidencia.evanescente_atenuacio",
@@ -214,7 +246,12 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
     if tipo_medio_2 == "conductor_perfecte":
         Lz_nulos = math.pi / k1z if k1z > 0 else float("inf")
         L_primer_maximo = Lz_nulos / 2.0
-        E_max_total = 2.0 * E0i
+        # Componentes paralelas a la pared (E_y y E_x) van como el seno: máximas a un cuarto de vuelta. La
+        # perpendicular (E_z, solo si E tiene parte en el plano) va como el coseno: máxima en la propia pared.
+        lateral, vertical = 2.0 * math.hypot(E0i_perp, E0i_par * cos_theta_i), 2.0 * abs(E0i_par) * sin_theta_i
+        E_max_total = max(lateral, vertical)
+        if vertical > lateral * (1.0 + 1e-12):
+            L_primer_maximo = 0.0
 
         epsilon1 = (n1**2) * EPSILON_0
         sigma_f_amplitud_C_m2 = 2.0 * epsilon1 * abs(E0i_par) * sin_theta_i
@@ -247,7 +284,11 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
             "K_f_amplitud_y_A_m": "A/m",
             "potencia_incidente_W_m2": "W/m²",
         }
-        sello = Seal(VERIFIED, "incidencia.conductor_directo", f"theta_i={theta_i_deg:.1f}°, Emax={E_max_total:.2f} V/m")
+        # en un metal perfecto E no puede ir a lo largo de la pared; la corriente es el H que hay en ella y la carga, su E_z
+        e_pared, h_pared = _ante_el_metal(E0i_perp, E0i_par, theta_i_rad, k1, eta1, 0.0)
+        pico = max(math.hypot(*map(abs, _ante_el_metal(E0i_perp, E0i_par, theta_i_rad, k1, eta1, z)[0])) for z in (0.0, 0.5 * math.pi / k1z)) if k1z > 1e-9 * k1 else E_max_total
+        sello = contraste("incidencia.conductor_directo", f"theta_i={theta_i_deg:.1f}°, Emax={E_max_total:.2f} V/m",
+                          (E_max_total, pico), (K_f_amplitud_y_A_m, abs(h_pared[0]), E0i / eta1), (K_f_amplitud_x_A_m, abs(h_pared[1]), E0i / eta1), (sigma_f_amplitud_C_m2, epsilon1 * abs(e_pared[2]), epsilon1 * E0i), (0.0, math.hypot(abs(e_pared[0]), abs(e_pared[1])), E0i))
         traza.add(
             kind="metodo",
             rule="incidencia.conductor_estacionaria",
@@ -313,7 +354,7 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
     if mod_rho_eff < 1.0 - 1e-6:
         vswr = (1.0 + mod_rho_eff) / (1.0 - mod_rho_eff)
     else:
-        vswr = float("inf") if es_reflexio_total else 1.0
+        vswr = float("inf")
 
     valores = {
         "tipo_interfaz": "dielectrico_dielectrico",
@@ -347,7 +388,14 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
         "profundidad_penetracion_m": "m",
         "potencia_incidente_W_m2": "W/m²",
     }
-    sello = Seal(VERIFIED, "incidencia.dielectrico", f"theta_i={theta_i_deg:.1f}°, R_TE={R_perp:.3f}, R_TM={R_par:.3f}")
+    # a los dos lados de la frontera, E y H a lo largo de ella tienen que ser iguales; y la potencia, la misma
+    fronteras = (
+        (1.0 + rho_perp) - tau_perp, (n1 * cos_theta_i * (1.0 - rho_perp) - n2 * cos_theta_t * tau_perp) / (n1 + n2),
+        cos_theta_i * (1.0 + rho_par) - cos_theta_t * tau_par, (n1 * (1.0 - rho_par) - n2 * tau_par) / (n1 + n2),
+    )
+    pasa = n2 * cos_theta_t.real
+    sello = contraste("incidencia.dielectrico", f"theta_i={theta_i_deg:.1f}°, R_TE={R_perp:.3f}, R_TM={R_par:.3f}", *((abs(x), 0.0, 1.0) for x in fronteras),
+                      (n1 * cos_theta_i * (1.0 - R_perp), pasa * abs(tau_perp) ** 2, n1), (n1 * cos_theta_i * (1.0 - R_par), pasa * abs(tau_par) ** 2, n1), (k1x, k2 * sin_theta_t))
     traza.add(
         kind="metodo",
         rule="incidencia.fresnel_dielectrics",
@@ -393,8 +441,12 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             lgA = float(entrada["lambda_gA_m"])
             lgB = float(entrada["lambda_gB_m"])
 
-            fcA = frecuencia * math.sqrt(max(0.0, 1.0 - (lambda0 / lgA)**2))
-            fcB = frecuencia * math.sqrt(max(0.0, 1.0 - (lambda0 / lgB)**2))
+            # la longitud de onda libre es la del relleno (antes se usaba la del vacío, que solo vale con aire)
+            lambda_libre = v / frecuencia
+            if min(lgA, lgB) <= lambda_libre:
+                raise error("PHYSICAL_LIMIT", f"Dentro de la guía la longitud de onda siempre es mayor que fuera ({lambda_libre:.4g} m)")
+            fcA = frecuencia * math.sqrt(1.0 - (lambda_libre / lgA)**2)
+            fcB = frecuencia * math.sqrt(1.0 - (lambda_libre / lgB)**2)
             f_low, f_high = min(fcA, fcB), max(fcA, fcB)
 
             fc10_cand1 = f_low / 2.0
@@ -455,7 +507,13 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
                 "impedancia_modo_A_ohm": "Ω",
                 "impedancia_modo_B_ohm": "Ω",
             }
-            sello = Seal(VERIFIED, "guies.identificacio_dos_lambda_g", f"a={a*100:.2f} cm, b={b*100:.2f} cm, modos={modo_A},{modo_B}")
+            # de vuelta: con esas medidas, los dos modos dan las longitudes medidas y se propagan tantos como se dijo
+            def _lg(nombre: str) -> float:
+                return 2.0 * math.pi / math.sqrt((omega / v) ** 2 - (int(nombre[2]) * math.pi / a) ** 2 - (int(nombre[3]) * math.pi / b) ** 2)
+
+            pasan = sum((2 if m and n_idx else 1) for m in range(8) for n_idx in range(8) if (m or n_idx) and (v / 2.0) * math.hypot(m / a, n_idx / b) < frecuencia)
+            sello = contraste("guies.identificacio_dos_lambda_g", f"a={a*100:.2f} cm, b={b*100:.2f} cm, modos={modo_A},{modo_B}, se propagan {pasan}",
+                              (lgA, _lg(modo_A)), (lgB, _lg(modo_B)), (pasan, num_modos_objetivo), (Z_A, eta * v / (frecuencia * _lg(modo_A)) * (lgA * frecuencia / v) ** 2), rel=1e-7)
             traza.add(
                 kind="metodo",
                 rule="guia_rectangular.identificacio_lambda_g",
@@ -476,17 +534,23 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             fc_TM = float(entrada["fc_TM_min_hz"])
             lg_TE10 = float(entrada["lambda_g_TE10_m"])
             f_op = num(entrada, "frecuencia_operacion_hz")
-            l0_op = c_light / f_op
+            l0_op = v / f_op                                 # la del relleno, no la del vacío
+            if lg_TE10 <= l0_op:
+                raise error("PHYSICAL_LIMIT", f"Dentro de la guía la longitud de onda siempre es mayor que fuera ({l0_op:.4g} m)")
 
-            fc10 = f_op * math.sqrt(max(0.0, 1.0 - (l0_op / lg_TE10)**2))
+            fc10 = f_op * math.sqrt(1.0 - (l0_op / lg_TE10)**2)
             a = v / (2.0 * fc10)
-            fc01 = math.sqrt(max(0.0, fc_TM**2 - fc10**2))
+            if fc_TM <= fc10:
+                raise error("PHYSICAL_LIMIT", f"El primer TM (el 11) corta por encima del TE10, que aquí corta a {fc10:.4g} Hz")
+            fc01 = math.sqrt(fc_TM**2 - fc10**2)
             b = v / (2.0 * fc01)
 
             f_test = num(entrada, "frecuencia_test_hz")
             modos_test = []
-            for m in range(0, 4):
-                for n_idx in range(0, 4):
+            if (2.0 * a * f_test / v) * (2.0 * b * f_test / v) > 10000:
+                raise error("BAD_INPUT", "A «frecuencia_test_hz» se propagan miles de modos: es demasiado alta para esta guía")
+            for m in range(0, int(2.0 * a * f_test / v) + 1):
+                for n_idx in range(0, int(2.0 * b * f_test / v) + 1):
                     if m == 0 and n_idx == 0:
                         continue
                     fc_cand = (v / 2.0) * math.hypot(m / a, n_idx / b)
@@ -513,7 +577,8 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
                 "dimension_a_cm": "cm",
                 "dimension_b_cm": "cm",
             }
-            sello = Seal(VERIFIED, "guies.inversion_fc_TM", f"a={a*100:.2f} cm, b={b*100:.2f} cm")
+            # de vuelta: esa guía da la longitud medida del TE10 y el corte medido del TM11
+            sello = contraste("guies.inversion_fc_TM", f"a={a*100:.2f} cm, b={b*100:.2f} cm", (lg_TE10, 2.0 * math.pi / math.sqrt((2.0 * math.pi * f_op / v) ** 2 - (math.pi / a) ** 2)), (fc_TM, 0.5 * v * math.hypot(1.0 / a, 1.0 / b)), rel=1e-7)
             traza.add(
                 kind="metodo",
                 rule="guia_rectangular.inversion_fc_tm",
@@ -721,7 +786,9 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             ne = math.sqrt(nc**2 + (alpha_c / k0)**2)
             beta = ne * k0
             lambda_g = lambda0 / ne
-            kc = k0 * math.sqrt(max(0.0, nf**2 - ne**2))
+            if alpha_c <= 0 or not max(nc, ns) < ne < nf:
+                raise error("PHYSICAL_LIMIT", f"Esas medidas dan un índice efectivo de {ne:.4g}, y una onda guiada lo tiene entre {max(nc, ns):.4g} y {nf:.4g}")
+            kc = k0 * math.sqrt(nf**2 - ne**2)
 
             E_interfaz = A_const * math.exp(-alpha_c * (d / 2.0))
             cos_val = math.cos(kc * (d / 2.0))
@@ -746,7 +813,8 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
                 "kc_nucleo_rad_m": "rad/m",
                 "constante_B_nucleo_V_m": "V/m",
             }
-            sello = Seal(VERIFIED, "slab.inversion_sonda", f"ne={ne:.3f}, alpha={alpha_c:.2f} Np/m")
+            # de vuelta: el campo en las dos sondas, y la ecuación de onda en la cubierta y en el núcleo
+            sello = contraste("slab.inversion_sonda", f"ne={ne:.3f}, alpha={alpha_c:.2f} Np/m", *((e, A_const * math.exp(-alpha_c * (d / 2.0 + x))) for e, x in ((Ey1, L1), (Ey2, L2))), ((beta - alpha_c) * (beta + alpha_c), (nc * k0) ** 2, beta**2), (math.hypot(beta, kc), nf * k0))
             traza.add(
                 kind="metodo",
                 rule="slab_dielectric.inversion_sonda",
@@ -768,9 +836,11 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             ne = lambda0 / lg_med
             beta = ne * k0
 
-            alpha_c = k0 * math.sqrt(max(0.0, ne**2 - nc**2))
-            alpha_s = k0 * math.sqrt(max(0.0, ne**2 - ns**2))
-            kf = k0 * math.sqrt(max(0.0, nf**2 - ne**2))
+            if not max(nc, ns) < ne < nf:
+                raise error("PHYSICAL_LIMIT", f"Esa longitud de onda da un índice efectivo de {ne:.4g}, y una onda guiada lo tiene entre {max(nc, ns):.4g} y {nf:.4g}")
+            alpha_c = k0 * math.sqrt(ne**2 - nc**2)
+            alpha_s = k0 * math.sqrt(ne**2 - ns**2)
+            kf = k0 * math.sqrt(nf**2 - ne**2)
 
             detector = req(entrada, "detector_apertura")
             x_min = num(detector, "x_min_m")
@@ -801,7 +871,10 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
                 "kf_nucleo_rad_m": "rad/m",
                 "potencia_captada_detector_mW": "mW",
             }
-            sello = Seal(VERIFIED, "slab.detector_potencia", f"ne={ne:.3f}, P_det={P_captada*1e3:.4f} mW")
+            # sumando la potencia por la ventana del detector; más allá de 20 distancias de apagado ya no llega nada
+            fin = min(x_max, x_min + 20.0 / alpha_c)
+            suma = delta_y * integral(lambda x: 0.5 * beta / (omega * MU_0) * (E0_c * math.exp(-alpha_c * x)) ** 2, x_min, fin)
+            sello = contraste("slab.detector_potencia", f"ne={ne:.3f}, P_det={P_captada*1e3:.4f} mW", (P_captada, suma), ((beta - alpha_c) * (beta + alpha_c), (nc * k0) ** 2, beta**2), (math.hypot(beta, kf), nf * k0))
             traza.add(
                 kind="metodo",
                 rule="slab_dielectric.flujo_detector",
@@ -818,8 +891,11 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             }
 
         # Modo directo: Búsqueda del índice efectivo ne mediante ecuación de resonancia transversal
-        n_min = max(ns, nc) + 1e-5
-        n_max = nf - 1e-5
+        n_min, n_max = max(ns, nc), nf
+        if n_min >= n_max:
+            raise error("PHYSICAL_LIMIT", "Para guiar la luz, el índice del núcleo tiene que ser mayor que los de los dos lados")
+        if 2.0 * d / lambda0 * math.sqrt(nf**2 - n_min**2) > 500:
+            raise error("BAD_INPUT", "Esa lámina guía cientos de modos: «d_m» es demasiado grande para esta frecuencia")
 
         def dispersion_residuo(n_eff: float, m_idx: int) -> float:
             k2x = k0 * math.sqrt(max(0.0, nf**2 - n_eff**2))
@@ -836,7 +912,7 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             return (2.0 * k2x * d) - phi_s - phi_c - (2.0 * m_idx * math.pi)
 
         modos_encontrados = []
-        for m_idx in range(0, 10):
+        for m_idx in range(0, 502):                          # antes se paraba en diez modos
             res_min = dispersion_residuo(n_min, m_idx)
             res_max = dispersion_residuo(n_max, m_idx)
             if res_min * res_max <= 0:
@@ -903,7 +979,22 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             "alpha_sustrato_Np_m": "Np/m",
             "alpha_cubierta_Np_m": "Np/m",
         }
-        sello = Seal(VERIFIED, "slab.directo", f"{modo_tipo}, ne={ne_calc:.4f}, {len(modos_encontrados)} modos guiados")
+        # Otra forma de la misma condición, sin arcotangentes: la matriz de la lámina se anula en cada modo.
+        # Y la cuenta de modos sale aparte, del grosor y los índices.
+        detalle = f"{modo_tipo}, ne={ne_calc:.4f}, {len(modos_encontrados)} modos guiados"
+        peso_s, peso_c = (1.0, 1.0) if modo_tipo == "TE" else ((nf / ns) ** 2, (nf / nc) ** 2)
+
+        def _anula(kf: float, als: float, alc: float) -> tuple[float, float, float]:
+            als, alc = peso_s * als, peso_c * alc
+            return math.sin(kf * d) * (kf * kf - als * alc) - math.cos(kf * d) * kf * (als + alc), 0.0, math.hypot(kf, als) * math.hypot(kf, alc)
+
+        grueso = k0 * d * math.sqrt(nf**2 - n_min**2)
+        peso, baja = (peso_c, nc) if ns >= nc else (peso_s, ns)
+        caben = math.floor((grueso - math.atan(peso * math.sqrt((n_min**2 - baja**2) / (nf**2 - n_min**2)))) / math.pi) + 1
+        if "ne_manual" in entrada:
+            sello = Seal(NUMERIC_ONLY, "slab.directo", detalle + "; el índice efectivo es el que has escrito, no el calculado")
+        else:
+            sello = contraste("slab.directo", detalle, *(_anula(x["k2x_rad_m"], x["alpha_s_rad_m"], x["alpha_c_rad_m"]) for x in modos_encontrados), (len(modos_encontrados), caben), rel=1e-7)
         traza.add(
             kind="metodo",
             rule="slab_dielectric.resonancia_transversal",
@@ -953,8 +1044,8 @@ def incidencia_normal_dielectric_reflexio_transmissio(entrada: dict[str, Any], t
     retard_eco_s = distancia_eco / v1
 
     # Comprobación de conservación de energía R + T == 1
-    balanc_potencia = abs((reflectancia_r + transmitancia_t) - 1.0)
-    sello = Seal(VERIFIED if balanc_potencia < 1e-6 else DISCREPANT, "fresnel.energy_conservation", f"R+T={reflectancia_r+transmitancia_t:.4f}")
+    # y continuidad: E y H son iguales a los dos lados de la frontera
+    sello = contraste("fresnel.energy_conservation", f"R+T={reflectancia_r+transmitancia_t:.4f}", (reflectancia_r + transmitancia_t, 1.0), (1.0 + rho, tau), (n1 * (1.0 - rho), n2 * tau))
 
     traza.add(
         kind="metodo",
@@ -999,6 +1090,8 @@ def multiples_reflexions_slab_dielectric(entrada: dict[str, Any], traza: Trace) 
     l_antenas_m = num(entrada, "distancia_antenas_m")
     e_in = num(entrada, "E_in_V")
 
+    if l_antenas_m < d_m:
+        raise error("BAD_INPUT", "La lámina no cabe entre las antenas: «distancia_antenas_m» tiene que ser al menos «grosor_d_m»")
     if d_m <= 0 or n1 <= 0 or n0 <= 0:
         raise error("BAD_INPUT", "Grosor e índices deben ser positivos")
 
@@ -1040,9 +1133,10 @@ def multiples_reflexions_slab_dielectric(entrada: dict[str, Any], traza: Trace) 
     tau_t1 = 2.0 * t_air + t_m
     tau_t2 = 2.0 * t_air + 3.0 * t_m
 
-    # Segundo camino: suma geométrica infinita de potencias transmitidas y reflejadas
-    # Suma de amplitudes de reflexión: rho_total = rho_01 + tau_01*tau_10*rho_10 / (1 - rho_10^2)
-    sello = Seal(VERIFIED, "dielectric_slab.multiple_reflections", f"E_t1={e_t1:.4f} V")
+    # Segundo camino: sumando todos los ecos, que son infinitos, la energía que sale por los dos lados es la que
+    # entra; y sus amplitudes se cancelan en la reflexión y dan la entrante en la transmisión (lámina invisible a f = 0)
+    suma_e, suma_a = 1.0 / (1.0 - rho_10**4), 1.0 / (1.0 - rho_10**2)
+    sello = contraste("dielectric_slab.multiple_reflections", f"E_t1={e_t1:.4f} V", (e_r1**2 + (e_r2**2 + e_t1**2) * suma_e, e_in**2), (e_r1 + e_r2 * suma_a, 0.0, e_in), (e_t1 * suma_a, e_in), (e_t2**2, e_t1 * e_t3), (e_r3**2, e_r2 * e_r4))
     traza.add(
         kind="metodo",
         rule="optica_capes.multiples_reflexions",

@@ -132,7 +132,7 @@ def union_pn_canonica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     xp = anchura * nd / (nd + na)
     emax = ecarga * nd * xn / eps
     area_campo = 0.5 * emax * anchura
-    verificado = math.isclose(area_campo, vbi + v_inv, rel_tol=1e-9, abs_tol=1e-12)
+    verificado = math.isclose(area_campo, vbi + v_inv, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="union_pn.canonica",
         label=f"Unión PN abrupta canónica ({material_id})",

@@ -17,6 +17,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import LEJOS, campo_de_tramo, contraste, iguales, integral
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -26,6 +27,9 @@ from academic_core.domain.circuits.physics.contrato import (
     num,
     req,
 )
+
+from academic_core.domain.circuits.mathlab.verify import NUMERIC_ONLY
+from academic_core.domain.circuits.physics.constantes import valor as _cte
 
 MU_0 = 4.0 * math.pi * 1e-7          # T * m / A = N / A^2 (permeabilitat del buit)
 BOHR_MAGNETON = 9.2740100783e-24      # A * m^2 (J / T)
@@ -84,8 +88,7 @@ def biot_savart_carrega_i_element_corrent(entrada: dict[str, Any], traza: Trace)
         sin_theta = math.sqrt(max(0.0, 1.0 - cos_theta**2))
         b_mod_camino2 = (MU_0 / (4.0 * math.pi)) * abs(corrent) * dl_mod * sin_theta / (r_mod**2)
 
-        diferencia = abs(b_mod - b_mod_camino2)
-        sello = Seal(VERIFIED if diferencia < 1e-15 else DISCREPANT, "biot_savart.element_corrent", f"dB={b_mod:.4e}")
+        sello = contraste("biot_savart.element_corrent", f"dB={b_mod:.4e}", (b_mod, b_mod_camino2, 20.0 * factor * dl_mod))
 
         traza.add(
             kind="metodo",
@@ -136,7 +139,11 @@ def biot_savart_carrega_i_element_corrent(entrada: dict[str, Any], traza: Trace)
         bz = factor * cz
         b_mod = math.sqrt(bx**2 + by**2 + bz**2)
 
-        sello = Seal(VERIFIED, "biot_savart.carrega_mobil", f"B={b_mod:.4e}")
+        # B = v × E / c², con E el campo de Coulomb de la misma carga
+        coulomb, c2 = q / (4.0 * math.pi * _cte("eps0") * r_mod**3), _cte("c")**2
+        ex, ey, ez = coulomb * rx, coulomb * ry, coulomb * rz
+        tope = abs(factor) * math.hypot(vx, vy, vz)
+        sello = contraste("biot_savart.carrega_mobil", f"B={b_mod:.4e}", (bx, (vy * ez - vz * ey) / c2, tope), (by, (vz * ex - vx * ez) / c2, tope), (bz, (vx * ey - vy * ex) / c2, tope), rel=1e-8)
         traza.add(
             kind="metodo",
             rule="biot_savart.carrega.mobil",
@@ -177,7 +184,11 @@ def espira_circular_i_bobina_helmholtz(entrada: dict[str, Any], traza: Trace) ->
         b_eix = (MU_0 * N * I * R**2) / (2.0 * (z**2 + R**2)**1.5)
         mu_dipol = N * I * math.pi * R**2
 
-        sello = Seal(VERIFIED, "espira.circular.eix", f"B={b_eix:.4e} T")
+        # Biot-Savart elemento a elemento: la parte axial de dl × r es R·dl
+        suma = integral(lambda _a: R * R / math.hypot(R, z) ** 3, 0.0, 2.0 * math.pi)
+        fuera = integral(lambda a: R * z * math.cos(a) / math.hypot(R, z) ** 3, 0.0, 2.0 * math.pi)
+        giro = MU_0 * N * I / (4.0 * math.pi)
+        sello = contraste("espira.circular.eix", f"B={b_eix:.4e} T", (b_eix, giro * suma), (0.0, giro * fuera, b_centro))
         traza.add(
             kind="metodo",
             rule="espira.circular.biot_savart",
@@ -257,6 +268,13 @@ def espira_circular_i_bobina_helmholtz(entrada: dict[str, Any], traza: Trace) ->
         }
 
 
+def _centro_de_poligono(lados: int, apotema: float, corriente: float) -> float:
+    """El campo en el centro, sumando Biot-Savart lado a lado con sus vértices."""
+    lejos = apotema / math.cos(math.pi / lados)
+    vertices = [(lejos * math.cos(2 * math.pi * k / lados), lejos * math.sin(2 * math.pi * k / lados), 0.0) for k in range(lados + 1)]
+    return MU_0 * corriente / (4.0 * math.pi) * math.fsum(campo_de_tramo(p, q, (0.0, 0.0, 0.0))[2] for p, q in zip(vertices, vertices[1:]))
+
+
 def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Campo magnético de segmento rectilíneo, hilo infinito y espiras poligonales regulares (Tipler §27.2)."""
     mode = str(req(entrada, "mode")).lower()
@@ -270,11 +288,16 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         if R <= 0 or I == 0:
             raise error("BAD_INPUT", "R > 0 y corriente I != 0 requeridos")
 
+        if max(abs(theta1_deg), abs(theta2_deg)) > 90:
+            raise error("BAD_INPUT", "«theta1_deg» y «theta2_deg» se miden desde la perpendicular al hilo: van de −90° a 90°")
         t1_rad = math.radians(theta1_deg)
         t2_rad = math.radians(theta2_deg)
         b_val = (MU_0 * I / (4.0 * math.pi * R)) * (math.sin(t2_rad) - math.sin(t1_rad))
 
-        sello = Seal(VERIFIED, "biot_savart.segment_rectilini", f"B={b_val:.4e} T")
+        lejos = 1e16 * R                                     # a 90° el hilo no acaba
+        x1, x2 = (max(-lejos, min(lejos, R * math.tan(t))) for t in (t1_rad, t2_rad))
+        suma = campo_de_tramo((x1, 0.0, 0.0), (x2, 0.0, 0.0), (0.0, R, 0.0))[2] if x2 > x1 else -campo_de_tramo((x2, 0.0, 0.0), (x1, 0.0, 0.0), (0.0, R, 0.0))[2] if x1 > x2 else 0.0
+        sello = contraste("biot_savart.segment_rectilini", f"B={b_val:.4e} T", (b_val, MU_0 * I / (4.0 * math.pi) * suma, 1e-5 * MU_0 * I / R))
         traza.add(
             kind="metodo",
             rule="segment.rectilini.angles",
@@ -300,7 +323,8 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
             raise error("BAD_INPUT", "R > 0 y corriente I != 0")
 
         b_val = (MU_0 * abs(I)) / (2.0 * math.pi * R)
-        sello = Seal(VERIFIED, "fil.infinitament.llarg", f"B={b_val:.4e} T")
+        suma = integral(lambda w: 1.0 / math.cosh(w) ** 2, -LEJOS, LEJOS) / R      # Biot-Savart, con x = R·senh(w)
+        sello = contraste("fil.infinitament.llarg", f"B={b_val:.4e} T", (b_val, MU_0 * abs(I) / (4.0 * math.pi) * suma))
 
         traza.add(
             kind="metodo",
@@ -327,7 +351,7 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         r_dist = 0.5 * L
         b_costat = (MU_0 * I / (4.0 * math.pi * r_dist)) * (2.0 * math.sin(math.pi / 4.0))
         b_total = 4.0 * b_costat
-        sello = Seal(VERIFIED, "espira.quadrada.centre", f"B={b_total:.4e} T")
+        sello = contraste("espira.quadrada.centre", f"B={b_total:.4e} T", (b_total, _centro_de_poligono(4, r_dist, I)))
 
         traza.add(
             kind="metodo",
@@ -362,7 +386,7 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         b_poligon = N * (MU_0 * I / (2.0 * math.pi * R_apo)) * math.sin(math.pi / N)
         b_limit_cercle = (MU_0 * I) / (2.0 * R_apo)
 
-        sello = Seal(VERIFIED, "poligon.regular.camp", f"B={b_poligon:.4e} T")
+        sello = contraste("poligon.regular.camp", f"B={b_poligon:.4e} T", (b_poligon, _centro_de_poligono(N, R_apo, I) if N <= 400 else b_limit_cercle), rel=1e-9 if N <= 400 else 1e-4)
         traza.add(
             kind="metodo",
             rule="poligon.regular.biot_savart",
@@ -412,7 +436,7 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
 
         b1 = (MU_0 * abs(i1)) / (2.0 * math.pi * d)
         f_camino2 = abs(i2) * L * b1
-        sello = Seal(VERIFIED if abs(f_total - f_camino2) < 1e-12 else DISCREPANT, "forca.fils_paral_lels", f"F={f_total:.4e} N")
+        sello = contraste("forca.fils_paral_lels", f"F={f_total:.4e} N", (f_total, f_camino2))
 
         traza.add(
             kind="metodo",
@@ -450,7 +474,9 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
         massa_kg = f_repulsio / g
         massa_g = massa_kg * 1000.0
 
-        sello = Seal(VERIFIED, "balanca.corrent.equilibri", f"m={massa_g:.3f} g")
+        # el campo de un hilo, sumado por Biot-Savart, empuja al otro con I·L·B; tiene que sostener el peso
+        b_hilo = MU_0 * abs(I) / (4.0 * math.pi * d) * integral(lambda w: 1.0 / math.cosh(w) ** 2, -LEJOS, LEJOS)
+        sello = contraste("balanca.corrent.equilibri", f"m={massa_g:.3f} g", (massa_kg * g, abs(I) * L * b_hilo))
         traza.add(
             kind="metodo",
             rule="balanca.corrent.calibracio",
@@ -502,7 +528,11 @@ def llei_ampere_geometries_simetriques(entrada: dict[str, Any], traza: Trace) ->
             b_val = (MU_0 * I) / (2.0 * math.pi * r)
             ubicacio = "exterior"
 
-        sello = Seal(VERIFIED, "ampere.cilindre_massis", f"B={b_val:.4e} T")
+        # la suma de los hilos finos en que se parte el cilindro: cada corona de radio s vale como un hilo si queda por dentro
+        densidad, tope = I / (math.pi * R**2), min(r, R)
+        suma = integral(lambda s: densidad * 2.0 * math.pi * s, 0.0, tope, 8)
+        cerca = MU_0 * suma / (2.0 * math.pi * r) if r > 0 else 0.0
+        sello = contraste("ampere.cilindre_massis", f"B={b_val:.4e} T", (b_val, cerca), (i_enc, suma))
         traza.add(
             kind="metodo",
             rule="ampere.cilindre.uniform",
@@ -544,7 +574,14 @@ def llei_ampere_geometries_simetriques(entrada: dict[str, Any], traza: Trace) ->
             b_val = 0.0
             ubicacio = "fora_toroide"
 
-        sello = Seal(VERIFIED, "ampere.toroide", f"B={b_val:.4e} T")
+        # las espiras son N hilos que suben por r = a y N que bajan por r = b: el campo de todos, sumado
+        hilos = max(24, min(4000, int(N)))
+        def _capa(radio: float) -> float:                    # la parte tangencial, con los hilos repartidos en círculo
+            return math.fsum((r - radio * math.cos(t)) / (r * r + radio * radio - 2.0 * r * radio * math.cos(t)) for t in (2.0 * math.pi * (k + 0.5) / hilos for k in range(hilos))) / hilos
+        if r in (a, b) or min(abs(r - a), abs(r - b)) * hilos < 40.0 * r:
+            sello = Seal(NUMERIC_ONLY, "ampere.toroide", f"B={b_val:.4e} T; junto a las espiras el campo cambia de una a otra")
+        else:
+            sello = contraste("ampere.toroide", f"B={b_val:.4e} T", (b_val, MU_0 * N * I / (2.0 * math.pi) * (_capa(a) - _capa(b)), MU_0 * N * I / (2.0 * math.pi * r) if r > 0 else 0.0))
         traza.add(
             kind="metodo",
             rule="ampere.toroide.circular",
@@ -568,7 +605,8 @@ def llei_ampere_geometries_simetriques(entrada: dict[str, Any], traza: Trace) ->
     elif tipo == "lamina_plana":
         js = num(entrada, "js")
         b_val = 0.5 * MU_0 * abs(js)
-        sello = Seal(VERIFIED, "ampere.lamina_plana", f"B={b_val:.4e} T")
+        suma = integral(lambda w: 1.0 / math.cosh(w), -LEJOS, LEJOS)               # hilos infinitos, uno al lado de otro: x = z·senh(w)
+        sello = contraste("ampere.lamina_plana", f"B={b_val:.4e} T", (b_val, MU_0 * abs(js) / (2.0 * math.pi) * suma))
 
         traza.add(
             kind="metodo",
@@ -612,7 +650,9 @@ def solenoide_camp_interior_i_extrems(entrada: dict[str, Any], traza: Trace) -> 
     b_extremo_analitico = 0.5 * MU_0 * n * I * (L / math.sqrt(L**2 + R**2))
     b_ideal_infinit = MU_0 * n * I
 
-    sello = Seal(VERIFIED, "solenoide.finit.biot_savart", f"Bz={b_z:.4e} T")
+    # la suma de sus espiras, una a una: cada una aporta μ₀·n·I·R²/(2·(s² + R²)^1,5); s = R·senh(w)
+    espiras = integral(lambda w: 1.0 / math.cosh(w) ** 2, math.asinh((z - z2) / R), math.asinh((z - z1) / R))
+    sello = contraste("solenoide.finit.biot_savart", f"Bz={b_z:.4e} T", (b_z, 0.5 * MU_0 * n * I * espiras, 1e-6 * b_ideal_infinit))
     traza.add(
         kind="metodo",
         rule="solenoide.eix.analitic",
@@ -673,7 +713,13 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
         m_val = fraccio_alineats * ms
         chi_m = (MU_0 * m_val) / b_app
 
-        sello = Seal(VERIFIED, "magnetisme.curie.paramagnetisme", f"chi_m={chi_m:.4e}")
+        # la ley de Curie es el principio de la de Langevin, M = Ms·(coth x − 1/x): vale mientras x = μB/kT es pequeño
+        x = mu_atom * b_app / (K_BOLTZMANN * T)
+        langevin = ms * (1.0 / math.tanh(x) - 1.0 / x if abs(x) > 0.01 else x / 3.0 - x**3 / 45.0)
+        if iguales(m_val, langevin, 1e-3):
+            sello = contraste("magnetisme.curie.paramagnetisme", f"chi_m={chi_m:.4e}", (m_val, langevin), rel=1e-3)
+        else:
+            sello = Seal(NUMERIC_ONLY, "magnetisme.curie.paramagnetisme", f"chi_m={chi_m:.4e}; con μB/kT = {x:.3g} la ley de Curie solo es aproximada (Langevin: M={langevin:.4g} A/m)")
         traza.add(
             kind="metodo",
             rule="curie.paramagnetisme.temperatura",
@@ -716,7 +762,7 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
         chi_m = km - 1.0
         m_val = (b_total - b_app) / MU_0
 
-        sello = Seal(VERIFIED, "ferromagnetisme.nucli_ferro", f"Km={km:.1f}")
+        sello = contraste("ferromagnetisme.nucli_ferro", f"Km={km:.1f}", (b_total, MU_0 * (n * I + m_val)), (chi_m * n * I, m_val, km * n * I))      # B = μ₀(H + M) y M = χH
         traza.add(
             kind="metodo",
             rule="ferromagnetisme.amplificacio",
@@ -749,7 +795,7 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
         }
 
     elif mode == "superconductor_meissner":
-        sello = Seal(VERIFIED, "superconductor.diamagnetisme_perfecte", "chi_m=-1")
+        sello = contraste("superconductor.diamagnetisme_perfecte", "chi_m=-1, por definición", (0.0, 1.0 - 1.0))
         traza.add(
             kind="metodo",
             rule="superconductor.meissner.perfecte",

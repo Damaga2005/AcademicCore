@@ -146,6 +146,15 @@ _TRI = {
 }
 
 
+def _metal(d):
+    th, al = math.radians(d["angulo_incidencia_deg"]), math.radians(d["alpha_i_deg"])
+    pared = abs(math.sin(al)) * math.sin(th) > math.hypot(math.cos(al), math.sin(al) * math.cos(th)) * (1.0 + 1e-12)      # el campo mayor está en la propia pared
+    return _METAL, [
+        ("Número de onda, por componentes", "x", r"\frac{2·\pi·«f»·«a»}{«c»}·\sin\left(«i»\right)"), ("", "y", r"\frac{2·\pi·«f»·«a»}{«c»}·\cos\left(«i»\right)"), ("Onda estacionaria frente al metal", "D", r"\frac{\pi}{«y»}"), ("", "d", "0" if pared else r"\frac{«D»}{2}"),
+        ("Campo", "E", r"\sqrt{\frac{2·«z»·«S»}{«a»}}"), ("", "M", r"2·«E»·\sin\left(«p»\right)·\sin\left(«i»\right)" if pared else r"2·«E»·\sqrt{\cos^{2}\left(«p»\right) + \sin^{2}\left(«p»\right)·\cos^{2}\left(«i»\right)}"), ("Corriente en la superficie", "K", r"\frac{2·«E»·\sin\left(«p»\right)·«a»}{«z»}"), ("", "L", r"\frac{2·«E»·\cos\left(«p»\right)·«a»}{«z»}·\cos\left(«i»\right)"),
+    ]
+
+
 def _snell(d):
     th, n1, n2 = math.radians(d["angulo_incidencia_deg"]), d["n1"], d["n2"]
     s = {
@@ -277,10 +286,7 @@ LEYES: list[Ley] = [
         ("Campo magnético", "X", r"-\frac{2·«E»}{«N»}"), ("", "Y", r"\frac{\sqrt{3}}{2}·\frac{«A»·«E»}{«N»}"), ("", "Z", r"-\frac{«A»·«E»}{2·«N»}")]),
     Ley("verificacion_contorno_interfaz", {}, (), segun=_contorno("E{m}_V_m", "B{m}_T")),
     Ley("calculadora_incidencia_oblicua_i_conductors", {}, (), segun=_snell, si={"tipo_medio_2": "dielectrico"}),
-    Ley("calculadora_incidencia_oblicua_i_conductors", _METAL, [
-        ("Número de onda, por componentes", "x", r"\frac{2·\pi·«f»·«a»}{«c»}·\sin\left(«i»\right)"), ("", "y", r"\frac{2·\pi·«f»·«a»}{«c»}·\cos\left(«i»\right)"), ("Onda estacionaria frente al metal", "D", r"\frac{\pi}{«y»}"), ("", "d", r"\frac{«D»}{2}"),
-        ("Campo", "E", r"\sqrt{\frac{2·«z»·«S»}{«a»}}"), ("", "M", "2·«E»"), ("Corriente en la superficie", "K", r"\frac{2·«E»·\sin\left(«p»\right)·«a»}{«z»}"), ("", "L", r"\frac{2·«E»·\cos\left(«p»\right)·«a»}{«z»}·\cos\left(«i»\right)"),
-    ], si={"tipo_medio_2": "conductor_perfecte"}),
+    Ley("calculadora_incidencia_oblicua_i_conductors", _METAL, (), segun=_metal, si={"tipo_medio_2": "conductor_perfecte"}),
     Ley("calculadora_medis_amb_perdues_general", _PERD, [
         *_medio("«m»·"), ("", "D", r"\frac{20}{\ln\left(10\right)}·«A»"), ("", "l", r"\frac{2·\pi}{«B»}"), ("", "p", r"\frac{1}{«A»}"), ("Reflexión en la entrada", "R", _refleja("«u»·«m»")), ("", "r", r"\sqrt{«R»}"), ("", "V", r"\frac{1 + «r»}{1 - «r»}"),
         ("Potencia", "S", r"\frac{«u»·«E»^{2}}{2·«z»}"), ("", "T", r"\left(1 - «R»\right)·«S»"), ("", "P", r"«T»·\left(1 - \exp\left(-2·«A»·«x»\right)\right)"), ("", "Q", r"«T»·\exp\left(-2·«A»·«L»\right)"),

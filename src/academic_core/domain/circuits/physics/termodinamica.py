@@ -17,6 +17,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import error, num, req, unsupported
 
 #: Constante universal de los gases en el SI (J / (mol K))
@@ -169,7 +170,7 @@ def equiparticion_energia_gas(entrada: dict[str, Any], traza: Trace) -> dict[str
 
     # Segundo camino: Relación de Mayer cp - cv == R
     disc_mayer = abs((cp_molar - cv_molar) - R_GAS)
-    sello = Seal(VERIFIED if disc_mayer < 1e-9 else DISCREPANT, "relacion_universal_de_mayer", f"cp - cv = {cp_molar - cv_molar:.5g}")
+    sello = Seal(VERIFIED if iguales(cp_molar - cv_molar, R_GAS) else DISCREPANT, "relacion_universal_de_mayer", f"cp - cv = {cp_molar - cv_molar:.5g}")
 
     return {
         "valores": {
@@ -303,7 +304,7 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     # Segundo camino independiente: balance del Primer Principio Delta(U) == Q + W
     balance_primero = (Q + W) - delta_U
     disc = abs(balance_primero)
-    sello = Seal(VERIFIED if disc < 1e-6 else DISCREPANT, "primer_principio_iupac_balance", f"|(Q+W) - Delta(U)|={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * (abs(Q) + abs(W) + abs(p1 * V1) + abs(p2 * V2)) else DISCREPANT, "primer_principio_iupac_balance", f"|(Q+W) - Delta(U)|={disc:.2e}")
 
     if proceso == "isocoro":
         grafica_proc = _grafica_xy([_serie_xy("proceso", (V1, V1), (p1, p2))], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso isocoro")
@@ -399,7 +400,7 @@ def ciclo_carnot(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     # QH / TH + QC / TC == 0
     integral_clausius = (QH / TH) + (QC / TC)
     disc = abs(integral_clausius)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "igualdad_de_clausius_ciclo_reversible", f"QH/TH + QC/TC = {integral_clausius:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * abs(QH / TH) else DISCREPANT, "igualdad_de_clausius_ciclo_reversible", f"QH/TH + QC/TC = {integral_clausius:.2e}")
 
     return {
         "valores": {
@@ -511,7 +512,7 @@ def ciclo_otto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     # Segundo camino: balance de energía cerrado y fórmula de compresión
     disc_eta = abs(eta_ciclo - eta_formula)
     balance_cerrado = abs((Q_absorbido - Q_cedido) - trabajo_util)
-    disc = max(disc_eta, balance_cerrado / max(1.0, trabajo_util))
+    disc = max(disc_eta, balance_cerrado / max(1e-300, abs(Q_absorbido)))
 
     sello = Seal(VERIFIED if disc < 1e-6 else DISCREPANT, "rendimiento_otto_y_balance_primer_principio", f"err_eta={disc_eta:.2e}")
 
@@ -592,7 +593,7 @@ def oscilaciones_piston_gas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     omega_rec_iso = math.sqrt(k_iso / m)
     disc = abs(omega_iso - omega_rec_iso)
 
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "rigidez_equivalente_gas", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(omega_iso, omega_rec_iso) else DISCREPANT, "rigidez_equivalente_gas", f"error={disc:.2e}")
 
     return {
         "valores": {

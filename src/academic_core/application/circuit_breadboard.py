@@ -137,7 +137,7 @@ def loose(text: str, setup: Setup, ref: str) -> tuple[str, str, str]:
     helper = [q for q in lines if q.ref.lower().startswith("raveria")] if setup.fault.get("ref", "").upper() == ref.upper() else []
     mine = [x, *helper]
     count = {n: sum(q.nodes.count(n) for q in mine) for q in mine for n in q.nodes}
-    # la patilla negra a masa; con la pieza abierta el nudo de en medio no es una patilla
+    # la patilla negra a masa; con la pieza abierta el nodo de en medio no es una patilla
     ends = [n for q in mine for n in q.nodes if not n.lower().startswith("averia") and (count[n] == 1 or len(helper) == 1)]
     red = next((n for n in ends if n != x.nodes[1]), ends[0])
     if setup.fault.get("kind") == "reversed" and helper == [] and setup.fault.get("ref", "").upper() == ref.upper():

@@ -158,6 +158,8 @@ def fuerza_hidrostatica_plana(entrada: dict[str, Any], traza: Trace) -> dict[str
     if min(rho, g, ancho, longitud) <= 0 or h_centroide <= 0 or not (0 < angulo_deg <= 90):
         raise error("BAD_INPUT", "densidad/g/ancho/longitud/profundidad > 0 y 0 < angulo <= 90 requeridos")
     theta = math.radians(angulo_deg)
+    if h_centroide < 0.5 * longitud * math.sin(theta) * (1.0 - 1e-12):
+        raise error("PHYSICAL_LIMIT", f"La placa asoma fuera del agua: su centro tiene que estar al menos a {0.5 * longitud * math.sin(theta):.4g} m de profundidad")
     area = ancho * longitud
     fuerza = rho * g * h_centroide * area
     y_centroide = h_centroide / math.sin(theta)
@@ -171,7 +173,7 @@ def fuerza_hidrostatica_plana(entrada: dict[str, Any], traza: Trace) -> dict[str
         peso = 1.0 if i in (0, n) else (4.0 if i % 2 == 1 else 2.0)
         suma += peso * p
     fuerza_num = suma * (longitud / n) / 3.0 * ancho
-    verificado = math.isclose(fuerza, fuerza_num, rel_tol=1e-6, abs_tol=1e-9)
+    verificado = math.isclose(fuerza, fuerza_num, rel_tol=1e-6)
     traza.add(
         kind="metodo", rule="fluidos.fuerza_hidrostatica_plana",
         label="Fuerza hidrostática sobre placa plana y centro de presión",
@@ -254,7 +256,7 @@ def perdida_carga_darcy(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
             "numero_reynolds": "1", "factor_friccion": "1",
             "perdida_carga_m": "m", "caida_presion_Pa": "Pa", "regimen": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "darcy_doble_camino", detalle),
+        "sello": Seal(VERIFIED if verificado else NUMERIC_ONLY if not regimen_ok else DISCREPANT, "darcy_doble_camino", detalle if regimen_ok else f"{detalle}; con Re={reynolds:.4g} el régimen no es el que has dicho"),
         "hipotesis": (
             ("flujo_incompresible_pleno", "asumida"),
             ("regimen_declarado_coherente", "cumplida" if regimen_ok else "incumplida"),
@@ -320,7 +322,7 @@ def destruccion_exergia_proceso(entrada: dict[str, Any], traza: Trace) -> dict[s
         raise error("BAD_INPUT", "T0_K > 0 y generacion_entropia_JK >= 0 requeridos")
     destruccion = t0 * s_gen
     por_balance = x_in - x_out - w_util
-    verificado = math.isclose(destruccion, por_balance, rel_tol=1e-9, abs_tol=1e-9)
+    verificado = math.isclose(destruccion, por_balance, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="termodinamica.destruccion_exergia",
         label="Destrucción de exergía (Gouy-Stodola y balance)",
@@ -418,7 +420,7 @@ def ciclos_termicos_avanzados(entrada: dict[str, Any], traza: Trace) -> dict[str
         if q_in <= 0:
             raise error("BAD_INPUT", "q_in = h1-h4 debe ser > 0 con las entalpias suministradas")
         eta = trabajo / q_in
-        verificado = math.isclose(eta, (q_in - q_out) / q_in, rel_tol=0.0, abs_tol=0.0)
+        verificado = math.isclose(eta, (q_in - q_out) / q_in, rel_tol=1e-9)
         valores = {"q_in_J_kg": q_in, "q_out_J_kg": q_out,
                    "trabajo_neto_J_kg": trabajo, "rendimiento": eta,
                    "trabajo_turbina_J_kg": trabajo_turbina, "trabajo_bomba_J_kg": trabajo_bomba}
@@ -494,7 +496,7 @@ def intercambiador_calor_ntu(entrada: dict[str, Any], traza: Trace) -> dict[str,
     t_h_out = t_h_in - q / ch
     t_c_out = t_c_in + q / cc
     q_frio = cc * (t_c_out - t_c_in)
-    verificado = math.isclose(q, q_frio, rel_tol=1e-9, abs_tol=1e-9)
+    verificado = math.isclose(q, q_frio, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="calor.intercambiador_ntu",
         label=f"Intercambiador NTU ({tipo})",
@@ -538,7 +540,7 @@ def ondas_dispersion_viga(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     v_grupo = 2.0 * v_fase
     h = k_num * 0.01
     v_num = (_omega(k_num + h) - _omega(k_num - h)) / (2.0 * h)
-    verificado = math.isclose(v_grupo, v_num, rel_tol=1e-9, abs_tol=1e-12)
+    verificado = math.isclose(v_grupo, v_num, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="ondas.dispersion_viga",
         label="Dispersión de ondas de flexión (Euler-Bernoulli)",
@@ -649,7 +651,7 @@ def instrumentos_opticos_aumentos(entrada: dict[str, Any], traza: Trace) -> dict
         m_obj = -l_tubo / f_obj
         m_oc = 1.0 + d_obs / f_oc
         aumento = m_obj * m_oc
-        verificado = math.isclose(aumento, m_obj * m_oc, rel_tol=0.0, abs_tol=0.0)
+        verificado = math.isclose(aumento, m_obj * m_oc, rel_tol=1e-12)
         valores = {"aumento": aumento, "aumento_objetivo": m_obj, "aumento_ocular": m_oc}
         despues = f"microscopio M={aumento:.6g} (obj {m_obj:.6g} x oc {m_oc:.6g})"
     unidades = {k: "1" for k in valores}

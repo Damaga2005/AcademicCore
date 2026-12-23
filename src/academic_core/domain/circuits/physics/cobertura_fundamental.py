@@ -17,6 +17,8 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
+from academic_core.domain.circuits.mathlab.verify import NUMERIC_ONLY
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import error, num, req
 from academic_core.domain.circuits.physics.materiales import eg_ev, obtener_material
 
@@ -163,7 +165,7 @@ def elasticidad_deformacion(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         unidades = {"flecha_extremo_m": "m", "momento_maximo_N_m": "N m",
                     "tension_maxima_Pa": "Pa", "energia_deformacion_J": "J"}
         despues = f"delta={delta:.6g} m, sigma_max={tension_max:.6g} Pa"
-        verificado = math.isclose(delta, delta2, rel_tol=1e-6, abs_tol=1e-15)
+        verificado = math.isclose(delta, delta2, rel_tol=1e-6)
         detalle = f"delta={delta:.6g}, delta_castigliano={delta2:.6g}"
     traza.add(
         kind="metodo", rule=f"elasticidad.{modo}",
@@ -201,8 +203,8 @@ def exergia_flujo_gas_ideal(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     exergia = d_entalpia - t0 * d_entropia
     ex2 = (cp * (temp - t0) - t0 * cp * math.log(temp / t0)) + t0 * r_gas * math.log(pres / p0)
     verificado = (
-        abs(exergia - ex2) <= 1e-9 * max(1.0, abs(exergia))
-        and exergia >= -1e-9 * max(1.0, abs(d_entalpia))
+        # la de flujo sí puede ser negativa: con p < p0 hay que gastar trabajo para sacar el gas
+        iguales(exergia, ex2, escala=abs(d_entalpia) + abs(t0 * d_entropia))
     )
     traza.add(
         kind="metodo", rule="termodinamica.exergia_flujo",
@@ -255,7 +257,7 @@ def fibra_optica_parametros(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     v_recalc = 2.405 * lambda_corte / lam
     verificado = (
         math.isclose(v_recalc, parametro_v, rel_tol=1e-9)
-        and math.isclose(math.sin(angulo), apertura, rel_tol=1e-9, abs_tol=1e-12)
+        and math.isclose(math.sin(angulo), min(apertura, 1.0), rel_tol=1e-9, abs_tol=1e-12)
     )
     debil = (n1 - n2) / n1 < 0.05
     traza.add(
@@ -338,7 +340,8 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             f"ni de libro a 300 K escalado difiere de sqrt(Nc*Nv)*exp(-Eg/2kT) por factor {ratio_libro:.3g} "
             "(inconsistencia conocida de las tablas; se declara el modelo usado)"
         )
-    verificado = residuo < 1e-9 and not degenerado
+    # degenerado: los dos caminos usan Boltzmann, que ahí ya no vale; no es que no cuadren, es que no prueban nada
+    veredicto = NUMERIC_ONLY if degenerado else VERIFIED if residuo < 1e-9 else DISCREPANT
     traza.add(
         kind="metodo", rule="semiconductor.canonico",
         label=f"Semiconductor canónico {material_id} (Eg Varshni, neutralidad)",
@@ -358,7 +361,7 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             "EF_menos_Ei_eV": "eV", "material": "1",
         },
         "sello": Seal(
-            VERIFIED if verificado else DISCREPANT,
+            veredicto,
             "nivel_de_fermi_y_no_degeneracion",
             f"residuo={residuo:.3e}, degenerado={degenerado}",
         ),
@@ -392,7 +395,7 @@ def banda_parabolica_dos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     e_mas = hbar * hbar * (k_num + h_k) ** 2 / (2.0 * m_star)
     e_menos = hbar * hbar * (k_num - h_k) ** 2 / (2.0 * m_star)
     v_num = (e_mas - e_menos) / (2.0 * h_k * hbar)  # (dE/dk)/hbar = v_g
-    verificado = math.isclose(v_grupo, v_num, rel_tol=1e-6, abs_tol=1e-12)
+    verificado = math.isclose(v_grupo, v_num, rel_tol=1e-6)
     e_eval_j = e_eval_ev * _cte("e")
     dos_j = (1.0 / (2.0 * math.pi ** 2)) * (2.0 * m_star / (hbar * hbar)) ** 1.5 * math.sqrt(e_eval_j) \
         if e_eval_j > 0 else 0.0

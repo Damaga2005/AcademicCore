@@ -20,6 +20,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     error,
     falta,
@@ -86,7 +87,7 @@ def trabajo_y_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         cos_alpha = W / (f_mod * dr_mod) if (f_mod * dr_mod) > 0 else 1.0
         W_camino2 = f_mod * dr_mod * cos_alpha
         disc = abs(W - W_camino2)
-        sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "definicion_geometrica_cos_alpha", f"error={disc:.2e}")
+        sello = Seal(VERIFIED if iguales(W, W_camino2) else DISCREPANT, "definicion_geometrica_cos_alpha", f"error={disc:.2e}")
 
         return {
             "valores": {
@@ -152,7 +153,7 @@ def trabajo_y_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             latex=_latex_potencia(m, cx2, cx1, cy2, cy1, t1, t2, Fx, Fy, alpha_P, beta_P, W),
         )
 
-        sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W - Delta_Ek|={disc:.2e}")
+        sello = Seal(VERIFIED if iguales(W, delta_Ek) else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W - Delta_Ek|={disc:.2e}")
 
         return {
             "valores": {
@@ -238,7 +239,7 @@ def trabajo_circulacion_poligonal(entrada: dict[str, Any], traza: Trace) -> dict
     flujo_stokes = rot_z * area
     disc = abs(w_total - flujo_stokes)
 
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "teorema_de_stokes_green", f"circulacion vs rot*Area: error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(w_total, flujo_stokes) else DISCREPANT, "teorema_de_stokes_green", f"circulacion vs rot*Area: error={disc:.2e}")
 
     return {
         "valores": {
@@ -440,7 +441,7 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
             # Comprobación de consistencia centrípeta T - mg == m*v^2/R
             disc = abs((T_fondo - m * g) - (m * (v_fondo ** 2) / R))
 
-        sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "conservacion_energia_acoplada_fuerza_normal", f"error={disc:.2e}")
+        sello = Seal(VERIFIED if iguales(T_fondo - m * g, m * (v_fondo ** 2) / R) else DISCREPANT, "conservacion_energia_acoplada_fuerza_normal", f"error={disc:.2e}")
 
         return {
             "valores": {
@@ -485,7 +486,7 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
         )
 
         disc = abs(diff_tension - 6.0 * m * g)
-        sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "diferencia_tensiones_vertical_exacta", f"error={disc:.2e}")
+        sello = Seal(VERIFIED if iguales(diff_tension, 6.0 * m * g) else DISCREPANT, "diferencia_tensiones_vertical_exacta", f"error={disc:.2e}")
 
         return {
             "valores": {
@@ -560,7 +561,7 @@ def despegue_cupula_esferica(entrada: dict[str, Any], traza: Trace) -> dict[str,
 
     # Segundo camino: equilibrio de aceleración centrípeta g * cos(theta_0) == v^2 / R
     disc = abs(g * cos_th0 - (v_despegue ** 2 / R))
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "anulacion_fuerza_normal_cupula", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(g * cos_th0, v_despegue ** 2 / R) else DISCREPANT, "anulacion_fuerza_normal_cupula", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -791,7 +792,7 @@ def talud_cilindrico_despegue(entrada: dict[str, Any], traza: Trace) -> dict[str
     # Segundo camino de verificación: E_mec en C + Trabajo gravedad = E_mec en D
     emec_c = 0.5 * m * (vc ** 2) + m * g * r * sin_phic
     emec_d = 0.5 * m * (vD_total ** 2)
-    disc = abs(emec_c - emec_d) / max(emec_c, 1e-9)
+    disc = abs(emec_c - emec_d) / max(emec_c, 1e-300)
     sello = Seal(VERIFIED if disc < 1e-7 else DISCREPANT, "conservacion_energia_post_despegue", f"error={disc:.2e}")
 
     return {

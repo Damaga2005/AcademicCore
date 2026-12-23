@@ -19,6 +19,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     error,
     falta,
@@ -181,7 +182,7 @@ def variacion_entropia_gas_ideal(entrada: dict[str, Any], traza: Trace) -> dict[
     )
 
     disc = abs(delta_S_TV - delta_S_Tp)
-    sello = Seal(VERIFIED if disc < 1e-7 else DISCREPANT, "dual_path_TV_vs_Tp_entropia", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(delta_S_TV, delta_S_Tp) else DISCREPANT, "dual_path_TV_vs_Tp_entropia", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -293,7 +294,7 @@ def entropia_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         # Segundo camino: ln(Omega) / (1 / k_B)
         s_camino2 = math.log(omega) / (1.0 / K_B)
         disc = abs(S - s_camino2)
-        sello = Seal(VERIFIED if disc < 1e-12 else DISCREPANT, "definicion_exacta_boltzmann", f"error={disc:.2e}")
+        sello = Seal(VERIFIED if iguales(S, s_camino2) else DISCREPANT, "definicion_exacta_boltzmann", f"error={disc:.2e}")
 
         return {
             "valores": {"entropia_S_J_K": S, "ln_Omega": math.log(omega), "Omega": omega},
@@ -423,7 +424,7 @@ def distribucion_maxwell_boltzmann_velocidades(entrada: dict[str, Any], traza: T
     energia_cinetica_molar = 0.5 * M_mol * (v_rms ** 2)
     energia_termica_teorica = 1.5 * R_GAS * T
     disc = abs(energia_cinetica_molar - energia_termica_teorica)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "equiparticion_cinetica_v_rms", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(energia_cinetica_molar, energia_termica_teorica) else DISCREPANT, "equiparticion_cinetica_v_rms", f"error={disc:.2e}")
 
     res_valores: dict[str, Any] = {
         "temperatura_K": T,
@@ -553,7 +554,7 @@ def distribucion_maxwell_boltzmann_energias(entrada: dict[str, Any], traza: Trac
     )
 
     disc = abs(prob_exacta - prob_numerica)
-    sello = Seal(VERIFIED if disc < 1e-6 else NUMERIC_ONLY, "exacto_erfc_vs_cuadratura_simpson", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(prob_exacta, prob_numerica) else NUMERIC_ONLY, "exacto_erfc_vs_cuadratura_simpson", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -718,7 +719,7 @@ def niveles_poblacion_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[s
     k_B_eV = K_B / EV_A_JOULE
     x_camino2 = dE_eV / (k_B_eV * T)
     disc = abs(x - x_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "consistencia_unidades_eV_vs_joules", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(x, x_camino2) else DISCREPANT, "consistencia_unidades_eV_vs_joules", f"error={disc:.2e}")
 
     return {
         "valores": {

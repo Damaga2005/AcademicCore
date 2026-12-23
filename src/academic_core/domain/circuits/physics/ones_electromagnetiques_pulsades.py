@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -127,7 +128,7 @@ def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: 
         raise error("BAD_INPUT", f"Sistema de destino no soportado: {desti}")
 
     diff_norm = abs(norm_orig - norm_dest)
-    sello = Seal(VERIFIED if diff_norm < 1e-6 else DISCREPANT, "vector.norm_invariance", f"diff_norm={diff_norm:.2e}")
+    sello = Seal(VERIFIED if iguales(norm_orig, norm_dest) else DISCREPANT, "vector.norm_invariance", f"diff_norm={diff_norm:.2e}")
     traza.add(
         kind="metodo",
         rule="coordenades.transformacio_ortonormal",
@@ -189,8 +190,8 @@ def descomposicio_vectorial_i_projeccio(entrada: dict[str, Any], traza: Trace) -
     rec_vx, rec_vy, rec_vz = px + qx, py + qy, pz + qz
     diff_sum = math.sqrt((rec_vx - vx)**2 + (rec_vy - vy)**2 + (rec_vz - vz)**2)
 
-    es_ortogonal = abs(dot_pq) < 1e-9
-    es_reconstruible = diff_sum < 1e-9
+    es_ortogonal = abs(dot_pq) <= 1e-9 * (vx**2 + vy**2 + vz**2)
+    es_reconstruible = diff_sum <= 1e-9 * math.hypot(vx, vy, vz)
     sello = Seal(VERIFIED if (es_ortogonal and es_reconstruible) else DISCREPANT, "vector.gram_schmidt_projeccio", f"p.q={dot_pq:.2e}")
 
     traza.add(
@@ -426,7 +427,7 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
     # Segundo camino de verificación: Condición de contorno de Ampère exacta
     # z_hat x (H(0+) - H(0-)) = 2 * H_pic * (z_hat x y_hat) = -2 * H_pic x_hat == K_f
     diff_ampere = abs(2.0 * h_pic_0 - k_pic)
-    sello = Seal(VERIFIED if diff_ampere < 1e-9 else DISCREPANT, "hertz_sheet.ampere_boundary_condition", f"K_f=2*H={2.0*h_pic_0:.3f} A/m")
+    sello = Seal(VERIFIED if iguales(2.0 * h_pic_0, k_pic) else DISCREPANT, "hertz_sheet.ampere_boundary_condition", f"K_f=2*H={2.0*h_pic_0:.3f} A/m")
     traza.add(
         kind="metodo",
         rule="condicions_contorn.lamina_corrent",

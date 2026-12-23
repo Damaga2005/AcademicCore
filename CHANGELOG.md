@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-23 — Física: «Comprobado» solo cuando hay una segunda cuenta que cuadra (UI-9), en la rama `ui/qml-base`
+
+**Cambia también en la app de widgets.**
+
+- 76 sellos salían «verificado» sin comprobar nada. Ahora cada uno compara el resultado con otra cuenta (`physics/contraste.py`): Biot-Savart sumado tramo a tramo, la ecuación del circuito resuelta paso a paso, el campo como pendiente del potencial, un rayo con la ley de Snell exacta, la suma de Huygens en la rendija… Donde no hay otra cuenta, sale «solo numérico» y dice por qué.
+- Las comprobaciones usaban un margen fijo (por ejemplo 10⁻¹²): aprobaban cualquier error en una fuerza de 10⁻¹³ N y daban por malos resultados correctos con números grandes. Ahora el margen va con el tamaño del resultado.
+- Un resultado que no cuadraba no salía en rojo: la pantalla esperaba otra palabra. Ahora dice «No cuadra».
+- Fallos del motor que han salido al comprobar de verdad:
+  - radar pulsado (`calculadora_medis_amb_perdues_general`): llevaba escrito el índice n = 4 del examen; el alcance salía mal en cualquier otro medio;
+  - guía rectangular rellena: hallaba las medidas con la longitud de onda del vacío. Y la lista de modos se cortaba en el índice 3;
+  - lámina dieléctrica: no contaba más de 10 modos;
+  - onda frente a un metal con E en el plano de incidencia: el campo máximo, su posición y (al revés) la corriente de la pared;
+  - máquina de Atwood: si pesaba más m₁, la velocidad final salía 0;
+  - osciladores acoplados y puntos de retorno de una órbita: perdían cifras por restar números casi iguales; magnetización de Brillouin con poco campo, igual;
+  - VSWR con incidencia rasante: salía 1 y es infinito.
+  - varillas cargadas (`calculadora_distribucio_lineal_general`): en la prolongación de una varilla el campo y el potencial salían 0; encima de la varilla ahora se dice que no existe.
+- Datos imposibles que ahora se dicen: una carga justo en el punto donde se pide el campo (antes se saltaba), una placa que asoma del agua, un peralte de más de 90°, ángulos de un hilo de más de 90°, nulos demasiado juntos, guías que no pueden dar la longitud de onda medida.
+- Pruebas: `tests/test_fisica_contraste.py`. Impide que vuelva un sello sin condición, y estropea un 1 % cada resultado de los que usan `contraste` para ver que se nota. Además, un barrido con datos al azar (unos 60 000 cálculos, no guardado como prueba). Lo que no prueba: las dos cuentas pueden compartir un mismo planteamiento equivocado. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Física: dibujos de ondas, bandas y ecos, y cuatro fallos del motor (UI-9), en la rama `ui/qml-base`
 
 - De 72 a 90 operaciones con dibujo (161 casos): ondas estacionarias con sus nodos, ondas que viajan, péndulo, muelle, osciladores acoplados, membranas, Doppler, bandas de semiconductores, unión pn, heterounión, contacto con un metal, pozo de energía, ecos en una lámina, cambio de medio y el campo dentro de una guía.

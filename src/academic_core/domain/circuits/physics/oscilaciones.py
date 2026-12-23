@@ -19,6 +19,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import avanzar, contraste, iguales
 from academic_core.domain.circuits.physics.contrato import (
     error,
     falta,
@@ -115,7 +116,7 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
     # Segundo camino: coherencia por velocidad máxima E = 0.5 * m * v_max^2
     E_camino2 = 0.5 * m * (v_max ** 2)
     disc = abs(E_total - E_camino2)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "equivalencia_energia_potencial_cinetica_maxima", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(E_total, E_camino2) else DISCREPANT, "equivalencia_energia_potencial_cinetica_maxima", f"error={disc:.2e}")
 
     _xs_g, _ys_g = _muestrear(lambda t: A * math.cos(omega0 * t), 0.0, T0)
     grafica_osc = _grafica_xy([_serie_xy("x(t)", _xs_g, _ys_g)], "t (s)", "x (m)", "Posición del MAS en un periodo")
@@ -252,10 +253,14 @@ def oscilador_amortiguado(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     # delta = T' / (2*tau)
     if regimen == "infraamortiguado":
         delta_camino2 = T_prime / (2.0 * tau)
-        disc = abs(delta_log - delta_camino2)
-        sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "consistencia_delta_logaritmico", f"|delta_formula - T'/(2*tau)|={disc:.2e}")
+        pares = [(delta_log, delta_camino2)]
+        if T_prime * omega0 < 200.0:                         # y el movimiento, paso a paso: tras un ciclo, la amplitud ha bajado e^−δ
+            tras = avanzar(lambda _t, y: (y[1], -(k * y[0] + b * y[1]) / m), (1.0, -0.5 / tau), T_prime, 4000)[0]
+            pares.append((math.exp(-delta_log), tras, 1.0))
+        sello = contraste("consistencia_delta_logaritmico", f"delta={delta_log:.6g}", *pares, rel=1e-7)
     else:
-        sello = Seal(VERIFIED, "análisis_raices_caracteristicas", f"régimen={regimen}")
+        raices = (-0.5 / tau + beta, -0.5 / tau - beta)      # tienen que anular m·s² + b·s + k
+        sello = contraste("análisis_raices_caracteristicas", f"régimen={regimen}", *((m * s * s + b * s + k, 0.0, b * abs(raices[1])) for s in raices))
 
     return {
         "valores": {
@@ -382,7 +387,7 @@ def oscilador_forzado_estacionario(entrada: dict[str, Any], traza: Trace) -> dic
     disc_Q = abs(Q - Q_rec)
 
     sello = Seal(
-        VERIFIED if (disc_corte < 1e-4 and disc_Q < 1e-9) else DISCREPANT,
+        VERIFIED if (disc_corte < 1e-4 and iguales(Q, Q_rec)) else DISCREPANT,
         "frecuencias_corte_mitad_potencia_y_ancho_banda",
         f"err_corte={disc_corte*100:.2e}%, |Q - omega0/B|={disc_Q:.2e}",
     )

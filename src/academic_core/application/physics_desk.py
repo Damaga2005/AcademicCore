@@ -246,7 +246,7 @@ class Solved:
 
 
 _SEALS = {"verificado": ("ok", "Comprobado", "El resultado se ha comprobado por otro camino"), "solo_numerico": ("warn", "Solo numérico", "Es una aproximación numérica, sin una comprobación exacta"),
-          "no_verificado": ("warn", "Sin comprobar", "No se ha podido comprobar por otro camino"), "discrepante": ("bad", "No cuadra", "Los dos caminos no dan lo mismo: no te fíes de este resultado")}
+          "no_verificado": ("warn", "Sin comprobar", "No se ha podido comprobar por otro camino"), "discrepa": ("bad", "No cuadra", "Los dos caminos no dan lo mismo: o los datos no encajan entre sí, o el resultado no es de fiar")}
 _STATES = {"cumplida": ("ok", ""), "valida": ("ok", ""), "verificada": ("ok", "comprobada"), "verificado": ("ok", "comprobado"), "asumida": ("warn", "se da por supuesta"), "asumido": ("warn", "se da por supuesto"), "aproximacion": ("warn", "es una aproximación"),
            "aproximacion_al_limite": ("warn", "está al límite de lo válido"), "usar_formulas_exactas": ("warn", "aquí harían falta las fórmulas exactas"), "verificada_V_CM_cero": ("ok", "comprobada: el centro de masas no se mueve"), "refutada_W_no_nulo": ("bad", "no se cumple: el trabajo no es cero"),
            "violacion": ("bad", "no se cumple"), "no_cumplida": ("bad", "no se cumple")}

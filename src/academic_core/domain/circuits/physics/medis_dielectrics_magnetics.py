@@ -18,6 +18,7 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.contrato import Graph, Serie
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import contraste, iguales
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -117,7 +118,7 @@ def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> 
     diferencia_v = abs(delta_v - delta_v_camino2)
     diferencia_u = abs(energia - energia_camino2)
     sello = Seal(
-        VERIFIED if (diferencia_v < 1e-9 and diferencia_u < 1e-9 and abs(suma_sigma_b) < 1e-9) else DISCREPANT,
+        VERIFIED if (iguales(delta_v, delta_v_camino2) and iguales(energia, energia_camino2) and abs(suma_sigma_b) <= 1e-9 * max(map(abs, polaritzacions))) else DISCREPANT,
         "condensador.multicapa.dielectrics.gauss",
         f"disc_v={diferencia_v:.2e}, disc_u={diferencia_u:.2e}, sum_sig_b={suma_sigma_b:.2e}",
     )
@@ -222,7 +223,7 @@ def escorca_dielectrica_carrega_puntual(entrada: dict[str, Any], traza: Trace) -
 
     diferencia_v = abs(delta_v_diel - delta_v_camino2)
     sello = Seal(
-        VERIFIED if (diferencia_v < 1e-9 and abs(q_b_total) < 1e-15) else DISCREPANT,
+        VERIFIED if (iguales(delta_v_diel, delta_v_camino2) and abs(q_b_total) <= 1e-9 * abs(q)) else DISCREPANT,
         "escorca.dielectrica.gauss.polaritzacio",
         f"disc_v={diferencia_v:.2e}, q_b_tot={q_b_total:.2e}",
     )
@@ -324,7 +325,7 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
         delta_u = u_final - u_inicial
         # Camino 2: delta_u = - 1/2 Q0 V0 (t/d)
         delta_u_camino2 = -0.5 * q0 * v0 * (t / d)
-        sello = Seal(VERIFIED if abs(delta_u - delta_u_camino2) < 1e-9 else DISCREPANT, "placa.conductora.aillat", f"U_fin={u_final:.4e}")
+        sello = Seal(VERIFIED if iguales(delta_u, delta_u_camino2) else DISCREPANT, "placa.conductora.aillat", f"U_fin={u_final:.4e}")
     elif modo in ("connectat", "connectado", "bateria"):
         # V = V0 constante
         v_final = v0
@@ -334,7 +335,7 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
         delta_u = u_final - u_inicial
         w_font = (q_final - q0) * v0
         w_mec = w_font - delta_u
-        sello = Seal(VERIFIED if abs(w_mec - delta_u) < 1e-9 else DISCREPANT, "placa.conductora.connectat", f"U_fin={u_final:.4e}")
+        sello = Seal(VERIFIED if iguales(w_mec, delta_u) else DISCREPANT, "placa.conductora.connectat", f"U_fin={u_final:.4e}")
 
     traza.add(
         kind="metodo",
@@ -430,7 +431,7 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
         r_eq_camino2 = (r1_val * r2_val) / (r1_val + r2_val)
 
         diferencia_r = abs(r_eq - r_eq_camino2)
-        sello = Seal(VERIFIED if diferencia_r < 1e-6 else DISCREPANT, "bimetal_lic.paral_lel", f"Req={r_eq:.4f}")
+        sello = Seal(VERIFIED if iguales(r_eq, r_eq_camino2) else DISCREPANT, "bimetal_lic.paral_lel", f"Req={r_eq:.4f}")
 
         traza.add(
             kind="metodo",
@@ -489,7 +490,8 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
         v_extremo_der = -e2 * l_tram  # V < 0
         delta_v_total = e1 * l_tram + e2 * l_tram
 
-        sello = Seal(VERIFIED, "barretes.serie.seccio_variable", f"E1={e1:.3e}, E2={e2:.3e}")
+        # la potencia que entra es el calor que se hace en cada barra, σE² por su volumen
+        sello = contraste("barretes.serie.seccio_variable", f"E1={e1:.3e}, E2={e2:.3e}", (corrent * delta_v_total, sigma * l_tram * (e1**2 * a1 + e2**2 * a2)), (v_extremo_izq - v_extremo_der, corrent * l_tram / sigma * (1.0 / a1 + 1.0 / a2)))
         traza.add(
             kind="metodo",
             rule="conduccio.serie_seccio_variable",
@@ -572,7 +574,7 @@ def cable_coaxial_energia_magnetica_densitat(entrada: dict[str, Any], traza: Tra
     l_camino2_per_l = (MU_0 / (2.0 * math.pi)) * ((0.25 if tipo_interior == "massis" else 0.0) + math.log(b / a))
     diferencia_l = abs(autoinduccio_per_l - l_camino2_per_l)
 
-    sello = Seal(VERIFIED if diferencia_l < 1e-12 else DISCREPANT, "cable.coaxial.energia.autoinduccio", f"L'={autoinduccio_per_l:.4e} H/m")
+    sello = Seal(VERIFIED if iguales(autoinduccio_per_l, l_camino2_per_l) else DISCREPANT, "cable.coaxial.energia.autoinduccio", f"L'={autoinduccio_per_l:.4e} H/m")
 
     traza.add(
         kind="metodo",
@@ -666,7 +668,7 @@ def cable_coaxial_poynting_dissipacio(entrada: dict[str, Any], traza: Trace) -> 
     potencia_joule = i_val**2 * r_tub
 
     diferencia_p = abs(potencia_poynting - potencia_joule)
-    sello = Seal(VERIFIED if diferencia_p < 1e-9 else DISCREPANT, "tub.coaxial.poynting.joule", f"P={potencia_poynting:.4e} W")
+    sello = Seal(VERIFIED if iguales(potencia_poynting, potencia_joule) else DISCREPANT, "tub.coaxial.poynting.joule", f"P={potencia_poynting:.4e} W")
 
     traza.add(
         kind="metodo",
@@ -747,7 +749,7 @@ def cilindre_corrent_azimutal_faraday_poynting(entrada: dict[str, Any], traza: T
     derivada_energia_magnetica = math.pi * MU_0 * (a_coef**2) * (r_val**2) * l_val * t_val
 
     diferencia_p = abs(potencia_poynting_in - derivada_energia_magnetica)
-    sello = Seal(VERIFIED if diferencia_p < 1e-12 else DISCREPANT, "azimutal.faraday.poynting.balanc", f"dUm/dt={derivada_energia_magnetica:.4e}")
+    sello = Seal(VERIFIED if iguales(potencia_poynting_in, derivada_energia_magnetica) else DISCREPANT, "azimutal.faraday.poynting.balanc", f"dUm/dt={derivada_energia_magnetica:.4e}")
 
     traza.add(
         kind="metodo",

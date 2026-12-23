@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.contraste import contraste
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -230,7 +231,12 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
         s_prima = n2 / inv_n2_s_prime
         aumento_lateral_m = (n1 * s_prima) / (n2 * s)
 
-        sello = Seal(VERIFIED, "dioptre.esferic", f"s'={s_prima:.3f} m")
+        # un rayo de verdad, con la ley de Snell exacta, que entra muy cerca del eje: dónde lo vuelve a cortar
+        h = 1e-5 * min(abs(R), abs(s)) * min(1.0, n2 / n1)
+        flecha = h * h / (R * (1.0 + math.sqrt(1.0 - (h / R) ** 2)))
+        normal, sube = math.asin(h / R), math.atan(h / (flecha - s))
+        sale = math.asin(max(-1.0, min(1.0, n1 / n2 * math.sin(sube + normal)))) - normal
+        sello = contraste("dioptre.esferic", f"s'={s_prima:.3f} m", (n2 / s_prima, -n2 * math.tan(sale) / h, max(n1, n2) * (1.0 / abs(R) + 1.0 / abs(s))), rel=1e-5)
         return {
             "valores": {
                 "posicion_imagen_s_prima_m": s_prima,

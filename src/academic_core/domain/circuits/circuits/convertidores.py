@@ -97,7 +97,7 @@ def _modos_ccm(top, p, D, T):
         return [(on, [Vg / L, z], D * T), (off, [z, z], (1 - D) * T)]
     if top in ("buck", "boost", "buckboost"):
         esr, rd = p.get("ESR", z), p.get("RD", z)
-        g = R / (R + esr)                        # v_o = g·(v_C + ESR·i), con i lo que llega al nudo de salida
+        g = R / (R + esr)                        # v_o = g·(v_C + ESR·i), con i lo que llega al nodo de salida
         carga = -1 / ((R + esr) * C)
         on_b = [Vg / L, z]
         off = [[-(RL + rd + g * esr) / L, -g / L], [g / C, carga]]

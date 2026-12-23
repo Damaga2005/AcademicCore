@@ -689,7 +689,7 @@ def resolver_enunciado(texto: str, conexiones: str = "", **kw) -> Resolucion:
             nodo = next(n for n in nodos if n.lower() == m.group(2).lower())
             ped = f"V({nodo})"
         elif pet.fragmento in nodos and re.search(rf"(?i)(tensi[oó]n|potencial|voltaje)\b[^.;,]*\b(en|del?)\s+(el\s+)?"
-                                                  rf"((nodo|nudo|punto)\s+)?{re.escape(pet.fragmento)}\b", texto):
+                                                  rf"((n[ou]do|punto)\s+)?{re.escape(pet.fragmento)}\b", texto):
             ped = f"V({pet.fragmento})"
         else:
             raise EntradaInvalida(f"no sé traducir «{pet.fragmento}» a un pedido: escríbelo como V(n), I(R1)…")

@@ -21,6 +21,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -343,7 +344,7 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
     # Doble vía de verificación: Relación de Torricelli v^2 - v0^2 = 2*a*Delta_x
     torricelli_lhs = v_final**2 - v0**2
     torricelli_rhs = 2.0 * a * delta_x
-    verificado = math.isclose(torricelli_lhs, torricelli_rhs, abs_tol=1e-5)
+    verificado = iguales(torricelli_lhs, torricelli_rhs, escala=v_final**2 + v0**2)
 
     sello = Seal(VERIFIED if verificado else DISCREPANT, "cinematica.mrua", f"x={x_final:.2f} m, v={v_final:.2f} m/s")
 
@@ -533,7 +534,7 @@ def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace
     # Doble vía de verificación: Relación de Torricelli angular omega^2 - omega0^2 = 2*alpha*Delta_theta
     torricelli_ang_lhs = omega_t**2 - omega0**2
     torricelli_ang_rhs = 2.0 * alpha * delta_theta_rad
-    verificado = math.isclose(torricelli_ang_lhs, torricelli_ang_rhs, abs_tol=1e-5)
+    verificado = iguales(torricelli_ang_lhs, torricelli_ang_rhs, escala=omega_t**2 + omega0**2)
 
     sello = Seal(VERIFIED if verificado else DISCREPANT, "circular.mcua", f"omega={omega_t:.2f} rad/s, at={a_tangencial:.2f}, an={a_normal:.2f} m/s2")
 

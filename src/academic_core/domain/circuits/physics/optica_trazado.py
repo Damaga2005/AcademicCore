@@ -222,7 +222,7 @@ def trazado_optico_completo(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         return h_in, h_out
 
     h_in, h_out = trazar_paraxial()
-    verificado = math.isclose(h_in, h_out, rel_tol=1e-9, abs_tol=1e-15)
+    verificado = math.isclose(h_in, h_out, rel_tol=1e-9)
     # Foco imagen aproximado desde el rayo marginal a la salida
     traza.add(
         kind="metodo", rule="optica.trazado_exacto_stop",
@@ -391,7 +391,7 @@ def trazado_optico_conico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
             ym_c += espesores[j] * um_c
             yp_c += espesores[j] * up_c
     h_out = n_despues[-1] * (yp_c * um_c - ym_c * up_c)
-    verificado = math.isclose(h_in, h_out, rel_tol=1e-9, abs_tol=1e-15)
+    verificado = math.isclose(h_in, h_out, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="optica.trazado_exacto_conico_stop",
         label="Trazado exacto meridional con superficies conicas y stop fisico",
@@ -1604,7 +1604,7 @@ def trazado_optico_asferico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             ym_c += espesores[j] * um_c
             yp_c += espesores[j] * up_c
     h_out = n_despues[-1] * (yp_c * um_c - ym_c * up_c)
-    verificado = math.isclose(h_in, h_out, rel_tol=1e-9, abs_tol=1e-15)
+    verificado = math.isclose(h_in, h_out, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="optica.trazado_exacto_asferico_stop",
         label="Trazado exacto meridional asferico polinomico con stop fisico",
