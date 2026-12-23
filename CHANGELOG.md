@@ -4,7 +4,7 @@
 
 - 116 operaciones con un segundo cálculo independiente: en los ejemplos, 311 «verificado» y 21 «solo numérico» (antes 195 y 137).
 - Corregidos el momento en el umbral de producción (dividido por c²), el rozamiento cinético mayor que el estático, el recorte sin aviso del sensor de combustible y una cancelación numérica.
-- Diez ejemplos y cuatro problemas más de OpenStax (272 de 272 magnitudes coinciden; cuatro ejemplos declarados sin soporte). Las 36 áreas tienen algún caso oficial.
+- Diez ejemplos y cuatro problemas más de OpenStax (279 de 279 magnitudes coinciden; cinco declarados sin soporte). Las 36 áreas tienen algún caso oficial.
 - Botón «Paso a paso» en el corrector, con pistas por niveles.
 - La puerta comprueba los segundos caminos y la lista de «solo numérico» (`PHYSICS_LAB.md` §9.438, con los límites).
 

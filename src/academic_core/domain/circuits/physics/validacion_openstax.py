@@ -328,6 +328,23 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
      {"masa_padre_MeV": 139.6, "masa_producto1_MeV": 105.7, "masa_producto2_MeV": 0.0}, (),
      (("Q_MeV", 33.9, "MeV"), ("energia_cinetica_producto2_MeV", 29.8, "MeV"),
       ("energia_cinetica_producto1_MeV", 4.1, "MeV")), 1e-2),
+    ("OS94", "2:problema 10.53", "transitori_circuit_rc_carrega_descarrega",
+     {"mode": "carrega", "R": 500.0, "C": 1.50e-6, "fem": 6.16, "t": 0.0}, (),
+     (("I_t_A", 12.3e-3, "A"), ("tau_s", 7.50e-4, "s")), 3e-3),
+    ("OS95", "2:problema 12.31a", "forca_entre_fils_paral_lels_i_balanca_corrent",
+     {"mode": "dos_fils", "I1": 2.0, "I2": -5.0, "distancia": 0.10, "L": 1.0}, ("L",),
+     (("dF_dl_N_m", 2.0e-5, "N/m"), ("tipus_interaccio_atraccio", False, "sí/no")), 1e-2),
+    ("OS96", "2:problema 12.31b", "forca_entre_fils_paral_lels_i_balanca_corrent",
+     {"mode": "dos_fils", "I1": 2.0, "I2": 5.0, "distancia": 0.10, "L": 1.0}, ("L",),
+     (("dF_dl_N_m", 2.0e-5, "N/m"), ("tipus_interaccio_atraccio", True, "sí/no")), 1e-2),
+    # la canica es una esfera maciza que rueda; masa, radio y rozamiento no influyen en lo pedido
+    ("OS97", "1:problema 11.23a", "calculadora_solido_rigido_rodadura_general",
+     {"gravedad_m_s2": 9.8, "geometria": "esfera_solida", "masa_kg": 0.01, "radio_m": 0.01,
+      "angulo_plano_deg": 30.0, "coeficiente_rozamiento_estatico": 0.5, "coeficiente_rozamiento_cinetico": 0.4,
+      "altura_descenso_m": 1.0},
+     ("masa_kg", "radio_m", "coeficiente_rozamiento_estatico", "coeficiente_rozamiento_cinetico",
+      "altura_descenso_m"),
+     (("aceleracion_centro_masas_m_s2", 3.5, "m/s2"),), 1e-2),
 )
 
 #: Ejemplos del libro que el motor no resuelve tal como se enuncian.
@@ -337,4 +354,6 @@ SIN_RESOLVER: tuple[tuple[str, str], ...] = (
     ("2:4.9", "entropía al equilibrarse dos bloques de acero; no hay operación que la dé"),
     ("2:16.1", "respuesta simbólica V0/R·exp(−t/RC) de la corriente de desplazamiento"),
     ("3:11.6", "electrón de ciclotrón ultrarrelativista: el motor solo tiene el caso no relativista y lo rechaza"),
+    ("1:11.27", "el enunciado dice que desliza con μ=0,4 a 30°, pero para rodar basta μ≥0,19: la respuesta "
+                "publicada contradice los datos y el motor calcula rodadura sin deslizar"),
 )

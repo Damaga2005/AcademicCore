@@ -101,7 +101,7 @@ Estas correcciones están documentadas en `PHYSICS_TRACEABILITY_AUDIT.md` y en l
 
 ### Estado a 2026-12-22 (PHY-GAP-04 y PHY-GAP-05)
 
-Parcial con límite (`PHYSICS_LAB.md` §9.438). PHY-GAP-04: hay corrección paso a paso sobre el desarrollo del motor; no sigue métodos con otro orden de pasos. PHY-GAP-05: 116 operaciones con segundo camino escrito por el mismo autor que el motor (no es un oráculo externo); 21 ejemplos en «solo numérico»; 228 de 332 operaciones sin caso oficial (las 36 áreas tienen al menos uno).
+Parcial con límite (`PHYSICS_LAB.md` §9.438). PHY-GAP-04: hay corrección paso a paso sobre el desarrollo del motor; no sigue métodos con otro orden de pasos. PHY-GAP-05: 116 operaciones con segundo camino escrito por el mismo autor que el motor (no es un oráculo externo); 21 ejemplos en «solo numérico»; 225 de 332 operaciones sin caso oficial (las 36 áreas tienen al menos uno).
 
 ## 4. Orden recomendado de cierre documental
 

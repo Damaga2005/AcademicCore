@@ -33,7 +33,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.4.3 Dinámica | 9 | 9 / 9 | 9 / 9 | sin gráfica | 4 / 9 |
 | 9.4.4 Trabajo y energía | 9 | 9 / 9 | 9 / 9 | sin gráfica | 3 / 9 |
 | 9.4.5 Partículas y colisiones | 14 | 14 / 14 | 14 / 14 | sin gráfica | 6 / 14 |
-| 9.4.6 Rotación y sólido rígido | 13 | 13 / 13 | 13 / 13 | sin gráfica | 2 / 13 |
+| 9.4.6 Rotación y sólido rígido | 13 | 13 / 13 | 13 / 13 | sin gráfica | 3 / 13 |
 | 9.5 Gravitación | 6 | 6 / 6 | 6 / 6 | 1 / 1 | 1 / 6 |
 | 9.6.1 Hidrostática | 3 | 3 / 3 | 3 / 3 | 1 / 1 | 1 / 3 |
 | 9.6.2 Hidrodinámica | 4 | 4 / 4 | 4 / 4 | sin gráfica | 1 / 4 |
@@ -41,8 +41,8 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.7.1 Electrostática | 14 | 14 / 14 | 14 / 14 | 2 / 2 | 7 / 14 |
 | 9.7.2 Gauss y conductores | 7 | 7 / 7 | 7 / 7 | 5 / 5 | 2 / 7 |
 | 9.7.3 Capacidad | 6 | 6 / 6 | 6 / 6 | sin gráfica | 3 / 6 |
-| 9.7.4 Corriente continua | 9 | 9 / 9 | 9 / 9 | sin gráfica | 4 / 9 |
-| 9.7.5 Magnetostática | 17 | 17 / 17 | 17 / 17 | 3 / 3 | 8 / 17 |
+| 9.7.4 Corriente continua | 9 | 9 / 9 | 9 / 9 | sin gráfica | 5 / 9 |
+| 9.7.5 Magnetostática | 17 | 17 / 17 | 17 / 17 | 3 / 3 | 9 / 17 |
 | 9.7.6 Inducción | 11 | 11 / 11 | 11 / 11 | 2 / 2 | 7 / 11 |
 | 9.7.7 Maxwell y potenciales | 7 | 7 / 7 | 7 / 7 | sin gráfica | 1 / 7 |
 | 9.7.8 Ondas electromagnéticas | 34 | 34 / 34 | 34 / 34 | sin gráfica | 8 / 34 |
