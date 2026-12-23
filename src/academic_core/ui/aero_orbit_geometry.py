@@ -1063,6 +1063,86 @@ def _altitude_from_true_km(true_deg, ecc, radii_m,
     return r_km - earth_radius_km
 
 
+def _radius_from_mean_km(mean_deg, ecc, radii_m):
+    """Radio kepleriano (km) en M: a(1\u2212e\u00b7cosE) con E(M) por
+    Newton. None sin E definida o semieje inv\u00e1lido."""
+    e_deg = _eccentric_anomaly_from_mean_deg(mean_deg, ecc)
+    if e_deg is None:
+        return None
+    return _radius_from_eccentric_km(e_deg, ecc, radii_m)
+
+
+def _altitude_from_mean_km(mean_deg, ecc, radii_m,
+                           earth_radius_km=6371.0):
+    """Altitud kepleriana (km) en M: r(M) menos el radio terrestre.
+    None sin radio kepleriano."""
+    r_km = _radius_from_mean_km(mean_deg, ecc, radii_m)
+    if r_km is None:
+        return None
+    return r_km - earth_radius_km
+
+
+def _radial_velocity_from_mean_km_s(mean_deg, ecc, radii_m,
+                                  mu_km3_s2=398600.4418):
+    """Vr kepleriana (km/s) en M, v\u00eda E(M). None sin definir."""
+    e_deg = _eccentric_anomaly_from_mean_deg(mean_deg, ecc)
+    if e_deg is None:
+        return None
+    return _radial_velocity_km_s_kepler(e_deg, ecc, radii_m, mu_km3_s2)
+
+
+def _transverse_velocity_from_mean_km_s(mean_deg, ecc, radii_m,
+                                    mu_km3_s2=398600.4418):
+    """Vt kepleriana (km/s) en M, v\u00eda E(M). None sin definir."""
+    e_deg = _eccentric_anomaly_from_mean_deg(mean_deg, ecc)
+    if e_deg is None:
+        return None
+    return _transverse_velocity_km_s_kepler(e_deg, ecc, radii_m, mu_km3_s2)
+
+
+def _speed_from_mean_km_s(mean_deg, ecc, radii_m,
+                        mu_km3_s2=398600.4418):
+    """Velocidad kepleriana (km/s) en M, v\u00eda E(M). None sin definir."""
+    e_deg = _eccentric_anomaly_from_mean_deg(mean_deg, ecc)
+    if e_deg is None:
+        return None
+    return _speed_km_s_kepler(e_deg, ecc, radii_m, mu_km3_s2)
+
+
+def _flight_path_angle_from_mean_deg(mean_deg, ecc, radii_m):
+    """\u03b3 kepleriano (grados) en M, v\u00eda E(M). None sin definir."""
+    e_deg = _eccentric_anomaly_from_mean_deg(mean_deg, ecc)
+    if e_deg is None:
+        return None
+    return _flight_path_angle_deg_kepler(e_deg, ecc, radii_m)
+
+
+def _time_between_true_anomalies_s(from_nu_deg, to_nu_deg, ecc, radii_m,
+                                   mu_km3_s2=398600.4418):
+    """Tiempo kepleriano (s) entre \u03bd y \u03bd (directo, m\u00f3dulo 360)
+    v\u00eda M(\u03bd): (M2\u2212M1 mod 360 en rad)/n. Solo el\u00edptico
+    (0\u2264e<1); None en caso contrario o sin movimiento medio."""
+    if ecc is None or ecc < 0 or ecc >= 1:
+        return None
+    m1 = _mean_anomaly_from_nu_deg(from_nu_deg, ecc)
+    m2 = _mean_anomaly_from_nu_deg(to_nu_deg, ecc)
+    return _time_between_mean_anomalies_s(m1, m2, radii_m, mu_km3_s2)
+
+
+def _mean_anomaly_rate_deg_s_kepler(radii_m, mu_km3_s2=398600.4418):
+    """Tasa anal\u00edtica kepleriana de M (\u00b0/s): constante = n.
+    Delega en `_mean_motion_deg_s_kepler` sin duplicar la f\u00f3rmula."""
+    return _mean_motion_deg_s_kepler(radii_m, mu_km3_s2)
+
+
+def _argument_of_latitude_rate_deg_s_kepler(nu_deg, ecc, radii_m,
+                                         mu_km3_s2=398600.4418):
+    """Tasa anal\u00edtica kepleriana de u (\u00b0/s): en Kepler u=\u03c9+\u03bd
+    con \u03c9 constante, u\u0307=\u03bd\u0307; delega en
+    `_true_anomaly_rate_deg_s_kepler`. None en los mismos casos."""
+    return _true_anomaly_rate_deg_s_kepler(nu_deg, ecc, radii_m, mu_km3_s2)
+
+
 def _radial_velocity_from_true_km_s(true_deg, ecc, radii_m,
                                   mu_km3_s2=398600.4418):
     """Velocidad radial kepleriana (km/s) en \u03bd: (μ/h)·e·sinν

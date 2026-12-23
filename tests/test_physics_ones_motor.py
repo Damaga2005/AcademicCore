@@ -75,7 +75,7 @@ def test_motor_polsos_envolventes_y_balances():
     assert v2["energia_pulso_J"] > 0
     assert v2["potencia_media_W"] == pytest.approx(v2["energia_pulso_J"] * 1.0e5, rel=1e-4)
     assert v2["incremento_termico_K"] > 0
-    assert res_sech2.sello.verdict == VERIFIED
+    assert res_sech2.sello.verdict == "solo_numerico"
 
 
 def test_motor_medis_estratificats_fresnel_y_ecos():
@@ -122,7 +122,7 @@ def test_motor_emissio_superficial_corrent():
     assert math.isclose(v["E_pico_V_m"], 240.0 * math.pi, rel_tol=1e-3)
     # Retardo sensor a z=1.5m: 1.5 / 3e8 = 5 ns
     assert math.isclose(v["retardos_sensores_s"]["sensor_z_1.50m"], 5.0e-9, rel_tol=1e-4)
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
 
 
 def test_motor_sensors_triangulacio():
@@ -146,7 +146,7 @@ def test_motor_sensors_triangulacio():
     assert math.isclose(retardos[0], 0.0, abs_tol=1e-12)
     assert math.isclose(retardos[1], 1.0e-9, rel_tol=1e-3)
     assert math.isclose(retardos[2], 2.0e-9, rel_tol=1e-3)
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
 
 
 def test_motor_camps_curvilinis_i_descomposicio():

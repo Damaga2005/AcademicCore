@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Física Relativista, Cuántica, Nuclear y de Partículas.
 
-Implementa los motores universales y parametrizables:
+Implementa los motores parametrizables:
 1. `calculadora_fisica_relativista_especial`:
    - Factor de Lorentz: gamma = 1 / sqrt(1 - (v/c)^2).
    - Dilatación del tiempo propio: Delta_t = gamma * Delta_t0.
@@ -40,23 +40,24 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas universales (CODATA / SI)
-C_LIGHT = 299792458.0           # m / s
-H_PLANCK = 6.62607015e-34       # J * s
-H_BAR = 1.054571817e-34         # J * s
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+C_LIGHT = _cte("c")           # m / s
+H_PLANCK = _cte("h")       # J * s
+H_BAR = _cte("hbar")         # J * s
 Q_E = 1.602176634e-19           # C (1 eV en Joules)
 U_MASS_KG = 1.66053906660e-27   # kg (1 uma)
-U_MASS_MEV = 931.49410242       # MeV / c^2
+U_MASS_MEV = _cte("u_mev")       # MeV / c^2
 M_ELECTRON_KG = 9.1093837015e-31 # kg
 M_PROTON_KG = 1.67262192369e-27  # kg (~1.007276 u)
 M_NEUTRON_KG = 1.67492749804e-27 # kg (~1.008665 u)
 M_PROTON_U = 1.007276466621     # u
 M_NEUTRON_U = 1.00866491595     # u
-RYDBERG_CONST = 10973731.568160 # m^-1
+RYDBERG_CONST = _cte("rydberg") # m^-1
 BOHR_RADIUS_A0 = 5.29177210903e-11 # m
 
 
 def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para cinemática y dinámica de la Relatividad Especial de Einstein."""
+    """Motor para cinemática y dinámica de la Relatividad Especial de Einstein."""
     m0 = num(entrada, "masa_en_reposo_kg", "m0")
 
     if m0 < 0:
@@ -83,6 +84,8 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
         E0 = m0 * (C_LIGHT**2)
         if E0 <= 0:
             raise error("BAD_INPUT", "con energía cinética hace falta una masa en reposo positiva")
+        if Ek_in < 0:
+            raise error("BAD_INPUT", "la energía cinética no puede ser negativa")
         gamma_in = 1.0 + (Ek_in / E0)
         beta = math.sqrt(1.0 - (1.0 / (gamma_in**2)))
         v = beta * C_LIGHT
@@ -114,7 +117,7 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
     # E_cinetica = (gamma - 1) * m0 * c^2
     E0_J = m0 * (C_LIGHT**2)
     E_total_J = gamma * E0_J
-    E_cinetica_J = (gamma - 1.0) * E0_J
+    E_cinetica_J = E0_J * (gamma * beta) ** 2 / (gamma + 1.0)  # = (gamma-1)E0 sin cancelación a baja velocidad
 
     E0_eV = E0_J / Q_E
     E0_MeV = E0_eV / 1.0e6
@@ -213,7 +216,7 @@ PROCESOS_PARTICULAS = {
 
 
 def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para física cuántica (Bohr/De Broglie), física nuclear y partículas fundamentales."""
+    """Motor para física cuántica (Bohr/De Broglie), física nuclear y partículas fundamentales."""
     modo = str(req(entrada, "modo")).lower()
     if modo not in MODOS_NUCLEAR:
         raise error("BAD_INPUT", f"modo no soportado: {modo}")
@@ -256,7 +259,7 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
             if "particula_V_acelerador" in entrada:
                 V_acel = float(entrada["particula_V_acelerador"])
                 q_p = num(entrada, "particula_q_C")
-                p_p = math.sqrt(2.0 * m_p * q_p * V_acel)
+                p_p = math.sqrt(2.0 * m_p * abs(q_p * V_acel))  # módulo: el electrón tiene q < 0
             else:
                 v_p = float(entrada["particula_v_m_s"])
                 p_p = m_p * v_p
@@ -509,17 +512,19 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
 
     if "periodo_semidesintegracion_s" in entrada or "T_half_s" in entrada:
         T_half = num(entrada, "periodo_semidesintegracion_s", "T_half_s")
-        const_lambda = math.log(2.0) / T_half
+        const_lambda = math.log(2.0) / T_half if T_half > 0 else 0.0
     elif "periodo_anos" in entrada or "T_half_anos" in entrada:
         T_anos = num(entrada, "periodo_anos", "T_half_anos")  # C-14
         T_half = T_anos * 365.25 * 86400.0
-        const_lambda = math.log(2.0) / T_half
+        const_lambda = math.log(2.0) / T_half if T_half > 0 else 0.0
     elif "constante_desintegracion_s1" in entrada or "lambda_s1" in entrada:
         const_lambda = num(entrada, "constante_desintegracion_s1", "lambda_s1")
         T_half = math.log(2.0) / const_lambda if const_lambda > 0 else float("inf")
     else:
         raise falta("periodo_semidesintegracion_s", "periodo_anos", "constante_desintegracion_s1")
 
+    if const_lambda <= 0 or T_half <= 0:
+        raise error("BAD_INPUT", "el periodo (o la constante) de desintegración debe ser positivo")
     vida_media_tau = 1.0 / const_lambda if const_lambda > 0 else float("inf")
 
     N0 = num(entrada, "N0_nucleos_iniciales", "N0_nucleos", "N0")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motor Físico General para Campo Gravitatorio Newtoniano, Satélites y Órbitas.
 
-Implementa el motor universal y parametrizable `calculadora_camp_gravitatori_newtonia`:
+Implementa el motor parametrizable `calculadora_camp_gravitatori_newtonia`:
 1. Ley de Gravitación Universal de Newton: F = G * M * m / r^2.
 2. Intensidad de campo gravitatorio: g(r) = G * M / r^2, variación con la altura g(h) = g0 * (R / (R+h))^2.
 3. Potencial gravitatorio V(r) = -G * M / r y energía potencial gravitatoria Ep(r) = -G * M * m / r.
@@ -41,7 +41,7 @@ T_SIDERAL_TIERRA = 86164.09  # s (~23h 56m 4s)
 
 
 def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para campo gravitatorio newtoniano, satélites, energía y potencial."""
+    """Motor para campo gravitatorio newtoniano, satélites, energía y potencial."""
     G = num(entrada, "G")
     if G <= 0:
         raise error("BAD_INPUT", "La constante G debe ser estrictamente positiva")
@@ -179,6 +179,8 @@ def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace)
             r_dest = num(entrada, "r_orbita_destino_m")
         else:
             r_dest = R + num(entrada, "altura_destino_km") * 1000.0
+        if r_dest < R:
+            raise error("BAD_INPUT", "El radio de la órbita de destino no puede ser inferior al del cuerpo central")
         E_m_dest = -(G * M * m_sat) / (2.0 * r_dest)
         delta_E_maniobra = E_m_dest - E_mecanica_orb
         v_orb_dest = math.sqrt((G * M) / r_dest)
@@ -191,7 +193,7 @@ def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace)
     # Doble vía de verificación:
     # Vía A: Teorema del Virial estricto 2 * <Ek> + <Ep> == 0  =>  2 * E_k + E_p == 0
     virial_residuo = abs(2.0 * E_cinetica_orb + E_potencial_orb)
-    verificado_virial = virial_residuo < 1e-4 * abs(E_potencial_orb)
+    verificado_virial = virial_residuo <= 1e-4 * abs(E_potencial_orb)
 
     # Vía B: 3ª Ley de Kepler: T^2 / r^3 == 4*pi^2 / (G*M)
     kepler_ratio = (periodo_orbital_s**2) / (r_orb**3)

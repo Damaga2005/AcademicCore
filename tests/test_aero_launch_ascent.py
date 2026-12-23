@@ -73,3 +73,19 @@ def test_sin_arrastre_y_sin_despegue():
         launch_ascent_maxq(**{**KW, "propellant_mass_kg": D(20000)})
     with pytest.raises(ControlError):
         launch_ascent_maxq(**{**KW, "cd_area_m2": D(-1)})
+
+
+def test_launch_atmosphere_us76_vs_exponential():
+    exp = launch_ascent_maxq(**KW)
+    us = launch_ascent_maxq(atmosphere_model="us76", **KW)
+    assert exp.atmosphere_model == "exponential"
+    assert us.atmosphere_model == "us76"
+    assert us.max_q_pa != exp.max_q_pa
+    kw0 = dict(KW)
+    kw0["cd_area_m2"] = D(0)
+    a = launch_ascent_maxq(**kw0)
+    b = launch_ascent_maxq(atmosphere_model="us76", **kw0)
+    assert a.burnout_speed_m_s == b.burnout_speed_m_s  # sin arrastre, misma trayectoria (oráculo)
+    assert a.apogee_m == b.apogee_m
+    with pytest.raises(ControlError):
+        launch_ascent_maxq(atmosphere_model="bad", **KW)

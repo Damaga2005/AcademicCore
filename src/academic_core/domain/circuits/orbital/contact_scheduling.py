@@ -825,3 +825,67 @@ def dtn_guaranteed_rate_schedule(*, contacts: tuple, bundles: tuple,
                                             achieved, weights[cls]))
     return GuaranteedRateResult(completions, tuple(stats), makespan,
                                 overcommitted)
+
+
+@dataclass(frozen=True)
+class DtnGuaranteeFeasibility:
+    """Factibilidad de garantía simultánea (AE-NET-001, capa 286): en el
+    modelo fluido de un cuello de botella, garantizar todas las tasas a
+    la vez exige Σg_i <= tasa de cada ventana; si no, ninguna disciplina
+    puede cumplir todas (déficit = Σg - tasa de la peor ventana)."""
+
+    feasible: bool
+    total_guaranteed_bps: Decimal
+    worst_window_id: str | None
+    worst_deficit_bps: Decimal
+    windows: tuple
+
+
+def dtn_guarantee_feasibility(*, contacts: tuple, guaranteed_rates: tuple) -> DtnGuaranteeFeasibility:
+    """Comprueba la condición necesaria y suficiente (fluido, un cuello)
+    para garantizar simultáneamente todas las tasas: Σ garantizado <=
+    tasa en cada ventana. Sin contactos: no factible (sin capacidad)."""
+    ctx = make_context()
+    total_g = Decimal(0)
+    seen_g = set()
+    for entry in guaranteed_rates:
+        try:
+            cname, rate_raw = entry
+        except (TypeError, ValueError):
+            raise _fail(ControlStatus.INVALID, "tasa garantizada: tupla (clase, bps)")
+        if not isinstance(cname, str) or not cname.strip() or cname in seen_g:
+            raise _fail(ControlStatus.INVALID, f"clase duplicada o sin nombre: {entry!r}")
+        seen_g.add(cname)
+        total_g = ctx.add(total_g, _pos(rate_raw, f"tasa garantizada de {cname}"))
+    if not seen_g:
+        raise _fail(ControlStatus.INVALID, "hace falta al menos una clase")
+    parsed_c = []
+    seen_c = set()
+    for cid, t0, t1, rate in contacts:
+        if not isinstance(cid, str) or not cid.strip() or cid in seen_c:
+            raise _fail(ControlStatus.INVALID, f"contacto duplicado o sin id: {cid!r}")
+        seen_c.add(cid)
+        start_v = _dec(t0, "inicio de ventana")
+        end_v = _dec(t1, "fin de ventana")
+        if end_v <= start_v:
+            raise _fail(ControlStatus.INVALID, "ventana con fin <= inicio")
+        parsed_c.append((cid, start_v, end_v, _pos(rate, "tasa de ventana")))
+    parsed_c.sort(key=lambda c: (c[1], c[0]))
+    for prev, cur in zip(parsed_c, parsed_c[1:]):
+        if cur[1] < prev[2]:
+            raise _fail(ControlStatus.INVALID, "ventanas solapadas en el cuello de botella único")
+    windows = []
+    worst_id = None
+    worst_deficit = Decimal(0)
+    for cid, _t0, _t1, rate in parsed_c:
+        deficit = ctx.subtract(total_g, rate)
+        if deficit < 0:
+            deficit = Decimal(0)
+        windows.append((cid, rate, deficit))
+        if deficit > worst_deficit:
+            worst_deficit = deficit
+            worst_id = cid
+    if not parsed_c:
+        return DtnGuaranteeFeasibility(False, total_g, None, total_g, ())
+    return DtnGuaranteeFeasibility(worst_id is None, total_g, worst_id,
+                                   worst_deficit, tuple(windows))

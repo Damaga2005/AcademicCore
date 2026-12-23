@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Ondas Mecánicas, Acústica y Efecto Doppler.
 
-Este módulo implementa 4 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 4 motores parametrizables de cálculo físico:
 1. calculadora_ona_mecanica_corda: Ecuación de ondas 1D en cuerdas elásticas tensas,
    velocidad de fase v = sqrt(T/mu), transporte de energía, densidad lineal y potencia media transmitida.
 2. calculadora_acustica_i_decibels: Propagación sonora en fluidos/gases, velocidad adiabática
@@ -29,13 +29,15 @@ from academic_core.domain.circuits.physics.contrato import (
     req,
 )
 
-R_GAS = 8.314462618        # J / (mol K)
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+R_GAS = _cte("R")        # J / (mol K)
 I_0_ACOUSTIC = 1.0e-12     # W / m^2 (umbral de audición humana a 1 kHz)
 P_0_ACOUSTIC = 20.0e-6     # Pa (20 microPa, umbral de presión acústica)
 SISTEMAS_AMBOS_IGUALES = ("corda_fixa_fixa", "tub_obert_obert", "abierto_abierto")
 SISTEMAS_ABIERTO_CERRADO = ("tub_obert_tancat", "abierto_cerrado", "semiabierto")
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _hay(entrada: dict[str, Any], *claves: str) -> bool:
     return any(entrada.get(c) is not None for c in claves)
 
@@ -89,7 +91,11 @@ def calculadora_ona_mecanica_corda(entrada: dict[str, Any], traza: Trace) -> dic
         why="Ecuación de onda de d'Alembert unidimensional con velocidad de d'Alembert y transporte de energía.",
     )
 
+    _xs_g, _ys_g = _muestrear(lambda x: amplitud * math.sin(k_onda * x), 0.0, 3.0 * longitud_onda)
+    grafica_ona = _grafica_xy([_serie_xy("y(x)", _xs_g, _ys_g)], "x (m)", "y (m)", "Onda en la cuerda en t=0 (tres longitudes de onda)")
+
     return {
+        "grafica": grafica_ona,
         "valores": {
             "velocidad_fase_m_s": v_fase,
             "longitud_onda_m": longitud_onda,
@@ -160,7 +166,9 @@ def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> di
     nivel_presion_dBSPL = 20.0 * math.log10(p_rms_calc / P_0_ACOUSTIC)
 
     # Doble vía de verificación: nivel_dB vs nivel_presion_dBSPL
-    verificado = math.isclose(nivel_dB, nivel_presion_dBSPL, rel_tol=1e-2, abs_tol=1.0)
+    # L_p - L_I = 10·log10(Z·I0/p0²): solo se anula cuando Z es la del aire en condiciones normales (400)
+    desfase = 10.0 * math.log10(impedancia_acustica_Z * I_0_ACOUSTIC / P_0_ACOUSTIC ** 2)
+    verificado = math.isclose(nivel_presion_dBSPL - nivel_dB, desfase, rel_tol=1e-9, abs_tol=1e-9)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "acustica.decibels_laplace", f"v={v_sonido:.2f} m/s, dB={nivel_dB:.1f}")
 
     traza.add(
@@ -283,6 +291,8 @@ def calculadora_doppler_acustic(entrada: dict[str, Any], traza: Trace) -> dict[s
     # Fórmula general de Doppler acústico: f' = f0 * (v_sonido + signo_obs * v_obs) / (v_sonido + signo_fuente * v_fuente)
     numerador = v_sonido + signo_obs * abs(v_obs)
     denominador = v_sonido + signo_fuente * abs(v_fuente)
+    if numerador <= 0:
+        raise error("BAD_INPUT", "El observador se aleja a la velocidad del sonido o más: la onda no lo alcanza")
     f_percibida = f_emisor * (numerador / denominador)
 
     # Segundo camino de verificación: corrimiento de longitud de onda aparente

@@ -74,3 +74,10 @@ La lista ítem a ítem, con su evidencia, es la salida completa de la puerta (se
 py -3 tools/aero_cert_gate_a04_a07.py
 py -3 -m pytest -q -p no:cacheprovider tests/test_aero_cert_inventario_a04_a07.py tests/test_aero_aloha.py tests/test_aero_retardo_propagacion.py tests/test_aero_temperatura_cielo.py tests/test_aero_saleh.py tests/test_aero_perdidas_apunt_polariz.py tests/test_aero_ancho_ocupado.py tests/test_aero_gnss_posicion.py tests/test_aero_validacion_oficial_york_aloha.py tests/test_aero_validacion_oficial_unitn_friis.py tests/test_aero_validacion_oficial_toronto_linkbudget.py tests/test_aero_validacion_oficial_upm_cubesat.py tests/test_aero_validacion_oficial_york_shannon.py tests/test_aero_enlace_nptel.py tests/test_aero_diagrama_enlace.py tests/test_aero_ganancia_codificacion.py tests/test_f8p5_satcom.py
 ```
+
+---
+
+## Nota de estado posterior (2026-12-16)
+
+Sin reescribir el veredicto histórico: la puerta se re-ejecutó el 2026-12-16 con `python tools/aero_cert_gate_a04_a07.py` (código de salida 1) y sigue en **NO CERTIFICADO**: 14 pendientes de 64 ítems (A-04 6, A-05 1, A-06 7, A-07 0), 44 OFICIAL y 6 NA. Por familia: A-04 18 OFICIAL / 0 PUBLICADA / 3 ORÁCULO / 3 PARCIAL / 0 HUECO / 3 NA; A-05 8 / 0 / 0 / 1 / 0 / 0; A-06 15 / 1 / 3 / 2 / 1 / 0; A-07 3 / 0 / 0 / 0 / 0 / 3. PH-15 sigue siendo el único HUECO, excluido motivado pero contado por la puerta. No hubo promociones. Sin CI de GitHub (billing).
+

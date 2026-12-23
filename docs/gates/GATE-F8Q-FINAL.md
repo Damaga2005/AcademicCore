@@ -329,3 +329,12 @@ Every required criterion is met, each backed by the evidence above:
 ```text
 F8-Q COMPLETE / CERTIFIED
 ```
+
+## Nota de estado posterior (2026-12-16)
+
+Esta nota no reescribe el veredicto histórico `F8-Q COMPLETE / CERTIFIED` ni sus recuentos: documenta qué cubre y qué no cubre esa certificación a la luz del árbol actual y de [COVERAGE_CATALOG.md](../labs/COVERAGE_CATALOG.md) §6 y [DIGITAL_DESIGN_LAB.md](../labs/DIGITAL_DESIGN_LAB.md).
+
+- **Vigencia de la evidencia.** Los 3011 passed / 134 skipped / 0 failed son el resultado histórico de la línea base Q7 registrada arriba; esta revisión documental del 2026-12-16 no reejecutó la suite completa ni ejecutó CI de GitHub. No se declara una certificación nueva.
+- **Alcance.** La certificación F8-Q cubre el motor digital de dos estados LOW/HIGH con retardo cero, sus puertas N-arias, estímulos, trazas, serialización/replay, analizador lógico y la integración F15 existente en esa línea base. No cubre el Digital Design Lab completo ni las familias D-01…D-12 del catálogo maestro.
+- **Límite 4 superado después.** La limitación «Demo circuits only in the UI» se superó tras la certificación: `domain/circuits/digital_circuit.py` implementa `digital-circuit/1` (documentado en [GATE-E0.1-FINAL.md](GATE-E0.1-FINAL.md)) y el commit `1a079c09` (2026-10-01) añadió `application/digital_design.py`, `ui/digital_editor.py`, el formato local `digital-design/1` y el editor combinacional básico, con `tests/test_digital_editor.py` (6 pruebas). Ese editor y `digital-design/1` son posteriores al gate F8-Q y **no** están cubiertos por esta certificación; tampoco incluyen deshacer/zoom/selección múltiple/buses/DRC/persistencia de proyectos.
+- **Límites que siguen vigentes.** Lógica secuencial, X/Z, retardos físicos, hazards, timing, VCD, HDL, triggers multi-canal o por patrón/nivel, zoom/scroll de la forma de onda y las demás capacidades de [COVERAGE_CATALOG.md](../labs/COVERAGE_CATALOG.md) §6 siguen sin implementar en `main`.

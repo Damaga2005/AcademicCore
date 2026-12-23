@@ -97,7 +97,7 @@ def centro_de_masas_discreto(entrada: dict[str, Any], traza: Trace) -> dict[str,
     disc_v = math.sqrt(sum(x * x for x in sum_mu))
     disc = math.hypot(disc_r, disc_v)
 
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "anulacion_momento_en_scm", f"|sum(m*r')|={disc_r:.2e}, |sum(m*u)|={disc_v:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, max(map(abs, sum_mr)), max(map(abs, sum_mv))) else DISCREPANT, "anulacion_momento_en_scm", f"|sum(m*r')|={disc_r:.2e}, |sum(m*u)|={disc_v:.2e}")
 
     return {
         "valores": {
@@ -158,7 +158,7 @@ def centro_de_masas_continuo(entrada: dict[str, Any], traza: Trace) -> dict[str,
         y_cm_num = (R * num_y) / (math.pi * R)
         disc = abs(y_cm - y_cm_num)
 
-        sello = Seal(VERIFIED if disc < 1e-4 else NUMERIC_ONLY, "integracion_numerica_trapezoidal", f"error={disc:.2e}")
+        sello = Seal(VERIFIED if disc <= 1e-4 * R else NUMERIC_ONLY, "integracion_numerica_trapezoidal", f"error={disc:.2e}")
         return {
             "valores": {
                 "r_CM": r_cm,
@@ -175,6 +175,8 @@ def centro_de_masas_continuo(entrada: dict[str, Any], traza: Trace) -> dict[str,
 
     elif geometria == "placa_semicircular":
         R = num(entrada, "R")
+        if R <= 0:
+            raise error("BAD_RADIUS", "El radio R debe ser estrictamente positivo")
         y_cm = (4.0 * R) / (3.0 * math.pi)
         r_cm = [0.0, y_cm, 0.0]
 
@@ -318,7 +320,7 @@ def masa_reducida_y_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[s
         # E_total = 0.5 * m1 * v1_max^2 + 0.5 * m2 * v2_max^2
         E_cinetica_max = 0.5 * m1 * (v1_max ** 2) + 0.5 * m2 * (v2_max ** 2)
         disc = abs(E_total - E_cinetica_max)
-        sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "conservacion_energia_mecanica_dos_cuerpos", f"error={disc:.2e}")
+        sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, E_total) else DISCREPANT, "conservacion_energia_mecanica_dos_cuerpos", f"error={disc:.2e}")
 
         return {
             "valores": {
@@ -355,6 +357,8 @@ def masa_reducida_y_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[s
         m2 = num(entrada, "m2")
         R = num(entrada, "R")  # 384000 km en metros
 
+        if m1 <= 0 or m2 <= 0 or R <= 0:
+            raise error("BAD_INPUT", "M1, m2 y R deben ser estrictamente positivos")
         mu = (m1 * m2) / (m1 + m2)
         R_cm = (m2 * R) / (m1 + m2)
 
@@ -374,10 +378,10 @@ def masa_reducida_y_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[s
         # Segundo camino: equilibrio de fuerza centrípeta y gravitatoria de la Luna en torno al CM
         # R_luna = R - R_cm = (m1 / (m1+m2)) * R
         # G*m1*m2/R^2 = m2 * omega^2 * R_luna => omega^2 = G*m1 / (R^2 * R_luna) = G*(m1+m2)/R^3
-        omega_sq = (G_GRAV * (m1 + m2)) / (R ** 3)
+        omega_sq = (G_GRAV * m1) / ((R ** 2) * (R - R_cm))
         T_camino2 = 2.0 * math.pi / math.sqrt(omega_sq)
         disc = abs(T_segundos - T_camino2)
-        sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "equilibrio_fuerza_gravitatoria_centripeta", f"error={disc:.2e}")
+        sello = Seal(VERIFIED if disc <= 1e-9 * T_segundos else DISCREPANT, "equilibrio_fuerza_gravitatoria_centripeta", f"error={disc:.2e}")
 
         return {
             "valores": {
@@ -460,7 +464,7 @@ def centro_masas_barra_no_uniforme(entrada: dict[str, Any], traza: Trace) -> dic
     x_cm_num = ((dx / 3.0) * s_x) / m_num
     disc = abs(x_cm - x_cm_num)
 
-    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "analitico_vs_cuadratura_simpson", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-8 * L else DISCREPANT, "analitico_vs_cuadratura_simpson", f"error={disc:.2e}")
 
     return {
         "valores": {

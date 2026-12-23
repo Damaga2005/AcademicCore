@@ -35,6 +35,7 @@ K_BOLTZMANN = 1.380649e-23           # J / K
 _MU = (r"\mu_{0}", MU_0)
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _latex_biot_savart(fuente, simbolo, vec, r_pos, r_mod, B) -> str:
     """dB = (mu0/4pi) fuente (vec x r_hat) / r^2, componente a componente."""
     rh = [c / r_mod for c in r_pos]
@@ -84,7 +85,7 @@ def biot_savart_carrega_i_element_corrent(entrada: dict[str, Any], traza: Trace)
         b_mod_camino2 = (MU_0 / (4.0 * math.pi)) * abs(corrent) * dl_mod * sin_theta / (r_mod**2)
 
         diferencia = abs(b_mod - b_mod_camino2)
-        sello = Seal(VERIFIED if diferencia < 1e-15 else DISCREPANT, "biot_savart.element_corrent", f"dB={b_mod:.4e}")
+        sello = Seal(VERIFIED if diferencia <= 1e-6 * (MU_0 / (4.0 * math.pi)) * abs(corrent) * dl_mod / (r_mod**2) else DISCREPANT, "biot_savart.element_corrent", f"dB={b_mod:.4e}")
 
         traza.add(
             kind="metodo",
@@ -269,6 +270,8 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         if R <= 0 or I == 0:
             raise error("BAD_INPUT", "R > 0 y corriente I != 0 requeridos")
 
+        if max(abs(theta1_deg), abs(theta2_deg)) > 90:
+            raise error("BAD_INPUT", "theta1 y theta2 se miden desde la perpendicular al hilo: entre -90° y 90°")
         t1_rad = math.radians(theta1_deg)
         t2_rad = math.radians(theta2_deg)
         b_val = (MU_0 * I / (4.0 * math.pi * R)) * (math.sin(t2_rad) - math.sin(t1_rad))
@@ -404,6 +407,8 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
 
         if d <= 0:
             raise error("BAD_INPUT", "La distancia debe ser > 0")
+        if L <= 0:
+            raise error("BAD_INPUT", "La longitud L debe ser > 0")
 
         df_dl = (MU_0 / (2.0 * math.pi)) * (abs(i1 * i2) / d)
         f_total = df_dl * L
@@ -411,7 +416,7 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
 
         b1 = (MU_0 * abs(i1)) / (2.0 * math.pi * d)
         f_camino2 = abs(i2) * L * b1
-        sello = Seal(VERIFIED if abs(f_total - f_camino2) < 1e-12 else DISCREPANT, "forca.fils_paral_lels", f"F={f_total:.4e} N")
+        sello = Seal(VERIFIED if abs(f_total - f_camino2) <= 1e-12 * abs(f_total) else DISCREPANT, "forca.fils_paral_lels", f"F={f_total:.4e} N")
 
         traza.add(
             kind="metodo",
@@ -444,6 +449,8 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
         d = num(entrada, "distancia")
         L = num(entrada, "L")
         g = num(entrada, "g")
+        if d <= 0 or L <= 0 or g <= 0:
+            raise error("BAD_INPUT", "distancia, L y g deben ser positivas")
 
         f_repulsio = (MU_0 / (2.0 * math.pi)) * (I**2 / d) * L
         massa_kg = f_repulsio / g
@@ -631,7 +638,11 @@ def solenoide_camp_interior_i_extrems(entrada: dict[str, Any], traza: Trace) -> 
         why="Integración analítica de Biot-Savart para bobina helicoidal Tipler Ec. 27.9.",
     )
 
+    _xs_g, _ys_g = _muestrear(lambda zz: 0.5 * MU_0 * n * I * ((zz + L / 2.0) / math.sqrt((zz + L / 2.0) ** 2 + R ** 2) - (zz - L / 2.0) / math.sqrt((zz - L / 2.0) ** 2 + R ** 2)), -L, L)
+    grafica_sol = _grafica_xy([_serie_xy("B(z)", _xs_g, _ys_g)], "z (m)", "B (T)", "Perfil axial de campo de un solenoide finito")
+
     return {
+        "grafica": grafica_sol,
         "valores": {
             "B_z_T": b_z,
             "B_centro_T": b_centro_analitico,
@@ -662,6 +673,8 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
         b_app = num(entrada, "B_app")
         mu_atom = num(entrada, "mu_atom")
         n_atom = num(entrada, "n_atom")
+        if T <= 0 or b_app <= 0 or mu_atom <= 0 or n_atom <= 0:
+            raise error("BAD_INPUT", "T, B_app, mu_atom y n_atom deben ser positivos")
 
         ms = n_atom * mu_atom
         fraccio_alineats = (1.0 / 3.0) * (mu_atom * b_app) / (K_BOLTZMANN * T)
@@ -698,13 +711,15 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
                 "permeabilitat_relativa_Km": "adimensional",
             },
             "sello": sello,
-            "hipotesis": (("regimen_paramagnetico_lineal", "cumplida"),),
+            "hipotesis": (("regimen_paramagnetico_lineal", "cumplida" if fraccio_alineats < 0.1 else "no_valida_cerca_de_saturacion"),),
         }
 
     elif mode == "solenoide_nucli_ferro":
         n = num(entrada, "n")
         I = num(entrada, "I")
         b_total = num(entrada, "B_total")
+        if n <= 0 or I == 0:
+            raise error("BAD_INPUT", "n > 0 y corriente I no nula")
 
         b_app = MU_0 * n * I
         km = b_total / b_app

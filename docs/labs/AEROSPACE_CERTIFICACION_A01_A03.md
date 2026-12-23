@@ -70,3 +70,9 @@ NO CERTIFICADO: 51 ítems pendientes
   - UP-27 [A-03] ORACULO: Lóbulo principal (RR Ap. 8) — tests/test_aero_antena_ap8.py; fórmulas ITU APL APERR_001V01, sin caso oficial
   - UP-25 [A-03] PARCIAL: P.1511 §3 ángulos de visión — radio GSO adoptado tras ajustar
 ```
+
+---
+
+## Nota de estado posterior (2026-12-16)
+
+Sin reescribir el veredicto histórico: la puerta se re-ejecutó el 2026-12-16 con `python tools/aero_cert_gate.py` (código de salida 1) y sigue en **NO CERTIFICADO**: 51 pendientes de 151 ítems (A-01 22, A-02 14, A-03 15), 87 OFICIAL y 13 NA. Por familia: A-01 65 OFICIAL / 10 PUBLICADA / 8 ORÁCULO / 4 PARCIAL / 0 HUECO / 10 NA; A-02 10 / 2 / 10 / 2 / 0 / 3; A-03 12 / 0 / 14 / 1 / 0 / 0. No hubo promociones. La revisión documental del 2026-12-16 solo sincronizó estado y trazabilidad; no cambió motor ni inventarios. Sin CI de GitHub (billing).

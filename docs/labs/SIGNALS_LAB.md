@@ -1,5 +1,8 @@
 # Laboratorio de Señales y Sistemas — Especificación de diseño
 
+> Auditoría integral de trazabilidad: [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md).  
+> Inventario consolidado de brechas visuales, integración y verificación: [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md). Complementa la matriz módulo → servicio → UI → tests → oráculo.
+
 Estado: **LABORATORIO CERRADO el 2026-12-14 en la rama signals/lab-complete** (nucleo SST y bloque TRS 230918 implementados y verificados; SS-17 cerrado con el corpus ES-01..ES-171 y las fuentes inaccesibles inventariadas fuera de alcance; paquete en `domain/signals/` desde S-3) (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`: modulo -> servicio -> UI -> tests -> oraculo). La suite de señales se ejecuto en verde sobre esta rama (cifra exacta en la matriz); la validacion de regla 11 cubre ES-01..ES-171 (UPC + corpus global, catalogos `SIGNALS_EXAMENES_TANDA{1,2,3}.md` y `SIGNALS_EXAMENES_GLOBAL.md`; SS-17 cerrado el 2026-12-14 con ese alcance). El paquete vive en `domain/signals/` desde S-3 (2026-12-14, ver `docs/gates/GATE-SEPARACION-S3.md`). Esto no es una certificacion universal: cada familia declara su evidencia concreta y sus limites en la matriz.
 
 **Informe de auditoría complementario (2026-12-11):** [`SIGNALS_LAB_AUDIT_2026-12-11.md`](SIGNALS_LAB_AUDIT_2026-12-11.md), con hallazgos estáticos de código, fachada, UI, cobertura y continuidad UPC. No constituye certificación ni sustituye la validación ejecutable.
@@ -2456,3 +2459,17 @@ La continuación de SG-0…SG-17 debe ejecutarse sin duplicar lo existente:
 ## Catálogo maestro de cobertura
 
 La cobertura de este laboratorio se audita también en `docs/labs/COVERAGE_CATALOG.md`. Ese catálogo fija el contrato común de familia temática, estados y criterio de completitud; documentar una capacidad no implica que esté implementada.
+## Registro consolidado de pendientes (resumen, 2026-12-16)
+
+El detalle completo, con criterios de cierre y orden recomendado, está en [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md) y [`SIGNALS_TRACEABILITY_AUDIT.md`](SIGNALS_TRACEABILITY_AUDIT.md). Esta tabla solo resume los bloques abiertos; no certifica nada.
+
+| ID | Bloque | Pendiente principal |
+|---|---|---|
+| SIG-GAP-01 | Fidelidad visual por requisito | Auditar cada renderer (ejes, unidades, escalas, clipping, temas, accesibilidad) contra los datos que recibe. |
+| SIG-GAP-02 | Certificación visual SVG/renderer | Validación visual real y exportación; el parseo XML no certifica geometría ni legibilidad. |
+| SIG-GAP-03 | UI, pestañas y documentación | Fijar un único catálogo de pestañas y reconciliar UI, README, spec y matriz. |
+| SIG-GAP-04 | Corpus académico y oráculos | Estado por caso, fuentes bloqueadas, casos de borde y oráculos independientes. |
+| SIG-GAP-05 | Datos experimentales y reproducibilidad | Muestreo, calibración, semilla, incertidumbre y reproducción exacta. |
+| SIG-GAP-06 | Multimedia y estándares | Delimitar perfiles y formatos; añadir corpus de conformidad y round-trip. |
+| SIG-GAP-07 | Fronteras con otros Labs | Ownership canónico de RF, comunicaciones, Friis/enlace y punto fijo. |
+

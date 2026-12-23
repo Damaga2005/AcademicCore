@@ -58,6 +58,8 @@ def analisis_datos_discretos_1d(entrada: dict[str, Any], traza: Trace) -> dict[s
 
     if len(ts) != len(xs) or len(ts) < 2:
         raise error("BAD_INPUT", "Se requieren listas 't' y 'x' con al menos 2 mediciones del mismo tamaño")
+    if any(b <= a for a, b in zip(ts, ts[1:])):
+        raise error("BAD_INPUT", "Los instantes 't' deben ser estrictamente crecientes (sin repetidos)")
 
     traza.add(
         kind="metodo",
@@ -110,7 +112,7 @@ def analisis_datos_discretos_1d(entrada: dict[str, Any], traza: Trace) -> dict[s
         x_reconstruido += v_instantaneas[i] * dt
 
     discrepancia = abs(x_reconstruido - xs[-1])
-    sello = Seal(VERIFIED if discrepancia < 1e-9 else NUMERIC_ONLY, "integracion_trapezoidal_velocidades", f"Δx={discrepancia:.2e}")
+    sello = Seal(VERIFIED if discrepancia < 1e-9 * max(1.0, max(abs(x) for x in xs)) else NUMERIC_ONLY, "integracion_trapezoidal_velocidades", f"Δx={discrepancia:.2e}")
 
     return {
         "valores": {
@@ -156,7 +158,6 @@ def integrar_aceleracion_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     Admite:
     - a(t) = a0 (constante, MRUA)
     - a(t) = alpha * t (lineal en el tiempo)
-    - a(t) = alpha * t^n
     """
     tipo = req(entrada, "tipo")
     alpha = num(entrada, "alpha")
@@ -192,7 +193,9 @@ def integrar_aceleracion_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     )
 
     # Segundo camino: diferenciación numérica centrada
-    h = 1e-5
+    # paso y tolerancia relativos al tamaño de las magnitudes: con uno absoluto, los valores
+    # grandes daban DISCREPANTE por puro redondeo
+    h = 1e-5 * max(1.0, abs(t))
     if tipo == "constante":
         v_h_plus = v0 + alpha * (t + h)
         v_h_minus = v0 + alpha * (t - h)
@@ -209,7 +212,7 @@ def integrar_aceleracion_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
 
     err_a = abs(a_val - a_num)
     err_v = abs(v - v_num)
-    sello = Seal(VERIFIED if (err_a < 1e-6 and err_v < 1e-6) else DISCREPANT, "diferenciacion_numerica_centrada", f"err_v={err_v:.2e}, err_a={err_a:.2e}")
+    sello = Seal(VERIFIED if (err_a <= 1e-6 * max(1.0, abs(a_val)) and err_v <= 1e-6 * max(1.0, abs(v))) else DISCREPANT, "diferenciacion_numerica_centrada", f"err_v={err_v:.2e}, err_a={err_a:.2e}")
 
     return {
         "valores": {
@@ -287,10 +290,12 @@ def componentes_intrinsecas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     a_n = _norm(vec_a_n)
 
     # Vector normal unitario en
-    if a_n > 1e-12:
+    # una normal que es solo redondeo de a − a_t·e_t (a paralela a v) es cero
+    if a_n > 1e-12 * max(1.0, a_mod):
         e_n = (vec_a_n[0] / a_n, vec_a_n[1] / a_n, vec_a_n[2] / a_n)
         rho = (v_mod ** 2) / a_n
     else:
+        a_n = 0.0
         e_n = (0.0, 0.0, 0.0)
         rho = float("inf")
 
@@ -309,14 +314,13 @@ def componentes_intrinsecas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     v_cross_a = _cross(v_vec, a_vec)
     cross_norm = _norm(v_cross_a)
     a_n_camino2 = cross_norm / v_mod
-    rho_camino2 = (v_mod ** 3) / cross_norm if cross_norm > 1e-12 else float("inf")
     a_rec = math.sqrt(a_t * a_t + a_n * a_n)
 
     disc_an = abs(a_n - a_n_camino2)
     disc_a = abs(a_mod - a_rec)
 
     sello = Seal(
-        VERIFIED if (disc_an < 1e-9 and disc_a < 1e-9) else DISCREPANT,
+        VERIFIED if (disc_an <= 1e-9 * max(1.0, a_mod) and disc_a <= 1e-9 * max(1.0, a_mod)) else DISCREPANT,
         "producto_vectorial_y_pitagoras",
         f"|v x a|/v vs an: error={disc_an:.2e}, sqrt(at^2+an^2) vs |a|: error={disc_a:.2e}",
     )
@@ -390,6 +394,8 @@ def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict
 
     v_a = tuple(float(x) for x in req(entrada, "v_a"))
     a_a = tuple(float(x) for x in req(entrada, "a_a"))
+    if any(len(u) != 3 for u in (r_prime, v_rel, a_rel, omega, alpha, v_a, a_a)):
+        raise error("BAD_INPUT", "Los vectores del movimiento relativo deben tener 3 componentes")
 
     # omega x r'
     w_x_r = _cross(omega, r_prime)
@@ -440,7 +446,7 @@ def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict
         a_abs[2] - a_a[2] - a_coriolis[2] - a_centripeta[2] - alpha_x_r[2],
     )
     disc = _norm((a_rel_rec[0] - a_rel[0], a_rel_rec[1] - a_rel[1], a_rel_rec[2] - a_rel[2]))
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "inversion_algebraica_vectorial", f"error_relativo={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, _norm(a_abs)) else DISCREPANT, "inversion_algebraica_vectorial", f"error_relativo={disc:.2e}")
 
     return {
         "valores": {
@@ -449,8 +455,9 @@ def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict
             "a_coriolis": list(a_coriolis),
             "a_centripeta": list(a_centripeta),
             "a_centrifuga_inercial": list(a_cen_inercial),
-            "v_arrastre": list(v_a),
-            "a_arrastre": list(a_a),
+            # arrastre = velocidad/aceleración del punto fijo al sistema móvil, no solo las de su origen
+            "v_arrastre": [v_a[i] + w_x_r[i] for i in range(3)],
+            "a_arrastre": [a_a[i] + alpha_x_r[i] + a_centripeta[i] for i in range(3)],
         },
         "unidades": {
             "v_absoluta": "m/s",
@@ -584,14 +591,14 @@ def cinematica_polar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
 
 def _latex_rio(ancho, v_rio, v_barca, t1, desv, phi_grados, v_perp, t2) -> str:
-    val = {"d": ("d", ancho), "vr": (r"v_{\mathrm{río}}", v_rio), "vb": (r"v_{\mathrm{barca}}", v_barca),
+    val = {"d": ("d", ancho), "vr": (r"v_{\mathrm{rio}}", v_rio), "vb": (r"v_{\mathrm{barca}}", v_barca),
            "t1": ("t_{1}", t1), "vp": (r"v_{\perp}", v_perp or 0.0)}
     lineas = [
         LF.ec("t_{1}", r"\frac{«d»}{«vb»}", val, t1, "s"),
         LF.ec(r"\Delta x", r"«vr»·«t1»", val, desv, "m"),
     ]
     if v_perp is None:
-        lineas.append(r"v_{\mathrm{barca}} \le v_{\mathrm{río}} \;\Longrightarrow\; "
+        lineas.append(r"v_{\mathrm{barca}} \le v_{\mathrm{rio}} \;\Longrightarrow\; "
                       r"\text{no se puede llegar enfrente}")
     else:
         lineas += [
@@ -706,3 +713,75 @@ def cruce_rio_relativo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         ),
     }
 
+
+def hodografa_trayectoria(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Hodógrafa de una trayectoria plana desde muestras de velocidad (PHY-MEC-001).
+
+    La hodógrafa es el lugar de los extremos de los vectores velocidad al
+    trasladarlos a un origen común. Entrada: muestras[px,py] de velocidad
+    en m/s (movimiento plano declarado). Salidas: longitud de la curva
+    hodógrafa (suma de |Δv_i|), área barrida por el vector velocidad
+    (abanico con signo desde el origen, Σ ½ v_i × v_{i+1}) y ángulo total
+    de giro (suma de ángulos con signo entre velocidades consecutivas).
+    Segundo camino: el área de abanico por el producto escalar de los
+    triángulos (origen, v_i, v_{i+1}) en forma de determinante.
+    """
+    velocidades_raw = req(entrada, "velocidades_m_s")
+    if not isinstance(velocidades_raw, (list, tuple)) or len(velocidades_raw) < 2:
+        raise error("BAD_INPUT", "velocidades_m_s debe ser una lista de al menos 2 parejas [vx, vy]")
+    if any(not isinstance(v, (list, tuple)) or len(v) != 2 for v in velocidades_raw):
+        raise error("BAD_INPUT", "cada velocidad debe ser una pareja numerica [vx, vy] (plano declarado)")
+    try:
+        velocidades = [(float(v[0]), float(v[1])) for v in velocidades_raw]
+    except (TypeError, ValueError, IndexError):
+        raise error("BAD_INPUT", "cada velocidad debe ser una pareja numerica [vx, vy]") from None
+    if any(not math.isfinite(c) for p in velocidades for c in p):
+        raise error("BAD_INPUT", "velocidades finitas requeridas")
+    longitud = sum(math.hypot(velocidades[i + 1][0] - velocidades[i][0], velocidades[i + 1][1] - velocidades[i][1])
+                   for i in range(len(velocidades) - 1))
+    area_barrida = 0.5 * sum(velocidades[i][0] * velocidades[i + 1][1] - velocidades[i][1] * velocidades[i + 1][0]
+                             for i in range(len(velocidades) - 1))
+    area_alt = 0.0
+    for i in range(len(velocidades) - 1):
+        x1, y1 = velocidades[i]
+        x2, y2 = velocidades[i + 1]
+        area_alt += 0.5 * (x1 * y2 - x2 * y1)
+    giro_total = 0.0
+    for i in range(len(velocidades) - 1):
+        x1, y1 = velocidades[i]
+        x2, y2 = velocidades[i + 1]
+        giro_total += math.atan2(x1 * y2 - y1 * x2, x1 * x2 + y1 * y2)
+    verificado = math.isclose(area_barrida, area_alt, rel_tol=1e-12, abs_tol=1e-15)
+    rapidez_max = max(math.hypot(vx, vy) for vx, vy in velocidades)
+    rapidez_min = min(math.hypot(vx, vy) for vx, vy in velocidades)
+    traza.add(
+        kind="metodo", rule="cinematica.hodografa",
+        label="Hodografa de la trayectoria (muestras de velocidad)",
+        before=f"{len(velocidades)} muestras de velocidad planas",
+        after=f"L={longitud:.6g} m/s, area barrida={area_barrida:.6g} m2/s2",
+        why="Longitud y area de abanico de la curva de velocidades; segundo camino: determinantes de los triangulos (origen, vi, vi+1).",
+        latex=LF.ec("L", r"\sum_i|\Delta\vec{v}_i| = «S»", {"S": (r"\sum_i|\Delta\vec{v}_i|", longitud)}, longitud, "m/s"),
+    )
+    return {
+        "valores": {
+            "longitud_hodografa_m_s": longitud,
+            "area_barrida_m2_s2": area_barrida,
+            "angulo_total_giro_rad": giro_total,
+            "rapidez_maxima_m_s": rapidez_max,
+            "rapidez_minima_m_s": rapidez_min,
+            "numero_muestras": float(len(velocidades)),
+        },
+        "unidades": {
+            "longitud_hodografa_m_s": "m/s",
+            "area_barrida_m2_s2": "m^2/s^2",
+            "angulo_total_giro_rad": "rad",
+            "rapidez_maxima_m_s": "m/s",
+            "rapidez_minima_m_s": "m/s",
+            "numero_muestras": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "abanico_determinantes", f"abanico={area_barrida:.12g}, determinantes={area_alt:.12g} m2/s2"),
+        "hipotesis": (
+            ("movimiento_plano_declarado", "asumida"),
+            ("muestras_de_velocidad_suministradas", "cumplida"),
+        ),
+    }

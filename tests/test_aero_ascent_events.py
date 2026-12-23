@@ -119,3 +119,26 @@ def test_viento_invalido_cerrado():
         with pytest.raises(ControlError):
             _full(bad)
 
+
+def test_perfil_viento_constante_equivale_y_rampa():
+    base = A.multistage_ascent(
+        ST, D(3000), D("0.3"), D(10), D(10), D("0.03"), D(398600441800000),
+        D(6371000), wind_m_s=(D(0), D(-1)))
+    prof = A.multistage_ascent(
+        ST, D(3000), D("0.3"), D(10), D(10), D("0.03"), D(398600441800000),
+        D(6371000), wind_profile=((D(0), D(0), D(-1)), (D(100000), D(0), D(-1))))
+    assert prof.burnout_speed_m_s == base.burnout_speed_m_s
+    assert prof.burnout_altitude_m == base.burnout_altitude_m
+    assert prof.drag_loss_m_s == base.drag_loss_m_s
+    ramp = A.multistage_ascent(
+        ST, D(3000), D("0.3"), D(10), D(10), D("0.03"), D(398600441800000),
+        D(6371000), wind_profile=((D(0), D(0), D(-1)), (D(100000), D(0), D(1))))
+    assert ramp.burnout_speed_m_s != base.burnout_speed_m_s
+    with pytest.raises(ControlError):
+        A.multistage_ascent(
+            ST, D(3000), D("0.3"), D(10), D(10), D("0.03"), D(398600441800000),
+            D(6371000), wind_profile=((D(100000), D(0), D(0)), (D(0), D(0), D(0))))
+    with pytest.raises(ControlError):
+        A.multistage_ascent(
+            ST, D(3000), D("0.3"), D(10), D(10), D("0.03"), D(398600441800000),
+            D(6371000), wind_profile=())

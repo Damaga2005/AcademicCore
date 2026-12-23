@@ -40,6 +40,9 @@ def main(argv: list[str] | None = None) -> int:
     prepara_aplicacion()
     app = QApplication(argv)
     app.setApplicationName("Academic Core")
+    from academic_core import diagnostics
+    from academic_core.ui.error_notice import ErrorNotice
+    diagnostics.install(runtime.user_data_dir() / "logs", ErrorNotice(app))
     profile.mark("qapplication")
     instance = windows.SingleInstance()
     if not instance.claim():
@@ -55,9 +58,6 @@ def main(argv: list[str] | None = None) -> int:
     settings.ensure_dirs()
     core = AcademicApp(settings)
     profile.mark("facade")
-    from academic_core.ui.theme import apply_saved_theme
-    apply_saved_theme(app)
-    profile.mark("theme:app")
     win = AcademicMainWindow(core)
     profile.mark("main_window")
     instance.activated.connect(lambda: windows.bring_to_front(win))

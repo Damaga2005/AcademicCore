@@ -1,5 +1,122 @@
 # Changelog
 
+## 2026-12-22 — PhysicsLab: repaso del motor, sellos, validación y paso a paso
+
+- **Motor:** defectos corregidos tras releer los módulos (unidades, sellos que repetían el cálculo, falsos «discrepa», lectura de enunciados); exámenes parciales pasados al motor (19 de 21; 2 quedan sin soporte); rendimiento, incluida una cuadratura anidada más rápida en MathLab.
+- **Validación:** `physics/validacion_externa.py` con 114 casos coincidentes. 283 operaciones siguen sin caso oficial (279 sin ningún caso externo).
+- **Paso a paso y LaTeX:** datos, fórmulas, sustituciones y resultados; símbolos de física, unidades, comprobación plegada y fórmulas anchas partidas.
+- **Tiempos:** el cálculo no cambia; con paso a paso la mediana sube a 1,98 ms (`PHYSICS_LAB.md` §9.418).
+- **Límites:** no se ejecutó la suite completa ni CI de GitHub; sin probar en Windows; no se declara certificación. Detalle en `docs/labs/PHYSICS_LAB.md` §9.409–§9.418.
+
+## 2026-12-16 — Documentos maestros: resumen de pendientes (Señales, Circuitos, Física, Diseño Digital)
+
+- **Solo documentación; no se ejecutó la suite completa ni CI de GitHub.**
+- Añadida a `SIGNALS_LAB.md`, `CIRCUITS_LAB.md`, `PHYSICS_LAB.md` y `DIGITAL_DESIGN_LAB.md` una sección final «Registro consolidado de pendientes (resumen, 2026-12-16)» con una tabla ID → bloque → pendiente principal, enlazada a los registros `*_PENDING_GAPS.md` y `*_TRACEABILITY_AUDIT.md`. El detalle completo sigue en los registros para no duplicar la fuente de verdad.
+- Checks: comprobación de enlaces internos (0 rotos) y 52 tests dirigidos de Circuitos (catálogo CI-9/11 y CI-R sin referencias) en verde, porque `CIRCUITS_LAB.md` es entrada de esos tests.
+
+## 2026-12-16 — Señales, Circuitos, Física y Diseño Digital: registros de pendientes y auditorías de trazabilidad
+
+- **Solo documentación; no se ejecutó la suite completa ni CI de GitHub en esta revisión, y no se declara certificación nueva.**
+- Traídos a `main` desde las ramas de auditoría, **sin código ni tests**: `SIGNALS_PENDING_GAPS.md` y `SIGNALS_TRACEABILITY_AUDIT.md` (`audit/signals-traceability`, punta `56f0c3c8`); `CIRCUITS_PENDING_GAPS.md` y `CIRCUITS_TRACEABILITY_AUDIT.md` (`audit/circuits-traceability`, `b489c3c2`); `PHYSICS_PENDING_GAPS.md` y `PHYSICS_TRACEABILITY_AUDIT.md` (`audit/physics-traceability`, `5f75d049`); `DIGITAL_DESIGN_PENDING_GAPS.md` y `DIGITAL_DESIGN_TRACEABILITY_AUDIT.md` (`audit/digital-design-traceability`, `9d887526`).
+- Enlazados desde las cabeceras de `SIGNALS_LAB.md`, `CIRCUITS_LAB.md`, `PHYSICS_LAB.md` y `DIGITAL_DESIGN_LAB.md` (el registro de Digital Design no estaba incluido en la sincronización documental anterior del 2026-12-16), desde `docs/labs/README.md` y desde `COVERAGE_CATALOG.md` §4/§5/§6/§11.
+- Correcciones documentales de la rama de Signals portadas con los registros: `SIGNALS_COVERAGE_MATRIX.md` (los casos ES-01..ES-40 mezclan llamadas al motor con comprobaciones analíticas; no todos son end-to-end) y `SIGNALS_LAB_README.md` (nivel C: 16 casos ES-25..ES-40 más 8 pruebas auxiliares, no 24 tests).
+- `docs/gates/GATE-F8Q-FINAL.md`: no se duplica la nota «Superseded» de la rama porque `main` ya tiene la nota fechada del 2026-12-16 sobre el editor posterior y su alcance no cubierto por F8-Q.
+- Límite: los registros describen pendientes y auditorías estáticas de sus ramas; las correcciones de código que citan (PR #320–#323) **no** están en `main` por este cambio. Los propios documentos lo declaran y no se presentan como certificación.
+
+## 2026-12-16 — AerospaceLab: sincronización documental y trazabilidad
+
+- **Solo documentación y artefactos generados de trazabilidad; esta revisión no ejecutó la suite completa de AerospaceLab ni CI de GitHub.**
+- `docs/labs/COVERAGE_CATALOG.md` §7: actualización del 2026-12-16, vocabulario de estados y tabla breve por familia A-01…A-07. Las 7 líneas `**Estado:**` pasan a `parcial con límite` (con el estado anterior como histórico); las viñetas no cambian. Ninguna familia se marca `bloqueado` ni `fuera de alcance`, y ninguna se declara certificada. La síntesis se corrige a la capa 288 (decía 287) y a `1–288`, sin cambiar conteos.
+- `docs/labs/AEROSPACE_LAB.md`: cabecera con sincronización 2026-12-16; nota de estado actual con las puertas y la matriz; se corrigen dos afirmaciones desfasadas (el halo CR3BP no está retirado: la tabla lo registra Implementado (ORÁCULO) desde las capas 266–276; `AE-SIM-001` es IMPLEMENTADO (básico) desde la capa 282) y el recuento de artefactos archivados (9 → 6 en el repo; los 3 PDF de TU Delft AE1102 quedan como hash + cita).
+- `docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md`: nota de corrección del 2026-12-16 en AE-SYS-004 (registro de procedencia: 6 archivados; los 3 PDF de TU Delft no están versionados por `*.pdf` en `.gitignore`).
+- `docs/labs/AEROSPACE_SPEC_RECONCILIACION.md`: fila AE-SYS-004 corregida en el mismo sentido (6 archivados + 3 por hash/cita), sin cambiar estados ni conteos.
+- `docs/labs/AEROSPACE_CERTIFICACION_A01_A03.md` y `AEROSPACE_CERTIFICACION_A04_A07.md`: notas de estado posterior del 2026-12-16 (sin reescribir veredictos).
+- `docs/labs/README.md`: nota de actualización y fila de AerospaceLab al día (implementación parcial y amplia, sin certificación; puertas NO CERTIFICADO 51 + 14 pendientes; sin CI).
+- `docs/labs/AEROSPACE_SPEC_MATRIX.json` y `AEROSPACE_PROVENANCE_REGISTRY.json` regenerados: `python tools/aero_spec_matrix.py` → `35 requisitos {'basic': 26, 'implemented': 5, 'oracle': 3, 'partial': 1}`; `python tools/aero_provenance_registry.py` → `92 sha256 (matriz 16, docs 76, ambos 6)`, `archived_files = 6`.
+- Puertas (ejecutadas): `$env:PYTHONPATH="src"; python tools/aero_cert_gate.py` → **NO CERTIFICADO**, código 1, 51 pendientes de 151 (87 OFICIAL), por familia A-01 22 / A-02 14 / A-03 15; `python tools/aero_cert_gate_a04_a07.py` → **NO CERTIFICADO**, código 1, 14 pendientes de 64 (44 OFICIAL), A-04 6 / A-05 1 / A-06 7 / A-07 0. PH-15 sigue siendo el único HUECO (excluido motivado, contado por la puerta).
+- Pruebas focalizadas: `$env:QT_QPA_PLATFORM="offscreen"; $env:PYTHONPATH="src"; python -m pytest -q -p no:cacheprovider tests/test_aero_cert_inventario.py tests/test_aero_cert_inventario_a04_a07.py tests/test_aero_provenance_registry.py tests/test_aero_system_model.py` → **17 passed**, código 0. La suite completa y la CI de GitHub no se ejecutaron.
+
+## 2026-12-16 — Diseño digital: sincronización documental y trazabilidad
+
+- **Solo documentación; esta revisión no ejecutó la suite completa ni CI de GitHub.**
+- `docs/labs/DIGITAL_DESIGN_LAB.md`: cabecera y §2 al día (estímulos `ConstantStimulus`/`PulseStimulus`, editor y `digital-design/1` añadidos el 2026-10-01 fuera del gate F8-Q, JSON local sin persistencia de proyectos); nueva §2.3 con estado verificado, evidencia histórica y límites; estado de fases DL-0…DL-23 y DL-14…DL-23; §23.5 indica que el movimiento físico a `domain/digital/` no se ha ejecutado; D18 documenta que el rótulo sigue siendo «Lógica digital»; se corrige el cierre que decía «no se ha iniciado ninguna implementación».
+- `docs/labs/COVERAGE_CATALOG.md`: cabecera al 2026-12-16 y §6 con actualización del 2026-12-16, vocabulario de estados y informe breve de huecos por familia D-01…D-12. D-01 y D-12 quedan como `parcial con límite`; D-02…D-11 como `pendiente`; ninguna familia se marca `bloqueado` ni `fuera de alcance`. Las 12 líneas `**Estado:**` cambian; las 89 viñetas permanecen idénticas.
+- Gates históricos: notas de estado posterior (sin reescribir veredictos) en `docs/gates/GATE-F8Q-FINAL.md` y `docs/gates/GATE-F8Q6-F15-LOGIC-ANALYZER.md`. La certificación F8-Q es histórica y acotada a su alcance; el límite «demo circuits only» quedó superado por `digital-circuit/1` (E0.1) y el editor combinacional básico (commit `1a079c09`, 2026-10-01), fuera de esa certificación.
+- `docs/labs/README.md`: nota de actualización del 2026-12-16 y fila de Digital Design Lab actualizada (implementación parcial con certificación histórica F8-Q acotada; pendientes del spec).
+- Pruebas focalizadas: `$env:QT_QPA_PLATFORM="offscreen"; $env:PYTHONPATH="src"; python -m pytest tests/test_digital_editor.py tests/test_f8q1_digital_core.py tests/test_f8q2_digital_components.py tests/test_f8q2r_digital_nary.py tests/test_f8q3r_digital_trace.py tests/test_f8q4_digital_trace_serialization.py tests/test_f8q5_logic_analyzer.py tests/test_f8q6_f15_logic_analyzer.py tests/test_f8q7_certification.py -q` — 583 pruebas recolectadas y ejecutadas al 100 % sin fallos (583 marcadores de progreso, sin F/E). La suite completa y la CI de GitHub no se ejecutaron.
+
+## 2026-12-16 — Circuitos: sincronización documental y trazabilidad
+
+- **Solo documentación y generadores de trazabilidad; no se ejecutó suite ni CI en esta revisión.**
+- `docs/labs/CIRCUITS_LAB.md`: cabecera y `§21.2.2` al día (CI-4/CI-6/CI-7 cerradas con desviaciones; CI-8/CI-9/CI-10/CI-11/CI-12 sin cierre; CI-13 a CI-16 en su estado vigente; CI-6 con adenda del 15 de diciembre: PTF y Meyer; CI-10 corrige que Touchstone está en Circuitos desde CI-15; CI-9 refleja el informe de ejercicios reales y las mejoras de dispositivos del 10–15 de diciembre).
+- `docs/labs/CIRCUITS_LAB_README.md`: bloque de estado al día (sustituye el de octubre).
+- `docs/labs/COVERAGE_CATALOG.md` §4: actualización del 2026-12-16, informe breve de huecos por familia C-01 a C-13 con estados `implementado y verificado` / `implementado sin verificar` / `parcial con límite` (ninguna pendiente, bloqueada o fuera de alcance a nivel de familia), C-05/C-09 corregidos (CI-6 cerrada con desviaciones; Early/activa inversa en BJT a tramos y Gummel-Poon) y avances de dispositivos 14–15 dic.
+- `tests/circuits_inventario_familias_datos.py` y `docs/labs/CIRCUITS_INVENTARIO_FAMILIAS.md`: nota de C-09 «modelos» actualizada; documento regenerado con `--write`.
+- `tests/circuits_matriz_logica.py` y `docs/labs/CIRCUITS_MATRIX.md`: pie de «lo que esta matriz no establece» corregido (CI-10/11/13–16 tienen fila en §21.2.2 y gates/matrices propios salvo CI-10/11; revisiones al día); matriz regenerada con `--write`.
+- Gates históricos: notas de estado posterior (sin reescribir veredictos) en `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md`, `GATE-CIRCUITS-LAB-CI7-CIERRE.md` y `GATE-CIRCUITS-LAB-CI9-58.md` (ítem 12 y mejoras posteriores; `XCJC < 1` sigue sin implementar).
+- `docs/labs/CIRCUITS_INVENTARIO_CONTRATO.md`: regenerado con `--write` porque la puerta `test_circuits_inventario_contrato.py` lo encontró desfasado respecto al código actual (cambia la clasificación sintáctica de `Tellegen` y el recuento de resultado exacto: Fraction 95 / Decimal 28); no se editó la heurística.
+- La CI de GitHub no se ejecutó; no se declara ninguna certificación nueva.
+
+## 2026-12-16 — AerospaceLab: auditoría documental cruzada y síntesis de cobertura al día (288ª capa)
+
+- RECON↔matriz sin diferencias (35/35), conteos de certificación exactos (87+44 OFICIAL, 51+14 pendientes) y síntesis de COVERAGE reescrita a la capa 288 (fuera el conteo en palabra que derivaba). Solo docs. Puertas sin cambios (14 + 51).
+
+
+## 2026-12-16 — AerospaceLab: sincronización documental con las capas 263-286 (287ª capa)
+
+- LAB/RECON al día: AP8/AE8 ya no figuran como excluidos (embebidos desde la 263), halo ya no figura retirado (resuelto en la 266/276), AE-SIM-001 ya no figura PARCIAL en la nota de AE-OPS-001, y las evidencias de cabecera reflejan flota/bibliotecas/US76/perfil de viento/ToF/DVB-S2/campaña/rango GNSS/factibilidad DTN/telemetría ops. Solo docs; matriz 26/5/3/1 y puertas sin cambios (14 + 51).
+
+
+## 2026-12-16 — AerospaceLab: flota en Workbench, viento tabular, quemado integrado y factibilidad DTN (286ª capa)
+
+- `mission_fleet_ui` en el panel (flota desde dicts) + informe alimentado con la telemetría de la ops-sim; 3 PDF TU Delft AE1102 archivados (9 en total); perfil de viento por altitud en el ascenso; Δv corregido de quemado finito en la selección del optimizador; `dtn_guarantee_feasibility` por ventana. RCS/CCSDS y propiedades a temperatura: sin tabla oficial extraíble (declarado). Puertas sin cambios (14 + 51).
+
+
+## 2026-12-16 — AerospaceLab: STR-002 completa, THM-001 extrapolación, TEL-003 DVB-S2, OPT-001 campaña y GNSS-001 rango formal (285ª capa)
+
+- Biblioteca MIT 3.11 completa (28 materiales consistentes); modos clamp/linear/error en coeficientes tabulares; perfil ACM DVB-S2 (TR 102 376-1 Table D.2) con PDF ETSI archivado; fading contrastado en régimen con la campaña MDPI 2026; rango formal de observabilidad GNSS/INS 15D con núcleo explícito sin excitación. Puertas sin cambios (14 + 51).
+
+
+## 2026-12-16 — AerospaceLab: ToF/pérdidas PRO-002, materiales STR-002 y coeficientes tabulares THM-001 (284ª capa)
+
+- Optimizador de transferencias con ToF por candidato, cota `max_tof_s` y pérdidas de quemado finito informadas (modelo sinc declarado) + entrada `transferencia_optimizada`. Biblioteca de materiales MIT 3.11 embebida con PDF archivado. Coeficientes laterales tabulares h(T)/e(T) en la placa 2D. GNC-001: ronda 40 sin fuente oficial ADCS accesible. Puertas sin cambios (14 + 51).
+
+
+## 2026-12-16 — AerospaceLab: flota SYS-003, artefactos SYS-004, US76 LCH-002 y biblioteca NASA-7 PRO-001 (283ª capa)
+
+- `mission_fleet_rollup` multi-misión + adaptador de actitud en el rollup fino; PDF GATE 2026 archivados en `docs/labs/sources/gate-2026/` y marcados `in_repo` por el registro; `atmosphere_model="us76"` en Max-Q/MC (exponencial sigue por defecto bit a bit); biblioteca NASA-7 embebida GRI-Mech 3.0 (`thermo_species.py`) + cámara adiabática desde enunciado (H2/O2: 3076,94 K). AS-14b/AS-15 siguen PARCIAL en certificación (sin par oficial). Puertas sin cambios (14 + 51).
+
+
+## 2026-12-15 — AerospaceLab: eventos de ascenso en enunciados + cosimulación actitud/enlace (282ª capa)
+
+- `ascenso_varias_etapas_con_eventos` integra la secuencia de eventos en el problema de enunciado multietapa con cruce fail-closed del Δv ideal. Nuevo preset `ops_attitude_link_cosimulation` (ops+actitud+enlace+derate) cableado en el panel. AE-LCH-001 y AE-SIM-001 pasan a IMPLEMENTADO (básico) (26/5/3/1); ronda 39 de búsqueda oficial sin promoción (AE-TEL-004 sigue PARCIAL). Puertas sin cambios (14 + 51).
+
+
+## 2026-12-15 — AerospaceLab: visor WebGL 3D verificado por píxeles (281ª capa)
+
+- Visor `globe3d_demo.html` con landmask real, traza SGP4 suavizada, Sol ECI real y distancia responsive; calibración por píxeles en Chromium (error 79/8 puntos, flipY=true rotY=0). AE-UI-001 pasa a IMPLEMENTADO (básico); quedan declarados CDN de three.js y Qt offscreen sin verificar. Puertas sin cambios (14 + 51).
+
+
+## 2026-12-15 — AerospaceLab: ronda 38 escaneo GATE EC 2026 oficial (280ª capa)
+
+- Escaneo completo del papel EC 2026 + clave oficiales: solo Q44 (ya PH-01b OFICIAL) y Q21 Friis básico ya cubierto; GATE 2025 inalcanzable, GATE 2027 sin papeles aún. 0 promociones. Solo docs.
+
+
+## 2026-12-15 — AerospaceLab: tasas keplerianas de M y u (279ª capa)
+
+- Delegados analíticos `_mean_anomaly_rate_deg_s_kepler` (\u1e60=n) y `_argument_of_latitude_rate_deg_s_kepler` (u\u0307=\u03bd\u0307) en el módulo por tema, con líneas en el widget e identidades exactas verificadas. AE-UI-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
+
+
+## 2026-12-15 — AerospaceLab: matriz completa de conversiones desde la media (278ª capa)
+
+- Siete helpers puros nuevos en el módulo por tema de órbita (radio/altitud/vr/vt/v/\u03b3 desde M y tiempo entre verdaderas) y sus líneas en el widget, con identidades exactas frente a las versiones desde E. AE-UI-001 sigue PARCIAL. Puertas sin cambios (14 + 51).
+
+
+## 2026-12-15 — AerospaceLab: solvers de halo en el panel (277ª capa)
+
+- Solvers nuevos `cr3bp_halo` (continuación 266) y `cr3bp_richardson` (guess biomodo 276) en el grupo Órbita avanzada, verificados desde el panel. Puertas sin cambios (14 + 51).
+
+
 ## 2026-12-15 — AerospaceLab: Richardson biomodo de tercer orden en el motor (276ª capa)
 
 - Nuevo `cr3bp_richardson_guess`: serie biomodo derivada por balance armónico (resonancia \u03c9_p=\u03c9_v verificada), ICs contra la capa 266 en Az=0,05 y residuo medido; fuera de rango en Az=0,15. Puertas sin cambios (14 + 51).
@@ -1087,6 +1204,1097 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. **CI-6 cerrada con desviac
 - 'monte_carlo_orbital_propagation' (float, semilla determinista, Cholesky de covarianza) contra propagación Kepler Decimal con covarianza cero; 'cr3bp_collinear_points'/'cr3bp_propagate' con Jacobi como invariante (Tierra-Luna L1/L2/L3 a 1e-4).
 - Anexo AEROSPACE_SPEC_RECONCILIACION (Oleada 0): mapa AE-* de §9.30 y cierre real de L1-L30 tras las capas 1-38.
 - Specs en Órbita avanzada de la UI. Todo ORACULO: puertas sin cambios (14 y 51 pendientes).
+
+- Óptica: S_V de distorsión en Seidel desde geometría (§9.71): `seidel_desde_geometria` emite `S_V_distorsion_m` = −ΣĀ²·ȳ·Δ(ū/n̄) en su mismo trazado paraxial, con la convención declarada sin corrección de stop (sustituye el «no se calcula» de §9.70). Sin operaciones nuevas (279).
+- Verificación: test nuevo de superficie única (S_V>0 calculado a mano como −Ā²ȳΔ(ū/n̄) de la refracción paraxial) + `test_fisica_cierre_huecos.py` y núcleo en verde; suite de física completa sobre el árbol final: 56 ficheros, 876 tests, exit 0.
+
+- Óptica: coeficientes de Seidel desde la geometría (§9.70): `seidel_desde_geometria` ejecuta el trazado paraxial propio (refracción y transferencia por superficie) desde radios/índices/espesores suministrados y devuelve S_I/S_II/S_III + Petzval, con el invariante de Lagrange conservado como segundo camino; S_V queda declarado fuera. Registro: 279 operaciones.
+- Verificación: tests nuevos (una superficie reproduce S_I/S_III/Petzval de la operación por trazado suministrado y conserva el invariante de Lagrange; dos superficies contra trazado independiente escrito en el test) + núcleo/enunciado en verde; auditoría 279/279; suite de física completa sobre el árbol final: 56 ficheros, 875 tests, exit 0.
+
+- Mecánica: dinámica inversa continua (§9.86): `dinamica_inversa_analitica` (PHY-MEC-007) — F(t)=m·x″(t) desde coeficientes polinómicos suministrados, con la segunda derivada numérica centrada (h=10⁻³·escala, error O(h²·x⁗) declarado) como segundo camino—. La fila 9.4.3 pasa a Cubierto. Registro: 283 operaciones.
+- Verificación: tests nuevos (cuadrática y cúbica exactas: F=4 N y 27 N con energías cinéticas a mano) + cierre de huecos/núcleo en verde; la auditoría cazó la cancelación catastrófica de la segunda derivada numérica con h minúsculo (corregido a h=10⁻³·escala con tol. 10⁻⁴ declarada); auditoría 283/283; suite de física completa sobre el árbol final: 61 ficheros, 899 tests, exit 0.
+
+- Fisica: cierre de PhysicsLab en main (§9.408): merge de la rama fisica a main completado (378 commits; conflicto unico en CHANGELOG.md resuelto conservando ambas historias) + fix semantico de import DISCREPANT en guies_dones_i_incidencia.py perdido en el auto-merge. Estado final declarado 35 Cubierto / 1 Parcial-Cubierto (9.12.2) / 0 Parcial, con los huecos de 9.12.2 como limitaciones declaradas. Sin CI, verificacion local: suite de fisica completa 76 ficheros, 1332 tests, exit 0 sobre el arbol final.
+- Verificacion: simulacro merge-tree (1 conflicto) + suite sobre el arbol mergeado (1 fallo semantico cazado y corregido en focal) + suite de fisica completa final en verde antes del push a main.
+
+- Fisica: sincronizacion documental al estado vigente (§9.407): resumen inicial de PHYSICS_LAB.md e inventario PHY reconciliados a 332 operaciones (antes 331 en las cabeceras; la tabla A ya tenia 332 filas, verificado contra MAPA_PHY), recuento de la matriz en el resumen del LAB corregido a 35 Cubierto / 1 Parcial-Cubierto (9.12.2) / 0 Parcial, fila cuantica marcada Parcial-Cubierto solo por 9.12.2, fechas de EXAMS/DATOS al 2026-12-15 y nota de alcance de la seccion B del inventario (simbolos de datos desde §9.196 en SIMBOLOS_PHY). Sin cambio de codigo ni de veredictos (35/1/0).
+- Verificacion: recuento ejecutado sobre la columna de veredictos de PHYSICS_GAP_MATRIX.md (36 filas: 35 Cubierto, 1 Parcial-Cubierto) + tabla A del inventario contrastada contra MAPA_PHY (332/332) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: optimizacion computacional sin cambio de resultados (§9.406): FTCS 1D/2D vectorizado con NumPy en simulacion.py (misma aritmetica por elemento y mismo orden de bordes; auditoria completa 22,1->10,0 s en reposo) y cache AST por sesion (arbol_ast en conftest) para los escaneos repetidos de la familia sin_defaults, sin tocar ninguna asercion. Verificado: tests de calor y sin_defaults en verde y suite completa 76 ficheros, 1332 tests, exit 0. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: perfilado antes/despues (audita_laboratorio_fisica 22,08 s -> 10,01 s, certifica=True en ambos) + focalizados de calor/sin_defaults en verde + suite completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5715600-5715649 sin registros con states (§9.405, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5715600-5715649 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5715650-5715699 sin registros con states (§9.404, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5715650-5715699 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5715700-5715749 sin registros con states (§9.403, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5715700-5715749 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5715750-5715799 sin registros con states (§9.402, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5715750-5715799 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5715800-5715849 sin registros con states (§9.401, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5715800-5715849 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5715850-5715899 sin registros con states (§9.400, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5715850-5715899 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5715900-5715949 sin registros con states (§9.399, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5715900-5715949 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5715950-5715999 sin registros con states (§9.398, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5715950-5715999 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716000-5716049 sin registros con states (§9.397, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716000-5716049 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716050-5716099 sin registros con states (§9.396, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716050-5716099 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716100-5716149 sin registros con states (§9.395, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716100-5716149 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716150-5716199 sin registros con states (§9.394, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716150-5716199 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716200-5716249 sin registros con states (§9.393, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716200-5716249 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716250-5716299 sin registros con states (§9.392, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716250-5716299 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716300-5716349 sin registros con states (§9.391, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716300-5716349 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716350-5716399 sin registros con states (§9.390, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716350-5716399 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: intento adicional de la tabla Dunham >=7 del LiH (§9.389, documental): OpenAlex solo devuelve el capitulo OA de Josai ya examinado (§9.374, sin valores de LiH); el articulo PCCP 2001 de comparacion numerico/analitica (DOI 10.1039/b104631b) consta cerrado sin repositorio (best_oa_location=null), Unpaywall 422, aterrizaje OSU sin PDF y doi.org 403. Ninguna copia en texto fiable obtenida en este intento acotado; sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: consultas OpenAlex/Crossref/Unpaywall y descargas medidas en esta sesion (OpenAlex is_oa=false sin repositorio para 10.1039/b104631b; OSU 200/1813 bytes sin PDF; doi.org 403) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716400-5716449 sin registros con states (§9.388, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716400-5716449 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716450-5716499 sin registros con states (§9.387, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716450-5716499 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716500-5716549 sin registros con states (§9.386, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716500-5716549 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716550-5716599 sin registros con states (§9.385, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716550-5716599 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716600-5716649 sin registros con states (§9.384, documental): ningun registro leido en la ventana trae fichero states (0 obtenidos; los sin respuesta no se cuentan como ausentes). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716600-5716649 filtrando registros con fichero states (0 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716650-5716699 sin familias singlete nuevas (§9.383, documental): solo 8 registros con fichero states — MoLLIST CH (X2Pi), Coxon-Hajig HF (especie ya integrada con completo >=7) y MoLLIST NH (X3Sigma-) y OH (X2Pi) (doblete/triplete, excluidos por alcance de las ops 1Sigma). Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716650-5716699 filtrando registros con fichero states (8 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: reenumeracion acotada por especie (OpenAlex) de tablas Dunham >=7 (§9.382, documental): consultas N2/LiF/BeO (423/167/27 resultados). El candidato OA directo del N2 (arXiv 2607.21212, PDF descargado y extraido, 16 paginas) tabula solo constantes de orden bajo (Re, De, we, Be, ae, de) sin tabla Yij >=7; el de LiF es el articulo de line lists fuente del MoLLIST ya derivado; BeO no devuelve tabla OA. Ninguna tabla >=7 nueva obtenida en esta reenumeracion acotada (no exhaustiva); sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: consultas OpenAlex por especie y descarga/extraccion medidas del arXiv 2607.21212 (335964 bytes, 16 paginas, Tabla X de orden bajo) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716700-5716743 sin familias singlete nuevas (§9.381, documental): la ventana contiene MoLLIST OH (X2Pi), LaTY PH (X3Sigma-), GYT SH (X2Pi), SiGHTLY SiH (X2Pi) y ATP AlO (X2Sigma+), todos excluidos por alcance de las ops 1Sigma (fundamentales doblete/triplete), mas el VBATHY del CaO ya integrado y duplicados LiTY/EBJT. Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716700-5716732 y 5716743 (titulos y ficheros states registrados) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5717028-5717036 sin familias singlete nuevas (§9.380, documental): la ventana contiene YYLT 31P14N/31P15N y UCTY 28Si32S ya integrados, mas el POPS 31P32S (PS X2Pi doblete, excluido por alcance de las ops 1Sigma). Con ella queda enumerado el bloque 5716914-5717085 explorado en §9.371–§9.380 salvo registros sin respuesta ya declarados. Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5717028-5717036 (titulos y ficheros states registrados) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716995-5717000 y 5717002-5717026 sin familias singlete nuevas (§9.379, documental): la ventana contiene duplicados ya integrados (LiCl/LiF), isotopologos MoLLIST de MgF (X2Sigma+ doblete, excluido por alcance), un segundo dataset WCCRMT del 14N2 ya integrado, isotopologos SNaSH de NS (X2Pi doblete, excluido por alcance) y el Barton NaCl ya integrado. Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1332 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716995-5717000 y 5717002-5717026 (titulos y ficheros states registrados) + suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: 12C13C a sexto orden en dominio bajo desde 8states (§9.378): extension del rotacional a jj^7 sobre v<=2/J<=10 (vibracional grado 5 sobre v<=8 y A6=A7=0, como en cuarto) del 12C13C integrado en §9.377, con el mismo ajuste por etapas del C2 principal: dominio bajo v<=2/J<=10, residuo maximo en dominio 0,3400 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1795,869001 cm-1 y nivel (0,1)=3,482769 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_c2_1213_sexto_desde_exomol y test_c2_1213_sexto_dominio_declarado (niveles 8states transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1332 tests, exit 0.
+
+- Fisica: 12C13C desde 8states a cuarto orden (§9.377): nuevo dataset del isotopologo mixto 12C13C (Zenodo 5716928, localizado en la enumeracion vecina 5716921-5716943; heteronuclear, todos los J) con ajuste por etapas declarado: vibracional grado 5 sobre v<=8, rotacional v<=2/J<=10, dominio bajo v<=2/J<=10, residuo maximo en dominio 0,1524 cm-1. Validado por el motor de cuarto orden (R(0) contra E(1,1)=1795,869001 cm-1 y nivel (0,1)=3,482769 cm-1). La misma enumeracion descarto CN/CP (X2Sigma+ dobletes) por alcance. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_c2_1213_cuarto_desde_exomol y test_c2_1213_dominio_declarado (niveles 8states transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1330 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716781-5716894 sin datasets singlete diatomicos nuevos (§9.376, documental): los 30 registros con fichero states son especies poliatomicas (CO2, HDO, H2O, H2S, HCN, SO2, SiH2, AsH3, C2H2, CH3, CH3F, NH3, trans-HP2H2), fuera del alcance de las ops Dunham diatomicas, mas el 14N16O XABC con fundamental X2Pi (doblete), tambien excluido por alcance. Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1328 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716781-5716894 filtrando registros con fichero states (30 obtenidos) + suite de fisica completa sobre el arbol final: 76 ficheros, 1328 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo 5716959-5716977 sin datasets singlete nuevos (§9.375, documental): la ventana contiene los isotopologos MoLLIST 40/42/43/44/46/48Ca19F, excluidos por alcance (CaF X2Sigma+ doblete, fuera de las ops 1Sigma), ADJSAAM 1H2 y RACPPK 1H2H (H2/HD ya excluidos con evidencia en §9.217) y el Barton 39K35Cl principal ya integrado. Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1328 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716959-5716977 (titulos y ficheros states registrados) + suite de fisica completa sobre el arbol final: 76 ficheros, 1328 tests, exit 0.
+
+- Fisica: intento acotado de tabla Dunham >=7 del LiH (§9.374, documental): busqueda web no disponible (HTTP 402) y Semantic Scholar 429 en esta sesion; OpenAlex localiza el capitulo OA de Uehara (Josai, 2012; PDF descargado y extraido), que describe el ajuste Uehara-Ogilvie del LiH con constantes a1..a7 pero no tabula valores numericos de LiH en su capa de texto (su Tabla 1 de HF esta en imagen y duplicaria el completo ya integrado en §9.247). Ninguna tabla >=7 del LiH obtenida en texto fiable en este intento acotado (coherente con §9.244–§9.246); sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1328 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: descargas y extracción medidas en esta sesion (OpenAlex OA pdf Josai 1017539 bytes/32 paginas; busqueda web HTTP 402; Semantic Scholar HTTP 429) + suite de fisica completa sobre el arbol final: 76 ficheros, 1328 tests, exit 0.
+
+- Fisica: enumeracion vecina Zenodo sin datasets singlete nuevos (§9.373, documental): las ventanas 5716753-5716769 y 5717060-5717085 contienen las familias Toto (TiO X3Delta), VOMYT (VO X4Sigma-) y SSYT (YO X2Sigma+), todas excluidas por alcance de las ops Dunham 1Sigma (fundamentales no singlete-Sigma), y ningun otro dataset ExoMol en la segunda ventana. Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1328 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: enumeracion por API Zenodo de 5716753-5716769 y 5717060-5717085 (titulos y ficheros states registrados) + suite de fisica completa sobre el arbol final: 76 ficheros, 1328 tests, exit 0.
+
+- Fisica: LiH+ a sexto orden en dominio minimo desde CLT (§9.372): extension del rotacional a jj^7 sobre v<=1/J<=6 (vibracional grado 5 sobre v<=5 y A6=A7=0, como en cuarto; interpolacion local) del LiH+ integrado en §9.371, con el mismo ajuste por etapas: dominio minimo v<=1/J<=6, residuo maximo en dominio 0,2514 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=360,9897 cm-1 y nivel (0,1)=7,4988 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_lihp_sexto_desde_exomol y test_lihp_sexto_dominio_declarado (niveles CLT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1328 tests, exit 0.
+
+- Fisica: LiH+ desde CLT a cuarto orden (§9.371): nuevo dataset del cation 7Li1H+ (Zenodo 5716918, enumeracion vecina ADJSAAM/CLT; 75 niveles ligados v<=6) con ajuste por etapas declarado: vibracional grado 5 sobre v<=5 (interpolacion local), rotacional v<=1/J<=6, dominio minimo v<=1/J<=6, residuo maximo en dominio 0,2514 cm-1. Validado por el motor de cuarto orden (R(0) contra E(1,1)=360,9897 cm-1 y nivel (0,1)=7,4988 cm-1). La enumeracion vecina descarto OH+ (triplete) y H3+/H3O+/trans-31P21H2H (poliatomicos) por alcance de las ops 1Sigma diatomicas. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_lihp_cuarto_desde_exomol y test_lihp_dominio_declarado (niveles CLT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1326 tests, exit 0.
+
+- Fisica: inventario de extensiones truncadas agotado (§9.370, documental): de los 80 datasets Dunham derivados a cuarto orden, 73 tienen extension a sexto orden truncada y los 7 restantes (HCl/HCl37/DCl/DCl37/Tcl/Tcl37/HF) ya disponen de tabla completa >=7 transcrita y validada, por lo que no se integra ningun duplicado truncado inferior. Sin cambio de codigo ni de conteos (332 operaciones; suite 76 ficheros, 1324 tests, exit 0); 9.12.2 sigue Parcial-Cubierto (35/1/0) por el hueco >=7 fuera de HCl/CO/HF/DF/NaCl y el resto de isotopologos/especies sin fuente localizada.
+- Verificacion: inventario ejecutado sobre datos_dunham_exomol.py (80 bloques cuarto, 73 con sexto truncado, 7 con completo >=7) + suite de fisica completa sobre el arbol final: 76 ficheros, 1324 tests, exit 0.
+
+- Fisica: 3HeD a sexto orden desde ADJSAAM (§9.369): extension del rotacional a jj^7 sobre v<=2/J<=6 (vibracional grado 5 sobre v<=5 y A6=A7=0, como en cuarto; solo niveles ligados b) del 3HeD+ integrado en §9.220, con el mismo ajuste por etapas del HeH+ principal: dominio v<=2/J<=6, residuo maximo en dominio 0,2571 cm-1. Fichero ADJSAAM descargado en esta oleada (Zenodo 5716912). Con ella, los cuatro isotopologos HeH+/HeD+/HD+ quedan tambien a sexto orden en sus dominios declarados. Validado por el motor de sexto orden (R(0) contra E(1,1)=2465,581051 cm-1 y nivel (0,1)=45,055511 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_he3d_sexto_desde_exomol y test_he3d_sexto_dominio_declarado (niveles ADJSAAM transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1324 tests, exit 0.
+
+- Fisica: HD+ a sexto orden en dominio minimo desde ADJSAAM (§9.368): extension del rotacional a jj^7 sobre v<=1/J<=6 (vibracional grado 5 sobre v<=5 y A6=A7=0, como en cuarto; solo niveles ligados b) del HD+ integrado en §9.219, con el mismo ajuste por etapas del HeH+ principal: dominio minimo v<=1/J<=6, residuo maximo en dominio 0,3446 cm-1. Fichero ADJSAAM descargado en esta oleada (Zenodo 5716901). Validado por el motor de sexto orden (R(0) contra E(1,1)=1954,837664 cm-1 y nivel (0,1)=43,862874 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_hdp_sexto_desde_exomol y test_hdp_sexto_dominio_declarado (niveles ADJSAAM transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1322 tests, exit 0.
+
+- Fisica: HeD a sexto orden desde ADJSAAM (§9.367): extension del rotacional a jj^7 sobre v<=2/J<=6 (vibracional grado 5 sobre v<=5 y A6=A7=0, como en cuarto; solo niveles ligados b) del HeD+ integrado en §9.218, con el mismo ajuste por etapas del HeH+ principal: dominio v<=2/J<=6, residuo maximo en dominio 0,1998 cm-1. Fichero ADJSAAM descargado en esta oleada (Zenodo 5716916). Validado por el motor de sexto orden (R(0) contra E(1,1)=2348,667146 cm-1 y nivel (0,1)=40,677227 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_hehd_sexto_desde_exomol y test_hehd_sexto_dominio_declarado (niveles ADJSAAM transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1320 tests, exit 0.
+
+- Fisica: 3HeH a sexto orden en dominio minimo desde ADJSAAM (§9.366): extension del rotacional a jj^7 sobre v<=1/J<=6 (vibracional grado 5 sobre v<=5 y A6=A7=0, como en cuarto; solo niveles ligados b) del 3HeH+ integrado en §9.216, con el mismo ajuste por etapas del HeH+ principal: dominio minimo v<=1/J<=6, residuo maximo en dominio 0,3513 cm-1. Fichero ADJSAAM descargado en esta oleada (Zenodo 5716910). Validado por el motor de sexto orden (R(0) contra E(1,1)=3060,469917 cm-1 y nivel (0,1)=71,369657 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_heh3_sexto_desde_exomol y test_heh3_sexto_dominio_declarado (niveles ADJSAAM transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1318 tests, exit 0.
+
+- Fisica: HeH principal a sexto orden en dominio minimo desde ADJSAAM (§9.365): extension del rotacional a jj^7 sobre v<=1/J<=6 (vibracional grado 5 sobre v<=5 y A6=A7=0, como en cuarto; solo niveles ligados b) del HeH+ integrado en §9.215, con el mismo ajuste por etapas: dominio minimo v<=1/J<=6, residuo maximo en dominio 0,3047 cm-1. Fichero ADJSAAM descargado en esta oleada (Zenodo 5716914). Validado por el motor de sexto orden (R(0) contra E(1,1)=2972,586816 cm-1 y nivel (0,1)=67,054763 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_heh_sexto_desde_exomol y test_heh_sexto_dominio_declarado (niveles ADJSAAM transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1316 tests, exit 0.
+
+- Fisica: 15N2 a sexto orden en dominio bajo desde TRINITY (§9.364): extension del rotacional a jj^7 sobre v<=4/J<=20 (vibracional grado 5 sobre v<=8 y A6=A7=0, como en cuarto) del 15N2 integrado en §9.243, con el mismo ajuste por etapas del N2 principal: dominio bajo v<=4/J<=20, residuo maximo en dominio 0,0231 cm-1. Fichero TRINITY descargado en esta oleada (exomol.com/db/N2/15N2/TRINITY). Con ella, los tres isotopologos N2 quedan tambien a sexto orden en dominio bajo. Validado por el motor de sexto orden (R(0) contra E(1,1)=2255,762436 cm-1 y nivel (0,1)=3,715192 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_n2_15_sexto_desde_exomol y test_n2_15_sexto_dominio_declarado (niveles TRINITY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1314 tests, exit 0.
+
+- Fisica: 14N15N a sexto orden en dominio bajo desde TRINITY (§9.363): extension del rotacional a jj^7 sobre v<=4/J<=20 (vibracional grado 5 sobre v<=8 y A6=A7=0, como en cuarto) del 14N-15N integrado en §9.243, con el mismo ajuste por etapas del N2 principal: dominio bajo v<=4/J<=20, residuo maximo en dominio 0,0248 cm-1. Fichero TRINITY descargado en esta oleada (exomol.com/db/N2/14N-15N/TRINITY). Validado por el motor de sexto orden (R(0) contra E(1,1)=2295,151902 cm-1 y nivel (0,1)=3,847183 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_n2_1415_sexto_desde_exomol y test_n2_1415_sexto_dominio_declarado (niveles TRINITY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1312 tests, exit 0.
+
+- Fisica: N2 principal a sexto orden en dominio bajo desde TRINITY (§9.362): extension del rotacional a jj^7 sobre v<=4/J<=20 (vibracional grado 5 sobre v<=8 y A6=A7=0, como en cuarto) del N2 integrado en §9.242, con el mismo ajuste por etapas: dominio bajo v<=4/J<=20, residuo maximo en dominio 0,0267 cm-1. Fichero TRINITY descargado en esta oleada (exomol.com/db/N2/14N2/TRINITY). Validado por el motor de sexto orden (R(0) contra E(1,1)=2333,855986 cm-1 y nivel (0,1)=3,979161 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_n2_sexto_desde_exomol y test_n2_sexto_dominio_declarado (niveles TRINITY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1310 tests, exit 0.
+
+- Fisica: AlD a sexto orden en dominio bajo desde AlHambra (§9.361): extension del rotacional a jj^7 sobre v<=2/J<=10 (vibracional grado 5 sobre v<=6 y A6=A7=0, como en cuarto) del AlD integrado en §9.228, con el mismo ajuste por etapas del AlH principal: dominio bajo v<=2/J<=10, residuo maximo en dominio 0,0355 cm-1. Fichero AlHambra descargado en esta oleada (Zenodo 5362915). Validado por el motor de sexto orden (R(0) contra E(1,1)=1188,370789 cm-1 y nivel (0,1)=6,566756 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_ald_sexto_desde_exomol y test_ald_sexto_dominio_declarado (niveles AlHambra transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1308 tests, exit 0.
+
+- Fisica: ScH a sexto orden en dominio minimo desde LYT (§9.360): extension del rotacional a jj^7 sobre v<=1/J<=10 (vibracional grado 5 sobre v<=5 y A6=A7=0, como en cuarto; estado X perturbado) del ScH integrado en §9.211, con el mismo ajuste por etapas: dominio minimo v<=1/J<=10, residuo maximo en dominio 0,1427 cm-1. Fichero LYT descargado en esta oleada (Zenodo 5363276). Validado por el motor de sexto orden (R(0) contra E(1,1)=1557,540746 cm-1 y nivel (0,1)=10,725894 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sch_sexto_desde_exomol y test_sch_sexto_dominio_declarado (niveles LYT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1306 tests, exit 0.
+
+- Fisica: NaD a sexto orden en dominio bajo desde Rivlin (§9.359): extension del rotacional a jj^7 sobre v<=2/J<=10 (vibracional grado 5 sobre v<=6 y A6=A7=0, como en cuarto) del NaD integrado en §9.213, con el mismo ajuste por etapas del NaH principal: dominio bajo v<=2/J<=10, residuo maximo en dominio 0,0205 cm-1. Fichero Rivlin descargado en esta oleada (Zenodo 5363271). Validado por el motor de sexto orden (R(0) contra E(1,1)=830,952968 cm-1 y nivel (0,1)=5,062240 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_nad_sexto_desde_exomol y test_nad_sexto_dominio_declarado (niveles Rivlin transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1304 tests, exit 0.
+
+- Fisica: 13C2 a sexto orden en dominio bajo desde 8states (§9.358): extension del rotacional a jj^7 sobre v<=2/J<=10 (vibracional grado 5 sobre v<=6 y A6=A7=0, como en cuarto) del 13C2 integrado en §9.222, con el mismo ajuste por etapas del C2 principal: dominio bajo v<=2/J<=10, residuo maximo en dominio 0,3398 cm-1. Fichero 8states descargado en esta oleada (Zenodo 5716932). Validado por el motor de sexto orden (R(0) contra E(1,1)=1759,938404 cm-1 y nivel (0,1)=3,343343 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_c2_13_sexto_desde_exomol y test_c2_13_sexto_dominio_declarado (niveles 8states transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1302 tests, exit 0.
+
+- Fisica: NaH a sexto orden en dominio bajo desde Rivlin (§9.357): extension del rotacional a jj^7 sobre v<=2/J<=10 (vibracional grado 5 sobre v<=6 y A6=A7=0, como en cuarto) del NaH integrado en §9.210, con el mismo ajuste por etapas: dominio bajo v<=2/J<=10, residuo maximo en dominio 0,0936 cm-1. Fichero Rivlin descargado en esta oleada (Zenodo 5363263). Validado por el motor de sexto orden (R(0) contra E(1,1)=1142,499841 cm-1 y nivel (0,1)=9,668285 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_nah_sexto_desde_exomol y test_nah_sexto_dominio_declarado (niveles Rivlin transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1300 tests, exit 0.
+
+- Fisica: 26AlH a sexto orden en dominio minimo desde AlHambra (§9.356): extension del rotacional a jj^7 sobre v<=1/J<=10 (vibracional grado 5 sobre v<=6 y A6=A7=0, como en cuarto; v>=2 perturbado) del 26AlH integrado en §9.227, con el mismo ajuste por etapas del AlH principal: dominio minimo v<=1/J<=10, residuo maximo en dominio 0,0380 cm-1. Fichero AlHambra descargado en esta oleada (Zenodo 5362911). Validado por el motor de sexto orden (R(0) contra E(1,1)=1638,399396 cm-1 y nivel (0,1)=12,617218 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_alh26_sexto_desde_exomol y test_alh26_sexto_dominio_declarado (niveles AlHambra transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1298 tests, exit 0.
+
+- Fisica: C2 a sexto orden desde 8states (§9.355): extension del rotacional a jj^7 (vibracional grado 5 sobre v<=8 y A6=A7=0, como en cuarto; homonuclear, solo J pares) del C2 integrado en §9.200, con el mismo ajuste por etapas: dominio v<=4/J<=20, residuo maximo en dominio 0,2726 cm-1. Fichero 8states descargado en esta oleada (Zenodo 5716930). Validado con niveles (1,2)/(0,2) transcritos (tol 0.05) y coherencia motor-modelo en R(2) formal, como en cuarto. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_c2_sexto_desde_exomol y test_c2_sexto_transicion_formal_motor (niveles 8states transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1296 tests, exit 0.
+
+- Fisica: LiH a sexto orden en dominio minimo desde CLT (§9.354): extension del rotacional a jj^7 sobre v<=2/J<=10 (vibracional grado 5 sobre v<=6 y A6=A7=0, como en cuarto; el grado 7 se descarto por mal condicionamiento) del LiH integrado en §9.208, con el mismo ajuste por etapas: dominio minimo v<=2/J<=10, residuo maximo en dominio 0,2540 cm-1. Fichero CLT descargado en esta oleada (Zenodo 5362931). Validado por el motor de sexto orden (R(0) contra E(1,1)=1374,877 cm-1 y nivel (0,1)=14,8251 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_lih_sexto_desde_exomol y test_lih_sexto_dominio_declarado (niveles CLT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1294 tests, exit 0.
+
+- Fisica: AlH a sexto orden en dominio minimo desde AlHambra (§9.353): extension del rotacional a jj^7 sobre v<=1/J<=10 (vibracional grado 5 sobre v<=8 y A6=A7=0, como en cuarto; v>=2 perturbado) del AlH integrado en §9.199, con el mismo ajuste por etapas: dominio minimo v<=1/J<=10, residuo maximo en dominio 0,0711 cm-1. Fichero AlHambra descargado en esta oleada (Zenodo 5362913). Validado por el motor de sexto orden (R(0) contra E(1,1)=1637,302492 cm-1 y nivel (0,1)=12,591906 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_alh_sexto_desde_exomol y test_alh_sexto_dominio_declarado (niveles AlHambra transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1292 tests, exit 0.
+
+- Fisica: 13C32S a sexto orden en dominio minimo desde JnK (§9.352): extension del rotacional a jj^7 sobre v<=1 (vibracional grado 5 sobre v<=5 y A6=A7=0, como en cuarto; perturbacion localizada en v=1) del 13C32S integrado en §9.288, con el mismo ajuste por etapas del CS principal: dominio minimo v<=1/J<=40, residuo maximo en dominio 0,1190 cm-1 (1,40 cm-1 fuera, en v<=9/J<=40). Validado por el motor de sexto orden (R(0) contra E(1,1)=1237,884152 cm-1 y nivel (0,1)=1,506231 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs13_sexto_desde_exomol y test_cs13_sexto_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1290 tests, exit 0.
+
+- Fisica: AlF principal a sexto orden desde MoLLIST (§9.351): extension a sexto orden (grado 7 vibracional sobre v<=11, jj^7 rotacional) del AlF integrado a cuarto orden en §9.269, con el mismo ajuste por etapas: dominio v<=4/J<=20, residuo maximo en dominio 0,0155 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=793,777810 cm-1 y nivel (3,5)=2365,662320 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_alf_sexto_desde_exomol y test_alf_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1288 tests, exit 0.
+
+- Fisica: LiCl principal a sexto orden desde MoLLIST (§9.350): extension a sexto orden (grado 7 vibracional sobre v<=11, jj^7 rotacional) del LiCl integrado a cuarto orden en §9.268, con el mismo ajuste por etapas: dominio v<=4/J<=20, residuo maximo en dominio 0,0371 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=635,464 cm-1 y nivel (3,5)=1896,419 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_licl_sexto_desde_exomol y test_licl_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1286 tests, exit 0.
+
+- Fisica: NaF principal a sexto orden desde MoLLIST (§9.349): extension a sexto orden (grado 7 vibracional sobre v<=10, jj^7 rotacional) del NaF integrado a cuarto orden en §9.266, con el mismo ajuste por etapas: dominio v<=4/J<=20, residuo maximo en dominio 0,0215 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=529,4274 cm-1 y nivel (3,5)=1577,4885 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_naf_sexto_desde_exomol y test_naf_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1284 tests, exit 0.
+
+- Fisica: LiF principal a sexto orden desde MoLLIST (§9.348): extension a sexto orden (grado 7 vibracional sobre v<=11, jj^7 rotacional) del LiF integrado a cuarto orden en §9.265, con el mismo ajuste por etapas: dominio v<=4/J<=20, residuo maximo en dominio 0,1640 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=896,97 cm-1 y nivel (3,5)=2673,887 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_lif_sexto_desde_exomol y test_lif_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1282 tests, exit 0.
+
+- Fisica: AlCl principal a sexto orden desde MoLLIST (§9.347): extension a sexto orden (grado 7 vibracional sobre v<=11, jj^7 rotacional) del AlCl integrado a cuarto orden en §9.270, con el mismo ajuste por etapas: dominio estandar v<=9/J<=40, residuo maximo en dominio 0,0972 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=478,077390 cm-1 y nivel (3,5)=1427,539040 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_alcl_sexto_desde_exomol y test_alcl_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1280 tests, exit 0.
+
+- Fisica: KF principal a sexto orden desde MoLLIST (§9.346): extension a sexto orden (grado 7 vibracional sobre v<=10, jj^7 rotacional) del KF integrado a cuarto orden en §9.267, con el mismo ajuste por etapas: dominio estandar v<=9/J<=40, residuo maximo en dominio 0,1496 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=421,945699 cm-1 y nivel (3,5)=1257,944893 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_kf_sexto_desde_exomol y test_kf_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1278 tests, exit 0.
+
+- Fisica: 41KF a sexto orden desde MoLLIST (§9.345): extension a sexto orden (grado 7 vibracional sobre v<=10, jj^7 rotacional) del 41KF integrado a cuarto orden en §9.271, con el mismo ajuste por etapas del KF principal: dominio estandar v<=9/J<=40, residuo maximo en dominio 0,1456 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=418,592989 cm-1 y nivel (3,5)=1248,012435 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_kf41_sexto_desde_exomol y test_kf41_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1276 tests, exit 0.
+
+- Fisica: 6Li37Cl a sexto orden desde MoLLIST (§9.344): extension a sexto orden (grado 7 vibracional sobre v<=11, jj^7 rotacional) del 6Li37Cl integrado a cuarto orden en §9.276, con el mismo ajuste por etapas del LiCl principal: dominio v<=4/J<=20, residuo maximo en dominio 0,0640 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=674,88 cm-1 y nivel (3,5)=2013,369 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_li6cl37_sexto_desde_exomol y test_li6cl37_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1274 tests, exit 0.
+
+- Fisica: 6Li35Cl a sexto orden desde MoLLIST (§9.343): extension a sexto orden (grado 7 vibracional sobre v<=11, jj^7 rotacional) del 6Li35Cl integrado a cuarto orden en §9.275, con el mismo ajuste por etapas del LiCl principal: dominio v<=4/J<=20, residuo maximo en dominio 0,0620 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=677,538 cm-1 y nivel (3,5)=2021,251 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_licl6_sexto_desde_exomol y test_licl6_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1272 tests, exit 0.
+
+- Fisica: 6Li19F a sexto orden desde MoLLIST (§9.342): extension a sexto orden (grado 7 vibracional sobre v<=11, jj^7 rotacional) del 6Li19F integrado a cuarto orden en §9.274, con el mismo ajuste por etapas del LiF principal: dominio v<=4/J<=20, residuo maximo en dominio 0,2243 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=949,066 cm-1 y nivel (3,5)=2828,101 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_lif6_sexto_desde_exomol y test_lif6_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1270 tests, exit 0.
+
+- Fisica: 27Al37Cl a sexto orden desde MoLLIST (§9.341): extension a sexto orden (grado 7 vibracional sobre v<=11, jj^7 rotacional) del 27Al37Cl integrado a cuarto orden en §9.273, con el mismo ajuste por etapas del AlCl principal: dominio estandar v<=9/J<=40, residuo maximo en dominio 0,0925 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=472,464470 cm-1 y nivel (3,5)=1410,857030 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_alcl37_sexto_desde_exomol y test_alcl37_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1268 tests, exit 0.
+
+- Fisica: 7Li37Cl a sexto orden desde MoLLIST (§9.340): extension a sexto orden (grado 7 vibracional sobre v<=11, jj^7 rotacional) del 7Li37Cl integrado a cuarto orden en §9.272, con el mismo ajuste por etapas del LiCl principal: dominio v<=4/J<=20, residuo maximo en dominio 0,0469 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=632,623 cm-1 y nivel (3,5)=1887,986 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_licl37_sexto_desde_exomol y test_licl37_sexto_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1266 tests, exit 0.
+
+- Fisica: MgO principal a sexto orden en dominio bajo desde LiTY (§9.339): extension del rotacional a jj^7 (vibracional grado 5 sobre v<=5, v=6 perturbado excluido y A6=A7=0, como en cuarto) del MgO integrado en §9.205, con el mismo ajuste por etapas: dominio bajo v<=4/J<=20, residuo maximo en dominio 0,1655 cm-1. Fichero LiTY principal descargado en esta oleada (Zenodo 5716733); no se reutiliza el de 24Mg17O, duplicado en X del 24Mg18O (§9.294). Validado por el motor de sexto orden (R(0) contra E(1,1)=775,871080 cm-1 y nivel (3,5)=2309,714329 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_mgo_sexto_desde_exomol y test_mgo_sexto_dominio_declarado (niveles LiTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1264 tests, exit 0.
+
+- Fisica: 24Mg18O a sexto orden en dominio bajo desde LiTY (§9.338): extension del rotacional a jj^7 (vibracional grado 5 sobre v<=5, v=6 perturbado excluido y A6=A7=0, como en cuarto) del 24Mg18O integrado en §9.281, con el mismo ajuste por etapas del MgO principal: dominio bajo v<=4/J<=20, residuo maximo en dominio 0,0921 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=762,161468 cm-1 y nivel (3,5)=2269,297239 cm-1). Con ella, los 3 isotopologos MgO quedan tambien a sexto orden en dominio bajo. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_mg24o18_sexto_desde_exomol y test_mg24o18_sexto_dominio_declarado (niveles LiTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1262 tests, exit 0.
+
+- Fisica: 26Mg16O a sexto orden en dominio bajo desde LiTY (§9.337): extension del rotacional a jj^7 (vibracional grado 5 sobre v<=5, v=6 perturbado excluido y A6=A7=0, como en cuarto) del 26Mg16O integrado en §9.280, con el mismo ajuste por etapas del MgO principal: dominio bajo v<=4/J<=20, residuo maximo en dominio 0,0992 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=763,987490 cm-1 y nivel (3,5)=2274,682954 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_mg26o_sexto_desde_exomol y test_mg26o_sexto_dominio_declarado (niveles LiTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1260 tests, exit 0.
+
+- Fisica: 25Mg16O a sexto orden en dominio bajo desde LiTY (§9.336): extension del rotacional a jj^7 (vibracional grado 5 sobre v<=5, v=6 perturbado excluido y A6=A7=0, como en cuarto) del 25Mg16O integrado en §9.279, con el mismo ajuste por etapas del MgO principal: dominio bajo v<=4/J<=20, residuo maximo en dominio 0,1262 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=769,703463 cm-1 y nivel (3,5)=2291,537123 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_mg25o_sexto_desde_exomol y test_mg25o_sexto_dominio_declarado (niveles LiTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1258 tests, exit 0.
+
+- Fisica: PN15 a sexto orden desde YYLT (§9.335): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 31P15N integrado a cuarto orden en §9.293, con el mismo ajuste por etapas del PN principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,2825 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1294,309437 cm-1 y nivel (3,5)=3860,752007 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_pn15_sexto_desde_exomol y test_pn15_sexto_dominio_declarado (niveles YYLT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1256 tests, exit 0.
+
+- Fisica: 28Si17O a sexto orden desde EBJT (§9.334): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 28Si17O integrado a cuarto orden en §9.294, con el mismo ajuste por etapas del SiO principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0485 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1207,893465 cm-1 y nivel (3,5)=3605,694113 cm-1). Con ella, los 4 isotopologos SiO quedan tambien a sexto orden. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_si28o17_sexto_desde_exomol y test_si28o17_sexto_dominio_declarado (niveles EBJT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1254 tests, exit 0.
+
+- Fisica: 28Si18O a sexto orden desde EBJT (§9.333): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 28Si18O integrado a cuarto orden en §9.284, con el mismo ajuste por etapas del SiO principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0452 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1187,010228 cm-1 y nivel (3,5)=3543,670461 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_si28o18_sexto_desde_exomol y test_si28o18_sexto_dominio_declarado (niveles EBJT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1252 tests, exit 0.
+
+- Fisica: 30Si16O a sexto orden desde EBJT (§9.332): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 30Si16O integrado a cuarto orden en §9.283, con el mismo ajuste por etapas del SiO principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0498 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1216,173673 cm-1 y nivel (3,5)=3630,283339 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_si30o_sexto_desde_exomol y test_si30o_sexto_dominio_declarado (niveles EBJT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1250 tests, exit 0.
+
+- Fisica: 29Si16O a sexto orden desde EBJT (§9.331): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 29Si16O integrado a cuarto orden en §9.282, con el mismo ajuste por etapas del SiO principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0509 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1223,372591 cm-1 y nivel (3,5)=3651,660060 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_si29o_sexto_desde_exomol y test_si29o_sexto_dominio_declarado (niveles EBJT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1248 tests, exit 0.
+
+- Fisica: 30Si33S a sexto orden desde UCTY (§9.330): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 30Si33S integrado a cuarto orden en §9.307, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0056 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=726,448854 cm-1 y nivel (3,5)=2171,422331 cm-1). Con ella, los 11 isotopologos SiS no principales quedan tambien a sexto orden. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis3033_sexto_desde_exomol y test_sis3033_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1246 tests, exit 0.
+
+- Fisica: 29Si33S a sexto orden desde UCTY (§9.329): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 29Si33S integrado a cuarto orden en §9.306, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0059 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=732,928795 cm-1 y nivel (3,5)=2190,718443 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2933_sexto_desde_exomol y test_sis2933_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1244 tests, exit 0.
+
+- Fisica: 28Si33S a sexto orden desde UCTY (§9.328): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 28Si33S integrado a cuarto orden en §9.305, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0062 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=739,822875 cm-1 y nivel (3,5)=2211,246328 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2833_sexto_desde_exomol y test_sis2833_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1242 tests, exit 0.
+
+- Fisica: 30Si36S a sexto orden desde UCTY (§9.327): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 30Si36S integrado a cuarto orden en §9.304, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0051 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=711,982985 cm-1 y nivel (3,5)=2128,340629 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis3036_sexto_desde_exomol y test_sis3036_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1240 tests, exit 0.
+
+- Fisica: 29Si36S a sexto orden desde UCTY (§9.326): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 29Si36S integrado a cuarto orden en §9.303, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0054 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=718,595740 cm-1 y nivel (3,5)=2148,035227 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2936_sexto_desde_exomol y test_sis2936_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1238 tests, exit 0.
+
+- Fisica: 28Si36S a sexto orden desde UCTY (§9.325): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 28Si36S integrado a cuarto orden en §9.299, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0056 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=725,628490 cm-1 y nivel (3,5)=2168,979171 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2836_sexto_desde_exomol y test_sis2836_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1236 tests, exit 0.
+
+- Fisica: 30Si34S a sexto orden desde UCTY (§9.324): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 30Si34S integrado a cuarto orden en §9.297, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0054 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=721,387691 cm-1 y nivel (3,5)=2156,350113 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis3034_sexto_desde_exomol y test_sis3034_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1234 tests, exit 0.
+
+- Fisica: 29Si34S a sexto orden desde UCTY (§9.323): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 29Si34S integrado a cuarto orden en §9.296, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0057 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=727,913536 cm-1 y nivel (3,5)=2175,783906 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2934_sexto_desde_exomol y test_sis2934_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1232 tests, exit 0.
+
+- Fisica: 28Si34S a sexto orden desde UCTY (§9.322): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 28Si34S integrado a cuarto orden en §9.292, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0060 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=734,855522 cm-1 y nivel (3,5)=2196,455564 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2834_sexto_desde_exomol y test_sis2834_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1230 tests, exit 0.
+
+- Fisica: 30Si32S a sexto orden desde UCTY (§9.321): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 30Si32S integrado a cuarto orden en §9.291, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0058 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=731,802845 cm-1 y nivel (3,5)=2187,365711 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis30_sexto_desde_exomol y test_sis30_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1228 tests, exit 0.
+
+- Fisica: 29Si32S a sexto orden desde UCTY (§9.320): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 29Si32S integrado a cuarto orden en §9.290, con el mismo ajuste por etapas del SiS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0061 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=738,234945 cm-1 y nivel (3,5)=2206,518278 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis29_sexto_desde_exomol y test_sis29_sexto_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1226 tests, exit 0.
+
+- Fisica: 13C36S a sexto orden desde JnK (§9.319): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 13C36S integrado a cuarto orden en §9.302, con el mismo ajuste por etapas del CS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0386 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1218,005836 cm-1 y nivel (3,5)=3635,902588 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs1336_sexto_desde_exomol y test_cs1336_sexto_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1224 tests, exit 0.
+
+- Fisica: 12C36S a sexto orden desde JnK (§9.318): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 12C36S integrado a cuarto orden en §9.298, con el mismo ajuste por etapas del CS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0478 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1254,502866 cm-1 y nivel (3,5)=3744,337727 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs36_sexto_desde_exomol y test_cs36_sexto_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1222 tests, exit 0.
+
+- Fisica: 13C33S a sexto orden desde JnK (§9.317): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 13C33S integrado a cuarto orden en §9.301, con el mismo ajuste por etapas del CS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0411 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1232,459184 cm-1 y nivel (3,5)=3678,894461 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs1333_sexto_desde_exomol y test_cs1333_sexto_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1220 tests, exit 0.
+
+- Fisica: 12C33S a sexto orden desde JnK (§9.316): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 12C33S integrado a cuarto orden en §9.300, con el mismo ajuste por etapas del CS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0503 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1268,552617 cm-1 y nivel (3,5)=3786,046285 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs1233_sexto_desde_exomol y test_cs1233_sexto_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1218 tests, exit 0.
+
+- Fisica: 13C34S a sexto orden desde JnK (§9.315): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 13C34S integrado a cuarto orden en §9.295, con el mismo ajuste por etapas del CS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0405 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1227,380294 cm-1 y nivel (3,5)=3663,812825 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs1334_sexto_desde_exomol y test_cs1334_sexto_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1216 tests, exit 0.
+
+- Fisica: 12C34S a sexto orden desde JnK (§9.314): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 12C34S integrado a cuarto orden en §9.289, con el mismo ajuste por etapas del CS principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0493 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=1263,622624 cm-1 y nivel (3,5)=3771,411524 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs34_sexto_desde_exomol y test_cs34_sexto_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1214 tests, exit 0.
+
+- Fisica: 13C17O a sexto orden desde Li2015 (§9.313): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 13C17O integrado a cuarto orden en §9.287, con el mismo ajuste por etapas del CO principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0187 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=2071,9994 cm-1 y nivel (3,5)=6183,7423 cm-1). Con esta extension quedan a sexto orden las seis combinaciones CO. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co1317_sexto_desde_exomol y test_co1317_sexto_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1212 tests, exit 0.
+
+- Fisica: 12C17O a sexto orden desde Li2015 (§9.312): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 12C17O integrado a cuarto orden en §9.286, con el mismo ajuste por etapas del CO principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0216 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=2120,0092 cm-1 y nivel (3,5)=6326,2139 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co1217_sexto_desde_exomol y test_co1217_sexto_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1210 tests, exit 0.
+
+- Fisica: 13C18O a sexto orden desde Li2015 (§9.311): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 13C18O integrado a cuarto orden en §9.285, con el mismo ajuste por etapas del CO principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0171 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=2047,1543 cm-1 y nivel (3,5)=6109,9978 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co1318_sexto_desde_exomol y test_co1318_sexto_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1208 tests, exit 0.
+
+- Fisica: 12C18O a sexto orden desde Li2015 (§9.310): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 12C18O integrado a cuarto orden en §9.278, con el mismo ajuste por etapas del CO principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0207 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=2095,751 cm-1 y nivel (3,5)=6254,2311 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co18_sexto_desde_exomol y test_co18_sexto_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1206 tests, exit 0.
+
+- Fisica: 13CO a sexto orden desde Li2015 (§9.309): extension a sexto orden (grado 7 vibracional, jj^7 rotacional) del 13C16O integrado a cuarto orden en §9.277, con el mismo ajuste por etapas del CO principal: vibracional v<=12, rotacional v<=9/J<=40, residuo maximo en dominio 0,0198 cm-1. Validado por el motor de sexto orden (R(0) contra E(1,1)=2099,7101 cm-1 y nivel (3,5)=6265,9801 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co13_sexto_desde_exomol y test_co13_sexto_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1204 tests, exit 0.
+
+- Documentacion: busqueda acotada de tablas Dunham >=7 (§9.308): reenumeracion OpenAlex (titulo Dunham OA con filtro de coeficientes: 6 candidatos) y arXiv (all:Dunham AND all:coefficients). Medido: el dataset Figshare de OH es X2Pi doblete (no integrable en ops 1Sigma), el arXiv de Rb2 no tabula los coeficientes del fundamental X1Sigmag+ (fijos desde su Ref. [26]; Tabla 3 es del B1Piu excitado) y el PDF de 2008 (Murrell-Sorbie, De Gruyter) devuelve HTTP 202 con 0 bytes sin repositorio con texto completo. Sin fuente >=7 nueva obtenida; nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1202 tests).
+
+- Fisica: 30Si33S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.307): se integra el 30Si33S X1Sigma+ (isotopologo distinto del 28Si32S de §9.201) desde el fichero de estados UCTY (Zenodo 5717055; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0056 cm-1 y 240,18 cm-1 medidos fuera en todo el fichero v<=43/J<=257. Validado por el motor (R(0) contra E(1,1)=726,448854 cm-1). Con este isotopologo quedan los 12 cruzados SiS integrados. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis3033_cuarto_desde_exomol y test_sis3033_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1202 tests, exit 0.
+
+- Fisica: 29Si33S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.306): se integra el 29Si33S X1Sigma+ (isotopologo distinto del 28Si32S de §9.201) desde el fichero de estados UCTY (Zenodo 5717047; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0059 cm-1 y 693,19 cm-1 medidos fuera en todo el fichero v<=42/J<=257. Validado por el motor (R(0) contra E(1,1)=732,928795 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2933_cuarto_desde_exomol y test_sis2933_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1200 tests, exit 0.
+
+- Fisica: 28Si33S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.305): se integra el 28Si33S X1Sigma+ (isotopologo distinto del 28Si32S de §9.201) desde el fichero de estados UCTY (Zenodo 5717039; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0062 cm-1 y 1311,03 cm-1 medidos fuera en todo el fichero v<=42/J<=257. Validado por el motor (R(0) contra E(1,1)=739,822875 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2833_cuarto_desde_exomol y test_sis2833_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1198 tests, exit 0.
+
+- Fisica: 30Si36S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.304): se integra el 30Si36S X1Sigma+ (isotopologo cruzado distinto del 28Si32S de §9.201) desde el fichero de estados UCTY (Zenodo 5717059; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0051 cm-1 y 4377,67 cm-1 medidos fuera en todo el fichero v<=44/J<=257. Validado por el motor (R(0) contra E(1,1)=711,982985 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis3036_cuarto_desde_exomol y test_sis3036_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1196 tests, exit 0.
+
+- Fisica: 29Si36S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.303): se integra el 29Si36S X1Sigma+ (isotopologo cruzado distinto del 28Si32S de §9.201) desde el fichero de estados UCTY (Zenodo 5717051; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0054 cm-1 y 1509,34 cm-1 medidos fuera en todo el fichero v<=43/J<=257. Validado por el motor (R(0) contra E(1,1)=718,59574 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2936_cuarto_desde_exomol y test_sis2936_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1194 tests, exit 0.
+
+- Fisica: 13C36S desde ExoMol JnK a cuarto orden con dominio declarado (§9.302): se integra el 13C36S X1Sigma+ (isotopologo cruzado distinto del 12C32S de §9.202) desde el fichero de estados JnK (Zenodo 5716958; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0370 cm-1 y 1765,51 cm-1 medidos fuera en todo el fichero v<=49/J<=259. Validado por el motor (R(0) contra E(1,1)=1218,005836 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs1336_cuarto_desde_exomol y test_cs1336_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1192 tests, exit 0.
+
+- Fisica: 13C33S desde ExoMol JnK a cuarto orden con dominio declarado (§9.301): se integra el 13C33S X1Sigma+ (isotopologo distinto del 12C32S de §9.202) desde el fichero de estados JnK (Zenodo 5716954; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0411 cm-1 y 5015,63 cm-1 medidos fuera en todo el fichero v<=49/J<=258. Validado por el motor (R(0) contra E(1,1)=1232,459184 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs1333_cuarto_desde_exomol y test_cs1333_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1190 tests, exit 0.
+
+- Fisica: 12C33S desde ExoMol JnK a cuarto orden con dominio declarado (§9.300): se integra el 12C33S X1Sigma+ (isotopologo distinto del 12C32S de §9.202) desde el fichero de estados JnK (Zenodo 5716946; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0506 cm-1 y 3915,83 cm-1 medidos fuera en todo el fichero v<=49/J<=258. Validado por el motor (R(0) contra E(1,1)=1268,552617 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs1233_cuarto_desde_exomol y test_cs1233_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1188 tests, exit 0.
+
+- Fisica: 28Si36S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.299): se integra el 28Si36S X1Sigma+ (isotopologo distinto del 28Si32S de §9.201), localizado en §9.298, desde el fichero de estados UCTY (Zenodo 5717043; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0056 cm-1 y 2020,51 cm-1 medidos fuera en todo el fichero v<=43/J<=257. Validado por el motor (R(0) contra E(1,1)=725,62849 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2836_cuarto_desde_exomol y test_sis2836_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1186 tests, exit 0.
+
+- Fisica: 12C36S desde ExoMol JnK a cuarto orden con dominio declarado (§9.298): se integra el 12C36S X1Sigma+ (isotopologo distinto del 12C32S de §9.202) desde el fichero de estados JnK (Zenodo 5716950; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0481 cm-1 y 6047,28 cm-1 medidos fuera en todo el fichero v<=49/J<=258. Validado por el motor (R(0) contra E(1,1)=1254,502866 cm-1). Previamente se comprobo que 44Ca-16O, 48Ca-16O, 6Li-1H, 7Li-2H y 6Li-2H (y un lote adicional CaO/NaT) devuelven 0 registros en Zenodo por slug exacto. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs36_cuarto_desde_exomol y test_cs36_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1184 tests, exit 0.
+
+- Fisica: 30Si34S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.297): se integra el 30Si34S X1Sigma+ (isotopologo cruzado distinto del 28Si32S de §9.201) desde el fichero de estados UCTY (Zenodo 5717057; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0055 cm-1 y 235,06 cm-1 medidos fuera en todo el fichero v<=43/J<=257. Validado por el motor (R(0) contra E(1,1)=721,387691 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis3034_cuarto_desde_exomol y test_sis3034_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1182 tests, exit 0.
+
+- Fisica: 29Si34S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.296): se integra el 29Si34S X1Sigma+ (isotopologo cruzado distinto del 28Si32S de §9.201) desde el fichero de estados UCTY (Zenodo 5717049; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0057 cm-1 y 102,18 cm-1 medidos fuera en todo el fichero v<=43/J<=257. Validado por el motor (R(0) contra E(1,1)=727,913536 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2934_cuarto_desde_exomol y test_sis2934_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1180 tests, exit 0.
+
+- Fisica: 13C34S desde ExoMol JnK a cuarto orden con dominio declarado (§9.295): se integra el 13C34S X1Sigma+ (isotopologo cruzado distinto del 12C32S de §9.202) desde el fichero de estados JnK (Zenodo 5716956; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0402 cm-1 y 1435,90 cm-1 medidos fuera en todo el fichero v<=49/J<=258. Validado por el motor (R(0) contra E(1,1)=1227,380294 cm-1). Previamente se comprobo que los cruzados 29/30Si17O y 25/26Mg17O devuelven 0 registros en Zenodo por slug exacto. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs1334_cuarto_desde_exomol y test_cs1334_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1178 tests, exit 0.
+
+- Fisica: 28Si17O desde ExoMol EBJT a cuarto orden con dominio declarado; exclusion medida del 24Mg17O (§9.294): se integra el 28Si17O X1Sigma+ (isotopologo distinto del 28Si16O de §9.203), localizado en §9.286, desde el fichero de estados EBJT (Zenodo 5716746; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0486 cm-1 y 3048558,69 cm-1 medidos fuera en todo el fichero v<=97/J<=416. Validado por el motor (R(0) contra E(1,1)=1207,893465 cm-1). El 24Mg17O (Zenodo 5716735) queda excluido: sus 14521 niveles X1Sigma+ son identicos a los del 24Mg18O ya integrado (§9.281), verificado por comparacion directa. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_si28o17_cuarto_desde_exomol y test_si28o17_dominio_declarado (niveles EBJT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1176 tests, exit 0.
+
+- Fisica: 31P15N desde ExoMol YYLT a cuarto orden con dominio declarado (§9.293): se integra el 31P15N X1Sigma+ (isotopologo distinto del 31P14N de §9.204), localizado en §9.286, desde el fichero de estados YYLT (Zenodo 5717033; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,2825 cm-1 y 1267336,15 cm-1 medidos fuera en todo el fichero v<=68/J<=366. Validado por el motor (R(0) contra E(1,1)=1294,309437 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_pn15_cuarto_desde_exomol y test_pn15_dominio_declarado (niveles YYLT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1174 tests, exit 0.
+
+- Fisica: 28Si34S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.292): se integra el 28Si34S X1Sigma+ (isotopologo distinto del 28Si32S de §9.201), localizado en §9.286, desde el fichero de estados UCTY (Zenodo 5717041; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0060 cm-1 y 945,63 cm-1 medidos fuera en todo el fichero v<=42/J<=257. Validado por el motor (R(0) contra E(1,1)=734,855522 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis2834_cuarto_desde_exomol y test_sis2834_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1172 tests, exit 0.
+
+- Fisica: 30Si32S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.291): se integra el 30Si32S X1Sigma+ (isotopologo distinto del 28Si32S de §9.201 y del 29Si32S de §9.290), localizado en §9.286, desde el fichero de estados UCTY (Zenodo 5717053; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0058 cm-1 y 1607,51 cm-1 medidos fuera en todo el fichero v<=43/J<=257. Validado por el motor (R(0) contra E(1,1)=731,802845 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis30_cuarto_desde_exomol y test_sis30_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1170 tests, exit 0.
+
+- Fisica: 29Si32S desde ExoMol UCTY a cuarto orden con dominio declarado (§9.290): se integra el 29Si32S X1Sigma+ (isotopologo distinto del 28Si32S de §9.201), localizado en §9.286, desde el fichero de estados UCTY (Zenodo 5717045; 5 columnas) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0061 cm-1 y 2073,42 cm-1 medidos fuera en todo el fichero v<=42/J<=257. Validado por el motor (R(0) contra E(1,1)=738,234945 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_sis29_cuarto_desde_exomol y test_sis29_dominio_declarado (niveles UCTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1168 tests, exit 0.
+
+- Fisica: 12C34S desde ExoMol JnK a cuarto orden con dominio declarado (§9.289): se integra el 12C34S X1Sigma+ (isotopologo distinto del 12C32S de §9.202) desde el fichero de estados JnK (Zenodo 5716948) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0495 cm-1 y 5565,34 cm-1 medidos fuera en todo el fichero v<=49/J<=258. Validado por el motor (R(0) contra E(1,1)=1263,622624 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs34_cuarto_desde_exomol y test_cs34_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1166 tests, exit 0.
+
+- Fisica: 13C32S desde ExoMol JnK a cuarto orden con dominio minimo declarado (§9.288): se integra el 13C32S X1Sigma+ (isotopologo distinto del 12C32S de §9.202), localizado en §9.286, desde el fichero de estados JnK (Zenodo 5716952) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=5 a J=0; rotacional v<=1/J<=40), residuo maximo en dominio 0,0725 cm-1 y 0,57 cm-1 medidos fuera en v<=9/J<=40. Presenta una perturbacion localizada en v=1 (Bv anomalo) que impide el dominio estandar (0,56 cm-1); tolerancia de test 0,05 cm-1 documentada. Validado por el motor (R(0) contra E(1,1)=1237,884152 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_cs13_cuarto_desde_exomol y test_cs13_dominio_declarado (niveles JnK transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1164 tests, exit 0.
+
+- Fisica: 13C17O desde ExoMol Li2015 a cuarto orden con dominio declarado (§9.287): se integra el 13C17O X1Sigma+ (isotopologo distinto del 12C16O de §9.196), localizado en §9.286, desde el fichero de estados Li2015 (Zenodo 5716778; etiqueta de estado 56) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0190 cm-1 y 755,31 cm-1 medidos fuera en todo el fichero v<=41/J<=151. Validado por el motor (R(0) contra E(1,1)=2071,9994 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co1317_cuarto_desde_exomol y test_co1317_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1162 tests, exit 0.
+
+- Fisica: 12C17O desde ExoMol Li2015 a cuarto orden con dominio declarado (§9.286): se integra el 12C17O X1Sigma+ (isotopologo distinto del 12C16O de §9.196) desde el fichero de estados Li2015 (Zenodo 5722864; etiqueta de estado 54) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0216 cm-1 y 413,84 cm-1 medidos fuera en todo el fichero v<=41/J<=151. Validado por el motor (R(0) contra E(1,1)=2120,0092 cm-1). Previamente se comprobo que los cruzados 29/30Si18O y 25/26Mg18O devuelven 0 registros en Zenodo por slug exacto. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co1217_cuarto_desde_exomol y test_co1217_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1160 tests, exit 0.
+
+- Fisica: 13C18O desde ExoMol Li2015 a cuarto orden con dominio declarado (§9.285): se integra el 13C18O X1Sigma+ (isotopologo cruzado distinto del 12C16O de §9.196, del 13C16O de §9.277 y del 12C18O de §9.278) desde el fichero de estados Li2015 (Zenodo 5716780; etiqueta de estado 55) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0176 cm-1 y 518,70 cm-1 medidos fuera en todo el fichero v<=41/J<=151. Validado por el motor (R(0) contra E(1,1)=2047,1543 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co1318_cuarto_desde_exomol y test_co1318_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1158 tests, exit 0.
+
+- Fisica: 28Si18O desde ExoMol EBJT a cuarto orden con dominio declarado (§9.284): se integra el 28Si18O X1Sigma+ (isotopologo distinto del 28Si16O de §9.203) desde el fichero de estados EBJT (Zenodo 5716748; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0453 cm-1 y 2502850,59 cm-1 medidos fuera en todo el fichero v<=98/J<=423. Validado por el motor (R(0) contra E(1,1)=1187,010228 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_si28o18_cuarto_desde_exomol y test_si28o18_dominio_declarado (niveles EBJT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1156 tests, exit 0.
+
+- Fisica: 30Si16O desde ExoMol EBJT a cuarto orden con dominio declarado (§9.283): se integra el 30Si16O X1Sigma+ (isotopologo distinto del 28Si16O de §9.203 y del 29Si16O de §9.282) desde el fichero de estados EBJT (Zenodo 5716752; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0500 cm-1 y 3155462,10 cm-1 medidos fuera en todo el fichero v<=96/J<=413. Validado por el motor (R(0) contra E(1,1)=1216,173673 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_si30o_cuarto_desde_exomol y test_si30o_dominio_declarado (niveles EBJT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1154 tests, exit 0.
+
+- Fisica: 29Si16O desde ExoMol EBJT a cuarto orden con dominio declarado (§9.282): se integra el 29Si16O X1Sigma+ (isotopologo distinto del 28Si16O de §9.203) desde el fichero de estados EBJT (Zenodo 5716750; 6 columnas con v en el ultimo token) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0511 cm-1 y 3767061,63 cm-1 medidos fuera en todo el fichero v<=95/J<=410. Validado por el motor (R(0) contra E(1,1)=1223,372591 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_si29o_cuarto_desde_exomol y test_si29o_dominio_declarado (niveles EBJT transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1152 tests, exit 0.
+
+- Fisica: 24Mg18O desde ExoMol LiTY a cuarto orden con dominio declarado (§9.281): se integra el 24Mg18O X1Sigma+ (isotopologo distinto del 24Mg16O de §9.205) desde el fichero extendido LiTY (Zenodo 5716737; solo niveles X1Sigma+) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=5 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,0921 cm-1 y 184,83 cm-1 medidos fuera en v<=9/J<=40. El nivel v=6 esta perturbado y queda fuera del ajuste vibracional. Validado por el motor (R(0) contra E(1,1)=762,161468 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_mg24o18_cuarto_desde_exomol y test_mg24o18_dominio_declarado (niveles LiTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1150 tests, exit 0.
+
+- Fisica: 26Mg16O desde ExoMol LiTY a cuarto orden con dominio declarado (§9.280): se integra el 26Mg16O X1Sigma+ (isotopologo distinto del 24Mg16O de §9.205 y del 25Mg16O de §9.279) desde el fichero extendido LiTY (Zenodo 5716742; solo niveles X1Sigma+) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=5 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,0992 cm-1 y 191,00 cm-1 medidos fuera en v<=9/J<=40. El nivel v=6 esta perturbado y queda fuera del ajuste vibracional. Validado por el motor (R(0) contra E(1,1)=763,98749 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_mg26o_cuarto_desde_exomol y test_mg26o_dominio_declarado (niveles LiTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1148 tests, exit 0.
+
+- Fisica: 25Mg16O desde ExoMol LiTY a cuarto orden con dominio declarado (§9.279): se integra el 25Mg16O X1Sigma+ (isotopologo distinto del 24Mg16O de §9.205) desde el fichero extendido LiTY (Zenodo 5716740; solo niveles X1Sigma+) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=5 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,1262 cm-1 y 219,29 cm-1 medidos fuera en v<=9/J<=40. El nivel v=6 esta perturbado y queda fuera del ajuste vibracional, como en el isotopologo principal. Validado por el motor (R(0) contra E(1,1)=769,703463 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_mg25o_cuarto_desde_exomol y test_mg25o_dominio_declarado (niveles LiTY transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1146 tests, exit 0.
+
+- Fisica: 12C18O desde ExoMol Li2015 a cuarto orden con dominio declarado (§9.278): se integra el 12C18O X1Sigma+ (isotopologo distinto del 12C16O de §9.196 y del 13C16O de §9.277) desde el fichero de estados Li2015 (Zenodo 5716774; etiqueta de estado 53) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0203 cm-1 y 355,63 cm-1 medidos fuera en todo el fichero v<=41/J<=151. Validado por el motor (R(0) contra E(1,1)=2095,751 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co18_cuarto_desde_exomol y test_co18_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1144 tests, exit 0.
+
+- Fisica: 13CO desde ExoMol Li2015 a cuarto orden con dominio declarado (§9.277): se integra el 13C16O X1Sigma+ (isotopologo distinto del 12C16O de §9.196) desde el fichero de estados Li2015 (Zenodo 5716776) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=12 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0202 cm-1 y 1037,87 cm-1 medidos fuera en todo el fichero v<=41/J<=151. Validado por el motor (R(0) contra E(1,1)=2099,7101 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_co13_cuarto_desde_exomol y test_co13_dominio_declarado (niveles Li2015 transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1142 tests, exit 0.
+
+- Fisica: 6Li37Cl desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.276): se integra el 6Li37Cl X1Sigma+ (isotopologo distinto del 7Li37Cl de §9.272) desde el fichero de estados MoLLIST (Zenodo 5716992) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=11 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,0547 cm-1 y 9,55 cm-1 medidos fuera en v<=9/J<=40 (el estandar da 1,32 cm-1 y no se acepta). Validado por el motor (R(0) contra E(1,1)=674,88 cm-1). Con el quedan los cuatro isotopologos de LiCl y los dos de LiF integrados. Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_li6cl37_cuarto_desde_exomol y test_li6cl37_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1140 tests, exit 0.
+
+- Fisica: 6Li35Cl desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.275): se integra el 6Li35Cl X1Sigma+ (isotopologo distinto del 7Li35Cl de §9.268) desde el fichero de estados MoLLIST (Zenodo 5716990) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=11 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,0542 cm-1 y 23,81 cm-1 medidos fuera en v<=9/J<=40 (el estandar da 1,35 cm-1 y no se acepta). Validado por el motor (R(0) contra E(1,1)=677,538 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_licl6_cuarto_desde_exomol y test_licl6_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1138 tests, exit 0.
+
+- Fisica: 6Li19F desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.274): se integra el 6Li19F X1Sigma+ (isotopologo distinto del 7Li19F de §9.265) desde el fichero de estados MoLLIST (Zenodo 5716999), reintentado tras el HTTP 500 de §9.271. Ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=11 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,2199 cm-1 y 11,86 cm-1 medidos fuera en v<=9/J<=40 (el estandar da 5,57 cm-1 y no se acepta). Validado por el motor (R(0) contra E(1,1)=949,066 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_lif6_cuarto_desde_exomol y test_lif6_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1136 tests, exit 0.
+
+- Fisica: 27Al37Cl desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.273): se integra el 27Al37Cl X1Sigma+ (isotopologo distinto del 27Al35Cl de §9.270) desde el fichero de estados MoLLIST (Zenodo 5716924) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=11 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0925 cm-1 y 4669,99 cm-1 medidos fuera en todo el fichero v<=11/J<=201. Validado por el motor (R(0) contra E(1,1)=472,46447 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_alcl37_cuarto_desde_exomol y test_alcl37_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1134 tests, exit 0.
+
+- Fisica: 7Li37Cl desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.272): se integra el 7Li37Cl X1Sigma+ (isotopologo distinto del 7Li35Cl de §9.268) desde el fichero de estados MoLLIST (Zenodo 5716997) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=11 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,0408 cm-1 y 27,59 cm-1 medidos fuera en v<=9/J<=40 (el estandar da 1,00 cm-1 y no se acepta). Validado por el motor (R(0) contra E(1,1)=632,623 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_licl37_cuarto_desde_exomol y test_licl37_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1132 tests, exit 0.
+
+- Fisica: 41KF desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.271): se integra el 41K19F X1Sigma+ (isotopologo distinto del 39K19F de §9.267) desde el fichero de estados MoLLIST (Zenodo 5716988) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=10 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,1454 cm-1 y 27,00 cm-1 medidos fuera en todo el fichero v<=10/J<=109. Validado por el motor (R(0) contra E(1,1)=418,592989 cm-1). Previamente se descarto la via >=7 de PtS/CH+ (abstracts de una pagina sin tabla) y BH/HBr/ZrO (sin estados en Zenodo). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_kf41_cuarto_desde_exomol y test_kf41_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1130 tests, exit 0.
+
+- Fisica: AlCl desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.270): se integra el 27Al35Cl X1Sigma+ desde el fichero de estados MoLLIST (Zenodo 5716922) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=11 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,0971 cm-1 y 1553,85 cm-1 medidos fuera en todo el fichero v<=11/J<=201. Validado por el motor (R(0) contra E(1,1)=478,07739 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_alcl_cuarto_desde_exomol y test_alcl_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1128 tests, exit 0.
+
+- Fisica: AlF desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.269): se integra el 27Al19F X1Sigma+ desde el fichero de estados MoLLIST (Zenodo 5716926) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=11 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,0156 cm-1 y 1,47 cm-1 medidos fuera en v<=9/J<=40 (el estandar da 0,38 cm-1 y no se acepta). Validado por el motor (R(0) contra E(1,1)=793,77781 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_alf_cuarto_desde_exomol y test_alf_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1126 tests, exit 0.
+
+- Fisica: LiCl desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.268): se integra el 7Li35Cl X1Sigma+ desde el fichero de estados MoLLIST (Zenodo 5716994) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=11 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,0397 cm-1 y 10,68 cm-1 medidos fuera en v<=9/J<=40 (el estandar da 1,02 cm-1 y no se acepta). Validado por el motor (R(0) contra E(1,1)=635,464 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_licl_cuarto_desde_exomol y test_licl_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1124 tests, exit 0.
+
+- Fisica: KF desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.267): se integra el 39K19F X1Sigma+ desde el fichero de estados MoLLIST (Zenodo 5716985) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=10 a J=0; rotacional v<=9/J<=40), residuo maximo en dominio 0,1491 cm-1 y 3,39 cm-1 medidos fuera en todo el fichero v<=10/J<=110. Validado por el motor (R(0) contra E(1,1)=421,945699 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_kf_cuarto_desde_exomol y test_kf_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1122 tests, exit 0.
+
+- Fisica: NaF desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.266): se integra el 23Na19F X1Sigma+ desde el fichero de estados MoLLIST (Zenodo 5717027) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=10 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,0220 cm-1 y 1,47 cm-1 medidos fuera en v<=9/J<=40. Validado por el motor (R(0) contra E(1,1)=529,4274 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_naf_cuarto_desde_exomol y test_naf_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1120 tests, exit 0.
+
+- Fisica: LiF desde ExoMol MoLLIST a cuarto orden con dominio declarado (§9.265): se integra el 7Li19F X1Sigma+ desde el fichero de estados MoLLIST (Zenodo 5717001; dataset Bernath) con ajuste por etapas (vibracional Chebyshev grado 5 sobre v<=11 a J=0; rotacional v<=4/J<=20), residuo maximo en dominio 0,1646 cm-1 y 24,37 cm-1 medidos fuera en v<=9/J<=40. Validado por el motor (R(0) contra E(1,1)=896,97 cm-1). Sin operaciones nuevas (332); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+- Verificacion: tests nuevos test_lif_cuarto_desde_exomol y test_lif_dominio_declarado (niveles MoLLIST transcritos y residuo de dominio en la procedencia) + focalizados en verde; suite de fisica completa sobre el arbol final: 76 ficheros, 1118 tests, exit 0.
+
+- Documentacion: busqueda Dunham >=7 SeO/CdO/ICl (§9.264): consultas OpenAlex OA sin tabla Ylj utilizable en resultados principales (SeO: tesis Dalhousie tras antibot; CdO: fisicoquimica de materiales; ICl: resumen A-X sin tabla). Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: busqueda Dunham >=7 ZnO/CuH/RbCl (§9.263): consultas OpenAlex OA sin tabla Ylj utilizable en resultados principales (ZnO: materiales; CuH: tesis sin tabla; RbCl: Stark 1967 sin Ylj; generica: modelo algebraico ya medido). Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: busqueda Dunham >=7 GeO/SnO/KCl-Cabezas (§9.262): consultas OpenAlex OA sin tabla utilizable en resultados principales (GeO: tesis FT y JCTC ya medido; SnO: rotacional 1967 sin Ylj; ningun Uij de KCl del grupo localizado). Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: tabla Dunham KCl sin >=7 (§9.261): Barton et al. 2014 (arXiv:1403.7952) se descarga tras el 403 de §9.251 y su Tabla 2 lista 15 Yij de KCl con orden total maximo 5 (Y41/Y23) y ningun termino >=7; el KCl ya esta integrado por ajuste por etapas (§9.209). Nada nuevo integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: busqueda Dunham >=7 SrO/BaO/CaO y DalSpace (§9.260): consultas OpenAlex OA sin tabla utilizable en resultados principales; DalSpace devuelve pagina-desafio antibot Anubis y Semantic Scholar sigue en 429 para el DOI de Uehara-Ogilvie 2001. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: busqueda Dunham >=7 C2/IBr/H2 (§9.259): consultas OpenAlex OA sin tabla Ylj utilizable en resultados principales (C2: revision PMC y estudios de bandas; IBr: resultados ajenos; H2: modelo algebraico 1982 sin tabla). Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: tesis 1966 LiF/NaF/KCl sin tabla Ylj fiable (§9.258): el PDF OA de Hollowell (UCRL-17019, eScholarship) se descarga pero su OCR degrada tablas y formulas (constantes tradicionales, sin Ylj completo legible); las consultas OpenAlex OA de LiF/SiO no devuelven tabla utilizable. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: busqueda Dunham >=7 CS/MgO/BeO (§9.257): consultas OpenAlex OA sin tabla Ylj utilizable en resultados principales (CS: tesis/articulos sin tabla; MgO/BeO: temas ajenos) y consulta Zenodo Dunham coefficients dataset con resultados por colision de nombre. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: busqueda tabla Dunham KCl (§9.256): consultas OpenAlex OA (Dunham KCl Cabezas; masa-independiente KCl; Cabezas/Cernicharo KCl) sin ningun articulo con tabla Dunham/Uij de KCl en resultados principales; el unico trabajo del grupo sobre haluros alcalinos localizado sigue siendo el NaCl de §9.249-§9.250. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: Josai/LiF/BF sin tabla Dunham (§9.255): el repositorio Josai no expone OAI/busqueda util (404/error) y OpenAlex no registra copia suya del Uehara-Ogilvie 2001; las consultas OA de LiF/BF no devuelven tabla Ylj utilizable. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: busqueda Dunham >=7 CS/SiS/PN (§9.254): consultas OpenAlex OA sin tabla en resultados principales; el JCTC 2025 OA (curis.ku.dk, descargado) no contiene tabla Ylj (Dunham solo en referencias). Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: copia Josai/CORE de Uehara-Ogilvie 2001 no obtenida (§9.253): OpenAlex declara el DOI cerrado sin repositorio con texto completo; CORE registra el articulo como primer resultado pero sin downloadUrl (fullText no disponible en API publica). Sin tabla de LiH obtenida ni integracion; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: primaria LiH identificada sin texto abierto (§9.252): la ref. [8] del capitulo Josai es Uehara-Ogilvie 2001, J. Mol. Spectrosc. 207(2) 143-152 (DOI 10.1006/jmsp.2001.8333, via Crossref); sin copia OA en OpenAlex y TDM de Elsevier con HTTP 400 sin clave. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Documentacion: busqueda Dunham >=7 KCl/LiH/SiO (§9.251): Barton 2014 (KCl) devuelve 403 en Oxford Academic; el capitulo Josai 2012 de LiH se descarga pero no reproduce tabla Yij numerica de LiH; SiO sin tabla en resultados OA principales. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1116 tests).
+
+- Espectroscopia: NaCl completo Dunham (§9.250): resolucion de §9.249: la conversion Watson de la Tabla 5 de Cabezas et al. 2016 (ApJ, OA en IOP) era correcta (U30=0,30804); validada contra las lineas calculadas del propio articulo (Tablas 7/12, residuo <=0,0007 cm-1 medido), se integra el NaCl 23Na35Cl en la op completo con los 23 Yij convertidos (sin ajuste; no publicados a 0.0 declarados). En suite, R(0) contra la linea observada de la Tabla 12. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan resto de especies y >=7 fuera de HCl/CO/HF/DF/NaCl. Sin operaciones nuevas (332); suite a 76 ficheros / 1116 tests.
+- Verificacion: op completo NaCl contra Cabezas et al. 2016 en `test_fisica_datos_espectroscopicos.py`; focalizados (datos espectroscopicos, nucleo, sin_defaults_moderna) en verde; suite de fisica completa en verde.
+
+- Documentacion: NaCl Uij sin integracion (§9.249): la Tabla 5 de Cabezas et al. 2016 (ApJ, OA en IOP) aporta Uij masa-independientes de NaCl con terminos BOB; convertidos a Yij (formula de Watson del articulo) reproducen el spot rotacional de Barton a 5e-6 cm-1 pero los vibracionales quedan a 0,28-0,59 cm-1 (ambas lecturas de U30 probadas; mejor residuo 0,69 cm-1 en v<=4/J<=20): no se integra por validacion cruzada insuficiente. Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1114 tests); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+
+- Espectroscopia: HF/DF completo Dunham (§9.248): tercera y cuarta especies en la op completo de §9.240, con los 41 Yij transcritos de la Tabla 4 de Horiai-Uehara 2011 (Chem. Phys., DOI 10.1016/j.chemphys.2010.12.011, PDF abierto Josai) sin ajuste (incluye orden total hasta 11; la op consume hasta 8 y los no publicados van a 0.0 declarados). Validados contra Coxon-Hajig (HF, 0,00125 cm-1 en v<=4/J<=20) y la Tabla 5 (DF, G1-G0 a 1,8e-6 cm-1), medidos. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan resto de especies y >=7 fuera de HCl/CO/HF/DF. Sin operaciones nuevas (332); suite a 76 ficheros / 1114 tests.
+- Verificacion: op completo HF/DF contra Coxon-Hajig y Tabla 5 en `test_fisica_datos_espectroscopicos.py`; focalizados (datos espectroscopicos, nucleo, sin_defaults_moderna) en verde; suite de fisica completa en verde.
+
+- Espectroscopia: CO completo Dunham (§9.247): segunda especie en la op completo de §9.240, con los 31 Ylj de la Tabla 1 de Pastorek et al. 2021 (JQSRT, DOI 10.1016/j.jqsrt.2021.107521, PDF abierto en UCL Discovery) transcritos sin ajuste (los no publicados, a 0.0 declarados), incluidos terminos de orden total >=7 (Y(9,0), Y(8,0), Y(7,1) no nulos). Validada contra los niveles Li2015 ya integrados (residuo maximo 0,0169 cm-1 en v<=9/J<=40, medido) y en suite R(0) contra valor transcrito. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan resto de especies y >=7 fuera de HCl/CO. Sin operaciones nuevas (332); suite a 76 ficheros / 1110 tests.
+- Verificacion: op completo CO contra Li2015 en `test_fisica_datos_espectroscopicos.py`; focalizados (datos espectroscopicos, nucleo) en verde; suite de fisica completa en verde.
+
+- Documentacion: Springer/CORE CO 2010 sin tabla (§9.246): la pagina Springer muestra solo abstract tras paywall (constantes Dunham de CO calculadas, niveles hasta v=40/J=60 declarados) sin tabla accesible; busqueda por titulo ruso en OpenAlex 0 resultados y CORE sin copia abierta relevante. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1108 tests).
+
+- Documentacion: espejos CO/HF sin tabla Dunham (§9.245): OpenAlex confirma para CO 2010 solo paywall y CyberLeninka 403; Scholaris HF tras desafio antibot Anubis; el arXiv 2110.01991 (HF/DF/TF) se descarga pero no contiene coeficientes Dunham (solo E(nu,0) en Hartree). Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1108 tests).
+
+- Documentacion: busqueda tablas Dunham >=7 (§9.244): OpenAlex OA localiza el articulo CO 2010 (DOI 10.3103/S0027134910050097) pero CyberLeninka devuelve 403 (HTML y PDF); la monografia NSRDS 5 se descarga pero su OCR fusiona las columnas numericas (sin transcripcion fiable); HF/H2/N2 sin tabla en resultados OA. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (332 ops, 76 ficheros / 1108 tests).
+
+- Espectroscopia: isotopologos N2 TRINITY (§9.243): el 15N2 y el 14N-15N se integran desde los ficheros TRINITY enlazados en sus subpaginas de ExoMol (provisional, declarado), con el mismo ajuste por etapas a cuarto orden con dominio declarado (v<=4/J<=20; residuos maximos 0,0231 y 0,0249 cm-1). Se valida contra niveles TRINITY transcritos a traves del motor y se corrige un artefacto textual de §9.242. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan resto de especies y >=7 fuera de HCl. Sin operaciones nuevas (332); suite a 76 ficheros / 1108 tests.
+- Verificacion: niveles spot TRINITY reproducidos por los helpers y R(0) a traves del motor contra E(1,1) transcritos (2255,762436 y 2295,151902 cm-1), residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: N2 desde ExoMol TRINITY (§9.242): el hueco N2-X se cubre con fuente real localizada: la line list TRINITY (cuadrupolo, estado fundamental; provisional con manuscript under review, declarado) integrada con el ajuste por etapas a cuarto orden con dominio declarado (v<=4/J<=20, residuo maximo 0,0267 cm-1). Homonuclear sin filtro de espin en el fichero, declarado. Alimenta la op de cuarto orden y se valida contra niveles TRINITY transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan resto de especies y >=7 fuera de HCl. Sin operaciones nuevas (332); suite a 76 ficheros / 1104 tests.
+- Verificacion: niveles spot TRINITY reproducidos por el helper y R(0) a traves del motor contra E(1,1)=2333,855986 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: isotopologos HCl completo (§9.241): los otros cinco isotopologos del Anexo 1 de Velichko-Mikhailenko 2018 (H37Cl, D35Cl, D37Cl, T35Cl, T37Cl) alimentan la op Dunham completo de §9.240 con transcripcion literal de sus 44 Ylj, validados contra el Anexo 4 a <=8,7e-8 cm-1 (medido). Con ello los seis isotopologos HCl estan en forma truncada y completa. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan N2-X, resto de especies y >=7 fuera de HCl. Sin operaciones nuevas (332); suite a 76 ficheros / 1102 tests.
+- Verificacion: op completa contra el Anexo 4 para los cinco isotopologos en `test_fisica_datos_espectroscopicos.py`; focalizados (datos espectroscopicos, nucleo) en verde; suite de fisica completa en verde.
+
+- Espectroscopia: op Dunham completo y HCl 44 Ylj (§9.240): nueva operacion `niveles_moleculares_dunham_completo` (332) con la suma Dunham completa de 44 terminos Ylj (orden total 1..8, incluidos cruzados y >=7) suministrados en Hz; dataset H35Cl transcrito literal del Anexo 1 de Velichko-Mikhailenko 2018 (ftp.iao.ru/pub/HCl) sin ajuste, validado contra el Anexo 4 a 9,5e-8 cm-1 (medido) y en suite R(0)/P(1) contra valores transcritos. Primer uso de coeficientes >=7 publicados, solo para HCl. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan N2-X, resto de especies y >=7 fuera de HCl. Operaciones a 332; suite a 76 ficheros / 1092 tests.
+- Verificacion: op completa contra Anexo 4 en `test_fisica_datos_espectroscopicos.py`; focalizados (datos espectroscopicos, nucleo) en verde; suite de fisica completa en verde.
+
+- Documentacion: NIST N2 sin datos (§9.239): mole.pl responde Data not found para N2 (sin entrada en la base diatomica), tabla estatica 404 y disearch 500; sin niveles X1Sigma_g+ localizados. 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (331 ops, 76 ficheros / 1090 tests).
+
+- Espectroscopia: T37Cl desde IAO (§9.238): sexta y última especie desde Velichko-Mikhailenko 2018, integrada con el mismo ajuste por etapas sobre los niveles del Anexo 4 (ftp.iao.ru/pub/HCl) a cuarto orden con dominio declarado (v<=2/J<=10, residuo maximo 0,0124 cm-1). Con ella quedan los seis isotopologos del Anexo 4 integrados. Alimenta la op de cuarto orden y se valida contra niveles transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan N2-X, resto de especies y >=7. Sin operaciones nuevas (331); suite a 76 ficheros / 1090 tests.
+- Verificacion: niveles spot del Anexo 4 reproducidos por el helper y R(0) a traves del motor contra E(1,1)-E(0,0)=1743,0501326 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: T35Cl desde IAO (§9.237): quinta especie desde Velichko-Mikhailenko 2018, integrada con el mismo ajuste por etapas sobre los niveles del Anexo 4 (ftp.iao.ru/pub/HCl) a cuarto orden con dominio declarado (v<=2/J<=10, residuo maximo 0,0126 cm-1). Isotopologo tritiado del HCl de §9.233. Alimenta la op de cuarto orden y se valida contra niveles transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan N2-X, resto de especies y >=7. Sin operaciones nuevas (331); suite a 76 ficheros / 1088 tests.
+- Verificacion: niveles spot del Anexo 4 reproducidos por el helper y R(0) a traves del motor contra E(1,1)-E(0,0)=1746,7366856 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: D37Cl desde IAO (§9.236): cuarta especie desde Velichko-Mikhailenko 2018, integrada con el mismo ajuste por etapas sobre los niveles del Anexo 4 (ftp.iao.ru/pub/HCl) a cuarto orden con dominio declarado (v<=2/J<=10, residuo maximo 0,0277 cm-1). Isotopologo deuterado del HCl de §9.233. Alimenta la op de cuarto orden y se valida contra niveles transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan N2-X, resto de especies y >=7. Sin operaciones nuevas (331); suite a 76 ficheros / 1086 tests.
+- Verificacion: niveles spot del Anexo 4 reproducidos por el helper y R(0) a traves del motor contra E(1,1)-E(0,0)=2098,5878397 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: DCl D35Cl desde IAO (§9.235): tercera especie desde Velichko-Mikhailenko 2018, integrada con el mismo ajuste por etapas sobre los niveles del Anexo 4 (ftp.iao.ru/pub/HCl) a cuarto orden con dominio declarado (v<=2/J<=10, residuo maximo 0,0279 cm-1). Isotopologo deuterado del HCl de §9.233. Alimenta la op de cuarto orden y se valida contra niveles transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan N2-X, resto de especies y >=7. Sin operaciones nuevas (331); suite a 76 ficheros / 1084 tests.
+- Verificacion: niveles spot del Anexo 4 reproducidos por el helper y R(0) a traves del motor contra E(1,1)-E(0,0)=2101,6178701 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: H37Cl desde IAO (§9.234): segunda especie desde Velichko-Mikhailenko 2018, integrada con el mismo ajuste por etapas sobre los niveles del Anexo 4 (ftp.iao.ru/pub/HCl) a cuarto orden con dominio declarado (v<=2/J<=10, residuo maximo 0,118 cm-1). Isotopologo del HCl de §9.233. Alimenta la op de cuarto orden y se valida contra niveles transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan N2-X, resto de especies y >=7. Sin operaciones nuevas (331); suite a 76 ficheros / 1082 tests.
+- Verificacion: niveles spot del Anexo 4 reproducidos por el helper y R(0) a traves del motor contra E(1,1)-E(0,0)=2904,1103164 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: HCl H35Cl desde IAO (§9.233): primera especie no-ExoMol de la serie, integrada con el mismo ajuste por etapas sobre los niveles calculados publicados del Anexo 4 de Velichko-Mikhailenko 2018 (ftp.iao.ru/pub/HCl; la suma Dunham completa del Anexo 1 los reproduce a 9,5e-8 cm-1, medido), a cuarto orden con dominio declarado (v<=2/J<=10, residuo maximo 0,119 cm-1). Alimenta la op de cuarto orden y se valida contra niveles transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0): quedan N2-X, resto de especies y >=7. Sin operaciones nuevas (331); suite a 76 ficheros / 1080 tests.
+- Verificacion: niveles spot del Anexo 4 reproducidos por el helper y R(0) a traves del motor contra E(1,1)-E(0,0)=2906,2463097 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Documentacion: NIST HCl sin tabla Dunham (§9.232): mole.pl responde para HCl pero disearch solo devuelve 3 lineas rotacionales vib=0 y la ruta estatica Tables/HCl.html enlazada da 404 en 4 variantes; autores SPIE 2016 identificados (Velichko/Mikhailenko) sin copia abierta. Nada integrado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (331 ops, 76 ficheros / 1078 tests).
+
+- Documentacion: agotamiento singlete acotado (§9.231): la serie AlHambra queda completa (sin registro 26Al2H) y las consultas ThO/VBATHY no aportan otra especie; sumado a §9.218/§9.221/§9.222/§9.223, no queda dataset singlete localizado sin integrar en las fuentes consultadas. HCl/N2-X/>=7 siguen abiertos (9.12.2 Parcial-Cubierto 35/1/0). Sin cambio de codigo ni de conteos (331 ops, 76 ficheros / 1078 tests).
+
+- Documentacion: tablas Dunham HCl no obtenidas (§9.230): OpenAlex aporta el abstract SPIE 2016 (ajuste HCl 7,4-18075 cm-1) pero Unpaywall confirma ambos DOI cerrados sin PDF abierto y Semantic Scholar respondio 429; sin tablas no se integra ningun coeficiente. 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (331 ops, 76 ficheros / 1078 tests).
+
+- Documentacion: busqueda HCl/N2-X/>=7 en OpenAlex/ExoMol (§9.229): referencias Dunham de HCl localizadas (SPIE 2016 DOI 10.1117/12.2249239; J. Mol. Struct. 2010 DOI 10.1016/j.theochem.2010.01.037) pero sin tablas obtenidas (paywall, stubs DOI, Crossref 429); pagina ExoMol HCl solo con .broad de HITRAN, sin estados; HITRAN By-Molecule 404. Nada integrado ni inventado; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (331 ops, 76 ficheros / 1078 tests).
+
+- Espectroscopia: AlD desde ExoMol AlHambra (§9.228): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio declarado (v<=2/J<=10, residuo maximo 0,0355 cm-1): fuera del dominio fallo medido de 1521,64 cm-1 con el ajuste estandar. Isotopologo deuterado 27Al2H del AlH de §9.199, declarado. Alimenta la op de cuarto orden y se valida contra niveles AlHambra transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1078 tests.
+- Verificacion: niveles spot AlHambra reproducidos por el helper y R(0) a traves del motor contra E(1,1)=1188,370789 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: 26AlH desde ExoMol AlHambra (§9.227): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio bajo declarado (v<=1/J<=10, residuo maximo 0,038 cm-1): v>=2 perturbado como en el isotopologo principal (§9.199), fuera del dominio con residuos medidos (5221,81 cm-1 con el ajuste estandar). Isotopologo del AlH principal, declarado. Alimenta la op de cuarto orden y se valida contra niveles AlHambra transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1076 tests.
+- Verificacion: niveles spot AlHambra reproducidos por el helper y R(0) a traves del motor contra E(1,1)=1638,399396 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: 41K37Cl desde ExoMol Barton (§9.226): especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,031 cm-1 en ambos), alimentando las ops de cuarto/sexto orden y validada contra niveles Barton transcritos a traves del motor. Isotopologo del KCl de §9.209. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1074 tests.
+- Verificacion: niveles spot Barton reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=270,560524 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: 39K37Cl desde ExoMol Barton (§9.225): especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,033 cm-1 en ambos), alimentando las ops de cuarto/sexto orden y validada contra niveles Barton transcritos a traves del motor. Isotopologo del KCl de §9.209. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1071 tests.
+- Verificacion: niveles spot Barton reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=273,806909 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: 23Na37Cl desde ExoMol Barton (§9.224): especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,105 cm-1 en ambos), alimentando las ops de cuarto/sexto orden y validada contra niveles Barton transcritos a traves del motor. Isotopologo del NaCl de §9.207. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1068 tests.
+- Verificacion: niveles spot Barton reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=357,42808 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: 41K35Cl desde ExoMol Barton (§9.223): especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,033 cm-1 en ambos), alimentando las ops de cuarto/sexto orden y validada contra niveles Barton transcritos a traves del motor. Isotopologo del KCl de §9.209. Las busquedas AlCl/GaF/LiF no localizaron registro nuevo. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1065 tests.
+- Verificacion: niveles spot Barton reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=274,560981 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: 13C2 desde ExoMol 8states (§9.222): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio declarado (v<=2/J<=10, residuo maximo 0,152 cm-1): fuera del dominio fallo medido de 9,92 cm-1 con el ajuste estandar. Isotopologo del C2 de §9.200; ajuste sobre los niveles listados (homonuclear sin filtro de espin). Las busquedas AgH/TlH/RbCl no localizaron registro. Alimenta la op de cuarto orden y se valida contra niveles 8states transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1062 tests.
+- Verificacion: niveles spot 8states reproducidos por el helper y R(0) a traves del motor contra E(1,1)=1759,938404 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Documentacion: busqueda adicional singletes/HCl/N2-X/>=7 (§9.221): consultas Zenodo CuH/AuH/ZnO/SnO/BH sin registro nuevo, HCl/N2-X con las mismas ausencias de §9.198/§9.212 (WCCRMT reconfirmado triplete; paginas HITRAN2020 HTTP 404) y PH LaTY localizado pero triplete X3Sigma- no integrable con las ops de singlete. Conclusion acotada sin afirmar exhaustividad; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (331 ops, 76 ficheros / 1060 tests).
+
+- Espectroscopia: 3He2H+ desde ExoMol ADJSAAM (§9.220): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio declarado (v<=2/J<=6, solo niveles ligados b, residuo maximo 0,257 cm-1): fuera del dominio fallos medidos de 33,73 cm-1 en v<=4/J<=20. Cation molecular 3HeD+ (medido viable en la sonda de §9.219 e integrado ahora). Alimenta la op de cuarto orden y se valida contra niveles ADJSAAM transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1060 tests.
+- Verificacion: niveles spot ADJSAAM reproducidos por el helper y R(0) a traves del motor contra E(1,1)=2465,581051 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: HD+ desde ExoMol ADJSAAM (§9.219): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio minimo declarado (v<=1/J<=6, solo niveles ligados b, residuo maximo 0,345 cm-1): fuera del dominio fallos medidos de 112,01 cm-1 en v<=4/J<=20. Cation molecular 1H2H+, declarado. El 3He2H+ ADJSAAM quedo medido viable (0,257 en v<=2/J<=6) sin integrar en esta wave. Alimenta la op de cuarto orden y se valida contra niveles ADJSAAM transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1058 tests.
+- Verificacion: niveles spot ADJSAAM reproducidos por el helper y R(0) a traves del motor contra E(1,1)=1954,837664 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: HeD+ desde ExoMol ADJSAAM (§9.218): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio declarado (v<=2/J<=6, solo niveles ligados b, residuo maximo 0,200 cm-1): fuera del dominio fallos medidos de 17,13 cm-1 en v<=4/J<=20. Isotopologo deuterado 4He2H+ del HeH+ de §9.215. Las busquedas de cationes BeH+/CH+/MgH+ solo devolvieron neutros dobletes (no integrados). Alimenta la op de cuarto orden y se valida contra niveles ADJSAAM transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1056 tests.
+- Verificacion: niveles spot ADJSAAM reproducidos por el helper y R(0) a traves del motor contra E(1,1)=2348,667146 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Documentacion: exclusiones H2/HD (§9.217): se documentan con numeros medidos las exclusiones de H2 RACPPK (Zenodo 5716975; minimos 1,31 cm-1 en v<=1/J<=6) y HD ADJSAAM (5716973, solo b; 0,645 cm-1 en v<=1/J<=6), por encima del rango aceptado en HeH+/3HeH+; ninguna se integra. Sin cambio de codigo ni de conteos (331 ops, 76 ficheros / 1054 tests); 9.12.2 sigue Parcial-Cubierto (35/1/0).
+
+- Espectroscopia: 3HeH+ desde ExoMol ADJSAAM (§9.216): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio minimo declarado (v<=1/J<=6, solo niveles ligados b, residuo maximo 0,351 cm-1): fuera del dominio la expansion falla (medido 225,53 cm-1 en v<=4/J<=20). Isotopologo 3He1H+ del HeH+ de §9.215. El H2 RACPPK medido en la sonda queda sin integrar (formato de 5 tokens). Alimenta la op de cuarto orden y se valida contra niveles ADJSAAM transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1054 tests.
+- Verificacion: niveles spot ADJSAAM reproducidos por el helper y R(0) a traves del motor contra E(1,1)=3060,469917 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: HeH+ desde ExoMol ADJSAAM (§9.215): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio minimo declarado (v<=1/J<=6, solo niveles ligados b, residuo maximo 0,305 cm-1): fuera del dominio la expansion falla (medido 187,13 cm-1 en v<=4/J<=20). Cation molecular 4He1H+, declarado en la procedencia. Alimenta la op de cuarto orden y se valida contra niveles ADJSAAM transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1052 tests.
+- Verificacion: niveles spot ADJSAAM reproducidos por el helper y R(0) a traves del motor contra E(1,1)=2972,586816 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: CaO desde ExoMol VBATHY (§9.214): decimosexta especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,193/0,244 cm-1), alimentando las ops de cuarto/sexto orden y validada contra niveles VBATHY transcritos a traves del motor (tol. spot 0,05 declarada). Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1050 tests.
+- Verificacion: niveles spot VBATHY reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=723,331221 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: NaD desde ExoMol Rivlin (§9.213): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio bajo declarado (v<=2/J<=10, residuo maximo 0,0205 cm-1): fuera del dominio la expansion no representa Rivlin (medido 11,37 cm-1 en v<=9/J<=40). Isotopologo 23Na2H, distinto del 23Na1H de §9.210, declarado en la procedencia. Alimenta la op de cuarto orden y se valida contra niveles Rivlin transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1047 tests.
+- Verificacion: niveles spot Rivlin reproducidos por el helper y R(0) a traves del motor contra E(1,1)=830,952968 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Documentacion: busqueda adicional >=7/HCl/N2-X (§9.212): ampliacion de §9.198 sobre API de Zenodo (4 consultas), paginas CDMS y HITRANonline el 2026-12-14, sin fuente integrable nueva (sin estados HCl diatomicos, sin niveles N2-X, sin coeficientes Dunham >=7 obtenidos; ficheros HITRAN tras registro). Conclusion acotada sin afirmar exhaustividad; 9.12.2 sigue Parcial-Cubierto (35/1/0). Sin cambio de codigo ni de conteos (331 ops, 76 ficheros / 1045 tests).
+
+- Espectroscopia: ScH desde ExoMol LYT (§9.211): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio minimo declarado (v<=1/J<=10, residuo maximo 0,139 cm-1): el estado X de LYT esta perturbado (medido en la generacion: 4452,56 cm-1 con el ajuste estandar) y el ajuste vibracional es interpolacion local a v<=5. Alimenta la op de cuarto orden y se valida contra niveles LYT transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1045 tests.
+- Verificacion: niveles spot LYT reproducidos por el helper y R(0) a traves del motor contra E(1,1)=1557,540746 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: NaH desde ExoMol Rivlin (§9.210): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio bajo declarado (v<=2/J<=10, residuo maximo 0,094 cm-1): fuera del dominio la expansion no representa Rivlin (medido 28,44 cm-1 en v<=9/J<=40). Solo isotopologo principal 23Na1H; el registro 23Na2H es NaD y no se integro. Alimenta la op de cuarto orden y se valida contra niveles Rivlin transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1043 tests.
+- Verificacion: niveles spot Rivlin reproducidos por el helper y R(0) a traves del motor contra E(1,1)=1142,499841 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: KCl desde ExoMol Barton (§9.209): especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,035 cm-1 en ambos), alimentando las ops de cuarto/sexto orden y validada contra niveles Barton transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1041 tests.
+- Verificacion: niveles spot Barton reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=277,759558 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: LiH desde ExoMol CLT (§9.208): especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio bajo declarado (v<=2/J<=10, residuo maximo 0,254 cm-1): fuera del dominio la expansion no representa CLT (medido 122,58 cm-1 en v<=9/J<=40) y el sexto orden se descarto por mal condicionamiento. Alimenta la op de cuarto orden y se valida contra niveles CLT transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1038 tests.
+- Verificacion: niveles spot CLT reproducidos por el helper y R(0) a traves del motor contra E(1,1)=1374,877 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: NaCl desde ExoMol Barton (§9.207): octava especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,110 cm-1 en ambos), alimentando las ops de cuarto/sexto orden y validada contra niveles Barton transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1036 tests.
+- Verificacion: niveles spot Barton reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=361,287167 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Cumplimiento de nombres: referencias de seccion en cabeceras (§9.206): pasada menor que anade la referencia § a la cabecera de los cinco modulos `datos_*.py` creados desde §9.180, aplicando la regla permanente (nombre por contenido/dominio; trazabilidad de wave en cabecera, nunca en el nombre). Sin cambio de comportamiento ni de conteos (331 ops, 76 ficheros / 1033 tests).
+
+- Espectroscopia: MgO desde ExoMol LiTY (§9.205): septima especie integrada con el mismo ajuste por etapas, a cuarto orden con dominio bajo declarado (v<=4/J<=20, residuo maximo 0,166 cm-1): el nivel v=6 de LiTY esta perturbado (medido en la generacion) y queda fuera con los numeros en la procedencia. Alimenta la op de cuarto orden y se valida contra niveles LiTY transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1033 tests.
+- Verificacion: niveles spot LiTY reproducidos por el helper y R(0) a traves del motor contra E(1,1)=775,87108 cm-1, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: PN desde ExoMol YYLT (§9.204): octava especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,314 cm-1 en ambos), alimentando las ops de cuarto/sexto orden y validada contra niveles YYLT transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1031 tests.
+- Verificacion: niveles spot YYLT reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=1324,70497 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: SiO desde ExoMol EBJT (§9.203): septima especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,052 cm-1 en ambos), alimentando las ops de cuarto/sexto orden y validada contra niveles EBJT transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1028 tests.
+- Verificacion: niveles spot EBJT reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=1231,054986 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: CS desde ExoMol JnK (§9.202): sexta especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuos maximos en dominio 0,063/0,078 cm-1), alimentando las ops de cuarto/sexto orden y validada contra niveles JnK transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1025 tests.
+- Verificacion: niveles spot JnK reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=1273,783714 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: SiS desde ExoMol UCTY (§9.201): quinta especie integrada con el mismo ajuste por etapas, a cuarto y sexto orden (residuo maximo en dominio 0,0064 cm-1 en ambos, sin degradacion al subir de orden), alimentando las ops de cuarto/sexto orden y validada contra niveles UCTY transcritos a traves del motor. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1022 tests.
+- Verificacion: niveles spot UCTY reproducidos por los helpers y R(0) de cuarto/sexto orden contra E(1,1)=745,079035 cm-1, residuos de dominio en las procedencias, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: C2 desde ExoMol 8states (§9.200): cuarta especie integrada con el mismo ajuste por etapas (vibracional v<=8; rotacional v<=4/J<=20, residuo maximo 0,205 cm-1), alimentando la op de cuarto orden; homonuclear: solo niveles J par en la fuente y transiciones formales del modelo declaradas en los tests. El intento a sexto orden se descarto en la generacion (degradaba el ajuste vibracional). Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1019 tests.
+- Verificacion: niveles spot 8states reproducidos por el helper (tol 0,05 cm-1) y coherencia motor-modelo en R(2) formal, residuo de dominio en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: AlH desde ExoMol AlHambra (§9.199): tercera especie integrada con el mismo ajuste por etapas (vibracional v<=8 residuo 0,0065 cm-1; rotacional solo v<=1/J<=10 declarado por niveles perturbados a v>=2, medido en la generacion), alimentando la op de cuarto orden y validada a traves del motor contra niveles transcritos. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1017 tests.
+- Verificacion: niveles spot AlHambra reproducidos por el helper y R(0) del motor a ±0,05 cm-1, residuo de dominio conservado en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: busqueda evidenciada N2/HCl y Dunham >=7 (§9.198): wave documental sin cambios de codigo. Fuentes consultadas sin datos integrables adicionales: NIST MolSpec (servicio de lineas, sin tablas de constantes), WebBook (sin constantes diatomicas para CO), portal NIST Diatomic Spectral Database (texto de revision sin tablas numericas), Zenodo/ExoMol (WCCRMT de 14N2 es solo el sistema triplete, sin niveles X; ajuste F3 del A3Sigma_u+ con residuo maximo 2,08 cm-1 excluido por falta de terminos de espin en la base de las ops, precedente LF7), HCl sin registro diatomico en Zenodo y CDMS sin pagina 14N14N. Conclusion acotada a las fuentes consultadas. Sin cambio de conteos (331 ops, 76 ficheros / 1015 tests verificados por collect-only).
+
+- Espectroscopia: Dunham de CO desde ExoMol (§9.196): el ajuste derivado de ExoMol se amplia a CO de sexto orden (grado 7 vibracional + jj^7; residuo en dominio 0,0234 cm-1, sin degradacion) alimentando la op de sexto orden, y al HF Coxon-Hajig a cuarto orden con dominio bajo declarado (v<=2/J<=10, residuo medido 1,01 cm-1). Busqueda evidenciada sin registro HCl diatomico en Zenodo ni coeficientes >=7 publicados. Acota 9.12.2 sin cambio de veredicto (35/1/0). Sin operaciones nuevas (331); suite a 76 ficheros / 1015 tests.
+- Verificacion: niveles spot Li2015 y Coxon-Hajig reproducidos por los helpers y transiciones R(0) a traves de las ops de sexto/cuarto orden a +/-0,05 cm-1, residuos de ajuste conservados en la procedencia, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Espectroscopia: Dunham de CO desde ExoMol (§9.196): `datos_dunham_exomol.py` integra coeficientes Dunham derivados por ajuste declarado a los niveles Li2015 de ExoMol (Zenodo 5716770), alimentando la op de cuarto orden con z_e/f_e/L_e/M_e que CCCBDB no publica; residuo max. 0,0234 cm-1 en dominio y validacion a traves del motor contra niveles transcritos. Acota 9.12.2 sin cambio de veredicto (35/1/0): solo CO y hasta cuarto orden. Sin operaciones nuevas (331); suite a 76 ficheros / 1012 tests.
+- Verificacion: ajuste por etapas con residuos medidos (vibracional/Chebyshev v<=12, rotacional v<=9/J<=40), concordancia omega_e/x_e con CCCBDB y transiciones R(0)/P(1) del motor contra niveles Li2015 a ±0,05 cm-1, en `test_fisica_datos_espectroscopicos.py`; suite de fisica completa en verde.
+
+- Fluidos: solver Navier-Stokes 2D acotado (§9.195): `navier_stokes_canal_2d` (MAC escalonado, Chorin con proyección FFT, modos couette/poiseuille desde el reposo; estabilidad explícita y presupuesto declarados con rechazo cerrado; segundo camino perfil estacionario analítico). Por decisión de alcance del usuario cierra NO04 y la fila 9.6.2 pasa a Cubierto (35/1/0); la validación externa queda sin no soportados declarados. Registro a 331 operaciones; suite a 76 ficheros / 1009 tests.
+- Verificación: Couette y Poiseuille estacionarios desde el reposo contra los perfiles exactos (errores 0,12 %/0,24 % en prototipo), discrepancia declarada a tiempo corto y rechazos por estabilidad/modo/rejilla/presupuesto, en `test_fisica_cobertura_clasica.py`; suite de física completa en verde.
+
+- Electrostatica: singularidades y limites geometricos (§9.194): nueva op `singularidades_campos_electrostaticos` con modos punto (divergencia 1/r y 1/r² con factores por decada exactos; segundo camino por diferencias de V) y esfera conductora (interior nulo, exterior puntual, salto σ/ε0 en superficie; segundo camino Gauss/ε0), con paso LaTeX (puerta de electricidad a 31 reglas; sin defaults EM a 72 ops). Cierra 9.7.2 y corrige el texto obsoleto de 9.7.5 (histeresis ya implementada en §9.184), sin cambio de veredictos (34/1/1). Registro a 330 operaciones; suite a 76 ficheros / 1005 tests.
+- Verificacion: casos a mano (punto q=1e-6 a r=0.1 con factores x10/x100; esfera interior/exterior/superficie) y rechazos (tipo desconocido, radios no positivos), en `test_physics_electrostatica_capacidad.py`; suite de fisica completa en verde.
+
+- Termo/EM: volumen de control y contorno generales (§9.193): `balance_volumen_control_abierto` aplica masa/energía/momento estacionarios a corrientes suministradas con residuos reportados y sello por tolerancia (fuerza de pared incluida), y `condiciones_contorno_em_general` verifica las cuatro condiciones de contorno para fasores suministrados con K y σ_s superficiales. Cierra los huecos menores de 9.9.2/9.9.3 y 9.7.7 sin cambio de veredictos (34/1/1). Registro a 329 operaciones; suite a 76 ficheros / 1003 tests.
+- Verificación: turbina a mano (W=4,8905 MW, pared 3700 N; desbalance 1 kg/s discrepante) e interfaz exacta/con K/violación E_t (residuo 0,1 V/m), en `test_fisica_cobertura_clasica.py` y `test_physics_ones_cw.py`; suite de física completa en verde.
+
+- Fluidos/EM: vasos estratificados y penetración (§9.192): `vasos_comunicantes_estratificados` resuelve el equilibrio en U de dos ramas con dos inmiscibles (balance de presiones + conservación de volúmenes; rechazo si el ligero llega al fondo) y `profundidad_penetracion_em` evalúa δ=1/α en medio con pérdidas (segundo camino γ compleja; régimen por tangente de pérdidas). Cierra los huecos menores de 9.6.1 y 9.7.8 sin cambio de veredictos (34/1/1). Registro a 327 operaciones; suite a 76 ficheros / 1000 tests.
+- Verificación: vaso a mano (h1=1,1 m, δ=0,2 m) y secciones desiguales; cobre 1 MHz δ=65,19 µm (~66 µm de libro) y dieléctrico 1 GHz δ=1,062 m, en `test_fisica_cobertura_clasica.py` y `test_physics_electromagnetismo_circuitos.py`; suite de física completa en verde.
+
+- Mecánica: hodógrafa y masa variable general (§9.191): `hodografa_trayectoria` construye la curva hodógrafa desde muestras planas de velocidad (longitud, área de abanico con signo y giro total; segundo camino por determinantes) y `masa_variable_general` integra Meshchersky RK4 con fuerzas/masas suministradas (segundo camino por segmentos con empuje analítico). Ambas con paso LaTeX (puerta de mecánica a 41 reglas; sin defaults a 37 ops). Cierra los huecos menores de 9.4.1 y 9.4.5 sin cambio de veredictos (34/1/1). Registro a 325 operaciones; suite a 76 ficheros / 996 tests.
+- Verificación: hodógrafa circular/rectilínea a mano, masa variable contra Tsiolkovsky y cohete con gravedad exactos, y rechazos (muestra única, velocidad 3D, masa nula), en `test_fisica_latex_pasos_mecanica.py`; suite de física completa en verde.
+
+- Mecánica/electrostática: período no armónico y multipolos (§9.190): `periodo_oscilacion_cuadratura` integra T=2∫√(m/2)·dx/√(E−U(x)) sobre muestras de potencial (sustitución senoidal, límites analíticos en cruces, segundo camino Simpson/2) y `multipolos_cargas_puntuales` descompone el potencial hasta octupolo de Legendre con dominio |r|>max|r_i| declarado. Ambas con paso LaTeX (puertas de mecánica/electricidad a 39/30 reglas; mecánica sin defaults a 35 ops). Cierra los huecos menores de 9.4.4 y 9.7.1 sin cambio de veredictos (34/1/1). Registro a 323 operaciones; suite a 76 ficheros / 993 tests.
+- Verificación: oráculos analíticos armónico (2π√(m/k)) y cuártico (Gamma), términos multipolares en eje y dipolo axial a mano, y rechazos (cruces ≠ 2, pendiente nula, punto dentro de la esfera de cargas), en `test_fisica_latex_pasos_mecanica.py` y `test_physics_electrostatica_capacidad.py`; puertas LaTeX (KaTeX + oráculo sympy) y suite de física completa en verde.
+
+- Óptica/vibraciones: actividad óptica y transmisibilidad (§9.189): dos ops sin datos externos — `actividad_optica` (ley de Biot con exceso enantiomérico obligatorio; segundo camino ruta SI; cubierta por la puerta de ablación sin defaults, actualizada a 13 ops) y `aislamiento_vibraciones_transmisibilidad` (TR(r,ζ) con segundo camino complejo y rechazo en resonancia sin amortiguar). Cierran los huecos menores de 9.11.2 y 9.8.1 sin cambio de veredictos (34/1/1). Registro a 321 operaciones; suite a 76 ficheros / 987 tests.
+- Verificación: casos a mano (Biot 6,65° sacarosa; TR(3;0,05)=0,130412; TR(1;0,1)=√26) y rechazos, en `test_physics_acustica_optica.py` y `test_fisica_problemas_clasicos.py`; puerta sin defaults y suite de física completa en verde.
+
+- Nuclear: secciones eficaces evaluadas rápidas (§9.188): `datos_secciones.py` transcribe σt/σf/σγ de 235U (ENDF/B-VII.1 vía NNDC SigmaCalc, E ≥ 0,1 MeV) y la op `secciones_eficaces_235u_evaluadas` interpola log-log (declarado) con rechazo fuera de rejilla, alimentando también el motor de secciones. Cierra 9.12.3 en la matriz (34/1/1) con subconjunto declarado (sin térmica/resonancias ni otros nucleidos). Registro a 319 operaciones; suite a 76 ficheros / 984 tests.
+- Verificación: nodos contrastados (σf(2 MeV), σt(14 MeV), σγ(1 MeV)), coherencia σt = Σ parciales en la transcripción, interpolación/rechazos e integración con `secciones_eficaces_reaccion`, en `test_fisica_particulas_reacciones.py`; suite de física completa en verde.
+
+- Termodinámica: sobrecalentado IAPWS-IF97 y Rankine sobrecalentado (§9.187): rejilla de 82 puntos (P×T, solo sobrecalentada) en `datos_vapor.py` con interpolación bilineal declarada y rechazo cerrado; ops `propiedades_sobrecalentado_agua` y `rankine_sobrecalentado` (Rankine completo desde el enunciado, validado a 10 MPa/500 °C→25 °C con η=0,43007). NO02 cerrado y 9.9.4 pasa a Cubierto (33/1/2). Registro a 318 operaciones; suite a 76 ficheros / 980 tests.
+- Verificación: puntos contraste Cengel A-6 (10 MPa/500 °C y 1 MPa/300 °C), interpolación, rechazos (bajo Tsat, fuera de rejilla, salida de turbina no saturada) e integración Rankine sobrecalentado, en `test_fisica_cobertura_clasica.py`; suite de física completa en verde.
+
+- Termodinámica: vapor saturado IAPWS-IF97 (§9.186): `datos_vapor.py` transcribe la saturación generada por la formulación industrial IAPWS-IF97 (rejilla 0,01–350 °C, contraste Cengel A-4 en la procedencia) y la op `propiedades_saturacion_agua` interpola linealmente (declarado) fallando cerrado fuera de rejilla. El Rankine saturado ya se resuelve desde el enunciado alimentando el motor de ciclos (validado a 200/25 °C, η=0,3269); NO02 sale de los no soportados. Sin sobrecalentado: 9.9.4 sigue Parcial; 9.9.1 pasa a Cubierto (32/1/3). Registro a 316 operaciones; suite a 76 ficheros / 976 tests.
+- Verificación: puntos de tabla contrastados con Cengel A-4 (100 °C: P, hf, hg, sg con tolerancias de concordancia IF97-Cengel), interpolación y rechazo fuera de rejilla, e integración Rankine saturado a través de `ciclos_termicos_avanzados`, en `test_fisica_cobertura_clasica.py`; suite de física completa en verde.
+
+- Nuclear: masas y Q desde AME2020 (§9.185): `datos_nucleares.py` transcribe las 3558 filas del fichero oficial mass.mas20 (AME2020, Chin. Phys. C 45, 030002/030003; acceso 2026-12-14 vía mirror con cabecera oficial) y dos ops nuevas (PHY-NUC-001) calculan la energía de enlace y el valor Q con segundo camino en las columnas del propio fichero. Acota 9.12.3 (sigue Parcial: las σ(E) evaluadas siguen siendo de entrada). Registro a 315 operaciones; suite a 76 ficheros / 972 tests.
+- Verificación: las 3558 entradas reproducen la columna de enlace por nucleón (máx. 0,51 keV de diferencia; tol. declarada 1 keV), submuestra a través del motor, y Qα(238U)=4,269858 MeV frente a 4,270 MeV publicado, en `test_fisica_particulas_reacciones.py`; suite de física completa en verde.
+
+- Materiales: interacción entre hysterones por campo medio (§9.184): nueva op `histeresis_preisach_campo_medio` (PHY-MAT-004) con campo efectivo u = H + λ·M (λ suministrado), punto fijo exacto por paso sobre las configuraciones discretas y rechazo cerrado si hay ciclo sin punto fijo. Con λ=0 se reduce exactamente a la elemental (oráculo cruzado entre operaciones). Cierra 9.10.2 en la matriz (31 Cubierto, 1 Parcial-Cubierto, 4 Parcial). Registro a 313 operaciones; suite a 76 ficheros / 968 tests.
+- Verificación: caso a mano de relay único (λ=0,02 retrasa la conmutación descendente y el trabajo pasa de 15 a 17 J/m3), ciclo λ<0 rechazado y reducción λ=0 exacta, en `test_fisica_materiales_respuesta.py`; suite de física completa en verde.
+
+- Relatividad/partículas: reparto N-cuerpos en marco arbitrario (§9.183): nueva op `colision_relativista_multicuerpo_laboratorio` (PHY-PAR-002) con masas y momentos de laboratorio de iniciales/finales en marco arbitrario, cierre obligatorio del cuadrimomento total (tol. rel. 1e-9; sin cierre, rechazo) y segundo camino invariante sqrt(s)/suma CM. Cierra 9.12.4 y 9.12.5 en la matriz (30 Cubierto, 1 Parcial-Cubierto, 5 Parcial); los momentos finales siguen siendo entrada declarada. Registro a 312 operaciones; suite a 76 ficheros / 965 tests.
+- Verificación: decaimiento en reposo y en movimiento (beta=0,6 recuperado), tres cuerpos no colineal (0,4/0,3/0,3) y rechazo sin cierre, en `test_fisica_particulas_reacciones.py`; suite de física completa en verde.
+
+- Cuántica: degeneración unificada (§9.182): nueva op `degeneracion_sistema_cuantico` (PHY-QNT-001) que demuestra por enumeración explícita las degeneraciones de los sistemas canónicos —hidrogenoide n² y con espín 2n², oscilador 3D isótropo (N+1)(N+2)/2, rotor 2l+1 y caja cúbica por permutaciones— con alcance declarado (caja cúbica; sin campos ni interacciones). Cierra 9.12.1 en la matriz (pasa a Cubierto, 28/1/1/6). Registro a 311 operaciones; suite a 76 ficheros / 961 tests.
+- Verificación: valores a mano por sistema, oráculo cruzado con `rotor_rigido_energetico` en l=3 y rechazo cerrado de entradas inválidas, en `test_fisica_cuantica_estados.py`; suite de física completa en verde.
+
+- Catálogo: GaN wurtzita con fuente única (§9.181): `materiales.py` incorpora el conjunto completo desde Ioffe NSM (Eg(0) 3,47 eV, Varshni Bougrov 2001 α=7,7e-4 β=600 que reproduce el Eg300 tabulado 3,39 eV como 3,393; Nc 2,3e18, Nv 4,6e19, εr 8,9; ni(300) derivado con la fórmula de la misma fuente y declarado). NO03 sale de los no soportados de la validación externa (quedan NO02/NO04); el consumidor de CircuitsLab deriva la tabla genéricamente e incluye el GaN. Sin operaciones nuevas (310); suite a 76 ficheros / 957 tests. La fila 9.10.2 sigue Parcial (interacción entre hysterones).
+- Verificación: tests nuevos (catálogo GaN, Varshni frente a Eg300 tabulado con tol. 0,01 por el redondeo de la fuente, identidad ni recomputada desde Nc/Nv y las constantes, y `semiconductor_canonico` con GaN a través del motor) más dos aserciones previas de ausencia de GaN actualizadas; focalizados de núcleo, cobertura, validación, estado sólido y Circuits CI9 en verde.
+
+- Datos: catálogo de vidrios SCHOTT con fuente (§9.180): `datos_vidrios.py` transcribe 156 vidrios del libro SCHOTT-optical de refractiveindex.info (Sellmeier del catálogo Zemax de SCHOTT 2017-01-20b, 293 K, acceso 2026-12-14) y la op `dispersion_vidrio_catalogo` evalúa n(λ) fallando cerrado fuera del rango de la fuente, con segundo camino nd/Vd de catálogo; LF7 obsolete excluido declarado y 2 vidrios sin glass_code (None). Cierra el hueco de catálogos de 9.11.1 (pasa a Cubierto). Registro a 310 operaciones; suite a 76 ficheros / 953 tests.
+- Verificación: las 156 entradas reproducen nd (|Δ| ≤ 5,005e-6, tol. 1e-5) y Vd (|Δ| ≤ 0,0092, tol. 0,02) del catálogo fuente a través de la op (control de transcripción declarado, no medición independiente); tests nuevos en `test_fisica_datos_vidrios.py` y suite de física completa en verde.
+
+- Docs: sincronización documental completa (§9.179): columnas de módulo fuente del catálogo y del inventario actualizadas a los hogares canónicos EM de §9.175 para las 8 ops movidas; anotaciones «hoy …» en las dos menciones históricas de oleada2_cierre.py/huecos_fisica.py en PHYSICS_LAB; el resto de documentos ya estaba a 309/75/948. Sin cambio de conteos (309 ops, 75 ficheros, 948 tests verificados por collect-only).
+- Verificación: auditoría previa de referencias obsoletas en docs + suite de física completa sobre el árbol de este bloque: 75 ficheros, 948 tests, exit 0.
+
+- Unidades: SI completo de derivadas con nombre (§9.178): añadidos sr/Bq/Gy/Sv/kat y arcmin/arcsec (antes None o mal parseados por prefijos recursivos), con test en test_fisica_unidades.py. Quedan fuera, deliberadamente, las logarítmicas dB/bel/Np (conversión no multiplicativa) y los símbolos ′/″ sin tokenizar. Suite a 75 ficheros / 948 tests.
+
+- Unidades: prefijos SI completos y magnitudes ausentes (§9.177): el adaptador de unidades incorpora los 24 prefijos SI (con da deca ≠ Da dalton y T tesla ≠ t tonelada), tesla/weber, candela/lumen/lux, °F afine, día, tonelada/libra/onza/dalton, torr/mmHg/psi, erg/kWh/BTU, hp/CV, Ah/mAh/carga elemental, grad, ha/L/gal e imperiales de longitud, con factores exactos por definición y tests de conversión en test_fisica_unidades.py. Sin cambio de operaciones (309); suite a 75 ficheros / 947 tests.
+- Verificación: batería empírica previa sobre parse_unidad (faltas reales) + tests nuevos y focalizados en verde; auditoría 309/309.
+
+- Docs: sincronización documental completa tras dataset/troceo/EM (§9.176): sección del dataset CCCBDB en PHYSICS_LAB, puerta anti-defaults de FISICA-DATOS actualizada a los seis módulos de dominio (antes huecos_fisica.py), apuntes «hoy …» en el histórico D5/D6 y rango de oleadas alargado a §9.176. Sin cambio de conteos (309 ops, 74 ficheros, 941 tests verificados por collect-only).
+- Verificación: suite de física completa sobre el árbol de este bloque: 74 ficheros, 941 tests, exit 0.
+
+- EM/ondas: auditoría de solapamientos y hogares canónicos (§9.175): movidas 8 operaciones a su módulo por tema (onda plana/Poynting a ones_electromagnetiques_cw; incidencia/slab/contorno a guies_dones_i_incidencia; cascada de polarizadores a optica_ondulatoria) sin cambiar nombres ni conteos (309 ops). Las mega-calculadoras se mantienen como capa PAU/examen validada; el mapa canónico queda en §9.175.
+- Verificación: focalizados EM/ondas en verde (incl. sin_defaults_ondas con optica_ondulatoria incluida en el alcance y sus dos opcionales declarados); suite de física completa sobre el árbol de este bloque: 74 ficheros, 941 tests, exit 0.
+
+- Molecular: limpieza Dunham (§9.174): retiradas las 57 operaciones de séptimo a sexagesimotercer orden (sin coeficientes publicados que las alimenten; el dataset CCCBDB integrado solo llega a orden superior). Quedan 9 funciones moleculares hasta sexto orden. Registro: 309 operaciones.
+- Verificación: auditoría 309/309; suite de física completa sobre el árbol de este bloque: 74 ficheros, 941 tests, exit 0 (tras el troceo por dominio de huecos_fisica.py y los renombres de tests por tema).
+
+- Molecular: términos de sexagesimotercer orden bm_e/BT_e (§9.173): `niveles_moleculares_sexagesimotercer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de sexagesimosegundos orden más `constante_bm_e_vib` (+h·νe·bme·(v+½)⁶⁴) y `constante_BT_e_Hz` (−h·BTE·[J(J+1)]⁶⁴) suministrados, Dunham truncado declarado en sexagesimotercer orden; segundo camino por suma de los ciento veintinueve términos—. Registro: 366 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos sexagesimocuartos.
+- Verificación: test nuevo (R(0) a mano con +186140372879,47342·bme y −18446744073709551616·BTE en ΔE/h, términos bm_e/BT_e aislados, reducción a sexagesimosegundos orden con bme=BTE=0 contra la op. existente a rel=10⁻¹² y rechazo de bme no finito) + cierre/núcleo/enunciado en verde; auditoría 366/366; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 993 tests, exit 0.
+
+- Molecular: términos de sexagesimosegundos orden bl_e/BS_e (§9.172): `niveles_moleculares_sexagesimosegundos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de sexagesimoprimer orden más `constante_bl_e_vib` (+h·νe·ble·(v+½)⁶³) y `constante_BS_e_Hz` (−h·BSE·[J(J+1)]⁶³) suministrados, Dunham truncado declarado en sexagesimosegundos orden; segundo camino por suma de los ciento veintisiete términos—. Registro: 365 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos sexagesimoterceros.
+- Verificación: test nuevo (R(0) a mano con +124093581919,64894·ble y −9223372036854775808·BSE en ΔE/h, términos bl_e/BS_e aislados, reducción a sexagesimoprimer orden con ble=BSE=0 contra la op. existente a rel=10⁻¹² y rechazo de ble no finito) + cierre/núcleo/enunciado en verde; auditoría 365/365; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 992 tests, exit 0.
+
+- Molecular: términos de sexagesimoprimer orden bk_e/BR_e (§9.171): `niveles_moleculares_sexagesimoprimer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de sexagesimos orden más `constante_bk_e_vib` (+h·νe·bke·(v+½)⁶²) y `constante_BR_e_Hz` (−h·BRE·[J(J+1)]⁶²) suministrados, Dunham truncado declarado en sexagesimoprimer orden; segundo camino por suma de los ciento veinticinco términos—. Registro: 364 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos sexagesimosegundos.
+- Verificación: test nuevo (R(0) a mano con +82729054613,0993·bke y −4611686018427387904·BRE en ΔE/h, términos bk_e/BR_e aislados, reducción a sexagesimos orden con bke=BRE=0 contra la op. existente a rel=10⁻¹² y rechazo de bke no finito) + cierre/núcleo/enunciado en verde; auditoría 364/364; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 991 tests, exit 0.
+
+- Molecular: términos de sexagesimos orden bj_e/BQ_e (§9.170): `niveles_moleculares_sexagesimos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimonovenos orden más `constante_bj_e_vib` (+h·νe·bje·(v+½)⁶¹) y `constante_BQ_e_Hz` (−h·BQE·[J(J+1)]⁶¹) suministrados, Dunham truncado declarado en sexagesimos orden; segundo camino por suma de los ciento veintitres términos—. Registro: 363 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos sexagesimoprimeros.
+- Verificación: test nuevo (R(0) a mano con +55152703075,39953·bje y −2305843009213693952·BQE en ΔE/h, términos bj_e/BQ_e aislados, reducción a quincuagesimonovenos orden con bje=BQE=0 contra la op. existente a rel=10⁻¹² y rechazo de bje no finito) + cierre/núcleo/enunciado en verde; auditoría 363/363; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 990 tests, exit 0.
+
+- Molecular: términos de quincuagesimonovenos orden bi_e/BP_e (§9.169): `niveles_moleculares_quincuagesimonovenos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimoctavos orden más `constante_bi_e_vib` (+h·νe·bie·(v+½)⁶⁰) y `constante_BP_e_Hz` (−h·BPE·[J(J+1)]⁶⁰) suministrados, Dunham truncado declarado en quincuagesimonovenos orden; segundo camino por suma de los ciento veintiún términos—. Registro: 362 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos sexagesimos.
+- Verificación: test nuevo (R(0) a mano con +36768468716,93302·bie y −1152921504606846976·BPE en ΔE/h, términos bi_e/BP_e aislados, reducción a quincuagesimoctavos orden con bie=BPE=0 contra la op. existente a rel=10⁻¹² y rechazo de bie no finito) + cierre/núcleo/enunciado en verde; auditoría 362/362; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 989 tests, exit 0.
+
+- Molecular: términos de quincuagesimoctavos orden bh_e/BO_e (§9.168): `niveles_moleculares_quincuagesimoctavos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimoseptimos orden más `constante_bh_e_vib` (+h·νe·bhe·(v+½)⁵⁹) y `constante_BO_e_Hz` (−h·BOE·[J(J+1)]⁵⁹) suministrados, Dunham truncado declarado en quincuagesimoctavos orden; segundo camino por suma de los ciento diecinueve términos—. Registro: 361 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimonovenos.
+- Verificación: test nuevo (R(0) a mano con +24512312477,95535·bhe y −576460752303423488·BOE en ΔE/h, términos bh_e/BO_e aislados, reducción a quincuagesimoseptimos orden con bhe=BOE=0 contra la op. existente a rel=10⁻¹² y rechazo de bhe no finito) + cierre/núcleo/enunciado en verde; auditoría 361/361; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 988 tests, exit 0.
+
+- Molecular: términos de quincuagesimoseptimos orden bg_e/BN_e (§9.167): `niveles_moleculares_quincuagesimoseptimos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimosextos orden más `constante_bg_e_vib` (+h·νe·bge·(v+½)⁵⁸) y `constante_BN_e_Hz` (−h·BNE·[J(J+1)]⁵⁸) suministrados, Dunham truncado declarado en quincuagesimoseptimos orden; segundo camino por suma de los ciento diecisiete términos—. Registro: 360 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimoctavos.
+- Verificación: test nuevo (R(0) a mano con +16341541651,970232·bge y −288230376151711744·BNE en ΔE/h, términos bg_e/BN_e aislados, reducción a quincuagesimosextos orden con bge=BNE=0 contra la op. existente a rel=10⁻¹² y rechazo de bge no finito) + cierre/núcleo/enunciado en verde; auditoría 360/360; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 987 tests, exit 0.
+
+- Molecular: términos de quincuagesimosextos orden bf_e/BM_e (§9.166): `niveles_moleculares_quincuagesimosextos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimoquintos orden más `constante_bf_e_vib` (+h·νe·bfe·(v+½)⁵⁷) y `constante_BM_e_Hz` (−h·BME·[J(J+1)]⁵⁷) suministrados, Dunham truncado declarado en quincuagesimosextos orden; segundo camino por suma de los ciento quince términos—. Registro: 359 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimoseptimos.
+- Verificación: test nuevo (R(0) a mano con +10894361101,313488·bfe y −144115188075855872·BME en ΔE/h, términos bf_e/BM_e aislados, reducción a quincuagesimoquintos orden con bfe=BME=0 contra la op. existente a rel=10⁻¹² y rechazo de bfe no finito) + cierre/núcleo/enunciado en verde; auditoría 359/359; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 986 tests, exit 0.
+
+- Molecular: términos de quincuagesimoquintos orden be_e/BL_e (§9.165): `niveles_moleculares_quincuagesimoquintos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimocuartos orden más `constante_be_e_vib` (+h·νe·bee·(v+½)⁵⁶) y `constante_BL_e_Hz` (−h·BLE·[J(J+1)]⁵⁶) suministrados, Dunham truncado declarado en quincuagesimoquintos orden; segundo camino por suma de los ciento trece términos—. Registro: 358 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimosextos.
+- Verificación: test nuevo (R(0) a mano con +7262907400,875659·bee y −72057594037927936·BLE en ΔE/h, términos be_e/BL_e aislados, reducción a quincuagesimocuartos orden con bee=BLE=0 contra la op. existente a rel=10⁻¹² y rechazo de bee no finito) + cierre/núcleo/enunciado en verde; auditoría 358/358; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 985 tests, exit 0.
+
+- Molecular: términos de quincuagesimocuartos orden bd_e/BK_e (§9.164): `niveles_moleculares_quincuagesimocuartos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimotercer orden más `constante_bd_e_vib` (+h·νe·bde·(v+½)⁵⁵) y `constante_BK_e_Hz` (−h·BKE·[J(J+1)]⁵⁵) suministrados, Dunham truncado declarado en quincuagesimocuartos orden; segundo camino por suma de los ciento once términos—. Registro: 357 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimoquintos.
+- Verificación: test nuevo (R(0) a mano con +4841938267,250439·bde y −36028797018963968·BKE en ΔE/h, términos bd_e/BK_e aislados, reducción a quincuagesimotercer orden con bde=BKE=0 contra la op. existente a rel=10⁻¹² y rechazo de bde no finito) + cierre/núcleo/enunciado en verde; auditoría 357/357; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 984 tests, exit 0.
+
+- Molecular: términos de quincuagesimotercer orden bc_e/BJ_e (§9.163): `niveles_moleculares_quincuagesimotercer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimosegundos orden más `constante_bc_e_vib` (+h·νe·bce·(v+½)⁵⁴) y `constante_BJ_e_Hz` (−h·BJE·[J(J+1)]⁵⁴) suministrados, Dunham truncado declarado en quincuagesimotercer orden; segundo camino por suma de los ciento nueve términos—. Registro: 356 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimocuartos.
+- Verificación: test nuevo (R(0) a mano con +3227958844,8336263·bce y −18014398509481984·BJE en ΔE/h, términos bc_e/BJ_e aislados, reducción a quincuagesimosegundos orden con bce=BJE=0 contra la op. existente a rel=10⁻¹² y rechazo de bce no finito) + cierre/núcleo/enunciado en verde; auditoría 356/356; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 983 tests, exit 0.
+
+- Molecular: términos de quincuagesimosegundos orden bb_e/BI_e (§9.162): `niveles_moleculares_quincuagesimosegundos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimoprimer orden más `constante_bb_e_vib` (+h·νe·bbe·(v+½)⁵³) y `constante_BI_e_Hz` (−h·BIE·[J(J+1)]⁵³) suministrados, Dunham truncado declarado en quincuagesimosegundos orden; segundo camino por suma de los ciento siete términos—. Registro: 355 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimoterceros.
+- Verificación: test nuevo (R(0) a mano con +2151972563,2224174·bbe y −9007199254740992·BIE en ΔE/h, términos bb_e/BI_e aislados, reducción a quincuagesimoprimer orden con bbe=BIE=0 contra la op. existente a rel=10⁻¹² y rechazo de bbe no finito) + cierre/núcleo/enunciado en verde; auditoría 355/355; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 982 tests, exit 0.
+
+- Molecular: términos de quincuagesimoprimer orden ba_e/BH_e (§9.161): `niveles_moleculares_quincuagesimoprimer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quincuagesimos orden más `constante_ba_e_vib` (+h·νe·bae·(v+½)⁵²) y `constante_BH_e_Hz` (−h·BHE·[J(J+1)]⁵²) suministrados, Dunham truncado declarado en quincuagesimoprimer orden; segundo camino por suma de los ciento cinco términos—. Registro: 354 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimosegundos.
+- Verificación: test nuevo (R(0) a mano con +1434648375,4816115·bae y −4503599627370496·BHE en ΔE/h, términos ba_e/BH_e aislados, reducción a quincuagesimos orden con bae=BHE=0 contra la op. existente a rel=10⁻¹² y rechazo de bae no finito) + cierre/núcleo/enunciado en verde; auditoría 354/354; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 981 tests, exit 0.
+
+- Molecular: términos de quincuagesimos orden az_e/BG_e (§9.160): `niveles_moleculares_quincuagesimos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimonovenos orden más `constante_az_e_vib` (+h·νe·aze·(v+½)⁵¹) y `constante_BG_e_Hz` (−h·BGE·[J(J+1)]⁵¹) suministrados, Dunham truncado declarado en quincuagesimos orden; segundo camino por suma de los ciento tres términos—. Registro: 353 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimoprimeros.
+- Verificación: test nuevo (R(0) a mano con +956432250,3210744·aze y −2251799813685248·BGE en ΔE/h, términos az_e/BG_e aislados, reducción a cuadragesimonovenos orden con aze=BGE=0 contra la op. existente a rel=10⁻¹² y rechazo de aze no finito) + cierre/núcleo/enunciado en verde; auditoría 353/353; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 980 tests, exit 0.
+
+- Molecular: términos de cuadragesimonovenos orden ay_e/BF_e (§9.159): `niveles_moleculares_cuadragesimonovenos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimoctavos orden más `constante_ay_e_vib` (+h·νe·aye·(v+½)⁵⁰) y `constante_BF_e_Hz` (−h·BFE·[J(J+1)]⁵⁰) suministrados, Dunham truncado declarado en cuadragesimonovenos orden; segundo camino por suma de los ciento un términos—. Registro: 352 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quincuagesimos.
+- Verificación: test nuevo (R(0) a mano con +637621500,2140496·aye y −1125899906842624·BFE en ΔE/h, términos ay_e/BF_e aislados, reducción a cuadragesimoctavos orden con aye=BFE=0 contra la op. existente a rel=10⁻¹² y rechazo de aye no finito) + cierre/núcleo/enunciado en verde; auditoría 352/352; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 979 tests, exit 0.
+
+- Molecular: términos de cuadragesimoctavos orden ax_e/BE_e (§9.158): `niveles_moleculares_cuadragesimoctavos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimoseptimos orden más `constante_ax_e_vib` (+h·νe·axe·(v+½)⁴⁹) y `constante_BE_e_Hz` (−h·BEE·[J(J+1)]⁴⁹) suministrados, Dunham truncado declarado en cuadragesimoctavos orden; segundo camino por suma de los noventa y nueve términos—. Registro: 351 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimonovenos.
+- Verificación: test nuevo (R(0) a mano con +425081000,1426997·axe y −562949953421312·BEE en ΔE/h, términos ax_e/BE_e aislados, reducción a cuadragesimoseptimos orden con axe=BEE=0 contra la op. existente a rel=10⁻¹² y rechazo de axe no finito) + cierre/núcleo/enunciado en verde; auditoría 351/351; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 978 tests, exit 0.
+
+- Molecular: términos de cuadragesimoseptimos orden aw_e/BD_e (§9.157): `niveles_moleculares_cuadragesimoseptimos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimosextos orden más `constante_aw_e_vib` (+h·νe·awe·(v+½)⁴⁸) y `constante_BD_e_Hz` (−h·BDE·[J(J+1)]⁴⁸) suministrados, Dunham truncado declarado en cuadragesimoseptimos orden; segundo camino por suma de los noventa y siete términos—. Registro: 350 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimoctavos.
+- Verificación: test nuevo (R(0) a mano con +283387333,4284665·awe y −281474976710656·BDE en ΔE/h, términos aw_e/BD_e aislados, reducción a cuadragesimosextos orden con awe=BDE=0 contra la op. existente a rel=10⁻¹² y rechazo de awe no finito) + cierre/núcleo/enunciado en verde; auditoría 350/350; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 977 tests, exit 0.
+
+- Molecular: términos de cuadragesimosextos orden av_e/BC_e (§9.156): `niveles_moleculares_cuadragesimosextos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimoquintos orden más `constante_av_e_vib` (+h·νe·ave·(v+½)⁴⁷) y `constante_BC_e_Hz` (−h·BCE·[J(J+1)]⁴⁷) suministrados, Dunham truncado declarado en cuadragesimosextos orden; segundo camino por suma de los noventa y cinco términos—. Registro: 349 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimoseptimos.
+- Verificación: test nuevo (R(0) a mano con +188924888,95231098·ave y −140737488355328·BCE en ΔE/h, términos av_e/BC_e aislados, reducción a cuadragesimoquintos orden con ave=BCE=0 contra la op. existente a rel=10⁻¹² y rechazo de ave no finito) + cierre/núcleo/enunciado en verde; auditoría 349/349; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 976 tests, exit 0.
+
+- Molecular: términos de cuadragesimoquintos orden au_e/BB_e (§9.155): `niveles_moleculares_cuadragesimoquintos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimocuartos orden más `constante_au_e_vib` (+h·νe·aue·(v+½)⁴⁶) y `constante_BB_e_Hz` (−h·BBE·[J(J+1)]⁴⁶) suministrados, Dunham truncado declarado en cuadragesimoquintos orden; segundo camino por suma de los noventa y tres términos—. Registro: 348 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimosextos.
+- Verificación: test nuevo (R(0) a mano con +125949925,96820733·aue y −70368744177664·BBE en ΔE/h, términos au_e/BB_e aislados, reducción a cuadragesimocuartos orden con aue=BBE=0 contra la op. existente a rel=10⁻¹² y rechazo de aue no finito) + cierre/núcleo/enunciado en verde; auditoría 348/348; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 975 tests, exit 0.
+
+- Molecular: términos de cuadragesimocuartos orden at_e/BA_e (§9.154): `niveles_moleculares_cuadragesimocuartos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimotercer orden más `constante_at_e_vib` (+h·νe·ate·(v+½)⁴⁵) y `constante_BA_e_Hz` (−h·BAE·[J(J+1)]⁴⁵) suministrados, Dunham truncado declarado en cuadragesimocuartos orden; segundo camino por suma de los noventa y un términos—. Registro: 347 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimoquintos.
+- Verificación: test nuevo (R(0) a mano con +83966617,31213821·ate y −35184372088832·BAE en ΔE/h, términos at_e/BA_e aislados, reducción a cuadragesimotercer orden con ate=BAE=0 contra la op. existente a rel=10⁻¹² y rechazo de ate no finito) + cierre/núcleo/enunciado en verde; auditoría 347/347; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 974 tests, exit 0.
+
+- Molecular: términos de cuadragesimotercer orden as_e/AZ_e (§9.153): `niveles_moleculares_cuadragesimotercer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimosegundos orden más `constante_as_e_vib` (+h·νe·ase·(v+½)⁴⁴) y `constante_AZ_e_Hz` (−h·AZE·[J(J+1)]⁴⁴) suministrados, Dunham truncado declarado en cuadragesimotercer orden; segundo camino por suma de los ochenta y nueve términos—. Registro: 346 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimocuartos.
+- Verificación: test nuevo (R(0) a mano con +55977744,87475881·ase y −17592186044416·AZE en ΔE/h, términos as_e/AZ_e aislados, reducción a cuadragesimosegundos orden con ase=AZE=0 contra la op. existente a rel=10⁻¹² y rechazo de ase no finito) + cierre/núcleo/enunciado en verde; auditoría 346/346; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 973 tests, exit 0.
+
+- Molecular: términos de cuadragesimosegundos orden ar_e/AY_e (§9.152): `niveles_moleculares_cuadragesimosegundos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimoprimer orden más `constante_ar_e_vib` (+h·νe·are·(v+½)⁴³) y `constante_AY_e_Hz` (−h·AYE·[J(J+1)]⁴³) suministrados, Dunham truncado declarado en cuadragesimosegundos orden; segundo camino por suma de los ochenta y siete términos—. Registro: 345 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimoterceros.
+- Verificación: test nuevo (R(0) a mano con +37318496,58317254·are y −8796093022208·AYE en ΔE/h, términos ar_e/AY_e aislados, reducción a cuadragesimoprimer orden con are=AYE=0 contra la op. existente a rel=10⁻¹² y rechazo de are no finito) + cierre/núcleo/enunciado en verde; auditoría 345/345; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 972 tests, exit 0.
+
+- Molecular: términos de cuadragesimoprimer orden aq_e/AX_e (§9.151): `niveles_moleculares_cuadragesimoprimer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuadragesimos orden más `constante_aq_e_vib` (+h·νe·aqe·(v+½)⁴²) y `constante_AX_e_Hz` (−h·AXE·[J(J+1)]⁴²) suministrados, Dunham truncado declarado en cuadragesimoprimer orden; segundo camino por suma de los ochenta y cinco términos—. Registro: 344 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimosegundos.
+- Verificación: test nuevo (R(0) a mano con +24878997,72211503·aqe y −4398046511104·AXE en ΔE/h, términos aq_e/AX_e aislados, reducción a cuadragesimos orden con aqe=AXE=0 contra la op. existente a rel=10⁻¹² y rechazo de aqe no finito) + cierre/núcleo/enunciado en verde; auditoría 344/344; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 971 tests, exit 0.
+
+- Molecular: términos de cuadragesimos orden ap_e/AW_e (§9.150): `niveles_moleculares_cuadragesimos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimonovenos orden más `constante_ap_e_vib` (+h·νe·ape·(v+½)⁴¹) y `constante_AW_e_Hz` (−h·AWE·[J(J+1)]⁴¹) suministrados, Dunham truncado declarado en cuadragesimos orden; segundo camino por suma de los ochenta y tres términos—. Registro: 343 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimoprimeros.
+- Verificación: test nuevo (R(0) a mano con +16585998,48141002·ape y −2199023255552·AWE en ΔE/h, términos ap_e/AW_e aislados, reducción a trigesimonovenos orden con ape=AWE=0 contra la op. existente a rel=10⁻¹² y rechazo de ape no finito) + cierre/núcleo/enunciado en verde; auditoría 343/343; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 970 tests, exit 0.
+
+- Molecular: términos de trigesimonovenos orden ao_e/AV_e (§9.149): `niveles_moleculares_trigesimonovenos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimoctavos orden más `constante_ao_e_vib` (+h·νe·aoe·(v+½)⁴⁰) y `constante_AV_e_Hz` (−h·AVE·[J(J+1)]⁴⁰) suministrados, Dunham truncado declarado en trigesimonovenos orden; segundo camino por suma de los ochenta y un términos—. Registro: 342 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuadragesimos.
+- Verificación: test nuevo (R(0) a mano con +11057332,320940012·aoe y −1099511627776·AVE en ΔE/h, términos ao_e/AV_e aislados, reducción a trigesimoctavos orden con aoe=AVE=0 contra la op. existente a rel=10⁻¹² y rechazo de aoe no finito) + cierre/núcleo/enunciado en verde; auditoría 342/342; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 969 tests, exit 0.
+
+- Molecular: términos de trigesimoctavos orden an_e/AU_e (§9.148): `niveles_moleculares_trigesimoctavos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimoseptimos orden más `constante_an_e_vib` (+h·νe·ane·(v+½)³⁹) y `constante_AU_e_Hz` (−h·AUE·[J(J+1)]³⁹) suministrados, Dunham truncado declarado en trigesimoctavos orden; segundo camino por suma de los setenta y nueve términos—. Registro: 341 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigesimonovenos.
+- Verificación: test nuevo (R(0) a mano con +7371554,880626675·ane y −549755813888·AUE en ΔE/h, términos an_e/AU_e aislados, reducción a trigesimoseptimos orden con ane=AUE=0 contra la op. existente a rel=10⁻¹² y rechazo de ane no finito) + cierre/núcleo/enunciado en verde; auditoría 341/341; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 968 tests, exit 0.
+
+- Molecular: términos de trigesimoseptimos orden am_e/AT_e (§9.147): `niveles_moleculares_trigesimoseptimos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimosextos orden más `constante_am_e_vib` (+h·νe·ame·(v+½)³⁸) y `constante_AT_e_Hz` (−h·ATE·[J(J+1)]³⁸) suministrados, Dunham truncado declarado en trigesimoseptimos orden; segundo camino por suma de los setenta y siete términos—. Registro: 340 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigesimoctavos.
+- Verificación: test nuevo (R(0) a mano con +4914369,920417783·ame y −274877906944·ATE en ΔE/h, términos am_e/AT_e aislados, reducción a trigesimosextos orden con ame=ATE=0 contra la op. existente a rel=10⁻¹² y rechazo de ame no finito) + cierre/núcleo/enunciado en verde; auditoría 340/340; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 967 tests, exit 0.
+
+- Molecular: términos de trigesimosextos orden al_e/AS_e (§9.146): `niveles_moleculares_trigesimosextos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimoquintos orden más `constante_al_e_vib` (+h·νe·ale·(v+½)³⁷) y `constante_AS_e_Hz` (−h·ASE·[J(J+1)]³⁷) suministrados, Dunham truncado declarado en trigesimosextos orden; segundo camino por suma de los setenta y cinco términos—. Registro: 339 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigesimoséptimos.
+- Verificación: test nuevo (R(0) a mano con +3276246,6136118555·ale y −137438953472·ASE en ΔE/h, términos al_e/AS_e aislados, reducción a trigesimoquintos orden con ale=ASE=0 contra la op. existente a rel=10⁻¹² y rechazo de ale no finito) + cierre/núcleo/enunciado en verde; auditoría 339/339; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 966 tests, exit 0.
+
+- Molecular: términos de trigesimoquintos orden ak_e/AR_e (§9.145): `niveles_moleculares_trigesimoquintos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimocuartos orden más `constante_ak_e_vib` (+h·νe·ake·(v+½)³⁶) y `constante_AR_e_Hz` (−h·ARE·[J(J+1)]³⁶) suministrados, Dunham truncado declarado en trigesimoquintos orden; segundo camino por suma de los setenta y tres términos—. Registro: 338 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigesimosextos.
+- Verificación: test nuevo (R(0) a mano con +2184164,4090745705·ake y −68719476736·ARE en ΔE/h, términos ak_e/AR_e aislados, reducción a trigesimocuartos orden con ake=ARE=0 contra la op. existente a rel=10⁻¹² y rechazo de ake no finito) + cierre/núcleo/enunciado en verde; auditoría 338/338; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 965 tests, exit 0.
+
+- Molecular: términos de trigesimocuartos orden aj_e/AQ_e (§9.144): `niveles_moleculares_trigesimocuartos_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimotercer orden más `constante_aj_e_vib` (+h·νe·aje·(v+½)³⁵) y `constante_AQ_e_Hz` (−h·AQE·[J(J+1)]³⁵) suministrados, Dunham truncado declarado en trigesimocuartos orden; segundo camino por suma de los setenta y un términos—. Registro: 337 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigesimoquintos.
+- Verificación: test nuevo (R(0) a mano con +1456109,6060497134·aje y −34359738368·AQE en ΔE/h, términos aj_e/AQ_e aislados, reducción a trigesimotercer orden con aje=AQE=0 contra la op. existente a rel=10⁻¹² y rechazo de aje no finito) + cierre/núcleo/enunciado en verde; auditoría 337/337; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 964 tests, exit 0.
+
+- Molecular: términos de trigesimotercer orden ai_e/AP_e (§9.143): `niveles_moleculares_trigesimotercer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimosegundo orden más `constante_ai_e_vib` (+h·νe·aie·(v+½)³⁴) y `constante_AP_e_Hz` (−h·APE·[J(J+1)]³⁴) suministrados, Dunham truncado declarado en trigesimotercer orden; segundo camino por suma de los sesenta y nueve términos—. Registro: 336 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigesimocuartos.
+- Verificación: test nuevo (R(0) a mano con +970739,7373664756·aie y −17179869184·APE en ΔE/h, términos ai_e/AP_e aislados, reducción a trigesimosegundo orden con aie=APE=0 contra la op. existente a rel=10⁻¹² y rechazo de aie no finito) + cierre/núcleo/enunciado en verde; auditoría 336/336; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 963 tests, exit 0.
+
+- Molecular: términos de trigesimosegundo orden ah_e/AO_e (§9.142): `niveles_moleculares_trigesimosegundo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimoprimer orden más `constante_ah_e_vib` (+h·νe·ahe·(v+½)³³) y `constante_AO_e_Hz` (−h·AOE·[J(J+1)]³³) suministrados, Dunham truncado declarado en trigesimosegundo orden; segundo camino por suma de los sesenta y siete términos—. Registro: 335 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigesimoterceros.
+- Verificación: test nuevo (R(0) a mano con +647159,8249109837·ahe y −8589934592·AOE en ΔE/h, términos ah_e/AO_e aislados, reducción a trigesimoprimer orden con ahe=AOE=0 contra la op. existente a rel=10⁻¹² y rechazo de ahe no finito) + cierre/núcleo/enunciado en verde; auditoría 335/335; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 962 tests, exit 0.
+
+- Molecular: términos de trigesimoprimer orden ag_e/AN_e (§9.141): `niveles_moleculares_trigesimoprimer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de trigesimo orden más `constante_ag_e_vib` (+h·νe·age·(v+½)³²) y `constante_AN_e_Hz` (−h·ANE·[J(J+1)]³²) suministrados, Dunham truncado declarado en trigesimoprimer orden; segundo camino por suma de los sesenta y cinco términos—. Registro: 334 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigesimosegundos.
+- Verificación: test nuevo (R(0) a mano con +431439,88327398896·age y −4294967296·ANE en ΔE/h, términos ag_e/AN_e aislados, reducción a trigesimo orden con age=ANE=0 contra la op. existente a rel=10⁻¹² y rechazo de age no finito) + cierre/núcleo/enunciado en verde; auditoría 334/334; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 961 tests, exit 0.
+
+- Molecular: términos de trigesimo orden af_e/AM_e (§9.140): `niveles_moleculares_trigesimo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigesimonoveno orden más `constante_af_e_vib` (+h·νe·afe·(v+½)³¹) y `constante_AM_e_Hz` (−h·AME·[J(J+1)]³¹) suministrados, Dunham truncado declarado en trigesimo orden; segundo camino por suma de los sesenta y tres términos—. Registro: 333 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigesimoprimeros.
+- Verificación: test nuevo (R(0) a mano con +287626,58884932566·afe y −2147483648·AME en ΔE/h, términos af_e/AM_e aislados, reducción a vigesimonoveno orden con afe=AME=0 contra la op. existente a rel=10⁻¹² y rechazo de afe no finito) + cierre/núcleo/enunciado en verde; auditoría 333/333; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 960 tests, exit 0.
+
+- Molecular: términos de vigesimonoveno orden ae_e/AL_e (§9.139): `niveles_moleculares_vigesimonoveno_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigesimoctavo orden más `constante_ae_e_vib` (+h·νe·aee·(v+½)³⁰) y `constante_AL_e_Hz` (−h·ALE·[J(J+1)]³⁰) suministrados, Dunham truncado declarado en vigesimonoveno orden; segundo camino por suma de los sesenta y un términos—. Registro: 332 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos trigésimos.
+- Verificación: test nuevo (R(0) a mano con +191751,05923288316·aee y −1073741824·ALE en ΔE/h, términos ae_e/AL_e aislados, reducción a vigesimoctavo orden con aee=ALE=0 contra la op. existente a rel=10⁻¹² y rechazo de aee no finito) + cierre/núcleo/enunciado en verde; auditoría 332/332; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 959 tests, exit 0.
+
+- Molecular: términos de vigesimoctavo orden ad_e/AK_e (§9.138): `niveles_moleculares_vigesimoctavo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigesimoseptimo orden más `constante_ad_e_vib` (+h·νe·ade·(v+½)²⁹) y `constante_AK_e_Hz` (−h·AKE·[J(J+1)]²⁹) suministrados, Dunham truncado declarado en vigesimoctavo orden; segundo camino por suma de los cincuenta y nueve términos—. Registro: 331 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigesimonovenos.
+- Verificación: test nuevo (R(0) a mano con +127834,03948858753·ade y −536870912·AKE en ΔE/h, términos ad_e/AK_e aislados, reducción a vigesimoseptimo orden con ade=Ake=0 contra la op. existente a rel=10⁻¹² y rechazo de ade no finito) + cierre/núcleo/enunciado en verde; auditoría 331/331; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 958 tests, exit 0.
+
+- Molecular: términos de vigesimoseptimo orden ac_e/AJ_e (§9.137): `niveles_moleculares_vigesimoseptimo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigesimosexto orden más `constante_ac_e_vib` (+h·νe·ace·(v+½)²⁸) y `constante_AJ_e_Hz` (−h·AJE·[J(J+1)]²⁸) suministrados, Dunham truncado declarado en vigesimoseptimo orden; segundo camino por suma de los cincuenta y siete términos—. Registro: 330 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigesimoctavos.
+- Verificación: test nuevo (R(0) a mano con +85222,6929923892·ace y −268435456·AJE en ΔE/h, términos ac_e/AJ_e aislados, reducción a vigesimosexto orden con ace=AJE=0 contra la op. existente a rel=10⁻¹² y rechazo de ace no finito) + cierre/núcleo/enunciado en verde; auditoría 330/330; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 957 tests, exit 0.
+
+- Molecular: términos de vigesimosexto orden ab_e/AI_e (§9.136): `niveles_moleculares_vigesimosexto_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigesimoquinto orden más `constante_ab_e_vib` (+h·νe·abe·(v+½)²⁷) y `constante_AI_e_Hz` (−h·AIe·[J(J+1)]²⁷) suministrados, Dunham truncado declarado en vigesimosexto orden; segundo camino por suma de los cincuenta y cinco términos—. Registro: 329 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigesimoséptimos.
+- Verificación: test nuevo (R(0) a mano con +56815,128661587834·abe y −134217728·AIe en ΔE/h, términos ab_e/AI_e aislados, reducción a vigesimoquinto orden con abe=AIe=0 contra la op. existente a rel=10⁻¹² y rechazo de abe no finito) + cierre/núcleo/enunciado en verde; auditoría 329/329; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 956 tests, exit 0.
+
+- Molecular: términos de vigesimoquinto orden aa_e/AH_e (§9.135): `niveles_moleculares_vigesimoquinto_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigesimocuarto orden más `constante_aa_e_vib` (+h·νe·aae·(v+½)²⁶) y `constante_AH_e_Hz` (−h·AHe·[J(J+1)]²⁶) suministrados, Dunham truncado declarado en vigesimoquinto orden; segundo camino por suma de los cincuenta y tres términos—. Registro: 328 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigesimosextos.
+- Verificación: test nuevo (R(0) a mano con +37876,75244104862·aae y −67108864·AHe en ΔE/h, términos aa_e/AH_e aislados, reducción a vigesimocuarto orden con aae=AHe=0 contra la op. existente a rel=10⁻¹² y rechazo de aae no finito) + cierre/núcleo/enunciado en verde; auditoría 328/328; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 955 tests, exit 0.
+
+- Molecular: términos de vigesimocuarto orden z_e25/AG_e (§9.134): `niveles_moleculares_vigesimocuarto_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigesimotercer orden más `constante_z_e_vib25` (+h·νe·ze25·(v+½)²⁵) y `constante_AG_e_Hz` (−h·AGe·[J(J+1)]²⁵) suministrados, Dunham truncado declarado en vigesimocuarto orden; segundo camino por suma de los cincuenta y un términos—. Registro: 327 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigesimoquintos.
+- Verificación: test nuevo (R(0) a mano con +25251,168294012545·ze25 y −33554432·AGe en ΔE/h, términos z_e25/AG_e aislados, reducción a vigesimotercer orden con ze25=AGe=0 contra la op. existente a rel=10⁻¹² y rechazo de ze25 no finito) + cierre/núcleo/enunciado en verde; auditoría 327/327; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 954 tests, exit 0.
+
+- Molecular: términos de vigesimotercer orden y_e/AF_e (§9.133): `niveles_moleculares_vigesimotercer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigesimosegundo orden más `constante_y_e_vib` (+h·νe·ye·(v+½)²⁴) y `constante_AF_e_Hz` (−h·AFe·[J(J+1)]²⁴) suministrados, Dunham truncado declarado en vigesimotercer orden; segundo camino por suma de los cuarenta y nueve términos—. Registro: 326 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigesimocuartos.
+- Verificación: test nuevo (R(0) a mano con +16834,112195968627·ye y −16777216·AFe en ΔE/h, términos y_e/AF_e aislados, reducción a vigesimosegundo orden con ye=AFe=0 contra la op. existente a rel=10⁻¹² y rechazo de ye no finito) + cierre/núcleo/enunciado en verde; auditoría 326/326; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 953 tests, exit 0.
+
+- Molecular: términos de vigesimosegundo orden x_e/AE_e (§9.132): `niveles_moleculares_vigesimosegundo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigesimoprimer orden más `constante_x_e_vib` (+h·νe·xe·(v+½)²³) y `constante_AE_e_Hz` (−h·AEe·[J(J+1)]²³) suministrados, Dunham truncado declarado en vigesimosegundo orden; segundo camino por suma de los cuarenta y siete términos—. Registro: 325 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigesimoterceros.
+- Verificación: test nuevo (R(0) a mano con +11222,741463899612·xe y −8388608·AEe en ΔE/h, términos x_e/AE_e aislados, reducción a vigesimoprimer orden con xe=AEe=0 contra la op. existente a rel=10⁻¹² y rechazo de xe no finito) + cierre/núcleo/enunciado en verde; auditoría 325/325; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 952 tests, exit 0.
+
+- Molecular: términos de vigesimoprimer orden w_e/AD_e (§9.131): `niveles_moleculares_vigesimoprimer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de vigésimo orden más `constante_w_e_vib` (+h·νe·we·(v+½)²²) y `constante_AD_e_Hz` (−h·ADe·[J(J+1)]²²) suministrados, Dunham truncado declarado en vigesimoprimer orden; segundo camino por suma de los cuarenta y cinco términos—. Registro: 324 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigesimosegundos.
+- Verificación: test nuevo (R(0) a mano con +7481,827642440796·we y −4194304·ADe en ΔE/h, términos w_e/AD_e aislados, reducción a vigésimo orden con we=ADe=0 contra la op. existente a rel=10⁻¹² y rechazo de we no finito) + cierre/núcleo/enunciado en verde; auditoría 324/324; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 951 tests, exit 0.
+
+- Molecular: términos de vigésimo orden v_e/AC_e (§9.130): `niveles_moleculares_vigesimo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de decimonoveno orden más `constante_v_e_vib` (+h·νe·ve·(v+½)²¹) y `constante_AC_e_Hz` (−h·ACe·[J(J+1)]²¹) suministrados, Dunham truncado declarado en vigésimo orden; segundo camino por suma de los cuarenta y tres términos—. Registro: 323 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigesimoprimeros.
+- Verificación: test nuevo (R(0) a mano con +4987,885094642639·ve y −2097152·ACe en ΔE/h, términos v_e/AC_e aislados, reducción a decimonoveno orden con ve=ACe=0 contra la op. existente a rel=10⁻¹² y rechazo de ve no finito) + cierre/núcleo/enunciado en verde; auditoría 323/323; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 950 tests, exit 0.
+
+- Molecular: términos de decimonoveno orden u_e/AB_e (§9.129): `niveles_moleculares_decimonoveno_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de decimoctavo orden más `constante_u_e_vib` (+h·νe·ue·(v+½)²⁰) y `constante_AB_e_Hz` (−h·ABe·[J(J+1)]²⁰) suministrados, Dunham truncado declarado en decimonoveno orden; segundo camino por suma de los cuarenta y un términos—. Registro: 322 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos vigésimos.
+- Verificación: test nuevo (R(0) a mano con +3325,2567291259766·ue y −1048576·ABe en ΔE/h, términos u_e/AB_e aislados, reducción a decimoctavo orden con ue=ABe=0 contra la op. existente a rel=10⁻¹² y rechazo de ue no finito) + cierre/núcleo/enunciado en verde; auditoría 322/322; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 949 tests, exit 0.
+
+- Molecular: términos de decimoctavo orden t_e/AA_e (§9.128): `niveles_moleculares_decimoctavo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de decimoseptimo orden más `constante_t_e_vib` (+h·νe·te·(v+½)¹⁹) y `constante_AA_e_Hz` (−h·AAe·[J(J+1)]¹⁹) suministrados, Dunham truncado declarado en decimoctavo orden; segundo camino por suma de los treinta y nueve términos—. Registro: 321 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos decimonovenos.
+- Verificación: test nuevo (R(0) a mano con +2216,837818145752·te y −524288·AAe en ΔE/h, términos t_e/AA_e aislados, reducción a decimoseptimo orden con te=AAe=0 contra la op. existente a rel=10⁻¹² y rechazo de te no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 321/321; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 948 tests, exit 0.
+
+- Molecular: términos de decimoseptimo orden s_e/Z_e (§9.127): `niveles_moleculares_decimoseptimo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de decimosexto orden más `constante_s_e_vib` (+h·νe·se·(v+½)¹⁸) y `constante_Z_e_Hz` (−h·Ze·[J(J+1)]¹⁸) suministrados, Dunham truncado declarado en decimoseptimo orden; segundo camino por suma de los treinta y siete términos—. Registro: 320 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos decimoctavos.
+- Verificación: test nuevo (R(0) a mano con +1477,8918762207031·se y −262144·Ze en ΔE/h, términos s_e/Z_e aislados, reducción a decimosexto orden con se=Ze=0 contra la op. existente a rel=10⁻¹² y rechazo de se no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 320/320; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 947 tests, exit 0.
+
+- Molecular: términos de decimosexto orden r_e/Y_e (§9.126): `niveles_moleculares_decimosexto_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de decimoquinto orden más `constante_r_e_vib` (+h·νe·re·(v+½)¹⁷) y `constante_Y_e_Hz` (−h·Ye·[J(J+1)]¹⁷) suministrados, Dunham truncado declarado en decimosexto orden; segundo camino por suma de los treinta y cinco términos—. Registro: 319 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos decimoséptimos.
+- Verificación: test nuevo (R(0) a mano con +985,2612457275391·re y −131072·Ye en ΔE/h, términos r_e/Y_e aislados, reducción a decimoquinto orden con re=Ye=0 contra la op. existente a rel=10⁻¹² y rechazo de re no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 319/319; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 946 tests, exit 0.
+
+- Molecular: términos de decimoquinto orden q_e/X_e (§9.125): `niveles_moleculares_decimoquinto_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de decimocuarto orden más `constante_q_e_vib` (+h·νe·qe·(v+½)¹⁶) y `constante_X_e_Hz` (−h·Xe·[J(J+1)]¹⁶) suministrados, Dunham truncado declarado en decimoquinto orden; segundo camino por suma de los treinta y tres términos—. Registro: 318 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos decimosextos.
+- Verificación: test nuevo (R(0) a mano con +656,8408203125·qe y −65536·Xe en ΔE/h, términos q_e/X_e aislados, reducción a decimocuarto orden con qe=Xe=0 contra la op. existente a rel=10⁻¹² y rechazo de qe no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 318/318; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 945 tests, exit 0.
+
+- Molecular: términos de decimocuarto orden p_e/W_e (§9.124): `niveles_moleculares_decimocuarto_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de decimotercer orden más `constante_p_e_vib` (+h·νe·pe·(v+½)¹⁵) y `constante_W_e_Hz` (−h·We·[J(J+1)]¹⁵) suministrados, Dunham truncado declarado en decimocuarto orden; segundo camino por suma de los treinta y un términos—. Registro: 317 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos decimoquintos.
+- Verificación: test nuevo (R(0) a mano con +437,89385986328125·pe y −32768·We en ΔE/h, términos p_e/W_e aislados, reducción a decimotercer orden con pe=We=0 contra la op. existente a rel=10⁻¹² y rechazo de pe no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 317/317; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 944 tests, exit 0.
+
+- Molecular: términos de decimotercer orden o_e/V_e (§9.123): `niveles_moleculares_decimotercero_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de duodécimo orden más `constante_o_e_vib` (+h·νe·oe·(v+½)¹⁴) y `constante_V_e_Hz` (−h·Ve·[J(J+1)]¹⁴) suministrados, Dunham truncado declarado en decimotercer orden; segundo camino por suma de los veintinueve términos—. Registro: 316 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos decimocuartos.
+- Verificación: test nuevo (R(0) a mano con +291,92919921875·oe y −16384·Ve en ΔE/h, términos o_e/V_e aislados, reducción a duodécimo orden con oe=Ve=0 contra la op. existente a rel=10⁻¹² y rechazo de oe no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 316/316; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 943 tests, exit 0.
+
+- Molecular: términos de duodécimo orden n_e/U_e (§9.122): `niveles_moleculares_duodecimo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de undécimo orden más `constante_n_e_vib` (+h·νe·ne·(v+½)¹³) y `constante_U_e_Hz` (−h·Ue·[J(J+1)]¹³) suministrados, Dunham truncado declarado en duodécimo orden; segundo camino por suma de los veintisiete términos—. Registro: 315 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos decimoterceros.
+- Verificación: test nuevo (R(0) a mano con +194,6190185546875·ne y −8192·Ue en ΔE/h, términos n_e/U_e aislados, reducción a undécimo orden con ne=Ue=0 contra la op. existente a rel=10⁻¹² y rechazo de ne no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 315/315; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 942 tests, exit 0.
+
+- Molecular: términos de undécimo orden m_e/T_e (§9.121): `niveles_moleculares_undecimo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de décimo orden más `constante_m_e_vib` (+h·νe·me·(v+½)¹²) y `constante_T_e_Hz` (−h·Te·[J(J+1)]¹²) suministrados, Dunham truncado declarado en undécimo orden; segundo camino por suma de los veinticinco términos—. Registro: 314 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos duodécimos.
+- Verificación: test nuevo (R(0) a mano con +129,74609375·me y −4096·Te en ΔE/h, términos m_e/T_e aislados, reducción a décimo orden con me=Te=0 contra la op. existente a rel=10⁻¹² y rechazo de me no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 314/314; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 941 tests, exit 0.
+
+- Molecular: términos de décimo orden l_e/S_e (§9.120): `niveles_moleculares_decimo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de noveno orden más `constante_l_e` (+h·νe·le·(v+½)¹¹) y `constante_S_e_Hz` (−h·Se·[J(J+1)]¹¹) suministrados, Dunham truncado declarado en décimo orden; segundo camino por suma de los veintitrés términos—. Registro: 313 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos undécimos.
+- Verificación: test nuevo (R(0) a mano con +86,4970703125·le y −2048·Se en ΔE/h, términos l_e/S_e aislados, reducción a noveno orden con le=Se=0 contra la op. existente a rel=10⁻¹² y rechazo de le no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 313/313; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 940 tests, exit 0.
+
+- Molecular: términos de noveno orden k_e/R_e (§9.119): `niveles_moleculares_noveno_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de octavo orden más `constante_k_e` (+h·νe·ke·(v+½)¹⁰) y `constante_R_e_Hz` (−h·Re·[J(J+1)]¹⁰) suministrados, Dunham truncado declarado en noveno orden; segundo camino por suma de los veintiún términos—. Registro: 312 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos décimos.
+- Verificación: test nuevo (R(0) a mano con +57,6640625·ke y −1024·Re en ΔE/h, términos k_e/R_e aislados, reducción a octavo orden con ke=Re=0 contra la op. existente a rel=10⁻¹² y rechazo de ke no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 312/312; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 939 tests, exit 0.
+
+- Molecular: términos de octavo orden j_e/Q_e (§9.118): `niveles_moleculares_octavo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de séptimo orden más `constante_j_e` (+h·νe·je·(v+½)⁹) y `constante_Q_e_Hz` (−h·Qe·[J(J+1)]⁹) suministrados, Dunham truncado declarado en octavo orden; segundo camino por suma de los diecinueve términos—. Registro: 311 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos novenos.
+- Verificación: test nuevo (R(0) a mano con +38,44140625·je y −512·Qe en ΔE/h, términos j_e/Q_e aislados, reducción a séptimo orden con je=Qe=0 contra la op. existente a rel=10⁻¹² y rechazo de je no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 311/311; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 938 tests, exit 0.
+
+- Molecular: términos de séptimo orden i_e/P_e (§9.117): `niveles_moleculares_septimo_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de sexto orden más `constante_i_e` (+h·νe·ie·(v+½)⁸) y `constante_P_e_Hz` (−h·Pe·[J(J+1)]⁸) suministrados, Dunham truncado declarado en séptimo orden; segundo camino por suma de los diecisiete términos—. Registro: 310 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos octavos.
+- Verificación: test nuevo (R(0) a mano con +25,625·ie y −256·Pe en ΔE/h, términos i_e/P_e aislados, reducción a sexto orden con ie=Pe=0 contra la op. existente a rel=10⁻¹² y rechazo de ie no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 310/310; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 937 tests, exit 0.
+
+- Molecular: términos de sexto orden h_e/O_e (§9.116): `niveles_moleculares_sexto_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de quinto orden más `constante_h_e_vib` (+h·νe·he·(v+½)⁷) y `constante_O_e_Hz` (−h·Oe·[J(J+1)]⁷) suministrados, Dunham truncado declarado en sexto orden; segundo camino por suma de los quince términos—. Registro: 309 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos séptimos.
+- Verificación: test nuevo (R(0) a mano con +17,078125·he y −128·Oe en ΔE/h, términos h_e/O_e aislados, reducción a quinto orden con he=Oe=0 contra la op. existente a rel=10⁻¹² y rechazo de he no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 309/309; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 936 tests, exit 0.
+
+- Molecular: términos de quinto orden g_e/N_e (§9.115): `niveles_moleculares_quinto_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de cuarto orden más `constante_g_e` (+h·νe·ge·(v+½)⁶) y `constante_N_e_Hz` (−h·Ne·[J(J+1)]⁶) suministrados, Dunham truncado declarado en quinto orden; segundo camino por suma de los trece términos—. Registro: 308 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos séxticos.
+- Verificación: test nuevo (R(0) a mano con +11,375·ge y −64·Ne en ΔE/h, términos g_e/N_e aislados, reducción a cuarto orden con ge=Ne=0 contra la op. existente a rel=10⁻¹² y rechazo de ge no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 308/308; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 935 tests, exit 0.
+
+- Molecular: términos de cuarto orden f_e/M_e (§9.114): `niveles_moleculares_cuarto_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de tercer orden más `constante_f_e` (+h·νe·fe·(v+½)⁵) y `constante_M_e_Hz` (−h·Me·[J(J+1)]⁵) suministrados, Dunham truncado declarado en cuarto orden; segundo camino por suma de los once términos—. Registro: 307 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos quínticos.
+- Verificación: test nuevo (R(0) a mano con +7,5625·fe y −32·Me en ΔE/h, términos f_e/M_e aislados, reducción a tercer orden con fe=Me=0 contra la op. existente a rel=10⁻¹² y rechazo de fe no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 307/307; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 934 tests, exit 0.
+
+- Molecular: términos de tercer orden z_e/L_e (§9.113): `niveles_moleculares_tercer_orden` (PHY-ATM-002) — misma interfaz/convención que la op. de segundo orden más `constante_z_e` (+h·νe·ze·(v+½)⁴) y `constante_L_e_Hz` (−h·Le·[J(J+1)]⁴) suministrados, Dunham truncado declarado en tercer orden; segundo camino por suma de los nueve términos—. Registro: 306 operaciones. La fila 9.12.2 sigue Parcial-Cubierto acotada a datos con fuente y términos cuárticos.
+- Verificación: test nuevo (R(0) a mano con +5·ze y −16·Le en ΔE/h, términos z_e/L_e aislados, reducción a segundo orden con ze=Le=0 contra la op. existente a rel=10⁻¹² y rechazo de ze no finito) + cierre de huecos/núcleo/enunciado en verde; auditoría 306/306; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 933 tests, exit 0.
+
+- Cuántica: sistema de N niveles (§9.112): `sistema_n_niveles_cuantico` (PHY-QNT-001) — Hamiltoniano real simétrico NxN y estado inicial real normalizado suministrados (anchura libre); autovalores/autovectores por rotaciones de Jacobi cíclicas generalizadas ordenados ascendentemente, evolución espectral exacta con amplitudes complejas y probabilidades por nivel; segundo camino por traza/determinante (LU), norma y energía esperada conservadas—. Registro: 305 operaciones. La fila 9.12.1 sigue Parcial acotada a la degeneración completa demostrada en general.
+- Verificación: test nuevo (reducciones N=2 y N=3 contra las ops dedicadas de dos/tres estados, N=4 contra la serie de Taylor de exp(−iHt/ħ) 4×4 en complejo a rel=10⁻⁹ e invariantes traza, rechazos de asimetría/no-cuadrada/longitudes) + cierre de huecos/núcleo/enunciado en verde; auditoría 305/305; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 932 tests, exit 0.
+
+- Cuántica: sistema de tres niveles (§9.111): `sistema_tres_niveles_cuantico` (PHY-QNT-001) — Hamiltoniano 3×3 real simétrico y estado inicial real normalizado suministrados; autovalores/autovectores por rotaciones de Jacobi cíclicas ordenados ascendentemente, evolución espectral exacta con amplitudes complejas y probabilidades; segundo camino por traza/determinante, norma y energía esperada conservadas—. Registro: 304 operaciones. La fila 9.12.1 sigue Parcial acotada al formalismo de redes y la degeneración completa demostrada en general.
+- Verificación: test nuevo (invariantes traza/determinante de los autovalores, amplitudes contra la serie de Taylor de exp(−iHt/ħ) 3×3 en complejo a rel=10⁻⁹, caso diagonal con autovalores/probabilidades exactos y rechazos de normalización/tiempo) + cierre de huecos/núcleo/enunciado en verde; auditoría 304/304; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 931 tests, exit 0.
+
+- Partículas: cascada de decaimientos a tres cuerpos (§9.110): `decaimiento_cascada_tres_cuerpos` (PHY-PAR-002) — padre con momento de laboratorio suministrado que decae P→p1+X y X→p2+p3, con ángulos polares/azimutales suministrados en cada vértice (frames deterministas declarados) y umbrales por vértice; segundo camino por conservación total y masas invariantes de los pares (p1+X) y (p2+p3)—. Registro: 303 operaciones. Las filas 9.12.4/9.12.5 siguen Parciales acotadas al reparto dinámico general de N cuerpos arbitrario.
+- Verificación: test nuevo (conservación E/p con padre en movimiento, invariantes (p2+p3)=mx²c⁴ y (p1+X)=M²c⁴ desde las salidas, ángulo/azimut del primer vértice reconstruidos con el boost inverso del test, padre en reposo contra p* escalar independiente y rechazos de umbral/ángulo) + cierre de huecos/núcleo/enunciado en verde; auditoría 303/303; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 930 tests, exit 0.
+
+- Cuántica: sistema de dos estados (§9.109): `sistema_dos_estados_cuantico` (PHY-QNT-001) — Hamiltoniano 2×2 real simétrico y estado inicial real normalizados suministrados; autovalores analíticos, evolución exacta espectral con amplitudes complejas y probabilidades de Rabi; segundo camino por conservación de la energía esperada y traza/determinante—. Registro: 302 operaciones. La fila 9.12.1 sigue Parcial acotada al formalismo general de otros sistemas y la degeneración completa demostrada en general.
+- Verificación: test nuevo (autovalores contra la cuadrática del test, amplitudes contra la serie de Taylor de exp(−iHt/ħ) en complejo a rel=10⁻⁹, caso diagonal con probabilidades constantes, transferencia Rabi completa en el degenerado y rechazos de normalización/tiempo negativo) + cierre de huecos/núcleo/enunciado en verde; auditoría 302/302; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 929 tests, exit 0.
+
+- Partículas: colisión relativista inelástica dinámica (§9.108): `colision_relativista_dinamica_inelastica` (PHY-PAR-002) — generaliza la elástica dinámica a masas finales suministradas (creación/aniquilación de masa en el canal de dos cuerpos) con ángulo CM y umbral √s≥(m1+m2)c²; segundo camino por conservación E/p y reconstrucción de s, con reducción elástica y límite hacia adelante contra la op. de creación en los tests—. Registro: 301 operaciones. Las filas 9.12.4/9.12.5 siguen Parciales acotadas al reparto dinámico general de N cuerpos.
+- Verificación: test nuevo (reducción elástica contra `colision_relativista_dinamica` rel=10⁻⁹, límite hacia adelante contra las energías de laboratorio de `colision_relativista_creacion` rel=10⁻¹², conservación/s desde la salida en canal p+2p y rechazos de ángulo y umbral) + cierre de huecos/núcleo/enunciado en verde; auditoría 301/301; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 928 tests, exit 0.
+
+- Partículas: colisión relativista elástica dinámica (§9.107): `colision_relativista_dinamica` (PHY-PAR-001) — blanco en reposo y proyectil +x como en las ops hermanas, pero el reparto final se calcula desde el ángulo de scattering en el CM suministrado (plano x-z declarado) con E*/p* desde s y boost al laboratorio, en vez de exigir los momentos finales ya repartidos; segundo camino por conservación E/p y reconstrucción de s—. Registro: 300 operaciones. Las filas 9.12.4/9.12.5 siguen Parciales acotadas al reparto inelástico general desde una interacción concreta.
+- Verificación: test nuevo (backscatter CM con masas iguales: proyectil parado dentro de 10⁻⁶·p_a y blanco con E/p iniciales; ángulo cero = estado inicial; blanco doble de pesado con θ=π/2: conservación, s invariante y ángulo CM reconstruidos desde la salida con el boost inverso del test; rechazos de θ>π y E<mc²; la muestra inicial quedó bajo mc² por una escala GeV errónea y se corrigió tras el fallo de auditoría) + cierre de huecos/núcleo/enunciado en verde; auditoría 300/300; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 927 tests, exit 0.
+
+- Óptica: trazado skew 3D y corrección del origen principal (§9.106): `trazado_optico_skew_3d` (PHY-OPT-001) — cuádricas de revolución centradas, objeto (x,y) fuera del eje y borde del stop con azimut suministrado, Snell 3D con residuo recalculado por productos vectoriales — y corrección en `trazado_optico_completo/conico/asferico` y en sensibilidad/presupuestos de tolerancias: el rayo principal reiniciaba cada superficie desde el punto marginal (en sistemas de una superficie sin efecto; la altura principal multisuperficie queda corregida, p. ej. 0 en el eje)—. Registro: 299 operaciones. La fila 9.11.1 sigue Parcial acotada a catálogos reales con fuente.
+- Verificación: test nuevo (reducción meridional contra `trazado_optico_conico` rel=10⁻⁹ tras la corrección, simetría rotacional exacta con coordenadas rotadas, y_marginal≠0 skew genuino, residuo Snell ≤10⁻¹² y rechazo de dirección nula) + cierre de huecos/núcleo/enunciado en verde con las seis operaciones corregidas; auditoría 299/299; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 926 tests, exit 0.
+
+- Óptica: trazado asférico polinómico (§9.105): `trazado_optico_asferico` (PHY-OPT-001) — misma interfaz cónica/stop más `coeficientes_asfericos_m` [a4,a6,…] por superficie sobre la sagita cónica, intersección por Newton desde la cuádrica base (error declarado si no converge) y Snell con normal de la derivada de sagita; segundo camino paraxial y reproducción del cónico con coeficientes cero en el test—. Registro: 298 operaciones. La fila 9.11.1 sigue Parcial acotada a rayos skew y catálogos reales con fuente.
+- Verificación: test nuevo (coeficientes cero reproducen `trazado_optico_conico` rel=10⁻⁹, altura asférica contra bisección implícita independiente rel=10⁻⁹ con efecto >10⁻⁷ m frente a la cuádrica, límite paraxial rel=10⁻³ a stop diminuto y rechazo de lista vacía) + cierre de huecos/núcleo/enunciado en verde; auditoría 298/298; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 925 tests, exit 0.
+
+- Óptica: ε del stop con trazado exacto (§9.104): `epsilon_stop_trazado_exacto` (PHY-OPT-001) — mismas condiciones iniciales de rayos que las ops de Seidel, alturas exactas marginal/principal en el plano del stop sobre la polilínea cónica y ε=−ȳ_stop/y_stop, con compañero paraxial como contraste; segundo camino por reconstrucción de alturas desde los puntos de intersección—. Registro: 297 operaciones. La fila 9.11.1 sigue Parcial acotada a asféricas polinómicas, rayos skew y catálogos reales con fuente.
+- Verificación: test nuevo (oráculo implícito independiente en paraboloide único rel=10⁻⁹, límite paraxial contra el compañero y contra `seidel_stop_desde_posicion` rel=10⁻⁴, ε=0 axial y rechazo de stop negativo; dos defectos numéricos al implementar —cancelación en la raíz pequeña y rayo axial con t=0— cazados por el test y corregidos) + cierre de huecos/núcleo/enunciado en verde; auditoría 297/297; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 924 tests, exit 0.
+
+- Óptica: presupuesto correlacionado de tolerancias (§9.103): `presupuesto_tolerancias_correlacionado` (PHY-OPT-001) — misma base FD cónica con matriz de covarianza suministrada (orden descentrado/radio/k por superficie; simétrica y semidefinida positiva verificada por pivotes LDL, nula en planos), σ²=JᵀCovJ frente a la σ independiente diagonal como segundo camino y reducción al RSS con covarianza diagonal en los tests—. Registro: 296 operaciones. La fila 9.11.1 sigue Parcial acotada al cálculo de ε del stop desde el sistema físico completo.
+- Verificación: test nuevo (diagonal reproduce el RSS independiente rel=10⁻⁶ con ratio 1, correlación ρ=0,5 entre descentrados contra derivadas de `sensibilidad_tolerancias_optica`, cancelación ρ=−1 con σ≤10⁻³·σ_independiente, rechazos de covarianza no SDP/presupuesto nulo/σ en plano) + cierre de huecos/núcleo/enunciado en verde; auditoría 296/296; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 923 tests, exit 0.
+
+- Óptica: presupuesto RSS de tolerancias (§9.102): `presupuesto_tolerancias_optica` (PHY-OPT-001) — derivadas centradas por superficie y parámetro (descentrado, radio y constante cónica) con pasos FD suministrados, combinadas en RSS bajo independencia declarada (sin covarianzas); devuelve σ de altura marginal/principal, componentes por parámetro y superficie dominante; superficies planas exigen σ=0—. Registro: 295 operaciones. La fila 9.11.1 sigue Parcial acotada al presupuesto correlacionado y al cálculo de ε desde el sistema físico completo.
+- Verificación: test nuevo (σ de una sola superficie contra FD cruzadas en radio y en k sobre `trazado_optico_conico`, RSS multi-superficie en descentrado contra las derivadas de `sensibilidad_tolerancias_optica` superficie a superficie, rechazos de presupuesto nulo y σ en plano) + cierre de huecos/núcleo/enunciado en verde; auditoría 295/295; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 922 tests, exit 0.
+
+- Óptica: sensibilidad a tolerancias del trazado exacto (§9.101): `sensibilidad_tolerancias_optica` (PHY-OPT-001) — derivadas centradas de las alturas marginal/principal frente a descentrado y error de radio de una superficie no plana, con pasos FD suministrados; segundo camino por acuerdo centrada/unilateral dentro de tolerancia declarada y oráculos cruzados contra `trazado_optico_conico` en los tests; sin correlaciones ni presupuesto estadístico—. Registro: 294 operaciones. La fila 9.11.1 sigue Parcial acotada a tolerancias completas y al cálculo de ε desde el sistema físico completo.
+- Verificación: test nuevo (nominal contra el trazado cónico rel=10⁻⁹, derivada en radio por FD cruzada con esa operación rel=10⁻⁶, derivada en descentrado de la primera superficie contra la cuadrática implícita resuelta en el test, rechazos de paso cero e índice fuera de rango) + cierre de huecos/núcleo/enunciado en verde; auditoría 294/294; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 921 tests, exit 0.
+
+- Óptica: trazado exacto con superficies cónicas (§9.100): `trazado_optico_conico` (PHY-OPT-001) — misma interfaz/stop que el trazado esférico más `constantes_conicas_k` por superficie, intersección exacta rayo-cuádrica y Snell vectorial con normal del gradiente; k=0 esfera, k=−1 paraboloide, k<−1 hiperboloide, planos ignoran k; segundo camino paraxial y control cruzado k=0 contra `trazado_optico_completo` en el test—. Registro: 293 operaciones. La fila 9.11.1 sigue Parcial acotada a tolerancias y al cálculo de ε desde el sistema físico completo.
+- Verificación: test nuevo (k=0 reproduce las tres alturas del trazado esférico a rel=10⁻⁹ en sistema de 2 superficies, efecto asférico medible en paraboloides y coincidencia paraxial rel=10⁻³ a stop diminuto, rechazo de lista k incompleta) + cierre de huecos/núcleo/enunciado en verde; auditoría 293/293; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 920 tests, exit 0.
+
+- Circuitos: enlace efectivo PhysicsLab→CircuitsLab (§9.99): la pestaña «Circuito» exporta el esquema en lazo como netlist SPICE (`circuito_a_netlist_spice` —serie en el orden de la tabla, masa `0` en el cierre, valores en SI declarados, referencias saneadas/únicas, mínimo 2 componentes—) con botones para guardar un `.cir` o copiar el texto al diálogo Importar SPICE de CircuitsLab; topología de un único lazo, sin ramas en paralelo—. Sin operaciones nuevas (292); la matriz no tiene fila §9.15 y ningún veredicto cambia.
+- Verificación: test nuevo contra el parser real de CircuitsLab (`parse_spice`: cero líneas ignoradas/avisos, refs/tipos/pines V1/R1/C1 en anillo con masa, saneado y rechazos) + botones del panel (guardar con diálogo simulado y copiar) y diagramas existentes en verde; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 66 ficheros, 919 tests, exit 0.
+
+- Visualización: instrumentos detallados (§9.98): pestaña «Instrumentos» con `LienzoInstrumentos` — multímetro V/A/Ω con lectura calculada (V/I en Ω), osciloscopio senoidal (pico, pico-pico, rms y periodo con tiempo autoescalado declarado) y termopar (V=S·ΔT con S y temperaturas suministrados), con sondas/conexiones dibujadas y validación por parámetro; complementa el banco genérico de Experimento sin sustituirlo—. Sin operaciones nuevas (292); la matriz no tiene fila §9.15 y ningún veredicto cambia.
+- Verificación: test nuevo de diagrama (lecturas 12 V/2 A/6 Ω, senoide con rms 3/√2 V y periodo 10⁻³ s, termopar 3075 µV, rechazos ValueError, render grab() y edición del panel) + diagramas existentes en verde; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 65 ficheros, 917 tests, exit 0.
+
+- Visualización: volumen de control y balance (§9.97): pestaña «Volumen de control» con `LienzoVolumenControl` — flujos de entrada/salida editables en tabla, Q̇/Ẇ con signo declarado (Q̇>0 entra, Ẇ>0 sale) y balance dE/dt=Σentradas−Σsalidas+Q̇−Ẇ etiquetado, estacionario si es cero; complementa el ciclo p-V sin duplicarlo—. Sin operaciones nuevas (292); la matriz no tiene fila §9.15 y ningún veredicto cambia.
+- Verificación: test nuevo de diagrama (balance 500 W del preset y estacionario exacto, rechazos ValueError, render grab() y edición del panel con alta/baja de flujos) + diagramas existentes en verde; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 64 ficheros, 915 tests, exit 0.
+
+- Visualización: esquemas E/M (§9.96): pestaña «Esquemas E/M» con `LienzoEsquemasEM` — condensador plano con dieléctrico (E/D etiquetados), conductor recto, espira, solenoide y fuente de fem desde parámetros editables y validados en la pestaña; complementa los símbolos de circuito sin acoplamiento de código con CircuitsLab—. Sin operaciones nuevas (292); la matriz no tiene fila §9.15 y ningún veredicto cambia.
+- Verificación: test nuevo de diagrama (las cinco magnitudes con μ0=4π×10⁻⁷ y ε0 CODATA literales, rechazos ValueError, render grab() y preset/edición del panel) + diagramas existentes en verde; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 63 ficheros, 913 tests, exit 0.
+
+- Cuántica: acoplamiento de momento angular (§9.95): `acoplamiento_momento_angular` (PHY-QNT-001) — espectro J=|j1−j2|..j1+j2 a paso 1 para j1,j2 enteros o semienteros suministrados, sin energías por ausencia de interacción declarada; segundo camino por la identidad de dimensiones Σ(2J+1)=(2j1+1)(2j2+1) enumerada frente al producto—. Registro: 292 operaciones.
+- Verificación: test nuevo (½⊗½ singlete/triplete 1+3=4, 1⊗1 con 1+3+5=9, 3/2⊗1 con 2+4+6=12 y rechazo de j=0,3 no semientero) + cierre de huecos/núcleo/enunciado en verde; auditoría 292/292; suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 62 ficheros, 911 tests, exit 0.
+
+- Cuántica: pozo finito 1D y oscilador 3D isótropo (§9.94): `pozo_finito_1d_enlazados` (PHY-QNT-001) — estados ligados por bisección sobre ξ·tan(ξ−sπ/2)=η con ξ²+η²=R², segundo camino E desde k y desde κ más conteo por umbrales— y `oscilador_3d_isotropo` (PHY-QNT-001) — E=ħω(N+3/2) con N=2n_r+l, degeneración por enumeración de (n_r,l,m), segundo camino cartesiano para ⟨r²⟩ y espaciado ħω—. Registro: 291 operaciones.
+- Verificación: tests nuevos (ecuaciones par/impar del pozo sobre los ξ,η devueltos, conteo de 3 estados para R≈3,62, rechazo de s inexistente y límite profundo R=40 frente al pozo infinito desde abajo; oscilador N=3 con E=9ħω/2, degeneración 10 y ⟨r²⟩=9b²/2, con ħ literal independiente) + cierre de huecos/núcleo/enunciado en verde; un error de signo en el segundo camino del oscilador fue cazado por la auditoría al implementar (291/290 con discrepancia) y corregido antes de verificar (291/291); suite de física completa sobre el árbol de este bloque (solo faltaba añadir esta nota): 62 ficheros, 910 tests, exit 0.
+
+- Suite completa del repo y re-auditoría documental (§9.93): el intento de suite completa del repositorio (excluido solo `tests/test_circuits_ci5_variantes_ngspice.py`, por el crash de colección WinError 6 ya registrado) se detuvo en el timeout de 7200 s al 15 % (log de 12314 bytes, al menos 2 F visibles en progreso y sin resumen final; no es pass ni fail global, sin pytest huérfano tras el corte). Los documentos de física fueron re-auditados contra el registro (289/289, inventario sin ausentes, matriz 26/1/1/8 de 36, externa 46) y se corrigieron solo las afirmaciones de estado actual (Estado actual de `PHYSICS_LAB.md`; cabecera y §6 de `FISICA-DATOS-OBLIGATORIOS.md`), sin reescribir las fotografías históricas fechadas. Sin operaciones nuevas (289).
+- Verificación: log inspeccionado hasta el 15 %; puerta global anti-defaults verificada en fuente sin exclusión de `huecos_fisica.py`; suite de física completa sobre el árbol con los docs actualizados (solo faltaba añadir esta nota): 62 ficheros, 908 tests, exit 0.
+
+- Cuántica: valores esperados hidrogenoides (§9.92): `esperanzas_hidrogenoides` (PHY-QNT-001) — ⟨r⟩, ⟨1/r⟩, ⟨1/r²⟩ y ⟨T⟩ para (Z,n,l) suministrados con a₀ derivado del catálogo, E_n desde la Rydberg con h; segundo camino por la relación de Kramers s=0 y el virial ⟨T⟩=−E_n—. Registro: 289 operaciones.
+- Verificación: test nuevo 1s con a₀ y −13,6057 eV literales CODATA independientes, ⟨r⟩=3a₀/2 y ⟨1/r⟩=1/a₀, más rechazo l≥n; un factor 2π inicial (ħ por h en E_n) fue cazado por ese oráculo y corregido; auditoría 289/289; suite de física completa sobre el árbol final: 62 ficheros, 908 tests, exit 0.
+
+- Cuántica: rotor rígido y caja 3D (§9.91): `rotor_rigido_energetico` (E_l=ħ²l(l+1)/2I con degeneración 2l+1 por enumeración de m y espaciado entre niveles como segundo camino) y `particula_caja_3d` (E=(π²ħ²/2m)Σn_i²/L_i² con degeneración por enumeración acotada de ternas y Σπ²/2m como segundo camino). Registro: 288 operaciones.
+- Verificación: tests nuevos (l=1 con E=ħ²/I y degeneración 3 por enumeración; cubo (2,1,1) con degeneración 3 por permutación y E(211)/E(111)=2 exacto, con ħ literal independiente) + cierre de huecos/núcleo en verde; auditoría 288/288; suite de física completa sobre el árbol final: 62 ficheros, 907 tests, exit 0.
+
+- Molecular: términos de orden superior y_e/H_e (§9.90): `niveles_moleculares_orden_superior` (PHY-ATM-002) — Dunham truncado con +h·ν_e·y_e(v+½)³ y −h·H_e[J(J+1)]³ suministrados sobre la base x_e/α_e/D_e; segundo camino por suma de los siete términos—. Registro: 286 operaciones.
+- Verificación: test nuevo (R(0) con ΔE/h = ν(1−2x_e+3,25y_e)+2B−3α−4D−8H derivado a mano y términos y_e/H_e aislados) + cierre de huecos/núcleo en verde; auditoría 286/286; suite de física completa sobre el árbol final: 62 ficheros, 905 tests, exit 0.
+
+- Cuántica: momento angular orbital (§9.89): `operadores_momento_angular` (PHY-QNT-001) — valores propios L²=ħ²l(l+1) y Lz=ħm con coeficientes de escalera ħ√(l(l+1)−m(m±1)) desde (l,m) suministrados; segundo camino por la identidad L²=Lz²+½(L+L−+L−L+) reconstruida desde los productos de escalera y coef_bajar²−coef_subir²=2mħ². Registro: 285 operaciones.
+- Verificación: test nuevo (l=2,m=1: L²=6ħ², L+ =2ħ, L− =√6ħ con ħ literal independiente; extremo m=l con L+=0 y rechazo |m|>l) + cierre de huecos/núcleo en verde; auditoría 285/285; suite de física completa sobre el árbol final: 62 ficheros, 904 tests, exit 0.
+
+- Óptica: trazado exacto con stop físico (§9.88): `trazado_optico_completo` (PHY-OPT-001) ejecuta el trazado meridional exacto de los rayos marginal y principal desde un objeto en el eje a través de superficies esféricas suministradas con un stop centrado a posición/radio suministrados (intersección recta-esfera exacta y Snell vectorial; reflexión total declarada como error), con el invariante de Lagrange paraxial como segundo camino. Registro: 284 operaciones.
+- Verificación: test nuevo (altura exacta en la primera superficie contra intersección recta-esfera resuelta en el test y rayo principal por el vértice a altura cero) + cierre de huecos/núcleo en verde; auditoría 284/284; suite de física completa sobre el árbol final: 62 ficheros, 903 tests, exit 0.
+
+- Óptica: ε del stop derivado de su posición (§9.85): `seidel_stop_desde_posicion` (PHY-OPT-001) traza hasta el plano del stop centrado en el eje, elige ε=−ȳ_stop/y_stop para que el rayo desplazado cruce el eje en el stop y recalcula las sumas; con ε=0 (rayo ya por el eje) reproduce la S_V cruda y la altura desplazada en el stop es cero como segundo camino. Registro: 282 operaciones.
+- Verificación: tests nuevos (ε derivado a mano para una superficie con stop 1 cm tras ella y coherencia cruzada con `seidel_con_stop_desplazado` para el mismo ε; límite ε=0 con el rayo ya por el eje reproduce la S_V cruda de §9.71) + cierre de huecos/núcleo en verde; auditoría 282/282; suite de física completa sobre el árbol final: 61 ficheros, 898 tests, exit 0.
+
+- Óptica: corrección de stop en Seidel (§9.84): `seidel_con_stop_desplazado` (PHY-OPT-001) traza el rayo principal desplazado ȳ+εy/ū+εu con ε suministrado y recalcula S_I–S_III/S_V; con ε=0 reproduce exactamente la S_V cruda de §9.71, y el invariante de Lagrange del rayo desplazado es el segundo camino. Registro: 281 operaciones.
+- Verificación: tests nuevos (límite ε=0 idéntico a la S_V cruda y al resto de sumas de `seidel_desde_geometria`; ε=0,5 contra el cálculo a mano de una superficie con Lagrange conservado) + cierre de huecos/núcleo en verde; auditoría 281/281; suite de física completa sobre el árbol final: 61 ficheros, 896 tests, exit 0.
+
+- Multicuerpo relativista (§9.83): `colision_relativista_multicuerpo` (PHY-PAR-002) — estado final de N productos con masas y momentos CM suministrados (cierre Σp*=0 y ΣE*=√s obligatorios, si no BAD_INPUT declarado), boost de Lorentz al laboratorio y conservación E/p + invariante s como segundo camino. Registro: 280 operaciones. 9.12.4/9.12.5 quedan acotadas al reparto dinámico desde la interacción.
+- Verificación: test nuevo (tres protones a 120° en el CM con ΣE*=3√2·m_p·c², conservación de energía total en laboratorio y rechazo de estado que no cierra el CM) + núcleo/enunciado en verde; auditoría 280/280 (cazado y corregido un factor c² de más en E* al implementar); suite de física completa sobre el árbol final: 61 ficheros, 894 tests, exit 0.
+
+- Matriz de validación externa ampliada a 46 casos (§9.80): 4 oficiales nuevos —Reevaluaciones EAFO Julio 2025 P1 (n_i=0,8 en material con pérdidas) y P3 (Brewster interno 30° en prisma) y Julio 2026 P1 (n_i=0,28 en entorno acuático) y P2 (AR=4 en láser 620 nm)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
+- Verificación: informe del catálogo 46/46 coincidentes (V43–V46 incluidos) y batería de validación + reevaluaciones EAFO + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
+
+- Matriz de validación externa ampliada a 42 casos (§9.79): 4 oficiales nuevos —Reevaluaciones EAFO Junio 2022 P1 (continuo, n_i=0,36), Junio 2023 P1 (polarizador 30°, 12 mW), Junio 2024 P1 (rho_TE 0,71 a 45°) y Julio 2026 P3 (lambda_g TE10 3,75 cm)—, todos coincidentes a través del motor; el runner admite rutas punteadas (`rho_TE.modulo`). Sin operaciones nuevas (279).
+- Verificación: informe del catálogo 42/42 coincidentes (V39–V42 incluidos, con la ruta punteada `rho_TE.modulo` resuelta por el runner) y batería de validación + reevaluaciones EAFO + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
+
+- Matriz de validación externa ampliada a 38 casos (§9.78): 4 oficiales nuevos —Reevaluaciones EAFO Julio 2021 P1 (cascada, AR=√3), Junio 2022 P2 (Brewster 60°) y P3 (β TE10 83,78 rad/m) y Julio 2025 P2 (λg TM11 6,88 cm)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
+- Verificación: informe del catálogo 38/38 coincidentes (V35–V38 incluidos) y batería de validación + reevaluaciones EAFO + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
+
+- Matriz de validación externa ampliada a 34 casos (§9.77): 4 oficiales nuevos —Reevaluaciones EAFO Julio 2021 P3 (nieve n_r=2,2) y P2 (λg TE10 6,51 cm), Junio 2023 P2 (E0 pico 144 V/m) y P3 (α suelo 303 Np/m)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
+- Verificación: informe del catálogo 34/34 coincidentes (V31–V34 incluidos) y batería de validación + reevaluaciones EAFO + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
+
+- Matriz de validación externa ampliada a 30 casos (§9.76): 4 oficiales nuevos —Problemes d'incidència i guies P4 (E0 pico TE10 63,77 V/m) y P1 (ancho monomodo 7,5 GHz), y Reevaluaciones EAFO Junio 2020 P2 (α=10,47 Np/m) y P3 (λg=30 cm)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
+- Verificación: informe del catálogo 30/30 coincidentes (V27–V30 incluidos) y batería de validación + incidencia/guías + reevaluaciones + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
+
+- Matriz de validación externa ampliada a 26 casos (§9.75): 4 oficiales nuevos —Parciales EAFO 13/11/2019 (elíptica AR=3) y 03/11/2020 (k=161,27 rad/m) y Problemes de medis amb pèrdues P1 (túnel, d=4,81 m) y P4 (piel 75,7 µm a 88,4 MHz)—, todos coincidentes a través del motor. Sin operaciones nuevas (279).
+- Verificación: informe del catálogo 26/26 coincidentes (V23–V26 incluidos) y batería de validación + parciales EAFO + medis amb pèrdues + núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0 (sin tests ni operaciones nuevas).
+
+- Visualización: diagrama de ciclo p-V (§9.87): `LienzoCicloPV` dibuja los estados suministrados en el plano p-V con procesos clasificados desde los extremos (isobara/isócora/isoterma/adiabática con γ suministrado) y cierre opt-in del ciclo; pestaña «Ciclo» con tabla de estados editable y lectura de procesos. Sin operaciones nuevas (279).
+- Verificación: `test_fisica_diagrama_ciclo.py` (3 tests: clasificación isobara/isoterma/isócora del triángulo preset, adiabática exacta construida con p₂=p₁(V₁/V₂)^γ y validaciones, edición desde el panel) + diagramas/núcleo en verde; la primera corrida completa se cayó con violación de acceso nativa de Qt en modo offscreen (colección ya correcta en 902) y la re-corrida sin forzar plataforma terminó en verde: 62 ficheros, 902 tests, exit 0.
+
+- Visualización: experimento y redes extendidas (§9.82): `LienzoExperimento` + pestaña «Experimento» (banco lineal fuente→muestra→detector editable con glifos vectoriales declarados) y superceldas cristalinas NxNxN (1–4) en `LienzoRedCristalina` con el spin «Celdas/eje». Sin operaciones nuevas (279).
+- Verificación: `test_fisica_diagrama_experimento.py` (4 tests: validación/render del banco con los seis tipos, conteo independiente del conjunto FCC 2×2×2 sin duplicados en fronteras, edición desde el panel y spin de supercelda) + diagramas/núcleo en verde; suite de física completa sobre el árbol final: 61 ficheros, 893 tests, exit 0.
+
+- Visualización: diagrama de circuito sencillo (§9.81): `LienzoCircuitoSimple` dibuja resistencia/fuente/condensador/bobina en un lazo desde la tabla editable Tipo/Valor/Etiqueta (validación en el widget; filas inválidas omitidas), con pestaña «Circuito» y enlace documental a CircuitsLab sin acoplamiento de código. Sin operaciones nuevas (279).
+- Verificación: `test_fisica_diagrama_circuito.py` (3 tests: validación del widget y render de los cuatro símbolos, preset fuente/resistencia y edición por controles del panel, fila inválida omitida sin inventar valores) + diagramas/núcleo en verde; suite de física completa sobre el árbol final: 60 ficheros, 889 tests, exit 0.
+
+- Visualización: red cristalina y rayos (§9.74): `LienzoRedCristalina` (celda convencional sc/bcc/fcc/diamante con enlaces a vecinos más próximos, proyección de gabinete declarada) y `LienzoRayosOptica` (lente delgada con imagen 1/s+1/s′=1/f, divergente virtual y caso s=f declarado sin imagen), con pestañas «Cristal» y «Rayos» sincronizadas. Sin operaciones nuevas (279).
+- Verificación: `test_fisica_diagramas_rayos_cristal.py` (3 tests: conteos 8/9/14/18 por celda convencional y enlaces, imagen convergente s′=15 cm/aumento −0,5, divergente virtual y s=f sin imagen, integración en panel) + diagramas/núcleo en verde; suite de física completa sobre el árbol final: 59 ficheros, 886 tests, exit 0.
+
+- Visualización: diagramas §9.15.3 editables (§9.73): lienzo de secciones por capas y lienzo de niveles de energía con transiciones (validación de espesores/índices y remapeo al eliminar niveles), con pestañas «Secciones» y «Niveles» sincronizadas con tablas/listas editables. Sin operaciones nuevas (279).
+- Verificación: `test_fisica_diagramas.py` (4 tests: validación de espesores/índices y remapeo de transiciones al eliminar un nivel, render no vacío de ambos lienzos y edición completa desde el panel con presets) + visualización 2/proyecto/núcleo en verde; suite de física completa sobre el árbol final: 58 ficheros, 883 tests, exit 0.
+
+- Visualización 3D: selección por clic (§9.72): `VistaCampo3DConClic` selecciona al hacer clic sin arrastre el vértice visible más cercano (snap declarado, misma proyección que el pintor) y lo vuelca a la consulta de punto V/E; el arrastre sigue rotando la cámara. Sin operaciones nuevas (279).
+- Verificación: `test_fisica_clic3d.py` (3 tests: clic real de qtbot selecciona el vértice proyectado de una esfera equipotencial, arrastre de 80 px rota sin seleccionar, e integración con la consulta V/E del panel) + campo 3D/isossuperficies/proyecto/núcleo en verde; suite de física completa sobre el árbol final: 57 ficheros, 879 tests, exit 0.
+
+- Visualización 3D: isosuperficies generales y niveles por capas (§9.69): `graficas.isosuperficie_potencial_cargas` (ray-casting con bisección sobre el potencial de cargas puntuales suministradas, primer cruce declarado) y suma de potenciales/campos por superposición (`potencial_cargas_en`, `campo_cargas_en`); modo «Dos cargas iguales» en Campo 3D con separación y lista de niveles V añadibles/eliminables, y consulta de punto coherente con el modo. Sin operaciones nuevas (278).
+- Verificación: `test_fisica_isosuperficies.py` (4 tests: centro simétrico E=0 y V doble a mano, esfera analítica recuperada en toda la rejilla, |V(p)−V0|<10⁻⁴ en cada punto finito de dos cargas, UI por modos con niveles y consulta) + campo 3D/proyecto/núcleo en verde; suite de física completa sobre el árbol final: 56 ficheros, 873 tests, exit 0.
+
+- Visualización: proyecto DCL y consulta de punto (§9.68): guardado/carga de fuerzas y elementos del DCL en JSON versionado y validado (`graficas.proyecto_dcl_a_texto/desde_texto`, botones en la pestaña DCL) y consulta de V/E de la carga puntual en un punto (x,y,z) desde la pestaña Campo 3D (`graficas.campo_carga_puntual_en`, singular declarado en el origen). Sin operaciones nuevas (278).
+- Verificación: `test_fisica_proyecto_dcl.py` (4 tests: ida y vuelta JSON en dominio y por la UI real con resultante restaurada, formatos inválidos rechazados, V/E en (3,0,0) calculados a mano y singular en el origen) + núcleo/visualización 2/campo 3D en verde; suite de física completa sobre el árbol final: 55 ficheros, 869 tests, exit 0.
+
+- Oleada 14 — operadores escalera y distorsión centrífuga (§9.67): `operadores_escalera_armonico` (PHY-QNT-001; coeficientes √n/√(n+1), ⟨x²⟩/⟨p²⟩ y [a,a†] por rutas de escalera que regresan a |n⟩) y `niveles_moleculares_distorsion_centrifuga` (PHY-ATM-002; término −h·D_e[J(J+1)]² suministrado, ΔE por suma de cinco términos). Registro: 278 operaciones.
+- Verificación: tests nuevos (conmutador [a,a†]=1 también para n=0 con a|0⟩=0, ⟨x²⟩ con ħ literal independiente; R(0) con término centrífugo −4hD_e) + núcleo/enunciado en verde; auditoría 278/278; suite de física completa sobre el árbol final: 54 ficheros, 865 tests, exit 0.
+
+- Oleada 13 — dinámica inversa y Seidel desde trazado (§9.66): `dinamica_inversa_fuerza_variable` (PHY-MEC-007; F(t) desde posiciones muestreadas con paso uniforme, diferencias centradas y teorema trabajo-energía discreto) y `seidel_desde_traza_paraxial` (PHY-OPT-001; S_I/S_II/S_III + Petzval desde radios/índices/alturas/ángulos suministrados, residuo del invariante paraxial como segundo camino; S_V declarado fuera). Registro: 276 operaciones.
+- Verificación: tests nuevos (parábola x=t² exacta para diferencias centradas con W=ΔEc; superficie única de Seidel calculada a mano S_I/S_III/Petzval) + núcleo/enunciado/sin-defaults en verde; auditoría 276/276; suite de física completa sobre el árbol final: 54 ficheros, 863 tests, exit 0.
+
+- Oleada 12 — secciones eficaces y anarmonicidad (§9.65): `secciones_eficaces_reaccion` (PHY-NUC-001; σ(E) por interpolación lineal declarada entre nodos suministrados, sin extrapolación; camino libre medio, probabilidad en el blanco y tasa n·σ·v; Lagrange de dos puntos como segundo camino) y `niveles_moleculares_anarmonicos` (PHY-ATM-002; factor (1−x_e(v+½)) y acoplamiento α_e suministrados, ΔE por suma de términos). Registro: 274 operaciones. 9.12.3 queda acotada a evaluaciones globales con fuente y 9.12.2 a términos de orden superior.
+- Verificación: tests nuevos (interp. exacta 1,5 barn, λ=2/3 m y P=1−e⁻¹ para d=λ, rechazo fuera de rango; R(0) anarmónico ΔE=h[ν(1−2x_e)+2B−3α]) + núcleo/enunciado/sin-defaults en verde; auditoría 274/274; suite de física completa sobre el árbol final: 54 ficheros, 861 tests, exit 0.
+
+- Oleada 11 — histéresis microscópica y acoplamiento vib-rot (§9.64): `histeresis_play_preisach_elemental` (hysterones con anchos/pesos suministrados sobre historia de campo suministrada, conmutación estricta y último-cruce inverso como segundo camino) y `niveles_moleculares_acoplados` (término −h·α_e(v+½)J(J+1) con α_e suministrado, ΔE por suma de términos como segundo camino). Registro: 272 operaciones. 9.10.2 y 9.12.2 quedan acotadas a interacción entre hysterones/GaN y anarmonicidad.
+- Verificación: tests nuevos (historia triangular con borde estricto H=c sin conmutar y caso corto contado a mano con 5 conmutaciones; R(0) acoplado ΔE=h(ν+2B−3α)) + núcleo/enunciado/sin-defaults en verde; auditoría 272/272; suite de física completa sobre el árbol final: 54 ficheros, 859 tests, exit 0.
+
+- Oleada 10 — colisión relativista con creación (§9.63): `colision_relativista_creacion` (PHY-PAR-002), inelástica en blanco fijo con estado final declarado de dos cuerpos y masas suministradas; en el CM el momento p* lo fija el invariante s y el laboratorio se obtiene por boost, con conservación E/p y reconstrucción de s como segundo camino; por debajo del umbral falla declarada. Registro: 270 operaciones. Las filas 9.12.4/9.12.5 quedan acotadas a estados finales de varios cuerpos.
+- Verificación: test nuevo (Q_CM=√18−4 en unidades m·c², conservación de energía total en laboratorio y rechazo bajo umbral) + núcleo/enunciado en verde; auditoría 270/270; suite de física completa sobre el árbol final: 54 ficheros, 857 tests, exit 0.
+
+- Oleada 9 — oscilador cuántico armónico (§9.62): `oscilador_cuantico_armonico` (PHY-QNT-001) con niveles E_n, punto cero e incertidumbres Δx/Δp desde masa/frecuencia suministradas; segundo camino por las identidades Δx·Δp=ħ(n+1/2) y ⟨E⟩ desde ⟨p²⟩/⟨x²⟩. Registro: 269 operaciones. La fila 9.12.1 sigue Parcial solo por operadores/degeneración formales.
+- Verificación: test nuevo con ħ literal CODATA independiente, ratio E2/E0=5 y escalado Δx∝√(n+1/2) en `test_fisica_cierre_huecos.py` + núcleo/enunciado en verde; auditoría 269/269; suite de física completa sobre el árbol final: 54 ficheros, 856 tests, exit 0.
+
+- Oleada 8 — tensor 3D y Seidel (§9.61): `tensor_tensiones_3d_principales` (solución trigonométrica del desviador, invariantes I1/I2/I3 como segundo camino, von Mises/Tresca) y `aberraciones_seidel_aplicacion` (tercer orden desde coeficientes suministrados, identidad par/impar como segundo camino). Registro: 268 operaciones. La matriz pasa a 25 Cubierto / 8 Parcial (9.6.3 cerrado).
+- Verificación: tests nuevos en `test_fisica_cierre_huecos.py` (uniaxial/cortante puro von Mises=√3τ/diagonal ordenada con invariantes, y Seidel con términos aislados y mezcla) + núcleo/enunciado/sin-defaults en verde; suite de física completa sobre el árbol final: 54 ficheros, 855 tests, exit 0; auditoría 268/268.
+
+- Oleada 7 — cierre de huecos de física (§9.60): 5 operaciones nuevas (registro: 266) — calor 2D explícito FTCS con doble resolución, magnetización Langevin/Brillouin de sólidos con promedio de Boltzmann numérico, fluencia Kelvin-Voigt con residuo de EDO, niveles moleculares rotovibracionales armónico/rígidos y umbral relativista de producción en blanco fijo (invariante s como segundo camino)—. La matriz pasa a 24 Cubierto / 9 Parcial (9.9.5 cerrado). Correcciones asociadas: `m_p` figuraba ×10⁻³ sin consumidores (corregido) y `mu_B` añadido al catálogo CODATA.
+- Verificación: `test_fisica_cierre_huecos.py` (8 tests con oráculos independientes: media de bordes estacionaria, L(1) tabulado, B_{1/2}=tanh, ΔE rotovibracional, umbral 6·m_p·c², Kelvin-Voigt en τ) + núcleo/sin-defaults/enunciado en verde; la auditoría cazó un factor de Simpson de más en Langevin y la suite dos fragilidades del test VIS-006 (versión dinámica y cota de humo), corregidos; suite completa final: 54 ficheros, 853 tests, exit 0; auditoría 266/266.
+
+- Matriz de validación externa ampliada a 22 casos (§9.59): 4 oficiales nuevos —Parciales EAFO 20/12/2019 (onda plana 3D) y 05/12/2019 (elíptica AR=3), y Problemes de medis amb pèrdues P2 (muro de piedra) y P3 (semiespacio)—, todos coincidentes a través del motor. No soportados restantes: NO02, NO03, NO04.
+- Verificación: informe del catálogo 22/22 coincidentes (V19–V22 incluidos) y batería de validación + parciales EAFO + medis amb pèrdues + núcleo en verde; suite de física completa sobre el árbol final: 53 ficheros, 845 tests, exit 0 (sin funciones de test nuevas).
+
+- VIS-006 cerrada en su alcance declarado (§9.58): informe completo exportable en HTML con figura embebida, método, unidades, hipótesis, fuente y versión (`graficas.informe_grafica_texto`); arnés de snapshots de regresión visual por huella sha256 de datos (`graficas.huella_grafica`) con dos golden masters; y humo de rendimiento de muestreo/auditoría con cotas generosas.
+- Verificación: `test_fisica_vis006.py` (5 tests: huella estable/sensible, dos golden masters, informe de texto, informe HTML real con figura embebida y humo de rendimiento) + visualización 3 y núcleo en verde; la primera corrida completa cazó un `.get` con defecto en el helper (puerta anti-defaults), corregido; suite final sobre el árbol: 53 ficheros, 845 tests, exit 0.
+
+- Elementos DCL avanzados (§9.15.3, §9.57): `LienzoDCL` dibuja y valida apoyos simple/fijo, polea fija y restricción lisa añadibles/eliminables desde la pestaña DCL; son símbolos geométricos que no alteran ΣF (las reacciones se introducen como fuerzas). §9.57 de `PHYSICS_LAB.md`.
+- Verificación: `test_fisica_dcl_avanzado.py` (3 tests: validación y dibujo de los 4 tipos con render, alta/baja desde la UI y resultante inalterada por los elementos) + visualización 2 y núcleo en verde; suite de física completa sobre el árbol final: 52 ficheros, 840 tests, exit 0.
+
+- Mallas equipotenciales 3D (§9.56): `graficas.malla_esfera_equipotencial` y `graficas.mallas_equipotenciales_carga` parametrizan las esferas V=cte de la carga puntual en el formato `mallas` de `PlotView3D`; la pestaña «Campo 3D» las dibuja junto a las líneas de campo (Q=0 → escena vacía) declarando V=kQ/r. §9.56 de `PHYSICS_LAB.md`.
+- Verificación: `test_fisica_campo3d_mallas.py` (3 tests: geometría exacta por radio y costura, radios/Q=0 en dominio y escena UI con render no vacío) + visualización 2 y núcleo en verde; suite de física completa sobre el árbol final: 51 ficheros, 837 tests, exit 0.
+
+- Matriz de validación externa ampliada a 18 casos (§9.55): 3 oficiales EAFO nuevos (Final 17/01/2020 P1 Brewster, P2 guía y P3 mar), 2 referencias experimentales PAU (H-alfa de Bohr y altura geoestacionaria) y 1 oráculo analítico PAU (tiro parabólico), todos coincidentes a través del motor; el informe incluye `tol_abs` por caso. No soportados restantes: NO02, NO03, NO04.
+- Verificación: informe del catálogo 18/18 coincidentes (V13–V18 incluidos) y batería de validación + EAFO + PAU + núcleo en verde; suite de física completa sobre el árbol final: 50 ficheros, 834 tests, exit 0 (sin funciones de test nuevas).
+
+- Caso NO01 resuelto (validación externa): `calculadora_electrostatica_continua_simetries` acepta ahora el coeficiente `a` dentro de `perfil` (ρ=a·rⁿ tal como viene en el enunciado), sin reparametrizar a rho_0 fuera del motor; el Parcial UPC 03/04/2019 P2 pasa a caso V12 «oficial» coincidente de la matriz (12/12). No soportados restantes: NO02, NO03, NO04. §9.54 de `PHYSICS_LAB.md`.
+- Verificación: `test_fisica_validacion_externa.py` (7 tests, informe 12/12 con V12 y puerta fail-closed) + motores de exámenes y núcleo en verde; suite de física completa sobre el árbol final: 50 ficheros, 834 tests, exit 0.
+
+- Visualización de incertidumbre/residuos y exportación (PHY-VIS-007, §9.15.6): `graficas.grafica_con_banda` y `graficas.serie_residuos`; la regresión experimental emite ahora datos + ajuste con banda ±1σ de la media + residuos reales; pestaña «Incertidumbre» en la UI con ambas vistas; botones de exportación SVG/PDF/PNG/CSV de la gráfica actual (`graficas.csv_de_grafica` con metadatos). §9.53 de `PHYSICS_LAB.md`.
+- Verificación: `test_fisica_visualizacion3.py` (4 tests: helpers de banda/residuos, regresión con oráculo OLS independiente, CSV con metadatos y panel con exportación real a SVG/PDF/PNG/CSV) + oleada 4/núcleo/visualización 2 en verde; suite de física completa sobre el árbol final: 50 ficheros, 833 tests, exit 0.
+
+- Segunda tanda de visualización (PHY-VIS-002..005): pestaña «DCL (editable)» con tabla de fuerzas, lienzo vectorial y resultante/equilibrio en vivo; pestaña «Campo 3D» reutilizando `PlotView3D` con líneas radiales de carga puntual (`graficas.lineas_campo_carga_puntual`, criterio de dibujo declarado); animación temporal en la pestaña «Gráfica» con scrubber, reproducir/pausar y paso sobre fotogramas prefijo (`graficas.fotogramas_prefijo`, sin interpolación); y paneles coordinados mediante un único índice temporal que sincroniza gráfica y lectura. §9.52 de `PHYSICS_LAB.md`. GaN y Rankine con vapor real se mantienen como excluidos declarados (NO02/NO03): sin fuente completa en el repo.
+- Verificación: `test_fisica_visualizacion2.py` (5 tests: helpers de dominio, DCL editable con resultante, campo 3D con signo de carga, animación y paneles coordinados con temporizador real) + oleada 3/núcleo/visor en verde; suite de física completa sobre el árbol final: 49 ficheros, 829 tests, exit 0.
+
+- Oleada 6 (validación externa, regla 11): catálogo ejecutable `physics/validacion_externa.py` (PHY-VAL-001) con 11 casos en alcance —8 oficiales UPC (Final 2024 P1/P4, Final 2023 P2/P4, Parcial 2022 P3, ETSETB P1.1.1/P1.1.7/P2.11), 1 oráculo analítico independiente (identidad de Poynting) y 2 referencias experimentales (año juliano/órbita terrestre y pico solar)— todos coincidentes dentro de la tolerancia de redondeo declarada por caso; 4 no soportados declarados aparte (NO01 parcial rho=a·r², NO02 Rankine con vapor real, NO03 GaN sin fuente, NO04 Navier-Stokes). Oráculos metamórficos de linealidad electrostática y tercera ley de Kepler, y puerta que falla cerrada ante cualquier diferencia. §9.51 de `PHYSICS_LAB.md`.
+- Verificación: `test_fisica_validacion_externa.py` (6 tests: informe 11/11, trazabilidad, no soportados, 2 oráculos metamórficos y puerta fail-closed) + núcleo y motores de exámenes en verde; suite de física completa sobre el árbol final: 48 ficheros, 824 tests, exit 0.
+
+- Oleada 5 (física moderna y materiales): 10 operaciones nuevas — cristalografía reticular, difusión Arrhenius con perfil erfc, vacantes en equilibrio, fracciones de fase por palanca sobre composiciones suministradas, masa efectiva DOS desde Nc, cuasi-Fermi en no equilibrio (`physics/materiales_avanzados.py`), litografía Rayleigh DUV/EUV con DOF y margen de dosis, guía canal por índice efectivo TE0 resuelto por bisección, niveles hidrogenoides con la constante de Rydberg catalogada y colisión relativista elástica vía marco centro de masas (`physics/fab_fotonica_moderna.py`). Registro: 261 operaciones. GaN sigue sin fila canónica por falta de parámetros completos con fuente en el repo (solo Eg sueltos en tests).
+- Verificación: `test_fisica_oleada5.py` (13 tests) + núcleo/enunciado/visor en verde; `audita_laboratorio_fisica()` 261/261; suite de física completa sobre el árbol final: 47 ficheros, 818 tests, exit 0. Sección A del inventario legible regenerada desde el registro (261 filas).
+
+- Oleada 4 (experimentación y simulación): `regresion_experimental` (PHY-EXP-002) con residuos, R², errores estándar, predicción y gráfica datos+ajuste; `calibracion_instrumento` (PHY-EXP-001) con sesgo, corrección e incertidumbre tipo A; `integrador_edo_convergencia` (PHY-CMP-001) oscilador/decaimiento con Euler o RK4 contra la solución analítica exacta y orden observado; y `simulacion_calor_1d_explicita` (PHY-CMP-002) FTCS con r=0.4 declarado y contraste por doble resolución. Registro: 251 operaciones.
+
+## 2026-12-11 — Física oleada 3: visualización científica (helpers de gráficas, 11 operaciones con gráfica y pestaña en UI)
+
+- `physics/graficas.py`: helpers `serie_xy`/`grafica_xy`/`muestrear` sobre el `Graph` del contrato común, con descripción accesible obligatoria.
+- Gráfica emitida en 11 operaciones representativas por familia (oscilador x(t), proceso p-V, onda en cuerda y(x), órbita kepleriana, |psi_n|^2 del pozo, pdf de Maxwell-Boltzmann, frenado en raíles v(t), perfil B(z) de solenoide finito, enfriamiento T(t), presión hidrostática p(y) y densidad de estados g(E)), que se suman a las 10 que ya emitían; el builder ya propagaba `res["grafica"]` al resultado.
+- UI de PhysicsLab: pestaña «Gráfica» con `PlotView` de `ui/lab_view.py`, descripción textual y limpieza en caminos de error; puerta en `tests/test_fisica_oleada3.py` (panel real con el oscilador) y los símbolos nuevos enlazados en `SIMBOLOS_PHY` (PHY-VIS-001). §9.48 de `PHYSICS_LAB.md` resume la oleada y sus límites (sin DCL editable, animaciones ni 3D todavía).
+- Verificación: suite de física completa sobre el árbol final, 805 tests, exit 0; `audita_laboratorio_fisica()` 247/247.
+
+## 2026-12-11 — Física oleada 2: cobertura fundamental (viga, elasticidad, exergía, fibra, semiconductor canónico, banda/DOS)
+
+- Nuevo módulo `physics/cobertura_fundamental.py` con 6 operaciones (204 en el registro): `viga_biapoyada_cargas` (PHY-MEC-002), `elasticidad_deformacion` tracción/torsión/voladizo (PHY-FLU-001), `exergia_flujo_gas_ideal` (PHY-TER-002), `fibra_optica_parametros` (PHY-PHO-002), `semiconductor_canonico` sobre el catálogo de materiales (PHY-MAT-001) y `banda_parabolica_dos` con DOS (PHY-SEM-001). Cada una con muestra canónica, doble camino y sello; registradas en `calculadoras.py`, `muestras.py`, inventario PHY, bloques de UI y alias del asistente de enunciado.
+- Verificación: `test_fisica_oleada2.py` (10 tests) + enunciado/núcleo/visor en verde; `audita_laboratorio_fisica()` 204/204. Suite de física: 40 ficheros, 805 tests recogidos. Sin suite completa del repo ni CI.
+
+- Ampliación de la oleada 2 (estado sólido y fotónica): 7 operaciones más en `physics/estado_solido.py` y `physics/fotonica.py` (registro: 211) — transporte/Hall, unión PN, heterounión, recombinación SRH y contacto Schottky-Mott desde el catálogo canónico, más dispersión modal/cromática de fibra y presupuesto de enlace óptico modulado con fotodetector. Matriz de huecos §9.4–§9.12 en `docs/labs/PHYSICS_GAP_MATRIX.md`: las filas clásicas que siguen parciales (equilibrio general, tensor/precesión, hidrostática de superficies, Darcy, Poisson, destrucción de exergía, ciclos Diesel/Brayton, NTU, dispersión en viga, potencia acústica, instrumentos ópticos, superconductor) quedan planificadas con nombre de operación para la siguiente tanda; no se dan por cerradas. GaN sigue pendiente: solo hay Eg sueltos en comentarios/barridos de tests, sin conjunto completo con fuente (no se inventa la fila).
+
+- Cierre de la oleada 2 (cobertura clásica): 14 operaciones nuevas en `physics/cobertura_clasica.py` (registro: 225) — equilibrio general 2D, tensor de inercia 3D, fuerza hidrostática plana, Darcy-Weisbach laminar/turbulento, Poisson/corte/bulk, destrucción de exergía (Gouy-Stodola), ciclos Diesel/Brayton/Stirling, cambio de fase con calor latente, intercambiador NTU, dispersión en viga, potencia acústica/directividad, instrumentos ópticos (lupa/telescopio/microscopio), superconductor de dos fluidos y mareas — con muestras, bloqueos de UI, alias de enunciado e inventario. La matriz de huecos queda actualizada en `docs/labs/PHYSICS_GAP_MATRIX.md` (filas §9.4–§9.11 Cubierto o Parcial-justificado; el resto asignado a las oleadas 3–6). La puerta sin-defaults cazó tres `.get` con defecto en `estado_solido.py` (corregidos antes del cierre). Verificación: suite de física completa sobre el árbol final, 805 tests, exit 0; `audita_laboratorio_fisica()` 225/225.
+
+- Cierre definitivo de la oleada 2 (cobertura clásica): 7 operaciones nuevas en `physics/oleada2_cierre.py` (equilibrio general 3D, precesión/rotación libre, osciladores acoplados con modos normales, batidos, aleta/NTU cruzado, aberración esférica por trazado exacto y potenciales/gauge) y modo Rankine con entalpías suministradas en `ciclos_termicos_avanzados` (registro: 232). Se limpiaron además 5 registros/muestras/inventario/UI duplicados heredados de la tanda anterior (tensor, hidrostática, Darcy, Poisson y destrucción de exergía ya existían en `cobertura_clasica.py`). La matriz de huecos queda actualizada en `docs/labs/PHYSICS_GAP_MATRIX.md` (filas §9.4–§9.11 Cubierto o Parcial-justificado con el resto asignado a las oleadas 3/4/5-6). Verificación: `test_fisica_oleada2d.py` (11 tests) + núcleo/enunciado/visor en verde; `audita_laboratorio_fisica()` 232/232.
+
+- Cierre definitivo de la oleada 2: 13 operaciones nuevas en `physics/oleada2_cierre.py` (equilibrio general 3D, rotación libre de Euler general con RK4, potencial efectivo orbital, tensión superficial de Laplace, tensor de tensiones 2D con Mohr/von Mises, histéresis desde puntos B-H, verificación de contorno en interfase, campo cercano/lejano, transmisibilidad de vibraciones, modos de membrana circular, balance de volumen de control y números adimensionales) y modo Rankine con entalpías suministradas en `ciclos_termicos_avanzados` (registro: 243). Se limpiaron duplicados heredados en registro/muestras/inventario/UI (tensor, hidrostática, Darcy, Poisson, destrucción y las muestras de dispersión/acústica/instrumentos/superconductor). La matriz de huecos queda actualizada en `docs/labs/PHYSICS_GAP_MATRIX.md` (filas §9.4–§9.11 Cubierto o Parcial-justificado; resto asignado a las oleadas 3/4/5-6). Verificación: `test_fisica_oleada2e.py` (15 tests) + núcleo/enunciado/visor en verde; `audita_laboratorio_fisica()` 243/243.
+
+## 2026-12-11 — Física oleada 1: núcleo común del spec §9 (CORE-001..004, materiales canónicos, inventario PHY)
+
+- `physics/constantes.py` (PHY-CORE-002): catálogo único versionado (19 constantes con procedencia e incertidumbre) y refactor de los ~24 módulos que definían las suyas por duplicado; sin cambios numéricos salvo fijar `R` en su valor completo `k_B·N_A`.
+- `physics/contrato.py` (PHY-CORE-001/003): `ModeloFisico` versionado con validación de hipótesis (cumplida/incumplida degradante/asumida) fusionada en `calcular`, y campo `incertidumbre` en resultados (poblado en propagación de errores y estadística, con `±` en `como_texto`).
+- `physics/corrector.py` (PHY-CORE-004): diagnóstico por magnitud (dimensional con parser propio acotado, signo, factor característico, orden de magnitud, procedimiento) con conversión de unidades respuesta↔referencia.
+- `physics/materiales.py` (PHY-INT-002, §9.37 paso 2): catálogo canónico Si/Ge/GaAs con Eg Varshni, composición, fase y fuente Sze; `MATERIALES` de Circuits se deriva de él (valores Decimal idénticos, API intacta). GaN pendiente de fuente única completa (§9.38.3); composiciones `x` rechazadas explícitamente.
+- Cierre de la oleada 1: `physics/unidades.py` integra el motor común `domain/circuits/units.py` en el contrato (cantidades explícitas en `num()` y normalización central de la entrada en `calcular` —también para lecturas con `.get`—, `dimensiones()`/`valores_si()` en resultados y corrector delegando en el adaptador); tipo de solución tipado §9.3.4 (`tipo_solucion` derivado del sello, sobrescribible —`experimental` en estadística— y validado); e inventario extendido a símbolos/UI/gates (`SIMBOLOS_PHY`/`UI_PHY`/`GATES_PHY` con puerta AST y de existencia de ficheros). GaN sigue pendiente: sin conjunto completo con fuente en el repo.
+- Inventario de Circuits enlazado (§9.37 paso 1, cierre): `CIRCUITS_SIMBOLOS_PHY` en `inventario.py` — 51 símbolos de semiconductores/optoelectrónica (los `__all__` de `fisica_semiconductores`, `semiconductores` y `optoelectronica`, más 5 paneles UI) con doble enlace PHY + CI-DEV y tests desde `CIRCUITS_MATRIX.md` (overrides documentados para clases sin fila propia); huecos explícitos: `calc_cristal` sin fila CI-DEV (spec CI-9.1 §9.1 de Circuits) y `HeterounionPanel` sin test directo. Puertas nuevas en `test_fisica_nucleo_comun.py`. GaN sigue pendiente: solo hay Eg sueltos en comentarios/barridos de tests, sin conjunto completo con fuente (no se inventa la fila).
+- Reconciliación (§9.37 paso 1): `physics/inventario.py` (MAPA_PHY operación→PHY-ID) e inventario legible en `docs/labs/PHYSICS_INVENTARIO_PHY.md` con puerta de test; §9.46 de `PHYSICS_LAB.md` resume la oleada y sus límites. `EXISTENTE-CÓDIGO` no es validación oficial (regla 11).
+- Verificación: `test_fisica_nucleo_comun.py` (11 tests nuevos); enunciado+visor 33/33; regresión del refactor de constantes (part1–5 + clásica + cuántica + dispositivos de Circuits) 130 tests en verde; `audita_laboratorio_fisica()` 198/198. Suite de física: 39 ficheros, 805 tests recogidos. Sin suite completa del repo ni CI.
+
+## 2026-12-11 — Docs Física: auditoría documental del Lab de Física
+
+- `docs/labs/PHYSICS_LAB.md`: conteos reconciliados con el registro real (198 operaciones; la auditoría `audita_laboratorio_fisica()` da 198/198, verificado ejecutándola el 2026-12-11); corregidos el ejemplo de contrato de §4 (antes `pozo_potencial`, inexistente), la ruta de UI (`learn/physics`, no `engineering/physics`), el diagrama de §2 y sus módulos, el enlace a `PHYSICS_EXAMS_UPC.md` (apuntaba a otro worktree), el módulo de `atwood_con_inercia_polea`, las fases PH-3.F/PH-3.J y el estado PH-4/PH-5; añadidas al catálogo las 4 operaciones que faltaban: `operadors_diferencials_maxwell`, `difraccio_obertura_i_criteri_ona_plana`, `calculadora_polaritzacio_i_cascada_retardadors` y `calculadora_distribucio_lineal_general`.
+- `docs/labs/PHYSICS_EXAMS_UPC.md`: 149 → 198 operaciones en cabecera, §0 y §5 (incluido el bloque de salida de la auditoría); acotada la afirmación de «cualquier ejercicio» y actualizada la evidencia de tests (39 ficheros, 805 tests con las puertas nuevas de bloques, del asistente de enunciado, sus mejoras v2/v3 y la oleada 1 del núcleo común, verde en local el 2026-12-11; sin suite completa ni CI en esta auditoría); enlace relativo entre ambos documentos.
+- `docs/specs/FISICA-DATOS-OBLIGATORIOS.md`: cabecera a tanda D7 y desglose de mecánica reconciliado (28 + 6 = 34; la matriz D1-D7 suma las 198 actuales y el `.get` con valor fuera de `calculadoras.py` sigue en 0 por AST). `docs/labs/README.md`: la fila de Física pasa de «especificación de diseño» a implementado/auditado. Docstring de `ui/physics_lab.py`: 189 → 198.
+- Hallazgo de código corregido en la misma auditoría: `BLOQUES_FISICA` de la UI estaba desincronizado con `OPERACIONES` (20 bloques, 112 entradas: 69 registradas, 43 inexistentes, 129 operaciones registradas fuera de los bloques; vía el selector por bloques solo eran alcanzables 69 de 198). Regenerado como partición exacta de las 198 operaciones en 21 bloques (nuevo bloque 21 de metrología; las 69 colocaciones ya válidas se conservan), con puerta de regresión en `tests/test_fisica_latex_visor.py` (partición exacta + navegación por bloques del panel). §8.1 de `PHYSICS_LAB.md` lo describe ya sincronizado.
+- Asistente de enunciado (nuevo, `physics/enunciado.py`): dado el texto de un enunciado, recomienda la operación (índice determinista sobre identificador, módulo, docstring y claves de la muestra, más alias curados ES/CA; sin coincidencias no sugiere nada) y pre-rellena el JSON extrayendo los números con unidad/contexto que identifican una clave de la muestra sin ambigüedad (con conversiones cortas m/cm/mm/nm/km, kg/g, s/min/h, m/s–km/h, eV–J y rad–grados); lo demás queda en `sin_asignar`/`faltantes` y el usuario confirma antes de calcular. Gancho en la UI («Enunciado (texto)» + «Sugerir operación y datos»); diseño en `docs/superpowers/specs/2026-12-11-fisica-asistente-enunciado-design.md`. No interpreta figuras ni PDF y no entra en `OPERACIONES`. Puerta: `tests/test_fisica_enunciado.py` (11 tests con casos nombrados y panel Qt real).
+- Mejora v2 del parser de enunciado (misma entrada): ponderación IDF con stemming y sinónimos ES/CA/EN, siglas (MAS/MCU/MRUA…), reranking de la sugerencia por cobertura de extracción entre las 5 candidatas, segmentación por apartados (a)/(b) con resumen en la pill de la UI, números en palabras y fracciones, guarda anti-dígito-embebido (`omega0`/`v0`), ventana corta para valores sin unidad, grupos de unidades completos y compuestos (`m/s`, `rad/s`, `m/s²`, `kg/m³`), litros→m³ y °C→K. La batería de diagnóstico previa cazó y se corrigieron: reparto e_/v0_ en Schrödinger, «periodo 2 s» asignado a `omega0_rad_s`, y la clave `g` (gravedad) confundida con gramos. +9 tests (20 en el fichero).
+- Mejora v3 del mismo parser: `_normalizar` traduce griegas (ω→omega, θ→theta, π→pi…), superíndices y notación ×10ⁿ, y la extracción trabaja sobre el texto normalizado y sin marcadores; miles con punto (1.500 kg), paso `pi`/`pi/n` con filtro de solape (el 3 de pi/3 ya no compite), selectores de texto `modo`/`tipo` desde el enunciado («uniformemente acelerado» → `mcua`), bonus por subíndice numérico (m1/m2), apartados numéricos `1)`/`2)` y `proponer_borrador_apartados` (un borrador por apartado), alias conceptuales del radio variable y `sin` como stopword. +7 tests (27 en el fichero).
+- Verificación: script de contraste doc/código (operaciones mencionadas, módulos `*.py`, enlaces `file://`, conteos), `audita_laboratorio_fisica()` en verde y subconjunto de tests de física (`sin_defaults_moderna`, LaTeX/visor, enunciado, `part1`). Sin cambios de motor.
 
 ## 2026-12-11 — Circuitos: sensibilidad del diodo con `Ikf`, `Isr` y la cola inversa
 
@@ -3226,6 +4434,1063 @@ Documentación: `docs/labs/CIRCUITS_CI16_RENDIMIENTO.md` (bloque nuevo al princi
 - **No medido aquí**: `tests/test_circuits_ci16_rendimiento_motor.py` (las filas F1–F5 salen
   del medidor, no de sus `xfail(strict=True)`), las pruebas `external` (pintado en pantalla
   real) y la CI de GitHub. F9 y F10 siguen sin medida en este equipo.
+## 2026-12-16 - Diseno Digital, DL-11: reservado 16 (libro ETSETB escaneado) y modo escaneo
+
+- **Reservado 16** (tests/test_dl11_validacion_oficial_reservado16.py): ejercicios 3.1 y 3.2 de secuenciales del libro Exercicis resolts de Disseny Digital (ETSETB, copia escaneada del usuario en ACADEMICCORE_DL11_RESERVADO16_DIR; SHA-256 en la prueba). Ambos sin soporte en la primera pasada y tras los ajustes: 3.2 (rectangulo sin entender) y 3.1 (terminales pentagonales con etiqueta fuera: x/clk no se adscriben porque los extremos del contorno no son libres, y rst recibe cables a los dos lados). Secuenciales: 4/9 (44,4 %); DL-11 sigue sin aceptarse solo por secuenciales (seccion 3.43 de la matriz).
+- **Lector de esquemas**: R a secas junto a una D con reloj = reset asincrono (CLR) del DFF; modo escaneo para paginas con gris medio 0,06-0,5 (banda adaptativa solo para segmentos); puntos de union grandes casi cuadrados con filtro estricto; trozos verticales de cable ya no son rotulos; descarte de rotulos dudosos conflictivos; _unidos simetrico en los cuatro extremos; tolerancias de pin/salida +1 trazo. La bateria completa mostro 2 regresiones en el reservado 9 atribuidas a una relajacion de junto, revertida y pendiente de re-verificacion.
+- **Umbral**: secuenciales 4/9 (44,4 %, no llega); el resto de tipos sin cambio (expresiones 85,6 %, mapas 93,5 %, esquemas impresos 84,0 %, manuscrito 100,0 %). Matriz, secciones 3.7 y 3.43, actualizadas.
+
+## 2026-12-13 - Diseño Digital, DL-14 corte 4: división de frecuencia, contadores de rizado, registros e interfaz de contadores
+
+- **`seq/division.py`**:
+  - `recorrido` (estados, ciclo, sentido, módulo y cronograma de un contador dado por las ecuaciones de sus biestables) y `cronograma` de un diseño, con las salidas de Moore;
+  - `division`/`division_bits` (periodo y ciclo de trabajo de cada salida);
+  - `disenar_divisor` (divisor por N con un número de ciclos a 1 o un ciclo de trabajo; binario, Johnson o anillo; medido con el cronograma);
+  - `frecuencia`/`frecuencias` (texto con prefijos y coma decimal, resultado exacto en Hz);
+  - `modulo_por_decodificacion` (etapas en cascada con borrado asíncrono o síncrono: secuencia, transitorios, módulo).
+- **`seq/rizado.py`**:
+  - `contador_rizado` y `disenar_rizado` (T, JK o D; flanco de subida o de bajada; arriba o abajo; módulo N por borrado o carga asíncrona);
+  - `analizar_rizado` (simulación con retardos: secuencia asentada, transitorios, falsos decodificados, retardo de cada salida, periodo mínimo y frecuencia máxima).
+- **`seq/registros_diseno.py`**: registro universal de hasta 8 bits sintetizado por bit con D, T, JK o SR (conservar, desplazar, cargar, borrar, poner, rotar, complementar por combinación de controles) y `simular_registro` de sus ecuaciones.
+- **Interfaz**: servicio `application/digital_contadores.py` y pestaña «Contadores» de la vista secuencial (`ui/digital_contadores_view.py`). Tiene diseño con diagrama de estados (no usados e ilegales marcados también por el borde) y cronograma, divisores, rizado y registros. Textos en español e inglés.
+- **Validación oficial, reservado 5** (`tests/test_dl14_validacion_contadores_reservado5.py`), con Kuphaldt «Counters», KFUPM (Mudawar y EE 151/200) y Oakland ECE 2700:
+  - 21 casos, pasados una vez sin tocar el motor: **21 coinciden**;
+  - varios circuitos parecidos se habían visto como prueba de humo (declarado en la matriz §2.5);
+  - extractos de Kuphaldt añadidos a `docs/labs/fuentes/kuphaldt/counters.md`.
+- **Pruebas** (`tests/test_dl14_contadores_corte4.py`, 342):
+  - simulador propio con las características de libro;
+  - división por fuerza bruta;
+  - divisores medidos con 3 codificaciones y 4 biestables;
+  - oráculo de decodificación;
+  - regla del sentido y retardos del rizado;
+  - módulo N hacia abajo correcto si y solo si N ≤ 2^(n−1);
+  - registros frente a listas de Python y a `registros.universal`;
+  - informes y panel en los dos idiomas.
+- **Mutaciones**: de 16, 13 detectadas (3 con pruebas añadidas); las otras 3 son equivalentes.
+- **No demostrado**:
+  - la frecuencia máxima del rizado no tiene caso oficial;
+  - modelo síncrono ideal y borrado instantáneo;
+  - el rizado hacia abajo con módulo N > 2^(n−1) no funciona (se detecta, no se arregla);
+  - la interfaz solo se ha probado *offscreen*;
+  - sigue sin interfaz la parte A.
+- Añadido a `digital.yml`; CI **no ejecutada** (facturación de GitHub).
+
+## 2026-12-13 - Diseño Digital, DL-14 corte 3: contadores con entradas, autoarranque exacto, coberturas alternativas y temporización
+
+- **`seq/contadores.py`** reescrito (solo dominio, sin interfaz):
+  - **entradas**: `sentido` (arriba/abajo) y `habilitacion` con su nivel activo, o `entradas` + `acciones` por combinación («adelante», «atras», «quieto» o un código: carga síncrona); una combinación sin acción queda indiferente;
+  - un **tipo de biestable por bit** (p. ej. D, D, JK), **salidas de Moore** (`salidas={"z": [...]}`) y **todos los no usados a un código** (`no_usados="011"`);
+  - **`autoarranque_exacto`**: el diseño que arranca solo con menos (literales, términos), con una búsqueda ordenada por coste sobre los patrones de cada bit; sin el tope de 5 bits, con tope de 10 filas no usadas y 200 000 combinaciones (falla cerrado);
+  - **`alternativas_minimas`**: todas las combinaciones de coberturas mínimas, los siguientes posibles de cada no usado y si arranca solo siempre, a veces o nunca; `preferir_autoarranque` elige una que arranca;
+  - **temporización** (`red_temporal`, `temporizacion_contador`): periodo mínimo, frecuencia máxima, hold y camino crítico de la realización AND-OR con `seq.temporizacion`;
+  - **borrado o carga asíncronos** por decodificación (`con_asincrona`): secuencia efectiva y estados transitorios.
+- **Validación oficial, reservado 4** (`tests/test_dl14_validacion_contadores_reservado4.py`), con KFUPM (EE 151 y Lesson 5.4), Purdue ECE 270, ODU EET 310 y Oakland ECE 2700. Se pasó una vez sin tocar el motor:
+  - 12 casos; 11 coinciden y 1 discrepa: el Johnson autocorrector de Purdue tiene otra solución, 1 literal más cara;
+  - en la primera pasada falló también `ODU-corto-ecuaciones` por una transcripción mía (el texto extraído pierde las barras de negación). Se corrigió contra la imagen de la página, sin tocar el motor.
+- **Pruebas** (`tests/test_dl14_contadores_corte3.py`, 104):
+  - autoarranque exacto igual a una fuerza bruta sobre todas las asignaciones de los no usados (30 secuencias) y nunca más caro que el voraz;
+  - alternativas iguales a una caracterización independiente (15 secuencias);
+  - entradas, tipos mezclados y salidas contra una simulación propia;
+  - periodo y hold calculados a mano;
+  - mod-6 y década con borrado asíncrono;
+  - errores.
+- **No demostrado**:
+  - temporización y borrado asíncrono **sin caso oficial**;
+  - temporización solo de la realización AND-OR de dos niveles;
+  - el exacto minimiza por función (sin compartir términos);
+  - oráculo de alternativas solo con D;
+  - faltan división de frecuencia, rizado, registros y la interfaz.
+- Añadido a `digital.yml`; CI **no ejecutada** (facturación de GitHub).
+
+## 2026-12-13 - Diseño Digital, DL-14 corte 2: contadores con secuencia arbitraria y autoarranque
+
+- **`seq/contadores.py`** (parte D de §22.3, solo dominio):
+  - `fsm_secuencia`: la FSM sin entradas que recorre los códigos dados;
+  - `disenar_contador`: síntesis con D, T, JK o SR, con la asignación «estado = su código»;
+  - análisis de **todos** los códigos: a dónde va cada no usado, su camino hasta la secuencia, los ciclos de no usados y si el contador arranca solo (un SR con S = R = 1 no se da por bueno);
+  - modos `indiferente`, `inicial` y `autoarranque` (este último voraz, hasta 5 bits);
+  - `analizar_contador`: el mismo análisis para un contador dado por sus ecuaciones.
+- **Validación oficial** (`tests/test_dl14_validacion_contadores.py`), con J. Wunderlich (Elizabethtown) y B. E. Gaede (EE 202, UAH, 2010–2017):
+  - desarrollo: 8 casos, 5 coinciden y 3 discrepan;
+  - **reservado 3**, pasado una vez sin tocar el motor: 14 casos, 11 coinciden y 3 discrepan;
+  - 2 excluidos (la solución no contesta la pregunta).
+  - Las 6 discrepancias vienen de la fuente: dos ecuaciones impresas no realizan la secuencia (erratas en 10fSF-11 y 10fF-11) y dos son cubiertas no mínimas. En 10fSF-11, con las ecuaciones mínimas (un Johnson), el contador no arranca solo, aunque la solución diga «correcting».
+- **Pruebas** (`tests/test_dl14_contadores.py`):
+  - 144 diseños al azar contra una simulación propia (características escritas en la prueba) y un recorrido por fuerza bruta de los no usados;
+  - Johnson y anillo;
+  - errores que fallan cerrado.
+- **No demostrado**:
+  - modelo síncrono ideal;
+  - el siguiente de un no usado depende de la cubierta elegida;
+  - el modo autoarranque no garantiza el mínimo global;
+  - faltan división de frecuencia, contadores de rizado, registros y la interfaz.
+- Añadido a `digital.yml`; CI **no ejecutada** (facturación de GitHub).
+
+## 2026-12-13 - Diseño Digital, DL-14: verificación con retardos de puertas y Unger sin decidir
+
+- **`verificar_con_retardos`** (§22.3-A, «simulación con retardos en ambos órdenes»):
+  - `realizar` construye las ecuaciones como red NOT/AND/OR con el lazo en la salida de la OR;
+  - cada transición de un cambio de entrada se explora con `digital2.carreras` (DL-5) en **todos** los órdenes de retardo de las puertas;
+  - falla si una variable puede acabar en otro valor; `solo_oscila` separa los ciclos con retardos adversos que acaban bien;
+  - `ecuaciones_dadas` toma las ecuaciones de un circuito del enunciado tal cual.
+- **`unger_inconclusos`**: los casos en que la prueba de Unger no se puede decidir porque cae en una casilla «-». Antes se omitían en silencio. En 7 de 241 tablas al azar, el valor que la realización da a esa casilla creaba un riesgo esencial real.
+- **Casos oficiales** (desarrollo, añadidos después de los reservados; fuentes ya vistas): KTH F13, transp. 50 y 54, los dos circuitos del latch SR «idiotsäker» (sin fallos, coincide); Verona L4, transp. 18, el circuito del ejemplo de riesgo esencial puede acabar mal (coincide). Total DL-14: 51 en alcance, 47 coinciden, 4 discrepan por la fuente, 1 excluido.
+- **Pruebas**:
+  - el latch D con Y = DG + G'y falla al bajar G con D = 1, y con Dy no;
+  - en 41 tablas al azar sin estados de paso, todo fallo con retardos está entre los avisos de Unger o sus casos sin decidir (relación observada, no un teorema);
+  - mutaciones 7/7.
+- **No demostrado**:
+  - el modelo es «puertas», con cables ideales y esta realización;
+  - con «puertas_y_cables» se supera el tope de estados y falla cerrado;
+  - con estados de paso hay fallos que Unger no explica (riesgos de varios cambios).
+
+## 2026-12-13 - Diseño Digital, DL-14: reservado 2 (KTH ejercicios 7, Verona)
+
+- **Reservado 2** (`tests/test_dl14_validacion_oficial_reservado2.py`), buscado sobre todo para los riesgos esenciales, que no tenían caso oficial. Se pasó **una sola vez sin tocar el motor**: 11 casos, 11 coinciden; 1 excluido.
+  - KTH IE1204, ejercicios resueltos 7: 11.5 (biestable D de doble flanco: equivalencias, minimización a (AC)(EG)(BD)(FH), tabla nueva, codificación de Gray, tabla de excitación, Q = q0) y 11.6 (tabla de excitación desde las ecuaciones, casillas imposibles, tabla de flujo).
+  - Verona, «Asynchronous Control Circuit Design» L4, transp. 18: ecuaciones y existencia de un riesgo esencial.
+  - Excluido: la conclusión en palabras de 11.6 (es un biestable T por flanco de subida), porque el motor no identifica tipos de biestable.
+- El caso de riesgo esencial es débil: la fuente no dice qué casilla tiene el riesgo.
+- No se pudo leer el artículo de Unger (403) ni el boletín L7 de Tesalia (503); no se ha sorteado el bloqueo.
+- Total DL-14: 48 ejemplos oficiales, 44 coinciden, 4 discrepan por la fuente y 1 excluido (`DIGITAL_DL14_MATRIX.md`). Añadido a `digital.yml`; CI **no ejecutada** (facturación de GitHub).
+
+## 2026-12-13 - Diseño Digital, DL-14 corte 1: asíncronos en modo fundamental (dominio)
+
+- **Motor nuevo** `domain/digital/seq/fundamental.py` (§22.3-A), solo de dominio y sin interfaz:
+  - tablas de flujo y de transición: desde ecuaciones, desde latches SR de NOR o NAND (avisa de S·R = 1) o dadas;
+  - estados estables e inestables;
+  - **carreras** con todas las órdenes de cambio, también simultáneas: estable, directa, ciclo, no crítica, crítica u oscila, con un camino testigo a cada final;
+  - estados imposibles;
+  - equivalencias al estilo de Brown y Vranesic;
+  - **reducción** por compatibles con indiferencias y cubierta cerrada mínima exacta (da todas las mínimas);
+  - **asignación sin carreras**: mínimo de bits y luego mínimo de ciclos, con rutas por códigos libres o por casillas «-»; `verificar_asignacion` la comprueba;
+  - prueba de Unger para los riesgos esenciales;
+  - ecuaciones de excitación y de salida, también sin riesgos estáticos de 1;
+  - excitación con latches SR.
+- Falla cerrado (`INVALID_ASYNC`) con nombres, filas, casillas, columnas, latches, bits o asignaciones no válidos. Mensajes `fund.e.*` con su traducción al inglés; el módulo está en `TX.MODULOS_CON_PLANTILLAS`.
+- **Validación oficial** (regla 11):
+  - Conjunto de desarrollo (`test_dl14_validacion_oficial.py`; Waterloo E&CE 223, NCU DSD06, KTH IE1204 F12): 24 casos, 22 coinciden y 2 discrepan. Las 2 vienen de una casilla incoherente entre las págs. 45 y 46 de la fuente.
+  - **Reservado 1** (`..._reservado1.py`; KTH F13, el latch SR con SET dominante; UCSD CSE142, el reconocedor 00-01-11), pasado **una sola vez sin tocar el motor**: 13 casos, 11 coinciden y 2 discrepan. Una es una elección entre tres cubiertas mínimas válidas: la fuente dice «Många valmöjligheter» y la oficial está entre las del motor. La otra es una casilla de la tabla Y1Y0 de UCSD que contradice su propia tabla de estados. Después no se ajustó nada.
+- **Pruebas unitarias** con oráculos propios (`test_dl14_fundamental.py`, 236):
+  - búsqueda en anchura y componentes terminales frente a `destinos`, caminos aleatorios y caminos testigo reproducidos;
+  - reducción frente a una fuerza bruta desde la definición y frente a `seq.fsm.minimizar`, y la tabla reducida cubre la original;
+  - asignaciones recorridas al azar y mínimo de ciclos frente a todas las permutaciones;
+  - ecuaciones que cubren sus unos y ningún cero, y sin riesgos según `boolean.hazards`;
+  - casos de Unger hechos a mano;
+  - 13 entradas que fallan cerrado.
+- **Mutaciones** a mano: de 17 aplicables, 10 detectadas al principio; 3 más con pruebas añadidas; 3 equivalentes y 1 guarda que no se ha podido provocar.
+- No demostrado:
+  - el modelo es de retardo concentrado, sin retardos de puertas;
+  - la asignación solo usa pasos de un bit, hasta 4 bits;
+  - los riesgos esenciales no tienen caso oficial;
+  - las semillas aleatorias son fijas.
+  Matriz: `docs/labs/DIGITAL_DL14_MATRIX.md`. CI: añadida a `digital.yml`; **no ejecutada** (facturación de GitHub).
+
+## 2026-12-12 - Diseño Digital, DL-11: asíncronas, constantes, MUX sin «MUX», decodificadores, orden de pines leído y carreras de lazos; reservado 9
+
+- **Entradas asíncronas** PRE'/CLR' (y PR, SET, SD / CLR, CL, RST, RESET, RD; «'», «/» o «~» = activa a 0): cables verticales al borde de arriba o de abajo de la caja, con o sin burbuja, o la caja del editor con 4–5 pines a la izquierda. Lista `DFF(D, CLK, PRE', CLR')`; activa a 1 → NOT; una sola dibujada → la otra a 1 (aviso); `EstadoLeido.pre/clr`; al editor con `set_flipflop(asincronas=True)`. Falla cerrado con cables sin nombre que no cuadran (`dd.esquema.asincronas_dos`) y en el latch D (`asincrona_latch`).
+- **Constantes 0/1** en un extremo de entrada o en la lista (`Const`, al editor con `add_const`); «O» se toma por letra y se avisa (`letra_o`).
+- **MUX sin «MUX»**: reconocido por los códigos 0…2ⁿ−1 escritos junto a sus datos (binario o decimal, dentro o justo fuera del trapecio); `mux_codigos` si no cuadran.
+- **Decodificadores** 1:2, 2:4, 3:8 («DEC», «DECODER», «2:4», «3x8», «24»): una AND por salida. Fallan cerrados con otro número de pines, salidas activas a 0 o EN.
+- **Orden de pines leído del dibujo** donde se puede (números del MUX, `S0/S1`, filas de texto de la caja del biestable —`vision_esquema._texto_por_piezas` separa filas con «|» y lee palabras enteras frente a letra a letra—, nombres del decodificador): aviso `orden_leido`; si no, `orden_convencion`/`orden_libro`.
+- **Carreras, oscilaciones y azares** de un lazo de puertas (`LecturaEsquema.riesgos`), con `digital2.carreras` (modelo binario, retardos de puerta arbitrarios): desde cada estado estable, cambiando 1 entrada (2 con ≤4 entradas). Sin analizar, con el motivo, si hay biestables o más de 6 entradas / 24 puertas. No se leen ni se miden tiempos.
+- Pruebas: `tests/test_dl11_esquema_msi.py` (106; asíncronas frente a `seq.biestables.paso_asincrono` de DL-8; carreras frente a hechos de libro: latch SR de NOR con S y R bajando a la vez, latch D de MUX con y sin término de consenso). Mutaciones del código nuevo (23, a mano): 21 detectadas de entrada; de las 2 vivas, una era equivalente (comprobación repetida de números duplicados: se ha quitado) y la otra (el filtro de trozos del borde inclinado) se detecta con una prueba añadida. **Regresión encontrada y arreglada** al pasar toda la batería DL-11: el reservado 6 (KTH 2025-04-25 P17) salía con las entradas del MUX cambiadas porque el «0» gris de Logisim se leía «i» (54 %) y se tomaba por «1»; ahora un solo número se usa si cuadra con uno de los dos órdenes, y una letra tomada por cifra con confianza bajo el umbral no cuenta (5 pruebas más, 113 en total; 3 mutaciones de esa regla, detectadas). La batería completa también tumbó un trabajador de pytest: una prueba nueva dibujaba con el editor sin `qapp` y dejaba una QGuiApplication que hacía caer una prueba de widgets posterior (reproducido en un solo proceso; arreglado pidiendo `qapp`).
+- **Reservado 9** (`test_dl11_validacion_oficial_reservado9.py`, §3.17), buscado después de escribir lo anterior: LSU EE 2720 (Midterm 2 de 2011, problema 3) y Toronto ECE 241 (final de 2007, Q6), 6 esquemas con decodificador y multiplexores. Primera pasada **sin ajustar**: 0 coinciden, 1 discrepa marcada, 5 sin soporte. Ajustado: 1 coincide, 5 sin soporte (trazo de 1 px, cable que salta con arco, VDD/masa como símbolos, diagonales). Umbral «esquemas de puertas impresos»: 30/48 = 62,5 %, no llega. CI: descarga con SHA-256 y `reservado9` exigido; **no ejecutado** (facturación de GitHub).
+
+## 2026-12-12 - Diseño Digital, DL-11: latches, biestables y multiplexores 2ⁿ:1 en esquemas; reservado 8
+
+- **Latches de puertas**: un lazo ya no falla siempre cerrado. Se corta en un solo punto (mejor la salida «Q») y da la variable de estado y `Q⁺ = f(entradas, Q)` (lectura asíncrona); dos NOR o dos NAND cruzadas se nombran como latch SR / S'R' con sus entradas. Falla cerrado si el lazo no se corta en un punto (`dd.esquema.lazo_sin_corte`), si oscila (`lazo_oscila`, sin estado estable para alguna combinación) o si depende de más de 12 variables.
+- **Biestables** D, T, JK, SR (por flanco) y latch D (habilitación G): caja con el nombre del editor o con los nombres de sus pines (también IEC `1D C1`); en la caja «de libro» las letras se leen una a una y el triángulo del reloj pegado al lado izquierdo cuenta como reloj (`vision_esquema._texto_por_piezas`); reloj con burbuja = flanco de bajada; `Q'` abajo = NOT(Q); el estado toma el nombre de su terminal o del rótulo junto a Q; sin terminal de salida si hay biestables. Lista editable con `G1 = DFF(D, CLK)`, `JKFF(J, K, CLK)`, `TFF`, `SRFF`, `DLATCH(D, G)`.
+- **Multiplexores 4:1 y 8:1** con «MUX» (antes solo 2:1): 2ⁿ datos y n selecciones por el mismo lado, expandidos a puertas con aviso del orden supuesto.
+- `LecturaEsquema.estados` (`EstadoLeido`: nombre, clase, Q⁺, reloj) y aviso con las ecuaciones; con memoria, «Comparar», el álgebra y el mapa fallan con las ecuaciones (`app.lectura_imagen.esquema_secuencial`); al editor van biestables y latches de puertas (el latch D por nivel no existe allí y falla cerrado). Mensajes nuevos con su traducción.
+- Pruebas: `tests/test_dl11_esquema_secuencial.py` (77: ecuaciones frente al dominio DL-8, geometría sintética, imágenes del editor IEC/ANSI y biestables de libro con OCR real); dos pruebas antiguas que esperaban `realimentacion` ahora esperan `lazo_oscila` (una de ellas era un latch válido y se cambió por uno que oscila). Mutaciones: 14, 13 detectadas de entrada y la otra con una prueba añadida.
+- **Reservado 8** (`test_dl11_validacion_oficial_reservado8.py`, §3.16): 6 esquemas secuenciales oficiales (UCSD CSE 140 sp18 deberes 3; UCI EECS 31 deberes 5), ejecutados **una sola vez sin tocar el motor**: 0 coinciden, 6 fallan cerrados; después de ajustar con su estilo, igual (cables en diagonal, NOT girado, trazo de 1 px). Nuevo tipo del umbral «esquemas secuenciales impresos»: 0/6, no llega. CI: paso de descarga con SHA-256 y `reservado8` exigido; **no ejecutado** (facturación de GitHub).
+
+## 2026-12-12 - Diseño Digital, DL-11: multiplexor 2:1 en esquemas, notación `∧ ∨ ¬` y reservado 7 (Bristol, LSU, KTH)
+
+- **Multiplexor 2:1 de Logisim en un esquema** (segunda ronda de ajuste con el reservado 6, declarada): el trapecio con «MUX» se reconoce por sus lados verticales, sus dos entradas de datos, su salida y el cable de selección, y se expande a `NOT` + 2 `AND` + `OR` con la entrada 0 arriba; la lectura sale marcada (`dd.esquema.mux_leido`) y, si algo no cuadra, falla cerrado (`dd.esquema.bloque_msi`, `dd.esquema.mux_pines`). Además: arco trasero de la XOR con el fondo casi recto (`vision_esquema._arco`) y círculo de salida tomado por el contorno que rodea el texto, lea lo que lea el OCR. Reservado 6: **18 coinciden, 1 sin soporte** (antes 16 y 3). Otros bloques MSI (decodificador, MUX 4:1) siguen fallando cerrados.
+- **Reservado 7**, buscado después y ejecutado **una sola vez sin tocar el motor** (`test_dl11_validacion_oficial_reservado7.py`, §3.15): 31 casos de Bristol COMSM1302 (curso nuevo: 12 expresiones con `∧ ∨ ¬`, 2 mapas de 5 variables), LSU EE 2720 deberes 3 de 2011 (9 diagramas) y KTH IE1204 2021-10-27/2022-01-17 (otro estilo de dibujo: NOR/NAND, MUX 4:1, mapas). Primera pasada: **5 coinciden, 9 discrepan (3 SIN marcar), 16 fallan cerradas y 1 excepción** (`IndexError`).
+- **Ajuste con el reservado 7** (declarado): `∨ ∧ ¬` por su forma (`vision.signo_logico`; lectura siempre marcada con `dd.lectura.signos_por_forma`), un hueco redondo cortado por el borde ya no rompe (`vision_esquema._redondos`), y salida sin nombre: la única puerta con un cable suelto a la derecha (`dd.esquema.salida_sin_nombre`, marcado). Hoy: **22 coinciden, 0 discrepan, 9 sin soporte**. Pruebas nuevas en `tests/test_dl11_lectura_formas_r6.py` (MUX, círculo, arco, redondo en el borde, signos lógicos, salida sin nombre); mutaciones comprobadas: 14, 13 detectadas (la que sobrevive acaba fallando cerrada por otra regla).
+- Umbral (§3.7): expresiones y tablas 94/106 (88,7 %), mapas 57/59 (96,6 %), **esquemas impresos 29/42 (69,0 %)**, esquemas a mano 0/4. DL-11 sigue sin aceptarse. Con exámenes nuevos sin ajustar (reservados 3 a 7), **10 de 78** en la primera pasada. `digital.yml` descarga los 4 PDF con SHA-256 y exige `reservado7`.
+
+## 2026-12-12 - Diseño Digital, DL-11: ajuste con el reservado 5 y reservado 6 (KTH IE1204)
+
+- **Ajuste del motor con los 12 casos del reservado 5** (declarado: ahora cuentan como ajustados; `SIN_AJUSTAR` guarda la primera pasada, 2 de 12): variable que sale una sola vez y se parece a otra presente (`dd.lectura.variable_suelta`, marca sin cambiar), la misma letra dos veces sobre la misma tinta (`letra_repetida`), primas «′» por su forma (`primas_por_forma`), emparejamiento de glifo y columna por coincidencia, rejilla con rótulos combinados (`_sin_tiras` + `_con_esquina`), nombres fuera de una esquina vacía (`nombres_fuera_esquina`) y mapas sin números con el orden Gray habitual supuesto (`codigos_supuestos`). Hoy: 8 coinciden, 2 discrepan marcadas, 2 sin soporte; el error silencioso de LSU P1 sigue mal leído pero ya sale marcado. Pruebas: 12 nuevas en `tests/test_dl11_lectura_formas.py`; de 6 mutaciones, 5 detectadas (sobrevive la que quita «un solo glifo toca la columna»).
+- **Reservado 6**, buscado después de ese ajuste y ejecutado **una sola vez sin tocar el motor** (`test_dl11_validacion_oficial_reservado6.py`, §3.14): 19 casos de cuatro exámenes de KTH IE1204 con solución (2021-01-12, 2021-04-07, 2025-01-09, 2025-04-25: tablas → POS/SOP, mapas con `X` → SOP/POS, esquemas de Logisim → expresión). Primera pasada: **2 coinciden, 0 discrepan, 17 fallan cerrados**. Después, **ajustado** con ellos: cabecera de mapa con el nombre en cada celda (`vision.lineas_de_celda`, `_cabecera_con_nombres`), trozo de raya gris en la cabecera de una tabla, «¥» por «Y» (`dd.lectura.cabecera_signo_letra`), pin de Logisim con el nombre encima (entrada en marco, salida en círculo; `dd.esquema.pin_sin_nombre` si no hay un único nombre) y bloque «MUX»/«DEC» que falla cerrado con su motivo (`dd.esquema.bloque_msi`). Hoy: 16 coinciden, 3 esquemas sin soporte (2 con multiplexor). El recuadro de 2021-01-12 P17 se corrigió tras la primera pasada (cortaba una puerta). Pruebas: `tests/test_dl11_lectura_formas_r6.py` (20; 2 mutaciones, detectadas). CI: descarga con SHA-256 y token `reservado6`.
+- Umbral (§3.7): expresiones y tablas 82/94 (87,2 %), mapas 53/53 (100,0 %), **esquemas impresos 21/29 (72,4 %: dejan de llegar)**, esquemas a mano 0/4; sin ajustar 6/8. DL-11 sigue sin aceptarse. Con exámenes nuevos sin ajustar (reservados 3 a 6), **5 de 47** en la primera pasada; no queda medida sin ajustar posterior al último ajuste.
+
+## 2026-12-12 - Diseño Digital, DL-11: más formas de escritura (ajuste con el reservado 4) y criterio de los mapas de la guía
+
+- **Decisión del usuario** («26/26»): los 2 mapas de la guía de 6.004 que discrepaban se aceptan con el criterio «misma función en las celdas que cuentan» (`MAPAS_EQUIVALENCIA`, `MAPAS_CONTRADICCION` en `test_dl11_validacion_oficial.py`).
+- **Ajuste del motor con los 12 casos del reservado 4** (declarado: ahora cuentan como ajustados; `SIN_AJUSTAR` guarda la primera pasada, 1 de 12). Formas nuevas, todas marcadas para revisar: lista de términos `F(A,B,C) = Σm(…) + d(…)` y `ΠM(…)` (`L.leer_terminos`: el signo se infiere de `m(números)`, letras del OCR por cifras `O→0`, `l→1`, fuera de rango falla cerrado; `confirmar_expresion` la admite); `⊕` por su forma (`V.es_xor`: círculo con cruz y 4 huecos); serie de subíndices de las variables con uno fuera corregido (`X9`→`X0`); mapas con rótulos de subíndice `X₁X₂` (cada letra y su cifra leídas aparte y ampliadas), raya diagonal de la esquina ignorada, códigos de cada lado alineados, un código Gray mal leído deducido (`_completar_gray`; solo donde se leyó algo con forma de código, «O1» o «1»: donde no hay nada escrito sigue fallando —una prueba antigua, `test_faltan_los_nombres_o_parte_de_los_codigos`, lo detectó y se estrechó la regla—), nombres con número (`_nombres_de`), celdas en blanco = 0 si el mapa no escribe ningún 0 (con un 0 escrito sigue fallando), y la celda de arriba a la izquierda se relee cuando la rejilla no lleva la cabecera dentro. Ahora el reservado 4 da **9 coinciden, 2 discrepan (marcadas: la `x` cursiva de LaTeX), 1 sin soporte (decodificador MSI)**.
+- Pruebas nuevas de cada forma, con contraejemplos y mutaciones comprobadas a mano (5 mutantes del dominio y la visión, todos detectados): `tests/test_dl11_lectura_formas.py` (66).
+- **Reservado 5**, buscado después de ese ajuste y ejecutado **una sola vez sin tocar el motor** (`test_dl11_validacion_oficial_reservado5.py`, §3.13): 12 casos de KFUPM COE 202 (Term 191, Major Exam 1: esquema, expresiones a minimizar, `G(x,y,z)` → `Σ`, `∑m(…)+∑d(…)`, mapa con primos/SOP/POS) y LSU EE 2720 (Midterm 2 de 2011: expresión LaTeX a forma canónica, mapa sin números de filas y columnas). **2 coinciden, 3 discrepan (2 marcadas y 1 SIN marcar: una «c» cursiva leída «E» en LSU P1, el primer error silencioso medido en un ejercicio oficial; xfail estricto), 7 fallan cerradas.** Nada se ajustó con ellos. `digital.yml` descarga los 3 PDF con su SHA-256 y exige `reservado5`.
+- Umbral (§3.7): expresiones y tablas 77/90 (85,6 %), mapas 37/42 (88,1 %), esquemas impresos 20/25 (80,0 %, justo); sin ajustar 6/9. DL-11 sigue sin aceptarse (esquemas a mano 0/4). Con exámenes nuevos sin ajustar (reservados 3, 4 y 5), **3 de 28** en la primera pasada; «0 silenciosos» ya no vale para los ejercicios oficiales.
+
+## 2026-12-12 - Diseño Digital, DL-11: ajuste con el reservado 3 y reservado 4 (GT, Toronto, UCSD)
+
+- **Ajuste con los 4 casos del reservado 3** (declarado: desde ahora cuentan como ajustados, no como evidencia independiente; `SIN_AJUSTAR` guarda la primera pasada, 0 de 4). Cambios: mapas rotulados con un producto por fila o columna (`C̄D̄ C̄D CD CD̄`, barra sobre cada letra: `L._por_productos`); nombres de mapa en minúscula y espaciados (`y z`), releídos con minúsculas y tomados en mayúscula **con confianza 0**; la cabecera de un mapa exige códigos Gray; dos letras del OCR dentro de una sola columna de tinta parten la columna (con cada trozo de media letra al menos, y la segunda tras la primera), y una coma que asoma de la columna de la letra de al lado se conserva; el nombre `F(A, B,C)` admite espacios; en los esquemas, letras de hasta 22 px (antes 20) y un «cuerpo» sin ningún cable por la izquierda (la «D» de una entrada) no es puerta. Correcciones de transcripción en la prueba: recuadros de Toronto y del esquema de Fa18; la respuesta de Toronto en mayúscula. Ahora **coinciden los 4**. Pruebas de cada regla, con contraejemplos y mutaciones, en `test_dl11_lectura_gt.py` (19 pruebas; dos reglas nuevas eran demasiado laxas con una prueba antigua —una letra metida dentro de otra, una coma de más— y se estrecharon antes de seguir).
+- **Reservado 4**, buscado después de ese ajuste y ejecutado **una sola vez sin tocar el motor** (`test_dl11_validacion_oficial_reservado4.py`): 12 casos de GT ECE 2020 Fa12 Quiz II (decodificador, mapa con «todos los implicantes primos», expresión → POS), Toronto ECE 241 finales de 2004 y 2006 (expresión `Σm`, dos mapas con indiferentes) y UC San Diego CSE 140 sp18, Midterm 1 A y B (`Σm(…) + Σd(…)` con todas las SOP/POS mínimas de la solución, expresiones con `⊕`). **1 coincide, 1 discrepa (marcada), 10 fallan cerradas; 0 silenciosas.** Huecos que deja a la vista: `Σm`/`Σd` escritos, `⊕`, bloques MSI en esquemas, mapas de otra tipografía. Nada se ajustó con ellos.
+- Umbral (§3.7): expresiones y tablas 70/84 (83,3 %), mapas 32/37 (86,5 %), esquemas impresos 20/24 (83,3 %); DL-11 sigue sin aceptarse (esquemas a mano 0/4). Con casos de fuera sin ajustar (reservados 3 y 4), **1 de 16** en la primera pasada. `digital.yml` descarga los 5 PDF del reservado 4 con su SHA-256 y exige `reservado4`.
+
+## 2026-12-12 - Diseño Digital, DL-11: 42 casos oficiales de Georgia Tech ECE 2020 y reservado 3
+
+- Más casos, de otra universidad: el archivo público de exámenes y claves de **Georgia Tech ECE 2020** (2008–2022, cinco profesores). 42 casos de 13 enunciados: 25 expresiones impresas (SOP/POS mínimo o la función de una red), 11 tablas de verdad (8 sin rayas de marco, 3 de 4 entradas) y 6 mapas de Karnaugh (5 rotulados con llaves `B̄`/`B`). Nueva prueba `test_dl11_validacion_oficial_gt.py` (el motor lee el recorte y `digital_lab` resuelve; la respuesta oficial tiene que estar entre todas las mínimas, o ser equivalente si la clave da otra forma). **Primera pasada sin tocar nada: 0 de 42** (41 fallaban cerradas, 1 equivocada pero marcada).
+- Cambios, hechos **mirando estos exámenes** (no son evidencia independiente): punto medio «·» del AND por su forma; emparejamiento de símbolos y glifos cuando el OCR da más o menos (solo se descarta un resto de barra «-»); subíndices del nombre (`Out_X`) y fallo cerrado con un subíndice en la expresión; barras de negación pegadas a la letra (`V.componentes_con_barras_pegadas`); lectura símbolo a símbolo de último recurso (`V.simbolo`, `V.es_mas`); tablas sin marco exterior; rayas largas fuera antes de cortar filas; mapas con llaves `B'`/`B` y sin las tiras de las llaves. Ahora: **37 coinciden, 3 discrepan (las 3 marcadas «revisar», comprobado) y 2 fallan cerradas.** Pruebas de cada pieza con contraejemplos y mutaciones en `test_dl11_lectura_gt.py`.
+- Dos regresiones que destapó la batería, corregidas: las comas de `F(A,B,C,D)` de MIT se tomaban por subíndices; `Gₙ₊₁` de MIT (sin soporte) llegó a leerse mal (marcado): vuelve a fallar cerrado.
+- **Reservado 3**, buscado después de ajustar y ejecutado una sola vez sin tocar nada (`test_dl11_validacion_oficial_reservado3.py`): GT Fa12 Quiz I P3 (expresión), GT Fa18 final P1 (esquema) y P4 (mapa con cabeceras `C̄D̄`), Toronto ECE 241 final 2007 Q2 (mapa `wx`/`yz`). **0 de 4 coinciden; 1 discrepa (marcada), 3 fallan cerradas; 0 silenciosas.** Es la cifra que vale para casos nuevos.
+- Umbral: expresiones y tablas 68/76 (89,5 %), mapas 30/34 (88,2 %), esquemas impresos 19/23 (82,6 %). DL-11 sigue sin aceptarse (esquemas a mano 0/4). `digital.yml` descarga los 16 PDF y exige `gt2020` y `reservado3`. No llega a «cientos»: 137 ejercicios oficiales en el alcance en total.
+
+## 2026-12-12 - Diseño Digital, DL-11: 17 tablas de verdad oficiales de UW CSE 369 (Quiz 2)
+
+- Más casos buscados: la pregunta 2.B del **Quiz 2** de UW CSE 369 (tabla de verdad impresa de una máquina de estados; la solución oficial da las expresiones mínimas de `NS` y `Out`). Nueva prueba `test_dl11_validacion_oficial_uw_tablas.py` (lee la tabla con `leer_tabla`, resuelve cada salida con `digital_lab.karnaugh` y exige la respuesta oficial entre las mínimas). Primera pasada sin tocar nada: **0 de 17, todas fallaban cerradas** (nombres `PS`, `In₁`).
+- Cambios, hechos **mirando estas tablas** (no son evidencia independiente): un nombre de entrada que no vale como variable se cambia por una letra libre, con aviso y la lista `renombres` (dominio); `V.subindice` lee aparte el subíndice de un nombre (`In₁` → `In1`); una celda de tabla sin cerrar se toma de su fila y su columna. Ahora coinciden las 17. `digital.yml` descarga los 17 PDF y exige `uw369q2`.
+- Umbral: expresiones y tablas 37/39 (94,9 %). DL-11 sigue sin aceptarse (esquemas a mano 0/4).
+
+## 2026-12-12 - Diseño Digital, DL-11: 18 mapas de Karnaugh oficiales de UW CSE 369
+
+- Buscados más casos: la **pregunta 2** del Quiz 1 de UW CSE 369 («Find the minimum sum-of-products solution for the K-map shown below»), en los mismos 18 PDF de enunciado que los esquemas, con la respuesta oficial en cada `-soln.pdf`. Nueva prueba `test_dl11_validacion_oficial_uw_karnaugh.py` (exige las 16 celdas impresas y que cada respuesta oficial esté entre las soluciones mínimas del motor). **Reservado**: ejecutado una vez antes de tocar nada: **16 de 18 coincidían; 2 (Sp26, Wi26) fallaban cerrados; 0 silenciosos.**
+- Arreglos, ajustados sobre esos 2: `V.celdas` ya no quita una celda porque tenga dentro el hueco de un «0» grande (solo quita la zona que es un anillo); un rótulo grande que no se lee a su tamaño se lee reducido. Ahora coinciden los 18.
+- Umbral del 80 %: mapas 24/26 (92,3 %), **llegan**; informativo, primera pasada de UW sin ajustar 16/18 (88,9 %). DL-11 **sigue sin aceptarse** (esquemas a mano 0/4). Un solo curso y estilo de mapa: no demuestra otros autores, fotos ni manuscritos.
+
+## 2026-12-12 - Diseño Digital, DL-11: mapas de Karnaugh con lazos de colores encima
+
+- `leer_karnaugh` lee mapas con **lazos de colores** dibujados encima: `V.solo_negro` quita lo coloreado (con su borde y sus motas) y recose las rayas de la rejilla; `V.oscuro` lee códigos y nombres de color; la esquina sin cerrar se toma de su fila y su columna; `V.esquina_libre` lee la diagonal suelta con los nombres por fuera de la rejilla; un valor roto por un lazo se relee sin él (confianza 0, para revisar).
+- Validación oficial (guía de 6.004, p. 17; ajustado sobre estos 3 recortes): los 3 mapas antes sin soporte se leen como están impresos; frente a la respuesta oficial, **1 coincide y 2 discrepan** (en uno la propia fuente se contradice entre mapa y tabla; en otro la respuesta oficial no es mínima y el motor da una más corta). Mapas: 6/8 (75 %), **sigue sin llegar al umbral del 80 %**.
+- Sintético con lazos punteados (24 mapas): 0 silenciosos, pero solo 9 con la tabla bien (8 de ellos marcados para revisar). Mapas sin color: mismas cifras que antes.
+- No hecho: esquemas dibujados a mano y fotografiados (siguen 0/4); lazos negros encima de las celdas.
+
+## 2026-12-12 - Diseño Digital, DL-11: umbral de aceptación del 80 %
+
+- El usuario fija el umbral del §13.5 en **80 %**. Se aplica por tipo de lectura sobre los ejercicios oficiales en el alcance (coinciden / en el alcance; discrepar o no tener soporte cuenta como no resuelto). Nueva prueba `test_dl11_umbral_aceptacion.py`, que lo calcula de los catálogos de validación y comprueba la tabla de `DIGITAL_DL11_MATRIX.md` §3.7.
+- Resultado: expresiones y tablas 20/22 (90,9 %) y esquemas impresos 19/22 (86,4 %) llegan; mapas de Karnaugh 5/8 (62,5 %) y esquemas a mano fotografiados 0/4 no. **DL-11 no se acepta.** Informativo: los esquemas impresos que no se usaron para ajustar dan 6/8 (75 %).
+
+## 2026-12-11 - Diseño Digital, DL-11: el esquema se busca en la página entera; reservado 2
+
+- `leer_esquema_en_pagina` (aplicación) y `vision_esquema.regiones`: el motor busca él mismo las zonas con dibujo de una página de enunciado y lee la única que tiene puertas; con ninguna o con varias falla cerrado («no se ha encontrado en la página ninguna zona con puertas», «hay N zonas con puertas en la página: recorta la que quieras leer»). Un mapa de Karnaugh (celdas «1» pegadas) y la letra «D» del texto no cuentan como puertas. La validación UW CSE 369 transcribe ahora solo la página entera (antes la prueba ponía la zona).
+- Inversor pequeño con las esquinas del fondo rellenas (UW Sp24, 16 px): se reconoce. UW CSE 369: 18 de 18 coinciden en F y 47 de 48 líneas intermedias (la otra discrepa por la propia clave, `xfail` estricto); Sp24 se ajustó sobre él y ya no es evidencia independiente.
+- **Reservado 2** (`test_dl11_validacion_oficial_reservado2.py`, §3.6): dos fuentes nuevas, nunca usadas para ajustar, ejecutadas una vez: Wellington ENGR101 2007 Q3 y Berkeley CS61C sp16 MT2 Q1 (Logisim). **0 de 2 coinciden; las 2 fallan cerradas; 0 silenciosas.** `digital.yml` los descarga y exige `reservado2`; ejecutado solo en local (CI parado por facturación). Las 4 fotos a mano de Wellesley, vueltas a medir: siguen fallando cerradas.
+- Sintético (30 × 5 escalas × 2 estilos) vuelto a medir: mismas cifras que antes y 0 silenciosos.
+
+## 2026-12-11 - Diseño Digital, DL-11: esquemas ANSI de exámenes oficiales de UW CSE 369
+
+- Buscado en internet lo que no estaba demostrado: el banco público de exámenes de **UW CSE 369** (Quiz 1, «Write out a Boolean expression for the circuit diagram below»), 18 convocatorias 2016–2026 con solución oficial. Nueva prueba `test_dl11_validacion_oficial_uw.py`: el motor lee el recorte del enunciado y se compara la función de F y las líneas intermedias oficiales X, Y, Z (los PDF no se versionan; se comprueba su SHA-256; `digital.yml` los descarga y exige `uw369`). Resultado: desarrollo 11/11 coinciden; reservado 6/7 coinciden y 1 (Sp24) falla cerrado. Cuatro F oficiales son la constante 0: por eso se comparan también las líneas intermedias, que destaparon un error silencioso en Sp24 (inversor de 16 px no visto).
+- Errores silenciosos encontrados y arreglados: burbuja en la entrada de una OR no vista; el círculo del terminal «(F)» tomado por burbuja de salida (AND leída NAND); cable que atraviesa un inversor no reconocido (ahora falla cerrado: «un trazo cruza un cable y no va a ninguna puerta»). Nuevo: burbujas en las entradas (NOT implícita), terminal redondo, cable que salta sobre otro, inversores pequeños, cable grueso partido, un cruce sin punto no une aunque un cable venga partido en el cruce. 17 pruebas de unidad nuevas, cada regla con su mutante muerto a mano.
+- Sintético (30 esquemas × 5 escalas, dos estilos): igual o mejor que antes y 0 silenciosos (ANSI 1,5: de 9 a 10 exactos y de 12 a 8 cerrados; ANSI 3: de 22 a 29 exactos). Matriz: `docs/labs/DIGITAL_DL11_MATRIX.md` §3.4. También se midieron 4 fotos de circuitos dibujados a mano con solución oficial (Wellesley CS 240, §3.5): las 4 fallan cerradas, ninguna se lee. No demuestra otros autores, fotos ni manuscritos; el lector se ajustó con los 11 de desarrollo.
+
+## 2026-12-11 - Diseño Digital, DL-11 corte 6: puertas ANSI desde imagen y exportación ANSI
+
+- «Desde imagen» lee también esquemas con puertas **ANSI de forma distintiva** (AND, OR, XOR, NOT y sus negadas con burbuja) y nombres sueltos junto al extremo libre de un cable; un nombre con raya encima (`Ā`) se lee como `NOT(A)` con aviso. La visión mide la forma de cada hueco cerrado (perfil de altura y fondo, en enteros) y el dominio decide (`simbolo_por_perfil`); lo que no encaja falla cerrado, igual que una salida con algo que podría ser una burbuja sin reconocer. A petición del usuario, con su tabla de símbolos (medida en local, no subida).
+- Exportación SVG/PNG/PDF/HTML con símbolos ANSI (`estilo="ansi"`); «Importar / Exportar» usa el estilo elegido en el editor.
+- Medido en 30 esquemas sintéticos ANSI a 5 escalas: de 9 a 29 exactos, 0 silenciosos y 0 marcados mal; IEC igual o mejor que en el corte 5 (1,75: 0 marcados mal; 3: 22 exactos). Validación oficial MIT 6.004: **2 esquemas, 1 coincide y 1 discrepa** (misma tabla, nombre «A» leído «fa», marcado); las reglas se ajustaron midiendo sobre esos dos recortes. Pruebas: `test_dl11_esquema_ansi.py` (nuevo, 39), `test_dl11_esquema_imagen.py` (los dos estilos). Matriz: `docs/labs/DIGITAL_DL11_MATRIX.md` §1.6, §3.3.
+- Arreglado durante la medida (con su prueba): un cable detrás de una NOR leído como arco de XNOR, una NAND con trazo fino leída AND, un nombre de salida pegado a un codo, todos sin aviso; dos redes de un canal estrecho unidas al saltar huecos en línea.
+
+## 2026-12-11 - Diseño Digital, DL-11 corte 5 y DL-13 corte 25 (cont.): esquemas de puertas desde imagen y Karnaugh en un hilo
+
+- «Desde imagen» lee esquemas de puertas con símbolos IEC en rectángulos (`&`, `≥1`, `=1`, `1`, burbuja de negación) y terminales recuadrados, como los que exporta la app. Geometría genérica en `infrastructure/vision_esquema.py` (marcos, tramos, puntos de unión, burbujas, OCR del rótulo); interpretación en `domain/digital/lectura_esquema.py` (redes por unión de tramos, un cruce sin punto no conecta). El borrador es una lista editable (`G1 = NAND(A, B)`, `Y = G1`); va al Álgebra, a Karnaugh o al editor con las mismas puertas. Falla cerrado: símbolo desconocido, red con dos orígenes, aridad imposible, trazo de menos de 2 px, nombre repetido.
+- Medido en 30 esquemas sintéticos exportados por la app sin el diseño incrustado, a 5 escalas: a escala 2 los 30 exactos; a 1,5–3, de 10 a 21 exactos y el resto fallan o salen marcados; **0 errores silenciosos en 150 lecturas**. Los 2 esquemas resueltos de MIT 6.004 encontrados usan símbolos ANSI y no se leen (2 sin soporte, 0 resueltos). Pruebas: `test_dl11_esquema.py`, `test_dl11_esquema_imagen.py`. Matriz: `docs/labs/DIGITAL_DL11_MATRIX.md` §1.4, §3.3.
+- Ollama instalado y medido aparte sobre los rótulos de los esquemas; no se integra (§1.5 de la matriz DL-11).
+- Karnaugh: «Resolver» y «Revisar mis grupos» corren en un hilo con «Cancelar» (`test_dl13_cancelar.py`).
+- Arreglado: el uso de HiGHS dejaba literales `float` en el dominio digital (prueba de pureza); ahora usa `Fraction`.
+
+## 2026-12-11 - Diseño Digital, DL-13 corte 25: QM de 10 variables con un solver entero opcional
+
+- Si `scipy` está instalado, Quine-McCluskey resuelve los núcleos cíclicos grandes con programación lineal entera (HiGHS). Solo con los criterios de literales y de términos. El motor verifica la cobertura y la usa como cota de su propia búsqueda: si esta termina, el certificado es propio y lista los empates; si no, lo da HiGHS y el sello lo dice. Falla cerrado si HiGHS no demuestra el óptimo.
+- Las 8 funciones de 10 variables medidas quedan certificadas en menos de 5 s. Antes, la 14 quedaba sin certificar y la 16 tardaba 17 s. Para la 14, la búsqueda propia confirma el mínimo de HiGHS. Sin `scipy`, todo sigue igual.
+- `scipy` no se declara como dependencia: la regla D10 del proyecto no lo admite. Pruebas en `tests/test_dl13_qm_highs.py`. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.25.
+
+## 2026-12-11 - Diseño Digital, DL-13 corte 24: idioma en Ajustes y comprobaciones del inglés
+
+- El idioma de la página digital se elige en Ajustes generales («Idioma de «Lógica digital»», Español/English). Se aplica al volver a abrir la aplicación. La variable `ACORE_IDIOMA_DIGITAL`, si está puesta, manda sobre el ajuste.
+- «Estado», «Más acciones» y el nombre de la página en la barra lateral salen del catálogo. En inglés, la página entera ya no deja textos en español. En español no cambia nada, y el resto de Labs tampoco.
+- Arreglado: 12 plantillas sin campos (7 ayudas MSI y 5 descripciones de proyecto) mostraban llaves dobladas `{{ }}`.
+- Pruebas nuevas:
+  - las 2 795 plantillas renderizadas en español y en inglés;
+  - un vocabulario español sacado de las frecuencias de `wordfreq` (herramienta `tools/dl13_vocabulario_es.py`);
+  - un glosario de 52 términos técnicos y la misma forma (citas y campos) en las dos lenguas, sobre todo el catálogo;
+  - el idioma en Ajustes;
+  - los 6 errores E0, que siguen en inglés en `str(exc)` a propósito y se muestran traducidos;
+  - los valores entre comillas, que no se tocan.
+- Sigue sin revisión nativa del inglés. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.24.
+
+## 2026-12-11 - Diseño Digital, DL-13 corte 23: la página digital en inglés
+
+- Catálogo entero en inglés (`ui/textos_digital_en.py`, 4 126 claves, mismas claves y campos que el español). Con `ACORE_IDIOMA_DIGITAL=en` al abrir la aplicación, la página digital sale en inglés; sin la variable, en español. La sintaxis que se escribe (`sí`/`no`, `asc`/`desc`, `subida`/`bajada`…) sigue en español en los dos idiomas. Traducción manual revisada por bloques y por muestreo, sin revisión de un hablante nativo.
+- Comprobado con un detector de español: ninguna entrada inglesa con palabras españolas, más de 25 000 líneas de salidas del dominio, de «Muéstrame por qué» y de las vistas en inglés sin español, y la página entera en inglés con solo «Estado» y «Más acciones» (componentes comunes) en español.
+- Palabras que el motor ponía como dato («ninguno», «expresión», «estático», «minitérmino», «columnas», «desde», «inercial», banderas IEEE 754, el método «tabla»…) pasan a plantilla (`mensajes.palabra`).
+- Lo que el corte 22 dejó sin demostrar: el recorte de los textos largos de las trazas conserva la plantilla (`Recorte`); los nombres de las clases de estímulo, con plantilla; el diálogo de parámetros MSI muestra la ayuda en el idioma en uso (antes, la primera línea de la docstring, cortada); el sello de la reducción, las etiquetas de versión, el enunciado de un ejercicio guardado y los tipos de contenido se traducen. Pruebas nuevas: `test_dl13_idioma_en.py` y `test_dl13_plantillas_corte23.py`. 2 795 plantillas. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.23.
+
+## 2026-12-11 - Diseño Digital, DL-13 corte 22: captura del analizador, ficheros y porqué del álgebra con plantilla
+
+- La explicación de la captura del analizador lógico (`execution/digital.py`, común con el servicio de explicaciones) sale del catálogo; la vista del analizador la muestra en el idioma en uso y escribe los instantes con la región. Sus 6 errores siguen en inglés en `str(exc)` (contrato E0) y llevan la plantilla en el detalle.
+- Los informes (Markdown, LaTeX, PDF), la exportación del paso a paso y las descripciones del proyecto se guardan en el idioma en uso y con la región. VCD, BLIF y PLA no llevan texto para personas.
+- El nombre de la ley en minúsculas dentro del porqué («… por idempotencia») y las notas de las leyes, con plantilla; también las palabras sueltas que iban como campo («con», «combinaciones», «pasa»…), la ayuda de los bloques MSI y 214 números que se escribían antes de la plantilla.
+- Arreglados los sitios donde una operación con el texto perdía la plantilla (errores de la expresión al desplazar la posición, de riesgos, carreras, CSV, BLIF, PLA; QM; título de las calculadoras; una plantilla con las llaves dobladas). Nueva auditoría dinámica con un idioma de prueba y un tercer recuento (etiquetas de una palabra, en 0). Las líneas de más de 120 columnas, de 408 a 59.
+- En español el texto no cambia (897 casos del dominio, 134 de «Muéstrame por qué», 24 capturas y 128 ficheros comparados: idénticos). 2 758 plantillas (4 054 claves). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.22.
+
+## 2026-12-11 - Diseño Digital, DL-13 corte 21: tablas alineadas en otro idioma, el resto de textos del dominio y «Muéstrame por qué» con plantilla
+
+- Las tablas de los informes secuenciales (simulación, equivalencia, síntesis, FIFO, biestables, maestro-esclavo) guardan cabecera y celdas: en otro idioma las columnas siguen alineadas con sus cabeceras traducidas. En español el texto no cambia.
+- El comentario del ejemplo de dos fases y los errores de `seq/bloques.py` y `seq/registros.py`, con plantilla.
+- El resto de los textos del dominio y de la aplicación digitales (álgebra, Karnaugh y Quine-McCluskey, síntesis, equivalencia, editor y comprobación del esquema, MSI, lectura de imágenes, ejercicios, simulación con retardos, banco de pruebas, BLIF/PLA/CSV), con plantilla: 2 417 plantillas. Las vistas muestran sus resultados y errores desde el catálogo (nuevo `TX.error`). En español el texto no cambia (comparado con la versión anterior en 883 casos: idénticos).
+- Quedan 13 textos sin plantilla por el recuento de siempre y 27 por un recuento nuevo más amplio que también ve los textos cortos; todos a propósito (errores de programación, ficheros, órdenes de herramientas externas). Siguen en español los ficheros que se guardan. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.21.
+- «Muéstrame por qué» (tabla, canónica, Karnaugh, QM, álgebra, comprobación, síntesis de máquinas de estados, calculadoras) sale del catálogo, con el nombre de la ley de cada paso del álgebra. En español el texto y el digest de la traza no cambian (134 casos comparados). 2 590 plantillas. Sigue en español la explicación de la captura del analizador lógico, común con otro servicio.
+
+## 2026-12-09 - Diseño Digital, DL-13 corte 20: informes de temporización, máquinas de estados y bloques con plantilla
+
+- Los informes de temporización (red de un reloj, análisis con fases y latches, red del lienzo, sincronizador y MTBF) y sus mensajes de error pasan a `Mensaje`: con otro idioma y con la región española se muestran desde el catálogo y con coma. El texto en español no cambia (comparado con la versión anterior en 563 casos; 560 idénticos y 3 del fallo siguiente).
+- Arreglado un fallo que ya existía: los errores de «externas» de la red del lienzo repetían el prefijo («externas: externas: …»).
+- La probabilidad y el MTBF del informe con fases (notación científica) llevan la coma de la región en la mantisa: «6,1705E-6». En español el texto no cambia.
+- Metaestabilidad y sincronizadores de la pestaña «Bloques» (MTBF, salidas posibles, resolución en tiempo continuo) y los errores de `seq/metaestabilidad.py`, con plantilla y la coma de la región, también en notación científica. Comparado con la versión anterior en 2 039 casos: idénticos salvo uno, un fallo que ya existía: un objetivo en años como «x» dejaba escapar `InvalidOperation`; ahora es un error de la app. Quedan 1 451 textos sin plantilla.
+- Las listas de flancos e instantes llevan los números con la región y, con la coma decimal, separados por «; » («Flancos en 12,5; 25,0»); el objetivo en años y σ, como número si es lo que se escribió. «Flancos en …; la 2.ª etapa» pasa a «Flancos en …. La 2.ª etapa».
+- Máquinas de estados (diagrama, diagnóstico, minimización, síntesis, simulación, equivalencia, circuito dibujado) y bloques (contador asíncrono, memorias, FIFO, tablas de biestables, maestro-esclavo), con sus errores y los de los motores `seq/*`, con plantilla. Comparado con la versión anterior en 226 casos: 222 idénticos y 4 del arreglo siguiente.
+- Arreglado: el código del error interior se colaba en el mensaje («INVALID_FSM_TEXT: INVALID_FSM: …», «Q0.T: INVALID_EXPR: …», «✘ FIFO_UNDERFLOW: pop con la FIFO vacía»); y «hay estados repetidas» pasa a «repetidos».
+- 996 plantillas (2 292 claves en el catálogo); quedan 1 246 textos del dominio sin plantilla (trinquete). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.20.
+
+## 2026-12-09 - Diseño Digital, DL-13 corte 19: todas las calculadoras con plantilla, también sus errores
+
+- El resto de las calculadoras (coma fija, lógica, costes y camino crítico, convertidor, códigos, enteros con signo, códigos de línea, UTF-8, multiplicación y división) y los mensajes de error de todas ellas pasan a `Mensaje`: con otro idioma y con la región española se muestran desde el catálogo y con coma. El texto en español no cambia (comparado con la versión anterior en unos 5 000 casos).
+- Arreglados tres fallos que ya existían: un modo de redondeo desconocido en coma fija con un valor exacto (`KeyError`), signo-magnitud de 1 bit al leer un patrón (`ValueError`) y un operando o una operación vacíos en la aritmética de bases (`IndexError`, o «+-» tomado por suma). Ahora son errores de la calculadora.
+- 498 plantillas (1 794 claves en el catálogo); quedan 1 698 textos del dominio sin plantilla (trinquete). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.19.
+
+## 2026-12-09 - Diseño Digital, DL-13: «Copiar» copia lo que se ve
+
+- «Copiar» y «Copiar historial» de las calculadoras copian el resultado como se muestra: en el idioma en uso y con la coma de la región. Con el español y el punto decimal, el texto es el mismo que antes.
+
+## 2026-12-09 - Diseño Digital, DL-13 corte 18: mensajes del dominio con los números aparte (calculadoras)
+
+- Nuevo `domain/digital/mensajes.py`: un `Mensaje` es el texto español de siempre (los resultados guardados y las pruebas no cambian) y además guarda la clave de su plantilla y los números como datos. La interfaz lo muestra con la plantilla del catálogo en el idioma en uso y con la coma de la región; la notación (otras bases, patrones, fracciones) no se toca.
+- Migrados: los sellos de todas las calculadoras y los títulos, pasos, avisos y resultados de IEEE 754, conversor y aritmética de bases, tamaños, memoria, dimensionado, reloj, frecuencia máxima y ancho de banda (121 plantillas; catálogo de 1 413 claves). Quedan 1918 textos del dominio sin plantilla, contados por un trinquete. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.18.
+
+## 2026-12-09 - Diseño Digital, DL-13 corte 17: QM de 10 variables, de ~19 s a ~2 s
+
+- La búsqueda del mínimo de Quine-McCluskey quita en cada nodo las filas dominadas (criterios de literales y términos) y actualiza la cota lagrangiana de forma incremental. La función de 10 variables de la prueba de rendimiento se certifica en ~2 s (antes ~19 s); de 8 funciones medidas, 7 certificadas (6 en menos de 10 s, una en 17 s) y 1 sin certificar.
+- Encontrado con el diferencial y arreglado antes de publicar: quitar filas con empate podía perder soluciones mínimas y seguir diciendo que estaban todas. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.17.
+
+## 2026-12-09 - Diseño Digital, DL-13 corte 16: la descripción textual del circuito, al catálogo
+
+- La descripción para lectores de pantalla y el resumen del lienzo salen de plantillas: el dominio las define en español y el catálogo de la interfaz las lleva al idioma en uso. El texto en español no cambia.
+- Las cabeceras del diagnóstico de un diagrama de estados, también. Al abrir la página con otro idioma solo quedan fijos «Estado» y «Más acciones» (componentes comunes). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.16.
+
+## 2026-12-09 - Diseño Digital, DL-13 corte 15: barra de porcentaje al leer una imagen
+
+- «Desde imagen» muestra el avance en porcentaje (antes, una barra de actividad): por fases, con los bucles de OCR repartidos dentro de cada fase y, dentro de una llamada a Tesseract, una estimación por tiempo que no llega al final del paso. R5 pasa a hecho en sus dos imágenes de prueba. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.15.
+
+## 2026-12-09 - Diseño Digital, DL-13 corte 14: entradas hostiles, privacidad y fuentes
+
+- Arreglado: un JSON muy anidado (diseño, ejercicio, contenido de proyecto, portapapeles) lanzaba `RecursionError` y se escapaba de los errores controlados. Todo JSON que llega de fuera pasa ahora por `domain/digital/json_seguro.py` (profundidad y tamaño medidos antes de decodificar).
+- Arreglado: un PNG que declara 100 000 × 100 000 píxeles hacía saltar `cv2.error`; la cabecera se mira antes de decodificar y OpenCV recibe el mismo límite de píxeles.
+- Arreglado: una traza de 5 valores que es una lista daba `AttributeError`.
+- Auditado: el código digital no importa nada de red y la página no abre conexiones en los flujos probados; las vistas no fijan tamaños de letra propios (salvo el lienzo, que sigue al zoom). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.14.
+
+## 2026-12-09 - Diseño Digital, DL-13 corte 13: nombres del dominio al catálogo; coma decimal en listas
+
+- Los nombres que las vistas toman de los registros del dominio y de la aplicación (opciones, leyes, calculadoras, demos, plantillas, galería, tipos de ejercicio) pasan al catálogo de textos y se traducen al mostrarse: 268 claves nuevas (1 219 en total). Al abrir la página con otro idioma, los textos fijos bajan de 106 a 4, enumerados con su motivo.
+- «Secuencial» carga la plantilla de FSM por su clave, no por el texto mostrado.
+- Coma decimal en listas de pares `NOMBRE=valor` («AND=2,5 OR=3») y en listas de números separadas con «;» («9,9; 30,5»); y en los campos de un número que faltaban de «Comprobar», «Paso a paso», el lienzo de «Secuencial» y la calculadora de camino crítico.
+- Siguen fuera: los mensajes y resultados del dominio (texto fijo y números con punto). Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.13.
+
+## 2026-12-09 - Diseño Digital, DL-13: la suite completa (criterio 12)
+
+- Toda la batería (33 295 pruebas, en 10 tandas): 32 264 passed, 921 skipped, 108 xfailed y 2 fallos, los dos causados por DL-13 y arreglados.
+- Arreglado: la cota lagrangiana de QM usaba `float`, que el paquete digital prohíbe. Ahora va en enteros, con los mismos resultados.
+- Arreglado: el manifiesto del motor F8-Q guarda rutas del commit certificado anteriores al renombrado y pasa a las excepciones de esa comprobación.
+- En local; la CI de GitHub no se ha comprobado. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §5.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 12: QM de 10 variables certificado (aún > 10 s)
+
+- El mínimo de Quine-McCluskey usa una cota lagrangiana sobre la clave entera (literales y términos con un solo peso entero), con filas prohibidas e impuestas por coste reducido y una heurística que propone coberturas. Solo con los criterios de literales y de términos.
+- 8 variables: las 30 funciones de la prueba de rendimiento por debajo de 1 s (máximo 0,39 s; antes 2,55 s). La prueba deja de ser «fallo esperado».
+- 10 variables: la función de la prueba se certifica (antes no) en ~20 s; el objetivo de 10 s sigue sin cumplirse. De 8 funciones al azar, 6 certificadas y 2 no (fallan cerradas a los ~31 s con su propio tope de nodos, 40 000).
+- Comprobado frente a programación lineal entera (HiGHS) en las 6 de 10 variables y en el criterio de términos, y frente a la versión anterior en 400 funciones: ningún mínimo distinto.
+- La cancelación se consulta cada 128 nodos (antes 2 000), porque cada nodo cuesta más.
+- Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.12.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 11: las frases de las vistas, al catálogo
+
+- Las 144 frases sueltas que quedaban en las vistas de la página digital (trozos de textos armados) pasan al catálogo como plantillas con campos (`ui/textos_digital.py`, de 834 a 949 claves). El trinquete de la prueba queda en 0.
+- Tres cadenas con forma de frase no son texto de la interfaz (dos contenidos de campos que el motor lee como datos y un trozo de marcado SVG) y se enumeran como datos en la prueba. Los prefijos de código de error se quedan fuera del catálogo.
+- Siguen fuera del catálogo los textos del dominio. No hay inglés.
+- Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.11.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 10: auditoría de los criterios globales
+
+- Pruebas propias de los criterios de aceptación de §18.2 (`tests/test_dl13_criterios_182.py`, `tests/test_dl13_flujo_ui.py`, `tests/test_dl13_f8q_manifiesto.py`), con oráculos escritos en la prueba. Cada criterio vale para los casos que se nombran, no para cualquier entrada.
+- Arreglado (álgebra): una expresión que se reducía a `1` o `0` decía «Reducida, no mínima … F = 1» aunque fuera mínima.
+- Criterio 3: un circuito de 5 000 elementos (el máximo del editor) se dibuja, se simula con retardos (el motor ampliado pasa de 4 096 a 8 192 redes), se comprueba y se explica. Un circuito de más de 400 niveles, que no cabe en una expresión, se comprueba evaluándolo puerta a puerta (hasta 12 entradas). La captura en el analizador sigue en 1 024 redes: es el motor certificado, que no se toca.
+- Criterio 10: el flujo principal se completa solo con teclado (`tests/test_dl13_flujo_teclado.py`). Criterio 9: lo leído de una imagen solo sale al confirmar (prueba estructural), y la guía resume la exactitud medida.
+- «Muéstrame por qué» de una equivalencia evalúa todas las filas a la vez: con 5 000 elementos, de 38,7 s a 1,5 s.
+- Motor F8-Q intacto comprobado con un manifiesto SHA-256 (`tests/f8q_manifiesto.json`) que no necesita git.
+- Las pruebas de accesibilidad e idioma de DL-13 abrían una ruta inexistente y miraban la página oculta; ahora la abren a la vista.
+- La prueba de 30 fps del lienzo medía una sola tanda y falló 1 de 4 veces con la máquina cargada; ahora toma la mejor de 3, con el mismo umbral.
+- Las calculadoras aceptan la coma decimal en sus campos de un número («0,1», «3,5ns»).
+- Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §1.5 y §3.10.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 9 (parcial): catálogo de las vistas y coma decimal
+
+- Los textos de todas las vistas de la página digital salen del catálogo (`ui/textos_digital.py`, 834 claves). Una prueba construye la página con otro idioma y comprueba que ningún texto de las vistas se queda fijo. Quedan fuera los textos que generan los motores.
+- Arreglado: Karnaugh leía el número de celda del texto de ayuda; con otro idioma, «celdas seleccionadas» dejaba de funcionar.
+- Los campos de un número (captura, temporización, estímulos, retardos) aceptan la coma decimal de la región: «0,5» y «0.5».
+- Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.9.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 8: guía de usuario
+
+- Nueva guía `docs/labs/DIGITAL_GUIA_USUARIO.md`: pestañas, cómo escribir funciones, editor y teclado, modo en vivo, descripción textual, álgebra, Karnaugh, lectura desde imagen, números y región, límites y lo que falta.
+- `tests/test_dl13_guia_usuario.py` falla si la guía cita un control que no existe, un límite distinto del código o una tecla que el editor no usa.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 7 (parcial): catálogo de textos y números regionales
+
+- Los tiempos del analizador y de la onda de cinco valores (ejes, tabla de transiciones, resumen accesible) se muestran con los separadores de la región («0,5», «12.345» en español). Exacto, solo al mostrar; los ficheros siguen con punto.
+- Catálogo de textos de la página digital (`ui/textos_digital.py`) con idiomas intercambiables: pestañas y textos añadidos en DL-13. Quedan 551 literales en las vistas, contados por una prueba que no deja que suban.
+- Pruebas nuevas: `tests/test_dl13_textos_regional.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.7.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 6: el circuito en texto y los valores sin depender del color
+
+- Editor: pestaña «Descripción» (Ctrl+Mayús+D) con el circuito en texto para lectores de pantalla: cada elemento con sus entradas y salidas («Puerta AND «and1»: entrada 0 desde «A», entrada 1 desde «B»; salida a «Co».») y, en vivo, lo que vale cada señal. El lienzo lleva el resumen como descripción accesible.
+- Cables en vivo: 1 más grueso que 0, X en raya y punto, Z discontinuo, y el valor escrito junto a cada cable; antes 0 y 1 se distinguían solo por el color.
+- Pruebas nuevas: `tests/test_dl13_descripcion_valores.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.6.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 5: el álgebra ya reduce sumas de más de 12 términos
+
+- Arreglado (DL-1): en una suma o producto de más de 12 términos el álgebra no encontraba ninguna absorción ni adyacencia y la expresión crecía. `F(A,B,C,D) = Σm(0..12)` daba 49 términos; ahora `A' + B' + C'D'`, certificado como mínimo. Con 8 variables: antes 192 s y `EXPRESSION_LIMIT`; ahora ~10 s con un resultado reducido (no mínimo, y se dice).
+- Métrica de 4 variables: 38 de 40 funciones llegan al mínimo (antes 33).
+- Más rápido sin cambiar los pasos: coincidencias en caché y poda del emparejamiento (comprobado frente al algoritmo anterior).
+- Pruebas nuevas: `tests/test_dl13_algebra_grande.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.5.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 4: síntesis y multisalida en un hilo, con «Cancelar»
+
+- Pestaña Karnaugh: «Sintetizar», «Minimizar juntas» y «Calcular» (otras realizaciones) calculan en un hilo con avance y botón «Cancelar», como el Álgebra (`digital_lab.controlado`). Antes congelaban la ventana: 16 s para la síntesis de 10 variables, 122 s para una multisalida de dos salidas de 8 variables.
+- Arreglado: la multisalida podía pasar 9,6 s sin atender la cancelación (absorción de Petrick sin punto de control); ahora el hueco máximo medido es 0,38 s.
+- Quine-McCluskey de 10 variables: se probó una cota lagrangiana; fue más lenta (≈71 s frente a ≈15 s) y se retiró. Sigue sin certificar.
+- Pruebas nuevas en `tests/test_dl13_cancelar.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.4.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 3: cancelar el Álgebra, QM más rápido y lienzo a 50 fps
+
+- «Simplificar» (pestaña Álgebra) calcula en un hilo: lo que acaba en 300 ms se pinta al momento como antes; lo lento muestra el avance (pasos del álgebra, nodos de la búsqueda del mínimo) y se puede cancelar (medido: 0,01 s). Control común en `domain/digital/control.py`.
+- Encontrado, no arreglado: reducir por álgebra una función de 8 variables al azar tarda 192 s y acaba en `EXPRESSION_LIMIT` (DL-1). Ahora al menos se cancela.
+- Quine-McCluskey: fijación por coste reducido en la ramificación y poda. 30 funciones de 8 variables: todas certificadas, 28 por debajo de 1 s, máximo 2,5 s (antes 9–11 s). 10 variables: aún sin certificar (~15 s).
+- Lienzo: el dibujo simplificado guarda los trayectos en caché; con los 5 000 elementos a la vista se desplaza a 50 fps (antes 17,5). Prueba de que la caché no queda vieja: `tests/test_dl13_lienzo_lod.py` (imagen idéntica a la de la vista sin caché tras cada clase de cambio).
+- Pruebas nuevas: `tests/test_dl13_cancelar.py`, `tests/test_dl13_lienzo_lod.py`; matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.3.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 2: Quine-McCluskey por ramificación y poda
+
+- Cuando el método de Petrick tendría más de 300 productos, el mínimo se busca por ramificación y poda exacta (cota dual de la cobertura en enteros; solo se podan ramas que ya cuestan más, así que se conservan los empates). Con 8 variables, 30 funciones al azar pasan de no certificarse (125 s) a **certificarse todas**: mediana ≈ 0,2 s, pero 3 tardan más de 1 s (máximo 9–11 s). Con 10 variables sigue sin certificar (~20 s, tope de nodos; falla cerrado con una cobertura voraz verificada).
+- Se listan como mucho 64 soluciones mínimas; si se recorta, el sello lo dice y el mínimo sigue certificado. `quine_mccluskey` acepta `progreso` y `cancelar` (`QMCancelado`); aún no están conectados a la UI.
+- Pruebas: `tests/test_dl13_qm_poda.py` (fuerza bruta en todas las funciones de 3 variables y 40 de 4, mismas soluciones que Petrick en 60 funciones de 4–6 variables con los 5 criterios, mismo mínimo que la programación lineal entera de scipy en 8 funciones de 8 variables, topes, cancelación). `test_dl2_karnaugh_qm.py::test_petrick_con_tope_falla_cerrado` también fija el tope de nodos. Matriz: `docs/labs/DIGITAL_DL13_MATRIX.md` §3.2.
+
+## 2026-12-08 - Diseño Digital, DL-13 corte 1: accesibilidad, idioma y rendimiento medidos
+
+- Todos los controles de la página «Diseño digital» (12 pestañas) tienen nombre accesible y ningún texto visible queda en inglés: se nombraron 11 controles, las flechas de desplazamiento de las pestañas (Qt las llamaba «Scroll Left/Right») y se tradujo «digests». Prueba: `tests/test_dl13_accesibilidad_idioma.py`, con contraejemplos que comprueban que la prueba detecta lo que debe.
+- Rendimiento §16.3 medido con `tests/test_dl13_rendimiento.py` (marca `perf`): tabla de 16 variables 2 ms, 100 000 eventos 0,53 s, desplazar el lienzo de 5 000 elementos a zoom 1 a ~40 fps, imagen 3,4 s. **No cumplen** (xfail estricto, metas sin relajar): QM de 8 variables (125 s, sin certificar) y lienzo con todo a la vista (17,5 fps).
+- Abrir un diseño de 5 000 elementos pasa de 1,2 s a 0,07 s: `from_json` recorría la lista de cables entera por cada elemento. Prueba diferencial frente al algoritmo anterior: `tests/test_dl13_carga_equivalente.py`.
+- Inventario y lo que falta (descripción textual del circuito, cadenas centralizadas, documentación de usuario, certificación final): `docs/labs/DIGITAL_DL13_MATRIX.md`.
+
+## 2026-12-08 - Diseño Digital, DL-11 corte 4: mapa de Karnaugh desde imagen
+
+- La pestaña «Desde imagen» lee mapas de Karnaugh impresos con las celdas recuadradas, rotulados con códigos Gray fuera, con la cabecera dentro (esquina con o sin diagonal) o con corchetes; 2 a 4 variables de una letra. El mapa leído se edita como rejilla y se confirma lo que queda escrito; va a Karnaugh, al Álgebra o al editor. Falla cerrado si los códigos no son Gray, faltan o sobran nombres o una celda no es 0/1/X; deducir las variables de los corchetes siempre sale para revisar. No lee las agrupaciones dibujadas.
+- Validación oficial (MIT 6.004, tutorial 5): 5 mapas leídos y resueltos dan la suma de productos mínima oficial; 3 de la guía de estudio con lazos sobre las celdas no se leen (sin soporte) y uno manuscrito queda fuera; todos fallan cerrado.
+- Visión: rótulos leídos grupo a grupo, a dos tamaños, con confianza 0 si no coinciden; la celda partida por una diagonal cuenta como una; un agujero diminuto ya no borra una celda.
+- Pruebas: `tests/test_dl11_karnaugh.py` (oráculo independiente en los tres rotulados y caminos de fallo), `tests/test_dl11_karnaugh_imagen.py` (mapas dibujados, OCR real, 0 errores silenciosos), casos oficiales y de UI; mutantes de mapas en `tools/dl11_mutacion.py`.
+
+## 2026-12-08 - Diseño Digital, DL-11 corte 3: preparar la imagen y superposición
+
+- Pestaña «Desde imagen»: recortar arrastrando, corregir la perspectiva con cuatro esquinas (marcadas o propuestas buscando la hoja), enderezar el texto inclinado y deshacer. El borrador se superpone a la imagen con una caja por carácter, barra, celda o ficha; lo dudoso, en el color de aviso del tema.
+- Nuevas reglas que fallan cerrado, sacadas de lecturas erróneas sin marcar medidas en «fotos» sintéticas: un «7» o un «'» fuera de sitio, una minúscula del alto de una mayúscula, un trazo mucho más alto que el texto (el canto de la hoja).
+- Medido (sintético, no fotos reales): expresiones fotografiadas, 0/40 exactas sin preparar y 31/40 preparadas, 0 silenciosas; las tablas fotografiadas casi nunca se leen bien (salen marcadas). Pruebas: `tests/test_dl11_preparar.py` y ampliaciones de las de dominio y UI. Mutación: 30/31.
+
+## 2026-12-08 - Diseño Digital, DL-11 corte 2: pestaña «Desde imagen»
+
+- Nueva pestaña del laboratorio digital: abrir, pegar o arrastrar una imagen; leerla en un hilo con «Cancelar» (mata Tesseract); borrador editable con el rótulo «Reconocido automáticamente — revisa» y dudas y avisos en el color de aviso del tema; comparar con el enunciado; confirmar al Álgebra, a Karnaugh o al editor. Se confirma lo que queda escrito tras revisarlo, no lo que leyó el OCR. Las imágenes exportadas por la app vuelven exactas al editor, también sin Tesseract.
+- Pruebas: `tests/test_dl11_ui_desde_imagen.py` (11, offscreen, con el panel real). `test_single_primary.py` cuenta la pestaña nueva.
+- No hecho: recorte y enderezado, superposición del borrador sobre la imagen, esquemas, manuscrito y fotos.
+
+## 2026-12-08 - Diseño Digital, DL-11 corte 1: expresiones y tablas desde imagen (local)
+
+- Lectura de **expresiones impresas de una línea**, con barras de negación (anidadas, largas y dobles), y de **tablas de verdad impresas completas** (con rejilla, con marcos sueltos tipo HTML o escritas como texto). Todo local: Tesseract y OpenCV, dependencias opcionales (extra `vision`); si faltan, se dice qué instalar. Capas: `infrastructure/vision.py` (genérico, sin puertas), `domain/digital/lectura.py` (qué significa), `application/digital_lectura_imagen.py` (servicio; cancelable y con tiempo máximo).
+- El resultado es siempre un borrador «Reconocido automáticamente — revisa», con confianza por elemento (umbral 80 %) y avisos. Falla cerrado: barra que tapa media letra, barras cruzadas, número de caracteres que no cuadra con los símbolos de la imagen, imagen sin tinta (Tesseract inventó «Oo» en una imagen en blanco), cadenas `F = X = Y` con tramos no equivalentes, tablas incompletas o con celdas sin leer.
+- Opción E: los PNG y SVG que exporta la pestaña Importar/Exportar llevan el diseño incrustado (trozo `iTXt` / `<metadata>`, con SHA-256); `application/digital_marca_imagen.leer` lo recupera exacto, comprobando CRC, huella y validez del diseño.
+- Validación oficial (regla 11, `docs/labs/DIGITAL_DL11_MATRIX.md` §3): 22 recortes de MIT 6.004 (2009) rasterizados a 200 ppp: 20 coinciden y 2 discrepan (marcadas); 6 casos fuera del alcance no dan lectura. Sintético: 0 lecturas erróneas sin marca en 120 + 60 expresiones al azar (3 fuentes) y 9/9 tablas dibujadas. Mutación del dominio: 22/23 (el vivo es equivalente). `digital.yml` instala Tesseract, poppler y las fuentes, descarga el zip oficial con su SHA-256 y exige `tesseract,mit6004`.
+- Defectos corregidos al probar: coma flotante en `domain/digital/lectura.py` (el paquete es exacto por regla; lo detectó el CI local), `comparar` con tablas (`TypeError`), la marca PNG se aceptaba sin recorrer el fichero entero, y una cabecera «C» leída «Cc» (ahora se relee la celda y, si no cuadra, sale dudosa).
+- No hecho ni demostrado: pestaña de la interfaz, esquemas (OpenCV + Ollama), manuscrito, fotos, Karnaugh, estados y cronogramas; umbral de aceptación (lo acuerda la persona responsable); Windows/macOS; CI de GitHub.
+
+## 2026-12-06 - Diseño Digital, DL-12 (segunda vuelta): lo que quedaba pendiente
+
+- Ejercicios secuenciales (`digital-seq-exercise/1`, `application/digital_ejercicios_seq.py`): plantillas «contador» y «detector», corrector por FSM (`fsm_de_esquema` + `distinguir_esquema`) con un oráculo propio y mutantes (12/12). Validación oficial (regla 11): 4 ejercicios con las ecuaciones impresas en la solución (MIT 6.004 T07-P2C; Harris & Harris 3.23, 3.25 y 3.27). Coinciden los 4; HH2E-3-29 queda excluido porque la solución se contradice.
+- Tipo de pregunta `digital_circuit` en el banco D6 y en el corrector F9, combinacional y secuencial. El enunciado secuencial se valida en el dominio (`domain/digital/ejercicios_seq.py`); la aplicación registra su corrector (`registrar_corrector_secuencial`) y, sin él, la respuesta va a `needs_review`. Contrastado con un oráculo independiente sobre soluciones y mutantes; mutación 9/9. Lo ilegible da `needs_review`.
+- «No repetir» y «siguiente según mis resultados» (migración 034; regla de `domain/digital/adaptativo.py`, contrastada con un oráculo exhaustivo hasta 3 intentos).
+- Proyectos: enlace con una asignatura y un tema que existan; recuperación tras SIGKILL real; otros contenidos (migración 035: expresiones, bancos de pruebas, FSM, informes, calculadoras); diferencias marcadas en el lienzo; comparación funcional de diseños secuenciales (FSM desde el estado inicial) y, probada ahora, de buses.
+- Empates de «mínima» en 4 variables: 1920 pares con indiferentes. La mutación «solo literales» no era equivalente; ahora la detecta una regresión.
+- Defectos corregidos: capas (UI → infraestructura; `externos.py` sale del dominio), «Nueva» en Secuencial con el diagrama vacío (DL-8b), cuenta de migraciones en `test_migration.py`, lista de pestañas en `test_single_primary.py`.
+- Comparación de un diseño secuencial con uno combinacional (antes `sin_verificar`): el combinacional se trata como máquina de Mealy de un estado. Enumeración exhaustiva de las 512 máquinas de 1 biestable y 1 entrada frente a los 4 combinacionales de 1 entrada (2048 pares, oráculo que simula las tablas); mutación 8/8.
+- Suite completa: corregidos el catálogo DL-0 (no contaba los 4 casos secuenciales; 486 → 490), el color literal `LUZ` de los visores (DL-9; ahora `error_ink`) y la prueba del minimapa de DL-3, que dependía del alto del lienzo (el zoom mínimo 0,1 no deja encuadrar el contenido con 598 px).
+- No demostrado: corrección general (no se puede demostrar con pruebas), recuperación en cualquier instante (no enumerable), latches y varios relojes (fuera del modelo de FSM de un flanco), Windows/macOS, CI de GitHub (ver `docs/labs/DIGITAL_DL12_MATRIX.md` §4).
+
+## 2026-12-06 - Diseño Digital, DL-12 (ejercicios y persistencia), hecha en parte
+
+- Corrector «circuito digital» (`domain/digital/ejercicios.py`, esquema `digital-exercise/1`). Corrige circuitos del editor o expresiones. Veredictos: correcto, incorrecto, incumple, ilegible y sin verificar. Da el contraejemplo de la fila mínima y tres niveles de pista. Restricciones: tipos de puerta, máximo de puertas, fan-in, niveles y forma (SOP/POS, mínima según el mínimo certificado de Quine-McCluskey). Validación oficial: 32 casos de MIT 6.004, los 32 coinciden. Además, oráculos independientes en las pruebas; de 8 mutaciones se detectan 7, y la 8.ª es equivalente en 3 variables.
+- Generador sembrado y reproducible (`domain/digital/generador.py`): 5 plantillas combinacionales, 3 niveles y solución paso a paso. Cada ejercicio pasa por el corrector antes de entregarse (falla cerrado).
+- Evidencia de maestría: `DigitalExercisesService.evidencia` produce una `AttemptEvidence` de F9 y aplica la política de pistas de Circuitos. Los conceptos y temas propios están en `domain/digital/conceptos.py`.
+- Proyectos digitales: migración 033 con tablas propias, sin cambios en los proyectos de Circuitos. Incluye historial de versiones con nota y sha256 (una versión alterada no se abre), autoguardado con intervalo y poda, borrar/recuperar, duplicar/renombrar/mover, enlace a asignatura y tema, ejercicio asociado y comparación estructural más funcional (por tabla completa; «sin verificar» si no se puede decidir). De 15 mutaciones se detectan las 15.
+- Pestaña «Ejercicios y proyectos» en el laboratorio digital.
+- Pendiente (ver `docs/labs/DIGITAL_DL12_MATRIX.md`): ejercicios secuenciales, alta en el banco de preguntas general, diferencia visual, dificultad adaptativa y CI.
+
+## 2026-12-05 - Diseño Digital, DL-10 (quinta vuelta): tres biestables y carreras con retardo
+
+- X pesimista medida: con el modelo de conjuntos corregido, ninguna X del editor cae donde el modelo admite un solo valor. Es 0 con dos biestables (exhaustivo) y 0 con tres biestables a uno y dos pasos (salida 0, 1316 s y 5263 s). Al medirlo apareció un defecto del modelo de referencia, ya corregido. El cierre de una cadena de latches no veía la carrera del latch alimentado por otro latch en carrera; ahora se itera hasta un punto fijo. Tiene una regresión que falla con el modelo anterior. La enumeración de tres biestables admite un registro JSONL para reanudarse.
+- `tests/herramientas/enumeracion_ventana.py` (fuera de pytest): el modelo de ventana tcd/tpd con retardos nulos, exhaustivo en un alcance finito. Abarca los 1296 circuitos de dos biestables y sus 4 estados iniciales, tpd ∈ {0, 1, 2} con tcd ≤ tpd, los biestables con retardo ∈ {0, 1, 2} y 64 historias de dos instantes. Resultado: 17 915 904 simulaciones, 17 914 560 iguales al modelo por niveles, 1344 en que oscilan los dos, salida 0 (2034 s). Detecta tres mutaciones de la ventana del motor.
+- `tests/herramientas/enumeracion_tres_biestables.py` (fuera de pytest): todos los circuitos
+  de tres biestables salvo permutación, con sus 8 estados iniciales y las 16 transiciones de
+  un paso (y de dos: 15 282 176 historias, salida 0, sin contraejemplos), frente al modelo de referencia de conjuntos. Resultado con un paso sobre el motor final (`3ae4896`): 29 848 circuitos, 3 820 544 historias de un paso, 9 933 312 salidas exactas sin carrera, 1 031 016 0/1 posibles tras carrera, 485 928 X, 3 792 errores del editor tras carrera (admitidos; son sobre todo lazos de latches que oscilan al arrancar, que ahora dan `INVALID_CYCLE` en vez de un valor dependiente del orden), 0 lazos sin error y ningún contraejemplo (1374 s con 4 procesos). Dos pasos: 34 337 568 exactas, 7 683 024 0/1, 3 772 848 X, 17 696 errores tras carrera, salida 0 (6276 s).
+- `tests/test_dl10_carreras_retardos.py`: los 1296 circuitos de dos biestables con retardos
+  enteros de 1 a 3 en el motor de eventos. Se compara la forma de onda entera con un modelo
+  por instantes escrito en la prueba: 4200 muestras iguales, 2170 con carrera de dato y
+  reloj en el mismo instante. Tres mutaciones del motor la hacen fallar. Es un muestreo, no
+  una enumeración, y comparte con el motor la semántica declarada.
+- **Defecto del motor corregido**: con tplh ≠ tphl, un biestable reevaluado dos veces en el
+  mismo ciclo delta dejaba un impulso que dependía del orden de la cola (latch que se abre
+  mientras D cambia). Ahora se retira lo que programó en ese ciclo. Hay una regresión que
+  falla con el motor anterior. Lo encontró la ampliación de la prueba con retardos:
+  asimétricos, NOT de transporte, fracciones y tres biestables (4600 muestras más).
+- **El mismo defecto en las puertas de transporte (DL-5), corregido.** Una puerta de varias
+  entradas que cambian a la vez, con tplh ≠ tphl, daba un impulso según el orden de la cola.
+  Ahora retira lo programado en el mismo ciclo delta, como en VHDL. Hay una regresión en
+  `test_dl5_motor.py`.
+- **Tercer defecto del motor corregido**: una reevaluación anulaba un cambio del mismo
+  conductor que maduraba en el ciclo delta en proceso, si la cola aún no lo había sacado
+  (retardo 0 mezclado con no nulos). Ahora eso está comprometido, como en VHDL. Lo encontró el
+  modelo de referencia reescrito por niveles delta, que cubre además retardos nulos mezclados
+  con no nulos y la NOT de ventana (3200 muestras más, con dos y tres biestables). Hay una
+  regresión que falla con el motor anterior.
+- Arranque: lo programado en t = 0 tiene su propia clave de ciclo y está comprometido. Un
+  lazo que oscila al arrancar ya no depende del orden de los ids de las puertas: da
+  `INVALID_CYCLE` si el valor inicial del latch recorre el lazo, o deja el latch en U si una
+  puerta del lazo aún en U lo cubre. Antes daba una cosa u otra según el orden. Regresión con
+  los dos órdenes; la prueba de carreras y lazos acepta los dos desenlaces declarados (nunca un
+  0/1 inventado).
+- Docstring de `motor._biestable` corregido: el flanco usa el Q interno (el último valor
+  programado), no el Q visible de ese instante. El comportamiento no cambia.
+
+## 2026-12-05 - Diseño Digital, DL-10 (cuarta vuelta): herramientas reales
+
+- Instalados Yosys/ABC y TeX Live; Espresso 2.3 compilado desde `espresso-logic`
+  (85265139). Las pruebas reales pasan, exigidas y sin saltos: ABC `cec` (con control
+  negativo), Yosys (con BLIF rotos), Espresso con los 142 ejemplos de su distribución (84
+  coinciden, el resto rechazado con motivo) y `pdflatex` sobre 7 informes.
+- Defecto: `escribir_pla` escribía un PLA sin cubos que Espresso rechaza; ahora lleva un
+  cubo neutro.
+- Defecto: el LaTeX perdía las letras acentuadas de «canónica»/«mínima» (`\mathrm`); ahora
+  usa `\text`.
+- `digital.yml` compila Espresso del commit fijado y exige las cuatro herramientas. La CI
+  sigue sin arrancar (facturación).
+
+## 2026-12-05 - Diseño Digital, DL-10 (tercera vuelta): carreras, lazos, reloj global y LaTeX
+
+- **Defecto del motor del editor corregido** (`digital2/motor`): con un dato que cambia en el
+  mismo ciclo delta que el flanco, Q⁺ dependía del orden de la cola y podía salir un valor
+  seguro que no lo era (T 1→0 en el flanco → «se queda»). Ahora se numeran los ciclos delta
+  y se prueba el dato con su valor de antes y de ahora; si discrepan, X. Hay regresiones que
+  fallan con el motor anterior.
+- Las carreras y los lazos por latches ya no quedan fuera. Se comparan con un modelo de
+  referencia de conjuntos de valores posibles sobre el BLIF exportado: exacto sin carreras,
+  sólido con ellas, y `INVALID_CYCLE` ↔ oscilación. Lo comprueba
+  `test_secuencial_con_carreras_y_lazos`.
+- `blif_a_diseno`: un latch sin tipo o sin reloj (reloj global) es un **error** por defecto.
+  `reloj_global=True` (casilla en la pestaña) aplica la interpretación declarada, con aviso.
+- `test_latex_compila_con_pdflatex`: se salta sin TeX (no verificado en local). El pipeline
+  de Linux instala TeX Live y la exige.
+- `test_dl8b_sta_robustez`: la lectura tiene en cuenta el desfase del reloj de cada
+  biestable. Antes leía 0,01 antes de que Q cambiara en un caso límite permitido.
+- Sin verificar todavía: ABC, Yosys y Espresso reales, la compilación del LaTeX y la CI (el
+  pipeline no arranca).
+
+## 2026-12-05 - Diseño Digital, DL-10 (segunda vuelta, cierre): esquema, informes, oráculos y pestaña
+
+- `ui/digital_svg` y `ui/digital_imagen`: el esquema en SVG (misma geometría que el lienzo,
+  IEC) y en PNG/PDF. Las pruebas reconstruyen la red **solo desde el SVG**.
+- Arreglo en `digital_geometria`: una rama de una red ya no sale del punto donde la cruza
+  otra (la unión quedaba sobre el cruce y el dibujo unía dos redes). Lo encontró la
+  reconstrucción; regresión y barrido de 200 diseños.
+- `application/digital_informe` y `ui/digital_informe_pdf`: informe en Markdown, LaTeX,
+  HTML y PDF (DRC, tabla, canónica y mínima de QM, biestables, esquema). Pruebas que releen
+  el informe y lo comparan con el simulador y con la mínima por fuerza bruta.
+- `formatos/externos`: Espresso, ABC y Yosys opcionales; el envoltorio falla cerrado. No se
+  han podido ejecutar (no instalados): **sin verificar**. El pipeline de Linux instala Yosys
+  y los exige.
+- Pestaña «Importar / Exportar» en el panel del laboratorio; `tabla_a_diseno` (PLA/CSV →
+  circuito).
+- Secuencial: el latch transparente toma su dato también de puertas y biestables; las
+  carreras de retardo 0 dan «X» y quedan fuera de la comparación (declarado).
+- Sin CI: el pipeline no arranca por la facturación de la cuenta.
+
+## 2026-12-05 - Diseño Digital, DL-10 (primera vuelta): BLIF, PLA y CSV
+
+- `domain/digital/formatos`: `blif` (lee `.model`/`.names`/`.latch`/`.subckt`/`.exdc`,
+  aplana, comprueba conductores y ciclos, evalúa y escribe), `pla` (espresso(5): tipos f, fd,
+  fr, fdr, r, dr; escribe mintérminos o cubos minimizados) y `tabla_csv` (inversa de
+  `TruthTable.to_csv`). Falla cerrado con límites ante texto no fiable.
+- `application/digital_intercambio`: BLIF → diseño del editor (suma de productos con puertas
+  del editor, latches como DFF/DLATCH) y diseño → BLIF (TFF/JK como `.latch` con su
+  siguiente estado; tres estados, drenador abierto, SR y asíncronas, error).
+- Pruebas: ida y vuelta exacta de PLA y CSV, diferencial exhaustivo entre el evaluador BLIF y
+  el simulador del editor, miter en la ida diseño → BLIF → diseño, secuencial paso a paso con
+  control negativo, entradas hostiles. 6 casos oficiales de la especificación de BLIF
+  (coinciden). Catálogo: 464 en el alcance, 454 coinciden, 10 discrepan.
+- Pendiente de DL-10: imagen del esquema, informes, oráculos externos, pestaña. Sin CI.
+
+## 2026-12-05 - Diseño Digital, DL-9 (quinta vuelta): CDCL en todas las instancias, 5.51 y 5.53
+
+- `test_dl9_formal_cdcl.py`: SAT CDCL escrito en la prueba (contrastado con fuerza bruta,
+  sympy, palomar y contraejemplos simulados) sobre las 3000 instancias: todas decididas (68 en una segunda pasada con XOR canónicas,
+  partición por casos en las entradas de control y tope mayor), ninguna con contraejemplo.
+- `test_dl9_formal_spec.py`: la especificación común a los demostradores, evaluada en 62
+  puntos de cada instancia contra el modelo entero de `test_dl9_msi` y modelos de siguiente
+  estado escritos aparte (con control negativo).
+- `msi.rom_de_funciones` y `msi.tamano_rom`; casos H&H 5.51 (X, Z; coinciden) y 5.53
+  (b coincide; a y c discrepan porque los componentes del motor sacan también V). El
+  enunciado de 5.51/5.53 sale de listados de terceros (no está en el PDF de soluciones); la Y
+  de 5.51 queda excluida. Catálogo: 458 en el alcance, 448 coinciden, 10 discrepan.
+
+## 2026-12-04 - Diseño Digital, DL-9 (cuarta vuelta): segundo demostrador, contadores y 5 casos oficiales más
+
+- Segundo y tercer demostrador para la prueba formal: `test_dl9_formal_bdd2.py` (otro gestor
+  de BDD escrito en la prueba; las 3000 instancias) y `test_dl9_formal_sat.py` (miter
+  Tseitin con el SAT DPLL de sympy; una o más instancias por familia hasta 8 bits).
+- PLA, PAL, ROM y celda lógica se autocomprueban al construir en todas sus entradas.
+- Componentes nuevos: `contador` (ascendente/descendente) y `contador_carga` (paso y carga),
+  con prueba BDD; `dividir_fijo` (coma fija sobre el divisor de puertas, ahora hasta 9 bits);
+  `msi_retardos.ciclo_segmentado`/`etapas_prefijo` (segmentación).
+- Pruebas: aplanado = componente en todas las instancias del dominio; diálogos del lienzo.
+- Casos oficiales H&H 5.23, 5.41(b), 5.41(d), 5.45 (coinciden) y 5.43 (discrepa: la figura
+  5.7 lleva C_in a VDD y no cuenta hacia abajo). Catálogo: 453 en el alcance, 445
+  coinciden, 8 discrepan.
+- Sin CI: el pipeline no arranca por la facturación de la cuenta.
+
+## 2026-12-04 - Diseño Digital, DL-9 (tercera vuelta): lienzo, subcircuitos, visores y prueba formal
+
+- Componentes nuevos en `msi.py` (35 tipos): prefijos (Sklansky, Kogge-Stone), CLA de dos
+  niveles, comparador con signo, desplazamiento aritmético, Booth, divisor restaurador,
+  binario ↔ BCD de varias cifras, PLA, PAL, ROM, LUT, celda LUT4 + biestable, RAM, banco de
+  registros, extensión de signo y registro de exploración; `PLANTILLAS` y `ayuda`.
+- `msi_retardos.py`: STA simbólica (máximo de formas lineales), fórmulas del libro (ec. 5.1,
+  5.6, 5.11), camino crítico de un componente contra el motor de eventos de DL-5.
+- Prueba formal (`tests/test_dl9_formal.py`): equivalencia por BDD de las 2522 instancias que
+  admiten los constructores contra especificaciones por palabras; exhaustivo en 56 más.
+- Lienzo: elementos `MSI` y `SUB` en el esquema (`aplanar` los expande; DRC de pines y
+  anchuras; anidado hasta 6), colocar un componente, insertar un diseño como subcircuito,
+  abrir el interior (solo lectura en la biblioteca; «Aplicar» en un subcircuito).
+- Visores (§9.5, `visores.py`): LED, barra, 7 segmentos (con punto), hexadecimal, matriz de
+  LED y sonda en hex, dec, bin o con signo; solo dibujo, en vivo.
+- El modo en vivo ya no repite el análisis semántico de redundancias (solo da avisos): la ALU
+  de 8 bits pasaba 0,45 s por evaluación.
+- Casos oficiales nuevos de H&H cap. 5: 5.1 (a, b, nota, c), 5.19 (dos), 5.5, 5.41 (a, c),
+  5.21 y 5.47. 15 coinciden y **1 discrepa** (HH2E-5-19-EXACTO: el camino exacto del divisor
+  es 13 t_FA + 4 t_MUX con N = 4; la solución da la cota por filas). Catálogo: 448 en el
+  alcance, 441 coinciden, 7 discrepan.
+- No demostrado: ver `DIGITAL_DL9_MATRIX.md` §3 (BDD del propio repositorio sin segundo
+  demostrador, PLA/PAL/ROM solo en tamaños pequeños, diálogos de Qt sin ejercitar). Sin CI.
+
+## 2026-12-04 - Diseño Digital, DL-9 (primer corte): biblioteca MSI y aritmética de puertas
+
+- DL-8 queda cerrada parcialmente: solo faltan casos oficiales que no se han encontrado.
+- `domain/digital/msi.py`: 21 componentes declarativos hechos de puertas (formato
+  `digital-design/1`, aridad ≤ 8, constantes propagadas, sin lógica muerta): multiplexor,
+  demultiplexor, decodificador con habilitación, codificador, prioridad, comparador,
+  generador/detector de paridad, binario ↔ Gray, BCD → exceso 3, desplazador de barril,
+  semisumador, sumador completo, rizado, anticipación de acarreo (G/P), selección de acarreo,
+  sumador/restador con V, multiplicador en matriz, ALU (tabla de H&H) con Z/N/C/V y
+  decodificador a 7 segmentos. Simulador puerta a puerta en paralelo.
+- `tests/test_dl9_msi.py` (500 pruebas): especificaciones enteras independientes (exhaustivas
+  hasta 17 bits de entrada, muestras por encima), segundo evaluador por expresiones con DRC,
+  todas las mutaciones de una puerta detectadas en 21 componentes.
+- 5 casos oficiales (H&H 2.ª ed., 5.7, 5.9, 5.11, 5.13, 5.15) en
+  `tests/test_dl9_validacion_oficial.py`: **coinciden**. Catálogo: 437 en el alcance, 431
+  coinciden, 6 discrepan.
+- Sin hacer: lienzo y «abrir», subcircuitos, PLA/PAL/ROM, Booth y divisor como circuito,
+  retardos (`DIGITAL_DL9_MATRIX.md` §4). Sin CI.
+
+## 2026-12-04 - Diseño Digital, DL-8: síntesis de FSM contra Harris & Harris (regla 11)
+
+- 4 casos oficiales nuevos de síntesis (Harris & Harris, *DDCA* 2.ª ed., soluciones impares
+  3.23, 3.25, 3.27 y 3.29): el motor sintetiza desde la tabla codificada de la solución y se
+  comparan sus ecuaciones con las impresas. 3 coinciden; **1 discrepa** (HH2E-3-29: la
+  ecuación impresa de S'1 contradice la tabla 3.6 de la propia solución en dos filas, también
+  en la edición RISC-V; el motor sigue la tabla).
+- HH2E-3-23 es el primer caso oficial con indiferentes y respuesta mínima impresa (el código
+  de estado no usado): iguales en las 16 filas y con el mismo número de literales. No es un
+  mapa de Karnaugh con indiferentes explícitos: ese hueco sigue abierto.
+- Los casos detectan dos mutantes (códigos libres al estado inicial; salida negada).
+- Búsqueda sin resultado de casos de frecuencia máxima de rizado, maestro-esclavo de puertas
+  y RAM/ROM/FIFO ciclo a ciclo (detalle en `DIGITAL_VALIDACION_OFICIAL.md` §5).
+- DL-6: la calculadora IEEE 754 lee reales en binario con subíndice («−1101.1001₂» o
+  «(2)»); un patrón 0x/0b con punto da error de validación (antes, un `ValueError` crudo).
+  Contrastado con `Decimal` + `struct` en 3000 valores. 6 casos oficiales nuevos de Harris &
+  Harris (5.29 a–c y 5.35 a–c): coinciden. No tocan los huecos de DL-6 (división, modos de
+  redondeo, subnormales, carga de NaN).
+- Recuento: 432 en el alcance, 426 coinciden, 6 discrepan, 0 sin soporte. Sin CI.
+
+## 2026-12-04 - Diseño Digital, DL-8b: el código de `distinguir` es la extracción de la demostración
+
+- `tools/coq_a_python.py`: compila `formal/coq/Distinguir.v` (falla si aparece un axioma), lo
+  extrae con la extracción estándar de Coq a JSON y lo traduce a Python sin optimizar; genera
+  `src/academic_core/domain/digital/seq/_distinguir_extraido.py` (no editar a mano).
+- `verificar_distincion` y `_distinguir_bfs` dejan de tener lógica de decisión escrita a mano:
+  validan, pasan las máquinas a tablas y llaman al código extraído. Se quitan las huellas
+  SHA-256 del código.
+- `tests/test_dl8b_distinguir_coq.py`: regeneración desde cero idéntica al archivo del
+  repositorio; el traductor falla cerrado; diferencial extracción Python vs extracción OCaml vs
+  código anterior (todas las parejas de 1–2 estados y 0–1 bits; 3000 aleatorias): coincide.
+- Coste: el código extraído es unas 20 veces más lento; `test_dl8b_distinguir_exhaustivo.py`
+  pasa a minutos (marcado `slow`).
+- **No demostrado (no se puede reducir a cero)**: núcleo y extracción de Coq, el traductor,
+  el puente de tablas, CPython y que la definición de libro sea la que se quiere.
+- `coqchk` vuelve a comprobar la demostración (`test_coqchk_reverifica_la_demostracion`).
+- `test_el_nucleo_de_coq_confirma_las_respuestas`: cada respuesta de `distinguir` y
+  `verificar_distincion` (todas las parejas de 1–2 estados y 0–1 bits con 5 certificados, y
+  3000 aleatorias con 10) se escribe como teorema `… = true := eq_refl` (678 432 en total) sobre las
+  definiciones demostradas: lo comprueban el núcleo de Coq calculando y `coqchk`, sin pasar
+  por la extracción, el traductor ni el puente. Una respuesta falseada se rechaza.
+- Mutantes del traductor: argumentos del patrón al revés y etiqueta comparada al revés, los
+  detecta el diferencial (además de la regeneración); cambiar el orden de las ramas es
+  equivalente (etiquetas distintas) y pasa, como debe.
+- Lista de `digital.yml` (offscreen, -n 4): 1837 passed, 5 xfailed; suite amplia: 2828 passed,
+  3 skipped, 5 xfailed. Sin CI.
+
+## 2026-12-04 - Diseño Digital, DL-8b: búsqueda de `distinguir` y especificación demostradas en Coq
+
+- `_distinguir_bfs` pasa a ser por capas, con la secuencia testigo de cada par (`camino`); da
+  lo mismo que la búsqueda con cola de antes en todas las parejas probadas.
+- `formal/coq/Distinguir.v`, teoremas nuevos sin axiomas: la búsqueda termina y su respuesta
+  la acepta siempre el comprobador (si no distingue, devuelve exactamente los pares
+  alcanzables); la definición de «distinguir» es igual a la de libro (las dos máquinas dan la
+  misma sucesión de salidas con toda sucesión de entradas, definida sobre cada máquina).
+- Modelo = código, contrastado (no demostrable sin una semántica formal de Python): huella
+  SHA-256 de las dos funciones y diferencial contra el modelo extraído a OCaml, exhaustivo en
+  1–2 estados y 0–1 bits (107 572 parejas, 3 378 168 certificados) y en 3000 parejas
+  aleatorias de 1–6 estados; todo coincide.
+- Mutantes: 14 de 14 en el modelo Coq rompen la demostración; 6 de 6 en la búsqueda Python
+  los detecta el diferencial.
+- Lista de `digital.yml` (offscreen): 1836 passed, 5 xfailed; suite amplia: 2827 passed,
+  3 skipped, 5 xfailed. Sin CI.
+
+## 2026-12-04 - Diseño Digital, DL-8b: demostración mecanizada (Coq) del comprobador de `distinguir`
+
+- Con permiso del usuario. Lean no se pudo instalar (el instalador lo bloqueó el control de
+  permisos y las descargas de GitHub dan 403 por el proxy); se usa Coq 8.18 de los
+  repositorios de Ubuntu (`apt-get install coq`; también en `digital.yml`).
+- `formal/coq/Distinguir.v`: el comprobador `verificar_distincion` escrito en Coq y tres
+  teoremas para máquinas de cualquier tamaño, Moore y Mealy/mezcla: aceptar un conjunto de
+  pares implica que ninguna secuencia distingue; si ninguna distingue, el conjunto alcanzable
+  se acepta; se acepta una secuencia ⇔ distingue y es de longitud mínima. Sin axiomas.
+- `tests/test_dl8b_distinguir_coq.py` (`external`): la demostración compila sin axiomas, y el
+  modelo Coq coincide con el código Python en 1600 certificados (prueba diferencial).
+  Mutantes: 6 de 6 en el modelo rompen la demostración; 6 de 6 en Python se detectan.
+- **No demostrado**: que el modelo Coq sea el código Python (contrastado, no demostrado) ni
+  la especificación de «distinguir» (base de confianza). Ver `formal/README.md`.
+- Lista de `digital.yml` (offscreen): 1827 passed, 5 xfailed; suite amplia: 2818 passed,
+  3 skipped, 5 xfailed. Sin CI.
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda, 4.ª parte): el modelo continuo contra latches con modelos de un proceso real (SKY130)
+
+- Subconjunto de los modelos BSIM4 de SKY130 (SkyWater, Apache-2.0, esquina tt) en
+  `tests/spice/sky130/`, con su procedencia (commit y SHA-256) y el script que lo extrae
+  (`tools/sky130_subconjunto.py`). Prueba nueva `test_dl8b_metaestabilidad_sky130.py`
+  (`external`; en `digital.yml`; se salta sin ngspice).
+- Seis latches (puertas de transmisión con tres geometrías y con parásitos estimados, C²MOS y
+  SR de NAND): el valor capturado sigue al lado de Δ0 y el retardo sigue τ·ln(1/|Δ|) en
+  10⁻¹³ … 10⁻¹⁶ s, con una τ por circuito (27–244 ps).
+- Variación: ocho instancias con desajuste de Vth por transistor (σ = 15 mV), −40 … 125 °C y
+  1,62 … 1,98 V; τ de 22 a 45 ps; la ley se cumple en cada una con su τ y su Δ0.
+- Ruido blanco, coloreado y 1/f (síntesis espectral, semilla fija): `resolucion_con_ruido`
+  predice la proporción de capturas y la distribución de t_res en Δ0 en los tres.
+- Tolerancias medidas: ±5 % por década con BSIM4 (frente al 1,6 % del nivel 1). Mutantes del
+  motor detectados en todos los circuitos y espectros.
+- **Sigue sin demostrarse** con un biestable real: no se ha encontrado ninguna medida
+  publicada de t_res frente a Δ con datos numéricos. Sin esquinas ss/ff, desajuste de β,
+  parásitos extraídos ni ruido de los dispositivos. Lista de `digital.yml` (offscreen): 1825
+  passed, 5 xfailed; suite amplia: 2816 passed, 3 skipped, 5 xfailed. Sin CI.
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda, 3.ª parte): el modelo continuo contra un latch CMOS en ngspice
+
+- Con permiso del usuario se instala ngspice 42. Prueba nueva
+  `test_dl8b_metaestabilidad_ngspice.py` (`external`; en `digital.yml`, con ngspice instalado
+  en Ubuntu; se salta si falta): latch maestro de un biestable D, MOS de nivel 1.
+- Sin ruido: captura el valor nuevo si el dato llega antes del punto de equilibrio y el viejo
+  si llega después; el retardo sigue τ·ln(1/|Δ|) en siete décadas (10⁻¹³ … 10⁻²⁰ s) con la
+  misma τ a los dos lados (13,56 y 13,55 ps); `resolucion` lo predice a 0,5 ps o menos.
+- Con ruido (gaussiano, generado con semilla fija porque la de `trnoise` no se puede fijar):
+  `resolucion_con_ruido` predice la proporción de capturas del valor nuevo y la distribución
+  de t_res en el equilibrio. Mutantes del motor: 5 de 5 detectados.
+- No es un biestable real (nivel 1, una geometría). Lista de `digital.yml`: 1820 passed,
+  5 xfailed; suite amplia: 2811 passed, 3 skipped, 5 xfailed. Sin CI.
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda, 2.ª parte): medidas reales, ruido y metaestabilidad en el análisis
+
+- **Casos oficiales con medidas de biestables reales**: nota de aplicación SDYA006 de Texas
+  Instruments (1997). 5 casos por el motor: 4 coinciden y 1 discrepa (TI-SDYA006-EQ16: con
+  sus propios datos la nota se equivoca en un factor 10). Motor nuevo: `ajustar_mtbf` (τ y
+  T0 a partir de dos medidas) y la pendiente 1/τ como alternativa a τ. Las medidas son de MTBF
+  frente al tiempo de espera: confirman la ley exponencial en biestables reales, pero no
+  miden t_res frente al instante del cambio, así que el modelo continuo sigue sin contraste
+  real.
+- **Ruido**: `resolucion_con_ruido` (instante efectivo Δ + n, n gaussiano), en `Decimal`.
+  Contrastado con un Monte Carlo; el ruido no cambia el MTBF promediado. Modelo propio.
+- **Conexión con el análisis**: `sta.resolucion_disponible` (t_r de la primera etapa de un
+  sincronizador; igual a la holgura de setup de `analizar` en 300 redes). El informe da t_r
+  y, con `metaestabilidad tau=.. t0=.. intervalo=..` (texto) o el campo «Lienzo:
+  metaestabilidad», la probabilidad por cambio y el MTBF.
+- **Pestaña**: bloque «Sincronizador: resolución en tiempo continuo» (ruido opcional).
+- Mutaciones: 25 de 26 detectadas (1 equivalente). Lista de `digital.yml` (offscreen): 1818
+  passed, 5 xfailed; suite amplia: 2809 passed, 3 skipped, 5 xfailed. Sin CI.
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda): resolución de la metaestabilidad en tiempo continuo
+
+- `seq/metaestabilidad.py`: **modelo propio, sin caso oficial**. Si el dato cambia a Δ del
+  flanco con |Δ| < T0/2, el biestable tarda t_res = τ·ln(T0/(2|Δ|)) en resolverse (X mientras
+  tanto). Resuelve al valor nuevo si el cambio fue antes del flanco y al viejo si fue después;
+  con Δ = 0 no se resuelve. Funciones `resolucion`, `probabilidad_sin_resolver` y
+  `sincronizador_continuo` (dos etapas; fallo si tcq + t_res > T − ts).
+- Con Δ uniforme reproduce P(t_res > t) = e^(−t/τ) y el MTBF de `mtbf` con T_w = T0. Eso,
+  y la coherencia con `sincronizador_posibles`, es todo lo que se comprueba: no hay caso
+  oficial ni comparación con un biestable real. No está en el análisis de tiempos ni en la
+  pestaña.
+- Prueba nueva `test_dl8b_metaestabilidad_continua.py` (10 pruebas, en `digital.yml`).
+  Mutaciones: 14 de 16 detectadas; las 2 vivas son equivalentes.
+- Resultados locales: lista de `digital.yml` con `QT_QPA_PLATFORM=offscreen`, 1804 passed,
+  4 xfailed; suite amplia, 2795 passed, 3 skipped, 4 xfailed. Sin CI (facturación de GitHub).
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (sexta tanda): periodo solo por el setup con fases
+
+- `sta.periodo_exacto(..., solo_setup=True)` y `InformeSTA.cumple_setup`: el intervalo exacto
+  de periodos que cumplen el setup sin mirar el hold (lo que preguntan muchos ejercicios con
+  desfase). El informe lo da cuando difiere del completo. Contrastado con la rejilla de
+  `analizar` en 300 redes; mutaciones 7 de 7.
+- Dos ejercicios oficiales más por `sta` (filas `-STA`): WUSTL-T-EX1 (6,5 ns) y HH2E-5-57C-TC
+  (3,902 ns), con incertidumbre de reloj. **Coinciden.** No son ejercicios nuevos.
+- Nueva búsqueda de casos oficiales de latches y de restricciones de entrada/salida: nada
+  usable (UBC ELEX 7660 da sentencias SDC, no tiempos; Berkeley EE251B pide CalNet).
+- Lista de `digital.yml` (local): 1794 passed, 4 xfailed; suite amplia: 2785 passed, 3 skipped,
+  4 xfailed. Sin CI (facturación de GitHub).
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (quinta tanda): retardo por suceso, puntos de metaestabilidad y casos por `sta`
+
+- **Motor de eventos (DL-5)**: parámetro opcional `retardo_de` de `Simulador` (un retardo
+  propio en cada suceso; sin él, la traza no cambia). Con él, 416 simulaciones con retardos
+  sorteados suceso a suceso dentro del rango del análisis y relojes desplazados coinciden con
+  el modelo ideal en los circuitos que el análisis da por seguros; fuera del rango, 24 fallan.
+- **Metaestabilidad**: sigue fuera del análisis, pero `sta.puntos_de_metaestabilidad` y el
+  informe («⚠ Posible metaestabilidad en …») dicen dónde puede aparecer (elementos que
+  capturan entradas sin restricción) y si hay un sincronizador de dos etapas. Contrastado
+  con un recorrido de la red y con el motor de eventos.
+- **Casos oficiales por `sta`**: HH2E-3-33A, HH2E-5-57B y WUSTL-T-EX2B pasan también por
+  `periodo_exacto` (filas `-STA`, coinciden). No son ejercicios nuevos; latches y E/S externas
+  de `sta` siguen sin caso oficial.
+- **Prueba mecanizada del comprobador de `distinguir`**: se intentó instalar Lean y el
+  control de permisos del entorno lo bloqueó; sin hacer.
+- Resultados locales: lista de `digital.yml`, 1790 passed, 4 xfailed; suite amplia, 2781 passed,
+  3 skipped, 4 xfailed. Sin CI (facturación de GitHub).
+- Prueba nueva `test_dl8b_sta_metaestabilidad.py` (en `digital.yml`). Mutaciones 8 de 8 (1
+  equivalente quitado del código).
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (cuarta tanda): incertidumbre de reloj en la pestaña
+
+- La incertidumbre de reloj del análisis con fases se puede dar en el texto
+  (`incertidumbre U`), en la red leída del lienzo (`red_sta_de_esquema(..., incertidumbre)`)
+  y en la pestaña «Secuencial» (campo «Lienzo: incertidumbre de reloj»); el informe la
+  muestra. Pruebas en `test_dl8b_sta_robustez.py` y `test_dl8b_ui_secuencial.py`;
+  mutaciones 5 de 5.
+- Nueva búsqueda de un caso oficial de latches con enunciado y solución: nada usable.
+- Lista de `digital.yml` (local, `-n 4`): 1778 passed, 4 xfailed. Sin CI (facturación).
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (tercera tanda): casos de WUSTL, desfase y variación de retardos, comprobador de `distinguir`
+
+- **Casos oficiales nuevos** (WUSTL CSE 260M, 2013, transparencias «Timing» con soluciones;
+  SHA-256 en `DIGITAL_VALIDACION_OFICIAL.md`): 8 pasados por el motor, **7 coinciden y 1
+  discrepa** (WUSTL-T-EX2C: la solución escribe «3+2=5 ns» para un camino que ella misma dice
+  de 5 ns; el motor da 7). Para que la prueba solo transcriba y compare, el motor gana
+  `temporizacion.con_desfase` (periodo y hold con el desfase como dato; sin desfase de un
+  registro a sí mismo), requisitos **por entrada** (`setup_por_entrada`, `hold_por_entrada`) y
+  MTBF por periodos (`metaestabilidad.mtbf_periodos`, `periodo_para_mtbf`). Revisadas y no
+  usables: las soluciones de latches de Weste y Harris (sin enunciado). Latches y E/S
+  externas de `sta` siguen **sin caso oficial**.
+- **Alcance de la demostración del periodo**: incertidumbre de reloj en `sta`
+  (`crear_red(..., incertidumbre=u)`; el intervalo exacto sigue valiendo) y argumento escrito
+  de que holguras ≥ 0 del modelo garantizan el circuito con retardos en [tcd, tpd],
+  contrastado con el motor de eventos con retardos de subida y bajada distintos y relojes
+  desplazados (70 circuitos seguros coinciden; 4 que solo el análisis sin u daba por buenos
+  fallan). La metaestabilidad queda fuera por definición (ver el docstring de `sta`).
+- **Comprobador de `distinguir`**: demostración escrita de corrección y completitud en
+  `seq/fsm.py` y verificación **exhaustiva** en un alcance finito (todas las máquinas de 1 y 2
+  estados, 0–1 bits de entrada, 1 de salida, Moore, Mealy y mezcla; todos los certificados
+  candidatos; 107 572 pares). No es una prueba mecanizada.
+- Pruebas nuevas: `test_dl8b_sta_robustez.py`, `test_dl8b_distinguir_exhaustivo.py` (en
+  `digital.yml`) y los casos `WUSTL-*`. Mutaciones: 19 de 19 detectadas.
+- Resultados locales: lista de `digital.yml`, 1775 passed, 4 xfailed; suite amplia del §5 de la
+  matriz, 2766 passed, 3 skipped, 4 xfailed. Sin CI (facturación de GitHub).
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (segunda tanda): periodo exacto, E/S externas en el lienzo y certificado de `distinguir`
+
+- **Periodo mínimo con fases, exacto** (`sta.periodo_exacto`): la viabilidad es convexa en la
+  escala (las holguras son mínimos de rectas en s y la convergencia de los latches son
+  desigualdades lineales), así que los periodos que cumplen forman un intervalo [mínimo,
+  máximo]; los extremos se hallan por Newton en aritmética racional y se comprueban con
+  `analizar`. **Defecto corregido**: el supuesto de monotonía era falso con una salida externa
+  de máximo negativo (caso a mano: cumple en [13,75; 40]); la bisección anterior decía «no hay
+  periodo». Con todo ts ≥ 0 sí es monótona (corolario). `periodo_minimo` pasa a dar el
+  mínimo exacto como extremo superior; el informe da «Periodo máximo» cuando lo hay.
+- **E/S externas en el lienzo**: parámetro `externas` de `red_sta_de_esquema` /
+  `temporizacion_lienzo` (`A: CLK min=1 max=3; Y: CLK max=3 min=-1 [bajada]`) y campo en la
+  pestaña. Entrada contrastada con el motor de eventos (150 cadenas).
+- **`distinguir` con certificado** comprobado en cada llamada (`verificar_distincion`):
+  conjunto cerrado de pares si son equivalentes; capas de pares para la minimalidad si no.
+  Falla cerrado si no cuadra.
+- Pruebas nuevas: `test_dl8b_sta_periodo_exacto.py`, `test_dl8b_sta_lienzo_externas.py`,
+  `test_certificado_de_distinguir`, prueba de la pestaña; añadidas a `digital.yml`.
+  Mutaciones: 20 de 21 (el vivo solo quita una comprobación de seguridad).
+- Sigue sin demostrar: no hay caso oficial de E/S externas ni de latches; la demostración de
+  convexidad es del modelo (sin desfase, variación ni metaestabilidad); el comprobador del
+  certificado se ha probado, no demostrado formalmente; sin CI (facturación de GitHub).
+
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta: lo no demostrado (CI, `distinguir`, E/S externas y holgura por ventana)
+
+Rama `claude/peaceful-shannon-ge2ab1`: fusión de `claude/determined-goldberg-40feca` (DL-8b hasta
+la décima vuelta) con `main` (CI-6); el único conflicto, este fichero, se resolvió ordenando las
+entradas por fecha.
+
+- **CI**: el pipeline «Diseño Digital» no ha arrancado nunca sobre DL-8/DL-8b. Motivo leído en
+  las anotaciones de los jobs: «recent account payments have failed or your spending limit needs
+  to be increased» (Linux y Windows) y «The configuration 'macos-14-arm64-us-xl' is not supported»
+  (macOS). No se puede arreglar desde el repositorio.
+- **Defecto**: `digital.yml` no ejecutaba `test_dl8b_sta.py`, `test_dl8b_sta_periodos.py` ni
+  `test_dl8b_latch_lienzo.py`. Añadidas; `tests/test_dl_pipeline_lista.py` falla si un
+  `tests/test_dl*.py` no está en la lista (comprobado con la lista anterior).
+- **`distinguir` sin el recorte en longitud 6**: contraste con el refinamiento por particiones de
+  la unión disjunta (sin longitud máxima) y con la enumeración completa hasta la cota teórica
+  |a| + |b| − 1 donde cabe; familia de anillos con contraejemplos de hasta 11 pasos. Un
+  `distinguir` que se rinda a profundidad 5 pasaba las pruebas anteriores y ahora no.
+- **`seq/sta.py`**: entradas y salidas externas con restricción (`entrada_ext`, `salida_ext`,
+  como `set_input_delay`/`set_output_delay`; líneas `entrada` y `salida` en el texto de la
+  pestaña) y holgura de **cada ventana** (`setup_ventanas`, `hold_ventanas`; el informe dice
+  «falla en m de n ventanas» cuando un par cumple en unas y no en otras). Docstring del módulo
+  corregido (decía que no admitía periodos distintos).
+- Pruebas: `tests/test_dl8b_sta_externas.py` (contra `seq.temporizacion` en 300 redes de un
+  reloj; contra el desenrollado ventana a ventana en 200 redes con varios periodos y E/S
+  externas; caso a mano; errores; servicio) y la prueba del desenrollado de la décima vuelta,
+  ahora también ventana a ventana. Mutaciones: 12 de 12 detectadas.
+- **Sin hacer / no demostrado**: E/S externas solo en el texto (no en la red leída del lienzo) y
+  sin caso oficial; sin caso oficial de latches, de frecuencia máxima de rizado ni de RAM/FIFO
+  ciclo a ciclo (en las soluciones impares de Harris & Harris, 2.ª ed., buscadas el
+  2026-12-04, «latch» solo sale en el ejercicio 3.7, un latch SR por puertas, y en la pregunta
+  conceptual 3.3; ningún ejercicio de temporización de latches ni de contadores de rizado); periodo mínimo con fases sigue apoyado en el supuesto
+  de viabilidad monótona; Windows y macOS sin probar.
+- Comprobaciones locales: ver `docs/labs/DIGITAL_DL8_MATRIX.md` §1 y §5.
+
+## 2026-12-03 - Diseño Digital, DL-8b décima vuelta: relojes de periodos distintos y latch D en el lienzo
+
+- `seq/sta.py`: relojes de periodos distintos sobre el hiperperiodo (mcm racional), con
+  todas las ventanas de cada elemento; se da la peor holgura por par (con su ventana) y el
+  mayor préstamo por latch. Tope: 64 ventanas por reloj (si no, falla cerrado). El periodo
+  que se escala e informa es el de un reloj de referencia.
+- Lienzo: `NOMBRE=subida/bajada@periodo` en las fases; latch D por nivel (`DLATCH`,
+  transparente con EN = 1 o EN = 0) en el editor, el motor ampliado y la temporización.
+  La FSM del lienzo lo rechaza.
+- Oráculos: recorrido desenrollado con lista explícita de ventanas, caso a mano del reloj
+  dividido por dos, motor de eventos con relojes T y 2T, latch ideal sobre ondas escalonadas
+  y temporización del lienzo con latches contra el motor. Mutaciones 18 de 18. Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b novena vuelta: fases de reloj, latches, lienzo y ventana exacta
+
+- `seq/sta.py`: temporización con varias fases de un mismo periodo, biestables de bajada y
+  latches con préstamo de tiempo (punto fijo); periodo mínimo por bisección exacta. Contra
+  `temporizacion` (un reloj), un recorrido desenrollado en tiempo absoluto, las fórmulas de
+  dos fases de Harris y, para la red leída del lienzo, el motor de eventos de DL-5.
+- Pestaña: `tcd_minimo`, ejemplo de dos fases, «Temporización del circuito del lienzo» y
+  ventana exacta del D maestro-esclavo (`seq/maestro_esclavo.py`: 4 contextos, rejilla G/2).
+- Rejilla exhaustiva: la ventana exacta nunca supera las cotas; sin fórmula cerrada.
+- Mutaciones 20 de 20. Sin caso oficial de latches (fuente con inicio de sesión). Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b octava vuelta: temporización síncrona en la pestaña
+
+- Servicio `digital_seq.temporizacion` y bloque en la pestaña «Secuencial»: red escrita en
+  texto (`reg`, `comb`, `ORIGEN -> DESTINO`), periodo mínimo, setup/hold, entradas y salidas
+  y desfase tolerable. Comprobado contra el dominio (300 redes) y con el circuito de Harris &
+  Harris 3.33 (430, 70, 85, 330 y 140 ps de la solución). Mutaciones 10 de 10.
+- Rejilla del D maestro-esclavo: mínimos empíricos de setup/hold frente a las cotas (sobran
+  de ½ a 3 unidades en hold y de ½ a 6 en setup). Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b séptima vuelta: lectura enumerada de los pulsos estrechos
+
+- `asincrono.lecturas_posibles`: con el supuesto de que un pulso estrecho actúa del todo o no
+  actúa, simula todas las combinaciones coherentes y marca X solo lo que cambia entre ellas.
+  Comprobada contra un enumerador por subconjuntos (120 circuitos) y contra la lectura
+  conservadora (nunca contradice lo que esta garantiza; 61 bits X frente a 374). Se muestra
+  en el servicio del contador asíncrono.
+- Servicio de MTBF: tiempo de resolución necesario para el objetivo.
+- Mutaciones: 11 de 12 (1 equivalente). Búsqueda de casos oficiales de frecuencia máxima de
+  rizado: nada oficial. Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b sexta vuelta: MTBF y desfase de reloj con soluciones oficiales
+
+- `temporizacion.desfase_tolerable` (desfase de reloj de peor caso por setup y por hold) y
+  `metaestabilidad.resolucion_para_mtbf` (inversa de la fórmula del MTBF).
+- Regla 11: 13 casos de las soluciones oficiales impares de Harris & Harris, *DDCA* 2.ª ed.
+  (MTBF numérico, tiempo de resolución, periodo y desfase tolerable): 12 coinciden y 1
+  discrepa (5.57(c): la solución dice que 3 ns es menos que 826 ps). Catálogo: 401 de 404.
+  Mutaciones: 8 de 8. Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b quinta vuelta: sincronizador en la pestaña y D maestro-esclavo con retardos
+
+- Bloque «Sincronizador: salidas posibles» en la pestaña «Secuencial» (con el supuesto de
+  resolución escrito en la salida).
+- D maestro-esclavo de puertas con retardos (motor de DL-5): rejilla exhaustiva
+  {1, 2, 3}^10 (59 049 asignaciones): con D estable coincide con el modelo de retardo nulo;
+  cotas suficientes de setup y hold comprobadas; violaciones reales por debajo de ellas.
+- Búsqueda de casos oficiales de MTBF, rizado y FIFO: sin resultados utilizables (los de
+  contadores de Georgia Tech se responden con dibujos). Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b cuarta vuelta: Georgia Tech, memorias en la pestaña y sincronizador
+
+- Memorias: chip DRAM con la «organización cuadrada» (columnas, decodificador de columna,
+  MUX de palabras por columna, bits de columna y de desplazamiento) y decodificador n a m
+  de la ampliación. Bloque «Memoria: dimensionar y ampliar» en la pestaña «Secuencial».
+- Metaestabilidad: `sincronizador_posibles` enumera las salidas posibles de una cadena de
+  biestables cuando el dato cambia en la ventana de setup/hold, con el supuesto declarado de
+  que la 1.ª etapa se resuelve antes de la siguiente (solo dominio).
+- JK maestro-esclavo con retardos: la hipótesis anterior era incorrecta; en la rejilla
+  exhaustiva {1, 2, 3}^9 de retardos la condición C basta para que no haya carrera (no es
+  necesaria: 9 de las 477 asignaciones que la incumplen dan carrera)
+  (`tests/herramientas/rejilla_maestro_esclavo.py` y una prueba rápida con una muestra).
+- Regla 11: 29 casos de exámenes de Georgia Tech ECE 2020/2030 (memorias y un problema de
+  temporización; PDF no archivados, SHA-256 en el catálogo). 389 de 391 casos coinciden.
+  Mutaciones: 24 de 25 (el que queda es equivalente). Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b tercera vuelta: más casos oficiales y lectura conservadora
+
+- Memorias: dimensionado («4k × 8»), organización mínima, ampliación con chips más pequeños
+  (en ancho y en palabras, con decodificador) simulada con chips reales, y multiplexado de
+  direcciones. Latch SR con habilitación de cuatro NAND.
+- Contadores asíncronos: lectura conservadora (X donde un pulso estrecho deja de garantizar
+  el resultado, y en lo que depende de ello); también en el texto del servicio.
+- JK maestro-esclavo montado con retardos en el motor de DL-5: coincide con el de retardo
+  nulo salvo si el inversor de CLK es más lento que el camino del maestro (carrera).
+- Diálogos reales del editor de diagramas probados con el teclado.
+- Regla 11: 11 casos más de Kuphaldt (memorias, latches, registro universal, anillo, tiempos);
+  extractos de las cinco hojas archivados (CC BY 1.0) con SHA-256 y prueba de citas. 360 de
+  362 casos coinciden. El recuento de excluidos estaba mal (25 en vez de 29); ahora lo
+  comprueba la prueba de sincronía. Mutaciones: 16 de 16. Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b segunda vuelta: lo no demostrado
+
+- JK maestro-esclavo de puertas (disparo por pulso) con la captura de unos, contra la regla
+  de los libros escrita aparte; también en la pestaña «Secuencial».
+- Simulador de contadores asíncronos: avisa de las muestras tomadas en mitad del rizado y,
+  con un ancho mínimo, de los pulsos más estrechos (borrado de módulo N, relojes internos);
+  periodo y ancho mínimo editables en la pestaña.
+- Biestables del lienzo con valor inicial X (desconocido). `fsm_de_esquema` admite flanco de
+  bajada y asíncronas atadas a 1 constante, y rechaza iniciales X.
+- Pruebas de ratón del editor de diagramas y de un biestable en vivo
+  (`tests/test_dl8b_ui_secuencial.py`, en el pipeline).
+- Regla 11: 10 casos de las hojas de T. R. Kuphaldt (All About Circuits, CC BY 1.0);
+  coinciden todos. Mutaciones: 17 de 17 (2 sobrevivían; se añadieron 2 pruebas). Sin CI.
 
 ## 2026-12-02 - CI-6: huecos de la simulación cerrados (reanudación, línea de transmisión, régimen permanente, enlace desde la UI)
 
@@ -3270,6 +5535,53 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-7.md`.
   - la CI local completa (se cortó al 25 % de 3.13 por un reinicio; sin fallos hasta ahí): se fusiona sin
     CI por decisión del usuario;
   - la decisión sobre §8.15 con circuitos no lineales grandes (gate §6.1).
+
+## 2026-12-02 - Diseño Digital, DL-8b: secuencial completo en el lienzo y pestaña «Secuencial»
+
+- Dominio (`domain/digital/seq/`): PRE'/CLR' activas a 0 y flanco de bajada
+  (`paso_asincrono`, `simular_biestable`), maestro-esclavo D de cuatro NAND por latch,
+  registros SIPO/PISO/PIPO y universal (`registros.py`), contadores asíncronos simulados por
+  eventos con rizado y módulo por borrado asíncrono y su estado transitorio (`asincrono.py`),
+  ROM, RAM asíncrona y síncrona (lectura o escritura primero) y FIFO (`memorias.py`), MTBF de
+  sincronizadores y cruces de dominio de reloj (`metaestabilidad.py`), 9 plantillas de FSM
+  (`plantillas.py`) y texto de FSM legible y reversible (`texto.py`).
+- Traza E0 `digital.fsm-synthesis` (`domain/execution/digital_fsm.py`) con reproducción.
+- Biestables D/T/JK/SR en el motor ampliado de cinco valores (conservador con X/U), en el DRC
+  (DRC-14; lazos por biestable permitidos), en el lienzo (flanco, valor inicial, asíncronas,
+  modo en vivo por historia) y pestaña «Secuencial»: editor de diagramas de estados, tabla,
+  minimización, síntesis con el circuito dibujado comprobado contra la FSM, simulación sobre
+  el diagrama, equivalencia y bloques (contador asíncrono, FIFO, MTBF, maestro-esclavo).
+- Arreglado durante las pruebas: `fsm_de_esquema` recorría también los códigos no usados y,
+  con SR, uno con S = R = 1 daba X y bloqueaba la comprobación; ahora recorre los
+  alcanzables desde el inicial.
+- Regla 11: 7 casos del quiz 2 de 2009 de 6.004 (cerradura P3 y P1.D); coinciden todos.
+  `tests/test_dl8b_secuencial.py` (79 pruebas) entra en el pipeline «Diseño Digital».
+  Mutaciones: 34 de 34 detectadas (5 sobrevivían; se añadieron 3 pruebas).
+- Sin CI observado. No hay: JK maestro-esclavo, anchura mínima de pulso ni metaestabilidad en
+  el simulador de eventos, casos oficiales de contadores asíncronos/memorias/MTBF, pruebas
+  automáticas de la interacción con ratón del editor de diagramas.
+
+## 2026-12-02 - Diseño Digital, DL-8: primer corte (lógica secuencial, dominio)
+
+- `src/academic_core/domain/digital/seq/`: tablas características y de excitación (D, T, JK,
+  SR) y latches; FSM Moore/Mealy con diagnóstico de buena forma (arcos solapados o no
+  exhaustivos, salidas sin definir, inalcanzables), simulación, minimización por particiones
+  y por tabla de implicación paso a paso, equivalencia con contraejemplo mínimo, composición
+  en serie y dimensionado; síntesis con D/T/JK/SR, asignación binaria/Gray/one-hot/dada y
+  ecuaciones por Quine-McCluskey, con tratamiento y análisis de los códigos no usados;
+  análisis de circuitos con registros → FSM; registro de desplazamiento, contadores,
+  Johnson, anillo y LFSR; temporización síncrona (periodo mínimo, hold, setup/hold de
+  entradas, tpd/tcd de salidas, desfase de reloj, tcd mínimo).
+- Oráculos: fuerza bruta de secuencias (teorema de Moore), tabla de implicación frente a
+  particiones, simulación del circuito de las ecuaciones, palomar para los estados ilegales,
+  orden de x módulo p(x) para el LFSR, enumeración de caminos para la temporización.
+- Regla 11: 43 casos oficiales de MIT 6.004 (tutorial 7 de 2009, hojas L05 y L06 de 2017);
+  coinciden todos. Mutaciones: 39 de 39 detectadas (5 sobrevivían; se añadieron pruebas).
+- Sin interfaz todavía (pestaña «Secuencial», editor de diagramas, biestables en el lienzo),
+  sin memorias ni metaestabilidad. Sin CI.
+- Suite amplia local: 2406 pasan, 1 falla, 2 xfail. El fallo era de este corte
+  (`temporizacion.py` nombraba `float`, prohibido en el paquete); arreglado y repetidas las
+  pruebas afectadas (228 pasan), no la suite entera.
 
 ## 2026-12-01 - Pruebas y CI: oráculos de ciclo límite fuera, job `slow` aparte y CI local sin GitHub Actions
 
@@ -3318,6 +5630,387 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-7.md`.
   siendo los de Academic Core; este cambio no conecta ni importa GREELEC.
 - El alcance de las pruebas y las limitaciones se registran en
   `docs/ux/ASIGNATURAS-CAJAS-COBERTURA.md`.
+## 2026-11-30 - Diseño Digital, DL-7: tercera vuelta (lo que DL-1, DL-3 y DL-4 dejaron para DL-7)
+
+- Trazas E0 de la comprobación de DL-4 (`domain/execution/digital_verif.py`):
+  `digital.equivalence`, `digital.testbench`, `digital.assertion` y `digital.atpg`, con
+  «Muéstrame por qué» en «Equivalencia», «Banco de pruebas», «Aserciones» y «Testabilidad».
+  Oráculos propios: un evaluador de puertas que no usa las expresiones ni F8-Q (circuitos,
+  banco, inyección de fallos) y la enumeración de filas hasta 12 variables (veredicto,
+  contraejemplo de menor índice, redundantes); más allá, `NOT_APPLICABLE`.
+- Traza E0 `digital.boolean-simplify` de la pestaña «Álgebra», con botón «Muéstrame por qué»:
+  cada ley y su subtérmino, comprobados fila a fila.
+- «Ver en el esquema»: el contraejemplo de una equivalencia que difiere se carga en el modo en
+  vivo del editor y se resaltan la salida comparada o las redes que valen distinto.
+- Pulsador temporizado en el modo en vivo (Mayús + clic en una entrada).
+- Mutaciones: 31 de 31 detectadas (2 sobrevivían; se añadieron pruebas). Suite amplia (laboratorio
+  digital, E0, F8-Q, interfaz): 2311 passed, 2 xfailed, 0 failed. Sin CI.
+
+## 2026-11-30 - Diseño Digital, DL-7: cierre (lo pendiente del primer corte)
+
+- Trazas E0 nuevas, con comprobaciones por otro camino y reproducción desde sus entradas:
+  `digital.truth-table` (lo que vale cada subexpresión en cada fila), `digital.canonical`,
+  `digital.kmap`, `digital.quine-mccluskey` (primos frente a la fuerza bruta de los 3ⁿ cubos) y
+  `digital.calc.<id>` para las 38 calculadoras.
+- «Muéstrame por qué» en «Tabla de verdad» (fila seleccionada, toda la tabla, Σm/ΠM),
+  «Karnaugh y síntesis», «Calculadoras» y «Temporización» (abre «Paso a paso» en el último cambio
+  de una salida).
+- «Paso a paso»: reproducción animada con velocidad y exportación a PDF; el camino causal se
+  resalta en el esquema con el color de aviso del tema, sin tocar la selección.
+- Álgebra: el subtérmino de cada paso se resalta en color en la expresión.
+- Regla 11: 8 ejercicios oficiales (6 de canónicas, 2 de tabla) también por las trazas E0;
+  coinciden. Catálogo 291 en el alcance, 289 coinciden, 2 discrepan.
+- Mutaciones del cierre: 21 de 21 detectadas tras añadir pruebas. Sin CI.
+- Arreglo de una prueba anterior (DL-6): `tests/test_dl6_numeros.py` cambiaba la precisión
+  global de `Decimal` y hacía fallar una prueba de E0.1 que corría después; ahora usa
+  `localcontext`. Suite amplia: 2253 passed, 2 xfailed, 0 failed.
+- Fuera: `digital.fsm-synthesis` (DL-8) y «por qué» en las pestañas de DL-4 (hecho en la
+  tercera vuelta, entrada de arriba).
+
+## 2026-11-30 - Diseño Digital, DL-7: paso a paso con causas (primer corte)
+
+- Motor ampliado: registro opcional de causas (`Simulador(registrar=True)`): por cada evento, el
+  evento durante cuyo proceso se programó, las entradas con que se calculó y los cambios
+  anulados. Desactivado por defecto; con o sin él, el mismo digest.
+- `digital2/pasos.py`: historia de la simulación, estado de todas las redes en cada posición,
+  avanzar y **retroceder** (evento, instante, cambio de una red, flanco, puntos de parada),
+  explicación con plantillas en tres niveles, camino causal, modo estudio y exportación a
+  Markdown y LaTeX.
+- Traza E0 `digital.simulate` (`execution/digital2.py`) con 4 comprobaciones y reproducción
+  desde las entradas; circuito ampliado serializable (`digital-circuit/2`).
+- Pestaña «Paso a paso» en el laboratorio; el camino causal se selecciona en el esquema.
+- Regla 11: los tres cronogramas oficiales de Purdue se recorren también por el paso a paso
+  (filas `-PASOS`); coinciden. Catálogo 283 en el alcance, 281 coinciden, 2 discrepan.
+- Mutaciones: 16 de 17 detectadas, 1 equivalente. Sin CI.
+- Arreglo de una regresión anterior: `ui/digital_onda5.py` usaba colores hex fijos (lo prohíbe
+  `test_ux_shell`); ahora usa los tokens del tema.
+- Pendiente de DL-7: tabla de verdad y canónicas explicadas como E0, animación, «Muéstrame por
+  qué», PDF (`DIGITAL_DL7_MATRIX.md` §4).
+
+## 2026-11-29 - Diseño Digital, DL-5: quinta vuelta (transporte, drenador abierto, pull-up)
+
+- Retardos de transporte:
+  - contraejemplo real (MUX2 + OR) de que dan más cambios que el máximo inercial;
+  - nueva cota `cambios_transporte`, que ninguna simulación ha superado (sin demostración);
+  - la fachada la muestra junto al máximo inercial.
+- Drenador abierto y pull-up en el motor y en el editor:
+  - nuevos `od`, `Circuito.pullup`, `PULLUP`, `NAND_OD` y `NOT_OD`;
+  - salidas compartidas por etiquetas (AND cableado);
+  - `X`/`Z` en vivo.
+- Regla 11: **11 casos oficiales nuevos**, todos coinciden; catálogo 280 en el alcance, 278 coinciden, 2 discrepan.
+  - Purdue ECE 270, quizzes 6, preguntas 1–3: AND cableado, antes excluidas.
+  - Maine ECE 275, notas «Hazards»: un ejemplo resuelto y tres afirmaciones, comprobadas en todas las SOP/POS de 1–3 términos sobre 3 variables.
+- Sigue sin haber un caso oficial cuya respuesta sea un riesgo dinámico.
+- El VCD sigue sin validarse con un lector de terceros: no hay ninguno instalado y no se pudo instalar.
+- Mutaciones: 8 de 9 detectadas, 1 equivalente. Sin CI.
+
+## 2026-11-29 - Diseño Digital, DL-5: cuarta vuelta (tres estados en el editor, VCD, más casos oficiales)
+
+- Regla 11: **8 casos oficiales nuevos** de Purdue ECE 270 (2019).
+  - Exámenes de práctica A 5 y B 4, 15 y 16; el B 16 es un riesgo con **dos entradas cambiando a la vez**.
+  - Tres cronogramas con puertas de 10 ns, comparados red a red con el motor de eventos.
+  - **Coinciden todos**; catálogo 269 en el alcance, 267 coinciden, 2 discrepan.
+- Editor: buffers de tres estados `BUFIF1`/`BUFIF0` en la paleta.
+  - Varias salidas de tres estados comparten red por etiquetas (nodo plano `BUS`).
+  - DRC-13 informativo; DRC-03 si una fuente del bus no es de tres estados.
+  - Valores `X`/`Z` en vivo en el lienzo (motor ampliado con retardo 0).
+  - La tabla de verdad, la equivalencia, el banco, la ATPG, los costes y el motor certificado rechazan estos circuitos con un mensaje.
+  - El camino crítico no cuenta el nodo `BUS`.
+- Exportar VCD (IEEE 1364) desde «Temporización» (`digital2/vcd.py`).
+- Retardos guardados en el diseño (`retardo` en `digital-design/2`), con botón «Guardar en el diseño».
+- Evidencia:
+  - bus de 3 buffers frente a `resolved` en las 64 combinaciones;
+  - VCD leído con un lector escrito en la prueba (no se pudo instalar un lector de terceros);
+  - 11 de 11 mutaciones detectadas.
+- Sin CI.
+
+## 2026-11-29 - Diseño Digital, DL-5: tercera vuelta (riesgos de transiciones para cualquier retardo)
+
+- Dominio: `digital2/carreras.py`. Para una transición de una o varias entradas, explora
+  todos los estados del modelo de carreras binario con retardos inerciales (con retardo solo
+  en las puertas o también en los cables). Da, por red:
+  - el máximo de cambios, con un orden de cambios que lo produce;
+  - los valores finales posibles;
+  - el veredicto: sin riesgo, estático, dinámico, carrera u oscilación;
+  - si el riesgo es de función o lógico.
+  Incluye además la simulación ternaria de Eichelberger (A y B). Topes de estados →
+  `DomainError`.
+- Fachada `digital_lab.analizar_transicion`; botón «Analizar transición» en «Temporización».
+- Evidencia:
+  - la simulación con retardos y desfases al azar nunca supera el máximo (150 circuitos × 6);
+  - el máximo se alcanza con retardos concretos en A'B + AC y en un riesgo dinámico;
+  - coincide con `hazards.py` en SOP con un cambio, y con la caracterización clásica del riesgo estático de función;
+  - el ternario coincide con las carreras con cables en 160 circuitos.
+- Regla 11: **4 casos oficiales nuevos** de Purdue ECE 270 (2019), Practice Quiz 6 y Lab Quiz 6,
+  preguntas 4–5 (riesgo estático de 1 / ninguno / ninguno / de 0). **Coinciden**; catálogo 261
+  en el alcance, 259 coinciden, 2 discrepan. Ningún caso oficial de riesgo dinámico ni de
+  varios cambios.
+- Mutaciones: 8 de 11 detectadas; las 3 restantes son equivalentes (razonado). Sin CI.
+
+## 2026-11-29 - Diseño Digital, DL-5: segunda vuelta (casos oficiales, ventana por historia, onda X/Z)
+
+- Motor: el modelo de ventana tcd/tpd pasa a ser una función de la historia de las entradas
+  (una entrada está fija si lleva estable ≥ tpd), recalculada en c + tcd y c + tpd; el modelo
+  por eventos anterior hacía que la realimentación del latch retrasara la salida. Nuevo
+  `MUX2`.
+- Interfaz: retardos por puerta (`and1=2, not1=3/5`) y forma de onda de cinco valores
+  (`ui/digital_onda5.py`: X/U rayado, Z a media altura) en «Temporización».
+- Equivalencia con F8-Q **exhaustiva** en los 1 508 circuitos de 1–2 puertas sobre 2 entradas
+  × 4 estados iniciales (además de los 120 aleatorios).
+- Regla 11: **10 casos oficiales nuevos** de 6.004 (T06 P4 A–G: latch con MUX laxo,
+  tS > 2·tpd, tH > tpd; T11 A: tres estados; hoja 2017 P3: SOP laxa = sin riesgos).
+  **Coinciden**; catálogo 257 en el alcance, 255 coinciden, 2 discrepan. En T06 P4 la cota
+  oficial es suficiente; la frontera exacta del motor es 2·tpd − tcd (documentado).
+- 7 de 7 mutaciones nuevas detectadas. Sin CI.
+
+## 2026-11-29 - Diseño Digital, DL-5: motor ampliado (U/X/0/1/Z, retardos, tres estados, riesgos)
+
+- Dominio, al lado del motor certificado F8-Q (que no se toca): `domain/digital/digital2/`
+  con valores U, X, 0, 1, Z (IEEE 1164 reducido), varios conductores con resolución,
+  buffers de tres estados, retardos inercial, de transporte y de ventana tcd/tpd (6.004, con
+  puertas laxas y no laxas), tplh/tphl, traza `digital-trace/2` con digest, y análisis de
+  glitches; `boolean/hazards.py`: riesgos estáticos de SOP/POS y término de consenso.
+- Fachada `digital_lab.riesgos` y `simular_con_retardos`; subpestaña «Temporización» en
+  «Comprobación».
+- Evidencia: tablas frente al cuerpo oficial de `std_logic_1164`; con retardo 0, igual que
+  F8-Q en 120 circuitos aleatorios y un esquema; riesgos frente a fuerza bruta en 800
+  expresiones; cada riesgo predicho se ve al simular; ventana frente a caminos tcd/tpd.
+  `test_dl5_motor` (146), `test_dl5_riesgos` (10), `test_dl5_ui_temporizacion` (3);
+  13 de 13 mutaciones detectadas.
+- Regla 11: **2 casos oficiales** (6.004 2009, tutorial 4, P5: formas de onda con puertas no
+  laxas y laxas), que antes estaban excluidos por ser de DL-5. **Coinciden**; catálogo 247 en
+  el alcance, 245 coinciden, 2 discrepan; 23 grupos excluidos.
+- Sin CI. Pendiente: elemento de tres estados y `X/Z` en el editor y en la forma de onda,
+  retardos por puerta en la interfaz, VCD, paso a paso (DL-7), caso oficial de riesgos.
+
+## 2026-11-29 - Diseño Digital, DL-6: quinta vuelta (código 2-de-5, linealidad, BCD)
+
+- Motor: `codigos.codigo` dice si el código es lineal (cerrado para ⊕) y, si no, da un par
+  testigo; el sello lo comprueba con enteros.
+- Regla 11: **3 casos oficiales nuevos** (Universität Bremen, *Channel Coding I*, soluciones
+  SS 2015, 3.1; University of Utah ECE 1250, Practice Exam #3, 3a): las 10 palabras del
+  2-de-5, su no linealidad, su matriz de distancias y una codificación BCD. **Coinciden
+  todos**; catálogo 245 en el alcance, 243 coinciden, 2 discrepan.
+- `test_dl6_tercera.py`: linealidad frente a subespacios generados y a la definición;
+  4 de 4 mutaciones detectadas.
+- Siguen sin caso oficial: suma BCD, los pesos del 2-de-5, división IEEE correctamente
+  redondeada, los modos hacia −∞ y empates lejos del cero, y la carga de un NaN.
+
+## 2026-11-29 - Diseño Digital, DL-6: cuarta vuelta (coma fija aritmética, UTF-8, subnormales, redondeos)
+
+- Motor: `varias.fx_operacion` (suma, resta, producto y división en coma fija en binario con
+  punto), rango dinámico en dB en `coma_fija`, `bytes_a_texto(..., "saltar")`. En la
+  pestaña: «Coma fija: operar» y el sentido «bytes → texto, saltando los inválidos».
+- Regla 11: **45 casos oficiales nuevos** (Oakland ECE-5736 HW1 y ECE-4710 parcial 2024, UBC
+  ELEX 3525 2014–2022, CMU 15-213 2005 y 2010–2012): aritmética en coma fija, rango dinámico,
+  truncado y saturación, operaciones single con truncado y con un subnormal, UTF-8,
+  codificación de subnormales y redondeo hacia arriba. **Coinciden todos**; catálogo 242 en el
+  alcance, 240 coinciden, 2 discrepan (sin cambios).
+- `test_dl6_tercera.py`: 9 pruebas más (contra `Fraction`, `decode(errors="ignore")` y
+  `math.log10`); 5 de 5 mutaciones detectadas.
+- Siguen sin caso oficial: suma BCD, 2-de-5, división IEEE correctamente redondeada, los
+  modos hacia −∞ y empates lejos del cero, y la propagación de la carga de un NaN.
+
+## 2026-11-29 - Diseño Digital, DL-6: tercera vuelta (coma fija, CRC, líneas, tiempos, subnormales)
+
+- Regla 11: **37 casos oficiales nuevos** (TU München INHN0012, KFUPM COE-540, Oakland
+  ECE-5736, UBC ELEX 3525, UCSD CSE 123, CSUN COMP 222, 6.004 2009 tutorial 4 y quiz 1):
+  CRC, coma fija, formatos de coma flotante, decodificación de subnormales, double y NaN,
+  Manchester diferencial, NRZI con relleno y temporización. Coinciden 36; **discrepa**
+  OAK5736-HW1-P5-S6 (la solución pasa mal su mantisa a decimal; el motor y `struct`
+  coinciden). Catálogo: 197 en el alcance, 195 coinciden, 2 discrepan.
+- Motor: `codigos.division_mod2` (comprobación de tramas), trama en `crc`; relleno de bits en
+  `codificar_linea`; `varias.formato_minimo` y rango en `coma_fija`; `retardo` con t_cd,
+  tiempo de subida y periodo de entradas; `minimo_normal` y `significando_max` en los formatos
+  IEEE. En la pestaña: «División de polinomios mod 2», «Coma fija: formato mínimo», relleno
+  en «Códigos de línea» y t_cd/subida/estable en «Camino crítico».
+- `tests/test_dl6_tercera.py`: cada función nueva contra un oráculo propio (aritmética
+  entera, búsqueda exhaustiva, todos los caminos, `numpy.finfo`); 6 de 6 mutaciones
+  detectadas.
+- Siguen sin caso oficial: suma BCD, 2-de-5, UTF-8, división IEEE, modos de redondeo
+  distintos del par, codificación de subnormales y propagación de la carga de un NaN.
+
+## 2026-11-29 - Diseño Digital, DL-6: segunda vuelta de lo no demostrado
+
+- Regla 11: **23 casos oficiales nuevos** de códigos y aritmética de hardware (CSUN COMP 222,
+  UW-Madison ECE/CS 552, Pitt CS 0447, MTSU CSCI 3080): Hamming (12,8) y (7,4), Gray, BCD,
+  exceso 3, 2421, complemento a 1 y a 2, Booth radix-2 comparado registro a registro, Booth
+  radix-4, recodificación de Booth y división restauradora y no restauradora. Coinciden todos;
+  catálogo 160 en el alcance, 159 coinciden, 1 discrepa (W17-P10-C, sin cambios).
+- Booth radix-2 expone la recodificación (`datos["cifras"]`) y los registros de cada paso
+  (`datos["registros"]`); la verificación comprueba también que la recodificación vale el
+  multiplicador.
+- IEEE 754: `nan_prioridad` («primero» x86, «senalizador» AArch64, «canonico» sin carga, como
+  RISC-V); en la calculadora, campo «NaN que se propaga». Las pruebas contra la máquina usan
+  el convenio declarado de su FPU (x86 o ARM) y exigen que el ajeno discrepe.
+- Nuevo workflow `.github/workflows/digital.yml`: pruebas del laboratorio digital en Ubuntu
+  x86-64, Windows x86-64 y macOS ARM64 en cada push que lo toque. Primer lanzamiento (run
+  46282289559): los tres trabajos acabaron en ~3 s sin runner asignado ni registro, igual que
+  `ci.yml` en `main` desde el 2026-11-27; **no hay resultado de CI**.
+- **Defecto de pruebas corregido (DL-3)**: las 5 pruebas de símbolos por píxeles creaban un
+  widget sin pedir `qapp`; ejecutadas solas, o en un trabajador de xdist sin `QApplication`,
+  Qt abortaba el proceso (visto en 4 de 11 ejecuciones en paralelo; después del arreglo, 5 de 5 limpias). Ahora usan el fixture
+  `qapp`; las 235 pruebas de interfaz del laboratorio pasan cada una en su propio proceso.
+
+## 2026-11-29 - Diseño Digital, cierre de DL-6
+
+- IEEE 754: **fallo corregido** — codificar un patrón NaN señalizador lanzaba `KeyError`; un
+  patrón dado se guarda tal cual. ∞ y NaN ya no llevan un «✔ Verificado» sin segundo camino.
+- NaN con carga: se propaga (el primer NaN; el señalizador sale silenciado y levanta
+  «inválida»); signo del NaN por defecto elegible. Pequeñez del underflow antes o después de
+  redondear. Formatos `eXmY`. Comparado con la FPU x86 de esta máquina: coinciden todas las
+  operaciones probadas, y «después» es el convenio de x86.
+- La pestaña dibuja la forma de onda de los códigos de línea; el formato IEEE se puede escribir.
+- Regla 11: 18 casos de CSE 351 (U. de Washington; 12 de IEEE 754): coinciden todos.
+  Catálogo: 137 casos, 136 coinciden, 1 discrepa (W17-P10-C). 7 de 7 mutaciones detectadas.
+
+## 2026-11-29 - Diseño Digital, DL-6: calculadoras
+
+- `domain/digital/calc/` (exacto, sin `float`): conversor de bases 2–36 con parte
+  fraccionaria y periodo exacto; aritmética en cualquier base con acarreos; signo-magnitud,
+  C1, C2 y exceso K con extensión de signo; suma/resta en C2 bit a bit con banderas C/V/N/Z;
+  suma-desplazamiento, Booth radix-2 y radix-4, división restauradora y no restauradora;
+  Gray; BCD (8421, Aiken, exceso 3, 2-de-5) y suma con +6; paridad simple y por filas y
+  columnas; Hamming general, (7,4) y SECDED; distancia y capacidad de un código; CRC
+  paramétrico por LFSR (catálogo CRC-8/16/32); checksum; coma fija Qm.n; IEEE 754
+  half/single/double/bfloat16/quad con `Fraction`, 5 modos de redondeo, banderas y
+  operaciones; códigos de línea; UTF-8; tamaños, memoria, dimensionado, reloj, f_max con hold,
+  bus; lógica proposicional; costes y camino crítico del circuito; convertidor de expresión.
+- Cada resultado trae pasos y un sello de verificación por un segundo camino (en parte
+  `mathlab.bases`, `mathlab.codigos` y `mathlab.discreta`, reutilizados sin duplicar).
+- Pestaña «Calculadoras» (34) con historial, copiar y enviar el resultado al circuito (patrón
+  de estímulo) o al álgebra.
+- Defecto encontrado por la propia autocomprobación: Booth radix-2 desbordaba con el
+  multiplicando más negativo; el registro A tiene ahora n + 1 bits.
+- Regla 11: 43 casos nuevos (6.004 2009 tutorial 1, 2017 hoja L01): coinciden todos. Catálogo:
+  119 casos, 118 coinciden, 1 discrepa (W17-P10-C).
+- Solape declarado con `mathlab/ieee754.py` (no se toca). 17 de 18 mutaciones detectadas (la
+  otra, equivalente). Regresión dirigida de 64 ficheros: 2380 passed, 1 xfailed. Suite
+  completa y CI: no ejecutadas. Matriz: `docs/labs/DIGITAL_DL6_MATRIX.md`.
+
+## 2026-11-28 - Diseño Digital, DL-3: enrutado, enumeración del aplanado y medidas
+
+- Enrutado automático (`ui/digital_geometria.enrutar`): A* en rejilla de media celda; los
+  cables no atraviesan cajas, dos redes nunca comparten tramo ni se tocan en codos o
+  extremos, cada red es un árbol con sus uniones; sin camino → codo simple declarado. Hasta
+  250 cables (por encima, codo simple). Galería: 0 cables de respaldo; 40 circuitos
+  aleatorios: 0 de 328.
+- Galería: `mux4`, `decodificador` y `comparador` tenían cajas pegadas (sin sitio para los
+  cables); separadas, con prueba.
+- Aplanado: enumeración completa de un alcance finito (2 712 esquemas: 2 321 válidos con
+  18 568 vectores por F8-Q y `evaluar`, 391 inválidos detectados con DRC-08) y argumento de
+  corrección por inducción escrito (no verificado por máquina).
+- Rendimiento: `exprs_sin_comprobar` era cuadrático (DRC de 4 980 elementos 0,41 s → 0,04 s);
+  dibujo simplificado al alejar (pintar 4 980: 0,40 s → 0,05 s); edición con la vista
+  encajada 0,47 s → 0,08 s. **Corrige** la cifra de 0,043 s de la entrega anterior, medida en
+  condiciones favorables. Se probó el DRC en un hilo y se descartó (el GIL frenaba el
+  pintado). Script reproducible: `tools/dl3_mide_editor.py`.
+- **Fallo abierto corregido**: en cadenas de más de 400 niveles la parte semántica de DRC-10
+  lanzaba una excepción y el editor mostraba «✔ Sin hallazgos»; ahora se declara «no hecha» y,
+  si el DRC no puede terminar, el editor muestra un error DRC-00.
+- No hecho: comparar los símbolos con una imagen de referencia (Wikimedia respondió 429 desde
+  esta red y la instalación de `schemdraw` no fue autorizada); medir en el equipo del usuario
+  (ninguno conectado). 11 de 12 mutaciones nuevas detectadas, la restante equivalente.
+  Regresión dirigida: 2240 passed, 1 xfailed; Xvfb: 132 passed. Suite completa y CI: no.
+
+## 2026-11-28 - Diseño Digital, DL-3: cierre de «lo no demostrado»
+
+- Interfaz probada también en un servidor X real (Xvfb con el plugin `xcb`; en el
+  contenedor hubo que instalar `libxkbcommon-x11-0` y las `libxcb-*`): 115 pruebas de
+  interfaz pasan. Capturas a 1× y 2× revisadas a mano.
+- Símbolos ANSI/IEC comprobados por píxeles (esquina curva y fondo recto de la AND, fondo
+  cóncavo de las OR, segunda curva de la XOR, triángulo de la NOT, burbujas). Defecto de la
+  revisión visual corregido: en ANSI los pines de OR/NOR/XOR/XNOR no llegaban a la curva.
+- Rendimiento a 5 000 elementos: edición 0,52 s → 0,043 s (aplanado una sola vez, geometría
+  incremental al arrastrar, DRC en vivo aplazado 250 ms por encima de 500 elementos; leer los
+  hallazgos nunca devuelve un resultado atrasado). Campo de autocompletado con ancho mínimo.
+- Aplanado frente a un oráculo independiente que evalúa el esquema sin aplanarlo (250
+  esquemas aleatorios, 14 712 vectores, F8-Q) y enumeración completa de las permutaciones de
+  bits de buses de 2 a 4 bits.
+- Diálogos de propiedades, renombrar, guardar y abrir probados con respuestas fijas.
+- 9 de 9 mutaciones nuevas detectadas (1 tras reforzar una prueba). Regresión dirigida de 59
+  ficheros: 2221 passed, 1 xfailed. Sin probar: Windows, macOS, pantalla física; suite
+  completa y CI de GitHub no ejecutadas.
+
+## 2026-11-28 - Diseño Digital, DL-3: editor avanzado
+
+- El editor digital pasa a ser el segundo cliente del núcleo de lienzo de CI-4 (decisión
+  D19; no se duplica): `ui/digital_geometria.py` (`DocumentoDigital`, protocolo
+  `CanvasDoc`; giros y volteos) y `ui/digital_editor.py` reescrito con `Viewport`,
+  `Selection`, `SnapshotStack`, `SpatialIndex`, `orthogonal` y `MiniMap`.
+- Edición: deshacer/rehacer con etiqueta (un fallo a medias restaura el estado), selección
+  por marco y Mayús+clic, copiar/cortar/pegar (`digital-fragment/1`), alinear y distribuir,
+  girar y voltear, reconectar arrastrando el extremo de un cable, uso solo con teclado
+  (§6.5), autocompletado de herramientas, árbol del circuito con búsqueda.
+- Elementos nuevos (`domain/digital/esquema.py`, formato `digital-design/2`; un diseño que
+  no los usa se sigue guardando como `/1`): salidas explícitas, constantes 0/1, buses con
+  separador y unión, etiquetas de red y notas. El aplanado los resuelve a bits antes del DRC,
+  de las expresiones, de DL-4 y del motor F8-Q.
+- DRC en vivo en el lienzo y en una lista con «Arreglar» (solo arreglos que conservan la
+  función, comprobados por equivalencia). DRC-02 y DRC-08 pasan a aplicarse; nuevas
+  DRC-12 (etiquetas) y DRC-10 «recibe una constante».
+- Símbolos IEC 60617 y ANSI/IEEE alternables; modo en vivo 0/1 (clic en una entrada);
+  galería de 9 circuitos (`application/digital_galeria.py`) simulada con F8-Q en todas las
+  combinaciones frente a oráculos aritméticos; 5 000 elementos con culling (medido en
+  offscreen; una edición con DRC en vivo tarda ≈ 0,47 s a ese tamaño).
+- Defectos corregidos: con más de 32 elementos `build()` fallaba con `PROBE_LIMIT` (el
+  editor sondeaba todo); un fichero con dos cables al mismo pin daba un `ValueError` en vez
+  de un error claro.
+- Regla 11: 3 esquemas oficiales (T04-P6A, T04-P1A, T05-P1C) dibujados con buses, etiquetas
+  y constantes y simulados con F8-Q coinciden fila a fila con las tablas oficiales (filas
+  `-DL3`). Catálogo: 76 casos, 75 coinciden y 1 discrepa (W17-P10-C, sin cambios).
+- Fuera, por ser de otras fases: subcircuitos y biblioteca de bloques (DL-9), exportar a
+  PNG/SVG/PDF (DL-10), `X/Z` y animación en vivo (DL-5/DL-7), biestables en la galería (DL-8).
+- Comprobaciones: 11 de 11 mutaciones detectadas (3 tras reforzar pruebas). Regresión
+  dirigida de 59 ficheros → 2206 passed, 1 xfailed, 0 failed. Suite completa y CI de GitHub:
+  no ejecutadas. Matriz: `docs/labs/DIGITAL_DL3_MATRIX.md`.
+
+## 2026-11-28 - Diseño Digital, DL-4: comprobación (equivalencia, banco de pruebas, ATPG)
+
+- `boolean/bdd.py` (ROBDD con tabla única, `ite` iterativo, recuento, menor solución),
+  `boolean/sat.py` (Tseitin + CDCL con literales vigilados, 1UIP y reinicios) y
+  `boolean/equiv.py` (equivalencia por tabla, BDD o SAT, el mismo contraejemplo mínimo por los
+  tres; indiferentes; varias salidas; circuito↔circuito por miter con la primera red que
+  difiere; sellos y contrato de MATH_LAB; «no concluyente» nunca pasa por «equivalente»).
+- `domain/digital/testbench.py`: banco de pruebas simulado con el motor F8-Q (exhaustivo,
+  aleatorio sembrado, CSV, modelo de referencia) y aserciones combinacionales.
+- `domain/digital/testability.py`: entradas que no influyen y fallos stuck-at con ATPG por
+  miter (tabla, BDD o SAT), redundantes y cobertura.
+- Pestaña «Comprobación» (`ui/digital_check_view.py`).
+- Regla 11: los 10 ejercicios oficiales de equivalencia, por `equivalencia` con los tres
+  métodos (filas `-DL4`): coinciden. Catálogo: 73 casos, 72 coinciden y 1 discrepa. No se
+  encontró un ejercicio oficial de ATPG con solución verificable (hueco declarado).
+- Fuera, por depender de otras fases: aserciones temporales y estímulos con tiempo (DL-5,
+  DL-8), resaltado del contraejemplo en el esquema y en la forma de onda (DL-7), ABC/Espresso
+  externos (DL-10).
+- Comprobaciones: 7 de 7 mutaciones detectadas. Regresión dirigida de 42 ficheros → 1757
+  passed, 1 failed (`test_paquete_digital_puro_y_sin_float`: `float` en la ATPG y en el CDCL;
+  corregido con `Fraction` y enteros, repetido: pasa), 1 xfailed. Suite completa y CI de
+  GitHub: no ejecutadas. Matriz: `docs/labs/DIGITAL_DL4_MATRIX.md`.
+
+## 2026-11-28 - Diseño Digital: cierre de huecos de DL-0, DL-1 y DL-2
+
+- **DL-0**: la expansión a canónica desde cualquier forma usa las leyes de DL-1 (antes, la
+  tabla); huella reproducible de trazas de pasos (`digest_pasos`, `dl-steps/1`); pestaña
+  «Tabla de verdad» (`ui/digital_truth_view.py`): filas numeradas, Σm y ΠM, binario/Gray,
+  columnas intermedias, resaltar, editar la salida con un clic, copiar en CSV/Markdown/LaTeX y
+  tabla del circuito del editor.
+- **DL-1**: indiferentes en la reducción algebraica (`simplificar_funcion`, §4.8); la pestaña
+  «Álgebra» acepta `Σm(…) + d(…)`.
+- **DL-2**: Espresso (`boolean/espresso.py`, hasta 20 variables, verificado y declarado no
+  certificado); síntesis AOI/OAI; `boolean/techmap.py` (multiplexor por Shannon,
+  decodificador + OR, ROM); `boolean/multinivel.py` (división algebraica, núcleos,
+  subexpresiones comunes, coste dos niveles frente a multinivel); mapas multisalida en
+  paralelo; grupos de Karnaugh con el ratón; subpestaña «Otras realizaciones».
+- Regla 11: 7 casos más (multiplexores T04 P2.B–C, W17 P9.C, T05 P1.C; PLA y ROM de T05 P5–P6):
+  catálogo con 63 casos, 62 coinciden y 1 discrepa (W17-P10-C).
+- Fuera, por depender de otras fases: bloques MUX/decodificador/ROM dibujables (DL-9),
+  exportar a imagen (DL-10), DRC en vivo (DL-3), explicación E0 (DL-7), LUT de k entradas.
+- Pruebas ajustadas: dos de DL-0 que fijaban «la canónica sale de la tabla»; la lista de
+  pestañas de `test_single_primary.py`; la de síntesis de DL-2 que recorre los objetivos.
+- Comprobaciones: 6 de 6 mutaciones nuevas detectadas. Regresión dirigida de 52 ficheros →
+  1701 passed, 2 failed (la prueba de síntesis no conocía AOI/OAI; corregida y repetida:
+  pasa), 1 xfailed. Suite completa y CI de GitHub: no ejecutadas.
 
 ## 2026-11-27 - Circuitos, CI-15 2.10, quinta pasada: modelos de diodo de CircuitJS y diodos en transitorio
 
@@ -3425,6 +6118,100 @@ herramienta (`kicad-cli` 7.0.11, LTspice 26.1.1 y CircuitJS del commit `8ac55f22
 - Hallazgo aparte, previo: en Windows, `test_circuits_ci13_servicio.py::test_esquema_adjunto_invalido`
   daba 2 errores (el id del parámetro supera el límite de 32 767 caracteres de una variable de
   entorno); corregido con ids cortos, la prueba no cambia.
+
+## 2026-11-27 - Diseño Digital, DL-2: Karnaugh, Quine-McCluskey + Petrick y síntesis
+
+- `boolean/qm.py`: Quine-McCluskey con tabulación explicada, tabla de cobertura, esenciales,
+  dominancia (solo reducciones que no pierden soluciones mínimas), Petrick y **todas** las
+  soluciones mínimas; coste configurable (literales, términos, puertas, entradas, ponderado,
+  NOT gratis o no); indiferentes (se dice cuáles se toman como 1); POS; multisalida con
+  términos compartidos y coste con y sin compartir. Tope de Petrick → «no certificada».
+- `boolean/kmap.py`: mapas de 2 a 6 variables (5 y 6 apilados, con aviso), explicación por
+  grupo («Grupo 1: celdas 3, 7, 11, 15 → CD …») y revisión de los grupos del alumno
+  (maximales, que sobran, celdas sin cubrir, mínima o no).
+- `boolean/synth.py`: síntesis AND-OR, OR-AND, solo NAND y solo NOR con los pasos (doble
+  negación + De Morgan) verificados, fan-in máximo, informe (puertas, entradas, niveles,
+  fan-out) y volcado al editor (`digital_lab.diseno_de_red`), simulado con el motor F8-Q.
+- `simplify.py`: el resultado algebraico se compara con el mínimo certificado («Mínima» o
+  «Reducida, no mínima: el mínimo es …»). DRC-09/10 dejan de avisar de `NAND(x,x)`/`NOR(x,x)`.
+- Pestaña «Karnaugh y síntesis» en Lógica digital (`ui/digital_karnaugh_view.py`), con «Abrir
+  en el editor».
+- Regla 11: 25 casos nuevos (MIT 6.004 2017, hoja de lógica combinacional y vídeo; tutorial 5
+  de 2009, P2.C–E): 24 coinciden y **1 discrepa** (W17-P10-C: la solución manuscrita da
+  NAND(A,C) donde el enunciado da NOR(A,C)). Catálogo: 56 en el alcance, 55 coinciden.
+- Pruebas ajustadas: `test_dl1_algebra.py` y `test_dl1_ui_algebra.py` (el mínimo ya se
+  certifica), `test_single_primary.py` (nueva pestaña).
+- Comprobaciones: regresión dirigida de 37 ficheros → **1666 passed**, 0 failed, 0 skipped,
+  1 xfailed (la discrepancia oficial); 6 de 6 mutaciones manuales detectadas. Suite completa:
+  no ejecutada en esta fase. CI de GitHub: no ejecutada. Matriz: `docs/labs/DIGITAL_DL2_MATRIX.md`.
+
+## 2026-11-27 - Diseño Digital: DL-0 cerrada en su alcance y DL-1 (álgebra con pasos)
+
+- **DL-0, huecos cerrados**: notación de origen (`parse_con_notacion`, `Notacion`,
+  `to_text(notacion=…)`); tabla de verdad desde el circuito dibujado (`circuit_expr`,
+  `DigitalDesign.tabla_de_verdad()`, cruzada con el motor F8-Q en 80 diseños); DRC-10 por tabla
+  (puertas constantes o iguales a una entrada); CSV y LaTeX; expansión POS con `X·X'`.
+- **DL-1**: `laws.py` (37 leyes como datos, autovalidadas al importar, duales comprobados,
+  emparejamiento asociativo-conmutativo con metavariables); `rewrite.py` (pasos verificados
+  global y localmente, formato de §4.6, modo asistido con contraejemplo, Shannon, traza y
+  `Resultado` del contrato de MATH_LAB §5.9); `simplify.py` (estrategia por fases de §4.4, SOP y
+  POS). El ejemplo de §4.7 llega a `AB + AC + BC`. Pestaña «Álgebra» en Lógica digital
+  (`ui/digital_boolean_view.py` sobre `application/digital_lab.py`).
+- El mínimo **no se certifica** (DL-2). Medido con un oráculo de fuerza bruta propio de la prueba:
+  254/254 funciones de 3 variables y 33/40 de una muestra de 4 variables llegan al mínimo de
+  literales.
+- Regla 11: 31 ejercicios oficiales (MIT OCW 6.004) coinciden, 0 discrepan, 0 sin soporte; los
+  11 de simplificación coinciden **exactamente** con la respuesta oficial.
+- Defectos encontrados por la verificación fail-closed durante la fase: adyacencia no
+  reencontrada tras duplicar un término (límite de coincidencias), tope de términos que solo
+  miraba el subtérmino distribuido. Corregidos con prueba.
+- `tests/test_single_primary.py`: la página de Lógica digital tiene ahora la pestaña «Álgebra».
+- Comprobaciones: pruebas de DL-0/DL-1 y regresión dirigida de 35 ficheros → **1571 passed**,
+  0 failed, 0 skipped. La suite completa sin `slow` no terminó en 7000 s (4 núcleos) y **no hay
+  resultado**; la CI de GitHub no se ha ejecutado (solo corre en `push` a `main` o PR contra
+  `main`). Matrices: `docs/labs/DIGITAL_DL0_MATRIX.md`, `docs/labs/DIGITAL_DL1_MATRIX.md`.
+
+## 2026-11-27 - Diseño Digital, DL-0: validación contra soluciones oficiales (regla 11)
+
+- Fuente: soluciones de los tutoriales 3, 4 y 5 de MIT OCW 6.004 (primavera 2009), descargadas
+  del zip oficial; huellas SHA-256 en `docs/labs/DIGITAL_VALIDACION_OFICIAL.md`. Los PDF no se
+  versionan.
+- `tests/test_dl0_validacion_oficial_mit6004.py` (30): el motor resuelve 20 ejercicios (tabla →
+  SOP canónica, esquema → tabla, función → equivalencia) y los 20 coinciden con la respuesta
+  oficial; 0 discrepan. 6 casos piden la SOP mínima y quedan «sin soporte» hasta DL-2; la prueba
+  fallará a propósito cuando exista un minimizador. 8 grupos excluidos con motivo.
+- La respuesta oficial se evalúa con el lector del motor y con un oráculo de Python propio de la
+  prueba. Una mutación (polaridad de `minterm`) hace fallar 13 pruebas.
+- No demuestra corrección general; no incluye exámenes; los esquemas son lectura propia del
+  dibujo. DL-0 sigue sin cerrar (notación de origen, tabla desde circuito, CI).
+
+## 2026-11-27 - Diseño Digital, DL-0 empezada (no cerrada): expresiones, tabla de verdad, canónicas y DRC
+
+- Primer código del laboratorio de Diseño Digital, en el paquete nuevo `domain/digital/` (D17).
+  El motor certificado F8-Q (`domain/circuits/digital`) no se toca; solo se importa.
+- `boolean/expr.py`: `BoolExpr` inmutable (Not, And, Or, Xor, Xnor, Nand, Nor, Implies, Iff);
+  And/Or/Xor aplanados y ordenados; topes de profundidad y tamaño.
+- `boolean/parse.py`: lector con las notaciones de §4.2 y errores en español con posición
+  (`BoolParseError`, `AC-VAL-001`); `parse_function` para `F(A,B,C)=…`, `Σm`, `ΠM`, `d(…)`.
+  `V/F/H/L` como constantes, solo con `letras_constantes=True`.
+- `boolean/truth.py`: tabla de verdad por máscaras de bits (hasta 20 variables), orden binario
+  y Gray, varias salidas, indiferentes, columnas intermedias, digest `dl-truth-table/1`.
+- `boolean/canonical.py`: minitérminos, maxitérminos, SOP/POS canónicas, Σm↔ΠM, pasos
+  «tabla → función» y expansión con `(X + X')`; cada paso se verifica o se lanza `AC-INT-001`.
+- `drc.py` + `DigitalDesign.drc()`: DRC básico (8 reglas de §6.4 y una extra; DRC-02 y DRC-08
+  no aplicables al formato `digital-design/1`).
+- Pruebas: `tests/test_dl0_boolean.py` (132) y `tests/test_dl0_drc.py` (22), 154 passed en
+  local. Oráculos: motor F8-Q simulando el circuito equivalente, `eval` de Python, evaluación
+  recursiva y definición aritmética. Dos mutaciones manuales detectadas. Regresión local
+  (F8-Q, editor digital con UI offscreen, arquitectura, E0, DL-0): 1124 passed, 3 skipped; las
+  3 omitidas (guardianes F8-Q frente a `0cf3554`) pasan tras traer el historial completo.
+  Suite completa y CI de GitHub: no ejecutadas.
+- Defectos encontrados y corregidos durante la fase: 200 paréntesis desbordaban la pila
+  (tope 100), `O·R` yuxtapuesto se imprimía como la palabra clave OR, y el DRC aceptaba
+  puertas de más de 8 entradas.
+- **Sin hacer**: validación contra soluciones oficiales (regla 11, 0 casos: el proxy bloquea
+  `ocw.mit.edu`), notación de origen del usuario, tabla desde circuito, exportación salvo
+  Markdown, CI remota. Matriz: `docs/labs/DIGITAL_DL0_MATRIX.md`.
 
 ## 2026-11-24 - Circuitos, CI-16 B2: términos dobles en la búsqueda
 

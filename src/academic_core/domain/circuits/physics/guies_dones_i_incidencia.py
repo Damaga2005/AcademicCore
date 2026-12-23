@@ -1,6 +1,6 @@
-"""Motores Físicos Universales para Incidencia de Ondas, Guías Metálicas y Dieléctricas (Slab).
+"""Motores de cálculo para Incidencia de Ondas, Guías Metálicas y Dieléctricas (Slab).
 
-Este módulo implementa motores universales y parametrizables de cálculo físico para:
+Este módulo implementa motores parametrizables de cálculo físico para:
 1. Incidencia de Ondas Planas sobre Interfaces (Dieléctricos y Conductores Perfectos):
    - Incidencia normal y oblicua entre medios dieléctricos arbitrarios (pérdidas nulas o bajas).
    - Ley de Snell, ángulo crítico theta_c, reflexión total interna y ondas evanescentes.
@@ -35,7 +35,10 @@ import math
 import re
 from typing import Any
 
+from academic_core.domain.circuits.physics.ona_plana_fasors import cruz, fasor3, modulo, poynting_medio, punto, real3
 from academic_core.domain.circuits.physics.contrato import (
+    DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -46,8 +49,9 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
-EPSILON_0 = 8.8541878128e-12         # F / m
-C_LIGHT = 2.99792458e8               # m / s
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")         # F / m
+C_LIGHT = _cte("c")               # m / s
 C_LIGHT_EXAM = 3.0e8                 # m / s (convenio docente UPC)
 ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 
@@ -57,8 +61,10 @@ ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 # ===========================================================================
 
 def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para reflexión y refracción sobre interfaces dieléctricas y conductores."""
+    """Motor para reflexión y refracción sobre interfaces dieléctricas y conductores."""
     c_light = num(entrada, "c")
+    if c_light <= 0:
+        raise error("BAD_INPUT", "c debe ser positiva")
     frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     omega = 2.0 * math.pi * frecuencia
     k0 = omega / c_light
@@ -79,8 +85,12 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
         Emax = num(entrada, "sensor_Emax_V_m", "Emax")
         sigma_f_nula = bool(req(entrada, "sigma_f_nula"))
 
+        if Lz <= 0 or Emax <= 0:
+            raise error("BAD_INPUT", "Lz y Emax deben ser > 0")
         k_1z = math.pi / Lz
         cos_theta = k_1z / k1
+        if not 0.0 <= cos_theta <= 1.0 + 1e-9:
+            raise error("BAD_INPUT", f"medidas incompatibles: pi/Lz supera el número de onda del medio (cos θ = {cos_theta:.4g})")
         cos_theta = max(0.0, min(1.0, cos_theta))
         theta_i_rad = math.acos(cos_theta)
         theta_i_deg = math.degrees(theta_i_rad)
@@ -95,7 +105,7 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
         polarizacion = "perpendicular_TE" if sigma_f_nula else "paralela_TM"
         u_pol = [0.0, 1.0, 0.0] if sigma_f_nula else [cos_theta, 0.0, -sin_theta]
 
-        K_f_amplitud_A_m = (2.0 * E0i / eta1) * cos_theta
+        K_f_amplitud_A_m = (2.0 * E0i / eta1) * (cos_theta if sigma_f_nula else 1.0)  # TM: K = 2·H0
         P_av_x_max_W_m2 = (2.0 * (E0i**2) / eta1) * sin_theta
 
         valores = {
@@ -146,8 +156,12 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
         distancia_z = num(entrada, "distancia_z_m")
         n2 = num(entrada, "n2")
 
+        if not 0.0 < ratio_P <= 1.0 or distancia_z <= 0:
+            raise error("BAD_INPUT", "se requiere 0 < ratio de potencia <= 1 y distancia > 0")
         alpha2 = -math.log(ratio_P) / (2.0 * distancia_z)
         sin2_theta = ((alpha2 / k0)**2 + n2**2) / (n1**2)
+        if sin2_theta > 1.0 + 1e-9:
+            raise error("BAD_INPUT", f"atenuación incompatible: no hay ángulo de incidencia real (sen² θ = {sin2_theta:.4g})")
         sin2_theta = min(1.0, sin2_theta)
         sin_theta = math.sqrt(sin2_theta)
         theta_i_rad = math.asin(sin_theta)
@@ -212,13 +226,28 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
     if tipo_medio_2 == "conductor_perfecte":
         Lz_nulos = math.pi / k1z if k1z > 0 else float("inf")
         L_primer_maximo = Lz_nulos / 2.0
-        E_max_total = 2.0 * E0i
+        # máximo sobre z de |E|: las componentes tangenciales (sin) y normal (cos) no coinciden en z
+        E_max_total = 2.0 * max(math.hypot(E0i_perp, E0i_par * cos_theta_i), abs(E0i_par * sin_theta_i))
 
         epsilon1 = (n1**2) * EPSILON_0
         sigma_f_amplitud_C_m2 = 2.0 * epsilon1 * abs(E0i_par) * sin_theta_i
         K_f_amplitud_y_A_m = (2.0 * abs(E0i_perp) / eta1) * cos_theta_i
         K_f_amplitud_x_A_m = (2.0 * abs(E0i_par) / eta1)
 
+        # Segundo camino: K = n × H y sigma = eps·n·E con los vectores incidente y reflejado en z = 0 (n = -z)
+        def _cruz(a, b):
+            return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+        k_i, k_r = (sin_theta_i, 0.0, cos_theta_i), (sin_theta_i, 0.0, -cos_theta_i)
+        E_i = (E0i_par * cos_theta_i, E0i_perp, -E0i_par * sin_theta_i)
+        E_r = (-E0i_par * cos_theta_i, -E0i_perp, -E0i_par * sin_theta_i)
+        H = [(p + q) / eta1 for p, q in zip(_cruz(k_i, E_i), _cruz(k_r, E_r))]
+        K_vec = _cruz((0.0, 0.0, -1.0), H)
+        escala_K = 2.0 * abs(E0i) / eta1
+        verificado = (abs(E_i[0] + E_r[0]) + abs(E_i[1] + E_r[1]) <= 1e-12 * abs(E0i)
+                      and abs(abs(K_vec[0]) - K_f_amplitud_x_A_m) <= 1e-9 * escala_K
+                      and abs(abs(K_vec[1]) - K_f_amplitud_y_A_m) <= 1e-9 * escala_K
+                      and abs(epsilon1 * abs(E_i[2] + E_r[2]) - sigma_f_amplitud_C_m2) <= 1e-9 * epsilon1 * 2.0 * abs(E0i))
         valores = {
             "tipo_interfaz": "conductor_perfecto",
             "angulo_incidencia_deg": theta_i_deg,
@@ -245,7 +274,7 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
             "K_f_amplitud_y_A_m": "A/m",
             "potencia_incidente_W_m2": "W/m²",
         }
-        sello = Seal(VERIFIED, "incidencia.conductor_directo", f"theta_i={theta_i_deg:.1f}°, Emax={E_max_total:.2f} V/m")
+        sello = Seal(VERIFIED if verificado else DISCREPANT, "incidencia.conductor_directo", f"theta_i={theta_i_deg:.1f}°, Emax={E_max_total:.2f} V/m")
         traza.add(
             kind="metodo",
             rule="incidencia.conductor_estacionaria",
@@ -278,7 +307,7 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
     sin_theta_t = (n1 / n2) * sin_theta_i
     if not es_reflexio_total:
         cos_theta_t = complex(math.sqrt(max(0.0, 1.0 - sin_theta_t**2)), 0.0)
-        theta_t_deg = math.degrees(math.asin(sin_theta_t))
+        theta_t_deg = math.degrees(math.asin(min(1.0, sin_theta_t)))
         alpha2 = 0.0
     else:
         arg_im = math.sqrt((n1 / n2)**2 * (sin_theta_i**2) - 1.0)
@@ -300,7 +329,9 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
     E0r_perp = E0i_perp * rho_perp
     E0r_par = E0i_par * rho_par
 
-    if abs(rho_perp) > 1e-12:
+    if abs(rho_perp) > 1e-12 and abs((rho_par / rho_perp).imag) > 1e-9:
+        alpha_r_deg = None  # reflexión total con desfase TE/TM: polarización elíptica
+    elif abs(rho_perp) > 1e-12:
         ratio_rho = rho_par / rho_perp
         tan_alpha_r = ratio_rho.real * math.tan(alpha_i_rad)
         alpha_r_deg = math.degrees(math.atan(tan_alpha_r))
@@ -367,8 +398,10 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
 # ===========================================================================
 
 def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Motor físico universal para guías rectangulares conductoras y guías dieléctricas planas."""
+    """Motor para guías rectangulares conductoras y guías dieléctricas planas."""
     c_light = num(entrada, "c")
+    if c_light <= 0:
+        raise error("BAD_INPUT", "c debe ser positiva")
     frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     omega = 2.0 * math.pi * frecuencia
     k0 = omega / c_light
@@ -386,10 +419,23 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
         v = c_light / n
         eta = (ETA_0 / n) * mu_r
 
+        # Diseño: dimensiones para que solo se propague TE10 entre f1 = fc10 y f2 = fc01
+        if entrada.get("banda_monomodo_hz") is not None:
+            banda = entrada["banda_monomodo_hz"]
+            if not isinstance(banda, (list, tuple)) or len(banda) != 2:
+                raise error("BAD_INPUT", "banda_monomodo_hz debe ser [f_min, f_max]")
+            f1, f2 = num({"f": banda[0]}, "f"), num({"f": banda[1]}, "f")
+            if not 0 < f1 < f2 <= 2.0 * f1:
+                raise error("PHYSICAL_LIMIT", "se requiere 0 < f_min < f_max <= 2·f_min (si no, TE20 entra en la banda)")
+            entrada = {k: w for k, w in entrada.items() if k != "banda_monomodo_hz"}
+            entrada.update(a_m=v / (2.0 * f1), b_m=v / (2.0 * f2))
+
         # Modo inverso A1: Deducción de dimensiones a partir de dos longitudes de onda medidas lambda_gA, lambda_gB
         if "lambda_gA_m" in entrada and "lambda_gB_m" in entrada:
             lgA = float(entrada["lambda_gA_m"])
             lgB = float(entrada["lambda_gB_m"])
+            if min(lgA, lgB) < lambda0:
+                raise error("BAD_INPUT", "lambda_g no puede ser menor que la longitud de onda en vacío dada")
 
             fcA = frecuencia * math.sqrt(max(0.0, 1.0 - (lambda0 / lgA)**2))
             fcB = frecuencia * math.sqrt(max(0.0, 1.0 - (lambda0 / lgB)**2))
@@ -483,8 +529,11 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
 
             f_test = num(entrada, "frecuencia_test_hz")
             modos_test = []
-            for m in range(0, 4):
-                for n_idx in range(0, 4):
+            m_max, n_max_modo = int(2.0 * a * f_test / v) + 1, int(2.0 * b * f_test / v) + 1
+            if m_max * n_max_modo > 10000:
+                raise error("BAD_INPUT", "demasiados modos a la frecuencia de prueba (> 10000)")
+            for m in range(0, m_max + 1):
+                for n_idx in range(0, n_max_modo + 1):
                     if m == 0 and n_idx == 0:
                         continue
                     fc_cand = (v / 2.0) * math.hypot(m / a, n_idx / b)
@@ -534,8 +583,12 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             a, b = b, a
 
         tabla_modos = []
-        for m in range(0, 4):
-            for n_idx in range(0, 4):
+        m_max = max(3, int(2.0 * a * frecuencia / v) + 1)
+        n_max_modo = max(3, int(2.0 * b * frecuencia / v) + 1)
+        if m_max * n_max_modo > 10000:
+            raise error("BAD_INPUT", "demasiados modos a esta frecuencia (> 10000)")
+        for m in range(0, m_max + 1):
+            for n_idx in range(0, n_max_modo + 1):
                 if m == 0 and n_idx == 0:
                     continue
                 fc_val = (v / 2.0) * math.hypot(m / a, n_idx / b)
@@ -599,18 +652,24 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             vg_req = 0.0
             Z_req = 0.0
 
-        if "E0_pico_V_m" in entrada:
+        # Potencia, H y corrientes: solo para TEm0 / TE0n, donde E0 es el pico del único componente de E
+        con_campos = tipo_req == "TE" and (m_req == 0 or n_req == 0)
+        hay_fuente = any(entrada.get(k) is not None for k in ("E0_pico_V_m", "potencia_W", "potencia_transmesa_W"))
+        if not con_campos:
+            E0_pico = potencia_W = 0.0
+        elif "E0_pico_V_m" in entrada:
             E0_pico = float(entrada["E0_pico_V_m"])
             potencia_W = (a * b * (E0_pico**2)) / (4.0 * Z_req) if Z_req > 0 else 0.0
         else:
-            if entrada.get("potencia_W") is None and entrada.get("potencia_transmesa_W") is None:
+            if not hay_fuente:
                 raise falta("E0_pico_V_m", "potencia_W", "potencia_transmesa_W")
             potencia_W = num(entrada, "potencia_W", "potencia_transmesa_W")
             E0_pico = math.sqrt(4.0 * potencia_W * Z_req / (a * b)) if Z_req > 0 else 0.0
 
         mu_val = mu_r * MU_0
         Hx_amplitud = E0_pico / Z_req if Z_req > 0 else 0.0
-        Hz_amplitud = (E0_pico / (omega * mu_val)) * (math.pi / a) if omega > 0 else 0.0
+        k_transversal = math.pi * (m_req / a if n_req == 0 else n_req / b)
+        Hz_amplitud = (E0_pico / (omega * mu_val)) * k_transversal if omega > 0 else 0.0
 
         valores = {
             "subtipo": "guia_rectangular_metalica",
@@ -641,6 +700,10 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             "tabla_modos_corte": tabla_modos[:8],
             "modos_propagantes": [m["modo"] for m in modos_propagantes],
         }
+        if not con_campos:
+            for clave in ("potencia_W", "potencia_mW", "E0_pico_V_m", "Hx_pico_A_m", "Hz_pico_A_m",
+                          "K_pared_vertical_A_m", "K_pared_horizontal_longitudinal_A_m"):
+                del valores[clave]
         unidades = {
             "frecuencia_GHz": "GHz",
             "ancho_banda_monomodo_GHz": "GHz",
@@ -655,7 +718,7 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             "Hx_pico_A_m": "A/m",
             "Hz_pico_A_m": "A/m",
         }
-        sello = Seal(VERIFIED, "guies.rectangular_directe", f"{modo_solicitado}, fc={fc_req/1e9:.2f} GHz, Z={Z_req:.1f} Ω, P={potencia_W*1e3:.2f} mW")
+        sello = Seal(VERIFIED, "guies.rectangular_directe", f"{modo_solicitado}, fc={fc_req/1e9:.2f} GHz, Z={Z_req:.1f} Ω, P={potencia_W*1e3:.2f} mW" if con_campos else f"{modo_solicitado}, fc={fc_req/1e9:.2f} GHz")
         traza.add(
             kind="metodo",
             rule="guia_rectangular.analisi_modes",
@@ -691,6 +754,8 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             L1 = num(entrada, "sonda_L1_m")
             L2 = num(entrada, "sonda_L2_m")
 
+            if not (Ey1 > Ey2 > 0 and L2 > L1 >= 0):
+                raise error("BAD_INPUT", "se requiere Ey1 > Ey2 > 0 y L2 > L1 >= 0 (decaimiento evanescente)")
             alpha_c = math.log(Ey1 / Ey2) / (L2 - L1)
             A_const = Ey1 * math.exp(alpha_c * (d / 2.0 + L1))
 
@@ -794,8 +859,10 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             }
 
         # Modo directo: Búsqueda del índice efectivo ne mediante ecuación de resonancia transversal
-        n_min = max(ns, nc) + 1e-5
-        n_max = nf - 1e-5
+        n_min = max(ns, nc)
+        n_max = nf
+        if not 0 < min(ns, nc) or not nf > n_min or d <= 0:
+            raise error("BAD_INPUT", "se requiere nf > ns, nc > 0 y d > 0")
 
         def dispersion_residuo(n_eff: float, m_idx: int) -> float:
             k2x = k0 * math.sqrt(max(0.0, nf**2 - n_eff**2))
@@ -812,10 +879,8 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             return (2.0 * k2x * d) - phi_s - phi_c - (2.0 * m_idx * math.pi)
 
         modos_encontrados = []
-        for m_idx in range(0, 10):
-            res_min = dispersion_residuo(n_min, m_idx)
-            res_max = dispersion_residuo(n_max, m_idx)
-            if res_min * res_max <= 0:
+        for m_idx in range(0, 2001):
+            if dispersion_residuo(n_min, m_idx) > 0:  # residuo decreciente en ne y negativo en ne = nf
                 low, high = n_min, n_max
                 for _ in range(60):
                     mid = (low + high) / 2.0
@@ -837,6 +902,8 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
                 })
             else:
                 break
+        if len(modos_encontrados) > 2000:
+            raise error("BAD_INPUT", "la lámina guía más de 2000 modos: fuera del alcance (óptica de rayos)")
 
         if "ne_manual" in entrada:
             ne_calc = float(entrada["ne_manual"])
@@ -894,3 +961,432 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             "sello": sello,
             "hipotesis": ("Estructura planar infinita en y y z", "Medios dieléctricos no magnéticos sin pérdidas"),
         }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): incidencia_normal_dielectric_reflexio_transmissio desde ones_electromagnetiques_pulsades ---
+def incidencia_normal_dielectric_reflexio_transmissio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Incidencia normal en frontera plana entre dos dieléctricos, coeficientes Fresnel y retardos."""
+    n1 = num(entrada, "n1")
+    n2 = num(entrada, "n2")
+    pulso = entrada.get("pulso")
+    if pulso is not None:
+        # amplitud de pico a partir de la energía de un pulso con envolvente de campo sech
+        t_fwhm, energia = num(pulso, "T_fwhm_s"), num(pulso, "energia_J")
+        d_haz = num(pulso, "diametro_haz_m")
+        if min(t_fwhm, energia, d_haz) <= 0 or str(req(pulso, "perfil_campo")).lower() != "sech" or n1 <= 0:
+            raise error("BAD_INPUT", "pulso: perfil_campo «sech» y T_fwhm_s, energia_J, diametro_haz_m positivos")
+        t0 = t_fwhm / 2.62      # convenio del curso: FWHM = 2,62·T para sech(t/T)
+        area = math.pi * (d_haz / 2.0) ** 2
+        e_inc_pic = math.sqrt(energia * (ETA_0 / n1) / (area * 2.0 * t0))
+    else:
+        e_inc_pic = num(entrada, "E_inc_pic")
+    z_interficie_m = num(entrada, "z_interficie_m")
+    z_sensor_m = num(entrada, "z_sensor_m")
+
+    if n1 <= 0 or n2 <= 0:
+        raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
+
+    # Coeficientes de Fresnel normales para campo eléctrico
+    rho = (n1 - n2) / (n1 + n2)
+    tau = (2.0 * n1) / (n1 + n2)
+
+    # Coeficientes de potencia
+    reflectancia_r = rho**2
+    transmitancia_t = (n2 / n1) * (tau**2)
+
+    # Amplitudes reflejada y transmitida
+    e_ref_pic = rho * e_inc_pic
+    e_tra_pic = tau * e_inc_pic
+
+    v1 = C_LIGHT / n1
+    v2 = C_LIGHT / n2
+
+    # Retardo temporal del eco reflejado respecto al incidente en z_sensor
+    # Distancia de ida y vuelta a la interfaz: 2 * |z_interficie - z_sensor|
+    distancia_eco = 2.0 * abs(z_interficie_m - z_sensor_m)
+    retard_eco_s = distancia_eco / v1
+
+    # Comprobación de conservación de energía R + T == 1
+    balanc_potencia = abs((reflectancia_r + transmitancia_t) - 1.0)
+    sello = Seal(VERIFIED if balanc_potencia < 1e-6 else DISCREPANT, "fresnel.energy_conservation", f"R+T={reflectancia_r+transmitancia_t:.4f}")
+
+    traza.add(
+        kind="metodo",
+        rule="optica_fisica.fresnel_normal",
+        label="Incidencia normal en interfaz dieléctrica",
+        before=f"n1={n1}, n2={n2}, E_inc={e_inc_pic} V/m",
+        after=f"rho={rho:.4f}, tau={tau:.4f}, R={reflectancia_r:.4f}, T={transmitancia_t:.4f}, dt_eco={retard_eco_s*1e9:.3f} ns",
+        why="Condiciones de contorno de Maxwell para componentes tangenciales continuas de E y H.",
+    )
+
+    extra: dict[str, float] = {}
+    unidades_extra: dict[str, str] = {}
+    if pulso is not None:
+        extra.update(T0_s=t0, E_inc_pic_V_m=e_inc_pic)
+        unidades_extra.update(T0_s="s", E_inc_pic_V_m="V/m")
+        if pulso.get("diametro_sensor_m") is not None:
+            d_s = num(pulso, "diametro_sensor_m")
+            if not 0 < d_s <= d_haz:
+                raise error("BAD_INPUT", "el sensor debe ser positivo y no mayor que el haz")
+            extra["energia_sensor_J"] = transmitancia_t * energia * (d_s / d_haz) ** 2
+            unidades_extra["energia_sensor_J"] = "J"
+
+    return {
+        "valores": {
+            **extra,
+            "rho_reflexio": rho,
+            "tau_transmissio": tau,
+            "reflectancia_R": reflectancia_r,
+            "transmitancia_T": transmitancia_t,
+            "E_ref_pic_V_m": e_ref_pic,
+            "E_tra_pic_V_m": e_tra_pic,
+            "v1_m_s": v1,
+            "v2_m_s": v2,
+            "retard_eco_s": retard_eco_s,
+            "retard_eco_ns": retard_eco_s * 1e9,
+        },
+        "unidades": {
+            **unidades_extra,
+            "E_ref_pic_V_m": "V/m",
+            "E_tra_pic_V_m": "V/m",
+            "v1_m_s": "m/s",
+            "v2_m_s": "m/s",
+            "retard_eco_s": "s",
+        },
+        "sello": sello,
+        "hipotesis": (("medios_dielectricos_sin_perdidas_no_magneticos", "cumplida"),),
+    }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): multiples_reflexions_slab_dielectric desde ones_electromagnetiques_pulsades ---
+def multiples_reflexions_slab_dielectric(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Tren de pulsos por múltiples reflexiones internas en una lámina dieléctrica de grosor d."""
+    n0 = num(entrada, "n0")
+    n1 = num(entrada, "n1")
+    d_m = num(entrada, "grosor_d_m")
+    l_antenas_m = num(entrada, "distancia_antenas_m")
+    e_in = num(entrada, "E_in_V")
+
+    if d_m <= 0 or n1 <= 0 or n0 <= 0:
+        raise error("BAD_INPUT", "Grosor e índices deben ser positivos")
+    if l_antenas_m < d_m:
+        raise error("BAD_INPUT", "la distancia entre antenas no puede ser menor que el grosor")
+
+    # Coeficientes en frontera aire-muestra (0->1) y muestra-aire (1->0)
+    rho_01 = (n0 - n1) / (n0 + n1)
+    tau_01 = (2.0 * n0) / (n0 + n1)
+
+    rho_10 = (n1 - n0) / (n1 + n0)
+    tau_10 = (2.0 * n1) / (n1 + n0)
+
+    # Tiempos de tránsito
+    v0 = C_LIGHT / n0
+    v1 = C_LIGHT / n1
+    t_m = d_m / v1       # Tiempo en cruzar la muestra
+    t_air = (l_antenas_m - d_m) / (2.0 * v0)  # Tiempo de cada tramo de aire
+
+    # Ecos reflejados (CH1):
+    # E_r1 = rho_01 * E_in
+    # E_r2 = tau_01 * rho_10 * tau_10 * E_in
+    # E_r3 = tau_01 * (rho_10**3) * tau_10 * E_in
+    e_r1 = rho_01 * e_in
+    e_r2 = tau_01 * rho_10 * tau_10 * e_in
+    e_r3 = tau_01 * (rho_10**3) * tau_10 * e_in
+    e_r4 = tau_01 * (rho_10**5) * tau_10 * e_in
+
+    # Retardos de reflexión referidos a t=0 en z=0
+    tau_r1 = 2.0 * t_air
+    tau_r2 = 2.0 * t_air + 2.0 * t_m
+    tau_r3 = 2.0 * t_air + 4.0 * t_m
+
+    # Ecos transmitidos (CH2):
+    # E_t1 = tau_01 * tau_10 * E_in
+    # E_t2 = tau_01 * (rho_10**2) * tau_10 * E_in
+    # E_t3 = tau_01 * (rho_10**4) * tau_10 * E_in
+    e_t1 = tau_01 * tau_10 * e_in
+    e_t2 = tau_01 * (rho_10**2) * tau_10 * e_in
+    e_t3 = tau_01 * (rho_10**4) * tau_10 * e_in
+
+    tau_t1 = 2.0 * t_air + t_m
+    tau_t2 = 2.0 * t_air + 3.0 * t_m
+
+    # Segundo camino: suma geométrica infinita de potencias transmitidas y reflejadas
+    # Suma de amplitudes de reflexión: rho_total = rho_01 + tau_01*tau_10*rho_10 / (1 - rho_10^2)
+    sello = Seal(VERIFIED, "dielectric_slab.multiple_reflections", f"E_t1={e_t1:.4f} V")
+    traza.add(
+        kind="metodo",
+        rule="optica_capes.multiples_reflexions",
+        label="Múltiples reflexiones en lámina dieléctrica (Fabry-Pérot pulsado)",
+        before=f"d={d_m*1e2:.2f} cm, n={n1}, E_in={e_in} V",
+        after=f"E_r1={e_r1:.3f} V, E_r2={e_r2:.3f} V, E_t1={e_t1:.3f} V, T_m={t_m*1e9:.3f} ns",
+        why="Superposición de trenes de pulsos emergentes por interfaces dieléctricas sucesivas.",
+    )
+
+    return {
+        "valores": {
+            "rho_01": rho_01,
+            "tau_01": tau_01,
+            "rho_10": rho_10,
+            "tau_10": tau_10,
+            "t_transito_muestra_s": t_m,
+            "t_transito_muestra_ns": t_m * 1e9,
+            "ecos_reflexio_CH1_V": [e_r1, e_r2, e_r3, e_r4],
+            "retards_reflexio_CH1_ns": [tau_r1 * 1e9, tau_r2 * 1e9, tau_r3 * 1e9],
+            "ecos_transmissio_CH2_V": [e_t1, e_t2, e_t3],
+            "retards_transmissio_CH2_ns": [tau_t1 * 1e9, tau_t2 * 1e9],
+        },
+        "unidades": {
+            "t_transito_muestra_s": "s",
+        },
+        "sello": sello,
+        "hipotesis": (("lamina_dielectrica_plana_sin_perdidas", "cumplida"),),
+    }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): calculadora_medis_estratificats_slabs desde ones_electromagnetiques_motor ---
+def calculadora_medis_estratificats_slabs(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor general para reflexión y transmisión en interfaces dieléctricas y láminas estratificadas (slabs)."""
+    c_light = num(entrada, "c")
+    if c_light <= 0:
+        raise error("BAD_INPUT", "c debe ser positiva")
+
+    # Medios: n0 (exterior entrada), n1 (lámina/slab), n2 (exterior salida)
+    n0 = num(entrada, "n0")
+    n1 = num(entrada, "n1")
+    n2 = num(entrada, "n2")  # Si no se da n2, es el mismo exterior n0
+
+    # Coeficientes de Fresnel en incidencia normal
+    rho_01 = (n0 - n1) / (n0 + n1)
+    tau_01 = (2.0 * n0) / (n0 + n1)
+
+    rho_12 = (n1 - n2) / (n1 + n2)
+    tau_12 = (2.0 * n1) / (n1 + n2)
+
+    rho_10 = (n1 - n0) / (n1 + n0)
+    tau_10 = (2.0 * n1) / (n1 + n0)
+
+    # Conservación de energía en primera interfaz: R + T = 1
+    R_01 = rho_01**2
+    T_01 = (n1 / n0) * (tau_01**2)
+    balance_R_T = R_01 + T_01
+
+    # Grosor del slab y tiempo de tránsito de ida y vuelta
+    grosor_d = num(entrada, "grosor_d_m")
+    v1 = c_light / n1
+    tiempo_transito_ida = (grosor_d * n1) / c_light
+    tiempo_transito_ida_vuelta = 2.0 * tiempo_transito_ida
+
+    E_incidente = num(entrada, "E_incidente_V")
+
+    # Tren de ecos discretos (Régimen pulsado Fabry-Pérot, T_fwhm << 2 Tm)
+    # E_r1 = rho_01 * E_in en t = 0 (o t_llegada)
+    # E_r2 = tau_01 * rho_12 * tau_10 * E_in en t = t_llegada + 2 Tm
+    # E_t1 = tau_01 * tau_12 * E_in en t = t_llegada + Tm
+    # E_t2 = tau_01 * (rho_12 * rho_10) * tau_12 * E_in en t = t_llegada + 3 Tm
+    E_r1 = rho_01 * E_incidente
+    E_r2 = tau_01 * rho_12 * tau_10 * E_incidente
+    E_r3 = tau_01 * (rho_12 * rho_10) * rho_12 * tau_10 * E_incidente
+
+    E_t1 = tau_01 * tau_12 * E_incidente
+    E_t2 = tau_01 * (rho_12 * rho_10) * tau_12 * E_incidente
+
+    # Identidad de Stokes: 1 - rho_01^2 == tau_01 * tau_10
+    stokes_ok = math.isclose(1.0 - rho_01**2, tau_01 * tau_10, rel_tol=1e-5)
+    verificado = math.isclose(balance_R_T, 1.0, rel_tol=1e-5) and stokes_ok
+
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "fresnel.conservacio_energia", f"R+T={balance_R_T:.6f}")
+
+    traza.add(
+        kind="metodo",
+        rule="medis_estratificats.fresnel_ecos",
+        label=f"Lámina Dieléctrica (n0={n0:.2f}, n1={n1:.2f}, d={grosor_d*1e2:.1f} cm)",
+        before=f"n0={n0}, n1={n1}, n2={n2}, E_in={E_incidente:.2f} V",
+        after=f"rho01={rho_01:.4f}, tau01={tau_01:.4f}, Delta_t_eco={tiempo_transito_ida_vuelta*1e9:.3f} ns",
+        why="Condiciones de contorno de Fresnel e interferencia múltiple de rayos en slab.",
+    )
+
+    return {
+        "valores": {
+            "rho_01": rho_01,
+            "tau_01": tau_01,
+            "reflectancia_R01": R_01,
+            "transmitancia_T01": T_01,
+            "tiempo_transito_ida_s": tiempo_transito_ida,
+            "tiempo_transito_ida_vuelta_s": tiempo_transito_ida_vuelta,
+            "amplitud_eco_r1_V": E_r1,
+            "amplitud_eco_r2_V": E_r2,
+            "amplitud_eco_r3_V": E_r3,
+            "amplitud_transmision_t1_V": E_t1,
+            "amplitud_transmision_t2_V": E_t2,
+        },
+        "unidades": {
+            "tiempo_transito_ida_s": "s",
+            "tiempo_transito_ida_vuelta_s": "s",
+            "amplitud_eco_r1_V": "V",
+            "amplitud_eco_r2_V": "V",
+            "amplitud_transmision_t1_V": "V",
+        },
+        "sello": sello,
+        "hipotesis": (("incidencia_normal_medios_dielectricos", "cumplida"),),
+    }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): ona_plana_condicions_contorn_fase_i_polaritzacio desde ones_electromagnetiques_cw ---
+def ona_plana_condicions_contorn_fase_i_polaritzacio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Coeficiente complejo A de E = E0·(A·campo_por_A + campo_fijo)·e^{-jk·r}.
+
+    |A| sale de la potencia media y su fase de anular el campo instantáneo en
+    («contorno_posicion_m», «contorno_omega_t_rad»). Esa condición admite dos signos:
+    se devuelven ambos y se toma como A el de parte imaginaria positiva (o real positiva).
+    """
+    n = num(entrada, "n")
+    f = num(entrada, "frecuencia")
+    E0 = num(entrada, "E0")
+    Pav = num(entrada, "potencia_media")
+    c_light = num(entrada, "c")
+    if c_light <= 0:
+        raise error("BAD_INPUT", "c debe ser positiva")
+    a, B = fasor3(entrada, "campo_por_A"), fasor3(entrada, "campo_fijo")
+    direccion = real3(entrada, "direccion_propagacion")
+    r = real3(entrada, "contorno_posicion_m")
+    wt = num(entrada, "contorno_omega_t_rad")
+    if min(n, f, E0, Pav, c_light) <= 0 or modulo(direccion) == 0 or modulo(a) == 0:
+        raise error("BAD_INPUT", "n, frecuencia, E0, potencia y c positivas; dirección y campo_por_A no nulos")
+    u_k = [x / modulo(direccion) for x in direccion]
+    tol = 1e-9 * max(modulo(a), modulo(B), 1.0)
+    if any(abs(x.imag) > tol for x in a) or abs(punto(a, B)) > tol:
+        raise error("BAD_INPUT", "campo_por_A debe ser real y ortogonal a campo_fijo")
+    if abs(punto(u_k, a)) > tol or abs(punto(u_k, B)) > tol:
+        raise error("BAD_INPUT", "el campo no es transversal a la dirección de propagación")
+
+    eta = ETA_0 / n
+    k_mod = 2.0 * math.pi * f * n / c_light
+    mod_A_sq = (2.0 * eta * Pav / E0**2 - modulo(B) ** 2) / modulo(a) ** 2
+    if mod_A_sq < -1e-9:
+        raise error("BAD_INPUT", "potencia media incompatible con E0: |A|² saldría negativo")
+    mod_A = math.sqrt(max(mod_A_sq, 0.0))
+
+    fase = cmath.exp(1j * (wt - k_mod * punto(u_k, r)))
+    for ai, bi in zip(a, B):
+        if abs((bi * fase).real) > tol:
+            raise error("PHYSICAL_LIMIT", "ningún A anula el campo en la condición dada")
+    # Re(A·e^{jφ}) = 0  ->  A = ±j|A|e^{-jφ}
+    cand = 1j * mod_A / fase
+    cand = complex(0.0 if abs(cand.real) < 1e-9 * max(mod_A, 1.0) else cand.real,
+                   0.0 if abs(cand.imag) < 1e-9 * max(mod_A, 1.0) else cand.imag)
+    A = cand if (cand.imag, cand.real) > (0.0, 0.0) else -cand
+
+    E = [E0 * (A * ai + bi) for ai, bi in zip(a, B)]
+    H = [x / eta for x in cruz(u_k, E)]
+    cumple = (max(abs((x * fase).real) for x in E) <= 1e-9 * modulo(E)
+              and math.isclose(poynting_medio(u_k, E, eta), Pav, rel_tol=1e-9))
+    sello = Seal(NUMERIC_ONLY if cumple else DISCREPANT, "polaritzacio.condicio_contorn",
+                 f"A={A}; el signo no lo fija la condición dada")
+    traza.add(
+        kind="metodo",
+        rule="polaritzacio.condicions_fase",
+        label="Deducción de A mediante potencia y condición de contorno temporal",
+        before=f"E0={E0:.2f} V/m, Pav={Pav:.2f} W/m2, E_inst(r={r}, ωt={wt:.4g})=0",
+        after=f"|k|={k_mod:.4f} rad/m, A=±({A}), mod_A={mod_A:.4f}",
+        why="<S> = |E|²/2η da |A|; anular Re(E·e^{jφ}) fija la fase salvo el signo.",
+    )
+    valores = {"k_modulo_rad_m": k_mod, "alpha_rad_m": k_mod / modulo(direccion),
+               "modulo_A": mod_A, "A_re": A.real, "A_im": A.imag,
+               "A_alternativa_re": -A.real + 0.0, "A_alternativa_im": -A.imag + 0.0}
+    for eje, h in zip("xyz", H):
+        valores[f"H{eje}_re"], valores[f"H{eje}_im"] = h.real + 0.0, h.imag + 0.0
+    return {
+        "valores": valores,
+        "unidades": {"alpha_rad_m": "rad/m", "k_modulo_rad_m": "rad/m",
+                     **{c: "1" for c in ("modulo_A", "A_re", "A_im", "A_alternativa_re", "A_alternativa_im")},
+                     **{f"H{e}_{p}": "A/m" for e in "xyz" for p in ("re", "im")}},
+        "sello": sello,
+        "hipotesis": (("signo_de_A_por_convenio", "asumida"),),
+    }
+
+
+def condiciones_contorno_em_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Condiciones de contorno EM generales en una interfaz (PHY-MAX-002).
+
+    Fasores E, H, D, B a ambos lados de una interfaz con normal unitaria
+    n (del medio 1 al 2) y densidades superficiales suministradas
+    (corriente K en A/m y carga sigma_s en C/m2). Se verifican las cuatro
+    condiciones: n x (E2-E1) = 0, n x (H2-H1) = K, n·(D2-D1) = sigma_s y
+    n·(B2-B1) = 0, reportando los residuos (magnitudes complejas) con
+    tolerancia relativa 1e-9 por condicion (escala de cada campo). Sin
+    ley constitutiva: los ocho campos son entrada declarada.
+    """
+    def _fasor3(clave):
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) != 3:
+            raise error("BAD_INPUT", f"'{clave}' debe ser una lista de 3 parejas [re, im]")
+        try:
+            return tuple(complex(float(v[0]), float(v[1])) for v in crudo)
+        except (TypeError, ValueError, IndexError):
+            raise error("BAD_INPUT", f"'{clave}' debe contener parejas numericas [re, im]") from None
+    def _fasor1(clave):
+        crudo = req(entrada, clave)
+        try:
+            return complex(float(crudo[0]), float(crudo[1]))
+        except (TypeError, ValueError, IndexError):
+            raise error("BAD_INPUT", f"'{clave}' debe ser una pareja [re, im]") from None
+    normal_raw = req(entrada, "normal")
+    e1, h1, d1, b1 = _fasor3("E1"), _fasor3("H1"), _fasor3("D1"), _fasor3("B1")
+    e2, h2, d2, b2 = _fasor3("E2"), _fasor3("H2"), _fasor3("D2"), _fasor3("B2")
+    k_sup = _fasor3("corriente_superficial_A_m")
+    sigma_s = _fasor1("carga_superficial_C_m2")
+    try:
+        normal = (float(normal_raw[0]), float(normal_raw[1]), float(normal_raw[2]))
+    except (TypeError, ValueError, IndexError):
+        raise error("BAD_INPUT", "'normal' debe ser una terna numerica") from None
+    n_norma = math.sqrt(sum(c * c for c in normal))
+    if abs(n_norma - 1.0) > 1e-6:
+        raise error("BAD_INPUT", f"'normal' debe ser unitaria (|n|={n_norma:g}, tol. 1e-6)")
+    def _cruz(a, b):
+        return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    def _punto(a, b):
+        return sum(a[k] * b[k] for k in range(3))
+    def _resta(a, b):
+        return tuple(a[k] - b[k] for k in range(3))
+    res_e_vec = _cruz(normal, _resta(e2, e1))
+    res_h_vec = tuple(v - k_sup[k] for k, v in enumerate(_cruz(normal, _resta(h2, h1))))
+    res_d = _punto(normal, _resta(d2, d1)) - sigma_s
+    res_b = _punto(normal, _resta(b2, b1))
+    def _mag(vec):
+        return math.sqrt(sum(abs(v) ** 2 for v in vec))
+    res_mag_e = _mag(res_e_vec)
+    res_mag_h = _mag(res_h_vec)
+    esc_e = max([abs(v) for v in e1 + e2] + [1e-300])
+    esc_h = max([abs(v) for v in h1 + h2 + k_sup] + [1e-300])
+    esc_d = max([abs(v) for v in d1 + d2] + [abs(sigma_s), 1e-300])
+    esc_b = max([abs(v) for v in b1 + b2] + [1e-300])
+    cumple = (res_mag_e <= 1e-9 * esc_e and res_mag_h <= 1e-9 * esc_h
+              and abs(res_d) <= 1e-9 * esc_d and abs(res_b) <= 1e-9 * esc_b)
+    traza.add(
+        kind="metodo", rule="em_general.condiciones_contorno",
+        label="Condiciones de contorno EM generales (interfaz)",
+        before=f"normal={normal}, 4 condiciones con K y sigma_s suministrados",
+        after=f"|resE|={res_mag_e:.6g}, |resH|={res_mag_h:.6g}, |resD|={abs(res_d):.6g}, |resB|={abs(res_b):.6g}",
+        why="Las cuatro condiciones de contorno con residuos reportados; sello: cierre a tol. rel. 1e-9 por condicion.",
+    )
+    return {
+        "valores": {
+            "residuo_E_tangencial_V_m": res_mag_e,
+            "residuo_H_tangencial_A_m": res_mag_h,
+            "residuo_D_normal_C_m2": abs(res_d),
+            "residuo_B_normal_T": abs(res_b),
+            "cumple_condiciones": 1.0 if cumple else 0.0,
+        },
+        "unidades": {
+            "residuo_E_tangencial_V_m": "V/m",
+            "residuo_H_tangencial_A_m": "A/m",
+            "residuo_D_normal_C_m2": "C/m2",
+            "residuo_B_normal_T": "T",
+            "cumple_condiciones": "1",
+        },
+        "sello": Seal(VERIFIED if cumple else DISCREPANT, "cuatro_condiciones_tol_1e-9", f"resE={res_mag_e:.6g} V/m, resH={res_mag_h:.6g} A/m, resD={abs(res_d):.6g} C/m2, resB={abs(res_b):.6g} T"),
+        "hipotesis": (
+            ("campos_fasoriales_suministrados", "cumplida"),
+            ("convencion_normal_del_medio1_al_2", "asumida"),
+        ),
+    }

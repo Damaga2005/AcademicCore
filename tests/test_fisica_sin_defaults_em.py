@@ -21,6 +21,7 @@ operaciones de ``examens_upc_electromagnetisme`` que solo delegan en ellos.
 from __future__ import annotations
 
 import ast
+from conftest import arbol_ast
 import math
 from pathlib import Path
 
@@ -68,7 +69,7 @@ def _modulo(op):
 def test_em_no_tiene_get_con_valor_por_defecto():
     hallados = []
     for mod in EM:
-        for n in ast.walk(ast.parse((RAIZ / f"{mod}.py").read_text(encoding="utf-8"))):
+        for n in ast.walk(arbol_ast((RAIZ / f"{mod}.py"))):
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" \
                     and len(n.args) >= 2:
                 hallados.append(f"{mod}.py:{n.lineno}: {ast.unparse(n)[:80]}")
@@ -78,7 +79,7 @@ def test_em_no_tiene_get_con_valor_por_defecto():
 def test_ningun_fichero_tapa_los_ayudantes_de_contrato():
     tapados = []
     for f in sorted(RAIZ.glob("*.py")):
-        arbol = ast.parse(f.read_text(encoding="utf-8"))
+        arbol = arbol_ast(f)
         importados = {a.asname or a.name for n in ast.walk(arbol) if isinstance(n, ast.ImportFrom)
                       and (n.module or "").endswith("physics.contrato") for a in n.names}
         for n in ast.walk(arbol):
@@ -100,7 +101,7 @@ def _corpus():
 
 def test_toda_operacion_em_tiene_muestra_completa():
     ops, _ = _corpus()
-    assert len(ops) == 72
+    assert len(ops) == 72  # 72 antes de mover ops a cw/guies/optica (§9.175); + multipolos_cargas_puntuales (§9.190) + singularidades_campos_electrostaticos (§9.194)
     for op in ops:
         _calc(op, M.MUESTRAS[op])
 
@@ -254,7 +255,7 @@ def test_ningun_literal_de_entrada_repite_claves():
     raiz = Path(__file__).resolve().parent
     repetidas = []
     for f in [*sorted(raiz.glob("test_*.py")), RAIZ / "muestras.py"]:
-        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+        for n in ast.walk(arbol_ast(f)):
             if isinstance(n, ast.Dict):
                 claves = [k.value for k in n.keys if isinstance(k, ast.Constant)]
                 repetidas += [f"{f.name}:{n.lineno}: {k}" for k in set(claves) if claves.count(k) > 1]

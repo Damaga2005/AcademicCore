@@ -286,3 +286,100 @@ def test_dominio_lateral():
         fem_thermal_plate_2d(
             **KW, edge_convection_bc=(("right", D(1), D(300)),
                                       ("right", D(2), D(300))))
+
+
+def test_lateral_tabular_constante_equivale_a_constante():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    base = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(400)),))
+    tab = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(400), None,
+                           ((D(200), D(7)), (D(600), D(7)))),))
+    for rb, rt in zip(base.temperatures_k, tab.temperatures_k):
+        assert [float(v) for v in rb] == pytest.approx(
+            [float(v) for v in rt], abs=1e-8)
+
+
+def test_lateral_tabular_lineal_equivale_potencia_1():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    power = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(300), None, D(1)),))
+    tab = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_convection_bc=(("right", D(50), D(300), None,
+                           ((D(300), D(1)), (D(600), D(2)))),))
+    for rp, rt in zip(power.temperatures_k, tab.temperatures_k):
+        assert [float(v) for v in rp] == pytest.approx(
+            [float(v) for v in rt], abs=1e-8)
+
+
+def test_lateral_tabular_invalido():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    with pytest.raises(ControlError):
+        fem_thermal_plate_2d(
+            **KW, dirichlet_temperatures_k=dirs,
+            edge_convection_bc=(("right", D(50), D(400), None,
+                               ((D(200), D(1)),)),))
+    with pytest.raises(ControlError):
+        fem_thermal_plate_2d(
+            **KW, dirichlet_temperatures_k=dirs,
+            edge_convection_bc=(("right", D(50), D(400), None,
+                               ((D(500), D(1)), (D(600), D(2)))),))
+
+
+def test_lateral_rad_tabular_constante_equivale():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    base = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_radiation_bc=(("top", D("0.9"), D(300)),),
+        volumetric_heat_w_m3=D(1000))
+    tab = fem_thermal_plate_2d(
+        **KW, dirichlet_temperatures_k=dirs,
+        edge_radiation_bc=(("top", D("0.9"), D(300), None,
+                          ((D(200), D(3)), (D(600), D(3)))),),
+        volumetric_heat_w_m3=D(1000))
+    for rb, rt in zip(base.temperatures_k, tab.temperatures_k):
+        assert [float(v) for v in rb] == pytest.approx(
+            [float(v) for v in rt], abs=1e-8)
+
+
+def test_lateral_tabular_transitorio_constante():
+    dirs = tuple((0, j, D(300)) for j in range(4))
+    init = tuple(tuple(D(350) for _ in range(5)) for _ in range(4))
+    kwt = dict(density_kg_m3=D(2700), specific_heat_j_kg_k=D(900),
+               initial_temperatures_k=init, dirichlet_temperatures_k=dirs,
+               volumetric_heat_w_m3=D(1000), duration_s=D(5000), step_s=D(500))
+    base = fem_thermal_plate_2d_transient(
+        **KW, **kwt, edge_convection_bc=(("right", D(50), D(400)),))
+    tab = fem_thermal_plate_2d_transient(
+        **KW, **kwt,
+        edge_convection_bc=(("right", D(50), D(400), None,
+                           ((D(200), D(7)), (D(600), D(7)))),))
+    for rb, rt in zip(base.temperatures_k, tab.temperatures_k):
+        assert [float(v) for v in rb] == pytest.approx(
+            [float(v) for v in rt], abs=1e-8)
+
+
+def test_tabular_modos_extrapolacion():
+    from academic_core.domain.circuits.control.errors import ControlStatus
+    from academic_core.domain.circuits.orbital.fem_thermal import (
+        _parse_tempdep,
+        _tempdep_factor,
+    )
+
+    pairs = ((D(300), D(1)), (D(600), D(2)))
+    mc = _parse_tempdep(pairs, D(300), "h(T)")
+    ml = _parse_tempdep(("table", pairs, "linear"), D(300), "h(T)")
+    me = _parse_tempdep(("table", pairs, "error"), D(300), "h(T)")
+    assert _tempdep_factor(mc, 900.0, 300.0) == pytest.approx(2.0)
+    assert _tempdep_factor(ml, 900.0, 300.0) == pytest.approx(3.0)
+    assert _tempdep_factor(("power", 1.0), 900.0, 300.0) == pytest.approx(3.0)
+    assert _tempdep_factor(ml, 450.0, 300.0) == pytest.approx(1.5)
+    with pytest.raises(ControlError) as exc:
+        _tempdep_factor(me, 900.0, 300.0)
+    assert exc.value.status is ControlStatus.UNSUPPORTED
+    with pytest.raises(ControlError):
+        _parse_tempdep(("table", pairs, "bogus"), D(300), "h(T)")

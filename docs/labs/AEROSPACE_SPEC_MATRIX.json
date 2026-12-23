@@ -1,45 +1,45 @@
 {
   "provenance": [
     {
-      "bytes": 165757,
+      "bytes": 168259,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "a28d62828691e129f84fa6f6565f74af4e98684646bb3e8c7c1ee9e765fb684c",
+      "sha256": "4bd41ebefe78f5c5ce2718077ba4f08963c01efdd34cc34c38200498ce4abc05",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 21063,
+      "bytes": 26283,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "25d1bfd372f874edc616e9083cadd2ca5d06771e9cef69a67a225a00128c1a40",
+      "sha256": "1984556fbe78cb8514ccdd1111f146a7c9b12dbe9795eb9d2261113b4f2ce225",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 238521,
+      "bytes": 259893,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "71c474e34e5334e83fa41782d0a5740d3a342d8310ea7afc34bee91d54cbb5ef",
+      "sha256": "b7482558bbb0581af3c1d80a3c664d433a4459e73d9c8da83f44809ff2f50dfb",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 116271,
+      "bytes": 133147,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "7fe811757efc51097d8dd1c020f22616f1a7f9568049747d96f6efb2a9d023c2",
+      "sha256": "b69eab8e88b65d712d41afe486e25399aa8b317f50b39022dbef32163a5fe746",
       "source_id": "catalogo-cobertura"
     },
     {
-      "bytes": 32666,
+      "bytes": 40691,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/system_model.py",
-      "sha256": "ad19e242f2f3ffc51c0313d68ef0f8f4fba56493fba5f464f919eaf296027dca",
+      "sha256": "98845baa7279f96b6b3f0478ee7c3fe80cc847997acdbb5d34244d50c10d258c",
       "source_id": "modelo-sistema"
     },
     {
-      "bytes": 5341,
+      "bytes": 5380,
       "kind": "code",
       "path": "src/academic_core/domain/circuits/orbital/advanced_orbit.py",
-      "sha256": "e2aed04cd518c4f6049f0f838b62c10e3ee841dbbd7a88640e91a411d4e13dc0",
+      "sha256": "c3aeb206e06d812cdabae79a6eb2c4f2008c3ec98fa991e51b5e0beb9f9ee2b1",
       "source_id": "motor-orbital-avanzado"
     },
     {
@@ -145,19 +145,23 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "`mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos integrados desde sectores `mission_rollup_from_fine_budgets` (EPS/térmica/propulsión/enlace calculados; capa 85)",
+      "evidence": "`mission_rollup` en `system_model.py` (masa/potencia/datos/térmico/Δv integrados y margen de enlace como dato; capa 41); presupuestos finos integrados desde sectores `mission_rollup_from_fine_budgets` (EPS/térmica/propulsión/enlace calculados; capa 85) + adaptador de actitud (potencia de rueda como dato, dimensionado validado con `reaction_wheel_sizing`) y rollup de flota multi-misión `mission_fleet_rollup` (totales, márgenes mínimos, ready conjunto; capa 283) y flota desde dicts `mission_fleet_rollup_from_dicts` con solver de panel `mission_fleet_ui` (capa 286)",
       "evidence_paths": [],
       "evidence_refs": [
         "mission_rollup",
         "system_model.py",
-        "mission_rollup_from_fine_budgets"
+        "mission_rollup_from_fine_budgets",
+        "reaction_wheel_sizing",
+        "mission_fleet_rollup",
+        "mission_fleet_rollup_from_dicts",
+        "mission_fleet_ui"
       ],
       "req_id": "AE-SYS-003",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"
     },
     {
-      "evidence": "`ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41), unificados con los SHA citados en validación/búsqueda en `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json` (capa 86)",
+      "evidence": "`ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41), unificados con los SHA citados en validación/búsqueda en `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json` (capa 86); artefactos oficiales GATE 2026 archivados en `docs/labs/sources/gate-2026/` (QP+AK de EC y AE con sha256 citados en validación) y marcados `in_repo`/`archived` por el propio registro (capa 283); el resto de fuentes externas sigue como hash + cita (archivados en el repo: GATE 2026 x4 + MIT props + ETSI TR 102 376-1 = 6 ficheros; TU Delft AE1102 x3 queda como hash + cita (corrección 2026-12-16: el texto decía 9 y esos PDF no están versionados), capa 286)",
       "evidence_paths": [
         "docs/labs/AEROSPACE_SPEC_MATRIX.json",
         "tools/aero_provenance_registry.py"
@@ -167,7 +171,10 @@
         "system_model.py",
         "docs/labs/AEROSPACE_SPEC_MATRIX.json",
         "tools/aero_provenance_registry.py",
-        "AEROSPACE_PROVENANCE_REGISTRY.json"
+        "AEROSPACE_PROVENANCE_REGISTRY.json",
+        "docs/labs/sources/gate-2026/",
+        "in_repo",
+        "archived"
       ],
       "req_id": "AE-SYS-004",
       "status": "IMPLEMENTADO (básico)",
@@ -225,50 +232,61 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Etapas Tsiolkovsky secuenciales (`rocket.py`), ascenso multietapa con pérdidas (`multistage_ascent`) y eventos de staging/guiado `ascent_event_sequence` (capa 78); eventos integrados en problemas de enunciado: no",
+      "evidence": "Etapas Tsiolkovsky secuenciales (`rocket.py`), ascenso multietapa con pérdidas (`multistage_ascent`) y eventos de staging/guiado `ascent_event_sequence` (capa 78) y eventos integrados en problemas de enunciado (`ascenso_varias_etapas_con_eventos` en `problems.py` + solver de panel `ascent_event_sequence` ya existente, capa 282: el mismo enunciado que `ascenso_varias_etapas` devuelve el resultado del integrador y la secuencia de eventos, con cruce fail-closed del Δv ideal total rel 1e-9; test `tests/test_aero_ascenso_giro.py::test_statement_multistage_with_events`)",
       "evidence_paths": [],
       "evidence_refs": [
         "rocket.py",
         "multistage_ascent",
-        "ascent_event_sequence"
+        "ascent_event_sequence",
+        "ascenso_varias_etapas_con_eventos",
+        "problems.py",
+        "ascent_event_sequence",
+        "ascenso_varias_etapas",
+        "tests/test_aero_ascenso_giro.py::test_statement_multistage_with_events"
       ],
       "req_id": "AE-LCH-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
-      "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60) y dispersión Monte Carlo `launch_ascent_monte_carlo` (factores gauss sobre empuje/ρ0/Cd·A, semilla fija; capa 74); viento/guiado: no (AE-LCH-001)",
+      "evidence": "Pérdidas gravitatorias y ascenso vertical (`problems.ascent`/`ascenso_giro_gravitatorio`)Max-Q/Mach/cargas con atmósfera exponencial como datos `launch_ascent_maxq` (capa 60) y dispersión Monte Carlo `launch_ascent_monte_carlo` (factores gauss sobre empuje/ρ0/Cd·A, semilla fija; capa 74); viento/guiado integrados en AE-LCH-001 (IMPLEMENTADO básico desde la capa 282); atmósfera US76 embebida como opción `atmosphere_model=\"us76\"` en Max-Q/MC además de la exponencial como datos (capa 283; el multietapa ya era US76) y perfil de viento tabular por altitud (interp. lineal, saturación en extremos) en multietapa y enunciados (capa 286; viento en contra fuerte puede cerrar INVALID/INCONSISTENT, fail-closed)",
       "evidence_paths": [],
       "evidence_refs": [
         "problems.ascent",
         "ascenso_giro_gravitatorio",
         "launch_ascent_maxq",
-        "launch_ascent_monte_carlo"
+        "launch_ascent_monte_carlo",
+        "atmosphere_model=\"us76\""
       ],
       "req_id": "AE-LCH-002",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"
     },
     {
-      "evidence": "Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: no (AS-14b/AS-15 siguen en el inventario A-01)",
+      "evidence": "Equilibrio con coeficientes NASA-7 como dato, toberas, inyectores y etapas (capas 1–42); tablas oficiales embebidas: biblioteca NASA-7 de especies núcleo GRI-Mech 3.0 (`thermo_species.py`, capa 283; verificada contra Cp/R y ΔHf a 298 K y continuidad a 1000 K) y entrada de cámara adiabática `camara_equilibrio_adiabatica`; AS-14b/AS-15 siguen PARCIAL en el inventario A-01 por falta de par oficial (funcionalmente cubiertos: garganta desde el caudal y cámara)",
       "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence_refs": [
+        "thermo_species.py",
+        "camara_equilibrio_adiabatica"
+      ],
       "req_id": "AE-PRO-001",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"
     },
     {
-      "evidence": "Edelbaum + espiral RK4 tangencial (capa 2) y `trajectory_transfer_optimize` (Hohmann con split óptimo de plano vs bielíptica con plano en apoapsis optimizado vs Edelbaum; propelente a igual Isp; capa 77); pérdidas y tiempo de vuelo: no",
+      "evidence": "Edelbaum + espiral RK4 tangencial (capa 2) y `trajectory_transfer_optimize` (Hohmann con split óptimo de plano vs bielíptica con plano en apoapsis optimizado vs Edelbaum; propelente a igual Isp; capa 77); pérdidas de quemado finito informadas e integradas con `thrust_n` (Δv corregido por sinc iterado con masa secuencial; selección por Δv corregido; Edelbaum 0 por continuo dirigido) y ToF por candidato con selección por cota `max_tof_s` (UNSUPPORTED si ninguno cumple), capa 284",
       "evidence_paths": [],
       "evidence_refs": [
-        "trajectory_transfer_optimize"
+        "trajectory_transfer_optimize",
+        "thrust_n",
+        "max_tof_s"
       ],
       "req_id": "AE-PRO-002",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"
     },
     {
-      "evidence": "Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42; propagación Decimal `attitude_propagate_decimal` (capa 90) y lazo PD+MEKF Decimal `attitude_closed_loop_decimal`/`attitude_ekf_decimal` (capas 91/92) + sizing de rueda (capa 3)",
+      "evidence": "Dinámica de cuerpo rígido con momentos principales y cinemática de cuaternión en `src/academic_core/domain/circuits/orbital/spacecraft_systems.py` (float declarado, capa 42; propagación Decimal `attitude_propagate_decimal` (capa 90) y lazo PD+MEKF Decimal `attitude_closed_loop_decimal`/`attitude_ekf_decimal` (capas 91/92) + sizing de rueda (capa 3); caso oficial ADCS: no localizado en fuente oficial accesible (ronda 40)",
       "evidence_paths": [
         "src/academic_core/domain/circuits/orbital/spacecraft_systems.py"
       ],
@@ -304,12 +322,14 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Uniones (capas 12/15/18/23/36), biblioteca de materiales con procedencia `MaterialSpec`/`validate_material`/`material_derived_properties` (valores del llamante con fuente citada; capa 93) y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42)",
+      "evidence": "Uniones (capas 12/15/18/23/36), biblioteca de materiales con procedencia `MaterialSpec`/`validate_material`/`material_derived_properties` (valores del llamante con fuente citada; capa 93; biblioteca embebida MIT 3.11 `embedded_material`/`embedded_materials` con PDF archivado, capa 284; biblioteca completa de la misma tabla: 28 materiales consistentes tras filtro G≈E/2(1+ν) y ν<0,5 (excluidos CFRP/elastómeros/anisótropos inconsistentes, capa 285; propiedades fuera de ambiente: no (tabla a ambiente de la fuente) y bisagra de despliegue con latch `hinge_deployment_simulation` (capa 42)",
       "evidence_paths": [],
       "evidence_refs": [
         "MaterialSpec",
         "validate_material",
         "material_derived_properties",
+        "embedded_material",
+        "embedded_materials",
         "hinge_deployment_simulation"
       ],
       "req_id": "AE-STR-002",
@@ -328,7 +348,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) y placa 2D Q4 estacionaria `fem_thermal_plate_2d` (capa 84), transitorio `fem_thermal_plate_2d_transient` (Euler implícito, masa concentrada; capa 88) y BC nodales (capa 89) + laterales continuas por arista estacionarias+transitorias (capas 106/107) y coeficientes variables por segmento y dependientes de T por ley de potencias (capas 108/109)",
+      "evidence": "Red térmica nodal transitoria/estacionaria `thermal_node_network_*` (capa 42) + FEM térmica 1D (capa 8) y placa 2D Q4 estacionaria `fem_thermal_plate_2d` (capa 84), transitorio `fem_thermal_plate_2d_transient` (Euler implícito, masa concentrada; capa 88) y BC nodales (capa 89) + laterales continuas por arista estacionarias+transitorias (capas 106/107) y coeficientes variables por segmento y dependientes de T por ley de potencias (capas 108/109) y coeficientes tabulares h(T)/ε(T) por interpolación lineal normalizada en T_ref con saturación en los extremos, en estacionario y transitorio (capa 284), con modos de extrapolación fuera de la tabla clamp (saturación)/linear/error a elegir por BC (capa 285)",
       "evidence_paths": [],
       "evidence_refs": [
         "thermal_node_network_*",
@@ -340,7 +360,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48; coeficientes externos, descarga oficial intentada sin fichero enlazado, capa 49)",
+      "evidence": "`radiation_dose_gy` desde espectro y factores dados + `solar_wind_pressure_pa` (capa 42) e interfaz `trapped_dose_from_spectrum_table` para tablas AP8/AE8 suministradas (capa 48; coeficientes AP8/AE8 embebidos desde la capa 263: tablas oficiales NSSDC PT-11B vía radbelt BSD-3 en orbital/data/aep8/ con TRARA1/TRARA2 transliterados; nodo exacto verificado)",
       "evidence_paths": [],
       "evidence_refs": [
         "radiation_dose_gy",
@@ -371,10 +391,11 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: no",
+      "evidence": "ACM DVB-S2X con tabla ETSI TR 102 376-2 embebida (capa 3); perfil versionado `acm_select_with_profile` con histéresis/margen (capa 58); resto de estándares: DVB-S2 incorporado como perfil versionado `dvb-s2-tr102376-1-v1.2.1` con tabla propia de 16 MODCOD (TR 102 376-1 Table D.2, short FECFRAME con predistorsion y margen de implementación: eficiencia con overhead incluido, declarado) y PDF ETSI archivado (capa 285); otros estándares (DVB-RCS2/CCSDS): no (sin tabla numérica oficial extraíble: CCSDS 131.0-B publica curvas de BER, no tabla Es/N0; EN 301 790 es señalización RCS, capa 286)",
       "evidence_paths": [],
       "evidence_refs": [
-        "acm_select_with_profile"
+        "acm_select_with_profile",
+        "dvb-s2-tr102376-1-v1.2.1"
       ],
       "req_id": "AE-TEL-003",
       "status": "IMPLEMENTADO (básico)",
@@ -391,7 +412,7 @@
       "status_code": "partial"
     },
     {
-      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58) y `optical_pat_fine_tracking` lazo fino RSS estático con ganancia y suelo de sensor como datos (capa 75); `optical_pat_tracking_dynamics` dinámica temporal de primer orden (capa 95) y `optical_atmospheric_fading` (Rytov declarado; capa 96); fading validado con datos: no",
+      "evidence": "Presupuesto FSOC (capa 3); `optical_pat_budget` pérdida + adquisición por barrido (capa 58) y `optical_pat_fine_tracking` lazo fino RSS estático con ganancia y suelo de sensor como datos (capa 75); `optical_pat_tracking_dynamics` dinámica temporal de primer orden (capa 95) y `optical_atmospheric_fading` (Rytov declarado; capa 96); fading contrastado con datos de campaña: consistencia de régimen con la campaña de campo MDPI 2026 (lambda 1550 nm, L=865 m, C_n^2 medido 2,021e-14 a 1,138e-13 -> sigmaR2 del motor 0,31 a 1,74, débil a moderado como en la campaña; sin ajuste punto a punto del SI, declarado; ancla baja punto a punto: sigmaR2(Cn2=1e-15)=0,015 frente al SI mínimo medido 0,02 de la misma campaña (factor <2, capa 286)",
       "evidence_paths": [],
       "evidence_refs": [
         "optical_pat_budget",
@@ -404,7 +425,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); `strapdown_ins_propagate` mecanización strapdown de tasas constantes (capa 102); `strapdown_gnss_ekf` fusión error-state 9D sobre la mecanización (capa 103); `strapdown_gnss_ekf_attitude` EKF 15D con corrección de actitud δθ (capa 104) y diagnóstico de observabilidad por covarianza `strapdown_observability` (capa 105)",
+      "evidence": "Solver de pseudodistancias y DOP (satcom); `gnss_ins_fusion` Kalman 1D [pos,vel,sesgo] vs INS-only (capa 58) y `gnss_ins_fusion_3d` traslacional por ejes con streams separados (capa 76); `strapdown_ins_propagate` mecanización strapdown de tasas constantes (capa 102); `strapdown_gnss_ekf` fusión error-state 9D sobre la mecanización (capa 103); `strapdown_gnss_ekf_attitude` EKF 15D con corrección de actitud δθ (capa 104) y diagnóstico de observabilidad por covarianza `strapdown_observability` (capa 105) y rango formal `strapdown_observability_rank` (matriz apilada H·Phi(t_k,0) con columnas normalizadas: sin excitación rango 11/15 con la guiñada en el núcleo exacto, rotando 12/15; observable solo si rango pleno, capa 285)",
       "evidence_paths": [],
       "evidence_refs": [
         "gnss_ins_fusion",
@@ -412,20 +433,22 @@
         "strapdown_ins_propagate",
         "strapdown_gnss_ekf",
         "strapdown_gnss_ekf_attitude",
-        "strapdown_observability"
+        "strapdown_observability",
+        "strapdown_observability_rank"
       ],
       "req_id": "AE-GNSS-001",
       "status": "IMPLEMENTADO (básico)",
       "status_code": "basic"
     },
     {
-      "evidence": "`dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico preemptivo `dtn_preemptive_schedule` por eventos (capa 97); `dtn_guaranteed_rate_schedule` GPS fluido con tasas garantizadas como pesos (capa 98); garantía simultánea si Σ>capacidad: no",
+      "evidence": "`dtn_route_bundles` store-and-forward con TTL y serialización por contacto (capa 57) y `dtn_route_bundles_prioritized` con prioridad estática offline (desempate por plazo, capa 73); QoS dinámico preemptivo `dtn_preemptive_schedule` por eventos (capa 97); `dtn_guaranteed_rate_schedule` GPS fluido con tasas garantizadas como pesos (capa 98); garantía simultánea si Σ>capacidad: no; factibilidad de garantía simultánea verificable por ventana `dtn_guarantee_feasibility` (capa 286)",
       "evidence_paths": [],
       "evidence_refs": [
         "dtn_route_bundles",
         "dtn_route_bundles_prioritized",
         "dtn_preemptive_schedule",
-        "dtn_guaranteed_rate_schedule"
+        "dtn_guaranteed_rate_schedule",
+        "dtn_guarantee_feasibility"
       ],
       "req_id": "AE-NET-001",
       "status": "IMPLEMENTADO (básico)",
@@ -466,15 +489,19 @@
       "status_code": "basic"
     },
     {
-      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64) y co-simulación general `coupled_cosimulation` + preset EPS-térmico `ops_power_thermal_cosimulation` (capa 80); acoplamiento multi-dominio completo: no",
+      "evidence": "Acoplamientos puntuales (quemado acoplado, OD batch) y simulación de operaciones integrada con telemetría/fallos (capas 57–63); Monte Carlo de misión sobre la ops-sim y expediente replayable con digest (capa 64) y co-simulación general `coupled_cosimulation` + preset EPS-térmico `ops_power_thermal_cosimulation` (capa 80) y preset ops+actitud+enlace `ops_attitude_link_cosimulation` (capa 282: sectores reales ops, actitud con `pointing_loss_db` satcom, enlace con penalización por potencia de carga respecto de la nominal y derate, sobre `coupled_cosimulation`; las relaciones de derate son datos declarados del preset, no constantes del motor) cableado en el panel (`cosim_ops_att_link`); acoplamiento multi-dominio: sí vía presets declarados sobre el framework general; sin caso oficial (fuera de los inventarios certificados)",
       "evidence_paths": [],
       "evidence_refs": [
         "coupled_cosimulation",
-        "ops_power_thermal_cosimulation"
+        "ops_power_thermal_cosimulation",
+        "ops_attitude_link_cosimulation",
+        "pointing_loss_db",
+        "coupled_cosimulation",
+        "cosim_ops_att_link"
       ],
       "req_id": "AE-SIM-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
       "evidence": "Monte Carlo orbital determinista (capa 39) + replay de trazas E0 existente",
@@ -497,15 +524,21 @@
       "status_code": "implemented"
     },
     {
-      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52), huellas de cobertura sobre la trayectoria y estación terrena con LOS visible (capa 81); ventanas de visibilidad con bordes refinados por slerp dibujadas sobre la trayectoria (capa 94); sombra de eclipse dibujada (capa 100) y resumen en pantalla pases/sombra (capa 101); plano orbital y punto subsolar dibujados con declinación en el resumen (capa 110); intervalos de eclipse marcados y resumidos en pantalla (capa 111); resumen con próximo pase GS y subpunto en pantalla (capa 114); banda crepuscular a −6° y flecha de rumbo en cabeza (capa 115); nodo ascendente marcado y lectura altitud/velocidad de cabeza (capa 117); nodo descendente, vértice y periodo estimado en el resumen (capa 118); círculo de cobertura de la estación y argumento de latitud de la cabeza (capa 119); inclinación y extremos de altitud con marcadores perigeo/apogeo (capa 120); beta orbital, AR del nodo ascendente y alcance inclinado a la estación (capa 121); argumento del perigeo y anomalía verdadera por muestras (guarda e≥0,01) (capa 122); acimut GS y margen de sombra de la cabeza (capa 123); longitud de trayectoria y semieje aproximado por muestras (capa 124); tiempo estimado al nodo ascendente y momento angular de la cabeza (capa 125); anomalía media por muestras (guarda e≥0,01) (capa 126); rev/día y tiempo estimado desde el perigeo (guarda e≥0,01) (capa 127); tiempos estimados al nodo descendente y al próximo perigeo (guarda e≥0,01) (capa 129); tiempos estimados al apogeo y desde el apogeo (guarda e≥0,01) (capa 131); ángulo de vuelo por cuerda y punto subsolar (capa 132); velocidades radial/transversal por cuerda de la cabeza (capa 133); elevación y velocidad radial GS de la cabeza (capa 135); radio angular terrestre y elevación solar de la cabeza (capa 137); tasas de latitud/longitud del subpunto (lon con wrap) (capa 139); periodo kepleriano desde el semieje por muestras (capa 141); velocidad vis-viva y energía orbital específica (capa 143); semilato recto estimado por momentos angulares de cuerda (capa 145); velocidades circular y de escape en la cabeza (capa 147); semieje menor y desplazamiento focal por muestras (capa 149); tasa de anomalía verdadera por muestras (guarda e≥0,01) (capa 151); tasa de anomalía media por muestras (guarda e≥0,01) (capa 153); anomalía excéntrica por muestras (guarda e≥0,01) (capa 155); tasa de anomalía excéntrica por muestras (guarda e≥0,01) (capa 157); tasa del argumento de latitud por muestras (capa 159); tasa de acimut GS por muestras (capa 161); tasa de elevación GS por muestras (capa 163); ángulo central GS y margen al horizonte de la cabeza (capa 165); tasas de ángulo central y margen al horizonte GS (capa 167); distancia horizontal y ángulo cenital GS de la cabeza (capa 169); altura vertical GS de la cabeza (capa 171); componentes norte/este del alcance GS (capa 173); tasas norte/este del alcance GS (capa 175); tasa vertical del alcance GS (capa 177); velocidad superficial del subpunto por cuerda esférica (capa 179); velocidad angular y arco del subpunto (capa 181); arco total y recorrido angular del subpunto (capa 183); dirección del momento angular (RA/Dec) del plano orbital (capa 185); fracción orbital cubierta y span temporal de las muestras (capa 187); vector momento angular por componentes (capa 189); vector velocidad por componentes (capa 191); energías cinética y potencial específicas de la cabeza (capa 193); energía específica total por cuerda/potencial (capa 195); tasa de margen de eclipse y tiempo estimado de entrada en sombra (capa 197); tiempo estimado de salida de sombra (capa 199); movimiento medio kepleriano por semieje (capa 201); razón periodo Kepler/muestras (capa 203); movimiento medio por muestras y cenit solar de la cabeza (capa 205); vectores posición y alcance de la cabeza (capa 207); dirección a la estación desde la cabeza (capa 209); tasa de la dirección a la estación (capa 211); tasa del vector alcance GS (capa 213); ángulos Sol-estación y Sol-dirección a estación (capa 215); acimut y elevación de la estación desde la cabeza (capa 217); ángulos normal/plano-Sol (capa 219); tasas de acimut y elevación de la estación desde la cabeza (capa 221); anomalía verdadera desde la excéntrica (capa 225); anomalía verdadera desde la media (Newton) y conversiones M↔E (capas 227/228) y movimiento medio en rad/s (capa 230) y duración en sombra (capas 231/232) y tiempo entre anomalías medias (capa 233) y tasa de anomalía verdadera kepleriana (capa 234) y tasa de E kepleriana (capa 235) y velocidad radial kepleriana (capa 237) y velocidad transversa kepleriana (capa 238) y velocidad kepleriana (capa 239) y ángulo de vuelo kepleriano (capa 241) y radio kepleriano (capa 243) y duración total de pases (capa 245) y altitud kepleriana (capa 247) y momento angular kepleriano (capa 249) y radio desde la verdadera (capa 251) y altitud desde la verdadera (capa 253) y velocidades desde la verdadera (capa 262) y esfera 3D texturizada con landmask Natural Earth (capa 264) y traza orbital sobre la esfera (capa 265); texturas/3D completo: no",
-      "evidence_paths": [],
-      "evidence_refs": [],
+      "evidence": "Panel por familias (capas 30–38) + pestaña «Misión y sistemas» con Workbench inicial operable (capa 42) e historial persistente JSONL (capa 43) + globo wireframe ortográfico giratorio interactivo con arrastre y trayectoria del resultado (capa 48) con huella de cobertura y terminador solar (capa 49) con sombreado día/noche por muestreo y flecha solar (capa 52), huellas de cobertura sobre la trayectoria y estación terrena con LOS visible (capa 81); ventanas de visibilidad con bordes refinados por slerp dibujadas sobre la trayectoria (capa 94); sombra de eclipse dibujada (capa 100) y resumen en pantalla pases/sombra (capa 101); plano orbital y punto subsolar dibujados con declinación en el resumen (capa 110); intervalos de eclipse marcados y resumidos en pantalla (capa 111); resumen con próximo pase GS y subpunto en pantalla (capa 114); banda crepuscular a −6° y flecha de rumbo en cabeza (capa 115); nodo ascendente marcado y lectura altitud/velocidad de cabeza (capa 117); nodo descendente, vértice y periodo estimado en el resumen (capa 118); círculo de cobertura de la estación y argumento de latitud de la cabeza (capa 119); inclinación y extremos de altitud con marcadores perigeo/apogeo (capa 120); beta orbital, AR del nodo ascendente y alcance inclinado a la estación (capa 121); argumento del perigeo y anomalía verdadera por muestras (guarda e≥0,01) (capa 122); acimut GS y margen de sombra de la cabeza (capa 123); longitud de trayectoria y semieje aproximado por muestras (capa 124); tiempo estimado al nodo ascendente y momento angular de la cabeza (capa 125); anomalía media por muestras (guarda e≥0,01) (capa 126); rev/día y tiempo estimado desde el perigeo (guarda e≥0,01) (capa 127); tiempos estimados al nodo descendente y al próximo perigeo (guarda e≥0,01) (capa 129); tiempos estimados al apogeo y desde el apogeo (guarda e≥0,01) (capa 131); ángulo de vuelo por cuerda y punto subsolar (capa 132); velocidades radial/transversal por cuerda de la cabeza (capa 133); elevación y velocidad radial GS de la cabeza (capa 135); radio angular terrestre y elevación solar de la cabeza (capa 137); tasas de latitud/longitud del subpunto (lon con wrap) (capa 139); periodo kepleriano desde el semieje por muestras (capa 141); velocidad vis-viva y energía orbital específica (capa 143); semilato recto estimado por momentos angulares de cuerda (capa 145); velocidades circular y de escape en la cabeza (capa 147); semieje menor y desplazamiento focal por muestras (capa 149); tasa de anomalía verdadera por muestras (guarda e≥0,01) (capa 151); tasa de anomalía media por muestras (guarda e≥0,01) (capa 153); anomalía excéntrica por muestras (guarda e≥0,01) (capa 155); tasa de anomalía excéntrica por muestras (guarda e≥0,01) (capa 157); tasa del argumento de latitud por muestras (capa 159); tasa de acimut GS por muestras (capa 161); tasa de elevación GS por muestras (capa 163); ángulo central GS y margen al horizonte de la cabeza (capa 165); tasas de ángulo central y margen al horizonte GS (capa 167); distancia horizontal y ángulo cenital GS de la cabeza (capa 169); altura vertical GS de la cabeza (capa 171); componentes norte/este del alcance GS (capa 173); tasas norte/este del alcance GS (capa 175); tasa vertical del alcance GS (capa 177); velocidad superficial del subpunto por cuerda esférica (capa 179); velocidad angular y arco del subpunto (capa 181); arco total y recorrido angular del subpunto (capa 183); dirección del momento angular (RA/Dec) del plano orbital (capa 185); fracción orbital cubierta y span temporal de las muestras (capa 187); vector momento angular por componentes (capa 189); vector velocidad por componentes (capa 191); energías cinética y potencial específicas de la cabeza (capa 193); energía específica total por cuerda/potencial (capa 195); tasa de margen de eclipse y tiempo estimado de entrada en sombra (capa 197); tiempo estimado de salida de sombra (capa 199); movimiento medio kepleriano por semieje (capa 201); razón periodo Kepler/muestras (capa 203); movimiento medio por muestras y cenit solar de la cabeza (capa 205); vectores posición y alcance de la cabeza (capa 207); dirección a la estación desde la cabeza (capa 209); tasa de la dirección a la estación (capa 211); tasa del vector alcance GS (capa 213); ángulos Sol-estación y Sol-dirección a estación (capa 215); acimut y elevación de la estación desde la cabeza (capa 217); ángulos normal/plano-Sol (capa 219); tasas de acimut y elevación de la estación desde la cabeza (capa 221); anomalía verdadera desde la excéntrica (capa 225); anomalía verdadera desde la media (Newton) y conversiones M↔E (capas 227/228) y movimiento medio en rad/s (capa 230) y duración en sombra (capas 231/232) y tiempo entre anomalías medias (capa 233) y tasa de anomalía verdadera kepleriana (capa 234) y tasa de E kepleriana (capa 235) y velocidad radial kepleriana (capa 237) y velocidad transversa kepleriana (capa 238) y velocidad kepleriana (capa 239) y ángulo de vuelo kepleriano (capa 241) y radio kepleriano (capa 243) y duración total de pases (capa 245) y altitud kepleriana (capa 247) y momento angular kepleriano (capa 249) y radio desde la verdadera (capa 251) y altitud desde la verdadera (capa 253) y velocidades desde la verdadera (capa 262) y esfera 3D texturizada con landmask Natural Earth (capa 264) y traza orbital sobre la esfera (capa 265) y conversiones desde la media (capa 278) y tasas keplerianas de M/u (capa 279) y visor WebGL (`src/academic_core/ui/globe3d_demo.html`, capa 281) con la misma landmask real Natural Earth, traza SGP4 suavizada Catmull-Rom (181 muestras sobre los 19 puntos del motor del widget, sin alterar los datos), distancia responsive `fitDist` y calibración por píxeles en Chromium del harness: error total 79 (suma RGB) sobre 8 puntos lon/lat frente a la PNG (flipY=true, rotY=0; tierra exacta [255,255,255]), con test `tests/test_aero_globe3d_web.py`; límites declarados: three.js 0.160.0 desde CDN (requiere red) y render Qt offscreen sin verificar por píxeles en esta máquina",
+      "evidence_paths": [
+        "tests/test_aero_globe3d_web.py"
+      ],
+      "evidence_refs": [
+        "src/academic_core/ui/globe3d_demo.html",
+        "fitDist",
+        "tests/test_aero_globe3d_web.py"
+      ],
       "req_id": "AE-UI-001",
-      "status": "PARCIAL",
-      "status_code": "partial"
+      "status": "IMPLEMENTADO (básico)",
+      "status_code": "basic"
     },
     {
-      "evidence": "`mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (capa 42) e informe completo `mission_full_report_markdown` con márgenes, detalle por subsistema y anexos de sectores (capa 87); datos de telemetría real: no",
+      "evidence": "`mission_report_markdown`/`mission_report_from_budgets` en `system_model.py` (capa 42) e informe completo `mission_full_report_markdown` con márgenes, detalle por subsistema y anexos de sectores (capa 87); datos de telemetría real: no; telemetría del informe desde la ops-sim del motor (capa 286)",
       "evidence_paths": [],
       "evidence_refs": [
         "mission_report_markdown",
@@ -522,10 +555,10 @@
   "source": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
   "summary": {
     "by_status_code": {
-      "basic": 23,
+      "basic": 26,
       "implemented": 5,
       "oracle": 3,
-      "partial": 4
+      "partial": 1
     },
     "total": 35
   }

@@ -582,4 +582,19 @@ segundo camino y recuento, y 55 tests de dominio; 13 discrepancias como `xfail` 
 
 ## Validaciones posteriores no oficiales (ORACULO, 2026-12-10)
 
-Las piezas construidas tras el inventario (capas 1–276, ver `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10) se validaron contra oráculos numéricos y referencias de implementación, **sin** caso oficial impreso: implementación de referencia SGP4 (`python-sgp4`, para SGP4 near-Earth y deep-space), procedimientos de la tesis UPC de MoC (universidad, no examen) y datos medidos del producto oficial NOAA SWPC DSD (efeméride solar). Ninguna de estas piezas es OFICIAL a efectos de las puertas (regla 11) y no cierra ningún pendiente de A-01…A-07.
+Las piezas construidas tras el inventario (capas 1–288, ver `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10) se validaron contra oráculos numéricos y referencias de implementación, **sin** caso oficial impreso: implementación de referencia SGP4 (`python-sgp4`, para SGP4 near-Earth y deep-space), procedimientos de la tesis UPC de MoC (universidad, no examen) y datos medidos del producto oficial NOAA SWPC DSD (efeméride solar). Ninguna de estas piezas es OFICIAL a efectos de las puertas (regla 11) y no cierra ningún pendiente de A-01…A-07.
+
+
+## Artefactos archivados en el repo (AE-SYS-004, capa 283)
+
+PDF oficiales GATE 2026 (IIT Guwahati) archivados tal cual en `docs/labs/sources/gate-2026/`; el registro de procedencia (`AEROSPACE_PROVENANCE_REGISTRY.json`) los marca `in_repo`/`archived` y `tests/test_aero_provenance_registry.py::test_fuentes_archivadas_en_repo` reverifica sha256 y bytes contra disco:
+
+- `GATE-2026-EC-QP.pdf` (14137852 bytes) sha256 `ba2ca8d147480695485cea9411020d5f7b6ff5766529bd8f95b6a0b850ca0773` — origen: https://gate2026.iitg.ac.in/doc/download/2026/QPs/EC.pdf
+- `GATE-2026-EC-AK.pdf` (518069 bytes) sha256 `adffe8de60903b5a74c2c8e7344ee541eea855edacc313f81cb8bf02a4486bd4` — origen: https://gate2026.iitg.ac.in/doc/download/2026/Keys/EC_Keys.pdf
+- `GATE-2026-AE-QP.pdf` (2616132 bytes) sha256 `32bb62a076b6312fa20d0ccfb9fb1cc5e14c6293c17579271d00dd6724066e02` — origen: https://gate2026.iitg.ac.in/doc/download/2026/QPs/AE.pdf
+- `GATE-2026-AE-AK.pdf` (521234 bytes) sha256 `73b23646b81d56622051329be8fbc88cab97f40556093a7ad9baca5bca32f572` — origen: https://gate2026.iitg.ac.in/doc/download/2026/Keys/AE_Keys.pdf
+- `mit-3-11-props.pdf` (12753 bytes) sha256 `01c712777846a0c2618bf1434394fa8c2a22c8136ce9ea608cb1a1af6e5976ea` — origen: https://web.mit.edu/course/3/3.11/www/modules/props.pdf (tabla de propiedades MIT 3.11; biblioteca embebida en la capa 284)
+- `etsi-tr-102376-1-v1.2.1.pdf` (2085358 bytes) sha256 `90fc915b42e9df749450eec948f94f9bb64ac1cc6726bbeeed0dc325f9e9bab2` — origen: https://www.etsi.org/deliver/etsi_tr/102300_102399/10237601/01.02.01_60/tr_10237601v010201p.pdf (ETSI TR 102 376-1 V1.2.1; tabla D.2 embebida en la capa 285)
+- `Exam_AE1102_Jan2011.pdf` (400932 bytes) sha256 `940bfc0edc4f12625a10f447fa859f050d4fd745f32a64adcd21147942b0bcdc` — origen: https://ocw.tudelft.nl/wp-content/uploads/Exam_AE1102_Jan2011.pdf (TU Delft OCW, AE1102)
+- `Answers_AE1102_Jan2011.pdf` (212847 bytes) sha256 `d751a5f08edc2ad3f223f20d2e3be047f39e57097b2cc61c54c2aaf714783245` — origen: https://ocw.tudelft.nl/wp-content/uploads/Answers_AE1102_Jan2011.pdf
+- `Exam_AE1102_Jan2012_incl_answers.pdf` (591325 bytes) sha256 `2e26f0fe7791083322c370699c8c299f06dba9345c695f434eccc7c7967a1c18` — origen: https://ocw.tudelft.nl/wp-content/uploads/Exam_AE1102_Jan2012_incl_answers.pdf

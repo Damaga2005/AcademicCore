@@ -170,6 +170,10 @@ def test_p2_6_inversio_parametres_potencia():
         "entrada": {
             "frecuencia": 600.0e6,
             "potencia_media": 6.0e-3,
+            "campo_fijo": [[2 * math.sqrt(3), -math.sqrt(3)], [2, 4], [0, 1]],
+            "campo_por_a": [[0, 0], [0, 0], [-1, 0]],
+            "direccion_fija": [0, 0, math.sqrt(3)],
+            "direccion_por_c": [1, 0, 0],
             "c": 300000000.0,
         },
     })
@@ -188,6 +192,8 @@ def test_p2_9_ona_plana_ajust_impedancia():
         "entrada": {
             "epsilon_r": 4.0,
             "k_y": 3.0 * math.pi,
+            "campo": [[1, 1], [0, 0], [-1, 1]],
+            "potencia_sobre_eta": 0.5,
             "c": 300000000.0,
         },
     })
@@ -271,6 +277,11 @@ def test_p2_13_condicions_contorn_fase_polaritzacio():
             "frecuencia": 300.0e6,
             "E0": 30.0 * math.pi,
             "potencia_media": 60.0 * math.pi,
+            "campo_por_A": [[1, 0], [0, 0], [0, 0]],
+            "campo_fijo": [[0, 0], [0, math.sqrt(3)], [0, -1]],
+            "direccion_propagacion": [0, 1, math.sqrt(3)],
+            "contorno_posicion_m": [5, 0, 0],
+            "contorno_omega_t_rad": math.pi,
             "c": 300000000.0,
         },
     })
@@ -294,3 +305,62 @@ def test_difraccio_criteri_ona_plana():
     assert res.ok
     assert res.valores["distancia_rayleigh_m"] > 0
     assert res.valores["numero_fresnel"] > 0
+
+
+def test_condiciones_contorno_generales():
+    # Interfaz z=0, normal +z: E_tangencial continua (0.8), H_tangencial
+    # continua con K=0, D/B normales nulas en ambos lados.
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "condiciones_contorno_em_general", "entrada": entrada})
+    base = {
+        "normal": [0.0, 0.0, 1.0],
+        "E1": [[0.8, 0.0], [0.0, 0.0], [0.0, 0.0]], "E2": [[0.8, 0.0], [0.0, 0.0], [0.0, 0.0]],
+        "H1": [[0.0, 0.0], [0.002, 0.0], [0.0, 0.0]], "H2": [[0.0, 0.0], [0.002, 0.0], [0.0, 0.0]],
+        "D1": [[1.4169e-11, 0.0], [0.0, 0.0], [0.0, 0.0]], "D2": [[2.8338e-11, 0.0], [0.0, 0.0], [0.0, 0.0]],
+        "B1": [[0.0, 0.0], [2.5133e-9, 0.0], [0.0, 0.0]], "B2": [[0.0, 0.0], [2.5133e-9, 0.0], [0.0, 0.0]],
+        "corriente_superficial_A_m": [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]],
+        "carga_superficial_C_m2": [0.0, 0.0]}
+    r = _c(base)
+    assert r.ok and r.sello.verdict == VERIFIED
+    assert r.valores["cumple_condiciones"] == 1.0
+    assert r.valores["residuo_E_tangencial_V_m"] == pytest.approx(0.0, abs=1e-15)
+    # Con corriente superficial K = -0.001 xhat, H2y = 0.003 tambien cumple.
+    r_k = _c(dict(base, H2=[[0.0, 0.0], [0.003, 0.0], [0.0, 0.0]],
+                  corriente_superficial_A_m=[[-0.001, 0.0], [0.0, 0.0], [0.0, 0.0]]))
+    assert r_k.ok and r_k.valores["cumple_condiciones"] == 1.0
+    # Violacion de E tangencial: residuo 0.1 V/m y sello discrepante.
+    r_bad = _c(dict(base, E2=[[0.9, 0.0], [0.0, 0.0], [0.0, 0.0]]))
+    assert not r_bad.ok
+    assert r_bad.valores["residuo_E_tangencial_V_m"] == pytest.approx(0.1, rel=1e-12)
+    assert r_bad.valores["cumple_condiciones"] == 0.0
+    with pytest.raises(Exception):
+        _c(dict(base, normal=[0.0, 0.0, 2.0]))
+
+
+def test_inversion_parametrica_con_otros_datos():
+    """Los parámetros salen del campo dado, no del enunciado P2.6: otra estructura, otra solución."""
+    # E = E0·[(1, 0, -a)], k = b·(c, 0, 1): k·E = c - a = 0 no fija a y c a la vez
+    base = {"frecuencia": 3.0e8, "potencia_media": 1.0, "c": 3.0e8, "direccion_fija": [0, 0, 1],
+            "direccion_por_c": [1, 0, 0], "campo_por_a": [[0, 0], [0, 0], [-1, 0]]}
+    from academic_core.errors import ValidationError
+
+    with pytest.raises(ValidationError, match="única"):
+        calcular({"operacion": "inversio_parametres_ona_plana_i_potencia",
+                  "entrada": {**base, "campo_fijo": [[1, 0], [0, 0], [0, 0]]}})
+    # E = E0·(1+j, 2, -a-3j): k·E = c(1+j) - a - 3j = 0 -> c = 3, a = 3
+    v = calcular({"operacion": "inversio_parametres_ona_plana_i_potencia",
+                  "entrada": {**base, "campo_fijo": [[1, 1], [2, 0], [0, -3]]}}).valores
+    assert v["parametro_a"] == pytest.approx(3.0)
+    assert v["parametro_c"] == pytest.approx(3.0)
+    assert v["parametro_b"] == pytest.approx(2.0 * math.pi / math.sqrt(10.0))
+    assert v["E0_V_m"] == pytest.approx(math.sqrt(2 * 120 * math.pi / (2 + 4 + 18)))
+
+
+def test_potencia_ajustada_sigue_al_campo_dado():
+    base = {"epsilon_r": 4.0, "k_y": 3.0 * math.pi, "c": 3.0e8, "potencia_media": 1.0}
+    op = "ona_plana_medi_permetivitat_i_potencia_ajustada"
+    uno = calcular({"operacion": op, "entrada": {**base, "campo": [[1, 0], [0, 0], [0, 0]]}}).valores["E0_V_m"]
+    dos = calcular({"operacion": op, "entrada": {**base, "campo": [[2, 0], [0, 0], [0, 0]]}}).valores["E0_V_m"]
+    assert uno == pytest.approx(math.sqrt(2 * 60 * math.pi)) and dos == pytest.approx(uno / 2)

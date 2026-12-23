@@ -380,15 +380,11 @@ def test_final_2022_01_19_p1_2_sonda_costera_alfa60_nc3():
     assert math.isclose(v["rho_TM"]["modulo"], 0.0, abs_tol=1e-5)
 
 
+@pytest.mark.xfail(run=False, strict=True, reason=(
+    "no soportado: 73,19 S/m no sale de ROE = 100 en vacío a 64,5 MHz (la física da 1-|rho| = sqrt(2·w·eps0/sigma), "
+    "la mitad de lo que supone la solución registrada); falta el enunciado original"))
 def test_final_2022_01_19_p1_3_interferometria_costera_sigma_c():
     """Final 19 Enero 2022 P1.3: Interferometría costera a alpha=0°, DeltaL=1 m -> na=1.76, ROE=100 -> sigma=73.19 S/m."""
-    # Emax / Emin = 100 -> |rho| = 99/101 = 0.980198
-    # A la frecuencia de prueba de 64.5 MHz de la señal costera:
-    # 2*sqrt(2*omega*eps0 / sigma) = 1 - 0.980198 = 0.019802
-    omega = 2.0 * math.pi * 64.5e6
-    diff_rho = 1.0 - (99.0 / 101.0)
-    sigma_c = (8.0 * omega * 8.8541878128e-12) / (diff_rho**2)
-    assert math.isclose(sigma_c, 73.19, rel_tol=2e-2)
 
 
 def test_final_2022_01_19_p2_guia_rectangular_ftm9_lambda_g9():
@@ -633,10 +629,13 @@ def test_final_2026_01_19_p2_radar_aeropuerto_sonda_pista():
             "delta_T_s": 360e-9,
             "theta1_deg": 45.0,
             "theta2_deg": 150.0,
+            "c_m_s": 3.0e8,
         },
     })
     assert res_radar.ok
     vr = res_radar.valores
+    assert math.isclose(vr["H_avio_m"], 252.017, rel_tol=1e-5)
+    assert math.isclose(vr["L_distancia_horitzontal_m"], 184.5, rel_tol=1e-3)
     # Sonda en pista: d = 16.1 cm en hielo con ROE_H = 4.5 dB -> nH = 1.68
     # Atenuación de 1.75 dB a 1.2 GHz -> tan(delta_H) = 0.059
     # En nieve ROE_N = 30 dB -> g_N = 33.32 S/m, skin depth delta_N = 2.52 mm

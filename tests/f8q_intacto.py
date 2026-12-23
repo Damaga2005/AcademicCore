@@ -44,3 +44,37 @@ def cambios_f8q(root):
         if actual != esperado:
             cambios.append(nombre)
     return cambios
+
+
+MANIFIESTO = "tests/f8q_manifiesto.json"
+
+
+def _sha(texto: str) -> str:
+    import hashlib
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
+def cambios_por_manifiesto(root, paquete=None):
+    """Lo mismo que `cambios_f8q`, sin git: compara con el manifiesto SHA-256 del certificado
+    (`tests/f8q_manifiesto.json`, generado desde `0cf3554` con la misma normalización: fin de
+    línea a LF y prefijo del paquete renombrado). `paquete` es la carpeta donde esté ahora el
+    paquete (por defecto `AHORA`), así sirve también si el paquete se mueve (CI-R.2, R-REN).
+    """
+    import json
+    with open(os.path.join(root, MANIFIESTO), encoding="utf-8") as fh:
+        esperado = json.load(fh)["ficheros"]
+    base = os.path.join(root, paquete or AHORA)
+    actuales = {}
+    for d, _, fs in os.walk(base):
+        if "__pycache__" in d:
+            continue
+        for f in fs:
+            if f.endswith(".pyc"):
+                continue
+            ruta = os.path.join(d, f)
+            with open(ruta, encoding="utf-8", newline="") as fh:
+                actuales[os.path.relpath(ruta, base).replace("\\", "/")] = \
+                    _sha(fh.read().replace("\r\n", "\n"))
+    cambios = sorted(set(esperado) ^ set(actuales))
+    cambios += sorted(n for n in set(esperado) & set(actuales) if esperado[n] != actuales[n])
+    return cambios

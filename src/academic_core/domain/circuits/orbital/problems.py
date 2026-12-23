@@ -1667,6 +1667,134 @@ def camara_combustion(*, chamber_pressure: str, chamber_temperature: str, k: str
     return res
 
 
+def transferencia_optimizada(*, r1: str, r2: str, mu: str, initial_mass: str, isp: str,
+                            delta_inclination: str = "0 deg", max_tof: str | None = None,
+                            thrust: str | None = None) -> TrajectoryOptimizationResult:
+    """Estrategia óptima de transferencia circular→circular desde enunciado
+    (AE-PRO-002, capa 284): Hohmann con reparto óptimo de plano, bielíptica
+    con plano en apoapsis y Edelbaum, con ToF por candidato, selección por
+    `max_tof` si se da y pérdidas de quemado finito informadas si se da
+    `thrust` (modelo declarado en `trajectory_transfer_optimize`)."""
+    from academic_core.domain.circuits.orbital.maneuvers import (
+        TrajectoryOptimizationResult,
+        trajectory_transfer_optimize,
+    )
+
+    return trajectory_transfer_optimize(
+        r1_m=S.parse_positive(r1, "length", label="r1"),
+        r2_m=S.parse_positive(r2, "length", label="r2"),
+        mu_m3_s2=S.parse_positive(mu, "mu", label="mu"),
+        delta_inclination_rad=S.parse(delta_inclination, "angle", label="Δi"),
+        initial_mass_kg=S.parse_positive(initial_mass, "mass", label="masa inicial"),
+        isp_s=S.parse_positive(isp, "time", label="Isp"),
+        max_tof_s=None if max_tof is None else S.parse_positive(max_tof, "time", label="ToF máximo"),
+        thrust_n=None if thrust is None else S.parse_positive(thrust, "force", label="empuje"))
+
+
+@dataclasses.dataclass(frozen=True)
+class ResultadoCamaraAdiabatica:
+    """Cámara adiabática con biblioteca NASA-7 embebida (AE-PRO-001, capa 283)."""
+
+    temperature_k: Decimal
+    pressure_bar: Decimal
+    elements: tuple
+    element_balance: tuple
+    species_names: tuple
+    moles: tuple
+    reactant_enthalpy_j: Decimal
+    product_enthalpy_j: Decimal
+    hypotheses: tuple = ("biblioteca NASA-7 embebida (GRI-Mech 3.0 vía Cantera, ver thermo_species)",
+                         "reactantes con el intervalo bajo y productos con el alto de la biblioteca",
+                         "equilibrio químico a (T,P) del motor equilibrium; adiabaticidad a P constante")
+
+
+def camara_equilibrio_adiabatica(*, elements: list, reactant_moles: dict,
+                                reactant_temperature: str, pressure: str) -> ResultadoCamaraAdiabatica:
+    """Temperatura adiabática de cámara desde un enunciado con la biblioteca
+    NASA-7 embebida (`thermo_species`): `elements` (p. ej. ["H", "O"]),
+    `reactant_moles` {especie: moles} con especies embebidas y
+    `reactant_temperature`/`pressure` de enunciado. La entalpía de
+    reactantes se evalúa con el intervalo bajo (debe cubrir su T) y el
+    equilibrio de productos con el alto, por bisección en entalpía;
+    fuera del corchete [min Tmax, max Tmin] de productos: UNSUPPORTED.
+    Límite declarado: si el Newton de equilibrio no converge para el
+    conjunto (p. ej. con CH4 en productos), la entrada falla cerrada con
+    UNSUPPORTED del motor; el conjunto H2/O2 sí converge."""
+    from academic_core.domain.circuits.orbital.equilibrium import (
+        equilibrium_tp,
+        species_enthalpy_j_mol,
+    )
+    from academic_core.domain.circuits.orbital.thermo_species import embedded_species
+
+    els = tuple(elements) if isinstance(elements, (list, tuple)) else ()
+    if not els or len(set(els)) != len(els) or any(not isinstance(e, str) or not e for e in els):
+        raise ControlError(ControlStatus.INVALID, "elements: lista de elementos no vacía y sin repetidos")
+    if not isinstance(reactant_moles, dict) or not reactant_moles:
+        raise ControlError(ControlStatus.INVALID, "reactant_moles: dict no vacío")
+    ctx = make_context()
+    low = {sp.name: sp for sp in embedded_species(els, "low")}
+    moles = {}
+    for name, text in reactant_moles.items():
+        if name not in low:
+            raise ControlError(ControlStatus.INVALID, f"reactante no embebido: {name!r}")
+        v = _number(text, f"moles {name}")
+        if v < 0:
+            raise ControlError(ControlStatus.INVALID, f"moles {name}: >= 0")
+        moles[name] = v
+    t_react = _kelvin(reactant_temperature)
+    press_bar = ctx.divide(S.parse_positive(pressure, "pressure", label="presión"), Decimal(100000))
+    for name, v in moles.items():
+        sp = low[name]
+        if v > 0 and not (sp.t_min_k <= t_react <= sp.t_max_k):
+            raise ControlError(ControlStatus.INVALID,
+                               f"{name}: T de reactantes fuera del intervalo bajo")
+    bal = tuple(sum((ctx.multiply(low[name].atoms[j], moles.get(name, Decimal(0)))
+                     for name in moles), Decimal(0)) for j in range(len(els)))
+    if sum(bal, Decimal(0)) <= 0:
+        raise ControlError(ControlStatus.INVALID, "balance atómico nulo")
+    h_react = sum((ctx.multiply(moles[name],
+                   species_enthalpy_j_mol(coeffs=low[name].nasa_coeffs,
+                                          temperature_k=t_react))
+                   for name in moles), Decimal(0))
+    high = embedded_species(els, "high")
+    lo = max(sp.t_min_k for sp in high)
+    hi = min(sp.t_max_k for sp in high)
+
+    def h_eq(temp):
+        eq = equilibrium_tp(species=high, elements=els, atom_balance=bal,
+                            temperature_k=temp, pressure_bar=press_bar)
+        h = sum((ctx.multiply(eq.moles[i],
+                   species_enthalpy_j_mol(coeffs=high[i].nasa_coeffs,
+                                          temperature_k=temp))
+                   for i in range(len(high))), Decimal(0))
+        return h, eq
+
+    h_lo, _ = h_eq(lo)
+    h_hi, _ = h_eq(hi)
+    if not (h_lo <= h_react <= h_hi):
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "H de reactantes fuera del intervalo de productos")
+    tol = Decimal("0.01")
+    eq = None
+    h_prod = h_lo
+    mid = lo
+    for _ in range(200):
+        mid = ctx.divide(ctx.add(lo, hi), 2)
+        h_prod, eq = h_eq(mid)
+        if h_prod < h_react:
+            lo = mid
+        else:
+            hi = mid
+        if ctx.subtract(hi, lo) <= tol:
+            break
+    h_prod, eq = h_eq(mid)
+    return ResultadoCamaraAdiabatica(temperature_k=mid, pressure_bar=press_bar,
+                                      elements=els, element_balance=bal,
+                                      species_names=tuple(sp.name for sp in high),
+                                      moles=eq.moles, reactant_enthalpy_j=h_react,
+                                      product_enthalpy_j=h_prod)
+
+
 def combustion_solido(*, coefficient: str, exponent: str, chamber_pressure: str, density: str,
                       channel_length: str, channel_diameter: str) -> RK.SolidBurn:
     res = RK.solid_burn(_number(coefficient, "a"), _number(exponent, "n"),
@@ -2025,9 +2153,30 @@ def orbita_molniya(*, mu: str, body_radius: str, j2: str, period: str, perigee_a
 
 # -- AE ascenso: pérdidas calculadas por giro gravitatorio ------------------------------------
 
+def _parse_wind_profile(wind_profile) -> tuple | None:
+    """Perfil de viento de enunciado [[h, wx, wy], ...] (textos con unidad) a
+    tuplas Decimal para el motor; None si no se da."""
+    if wind_profile is None:
+        return None
+    try:
+        items = list(wind_profile)
+    except TypeError:
+        raise ControlError(ControlStatus.INVALID, "perfil de viento: lista de nodos")
+    out = []
+    for k, node in enumerate(items):
+        try:
+            h_, wx_, wy_ = node
+        except (TypeError, ValueError):
+            raise ControlError(ControlStatus.INVALID, f"perfil de viento nodo {k}: (h, wx, wy)")
+        out.append((S.parse(h_, "length", label=f"h perfil {k}"),
+                    S.parse(wx_, "speed", label=f"wx perfil {k}"),
+                    S.parse(wy_, "speed", label=f"wy perfil {k}")))
+    return tuple(out)
+
+
 def ascenso_giro_gravitatorio(*, mu: str, body_radius: str, mass: str, thrust: str, isp: str,
                               burn_time: str, cd: str, area: str, pitch_time: str,
-                              kick: str) -> AS.GravityTurn:
+                              kick: str, wind_profile: list | None = None) -> AS.GravityTurn:
     """Pérdidas de gravedad y arrastre integradas (giro gravitatorio 2D, atmósfera 1976)."""
     res = AS.gravity_turn(S.parse_positive(mass, "mass", label="masa inicial"),
                           S.parse_positive(thrust, "force", label="empuje"),
@@ -2037,24 +2186,14 @@ def ascenso_giro_gravitatorio(*, mu: str, body_radius: str, mass: str, thrust: s
                           S.parse_positive(pitch_time, "time", label="instante del giro"),
                           S.parse(kick, "angle", label="desvío"),
                           S.parse_positive(mu, "mu", label="mu"),
-                          S.parse_positive(body_radius, "length", label="radio del cuerpo"))
+                          S.parse_positive(body_radius, "length", label="radio del cuerpo"),
+                          wind_profile=_parse_wind_profile(wind_profile))
     require_verified(res.checks, "giro gravitatorio")
     return res
 
 
-def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: str, cd: str,
-                          area: str, pitch_time: str, kick: str, rotation_rate: str = "0 rad/s",
-                          latitude: str = "0 deg", guided_from_stage: int | None = None,
-                          pitch_start: str | None = None, pitch_end: str | None = None) -> AS.GravityTurn:
-    """Ascenso de varias etapas con rotación. ``stages``: [{thrust, isp, propellant, dry}, ...].
-
-    Con ``guided_from_stage``, ``pitch_start`` y ``pitch_end`` las etapas desde esa siguen la ley
-    de tangente lineal (ángulo del empuje sobre la horizontal local)."""
-    given = [x is not None for x in (guided_from_stage, pitch_start, pitch_end)]
-    if any(given) and not all(given):
-        raise ControlError(ControlStatus.INVALID, "guiado: dé guided_from_stage, pitch_start y pitch_end")
-    guidance = None if not all(given) else AS.LinearTangentGuidance(
-        guided_from_stage, S.parse(pitch_start, "angle", label="φ₀"), S.parse(pitch_end, "angle", label="φ₁"))
+def _parse_ascent_stages(stages) -> list:
+    """Etapas de enunciado [{thrust, isp, propellant, dry}, ...] -> AscentStage."""
     if not isinstance(stages, (list, tuple)) or not stages:
         raise ControlError(ControlStatus.INVALID, "stages: lista de etapas no vacía")
     parsed = []
@@ -2065,15 +2204,71 @@ def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: s
                                      S.parse_positive(sg["isp"], "time", label=f"Isp {k}"),
                                      S.parse_positive(sg["propellant"], "mass", label=f"propulsante {k}"),
                                      S.parse_nonnegative(sg["dry"], "mass", label=f"masa seca {k}")))
+    return parsed
+
+
+def ascenso_varias_etapas(*, mu: str, body_radius: str, stages: list, payload: str, cd: str,
+                          area: str, pitch_time: str, kick: str, rotation_rate: str = "0 rad/s",
+                          latitude: str = "0 deg", guided_from_stage: int | None = None,
+                          pitch_start: str | None = None, pitch_end: str | None = None,
+                          wind_profile: list | None = None) -> AS.GravityTurn:
+    """Ascenso de varias etapas con rotación. ``stages``: [{thrust, isp, propellant, dry}, ...].
+
+    Con ``guided_from_stage``, ``pitch_start`` y ``pitch_end`` las etapas desde esa siguen la ley
+    de tangente lineal (ángulo del empuje sobre la horizontal local)."""
+    given = [x is not None for x in (guided_from_stage, pitch_start, pitch_end)]
+    if any(given) and not all(given):
+        raise ControlError(ControlStatus.INVALID, "guiado: dé guided_from_stage, pitch_start y pitch_end")
+    guidance = None if not all(given) else AS.LinearTangentGuidance(
+        guided_from_stage, S.parse(pitch_start, "angle", label="φ₀"), S.parse(pitch_end, "angle", label="φ₁"))
+    parsed = _parse_ascent_stages(stages)
     res = AS.multistage_ascent(tuple(parsed), S.parse_nonnegative(payload, "mass", label="carga útil"),
                     _number(cd, "Cd"), S.parse_nonnegative(area, "area", label="área"),
                     S.parse_positive(pitch_time, "time", label="instante del giro"),
                     S.parse(kick, "angle", label="desvío"), S.parse_positive(mu, "mu", label="mu"),
                     S.parse_positive(body_radius, "length", label="radio del cuerpo"),
                     rotation_rate_rad_s=S.parse(rotation_rate, "angular_rate", label="rotación"),
-                    latitude_rad=S.parse(latitude, "angle", label="latitud"), guidance=guidance)
+                    latitude_rad=S.parse(latitude, "angle", label="latitud"), guidance=guidance,
+                    wind_profile=_parse_wind_profile(wind_profile))
     require_verified(res.checks, "ascenso de varias etapas")
     return res
+
+
+@dataclasses.dataclass(frozen=True)
+class AscensoConEventos:
+    """Ascenso multietapa + secuencia de eventos (AE-LCH-001, capa 282)."""
+
+    result: AS.GravityTurn
+    events: AS.AscentEventSequence
+
+
+def ascenso_varias_etapas_con_eventos(*, mu: str, body_radius: str, stages: list, payload: str, cd: str,
+                                      area: str, pitch_time: str, kick: str, rotation_rate: str = "0 rad/s",
+                                      latitude: str = "0 deg", guided_from_stage: int | None = None,
+                                      pitch_start: str | None = None, pitch_end: str | None = None,
+                                      wind_profile: list | None = None) -> AscensoConEventos:
+    """El mismo enunciado que `ascenso_varias_etapas` integrado con la secuencia
+    de eventos de staging/guiado (`ascent_event_sequence`, capa 78): el cruce
+    exige que el Δv ideal total de los eventos reproduzca el del integrador
+    (rel. 1e-9); si no, UNSUPPORTED (nunca un resultado inconsistente)."""
+    res = ascenso_varias_etapas(mu=mu, body_radius=body_radius, stages=stages, payload=payload, cd=cd,
+                                area=area, pitch_time=pitch_time, kick=kick, rotation_rate=rotation_rate,
+                                latitude=latitude, guided_from_stage=guided_from_stage,
+                                pitch_start=pitch_start, pitch_end=pitch_end,
+                                wind_profile=wind_profile)
+    guidance = None if guided_from_stage is None else AS.LinearTangentGuidance(
+        guided_from_stage, S.parse(pitch_start, "angle", label="φ₀"),
+        S.parse(pitch_end, "angle", label="φ₁"))
+    ev = AS.ascent_event_sequence(tuple(_parse_ascent_stages(stages)),
+                                  S.parse_nonnegative(payload, "mass", label="carga útil"),
+                                  S.parse_positive(pitch_time, "time", label="instante del giro"),
+                                  guidance=guidance)
+    diff = (ev.total_ideal_dv_m_s - res.ideal_dv_m_s).copy_abs()
+    tol = res.ideal_dv_m_s.copy_abs() * Decimal("1e-9") + Decimal("1e-6")
+    if diff > tol:
+        raise ControlError(ControlStatus.UNSUPPORTED,
+                           "eventos no reproducen el Δv ideal del integrador")
+    return AscensoConEventos(res, ev)
 
 
 # -- AE tierra–satélite: Sol, sitio, ángulos de observación, cobertura, eclipses, visibilidad -----

@@ -34,6 +34,8 @@ VIAddVersionKey "ProductVersion" "1.0.0"
 !insertmacro MUI_LANGUAGE "English"
 
 Section "AcademicCore" SecMain
+  SetShellVarContext all
+  SetRegView 64
   SetOutPath "$INSTDIR"
   File /r "..\..\dist\AcademicCore\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -49,6 +51,8 @@ Section "AcademicCore" SecMain
 SectionEnd
 
 Section "Uninstall"
+  SetShellVarContext all
+  SetRegView 64
   Delete "$SMPROGRAMS\AcademicCore\AcademicCore.lnk"
   Delete "$SMPROGRAMS\AcademicCore\Uninstall.lnk"
   RMDir "$SMPROGRAMS\AcademicCore"

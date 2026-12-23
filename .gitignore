@@ -35,6 +35,8 @@ assets/
 content/corpus/
 guias_upc/
 *.pdf
+!docs/labs/sources/gate-2026/*.pdf
+!docs/labs/sources/*.pdf
 
 # Indexes / caches / models
 .index/
@@ -70,3 +72,11 @@ coverage.xml
 scratch/
 *.egg-info/
 .gstack/
+
+# Coq (formal/)
+*.vo
+*.vok
+*.vos
+*.glob
+.*.aux
+.lia.cache

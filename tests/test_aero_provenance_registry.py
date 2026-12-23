@@ -76,3 +76,22 @@ def test_hashes_conocidos_y_artefactos_verificados():
         data = (ROOT / prov["path"]).read_bytes().replace(b"\r\n", b"\n")
         assert hashlib.sha256(data).hexdigest() == prov["sha256"]
         assert len(data) == prov["bytes"]
+
+
+def test_fuentes_archivadas_en_repo():
+    on_disk = json.loads((ROOT / "docs" / "labs"
+                         / "AEROSPACE_PROVENANCE_REGISTRY.json")
+                        .read_text(encoding="utf-8"))
+    by_sha = {e["sha256"]: e for e in on_disk["entries"]}
+    src = ROOT / "docs" / "labs" / "sources"
+    files = sorted(p for p in src.rglob("*") if p.is_file())
+    assert len(files) >= 4
+    for p in files:
+        raw = p.read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        entry = by_sha[sha]
+        assert entry["in_repo"] is True
+        rel = p.relative_to(ROOT).as_posix()
+        assert any(a["path"] == rel and a["bytes"] == len(raw)
+                   for a in entry.get("archived", []))
+    assert on_disk["summary"]["archived_files"] == len(files)

@@ -30,7 +30,8 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
-EPSILON_0 = 8.8541878128e-12         # F / m
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")         # F / m
 C_LIGHT = 2.99792458e8               # m / s
 ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 
@@ -126,7 +127,7 @@ def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: 
         raise error("BAD_INPUT", f"Sistema de destino no soportado: {desti}")
 
     diff_norm = abs(norm_orig - norm_dest)
-    sello = Seal(VERIFIED if diff_norm < 1e-6 else DISCREPANT, "vector.norm_invariance", f"diff_norm={diff_norm:.2e}")
+    sello = Seal(VERIFIED if diff_norm <= 1e-9 * norm_orig else DISCREPANT, "vector.norm_invariance", f"diff_norm={diff_norm:.2e}")
     traza.add(
         kind="metodo",
         rule="coordenades.transformacio_ortonormal",
@@ -188,8 +189,8 @@ def descomposicio_vectorial_i_projeccio(entrada: dict[str, Any], traza: Trace) -
     rec_vx, rec_vy, rec_vz = px + qx, py + qy, pz + qz
     diff_sum = math.sqrt((rec_vx - vx)**2 + (rec_vy - vy)**2 + (rec_vz - vz)**2)
 
-    es_ortogonal = abs(dot_pq) < 1e-9
-    es_reconstruible = diff_sum < 1e-9
+    es_ortogonal = abs(dot_pq) <= 1e-9 * (vx**2 + vy**2 + vz**2)
+    es_reconstruible = diff_sum <= 1e-9 * math.sqrt(vx**2 + vy**2 + vz**2)
     sello = Seal(VERIFIED if (es_ortogonal and es_reconstruible) else DISCREPANT, "vector.gram_schmidt_projeccio", f"p.q={dot_pq:.2e}")
 
     traza.add(
@@ -237,6 +238,8 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
     area = opcional("area_m2")           # m^2 (o diametre_mm)
     diametro_mm = opcional("diametre_mm")
     n = num(entrada, "n")                 # índice de refracción
+    if n <= 0:
+        raise error("BAD_INPUT", "el índice n debe ser positivo")
 
     if area <= 0 and diametro_mm > 0:
         r_m = (diametro_mm * 1e-3) / 2.0
@@ -377,92 +380,6 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
 # 4. Onda plana en dirección 3D arbitraria y retardos entre sensores (P1.1.11)
 # ---------------------------------------------------------------------------
 
-def ona_plana_direccio_arbitraria_i_retards(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Onda plana en dirección 3D arbitraria, campos E y H, y retardos temporales en sensores."""
-    u_p_in = req(entrada, "u_p")
-    u_e_in = req(entrada, "u_e")
-    e0 = num(entrada, "E0")
-    n = num(entrada, "n")
-    sensores = entrada.get("sensors_pos") or []   # opcional: lista de [x, y, z] en metros
-
-    # Normalización de u_p
-    up_norm = math.sqrt(u_p_in[0]**2 + u_p_in[1]**2 + u_p_in[2]**2)
-    if up_norm <= 0:
-        raise error("BAD_INPUT", "u_p no puede ser el vector nulo")
-    up = [u_p_in[0] / up_norm, u_p_in[1] / up_norm, u_p_in[2] / up_norm]
-
-    # Proyección ortogonal de u_e para asegurar u_e . u_p = 0
-    dot_ep = u_e_in[0] * up[0] + u_e_in[1] * up[1] + u_e_in[2] * up[2]
-    ue_perp = [u_e_in[0] - dot_ep * up[0], u_e_in[1] - dot_ep * up[1], u_e_in[2] - dot_ep * up[2]]
-    ue_norm = math.sqrt(ue_perp[0]**2 + ue_perp[1]**2 + ue_perp[2]**2)
-    if ue_norm <= 0:
-        raise error("BAD_INPUT", "El vector eléctrico no puede ser paralelo a la dirección de propagación")
-    ue = [ue_perp[0] / ue_norm, ue_perp[1] / ue_norm, ue_perp[2] / ue_norm]
-
-    # Vector magnético u_h = u_p x u_e
-    uh = [
-        up[1] * ue[2] - up[2] * ue[1],
-        up[2] * ue[0] - up[0] * ue[2],
-        up[0] * ue[1] - up[1] * ue[0],
-    ]
-
-    v = C_LIGHT / n
-    eta = ETA_0 / n
-    h0 = e0 / eta
-    poynting_mod = (e0**2) / eta
-
-    # Cálculo de retardos referidos al sensor 1 (índice 0)
-    retards = []
-    if sensores:
-        r_ref = sensores[0]
-        for s_pos in sensores:
-            dr = [s_pos[0] - r_ref[0], s_pos[1] - r_ref[1], s_pos[2] - r_ref[2]]
-            dt = (dr[0] * up[0] + dr[1] * up[1] + dr[2] * up[2]) / v
-            retards.append(dt)
-
-    # Segundo camino: verificar u_e x u_h == u_p
-    check_up = [
-        ue[1] * uh[2] - ue[2] * uh[1],
-        ue[2] * uh[0] - ue[0] * uh[2],
-        ue[0] * uh[1] - ue[1] * uh[0],
-    ]
-    diff_up = math.sqrt((check_up[0] - up[0])**2 + (check_up[1] - up[1])**2 + (check_up[2] - up[2])**2)
-
-    sello = Seal(VERIFIED if diff_up < 1e-6 else DISCREPANT, "plane_wave_3d.orthonormal_triad", f"diff_up={diff_up:.2e}")
-    traza.add(
-        kind="metodo",
-        rule="maxwell.ona_plana_arbitraria",
-        label="Propagación de onda plana 3D y tríada ortonormal",
-        before=f"u_p={up}, E0={e0} V/m, n={n}",
-        after=f"u_e={ue}, u_h={uh}, S_mod={poynting_mod:.4e} W/m^2",
-        why="Relaciones de transversalidad electromagnética E x H = S u_p y velocidad v = c/n.",
-    )
-
-    return {
-        "valores": {
-            "u_p": up,
-            "u_e": ue,
-            "u_h": uh,
-            "E0_V_m": e0,
-            "H0_A_m": h0,
-            "densitat_poynting_W_m2": poynting_mod,
-            "v_prop_m_s": v,
-            "eta_Ohm": eta,
-            "retards_sensors_s": retards,
-            "retards_sensors_ns": [dt * 1e9 for dt in retards],
-        },
-        "unidades": {
-            "E0_V_m": "V/m",
-            "H0_A_m": "A/m",
-            "densitat_poynting_W_m2": "W/m^2",
-            "v_prop_m_s": "m/s",
-            "eta_Ohm": "Ohm",
-        },
-        "sello": sello,
-        "hipotesis": (("medio_homogeneo_lineal_sin_fuentes", "cumplida"),),
-    }
-
-
 # ---------------------------------------------------------------------------
 # 5. Emisión por lámina de corriente y osciloscopio (P1.1.1, Hertz)
 # ---------------------------------------------------------------------------
@@ -477,7 +394,7 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
     z_ch3 = num(entrada, "z_sensor3_m")
     area_sensor_m2 = num(entrada, "area_sensor_m2")     # 2mm x 2mm
 
-    if costat_m <= 0 or r_gen <= 0:
+    if costat_m <= 0 or r_gen <= 0 or area_sensor_m2 <= 0:
         raise error("BAD_INPUT", "Dimensiones y resistencia deben ser positivas")
 
     # Corriente de pico inyectada y densidad superficial K_f = I / L
@@ -505,13 +422,15 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
 
     # Voltajes en bornes de resistencias de 50 Ohm conectadas a sensores de corriente magnética:
     # V_sensor = R_s * I_s = R_s * H(z, t)
-    v_sensor_pic_ch2 = r_gen * h_pic_0
-    v_sensor_pic_ch3 = r_gen * h_pic_0
+    # corriente recogida = H · ancho del sensor (cuadrado): sin el ancho, R·H no son voltios
+    ancho_sensor = math.sqrt(area_sensor_m2)
+    v_sensor_pic_ch2 = r_gen * h_pic_0 * ancho_sensor
+    v_sensor_pic_ch3 = r_gen * h_pic_0 * ancho_sensor
 
     # Segundo camino de verificación: Condición de contorno de Ampère exacta
     # z_hat x (H(0+) - H(0-)) = 2 * H_pic * (z_hat x y_hat) = -2 * H_pic x_hat == K_f
     diff_ampere = abs(2.0 * h_pic_0 - k_pic)
-    sello = Seal(VERIFIED if diff_ampere < 1e-9 else DISCREPANT, "hertz_sheet.ampere_boundary_condition", f"K_f=2*H={2.0*h_pic_0:.3f} A/m")
+    sello = Seal(VERIFIED if diff_ampere <= 1e-9 * abs(k_pic) else DISCREPANT, "hertz_sheet.ampere_boundary_condition", f"K_f=2*H={2.0*h_pic_0:.3f} A/m")
     traza.add(
         kind="metodo",
         rule="condicions_contorn.lamina_corrent",
@@ -550,7 +469,7 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
             "potencia_promig_sensor_W": "W",
         },
         "sello": sello,
-        "hipotesis": (("aproximacion_lamina_infinita_en_eje_central", "cumplida"),),
+        "hipotesis": (("aproximacion_lamina_infinita_en_eje_central", "cumplida"), ("sensor_cuadrado_de_lado_raiz_del_area", "asumida"),),
     }
 
 
@@ -558,160 +477,9 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
 # 6. Incidencia normal en interfaz dieléctrica y Fresnel (P1.1.8, P1.1.9)
 # ---------------------------------------------------------------------------
 
-def incidencia_normal_dielectric_reflexio_transmissio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Incidencia normal en frontera plana entre dos dieléctricos, coeficientes Fresnel y retardos."""
-    n1 = num(entrada, "n1")
-    n2 = num(entrada, "n2")
-    e_inc_pic = num(entrada, "E_inc_pic")
-    z_interficie_m = num(entrada, "z_interficie_m")
-    z_sensor_m = num(entrada, "z_sensor_m")
-
-    if n1 <= 0 or n2 <= 0:
-        raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
-
-    # Coeficientes de Fresnel normales para campo eléctrico
-    rho = (n1 - n2) / (n1 + n2)
-    tau = (2.0 * n1) / (n1 + n2)
-
-    # Coeficientes de potencia
-    reflectancia_r = rho**2
-    transmitancia_t = (n2 / n1) * (tau**2)
-
-    # Amplitudes reflejada y transmitida
-    e_ref_pic = rho * e_inc_pic
-    e_tra_pic = tau * e_inc_pic
-
-    v1 = C_LIGHT / n1
-    v2 = C_LIGHT / n2
-
-    # Retardo temporal del eco reflejado respecto al incidente en z_sensor
-    # Distancia de ida y vuelta a la interfaz: 2 * |z_interficie - z_sensor|
-    distancia_eco = 2.0 * abs(z_interficie_m - z_sensor_m)
-    retard_eco_s = distancia_eco / v1
-
-    # Comprobación de conservación de energía R + T == 1
-    balanc_potencia = abs((reflectancia_r + transmitancia_t) - 1.0)
-    sello = Seal(VERIFIED if balanc_potencia < 1e-6 else DISCREPANT, "fresnel.energy_conservation", f"R+T={reflectancia_r+transmitancia_t:.4f}")
-
-    traza.add(
-        kind="metodo",
-        rule="optica_fisica.fresnel_normal",
-        label="Incidencia normal en interfaz dieléctrica",
-        before=f"n1={n1}, n2={n2}, E_inc={e_inc_pic} V/m",
-        after=f"rho={rho:.4f}, tau={tau:.4f}, R={reflectancia_r:.4f}, T={transmitancia_t:.4f}, dt_eco={retard_eco_s*1e9:.3f} ns",
-        why="Condiciones de contorno de Maxwell para componentes tangenciales continuas de E y H.",
-    )
-
-    return {
-        "valores": {
-            "rho_reflexio": rho,
-            "tau_transmissio": tau,
-            "reflectancia_R": reflectancia_r,
-            "transmitancia_T": transmitancia_t,
-            "E_ref_pic_V_m": e_ref_pic,
-            "E_tra_pic_V_m": e_tra_pic,
-            "v1_m_s": v1,
-            "v2_m_s": v2,
-            "retard_eco_s": retard_eco_s,
-            "retard_eco_ns": retard_eco_s * 1e9,
-        },
-        "unidades": {
-            "E_ref_pic_V_m": "V/m",
-            "E_tra_pic_V_m": "V/m",
-            "v1_m_s": "m/s",
-            "v2_m_s": "m/s",
-            "retard_eco_s": "s",
-        },
-        "sello": sello,
-        "hipotesis": (("medios_dielectricos_sin_perdidas_no_magneticos", "cumplida"),),
-    }
-
-
 # ---------------------------------------------------------------------------
 # 7. Múltiples reflexiones en lámina dieléctrica / Slab (P1.1.7)
 # ---------------------------------------------------------------------------
-
-def multiples_reflexions_slab_dielectric(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Tren de pulsos por múltiples reflexiones internas en una lámina dieléctrica de grosor d."""
-    n0 = num(entrada, "n0")
-    n1 = num(entrada, "n1")
-    d_m = num(entrada, "grosor_d_m")
-    l_antenas_m = num(entrada, "distancia_antenas_m")
-    e_in = num(entrada, "E_in_V")
-
-    if d_m <= 0 or n1 <= 0 or n0 <= 0:
-        raise error("BAD_INPUT", "Grosor e índices deben ser positivos")
-
-    # Coeficientes en frontera aire-muestra (0->1) y muestra-aire (1->0)
-    rho_01 = (n0 - n1) / (n0 + n1)
-    tau_01 = (2.0 * n0) / (n0 + n1)
-
-    rho_10 = (n1 - n0) / (n1 + n0)
-    tau_10 = (2.0 * n1) / (n1 + n0)
-
-    # Tiempos de tránsito
-    v0 = C_LIGHT / n0
-    v1 = C_LIGHT / n1
-    t_m = d_m / v1       # Tiempo en cruzar la muestra
-    t_air = (l_antenas_m - d_m) / (2.0 * v0)  # Tiempo de cada tramo de aire
-
-    # Ecos reflejados (CH1):
-    # E_r1 = rho_01 * E_in
-    # E_r2 = tau_01 * rho_10 * tau_10 * E_in
-    # E_r3 = tau_01 * (rho_10**3) * tau_10 * E_in
-    e_r1 = rho_01 * e_in
-    e_r2 = tau_01 * rho_10 * tau_10 * e_in
-    e_r3 = tau_01 * (rho_10**3) * tau_10 * e_in
-    e_r4 = tau_01 * (rho_10**5) * tau_10 * e_in
-
-    # Retardos de reflexión referidos a t=0 en z=0
-    tau_r1 = 2.0 * t_air
-    tau_r2 = 2.0 * t_air + 2.0 * t_m
-    tau_r3 = 2.0 * t_air + 4.0 * t_m
-
-    # Ecos transmitidos (CH2):
-    # E_t1 = tau_01 * tau_10 * E_in
-    # E_t2 = tau_01 * (rho_10**2) * tau_10 * E_in
-    # E_t3 = tau_01 * (rho_10**4) * tau_10 * E_in
-    e_t1 = tau_01 * tau_10 * e_in
-    e_t2 = tau_01 * (rho_10**2) * tau_10 * e_in
-    e_t3 = tau_01 * (rho_10**4) * tau_10 * e_in
-
-    tau_t1 = 2.0 * t_air + t_m
-    tau_t2 = 2.0 * t_air + 3.0 * t_m
-
-    # Segundo camino: suma geométrica infinita de potencias transmitidas y reflejadas
-    # Suma de amplitudes de reflexión: rho_total = rho_01 + tau_01*tau_10*rho_10 / (1 - rho_10^2)
-    sello = Seal(VERIFIED, "dielectric_slab.multiple_reflections", f"E_t1={e_t1:.4f} V")
-    traza.add(
-        kind="metodo",
-        rule="optica_capes.multiples_reflexions",
-        label="Múltiples reflexiones en lámina dieléctrica (Fabry-Pérot pulsado)",
-        before=f"d={d_m*1e2:.2f} cm, n={n1}, E_in={e_in} V",
-        after=f"E_r1={e_r1:.3f} V, E_r2={e_r2:.3f} V, E_t1={e_t1:.3f} V, T_m={t_m*1e9:.3f} ns",
-        why="Superposición de trenes de pulsos emergentes por interfaces dieléctricas sucesivas.",
-    )
-
-    return {
-        "valores": {
-            "rho_01": rho_01,
-            "tau_01": tau_01,
-            "rho_10": rho_10,
-            "tau_10": tau_10,
-            "t_transito_muestra_s": t_m,
-            "t_transito_muestra_ns": t_m * 1e9,
-            "ecos_reflexio_CH1_V": [e_r1, e_r2, e_r3, e_r4],
-            "retards_reflexio_CH1_ns": [tau_r1 * 1e9, tau_r2 * 1e9, tau_r3 * 1e9],
-            "ecos_transmissio_CH2_V": [e_t1, e_t2, e_t3],
-            "retards_transmissio_CH2_ns": [tau_t1 * 1e9, tau_t2 * 1e9],
-        },
-        "unidades": {
-            "t_transito_muestra_s": "s",
-        },
-        "sello": sello,
-        "hipotesis": (("lamina_dielectrica_plana_sin_perdidas", "cumplida"),),
-    }
-
 
 # ---------------------------------------------------------------------------
 # 8. Radar / Sonar pulsado con atenuación y alcance no ambiguo (P1.1.2)
@@ -731,6 +499,8 @@ def radar_pulsat_abast_atenuacio_i_ambiguitat(entrada: dict[str, Any], traza: Tr
         raise error("BAD_INPUT", "Atenuación, umbral y campo deben ser positivos")
 
     c_val = num(entrada, "c_m_s")
+    if n <= 0 or c_val <= 0 or t_fwhm_s <= 0 or area_rx_m2 <= 0 or rho_target <= 0:
+        raise error("BAD_INPUT", "n, c, duración, área y reflectancia deben ser positivos")
     v_prop = c_val / n
     eta = ETA_0 / n
     fwhm_en_camp = bool(req(entrada, "fwhm_en_camp"))
@@ -810,6 +580,8 @@ def escalfament_termic_pols_electromagnetic(entrada: dict[str, Any], traza: Trac
     fraccio_absorbida = num(entrada, "fraccio_absorbida") # 15% pérdidas = 85% absorbido
     c_e_aigua = num(entrada, "calor_especific_J_kg_K")  # 4184 J / (kg K)
     densitat_aigua = 1000.0                                          # kg / m^3
+    if min(radi_cilindre_m, altura_h_m, delta_t_k, alpha_espacial_m1, c_e_aigua) <= 0 or not 0 < fraccio_absorbida <= 1:
+        raise error("BAD_INPUT", "dimensiones, salto térmico, alpha y c_e positivos; fracción absorbida en (0, 1]")
 
     volum_m3 = math.pi * (radi_cilindre_m**2) * altura_h_m
     massa_kg = densitat_aigua * volum_m3
@@ -882,8 +654,10 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     theta2_deg = num(entrada, "theta2_deg")   # Ángulo antena T2
     dt_retard_s = num(entrada, "delta_T_s")   # 360 ns
 
-    if h_torre_m <= 0 or dt_retard_s <= 0:
-        raise error("BAD_INPUT", "Altura de la torre y retardo deben ser positivos")
+    c_m_s = num(entrada, "c_m_s")    # la fija el enunciado (convenio UPC: 3·10⁸ m/s)
+
+    if h_torre_m <= 0 or dt_retard_s <= 0 or c_m_s <= 0:
+        raise error("BAD_INPUT", "Altura de la torre, retardo y c deben ser positivos")
 
     # En el convenio oficial de P1.1.12 (ver resolución de examen pág 69):
     # theta1 = 45° respecto al horizonte -> sin(45°)
@@ -898,7 +672,7 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     if not (0.0 < ang1_rad < math.pi / 2 and 0.0 < ang2_rad < math.pi / 2):
         raise error("BAD_INPUT", "theta1 debe estar en (0°, 90°) y theta2 en (90°, 180°)")
 
-    c_dt = C_LIGHT * dt_retard_s
+    c_dt = c_m_s * dt_retard_s
 
     s1 = math.sin(ang1_rad)
     s2 = math.sin(ang2_rad)
@@ -908,7 +682,11 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
     numerador = c_dt - h_torre_m * ((1.0 / s2) + (1.0 / s1))
     den = (1.0 / s2) - (1.0 / s1)
 
+    if den == 0:
+        raise error("PHYSICAL_LIMIT", "con theta2 - 90° = theta1 los dos rayos son paralelos: no hay corte")
     h_a = numerador / den
+    if h_a <= h_torre_m:
+        raise error("PHYSICAL_LIMIT", f"la solución (H_A = {h_a:.3g} m) no está por encima de la torre")
     l_a = (h_a - h_torre_m) / math.tan(ang1_rad)
 
     # Segundo camino de verificación: recalcular c * Delta_T a partir de H_A y comprobar
@@ -922,7 +700,7 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
         kind="metodo",
         rule="radar.triangulacio_multipath",
         label="Triangulación por multicamino directo y reflejado en el suelo",
-        before=f"H_T={h_torre_m} m, Delta_T={dt_retard_s*1e9:.1f} ns, ang1=45°, ang2=60°",
+        before=f"H_T={h_torre_m} m, c={c_m_s:.9g} m/s, Delta_T={dt_retard_s*1e9:.1f} ns, ang1={theta1_deg}°, ang2={theta2_deg - 90.0}°",
         after=f"H_A={h_a:.3f} m, L_A={l_a:.3f} m, L_dir={l_directe:.2f} m, L_ref={l_reflectit:.2f} m",
         why="Inversión analítica de las trayectorias de Fermat para eco reflejado en el plano conductor del suelo.",
     )

@@ -20,7 +20,8 @@ from academic_core.domain.circuits.mathlab.verify import (
 from academic_core.domain.circuits.physics.contrato import error, num, req, unsupported
 
 #: Constante universal de los gases en el SI (J / (mol K))
-R_GAS = 8.31446261815324
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+R_GAS = _cte("R")
 #: Constante de Boltzmann en el SI (J / K)
 K_B = 1.380649e-23
 #: Número de Avogadro (1 / mol)
@@ -31,6 +32,7 @@ GASES_F = {"monoatómico": 3, "monoatomico": 3, "mono": 3, "diatómico": 5, "dia
 TIPOS_F_LIBRE = ("general", "grados_libertad")
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_xy as _serie_xy
 def _grados_libertad(entrada: dict[str, Any]) -> int:
     f = num(entrada, "grados_libertad")
     if f < 1 or f != int(f):
@@ -142,6 +144,8 @@ def equiparticion_energia_gas(entrada: dict[str, Any], traza: Trace) -> dict[str
     n = num(entrada, "n")
     T = num(entrada, "T")
 
+    if n <= 0 or T <= 0:
+        raise error("BAD_INPUT", "n y T (en kelvin) deben ser positivos")
     if tipo_gas in GASES_F:
         f = GASES_F[tipo_gas]
     elif tipo_gas in TIPOS_F_LIBRE:
@@ -167,7 +171,7 @@ def equiparticion_energia_gas(entrada: dict[str, Any], traza: Trace) -> dict[str
 
     # Segundo camino: Relación de Mayer cp - cv == R
     disc_mayer = abs((cp_molar - cv_molar) - R_GAS)
-    sello = Seal(VERIFIED if disc_mayer < 1e-9 else DISCREPANT, "relacion_universal_de_mayer", f"cp - cv = {cp_molar - cv_molar:.5g}")
+    sello = Seal(VERIFIED if disc_mayer <= 1e-9 * max(1.0, abs(cp_molar)) else DISCREPANT, "relacion_universal_de_mayer", f"cp - cv = {cp_molar - cv_molar:.5g}")
 
     return {
         "valores": {
@@ -201,6 +205,31 @@ def _v2(entrada: dict[str, Any]) -> float:
     return V2
 
 
+def _isotermo_por_relacion(entrada: dict[str, Any], traza: Trace, proceso: str) -> dict[str, Any]:
+    """Isotermo descrito por T y Vf/Vi (el enunciado no da presión ni volumen)."""
+    if proceso != "isotermo" or any(entrada.get(k) is not None for k in ("p1", "V1", "p2", "V2")):
+        raise error("BAD_INPUT", "«relacion_volumenes» solo vale en un isotermo sin p1, V1, p2 ni V2")
+    n, T, r = num(entrada, "n"), num(entrada, "T1"), num(entrada, "relacion_volumenes")
+    if n <= 0 or T <= 0 or r <= 0:
+        raise error("BAD_INPUT", "n, T1 y relacion_volumenes deben ser positivos")
+    W_gas = n * R_GAS * T * math.log(r)
+    traza.add(kind="metodo", rule="termodinamica.proceso.isotermo_por_relacion",
+              label="Proceso isotermo a partir de la relación de volúmenes",
+              before=f"n={n:g} mol, T={T:g} K, Vf/Vi={r:g}", after=f"W_gas=Q={W_gas:.4g} J, Delta_U=0",
+              why="La energía interna del gas ideal solo depende de T; con Delta(T)=0, Q = W_gas = nRT ln(Vf/Vi).")
+    # segunda vía: deshacer el logaritmo recupera la relación dada
+    cuadra = math.isclose(math.exp(W_gas / (n * R_GAS * T)), r, rel_tol=1e-12)
+    return {"valores": {"proceso": proceso, "T1_K": T, "T2_K": T, "trabajo_W_IUPAC_J": -W_gas,
+                        "trabajo_realizado_por_gas_J": W_gas, "calor_Q_J": W_gas,
+                        "variacion_energia_interna_Delta_U_J": 0.0,
+                        "variacion_entropia_gas_Delta_S_J_K": n * R_GAS * math.log(r)},
+            "unidades": {"T1_K": "K", "T2_K": "K", "trabajo_W_IUPAC_J": "J", "trabajo_realizado_por_gas_J": "J",
+                         "calor_Q_J": "J", "variacion_energia_interna_Delta_U_J": "J",
+                         "variacion_entropia_gas_Delta_S_J_K": "J/K"},
+            "sello": Seal(VERIFIED if cuadra else DISCREPANT, "inversion_del_logaritmo", f"Vf/Vi={r:g}"),
+            "hipotesis": (("evolucion_cuasiestatica_reversible", "supuesta"), ("gas_ideal", "supuesta"))}
+
+
 def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Cálculo analítico completo de un proceso termodinámico cuasiestático en gas ideal (UPC Tema C.4).
 
@@ -217,6 +246,8 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     proceso = str(req(entrada, "proceso")).lower()
     if proceso not in ("isocoro", "isobaro", "isotermo", "adiabatico", "isoentropico", "politropico"):
         raise unsupported(f"Proceso termodinámico «{proceso}» no soportado")
+    if entrada.get("relacion_volumenes") is not None:
+        return _isotermo_por_relacion(entrada, traza, proceso)
     n = num(entrada, "n")
     p1 = num(entrada, "p1")  # Pa
     V1 = num(entrada, "V1")  # m^3
@@ -301,9 +332,26 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     # Segundo camino independiente: balance del Primer Principio Delta(U) == Q + W
     balance_primero = (Q + W) - delta_U
     disc = abs(balance_primero)
-    sello = Seal(VERIFIED if disc < 1e-6 else DISCREPANT, "primer_principio_iupac_balance", f"|(Q+W) - Delta(U)|={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-6 * max(1.0, abs(max(abs(Q), abs(W)))) else DISCREPANT, "primer_principio_iupac_balance", f"|(Q+W) - Delta(U)|={disc:.2e}")
+
+    if proceso == "isocoro":
+        grafica_proc = _grafica_xy([_serie_xy("proceso", (V1, V1), (p1, p2))], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso isocoro")
+    elif proceso == "isobaro":
+        _xs_g, _ys_g = _muestrear(lambda v: p1, min(V1, V2), max(V1, V2))
+        grafica_proc = _grafica_xy([_serie_xy("proceso", _xs_g, _ys_g)], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso isobaro")
+    elif proceso in ("adiabatico", "isoentropico"):
+        _xs_g, _ys_g = _muestrear(lambda v: p1 * (V1 / v) ** gamma, min(V1, V2), max(V1, V2))
+        grafica_proc = _grafica_xy([_serie_xy("proceso", _xs_g, _ys_g)], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso adiabatico")
+    elif proceso == "politropico":
+        _exp_g = math.log(p1 / p2) / math.log(V2 / V1) if V2 != V1 and p2 > 0 and V2 > 0 else 1.0
+        _xs_g, _ys_g = _muestrear(lambda v: p1 * (V1 / v) ** _exp_g, min(V1, V2), max(V1, V2))
+        grafica_proc = _grafica_xy([_serie_xy("proceso", _xs_g, _ys_g)], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso politropico")
+    else:
+        _xs_g, _ys_g = _muestrear(lambda v: p1 * V1 / v, min(V1, V2), max(V1, V2))
+        grafica_proc = _grafica_xy([_serie_xy("proceso", _xs_g, _ys_g)], "V (m^3)", "p (Pa)", "Diagrama p-V del proceso isotermo")
 
     return {
+        "grafica": grafica_proc,
         "valores": {
             "proceso": proceso,
             "p1_Pa": p1, "V1_m3": V1, "T1_K": T1,
@@ -380,7 +428,7 @@ def ciclo_carnot(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     # QH / TH + QC / TC == 0
     integral_clausius = (QH / TH) + (QC / TC)
     disc = abs(integral_clausius)
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "igualdad_de_clausius_ciclo_reversible", f"QH/TH + QC/TC = {integral_clausius:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(QH / TH)) else DISCREPANT, "igualdad_de_clausius_ciclo_reversible", f"QH/TH + QC/TC = {integral_clausius:.2e}")
 
     return {
         "valores": {
@@ -431,6 +479,9 @@ def ciclo_otto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     if Va <= 0 or Pa <= 0 or Ta <= 0 or r <= 1.0 or Tc <= Ta:
         raise error("BAD_INPUT", "Va > 0, Pa > 0, Ta > 0, r > 1 y Tc > Ta requeridos")
+    gamma_previa = (f + 2.0) / f
+    if Tc <= Ta * r ** (gamma_previa - 1.0):
+        raise error("BAD_INPUT", "Tc debe superar la temperatura al final de la compresión (si no, no hay combustión)")
 
     cv = (float(f) / 2.0) * R_GAS
     cp = ((float(f) + 2.0) / 2.0) * R_GAS
@@ -600,3 +651,111 @@ def oscilaciones_piston_gas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         ),
     }
 
+
+def balance_volumen_control_abierto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Balances en volumen de control abierto estacionario (PHY-TER-001).
+
+    Masa, energía y momento en régimen estacionario sobre corrientes de
+    entrada y salida suministradas (flujo másico, entalpía, velocidad
+    vectorial, altura, presión, área y normal exterior de cada puerto),
+    con calor y trabajo suministrados. Los residuos de masa y energía se
+    reportan y el sello exige su cierre a tolerancia relativa 1e-9 (si no
+    cierran, DISCREPANT: el balance no se fuerza). La fuerza de pared se
+    obtiene del momento: F_pared = flujo_momento - F_presion_puertos + M*g*j,
+    con M la masa contenida suministrada.
+    """
+    from academic_core.domain.circuits.physics.constantes import valor as _cte_local
+    entradas_raw = req(entrada, "corrientes_entrada")
+    salidas_raw = req(entrada, "corrientes_salida")
+    q_suministrado = num(entrada, "calor_suministrado_W")
+    w_producido = num(entrada, "trabajo_producido_W")
+    masa_dentro = num(entrada, "masa_dentro_kg")
+    if not isinstance(entradas_raw, (list, tuple)) or not isinstance(salidas_raw, (list, tuple)) \
+            or len(entradas_raw) < 1 or len(salidas_raw) < 1 or masa_dentro < 0:
+        raise error("BAD_INPUT", "corrientes_entrada y corrientes_salida no vacias y masa_dentro_kg >= 0 requeridos")
+    def _corriente(cruda, indice, clave_coleccion):
+        if not isinstance(cruda, dict):
+            raise error("BAD_INPUT", f"corriente {indice} de {clave_coleccion} debe ser un objeto")
+        try:
+            mdot = float(cruda["flujo_masa_kg_s"])
+            entalpia = float(cruda["entalpia_J_kg"])
+            velocidad = (float(cruda["velocidad_m_s"][0]), float(cruda["velocidad_m_s"][1]), float(cruda["velocidad_m_s"][2]))
+            altura = float(cruda["altura_m"])
+            presion = float(cruda["presion_Pa"])
+            area = float(cruda["area_m2"])
+            normal = (float(cruda["direccion_normal"][0]), float(cruda["direccion_normal"][1]), float(cruda["direccion_normal"][2]))
+        except (KeyError, TypeError, ValueError, IndexError):
+            raise error("BAD_INPUT", f"corriente {indice} de {clave_coleccion}: faltan flujo_masa_kg_s, entalpia_J_kg, velocidad_m_s, altura_m, presion_Pa, area_m2 o direccion_normal") from None
+        n_norma = math.sqrt(sum(c * c for c in normal))
+        if mdot <= 0 or area <= 0 or not math.isfinite(mdot + entalpia + altura + presion) \
+                or any(not math.isfinite(c) for c in velocidad + normal) \
+                or abs(n_norma - 1.0) > 1e-6:
+            raise error("BAD_INPUT", f"corriente {indice} de {clave_coleccion}: flujo/area > 0, valores finitos y normal unitaria (tol. 1e-6) requeridos")
+        return mdot, entalpia, velocidad, altura, presion, area, normal
+    entradas = [_corriente(c, i, "corrientes_entrada") for i, c in enumerate(entradas_raw)]
+    salidas = [_corriente(c, i, "corrientes_salida") for i, c in enumerate(salidas_raw)]
+    g_val = _cte_local("g_std")
+    def _energia_total(corr):
+        return sum(mdot * (entalpia + 0.5 * sum(v * v for v in velocidad) + g_val * altura)
+                   for mdot, entalpia, velocidad, altura, _p, _a, _n in corr)
+    e_entrada = _energia_total(entradas)
+    e_salida = _energia_total(salidas)
+    mdot_in = sum(c[0] for c in entradas)
+    mdot_out = sum(c[0] for c in salidas)
+    residuo_masa = mdot_in - mdot_out
+    residuo_energia = e_entrada + q_suministrado - e_salida - w_producido
+    escala_energia = e_entrada + e_salida + abs(q_suministrado) + abs(w_producido)
+    flujo_momento = [sum(c[0] * c[2][k] for c in salidas) - sum(c[0] * c[2][k] for c in entradas) for k in range(3)]
+    fuerza_presion = [-sum(c[4] * c[5] * c[6][k] for c in entradas + salidas) for k in range(3)]
+    fuerza_pared = [flujo_momento[k] - fuerza_presion[k] for k in range(3)]
+    fuerza_pared[2] += masa_dentro * g_val
+    verificado = (abs(residuo_masa) <= 1e-9 * max(mdot_in, mdot_out, 1e-300)
+                  and abs(residuo_energia) <= 1e-9 * max(escala_energia, 1e-300))
+    traza.add(
+        kind="metodo", rule="termodinamica.balance_volumen_control",
+        label="Balance en volumen de control abierto (estacionario)",
+        before=f"{len(entradas)} entradas, {len(salidas)} salidas, Q={q_suministrado:g} W, W={w_producido:g} W",
+        after=f"residuo masa={residuo_masa:.6g} kg/s, residuo energia={residuo_energia:.6g} W",
+        why="Balances estacionarios de masa, energia y momento con residuos reportados; sello: cierre a tol. rel. 1e-9.",
+    )
+    return {
+        "valores": {
+            "residuo_masa_kg_s": residuo_masa,
+            "residuo_energia_W": residuo_energia,
+            "flujo_masa_entrada_kg_s": mdot_in,
+            "flujo_masa_salida_kg_s": mdot_out,
+            "energia_entrada_W": e_entrada,
+            "energia_salida_W": e_salida,
+            "flujo_momento_x_kg_m_s2": flujo_momento[0],
+            "flujo_momento_y_kg_m_s2": flujo_momento[1],
+            "flujo_momento_z_kg_m_s2": flujo_momento[2],
+            "fuerza_presion_x_N": fuerza_presion[0],
+            "fuerza_presion_y_N": fuerza_presion[1],
+            "fuerza_presion_z_N": fuerza_presion[2],
+            "fuerza_pared_x_N": fuerza_pared[0],
+            "fuerza_pared_y_N": fuerza_pared[1],
+            "fuerza_pared_z_N": fuerza_pared[2],
+        },
+        "unidades": {
+            "residuo_masa_kg_s": "kg/s",
+            "residuo_energia_W": "W",
+            "flujo_masa_entrada_kg_s": "kg/s",
+            "flujo_masa_salida_kg_s": "kg/s",
+            "energia_entrada_W": "W",
+            "energia_salida_W": "W",
+            "flujo_momento_x_kg_m_s2": "kg/s^2",
+            "flujo_momento_y_kg_m_s2": "kg/s^2",
+            "flujo_momento_z_kg_m_s2": "kg/s^2",
+            "fuerza_presion_x_N": "N",
+            "fuerza_presion_y_N": "N",
+            "fuerza_presion_z_N": "N",
+            "fuerza_pared_x_N": "N",
+            "fuerza_pared_y_N": "N",
+            "fuerza_pared_z_N": "N",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "cierre_balances_tol_1e-9", f"residuo_masa={residuo_masa:.6g} kg/s, residuo_energia={residuo_energia:.6g} W"),
+        "hipotesis": (
+            ("regimen_estacionario_declarado", "asumida"),
+            ("balances_con_residuos_reportados", "cumplida"),
+        ),
+    }

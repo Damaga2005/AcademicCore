@@ -15,8 +15,10 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
@@ -27,8 +29,9 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m (permeabilitat del buit)
-EPSILON_0 = 8.8541878128e-12         # F / m (permitivitat del buit)
-C_LIGHT = 2.99792458e8               # m / s (velocitat exacta de la llum)
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")         # F / m (permitivitat del buit)
+C_LIGHT = _cte("c")               # m / s (velocitat exacta de la llum)
 
 
 def corrent_desplacament_camp_induit_condensador(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -119,134 +122,6 @@ def equacions_maxwell_sistema_integral(entrada: dict[str, Any], traza: Trace) ->
     }
 
 
-def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Relaciones cinemáticas y dinámicas de ondas electromagnéticas planas (Tipler §30.3)."""
-    mode_pol = str(req(entrada, "polaritzacio")).lower()
-
-    if "E0" in entrada:
-        e0 = float(entrada["E0"])
-        b0 = e0 / C_LIGHT
-    elif "E_rms" in entrada:
-        e_rms = float(entrada["E_rms"])
-        e0 = e_rms * math.sqrt(2.0)
-        b0 = e0 / C_LIGHT
-    elif "B0" in entrada:
-        b0 = float(entrada["B0"])
-        e0 = b0 * C_LIGHT
-    elif "B_rms" in entrada:
-        b_rms = float(entrada["B_rms"])
-        b0 = b_rms * math.sqrt(2.0)
-        e0 = b0 * C_LIGHT
-    else:
-        raise falta("E0", "E_rms", "B0", "B_rms")
-
-    if "frequencia_Hz" in entrada:
-        f = float(entrada["frequencia_Hz"])
-        long_ona = C_LIGHT / f
-    elif "longitud_ona_m" in entrada:
-        long_ona = float(entrada["longitud_ona_m"])
-        f = C_LIGHT / long_ona
-    else:
-        raise falta("frequencia_Hz", "longitud_ona_m")
-
-    k_ona = 2.0 * math.pi / long_ona
-    omega = 2.0 * math.pi * f
-    e_rms = e0 / math.sqrt(2.0)
-    b_rms = b0 / math.sqrt(2.0)
-
-    sello = Seal(VERIFIED, "ona_em.relacions_fonamentals", f"E0/B0=c, lambda={long_ona:.4f}m")
-    traza.add(
-        kind="metodo",
-        rule="ona.em.relacio_camps",
-        label="Parámetros de onda plana electromagnética",
-        before=f"E0={e0:.4f} V/m, f={f/1e6:.2f} MHz",
-        after=f"B0={b0:.4e} T ({b0*1e9:.2f} nT), lambda={long_ona:.4f} m, k={k_ona:.4f} rad/m",
-        why="Relación de fase y amplitudes en ondas electromagnéticas planas transversales Tipler Ec. 30.18.",
-    )
-
-    return {
-        "valores": {
-            "E0_V_m": e0,
-            "B0_T": b0,
-            "E_rms_V_m": e_rms,
-            "B_rms_T": b_rms,
-            "frequencia_Hz": f,
-            "longitud_ona_m": long_ona,
-            "k_rad_m": k_ona,
-            "beta_rad_m": k_ona,
-            "beta_m": k_ona,
-            "omega_rad_s": omega,
-        },
-        "unidades": {
-            "E0_V_m": "V/m",
-            "B0_T": "T",
-            "E_rms_V_m": "V/m",
-            "B_rms_T": "T",
-            "frequencia_Hz": "Hz",
-            "longitud_ona_m": "m",
-            "k_rad_m": "rad/m",
-            "omega_rad_s": "rad/s",
-        },
-        "sello": sello,
-        "hipotesis": (("onda_plana_monocromatica", "cumplida"),),
-    }
-
-
-def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
-    """Vector de Poynting e intensidad de radiación electromagnética (Tipler §30.4)."""
-    if "I" in entrada:
-        intensitat = float(entrada["I"])
-        e_rms = math.sqrt(intensitat * MU_0 * C_LIGHT)
-        e0 = e_rms * math.sqrt(2.0)
-        b_rms = e_rms / C_LIGHT
-        b0 = e0 / C_LIGHT
-    else:
-        e0 = num(entrada, "E0")
-        e_rms = e0 / math.sqrt(2.0)
-        b0 = e0 / C_LIGHT
-        b_rms = e_rms / C_LIGHT
-        intensitat = (0.5 * e0 * b0) / MU_0
-
-    u_av = intensitat / C_LIGHT
-    u_e = 0.5 * EPSILON_0 * (e_rms**2)
-    u_m = (b_rms**2) / (2.0 * MU_0)
-
-    sello = Seal(VERIFIED, "poynting.intensitat.equiparticio", f"I={intensitat:.4f} W/m2")
-    traza.add(
-        kind="metodo",
-        rule="poynting.intensitat.mitjana",
-        label="Intensidad y Vector de Poynting",
-        before=f"E0={e0:.2f} V/m, B0={b0:.2e} T",
-        after=f"I=<S>={intensitat:.4f} W/m², ue=um={u_e:.4e} J/m³, u_tot={u_av:.4e} J/m³",
-        why="Densidad de potencia y equipartición energética en radiación EM Tipler Ec. 30.20.",
-    )
-
-    return {
-        "valores": {
-            "intensitat_W_m2": intensitat,
-            "E0_V_m": e0,
-            "B0_T": b0,
-            "E_rms_V_m": e_rms,
-            "B_rms_T": b_rms,
-            "densitat_energia_mitjana_J_m3": u_av,
-            "densitat_electrica_J_m3": u_e,
-            "densitat_magnetica_J_m3": u_m,
-        },
-        "unidades": {
-            "intensitat_W_m2": "W/m^2",
-            "E0_V_m": "V/m",
-            "B0_T": "T",
-            "E_rms_V_m": "V/m",
-            "B_rms_T": "T",
-            "densitat_energia_mitjana_J_m3": "J/m^3",
-            "densitat_electrica_J_m3": "J/m^3",
-            "densitat_magnetica_J_m3": "J/m^3",
-        },
-        "sello": sello,
-        "hipotesis": (("equiparticion_electromagnetica", "cumplida"),),
-    }
-
-
 def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Presión de radiación electromagnética y propulsión fotónica (Tipler §30.4)."""
     mode_superficie = str(req(entrada, "superficie")).lower()
@@ -255,14 +130,18 @@ def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace)
         raise error("BAD_INPUT", f"superficie «{mode_superficie}» no soportada (reflectora, absorbente)")
     factor_refl = 2.0 if es_reflector else 1.0
 
+    if "intensidad_W_m2" in entrada:
+        return modos_inversos.empuje_por_intensidad(entrada, traza, factor_refl, C_LIGHT)
     if "potencia_W" in entrada and "massa_kg" in entrada and "distancia_m" in entrada:
         P_laser = float(entrada["potencia_W"])
         m = float(entrada["massa_kg"])
         dist = float(entrada["distancia_m"])
+        if P_laser <= 0 or m <= 0 or dist <= 0:
+            raise error("BAD_INPUT", "potencia, masa y distancia deben ser positivas")
 
         fuerza = factor_refl * P_laser / C_LIGHT
         acel = fuerza / m
-        t_arribada = math.sqrt(2.0 * dist / acel) if acel > 0 else float("inf")
+        t_arribada = math.sqrt(2.0 * dist / acel)
         v_final = acel * t_arribada
 
         sello = Seal(VERIFIED, "propulsio.fotonica.laser", f"t={t_arribada:.1f} s")
@@ -298,6 +177,8 @@ def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace)
         elif "potencia_emisor_W" in entrada and "distancia_m" in entrada:
             p_em = float(entrada["potencia_emisor_W"])
             r_dist = float(entrada["distancia_m"])
+            if r_dist <= 0:
+                raise error("BAD_INPUT", "la distancia debe ser positiva")
             intensitat = p_em / (4.0 * math.pi * r_dist**2)
         else:
             raise falta("I", "potencia_emisor_W y distancia_m")
@@ -337,6 +218,8 @@ def antena_dipol_radiacio_i_espectre(entrada: dict[str, Any], traza: Trace) -> d
     if mode == "deteccio_espira":
         r_espira = num(entrada, "radi_espira_m")
         e_rms = num(entrada, "E_rms")
+        if e_rms < 0:
+            raise error("BAD_INPUT", "E_rms es un valor eficaz: no puede ser negativo")
         f = num(entrada, "frequencia_Hz")
 
         omega = 2.0 * math.pi * f
@@ -374,6 +257,8 @@ def antena_dipol_radiacio_i_espectre(entrada: dict[str, Any], traza: Trace) -> d
         theta_deg = num(entrada, "theta_deg")
         r_dist = num(entrada, "distancia_m")
         i_max_1m = num(entrada, "I_max_1m")
+        if r_dist <= 0:
+            raise error("BAD_INPUT", "la distancia debe ser positiva")
 
         theta_rad = math.radians(theta_deg)
         intensitat = i_max_1m * (math.sin(theta_rad)**2) / (r_dist**2)
@@ -419,6 +304,17 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
     from academic_core.domain.circuits.mathlab import mvexpr_walk
     from academic_core.domain.circuits.mathlab import vectorial_potencial
 
+    hechas: dict[tuple, float] = {}
+
+    def integra(texto: str, region: list) -> float:
+        """Cuadratura del motor matemático; «0» vale 0 sin integrar y cada integral se hace una vez."""
+        if texto == "0":
+            return 0.0
+        clave = (texto, tuple(map(tuple, region)))
+        if clave not in hechas:
+            hechas[clave] = float(multiple_iterada_coordenadas.iterada(texto, region).numerico)
+        return hechas[clave]
+
     camp = [str(x) for x in req(entrada, "camp")]
     while len(camp) < 3:
         camp.append("0")
@@ -448,47 +344,53 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
     flux_vol = 0.0
     flux_sup = 0.0
     gauss_verificat = False
+    sin_comprobar = False
     try:
         reg_vol = [["x", 0.0, lado_a], ["y", 0.0, lado_a], ["z", 0.0, lado_a]]
-        flux_vol = float(multiple_iterada_coordenadas.iterada(div_txt, reg_vol).numerico)
+        flux_vol = integra(div_txt, reg_vol)
 
         # Flujo directo a través de las 6 caras con normal exterior:
         # Caras x = a (+i) y x = 0 (-i)
-        fx_a = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "x", mvexpr_parser.num(lado_a))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
-        fx_0 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "x", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
+        fx_a = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "x", mvexpr_parser.num(lado_a))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]])
+        fx_0 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "x", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a], ["z", 0.0, lado_a]])
 
         # Caras y = a (+j) y y = 0 (-j)
-        fy_a = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "y", mvexpr_parser.num(lado_a))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
-        fy_0 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "y", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]]).numerico)
+        fy_a = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "y", mvexpr_parser.num(lado_a))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]])
+        fy_0 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "y", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a], ["z", 0.0, lado_a]])
 
         # Caras z = a (+k) y z = 0 (-k)
-        fz_a = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[2]), "z", mvexpr_parser.num(lado_a))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]]).numerico)
-        fz_0 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[2]), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]]).numerico)
+        fz_a = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[2]), "z", mvexpr_parser.num(lado_a))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]])
+        fz_0 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(camp[2]), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a], ["y", 0.0, lado_a]])
 
         flux_sup = (fx_a - fx_0) + (fy_a - fy_0) + (fz_a - fz_0)
         gauss_verificat = math.isclose(flux_vol, flux_sup, rel_tol=1e-3, abs_tol=1e-6)
     except Exception:
-        pass
+        sin_comprobar = True
 
     # Teorema de Stokes en contorno cuadrado [0, a] x [0, a] sobre z=0: Circulación == Flujo de rotacional
     flux_rot = 0.0
     circ_stokes = 0.0
     stokes_verificat = False
     try:
-        rot_z_txt = rot_txt[2]
-        flux_rot = float(multiple_iterada_coordenadas.iterada(rot_z_txt, [["x", 0.0, lado_a], ["y", 0.0, lado_a]]).numerico)
+        rot_z_txt = mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_parser.parse(rot_txt[2]), "z", mvexpr_parser.num(0.0)))
+        flux_rot = integra(rot_z_txt, [["x", 0.0, lado_a], ["y", 0.0, lado_a]])
 
         # Circulación a lo largo de los 4 segmentos:
-        c1 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "y", mvexpr_parser.num(0.0)), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a]]).numerico)
-        c2 = float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "x", mvexpr_parser.num(lado_a)), "z", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a]]).numerico)
-        c3 = -float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "y", mvexpr_parser.num(lado_a)), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a]]).numerico)
-        c4 = -float(multiple_iterada_coordenadas.iterada(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "x", mvexpr_parser.num(0.0)), "z", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a]]).numerico)
+        c1 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "y", mvexpr_parser.num(0.0)), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a]])
+        c2 = integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "x", mvexpr_parser.num(lado_a)), "z", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a]])
+        c3 = -integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[0]), "y", mvexpr_parser.num(lado_a)), "z", mvexpr_parser.num(0.0))), [["x", 0.0, lado_a]])
+        c4 = -integra(mvexpr_presentacion.text(mvexpr_walk.substitute(mvexpr_walk.substitute(mvexpr_parser.parse(camp[1]), "x", mvexpr_parser.num(0.0)), "z", mvexpr_parser.num(0.0))), [["y", 0.0, lado_a]])
         circ_stokes = c1 + c2 + c3 + c4
         stokes_verificat = math.isclose(flux_rot, circ_stokes, rel_tol=1e-3, abs_tol=1e-6)
     except Exception:
-        pass
+        sin_comprobar = True
 
-    sello = Seal(VERIFIED, "maxwell.operadors_diferencials", f"solenoidal={es_solenoidal}, conservatiu={es_conservatiu}, gauss={gauss_verificat}")
+    if sin_comprobar:
+        veredicto = NUMERIC_ONLY  # alguna integral no salió: los teoremas quedan sin comprobar
+    else:
+        veredicto = VERIFIED if gauss_verificat and stokes_verificat else DISCREPANT
+    sello = Seal(veredicto, "maxwell.operadors_diferencials",
+                 f"solenoidal={es_solenoidal}, conservatiu={es_conservatiu}, gauss={gauss_verificat}, stokes={stokes_verificat}")
     traza.add(
         kind="metodo",
         rule="maxwell.operadors_vectorials",

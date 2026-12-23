@@ -585,3 +585,24 @@ Reintentada la derivación biomodo con la estructura correcta de la fuente secun
 
 Veredicto: sin serie de Richardson utilizable para Az=0,05/0,15 ni coeficientes afirmados. La vía verificada del motor sigue siendo la continuación con Az fija (capa 266) con guesses lineal (268) y de tercer orden de pitchfork (270). Las puertas siguen en NO CERTIFICADO (14 + 51).
 
+
+## Trigésimo octava ronda (2026-12-15): escaneo completo del GATE EC 2026 oficial; solo Q44 (ya PH-01b OFICIAL) y Q21 Friis básico
+
+Descargados del sitio oficial GATE 2026 (IIT Guwahati) el papel EC completo (58 páginas, doc/download/2026/QPs/EC.pdf) y su clave (Keys/EC_Keys.pdf), y escaneado su texto en busca de preguntas satelitales/de enlace: solo dos candidatas. Q.44 (BER QPSK con Eb/N0=8,4 dB, erfc aproximada en el enunciado, opciones 10^-3..10^-6, clave oficial B) ya es el ítem PH-01b OFICIAL con validación en tests/test_aero_validacion_oficial_gate2026.py —no se duplica evidencia—. Q.21 (Friis básico: distancia para PR=−90 dBm con GT=GR=1, λ=0,30 m, PT=+10 dBm) es de un solo concepto y su alcance ya está cubierto por ítems OFICIALES existentes (EN-01 y la familia de antenas/enlace básico de A-01…A-03); no es el presupuesto compuesto de EN-05 ni la cadena de EN-10. Ningún otro término satelital (satellite/EIRP/link budget/ALOHA/Saleh) aparece en el papel. El archivo GATE 2025 (IIT Roorkee) no fue alcanzable (error de certificado TLS / conexión rechazada) y el sitio GATE 2027 (IIT Madras, gate2027.iitm.ac.in) ya existe con syllabus y patrón, pero sin papeles publicados antes del examen de febrero de 2027.
+
+Veredicto: 0 promociones nuevas. Siguiente fuente fechada: papeles GATE 2027 tras su examen/publicación, o fuente oficial aportada por el titular. Las puertas siguen en NO CERTIFICADO (14 + 51).
+
+
+## Ronda 39 (2026-12-15): GATE AE 2026 completo, DuckDuckGo lite operativo e ISRO/SAC sin clave — 0 promociones
+
+Caza dirigida a los tres parciales AE-LCH-001/AE-TEL-004/AE-SIM-001. (1) GATE AE 2026 oficial (IIT Guwahati, 39 páginas + clave descargadas del sitio gate2026): barrido por ascent/staging/launch/wind/satellite/attitude/interference: Q41 (vehículo de 10 t, 8 t de propelente en 50 s a gasto constante, Isp 250 s: aceleración al despegue entre g0 y 4g0) es de un solo concepto y su alcance ya es el ítem AM-13c OFICIAL («Cohete ideal con gasto constante (empuje, aceleraciones, Δv/propulsante, duración)»); el resto son túnel de viento, tipo de trayectoria satelital y perigeo elíptico básicos. No cierra AS-25 (pérdidas por giro gravitatorio) ni AS-25g (tangente lineal). (2) Buscador: Bing devuelve spam (gate.io) en todas las consultas; DuckDuckGo lite respondió: para el C/I compuesto de EN-20 solo aparecen el tutorial ITU-R «C/I ratio calculations», un tutorial de NSMA y espejos (studylib), y para S.465-6 la propia recomendación y documentación de software (AGI STK): ningún par examen oficial+clave con el alcance exacto de EN-20 (presupuesto C/I adyacente con patrón S.465-6). (3) Archivo oficial ISRO: isro.gov.in enlaza a los papeles antiguos de centros (SAC/VSSC/PRL); la página SAC (193 PDF de exámenes de técnico/assistant) no publica claves de respuestas (0 apariciones de «answer key») y el papel Technical Assistant Electronics 2020 muestreado (77 páginas) no contiene satellite/interference/carrier/link/rocket/thrust: sin AK oficial no hay certificación posible (regla 11) y el nivel (diploma técnico) no encaja con el alcance compuesto de EN-20. (4) Subdominios GATE 2015–2020: ENOTFOUND en todos; GATE 2025 (IIT Roorkee) sigue inalcanzable (TLS/timeout); gate.iitm.ac.in es ya GATE 2027 sin papeles.
+
+Veredicto: 0 promociones de certificación. En el plano funcional (capa 282) AE-LCH-001 (eventos en problemas de enunciado) y AE-SIM-001 (acoplamiento ops+actitud+enlace) quedan cerrados y pasan a IMPLEMENTADO (básico); AE-TEL-004/EN-20 sigue pendiente de un par oficial QP+AK (GATE 2027 tras febrero de 2027 o fuente oficial aportada). Puertas: NO CERTIFICADO (14 + 51).
+
+
+## Ronda 40 (2026-12-16): ADCS oficial no accesible — 0 promociones
+
+Búsqueda dirigida al hueco de AE-GNC-001 (caso oficial ADCS). DuckDuckGo lite localiza: el índice de exámenes Aerostudents de TU Delft (aerostudents.com.../spaceEngineering2ExamQuestionIndex.pdf) devuelve 404; la página de curso OCW `spacecraft-attitude-dynamics-and-control` devuelve 404 (TU Delft OCW solo publica las asignaturas introductorias AE1101/AE1102, ya usadas como fuente oficial en el inventario, y Dynamics and Stability, que no es el curso MSc de ADCS); Studeersnel aloja ejercicios AE4313P subidos por estudiantes, sin clave oficial de la universidad; y el material MIT OCW 16.851 es apuntes de curso, no un par examen+clave. Sin par QP+AK oficial no hay promoción posible (regla 11), aunque el motor PD+MEKF Decimal esté verificado contra la vía float.
+
+Veredicto: 0 promociones. Puertas: NO CERTIFICADO (14 + 51).
+

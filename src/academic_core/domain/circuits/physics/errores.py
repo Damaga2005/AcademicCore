@@ -26,6 +26,8 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 
+from academic_core.domain.circuits.physics.graficas import grafica_con_banda as _grafica_con_banda
+from academic_core.domain.circuits.physics.graficas import grafica_xy as _grafica_xy, muestrear as _muestrear, serie_residuos as _serie_residuos, serie_xy as _serie_xy
 def contar_cifras_significativas(valor_str: str) -> int:
     """Determina el número de cifras significativas de un número en formato cadena (UPC 6.1)."""
     s = valor_str.strip().replace(",", ".")
@@ -60,7 +62,7 @@ def formatear_cifra_error(valor: float, error_val: float) -> str:
         orden_error += 1
 
     dec = max(0, -orden_error)
-    val_redondeado = round(valor, dec)
+    val_redondeado = round(valor, -orden_error)  # con error 100, también el valor va a las centenas
     return f"{val_redondeado:.{dec}f} ± {err_redondeado:.{dec}f}"
 
 
@@ -112,6 +114,7 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
                 **({"error_relativo_porcentaje": dc / abs(c) * 100.0} if c != 0 else {}),
                 "texto_acotado": formatear_cifra_error(c, dc),
             },
+            "incertidumbre": {"resultado": dc},
             "unidades": {},
             "sello": sello,
             "hipotesis": (
@@ -164,6 +167,7 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
                 **({"error_relativo_porcentaje": err_rel_c * 100.0} if err_rel_c is not None else {}),
                 "texto_acotado": formatear_cifra_error(c, dc),
             },
+            "incertidumbre": {"resultado": dc},
             "unidades": {},
             "sello": sello,
             "hipotesis": (
@@ -201,6 +205,7 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
                 **({"error_relativo_porcentaje": err_rel_c * 100.0} if err_rel_c is not None else {}),
                 "texto_acotado": formatear_cifra_error(c, dc),
             },
+            "incertidumbre": {"resultado": dc},
             "unidades": {},
             "sello": sello,
             "hipotesis": (("diferenciable", "cumplida"),),
@@ -240,11 +245,12 @@ def estadistica_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str,
     )
 
     # Segundo camino: suma de cuadrados directa sum(x^2) - N*media^2
-    suma_sq = sum(x ** 2 for x in muestras)
-    var_camino2 = (suma_sq - N * (media ** 2)) / float(N - 1)
+    # sobre los datos desplazados al primero: sin cancelación cuando la media es grande frente a la dispersión
+    d = [x - muestras[0] for x in muestras]
+    var_camino2 = (sum(x * x for x in d) - sum(d) ** 2 / N) / float(N - 1)
     disc = abs(varianza_muestral - var_camino2)
 
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "formula_computacional_suma_cuadrados", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(varianza_muestral, 1e-300) else DISCREPANT, "formula_computacional_suma_cuadrados", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -255,10 +261,174 @@ def estadistica_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str,
             "valor_acotado_dispersion": formatear_cifra_error(media, desviacion_std),
             "valor_acotado_media": formatear_cifra_error(media, error_media),
         },
+        "incertidumbre": {"media_muestral": error_media},
+        "tipo_solucion": "experimental",
         "unidades": {},
         "sello": sello,
         "hipotesis": (
             ("muestras_independientes", "cumplida"),
             ("distribucion_unimodal", "asumida"),
         ),
+    }
+
+
+def regresion_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Regresion lineal experimental con residuos e incertidumbre (PHY-EXP-002).
+
+    y = a + b*x por minimos cuadrados sobre los puntos suministrados
+    (x_datos, y_datos, listas de igual longitud >= 3). Errores estandar
+    de pendiente e intercepto con n-2 grados de libertad. Segundo
+    camino: R^2 desde el coeficiente de correlacion y SSE por la forma
+    Syy - b*Sxy frente a la suma directa de residuos.
+    """
+    xs_raw = req(entrada, "x_datos")
+    ys_raw = req(entrada, "y_datos")
+    x_eval = num(entrada, "x_evaluacion")
+    if not isinstance(xs_raw, (list, tuple)) or not isinstance(ys_raw, (list, tuple)) \
+            or len(xs_raw) != len(ys_raw) or len(xs_raw) < 3:
+        raise error("BAD_INPUT", "x_datos e y_datos deben ser listas de igual longitud >= 3")
+    try:
+        xs = [float(v) for v in xs_raw]
+        ys = [float(v) for v in ys_raw]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "x_datos/y_datos deben ser numéricos") from None
+    if not all(math.isfinite(v) for v in xs + ys):
+        raise error("BAD_INPUT", "x_datos/y_datos deben ser finitos")
+    n = len(xs)
+    x_media = sum(xs) / n
+    y_media = sum(ys) / n
+    sxx = sum((x - x_media) ** 2 for x in xs)
+    syy = sum((y - y_media) ** 2 for y in ys)
+    sxy = sum((xs[i] - x_media) * (ys[i] - y_media) for i in range(n))
+    if sxx <= 0:
+        raise error("BAD_INPUT", "x_datos sin varianza: pendiente no identificable")
+    pendiente = sxy / sxx
+    intercepto = y_media - pendiente * x_media
+    residuos = [ys[i] - (intercepto + pendiente * xs[i]) for i in range(n)]
+    sse_directo = sum(r * r for r in residuos)
+    sse_forma = syy - pendiente * sxy
+    residuo_max = max(abs(r) for r in residuos)
+    correlacion = sxy / math.sqrt(sxx * syy) if syy > 0 else 0.0
+    r_cuadrado_corr = correlacion * correlacion
+    r_cuadrado_sse = 1.0 - sse_directo / syy if syy > 0 else 0.0
+    # Syy − b·Sxy se cancela en un ajuste casi perfecto: su error escala con Syy
+    verificado = math.isclose(sse_directo, sse_forma, rel_tol=1e-9, abs_tol=1e-9 * syy) \
+        and math.isclose(r_cuadrado_corr, r_cuadrado_sse, rel_tol=1e-9, abs_tol=1e-9)
+    s2 = 0.0
+    if n > 2 and sse_directo >= 0:
+        s2 = sse_directo / (n - 2)
+        se_pendiente = math.sqrt(s2 / sxx)
+        se_intercepto = math.sqrt(s2 * (1.0 / n + x_media * x_media / sxx))
+    else:
+        se_pendiente = 0.0
+        se_intercepto = 0.0
+    prediccion = intercepto + pendiente * x_eval
+    _xs_g, _ys_g = _muestrear(lambda x: intercepto + pendiente * x, min(xs), max(xs))
+    # PHY-VIS-007: banda ±1σ de la media ajustada y serie de residuos.
+    _sigmas = tuple(
+        math.sqrt(s2 * (1.0 / n + (x - x_media) ** 2 / sxx)) if sxx > 0 else 0.0
+        for x in _xs_g
+    )
+    _banda = _grafica_con_banda(
+        "ajuste", _xs_g, _ys_g, _sigmas, "x", "y",
+        "Regresión lineal experimental: datos, ajuste con banda ±1σ de la media y residuos",
+    )
+    _pred_datos = [intercepto + pendiente * x for x in xs]
+    grafica_reg = _grafica_xy(
+        [_serie_xy("datos", tuple(xs), tuple(ys)), *_banda.series,
+         _serie_residuos(xs, ys, _pred_datos)],
+        "x", "y", _banda.description,
+    )
+    traza.add(
+        kind="metodo", rule="experimental.regresion_lineal",
+        label="Regresión lineal experimental (mínimos cuadrados)",
+        before=f"n={n} puntos, x_media={x_media:.6g}",
+        after=f"b={pendiente:.6g}, a={intercepto:.6g}, R2={r_cuadrado_sse:.6g}",
+        why="Minimos cuadrados ordinarios; segundo camino: SSE por Syy-b*Sxy y R2 desde la correlacion.",
+    )
+    return {
+        "valores": {
+            "pendiente": pendiente, "intercepto": intercepto,
+            "error_estandar_pendiente": se_pendiente,
+            "error_estandar_intercepto": se_intercepto,
+            "r_cuadrado": r_cuadrado_sse,
+            "residuo_maximo_abs": residuo_max,
+            "prediccion_en_x": prediccion,
+            "numero_datos_N": n,
+        },
+        "unidades": {
+            "pendiente": "1", "intercepto": "1",
+            "error_estandar_pendiente": "1", "error_estandar_intercepto": "1",
+            "r_cuadrado": "1", "residuo_maximo_abs": "1",
+            "prediccion_en_x": "1", "numero_datos_N": "1",
+        },
+        "grafica": grafica_reg,
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "sse_y_r2_doble_camino", f"SSE={sse_directo:.6g}, forma={sse_forma:.6g}"),
+        "hipotesis": (
+            ("modelo_lineal_datos", "asumida"),
+            ("residuos_independientes_homocedasticos", "asumida"),
+        ),
+        "incertidumbre": {
+            "pendiente": se_pendiente, "intercepto": se_intercepto,
+        },
+        "tipo_solucion": "experimental",
+    }
+
+
+def calibracion_instrumento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Calibracion de un instrumento frente a referencias: sesgo, correccion e incertidumbre tipo A (PHY-EXP-001).
+
+    entradas: referencias (patrones) y lecturas del instrumento, listas de
+    igual longitud >= 2, y tolerancia_maxima (misma unidad que los datos).
+    Segundo camino: correccion recomputada como (suma lecturas - suma
+    referencias)/n frente a la media de errores individuales.
+    """
+    refs_raw = req(entrada, "referencias")
+    lects_raw = req(entrada, "lecturas")
+    tolerancia = num(entrada, "tolerancia_maxima")
+    if not isinstance(refs_raw, (list, tuple)) or not isinstance(lects_raw, (list, tuple)) \
+            or len(refs_raw) != len(lects_raw) or len(refs_raw) < 2:
+        raise error("BAD_INPUT", "referencias y lecturas deben ser listas de igual longitud >= 2")
+    try:
+        refs = [float(v) for v in refs_raw]
+        lects = [float(v) for v in lects_raw]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "referencias/lecturas deben ser numéricas") from None
+    if not all(math.isfinite(v) for v in refs + lects) or tolerancia < 0:
+        raise error("BAD_INPUT", "datos finitos y tolerancia_maxima >= 0 requeridos")
+    errores = [lects[i] - refs[i] for i in range(len(refs))]
+    n = len(errores)
+    sesgo = sum(errores) / n
+    sesgo_caminos = (sum(lects) - sum(refs)) / n
+    varianza = sum((e - sesgo) ** 2 for e in errores) / (n - 1) if n > 1 else 0.0
+    tipo_a = math.sqrt(varianza) / math.sqrt(n) if n > 1 else 0.0
+    error_max = max(abs(e) for e in errores)
+    cumple = error_max <= tolerancia
+    verificado = math.isclose(sesgo, sesgo_caminos, rel_tol=1e-9, abs_tol=1e-12 * max(1.0, max(map(abs, lects))))
+    traza.add(
+        kind="metodo", rule="experimental.calibracion_instrumento",
+        label="Calibración de instrumento frente a referencias",
+        before=f"n={n}, tolerancia={tolerancia:g}",
+        after=f"sesgo={sesgo:.6g}, correccion={-sesgo:.6g}, u_tipoA={tipo_a:.6g}",
+        why="Error medio frente a patrones con incertidumbre tipo A del sesgo; segundo camino: diferencia de sumas totales.",
+    )
+    return {
+        "valores": {
+            "sesgo_medio": sesgo, "correccion_recomendada": -sesgo,
+            "incertidumbre_tipoA": tipo_a, "error_maximo_abs": error_max,
+            "cumple_tolerancia": "si" if cumple else "no",
+            "numero_comparaciones_N": n,
+        },
+        "unidades": {
+            "sesgo_medio": "1", "correccion_recomendada": "1",
+            "incertidumbre_tipoA": "1", "error_maximo_abs": "1",
+            "cumple_tolerancia": "1", "numero_comparaciones_N": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "sesgo_doble_camino", f"sesgo={sesgo:.6g}, caminos={sesgo_caminos:.6g}"),
+        "hipotesis": (
+            ("referencias_trazables_dadas", "asumida"),
+            ("errores_independientes", "asumida"),
+        ),
+        "incertidumbre": {"sesgo_medio": tipo_a},
+        "tipo_solucion": "experimental",
     }

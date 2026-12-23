@@ -2,7 +2,7 @@
 """Tanda D4: ondas mecánicas, acústica y óptica sin valores por defecto.
 
 Ámbito: los 4 ficheros de ``MODULOS`` (vibraciones/ondas/óptica de bachillerato, óptica ondulatoria,
-acústica y óptica geométrica/ABCD): 11 operaciones.
+acústica y óptica geométrica/ABCD): 12 operaciones.
 
 1. Puerta estática (AST): ningún ``.get(clave, valor)`` en esos ficheros.
 2. Todas sus operaciones tienen muestra completa.
@@ -93,6 +93,7 @@ OPCIONALES = {
     (DIFR, "numero_lineas_iluminadas"): "solo añade el poder de resolución (antes N = 1000)",
     (SNELL, "angulo_vertice_prisma_deg"): "solo añade la desviación mínima del prisma (antes salía 0)",
     (LENTS, "altura_objeto_y_m"): "el motor no la usa: no calcula la altura de la imagen (ni antes)",
+    ("calculadora_polaritzacio_i_cascada_retardadors", "elementos_opticos"): "sin elementos no hay cascada (solo polarizacion incidente)",
 }
 
 
@@ -128,7 +129,7 @@ def test_ondas_y_optica_no_tienen_get_con_valor_por_defecto():
 
 def test_toda_operacion_tiene_muestra_y_las_variantes_calculan():
     ops = _ops()
-    assert len(ops) == 11
+    assert len(ops) == 13  # 12 + cascada de polarizadores movida a optica_ondulatoria (§9.175) + actividad_optica (§9.189)
     for op in ops:
         _calc(op, M.MUESTRAS[op])
     for op, lista in VARIANTES.items():
@@ -254,7 +255,7 @@ def test_young_sin_posicion_ni_intensidad_no_inventa_intensidades():
     v = _calc(YOUNG, _sin(M.MUESTRAS[YOUNG], "posicion_y_m"))
     assert set(v.valores) == {"interfranja_Delta_y_m"}
     assert v.valores["interfranja_Delta_y_m"] == pytest.approx(632.8e-9 * 1.2 / 0.25e-3, rel=1e-12)
-    assert v.sello.verdict == VERIFIED
+    assert v.sello.verdict == "solo_numerico"
 
 
 def test_young_con_intensidad():

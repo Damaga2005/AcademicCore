@@ -74,3 +74,49 @@ def test_registro_y_validacion():
         source="Datos introducidos por el usuario (ejemplo)",
         delta_t_k=D(50))
     assert via_data.thermal_stress_pa is not None
+
+
+def test_materiales_embebidos_con_procedencia_archivada():
+    from decimal import Decimal as DD
+
+    from academic_core.domain.circuits.control.errors import ControlError
+    from academic_core.domain.circuits.orbital.materials import (
+        embedded_material,
+        embedded_materials,
+        material_derived_properties,
+    )
+
+    names = [m.designation for m in embedded_materials()]
+    assert len(names) >= 5
+    st = embedded_material("Steel, high strength 4340")
+    assert st.youngs_modulus_pa == DD("210e9")
+    assert st.density_kg_m3 == DD("7800")
+    assert st.yield_strength_pa == DD("1240e6")
+    assert "mit-3-11-props.pdf" in st.source
+    dv = material_derived_properties(st, delta_t_k=DD(100))
+    assert float(dv.bar_wave_speed_m_s) == pytest.approx(5188.7, abs=2.0)
+    assert dv.delta_t_to_yield_k is not None
+    assert float(dv.delta_t_to_yield_k) == pytest.approx(
+        1240e6 / (210e9 * 14e-6), rel=1e-9)
+    ti = embedded_material("Titanium alloy (6Al4V)")
+    assert ti.youngs_modulus_pa == DD("100e9") and ti.poisson_ratio == DD("0.36")
+    with pytest.raises(ControlError):
+        embedded_material("Adamantium")
+
+
+def test_biblioteca_embebida_completa_filtrada():
+    from decimal import Decimal as DD
+
+    from academic_core.domain.circuits.orbital.materials import (
+        embedded_material,
+        embedded_materials,
+    )
+
+    ms = embedded_materials()
+    assert len(ms) >= 28
+    names = {m.designation for m in ms}
+    assert "CFRP Laminate (graphite)" not in names  # fila inconsistente (G/E) excluida
+    assert "Copper alloys" in names and "Titanium alloy (6Al4V)" in names
+    assert embedded_material("Copper alloys").youngs_modulus_pa == DD("135e9")
+    assert embedded_material("Alumina (Al2O3)").yield_strength_pa == DD("4800e6")
+    assert embedded_material("Silicon Carbide (SiC)").youngs_modulus_pa == DD("450e9")

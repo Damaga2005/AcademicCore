@@ -469,12 +469,12 @@ _GROUPS = (
     ("Propulsión", ("roc_cstar", "ramjet_isp", "propellant_burned", "mass_flow",
                     "delta_v_burnout", "injector", "conical_cf", "launch_ascent", "launch_mc", "ascent_events", "ascent_wind")),
     ("Órbita avanzada", ("sgp4_tle", "edelbaum", "low_thrust", "cw_state", "mc_orbit",
-                     "cr3bp_points", "cr3bp_prop", "seq_od",
+                     "cr3bp_points", "cr3bp_prop", "cr3bp_halo", "cr3bp_richardson", "seq_od",
                      "cw_rendezvous", "walker_const", "lvdt", "avoidance", "bielliptic_opt", "traj_opt", "porkchop", "fidelity_benchmark", "fit_ballistic", "thermal_plate2d", "thermal_plate2d_bc", "thermal_plate2d_tr", "material_lib", "performance_benchmark", "sgp4_benchmark")),
     ("Misión y sistemas", ("gnc_loop", "eps_profile", "thermal_transient", "thermal_steady",
                      "fem_modal", "rel_series", "fault_cuts", "fault_prob",
                      "radiation_dose", "solar_wind", "hinge", "mission_rollup_ui",
-                     "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "dtn_preemptive", "dtn_guaranteed", "optical_pat", "pat_fine", "pat_dynamics", "pat_fading", "gnss_ins", "gnss_ins_3d", "ins_strapdown", "ins_strapdown_gnss", "ins_strapdown_attitude", "ins_observability", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "cosim_ops_eps", "mission_mc", "monte_carlo_sensitivity")),
+                     "mission_fleet_ui", "mission_report_ui", "mission_full_report", "fine_rollup", "gnc_ekf", "attitude_decimal", "attitude_pd_decimal", "attitude_mekf_decimal", "eps_dist", "fmea", "fmea_crit", "trapped_dose", "regen_budget", "contact_sched", "contact_opt", "contact_deadline_opt", "dtn_route", "dtn_priority", "dtn_preemptive", "dtn_guaranteed", "optical_pat", "pat_fine", "pat_dynamics", "pat_fading", "gnss_ins", "gnss_ins_3d", "ins_strapdown", "ins_strapdown_gnss", "ins_strapdown_attitude", "ins_observability", "ci_budget", "acm_profile_select", "mission_ops", "cosim_ops", "cosim_ops_eps", "cosim_ops_att_link", "mission_mc", "monte_carlo_sensitivity")),
     ("FEM (mallas)", ("frame3d", "truss3d", "tet4", "tet10", "hex20", "axisym", "buckling")),
 )
 

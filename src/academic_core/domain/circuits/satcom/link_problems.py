@@ -643,6 +643,7 @@ class AcmProfile:
     provenance: str
     hysteresis_db: Decimal
     link_margin_db: Decimal
+    modcods: tuple | None = None
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name.strip():
@@ -653,6 +654,11 @@ class AcmProfile:
             raise _fail(ControlStatus.INVALID, "procedencia del perfil no vacía")
         _nonneg(self.hysteresis_db, "histéresis del perfil")
         _nonneg(self.link_margin_db, "margen del perfil")
+        if self.modcods is not None and (not isinstance(self.modcods, tuple)
+                                         or not self.modcods
+                                         or any(not isinstance(m, Modcod)
+                                                for m in self.modcods)):
+            raise _fail(ControlStatus.INVALID, "perfil ACM: tabla MODCOD no válida")
 
 
 _ACM_PROFILES_CACHE = None
@@ -665,6 +671,10 @@ def _acm_profiles():
             "dvb-s2x-tr102376-2-v1.2.1": AcmProfile(
                 "dvb-s2x-tr102376-2-v1.2.1", "ETSI TR 102 376-2 V1.2.1 Table 1",
                 DVBS2X_MODCOD_PROVENANCE, Decimal("0.5"), Decimal("1.0")),
+            "dvb-s2-tr102376-1-v1.2.1": AcmProfile(
+                "dvb-s2-tr102376-1-v1.2.1", "ETSI TR 102 376-1 V1.2.1 Table D.2",
+                DVBS2_MODCOD_PROVENANCE, Decimal("0.5"), Decimal("1.0"),
+                DVBS2_MODCODS),
         }
     return _ACM_PROFILES_CACHE
 
@@ -681,14 +691,16 @@ def acm_select_with_profile(*, available_esno_db: object, profile_name: object,
     """Selección ACM bajo un perfil versionado: sin MODCOD previo, selección
     directa con el margen del perfil; con previo, histéresis del perfil."""
     prof = acm_profile(profile_name)
+    table = DVBS2X_MODCODS if prof.modcods is None else prof.modcods
     if previous_modcod_name is None:
         return acm_select_modcod(available_esno_db=available_esno_db,
-                                 link_margin_db=prof.link_margin_db)
+                                 link_margin_db=prof.link_margin_db,
+                                 modcods=table)
     return acm_select_with_hysteresis(
         available_esno_db=available_esno_db,
         previous_modcod_name=previous_modcod_name,
         link_margin_db=prof.link_margin_db,
-        hysteresis_db=prof.hysteresis_db)
+        hysteresis_db=prof.hysteresis_db, modcods=table)
 
 
 def required_eirp_for_cn0_dbhz(*, required_cn0_dbhz: object, rx_g_over_t_dbk: object,
@@ -2110,7 +2122,7 @@ def gnss_dop(*, receiver_km: tuple, satellites_km: tuple) -> GnssDop:
 
 @dataclass(frozen=True)
 class Modcod:
-    """MODCOD DVB-S2X: nombre canónico, eficiencia espectral (bit/símbolo, sin pilotos) y
+    """MODCOD (DVB-S2X o DVB-S2 según tabla): nombre canónico, eficiencia espectral (bit/símbolo) y
     Es/N0 ideal requerido (dB, AWGN lineal, FER=10^-5)."""
     name: str
     spectral_efficiency_bps_per_symbol: Decimal
@@ -2165,6 +2177,33 @@ DVBS2X_MODCODS: tuple = tuple(Modcod(name, Decimal(eff), Decimal(esno)) for name
     ("256APSK 3/4", "5.900855", "19.57"),
 ))
 
+DVBS2_MODCOD_PROVENANCE = (
+    "ETSI TR 102 376-1 V1.2.1 (2015-11), Table D.2: short FECFRAME, dynamic "
+    "pre-distortion, implementation margin and channel degradations from [i.11]; "
+    "spectral efficiency including all overhead (pilots included). Transcription "
+    "from the ETSI PDF (archived in docs/labs/sources/)."
+)
+
+DVBS2_MODCODS: tuple = tuple(Modcod(name, Decimal(eff), Decimal(esno)) for name, eff, esno in (
+    ("QPSK 1/4", "0.357", "-1.5"),
+    ("QPSK 1/3", "0.616", "-0.3"),
+    ("QPSK 2/5", "0.745", "0.6"),
+    ("QPSK 1/2", "0.831", "1.9"),
+    ("QPSK 3/5", "1.132", "3.1"),
+    ("QPSK 2/3", "1.261", "4.0"),
+    ("QPSK 3/4", "1.390", "4.9"),
+    ("QPSK 4/5", "1.476", "5.6"),
+    ("QPSK 5/6", "1.562", "6.1"),
+    ("QPSK 8/9", "1.691", "7.1"),
+    ("8PSK 2/3", "1.885", "7.8"),
+    ("8PSK 3/4", "2.078", "9.1"),
+    ("8PSK 5/6", "2.335", "10.5"),
+    ("16APSK 3/4", "2.762", "11.5"),
+    ("16APSK 4/5", "2.933", "12.3"),
+    ("16APSK 5/6", "3.104", "12.9"),
+))
+
+
 
 @dataclass(frozen=True)
 class AcmSelection:
@@ -2176,9 +2215,9 @@ class AcmSelection:
     effective_margin_db: Decimal | None
 
 
-def _best_modcod(threshold_db: Decimal) -> Modcod | None:
+def _best_modcod(threshold_db: Decimal, modcods: tuple = DVBS2X_MODCODS) -> Modcod | None:
     best = None
-    for m in DVBS2X_MODCODS:
+    for m in modcods:
         if m.required_esno_db <= threshold_db and (
                 best is None or m.spectral_efficiency_bps_per_symbol
                 > best.spectral_efficiency_bps_per_symbol):
@@ -2187,13 +2226,14 @@ def _best_modcod(threshold_db: Decimal) -> Modcod | None:
 
 
 def acm_select_modcod(*, available_esno_db: object,
-                      link_margin_db: object = 0) -> AcmSelection:
+                      link_margin_db: object = 0,
+                      modcods: tuple = DVBS2X_MODCODS) -> AcmSelection:
     """ACM sin memoria: MODCOD DVB-S2X de máxima eficiencia con Es/N0_req ≤ disponible −
     margen. Si ninguno llega, ``modcod`` es None (enlace no viable, nunca recortado)."""
     avail = _dec(available_esno_db, "Es/N0 disponible")
     margin = _nonneg(link_margin_db, "margen de enlace")
     ctx = make_context()
-    best = _best_modcod(ctx.subtract(avail, margin))
+    best = _best_modcod(ctx.subtract(avail, margin), modcods)
     eff = None if best is None else ctx.subtract(ctx.subtract(avail, margin),
                                                   best.required_esno_db)
     return AcmSelection(best, avail, margin, eff)
@@ -2201,7 +2241,8 @@ def acm_select_modcod(*, available_esno_db: object,
 
 def acm_select_with_hysteresis(*, available_esno_db: object, previous_modcod_name: str,
                                link_margin_db: object = 0,
-                               hysteresis_db: object = 0) -> AcmSelection:
+                               hysteresis_db: object = 0,
+                               modcods: tuple = DVBS2X_MODCODS) -> AcmSelection:
     """ACM con histéresis: se baja de inmediato si el MODCOD previo deja de ser viable; para
     subir se exige además la histéresis (el candidato debe caber con ``hysteresis_db`` extra
     de guarda). Sin nombre previo conocido -> selección directa."""
@@ -2210,8 +2251,8 @@ def acm_select_with_hysteresis(*, available_esno_db: object, previous_modcod_nam
     hyst = _nonneg(hysteresis_db, "histéresis")
     ctx = make_context()
     threshold = ctx.subtract(avail, margin)
-    best = _best_modcod(threshold)
-    prev = next((m for m in DVBS2X_MODCODS if m.name == previous_modcod_name), None)
+    best = _best_modcod(threshold, modcods)
+    prev = next((m for m in modcods if m.name == previous_modcod_name), None)
     chosen = best
     if prev is not None and best is not None and prev.required_esno_db <= threshold:
         if best.spectral_efficiency_bps_per_symbol > prev.spectral_efficiency_bps_per_symbol:
@@ -2227,13 +2268,14 @@ def acm_select_with_hysteresis(*, available_esno_db: object, previous_modcod_nam
 
 
 def acm_throughput_bps(*, symbol_rate_msps: object, available_esno_db: object,
-                       rolloff: object, link_margin_db: object = 0) -> Decimal:
+                       rolloff: object, link_margin_db: object = 0,
+                       modcods: tuple = DVBS2X_MODCODS) -> Decimal:
     """Caudal ACM (bit/s) = Rs·η/(1+rolloff) con la selección sin memoria; 0 si ningún
     MODCOD es viable. η de la tabla ETSI sin pilotos (nota 4 de la Tabla 1)."""
     rs = _pos(symbol_rate_msps, "tasa de símbolos")
     roll = _nonneg(rolloff, "rolloff")
     sel = acm_select_modcod(available_esno_db=available_esno_db,
-                            link_margin_db=link_margin_db)
+                            link_margin_db=link_margin_db, modcods=modcods)
     if sel.modcod is None:
         return _D(0)
     ctx = make_context()

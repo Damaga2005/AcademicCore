@@ -1,0 +1,16 @@
+{
+ "certificado": "0cf3554",
+ "paquete_certificado": "src/academic_core/domain/engineering/digital",
+ "paquete_actual": "src/academic_core/domain/circuits/digital",
+ "normalizacion": "fin de línea CRLF→LF; prefijo academic_core.domain.engineering. → academic_core.domain.circuits.; UTF-8",
+ "ficheros": {
+  "__init__.py": "8103f188f96e9cfaefdb83a6cd2c5d76b9f0260ba3de56bd71f3c910d18e4077",
+  "analyzer.py": "9a1f821284b598c2de96c4ad56345936e4c625b843e12f2a9cf2f413727d2685",
+  "components.py": "cf276769ea106d5ac7e58b46499897a4f697757da13a288434def7531597d24f",
+  "core.py": "2943213f036f1b1f8531cb0071295ceac0cf150bbd6498739d869bb4177707a9",
+  "replay.py": "d189f651858b2704f7358f59a1730fd00b5882ce71c1854b8bf04996ccd14f4a",
+  "serialization.py": "14c6c16cf7b7bfeac0cf74a1934c0e702f2c96633ca50276bdc76cc97f3b15b1",
+  "stimuli.py": "d0b3d1d2d24ca3bab2e313511ef7d8580f66f070b15074b9410ffc1978f4f85d",
+  "trace.py": "9f69093dbbb1bf58ebde91b47437bf1fc29cbc67dde1978b272ed5ca813598d0"
+ }
+}

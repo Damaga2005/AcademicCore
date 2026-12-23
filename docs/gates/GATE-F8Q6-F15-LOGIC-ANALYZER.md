@@ -283,3 +283,11 @@ Run on the Q6 tree, offscreen Qt:
 ```text
 F8-Q.6 READY
 ```
+
+## Nota de estado posterior (2026-12-16)
+
+Esta nota no reescribe el veredicto histórico `F8-Q.6 READY` ni las limitaciones registradas arriba; precisa cuáles quedaron superadas después y cuáles siguen vigentes.
+
+- **Limitación «Demo circuits only» superada después.** El límite «Demo circuits only» (sin editor ni `digital-circuit/1`) quedó superado por dos cambios posteriores: `domain/circuits/digital_circuit.py` implementa el formato `digital-circuit/1` (documentado en [GATE-E0.1-FINAL.md](GATE-E0.1-FINAL.md)) y el commit `1a079c09` (2026-10-01) añadió `application/digital_design.py` (`digital-design/1`), `ui/digital_editor.py` y el registro de diseños en `DigitalAnalysisService`, con `tests/test_digital_editor.py` (6 pruebas, incluidas captura/replay de un medio sumador y flujo en la ventana principal). Ese editor combinacional básico es posterior a F8-Q.6 y no está cubierto por el veredicto histórico; su validación de JSON/estímulos es básica, admite 64 elementos y no tiene persistencia de proyectos.
+- **Límites del analizador que siguen vigentes.** Solo disparo por flanco en un canal (sin patrón/nivel/multi-canal), sin zoom ni scroll en la forma de onda, tope de 200 000 transiciones / 16 MiB y contadores de no-op parciales sin marcas de tiempo.
+- **Vigencia de la evidencia.** Los recuentos históricos de esta puerta no se reejecutaron en la revisión documental del 2026-12-16, que no ejecutó la suite completa ni CI de GitHub; no se declara certificación nueva.

@@ -1,6 +1,6 @@
 # Catálogo maestro de cobertura de Laboratorios
 
-Fecha de revisión documental: 2026-12-11 (base histórica: 2026-10-01); familias de Circuitos reconciliadas parcialmente hasta 2026-12-11 (§4); PhysicsLab incorporado en §11
+Fecha de revisión documental: 2026-12-16 (base histórica: 2026-10-01); familias de Circuitos reconciliadas parcialmente el 2026-12-11 (§4); familias de Digital Design Lab reconciliadas el 2026-12-16 (§6); familias de AerospaceLab sincronizadas el 2026-12-16 (§7); PhysicsLab incorporado en §11
 
 Este documento establece el nivel de exhaustividad obligatorio para los seis laboratorios de AcademicCore (MathLab, CircuitsLab, SignalsLab, Digital Design Lab, AerospaceLab y PhysicsLab). Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.
 
@@ -691,17 +691,46 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 
 # 4. CIRCUITS_LAB
 
+> Registro de pendientes y auditoría de trazabilidad (2026-12-16): [CIRCUITS_PENDING_GAPS.md](CIRCUITS_PENDING_GAPS.md) · [CIRCUITS_TRACEABILITY_AUDIT.md](CIRCUITS_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
+
 > **Reconciliación del 2026-12-08.** Hasta esta fecha las familias C-01 a C-13 seguían como ESPECIFICADO/PARCIAL/PENDIENTE de la versión base (2026-10-01), aunque `CIRCUITS_LAB.md` §21.2.2 registra fases cerradas desde entonces. Este bloque solo traslada aquí lo que ya consta en §21.2.2 y en los gates; **no se ha ejecutado ninguna suite nueva para esta reconciliación**. Inventario ítem a ítem (2026-12-08): `CIRCUITS_INVENTARIO_FAMILIAS.md`, generado y con puerta (`tests/test_circuits_inventario_familias.py`): de las 128 viñetas, 68 `ENLAZADO`, 49 `ENLAZADO_CON_LIMITE`, 9 `PARCIAL`, 0 `SIN_PRUEBA` y 2 `SIN_ENLACE` (C-09 «límites» y C-13 «trazabilidad metrológica»). Enlazar no es demostrar que el ítem esté completo ni que sus pruebas pasen: el inventario no ejecuta ninguna. Puntos 4 a 24 del contrato del §2: pasada automática por indicios sintácticos en `CIRCUITS_INVENTARIO_CONTRATO.md` (puntos 11-14, 16 y 19-24, con puerta `tests/test_circuits_inventario_contrato.py`); los puntos 4-10, 15, 17 y 18 (casos normales y límite, dominio, hipótesis, métodos, selección, transformaciones, gráfica, tipos de ejercicio y errores típicos) siguen **NO_REVISADO** en todas las viñetas.
 >
-> Reglas aplicadas:
+> Reglas aplicadas (histórico, reconciliación del 2026-12-08; véase la actualización del 2026-12-16 más abajo):
 > - **IMPLEMENTADO_SIN_CERTIFICAR**: la familia cae sobre fases cerradas (CI-1, CI-2, CI-3, CI-5; CI-4 y CI-7 con desviaciones) con código y pruebas locales. No es CERTIFICADO: ninguna fase tiene la CI de GitHub ejecutada y falta el inventario ítem a ítem.
 > - **PARCIAL**: la familia depende sobre todo de fases no cerradas (CI-6, CI-8, CI-9 sin cierre formal, CI-10 y CI-11 sin gate propio, CI-12 parcial).
 > - Ninguna familia de Circuitos está CERTIFICADA.
 > - Validación con soluciones oficiales (regla 11): `CIRCUITS_VALIDACION_OFICIAL.md` (UPC: 51 coinciden, 30 discrepan, 20 parciales; MIT/TU Delft: 92 coinciden, 168 parciales, 11 discrepan, 102 no soportados, recuento del 2026-11-29) y `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md` (CI-9: 1.ª tanda del 2026-12-07, 12 de 44 coinciden; 2.ª tanda del 2026-12-08, 11 coinciden más 1 revisión de 67 ejecuciones, de las que 11 son revisiones de la 1.ª, y 1 discrepa; el informe no da un total de casos únicos; esos casos están en catálogos markdown, **no** en pruebas de pytest reejecutables).
 > - Suite completa de Circuitos: la última ejecución completa se detuvo al 37 % el 2026-12-07 (`_cierre_2026-12-07/README.md`); no hay recuento completo vigente.
 
+> **Actualización del 2026-12-16.** Revisión documental (no se ejecutó suite ni CI): los estados de familia se actualizan con los gates y `CIRCUITS_LAB.md` §21.2.2 sin reescribir veredictos históricos. Fases cerradas: CI-0, CI-1, CI-2, CI-3, CI-5, **CI-4, CI-6 y CI-7 cerradas con desviaciones** (CI-4 y CI-7 el 2026-12-07; CI-6 el 2026-12-14, sin CI de GitHub y con adendas del 14–15 de diciembre). Sin cierre: CI-8 (en curso), CI-9 (sub-olas hechas, sin cierre formal), CI-10 y CI-11 (sin gate propio), CI-12 (parcial), CI-13/CI-14/CI-15 (no cerradas) y CI-16 (no certificada; 60 de 62 filas hechas, faltan A16 y G3). **Ninguna familia ni fase está certificada**: la CI de GitHub sigue sin ejecutarse.
+>
+> El inventario de 128 viñetas sigue siendo la base cuantitativa (`CIRCUITS_INVENTARIO_FAMILIAS.md`): 68 `ENLAZADO`, 49 `ENLAZADO_CON_LIMITE`, 9 `PARCIAL`, 0 `SIN_PRUEBA`, 2 `SIN_ENLACE` (C-09 «límites» y C-13 «trazabilidad metrológica»); enlazar no es certificar ni demuestra corrección. Última verificación registrada de la suite de Circuitos: alcance CI-6 del 2026-12-14 (1126 passed + 2 skipped, Windows, Python 3.12.10, worktree limpio); no hay recuento completo vigente. La cifra de 1637 pruebas del 2026-10-23 está desactualizada.
+
+### Informe de huecos por familia (2026-12-16)
+
+Estados en el vocabulario pedido: `implementado y verificado` significa verificado en el alcance de los gates citados (evidencia local registrada, no certificación ni CI de GitHub); `implementado sin verificar` = hay código y pruebas locales pero no hay gate propio, cierre formal ni validación regla 11 de la familia; `parcial con límite` = hay implementación con huecos o límites declarados. Esta revisión documental no reejecutó ninguna suite.
+
+| Familia | Estado | Huecos / límites | Evidencia |
+|---|---|---|---|
+| **C-01** Fundamentos | parcial con límite | Reciprocidad solo como propiedad de un dos puertas (sin teorema con pasos); límites en mallas/fuentes/transformación; CI de GitHub no ejecutada. | CI-0/CI-1 cerradas; 8 ENLAZADO, 4 con límite, 1 PARCIAL. |
+| **C-02** Equivalentes | implementado y verificado | Verificado en el alcance de CI-1/CI-2 (gates locales), no certificado; CI de GitHub no ejecutada. | 7/7 ENLAZADO; CI-1/CI-2 cerradas. |
+| **C-03** DC y potencia | parcial con límite | Tolerancias dependen de CI-12.3/CI-12 (sin cierre de fase); nota de inventario en «energía» (`energia_almacenada` existe pero ninguna prueba lo nombra); CI de GitHub no ejecutada. | CI-1/CI-2 cerradas; 6 ENLAZADO, 1 con límite. |
+| **C-04** AC y fasores | parcial con límite | Convención RMS/pico sin conversión propia (solo calculadoras con convención declarada); límite de factor de potencia (senoidal, armónicos dados); CI de GitHub no ejecutada. | CI-2/CI-7 cerradas (CI-7 con desviaciones); 6 ENLAZADO, 1 con límite, 1 PARCIAL. |
+| **C-05** Transitorios | implementado y verificado | En el alcance de CI-2/CI-6; CI-6 cerrada con desviaciones (CI de GitHub no ejecutada, TRAN no lineal fuera de 2 s, sin garantía de tiempo en no lineales grandes); límites de primer/segundo orden y condiciones iniciales; nota en «energía». | CI-2 cerrada y CI-6 cerrada con desviaciones (`GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`); 8 ENLAZADO, 2 con límite. |
+| **C-06** Laplace y transferencia | implementado y verificado | En el alcance de CI-2; límites declarados (MNA simbólico sin tope de incógnitas, fracciones parciales y condiciones iniciales con trozos numéricos); CI de GitHub no ejecutada. | CI-2 cerrada; 9/9 ENLAZADO (3 con límite). |
+| **C-07** Dos puertos | implementado y verificado | En el alcance de CI-2/CI-7; límites en terminación (híbrido-π sin r_o ni capacidades) y reciprocidad/simetría (N ≤ 8); CI de GitHub no ejecutada. | CI-2/CI-7 cerradas (CI-7 con desviaciones); 5 ENLAZADO, 2 con límite. |
+| **C-08** Bode, filtros y resonancia | parcial con límite | Filtros activos dependen de CI-9 (sin cierre formal); el bloque de filtros sigue parcial (ruido numérico, SC sin resistencia de interruptor/kT/C/slew/ruido, guardas de 4096 puntos en el OTA, etc.); CI de GitHub no ejecutada. | CI-2 cerrada + olas CI-9 (gates CI9-13…31); 7 ENLAZADO, 2 con límite. |
+| **C-09** Semiconductores | parcial con límite | 3 viñetas PARCIAL (MOSFET, JFET, modelos) y 1 SIN_ENLACE («límites» de operación); Early y activa inversa sin `beta_r` no están en el BJT a tramos; MOS sin característica por tramos; CI-6 cerrada con desviaciones, CI-8/CI-9 no cerradas; brechas medidas con ejercicios reales; CI de GitHub no ejecutada. Avances 14–15 dic (cargas GP/diodo, MOS2 IS/JS/NFS/Meyer, CJSW, XTF, PTF, Meyer nivel 1) validados contra ngspice 47, sin ejercicio oficial. | 4 con límite, 3 PARCIAL, 1 SIN_ENLACE; CI-6, CHANGELOG 14–15 dic, gate CI9-58. |
+| **C-10** Analógico | parcial con límite | PLL y ADC/DAC PARCIAL (síntesis, ruido y diseño inverso no soportados); otros ítems con límites; CI-8 en curso (sin gate posterior a CI8-4 ni recuento actualizado) y CI-9 sin cierre formal; CI de GitHub no ejecutada. | 8 con límite, 2 PARCIAL; gates CI8-1…4 y CI9. |
+| **C-11** RF | implementado sin verificar | 24 ítems CI-RF enlazados (16 con límite) y 8 viñetas con límite; sin gate propio ni cierre formal (CI-10), sin validación regla 11 de RF; Touchstone está en Circuitos desde CI-15; CI de GitHub no ejecutada. | Matriz CI-10/CIRCUITS_MATRIX; ausencia de `GATE-CIRCUITS-LAB-CI10*`. |
+| **C-12** Energía y tecnología | parcial con límite | `cables` PARCIAL (Tabla 1 de la ITC-BT-19 e ITC-BT-06 fuera); 9 viñetas con límite (convertidores ideales, sin ESR, etc.); CI-11 sin gate propio ni cierre; CI de GitHub no ejecutada. | 9 con límite, 1 PARCIAL; ausencia de `GATE-CIRCUITS-LAB-CI11*`. |
+| **C-13** Control y medida | parcial con límite | Calibración PARCIAL (sin procedimiento con patrón); trazabilidad metrológica SIN_ENLACE; 5 viñetas con límite; CI-12 parcial (12.4 sin gate propio, sin cierre de fase); CI de GitHub no ejecutada. | 5 con límite, 1 PARCIAL, 1 SIN_ENLACE; gates CI12-1/2/2B/3. |
+
+Ninguna familia queda `pendiente`, `bloqueado` ni `fuera de alcance` a nivel de familia: los bloqueos y pendientes son de ítems o fases concretas (p. ej. fase CI-13, conjunto dorado de exámenes reales en PDF fuera del repositorio; CI-14, LLM real sin probar en el entorno; CI-16, A16 y G3 solo puede hacerlos el usuario; CI-10/CI-11 sin gate propio).
+
+
 ## C-01 Fundamentos y análisis sistemático
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** CI-1 hecha (2026-10-14): `resolver_dc` con serie/paralelo, Millman, nodal con supernudo, mallas, MNA, superposición y Thévenin/Norton, selector por coste con justificación y segundo camino NODAL↔MNA; CI-0 (contrato, invariantes, banco canónico) completa. Sin comprobar ítem a ítem: supermallas, reciprocidad, Tellegen y transformación de fuentes como operaciones con pasos.
+**Estado (2026-12-16): parcial con límite** (histórico: IMPLEMENTADO_SIN_CERTIFICAR, reconciliado el 2026-12-08, antes ESPECIFICADO/PARCIAL). CI-1 hecha (2026-10-14): `resolver_dc` con serie/paralelo, Millman, nodal con supernudo, mallas, MNA, superposición y Thévenin/Norton, selector por coste con justificación y segundo camino NODAL↔MNA; CI-0 (contrato, invariantes, banco canónico) completa. Sin comprobar ítem a ítem: supermallas, reciprocidad, Tellegen y transformación de fuentes como operaciones con pasos.
 
 - clasificación del circuito;
 - KCL/KVL;
@@ -718,7 +747,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - selección y justificación de método.
 
 ## C-02 Equivalentes
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO).** Thévenin/Norton en CI-1; equivalente simbólico serie/paralelo y MNA simbólico con dependientes en CI-2 (olas 8–15, cerrada 2026-10-20). Sin inventario ítem a ítem.
+**Estado (2026-12-16): implementado y verificado** (histórico: IMPLEMENTADO_SIN_CERTIFICAR, reconciliado el 2026-12-08, antes ESPECIFICADO). Thévenin/Norton en CI-1; equivalente simbólico serie/paralelo y MNA simbólico con dependientes en CI-2 (olas 8–15, cerrada 2026-10-20). Sin inventario ítem a ítem.
 
 - Thévenin;
 - Norton;
@@ -729,7 +758,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - verificación independiente.
 
 ## C-03 DC y potencia
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Resistivo, divisores, potencia y superposición en CI-1/CI-2 (cerradas); tolerancias (peor caso, RSS, Monte Carlo) en CI-12.3, fase no cerrada.
+**Estado (2026-12-16): parcial con límite** (histórico: IMPLEMENTADO_SIN_CERTIFICAR, reconciliado el 2026-12-08, antes ESPECIFICADO/PARCIAL). Resistivo, divisores, potencia y superposición en CI-1/CI-2 (cerradas); tolerancias (peor caso, RSS, Monte Carlo) en CI-12.3, fase no cerrada.
 
 - resistivo;
 - divisores;
@@ -740,7 +769,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - tolerancias.
 
 ## C-04 AC y fasores
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** RPS con pasos (`fasores.py`) en CI-2, cerrada; diagrama fasorial y corrección del factor de potencia en CI-7 (cerrada con desviaciones el 2026-12-07).
+**Estado (2026-12-16): parcial con límite** (histórico: IMPLEMENTADO_SIN_CERTIFICAR, reconciliado el 2026-12-08, antes ESPECIFICADO/PARCIAL). RPS con pasos (`fasores.py`) en CI-2, cerrada; diagrama fasorial y corrección del factor de potencia en CI-7 (cerrada con desviaciones el 2026-12-07).
 
 - impedancias;
 - admitancias;
@@ -752,7 +781,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - convenciones RMS/pico.
 
 ## C-05 Transitorios
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** `transitorio.py` y diodos a tramos en CI-2, cerrada; transitorio por trozos de la simulación en CI-6, no cerrada.
+**Estado (2026-12-16): implementado y verificado** (histórico: IMPLEMENTADO_SIN_CERTIFICAR, reconciliado el 2026-12-08, antes ESPECIFICADO/PARCIAL). `transitorio.py` y diodos a tramos en CI-2, cerrada; transitorio por trozos de la simulación en CI-6, cerrada con desviaciones el 2026-12-14 (`GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`), con CI de GitHub no ejecutada, TRAN no lineal fuera de 2 s y sin garantía de tiempo en circuitos no lineales grandes; adendas del 14–15 de diciembre (cargas GP y de diodo, MOS2, CJSW, XTF, PTF, Meyer).
 
 - RC;
 - RL;
@@ -766,7 +795,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - energía.
 
 ## C-06 Laplace y funciones de transferencia
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** `laplace.py` y `laplace_circuito.py` (circuito transformado con condiciones iniciales, fracciones parciales, teoremas de valor inicial/final) en CI-2, cerrada. La etiqueta PENDIENTE anterior estaba desfasada.
+**Estado (2026-12-16): implementado y verificado** (histórico: IMPLEMENTADO_SIN_CERTIFICAR, reconciliado el 2026-12-08, antes ESPECIFICADO/PENDIENTE). `laplace.py` y `laplace_circuito.py` (circuito transformado con condiciones iniciales, fracciones parciales, teoremas de valor inicial/final) en CI-2, cerrada. La etiqueta PENDIENTE anterior estaba desfasada.
 
 - H(s);
 - polos/ceros;
@@ -779,7 +808,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - condiciones iniciales.
 
 ## C-07 Dos puertos
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Dos puertos reutilizados en CI-2 (162 pruebas reutilizadas de dos puertos y potencia según su cierre); parámetros S en CI-7. Sin inventario ítem a ítem de conversiones y terminaciones.
+**Estado (2026-12-16): implementado y verificado** (histórico: IMPLEMENTADO_SIN_CERTIFICAR, reconciliado el 2026-12-08, antes ESPECIFICADO/PARCIAL). Dos puertos reutilizados en CI-2 (162 pruebas reutilizadas de dos puertos y potencia según su cierre); parámetros S en CI-7. Sin inventario ítem a ítem de conversiones y terminaciones.
 
 - z/y/h/g/ABCD;
 - conversiones;
@@ -790,7 +819,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - reciprocidad/simetría.
 
 ## C-08 Bode, filtros y resonancia
-**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PARCIAL).** Bode y síntesis (`bode.py`) en CI-2, cerrada; filtros activos en CI-9 (olas 13–31), sin cierre formal de fase. Se mantiene PARCIAL por lo que declara el texto de abajo.
+**Estado (2026-12-16): parcial con límite** (histórico: PARCIAL, reconciliado el 2026-12-08, antes ESPECIFICADO/PARCIAL). Bode y síntesis (`bode.py`) en CI-2, cerrada; filtros activos en CI-9 (olas 13–31), sin cierre formal de fase. Se mantiene PARCIAL por lo que declara el texto de abajo.
 
 - forma factorizada;
 - magnitud;
@@ -807,7 +836,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 
 **Ola 31, estado PARCIAL** (`GATE-CIRCUITS-LAB-CI9-31.md`, 2026-10-25): extensión de la lectura exacta al macromodelo `OpAmpReal` (`gbw`/`ro`/`cmrr`), segundo netlist para excursión/slew y muestreo, activado junto a opciones de análisis (`sr`/`vsat`/offset/ruido). Caso manual Sallen-Key n=2: excursión exacta real 1,0101365993 V frente a 0,9999979542 V de diseño; muestra 1,0101088669 V; `sr_real=61555,6152 V/s` frente a `sr_exacto=4398,2297 V/s`. Tres pruebas dirigidas pasan, y dos mutaciones puntuales fueron detectadas. El test del fichero op-amp dio 19 passed antes de los retoques finales de documentación; el conjunto amplio final y CI no se ejecutaron. Esto no certifica el algoritmo ni su cobertura para todas las topologías; C-08 sigue PARCIAL.
 ## C-09 Semiconductores
-**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Diodos a tramos en CI-2; dispositivos, regiones y punto Q en CI-6/CI-8/CI-9, no cerradas. Carencias medidas con ejercicios reales en `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md` (diodo con Vγ, BJT a tramos, MOS de vaciamiento, JFET, generación-recombinación, entre otras). La etiqueta PENDIENTE anterior estaba desfasada. Desde 2026-12-08 el BJT a tramos con diodos Vγ tiene motor (`tramos_bjt`) y pasan a coincidir con la solución oficial UMA-01, 04, 15, 17 y 20 (UMA-11 parcial); sigue abierto el efecto Early; la activa inversa se modela desde 2026-12-10 si se da `beta_r` (sin ejercicio oficial que la valide). El mismo día el nivel 1 admite MOS de vaciamiento (Vto ≤ 0) y `tramos_bjt` resuelve MOS junto a diodos y BJT a tramos por el OP no lineal (no exacto): coinciden UMA-02, 08, 14, 19, DE3-04 y DE3-12; UMA-16, 18 y DE3-06 quedan parciales y DE3-10 discrepa en dos cifras. Con MOS no hay característica por tramos, salvo (desde 2026-12-09) cuando los MOS se pueden apartar sin cambiar el resto (puerta sin corriente): así DE3-06 (b) pasa a coincidir. `tabla_verdad` nombra la función lógica de una puerta: UMA-16 y 18 (NOR) pasan a coincidir. `intervalos_regiones` da intervalos de regiones de MOS por muestreo y bisección (numérico, no exhaustivo): UMA-03 y UMA-05, que no tenían prueba de regla 11, la tienen y coinciden. Desde 2026-12-09 hay problemas inversos (`inverso_tramos`): `despeja_fuentes` (exacto) e `identifica_parametros` (Newton, sin prueba de unicidad). UMA-DE3-01, 05, 07, 08 y 09, UMA-09, 11 y 12 coinciden (`despeja` también despeja R) (con `balance_potencias`, `consumo_estatico` y `fan_out`; este último enumera las cargas en el mismo estado); UMA-DE3-02 y 11 discrepan en una cifra impresa cada uno. Desde 2026-12-10 un lazo de fuentes compatible (p. ej. dos BJT saturados en paralelo) se resuelve con el reparto de corriente como intervalo exacto (hasta 4 lazos, por Fourier–Motzkin); con más, el estado queda sin resolver. El mismo día: `calc_exceso_portadores` (EHU-SEM-03 coincide), `calc_diodo_ajuste` y `calc_jfet_diseno` (EHU-DIO-13 y EHU-FET-01 discrepan en una cifra cada uno) y `calc_mos_canal` sin μ (MIT-612-14 coincide). Desde 2026-12-10 hay calculadora inversa resistividad → dopado (`calc_dopado_desde_resistividad`): MIT-612-04 coincide y EHU-SEM-04 pasa a parcial (μp de gráficas sin soporte). También desde 2026-12-10 `calc_bjt_componentes` da la cadena γ, α_T, α, β, I_C0 con anchuras finitas: EHU-BJT-06 pasa a discrepar solo en β. Los casos EHU_DE dados por coincidentes ya tienen prueba de regla 11 (`tests/test_circuits_ehu_de_oficial.py`); EHU-DIO-02b y EHU-DIO-05 pasan a coincidir. `calc_bjt_gummel` invierte el diagrama de Gummel a dopados: MIT-612-07 coincide. `calc_fotorresistencia`: EHU-SEM-06 coincide. `calc_portadores_ionizacion` (ionización parcial y `ni` dadas): EHU-SEM-02 discrepa en una celda de 20. `calc_zener_diseno` y `calc_barra_iluminada_contactos`: EHU-DIO-10 y EHU-SEM-09 coinciden. `calc_bjt_gummel` admite anchuras metalúrgicas (resta el vaciamiento por punto fijo; unicidad no demostrada) y `calc_barra_iluminada_contactos` admite S finita en cada contacto; ningún ejercicio oficial valida todavía esos dos modos. El sello de `calc_pn_potenciales` con inversa estaba mal (salía «difiere» con valores correctos) y se ha corregido. También: `calc_mos_estructura` con φp dado y `Q_ox` (MIT-612-05 ii coincide), `calc_potencial_equilibrio` con dopado neto (MIT-612-01 vi coincide), `calc_bjt_desde_gm` (BERKELEY-105-09 coincide) y Early en la corriente de `calc_espejo` (sin ejercicio oficial que lo valide). El BJT del OP no lineal admite la parte de continua de Gummel-Poon (`Vaf`, `Var`, `Ikf`, `Ikr`, `Ise`/`Ne`, `Isc`/`Nc`, traducidos de las tarjetas `.MODEL`; `IRB`/`RBM` desde 2026-12-11, ver abajo): coincide con ngspice en 8 circuitos (`tests/test_circuits_mna_bjt_early.py`), sin ejercicio oficial que lo valide; las sensibilidades con esos parámetros se rechazan. La importación SPICE aplica `.temp` a D, Q y MOS de nivel 1 con el escalado de ngspice (Vt, Is con EG/XTI, β con XTB, fugas; KP, PHI y VTO con Eg(T)): coincide con ngspice en 8 circuitos a 3-4 temperaturas (`tests/test_circuits_spice_temperatura.py`; en el MOS, sin la fuga de las uniones de sustrato, que el motor no modela); con JFET con coeficientes térmicos falla cerrado. `calc_jfet_fuente_corriente` da el rango de U_E de una carga de corriente con JFET (saturación, V_DS,max, potencias): UVIGO-DE-02 pasa de no soportado a coincide, y UVIGO-DE-01, 03 y 04 tienen ya prueba de regla 11 (`tests/test_circuits_uvigo_de_oficial.py`). El JFET admite el modelo de Sydney (`B`, `Pb`, de ngspice) y el modo inverso intercambia drenador y fuente; antes la ley cuadrática con VDS < 0 no coincidía con ngspice con λ ≠ 0 ni en saturación inversa. Coincide con ngspice en 17 circuitos (`tests/test_circuits_spice_jfet_sydney.py`), sin ejercicio oficial que lo valide. Desde el mismo día el JFET tiene uniones de puerta (`Is`, `N`, `Vt`; en la importación, IS de ngspice con su Vt medido y su escalado con `.temp`), que coinciden con ngspice en 18 circuitos (`tests/test_circuits_spice_jfet_puerta.py`). El diodo admite `Ikf` (rodilla de alta inyección; IKF/IK de ngspice): coincide con ngspice en 8 circuitos (`tests/test_circuits_spice_diodo_ikf.py`), y `Isr`/`Nr`/`Vj`/`M` (recombinación de ngspice, fórmula identificada en sus barridos): coincide en 8 circuitos y 5 barridos I(V) (`tests/test_circuits_spice_diodo_isr.py`), también con `.temp` (12 casos). Desde 2026-12-11, el canal del JFET con VTOTC/TCV/BETATCE/BEX a otra temperatura (reglas medidas en ngspice; 33 circuitos, `tests/test_circuits_spice_jfet_temperatura.py`) y la región inversa de ngspice en los diodos importados (`RevTail`; `tests/test_circuits_spice_diodo_cola_inversa.py`). También desde 2026-12-11, la resistencia de base modulada del BJT (`Rbm`, `Irb`; RBM/IRB de ngspice) en el punto de trabajo de continua: coincide con ngspice en 11 circuitos (`tests/test_circuits_spice_bjt_rbb.py`), sin ejercicio oficial; el resto de análisis la rechaza (fallo cerrado). Con `.temp`, los coeficientes térmicos de las resistencias en serie (TRS del diodo; TRB, TRC, TRE y TRM del BJT) se aplican desde 2026-12-11 y coinciden con ngspice en 21 casos (`tests/test_circuits_spice_resistencias_temperatura.py`). Las discrepancias con soluciones oficiales tienen auditoría independiente (`tests/test_circuits_discrepancias_oficiales_auditoria.py`): seis cifras oficiales se reproducen con un desliz concreto y EHU-DIO-13 sigue sin explicación. La importación SPICE usa desde 2026-12-10 las constantes de ngspice (CODATA 2014, medidas), que explican el residuo de ~3e-7 V antes atribuido a GMIN. Desde 2026-12-11 la sensibilidad de continua acepta diodos con `Ikf`, `Isr`/`Nr`/`Vj`/`M` y puntos en la cola inversa (`RevTail`), con derivadas analíticas. Coincide con diferencias finitas del motor (8 circuitos, 1e-6 relativa) y de ngspice (6 circuitos, 2e-4 relativa) (`tests/test_circuits_sensibilidad_diodo_ngspice.py`); `RevTail` en sí no tiene derivada (modo) y se rechaza. RD/RS del MOS de nivel 1 y del JFET no tienen coeficientes térmicos en ngspice 42 (medido: «unrecognized parameter… ignored»), así que no hay nada que aplicar. C-09 sigue PARCIAL.
+**Estado (2026-12-16): parcial con límite** (histórico: PARCIAL, reconciliado el 2026-12-08, antes ESPECIFICADO/PENDIENTE). Diodos a tramos en CI-2; dispositivos, regiones y punto Q en CI-6/CI-8/CI-9, no cerradas. Carencias medidas con ejercicios reales en `ci9_ejercicios_reales/INFORME_CONSOLIDADO.md` (diodo con Vγ, BJT a tramos, MOS de vaciamiento, JFET, generación-recombinación, entre otras). La etiqueta PENDIENTE anterior estaba desfasada. Desde 2026-12-08 el BJT a tramos con diodos Vγ tiene motor (`tramos_bjt`) y pasan a coincidir con la solución oficial UMA-01, 04, 15, 17 y 20 (UMA-11 parcial); en el BJT a tramos siguen abiertos el efecto Early y, sin `beta_r`, la activa inversa; la activa inversa a tramos se modela desde 2026-12-10 si se da `beta_r` (sin ejercicio oficial que la valide), y en el OP no lineal el Gummel-Poon estático admite `Vaf`/`Var` (Early), `Ikf`/`Ikr`, `Ise`/`Ne`, `Isc`/`Nc` e `IRB`/`RBM` (validado contra ngspice, sin ejercicio oficial). El mismo día el nivel 1 admite MOS de vaciamiento (Vto ≤ 0) y `tramos_bjt` resuelve MOS junto a diodos y BJT a tramos por el OP no lineal (no exacto): coinciden UMA-02, 08, 14, 19, DE3-04 y DE3-12; UMA-16, 18 y DE3-06 quedan parciales y DE3-10 discrepa en dos cifras. Con MOS no hay característica por tramos, salvo (desde 2026-12-09) cuando los MOS se pueden apartar sin cambiar el resto (puerta sin corriente): así DE3-06 (b) pasa a coincidir. `tabla_verdad` nombra la función lógica de una puerta: UMA-16 y 18 (NOR) pasan a coincidir. `intervalos_regiones` da intervalos de regiones de MOS por muestreo y bisección (numérico, no exhaustivo): UMA-03 y UMA-05, que no tenían prueba de regla 11, la tienen y coinciden. Desde 2026-12-09 hay problemas inversos (`inverso_tramos`): `despeja_fuentes` (exacto) e `identifica_parametros` (Newton, sin prueba de unicidad). UMA-DE3-01, 05, 07, 08 y 09, UMA-09, 11 y 12 coinciden (`despeja` también despeja R) (con `balance_potencias`, `consumo_estatico` y `fan_out`; este último enumera las cargas en el mismo estado); UMA-DE3-02 y 11 discrepan en una cifra impresa cada uno. Desde 2026-12-10 un lazo de fuentes compatible (p. ej. dos BJT saturados en paralelo) se resuelve con el reparto de corriente como intervalo exacto (hasta 4 lazos, por Fourier–Motzkin); con más, el estado queda sin resolver. El mismo día: `calc_exceso_portadores` (EHU-SEM-03 coincide), `calc_diodo_ajuste` y `calc_jfet_diseno` (EHU-DIO-13 y EHU-FET-01 discrepan en una cifra cada uno) y `calc_mos_canal` sin μ (MIT-612-14 coincide). Desde 2026-12-10 hay calculadora inversa resistividad → dopado (`calc_dopado_desde_resistividad`): MIT-612-04 coincide y EHU-SEM-04 pasa a parcial (μp de gráficas sin soporte). También desde 2026-12-10 `calc_bjt_componentes` da la cadena γ, α_T, α, β, I_C0 con anchuras finitas: EHU-BJT-06 pasa a discrepar solo en β. Los casos EHU_DE dados por coincidentes ya tienen prueba de regla 11 (`tests/test_circuits_ehu_de_oficial.py`); EHU-DIO-02b y EHU-DIO-05 pasan a coincidir. `calc_bjt_gummel` invierte el diagrama de Gummel a dopados: MIT-612-07 coincide. `calc_fotorresistencia`: EHU-SEM-06 coincide. `calc_portadores_ionizacion` (ionización parcial y `ni` dadas): EHU-SEM-02 discrepa en una celda de 20. `calc_zener_diseno` y `calc_barra_iluminada_contactos`: EHU-DIO-10 y EHU-SEM-09 coinciden. `calc_bjt_gummel` admite anchuras metalúrgicas (resta el vaciamiento por punto fijo; unicidad no demostrada) y `calc_barra_iluminada_contactos` admite S finita en cada contacto; ningún ejercicio oficial valida todavía esos dos modos. El sello de `calc_pn_potenciales` con inversa estaba mal (salía «difiere» con valores correctos) y se ha corregido. También: `calc_mos_estructura` con φp dado y `Q_ox` (MIT-612-05 ii coincide), `calc_potencial_equilibrio` con dopado neto (MIT-612-01 vi coincide), `calc_bjt_desde_gm` (BERKELEY-105-09 coincide) y Early en la corriente de `calc_espejo` (sin ejercicio oficial que lo valide). El BJT del OP no lineal admite la parte de continua de Gummel-Poon (`Vaf`, `Var`, `Ikf`, `Ikr`, `Ise`/`Ne`, `Isc`/`Nc`, traducidos de las tarjetas `.MODEL`; `IRB`/`RBM` desde 2026-12-11, ver abajo): coincide con ngspice en 8 circuitos (`tests/test_circuits_mna_bjt_early.py`), sin ejercicio oficial que lo valide; las sensibilidades con esos parámetros se rechazan. La importación SPICE aplica `.temp` a D, Q y MOS de nivel 1 con el escalado de ngspice (Vt, Is con EG/XTI, β con XTB, fugas; KP, PHI y VTO con Eg(T)): coincide con ngspice en 8 circuitos a 3-4 temperaturas (`tests/test_circuits_spice_temperatura.py`; en el MOS, sin la fuga de las uniones de sustrato, que el motor no modela); con JFET con coeficientes térmicos falla cerrado. `calc_jfet_fuente_corriente` da el rango de U_E de una carga de corriente con JFET (saturación, V_DS,max, potencias): UVIGO-DE-02 pasa de no soportado a coincide, y UVIGO-DE-01, 03 y 04 tienen ya prueba de regla 11 (`tests/test_circuits_uvigo_de_oficial.py`). El JFET admite el modelo de Sydney (`B`, `Pb`, de ngspice) y el modo inverso intercambia drenador y fuente; antes la ley cuadrática con VDS < 0 no coincidía con ngspice con λ ≠ 0 ni en saturación inversa. Coincide con ngspice en 17 circuitos (`tests/test_circuits_spice_jfet_sydney.py`), sin ejercicio oficial que lo valide. Desde el mismo día el JFET tiene uniones de puerta (`Is`, `N`, `Vt`; en la importación, IS de ngspice con su Vt medido y su escalado con `.temp`), que coinciden con ngspice en 18 circuitos (`tests/test_circuits_spice_jfet_puerta.py`). El diodo admite `Ikf` (rodilla de alta inyección; IKF/IK de ngspice): coincide con ngspice en 8 circuitos (`tests/test_circuits_spice_diodo_ikf.py`), y `Isr`/`Nr`/`Vj`/`M` (recombinación de ngspice, fórmula identificada en sus barridos): coincide en 8 circuitos y 5 barridos I(V) (`tests/test_circuits_spice_diodo_isr.py`), también con `.temp` (12 casos). Desde 2026-12-11, el canal del JFET con VTOTC/TCV/BETATCE/BEX a otra temperatura (reglas medidas en ngspice; 33 circuitos, `tests/test_circuits_spice_jfet_temperatura.py`) y la región inversa de ngspice en los diodos importados (`RevTail`; `tests/test_circuits_spice_diodo_cola_inversa.py`). También desde 2026-12-11, la resistencia de base modulada del BJT (`Rbm`, `Irb`; RBM/IRB de ngspice) en el punto de trabajo de continua: coincide con ngspice en 11 circuitos (`tests/test_circuits_spice_bjt_rbb.py`), sin ejercicio oficial; el resto de análisis la rechaza (fallo cerrado). Con `.temp`, los coeficientes térmicos de las resistencias en serie (TRS del diodo; TRB, TRC, TRE y TRM del BJT) se aplican desde 2026-12-11 y coinciden con ngspice en 21 casos (`tests/test_circuits_spice_resistencias_temperatura.py`). Las discrepancias con soluciones oficiales tienen auditoría independiente (`tests/test_circuits_discrepancias_oficiales_auditoria.py`): seis cifras oficiales se reproducen con un desliz concreto y EHU-DIO-13 sigue sin explicación. La importación SPICE usa desde 2026-12-10 las constantes de ngspice (CODATA 2014, medidas), que explican el residuo de ~3e-7 V antes atribuido a GMIN. Desde 2026-12-11 la sensibilidad de continua acepta diodos con `Ikf`, `Isr`/`Nr`/`Vj`/`M` y puntos en la cola inversa (`RevTail`), con derivadas analíticas. Coincide con diferencias finitas del motor (8 circuitos, 1e-6 relativa) y de ngspice (6 circuitos, 2e-4 relativa) (`tests/test_circuits_sensibilidad_diodo_ngspice.py`); `RevTail` en sí no tiene derivada (modo) y se rechaza. RD/RS del MOS de nivel 1 y del JFET no tienen coeficientes térmicos en ngspice 42 (medido: «unrecognized parameter… ignored»), así que no hay nada que aplicar. **Actualización 2026-12-16:** se añadieron y validaron contra ngspice 47 las cargas GP y de diodo en transitorio y AC (`CJE/CJC/TF/TR`, `TT/CJO`), MOS2 DC con `IS/JS` (diodos de sustrato) y subumbral con `NFS`, Meyer del MOS de nivel 1 y de MOS2, capacidad lateral del diodo `CJSW×PJ`, `XTF/VTF/ITF` del GP en transitorio y AC con XTF declarada no soportada en AC, y `PTF` en AC y transitorio (Weil) (ver `CHANGELOG.md` del 2026-12-14 y 15 y adendas de `GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`); el MOS de nivel 2 y los diodos de sustrato quedan en el puerto DC/AC declarado, y estos avances no tienen ejercicio oficial que los valide. C-09 sigue **parcial con límite**.
 
 - unión PN;
 - diodo;
@@ -825,7 +854,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - térmica.
 
 ## C-10 Analógico
-**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Calculadoras analógicas en CI-8 (en curso) y op-amp real, realimentación, osciladores y ruido en CI-9 (sin cierre formal). PLL y diseño inverso de convertidores constan como no soportados en el informe de CI-9.
+**Estado (2026-12-16): parcial con límite** (histórico: PARCIAL, reconciliado el 2026-12-08, antes ESPECIFICADO/PENDIENTE). Calculadoras analógicas en CI-8 (en curso) y op-amp real, realimentación, osciladores y ruido en CI-9 (sin cierre formal). PLL y diseño inverso de convertidores constan como no soportados en el informe de CI-9.
 
 - amplificadores;
 - etapas;
@@ -841,7 +870,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - ADC/DAC.
 
 ## C-11 RF
-**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** Motor `domain/circuits/rf/` (líneas, Smith, adaptación) bajo CI-10, sin gate propio ni cierre (24 ítems `CI-RF-n` en `CIRCUITS_MATRIX.md`, 16 con límite declarado).
+**Estado (2026-12-16): implementado sin verificar** (histórico: PARCIAL, reconciliado el 2026-12-08, antes ESPECIFICADO/PENDIENTE). Motor `domain/circuits/rf/` (líneas, Smith, adaptación) bajo CI-10, sin gate propio ni cierre (24 ítems `CI-RF-n` en `CIRCUITS_MATRIX.md`, 16 con límite declarado).
 
 - líneas;
 - impedancia característica;
@@ -858,7 +887,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - potencia.
 
 ## C-12 Energía y tecnología
-**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** `convertidores.py`, `magneticos.py`, `tecnologia.py` bajo CI-11, sin gate propio ni cierre (26 ítems `CI-PW-n`, 25 con límite declarado).
+**Estado (2026-12-16): parcial con límite** (histórico: PARCIAL, reconciliado el 2026-12-08, antes ESPECIFICADO/PENDIENTE). `convertidores.py`, `magneticos.py`, `tecnologia.py` bajo CI-11, sin gate propio ni cierre (26 ítems `CI-PW-n`, 25 con límite declarado).
 
 - fuentes;
 - convertidores;
@@ -872,7 +901,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - magnetismo.
 
 ## C-13 Control y medida
-**Estado: PARCIAL (reconciliado 2026-12-08; antes ESPECIFICADO/PENDIENTE).** GUM con pasos, tipos B, tolerancias y Monte Carlo GUM-S1 en CI-12.3; control en CI-12.1/12.2. CI-12 parcial, sin cierre de fase. Calibración, valores aberrantes y trazabilidad metrológica sin comprobar ítem a ítem.
+**Estado (2026-12-16): parcial con límite** (histórico: PARCIAL, reconciliado el 2026-12-08, antes ESPECIFICADO/PENDIENTE). GUM con pasos, tipos B, tolerancias y Monte Carlo GUM-S1 en CI-12.3; control en CI-12.1/12.2. CI-12 parcial, sin cierre de fase. Calibración, valores aberrantes y trazabilidad metrológica sin comprobar ítem a ítem.
 
 - GUM;
 - incertidumbre;
@@ -887,6 +916,8 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 ---
 
 # 5. SIGNALS_LAB
+
+> Registro de pendientes y auditoría de trazabilidad (2026-12-16): [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md) · [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
 
 > **Reconciliación documental (rama signals/lab-complete).** Estados verificados con la suite ejecutable de señales sobre esta rama y la matriz trazable `SIGNALS_COVERAGE_MATRIX.md` (módulo → servicio → UI → tests → oráculo). IMPLEMENTADO significa: motor público, servicio tipado, UI cuando aplica, tests nombrados y oráculo independiente en verde en la ejecución citada en la matriz.
 
@@ -988,8 +1019,35 @@ Evidencia: multirate.py, polyphase_multirate.py.
 
 # 6. DIGITAL_DESIGN_LAB
 
+> Registro de pendientes y auditoría de trazabilidad (2026-12-16): [DIGITAL_DESIGN_PENDING_GAPS.md](DIGITAL_DESIGN_PENDING_GAPS.md) · [DIGITAL_DESIGN_TRACEABILITY_AUDIT.md](DIGITAL_DESIGN_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
+
+> **Actualización 2026-12-16 (revisión documental; no se ejecutó la suite completa ni CI de GitHub en esta revisión).**
+>
+> **Vocabulario de estado de esta sección.** `implementado y verificado`: existe código y pruebas locales citadas, verificadas dentro del alcance indicado (no es certificación ni implica CI de GitHub). `implementado sin verificar`: existe código sin evidencia de prueba local citada en esta revisión. `parcial con límite`: existe una parte funcional acotada con límites explícitos. `pendiente`: requisito conocido no implantado. `bloqueado`: depende de un factor externo no disponible. `fuera de alcance`: excluido por decisión del spec. Ninguna familia D-01…D-12 se marca `bloqueado` ni `fuera de alcance`.
+>
+> **Alcance y evidencia.** El motor digital F8-Q (`domain/circuits/digital/`, lógica combinacional de dos estados LOW/HIGH, eventos con tiempo Decimal, retardo cero, 7 puertas, estímulos, trazas, replay y analizador lógico) tiene certificación histórica en su alcance según `docs/gates/GATE-F8Q-FINAL.md` (Q7: 3011 passed / 134 skipped / 0 failed en su línea base) y sus gates Q1–Q6; esa certificación no cubre el Digital Design Lab completo ni las familias D-02…D-11, y no debe leerse como certificación vigente de toda la suite. `domain/circuits/digital_circuit.py` implementa `digital-circuit/1` (histórico en `GATE-E0.1-FINAL.md`). El editor combinacional básico (`application/digital_design.py`, `ui/digital_editor.py`, JSON local `digital-design/1`, commit `1a079c09` del 2026-10-01) es posterior al gate F8-Q y queda fuera de esa certificación; tiene `tests/test_digital_editor.py` (6 pruebas). El catálogo no declara certificación de familias ni de CI de GitHub: la CI de GitHub no se ejecutó.
+>
+> **Informe breve de huecos por familia (2026-12-16).**
+>
+> | Familia | Estado | Evidencia existente | Huecos / límites principales |
+> |---|---|---|---|
+> | D-01 Álgebra de Boole | parcial con límite | Tablas de verdad `TRUTH_TABLES` y evaluación de 7 puertas en `domain/circuits/digital/components.py` (F8-Q, pruebas `test_f8q2*` / `test_f8q2r*`) | Solo semántica de verdad de las 7 puertas; sin variables simbólicas, expresiones, leyes, De Morgan, absorción, consenso, dualidad ni reescritura con traza |
+> | D-02 Representaciones | pendiente | — | Sin expresión, tabla de verdad, minitérminos, maxitérminos, SOP, POS, formas canónicas ni don't-care |
+> | D-03 Karnaugh | pendiente | — | Sin mapa de 2–6 variables, agrupaciones, wrap, don't-care, múltiples salidas ni solución mínima |
+> | D-04 Minimización algorítmica | pendiente | — | Sin Quine-McCluskey, Petrick, Espresso ni coste/multisalida |
+> | D-05 Equivalencia | pendiente | — (`verify_capture`/`verify_replay` en `analyzer.py`/`replay.py` solo comprueban reproducibilidad de traza/digest) | Sin tabla exhaustiva simbólica, BDD, SAT/DPLL/CDCL ni contraejemplo |
+> | D-06 Síntesis | pendiente | — (el editor combinacional básico permite dibujar a mano; no sintetiza desde expresión o tabla) | Sin expresión/tabla→circuito, NAND-only, NOR-only, AOI, MUX, ROM, PLA ni tecnología objetivo |
+> | D-07 Hazards | pendiente | — (la demo `xor3_glitch` es orden de eventos con retardo cero, no análisis de hazards) | Sin hazards estáticos/dinámicos, detección ni mitigación con retardos |
+> | D-08 Lógica secuencial | pendiente | — | Sin latch, flip-flop, registros, shift, contadores, divisores ni temporización; el motor F8-Q es combinacional |
+> | D-09 FSM | pendiente | — | Sin Moore/Mealy, transiciones, estados ilegales, alcanzabilidad, minimización ni recuperación |
+> | D-10 Timing | pendiente | — | Sin setup, hold, retardos, frecuencia máxima, metastabilidad ni sincronización; el simulador es de retardo cero |
+> | D-11 Calculadoras digitales | pendiente | — | Sin paquete `domain/circuits/digital/calc/` ni calculadoras digitales de bases, complemento a 2, Gray, BCD, IEEE-754, fixed-point, paridad, Hamming, CRC, aritmética o Booth en este laboratorio |
+> | D-12 Simulación ampliada | parcial con límite | F8-Q: simulación por eventos 2 estados (LOW/HIGH), 7 puertas N-arias, estímulos const/toggle/pulse/pattern, traza `digital-trace/1`, replay/digest, serialización y analizador lógico de un canal con disparo por flanco; certificación histórica en `GATE-F8Q-FINAL.md`; editor combinacional básico con `digital-design/1` (pruebas de 6 casos en `tests/test_digital_editor.py`) | Sin estados X/Z/U ni 4 estados, sin retardos físicos, sin VCD, sin lógica secuencial ni timing; la certificación F8-Q es histórica y no cubre el editor añadido después; validación de JSON/estímulos del editor es básica (sin persistencia de proyectos) |
+>
+> La matriz de fases DL-0…DL-23 y los límites de cada módulo están en `docs/labs/DIGITAL_DESIGN_LAB.md` (§2, §19, §22.10 y §23).
+
 ## D-01 Álgebra de Boole
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0 + DL-1): variables y operadores, leyes (De Morgan, absorción, consenso, dualidad comprobada) y reescritura con traza implementadas y probadas en casos nombrados, propiedades con semilla y ejercicios oficiales; sin CI. Desde DL-2 el resultado de la reducción se compara con el mínimo certificado por Quine-McCluskey. Ver `DIGITAL_DL0_MATRIX.md`, `DIGITAL_DL1_MATRIX.md` y `DIGITAL_DL2_MATRIX.md`.**
 
 - variables;
 - AND/OR/NOT;
@@ -1003,7 +1061,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - reescritura con traza.
 
 ## D-02 Representaciones
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0): expresión, tabla (desde expresión y desde circuito dibujado), minitérminos, maxitérminos, SOP/POS canónicas con pasos y don't-care, probados en casos nombrados, propiedades con semilla y el oráculo F8-Q; regla 11 en `DIGITAL_VALIDACION_OFICIAL.md`; sin CI. Ver `DIGITAL_DL0_MATRIX.md`.**
 
 - expresión;
 - tabla;
@@ -1015,7 +1073,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - don't-care.
 
 ## D-03 Karnaugh
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-2): mapas de 2 a 6 variables (5 y 6 apilados), bordes que se tocan, don't-care, grupos de la solución, revisión de los grupos del alumno y solución mínima certificada por QM; probado exhaustivamente en 2 y 3 variables y con muestras en 4, y con ejercicios oficiales; sin CI. Mapas multisalida en paralelo y dibujo de grupos con el ratón: pendientes. La equivalencia general (BDD/SAT) es D-05. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - 2–6 variables;
 - agrupaciones;
@@ -1026,7 +1084,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - equivalencia.
 
 ## D-04 Minimización algorítmica
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-28, DL-2 y su cierre): Quine-McCluskey + Petrick con todas las soluciones mínimas, coste configurable y multisalida, comparados con fuerza bruta; Espresso heurístico verificado hasta 20 variables (declarado «no certificado como mínimo»); sin CI. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - Quine-McCluskey;
 - Petrick;
@@ -1035,7 +1093,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - multisalida.
 
 ## D-05 Equivalencia
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-28, DL-4): tabla exhaustiva, ROBDD y SAT (Tseitin + CDCL) con el mismo contraejemplo mínimo, circuito↔expresión y circuito↔circuito por miter, banco de pruebas con F8-Q, aserciones combinacionales y ATPG stuck-at; probados frente a fuerza bruta y simulación exhaustiva, y con los ejercicios oficiales de equivalencia; sin CI. Escalabilidad: sin reordenación de BDD (no concluyente si se supera el tope). Ver `DIGITAL_DL4_MATRIX.md`.**
 
 - tabla exhaustiva;
 - BDD;
@@ -1044,7 +1102,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - escalabilidad.
 
 ## D-06 Síntesis
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (2026-11-28, DL-2 y su cierre): expresión/tabla → circuito de dos niveles, solo NAND, solo NOR, AOI/OAI paso a paso, fan-in, multinivel y volcado al editor, simulado con el motor F8-Q; conexiones a MUX (Shannon), decodificador + OR y contenido de ROM calculados y verificados; sin CI. Pendiente: dibujar MUX/decodificador/ROM/PLA como bloques (DL-9) y tecnología objetivo/LUT. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - expresión→circuito;
 - tabla→circuito;
@@ -1057,7 +1115,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - tecnología objetivo.
 
 ## D-07 Hazards
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (2026-11-29, DL-5): riesgos estáticos de un cambio en SOP (de 1) y POS (de 0) con el término de consenso que los quita (`boolean/hazards.py`, contrastado con fuerza bruta en 800 expresiones al azar), y glitches estáticos y dinámicos observados por simulación con retardos (`digital2/analisis.py`); cada riesgo predicho se ve al simular. Tercera vuelta: riesgos de una transición de uno o varios cambios en cualquier circuito multinivel **para cualquier retardo** (`digital2/carreras.py`: modelo de carreras binario con retardos inerciales, con o sin retardo en los cables; estáticos, dinámicos, de función o lógicos, carreras y oscilaciones; simulación ternaria de Eichelberger), máximo exacto respecto al modelo y nunca superado por la simulación con retardos al azar. Casos oficiales: 6.004 hoja de 2017 P3 (SOP laxa = sin riesgos) y Purdue ECE 270 (2019): quizzes PQ6/LQ6 4–5, exámenes de práctica A 5 y B 4/15/16 (B 16: **dos entradas cambiando a la vez**) y tres cronogramas con puertas de 10 ns. La mitigación automática solo existe para SOP/POS (consenso); ningún caso oficial tiene por respuesta un riesgo dinámico (la afirmación de Maine de que en dos niveles no los hay se comprueba en un alcance finito); con retardos de transporte hay una cota de cambios, no un máximo exacto; sin CI. Ver `DIGITAL_DL5_MATRIX.md`.**
 
 - estáticos;
 - dinámicos;
@@ -1066,7 +1124,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - mitigación.
 
 ## D-08 Lógica secuencial
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - latch;
 - flip-flop;
@@ -1077,7 +1135,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - temporización.
 
 ## D-09 FSM
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - Moore;
 - Mealy;
@@ -1088,7 +1146,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - recuperación.
 
 ## D-10 Timing
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: pendiente** (ver informe de §6).
 
 - setup;
 - hold;
@@ -1098,7 +1156,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - sincronización.
 
 ## D-11 Calculadoras digitales
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-6): las calculadoras de `DIGITAL_DESIGN_LAB.md` §10 en `domain/digital/calc` (exactas, sin `float`), cada una con pasos y verificación por un segundo camino, en la pestaña «Calculadoras» con historial; probadas exhaustivamente en anchuras pequeñas y frente a `struct`, `numpy`, `binascii` y el códec UTF-8; 169 casos oficiales (6.004 2009 T01, T04 y quiz 1, 2017 L01, CSE 351 de la U. de Washington, CSUN COMP 222, UW-Madison 552, Pitt CS 0447, MTSU CSCI 3080, TUM, KFUPM, Oakland ECE-5736 y ECE-4710, UBC ELEX 3525, UCSD CSE 123 y CMU 15-213: Hamming, Gray, BCD, Booth registro a registro, división, CRC, coma fija y su aritmética, códigos de línea, UTF-8, temporización e IEEE 754 con subnormales, double, NaN, truncado y redondeo hacia arriba); coinciden 168 y 1 discrepa por un error de la solución (OAK5736-HW1-P5-S6); IEEE 754 con NaN con carga (prioridad x86, AArch64 o canónica) y pequeñez antes/después comparado con la FPU x86 de esta máquina; forma de onda de los códigos de línea dibujada; workflow del laboratorio digital en Linux, Windows y macOS ARM64 añadido, pero sus trabajos no llegaron a ejecutarse (sin runner asignado; ver `DIGITAL_DL6_MATRIX.md` §4): sin CI efectivo. Sin caso oficial: suma BCD, los pesos del 2-de-5 (sus palabras y distancias sí, de Bremen), división IEEE correctamente redondeada, redondeo hacia −∞ y con empates lejos del cero, y propagación de la carga de un NaN. Ver `DIGITAL_DL6_MATRIX.md`.**
 
 - bases;
 - complemento a 2;
@@ -1112,8 +1170,21 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - aritmética;
 - Booth.
 
+## D-13 Editor de esquemas
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-28, DL-3): editor sobre el núcleo de lienzo compartido (D19) con deshacer/rehacer, zoom, minimapa, selección múltiple, portapapeles, alinear/distribuir, giros, buses con separador y unión, etiquetas de red, salidas y constantes, símbolos IEC/ANSI, DRC en vivo con arreglos que conservan la función, árbol y búsqueda, uso con teclado, modo en vivo 0/1 y galería de 9 circuitos verificada con F8-Q frente a oráculos aritméticos; 5 000 elementos (edición ≈ 80 ms medida en este contenedor con `tools/dl3_mide_editor.py`); enrutado que esquiva cajas y no solapa redes (hasta 250 cables); interfaz probada offscreen y en Xvfb, símbolos comprobados por píxeles (sin imagen de la norma), aplanado frente a un oráculo independiente y enumerado entero en un alcance finito; sin CI. Pendiente: subcircuitos y biblioteca de bloques (DL-9), exportar imagen (DL-10), Windows/macOS. `X/Z` en vivo y el buffer de tres estados llegan con DL-5 (cuarta vuelta, `DIGITAL_DL5_MATRIX.md` DL5-20/21). Ver `DIGITAL_DL3_MATRIX.md`.**
+
+- elementos (entradas, salidas, constantes, notas);
+- buses y etiquetas de red;
+- edición (deshacer, selección, portapapeles, alinear);
+- vista (zoom, minimapa, encajar);
+- símbolos IEC/ANSI;
+- DRC en vivo;
+- teclado;
+- galería;
+- escala.
+
 ## D-12 Simulación ampliada
-**Estado: PARCIAL/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-5): motor al lado del certificado con valores U/X/0/1/Z (tablas comparadas con el cuerpo oficial de IEEE `std_logic_1164`), varios conductores con resolución, buffers de tres estados (convenio propio para habilitación desconocida), retardos inercial, de transporte y ventana tcd/tpd de 6.004 (laxa y no laxa), traza `digital-trace/2` con digest; MUX2; con retardo 0 coincide con F8-Q exhaustivamente en los circuitos de 1–2 puertas sobre 2 entradas y en 120 aleatorios mayores; forma de onda de cinco valores y retardos por puerta en la pestaña «Temporización»; 35 casos oficiales coinciden: 12 de 6.004 (T04 P5, T06 P4 latch con MUX laxo, T11 A tres estados, hoja 2017 P3), 18 de Purdue ECE 270 (riesgos, AND cableado con drenador abierto y tres cronogramas con puertas de 10 ns, red a red) y 5 de Maine ECE 275; buffer de tres estados, drenador abierto y pull-up en el editor con redes compartidas por etiquetas y `X/Z` en vivo en el lienzo; exportación VCD (IEEE 1364, validada con un lector de la prueba, no con un visor de terceros); retardos guardados en el diseño; sin CI. Paso a paso con causas, retroceso, reproducción animada, modo estudio, PDF y trazas E0 (simulación, tabla, canónicas, Karnaugh, Quine-McCluskey, calculadoras, simplificación algebraica, equivalencia, banco de pruebas, aserciones y ATPG) con «Muéstrame por qué», contraejemplo en el esquema y pulsador del modo en vivo: DL-7 (2026-11-30, `DIGITAL_DL7_MATRIX.md`). Lógica secuencial (biestables, FSM, minimización, síntesis, análisis, contadores, LFSR, temporización síncrona), con 43 casos oficiales: DL-8 primer corte (2026-12-02, `DIGITAL_DL8_MATRIX.md`). DL-8b (2026-12-02, sin CI): preset/clear, maestro-esclavo D, registros universales, contadores asíncronos por eventos, ROM/RAM/FIFO, MTBF y cruces de dominio, plantillas, traza E0 `digital.fsm-synthesis`, biestables en el motor de cinco valores y en el lienzo, pestaña «Secuencial» con editor de diagramas; Segunda vuelta (2026-12-03): JK maestro-esclavo de puertas, avisos de rizado y de pulsos estrechos, inicial X, pruebas de ratón del editor; 61 casos oficiales de DL-8 coinciden (10 de Kuphaldt). Tercera vuelta: memorias (dimensionado, ampliación, multiplexado), latch SR con habilitación, lectura conservadora de pulsos estrechos, maestro-esclavo con retardos, diálogos reales; 72 casos oficiales de DL-8 coinciden (21 de Kuphaldt, archivados); MTBF y RAM/FIFO ciclo a ciclo solo con oráculos internos. Cuarta vuelta: organización cuadrada de DRAM y bloque de memorias en la pestaña, salidas posibles de un sincronizador (con supuesto de resolución), condición C del maestro-esclavo con retardos en una rejilla exhaustiva; 101 casos oficiales de DL-8 coinciden (29 de Georgia Tech); MTBF, frecuencia máxima de rizado y RAM/FIFO ciclo a ciclo siguen sin caso oficial. Quinta vuelta: sincronizador en la pestaña y D maestro-esclavo con retardos (rejilla exhaustiva, cotas suficientes de setup/hold). Sexta vuelta: MTBF numérico y desfase de reloj tolerable validados con 13 soluciones oficiales de Harris & Harris (12 coinciden, 1 discrepa por un desliz de la solución); 114 casos oficiales de DL-8. Séptima vuelta: lectura enumerada de los pulsos estrechos (con el supuesto de actuar del todo o no actuar), comprobada contra un enumerador por subconjuntos y contra la conservadora. Octava vuelta: temporización síncrona (periodo mínimo, setup/hold, desfase tolerable) en la pestaña con una red escrita en texto; márgenes medidos de las cotas del D maestro-esclavo. Novena vuelta: fases de reloj de un mismo periodo, biestables de bajada y latches con préstamo de tiempo (`seq/sta.py`), red leída del lienzo (comprobada contra el motor de eventos), tcd mínimo en la pestaña y ventana exacta del D maestro-esclavo en el modelo de eventos; casos oficiales de latches siguen fuera. Décima vuelta: relojes de periodos distintos (hiperperiodo, como mucho 64 ventanas por reloj; comprobado contra un recorrido desenrollado y contra el motor de eventos con relojes T y 2T) y latch D por nivel (`DLATCH`) en el lienzo, en el motor ampliado y en la temporización del lienzo (comprobado contra un latch ideal y contra el motor). Undécima vuelta (2026-12-04): `distinguir` contra particiones y enumeración completa hasta |a| + |b| − 1; entradas/salidas externas con restricción y holgura por ventana en `seq/sta.py` (contra `temporizacion` y contra el desenrollado); el pipeline de GitHub sigue sin arrancar (facturación). Después: periodo mínimo exacto con fases (`periodo_exacto`; la viabilidad es un intervalo, no siempre monótona), E/S externas también en el lienzo (contrastadas con el motor de eventos) y certificado de `distinguir` comprobado en tiempo de ejecución. Tercera tanda: 8 casos oficiales de WUSTL CSE 260M (7 coinciden, 1 discrepa), incertidumbre de reloj en `sta` y variación de retardos (motor de eventos con retardos y relojes desplazados: una muestra; el argumento está escrito en `seq/sta.py`), y comprobador de `distinguir` con demostración escrita y verificación exhaustiva en 1–2 estados, 0–1 bits de entrada (y, desde el 2026-12-04, demostración mecanizada en Coq de búsqueda, comprobador y especificación —igualada a la definición de libro— ; el código que se ejecuta es la extracción de esas definiciones, con el traductor contrastado contra la extracción a OCaml); metaestabilidad fuera del análisis por definición (desde la séptima tanda, modelo propio del tiempo de resolución en tiempo continuo, sin caso oficial, coherente con la ley exponencial y el MTBF; con ruido opcional, en el informe del análisis con fases y en la pestaña; MTBF con casos oficiales de medidas reales, TI SDYA006: 4 coinciden, 1 discrepa; t_res(Δ) y ruido contrastados con un latch CMOS de nivel 1 simulado en ngspice y con seis latches e instancias PVT con modelos SKY130, ruido blanco, coloreado y 1/f; ningún biestable real medido frente a Δ); sin caso oficial de latches. Quinta tanda: retardo por suceso en el motor de eventos (opcional) contrastado con el análisis, puntos de metaestabilidad (dónde no hay garantía) y tres ejercicios oficiales de biestables también por `sta`. Ver `DIGITAL_DL5_MATRIX.md`.**
 
 - 2/4 estados;
 - X/Z;
@@ -1129,8 +1200,22 @@ Evidencia: multirate.py, polyphase_multirate.py.
 
 # 7. AEROSPACE_LAB
 
+> **Actualización 2026-12-16 (sincronización documental; sin cambios de motor).** Familias A-01…A-07 revisadas contra las puertas de certificación ejecutadas el 2026-12-16: `python tools/aero_cert_gate.py` → **NO CERTIFICADO**, 51 pendientes de 151 ítems (A-01 22, A-02 14, A-03 15; 87 OFICIAL), código de salida 1; `python tools/aero_cert_gate_a04_a07.py` → **NO CERTIFICADO**, 14 pendientes de 64 (A-04 6, A-05 1, A-06 7, A-07 0; 44 OFICIAL), código de salida 1. Vocabulario de esta revisión: `implementado y verificado`, `implementado sin verificar`, `parcial con límite`, `pendiente`, `bloqueado`, `fuera de alcance`. Ninguna familia se marca `bloqueado` ni `fuera de alcance`, y ninguna se declara certificada: la evidencia oficial cubre solo los ítems OFICIAL nombrados en los inventarios. Los bloques fechados anteriores se conservan como históricos.
+>
+> | Familia | Estado 2026-12-16 | Puerta: OFICIAL / pendientes / NA | Límite principal |
+> |---|---|---|---|
+> | A-01 Mecánica orbital | `parcial con límite` | 65 / 22 / 10 (97 ítems) | 10 PUBLICADA, 8 ORÁCULO y 4 PARCIAL sin par oficial; 0 HUECO. |
+> | A-02 Ground track y geometría | `parcial con límite` | 10 / 14 / 3 (27) | 2 PUBLICADA, 10 ORÁCULO, 2 PARCIAL; los 3 NA son E0, vista de huella y fallo cerrado/arquitectura. |
+> | A-03 Antenas y propagación | `parcial con límite` | 12 / 15 / 0 (27) | 14 ORÁCULO y 1 PARCIAL (P.1511 §3, radio GSO adoptado tras ajustar); 0 HUECO. |
+> | A-04 Balance de enlace | `parcial con límite` | 18 / 6 / 3 (27) | 3 ORÁCULO, 3 PARCIAL; los 3 NA son DbValue, SatcomDocument y E0/interfaz del balance. |
+> | A-05 Ruido | `parcial con límite` | 8 / 1 / 0 (9) | 1 PARCIAL: resto de temperatura de antena (componente de cielo por absorción con oráculo). |
+> | A-06 Capa física | `parcial con límite` | 15 / 7 / 0 (22) | 3 ORÁCULO, 1 PUBLICADA, 2 PARCIAL y 1 HUECO (PH-15, excluido motivado). |
+> | A-07 Diagramas de enlace | `parcial con límite` | 3 / 0 / 3 (6) | 0 pendientes; los 3 OFICIAL son los mismos ejercicios NPTEL montados como diagrama (no casos nuevos); 3 NA de interfaz/panel. |
+>
+> Totales de puerta: **131 OFICIAL de 215 ítems** (87 + 44), **65 pendientes** (51 + 14) y **19 NA** (13 + 6); el único HUECO (PH-15, A-06) está excluido con motivo pero la puerta lo cuenta como pendiente. Los tests focalizados de inventario, matriz y procedencia se ejecutaron en esta revisión (ver `CHANGELOG.md`); la suite completa y la CI de GitHub no se ejecutaron.
+
 ## A-01 Mecánica orbital
-**Estado: ESPECIFICADO/PARCIAL.**
+**Estado: parcial con límite (2026-12-16; histórico: ESPECIFICADO/PARCIAL).**
 
 > 2026-12-06: Hohmann (alrededor de un cuerpo e interplanetaria con cónicas acopladas), periodo sinódico,
 > épocas de salida/llegada, ida y vuelta y asistencia gravitatoria implementados y validados con TU Delft
@@ -1187,7 +1272,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - visibilidad.
 
 ## A-02 Ground track y geometría
-**Estado: ESPECIFICADO/PARCIAL.** 2026-12-07: `orbital/satcom_geometry.py` (`ae-satcom-geometry/2`) resuelve 9 ejercicios oficiales NPTEL de la semana 1 (relación de velocidades, altura GEO, e y a desde suma y diferencia de alturas (S1-P6, antes no soportado), deriva de la traza, arco de visibilidad, apogeo desde a y rp, El/Az/distancia a un GEO, Doppler en el horizonte, Δv de inyección GTO); 0 no soportados y 2 excluidos (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Ángulos GEO contrastados con `orbital.ground.look_angles`.
+**Estado: parcial con límite (2026-12-16; histórico: ESPECIFICADO/PARCIAL).** 2026-12-07: `orbital/satcom_geometry.py` (`ae-satcom-geometry/2`) resuelve 9 ejercicios oficiales NPTEL de la semana 1 (relación de velocidades, altura GEO, e y a desde suma y diferencia de alturas (S1-P6, antes no soportado), deriva de la traza, arco de visibilidad, apogeo desde a y rp, El/Az/distancia a un GEO, Doppler en el horizonte, Δv de inyección GTO); 0 no soportados y 2 excluidos (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Ángulos GEO contrastados con `orbital.ground.look_angles`.
 
 - latitud/longitud;
 - huella;
@@ -1199,7 +1284,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - Doppler.
 
 ## A-03 Antenas y propagación
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Lluvia (P.838-3 y P.618-14 §2.2.1.1) y atenuación específica por gases (P.676-13 Anexo 1 §1) centelleo (P.618-14 §2.4.1, θ ≥ 5°), nubes (P.840-9 §2-3) la combinación de la atenuación total (P.618-14 §2.5, componentes dados) la XPD por lluvia (§4.1) y la atenuación instantánea por gases en trayecto oblicuo (P.676-13 Anexo 2 §1.1/§2.1) el estadístico (§1.2/§2.3), el Weibull (§2.4) y el método por capas con refracción (Anexo 1 §2.2.1, P.835-6 media anual) implementados y validados contra el libro oficial de la UIT (`AEROSPACE_VALIDACION_OFICIAL_ITU.md`; 64 + 16 + 350 + 48 + 32 + 68 + 56 + 10 + 15 + 77 + 3 casos, más el escalado en frecuencia de §2.2.1.3.1 (19 + 400 + 400 valores); 8 filas de XPD fuera de dominio, Tabla 5 de P.838). Ganancia, apertura y espacio libre existen en `satcom` (F8-P5). Gases con ángulo aparente negativo (§2.2.2) y reciprocidad (§2.2.3) y las cinco atmósferas estacionales de P.835-6 implementados sin caso oficial (solo oráculos). Escalado de XPD (§4.3) implementado sin caso oficial. Centelleo a θ < 5°: profundo (§2.4.2) validado 54/54; poco profundo (§2.4.3) parcial (A2 y θ2 como datos; falta P.834). Diversidad de emplazamiento (§2.2.4.2, ganancia) validada 21/21 con la hoja «SD-Gain» y NPTEL S5-P1; probabilidad conjunta (§2.2.4.1) validada 12/12 con «SD-JP» (P0, d y CDF de cada emplazamiento como datos). Probabilidad de atenuación por lluvia no nula en trayecto oblicuo (§2.2.1.2) validada 8/8 con «PofA» (θ, P0 y L_S como datos). Altura de lluvia P.839-4 con el mapa digital de la UIT dentro del motor, validada 8/8 con «Rain_Height» (solo lat/lon como datos). Intensidad de lluvia P.837-7 Anexo 1 (pasos 4-8) validada con «Rp» (40 casos; MT_ii y T_ii como datos, sin mapas de P.837/P.1510). Mapas grandes de la UIT por descarga verificada a una caché local (no en el repositorio): P.1510-1 validada 15/15 con «Surf_temp» (evidencia local). P.837-7 desde lat/lon (MT_ii de sus mapas y T_ii de P.1510) validada con «Rp» 40/40; mapa R0,01 solo contra la cota de su Nota 1. P.1511-3 (altura del terreno y geoide EGM2008, bicúbica) validada 30/30 con «P.1511 TOPO» (evidencia local; bicúbica contrastada con P.1144-13 §2). «A_Rain» desde lat/lon (h_s, h_R y R0,01 por el motor; θ dato) validada 64/64 (R0,01 y A_p a 2E-5 por la bisección de la hoja). P.840-9 L(p) desde mapas: anual 32/32 a 1E-12; mensual 128 valores a 1E-7, no a 1E-12 (discrepancia documentada). P.453-14 N_wet anual desde mapas 8/8 a 1E-12. P.836-6 ρ y V (anual y mensual) desde mapas 320/320 a 1E-12. P.2145-0 (mapas climáticos de P, T, ρ, V y Weibull de V) desde mapas: caso 1 376/376, caso 2 94/94, caso 3 (4 meses) 1504/1504 a 1E-12 (evidencia local; los 8 meses restantes registrados y solo con comprobaciones internas). «Att_Tot» desde lat/lon (AG con P.2145 + P.676 Anexo 2 §2.2, AC con P.840, AR con la cadena de lluvia, AS con P.453; θ dato): 68 de 68 filas validadas (hs, AG, AS a 1E-12 en el bloque 1; AC, AR, AT a 1E-7 tras medir ≤ 3,3E-8; Ginebra AG/AS a 1E-9 por un θ redondeado en la hoja); las 4 con p < 0,01 % usan la ec. (48) por debajo de 0,01 %, como pide §2.5 (fuera de §2.5 sigue fallando cerrado). Envolvente de lóbulos laterales de estación terrena (S.580, solo D/λ ≥ 50 y 1°–20°) implementada **sin caso oficial** (texto de S.580 no contrastado). Ángulos de visión de P.1511-3 §3: las cadenas «A_Rain»/«Att_Tot» calculan θ desde la longitud del satélite con un GSO a 42 164,2 km (valor publicado, radio de Kepler redondeado; adoptado después de ajustarlo, así que no es prueba independiente de §3) y cuadran a 1E-12° en 64 + 68 filas. P.618-14 §8 (trayectos no GSO, un satélite) desde lat/lon: hoja «A_Rain (non-GSO)» 85 intervalos + totales; alcance y margen a 1E-12, P(A > margen) y total a 2E-4 (la Q de la hoja deja un residuo de 7,2E-4 dB en su propia condición; la del motor, 2E-48 dB); supuestos de §8 declarados (punto medio, Tierra esférica, margen por espacio libre). Diversidad de trayecto entre satélites no GSO (§8, satélite de mayor elevación) implementada **sin caso oficial**. P.1511-3 ecs. (3)-(4) **sin caso oficial** (ninguno publicado). Pendiente: patrón completo. Sin CI.
+**Estado: parcial con límite (2026-12-16; histórico: ESPECIFICADO/PARCIAL, 2026-12-07).** Lluvia (P.838-3 y P.618-14 §2.2.1.1) y atenuación específica por gases (P.676-13 Anexo 1 §1) centelleo (P.618-14 §2.4.1, θ ≥ 5°), nubes (P.840-9 §2-3) la combinación de la atenuación total (P.618-14 §2.5, componentes dados) la XPD por lluvia (§4.1) y la atenuación instantánea por gases en trayecto oblicuo (P.676-13 Anexo 2 §1.1/§2.1) el estadístico (§1.2/§2.3), el Weibull (§2.4) y el método por capas con refracción (Anexo 1 §2.2.1, P.835-6 media anual) implementados y validados contra el libro oficial de la UIT (`AEROSPACE_VALIDACION_OFICIAL_ITU.md`; 64 + 16 + 350 + 48 + 32 + 68 + 56 + 10 + 15 + 77 + 3 casos, más el escalado en frecuencia de §2.2.1.3.1 (19 + 400 + 400 valores); 8 filas de XPD fuera de dominio, Tabla 5 de P.838). Ganancia, apertura y espacio libre existen en `satcom` (F8-P5). Gases con ángulo aparente negativo (§2.2.2) y reciprocidad (§2.2.3) y las cinco atmósferas estacionales de P.835-6 implementados sin caso oficial (solo oráculos). Escalado de XPD (§4.3) implementado sin caso oficial. Centelleo a θ < 5°: profundo (§2.4.2) validado 54/54; poco profundo (§2.4.3) parcial (A2 y θ2 como datos; falta P.834). Diversidad de emplazamiento (§2.2.4.2, ganancia) validada 21/21 con la hoja «SD-Gain» y NPTEL S5-P1; probabilidad conjunta (§2.2.4.1) validada 12/12 con «SD-JP» (P0, d y CDF de cada emplazamiento como datos). Probabilidad de atenuación por lluvia no nula en trayecto oblicuo (§2.2.1.2) validada 8/8 con «PofA» (θ, P0 y L_S como datos). Altura de lluvia P.839-4 con el mapa digital de la UIT dentro del motor, validada 8/8 con «Rain_Height» (solo lat/lon como datos). Intensidad de lluvia P.837-7 Anexo 1 (pasos 4-8) validada con «Rp» (40 casos; MT_ii y T_ii como datos, sin mapas de P.837/P.1510). Mapas grandes de la UIT por descarga verificada a una caché local (no en el repositorio): P.1510-1 validada 15/15 con «Surf_temp» (evidencia local). P.837-7 desde lat/lon (MT_ii de sus mapas y T_ii de P.1510) validada con «Rp» 40/40; mapa R0,01 solo contra la cota de su Nota 1. P.1511-3 (altura del terreno y geoide EGM2008, bicúbica) validada 30/30 con «P.1511 TOPO» (evidencia local; bicúbica contrastada con P.1144-13 §2). «A_Rain» desde lat/lon (h_s, h_R y R0,01 por el motor; θ dato) validada 64/64 (R0,01 y A_p a 2E-5 por la bisección de la hoja). P.840-9 L(p) desde mapas: anual 32/32 a 1E-12; mensual 128 valores a 1E-7, no a 1E-12 (discrepancia documentada). P.453-14 N_wet anual desde mapas 8/8 a 1E-12. P.836-6 ρ y V (anual y mensual) desde mapas 320/320 a 1E-12. P.2145-0 (mapas climáticos de P, T, ρ, V y Weibull de V) desde mapas: caso 1 376/376, caso 2 94/94, caso 3 (4 meses) 1504/1504 a 1E-12 (evidencia local; los 8 meses restantes registrados y solo con comprobaciones internas). «Att_Tot» desde lat/lon (AG con P.2145 + P.676 Anexo 2 §2.2, AC con P.840, AR con la cadena de lluvia, AS con P.453; θ dato): 68 de 68 filas validadas (hs, AG, AS a 1E-12 en el bloque 1; AC, AR, AT a 1E-7 tras medir ≤ 3,3E-8; Ginebra AG/AS a 1E-9 por un θ redondeado en la hoja); las 4 con p < 0,01 % usan la ec. (48) por debajo de 0,01 %, como pide §2.5 (fuera de §2.5 sigue fallando cerrado). Envolvente de lóbulos laterales de estación terrena (S.580, solo D/λ ≥ 50 y 1°–20°) implementada **sin caso oficial** (texto de S.580 no contrastado). Ángulos de visión de P.1511-3 §3: las cadenas «A_Rain»/«Att_Tot» calculan θ desde la longitud del satélite con un GSO a 42 164,2 km (valor publicado, radio de Kepler redondeado; adoptado después de ajustarlo, así que no es prueba independiente de §3) y cuadran a 1E-12° en 64 + 68 filas. P.618-14 §8 (trayectos no GSO, un satélite) desde lat/lon: hoja «A_Rain (non-GSO)» 85 intervalos + totales; alcance y margen a 1E-12, P(A > margen) y total a 2E-4 (la Q de la hoja deja un residuo de 7,2E-4 dB en su propia condición; la del motor, 2E-48 dB); supuestos de §8 declarados (punto medio, Tierra esférica, margen por espacio libre). Diversidad de trayecto entre satélites no GSO (§8, satélite de mayor elevación) implementada **sin caso oficial**. P.1511-3 ecs. (3)-(4) **sin caso oficial** (ninguno publicado). Pendiente: patrón completo. Sin CI.
 
 - ganancia;
 - apertura;
@@ -1213,7 +1298,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - enlaces.
 
 ## A-04 Balance de enlace
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_problems.py` resuelve 32 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3 a 8) de PIRE, G/T, C/N, margen, SFD, back-off, C/N0 total, reparto de potencia VSAT, acoplador, atenuación con diversidad, IMD, IP3 en cascada, SFDR, sincronización TDMA, búsqueda Doppler, TCP sobre satélite (arranque lento, RTO, caudal por ventana) y sesgo de reloj GPS (más S5-P1 en propagación: 33 en total); 8 excluidos con motivo (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Criterio de opción múltiple (≤ 5 %), no tolerancia fina. Sin CI. Inventario de certificación propio desde 2026-12-10 (`AEROSPACE_CERTIFICACION_A04_A07.md`): 18 OFICIAL de 27 ítems A-04; puerta en NO CERTIFICADO.
+**Estado: parcial con límite (2026-12-16; histórico: ESPECIFICADO/PARCIAL, 2026-12-07).** `satcom/link_problems.py` resuelve 32 ejercicios oficiales de NPTEL (noc17-ec14, semanas 3 a 8) de PIRE, G/T, C/N, margen, SFD, back-off, C/N0 total, reparto de potencia VSAT, acoplador, atenuación con diversidad, IMD, IP3 en cascada, SFDR, sincronización TDMA, búsqueda Doppler, TCP sobre satélite (arranque lento, RTO, caudal por ventana) y sesgo de reloj GPS (más S5-P1 en propagación: 33 en total); 8 excluidos con motivo (`AEROSPACE_VALIDACION_OFICIAL_NPTEL.md`). Criterio de opción múltiple (≤ 5 %), no tolerancia fina. Sin CI. Inventario de certificación propio desde 2026-12-10 (`AEROSPACE_CERTIFICACION_A04_A07.md`): 18 OFICIAL de 27 ítems A-04; puerta en NO CERTIFICADO.
 
 - potencia;
 - EIRP/PIRE;
@@ -1228,7 +1313,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - transpondedor.
 
 ## A-05 Ruido
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Densidad de ruido, T con antena y alimentador, Friis de dos etapas y factor Y validados en ejercicios oficiales NPTEL (S3-P4, P5, P7, P8). Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 8 OFICIAL de 9 ítems A-05; puerta en NO CERTIFICADO (componente de cielo por absorción implementada con oráculo en 2026-12-10; resto de Ta pendiente: PARCIAL).
+**Estado: parcial con límite (2026-12-16; histórico: ESPECIFICADO/PARCIAL, 2026-12-07).** Densidad de ruido, T con antena y alimentador, Friis de dos etapas y factor Y validados en ejercicios oficiales NPTEL (S3-P4, P5, P7, P8). Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 8 OFICIAL de 9 ítems A-05; puerta en NO CERTIFICADO (componente de cielo por absorción implementada con oráculo en 2026-12-10; resto de Ta pendiente: PARCIAL).
 
 - temperatura de ruido;
 - figura de ruido;
@@ -1238,7 +1323,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - contribuciones del receptor.
 
 ## A-06 Capa física
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** Ganancia de procesado CDMA y eficiencia de trama TDMA validadas en ejercicios NPTEL (S6-P2, P3, P5). No linealidad validada en NPTEL S7-P2 (productos de IMD), P4 (IP3 en cascada coherente/no coherente) y P9 (SFDR y back-off). BER, Shannon y Eb/N0 requerida existen en `comms`/`satcom` (F8-P4/P5) pero sin ejercicio oficial de capa física para satélite; ganancia de codificación implementada (`synthesis.coding_gain_db`) y validada solo con el tutorial de Langton «Link Budgets» (3/3 a 0,05 dB; no es examen ni norma); la curva BER del código entra como dato. Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 13 OFICIAL, 1 PUBLICADA de 20 ítems A-06; puerta en NO CERTIFICADO (Saleh AM/AM-AM/PM implementado con oráculo; ALOHA implementado como throughput con oráculo, retardo pendiente: PARCIAL).
+**Estado: parcial con límite (2026-12-16; histórico: ESPECIFICADO/PARCIAL, 2026-12-07).** Ganancia de procesado CDMA y eficiencia de trama TDMA validadas en ejercicios NPTEL (S6-P2, P3, P5). No linealidad validada en NPTEL S7-P2 (productos de IMD), P4 (IP3 en cascada coherente/no coherente) y P9 (SFDR y back-off). BER, Shannon y Eb/N0 requerida existen en `comms`/`satcom` (F8-P4/P5) pero sin ejercicio oficial de capa física para satélite; ganancia de codificación implementada (`synthesis.coding_gain_db`) y validada solo con el tutorial de Langton «Link Budgets» (3/3 a 0,05 dB; no es examen ni norma); la curva BER del código entra como dato. Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 13 OFICIAL, 1 PUBLICADA de 20 ítems A-06; puerta en NO CERTIFICADO (Saleh AM/AM-AM/PM implementado con oráculo; ALOHA implementado como throughput con oráculo, retardo pendiente: PARCIAL).
 
 - modulación;
 - codificación;
@@ -1249,7 +1334,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - límites de enlace.
 
 ## A-07 Diagramas de enlace
-**Estado: ESPECIFICADO/PARCIAL (2026-12-07).** `satcom/link_diagram.py` (`ae-link-diagram/1`): cadena tipada de bloques (fuente/PIRE, alimentador, antena Tx, contorno, espacio libre, medio, antena Rx por ganancia o apertura, receptor) con orden validado (fallo cerrado), niveles bloque a bloque, C, N, C/N, C/N0, margen y SVG con `data-block-id` = id del modelo. Validado montando como diagrama dos ejercicios oficiales NPTEL (S3-P1 y S3-P6) y comprobando la correspondencia SVG↔modelo; mutaciones 5/5. `ae-link-diagram/2`: cadena receptora con alimentador ruidoso, LNA/LNB y receptor (Friis), y diagramas solo de ruido; S3-P5 y S3-P7 reproducidos como diagrama, mutaciones 6/6. `ae-link-diagram/3`: transpondedor transparente (subida → `transponder` → bajada): IBO = SFD − Φ (o IBO dado), OBO = relación·IBO, PIRE de bajada = PIRE_sat − OBO, C/N0 total por suma de inversos; receptor por G/T; `evaluate_bent_pipe` y `bent_pipe_svg`. NPTEL S4-P7 como diagrama da la opción aceptada (92,5 dBHz) y coincide con `link_problems.transponder_total_cn0_dbhz`; mutaciones 6/6 (λ²/4π solo por la segunda transcripción). Panel de diagrama construido como widget (sin integrar en navegación). Sin CI. Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 3 OFICIAL de 6 ítems A-07 (los mismos ejercicios NPTEL por el camino del diagrama, no casos nuevos); puerta en NO CERTIFICADO.
+**Estado: parcial con límite (2026-12-16; histórico: ESPECIFICADO/PARCIAL, 2026-12-07).** `satcom/link_diagram.py` (`ae-link-diagram/1`): cadena tipada de bloques (fuente/PIRE, alimentador, antena Tx, contorno, espacio libre, medio, antena Rx por ganancia o apertura, receptor) con orden validado (fallo cerrado), niveles bloque a bloque, C, N, C/N, C/N0, margen y SVG con `data-block-id` = id del modelo. Validado montando como diagrama dos ejercicios oficiales NPTEL (S3-P1 y S3-P6) y comprobando la correspondencia SVG↔modelo; mutaciones 5/5. `ae-link-diagram/2`: cadena receptora con alimentador ruidoso, LNA/LNB y receptor (Friis), y diagramas solo de ruido; S3-P5 y S3-P7 reproducidos como diagrama, mutaciones 6/6. `ae-link-diagram/3`: transpondedor transparente (subida → `transponder` → bajada): IBO = SFD − Φ (o IBO dado), OBO = relación·IBO, PIRE de bajada = PIRE_sat − OBO, C/N0 total por suma de inversos; receptor por G/T; `evaluate_bent_pipe` y `bent_pipe_svg`. NPTEL S4-P7 como diagrama da la opción aceptada (92,5 dBHz) y coincide con `link_problems.transponder_total_cn0_dbhz`; mutaciones 6/6 (λ²/4π solo por la segunda transcripción). Panel de diagrama construido como widget (sin integrar en navegación). Sin CI. Inventario propio (`AEROSPACE_CERTIFICACION_A04_A07.md`): 3 OFICIAL de 6 ítems A-07 (los mismos ejercicios NPTEL por el camino del diagrama, no casos nuevos); puerta en NO CERTIFICADO.
 
 - transmisor;
 - antena;
@@ -1260,7 +1345,7 @@ Evidencia: multirate.py, polyphase_multirate.py.
 - cadena de cálculo;
 - correspondencia diagrama↔modelo.
 
-**Síntesis 2026-12-10 (A-01…A-07):** puertas en NO CERTIFICADO — A-01/A-02/A-03: 51 pendientes de 151 ítems (87 OFICIAL); A-04…A-07: 14 pendientes de 64 (44 OFICIAL). Sobre el inventario se construyeron doscientas setenta y una capas de motor **sin certificar (ORACULO)**, fuera de los ítems de las puertas: enlace avanzado (Marcum-Q/outage Rice, DOP GNSS, ACM DVB-S2X con tabla ETSI embebida, TWTA con memoria, FSOC, OFDM), órbita avanzada (fuerzas+RK4, Edelbaum/espiral, Clohessy-Wiltshire, Pc con STM, OD por rangos y multimedida, Walker, LVDT, actitud, EPS/térmica), SGP4 near-Earth y deep-space validados contra la implementación de referencia python-sgp4, equilibrio químico tipo CEA con datos NASA-7 como entrada, estructuras y FEM (barra, viga, CST, Q4, hexaedros, Mindlin, térmica estacionaria y transitoria), fatiga espectral (rainflow/Miner), contorno bell y MoC planar+axisimétrico con diagnóstico de masa por streamlines (fuentes: tesis UPC de MoC y datos NOAA SWPC), y efeméride solar desde el producto diario oficial DSD de NOAA. Detalle y límites: `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10 (ampliaciones por capa, 1–69). Sincronización documental del 2026-12-11 (capa 70): recuentos y puertas sin cambios.
+**Síntesis (A-01…A-07), actualizada a la capa 288 (corrección 2026-12-16: decía 287; la auditoría documental de la capa 288 no cambió los conteos):** puertas en NO CERTIFICADO — A-01/A-02/A-03: 51 pendientes de 151 ítems (87 OFICIAL); A-04…A-07: 14 pendientes de 64 (44 OFICIAL). Sobre el inventario se construyeron 288 capas de motor y documentación **sin certificar (ORACULO)**, fuera de los ítems de las puertas: enlace avanzado (Marcum-Q/outage Rice, DOP GNSS, ACM DVB-S2X y DVB-S2 con tablas ETSI embebidas (capas 3/285), TWTA con memoria, FSOC, OFDM), órbita avanzada (fuerzas+RK4, Edelbaum/espiral, Clohessy-Wiltshire, Pc con STM, OD por rangos y multimedida, Walker, LVDT, actitud, EPS/térmica), SGP4 near-Earth y deep-space validados contra la implementación de referencia python-sgp4, equilibrio químico tipo CEA con biblioteca NASA-7 embebida (capa 283), estructuras y FEM (barra, viga, CST, Q4, hexaedros, Mindlin, térmica estacionaria y transitoria), fatiga espectral (rainflow/Miner), contorno bell y MoC planar+axisimétrico con diagnóstico de masa por streamlines (fuentes: tesis UPC de MoC y datos NOAA SWPC), y efeméride solar desde el producto diario oficial DSD de NOAA. Detalle y límites: `AEROSPACE_ESTADO_Y_LIMITACIONES.md` §10 (ampliaciones por capa, 1–288).
 
 ---
 
@@ -1406,6 +1491,10 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 
 # 11. PHYSICS_LAB — cobertura específica (incorporado 2026-12-11)
 
+> **Actualización 2026-12-22** (`PHYSICS_LAB.md` §9.409–§9.418): 332 operaciones; validación externa de 114 casos coincidentes, con 283 operaciones sin caso oficial (279 sin ningún caso externo); paso a paso y LaTeX revisados en su presentación. El estado global sigue **PARCIAL** y no hay certificación.
+
+> Registro de pendientes y auditoría de trazabilidad (2026-12-16): [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md) · [PHYSICS_TRACEABILITY_AUDIT.md](PHYSICS_TRACEABILITY_AUDIT.md). Documentos de auditoría; no certifican cobertura.
+
 **Estado global: PARCIAL.** PhysicsLab tiene código de física general y electromagnetismo en `src/academic_core/domain/circuits/physics/`, UI en `src/academic_core/ui/physics_lab.py`, y una base importante de semiconductores/optoelectrónica dentro de CircuitsLab. La especificación normativa está en `PHYSICS_LAB.md`. Hasta esta incorporación, PhysicsLab no tenía sección propia en este catálogo maestro: eso era una laguna de gobierno de cobertura, no prueba de ausencia de código.
 
 ## 11.1 Inventario actual observado
@@ -1428,6 +1517,8 @@ Resolución canónica sin atajos sobre el libro oficial de 141 problemas de Elec
 
 
 **Discrepancia de inventario UI/registro (revisión estática 2026-12-11):** `physics/calculadoras.py` contiene 198 entradas explícitas; `ui/physics_lab.py` enumera 53 nombres en 20 grupos; su docstring declara 189 operaciones «certificadas». No se deben tratar como métricas equivalentes. Falta reconciliar alias, rutas adicionales, tests y certificación requisito a requisito. La UI visible no enumera por sí sola el registro completo.
+
+> **Actualización (rama `física`, 2026-12-11):** corregido — el docstring ya no dice «certificadas» (198 operaciones registradas), `BLOQUES_FISICA` es una partición exacta de las 198 operaciones en 21 grupos y la reconciliación automática registro↔UI quedó fijada por `test_bloques_fisica_cubren_exactamente_el_registro` en `tests/test_fisica_latex_visor.py`.
 
 ## 11.2 Reconciliación obligatoria con CircuitsLab C-09
 
@@ -1476,3 +1567,41 @@ F8-H/I/J/K certifican los alcances explícitos de sus gates. No certifican por h
 4. Crear el catálogo compartido de materiales y parámetros.
 5. Añadir cobertura teórica de ciencia de materiales, fabricación/litografía, fotónica integrada y packaging avanzado.
 6. Añadir modelos teóricos y visualizaciones, con fidelidad y limitaciones declaradas.
+
+---
+
+# PHYSICS_LAB (2026-12-22)
+
+Estado global: **TESTADO** en el alcance de sus ejemplos; **no CERTIFICADO** (falta CI de este cambio,
+la mayoría de operaciones no tienen caso con solución oficial y cada comprobación cubre la magnitud
+principal, no todas las salidas). Columnas: «ejemplo verificado» = el sello de la muestra canónica sale
+«verificado»; «caso oficial» = operaciones del bloque con algún caso de `physics/validacion_externa.py`
+(incluye oráculos analíticos y referencias experimentales, no solo exámenes).
+
+| Bloque | Operaciones | Fórmulas | Ejemplo verificado | Ejemplo solo numérico | Con caso de validación |
+|---|---|---|---|---|---|
+| 01 · Cinemática 1D/3D y Relativa | 11 | 31 | 11 | 0 | 4 |
+| 02 · Dinámica de Newton y Rozamiento | 14 | 30 | 14 | 0 | 2 |
+| 03 · Trabajo, Energía y Conservación | 9 | 22 | 9 | 0 | 2 |
+| 04 · Sistemas de Partículas y Colisiones | 11 | 21 | 11 | 0 | 1 |
+| 05 · Rotación y Sólido Rígido | 16 | 34 | 16 | 0 | 1 |
+| 06 · Oscilaciones y Ondas Mecánicas | 12 | 28 | 12 | 0 | 1 |
+| 07 · Acústica y Efecto Doppler | 5 | 9 | 5 | 0 | 2 |
+| 08 · Termodinámica y Transferencia de Calor | 31 | 73 | 31 | 0 | 6 |
+| 09 · Gravitación, Órbitas y Mecánica de Fluidos | 18 | 42 | 17 | 1 | 3 |
+| 10 · Electrostática y Potencial | 11 | 24 | 11 | 0 | 4 |
+| 11 · Conductores, Capacidad y Dieléctricos | 12 | 30 | 12 | 0 | 3 |
+| 12 · Corriente Continua y Conducción | 9 | 25 | 9 | 0 | 2 |
+| 13 · Magnetostática y Fuentes de Campo | 16 | 33 | 16 | 0 | 2 |
+| 14 · Inducción Electromagnética y Energía | 11 | 32 | 11 | 0 | 2 |
+| 15 · Maxwell, Ondas EM y Fotónica | 36 | 91 | 36 | 0 | 6 |
+| 16 · Óptica Geométrica y Matricial ABCD | 20 | 42 | 19 | 1 | 1 |
+| 17 · Óptica Ondulatoria y Polarización | 5 | 14 | 5 | 0 | 3 |
+| 18 · Física Cuántica y Semiconductores | 59 | 123 | 59 | 0 | 2 |
+| 19 · Problemas Canónicos de Exámenes UPC | 7 | 18 | 7 | 0 | 0 |
+| 20 · Incidencia, Contornos, Guías y Medios con Pérdidas | 12 | 30 | 12 | 0 | 3 |
+| 21 · Metrología Experimental y Errores | 7 | 18 | 7 | 0 | 1 |
+| **Total** | **332** | **770** | **330** | **2** | **51** |
+
+Las fórmulas son texto de referencia escrito a partir del código: KaTeX las compila todas, pero no hay una
+prueba automática que compare cada fórmula con lo que calcula el motor.

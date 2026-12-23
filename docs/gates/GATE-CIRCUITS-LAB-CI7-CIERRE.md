@@ -145,3 +145,7 @@ está fijado. Con fuentes, ambos tests pasan.
 
 Lo que este cierre **no** tiene: CI de GitHub ejecutada, pruebas `external`
 (ngspice/LTspice/LibreOffice/Word) ni medida en pantalla real.
+
+## Nota de estado posterior (2026-12-16)
+
+Los gates CI7-16 a CI7-26 y las notas de fases previas dicen «CI-7 sigue sin cierre formal»; describen el estado anterior a este cierre del 2026-12-07 y se conservan como históricos. El estado vigente es CI-7 cerrada con desviaciones, con CI de GitHub no ejecutada y el p90 de rendimiento aceptado por el usuario (`CIRCUITS_LAB.md` §21.2.2 y `COVERAGE_CATALOG.md` §4).

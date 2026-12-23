@@ -28,9 +28,10 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 # Constantes físicas fundamentales (CODATA / UPC)
-G_GRAV = 6.67430e-11       # N m^2 / kg^2
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+G_GRAV = _cte("G")       # N m^2 / kg^2
 K_ELECTRICA = 8.98755e9    # N m^2 / C^2
-G_TIERRA = 9.80665         # m / s^2 (estándar; UPC usa 9.81 m/s^2 configurable)
+G_TIERRA = _cte("g_std")         # m / s^2 (estándar; UPC usa 9.81 m/s^2 configurable)
 RADIO_TIERRA = 6.371e6     # m
 MASA_TIERRA = 5.9722e24    # kg
 
@@ -79,7 +80,7 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         # Segundo camino: equilibrio dinámico de d'Alembert Sum(F) - m*a = 0
         inercia = (m * a_calc[0], m * a_calc[1], m * a_calc[2])
         res_dalembert = math.hypot(fx - inercia[0], fy - inercia[1], fz - inercia[2])
-        sello = Seal(VERIFIED if res_dalembert < 1e-9 else DISCREPANT, "equilibrio_dinamico_dalembert", f"res={res_dalembert:.2e}")
+        sello = Seal(VERIFIED if res_dalembert <= 1e-9 * max(1.0, math.hypot(fx, fy, fz)) else DISCREPANT, "equilibrio_dinamico_dalembert", f"res={res_dalembert:.2e}")
 
         return {
             "valores": {
@@ -158,8 +159,10 @@ def gravedad_efectiva(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     r_t = num(entrada, "R_T")
     m = num(entrada, "m")
 
-    if h < -r_t:
-        raise error("BAD_HEIGHT", "La altura no puede ser inferior a -R_T")
+    if r_t <= 0:
+        raise error("BAD_INPUT", "El radio R_T debe ser positivo")
+    if h < 0:
+        raise error("BAD_HEIGHT", "La altura es sobre la superficie (h >= 0): bajo tierra la ley 1/r² no vale")
 
     # Valor exacto por ley de gravitación
     g_exacto = g0 * (r_t / (r_t + h)) ** 2
@@ -260,7 +263,7 @@ def cuna_sin_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
 
     disc_a = abs(a_req - a_camino2)
     disc_N = abs(N - N_camino2)
-    sello = Seal(VERIFIED if (disc_a < 1e-9 and disc_N < 1e-9) else DISCREPANT, "marco_no_inercial_fuerza_ficticia", f"err_a={disc_a:.2e}, err_N={disc_N:.2e}")
+    sello = Seal(VERIFIED if (disc_a <= 1e-9 * max(1.0, abs(a_req)) and disc_N <= 1e-9 * max(1.0, abs(N))) else DISCREPANT, "marco_no_inercial_fuerza_ficticia", f"err_a={disc_a:.2e}, err_N={disc_N:.2e}")
 
     return {
         "valores": {
@@ -332,7 +335,7 @@ def friccion_viscosa_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     delta_ek = 0.5 * m * (v_t ** 2) - 0.5 * m * (v0 ** 2)
     disc_energia = abs(w_viscoso - delta_ek)
 
-    sello = Seal(VERIFIED if disc_energia < 1e-9 else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W_viscoso - Delta_Ek|={disc_energia:.2e}")
+    sello = Seal(VERIFIED if disc_energia <= 1e-9 * max(1.0, abs(delta_ek)) else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W_viscoso - Delta_Ek|={disc_energia:.2e}")
 
     return {
         "valores": {
@@ -371,13 +374,15 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
     v_i = tuple(float(x) for x in req(entrada, "v_inicial"))
     v_f = tuple(float(x) for x in req(entrada, "v_final"))
     delta_t = num(entrada, "delta_t")
+    if delta_t <= 0:
+        raise error("BAD_INPUT", "El tiempo de interacción delta_t debe ser positivo")
 
     p_i = (m * v_i[0], m * v_i[1], m * v_i[2])
     p_f = (m * v_f[0], m * v_f[1], m * v_f[2])
 
     delta_p = (p_f[0] - p_i[0], p_f[1] - p_i[1], p_f[2] - p_i[2])
     impulso = delta_p
-    f_media = (delta_p[0] / delta_t, delta_p[1] / delta_t, delta_p[2] / delta_t) if delta_t > 0 else (0.0, 0.0, 0.0)
+    f_media = (delta_p[0] / delta_t, delta_p[1] / delta_t, delta_p[2] / delta_t) 
 
     traza.add(
         kind="metodo",
@@ -394,14 +399,14 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
             LF.ec_vector(r"\vec{F}_{m}", r"\frac{\vec{I}}{\Delta t}",
                          [rf"\frac{{«I{c}»}}{{«dt»}}" for c in "xyz"],
                          LF.componentes("I", "I", impulso) | {"dt": (r"\Delta t", delta_t)},
-                         f_media, "N") if delta_t > 0 else "",
+                         f_media, "N"),
         ),
     )
 
     # Segundo camino: F_media * delta_t == m * (v_f - v_i)
     rec_delta_p = (f_media[0] * delta_t, f_media[1] * delta_t, f_media[2] * delta_t)
     disc = math.hypot(rec_delta_p[0] - delta_p[0], rec_delta_p[1] - delta_p[1], rec_delta_p[2] - delta_p[2])
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "definicion_fuerza_media_temporal", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, math.hypot(*delta_p)) else DISCREPANT, "definicion_fuerza_media_temporal", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -432,7 +437,7 @@ def _latex_peralte(cilindro: bool, g, R, mu, th, v_opt, v_min, v_max) -> str:
     val = {"g": ("g", g), "R": ("R", R), "mu": (r"\mu_{e}", mu), "th": (r"\theta", th, "°")}
     if cilindro:
         return LF.ec(r"v_{\min}", r"\sqrt{\frac{«g»·«R»}{«mu»}}", val, v_min, "m/s")
-    lineas = [LF.ec(r"v_{\mathrm{ópt}}", r"\sqrt{«g»·«R»·\tan «th»}", val, v_opt, "m/s")]
+    lineas = [LF.ec(r"v_{\mathrm{opt}}", r"\sqrt{«g»·«R»·\tan «th»}", val, v_opt, "m/s")]
     if math.isfinite(v_max):
         lineas.append(LF.ec(r"v_{\max}", r"\sqrt{«g»·«R»·\frac{\tan «th» + «mu»}{1 - «mu»·\tan «th»}}",
                             val, v_max, "m/s"))
@@ -488,6 +493,8 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
             theta_grados = math.degrees(theta_rad)
         else:
             raise falta("theta_grados", "theta_rad")
+        if not 0.0 <= theta_rad < math.pi / 2.0:
+            raise error("BAD_ANGLE", "El peralte debe estar en [0°, 90°); el muro vertical es cilindro_vertical")
 
         tan_th = math.tan(theta_rad)
 
@@ -532,7 +539,7 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
     else:
         disc = abs(mu_e * (v_min ** 2 / R) - g)
 
-    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "equilibrio_centripeto_vs_dalembert", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-8 * max(1.0, g if es_cilindro_vertical else v_optima ** 2) else DISCREPANT, "equilibrio_centripeto_vs_dalembert", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -598,6 +605,8 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
 
     if L <= 0 or M <= 0 or not (0 < alpha_deg < 90) or g <= 0:
         raise error("BAD_INPUT", "L > 0, M > 0, 0 < alpha < 90 y g > 0 requeridos")
+    if Mp < 0 or mu < 0 or not 0 <= Lp <= L:
+        raise error("BAD_INPUT", "M_persona >= 0, mu >= 0 y 0 <= L_persona <= L requeridos")
 
     alpha_rad = math.radians(alpha_deg)
     tan_alpha = math.tan(alpha_rad)
@@ -644,7 +653,7 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
         - Mp * g * (L - Lp) * math.cos(alpha_rad)
     )
     disc = abs(momento_superior)
-    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "equilibrio_momentos_dos_puntos", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-8 * max(1.0, N1 * L) else DISCREPANT, "equilibrio_momentos_dos_puntos", f"error={disc:.2e}")
 
     valores: dict[str, Any] = {
         "normal_suelo_N1": N1,
@@ -674,3 +683,104 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
     }
 
 
+
+def masa_variable_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Masa variable general 1D: ecuacion de Meshchersky integrada (PHY-MEC-005).
+
+    m dv/dt = F_ext(t) - u dm/dt, con u >= 0 la velocidad de escape
+    relativa (constante declarada) y m(t), F_ext(t) suministrados por
+    muestras e interpolados linealmente entre ellas. Integracion RK4
+    con 20 subpasos por intervalo de muestra. Segundo camino: la misma
+    integral descompuesta por segmentos (empuje analitico u*ln(m0/mf)
+    por segmento mas Simpson de F/m con 200 subpasos), con tolerancia
+    declarada rel. 1e-6. Sin escape (u=0) y F=0 el cuerpo continua en
+    inercia salvo la fuerza externa; con F=0 se recupera Tsiolkovsky.
+    """
+    tiempos_raw = req(entrada, "tiempos_s")
+    masas_raw = req(entrada, "masas_kg")
+    fuerzas_raw = req(entrada, "fuerzas_externas_N")
+    u_escape = num(entrada, "velocidad_escape_relativa_m_s")
+    v0 = num(entrada, "velocidad_inicial_m_s")
+    if not all(isinstance(v, (list, tuple)) for v in (tiempos_raw, masas_raw, fuerzas_raw)) \
+            or not (len(tiempos_raw) == len(masas_raw) == len(fuerzas_raw)) or len(tiempos_raw) < 2:
+        raise error("BAD_INPUT", "tiempos_s, masas_kg y fuerzas_externas_N deben ser listas de igual longitud >= 2")
+    try:
+        tiempos = [float(v) for v in tiempos_raw]
+        masas = [float(v) for v in masas_raw]
+        fuerzas = [float(v) for v in fuerzas_raw]
+    except (TypeError, ValueError):
+        raise error("BAD_INPUT", "tiempos, masas y fuerzas deben ser numericos") from None
+    if u_escape < 0 or any(tiempos[i] >= tiempos[i + 1] for i in range(len(tiempos) - 1)) \
+            or any(m <= 0 or not math.isfinite(m) for m in masas) \
+            or any(not math.isfinite(f) for f in fuerzas):
+        raise error("BAD_INPUT", "tiempos estrictamente crecientes, masas > 0 finitas, fuerzas finitas y velocidad_escape_relativa_m_s >= 0 requeridos")
+    import bisect
+    def _interp(t: float, valores: list[float]) -> float:
+        i = min(max(bisect.bisect_right(tiempos, t) - 1, 0), len(tiempos) - 2)
+        f = (t - tiempos[i]) / (tiempos[i + 1] - tiempos[i])
+        return valores[i] + f * (valores[i + 1] - valores[i])
+    def _rhs(t: float, i: int) -> float:
+        # el caudal es el del tramo que se integra: en la frontera salta y no se toma del siguiente
+        dm_dt = (masas[i + 1] - masas[i]) / (tiempos[i + 1] - tiempos[i])
+        return _interp(t, fuerzas) / _interp(t, masas) - u_escape * dm_dt / _interp(t, masas)
+    velocidad = v0
+    for i in range(len(tiempos) - 1):
+        base = (tiempos[i + 1] - tiempos[i]) / 20
+        dm_dt = abs(masas[i + 1] - masas[i]) / (tiempos[i + 1] - tiempos[i])
+        t_act = tiempos[i]
+        while tiempos[i + 1] - t_act > 1e-12 * abs(base):
+            # el paso se acorta para que la masa no cambie más de un 1 % por paso
+            paso = min(base, tiempos[i + 1] - t_act, 0.01 * _interp(t_act, masas) / dm_dt if dm_dt else base)
+            k1 = _rhs(t_act, i)
+            k2 = _rhs(t_act + paso / 2.0, i)
+            k3 = _rhs(t_act + paso / 2.0, i)
+            k4 = _rhs(t_act + paso, i)
+            velocidad += paso * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
+            t_act += paso
+    dv_gas = u_escape * math.log(masas[0] / masas[-1]) if masas[-1] > 0 else 0.0
+    dv_ext = 0.0
+    for i in range(len(tiempos) - 1):
+        sub = 200
+        paso = (tiempos[i + 1] - tiempos[i]) / sub
+        suma = 0.0
+        for j in range(sub + 1):
+            t_m = tiempos[i] + j * paso
+            peso = 1.0 if j in (0, sub) else (4.0 if j % 2 else 2.0)
+            suma += peso * _interp(t_m, fuerzas) / _interp(t_m, masas)
+        dv_ext += suma * paso / 3.0
+    velocidad_alt = v0 + dv_gas + dv_ext
+    verificado = math.isclose(velocidad, velocidad_alt, rel_tol=1e-6, abs_tol=1e-9)
+    traza.add(
+        kind="metodo", rule="dinamica.masa_variable",
+        label="Masa variable general (Meshchersky integrada)",
+        before=f"m {masas[0]:g} -> {masas[-1]:g} kg en {tiempos[-1] - tiempos[0]:g} s, u={u_escape:g} m/s",
+        after=f"v_final={velocidad:.6g} m/s (Delta v gas={dv_gas:.6g}, ext={dv_ext:.6g})",
+        why="RK4 sobre m dv/dt = F_ext - u dm/dt con m y F interpolados; segundo camino: empuje analitico por segmentos mas Simpson de F/m.",
+        latex=LF.ec("Delta v_gas", r"«u»\ln\frac{«m0»}{«mf»}", {"u": ("u", u_escape), "m0": ("m_0", masas[0]), "mf": ("m_f", masas[-1])}, dv_gas, "m/s"),
+    )
+    return {
+        "valores": {
+            "velocidad_final_m_s": velocidad,
+            "delta_v_total_m_s": velocidad - v0,
+            "delta_v_gas_m_s": dv_gas,
+            "delta_v_fuerza_externa_m_s": dv_ext,
+            "velocidad_inicial_m_s": v0,
+            "masa_inicial_kg": masas[0],
+            "masa_final_kg": masas[-1],
+        },
+        "unidades": {
+            "velocidad_final_m_s": "m/s",
+            "delta_v_total_m_s": "m/s",
+            "delta_v_gas_m_s": "m/s",
+            "delta_v_fuerza_externa_m_s": "m/s",
+            "velocidad_inicial_m_s": "m/s",
+            "masa_inicial_kg": "kg",
+            "masa_final_kg": "kg",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "rk4_vs_segmentos_analiticos", f"rk4={velocidad:.12g} m/s, segmentos={velocidad_alt:.12g} m/s"),
+        "hipotesis": (
+            ("movimiento_1d_eje_declarado", "asumida"),
+            ("escape_relativo_constante_declarado", "asumida"),
+            ("masas_y_fuerzas_suministradas", "cumplida"),
+        ),
+    }

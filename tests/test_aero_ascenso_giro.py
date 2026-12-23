@@ -562,3 +562,26 @@ def test_closed_loop_navigation_bias_passes_to_burnout_altitude():
     assert res.verified
     assert -140 < float(res.altitude_error_m) < -80
     assert abs(float(res.gamma_error_rad)) < 2e-4
+
+
+def test_statement_multistage_with_events():
+    stages = [{"thrust": "1.8 MN", "isp": "280 s", "propellant": "80 t", "dry": "8 t"},
+              {"thrust": "0.3 MN", "isp": "320 s", "propellant": "20 t", "dry": "2 t"}]
+    kw = dict(mu="3.986004418E14 m^3/s^2", body_radius="6378.137 km", stages=stages,
+              payload="10 t", cd="0.3", area="10 m^2", pitch_time="10 s", kick="2 deg")
+    base = P.ascenso_varias_etapas(**kw)
+    wrap = P.ascenso_varias_etapas_con_eventos(**kw)
+    assert float(wrap.result.burnout_speed_m_s) == pytest.approx(
+        float(base.burnout_speed_m_s), rel=1e-12)
+    assert [e.kind for e in wrap.events.events] == [
+        "ignition", "pitch_kick", "burnout", "staging_jettison", "ignition", "burnout", "final"]
+    assert float(wrap.events.total_ideal_dv_m_s) == pytest.approx(
+        float(base.ideal_dv_m_s), rel=1e-9)
+    assert float(wrap.events.events[1].time_s) == pytest.approx(10.0, rel=1e-12)
+    assert len(wrap.events.stage_ideal_dv_m_s) == 2
+    guided = P.ascenso_varias_etapas_con_eventos(
+        **kw, guided_from_stage=2, pitch_start="80 deg", pitch_end="20 deg")
+    assert float(guided.events.total_ideal_dv_m_s) == pytest.approx(
+        float(guided.result.ideal_dv_m_s), rel=1e-9)
+    with pytest.raises(ControlError):
+        P.ascenso_varias_etapas_con_eventos(**{**kw, "stages": [{"thrust": "1 MN"}]})

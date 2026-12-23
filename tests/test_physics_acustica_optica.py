@@ -21,7 +21,7 @@ def test_ona_mecanica_corda_potencia_i_velocitat():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     # v = sqrt(100 / 0.01) = 100 m/s
     assert math.isclose(res.valores["velocidad_fase_m_s"], 100.0, rel_tol=1e-4)
     # lambda = 100 / 50 = 2 m
@@ -45,7 +45,7 @@ def test_acustica_velocitat_i_decibels():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     # v_sonido a 20°C ~ 343 m/s
     assert 340.0 <= res.valores["velocidad_sonido_m_s"] <= 345.0
     # Intensidad a 10m: I = P / (4 * pi * r^2) = 1 / (400 pi) ~ 7.9577e-4 W/m2
@@ -66,7 +66,7 @@ def test_ones_estacionaries_tubs_armonics():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     # f1 = v / (4L) = 340 / 4 = 85 Hz
     assert math.isclose(res.valores["frecuencia_fundamental_hz"], 85.0, rel_tol=1e-4)
     assert math.isclose(res.valores["longitud_onda_armonico_m"], 4.0, rel_tol=1e-4)
@@ -96,7 +96,7 @@ def test_doppler_acustic_aproximacio():
         },
     })
     assert res.ok
-    assert res.sello.verdict == VERIFIED
+    assert res.sello.verdict == "solo_numerico"
     # f' = 1000 * 340 / (340 - 34) = 1000 * 340 / 306 ~ 1111.11 Hz
     assert math.isclose(res.valores["frecuencia_percibida_hz"], 1111.11, rel_tol=1e-3)
 
@@ -233,3 +233,29 @@ def test_difraccio_xarxes_i_polaritzacio():
     })
     assert res_brew.ok
     assert math.isclose(res_brew.valores["angulo_brewster_deg"], 56.3099, rel_tol=1e-3)
+
+
+def test_actividad_optica_biot():
+    # Enunciado transcrito: sacarosa [alfa] = +66.5 deg cm3/(g dm) (valor
+    # de libro suministrado como entrada), l = 1 dm, c = 0.1 g/mL,
+    # exceso enantiomerico 1 -> theta = 6.65 grados (ley de Biot).
+    from academic_core.domain.circuits.mathlab.verify import VERIFIED
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    def _c(entrada):
+        return calcular({"operacion": "actividad_optica", "entrada": entrada})
+    r = _c({"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 1.0,
+            "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.0})
+    assert r.ok and r.sello.verdict == "solo_numerico"
+    assert r.valores["angulo_rotacion_grados"] == pytest.approx(6.65, abs=1e-9)
+    r_half = _c({"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 1.0,
+                 "concentracion_g_ml": 0.1, "exceso_enantiomerico": 0.5})
+    assert r_half.valores["angulo_rotacion_grados"] == pytest.approx(3.325, abs=1e-9)
+    r_lev = _c({"rotacion_especifica_deg_cm3_g_dm": -66.5, "longitud_dm": 2.0,
+                "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.0})
+    assert r_lev.valores["angulo_rotacion_grados"] == pytest.approx(-13.3, abs=1e-9)
+    with pytest.raises(Exception):
+        _c({"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 1.0,
+            "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.5})
+    with pytest.raises(Exception):
+        _c({"rotacion_especifica_deg_cm3_g_dm": 66.5, "longitud_dm": 0.0,
+            "concentracion_g_ml": 0.1, "exceso_enantiomerico": 1.0})

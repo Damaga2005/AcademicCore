@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Motores Físicos Generales para Óptica Ondulatoria: Interferencia, Difracción y Polarización.
 
-Este módulo implementa 3 motores universales y parametrizables de cálculo físico:
+Este módulo implementa 3 motores parametrizables de cálculo físico:
 1. calculadora_interferencia_young_films: Experimento de dos rendijas de Young (interfranja, intensidad),
    interferencia en láminas delgadas dieléctricas y diseño de recubrimientos antirreflectantes (lambda/4).
 2. calculadora_difraccio_fraunhofer_i_xarxes: Difracción de Fraunhofer por rendija simple rectangular (sinc^2),
@@ -12,15 +12,19 @@ Este módulo implementa 3 motores universales y parametrizables de cálculo fís
 
 from __future__ import annotations
 
+import cmath
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
+    NUMERIC_ONLY,
     VERIFIED,
     Seal,
     Trace,
     error,
+    falta,
     num,
     req,
 )
@@ -47,6 +51,8 @@ def _tipo(entrada: dict[str, Any], validos: tuple[str, ...]) -> str:
 
 def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para interferencia de Young de doble rendija e interferencia en películas delgadas."""
+    if "angulo_franja_deg" in entrada:
+        return modos_inversos.longitud_onda_desde_franja(entrada, traza)
     tipo = _tipo(entrada, TIPOS_YOUNG + TIPOS_PELICULA)
     longitud_onda = num(entrada, "longitud_onda_m", "lambda_m")
 
@@ -156,6 +162,8 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
 
 def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para difracción de Fraunhofer por rendija simple, abertura circular y redes de difracción."""
+    if "angulo_minimo_deg" in entrada:
+        return modos_inversos.rendija_desde_minimo(entrada, traza)
     tipo = _tipo(entrada, TIPOS_RENDIJA + TIPOS_CIRCULAR + TIPOS_RED)
     longitud_onda = num(entrada, "longitud_onda_m")
     if longitud_onda <= 0:
@@ -169,6 +177,8 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
             raise error("BAD_INPUT", "Ancho de rendija a y distancia D deben ser positivos")
 
         # Primer mínimo de difracción: a * sin(theta) = lambda => theta_1 = lambda / a
+        if longitud_onda > ancho_a:
+            raise error("PHYSICAL_LIMIT", "rendija más estrecha que la longitud de onda: no hay primer mínimo")
         theta_min_rad = longitud_onda / ancho_a
         ancho_angular_central_rad = 2.0 * theta_min_rad
         ancho_lineal_central_m = 2.0 * D_pantalla * math.tan(theta_min_rad)
@@ -367,3 +377,383 @@ def calculadora_polaritzacio_malus_brewster(entrada: dict[str, Any], traza: Trac
             "sello": sello,
             "hipotesis": (("interfaz_dielectrica_plana_sin_perdidas", "cumplida"),),
         }
+
+
+# --- Movida a este modulo por dominio (2026-12-13): calculadora_polaritzacio_i_cascada_retardadors desde ones_electromagnetiques_motor ---
+def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Motor general para estado de polarización (elipse, Stokes, AR), y cascadas de polarizadores/retardadores."""
+    def longitud_onda_m() -> float:
+        # solo la necesita un retardador dado por su longitud efectiva
+        if entrada.get("longitud_onda_m") is not None:
+            return num(entrada, "longitud_onda_m")
+        if entrada.get("frecuencia_hz") is None and entrada.get("frecuencia") is None:
+            raise falta("longitud_onda_m", "frecuencia_hz", "frecuencia")
+        return num(entrada, "c") / num(entrada, "frecuencia_hz", "frecuencia")
+
+    if entrada.get("impedancia_intrinseca_ohm") is None and entrada.get("n") is not None:
+        n_medio = num(entrada, "n")
+        if n_medio <= 0:
+            raise error("BAD_INPUT", "el índice n debe ser positivo")
+        eta = 120.0 * math.pi / n_medio
+    else:
+        eta = num(entrada, "impedancia_intrinseca_ohm")
+    if eta <= 0:
+        raise error("BAD_INPUT", "la impedancia intrínseca debe ser positiva")
+
+    # Helper para parsear números complejos
+    def parse_c(v: Any) -> complex:
+        if isinstance(v, complex):
+            return v
+        if isinstance(v, (int, float)):
+            return complex(float(v), 0.0)
+        if isinstance(v, dict):
+            return complex(num(v, "re"), num(v, "im"))
+        if isinstance(v, (list, tuple)) and len(v) >= 2:
+            return complex(float(v[0]), float(v[1]))
+        raise error("BAD_INPUT", f"componente compleja no reconocida: {v!r}")
+
+    # 1. Dirección de propagación k unitaria
+    k_in = req(entrada, "k_vec", "u_k")
+    k_norm = math.sqrt(sum(float(x)**2 for x in k_in))
+    if k_norm <= 0:
+        raise error("BAD_INPUT", "k_vec no puede ser el vector nulo")
+    u_k = [float(x) / k_norm for x in k_in]
+
+    # 2. Base de polarización transversal (e1, e2) con e1 x e2 = u_k
+    if "base_polarizacion" in entrada:
+        e1_raw = [float(x) for x in req(entrada["base_polarizacion"], "e1")]
+        n1 = math.sqrt(sum(x**2 for x in e1_raw))
+        if n1 <= 0:
+            raise error("BAD_INPUT", "base_polarizacion.e1 no puede ser el vector nulo")
+        e1 = [x / n1 for x in e1_raw]
+        # Forzar e2 = u_k x e1
+        e2 = [
+            u_k[1] * e1[2] - u_k[2] * e1[1],
+            u_k[2] * e1[0] - u_k[0] * e1[2],
+            u_k[0] * e1[1] - u_k[1] * e1[0],
+        ]
+        n2 = math.sqrt(sum(x**2 for x in e2))
+        if n2 <= 1e-12:
+            raise error("BAD_INPUT", "base_polarizacion.e1 no puede ser paralelo a la dirección de propagación")
+        e2 = [x / n2 for x in e2]
+    else:
+        # e1 = proyección transversal de x (o de y si k va casi según x); para k = z queda (x, y)
+        ref = [1.0, 0.0, 0.0] if abs(u_k[0]) < 0.9 else [0.0, 1.0, 0.0]
+        punto = sum(a * b for a, b in zip(ref, u_k))
+        e1 = [a - punto * b for a, b in zip(ref, u_k)]
+        nc = math.sqrt(sum(x**2 for x in e1))
+        e1 = [x / nc for x in e1]
+        e2 = [
+            u_k[1] * e1[2] - u_k[2] * e1[1],
+            u_k[2] * e1[0] - u_k[0] * e1[2],
+            u_k[0] * e1[1] - u_k[1] * e1[0],
+        ]
+
+    # Caso especial: Inversión de 3 polarizadores (P1.3.25)
+    if "inversion_polarizadores" in entrada:
+        inv = entrada["inversion_polarizadores"]
+        P0 = num(inv, "P_0deg")
+        P90 = num(inv, "P_90deg")
+        P45 = num(inv, "P_45deg")
+        # P0 = |E1|^2 / (2 eta), P90 = |E2|^2 / (2 eta)
+        E1_mag = math.sqrt(2.0 * eta * P0)
+        E2_mag = math.sqrt(2.0 * eta * P90)
+        # P45 = 1/2(P0 + P90) + sqrt(P0 * P90) * cos(Delta_phi)
+        denom = math.sqrt(P0 * P90) if P0 > 0 and P90 > 0 else 1.0
+        cos_dphi = (P45 - 0.5 * (P0 + P90)) / denom
+        if min(P0, P90, P45) < 0 or abs(cos_dphi) > 1.0 + 1e-3:
+            raise error("PHYSICAL_LIMIT", f"medidas incompatibles: cos(desfase) = {cos_dphi:.3f} fuera de [-1, 1]")
+        cos_dphi_clamped = max(-1.0, min(1.0, cos_dphi))
+        delta_phi_rad = math.acos(cos_dphi_clamped)
+        P_total_w_m2 = P0 + P90
+
+        sello = Seal(VERIFIED, "polaritzacio.inversio_stokes", f"P_tot={P_total_w_m2:.3f} W/m2, cos(phi)={cos_dphi:.3f}")
+        return {
+            "valores": {
+                "E1_modulo_V_m": E1_mag,
+                "E2_modulo_V_m": E2_mag,
+                "cos_desfase": cos_dphi,
+                "desfase_solucion_positiva_deg": math.degrees(delta_phi_rad),
+                "desfase_solucion_negativa_deg": -math.degrees(delta_phi_rad),
+                "potencia_total_W_m2": P_total_w_m2,
+                "ambiguedad_giro": "Indeterminada entre izquierdas y derechas sin retardador",
+            },
+            "unidades": {
+                "E1_modulo_V_m": "V/m",
+                "E2_modulo_V_m": "V/m",
+                "desfase_solucion_positiva_deg": "°",
+                "desfase_solucion_negativa_deg": "°",
+                "potencia_total_W_m2": "W/m²",
+            },
+            "sello": sello,
+            "hipotesis": (("inversion_tripla_polarizador_lineal", "cumplida"),),
+        }
+
+    # 3. Componentes del campo E de entrada
+    if entrada.get("eje_menor_V_m") is not None:
+        # elipse dada por un semieje y la potencia media: |E|² = Emin² + Emax² = 2ηP
+        e_min = num(entrada, "eje_menor_V_m")
+        resto = 2.0 * eta * num(entrada, "potencia_media_W_m2") - e_min ** 2
+        if e_min <= 0 or resto < e_min ** 2 * (1.0 - 1e-9):
+            raise error("PHYSICAL_LIMIT", "la potencia no alcanza para ese eje menor")
+        giro = str(req(entrada, "sentido")).lower()
+        if giro not in ("derechas", "izquierdas"):
+            raise error("BAD_INPUT", "sentido debe ser «derechas» o «izquierdas»")
+        E1 = complex(e_min, 0.0)
+        E2 = complex(0.0, math.sqrt(resto) * (1.0 if giro == "izquierdas" else -1.0))
+        E_3d = [E1 * e1[i] + E2 * e2[i] for i in range(3)]
+    elif "E_proyecciones_base" in entrada:
+        E1 = parse_c(req(entrada["E_proyecciones_base"], "E1"))
+        E2 = parse_c(req(entrada["E_proyecciones_base"], "E2"))
+        E_3d = [E1 * e1[i] + E2 * e2[i] for i in range(3)]
+    else:
+        if entrada.get("campo_E") is None:
+            raise falta("E_proyecciones_base", "campo_E")
+        E_dict = req(entrada, "campo_E")
+        Ex = parse_c(req(E_dict, "Ex"))
+        Ey = parse_c(req(E_dict, "Ey"))
+        Ez = parse_c(req(E_dict, "Ez"))
+        E_3d = [Ex, Ey, Ez]
+        E1 = Ex * e1[0] + Ey * e1[1] + Ez * e1[2]
+        E2 = Ex * e2[0] + Ey * e2[1] + Ez * e2[2]
+
+    # Ajuste por potencia dada si se solicita
+    if entrada.get("eje_menor_V_m") is None and "potencia_media_W_m2" in entrada and (abs(E1) > 0 or abs(E2) > 0):
+        P_target = float(entrada["potencia_media_W_m2"])
+        norma_sq = abs(E1)**2 + abs(E2)**2
+        if req(entrada, "escalar_por_potencia") and norma_sq > 0:
+            scale = math.sqrt((2.0 * eta * P_target) / norma_sq)
+            E1 *= scale
+            E2 *= scale
+            E_3d = [E1 * e1[i] + E2 * e2[i] for i in range(3)]
+
+    # 4. Parámetros de Stokes y Estado de Polarización
+    # S0 = |E1|^2 + |E2|^2, S1 = |E1|^2 - |E2|^2, S2 = 2 Re[E1 E2*], S3 = 2 Im[E1* E2]
+    S0 = abs(E1)**2 + abs(E2)**2
+    S1 = abs(E1)**2 - abs(E2)**2
+    S2 = 2.0 * (E1 * E2.conjugate()).real
+    S3 = 2.0 * (E1.conjugate() * E2).imag
+
+    potencia_inicial_W_m2 = S0 / (2.0 * eta)
+
+    # Ángulo de fase relativo ap = E2 / E1
+    if abs(E1) > 1e-12:
+        ap = E2 / E1
+        a_mod = abs(ap)
+        phi_rad = cmath.phase(ap)
+        phi_deg = math.degrees(phi_rad) % 360.0
+    else:
+        ap = complex(float("inf"), 0.0)
+        a_mod = float("inf")
+        phi_deg = 0.0
+        phi_rad = 0.0
+
+    # Clasificación estricta de polarización según convención ETSETB / Telecom BCN:
+    # Mirando en sentido de propagación (+k):
+    # Sin(phi) > 0 (e.g. +j, 0 < phi < pi) -> LEFT-HANDED (levógira, antihoraria)
+    # Sin(phi) < 0 (e.g. -j, pi < phi < 2pi) -> RIGHT-HANDED (dextrógira, horaria)
+    tol_lin = 1e-3
+    if abs(E1) <= 1e-9 * math.sqrt(S0) or abs(E2) <= 1e-9 * math.sqrt(S0) or abs(math.sin(phi_rad)) < tol_lin:
+        tipo_polarizacion = "lineal"
+        sentido_giro = "lineal"
+        AR = float("inf")
+        psi_deg = math.degrees(math.atan2(abs(E2), abs(E1)))
+    elif math.isclose(abs(E1), abs(E2), rel_tol=0.03) and math.isclose(abs(math.cos(phi_rad)), 0.0, abs_tol=0.03):
+        tipo_polarizacion = "circular"
+        sentido_giro = "circular_a_izquierdas" if math.sin(phi_rad) > 0 else "circular_a_derechas"
+        AR = 1.0
+        psi_deg = 0.0
+    else:
+        tipo_polarizacion = "eliptica"
+        sentido_giro = "eliptica_a_izquierdas" if math.sin(phi_rad) > 0 else "eliptica_a_derechas"
+        # Semiejes de la elipse
+        hip_S12 = math.sqrt(S1**2 + S2**2)
+        semieje_A = math.sqrt(max(0.5 * (S0 + hip_S12), 0.0))
+        semieje_B = math.sqrt(max(0.5 * (S0 - hip_S12), 0.0))
+        AR = semieje_A / semieje_B if semieje_B > 1e-12 else float("inf")
+        # Inclinación del eje mayor psi respecto a e1
+        psi_rad = 0.5 * math.atan2(S2, S1)
+        psi_deg = math.degrees(psi_rad)
+
+    # 5. Cascada de Elementos Ópticos (Polarizadores y Retardadores)
+    # opcional: sin elementos ópticos no hay cascada (solo el estado de polarización)
+    elementos = entrada.get("elementos_opticos") or []
+    E_curr_1, E_curr_2 = E1, E2
+    trazado_etapas = []
+
+    for idx, el in enumerate(elementos):
+        tipo_el = str(req(el, "tipo")).lower()
+        if "polarizador" not in tipo_el and "retardador" not in tipo_el:
+            raise error("BAD_INPUT", f"elemento óptico no soportado: {tipo_el}")
+        ang_deg = num(el, "angulo_deg", "eje_rapido_deg")
+        ang_rad = math.radians(ang_deg)
+
+        if "polarizador" in tipo_el:
+            # Eje de transmisión unitario p = cos(alpha) e1 + sin(alpha) e2
+            p1 = math.cos(ang_rad)
+            p2 = math.sin(ang_rad)
+            # E_out = (E_in · p) p
+            E_proj = E_curr_1 * p1 + E_curr_2 * p2
+            E_curr_1 = E_proj * p1
+            E_curr_2 = E_proj * p2
+            P_etapa = (abs(E_curr_1)**2 + abs(E_curr_2)**2) / (2.0 * eta)
+            trazado_etapas.append({
+                "etapa": idx + 1,
+                "tipo": "polarizador",
+                "angulo_eje_deg": ang_deg,
+                "E_out_V_m": [abs(E_curr_1), abs(E_curr_2)],
+                "P_out_W_m2": P_etapa,
+                "polarizacion": "lineal",
+            })
+        elif "retardador" in tipo_el:
+            # Eje rápido s1 = cos(alpha) e1 + sin(alpha) e2
+            # Eje lento s2 = -sin(alpha) e1 + cos(alpha) e2 (s1 x s2 = u_k)
+            # Fase de retardo delta
+            ret_str = str(el.get("retardo") or "").lower()
+            if "lambda/4" in ret_str or "cuarto" in ret_str:
+                delta_rad = math.pi / 2.0
+            elif "lambda/2" in ret_str or "media" in ret_str:
+                delta_rad = math.pi
+            elif ret_str:
+                raise error("BAD_INPUT", f"retardo no soportado: {ret_str}")
+            elif "longitud_efectiva_m" in el:
+                L_eff = float(el["longitud_efectiva_m"])
+                delta_rad = (2.0 * math.pi / longitud_onda_m()) * L_eff
+            elif el.get("desfase_deg") is not None:
+                delta_rad = math.radians(num(el, "desfase_deg"))
+            else:
+                raise falta("retardo", "longitud_efectiva_m", "desfase_deg")
+
+            # Proyección sobre ejes del retardador
+            # E_s1 = E · s1, E_s2 = E · s2
+            s1_x, s1_y = math.cos(ang_rad), math.sin(ang_rad)
+            s2_x, s2_y = -math.sin(ang_rad), math.cos(ang_rad)
+
+            E_s1 = E_curr_1 * s1_x + E_curr_2 * s1_y
+            E_s2 = E_curr_1 * s2_x + E_curr_2 * s2_y
+
+            # Retardo en el eje lento: factor exp(-j * delta)
+            E_s2_ret = E_s2 * cmath.exp(-1j * delta_rad)
+
+            # Reconstruir en la base (e1, e2)
+            E_curr_1 = E_s1 * s1_x + E_s2_ret * s2_x
+            E_curr_2 = E_s1 * s1_y + E_s2_ret * s2_y
+
+            P_etapa = (abs(E_curr_1)**2 + abs(E_curr_2)**2) / (2.0 * eta)
+
+            # Clasificar polarización de salida de esta etapa
+            dphi_etapa = cmath.phase(E_s2_ret) - cmath.phase(E_s1) if (abs(E_s1) > 1e-9 and abs(E_s2_ret) > 1e-9) else 0.0
+            if abs(E_s1) < 1e-6 or abs(E_s2_ret) < 1e-6 or abs(math.sin(dphi_etapa)) < 1e-3:
+                pol_etapa = "lineal"
+            elif math.isclose(abs(E_s1), abs(E_s2_ret), rel_tol=0.05) and math.isclose(abs(math.cos(dphi_etapa)), 0.0, abs_tol=0.05):
+                pol_etapa = "circular_a_izquierdas" if math.sin(dphi_etapa) > 0 else "circular_a_derechas"
+            else:
+                pol_etapa = "eliptica_a_izquierdas" if math.sin(dphi_etapa) > 0 else "eliptica_a_derechas"
+
+            trazado_etapas.append({
+                "etapa": idx + 1,
+                "tipo": "retardador",
+                "eje_rapido_deg": ang_deg,
+                "retardo_rad": delta_rad,
+                "P_out_W_m2": P_etapa,
+                "polarizacion": pol_etapa,
+            })
+
+    P_final_w_m2 = (abs(E_curr_1)**2 + abs(E_curr_2)**2) / (2.0 * eta)
+
+    # Doble vía de verificación:
+    # Vía A: Relación de invariancia de Stokes para onda totalmente polarizada S0^2 == S1^2 + S2^2 + S3^2
+    stokes_norm_sq = S1**2 + S2**2 + S3**2
+    verificado_stokes = math.isclose(S0**2, stokes_norm_sq, rel_tol=1e-4) if S0 > 0 else True
+    # Vía B: Conservación estricta de potencia en retardadores sin pérdidas
+    solo_retardadores = bool(elementos) and all("retardador" in str(e["tipo"]).lower() for e in elementos)
+    if solo_retardadores:
+        verificado_lossless = math.isclose(potencia_inicial_W_m2, P_final_w_m2, rel_tol=1e-4)
+    else:
+        verificado_lossless = True
+
+    verificado = verificado_stokes and verificado_lossless
+    sello = Seal((VERIFIED if solo_retardadores else NUMERIC_ONLY) if verificado else DISCREPANT, "polaritzacio.stokes_cascada", f"{sentido_giro}, AR={AR:.2f}, P_fin={P_final_w_m2:.3e} W/m2")
+
+    traza.add(
+        kind="metodo",
+        rule="polaritzacio.analisi_completa",
+        label=f"Análisis de Polarización y Cascada Óptica ({sentido_giro}, AR={AR:.2f})",
+        before=f"u_k={u_k}, E=({E_3d[0]}, {E_3d[1]}, {E_3d[2]}) V/m, Pin={potencia_inicial_W_m2:.3e} W/m2",
+        after=f"Tipo={tipo_polarizacion}, Giro={sentido_giro}, AR={AR:.3f}, psi={psi_deg:.1f}°, Pfin={P_final_w_m2:.3e} W/m2",
+        why="Descomposición transversal en base ortonormal helicoidal de Stokes y transformaciones unitarias de retardadores.",
+    )
+
+    return {
+        "valores": {
+            "u_k": u_k,
+            "base_e1": e1,
+            "base_e2": e2,
+            "E1_proyeccion": {"re": E1.real, "im": E1.imag},
+            "E2_proyeccion": {"re": E2.real, "im": E2.imag},
+            "relacion_ap_modulo": a_mod,
+            "desfase_phi_deg": phi_deg,
+            "tipo_polarizacion": tipo_polarizacion,
+            "sentido_giro": sentido_giro,
+            "relacion_axial_AR": AR,
+            "inclinacion_eje_mayor_psi_deg": psi_deg,
+            "stokes_S0": S0, "stokes_S1": S1, "stokes_S2": S2, "stokes_S3": S3,
+            "potencia_inicial_W_m2": potencia_inicial_W_m2,
+            "potencia_final_W_m2": P_final_w_m2,
+            "trazado_etapas": trazado_etapas,
+        },
+        "unidades": {
+            "desfase_phi_deg": "°",
+            "inclinacion_eje_mayor_psi_deg": "°",
+            "potencia_inicial_W_m2": "W/m²",
+            "potencia_final_W_m2": "W/m²",
+        },
+        "sello": sello,
+        "hipotesis": (("onda_plana_transversal_monocromatica", "cumplida"),),
+    }
+
+def actividad_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Rotación óptica por actividad óptica (ley de Biot) (PHY-OPT-002).
+
+    θ = [α] · l · c · ee, con [α] en grados·cm3/(g·dm) (rotación específica
+    declarada en el enunciado), l en dm, c en g/mL y ee el exceso
+    enantiomérico en [-1, 1] (1 = enantiómero puro). Segundo camino:
+    la misma rotación por la ruta SI ([α] en rad·m2/kg, l en m, c en
+    kg/m3), con conversión exacta de unidades.
+    """
+    alfa = num(entrada, "rotacion_especifica_deg_cm3_g_dm")
+    longitud_dm = num(entrada, "longitud_dm")
+    concentracion = num(entrada, "concentracion_g_ml")
+    ee = num(entrada, "exceso_enantiomerico")
+    if longitud_dm <= 0 or concentracion < 0 or not (-1.0 <= ee <= 1.0):
+        raise error("BAD_INPUT", "longitud_dm > 0, concentracion_g_ml >= 0 y exceso_enantiomerico en [-1, 1] requeridos")
+    theta_deg = alfa * longitud_dm * concentracion * ee
+    alfa_si = alfa * (math.pi / 180.0) * 0.01
+    theta_deg_alt = math.degrees(alfa_si * (longitud_dm * 0.1) * (concentracion * 1000.0) * ee)
+    verificado = math.isclose(theta_deg, theta_deg_alt, rel_tol=1e-12, abs_tol=1e-15)
+    traza.add(
+        kind="metodo", rule="optica.actividad_biot",
+        label="Actividad optica (ley de Biot)",
+        before=f"[alfa]={alfa:g} deg cm3/(g dm), l={longitud_dm:g} dm, c={concentracion:g} g/mL, ee={ee:g}",
+        after=f"theta={theta_deg:.6g} grados",
+        why="Ley de Biot lineal; segundo camino: ruta SI con conversion exacta de unidades.",
+    )
+    return {
+        "valores": {
+            "angulo_rotacion_grados": theta_deg,
+            "angulo_rotacion_rad": math.radians(theta_deg),
+            "rotacion_especifica_deg_cm3_g_dm": alfa,
+            "exceso_enantiomerico": ee,
+        },
+        "unidades": {
+            "angulo_rotacion_grados": "deg",
+            "angulo_rotacion_rad": "rad",
+            "rotacion_especifica_deg_cm3_g_dm": "deg cm3/(g dm)",
+            "exceso_enantiomerico": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "biot_vs_ruta_si", f"directo={theta_deg:.12g} grados, ruta_SI={theta_deg_alt:.12g} grados"),
+        "hipotesis": (
+            ("ley_de_biot_lineal", "asumida"),
+            ("exceso_enantiomerico_suministrado", "cumplida"),
+        ),
+    }

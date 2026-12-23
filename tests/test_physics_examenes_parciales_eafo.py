@@ -116,34 +116,30 @@ def test_examen_2019_12_05_onda_eliptica_dextrogira():
 
 def test_examen_2019_11_13_cuatro_polarizaciones():
     """Noviembre 13, 2019: Pav = 1.2*pi W/m2, f = 300 MHz, n = 2, propagación en x."""
-    eta = 120.0 * math.pi / 2.0  # 60*pi Ohm
-    # a) Lineal en y + z: Pav = E0^2 (1+1) / (2 eta) = 1.2*pi => E0 = sqrt(1.2*pi * 60*pi) = 12*pi / sqrt(2)
-    E0_lin = math.sqrt(1.2 * math.pi * eta)
-    assert math.isclose(E0_lin, 12.0 * math.pi / math.sqrt(2.0), rel_tol=1e-3)
+    def resuelve(e1, e2):
+        res = calcular({
+            "operacion": "calculadora_polaritzacio_i_cascada_retardadors",
+            "entrada": {
+                "frecuencia_hz": 300e6,
+                "u_k": [1.0, 0.0, 0.0],
+                "n": 2.0,
+                "base_polarizacion": {"e1": [0.0, 1.0, 0.0], "e2": [0.0, 0.0, 1.0]},
+                "E_proyecciones_base": {"E1": e1, "E2": e2},
+                "potencia_media_W_m2": 1.2 * math.pi,
+                "escalar_por_potencia": True,
+            },
+        })
+        assert res.ok
+        return res.valores
 
-    # c) Elíptica a izquierdas con RA = 3, eje menor en y: E = E0(y + j 3 z)
-    # Pav = E0^2 (1 + 9) / (2 eta) = 1.2*pi => E0 = 12*pi / sqrt(10)
-    res_c = calcular({
-        "operacion": "calculadora_polaritzacio_i_cascada_retardadors",
-        "entrada": {
-            "frecuencia_hz": 300e6,
-            "u_k": [1.0, 0.0, 0.0],
-            "impedancia_intrinseca_ohm": eta,
-            "base_polarizacion": {
-                "e1": [0.0, 1.0, 0.0],
-                "e2": [0.0, 0.0, 1.0],
-            },
-            "E_proyecciones_base": {
-                "E1": {"re": 1.0, "im": 0.0},
-                "E2": {"re": 0.0, "im": 3.0},
-            },
-            "potencia_media_W_m2": 1.2 * math.pi,
-            "escalar_por_potencia": True,
-        },
-    })
-    assert res_c.ok
-    assert res_c.valores["sentido_giro"] == "eliptica_a_izquierdas"
-    assert math.isclose(res_c.valores["relacion_axial_AR"], 3.0, rel_tol=1e-3)
+    # a) lineal en y + z: E0 = 12·pi/sqrt(2)
+    lineal = resuelve({"re": 1.0, "im": 0.0}, {"re": 1.0, "im": 0.0})
+    assert math.isclose(lineal["E1_proyeccion"]["re"], 12.0 * math.pi / math.sqrt(2.0), rel_tol=1e-3)
+    # c) elíptica a izquierdas con RA = 3 y eje menor en y: E0 = 12·pi/sqrt(10)
+    eliptica = resuelve({"re": 1.0, "im": 0.0}, {"re": 0.0, "im": 3.0})
+    assert eliptica["sentido_giro"] == "eliptica_a_izquierdas"
+    assert math.isclose(eliptica["relacion_axial_AR"], 3.0, rel_tol=1e-3)
+    assert math.isclose(eliptica["E1_proyeccion"]["re"], 12.0 * math.pi / math.sqrt(10.0), rel_tol=1e-3)
 
 
 # ===========================================================================
@@ -326,36 +322,48 @@ def test_examen_2024_11_20_p1_lamina_y_osciloscopio():
 
 def test_examen_2024_11_20_p2_pulso_gaussiano_3d():
     """Noviembre 20, 2024 P2: Pulso gaussiano con TFWHM=45 ps, frep=80 MHz, tau_BA=5 ns en x=3m, tau_CA=8.7 ns en z=3m."""
-    c = 3.0e8
-    # upx = c * tau_BA / 3 = 3e8 * 5e-9 / 3 = 0.5
-    # upz = c * tau_CA / 3 = 3e8 * 8.7e-9 / 3 = 0.87
-    upx = (c * 5.0e-9) / 3.0
-    upz = (c * 8.7e-9) / 3.0
-    assert math.isclose(upx, 0.50, rel_tol=1e-3)
-    assert math.isclose(upz, 0.87, rel_tol=1e-2)
-    assert math.isclose(math.sqrt(upx**2 + upz**2), 1.0, rel_tol=1e-2)
-    # H_y = 5 A/m, E0 = 120*pi * 5 ~ 1.88 kV/m
-    E0_teor = 120.0 * math.pi * 5.0
-    assert math.isclose(E0_teor / 1e3, 1.885, rel_tol=1e-2)
+    res = calcular({
+        "operacion": "ona_plana_direccio_arbitraria_i_retards",
+        "entrada": {
+            "n": 1.0,
+            "c": 300000000.0,
+            "H0": 5.0,
+            "retardos_medidos": [
+                {"posicion_m": [3.0, 0.0, 0.0], "retardo_s": 5.0e-9},
+                {"posicion_m": [0.0, 0.0, 3.0], "retardo_s": 8.7e-9},
+            ],
+        },
+    })
+    assert res.ok
+    ux, _, uz = res.valores["cosenos_directores_medidos"]
+    assert math.isclose(ux, 0.50, rel_tol=1e-3)
+    assert math.isclose(uz, 0.87, rel_tol=1e-2)
+    assert math.isclose(res.valores["E0_V_m"], 1885.0, rel_tol=1e-2)
 
 
 def test_examen_2024_11_20_p3_onda_plana_transversal_polarizador():
     """Noviembre 20, 2024 P3: E(y,z,t) = 3(y + A z) cos(pi(B t - 25(y+z))) + 12 x sin(pi(B t - 25(y+z) + 0.7))."""
-    # k = 25*pi (y + z) -> |k| = 25*pi*sqrt(2), k_hat = (y + z)/sqrt(2)
-    # k_hat . E = 0 -> (y + z) . (3(y + A z)) = 3(1 + A) = 0 -> A = -1
-    A = -1.0
-    assert A == -1.0
-    # f = c |k| / (2*pi) = 3e8 * 25*pi*sqrt(2) / (2*pi) = 3e8 * 12.5*sqrt(2) ~ 5.303 GHz
-    f_ghz = (3.0e8 * 12.5 * math.sqrt(2.0)) / 1.0e9
-    assert math.isclose(f_ghz, 5.303, rel_tol=1e-2)
-    # B = 2*f = 2 * 5.303 = 10.6 GHz
-    assert math.isclose(2.0 * f_ghz, 10.61, rel_tol=1e-2)
-    # Pav = (1/2*eta0) * (|3(y-z)|^2 + 12^2) = (18 + 144) / (240*pi) = 162 / (240*pi) ~ 214.86 mW/m2
-    Pav_mW = (162.0 / (240.0 * math.pi)) * 1e3
-    assert math.isclose(Pav_mW, 214.86, rel_tol=1e-2)
-    # Tras polarizador en x: Pav = 12^2 / (240*pi) = 144 / (240*pi) ~ 190.99 mW/m2
-    Pav_pol_mW = (144.0 / (240.0 * math.pi)) * 1e3
-    assert math.isclose(Pav_pol_mW, 190.99, rel_tol=1e-2)
+    res = calcular({
+        "operacion": "calculadora_ona_plana_general",
+        "entrada": {
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "k_vec": [0.0, 25.0 * math.pi, 25.0 * math.pi],
+            # sin(x + 0,7·pi) = cos(x + 0,2·pi)
+            "campo_E": {"Ex": {"re": 12.0 * math.cos(0.2 * math.pi), "im": 12.0 * math.sin(0.2 * math.pi)},
+                        "Ey": 3.0, "Ez": 0.0},
+            "despejar_componente_E": "Ez",
+            "eje_polarizador": [1.0, 0.0, 0.0],
+        },
+    })
+    assert res.ok
+    v = res.valores
+    assert math.isclose(v["Ez_re"], -3.0, rel_tol=1e-9)  # A = -1
+    assert math.isclose(v["omega_rad_s"], math.pi * 10.61e9, rel_tol=1e-3)  # B = 10,61 GHz
+    assert math.isclose(v["frecuencia_hz"], 5.303e9, rel_tol=1e-3)
+    assert math.isclose(v["densidad_potencia_media_W_m2"], 214.86e-3, rel_tol=1e-3)
+    assert math.isclose(v["densidad_potencia_tras_polarizador_W_m2"], 190.99e-3, rel_tol=1e-3)
 
 
 # ===========================================================================
@@ -363,26 +371,29 @@ def test_examen_2024_11_20_p3_onda_plana_transversal_polarizador():
 # ===========================================================================
 
 def test_examen_2025_11_05_p1_pulso_liquido_fondo_absorbente():
-    """Noviembre 5, 2025 P1: Pulso Up=120 pJ, FWHM=65.5 ps en aire incide en líquido n=1.5 con fondo absorbente."""
-    # a) T1 = T2 = T = FWHM / (2 * 1.31) = 65.5 ps / 2.62 = 25 ps
-    T = 65.5e-12 / (2.0 * 1.31)
-    assert math.isclose(T * 1e12, 25.0, rel_tol=1e-2)
-    # Up = (E0^2 / 120*pi) * pi*(D/2)^2 * 2*T = 120 pJ con D = 3.6 cm
-    area_haz = math.pi * (0.018**2)
-    E0 = math.sqrt((120.0e-12 * 120.0 * math.pi) / (area_haz * 2.0 * T))
-    assert math.isclose(E0, 942.81, rel_tol=1e-2)
-    # b) rho = (1 - 1.5)/(1 + 1.5) = -0.2 -> B = rho * A = -0.2 * 942.81 = -188.56 V
-    B = -0.2 * E0
-    assert math.isclose(B, -188.56, rel_tol=1e-2)
-    # Retardo eco en L2 = 15 cm: tau = 2 * 0.15 / 3e8 = 1.0 ns
-    assert math.isclose(2.0 * 0.15 / 3.0e8 * 1e9, 1.0, rel_tol=1e-3)
-    # d) Transmisión al líquido: tau_t = 2 / 2.5 = 0.8 -> V4 = 0.8 * 942.81 = 754.25 V
-    V4 = 0.8 * E0
-    assert math.isclose(V4, 754.25, rel_tol=1e-2)
-    # e) Energía en sensor de fondo (D_s = 2 cm, D_haz = 3.6 cm):
-    # Us = tau_t^2 * Up * (D_s / D_haz)^2 * n = 0.8^2 * 120 pJ * (2/3.6)^2 * 1.5 = 35.5 pJ
-    Us_pJ = (0.8**2) * 120.0 * ((2.0 / 3.6)**2) * 1.5
-    assert math.isclose(Us_pJ, 35.55, rel_tol=1e-2)
+    """Noviembre 5, 2025 P1: Pulso Up=120 pJ, FWHM=65.5 ps en aire incide en líquido n=1.5 con fondo absorbente.
+
+    Haz de D = 3,6 cm, eco a L2 = 15 cm y sensor de fondo de D_s = 2 cm.
+    """
+    res = calcular({
+        "operacion": "incidencia_normal_dielectric_reflexio_transmissio",
+        "entrada": {
+            "n1": 1.0,
+            "n2": 1.5,
+            "z_interficie_m": 0.15,
+            "z_sensor_m": 0.0,
+            "pulso": {"perfil_campo": "sech", "T_fwhm_s": 65.5e-12, "energia_J": 120.0e-12,
+                      "diametro_haz_m": 0.036, "diametro_sensor_m": 0.02},
+        },
+    })
+    assert res.ok
+    v = res.valores
+    assert math.isclose(v["T0_s"], 25.0e-12, rel_tol=1e-2)
+    assert math.isclose(v["E_inc_pic_V_m"], 942.81, rel_tol=1e-2)
+    assert math.isclose(v["E_ref_pic_V_m"], -188.56, rel_tol=1e-2)
+    assert math.isclose(v["retard_eco_ns"], 1.0, rel_tol=1e-3)
+    assert math.isclose(v["E_tra_pic_V_m"], 754.25, rel_tol=1e-2)
+    assert math.isclose(v["energia_sensor_J"], 35.55e-12, rel_tol=1e-2)
 
 
 def test_examen_2025_11_05_p2_onda_3d_polarizador_y_retardadores():
@@ -444,18 +455,8 @@ def test_examen_2025_11_05_p2_onda_3d_polarizador_y_retardadores():
     assert res_g1.ok
 
 
+@pytest.mark.xfail(run=False, strict=True, reason="no soportado: cuestiones conceptuales, sin cálculo que el motor resuelva")
 def test_examen_2025_11_05_cuestiones_teoricas_conceptuales():
-    """Noviembre 5, 2025 Cuestiones 1 a 8: Verificación formal de leyes de Maxwell en materia."""
-    # 1. Ampère-Maxwell generalizado: curl(H) = J_f + eps0 dE/dt + dP/dt
-    # 2. Régimen estático (d/dt = 0): curl(E) = 0 y div(B) = 0
-    # 3. Medio simple: div(H) = 0 y div(E) = 0 (si no hay cargas libres)
-    # 4. Sin cargas libres div(D) = 0, pero div(E) = -(1/eps) grad(eps) . E puede no anularse si es inhomogéneo
-    # 5. P = 3 eps0 E -> chi_e = 3 -> eps_r = 1 + chi_e = 4
-    chi_e = 3.0
-    eps_r = 1.0 + chi_e
-    assert eps_r == 4.0
-    # 6. E en x+y, P en 3x+2y -> las componentes tienen distinta susceptibilidad (chi_x != chi_y) -> NO ISÓTROPO
-    is_isotropo = (3.0 == 2.0)
-    assert not is_isotropo
+    """Noviembre 5, 2025 Cuestiones 1 a 8: leyes de Maxwell en materia y clasificación de medios."""
     # 7. P con coeficientes dependientes de omega1 y omega2 -> respuesta depende de frecuencia -> DISPERSIVO
     # 8. P con cos((omega2 - omega1)t) a partir de suma de cosenos -> genera intermodulación -> NO LINEAL

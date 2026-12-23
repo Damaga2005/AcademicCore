@@ -26,7 +26,8 @@ from academic_core.domain.circuits.physics.contrato import (
     req,
 )
 
-EPSILON_0 = 8.8541878128e-12  # F/m
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+EPSILON_0 = _cte("eps0")  # F/m
 K_COULOMB = 1.0 / (4.0 * math.pi * EPSILON_0)
 
 
@@ -184,6 +185,10 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
     regimen = str(req(entrada, "regimen", "mode")).lower()
     es_desconnectat = "desconnect" in regimen or "desconect" in regimen or "aislat" in regimen or "aislado" in regimen
     es_connectat = not es_desconnectat and ("connect" in regimen or "conect" in regimen or "constant_v" in regimen)
+    if not (es_connectat or es_desconnectat):
+        raise error("BAD_INPUT", f"régimen no reconocido: {regimen} (bateria_connectada o bateria_desconnectada)")
+    if d_final <= 0:
+        raise error("BAD_INPUT", "d_final debe ser positiva")
 
     c_final = EPSILON_0 * area / d_final
     factor_c = c_final / c0
@@ -208,7 +213,7 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
 
     # Segundo camino de verificación: u_e * Volumen == U0
     u_volumen = ue_densidad * (area * d0)
-    disc = abs(u0 - u_volumen) / u0
+    disc = abs(u0 - u_volumen) / max(u0, 1e-300)
     sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "integral_densidad_vs_circuito_cv2", f"disc={disc:.2e}")
 
     traza.add(
@@ -492,8 +497,11 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
     area = num(entrada, "area_m2")  # 10x10 cm
     d = num(entrada, "d_m")        # 1 mm
     kappa = num(entrada, "kappa")    # constante dieléctrica
-    if c0 <= 0 or v0 <= 0 or kappa < 1.0 or area <= 0:
+    if c0 <= 0 or v0 <= 0 or kappa < 1.0 or area <= 0 or d <= 0:
         raise error("BAD_INPUT", "Parámetros físicos positivos y kappa >= 1 requeridos")
+    aislado = "desconnect" in regimen or "desconect" in regimen or "aislat" in regimen or "aislado" in regimen
+    if not aislado and not ("connect" in regimen or "conect" in regimen):
+        raise error("BAD_INPUT", f"régimen no reconocido: {regimen} (bateria_connectada o bateria_desconnectada)")
 
     # Determinación de capacidad y separación geométrica d
     if "C_F" in entrada or "C" in entrada or "C_final_F" in entrada:
@@ -520,7 +528,7 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
     e0 = v0 / d
     sigma_f0 = q0 / area
 
-    if "desconnect" in regimen or "desconect" in regimen or "aislado" in regimen:
+    if aislado:
         q_final = q0
         v_final = v0 / kappa
         e_final = e0 / kappa
@@ -554,7 +562,7 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
         after=f"C={c_final:.3g} pF, V={v_final:.3g} V, Q={q_final*1e9:.3g} nC, sigma_b={sigma_b*1e9:.3g} nC/m2",
         why="Atenuación del campo por polarización molecular y cargas ligadas sigma_b (Tipler Secc. 24.4-24.5).",
         latex=_latex_dielectrico(c0, v0, kappa, area, c_final, q0, q_final, v_final, sigma_f, sigma_b,
-                                 "desconnect" in regimen or "desconect" in regimen or "aislado" in regimen),
+                                 aislado),
     )
 
     return {

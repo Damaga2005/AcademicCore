@@ -1170,6 +1170,9 @@ class TrajectoryCandidate:
     dv_m_s: Decimal
     propellant_kg: Decimal
     rb_optimal_m: Decimal | None
+    tof_s: Decimal | None = None
+    gravity_loss_m_s: Decimal | None = None
+    corrected_dv_m_s: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -1180,13 +1183,18 @@ class TrajectoryOptimizationResult:
     best_propellant_kg: Decimal
     delta_inclination_rad: Decimal
     hypotheses: tuple
+    max_tof_s: Decimal | None = None
+    thrust_n: Decimal | None = None
+    best_corrected_dv_m_s: Decimal | None = None
 
 
 def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
                                  mu_m3_s2: Decimal,
                                  delta_inclination_rad: Decimal = Decimal(0),
                                  initial_mass_kg: Decimal,
-                                 isp_s: Decimal
+                                 isp_s: Decimal,
+                                 max_tof_s: Decimal | None = None,
+                                 thrust_n: Decimal | None = None
                                  ) -> TrajectoryOptimizationResult:
     """Optimización de estrategia de transferencia circular→circular
     (AE-PRO-002, capa 77): elige el menor Δv (y propelente a igual Isp,
@@ -1196,8 +1204,14 @@ def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
     (rb optimizado por búsqueda áurea en log₁₀(rb) reutilizando
     `bielliptic_transfer`; con Δi=0 es la bielíptica del motor) y
     Edelbaum de baja aceleración (`edelbaum_delta_v`, Δv equivalente de
-    empuje continuo). Impulsivo salvo Edelbaum; sin pérdidas de gravedad
-    ni optimización del tiempo de vuelo (declarado)."""
+    empuje continuo). ToF por candidato (elipses de transferencia;
+    Edelbaum solo con thrust_n, aproximación a aceleración constante
+    dv/(F/m0) declarada) y selección con cota max_tof_s (UNSUPPORTED si
+    ningún candidato la cumple). Pérdidas de quemado finito solo
+    informadas con thrust_n: modelo declarado de quemado en dirección
+    fija (la dirección útil gira n*tb durante el quemado; factor sinc,
+    masa secuencial por cohete; Edelbaum: 0, su Δv ya es continuo
+    dirigido). Sin thrust_n: pérdidas None (impulsivo ideal)."""
     r1 = _pos(r1_m, "r1")
     r2 = _pos(r2_m, "r2")
     mu = _pos(mu_m3_s2, "mu")
@@ -1208,11 +1222,49 @@ def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
     if di < 0 or di > decimal_pi():
         raise ControlError(ControlStatus.INVALID, "Δi en [0, π]")
     exhaust = ctx.multiply(isp, Decimal("9.80665"))
+    if max_tof_s is not None:
+        max_tof_s = _pos(max_tof_s, "ToF máximo")
+    thrust = None if thrust_n is None else _pos(thrust_n, "empuje")
 
     def _prop(dv):
         return ctx.multiply(mass, ctx.subtract(
             Decimal(1), (-ctx.divide(dv, exhaust)).exp()))
 
+
+    def _tof_ellipse(a_sma):
+        return ctx.multiply(decimal_pi(),
+                            decimal_sqrt(ctx.divide(
+                                ctx.multiply(a_sma, ctx.multiply(a_sma, a_sma)), mu)))
+
+    def _burn_loss_and_corrected(burns):
+        if thrust is None:
+            return None, None
+        total_loss = Decimal(0)
+        total_corr = Decimal(0)
+        m_cur = mass
+        for dv_b, r_b in burns:
+            if dv_b == 0:
+                continue
+            corr = dv_b
+            sinc = Decimal(1)
+            for _ in range(4):
+                acc = ctx.divide(thrust, m_cur)
+                tb = ctx.divide(corr, acc)
+                n_b = decimal_sqrt(ctx.divide(mu, ctx.multiply(r_b, ctx.multiply(r_b, r_b))))
+                x = ctx.divide(ctx.multiply(n_b, tb), 2)
+                sinc = Decimal(1) if x == 0 else ctx.divide(decimal_sin(x), x)
+                if sinc <= 0:
+                    raise ControlError(ControlStatus.UNSUPPORTED,
+                                       "quemado finito: giro durante el quemado >= media vuelta")
+                new_corr = ctx.divide(dv_b, sinc)
+                if ctx.abs(ctx.subtract(new_corr, corr)) <= ctx.multiply(dv_b, Decimal("1e-12")):
+                    corr = new_corr
+                    break
+                corr = new_corr
+            total_loss = ctx.add(total_loss, ctx.subtract(corr, dv_b))
+            total_corr = ctx.add(total_corr, corr)
+            m_cur = ctx.multiply(m_cur, (-ctx.divide(corr, exhaust)).exp())
+        return total_loss, total_corr
     candidates = []
     if r1 == r2:
         # Degenerado: sin cambio de radio el candidato Hohmann es el
@@ -1221,18 +1273,26 @@ def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
         vc = circular_velocity_m_s(r1, mu)
         dv_h = ctx.multiply(ctx.multiply(2, vc),
                             decimal_sin(ctx.divide(di, 2)))
+        _l_deg, _c_deg = _burn_loss_and_corrected([(dv_h, r1)])
         candidates.append(TrajectoryCandidate(
-            "hohmann_optimal_split", dv_h, _prop(dv_h), None))
+            "hohmann_optimal_split", dv_h, _prop(dv_h), None,
+            _tof_ellipse(r1), _l_deg, _c_deg))
     else:
         split = hohmann_optimal_plane_split(r1, r2, mu, di)
+        _l_h, _c_h = _burn_loss_and_corrected([(split.dv1_m_s, r1), (split.dv2_m_s, r2)])
         candidates.append(TrajectoryCandidate(
             "hohmann_optimal_split", split.dv_total_m_s,
-            _prop(split.dv_total_m_s), None))
+            _prop(split.dv_total_m_s), None,
+            _tof_ellipse(ctx.divide(ctx.add(r1, r2), 2)), _l_h, _c_h))
     if di == 0:
         bo = bielliptic_optimize_apogee(r1_m=r1, r2_m=r2, mu_m3_s2=mu)
+        bt0 = bielliptic_transfer(r1, r2, bo.rb_optimal_m, mu)
+        _l_b0, _c_b0 = _burn_loss_and_corrected(
+            [(bt0.dv1_m_s, r1), (bt0.dv2_m_s, bo.rb_optimal_m), (bt0.dv3_m_s, r2)])
         candidates.append(TrajectoryCandidate(
             "bielliptic_plane_apogee", bo.dv_total_m_s,
-            _prop(bo.dv_total_m_s), bo.rb_optimal_m))
+            _prop(bo.dv_total_m_s), bo.rb_optimal_m, bt0.transfer_time_s,
+            _l_b0, _c_b0))
     else:
         cos_di = decimal_cos(di)
 
@@ -1292,20 +1352,50 @@ def trajectory_transfer_optimize(*, r1_m: Decimal, r2_m: Decimal,
                 ctx.multiply(ctx.multiply(2, ctx.multiply(bt.v1_rb, bt.v2_rb)),
                              cos_di)))
             total = bt.dv1_m_s + dv2p + bt.dv3_m_s
+        if r1 == r2:
+            _a_bt = ctx.divide(ctx.add(r1, rb_opt), 2)
+            _tof_bt = ctx.multiply(2, _tof_ellipse(_a_bt))
+            _burns_bt = [(ctx.abs(ctx.subtract(vp, vc)), r1), (dv2p, rb_opt),
+                         (ctx.abs(ctx.subtract(vc, va)), r1)]
+        else:
+            _tof_bt = bt.transfer_time_s
+            _burns_bt = [(bt.dv1_m_s, r1), (dv2p, rb_opt), (bt.dv3_m_s, r2)]
+        _l_bp, _c_bp = _burn_loss_and_corrected(_burns_bt)
         candidates.append(TrajectoryCandidate(
-            "bielliptic_plane_apogee", total, _prop(total), rb_opt))
+            "bielliptic_plane_apogee", total, _prop(total), rb_opt,
+            _tof_bt, _l_bp, _c_bp))
+
     from academic_core.domain.circuits.orbital.advanced_orbit import \
         edelbaum_delta_v
     dv_ed = edelbaum_delta_v(r1_m=r1, r2_m=r2, delta_inclination_rad=di,
                              mu_m3_s2=mu)
+    _tof_ed = None if thrust is None else ctx.divide(dv_ed, ctx.divide(thrust, mass))
+    _loss_ed = None if thrust is None else Decimal(0)
+    _corr_ed = None if thrust is None else dv_ed
     candidates.append(TrajectoryCandidate(
-        "edelbaum_low_thrust", dv_ed, _prop(dv_ed), None))
-    best = min(candidates, key=lambda cand: cand.dv_m_s)
+        "edelbaum_low_thrust", dv_ed, _prop(dv_ed), None, _tof_ed, _loss_ed, _corr_ed))
+    feasible = candidates
+    if max_tof_s is not None:
+        feasible = [c for c in candidates
+                    if c.tof_s is not None and c.tof_s <= max_tof_s]
+        if not feasible:
+            raise ControlError(ControlStatus.UNSUPPORTED,
+                               "ningún candidato cumple el ToF máximo")
+    def _rank_dv(cand):
+        return (cand.corrected_dv_m_s
+                if cand.corrected_dv_m_s is not None else cand.dv_m_s)
+
+    best = min(feasible, key=_rank_dv)
+    best_corr = best.corrected_dv_m_s
+    best_prop = _prop(best_corr) if best_corr is not None else best.propellant_kg
     return TrajectoryOptimizationResult(
         tuple(candidates), best.name, best.dv_m_s, best.propellant_kg, di,
         ("circulares inicial/final; impulsivo salvo Edelbaum (empuje continuo, "
-         "Δv equivalente); mismo Isp para comparar propelente; sin pérdidas "
-         "ni optimización del tiempo de vuelo",))
+         "Δv equivalente); mismo Isp para comparar propelente; ToF por candidato "
+         "y selección por max_tof_s; pérdidas de quemado finito (modelo sinc "
+         "declarado) solo informadas con thrust_n; con thrust_n la selección es por Δv corregido",),
+        max_tof_s, thrust, best_corr)
+
 
 def _solve3f(matrix, rhs):
     aug = [list(matrix[i]) + [rhs[i]] for i in range(3)]
