@@ -345,3 +345,25 @@ def rankine(e, v):
     q = estado["entalpia_kJ_kg"] - hf - bomba
     cedido = 298.15 * (estado["entropia_kJ_kgK"] - sf)
     return {"rendimiento": 1 - cedido / q, "trabajo_neto_kJ_kg": q - cedido}
+
+
+@segundo("reconstruccio_ona_restriccions_geometriches", "amplitud hallada con el Poynting promediado en un periodo", 2e-3)
+def reconstruccion(e, v):
+    f, P, ang, c = (float(e[k]) for k in ("frecuencia", "potencia_media", "angulo_y_rad", "c"))
+    if P <= 0:
+        return {}
+    w, mu = 2 * PI * f, 4e-7 * PI
+    u = np.array([math.sin(ang), math.cos(ang), 0.0])
+    pol = np.cross(u, [0.0, 0.0, 1.0])  # en el plano XY y perpendicular a k
+    k = (w / c) * u
+    fases = np.cos(np.arange(64) * 2 * PI / 64)
+
+    def falta(E0):
+        E = E0 * pol
+        H = np.cross(k, E) / (w * mu)  # Faraday
+        return float(np.mean([np.dot(np.cross(E * t, H * t), u) for t in fases])) / P - 1.0
+
+    E0 = raiz(falta, 0.0, 10 * math.sqrt(P * mu * c) + 1.0, 80)
+    E, H = E0 * pol, np.cross(k, E0 * pol) / (w * mu)
+    return {"k0_rad_m": float(np.linalg.norm(k)), "Ex_V_m": float(E[0]), "Ey_V_m": float(E[1]),
+            "Hz_A_m": float(H[2]), "E0_modulo_V_m": E0}

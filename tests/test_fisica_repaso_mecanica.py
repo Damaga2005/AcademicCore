@@ -196,7 +196,8 @@ def test_apertura_general_y_H_con_el_signo_de_k_por_E():
     r = _calc("flux_potencia_superficie_finita_apertura", area_m2=2.0, normal_superficie=[0.0, 3.0, 0.0])
     assert r.ok and r.sello.verdict == "verificado"
     r = _calc("reconstruccio_ona_restriccions_geometriches")
-    assert r.valores["Hz_A_m"] < 0 and r.sello.verdict == "solo_numerico"
+    # verificado desde §9.440: la amplitud se rehace con el Poynting promediado en un periodo
+    assert r.valores["Hz_A_m"] < 0 and r.sello.verdict == "verificado"
 
 
 def test_seidel_esferica_coincide_con_el_trazado_exacto():

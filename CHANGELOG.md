@@ -6,6 +6,8 @@
 - Endurecimiento frente a datos hostiles, con una prueba por operación sobre su ejemplo.
 - 327 segundos caminos; en los ejemplos, 328 «verificado» y 4 «solo numérico». Límites y convenciones por revisar en `PHYSICS_LAB.md` §9.439.
 - Pruebas de Física repartidas en paralelo.
+- Corregido el signo de H_e, L_e, M_e, N_e y O_e en los niveles moleculares de orden superior (§9.440).
+- El vapor sobrecalentado se contrasta con IAPWS-IF97 y entre nodos deja de salir «verificado»; quedan 2 ejemplos en «solo numérico».
 
 ## 2026-12-22 — PhysicsLab: segundos caminos, casos nuevos y paso a paso
 

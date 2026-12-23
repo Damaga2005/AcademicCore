@@ -27,6 +27,7 @@ SIN_SEGUNDO_CAMINO = frozenset({
 #: métodos cuya comprobación solo reescribe el mismo cálculo: la misma fórmula reordenada, la
 #: inversa que recupera el dato de partida o algo cierto por construcción. No es un segundo camino.
 REFORMULACIONES = frozenset({
+    "bilinear_p_t_vs_t_p",  # las dos vías interpolan la misma tabla
     "cierre_h_s_saturacion",
     "corda.energia_potencia", "acustica.decibels_laplace", "estacionaries.condicions_contorn",
     "doppler.relatiu_medi", "gravitacion.newton_kepler", "balanc.potencia.bateria.real", "associacio.serie",

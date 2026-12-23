@@ -25,8 +25,7 @@ _PISTAS = ("isclose", "abs(", "verif", "residu", "disc", "camino", "check", "err
 #: ejemplos que hoy quedan en «solo numérico». La lista solo puede encoger: una operación nueva
 #: necesita un segundo camino o figurar aquí a la vista.
 SOLO_NUMERICO_DECLARADAS = frozenset("""
-actividad_optica calculadora_fisica_nuclear_i_particules reconstruccio_ona_restriccions_geometriches
-secciones_eficaces_235u_evaluadas
+actividad_optica secciones_eficaces_235u_evaluadas
 """.split())
 
 

@@ -9,7 +9,7 @@ from academic_core.domain.circuits.physics.segundo_camino import segundo
 
 H, C0, QE = 6.62607015e-34, 299792458.0, 1.602176634e-19
 
-# clave de entrada -> (grado vibracional, grado rotacional, signo de la convención declarada por el motor)
+# clave de entrada -> (grado vibracional, grado rotacional, signos de Huber–Herzberg)
 _VIB = (("constante_y_e", 3), ("constante_z_e", 4), ("constante_f_e", 5), ("constante_g_e", 6),
         ("constante_h_e_vib", 7))
 _ROT = (("constante_distorsion_centrifuga_Hz", 2), ("constante_H_e_Hz", 3), ("constante_L_e_Hz", 4),
@@ -44,7 +44,7 @@ def _tabla(e):
             tabla[(k, 0)] = nu * float(e[clave])
     for clave, m in _ROT:
         if clave in e:
-            tabla[(0, m)] = -float(e[clave])
+            tabla[(0, m)] = (-1 if m == 2 else 1) * float(e[clave])  # Huber–Herzberg: −D, +H, +L…
     return tabla
 
 

@@ -442,7 +442,8 @@ class TestFisicaNuclearCuanticaYParticulas:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == "solo_numerico"
+        # verificado desde §9.440: coincide con la energía de enlace evaluada en AME2020
+        assert res.sello.verdict == "verificado"
         # Energía de enlace del He-4 ~ 28.3 MeV, ~ 7.07 MeV por nucleón
         assert math.isclose(res.valores["energia_enlace_total_MeV"], 28.3, rel_tol=0.02)
         assert math.isclose(res.valores["energia_enlace_por_nucleon_MeV"], 7.07, rel_tol=0.02)

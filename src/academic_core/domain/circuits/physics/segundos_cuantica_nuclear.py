@@ -7,6 +7,7 @@ import math
 
 import numpy as np
 
+from academic_core.domain.circuits.physics import datos_nucleares as _ame
 from academic_core.domain.circuits.physics.segundo_camino import derivada, raiz, rk4, segundo
 
 PI = math.pi
@@ -379,3 +380,20 @@ def campo_medio(e, v):
         trabajo += H * (M() - previa)
         previa = M()
     return {"magnetizacion_final_A_m": M(), "trabajo_neto_historia_J_m3": trabajo}
+
+
+@segundo("calculadora_fisica_nuclear_i_particules", "energía de enlace evaluada en AME2020 para ese nucleido", 1e-4)
+def enlace_ame(e, v):
+    if str(e["modo"]).lower() != "defecto_masa" or "masa_nucleo_u" not in e:
+        return {}
+    A, Z = int(e["A_nucleones"]), int(e["Z_protones"])
+    try:
+        atomo_u = A + _ame.entrada_nucleido(A, Z)["exceso_masa_keV"] / 931494.10242
+        B = _ame.energia_enlace_keV(A, Z) / 1000.0
+    except ValueError:
+        return {}
+    # la masa dada debe ser la nuclear de ese nucleido (átomo menos electrones); si no, no aplica
+    if abs(float(e["masa_nucleo_u"]) - (atomo_u - Z * 5.48579909065e-4)) > 2e-6:
+        return {}
+    return {"energia_enlace_total_MeV": B, "energia_enlace_por_nucleon_MeV": B / A,
+            "defecto_masa_u": B / 931.49410242}

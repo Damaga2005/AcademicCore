@@ -35,6 +35,7 @@ from academic_core.domain.circuits.physics import (  # noqa: F401  (registran su
     segundos_termo,
     segundos_termo_balances,
     segundos_trazado_rayos,
+    segundos_vapor_if97,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.physics import (

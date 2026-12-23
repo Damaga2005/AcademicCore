@@ -4586,3 +4586,19 @@ Límites, además de los de §9.438:
 **Pruebas.** El recorrido del panel se reparte en ocho partes. Con `pytest-xdist` (ya en las dependencias de desarrollo), `tools/physics_tests.py` tarda unos 100–115 s en una máquina de 4 núcleos, frente a unos 240 s en serie: una medida de cada, sin repetir.
 
 **Comprobado en local (2026-12-23):** 5.288 pruebas pasan, 1 omitida y 2 `xfail`; `physics_cert_gate.py` pasa; 280 de 280 magnitudes de la validación externa coinciden; 224 operaciones siguen sin caso oficial. No se ha ejecutado la CI ni se ha probado en Windows.
+
+### 9.440 Signo de las constantes rotacionales superiores y tres rutas independientes (2026-12-23)
+
+**Signo corregido.** En `niveles_moleculares_orden_superior` a `..._sexto_orden`, H_e, L_e, M_e, N_e y O_e entraban restando. Ahora suman: E = … − D_e[J(J+1)]² + H_e[J(J+1)]³ + L_e[J(J+1)]⁴ + … La referencia es la tabla de Dunham de Wikipedia (Y₀₃ = +He, Y₀₄ = +Le), que declara seguir a Huber y Herzberg (1979); no se ha consultado el libro. Para M_e en adelante se extiende la misma regla. Sustituye a las fórmulas de §9.90 y §9.113–§9.116.
+
+`datos_dunham_exomol.py` compensaba el error cambiando el signo de los coeficientes ajustados, así que sus niveles no cambian (las pruebas contra ExoMol siguen pasando). Cambian los resultados de quien escribiera a mano una H_e o superior tabulada.
+
+**Rutas nuevas**, que dejan en «solo numérico» dos ejemplos:
+
+- `propiedades_sobrecalentado_agua`: ecuación IAPWS-IF97 de la región 2 (documento R7-97(2012), tablas 10 y 11; comprobada contra sus valores de control de la tabla 15). Solo verifica en nodos de la tabla. Entre nodos la interpolación no reproduce la ecuación y el sello es «solo numérico»; antes salía «verificado» por repetir la misma interpolación en otro orden. La región 3 no está cubierta.
+- `calculadora_fisica_nuclear_i_particules`, modo defecto de masa: energía de enlace de AME2020, solo si la masa dada es la de ese nucleido (margen 2·10⁻⁶ u). Los demás modos no cambian.
+- `reconstruccio_ona_restriccions_geometriches`: amplitud hallada con el vector de Poynting promediado en un periodo.
+
+**Se quedan en «solo numérico» a propósito:** `actividad_optica` (la ley de Biot con la rotación específica dada es la propia definición) y `secciones_eficaces_235u_evaluadas` (entre nodos es una interpolación de datos evaluados, sin otra fuente en el repositorio). Marcarlas «verificado» sería repetir el mismo cálculo.
+
+Comprobado en local: 5.302 pruebas pasan, 1 omitida, 2 `xfail`; la puerta pasa. Sin CI ni Windows.
