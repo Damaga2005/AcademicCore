@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Diseñar un filtro en QML (UI-10, parcial), en la rama `ui/qml-base`
+
+- De una plantilla (paso bajo, alto, banda o banda eliminada) al filtro digital más pequeño, con doce técnicas comparadas, pasos, polos y ceros, coeficientes, redondeo a pocos bits y código. `domain/signals/filter_spec.py`, `application/filter_study.py`, `ui/qml_filter_design.py`, `ui/qml/Filter{Design,Spec,Compare,Result}.qml`. Ruta nueva `engineering/filter-design`. Sin migración.
+- Arreglado en el motor: las bandas eliminadas anchas de orden impar se caían, y el C generado redondeaba a cero los coeficientes muy pequeños. Parks-McClellan es más rápido.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. El código de MATLAB y CMSIS-DSP no se ha ejecutado. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Diseñar un filtro».
+
 ## 2026-12-23 — Escuchar en QML (UI-10, parcial), en la rama `ui/qml-base`
 
 - Un barrido, un tono, teclas de teléfono o un WAV: cómo suena al muestrear, el espectrograma y el espectro de un instante; las teclas se reconocen, también en una grabación. `domain/signals/sound_map.py`, `application/audio_study.py`, `ui/qml_audio.py`, `ui/qml/Listen*.qml`, `ui/qml/SoundPicture.qml`. Ruta nueva `engineering/listen`. Sin migración.

@@ -18,9 +18,10 @@ import math
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
+import numpy as np
+
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.fir_design import estimate_firpm_order
-from academic_core.domain.signals.parameter_estimation import solve_linear_system as _solve_linear
 from academic_core.domain.signals.template import FilterTemplate, FilterType
 
 Band = Tuple[float, float, float, float]  # (F_lo, F_hi, desired, weight)
@@ -59,6 +60,27 @@ def _basis(K: int, type_ii: bool, omega: float) -> List[float]:
     if type_ii:
         return [math.cos((k + 0.5) * omega) for k in range(K)]
     return [math.cos(k * omega) for k in range(K)]
+
+
+def _solve(matrix: List[List[float]], rhs: List[float]) -> List[float]:
+    """Eliminacion de Gauss con pivote parcial.
+
+    Sin LAPACK a proposito: con la maquina ocupada, sus hilos tardaban 0,2 s
+    en un sistema de 137 incognitas; asi son unos milisegundos.
+    """
+    a = np.column_stack([np.array(matrix, dtype=float), np.array(rhs, dtype=float)])
+    n = len(a)
+    for k in range(n):
+        p = k + int(np.argmax(np.abs(a[k:, k])))
+        if abs(a[p, k]) < 1e-300:
+            raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "El sistema de Remez es singular")
+        if p != k:
+            a[[k, p]] = a[[p, k]]
+        a[k + 1:, k:] -= (a[k + 1:, k] / a[k, k])[:, None] * a[k, k:]
+    x = np.zeros(n)
+    for k in range(n - 1, -1, -1):
+        x[k] = (a[k, -1] - float(np.sum(a[k, k + 1:n] * x[k + 1:]))) / a[k, k]
+    return x.tolist()
 
 
 def _validate_bands(bands: Sequence[Band]) -> List[Band]:
@@ -123,102 +145,104 @@ def design_fir_parks_mcclellan_bands(
             grid_F.append(lo + (hi - lo) * i / (n_pts - 1) if n_pts > 1 else lo)
             grid_band.append(idx)
     grid_w = [2.0 * math.pi * f for f in grid_F]
-    grid_basis = [_basis(K, type_ii, w) for w in grid_w]
-
-    def desired_at(i: int) -> float:
-        return bands[grid_band[i]][2]
-
-    def weight_at(i: int) -> float:
-        return bands[grid_band[i]][3]
-
-    extremal_F: List[float] = []
-    for r in range(R):
-        u = total_width * r / (R - 1) if R > 1 else total_width / 2.0
-        acc = 0.0
-        for (lo, hi, _, _) in bands:
-            if u <= acc + (hi - lo):
-                extremal_F.append(lo + (u - acc))
-                break
-            acc += hi - lo
-        else:
-            extremal_F.append(bands[-1][1])
+    grid_basis = np.cos(np.outer(np.array(grid_w), np.arange(K) + (0.5 if type_ii else 0.0)))
+    grid_desired = np.array([bands[i][2] for i in grid_band])
+    grid_weight = np.array([bands[i][3] for i in grid_band])
 
     best = None
     converged = False
     delta = 0.0
     coeffs: List[float] = [0.0] * K
     iterations = 0
-    for iterations in range(1, max_iterations + 1):
-        matrix: List[List[float]] = []
-        rhs: List[float] = []
-        for i, F in enumerate(extremal_F):
-            des, wgt, _ = _desired_weight_at(bands, F)
-            row = _basis(K, type_ii, 2.0 * math.pi * F) + [(-1.0) ** i / wgt]
-            matrix.append(row)
-            rhs.append(des)
-        sol = _solve_linear(matrix, rhs)
-        coeffs = sol[:K]
-        delta = sol[K]
-
-        errors: List[float] = []
-        for gi in range(len(grid_F)):
-            amp = sum(c * b for c, b in zip(coeffs, grid_basis[gi]))
-            errors.append(weight_at(gi) * (desired_at(gi) - amp))
-        wmax = max(abs(e) for e in errors)
-        if best is None or wmax < best[0]:
-            best = (wmax, coeffs[:], abs(delta), extremal_F[:], iterations)
-
-        candidates: List[Tuple[int, float]] = []
-        seen_idx = set()
-        for gi in range(len(grid_F)):
-            is_edge = gi == 0 or gi == len(grid_F) - 1 or grid_band[gi] != grid_band[gi - 1] or grid_band[gi] != grid_band[gi + 1]
-            is_local = 0 < gi < len(grid_F) - 1 and grid_band[gi] == grid_band[gi - 1] == grid_band[gi + 1] and (errors[gi] - errors[gi - 1]) * (errors[gi + 1] - errors[gi]) < 0.0
-            if (is_edge or is_local) and gi not in seen_idx:
-                candidates.append((gi, errors[gi]))
-                seen_idx.add(gi)
-        alt: List[Tuple[int, float]] = []
-        for gi, e in candidates:
-            if e == 0.0:
-                continue
-            if alt and (alt[-1][1] > 0) == (e > 0):
-                if abs(e) > abs(alt[-1][1]):
-                    alt[-1] = (gi, e)
+    # Con los puntos de partida repartidos por igual, una banda simetrica (o F = 0.5
+    # con L par, donde todo vale cero) puede dar delta = 0 y no hay de donde tirar:
+    # entonces se empieza otra vez con otro reparto.
+    span = total_width * (1.0 - 0.25 / R) if type_ii else total_width
+    for warp in (1.0, 1.08, 0.92, 1.2, 0.8):
+        extremal_F: List[float] = []
+        for r in range(R):
+            u = span * (r / (R - 1)) ** warp if R > 1 else total_width / 2.0
+            acc = 0.0
+            for (lo, hi, _, _) in bands:
+                if u <= acc + (hi - lo):
+                    extremal_F.append(lo + (u - acc))
+                    break
+                acc += hi - lo
             else:
-                alt.append((gi, e))
-        while len(alt) > R:
-            if abs(alt[0][1]) <= abs(alt[-1][1]):
-                alt.pop(0)
-            else:
-                alt.pop()
-        guard = 0
-        while len(alt) < R and guard < 4 * R:
-            guard += 1
-            chosen = {gi for gi, _ in alt}
-            cand_gi = max(range(len(grid_F)), key=lambda gi: abs(errors[gi]) if gi not in chosen else 0.0)
-            alt.append((cand_gi, errors[cand_gi]))
-            alt.sort(key=lambda t: t[0])
-            alt2: List[Tuple[int, float]] = []
-            for gi, e in alt:
-                if alt2 and (alt2[-1][1] > 0) == (e > 0):
-                    if abs(e) > abs(alt2[-1][1]):
-                        alt2[-1] = (gi, e)
+                extremal_F.append(bands[-1][1])
+
+        for iterations in range(1, max_iterations + 1):
+            matrix: List[List[float]] = []
+            rhs: List[float] = []
+            for i, F in enumerate(extremal_F):
+                des, wgt, _ = _desired_weight_at(bands, F)
+                row = _basis(K, type_ii, 2.0 * math.pi * F) + [(-1.0) ** i / wgt]
+                matrix.append(row)
+                rhs.append(des)
+            sol = _solve(matrix, rhs)
+            coeffs = sol[:K]
+            delta = sol[K]
+
+            errors: List[float] = (grid_weight * (grid_desired - grid_basis @ np.array(coeffs))).tolist()
+            wmax = max(abs(e) for e in errors)
+            if best is None or wmax < best[0]:
+                best = (wmax, coeffs[:], abs(delta), extremal_F[:], iterations)
+
+            candidates: List[Tuple[int, float]] = []
+            seen_idx = set()
+            for gi in range(len(grid_F)):
+                is_edge = gi == 0 or gi == len(grid_F) - 1 or grid_band[gi] != grid_band[gi - 1] or grid_band[gi] != grid_band[gi + 1]
+                is_local = 0 < gi < len(grid_F) - 1 and grid_band[gi] == grid_band[gi - 1] == grid_band[gi + 1] and (errors[gi] - errors[gi - 1]) * (errors[gi + 1] - errors[gi]) < 0.0
+                if (is_edge or is_local) and gi not in seen_idx:
+                    candidates.append((gi, errors[gi]))
+                    seen_idx.add(gi)
+            alt: List[Tuple[int, float]] = []
+            for gi, e in candidates:
+                # Con L par el error en F = 0.5 es cero salvo redondeo: no es un extremo.
+                if abs(e) <= 1e-9 * wmax:
+                    continue
+                if alt and (alt[-1][1] > 0) == (e > 0):
+                    if abs(e) > abs(alt[-1][1]):
+                        alt[-1] = (gi, e)
                 else:
-                    alt2.append((gi, e))
-            alt = alt2
-        new_extremal_F = [grid_F[gi] for gi, _ in alt]
+                    alt.append((gi, e))
+            while len(alt) > R:
+                if abs(alt[0][1]) <= abs(alt[-1][1]):
+                    alt.pop(0)
+                else:
+                    alt.pop()
+            guard = 0
+            while len(alt) < R and guard < 4 * R:
+                guard += 1
+                free = np.abs(errors)
+                free[[gi for gi, _ in alt]] = 0.0
+                cand_gi = int(np.argmax(free))
+                alt.append((cand_gi, errors[cand_gi]))
+                alt.sort(key=lambda t: t[0])
+                alt2: List[Tuple[int, float]] = []
+                for gi, e in alt:
+                    if alt2 and (alt2[-1][1] > 0) == (e > 0):
+                        if abs(e) > abs(alt2[-1][1]):
+                            alt2[-1] = (gi, e)
+                    else:
+                        alt2.append((gi, e))
+                alt = alt2
+            new_extremal_F = [grid_F[gi] for gi, _ in alt]
 
-        extremal_errs = []
-        for F in extremal_F:
-            des, wgt, _ = _desired_weight_at(bands, F)
-            amp = sum(c * b for c, b in zip(coeffs, _basis(K, type_ii, 2.0 * math.pi * F)))
-            extremal_errs.append(abs(wgt * (des - amp)))
-        equiosc = (max(extremal_errs) - min(extremal_errs)) <= 1e-3 * max(1.0, abs(delta)) if extremal_errs else False
-        if equiosc and wmax <= abs(delta) * 1.001 + 1e-9:
-            converged = True
+            extremal_errs = []
+            for F in extremal_F:
+                des, wgt, _ = _desired_weight_at(bands, F)
+                amp = sum(c * b for c, b in zip(coeffs, _basis(K, type_ii, 2.0 * math.pi * F)))
+                extremal_errs.append(abs(wgt * (des - amp)))
+            equiosc = (max(extremal_errs) - min(extremal_errs)) <= 1e-3 * max(1.0, abs(delta)) if extremal_errs else False
+            if equiosc and wmax <= abs(delta) * 1.001 + 1e-9:
+                converged = True
+                break
+            if new_extremal_F == extremal_F or len(new_extremal_F) != R:
+                break
+            extremal_F = new_extremal_F
+        if converged:
             break
-        if new_extremal_F == extremal_F or len(new_extremal_F) != R:
-            break
-        extremal_F = new_extremal_F
 
     assert best is not None
     if not converged:
@@ -241,13 +265,8 @@ def design_fir_parks_mcclellan_bands(
     band_errors: List[BandErrorReport] = []
     weighted_max = 0.0
     for idx, (_, _, desired, wgt) in enumerate(bands):
-        vals = []
-        for gi in range(len(grid_F)):
-            if grid_band[gi] != idx:
-                continue
-            amp = sum(c * b for c, b in zip(coeffs, grid_basis[gi]))
-            vals.append(abs(desired - amp))
-        mae = max(vals) if vals else 0.0
+        here = np.array(grid_band) == idx
+        mae = float(np.max(np.abs(desired - grid_basis[here] @ np.array(coeffs)))) if here.any() else 0.0
         weighted_max = max(weighted_max, mae * wgt)
         band_errors.append(BandErrorReport(band_index=idx, desired=desired, max_abs_error=mae, max_weighted_error=mae * wgt))
     return ParksMcClellanResult(
