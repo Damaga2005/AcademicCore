@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: cadena de scan y autoprueba (UI-11), en la rama `ui/qml-base`
+
+- «Averías» admite circuitos con biestables D: con la cadena de scan se ponen y se leen. Enseña el circuito con la cadena, qué se mete en cada ciclo y lo recorre sobre el logigrama.
+- Autoprueba (BIST): generador (LFSR) con el polinomio que se escriba, firma (MISR), cuánto descubre en cada ciclo, qué averías no alcanza y cuáles acaban con la misma firma.
+- Cuatro tipos de ejercicio más: cargar la cadena, contar ciclos, siguiente valor del generador y firma.
+- El motor gana `DigitalDesign.recorrer_secuencial`: el valor de cada cable tras cada paso con una sola simulación.
+- Pruebas: `tests/test_logic_scan.py` y `tests/test_qml_logic_probe.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: las ondas sobre el logigrama (UI-11), en la rama `ui/qml-base`
 
 - «Usar como estímulos», en «Cronogramas»: las entradas dibujadas recorren el logigrama tramo a tramo, a mano o solas. En cada paso se ve cada cable y cómo ha llegado el cambio.

@@ -23,6 +23,13 @@ class Circuit:
     gates: tuple[tuple[str, str, tuple[str, ...]], ...]     # nombre, tipo y lo que entra, en orden de cálculo
     outs: tuple[tuple[str, str], ...]                       # salida y de qué cable sale
     consts: dict[str, int]
+    flips: tuple[tuple[str, str], ...] = ()                 # biestable y el cable que le llega: aquí, una entrada y una salida más
+    clock: str = ""                                         # como se escribe: CLK o ↓CLK
+
+    @property
+    def pins(self) -> tuple[str, ...]:
+        """Las entradas de verdad, sin los biestables."""
+        return self.inputs[:len(self.inputs) - len(self.flips)]
 
     @property
     def rows(self) -> int:
@@ -71,20 +78,19 @@ def read(text: str) -> Circuit:
 
 def from_design(design: DigitalDesign) -> Circuit:
     els, into, _origin = D._simple(design)
-    if any(e["type"] in D.FLIPFLOPS for e in els.values()):
-        raise ValidationError("Aquí solo van puertas. Con biestables hay que mirar varios ciclos, y eso no se hace todavía.")
+    data, clock = _cut(els, into)
     outs = sorted((k for k, e in els.items() if e["type"] == OUTPUT), key=D._weight)
-    if not outs:
+    if not outs and not data:
         raise ValidationError("Ponle una salida.")
-    names = {k: k for k, e in els.items() if e["type"] == INPUT}
+    names = {k: k for k, e in els.items() if e["type"] == INPUT and k != clock.lstrip("↓")} | {k: k for k in data}
     for o in outs:                                          # el cable de una salida se llama como ella
-        if into[o][0] not in names and els[into[o][0]]["type"] in D.GATES:
+        if els[into[o][0]]["type"] in (*D.GATES, *D.FLIPFLOPS) and names.get(into[o][0], into[o][0]) == into[o][0]:
             names[into[o][0]] = o
     consts = {k: int(e["type"] == "CONST1") for k, e in els.items() if e["type"] in ("CONST0", "CONST1")}
     gates, left = [], [k for k, e in els.items() if e["type"] in D.GATES]
     if len(left) > MAX_GATES:
         raise ValidationError(f"Aquí caben {MAX_GATES} puertas.")
-    done, n = {*names} - set(left) | set(consts), 0
+    done, n = {*names} - set(left) | set(consts) | set(data), 0
     taken = {*els, *names.values()}
     while left:
         ready = [k for k in left if all(x in done for x in into[k])]
@@ -102,10 +108,32 @@ def from_design(design: DigitalDesign) -> Circuit:
             gates.append((names[k], els[k]["type"], tuple(names.get(x, x) for x in into[k])))
             done.add(k)
             left.remove(k)
-    inputs = tuple(sorted((k for k, e in els.items() if e["type"] == INPUT), key=D._weight))
+    pins = sorted((k for k, e in els.items() if e["type"] == INPUT and k != clock.lstrip("↓")), key=D._weight)
+    flips = tuple(sorted(((names[k], names.get(x, x)) for k, x in data.items()), key=lambda f: D._weight(f[0])))
+    inputs = (*pins, *(q for q, _x in flips))
     if not 1 <= len(inputs) <= MAX_INPUTS:
-        raise ValidationError(f"Van de 1 a {MAX_INPUTS} entradas: se prueban todas.")
-    return Circuit(inputs, tuple(gates), tuple((o, names.get(into[o][0], into[o][0])) for o in outs), consts)
+        raise ValidationError(f"Van de 1 a {MAX_INPUTS} entradas{', contando los biestables' if flips else ''}: se prueban todas.")
+    return Circuit(inputs, tuple(gates), (*((o, names.get(into[o][0], into[o][0])) for o in outs), *((f"{q}+", x) for q, x in flips)), consts, flips, clock)
+
+
+def _cut(els: dict, into: dict[str, list[str]]) -> tuple[dict[str, str], str]:
+    """Con una cadena de scan, lo que guarda cada biestable se pone y se lee: su salida es una entrada más, y lo que le llega, una salida más."""
+    data, clocks = {}, set()
+    for k, e in els.items():
+        if e["type"] not in D.FLIPFLOPS:
+            continue
+        if e["type"] != "DFF":
+            raise ValidationError("De los biestables, aquí solo van los de tipo D.")
+        by = dict(zip(D._pins(e), into[k], strict=False))
+        if any(els[x]["type"] != "CONST1" for p, x in by.items() if p not in ("D", "CLK")):
+            raise ValidationError("Aquí los biestables van sin borrado ni puesta a 1.")
+        data[k] = by["D"]
+        clocks.add((by["CLK"], e.get("flanco") == "desc"))
+    if len(clocks) > 1 or any(els[x]["type"] != INPUT for x, _down in clocks):
+        raise ValidationError("Todos los biestables tienen que llevar el mismo reloj, sin puertas por medio.")
+    if any(x in ss and els[k]["type"] not in D.FLIPFLOPS or x == data.get(k) for x, _down in clocks for k, ss in into.items()):
+        raise ValidationError("El reloj solo puede ir a los biestables.")
+    return data, "".join(("↓" if down else "") + x for x, down in clocks)
 
 
 def lines(c: Circuit) -> list[str]:
@@ -115,7 +143,8 @@ def lines(c: Circuit) -> list[str]:
         said = [str(c.consts[x]) if x in c.consts else x for x in ins]
         body = f"{said[0]}'" if kind == "NOT" else said[0] if kind == "BUF" else D._SIGN.get(kind, " ? ").join(said)
         out.append(f"{name} = " + (f"({body})'" if kind in D._BASE else body))
-    return out + [f"{o} = {c.consts.get(x, x)}" for o, x in c.outs if o != x]
+    out += [f"{q} = D({c.consts.get(x, x)}, {c.clock})" for q, x in c.flips]
+    return out + [f"{o} = {c.consts.get(x, x)}" for o, x in c.outs if o != x and not o.endswith("+")]
 
 
 def text_of(design: DigitalDesign) -> str:
@@ -366,6 +395,7 @@ EXAMPLES = (
     ("Dos niveles", "N1 = A·B\nN2 = B'·C\nF = N1 + N2"),
     ("Sumador completo", "N1 = A ⊕ B\nS = N1 ⊕ C\nN2 = N1·C\nN3 = A·B\nT = N2 + N3"),
     ("Le sobra una puerta", "N1 = A·B\nN2 = A'·C\nN3 = B·C\nF = N1 + N2 + N3"),
+    ("Con biestables", "N1 = X·Q0'\nN2 = Q1 + N1\nQ0 = D(X ⊕ Q1, CLK)\nQ1 = D(N2, CLK)\nZ = Q1·Q0"),
     ("Mayoría con NAND", "N1 = (A·B)'\nN2 = (B·C)'\nN3 = (A·C)'\nF = (N1·N2·N3)'"),
 )
 

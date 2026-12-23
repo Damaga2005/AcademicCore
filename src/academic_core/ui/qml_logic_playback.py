@@ -44,7 +44,16 @@ class LogicPlaybackBridge(QObject):
         except AcademicCoreError as exc:
             w.refuse(exc)
             return
-        self._title = w.ask["file"] if filed else "Las ondas del cronograma"
+        self._begin(play, w.ask["file"] if filed else "Las ondas del cronograma")
+
+    def show(self, text: str, bits: dict[str, str], title: str) -> None:
+        """Un circuito y sus ondas, de otra parte."""
+        if not L.same_circuit(self.draw.board.design, text):
+            self.draw.write(text)
+        self._begin(L.drawn(self.draw.board.design, bits), title)
+
+    def _begin(self, play: L.Play, title: str) -> None:
+        self._title = title
         self.draw.live(True)
         self._play = play
         self.place.go("draw")

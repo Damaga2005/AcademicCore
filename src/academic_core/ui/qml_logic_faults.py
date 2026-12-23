@@ -10,6 +10,7 @@ import random
 from PySide6.QtCore import Property, Signal, Slot
 
 from academic_core.application import logic_faults as L
+from academic_core.application import logic_test_drill as T
 from academic_core.application.logic_states import failure
 from academic_core.errors import AcademicCoreError
 
@@ -147,7 +148,7 @@ class LogicFaultsBridge(_Saved):
     # -- practicar
     @Slot(str)
     def practise(self, kind: str) -> None:
-        if kind in dict(L.TASKS):
+        if kind in dict(L.TASKS + T.TASKS):
             self._kind = kind
             self._deal()
 
@@ -157,7 +158,7 @@ class LogicFaultsBridge(_Saved):
         self._deal()
 
     def _deal(self) -> None:
-        self._task = L.task(self._kind, self._seed)
+        self._task = (T if self._kind in dict(T.TASKS) else L).task(self._kind, self._seed)
         self._mine, self._verdict, self._shown = "", None, False
         self.changed.emit()
 
@@ -166,7 +167,7 @@ class LogicFaultsBridge(_Saved):
         if self._task is not None:
             self._mine = text
             try:
-                self._verdict = L.judge(text, self._task)
+                self._verdict = (T if self._kind in dict(T.TASKS) else L).judge(text, self._task)
             except AcademicCoreError as exc:
                 self._verdict = (False, failure(exc))
             self.changed.emit()
@@ -178,10 +179,18 @@ class LogicFaultsBridge(_Saved):
 
     @Slot()
     def study(self) -> None:
-        if self._task is not None:
+        if isinstance(self._task, L.Task):
             self.write("\n".join(L.lines(self._task.study.circuit)))
 
     # -- lo que se ve
+    @property
+    def found(self) -> L.Study | None:
+        return self._found
+
+    @property
+    def text(self) -> str:
+        return self._text
+
     @Property("QVariant", notify=changed)
     def ask(self) -> dict:
         return {"examples": [n for n, _t in L.EXAMPLES], "example": self._example, "text": self._text, "wrong": self._wrong or self._message}
@@ -198,6 +207,7 @@ class LogicFaultsBridge(_Saved):
         return {"ready": True, "lines": L.lines(c), "facts": [{"name": "Averías posibles", "value": str(n), "note": ""}, {"name": "Se descubren", "value": str(seen), "note": ""}, {"name": "Pruebas que bastan", "value": f"{len(s.tests)} de {c.rows}", "note": ""}],
                 "heads": [" ".join(c.inputs), " ".join(o for o, _x in c.outs), "Descubre"], "tests": tests,
                 "least": "Con menos no se descubren todas." if s.least else "Puede que baste con menos: no se han probado todos los repartos.",
+                "order": " ".join(c.inputs), "flips": [q for q, _x in c.flips],
                 "hidden": f"No se notan con ninguna entrada: {', '.join(map(str, s.hidden))}. Ahí el circuito tiene algo de más, y se puede simplificar." if s.hidden else "Todas se descubren con alguna entrada.",
                 "groups": [[str(x.faults[0]), str(len(x.faults) - 1) if len(x.faults) > 1 else "—", ", ".join(c.bits(m) for m in L.rows_of(x.seen)[:4]) + (f" y {x.seen.bit_count() - 4} más" if x.seen.bit_count() > 4 else "")] for x in s.groups], "pick": self._pick,
                 "alike": ("Da siempre lo mismo que " + ", ".join(map(str, g.faults[1:])) + ". Midiendo las salidas no se distinguen.") if g and len(g.faults) > 1 else "Ninguna otra da las mismas salidas.",
@@ -221,7 +231,7 @@ class LogicFaultsBridge(_Saved):
     @Property("QVariant", notify=changed)
     def hand(self) -> dict:
         t, v = self._task, self._verdict
-        return {"kinds": [{"id": i, "text": n} for i, n in L.TASKS], "kind": self._kind if t else "", "text": t.text if t else "", "given": list(t.given) if t else [], "mine": self._mine, "said": v[1] if v else "", "good": bool(v and v[0]), "steps": list(t.steps) if t and self._shown else [], "shown": self._shown}
+        return {"kinds": [{"id": i, "text": n} for i, n in L.TASKS + T.TASKS], "canStudy": isinstance(t, L.Task), "kind": self._kind if t else "", "text": t.text if t else "", "given": list(t.given) if t else [], "mine": self._mine, "said": v[1] if v else "", "good": bool(v and v[0]), "steps": list(t.steps) if t and self._shown else [], "shown": self._shown}
 
 
 __all__ = ["LogicFaultsBridge"]

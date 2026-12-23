@@ -78,7 +78,7 @@ def test_from_the_drawing(screen):  # noqa: F811
     _press(widget, "drawToFaults")
     _wait(b)
     assert _all(widget, "logicFaults") and b.view["ready"] and "Q = P + " in b.view["lines"][-1]
-    draw.write("Q = D(A, CLK)")
+    draw.write("Q = T(A, CLK)")
     _wait(draw)
     b.fromDrawing()
     assert b.ask["wrong"].startswith("El del logigrama no vale aquí.") and b.view["ready"]

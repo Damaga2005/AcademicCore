@@ -54,7 +54,7 @@ def test_every_row():
 
 def test_against_the_engine():
     """El motor busca por equivalencia de circuitos, solo en cables enteros."""
-    for text in _circuits(25):
+    for text in (t for t in _circuits(25) if "D(" not in t):    # el motor no corta los biestables
         design = D.from_text(text)
         s = L.study(L.from_design(design))
         els, wires = design.datos_planos()
@@ -98,7 +98,7 @@ def test_told():
 
 
 @pytest.mark.parametrize("text, says", [
-    ("", ""), ("F = D(A, CLK)", "biestables"), ("\n".join(f"N{k} = A{k}·B{k}" for k in range(6)) + "\nF = N0 + N1 + N2 + N3 + N4 + N5", "de 1 a 10 entradas"), ("F = A·(", ""),
+    ("", ""), ("F = T(A, CLK)", "biestables"), ("\n".join(f"N{k} = A{k}·B{k}" for k in range(6)) + "\nF = N0 + N1 + N2 + N3 + N4 + N5", "de 1 a 10 entradas"), ("F = A·(", ""),
 ])
 def test_wrong(text, says):
     with pytest.raises(ValidationError) as e:

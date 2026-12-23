@@ -2272,6 +2272,13 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Cadena de scan y autoprueba**, en «Averías» (`application/logic_scan.py`, `logic_selftest.py`, `logic_test_drill.py`; `ui/qml_logic_probe.py`, `LogicProbe.qml`). No está en la maqueta:
+
+- Circuitos con biestables D del mismo reloj: el plan de ciclos se comprueba en las pruebas contra el circuito dibujado con su cadena.
+- Generador y firma con el paso de registro del motor; cada avería se sigue hasta la firma.
+
+Límites: una sola cadena; sin T, JK, SR, latches ni borrados; no se prueban los multiplexores que añade la cadena; generador hasta grado 12 y 2000 ciclos; el polinomio de la firma no se elige. Sin ejercicios oficiales pasados todavía (regla 11).
+
 Hecho — **Usar como estímulos** (`application/logic_playback.py`; `ui/qml_logic_playback.py`, `LogicPlayback.qml`), de la maqueta:
 
 - Las ondas de un cronograma, paso a paso sobre el logigrama, con la explicación de cada cambio. Si el dibujo ya es ese circuito, se respeta.
@@ -2284,7 +2291,7 @@ Hecho — **Averías**, tercera parte de «Tabla de verdad → circuito» (`appl
 - Averías de un cable o de una entrada de puerta, con todas las filas: dónde se notan, cuáles no se distinguen, cuáles no se notan y el juego de pruebas más corto.
 - Buscar una avería con lo medido, con la medida que más separa. El motor (`testability.atpg`) solo mira cables enteros; se usa en las pruebas para contrastar.
 
-Límites: una avería cada vez, 10 entradas, 60 puertas y sin biestables; sin cortocircuitos entre dos cables. Quedan en el motor sin pantalla la cadena de scan y el BIST (`test_consumo_pipe.py`).
+Límites: una avería cada vez, 10 entradas, 60 puertas; sin cortocircuitos entre dos cables. Con biestables, ver «Cadena de scan».
 
 Hecho — **Procesador**, sexta parte de «Estados» (`application/logic_cpu.py`, `logic_cpu_drill.py`; `ui/qml_logic_cpu.py`, `LogicCpu.qml`; el motor, `cpu_educativa.py`, con `JNZ`, `JC`, `LDX`, `STX` y `MOV`). No está en la maqueta:
 

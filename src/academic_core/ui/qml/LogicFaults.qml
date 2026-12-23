@@ -39,7 +39,7 @@ Column {
             }
             CodeArea { objectName: "faultText"; width: from.inside; lines: 7; name: "Circuito"; value: root.a.text; onEdited: text => logicfaults.write(text) }
             WarnNote { objectName: "faultWrong"; visible: root.a.wrong !== ""; width: from.inside; text: root.a.wrong }
-            Small { width: from.inside; text: "Una expresión por línea. Dale nombre a los cables de en medio para reconocerlos luego: N1 = A·B, F = N1 + C'." }
+            Small { width: from.inside; text: "Una expresión por línea. Dale nombre a los cables de en medio para reconocerlos luego: N1 = A·B, F = N1 + C'. También con biestables: Q = D(N1, CLK)." }
             Label2 { visible: root.v.ready; text: "Puerta a puerta" }
             Repeater { model: root.v.lines ?? []; Line { required property string modelData; width: from.inside; text: modelData } }
         }
@@ -53,6 +53,7 @@ Column {
             Words { width: tests.inside; text: "Con estas entradas basta para descubrir cualquier avería que se pueda notar:" }
             PickTable { objectName: "faultTests"; width: tests.inside; choosable: false; heads: root.v.heads ?? []; least: 60; rows: root.v.tests ?? [] }
             Small { width: tests.inside; text: root.v.least ?? "" }
+            Small { visible: (root.v.flips ?? []).length > 0; width: tests.inside; text: "Cada biestable cuenta como una entrada más, y lo que va a guardar (" + (root.v.flips ?? []).map(q => q + "+").join(", ") + "), como una salida más. Se ponen y se leen con la cadena de scan." }
             Words { objectName: "faultHidden"; width: tests.inside; text: root.v.hidden ?? "" }
         }
     }
@@ -65,6 +66,7 @@ Column {
             id: each
             Layout.fillWidth: true; Layout.preferredWidth: 6; Layout.alignment: Qt.AlignTop
             readonly property real inside: width - 2 * Theme.card_x
+            readonly property bool slim: inside < 380
             Head { width: each.inside; text: "Una a una" }
             Flickable {
                 width: each.inside
@@ -72,7 +74,7 @@ Column {
                 contentHeight: groups.implicitHeight
                 interactive: contentHeight > height
                 clip: true
-                PickTable { id: groups; objectName: "faultGroups"; width: parent.width; heads: ["Avería", "Iguales", "Se nota con"]; shares: [10, 7, 22]; least: 80; rows: root.v.groups ?? []; now: root.v.pick ?? -1; onChosen: i => logicfaults.pick(i) }
+                PickTable { id: groups; objectName: "faultGroups"; width: parent.width; heads: each.slim ? ["Avería", "Se nota con"] : ["Avería", "Iguales", "Se nota con"]; shares: each.slim ? [10, 16] : [10, 7, 22]; least: each.slim ? 60 : 80; rows: (root.v.groups ?? []).map(r => each.slim ? [r[0], r[2]] : r); now: root.v.pick ?? -1; onChosen: i => logicfaults.pick(i) }
             }
             Words { objectName: "faultWhy"; width: each.inside; color: Theme.ink; font.pixelSize: 14; text: root.v.why ?? "" }
             Words { objectName: "faultAlike"; width: each.inside; text: root.v.alike ?? "" }
@@ -101,7 +103,7 @@ Column {
                     spacing: 10
                     MonoText { height: 30; verticalAlignment: Text.AlignVCenter; font.pixelSize: 13; text: one.it.bits }
                     CommitField { objectName: "faultRead:" + one.it.bits; width: 30 + 12 * root.r.size; mono: true; readOnly: root.r.secret; name: "Medido con " + one.it.bits; value: one.it.read; onCommitted: text => logicfaults.read(one.it.m, text) }
-                    AcText { height: 30; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: one.it.off ? Theme.error_ink : Theme.secondary; text: one.it.read === "" ? "sin avería, " + one.it.good : one.it.off ? "tenía que dar " + one.it.good : "bien" }
+                    AcText { width: Math.max(60, hunt.inside - x); height: 30; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap; font.pixelSize: 12; color: one.it.off ? Theme.error_ink : Theme.secondary; text: one.it.read === "" ? "sin avería, " + one.it.good : one.it.off ? "tenía que dar " + one.it.good : "bien" }
                 }
             }
             Flow {
@@ -115,6 +117,7 @@ Column {
             Small { width: hunt.inside; text: "Se escribe un bit por salida" + (root.r.size > 1 ? ", en el orden " + root.r.outs : "") + ". Vale para una sola avería, en un cable o en una entrada de puerta." }
         }
     }
+    LogicProbe { visible: root.v.ready; width: root.width }
     AcCard {
         id: drill
         width: root.width
@@ -135,7 +138,7 @@ Column {
                 AcButton { objectName: "faultJudge"; small: true; kind: "primary"; text: "Corregir"; onClicked: logicfaults.answer(mine.text) }
                 AcButton { objectName: "faultReveal"; small: true; text: root.h.shown ? "Ocultar la solución" : "Ver la solución"; onClicked: logicfaults.reveal() }
                 AcButton { objectName: "faultAnother"; small: true; text: "Otro"; onClicked: logicfaults.another() }
-                AcButton { objectName: "faultStudy"; small: true; kind: "ghost"; text: "Verlo arriba"; onClicked: logicfaults.study() }
+                AcButton { objectName: "faultStudy"; visible: root.h.canStudy; small: true; kind: "ghost"; text: "Verlo arriba"; onClicked: logicfaults.study() }
             }
             AcText { objectName: "faultVerdict"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: root.h.good ? Theme.success_ink : Theme.error_ink; text: (root.h.good && root.h.said !== "" ? "✓ " : "") + root.h.said }
             Repeater { model: root.h.steps; Line { required property string modelData; objectName: "faultSolution"; width: drill.inside; text: modelData } }
