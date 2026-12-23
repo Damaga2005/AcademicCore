@@ -185,3 +185,21 @@ F3.1 COMPLETE / CERTIFIED
   la calidad con documentos reales.
 - El análisis de guías docentes sigue leyendo el PDF como texto corrido
   (sin tablas, imágenes ni OCR), para no partir filas.
+
+### Segunda tanda (2026-12-23, no recertificada)
+
+- Formatos indexados y convertibles a documento: DOCX, PPTX (diapositivas en
+  orden, con notas), ODT/ODP/ODS, XLSX, CSV/TSV, IPYNB. También se indexan
+  dentro de un ZIP. No se leen DOC/PPT/XLS antiguos ni dibujos o gráficos.
+- Texto que no es UTF-8 (Windows-1252, UTF-16): se indexa.
+- Búsqueda: los aciertos en el título van primero, las palabras de 4+ letras
+  casan por prefijo y lo escrito entre comillas es una frase exacta.
+- PDF: se quitan cabeceras, pies y números de página repetidos, y se reconstruyen
+  párrafos, títulos y listas. Son heurísticas sobre el texto: pueden confundir
+  un título con una línea o una lista, y no resuelven páginas a dos columnas.
+- El documento generado (OCR incluido) se indexa y sobrevive a «Reindexar».
+- Interfaz: importar varios archivos o una carpeta, y convertir en segundo plano.
+- Los recursos ya importados en estos formatos se vuelven buscables al pulsar
+  «Reindexar».
+- Evidencia: `tests/test_f2_f3_formats.py`, con archivos sintéticos mínimos, no
+  generados por Office ni LibreOffice.

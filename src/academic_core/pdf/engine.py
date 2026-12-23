@@ -13,6 +13,7 @@ from abc import ABC, abstractmethod
 
 from academic_core.documents import ast as A
 from academic_core.documents import limits as L
+from academic_core.pdf.layout import blocks as text_blocks, strip_running
 from academic_core.pdf.tables import split_blocks, table_node
 
 MAX_IMAGES = 500
@@ -204,6 +205,10 @@ class PDFEngine:
         images = self.backend.page_images(data) if put or ocr else []
         blocks: list = []
         empty = found_tables = pictures = read_by_ocr = ocr_pages = unreadable = 0
+        removed = 0
+        if tables:
+            pages, removed = strip_running(pages)
+            layouts, _same_lines = strip_running(layouts)
         for i, text in enumerate(pages):
             body: list = []
             parts = split_blocks(layouts[i]) if i < len(layouts) else []
@@ -213,9 +218,9 @@ class PDFEngine:
                         body.append(table_node(value))
                         found_tables += 1
                     else:
-                        body.append(A.paragraph((A.text(value),)))
+                        body.extend(text_blocks(value))
             elif text.strip():
-                body.append(A.paragraph((A.text(text.strip()),)))
+                body.extend(text_blocks(text) if tables else [A.paragraph((A.text(text.strip()),))])
             every = images[i] if i < len(images) else []
             found = [(name, png) for name, png in every if png]
             unreadable += len(every) - len(found)
@@ -229,7 +234,7 @@ class PDFEngine:
                         seen.append("")
                 joined = "\n".join(x for x in seen if x)
                 if joined:
-                    body.append(A.paragraph((A.text(joined),)))
+                    body.extend(text_blocks(joined))
                     read_by_ocr += 1
             if not body:
                 empty += 1
@@ -246,6 +251,8 @@ class PDFEngine:
             warnings.append(f"{found_tables} table(s) detected from column alignment: check them")
         if read_by_ocr:
             warnings.append(f"{read_by_ocr} page(s) read by OCR: text may contain errors")
+        if removed:
+            warnings.append(f"{removed} repeated header/footer or page-number line(s) removed")
         if unreadable:
             warnings.append(f"{unreadable} image(s) could not be read (is Pillow installed?)")
         history = [{"parser": f"pdf-{self.backend.name}", "version": self.backend.version,

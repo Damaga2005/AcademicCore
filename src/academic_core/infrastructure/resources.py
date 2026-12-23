@@ -14,13 +14,23 @@ from academic_core.infrastructure.database import Database
 
 
 def _match_expr(query: str) -> str:
-    """Turn free user text into a safe FTS5 MATCH expression: alphanumeric
-    tokens AND-ed, each double-quoted (hyphens/quotes in input can never
-    become operators or column references)."""
-    tokens = re.findall(r"[\w]+", query, re.UNICODE)
-    if not tokens:
-        return '"__no_match_possible__"'
-    return " AND ".join('"' + t.replace('"', '""') + '"' for t in tokens)
+    """Turn free user text into a safe FTS5 MATCH expression, AND-ed.
+
+    Every word is double-quoted (hyphens/quotes in input can never become
+    operators or column references). Words of 4+ characters also match their
+    prefix (plurals, partial typing); text typed between quotes is an exact
+    phrase.
+    """
+    terms = []
+    for index, chunk in enumerate(query.split('"')):
+        words = re.findall(r"[\w]+", chunk, re.UNICODE)
+        if not words:
+            continue
+        if index % 2 and query.count('"') % 2 == 0:
+            terms.append('"' + " ".join(words) + '"')
+        else:
+            terms.extend(f'"{w}"*' if len(w) >= 4 else f'"{w}"' for w in words)
+    return " AND ".join(terms) if terms else '"__no_match_possible__"'
 
 
 class SqliteResourceRecords:
@@ -163,6 +173,8 @@ class FtsResourceIndexer:
             " AND (? = '' OR f.kind = ?)"
             " AND (? = '' OR EXISTS (SELECT 1 FROM resource_refs r"
             "      WHERE r.resource_id = f.stable_id AND r.subject_id = ?))"
+            # title hits first: weights for (stable_id, kind, title, body)
+            " ORDER BY bm25(resources_fts, 0.0, 0.0, 10.0, 1.0), f.stable_id"
             " LIMIT ?",
             (_match_expr(query), kind, kind, subject, subject, limit)).fetchall()
         out = [{"stable_id": r["stable_id"], "kind": r["kind"],

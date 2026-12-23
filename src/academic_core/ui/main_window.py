@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QThreadPool, Signal
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
@@ -21,12 +21,14 @@ from PySide6.QtWidgets import (
 
 from academic_core import __version__
 from academic_core import startup_profile as profile
+from academic_core.application.ingest_batch import import_files, import_folder
 from academic_core.ui import motion, routes
 from academic_core.ui import dialogs
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.dialogs import confirm, prompt_form
 from academic_core.ui.shell import NavTree, TopBar
 from academic_core.ui.workspace import PageHeader
+from academic_core.ui.workers import ServiceWorker
 from academic_core.ui.state_store import push_recent_route, shell_settings  # noqa: F401 (re-export)
 from academic_core.ui.theme import apply_saved_theme, apply_theme, save_mode
 from academic_core.ui import theme as _theme
@@ -181,6 +183,7 @@ class AcademicMainWindow(QMainWindow):
         self.btn_res_import = QPushButton("Importar archivo…")
         self.btn_res_reindex = QPushButton("Reindexar")
         self.btn_res_build = QPushButton("Generar documento")
+        self.btn_res_folder = QPushButton("Importar carpeta…")
         self.btn_res_export_md = QPushButton("Exportar MD")
         self.btn_res_export_html = QPushButton("Exportar HTML")
         # PageHeader (spec §8.1): P «Importar archivo…», S «Reindexar»; «…»: Generar
@@ -188,7 +191,7 @@ class AcademicMainWindow(QMainWindow):
         res_header = PageHeader()
         res_header.set_primary(self.btn_res_import)
         res_header.add_secondary(self.btn_res_reindex)
-        for b in (self.btn_res_build, self.btn_res_export_md, self.btn_res_export_html):
+        for b in (self.btn_res_folder, self.btn_res_build, self.btn_res_export_md, self.btn_res_export_html):
             res_row.addWidget(b)
             res_header.add_overflow_button(b)
         res_header.layout().setContentsMargins(12, 12, 12, 0)
@@ -550,6 +553,7 @@ class AcademicMainWindow(QMainWindow):
         self.btn_export.clicked.connect(self._export_json)
         self.btn_import.clicked.connect(self._import_json)
         self.btn_res_import.clicked.connect(self._import_resource)
+        self.btn_res_folder.clicked.connect(self._import_resource_folder)
         self.btn_res_reindex.clicked.connect(self._reindex_resources)
         self.btn_res_build.clicked.connect(self._build_document)
         self.btn_res_export_md.clicked.connect(lambda: self._export_document("md"))
@@ -1324,8 +1328,9 @@ class AcademicMainWindow(QMainWindow):
         if query:
             for h in self.app.fts.search(query, limit=50):
                 self._res_cache.append(h["stable_id"])
-                self.res_list.addItem(QListWidgetItem(
-                    f"{h['title']} [{h['kind']}] {h['stable_id']}"))
+                item = QListWidgetItem(f"{h['title']} [{h['kind']}] {h['stable_id']}")
+                item.setToolTip(h["snippet"])
+                self.res_list.addItem(item)
         else:
             for sid in self.app.records.all_ids():
                 res = self.app.records.get(sid)
@@ -1361,16 +1366,40 @@ class AcademicMainWindow(QMainWindow):
         self.res_detail.set_rows(rows)
 
     def _import_resource(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Importar recurso")
-        if not path:
-            return
-        try:
-            rep = self.app.ingest.import_file(path, subject_id=self._subject_id())
-        except Exception as e:
-            show_ui_error(self, e, "Importar")
-            return
-        dialogs.information(self, "Importar", f"{rep.outcome}: {rep.stable_id} v{rep.version}")
-        self._refresh_resources()
+        paths, _ = QFileDialog.getOpenFileNames(self, "Importar recursos")
+        if paths:
+            self._run_resource_job("Importar", lambda ingest, subject: import_files(ingest, paths, subject),
+                                   lambda report: report.summary())
+
+    def _import_resource_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Importar carpeta")
+        if folder:
+            self._run_resource_job("Importar", lambda ingest, subject: import_folder(ingest, folder, subject),
+                                   lambda report: report.summary())
+
+    def _run_resource_job(self, title: str, work, message) -> None:
+        """Run ``work(ingest, subject_id)`` off the UI thread; buttons stay disabled."""
+        subject = self._subject_id()
+        buttons = (self.btn_res_import, self.btn_res_folder, self.btn_res_build, self.btn_res_reindex)
+        for button in buttons:
+            button.setEnabled(False)
+        worker = ServiceWorker(work, self.app.ingest, subject)
+
+        def done(result=None, error=None):
+            for button in buttons:
+                button.setEnabled(True)
+            self._resource_job = None
+            if error is not None:
+                show_ui_error(self, error, title)
+                return
+            dialogs.information(self, title, message(result))
+            self._refresh_resources()
+            self._show_resource()
+
+        worker.signals.finished.connect(lambda result: done(result))
+        worker.signals.failed.connect(lambda exc: done(error=exc))
+        self._resource_job = worker
+        QThreadPool.globalInstance().start(worker)
 
     def _reindex_resources(self) -> None:
         n = self.app.ingest.reindex()
@@ -1382,14 +1411,10 @@ class AcademicMainWindow(QMainWindow):
         if not sid:
             dialogs.warning(self, "Documento", "Elige primero un recurso")
             return
-        try:
-            summary = self.app.documents.build(sid)
-        except Exception as e:
-            show_ui_error(self, e, "Documento")
-            return
-        dialogs.information(self, "Documento",
-                                f"{summary['parser']}: {summary['blocks']} bloques")
-        self._show_resource()
+        documents = self.app.documents
+        self._run_resource_job(
+            "Documento", lambda _ingest, _subject: documents.build(sid),
+            lambda summary: "\n".join([f"{summary['parser']}: {summary['blocks']} bloques", *summary["warnings"]]))
 
     def _export_document(self, fmt: str) -> None:
         sid = self._selected_resource_id()
@@ -1400,7 +1425,7 @@ class AcademicMainWindow(QMainWindow):
         if not rows:
             dialogs.warning(self, "Exportar", "Genera primero un documento")
             return
-        row = rows[0]
+        row = max(rows, key=lambda r: (r["resource_version"], r["created_at"]))
         if fmt == "md":
             out, filtr = self.app.documents.render_markdown(
                 sid, row["resource_version"], row["parser"]), "Markdown (*.md)"

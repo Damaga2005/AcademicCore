@@ -1,0 +1,235 @@
+"""Office formats, legacy encodings, search, batch import and PDF structure."""
+
+from __future__ import annotations
+
+import io
+import zipfile
+
+import pytest
+
+from academic_core.application.facade import AcademicApp
+from academic_core.application.ingest_batch import folder_files, import_folder
+from academic_core.config import Settings
+from academic_core.documents import ast as A
+from academic_core.documents import dispatch
+from academic_core.documents.decode import decode_text
+from academic_core.documents.plaintext import rows_as_lines, to_text
+from academic_core.pdf.engine import NativePDFBackend, PDFEngine
+from academic_core.pdf.layout import blocks, strip_running
+
+P = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"'
+AN = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+
+
+def _zip(members: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in members.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+def _slide(title: str, body: str) -> str:
+    shape = ('<p:sp><p:nvSpPr><p:nvPr>{ph}</p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>{t}</a:t></a:r></a:p>'
+             '</p:txBody></p:sp>')
+    return (f'<p:sld {P} {AN}><p:cSld><p:spTree>' + shape.format(ph='<p:ph type="title"/>', t=title)
+            + shape.format(ph="", t=body) + '</p:spTree></p:cSld></p:sld>')
+
+
+def _pptx() -> bytes:
+    return _zip({"ppt/slides/slide2.xml": _slide("Histeresis", "umbral doble"),
+                 "ppt/slides/slide1.xml": _slide("Comparadores", "salida saturada")})
+
+
+def _docx() -> bytes:
+    cell = "<w:tc><w:p><w:r><w:t>{}</w:t></w:r></w:p></w:tc>"
+    rows = "".join(f"<w:tr>{cell.format(a)}{cell.format(b)}</w:tr>" for a, b in (("Examen final", "60%"),
+                                                                                ("Practicas", "40%")))
+    return _zip({"word/document.xml":
+                 f'<w:document {W}><w:body><w:p><w:r><w:t>Transformada de Laplace</w:t></w:r></w:p>'
+                 f'<w:tbl>{rows}</w:tbl></w:body></w:document>'})
+
+
+def _odt() -> bytes:
+    ns = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+          'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"')
+    return _zip({"content.xml": f'<office:document-content {ns}><office:body><office:text>'
+                                '<text:h text:outline-level="1">Semiconductores</text:h>'
+                                '<text:p>nivel de <text:span>Fermi</text:span> intrinseco</text:p>'
+                                '</office:text></office:body></office:document-content>'})
+
+
+@pytest.fixture
+def core(tmp_path, monkeypatch):
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path / "data"))
+    app = AcademicApp(Settings.load())
+    app.settings.ensure_dirs()
+    yield app
+
+
+def test_pptx_slides_in_order():
+    doc, _w, name, _v = dispatch.parse(_pptx(), "t.pptx")
+    assert name == "pptx" and [s.attrs["title"] for s in doc.children] == ["1. Comparadores", "2. Histeresis"]
+    assert "salida saturada" in to_text(doc)
+
+
+def test_docx_rows_stay_on_one_line():
+    doc, *_ = dispatch.parse(_docx(), "g.docx")
+    assert "Examen final  60%" in to_text(doc)
+    assert "table" not in [n.kind for n in rows_as_lines(doc).children]
+
+
+def test_odt_headings_and_nested_text():
+    doc, *_ = dispatch.parse(_odt(), "a.odt")
+    assert [n.kind for n in doc.children] == ["heading", "paragraph"] and "Fermi intrinseco" in to_text(doc)
+
+
+def test_entity_declarations_are_rejected():
+    bomb = '<!DOCTYPE x [<!ENTITY a "aaaa">]><office:x xmlns:office="o">&a;</office:x>'
+    with pytest.raises(Exception, match="SECURITY"):
+        dispatch.parse(_zip({"content.xml": bomb}), "a.odt")
+
+
+def test_legacy_encoding_is_read():
+    assert decode_text("tensión àèç".encode("cp1252")) == "tensión àèç"
+    assert decode_text("hola".encode("utf-16")) == "hola"
+    assert decode_text(b"\x00\x01\x02") is None
+
+
+def test_office_files_are_searchable_and_buildable(core, tmp_path):
+    folder = tmp_path / "apuntes"
+    (folder / "sub").mkdir(parents=True)
+    (folder / "temas.pptx").write_bytes(_pptx())
+    (folder / "sub" / "guia.docx").write_bytes(_docx())
+    (folder / "sub" / "viejo.txt").write_bytes("señal periódica".encode("cp1252"))
+    (folder / ".oculto").write_text("x")
+    (folder / "setup.exe").write_bytes(b"MZ")
+    (folder / "malo.zip").write_bytes(b"PK\x03\x04 roto")
+    report = import_folder(core.ingest, folder)
+    assert (report.imported, report.skipped, [n for n, _ in report.failed]) == (3, 1, ["malo.zip"])
+    assert import_folder(core.ingest, folder).duplicates == 3
+    for query in ("saturada", "Laplace", "periódica", "comparador"):
+        assert core.fts.search(query), query
+    sid = core.fts.search("Laplace")[0]["stable_id"]
+    built = core.documents.build(sid)
+    assert built["parser"] == "docx-adapter" and built["blocks"] == 2
+    assert "Laplace" in core.documents.render_markdown(sid, 1, "docx-adapter")
+
+
+def test_title_hits_rank_first_and_quotes_mean_phrase(core):
+    core.ingest.import_bytes(b"una nota sobre filtros y algo de laplace y mas", "a.txt")
+    core.ingest.import_bytes(b"# laplace\ntexto", "laplace.md")
+    assert core.fts.search("laplace")[0]["title"] == "laplace"
+    assert core.fts.search('"sobre filtros"') and not core.fts.search('"filtros sobre"')
+
+
+def test_scanned_pdf_becomes_searchable_and_survives_reindex(core, monkeypatch):
+    Image = pytest.importorskip("PIL.Image")
+    buf = io.BytesIO()
+    Image.new("RGB", (100, 100), "white").save(buf, "PDF")
+    rep = core.ingest.import_bytes(buf.getvalue(), "escaneo.pdf")
+    monkeypatch.setattr("academic_core.application.documents.available_ocr", lambda: lambda png: "amperimetro")
+    assert not core.fts.search("amperimetro")
+    core.documents.build(rep.stable_id)
+    assert core.fts.search("amperimetro")
+    core.ingest.reindex()
+    assert core.fts.search("amperimetro")
+
+
+def test_running_headers_and_page_numbers_removed():
+    pages = [f"Apuntes de Circuitos\ncontenido {w}\nmas texto {w}\nfin {w}\n{n}"
+             for n, w in enumerate(("uno", "dos", "tres", "cuatro"), 1)]
+    cleaned, removed = strip_running(pages)
+    assert removed == 8 and cleaned[0] == "contenido uno\nmas texto uno\nfin uno"
+
+
+def test_structure_from_running_text():
+    text = ("2.1 Amplificador operacional\nEl amplificador tiene ganancia muy alta y se usa con realimenta-\n"
+            "ción negativa en casi todos los montajes habituales.\n• entrada inversora\n• entrada no inversora\n"
+            "y su corriente es nula.\n1. Abrir el fichero.\n2. Compilar.")
+    got = blocks(text)
+    assert [n.kind for n in got] == ["heading", "paragraph", "list", "paragraph", "paragraph"]
+    assert got[0].attrs["level"] == 3 and "realimentación" in got[1].children[0].attrs["value"]
+    assert len(got[2].children) == 2 and "corriente es nula" in to_text(A.Document(children=(got[2],)))
+    A.validate(A.Document(children=tuple(got)))
+
+
+def test_nothing_but_furniture_is_lost():
+    text = "Primera linea\nV = I R\nTABLA DE VALORES\n10 ohm"
+    joined = " ".join(to_text(A.Document(children=tuple(blocks(text)))).split())
+    assert joined == " ".join(text.split())
+
+
+def test_folder_listing_does_not_follow_links(tmp_path):
+    (tmp_path / "fuera").mkdir()
+    (tmp_path / "fuera" / "s.txt").write_text("x")
+    inside = tmp_path / "dentro"
+    inside.mkdir()
+    try:
+        (inside / "enlace").symlink_to(tmp_path / "fuera", target_is_directory=True)
+        (inside / "s2").symlink_to(tmp_path / "fuera" / "s.txt")
+    except OSError:
+        pytest.skip("symlinks not available")
+    assert folder_files(inside) == ([], 0)
+
+
+def test_pdf_document_keeps_every_word():
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    for page in range(1, 5):
+        c.drawString(72, 800, "Curso de prueba")
+        c.drawString(72, 700, f"Contenido propio de la hoja {'abcd'[page - 1]}.")
+        c.drawString(300, 40, str(page))
+        c.showPage()
+    c.save()
+    doc = PDFEngine(NativePDFBackend()).to_document(buf.getvalue())
+    text = to_text(doc)
+    assert "Curso de prueba" not in text and all(f"hoja {x}." in text for x in "abcd")
+    assert any("removed" in w for w in doc.history[0]["warnings"])
+
+
+def test_xlsx_inline_and_rich_shared_strings():
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    rel = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    data = _zip({
+        "xl/workbook.xml": f'<workbook {ns} {rel}><sheets><sheet name="N" r:id="r1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
+                                      'relationships"><Relationship Id="r1" Target="worksheets/sheet1.xml"/>'
+                                      '</Relationships>',
+        "xl/sharedStrings.xml": f'<sst {ns}><si><r><t>Poten</t></r><r><t>cia</t></r></si><si><t>Masa</t></si></sst>',
+        "xl/worksheets/sheet1.xml": f'<worksheet {ns}><sheetData><row><c r="A1" t="s"><v>0</v></c>'
+                                    '<c r="B1" t="s"><v>1</v></c></row><row><c r="A2" t="inlineStr"><is><t>Ana'
+                                    '</t></is></c><c r="B2"><v>7.5</v></c></row></sheetData></worksheet>'})
+    text = to_text(dispatch.parse(data, "c.xlsx")[0])
+    assert "Potencia  Masa" in text and "Ana  7.5" in text
+
+
+def test_files_written_by_openpyxl_and_python_docx():
+    openpyxl = pytest.importorskip("openpyxl")
+    docx = pytest.importorskip("docx")
+    book, out = openpyxl.Workbook(), io.BytesIO()
+    book.active.append(["Alumno", "Nota"])
+    book.active.append(["Ana", 7.5])
+    book.save(out)
+    assert "Alumno  Nota" in to_text(dispatch.parse(out.getvalue(), "c.xlsx")[0])
+    document, out = docx.Document(), io.BytesIO()
+    document.add_heading("Filtros activos", 1)
+    document.add_paragraph("frecuencia de corte")
+    document.save(out)
+    doc = dispatch.parse(out.getvalue(), "a.docx")[0]
+    assert doc.children[0].kind == "heading" and "frecuencia de corte" in to_text(doc)
+
+
+def test_odp_slides_without_page_number_fields():
+    ns = ('xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+          'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+          'xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" '
+          'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"')
+    frame = '<draw:frame presentation:class="{c}"><draw:text-box><text:p>{t}</text:p></draw:text-box></draw:frame>'
+    page = "<draw:page>" + frame.format(c="title", t="Diodos") + frame.format(c="page-number", t="99") + "</draw:page>"
+    data = _zip({"content.xml": f"<office:document-content {ns}><office:body><office:presentation>{page}{page}"
+                                "</office:presentation></office:body></office:document-content>"})
+    doc = dispatch.parse(data, "b.odp")[0]
+    assert [n.attrs["title"] for n in doc.children] == ["Slide 1", "Slide 2"] and "99" not in to_text(doc)

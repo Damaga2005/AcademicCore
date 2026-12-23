@@ -115,6 +115,9 @@ class IngestionService:
                             resource_id=resource_id, content_hash=content_hash,
                             size=len(data))
 
+    #: set by the app facade: ``(resource_id, version) -> text`` of a built document
+    derived_text = None
+
     # -- pipeline core ---------------------------------------------------------
     def _commit(self, *, kind: str, filename: str, source: str, origin: str,
                 subject_id: str | None, resource_id: str | None,
@@ -209,7 +212,10 @@ class IngestionService:
                 raw = self.blobs.get_bytes(cur.content_hash)
                 ext = _af(res.kind, cur.provenance.original_filename).extract(
                     raw, cur.provenance.original_filename)
-                bodies[sid] = (res.kind, res.title, ext.text)
+                text = ext.text
+                if not text.strip() and self.derived_text is not None:  # e.g. a scanned PDF read by OCR
+                    text = self.derived_text(sid, cur.version)
+                bodies[sid] = (res.kind, res.title, text)
             except Exception:
                 bodies[sid] = (res.kind, res.title, "")
             if progress:

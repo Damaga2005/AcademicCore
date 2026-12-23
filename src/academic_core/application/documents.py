@@ -11,7 +11,13 @@ import json
 from datetime import datetime, timezone
 
 from academic_core.documents import ast as A
+from academic_core.documents import dispatch
+from academic_core.documents.decode import decode_text
+from academic_core.documents.plaintext import rows_as_lines, to_text
 from academic_core.infrastructure.pdf_ocr import available_ocr
+
+
+MAX_INDEX_CHARS = 200_000
 
 
 def _utcnow() -> str:
@@ -19,10 +25,11 @@ def _utcnow() -> str:
 
 
 class DocumentService:
-    def __init__(self, blobs, records, db):
+    def __init__(self, blobs, records, db, indexer=None):
         self.blobs = blobs
         self.records = records
         self.db = db
+        self.indexer = indexer
 
     # -- F15 render helpers (D1 AI-001: UI never imports documents.*) ----
     def render_markdown(self, resource_id: str, version: int,
@@ -51,13 +58,16 @@ class DocumentService:
         if parser == "auto":
             parser = {"html": "html", "markdown": "markdown", "text": "markdown",
                       "pdf": "pdf"}.get(kind, "none")
+            if parser == "none" and dispatch.handles(ver.provenance.original_filename):
+                parser = "office"
+        warnings: list[str] = []
         if parser == "html":
             doc = html_parser.parse_html(
                 raw, put=self.blobs.put_bytes,
                 filename=ver.provenance.original_filename)
             pname, pver = html_parser.PARSER_NAME, html_parser.PARSER_VERSION
         elif parser == "markdown":
-            text = raw.decode("utf-8", errors="replace")
+            text = decode_text(raw) or ""
             doc = markdown_parser.parse_markdown(
                 text, ver.provenance.original_filename)
             pname, pver = markdown_parser.PARSER_NAME, markdown_parser.PARSER_VERSION
@@ -67,6 +77,9 @@ class DocumentService:
             doc = engine.to_document(raw, resource_id, ver.version,
                                      put=self.blobs.put_bytes, ocr=available_ocr())
             pname, pver = "pdf-native", "3.1"
+        elif parser == "office":
+            doc, warnings, pname, pver = dispatch.parse(raw, ver.provenance.original_filename,
+                                                        put=self.blobs.put_bytes)
         else:
             raise ValueError(f"no document parser for kind={kind}")
         A.validate(doc)
@@ -75,12 +88,28 @@ class DocumentService:
         cx.execute("INSERT OR REPLACE INTO documents(resource_id, resource_version,"
                    " parser, parser_version, created_at, ast_json, warnings)"
                    " VALUES (?,?,?,?,?,?,?)",
-                   (resource_id, ver.version, pname, pver, _utcnow(), payload, "[]"))
+                   (resource_id, ver.version, pname, pver, _utcnow(), payload,
+                    json.dumps(warnings, ensure_ascii=False)))
         cx.commit()
         cx.close()
+        for entry in doc.history:
+            warnings.extend(w for w in entry.get("warnings", ()) if w not in warnings)
+        # what was just derived (OCR included) becomes searchable
+        if self.indexer is not None and ver.version == res.current_version:
+            body = to_text(doc)
+            if body:
+                self.indexer.index(resource_id, res.kind, res.title, body[:MAX_INDEX_CHARS])
         return {"resource_id": resource_id, "version": ver.version,
                 "parser": pname, "blocks": len(doc.children),
-                "title": doc.meta.title}
+                "title": doc.meta.title, "warnings": warnings}
+
+    def derived_text(self, resource_id: str, version: int) -> str:
+        """Searchable text of the newest stored derivation ("" if none)."""
+        cx = self.db.connect()
+        row = cx.execute("SELECT ast_json FROM documents WHERE resource_id=? AND resource_version=?"
+                         " ORDER BY created_at DESC LIMIT 1", (resource_id, version)).fetchone()
+        cx.close()
+        return to_text(A.Document.from_dict(json.loads(row["ast_json"])))[:MAX_INDEX_CHARS] if row else ""
 
     def get(self, resource_id: str, version: int, parser: str) -> A.Document:
         cx = self.db.connect()
@@ -108,6 +137,10 @@ class DocumentService:
         if ver is None:
             raise ValueError(f"unknown version: {version}")
         raw = self.blobs.get_bytes(ver.content_hash)
+        name = ver.provenance.original_filename
+        if res.kind == "file" and dispatch.handles(name):
+            doc, _warnings, pname, pver = dispatch.parse(raw, name, put=self.blobs.put_bytes)
+            return (doc if layout else rows_as_lines(doc)), pname, pver
         if res.kind == "html":
             doc = html_parser.parse_html(
                 raw, put=self.blobs.put_bytes,
@@ -115,7 +148,7 @@ class DocumentService:
             return doc, html_parser.PARSER_NAME, html_parser.PARSER_VERSION
         if res.kind in ("markdown", "text"):
             doc = markdown_parser.parse_markdown(
-                raw.decode("utf-8", errors="replace"),
+                (decode_text(raw) or ""),
                 ver.provenance.original_filename)
             return doc, markdown_parser.PARSER_NAME, markdown_parser.PARSER_VERSION
         if res.kind == "document":

@@ -10,12 +10,14 @@ from __future__ import annotations
 import zipfile
 import zlib
 
+from academic_core.documents import dispatch
 from academic_core.documents.office_security import safe_open_zip
 from academic_core.domain.ports import ExtractedContent, ResourceExtractor
 from academic_core.errors import AdapterError, ValidationError
 
 #: per member, so one huge file cannot spend the whole budget
 MAX_MEMBER_TEXT_BYTES = 5 * 1024 * 1024
+CODE = (".py", ".c", ".h", ".cpp", ".java", ".m", ".v", ".vhd", ".vhdl", ".asm", ".tex")
 
 
 class ZipAdapter(ResourceExtractor):
@@ -50,7 +52,8 @@ class ZipAdapter(ResourceExtractor):
                 except UnsupportedType:
                     warnings.append(f"{info.filename}: listed only (not ingested)")
                     continue
-                if kind in ("file", "zip"):  # nested archives are never opened
+                if kind == "zip" or (kind == "file" and not dispatch.handles(info.filename)
+                                     and not info.filename.lower().endswith(CODE)):  # nested zips stay closed
                     continue
                 if info.file_size > MAX_MEMBER_TEXT_BYTES:
                     warnings.append(f"{info.filename}: too large, listed only")

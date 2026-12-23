@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from html.parser import HTMLParser
 
+from academic_core.documents.decode import decode_text
 from academic_core.domain.ports import ExtractedContent, ResourceExtractor
+from academic_core.resources.office_adapter import OfficeAdapter
 from academic_core.resources.zip_adapter import ZipAdapter
 
 MAX_INDEX_CHARS = 200_000
@@ -54,14 +56,10 @@ class LocalFileAdapter(ResourceExtractor):
         return kind == "file"
 
     def extract(self, data: bytes, filename: str) -> ExtractedContent:
-        if b"\x00" in data[:8192]:
+        text = decode_text(data)
+        if text is None:
             return ExtractedContent(is_binary=True, metadata={"size": len(data)},
                                     warnings=("binary content: not indexed",))
-        try:
-            text = data.decode("utf-8")
-        except UnicodeDecodeError:
-            return ExtractedContent(is_binary=True, metadata={"size": len(data)},
-                                    warnings=("non-utf8 bytes: not indexed",))
         if len(text) > MAX_INDEX_CHARS:
             return ExtractedContent(text[:MAX_INDEX_CHARS], truncated=True,
                                     metadata={"size": len(data)},
@@ -78,11 +76,10 @@ class MarkdownAdapter(ResourceExtractor):
         return kind in ("markdown", "text")
 
     def extract(self, data: bytes, filename: str) -> ExtractedContent:
-        try:
-            text = data.decode("utf-8")
-        except UnicodeDecodeError:
+        text = decode_text(data)
+        if text is None:
             return ExtractedContent(status="failed", metadata={"size": len(data)},
-                                    warnings=("markdown must be utf-8",))
+                                    warnings=("not a text file",))
         title = ""
         for line in text.splitlines():
             s = line.strip()
@@ -188,7 +185,7 @@ class PdfAdapter(ResourceExtractor):
 
 
 REGISTRY: tuple[ResourceExtractor, ...] = (
-    MarkdownAdapter(), HtmlAdapter(), PdfAdapter(), ZipAdapter(), LocalFileAdapter(),
+    MarkdownAdapter(), HtmlAdapter(), PdfAdapter(), ZipAdapter(), OfficeAdapter(), LocalFileAdapter(),
 )
 
 

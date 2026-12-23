@@ -73,10 +73,22 @@ def _xlsx_shared_strings(zf) -> list[str]:
         raise AdapterError("SECURITY: XLSX strings with ENTITY rejected",
                            code="AC-ADP-251")
     out = []
-    for el in ET.fromstring(raw).iter():
-        if el.tag.endswith("}t") and el.text:
-            out.append(el.text)
+    # one entry per <si>: rich text splits a string into several <t> runs
+    for el in ET.fromstring(raw):
+        if el.tag.endswith("}si"):
+            out.append(_string_item(el))
     return out
+
+
+def _string_item(item) -> str:
+    """Text of a shared or inline string, phonetic guides excluded."""
+    parts = []
+    for child in item:
+        if child.tag.endswith("}t"):
+            parts.append(child.text or "")
+        elif child.tag.endswith("}r"):
+            parts.extend(g.text or "" for g in child if g.tag.endswith("}t"))
+    return "".join(parts)
 
 
 def parse_xlsx(data: bytes, filename: str = "") -> tuple[A.Document, list[str]]:
@@ -128,7 +140,9 @@ def parse_xlsx(data: bytes, filename: str = "") -> tuple[A.Document, list[str]]:
                         formula = g.text.strip()
                     if g.tag.endswith("}v") and g.text:
                         v_text = g.text.strip()
-                if ctype == "s" and v_text.isdigit() and int(v_text) < len(strings):
+                if ctype == "inlineStr":
+                    value = next((_string_item(g) for g in el if g.tag.endswith("}is")), "")
+                elif ctype == "s" and v_text.isdigit() and int(v_text) < len(strings):
                     value = strings[int(v_text)]
                 else:
                     value = v_text
