@@ -37,6 +37,7 @@ from .qml_calendar import CalendarBridge
 from .qml_errors import ErrorsBridge
 from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
+from .qml_logic_calcs import LogicCalcsBridge, LogicPlaceBridge
 from .qml_logic_table import LogicTableBridge
 from .qml_mastery import DailyPlanBridge, MasteryBridge
 from .qml_mocks import MocksBridge
@@ -288,6 +289,10 @@ class Nav(QObject):
             if area:
                 self.asked.emit(f"engineering/{area}", tool)
             return
+        if key.startswith("digital:"):
+            self.go("engineering/digital-logic")
+            self.asked.emit("engineering/digital-logic", key[len("digital:"):])
+            return
         if key.startswith("exercise:"):
             self.exerciseRequested.emit(key[len("exercise:"):])
             return
@@ -436,7 +441,10 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     physics = PhysicsBridge(nav, widget)
     widget.rootContext().setContextProperty("physics", physics)
     widget.rootContext().setContextProperty("physex", PhysicsDrillBridge(nav, physics, widget))
-    widget.rootContext().setContextProperty("logictable", LogicTableBridge(nav, widget))
+    truth, place = LogicTableBridge(nav, widget), LogicPlaceBridge(nav, widget)
+    widget.rootContext().setContextProperty("logictable", truth)
+    widget.rootContext().setContextProperty("logic", place)
+    widget.rootContext().setContextProperty("logickit", LogicCalcsBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("physdata", PhysicsDataBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("physplay", PhysicsPlayBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("samples", SamplesBridge(nav, widget))

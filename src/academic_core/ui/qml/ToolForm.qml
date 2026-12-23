@@ -5,8 +5,10 @@ import QtQuick.Layouts
 
 AcCard {
     id: root
-    readonly property var v: kit.view
-    readonly property var r: kit.result
+    property var source: kit  // el puente: kit o logickit
+    readonly property var v: root.source.view
+    readonly property var r: root.source.result
+    property bool whole: false  // todos los pasos, si son muchos
     readonly property bool good: v.ready && r.error === ""
     component Label: AcText { font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.tertiary }
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary }
@@ -24,8 +26,8 @@ AcCard {
             Layout.alignment: Qt.AlignTop
             spacing: 6
             AcButton { objectName: "toolScreen"; visible: root.v.screen !== ""; small: true; text: "Ir a «" + root.v.screen + "»"; onClicked: nav.go("calculator:" + root.v.tool) }
-            AcButton { objectName: "toolExample"; visible: root.v.touched; small: true; text: "↺ Ejemplo"; onClicked: kit.example() }
-            AcButton { objectName: "toolCopy"; small: true; text: "Copiar"; enabled: root.good; onClicked: kit.copy() }
+            AcButton { objectName: "toolExample"; visible: root.v.touched; small: true; text: "↺ Ejemplo"; onClicked: root.source.example() }
+            AcButton { objectName: "toolCopy"; small: true; text: "Copiar"; enabled: root.good; onClicked: root.source.copy() }
         }
     }
     Flow {
@@ -40,7 +42,7 @@ AcCard {
                 required property int index
                 width: root.v.fields[index]?.wide ? inputs.width : inputs.cell
                 item: root.v.fields[index] ?? ({"name": "", "symbol": "", "unit": "", "note": "", "kind": "text", "value": "", "options": [], "usual": "", "needed": true})
-                onCommitted: text => kit.put(item.name, text)
+                onCommitted: text => root.source.put(item.name, text)
             }
         }
     }
@@ -57,13 +59,27 @@ AcCard {
     Column {
         objectName: "toolResult"
         visible: root.good
-        opacity: kit.busy ? 0.6 : 1
+        opacity: root.source.busy ? 0.6 : 1
         width: parent.width
         spacing: 12
+        AcText {
+            objectName: "toolHeadline"
+            readonly property bool words: /[a-záéíóúñ]{4,}/.test(text)
+            visible: text !== ""
+            width: parent.width
+            wrapMode: Text.Wrap
+            font.family: words ? Theme.font : "monospace"
+            font.pixelSize: words ? 18 : text.length > 60 ? 15 : 22
+            font.weight: Font.DemiBold
+            text: root.r.headline ?? ""
+            Accessible.name: "Resultado: " + text
+        }
         AcTag { objectName: "toolSeal"; limit: parent.width; tone: root.r.checked ? "ok" : "warn"; text: (root.r.checked ? "✓ Comprobado · " : "Sin comprobar · ") + root.r.verdict }
         AcText { objectName: "toolUnused"; visible: root.r.unused !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.warning_ink; text: "No se usa con los demás datos: " + root.r.unused + ". El resultado es el mismo sin ello." }
         SimKpis { width: parent.width; rows: root.r.values }
-        AcPlot { objectName: "toolPlot"; visible: !!kit.figure; width: parent.width; height: 240; figure: kit.figure }
+        Repeater { model: root.r.warnings ?? []; WarnNote { required property string modelData; objectName: "toolWarning"; text: modelData } }
+        Repeater { model: root.r.sheets ?? []; LogicSheet { required property var modelData; objectName: "toolSheet"; width: root.width - 2 * Theme.card_x; sheet: modelData } }
+        AcPlot { objectName: "toolPlot"; visible: !!root.source.figure; width: parent.width; height: 240; figure: root.source.figure }
         Repeater {
             model: root.r.tables
             Column {
@@ -85,9 +101,15 @@ AcCard {
             border.color: Theme.hairline
             MonoText { id: formula; objectName: "toolFormula"; x: 10; y: 7; width: parent.width - 20; wrapMode: Text.Wrap; text: root.r.formula }
         }
+        Flow {
+            visible: (root.v.actions ?? []).length > 0
+            width: parent.width
+            spacing: 8
+            Repeater { model: root.v.actions ?? []; AcButton { required property string modelData; required property int index; objectName: "toolNext"; small: true; text: modelData + " →"; onClicked: root.source.act(index) } }
+        }
         Label { visible: root.r.steps.length > 0; text: "Cómo se calcula" }
         Repeater {
-            model: root.r.steps
+            model: root.whole || root.r.steps.length <= 14 ? root.r.steps : root.r.steps.slice(0, 10)
             RowLayout {
                 id: step
                 required property var modelData
@@ -106,6 +128,7 @@ AcCard {
                 }
             }
         }
+        AcButton { objectName: "toolWhole"; visible: root.r.steps.length > 14; small: true; text: root.whole ? "Ver menos" : "Ver los " + root.r.steps.length + " pasos"; onClicked: root.whole = !root.whole }
         Words { visible: root.r.assumptions.length > 0; text: "Hipótesis: " + root.r.assumptions.join(" · ") }
     }
     Rectangle { width: parent.width; height: 1; color: Theme.hairline }

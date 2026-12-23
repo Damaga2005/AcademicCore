@@ -133,6 +133,12 @@ def calculators() -> list[Entry]:
                   "calculadora", f"{key} {inputs}") for key, title, inputs in calculadoras()]
 
 
+def digital_calculators() -> list[Entry]:
+    """Las de «Lógica digital», que tienen su propia pantalla."""
+    from academic_core.application.logic_calcs import CALCS, group_of
+    return [Entry(CALCULATOR, str(c.titulo), f"Calculadora · Lógica digital · {group_of(k)}", f"digital:{k}", "calculadora", k) for k, c in CALCS.items()]
+
+
 def inside_documents(core, query: str, limit: int = PER_GROUP) -> list[Entry]:
     """Donde aparece ``query`` dentro de los documentos, con su página si se sabe."""
     files = {}

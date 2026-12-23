@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: calculadoras (UI-11), en la rama `ui/qml-base`
+
+- 48 calculadoras digitales en QML: bases, enteros con signo, multiplicar y dividir, códigos, coma fija y flotante, detección y corrección de errores, conversión A/D, tiempos, memorias, caché y UART.
+- 18 enseñan la cuenta como se hace en papel, con sus acarreos, restos o campos. Los resultados se pueden llevar a la calculadora que los comprueba o a la tabla de verdad.
+- Un número sin unidad en «Frecuencia máxima» o «Bus» se toma en ns o MHz, como dice su campo; el motor lo tomaba por segundos o hercios.
+- La búsqueda (Ctrl+K) también las encuentra.
+- Pruebas: `tests/test_logic_calcs.py` (hojas leídas de vuelta columna a columna, IEEE 754 contra `struct`, caché contra otra simulación, valores publicados de CRC, y datos sin sentido en todas) y `tests/test_qml_logic_calcs.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: de la tabla de verdad al circuito (UI-11), en la rama `ui/qml-base`
 
 - Primera pantalla de Lógica digital en QML. Se escribe una expresión o se toca la tabla, y salen la función, su mapa de Karnaugh con los grupos, las formas mínimas y el circuito.

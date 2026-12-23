@@ -73,7 +73,7 @@ class PaletteBridge(Bridge):
             return
         self.clearError()
         if not self._calculators:
-            self.run(self._store, P.calculators)
+            self.run(self._store, lambda: [*P.calculators(), *P.digital_calculators()])
         self._open, self._query = True, ""
         self._items = [P.Entry(P.ACTION, t, s, go, "acción", words) for t, s, go, words in ACTIONS] + places(self.nav)
         try:

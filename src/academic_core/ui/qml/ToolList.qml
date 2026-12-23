@@ -5,11 +5,12 @@ import QtQuick.Controls.Basic
 
 AcCard {
     id: root
+    property var source: kit  // el puente: kit o logickit
     property real most: 640  // alto máximo de la lista
-    readonly property var groups: kit.catalog.groups
+    readonly property var groups: root.source.catalog.groups
     signal chosen()
-    AcField { id: search; objectName: "toolSearch"; width: parent.width; placeholderText: "Buscar en " + kit.catalog.title.toLowerCase() + "…"; onEdited: kit.search(text); Accessible.name: placeholderText }
-    AcText { objectName: "noTools"; visible: root.groups.length === 0; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Ninguna calculadora encaja con «" + kit.catalog.query + "»." }
+    AcField { id: search; objectName: "toolSearch"; width: parent.width; placeholderText: "Buscar en " + root.source.catalog.title.toLowerCase() + "…"; onEdited: root.source.search(text); Accessible.name: placeholderText }
+    AcText { objectName: "noTools"; visible: root.groups.length === 0; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Ninguna calculadora encaja con «" + root.source.catalog.query + "»." }
     Flickable {
         id: view
         width: parent.width
@@ -43,14 +44,14 @@ AcCard {
                         AbstractButton {
                             id: row
                             required property var modelData
-                            readonly property bool on: kit.view.tool === modelData.id
+                            readonly property bool on: root.source.view.tool === modelData.id
                             objectName: "tool:" + modelData.id
                             width: group.width
                             text: modelData.title
                             leftPadding: 8; rightPadding: 6; topPadding: 6; bottomPadding: 6
                             Accessible.role: Accessible.ListItem
                             Accessible.selected: on
-                            onClicked: { kit.pick(modelData.id); root.chosen() }
+                            onClicked: { root.source.pick(modelData.id); root.chosen() }
                             Keys.onReturnPressed: clicked()
                             onVisualFocusChanged: if (visualFocus) view.reveal(row)
                             onOnChanged: if (on) { view.current = row; view.reveal(row) }
