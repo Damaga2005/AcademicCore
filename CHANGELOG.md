@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 — Escuchar en QML (UI-10, parcial), en la rama `ui/qml-base`
+
+- Un barrido, un tono, teclas de teléfono o un WAV: cómo suena al muestrear, el espectrograma y el espectro de un instante; las teclas se reconocen, también en una grabación. `domain/signals/sound_map.py`, `application/audio_study.py`, `ui/qml_audio.py`, `ui/qml/Listen*.qml`, `ui/qml/SoundPicture.qml`. Ruta nueva `engineering/listen`. Sin migración.
+- Comprobado en Linux (`offscreen`) por ficheros, sin tarjeta de sonido, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Escuchar».
+
 ## 2026-12-23 — Leer una DFT en QML (UI-10, parcial), en la rama `ui/qml-base`
 
 - De los picos y ceros de una gráfica a las frecuencias, L (con su intervalo) y las amplitudes, también con un multiplexor delante; generar la señal y leerla; y sacar un eco de su espectro. `domain/signals/dft_model.py`, `application/dft_study.py`, `ui/qml_dft.py`, `ui/qml/Dft*.qml`. Ruta nueva `engineering/dft`. Sin migración.

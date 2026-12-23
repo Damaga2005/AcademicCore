@@ -13,6 +13,7 @@ from academic_core.application.circuit_tools import AREAS
 from academic_core.application.projects import CLOSED
 
 from . import qml_base, routes, state_store
+from .qml_audio import AudioBridge
 from .qml_budget import BudgetBridge
 from .qml_bench import BenchBridge
 from .qml_coverage import CoverageBridge
@@ -415,6 +416,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("fou", FourierBridge(nav, widget))
     widget.rootContext().setContextProperty("mux", MultiplexBridge(nav, widget))
     widget.rootContext().setContextProperty("dft", DftBridge(nav, widget))
+    widget.rootContext().setContextProperty("ear", AudioBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))

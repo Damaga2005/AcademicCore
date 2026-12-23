@@ -34,6 +34,7 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 | [`closed_convolution.py`](closed_convolution.py) | Convolución y correlación en forma cerrada por tramos, en $n$ y en $t$. |
 | [`band_plan.py`](band_plan.py) | Reparto de bandas en FDM con racionales: $f_m$ mínima, solapes, márgenes de las portadoras y recuperación. |
 | [`dft_model.py`](dft_model.py) | Leer una DFT: $L$ por los ceros con su intervalo, y portadora, tono y amplitudes con un multiplexor delante. |
+| [`sound_map.py`](sound_map.py) | Espectrograma de un sonido, cambio de $f_m$ con filtro ideal y teclas DTMF dentro de una grabación. |
 | [`sampling_rules.py`](sampling_rules.py) | Plegado de frecuencias, $f_m$ válidas para una banda (también paso banda) y caída del convertidor D/A. |
 | [`fir_design.py`](fir_design.py) | Síntesis FIR por ventanas y muestreo en frecuencia, estimador Bellanger/Herrmann, clasificador de fase lineal (Tipos I a IV). |
 | [`iir_design.py`](iir_design.py) | Síntesis IIR por bilineal con prewarping, órdenes de Butterworth, Chebyshev I y Cauer/Elíptico (con integrales AGM exactas), secciones SOS y `sv_iir_d2`. |
