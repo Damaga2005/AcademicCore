@@ -100,6 +100,10 @@ def test_es110_tudelft_q1_energia_soporte_laplace():
     lo, hi = z.support(tol=1e-9)
     assert lo == pytest.approx(10.0, abs=0.02)
     assert hi == pytest.approx(12.0, abs=0.03)
+    # X(s) = e^{-5(s+1)} (1 - e^{-(s+1)}) / (s+1)
+    for s in (0.0, 1.0, 2.0):
+        oficial = math.exp(-5.0 * (s + 1.0)) * (1.0 - math.exp(-(s + 1.0))) / (s + 1.0)
+        assert xs.laplace_transform_at(s).real == pytest.approx(oficial, rel=0.02)
 
 
 def test_es111_tudelft_q3_dsf_exp_y_parseval():

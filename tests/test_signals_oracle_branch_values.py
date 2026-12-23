@@ -192,3 +192,27 @@ def test_inverse_reading_single_line_bins_match_numpy_dft(k):
     res = solve_inverse_spectrum(N=N, peaks=[(k, peak)], L_hint=L)
     assert res.tones[0].amplitude == pytest.approx(7.0)
     assert res.average_power == pytest.approx(float(np.mean(x**2)))
+
+
+def test_echo_reading_sampler_design_and_periodic_autocorrelation_match_numpy():
+    np = pytest.importorskip("numpy")
+    from academic_core.domain.signals.matched import echo_from_autocorrelation, periodic_autocorrelation
+    from academic_core.domain.signals.sampling import periodic_sampler_design
+
+    s = np.ones(20)
+    for a in (-0.8, 0.0, 0.3, 1.5):
+        x = np.concatenate([s, np.zeros(30)]) + a * np.concatenate([np.zeros(30), s])
+        got = echo_from_autocorrelation(float(x @ x), float(s @ s), 30.0)
+        assert (got.delay_s, got.a_abs) == pytest.approx((30.0, abs(a)))
+
+    v = np.random.default_rng(5).normal(size=37)
+    circ = np.fft.ifft(np.abs(np.fft.fft(v)) ** 2).real / v.size
+    assert periodic_autocorrelation(v) == pytest.approx(list(circ))
+
+    d = periodic_sampler_design(3000.0, 5, unit_time_s=1.0 / 40000.0)
+    assert (d.max_unit_time_s, d.f_o_hz, d.stopband_edge_hz) == pytest.approx((1.0 / 30000.0, 8000.0, 5000.0))
+    for bad in [lambda: echo_from_autocorrelation(0.5, 1.0, 1.0), lambda: periodic_autocorrelation([]),
+                lambda: periodic_sampler_design(3000.0, 5, unit_time_s=1e-3),
+                lambda: periodic_sampler_design(-1.0, 4)]:
+        with pytest.raises(SignalsError):
+            bad()

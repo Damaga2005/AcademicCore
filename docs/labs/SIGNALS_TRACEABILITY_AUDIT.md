@@ -1,6 +1,6 @@
 # Auditoría integral de trazabilidad — SignalsLab
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Foto del 2026-12-16 con añadidos; no se reescribe. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4217 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Foto del 2026-12-16 con añadidos; no se reescribe. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Registro consolidado de pendientes funcionales: [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md).
 **Base:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b` (2026-12-16).  
@@ -9,8 +9,8 @@ Registro consolidado de pendientes funcionales: [SIGNALS_PENDING_GAPS.md](SIGNAL
 
 ## Qué ha cambiado desde esta foto (revisado el 2026-12-23)
 
-- El corpus llega a ES-178; la auditoría vigente de la regla 11 cuenta 178 pruebas de examen, 157 que cumplen (ES-85 con una subpregunta sin comprobar) y 21 excluidas. Sustituye al triage de §9.2 (115/56).
-- La cifra de 520 tests es histórica: hoy 4217, 0 fallos, 9 omitidos o con fallo esperado (local, sin CI).
+- El corpus llega a ES-178; la auditoría vigente de la regla 11 cuenta 178 pruebas de examen, 157 que cumplen en lo que asertan (con 12 subpreguntas declaradas sin comprobar) y 21 excluidas. Sustituye al triage de §9.2 (115/56).
+- La cifra de 520 tests es histórica: hoy 4218, 0 fallos, 9 omitidos o con fallo esperado (local, sin CI).
 - El gate SG-25 tiene hoy 37 ítems (31 implementados y 6 de frontera), no 28.
 - De §7: la geometría de las gráficas se comprueba hoy vértice a vértice en los 23 widgets (`SIGNALS_UI_TABS.md` §2) y las entradas límite por familia están en `SIGNALS_EDGE_MATRIX.md`. Los límites que siguen abiertos, en `SIGNALS_ESTADO.md`.
 

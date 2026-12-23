@@ -455,6 +455,14 @@ def test_es159_kit_ws1920_a1g_y2_0():
     xs = _sig([(math.cos(-math.pi / 2.0 + i * dt) ** 2 if abs(-math.pi / 2.0 + i * dt) <= math.pi / 2.0 else 0.0)
                for i in range(4000)], origin=-math.pi / 2.0, step=dt, kind=SignalKind.ANALOG_MODEL)
     assert xs.integral() == pytest.approx(math.pi / 2.0, abs=1e-4)  # Y2(0) = area de y2
+    # Y2(f) = (pi/2)[sinc(pi f) + 0.5 (sinc(pi f - 1) + sinc(pi f + 1))] (Musterlosung,
+    # sinc(u) = sin(pi u)/(pi u))
+    def sinc(u):
+        return 1.0 if u == 0.0 else math.sin(math.pi * u) / (math.pi * u)
+    for f in (0.25, 0.7, 1.3):
+        pf = math.pi * f
+        oficial = (math.pi / 2.0) * (sinc(pf) + 0.5 * (sinc(pf - 1.0) + sinc(pf + 1.0)))
+        assert xs.fourier_transform_at_hz(f) == pytest.approx(oficial, abs=2e-3)
 
 
 def test_es160_kit_ws1920_a2_g1_polos():

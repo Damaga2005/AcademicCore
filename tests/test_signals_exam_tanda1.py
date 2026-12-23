@@ -22,6 +22,7 @@ from fractions import Fraction
 
 import pytest
 
+from academic_core.domain.signals.sampling import nyquist_min_rate_hz
 from academic_core.domain.signals.sampling import sample_rect_train
 
 from academic_core.application.signals_service import SignalsService as Svc
@@ -105,6 +106,7 @@ def test_es41_final_2025_reverberator_errata_en_apartado_7():
     assert stable is True and canc.a == -0.8 and canc.L == 50
     z = canc.process(y)
     assert max(abs(z[i] - x[i]) for i in range(4100, 4200)) < 1e-6
+    assert rv.impulse_response(count=5001).absolute_sum() == pytest.approx(5.0, abs=1e-6)  # S|h| = 5
 
 
 def test_es42_final_2025_rectificador_puerta_y_potencias():
@@ -213,6 +215,9 @@ def test_es45_final_2023q2_pulso_rectangular_h_y_salida():
     ys = xs.through_impulse_response(h)
     assert ys.dc_component == pytest.approx(0.25, abs=1e-9)
     assert ys.amplitude(1) == pytest.approx(0.0, abs=1e-9)
+    # H(f) = 2T sinc(Tf) e^{-j pi f T}, con su fase, en f = 20 Hz (formula oficial transcrita)
+    oficial = 2.0 * T * math.sin(math.pi * T * 20.0) / (math.pi * T * 20.0) * cmath.exp(-1j * math.pi * 20.0 * T)
+    assert h.fourier_transform_at_hz(20.0) == pytest.approx(oficial, abs=1e-4)
 
 
 def test_es46_final_2023q2_lectura_espectral_fundamental():
@@ -318,6 +323,8 @@ def test_es50_final_2021_06_exponencial_menos40db_y_muestreo():
 
     hs = exponential_t(A=1.0, tau=0.01, dt=1.0 / 50000.0, t_start=0.0, t_end=2.0 / 50000.0)
     assert float(hs.values[1]) == pytest.approx(0.9980, abs=5e-5)
+    # fs >= 32 kHz (oficial redondea 31.83 kHz)
+    assert nyquist_min_rate_hz([tf.cutoff_hz(drop_db=60.0)]) == pytest.approx(32000.0, abs=200.0)
 
 
 def test_es51_final_2021_06_tren_alternado_coeficientes():

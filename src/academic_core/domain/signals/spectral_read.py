@@ -204,6 +204,8 @@ def solve_inverse_spectrum(
             dft_magnitude=mag,
         )
         tones.append(tone)
+        if 2 * k_pos == N:
+            steps.append("   (bin de Nyquist: A es A*|cos(fase)|; la fase no se deduce del módulo)")
         f_str = f", f = {f_hz:.2f} Hz" if f_hz is not None else ""
         steps.append(
             f"   - {'Componente continua DC' if k_pos == 0 else 'Pico'} en k = {k_pos}: F = {F:.4f}{f_str} -> Amplitud A = {calc_str} = {A:.4f}"

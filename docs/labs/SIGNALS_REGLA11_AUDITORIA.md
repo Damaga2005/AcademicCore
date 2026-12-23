@@ -2,23 +2,23 @@
 
 Generado por `python tools/signals_regla11_audit.py --write`. Heurística sintáctica: ver el docstring de la herramienta para qué señala y sus límites. Una señal es una pista para revisar a mano, no una condena; la ausencia de señales no prueba el cumplimiento.
 
-Totales: 178 pruebas en los ficheros de examen; 75 con señales graves; 75 de ellas revisadas a mano.
+Totales: 178 pruebas en los ficheros de examen; 79 con señales graves; 79 de ellas revisadas a mano.
 
 Veredictos a mano (señaladas + vistas al leer): cumple: 157, no soportado: 0, excluido: 21, discrepancia: 0, parcial: 0, derivado: 0, sin motor: 0.
 
-Conteo de la regla 11: en ámbito 157 pruebas (excluidas con motivo: 21); resueltas por el motor y coincidentes con la oficial («cumple»): 157; discrepantes: 0; no soportadas (prueba entera): 0; subpreguntas no soportadas quitadas de pruebas «cumple»: 1; subpreguntas excluidas (respuesta no única o sin valor oficial): 3; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
+Conteo de la regla 11: en ámbito 157 pruebas (excluidas con motivo: 21); resueltas por el motor y coincidentes con la oficial («cumple»): 157; discrepantes: 0; no soportadas (prueba entera): 0; subpreguntas no soportadas quitadas de pruebas «cumple»: 12; subpreguntas excluidas (respuesta no única o sin valor oficial): 4; estados heredados sin cerrar («parcial», «derivado», «sin motor»): 0. Solo «cumple» cuenta como resuelto por el motor.
 
 Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimiento NO está verificado).
 
 | Fichero | Pruebas | Con señales graves | Revisadas | Señales por fórmula (informativas) |
 |---|---|---|---|---|
-| `test_signals_exam_acceptance.py` | 24 | 5 | 5 | 4 |
-| `test_signals_exam_global.py` | 27 | 12 | 12 | 11 |
+| `test_signals_exam_acceptance.py` | 24 | 6 | 6 | 4 |
+| `test_signals_exam_global.py` | 27 | 13 | 13 | 11 |
 | `test_signals_exam_global2.py` | 36 | 18 | 18 | 21 |
 | `test_signals_exam_group_delay_detection.py` | 9 | 1 | 1 | 0 |
 | `test_signals_exam_practice_cases.py` | 13 | 3 | 3 | 1 |
 | `test_signals_exam_tanda1.py` | 22 | 11 | 11 | 11 |
-| `test_signals_exam_tanda2.py` | 24 | 11 | 11 | 10 |
+| `test_signals_exam_tanda2.py` | 24 | 13 | 13 | 10 |
 | `test_signals_exam_tanda3.py` | 23 | 14 | 14 | 15 |
 
 ## Pruebas con señales graves
@@ -26,22 +26,24 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | Fichero | Prueba | Tipo | Líneas | Revisión |
 |---|---|---|---|---|
 | `test_signals_exam_acceptance.py` | `test_es02_exam_2019_radar_propagation_delay_dft` | cuenta sobre la salida | 143, 144, 146 | cumple: fm, longitudes, Nmin por delay_estimation_plan; t0=pos/fm por delay_from_peak_index; método de 4 pasos por correlate_via_dft_flip |
-| `test_signals_exam_acceptance.py` | `test_es09_exam_2024_accumulator_regimes_and_dtmf` | búsqueda | 391 | cumple: tonos en Hz por sample_tones y bins por bin_of_hz (migrado) |
-| `test_signals_exam_acceptance.py` | `test_es14_exam_2022_cascade_delay_exponential_convolution` | búsqueda | 588 | excluido: solución oficial no localizada: la forma cerrada no se puede atribuir a la fuente |
-| `test_signals_exam_acceptance.py` | `test_es18_exam_2023_12_20_radar_pulse_compression` | dato calculado | 696 | excluido: sin fuente: el parcial del 20-12-2023 no tiene ejercicio de radar; datos D y alfa elegidos por la prueba |
-| `test_signals_exam_acceptance.py` | `test_es19_exam_2020_01_10_final_musical_tremolo_am` | cuenta sobre la salida | 751, 759 | cumple: apartados 1-8 desde el enunciado real (z0 triangular): verify_continuous_system_properties, analyze_signal(triangle_wave_t), modulated_rect_harmonic_selector, through_impulse_response, max_input_bandwidth_after_product_hz; errata oficial x2 en las rayas 390/410 Hz asertada con el valor correcto |
-| `test_signals_exam_global.py` | `test_es111_tudelft_q3_dsf_exp_y_parseval` | búsqueda, dato calculado | 119, 121, 122, 123, 125, 126, 128 | cumple: coeficientes y Px por el analizador; sum 1/(1+k^2)=pi coth(pi) por parseval_series_sum (errata oficial pi tanh(pi) asertada fuera de tolerancia) |
-| `test_signals_exam_global.py` | `test_es114_tudelft_q6_polos_realizacion` | dato calculado | 177 | cumple: esperado = raíces cerradas (errata oficial documentada); conclusión «inestable» oficial |
-| `test_signals_exam_global.py` | `test_es115_mit_f11_q1_z_transform` | cuenta sobre la salida | 199, 200, 201, 202 | cumple: a simbólico: X(z) por z_transform de un sumatorio de impulsos; igualdad exacta con las dos formas oficiales |
-| `test_signals_exam_global.py` | `test_es118_mit_f11_q6_filtro_delta_menos_delta3` | dato calculado | 250 | cumple: |H| oficial 2|sin(3Ω/2)| en puntos; lectura con response_at_omega |
-| `test_signals_exam_global.py` | `test_es119_mit_s10_q1_z_escalonada` | cuenta sobre la salida | 265, 266, 267 | cumple: alpha simbólico: X(z) por separación polifásica de floor(n/3) y ROC por roc_radius |
-| `test_signals_exam_global.py` | `test_es121_mit_s10_q4_feedback_G` | dato calculado | 298 | cumple: H por from_straight_line_magnitude (esquinas 1, 3, 9 y 2/27 de la figura; fase mínima), G por open_loop_from_closed_loop; coincide con la 1.ª de las 4 soluciones oficiales |
-| `test_signals_exam_global.py` | `test_es124_stanford2006_q1_operador_promedio` | cuenta sobre la salida, dato calculado | 365 | cumple: h, n simbólicos: núcleo del operador y multiplicador sinc(2nh) por fourier_series_multiplier |
-| `test_signals_exam_global.py` | `test_es126_eth_p1_tono_por_recursivo` | búsqueda, dato calculado | 388, 390, 394 | cumple: a=-√3/3 es dato; el bucle solo compara muestras con la salida oficial |
-| `test_signals_exam_global.py` | `test_es127_eth_p2_muestreo_periodo_dft` | dato calculado | 408, 409 | cumple: Ts por nyquist_max_period_s, N0 por fundamental_period_samples, x[n] por dfs_synthesis |
-| `test_signals_exam_global.py` | `test_es132_gate_q16_polos_estable_causal` | dato calculado | 486 | cumple: coeficientes 5/6, 1/6, 1/3 transcritos del enunciado |
-| `test_signals_exam_global.py` | `test_es134_gate_q46_ancho_99pct_energia` | dato calculado | 524 | cumple: B por energy_bandwidth_hz dentro del intervalo oficial (migrado) |
-| `test_signals_exam_global.py` | `test_es135_gate_q58_ortogonalidad` | cuenta sobre la salida, dato calculado | 540, 541, 543 | cumple: n simbólico: productos internos exactos (orthogonality_report) y armónico (is_harmonic_of); clave A;C;D del answer key oficial |
+| `test_signals_exam_acceptance.py` | `test_es09_exam_2024_accumulator_regimes_and_dtmf` | búsqueda | 396 | cumple: tonos en Hz por sample_tones y bins por bin_of_hz (migrado) |
+| `test_signals_exam_acceptance.py` | `test_es14_exam_2022_cascade_delay_exponential_convolution` | búsqueda | 596 | excluido: solución oficial no localizada: la forma cerrada no se puede atribuir a la fuente |
+| `test_signals_exam_acceptance.py` | `test_es16_exam_2014_10_22_echo_system_and_inverse_canceler` | dato calculado | 662 | cumple: a, M del enunciado; |p| oficial |
+| `test_signals_exam_acceptance.py` | `test_es18_exam_2023_12_20_radar_pulse_compression` | dato calculado | 710 | excluido: sin fuente: el parcial del 20-12-2023 no tiene ejercicio de radar; datos D y alfa elegidos por la prueba |
+| `test_signals_exam_acceptance.py` | `test_es19_exam_2020_01_10_final_musical_tremolo_am` | cuenta sobre la salida | 765, 773 | cumple: apartados 1-8 desde el enunciado real (z0 triangular): verify_continuous_system_properties, analyze_signal(triangle_wave_t), modulated_rect_harmonic_selector, through_impulse_response, max_input_bandwidth_after_product_hz; errata oficial x2 en las rayas 390/410 Hz asertada con el valor correcto |
+| `test_signals_exam_global.py` | `test_es110_tudelft_q1_energia_soporte_laplace` | dato calculado | 105 | cumple: energía y soporte de x*x por Signal.energy/support (migrado) |
+| `test_signals_exam_global.py` | `test_es111_tudelft_q3_dsf_exp_y_parseval` | búsqueda, dato calculado | 123, 125, 126, 127, 129, 130, 132 | cumple: coeficientes y Px por el analizador; sum 1/(1+k^2)=pi coth(pi) por parseval_series_sum (errata oficial pi tanh(pi) asertada fuera de tolerancia) |
+| `test_signals_exam_global.py` | `test_es114_tudelft_q6_polos_realizacion` | dato calculado | 181 | cumple: esperado = raíces cerradas (errata oficial documentada); conclusión «inestable» oficial |
+| `test_signals_exam_global.py` | `test_es115_mit_f11_q1_z_transform` | cuenta sobre la salida | 203, 204, 205, 206 | cumple: a simbólico: X(z) por z_transform de un sumatorio de impulsos; igualdad exacta con las dos formas oficiales |
+| `test_signals_exam_global.py` | `test_es118_mit_f11_q6_filtro_delta_menos_delta3` | dato calculado | 254 | cumple: |H| oficial 2|sin(3Ω/2)| en puntos; lectura con response_at_omega |
+| `test_signals_exam_global.py` | `test_es119_mit_s10_q1_z_escalonada` | cuenta sobre la salida | 269, 270, 271 | cumple: alpha simbólico: X(z) por separación polifásica de floor(n/3) y ROC por roc_radius |
+| `test_signals_exam_global.py` | `test_es121_mit_s10_q4_feedback_G` | dato calculado | 302 | cumple: H por from_straight_line_magnitude (esquinas 1, 3, 9 y 2/27 de la figura; fase mínima), G por open_loop_from_closed_loop; coincide con la 1.ª de las 4 soluciones oficiales |
+| `test_signals_exam_global.py` | `test_es124_stanford2006_q1_operador_promedio` | cuenta sobre la salida, dato calculado | 369 | cumple: h, n simbólicos: núcleo del operador y multiplicador sinc(2nh) por fourier_series_multiplier |
+| `test_signals_exam_global.py` | `test_es126_eth_p1_tono_por_recursivo` | búsqueda, dato calculado | 392, 394, 398 | cumple: a=-√3/3 es dato; el bucle solo compara muestras con la salida oficial |
+| `test_signals_exam_global.py` | `test_es127_eth_p2_muestreo_periodo_dft` | dato calculado | 412, 413 | cumple: Ts por nyquist_max_period_s, N0 por fundamental_period_samples, x[n] por dfs_synthesis |
+| `test_signals_exam_global.py` | `test_es132_gate_q16_polos_estable_causal` | dato calculado | 490 | cumple: coeficientes 5/6, 1/6, 1/3 transcritos del enunciado |
+| `test_signals_exam_global.py` | `test_es134_gate_q46_ancho_99pct_energia` | dato calculado | 528 | cumple: B por energy_bandwidth_hz dentro del intervalo oficial (migrado) |
+| `test_signals_exam_global.py` | `test_es135_gate_q58_ortogonalidad` | cuenta sobre la salida, dato calculado | 544, 545, 547 | cumple: n simbólico: productos internos exactos (orthogonality_report) y armónico (is_harmonic_of); clave A;C;D del answer key oficial |
 | `test_signals_exam_global2.py` | `test_es138_berkeley_sp21_p2_clasificacion` | dato calculado | 98 | cumple: delta transcrita; el verificador del motor clasifica |
 | `test_signals_exam_global2.py` | `test_es139_berkeley_sp21_p43_dsf_diente_sierra` | dato calculado | 108 | cumple: t mod 2 transcribe la periodicidad del enunciado |
 | `test_signals_exam_global2.py` | `test_es140_berkeley_sp21_p46_pesos_armonicos` | dato calculado | 127, 130 | cumple: through_impulse_train + ft_impulse_weight |
@@ -54,45 +56,47 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_global2.py` | `test_es154_purdue_f19_p4def_areas` | cuenta sobre la salida | 378, 382 | excluido: sin solución oficial utilizable: esperado por oráculo (oficial ilegible, clase ES-153); área DFT[0]·dt en el test |
 | `test_signals_exam_global2.py` | `test_es155_purdue_f19_p4gh_sinc_energia` | dato calculado | 395 | excluido: sin solución oficial utilizable: esperado por oráculo (oficial ilegible); se mide x, no y |
 | `test_signals_exam_global2.py` | `test_es156_purdue_f19_p2a_dirichlet_muestreo` | dato calculado | 409, 411, 412 | excluido: sin solución oficial utilizable: esperado por oráculo DTFT (oficial ilegible, clase ES-153) |
-| `test_signals_exam_global2.py` | `test_es159_kit_ws1920_a1g_y2_0` | dato calculado | 456 | cumple: Y2(0) por Signal.integral (migrado) |
-| `test_signals_exam_global2.py` | `test_es160_kit_ws1920_a2_g1_polos` | dato calculado | 470 | cumple: G1 por from_state_space con las matrices del enunciado (Klausur WS19-20 A2) |
-| `test_signals_exam_global2.py` | `test_es161_kit_ws1920_a2_g2_polos_ceros` | dato calculado | 493 | cumple: ceros cerrados oficiales |
-| `test_signals_exam_global2.py` | `test_es164_meiji2024_q1f_coeficientes` | dato calculado | 545, 547 | cumple: f en [-π,π) transcrita; t_start del analizador (migrado) |
-| `test_signals_exam_global2.py` | `test_es165_meiji2024_q1g_coeficientes_gibbs` | dato calculado | 564, 566, 571 | cumple: c_k por el analizador; salto por periodic_extension_jump |
-| `test_signals_exam_global2.py` | `test_es168_liu2025_p5_sensibilidad` | cuenta sobre la salida | 623, 624, 625, 626 | cumple: K simbólico: S, T por sensitivity_functions, |S(jw)| exacto y |S|<1 probado (proves_magnitude_below_one) |
+| `test_signals_exam_global2.py` | `test_es159_kit_ws1920_a1g_y2_0` | dato calculado | 456, 461, 463, 464 | cumple: Y2(0) por Signal.integral (migrado) |
+| `test_signals_exam_global2.py` | `test_es160_kit_ws1920_a2_g1_polos` | dato calculado | 478 | cumple: G1 por from_state_space con las matrices del enunciado (Klausur WS19-20 A2) |
+| `test_signals_exam_global2.py` | `test_es161_kit_ws1920_a2_g2_polos_ceros` | dato calculado | 501 | cumple: ceros cerrados oficiales |
+| `test_signals_exam_global2.py` | `test_es164_meiji2024_q1f_coeficientes` | dato calculado | 553, 555 | cumple: f en [-π,π) transcrita; t_start del analizador (migrado) |
+| `test_signals_exam_global2.py` | `test_es165_meiji2024_q1g_coeficientes_gibbs` | dato calculado | 572, 574, 579 | cumple: c_k por el analizador; salto por periodic_extension_jump |
+| `test_signals_exam_global2.py` | `test_es168_liu2025_p5_sensibilidad` | cuenta sobre la salida | 631, 632, 633, 634 | cumple: K simbólico: S, T por sensitivity_functions, |S(jw)| exacto y |S|<1 probado (proves_magnitude_below_one) |
 | `test_signals_exam_group_delay_detection.py` | `test_es173_mit6341_ps2_2b_retardo_constante_entero_sin_ser_retardo_puro` | cuenta sobre la salida | 55 | cumple: max−min comprueba la constancia oficial |
 | `test_signals_exam_practice_cases.py` | `test_es25_p4_dtft_de_a_elevado_n_maximo_y_minimo` | cuenta sobre la salida | 57, 60 | cumple: dtft_magnitude_extrema desde aⁿ (la señal de 57/60 es la potencia simbólica del enunciado) |
 | `test_signals_exam_practice_cases.py` | `test_es36_regresion_retardo_y_ganancia_por_correlacion_excluido` | cuenta sobre la salida, dato calculado | 191 | excluido: sin solución oficial utilizable: valores «a confirmar» en §22 |
 | `test_signals_exam_practice_cases.py` | `test_es39_tdm_de_n_canales_cotas_simbolicas` | cuenta sobre la salida | 219, 220, 221 | cumple: tdm_timing simbólico; 214-216 transcriben la oficial 1/(2B) y T/N |
-| `test_signals_exam_tanda1.py` | `test_es41_final_2025_reverberator_errata_en_apartado_7` | dato calculado | 103 | cumple: 15+2/1.8 es el valor oficial corregido (errata documentada) |
-| `test_signals_exam_tanda1.py` | `test_es42_final_2025_rectificador_puerta_y_potencias` | dato calculado | 126 | cumple: half_wave_rectify, average_power, fundamental_period; puerta centrada con su Ty |
-| `test_signals_exam_tanda1.py` | `test_es45_final_2023q2_pulso_rectangular_h_y_salida` | dato calculado | 199, 207 | cumple: H(f), salida, Ey y Py=0 (asymptotic_average_power) por el motor |
-| `test_signals_exam_tanda1.py` | `test_es47_final_2024q1_coeficientes_fourier_periodicas` | dato calculado | 243 | cumple: 0.2251·e^{-jπ/4} es el valor oficial |
-| `test_signals_exam_tanda1.py` | `test_es50_final_2021_06_exponencial_menos40db_y_muestreo` | dato calculado | 319 | cumple: h(t) transcrita (from_exponential_impulse); G_dB(0) y fa=-60 dB por el motor; dt=1/fs con la fs oficial elegida |
-| `test_signals_exam_tanda1.py` | `test_es51_final_2021_06_tren_alternado_coeficientes` | dato calculado | 337 | cumple: a_k por el analizador; b_k por through_impulse_response (errata ×2 documentada) |
-| `test_signals_exam_tanda1.py` | `test_es55_final_2020_01_10_tremolo_dft_pico` | cuenta sobre la salida | 447 | cumple: z(t) del motor desde el enunciado; Ty por fundamental_period; pico por positive_frequency_peak |
-| `test_signals_exam_tanda1.py` | `test_es56_final_2020_01_10_pulsos_ortogonales_discreto` | búsqueda | 468 | cumple: reflect + periodize + DFT; R(0) por value_at |
-| `test_signals_exam_tanda1.py` | `test_es58_final_2023q1_pulso_bifasico_autocorrelacion` | cuenta sobre la salida | 501, 506 | excluido: solución oficial ilegible: los esperados salen de la definición |
-| `test_signals_exam_tanda1.py` | `test_es59_final_2023q1_dft_p5_delta_desconocidas` | dato calculado | 531, 532, 534, 535, 536, 538 | cumple: valores oficiales con √2 |
-| `test_signals_exam_tanda1.py` | `test_es62_final_2023q1_muestreo_banda_5b` | dato calculado | 601 | cumple: ancho de banda por fdm_total_bandwidth_hz y periodo de Z_m por sampled_spectrum_period_hz desde B, 2B, 3B y fm |
-| `test_signals_exam_tanda2.py` | `test_es67_control_2020_12_retardo_instancia_parametrica` | cuenta sobre la salida | 156, 158, 159 | cumple: Eid y Lx simbólicos: Lx=4Eid por pulse_length_for_energy; n0, b, t0 y máximos por estimate_rect_channel |
-| `test_signals_exam_tanda2.py` | `test_es69_control_2021_05_reverberacion_sala` | dato calculado | 200 | cumple: p6 transcrita del enunciado |
-| `test_signals_exam_tanda2.py` | `test_es72_parcial_2021_12_tren_triangular_dsf_potencia` | dato calculado | 272, 273, 274 | cumple: t mod 4 transcribe la periodicidad |
-| `test_signals_exam_tanda2.py` | `test_es73_control_2021_12_muestreo_triangular_pulsos` | dato calculado | 295, 296, 297 | cumple: |a_k|² por harmonic_powers del motor (migrado) |
-| `test_signals_exam_tanda2.py` | `test_es75_control_2023g10_tren_triangular_y_lectura` | dato calculado | 364, 366, 367, 370 | cumple: ak por la serie; fx por solve_inverse_spectrum; Lx, Tw, T por rect_window_length_from_line, window_duration_s, time_unit_from_fundamental (lectura |X[0]|=268.65 citada por la solución) |
-| `test_signals_exam_tanda2.py` | `test_es79_parcial_2023_correlaciones_pulsos_rect` | cuenta sobre la salida, dato calculado | 463, 464, 465, 467, 468, 471, 472, 473, 479, 481 | cumple: A, B, T simbólicos: correlaciones y salida por PiecewiseSignal, descomposición en triángulos y Y(f) exactas |
-| `test_signals_exam_tanda2.py` | `test_es80_parcial_2023_onda_cuadrada_dk` | dato calculado | 494, 502 | excluido: sin solución oficial utilizable: solución manuscrita del alumno, no oficial; y(t) aplicada por el test |
-| `test_signals_exam_tanda2.py` | `test_es82_segundo_parcial_2024_fdm_lectura_figura` | dato calculado | 583 | cumple: L por solve_inverse_spectrum (5.o cero en k=0 transcrito); A, B, C por fdm_dft_reading.solve_fdm_branch_gains con el esquema del PDF oficial Segon Parcial 18-12-2024 (ramas A, B cos(2πn/4), C(−1)^n; H(f)=Π(f/16000)) |
-| `test_signals_exam_tanda2.py` | `test_es83_segundo_parcial_2024_cuadrada_pm2` | dato calculado | 594 | cumple: t mod 2 transcribe la periodicidad |
-| `test_signals_exam_tanda2.py` | `test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4` | dato calculado | 652 | cumple: Ej1.6 frecuencias (L=250 entra como dato) y Ej2 por el motor; t mod 2 transcribe la periodicidad |
-| `test_signals_exam_tanda2.py` | `test_es86_control_2018_tdm_recuperacion_muestreo` | cuenta sobre la salida | 676, 677, 679, 680 | cumple: B, N, Tm simbólicos: cotas y tasa del multiplex por tdm_timing |
+| `test_signals_exam_tanda1.py` | `test_es41_final_2025_reverberator_errata_en_apartado_7` | dato calculado | 104 | cumple: 15+2/1.8 es el valor oficial corregido (errata documentada) |
+| `test_signals_exam_tanda1.py` | `test_es42_final_2025_rectificador_puerta_y_potencias` | dato calculado | 128 | cumple: half_wave_rectify, average_power, fundamental_period; puerta centrada con su Ty |
+| `test_signals_exam_tanda1.py` | `test_es45_final_2023q2_pulso_rectangular_h_y_salida` | dato calculado | 201, 209, 219 | cumple: H(f), salida, Ey y Py=0 (asymptotic_average_power) por el motor |
+| `test_signals_exam_tanda1.py` | `test_es47_final_2024q1_coeficientes_fourier_periodicas` | dato calculado | 248 | cumple: 0.2251·e^{-jπ/4} es el valor oficial |
+| `test_signals_exam_tanda1.py` | `test_es50_final_2021_06_exponencial_menos40db_y_muestreo` | dato calculado | 324 | cumple: h(t) transcrita (from_exponential_impulse); G_dB(0) y fa=-60 dB por el motor; dt=1/fs con la fs oficial elegida |
+| `test_signals_exam_tanda1.py` | `test_es51_final_2021_06_tren_alternado_coeficientes` | dato calculado | 344 | cumple: a_k por el analizador; b_k por through_impulse_response (errata ×2 documentada) |
+| `test_signals_exam_tanda1.py` | `test_es55_final_2020_01_10_tremolo_dft_pico` | cuenta sobre la salida | 454 | cumple: z(t) del motor desde el enunciado; Ty por fundamental_period; pico por positive_frequency_peak |
+| `test_signals_exam_tanda1.py` | `test_es56_final_2020_01_10_pulsos_ortogonales_discreto` | búsqueda | 475 | cumple: reflect + periodize + DFT; R(0) por value_at |
+| `test_signals_exam_tanda1.py` | `test_es58_final_2023q1_pulso_bifasico_autocorrelacion` | cuenta sobre la salida | 508, 513 | excluido: solución oficial ilegible: los esperados salen de la definición |
+| `test_signals_exam_tanda1.py` | `test_es59_final_2023q1_dft_p5_delta_desconocidas` | dato calculado | 538, 539, 541, 542, 543, 545 | cumple: valores oficiales con √2 |
+| `test_signals_exam_tanda1.py` | `test_es62_final_2023q1_muestreo_banda_5b` | dato calculado | 608 | cumple: ancho de banda por fdm_total_bandwidth_hz y periodo de Z_m por sampled_spectrum_period_hz desde B, 2B, 3B y fm |
+| `test_signals_exam_tanda2.py` | `test_es67_control_2020_12_retardo_instancia_parametrica` | cuenta sobre la salida | 160, 162, 163 | cumple: Eid y Lx simbólicos: Lx=4Eid por pulse_length_for_energy; n0, b, t0 y máximos por estimate_rect_channel |
+| `test_signals_exam_tanda2.py` | `test_es69_control_2021_05_reverberacion_sala` | dato calculado | 205, 209 | cumple: p6 transcrita del enunciado |
+| `test_signals_exam_tanda2.py` | `test_es72_parcial_2021_12_tren_triangular_dsf_potencia` | dato calculado | 284, 285, 286 | cumple: t mod 4 transcribe la periodicidad |
+| `test_signals_exam_tanda2.py` | `test_es73_control_2021_12_muestreo_triangular_pulsos` | dato calculado | 308, 309, 310 | cumple: |a_k|² por harmonic_powers del motor (migrado) |
+| `test_signals_exam_tanda2.py` | `test_es75_control_2023g10_tren_triangular_y_lectura` | dato calculado | 380, 382, 383, 386 | cumple: ak por la serie; fx por solve_inverse_spectrum; Lx, Tw, T por rect_window_length_from_line, window_duration_s, time_unit_from_fundamental (lectura |X[0]|=268.65 citada por la solución) |
+| `test_signals_exam_tanda2.py` | `test_es79_parcial_2023_correlaciones_pulsos_rect` | cuenta sobre la salida, dato calculado | 480, 481, 482, 484, 485, 488, 489, 490, 496, 498 | cumple: A, B, T simbólicos: correlaciones y salida por PiecewiseSignal, descomposición en triángulos y Y(f) exactas |
+| `test_signals_exam_tanda2.py` | `test_es80_parcial_2023_onda_cuadrada_dk` | dato calculado | 511, 519 | excluido: sin solución oficial utilizable: solución manuscrita del alumno, no oficial; y(t) aplicada por el test |
+| `test_signals_exam_tanda2.py` | `test_es81_segundo_parcial_2024_fir_eco20` | dato calculado | 546 | cumple: errata oficial (10F por 20F) documentada y asertada; ceros oficiales 0.9659 confirman L=20 |
+| `test_signals_exam_tanda2.py` | `test_es82_segundo_parcial_2024_fdm_lectura_figura` | dato calculado | 602 | cumple: L por solve_inverse_spectrum (5.o cero en k=0 transcrito); A, B, C por fdm_dft_reading.solve_fdm_branch_gains con el esquema del PDF oficial Segon Parcial 18-12-2024 (ramas A, B cos(2πn/4), C(−1)^n; H(f)=Π(f/16000)) |
+| `test_signals_exam_tanda2.py` | `test_es83_segundo_parcial_2024_cuadrada_pm2` | dato calculado | 613 | cumple: t mod 2 transcribe la periodicidad |
+| `test_signals_exam_tanda2.py` | `test_es84_segundo_parcial_2025_fir_eco10` | dato calculado | 644 | cumple: H(z) y p5[n+2] transcritos |
+| `test_signals_exam_tanda2.py` | `test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4` | dato calculado | 676 | cumple: Ej1.6 frecuencias (L=250 entra como dato) y Ej2 por el motor; t mod 2 transcribe la periodicidad |
+| `test_signals_exam_tanda2.py` | `test_es86_control_2018_tdm_recuperacion_muestreo` | cuenta sobre la salida | 700, 701, 703, 704 | cumple: B, N, Tm simbólicos: cotas y tasa del multiplex por tdm_timing |
 | `test_signals_exam_tanda3.py` | `test_es100_g10_2022_media_movil_5_derivado` | dato calculado | 368, 370, 371, 372 | excluido: sin solución oficial utilizable: sin solución oficial (declarado) |
 | `test_signals_exam_tanda3.py` | `test_es101_g10_2022_inversion_banda_digital_derivado` | sin motor | 375 | excluido: sin solución oficial utilizable: sin solución oficial (declarado) |
 | `test_signals_exam_tanda3.py` | `test_es102_parcial2024_suma_11_terminos` | dato calculado | 401, 405 | cumple: H(0) y ceros k/11 con response_at; salidas oficiales |
-| `test_signals_exam_tanda3.py` | `test_es103_parcial2024_signo_y_filtro_rect_modulado` | cuenta sobre la salida, dato calculado | 427, 428 | cumple: signum + generadores + through_impulse_response |
-| `test_signals_exam_tanda3.py` | `test_es106_g30_2014_eco_triangular_energias` | cuenta sobre la salida | 483, 484, 485, 486 | cumple: To simbólico: Ex=4To/3, Ey=5To/3 por integración exacta de PiecewiseSignal |
-| `test_signals_exam_tanda3.py` | `test_es108_qt2025_eco_rectangular_y_H` | dato calculado | 520, 528, 530, 532, 533 | cumple: H1 por delta_train_response; Ex, Ey con To=1 ms por rect_pulse_t + EchoFIR.from_delay; Px=Py=0 |
-| `test_signals_exam_tanda3.py` | `test_es109_qt2025_cuadrada_dsf_y_fundamental` | dato calculado | 544 | cumple: Py por FourierSeriesReport.power_in_band(1, 1) (migrado) |
+| `test_signals_exam_tanda3.py` | `test_es103_parcial2024_signo_y_filtro_rect_modulado` | cuenta sobre la salida, dato calculado | 429, 430 | cumple: signum + generadores + through_impulse_response |
+| `test_signals_exam_tanda3.py` | `test_es106_g30_2014_eco_triangular_energias` | cuenta sobre la salida | 485, 486, 487, 488 | cumple: To simbólico: Ex=4To/3, Ey=5To/3 por integración exacta de PiecewiseSignal |
+| `test_signals_exam_tanda3.py` | `test_es108_qt2025_eco_rectangular_y_H` | dato calculado | 522, 530, 532, 534, 535 | cumple: H1 por delta_train_response; Ex, Ey con To=1 ms por rect_pulse_t + EchoFIR.from_delay; Px=Py=0 |
+| `test_signals_exam_tanda3.py` | `test_es109_qt2025_cuadrada_dsf_y_fundamental` | dato calculado | 546 | cumple: Py por FourierSeriesReport.power_in_band(1, 1) (migrado) |
 | `test_signals_exam_tanda3.py` | `test_es87_parcial2022_cascada_h1_delta5_h1` | cuenta sobre la salida | 79, 81, 83, 86 | cumple: alpha simbólico: convolución exacta por SymbolicSequence; igualdad exacta con h2, h e y oficiales |
 | `test_signals_exam_tanda3.py` | `test_es88_control2023_media_movil_tonos_y_trapecio` | dato calculado | 116, 120 | cumple: h, H, salida, Ey y Py=0 por el motor |
 | `test_signals_exam_tanda3.py` | `test_es91_control2023_tren_triangular_dsf_y_constante` | búsqueda, cuenta sobre la salida, dato calculado | 169, 171, 172, 173, 180, 181, 184 | cumple: C_k con el T real; H y y(t)=4 por fourier_transform_at_hz y through_impulse_response |
@@ -117,14 +121,12 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_acceptance.py` | `test_es12_exam_2025_half_wave_rectifier_properties_and_power` | cumple: half_wave_rectify + verificador + serie de Fourier (DC, fundamental, potencia) |
 | `test_signals_exam_acceptance.py` | `test_es13_exam_2022_exponential_channel_effective_duration_and_delay` | cumple: ganancias, duraciones y retardo T=250 s / t3 por delay_from_correlation_onset desde el inicio de r_yx de la figura (t1=150 s) |
 | `test_signals_exam_acceptance.py` | `test_es15_exam_2021_10_28_continuous_exponential_filtering` | cumple: reescrito: H(0), cutoff_hz(60), half_power_hz, first_time_below e y=x*h del motor |
-| `test_signals_exam_acceptance.py` | `test_es16_exam_2014_10_22_echo_system_and_inverse_canceler` | cumple: a, M del enunciado; |p| oficial |
 | `test_signals_exam_acceptance.py` | `test_es17_exam_2023_01_19_final_sinc_zeros_and_reverberator` | cumple: ceros por fourier_transform_at_hz; polos del reverberador |
 | `test_signals_exam_acceptance.py` | `test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power` | cumple: teclado DTMF del motor; espectro de rayas, cota B_h<707 Hz, salida y potencia por line_spectrum.LineSpectrum (PDF oficial Solucions P3 SST, parcial 30/10/2024) |
 | `test_signals_exam_acceptance.py` | `test_es21_exam_primer_parcial_c1_g10_system_properties` | cumple: verificadores continuo (x², x(2t), con memoria) y discreto ((−1)^n) |
 | `test_signals_exam_acceptance.py` | `test_es22_exam_segon_parcial_chebyshev_and_cauer_order_estimation` | cumple: plantilla transcrita |
 | `test_signals_exam_acceptance.py` | `test_es23_exam_segon_parcial_2024_radar_doppler_velocity` | cumple: doppler_shift_hz y radial_velocity_from_doppler |
 | `test_signals_exam_acceptance.py` | `test_es24_exam_final_2025_fdm_three_carrier_channel_allocation` | cumple: separación por fdm_min_carrier_spacing_hz |
-| `test_signals_exam_global.py` | `test_es110_tudelft_q1_energia_soporte_laplace` | cumple: energía y soporte de x*x por Signal.energy/support (migrado) |
 | `test_signals_exam_global.py` | `test_es112_tudelft_q2_polos_laplace_inversas` | cumple: antitransformadas por inverse_laplace_at (fracciones simples) |
 | `test_signals_exam_global.py` | `test_es113_tudelft_q4_autocorrelacion_y_H` | cumple: r[n] y H(0), H(π) por el motor (Q4b/c fuera, parciales) |
 | `test_signals_exam_global.py` | `test_es116_mit_f11_q2_rango_K_estable` | cumple: diagrama transcrito con z_delay/z_gain/z_feedback_loop; K>4.5 por z_stable_gain_intervals (exacto, intervalo no acotado) |
@@ -197,8 +199,6 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_tanda2.py` | `test_es76_parcial_2022_senoidal_dft_100_y_10` | cumple: tonos en Hz y alias por sample_tones (migrado) |
 | `test_signals_exam_tanda2.py` | `test_es77_parcial_2022_pulso_periodico_autocorrelacion` | cumple: pulso y periodicidad transcritos |
 | `test_signals_exam_tanda2.py` | `test_es78_parcial_2023_dft_1000_y_aliasing_8k` | cumple: muestreo a 16 y 8 kHz por sample_tones; el alias lo produce el motor (migrado) |
-| `test_signals_exam_tanda2.py` | `test_es81_segundo_parcial_2024_fir_eco20` | cumple: errata oficial (10F por 20F) documentada y asertada; ceros oficiales 0.9659 confirman L=20 |
-| `test_signals_exam_tanda2.py` | `test_es84_segundo_parcial_2025_fir_eco10` | cumple: H(z) y p5[n+2] transcritos |
 | `test_signals_exam_tanda3.py` | `test_es89_control2023_recursivo_menos_medio` | cumple: |H|² en F=0, 1/4 y H(1/2) con response_at |
 | `test_signals_exam_tanda3.py` | `test_es90_control2023_filtro_modulado_paso_bajas` | cumple: H en F=0, 1/2 y |H(1/4)|² con response_at |
 | `test_signals_exam_tanda3.py` | `test_es92_g10_2021_exponencial_h_y_f3db` | cumple: f3dB, f1 y t1 por el motor; f3dB oficial con errata x10 documentada |
@@ -215,6 +215,17 @@ Quitadas de la prueba porque el motor no las produce desde el enunciado transcri
 
 | Prueba | Subpregunta |
 |---|---|
+| `test_es04_exam_2021_rf_access_identification` | identificación de los pisos a partir de frecuencia y amplitud (la codificación del enunciado no está transcrita) |
+| `test_es110_tudelft_q1_energia_soporte_laplace` | ROC = C |
+| `test_es113_tudelft_q4_autocorrelacion_y_H` | ROC bilaterales (Q4b/Q4c) |
+| `test_es138_berkeley_sp21_p2_clasificacion` | invariancia temporal del sistema #5 (el verificador de ventana finita no la decide) |
+| `test_es161_kit_ws1920_a2_g2_polos_ceros` | salida temporal (la entrada del apartado no está transcrita) |
+| `test_es21_exam_primer_parcial_c1_g10_system_properties` | que la variación temporal del sistema 3 tiene periodo 2 |
+| `test_es46_final_2023q2_lectura_espectral_fundamental` | Lx=444 y Tw (la oficial además no cuadra: 444/1100=0,404 s, no 0,436) |
+| `test_es56_final_2020_01_10_pulsos_ortogonales_discreto` | A=0 y B=16 (sumas por DFT) |
+| `test_es70_control_2021_12_edificio_identificacion` | identificación de los pisos a partir de frecuencia y amplitud |
+| `test_es71_parcial_2021_12_usuarios_sincronizados_y_desincronizados` | N>10 para distinguir los usuarios (y el umbral γ=AN/4, que es elección de diseño) |
+| `test_es77_parcial_2022_pulso_periodico_autocorrelacion` | Pp=0, Ex=∞ y los Ck paramétricos de z(t) |
 | `test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4` | Ej1.6: L=250 y las ganancias A=2, B=4, C=3 no se comprueban (falta transcribir el esquema del enunciado) |
 
 ## Subpreguntas excluidas (respuesta oficial no única)
@@ -226,6 +237,7 @@ La solución oficial da una de infinitas respuestas válidas; no se deduce del e
 | `test_es144_utaustin_f23_p4_polocero` | ES-144: radio 0.9 de los polos (elección de diseño declarada; el motor verifica estabilidad y selectividad con 0.9) |
 | `test_es24_exam_final_2025_fdm_three_carrier_channel_allocation` | ES-24: portadoras 50/60/70 kHz (la oficial dice «p. ej.»: no única; el motor verifica guardas de 2 kHz) |
 | `test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser` | ES-28: Parks-McClellan «≈ 53 a 54 (a medir)»: §22 no da valor oficial |
+| `test_es53_final_2022_usuarios_dft_y_umbrales` | umbrales γ1=20 y γ2=10: elección de diseño |
 
 ## Qué no está demostrado
 

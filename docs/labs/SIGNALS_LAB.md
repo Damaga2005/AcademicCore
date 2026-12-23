@@ -1,6 +1,6 @@
 # Laboratorio de Señales y Sistemas — Especificación de diseño
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Es la especificación: las cifras de pruebas y el estado de fases son los de su fecha. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4217 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Es la especificación: las cifras de pruebas y el estado de fases son los de su fecha. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 > Auditoría integral de trazabilidad: [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md).  
 > Inventario consolidado de brechas visuales, integración y verificación: [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md). Complementa la matriz módulo → servicio → UI → tests → oráculo.
@@ -2499,7 +2499,7 @@ La visualización científica obligatoria incluye señales multicanal y compleja
 
 ## 40. Reconciliación de pruebas y cobertura
 
-*(Hoy, 2026-12-23: última batería local de Signals y arquitectura, 4217 tests, 0 fallos, 9 omitidos o con fallo esperado; sin CI. La interfaz tiene 17 pestañas.)*
+*(Hoy, 2026-12-23: última batería local de Signals y arquitectura, 4218 tests, 0 fallos, 9 omitidos o con fallo esperado; sin CI. La interfaz tiene 17 pestañas.)*
 
 - El README registra 186 pruebas tests/test_signals*.py superadas localmente el 2026-10-23 en 14 ficheros. Es histórico, no una ejecución de este commit.
 - El árbol actual contiene pruebas adicionales de TRS avanzado, RF/Touchstone, audio, síntesis de Fourier, biquads y auditoría exhaustiva. La existencia de esos ficheros no acredita que toda la suite pase hoy.

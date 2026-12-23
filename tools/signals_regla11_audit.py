@@ -419,6 +419,28 @@ def senales(ruta: Path) -> list:
 #: subpreguntas que el motor no resuelve, quitadas de la prueba (regla 11: «unsupported»):
 #: nombre de la prueba → lista de subpreguntas. Se cuentan aparte en el informe.
 NO_SOPORTADAS: dict = {
+    "test_es04_exam_2021_rf_access_identification": [
+        "identificación de los pisos a partir de frecuencia y amplitud (la codificación del enunciado no está transcrita)"],
+    "test_es21_exam_primer_parcial_c1_g10_system_properties": [
+        "que la variación temporal del sistema 3 tiene periodo 2"],
+    "test_es46_final_2023q2_lectura_espectral_fundamental": [
+        "Lx=444 y Tw (la oficial además no cuadra: 444/1100=0,404 s, no 0,436)"],
+    "test_es56_final_2020_01_10_pulsos_ortogonales_discreto": [
+        "A=0 y B=16 (sumas por DFT)"],
+    "test_es70_control_2021_12_edificio_identificacion": [
+        "identificación de los pisos a partir de frecuencia y amplitud"],
+    "test_es71_parcial_2021_12_usuarios_sincronizados_y_desincronizados": [
+        "N>10 para distinguir los usuarios (y el umbral γ=AN/4, que es elección de diseño)"],
+    "test_es77_parcial_2022_pulso_periodico_autocorrelacion": [
+        "Pp=0, Ex=∞ y los Ck paramétricos de z(t)"],
+    "test_es110_tudelft_q1_energia_soporte_laplace": [
+        "ROC = C"],
+    "test_es113_tudelft_q4_autocorrelacion_y_H": [
+        "ROC bilaterales (Q4b/Q4c)"],
+    "test_es138_berkeley_sp21_p2_clasificacion": [
+        "invariancia temporal del sistema #5 (el verificador de ventana finita no la decide)"],
+    "test_es161_kit_ws1920_a2_g2_polos_ceros": [
+        "salida temporal (la entrada del apartado no está transcrita)"],
     "test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4": [
         "Ej1.6: L=250 y las ganancias A=2, B=4, C=3 no se comprueban (falta transcribir el esquema del enunciado)"],
 }
@@ -429,6 +451,8 @@ NO_SOPORTADAS: dict = {
 #: comprueba que la elección oficial cumple el enunciado. No cuentan como
 #: resueltas por el motor.
 SUBPREGUNTAS_EXCLUIDAS: dict = {
+    "test_es53_final_2022_usuarios_dft_y_umbrales": [
+        "umbrales γ1=20 y γ2=10: elección de diseño"],
     "test_es28_p10_fir_por_ventanas_rectangular_hamming_y_kaiser": ["ES-28: Parks-McClellan «≈ 53 a 54 (a medir)»: §22 no da valor oficial"],
     "test_es24_exam_final_2025_fdm_three_carrier_channel_allocation": ["ES-24: portadoras 50/60/70 kHz (la oficial dice «p. ej.»: no única; el motor verifica guardas de 2 kHz)"],
     "test_es144_utaustin_f23_p4_polocero": ["ES-144: radio 0.9 de los polos (elección de diseño declarada; el motor verifica estabilidad y selectividad con 0.9)"],

@@ -1,6 +1,6 @@
 # SIGNALS_LAB — Validación oficial regla 11: segunda tanda de exámenes/controles (SS-17)
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4217 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados por el usuario
 (2018–2025). Tests nuevos: `tests/test_signals_exam_tanda2.py` (casos **ES-63..ES-86**,
@@ -70,7 +70,8 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
 - **2025-12-23**: Ej1.3 fm≥80 kHz registrada. ES-85: el tercer pico (k=1120) el motor
   lo pliega a 22 kHz (imagen de 28 kHz=F2·fm+3 kHz sobre Nyquist); la lectura oficial
   (F1=0,25, A=2, B=4, C=3) queda registrada con esa salvedad.
-  *(Hoy: ES-85 consta como parcial: L=250 entra como dato y A, B y C no se comprueban.)* Ej2.4-5 (Sp, rx) registrados
+  *(Hoy: ES-85 consta como parcial: L=250 entra como dato y A, B y C no se comprueban.)*
+  *(También parciales: ES-70, ES-71 y ES-77; ver el catálogo.)* Ej2.4-5 (Sp, rx) registrados
   desde los coeficientes asertados.
 
 ## Conteo honesto de la tanda

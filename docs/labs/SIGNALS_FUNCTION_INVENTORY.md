@@ -6,12 +6,12 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 
 | Clase | Evidencia | Funciones | % |
 |---|---|---:|---:|
-| A | solución oficial | 269 | 31.4 |
-| B | implementación de referencia externa | 240 | 28.0 |
-| C | valores o fórmulas escritos en el test | 341 | 39.7 |
+| A | solución oficial | 273 | 31.7 |
+| B | implementación de referencia externa | 240 | 27.9 |
+| C | valores o fórmulas escritos en el test | 340 | 39.5 |
 | D | solo propiedades, tipos o errores | 8 | 0.9 |
 | E | ningún test la nombra | 0 | 0.0 |
-| | **Total** | 858 | 100 |
+| | **Total** | 861 | 100 |
 
 ## Prueba de mutación
 
@@ -24,7 +24,7 @@ Se altera un operador o una constante dentro de la función (hasta dos alteracio
 | abierta | alguna alteración que cambia el resultado no se detecta | 0 |
 | salida | sin operador que alterar: al cambiar el valor devuelto (o borrar el cuerpo) algún test falla | 171 |
 | sin-punto | no hay nada que alterar ni se ha perturbado la salida: esta prueba no dice nada | 0 |
-| sin-medir | función posterior a la medición | 0 |
+| sin-medir | función posterior a la medición | 3 |
 
 Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687 contando las equivalentes (100.0 %).
 
@@ -74,9 +74,9 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | Nº | Tipo | A | B | C | D | E | Total |
 |---:|---|---:|---:|---:|---:|---:|---:|
 | 1 | Base y soporte | 38 | 35 | 28 | 7 | 0 | 108 |
-| 2 | Señales y sistemas en tiempo | 81 | 7 | 6 | 1 | 0 | 95 |
+| 2 | Señales y sistemas en tiempo | 83 | 7 | 6 | 1 | 0 | 97 |
 | 3 | Fourier y espectro | 25 | 24 | 17 | 0 | 0 | 66 |
-| 4 | Muestreo y cuantificación | 8 | 6 | 17 | 0 | 0 | 31 |
+| 4 | Muestreo y cuantificación | 10 | 6 | 16 | 0 | 0 | 32 |
 | 5 | Transformada Z y funciones de transferencia | 62 | 19 | 23 | 0 | 0 | 104 |
 | 6 | Filtros FIR | 12 | 10 | 7 | 0 | 0 | 29 |
 | 7 | Filtros IIR, precisión y coma fija | 20 | 11 | 25 | 0 | 0 | 56 |
@@ -98,7 +98,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `model` | `Axis.index_of` | C | detectada | `test_signals_oracle_core_math.py::test_axis_index_and_parity` |
 | `model` | `Axis.points` | A | detectada | `test_signals_exam_acceptance.py::test_es01_exam_2018_tdm_and_windowed_sinusoid` |
 | `model` | `Axis.start` | B | salida | `test_signals_oracle_branch_values.py::test_arange_without_numpy_matches_numpy` |
-| `model` | `Signal.absolute_sum` | A | detectada | `test_signals_exam_tanda1.py::test_es48_final_2024q1_muestreo_convolucion_triangular` |
+| `model` | `Signal.absolute_sum` | A | detectada | `test_signals_exam_tanda1.py::test_es41_final_2025_reverberator_errata_en_apartado_7` |
 | `model` | `Signal.affine_time` | A | detectada | `test_signals_exam_global.py::test_es133_gate_q37_q43_antisimetria_energia` |
 | `model` | `Signal.asymptotic_average_power` | A | detectada | `test_signals_exam_tanda1.py::test_es45_final_2023q2_pulso_rectangular_h_y_salida` |
 | `model` | `Signal.average_power` | A | salida | `test_signals_exam_acceptance.py::test_es03_exam_2020_2021_triangular_window_reading` |
@@ -114,7 +114,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `model` | `Signal.is_even` | C | detectada | `test_signals_domain_core.py::test_pulse_with_negative_origin` |
 | `model` | `Signal.is_odd` | C | detectada | `test_signals_oracle_core_math.py::test_axis_index_and_parity` |
 | `model` | `Signal.is_real` | B | detectada | `test_signals_exhaustive_audit.py::test_audit_phase3_complex_matched_filter_conjugation` |
-| `model` | `Signal.laplace_transform_at` | A | detectada | `test_signals_exam_global.py::test_es130_gate_q13_convolucion_laplace` |
+| `model` | `Signal.laplace_transform_at` | A | detectada | `test_signals_exam_global.py::test_es110_tudelft_q1_energia_soporte_laplace` |
 | `model` | `Signal.mean` | B | detectada | `test_signals_line_spectrum.py::test_average_power_vs_time_average` |
 | `model` | `Signal.peak_power` | A | detectada | `test_signals_exam_global2.py::test_es162_ilmenau_a4_potencias_parseval` |
 | `model` | `Signal.periodic_extension_jump` | A | detectada | `test_signals_exam_global2.py::test_es165_meiji2024_q1g_coeficientes_gibbs` |
@@ -192,7 +192,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `library` | `pulse_pL` | A | detectada | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
 | `library` | `rect_pulse_t` | A | detectada | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
 | `library` | `sample_signal` | B | detectada | `test_signals_oracle_sensitivity.py::test_bilinear_round_trip_and_sample_rate` |
-| `library` | `sample_tones` | A | detectada | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
+| `library` | `sample_tones` | A | detectada | `test_signals_exam_acceptance.py::test_es05_exam_2023_aliasing_and_frequency_folding` |
 | `library` | `sinc_t` | B | detectada | `test_signals_oracle_signals_rates.py::test_step_impulse_and_pulse_generators` |
 | `library` | `sine_n` | C | detectada | `test_signals_oracle_core_math.py::test_digital_generators_follow_their_definitions` |
 | `library` | `sine_t` | C | detectada | `test_signals_oracle_core_math.py::test_analog_generators_follow_their_definitions` |
@@ -208,21 +208,21 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | Módulo | Función | Clase | Mutación | Test que la respalda |
 |---|---|---|---|---|
 | `lti` | `EchoFIR.freq_response` | A | detectada | `test_signals_exam_tanda1.py::test_es41_final_2025_reverberator_errata_en_apartado_7` |
-| `lti` | `EchoFIR.from_delay` | A | salida | `test_signals_exam_tanda3.py::test_es107_g30_2014_cancelador_digital_y_a_menos2` |
+| `lti` | `EchoFIR.from_delay` | A | salida | `test_signals_exam_tanda2.py::test_es69_control_2021_05_reverberacion_sala` |
 | `lti` | `EchoFIR.impulse_response` | A | detectada | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
 | `lti` | `EchoFIR.is_stable` | A | salida | `test_signals_exam_acceptance.py::test_es07_exam_2025_reverberator_and_fdm_limits` |
 | `lti` | `EchoFIR.mag_squared` | A | salida | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
-| `lti` | `EchoFIR.process` | A | detectada | `test_signals_exam_tanda1.py::test_es41_final_2025_reverberator_errata_en_apartado_7` |
+| `lti` | `EchoFIR.process` | A | detectada | `test_signals_exam_acceptance.py::test_es16_exam_2014_10_22_echo_system_and_inverse_canceler` |
 | `lti` | `EchoFIR.zero_magnitude` | A | detectada | `test_signals_exam_acceptance.py::test_es16_exam_2014_10_22_echo_system_and_inverse_canceler` |
 | `lti` | `EchoFIR.zeros` | A | detectada | `test_circuits_mit_ocw_6003_examenes.py::test_f09q3_p2_diseno_ct_ceros_y_ganancia_en_continua_parcial` |
 | `lti` | `ReverberatorIIR.freq_response` | A | detectada | `test_signals_exam_tanda1.py::test_es41_final_2025_reverberator_errata_en_apartado_7` |
-| `lti` | `ReverberatorIIR.from_delay` | A | salida | `test_signals_exam_tanda3.py::test_es107_g30_2014_cancelador_digital_y_a_menos2` |
+| `lti` | `ReverberatorIIR.from_delay` | A | salida | `test_signals_exam_tanda2.py::test_es69_control_2021_05_reverberacion_sala` |
 | `lti` | `ReverberatorIIR.impulse_response` | A | detectada | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
 | `lti` | `ReverberatorIIR.is_stable` | A | detectada | `test_signals_exam_acceptance.py::test_es07_exam_2025_reverberator_and_fdm_limits` |
 | `lti` | `ReverberatorIIR.mag_squared` | A | detectada | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
 | `lti` | `ReverberatorIIR.pole_magnitude` | A | detectada | `test_signals_exam_acceptance.py::test_es07_exam_2025_reverberator_and_fdm_limits` |
 | `lti` | `ReverberatorIIR.poles` | A | detectada | `test_circuits_mit_ocw_6003_examenes.py::test_s10q1_p1_diagrama_de_bloques_y_respuesta_al_impulso_parcial` |
-| `lti` | `ReverberatorIIR.process` | A | detectada | `test_signals_exam_tanda1.py::test_es41_final_2025_reverberator_errata_en_apartado_7` |
+| `lti` | `ReverberatorIIR.process` | A | detectada | `test_signals_exam_acceptance.py::test_es16_exam_2014_10_22_echo_system_and_inverse_canceler` |
 | `lti` | `ReverberatorIIR.zeros` | A | detectada | `test_circuits_mit_ocw_6003_examenes.py::test_f09q3_p2_diseno_ct_ceros_y_ganancia_en_continua_parcial` |
 | `lti` | `analyze_system_properties_from_tf` | D | detectada | `test_signals_oracle_core_math.py::test_system_properties_from_tf` |
 | `lti` | `delay_in_samples` | C | detectada | `test_signals_system_operators.py::test_nyquist_plans_and_delay_conversion` |
@@ -300,8 +300,10 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `matched` | `cross_correlation_at_lags` | B | detectada | `test_signals_ui_engine_helpers.py::test_cross_correlation_at_lags_matches_numpy` |
 | `matched` | `delay_estimation_plan` | A | detectada | `test_signals_exam_acceptance.py::test_es02_exam_2019_radar_propagation_delay_dft` |
 | `matched` | `delay_from_correlation_onset` | A | detectada | `test_signals_exam_acceptance.py::test_es13_exam_2022_exponential_channel_effective_duration_and_delay` |
+| `matched` | `echo_from_autocorrelation` | A | sin-medir | `test_signals_exam_tanda2.py::test_es69_control_2021_05_reverberacion_sala` |
 | `matched` | `estimate_channel_delay` | A | detectada | `test_signals_exam_acceptance.py::test_es18_exam_2023_12_20_radar_pulse_compression` |
 | `matched` | `matched_filter_detect` | A | detectada | `test_signals_exam_acceptance.py::test_es06_exam_2023_orthogonal_signals_and_matched_filter` |
+| `matched` | `periodic_autocorrelation` | A | sin-medir | `test_signals_exam_tanda2.py::test_es83_segundo_parcial_2024_cuadrada_pm2` |
 
 ## 3. Fourier y espectro
 
@@ -333,7 +335,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `spectrum` | `SpectrumResult.bin_of_hz` | A | detectada | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
 | `spectrum` | `SpectrumResult.find_peaks` | A | detectada | `test_signals_exam_tanda1.py::test_es57_final_2020_01_13_dos_tonos_ventana_66` |
 | `spectrum` | `SpectrumResult.magnitude_at_hz` | A | salida | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
-| `spectrum` | `SpectrumResult.positive_frequency_peak` | A | detectada | `test_signals_exam_tanda1.py::test_es55_final_2020_01_10_tremolo_dft_pico` |
+| `spectrum` | `SpectrumResult.positive_frequency_peak` | A | detectada | `test_signals_exam_acceptance.py::test_es05_exam_2023_aliasing_and_frequency_folding` |
 | `spectrum` | `compute_spectrum` | A | detectada | `test_signals_exam_acceptance.py::test_es01_exam_2018_tdm_and_windowed_sinusoid` |
 | `spectrum` | `dfs_synthesis` | A | detectada | `test_signals_exam_global.py::test_es127_eth_p2_muestreo_periodo_dft` |
 | `spectrum` | `dft_matrix` | B | detectada | `test_signals_oracle_core_math.py::test_dft_matrix_and_dbfs` |
@@ -389,7 +391,8 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `sampling` | `frequency_code_capacity` | A | detectada | `test_signals_exam_tanda2.py::test_es70_control_2021_12_edificio_identificacion` |
 | `sampling` | `max_input_bandwidth_after_product_hz` | A | detectada | `test_signals_exam_acceptance.py::test_es19_exam_2020_01_10_final_musical_tremolo_am` |
 | `sampling` | `nyquist_max_period_s` | A | detectada | `test_signals_exam_global.py::test_es127_eth_p2_muestreo_periodo_dft` |
-| `sampling` | `nyquist_min_rate_hz` | C | detectada | `test_signals_system_operators.py::test_nyquist_plans_and_delay_conversion` |
+| `sampling` | `nyquist_min_rate_hz` | A | detectada | `test_signals_exam_tanda1.py::test_es50_final_2021_06_exponencial_menos40db_y_muestreo` |
+| `sampling` | `periodic_sampler_design` | A | sin-medir | `test_signals_exam_tanda2.py::test_es72_parcial_2021_12_tren_triangular_dsf_potencia` |
 | `sampling` | `reconstruct_continuous` | B | detectada | `test_signals_oracle_signals_rates.py::test_reconstructors_against_direct_formulas` |
 | `sampling` | `sample_rect_train` | A | detectada | `test_signals_exam_tanda1.py::test_es48_final_2024q1_muestreo_convolucion_triangular` |
 | `sampling` | `sampled_spectrum_replicas` | C | detectada | `test_signals_handoff_properties.py::test_replicas_equal_brute_force_on_random_parameters` |
@@ -461,7 +464,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `transfer_function` | `TransferFunctionZ.filter` | A | detectada | `test_signals_exam_global.py::test_es126_eth_p1_tono_por_recursivo` |
 | `transfer_function` | `TransferFunctionZ.frequency_response` | B | detectada | `test_f8e_dependent_sources.py::test_transfer_complex_emergent_ac` |
 | `transfer_function` | `TransferFunctionZ.frequency_response_extrema` | A | equivalente | `test_signals_exam_tanda1.py::test_es49_final_2024q1_sistema_01n_salidas_y_z` |
-| `transfer_function` | `TransferFunctionZ.from_difference_equation` | A | detectada | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
+| `transfer_function` | `TransferFunctionZ.from_difference_equation` | A | detectada | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
 | `transfer_function` | `TransferFunctionZ.from_frequency_placement` | B | detectada | `test_signals_block_diagrams.py::test_second_order_bandpass_iir_and_frequency_placement` |
 | `transfer_function` | `TransferFunctionZ.from_poles_zeros` | B | detectada | `test_signals_oracle_filters_audio.py::test_cascade_from_poles_zeros_matches_scipy_zpk` |
 | `transfer_function` | `TransferFunctionZ.impulse_response` | A | detectada | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
@@ -477,7 +480,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `transfer_function` | `TransferFunctionZ.pole_zero_plot_data` | B | detectada | `test_signals_oracle_transfer.py::test_difference_equation_poles_zeros_and_stability` |
 | `transfer_function` | `TransferFunctionZ.poles` | A | detectada | `test_circuits_mit_ocw_6003_examenes.py::test_s10q1_p1_diagrama_de_bloques_y_respuesta_al_impulso_parcial` |
 | `transfer_function` | `TransferFunctionZ.residues` | B | salida | `test_signals_oracle_transfer.py::test_residues_of_conjugate_and_unrelated_poles` |
-| `transfer_function` | `TransferFunctionZ.response_at` | A | detectada | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
+| `transfer_function` | `TransferFunctionZ.response_at` | A | detectada | `test_signals_exam_acceptance.py::test_es09_exam_2024_accumulator_regimes_and_dtmf` |
 | `transfer_function` | `TransferFunctionZ.response_at_omega` | A | detectada | `test_signals_exam_global.py::test_es113_tudelft_q4_autocorrelacion_y_H` |
 | `transfer_function` | `TransferFunctionZ.response_to_tones` | A | detectada | `test_signals_exam_acceptance.py::test_es10_exam_2023_integrator_nulls_and_iir_modulation` |
 | `transfer_function` | `TransferFunctionZ.roc_infimum` | B | detectada | `test_signals_ui_engine_helpers.py::test_tf_from_poles_zeros_matches_numpy_poly` |

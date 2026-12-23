@@ -15,7 +15,7 @@ from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal
 from academic_core.domain.signals.errors import require_finite
-from .errors import engine_entry, fail_closed
+from .errors import engine_entry, fail_closed, require_size
 
 
 @dataclass(frozen=True)
@@ -332,3 +332,33 @@ def cross_correlation_at_lags(x: Signal, y: Signal, lags_samples) -> list:
         k = int(round((int(lag) * step - r.axis.origin) / step))
         out.append(r.values[k] if 0 <= k < len(r.values) else 0.0)
     return out
+
+
+@dataclass(frozen=True)
+class EchoReading:
+    delay_s: float
+    a_abs: float
+
+
+@engine_entry
+def echo_from_autocorrelation(peak_at_zero: float, pulse_energy: float, side_lag_s: float) -> EchoReading:
+    """x(t) = s(t) + a s(t - tau), tau longer than s (no overlap): r_x(0) = E_s (1 + a^2)
+    and the side peaks sit at +-tau. The sign of a is not determined by r_x(0)."""
+    require_finite("echo_from_autocorrelation", locals())
+    if pulse_energy <= 0 or side_lag_s == 0:
+        raise SignalsError(SignalsStatus.INVALID, "need a positive pulse energy and a non-zero side lag")
+    excess = peak_at_zero / pulse_energy - 1.0  # = a^2
+    if excess < -1e-12:
+        raise SignalsError(SignalsStatus.INVALID, "r(0) below the pulse energy: not an echo of it")
+    return EchoReading(abs(float(side_lag_s)), math.sqrt(max(excess, 0.0)))
+
+
+@engine_entry
+def periodic_autocorrelation(one_period: Sequence[float]) -> List[float]:
+    """r[m] = (1/N) sum_n x[n] x[(n - m) mod N] of one period of a real signal."""
+    x = [float(v) for v in one_period]
+    if not x or not all(math.isfinite(v) for v in x):
+        raise SignalsError(SignalsStatus.INVALID, "need one finite, non-empty period")
+    N = len(x)
+    require_size("periodic_autocorrelation", N * N)
+    return [sum(x[n] * x[(n - m) % N] for n in range(N)) / N for m in range(N)]

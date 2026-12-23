@@ -409,6 +409,8 @@ def test_es102_parcial2024_suma_11_terminos():
     assert y[20] == pytest.approx(2047.0 * 0.5 ** 20)
     ya = tf.filter([5.0 * ((-1) ** n) for n in range(30)])
     assert ya[10:16] == pytest.approx([5.0, -5.0, 5.0, -5.0, 5.0, -5.0])
+    h = _sig(tf.impulse_response(40))
+    assert h.absolute_sum() == pytest.approx(11.0)  # estable (h causal por construccion)
 
 
 def test_es103_parcial2024_signo_y_filtro_rect_modulado():
@@ -553,3 +555,4 @@ def test_es109_qt2025_cuadrada_dsf_y_fundamental():
     assert xs.average_power == pytest.approx(4.0, abs=2e-3)
     rep = FourierSeriesAnalyzer(4.0).analyze_function(xfun, max_harmonic_K=8)
     assert rep.power_in_band(1, 1) == pytest.approx(3.2423, abs=6e-3)  # Py: paso-bajos ideal con solo k=+-1
+    assert rep.amplitude(1) == pytest.approx(2.5465, abs=6e-3)  # y(t) = 2.5465 cos(2 pi 50 t)

@@ -14,6 +14,9 @@ Catalogo trazable: docs/labs/SIGNALS_EXAMENES_TANDA2.md.
 import math
 
 import pytest
+from academic_core.domain.signals.periodicity import fundamental_period_samples
+from academic_core.domain.signals.matched import correlate_via_dft_flip, echo_from_autocorrelation, periodic_autocorrelation
+from academic_core.domain.signals.sampling import periodic_sampler_design
 from academic_core.domain.signals.sampling import frequency_code_capacity
 from academic_core.domain.signals.fdm_dft_reading import FdmBranch, solve_fdm_branch_gains
 from academic_core.domain.signals.symbolic_systems import (
@@ -48,6 +51,7 @@ from academic_core.domain.signals.spectral_read import (
 from academic_core.domain.signals.spectrum import compute_spectrum
 from academic_core.domain.signals.transfer_function import (
     FourierSeriesAnalyzer,
+    TransferFunctionZ,
 )
 from academic_core.domain.signals.windows import WindowKind
 
@@ -195,7 +199,12 @@ def test_es69_control_2021_05_reverberacion_sala():
     cancelador H(z)=1/(1+(1/2)z^-20) (h[n]=suma (-1/2)^m delta[n-20m]);
     Nmin=51; rx[n]: maximo 7.5 en n=0, secundarios 3 en n=+-20.
     """
-    eco = EchoFIR(a=0.5, L=20)
+    # Figura de la autocorrelacion: maximo 1.25 T en 0 y secundarios en +-40 ms;
+    # s(t) = Pi((t-T/2)/T) con T = 10 ms, de energia T.
+    T = 0.010
+    lectura = echo_from_autocorrelation(1.25 * T, T, 0.040)
+    assert (lectura.delay_s, lectura.a_abs) == pytest.approx((0.040, 0.5))
+    eco = EchoFIR.from_delay(lectura.a_abs, delay_s=lectura.delay_s, fm_hz=500.0)
     assert eco.freq_response(0.0) == pytest.approx(1.5)
     xo = [1.0] * 6 + [0.0] * 40
     x = eco.process(xo)
@@ -209,6 +218,9 @@ def test_es69_control_2021_05_reverberacion_sala():
     comp = ReverberatorIIR(a=-0.5, L=20)  # 1/(1+(1/2)z^-20)
     z = comp.process(x)
     assert max(abs(z[i] - xo[i]) for i in range(30, 46)) < 1e-4
+    # Nmin = 51 para la autocorrelacion por DFT de las 26 muestras no nulas
+    assert correlate_via_dft_flip(x[:26], x[:26], 51).circular_equals_linear is True
+    assert correlate_via_dft_flip(x[:26], x[:26], 50).circular_equals_linear is False
 
 
 # --------------------------------------------------------------- 2021-12-21
@@ -282,6 +294,7 @@ def test_es72_parcial_2021_12_tren_triangular_dsf_potencia():
     assert xs.average_power == pytest.approx(1.0 / 6.0, abs=2e-3)
     # Condicion oficial con el motor de muestreo: fo=1/(4T)>=2Bx en T=12.5us
     assert Svc.check_sampling(f_max=10000.0, fm=20000.0).has_aliasing is False
+    assert periodic_sampler_design(10000.0, 4).max_unit_time_s == pytest.approx(12.5e-6)  # T <= 1/(8 Bx)
 
 
 def test_es73_control_2021_12_muestreo_triangular_pulsos():
@@ -307,6 +320,9 @@ def test_es73_control_2021_12_muestreo_triangular_pulsos():
     dt = 0.002
     xs = _sig([pfun(i * dt) for i in range(2000)], step=dt, kind=SignalKind.ANALOG_MODEL)
     assert xs.average_power == pytest.approx(8.0 / 3.0, abs=2e-3)
+    diseno = periodic_sampler_design(4000.0, 4, unit_time_s=25e-6)
+    assert diseno.max_unit_time_s == pytest.approx(31.25e-6)
+    assert (diseno.f_o_hz, diseno.passband_edge_hz, diseno.stopband_edge_hz) == pytest.approx((10000.0, 4000.0, 6000.0))
 
 
 # --------------------------------------------------------------- 2023-05-23
@@ -399,6 +415,7 @@ def test_es76_parcial_2022_senoidal_dft_100_y_10():
     assert sp10.magnitudes[8] == pytest.approx(20.0, abs=1e-9)
     alias = sample_tones([Tone(4.0, 2000.0)], fm_hz=1000.0, count=8)
     assert list(alias.values) == pytest.approx([4.0] * 8)
+    assert fundamental_period_samples(vals, max_period=10) == 5  # Nx = 5
 
 
 def test_es77_parcial_2022_pulso_periodico_autocorrelacion():
@@ -526,6 +543,8 @@ def test_es81_segundo_parcial_2024_fir_eco20():
     assert eco.mag_squared(0.025) == pytest.approx(2.25)  # maximo en F=0.025+l/20
     assert eco.mag_squared(0.05) == pytest.approx(0.25)   # minimo en multiplos de 1/20
     assert abs(eco.mag_squared(0.05) - 2.25) > 1.0  # discrepancia con la errata oficial (9/4 en 0.05)
+    polos = TransferFunctionZ(b=[1.0] + [0.0] * 19 + [-0.5], a=[1.0]).poles()
+    assert len(polos) == 20 and max(abs(p) for p in polos) == 0.0  # 20 polos en z=0
     x = [1.0 if -2 <= n <= 2 else 0.0 for n in range(-5, 26)]
     y = eco.process(x)
     ys = _sig(y, origin=-5.0)
@@ -601,6 +620,9 @@ def test_es83_segundo_parcial_2024_cuadrada_pm2():
     dt = 0.002
     xs = _sig([xfun(i * dt) for i in range(1000)], step=dt, kind=SignalKind.ANALOG_MODEL)
     assert xs.average_power == pytest.approx(4.0, abs=2e-3)
+    rx = periodic_autocorrelation(xs.values)  # rx triangular, maximo 4 y minimo -4
+    assert max(rx) == pytest.approx(4.0, abs=1e-9) and min(rx) == pytest.approx(-4.0, abs=1e-9)
+    assert rx[250] == pytest.approx(0.0, abs=1e-9)  # cuarto de periodo: recta entre ambos
 
 
 # --------------------------------------------------------------- 2025-12-23
@@ -619,6 +641,8 @@ def test_es84_segundo_parcial_2025_fir_eco10():
     assert eco.mag_squared(0.0) == pytest.approx(0.25)
     assert eco.mag_squared(0.05) == pytest.approx(2.25)
     assert eco.mag_squared(0.1) == pytest.approx(0.25)
+    polos = TransferFunctionZ(b=[1.0] + [0.0] * 9 + [-0.5], a=[1.0]).poles()
+    assert len(polos) == 10 and max(abs(p) for p in polos) == 0.0  # 10 polos en z=0
     x = [1.0 if -2 <= n <= 2 else 0.0 for n in range(-5, 16)]
     y = eco.process(x)
     ys = _sig(y, origin=-5.0)

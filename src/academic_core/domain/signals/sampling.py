@@ -410,3 +410,29 @@ def frequency_code_capacity(fm_hz, step_hz, codes_per_index: int = 1, first_inde
         raise SignalsError(SignalsStatus.EMPTY, "no code frequency lies below fm/2")
     levels = int(max_index) - int(first_index) + 1
     return FrequencyCodeCapacity(int(max_index), levels, levels * int(codes_per_index))
+
+
+@dataclass(frozen=True)
+class PeriodicSamplerDesign:
+    """Sampling x(t) (bandwidth B) by a pulse train of period ``period_in_units * T``."""
+
+    max_unit_time_s: float  # largest T with f_o >= 2B
+    f_o_hz: Optional[float]  # pulse repetition rate, when T is given
+    passband_edge_hz: float  # reconstruction filter: f_p = B
+    stopband_edge_hz: Optional[float]  # f_a = f_o - B, when T is given
+
+
+@engine_entry
+def periodic_sampler_design(
+    bandwidth_hz: float, period_in_units: float, unit_time_s: Optional[float] = None
+) -> PeriodicSamplerDesign:
+    """Sampling condition and reconstruction-filter edges for a periodic pulse sampler."""
+    require_finite("periodic_sampler_design", locals())
+    if bandwidth_hz <= 0 or period_in_units <= 0 or (unit_time_s is not None and unit_time_s <= 0):
+        raise SignalsError(SignalsStatus.INVALID, "bandwidth, period and unit time must be positive")
+    t_max = 1.0 / (2.0 * bandwidth_hz * period_in_units)
+    f_o = None if unit_time_s is None else 1.0 / (period_in_units * unit_time_s)
+    if f_o is not None and f_o < 2.0 * bandwidth_hz:
+        raise SignalsError(SignalsStatus.INVALID, "f_o < 2B: aliasing, no reconstruction filter exists")
+    f_a = None if f_o is None else f_o - bandwidth_hz
+    return PeriodicSamplerDesign(t_max, f_o, float(bandwidth_hz), f_a)

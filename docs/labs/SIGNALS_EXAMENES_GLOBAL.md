@@ -1,6 +1,6 @@
 # SIGNALS_LAB — Validación oficial regla 11: corpus global (EE. UU., Europa, India, Corea) (SS-17)
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la búsqueda de fuentes. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4217 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la búsqueda de fuentes. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Fecha de proceso: 2026-12-14. Método: búsqueda web (DuckDuckGo Lite vía fetch; el buscador
 integrado devolvía HTTP 402) + descarga directa desde dominios oficiales (verificado %PDF y

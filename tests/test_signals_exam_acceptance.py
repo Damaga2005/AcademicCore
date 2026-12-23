@@ -245,6 +245,11 @@ def test_es05_exam_2023_aliasing_and_frequency_folding():
     assert verdict_8.has_aliasing is True
     # 6000 Hz aliases to |8000 - 6000| = 2000 Hz
     assert apparent_frequency(6000.0, 8000.0) == pytest.approx(2000.0)
+    # x[n] = 3 cos(2 pi n / 4): amplitud leida por el motor de su propia DFT
+    xn = sample_tones([Tone(2.0, 2000.0), Tone(1.0, 6000.0)], fm_hz=8000.0, count=8)
+    k, mag = compute_spectrum(xn, N=8).positive_frequency_peak()
+    tone = solve_inverse_spectrum(N=8, peaks=[(k, mag)], fm=8000.0, L_hint=8).tones[0]
+    assert (tone.f_hz, tone.amplitude) == pytest.approx((2000.0, 3.0))
 
 
 # ---------------------------------------------------------------------------
@@ -413,6 +418,9 @@ def test_es09_exam_2024_accumulator_regimes_and_dtmf():
     # Other standard DTMF row frequencies (e.g., 697 Hz -> bin 70) should have negligible energy
     assert spec.bin_of_hz(697.0) == 70
     assert spec.magnitude_at_hz(697.0) < 20.0
+    # y_ss = 2.0: ganancia en continua del sistema del enunciado
+    acc = TransferFunctionZ.from_difference_equation("y[n] = x[n] + 0.5*y[n-1]")
+    assert acc.response_at(0.0).value == pytest.approx(2.0, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------
@@ -647,6 +655,12 @@ def test_es16_exam_2014_10_22_echo_system_and_inverse_canceler():
     assert canceler.is_stable is True
     # Verify zero magnitude of FIR canceler
     assert canceler.zero_magnitude == pytest.approx(0.6 ** (1.0 / 100.0), abs=1e-5)
+    # cancelacion perfecta: h * h_inv = delta[n]
+    # El inverso de este eco es el recursivo 1/(1 + a z^-M), de polos |p| = a^(1/M)
+    inverso = ReverberatorIIR(a=-a, L=M)
+    assert inverso.is_stable is True and inverso.pole_magnitude == pytest.approx(0.9949, abs=1e-4)
+    out = inverso.process(echo.process([1.0] + [0.0] * 499))
+    assert out == pytest.approx([1.0] + [0.0] * 499, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------

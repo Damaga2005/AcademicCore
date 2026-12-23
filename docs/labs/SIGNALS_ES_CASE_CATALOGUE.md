@@ -2,7 +2,7 @@
 
 Generado por `python tools/signals_es_catalogue.py --write` (SIG-GAP-04, puntos 1 y 5). Los estados salen de la auditoría de la regla 11 (`tools/signals_regla11_audit.py`) y de las tablas del generador; `tests/test_signals_es_case_catalogue.py` falla si un caso queda sin clasificar, si una prueba citada no existe o si este fichero no coincide con el generado.
 
-Casos: 178. coincide: 142; errata de la fuente (motor correcto): 12; discrepa (defecto del motor): 0; parcial: 1; no soportado: 0; excluido: 21; fuente inaccesible: 2; sin clasificar: 0.
+Casos: 178. coincide: 131; errata de la fuente (motor correcto): 12; discrepa (defecto del motor): 0; parcial: 12; no soportado: 0; excluido: 21; fuente inaccesible: 2; sin clasificar: 0.
 
 Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resueltos por el motor y contrastados con la solución oficial. «parcial» tiene subpreguntas oficiales que el motor no produce; «excluido» y «fuente inaccesible» no validan nada (sus pruebas, si las hay, son de regresión).
 
@@ -13,7 +13,7 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-01 | coincide | `test_signals_exam_acceptance.py::test_es01_exam_2018_tdm_and_windowed_sinusoid` | a1/a0 por relative_magnitude del analizador; DFT por el motor (migrado) |
 | ES-02 | coincide | `test_signals_exam_acceptance.py::test_es02_exam_2019_radar_propagation_delay_dft` | fm, longitudes, Nmin por delay_estimation_plan; t0=pos/fm por delay_from_peak_index; método de 4 pasos por correlate_via_dft_flip |
 | ES-03 | coincide | `test_signals_exam_acceptance.py::test_es03_exam_2020_2021_triangular_window_reading` | f, f0, L=99, A1, A2 y Px por solve_inverse_spectrum (2.o cero en k=680 leído de la figura; convención L=2L1−1 del enunciado vía triangular_length_offset=-1); PDF oficial 2on control grup 40 25-05-2021 |
-| ES-04 | coincide | `test_signals_exam_acceptance.py::test_es04_exam_2021_rf_access_identification` | N, L, fm y picos transcritos de la figura |
+| ES-04 | parcial | `test_signals_exam_acceptance.py::test_es04_exam_2021_rf_access_identification` | identificación de los pisos a partir de frecuencia y amplitud (la codificación del enunciado no está transcrita) |
 | ES-05 | coincide | `test_signals_exam_acceptance.py::test_es05_exam_2023_aliasing_and_frequency_folding` | tonos y fm del enunciado |
 | ES-06 | coincide | `test_signals_exam_acceptance.py::test_es06_exam_2023_orthogonal_signals_and_matched_filter` | pulsos transcritos |
 | ES-07 | coincide | `test_signals_exam_acceptance.py::test_es07_exam_2025_reverberator_and_fdm_limits` | polos y cancelador; fm mínima por pack_fdm_channels + fdm_min_sampling_hz (empaquetado contiguo leído por el motor) |
@@ -30,7 +30,7 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-18 | excluido | `test_signals_exam_acceptance.py::test_es18_exam_2023_12_20_radar_pulse_compression` | sin fuente: el parcial del 20-12-2023 no tiene ejercicio de radar; datos D y alfa elegidos por la prueba |
 | ES-19 | errata de la fuente (motor correcto) | `test_signals_exam_acceptance.py::test_es19_exam_2020_01_10_final_musical_tremolo_am` | apartado 6: peso ×2 de las rayas 390/410 Hz |
 | ES-20 | coincide | `test_signals_exam_acceptance.py::test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power` | teclado DTMF del motor; espectro de rayas, cota B_h<707 Hz, salida y potencia por line_spectrum.LineSpectrum (PDF oficial Solucions P3 SST, parcial 30/10/2024) |
-| ES-21 | coincide | `test_signals_exam_acceptance.py::test_es21_exam_primer_parcial_c1_g10_system_properties` | verificadores continuo (x², x(2t), con memoria) y discreto ((−1)^n) |
+| ES-21 | parcial | `test_signals_exam_acceptance.py::test_es21_exam_primer_parcial_c1_g10_system_properties` | que la variación temporal del sistema 3 tiene periodo 2 |
 | ES-22 | coincide | `test_signals_exam_acceptance.py::test_es22_exam_segon_parcial_chebyshev_and_cauer_order_estimation` | plantilla transcrita |
 | ES-23 | coincide | `test_signals_exam_acceptance.py::test_es23_exam_segon_parcial_2024_radar_doppler_velocity` | doppler_shift_hz y radial_velocity_from_doppler |
 | ES-24 | coincide | `test_signals_exam_acceptance.py::test_es24_exam_final_2025_fdm_three_carrier_channel_allocation` | separación por fdm_min_carrier_spacing_hz |
@@ -55,7 +55,7 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-43 | coincide | `test_signals_exam_tanda1.py::test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas` | Ej3.4 por fdm_dsb_sampling_check/fdm_min_sampling_hz (banda superior centrada en fm/2 se pliega sobre sí misma); Ej3.9 L oficial 55 dentro de [55,57] |
 | ES-44 | coincide | `test_signals_exam_tanda1.py::test_es44_final_2023q2_eco_fir_y_compensador` | /H1/² con mag_squared del motor |
 | ES-45 | coincide | `test_signals_exam_tanda1.py::test_es45_final_2023q2_pulso_rectangular_h_y_salida` | H(f), salida, Ey y Py=0 (asymptotic_average_power) por el motor |
-| ES-46 | coincide | `test_signals_exam_tanda1.py::test_es46_final_2023q2_lectura_espectral_fundamental` | N, fm y pico de la figura |
+| ES-46 | parcial | `test_signals_exam_tanda1.py::test_es46_final_2023q2_lectura_espectral_fundamental` | Lx=444 y Tw (la oficial además no cuadra: 444/1100=0,404 s, no 0,436) |
 | ES-47 | coincide | `test_signals_exam_tanda1.py::test_es47_final_2024q1_coeficientes_fourier_periodicas` | 0.2251·e^{-jπ/4} es el valor oficial |
 | ES-48 | coincide | `test_signals_exam_tanda1.py::test_es48_final_2024q1_muestreo_convolucion_triangular` | ap. f por sampling.sample_rect_train (tren de Π cerrado muestreado a Tm=T/4 → N0=16, p5[n]; enunciado del PDF oficial 230088 Final 2024 Q1, cabecera 16/01/2023 errata); reflect, convolución, DFT y absolute_sum del motor |
 | ES-49 | errata de la fuente (motor correcto) | `test_signals_exam_tanda1.py::test_es49_final_2024q1_sistema_01n_salidas_y_z` | «Fmin=0» y «H(Fmin)=0» escritos por errata |
@@ -65,7 +65,7 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-53 | coincide | `test_signals_exam_tanda1.py::test_es53_final_2022_usuarios_dft_y_umbrales` | tonos en Hz por sample_tones (migrado) |
 | ES-54 | coincide | `test_signals_exam_tanda1.py::test_es54_final_2022_canal_exponencial_db_y_duracion` | H(0.2 Hz) con response_at_hz: módulo, fase en rad y dB |
 | ES-55 | coincide | `test_signals_exam_tanda1.py::test_es55_final_2020_01_10_tremolo_dft_pico` | z(t) del motor desde el enunciado; Ty por fundamental_period; pico por positive_frequency_peak |
-| ES-56 | coincide | `test_signals_exam_tanda1.py::test_es56_final_2020_01_10_pulsos_ortogonales_discreto` | reflect + periodize + DFT; R(0) por value_at |
+| ES-56 | parcial | `test_signals_exam_tanda1.py::test_es56_final_2020_01_10_pulsos_ortogonales_discreto` | A=0 y B=16 (sumas por DFT) |
 | ES-57 | coincide | `test_signals_exam_tanda1.py::test_es57_final_2020_01_13_dos_tonos_ventana_66` | máximos por SpectrumResult.find_peaks (migrado) |
 | ES-58 | excluido | `test_signals_exam_tanda1.py::test_es58_final_2023q1_pulso_bifasico_autocorrelacion` | solución oficial ilegible: los esperados salen de la definición |
 | ES-59 | coincide | `test_signals_exam_tanda1.py::test_es59_final_2023q1_dft_p5_delta_desconocidas` | valores oficiales con √2 |
@@ -79,14 +79,14 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-67 | coincide | `test_signals_exam_tanda2.py::test_es67_control_2020_12_retardo_instancia_parametrica` | Eid y Lx simbólicos: Lx=4Eid por pulse_length_for_energy; n0, b, t0 y máximos por estimate_rect_channel |
 | ES-68 | coincide | `test_signals_exam_tanda2.py::test_es68_control_2020_12_periodicidad_ventana_triangular` | frecuencias, L=99, A=5 y 3 y Px=17 por solve_inverse_spectrum (2.o cero en k=680, misma figura que ES-03; desde 2026-12-23) |
 | ES-69 | coincide | `test_signals_exam_tanda2.py::test_es69_control_2021_05_reverberacion_sala` | p6 transcrita del enunciado |
-| ES-70 | coincide | `test_signals_exam_tanda2.py::test_es70_control_2021_12_edificio_identificacion` | solve_inverse_spectrum (picos de la figura, incluida Ac=20 en Nyquist desde 2026-12-23); Ej1.1 por sampling.frequency_code_capacity (f_i=i·0.1 MHz, 2 habitatges por piso, fm=1 MHz; PDF oficial Segon control 21-12-2021) |
-| ES-71 | coincide | `test_signals_exam_tanda2.py::test_es71_parcial_2021_12_usuarios_sincronizados_y_desincronizados` | tonos en Hz y usuario desincronizado por sample_tones (migrado) |
+| ES-70 | parcial | `test_signals_exam_tanda2.py::test_es70_control_2021_12_edificio_identificacion` | identificación de los pisos a partir de frecuencia y amplitud |
+| ES-71 | parcial | `test_signals_exam_tanda2.py::test_es71_parcial_2021_12_usuarios_sincronizados_y_desincronizados` | N>10 para distinguir los usuarios (y el umbral γ=AN/4, que es elección de diseño) |
 | ES-72 | coincide | `test_signals_exam_tanda2.py::test_es72_parcial_2021_12_tren_triangular_dsf_potencia` | t mod 4 transcribe la periodicidad |
 | ES-73 | coincide | `test_signals_exam_tanda2.py::test_es73_control_2021_12_muestreo_triangular_pulsos` | /a_k/² por harmonic_powers del motor (migrado) |
 | ES-74 | coincide | `test_signals_exam_tanda2.py::test_es74_control_2023g10_pulsos_correlacion_continua` | pulsos de la figura transcritos |
 | ES-75 | coincide | `test_signals_exam_tanda2.py::test_es75_control_2023g10_tren_triangular_y_lectura` | ak por la serie; fx por solve_inverse_spectrum; Lx, Tw, T por rect_window_length_from_line, window_duration_s, time_unit_from_fundamental (lectura /X[0]/=268.65 citada por la solución) |
 | ES-76 | coincide | `test_signals_exam_group_delay_detection.py::test_es76_upc_parcial_2022_alias_a_continua_en_el_barrido`<br>`test_signals_exam_tanda2.py::test_es76_parcial_2022_senoidal_dft_100_y_10` | frecuencia aparente del fotograma; tonos en Hz y alias por sample_tones (migrado) |
-| ES-77 | coincide | `test_signals_exam_tanda2.py::test_es77_parcial_2022_pulso_periodico_autocorrelacion` | pulso y periodicidad transcritos |
+| ES-77 | parcial | `test_signals_exam_tanda2.py::test_es77_parcial_2022_pulso_periodico_autocorrelacion` | Pp=0, Ex=∞ y los Ck paramétricos de z(t) |
 | ES-78 | coincide | `test_signals_exam_tanda2.py::test_es78_parcial_2023_dft_1000_y_aliasing_8k` | muestreo a 16 y 8 kHz por sample_tones; el alias lo produce el motor (migrado) |
 | ES-79 | coincide | `test_signals_exam_tanda2.py::test_es79_parcial_2023_correlaciones_pulsos_rect` | A, B, T simbólicos: correlaciones y salida por PiecewiseSignal, descomposición en triángulos y Y(f) exactas |
 | ES-80 | excluido | `test_signals_exam_tanda2.py::test_es80_parcial_2023_onda_cuadrada_dk` | sin solución oficial utilizable: solución manuscrita del alumno, no oficial; y(t) aplicada por el test |
@@ -119,10 +119,10 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-107 | coincide | `test_signals_exam_tanda3.py::test_es107_g30_2014_cancelador_digital_y_a_menos2` | D por ReverberatorIIR.from_delay; h_d y estabilidad por el motor |
 | ES-108 | coincide | `test_signals_exam_tanda3.py::test_es108_qt2025_eco_rectangular_y_H` | H1 por delta_train_response; Ex, Ey con To=1 ms por rect_pulse_t + EchoFIR.from_delay; Px=Py=0 |
 | ES-109 | coincide | `test_signals_exam_tanda3.py::test_es109_qt2025_cuadrada_dsf_y_fundamental` | Py por FourierSeriesReport.power_in_band(1, 1) (migrado) |
-| ES-110 | coincide | `test_signals_exam_global.py::test_es110_tudelft_q1_energia_soporte_laplace` | energía y soporte de x*x por Signal.energy/support (migrado) |
+| ES-110 | parcial | `test_signals_exam_global.py::test_es110_tudelft_q1_energia_soporte_laplace` | ROC = C |
 | ES-111 | errata de la fuente (motor correcto) | `test_signals_exam_global.py::test_es111_tudelft_q3_dsf_exp_y_parseval` | π·tanh(π) en lugar de π·coth(π) |
 | ES-112 | coincide | `test_signals_exam_global.py::test_es112_tudelft_q2_polos_laplace_inversas` | antitransformadas por inverse_laplace_at (fracciones simples) |
-| ES-113 | coincide | `test_signals_exam_global.py::test_es113_tudelft_q4_autocorrelacion_y_H` | r[n] y H(0), H(π) por el motor (Q4b/c fuera, parciales) |
+| ES-113 | parcial | `test_signals_exam_global.py::test_es113_tudelft_q4_autocorrelacion_y_H` | ROC bilaterales (Q4b/Q4c) |
 | ES-114 | errata de la fuente (motor correcto) | `test_signals_exam_global.py::test_es114_tudelft_q6_polos_realizacion` | valores de los polos impresos con errata |
 | ES-115 | coincide | `test_signals_exam_global.py::test_es115_mit_f11_q1_z_transform` | a simbólico: X(z) por z_transform de un sumatorio de impulsos; igualdad exacta con las dos formas oficiales |
 | ES-116 | coincide | `test_signals_exam_global.py::test_es116_mit_f11_q2_rango_K_estable` | diagrama transcrito con z_delay/z_gain/z_feedback_loop; K>4.5 por z_stable_gain_intervals (exacto, intervalo no acotado) |
@@ -147,7 +147,7 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-135 | coincide | `test_signals_exam_global.py::test_es135_gate_q58_ortogonalidad` | n simbólico: productos internos exactos (orthogonality_report) y armónico (is_harmonic_of); clave A;C;D del answer key oficial |
 | ES-136 | excluido | `test_signals_exam_global.py::test_es136_cnu2025_corea_dft_y_alias_derivados` | sin solución oficial utilizable: solo enunciado (declarado) |
 | ES-137 | coincide | `test_signals_exam_global2.py::test_es137_berkeley_sp21_p1_periodos_discretos` | periodos por fundamental_period_samples (sin periodo ≤60 en el registro) |
-| ES-138 | coincide | `test_signals_exam_global2.py::test_es138_berkeley_sp21_p2_clasificacion` | delta transcrita; el verificador del motor clasifica |
+| ES-138 | parcial | `test_signals_exam_global2.py::test_es138_berkeley_sp21_p2_clasificacion` | invariancia temporal del sistema #5 (el verificador de ventana finita no la decide) |
 | ES-139 | coincide | `test_signals_exam_global2.py::test_es139_berkeley_sp21_p43_dsf_diente_sierra` | t mod 2 transcribe la periodicidad del enunciado |
 | ES-140 | coincide | `test_signals_exam_global2.py::test_es140_berkeley_sp21_p46_pesos_armonicos` | through_impulse_train + ft_impulse_weight |
 | ES-141 | coincide | `test_signals_exam_global2.py::test_es141_berkeley_sp21_p42_eco_magnitud` | eco continuo por delta_train_response |
@@ -170,7 +170,7 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-158 | coincide | `test_signals_exam_global2.py::test_es158_kit_ws1920_a1_periodo_fundamental` | T=1/2 por fundamental_period_samples (migrado) |
 | ES-159 | coincide | `test_signals_exam_global2.py::test_es159_kit_ws1920_a1g_y2_0` | Y2(0) por Signal.integral (migrado) |
 | ES-160 | coincide | `test_signals_exam_global2.py::test_es160_kit_ws1920_a2_g1_polos` | G1 por from_state_space con las matrices del enunciado (Klausur WS19-20 A2) |
-| ES-161 | coincide | `test_signals_exam_global2.py::test_es161_kit_ws1920_a2_g2_polos_ceros` | ceros cerrados oficiales |
+| ES-161 | parcial | `test_signals_exam_global2.py::test_es161_kit_ws1920_a2_g2_polos_ceros` | salida temporal (la entrada del apartado no está transcrita) |
 | ES-162 | coincide | `test_signals_exam_global2.py::test_es162_ilmenau_a4_potencias_parseval` | fourier_series_t desde C(k); potencias, rms, peak_power y power_in_band del motor |
 | ES-163 | coincide | `test_signals_exam_global2.py::test_es163_ilmenau_a6_periodicidad_gcd` | f0 y T por common_fundamental_hz (migrado) |
 | ES-164 | coincide | `test_signals_exam_global2.py::test_es164_meiji2024_q1f_coeficientes` | f en [-π,π) transcrita; t_start del analizador (migrado) |

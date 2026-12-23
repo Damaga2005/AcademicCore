@@ -9,7 +9,7 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 ## 1. Principios de Diseño
 - **Matemáticas puras y deterministas**: Algoritmos numéricos y simbólicos generales con núcleo en Python puro (`BackendAdapter` desacoplado de NumPy); los módulos simbólicos y de extremos de DTFT usan SymPy.
 - **Cero memorización**: Los exámenes oficiales constituyen un banco de pruebas de aceptación (casos `ES-01` a `ES-40`), nunca soluciones *hardcodeadas*.
-- **Recuentos históricos, no certificación vigente**: 91 pruebas en el snapshot 2026-10-16; 186 pruebas en 14 ficheros ejecutadas localmente el 2026-10-23; 4217 (con arquitectura) el 2026-12-23. Estado vigente: [`SIGNALS_ESTADO.md`](../../../../docs/labs/SIGNALS_ESTADO.md). Repetir la suite sobre el commit que se quiera certificar. Auditoría: [`SIGNALS_LAB_AUDIT_2026-12-11.md`](../../../../docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md).
+- **Recuentos históricos, no certificación vigente**: 91 pruebas en el snapshot 2026-10-16; 186 pruebas en 14 ficheros ejecutadas localmente el 2026-10-23; 4218 (con arquitectura) el 2026-12-23. Estado vigente: [`SIGNALS_ESTADO.md`](../../../../docs/labs/SIGNALS_ESTADO.md). Repetir la suite sobre el commit que se quiera certificar. Auditoría: [`SIGNALS_LAB_AUDIT_2026-12-11.md`](../../../../docs/labs/SIGNALS_LAB_AUDIT_2026-12-11.md).
 
 ---
 
