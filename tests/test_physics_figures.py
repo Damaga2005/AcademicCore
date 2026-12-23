@@ -200,3 +200,124 @@ def test_mohrs_circle_and_impacts():
 def test_nothing_is_drawn_from_what_cannot_be():
     assert _go("curva_peraltada_rozamiento", cilindro_vertical=True).sketch is None
     assert K.sketch("gas_ideal_estado", {}, {}) is None and C.chart("gas_ideal_estado", {}, {}) is None
+
+
+# -- sentidos y escalas, con las leyes escritas aparte ------------------------------------------------------------------------
+def _cross(a, b):
+    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+
+
+def _dots(s, text):
+    return next(i for i in s.items if i.kind == "dot" and i.text.startswith(text)).points[0]
+
+
+def _coil(s):
+    """Las corrientes que salen (+1) o entran (−1) del papel: un ⊙ lleva un punto en el centro."""
+    marks = {i.points[0] for i in s.items if i.kind == "dot"}
+    return [(*i.points[0], 1 if i.points[0] in marks else -1) for i in s.items if i.kind == "circle"]
+
+
+@pytest.mark.parametrize("op", ["solenoide_camp_interior_i_extrems", "espira_circular_i_bobina_helmholtz"])
+@pytest.mark.parametrize("current", [4.0, -4.0])
+def test_the_field_of_a_coil_follows_the_right_hand(op, current):
+    s = _go(op, I=current).sketch
+    bx = sum(_cross((0, 0, way), (-x, -y, 0))[0] / math.hypot(x, y) ** 2 for x, y, way in _coil(s))       # Biot-Savart de hilos rectos, en el centro
+    arrow = next(i for i in s.items if i.kind == "arrow" and i.role == "force")
+    assert _vector(arrow)[0] * bx > 0
+
+
+@pytest.mark.parametrize("current", [1.5, -1.5])
+def test_the_field_around_a_wire_and_inside_a_loop(current):
+    s = _go("camp_fil_rectilini_i_espira_poligonal", "fil_infinit", I=current).sketch
+    (x, y, way), *_rings = _coil(s)
+    b = _arrow(s, "B =")
+    assert _vector(b)[1] * _cross((0, 0, way), (*b.points[0], 0))[1] > 0 and (x, y) == (0, 0) and way * current > 0
+    s = _go("camp_fil_rectilini_i_espira_poligonal", "poligon_regular", I=current).sketch
+    side, (_x, _y, out) = _arrow(s, "I ="), _coil(s)[0]
+    assert _cross((*_vector(side), 0), (-side.points[0][0], -side.points[0][1], 0))[2] * out > 0
+
+
+def test_the_spectrometer_turns_the_right_way():
+    s = _go("espectrometre_masses_separacio_isotops").sketch                       # el motor solo admite cargas positivas
+    way = 1 if any(i.text == "•" for i in s.items) else -1
+    assert _cross((0, 1, 0), (0, 0, way))[0] > 0
+    assert all(p[0] >= -1e-9 for i in s.items if i.kind == "line" and i.role in ("ray", "speed") for p in i.points)
+
+
+def test_the_wien_selector_says_whether_it_deflects():
+    d = datos("selector_velocitats_wien")
+    for v, bends in ((d["E"] / d["B"], False), (0.5 * d["E"] / d["B"], True), (2 * d["E"] / d["B"], True)):
+        rows = {r.key: r.text for r in _go("selector_velocitats_wien", v_particula=v).rows}
+        assert rows["desviacio_detectada"] == ("sí" if bends else "no")
+
+
+def test_the_sample_segment_has_a_field():
+    d = datos("camp_fil_rectilini_i_espira_poligonal", "segment")
+    assert d["theta1_deg"] < 0 < d["theta2_deg"] and "B = 4,24 µT" in " ".join(i.text for i in _go("camp_fil_rectilini_i_espira_poligonal", "segment").sketch.items)
+
+
+def test_the_rod_is_braked_and_the_wire_is_pushed():
+    s = _go("fem_moviment_vareta_rails_frenat").sketch
+    assert any(i.text == "×" for i in s.items)
+    up = _cross((*_vector(_arrow(s, "v =")), 0), (0, 0, -1))                       # v × B: hacia dónde va la corriente en la varilla
+    force = _cross(up, (0, 0, -1))
+    assert up[1] > 0 and force[0] * _vector(_arrow(s, "F ="))[0] > 0 and _vector(_arrow(s, "I ="))[0] < 0
+    for angle, current in ((30.0, 5.0), (120.0, 5.0), (30.0, -5.0)):
+        s = _go("forca_lorentz_particula_i_fil", "fil", theta_deg=angle, I=current).sketch
+        i = [math.copysign(1, current) * c for c in _vector(_arrow(s, "I ="))]
+        assert _cross((*i, 0), (1, 0, 0))[2] * _coil(s)[0][2] > 0
+
+
+def test_floating_bodies_and_gates():
+    for rho in (300.0, 800.0, 2700.0):
+        s = _go("calculadora_hidrostatica_arquimedes", densidad_cuerpo_kg_m3=rho).sketch
+        body = next(i for i in s.items if i.role == "body" and i.fill).points
+        lo, hi = min(p[1] for p in body), max(p[1] for p in body)
+        w, u = -_vector(_arrow(s, "Peso"))[1], _vector(_arrow(s, "Empuje"))[1]
+        assert (-lo / (hi - lo) == pytest.approx(rho / 1000) and w == pytest.approx(u)) if rho < 1000 else (hi < 0 and w / u == pytest.approx(rho / 1000))
+    s = _go("fuerza_hidrostatica_plana", angulo_inclinacion_grados=90.0).sketch
+    f = _arrow(s, "F =")
+    assert _vector(f)[1] == pytest.approx(0, abs=1e-9) and _vector(f)[0] > 0        # compuerta vertical: empuje horizontal
+    assert f.points[1][1] / _dots(s, "")[1] == pytest.approx((2 + 9 / 12 / 2) / 2)  # y_cp = h + L²/(12·h)
+
+
+def test_orbits_are_to_scale():
+    s = _go("calculadora_camp_gravitatori_newtonia", "geoestacionario").sketch
+    planet, orbit = [i.r for i in s.items if i.kind == "circle"][:2]
+    assert orbit / planet == pytest.approx(42164 / 6371, rel=1e-3)
+    s = _go("calculadora_gravitacio_kepler_orbites", r_periapsis_m=7e6, r_apoapsis_m=2.1e7, r_eval_m=7e6).sketch
+    path = next(i for i in s.items if i.kind == "line" and i.role == "ray").points
+    a = 5 * (7 + 21) / 2 / 21
+    assert all(math.hypot(*p) + math.hypot(p[0] + a, p[1]) == pytest.approx(2 * a) for p in path)      # suma de distancias a los focos (e = 1/2)
+    v = sorted((abs(_vector(i)[1]) for i in s.items if i.role == "speed"), reverse=True)
+    assert v[0] / v[1] == pytest.approx(3)                   # r·v se conserva
+    for r1, r2 in ((6.8e6, 4.2e7), (4.2e7, 6.8e6)):
+        s = _go("calculadora_maniobres_hohmann", r_inicial_m=r1, r_final_m=r2).sketch
+        path = next(i for i in s.items if i.kind == "line" and i.role == "ray").points
+        k = 5 / 4.2e7
+        assert path[0] == pytest.approx((k * r1, 0), abs=1e-9) and path[-1] == pytest.approx((-k * r2, 0), abs=1e-9)
+
+
+def test_the_spherical_surface_obeys_snell_near_the_axis():
+    for s0, n2, R in ((-0.5, 1.5, 0.1), (-0.5, 1.33, -0.2), (-0.15, 1.5, 0.1)):
+        s = _go("calculadora_lents_primes_i_dioptres", "dioptrio_esferico", posicion_objeto_s_m=s0, n2=n2, radio_curvatura_R_m=R).sketch
+        top, tip = _arrow(s, "Objeto").points[1], _arrow(s, "Imagen").points[1]
+        assert n2 / tip[0] - 1 / s0 == pytest.approx((n2 - 1) / R)
+        assert (tip[1] - 0) / tip[0] * n2 == pytest.approx(top[1] / top[0])        # por el vértice: n₁·i = n₂·r
+        assert tip[1] / (tip[0] - R) == pytest.approx(top[1] / (top[0] - R))       # por el centro no se desvía
+
+
+def test_grating_brewster_and_malus():
+    s = _go("calculadora_difraccio_fraunhofer_i_xarxes", "red_difraccion").sketch
+    x, y = _vector(_arrow(s, "m = 2"))
+    assert y / math.hypot(x, y) == pytest.approx(2 * 589e-9 * 600e3)
+    s = _go("calculadora_polaritzacio_malus_brewster", "brewster").sketch
+    a, b = _vector(_arrow(s, "reflejado")), _vector(_arrow(s, "refractado"))
+    assert a[0] * b[0] + a[1] * b[1] == pytest.approx(0, abs=1e-9)
+    s = _go("calculadora_polaritzacio_malus_brewster", "ley_malus").sketch
+    assert [i.text for i in s.items if "W/m²" in i.text] == ["100 W/m²", "50 W/m²", "37,5 W/m²", "28,1 W/m²"]
+
+
+def test_numbers_are_written_as_people_write_them():
+    from academic_core.application.physics_board import num
+    assert [num(v) for v in (0, 999.6, 1000, 35792.2, -5647, 999600, 1.2e7, 0.00012)] == ["0", "1000", "1000", "35\u202f800", "−5650", "1·10⁶", "1,2·10⁷", "0,00012"]

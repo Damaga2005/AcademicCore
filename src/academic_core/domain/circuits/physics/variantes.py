@@ -249,7 +249,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
     }),
     "camp_fil_rectilini_i_espira_poligonal": ("mode", {
         "espira_quadrada": ("Espira cuadrada", None), "fil_infinit": ("Hilo infinito", {"I": 1.5, "R": 0.05}),
-        "segment": ("Tramo de hilo", {"I": 1.5, "R": 0.05, "theta1_deg": 45.0, "theta2_deg": 45.0}),
+        "segment": ("Tramo de hilo", {"I": 1.5, "R": 0.05, "theta1_deg": -45.0, "theta2_deg": 45.0}),
         "poligon_regular": ("Polígono regular", {"I": 1.5, "N": 6, "R": 0.05}),
     }),
     "forca_entre_fils_paral_lels_i_balanca_corrent": ("mode", {

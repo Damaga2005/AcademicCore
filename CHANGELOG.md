@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 — Más dibujos de Física en QML (UI-9), en la rama `ui/qml-base`
+
+- De 18 a 50 operaciones con dibujo de la situación (86 casos): giro, momentos de inercia, elasticidad y equilibrio en 3D; flotación, compuerta, tubo en U y tubería; satélites, Hohmann y Kepler; dipolo, hilos, bobinas, espectrómetro y varilla en raíles; dioptrio, rendijas, red, película y polarizadores; niveles del hidrógeno, efecto fotoeléctrico y Compton. Un módulo por tema: `application/physics_sketches_*.py`, con la pizarra común en `physics_board.py`.
+- Lo que no va a escala lo dice debajo del dibujo.
+- Arreglado en el motor, y **cambia también en la app de widgets**: el selector de velocidades decía «hay desviación» cuando no la había, y al revés; el ejemplo del tramo de hilo tenía los dos ángulos iguales y daba campo cero.
+- Los sentidos (mano derecha) y las escalas se contrastan con leyes escritas aparte, y los rótulos de los 86 casos no se pisan a dos anchuras. Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI.
+
 ## 2026-12-23 — Ejercicios de Física en QML (UI-9), en la rama `ui/qml-base`
 
 - 136 enunciados en 17 temas y tres dificultades, con datos distintos cada vez. Los resuelve y corrige el motor: admite la respuesta en otra unidad, dice qué ha podido fallar (signo, unidad sin pasar, seno por coseno, potencia de diez…) y enseña la solución con fórmulas. `application/physics_drill{,_forms}.py`, `ui/qml_drill.py`, `ui/qml/DrillSheet.qml` (compartidos con Matemáticas).

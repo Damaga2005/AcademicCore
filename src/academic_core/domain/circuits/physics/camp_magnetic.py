@@ -307,7 +307,7 @@ def selector_velocitats_wien(entrada: dict[str, Any], traza: Trace) -> dict[str,
             "velocitat_selector_m_s": v_sel,
             "velocitat_selector_km_s": v_sel / 1e3,
             "forca_neta_N": f_neta,
-            "desviacio_detectada": desviacio == "sense_desviacio",
+            "desviacio_detectada": desviacio != "sense_desviacio",
         },
         "unidades": {
             "velocitat_selector_m_s": "m/s",

@@ -120,6 +120,8 @@ densitat_volum_no_uniforme_esfera_cilindre a Constante a de ρ = a·rⁿ|
 espira_poligonal_regular_biot_savart n Número de lados|
 radar_pulsat_abast_atenuacio_i_ambiguitat n Índice de refracción|
 moment_dipolar_magnetic_i_efecte_hall n Portadores por volumen|1/m³
+camp_fil_rectilini_i_espira_poligonal theta1_deg Ángulo a un extremo (negativo a un lado)|°
+camp_fil_rectilini_i_espira_poligonal theta2_deg Ángulo al otro extremo|°
 camp_fil_rectilini_i_espira_poligonal N Número de lados|
 camp_fil_rectilini_i_espira_poligonal L Lado|m
 camp_fil_rectilini_i_espira_poligonal R Distancia al hilo|m

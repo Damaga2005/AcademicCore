@@ -262,18 +262,19 @@ def test_the_drawing_labels_are_all_readable(screen, width, theme):  # noqa: F81
 
     widget, _nav = screen("learn/physics", width, 1200, **theme)
     physics = widget.rootContext().contextProperty("physics")
-    for op in OPS:
-        case = "espejo" if op == "calculadora_vibracions_ones_harmonica_optica" else ""
+    drawn = [(op, case) for op in OPS for case in [v for v, _t in P.casos(op)] or [""] if P.solve(op, datos(op, case), case).sketch]
+    assert len(drawn) == 86 and {op for op, _case in drawn} == set(OPS)
+    for op, case in drawn:
         physics.take(op, case, datos(op, case))
         _wait(physics)
         QTest.qWait(60)
         widget.grab()
         item = _named(widget, "physSketch")
         wanted = [i.text for i in physics.sketch.items if i.text]
-        assert item.property("visible") and sorted(t for t, _b in item.labels) == sorted(wanted), op
+        assert item.property("visible") and sorted(t for t, _b in item.labels) == sorted(wanted), (op, case)
         for k, (text, box) in enumerate(item.labels):
-            assert box.left() >= 0 and box.right() <= item.width() + 1 and box.top() >= 0 and box.bottom() <= item.height() + 1, (op, text)
-            assert not any(box.intersects(o.adjusted(2, 3, -2, -3)) for _t, o in item.labels[:k]), (op, text)
+            assert box.left() >= 0 and box.right() <= item.width() + 1 and box.top() >= 0 and box.bottom() <= item.height() + 1, (op, case, text)
+            assert not any(box.intersects(o.adjusted(2, 3, -2, -3)) for _t, o in item.labels[:k]), (op, case, text)
     assert _overflowing(_page(widget)) == []
 
 
