@@ -355,8 +355,8 @@ def ciclos_termicos_avanzados(entrada: dict[str, Any], traza: Trace) -> dict[str
     modo = req(entrada, "modo")
     if modo not in ("diesel", "brayton", "stirling", "rankine"):
         raise error("BAD_INPUT", f"modo no soportado: {modo!r} (diesel, brayton, stirling, rankine)")
-    gamma = num(entrada, "gamma")
-    if gamma <= 1.0:
+    gamma = num(entrada, "gamma") if modo in ("diesel", "brayton") else 0.0      # los otros dos no lo usan
+    if modo in ("diesel", "brayton") and gamma <= 1.0:
         raise error("BAD_INPUT", "gamma debe ser > 1")
     if modo == "diesel":
         t1 = num(entrada, "T1_K")
@@ -447,7 +447,7 @@ def ciclos_termicos_avanzados(entrada: dict[str, Any], traza: Trace) -> dict[str
     traza.add(
         kind="metodo", rule=regla,
         label=f"Ciclo termico ideal ({modo})",
-        before=f"modo={modo}, gamma={gamma:g}",
+        before=f"modo={modo}, gamma={gamma:g}" if gamma else f"modo={modo}",
         after=despues,
         why="Aire estandar ideal; segundo camino: formula cerrada del rendimiento del ciclo.",
     )

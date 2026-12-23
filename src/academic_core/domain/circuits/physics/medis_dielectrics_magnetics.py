@@ -547,6 +547,8 @@ def cable_coaxial_energia_magnetica_densitat(entrada: dict[str, Any], traza: Tra
     i_val = num(entrada, "I")
     l_val = num(entrada, "L")
     tipo_interior = str(req(entrada, "tipus_interior")).lower()
+    if tipo_interior not in ("massis", "buit", "lamina_fina"):
+        raise error("BAD_INPUT", f"tipus_interior no soportado: {tipo_interior!r} (massis, buit, lamina_fina)")
 
     if a <= 0 or b <= a or i_val <= 0 or l_val <= 0:
         raise error("BAD_INPUT", "a > 0, b > a, I > 0 y L > 0 requeridos")

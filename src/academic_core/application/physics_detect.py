@@ -1,0 +1,534 @@
+# SPDX-License-Identifier: MIT
+"""De un enunciado de Física a la operación que lo resuelve y los datos que trae.
+
+Propone, no decide: devuelve las posibles por orden, de dónde sale cada dato y qué falta. Lo que falta no se inventa: se dice.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from functools import lru_cache
+
+from academic_core.application.physics_terms import term
+from academic_core.application.physics_titles import TITLES
+from academic_core.domain.circuits.physics.unidades import convertir, parse_unidad
+from academic_core.domain.circuits.physics.variantes import VARIANTES, casos, datos
+
+EXAMPLES = ("Se deja caer una piedra desde 45 m. ¿Cuánto tarda en llegar al suelo?", "Una lente de 20 cm de focal y un objeto a 30 cm. ¿Dónde se forma la imagen?",
+            "Un bloque de 5 kg baja por un plano inclinado 30° con rozamiento 0,2", "Un condensador de 10 µF se carga con 1 kΩ y 12 V", "Luz de 400 nm sobre un metal con trabajo de extracción 2,3 eV",
+            "Un protón a 2·10⁶ m/s entra en un campo magnético de 0,5 T")
+
+#: operación[:caso] | palabras (o principios de palabra) que la señalan; «;» separa alternativas y «-» excluye.
+_RULES = """
+calculadora_cinematica_mru_mrua_parabolico:caida_libre | deja caer; dejan caer; caida libre; cae desde; suelta desde altura
+calculadora_cinematica_mru_mrua_parabolico:tiro_vertical | lanza vertical; lanza hacia arriba; lanzamiento vertical; tiro vertical
+calculadora_cinematica_mru_mrua_parabolico:tiro_parabolico | proyectil lanza; proyectil angulo; tiro parabolico; tiro oblicuo; lanza angulo; lanza horizontal; dispara angulo; chuta angulo; alcance maximo -radar
+calculadora_cinematica_mru_mrua_parabolico:mrua | arranca aceler; coche aceler; frena aceler; movil aceler; aceleracion constante; mrua; tren aceler
+calculadora_cinematica_mru_mrua_parabolico:mru | velocidad constante distancia; velocidad constante recorr; mru
+calculadora_moviment_circular_mcu_mcua:mcu | gira rpm; movimiento circular uniforme; mcu; disco gira; noria gira
+calculadora_moviment_circular_mcu_mcua:mcua | circular aceleracion angular; gira aceleracion angular; mcua
+cruce_rio_relativo | barca rio; cruzar rio; nadador rio
+leyes_newton | segunda ley newton; fuerzas masa aceleracion; suma fuerzas aceleracion
+calculadora_dinamica_newton_general | plano inclinado bloque; plano inclinado rozamiento; bloque desliza; bloque inclinad; caja plano inclinad; rampa bloque; rampa caja
+curva_peraltada_rozamiento | curva peralt; coche curva radio; peralte
+escalera_apoyada_estatica | escalera apoya; escalera pared
+viga_biapoyada_cargas | viga apoy; viga carga reacci; flector; cortante viga
+impulso_y_momento_lineal | impulso; cantidad movimiento fuerza media; golpea pelota tiempo contacto
+masa_variable_general | cohete gases; cohete expulsa; masa variable; velocidad de escape gases
+friccion_viscosa_1d | frenado viscoso; rozamiento viscoso
+trabajo_y_potencia:fuerza_constante | trabajo fuerza desplaza; trabajo realiza fuerza; fuerza desplaza; fuerza trabajo
+pendulo_vertical_huygens | pendulo suelta angulo; pendulo tension cuerda
+calculadora_vibracions_ones_harmonica_optica:pendulo | pendulo; pendulo periodo; pendulo simple
+calculadora_vibracions_ones_harmonica_optica:onda | onda viajera; onda armonica; onda propaga longitud velocidad
+calculadora_vibracions_ones_harmonica_optica:onda_f | onda frecuencia longitud -electromagnetic; onda longitud velocidad propaga frecuencia
+oscilador_amortiguado | oscil amortigu; muelle amortigu
+oscilador_forzado_estacionario | oscilador forzado; oscilacion forzada; resonancia fuerza oscil
+oscilador_armonico_simple:muelle | muelle oscil; muelle constante masa amplitud; resorte oscil; movimiento armonico simple; mas amplitud; oscila amplitud
+calculadora_sistemes_particules_colisions_general:colision_1d | choque; choca; colision; chocan; coeficiente restitucion
+choque_con_muelle_1d | choque muelle; choca muelle
+atwood_con_inercia_polea | atwood; polea masas cuerda; dos masas polea
+rodadura_plano_inclinado | rueda sin deslizar plano; esfera rueda plano inclin; cilindro rueda plano inclin
+energia_solido_rodante | baja rodando altura; rueda desde altura
+momento_inercia_geometrias | momento inercia
+teorema_steiner | steiner; ejes paralelos inercia
+calculadora_camp_gravitatori_newtonia:satelite_orbita | satelite altura; satelite orbita; satelite periodo; orbita altura tierra
+calculadora_camp_gravitatori_newtonia:geoestacionario | geoestacionari
+calculadora_maniobres_hohmann | hohmann; transferencia orbita
+calculadora_gravitacio_kepler_orbites | kepler; periapsis; apoapsis; perihelio; afelio; orbita eliptica
+gravedad_efectiva | gravedad altura; peso altura
+calculadora_hidrostatica_arquimedes | arquimedes; empuje sumerg; prensa hidraulica; flota densidad; cuerpo sumergid
+calculadora_hidrodinamica_bernoulli_poiseuille | bernoulli; venturi; tuberia estrech; tuberia seccion velocidad; poiseuille tuberia
+fuerza_hidrostatica_plana | compuerta; presa fuerza agua
+perdida_carga_darcy:turbulento | perdida carga; darcy
+tension_superficial_presion:gota | gota tension superficial; presion gota
+tension_superficial_presion:burbuja_jabon | pompa; burbuja jabon
+elasticidad_deformacion:traccion | barra traccion; alambre alarg; barra estira; modulo young barra; cable alarg young
+elasticidad_deformacion:torsion | torsion; par torsor
+elasticidad_deformacion:voladizo | voladizo; mensula
+gas_ideal_estado:presion | gas ideal que presion; gas ideal halla presion; gas que presion; gas ideal calcula presion
+gas_ideal_estado:volumen | gas ideal que volumen; gas que volumen; volumen ocupan mol; volumen ocupa mol
+gas_ideal_estado:temperatura | gas ideal que temperatura; gas a que temperatura
+gas_ideal_estado:moles | gas cuantos moles; gas ideal; gas perfecto
+proceso_termodinamico:isotermo | gas isoterm
+proceso_termodinamico:adiabatico | gas adiabat
+proceso_termodinamico:isobaro | gas isobar; gas presion constante
+proceso_termodinamico:isocoro | gas isocor; gas volumen constante
+ciclo_carnot | carnot; maquina termica foco; maquina entre foco
+ciclo_otto | ciclo otto; motor otto; motor gasolina compresion
+ciclos_termicos_avanzados:diesel | diesel
+ciclos_termicos_avanzados:brayton | brayton; turbina gas
+ciclos_termicos_avanzados:stirling | stirling
+rankine_sobrecalentado | rankine; central vapor
+equilibrio_termico_contacto:masas | mezcla agua; mezclan agua; calor especifico equilibrio; masa calor especifico mezcla
+equilibrio_termico_contacto:capacidades | equilibrio termico; se mezclan temperatura; contacto termico
+cambio_fase_energia | funde hielo; calor latente; evapora; vaporiz agua calor; cambio fase; calentar hielo; hielo calienta; hielo funde; hielo hasta
+conduccion_termica_fourier | conduccion calor; pared calor conductividad; ventana calor conductividad; conductividad termica
+conveccion_termica | conveccion
+radiacion_stefan_boltzmann | radia calor; stefan; radiacion emisividad
+ley_desplazamiento_wien:temperatura | wien; longitud onda maxima emision
+distribucion_maxwell_boltzmann_velocidades | moleculas velocidad temperatura; velocidad cuadratica media; maxwell boltzmann; velocidad molecul
+intercambiador_calor_ntu | intercambiador
+calculadora_acustica_i_decibels | decibel; nivel sonoro; intensidad sonora; nivel intensidad; velocidad sonido aire temperatura
+calculadora_doppler_acustic | doppler; ambulancia; sirena; fuente sonora acerca; oye acerca
+calculadora_ones_estacionaries_tubs:tub_obert_obert | tubo abierto; tubo armonic; flauta
+calculadora_ones_estacionaries_tubs:tub_obert_tancat | tubo cerrado; clarinete; tubo un extremo
+calculadora_ones_estacionaries_tubs:corda_fixa_fixa | cuerda extremos fijos; cuerda armonic; cuerda guitarra; onda estacionaria cuerda
+calculadora_ona_mecanica_corda | onda cuerda tension; onda cuerda amplitud; cuerda tensa onda
+batidos_ondas | batidos; pulsaciones frecuencias
+potencial_sistema_carregues_puntuals | dos cargas; cargas puntuales; tres cargas
+calculadora_electrostatica_continua_simetries:esferica | esfera cargada; esfera densidad carga; gauss esfera
+potencial_distribucions_continues_canoniques:anell | anillo cargado; anillo carga
+potencial_distribucions_continues_canoniques:disc | disco cargado
+potencial_distribucions_continues_canoniques:pla_infinit | plano infinito carga; plano cargado
+potencial_distribucions_continues_canoniques:linia_infinita | hilo infinito carga; hilo cargado
+capacitat_geometries_fonamentals:plaques_paraleles | condensador placas; condensador plano; placas paralelas capacidad
+capacitat_geometries_fonamentals:cilindric | condensador cilindric
+capacitat_geometries_fonamentals:esferic | condensador esferic
+condensador_amb_dielectric_polaritzacio:bateria_desconnectada | condensador dielectric; dielectrico condensador
+associacio_condensadors_circuits:paral-lel | condensadores paralelo
+associacio_condensadors_circuits:serie | condensadores serie
+associacio_resistencies_xarxes:paral_lel | resistencias paralelo; resistores paralelo
+associacio_resistencies_xarxes:serie | resistencias serie; resistores serie
+associacio_resistencies_xarxes:divisor_tensio | divisor tension
+transitori_circuit_rc_carrega_descarrega:carrega | condensador carga traves resistencia; condensador resistencia bateria; circuito rc; condensador carga con; condensador se carga
+transitori_circuit_rc_carrega_descarrega:descarrega | condensador descarga; rc descarga
+transitori_circuit_rl_i_superconductivitat:transitori_rl | circuito rl; bobina resistencia bateria
+resistencia_geometria_temperatura:fil_longitudinal | cable resistencia; hilo resistencia; resistividad; conductor longitud seccion; cobre resistencia
+lleis_kirchhoff_malles_nusos | kirchhoff; dos mallas
+balanc_potencia_fem_bateria | bateria resistencia interna; pila resistencia interna; fem resistencia interna
+maxima_transferencia_potencia | maxima transferencia potencia; maxima potencia carga
+velocitat_deriva_densitat_corrent | velocidad deriva
+moviment_carrega_camp_magnetic | carga campo magnetico radio; proton campo magnetico; electron campo magnetico; particula campo magnetico; ion campo magnetico
+forca_lorentz_particula_i_fil:fil | fuerza hilo campo magnetico; conductor campo magnetico fuerza; hilo corriente campo magnetico fuerza
+selector_velocitats_wien | selector velocidad
+espectrometre_masses_separacio_isotops | espectrometro; isotopos campo
+ciclotro_energia_i_frequencia | ciclotron
+moment_dipolar_magnetic_i_efecte_hall:efecte_hall | efecto hall; tension hall
+camp_fil_rectilini_i_espira_poligonal:fil_infinit | hilo rectilineo campo; hilo recto corriente; campo hilo infinito; hilo corriente distancia
+espira_circular_i_bobina_helmholtz | espira circular corriente; espira radio corriente; helmholtz
+solenoide_camp_interior_i_extrems | solenoide campo; solenoide espiras corriente; bobina larga campo
+forca_entre_fils_paral_lels_i_balanca_corrent:dos_fils | hilos paralelos; conductores paralelos; dos hilos corriente
+llei_ampere_geometries_simetriques:toroide | toroide
+fem_moviment_vareta_rails_frenat | varilla railes; barra railes; varilla campo magnetico velocidad; barra desliza railes
+generador_corrent_altern_i_bobina_giratoria:generador_ca | espira gira campo; bobina gira campo; generador alterna; alternador
+autoinduccio_geometries_canoniques:solenoide | autoinduccion; inductancia solenoide; coeficiente autoinduccion
+energia_densitat_magnetica_inductor | energia bobina; energia inductor
+espectre_freq_i_propagacio_medi | onda medio permitividad relativa; longitud onda medio frecuencia; onda dielectrico frecuencia; onda plana permitividad
+ona_electromagnetica_plana_relacions | onda electromagnetica amplitud; onda electromagnetica campo electrico
+profundidad_penetracion_em | profundidad penetracion; efecto pelicular
+vector_poynting_i_intensitat | poynting; intensidad onda electromagnetica
+pressio_radiacio_i_propulsio_fotonica:absorbent | presion radiacion; vela solar
+calculadora_guia_ones_rectangular_i_slab:TE10 | guia onda rectangular; guia onda; frecuencia corte guia
+fibra_optica_parametros | fibra optica; apertura numerica fibra
+fibra_dispersion_modal | dispersion fibra
+calculadora_snell_reflexio_total:superficie | refrac angulo; snell; reflexion total; angulo limite; incide angulo indice; incide angulo agua; incide angulo vidrio; incide angulo aire; rayo pasa agua
+calculadora_snell_reflexio_total:prisma | prisma
+calculadora_lents_primes_i_dioptres:lente_delgada | lente; lente convergente; lente divergente; lente focal objeto
+calculadora_lents_primes_i_dioptres:dioptrio_esferico | dioptrio
+calculadora_vibracions_ones_harmonica_optica:espejo | espejo concav; espejo convex; espejo esferic; espejo radio
+instrumentos_opticos_aumentos:lupa | lupa
+instrumentos_opticos_aumentos:telescopio | telescopio; anteojo
+instrumentos_opticos_aumentos:microscopio | microscopio
+calculadora_interferencia_young_films:doble_rendija | dos rendijas; doble rendija; young rendija
+calculadora_interferencia_young_films:pelicula_delgada | pelicula delgada; antirreflect; lamina jabon
+calculadora_difraccio_fraunhofer_i_xarxes:red_difraccion | red difraccion; lineas milimetro; red rendijas
+calculadora_difraccio_fraunhofer_i_xarxes:rendija_simple | una rendija; rendija anchura; rendija simple
+calculadora_difraccio_fraunhofer_i_xarxes:abertura_circular | abertura circular; poder resolucion; airy
+calculadora_polaritzacio_malus_brewster:ley_malus | polarizador; malus
+calculadora_polaritzacio_malus_brewster:brewster | brewster
+calculadora_radiacio_cos_negre_planck | cuerpo negro; estrella temperatura superficie
+calculadora_efecte_fotoelectric_compton | fotoelectr; trabajo extraccion; compton
+calculadora_schrodinger_pou_i_tunel | pozo infinito; pozo potencial electron; efecto tunel; barrera potencial electron
+calculadora_fisica_nuclear_i_particules:radiactividad | radiactiv; semidesinteg; semivida; periodo desintegracion; carbono 14
+calculadora_fisica_nuclear_i_particules:bohr | atomo bohr; hidrogeno nivel; transicion hidrogeno; hidrogeno salta
+calculadora_fisica_nuclear_i_particules:defecto_masa | defecto masa; energia enlace nucleo
+calculadora_fisica_nuclear_i_particules:reaccion_nuclear | reaccion nuclear; fision; fusion nuclear
+calculadora_fisica_relativista_especial | relativ velocidad luz; dilatacion tiempo; contraccion longitud; nave velocidad luz; 0 8c
+semiconductor_canonico | semiconductor dop; silicio dop
+union_pn_canonica | union pn; diodo pn
+cristalografia_reticular | miller; red cristalina; cubica centrada
+niveles_atomicos_hidrogenoides | hidrogenoide
+regresion_experimental | recta regresion; ajuste recta datos
+propagacion_errores:producto | propagacion error; propagar error; incertidumbre producto
+"""
+
+_STOP = frozenset("de del la el los las un una unos unas y o a en con por para que se su sus al es son esta este cual cuales cuanto cuanta cuantos calcula calcular halla hallar determina si como sobre desde hasta tiene hay lo".split())
+_WORD_UNITS = {"segundo": "s", "metro": "m", "kilo": "kg", "kilogramo": "kg", "gramo": "g", "kilometro": "km", "centimetro": "cm", "milimetro": "mm", "newton": "N", "julio": "J", "vatio": "W", "voltio": "V", "amperio": "A", "ohmio": "Ω", "tesla": "T", "hercio": "Hz", "grado": "°", "kelvin": "K",
+               "litro": "l", "hora": "h", "minuto": "min", "dia": "d", "atmosfera": "atm", "mol": "mol", "mole": "mol", "faradio": "F", "henrio": "H", "culombio": "C", "nanometro": "nm", "radian": "rad", "dioptria": "1/m"}
+_NOT_UNITS = {"e", "in", "a", "y", "da", "ha", "mi", "d", "o", "h/", "as", "al"}
+#: palabras que dicen lo mismo: a la izquierda la del enunciado, a la derecha las del dato
+_SAME = {"dilucion": "volumen", "ocupa": "volumen", "tarda": "tiempo", "dura": "tiempo", "durante": "tiempo", "cabo": "tiempo", "lanza": "inicial velocidad", "sale": "inicial", "arranca": "inicial", "pesa": "masa", "masa": "masa m", "bola": "masa", "bloque": "masa", "cuerpo": "masa", "bateria": "fuerza electromotriz tension fem", "pila": "fuerza electromotriz tension fem",
+         "extraccion": "extraccion trabajo", "separadas": "separacion", "separados": "separacion", "separacion": "separacion", "pantalla": "pantalla", "luz": "onda longitud lambda", "onda": "onda longitud lambda", "focal": "focal", "objeto": "objeto", "orbita": "altura", "sirena": "fuente", "ambulancia": "fuente", "emite": "fuente", "emitiendo": "fuente frecuencia", "observador": "observador",
+         "semidesintegracion": "semidesintegracion periodo", "semivida": "semidesintegracion periodo", "inclinado": "plano angulo", "inclinacion": "plano angulo", "angulo": "angulo", "rozamiento": "rozamiento", "friccion": "rozamiento", "constante": "constante", "seccion": "area seccion", "grosor": "espesor diametro", "largo": "longitud", "larga": "longitud",
+         "calienta": "temperatura", "ancho": "ancho anchura", "anchura": "ancho anchura", "indice": "indice", "agua": "", "vidrio": "", "espiras": "espiras", "vueltas": "espiras vueltas", "restitucion": "restitucion", "compresion": "compresion", "corte": "corte", "altura": "altura", "alto": "altura", "desde": "inicial", "hasta": "final", "gases": "escape", "expulsa": "escape", "velocidad": "velocidad", "reposo": "velocidad inicial"}
+
+
+#: datos que solo se llenan si el enunciado nombra lo que son
+_ONLY = {"altura_objeto_y_m": ("altura", "alto", "alta", "tamano", "mide"), "y_objeto_m": ("altura", "alto", "alta", "tamano", "mide"), "posicion_y_m": ("altura", "posicion", "centro"),
+         "x0": ("inicial", "origen"), "velocidad_observador_m_s": ("observador", "oyente", "persona"), "velocidad_sonido_m_s": ("sonido",), "numero_lineas_iluminadas": ("iluminad",), "distancia_observacion_m": ("proximo", "ojo", "vision")}
+_YEARS = {"año": (31557600.0, "s"), "año luz": (9.4607304725808e15, "m")}
+_E = 1.602176634e-19
+#: medio → índice de refracción (luz visible)
+_MEDIA = {"aire": 1.0, "vacio": 1.0, "agua": 1.33, "vidrio": 1.5, "diamante": 2.42, "hielo": 1.31}
+_ORDINALS = {"primer": 1, "segund": 2, "tercer": 3, "cuart": 4, "quint": 5, "sext": 6}
+#: partícula → (masa en kg, carga en C)
+_PARTICLES = {"proton": (1.67262192369e-27, _E), "electron": (9.1093837015e-31, -_E), "positron": (9.1093837015e-31, _E), "neutron": (1.67492749804e-27, 0.0), "alfa": (6.6446573357e-27, 2 * _E), "deuteron": (3.3435837724e-27, _E)}
+
+
+def fold(text: str) -> str:
+    """Minúsculas y sin tildes, con la misma longitud."""
+    out = []
+    for c in text:
+        d = unicodedata.normalize("NFD", c)
+        out.append(d[0].lower() if len(d) > 1 and unicodedata.combining(d[1]) else c.lower() if len(c.lower()) == 1 else c)
+    return "".join(out)
+
+
+@dataclass(frozen=True)
+class Amount:
+    """Una cantidad del enunciado y las palabras que la rodean."""
+
+    text: str
+    value: float
+    unit: str
+    before: tuple[str, ...]
+    after: tuple[str, ...]
+    sign: str = ""                                          # «m1» en «m1 = 2 kg»
+
+
+@dataclass(frozen=True)
+class Taken:
+    """Un dato puesto desde el enunciado."""
+
+    path: str
+    label: str
+    text: str
+    value: float
+
+
+@dataclass(frozen=True)
+class Reading:
+    op: str
+    case: str
+    why: str
+    entry: dict = field(hash=False)
+    taken: tuple[Taken, ...] = ()
+    missing: tuple[str, ...] = ()                           # claves que se quedan con el valor del ejemplo
+    spare: tuple[str, ...] = ()                             # cantidades del enunciado que no encajan
+
+
+_NUMBER = re.compile(r"(?<![\w.,])([-−+]?\d+(?:[.,]\d+)?)(?:\s*(?:[·x×*]\s*10\s*\^?\s*([-−]?\d+|[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|[eE]([-+]?\d+)))?")
+_UP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺−", "0123456789-+-")
+_UNIT = re.compile(r"\s*([A-Za-zµμΩÅ°%][A-Za-záéíóúñµμΩÅ°%/·²³⁴⁻¹^0-9]*(?:/?\([^)]{1,14}\))?)")
+
+
+def _unit_at(text: str, at: int) -> tuple[str, int]:
+    m = _UNIT.match(text, at)
+    if not m:
+        return "", at
+    raw = m[1].rstrip("./·^")
+    word = fold(raw)
+    for plain in (word, word.removesuffix("s"), word.removesuffix("es")):
+        if plain in _WORD_UNITS:
+            rest = re.match(r"\s+(?:por|/)\s+(segundo|hora|minuto)(?:\s+(cuadrado|al cuadrado))?", fold(text[m.end():]))
+            if rest:
+                return f"{_WORD_UNITS[plain]}/{_WORD_UNITS[rest[1]]}{'²' if rest[2] else ''}", m.end() + rest.end()
+            c = re.match(r"\s+(?:centigrados|celsius|c)\b", fold(text[m.end():])) if plain == "grado" else None
+            return ("°C", m.end() + c.end()) if c else (_WORD_UNITS[plain], m.end())
+    if word == "anos":
+        light = re.match(r"\s+luz\b", fold(text[m.end():]))
+        return ("año luz", m.end() + light.end()) if light else ("año", m.end())
+    if raw == "c" and at == m.start(1):                      # «0,8c»
+        return "c", m.end(1)
+    if raw in _NOT_UNITS or parse_unidad(raw) is None and raw not in ("dB",):
+        return "", at
+    return raw, m.start(1) + len(raw)
+
+
+def amounts(text: str) -> list[Amount]:
+    out = []
+    for m in _NUMBER.finditer(text):
+        power = (m[2] or "").translate(_UP) or m[3] or ""
+        value = float(m[1].translate(_UP).replace(",", ".")) * 10.0 ** int(power or 0)
+        unit, end = _unit_at(text, m.end())
+        clause = re.split(r"[.;:?¿](?=\s|$)|[?¿]", text[:m.start()])[-1]
+        sign = re.search(r"([A-Za-zα-ωΑ-Ω]\w{0,3})\s*=\s*$", text[:m.start()])
+        tail = re.split(r"[.;,:?]", text[end:])[0]
+        out.append(Amount(text[m.start():end].strip(), value, unit, tuple(re.findall(r"[a-z0-9]+", fold(clause)))[-7:], tuple(re.findall(r"[a-z0-9]+", fold(tail)))[:3], sign[1] if sign else ""))
+    return out
+
+
+@lru_cache(maxsize=1)
+def _rules() -> list[tuple[str, str, list[tuple[tuple[str, ...], tuple[str, ...]]]]]:
+    out = []
+    for line in _RULES.strip().splitlines():
+        head, _, tail = line.partition(" | ")
+        op, _, case = head.partition(":")
+        out.append((op, case, [(tuple(w for w in alt.split() if w[0] != "-"), tuple(w[1:] for w in alt.split() if w[0] == "-")) for alt in tail.split(";")]))
+    return out
+
+
+def _tokens(text: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9]+", fold(text)) if w not in _STOP and len(w) > 1]
+
+
+@lru_cache(maxsize=1)
+def _titles() -> tuple[dict[str, set[str]], dict[str, int]]:
+    words = {op: set(_tokens(name + " " + " ".join(n for _v, n in casos(op)))) for op, name in TITLES.items()}
+    count: dict[str, int] = {}
+    for ws in words.values():
+        for w in ws:
+            count[w] = count.get(w, 0) + 1
+    return words, count
+
+
+def _scores(text: str) -> dict[tuple[str, str], tuple[float, str]]:
+    words = re.findall(r"[a-z0-9]+", fold(text))
+    found: dict[tuple[str, str], tuple[float, str]] = {}
+    for op, case, alts in _rules():
+        for need, never in alts:
+            hits = [next((w for w in words if w == n or len(n) > 2 and w.startswith(n)), "") for n in need]
+            if all(hits) and not any(w.startswith(n) for n in never for w in words):
+                score = 10.0 + 6.0 * len(need)
+                if score > found.get((op, case), (0.0, ""))[0]:
+                    found[(op, case)] = (score, ", ".join(dict.fromkeys(hits)))
+    titles, count = _titles()
+    said = set(_tokens(text))
+    for op, ws in titles.items():
+        both = {w for w in ws if any(w == s or len(w) > 4 and len(s) > 4 and w[:5] == s[:5] for s in said)}
+        if both:
+            extra = sum(4.0 / math.sqrt(count[w]) for w in both)
+            mine = [k for k in found if k[0] == op]
+            for k in mine:
+                found[k] = (found[k][0] + extra, found[k][1])
+            if not mine and extra >= 4.0 and (len(both) > 1 or max(map(len, both)) >= 8 and both <= said):
+                found[(op, _case(op, said))] = (extra, ", ".join(sorted(both)))
+    return found
+
+
+def _case(op: str, said: set[str]) -> str:
+    rows = [(len(said & set(_tokens(name))), -i, v) for i, (v, name) in enumerate(casos(op))]
+    return max(rows)[2] if rows and max(rows)[0] else ""
+
+
+def _fits(a: Amount, unit: str, key: str = "") -> float | None:
+    if a.unit == "c":
+        return a.value if key == "beta" else convertir(a.value * 299792458.0, "m/s", unit) if unit else None
+    if a.unit in _YEARS:
+        return convertir(a.value * _YEARS[a.unit][0], _YEARS[a.unit][1], unit) if unit else None
+    if key == "densidad_lineas_por_mm":
+        return a.value if not a.unit and a.after[:1] in (("lineas",), ("rendijas",), ("trazos",)) and a.after[-1].startswith(("milim", "mm")) else None
+    if not unit:
+        return a.value / 100 if a.unit == "%" else a.value if not a.unit else None
+    if not a.unit:
+        return None
+    return convertir(a.value, a.unit, unit)
+
+
+def _match(a: Amount, name: str, sign: str, key: str) -> float:
+    label = {w[:6] for w in _tokens(name + " " + key.replace("_", " "))}
+    near = [w for w in a.before if w not in _STOP or w in _SAME]
+    score = 0.0
+    for i, w in enumerate(reversed(near)):
+        same = {w, *_SAME.get(w, "").split()} | ({"velocidad", "inicial"} if w.startswith("lanz") else set())
+        hit = sum(s[:6] in label for s in same if s)
+        score += hit * (3.0 / (1 + i))
+    for w in a.after:
+        if w not in _STOP and ({w, *_SAME.get(w, "").split()} and any(s[:6] in label for s in {w, *_SAME.get(w, "").split()} if s)):
+            score += 2.5
+    if a.sign and fold(a.sign) in {fold(sign), fold(key), fold(key.split("_")[0]), fold(sign.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")))}:
+        score += 12
+    elif a.sign and fold(a.sign) == fold(_family(key)):
+        score += 6
+    return score
+
+
+def _family(key: str) -> str:
+    """La clave sin su número o letra: diametro_1_m y diametro_2_m son la misma."""
+    return re.sub(r"(?<=[_a-zA-Z])\d(?=_|$)|_[AB](?=_|$)", "", key)
+
+
+#: la magnitud que se da por supuesta con esa unidad cuando no se nombra
+_USUAL = ("v0", "v", "velocidad_1_m_s", "masa_kg", "m_kg", "m", "T", "T_inicial_K", "L", "longitud_L_m", "R", "ancho_pozo_nm", "t", "t_s", "posicion_objeto_s_m", "delta_T")
+
+
+def _usual(free: list) -> list:
+    return [p for u in _USUAL for p in free if p[0] == u][:1]
+
+
+def fill(op: str, case: str, text: str) -> tuple[dict, tuple[Taken, ...], tuple[str, ...], tuple[str, ...]]:
+    """Los datos del caso con los del enunciado puestos; qué se ha puesto, qué falta y qué sobra."""
+    entry = datos(op, case)
+    chosen = VARIANTES[op][0] if op in VARIANTES else ""
+    keys = [k for k, v in entry.items() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    found = amounts(text)
+    pairs = []
+    for i, a in enumerate(found):
+        for j, k in enumerate(keys):
+            t = term(k, op)
+            v = _fits(a, t.unit, k)
+            if k in _ONLY and not any(w.startswith(o) for w in (*a.before, *a.after) for o in _ONLY[k]):
+                continue
+            if k == "t_s" and "periodo" in a.before:
+                continue
+            if v is not None:
+                near = _match(a, t.name, t.symbol, k)
+                if a.unit or near >= 1.5 or k == "densidad_lineas_por_mm":
+                    pairs.append((near, -i, -j, i, k, v))
+    used, taken = set(), {}
+    for near, _i, _j, i, k, v in sorted(pairs, reverse=True):
+        if near > 0 and i not in used and k not in taken:
+            used.add(i)
+            taken[k] = (i, v)
+    for i, a in enumerate(found):                           # sin palabras que lo digan: solo si no hay duda
+        free = [(k, v) for near, _i, _j, n, k, v in pairs if n == i and k not in taken]
+        if i in used or not free:
+            continue
+        kin = [p for p in free if _family(p[0]) in {_family(k) for k in taken}]
+        rivals = [n for n in range(len(found)) if n != i and n not in used and any(p[3] == n and p[4] == free[-1][0] for p in pairs)]
+        same = len({_family(k) for k, _v in free}) == 1     # m₁ y m₂: en el orden en que se cuentan
+        if len(free) == 1 or same or len(kin) == 1 or not rivals and _usual(free):
+            k, v = min(free, key=lambda p: keys.index(p[0])) if same else kin[0] if len(kin) == 1 else _usual(free)[0]
+            used.add(i)
+            taken[k] = (i, v)
+    out = dict(entry)
+    for k, (_i, v) in taken.items():
+        out[k] = int(v) if isinstance(entry[k], int) and v == int(v) else v
+    if "posicion_objeto_s_m" in taken and out["posicion_objeto_s_m"] > 0:          # el motor pone el objeto a la izquierda
+        out["posicion_objeto_s_m"] *= -1
+    if "s_objeto_m" in taken and out["s_objeto_m"] > 0:
+        out["s_objeto_m"] *= -1
+    if "en_kelvin" in out and any(found[i].unit in ("°C", "K") for i, _v in taken.values()):
+        out["en_kelvin"] = False if any(found[i].unit == "°C" for i, _v in taken.values()) else entry["en_kelvin"]
+    rows = [Taken(k, term(k, op).name, found[i].text, out[k]) for k, (i, _v) in sorted(taken.items(), key=lambda p: p[1][0])]
+    rows += _implied(op, out, taken, text)
+    rows += _lists(op, out, found, used, text)
+    warm = [(i, a) for i, a in enumerate(found) if a.unit in ("°C", "K", "°F")]
+    if "delta_T" in out and len(warm) == 2:                 # dos temperaturas y el dato es su diferencia
+        out["delta_T"] = abs(convertir(warm[0][1].value, warm[0][1].unit, "K") - convertir(warm[1][1].value, warm[1][1].unit, "K"))
+        rows = [r for r in rows if r.path != "delta_T"] + [Taken("delta_T", term("delta_T", op).name, f"{warm[0][1].text} y {warm[1][1].text}", out["delta_T"])]
+        used.update(i for i, _a in warm)
+    given = {r.path for r in rows}
+    missing = tuple(k for k in entry if k not in given and k != chosen and not isinstance(entry[k], (str, bool)))
+    return out, tuple(rows), missing, tuple(a.text for i, a in enumerate(found) if i not in used and (a.unit or len(a.text) > 1))
+
+
+def _implied(op: str, out: dict, taken: dict, text: str) -> list[Taken]:
+    """Lo que el enunciado dice sin número: una partícula conocida, algo en reposo, un solo coeficiente de rozamiento."""
+    said, rows = fold(text), []
+
+    def put(key: str, value: float, why: str) -> None:
+        out[key] = value
+        rows.append(Taken(key, term(key, op).name, why, value))
+
+    kind = next((p for p in _PARTICLES if re.search(rf"\b{p}(?:es)?\b", said)), "")
+    if kind:
+        for keys, value in ((("m", "m_kg", "masa_kg", "masa_m_kg"), _PARTICLES[kind][0]), (("q", "q_C", "carga_q_C", "carga_C"), _PARTICLES[kind][1])):
+            for k in keys:
+                if k in out and k not in taken:
+                    put(k, value, kind.replace("proton", "protón").replace("electron", "electrón"))
+    if re.search(r"\breposo\b|\bdeja(?:n)? caer\b|\barranca\b|\bparad[oa]\b", said):
+        for k in ("v2_inicial_m_s", "v0"):
+            if k in out and k not in taken and isinstance(out[k], (int, float)):
+                put(k, 0.0, "parte del reposo")
+                break
+    media = [m for m in re.findall(r"\b(?:del|de|desde|en|al|a) (?:el |la |un )?(" + "|".join(_MEDIA) + r")\b", said)]
+    if {"n1", "n2"} <= set(out):
+        for k, m in zip(("n1", "n2"), media):
+            if k not in taken:
+                put(k, _MEDIA[m], m)
+    nth = next((n for w, n in _ORDINALS.items() if re.search(rf"\b{w}\w* (?:armonic|orden|nivel|modo)|\b(?:orden|nivel|armonico) {w}", said)), 0)
+    for k in ("armonico_n", "orden_m", "nivel_n"):
+        if nth and k in out and k not in taken:
+            put(k, nth, "lo dice con palabras")
+    for i, side in enumerate("AB"):                         # «200 g de agua»
+        k = f"calor_especifico_{side}_J_kgK"
+        if k in out and k not in taken and said.count("agua") > i:
+            put(k, 4186.0, "agua")
+    if op == "cambio_fase_energia" and "hielo" in said:
+        for k, x in (("cp_liquido_J_kgK", 2090.0), ("T_fusion_K", 273.15), ("calor_latente_J_kg", 334000.0), ("cp_vapor_J_kgK", 4186.0)):
+            if k not in taken:
+                put(k, x, "hielo que funde")
+    still, moving = "coeficiente_rozamiento_estatico", "coeficiente_rozamiento_cinetico"
+    if {still, moving} <= set(out) and (still in taken) != (moving in taken) and not re.search(r"estatic|cinetic|dinamic", said):
+        a, b = (still, moving) if still in taken else (moving, still)
+        put(b, out[a], "el mismo que el otro coeficiente")
+    return rows
+
+
+def _lists(op: str, out: dict, found: list[Amount], used: set[int], text: str) -> list[Taken]:
+    """Datos que son una lista: varias resistencias, varios condensadores, varias cargas en fila."""
+    rows = []
+    for k, v in out.items():
+        if isinstance(v, list) and v and all(isinstance(x, (int, float)) for x in v) and k not in ("punto", "pos") and term(k, op).unit:
+            fit = [(i, _fits(a, term(k, op).unit)) for i, a in enumerate(found) if i not in used]
+            fit = [(i, x) for i, x in fit if x is not None]
+            if len(fit) >= 2:
+                out[k] = [x for _i, x in fit]
+                used.update(i for i, _x in fit)
+                rows.append(Taken(k, term(k, op).name, "; ".join(found[i].text for i, _x in fit), float(len(fit))))
+    if op == "trabajo_y_potencia" and isinstance(out.get("F"), list):
+        left = {u: next(((i, x) for i, a in enumerate(found) if i not in used and a.unit and (x := convertir(a.value, a.unit, u)) is not None), None) for u in ("N", "m", "rad")}
+        if left["N"] and left["m"]:
+            turn = left["rad"][1] if left["rad"] else 0.0
+            out.update(F=[left["N"][1] * math.cos(turn), left["N"][1] * math.sin(turn), 0.0], r_inicial=[0.0] * 3, r_final=[left["m"][1], 0.0, 0.0])
+            used.update(p[0] for p in left.values() if p)
+            rows.append(Taken("F", "Fuerza, con su ángulo", " y ".join(found[p[0]].text for p in (left["N"], left["rad"]) if p), left["N"][1]))
+            rows.append(Taken("r_final", "Desplazamiento, sobre el eje x", found[left["m"][0]].text, left["m"][1]))
+            rows.append(Taken("r_inicial", "Punto de partida", "el origen", 0.0))
+    charges = [(i, convertir(a.value, a.unit, "C")) for i, a in enumerate(found) if i not in used and a.unit]
+    charges = [(i, q) for i, q in charges if q is not None]
+    if isinstance(out.get("cargas"), list) and isinstance(out["cargas"][0], dict) and "pos" in out["cargas"][0] and len(charges) >= 2:
+        gap = next(((i, x) for i, a in enumerate(found) if i not in used and a.unit and (x := convertir(a.value, a.unit, "m")) is not None), None)
+        if gap:
+            dim = len(out["cargas"][0]["pos"])
+            out["cargas"] = [{**out["cargas"][0], "q": q, "pos": [n * gap[1], *[0.0] * (dim - 1)]} for n, (_i, q) in enumerate(charges)]
+            used.update([gap[0], *(i for i, _q in charges)])
+            rows.append(Taken("cargas", "Cargas, en fila sobre el eje x", "; ".join(found[i].text for i in [*(i for i, _q in charges), gap[0]]), float(len(charges))))
+            if "punto" in out and re.search(r"punto medio|centro|mitad", fold(text)):
+                out["punto"] = [(len(charges) - 1) * gap[1] / 2, *[0.0] * (dim - 1)]
+                rows.append(Taken("punto", "Punto", "el punto medio", out["punto"][0]))
+    return rows
+
+
+def detect(text: str, limit: int = 5) -> list[Reading]:
+    if not text.strip():
+        return []
+    scored = []
+    for (op, case), (score, why) in _scores(text).items():
+        case = case or (casos(op)[0][0] if casos(op) else "")
+        entry, taken, missing, spare = fill(op, case, text)
+        scored.append((score + 3.0 * len(taken) - 2.0 * len(spare) - 0.4 * len(missing), Reading(op, case, why, entry, taken, missing, spare)))
+    scored.sort(key=lambda p: -p[0])
+    out, seen = [], set()
+    for _s, r in scored:
+        if (r.op, r.case) not in seen:
+            seen.add((r.op, r.case))
+            out.append(r)
+    return out[:limit]
+
+
+__all__ = ["Amount", "EXAMPLES", "Reading", "Taken", "amounts", "detect", "fill", "fold"]

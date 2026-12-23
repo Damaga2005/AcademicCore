@@ -515,7 +515,14 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
     fn = OPERACIONES[op]
     traza = Trace(level=peticion_obj.nivel_detalle)
 
-    res = fn(normalizar_entradas(peticion_obj.entrada), traza)
+    try:
+        res = fn(normalizar_entradas(peticion_obj.entrada), traza)
+    except KeyError as exc:                                 # un dato leído sin ``req``
+        raise error("MISSING_INPUT", f"falta el dato «{exc.args[0]}»") from exc
+    except ZeroDivisionError as exc:
+        raise error("BAD_INPUT", "con esos datos la fórmula divide por cero") from exc
+    except OverflowError as exc:
+        raise error("BAD_INPUT", "con esos datos el resultado no cabe en un número") from exc
 
     hipotesis = tuple(res.get("hipotesis", ()))
     avisos = tuple(res.get("avisos", ()))

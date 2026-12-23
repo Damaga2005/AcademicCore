@@ -40,6 +40,18 @@ def _lista_de_objetos(entrada: dict[str, Any], clave: str) -> list[dict[str, Any
     return list(v)
 
 
+def _capacidad(entrada: dict[str, Any], cuerpo: str) -> float:
+    """Capacidad calorífica de un cuerpo: la dada, o C = m·c."""
+    if entrada.get(f"C_{cuerpo}") is not None:
+        return num(entrada, f"C_{cuerpo}")
+    if entrada.get(f"masa_{cuerpo}_kg") is None:
+        raise falta(f"C_{cuerpo}", f"masa_{cuerpo}_kg y calor_especifico_{cuerpo}_J_kgK")
+    masa, calor = num(entrada, f"masa_{cuerpo}_kg"), num(entrada, f"calor_especifico_{cuerpo}_J_kgK")
+    if masa <= 0 or calor <= 0:
+        raise error("BAD_CAPACITY", "La masa y el calor específico deben ser positivos")
+    return masa * calor
+
+
 def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Principio Cero: mezcla y equilibrio térmico entre dos o más cuerpos aislados (UPC C.2.1, Ecs. 2.6 - 2.12 y Ejemplo 2.e1).
 
@@ -50,9 +62,8 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
     if entrada.get("cuerpos") is not None:
         cuerpos = _lista_de_objetos(entrada, "cuerpos")  # temperaturas en K
     else:
-        # Formato simple de 2 cuerpos
-        Ca = num(entrada, "C_A")
-        Cb = num(entrada, "C_B")
+        # Formato simple de 2 cuerpos: con su capacidad calorífica o con su masa y su calor específico
+        Ca, Cb = (_capacidad(entrada, x) for x in "AB")
         Ta = num(entrada, "T_A")  # °C o K
         Tb = num(entrada, "T_B")
         es_kelvin = _booleano(entrada, "en_kelvin")

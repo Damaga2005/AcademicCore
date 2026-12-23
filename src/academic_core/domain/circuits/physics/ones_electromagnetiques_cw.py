@@ -238,7 +238,9 @@ def espectre_freq_i_propagacio_medi(entrada: dict[str, Any], traza: Trace) -> di
 
 def ona_plana_1d_harmonico_medi(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Resuelve ondas planas 1D en medios simples, fasores de E y H y vector de Poynting."""
-    direccion = str(req(entrada, "direccion")).lower()
+    direccion = str(req(entrada, "direccion")).lower().strip()
+    if direccion not in ("x", "+x", "-x", "y", "+y", "-y", "z", "+z", "-z"):
+        raise error("BAD_INPUT", f"direccion no soportada: {direccion!r} (+x, -x, +y, -y, +z, -z)")
     f = num(entrada, "frecuencia")
     H0 = num(entrada, "H0")
     dir_H = req(entrada, "dir_H")
@@ -250,10 +252,8 @@ def ona_plana_1d_harmonico_medi(entrada: dict[str, Any], traza: Trace) -> dict[s
         u_k = [signo_k, 0.0, 0.0]
     elif "y" in direccion:
         u_k = [0.0, signo_k, 0.0]
-    elif "z" in direccion:
-        u_k = [0.0, 0.0, signo_k]
     else:
-        raise error("BAD_INPUT", f"direccion no soportada: {direccion}")
+        u_k = [0.0, 0.0, signo_k]
 
     norm_dH = math.sqrt(sum(comp**2 for comp in dir_H))
     if norm_dH == 0:
@@ -806,6 +806,8 @@ def difraccio_obertura_i_criteri_ona_plana(entrada: dict[str, Any], traza: Trace
 def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Relaciones cinemáticas y dinámicas de ondas electromagnéticas planas (Tipler §30.3)."""
     mode_pol = str(req(entrada, "polaritzacio")).lower()
+    if mode_pol != "lineal":  # con otra polarización E0 y E_rms no guardan esta relación
+        raise error("BAD_INPUT", f"polaritzacio no soportada: {mode_pol!r} (lineal)")
 
     if "E0" in entrada:
         e0 = float(entrada["E0"])

@@ -1056,9 +1056,13 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "muestras.audita_laboratorio_fisica": ("src/academic_core/domain/circuits/physics/muestras.py", "PHY-CORE-003"),
     "unidades.a_si": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.convertir": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
+    "unidades.convertir_salto": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.parse_unidad": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
+    "unidades.partir_clave": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.unidad_base_de_dimension": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.unidad_esperada_de_clave": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
+    "variantes.casos": ("src/academic_core/domain/circuits/physics/variantes.py", "PHY-CORE-003"),
+    "variantes.datos": ("src/academic_core/domain/circuits/physics/variantes.py", "PHY-CORE-003"),
 }
 
 

@@ -235,7 +235,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-6 | Practicar: ejercicios y hacer un ejercicio, exámenes (sesiones), plan para hoy, dominio (`exercises`, `exercises/do`, `sessions`, `plan`, `mastery`) | App de widgets: `ui/exercises.py`, `ui/practice.py`. QML: `Exercises.qml`, `ExerciseSolve.qml`, `Mock*.qml`, `DailyPlan.qml`, `Mastery.qml` + `ui/qml_exercises.py`, `ui/qml_mocks.py`, `ui/qml_mastery.py` sobre `application/exercise_catalogue.py`, `mock_exams.py`, `topic_mastery.py`, `daily_plan.py` y `domain/practice.py` (migración 042); `tests/test_practice_rules.py`, `tests/test_exercise_catalogue.py`, `tests/test_qml_practice.py` | Parcial | Generar ejercicios de más materias, los de Aeroespacial y los que se contestan dibujando (ver «UI-6: comparación con la maqueta») | — |
 | UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | App de widgets: no hay portada; el área abre Circuitos. QML: `ui/qml/Labs.qml` + `ui/qml_labs.py` sobre `application/labs_catalog.py` (búsqueda, seguir donde lo dejaste, tus asignaturas, los 15 laboratorios y herramientas); `tests/test_qml_labs.py` | Parcial | Ver «UI-7: comparación con la maqueta» | NX-1 |
 | UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | App de widgets: `ui/math_lab.py`. QML: `Maths.qml`, `Math*.qml` y `Graph*.qml` + `ui/qml_math.py`, `ui/qml_math_drill.py`, `ui/qml_math_graph.py` y `ui/formula.py` sobre `application/math_catalog.py`, `math_entry.py`, `math_detect.py`, `math_solver.py`, `math_drill.py`, `math_graph.py`, `plot_reading.py` y `point_table.py`; `tests/test_math_*.py`, `tests/test_qml_math*.py` | Parcial | Los ejercicios de `math/ex` no cuentan en «Dominio» (sí los de Practicar) (ver «UI-8: comparación con la maqueta») | |
-| UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
+| UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | App de widgets: `ui/physics_lab.py`. QML: `Physics.qml` y `Phys*.qml` + `ui/qml_physics.py` y `ui/qml_physics_play.py` sobre `application/physics_{catalog,titles,terms,detect,desk}.py`; `tests/test_physics_desk.py`, `tests/test_qml_physics.py` | Parcial | Faltan los dibujos (fuerzas, rayos, ciclos…), «Datos medidos», los ejercicios y más pasos (ver «Laboratorio de Física») | FI-2 |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `Convolution.qml` y `Overlap*.qml` + `ui/qml_convolution.py` sobre `application/convolution_study.py`; `Multiplex.qml` y `Channel*.qml` + `ui/qml_multiplex.py` sobre `application/multiplex_study.py` y `application/sampling_study.py`; `Dft*.qml` + `ui/qml_dft.py` sobre `application/dft_study.py`; `Listen*.qml` y `SoundPicture.qml` + `ui/qml_audio.py` sobre `application/audio_study.py`; `FilterDesign.qml`, `FilterSpec.qml`, `FilterCompare.qml` y `FilterResult.qml` + `ui/qml_filter_design.py` sobre `application/filter_study.py`; `Comms.qml` y `Samples.qml`, las dos con `Study{Page,Form,Result}.qml` y `PickTable.qml` + `ui/qml_study.py`, `ui/qml_comms.py` y `ui/qml_samples.py`, sobre `application/{digital_link,analog_modulation,line_code,noise_cascade}_study.py` y `application/{quantization,rate_change,window,noise_spectrum,pulse_detection}_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_convolution_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py`, `tests/test_qml_convolution.py`, `tests/test_multiplex_study.py`, `tests/test_qml_multiplex.py`, `tests/test_dft_study.py`, `tests/test_qml_dft.py`, `tests/test_audio_study.py`, `tests/test_qml_audio.py`, `tests/test_filter_spec.py`, `tests/test_qml_filter_design.py` | Parcial | «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT» y «Escuchar» hechas; de «Más del motor», «Diseñar un filtro». Ver «UI-10: comparación con la maqueta» | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
 | UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control», «Medida e incertidumbre», «Alta frecuencia», «Energía y tecnología» y «Calculadoras» están en QML (`ui/qml/Calculators.qml`, `application/circuit_tools.py`, `application/circuit_tool_basics.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`, `ui/qml_converter.py`, `application/converter_bench.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`, `ui/qml_smith.py`, `application/smith_bench.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
@@ -1220,6 +1220,26 @@ Pestaña de `learn/math`. En la maqueta el ajuste, los rasgos y la lectura de la
 
 Límites: la foto no se corrige si está en perspectiva o el papel está curvado, y no se leen los números de los ejes (se escriben). Una curva del mismo color que la rejilla o los ejes puede desviarse: el resultado se dibuja encima para comprobarlo. No se prueban funciones a trozos ni sumas de varias senoides. La primera familia es la que mejor explica los puntos, no una demostración de la ley. Comprobado con imágenes generadas (rectas, giradas, JPG), no con fotos de cámara.
 
+##### Laboratorio de Física
+
+Ruta `learn/physics`. Todo sale del motor (`domain/circuits/physics`); los datos con los que se abre cada operación son entradas de ejemplo que se calculan al abrirla.
+
+| Qué | Dónde | Estado |
+|---|---|---|
+| 332 operaciones en 21 temas, con nombre en español y buscador | `physics_catalog.py`, `physics_titles.py`, `PhysAll.qml` | hecho |
+| Casos de cada operación (tiro parabólico, caída libre…), elegibles | `physics/variantes.py`, `PhysForm.qml` | hecho (498 entre todas) |
+| Un campo por dato con su unidad; admite otra («72 km/h») | `physics_desk.py`, `physics_terms.py` | hecho |
+| Leer el enunciado: operación, datos sacados, los que no dice y los que sobran | `physics_detect.py`, `PhysAsk.qml` | hecho para los ejemplos y las frases probadas; otras pueden no reconocerse, y se dice. No saca el largo de un péndulo de su periodo ni las tensiones de una cuerda |
+| Resultado, sello, hipótesis, avisos, magnitudes e informe para copiar | `PhysResult.qml` | hecho |
+| Mover un dato y ver la curva; hallar el dato que da un resultado; propagar los errores de medida | `physics_desk.py`, `PhysPlay.qml` | hecho para datos que son un número. La búsqueda dice el tramo mirado: fuera de él puede haber más soluciones. Los errores se suman en cuadratura, sin correlación |
+| Gráfica del motor | `PhysResult.qml` | 24 operaciones la dan (39 casos); las superficies no se enseñan |
+| Desarrollo con fórmulas | motor | 101 operaciones; las otras 231 solo cuentan el método en una frase (FI-2) |
+| Dibujos (cuerpo libre, rayos, ciclo PV, campo) | — | falta |
+| «Datos medidos»: de una tabla a la ley física | — | falta |
+| Ejercicios y paso al cuaderno de errores | — | falta |
+
+El sello de `mareas_potencial_efectivo` y `aberracion_esferica_lente` sale como «aproximado» con sus datos de ejemplo; el resto, «comprobado» (es lo que dice el propio motor, no una validación externa). Los valores de `tests/test_physics_desk.py` se contrastan con la fórmula cerrada en unos pocos casos con nombre, no con problemas oficiales.
+
 ##### Ejercicios de Matemáticas
 
 Pestaña «Ejercicios» de `learn/math`. La solución la da la calculadora de cada operación y solo vale si sale verificada; el generador comprueba que su propio corrector la acepta.
@@ -1555,34 +1575,34 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| FI-1 | Fallo del motor | Menús que apuntan a operaciones inexistentes | pendiente |
-| FI-2 | Falta | Paso a paso de verdad | pendiente |
-| FI-3 | Existe · falta conectarlo | Mostrar las gráficas | pendiente |
-| FI-4 | Fuera del alcance de esta fase | Detectar la operación desde el enunciado | pendiente |
+| FI-1 | Fallo del motor | Menús que apuntan a operaciones inexistentes | hecho |
+| FI-2 | Falta | Paso a paso de verdad | parcial: 101 de 332 con fórmulas |
+| FI-3 | Existe · falta conectarlo | Mostrar las gráficas | hecho en QML (sin superficies) |
+| FI-4 | Fuera del alcance de esta fase | Detectar la operación desde el enunciado | parcial (QML) |
 
 #### FI-1 · Menús que apuntan a operaciones inexistentes
 
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** 43 de 112 entradas dan UNKNOWN_OPERATION y 129 operaciones (p. ej. ciclo de Carnot, conducción de Fourier) no están en ningún menú.
-- **Estado:** pendiente
+- **Estado:** hecho: el catálogo tiene las 332 operaciones del motor, una vez cada una (`test_the_catalog_has_every_operation_once`)
 
 #### FI-2 · Paso a paso de verdad
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Cada operación da como mucho 1 paso (194 con 1, 4 con ninguno). Matemáticas tiene una mediana de 5.
-- **Estado:** pendiente
+- **Estado:** parcial: 101 operaciones enseñan sus fórmulas con números; las otras 231, una frase con el método
 
 #### FI-3 · Mostrar las gráficas
 
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** 10 operaciones calculan una gráfica que el laboratorio real nunca enseña.
-- **Estado:** pendiente
+- **Estado:** hecho en QML para las curvas (24 operaciones); las superficies no
 
 #### FI-4 · Detectar la operación desde el enunciado
 
 - **Tipo:** Fuera del alcance de esta fase
 - **Qué hay que hacer:** Reconocer magnitudes y unidades en texto libre y proponer operación: hoy son reglas del prototipo.
-- **Estado:** pendiente
+- **Estado:** parcial: `application/physics_detect.py`, con reglas propias; ver «Laboratorio de Física»
 
 ### Circuitos y electrónica
 

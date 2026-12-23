@@ -185,6 +185,8 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
     regimen = str(req(entrada, "regimen", "mode")).lower()
     es_desconnectat = "desconnect" in regimen or "desconect" in regimen or "aislat" in regimen or "aislado" in regimen
     es_connectat = not es_desconnectat and ("connect" in regimen or "conect" in regimen or "constant_v" in regimen)
+    if not es_desconnectat and not es_connectat:
+        raise error("BAD_INPUT", f"regimen no soportado: {regimen!r} (desconnectat, connectat)")
 
     c_final = EPSILON_0 * area / d_final
     factor_c = c_final / c0
@@ -488,6 +490,9 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
       Campo de polarización opuesto: E_b = sigma_b / eps0
     """
     regimen = str(req(entrada, "regimen")).lower()
+    aislado = "desconnect" in regimen or "desconect" in regimen or "aislado" in regimen
+    if not aislado and "connect" not in regimen and "conect" not in regimen:
+        raise error("BAD_INPUT", f"regimen no soportado: {regimen!r} (bateria_desconnectada, bateria_connectada)")
     c0 = num(entrada, "C0_pF")      # pF (Exemple 24.1)
     v0 = num(entrada, "V0")         # V
     area = num(entrada, "area_m2")  # 10x10 cm
@@ -521,7 +526,7 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
     e0 = v0 / d
     sigma_f0 = q0 / area
 
-    if "desconnect" in regimen or "desconect" in regimen or "aislado" in regimen:
+    if aislado:
         q_final = q0
         v_final = v0 / kappa
         e_final = e0 / kappa
@@ -555,7 +560,7 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
         after=f"C={c_final:.3g} pF, V={v_final:.3g} V, Q={q_final*1e9:.3g} nC, sigma_b={sigma_b*1e9:.3g} nC/m2",
         why="Atenuación del campo por polarización molecular y cargas ligadas sigma_b (Tipler Secc. 24.4-24.5).",
         latex=_latex_dielectrico(c0, v0, kappa, area, c_final, q0, q_final, v_final, sigma_f, sigma_b,
-                                 "desconnect" in regimen or "desconect" in regimen or "aislado" in regimen),
+                                 aislado),
     )
 
     return {

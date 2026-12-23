@@ -34,6 +34,7 @@ from academic_core.domain.circuits.physics.unidades import (
     convertir as _convertir_unidad,
     parse_unidad as _parse_unidad,
     unidad_base_de_dimension,
+    convertir_salto,
     unidad_esperada_de_clave,
 )
 
@@ -85,6 +86,8 @@ def _cantidad_a_numero(valor_raw: Any, unidad: str | None, clave: str) -> float:
         raise error("BAD_INPUT", f"«{clave}» debe ser finito, llegó {valor_raw!r}")
     if not unidad:
         return valor
+    if re.match(r"(delta|salto|incremento|gradiente|diferencia)_t(emp\w*)?(_|$)", clave.lower()) and (salto := convertir_salto(valor, unidad)) is not None:
+        return salto
     destino = unidad_esperada_de_clave(clave)
     if destino is not None:
         convertido = _convertir_unidad(valor, unidad, destino)

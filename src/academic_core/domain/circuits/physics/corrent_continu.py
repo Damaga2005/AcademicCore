@@ -130,6 +130,8 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     3. 'esferica_radial': R = rho * (1/R1 - 1/R2) / (4 * pi)
     """
     geom = str(req(entrada, "geometria")).lower()
+    if not any(g in geom for g in ("esfer", "cilind", "radial", "fil", "hilo")):
+        raise error("BAD_INPUT", f"geometria no soportada: {geom!r} (fil_longitudinal, cilindrica_radial, esferica_radial)")
     T = num(entrada, "T")
     T0 = num(entrada, "T0")
     alpha = num(entrada, "alpha")
