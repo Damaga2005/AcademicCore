@@ -187,9 +187,8 @@ def test_es70_control_2021_12_edificio_identificacion():
     fb=313.5 kHz -> piso 3, Ab=6.03 -> puerta senar (3-1).
     Ej1.6: pico unico k=1000 |X|=400 -> 500 kHz (5o piso); amplitud oficial
     Ac=20 (=15+5, ambos vecinos 5-1 y 5-2) usando el convenio de Nyquist
-    |X|=A*L. El motor devuelve A=2|X|/L=40 en el bin de Nyquist (no distingue
-    que las dos bandas laterales se solapan): discrepancia registrada; aqui
-    solo se aserta la frecuencia del tono.
+    |X|=A*L, porque los dos picos del coseno caen en el mismo k. Hasta
+    2026-12-23 el motor devolvia 2|X|/L=40 en ese bin; ahora coincide.
     """
     assert Svc.check_sampling(f_max=500000.0, fm=1000000.0).has_aliasing is False
     assert Svc.check_sampling(f_max=600000.0, fm=1000000.0).has_aliasing is True
@@ -203,6 +202,7 @@ def test_es70_control_2021_12_edificio_identificacion():
     assert t2.amplitude == pytest.approx(6.0253, abs=1e-3)
     inv6 = solve_inverse_spectrum(N=2000, peaks=[(1000, 400.0)], fm=1000000.0, L_hint=20)
     assert inv6.tones[0].f_hz == pytest.approx(500000.0)
+    assert inv6.tones[0].amplitude == pytest.approx(20.0)
 
 
 # --------------------------------------------------------------- 2021-12-20

@@ -236,7 +236,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | App de widgets: no hay portada; el área abre Circuitos. QML: `ui/qml/Labs.qml` + `ui/qml_labs.py` sobre `application/labs_catalog.py` (búsqueda, seguir donde lo dejaste, tus asignaturas, los 15 laboratorios y herramientas); `tests/test_qml_labs.py` | Parcial | Ver «UI-7: comparación con la maqueta» | NX-1 |
 | UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | `ui/math_lab.py`: pestañas Pasos, Gráfica, Gráfica 3D, Calculadoras, Ejercicios | Otra forma | Organizar por bloques de tema como la maqueta; «desde una gráfica» | MA- |
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
-| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `Convolution.qml` y `Overlap*.qml` + `ui/qml_convolution.py` sobre `application/convolution_study.py`; `Multiplex.qml` y `Channel*.qml` + `ui/qml_multiplex.py` sobre `application/multiplex_study.py` y `application/sampling_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_convolution_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py`, `tests/test_qml_convolution.py`, `tests/test_multiplex_study.py`, `tests/test_qml_multiplex.py` | Parcial | «Sistemas discretos», «Señales y Fourier», «Convolución y correlación» y «Muestreo, modulación y FDM» hechas; faltan las otras tres. Ver «UI-10: comparación con la maqueta» | SS- |
+| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `Convolution.qml` y `Overlap*.qml` + `ui/qml_convolution.py` sobre `application/convolution_study.py`; `Multiplex.qml` y `Channel*.qml` + `ui/qml_multiplex.py` sobre `application/multiplex_study.py` y `application/sampling_study.py`; `Dft*.qml` + `ui/qml_dft.py` sobre `application/dft_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_convolution_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py`, `tests/test_qml_convolution.py`, `tests/test_multiplex_study.py`, `tests/test_qml_multiplex.py`, `tests/test_dft_study.py`, `tests/test_qml_dft.py` | Parcial | «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM» y «Leer una DFT» hechas; faltan las otras dos. Ver «UI-10: comparación con la maqueta» | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
 | UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control», «Medida e incertidumbre», «Alta frecuencia», «Energía y tecnología» y «Calculadoras» están en QML (`ui/qml/Calculators.qml`, `application/circuit_tools.py`, `application/circuit_tool_basics.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`, `ui/qml_converter.py`, `application/converter_bench.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`, `ui/qml_smith.py`, `application/smith_bench.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
@@ -943,7 +943,7 @@ Lo que falta:
 
 #### UI-10: comparación con la maqueta
 
-Están «Sistemas discretos», «Señales y Fourier», «Convolución y correlación» y «Muestreo, modulación y FDM». Faltan «Leer una DFT», «Escuchar» y «Más del motor»: siguen en la app de widgets.
+Están «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM» y «Leer una DFT». Faltan «Escuchar» y «Más del motor»: siguen en la app de widgets.
 
 ##### Sistemas discretos
 
@@ -1061,6 +1061,33 @@ Lo que falta:
 - Escuchar las señales multiplexadas, y no solo los tonos.
 - Pulsos con letras (T, B sin número).
 
+##### Leer una DFT
+
+| Parte | Dónde | Pruebas |
+|---|---|---|
+| L por los ceros, con su intervalo, y un multiplexor delante | `domain/signals/dft_model.py` | `tests/test_dft_study.py`: 200 longitudes con ventana rectangular y triangular, el primer cero de las cinco ventanas contra la FFT, y 80 multiplexores al azar generados aparte y vueltos a leer |
+| Generar, leer y eco | `application/dft_study.py` | Todos los ejemplos, 60 ecos (simples y realimentados) generados aparte, y 20 entradas que se rechazan |
+| La pantalla | `ui/qml_dft.py`, `ui/qml/Dft*.qml` | `tests/test_qml_dft.py`: todos los ejemplos, estado estropeado y anchos de 640 a 1440 |
+
+Problemas con solución oficial (regla 11): 15 casos de 13 enunciados de la UPC (2018 a 2025), y ninguno discrepa. De ellos, 4 son **parciales**, porque la prueba da algo que había que deducir: L en 29-5-2019 y 23-12-2025, y el número de cero en 18-12-2024 y 25-5-2021. En los otros 11, el dato que falta por contrastar con el PDF es si L (o el tono, en 9-1-2025) venía en el enunciado: en el catálogo figura así. No es todo el examen, solo la DFT. Los datos son los de las pruebas y catálogos que ya había, sin volver a abrir los PDF.
+
+Al pasarlos salió un fallo del motor: en k = N/2 los dos picos del coseno caen juntos y |X| = A·L, pero `solve_inverse_spectrum` daba el doble de amplitud (y mal la potencia). Corregido; ya coincide con el ej. 1.6 de 21-12-2021.
+
+De más respecto a la maqueta:
+
+- Un multiplexor o modulador delante, que la maqueta daba por pendiente. Si los picos admiten más de una lectura, se dicen todas (hasta cinco).
+- Un eco: retardo, tamaño, signo y cómo se quita.
+- Cinco ventanas, el número de cero, L entre dos valores y lo que eso cambia en las amplitudes.
+- De la señal: qué tonos no se ven y por qué, X[k] uno a uno si N ≤ 32, las muestras y el código.
+
+Distinto: la maqueta marcaba picos y ceros con el ratón. Aquí se buscan solos, y «Leerla como en un examen» los lleva a la lectura.
+
+Lo que falta:
+
+- Marcar puntos en la gráfica.
+- Tonos distintos en cada entrada del multiplexor, y AM con portadora o BLU delante.
+- Leer amplitudes corrigiendo que el tono caiga entre dos k: solo se avisa al generar.
+
 ## Puntos apuntados al rediseñar las pantallas
 
 ### Señales y sistemas
@@ -1088,7 +1115,7 @@ Pantallas del rediseño:
 | SS-10 | Falta | Convolución y correlación: forma cerrada y N mínima | hecho: convolución continua exacta de pulsos rectangulares + autocorrelación periódica cerrada; soporte y N mínima DFT ya existían (linear_conv_bounds). 2026-12-23: forma cerrada por tramos para cualquier pareja a trozos, en n y en t (closed_convolution) |
 | SS-11 | Falta | FDM y modulación general | hecho: FDM con fm mínima/márgenes (FDMReport) y recuperación por demodulación coherente; TDM añadido. 2026-12-23: reparto exacto con AM y BLU (band_plan), y corregida la portadora en f_m/2 |
 | SS-12 | Falta | Filtro ideal ↔ respuesta impulsional | hecho: par ideal Π↔sinc en library/sampling/frequency-sampling con dibujo |
-| SS-13 | Falta | Leer una DFT con el modelo del sistema | hecho: infer_echo_parameters/infer_echo_from_dft_magnitudes (a y L del eco con intervalo) sobre spectral_read |
+| SS-13 | Falta | Leer una DFT con el modelo del sistema | hecho: infer_echo_parameters/infer_echo_from_dft_magnitudes (a y L del eco con intervalo) sobre spectral_read. 2026-12-23: también con un multiplexor delante (dft_model: portadora, tono y amplitudes, y las demás lecturas posibles) |
 | SS-14 | Fallo del motor | L de la DFT sin margen de error | hecho: InverseReadingResult con L_interval y delta_k |
 | SS-15 | Existe · falta conectarlo | Audio en vivo | hecho: audio en vivo conectado (pestaña 11: síntesis, filtros, DTMF, reproducción) |
 | SS-16 | Existe · falta conectarlo | Pantallas para el resto del motor | hecho: pantallas para todo el motor (17 pestañas, 13–17 nuevas) |

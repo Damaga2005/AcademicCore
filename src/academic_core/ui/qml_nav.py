@@ -19,6 +19,7 @@ from .qml_coverage import CoverageBridge
 from .qml_control import ControlBridge
 from .qml_converter import ConverterBridge
 from .qml_devices import CurvesBridge, ToolsBridge
+from .qml_dft import DftBridge
 from .qml_discrete import DiscreteBridge
 from .qml_filters import FiltersBridge
 from .qml_convolution import ConvolutionBridge
@@ -413,6 +414,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("conv", ConvolutionBridge(nav, widget))
     widget.rootContext().setContextProperty("fou", FourierBridge(nav, widget))
     widget.rootContext().setContextProperty("mux", MultiplexBridge(nav, widget))
+    widget.rootContext().setContextProperty("dft", DftBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))

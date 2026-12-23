@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Leer una DFT en QML (UI-10, parcial), en la rama `ui/qml-base`
+
+- De los picos y ceros de una gráfica a las frecuencias, L (con su intervalo) y las amplitudes, también con un multiplexor delante; generar la señal y leerla; y sacar un eco de su espectro. `domain/signals/dft_model.py`, `application/dft_study.py`, `ui/qml_dft.py`, `ui/qml/Dft*.qml`. Ruta nueva `engineering/dft`. Sin migración.
+- Arreglado: `solve_inverse_spectrum` daba el doble de amplitud para un tono en k = N/2, y con ella mal la potencia. **Cambia también en la app de widgets.**
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Leer una DFT».
+
 ## 2026-12-23 — Muestreo, modulación y FDM en QML (UI-10, parcial), en la rama `ui/qml-base`
 
 - Varias señales en un canal (banda base, × cos, cos(πn), AM y BLU): f_m mínima, solapes, márgenes de las portadoras y cómo se recupera cada una. También muestreo de tonos o de una banda, con sonido, y TDM. `domain/signals/band_plan.py`, `sampling_rules.py`, `application/multiplex_study.py`, `sampling_study.py`, `listen.py`, `ui/qml_multiplex.py`, `ui/sound.py`, `ui/qml/Multiplex.qml`, `ui/qml/Channel*.qml`. Ruta nueva `engineering/multiplex`. Sin migración.

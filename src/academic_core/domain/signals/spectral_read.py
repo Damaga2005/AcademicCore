@@ -163,7 +163,8 @@ def solve_inverse_spectrum(
         f_hz = F_to_f(F, fm) if fm is not None else None
         # Peak magnitude: for AC (k > 0), mag = (A / 2) * sum(w) -> A = 2 * mag / sum(w)
         # for DC (k = 0), there is no conjugate image, so mag = A * sum(w) -> A = mag / sum(w)
-        if k_pos == 0:
+        # at Nyquist (2k = N) both images fall on the same bin: mag = A * sum(w) too
+        if k_pos == 0 or 2 * k_pos == N:
             A = mag / sum_w
             calc_str = f"{mag:.3f} / {sum_w:.1f}"
         else:
@@ -204,7 +205,7 @@ def solve_inverse_spectrum(
 
     # 5. Average Power: A_i^2 for DC (k=0), A_i^2 / 2 for AC (k > 0)
     total_power = sum(
-        (t.amplitude ** 2) if t.bin_k == 0 else ((t.amplitude ** 2) / 2.0)
+        (t.amplitude ** 2) if t.bin_k == 0 or 2 * t.bin_k == N else ((t.amplitude ** 2) / 2.0)
         for t in tones
     )
     steps.append(f"6. Potencia media total: Px = sum(A_i^2/2 [AC] + A_0^2 [DC]) = {total_power:.4f} W")
