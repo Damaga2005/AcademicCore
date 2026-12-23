@@ -744,3 +744,20 @@ primera; 3 equivalentes (atajos de velocidad de `encode` que al desactivarse dan
 camino general, juicio propio); 3 huecos reales (quitar la validación de entradas del retardo de grupo no lo
 notaba ningún test), cerrados en `tests/test_signals_oracle_branch_values.py`. No es una nueva pasada de las
 855 funciones.
+
+## Endurecimiento del motor (2026-12-23)
+
+**Método.** Se capturaron llamadas válidas reales durante la suite (832 de las 855 funciones públicas de entonces) y se alteró un argumento cada vez: NaN, infinito, cero, negativo, enorme, subnormal, vacío, truncado, irregular, cadena desconocida; límite de 4 s por llamada.
+
+| | Antes | Después |
+|---|---:|---:|
+| casos con fallo, cuelgue o NaN | 1286 | quedan rechazos deliberados y NaN por contrato |
+| excepciones sin controlar | 715 (en 301 funciones) | 0 |
+
+Corregido además: `period_grid` sin límite de puntos, `twist_db` infinito que sintetizaba NaN, subnormales que daban NaN o bucles sin fin y frecuencias de muestreo enormes que agotaban el tiempo.
+
+**Resultados válidos sin cambios:** 44 935 filas comparadas bit a bit contra el código anterior, 0 valores distintos. 1320 filas pasan a rechazarse: todas con entradas extremas (≈1e308, 5e-324) o no finitas, incluidas algunas que antes daban un número finito.
+
+**Coste:** las 25 acciones de la interfaz pasan de unos 788 ms a unos 813 ms (+3 %, medición local sin repetir en otra máquina); OFDM es la que más sube, unos 7 ms.
+
+**Límites.** Se altera un argumento cada vez, a partir de como mucho 3 llamadas por función: combinaciones de varios valores extremos no están probadas. Los parámetros de tamaño se reconocen por el nombre; un tamaño con otro nombre o producto de varios puede seguir sin límite. 23 funciones no tuvieron llamada capturada.

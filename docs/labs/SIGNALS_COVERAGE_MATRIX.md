@@ -1,5 +1,7 @@
 # Matriz de cobertura de SignalsLab (trazabilidad modulo -> servicio -> UI -> tests)
 
+> **Estado a 2026-12-23:** contrato de errores de entrada en `tests/test_signals_fail_closed.py` (ver README).
+>
 > **Estado a 2026-12-22:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). A la matriz se suman los contrastes `tests/test_signals_oracle_*.py` (funciones por tipo en el inventario).
 
 **Fecha de verificacion:** ejecucion local de la suite de señales sobre esta rama

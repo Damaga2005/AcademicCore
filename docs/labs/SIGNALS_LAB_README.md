@@ -267,6 +267,17 @@ Generadores analíticos parametrizados:
 
 ---
 
+## Contrato de errores de las entradas públicas (2026-12-23)
+
+Implementado en `domain/signals/errors.py`; casos de regresión en `tests/test_signals_fail_closed.py`.
+
+- **Entrada inutilizable → `SignalsError` (`INVALID`)** en las funciones que validan (`require_finite` o `@engine_entry`): NaN, infinito donde no significa nada, magnitud mayor que 1e307, escalar no nulo menor que 1e-300, y parámetros de tamaño (puntos, taps, iteraciones…) mayores que 10 millones.
+- **Fallo aritmético o de índice → `SignalsError`** que sigue siendo instancia de la excepción original (`ZeroDivisionError`, `OverflowError`, `ValueError`, `IndexError`, `KeyError`, `MemoryError`), de modo que el código que ya las capturaba sigue igual. `ControlError` y `TypeError` pasan sin cambiar.
+- **Longitudes derivadas** (duración × frecuencia de muestreo, rejillas de periodo) acotadas con `require_size`.
+- **NaN como resultado sigue siendo parte del contrato** donde significa «indefinido»: retardo de grupo en un cero, SQNR de una señal nula, reflexión con impedancia no finita. El registro de experimentos, los histogramas y el espectro en dBFS admiten valores no finitos a propósito.
+
+No cubre: tipos erróneos (una cadena donde va un número), ni el coste de un cálculo legítimo pero grande (un algoritmo cuadrático con un millón de puntos sigue tardando).
+
 ## 3. Fachada de la Aplicación: `SignalsService`
 
 La capa de aplicación expone todas las capacidades del dominio a través de [`SignalsService`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/application/signals_service.py), accesible de forma global en la aplicación mediante:

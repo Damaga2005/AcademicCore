@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 — SignalsLab: endurecimiento del motor
+
+- Las entradas públicas fallan con `SignalsError` (que conserva la clase original) en lugar de excepciones crudas, NaN silencioso, bucles o falta de memoria; límites de magnitud y tamaño en la entrada.
+- Resultados con entradas válidas sin cambios (44 935 filas, 0 diferencias); +3 % en el tiempo de las acciones de la interfaz. Detalle y límites en `docs/labs/SIGNALS_PENDING_GAPS.md`. Sin CI.
+
 ## 2026-12-22 — SignalsLab: auditoría del motor función por función
 
 - Corregidos, con test: guardas de entrada, `bessel_i0`, validación de biquads, estabilidad digital con polos en z = ±1, PSD ARMA con a[0] ≠ 1, retardo entre sensores, FIR por muestreo en frecuencia de longitud par y modos desconocidos sustituidos en silencio.

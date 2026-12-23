@@ -2514,3 +2514,6 @@ El detalle completo, con criterios de cierre y orden recomendado, está en [`SIG
 | SIG-GAP-06 | Multimedia y estándares | Delimitar perfiles y formatos; añadir corpus de conformidad y round-trip. |
 | SIG-GAP-07 | Fronteras con otros Labs | Ownership canónico de RF, comunicaciones, Friis/enlace y punto fijo. |
 
+## Contrato de errores (2026-12-23)
+
+Las entradas públicas del motor fallan cerrando: el contrato está en [`SIGNALS_LAB_README.md`](SIGNALS_LAB_README.md) y las mediciones en la sección de endurecimiento de [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md).

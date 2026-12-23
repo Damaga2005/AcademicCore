@@ -1,4 +1,4 @@
-# SignalsLab: estado actual e índice de documentos (2026-12-22)
+# SignalsLab: estado actual e índice de documentos (2026-12-23)
 
 Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el estado, vale este y, para el detalle, la última sección de [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md). Rama `claude/modest-heisenberg-2ash32`. Todo lo de abajo es ejecución local: **la CI no se ha ejecutado**.
 
@@ -30,6 +30,7 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 
 - **855 funciones públicas**, clasificadas por tipo en el inventario. Evidencia (clasificación automática del código de los tests): solución oficial 269, referencia externa (NumPy, SciPy, etc.) 239, valores o identidades escritos en el test 341, 6 con solo propiedades o errores, 0 sin test.
 - **Mutación** (`tools/signals_mutation.py`, 2026-12-22, motor optimizado): 855 funciones: en 660 las alteraciones probadas (hasta 2 por función) hacen fallar algún test; en 165, sin operador que alterar, se perturbó el valor devuelto o se borró el cuerpo y algún test falla (prueba más débil); 30 son equivalentes (motivo anotado en el inventario, juicio propio, no demostración); 0 abiertas. Última pasada completa sobre las 855 con la herramienta corregida (2026-12-22): 1 abierta (la sangría del registro guardado, `ExperimentRecord.to_json`), cerrada con un test y comprobada con `--only`.
+- **Endurecimiento (2026-12-23):** las entradas públicas fallan con `SignalsError`; alterando un argumento cada vez en llamadas válidas reales, 0 excepciones sin controlar (antes 715 casos en 301 funciones). Contrato en el [README](SIGNALS_LAB_README.md), método y límites en [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md).
 - **Defectos corregidos al hacerlo:** ver la última sección de [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md).
 
 **Lo que esto no demuestra:** que todos los cálculos sean correctos para toda entrada. El 96 % mide cuánto detectan los tests, no la probabilidad de que no queden errores. Gran parte de los valores esperados no son soluciones oficiales: son identidades o cálculos independientes escritos para estos tests.
@@ -45,16 +46,13 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 | Interfaz y exportación | lectores de pantalla (solo Orca), Safari, impresora, revisión visual por una persona |
 | Docencia y equipo | firma de la revisión de estímulos; hardware |
 
-## 4. Últimas comprobaciones (2026-12-22, local)
+## 4. Últimas comprobaciones (2026-12-23, local)
 
 | Comprobación | Resultado |
 |---|---|
-| `pytest` sobre `tests/test_signals*.py`, en 3 partes | 4025 pasan, 3 saltados, 6 fallos esperados (erratas de la fuente) y 2 fallos por documentos generados desfasados, ya regenerados |
-| `pytest` sobre los 18 ficheros que leen documentos, más `test_architecture.py`, tras regenerarlos | 1117 pasan, 3 saltados |
+| `pytest` sobre `tests/test_signals*.py` y `test_architecture.py` | 4205 ejecutados, 0 fallos, 9 omitidos o con fallo esperado |
+| Comparación bit a bit con el código anterior al endurecimiento | 44 935 filas, 0 valores distintos; 1320 filas con entradas extremas pasan a rechazarse |
 | `python tools/signals_cert_gate.py` | certificado en esa estructura |
 | `python -m compileall -q src` | sin errores |
 | `tools/signals_lab_boundaries.py` | 77 nombres, 0 problemas |
-| `pytest` sobre `tests/test_signals*.py` tras la optimización del motor | 4026 pasan, 3 saltados, 6 fallos esperados y 1 fallo por el documento de fronteras desfasado, ya regenerado |
-| Mutación | reproducible con `python tools/signals_mutation.py --progress FICHERO` (unas 3 horas); 0 abiertas (§2) |
-| `pytest` sobre `tests/test_signals*.py` y `test_architecture.py` tras cerrar las mutaciones | 4172 ejecutados, 0 fallos, 9 omitidos o con fallo esperado |
 | CI | no ejecutada |
