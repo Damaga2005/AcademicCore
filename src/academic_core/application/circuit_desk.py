@@ -53,6 +53,7 @@ def pretty(text: str) -> str:
     out = _PLAIN.sub(lambda m: m[1].replace("-", "−") if m[1].lstrip("-").isdigit() and len(m[1]) < 7 else numero(num(m[1])), out)
     out = re.sub(r"\bs\*s\*s\b", "s³", out)
     out = re.sub(r"\bs\*s\b", "s²", out)
+    out = re.sub(r"(?<=\d )u(?=[FHAVWSsm]\b)", "µ", out)
     out = re.sub(r"\b(\w+)\^2\b", r"\1²", out)
     out = re.sub(r"(\d)([kM]?Hz)\b", r"\1 \2", out)
     out = out.replace("da IC=, iniciales o el circuito de antes de t = 0", "escribe en la pieza su valor en t = 0").replace(" | regiones: ", " · ")

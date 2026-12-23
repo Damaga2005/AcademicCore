@@ -32,7 +32,10 @@ def _tabla(serie: str) -> tuple:
     from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida,
     )
-    raise EntradaInvalida(f"serie {serie!r}; E12 o E24 en la ola 1")
+    from academic_core.domain.circuits.circuits.sintesis import SERIES_E
+    if serie.upper() not in SERIES_E:
+        raise EntradaInvalida(f"serie {serie!r}: {', '.join(SERIES_E)}")
+    return tuple(Decimal(int(v * 10)) / 10 for v in SERIES_E[serie.upper()])
 
 
 registra(Calculadora(
@@ -99,7 +102,7 @@ def calc_ohm_potencia(dadas: dict[str, str]):
 
 
 registra(Calculadora(
-    "CI-CALC-serie-e", "unidades", "Series E12/E24 y error",
+    "CI-CALC-serie-e", "unidades", "Valor normalizado de una serie E y su error",
     (("valor", "ohm"), ("serie", "1")), ("normalizado", "error"),
     "ninguna", "serie E de la norma", "búsqueda exhaustiva",
     "CCE"))
@@ -137,12 +140,14 @@ def calc_serie_e(valor: str, serie: str = "E12", unidad: str = "ohm"):
     mejor = min(todos, key=lambda c: abs(c - base))
     ok = mejor == cerc[0]
     err = abs(cerc[0] - base) / base
+    menor, mayor = max(v for v in todos if v <= base), min(v for v in todos if v >= base)
     t.anade("serie-e", f"{serie}: {valor} → {cerc[0]}",
             despues=f"error relativo {err}",
             motivo="valor normalizado más cercano (mismo en exhaustivo)"
             if ok else "DISCREPA del exhaustivo")
     return _res(calc, f"{serie}({valor})", {"nominal": cerc[0],
-                                            "error_rel": err},
+                                            "error_rel": err,
+                                            "por_defecto": menor, "por_exceso": mayor},
                 f"{valor} [{unidad}]", t, ok,
                 f"exhaustivo confirma {mejor}", unidad)
 

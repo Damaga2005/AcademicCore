@@ -15,6 +15,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.application import circuit_tool_analog as analog
+from academic_core.application import circuit_tool_measurement as measurement
 from academic_core.application import circuit_tool_devices as devices
 from academic_core.application import circuit_tool_words as words
 from academic_core.application.circuit_desk import pretty
@@ -38,13 +39,14 @@ class Area:
 
 
 AREAS = {"devices": Area("Dispositivos", devices.GROUPS, devices.EXAMPLES, devices.TITLES, devices.VARIANTS),
-         "analog": Area("Analógico y filtros", analog.GROUPS, analog.EXAMPLES, analog.TITLES, analog.VARIANTS)}
+         "analog": Area("Analógico y filtros", analog.GROUPS, analog.EXAMPLES, analog.TITLES, analog.VARIANTS),
+         "measurement": Area("Medida e incertidumbre", measurement.GROUPS, measurement.EXAMPLES, measurement.TITLES, measurement.VARIANTS)}
 
 
 def _words_of(name: str) -> dict:
     """Las palabras comunes y, por calculadora, las propias de cada pantalla: lo escrito con la calculadora delante manda."""
     out = dict(getattr(words, name))
-    for module in (analog,):
+    for module in (analog, measurement):
         own = getattr(module, name)
         out |= {f"{tool}.{k}": v for tool in module.EXAMPLES for k, v in own.items() if k.partition(".")[0] not in module.EXAMPLES}
         out |= {k: v for k, v in own.items() if k.partition(".")[0] in module.EXAMPLES}
@@ -52,7 +54,7 @@ def _words_of(name: str) -> dict:
 
 
 FIELDS, RESULTS = _words_of("FIELDS"), _words_of("RESULTS")
-TABLES, REPEATED = words.TABLES | analog.TABLES, words.REPEATED | analog.REPEATED
+TABLES, REPEATED = words.TABLES | analog.TABLES | measurement.TABLES, words.REPEATED | analog.REPEATED | measurement.REPEATED
 
 
 @dataclass
@@ -199,7 +201,7 @@ def arguments(tool: str, texts: dict[str, str]) -> dict:
 
 #: De SI a la unidad de los libros.
 _BOOK = {"m⁻³": ("cm⁻³", "1e-6"), "m⁻²": ("cm⁻²", "1e-4"), "m²/V·s": ("cm²/V·s", "1e4"), "m²/s": ("cm²/s", "1e4"), "Ω·m": ("Ω·cm", "100"), "S/m": ("S/cm", "0.01"), "V/m": ("V/cm", "0.01"),
-         "A/m²": ("A/cm²", "1e-4"), "C/m²": ("C/cm²", "1e-4"), "F/m²": ("F/cm²", "1e-4"), "m⁻²s⁻¹": ("cm⁻²s⁻¹", "1e-4"), "m³/C": ("cm³/C", "1e6"), "m/s": ("cm/s", "100"), "%": ("%", "100")}
+         "A/m²": ("A/cm²", "1e-4"), "C/m²": ("C/cm²", "1e-4"), "F/m²": ("F/cm²", "1e-4"), "m⁻²s⁻¹": ("cm⁻²s⁻¹", "1e-4"), "m³/C": ("cm³/C", "1e6"), "V/√Hz": ("nV/√Hz", "1e9"), "A/√Hz": ("pA/√Hz", "1e12"), "m/s": ("cm/s", "100"), "%": ("%", "100")}
 #: Las que admiten prefijo (mA, kΩ, µm…).
 _PREFIXED = {"V", "A", "Ω", "S", "F", "Hz", "s", "W", "J", "m", "eV", "V/K"}
 _TWIN = re.compile(r"_(cm[23]|V_cm|A_cm2|ohm_cm)$")

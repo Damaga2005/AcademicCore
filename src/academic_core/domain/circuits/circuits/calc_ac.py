@@ -633,8 +633,7 @@ def calc_colores(bandas: str | None = None, valor: str | None = None,
     if bandas is not None and valor is not None:
         raise EntradaInvalida("bandas o valor, no las dos")
     if bandas is not None:
-        cols = [c.strip().lower() for c in bandas.replace(";", ",").split(
-            ",") if c.strip()]
+        cols = bandas.replace(";", " ").replace(",", " ").lower().split()
         # n cifras: n−1 dígitos + multiplicador + tolerancia (+ tempco).
         # La tolerancia siempre va en cols[n−1]; el tempco, si lo hay, en
         # cols[n] (4 bandas: tol; 5 bandas: tol + tempco).
@@ -647,8 +646,8 @@ def calc_colores(bandas: str | None = None, valor: str | None = None,
                     f"banda {cols[n]!r} no es tempco conocido")
         else:
             raise EntradaInvalida(
-                f"para {n} cifras: {n} bandas + tolerancia"
-                f" (o {n + 1} con tempco); llegaron {len(cols)}")
+                f"con {n} bandas: {n - 1} de valor y la de tolerancia"
+                f" (o {n + 1} con la de temperatura); hay {len(cols)}")
         digs = cols[:n - 2]
         try:
             mant = 0

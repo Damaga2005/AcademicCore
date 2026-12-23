@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Medida e incertidumbre en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- Presupuesto de incertidumbre (GUM) con la hoja del instrumento, varias lecturas, certificado, correlación, límites y comprobación por sorteo; y las 22 calculadoras de medida y unidades. `application/uncertainty_budget.py`, `application/circuit_tool_measurement.py`, `ui/qml_budget.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml/InputFlow.qml`. Sin migración.
+- Motor: **resultados que cambian**: u_c con unidades con prefijo (V e mA daban mil veces menos), sensibilidad de `X·X` y de valores muy pequeños, grados de libertad y sorteo con correlación, y sorteo del reparto en U. `dimensional` comprueba los dos lados. Series E48, E96 y E192. **Cambia también en la app de widgets.**
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Medida e incertidumbre».
+
 ## 2026-12-23 — Control en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - El lazo con su controlador (P, PI, PID, adelanto, atraso o propio), ajuste por margen de fase o Ziegler-Nichols, siete gráficas, Routh, errores y la ecuación para un micro. `domain/circuits/control/loop_study.py`, `locus_track.py`, `digital_loop.py`, `ratio.py`, `application/control_loop.py`, `application/ratio_input.py`, `ui/qml_control.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`. Sin migración.
