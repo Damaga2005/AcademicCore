@@ -83,6 +83,17 @@ def relativista_1d(entrada, v) -> Esquema:
 
 def cascada(entrada, v) -> Esquema:
     lienzo = Lienzo()
+    if "Q_MeV" in v:  # desintegración en dos cuerpos: productos en sentidos opuestos
+        _bola(lienzo, 320, 215, 24, GRIS, "madre en reposo", "madre")
+        for lado, color, i in ((-1, AZUL, 1), (1, ROJO, 2)):
+            x = 320 + lado * 200
+            lienzo.flecha(320 + lado * 28, 215, x - lado * 18, 215, color, nombre=f"p {i}")
+            _bola(lienzo, x, 215, 15, color, f"producto {i}", f"producto {i}")
+            energia = v[f"energia_cinetica_producto{i}_MeV"]
+            lienzo.texto(x, 255, numero(energia, "MeV"), color, 12, "middle")
+        return lienzo.esquema("Desintegración en dos cuerpos",
+                              "La partícula madre en reposo da dos productos con momentos iguales y opuestos; "
+                              "bajo cada uno, su energía cinética.", "Sin escala.")
     _bola(lienzo, 110, 215, 24, GRIS, "padre", "padre")
     lienzo.flecha(136, 215, 230, 215, NEGRO, nombre="desintegración 1")
     for x, y, color, rotulo, clave, desde in ((300, 110, AZUL, "producto 1", "energia_producto1_lab_J", (230, 215)),
