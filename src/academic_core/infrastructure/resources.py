@@ -149,11 +149,14 @@ class FtsResourceIndexer:
     def __init__(self, db: Database):
         self.db = db
 
-    def index(self, stable_id: str, kind: str, title: str, text: str) -> None:
+    _INSERT = "INSERT INTO resources_fts(stable_id, kind, title, body) VALUES (?,?,?,?)"
+
+    def index(self, stable_id: str, kind: str, title: str, text: str, *, new: bool = False) -> None:
+        """``new`` skips the delete, which scans the whole index (stable_id is unindexed)."""
         cx = self.db.connect()
-        cx.execute("DELETE FROM resources_fts WHERE stable_id=?", (stable_id,))
-        cx.execute("INSERT INTO resources_fts(stable_id, kind, title, body) VALUES (?,?,?,?)",
-                   (stable_id, kind, title, text))
+        if not new:
+            cx.execute("DELETE FROM resources_fts WHERE stable_id=?", (stable_id,))
+        cx.execute(self._INSERT, (stable_id, kind, title, text))
         cx.commit()
         cx.close()
 
@@ -208,10 +211,16 @@ class FtsResourceIndexer:
         return out
 
     def rebuild(self, records: SqliteResourceRecords, bodies: dict[str, tuple[str, str, str]]) -> int:
-        """bodies: stable_id -> (kind, title, text). Returns entries indexed."""
-        self.clear()
-        n = 0
-        for sid, (kind, title, text) in bodies.items():
-            self.index(sid, kind, title, text)
-            n += 1
-        return n
+        """bodies: stable_id -> (kind, title, text). Returns entries indexed.
+
+        One transaction: the old index stays in place if anything fails.
+        """
+        cx = self.db.connect()
+        try:
+            cx.execute("BEGIN IMMEDIATE")
+            cx.execute("DELETE FROM resources_fts")
+            cx.executemany(self._INSERT, [(sid, *row) for sid, row in bodies.items()])
+            cx.execute("COMMIT")
+        finally:
+            cx.close()  # an open transaction is rolled back
+        return len(bodies)

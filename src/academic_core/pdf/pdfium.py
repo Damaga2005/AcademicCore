@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ctypes
 import io
+import re
 import threading
 from collections import Counter
 
@@ -17,6 +18,7 @@ _LOCK = threading.Lock()
 OCR_DPI = 200
 #: largest rendered side in pixels, so a huge page cannot exhaust memory
 _MAX_SIDE = 3500
+_PRIVATE = re.compile("[\uf000-\uf0ff]")
 
 
 def _module():
@@ -43,7 +45,7 @@ def _private_use(textpage, raw) -> list[tuple[int, str]]:
     return found
 
 
-def _read(data: bytes, limit: int | None = None) -> tuple[list[str], list[list[bool]], list]:
+def _read(data: bytes, limit: int | None = None) -> tuple[list[str], list[list[bool]], list, int]:
     """Raw text of each page and, for its private-use characters, the accent flags."""
     pdfium = _module()
     from pypdfium2 import raw
@@ -52,14 +54,13 @@ def _read(data: bytes, limit: int | None = None) -> tuple[list[str], list[list[b
     with _LOCK:
         document = pdfium.PdfDocument(data)
         try:
-            total = 0
-            for number in range(len(document)):
+            total, count = 0, len(document)
+            for number in range(count):
                 page = document[number]
                 textpage = page.get_textpage()
                 try:
                     text = textpage.get_text_range().replace("\r\n", "\n").replace("\r", "\n")
-                    private = any("\uf000" <= c <= "\uf0ff" for c in text)
-                    glyphs.append(_private_use(textpage, raw) if private else [])
+                    glyphs.append(_private_use(textpage, raw) if _PRIVATE.search(text) else [])
                     texts.append(text)
                 finally:
                     textpage.close()
@@ -75,13 +76,18 @@ def _read(data: bytes, limit: int | None = None) -> tuple[list[str], list[list[b
             profile.setdefault(font, Counter())[code] += 1
     accent_fonts = {font for font, codes in profile.items() if symbol_font.is_accent_font(font, codes)}
     flags = [[font in accent_fonts for _code, font in page_glyphs] for page_glyphs in glyphs]
-    return texts, flags, glyphs
+    return texts, flags, glyphs, count
 
 
 def page_texts(data: bytes, limit: int | None = None) -> list[str]:
     """Running text of each page; stops early once ``limit`` characters are reached."""
-    texts, flags, _glyphs = _read(data, limit)
-    return [repair(symbol_font.accents(text, page)) for text, page in zip(texts, flags)]
+    return texts_and_count(data, limit)[0]
+
+
+def texts_and_count(data: bytes, limit: int | None = None) -> tuple[list[str], int]:
+    """:func:`page_texts` plus the page count of the file, opening it once."""
+    texts, flags, _glyphs, count = _read(data, limit)
+    return [repair(symbol_font.accents(text, page)) for text, page in zip(texts, flags)], count
 
 
 def _layout(page) -> list[tuple]:
@@ -126,7 +132,7 @@ def _lines(boxes: list[tuple], accent_codes: set[int]) -> str:
 
 
 def page_layouts(data: bytes) -> list[str]:
-    _texts, flags, glyphs = _read(data)
+    _texts, flags, glyphs, _count = _read(data)
     pdfium = _module()
     out = []
     with _LOCK:

@@ -235,3 +235,27 @@ Corpus privado de apuntes de un curso (no está en el repositorio): 312 PDF,
 - Biblioteca: carpeta y fragmento en cada resultado, coincidencia parcial si
   ninguna contiene todas las palabras, doble clic abre una copia del original
   (nunca programas ni scripts).
+
+### Quinta tanda (2026-12-23, rendimiento; mismo corpus privado, no recertificada)
+
+Cambios: el índice de búsqueda no borra antes de insertar un recurso nuevo y se
+reconstruye en una transacción; una conexión abierta durante la importación por
+carpeta; el PDF se abre una sola vez; las páginas escaneadas se leen con OCR en
+paralelo (4 núcleos en esta máquina). Las filas sueltas de paréntesis altos
+(`\x0c`) se filtran. `pypdfium2` y `pillow` pasan a `requirements.txt` y al lock.
+
+Una medida por configuración salvo donde hay rango; contenedor Linux, 786 recursos.
+
+| Medida | Antes, con PDFium | Ahora, con PDFium | Ahora, sin PDFium |
+|---|---|---|---|
+| Importar la carpeta | 26–31 s | 20–25 s | 119 s |
+| Reindexar | 17 s | 13 s | 108 s |
+| OCR de 34 escaneados | 284 s | 177–199 s | 177 s |
+| Escaneados con algún texto | 32 | 32 | 26 |
+| 60 búsquedas | 1,7–2,3 s | 1,7–2,2 s | 1,6 s |
+
+Sin PDFium quedan menos tildes sueltas en el índice (15 frente a 78). Las
+cifras de «basura 0» de tandas anteriores se medían sobre la exportación
+MD/HTML de los PDF, no sobre el índice.
+
+No verificado: el ejecutable de Windows con PDFium (`academicore.spec`).

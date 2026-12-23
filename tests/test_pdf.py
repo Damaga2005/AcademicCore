@@ -3,6 +3,8 @@ import io
 
 import pytest
 
+from academic_core.pdf import pdfium
+
 from academic_core.pdf.engine import (
     NativePDFBackend, PDFEngine, PDFError, UnsupportedOperation,
 )
@@ -60,8 +62,12 @@ def test_merge_split_rotate_roundtrip():
     assert rotated.startswith(b"%PDF")
     with pytest.raises(PDFError):
         back.rotate(_pdf(1), 45)
-    with pytest.raises(UnsupportedOperation):
-        back.render_page(_pdf(1), 0)
+    # rendering needs the optional PDFium
+    if pdfium.available():
+        assert back.render_page(_pdf(1), 0).startswith(b"\x89PNG")
+    else:
+        with pytest.raises(UnsupportedOperation):
+            back.render_page(_pdf(1), 0)
 
 
 def test_extract_text_path():

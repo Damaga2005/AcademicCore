@@ -21,6 +21,8 @@ _CODE = re.compile(r"((?<![^\W\d_])`[^`\s](?:[^`\n]*[^`\s])?`(?![^\W\d_]))")
 _TRAILING = re.compile(r"([aeiouAEIOU])([´`¨])(?![\w`])")
 _HYPHEN_BREAK = re.compile(r"(?<=[^\W\d_])[\ufffe\x02\xad]\s*")
 _JUNK = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\ue000-\uf8ff\ufffe\ufffd\xad]|/H\d{4,6}|\(cid:\d+\)")
+# pieces of tall brackets that PDFium reports as form feeds, alone on their lines
+_FORMFEED_LINES = re.compile(r"^[ \t]*\x0c[\x0c \t]*(?:\n|\Z)", re.MULTILINE)
 # leftovers of an accent already applied or drawn apart from its letter
 _IS = re.compile(r"(?<!\w)([Ee])s ?´(?!\w)")
 _STRAY = re.compile(r"(?<=[áéíóúàèìòùïü])[´¨]|(?<!\S)[´¨](?!\S)", re.IGNORECASE)
@@ -48,7 +50,7 @@ def repair(text: str) -> str:
     for ligature, plain in _LIGATURES.items():
         text = text.replace(ligature, plain)
     text = symbol_font.translate(_HYPHEN_BREAK.sub("", text))
-    text = _JUNK.sub("", text)
+    text = _JUNK.sub("", _FORMFEED_LINES.sub("", text).replace("\x0c", ""))
     text = _ORPHAN.sub("", _EXPONENT.sub(r"\1", _GEMINATED.sub("·", text)))
     text = _CEDILLA.sub(lambda m: "ç" if (m.group(1) or m.group(2)) == "c" else "Ç", text)
     parts = _CODE.split(text)

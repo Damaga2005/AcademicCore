@@ -178,7 +178,7 @@ class IngestionService:
                 self.records.append_version(ver, cx)
         self._ensure_link(sid, subject_id, filename)
         try:
-            self.indexer.index(sid, kind, title, extracted.text)
+            self.indexer.index(sid, kind, title, extracted.text, new=outcome == "imported")
         except Exception as e:  # derived index: report, never roll back canonical
             return IngestReport(sid, version_n, content_hash, kind, outcome,
                                 extracted.status,

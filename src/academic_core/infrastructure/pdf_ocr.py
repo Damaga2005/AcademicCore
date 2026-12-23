@@ -58,7 +58,8 @@ def available_ocr() -> Callable[[bytes], str] | None:
             with open(path, "wb") as handle:
                 handle.write(image_png)
             done = subprocess.run([program, path, "stdout", "-l", languages, "tsv"], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace", timeout=TIMEOUT_S, check=False)
+                                  encoding="utf-8", errors="replace", timeout=TIMEOUT_S, check=False,
+                                  env={**os.environ, "OMP_THREAD_LIMIT": "1"})  # pages run in parallel
         return reliable_text(done.stdout) if done.returncode == 0 else ""
 
     return read

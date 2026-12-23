@@ -9,7 +9,9 @@ phase covers it. PyMuPDF deliberately NOT added (AGPL; see ADR-0015).
 from __future__ import annotations
 
 import io
+import os
 from abc import ABC, abstractmethod
+from concurrent.futures import ThreadPoolExecutor
 
 from academic_core.documents import ast as A
 from academic_core.documents import limits as L
@@ -194,6 +196,38 @@ class NativePDFBackend(PDFBackend):
         return buf.getvalue()
 
 
+def _has_table(layouts: list[str], i: int) -> bool:
+    return i < len(layouts) and any(kind == "table" for kind, _ in split_blocks(layouts[i]))
+
+
+def _read_pages(backend, data: bytes, numbers: list[int], images: list, ocr) -> dict[int, list]:
+    """OCR text of the given pages. Rendering is serial (PDFium is not thread safe);
+    reading is parallel, with only a few rendered pages held in memory at once."""
+
+    def read(png: bytes) -> str:
+        try:
+            return ocr(png).strip()
+        except Exception:  # one unreadable image must not lose the document
+            return ""
+
+    workers = max(1, min(4, os.cpu_count() or 1))
+    out: dict[int, list] = {}
+    with ThreadPoolExecutor(workers) as pool:
+        for start in range(0, len(numbers), workers):
+            jobs = []
+            for i in numbers[start:start + workers]:
+                # the rendered page covers vector ink and tiled scans too
+                try:
+                    sources = [backend.render_page(data, i)]
+                except Exception:  # no renderer: fall back to the embedded images
+                    sources = [png for _name, png in (images[i] if i < len(images) else []) if png]
+                if sources:
+                    jobs.append((i, [pool.submit(read, png) for png in sources]))
+            for i, futures in jobs:
+                out[i] = [f.result() for f in futures]
+    return out
+
+
 class PDFEngine:
     """Backend-agnostic operations + PDF→Document derivation."""
 
@@ -221,11 +255,16 @@ class PDFEngine:
         layouts = self.backend.layout_pages(data) if tables else []
         images = self.backend.page_images(data) if put or ocr else []
         blocks: list = []
-        illegible = empty = found_tables = pictures = read_by_ocr = ocr_pages = unreadable = 0
+        illegible = empty = found_tables = pictures = read_by_ocr = unreadable = 0
         removed = 0
         if tables:
             pages, removed = strip_running(pages)
             layouts, _same_lines = strip_running(layouts)
+        ocr_text: dict[int, list] = {}
+        if ocr is not None:
+            blank = [i for i, text in enumerate(pages)
+                     if not text.strip() and not _has_table(layouts, i)]
+            ocr_text = _read_pages(self.backend, data, blank[:MAX_OCR_PAGES], images, ocr)
         for i, text in enumerate(pages):
             body: list = []
             parts = split_blocks(layouts[i]) if i < len(layouts) else []
@@ -241,23 +280,8 @@ class PDFEngine:
             every = images[i] if i < len(images) else []
             found = [(name, png) for name, png in every if png]
             unreadable += len(every) - len(found)
-            if not body and ocr is not None and ocr_pages < MAX_OCR_PAGES:
-                # the rendered page covers vector ink and tiled scans too
-                try:
-                    sources = [("page", self.backend.render_page(data, i))]
-                except Exception:  # no renderer: fall back to the embedded images
-                    sources = found
-            else:
-                sources = []
-            if sources:
-                ocr_pages += 1
-                seen = []
-                for _name, png in sources:
-                    try:
-                        seen.append(ocr(png).strip())
-                    except Exception:  # one unreadable image must not lose the document
-                        seen.append("")
-                joined = "\n".join(x for x in seen if x)
+            if i in ocr_text and not body:
+                joined = "\n".join(x for x in ocr_text[i] if x)
                 if joined:
                     body.extend(text_blocks(joined))
                     read_by_ocr += 1

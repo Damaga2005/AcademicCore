@@ -50,6 +50,8 @@ def accents(text: str, flags: list[bool]) -> str:
     right after a letter is kept as a combining mark; a detached one is dropped
     (it cannot be put back on its letter) instead of turning into a Greek letter.
     """
+    if not any(flags):
+        return text
     out, seen, previous = [], 0, ""
     emptied = "\x00"  # marks where an accent was dropped
     for char in text:

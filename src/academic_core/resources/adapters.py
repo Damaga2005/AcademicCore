@@ -152,12 +152,12 @@ class HtmlAdapter(ResourceExtractor):
                                 metadata={"size": len(data), "title": title})
 
 
-def _pdfium_texts(data: bytes) -> list[str] | None:
+def _pdfium_texts(data: bytes) -> tuple[list[str], int] | None:
     if not pdfium.available():
         return None
     try:
-        return pdfium.page_texts(data, limit=MAX_INDEX_CHARS)
-    except Exception:  # pypdf gets its chance next
+        return pdfium.texts_and_count(data, limit=MAX_INDEX_CHARS)
+    except Exception:  # password or damage: pypdf gets its chance next
         return None
 
 
@@ -171,30 +171,32 @@ class PdfAdapter(ResourceExtractor):
 
     def extract(self, data: bytes, filename: str) -> ExtractedContent:
         try:
-            from pypdf import PdfReader  # lazy: pypdf is optional in F2
+            read = _pdfium_texts(data) or _pypdf_texts(data)
         except ImportError:
             return ExtractedContent(status="deferred", metadata={"size": len(data)},
                                     warnings=("pypdf not installed: text deferred",))
-        import io
-        try:
-            reader = PdfReader(io.BytesIO(data))
-            pages = len(reader.pages)
-            out = _pdfium_texts(data) if not reader.is_encrypted else None
-            if out is None:
-                out = []
-                for page in reader.pages:
-                    out.append(repair(page.extract_text() or ""))
-                    if sum(map(len, out)) >= MAX_INDEX_CHARS:
-                        break
-            text = "\n".join(out)
-            trunc = len(text) >= MAX_INDEX_CHARS
-            return ExtractedContent(
-                text=text[:MAX_INDEX_CHARS], truncated=trunc,
-                metadata={"size": len(data), "pages": pages},
-                warnings=() if text.strip() else ("no extractable text (scanned?)",))
         except Exception as e:
             return ExtractedContent(status="failed", metadata={"size": len(data)},
                                     warnings=(f"pdf parse failed: {e}",))
+        out, pages = read
+        text = "\n".join(out)
+        return ExtractedContent(
+            text=text[:MAX_INDEX_CHARS], truncated=len(text) >= MAX_INDEX_CHARS,
+            metadata={"size": len(data), "pages": pages},
+            warnings=() if text.strip() else ("no extractable text (scanned?)",))
+
+
+def _pypdf_texts(data: bytes) -> tuple[list[str], int]:
+    import io
+
+    from pypdf import PdfReader  # lazy: pypdf is optional in F2
+    reader = PdfReader(io.BytesIO(data))
+    out: list[str] = []
+    for page in reader.pages:
+        out.append(repair(page.extract_text() or ""))
+        if sum(map(len, out)) >= MAX_INDEX_CHARS:
+            break
+    return out, len(reader.pages)
 
 
 REGISTRY: tuple[ResourceExtractor, ...] = (

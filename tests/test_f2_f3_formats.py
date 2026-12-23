@@ -405,3 +405,59 @@ def test_preview_highlights_the_query_and_escapes_content(core):
     page = preview_html(core.records, core.fts, core.documents, rep.stable_id, "stokes")
     assert 'name="hit"' in page and "Stokes</span>" in page and "<script>" not in page and "1 coincidencia" in page
     assert "&lt;script&gt;" in preview_html(core.records, core.fts, core.documents, rep.stable_id)
+
+
+def test_scanned_pages_are_read_once_each_and_in_order():
+    from academic_core.pdf.engine import _read_pages
+
+    class Backend:
+        def render_page(self, data, page, dpi=200):
+            return str(page).encode()
+
+    seen = []
+
+    def ocr(png):
+        seen.append(png)
+        if png == b"3":
+            raise RuntimeError("unreadable")
+        return f"page {png.decode()} "
+
+    out = _read_pages(Backend(), b"", list(range(11)), [], ocr)
+    assert list(out) == list(range(11)) and sorted(seen) == sorted(str(i).encode() for i in range(11))
+    assert out[10] == ["page 10"] and out[3] == [""]
+
+
+def test_import_and_reindex_keep_one_index_row_per_resource(core, tmp_path):
+    from academic_core.application.ingest_batch import import_files
+
+    path = tmp_path / "n.txt"
+    path.write_text("condensador")
+    import_files(core.ingest, [path])
+    path.write_text("condensador y bobina")
+    assert import_files(core.ingest, [path]).new_versions == 1
+    assert len(core.fts.search("condensador")) == 1 and core.fts.search("bobina")
+    core.ingest.reindex()
+    core.ingest.reindex()
+    assert len(core.fts.search("condensador")) == 1
+
+
+def test_pdfium_is_really_what_reads_the_pdf():
+    """A silent fallback to pypdf would pass every content test and be ten times slower."""
+    pytest.importorskip("pypdfium2")
+    import io
+
+    from reportlab.pdfgen import canvas
+
+    from academic_core.pdf import pdfium
+    from academic_core.resources.adapters import _pdfium_texts
+
+    buffer = io.BytesIO()
+    page = canvas.Canvas(buffer)
+    page.drawString(72, 700, "condensador")
+    page.save()
+    assert pdfium.page_texts(buffer.getvalue()) == ["condensador"]
+    assert _pdfium_texts(buffer.getvalue()) == (["condensador"], 1)
+
+
+def test_tall_bracket_leftovers_do_not_split_the_text():
+    assert repair("A =\n\x0c\n\x0c\n1 0\x0c\n\x0c") == "A =\n1 0\n"

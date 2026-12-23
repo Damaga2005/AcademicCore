@@ -54,6 +54,17 @@ def folder_files(folder: str | Path) -> tuple[list[Path], int]:
 
 def import_files(ingest, paths, subject_id: str | None = None, skipped: int = 0) -> BatchImport:
     result = BatchImport(skipped=skipped)
+    # while one connection stays open, closing the others does not checkpoint
+    # the database to disk, which is most of the cost of a large import
+    keep = ingest.records.db.connect()
+    try:
+        _import_each(ingest, paths, subject_id, result)
+    finally:
+        keep.close()
+    return result
+
+
+def _import_each(ingest, paths, subject_id, result: BatchImport) -> None:
     for path in paths:
         try:
             report = ingest.import_file(path, subject_id=subject_id)
@@ -66,7 +77,6 @@ def import_files(ingest, paths, subject_id: str | None = None, skipped: int = 0)
             result.new_versions += 1
         else:
             result.imported += 1
-    return result
 
 
 def import_folder(ingest, folder: str | Path, subject_id: str | None = None) -> BatchImport:
