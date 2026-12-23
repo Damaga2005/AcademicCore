@@ -4602,3 +4602,11 @@ Límites, además de los de §9.438:
 **Se quedan en «solo numérico» a propósito:** `actividad_optica` (la ley de Biot con la rotación específica dada es la propia definición) y `secciones_eficaces_235u_evaluadas` (entre nodos es una interpolación de datos evaluados, sin otra fuente en el repositorio). Marcarlas «verificado» sería repetir el mismo cálculo.
 
 Comprobado en local: 5.302 pruebas pasan, 1 omitida, 2 `xfail`; la puerta pasa. Sin CI ni Windows.
+
+### 9.441 Cinco ejemplos más de OpenStax (2026-12-23)
+
+Casos OS99–OS103: ejemplos 2:9.5 y 2:9.6 (resistencia), 1:14.1 (fuerza sobre una presa) y 3:9.2 (niveles rotacionales del HCl, l = 1 y 2). Seis magnitudes nuevas; 286 de 286 coinciden y quedan 221 de 332 operaciones sin caso oficial (antes 224). Cubre tres operaciones que no tenían ninguno.
+
+Para que el motor resolviera cada enunciado sin cálculos previos del test se admiten tres formas de entrada nuevas: el hilo por su diámetro o la resistencia a la temperatura de referencia (`R0_Ohm`), la molécula diatómica por sus dos masas y distancia, y la presa vertical por la profundidad del agua. La sustitución desde `R0_Ohm` sale «solo numérico». Tolerancias: las del redondeo impreso (2 % en 2:9.5, que da la resistencia con dos cifras).
+
+Comprobado en local: 5.316 pruebas pasan, 1 omitida, 2 `xfail`; la puerta pasa. Sin CI ni Windows.

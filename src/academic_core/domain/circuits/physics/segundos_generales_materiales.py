@@ -376,6 +376,11 @@ def traccion(e, v):
 
 @segundo("fuerza_hidrostatica_plana", "integración de la presión franja a franja", 1e-9)
 def hidrostatica(e, v):
+    if "profundidad_agua_m" in e:
+        rho, g, b, H = (float(e[c]) for c in ("densidad_kg_m3", "g_m_s2", "ancho_m", "profundidad_agua_m"))
+        F = integral(lambda z: rho * g * z * b, 0.0, H, 20)
+        zcp = integral(lambda z: rho * g * z * z * b, 0.0, H, 20) / F
+        return {"fuerza_N": F, "profundidad_centro_presion_m": zcp}
     rho, g, b, L, hc = (float(e[c]) for c in ("densidad_kg_m3", "g_m_s2", "ancho_m", "longitud_m",
                                               "profundidad_centroide_m"))
     s = math.sin(math.radians(float(e["angulo_inclinacion_grados"])))

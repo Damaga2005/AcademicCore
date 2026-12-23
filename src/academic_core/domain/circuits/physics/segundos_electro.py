@@ -173,9 +173,14 @@ def bateria(e, v):
 
 @segundo("resistencia_geometria_temperatura", "suma de tramos en serie con la resistividad integrada en T")
 def hilo(e, v):
+    if "R0_Ohm" in e:
+        R0, al, T, T0 = (float(e[k]) for k in ("R0_Ohm", "alpha", "T", "T0"))
+        return {"resistencia_Ohm": R0 + integral(lambda _t: R0 * al, T0, T)}
     if str(e["geometria"]) != "fil_longitudinal":
         raise ValueError("solo hilo")
-    L, A, r0, al, T, T0, I = (float(e[k]) for k in ("L", "area", "rho0", "alpha", "T", "T0", "I"))
+    L, r0, I = (float(e[k]) for k in ("L", "rho0", "I"))
+    al, T, T0 = (float(e[k]) if k in e else 0.0 for k in ("alpha", "T", "T0"))
+    A = float(e["area"]) if "area" in e else integral(lambda r: 2 * PI * r, 0.0, float(e["diametro_m"]) / 2)
     rho = r0 + integral(lambda _t: r0 * al, T0, T)
     R = integral(lambda _x: rho / A, 0.0, L)
     return {"resistivitat_Ohm_m": rho, "resistencia_Ohm": R, "conductivitat_S_m": 1 / rho,

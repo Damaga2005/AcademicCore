@@ -157,9 +157,13 @@ def fuerza_hidrostatica_plana(entrada: dict[str, Any], traza: Trace) -> dict[str
     rho = num(entrada, "densidad_kg_m3")
     g = num(entrada, "g_m_s2")
     ancho = num(entrada, "ancho_m")
-    longitud = num(entrada, "longitud_m")
-    h_centroide = num(entrada, "profundidad_centroide_m")
-    angulo_deg = num(entrada, "angulo_inclinacion_grados")
+    if "profundidad_agua_m" in entrada:  # pared vertical mojada de la superficie al fondo (presa)
+        longitud = num(entrada, "profundidad_agua_m")
+        h_centroide, angulo_deg = longitud / 2.0, 90.0
+    else:
+        longitud = num(entrada, "longitud_m")
+        h_centroide = num(entrada, "profundidad_centroide_m")
+        angulo_deg = num(entrada, "angulo_inclinacion_grados")
     if min(rho, g, ancho, longitud) <= 0 or h_centroide <= 0 or not (0 < angulo_deg <= 90):
         raise error("BAD_INPUT", "densidad/g/ancho/longitud/profundidad > 0 y 0 < angulo <= 90 requeridos")
     theta = math.radians(angulo_deg)

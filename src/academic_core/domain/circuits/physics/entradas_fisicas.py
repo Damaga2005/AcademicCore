@@ -34,7 +34,7 @@ NO_NEGATIVAS = _claves(
     "radio_exterior_m radio_interior_m radio_lente_m radio_m radio_nucleo_m radio_stop_m semi_ancho_a_m "
     "grosor_blanco_m grosor_d_m gruix espesor espesor_m espesores_siguientes_m "
     "longitud_L_m longitud_dm longitud_m longitud_periodica_m longitud_propia_m longitud_x_m longitud_y_m "
-    "longitud_z_m perimetro_m profundidad_h_m profundidad_centroide_m altura_canal_m costat_lamina_m "
+    "longitud_z_m perimetro_m profundidad_h_m profundidad_centroide_m profundidad_agua_m R0_Ohm diametro_m masa1_u masa2_u distancia_m altura_canal_m costat_lamina_m "
     "a_m b_m constante_red_m tamano_apertura_m separacion_rendijas_d_m "
     "area area_espira_m2 area_m2 area_rx_m2 area_sensor_m2 area_transversal_m2 S "
     "seccion_rama1_m2 seccion_rama2_m2 volumen_cuerpo_m3 volumen_V1_m3 volumen_V2_m3 "

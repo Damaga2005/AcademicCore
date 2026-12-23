@@ -8,6 +8,7 @@
 - Pruebas de Física repartidas en paralelo.
 - Corregido el signo de H_e, L_e, M_e, N_e y O_e en los niveles moleculares de orden superior (§9.440).
 - El vapor sobrecalentado se contrasta con IAPWS-IF97 y entre nodos deja de salir «verificado»; quedan 2 ejemplos en «solo numérico».
+- Cinco ejemplos más de OpenStax (286 de 286 magnitudes); 221 operaciones sin caso oficial (§9.441).
 
 ## 2026-12-22 — PhysicsLab: segundos caminos, casos nuevos y paso a paso
 

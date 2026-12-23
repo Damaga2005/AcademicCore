@@ -349,6 +349,20 @@ EJEMPLOS: tuple[tuple[str, str, str, dict[str, Any], tuple[str, ...], tuple[tupl
     # la cantidad de gas no interviene en la energía por molécula
     ("OS98", "2:problema 2.43b", "equiparticion_energia_gas", {"tipo": "monoatomico", "n": 1.0, "T": 273.15},
      ("n",), (("energia_media_por_particula_J", 5.65e-21, "J"),), 2e-3),
+    ("OS99", "2:9.5", "resistencia_geometria_temperatura",
+     {"geometria": "fil_longitudinal", "L": 5.0, "diametro_m": 2.053e-3, "rho0": 1.68e-8, "I": 10.0e-3}, (),
+     (("resistencia_Ohm", 0.025, "Ohm"), ("camp_electric_V_m", 5.07e-5, "V/m")), 2e-2),  # R con dos cifras
+    ("OS100", "2:9.6", "resistencia_geometria_temperatura",
+     {"R0_Ohm": 0.350, "alpha": 4.5e-3, "T": 2850.0, "T0": 20.0}, (), (("resistencia_Ohm", 4.8, "Ohm"),), 5e-3),
+    ("OS101", "1:14.1", "fuerza_hidrostatica_plana",
+     {"densidad_kg_m3": 1000.0, "g_m_s2": 9.8, "ancho_m": 500.0, "profundidad_agua_m": 80.0}, (),
+     (("fuerza_N", 1.57e10, "N"),), 3e-3),
+    ("OS102", "3:9.2 (l=1)", "rotor_rigido_energetico",
+     {"masa1_u": 1.0, "masa2_u": 35.4, "distancia_m": 0.127e-9, "l": 1}, (),
+     (("energia_eV", 2.66e-3, "eV"),), 6e-3),  # el libro redondea E0 a 1.33 meV
+    ("OS103", "3:9.2 (l=2)", "rotor_rigido_energetico",
+     {"masa1_u": 1.0, "masa2_u": 35.4, "distancia_m": 0.127e-9, "l": 2}, (),
+     (("energia_eV", 7.99e-3, "eV"),), 6e-3),
 )
 
 #: Ejemplos del libro que el motor no resuelve tal como se enuncian.

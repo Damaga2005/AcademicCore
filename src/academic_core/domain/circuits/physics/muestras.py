@@ -1651,6 +1651,18 @@ def audita_laboratorio_fisica() -> dict[str, Any]:
 
 #: Otras formas de dar los datos de una operación: (nombre para el usuario, entrada de ejemplo).
 VARIANTES: dict[str, tuple[tuple[str, dict], ...]] = {
+    "resistencia_geometria_temperatura": (
+        ("Hilo a partir del diámetro", {"geometria": "fil_longitudinal", "L": 5.0, "diametro_m": 2.053e-3,
+                                        "rho0": 1.68e-8, "I": 0.01}),
+        ("A partir de la resistencia de referencia",
+         {"R0_Ohm": 0.350, "alpha": 4.5e-3, "T": 2850.0, "T0": 20.0}),
+    ),
+    "rotor_rigido_energetico": (
+        ("Molécula diatómica", {"masa1_u": 1.0, "masa2_u": 35.4, "distancia_m": 1.27e-10, "l": 1}),
+    ),
+    "fuerza_hidrostatica_plana": (
+        ("Presa vertical", {"densidad_kg_m3": 1000.0, "g_m_s2": 9.8, "ancho_m": 500.0, "profundidad_agua_m": 80.0}),
+    ),
     "decaimiento_cascada_tres_cuerpos": (
         ("Dos cuerpos, madre en reposo",
          {"masa_padre_MeV": 139.6, "masa_producto1_MeV": 105.7, "masa_producto2_MeV": 0.0}),

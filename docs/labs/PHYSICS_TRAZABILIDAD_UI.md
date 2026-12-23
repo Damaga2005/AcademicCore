@@ -35,13 +35,13 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.4.5 Partículas y colisiones | 14 | 14 / 14 | 14 / 14 | sin gráfica | 6 / 14 |
 | 9.4.6 Rotación y sólido rígido | 13 | 13 / 13 | 13 / 13 | sin gráfica | 3 / 13 |
 | 9.5 Gravitación | 6 | 6 / 6 | 6 / 6 | 1 / 1 | 1 / 6 |
-| 9.6.1 Hidrostática | 3 | 3 / 3 | 3 / 3 | 1 / 1 | 1 / 3 |
+| 9.6.1 Hidrostática | 3 | 3 / 3 | 3 / 3 | 1 / 1 | 2 / 3 |
 | 9.6.2 Hidrodinámica | 4 | 4 / 4 | 4 / 4 | sin gráfica | 1 / 4 |
 | 9.6.3 Elasticidad | 6 | 6 / 6 | 6 / 6 | sin gráfica | 1 / 6 |
 | 9.7.1 Electrostática | 14 | 14 / 14 | 14 / 14 | 2 / 2 | 7 / 14 |
 | 9.7.2 Gauss y conductores | 7 | 7 / 7 | 7 / 7 | 5 / 5 | 2 / 7 |
 | 9.7.3 Capacidad | 6 | 6 / 6 | 6 / 6 | sin gráfica | 3 / 6 |
-| 9.7.4 Corriente continua | 9 | 9 / 9 | 9 / 9 | sin gráfica | 5 / 9 |
+| 9.7.4 Corriente continua | 9 | 9 / 9 | 9 / 9 | sin gráfica | 6 / 9 |
 | 9.7.5 Magnetostática | 17 | 17 / 17 | 17 / 17 | 3 / 3 | 9 / 17 |
 | 9.7.6 Inducción | 11 | 11 / 11 | 11 / 11 | 2 / 2 | 7 / 11 |
 | 9.7.7 Maxwell y potenciales | 7 | 7 / 7 | 7 / 7 | sin gráfica | 1 / 7 |
@@ -59,7 +59,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.10.2 Materia condensada | 18 | 18 / 18 | 18 / 18 | 1 / 1 | 5 / 18 |
 | 9.11.1 Óptica geométrica | 20 | 20 / 20 | 20 / 20 | sin gráfica | 2 / 20 |
 | 9.11.2 Óptica ondulatoria | 7 | 7 / 7 | 7 / 7 | sin gráfica | 4 / 7 |
-| 9.12.1 Fundamentos cuánticos | 16 | 16 / 16 | 16 / 16 | 1 / 1 | 6 / 16 |
+| 9.12.1 Fundamentos cuánticos | 16 | 16 / 16 | 16 / 16 | 1 / 1 | 7 / 16 |
 | 9.12.2 Átomos y moléculas | 11 | 11 / 11 | 11 / 11 | sin gráfica | 1 / 11 |
 | 9.12.3 Nuclear | 5 | 5 / 5 | 5 / 5 | sin gráfica | 2 / 5 |
 | 9.12.4 Partículas | 8 | 8 / 8 | 8 / 8 | sin gráfica | 1 / 8 |

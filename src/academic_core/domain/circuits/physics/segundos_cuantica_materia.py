@@ -46,7 +46,13 @@ def escalera(e, v):
 
 @segundo("rotor_rigido_energetico", "autovalor de L² por cociente de Rayleigh del polinomio de Legendre", 1e-6)
 def rotor(e, v):
-    I, l = float(e["momento_inercia_kg_m2"]), int(e["l"])
+    l = int(e["l"])
+    if "momento_inercia_kg_m2" in e:
+        I = float(e["momento_inercia_kg_m2"])
+    else:  # las dos masas respecto a su centro de masas
+        m1, m2, r = (float(e[k]) for k in ("masa1_u", "masa2_u", "distancia_m"))
+        x1 = r * m2 / (m1 + m2)
+        I = 1.66053906660e-27 * (m1 * x1 ** 2 + m2 * (r - x1) ** 2)
     if not 0 <= l <= 15:
         raise ValueError("polinomio de grado demasiado alto")
 

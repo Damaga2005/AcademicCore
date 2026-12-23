@@ -229,7 +229,14 @@ def rotor_rigido_energetico(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     Segundo camino: enumeración explícita de los m = −l..l (conteo) y la
     identidad de espaciado E_l − E_{l−1} = ħ²·l/I entre niveles consecutivos.
     """
-    inercia = num(entrada, "momento_inercia_kg_m2")
+    if "momento_inercia_kg_m2" in entrada or "masa1_u" not in entrada:
+        inercia = num(entrada, "momento_inercia_kg_m2")
+    else:  # molécula diatómica: I = μ·r²
+        m1, m2, r = (num(entrada, k) for k in ("masa1_u", "masa2_u", "distancia_m"))
+        if min(m1, m2, r) <= 0:
+            raise error("BAD_INPUT", "masas y distancia deben ser > 0")
+        u_kg = _cte("u_mev") * 1e6 * _cte("e") / _cte("c") ** 2
+        inercia = m1 * m2 / (m1 + m2) * u_kg * r * r
     l_crudo = req(entrada, "l")
     if isinstance(l_crudo, bool) or not isinstance(l_crudo, (int, float)) \
             or int(l_crudo) != l_crudo or int(l_crudo) < 0:
