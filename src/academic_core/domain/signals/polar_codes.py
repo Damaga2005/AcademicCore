@@ -4,6 +4,7 @@ from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 # ---------------------------------------------------------------------------
 # Codigo polar + decodificacion SC
@@ -57,6 +58,7 @@ def _polar_encode_recursive(u: List[int]) -> List[int]:
     return [left[i] ^ right[i] for i in range(n // 2)] + right
 
 
+@fail_closed
 def polar_encode(info_bits: Sequence[int], n: int, frozen: Sequence[int]) -> List[int]:
     """Codificacion polar: coloca la informacion en posiciones no congeladas."""
     require_finite("polar_encode", locals())

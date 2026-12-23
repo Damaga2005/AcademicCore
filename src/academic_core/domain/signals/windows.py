@@ -15,6 +15,7 @@ from typing import List, Optional
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 
 class WindowKind(str, Enum):
@@ -48,6 +49,7 @@ class WindowSpec:
         return self.null_F_factor / float(self.L)
 
 
+@engine_entry
 def bessel_i0(x: float, terms: int = 1000) -> float:
     """Modified Bessel function of the first kind and order zero, by its power series.
 

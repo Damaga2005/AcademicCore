@@ -6,6 +6,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.gaussian_q import q_func
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 # ---------------------------------------------------------------------------
 # 4. Diagrama de Ojo con Persistencia Térmica tipo DSO (Phosphor / Inferno)
@@ -91,6 +92,7 @@ class EyePersistenceData:
         return self.jitter_pp_ui * float(symbol_period_s)
 
 
+@fail_closed
 def generate_eye_persistence(
     traces: Sequence[Sequence[float]],
     t_trace: Sequence[float],

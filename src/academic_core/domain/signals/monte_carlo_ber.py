@@ -15,6 +15,7 @@ from academic_core.domain.signals.advanced_constellations import (
     get_gray_code_table,
 )
 from academic_core.domain.signals.channel_impairments import ChannelImpairments, apply_channel_impairments
+from .errors import engine_entry
 
 # ---------------------------------------------------------------------------
 # 5. Simulación de Monte Carlo de BER e Intervalo de Confianza de Wilson
@@ -34,6 +35,7 @@ class MonteCarloResult:
     mapping: MappingScheme
 
 
+@engine_entry
 def wilson_score_interval(errors: int, total_trials: int, confidence: float = 0.95) -> Tuple[float, float]:
     """Calcula el intervalo asintótico de confianza binomial de Wilson (Edwin B. Wilson, 1927)."""
     if total_trials <= 0:

@@ -370,9 +370,16 @@ def instrumented_run(qapp, monkeypatch, tmp_path, extra_actions=()):
             return local
         return None
 
+    guard_file = DOMAIN_DIR.rstrip("/") + "/signals/errors.py"
+
+    def guard(f):  # entry checks and decorators of errors.py sit between a tab and the engine
+        return f is not None and f.f_code.co_filename == guard_file and f.f_code.co_name != "__init__"
+
     def prof(frame, event, arg):
-        if event == "call" and frame.f_code.co_filename.startswith(DOMAIN_DIR):
+        if event == "call" and frame.f_code.co_filename.startswith(DOMAIN_DIR) and not guard(frame):
             caller = frame.f_back
+            while guard(caller):
+                caller = caller.f_back
             if caller is not None and caller.f_code.co_filename in watched:
                 calls.add((frame.f_code.co_qualname, frame.f_code.co_filename.rsplit("/", 1)[1],
                            caller.f_code.co_filename.rsplit("/", 1)[1]))

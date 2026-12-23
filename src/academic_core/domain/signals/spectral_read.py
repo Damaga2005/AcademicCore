@@ -23,6 +23,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.windows import WindowKind
 from academic_core.domain.signals.errors import require_member
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,7 @@ class InverseReadingResult:
     delta_k: Optional[int] = None
 
 
+@fail_closed
 def solve_inverse_spectrum(
     N: int,
     peaks: List[Tuple[int, float]],  # (k, magnitude)
@@ -265,6 +267,7 @@ class EchoInferenceResult:
     mag_ratio: float
 
 
+@fail_closed
 def infer_echo_parameters(N: int, delta_k: float, mag_max: float, mag_min: float) -> EchoInferenceResult:
     """Infiere (a, L) del eco desde Δk entre picos y ratio max/min."""
     require_finite("infer_echo_parameters", locals())
@@ -306,6 +309,7 @@ def infer_echo_from_dft_magnitudes(magnitudes: Sequence[float], N: int) -> EchoI
     mag_min = min(mags[1:])
     return infer_echo_parameters(N, delta_k, gmax, mag_min)
 
+@engine_entry
 def rect_window_length_from_line(peak_magnitude: float, line_coefficient: complex) -> int:
     """L of a rectangular window from one bin-aligned DFT line.
 

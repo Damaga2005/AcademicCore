@@ -19,6 +19,7 @@ from typing import Callable, List, Optional, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import estimate_autocorrelation
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 # ---------------------------------------------------------------------------
@@ -46,6 +47,7 @@ def solve_linear_system(matrix: Sequence[Sequence[float]], rhs: Sequence[float])
     return [aug[i][n] / aug[i][i] for i in range(n)]
 
 
+@engine_entry
 def matrix_inverse(matrix: Sequence[Sequence[float]]) -> List[List[float]]:
     """Inversa por Gauss-Jordan con pivote parcial."""
     n = len(matrix)
@@ -86,6 +88,7 @@ class AmplitudeEstimate:
     is_unbiased: bool
 
 
+@fail_closed
 def estimate_amplitude_ml(x: Sequence[float], template: Sequence[float], sigma: float) -> AmplitudeEstimate:
     """a_ml = (s.x)/||s||^2; varianza = CRB = sigma^2/||s||^2 (alcanzada)."""
     require_finite("estimate_amplitude_ml", locals())
@@ -97,6 +100,7 @@ def estimate_amplitude_ml(x: Sequence[float], template: Sequence[float], sigma: 
     return AmplitudeEstimate(estimate=_dot(template, x) / ss, method="ML", posterior_or_crlb_variance=sigma * sigma / ss, is_unbiased=True)
 
 
+@fail_closed
 def estimate_amplitude_map(x: Sequence[float], template: Sequence[float], sigma: float, prior_mean: float, prior_var: float) -> AmplitudeEstimate:
     """MAP con priori N(prior_mean, prior_var): media y varianza posteriores."""
     require_finite("estimate_amplitude_map", locals())
@@ -143,6 +147,7 @@ class QuadratureEstimate:
     freq_norm: float
 
 
+@fail_closed
 def estimate_quadrature_ls(x: Sequence[float], freq_norm: float, sigma: float) -> QuadratureEstimate:
     """LS sobre [cos(2pi F n), sin(2pi F n)]; CRB por Jacobiano desde (alpha,beta)."""
     require_finite("estimate_quadrature_ls", locals())
@@ -174,6 +179,7 @@ def estimate_quadrature_ls(x: Sequence[float], freq_norm: float, sigma: float) -
     )
 
 
+@fail_closed
 def crlb_frequency(amplitude: float, sigma: float, n_samples: int) -> float:
     """CRB asintotica var(F) en ciclos/muestra (A y phi desconocidos).
 
@@ -253,6 +259,7 @@ def estimate_frequency_ml(x: Sequence[float], sigma: float) -> FrequencyEstimate
     )
 
 
+@fail_closed
 def estimate_doppler_shift(x: Sequence[float], carrier_freq_norm: float, sigma: float) -> FrequencyEstimate:
     """Desviacion Doppler (en ciclos/muestra) = F estimada - portadora."""
     require_finite("estimate_doppler_shift", locals())
@@ -287,6 +294,7 @@ def _interp_template(template: Sequence[float], positions: Sequence[float]) -> L
     return out
 
 
+@fail_closed
 def estimate_delay_ml(x: Sequence[float], template: Sequence[float], sigma: float) -> DelayEstimate:
     """ML de retardo: correlacion entera + refinamiento fraccionario dorado.
 
@@ -381,6 +389,7 @@ def estimator_mc(estimator: Callable[[int], float], true_value: float, n_trials:
     return EstimatorMCReport(true_value=true_value, mean_estimate=mean_est, bias=mean_est - true_value, variance=var, mse=mse, n_trials=n_trials, seed=seed)
 
 
+@fail_closed
 def amplitude_estimation_mc(template: Sequence[float], amplitude: float, sigma: float, n_trials: int, seed: int) -> EstimatorMCReport:
     """MC del estimador ML de amplitud frente a su CRB."""
     require_finite("amplitude_estimation_mc", locals())
@@ -534,6 +543,7 @@ def _convolution_matrix(symbols: Sequence[float], n_out: int, channel_len: int) 
     return S
 
 
+@fail_closed
 def estimate_channel_ls(received: Sequence[float], symbols: Sequence[float], channel_len: int) -> ChannelEstimate:
     """Canales LS por ecuaciones normales con la matriz de convolucion."""
     require_finite("estimate_channel_ls", locals())
@@ -549,6 +559,7 @@ def estimate_channel_ls(received: Sequence[float], symbols: Sequence[float], cha
     return ChannelEstimate(taps=h, method="ls", residual_variance=rv)
 
 
+@fail_closed
 def estimate_channel_mmse(received: Sequence[float], symbols: Sequence[float], channel_len: int, sigma: float, prior_cov: Optional[Sequence[Sequence[float]]] = None) -> ChannelEstimate:
     """MMSE: h = (S^T S + sigma^2 R_h^-1)^-1 S^T y (R_h = I por defecto)."""
     require_finite("estimate_channel_mmse", locals(), nonempty=("received",))

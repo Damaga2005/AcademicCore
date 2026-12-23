@@ -28,6 +28,7 @@ from typing import Callable, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,7 @@ class ShiftSymmetryHarmonics:
         return (k % self.modulus) in self.zero_residues
 
 
+@fail_closed
 def harmonics_from_shift_symmetry(shift_fraction, sign: int) -> ShiftSymmetryHarmonics:
     """Harmonics forced to zero by ``x(t - shift_fraction*T0) = sign * x(t)``."""
     require_finite("harmonics_from_shift_symmetry", locals())

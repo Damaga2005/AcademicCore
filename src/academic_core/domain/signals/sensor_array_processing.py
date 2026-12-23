@@ -22,6 +22,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.mimo_communications import complex_matrix_inverse
 from academic_core.domain.signals.stochastic_processes import estimate_cross_correlation
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 Position = Tuple[float, float]
 
@@ -39,6 +40,7 @@ def direction_vector(angle_rad: float) -> Tuple[float, float]:
     return (math.cos(angle_rad), math.sin(angle_rad))
 
 
+@fail_closed
 def steering_vector(positions: Sequence[Sequence[float]], angle_rad: float, wavelength: float) -> List[complex]:
     """Vector director de banda estrecha h_m = exp(j k p_m . u), k=2pi/lambda.
 
@@ -86,6 +88,7 @@ def _delayed_average(signals, shifts: List[float], n: int) -> List[float]:
         return (total / len(shifts)).tolist()
 
 
+@fail_closed
 def apply_array_delays(signal: Sequence[float], positions: Sequence[Sequence[float]], angle_rad: float, wave_speed: float, dt: float) -> List[List[float]]:
     """Genera las senales de cada sensor para una onda plana incidente.
 
@@ -105,6 +108,7 @@ def apply_array_delays(signal: Sequence[float], positions: Sequence[Sequence[flo
     return out
 
 
+@fail_closed
 def delay_and_sum_beamform(signals: Sequence[Sequence[float]], positions: Sequence[Sequence[float]], angle_rad: float, wave_speed: float, dt: float) -> List[float]:
     """Beamforming DAS en tiempo: realinea con -(p.u)/c y promedia."""
     require_finite("delay_and_sum_beamform", locals())
@@ -129,6 +133,7 @@ def delay_and_sum_beamform(signals: Sequence[Sequence[float]], positions: Sequen
     return out
 
 
+@fail_closed
 def array_response(weights: Sequence[complex], positions: Sequence[Sequence[float]], angle_rad: float, wavelength: float) -> float:
     """Respuesta normalizada |w^H a(theta)| (base de datos del haz)."""
     require_finite("array_response", locals())
@@ -150,6 +155,7 @@ class MvdrResult:
     output_power: float
 
 
+@fail_closed
 def mvdr_beamformer(signals: Sequence[Sequence[float]], positions: Sequence[Sequence[float]], angle_rad: float, wavelength: float, regularization: float = 1e-6) -> MvdrResult:
     """MVDR: w = R^-1 a / (a^H R^-1 a) con R la covarianza muestral."""
     require_finite("mvdr_beamformer", locals())
@@ -179,6 +185,7 @@ def mvdr_beamformer(signals: Sequence[Sequence[float]], positions: Sequence[Sequ
     return MvdrResult(weights=w, array_gain_db=gain_db, output_power=out_pow)
 
 
+@fail_closed
 def estimate_direction_of_arrival(signals: Sequence[Sequence[float]], positions: Sequence[Sequence[float]], wave_speed: float, dt: float, angles_rad: Optional[Sequence[float]] = None) -> Tuple[float, List[float], List[float]]:
     """DoA por barrido DAS: angulo que maximiza la potencia del haz.
 
@@ -216,6 +223,7 @@ def estimate_delay_between_sensors(x1: Sequence[float], x2: Sequence[float], max
     return float(est.lags[k_peak] + delta)
 
 
+@fail_closed
 def localize_source_tdoa(
     positions: Sequence[Sequence[float]],
     tdoa_seconds_relative_to_first: Sequence[float],
@@ -269,6 +277,7 @@ class KalmanTrackResult:
     position_variance: List[float]
 
 
+@fail_closed
 def kalman_track(
     measurements: Sequence[float],
     dt: float,

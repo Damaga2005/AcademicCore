@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Sequence
 from academic_core.domain.signals.errors import require_finite
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from .errors import fail_closed
 
 
 # ---------------------------------------------------------------------------
@@ -71,6 +72,7 @@ class AMReport:
     snr_envelope_penalty_db: float
 
 
+@fail_closed
 def analyze_am_modulation(
     ac: float,
     m: float,
@@ -131,6 +133,7 @@ def analyze_am_modulation(
     )
 
 
+@fail_closed
 def generate_am_dsb_lc(
     ac: float,
     m: float,
@@ -145,6 +148,7 @@ def generate_am_dsb_lc(
     return [ac * (1.0 + m * math.cos(omega_m * t)) * math.cos(omega_c * t) for t in t_vals]
 
 
+@fail_closed
 def generate_am_dsb_sc(
     ac: float,
     fm: float,
@@ -158,6 +162,7 @@ def generate_am_dsb_sc(
     return [ac * math.cos(omega_m * t) * math.cos(omega_c * t) for t in t_vals]
 
 
+@fail_closed
 def generate_ssb(
     ac: float,
     fm: float,
@@ -210,6 +215,7 @@ class FMReport:
     is_narrowband: bool
 
 
+@fail_closed
 def analyze_fm_modulation(
     fc: float,
     delta_f: float,
@@ -289,6 +295,7 @@ def generate_fm_signal(
 # Rendiment SNR Post-Detecció en Sistemes Analògics
 # ---------------------------------------------------------------------------
 
+@fail_closed
 def snr_post_detection_am(snr_base: float, m: float, pm: float = 0.5) -> float:
     """Calcula la SNR de sortida per a AM amb detector d'envolupant sobre el llindar.
 
@@ -299,6 +306,7 @@ def snr_post_detection_am(snr_base: float, m: float, pm: float = 0.5) -> float:
     return eta * snr_base
 
 
+@fail_closed
 def snr_post_detection_fm(snr_base: float, beta: float) -> float:
     """Calcula la SNR de sortida per a FM sobre el llindar davant soroll AWGN.
 
@@ -330,6 +338,7 @@ def _analytic_signal_fft(x: Sequence[float]) -> List[complex]:
     return _be.ifft(filtered, n=n)
 
 
+@fail_closed
 def demodulate_fm_signal(samples: Sequence[float], sample_rate_hz: float, carrier_hz: float, freq_deviation_hz: float) -> List[float]:
     """Demodula FM de tono puro por frecuencia instantanea (cuadratura Hilbert).
 

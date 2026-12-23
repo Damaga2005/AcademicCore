@@ -21,6 +21,7 @@ from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.conv import F_to_f
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +110,7 @@ def find_polynomial_roots(
 # Structured Graphical Data Payloads
 # ---------------------------------------------------------------------------
 
+@fail_closed
 def poles_are_stable(poles, z_plane: bool = True, tol: float = 1e-9) -> bool:
     """BIBO stability read from the poles of a causal rational system.
 
@@ -128,6 +130,7 @@ def poles_are_stable(poles, z_plane: bool = True, tol: float = 1e-9) -> bool:
     return True
 
 
+@fail_closed
 def group_root_multiplicities(roots, tol: float = 1e-3):
     """Cluster numerically computed roots into (root, multiplicity) pairs.
 
@@ -477,8 +480,13 @@ class TransferFunctionZ:
             return 0.0
         return max(abs(p) for p in p_list)
 
+    @engine_entry
     def evaluate_z(self, z: complex) -> complex:
         """Evaluate H(z) at complex point z."""
+        return self._evaluate_z(z)
+
+    def _evaluate_z(self, z: complex) -> complex:
+        """:meth:`evaluate_z` without the entry checks, for the engine's own loops."""
         # Horner-like evaluation for negative powers of z
         z_inv = 1.0 / z if abs(z) > 1e-15 else complex(1e15, 0.0)
         num = complex(0.0, 0.0)
@@ -510,11 +518,13 @@ class TransferFunctionZ:
         a = mul(list(self.a), list(other.a))
         return TransferFunctionZ(b=b, a=a, fm_hz=self.fm_hz)
 
+    @engine_entry
     def response_at(self, F: float) -> FrequencyPoint:
         """H(e^{j 2pi F}) at normalized frequency F (cycles/sample)."""
         F = _finite_frequency(F, "F")
-        return FrequencyPoint(F, "cycles/sample", self.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F))))
+        return FrequencyPoint(F, "cycles/sample", self._evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F))))
 
+    @engine_entry
     def modulated_by_cosine(self, F0: float) -> "TransferFunctionZ":
         """System with impulse response h1[n] = h[n] cos(2 pi F0 n).
 
@@ -558,6 +568,7 @@ class TransferFunctionZ:
             return "highpass"
         return "other"
 
+    @engine_entry
     def response_to_tones(self, tones: Sequence[Tuple[float, float, str]]) -> "ToneResponse":
         """Steady-state output to x[n] = sum A cos(2 pi F n) / A sin(2 pi F n).
 
@@ -580,6 +591,7 @@ class TransferFunctionZ:
             out.append((float(A) * abs(H), float(F), kind, cmath.phase(H) if abs(H) > 0 else 0.0))
         return ToneResponse(tuple(out))
 
+    @engine_entry
     def mirrored_sum(self, F: float) -> complex:
         """H(F) + H(1 - F): real for a real impulse response (H(1-F) = conj H(F))."""
         F = _finite_frequency(F, "F")
@@ -588,8 +600,9 @@ class TransferFunctionZ:
     def response_at_omega(self, omega: float) -> FrequencyPoint:
         """H(e^{j omega}) at digital angular frequency omega (rad/sample)."""
         omega = _finite_frequency(omega, "omega")
-        return FrequencyPoint(omega, "rad/sample", self.evaluate_z(cmath.exp(complex(0.0, omega))))
+        return FrequencyPoint(omega, "rad/sample", self._evaluate_z(cmath.exp(complex(0.0, omega))))
 
+    @engine_entry
     def frequency_response(
         self, num_points: int = 512, whole_circle: bool = False
     ) -> BodePlotData:
@@ -610,7 +623,7 @@ class TransferFunctionZ:
         for F in f_norm:
             w = 2.0 * math.pi * F
             z = cmath.rect(1.0, w)
-            h_val = self.evaluate_z(z)
+            h_val = self._evaluate_z(z)
             m = abs(h_val)
             ph = cmath.phase(h_val)
             mag_lin.append(m)
@@ -666,6 +679,7 @@ class TransferFunctionZ:
             y[n] = val
         return y
 
+    @engine_entry
     def impulse_response(self, length: int = 64) -> List[float]:
         """Compute first `length` samples of impulse response h[n] = H{delta[n]}."""
         delta = [1.0 if i == 0 else 0.0 for i in range(length)]
@@ -775,7 +789,7 @@ class TransferFunctionZ:
         best_max = (-1.0, 0.0)
         best_min = (float("inf"), 0.0)
         for F in candidates_F:
-            mag = abs(self.evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F))))
+            mag = abs(self._evaluate_z(cmath.exp(complex(0.0, 2.0 * math.pi * F))))
             if mag > best_max[0]:
                 best_max = (mag, F)
             if mag < best_min[0]:
@@ -881,6 +895,7 @@ class TransferFunctionZ:
         return cls(b=[g * v for v in expand(zeros)], a=expand(poles), fm_hz=fm_hz)
 
     @classmethod
+    @engine_entry
     def second_order_bandpass_iir(cls, fs_hz: float, center_hz: float,
                                   stopbands_hz: Sequence[Tuple[float, float]],
                                   *, pole_radius: float) -> "TransferFunctionZ":
@@ -1021,6 +1036,7 @@ class TransferFunctionS:
             return True
         return all(p.real < -1e-7 for p in p_list)
 
+    @engine_entry
     def evaluate_s(self, s: complex) -> complex:
         """Evaluate H(s) at complex frequency s."""
         num_val = complex(0.0, 0.0)
@@ -1033,6 +1049,7 @@ class TransferFunctionS:
             return complex(float("inf"), 0.0)
         return num_val / den_val
 
+    @engine_entry
     def response_at_hz(self, f: float) -> FrequencyPoint:
         """H(j 2pi f) at frequency f in Hz."""
         f = _finite_frequency(f, "f")
@@ -1090,6 +1107,7 @@ class TransferFunctionS:
         return cls(num=[k, 0.0], den=[1.0, a, b])
 
     @classmethod
+    @engine_entry
     def bandpass_from_bode_reading(cls, low_point: Tuple[float, float], high_point: Tuple[float, float],
                                    omega_ref: float, mag_at_ref: float) -> "TransferFunctionS":
         """As :meth:`bandpass_from_asymptotes`, reading the asymptotes as points of a Bode plot.
@@ -1105,6 +1123,7 @@ class TransferFunctionS:
         return cls.bandpass_from_asymptotes(m1 / w1, m2 * w2, omega_ref, mag_at_ref)
 
     @classmethod
+    @engine_entry
     def from_straight_line_magnitude(cls, low_gain: float, zero_corners: Sequence[float] = (),
                                      pole_corners: Sequence[float] = ()) -> "TransferFunctionS":
         """Minimum-phase H(s) from a straight-line |H| plot.
@@ -1388,6 +1407,7 @@ class TransferFunctionS:
         """f_3dB: lowest f > 0 with |H|^2 = |H(0)|^2 / 2 (drop of 10*log10(2) dB)."""
         return self.cutoff_hz(drop_db=10.0 * math.log10(2.0))
 
+    @fail_closed
     def cutoff_hz(self, drop_db: float = 3.0, f_max_hz: float = 1e12) -> float:
         """Lowest f > 0 (Hz) where |H(j2pi f)| falls drop_db below |H(0)|.
 
@@ -1436,6 +1456,7 @@ class TransferFunctionS:
         omega = _finite_frequency(omega, "omega")
         return FrequencyPoint(omega, "rad/s", self.evaluate_s(complex(0.0, omega)))
 
+    @fail_closed
     def frequency_response(
         self, omega_min: float = 0.1, omega_max: float = 1000.0, num_points: int = 500
     ) -> BodePlotData:
@@ -1479,6 +1500,7 @@ class TransferFunctionS:
 # Fourier Series Decomposition
 # ---------------------------------------------------------------------------
 
+@engine_entry
 def delta_train_response(taps, omega: float) -> complex:
     """H(w) = sum g exp(-j w d) of the continuous impulse train h(t) = sum g delta(t - d).
 
@@ -1498,6 +1520,7 @@ def delta_train_response(taps, omega: float) -> complex:
     return total
 
 
+@engine_entry
 def fourier_series_t(coeffs, T0: float, dt: float, periods: int = 1):
     """x(t) = sum_k c_k exp(j 2 pi k t / T0) sampled on [0, periods*T0) with step dt.
 
@@ -1592,6 +1615,7 @@ class FourierSeriesReport:
                                    total_power_parseval=sum(p for _, p in powers),
                                    dc_component=dict(new_c)[0].real if 0 in dict(new_c) else 0.0)
 
+    @engine_entry
     def through_impulse_train(self, taps) -> "FourierSeriesReport":
         """Series of y = x * h for h(t) = sum g delta(t - d): c_k^y = c_k H(k w0),
         with H(w) = :func:`delta_train_response`."""
@@ -1683,6 +1707,7 @@ class FourierSeriesAnalyzer:
             dc_component=c0,
         )
 
+    @engine_entry
     def analyze_signal(self, signal, max_harmonic_K: int = 10) -> FourierSeriesReport:
         """Fourier series of a sampled analog-model signal over its first period.
 
@@ -1722,6 +1747,7 @@ class FourierSeriesAnalyzer:
             dc_component=c0,
         )
 
+    @engine_entry
     def synthesize(
         self, report: FourierSeriesReport, t_points: Sequence[float]
     ) -> List[float]:
@@ -1885,6 +1911,7 @@ def residuez(
     )
 
 
+@fail_closed
 def fourier_coeffs_closed_form(
     kind: str,
     period: float,

@@ -39,6 +39,7 @@ from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
 from academic_core import __version__ as _APP_VERSION
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from .errors import fail_closed
 
 PACKAGE = "academic_core.domain.signals"
 ENGINE_VERSION = f"academic_core {_APP_VERSION}"
@@ -304,6 +305,7 @@ def _canonical_json(value: Any) -> str:
     return json.dumps(encode(value), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+@fail_closed
 def data_digest(value: Any) -> str:
     """SHA-256 of the exact canonical encoding: equal digests mean bit-identical data."""
     return hashlib.sha256(_canonical_json(value).encode("utf-8")).hexdigest()
@@ -390,6 +392,7 @@ def _seed_of(func: Callable, parameters: Mapping[str, Any]) -> Optional[int]:
     return seed
 
 
+@fail_closed
 def record_result(
     func: Callable,
     result: Any,

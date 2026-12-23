@@ -16,6 +16,7 @@ from academic_core.domain.circuits.mathlab.senales_eco import ceros_eco, modulo_
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 # ---------------------------------------------------------------------------
@@ -35,6 +36,7 @@ class SystemPropertiesReport:
     counterexample_note: str = ""
 
 
+@engine_entry
 def verify_discrete_system_properties(
     system_fn: Callable[[List[float]], List[float]],
     test_len: int = 40,
@@ -190,6 +192,7 @@ def verify_continuous_system_properties(
 # Canonical LTI Systems: Echo, Reverberator, and Inversion
 # ---------------------------------------------------------------------------
 
+@fail_closed
 def delay_in_samples(delay_s: float, fm_hz: float, tol: float = 1e-9) -> int:
     """D = delay * fm when it is an integer number of samples (raises otherwise)."""
     require_finite("delay_in_samples", locals())
@@ -215,6 +218,7 @@ class EchoFIR:
     L: int
 
     @classmethod
+    @fail_closed
     def from_delay(cls, a: float, delay_s: float, fm_hz: float) -> "EchoFIR":
         """Same system with the delay given in seconds at sampling rate fm (L = delay * fm)."""
         require_finite("from_delay", locals())
@@ -240,17 +244,20 @@ class EchoFIR:
             return []
         return ceros_eco(self.a, self.L)
 
+    @fail_closed
     def freq_response(self, F: float) -> complex:
         """H(F) = 1 + a * e^{-j*2*pi*L*F}."""
         require_finite("freq_response", locals())
         angle = -2.0 * math.pi * self.L * F
         return 1.0 + self.a * cmath.exp(complex(0.0, angle))
 
+    @fail_closed
     def mag_squared(self, F: float) -> float:
         """|H(F)|^2 = 1 + a^2 + 2*a*cos(2*pi*L*F)."""
         require_finite("mag_squared", locals())
         return modulo_eco(self.a, self.L, F)
 
+    @engine_entry
     def impulse_response(self, count: int = 150) -> Signal:
         """h[n] = delta[n] + a * delta[n - L]."""
         vals = [0.0] * count
@@ -281,6 +288,7 @@ class ReverberatorIIR:
     L: int
 
     @classmethod
+    @fail_closed
     def from_delay(cls, a: float, delay_s: float, fm_hz: float) -> "ReverberatorIIR":
         """Same system with the delay given in seconds at sampling rate fm (L = delay * fm)."""
         require_finite("from_delay", locals())
@@ -310,6 +318,7 @@ class ReverberatorIIR:
         (misma convencion que TransferFunctionZ cuando N > M)."""
         return [complex(0.0, 0.0)] * self.L
 
+    @fail_closed
     def freq_response(self, F: float) -> complex:
         """H(F) = 1 / (1 - a * e^{-j*2*pi*L*F})."""
         require_finite("freq_response", locals())
@@ -319,6 +328,7 @@ class ReverberatorIIR:
             raise SignalsError(SignalsStatus.DIVERGENT, "Poles lie on the unit circle at this frequency")
         return 1.0 / denom
 
+    @fail_closed
     def mag_squared(self, F: float) -> float:
         """|H(F)|^2 = 1 / (1 + a^2 - 2*a*cos(2*pi*L*F))."""
         require_finite("mag_squared", locals())
@@ -327,6 +337,7 @@ class ReverberatorIIR:
             raise SignalsError(SignalsStatus.DIVERGENT, "Pole on unit circle")
         return 1.0 / denom
 
+    @engine_entry
     def impulse_response(self, count: int = 150) -> Signal:
         """h[n] = sum_{k=0}^infty a^k * delta[n - k*L]."""
         vals = [0.0] * count

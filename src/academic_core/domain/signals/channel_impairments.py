@@ -4,6 +4,7 @@ import math
 import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
+from .errors import engine_entry
 
 # ---------------------------------------------------------------------------
 # 2. Simulador de Canal con Deterioros Físicos de Hardware
@@ -23,6 +24,7 @@ class ChannelImpairments:
     amplifier_compression_p1db: Optional[float] = None  # Compresión no lineal Rapp
 
 
+@engine_entry
 def apply_channel_impairments(
     tx_iq: Sequence[Tuple[float, float]],
     impairments: ChannelImpairments,
@@ -114,6 +116,7 @@ class EVMReport:
     num_symbols_analyzed: int
 
 
+@engine_entry
 def calculate_evm_mer(
     ideal_symbols: Sequence[Tuple[float, float]],
     impaired_symbols: Sequence[Tuple[float, float]],

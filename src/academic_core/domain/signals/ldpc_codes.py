@@ -6,6 +6,7 @@ from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 # ---------------------------------------------------------------------------
 # LDPC regular + belief propagation
@@ -82,6 +83,7 @@ def _gf2_rref(H):
     return rows[:r], pivots
 
 
+@engine_entry
 def construct_ldpc_code(n: int, dv: int, seed: int = 12345) -> LdpcCode:
     """LDPC regular por crecimiento progresivo de aristas (PEG).
 

@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Callable, List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from .errors import engine_entry
 
 Carrier = Optional[Callable[[int], float]]
 
@@ -76,6 +77,7 @@ def _branch_samples(branch: FdmBranch, cutoff_hz: Optional[float], fm_hz: float,
     return x, tuple(f for f, _ in passed)
 
 
+@engine_entry
 def solve_fdm_branch_gains(
     *,
     N: int,

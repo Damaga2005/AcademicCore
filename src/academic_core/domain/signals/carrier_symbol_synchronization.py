@@ -20,6 +20,7 @@ from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.trs_digital import root_raised_cosine_pulse
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 def _check_complex(samples: Sequence[complex]) -> List[complex]:
@@ -29,6 +30,7 @@ def _check_complex(samples: Sequence[complex]) -> List[complex]:
     return vals
 
 
+@engine_entry
 def estimate_cfo_kay(samples: Sequence[complex]) -> float:
     """Estimador de Kay del CFO (ciclos/muestra) para un tono complejo unico.
 
@@ -55,6 +57,7 @@ class PllResult:
     final_freq_error_norm: float
 
 
+@fail_closed
 def simulate_pll(
     samples: Sequence[complex],
     initial_freq_norm: float = 0.0,
@@ -111,6 +114,7 @@ def _interp_complex(samples: Sequence[complex], pos: float) -> complex:
     return complex(samples[lo]) * (1.0 - frac) + complex(samples[lo + 1]) * frac
 
 
+@engine_entry
 def extract_symbols_at_timing(samples: Sequence[complex], sps: int, offset: float, n_symbols: Optional[int] = None) -> List[complex]:
     """Interpola las muestras en los centros de simbolo: pos = offset + k*sps."""
     if sps < 1:
@@ -131,6 +135,7 @@ def extract_symbols_at_timing(samples: Sequence[complex], sps: int, offset: floa
     return out
 
 
+@fail_closed
 def estimate_timing_offset_ml(samples: Sequence[complex], sps: int, step: float = 0.02) -> Tuple[float, float]:
     """Fase de muestreo ML (rejilla) maximizando la apertura media |y|.
 
@@ -180,6 +185,7 @@ def gardner_error(samples: Sequence[float], sps: int, offset: float, symbol_inde
     return at(center - sps / 2.0) * (at(center) - at(center - sps))
 
 
+@fail_closed
 def gardner_timing_recovery(
     samples: Sequence[float],
     sps: int,
@@ -236,6 +242,7 @@ def gardner_timing_recovery(
     return symbols, offsets
 
 
+@engine_entry
 def rrc_pulse_train(symbols: Sequence[complex], sps: int, beta: float = 0.35, span: int = 10) -> List[complex]:
     """Tren de pulsos RRC (para generar senales de prueba de sincronizacion)."""
     if sps < 1 or not (0.0 <= beta <= 1.0):

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from .errors import engine_entry
 
 Frame = Sequence[Sequence[float]]
 
@@ -45,6 +46,7 @@ def _ref(reference: Frame, r: int, c: int, rows: int, cols: int) -> float:
     return float(reference[min(max(r, 0), rows - 1)][min(max(c, 0), cols - 1)])
 
 
+@engine_entry
 def estimate_motion(current: Frame, reference: Frame, block: int = 8, search_range: int = 4) -> MotionField:
     """Full-search block matching of ``current`` against ``reference`` (module docstring)."""
     rows, cols = _check(current, "current")
@@ -79,6 +81,7 @@ def estimate_motion(current: Frame, reference: Frame, block: int = 8, search_ran
     return MotionField(block, search_range, vectors, sads, bw)
 
 
+@engine_entry
 def compensate(reference: Frame, field: MotionField, rows: int, cols: int) -> List[List[float]]:
     """Prediction of a rows×cols frame: each block copied from ``reference`` displaced
     by its vector (edge replication outside the reference)."""

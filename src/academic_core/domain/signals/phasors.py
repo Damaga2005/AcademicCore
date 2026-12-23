@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Iterable, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from .errors import engine_entry
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ class CosineForm:
     phase_rad: float
 
 
+@engine_entry
 def cosine_form(terms: Iterable[Tuple[str, float, float]]) -> CosineForm:
     """Reduce sum(A_i * wave_i(w t + phi_i)) to C cos(w t + theta).
 

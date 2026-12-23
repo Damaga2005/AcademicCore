@@ -14,12 +14,14 @@ from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 # ---------------------------------------------------------------------------
 # Continuous / Analog Signals
 # ---------------------------------------------------------------------------
 
+@engine_entry
 def delta_t(
     t0: float = 0.0, dt: float = 0.001, t_start: float = -1.0, t_end: float = 1.0
 ) -> Signal:
@@ -42,6 +44,7 @@ def delta_t(
     )
 
 
+@engine_entry
 def unit_step_t(
     t0: float = 0.0, dt: float = 0.001, t_start: float = -2.0, t_end: float = 5.0
 ) -> Signal:
@@ -67,6 +70,7 @@ def unit_step_t(
     )
 
 
+@fail_closed
 def rect_pulse_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -105,6 +109,7 @@ def rect_pulse_t(
     )
 
 
+@engine_entry
 def tri_pulse_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -139,6 +144,7 @@ def tri_pulse_t(
     )
 
 
+@fail_closed
 def sinc_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -163,6 +169,7 @@ def sinc_t(
     )
 
 
+@fail_closed
 def exponential_t(
     A: float = 1.0,
     tau: float = 1.0,
@@ -202,6 +209,7 @@ def exponential_t(
     )
 
 
+@fail_closed
 def cosine_t(
     A: float = 1.0,
     f: float = 100.0,
@@ -227,6 +235,7 @@ def cosine_t(
     )
 
 
+@fail_closed
 def square_wave_t(
     A: float = 1.0,
     T0: float = 1.0,
@@ -274,6 +283,7 @@ def square_wave_t(
     )
 
 
+@fail_closed
 def triangle_wave_t(
     A: float = 1.0,
     T0: float = 1.0,
@@ -311,6 +321,7 @@ def triangle_wave_t(
     )
 
 
+@fail_closed
 def modulated_rect_t(
     T: float,
     f: float,
@@ -334,6 +345,7 @@ def modulated_rect_t(
                   name=f"{A}*Pi(t/{T})*cos(2*pi*{f}*t)")
 
 
+@engine_entry
 def sine_t(
     A: float = 1.0,
     f: float = 100.0,
@@ -350,6 +362,7 @@ def sine_t(
 # Discrete / Digital Signals
 # ---------------------------------------------------------------------------
 
+@engine_entry
 def delta_n(n0: int = 0, start: int = -5, count: int = 11) -> Signal:
     """Discrete unit impulse delta[n - n0]."""
     if count <= 0:
@@ -364,6 +377,7 @@ def delta_n(n0: int = 0, start: int = -5, count: int = 11) -> Signal:
     )
 
 
+@engine_entry
 def unit_step_n(n0: int = 0, start: int = -5, count: int = 16) -> Signal:
     """Discrete unit step u[n - n0]."""
     if count <= 0:
@@ -378,6 +392,7 @@ def unit_step_n(n0: int = 0, start: int = -5, count: int = 16) -> Signal:
     )
 
 
+@engine_entry
 def pulse_pL(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0) -> Signal:
     """Discrete causal rectangular pulse p_L[n - n0].
 
@@ -404,6 +419,7 @@ def pulse_pL(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0)
     )
 
 
+@engine_entry
 def tooth_n(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0) -> Signal:
     """Discrete tooth pulse (1 - (n - n0)/L) * p_L[n - n0]."""
     if L <= 0:
@@ -426,6 +442,7 @@ def tooth_n(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0) 
     )
 
 
+@fail_closed
 def exponential_n(
     a: float = 0.9,
     n0: int = 0,
@@ -456,6 +473,7 @@ def exponential_n(
     )
 
 
+@fail_closed
 def cosine_n(
     A: float = 1.0,
     F: float = 0.1,
@@ -480,6 +498,7 @@ def cosine_n(
     )
 
 
+@engine_entry
 def sine_n(
     A: float = 1.0,
     F: float = 0.1,
@@ -496,6 +515,7 @@ def sine_n(
 # Sampling & Signal Transformations
 # ---------------------------------------------------------------------------
 
+@engine_entry
 def sample_signal(
     signal: Signal, fm: float, t_start: Optional[float] = None, t_end: Optional[float] = None
 ) -> Signal:
@@ -543,6 +563,7 @@ class Tone:
     n_end: Optional[int] = None
 
 
+@engine_entry
 def sample_tones(tones, fm_hz: float, count: int, n0: int = 0) -> Signal:
     """x[n] = sum_i A_i cos(2*pi*f_i*n/fm + phi_i), n = n0 .. n0+count-1.
 
@@ -587,6 +608,7 @@ def sample_tones(tones, fm_hz: float, count: int, n0: int = 0) -> Signal:
     )
 
 
+@engine_entry
 def evaluate_tones(tones, fm_hz: float, n_values) -> List[float]:
     """sum_i A_i cos(2 pi f_i n / fm + phi_i) at real-valued n (the continuous
     envelope drawn behind ``sample_tones``). Same validation and conventions

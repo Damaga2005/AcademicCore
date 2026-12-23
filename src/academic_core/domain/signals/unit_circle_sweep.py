@@ -15,6 +15,7 @@ from typing import List, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.transfer_function import TransferFunctionZ
+from .errors import engine_entry
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class UnitCircleSweep:
     frames: Tuple[UnitCircleFrame, ...]
 
 
+@engine_entry
 def unit_circle_sweep(b: Sequence[float], a: Sequence[float], n_frames: int = 61,
                       whole: bool = False) -> UnitCircleSweep:
     """Frames for F in [0, 0.5] (or [0, 1) with ``whole``)."""

@@ -4,6 +4,7 @@ from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 # ---------------------------------------------------------------------------
 # Hamming de bloque
@@ -78,6 +79,7 @@ def hamming_decode(code: HammingCode, word: Sequence[int]) -> Tuple[List[int], i
 # Intercalador de bloque
 # ---------------------------------------------------------------------------
 
+@fail_closed
 def block_interleave(bits: Sequence[int], rows: int, cols: int) -> List[int]:
     """Escribe por filas y lee por columnas (rellena con ceros al final)."""
     require_finite("block_interleave", locals())

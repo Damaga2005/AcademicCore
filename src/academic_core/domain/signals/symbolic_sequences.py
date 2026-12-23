@@ -31,6 +31,7 @@ from typing import Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.symbolic_core import equivalent, sympy_module
+from .errors import engine_entry
 
 
 @dataclass(frozen=True)
@@ -317,6 +318,7 @@ class RectChannelEstimate:
     ryx_peak: object
 
 
+@engine_entry
 def estimate_rect_channel(x_amp, x_start, y_amp, y_start, length, fm) -> RectChannelEstimate:
     """Channel ``y = b x[n - n0]`` from a transmitted pulse ``x_amp p_L[n - x_start]``
     and the received ``y_amp p_L[n - y_start]`` (same length L).

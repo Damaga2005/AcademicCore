@@ -6,12 +6,12 @@ La evidencia se deduce **automáticamente** del código de los tests (qué orác
 
 | Clase | Evidencia | Funciones | % |
 |---|---|---:|---:|
-| A | solución oficial | 269 | 31.5 |
-| B | implementación de referencia externa | 240 | 28.1 |
-| C | valores o fórmulas escritos en el test | 340 | 39.8 |
-| D | solo propiedades, tipos o errores | 6 | 0.7 |
-| E | ningún test la nombra | 0 | 0.0 |
-| | **Total** | 855 | 100 |
+| A | solución oficial | 269 | 31.4 |
+| B | implementación de referencia externa | 240 | 28.0 |
+| C | valores o fórmulas escritos en el test | 341 | 39.7 |
+| D | solo propiedades, tipos o errores | 7 | 0.8 |
+| E | ningún test la nombra | 1 | 0.1 |
+| | **Total** | 858 | 100 |
 
 ## Prueba de mutación
 
@@ -24,7 +24,7 @@ Se altera un operador o una constante dentro de la función (hasta dos alteracio
 | abierta | alguna alteración que cambia el resultado no se detecta | 0 |
 | salida | sin operador que alterar: al cambiar el valor devuelto (o borrar el cuerpo) algún test falla | 165 |
 | sin-punto | no hay nada que alterar ni se ha perturbado la salida: esta prueba no dice nada | 0 |
-| sin-medir | función posterior a la medición | 0 |
+| sin-medir | función posterior a la medición | 3 |
 
 Sobre las 690 funciones con algún punto alterable: 660 detectadas (95.7 %), 690 contando las equivalentes (100.0 %).
 
@@ -73,7 +73,7 @@ Sobre las 690 funciones con algún punto alterable: 660 detectadas (95.7 %), 690
 
 | Nº | Tipo | A | B | C | D | E | Total |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 1 | Base y soporte | 38 | 35 | 27 | 5 | 0 | 105 |
+| 1 | Base y soporte | 38 | 35 | 28 | 6 | 1 | 108 |
 | 2 | Señales y sistemas en tiempo | 81 | 7 | 6 | 1 | 0 | 95 |
 | 3 | Fourier y espectro | 25 | 24 | 17 | 0 | 0 | 66 |
 | 4 | Muestreo y cuantificación | 8 | 6 | 17 | 0 | 0 | 31 |
@@ -127,8 +127,11 @@ Sobre las 690 funciones con algún punto alterable: 660 detectadas (95.7 %), 690
 | `model` | `Signal.support` | A | detectada | `test_signals_exam_global.py::test_es110_tudelft_q1_energia_soporte_laplace` |
 | `model` | `Signal.time_to_energy_fraction` | A | detectada | `test_signals_exam_acceptance.py::test_es13_exam_2022_exponential_channel_effective_duration_and_delay` |
 | `model` | `Signal.value_at` | A | salida | `test_signals_exam_acceptance.py::test_es06_exam_2023_orthogonal_signals_and_matched_filter` |
+| `errors` | `engine_entry` | C | sin-medir | `test_signals_fail_closed.py::test_a_result_with_an_undefined_figure_can_still_be_digested` |
+| `errors` | `fail_closed` | D | sin-medir | `test_signals_fail_closed.py::test_a_built_in_failure_becomes_a_signals_error_and_keeps_its_class` |
 | `errors` | `require_finite` | B | salida | `test_signals_lab_boundaries.py::test_rf_input_impedance_and_rotation_delegate` |
 | `errors` | `require_member` | B | salida | `test_signals_oracle_core_math.py::test_backend_and_decibels` |
+| `errors` | `require_size` | E | sin-medir | — |
 | `backend` | `BackendAdapter.abs` | A | salida | `test_circuits_mit_ocw_6003_examenes.py::test_s10q1_p1_diagrama_de_bloques_y_respuesta_al_impulso_parcial` |
 | `backend` | `BackendAdapter.angle` | B | detectada | `test_signals_block_diagrams.py::test_inverse_dtft_matches_fft_of_finite_sequence` |
 | `backend` | `BackendAdapter.arange` | B | detectada | `test_circuits_mit_ocw_6003_ampliacion.py::test_hw1_p6_dos_depositos_en_cascada_ecuacion_y_polos_parcial` |

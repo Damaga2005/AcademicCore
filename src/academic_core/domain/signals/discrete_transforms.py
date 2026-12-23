@@ -23,6 +23,7 @@ from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 
 # ---------------------------------------------------------------------------
@@ -275,6 +276,7 @@ def wavelet_dwt(values: Sequence[float], wavelet: str = "haar", levels: int = 1)
     return out
 
 
+@fail_closed
 def wavelet_idwt(coeffs: Sequence[float], wavelet: str = "haar", levels: int = 1, original_length: Optional[int] = None) -> List[float]:
     """Inversa de ``wavelet_dwt`` (reconstruccion perfecta periodica)."""
     require_finite("wavelet_idwt", locals())

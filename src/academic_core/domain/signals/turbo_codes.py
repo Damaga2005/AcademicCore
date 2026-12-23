@@ -5,6 +5,7 @@ from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 # ---------------------------------------------------------------------------
 # Codigo turbo (RSC + BCJR max-log-MAP iterativo)
@@ -134,6 +135,7 @@ def _bcjr_logmap(sys_llr: Sequence[float], par_llr: Sequence[float], prior_llr: 
     return posterior, extrinsic
 
 
+@fail_closed
 def turbo_decode(
     sys_llr: Sequence[float],
     par1_llr: Sequence[float],

@@ -8,6 +8,7 @@ from typing import List, Tuple
 
 from academic_core.domain.circuits.comms.constellation import gray_code as _comms_gray_code
 from academic_core.domain.circuits.comms.constellation import mqam_constellation as _comms_mqam
+from .errors import engine_entry, fail_closed
 
 
 # ---------------------------------------------------------------------------
@@ -30,6 +31,7 @@ class AdvancedConstellationPoint:
     q: float
 
 
+@engine_entry
 def get_gray_code_table(num_bits: int) -> List[str]:
     """Secuencia reflejada de Gray de longitud 2^num_bits, delegada en
     ``comms.constellation.gray_code`` (SIG-GAP-07)."""
@@ -123,6 +125,7 @@ def generate_apsk16_points(radius_ratio_gamma: float = 2.6) -> List[AdvancedCons
 
 
 
+@fail_closed
 def constellation_decision_boundaries(ideal_points, tol: float = 1e-9):
     """Minimum-distance decision boundaries for two exact geometries.
 

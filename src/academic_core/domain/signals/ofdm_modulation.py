@@ -21,6 +21,7 @@ from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 def _ifft_ortho(x: Sequence[complex]) -> List[complex]:
@@ -70,6 +71,7 @@ def ofdm_demodulate(samples: Sequence[complex], n_sub: int, cp_len: int) -> List
     return out
 
 
+@engine_entry
 def apply_multipath_channel(samples: Sequence[complex], taps: Sequence[complex]) -> List[complex]:
     """Convolucion lineal con el canal FIR (salida truncada a la entrada, con cola cero al final descartada)."""
     if not taps:
@@ -85,6 +87,7 @@ def apply_multipath_channel(samples: Sequence[complex], taps: Sequence[complex])
     return out
 
 
+@engine_entry
 def channel_frequency_response(taps: Sequence[complex], n_sub: int) -> List[complex]:
     """H[k] = sum_l h[l] e^{-j2pi k l/N} para k=0..N-1."""
     out = []
@@ -96,6 +99,7 @@ def channel_frequency_response(taps: Sequence[complex], n_sub: int) -> List[comp
     return out
 
 
+@engine_entry
 def papr_db(samples: Sequence[complex]) -> float:
     """PAPR = max|x|^2 / media(|x|^2) en dB."""
     vals = [abs(complex(v)) ** 2 for v in samples]
@@ -107,6 +111,7 @@ def papr_db(samples: Sequence[complex]) -> float:
     return 10.0 * math.log10(max(vals) / mean_pow)
 
 
+@fail_closed
 def ofdm_clip(samples: Sequence[complex], clip_ratio: float) -> Tuple[List[complex], List[complex]]:
     """Recorte duro a clip_ratio * RMS (devuelve (recortada, error))."""
     require_finite("ofdm_clip", locals())
@@ -125,6 +130,7 @@ def ofdm_clip(samples: Sequence[complex], clip_ratio: float) -> Tuple[List[compl
     return out, err
 
 
+@engine_entry
 def estimate_ofdm_cfo_cp(samples: Sequence[complex], n_sub: int, cp_len: int, n_blocks: int = 1) -> float:
     """CFO (ciclos/muestra) por correlacion CP-cola (metodo de Moose simplificado).
 
@@ -147,18 +153,21 @@ def estimate_ofdm_cfo_cp(samples: Sequence[complex], n_sub: int, cp_len: int, n_
     return -cmath.phase(acc) / (2.0 * math.pi * n_sub)
 
 
+@fail_closed
 def apply_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
     """Aplica rampa de fase e^{j2pi F n} (F en ciclos/muestra)."""
     require_finite("apply_cfo", locals())
     return [complex(v) * cmath.exp(complex(0.0, 2.0 * math.pi * cfo_norm * n)) for n, v in enumerate(samples)]
 
 
+@fail_closed
 def correct_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
     """Elimina la rampa de fase estimada."""
     require_finite("correct_cfo", locals())
     return apply_cfo(samples, -cfo_norm)
 
 
+@fail_closed
 def estimate_channel_ls_pilots(received_symbol: Sequence[complex], pilot_positions: Sequence[int], pilot_values: Sequence[complex]) -> List[complex]:
     """LS en pilotos + interpolacion lineal compleja sobre las subportadoras."""
     require_finite("estimate_channel_ls_pilots", locals(), nonempty=("received_symbol",))
@@ -189,6 +198,7 @@ def estimate_channel_ls_pilots(received_symbol: Sequence[complex], pilot_positio
     return H
 
 
+@fail_closed
 def equalize_symbol(received: Sequence[complex], channel_est: Sequence[complex], noise_var_per_subcarrier: float = 0.0, method: str = "mmse") -> List[complex]:
     """Ecualiza por subportadora: ZF (Y/H) o MMSE (conj(H)Y/(|H|^2+sigma2))."""
     require_finite("equalize_symbol", locals())
@@ -283,6 +293,7 @@ class OfdmBerResult:
     cfo_estimate: Optional[float] = None
 
 
+@fail_closed
 def simulate_ofdm_ber(
     kind: str = "qpsk",
     n_sub: int = 64,

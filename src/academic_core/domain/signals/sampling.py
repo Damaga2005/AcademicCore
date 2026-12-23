@@ -21,6 +21,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.errors import require_member
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 
 class ReconstructorKind(str, Enum):
@@ -90,6 +91,7 @@ def nyquist_max_period_s(frequencies: Sequence[float], unit: str = "Hz") -> floa
     return 1.0 / (2.0 * f_max)
 
 
+@engine_entry
 def nyquist_min_rate_hz(frequencies: Sequence[float], unit: str = "Hz") -> float:
     """Minimum sampling rate 2 f_max (the bound the statements take as "fm >= 2 f_max")."""
     return 1.0 / nyquist_max_period_s(frequencies, unit)
@@ -150,6 +152,7 @@ class SpectralReplicas:
     bands: Tuple[Tuple[int, float, float, float], ...]
 
 
+@engine_entry
 def sampled_spectrum_replicas(fs_hz: float, f_max_hz: float, span_hz: float) -> SpectralReplicas:
     """X_s(f) = (1/Ts) sum_k X(f - k fs): which replicas fall in view, and the
     Nyquist verdict fs < 2 f_max (aliasing). Added 2026-12-20 (SIG-GAP-03:
@@ -168,6 +171,7 @@ def sampled_spectrum_replicas(fs_hz: float, f_max_hz: float, span_hz: float) -> 
     return SpectralReplicas(fs, fm, 2.0 * fm, aliasing, overlap, bands)
 
 
+@engine_entry
 def reconstruct_continuous(
     discrete_signal: Signal,
     reconstructor: ReconstructorKind = ReconstructorKind.IDEAL_SINC,
@@ -275,6 +279,7 @@ class FmSweepFrame:
         return self.fm_hz / self.nyquist_rate_hz
 
 
+@engine_entry
 def fm_sweep_frames(
     signal_frequencies: List[float], n_frames: int = 41, lo_ratio: float = 0.6, hi_ratio: float = 3.0,
     resolution_hz: Optional[float] = None, fm_values: Optional[Sequence[float]] = None,
@@ -349,6 +354,7 @@ class SampledRectTrain:
         return n0, L
 
 
+@engine_entry
 def sample_rect_train(start, width, period, step, closed: bool = True) -> SampledRectTrain:
     """Sample the T0-periodic train of ``Pi((t - start - width/2)/width)`` at t = n*step.
 

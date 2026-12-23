@@ -32,6 +32,7 @@ from academic_core.domain.signals.transfer_function import (
     find_polynomial_roots,
 )
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 
 def _mul(p: Sequence[complex], q: Sequence[complex]) -> List[complex]:
@@ -58,6 +59,7 @@ def _real(c: Sequence[complex], what: str) -> List[float]:
 
 
 # --------------------------------------------------------------------- DT blocks
+@engine_entry
 def z_delay(n: int = 1) -> TransferFunctionZ:
     """n-sample delay R^n = z^-n."""
     if int(n) != n or n < 0:

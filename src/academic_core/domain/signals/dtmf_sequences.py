@@ -11,6 +11,7 @@ from academic_core.domain.signals.dtmf import (
     _goertzel_magnitude,
 )
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed, require_size
 
 # ---------------------------------------------------------------------------
 # 6. DTMF Telephone Keypad & Continuous Goertzel Stream Decoder
@@ -34,6 +35,7 @@ class DTMFSequenceDialer:
     """Synthesizes complete dialing sequences of DTMF tones with pauses and impairments."""
 
     @staticmethod
+    @fail_closed
     def dial_sequence(
         sequence: str,
         tone_duration_ms: float = 70.0,
@@ -52,7 +54,9 @@ class DTMFSequenceDialer:
         rng = random.Random(seed)
         two_pi = 2.0 * math.pi
         dt = 1.0 / sample_rate
+        require_size("dtmf_sequences", (tone_duration_ms / 1000.0) * sample_rate)
         n_tone = max(2, int(round((tone_duration_ms / 1000.0) * sample_rate)))
+        require_size("dtmf_sequences", (pause_duration_ms / 1000.0) * sample_rate)
         n_pause = max(0, int(round((pause_duration_ms / 1000.0) * sample_rate)))
 
         # Compute relative amplitudes for specified twist
@@ -93,6 +97,7 @@ class DTMFStreamDecoder:
     """Decodes continuous audio streams into DTMF symbols using sliding Goertzel estimation."""
 
     @staticmethod
+    @fail_closed
     def decode_stream(
         samples: Sequence[float],
         sample_rate: int = 8000,
@@ -104,7 +109,9 @@ class DTMFStreamDecoder:
         """Scan through audio stream, identify tone bursts, and decode DTMF symbols."""
         require_finite("decode_stream", locals(), positive=("sample_rate",))
         n_total = len(samples)
+        require_size("dtmf_sequences", (frame_duration_ms / 1000.0) * sample_rate)
         n_frame = max(16, int(round((frame_duration_ms / 1000.0) * sample_rate)))
+        require_size("dtmf_sequences", (step_duration_ms / 1000.0) * sample_rate)
         n_step = max(8, int(round((step_duration_ms / 1000.0) * sample_rate)))
         dt = 1.0 / sample_rate
 

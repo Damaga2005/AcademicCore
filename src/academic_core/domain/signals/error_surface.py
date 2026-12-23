@@ -21,6 +21,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.parameter_estimation import solve_linear_system
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,7 @@ def error_surface_contours(R: Sequence[Sequence[float]], p: Sequence[float], r_d
     return ErrorSurface(w_opt=(w_o[0], w_o[1]), j_min=j_min, eigenvalues=(vals[0], vals[1]), contours=contours)
 
 
+@fail_closed
 def sample_mse_statistics(x: Sequence[float], d: Sequence[float], n_taps: int):
     """(R, p, r_dd) estimated from data with the same conventions as
     ``wiener_filtering.design_wiener_filter``: means removed, aligned samples
@@ -103,6 +105,7 @@ def sample_mse_statistics(x: Sequence[float], d: Sequence[float], n_taps: int):
     return R, p, r_dd
 
 
+@engine_entry
 def autocorrelation_mse_statistics(r: Sequence[float], input_lags: Sequence[int], target_lead: int):
     """(R, p, r_dd) of a linear predictor of a real WSS process u(n) from its
     autocorrelation: regressors u(n - input_lags[i]), desired d = u(n + target_lead).

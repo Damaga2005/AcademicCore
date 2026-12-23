@@ -31,6 +31,7 @@ from academic_core.domain.signals.iir_design import (
 )
 from academic_core.domain.signals.template import FilterTemplate, FilterType
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -186,6 +187,7 @@ def _arc_jac_sc1(w: float, m: float) -> float:
 # Prototipos analogicos normalizados (corte en 1 rad/s)
 # ---------------------------------------------------------------------------
 
+@fail_closed
 def analog_iir_prototype(
     family: IIRFamily,
     order: int,
@@ -491,6 +493,7 @@ def iir_magnitude_response(result: IIRDesignResult, freqs_norm: Sequence[float])
     return out
 
 
+@fail_closed
 def design_iir_digital(
     family: IIRFamily,
     order: int,
@@ -597,6 +600,7 @@ def design_iir_digital(
     )
 
 
+@engine_entry
 def design_iir(family: IIRFamily, template: FilterTemplate, order: int | None = None) -> IIRDesignResult:
     """Diseno IIR completo desde una plantilla paso bajo / paso alto.
 

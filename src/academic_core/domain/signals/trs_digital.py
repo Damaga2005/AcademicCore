@@ -58,6 +58,7 @@ from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.gaussian_q import q_func  # noqa: E402,F401
 from academic_core.domain.signals.errors import require_member
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 # ---------------------------------------------------------------------------
@@ -204,6 +205,7 @@ class LineCodePSDResult:
     amplitude: float
 
 
+@fail_closed
 def compute_line_code_psd_result(
     code: LineCodeType,
     f_vals: Sequence[float],
@@ -316,6 +318,7 @@ class EyeDiagramData:
     optimum_sample_time: float
 
 
+@fail_closed
 def generate_eye_diagram_traces(
     bits: Optional[Sequence[int]] = None,
     t_sym: float = 1.0,
@@ -481,6 +484,7 @@ def get_constellation_ideal_points(kind: ModulationKind) -> List[ConstellationPo
     return out
 
 
+@fail_closed
 def simulate_noisy_constellation(
     kind: ModulationKind,
     eb_n0_db: float,
@@ -570,6 +574,7 @@ def bits_per_symbol_by_name(name: str) -> int:
         raise SignalsError(SignalsStatus.INVALID, f"unknown modulation {name!r}") from exc
 
 
+@engine_entry
 def theoretical_ber_by_name(name: str, eb_n0_db: float) -> Optional[float]:
     """Analytic AWGN BER by display name; ``None`` when the engine has no
     closed form (16-APSK: use the Monte Carlo estimate instead of a factor)."""
@@ -590,6 +595,7 @@ def es_n0_db_from_eb_n0(eb_n0_db: float, bits_per_symbol: int) -> float:
     return _cr_comms.db_plus_log10(float(eb_n0_db), int(bits_per_symbol))  # correctly rounded
 
 
+@engine_entry
 def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     """BER analitica delegada al motor canonico comms donde es exacta.
 
@@ -622,6 +628,7 @@ def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     return _cr_comms.ber(ModulationKind(kind).value, float(eb_n0_db))
 
 
+@engine_entry
 def compute_ber_curve(
     kind: ModulationKind,
     eb_n0_range_db: Sequence[float],
@@ -630,6 +637,7 @@ def compute_ber_curve(
     return [compute_ber(kind, val) for val in eb_n0_range_db]
 
 
+@fail_closed
 def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_iter: int = 15) -> float:
     """Eficiencia espectral de Shannon: raíz no trivial de eta = log2(1 + eta·Eb/N0).
 

@@ -32,6 +32,7 @@ from typing import Callable, List, Optional, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 _TOKEN_RE = re.compile(
     r"(?P<num>\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)"
@@ -263,6 +264,7 @@ def compile_signal_expression(text: str) -> Tuple[Callable[[float], float], str,
     return (lambda z: _eval_node(node, float(z))), variable, basis
 
 
+@engine_entry
 def evaluate_signal_expression(text: str, n_start: int = -20, n_end: int = 20) -> SignalExpressionResult:
     """Evalua una expresión discreta sobre la rejilla n_start..n_end."""
     fn, variable, basis = compile_signal_expression(text)

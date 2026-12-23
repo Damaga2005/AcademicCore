@@ -13,6 +13,7 @@ from typing import List, Sequence
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,7 @@ class DensityHistogram:
     n_nonfinite: int
 
 
+@fail_closed
 def histogram_density(values: Sequence[float], n_bins: int, lo: float, hi: float) -> DensityHistogram:
     """Equal-width density histogram on [lo, hi] (last bin closed)."""
     if n_bins < 1 or not (math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
@@ -48,6 +50,7 @@ def histogram_density(values: Sequence[float], n_bins: int, lo: float, hi: float
                             n_in=n_in, n_out_of_range=n_out, n_nonfinite=n_nf)
 
 
+@fail_closed
 def gaussian_pdf(x: float, mean: float, variance: float) -> float:
     require_finite("gaussian_pdf", locals())
     if variance <= 0:
@@ -70,6 +73,7 @@ class LevelEqualization:
     equalized: List[int]
 
 
+@engine_entry
 def histogram_equalization(values: Sequence[int], n_levels: int) -> LevelEqualization:
     """Discrete histogram equalization (cumulative-distribution transform)."""
     if n_levels < 2:

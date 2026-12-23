@@ -31,6 +31,7 @@ from academic_core.domain.signals.transmission_lines import (
     calculate_propagation_constant,
 )
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 # ---------------------------------------------------------------------------
 # 4. Multi-Frequency S-Parameter Sweep
@@ -115,6 +116,7 @@ class SParameterSweep:
         return flow, fhigh, fhigh - flow
 
 
+@engine_entry
 def simulate_stub_matched_network(
     f_start_hz: float,
     f_stop_hz: float,
@@ -260,6 +262,7 @@ def parse_touchstone_s2p(content: str) -> SParameterSweep:
     return SParameterSweep(frequencies_hz=freqs, s_matrices=mats)
 
 
+@engine_entry
 def export_touchstone_s2p(
     sweep: SParameterSweep,
     freq_unit: str = "GHZ",

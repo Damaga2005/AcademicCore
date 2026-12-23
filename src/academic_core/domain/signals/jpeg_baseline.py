@@ -31,6 +31,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from academic_core.domain.signals.discrete_transforms import _idct_blocks, dct_ii_2d, idct_ii_2d
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 # zig-zag scan: ZIGZAG[k] = natural (row-major) index of the k-th coefficient
 ZIGZAG: Tuple[int, ...] = (
@@ -110,6 +111,7 @@ def magnitude_category(v: int) -> int:
     return abs(int(v)).bit_length()
 
 
+@engine_entry
 def amplitude_bits(v: int, size: int) -> str:
     """Additional bits of v (F.1.2.1: negative values as v − 1 in ``size`` bits)."""
     if size == 0:
@@ -141,12 +143,14 @@ def _check_table(table: Sequence[Sequence[int]]) -> None:
         raise SignalsError(SignalsStatus.INVALID, "baseline quantization entries are integers in [1, 255]")
 
 
+@fail_closed
 def quantize_block(coeffs: Sequence[Sequence[float]], table: Sequence[Sequence[int]]) -> List[List[int]]:
     require_finite("quantize_block", locals(), nonempty=("coeffs",))
     _check_table(table)
     return [[round_half_away(coeffs[i][j] / table[i][j]) for j in range(8)] for i in range(8)]
 
 
+@fail_closed
 def reconstruct_block(quantized: Sequence[Sequence[int]], table: Sequence[Sequence[int]]) -> List[List[int]]:
     """Dequantize, IDCT, +128, round and clamp to 8 bits (what a decoder outputs)."""
     require_finite("reconstruct_block", locals(), nonempty=("quantized", "table"))
@@ -161,6 +165,7 @@ def _reconstruct_blocks(blocks, table) -> List[List[List[int]]]:
     return [[[max(0, min(255, round_half_away(v + 128.0))) for v in row] for row in rec] for rec in _idct_blocks(deq)]
 
 
+@fail_closed
 def entropy_code_block(quantized: Sequence[Sequence[int]], previous_dc: int,
                        dc_codes: Optional[Dict[int, Tuple[int, int]]] = None,
                        ac_codes: Optional[Dict[int, Tuple[int, int]]] = None) -> Tuple[Tuple[str, ...], str]:
@@ -247,6 +252,7 @@ def _dht(table_class: int, ident: int, bits: Sequence[int], values: Sequence[int
     return _segment(0xC4, bytes([(table_class << 4) | ident]) + bytes(bits) + bytes(values))
 
 
+@engine_entry
 def encode_jpeg_gray(quantized_blocks: Sequence[Sequence[Sequence[int]]], table: Sequence[Sequence[int]],
                      width: int, height: int) -> bytes:
     """JFIF baseline file from the quantized blocks in raster order (ceil(h/8)·ceil(w/8))."""

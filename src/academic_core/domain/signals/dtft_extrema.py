@@ -24,6 +24,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.symbolic_core import sympy_module
 from academic_core.domain.signals.symbolic_sequences import roc_radius, z_transform
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,7 @@ def _golden(fun, a: float, b: float, maximize: bool, iters: int = 80) -> float:
     return (a + b) / 2.0
 
 
+@fail_closed
 def dtft_magnitude_extrema(expr, n, points: int = 4097) -> DtftMagnitudeExtrema:
     """Max and min of |X(F)| (F in [0, 1/2]) of the causal sequence ``expr``(n)."""
     require_finite("dtft_magnitude_extrema", locals(), positive=("points",))

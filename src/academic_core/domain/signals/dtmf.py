@@ -17,6 +17,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed, require_size
 
 # ITU-T Q.23 Standard Frequencies (Hz)
 DTMF_LOW_FREQS: Tuple[float, ...] = (697.0, 770.0, 852.0, 941.0)
@@ -80,6 +81,7 @@ class DTMFDetectionResult:
     high_group_powers: Dict[float, float]
 
 
+@fail_closed
 def generate_dtmf_tone(
     key: str,
     duration_s: float = 0.05,
@@ -98,6 +100,7 @@ def generate_dtmf_tone(
         raise SignalsError(SignalsStatus.INVALID, "Duration and fm must be positive")
 
     f_low, f_high = DTMF_KEYPAD[key_upper]
+    require_size("dtmf", duration_s * fm)
     n_samples = max(2, int(round(duration_s * fm)))
     dt = 1.0 / fm
     two_pi = 2.0 * math.pi

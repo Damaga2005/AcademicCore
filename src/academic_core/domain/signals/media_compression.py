@@ -28,6 +28,7 @@ from academic_core.domain.signals.motion_compensation import compensate, estimat
 from academic_core.domain.signals.parameter_estimation import levinson_durbin
 from academic_core.domain.signals.stochastic_processes import estimate_autocorrelation
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 
 JPEG_LUMINANCE_TABLE = [
@@ -55,6 +56,7 @@ def jpeg_quantization_table(quality: int) -> List[List[int]]:
     return [[max(1, min(255, (base * scale + 50) // 100)) for base in row] for row in JPEG_LUMINANCE_TABLE]
 
 
+@engine_entry
 def psnr_db(original: Sequence[Sequence[float]], reconstructed: Sequence[Sequence[float]]) -> float:
     """PSNR en dB para imagenes en [0,255] (inf si MSE = 0)."""
     if len(original) != len(reconstructed) or any(len(a) != len(b) for a, b in zip(original, reconstructed)):
@@ -252,6 +254,7 @@ class AudioCompressionResult:
     frame_len: int
 
 
+@engine_entry
 def compress_audio_dct(signal: Sequence[float], frame_len: int = 256, keep_fraction: float = 0.25) -> AudioCompressionResult:
     """DCT por trama conservando la fraccion mayor de coeficientes.
 

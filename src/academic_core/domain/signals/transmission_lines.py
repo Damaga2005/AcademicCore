@@ -50,6 +50,7 @@ from academic_core.domain.circuits.rf import matching as _rf_matching
 from academic_core.domain.circuits.rf import primitives as _rf_primitives
 from academic_core.domain.circuits.rf import smith as _rf_smith
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 def _d(x: float) -> Decimal:
     # exact binary value of the float (Decimal(repr(x)) would move it by up to 0.5 ulp)
@@ -183,6 +184,7 @@ def reflection_at_distance(
     return _crf.reflection_at_distance(gl, gp, distance_m)
 
 
+@engine_entry
 def input_impedance_line(
     z_load: complex,
     z0: float,
@@ -269,6 +271,7 @@ class ReflectionSummary:
     vswr: float
 
 
+@fail_closed
 def load_reflection_summary(z_norm: complex) -> ReflectionSummary:
     """Gamma = (z - 1)/(z + 1) with no clamping and the VSWR classification.
 
@@ -358,6 +361,7 @@ class SingleStubReport:
     trajectory_solution2: List[complex] = field(default_factory=list)
 
 
+@engine_entry
 def solve_single_stub_matching(
     z_load: complex,
     z0: float = 50.0,

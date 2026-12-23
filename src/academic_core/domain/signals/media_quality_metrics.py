@@ -22,6 +22,7 @@ from typing import List, Sequence
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.media_compression import psnr_db as _psnr
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 SSIM_K1 = 0.01
 SSIM_K2 = 0.03
@@ -29,6 +30,7 @@ SSIM_WINDOW = 11
 SSIM_SIGMA = 1.5
 
 
+@engine_entry
 def psnr_db_8bit(original: Sequence[Sequence[float]], reconstructed: Sequence[Sequence[float]]) -> float:
     return _psnr(original, reconstructed)
 
@@ -40,6 +42,7 @@ def _gaussian_window(size: int, sigma: float) -> List[float]:
     return [v / s for v in w]
 
 
+@fail_closed
 def ssim(original: Sequence[Sequence[float]], distorted: Sequence[Sequence[float]],
          data_range: float = 255.0) -> float:
     """Mean SSIM (module docstring). Images must be at least 11×11."""
@@ -79,6 +82,7 @@ def ssim(original: Sequence[Sequence[float]], distorted: Sequence[Sequence[float
     return total / n
 
 
+@fail_closed
 def segmental_snr_db(reference: Sequence[float], processed: Sequence[float], frame_len: int = 256,
                      floor_db: float = -10.0, ceiling_db: float = 35.0) -> float:
     """Mean of per-frame SNR (dB) clamped to [floor_db, ceiling_db]; the last partial

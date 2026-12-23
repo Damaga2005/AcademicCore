@@ -17,6 +17,7 @@ from typing import List
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal
+from .errors import engine_entry
 
 
 @dataclass(frozen=True)
@@ -177,6 +178,7 @@ def uniform_quantize(
 
 
 # moved from ui/quantization_plots.py on 2026-12-19 (SIG-GAP-03)
+@engine_entry
 def uniform_quantizer_staircase(num_bits: int, v_max: float = 1.0, mid_tread: bool = True):
     """Exact staircase of the engine's uniform quantizer on [−v_max, v_max].
 

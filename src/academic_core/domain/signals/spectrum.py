@@ -20,9 +20,11 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 
+@fail_closed
 def sv_trf(
     x: List[Union[float, complex]],
     F_grid: List[float],
@@ -63,6 +65,7 @@ def sv_trf(
     return out
 
 
+@engine_entry
 def dft_matrix(N: int) -> List[List[complex]]:
     """Generate the N x N orthogonal DFT matrix F."""
     if N <= 0:
@@ -151,6 +154,7 @@ class SpectrumResult:
         return filtered
 
 
+@engine_entry
 def compute_spectrum(
     signal: Signal,
     N: Optional[int] = None,
@@ -266,6 +270,7 @@ def energy_bandwidth_hz(signal: Signal, fraction: float, n_fft: Optional[int] = 
 
 
 
+@engine_entry
 def dfs_synthesis(coeffs, periods: int = 1) -> Signal:
     """x[n] = sum_k c_k exp(j 2 pi k n / N0), N0 = len(coeffs), over ``periods`` periods.
 
@@ -299,6 +304,7 @@ class AmplitudeSpectrumDBFS:
     nonfinite_count: int
 
 
+@fail_closed
 def single_sided_amplitude_dbfs(samples, sample_rate: float, window: WindowKind = WindowKind.HANN,
                                 max_len: int = 1024, floor_amplitude: float = 1e-6) -> AmplitudeSpectrumDBFS:
     """Single-sided amplitude spectrum in dBFS of the first ``max_len`` samples.

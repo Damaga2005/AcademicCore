@@ -34,6 +34,7 @@ from typing import Optional, Sequence
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.monte_carlo_ber import wilson_score_interval
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 _EPS = 3e-16
 _FPMIN = 1e-300
@@ -68,6 +69,7 @@ def _betacf(a: float, b: float, x: float) -> float:
     raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "incomplete beta did not converge")  # pragma: no cover
 
 
+@fail_closed
 def regularized_beta(a: float, b: float, x: float) -> float:
     """I_x(a, b), a, b > 0, 0 ≤ x ≤ 1."""
     require_finite("regularized_beta", locals())
@@ -156,6 +158,7 @@ def chi2_sf(x: float, dof: float) -> float:
     return regularized_gamma_q(dof / 2.0, max(0.0, x) / 2.0)
 
 
+@engine_entry
 def binomial_two_sided_p(k: int, n: int, p: float) -> float:
     """Exact two-sided binomial p-value: sum of P(j) over all j with P(j) ≤ P(k)."""
     if not (0 <= k <= n) or not 0.0 <= p <= 1.0:
@@ -227,6 +230,7 @@ def _model_part(estimate, model_value, p_value, confidence):
     return estimate - model_value, p_value, p_value < 1.0 - confidence
 
 
+@fail_closed
 def budget_from_samples(
     samples: Sequence[float],
     quantity: str = "x",
@@ -257,6 +261,7 @@ def budget_from_samples(
                              confidence, n, model_value, disc, p, resolved)
 
 
+@engine_entry
 def budget_from_counts(
     errors: int,
     trials: int,

@@ -23,6 +23,7 @@ from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.gaussian_q import q_func
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 _NORM = statistics.NormalDist()
 
@@ -108,6 +109,7 @@ def _optimal_log_ratio(prior1: float, cost_false_alarm: float = 1.0, cost_miss: 
     return math.log(((1.0 - prior1) * cost_false_alarm) / (prior1 * cost_miss))
 
 
+@fail_closed
 def binary_known_signal_detector(
     x: Sequence[float],
     s0: Sequence[float],
@@ -141,6 +143,7 @@ def binary_known_signal_detector(
     )
 
 
+@engine_entry
 def binary_performance_analytic(
     s0: Sequence[float],
     s1: Sequence[float],
@@ -192,6 +195,7 @@ class BinaryStatisticDensities:
     pm: float = float("nan")
 
 
+@engine_entry
 def binary_performance_ml(s0: Sequence[float], s1: Sequence[float], sigma: float) -> BinaryPerformanceReport:
     """Maximum-likelihood rule: decide H1 when p(x|H1) > p(x|H0), i.e. the
     likelihood-ratio threshold is 1 (no priors, no costs). Same exact
@@ -200,6 +204,7 @@ def binary_performance_ml(s0: Sequence[float], s1: Sequence[float], sigma: float
     return binary_performance_analytic(s0, s1, sigma, prior1=0.5, cost_false_alarm=1.0, cost_miss=1.0)
 
 
+@engine_entry
 def binary_statistic_densities(
     s0: Sequence[float],
     s1: Sequence[float],
@@ -218,6 +223,7 @@ def binary_statistic_densities(
         pm=q_func((d2 - rep.threshold_z) / std))
 
 
+@engine_entry
 def roc_binary(s0: Sequence[float], s1: Sequence[float], sigma: float, pfa_values: Sequence[float]) -> List[RocPoint]:
     """Curva ROC analitica: para cada Pfa, el Pd del detector optimo."""
     if sigma <= 0:
@@ -252,6 +258,7 @@ def _mary_scores(x: Sequence[float], signals: Sequence[Sequence[float]], sigma: 
     return scores
 
 
+@fail_closed
 def mary_detector(x: Sequence[float], signals: Sequence[Sequence[float]], sigma: float, priors: Optional[Sequence[float]] = None) -> MaryDetectionResult:
     """Detector M-ario MAP: argmax_i [ln P_i - ||x-s_i||^2 / (2 sigma^2)]."""
     require_finite("mary_detector", locals())
@@ -285,6 +292,7 @@ def union_bound_error_mary(signals: Sequence[Sequence[float]], sigma: float, pri
     return out
 
 
+@fail_closed
 def simulate_detection_mc(
     signals: Sequence[Sequence[float]],
     sigma: float,
@@ -327,6 +335,7 @@ def simulate_detection_mc(
 # Ruido coloreado: blanqueo por Cholesky de R
 # ---------------------------------------------------------------------------
 
+@engine_entry
 def cholesky_decomposition(matrix: Sequence[Sequence[float]]) -> List[List[float]]:
     """Factorizacion de Cholesky L (R = L L^T) de una matriz definida positiva."""
     n = len(matrix)
@@ -354,12 +363,14 @@ def _solve_lower_triangular(L: Sequence[Sequence[float]], b: Sequence[float]) ->
     return y
 
 
+@engine_entry
 def whiten_colored_signal(s: Sequence[float], cov: Sequence[Sequence[float]]) -> List[float]:
     """Blanquea: s' = L^{-1} s con R = L L^T (ruido blanco de varianza 1)."""
     L = cholesky_decomposition(cov)
     return _solve_lower_triangular(L, [float(v) for v in s])
 
 
+@engine_entry
 def binary_performance_colored(
     s0: Sequence[float],
     s1: Sequence[float],
@@ -419,6 +430,7 @@ def _gamma_q(a: float, x: float) -> float:
     return max(0.0, min(1.0, math.exp(-x + a * math.log(x) - gln) * h))
 
 
+@fail_closed
 def chi2_survival(x: float, dof: float) -> float:
     """P(Chi2_dof > x) = Q(dof/2, x/2)."""
     require_finite("chi2_survival", locals())
@@ -454,6 +466,7 @@ class EnergyDetectorReport:
     n_samples: int
 
 
+@fail_closed
 def energy_detector_performance(signal_energy: float, sigma: float, n_samples: int, threshold_energy: Optional[float] = None, target_pfa: Optional[float] = None) -> EnergyDetectorReport:
     """Detector de energia: T = ||x||^2; H0 chi2 central, H1 no central.
 

@@ -23,6 +23,7 @@ from academic_core.domain.signals.fir_design import estimate_firpm_order
 from academic_core.domain.signals.parameter_estimation import solve_linear_system as _solve_linear
 from academic_core.domain.signals.template import FilterTemplate, FilterType
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 Band = Tuple[float, float, float, float]  # (F_lo, F_hi, desired, weight)
 
@@ -86,6 +87,7 @@ def _desired_weight_at(bands: Sequence[Band], F: float) -> Tuple[float, float, i
     raise SignalsError(SignalsStatus.INVALID, f"F={F} fuera de las bandas de diseno")
 
 
+@engine_entry
 def design_fir_parks_mcclellan_bands(
     bands: Sequence[Band],
     num_taps: int,
@@ -278,6 +280,7 @@ def fir_magnitude_response(b: Sequence[float], freqs_norm: Sequence[float]) -> L
     return out
 
 
+@engine_entry
 def design_fir_parks_mcclellan(template: FilterTemplate, num_taps: int | None = None) -> ParksMcClellanResult:
     """Diseno Parks-McClellan desde una plantilla paso bajo/paso alto.
 

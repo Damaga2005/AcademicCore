@@ -19,6 +19,7 @@ from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,7 @@ def rls_filter(
     return AdaptiveFilterResult(coeffs_final=w, output=y_out, error=err, algorithm="rls", step_size=lam, filter_len=filter_len, weight_snapshots=[])
 
 
+@engine_entry
 def lms_stability_bound(covariance: Sequence[Sequence[float]]) -> Tuple[float, float]:
     """(mu_max_media, mu_practico): 2/lambda_max y 2/tr(R) (rapida)."""
     values, _vecs = symmetric_eigen_decomposition([list(row) for row in covariance])
@@ -144,6 +146,7 @@ def lms_stability_bound(covariance: Sequence[Sequence[float]]) -> Tuple[float, f
     return 2.0 / lam_max, (2.0 / tr if tr > 0 else float("inf"))
 
 
+@fail_closed
 def lms_misadjustment(mu: float, covariance: Sequence[Sequence[float]]) -> float:
     """Misadjustment LMS (aprox. clasica): M ~ mu*tr(R) / (2 - mu*tr(R))."""
     require_finite("lms_misadjustment", locals())
@@ -161,6 +164,7 @@ def nlms_misadjustment(mu: float) -> float:
     return mu / (2.0 - mu)
 
 
+@fail_closed
 def learning_curve_mse(errors: Sequence[float], window: int = 128) -> List[float]:
     """MSE suavizada por ventana deslizante (media de e^2 en cada ventana)."""
     require_finite("learning_curve_mse", locals())
@@ -206,6 +210,7 @@ def estimate_convergence_time(mse_curve: Sequence[float], steady_state: float, t
     return 0
 
 
+@engine_entry
 def adaptive_system_identification(
     x: Sequence[float],
     d: Sequence[float],
@@ -217,6 +222,7 @@ def adaptive_system_identification(
     return lms_filter(x, d, filter_len, step_size, algorithm=algorithm)
 
 
+@engine_entry
 def adaptive_noise_cancellation(
     primary: Sequence[float],
     reference: Sequence[float],
@@ -228,6 +234,7 @@ def adaptive_noise_cancellation(
     return lms_filter(reference, primary, filter_len, step_size, algorithm=algorithm)
 
 
+@fail_closed
 def coefficient_misalignment(coeffs: Sequence[float], true_coeffs: Sequence[float]) -> float:
     """||w - h||^2 / ||h||^2 (desalineacion de coeficientes)."""
     require_finite("coefficient_misalignment", locals())

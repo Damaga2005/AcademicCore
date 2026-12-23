@@ -22,6 +22,7 @@ from academic_core.domain.signals.template import FilterTemplate, FilterType, re
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
 from academic_core.domain.signals.errors import require_finite
 from academic_core.domain.signals.errors import require_member
+from .errors import fail_closed
 
 
 class FIRLinearPhaseType(str, Enum):
@@ -201,6 +202,7 @@ def estimate_firpm_order(template: FilterTemplate) -> Tuple[int, int]:
     return M, L
 
 
+@fail_closed
 def design_fir_window(
     cutoff_F: float | Tuple[float, float] | FilterTemplate,
     L: Optional[int | WindowKind] = None,
@@ -283,6 +285,7 @@ def design_fir_window(
     )
 
 
+@fail_closed
 def design_fir_frequency_sampling(
     cutoff_F: float,
     N: int,

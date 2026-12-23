@@ -31,7 +31,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `transmission_lines.calculate_vswr_from_load` | DELEGA | `rf.margins.vswr_from_load` (valor devuelto: redondeo correcto certificado de `certified.rf_lines.vswr_from_load`) | sí | 4 |
 | `transmission_lines.calculate_return_loss_db_from_load` | DELEGA | `rf.lines.reflection_coefficient` y `rf.margins.return_loss_db` (valor devuelto: redondeo correcto certificado de `certified.rf_lines.return_loss_db_from_load`) | sí | 3 |
 | `transmission_lines.ReflectionSummary` | DATOS | resultado de `load_reflection_summary` | no | 1 |
-| `transmission_lines.load_reflection_summary` | DELEGA | `rf.smith.z_to_gamma` y `rf.margins.vswr_from_load` (clasificación exacta por Re z; Teorema V) | sí | 11 |
+| `transmission_lines.load_reflection_summary` | DELEGA | `rf.smith.z_to_gamma` y `rf.margins.vswr_from_load` (clasificación exacta por Re z; Teorema V) | sí | 12 |
 | `transmission_lines.calculate_return_loss_db` | DELEGA | `rf.margins.return_loss_db` (valor devuelto: redondeo correcto certificado de `certified.rf_lines.return_loss_db`) | sí | 7 |
 | `transmission_lines.calculate_insertion_loss_db` | DELEGA | `rf.margins.insertion_loss_db` | sí | 3 |
 | `transmission_lines.calculate_mismatch_loss_db` | DELEGA | `rf.margins.mismatch_loss_db` (valor devuelto: redondeo correcto certificado de `certified.rf_lines.mismatch_loss_db`) | sí | 9 |

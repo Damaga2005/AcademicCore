@@ -22,6 +22,7 @@ from typing import Callable, Sequence, Union
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal, SignalKind
+from .errors import engine_entry
 
 SignalOrSeq = Union[Signal, Sequence[float]]
 
@@ -54,6 +55,7 @@ def square_law(x: SignalOrSeq) -> SignalOrSeq:
     return _apply(x, lambda _i, v: v * v)
 
 
+@engine_entry
 def power_law(x: SignalOrSeq, p: int) -> SignalOrSeq:
     """y = x^p for an integer p >= 1 (e.g. the cubic block y = x^3)."""
     if int(p) != p or p < 1:

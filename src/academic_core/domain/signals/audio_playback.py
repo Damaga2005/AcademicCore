@@ -2,6 +2,7 @@
 from __future__ import annotations
 from typing import Sequence
 from academic_core.domain.signals.audio_wav_io import write_wav_bytes
+from .errors import engine_entry
 
 # ---------------------------------------------------------------------------
 # 7. Audio Playback Service
@@ -31,6 +32,7 @@ class AudioPlaybackService:
         return False
 
     @classmethod
+    @engine_entry
     def play_samples(
         cls,
         samples: Sequence[float],

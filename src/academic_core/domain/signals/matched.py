@@ -15,6 +15,7 @@ from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -184,6 +185,7 @@ class DelayEstimationPlan:
         return int(n) / self.fm_hz
 
 
+@engine_entry
 def delay_estimation_plan(transmitted_duration_s: float, max_delay_s: float, bandwidth_hz: float,
                           fm_hz: Optional[float] = None) -> DelayEstimationPlan:
     """Lengths for estimating a delay by correlation through the DFT.
@@ -241,6 +243,7 @@ def _flip_correlation_arrays(xv: list, yv: list, N: int):
     return z.tolist(), int(np.argmax(magnitude))
 
 
+@fail_closed
 def correlate_via_dft_flip(x, y, N: int) -> DftFlipCorrelation:
     """R_yx by the DFT procedure of the radar/echo statements.
 

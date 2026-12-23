@@ -39,6 +39,7 @@ from academic_core.domain.signals.fir_design import FIRDesignResult, design_fir_
 from academic_core.domain.signals.template import FilterTemplate, FilterType
 from academic_core.domain.signals.windows import WindowKind
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 #: window -> (transition width ΔF·L, minimum stop-band attenuation in dB)
 WINDOW_DESIGN_TABLE: Dict[WindowKind, Tuple[float, float]] = {
@@ -133,12 +134,14 @@ def _meter(template: FilterTemplate, points: int):
     return measure
 
 
+@engine_entry
 def measure_template_errors(b, template: FilterTemplate, points: int = 1024) -> Tuple[float, float]:
     """(max | |H|-1 | in the pass band, max |H| in the stop band) on a dense grid
     of ``points`` frequencies per band, band edges included."""
     return _meter(template, points)(b)
 
 
+@engine_entry
 def design_fir_window_for_template(template: FilterTemplate, window_kind: WindowKind = WindowKind.HAMMING,
                                    max_taps: int = 1025, grid_points: int = 1024) -> WindowTemplateDesign:
     """Shortest odd-length window-method FIR whose measured ripples meet

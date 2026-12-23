@@ -21,6 +21,7 @@ from typing import Dict, Iterable, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 _TOL = 1e-12
 
@@ -46,6 +47,7 @@ class LineSpectrum:
         return LineSpectrum(tuple(sorted((f, c) for f, c in d.items() if abs(c) > _TOL)))
 
     @classmethod
+    @engine_entry
     def from_tones(cls, tones: Iterable[Tuple[float, float, str]]) -> "LineSpectrum":
         """``(A, f, 'cos' | 'sin')`` terms as written; a constant c is ``(c, 0, 'cos')``.
 
@@ -121,6 +123,7 @@ class LineSpectrum:
         self.max_dc_only_lowpass_bandwidth()  # validates: DC present, other lines exist
         return self._build({Fraction(0): self.dc})
 
+    @fail_closed
     def value_at(self, t: float) -> complex:
         require_finite("value_at", locals())
         return sum(c * cmath.exp(2j * math.pi * float(f) * t) for f, c in self.lines)

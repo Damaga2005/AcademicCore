@@ -22,6 +22,7 @@ from academic_core.domain.signals.transfer_function import (
     find_polynomial_roots,
 )
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -80,8 +81,13 @@ class BiquadSection:
         p1, _ = self.poles
         return abs(cmath.phase(p1)) / (2.0 * math.pi)
 
+    @engine_entry
     def evaluate_z(self, z: complex) -> complex:
         """Evaluate H_k(z) at complex z."""
+        return self._evaluate_z(z)
+
+    def _evaluate_z(self, z: complex) -> complex:
+        """:meth:`evaluate_z` without the entry checks, for the engine's own loops."""
         z_inv = 1.0 / z if abs(z) > 1e-15 else complex(1e15, 0.0)
         z_inv2 = z_inv * z_inv
         num = self.b0 + self.b1 * z_inv + self.b2 * z_inv2
@@ -106,6 +112,7 @@ class QuantizationReport:
     quantized_poles: List[complex]
 
 
+@fail_closed
 def polynomial_group_delay(coeffs: Sequence[float], w: float) -> float:
     """Exact group delay [samples] of C(z) = sum_k c_k z^-k at w [rad/sample].
 
@@ -315,13 +322,19 @@ class BiquadCascade:
 
         return cls.from_poles_zeros(poles, zeros, gain=gain, fm_hz=fm_hz)
 
+    @engine_entry
     def evaluate_z(self, z: complex) -> complex:
         """Evaluate cascaded H(z) = g * prod(H_k(z))."""
+        return self._evaluate_z(z)
+
+    def _evaluate_z(self, z: complex) -> complex:
+        """:meth:`evaluate_z` without the entry checks, for the engine's own loops."""
         res = complex(self.gain, 0.0)
         for s in self.sections:
-            res *= s.evaluate_z(z)
+            res *= s._evaluate_z(z)
         return res
 
+    @engine_entry
     def frequency_response(
         self, num_points: int = 512, whole_circle: bool = False
     ) -> Tuple[List[float], List[float], List[float]]:
@@ -340,7 +353,7 @@ class BiquadCascade:
         for F in f_norm:
             w = 2.0 * math.pi * F
             z = cmath.rect(1.0, w)
-            val = self.evaluate_z(z)
+            val = self._evaluate_z(z)
             m = abs(val)
             ph = cmath.phase(val)
             mag_db.append(20.0 * math.log10(max(1e-12, m)))
@@ -348,6 +361,7 @@ class BiquadCascade:
 
         return f_norm, mag_db, phase_deg
 
+    @fail_closed
     def group_delay(
         self, num_points: int = 512
     ) -> Tuple[List[float], List[float], List[float]]:
@@ -406,7 +420,7 @@ class BiquadCascade:
         for F in f_norm:
             w = 2.0 * math.pi * F
             z = cmath.rect(1.0, w)
-            raw_phases.append(cmath.phase(self.evaluate_z(z)))
+            raw_phases.append(cmath.phase(self._evaluate_z(z)))
 
         # Unwrapping phase
         unwrapped = [raw_phases[0]]
@@ -418,6 +432,7 @@ class BiquadCascade:
 
         return f_norm, unwrapped
 
+    @fail_closed
     def filter(
         self, x: Sequence[float], topology: str = "TDF2"
     ) -> List[float]:
@@ -471,6 +486,7 @@ class BiquadCascade:
     filter_signal = filter
 
 
+@fail_closed
 def group_delay(
     b: Sequence[float], a: Sequence[float], num_points: int = 128, fm_hz: Optional[float] = None
 ) -> Tuple[List[float], List[float], List[float]]:
@@ -577,6 +593,7 @@ class FixedPointQuantizer:
 
         return q_cascade, report
 
+    @engine_entry
     def simulate_zero_input_limit_cycle(
         self, cascade: BiquadCascade, num_steps: int = 150
     ) -> Tuple[bool, float]:

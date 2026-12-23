@@ -6,6 +6,7 @@ import math
 from typing import List, Sequence
 from academic_core.domain.signals.biquad_sos import BiquadCascade, BiquadSection
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 def _check_biquad(fc: float, sample_rate: float, q: float) -> None:
     """Domain of the RBJ designs.  Until 2026-12-22 Q below 0.1 was raised to 0.1 without saying so and a
@@ -23,6 +24,7 @@ class AudioFilterEngine:
     """Applies cascaded Biquad SOS filters to audio streams."""
 
     @staticmethod
+    @engine_entry
     def design_lowpass_biquad(fc: float, sample_rate: float, q: float = 0.7071) -> BiquadSection:
         """Design standard 2nd-order Audio EQ Low-Pass filter."""
         _check_biquad(fc, sample_rate, q)
@@ -41,6 +43,7 @@ class AudioFilterEngine:
         return BiquadSection(b0=b0 / a0, b1=b1 / a0, b2=b2 / a0, a1=a1 / a0, a2=a2 / a0)
 
     @staticmethod
+    @engine_entry
     def design_highpass_biquad(fc: float, sample_rate: float, q: float = 0.7071) -> BiquadSection:
         """Design standard 2nd-order Audio EQ High-Pass filter."""
         _check_biquad(fc, sample_rate, q)
@@ -59,6 +62,7 @@ class AudioFilterEngine:
         return BiquadSection(b0=b0 / a0, b1=b1 / a0, b2=b2 / a0, a1=a1 / a0, a2=a2 / a0)
 
     @staticmethod
+    @engine_entry
     def design_bandpass_biquad(fc: float, sample_rate: float, q: float = 2.0) -> BiquadSection:
         """Design standard 2nd-order Audio EQ Band-Pass filter (constant 0 dB peak gain)."""
         _check_biquad(fc, sample_rate, q)
@@ -77,6 +81,7 @@ class AudioFilterEngine:
         return BiquadSection(b0=b0 / a0, b1=b1 / a0, b2=b2 / a0, a1=a1 / a0, a2=a2 / a0)
 
     @staticmethod
+    @engine_entry
     def design_notch_biquad(fc: float, sample_rate: float, q: float = 10.0) -> BiquadSection:
         """Design standard 2nd-order Notch (Band-Stop) filter."""
         _check_biquad(fc, sample_rate, q)
@@ -95,6 +100,7 @@ class AudioFilterEngine:
         return BiquadSection(b0=b0 / a0, b1=b1 / a0, b2=b2 / a0, a1=a1 / a0, a2=a2 / a0)
 
     @classmethod
+    @fail_closed
     def filter_audio(
         cls,
         samples: Sequence[float],

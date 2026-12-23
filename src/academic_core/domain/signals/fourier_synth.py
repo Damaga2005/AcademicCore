@@ -36,6 +36,7 @@ from typing import List, Optional, Sequence, Tuple
 from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus, require_member
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 
 # ---------------------------------------------------------------------------
@@ -318,6 +319,7 @@ class FourierSeriesSynthesizer:
         return out
 
     @staticmethod
+    @fail_closed
     def period_grid(f0: float, n_periods: float = 2.0, num_points: int = 500) -> Tuple[float, List[float]]:
         """(T0, t) with T0 = 1/f0 and ``num_points + 1`` instants evenly covering
         [0, n_periods·T0] (2026-12-19, SIG-GAP-03: the Fourier tab built it)."""
@@ -363,6 +365,7 @@ class FourierSeriesSynthesizer:
         return 1.0
 
     @classmethod
+    @fail_closed
     def evaluate_waveform(
         cls,
         a0: float,
@@ -387,6 +390,7 @@ class FourierSeriesSynthesizer:
         return curve
 
     @classmethod
+    @fail_closed
     def analyze_gibbs(
         cls,
         preset: WaveformPreset = WaveformPreset.SQUARE,
@@ -461,6 +465,7 @@ class FourierSeriesSynthesizer:
         )
 
     @classmethod
+    @fail_closed
     def synthesize_audio_timbre(
         cls,
         a0: float,
@@ -504,6 +509,7 @@ class GaborUncertaintyEngine:
     """Evaluates the Gabor-Heisenberg time-frequency limit for discrete windows."""
 
     @staticmethod
+    @fail_closed
     def calculate_uncertainty(
         window_samples: Sequence[float], sample_rate: float
     ) -> GaborUncertaintyReport:

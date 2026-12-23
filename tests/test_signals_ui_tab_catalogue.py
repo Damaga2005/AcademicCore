@@ -729,9 +729,16 @@ def domain_call_log():
     ui_files = {str(UI / f"{m}.py") for m in TAB_MODULES} | {str(UI / "signals_lab.py")}
     seen = set()
 
+    guard_file = str(ROOT / "src" / "academic_core" / "domain" / "signals" / "errors.py")
+
+    def guard(f):  # entry checks and decorators of errors.py sit between a tab and the engine
+        return f is not None and f.f_code.co_filename == guard_file and f.f_code.co_name != "__init__"
+
     def prof(frame, event, arg):
-        if event == "call" and frame.f_code.co_filename.startswith(domain_dir):
+        if event == "call" and frame.f_code.co_filename.startswith(domain_dir) and not guard(frame):
             caller = frame.f_back
+            while guard(caller):
+                caller = caller.f_back
             if caller is not None and caller.f_code.co_filename in ui_files:
                 seen.add((frame.f_code.co_qualname, frame.f_code.co_filename.rsplit("/", 1)[1],
                           caller.f_code.co_filename.rsplit("/", 1)[1]))

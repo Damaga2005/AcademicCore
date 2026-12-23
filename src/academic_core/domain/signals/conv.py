@@ -16,6 +16,7 @@ from typing import Tuple
 from academic_core.domain.circuits.mathlab.senales_base import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 __all__ = [
@@ -100,6 +101,7 @@ def mag_to_db(mag: float, href: float = 1.0) -> float:
     return 20.0 * math.log10(float(mag) / float(href))
 
 
+@fail_closed
 def db_to_mag(db: float, href: float = 1.0) -> float:
     """Convert amplitude dB to linear magnitude: Href * 10^(dB / 20)."""
     require_finite("db_to_mag", locals())
@@ -118,6 +120,7 @@ def power_to_db(power: float, pref: float = 1.0) -> float:
     return 10.0 * math.log10(float(power) / float(pref))
 
 
+@engine_entry
 def db_to_power(db: float, pref: float = 1.0) -> float:
     """Convert power dB to linear power: Pref * 10^(dB / 10)."""
     if pref <= 0:

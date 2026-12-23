@@ -29,6 +29,7 @@ from academic_core.domain.signals.experiment_record import (
     ExperimentRecord,
     make_acquisition,
 )
+from .errors import engine_entry
 
 PCM16_FULL_SCALE = 32768.0
 
@@ -85,6 +86,7 @@ def _info_chunk(fields: Mapping[str, str]) -> bytes:
     return b"LIST" + struct.pack("<I", len(body)) + body
 
 
+@engine_entry
 def encode_wav(
     samples: Sequence[float],
     sample_rate: float = 44100,
@@ -132,6 +134,7 @@ def encode_wav(
     return out, report
 
 
+@engine_entry
 def write_wav_bytes(
     samples: Sequence[float],
     sample_rate: float = 44100,
@@ -144,6 +147,7 @@ def write_wav_bytes(
     return encode_wav(samples, sample_rate, normalize, peak_level)[0]
 
 
+@engine_entry
 def save_wav_file(
     file_path: str,
     samples: Sequence[float],

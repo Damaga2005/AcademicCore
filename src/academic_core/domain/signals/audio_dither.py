@@ -9,6 +9,7 @@ from typing import List, Optional, Sequence
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_member
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 # ---------------------------------------------------------------------------
 # 4. Psychoacoustic Quantizer & Dithering Engine
@@ -40,6 +41,7 @@ class AudioDitherQuantizer:
     """Simulates word-length reduction with RPDF, TPDF, and 1st-order Noise Shaping (error feedback 1 - z^-1)."""
 
     @staticmethod
+    @fail_closed
     def quantize(
         samples: Sequence[float],
         bits: int = 8,

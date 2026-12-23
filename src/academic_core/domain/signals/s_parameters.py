@@ -34,6 +34,7 @@ from academic_core.domain.signals.transmission_lines import (
     calculate_return_loss_db,
 )
 from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 # ---------------------------------------------------------------------------
 # 3. Two-Port S-Parameters & Matrix Conversions
@@ -261,6 +262,7 @@ def y_to_s(y11: complex, y12: complex, y21: complex, y22: complex, z0: float = 5
     return _rounded_s(_ctp.abcd_from_y(y11, y12, y21, y22), z0)
 
 
+@fail_closed
 def cascade_abcd(
     abcd1: Tuple[complex, complex, complex, complex],
     abcd2: Tuple[complex, complex, complex, complex],
@@ -339,6 +341,7 @@ def s_matrix_attenuator(attenuation_db: float, z0: float = 50.0) -> SMatrix:
     )
 
 
+@fail_closed
 def design_t_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float, float]:
     """Design a symmetric T-pad resistive attenuator. Returns (R1, R3).
 
@@ -357,6 +360,7 @@ def design_t_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float,
     return _ctp.pad("T", attenuation_db, z0)
 
 
+@fail_closed
 def design_pi_attenuator(attenuation_db: float, z0: float = 50.0) -> Tuple[float, float]:
     """Design a symmetric Pi-pad resistive attenuator. Returns (R1, R3).
 

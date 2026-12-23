@@ -15,6 +15,7 @@ from typing import List, Optional, Tuple, Union
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 class SignalKind(str, Enum):
@@ -190,6 +191,7 @@ class Signal:
         terms = [complex(v) * cmath.exp(-sc * (self.axis.origin + i * dt)) for i, v in enumerate(self.values)]
         return dt * (sum(terms) - 0.5 * (terms[0] + terms[-1]))
 
+    @fail_closed
     def affine_time(self, a: float, b: float = 0.0, gain: float = 1.0) -> "Signal":
         """y(t) = gain * x(a t + b) on a grid of the same step covering the new support.
 
@@ -247,6 +249,7 @@ class Signal:
             raise SignalsError(SignalsStatus.NOT_FOUND, "no period found on the record")
         return p * self.axis.step
 
+    @engine_entry
     def periodize(self, N: int) -> "Signal":
         """N-periodic extension sum_r x[n - rN], one period on n = 0..N-1 (DFT input).
 
@@ -445,6 +448,7 @@ class Signal:
     def __rmul__(self, other: Union[float, int, complex]) -> Signal:
         return self.__mul__(other)
 
+    @engine_entry
     def value_at(self, coord: float, default: float | complex = 0.0) -> float | complex:
         """Return the value at coordinate (n or t), returning default if outside support."""
         idx = self.axis.index_of(coord)

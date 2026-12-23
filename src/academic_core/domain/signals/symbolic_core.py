@@ -15,6 +15,7 @@ numeric oracles (NumPy/SciPy or the numeric engine) for property tests.
 from __future__ import annotations
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from .errors import engine_entry
 
 
 def sympy_module():
@@ -55,6 +56,7 @@ def _probe_values(sym, k):
     return v if rng.random() < 0.5 else -v
 
 
+@engine_entry
 def numerically_zero(expr, probes: int = 6, rel_tol: float = 1e-9) -> bool:
     """Independent check of a symbolic zero: evaluate ``expr`` with Python's
     mpmath (via ``lambdify``, not SymPy's simplifier) at probe

@@ -19,6 +19,7 @@ from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.library import sinc_t
 from academic_core.domain.signals.model import Signal, SignalKind
 from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 def modulate_am(signal: Signal, f0_hz: float) -> Signal:
@@ -180,6 +181,7 @@ def fdm_min_carrier_spacing_hz(bandwidth_hz: float, guard_hz: float = 0.0) -> fl
     return 2.0 * b + g
 
 
+@engine_entry
 def allocate_fdm_carriers(first_carrier_hz: float, count: int, bandwidth_hz: float,
                           guard_hz: float = 0.0) -> List[float]:
     """Carriers f_c1, f_c1 + d, ..., with d = :func:`fdm_min_carrier_spacing_hz`."""
@@ -354,6 +356,7 @@ def tdm_demultiplex(mux: Sequence[float], n_channels: int, samples_per_channel: 
 
 
 # moved from ui/fdm_spectrum_plots.py on 2026-12-19 (SIG-GAP-03)
+@fail_closed
 def fdm_band_layout(channels):
     """Occupied bands and pairwise overlaps for the FDM renderers.
 
