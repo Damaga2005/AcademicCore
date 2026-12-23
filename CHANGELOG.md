@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — «Desde una gráfica» en QML (UI-8), en la rama `ui/qml-base`
+
+- De una tabla, una foto o un dibujo a la función que los describe: 14 familias, sus rasgos con unidades y las operaciones del motor. `mathlab/ajuste_familias.py`, `application/{math_graph,plot_reading,point_table}.py`, `ui/qml_math_graph.py`, `ui/qml/{MathGraph,GraphTable,GraphPhoto,GraphBoard,GraphFit}.qml`.
+- La lectura de la foto (calibrar los ejes y seguir la curva) no existía en el motor: en la maqueta era simulada.
+- Comprobado en Linux (`offscreen`) con imágenes generadas, no con fotos de cámara; sin la suite completa ni CI. Límites en `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Desde una gráfica».
+
 ## 2026-12-23 — Ejercicios de Matemáticas en QML (UI-8, parcial), en la rama `ui/qml-base`
 
 - 13 temas con tres dificultades, corrección de formas equivalentes, pistas, solución con pasos y repaso de los fallados. `domain/circuits/mathlab/ejercicios_formas.py`, `application/math_drill.py`, `ui/qml_math_drill.py`, `ui/qml/MathDrill.qml`.

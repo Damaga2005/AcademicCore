@@ -44,6 +44,7 @@ from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
 from .qml_math import MathBridge
 from .qml_math_drill import MathDrillBridge
+from .qml_math_graph import MathGraphBridge
 from .qml_samples import SamplesBridge
 from .qml_settings import SettingsBridge
 from .qml_lab import LabBridge
@@ -427,6 +428,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     maths = MathBridge(nav, widget)
     widget.rootContext().setContextProperty("maths", maths)
     widget.rootContext().setContextProperty("mathex", MathDrillBridge(nav, maths, widget))
+    widget.rootContext().setContextProperty("mathgraph", MathGraphBridge(nav, maths, widget))
     widget.rootContext().setContextProperty("samples", SamplesBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):

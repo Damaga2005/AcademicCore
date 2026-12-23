@@ -407,7 +407,7 @@ class MathBridge(_Saved):
     # -- el catálogo
     @Slot(str)
     def show(self, place: str) -> None:
-        self._place = place if place in ("desk", "all", "drill") else "desk"
+        self._place = place if place in ("desk", "all", "drill", "graph") else "desk"
         self._search = ""
         self.listed.emit()
         self.changed.emit()
