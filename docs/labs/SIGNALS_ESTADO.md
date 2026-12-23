@@ -41,7 +41,7 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 |---|---|
 | CI | no ejecutada (bloqueo de facturación de GitHub) |
 | Regla 11: FIR por ventanas | sin caso oficial de coeficientes para Blackman, Kaiser y triangular (búsqueda en la web del 2026-12-23 sin resultado; no exhaustiva) |
-| Regla 11: casos ES | ES-33 y ES-40 necesitan audios; P3 y P8 sin material; los excluidos, en el catálogo |
+| Regla 11: casos ES | ES-85 parcial (A, B, C y L sin comprobar); ES-33 y ES-40 necesitan audios; P3 y P8 sin material; los excluidos, en el catálogo |
 | Regla 11: resto de funciones | las que no están en clase A no tienen solución oficial que las respalde |
 | Interfaz y exportación | lectores de pantalla (solo Orca), Safari, impresora, revisión visual por una persona |
 | Docencia y equipo | firma de la revisión de estímulos; hardware |
@@ -50,8 +50,8 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 
 | Comprobación | Resultado |
 |---|---|
-| `pytest` sobre `tests/test_signals*.py` y `test_architecture.py` | 4215 ejecutados, 0 fallos, 9 omitidos o con fallo esperado |
-| Comparación bit a bit con el código anterior al endurecimiento | 44 935 filas, 0 valores distintos; 1320 filas con entradas extremas pasan a rechazarse |
+| `pytest` sobre `tests/test_signals*.py` y `test_architecture.py` | 4217 ejecutados, 0 fallos, 9 omitidos o con fallo esperado |
+| Comparación bit a bit con el código anterior al endurecimiento | 44 935 filas, 0 valores distintos; 1320 filas con entradas extremas pasan a rechazarse. Después se corrigió la amplitud en el bin de Nyquist de la lectura inversa, que sí cambia resultados |
 | `python tools/signals_cert_gate.py` | certificado en esa estructura |
 | `python -m compileall -q src` | sin errores |
 | `tools/signals_lab_boundaries.py` | 77 nombres, 0 problemas |

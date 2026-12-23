@@ -178,3 +178,17 @@ def test_the_decoder_reports_times_on_its_analysis_grid():
     for t in (bursts[0].start_time_s, bursts[0].end_time_s):
         assert t / 0.025 == pytest.approx(round(t / 0.025), abs=1e-9)
     assert bursts[0].start_time_s == pytest.approx(0.1, abs=0.025)
+
+
+@pytest.mark.parametrize("k", [0, 16])
+def test_inverse_reading_single_line_bins_match_numpy_dft(k):
+    """En k=0 y k=N/2 hay una sola raya: A=|X|/L, y la potencia es A^2."""
+    np = pytest.importorskip("numpy")
+    from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+
+    N = L = 32
+    x = 7.0 * np.cos(2 * np.pi * k * np.arange(L) / N)
+    peak = float(abs(np.fft.fft(x, N)[k]))
+    res = solve_inverse_spectrum(N=N, peaks=[(k, peak)], L_hint=L)
+    assert res.tones[0].amplitude == pytest.approx(7.0)
+    assert res.average_power == pytest.approx(float(np.mean(x**2)))

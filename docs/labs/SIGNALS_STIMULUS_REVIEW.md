@@ -1,6 +1,6 @@
 # SignalsLab: revisión docente de los estímulos de las pestañas
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). La firma docente sigue pendiente. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). La firma docente sigue pendiente. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4217 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 **Estado: pendiente de firma docente.** Este documento enumera los 21 valores que construyen las
 pestañas y entregan al motor (expresiones EN del inventario de

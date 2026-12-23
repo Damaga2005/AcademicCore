@@ -1,6 +1,6 @@
 # SIGNALS_LAB — Validación oficial regla 11: primera tanda de exámenes (SS-17)
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4217 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Fecha de proceso: 2026-12-14. Fuente: 12 PDF aportados por el usuario («primera tanda»).
 `2024.pdf` y `2025.pdf` son el **mismo examen** (final 9-ene-2025), con y sin enunciado:
@@ -128,6 +128,7 @@ Inventario por PDF (E = enunciado presente, S = solución oficial presente en el
   apartados c-e de 2021-2, apartados a-f de 2021-3, Ej1c/Ej2c-e/Ej3e-g de 2023 Q1.
 - SS-17 **no se cierra** con esta tanda: quedan los exámenes de siguientes tandas y
   los parciales de arriba pendientes de lectura de figuras/manuscritos.
+  *(Hoy: SS-17 se cerró el 2026-12-14; ver `SIGNALS_EXAMENES_GLOBAL.md`.)*
 
 ## Auditoría estricta de la regla 11 (2026-12-19)
 

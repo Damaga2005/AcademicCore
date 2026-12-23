@@ -2,7 +2,7 @@
 
 Generado por `python tools/signals_es_catalogue.py --write` (SIG-GAP-04, puntos 1 y 5). Los estados salen de la auditoría de la regla 11 (`tools/signals_regla11_audit.py`) y de las tablas del generador; `tests/test_signals_es_case_catalogue.py` falla si un caso queda sin clasificar, si una prueba citada no existe o si este fichero no coincide con el generado.
 
-Casos: 178. coincide: 143; errata de la fuente (motor correcto): 12; discrepa (defecto del motor): 0; parcial: 0; no soportado: 0; excluido: 21; fuente inaccesible: 2; sin clasificar: 0.
+Casos: 178. coincide: 142; errata de la fuente (motor correcto): 12; discrepa (defecto del motor): 0; parcial: 1; no soportado: 0; excluido: 21; fuente inaccesible: 2; sin clasificar: 0.
 
 Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resueltos por el motor y contrastados con la solución oficial. «parcial» tiene subpreguntas oficiales que el motor no produce; «excluido» y «fuente inaccesible» no validan nada (sus pruebas, si las hay, son de regresión).
 
@@ -77,9 +77,9 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-65 | coincide | `test_signals_exam_tanda2.py::test_es65_control_2019_lectura_kg_frecuencias_amplitudes` | Frecuencias, L, T1 y amplitudes por solve_inverse_spectrum; el nulo k=220 es la lectura de figura citada por la solucion oficial (L=1000/20). |
 | ES-66 | coincide | `test_signals_exam_group_delay_detection.py::test_es66_upc_control_2019_fm_minima_en_el_fotograma_de_nyquist`<br>`test_signals_exam_tanda2.py::test_es66_control_2019_radar_n_minimo_y_muestreo` | compara f_m del fotograma con la oficial; fm, longitudes y Nmin por delay_estimation_plan |
 | ES-67 | coincide | `test_signals_exam_tanda2.py::test_es67_control_2020_12_retardo_instancia_parametrica` | Eid y Lx simbólicos: Lx=4Eid por pulse_length_for_energy; n0, b, t0 y máximos por estimate_rect_channel |
-| ES-68 | coincide | `test_signals_exam_tanda2.py::test_es68_control_2020_12_periodicidad_ventana_triangular` | frecuencias por el motor; amplitud discrepante registrada, no asertada |
+| ES-68 | coincide | `test_signals_exam_tanda2.py::test_es68_control_2020_12_periodicidad_ventana_triangular` | frecuencias, L=99, A=5 y 3 y Px=17 por solve_inverse_spectrum (2.o cero en k=680, misma figura que ES-03; desde 2026-12-23) |
 | ES-69 | coincide | `test_signals_exam_tanda2.py::test_es69_control_2021_05_reverberacion_sala` | p6 transcrita del enunciado |
-| ES-70 | coincide | `test_signals_exam_tanda2.py::test_es70_control_2021_12_edificio_identificacion` | solve_inverse_spectrum (picos de la figura); Ej1.1 por sampling.frequency_code_capacity (f_i=i·0.1 MHz, 2 habitatges por piso, fm=1 MHz; PDF oficial Segon control 21-12-2021); Ac en Nyquist: discrepancia registrada, no asertada |
+| ES-70 | coincide | `test_signals_exam_tanda2.py::test_es70_control_2021_12_edificio_identificacion` | solve_inverse_spectrum (picos de la figura, incluida Ac=20 en Nyquist desde 2026-12-23); Ej1.1 por sampling.frequency_code_capacity (f_i=i·0.1 MHz, 2 habitatges por piso, fm=1 MHz; PDF oficial Segon control 21-12-2021) |
 | ES-71 | coincide | `test_signals_exam_tanda2.py::test_es71_parcial_2021_12_usuarios_sincronizados_y_desincronizados` | tonos en Hz y usuario desincronizado por sample_tones (migrado) |
 | ES-72 | coincide | `test_signals_exam_tanda2.py::test_es72_parcial_2021_12_tren_triangular_dsf_potencia` | t mod 4 transcribe la periodicidad |
 | ES-73 | coincide | `test_signals_exam_tanda2.py::test_es73_control_2021_12_muestreo_triangular_pulsos` | /a_k/² por harmonic_powers del motor (migrado) |
@@ -94,7 +94,7 @@ Solo «coincide» y «errata de la fuente (motor correcto)» cuentan como resuel
 | ES-82 | coincide | `test_signals_exam_tanda2.py::test_es82_segundo_parcial_2024_fdm_lectura_figura` | L por solve_inverse_spectrum (5.o cero en k=0 transcrito); A, B, C por fdm_dft_reading.solve_fdm_branch_gains con el esquema del PDF oficial Segon Parcial 18-12-2024 (ramas A, B cos(2πn/4), C(−1)^n; H(f)=Π(f/16000)) |
 | ES-83 | coincide | `test_signals_exam_tanda2.py::test_es83_segundo_parcial_2024_cuadrada_pm2` | t mod 2 transcribe la periodicidad |
 | ES-84 | coincide | `test_signals_exam_tanda2.py::test_es84_segundo_parcial_2025_fir_eco10` | H(z) y p5[n+2] transcritos |
-| ES-85 | coincide | `test_signals_exam_tanda2.py::test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4` | t mod 2 transcribe la periodicidad |
+| ES-85 | parcial | `test_signals_exam_tanda2.py::test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4` | Ej1.6: L=250 y las ganancias A=2, B=4, C=3 no se comprueban (falta transcribir el esquema del enunciado) |
 | ES-86 | coincide | `test_signals_exam_tanda2.py::test_es86_control_2018_tdm_recuperacion_muestreo` | B, N, Tm simbólicos: cotas y tasa del multiplex por tdm_timing |
 | ES-87 | coincide | `test_signals_exam_tanda3.py::test_es87_parcial2022_cascada_h1_delta5_h1` | alpha simbólico: convolución exacta por SymbolicSequence; igualdad exacta con h2, h e y oficiales |
 | ES-88 | coincide | `test_signals_exam_tanda3.py::test_es88_control2023_media_movil_tonos_y_trapecio` | h, H, salida, Ey y Py=0 por el motor |

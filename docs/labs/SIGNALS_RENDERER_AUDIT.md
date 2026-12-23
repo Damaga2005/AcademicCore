@@ -1,6 +1,6 @@
 # Auditoría de renderers — SignalsLab (SIG-GAP-01 / SIG-GAP-02)
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Los renderers cambiaron después (2026-12-20 y 2026-12-22); las cifras de abajo son las de la auditoría. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Los renderers cambiaron después (2026-12-20 y 2026-12-22); las cifras de abajo son las de la auditoría. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4217 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 **Fecha:** 2026-12-18. **Rama:** `claude/modest-heisenberg-2ash32` (basada en `audit/signals-traceability`, sin merge de `main`).
 **Registro de pendientes:** [SIGNALS_PENDING_GAPS.md](SIGNALS_PENDING_GAPS.md).

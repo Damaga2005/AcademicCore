@@ -1,11 +1,11 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Señales y Sistemas (SIGNALS_LAB)
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Los recuentos de pruebas citados abajo son históricos. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Los recuentos de pruebas citados abajo son históricos. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4217 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 > Ver matriz de cobertura: [`SIGNALS_COVERAGE_MATRIX.md`](SIGNALS_COVERAGE_MATRIX.md).
 > **Estado**: núcleo SST y bloque TRS 230918 implementados y verificados (rama vigente `claude/modest-heisenberg-2ash32`; matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`, gate global en CI).
 > **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  
-> **Suite de pruebas** (2026-12-23, local, sin CI): 4215 tests de `tests/test_signals*.py` y `test_architecture.py`, 0 fallos, 9 omitidos o con fallo esperado; las cifras 520, 186 (2026-10-23) y 127 (2026-10-16) citadas más abajo son snapshots históricos fechados.
+> **Suite de pruebas** (2026-12-23, local, sin CI): 4217 tests de `tests/test_signals*.py` y `test_architecture.py`, 0 fallos, 9 omitidos o con fallo esperado; las cifras 520, 186 (2026-10-23) y 127 (2026-10-16) citadas más abajo son snapshots históricos fechados.
 > **Renderers (2026-12-19)**: auditoría por renderer, consumidores SVG (Qt, Chromium, Cairo) y límites en [`SIGNALS_RENDERER_AUDIT.md`](SIGNALS_RENDERER_AUDIT.md). SIG-GAP-01 y SIG-GAP-02 están verificados en los casos nombrados, con residuales explícitos: la CI está bloqueada por facturación, solo se ha probado Orca (texto, sin audio) y faltan casos oficiales de la regla 11 para varias gráficas. Cada gráfica tiene en su menú contextual, también accesible por teclado, «Exportar SVG…», «Exportar PNG…», «Exportar CSV…» y «Tabla de valores…». El menú también se abre con Shift+F10. Las curvas XY admiten zoom y desplazamiento en x y en y (teclado y rueda) y cursores A/B; el espectrograma, zoom en f. Las demás gráficas tienen lupa (+/−/0, flechas) y cursores de datos A/B. Todos los controles alcanzables con Tab tienen nombre accesible. La PSD y el espectrograma de la pestaña 5 comparten el eje de frecuencia. La pestaña 3 incluye la convolución animada; la 1, el barrido de f_m; la 2, F sobre el círculo unidad; y la 13, las regiones P_FA/P_D. Los SVG se han probado en Qt, Chromium, Cairo, Inkscape, librsvg, Firefox, WebKit, PDF, pdfLaTeX y en la ruta de impresión CUPS con impresora virtual. Cada gráfica §19 nueva tiene al menos un caso oficial de la regla 11 resuelto por el motor (ES-143a, ES-172..178). El 2026-12-19 la suite local daba 1897 tests (cifra histórica).
 > **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
 > **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
@@ -15,7 +15,7 @@
 
 ## Auditoría documental 2026-12-11
 
-La especificación maestra §§34–41 reconcilia código, continuaciones UPC y fronteras entre Señales, TRS 230918, Comunicaciones, Circuitos y Aerospace. Las cifras de pruebas anteriores a esta rama (186 en 2026-10-23, 127 en 2026-10-16) son snapshots históricos fechados; el cierre de aquella rama ejecutó 373 (hoy, 4215). La UI actual tiene 17 pestañas (catálogo canónico: `SIGNALS_UI_TABS.md`); los nombres internos de transmisión no deben confundirse con la asignatura oficial TRS (Tractament del Senyal).
+La especificación maestra §§34–41 reconcilia código, continuaciones UPC y fronteras entre Señales, TRS 230918, Comunicaciones, Circuitos y Aerospace. Las cifras de pruebas anteriores a esta rama (186 en 2026-10-23, 127 en 2026-10-16) son snapshots históricos fechados; el cierre de aquella rama ejecutó 373 (hoy, 4217). La UI actual tiene 17 pestañas (catálogo canónico: `SIGNALS_UI_TABS.md`); los nombres internos de transmisión no deben confundirse con la asignatura oficial TRS (Tractament del Senyal).
 
 ## 1. Principios Arquitectónicos y Reglas de Implementación
 

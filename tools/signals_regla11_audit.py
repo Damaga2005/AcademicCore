@@ -102,7 +102,7 @@ REVISADOS: dict = {
     "test_es72_parcial_2021_12_tren_triangular_dsf_potencia": ("cumple", "t mod 4 transcribe la periodicidad"),
     "test_es80_parcial_2023_onda_cuadrada_dk": ("excluido", "sin solución oficial utilizable: solución manuscrita del alumno, no oficial; y(t) aplicada por el test"),
     "test_es83_segundo_parcial_2024_cuadrada_pm2": ("cumple", "t mod 2 transcribe la periodicidad"),
-    "test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4": ("cumple", "t mod 2 transcribe la periodicidad"),
+    "test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4": ("cumple", "Ej1.6 frecuencias (L=250 entra como dato) y Ej2 por el motor; t mod 2 transcribe la periodicidad"),
     "test_es87_parcial2022_cascada_h1_delta5_h1": ("cumple", "alpha simbólico: convolución exacta por SymbolicSequence; igualdad exacta con h2, h e y oficiales"),
     "test_es102_parcial2024_suma_11_terminos": ("cumple", "H(0) y ceros k/11 con response_at; salidas oficiales"),
     "test_es103_parcial2024_signo_y_filtro_rect_modulado": ("cumple", "signum + generadores + through_impulse_response"),
@@ -137,8 +137,8 @@ REVISADOS: dict = {
     "test_es64_control_2018_sinusoide_enventanada_dft": ("cumple", "x[n]=3cos(2π0.2n) del enunciado"),
     "test_es65_control_2019_lectura_kg_frecuencias_amplitudes": ("cumple", "Frecuencias, L, T1 y amplitudes por solve_inverse_spectrum; el nulo k=220 es la lectura de figura citada por la solucion oficial (L=1000/20)."),
     "test_es66_control_2019_radar_n_minimo_y_muestreo": ("cumple", "fm, longitudes y Nmin por delay_estimation_plan"),
-    "test_es68_control_2020_12_periodicidad_ventana_triangular": ("cumple", "frecuencias por el motor; amplitud discrepante registrada, no asertada"),
-    "test_es70_control_2021_12_edificio_identificacion": ("cumple", "solve_inverse_spectrum (picos de la figura); Ej1.1 por sampling.frequency_code_capacity (f_i=i·0.1 MHz, 2 habitatges por piso, fm=1 MHz; PDF oficial Segon control 21-12-2021); Ac en Nyquist: discrepancia registrada, no asertada"),
+    "test_es68_control_2020_12_periodicidad_ventana_triangular": ("cumple", "frecuencias, L=99, A=5 y 3 y Px=17 por solve_inverse_spectrum (2.o cero en k=680, misma figura que ES-03; desde 2026-12-23)"),
+    "test_es70_control_2021_12_edificio_identificacion": ("cumple", "solve_inverse_spectrum (picos de la figura, incluida Ac=20 en Nyquist desde 2026-12-23); Ej1.1 por sampling.frequency_code_capacity (f_i=i·0.1 MHz, 2 habitatges por piso, fm=1 MHz; PDF oficial Segon control 21-12-2021)"),
     "test_es71_parcial_2021_12_usuarios_sincronizados_y_desincronizados": ("cumple", "tonos en Hz y usuario desincronizado por sample_tones (migrado)"),
     "test_es74_control_2023g10_pulsos_correlacion_continua": ("cumple", "pulsos de la figura transcritos"),
     "test_es76_parcial_2022_senoidal_dft_100_y_10": ("cumple", "tonos en Hz y alias por sample_tones (migrado)"),
@@ -418,7 +418,10 @@ def senales(ruta: Path) -> list:
 
 #: subpreguntas que el motor no resuelve, quitadas de la prueba (regla 11: «unsupported»):
 #: nombre de la prueba → lista de subpreguntas. Se cuentan aparte en el informe.
-NO_SOPORTADAS: dict = {}
+NO_SOPORTADAS: dict = {
+    "test_es85_segundo_parcial_2025_fdm_lectura_y_cuadrada4": [
+        "Ej1.6: L=250 y las ganancias A=2, B=4, C=3 no se comprueban (falta transcribir el esquema del enunciado)"],
+}
 
 #: Subpreguntas cuya respuesta oficial es una de infinitas válidas (la solución la
 #: declara elección de diseño o la da como «p. ej.»): no se pueden deducir del

@@ -169,17 +169,20 @@ def test_es68_control_2020_12_periodicidad_ventana_triangular():
     Oficial: Fp=1/10 (componentes en 2Fp y 3Fp, a1=0); L1=50 -> L=99;
     a2=5, a3=3; Px=17. Con fm=500 Hz: f0=50 Hz, T0=20 ms (2021).
 
-    El motor lee correctamente las FRECUENCIAS de los picos, pero su lectura
-    inversa con ventana triangular NO reproduce la normalizacion oficial
-    (devuelve A=10/6 y L=51): se asertan solo las frecuencias y se registra
-    la discrepancia de amplitud/longitud en el catalogo.
+    La figura es la de ES-03 (mismo ejercicio; PDF oficial): k=680 es el
+    2.o cero (``null_order=2``) y L = 2 L1 - 1. Hasta el 2026-12-23 esta
+    prueba lo transcribia como primer cero y no comprobaba las amplitudes.
     """
     inv = solve_inverse_spectrum(
-        N=2000, peaks=[(400, 125.0), (600, 75.0)], nulls=[680],
-        fm=500.0, window_hint=WindowKind.TRIANGULAR,
+        N=2000, peaks=[(400, 125.0), (600, 75.0)], nulls=[680], null_order=2,
+        fm=500.0, window_hint=WindowKind.TRIANGULAR, triangular_length_offset=-1,
     )
     assert inv.tones[0].f_hz == pytest.approx(100.0)
     assert inv.tones[1].f_hz == pytest.approx(150.0)
+    assert inv.L == 99
+    assert inv.tones[0].amplitude == pytest.approx(5.0)
+    assert inv.tones[1].amplitude == pytest.approx(3.0)
+    assert inv.average_power == pytest.approx(17.0)
 
 
 # --------------------------------------------------------------- 2021-05-25
@@ -214,8 +217,8 @@ def test_es70_control_2021_12_edificio_identificacion():
     """Segon control 21-12-2021 Ej1.5/1.6: fm=1 MHz, figura DFT N=2000 con picos
     k=397 |X|=150.267 y k=627 |X|=60.2532 (L=20). Oficial: fa=198.5 kHz,
     Aa=15.03; fb=313.5 kHz, Ab=6.03. Ej1.6: pico unico k=1000 -> 500 kHz.
-    (Amplitud oficial Ac=20 con el convenio de Nyquist |X|=A*L; el motor da
-    A=2|X|/L=40 en el bin de Nyquist: discrepancia registrada, no asertada.)
+    Amplitud oficial Ac=20 (en el bin de Nyquist |X|=A*L). Hasta el 2026-12-23
+    el motor daba 40: defecto corregido en ``solve_inverse_spectrum``.
 
     Regla 11 (2026-12-19): se quitaron las f_max de prueba (500/600 kHz) que
     elegia la prueba. Ej1.1 (antes subpregunta no soportada; enunciado en el PDF
@@ -235,6 +238,7 @@ def test_es70_control_2021_12_edificio_identificacion():
     assert t2.amplitude == pytest.approx(6.03, abs=5e-3)
     inv6 = solve_inverse_spectrum(N=2000, peaks=[(1000, 400.0)], fm=1000000.0, L_hint=20)
     assert inv6.tones[0].f_hz == pytest.approx(500000.0)
+    assert inv6.tones[0].amplitude == pytest.approx(20.0)
 
 
 # --------------------------------------------------------------- 2021-12-20
