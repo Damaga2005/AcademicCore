@@ -2,7 +2,8 @@
 """Un circuito digital escrito, una señal por línea, para el motor con retardos (UI-11, cronogramas).
 
 ``Y = A·B + C'`` son puertas y ``Q = D(dato, CLK)`` un biestable: ``D``, ``T``, ``JK``, ``SR`` o ``LATCH`` (dato, habilitación). ``↓CLK`` es el
-flanco de bajada; detrás pueden ir ``clr=…`` y ``pre=…`` (asíncronas, actúan cuando valen 1) e ``ini=1``. Lo que no se define es una entrada.
+flanco de bajada; detrás pueden ir ``clr=…`` y ``pre=…`` (asíncronas, actúan cuando valen 1) e ``ini=1``. Lo que no se define es una entrada;
+``entradas: DATO, B`` las nombra (hace falta si su nombre tiene varias letras seguidas) y les da orden.
 Las señales pueden depender unas de otras en cualquier orden, también en lazo."""
 
 from __future__ import annotations
@@ -197,12 +198,20 @@ def _bare(text: str) -> list[str]:
 
 
 def read(text: str) -> Net:
-    rows = []
+    rows: list[tuple[int, str, str]] = []
+    declared: dict[str, int] = {}
     for n, raw in enumerate(re.split(r"[\n;]", text), 1):
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
         m = _LINE.match(line)
+        said = re.fullmatch(r"entradas?\s*:(.*)", line, re.I)
+        if said:                                            # nombres de varias letras que no son productos
+            for x in (x.strip() for x in said.group(1).split(",")):
+                if not re.fullmatch(r"[A-Za-z_]+\d*", x) or len(x) > 16 or x.upper() in B.KEYWORDS:
+                    raise ValidationError(f"Línea {n}: «{x}» no sirve de nombre. Usa letras y, al final, cifras.")
+                declared[x] = n
+            continue
         if m is None:
             raise ValidationError(f"Línea {n}: se escribe una señal por línea, como «Y = A·B» o «Q = D(A, CLK)».")
         rows.append((n, m.group(1), m.group(2).strip()))
@@ -219,7 +228,10 @@ def read(text: str) -> Net:
         if name in names:
             raise ValidationError(f"Línea {n}: «{name}» ya está definida.")
         names.add(name)
-    reader = _Reader(names | {w for *_x, body in rows for w in _bare(body)})
+    for x, n in declared.items():
+        if x in names:
+            raise ValidationError(f"Línea {n}: «{x}» no es una entrada: está definida.")
+    reader = _Reader(names | set(declared) | {w for *_x, body in rows for w in _bare(body)})
     made: dict[str, Node | Flip] = {}
     for n, name, body in rows:
         m = _FF.match(body)
@@ -229,12 +241,12 @@ def read(text: str) -> Net:
             made[name] = reader.flip(m.group(1), m.group(2), n)
         else:
             made[name] = reader.expr(body, n)
-    inputs = [x for x in dict.fromkeys(reader.seen) if x not in made]
+    inputs = sorted((x for x in dict.fromkeys(reader.seen) if x not in made), key=lambda x: list(declared).index(x) if x in declared else len(declared))
     if not inputs:
         raise ValidationError("No hay ninguna entrada que dibujar: todas las señales están definidas.")
     if len(inputs) > MAX_INPUTS:
         raise ValidationError(f"Como mucho {MAX_INPUTS} entradas; hay {len(inputs)}.")
-    net = Net(tuple(inputs), made, texts={name: body for _n, name, body in rows}, notes=tuple(f"«{w}» se ha leído como {'·'.join(w)}. Si es una sola señal, ponle una minúscula o defínela." for w in dict.fromkeys(reader.split)))
+    net = Net(tuple(inputs), made, texts={name: body for _n, name, body in rows}, notes=tuple(f"«{w}» se ha leído como {'·'.join(w)}. Si es una sola señal, escribe antes «entradas: {w}»." for w in dict.fromkeys(reader.split)))
     clocks = net.clocks
     net.inputs = (*clocks, *(x for x in inputs if x not in clocks))
     _Builder(net).build()

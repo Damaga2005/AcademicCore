@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: logigrama (UI-11), en la rama `ui/qml-base`
+
+- Editor de logigramas en QML, con el mismo motor de dibujo que el de ventanas: puertas, biestables, buses, tres estados, visores y los bloques del catálogo (multiplexores, sumadores, memorias, ALU…) con sus datos.
+- Se prueba tocando las entradas. Se ve en orden qué puertas cambian y por qué, paso a paso sobre el dibujo, y si la salida puede parpadear.
+- Del dibujo salen la tabla de verdad o la de estados, el camino más largo, los transistores y los avisos. Se compara con una función escrita, y si no coincide se ve el caso.
+- Va y viene: de una tabla o un cronograma al dibujo, y del dibujo a la tabla para simplificarlo o al cronograma. Se guarda en JSON, SVG, PNG y BLIF, y se abren JSON y BLIF.
+- «Ordenar el dibujo» coloca las piezas de izquierda a derecha.
+- En el circuito escrito se pueden nombrar las entradas (`entradas: DATO, B`).
+- El editor de ventanas se ha partido en tres ficheros (`digital_editor.py`, `digital_lienzo.py`, `digital_pintura.py`) sin cambiar lo que hace.
+- Pruebas: `tests/test_logic_drawing.py` (circuitos al azar contra una evaluación y una simulación escritas en la prueba), `tests/test_digital_orden.py` y `tests/test_qml_logic_draw.py` (con ratón y teclado). Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: cronogramas (UI-11), en la rama `ui/qml-base`
 
 - Se escribe el circuito (puertas y biestables), se dibujan las entradas y el motor calcula las salidas con sus retardos. O se dibujan a mano y se corrigen, diciendo por qué falla cada tramo.

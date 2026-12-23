@@ -60,6 +60,6 @@ def install(engine: QQmlEngine, mode: str = "light", contrast: str = "normal",
     """Antes de cargar QML. Un singleton registrado solo valdría para un motor, y durante la
     migración hay un motor (QQuickWidget) por pantalla."""
     # registran los modelos de AcPlot, AcScene3D, AcTiming y AcSpectrogram, y lo que se pinta desde Python
-    from . import qml_formula, qml_gates, qml_plot, qml_scene3d, qml_sketch, qml_spectrogram, qml_timing, qml_wave_item  # noqa: F401
+    from . import qml_digital_canvas, qml_formula, qml_gates, qml_plot, qml_scene3d, qml_sketch, qml_spectrogram, qml_timing, qml_wave_item  # noqa: F401
 
     engine.rootContext().setContextProperty("Theme", apply_saved() if mode == "saved" else apply_theme(mode, contrast, vision))

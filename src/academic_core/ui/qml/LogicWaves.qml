@@ -25,6 +25,7 @@ Column {
         RowLayout {
             width: ask.inside
             Head { Layout.fillWidth: true; text: root.filed ? root.a.file : "Circuito" }
+            AcButton { objectName: "waveDraw"; visible: !root.filed; small: true; text: "Dibujarlo"; onClicked: { logicdraw.write(root.a.text); logic.go("draw") } }
             AcButton { objectName: "waveOpen"; small: true; text: root.filed ? "Abrir otra" : "Abrir una captura (CSV)"; onClicked: logicwaves.browse() }
             AcButton { objectName: "waveClose"; visible: root.filed; small: true; text: "Volver al circuito"; onClicked: logicwaves.closeFile() }
         }
@@ -37,7 +38,7 @@ Column {
         CodeArea { objectName: "waveText"; visible: !root.filed; width: ask.inside; lines: 3; name: "Circuito, una señal por línea"; value: root.a.text; onEdited: text => logicwaves.write(text) }
         WarnNote { objectName: "waveRefused"; visible: root.a.error !== ""; width: ask.inside; text: root.a.error }
         Repeater { model: root.filed ? [] : root.a.notes; Words { required property string modelData; width: ask.inside; color: Theme.warning_ink; text: modelData } }
-        Words { visible: !root.filed; width: ask.inside; font.pixelSize: 12; text: "Una señal por línea. Puertas: Y = A·B + C'. Biestables: D(dato, CLK), T(t, CLK), JK(j, k, CLK), SR(s, r, CLK) y LATCH(dato, habilitación). Con ↓CLK, flanco de bajada. Al final pueden ir clr=…, pre=… (actúan a 1) e ini=1. Lo que no definas es una entrada." }
+        Words { visible: !root.filed; width: ask.inside; font.pixelSize: 12; text: "Una señal por línea. Puertas: Y = A·B + C'. Biestables: D(dato, CLK), T(t, CLK), JK(j, k, CLK), SR(s, r, CLK) y LATCH(dato, habilitación). Con ↓CLK, flanco de bajada. Al final pueden ir clr=…, pre=… (actúan a 1) e ini=1. Lo que no definas es una entrada; si su nombre es una palabra, escribe antes «entradas: DATO»." }
         SimPick { visible: root.filed; key: "waveUnit"; label: "El tiempo del fichero está en"; field: 90; rows: root.a.units; current: root.a.unit; onPicked: id => logicwaves.unit(id) }
         Repeater { model: root.v.notes ?? []; Words { required property string modelData; width: ask.inside; text: modelData } }
     }
