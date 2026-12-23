@@ -100,6 +100,11 @@ def _simple(design: DigitalDesign) -> tuple[dict, dict[str, list[str]], dict[str
 
 def to_text(design: DigitalDesign) -> str:
     """El circuito en líneas, con las mismas puertas. Las que solo usa otra se escriben dentro de ella si al leerlo siguen siendo dos."""
+    return written(design)[0]
+
+
+def written(design: DigitalDesign) -> tuple[str, dict[str, str]]:
+    """El texto, y cómo se llama en él cada elemento de un bit que tiene nombre."""
     els, into, _origin = _simple(design)
     outs = [k for k, e in els.items() if e["type"] == OUTPUT]
     uses = Counter(s for t, ss in into.items() if els[t]["type"] != OUTPUT for s in ss)
@@ -187,7 +192,7 @@ def to_text(design: DigitalDesign) -> str:
     if not lines:
         raise ValidationError("Añade al menos una puerta o un biestable.")
     long = [name(k) for k in inputs if len(name(k).rstrip("0123456789")) > 1]
-    return "\n".join([*([f"entradas: {', '.join(name(k) for k in inputs)}"] if long else []), *lines])
+    return "\n".join([*([f"entradas: {', '.join(name(k) for k in inputs)}"] if long else []), *lines]), names
 
 
 # -- qué es

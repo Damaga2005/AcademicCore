@@ -22,10 +22,12 @@ Column {
         id: ask
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
-        RowLayout {
+        Head { width: ask.inside; text: root.filed ? root.a.file : "Circuito" }
+        Flow {
             width: ask.inside
-            Head { Layout.fillWidth: true; text: root.filed ? root.a.file : "Circuito" }
+            spacing: 6
             AcButton { objectName: "waveDraw"; visible: !root.filed; small: true; text: "Dibujarlo"; onClicked: { logicdraw.write(root.a.text); logic.go("draw") } }
+            AcButton { objectName: "waveToPlay"; small: true; text: "Usar como estímulos"; Accessible.description: root.filed ? "Prueba el logigrama con la captura" : "Recorre el logigrama con estas ondas"; onClicked: logicplay.fromWaves() }
             AcButton { objectName: "waveOpen"; small: true; text: root.filed ? "Abrir otra" : "Abrir una captura (CSV)"; onClicked: logicwaves.browse() }
             AcButton { objectName: "waveClose"; visible: root.filed; small: true; text: "Volver al circuito"; onClicked: logicwaves.closeFile() }
         }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: las ondas sobre el logigrama (UI-11), en la rama `ui/qml-base`
+
+- «Usar como estímulos», en «Cronogramas»: las entradas dibujadas recorren el logigrama tramo a tramo, a mano o solas. En cada paso se ve cada cable y cómo ha llegado el cambio.
+- Con una captura (CSV) se usa el dibujo que haya y se compara: dice en qué pasos no da lo mismo y cuáles no se pueden comparar.
+- Pruebas: `tests/test_logic_playback.py` (contra el cronograma con retardos en sus once ejemplos) y `tests/test_qml_logic_playback.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: averías (UI-11), en la rama `ui/qml-base`
 
 - «Tabla de verdad → circuito» tiene una tercera parte, «Averías»: un cable, o una sola entrada de puerta, que se queda a 0 o a 1.

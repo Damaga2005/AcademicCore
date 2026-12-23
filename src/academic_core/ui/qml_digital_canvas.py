@@ -107,6 +107,13 @@ class Board(LienzoDigital, QObject):
         self.toggled.emit(before, dict(self.live_inputs), state)
         self.update()
 
+    def replay(self, history: list[dict[str, int]], before: dict[str, int], state: dict) -> None:
+        """Pone el circuito como queda tras esa historia de entradas; ``before`` y ``state``, cómo estaba un paso antes."""
+        self.live_inputs, self._live_historia = dict(history[-1]), [dict(h) for h in history]
+        self._update_live()
+        self.toggled.emit(before, dict(self.live_inputs), state)
+        self.update()
+
     # -- cablear arrastrando
     def _port(self, p: QPointF, eid: str | None) -> str | None:
         """La salida que hay justo ahí; el cuerpo del elemento no cuenta: sirve para moverlo."""

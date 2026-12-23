@@ -2225,7 +2225,7 @@ Hecho — **Logigrama** (`application/logic_drawing.py`, `logic_parts.py`; `ui/q
 - Leer: tabla de verdad (hasta 6 bits de entrada), tabla de estados, camino más largo, transistores, avisos con su arreglo, y comparación con una función (hasta 12 bits, todas las filas).
 - Va a la tabla y al cronograma y viene de ellos. JSON, SVG, PNG y BLIF.
 
-Límites: en «Cómo llega el cambio» todas las puertas tardan 1; con tres estados no hay pasos ni texto; el parpadeo se estudia al cambiar una sola entrada; los transistores son los de puertas CMOS estáticas y no cuentan los biestables ni los bloques; la tabla de estados pide biestables con el mismo reloj, sin borrado asíncrono, y un inicio definido. «Usar como estímulos» (las ondas de un cronograma sobre el dibujo) no está. No se han pasado logigramas de examen con solución oficial por esta pantalla (regla 11).
+Límites: en «Cómo llega el cambio» todas las puertas tardan 1; con tres estados no hay pasos ni texto; el parpadeo se estudia al cambiar una sola entrada; los transistores son los de puertas CMOS estáticas y no cuentan los biestables ni los bloques; la tabla de estados pide biestables con el mismo reloj, sin borrado asíncrono, y un inicio definido. No se han pasado logigramas de examen con solución oficial por esta pantalla (regla 11).
 
 Hecho — **Estados** (`application/logic_states.py`; `ui/qml_logic_states.py`, `ui/qml_state_item.py`; `LogicStates.qml`). No está en la maqueta:
 
@@ -2271,6 +2271,13 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 - Practicar: leer una carta y escribirla.
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
+
+Hecho — **Usar como estímulos** (`application/logic_playback.py`; `ui/qml_logic_playback.py`, `LogicPlayback.qml`), de la maqueta:
+
+- Las ondas de un cronograma, paso a paso sobre el logigrama, con la explicación de cada cambio. Si el dibujo ya es ese circuito, se respeta.
+- Las de una captura real, contra el dibujo que haya: las columnas con nombre de salida se comparan al final de cada paso.
+
+Límites: los pasos no tienen retardos (los tiene el cronograma); 256 pasos y 24 señales; los biestables empiezan en su valor inicial, así que una captura empezada a medias puede no coincidir al principio; sin tres estados.
 
 Hecho — **Averías**, tercera parte de «Tabla de verdad → circuito» (`application/logic_faults.py`; `ui/qml_logic_faults.py`, `LogicFaults.qml`). No está en la maqueta:
 

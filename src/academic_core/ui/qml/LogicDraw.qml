@@ -199,6 +199,7 @@ Column {
                 Words { visible: text !== ""; font.pixelSize: 12; text: side.p.note }
             }
         }
+        Loader { active: logicplay.view.on; visible: active; width: board.inside; sourceComponent: LogicPlayback { width: board.inside } }
         WarnNote { objectName: "drawRefused"; visible: root.a.bad; width: board.inside; text: root.a.said }
         Words { objectName: "drawHint"; visible: text !== ""; width: board.inside; font.pixelSize: 12; text: !root.a.bad && root.a.said ? root.a.said : root.a.live ? "Pulsa una entrada para cambiarla. Arrastra el fondo para mover la vista; Ctrl y la rueda acercan." : root.wide ? "" : "Arrastra de una salida a un pin para unirlos, o suelta el cable encima de la puerta." }
         Flow {

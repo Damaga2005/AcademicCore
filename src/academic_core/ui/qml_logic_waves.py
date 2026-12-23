@@ -119,6 +119,22 @@ class LogicWavesBridge(_Saved):
         self._refused = W.failure(exc)
         self.changed.emit()
 
+    # -- lo que miran otras partes
+    @property
+    def found(self) -> W.Found | None:
+        return self._found
+
+    @property
+    def text(self) -> str:
+        return self._text
+
+    @property
+    def drawn(self) -> dict[str, str]:
+        return dict(self._drawn)
+
+    def refuse(self, exc) -> None:
+        self._refuse(exc)
+
     # -- el circuito
     @Slot(str)
     def write(self, text: str) -> None:
