@@ -14,13 +14,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from academic_core.ui.theme import live as _C
 from academic_core.ui.workspace import Tabs
 from academic_core.domain.signals.trs_noise_link import (
     LinkBudgetParameters,
     StageNoise,
-    compute_friis_cascade,
-    compute_link_budget,
 )
 from academic_core.domain.signals.rf_lines import (
     SParameterSweep,
@@ -32,6 +29,7 @@ from academic_core.ui.signals_plots import (
     SParameterPlotWidget,
     SmithChartPlotWidget,
 )
+from academic_core.ui.signals_report_style import status_class
 
 
 class TrsLinkBudgetTabMixin:
@@ -266,7 +264,7 @@ class TrsLinkBudgetTabMixin:
             misc_losses_db=0.5,
         )
 
-        rep = compute_link_budget(params)
+        rep = self.svc.trs_link_budget(params)
 
         # Friis Cascade example for Rx chain
         stages = [
@@ -274,7 +272,7 @@ class TrsLinkBudgetTabMixin:
             StageNoise("Filtre", gain_db=-2.0, noise_figure_db=2.0),
             StageNoise("Mesclador", gain_db=10.0, noise_figure_db=7.0),
         ]
-        friis_rep = compute_friis_cascade(stages)
+        friis_rep = self.svc.trs_friis_cascade(stages)
 
         if hasattr(self, "plot_trs_link_budget"):
             self.plot_trs_link_budget.set_budget_data(
@@ -290,13 +288,13 @@ class TrsLinkBudgetTabMixin:
         if hasattr(self, "plot_tabs_trs"):
             self.plot_tabs_trs.setCurrentIndex(0)
 
-        viable_color = f"{_C.success_ink}" if rep.link_viable else f"{_C.error_ink}"
+        viable_cls = status_class(rep.link_viable)
         viable_text = "ENLACE VIABLE (Margen Positivo)" if rep.link_viable else "ENLACE NO VIABLE (Potencia Insuficiente)"
 
         html_out = [
-            f"<h3>Balanç d'Enllaç de Ràdio (Link Budget)</h3>",
-            f"<p><b>Estado del Enlace</b>: <span style='color: {viable_color}; font-weight: bold; font-size: 15px;'>{viable_text}</span></p>",
-            f"<p><b>Margen de Desvanecimiento (Fade Margin)</b>: <span style='color: {viable_color}; font-weight: bold; font-size: 14px;'>{rep.fade_margin_db:+.2f} dB</span></p>",
+            "<h3>Balanç d'Enllaç de Ràdio (Link Budget)</h3>",
+            f"<p><b>Estado del Enlace</b>: <span class='{viable_cls} b xl'>{viable_text}</span></p>",
+            f"<p><b>Margen de Desvanecimiento (Fade Margin)</b>: <span class='{viable_cls} b lg'>{rep.fade_margin_db:+.2f} dB</span></p>",
             "<hr>",
             "<h4>Resumen de Potencias y Pérdidas:</h4>",
             "<ul>",
@@ -308,7 +306,7 @@ class TrsLinkBudgetTabMixin:
             f"<li><b>Figura de Mérito G/T</b>: <b>{rep.g_over_t_dbk:.2f} dB/K</b></li>",
             "</ul>",
             "<hr>",
-            f"<h4>Cascada de Friis del Receptor:</h4>",
+            "<h4>Cascada de Friis del Receptor:</h4>",
             f"<p>Ganancia total: <b>{friis_rep.total_gain_db:.1f} dB</b> | Figura de Ruido Cascada: <b>{friis_rep.cascade_noise_figure_db:.2f} dB</b> | Te: <b>{friis_rep.cascade_equivalent_temp_k:.1f} K</b></p>",
         ]
         self.txt_trs_link_res.setHtml("".join(html_out))

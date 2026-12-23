@@ -31,9 +31,12 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.conv import sinc
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus, require_member
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed, require_size
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +100,25 @@ class GibbsAnalysisReport:
     has_gibbs_ripple: bool
     smoothing_applied: SmoothingWindow
     attenuation_at_peak_pct: float
+    # Reference levels the overshoot is measured against (SIG-GAP-01: the
+    # Gibbs plot draws its theoretical bound at nominal_plateau +
+    # theoretical_overshoot_pct/100 * step_jump, not at plateau * 1.0895).
+    nominal_plateau: float = 1.0
+    step_jump: float = 2.0
+    has_discontinuity: bool = True
+
+    @property
+    def theoretical_bound_level(self) -> Optional[float]:
+        """Level of the Wilbraham-Gibbs bound: plateau + pct/100 * jump.
+
+        Added 2026-12-20 (SIG-GAP-03: the Gibbs plot computed this level by
+        hand). ``None`` when the waveform has no discontinuity or a reference
+        is not finite (no bound is drawn rather than a wrong one).
+        """
+        vals = (self.nominal_plateau, self.step_jump, self.theoretical_overshoot_pct)
+        if not self.has_discontinuity or not all(math.isfinite(v) for v in vals):
+            return None
+        return self.nominal_plateau + self.theoretical_overshoot_pct / 100.0 * self.step_jump
 
 
 # ---------------------------------------------------------------------------
@@ -114,6 +136,10 @@ class FourierSeriesSynthesizer:
         amplitude: float = 1.0,
     ) -> Tuple[float, List[HarmonicComponent]]:
         """Calculate exact theoretical Fourier coefficients (a0, [Harmonics 1..K]) for standard waveforms."""
+        require_finite("get_preset_harmonics", locals())
+        require_member(preset, WaveformPreset, "preset")
+        if isinstance(max_harmonics_K, bool) or not isinstance(max_harmonics_K, int) or not 1 <= max_harmonics_K <= 64:
+            raise SignalsError(SignalsStatus.INVALID, f"max_harmonics_K debe ser un entero de 1 a 64 (recibido {max_harmonics_K!r})")
         k_max = max(1, min(64, int(max_harmonics_K)))
         harmonics: List[HarmonicComponent] = []
         a0 = 0.0
@@ -252,8 +278,74 @@ class FourierSeriesSynthesizer:
         return a0, harmonics
 
     @staticmethod
+    def ideal_waveform(preset: WaveformPreset, f0: float, t_points: Sequence[float], amplitude: float = 1.0) -> List[float]:
+        """Exact periodic waveform whose Fourier series ``get_preset_harmonics`` gives.
+
+        With u = (t mod T0)/T0 in [0, 1):
+        square  A*sgn(sin) ; sawtooth  rising ramp 2A*u on [0, 1/2), 2A*(u-1) on [1/2, 1)
+        (sum of (2A/(pi k))(-1)^(k+1) sin) ; triangle (sine series) 4A*u, 2A-4A*u,
+        4A*(u-1) ; half-wave max(0, A sin) ; full-wave |A sin| ; pulse train A on
+        [0, 1/2), 0 after (also CUSTOM, which shares its coefficients).
+        Added 2026-12-19 (SIG-GAP-03): the Fourier tab drew its own "ideal" curve
+        and its sawtooth, triangle and rectified shapes disagreed with the series.
+        """
+        require_finite("ideal_waveform", locals())
+        require_member(preset, WaveformPreset, "preset")
+        f0 = float(f0)
+        if not math.isfinite(f0) or f0 <= 0.0:
+            raise ValueError("f0 must be finite and > 0")
+        A = float(amplitude)
+        out: List[float] = []
+        for t in t_points:
+            u = (float(t) * f0) % 1.0
+            if preset == WaveformPreset.SQUARE:
+                v = A if u < 0.5 else -A
+            elif preset == WaveformPreset.SAWTOOTH:
+                v = 2.0 * A * u if u < 0.5 else 2.0 * A * (u - 1.0)
+            elif preset == WaveformPreset.TRIANGLE:
+                if u < 0.25:
+                    v = 4.0 * A * u
+                elif u < 0.75:
+                    v = 2.0 * A - 4.0 * A * u
+                else:
+                    v = 4.0 * A * (u - 1.0)
+            elif preset == WaveformPreset.HALF_WAVE_RECTIFIED:
+                v = max(0.0, A * math.sin(2.0 * math.pi * u))
+            elif preset == WaveformPreset.FULL_WAVE_RECTIFIED:
+                v = abs(A * math.sin(2.0 * math.pi * u))
+            else:
+                v = A if u < 0.5 else 0.0
+            out.append(v)
+        return out
+
+    @staticmethod
+    @fail_closed
+    def period_grid(f0: float, n_periods: float = 2.0, num_points: int = 500) -> Tuple[float, List[float]]:
+        """(T0, t) with T0 = 1/f0 and ``num_points + 1`` instants evenly covering
+        [0, n_periods·T0] (2026-12-19, SIG-GAP-03: the Fourier tab built it)."""
+        f0 = float(f0)
+        if not math.isfinite(f0) or f0 <= 0.0 or not (n_periods > 0) or int(num_points) < 1:
+            raise ValueError("f0 > 0, n_periods > 0 and num_points >= 1 required")
+        t0 = 1.0 / f0
+        n = int(num_points)
+        require_size("period_grid", n)
+        if not math.isfinite(n_periods * t0):
+            raise ValueError("n_periods / f0 is not a finite time span")
+        return t0, [i * (n_periods * t0) / float(n) for i in range(n + 1)]
+
+    @staticmethod
+    def partial_power(a0: float, harmonics: Sequence[HarmonicComponent]) -> float:
+        """Parseval truncado: P_K = a0^2 + sum_k (a_k^2 + b_k^2)/2.
+
+        Added 2026-12-19 (SIG-GAP-03: la pestaña Fourier lo sumaba a mano).
+        """
+        require_finite("partial_power", locals())
+        return float(a0) * float(a0) + sum(h.power for h in harmonics)
+
+    @staticmethod
     def get_smoothing_weight(k: int, K: int, window: SmoothingWindow) -> float:
         """Calculate harmonic damping factor w_k for Gibbs ripple smoothing."""
+        require_member(window, SmoothingWindow, "window")
         if K <= 0 or window == SmoothingWindow.NONE:
             return 1.0
 
@@ -276,6 +368,7 @@ class FourierSeriesSynthesizer:
         return 1.0
 
     @classmethod
+    @fail_closed
     def evaluate_waveform(
         cls,
         a0: float,
@@ -285,6 +378,7 @@ class FourierSeriesSynthesizer:
         smoothing: SmoothingWindow = SmoothingWindow.NONE,
     ) -> List[float]:
         """Synthesize time-domain curve x(t) = a0 + sum w_k * [a_k*cos(2*pi*k*f0*t) + b_k*sin(2*pi*k*f0*t)]."""
+        require_finite("evaluate_waveform", locals())
         K = len(harmonics)
         two_pi_f0 = 2.0 * math.pi * f0
         weights = [cls.get_smoothing_weight(h.k, K, smoothing) for h in harmonics]
@@ -299,6 +393,7 @@ class FourierSeriesSynthesizer:
         return curve
 
     @classmethod
+    @fail_closed
     def analyze_gibbs(
         cls,
         preset: WaveformPreset = WaveformPreset.SQUARE,
@@ -308,6 +403,7 @@ class FourierSeriesSynthesizer:
         smoothing: SmoothingWindow = SmoothingWindow.NONE,
     ) -> GibbsAnalysisReport:
         """Measure the exact Gibbs overshoot, peak location, and mitigation factor."""
+        require_finite("analyze_gibbs", locals(), positive=("amplitude", "f0"))
         t0 = 1.0 / f0
         k_max = max(1, num_harmonics_K)
 
@@ -366,9 +462,13 @@ class FourierSeriesSynthesizer:
             has_gibbs_ripple=has_gibbs,
             smoothing_applied=smoothing,
             attenuation_at_peak_pct=attenuation_pct,
+            nominal_plateau=nominal_plateau,
+            step_jump=step_jump,
+            has_discontinuity=has_discontinuity,
         )
 
     @classmethod
+    @fail_closed
     def synthesize_audio_timbre(
         cls,
         a0: float,
@@ -379,6 +479,7 @@ class FourierSeriesSynthesizer:
         smoothing: SmoothingWindow = SmoothingWindow.NONE,
     ) -> List[float]:
         """Synthesize audio samples for harmonic series playback."""
+        require_finite("synthesize_audio_timbre", locals(), positive=("sample_rate",))
         n_samples = max(2, int(round(duration_s * sample_rate)))
         t_points = [n / float(sample_rate) for n in range(n_samples)]
         samples = cls.evaluate_waveform(a0, harmonics, f0, t_points, smoothing=smoothing)
@@ -411,10 +512,12 @@ class GaborUncertaintyEngine:
     """Evaluates the Gabor-Heisenberg time-frequency limit for discrete windows."""
 
     @staticmethod
+    @fail_closed
     def calculate_uncertainty(
         window_samples: Sequence[float], sample_rate: float
     ) -> GaborUncertaintyReport:
         """Compute RMS duration Delta_t, RMS bandwidth Delta_f, and uncertainty product Delta_t * Delta_f."""
+        require_finite("calculate_uncertainty", locals(), positive=("sample_rate",))
         N = len(window_samples)
         dt = 1.0 / sample_rate
         total_energy = sum(w * w for w in window_samples)

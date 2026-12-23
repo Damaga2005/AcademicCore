@@ -1,5 +1,7 @@
 # SIGNALS_LAB — Validación oficial regla 11: segunda tanda de exámenes/controles (SS-17)
 
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+
 Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados por el usuario
 (2018–2025). Tests nuevos: `tests/test_signals_exam_tanda2.py` (casos **ES-63..ES-86**,
 24 tests). No se renumera ES-01..ES-62.
@@ -33,6 +35,8 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
   fm=500 Hz) aserta las frecuencias; **las amplitudes oficiales (5, 3) y L=99 no las
   reproduce la lectura inversa del motor con ventana triangular (devuelve 10, 6 y
   L=51)**: discrepancia del motor registrada, no de la oficial.
+  *(Hoy, 2026-12-23: no era el motor. k=680 es el 2.º cero, como en ES-03; con esa
+  transcripción el motor da 5, 3, L=99 y Px=17, y ES-68 lo comprueba.)*
 - **2021-05-25**: Ej1.6 oficial escribe `5cos(2π200t)` tachado a mano y corregido a
   150t, y «Ao=0» por a1=0 (fundamental nulo): erratas de la propia solución registradas.
   Ej2.5-6 (cancelador) cubierto por ES-69 vía ReverberatorIIR(−1/2, 20).
@@ -41,6 +45,7 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
   amplitud oficial Ac=20 con el convenio de Nyquist |X|=A·L (doble banda lateral
   solapada); el motor devuelve 40 (A=2|X|/L) → **discrepancia del motor** registrada;
   ES-70 solo aserta la frecuencia 500 kHz.
+  *(Hoy, 2026-12-23: defecto corregido en el motor; da 20 y ES-70 lo comprueba.)*
 - **2021-12-20**: Ej2.4-6 (Xm(f), T≤12,5 µs, filtro ideal Π(f/(2Bx))) registrados;
   ES-72 aserta DSF, Pp y la condición de no solape en el límite.
 - **2023-05-23 (G10)**: Ej1 es el mismo ejercicio de pulsos que 2020-01-10 Ej2 de la
@@ -64,7 +69,9 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
   Ej1.5 L=100 se aserta por el mismo método de nulos en ES-85 (2025: L=250 por figura).
 - **2025-12-23**: Ej1.3 fm≥80 kHz registrada. ES-85: el tercer pico (k=1120) el motor
   lo pliega a 22 kHz (imagen de 28 kHz=F2·fm+3 kHz sobre Nyquist); la lectura oficial
-  (F1=0,25, A=2, B=4, C=3) queda registrada con esa salvedad. Ej2.4-5 (Sp, rx) registrados
+  (F1=0,25, A=2, B=4, C=3) queda registrada con esa salvedad.
+  *(Hoy: ES-85 consta como parcial: L=250 entra como dato y A, B y C no se comprueban.)*
+  *(También parciales: ES-70, ES-71 y ES-77; ver el catálogo.)* Ej2.4-5 (Sp, rx) registrados
   desde los coeficientes asertados.
 
 ## Conteo honesto de la tanda
@@ -74,6 +81,7 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
 - Ya cubierto antes: estimación de retardo 2019 (test_es02 previo); DFT seno
   enventanada como familia (ES-64/ES-76 son instancias nuevas con los datos de
   estos controles, no duplican ES-06/ES-09 previos).
+- *(Hoy: la de la ventana triangular era de transcripción y la del bin de Nyquist está corregida.)*
 - Discrepancias registradas (motor vs oficial): ventana triangular (2021 Ej1),
   bin de Nyquist (2021-12-21 Ej1.6), factor de modulación B (2024/2025 Ej1),
   plegado imagen >Nyquist (2025 Ej1). Erratas oficiales: tachadura 200→150 Hz y
@@ -83,3 +91,17 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
   2025 Ej1.7 en parte), símbolos α/td (2022 Ej2.3-6), Sp(f)/rx(f) dibujados.
 - SS-17 seguía **en curso** en esa fecha (cerrado el 2026-12-14 por decisión del usuario; ver nota de cierre en `SIGNALS_EXAMENES_GLOBAL.md`): pendiente lo que aporten siguientes tandas y los
   parciales anteriores de la primera tanda.
+
+## Auditoría estricta de la regla 11 (2026-12-19)
+
+Revisión a mano, prueba a prueba, de si el motor resuelve el ejercicio y la prueba solo
+transcribe enunciado y respuesta oficial (detalle y criterios en
+[`SIGNALS_REGLA11_AUDITORIA.md`](SIGNALS_REGLA11_AUDITORIA.md), generado por
+`python tools/signals_regla11_audit.py --write`). **Esta auditoría corrige a la baja los
+recuentos de «resuelto por el motor» de las secciones anteriores**: solo «cumple» cuenta
+como resuelto por el motor; «parcial» (la prueba hace parte de la solución: entradas
+deducidas, cuentas sobre la salida, barridos de un parámetro, fórmulas del valor pedido),
+«derivado» (la entrada es la respuesta oficial o una instancia elegida por la prueba),
+«sin motor» y «discrepancia» (la prueba aserta el valor del motor y no el oficial) no cuentan. Todas las pruebas de examen tienen veredicto a mano.
+
+- `test_signals_exam_tanda2.py` (24 pruebas): **cumple** 23 (ES-63, ES-64, ES-65, ES-66, ES-67, ES-68, ES-69, ES-70, ES-71, ES-72, ES-73, ES-74, ES-75, ES-76, ES-77, ES-78, ES-79, ES-81, ES-82, ES-83, ES-84, ES-85, ES-86); **excluido** 1 (ES-80).

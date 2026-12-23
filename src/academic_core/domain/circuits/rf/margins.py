@@ -55,6 +55,30 @@ def vswr(gamma: DecimalComplex, ctx=None) -> ScalarMargin:
     return ScalarMargin("FINITE", c.divide(c.add(Decimal(1), mag), c.subtract(Decimal(1), mag)))
 
 
+def vswr_from_load(z_norm: DecimalComplex, ctx=None) -> ScalarMargin:
+    """VSWR of a normalized load z = x + jy without forming 1 − |Gamma| (no cancellation).
+
+    1 − |Gamma|^2 = 4x/|z + 1|^2, so VSWR = (1 + |Gamma|)^2/(1 − |Gamma|^2)
+    = (|z + 1| + |z − 1|)^2 / (4x).  The classification is exact from the
+    sign of x: x > 0 -> FINITE; x = 0 -> UNSUPPORTED (|Gamma| = 1 exactly,
+    infinite VSWR); x < 0 -> UNSUPPORTED (active load); z = −1 -> UNSUPPORTED
+    (Gamma undefined).  ``vswr(gamma)`` forms 1 − |Gamma| and loses all digits
+    once 1 − |Gamma| < 10^−50; this form keeps the working relative precision
+    for every x > 0 (SIGNALS_FLOAT_DECIMAL_BOUND.md).  Added 2026-12-20."""
+    c = ctx or make_context()
+    _require_complex(z_norm, "z")
+    x = z_norm.re
+    if x == -1 and z_norm.im == 0:
+        return ScalarMargin("UNSUPPORTED", None, "Gamma undefined at z = -1")
+    if x == 0:
+        return ScalarMargin("UNSUPPORTED", None, "infinite VSWR at |Gamma| = 1 (Re z = 0)")
+    if x < 0:
+        return ScalarMargin("UNSUPPORTED", None, "VSWR undefined for active load (Re z < 0)")
+    one = DecimalComplex(Decimal(1), Decimal(0))
+    s = c.add((z_norm + one).modulus(), (z_norm - one).modulus())
+    return ScalarMargin("FINITE", c.divide(c.multiply(s, s), c.multiply(Decimal(4), x)))
+
+
 def return_loss_db(gamma: DecimalComplex, ctx=None) -> ScalarMargin:
     """RL = -20*log10(|Gamma|), |Gamma| > 0 finite (sign preserved:
     negative RL = return gain, documented). |Gamma| = 0 -> UNSUPPORTED

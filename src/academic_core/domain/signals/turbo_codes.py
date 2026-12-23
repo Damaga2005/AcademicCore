@@ -4,6 +4,8 @@ import random
 from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 # ---------------------------------------------------------------------------
 # Codigo turbo (RSC + BCJR max-log-MAP iterativo)
@@ -67,6 +69,7 @@ def turbo_encode(info_bits: Sequence[int], interleaver: Sequence[int]) -> Tuple[
     Sin terminacion de cola (estado inicial cero, decodificador con
     estados finales libres): convencion documentada del bloque.
     """
+    require_finite("turbo_encode", locals())
     info = _check_bits(info_bits)
     if len(interleaver) != len(info) or sorted(interleaver) != list(range(len(info))):
         raise SignalsError(SignalsStatus.INVALID, "El interleaver debe ser una permutacion de 0..n-1")
@@ -132,6 +135,7 @@ def _bcjr_logmap(sys_llr: Sequence[float], par_llr: Sequence[float], prior_llr: 
     return posterior, extrinsic
 
 
+@fail_closed
 def turbo_decode(
     sys_llr: Sequence[float],
     par1_llr: Sequence[float],
@@ -144,6 +148,7 @@ def turbo_decode(
     ``par2_llr`` esta en el orden entrelazado transmitido. Devuelve
     (bits decididos, LLR total final); L>0 -> bit 0.
     """
+    require_finite("turbo_decode", locals())
     n = len(sys_llr)
     if not (len(par1_llr) == n and len(par2_llr) == n):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "LLRs de igual longitud requeridos")
@@ -170,6 +175,7 @@ def turbo_decode(
 
 def llr_bpsk(samples: Sequence[float], noise_var: float) -> List[float]:
     """LLR=log(P0/P1) para BPSK bit0->-1, bit1->+1 en AWGN(sigma2): L=-2y/sigma2."""
+    require_finite("llr_bpsk", locals())
     if noise_var <= 0:
         raise SignalsError(SignalsStatus.INVALID, "noise_var debe ser > 0")
     return [-2.0 * float(y) / noise_var for y in samples]

@@ -1,9 +1,82 @@
-"""Lineas de transmision: parametros de linea, Gamma/Zin y solvers de stubs (simple/doble)."""
+"""Lineas de transmision: adaptador flotante sobre el motor RF canonico de CircuitsLab.
+
+SIG-GAP-07 (2026-12-20): las formulas con equivalente canonico se delegan en
+``academic_core.domain.circuits.rf`` (Decimal): longitud de onda y beta
+(``rf.primitives``), Gamma de carga y Zin (``rf.lines``), Gamma a lo largo de
+la linea (``rf.smith.rotate_along_line``), normalizacion (``rf.smith``), VSWR,
+perdidas de retorno y de desadaptacion (``rf.margins``) y distancia/longitud
+del stub simple (``rf.matching``).  Este modulo conserva solo la conversion de
+unidades (dB/m a Np/m), la presentacion (informes, trayectorias para la carta
+de Smith) y el stub doble, que no tiene forma cerrada en ``rf.matching`` y se
+contrasta con ``circuits.rf_lineas.calc_doble_stub``.
+
+Redondeo correcto certificado (2026-12-21, tercera ronda): cada valor devuelto es
+el double más cercano al valor exacto de la fórmula con las entradas leídas como
+los racionales exactos que son (``circuits.certified.rf_lines``, verificado en
+cada llamada por ``correct_rounding.certify``; si no se certifica, falla cerrado
+con ``CertificationError``).  El motor Decimal se sigue llamando para el dominio y
+el estado.  |Gamma| = 1 se decide de forma exacta con |Gamma|² racional: sin la
+banda de 8 epsilon ``UNIT_GAMMA_TOL`` (retirada).  Un Gamma dado en float se toma
+tal cual: 0.6 + 0.8j tiene |Gamma|² = 1 + 4.4e-17 exacto, luego es una carga
+activa (VSWR NaN); la reflexión total se da desde la carga (Re ZL = 0), con
+``calculate_vswr_from_load``.  Cuarta ronda (2026-12-21): también el ángulo de
+Gamma, el ancho de banda relativo y los stubs simple y doble
+(``certified.rf_matching``), sin las bandas |Gamma| < 1e-5 ("ya adaptada") ni
+Re ZL <= 1e-9: adaptada es ZL = Z0 y pasiva es Re ZL > 0, exactos.  Sólo los
+puntos de las trayectorias dibujadas en la carta de Smith siguen en float.
+
+Sin centinelas silenciosos: donde el canonico declara un valor no finito
+(VSWR con |Gamma| = 1, RL con Gamma = 0, Zin de una linea abierta resonante)
+el adaptador devuelve ``inf``; donde no esta definido (|Gamma| > 1 para VSWR
+o desadaptacion, ZL = -Z0) devuelve ``nan`` o lanza ``ZeroDivisionError``.
+Antes se devolvian 999, 120 dB, 40 dB, 1e9 ohm y Gamma = 1.
+"""
 from __future__ import annotations
 import cmath
 import math
 from dataclasses import dataclass, field
+from decimal import Decimal
+from fractions import Fraction
 from typing import List, Tuple
+
+from academic_core.domain.circuits.control.errors import ControlError
+from academic_core.domain.circuits.math import DecimalComplex
+from academic_core.domain.circuits.certified import rf_matching as _cmatch
+from academic_core.domain.circuits.certified import rf_lines as _crf
+from academic_core.domain.circuits.certified import smith_paths as _csmith
+from academic_core.domain.circuits.rf import lines as _rf_lines
+from academic_core.domain.circuits.rf import margins as _rf_margins
+from academic_core.domain.circuits.rf import matching as _rf_matching
+from academic_core.domain.circuits.rf import primitives as _rf_primitives
+from academic_core.domain.circuits.rf import smith as _rf_smith
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
+
+def _d(x: float) -> Decimal:
+    # exact binary value of the float (Decimal(repr(x)) would move it by up to 0.5 ulp)
+    return Decimal(float(x))
+
+
+def _dc(z: complex) -> DecimalComplex:
+    z = complex(z)
+    return DecimalComplex(_d(z.real), _d(z.imag))
+
+
+def _canon(fn, *args, **kwargs):
+    """Call the canonical engine, mapping its errors to the float API's."""
+    try:
+        return fn(*args, **kwargs)
+    except ControlError as exc:
+        if "singular" in str(exc).lower():
+            raise ZeroDivisionError(str(exc)) from exc
+        raise ValueError(str(exc)) from exc
+
+
+def _finite_complex(z: complex, name: str) -> complex:
+    z = complex(z)
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)):
+        raise ValueError(f"{name} must be finite.")
+    return z
 
 # Physical constants
 LIGHT_SPEED: float = 299792458.0  # m/s in vacuum
@@ -14,10 +87,55 @@ LIGHT_SPEED: float = 299792458.0  # m/s in vacuum
 # ---------------------------------------------------------------------------
 
 def calculate_wavelength(f_hz: float, vp: float = LIGHT_SPEED) -> float:
-    """Calculate guided wavelength lambda = vp / f (meters)."""
-    if f_hz <= 0.0 or vp <= 0.0:
+    """Guided wavelength lambda = vp / f (m), delegated to ``rf.primitives.wavelength``."""
+    if not (math.isfinite(f_hz) and math.isfinite(vp)) or f_hz <= 0.0 or vp <= 0.0:
         raise ValueError("Frequency and phase velocity must be strictly positive.")
-    return vp / f_hz
+    _canon(_rf_primitives.wavelength, _d(vp), _d(f_hz))
+    return _crf.wavelength(vp, f_hz)
+
+
+def phase_velocity_from_velocity_factor(vf: float) -> float:
+    """vp = VF * c0 (0 < VF <= 1). Added 2026-12-19 (SIG-GAP-03: was in the UI)."""
+    vf = float(vf)
+    if not math.isfinite(vf) or not 0.0 < vf <= 1.0:
+        raise ValueError("Velocity factor must lie in (0, 1].")
+    return vf * LIGHT_SPEED
+
+
+def reflection_polar_deg(gamma: complex) -> Tuple[float, float]:
+    """(|Gamma|, angle in degrees in (-180, 180]). Added 2026-12-19 (SIG-GAP-03)."""
+    g = complex(gamma)
+    if not (math.isfinite(g.real) and math.isfinite(g.imag)):
+        raise ValueError("Gamma must be finite.")
+    return _crf.magnitude(g), _crf.angle_deg(g)
+
+
+def normalized_impedance(z: complex, z0: float) -> complex:
+    """z = Z / Z0 (Smith-chart coordinates), delegated to ``rf.smith.normalize``."""
+    z = complex(z)
+    z0 = float(z0)
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)) or not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("Z must be finite and Z0 finite and > 0.")
+    _canon(_rf_smith.normalize, _dc(z), _dc(z0))
+    return _crf.normalize(z, z0)
+
+
+def impedance_from_normalized(z_norm: complex, z0: float) -> complex:
+    """Z = z * Z0, the inverse of :func:`normalized_impedance` (``rf.smith.denormalize``)."""
+    z = complex(z_norm)
+    z0 = float(z0)
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)) or not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("z must be finite and Z0 finite and > 0.")
+    _canon(_rf_smith.denormalize, _dc(z), _dc(z0))
+    return _crf.denormalize(z, z0)
+
+
+def fractional_bandwidth_pct(bandwidth_hz: float, center_hz: float) -> float:
+    """100 * B / f0. Added 2026-12-19 (SIG-GAP-03: was in the UI)."""
+    b, f0 = float(bandwidth_hz), float(center_hz)
+    if not (math.isfinite(b) and math.isfinite(f0)) or f0 <= 0.0 or b < 0.0:
+        raise ValueError("Bandwidth must be >= 0 and centre frequency > 0.")
+    return _crf.percent(b, f0)
 
 
 def calculate_propagation_constant(
@@ -25,29 +143,31 @@ def calculate_propagation_constant(
     vp: float = LIGHT_SPEED,
     alpha_db_m: float = 0.0,
 ) -> complex:
-    """Calculate complex propagation constant gamma = alpha + j*beta (1/m).
+    """Complex propagation constant gamma = alpha + j*beta (1/m).
 
-    Args:
-        f_hz: Frequency in Hz.
-        vp: Phase velocity in m/s (vp = c * velocity_factor).
-        alpha_db_m: Attenuation in dB/m.
+    beta = 2*pi*f/vp from ``rf.primitives.phase_constant``; alpha is the unit
+    conversion dB/m -> Np/m (alpha_Np = alpha_dB * ln(10)/20).  A negative
+    attenuation is rejected (it was silently taken as 0 before SIG-GAP-07).
     """
-    if f_hz <= 0.0 or vp <= 0.0:
+    if not (math.isfinite(f_hz) and math.isfinite(vp)) or f_hz <= 0.0 or vp <= 0.0:
         raise ValueError("Frequency and phase velocity must be strictly positive.")
-    beta = 2.0 * math.pi * f_hz / vp
-    # alpha in Nepers/m: alpha_Np = alpha_dB / (20 * log10(e)) = alpha_dB * ln(10)/20
-    alpha_np = (alpha_db_m * math.log(10.0) / 20.0) if alpha_db_m > 0.0 else 0.0
-    return complex(alpha_np, beta)
+    if not math.isfinite(alpha_db_m) or alpha_db_m < 0.0:
+        raise ValueError("Attenuation alpha_db_m must be finite and >= 0 dB/m.")
+    _canon(_rf_primitives.phase_constant, _d(vp), _d(f_hz))
+    return _crf.propagation_constant(f_hz, vp, alpha_db_m)  # α and β correctly rounded
 
 
 def load_reflection_coefficient(z_load: complex, z0: float = 50.0) -> complex:
-    """Calculate voltage reflection coefficient at load Gamma_L = (Z_L - Z_0) / (Z_L + Z_0)."""
-    if z0 <= 0.0:
+    """Gamma_L = (Z_L - Z_0) / (Z_L + Z_0), delegated to ``rf.lines.reflection_coefficient``.
+
+    Z_L = -Z_0 has no reflection coefficient: ZeroDivisionError (it returned
+    Gamma = 1 before SIG-GAP-07)."""
+    if not math.isfinite(z0) or z0 <= 0.0:
         raise ValueError("Reference impedance Z0 must be positive.")
-    den = z_load + z0
-    if abs(den) < 1e-12:
-        return complex(1.0, 0.0)
-    return (z_load - z0) / den
+    zl = _finite_complex(z_load, "Z_L")
+    res = _canon(_rf_lines.reflection_coefficient, _rf_lines.load_impedance(_dc(zl)), _dc(z0))
+    _canon(res.require_finite)
+    return _crf.reflection(zl, z0)  # rational: each component rounded once
 
 
 def reflection_at_distance(
@@ -55,68 +175,154 @@ def reflection_at_distance(
     gamma_prop: complex,
     distance_m: float,
 ) -> complex:
-    """Calculate reflection coefficient along line at distance d from load towards generator.
-
-    Gamma(d) = Gamma_L * exp(-2 * gamma * d)
-    """
-    if distance_m < 0.0:
+    """Gamma(d) = Gamma_L * exp(-2 * gamma * d), delegated to ``rf.smith.rotate_along_line``."""
+    if not math.isfinite(distance_m) or distance_m < 0.0:
         raise ValueError("Distance d must be non-negative.")
-    # exp(-2 * (alpha + j*beta) * d)
-    return gamma_load * cmath.exp(-2.0 * gamma_prop * distance_m)
+    gl = _finite_complex(gamma_load, "Gamma_L")
+    gp = _finite_complex(gamma_prop, "gamma")
+    _canon(_rf_smith.rotate_along_line, _dc(gl), _dc(gp), _d(distance_m))
+    return _crf.reflection_at_distance(gl, gp, distance_m)
 
 
+@engine_entry
 def input_impedance_line(
     z_load: complex,
     z0: float,
     gamma_prop: complex,
     distance_m: float,
 ) -> complex:
-    """Calculate input impedance of transmission line terminated in z_load.
+    """Input impedance of a line terminated in z_load, delegated to ``rf.lines.input_impedance``.
 
-    Z_in(d) = Z_0 * (Z_L + Z_0 * tanh(gamma * d)) / (Z_0 + Z_L * tanh(gamma * d))
-    """
-    if z0 <= 0.0:
+    Z_in(d) = Z_0 (Z_L cosh(gd) + Z_0 sinh(gd)) / (Z_0 cosh(gd) + Z_L sinh(gd)).
+    Each component is correctly rounded (``certified.rf_lines.input_impedance``); a lossless
+    line with a reactive load gives an exactly reactive Z_in.  For finite inputs and d > 0, tanh(gd)
+    is transcendental (Lindemann), so the exact pole and 0/0 cannot occur; the engine statuses
+    INFINITE/SINGULAR are still honoured if it reports them (before SIG-GAP-07 a 1e9 ohm sentinel
+    was returned whenever |denominator| < 1e-12)."""
+    if not math.isfinite(z0) or z0 <= 0.0:
         raise ValueError("Reference impedance Z0 must be positive.")
-    if distance_m < 0.0:
+    if not math.isfinite(distance_m) or distance_m < 0.0:
         raise ValueError("Distance d must be non-negative.")
-    if distance_m == 0.0:
-        return z_load
+    zl = _finite_complex(z_load, "Z_L")
+    gp = _finite_complex(gamma_prop, "gamma")
+    if gp.real < 0.0:
+        raise ValueError("Attenuation (Re gamma) must be >= 0.")
+    line = _canon(_rf_lines.LineZGamma, _dc(z0), _rf_lines.PropagationConstant(_d(gp.real), _d(gp.imag)),
+                  _d(distance_m))
+    res = _canon(_rf_lines.input_impedance, line, _rf_lines.load_impedance(_dc(zl)))
+    if res.status == "INFINITE":
+        return complex(math.inf, 0.0)
+    if res.status == "SINGULAR":
+        raise ZeroDivisionError("Zin singular (0/0) for this load and line")
+    return _crf.input_impedance(zl, z0, gp, distance_m)
 
-    gd = gamma_prop * distance_m
-    th = cmath.tanh(gd)
-    num = z_load + z0 * th
-    den = z0 + z_load * th
-    if abs(den) < 1e-12:
-        return complex(1e9, 0.0)  # Near infinite impedance
-    return z0 * (num / den)
+
+def _engine_margin(fn, gamma: complex) -> complex:
+    """Canonical margin call (domain and delegation); the value returned is the certified one."""
+    g = _finite_complex(gamma, "Gamma")
+    _canon(fn, _dc(g))
+    return g
 
 
 def calculate_vswr(gamma: complex) -> float:
-    """Calculate Voltage Standing Wave Ratio (VSWR / ROE) = (1 + |Gamma|) / (1 - |Gamma|)."""
-    mag = abs(gamma)
-    if mag >= 0.9999:
-        return 999.0
-    return (1.0 + mag) / (1.0 - mag)
+    """VSWR = (1 + |Gamma|) / (1 - |Gamma|), delegated to ``rf.margins.vswr``, correctly rounded.
+
+    |Gamma|² = 1 exactly -> inf; |Gamma|² > 1 -> nan (active load, undefined), both decided on the
+    exact rational |Gamma|² of the float input (no tolerance band since 2026-12-21; it was 8 epsilon,
+    and 1e-12 before 2026-12-20).  Before SIG-GAP-07 every |Gamma| >= 0.9999 gave 999."""
+    return _crf.vswr(_engine_margin(_rf_margins.vswr, gamma))
+
+
+def calculate_vswr_from_load(z_load: complex, z0: float = 50.0) -> float:
+    """VSWR of a load ZL on Z0 from the exact Gamma (not from a rounded Gamma).
+
+    Re ZL = 0 -> inf (total reflection, exact), Re ZL < 0 -> nan; ZL = -Z0 -> ZeroDivisionError.
+    Added 2026-12-21: from a reactive load, the rounded Gamma can have |Gamma|² = 1 ± 1e-16."""
+    if not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("Reference impedance Z0 must be positive.")
+    zl = _finite_complex(z_load, "Z_L")
+    z = _canon(_rf_smith.normalize, _dc(zl), _dc(z0))
+    _canon(_rf_margins.vswr_from_load, z)
+    return _crf.vswr_from_load(zl, z0)
+
+
+def calculate_return_loss_db_from_load(z_load: complex, z0: float = 50.0) -> float:
+    """RL = −20·log10|Gamma| from the exact Gamma of ZL on Z0 (reactive load -> exactly 0 dB)."""
+    if not math.isfinite(z0) or z0 <= 0.0:
+        raise ValueError("Reference impedance Z0 must be positive.")
+    zl = _finite_complex(z_load, "Z_L")
+    res = _canon(_rf_lines.reflection_coefficient, _rf_lines.load_impedance(_dc(zl)), _dc(z0))
+    _canon(_rf_margins.return_loss_db, _canon(res.require_finite))
+    return _crf.return_loss_db_from_load(zl, z0)
+
+
+@dataclass(frozen=True)
+class ReflectionSummary:
+    """Gamma, |Gamma|, angle and VSWR of a normalized load z = Z_L/Z0.
+
+    ``gamma`` is None (and the reals NaN) when Gamma is undefined: non-finite
+    z or z = -1. VSWR is +inf for |Gamma| = 1 (lossless termination, total
+    reflection) and NaN for |Gamma| > 1 (active load: VSWR not defined).
+    """
+
+    gamma: object  # Optional[complex]
+    magnitude: float
+    angle_deg: float
+    vswr: float
+
+
+@fail_closed
+def load_reflection_summary(z_norm: complex) -> ReflectionSummary:
+    """Gamma = (z - 1)/(z + 1) with no clamping and the VSWR classification.
+
+    Added 2026-12-20 (SIG-GAP-03: the Smith chart widget computed this);
+    Gamma comes from ``rf.smith.z_to_gamma`` (SIG-GAP-07).  Since 2026-12-20 the
+    classification is exact from the load, not from a rounded |Gamma|:
+    Re z > 0 -> finite VSWR from ``rf.margins.vswr_from_load`` (no 1 − |Gamma|
+    cancellation, so Re z = 1e-30 gives VSWR ≈ 2e30, not inf); Re z = 0 ->
+    |Gamma| = 1 exactly, VSWR = inf; Re z < 0 -> NaN.  z = −1 exactly (the only
+    point where Gamma is undefined) or non-finite z -> undefined.  It used a
+    1e-12 tolerance band for both decisions.  Since 2026-12-21 Gamma, |Gamma| and the VSWR are
+    correctly rounded (``certified.rf_lines``); the angle stays a float presentation value.
+    """
+    z = complex(z_norm)
+    nan = float("nan")
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)) or z == -1:
+        return ReflectionSummary(None, nan, nan, nan)
+    _canon(_rf_smith.z_to_gamma, _dc(z))
+    _canon(_rf_margins.vswr_from_load, _dc(z))
+    g = _crf.z_to_gamma(z)  # each component rounded once
+    mag = _crf.reflection_magnitude_from_load(z)  # from the exact Gamma: exactly 1.0 when Re z = 0
+    vswr = _crf.vswr_from_load(z)  # Re z = 0 -> inf, Re z < 0 -> nan, decided exactly
+    return ReflectionSummary(g, mag, math.degrees(cmath.phase(g)), vswr)
 
 
 def calculate_return_loss_db(gamma: complex) -> float:
-    """Calculate Return Loss in dB = -20 * log10(|Gamma|). High RL indicates good match."""
-    mag = abs(gamma)
-    if mag <= 1e-6:
-        return 120.0
-    if mag >= 1.0:
-        return 0.0
-    return -20.0 * math.log10(mag)
+    """RL = -20 log10 |Gamma|, delegated to ``rf.margins.return_loss_db``, correctly rounded.
+
+    Gamma = 0 -> inf; |Gamma| > 1 gives a negative RL (return gain), as the
+    canonical engine documents.  Before SIG-GAP-07: 120 dB below 1e-6 and 0
+    for every |Gamma| >= 1."""
+    g = _finite_complex(gamma, "Gamma")
+    if g == 0:
+        return math.inf
+    return _crf.return_loss_db(_engine_margin(_rf_margins.return_loss_db, g))
+
+
+def calculate_insertion_loss_db(s21: complex) -> float:
+    """IL = -20 log10 |S21|, delegated to ``rf.margins.insertion_loss_db`` (S21 = 0 -> inf), correctly rounded."""
+    s = _finite_complex(s21, "S21")
+    if s == 0:
+        return math.inf
+    return _crf.insertion_loss_db(_engine_margin(_rf_margins.insertion_loss_db, s))
 
 
 def calculate_mismatch_loss_db(gamma: complex) -> float:
-    """Calculate Mismatch Loss in dB = -10 * log10(1 - |Gamma|^2)."""
-    mag2 = abs(gamma) ** 2
-    if mag2 >= 0.9999:
-        return 40.0
-    if mag2 <= 1e-12:
-        return 0.0
-    return -10.0 * math.log10(1.0 - mag2)
+    """ML = -10 log10(1 - |Gamma|^2), delegated to ``rf.margins.mismatch_loss_db``, correctly rounded.
+
+    |Gamma|² = 1 exactly -> inf; |Gamma|² > 1 -> nan (exact decision, no tolerance band since
+    2026-12-21).  Before SIG-GAP-07: 40 dB for every |Gamma|^2 >= 0.9999."""
+    return _crf.mismatch_loss_db(_engine_margin(_rf_margins.mismatch_loss_db, gamma))
 
 
 # ---------------------------------------------------------------------------
@@ -155,6 +361,7 @@ class SingleStubReport:
     trajectory_solution2: List[complex] = field(default_factory=list)
 
 
+@engine_entry
 def solve_single_stub_matching(
     z_load: complex,
     z0: float = 50.0,
@@ -184,17 +391,22 @@ def solve_single_stub_matching(
 
     lam = calculate_wavelength(f_hz, vp)
     gamma_l = load_reflection_coefficient(z_load, z0)
-    mag_gamma = abs(gamma_l)
-    vswr_unmatched = calculate_vswr(gamma_l)
+    vswr_unmatched = calculate_vswr_from_load(z_load, z0)  # exact classification from the load
 
-    # Edge case: already matched
-    if mag_gamma < 1e-5:
+    # Edge case: already matched. No stub is needed, i.e. a stub that adds
+    # nothing: zero susceptance (shunt) or zero reactance (series). A shorted
+    # shunt stub or an open series stub does that at lambda/4, not at length 0
+    # (2026-12-20, SIG-GAP-03: length 0 was returned, which for a shunt short
+    # stub is a short circuit across the line).
+    # Exactly matched means Z_L == Z0: until 2026-12-21 any |Γ| < 1e-5 was called matched.
+    if complex(z_load) == complex(z0):
+        l_none = 0.25 if (topology, stub_type) in (("shunt", "short"), ("series", "open")) else 0.0
         sol = StubSolution(
             solution_index=1,
             distance_lambda=0.0,
             distance_m=0.0,
-            stub_length_lambda=0.0,
-            stub_length_m=0.0,
+            stub_length_lambda=l_none,
+            stub_length_m=l_none * lam,
             stub_susceptance=0.0,
             transformed_admittance=complex(1.0, 0.0),
             matched_input_z=complex(z0, 0.0),
@@ -215,120 +427,22 @@ def solve_single_stub_matching(
         )
 
     # Pure reactive or active load: Re{Z_L} <= 0 cannot be matched with a lossless stub tuner
-    if z_load.real <= 1e-9:
+    if z_load.real <= 0.0:
         raise ValueError(
             f"Load impedance Re{{Z_L}} = {z_load.real:.4f} must be strictly positive (passive load with dissipation) for lossless stub matching."
         )
 
-    # Near total reflection safeguard for numerical stability
-    if abs(mag_gamma - 1.0) < 1e-6:
-        mag_gamma = 0.9999
-
-    phi = cmath.phase(gamma_l)
-    solutions: List[StubSolution] = []
-
-    if topology == "shunt":
-        # Condition: Re{y(d)} = 1
-        # From Gamma(d) = |Gamma_L| * exp(j * (phi - 2*beta*d)):
-        # cos(phi - 2*beta*d) = -|Gamma_L|
-        psi = math.acos(-mag_gamma)  # in (0, pi)
-        # Two angles for (phi - 2*beta*d): -psi and +psi (mod 2*pi)
-        angles = [-psi, psi]
-
-        for idx, target_ang in enumerate(angles, start=1):
-            two_beta_d = (phi - target_ang) % (2.0 * math.pi)
-            d_lam = two_beta_d / (4.0 * math.pi)
-            if d_lam < 0.0:
-                d_lam += 0.5
-            d_lam = d_lam % 0.5
-            dist_m = d_lam * lam
-
-            # Transformed reflection coefficient at distance d
-            gamma_d = mag_gamma * cmath.exp(complex(0.0, target_ang))
-            # Normalized admittance y(d) = (1 - Gamma_d) / (1 + Gamma_d)
-            den_y = 1.0 + gamma_d
-            y_d = (1.0 - gamma_d) / den_y if abs(den_y) > 1e-12 else complex(1.0, 0.0)
-            b = y_d.imag
-
-            # Cancel susceptance: we need y_stub = -j * b
-            if stub_type == "short":
-                # Shorted stub admittance: Y_stub = -j * Y0 * cot(beta * l) => y_stub = -j * cot(beta * l)
-                # -j * cot(beta * l) = -j * b  =>  cot(beta * l) = b  =>  tan(beta * l) = 1 / b
-                if abs(b) < 1e-9:
-                    beta_l = math.pi / 2.0  # quarter wavelength short = open circuit (b=0)
-                else:
-                    beta_l = math.atan(1.0 / b)
-            else:  # open
-                # Open stub admittance: Y_stub = j * Y0 * tan(beta * l) => y_stub = j * tan(beta * l)
-                # j * tan(beta * l) = -j * b  =>  tan(beta * l) = -b
-                beta_l = math.atan(-b)
-
-            if beta_l < 0.0:
-                beta_l += math.pi
-            l_lam = (beta_l / (2.0 * math.pi)) % 0.5
-            length_m = l_lam * lam
-
-            # Total input admittance = y(d) + y_stub = 1 + j*b - j*b = 1.0 + j0.0
-            z_in_matched = z0 / complex(1.0, 0.0)
-
-            solutions.append(StubSolution(
-                solution_index=idx,
-                distance_lambda=d_lam,
-                distance_m=dist_m,
-                stub_length_lambda=l_lam,
-                stub_length_m=length_m,
-                stub_susceptance=-b,
-                transformed_admittance=y_d,
-                matched_input_z=z_in_matched,
-            ))
-
-    else:  # series topology
-        # Condition: Re{z(d)} = 1
-        # From Gamma(d) = |Gamma_L| * exp(j * (phi - 2*beta*d)):
-        # cos(phi - 2*beta*d) = +|Gamma_L|
-        psi = math.acos(mag_gamma)
-        angles = [-psi, psi]
-
-        for idx, target_ang in enumerate(angles, start=1):
-            two_beta_d = (phi - target_ang) % (2.0 * math.pi)
-            d_lam = two_beta_d / (4.0 * math.pi)
-            if d_lam < 0.0:
-                d_lam += 0.5
-            d_lam = d_lam % 0.5
-            dist_m = d_lam * lam
-
-            gamma_d = mag_gamma * cmath.exp(complex(0.0, target_ang))
-            # Normalized impedance z(d) = (1 + Gamma_d) / (1 - Gamma_d)
-            den_z = 1.0 - gamma_d
-            z_d = (1.0 + gamma_d) / den_z if abs(den_z) > 1e-12 else complex(1.0, 0.0)
-            x = z_d.imag
-
-            # Cancel reactance: z_stub = -j * x
-            if stub_type == "short":
-                # Shorted stub impedance: z_stub = j * tan(beta * l) => tan(beta * l) = -x
-                beta_l = math.atan(-x)
-            else:  # open
-                # Open stub impedance: z_stub = -j * cot(beta * l) => cot(beta * l) = x => tan(beta * l) = 1 / x
-                if abs(x) < 1e-9:
-                    beta_l = math.pi / 2.0
-                else:
-                    beta_l = math.atan(1.0 / x)
-
-            if beta_l < 0.0:
-                beta_l += math.pi
-            l_lam = (beta_l / (2.0 * math.pi)) % 0.5
-            length_m = l_lam * lam
-
-            solutions.append(StubSolution(
-                solution_index=idx,
-                distance_lambda=d_lam,
-                distance_m=dist_m,
-                stub_length_lambda=l_lam,
-                stub_length_m=length_m,
-                stub_susceptance=-x,
-                transformed_admittance=1.0 / z_d if abs(z_d) > 1e-12 else complex(1.0, 0.0),
-                matched_input_z=complex(z0, 0.0),
-            ))
+    # Distance and stub length from the canonical closed form (rf.matching):
+    # candidates (d, short) and (d, open) for each of the two roots.
+    canon_fn = _rf_matching.single_stub_shunt_match if topology == "shunt" else _rf_matching.single_stub_series_match
+    _canon(canon_fn, _dc(z_load), _d(z0), _d(2.0 * math.pi / lam))
+    # Correctly rounded from Z_L, Z0, f and vp (certified.rf_matching, 2026-12-21).  Historic order (kept for the
+    # UI and the exports): shunt -> the tap with positive susceptance y(d) first; series -> negative reactance first.
+    solutions = [
+        StubSolution(i, c.distance_lambda, c.distance_m, c.stub_length_lambda, c.stub_length_m, c.stub_value,
+                     c.transformed_admittance, complex(z0, 0.0))
+        for i, c in enumerate(_cmatch.single_stub(z_load, z0, f_hz, vp, topology, stub_type), start=1)
+    ]
 
     # Generate trajectories for Smith Chart plotting
     traj1 = _generate_matching_trajectory(gamma_l, solutions[0], topology, stub_type) if solutions else []
@@ -362,37 +476,9 @@ def _generate_matching_trajectory(
     Path 1: Rotation along transmission line from load to stub location.
     Path 2: Movement along constant conductance/resistance circle as stub cancels reactance.
     """
-    path: List[complex] = []
-    # 1. Line rotation: Gamma(s) = Gamma_L * exp(-j * 4 * pi * s) for s in [0, d_lambda]
-    d_lam = sol.distance_lambda
-    for k in range(n_points):
-        s = (k / max(1, n_points - 1)) * d_lam
-        g = gamma_l * cmath.exp(complex(0.0, -4.0 * math.pi * s))
-        path.append(g)
-
-    # 2. Stub addition: from y(d) to 1 + j0 (or z(d) to 1 + j0)
-    if topology == "shunt":
-        y_d = sol.transformed_admittance
-        b_init = y_d.imag
-        for k in range(1, n_points):
-            frac = k / max(1, n_points - 1)
-            b_curr = b_init * (1.0 - frac)
-            y_curr = complex(1.0, b_curr)
-            # Convert y back to Gamma: Gamma = (1 - y) / (1 + y)
-            g_curr = (1.0 - y_curr) / (1.0 + y_curr)
-            path.append(g_curr)
-    else:
-        # Series: z_curr = 1 + j * x_curr
-        z_d = 1.0 / sol.transformed_admittance if abs(sol.transformed_admittance) > 1e-12 else complex(1.0, 0.0)
-        x_init = z_d.imag
-        for k in range(1, n_points):
-            frac = k / max(1, n_points - 1)
-            x_curr = x_init * (1.0 - frac)
-            z_curr = complex(1.0, x_curr)
-            g_curr = (z_curr - 1.0) / (z_curr + 1.0)
-            path.append(g_curr)
-
-    return path
+    # Correctly rounded points (certified.smith_paths, 2026-12-22).
+    return _csmith.matching_path(gamma_l, sol.distance_lambda, sol.transformed_admittance,
+                                 topology != "shunt", n_points)
 
 
 @dataclass(frozen=True)
@@ -417,93 +503,63 @@ def solve_double_stub_matching(
     spacing_lambda: float = 0.375,  # 3*lambda/8 standard
     stub_type: str = "short",
 ) -> DoubleStubReport:
-    """Solve analytical double-stub impedance matching.
+    """Double-stub matching delegated to CircuitsLab ``rf_lineas.calc_doble_stub``.
 
-    Spacing d12 is fixed (typically 3*lambda/8 or lambda/8).
-    Returns stub lengths l1 and l2 in fractions of lambda.
+    The canonical engine is Decimal, gives both branches and verifies each
+    solution by an exact cascade.  The adapter keeps the historic report:
+    lengths l1, l2 in λ for the requested stub type, ordered by the first
+    stub's susceptance (ascending), and the forbidden conductance 1/sin²(βd).
+    It used to be a float solver of its own (SIG-GAP-07, 2026-12-20).
+
+    Domain:
+    * the spacing is taken modulo λ/2, since the closed form depends on
+      tan(βd);
+    * d ≡ 0 or λ/4 (mod λ/2) is rejected;
+    * a short load (Z_L = 0, infinite conductance) is reported as not
+      matchable;
+    * Re{Z_L} <= 0 is rejected.
     """
+    require_finite("solve_double_stub_matching", locals())
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.rf_lineas import calc_doble_stub
+
     if z0 <= 0.0 or f_hz <= 0.0 or vp <= 0.0:
         raise ValueError("Parameters must be strictly positive.")
-
-    # Normalized load admittance
-    z_norm = z_load / z0
-    y_load = 1.0 / z_norm if abs(z_norm) > 1e-12 else complex(1e9, 0.0)
-    g_l = y_load.real
-    b_l = y_load.imag
-
-    # For spacing d, forbidden region in conductance:
-    # g_L > 1 / sin^2(beta * d)
-    theta = 2.0 * math.pi * spacing_lambda
-    sin_theta = math.sin(theta)
-    cos_theta = math.cos(theta)
-    sin2 = sin_theta ** 2
-    g_limit = 1.0 / sin2 if sin2 > 1e-9 else float("inf")
-
-    if g_l > g_limit:
-        return DoubleStubReport(
-            z_load=z_load,
-            z0=z0,
-            frequency_hz=f_hz,
-            spacing_lambda=spacing_lambda,
-            stub_type=stub_type,
-            is_matchable=False,
-            forbidden_conductance_limit=g_limit,
-            solutions=[],
-        )
-
-    if z_load.real <= 1e-9:
+    if stub_type not in ("short", "open"):
+        raise ValueError("stub_type must be 'short' or 'open'")
+    if not math.isfinite(spacing_lambda) or spacing_lambda <= 0.0:
+        raise ValueError("spacing_lambda must be finite and > 0")
+    d_mod = _d(spacing_lambda) % Decimal("0.5")
+    if Fraction(float(spacing_lambda)) % Fraction(1, 2) == 0:
+        # d = n·λ/2: both stubs sit at the same admittance (sin θ = 0).
+        raise ValueError("double-stub spacing must not be a multiple of lambda/2")
+    z = complex(z_load)
+    if not (math.isfinite(z.real) and math.isfinite(z.imag)):
+        raise ValueError("z_load must be finite")
+    if z == 0:
+        return DoubleStubReport(z_load=z_load, z0=z0, frequency_hz=f_hz, spacing_lambda=spacing_lambda,
+                                stub_type=stub_type, is_matchable=False,
+                                forbidden_conductance_limit=_cmatch.forbidden_conductance(spacing_lambda),
+                                solutions=[])
+    if z.real <= 0.0:
         raise ValueError(
-            f"Load impedance Re{{Z_L}} = {z_load.real:.4f} must be strictly positive (passive load with dissipation) for double-stub matching."
+            f"Load impedance Re{{Z_L}} = {z.real:.4f} must be strictly positive (passive load with dissipation) for double-stub matching."
         )
-
-    # Standard analytical solution (Pozar Microwave Engineering Eq 5.16-5.17)
-    # y1 = g_L + j*(b_L + b1)
-    # After distance d: Re{y2} = 1
-    # Solves for b1:
-    radicand = max(0.0, g_l * (1.0 - g_l * sin2))
-    term = math.sqrt(radicand)
-    # Two values of b1:
-    b1_sol = [
-        -b_l + (cos_theta - term) / sin_theta,
-        -b_l + (cos_theta + term) / sin_theta,
-    ]
-
-    sols: List[Tuple[float, float]] = []
-    for b1 in b1_sol:
-        # Then calculate b2 from matching condition at stub 2
-        y1 = complex(g_l, b_l + b1)
-        # Transform y1 across line of length d:
-        # y2 = (y1 + j*tan(theta)) / (1 + j*y1*tan(theta))
-        tan_th = math.tan(theta)
-        num = y1 + complex(0.0, tan_th)
-        den = 1.0 + complex(0.0, tan_th) * y1
-        y2 = num / den if abs(den) > 1e-12 else complex(1.0, 0.0)
-        b2 = -y2.imag
-
-        # Convert b1 and b2 to stub lengths l1 and l2
-        def b_to_l(b_val: float) -> float:
-            if stub_type == "short":
-                # y_stub = -j*cot(beta*l) = j*b_val => tan(beta*l) = -1/b_val
-                beta_l = math.atan(-1.0 / b_val) if abs(b_val) > 1e-9 else math.pi / 2.0
-            else:
-                # y_stub = j*tan(beta*l) = j*b_val => tan(beta*l) = b_val
-                beta_l = math.atan(b_val)
-            if beta_l < 0.0:
-                beta_l += math.pi
-            return (beta_l / (2.0 * math.pi)) % 0.5
-
-        l1 = b_to_l(b1)
-        l2 = b_to_l(b2)
-        sols.append((l1, l2))
-
+    sign = "+" if z.imag >= 0 else "-"
+    zl_txt = f"{_d(z.real)}{sign}{_d(abs(z.imag))}j"
+    try:
+        calc_doble_stub(zl_txt, f"{_d(z0)} ohm", str(d_mod))
+    except EntradaInvalida as exc:
+        raise ValueError(str(exc)) from exc
+    matchable, sols = _cmatch.double_stub(z, z0, spacing_lambda, stub_type)
     return DoubleStubReport(
         z_load=z_load,
         z0=z0,
         frequency_hz=f_hz,
         spacing_lambda=spacing_lambda,
         stub_type=stub_type,
-        is_matchable=True,
-        forbidden_conductance_limit=g_limit,
+        is_matchable=matchable,
+        forbidden_conductance_limit=_cmatch.forbidden_conductance(spacing_lambda),
         solutions=sols,
     )
 

@@ -11,6 +11,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
+from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
+    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.signals_plot_common import _rgba, _tok
 
@@ -128,6 +133,18 @@ class FrequencyResponsePlotWidget(QWidget):
                 p.drawText(QRectF(x_pos - 15, plot.bottom() + 4, 30, 16), int(Qt.AlignmentFlag.AlignCenter), f"{F_tick:.1f}")
 
 
+def _db_axis_range(values, floor: float = -120.0, top_min: float = 5.0):
+    """(min_db, max_db, n_below): auto range with a floor; n_below counts clipped samples."""
+    fin = finite_values(values)
+    if not fin:
+        return floor, top_min, 0
+    max_db = max(top_min, max(fin) + 3.0)
+    min_db = max(floor, min(fin) - 5.0)
+    if max_db - min_db < 10.0:
+        min_db = max_db - 10.0
+    return min_db, max_db, sum(1 for v in fin if v < min_db)
+
+
 def export_frequency_response_svg(
     freqs_F: Sequence[float],
     mag_db: Sequence[float],
@@ -136,53 +153,62 @@ def export_frequency_response_svg(
     width: int = 500,
     height: int = 250,
 ) -> str:
-    """Generate scalable vector SVG for frequency response."""
+    """Generate scalable vector SVG for frequency response.
+
+    Contract (SIG-GAP-02): dB axis auto-ranges with a −120 dB floor; samples
+    below it are clipped by the plot area (not moved) and counted in a
+    visible ``class="note"``; non-finite samples (e.g. −inf dB) break the
+    trace (``class="data-mag"``); ``template_bounds = (Fp, Fa, Ap, Aa)``
+    draws the passband ``[F_min, Fp]`` × ``[−Ap, 0]`` dB and stopband
+    ``[Fa, F_max]`` × ``(−∞, −Aa]`` regions over the actual frequency span
+    plus their tolerance lines (``class="tolerance"``).
+    """
     ml, mr, mt, mb = 52, 20, 32, 28
     pw, ph = width - ml - mr, height - mt - mb
-    if not freqs_F or not mag_db:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
+    f_ok = finite_values(freqs_F)
+    runs = finite_runs(freqs_F, mag_db)
+    if not f_ok or not runs:
+        return svg_empty(width, height)
 
-    min_F, max_F = min(freqs_F), max(freqs_F)
-    min_db, max_db = max(-80.0, min(mag_db) - 5.0), max(5.0, max(mag_db) + 3.0)
+    min_F, max_F = min(f_ok), max(f_ok)
+    rng = [y for r in runs for _, y in r]
+    if template_bounds and all(is_finite(v) for v in template_bounds):
+        rng += [-abs(float(template_bounds[2])), -abs(float(template_bounds[3]))]
+    min_db, max_db, n_below = _db_axis_range(rng)
 
     def sx(F: float) -> float:
         return ml + (F - min_F) / max(1e-6, max_F - min_F) * pw
 
     def sy(db: float) -> float:
-        clamped = max(min_db, min(max_db, db))
-        return mt + ph - (clamped - min_db) / (max_db - min_db) * ph
+        return mt + ph - (db - min_db) / (max_db - min_db) * ph
+
+    def sy_c(db: float) -> float:
+        return sy(clamp(db, min_db, max_db))
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
-        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("fr-clip", ml, mt, pw, ph),
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{svg_text(title)}</text>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
+    svg += svg_y_ticks(nice_ticks(min_db, max_db, 5), sy, ml, ml + pw, color=_C.secondary, grid_color=_C.hairline)
+    svg += svg_x_ticks(nice_ticks(min_F, max_F, 5), sx, mt, mt + ph, color=_C.secondary, grid_color=_C.hairline)
 
-    # Y-axis dB gridlines
-    for db_val in (0.0, -20.0, -40.0, -60.0, -80.0):
-        if min_db <= db_val <= max_db:
-            yp = sy(db_val)
-            svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-            svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{int(db_val)}</text>')
-
-    # X-axis normalized frequency ticks
-    for i in range(6):
-        f_val = min_F + i * (max_F - min_F) / 5.0
-        xp = sx(f_val)
-        svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{f_val:.2f}</text>')
-
-    if template_bounds:
-        Fp, Fa, ap, aa = template_bounds
-        svg.append(f'<rect x="{sx(0.0):.1f}" y="{sy(0.0):.1f}" width="{sx(Fp) - sx(0.0):.1f}" height="{sy(-ap) - sy(0.0):.1f}" fill="{_rgba("success_ink", 0.18)}"/>')
-        svg.append(f'<rect x="{sx(Fa):.1f}" y="{sy(-aa):.1f}" width="{sx(0.5) - sx(Fa):.1f}" height="{(mt + ph) - sy(-aa):.1f}" fill="{_rgba("error_ink", 0.18)}"/>')
-        svg.append(f'<text x="{sx(Fp):.1f}" y="{sy(0.0) - 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fp={Fp:.2f}</text>')
-        svg.append(f'<text x="{sx(Fa):.1f}" y="{sy(-aa) - 4:.1f}f" fill="{_C.error_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fa={Fa:.2f}</text>')
-
-    pts = " ".join(f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db))
-    svg.append(f'<polyline points="{pts}f" fill="none" stroke="{_C.accent}" stroke-width="2.2" stroke-linecap="round"/>')
+    svg.append('<g clip-path="url(#fr-clip)">')
+    if template_bounds and all(is_finite(v) for v in template_bounds):
+        Fp, Fa, ap, aa = (float(v) for v in template_bounds)
+        x_p0, x_p1 = sx(min_F), sx(clamp(Fp, min_F, max_F))
+        x_a0, x_a1 = sx(clamp(Fa, min_F, max_F)), sx(max_F)
+        svg.append(f'<rect class="template-pass" x="{x_p0:.1f}" y="{sy_c(0.0):.1f}" width="{max(0.0, x_p1 - x_p0):.1f}" height="{max(0.0, sy_c(-abs(ap)) - sy_c(0.0)):.1f}" fill="{_rgba("success_ink", 0.18)}"/>')
+        svg.append(f'<rect class="template-stop" x="{x_a0:.1f}" y="{sy_c(-abs(aa)):.1f}" width="{max(0.0, x_a1 - x_a0):.1f}" height="{max(0.0, (mt + ph) - sy_c(-abs(aa))):.1f}" fill="{_rgba("error_ink", 0.18)}"/>')
+        svg.append(f'<line class="tolerance" x1="{x_p0:.1f}" y1="{sy(-abs(ap)):.1f}" x2="{x_p1:.1f}" y2="{sy(-abs(ap)):.1f}" stroke="{_C.success_ink}" stroke-width="1" stroke-dasharray="4,2"/>')
+        svg.append(f'<line class="tolerance" x1="{x_a0:.1f}" y1="{sy(-abs(aa)):.1f}" x2="{x_a1:.1f}" y2="{sy(-abs(aa)):.1f}" stroke="{_C.error_ink}" stroke-width="1" stroke-dasharray="4,2"/>')
+        svg.append(f'<text x="{x_p1:.1f}" y="{sy_c(0.0) - 4:.1f}" fill="{_C.success_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fp={Fp:.3g}</text>')
+        svg.append(f'<text x="{x_a0:.1f}" y="{sy_c(-abs(aa)) - 4:.1f}" fill="{_C.error_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fa={Fa:.3g}</text>')
+    svg += svg_polylines(runs, sx, sy, f'class="data-mag" fill="none" stroke="{_C.accent}" stroke-width="2.2" stroke-linecap="round"')
+    svg.append('</g>')
+    if n_below:
+        svg.append(f'<text class="note" x="{ml + pw:.1f}" y="22" fill="{_C.secondary}" font-size="8" text-anchor="end">{n_below} muestra(s) &lt; {min_db:.0f} dB fuera de escala</text>')
     svg.append("</svg>")
-    return "\n".join(svg)
-
-
+    return svg_portable("\n".join(svg))

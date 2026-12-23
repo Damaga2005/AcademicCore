@@ -1,19 +1,14 @@
 """Pestana 10 (parte stubs): adaptacion con stubs, barrido y Touchstone."""
 
 from __future__ import annotations
-import cmath
-import math
+
+import html
+
 from PySide6.QtWidgets import (
     QFileDialog,
 )
-from academic_core.ui.theme import live as _C
-from academic_core.domain.signals.rf_lines import (
-    calculate_return_loss_db,
-    export_touchstone_s2p,
-    parse_touchstone_s2p,
-    simulate_stub_matched_network,
-    solve_single_stub_matching,
-)
+
+from academic_core.domain.signals.errors import SignalsError
 
 
 class TrsStubMatchingTabMixin:
@@ -61,13 +56,13 @@ class TrsStubMatchingTabMixin:
         f_mhz = self.spin_trs_rf_freq.value()
         f_hz = f_mhz * 1e6
         vf = self.spin_trs_vf.value()
-        vp = 299792458.0 * vf
+        vp = self.svc.phase_velocity_from_velocity_factor(vf)
 
         top_str = "shunt" if self.combo_trs_topology.currentIndex() == 0 else "series"
         term_str = "short" if self.combo_trs_stub_term.currentIndex() == 0 else "open"
 
         z_load = complex(rl, xl)
-        rep = solve_single_stub_matching(
+        rep = self.svc.trs_rf_single_stub(
             z_load=z_load,
             z0=z0,
             f_hz=f_hz,
@@ -79,7 +74,8 @@ class TrsStubMatchingTabMixin:
 
         # Update Smith Chart
         if hasattr(self, "plot_trs_smith"):
-            self.plot_trs_smith.set_load_impedance(r_norm=rl / z0, x_norm=xl / z0, z0=z0)
+            z_norm = self.svc.normalized_impedance(complex(rl, xl), z0)
+            self.plot_trs_smith.set_load_impedance(r_norm=z_norm.real, x_norm=z_norm.imag, z0=z0)
             if rep.solutions:
                 self.plot_trs_smith.set_matching_trajectory(rep.trajectory_solution1)
                 self.last_stub_solution = rep.solutions[0]
@@ -89,9 +85,9 @@ class TrsStubMatchingTabMixin:
 
         lam_mm = rep.wavelength_m * 1000.0
         gamma_l = rep.gamma_load
-        mag_gamma = abs(gamma_l)
-        ang_deg = math.degrees(cmath.phase(gamma_l))
-        rl_db = calculate_return_loss_db(gamma_l)
+        mag_gamma, ang_deg = self.svc.reflection_polar_deg(gamma_l)
+        rl_db = self.svc.return_loss_db_from_load(complex(rl, xl), z0)
+        z_norm_txt = self.svc.normalized_impedance(complex(rl, xl), z0)
 
         html_out = [
             "<h3>Adaptació d'Impedàncies amb Stub Simple (Single-Stub Tuner)</h3>",
@@ -102,8 +98,8 @@ class TrsStubMatchingTabMixin:
             f"<p><b>Longitud d'Ona Guíada λ</b>: <b>{lam_mm:.2f} mm</b> (vp = {vp / 1e8:.2f}·10⁸ m/s)</p>",
             "<hr>",
             f"<h4>Solucions de Disseny ({self.combo_trs_topology.currentText()} - {self.combo_trs_stub_term.currentText()}):</h4>",
-            "<table border='1' cellspacing='0' cellpadding='6' style='border-collapse:collapse; width:100%;'>",
-            f"<tr style='background-color:{_C.field}; color:{_C.accent}; font-weight:bold;'>"
+            "<table class='grid' border='1' cellspacing='0' cellpadding='6'>",
+            "<tr class='th-acc'>"
             "<th>Solució</th><th>Distància d (λ)</th><th>Distància d (mm)</th>"
             "<th>Longitud Stub l (λ)</th><th>Longitud Stub l (mm)</th><th>Susceptància / Reactància</th><th>Z_in Matched</th></tr>",
         ]
@@ -120,7 +116,7 @@ class TrsStubMatchingTabMixin:
                 f"<td><b>{s.stub_length_lambda:.4f} λ</b></td>"
                 f"<td><b>{l_mm:.2f} mm</b></td>"
                 f"<td>{s.stub_susceptance:+.3f}</td>"
-                f"<td style='color:{_C.success_ink}; font-weight:bold;'>50.0 + j0.0 Ω (ROE=1.00)</td>"
+                "<td class='ok b'>50.0 + j0.0 Ω (ROE=1.00)</td>"
                 f"</tr>"
             )
 
@@ -129,7 +125,7 @@ class TrsStubMatchingTabMixin:
             "<hr>",
             "<h4>Procediment sobre la Carta de Smith:</h4>",
             "<ol>",
-            f"<li><b>Punt de Càrrega</b>: Situar z_L = {rl / z0:.2f} {'+' if xl >= 0 else '-'} j{abs(xl / z0):.2f}. En paral·lel, calcular y_L.</li>",
+            f"<li><b>Punt de Càrrega</b>: Situar z_L = {z_norm_txt.real:.2f} {'+' if z_norm_txt.imag >= 0 else '-'} j{abs(z_norm_txt.imag):.2f}. En paral·lel, calcular y_L.</li>",
             "<li><b>Rotació cap al Generador</b>: Avançar una distància <i>d</i> al llarg de la línia sobre el cercle de |Γ| constant (cercle de ROE) fins a tallar la circumferència de conductància unitat <b>g = 1</b>.</li>",
             "<li><b>Cancel·lació de Susceptància</b>: Connectar l'stub de longitud <i>l</i> per aportar la susceptància oposada <i>-j*b</i>, traslladant el punt directament al <b>centre de la Carta de Smith (1 + j0)</b>.</li>",
             "</ol>",
@@ -152,7 +148,7 @@ class TrsStubMatchingTabMixin:
         f_mhz = self.spin_trs_rf_freq.value()
         f_hz = f_mhz * 1e6
         vf = self.spin_trs_vf.value()
-        vp = 299792458.0 * vf
+        vp = self.svc.phase_velocity_from_velocity_factor(vf)
 
         top_str = "shunt" if self.combo_trs_topology.currentIndex() == 0 else "series"
         term_str = "short" if self.combo_trs_stub_term.currentIndex() == 0 else "open"
@@ -160,7 +156,7 @@ class TrsStubMatchingTabMixin:
         # Sweep from 0.5 * f0 to 1.5 * f0 (101 points)
         f_start = 0.5 * f_hz
         f_stop = 1.5 * f_hz
-        sweep = simulate_stub_matched_network(
+        sweep = self.svc.trs_rf_simulate_stub_network(
             f_start_hz=f_start,
             f_stop_hz=f_stop,
             n_points=101,
@@ -184,7 +180,7 @@ class TrsStubMatchingTabMixin:
 
         f_dip, s11_dip = sweep.min_s11()
         flow, fhigh, bw_10db = sweep.bandwidth_below_threshold(-10.0)
-        bw_pct = (bw_10db / f_hz) * 100.0 if f_hz > 0 else 0.0
+        bw_pct = self.svc.fractional_bandwidth_pct(bw_10db, f_hz)
 
         html_out = [
             "<h3>Simulació de Resposta en Freqüència i Paràmetres S</h3>",
@@ -216,18 +212,33 @@ class TrsStubMatchingTabMixin:
             f"Topology: {self.combo_trs_topology.currentText()} - {self.combo_trs_stub_term.currentText()}\n"
             f"Z_load = {self.spin_trs_rl.value():.1f} + j{self.spin_trs_xl.value():.1f} Ohm, Z0 = {self.spin_trs_z0.value():.1f} Ohm"
         )
-        s2p_text = export_touchstone_s2p(
-            sweep=self.last_s_sweep,
-            freq_unit="GHZ",
-            format_type="DB",
-            r_ref=self.spin_trs_z0.value(),
-            comment_header=header_notes,
-        )
+        # dB cannot represent an exactly null parameter: the writer refuses it,
+        # and the export falls back to real/imaginary instead of crashing
+        # (2026-12-20, SIG-GAP-03: the error was uncaught).
+        s2p_text, fmt_used, first_error = None, None, None
+        for fmt in ("DB", "RI"):
+            try:
+                s2p_text = self.svc.trs_rf_export_s2p(
+                    sweep=self.last_s_sweep,
+                    freq_unit="GHZ",
+                    format_type=fmt,
+                    r_ref=self.spin_trs_z0.value(),
+                    comment_header=header_notes,
+                )
+                fmt_used = fmt
+                break
+            except (SignalsError, ValueError) as exc:
+                first_error = first_error or exc
+        if s2p_text is None:
+            self.txt_trs_link_res.append(f"<p class='err'><b>No s'ha pogut exportar el Touchstone:</b> {html.escape(str(first_error))}</p>")
+            return
+        if fmt_used != "DB":
+            self.txt_trs_link_res.append(f"<p class='acc'>Format RI en lloc de dB: {html.escape(str(first_error))}</p>")
 
         with open(filename, "w", encoding="utf-8") as f:
             f.write(s2p_text)
 
-        self.txt_trs_link_res.append(f"<p style='color:{_C.success_ink};'><b>Fletxer Touchstone exportat correctament:</b> {filename}</p>")
+        self.txt_trs_link_res.append(f"<p class='ok'><b>Fletxer Touchstone exportat correctament:</b> {filename}</p>")
 
     def _import_touchstone_s2p(self) -> None:
         filename, _ = QFileDialog.getOpenFileName(
@@ -242,7 +253,7 @@ class TrsStubMatchingTabMixin:
         with open(filename, "r", encoding="utf-8", errors="replace") as f:
             content = f.read()
 
-        sweep = parse_touchstone_s2p(content)
+        sweep = self.svc.trs_rf_parse_s2p(content)
         self.last_s_sweep = sweep
 
         if hasattr(self, "plot_trs_sparam"):

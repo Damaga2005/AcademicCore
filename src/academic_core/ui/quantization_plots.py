@@ -1,6 +1,5 @@
 """Widget de curva de cuantizacion ADC y su exportador SVG."""
 from __future__ import annotations
-import math
 from typing import Optional
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
@@ -13,6 +12,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
+from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
+    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.signals_plot_common import _tok
 
@@ -37,6 +41,7 @@ class QuantizationPlotWidget(QWidget):
         self.num_bits = max(1, int(num_bits))
         self.v_max = max(0.1, float(v_max))
         self.mid_tread = mid_tread
+        self._staircase = None  # engine staircase, computed once per setting
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802
@@ -56,10 +61,21 @@ class QuantizationPlotWidget(QWidget):
         p.setPen(QColor(tk.ink))
         p.drawText(QRectF(12, 6, w - 24, 22), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.title)
 
-        delta = (2.0 * self.v_max) / (2.0 ** self.num_bits)
-        sqnr_db = 6.02 * self.num_bits + 1.76
+        # Δ and SQNR from the engine (quantize.uniform_quantizer_parameters via
+        # SignalsService; the badge computed them by hand until 2026-12-20).
+        from academic_core.application.signals_service import SignalsService
+
+        from academic_core.domain.signals.errors import SignalsError
+
         tread_str = "Mid-tread" if self.mid_tread else "Mid-rise"
-        badge_text = f"B={self.num_bits} bits | Δ={delta:.3f} V | SQNR≈{sqnr_db:.1f} dB ({tread_str})"
+        delta = float("nan")
+        try:
+            qp = SignalsService.quantizer_parameters(self.num_bits, -self.v_max, self.v_max)
+            delta = qp.step_size_delta
+            badge_text = (f"B={self.num_bits} bits | Δ={qp.step_size_delta:.3f} V | "
+                          f"SQNR≈{qp.theoretical_sqnr_db:.1f} dB ({tread_str})")
+        except SignalsError as exc:
+            badge_text = f"B={self.num_bits} bits | {exc}"
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
         badge_w = 260.0
         badge_rect = QRectF(w - badge_w - 12, 6, badge_w, 20)
@@ -68,6 +84,8 @@ class QuantizationPlotWidget(QWidget):
         p.drawRoundedRect(badge_rect, 4.0, 4.0)
         p.setPen(QColor(tk.accent))
         p.drawText(badge_rect, int(Qt.AlignmentFlag.AlignCenter), badge_text)
+        if not is_finite(delta):
+            return  # invalid quantizer: the badge carries the engine's message
 
         ml, mr, mt, mb = 52, 20, 32, 28
         h_total = h - mt - mb
@@ -113,7 +131,7 @@ class QuantizationPlotWidget(QWidget):
 
         # Y-axis ticks for plot_q (+Vmax, 0, -Vmax)
         p.setFont(QFont(p.font().family(), 7))
-        for y_val, lbl in [(self.v_max, f"+{self.v_max:.1f}"), (0.0, "0"), (-self.v_max, f"-{self.v_max:.1f}")]:
+        for y_val, lbl in [(self.v_max, "+" + fmt_tick(self.v_max)), (0.0, "0"), (-self.v_max, fmt_tick(-self.v_max))]:
             yp = sy_q(y_val)
             p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(plot_q.left(), yp), QPointF(plot_q.right(), yp))
@@ -124,19 +142,27 @@ class QuantizationPlotWidget(QWidget):
         p.setPen(QPen(QColor(tk.secondary), 1, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(sx(x_min), sy_q(x_min)), QPointF(sx(x_max), sy_q(x_max)))
 
-        # Staircase steps on plot_q
-        num_eval = 250
+        # Staircase from the engine's quantizer (quantizer_staircase asks
+        # uniform_quantize for every level): exact vertical risers, correct
+        # overload levels in mid-rise mode (the former local formula clamped
+        # to ±V_max, which is not a mid-rise level).
+        key = (self.num_bits, self.v_max, self.mid_tread)
+        cache = getattr(self, "_staircase", None)
+        if cache is None or cache[0] != key:
+            cache = (key, quantizer_staircase(*key)[1])
+            self._staircase = cache
+        steps = cache[1]
         pts_q = []
-        for i in range(num_eval):
-            x_val = x_min + i * (x_max - x_min) / (num_eval - 1)
-            idx = round(x_val / delta) if self.mid_tread else math.floor(x_val / delta) + 0.5
-            max_idx = (2.0 ** (self.num_bits - 1)) - (1 if self.mid_tread else 0)
-            idx = max(-2.0 ** (self.num_bits - 1), min(max_idx, idx))
-            y_q = idx * delta
-            pts_q.append(QPointF(sx(x_val), sy_q(y_q)))
-
+        for lo, hi, lv in steps:
+            a, b = max(lo, x_min), min(hi, x_max)
+            if a >= b:
+                continue
+            pts_q += [QPointF(sx(a), sy_q(lv)), QPointF(sx(b), sy_q(lv))]
+        p.save()
+        p.setClipRect(plot_q)
         p.setPen(QPen(_tok("series0"), 2))
         p.drawPolyline(QPolygonF(pts_q))
+        p.restore()
 
         # Y-axis ticks for plot_e (+Delta/2, 0, -Delta/2)
         for e_val, lbl in [(delta / 2.0, "+Δ/2"), (0.0, "0"), (-delta / 2.0, "-Δ/2")]:
@@ -146,19 +172,16 @@ class QuantizationPlotWidget(QWidget):
             p.setPen(QColor(tk.secondary))
             p.drawText(QRectF(plot_e.left() - 48, yp - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), lbl)
 
-        # Sawtooth error on plot_e
-        pts_e = []
-        for i in range(num_eval):
-            x_val = x_min + i * (x_max - x_min) / (num_eval - 1)
-            idx = round(x_val / delta) if self.mid_tread else math.floor(x_val / delta) + 0.5
-            max_idx = (2.0 ** (self.num_bits - 1)) - (1 if self.mid_tread else 0)
-            idx = max(-2.0 ** (self.num_bits - 1), min(max_idx, idx))
-            y_q = idx * delta
-            err = y_q - x_val
-            pts_e.append(QPointF(sx(x_val), sy_e(err)))
-
+        # Error e(x) = Q(x) - x per decision interval (same engine staircase)
+        p.save()
+        p.setClipRect(plot_e)
         p.setPen(QPen(_tok("error_ink"), 1.8))
-        p.drawPolyline(QPolygonF(pts_e))
+        for lo, hi, lv in steps:
+            a, b = max(lo, x_min), min(hi, x_max)
+            if a >= b:
+                continue
+            p.drawLine(QPointF(sx(a), sy_e(lv - a)), QPointF(sx(b), sy_e(lv - b)))
+        p.restore()
 
         # X-axis ticks below plot_e (-Vmax, -Vmax/2, 0, +Vmax/2, +Vmax)
         for x_val in [-self.v_max, -self.v_max / 2.0, 0.0, self.v_max / 2.0, self.v_max]:
@@ -167,7 +190,15 @@ class QuantizationPlotWidget(QWidget):
             p.drawLine(QPointF(xp, plot_q.top()), QPointF(xp, plot_q.bottom()))
             p.drawLine(QPointF(xp, plot_e.top()), QPointF(xp, plot_e.bottom()))
             p.setPen(QColor(tk.secondary))
-            p.drawText(QRectF(xp - 20, plot_e.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{x_val:.2g}")
+            p.drawText(QRectF(xp - 30, plot_e.bottom() + 4, 60, 16), int(Qt.AlignmentFlag.AlignCenter), fmt_tick(x_val))
+
+
+def quantizer_staircase(num_bits: int, v_max: float = 1.0, mid_tread: bool = True):
+    """Compatibility shim: the staircase is computed by the engine
+    (``quantize.uniform_quantizer_staircase`` via ``SignalsService``)."""
+    from academic_core.application.signals_service import SignalsService
+
+    return SignalsService.quantizer_staircase(num_bits, v_max, mid_tread)
 
 
 def export_quantization_svg(
@@ -176,67 +207,97 @@ def export_quantization_svg(
     title: str = "Cuantización Uniforme y Error",
     width: int = 500,
     height: int = 300,
+    mid_tread: bool = True,
 ) -> str:
-    """Generate scalable vector SVG for ADC uniform quantization staircase."""
+    """Generate scalable vector SVG for ADC uniform quantization staircase.
+
+    Contract (SIG-GAP-02): the staircase comes from
+    :func:`quantizer_staircase` (engine levels, exact steps:
+    ``class="data-step"`` horizontal segments, one per code, when each step
+    is ≥ 1.5 px wide; otherwise a single ``class="data-envelope"`` line and
+    a note). The error panel shows e(x) = Q(x) − x on ±1.5Δ: exact
+    sawtooth segments (``class="data-error"``) in the granular region, and
+    the overload regions |x| beyond the last thresholds are shaded
+    (``class="overload"``) and clipped instead of overflowing the canvas.
+    ``num_bits`` must be an integer in [1, 24] and ``v_max`` > 0.
+    """
     ml, mr, mt, mb = 52, 20, 34, 28
     pw = width - ml - mr
     h_total = height - mt - mb
     gap = 12.0
     ph_sub = (h_total - gap) / 2.0
-    delta = (2.0 * v_max) / (2.0 ** num_bits)
+    try:
+        nb = int(num_bits)
+    except (TypeError, ValueError):
+        nb = 0
+    if nb != num_bits or not 1 <= nb <= 24 or not is_finite(v_max) or v_max <= 0.0:
+        return svg_empty(width, height, "Parámetros no válidos: 1 ≤ B ≤ 24 y V_max > 0")
+    delta, steps = quantizer_staircase(nb, v_max, mid_tread)
     x_min, x_max = -1.25 * v_max, 1.25 * v_max
-    sqnr_db = 6.02 * num_bits + 1.76
+    from academic_core.application.signals_service import SignalsService
+
+    sqnr_db = SignalsService.quantizer_parameters(nb, -v_max, v_max).theoretical_sqnr_db
+    e_lim = 1.5 * delta
+    top_q = mt
+    top_e = mt + ph_sub + gap
 
     def sx(x: float) -> float:
         return ml + (x - x_min) / (x_max - x_min) * pw
 
     def sy_q(y: float) -> float:
-        return mt + ph_sub - (y - x_min) / (x_max - x_min) * ph_sub
+        return top_q + ph_sub - (y - x_min) / (x_max - x_min) * ph_sub
 
     def sy_e(e: float) -> float:
-        e_lim = delta * 1.4
-        return (mt + ph_sub + gap + ph_sub) - (e + e_lim) / (2.0 * e_lim) * ph_sub
+        return top_e + ph_sub - (e + e_lim) / (2.0 * e_lim) * ph_sub
 
+    tread = "Mid-tread" if mid_tread else "Mid-rise"
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
-        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 250}f" y="8" width="240" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
-        f'<text x="{width - 130}f" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">B={num_bits} bits | Δ={delta:.3f}V | SQNR≈{sqnr_db:.1f} dB</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<rect x="{ml}" y="{mt + ph_sub + gap}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="{ml + 6}" y="{mt + 14}f" fill="{_C.accent}" font-size="8" font-weight="bold">Q(x) [Escalón ADC]</text>',
-        f'<text x="{ml + 6}" y="{mt + ph_sub + gap + 14}f" fill="{_C.error_ink}" font-size="8" font-weight="bold">e(x) = Q(x) - x [Error]</text>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("q-clip", ml, top_q, pw, ph_sub),
+        svg_clip_def("e-clip", ml, top_e, pw, ph_sub),
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{svg_text(title)}</text>',
+        f'<rect x="{width - 290}" y="8" width="280" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<text class="badge" x="{width - 150}" y="21" fill="{_C.accent}" font-size="8.5" font-weight="bold" text-anchor="middle">B={nb} bits | Δ={fmt_tick(delta)} V | SQNR≈{sqnr_db:.1f} dB ({tread})</text>',
+        f'<rect x="{ml}" y="{top_q}" width="{pw}" height="{ph_sub}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{top_e}" width="{pw}" height="{ph_sub}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{ml + 6}" y="{top_q + 14}" fill="{_C.accent}" font-size="8" font-weight="bold">Q(x) [V]</text>',
+        f'<text x="{ml + 6}" y="{top_e + 14}" fill="{_C.error_ink}" font-size="8" font-weight="bold">e(x) = Q(x) − x</text>',
     ]
+    q_ticks = sorted(set(nice_ticks(x_min, x_max, 4)) | {-float(v_max), float(v_max)})
+    q_ticks = [t for k, t in enumerate(q_ticks) if k == 0 or abs(t - q_ticks[k - 1]) > 0.08 * v_max or abs(abs(t) - v_max) < 1e-12]
+    svg += svg_y_ticks(q_ticks, sy_q, ml, ml + pw, axis="q", color=_C.secondary, grid_color=_C.hairline)
+    svg += svg_y_ticks([-delta / 2.0, 0.0, delta / 2.0], sy_e, ml, ml + pw, axis="e",
+                       color=_C.secondary, grid_color=_C.hairline, labels=["−Δ/2", "0", "+Δ/2"])
+    svg += svg_x_ticks(nice_ticks(x_min, x_max, 5), sx, top_e, top_e + ph_sub, color=_C.secondary, grid_color=_C.hairline)
 
-    # Y-axis ticks for Q(x)
-    for y_val, lbl in [(v_max, f"+{v_max:.1f}"), (0.0, "0"), (-v_max, f"-{v_max:.1f}")]:
-        yp = sy_q(y_val)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
-
-    # Y-axis ticks for e(x)
-    for e_val, lbl in [(delta / 2.0, "+Δ/2"), (0.0, "0"), (-delta / 2.0, "-Δ/2")]:
-        yp = sy_e(e_val)
-        svg.append(f'<line x1="{ml}" y1="{yp:.1f}" x2="{ml + pw}" y2="{yp:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-        svg.append(f'<text x="{ml - 6}" y="{yp + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
-
-    # Diagonal y = x reference
-    svg.append(f'<line x1="{sx(x_min):.1f}" y1="{sy_q(x_min):.1f}" x2="{sx(x_max):.1f}" y2="{sy_q(x_max):.1f}f" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
-
-    pts_q = []
-    pts_e = []
-    for i in range(120):
-        x = x_min + i * (x_max - x_min) / 119.0
-        idx = max(-2 ** (num_bits - 1), min(2 ** (num_bits - 1) - 1, round(x / delta)))
-        y_q = idx * delta
-        pts_q.append(f"{sx(x):.1f},{sy_q(y_q):.1f}")
-        pts_e.append(f"{sx(x):.1f},{sy_e(y_q - x):.1f}")
-
-    svg.append(f'<polyline points="{" ".join(pts_q)}f" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
-    svg.append(f'<polyline points="{" ".join(pts_e)}f" fill="none" stroke="{_C.error_ink}" stroke-width="1.8"/>')
+    lo_thr, hi_thr = steps[0][1], steps[-1][0]
+    step_px = (delta / (x_max - x_min)) * pw
+    svg.append('<g clip-path="url(#q-clip)">')
+    svg.append(f'<line x1="{sx(x_min):.1f}" y1="{sy_q(x_min):.1f}" x2="{sx(x_max):.1f}" y2="{sy_q(x_max):.1f}" stroke="{_C.secondary}" stroke-dasharray="3,3"/>')
+    if step_px >= 1.5:
+        prev = None
+        for lo, hi, lv in steps:
+            a, b = max(lo, x_min), min(hi, x_max)
+            if prev is not None:
+                svg.append(f'<line x1="{sx(a):.1f}" y1="{sy_q(prev):.1f}" x2="{sx(a):.1f}" y2="{sy_q(lv):.1f}" stroke="{_C.accent}" stroke-width="1.2"/>')
+            svg.append(f'<line class="data-step" data-level="{lv!r}" x1="{sx(a):.1f}" y1="{sy_q(lv):.1f}" x2="{sx(b):.1f}" y2="{sy_q(lv):.1f}" stroke="{_C.accent}" stroke-width="2"/>')
+            prev = lv
+    else:
+        q_lo, q_hi = steps[0][2], steps[-1][2]
+        svg.append(f'<polyline class="data-envelope" points="{sx(x_min):.1f},{sy_q(q_lo):.1f} {sx(lo_thr):.1f},{sy_q(q_lo):.1f} {sx(hi_thr):.1f},{sy_q(q_hi):.1f} {sx(x_max):.1f},{sy_q(q_hi):.1f}" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
+    svg.append('</g><g clip-path="url(#e-clip)">')
+    for x_a, x_b in ((x_min, lo_thr), (hi_thr, x_max)):
+        svg.append(f'<rect class="overload" x="{sx(x_a):.1f}" y="{top_e:.1f}" width="{max(0.0, sx(x_b) - sx(x_a)):.1f}" height="{ph_sub:.1f}" fill="{_rgba("error_ink", 0.12)}"/>')
+    if step_px >= 1.5:
+        for lo, hi, lv in steps:
+            a, b = max(lo, x_min), min(hi, x_max)
+            svg.append(f'<line class="data-error" x1="{sx(a):.1f}" y1="{sy_e(lv - a):.1f}" x2="{sx(b):.1f}" y2="{sy_e(lv - b):.1f}" stroke="{_C.error_ink}" stroke-width="1.6"/>')
+    else:
+        svg.append(f'<rect class="data-error-band" x="{sx(lo_thr):.1f}" y="{sy_e(delta / 2.0):.1f}" width="{sx(hi_thr) - sx(lo_thr):.1f}" height="{sy_e(-delta / 2.0) - sy_e(delta / 2.0):.1f}" fill="{_rgba("error_ink", 0.35)}"/>')
+    svg.append('</g>')
+    if step_px < 1.5:
+        svg.append(f'<text class="note" x="{ml + pw:.1f}" y="{top_e - 2:.1f}" fill="{_C.secondary}" font-size="7.5" text-anchor="end">Escalones &lt; 1.5 px: envolvente y banda ±Δ/2</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
-
-
+    return svg_portable("\n".join(svg))

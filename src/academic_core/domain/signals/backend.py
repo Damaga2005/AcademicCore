@@ -9,6 +9,7 @@ from __future__ import annotations
 import cmath
 import math
 from typing import Any, List, Sequence as TypingSequence, Union
+from .errors import engine_entry
 
 try:
     import numpy as np  # type: ignore
@@ -25,11 +26,13 @@ class BackendAdapter:
     def __init__(self) -> None:
         self.has_numpy: bool = _HAS_NUMPY
 
+    @engine_entry
     def as_array(self, data: TypingSequence[Any], dtype: Any = None) -> Any:
         if self.has_numpy:
             return np.array(data, dtype=dtype)
         return list(data)
 
+    @engine_entry
     def zeros(self, count: int, dtype: Any = float) -> Any:
         if self.has_numpy:
             return np.zeros(count, dtype=dtype)
@@ -37,6 +40,7 @@ class BackendAdapter:
             return [0.0 + 0.0j] * count
         return [0.0] * count
 
+    @engine_entry
     def ones(self, count: int, dtype: Any = float) -> Any:
         if self.has_numpy:
             return np.ones(count, dtype=dtype)
@@ -44,6 +48,7 @@ class BackendAdapter:
             return [1.0 + 0.0j] * count
         return [1.0] * count
 
+    @engine_entry
     def arange(self, start: float, stop: float, step: float = 1.0) -> List[float]:
         if step == 0.0:
             raise ValueError("arange: step must not be zero")
@@ -67,6 +72,7 @@ class BackendAdapter:
                 k += 1
         return result
 
+    @engine_entry
     def linspace(self, start: float, stop: float, num: int) -> List[float]:
         if num <= 0:
             return []
@@ -77,6 +83,7 @@ class BackendAdapter:
         step = (stop - start) / (num - 1)
         return [start + i * step for i in range(num)]
 
+    @engine_entry
     def convolve(
         self, a: TypingSequence[Union[float, complex]], b: TypingSequence[Union[float, complex]]
     ) -> List[Union[float, complex]]:
@@ -104,6 +111,7 @@ class BackendAdapter:
                 res_list[i + j] += ai * b[j]
         return res_list
 
+    @engine_entry
     def fft(
         self, x: TypingSequence[Union[float, complex]], n: int | None = None
     ) -> List[complex]:
@@ -123,6 +131,7 @@ class BackendAdapter:
             return _cooley_tukey_fft(seq)
         return _direct_dft(seq)
 
+    @engine_entry
     def ifft(
         self, X: TypingSequence[Union[float, complex]], n: int | None = None
     ) -> List[complex]:
@@ -143,11 +152,13 @@ class BackendAdapter:
         scale = 1.0 / n
         return [v.conjugate() * scale for v in fft_res]
 
+    @engine_entry
     def abs(self, data: TypingSequence[Union[float, complex]]) -> List[float]:
         if self.has_numpy:
             return np.abs(data).tolist()
         return [abs(v) for v in data]
 
+    @engine_entry
     def angle(self, data: TypingSequence[Union[float, complex]]) -> List[float]:
         """Phase angle in radians in (-pi, pi]."""
         if self.has_numpy:
@@ -160,6 +171,7 @@ class BackendAdapter:
                 out.append(0.0 if v >= 0 else math.pi)
         return out
 
+    @engine_entry
     def unwrap(self, p: TypingSequence[float], discont: float = math.pi) -> List[float]:
         """Unwrap phase angle by changing deltas greater than discont."""
         if len(p) == 0:
@@ -180,6 +192,7 @@ class BackendAdapter:
             out.append(p[i] + shift)
         return out
 
+    @engine_entry
     def fftshift(self, x: TypingSequence[Any]) -> List[Any]:
         """Shift the zero-frequency component to the center of the spectrum."""
         if len(x) == 0:
@@ -189,6 +202,7 @@ class BackendAdapter:
         split = (len(x) + 1) // 2
         return list(x[split:]) + list(x[:split])
 
+    @engine_entry
     def ifftshift(self, x: TypingSequence[Any]) -> List[Any]:
         """Inverse shift zero-frequency component back to beginning."""
         if len(x) == 0:

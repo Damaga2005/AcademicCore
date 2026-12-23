@@ -12,7 +12,8 @@ is used. All transcendental kernels (exp/sqrt/pi/log10) are certified.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from functools import lru_cache
+from decimal import Context, Decimal
 
 from academic_core.domain.circuits.comms.bits import log2_int
 from academic_core.domain.circuits.comms.constellation import (
@@ -80,6 +81,18 @@ class MetricResult:
             raise _fail(ControlStatus.INVALID, "metric kind must be EXACT/APPROXIMATION/SIMULATION")
 
 
+@lru_cache(maxsize=8)
+def _inv_root_pi(prec: int, rounding: str) -> Decimal:
+    ctx = Context(prec=prec, rounding=rounding)
+    return ctx.divide(Decimal(1), decimal_sqrt(decimal_pi(ctx), ctx))
+
+
+@lru_cache(maxsize=8)
+def _two_over_root_pi(prec: int, rounding: str) -> Decimal:
+    ctx = Context(prec=prec, rounding=rounding)
+    return ctx.divide(Decimal(2), decimal_sqrt(decimal_pi(ctx), ctx))
+
+
 def _erfcx_cf(x: Decimal, ctx) -> Decimal:
     """erfcx(x) = e^{x^2}*erfc(x) via the Laplace continued fraction.
 
@@ -97,23 +110,24 @@ def _erfcx_cf(x: Decimal, ctx) -> Decimal:
     cee = ctx.plus(x)
     dee = Decimal(0)
     result = ctx.plus(x)
+    add, mul, div = ctx.add, ctx.multiply, ctx.divide
+    one, half = Decimal(1), Decimal("0.5")
     for step in range(1, _CF_MAX_TERMS + 1):
-        coef = ctx.divide(Decimal(step), Decimal(2))
-        dee = ctx.add(x, ctx.multiply(coef, dee))
-        if dee == 0:
+        coef = mul(step, half)          # exact, equal to step/2
+        dee = add(x, mul(coef, dee))
+        if not dee:
             dee = tiny
-        dee = ctx.divide(Decimal(1), dee)
-        cee = ctx.add(x, ctx.divide(coef, cee))
-        if cee == 0:
+        dee = div(one, dee)
+        cee = add(x, div(coef, cee))
+        if not cee:
             cee = tiny
-        factor = ctx.multiply(cee, dee)
-        result = ctx.multiply(result, factor)
-        if (factor - Decimal(1)).copy_abs() < eps:
+        factor = mul(cee, dee)
+        result = mul(result, factor)
+        if (factor - one).copy_abs() < eps:
             break
     else:
         raise _fail(ControlStatus.NUMERIC_ERROR, "erfcx fraction failed to converge")
-    root_pi = decimal_sqrt(decimal_pi(ctx), ctx)
-    return ctx.divide(ctx.divide(Decimal(1), root_pi), result)
+    return ctx.divide(_inv_root_pi(ctx.prec, ctx.rounding), result)
 
 
 def _erf_taylor(x: Decimal, ctx) -> Decimal:
@@ -133,8 +147,7 @@ def _erf_taylor(x: Decimal, ctx) -> Decimal:
             break
     else:
         raise _fail(ControlStatus.NUMERIC_ERROR, "erf series failed to converge")
-    two_over_root_pi = ctx.divide(Decimal(2), decimal_sqrt(decimal_pi(ctx), ctx))
-    return ctx.multiply(two_over_root_pi, total)
+    return ctx.multiply(_two_over_root_pi(ctx.prec, ctx.rounding), total)
 
 
 def _ctx80():

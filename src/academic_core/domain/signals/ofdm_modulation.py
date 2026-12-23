@@ -15,20 +15,27 @@ import cmath
 import math
 import random
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 def _ifft_ortho(x: Sequence[complex]) -> List[complex]:
     n = len(x)
-    return [v * math.sqrt(n) for v in backend.ifft([complex(v) for v in x], n=n)]
+    values = backend.ifft([complex(v) for v in x], n=n)
+    scale = math.sqrt(n) if n else 0.0
+    return [v * scale for v in values]
 
 
 def _fft_ortho(x: Sequence[complex]) -> List[complex]:
     n = len(x)
-    return [v / math.sqrt(n) for v in backend.fft([complex(v) for v in x], n=n)]
+    values = backend.fft([complex(v) for v in x], n=n)
+    scale = math.sqrt(n) if n else 1.0
+    return [v / scale for v in values]
 
 
 def ofdm_modulate(symbols: Sequence[Sequence[complex]], cp_len: int) -> List[complex]:
@@ -64,6 +71,7 @@ def ofdm_demodulate(samples: Sequence[complex], n_sub: int, cp_len: int) -> List
     return out
 
 
+@engine_entry
 def apply_multipath_channel(samples: Sequence[complex], taps: Sequence[complex]) -> List[complex]:
     """Convolucion lineal con el canal FIR (salida truncada a la entrada, con cola cero al final descartada)."""
     if not taps:
@@ -79,6 +87,7 @@ def apply_multipath_channel(samples: Sequence[complex], taps: Sequence[complex])
     return out
 
 
+@engine_entry
 def channel_frequency_response(taps: Sequence[complex], n_sub: int) -> List[complex]:
     """H[k] = sum_l h[l] e^{-j2pi k l/N} para k=0..N-1."""
     out = []
@@ -90,6 +99,7 @@ def channel_frequency_response(taps: Sequence[complex], n_sub: int) -> List[comp
     return out
 
 
+@engine_entry
 def papr_db(samples: Sequence[complex]) -> float:
     """PAPR = max|x|^2 / media(|x|^2) en dB."""
     vals = [abs(complex(v)) ** 2 for v in samples]
@@ -101,8 +111,10 @@ def papr_db(samples: Sequence[complex]) -> float:
     return 10.0 * math.log10(max(vals) / mean_pow)
 
 
+@fail_closed
 def ofdm_clip(samples: Sequence[complex], clip_ratio: float) -> Tuple[List[complex], List[complex]]:
     """Recorte duro a clip_ratio * RMS (devuelve (recortada, error))."""
+    require_finite("ofdm_clip", locals())
     if clip_ratio <= 0:
         raise SignalsError(SignalsStatus.INVALID, "clip_ratio debe ser > 0")
     x = [complex(v) for v in samples]
@@ -118,35 +130,47 @@ def ofdm_clip(samples: Sequence[complex], clip_ratio: float) -> Tuple[List[compl
     return out, err
 
 
-def estimate_ofdm_cfo_cp(samples: Sequence[complex], n_sub: int, cp_len: int) -> float:
+@engine_entry
+def estimate_ofdm_cfo_cp(samples: Sequence[complex], n_sub: int, cp_len: int, n_blocks: int = 1) -> float:
     """CFO (ciclos/muestra) por correlacion CP-cola (metodo de Moose simplificado).
 
-    Usa solo el primer simbolo: R = sum_{n=0}^{cp-1} y[n] conj(y[n+N])
-    tiene fase -2 pi F_off N (el CP repite la cola del cuerpo), luego
-    F_off = -angle(R) / (2 pi N).
+    R = sum_b sum_{n=0}^{cp-1} y[bB + n] conj(y[bB + n + N]) sobre los ``n_blocks``
+    primeros simbolos (B = N + cp) tiene fase -2 pi F_off N (el CP repite la cola del
+    cuerpo), luego F_off = -angle(R) / (2 pi N). Con ``n_blocks`` = 1 usa solo el primer
+    simbolo (comportamiento historico); sumar los bloques reduce la varianza en 1/n_blocks
+    (añadido el 2026-12-20, SIG-GAP-04).
     """
-    if n_sub < 2 or cp_len < 1 or len(samples) < n_sub + cp_len:
+    if n_sub < 2 or cp_len < 1 or n_blocks < 1 or len(samples) < n_blocks * (n_sub + cp_len):
         raise SignalsError(SignalsStatus.INVALID, "Parametros invalidos para estimar CFO por CP")
     acc = 0.0j
-    for n in range(cp_len):
-        acc += complex(samples[n]) * complex(samples[n + n_sub]).conjugate()
+    block = n_sub + cp_len
+    for b in range(n_blocks):
+        base = b * block
+        for n in range(cp_len):
+            acc += complex(samples[base + n]) * complex(samples[base + n + n_sub]).conjugate()
     if acc == 0:
         raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Correlacion CP nula")
     return -cmath.phase(acc) / (2.0 * math.pi * n_sub)
 
 
+@fail_closed
 def apply_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
     """Aplica rampa de fase e^{j2pi F n} (F en ciclos/muestra)."""
+    require_finite("apply_cfo", locals())
     return [complex(v) * cmath.exp(complex(0.0, 2.0 * math.pi * cfo_norm * n)) for n, v in enumerate(samples)]
 
 
+@fail_closed
 def correct_cfo(samples: Sequence[complex], cfo_norm: float) -> List[complex]:
     """Elimina la rampa de fase estimada."""
+    require_finite("correct_cfo", locals())
     return apply_cfo(samples, -cfo_norm)
 
 
+@fail_closed
 def estimate_channel_ls_pilots(received_symbol: Sequence[complex], pilot_positions: Sequence[int], pilot_values: Sequence[complex]) -> List[complex]:
     """LS en pilotos + interpolacion lineal compleja sobre las subportadoras."""
+    require_finite("estimate_channel_ls_pilots", locals(), nonempty=("received_symbol",))
     n = len(received_symbol)
     if len(pilot_positions) != len(pilot_values) or not pilot_positions:
         raise SignalsError(SignalsStatus.INVALID, "Pilotos invalidos")
@@ -174,8 +198,10 @@ def estimate_channel_ls_pilots(received_symbol: Sequence[complex], pilot_positio
     return H
 
 
+@fail_closed
 def equalize_symbol(received: Sequence[complex], channel_est: Sequence[complex], noise_var_per_subcarrier: float = 0.0, method: str = "mmse") -> List[complex]:
     """Ecualiza por subportadora: ZF (Y/H) o MMSE (conj(H)Y/(|H|^2+sigma2))."""
+    require_finite("equalize_symbol", locals())
     if len(received) != len(channel_est):
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Recepcion y canal con igual longitud requeridas")
     out: List[complex] = []
@@ -192,31 +218,64 @@ def equalize_symbol(received: Sequence[complex], channel_est: Sequence[complex],
     return out
 
 
+#: SignalsLab's historic bit labels of the OFDM/MIMO constellations, in their
+#: historic order (the seeded simulations draw indices from this order), and the
+#: canonical ``comms`` label of the same point.  BPSK and QPSK use a different
+#: labelling from comms (bit 1 -> positive axis); 16-QAM labels coincide.
+_HISTORIC_LABELS = {
+    "bpsk": [((0,), (1,)), ((1,), (0,))],
+    "qpsk": [((0, 0), (1, 1)), ((0, 1), (0, 1)), ((1, 1), (0, 0)), ((1, 0), (1, 0))],
+    "16qam": [(a + b, a + b) for a in ((0, 0), (0, 1), (1, 1), (1, 0))
+              for b in ((0, 0), (0, 1), (1, 1), (1, 0))],
+}
+
+
 def constellation_points(kind: str) -> List[Tuple[complex, Tuple[int, ...]]]:
-    """Constelacion con bits asociados (Gray en QPSK/16QAM). Forma (punto, bits)."""
+    """Constelación con bits asociados (Gray en QPSK/16QAM). Forma (punto, bits).
+
+    Geometría del motor canónico ``comms`` (bpsk/qpsk/mqam(16), Decimal,
+    Es = 1; SIG-GAP-07).  El adaptador conserva las etiquetas y el orden
+    históricos (``_HISTORIC_LABELS``).  QPSK se separa 1 ulp de la versión
+    flotante anterior (comms da 1/sqrt(2) redondeado correctamente)."""
+    return list(_constellation_table(kind))
+
+
+@lru_cache(maxsize=16)
+def _constellation_table(kind: str) -> Tuple[Tuple[complex, Tuple[int, ...]], ...]:
+    from academic_core.domain.circuits.comms.constellation import (
+        bpsk_constellation,
+        mqam_constellation,
+        qpsk_constellation,
+    )
+
     k = kind.lower().strip()
-    if k == "bpsk":
-        return [(-1.0 + 0j, (0,)), (1.0 + 0j, (1,))]
-    if k == "qpsk":
-        pts = []
-        for bits in [(0, 0), (0, 1), (1, 1), (1, 0)]:
-            i_g = 1.0 if bits[0] else -1.0
-            q_g = 1.0 if bits[1] else -1.0
-            pts.append((complex(i_g, q_g) / math.sqrt(2.0), bits))
-        return pts
-    if k == "16qam":
-        levels = [-3.0, -1.0, 1.0, 3.0]
-        gray = [(0, 0), (0, 1), (1, 1), (1, 0)]
-        pts = []
-        for bi, bbits in enumerate(gray):
-            for bq, qbits in enumerate(gray):
-                pts.append((complex(levels[bi], levels[bq]) / math.sqrt(10.0), bbits + qbits))
-        return pts
-    raise SignalsError(SignalsStatus.INVALID, f"Constelacion desconocida: {kind!r}")
+    builders = {"bpsk": bpsk_constellation, "qpsk": qpsk_constellation, "16qam": lambda: mqam_constellation(16)}
+    if k not in builders:
+        raise SignalsError(SignalsStatus.INVALID, f"Constelacion desconocida: {kind!r}")
+    by_label = {tuple(p.label): complex(float(p.coordinate.re), float(p.coordinate.im))
+                for p in builders[k]().points}
+    return tuple((by_label[canon], hist) for hist, canon in _HISTORIC_LABELS[k])
 
 
 def _nearest_point(value: complex, constellation: Sequence[Tuple[complex, Tuple[int, ...]]]) -> Tuple[complex, Tuple[int, ...]]:
-    return min(constellation, key=lambda pb: abs(value - pb[0]))
+    distances = [abs(value - point) for point, _bits in constellation]
+    return constellation[distances.index(min(distances))]
+
+
+def _nearest_points(values: list, constellation) -> list:
+    """:func:`_nearest_point` of each value, with the distances of a whole OFDM symbol at once.
+
+    ``hypot`` of the parts is what ``abs`` of a complex computes; non-finite distances go one by one."""
+    if backend.has_numpy and values:
+        import numpy as np
+
+        points = np.array([point for point, _bits in constellation], dtype=complex)
+        received = np.array(values, dtype=complex)
+        with np.errstate(all="ignore"):
+            distances = np.hypot(received.real[:, None] - points.real, received.imag[:, None] - points.imag)
+        if np.isfinite(distances).all():
+            return [constellation[i] for i in distances.argmin(axis=1).tolist()]
+    return [_nearest_point(value, constellation) for value in values]
 
 
 @dataclass(frozen=True)
@@ -230,8 +289,11 @@ class OfdmBerResult:
     papr_mean_db: float
     papr_max_db: float
     csi_quality: str
+    #: CFO estimado por el CP (ciclos/muestra); None si no se aplicó CFO.
+    cfo_estimate: Optional[float] = None
 
 
+@fail_closed
 def simulate_ofdm_ber(
     kind: str = "qpsk",
     n_sub: int = 64,
@@ -243,6 +305,7 @@ def simulate_ofdm_ber(
     csi: str = "perfect",
     pilot_spacing: int = 8,
     cfo_norm: float = 0.0,
+    cfo_estimation: str = "noisy",
 ) -> OfdmBerResult:
     """Cadena OFDM sembrada completa y medida de BER/SER/PAPR.
 
@@ -250,7 +313,22 @@ def simulate_ofdm_ber(
     cada ``pilot_spacing`` subportadoras, LS + interpolacion, MMSE) o
     'none' (sin ecualizar). El CFO aplicado se corrige con el estimador
     CP antes de demodular cuando cfo_norm != 0.
+
+    ``cfo_norm`` (ciclos/muestra) debe cumplir |cfo_norm| < 1/(2·n_sub): fuera de ese
+    rango la fase de la correlación CP se pliega y el estimador devuelve otro CFO; antes
+    se aceptaba y la BER se disparaba sin aviso (corregido el 2026-12-20, SIG-GAP-04).
+    ``cfo_estimation``: 'noisy' (por defecto desde el 2026-12-20, SIG-GAP-04) suma el ruido
+    antes de estimar el CFO, como un receptor real (estimador de trama: correlación del CP
+    de todos los símbolos); el CFO residual produce ICI y deriva de fase.
+    'noiseless' (el comportamiento anterior) estima antes de sumar el ruido, una
+    idealización que corrige el CFO exactamente. El ruido es la misma secuencia en ambos.
     """
+    require_finite("simulate_ofdm_ber", locals())
+    if cfo_estimation not in ("noiseless", "noisy"):
+        raise SignalsError(SignalsStatus.INVALID, "cfo_estimation debe ser 'noiseless' o 'noisy'")
+    if cfo_norm != 0.0 and (not math.isfinite(cfo_norm) or abs(cfo_norm) >= 1.0 / (2.0 * n_sub)):
+        raise SignalsError(SignalsStatus.INVALID,
+                           f"cfo_norm fuera del rango identificable por el CP: |F| < 1/(2·n_sub) = {1.0 / (2.0 * n_sub):.6g}")
     constellation = constellation_points(kind)
     bits_per_symbol = len(constellation[0][1])
     rng = random.Random(seed)
@@ -285,13 +363,22 @@ def simulate_ofdm_ber(
     for s_idx in range(n_symbols):
         paprs.append(papr_db(wave[s_idx * block:(s_idx + 1) * block]))
     received_wave = apply_multipath_channel(wave, taps)
+    sigma = math.sqrt(n0 / 2.0)
+    gauss = rng.gauss
+    noise = [complex(gauss(0, sigma), gauss(0, sigma)) for _ in received_wave]
+    cfo_est: Optional[float] = None
     if cfo_norm != 0.0:
         received_wave = apply_cfo(received_wave, cfo_norm)
-        cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len)
-        received_wave = correct_cfo(received_wave, cfo_est)
-    noisy: List[complex] = []
-    for v in received_wave:
-        noisy.append(v + complex(rng.gauss(0, math.sqrt(n0 / 2.0)), rng.gauss(0, math.sqrt(n0 / 2.0))))
+        if cfo_estimation == "noisy":
+            received_wave = [v + w for v, w in zip(received_wave, noise)]
+            # estimador de trama: suma las correlaciones del CP de todos los simbolos
+            cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len, n_blocks=n_symbols)
+            noisy = correct_cfo(received_wave, cfo_est)
+        else:
+            cfo_est = estimate_ofdm_cfo_cp(received_wave, n_sub, cp_len)
+            received_wave = correct_cfo(received_wave, cfo_est)
+    if cfo_norm == 0.0 or cfo_estimation == "noiseless":
+        noisy = [v + w for v, w in zip(received_wave, noise)]
     freq_symbols = ofdm_demodulate(noisy, n_sub, cp_len)
     H_true = channel_frequency_response(taps, n_sub)
     bit_errors = 0
@@ -299,6 +386,7 @@ def simulate_ofdm_ber(
     total_bits = 0
     total_symbols = 0
     pilot_values = [pilot_value] * len(pilot_positions)
+    labels = {point: bits for point, bits in reversed(constellation)}  # first label of each point
     for s_idx, recv_sym in enumerate(freq_symbols):
         if csi == "perfect":
             est_sym = equalize_symbol(recv_sym, H_true, n0, method="mmse")
@@ -309,15 +397,15 @@ def simulate_ofdm_ber(
             est_sym = list(recv_sym)
         else:
             raise SignalsError(SignalsStatus.INVALID, "csi debe ser 'perfect', 'pilot_ls' o 'none'")
-        for pos in info_positions_all[s_idx]:
-            total_symbols += 1
-            total_bits += bits_per_symbol
+        positions = info_positions_all[s_idx]
+        total_symbols += len(positions)
+        total_bits += bits_per_symbol * len(positions)
+        decided = _nearest_points([est_sym[pos] for pos in positions], constellation)
+        for pos, (dec_pt, dec_bits) in zip(positions, decided):
             true_pt = symbols[s_idx][pos]
-            dec_pt, dec_bits = _nearest_point(est_sym[pos], constellation)
-            if dec_pt != true_pt:
+            if dec_pt != true_pt:  # equal points carry equal labels: no bit errors
                 symbol_errors += 1
-            true_bits = next(bits for pt, bits in constellation if pt == true_pt)
-            bit_errors += sum(1 for a, b in zip(dec_bits, true_bits) if a != b)
+                bit_errors += sum(1 for a, b in zip(dec_bits, labels[true_pt]) if a != b)
     return OfdmBerResult(
         ber=bit_errors / total_bits if total_bits else 0.0,
         ser=symbol_errors / total_symbols if total_symbols else 0.0,
@@ -328,4 +416,5 @@ def simulate_ofdm_ber(
         papr_mean_db=sum(paprs) / len(paprs) if paprs else 0.0,
         papr_max_db=max(paprs) if paprs else 0.0,
         csi_quality=csi,
+        cfo_estimate=cfo_est,
     )

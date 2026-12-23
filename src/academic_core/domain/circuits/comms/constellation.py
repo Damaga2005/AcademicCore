@@ -140,35 +140,56 @@ def _build(scheme: str, order: int, raw: list) -> Constellation:
             emax = energy
         points.append(ConstellationPoint(sid=sid, label=tuple(label),
                                          coordinate=scaled, energy=energy))
-    dmin: Decimal | None = None
-    for i in range(order):
-        for j in range(i + 1, order):
-            dist = (points[i].coordinate - points[j].coordinate).modulus()
-            if dmin is None or dist < dmin:
-                dmin = dist
-    if dmin is None:
+    near = _nearest_pairs(points)
+    if not near:
         raise _fail(ControlStatus.INVALID, "order-1 constellations unsupported")
-    gray = _verify_gray(points, dmin)
+    dmin = min(dist for dist, _i, _j in near)
+    gray = _gray_on(points, near, dmin)
     return Constellation(scheme=scheme, order=order, bits_per_symbol=k,
                          points=tuple(points), average_energy=Decimal(1),
                          max_energy=emax, min_distance=dmin, gray=gray)
 
 
-def _verify_gray(points: list, dmin: Decimal) -> bool:
-    """True iff every minimum-distance pair differs in exactly one bit."""
+#: relative slack on the squared distance used to preselect the pairs that need a square root; far wider
+#: than the 1E-30 Gray tolerance and than the 50-digit rounding, so no qualifying pair is left out
+_NEAR_SLACK = Decimal("1.00000000000000000001")
+
+
+def _nearest_pairs(points: list) -> list:
+    """``[(distance, i, j)]`` for every pair whose squared distance is within ``_NEAR_SLACK`` of the
+    smallest one: all M(M−1)/2 squared distances, square roots only for those."""
+    ctx = make_context()
+    sub, mul, add = ctx.subtract, ctx.multiply, ctx.add
+    res = [p.coordinate.re for p in points]
+    ims = [p.coordinate.im for p in points]
+    squares: list = []
+    for i in range(len(points)):
+        re_i, im_i = res[i], ims[i]
+        for j in range(i + 1, len(points)):
+            dr, di = sub(re_i, res[j]), sub(im_i, ims[j])
+            squares.append((add(mul(dr, dr), mul(di, di)), i, j))
+    if not squares:
+        return []
+    limit = mul(min(sq for sq, _i, _j in squares), _NEAR_SLACK)
+    return [((points[i].coordinate - points[j].coordinate).modulus(), i, j)
+            for sq, i, j in squares if sq <= limit]
+
+
+def _gray_on(points: list, near: list, dmin: Decimal) -> bool:
+    """True iff every minimum-distance pair of ``near`` differs in exactly one bit."""
     ctx = make_context()
     tol = ctx.multiply(dmin, Decimal("1e-30"))
-    for i in range(len(points)):
-        for j in range(i + 1, len(points)):
-            dist = (points[i].coordinate - points[j].coordinate).modulus()
-            diff = dist - dmin
-            if diff.copy_abs() <= (tol if tol > 0 else Decimal(0)):
-                lab_i = points[i].label
-                lab_j = points[j].label
-                flips = sum(1 for a, b in zip(lab_i, lab_j) if a != b)
-                if flips != 1:
-                    return False
+    for dist, i, j in near:
+        diff = dist - dmin
+        if diff.copy_abs() <= (tol if tol > 0 else Decimal(0)):
+            if sum(1 for a, b in zip(points[i].label, points[j].label) if a != b) != 1:
+                return False
     return True
+
+
+def _verify_gray(points: list, dmin: Decimal) -> bool:
+    """True iff every minimum-distance pair differs in exactly one bit."""
+    return _gray_on(points, _nearest_pairs(points), dmin)
 
 
 def is_gray(constellation: Constellation) -> bool:

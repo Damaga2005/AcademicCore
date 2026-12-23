@@ -176,26 +176,36 @@ def eirp_dbw(leg: LinkLeg) -> DbValue:
     return db_sub(result, DbValue(leg.ltx_db, "dB"))
 
 
+def free_space_ratio(distance_m: Decimal, wavelength: Decimal) -> Decimal:
+    """4πd/λ: the single free-space spreading kernel of satcom (2026-12-20, AE-12).
+
+    Before, ``link_problems``, ``link_diagram`` and the optical (FSOC) budget
+    each carried their own copy of 20·log10(4πd/λ)."""
+    for label, val in (("distance", distance_m), ("wavelength", wavelength)):
+        if isinstance(val, bool) or not isinstance(val, Decimal) or not val.is_finite() or val <= 0:
+            raise _fail(ControlStatus.INVALID, f"free-space {label} must be finite Decimal > 0")
+    ctx = make_context()
+    return ctx.divide(ctx.multiply(ctx.multiply(Decimal(4), decimal_pi(ctx)), distance_m), wavelength)
+
+
+def free_space_path_loss_db(distance_m: Decimal, wavelength: Decimal) -> Decimal:
+    """FSPL = 20·log10(4πd/λ) (dB) for scalar d (m) and λ (m)."""
+    return to_db20(free_space_ratio(distance_m, wavelength))
+
+
 def fspl_db(leg: LinkLeg) -> DbValue:
     """FSPL = 20·log10(4πd/λ) (dB) via REUSEd to_db20."""
     if not isinstance(leg, LinkLeg):
         raise _fail(ControlStatus.INVALID, "fspl needs a LinkLeg")
-    wave = leg_wavelength_m(leg)
-    ctx = make_context()
-    ratio = ctx.divide(ctx.multiply(ctx.multiply(Decimal(4), decimal_pi(ctx)),
-                                   leg.distance_m), wave)
-    return DbValue(to_db20(ratio), "dB")
+    return DbValue(free_space_path_loss_db(leg.distance_m, leg_wavelength_m(leg)), "dB")
 
 
 def fspl_linear(leg: LinkLeg) -> Decimal:
     """FSPL = (4πd/λ)² linear (identity partner of fspl_db)."""
     if not isinstance(leg, LinkLeg):
         raise _fail(ControlStatus.INVALID, "fspl_linear needs a LinkLeg")
-    wave = leg_wavelength_m(leg)
-    ctx = make_context()
-    ratio = ctx.divide(ctx.multiply(ctx.multiply(Decimal(4), decimal_pi(ctx)),
-                                   leg.distance_m), wave)
-    return ctx.multiply(ratio, ratio)
+    ratio = free_space_ratio(leg.distance_m, leg_wavelength_m(leg))
+    return make_context().multiply(ratio, ratio)
 
 
 def misc_losses_db(leg: LinkLeg) -> DbValue:
@@ -215,8 +225,16 @@ def receive_gain_dbi(leg: LinkLeg) -> Decimal:
 
 
 def g_over_t_dbk(leg: LinkLeg) -> DbValue:
-    """G/T = Grx − Lrx − 10log10(Tsys) (dB/K) at plane P4."""
-    gain = receive_gain_dbi(leg)
+    """G/T = Grx − Lrx − 10log10(Tsys) (dB/K) at plane P4.
+
+    Tsys is referred to the LNA input (P4), so the receive feed loss Lrx
+    belongs to the gain term as well.  Until 2026-12-20 the code omitted
+    −Lrx, contradicting this docstring and the module contract.  With that
+    omission C/N0 came out Lrx dB higher than Pr − 10·log10(k·Tsys) at the
+    same plane.  Found by SignalsLab SIG-GAP-07.
+    """
+    ctx = make_context()
+    gain = ctx.subtract(receive_gain_dbi(leg), leg.lrx_db)
     temp = system_temperature_k(leg)
     return DbValue(_noise_g_over_t(gain, temp), "dB/K")
 

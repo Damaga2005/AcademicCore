@@ -12,8 +12,10 @@ from dataclasses import dataclass
 from typing import List
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from .errors import engine_entry
 
 
+@engine_entry
 def dirichlet_kernel(F: float, L: int, causal: bool = True) -> complex:
     """Dirichlet kernel P_L(F) = sin(pi*L*F) / sin(pi*F) * e^{-j*pi*(L-1)*F if causal else 1}."""
     if L <= 0:
@@ -43,6 +45,7 @@ class SinusoidComponent:
     phase: float = 0.0
 
 
+@engine_entry
 def evaluate_windowed_sinusoids_dtft(
     components: List[SinusoidComponent],
     L: int,
@@ -65,6 +68,7 @@ def evaluate_windowed_sinusoids_dtft(
     return out
 
 
+@engine_entry
 def evaluate_windowed_sinusoids_dft(
     components: List[SinusoidComponent],
     L: int,

@@ -368,26 +368,36 @@ def test_trs_plotting_widgets_and_svg_export(qtbot):
 # Test Suite 5: SignalsLabPanel UI Tab Integration
 # ---------------------------------------------------------------------------
 
-def test_signals_lab_panel_has_all_10_tabs(qtbot):
-    """Verify that SignalsLabPanel has all 10 tabs (7 SIS + 3 TRS) and initializes cleanly."""
+def test_signals_lab_panel_has_all_17_tabs(qtbot):
+    """SignalsLabPanel exposes the 17 tabs of docs/labs/SIGNALS_UI_TABS.md, in
+    order, and every page paints (SIG-GAP-03: was a 10-tab test asserting 17)."""
     from academic_core.ui.signals_lab import SignalsLabPanel
 
     panel = SignalsLabPanel()
     qtbot.addWidget(panel)
     panel.show()
 
-    assert panel.tabs.count() == 17
-    tab_names = [panel.tabs.tabText(i) for i in range(17)]
-    assert "1. Muestreo y Aliasing" in tab_names[0]
-    assert "2. Sistemas LTI y Plano Z" in tab_names[1]
-    assert "3. Convolución" in tab_names[2]
-    assert "4. Diseño de Filtros" in tab_names[3]
-    assert "5. Radar y Filtro Adaptado" in tab_names[4]
-    assert "6. Cuantización ADC" in tab_names[5]
-    assert "7. Modulación y FDM" in tab_names[6]
-    assert "8. TRS: Constelaciones I/Q y BER" in tab_names[7]
-    assert "9. TRS: Banda Base y Ojo" in tab_names[8]
-    assert "10. TRS: Ruido y Enlace RF" in tab_names[9]
+    expected = [
+        "1. Muestreo y Aliasing",
+        "2. Sistemas LTI y Plano Z",
+        "3. Convolución",
+        "4. Diseño de Filtros",
+        "5. Radar y Filtro Adaptado",
+        "6. Cuantización ADC",
+        "7. Modulación y FDM",
+        "8. TRS: Constelaciones I/Q y BER",
+        "9. TRS: Banda Base y Ojo",
+        "10. TRS: Ruido y Enlace RF",
+        "11. Laboratorio Acústico y Audio Real",
+        "12. Síntesis de Fourier y Fenómeno de Gibbs",
+        "13. Procesos, Deteccion y Estimacion",
+        "14. Wiener y Filtrado Adaptativo",
+        "15. Transformadas y Compresion",
+        "16. OFDM, FEC y MIMO",
+        "17. Sincronizacion, Sensores y Punto Fijo",
+    ]
+    assert panel.tabs.count() == len(expected)
+    assert [panel.tabs.tabText(i) for i in range(panel.tabs.count())] == expected
 
     # Verify TRS widgets exist on panel
     assert hasattr(panel, "plot_trs_constellation")
@@ -396,8 +406,8 @@ def test_signals_lab_panel_has_all_10_tabs(qtbot):
     assert hasattr(panel, "plot_trs_link_budget")
     assert hasattr(panel, "plot_trs_smith")
 
-    # Cycle through all 10 tabs and render each to QPixmap to verify no painting crash
-    for i in range(10):
+    # Cycle through all 17 tabs and render each to QPixmap to verify no painting crash
+    for i in range(panel.tabs.count()):
         panel.tabs.setCurrentIndex(i)
         pm = QPixmap(panel.size())
         panel.render(pm)

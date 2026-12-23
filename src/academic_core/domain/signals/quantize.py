@@ -17,6 +17,7 @@ from typing import List
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Signal
+from .errors import engine_entry
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,32 @@ class QuantizationResult:
     clipped_samples_count: int
 
 
+@dataclass(frozen=True)
+class UniformQuantizerParameters:
+    """Design figures of a uniform B-bit quantizer over [v_min, v_max]."""
+
+    num_bits: int
+    num_levels: int
+    step_size_delta: float
+    theoretical_noise_power: float  # Delta^2 / 12
+    theoretical_sqnr_db: float  # 6.02 B + 1.76 (full-scale sine)
+
+
+def uniform_quantizer_parameters(num_bits: int, v_min: float = -1.0, v_max: float = 1.0) -> UniformQuantizerParameters:
+    """Delta = (v_max - v_min)/2^B, sigma_e^2 = Delta^2/12, SQNR = 6.02 B + 1.76 dB.
+
+    Added 2026-12-19 (SIG-GAP-03: the quantization tab computed these by
+    hand); ``uniform_quantize`` uses the same figures.
+    """
+    if int(num_bits) != num_bits or num_bits < 1 or num_bits > 32:
+        raise SignalsError(SignalsStatus.INVALID, "num_bits must be between 1 and 32")
+    if not (math.isfinite(v_min) and math.isfinite(v_max)) or v_max <= v_min:
+        raise SignalsError(SignalsStatus.INVALID, "v_max must be strictly greater than v_min")
+    levels = 1 << int(num_bits)
+    delta = (v_max - v_min) / float(levels)
+    return UniformQuantizerParameters(int(num_bits), levels, delta, delta * delta / 12.0, 6.02 * float(num_bits) + 1.76)
+
+
 def uniform_quantize(
     signal: Signal,
     num_bits: int,
@@ -53,9 +80,9 @@ def uniform_quantize(
     if v_max <= v_min:
         raise SignalsError(SignalsStatus.INVALID, "v_max must be strictly greater than v_min")
 
-    num_levels = 1 << num_bits  # 2^B
-    full_scale = v_max - v_min
-    delta = full_scale / float(num_levels)
+    params = uniform_quantizer_parameters(num_bits, v_min, v_max)
+    num_levels = params.num_levels  # 2^B
+    delta = params.step_size_delta
 
     if not signal.is_real:
         raise SignalsError(SignalsStatus.NOT_REAL, "Uniform quantization requires real-valued signals")
@@ -102,7 +129,7 @@ def uniform_quantize(
     # Statistical power metrics
     p_signal = sum(v * v for v in vals) / float(n_pts)
     p_noise = sum(e * e for e in error_vals) / float(n_pts)
-    theo_noise = (delta * delta) / 12.0
+    theo_noise = params.theoretical_noise_power
 
     # Measured SQNR in dB
     if p_noise > 1e-15:
@@ -111,7 +138,7 @@ def uniform_quantize(
         sqnr_meas = 120.0  # lossless / exact
 
     # Theoretical full-scale sinusoidal SQNR: 6.02 * B + 1.76 dB
-    sqnr_theo = 6.02 * float(num_bits) + 1.76
+    sqnr_theo = params.theoretical_sqnr_db
     enob = (sqnr_meas - 1.76) / 6.02
 
     q_sig = Signal(
@@ -148,3 +175,36 @@ def uniform_quantize(
         is_clipped=clipped_count > 0,
         clipped_samples_count=clipped_count,
     )
+
+
+# moved from ui/quantization_plots.py on 2026-12-19 (SIG-GAP-03)
+@engine_entry
+def uniform_quantizer_staircase(num_bits: int, v_max: float = 1.0, mid_tread: bool = True):
+    """Exact staircase of the engine's uniform quantizer on [−v_max, v_max].
+
+    Returns ``(delta, steps)`` with ``steps = [(x_lo, x_hi, level), ...]``:
+    the decision interval and output level of every code, obtained by
+    asking :func:`uniform_quantize` for the level
+    at the centre of each interval (the renderer contains no quantizer
+    logic). Decision thresholds are the midpoints between consecutive
+    engine levels; the first/last interval extend to ∓∞ (overload), here
+    returned as ∓inf.
+    """
+    if not 1 <= num_bits <= 16:
+        raise SignalsError(SignalsStatus.INVALID, f"staircase: num_bits must be in 1..16, got {num_bits!r}")
+    from academic_core.domain.signals.model import Axis, SignalKind
+
+    n_levels = 1 << int(num_bits)
+    delta = 2.0 * v_max / n_levels
+    offset = 0.0 if mid_tread else 0.5
+    probes = [-v_max + (k + offset) * delta for k in range(n_levels)]
+    sig = Signal(kind=SignalKind.DIGITAL, axis=Axis(origin=0.0, step=1.0, count=n_levels),
+                 values=tuple(probes), name="probe")
+    res = uniform_quantize(sig, num_bits, v_min=-v_max, v_max=v_max, mid_tread=mid_tread)
+    levels = sorted(set(res.quantized_signal.values))
+    steps = []
+    for j, lv in enumerate(levels):
+        lo = float("-inf") if j == 0 else 0.5 * (levels[j - 1] + lv)
+        hi = float("inf") if j == len(levels) - 1 else 0.5 * (lv + levels[j + 1])
+        steps.append((lo, hi, lv))
+    return delta, steps

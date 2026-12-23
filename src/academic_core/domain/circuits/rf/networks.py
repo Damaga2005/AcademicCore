@@ -118,13 +118,28 @@ def abcd_to_z(m: TwoPort, ctx=None) -> TwoPort:
 
 
 def y_to_abcd(y: TwoPort, ctx=None) -> TwoPort:
-    c = ctx or make_context()
-    return z_to_abcd(y_to_z(y, c), c)
+    """A=-Y22/Y21, B=-1/Y21, C=-det(Y)/Y21, D=-Y11/Y21; Y21 == 0 -> SINGULAR.
+
+    Direct since 2026-12-21: the detour through Z also rejected det(Y) == 0, i.e. every series
+    element, although its ABCD exists."""
+    if y.kind != "y":
+        raise ControlError(ControlStatus.INVALID, "y_to_abcd needs a y two-port")
+    if y.a21.is_zero_exact():
+        raise ControlError(ControlStatus.SINGULAR, "Y -> ABCD singular (Y21 == 0)")
+    det = y.determinant(ctx)
+    return TwoPort("abcd", -y.a22 / y.a21, -(DecimalComplex.one() / y.a21), -det / y.a21, -y.a11 / y.a21)
 
 
 def abcd_to_y(m: TwoPort, ctx=None) -> TwoPort:
-    c = ctx or make_context()
-    return z_to_y(abcd_to_z(m, c), c)
+    """Y11=D/B, Y12=-det(ABCD)/B, Y21=-1/B, Y22=A/B; B == 0 -> SINGULAR.
+
+    Direct since 2026-12-21: the detour through Z also rejected C == 0 (a series element)."""
+    if m.kind != "abcd":
+        raise ControlError(ControlStatus.INVALID, "abcd_to_y needs an abcd two-port")
+    if m.a12.is_zero_exact():
+        raise ControlError(ControlStatus.SINGULAR, "ABCD -> Y singular (B == 0)")
+    det = m.determinant(ctx)
+    return TwoPort("y", m.a22 / m.a12, -det / m.a12, -(DecimalComplex.one() / m.a12), m.a11 / m.a12)
 
 
 def reciprocal(t: TwoPort) -> bool:

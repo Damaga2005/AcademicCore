@@ -20,6 +20,8 @@ from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.ofdm_modulation import constellation_points
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 Matrix = List[List[complex]]
 Vector = List[complex]
@@ -46,6 +48,7 @@ def hermitian(H: Sequence[Sequence[complex]]) -> Matrix:
     return [[complex(H[j][i]).conjugate() for j in range(len(H))] for i in range(len(H[0]))]
 
 
+@engine_entry
 def complex_matrix_inverse(matrix: Sequence[Sequence[complex]]) -> Matrix:
     """Inversa compleja por Gauss-Jordan con pivote parcial."""
     n = len(matrix)
@@ -93,12 +96,14 @@ def singular_values_squared(H: Sequence[Sequence[complex]]) -> List[float]:
     return sorted([max(0.0, values[2 * i]) for i in range(nr)], reverse=True)
 
 
+@fail_closed
 def mimo_capacity(H: Sequence[Sequence[complex]], snr_db: float, total_power: float = 1.0) -> float:
     """Capacidad instantanea C = sum_i log2(1 + (P/(nt*sigma2)) lambda_i), sigma2=1.
 
     Con ``snr_db`` = P_total/sigma2 en dB y reparto igual de potencia
     entre transmisores (sin CSIT).
     """
+    require_finite("mimo_capacity", locals())
     Hm = _check_matrix(H)
     nt = len(Hm[0])
     rho = total_power * (10.0 ** (snr_db / 10.0)) / nt
@@ -106,8 +111,10 @@ def mimo_capacity(H: Sequence[Sequence[complex]], snr_db: float, total_power: fl
     return sum(math.log2(1.0 + rho * lam) for lam in lambdas)
 
 
+@fail_closed
 def mimo_capacity_waterfilling(H: Sequence[Sequence[complex]], snr_db: float, total_power: float = 1.0) -> float:
     """Capacidad con waterfilling sobre los autovalores (CSIT perfecto)."""
+    require_finite("mimo_capacity_waterfilling", locals())
     Hm = _check_matrix(H)
     lambdas = [lam for lam in singular_values_squared(Hm) if lam > 1e-15]
     if not lambdas:
@@ -128,6 +135,7 @@ def mimo_capacity_waterfilling(H: Sequence[Sequence[complex]], snr_db: float, to
     return sum(math.log2(1.0 + max(0.0, mu - 1.0 / lam) * lam) for lam in lambdas)
 
 
+@engine_entry
 def generate_rayleigh_channel(n_rx: int, n_tx: int, seed: int) -> Matrix:
     """Canal Rayleigh i.i.d.: entradas CN(0,1) sembradas."""
     if n_rx < 1 or n_tx < 1:
@@ -144,6 +152,7 @@ def _normalize_power(W: Matrix, total_power: float) -> Matrix:
     return [[v * scale for v in row] for row in W]
 
 
+@engine_entry
 def precoder_mrt(H: Sequence[Sequence[complex]], total_power: float = 1.0) -> Matrix:
     """Precoder MRT (canal conjugado) para un flujo: W = H^H / ||H||_F."""
     Hm = _check_matrix(H)
@@ -163,8 +172,10 @@ def precoder_zf(H: Sequence[Sequence[complex]], total_power: float = 1.0) -> Mat
     return _normalize_power(W, total_power)
 
 
+@fail_closed
 def precoder_mmse(H: Sequence[Sequence[complex]], snr_db: float, total_power: float = 1.0) -> Matrix:
     """Precoder MMSE: W = H^H (H H^H + (nt/SNR) I)^-1."""
+    require_finite("precoder_mmse", locals())
     Hm = _check_matrix(H)
     nr = len(Hm)
     nt = len(Hm[0])
@@ -175,6 +186,7 @@ def precoder_mmse(H: Sequence[Sequence[complex]], snr_db: float, total_power: fl
     return _normalize_power(W, total_power)
 
 
+@engine_entry
 def alamouti_encode(s1: complex, s2: complex) -> Tuple[List[complex], List[complex]]:
     """Bloque de Alamouti: (slot1 [ant1,ant2], slot2 [ant1,ant2]).
 
@@ -183,6 +195,7 @@ def alamouti_encode(s1: complex, s2: complex) -> Tuple[List[complex], List[compl
     return [complex(s1), complex(s2)], [-complex(s2).conjugate(), complex(s1).conjugate()]
 
 
+@engine_entry
 def alamouti_decode(r1: complex, r2: complex, h: Sequence[complex]) -> Tuple[complex, complex]:
     """Decodifica Alamouti 2x1 desde los escalares recibidos por slot.
 
@@ -224,6 +237,7 @@ def alamouti_decode_2x2(received: Sequence[Sequence[complex]], H: Sequence[Seque
     return s1, s2
 
 
+@engine_entry
 def mrc_combine(received: Sequence[complex], gains: Sequence[complex]) -> complex:
     """MRC: sum conj(h_i) r_i / sum |h_i|^2 (SIMO, un simbolo)."""
     if len(received) != len(gains) or not received:
@@ -243,8 +257,18 @@ class DiversityBerResult:
     snr_db: float
 
 
+_ALAMOUTI_GAIN = 1.0 / math.sqrt(2.0)
+
+
+@fail_closed
 def simulate_diversity_ber(scheme: str, snr_db: float, kind: str = "qpsk", n_symbols: int = 4000, seed: int = 99) -> DiversityBerResult:
-    """BER sembrada sobre Rayleigh (bloque por simbolo/par) para esquemas comparados."""
+    """BER sembrada sobre Rayleigh (bloque por simbolo/par) para esquemas comparados.
+
+    Convenio: misma energía radiada por símbolo (Es = 1) en todos los esquemas; SNR = Es/N0
+    por antena receptora con ganancia media del canal 1. Alamouti reparte Es entre las dos
+    antenas transmisoras (1/sqrt(2) cada una).
+    """
+    require_finite("simulate_diversity_ber", locals())
     constellation = constellation_points(kind)
     bits_per = len(constellation[0][1])
     rng = random.Random(seed)
@@ -295,16 +319,21 @@ def simulate_diversity_ber(scheme: str, snr_db: float, kind: str = "qpsk", n_sym
             s1, s2 = constellation[i1][0], constellation[i2][0]
             slot1, slot2 = alamouti_encode(s1, s2)
             H = [[rayleigh(), rayleigh()] for _ in range(n_rx)]
+            # Misma potencia radiada total que SISO/MRC (Es = 1 por slot): cada antena
+            # transmite con 1/sqrt(2) (Alamouti 1998; de ahí los 3 dB frente a MRC 1x2).
+            # El receptor conoce el canal efectivo H/sqrt(2). Corregido el 2026-12-20
+            # (SIG-GAP-04): antes se radiaba 2·Es y Alamouti 2x1 igualaba a MRC2.
+            Heff = [[h * _ALAMOUTI_GAIN for h in row] for row in H]
             received: List[List[complex]] = []
             for slot in (slot1, slot2):
                 row = []
                 for rx in range(n_rx):
-                    row.append(H[rx][0] * slot[0] + H[rx][1] * slot[1] + noise())
+                    row.append(Heff[rx][0] * slot[0] + Heff[rx][1] * slot[1] + noise())
                 received.append(row)
             if n_rx == 1:
-                d1, d2 = alamouti_decode(received[0][0], received[1][0], H[0])
+                d1, d2 = alamouti_decode(received[0][0], received[1][0], Heff[0])
             else:
-                d1, d2 = alamouti_decode_2x2(received, H)
+                d1, d2 = alamouti_decode_2x2(received, Heff)
             bit_errors += sum(a != b for a, b in zip(constellation[decide(d1)][1], constellation[i1][1]))
             bit_errors += sum(a != b for a, b in zip(constellation[decide(d2)][1], constellation[i2][1]))
             total_bits += 2 * bits_per

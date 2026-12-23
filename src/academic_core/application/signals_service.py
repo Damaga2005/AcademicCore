@@ -10,6 +10,7 @@ and matched filter / radar echo estimation.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from academic_core.domain.signals.calculators import (
@@ -152,8 +153,8 @@ from academic_core.domain.signals.rf_lines import (
     SingleStubReport,
     StubSolution,
     calculate_propagation_constant,
-    calculate_return_loss_db,
-    calculate_vswr,
+    calculate_return_loss_db_from_load,
+    calculate_vswr_from_load,
     calculate_wavelength,
     export_touchstone_s2p,
     input_impedance_line,
@@ -248,6 +249,10 @@ from academic_core.domain.signals.media_compression import (
     lpc_encode,
     lpc_synthesis,
 )
+from academic_core.domain.signals.jpeg_baseline import decode_jpeg_gray
+from academic_core.domain.signals.media_profiles import PROFILES as MEDIA_PROFILES
+from academic_core.domain.signals.media_quality_metrics import segmental_snr_db, ssim as media_ssim
+from academic_core.domain.signals.motion_compensation import estimate_motion
 from academic_core.domain.signals.mimo_communications import (
     DiversityBerResult,
     alamouti_decode_2x2,
@@ -370,6 +375,12 @@ class RadarEchoReport:
     time_delay_seconds: float
     distance_meters: float
     correlation_peak: float
+
+
+@lru_cache(maxsize=32)
+def _ber_curve_cached(kind: ModulationKind, eb_n0_db: tuple) -> tuple:
+    """Pure function of its arguments; the UI redraws the same reference curves on every change."""
+    return tuple(compute_ber_curve(kind=kind, eb_n0_range_db=eb_n0_db))
 
 
 class SignalsService:
@@ -512,8 +523,18 @@ class SignalsService:
 
     @staticmethod
     def design_fir(template: FilterTemplate, window_kind: WindowKind = WindowKind.HAMMING) -> FIRDesignResult:
-        """Design FIR filter using window method."""
+        """Design FIR filter using window method, with the Parks-McClellan length
+        estimate (an equiripple length: a windowed filter of that length need
+        not meet the template; see design_fir_window_for_template)."""
         return design_fir_window(template, window_kind=window_kind)
+
+    @staticmethod
+    def design_fir_window_for_template(template: FilterTemplate, window_kind: WindowKind = WindowKind.HAMMING,
+                                       max_taps: int = 1025):
+        """Window-method FIR sized from the window's transition width and grown
+        until the measured ripples meet the template (fails closed otherwise)."""
+        from academic_core.domain.signals.fir_window_template import design_fir_window_for_template
+        return design_fir_window_for_template(template, window_kind=window_kind, max_taps=max_taps)
 
     @staticmethod
     def design_fir_window(
@@ -970,7 +991,7 @@ class SignalsService:
     @staticmethod
     def trs_ber_curve(kind: ModulationKind, eb_n0_range_db: Sequence[float]) -> List[float]:
         """Calculate complete BER waterfall curve over range of Eb/N0."""
-        return compute_ber_curve(kind=kind, eb_n0_range_db=eb_n0_range_db)
+        return list(_ber_curve_cached(kind, tuple(eb_n0_range_db)))
 
     # -----------------------------------------------------------------------
     # RF, Transmission Lines, Stub Matching & S-Parameters (.s2p)
@@ -985,8 +1006,10 @@ class SignalsService:
     def trs_rf_reflection(z_load: complex, z0: float = 50.0) -> Tuple[complex, float, float]:
         """Calculate load reflection coefficient Gamma, VSWR, and Return Loss (dB)."""
         gamma = load_reflection_coefficient(z_load=z_load, z0=z0)
-        vswr_val = calculate_vswr(gamma)
-        rl_db = calculate_return_loss_db(gamma)
+        # VSWR and RL from the exact Gamma of the load (2026-12-21): a reactive load is total
+        # reflection exactly, whatever the rounding of the Gamma returned
+        vswr_val = calculate_vswr_from_load(z_load, z0)
+        rl_db = calculate_return_loss_db_from_load(z_load, z0)
         return gamma, vswr_val, rl_db
 
     @staticmethod
@@ -1194,6 +1217,34 @@ class SignalsService:
         return binary_performance_analytic(s0, s1, sigma, prior1=prior1)
 
     @staticmethod
+    def fm_sweep_frames(signal_frequencies, n_frames: int = 41, resolution_hz=None, fm_values=None):
+        """Frames of the f_m sweep animation (§19.3); ``fm_values``: explicit rates."""
+        from academic_core.domain.signals.sampling import fm_sweep_frames
+
+        return fm_sweep_frames(signal_frequencies, n_frames, resolution_hz=resolution_hz, fm_values=fm_values)
+
+    @staticmethod
+    def unit_circle_sweep(b, a, n_frames: int = 61, whole: bool = False):
+        """Frames of F around the unit circle of H(z) (§19.3)."""
+        from academic_core.domain.signals.unit_circle_sweep import unit_circle_sweep
+
+        return unit_circle_sweep(b, a, n_frames, whole)
+
+    @staticmethod
+    def binary_performance_ml(s0, s1, sigma: float) -> BinaryPerformanceReport:
+        """Pd/Pfa/Pm of the maximum-likelihood rule (likelihood-ratio threshold 1)."""
+        from academic_core.domain.signals.signal_detection import binary_performance_ml
+
+        return binary_performance_ml(s0, s1, sigma)
+
+    @staticmethod
+    def binary_statistic_densities(s0, s1, sigma: float, prior1: float = 0.5):
+        """Laws of the detector statistic under H0/H1 and the threshold (§19.2)."""
+        from academic_core.domain.signals.signal_detection import binary_statistic_densities
+
+        return binary_statistic_densities(s0, s1, sigma, prior1)
+
+    @staticmethod
     def roc_binary(s0, s1, sigma: float, pfa_values) -> list:
         """Curva ROC analitica binaria."""
         return roc_binary(s0, s1, sigma, pfa_values)
@@ -1292,6 +1343,83 @@ class SignalsService:
         return rls_filter(x, d, filter_len, forgetting_factor=forgetting_factor)
 
     @staticmethod
+    def learning_curve_mse(errors, window: int = 128) -> list:
+        """Curva de aprendizaje: MSE suavizada por ventana (SIG-GAP-01, renderer §19)."""
+        from academic_core.domain.signals.adaptive_filtering import learning_curve_mse
+        return learning_curve_mse(errors, window=window)
+
+    @staticmethod
+    def amplitude_estimation_mc(template, amplitude: float, sigma: float, n_trials: int, seed: int):
+        """Monte Carlo del estimador ML de amplitud (curva de error frente a la CRB)."""
+        from academic_core.domain.signals.parameter_estimation import amplitude_estimation_mc
+        return amplitude_estimation_mc(template, amplitude, sigma, n_trials, seed)
+
+    @staticmethod
+    def crlb_amplitude(template, sigma: float) -> float:
+        """Cota de Cramér-Rao de la amplitud."""
+        from academic_core.domain.signals.parameter_estimation import crlb_amplitude
+        return crlb_amplitude(template, sigma)
+
+    @staticmethod
+    def adaptive_lms_trajectory(x, d, filter_len: int, step_size: float, algorithm: str = "lms", snapshot_every: int = 1):
+        """LMS/NLMS con instantáneas de coeficientes (trayectoria sobre la superficie de error)."""
+        return lms_filter(x, d, filter_len, step_size, algorithm=algorithm, snapshot_every=snapshot_every)
+
+    @staticmethod
+    def error_surface(R, p, r_dd: float, levels, num_points: int = 128):
+        """Contornos J(w) = nivel de la superficie MSE de 2 coeficientes (error_surface)."""
+        from academic_core.domain.signals.error_surface import error_surface_contours
+        return error_surface_contours(R, p, r_dd, levels, num_points=num_points)
+
+    @staticmethod
+    def sample_mse_statistics(x, d, n_taps: int):
+        """(R, p, r_dd) muestrales con las convenciones del Wiener empírico."""
+        from academic_core.domain.signals.error_surface import sample_mse_statistics
+        return sample_mse_statistics(x, d, n_taps)
+
+    @staticmethod
+    def minimum_phase_allpass(numerator_factors, denominator_factors):
+        """H = H_min · H_ap (unity-gain all-pass) from z⁻¹ factors (minimum_phase)."""
+        from academic_core.domain.signals.minimum_phase import minimum_phase_allpass
+        return minimum_phase_allpass(numerator_factors, denominator_factors)
+
+    @staticmethod
+    def autocorrelation_mse_statistics(r, input_lags, target_lead: int):
+        """(R, p, r_dd) of a predictor from the autocorrelation r(0), r(1), ... (error_surface)."""
+        from academic_core.domain.signals.error_surface import autocorrelation_mse_statistics
+        return autocorrelation_mse_statistics(r, input_lags, target_lead)
+
+    @staticmethod
+    def histogram_equalization(values, n_levels: int):
+        """Level histogram p_r, mapping s_k and equalized values (empirical_distribution)."""
+        from academic_core.domain.signals.empirical_distribution import histogram_equalization
+        return histogram_equalization(values, n_levels)
+
+    @staticmethod
+    def histogram_density(values, n_bins: int, lo: float, hi: float):
+        """Histograma normalizado como densidad (empirical_distribution)."""
+        from academic_core.domain.signals.empirical_distribution import histogram_density
+        return histogram_density(values, n_bins, lo, hi)
+
+    @staticmethod
+    def gaussian_pdf(x: float, mean: float, variance: float) -> float:
+        from academic_core.domain.signals.empirical_distribution import gaussian_pdf
+        return gaussian_pdf(x, mean, variance)
+
+    @staticmethod
+    def convolution_frames(x_vals, h_vals, x_origin: int = 0, h_origin: int = 0):
+        """Frames of the animated linear convolution (domain ``conv_view``)."""
+        from academic_core.domain.signals.conv_view import convolution_frames
+
+        return convolution_frames(x_vals, h_vals, x_origin, h_origin)
+
+    @staticmethod
+    def group_delay(b, a, num_points: int = 256):
+        """(F, τ_g [muestras], τ_p [muestras]) de B(z)/A(z) (biquad_sos.group_delay)."""
+        from academic_core.domain.signals.biquad_sos import group_delay
+        return group_delay(b, a, num_points=num_points)
+
+    @staticmethod
     def adaptive_noise_cancellation(primary, reference, filter_len: int, step_size: float = 0.2, algorithm: str = "nlms") -> AdaptiveFilterResult:
         """Cancelacion adaptativa de ruido con referencia."""
         return _adaptive_noise_cancellation(primary, reference, filter_len, step_size, algorithm=algorithm)
@@ -1338,9 +1466,35 @@ class SignalsService:
         return compress_image_grayscale(image, quality)
 
     @staticmethod
-    def compress_video_dct(frames, quality: int = 75):
-        """Codec de video DCT/DPCM con PSNR y tasa estimadas."""
-        return compress_video_dct(frames, quality)
+    def compress_video_dct(frames, quality: int = 75, motion_search: int = 0):
+        """Codec de video DCT con prediccion DPCM (motion_search=0) o compensacion de
+        movimiento por bloques 8x8 (motion_search=R>0); PSNR y tasa estimada."""
+        return compress_video_dct(frames, quality, motion_search)
+
+    @staticmethod
+    def decode_jpeg_gray(data: bytes):
+        """Decodificador JPEG baseline en gris (perfil image.jpeg-baseline-gray8)."""
+        return decode_jpeg_gray(data)
+
+    @staticmethod
+    def estimate_motion(current, reference, block: int = 8, search_range: int = 4):
+        """Estimacion de movimiento por bloques, busqueda completa con vectores enteros."""
+        return estimate_motion(current, reference, block, search_range)
+
+    @staticmethod
+    def image_ssim(original, distorted, data_range: float = 255.0) -> float:
+        """SSIM medio (Wang 2004, ventana gaussiana 11x11, sigma 1,5)."""
+        return media_ssim(original, distorted, data_range)
+
+    @staticmethod
+    def segmental_snr_db(reference, processed, frame_len: int = 256) -> float:
+        """SNR segmental (tramas, cada una limitada a [-10, 35] dB)."""
+        return segmental_snr_db(reference, processed, frame_len)
+
+    @staticmethod
+    def media_profiles():
+        """Catalogo de perfiles multimedia admitidos (SIGNALS_MEDIA_PROFILES.md)."""
+        return MEDIA_PROFILES
 
     @staticmethod
     def lpc_encode(signal, order: int) -> LpcResult:
@@ -1470,9 +1624,9 @@ class SignalsService:
         return ofdm_demodulate(samples, n_sub, cp_len)
 
     @staticmethod
-    def simulate_ofdm_ber(kind: str = "qpsk", n_sub: int = 64, cp_len: int = 16, channel_taps=None, snr_db: float = 10.0, n_symbols: int = 40, seed: int = 1234, csi: str = "perfect", pilot_spacing: int = 8, cfo_norm: float = 0.0) -> OfdmBerResult:
+    def simulate_ofdm_ber(kind: str = "qpsk", n_sub: int = 64, cp_len: int = 16, channel_taps=None, snr_db: float = 10.0, n_symbols: int = 40, seed: int = 1234, csi: str = "perfect", pilot_spacing: int = 8, cfo_norm: float = 0.0, cfo_estimation: str = "noisy") -> OfdmBerResult:
         """Simulacion OFDM completa con BER/PAPR/CSI."""
-        return simulate_ofdm_ber(kind, n_sub, cp_len, channel_taps, snr_db, n_symbols, seed, csi, pilot_spacing, cfo_norm)
+        return simulate_ofdm_ber(kind, n_sub, cp_len, channel_taps, snr_db, n_symbols, seed, csi, pilot_spacing, cfo_norm, cfo_estimation)
 
     @staticmethod
     def estimate_ofdm_cfo(samples, n_sub: int, cp_len: int) -> float:
@@ -1546,9 +1700,28 @@ class SignalsService:
         return generate_qam256_points()
 
     @staticmethod
-    def advanced_apsk16_points(radius_ratio_gamma: float = 2.0):
+    def advanced_apsk16_points(radius_ratio_gamma: float = 2.6):  # mismo valor por defecto que el dominio (DVB-S2)
         """Constelacion APSK-16 avanzada."""
         return generate_apsk16_points(radius_ratio_gamma)
+
+    @staticmethod
+    def export_provenance_lines(data_text: str, record=None):
+        """Líneas de procedencia de una exportación de datos (versión, digest, registro)."""
+        from academic_core.domain.signals.experiment_record import export_provenance_lines
+        return export_provenance_lines(data_text, record)
+
+    @staticmethod
+    def export_description(record=None) -> str:
+        """Descripción de una figura exportada (versión del motor y registro)."""
+        from academic_core.domain.signals.experiment_record import export_description
+        return export_description(record)
+
+    @staticmethod
+    def experiment_record(function: str, result, **params):
+        """Registro reproducible (SIG-GAP-05) de ``result``, ya calculado por la función del
+        motor ``function`` ("modulo.nombre") con ``params``; ``replay`` lo comprueba."""
+        from academic_core.domain.signals.experiment_record import record_result, resolve_engine_name
+        return record_result(resolve_engine_name(function), result, **params)
 
     @staticmethod
     def advanced_apply_impairments(tx_iq, impairments: ChannelImpairments, bits_per_symbol: int, seed: int = 0):
@@ -1601,13 +1774,15 @@ class SignalsService:
         return BiquadCascade.from_tf(b, a, fm_hz)
 
     @staticmethod
-    def biquad_generate_code(cascade: BiquadCascade, target: str = "c_standalone") -> str:
+    def biquad_generate_code(cascade: BiquadCascade, target: str = "c_standalone",
+                             filter_name: Optional[str] = None) -> str:
         """Genera codigo para una cascada biquad (C/MATLAB/Python)."""
         t = target.lower()
+        named = {} if filter_name is None else {"filter_name": filter_name}
         if t == "c_standalone":
-            return CodeGenerator.generate_c_standalone(cascade)
+            return CodeGenerator.generate_c_standalone(cascade, **named)
         if t == "c_cmsis":
-            return CodeGenerator.generate_c_cmsis_dsp(cascade)
+            return CodeGenerator.generate_c_cmsis_dsp(cascade, **named)
         if t == "matlab":
             return CodeGenerator.generate_matlab(cascade)
         if t == "python":
@@ -1677,3 +1852,372 @@ class SignalsService:
     def infer_echo_from_dft(N: int, delta_k: float, mag_max: float, mag_min: float):
         """Infiere (a, L) del sistema eco desde lecturas DFT (SS-13)."""
         return infer_echo_parameters(N, delta_k, mag_max, mag_min)
+
+    # ---- SIG-GAP-03: delegaciones para que las pestañas no calculen ----
+
+    @staticmethod
+    def theoretical_ber_by_name(name: str, eb_n0_db: float) -> Optional[float]:
+        """BER teórica por nombre de modulación (None si no hay forma cerrada)."""
+        from academic_core.domain.signals.trs_digital import theoretical_ber_by_name
+        return theoretical_ber_by_name(name, eb_n0_db)
+
+    @staticmethod
+    def bits_per_symbol_by_name(name: str) -> int:
+        """Bits por símbolo de una modulación por nombre."""
+        from academic_core.domain.signals.trs_digital import bits_per_symbol_by_name
+        return bits_per_symbol_by_name(name)
+
+    @staticmethod
+    def es_n0_db_from_eb_n0(eb_n0_db: float, bits_per_symbol: int) -> float:
+        """Es/N0 [dB] = Eb/N0 [dB] + 10 log10(k)."""
+        from academic_core.domain.signals.trs_digital import es_n0_db_from_eb_n0
+        return es_n0_db_from_eb_n0(eb_n0_db, bits_per_symbol)
+
+    @staticmethod
+    def noise_sigma_for_snr_db(amplitude: float, snr_db: float) -> float:
+        """Desviación típica de ruido que da una SNR dada a una amplitud dada."""
+        from academic_core.domain.signals.parameter_estimation import noise_sigma_for_snr_db
+        return noise_sigma_for_snr_db(amplitude, snr_db)
+
+    @staticmethod
+    def apply_array_delays(signal, positions, angle_rad: float, wave_speed: float, dt: float):
+        """Señales de cada sensor para una onda plana incidente (interpoladas)."""
+        from academic_core.domain.signals.sensor_array_processing import apply_array_delays
+        return apply_array_delays(signal, positions, angle_rad, wave_speed, dt)
+
+    @staticmethod
+    def sample_tones(tones, fm_hz: float, n_samples: int):
+        """Muestrea una suma de tonos x[n] = Σ A cos(2π f n / fm + φ)."""
+        from academic_core.domain.signals.library import sample_tones
+        return sample_tones(tones, fm_hz, n_samples)
+
+    @staticmethod
+    def evaluate_tones(tones, fm_hz: float, n_values):
+        """Evalúa la suma de tonos en índices reales (envolvente continua)."""
+        from academic_core.domain.signals.library import evaluate_tones
+        return evaluate_tones(tones, fm_hz, n_values)
+
+    @staticmethod
+    def fir_magnitude_db(b, normalized_freqs, floor_db: float = -100.0) -> List[float]:
+        """|H(e^{j2πF})| en dB de un FIR b[k], con suelo de presentación floor_db."""
+        tf = TransferFunctionZ(list(b), [1.0])
+        out: List[float] = []
+        for F in normalized_freqs:
+            gain = tf.response_at(float(F)).gain_db
+            out.append(max(floor_db, gain))
+        return out
+
+    @staticmethod
+    def quantizer_parameters(num_bits: int, v_min: float = -1.0, v_max: float = 1.0):
+        """Δ, σ_e² = Δ²/12 y SQNR teórica de un cuantizador uniforme."""
+        from academic_core.domain.signals.quantize import uniform_quantizer_parameters
+        return uniform_quantizer_parameters(num_bits, v_min, v_max)
+
+    @staticmethod
+    def cross_correlation_at_lags(x: Signal, y: Signal, lags_samples) -> List[float]:
+        """r_xy[l] leída en los retardos enteros pedidos."""
+        from academic_core.domain.signals.matched import cross_correlation_at_lags
+        return cross_correlation_at_lags(x, y, lags_samples)
+
+    @staticmethod
+    def steady_state_mse(errors, tail: int) -> float:
+        """MSE de régimen permanente (media de e² en las últimas muestras)."""
+        from academic_core.domain.signals.adaptive_filtering import steady_state_mse
+        return steady_state_mse(errors, tail)
+
+    @staticmethod
+    def reconstruction_max_abs_error(original, reconstructed) -> float:
+        """max |x - x_rec| de una reconstrucción."""
+        from academic_core.domain.signals.discrete_transforms import reconstruction_max_abs_error
+        return reconstruction_max_abs_error(original, reconstructed)
+
+    @staticmethod
+    def fourier_partial_power(a0: float, harmonics) -> float:
+        """Potencia por Parseval truncado en K armónicos."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
+        return FourierSeriesSynthesizer.partial_power(a0, harmonics)
+
+    @staticmethod
+    def fourier_ideal_waveform(preset, f0: float, t_points, amplitude: float = 1.0) -> List[float]:
+        """Forma de onda periódica exacta de un preset de síntesis de Fourier."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
+        return FourierSeriesSynthesizer.ideal_waveform(preset, f0, t_points, amplitude)
+
+    @staticmethod
+    def tf_from_poles_zeros(poles, zeros=(), gain: float = 1.0, fm_hz: Optional[float] = None) -> TransferFunctionZ:
+        """H(z) desde polos y ceros (falla si las raíces no son conjugadas)."""
+        return TransferFunctionZ.from_poles_zeros(poles, zeros, gain, fm_hz)
+
+
+    # ---- SIG-GAP-03 (residual): fachada para lo que las pestañas 1-12 llamaban
+    # directamente en el dominio. Delegación fina: mismos argumentos, mismo resultado.
+
+    # Reproducción y ficheros de audio (E/S, no cálculo)
+    @staticmethod
+    def play_audio(samples, sample_rate: int) -> bool:
+        """Reproduce muestras de audio (servicio de reproducción del dominio)."""
+        from academic_core.domain.signals.audio_lab import AudioPlaybackService
+        return AudioPlaybackService.play_samples(samples, sample_rate=sample_rate)
+
+    @staticmethod
+    def stop_audio(*_ignored) -> None:
+        """Detiene la reproducción de audio en curso."""
+        from academic_core.domain.signals.audio_lab import AudioPlaybackService
+        AudioPlaybackService.stop()
+
+    @staticmethod
+    def load_wav(path: str):
+        """Lee un WAV conservando la adquisición (SIG-GAP-05): ``WavData`` con muestras
+        mono, fs, canales, bits, si hubo mezcla a mono, campos INFO y registro embebido."""
+        from academic_core.domain.signals.audio_wav_io import load_wav_file_with_acquisition
+        return load_wav_file_with_acquisition(path)
+
+    @staticmethod
+    def load_reflection_summary(z_norm: complex):
+        """Γ = (z−1)/(z+1), |Γ|, ∠Γ y ROE (inf si |Γ|=1, NaN si |Γ|>1)."""
+        from academic_core.domain.signals.transmission_lines import load_reflection_summary
+        return load_reflection_summary(z_norm)
+
+    @staticmethod
+    def impedance_from_normalized(z_norm: complex, z0: float) -> complex:
+        """Z = z·Z0 (inversa de la normalización de la carta de Smith)."""
+        from academic_core.domain.signals.transmission_lines import impedance_from_normalized
+        return impedance_from_normalized(z_norm, z0)
+
+    @staticmethod
+    def constellation_decision_boundaries(ideal_points):
+        """Fronteras de decisión de mínima distancia (rejilla o PSK)."""
+        from academic_core.domain.signals.advanced_constellations import constellation_decision_boundaries
+        return constellation_decision_boundaries(ideal_points)
+
+    @staticmethod
+    def root_multiplicities(roots, tol: float = 1e-3):
+        """Agrupa raíces calculadas en pares (raíz, multiplicidad)."""
+        from academic_core.domain.signals.transfer_function import group_root_multiplicities
+        return group_root_multiplicities(roots, tol)
+
+    @staticmethod
+    def poles_are_stable(poles, z_plane: bool = True):
+        """Estabilidad BIBO por polos (|p|<1 en z, Re p<0 en s)."""
+        from academic_core.domain.signals.transfer_function import poles_are_stable
+        return poles_are_stable(poles, z_plane)
+
+    @staticmethod
+    def sampled_spectrum_replicas(fs_hz: float, f_max_hz: float, span_hz: float):
+        """Réplicas k·fs ± f_max visibles y veredicto de Nyquist."""
+        from academic_core.domain.signals.sampling import sampled_spectrum_replicas
+        return sampled_spectrum_replicas(fs_hz, f_max_hz, span_hz)
+
+    @staticmethod
+    def audio_spectrum_dbfs(samples, sample_rate: float, max_len: int = 1024):
+        """Espectro de amplitud de una cara en dBFS (ventana de Hann)."""
+        from academic_core.domain.signals.spectrum import single_sided_amplitude_dbfs
+        return single_sided_amplitude_dbfs(samples, sample_rate, max_len=max_len)
+
+    @staticmethod
+    def fdm_evaluation_rate_hz(channels, oversampling: float = 1.25) -> float:
+        """Frecuencia de evaluación de un plan FDM por encima de Nyquist."""
+        from academic_core.domain.signals.modulation import fdm_evaluation_rate_hz
+        return fdm_evaluation_rate_hz(channels, oversampling)
+
+    @staticmethod
+    def fdm_band_layout(channels):
+        """Bandas ocupadas y solapes por pares de un plan FDM."""
+        from academic_core.domain.signals.modulation import fdm_band_layout
+        return fdm_band_layout(channels)
+
+    @staticmethod
+    def quantizer_staircase(num_bits: int, v_max: float = 1.0, mid_tread: bool = True):
+        """Escalera exacta (Δ, intervalos de decisión y niveles) del cuantificador uniforme."""
+        from academic_core.domain.signals.quantize import uniform_quantizer_staircase
+        return uniform_quantizer_staircase(num_bits, v_max, mid_tread)
+
+    @staticmethod
+    def audio_duration_s(n_samples: int, sample_rate: int) -> float:
+        """Duración N/fs de un buffer de audio."""
+        from academic_core.domain.signals.audio_wav_io import duration_seconds
+        return duration_seconds(n_samples, sample_rate)
+
+    @staticmethod
+    def fourier_period_grid(f0: float, n_periods: float = 2.0, num_points: int = 500):
+        """(T0, instantes) que cubren n_periods periodos."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
+        return FourierSeriesSynthesizer.period_grid(f0, n_periods, num_points)
+
+    @staticmethod
+    def save_wav(path: str, samples, sample_rate: int, record=None):
+        """Escribe un WAV y devuelve el informe de codificación (ganancia, recorte, fs)."""
+        from academic_core.domain.signals.audio_lab import save_wav_file
+        return save_wav_file(path, samples, sample_rate=sample_rate, record=record)
+
+    # Síntesis y efectos de audio
+    @staticmethod
+    def audio_chirp(f_start: float, f_end: float, duration_s: float, sample_rate: int, amplitude: float):
+        from academic_core.domain.signals.audio_lab import AudioSynthesizer
+        return AudioSynthesizer.generate_chirp(f_start, f_end, duration_s=duration_s, sample_rate=sample_rate, amplitude=amplitude)
+
+    @staticmethod
+    def audio_pink_noise(duration_s: float, sample_rate: int, amplitude: float):
+        from academic_core.domain.signals.audio_lab import AudioSynthesizer
+        return AudioSynthesizer.generate_pink_noise(duration_s=duration_s, sample_rate=sample_rate, amplitude=amplitude)
+
+    @staticmethod
+    def audio_white_noise(duration_s: float, sample_rate: int, amplitude: float):
+        from academic_core.domain.signals.audio_lab import AudioSynthesizer
+        return AudioSynthesizer.generate_white_noise(duration_s=duration_s, sample_rate=sample_rate, amplitude=amplitude)
+
+    @staticmethod
+    def audio_multitone(freqs, amplitudes, duration_s: float, sample_rate: int):
+        from academic_core.domain.signals.audio_lab import AudioSynthesizer
+        return AudioSynthesizer.generate_multitone(freqs, amplitudes, duration_s=duration_s, sample_rate=sample_rate)
+
+    @staticmethod
+    def audio_dither_quantize(samples, bits: int, dither_kind):
+        """Recuantiza audio a ``bits`` con el dither indicado."""
+        from academic_core.domain.signals.audio_lab import AudioDitherQuantizer
+        return AudioDitherQuantizer.quantize(samples, bits=bits, dither_kind=dither_kind)
+
+    @staticmethod
+    def simulate_acoustic_aliasing(f0: float, fs_decimated: int, fs_nominal: int = 44100, duration_s: float = 1.0):
+        """Aliasing audible de un tono f0 al diezmar a fs_decimated."""
+        from academic_core.domain.signals.audio_lab import AcousticAliasingEngine
+        return AcousticAliasingEngine.simulate_aliasing(f0=f0, fs_decimated=fs_decimated, fs_nominal=fs_nominal, duration_s=duration_s)
+
+    # DTMF
+    @staticmethod
+    def dtmf_key_frequencies(key: str):
+        """(f_baja, f_alta) de una tecla DTMF; (0, 0) si no existe."""
+        from academic_core.domain.signals.dtmf import DTMF_KEYPAD
+        return DTMF_KEYPAD.get(key, (0.0, 0.0))
+
+    @staticmethod
+    def dial_dtmf_sequence(*args, **kwargs):
+        """Marca una secuencia DTMF (audio continuo)."""
+        from academic_core.domain.signals.audio_lab import DTMFSequenceDialer
+        return DTMFSequenceDialer.dial_sequence(*args, **kwargs)
+
+    @staticmethod
+    def decode_dtmf_stream(audio, sample_rate: float):
+        """Decodifica las ráfagas DTMF de un flujo de audio."""
+        from academic_core.domain.signals.audio_lab import DTMFStreamDecoder
+        return DTMFStreamDecoder.decode_stream(audio, sample_rate=sample_rate)
+
+    # Muestreo
+    @staticmethod
+    def apparent_frequency(f_hz: float, fm_hz: float) -> float:
+        """Frecuencia aparente tras muestrear a fm (plegado en [0, fm/2])."""
+        from academic_core.domain.signals.conv import apparent_frequency
+        return apparent_frequency(f_hz, fm_hz)
+
+    @staticmethod
+    def f_to_F(f_hz: float, fm_hz: float) -> float:
+        """Frecuencia normalizada F = f / fm."""
+        from academic_core.domain.signals.conv import f_to_F
+        return f_to_F(f_hz, fm_hz)
+
+    # LTI / biquads
+    @staticmethod
+    def transfer_function_z(b, a, fm_hz: Optional[float] = None) -> TransferFunctionZ:
+        """H(z) = B(z)/A(z)."""
+        return TransferFunctionZ(b=b, a=a, fm_hz=fm_hz)
+
+    @staticmethod
+    def biquad_cascade_from_poles_zeros(poles, zeros, gain: float = 1.0, fm_hz: Optional[float] = None) -> BiquadCascade:
+        """Cascada de biquads desde polos y ceros."""
+        return BiquadCascade.from_poles_zeros(poles, zeros, gain=gain, fm_hz=fm_hz)
+
+    @staticmethod
+    def quantize_biquad_cascade(cascade: BiquadCascade, bits: int):
+        """Cuantiza los coeficientes de una cascada a ``bits``: (cascada, informe)."""
+        from academic_core.domain.signals.biquad_sos import FixedPointQuantizer
+        return FixedPointQuantizer(bits=bits).quantize_cascade(cascade)
+
+    # Filtros
+    @staticmethod
+    def filter_template_from_db(**kwargs) -> FilterTemplate:
+        """Plantilla de filtro desde especificaciones en dB."""
+        return FilterTemplate.from_db(**kwargs)
+
+    @staticmethod
+    def window_samples(kind: WindowKind, L: int, symmetric: bool = True):
+        """Muestras de una ventana de longitud L."""
+        from academic_core.domain.signals.windows import get_window_samples
+        return get_window_samples(kind=kind, L=L, symmetric=symmetric)
+
+    # TRS: constelaciones, ojo
+    @staticmethod
+    def shannon_spectral_efficiency(eb_n0_db: float) -> float:
+        """Eficiencia espectral de Shannon a una Eb/N0 dada."""
+        from academic_core.domain.signals.trs_digital import shannon_spectral_efficiency
+        return shannon_spectral_efficiency(eb_n0_db)
+
+    @staticmethod
+    def raised_cosine_bandwidth(symbol_rate_hz: float, alpha: float):
+        """B = (1+α)Rs/2, Rs/2 y Ts."""
+        from academic_core.domain.signals.trs_digital import raised_cosine_bandwidth
+        return raised_cosine_bandwidth(symbol_rate_hz, alpha)
+
+    @staticmethod
+    def trs_standard_eye_mask():
+        """Máscara de ojo normalizada."""
+        from academic_core.domain.signals.trs_advanced import get_standard_eye_mask
+        return get_standard_eye_mask()
+
+    @staticmethod
+    def trs_eye_persistence(**kwargs):
+        """Mapa de persistencia 2D del ojo con jitter, Q y máscara."""
+        from academic_core.domain.signals.trs_advanced import generate_eye_persistence
+        return generate_eye_persistence(**kwargs)
+
+    # RF
+    @staticmethod
+    def phase_velocity_from_velocity_factor(vf: float) -> float:
+        from academic_core.domain.signals.rf_lines import phase_velocity_from_velocity_factor
+        return phase_velocity_from_velocity_factor(vf)
+
+    @staticmethod
+    def reflection_polar_deg(gamma: complex):
+        from academic_core.domain.signals.rf_lines import reflection_polar_deg
+        return reflection_polar_deg(gamma)
+
+    @staticmethod
+    def return_loss_db(gamma: complex) -> float:
+        from academic_core.domain.signals.rf_lines import calculate_return_loss_db
+        return calculate_return_loss_db(gamma)
+
+    @staticmethod
+    def return_loss_db_from_load(z_load: complex, z0: float) -> float:
+        """RL from the exact Gamma of the load (a reactive load gives exactly 0 dB)."""
+        from academic_core.domain.signals.rf_lines import calculate_return_loss_db_from_load
+        return calculate_return_loss_db_from_load(z_load, z0)
+
+    @staticmethod
+    def fractional_bandwidth_pct(bandwidth_hz: float, center_hz: float) -> float:
+        from academic_core.domain.signals.rf_lines import fractional_bandwidth_pct
+        return fractional_bandwidth_pct(bandwidth_hz, center_hz)
+
+    # Fourier
+    @staticmethod
+    def fourier_evaluate_waveform(a0, harmonics, f0: float, t_points, smoothing=None):
+        """Serie de Fourier truncada (con suavizado opcional) en t_points."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer, SmoothingWindow
+        return FourierSeriesSynthesizer.evaluate_waveform(a0, harmonics, f0, t_points,
+                                                          smoothing=SmoothingWindow.NONE if smoothing is None else smoothing)
+
+    @staticmethod
+    def fourier_audio_timbre(*args, **kwargs):
+        """Audio de la serie armónica."""
+        from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
+        return FourierSeriesSynthesizer.synthesize_audio_timbre(*args, **kwargs)
+
+    @staticmethod
+    def normalized_impedance(z: complex, z0: float) -> complex:
+        """Impedancia normalizada z = Z/Z0."""
+        from academic_core.domain.signals.rf_lines import normalized_impedance
+        return normalized_impedance(z, z0)
+
+    @staticmethod
+    def window_reference(kind: WindowKind, L: int, symmetric: bool = True):
+        """Propiedades de referencia de una ventana (lóbulo secundario, primer nulo, ENBW)."""
+        from academic_core.domain.signals.windows import analyze_window
+        return analyze_window(kind=kind, L=L, symmetric=symmetric)

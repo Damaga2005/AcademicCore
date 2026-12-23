@@ -14,6 +14,8 @@ from typing import List, Optional
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry
 
 
 class WindowKind(str, Enum):
@@ -25,6 +27,7 @@ class WindowKind(str, Enum):
     HAMMING = "HAMMING"
     BLACKMAN = "BLACKMAN"
     KAISER = "KAISER"
+    FLATTOP = "FLATTOP"
 
 
 @dataclass(frozen=True)
@@ -40,17 +43,37 @@ class WindowSpec:
     enbw: float           # Equivalent Noise Bandwidth: L * sum(w^2) / (sum(w))^2
     beta: Optional[float] = None
 
+    @property
+    def first_null_F(self) -> float:
+        """First null of the main lobe in cycles/sample: null_F_factor / L.
+        Added 2026-12-19 (SIG-GAP-03: the filter tab wrote 2/L by hand)."""
+        return self.null_F_factor / float(self.L)
 
-def bessel_i0(x: float, terms: int = 25) -> float:
-    """Zeroth order modified Bessel function of the first kind I0(x)."""
+
+#: a0..a4 of the flat-top window; its coherent gain tends to a0.
+FLATTOP_COEFFS = (0.21557895, 0.41663158, 0.277263158, 0.083578947, 0.006947368)
+
+
+@engine_entry
+def bessel_i0(x: float, terms: int = 1000) -> float:
+    """Modified Bessel function of the first kind and order zero, by its power series.
+
+    The series is summed until a term no longer matters; ``terms`` only bounds the loop, and running out of
+    them fails instead of returning a truncated value (until 2026-12-22 it stopped silently at 25 terms,
+    wrong by orders of magnitude for x = 100).
+    """
+    if not math.isfinite(x):
+        raise SignalsError(SignalsStatus.INVALID, f"bessel_i0 needs a finite argument, got {x!r}")
     val = 1.0
     term = 1.0
     for k in range(1, terms + 1):
         term *= (x / (2.0 * k)) ** 2
         val += term
-        if term < 1e-15 * val:
-            break
-    return val
+        if not math.isfinite(val):
+            raise SignalsError(SignalsStatus.NUMERICAL_ERROR, f"bessel_i0({x!r}) overflows a double")
+        if term < 1e-17 * val:
+            return val
+    raise SignalsError(SignalsStatus.NUMERICAL_ERROR, f"bessel_i0({x!r}) did not converge in {terms} terms")
 
 
 def get_window_samples(
@@ -64,6 +87,7 @@ def get_window_samples(
     If symmetric=True: centered symmetrically around origin n in [-M, M] if L odd (M = (L-1)/2).
     If causal: index n in 0..L-1.
     """
+    require_finite("get_window_samples", locals())
     if L <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Window length L must be positive")
     if L == 1:
@@ -107,6 +131,14 @@ def get_window_samples(
             else:
                 out.append(1.0)
 
+        elif kind == WindowKind.FLATTOP:
+            # 5-term flat-top (the coefficients of MATLAB/SciPy ``flattopwin``), centered:
+            # every term adds at n = 0. For amplitude reading; it takes negative values.
+            if M <= 0.5:
+                raise SignalsError(SignalsStatus.INVALID, "the flat-top window needs L >= 3")
+            x = math.pi * n_c / M
+            out.append(sum(a * math.cos(i * x) for i, a in enumerate(FLATTOP_COEFFS)))
+
         elif kind == WindowKind.KAISER:
             if M > 0 and abs(n_c) <= M:
                 arg = beta * math.sqrt(max(0.0, 1.0 - (n_c / M) ** 2))
@@ -117,6 +149,13 @@ def get_window_samples(
         else:
             raise SignalsError(SignalsStatus.INVALID, f"Unknown window kind: {kind}")
 
+    # Degenerate window (2026-12-20, SIG-GAP-04 edge audit): the symmetric Hann and
+    # Blackman windows of length 2 are identically zero (both samples sit on the
+    # endpoints); weighting by them erases the signal and makes the coherent gain 0
+    # and the ENBW 0/0. Fail closed instead of returning a silent all-zero window.
+    if max(abs(v) for v in out) < 1e-12:
+        raise SignalsError(SignalsStatus.INVALID,
+                           f"degenerate window: {kind.value} of length {L} is identically zero")
     return out
 
 
@@ -145,12 +184,15 @@ def analyze_window(
     beta: float = 5.0,
 ) -> WindowSpec:
     """Calculate exact analytical and numerical properties of the window."""
+    require_finite("analyze_window", locals())
     vals = get_window_samples(kind=kind, L=L, symmetric=symmetric, beta=beta)
     sum_w = sum(vals)
     sum_w2 = sum(v ** 2 for v in vals)
 
     coherent_gain = sum_w / float(L)
-    enbw = float(L) * sum_w2 / (sum_w ** 2) if sum_w > 0 else 1.0
+    if sum_w <= 0:  # unreachable for the windows above once all-zero ones are refused
+        raise SignalsError(SignalsStatus.INVALID, f"window {kind.value} of length {L} has non-positive sum")
+    enbw = float(L) * sum_w2 / (sum_w ** 2)
 
     # Theoretical sidelobe levels and mainlobe null factors from course reference
     if kind == WindowKind.RECTANGULAR:
@@ -168,6 +210,9 @@ def analyze_window(
     elif kind == WindowKind.BLACKMAN:
         sidelobe_db = -58.0
         null_F = 3.0
+    elif kind == WindowKind.FLATTOP:
+        sidelobe_db = -93.0  # measured, L = 64 and 1024 (tests)
+        null_F = 5.0
     elif kind == WindowKind.KAISER:
         # empirical sidelobe relation for Kaiser
         sidelobe_db = -20.0 - 14.1 * beta / math.pi

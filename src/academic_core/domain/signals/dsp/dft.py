@@ -24,6 +24,7 @@ from academic_core.domain.circuits.math import (
     decimal_sin,
     make_context,
 )
+from ..errors import engine_entry
 
 MAX_FFT_N = 4096
 MAX_DIRECT_DFT_N = 512
@@ -243,6 +244,7 @@ def circular_convolve(first: object, second: object) -> tuple:
     return tuple(out)
 
 
+@engine_entry
 def frequency_bins(rate_hz: Decimal, size: int) -> tuple:
     """Exact bin frequencies f_k = k·fs/N (Decimal, caller owns units)."""
     if isinstance(rate_hz, bool) or not isinstance(rate_hz, Decimal):
