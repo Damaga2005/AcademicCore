@@ -1,6 +1,6 @@
 # SIGNALS_LAB — Validación oficial regla 11: tercera tanda de controles/parciales (SS-17)
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Fecha de proceso: 2026-12-14. Fuente: 10 PDF de controles/parciales aportados por el usuario
 (2014–2025) = **8 exámenes únicos** (el parcial 30-10-2024 viene partido en tres PDF).

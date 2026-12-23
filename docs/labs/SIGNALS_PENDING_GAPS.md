@@ -1,6 +1,6 @@
 # Registro consolidado de pendientes — SignalsLab
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Las secciones finales sustituyen a lo anterior que las contradiga. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Las secciones finales sustituyen a lo anterior que las contradiga. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 **Corte documental:** 2026-12-23 (SIG-GAP-01..07 cerrados dentro de su alcance; auditoría y endurecimiento del motor al final).  
 **Base de auditoría:** `main` en `fec4f921821d69689ed9a13e2e6f5e0c64f2279b`; seguimiento de auditoría/renderers en `audit/signals-traceability`.  
@@ -782,3 +782,16 @@ Después se leyeron todas, comparando la respuesta oficial de cada una con lo qu
 - **Sin comprobar, el caso pasa a parcial (12):** la lista por caso está en `SIGNALS_ES_CASE_CATALOGUE.md`. El umbral de ES-53 es elección de diseño y queda excluido como subpregunta. En ES-81 y ES-84 se comprueban además los polos en z=0.
 
 El repaso se hizo contra la respuesta que transcribe cada prueba, no contra los PDF originales: lo que una prueba no transcribiera sigue sin detectarse.
+
+## Cuatro piezas de motor que faltaban (2026-12-23)
+
+Construidas: ventana flat-top, `sonification.sonify_curve`, `application/signals_waveform.waveform_to_signal` y `AnalogFilterPrototype` (orden y polos importados de `circuits/filtros_aprox.py`). Corregido de paso: la lectura inversa devolvía `L = N` sin avisar al pedirle `L` a partir de un cero con ventana Blackman o Kaiser; ahora falla.
+
+Mutación sobre las 11 funciones nuevas o modificadas: 9 detectadas a la primera y 2 tras añadir pruebas. Batería local: 4294 tests, 0 fallos, 9 omitidos o con fallo esperado. CI sin ejecutar.
+
+Límites:
+
+- Ninguna de las cuatro está en la interfaz; la sonificación no se ha escuchado, solo se ha medido la frecuencia sobre las muestras.
+- `AnalogFilterPrototype`: paso bajo y paso alto, orden hasta 30, en coma flotante; sin paso banda, rechazo de banda, Bessel ni realización. La plantilla se comprueba en rejillas de 4001 puntos, no en toda la banda.
+- `waveform_to_signal`: interpolación lineal y sin filtro antialias; lo que esté por encima de `fm/2` se pliega.
+- Flat-top: las medidas de lóbulo y primer cero son de los `L` probados.

@@ -1,6 +1,6 @@
 # SIGNALS_LAB — Validación oficial regla 11: primera tanda de exámenes (SS-17)
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Fecha de proceso: 2026-12-14. Fuente: 12 PDF aportados por el usuario («primera tanda»).
 `2024.pdf` y `2025.pdf` son el **mismo examen** (final 9-ene-2025), con y sin enunciado:

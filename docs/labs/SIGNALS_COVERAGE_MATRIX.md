@@ -1,10 +1,10 @@
 # Matriz de cobertura de SignalsLab (trazabilidad modulo -> servicio -> UI -> tests)
 
-> **Cifra vigente (2026-12-23, local, sin CI):** 4218 tests, 0 fallos, 9 omitidos o con fallo esperado; los recuentos fechados de abajo son históricos.
+> **Cifra vigente (2026-12-23, local, sin CI):** 4294 tests, 0 fallos, 9 omitidos o con fallo esperado; los recuentos fechados de abajo son históricos.
 >
 > **Estado a 2026-12-23:** contrato de errores de entrada en `tests/test_signals_fail_closed.py` (ver README).
 >
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). A la matriz se suman los contrastes `tests/test_signals_oracle_*.py` (funciones por tipo en el inventario). El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). A la matriz se suman los contrastes `tests/test_signals_oracle_*.py` (funciones por tipo en el inventario). El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 **Fecha de verificacion:** ejecucion local de la suite de señales sobre esta rama
 (`python -m pytest tests -k "test_signals or test_circuits_trs2" -q`, QT offscreen para UI):

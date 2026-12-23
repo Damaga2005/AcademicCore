@@ -1,6 +1,6 @@
 # SignalsLab — cota float ↔ Decimal de los adaptadores frontera
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Las cotas descritas no han cambiado; después se certificaron además Smith, la rejilla y Touchstone (nota en §6). El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Las cotas descritas no han cambiado; después se certificaron además Smith, la rejilla y Touchstone (nota en §6). El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Estado a 2026-12-21, rama `claude/modest-heisenberg-2ash32`. Verificación local, sin CI.
 

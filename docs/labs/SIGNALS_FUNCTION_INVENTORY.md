@@ -19,14 +19,14 @@ Se altera un operador o una constante dentro de la función (hasta dos alteracio
 
 | Resultado | Significado | Funciones |
 |---|---|---:|
-| detectada | todas las alteraciones probadas hacen fallar algún test | 657 |
+| detectada | todas las alteraciones probadas hacen fallar algún test | 664 |
 | equivalente | las que no se detectan no cambian el resultado (motivo anotado) | 30 |
 | abierta | alguna alteración que cambia el resultado no se detecta | 0 |
 | salida | sin operador que alterar: al cambiar el valor devuelto (o borrar el cuerpo) algún test falla | 171 |
 | sin-punto | no hay nada que alterar ni se ha perturbado la salida: esta prueba no dice nada | 0 |
-| sin-medir | función posterior a la medición | 7 |
+| sin-medir | función posterior a la medición | 0 |
 
-Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687 contando las equivalentes (100.0 %).
+Sobre las 694 funciones con algún punto alterable: 664 detectadas (95.7 %), 694 contando las equivalentes (100.0 %).
 
 ### Alteraciones no detectadas y motivo
 
@@ -300,10 +300,10 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `matched` | `cross_correlation_at_lags` | B | detectada | `test_signals_ui_engine_helpers.py::test_cross_correlation_at_lags_matches_numpy` |
 | `matched` | `delay_estimation_plan` | A | detectada | `test_signals_exam_acceptance.py::test_es02_exam_2019_radar_propagation_delay_dft` |
 | `matched` | `delay_from_correlation_onset` | A | detectada | `test_signals_exam_acceptance.py::test_es13_exam_2022_exponential_channel_effective_duration_and_delay` |
-| `matched` | `echo_from_autocorrelation` | A | sin-medir | `test_signals_exam_tanda2.py::test_es69_control_2021_05_reverberacion_sala` |
+| `matched` | `echo_from_autocorrelation` | A | detectada | `test_signals_exam_tanda2.py::test_es69_control_2021_05_reverberacion_sala` |
 | `matched` | `estimate_channel_delay` | A | detectada | `test_signals_exam_acceptance.py::test_es18_exam_2023_12_20_radar_pulse_compression` |
 | `matched` | `matched_filter_detect` | A | detectada | `test_signals_exam_acceptance.py::test_es06_exam_2023_orthogonal_signals_and_matched_filter` |
-| `matched` | `periodic_autocorrelation` | A | sin-medir | `test_signals_exam_tanda2.py::test_es83_segundo_parcial_2024_cuadrada_pm2` |
+| `matched` | `periodic_autocorrelation` | A | detectada | `test_signals_exam_tanda2.py::test_es83_segundo_parcial_2024_cuadrada_pm2` |
 
 ## 3. Fourier y espectro
 
@@ -392,7 +392,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `sampling` | `max_input_bandwidth_after_product_hz` | A | detectada | `test_signals_exam_acceptance.py::test_es19_exam_2020_01_10_final_musical_tremolo_am` |
 | `sampling` | `nyquist_max_period_s` | A | detectada | `test_signals_exam_global.py::test_es127_eth_p2_muestreo_periodo_dft` |
 | `sampling` | `nyquist_min_rate_hz` | A | detectada | `test_signals_exam_tanda1.py::test_es50_final_2021_06_exponencial_menos40db_y_muestreo` |
-| `sampling` | `periodic_sampler_design` | A | sin-medir | `test_signals_exam_tanda2.py::test_es72_parcial_2021_12_tren_triangular_dsf_potencia` |
+| `sampling` | `periodic_sampler_design` | A | detectada | `test_signals_exam_tanda2.py::test_es72_parcial_2021_12_tren_triangular_dsf_potencia` |
 | `sampling` | `reconstruct_continuous` | B | detectada | `test_signals_oracle_signals_rates.py::test_reconstructors_against_direct_formulas` |
 | `sampling` | `sample_rect_train` | A | detectada | `test_signals_exam_tanda1.py::test_es48_final_2024q1_muestreo_convolucion_triangular` |
 | `sampling` | `sampled_spectrum_replicas` | C | detectada | `test_signals_handoff_properties.py::test_replicas_equal_brute_force_on_random_parameters` |
@@ -560,9 +560,9 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 
 | Módulo | Función | Clase | Mutación | Test que la respalda |
 |---|---|---|---|---|
-| `analog_filter_prototype` | `AnalogFilterPrototype.attenuation_db_at_hz` | B | sin-medir | `test_signals_analog_filter_prototype.py::test_template_is_met_on_both_bands_and_poles_are_stable` |
-| `analog_filter_prototype` | `AnalogFilterPrototype.prototype_magnitude_at_hz` | C | sin-medir | `test_signals_analog_filter_prototype.py::test_butterworth_closed_formula_and_sections` |
-| `analog_filter_prototype` | `analog_filter_prototype` | B | sin-medir | `test_signals_analog_filter_prototype.py::test_template_is_met_on_both_bands_and_poles_are_stable` |
+| `analog_filter_prototype` | `AnalogFilterPrototype.attenuation_db_at_hz` | B | detectada | `test_signals_analog_filter_prototype.py::test_template_is_met_on_both_bands_and_poles_are_stable` |
+| `analog_filter_prototype` | `AnalogFilterPrototype.prototype_magnitude_at_hz` | C | detectada | `test_signals_analog_filter_prototype.py::test_butterworth_closed_formula_and_sections` |
+| `analog_filter_prototype` | `analog_filter_prototype` | B | detectada | `test_signals_analog_filter_prototype.py::test_template_is_met_on_both_bands_and_poles_are_stable` |
 | `iir_design` | `IIRDesignResult.direct_form_precision` | A | salida | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` |
 | `iir_design` | `IIRDesignResult.max_pole_modulus` | A | salida | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` |
 | `iir_design` | `IIRDesignResult.order` | A | salida | `test_signals_exam_practice_cases.py::test_es30_p11_butterworth_65_en_sos_estable` |
@@ -991,7 +991,7 @@ Sobre las 687 funciones con algún punto alterable: 657 detectadas (95.6 %), 687
 | `audio_playback` | `AudioPlaybackService.play_samples` | C | detectada | `test_signals_oracle_core_math.py::test_audio_playback_reports_whether_it_could_play` |
 | `audio_playback` | `AudioPlaybackService.play_wav_bytes` | C | salida | `test_signals_oracle_core_math.py::test_audio_playback_reports_whether_it_could_play` |
 | `audio_playback` | `AudioPlaybackService.stop` | B | salida | `test_signals_fir_window_template.py::test_design_meets_the_template_on_an_independent_grid` |
-| `sonification` | `sonify_curve` | B | sin-medir | `test_signals_sonification.py::test_pitch_follows_the_curve_and_ends_are_faded` |
+| `sonification` | `sonify_curve` | B | detectada | `test_signals_sonification.py::test_pitch_follows_the_curve_and_ends_are_faded` |
 
 ## 15. Imagen y vídeo
 

@@ -1,6 +1,6 @@
 # SIGNALS_LAB — Validación oficial regla 11: segunda tanda de exámenes/controles (SS-17)
 
-> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4218 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
+> **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Registro histórico de la tanda. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados por el usuario
 (2018–2025). Tests nuevos: `tests/test_signals_exam_tanda2.py` (casos **ES-63..ES-86**,

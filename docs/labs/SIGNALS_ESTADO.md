@@ -28,8 +28,8 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 
 ## 2. Qué se ha comprobado sobre el motor
 
-- **858 funciones públicas**, clasificadas por tipo en el inventario. Evidencia (clasificación automática del código de los tests): solución oficial 269, referencia externa (NumPy, SciPy, etc.) 240, valores o identidades escritos en el test 341, 8 con solo propiedades o errores, 0 sin test.
-- **Mutación** (`tools/signals_mutation.py`, 2026-12-23, motor endurecido, pasada completa): 858 funciones: en 657 las alteraciones probadas (hasta 2 por función) hacen fallar algún test; en 171, sin operador que alterar, se perturbó el valor devuelto o se borró el cuerpo y algún test falla (prueba más débil); 30 son equivalentes (juicio propio, no demostración); 0 abiertas. La pasada encontró 6 huecos en los tests (ruido blanco y rosa, aliasing, una sección biquad y síntesis y decodificación DTMF), cerrados y comprobados con `--only`.
+- **865 funciones públicas**, clasificadas por tipo en el inventario. Evidencia (clasificación automática del código de los tests): solución oficial 273, referencia externa (NumPy, SciPy, etc.) 244, valores o identidades escritos en el test 340, 8 con solo propiedades o errores, 0 sin test.
+- **Mutación** (`tools/signals_mutation.py`, 2026-12-23, pasada completa sobre 858 funciones más otra sobre las nuevas y modificadas): 865 funciones: en 664 las alteraciones probadas (hasta 2 por función) hacen fallar algún test; en 171, sin operador que alterar, se perturbó el valor devuelto o se borró el cuerpo y algún test falla (prueba más débil); 30 son equivalentes (juicio propio, no demostración); 0 abiertas. La pasada encontró 6 huecos en los tests (ruido blanco y rosa, aliasing, una sección biquad y síntesis y decodificación DTMF), cerrados y comprobados con `--only`.
 - **Endurecimiento (2026-12-23):** las entradas públicas fallan con `SignalsError`; alterando un argumento cada vez en llamadas válidas reales, 0 excepciones sin controlar (antes 715 casos en 301 funciones). Contrato en el [README](SIGNALS_LAB_README.md), método y límites en [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md).
 - **Defectos corregidos al hacerlo:** ver la última sección de [`SIGNALS_PENDING_GAPS.md`](SIGNALS_PENDING_GAPS.md).
 
@@ -50,10 +50,10 @@ Punto de entrada. Si otro documento de SignalsLab dice algo distinto sobre el es
 
 | Comprobación | Resultado |
 |---|---|
-| `pytest` sobre `tests/test_signals*.py` y `test_architecture.py` | 4218 ejecutados, 0 fallos, 9 omitidos o con fallo esperado |
+| `pytest` sobre `tests/test_signals*.py` y `test_architecture.py` | 4294 ejecutados, 0 fallos, 9 omitidos o con fallo esperado |
 | Comparación bit a bit con el código anterior al endurecimiento | 44 935 filas, 0 valores distintos; 1320 filas con entradas extremas pasan a rechazarse. Después se corrigió la amplitud en el bin de Nyquist de la lectura inversa, que sí cambia resultados |
 | `python tools/signals_cert_gate.py` | certificado en esa estructura |
 | `python -m compileall -q src` | sin errores |
 | `tools/signals_lab_boundaries.py` | 77 nombres, 0 problemas |
-| Mutación, pasada completa | 858 funciones, 0 abiertas (§2); reproducible con `python tools/signals_mutation.py --progress FICHERO` |
+| Mutación | 865 funciones medidas, 0 abiertas (§2); reproducible con `python tools/signals_mutation.py --progress FICHERO` |
 | CI | no ejecutada |
