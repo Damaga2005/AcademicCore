@@ -818,3 +818,311 @@ CI-13 → **189 passed**.
   el Touchstone **sí** está en Circuits desde CI-15.
 - Pendiente de merge de esta rama a `main` (21+ commits, 399 detrás): los gates y las
   filas actualizadas solo valen tras integrarlos.
+
+
+## 28. Cierre de viñetas SIN_ENLACE y ampliaciones funcionales CI-9 / CI-10 / CI-11 / CI-12 / CI-14 (2026-12-17)
+
+Trabajo ejecutado en `circuits/evidencia-ausente` con aritmética `Decimal`/`Fraction` (sin `float`),
+traza de pasos y segundo camino independiente en cada calculadora nueva:
+
+- **C-09 «límites» (`SIN_ENLACE` → `ENLAZADO`)**: nuevo módulo
+  `domain/circuits/circuits/limites_dispositivos.py` (`calc_limites_soa`, ficha `CI-CALC-limites-soa`):
+  SOA en continua estacionaria (ruptura / avalancha `BV_CEO = BV_CBO / β^(1/n)`, corriente máxima,
+  derrateo térmico `P_max(T_a) = (T_j,max − T_a)/θ_ja`, puerta MOSFET y segunda ruptura opcional en BJT).
+  Límite declarado: sin SOA pulsado.
+- **C-13 «trazabilidad metrológica» (`SIN_ENLACE` → `ENLAZADO`) y «calibración» (`PARCIAL` → `ENLAZADO`)**:
+  nuevo módulo `domain/circuits/circuits/trazabilidad_metrologica.py`:
+  - `calc_calibracion_patron` (`CI-CALC-calibracion-patron`): calibración con patrón certificado e
+    incertidumbre propia (tipo A + tipo B de patrón, resolución y deriva; Welch–Satterthwaite, `k` al 95 %,
+    `E_n` y conformidad EMP).
+  - `calc_trazabilidad_metrologica` (`CI-CALC-trazabilidad-metrologica`): cadena completa
+    `instrumento → calibración (eslabones certificados hasta SI) → dato → incertidumbre → informe`,
+    con vigencia de certificados, presupuesto al 100 % y TUR.
+- **CI-12.1 UI (`ui/control.py`)**: cerrados los 3 huecos puntuales de §12:
+  - criterio de **Jury** (`jury_of_poly`: condiciones y tabla completa en la pestaña Discretización);
+  - **constantes de error continuas** (`error_constants`: tipo de sistema, `K_p`, `K_v`, `K_a` en el resumen);
+  - **Carta de Nichols** (`nichols` + pintor `pinta_nichols` con contornos M/N y punto crítico `−180°, 0 dB`,
+    en su propia pestaña).
+- **C-01 «reciprocidad» (`PARCIAL` → `ENLAZADO`) y C-04 «convenciones RMS/pico» (`PARCIAL` → `ENLAZADO`)**:
+  - `reciprocidad.py` (`calc_reciprocidad`, `CI-CALC-reciprocidad`): teorema de reciprocidad con pasos
+    en redes lineales DC (`corriente_tension` y `tension_corriente`) y refutación en redes con fuentes dependientes.
+  - `convenciones_ac.py` (`calc_convencion_rms_pico`, `CI-CALC-convencion-rms-pico`): conversión explícita
+    RMS/pico/pp/medio/dBV/dBu/dBm (senoidal, cuadrada, triangular, pulsos) y fase fasorial (`cos↔sin`, `e^{+jωt}↔e^{−jωt}`).
+- **CI-9 ampliaciones**:
+  - `pll_sintesis.py` (`calc_pll_sintesis`, `CI-CALC-pll-sintesis`): divisores R/N, mezclador, filtro PI o
+    atraso-adelanto (análisis y síntesis de `R_1, R_2`), error de fase estacionario y estimación de tiempo de captura.
+  - `convertidores_datos.py` (`calc_diseno_adc_dac`, `CI-CALC-diseno-adc-dac`): diseño inverso
+    (bits mínimos desde resolución o SQNR, `V_ref` desde `N` y LSB, y reloj mínimo SAR).
+  - `sc_no_ideal.py` (`calc_sc_no_ideal`, `CI-CALC-sc-no-ideal`): establecimiento por `R_on` y ruido `kT/C`.
+  - `tramos_bjt.py`: soporte de resistencia de salida por efecto Early (`ro`) en `ModeloBJTTramos` y soporte de
+    **JFET** (`J`) junto a diodos/BJT a tramos vía OP no lineal.
+  - Verificado que `calc_umbral_mos` ya admite `V_SB < 0` dentro del régimen de vaciamiento (`2φ_F + V_SB > 0`).
+- **CI-10 RF (`rf_dispersion.py`) y CI-11 Potencia (`potencia_avanzada.py`)**:
+  - `calc_microstrip_dispersion` (Getsinger) y `calc_guia_dispersion` (`TE_10`: `v_p`, `v_g`, `λ_g` y pérdidas
+    de pared `α_c`).
+  - `calc_cuk_sepic_real` (CCM con parásitos `R_L1, R_L2, R_on, V_F` y DCM cerrado `M = D/√K_e`),
+    `calc_compensador_dcdc` (tipo II/III por factor K + rampa de estabilización CMC, PW-14),
+    `calc_saturacion_suave` (Fröhlich–Kennelly `B(H)`, `μ_diff`, `L(I)`, PW-15) y
+    `calc_aislado_no_ideal` (dispersión `L_lk` y enclavamiento RCD, PW-11).
+- **CI-14 Tutor**:
+  - `tutor/esquema.py`: capas L5/L7 ampliadas a régimen DC (`C` abierto, `L` corto), pasivado, estados a tramos
+    de diodos/BJT (`ON`/`OFF`/`CORTE`/`ACTIVA`/`SATURACION`) e impedancias de Laplace (`1/(s·C)`, `s·L`).
+  - `tutor/modos.py`: `SesionAsistida.desde_explicable` permite el modo asistido paso a paso sobre cualquier
+    `Explicable` (no solo DC lineal).
+- **Límites que siguen abiertos (declarados, no simulados)**:
+  - Propiedad canónica transversal de Friis/ruido frente a SignalsLab y AerospaceLab (requiere cambio entre labs).
+  - REBT Tabla 1 de ITC-BT-19 (imagen en el BOE) e ITC-BT-06 (no inventadas).
+  - FDTD de rebotes RF con τ < T/5, oscilador RF estacionario no lineal completo, `serie_global` óptimo global
+    garantizado, OTA sin guarda numérica de 4096 puntos, op-amp real en todos los casos, discrepancias oficiales
+    de fuentes externas (p. ej. `EHU-DIO-13`), unicidad general de Newton en `inverso_tramos`, y los bloqueos de
+    usuario/entorno (conjunto dorado CI-13, A16/G3 de CI-16, CI de GitHub, LLM real, tesseract).
+- **Inventarios regenerados**: `CIRCUITS_INVENTARIO_FAMILIAS.md` pasa a **0 `SIN_ENLACE`** (antes 2) y
+  `CIRCUITS_INVENTARIO_CONTRATO.md` actualizado.
+
+
+## 29. Levantamiento de límites algorítmicos y paso a paso resuelto (2026-12-17)
+
+Sobre §28, se levantan los límites algorítmicos declarados en RF, filtros, SOA y problemas inversos,
+manteniendo aritmética exacta (`Fraction`/`Decimal`), segundo camino independiente y `Traza` paso a paso:
+
+- **RF rebotes (`rf_lineas.calc_rebotes`, CI-RF-07)**: sustituido el rechazo `FUERA DE RANGO` para
+  `τ < T/5` o `t ≥ 3T` por el **método exacto de características (Bergeron)** con frontera reactiva
+  trapezoidal A-estable (`_bergeron_reactiva`): sin dispersión espacial, válido para cualquier `τ > 0`
+  y múltiples rebotes (`VL_multi_rebote`), contrastado contra la forma cerrada en `T < t < 3T` y por
+  convergencia `dt/2` en `t ≥ 3T`.
+- **Oscilador RF estacionario no lineal (`rf_sistemas.calc_oscilador_rf`, CI-RF-21)**: añadida la
+  resolución del estado estacionario no lineal por saturación cúbica de resistencia negativa (Kurokawa,
+  `R_neg(I) = −R_0(1 − αI²)`, `I_ss`, `P_out`, margen de arranque y alimentación directa a Leeson).
+- **Certificado algebraico exacto de extremos de filtros y óptimo global en series E
+  (`filtros_certificado.py`, CI-9 / C-08)**:
+  - `calc_maximo_algebraico_filtro` (`CI-CALC-maximo-algebraico-filtro`): sucesión de Sturm exacta en
+    `Fraction` sobre `A'(x)B(x) − A(x)B'(x) = 0` para certificar el máximo global de `|H(jω)|` y de
+    `ω·|H(jω)|` (slew rate) sin depender de una guarda muestreada de 4096 puntos.
+  - `calc_serie_e_optimo_global` (`CI-CALC-serie-e-optimo-global`): búsqueda exhaustiva certificada
+    del óptimo global discreto `(R, C)` en series E6/E12/E24 sobre rango acotado.
+- **SOA pulsado (`limites_dispositivos.calc_limites_soa`, C-09)**: añadido derrateo térmico transitorio
+  `Z_θ(t_p, D) = θ_ja·(D + (1 − D)(1 − e^{−t_p/τ_th}))` y potencia máxima pulsada con pasos y segundo camino.
+- **Certificado de unicidad local por Jacobiano (`inverso_tramos.identifica_parametros`)**: cálculo
+  exacto en `Fraction` de `det(J)` en la solución convergida (`unicidad_local`, `det_jacobiano`, paso
+  `VERIFY` en la traza; `unicidad_probada` sigue reservado para unicidad global, sin inflar afirmaciones).
+- **Verificación del fallo histórico de Pierce**: `test_circuits_ci9_ola37_osciladores_reales.py::test_pierce_crece_a_la_tasa_del_polo`
+  ejecutado hoy en `circuits/evidencia-ausente` → **1 passed**.
+
+
+## 30. Tesseract real, conjunto dorado de exámenes CI-13 (§15.8), A16 y G3 en CI-16 (2026-12-17)
+
+- **Tesseract real (CI-13 §15.7)**:
+  - `domain/circuits/exercises/enunciado.py`: añadido `_busca_tesseract()` con resolución de ruta estándar
+    en Windows (`C:\Program Files\Tesseract-OCR\tesseract.exe`) cuando `tesseract` no está en `PATH`
+    (respetando los `monkeypatch` de `shutil.which` en pruebas).
+  - `tests/test_circuits_ci13_ocr_real.py`: 2 pruebas de extremo a extremo contra **Tesseract 5.4.0**
+    real (`R1/R2/Vs` y `R1/C1/f`), pasando junto con `test_circuits_ci13_enunciado_tablas.py` y
+    `test_circuits_ci13_asistente_ui.py` (**15 passed**).
+- **Conjunto dorado de exámenes reales (CI-13 §15.8 y Anexo E)**:
+  - Creados fixtures JSON transcritos (sin PDF incrustado ni datos personales, D9 / §19.1) en
+    `tests/fixtures/circuits_exams/`:
+    - `sm/final_2023_2024.json` (UPC SM 230920 Final 2024-01-16, Problema 1a–e: Chauvenet `Dmax=3`,
+      autocorrelación, `u_A=97,6 µV`, `u_B=94,6 µV`, `u_c=136 µV`, `V=3,31350 ± 0,00014 V`).
+    - `sm/final_2024_2025.json` (UPC SM 230920 Final 2025-01-14, Ejercicio 4: lazo 4–20 mA → `20,625 kPa`).
+    - `de/entrega1_semiconductores.json` (UPC DE Entrega 1, Problemas 1, 3 y 4: red fcc `a=5,2 Å`,
+      `n(300 K)=2e15 cm⁻³`, `n_i(650 K)` y `n(650 K)` con tolerancia documentada por `k_B` redondeada).
+    - `errata.json` (Anexo E: E-01 pico/RMS, E-02 10/20 dB en tensión, E-04 signo de fase `e^{+jωt}↔e^{−jωt}`).
+  - Corredor `tests/test_circuits_ci13_dorado_examenes.py` marcado con `# datos: local-only (§19.1, D17)`
+    (**9 passed**; 6 casos oficiales + 3 erratas Anexo E, todos verificados a través del motor real con sello).
+- **CI-16 A16 (lector de pantalla) y G3 (certificación §20.3)**:
+  - `tests/test_circuits_ci16_a16_uia_windows.py`: verificación automatizada de `QAccessibleInterface`
+    en `ControlPage` (Carta de Nichols, Jury y constantes de error) y `EjerciciosPanel` (CI-13) (**2 passed**).
+  - `docs/gates/GATE-CIRCUITS-LAB-CI16-A16-G3.md`: protocolo manual de 7 puntos para Narrador/NVDA
+    (A16 queda **pendiente de firma manual**) y tabla completa de los 15 criterios globales de G3 (§20.3):
+    11 cumplidos en local/decisión, 3 parciales (criterio 6 exámenes manuscritos/otras asignaturas,
+    criterio 11 firma manual A16, criterio 13 hallazgos preexistentes en `test_circuits_ci16_distribucion.py`)
+    y 1 pendiente (criterio 15: CI de GitHub).
+
+
+## 31. Cierre de flecos D9, Anexo E completo, enumeración FET, EKV de vaciamiento y BJT alta frecuencia (2026-12-17)
+
+- **D9 / distribución (`test_circuits_ci16_distribucion.py` → 9/9 passed)**:
+  - Añadida la cabecera `# datos: local-only (§19.1, D17)` a los 4 ficheros de examen previos que
+    faltaban (`test_circuits_ci10_examen_ucsb_ece218a_2014.py`, `test_circuits_ci11_examen_mit622_2023.py`,
+    `test_circuits_ci12_examen_psu_ece317.py`, `test_circuits_ci12_examen_sevilla_gum.py`).
+  - Excluida la carpeta local gitignored `guias_upc/` de la comprobación de PDFs y actualizada
+    `test_la_rueda_solo_empaqueta_src` para permitir `package-data` sin `.pdf` ni `tests/`.
+- **Conjunto dorado CI-13 (§15.8) y Anexo E completos (`test_circuits_ci13_dorado_examenes.py` → 13/13)**:
+  - Añadido `tests/fixtures/circuits_exams/cce/bjt_pequena_senal_0203_0405.json` (UPC CCE 02/03 P y 04/05 P).
+  - Completadas las **5 clases de errata del Anexo E** (`E-01`..`E-05`, incluyendo `E-03` superposición
+    con VCVS en MNA y `E-05` factor $2\pi$ en resonancia RLC).
+- **Cierre de 3 de las 4 viñetas `PARCIAL` de C-09 (`CIRCUITS_INVENTARIO_FAMILIAS.md` → 0 `SIN_ENLACE`, 1 `PARCIAL` solo REBT)**:
+  - **MOSFET / JFET (`tramos_fet.py`)**: nuevas calculadoras `calc_regiones_fet` (`CI-CALC-regiones-fet`)
+    con enumeración exhaustiva de `CORTE`, `SATURACION` y `TRIODO` (enriquecimiento, vaciamiento $V_{th}\le 0$
+    y JFET N/P) y `calc_caracteristica_fet` (`CI-CALC-caracteristica-fet`) con puntos exactos de transición.
+  - **EKV de vaciamiento (`mna/mosfet.py`)**: `_extract_ekv` acepta ahora cualquier `Vto` finito ($V_{T0}\le 0$).
+  - **BJT híbrido-π y modelo T (`etapas.calc_bjt_modelos`)**: ampliado con `rb`, `rc`, `cpi`, `cmu` opcionales
+    (`Rin_base = r_b + r_π`, `f_T = g_m / (2π(C_π + C_μ))`, `f_β = f_T / β`, verificado en el 2.º camino).
+  - **Buscador `CALC` / UI**: los 11 módulos nuevos de §28–§31 quedan importados desde
+    `domain/circuits/circuits/__init__.py` para que `calculadoras.busca(...)` los exponga todos en la UI.
+  - **REBT (`cables`)** permanece honestamente `PARCIAL`: la Tabla 1 de ITC-BT-19 es una imagen en el BOE y
+    no se transcribe a ojo ni se inventa (política de `rebt.py`).
+
+
+## 32. Retirada de accesibilidad, paso a paso rico en LaTeX/KaTeX y optimización del motor (2026-12-17)
+
+Por decisión explícita del usuario (2026-12-17):
+- **Accesibilidad retirada de los specs de Circuitos**: `CIRCUITS_LAB.md` (§17.7, §20.1, §20.3.11),
+  `CIRCUITS_CI16_MATRIX.md` (sección A / A16) y `GATE-CIRCUITS-LAB-CI16-A16-G3.md` marcan accesibilidad
+  como `n/a (retirado por decisión del usuario)`. G3 queda en 12 cumplidos (local/decisión), 1 `n/a`,
+  1 parcial (criterio 6: exámenes manuscritos/otras asignaturas en JSON) y 1 pendiente (criterio 15: CI de GitHub).
+- **Paso a paso en LaTeX / KaTeX (`domain/circuits/circuits/latex_pasos.py`)**:
+  - Conversor determinista (sin `float`) de expresiones, `Fraction`/`Decimal`, subíndices, griegas,
+    operadores (`∥`, `∠`, `√`), notación científica y unidades a LaTeX listo para KaTeX.
+  - Integrado en `pasos_comunes.py` (`_paso_fases` y `desde_paso_contrato` → `Step(latex=...)` para
+    `ui/latex_view.py::LatexStepsView`), y como métodos `.a_markdown_latex()` / `.a_latex()` en
+    `contrato.Traza`, `contrato.Resultado`, `pasos.Paso` y `pasos.Traza` (sin alterar digests).
+- **Optimización del motor (exactitud preservada bit a bit / < 10⁻⁴⁸)**:
+  - `mna/linear.py::solve_exact`: eliminación dispersa con limpieza de denominadores en `int` exacto
+    (1 `gcd` por fila eliminada en vez de 2 por entrada no nula, con reducción periódica de contenido).
+    Medido en rejilla 10×20 (F1, 200 nodos): **418,6 ms → 90,4 ms (4,63× más rápido)**, idéntico bit a bit
+    a `solve_exact_denso`.
+  - `math/trig.py::decimal_sin` / `decimal_cos`: reducción de cuadrante exacta a `[−π/4, π/4]` con
+    denominadores precalculados y vía rápida `|x| ≤ π/4`. Medido en 500×(`sin+cos`) a 50 cifras:
+    **128,1 ms → 52,9 ms (2,42× más rápido)**, error `< 10⁻⁴⁸` frente a `mpmath` a 70 cifras.
+  - `math/trig.py::_arctan_series`: doble reducción de ángulo medio (`|t| > 0,25` → `|u| ≤ 0,20`) con
+    denominadores precalculados. Medido en 500×`atan2` a 50 cifras: **93,0 ms → 67,2 ms (1,38× más rápido)**.
+  - `math/linsolve/high_precision.py::_hp_solve_full` y `math/decimal_complex.py`: eliminación dispersa
+    sobre entradas no nulas de la fila pivote (conservando la columna RHS idéntica bit a bit a `_replay`)
+    y contexto reutilizado `_WORK_CTX` en `DecimalComplex`. Medido en matriz dispersa 80×80:
+    **2 648,6 ms → 324,2 ms (8,17× más rápido)**, manteniendo `test_circuits_ci16_factorizacion.py`
+    idéntico bit a bit.
+  - `latex_pasos.py` ampliado con fracciones algebraicas inteligentes (`I_C/V_T → \frac{I_C}{V_T}`),
+    alineación `aligned` para ecuaciones múltiples separadas por `;`, cajas `\boxed{...}` de resultado
+    final y métodos `InformeDC.a_markdown_latex()` / `InformeDC.a_latex()`.
+
+
+## 33. Cuatro rondas adicionales de optimización del motor y paso a paso LaTeX/KaTeX (2026-12-17)
+
+- **Motor (exactitud bit a bit / `< 10⁻⁴⁸` preservada)**:
+  - `math/linsolve/high_precision.py`: vía rápida real pura en `Decimal` dentro de `_hp_solve_full`
+    (sin envolver `DecimalComplex` cuando `im == 0`), `_residual` saltando ceros exactos y clave de
+    caché O(1) por identidad de tupla inmutable `A` para transitorios de paso fijo. Medido en matriz
+    dispersa 80×80: **2 648,6 ms → 133,3 ms (19,87× más rápido)**, bit a bit idéntico en
+    `test_circuits_ci16_factorizacion.py` (124/124).
+  - `math/trig.py::decimal_sincos` + `decimal_complex.py::complex_from_polar`: reducción de cuadrante
+    única compartida para `(sin, cos)` (500× `complex_from_polar` en **45,9 ms**).
+  - `units.py::parse_unit`: `@lru_cache(maxsize=512)` + `_BASE_UNITS_SORTED`. Medido en 30 000
+    `parse_quantity`: **280,2 ms → 102,6 ms (2,73× más rápido)**.
+- **Paso a paso LaTeX / KaTeX**:
+  - `latex_pasos.py`: añadidos `complejo_a_latex` (rectangular y polar), `polinomio_a_latex`,
+    `funcion_transferencia_a_latex` y `matriz_sistema_a_latex` (`bmatrix`).
+  - `salidas.py::informe_practica(..., traza=...)`: sección nativa «Desarrollo paso a paso» con
+    nodos `A.equation(..., format="latex", display=True)` en MD/HTML/LaTeX.
+  - `tutor/niveles.py::explica_latex`: explicación determinista en Markdown + LaTeX para los 5
+    niveles pedagógicos, verificada extremo a extremo con `ui/latex_view.py::pasos_html` (`data-tex=`).
+
+
+## 34. Segunda tanda de 4 rondas sobre todo el motor (scaling, transitorio, AC, LaTeX AC/transitorio) (2026-12-17)
+
+- **Ronda 1 (`scaling.py` + `high_precision.py`)**: `_mk` y salto de ceros exactos en `equilibrate`,
+  `unscale`, `_row_scales`/`_col_scales` y construcción diferida de `aug` en modo real de `_hp_solve_full`.
+  Medido en matriz dispersa 80×80: **2 648,6 ms → 114,4 ms (23,15× sobre el original)**, bit a bit idéntico.
+- **Ronda 2 (`high_precision.py::_replay` + `linsolve/problem.py`)**: vía rápida real pura en `_replay`
+  y coerción rápida sin `__post_init__` en `_coerce_decimal`. Medido en `solve_transient` (500 pasos RC):
+  **458,1 ms → 183,7 ms (2,49× más rápido)**.
+- **Ronda 3 (`scaling.py` `squared_modulus` sin `sqrt` por entrada)**: comparación por módulo al cuadrado
+  en `_row_scales` y `_col_scales` con una sola `sqrt` por fila/columna. Medido en 200× `solve_ac` (RLC):
+  **573,9 ms → 281,5 ms (2,04× más rápido)**.
+- **Ronda 4 (`latex_pasos.py`)**: añadidos `fasorial_a_markdown_latex` (rectangular + polar + `\boxed`)
+  y `transitorio_a_markdown_latex` ($v(0), v_{\max}, v(t_{\text{fin}})$ + `\boxed`).
+
+
+## 35. Cuatro pasadas completas sobre el benchmark integral del motor (2026-12-17)
+
+Sobre un banco integral de 9 cargas (`linear_dc_10x20`, `hp_complex_30x30`, `nonlinear_12diodes`,
+`transient_500_rc`, `ac_200_rlc`, `steps_dc_8node_latex`, `rf_multiseccion_N3`, `calcs_fet_bjt_pw`,
+`trig_500_all`), cuatro pasadas iterativas de perfilado y optimización bajaron el total de **839,6 ms**
+(Pasada 0) a **716,8 ms** (Pasada 4):
+
+- **Pasada 1 (`high_precision.py`)**: rama compleja desenrollada en `(aug_re, aug_im)` sin objetos
+  `DecimalComplex` temporales + `_backward_error` con `squared_modulus` (1 `sqrt` por norma):
+  `hp_complex_30x30` **42,9 → 25,4 ms** (`1,69×`), `ac_200_rlc` **265,7 → 230,5 ms**.
+- **Pasada 2 (`_complejos.py` + `rf_lineas.py`)**: `_mkz` y vía rápida escalar en `Z`, `Z.exp` con
+  `decimal_sincos` y `_zin_secciones` en `Decimal` puro sin objetos `Z` intermedios:
+  `rf_multiseccion_N3` **85,7 → 59,6 ms** (`1,44×`).
+- **Pasada 3 (`linsolve/solver.py` + `mna/transient.py` + `mna/nonlinear.py`)**: parámetro
+  `compute_digest=False` para pasos internos de transitorio y Newton (los digests públicos no cambian):
+  `transient_500_rc` **172,4 → 137,7 ms** (`3,39×` sobre los 458,1 ms originales), `nonlinear_12diodes`
+  **92,7 → 82,4 ms**.
+- **Pasada 4 (`math/trig.py` + `ac/solver.py`)**: contextos de guarda reutilizados `_GUARD_CTX` /
+  `_WORK_CTX_TRIG` y paso sin copia en `ac/solver.py`: total integral **839,6 → 716,8 ms**.
+
+
+## 36. Fidelidad editorial LaTeX/paso a paso y 10 iteraciones de optimización en MathLab (2026-12-17)
+
+- **Fidelidad editorial del motor paso a paso y LaTeX (`domain/circuits/circuits/latex_pasos.py`)**:
+  - Funciones matemáticas estándar (`\sin, \cos, \tan, \arctan, \ln, \log_{10}, \exp, \operatorname{Re}, \operatorname{Im}, \left|\cdot\right|`) y nombres griegos ASCII aislados (`omega → \omega`, `phi → \phi`, `tau → \tau`, …).
+  - Fracciones balanceadas anidadas `(...)/(...)` y `tok/(...)`, delimitadores autoajustables `\left(...\right)` alrededor de `\frac`/`\sqrt`, diccionario de fases en español (`FASE_ES`) y generador autónomo compilable `documento_latex_completo(...)`.
+  - Verificación: `tests/test_circuits_latex_pasos_y_optimizacion.py` (6/6) + regresión Circuits (`test_circuits_ci16_factorizacion.py`, `test_circuits_ci1.py`, `test_circuits_ci6_op.py`, `test_circuits_ci13_dorado_examenes.py`, `test_circuits_fet_y_modelos_ampliados.py`, `test_circuits_ci44_rf.py -m "not perf"`): **240/240 passed** en 22 s.
+- **MathLab — 10 iteraciones medidas de optimización** (exactitud preservada; `symbolic/` intacto por `test_mathlab_arch.py`):
+  Sobre el banco de 8 cargas (`charpoly_6x6_x10`, `autovalores_num_6x6`, `raices_complejas_d6`, `cramer_6x6_x10`, `gram_schmidt_5x5_x10`, `pseudoinversa_4x4_x5`, `svd_3x3_x5`, `algebraico_torre_x5`):
+  - **Iter 0 (Base)**: **1 132,4 ms** (`charpoly` 144,4; `autoval_num` 207,0; `cramer` 355,5; `svd` 231,6; `algebraico` 152,9 ms).
+  - **Iter 1** (`lineal_sobre_cuerpo.py::escalonar`): guarda `trace is None` y salto de ceros → **1 094,8 ms**.
+  - **Iter 2** (`lineal_sobre_cuerpo.py::determinante`/`inversa`/`nucleo`/`_laplace`): guarda `trace is None`, casos base 2×2/3×3 Sarrus y elección de fila más dispersa en Laplace → **949,4 ms**.
+  - **Iter 3** (`lineal_sobre_cuerpo.py::Racionales` + `gram_schmidt_proyectores.py::cramer`): vía rápida `type(x) is Fraction` y guarda `trace is None` → **767,4 ms** (`cramer` 197,3 → 80,4 ms).
+  - **Iter 4** (`autovalores_exactos.py::_leverrier`): Faddeev–LeVerrier en enteros limpios de denominadores (1 producto matricial por paso y traza solo en diagonal en el último) → **596,4 ms** (`charpoly` 127,0 → 19,1 ms).
+  - **Iter 5** (`autovalores_exactos.py::raices_complejas`): sustitución de Durand–Kerner por **Aberth–Ehrlich** cúbico Gauss–Seidel con radio de Fujiwara → **439,2 ms** (`autoval_num` 158,0 → 42,0 ms).
+  - **Iter 6** (`descomposicion_svd.py`): racionalización aritmética directa `_fmt_div_raiz` + caché `_raiz_partes` y `_eval_mx_float` (sin pasar entradas racionales/radicales por el simplificador trigonométrico) → **299,4 ms** (`svd` 156,8 → 16,3 ms).
+  - **Iter 7** (`numeros_algebraicos.py`): eliminación del recálculo `h` veces en `Torre.multiplica`, conjugación recursiva `_inv_vec` en `Elem.inversa`, respaldo gaussiano `O(n)` y factoría `Elem._raw` → **197,4 ms** (`algebraico` 123,5 → 16,8 ms).
+  - **Iter 8** (`lineal_sobre_cuerpo.py::determinante`): determinante entero sin fracciones **Bareiss** (`_bareiss_det_int`) + segundo camino independiente `_laplace_int` en `int` puro → **136,9 ms** (`cramer` 71,1 → 10,7 ms).
+  - **Iter 9** (`autovalores_exactos.py`): criterio de parada de **Adams** en Horner (error de redondeo relativo) en `raices_complejas` + guarda `trace is None` en `polinomio_caracteristico` → **86,3 ms** (`autoval_num` 39,4 → 3,5 ms; `charpoly` 9,2 ms).
+  - **Iter 10** (`gram_schmidt_proyectores.py`): caché de normas en `gram_schmidt`, vía directa `A⁻¹` / `(AᵀA)⁻¹Aᵀ` / `Aᵀ(AAᵀ)⁻¹` en `pseudoinversa` y `_prod` saltando ceros → **71,8 ms** (**15,77× más rápido** que la base de 1 132,4 ms).
+  - Verificación MathLab: `test_mathlab_arch.py`, `test_mathlab_algebraico.py`, `test_mathlab_autovectores_irracionales.py` (116/116) y `test_mathlab_algebra_certificacion_upc.py` (33/33 tras añadir guarda `if trace is not None:` en `nucleo`) → **149/149 passed** en local.
+
+
+## 37. Endurecimiento del paso a paso LaTeX en ambos motores y optimización amplia (2026-12-17)
+
+- **Auditoría y blindaje del paso a paso LaTeX (`latex_pasos.py` + `mathlab/trace.py`)**:
+  - Corregidos 7 fallos reales detectados en la batería de 26 expresiones complejas:
+    subíndices multilínea/anidados en `_TOK_ATOM` (`P_max/(theta_ja)` y `c/sqrt(eps_eff)` ya no parten `\sqrt` ni dejan `_ja` fuera de `\frac`), prefijos de 2–3 letras (`BV_CEO`, `BV_CBO`), escape automático de `% → \%`, `|| → \parallel`, `ᵀ → ^{\mathsf{T}}`, `x̂ → \hat{x}`, `∫ → \int`, `→ → \to`, `\lim_` y `\ln|`.
+  - Añadido validador sintáctico `validar_latex(tex)` (llaves balanceadas, `\left/\right`, entornos `\begin/\end`, porcentajes sin escapar, `\sqrt` partido dentro de `\frac` y símbolos Unicode residuales).
+  - Añadidos `Step.latex_auto()`, `Trace.a_markdown_latex()`, `Trace.a_latex()` y `Trace.documento_latex()` en `domain/circuits/mathlab/trace.py` sin alterar la serialización 1.1/1.2 ni `LatexStepsView.sin_latex`.
+  - Auditoría de estrés sobre **98 fórmulas paso a paso** (Circuits DC/AC/transitorio + 9 flujos de MathLab con `Trace()` activo): **0 incidencias**.
+- **Optimización amplia en ambos motores** (banco de 12 cargas: **511,6 ms → 275,7 ms**, **1,86× más rápido**):
+  - **MathLab** (`279,3 ms → 156,3 ms`):
+    - `derive_mv.py::differentiate`: evita traducir pasos E0.1 a `Trace` cuando `trace is None` (`ml_derivada_x10`: **139,4 → 83,7 ms**).
+    - `trig_motor_reglas.py`: atajo de hojas + detección `_tiene_trig(expr)` + `@lru_cache(512)` en `simplify_ex`; `mvexpr_walk.py::_variables_libres` en una sola pasada con atajo de hojas; `cubica.py::_raices_monica` con `@lru_cache(512)` (`ml_cubica_cardano_x5`: **87,4 → 20,2 ms**, **4,3×**).
+  - **Circuits** (`232,3 ms → 119,4 ms`):
+    - `ac/response.py`: `frequency_response` reutiliza `solve_ac_problem(problem, ...)` (elimina el segundo `build_ac_problem` por punto) y `network_transfer` reutiliza `solution` cuando no hay otras fuentes independientes que desactivar; `math/logarithm.py::_ln_of` reduce el argumento con hasta 4 raíces cuadradas + denominadores precalculados (`ci_bode_40pts`: **138,7 → 69,3 ms**, **2,0×**).
+    - `circuits/latex_pasos.py`: regex precompilados fuera de `_aplica_fracciones`, atajo `isascii()`, cortes tempranos y `@lru_cache(2048)` (`ci_paso_dc_latex_x10`: **66,2 → 24,8 ms**, **2,7×**).
+- **Verificación local**:
+  - Circuits regresión + nuevo test `test_validar_latex_casos_complejos_y_trazas_mathlab`: **241/241 passed** (16 s).
+  - Circuits Bode y logaritmos (`test_f8d6_bode.py`, `test_circuits_ci2_bode.py`): **75/75 passed** (16 s).
+  - MathLab (`test_mathlab_arch.py`, `test_mathlab_algebraico.py`, `test_mathlab_algebra_certificacion_upc.py`): **133/133 passed** (2 m 28 s).
+
+
+## 38. Hoja completa de estudio/examen en ambos motores y optimización adicional (2026-12-17)
+
+- **Paso a paso completo para estudiante (`latex_pasos.py` + `mathlab/trace.py`)**:
+  - `guia_estudiante_markdown_latex(...)` y `guia_estudiante_latex_doc(...)` en `domain/circuits/circuits/latex_pasos.py` (para `Resultado`, `InformeDC`, `ACSolution` y `TransientResult`): integran en una sola hoja de examen **1) Enunciado y datos de partida**, **2) Ley/fórmula principal**, **3) Desarrollo paso a paso en LaTeX validado**, **4) Resultado final en caja `\boxed{...}` + tabla de magnitudes** (corregido el fallo de backticks que impedía renderizar KaTeX en la primera columna de `resultado_a_markdown_latex`), **5) Comprobación independiente («¿Cómo sé que está bien?»)** con sello de segundo camino o balance físico KCL/KVL/potencia, y **6) Hipótesis, límites de validez y errores típicos a evitar** según el tema (AC/RMS/dB, semiconductores/SOA, DC/fuentes dependientes, transitorios, metrología).
+  - `Trace.guia_estudiante_markdown_latex(...)` en `domain/circuits/mathlab/trace.py`: equivalente completo para MathLab con desarrollo paso a paso, alternativas descartadas, caja `\boxed{...}`, comprobaciones (`VERIFICACION`), hipótesis, convenciones y errores típicos de examen.
+- **Optimización adicional en ambos motores**:
+  - **Circuits**: `units.py::_mul_exact` con `@lru_cache(4096)` (evita `localcontext()` y `as_tuple()` repetidos en `Quantity.to_base()`), `decimal_complex.py` con vías directas en `__add__`/`__sub__`/`__mul__`/`__truediv__` sin el marco `_binary`.
+  - **MathLab**: `polinomios_multivariables.py` (`mono_mul` con vía rápida univariante y `mul`/`add` sin `Fraction(0)` repetidos), `primitivas_fracciones_integracion.py::fracciones_simples` (guarda `trace is None` y `resolver_sistema(..., None)` → `ml_fracciones_x10` **25,6 → 17,5 ms**) y `autovalores_exactos.py` (`autovalores`/`autovectores`/`_verifica_autovalores`: evita llamar a `L.cuerpo("Q")` $n^2$ veces, reutiliza `coefs[0]` para `det(A)` y guarda `trace is None` → `svd_3x3_x5` **15,0 → 12,1 ms**, **19,1×** sobre la base).
+  - Métodos directos `Resultado.guia_estudiante()` / `guia_estudiante_latex()` (`contrato.py`) e `InformeDC.guia_estudiante()` / `guia_estudiante_latex()` (`solver.py`).
+- **Verificación local**:
+  - `tests/test_circuits_latex_pasos_y_optimizacion.py` + `tests/test_mathlab_arch.py` + `tests/test_mathlab_algebra_certificacion_upc.py`: **53/53 passed** (33 s; incluye `test_guia_estudiante_completa_circuits_y_mathlab` con métodos directos).
+  - `tests/test_circuits_ci16_factorizacion.py`, `tests/test_f8d6_bode.py`, `tests/test_circuits_ci2_bode.py`: **199/199 passed**.
+
+
+## 39. Optimización algorítmica avanzada en ambos motores sin sacrificios de precisión (2026-12-17)
+
+- **Circuits — trigonometría y álgebra lineal de alta precisión (exactitud bit a bit / `< 10⁻⁴⁸` frente a `mpmath`)**:
+  - `math/trig.py`: reducción por ángulo triple ($\sin 3u = 3\sin u - 4\sin^3 u$, 3 pasos) en `_sin_series_small`, ángulo doble ($\cos 2u = 2\cos^2 u - 1$, 4 pasos) en `_cos_series_small`, `cos(r) = sqrt(1 - s²)` en `decimal_sincos` y 4 pasos de ángulo medio (`|t| > 0,08`) en `_arctan_series` (`trig_500_all`: **98,8 → 90,2 ms**; `rf_multiseccion_N3`: **60,3 → 57,9 ms**).
+  - `math/linsolve/high_precision.py`: `_residual` desenrollado en `Decimal` puro para sistemas reales y en `(acc_re, acc_im)` sin objetos `DecimalComplex` temporales para complejos, más `_max_mod_seq` en `_full_rank_tail` (`hp_complex_30x30`: **30,0 → 27,8 ms**; `transient_500_rc`: **143,7 → 138,5 ms**).
+- **MathLab — torres algebraicas en enteros puros (`numeros_algebraicos.py`)**:
+  - `Torre.multiplica`: limpieza de denominadores por mcm y multiplicación directa en `int` exacto para $\mathbb{Q}(\sqrt{a})$ (grado 2) y torres bicuadráticas $\mathbb{Q}(\sqrt{a}, \sqrt{b})$ (grado 4, 16 productos enteros y solo 4 `Fraction` al final).
+  - Medido en `algebraico_torre_x5`: **15,9 ms → 6,2 ms** (**2,56×** en esta ronda; **24,7×** sobre la base de 152,9 ms). Total del banco MathLab de 8 cargas: **1 132,4 ms → 65,8 ms** (**17,2× más rápido**).
+- **Verificación local**:
+  - Circuits (`test_circuits_latex_pasos_y_optimizacion.py`, `test_circuits_ci16_factorizacion.py`, `test_f8d6_bode.py`, `test_circuits_ci1.py`): **229/229 passed** (16 s).
+  - MathLab (`test_mathlab_arch.py`, `test_mathlab_algebraico.py`, `test_mathlab_algebra_certificacion_upc.py`): **133/133 passed** (2 m 31 s).
+
+
+
+

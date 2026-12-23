@@ -664,6 +664,8 @@ def _visita(e: mx.Expr, registro, reducir: bool, pasos: list[str],
     Working upwards is what lets ``x·(sin(x)² + cos(x)²)`` reach ``x``: the
     Pythagorean rule matches at the inner sum, not at the outer product.
     """
+    if isinstance(e, (mx.Num, mx.Sym, mx.Const)):
+        return e
     if profundidad > MAX_REWRITE_DEPTH:
         raise mx.invalid(
             "EXPRESSION_LIMIT",
@@ -701,8 +703,46 @@ class Simplificacion:
     familias: tuple[str, ...]
 
 
+_NOMBRES_TRIG_MOTOR = frozenset({
+    "sin", "cos", "tan", "cot", "sec", "csc",
+    "asin", "acos", "atan", "acot", "asec", "acsc",
+    "sinh", "cosh", "tanh", "coth", "sech", "csch",
+    "asinh", "acosh", "atanh", "acoth", "asech", "acsch",
+    "exp", "ln", "log",
+})
+
+
+def _tiene_trig(e: mx.Expr) -> bool:
+    """Devuelve True solo si ``e`` contiene alguna llamada trig/hiperbólica/exp/log."""
+    pila = [e]
+    while pila:
+        n = pila.pop()
+        t = type(n)
+        if t is mx.Call:
+            if n.name in _NOMBRES_TRIG_MOTOR:
+                return True
+            pila.extend(n.args)
+        elif t is mx.Add or t is mx.Sub or t is mx.Mul or t is mx.Div:
+            pila.append(n.left)
+            pila.append(n.right)
+        elif t is mx.Pow:
+            pila.append(n.base)
+            pila.append(n.exponent)
+        elif t is mx.Neg:
+            pila.append(n.arg)
+        elif t is mx.Root:
+            pila.append(n.radicand)
+    return False
+
+
+import functools
+
+
+@functools.lru_cache(maxsize=512)
 def simplify_ex(expr: mx.Expr, *, max_passes: int = MAX_PASSES) -> Simplificacion:
     """:func:`simplify` plus the families it used, for the step log (§5.2)."""
+    if not _tiene_trig(expr):
+        return Simplificacion(expr, ())
     resultado, pasos = _bucle(expr, _REGLAS, reducir=True, max_passes=max_passes)
     return Simplificacion(resultado, tuple(dict.fromkeys(pasos)))
 

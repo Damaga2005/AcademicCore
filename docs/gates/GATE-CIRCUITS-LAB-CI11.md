@@ -59,11 +59,15 @@ solo local (sin CI de GitHub, por instrucción expresa).
 
 ## 4. Desviaciones (límites que quedan, declarados)
 
-- Ćuk/SEPIC **sin parásitos** (RL/Ron/VF se rehúsan) y **sin fórmula DCM cerrada**
-  (detectada y declarada, §3); PW-14 sin compensación ni modo corriente (la TF de
-  pequeña señal sí está); sin saturación suave del núcleo (PW-15) ni Steinmetz fuera
-  de rango (PW-17); pérdidas de conmutación por modelo de solape (PW-18);
-  flyback/forward ideales (PW-11); balance de flujo simulado solo en el modelo de §3.
+- **Actualización 2026-12-17**: añadidas en `potencia_avanzada.py` (verificadas en
+  `tests/test_circuits_ci10_ci11_ampliaciones.py`): Ćuk/SEPIC con parásitos en CCM y
+  fórmula cerrada en DCM (`calc_cuk_sepic_real`), compensador tipo II/III y estabilidad
+  CMC (`calc_compensador_dcdc`, PW-14), saturación suave Fröhlich–Kennelly
+  (`calc_saturacion_suave`, PW-15) y pérdidas de dispersión `L_lk` + enclavamiento RCD en
+  flyback/forward (`calc_aislado_no_ideal`, PW-11).
+- Quedan declarados: Steinmetz fuera de rango (PW-17); pérdidas de conmutación por
+  modelo de solape (PW-18); balance de flujo simulado solo en el modelo de §3; tablas
+  REBT Tabla 1 de ITC-BT-19 (imagen en BOE) e ITC-BT-06 fuera de alcance.
 - §21.3 (b) de PW: verificado MIT 6.622 A5 (térmica, TJ=141.22 °C exacta) y A7 (SPWM,
   fundamental 300 V) en la rama de evidencia; A1/A2/A3 catalogados sin test con motivo
   (gate de evidencia §7). Barrido completo de exámenes de potencia: no hecho.

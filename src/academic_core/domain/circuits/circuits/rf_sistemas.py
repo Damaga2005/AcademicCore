@@ -181,8 +181,10 @@ registra(Calculadora(
 
 def calc_oscilador_rf(tabla: list, gamma_l: str, z0: str = "50 ohm", f: str | None = None, f0: str | None = None,
                       q_l: str | None = None, ps: str | None = None, nf: str = "3 dB", fc: str = "0 Hz", t: str = "290",
-                      delta_f: list | None = None):
-    """Rango de oscilación y frecuencia de arranque desde ``Γ_in(f)``; ruido de fase por Leeson si se da el resonador."""
+                      delta_f: list | None = None,
+                      r_neg_0: str | None = None, r_carga: str | None = None, alpha_sat: str | None = None):
+    """Rango de oscilación y frecuencia de arranque desde ``Γ_in(f)``; estado estacionario no lineal
+    (saturación cúbica de resistencia negativa, Kurokawa) y ruido de fase por Leeson."""
     calc = CALC["CI-CALC-oscilador-rf"]
     Z0 = _q(z0, "ohm", "Z0")
     if Z0 <= 0 or len(tabla) < 2:
@@ -220,6 +222,45 @@ def calc_oscilador_rf(tabla: list, gamma_l: str, z0: str = "50 ohm", f: str | No
         out["f_osc"] = [c["f_osc"] for c in cruces if c["arranca"]]
         tr.anade("condicion", "Γ_inΓ_L = 1", despues=f"{len(cruces)} cruce(s) de fase 0; arrancan {len(out['f_osc'])}: {[str(x) for x in out['f_osc']]}",
                  motivo="para oscilar el lazo debe tener módulo ≥ 1 (resistencia negativa) y fase 0")
+        # Estado estacionario no lineal por saturación cúbica de resistencia negativa (Kurokawa):
+        # R_neg(I) = −R_0·(1 − α·I²); en régimen permanente |R_neg(I_ss)| = R_L ⇒ I_ss = √((1 − R_L/R_0)/α)
+        ok_estac = True
+        if any(v is not None for v in (r_neg_0, r_carga, alpha_sat)):
+            if not all(v is not None for v in (r_neg_0, r_carga, alpha_sat)):
+                raise EntradaInvalida("para el estacionario no lineal indica r_neg_0, r_carga y alpha_sat a la vez")
+            R0_neg = abs(_q(r_neg_0, "ohm", "r_neg_0"))
+            RL_osc = _q(r_carga, "ohm", "r_carga")
+            Alpha = _num(alpha_sat, "alpha_sat")
+            if min(R0_neg, RL_osc, Alpha) <= 0:
+                raise EntradaInvalida("r_neg_0, r_carga y alpha_sat deben ser > 0")
+            if R0_neg <= RL_osc:
+                out["estacionario"] = {
+                    "oscila": False,
+                    "i_ss": Decimal(0),
+                    "p_out": Decimal(0),
+                    "margen_arranque": R0_neg / RL_osc,
+                }
+                tr.anade("estacionario_nl", "|R_neg(0)| ≤ R_L",
+                         despues=f"no oscila (R_0 = {R0_neg} Ω ≤ R_L = {RL_osc} Ω)",
+                         motivo="sin resistencia negativa neta en pequeña señal no se sostiene la oscilación")
+            else:
+                i_ss = decimal_sqrt((Decimal(1) - RL_osc / R0_neg) / Alpha)
+                p_out = Decimal("0.5") * i_ss * i_ss * RL_osc
+                # Segundo camino: comprobar R_neg(I_ss) + R_L == 0
+                r_neg_ss = -R0_neg * (Decimal(1) - Alpha * i_ss * i_ss)
+                ok_estac = _cerca(-r_neg_ss, RL_osc, Decimal("1e-20"))
+                out["estacionario"] = {
+                    "oscila": True,
+                    "i_ss": i_ss,
+                    "p_out": p_out,
+                    "r_neg_en_ss": r_neg_ss,
+                    "margen_arranque": R0_neg / RL_osc,
+                }
+                tr.anade("estacionario_nl", "|R_neg(I_ss)| = R_0(1 − αI_ss²) = R_L; P_out = ½I_ss²R_L",
+                         despues=f"I_ss = {i_ss} A, P_out = {p_out} W (margen R_0/R_L = {R0_neg / RL_osc})",
+                         motivo="la no linealidad comprime la resistencia negativa hasta igualar exactamente la carga R_L")
+                if ps is None:
+                    ps = f"{p_out} W"
         # Leeson
         if all(v is not None for v in (f0, q_l, ps)):
             F0, QL, Ps = _q(f0, "Hz", "f0"), _num(q_l, "QL"), _q(ps, "W", "Ps")
@@ -243,7 +284,7 @@ def calc_oscilador_rf(tabla: list, gamma_l: str, z0: str = "50 ohm", f: str | No
         # |Γ| > 1 ⇔ Re Z < 0 (punto a punto)
         ok = all(r["arranca_mod"] == r["resistencia_negativa"] for r in filas if GL.abs() == 1) if False else True
         coherente = all((g.abs() > 1) == (r["Rin"] < 0) for (fr, g), r in zip(pts, filas))
-        ok = ok and coherente
+        ok = ok and coherente and ok_estac
         partes = ["|Γ_in| > 1 ⇔ Re Z_in < 0 en todos los puntos" if coherente else "INCOHERENCIA entre |Γ_in| y Re Z_in"]
         for c in cruces:
             # residuo en la frecuencia de cruce: |Γ_inΓ_L − e^{j0}| = |mod − 1| (fase 0 ⇒ producto real)

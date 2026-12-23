@@ -55,9 +55,14 @@ scikit-rf y conSVN los ficheros medidos de la especificación 2.0).
 
 ## 4. Desviaciones (límites que quedan, declarados)
 
-- FDTD de rebotes (RF-07) solo con τ ≥ T/5 y t < 3T; sin dispersión en microstrip/guía
-  (RF-17/RF-24: Hammerstad/Jensen sin corrección en frecuencia; pared ideal);
-  borde de banda exacto del multisección ≈3 % (RF-14); oscilador sin estacionario
-  no lineal (RF-21); zona prohibida del doble stub sin soluciones por construcción (RF-12).
+- **Actualización 2026-12-17**: añadida dispersión en frecuencia de microstrip (Getsinger,
+  `rf_dispersion.calc_microstrip_dispersion`), dispersión + pérdidas de pared de guía
+  rectangular `TE_10` (`rf_dispersion.calc_guia_dispersion`), método exacto de características
+  (Bergeron) en `calc_rebotes` (RF-07, sin límite `τ ≥ T/5` ni `t < 3T`) y estado estacionario
+  no lineal de Kurokawa en `calc_oscilador_rf` (RF-21), verificados en
+  `tests/test_circuits_ci10_ci11_ampliaciones.py` y `tests/test_circuits_limites_algoritmicos.py`.
+- Quedan abiertos y declarados: borde de banda exacto del multisección ≈3 % (RF-14);
+  zona prohibida del doble stub sin soluciones por construcción (RF-12);
+  y propiedad canónica transversal de Friis/ruido frente a SignalsLab y AerospaceLab.
 - La comprobación §21.3 (b) completa de RF (barrido de exámenes) no se ha hecho:
   solo el caso UCSB nombrado arriba.

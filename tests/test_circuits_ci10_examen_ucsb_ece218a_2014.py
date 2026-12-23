@@ -1,3 +1,4 @@
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """§21.3 (b) RF — UCSB ECE145A/ECE218A Mid-Term 12-nov-2014 (soluciones del profesor).
 
 Fuente oficial: https://web.ece.ucsb.edu/Faculty/rodwell/Classes/ECE218a/exam_solutions/2014_MT_solution.pdf

@@ -51,7 +51,7 @@ class Torre:
     sea —2√2 es (0, 2, 0, 0)— y no hace falta que sea racional.
     """
 
-    __slots__ = ("a", "radicandos", "_clave", "_sub")
+    __slots__ = ("a", "radicandos", "_clave", "_sub", "_profundidad", "_grado", "_biquad_int")
 
     def __init__(self, a, b0=None, b1=None, c=None):
         self.a = Fraction(a)
@@ -71,14 +71,25 @@ class Torre:
         self.radicandos = tuple(rad)
         self._clave = (self.a, self.radicandos[1:])
         self._sub: dict[int, "Torre"] = {}
+        self._profundidad: int = len(self.radicandos)
+        self._grado: int = 1 << self._profundidad
+        if (
+            self._profundidad == 2
+            and self.a.denominator == 1
+            and self.radicandos[1][0].denominator == 1
+            and self.radicandos[1][1] == 0
+        ):
+            self._biquad_int: tuple[int, int] | None = (self.a.numerator, self.radicandos[1][0].numerator)
+        else:
+            self._biquad_int = None
 
     @property
     def profundidad(self) -> int:
-        return len(self.radicandos)
+        return self._profundidad
 
     @property
     def grado(self) -> int:
-        return 1 << self.profundidad
+        return self._grado
 
     @property
     def b0(self):
@@ -129,24 +140,96 @@ class Torre:
         """El producto de dos vectores de esta base. Recursivo, ver el módulo."""
         if len(v) != len(w):
             raise ValueError("vectores de bases distintas")
-        if self.profundidad == 1:
-            # ℚ(√a): (p+q√a)(P+Q√a) = (pP + qQ·a) + (pQ + qP)√a. El caso base va
-            # aquí y no en «len(v) == 1» porque la torre trivial —solo ℚ— no es
-            # una Torre: toda Torre tiene al menos √a.
+        prof = self._profundidad
+        if prof == 1:
+            # ℚ(√a): (p+q√a)(P+Q√a) = (pP + qQ·a) + (pQ + qP)√a.
+            if self.a.denominator == 1:
+                from math import lcm as _lcm
+                v0, v1 = v[0], v[1]
+                w0, w1 = w[0], w[1]
+                dv = _lcm(v0.denominator, v1.denominator)
+                dw = _lcm(w0.denominator, w1.denominator)
+                iv0 = v0.numerator * (dv // v0.denominator)
+                iv1 = v1.numerator * (dv // v1.denominator)
+                iw0 = w0.numerator * (dw // w0.denominator)
+                iw1 = w1.numerator * (dw // w1.denominator)
+                den = dv * dw
+                return (
+                    Fraction(iv0 * iw0 + self.a.numerator * iv1 * iw1, den),
+                    Fraction(iv0 * iw1 + iv1 * iw0, den),
+                )
             return (v[0] * w[0] + v[1] * w[1] * self.a, v[0] * w[1] + v[1] * w[0])
-        h = self.grado // 2
-        baja = self.sub(self.profundidad - 1)
+        biq = self._biquad_int
+        if biq is not None:
+            # Vía rápida exacta en enteros puros para torres bicuadráticas ℚ(√a, √b)
+            from math import lcm as _lcm
+            a_i, b_i = biq
+            v0, v1, v2, v3 = v
+            w0, w1, w2, w3 = w
+            dv = _lcm(v0.denominator, v1.denominator, v2.denominator, v3.denominator)
+            dw = _lcm(w0.denominator, w1.denominator, w2.denominator, w3.denominator)
+            iv0 = v0.numerator * (dv // v0.denominator)
+            iv1 = v1.numerator * (dv // v1.denominator)
+            iv2 = v2.numerator * (dv // v2.denominator)
+            iv3 = v3.numerator * (dv // v3.denominator)
+            iw0 = w0.numerator * (dw // w0.denominator)
+            iw1 = w1.numerator * (dw // w1.denominator)
+            iw2 = w2.numerator * (dw // w2.denominator)
+            iw3 = w3.numerator * (dw // w3.denominator)
+            den = dv * dw
+            c0 = iv0 * iw0 + a_i * iv1 * iw1 + b_i * (iv2 * iw2 + a_i * iv3 * iw3)
+            c1 = iv0 * iw1 + iv1 * iw0 + b_i * (iv2 * iw3 + iv3 * iw2)
+            c2 = iv0 * iw2 + iv2 * iw0 + a_i * (iv1 * iw3 + iv3 * iw1)
+            c3 = iv0 * iw3 + iv3 * iw0 + iv1 * iw2 + iv2 * iw1
+            return (
+                Fraction(c0, den),
+                Fraction(c1, den),
+                Fraction(c2, den),
+                Fraction(c3, den),
+            )
+        h = self._grado >> 1
+        baja = self._sub.get(prof - 1)
+        if baja is None:
+            baja = self.sub(prof - 1)
         d = self.radicandos[-1]
         vlo, vhi = v[:h], v[h:]
         wlo, whi = w[:h], w[h:]
         p_lo = baja.multiplica(vlo, wlo)
-        # lo de g_d es v_lo·w_hi + v_hi·w_lo, una SUMA de dos productos; anidarlos
-        # multiplicando uno por otro da (v_lo·w_hi)·(v_hi·w_lo), que no es lo mismo
-        # y sale con las componentes altas a cero
-        p_hi = [baja.multiplica(vlo, whi)[i] + baja.multiplica(vhi, wlo)[i]
-                for i in range(h)]
+        a_hi = baja.multiplica(vlo, whi)
+        b_hi = baja.multiplica(vhi, wlo)
         p_dd = baja.multiplica(baja.multiplica(d, vhi), whi)
-        return tuple(p_lo[i] + p_dd[i] for i in range(h)) + tuple(p_hi)
+        return tuple(p_lo[i] + p_dd[i] for i in range(h)) + tuple(a_hi[i] + b_hi[i] for i in range(h))
+
+    def _inv_vec(self, v: tuple) -> tuple | None:
+        """Inverso por conjugación recursiva en la torre (O(1) en grado 2, O(d) en grado 4/8).
+        Devuelve None si la norma parcial se anula (torre reducible), para caer al gaussiano."""
+        prof = self._profundidad
+        if prof == 1:
+            p, q = v[0], v[1]
+            norma = p * p - self.a * q * q
+            if norma == 0:
+                return None
+            return (p / norma, -q / norma)
+        h = self._grado >> 1
+        baja = self._sub.get(prof - 1)
+        if baja is None:
+            baja = self.sub(prof - 1)
+        d = self.radicandos[-1]
+        u, hi = v[:h], v[h:]
+        # (u + hi·√d)·(u - hi·√d) = u² - d·hi² ∈ baja
+        u2 = baja.multiplica(u, u)
+        hi2 = baja.multiplica(hi, hi)
+        dhi2 = baja.multiplica(d, hi2)
+        norma = tuple(u2[i] - dhi2[i] for i in range(h))
+        if not any(norma):
+            return None
+        inv_n = baja._inv_vec(norma)
+        if inv_n is None:
+            return None
+        res_lo = baja.multiplica(u, inv_n)
+        neg_hi = tuple(-c for c in hi)
+        res_hi = baja.multiplica(neg_hi, inv_n)
+        return res_lo + res_hi
 
     def matriz(self) -> tuple:
         """La tabla de multiplicación por la base: matriz[3] dice qué es 1·g₃…."""
@@ -192,7 +275,14 @@ class Elem:
             coefs = (p, q, r, s, t, u, v, w)[:torre.grado]
         if len(coefs) > torre.grado:
             raise ValueError(f"la base de {torre} tiene {torre.grado} elementos")
-        self.v = tuple(Fraction(c) for c in coefs) + (Fraction(0),) * (torre.grado - len(coefs))
+        self.v = tuple(c if type(c) is Fraction else Fraction(c) for c in coefs) + (Fraction(0),) * (torre._grado - len(coefs))
+
+    @staticmethod
+    def _raw(torre: Torre, vec: tuple) -> "Elem":
+        obj = object.__new__(Elem)
+        obj.t = torre
+        obj.v = vec
+        return obj
 
     # -- construcción -------------------------------------------------------
 
@@ -276,74 +366,76 @@ class Elem:
             return Elem.racional(self.t, otro)
         raise TypeError(f"no se puede operar con {type(otro).__name__} en una torre")
 
-    def _misma(self, otro) -> None:
+    def _misma(self, otro) -> "Elem":
+        if type(otro) is Elem:
+            if self.t is not otro.t and self.t != otro.t:
+                raise ValueError(f"cuerpos distintos: {self.t} y {otro.t}")
+            return otro
         otro = self._promueve(otro)
-        if self.t != otro.t:
+        if self.t is not otro.t and self.t != otro.t:
             raise ValueError(f"cuerpos distintos: {self.t} y {otro.t}")
+        return otro
 
     def __add__(self, otro) -> "Elem":
-        self._misma(otro)
-        otro = self._promueve(otro)
-        return Elem(self.t, *(a + b for a, b in zip(self.v, otro.v)))
+        otro = self._misma(otro)
+        return Elem._raw(self.t, tuple(a + b for a, b in zip(self.v, otro.v)))
 
     __radd__ = __add__
 
     def __neg__(self) -> "Elem":
-        return Elem(self.t, *(-c for c in self.v))
+        return Elem._raw(self.t, tuple(-c for c in self.v))
 
     def __sub__(self, otro) -> "Elem":
-        return self + (-self._promueve(otro))
+        otro = self._misma(otro)
+        return Elem._raw(self.t, tuple(a - b for a, b in zip(self.v, otro.v)))
 
     def __rsub__(self, otro) -> "Elem":
-        return (-self) + self._promueve(otro)
+        otro = self._misma(otro)
+        return Elem._raw(self.t, tuple(b - a for a, b in zip(self.v, otro.v)))
 
     def __mul__(self, otro) -> "Elem":
-        self._misma(otro)
-        otro = self._promueve(otro)
-        return Elem(self.t, *self.t.multiplica(self.v, otro.v))
+        otro = self._misma(otro)
+        return Elem._raw(self.t, self.t.multiplica(self.v, otro.v))
 
     __rmul__ = __mul__
 
     def __truediv__(self, otro) -> "Elem":
-        otro = self._promueve(otro)
-        if not bool(otro):
+        otro = self._misma(otro)
+        if not any(otro.v):
             raise ZeroDivisionError("elemento nulo")
-        return self * otro.inversa()
+        return Elem._raw(self.t, self.t.multiplica(self.v, otro.inversa().v))
 
     def __rtruediv__(self, otro) -> "Elem":
         # otro / self, y no (1/otro)·self: con otro = 2 y self = 1 eso daba 1/2
-        return self._promueve(otro) * self.inversa()
+        return self._misma(otro) * self.inversa()
 
     def inversa(self) -> "Elem":
-        """1/x, por eliminación gaussiana sobre la tabla de multiplicación.
-
-        Es la parte que más se gana con no escribir fórmulas a mano: la matriz
-        sale de la misma multiplicación que ya está probada, así que aquí no hay
-        ningún signo que pueda quedar cambiado. Si la torre es de grado 8 son
-        ocho ecuaciones con ocho incógnitas, todas racionales.
-        """
-        if not bool(self):
+        """1/x: conjugación recursiva en la torre con respaldo por eliminación
+        gaussiana sobre la tabla de multiplicación (para torres reducibles)."""
+        if not any(self.v):
             raise ZeroDivisionError("no invertible")
         t = self.t
-        n = t.grado
-        # x·(Σ cᵣ·eᵣ) = Σ cᵣ·(x·eᵣ), así que la fila r de la matriz buscada son
-        # los coeficientes de eᵣ dentro de x·eⱼ: la transpuesta de «x·eᵣ es la
-        # columna r». Confundir las dos hace que la eliminación resuelva otro
-        # sistema y todo lo no trivial salte como no invertible.
-        filas = []
-        for r in range(n):
-            filas.append([t.multiplica(self.v, tuple(Fraction(1) if k == j else Fraction(0)
-                                                     for k in range(n)))[r]
-                          for j in range(n)])
-        objetivo = [Fraction(0)] * n
-        objetivo[0] = Fraction(1)
+        fast = t._inv_vec(self.v)
+        if fast is not None:
+            return Elem._raw(t, fast)
+        n = t._grado
+        # Respaldo gaussiano: calcula cada columna x·eⱼ una sola vez (O(n) llamadas)
+        f0 = Fraction(0)
+        f1 = Fraction(1)
+        cols = [
+            t.multiplica(self.v, tuple(f1 if k == j else f0 for k in range(n)))
+            for j in range(n)
+        ]
+        filas = [[cols[j][r] for j in range(n)] for r in range(n)]
+        objetivo = [f0] * n
+        objetivo[0] = f1
         for col in range(n):
             pivote = next((r for r in range(col, n) if filas[r][col] != 0), None)
             if pivote is None:
                 raise ZeroDivisionError("no invertible")
             filas[col], filas[pivote] = filas[pivote], filas[col]
             objetivo[col], objetivo[pivote] = objetivo[pivote], objetivo[col]
-            inv_piv = 1 / filas[col][col]
+            inv_piv = f1 / filas[col][col]
             filas[col] = [v * inv_piv for v in filas[col]]
             objetivo[col] *= inv_piv
             for r in range(n):
@@ -351,7 +443,7 @@ class Elem:
                     f = filas[r][col]
                     filas[r] = [a - f * b for a, b in zip(filas[r], filas[col])]
                     objetivo[r] -= f * objetivo[col]
-        return Elem(t, *objetivo)
+        return Elem._raw(t, tuple(objetivo))
 
     def __pow__(self, n: int) -> "Elem":
         if not isinstance(n, int) or n < 0:

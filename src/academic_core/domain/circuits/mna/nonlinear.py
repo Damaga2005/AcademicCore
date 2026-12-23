@@ -947,7 +947,7 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
         if jac0 is not None:
             try:
                 lin0 = linsolve(ComplexLinearProblem.from_sequences(
-                    jac0, [Decimal(0)] * n), NumericMode.HIGH_PRECISION)
+                    jac0, [Decimal(0)] * n), NumericMode.HIGH_PRECISION, compute_digest=False)
                 rank = lin0.rank_A if lin0.status in (
                     LinearStatus.SINGULAR, LinearStatus.INCONSISTENT) else n
             except Exception:
@@ -1006,6 +1006,7 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
                 ComplexLinearProblem.from_sequences(
                     jac, [ctx.minus(v) for v in final_f]),
                 NumericMode.HIGH_PRECISION,
+                compute_digest=False,
             )
         except Exception as exc:
             _failed("DIVERGED: linear-solve entry refused")

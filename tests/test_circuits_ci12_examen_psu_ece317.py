@@ -1,3 +1,4 @@
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """§21.3 (b) CT — Portland State ECE317 Final Exam (Bode question), soluciones del profesor.
 
 Fuente oficial: http://web.cecs.pdx.edu/~tymerski/ece317/ (ECE 317 FINAL EXAM_final_Bode_Q.pdf

@@ -1,3 +1,4 @@
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """§21.3 (b) PW — MIT 6.622 Power Electronics (Spring 2023), Assessments #5 y #7.
 
 Fuente oficial: MIT OpenCourseWare 6.622 (ocw.mit.edu), recursos «Exams, Exam Solutions»

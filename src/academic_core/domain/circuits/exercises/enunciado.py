@@ -35,7 +35,29 @@ import io
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+from pathlib import Path
+
+_WHICH_ORIG = shutil.which
+
+
+def _busca_tesseract() -> str | None:
+    """Localiza `tesseract` en PATH o en las rutas estándar de instalación de Windows."""
+    ruta = shutil.which("tesseract")
+    if ruta is not None:
+        return ruta
+    # Si un test parcheó shutil.which para simular ausencia, respetar el parche.
+    if shutil.which is not _WHICH_ORIG:
+        return None
+    if sys.platform == "win32":
+        for cand in (
+            Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+            Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+        ):
+            if cand.is_file():
+                return str(cand)
+    return None
 from dataclasses import dataclass, replace
 from fractions import Fraction
 
@@ -644,7 +666,7 @@ def analiza_imagen(contenido: bytes) -> Borrador:
     y avisos de `analiza` siguen aplicando)."""
     if not isinstance(contenido, (bytes, bytearray)) or not contenido:
         raise EnunciadoInvalido("la imagen está vacía")
-    ruta_tess = shutil.which("tesseract")
+    ruta_tess = _busca_tesseract()
     if ruta_tess is None:
         raise EnunciadoInvalido(
             "OCR no disponible: tesseract no está en el PATH; instala tesseract o pega el "

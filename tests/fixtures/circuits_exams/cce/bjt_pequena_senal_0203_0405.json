@@ -1,0 +1,46 @@
+{
+  "id": "UPC-CCE-BJT-PEQUENA-SENAL",
+  "asignatura": "CCE (Componentes y Circuitos Electrónicos — UPC ETSETB)",
+  "fuente": "Exámenes CCE 02/03 P y 04/05 P (Transistores_Resueltos.pdf / Ejercicios_Transistor_BJT.pdf)",
+  "notas": "Transcripción local-only (§19.1, D17). Sin datos personales ni PDF incrustado.",
+  "casos": [
+    {
+      "id": "CCE-0203-P-bjt-modelos",
+      "operacion": "etapas.calc_bjt_modelos",
+      "apartado": "02/03 P (modelo híbrido-pi en Q: IC = 5 mA, beta = 200, VT = 25 mV)",
+      "entrada": {
+        "ic": "5 mA",
+        "beta": "200",
+        "vt": "25 mV"
+      },
+      "oficial": {
+        "gm": "0.2",
+        "r_pi": "1000"
+      },
+      "tolerancia_rel": {
+        "gm": "0.001",
+        "r_pi": "0.001"
+      },
+      "motivo_tolerancia": "Solución oficial exacta: gm = 0,2 A/V, r_pi = 1 kOhm."
+    },
+    {
+      "id": "CCE-0405-P-bjt-modelos",
+      "operacion": "etapas.calc_bjt_modelos",
+      "apartado": "04/05 P Problema 4 (modelo híbrido-pi en Q: IC = 3,28 mA, beta = 300, VT = 25 mV)",
+      "entrada": {
+        "ic": "3.28 mA",
+        "beta": "300",
+        "vt": "25 mV"
+      },
+      "oficial": {
+        "gm": "0.1312",
+        "r_pi": "2286.6"
+      },
+      "tolerancia_rel": {
+        "gm": "0.005",
+        "r_pi": "0.01"
+      },
+      "motivo_tolerancia": "Solución oficial redondea gm = 131 mA/V y r_pi = 2,3 kOhm."
+    }
+  ]
+}

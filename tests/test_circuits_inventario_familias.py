@@ -106,8 +106,13 @@ def test_un_simbolo_sin_pruebas_da_sin_prueba(monkeypatch):
     assert fila["estado"] == "SIN_PRUEBA"
 
 
-def test_los_huecos_se_declaran_y_no_se_cuentan_como_enlazados():
+def test_los_huecos_se_declaran_y_no_se_cuentan_como_enlazados(monkeypatch):
     filas = {(f["familia"], f["vineta"]): f for f in IL.analiza()["filas"]}
-    assert filas[("C-09", "límites")]["estado"] == "SIN_ENLACE"
-    assert filas[("C-13", "trazabilidad metrológica")]["estado"] == "SIN_ENLACE"
-    assert filas[("C-10", "PLL")]["estado"] == "PARCIAL"
+    assert filas[("C-09", "MOSFET")]["estado"] == "ENLAZADO"
+    assert filas[("C-12", "cables")]["estado"] == "PARCIAL"
+    # Comprueba además que un SIN_ENLACE real nunca se promociona a ENLAZADO
+    falso = _copia()
+    falso["C-09"]["límites"] = ((), False, "hueco sintético de prueba")
+    monkeypatch.setattr(IL, "INVENTARIO", falso)
+    filas_f = {(f["familia"], f["vineta"]): f for f in IL.analiza()["filas"]}
+    assert filas_f[("C-09", "límites")]["estado"] == "SIN_ENLACE"

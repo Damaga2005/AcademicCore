@@ -401,6 +401,11 @@ class Traza:
         """§3: todo resultado es explicable; sin motivo no se puede."""
         return any(p.motivo for p in self.pasos)
 
+    def a_markdown_latex(self, titulo: str | None = None) -> str:
+        """Renderiza la traza paso a paso en Markdown con bloques LaTeX."""
+        from academic_core.domain.circuits.circuits.latex_pasos import traza_a_markdown_latex
+        return traza_a_markdown_latex(self, titulo=titulo)
+
 
 # ---------------------------------------------------------------------------
 # 5, 6 y 7. resultado
@@ -502,6 +507,32 @@ class Resultado:
         lineas += ["    " + p.linea() for p in self.traza.pasos]
         lineas.append(f"  digest: {self.digest}")
         return "\n".join(lineas)
+
+    def a_markdown_latex(self) -> str:
+        """Renderiza el resultado completo paso a paso en Markdown + LaTeX."""
+        from academic_core.domain.circuits.circuits.latex_pasos import resultado_a_markdown_latex
+        return resultado_a_markdown_latex(self)
+
+    def a_latex(self) -> str:
+        """Genera un bloque LaTeX (``enumerate`` + ecuaciones) listo para informes."""
+        from academic_core.domain.circuits.circuits.latex_pasos import resultado_a_latex_doc
+        return resultado_a_latex_doc(self)
+
+    def guia_estudiante(
+        self,
+        *,
+        titulo: str | None = None,
+        enunciado: str | None = None,
+        datos: dict | None = None,
+    ) -> str:
+        """Hoja completa de estudio/examen en Markdown + LaTeX (datos, ley, pasos, caja, comprobación y errores típicos)."""
+        from academic_core.domain.circuits.circuits.latex_pasos import guia_estudiante_markdown_latex
+        return guia_estudiante_markdown_latex(self, titulo=titulo, enunciado=enunciado, datos=datos)
+
+    def guia_estudiante_latex(self, *, titulo: str | None = None, enunciado: str | None = None) -> str:
+        """Documento LaTeX compilable (``pdflatex``) con la hoja de estudio del estudiante."""
+        from academic_core.domain.circuits.circuits.latex_pasos import guia_estudiante_latex_doc
+        return guia_estudiante_latex_doc(self, titulo=titulo or self.id, enunciado=enunciado)
 
 
 # ---------------------------------------------------------------------------

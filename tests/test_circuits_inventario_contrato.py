@@ -42,7 +42,11 @@ def test_la_ci_nunca_sale_como_hecha():
     assert all(f["punto"][23] in {"no", "—"} for f in CL.analiza()["filas"])
 
 
-def test_sin_enlace_no_inventa_puntos():
+def test_sin_enlace_no_inventa_puntos(monkeypatch):
+    import circuits_inventario_familias_logica as IL  # noqa: PLC0415
+    falso = {fam: dict(vs) for fam, vs in IL.INVENTARIO.items()}
+    falso["C-09"]["límites"] = ((), False, "hueco sintético de prueba")
+    monkeypatch.setattr(IL, "INVENTARIO", falso)
     f = _fila(CL.analiza(), "C-09", "límites")
     assert f["estado"] == "SIN_ENLACE"
     assert {f["punto"][k] for k in (11, 12, 13, 14, 16, 19, 20, 21, 22)} == {"—"}
@@ -55,10 +59,10 @@ def test_casos_conocidos():
     assert f["punto"][16] == "sí"
     assert f["punto"][13] == "sí"
     assert f["punto"][14] == "sí"
-    # rf.networks.reciprocal: comprobación booleana, sin traza ni sello
+    # calc_reciprocidad: calculadora con traza y segundo camino
     f = _fila(res, "C-01", "reciprocidad")
-    assert f["punto"][13] == "no"
-    assert f["punto"][16] == "no"
+    assert f["punto"][13] == "sí"
+    assert f["punto"][16] == "sí"
     # los métodos de CI-1 los verifica la tubería solver.resolver_dc
     assert _fila(res, "C-01", "nodos")["punto"][14] == "tubería"
 

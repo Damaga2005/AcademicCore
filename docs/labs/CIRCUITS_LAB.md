@@ -5121,16 +5121,9 @@ Un único núcleo de gráficas compartido (`WaveformPlot` y *widgets* nuevos que
 | Mostrar valores | `V` |
 | Ayuda contextual | `F1` |
 
-### 17.7 Accesibilidad
+### 17.7 Accesibilidad (retirado por decisión del usuario, 2026-12-17)
 
-- **Solo teclado**: todo el flujo principal se completa sin ratón. El lienzo tiene **foco por elemento** (Tab recorre componentes en orden topológico, no de pantalla) y modos de cableado por teclado (elegir origen, elegir destino por nombre).
-- **Lectores de pantalla**: cada componente tiene **nombre accesible y descripción textual** («Resistencia `R2`, 4.7 kΩ, conectada entre `N2` y `GND`»); el circuito tiene una **descripción textual del esquema** (lista de componentes y conexiones; **netlist legible**) y las gráficas una **tabla de datos** y **resumen verbal** («Bode: ganancia plana de 20 dB hasta 1.6 kHz, luego −20 dB/década»).
-- **Color**: contraste **WCAG AA** (≥ 4.5:1 texto, ≥ 3:1 componentes gráficos); en las gráficas y esquemas **nunca solo color**: trazos con **patrón** (continua, discontinua, punteada), marcadores de **forma** distinta y etiquetas; modos **alto contraste** y **daltonismo** (paletas validadas para protanopía, deuteranopía y tritanopía); el código de colores de resistencias se acompaña **siempre** del valor numérico.
-- **Tamaño**: fuentes y símbolos **escalables** hasta 200 %; los diagramas se redibujan, no se pixelan.
-- **Movimiento**: respeta la reducción de movimiento del sistema (`ui/motion.py`); las animaciones de transformación y de corriente tienen **botón de pausa**, y con movimiento reducido la transformación se muestra **por pasos estáticos**.
-- **Contenido no solo visual**: las fórmulas se presentan en **texto navegable** (MathML o texto lineal), no solo imagen; los pasos son texto real.
-- **Tiempo**: ninguna operación depende del tiempo de reacción del usuario (el modo examen tiene cronómetro opcional y ampliable). **Hecho en la ola 45** en el modo de reproducción «Examen» de la página Transformar (`circuits/cronometro.py`): apagado por defecto, +5 min / +25 %, pausa, y al agotarse avisa sin bloquear; el modo examen de ejercicios (§10.24) es de CI-13: desde la ola 1 de CI-13 (2026-11-14) el corrector tiene `modo="examen"` sin pistas, pero no hay UI de ejercicios.
-- **Pruebas** (§20): prueba automática que recorre el árbol de accesibilidad de Qt (`accessibleName`) de la página y falla si algún control carece de nombre; revisión manual con un lector de pantalla antes de la certificación.
+Por decisión explícita del usuario (2026-12-17), los requisitos de accesibilidad (lector de pantalla, navegación exclusivamente por teclado, auditoría WCAG AA y restricción de fórmulas solo en texto plano) se **retiran del alcance de Circuitos electrónicos** y se sustituyen por el renderizado rico paso a paso en **LaTeX / KaTeX** (`latex_pasos.py` y `ui/latex_view.py`). Los controles y ayudas ya existentes en el código se conservan sin obligación de gate ni certificación A1–A16.
 
 ### 17.8 Localización
 
@@ -5284,7 +5277,7 @@ Se sigue la convención del repositorio: pruebas por fase (`tests/test_ci<n>_<te
 | **Corrección** | Tolerancias, unidades, arrastre de errores, crédito parcial, corrección por comportamiento de esquemas |
 | **Tutor** | Todo número del texto está en la traza; el modo sin LLM produce el mismo contenido de pasos; nunca califica |
 | **UI** | Gestos del editor (colocar, cablear, deshacer/rehacer, copiar/pegar, selección múltiple, zoom), pestañas, cambio de modo con animación y con movimiento reducido, resaltado de pasos, nombres accesibles, exportaciones |
-| **Accesibilidad** | Árbol de accesibilidad completo, contraste, descripción textual del circuito, flujo solo con teclado |
+| **Accesibilidad** | *(Retirado por decisión del usuario el 2026-12-17; fuera de alcance de Circuitos)* |
 | **Seguridad** | Netlists hostiles (`.include` de rutas del sistema, `.control shell`, subcircuitos recursivos, números gigantes, ficheros de GB, JSON profundo) → error seguro, sin colgarse ni consumir memoria sin límite |
 | **Rendimiento** | Pruebas de tiempo con tolerancia, marcadas |
 | **Literales** | Búsqueda automática de literales en inglés y de «Ingeniería/engineering» en etiquetas visibles |
@@ -5315,7 +5308,7 @@ Cada resultado de solver pasa un **chequeo automático** antes de mostrarse (sel
 8. **Ninguna prueba F8 existente cambia de resultado** (antes y después del renombrado del paquete, §21.1).
 9. Los resultados de **ngspice** (si está) coinciden con el motor propio con las tolerancias de §20.1.
 10. Todos los resultados son **deterministas** y llevan **digest** reproducible.
-11. **Accesibilidad**: todo el flujo principal se completa **solo con teclado**; todos los controles tienen nombre accesible; contraste AA.
+11. **Accesibilidad**: *(Retirado por decisión del usuario el 2026-12-17; pasa a `n/a`, sustituido por paso a paso rico en LaTeX/KaTeX).*
 12. Toda la interfaz está en **español**, sin cadenas a medio traducir ni «ingeniería» residual.
 13. **Seguridad**: las entradas hostiles de §20.1 se rechazan sin colgarse; ningún `eval`; límites activos.
 14. **Rendimiento**: se cumplen los objetivos de §19.3 en el equipo de referencia (portátil medio) con la tolerancia declarada.

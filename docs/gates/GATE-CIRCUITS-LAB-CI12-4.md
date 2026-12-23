@@ -38,8 +38,14 @@ Origen: ola CI-37; sin gate propio hasta hoy (verificado: no existía ningún
 
 ## 3. Límites y alcance (declarado, no oculto)
 
-- §13.4.6 (conversión A/D–D/A y adquisición) **no** está en `medida.py`: vive en otros módulos
-  (`calc_dac` y afines, auditados en el gate de evidencia §11). Este gate no lo certifica.
+- **Actualización 2026-12-17**: añadidos en `trazabilidad_metrologica.py` el procedimiento
+  de calibración con patrón certificado e incertidumbre propia (`calc_calibracion_patron`)
+  y la cadena de trazabilidad metrológica completa (`calc_trazabilidad_metrologica`), más
+  el diseño inverso de conversión A/D–D/A y reloj SAR en `convertidores_datos.py`
+  (`calc_diseno_adc_dac`). Los 3 huecos puntuales de UI de CI-12.1 (Jury, `error_constants`
+  y Carta de Nichols) quedan cerrados en `ui/control.py`.
+- §13.4.6 (conversión A/D–D/A y adquisición) vive en `sistemas_an.py`, `calc_analogico.py`
+  y `convertidores_datos.py` (auditado por ficha en el gate de evidencia §11 y §28).
 - §13.4.1 (GUM) es CI-12.3 con su propio gate; aquí solo se cruza en la propagación de ajustes.
 - Sin CI de GitHub (instrucción expresa registrada en el gate de cierre de CI-6); la evidencia
   de arriba es local y de esta fecha.

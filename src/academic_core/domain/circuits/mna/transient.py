@@ -2642,7 +2642,8 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 lin = linsolve(
                     ComplexLinearProblem.from_sequences(
                         jac, [ctx.minus(v) for v in final_f]),
-                    NumericMode.HIGH_PRECISION)
+                    NumericMode.HIGH_PRECISION,
+                    compute_digest=False)
             except Exception:
                 newton_failure = "linear-solve entry refused"
                 break

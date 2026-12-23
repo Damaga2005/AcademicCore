@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
+from functools import lru_cache
 
 # SI base exponents: (mass, length, time, current, temp, amount, luminous)
 DIMENSIONLESS = (0, 0, 0, 0, 0, 0, 0)
@@ -121,16 +122,21 @@ class Unit:
         return f"{pre}{base}" if self.prefix else base
 
 
+_BASE_UNITS_SORTED = tuple(sorted(_BASE_UNITS, key=len, reverse=True))
+_UNIT_DIMLESS = Unit("1", "1", "", DIMENSIONLESS, Decimal(1))
+
+
+@lru_cache(maxsize=512)
 def parse_unit(symbol: str) -> Unit:
     s = (symbol or "").strip()
     if not s:
         raise UnitError("empty unit")
     if s == "1":
-        return Unit("1", "1", "", DIMENSIONLESS, Decimal(1))
+        return _UNIT_DIMLESS
     s = s.replace("Ω", "ohm").replace("Ω", "ohm").replace("µ", "u")
     s = _ALIASES.get(s, s)
     s = _ALIASES.get(s.lower(), s) if s not in _BASE_UNITS else s
-    for base in sorted(_BASE_UNITS, key=len, reverse=True):
+    for base in _BASE_UNITS_SORTED:
         if s == base or s.endswith(base):
             pre = s[: len(s) - len(base)] if s != base else ""
             pre = {"µ": "u"}.get(pre, pre)
@@ -158,6 +164,15 @@ def _sub_dim(a: tuple, b: tuple) -> tuple:
     return tuple(x - y for x, y in zip(a, b))
 
 
+@lru_cache(maxsize=4096)
+def _mul_exact(value: Decimal, factor: Decimal) -> Decimal:
+    need = len(value.as_tuple().digits) + len(factor.as_tuple().digits) + 2
+    with localcontext() as ctx:
+        if ctx.prec < need:
+            ctx.prec = need
+        return value * factor
+
+
 @dataclass(frozen=True)
 class Quantity:
     value: Decimal  # in the stated unit (internal full precision)
@@ -178,23 +193,8 @@ class Quantity:
     def to_base(self) -> Decimal:
         factor = self.unit.factor
         if factor == 1:
-            # Multiplying by exactly 1 preserves the representation;
-            # returning the value directly additionally skips the ambient
-            # context, which the naive `self.value * factor` would round
-            # a 50-digit working value through (same bug class as
-            # DecimalComplex.modulus() and P0-04).
             return self.value
-        # Exact multiplication under a private context sized for the
-        # exact product (coefficient digits of value + factor can never
-        # round). Representation-identical to the old bare `*` for every
-        # previously exact case (e.g. 1 kHz -> Decimal("1000"), not
-        # "1E+3") — only the spurious ambient-context rounding of
-        # over-precise working values is removed.
-        need = len(self.value.as_tuple().digits) + len(factor.as_tuple().digits) + 2
-        with localcontext() as ctx:
-            if ctx.prec < need:
-                ctx.prec = need
-            return self.value * factor
+        return _mul_exact(self.value, factor)
 
     def convert_to(self, symbol: str) -> "Quantity":
         if symbol == self.unit.display:
@@ -330,5 +330,5 @@ def parse_quantity(text: str) -> Quantity:
         raise UnitError(f"bad number: {text!r}")
     unit_s = m.group(2).strip()
     if not unit_s:
-        return Quantity(value, Unit("1", "1", "", DIMENSIONLESS, Decimal(1)))
+        return Quantity(value, _UNIT_DIMLESS)
     return Quantity(value, parse_unit(unit_s))

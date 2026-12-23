@@ -52,7 +52,6 @@ def gram_schmidt(vects, G=None, trace: Trace | None = None) -> list[list[Fractio
         # la firma antigua era gram_schmidt(vects, trace): pasar la traza en la
         # posición de G daba un TypeError opaco dentro de _a_frac
         raise _error("BAD_INPUT", "gram_schmidt(vects, G=None, trace=None): la traza va por nombre")
-    trace = trace if trace is not None else Trace()
     V = _a_frac(vects)
     if not V or not V[0]:
         raise _error("BAD_INPUT", "conjunto de vectores no vacío")
@@ -67,30 +66,52 @@ def gram_schmidt(vects, G=None, trace: Trace | None = None) -> list[list[Fractio
         if not es_pos:
             raise _error("NOT_POSITIVE_DEFINITE", "la matriz G no define un producto escalar (no es definida positiva)")
 
+    f0 = Fraction(0)
+
     def dot(a, b):
         if G is None:
-            return sum(x * y for x, y in zip(a, b))
-        return sum(a[i] * G[i][j] * b[j] for i in range(dim) for j in range(dim))
+            s = f0
+            for x, y in zip(a, b):
+                if x and y:
+                    s += x * y
+            return s
+        s = f0
+        for i in range(dim):
+            ai = a[i]
+            if ai:
+                Gi = G[i]
+                for j in range(dim):
+                    bj = b[j]
+                    if bj and Gi[j]:
+                        s += ai * Gi[j] * bj
+        return s
 
     orto: list[list[Fraction]] = []
+    dens: list[Fraction] = []
     for i, v in enumerate(V):
         u = list(v)
-        for w in orto:
+        for w, den in zip(orto, dens):
             num = dot(v, w)
-            den = dot(w, w)
-            if den == 0:
-                raise _error("BAD_INPUT", "vector nulo en la entrada")
-            u = [a - num * b / den for a, b in zip(u, w)]
-        if all(c == 0 for c in u):
+            if num:
+                coef = num / den
+                for k in range(dim):
+                    wk = w[k]
+                    if wk:
+                        u[k] -= coef * wk
+        u_den = dot(u, u)
+        if u_den == 0:
             raise _error("DEPENDENT", f"v_{i + 1} es combinación de los anteriores: la familia es ligada")
         orto.append(u)
-        trace.regla("algebra.gram_schmidt", f"u_{i + 1} = v_{i + 1} − Σ proy",
-                    why="se resta la proyección sobre cada u anterior con la métrica dada")
+        dens.append(u_den)
+        if trace is not None:
+            trace.regla("algebra.gram_schmidt", f"u_{i + 1} = v_{i + 1} − Σ proy",
+                        why="se resta la proyección sobre cada u anterior con la métrica dada")
     for i in range(len(orto)):
         for j in range(i + 1, len(orto)):
             if dot(orto[i], orto[j]) != 0:
                 raise _error("INTERNAL", "la base no es ortogonal")
-    trace.verificacion("algebra.ortogonalidad", "⟨uᵢ, uⱼ⟩_G = 0 para i ≠ j, exacto")
+    if trace is not None:
+        trace.verificacion("algebra.ortogonalidad", "⟨uᵢ, uⱼ⟩_G = 0 para i ≠ j, exacto")
     return orto
 
 
@@ -134,14 +155,13 @@ def cramer(A, b, trace: Trace | None = None) -> list[Fraction]:
     """xᵢ = det(Aᵢ)/det(A) con cada determinante por Gauss+Laplace; det = 0, motivo."""
     from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
-    trace = trace if trace is not None else Trace()
     A = _a_frac(A)
-    b = [Fraction(x) for x in b]
+    b = [x if type(x) is Fraction else Fraction(x) for x in b]
     n = _cuadrada(A)
     if len(b) != n:
         raise _error("BAD_INPUT", "b con tantas componentes como filas A")
     K = L.cuerpo("Q")
-    det = L.determinante([[K.de(x) for x in fila] for fila in A], K, trace)
+    det = L.determinante(A, K, trace)
     if det == 0:
         raise _error("SINGULAR", "det(A) = 0: Cramer no vale (sistema no determinado)")
     sol = []
@@ -149,14 +169,16 @@ def cramer(A, b, trace: Trace | None = None) -> list[Fraction]:
         Aj = [list(fila) for fila in A]
         for i in range(n):
             Aj[i][j] = b[i]
-        dj = L.determinante([[K.de(x) for x in fila] for fila in Aj], K)
+        dj = L.determinante(Aj, K)
         sol.append(dj / det)
-        trace.regla("algebra.cramer", f"x_{j + 1} = det(A_{j + 1})/det(A) = {sol[-1]}",
-                    why="se sustituye la columna j por b y se divide por det(A) ≠ 0")
+        if trace is not None:
+            trace.regla("algebra.cramer", f"x_{j + 1} = det(A_{j + 1})/det(A) = {sol[-1]}",
+                        why="se sustituye la columna j por b y se divide por det(A) ≠ 0")
     for i in range(n):
         if sum(A[i][j] * sol[j] for j in range(n)) != b[i]:
             raise _error("INTERNAL", "Cramer no cumple A·x = b")
-    trace.verificacion("algebra.cramer_sub", "A·x = b sustituido")
+    if trace is not None:
+        trace.verificacion("algebra.cramer_sub", "A·x = b sustituido")
     return sol
 
 
@@ -191,56 +213,71 @@ def pseudoinversa(A, trace: Trace | None = None) -> list[list[Fraction]]:
     """Moore-Penrose exacta para cualquier rango: con A = C·R (C las columnas
     pivote de A, R las filas no nulas de su escalonada reducida, ambas de rango
     completo) es A⁺ = Rᵀ(RRᵀ)⁻¹(CᵀC)⁻¹Cᵀ. Con rango columna completo se reduce a
-    (AᵀA)⁻¹Aᵀ. Se comprueban las cuatro condiciones de Penrose."""
+    (AᵀA)⁻¹Aᵀ; si es cuadrada invertible, directamente A⁻¹. Se comprueban las
+    cuatro condiciones de Penrose."""
     from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
 
-    trace = trace if trace is not None else Trace()
     A = _a_frac(A)
     if not A or not A[0] or any(len(f) != len(A[0]) for f in A):
         raise _error("BAD_INPUT", "matriz rectangular no vacía")
     m, n = len(A), len(A[0])
     K = L.cuerpo("Q")
-    esc = L.escalonar([[K.de(x) for x in fila] for fila in A], K)
+    esc = L.escalonar(A, K)
     r = esc.rango
     if r == 0:
-        trace.regla("algebra.pseudoinversa", "A = 0 ⇒ A⁺ = 0 (n×m)")
+        if trace is not None:
+            trace.regla("algebra.pseudoinversa", "A = 0 ⇒ A⁺ = 0 (n×m)")
         return [[Fraction(0)] * m for _ in range(n)]
-    C = [[A[i][c] for c in esc.pivotes] for i in range(m)]
-    R = [[Fraction(x) for x in esc.matriz[k]] for k in range(r)]
 
-    def prod(X, Y):
-        return [[sum(X[i][k] * Y[k][j] for k in range(len(Y))) for j in range(len(Y[0]))]
-                for i in range(len(X))]
-
-    def t(X):
-        return [list(c) for c in zip(*X)]
-
-    def inv(X):
-        return [[Fraction(v) for v in f] for f in
-                L.inversa([[K.de(x) for x in f] for f in X], K)]
-    P = prod(prod(t(R), inv(prod(R, t(R)))), prod(inv(prod(t(C), C)), t(C)))
-    trace.regla("algebra.pseudoinversa", f"rango {r}: A = C·R, A⁺ = Rᵀ(RRᵀ)⁻¹(CᵀC)⁻¹Cᵀ",
-                why="factorización de rango completo: CᵀC y RRᵀ son invertibles (r×r)")
+    if r == m == n:
+        # Cuadrada invertible: A⁺ = A⁻¹ directamente
+        P = L.inversa(A, K)
+    elif r == n:
+        # Rango columna completo: A⁺ = (AᵀA)⁻¹Aᵀ
+        At = _t(A)
+        P = _prod(L.inversa(_prod(At, A), K), At)
+    elif r == m:
+        # Rango fila completo: A⁺ = Aᵀ(AAᵀ)⁻¹
+        At = _t(A)
+        P = _prod(At, L.inversa(_prod(A, At), K))
+    else:
+        C = [[A[i][c] for c in esc.pivotes] for i in range(m)]
+        R = [list(esc.matriz[k]) for k in range(r)]
+        Rt, Ct = _t(R), _t(C)
+        P = _prod(_prod(Rt, L.inversa(_prod(R, Rt), K)), _prod(L.inversa(_prod(Ct, C), K), Ct))
+    if trace is not None:
+        trace.regla("algebra.pseudoinversa", f"rango {r}: A = C·R, A⁺ = Rᵀ(RRᵀ)⁻¹(CᵀC)⁻¹Cᵀ",
+                    why="factorización de rango completo: CᵀC y RRᵀ son invertibles (r×r)")
     _verifica_moore_penrose(A, P, trace)
     return P
 
 
 def _verifica_moore_penrose(A, P, trace) -> None:
-    def prod(X, Y):
-        return [[sum(X[i][k] * Y[k][j] for k in range(len(Y))) for j in range(len(Y[0]))]
-                for i in range(len(X))]
-
-    def t(X):
-        return [list(c) for c in zip(*X)]
-    AP, PA = prod(A, P), prod(P, A)
-    if prod(AP, A) != A or prod(PA, P) != P or AP != t(AP) or PA != t(PA):
+    AP, PA = _prod(A, P), _prod(P, A)
+    if _prod(AP, A) != A or _prod(PA, P) != P or AP != _t(AP) or PA != _t(PA):
         raise _error("INTERNAL", "no cumple las cuatro condiciones de Penrose")
-    trace.verificacion("algebra.penrose", "AA⁺A = A, A⁺AA⁺ = A⁺, (AA⁺)ᵀ = AA⁺, (A⁺A)ᵀ = A⁺A")
+    if trace is not None:
+        trace.verificacion("algebra.penrose", "AA⁺A = A, A⁺AA⁺ = A⁺, (AA⁺)ᵀ = AA⁺, (A⁺A)ᵀ = A⁺A")
 
 
 def _prod(X, Y):
-    return [[sum(X[i][k] * Y[k][j] for k in range(len(Y))) for j in range(len(Y[0]))]
-            for i in range(len(X))]
+    m = len(X)
+    k_len = len(Y)
+    n = len(Y[0])
+    f0 = Fraction(0)
+    out = [[f0] * n for _ in range(m)]
+    for i in range(m):
+        Xi = X[i]
+        Oi = out[i]
+        for k in range(k_len):
+            xik = Xi[k]
+            if xik:
+                Yk = Y[k]
+                for j in range(n):
+                    ykj = Yk[j]
+                    if ykj:
+                        Oi[j] += xik * ykj
+    return out
 
 
 def _t(X):

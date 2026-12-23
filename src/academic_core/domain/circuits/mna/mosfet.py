@@ -467,8 +467,8 @@ def _extract_ekv(comp: Component, params: dict) -> MOSParams:
         if not v.is_finite():
             raise InvalidCircuitError(f"{comp.ref}: MOSFET parameter {key!r} is not finite")
         base[key] = v
-    if base[PARAM_KP] <= 0 or base[PARAM_VTO] <= 0 or base[PARAM_UT] <= 0:
-        raise InvalidCircuitError(f"{comp.ref}: EKV needs Kp > 0, Vto > 0 and Ut > 0")
+    if base[PARAM_KP] <= 0 or base[PARAM_UT] <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: EKV needs Kp > 0 and Ut > 0")
     if base[PARAM_N] < 1:
         raise InvalidCircuitError(f"{comp.ref}: EKV slope factor N must be >= 1, got {base[PARAM_N]}")
     return MOSParams(polarity=raw_pol.upper(), Kp=base[PARAM_KP], Vto=base[PARAM_VTO],

@@ -35,6 +35,10 @@ TIERRA_AC = "→ tierra AC"
 CORTO_SENAL = "→ cortocircuito en señal"
 CORTO = "→ cortocircuito"
 ABIERTO = "→ abierto"
+DIODO_ON = "→ conduce (ON)"
+DIODO_OFF = "→ corte (OFF)"
+IMP_C_S = "→ 1/(s·C)"
+IMP_L_S = "→ s·L"
 MAX_TEXTO = 20_000
 
 
@@ -72,7 +76,7 @@ def capas_de_paso(paso, referencias, nudos, tipos=None) -> CapasPaso:
         if m.group(1) in refs:
             subs[m.group(1)] = ABIERTO_I
     bajo = texto.lower()
-    if "fuentes independientes anuladas" in bajo:
+    if "fuentes independientes anuladas" in bajo or "anular fuentes independientes" in bajo or "red pasivada" in bajo:
         for r in refs:
             t = _tipo(r, tipos)
             if t == "V":
@@ -83,16 +87,53 @@ def capas_de_paso(paso, referencias, nudos, tipos=None) -> CapasPaso:
         for r in refs:
             if _tipo(r, tipos) == "V":
                 subs.setdefault(r, TIERRA_AC)
-    if re.search(r"condensadores[^.;]{0,80}en cortocircuito", bajo):
+    if re.search(r"condensadores[^.;]{0,60}(en circuito abierto|abiertos?)", bajo):
+        for r in refs:
+            if _tipo(r, tipos) == "C":
+                subs.setdefault(r, ABIERTO)
+    if re.search(r"condensadores(?![^.;]{0,80}\bbobinas\b)[^.;]{0,80}en cortocircuito", bajo):
         for r in refs:
             if _tipo(r, tipos) == "C":
                 subs.setdefault(r, CORTO_SENAL)
+    if re.search(r"bobinas[^.;]{0,60}en cortocircuito", bajo):
+        for r in refs:
+            if _tipo(r, tipos) == "L":
+                subs.setdefault(r, CORTO)
     for m in re.finditer(r"\b([A-Za-z][A-Za-z0-9_]*) en (cortocircuito|abierto|circuito abierto)\b", texto):
         if m.group(1) in refs:
             subs.setdefault(m.group(1), CORTO if m.group(2) == "cortocircuito" else ABIERTO)
+    # Estados a tramos de diodos y BJT (OFF/CORTE -> removed; ON/ACTIVA/SATURACION -> focus con etiqueta)
+    etiquetas_activas: dict = {}
+    for m in re.finditer(r"\b(D[A-Za-z0-9_]*)\b[^.;,]{0,30}?\b(OFF|CORTE|ON|conduce)\b", texto):
+        ref = m.group(1)
+        est = m.group(2).upper()
+        if ref in refs:
+            if est in ("OFF", "CORTE"):
+                subs.setdefault(ref, DIODO_OFF)
+            else:
+                etiquetas_activas.setdefault(ref, DIODO_ON)
+    for m in re.finditer(r"\b(Q[A-Za-z0-9_]*)\b[^.;,]{0,30}?\b(CORTE|ACTIVA|SATURACION|SATURACIÓN)\b", texto):
+        ref = m.group(1)
+        est = m.group(2).upper()
+        if ref in refs:
+            if est == "CORTE":
+                subs.setdefault(ref, "→ corte")
+            elif est == "ACTIVA":
+                etiquetas_activas.setdefault(ref, "→ activa")
+            else:
+                etiquetas_activas.setdefault(ref, "→ saturación")
+    # Impedancias en Laplace (s)
+    for m in re.finditer(r"\b(C[A-Za-z0-9_]*)\b\s*→\s*1/\(s", texto):
+        if m.group(1) in refs:
+            etiquetas_activas.setdefault(m.group(1), IMP_C_S)
+    for m in re.finditer(r"\b(L[A-Za-z0-9_]*)\b\s*→\s*s\s*\*?", texto):
+        if m.group(1) in refs:
+            etiquetas_activas.setdefault(m.group(1), IMP_L_S)
     roles = {r: "focus" for r in citados}
+    roles.update({r: "focus" for r in etiquetas_activas})
     roles.update({r: "removed" for r in subs})
+    todas_subs = {**etiquetas_activas, **subs}
     marca = {"CONFIRMADA": "✔", "REFUTADA": "✘ ⚠"}
     hip = tuple(f"{marca.get(str(e).upper(), '⚠ supuesta:')} {h}"
                 for h, e in getattr(paso, "hipotesis", ()))
-    return CapasPaso(roles, subs, tuple(nets), hip)
+    return CapasPaso(roles, todas_subs, tuple(nets), hip)

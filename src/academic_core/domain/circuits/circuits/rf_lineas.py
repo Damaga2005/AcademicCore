@@ -228,6 +228,74 @@ def _fdtd(Z0, Rg, RL, Vg, T, n_celdas, centros, S=Decimal("0.95"), semiancho=Dec
     return {t: (w[0] / w[2], w[1] / w[2]) for t, w in ventanas.items()}
 
 
+def _bergeron_reactiva(Z0: Decimal, Rg: Decimal, Vg: Decimal, T: Decimal,
+                       cg: str, val_cl: Decimal, t_fin: Decimal,
+                       pasos_por_t: int = 80) -> list[tuple[Decimal, Decimal]]:
+    """Método exacto de las características (Bergeron) para línea sin pérdidas con carga C o L.
+
+    A diferencia de FDTD explícito, no tiene dispersión espacial ni límite τ ≥ T/5:
+    la regla trapezoidal en la carga reactiva es A-estable para cualquier τ > 0 y
+    soporta múltiples rebotes (t ≥ 3T).
+    """
+    tau = Z0 * val_cl if cg == "C" else val_cl / Z0
+    # Elegir pasos_por_t suficientes para resolver τ sin explotar en memoria
+    n_t = max(pasos_por_t, min(400, int((T / tau) * Decimal(12)) + 1)) if tau > 0 else pasos_por_t
+    dt = T / Decimal(n_t)
+    n_tot = int(t_fin / dt) + 1
+    V1 = Vg * Z0 / (Rg + Z0)
+    Gg = (Rg - Z0) / (Rg + Z0)
+    # Integrador exponencial exacto por paso (sin desfase dt/2 en el salto t = T y A-estable para cualquier τ):
+    # v_L(t + dt) = e^{-dt/τ} v_L(t) + (1 - e^{-dt/τ}) · 2·v^+(t)  (para C; análogo en i_L para L)
+    decay = (-dt / tau).exp()
+    one_m = Decimal(1) - decay
+
+    vp_hist = [D0] * (n_tot + 1)
+    vm_hist = [D0] * (n_tot + 1)
+    v_l = D0
+    i_l = D0
+    muestras: list[tuple[Decimal, Decimal]] = []
+
+    for k in range(n_tot + 1):
+        t = dt * Decimal(k)
+        # Generador (x = 0): recibe vm desde la carga con retardo T
+        vm_en_g = vm_hist[k - n_t] if k >= n_t else D0
+        vp_g = V1 + Gg * vm_en_g
+        vp_hist[k] = vp_g
+
+        # Carga (x = L): recibe vp desde el generador con retardo T
+        vp_en_l = vp_hist[k - n_t] if k >= n_t else D0
+        if k <= n_t:
+            v_l = D0 if cg == "C" else (Decimal(2) * vp_en_l)
+            i_l = D0
+        elif cg == "C":
+            vp_tramo = vp_hist[k - 1 - n_t] if (k - 1) >= n_t else D0
+            v_l = decay * v_l + one_m * Decimal(2) * vp_tramo
+        else:
+            vp_tramo = vp_hist[k - 1 - n_t] if (k - 1) >= n_t else D0
+            i_l = decay * i_l + one_m * (Decimal(2) / Z0) * vp_tramo
+            v_l = Decimal(2) * vp_en_l - Z0 * i_l
+        vm_hist[k] = v_l - vp_en_l
+        muestras.append((t, v_l))
+    return muestras
+
+
+def _interpola_muestras(muestras: list[tuple[Decimal, Decimal]], t: Decimal) -> Decimal:
+    if not muestras:
+        return D0
+    if t <= muestras[0][0]:
+        return muestras[0][1]
+    if t >= muestras[-1][0]:
+        return muestras[-1][1]
+    dt = muestras[1][0] - muestras[0][0]
+    idx = int(t / dt)
+    if idx >= len(muestras) - 1:
+        return muestras[-1][1]
+    t0, v0 = muestras[idx]
+    t1, v1 = muestras[idx + 1]
+    lam = (t - t0) / (t1 - t0)
+    return v0 + lam * (v1 - v0)
+
+
 def calc_rebotes(z0: str, rg: str, rl: str, vg: str, t_ida: str, n: str = "8", carga: str = "R", c_o_l: str | None = None,
                  celdas: str = "30"):
     """Diagrama de rebotes, valor final y primera transición de una carga reactiva; contraste con FDTD."""
@@ -287,17 +355,45 @@ def calc_rebotes(z0: str, rg: str, rl: str, vg: str, t_ida: str, n: str = "8", c
                    f"frente al diagrama de rebotes; V_L(∞) por la serie = por el divisor")
         else:
             tau = out["tau_carga"]
-            if tau < T / 5:
-                ok, det = False, "FUERA DE RANGO: τ < T/5, la FDTD no resuelve la transición (usa más celdas o una carga más lenta)"
-            else:
-                instantes = [T + k * tau for k in (Decimal("0.5"), 1, 2, 3) if T + k * tau < 3 * T - tau / 4]
-                if not instantes:
-                    ok, det = False, "FUERA DE RANGO: la primera transición de la carga reactiva no cabe antes del segundo rebote (t ≥ 3T)"
-                else:
-                    res = _fdtd(Z0, Rg, None, Vg, T, ncel, instantes, semiancho=min(tau, T) / (20 * T), reactiva=(cg, _q(c_o_l, "F" if cg == "C" else "H", "carga")))
-                    peor = max(abs(res[t][1] - out["VL_reactiva"](t)) / (2 * abs(V1)) for t in instantes)
-                    ok = peor <= Decimal("0.03")
-                    det = f"FDTD con la {'capacidad' if cg == 'C' else 'bobina'} en el extremo: error máx. {peor:.2e} de 2V₁ en {len(instantes)} instantes de T ≤ t < 3T"
+            val_cl = _q(c_o_l, "F" if cg == "C" else "H", "carga")
+            # Método exacto de características (Bergeron): válido para CUALQUIER τ > 0 y t ≥ 3T
+            t_sim = min(Decimal(max(5, nb)), Decimal(9)) * T
+            m_b1 = _bergeron_reactiva(Z0, Rg, Vg, T, cg, val_cl, t_sim, pasos_por_t=80)
+            m_b2 = _bergeron_reactiva(Z0, Rg, Vg, T, cg, val_cl, t_sim, pasos_por_t=160)
+            out["VL_multi_rebote"] = tuple(m_b2[::max(1, len(m_b2) // 60)])
+            out["ventana_validez"] = (
+                "fórmula cerrada exacta en T ≤ t < 3T; método de características (Bergeron) "
+                f"válido para cualquier τ y múltiples rebotes hasta t = {t_sim} s"
+            )
+            tr.anade(
+                "bergeron", "Método de características (Bergeron) con frontera trapezoidal A-estable",
+                despues=f"simulación multi-rebote hasta t = {t_sim} s (τ = {tau} s)",
+                motivo="elimina la dispersión espacial y el límite τ ≥ T/5 de FDTD y resuelve rebotes t ≥ 3T",
+            )
+            # Comparación en la primera transición (T < t < 3T) contra la fórmula analítica exacta
+            t_tope = min(Decimal("2.95") * T, T + Decimal(3) * tau)
+            instantes_b = [
+                T + frac * (t_tope - T)
+                for frac in (Decimal("0.2"), Decimal("0.5"), Decimal("0.8"))
+                if T + frac * (t_tope - T) > T
+            ]
+            peor_ana = max(
+                abs(_interpola_muestras(m_b2, tt) - out["VL_reactiva"](tt)) / (Decimal(2) * abs(V1))
+                for tt in instantes_b
+            )
+            # Convergencia en malla (dt frente a dt/2) también en múltiples rebotes t ≥ 3T
+            t_multi = [Decimal("1.5") * T, Decimal("3.5") * T, Decimal("4.5") * T]
+            t_multi = [tt for tt in t_multi if tt <= t_sim]
+            peor_conv = max(
+                abs(_interpola_muestras(m_b2, tt) - _interpola_muestras(m_b1, tt)) / max(Decimal(2) * abs(V1), Decimal("1e-12"))
+                for tt in t_multi
+            )
+            ok = peor_ana <= Decimal("0.02") and peor_conv <= Decimal("0.02")
+            det = (
+                f"Bergeron características ({'C' if cg == 'C' else 'L'}, τ={tau} s): "
+                f"error frente a forma cerrada en T<t<3T = {peor_ana:.2e}, "
+                f"convergencia dt/2 en multi-rebote (t≥3T) = {peor_conv:.2e}"
+            )
     if not ok:
         det = "DIFIERE: " + det if not det.startswith(("FUERA", "DIFIERE")) else det
     return _res(calc, "V₁ = V_gZ₀/(R_g+Z₀)", out, f"Z0={z0}, Rg={rg}, RL={rl}, Vg={vg}", tr, ok, det, "V",
@@ -537,11 +633,21 @@ def _cheb_poly(N):
 
 def _zin_secciones(Zs, Z0, ZL, theta):
     """Z de entrada de N secciones (Z_1…Z_N desde el generador) con carga Z_L a la fase ``theta`` de cada una."""
-    zin = Z(ZL)
-    tg = _tan(theta)
+    from academic_core.domain.circuits.math.trig import decimal_sincos
+    s_th, c_th = decimal_sincos(theta)
+    tg = s_th / c_th
+    zr = ZL
+    zi = D0
     for Zk in reversed(Zs):
-        zin = Zk * (zin + J * Zk * tg) / (Zk + J * zin * tg)
-    return zin
+        # Zk * (zin + j*Zk*tg) / (Zk + j*zin*tg) sin objetos Z intermedios
+        nr = zr
+        ni = zi + Zk * tg
+        dr = Zk - zi * tg
+        di = zr * tg
+        den = dr * dr + di * di
+        zr = Zk * (nr * dr + ni * di) / den
+        zi = Zk * (ni * dr - nr * di) / den
+    return Z(zr, zi)
 
 
 def _gamma_mod(Zs, Z0, ZL, theta):

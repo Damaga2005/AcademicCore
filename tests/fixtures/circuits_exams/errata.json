@@ -1,0 +1,80 @@
+{
+  "id": "CIRCUITS-ANEXO-E-ERRATAS",
+  "fuente": "docs/labs/CIRCUITS_LAB.md Anexo E (clases de erratas conocidas)",
+  "casos": [
+    {
+      "id": "E-01",
+      "clase": "Eficaz vs pico en potencia media",
+      "operacion": "convenciones_ac.calc_convencion_rms_pico",
+      "entrada": {
+        "valor": "10",
+        "origen": "pico",
+        "destino": "rms",
+        "r_ref": "10"
+      },
+      "esperado_motor": {
+        "rms": "7.071067811865475"
+      },
+      "errata_tipica": {
+        "rms": "10",
+        "explicacion": "Confundir V_p con V_rms (omitir el factor 1/sqrt(2)) duplica la potencia media V_rms^2/R."
+      }
+    },
+    {
+      "id": "E-02",
+      "clase": "dB con 10 en vez de 20 en tension",
+      "operacion": "convenciones_ac.calc_convencion_rms_pico",
+      "entrada": {
+        "valor": "10",
+        "origen": "rms",
+        "destino": "dBV",
+        "r_ref": "50"
+      },
+      "esperado_motor": {
+        "valor_convertido": "20"
+      },
+      "errata_tipica": {
+        "valor_convertido": "10",
+        "explicacion": "La ganancia en tensión usa 20*log10(V/1 V), no 10*log10."
+      }
+    },
+    {
+      "id": "E-04",
+      "clase": "Signo de fase por mezclar e^{+jwt} con e^{-jwt}",
+      "operacion": "convenciones_ac.calc_convencion_rms_pico",
+      "entrada": {
+        "valor": "1",
+        "origen": "rms",
+        "destino": "rms",
+        "fase_deg": "-90",
+        "tiempo_origen": "e+jwt",
+        "tiempo_destino": "e-jwt"
+      },
+      "esperado_motor": {
+        "fase_destino_deg": "90"
+      },
+      "errata_tipica": {
+        "fase_destino_deg": "-90",
+        "explicacion": "Al cambiar de convenio temporal e^{+jwt} a e^{-jwt}, la fase cambia de signo."
+      }
+    },
+    {
+      "id": "E-05",
+      "clase": "omega vs f: omision del factor 2*pi en resonancia",
+      "operacion": "calc_ac.calc_resonancia",
+      "entrada": {
+        "topo": "serie",
+        "r": "1 ohm",
+        "l": "1 mH",
+        "c": "1 uF"
+      },
+      "esperado_motor": {
+        "f0": "5032.921210448704"
+      },
+      "errata_tipica": {
+        "f0": "31622.776601683793",
+        "explicacion": "f0 = 1/(2*pi*sqrt(LC)), no omega0 = 1/sqrt(LC); el cociente erroneo es 2*pi."
+      }
+    }
+  ]
+}

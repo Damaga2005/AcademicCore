@@ -112,6 +112,8 @@ def _digest(canonical: dict, mode: NumericMode) -> str:
 def solve(
     problem: ComplexLinearProblem,
     mode: NumericMode = NumericMode.AUTO,
+    *,
+    compute_digest: bool = True,
 ) -> LinearSolveResult:
     """Solve ``problem`` under ``mode`` (default AUTO)."""
     if not isinstance(problem, ComplexLinearProblem):
@@ -127,8 +129,7 @@ def solve(
             "EXACT mode requires a rational problem (decimal data cannot "
             "be solved exactly without faking exactness)"
         )
-    canonical = _canonical_problem(problem)
-    digest = _digest(canonical, mode)
+    digest = _digest(_canonical_problem(problem), mode) if compute_digest else ""
     diagnostics: list[str] = [
         f"engine={SOLVER_VERSION}",
         f"mode={mode.value}",

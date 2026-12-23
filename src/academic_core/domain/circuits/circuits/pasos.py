@@ -82,6 +82,11 @@ class Paso:
             cab += f"\n  comprobación: {self.comprobacion}"
         return cab
 
+    def a_latex(self) -> str:
+        """Fórmula LaTeX lista para KaTeX / informes."""
+        from academic_core.domain.circuits.circuits.latex_pasos import paso_a_latex
+        return paso_a_latex(self)
+
 
 @dataclass(frozen=True)
 class Sello:
@@ -125,6 +130,11 @@ class Traza:
     def texto(self) -> str:
         return "\n".join(f"Paso {i + 1} de {len(self.pasos)}\n{p.linea()}"
                          for i, p in enumerate(self.pasos))
+
+    def a_markdown_latex(self, titulo: str | None = None) -> str:
+        """Renderiza la traza paso a paso en Markdown con ecuaciones LaTeX."""
+        from academic_core.domain.circuits.circuits.latex_pasos import traza_a_markdown_latex
+        return traza_a_markdown_latex(self, titulo=titulo)
 
     def digest(self) -> str:
         partes = [f"{p.fase}|{p.metodo}|{p.regla}|{p.antes}|{p.despues}|"

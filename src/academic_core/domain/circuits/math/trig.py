@@ -66,45 +66,48 @@ def decimal_sqrt(value: Decimal | int, ctx: Context | None = None) -> Decimal:
 _SERIES_MAX_TERMS = 10000
 
 
+_ATAN_DENOMS = tuple(Decimal(2 * n + 1) for n in range(64))
+_QUARTER = Decimal("0.25")
+
+
 def _arctan_series(t: Decimal, ctx: Context) -> Decimal:
-    """arctan(t) Taylor series, valid for |t| <= 1.
+    """arctan(t) Taylor series, valid for |t| <= 1, with double half-angle reduction.
 
-    Argument reduction: for |t| > 1/2 the half-angle identity
-    ``arctan(t) = 2 * arctan(t / (1 + sqrt(1 + t^2)))`` is applied once
-    first. The reduced argument satisfies |u| <= 1/(1+sqrt(2)) < 0.42
-    (monotonic in |t|, maximum at |t| = 1), so series terms shrink by a
-    ratio below 0.18 per step and the truncation threshold below is
-    reached after a few dozen terms. Without this step, arguments near
-    |t| = 1 converge as ~1/n per term and any fixed iteration budget
-    silently returns a wrong value (observed: 5e-5 error at t = 1).
-
-    Raises ArithmeticError if the series does not converge within
-    ``_SERIES_MAX_TERMS`` terms (tripwire, never hit in practice).
+    Applying ``arctan(t) = 2 * arctan(t / (1 + sqrt(1 + t^2)))`` while |t| > 0.25
+    reduces any |t| <= 1 to |u| <= 0.20 (at most 2 reductions), so series terms
+    shrink by >25x per step and converge to 65 digits in ~20 terms.
     """
-    half = ctx.divide(Decimal(1), Decimal(2))
+    one = Decimal(1)
     factor = 1
-    # copy_abs() flips the sign bit only: no rounding, never touches the
-    # ambient global decimal context. Bare abs(t) would round through
-    # getcontext() (same bug class as DecimalComplex.modulus()).
-    if t.copy_abs() > half:
-        one_p_t2 = ctx.add(Decimal(1), ctx.multiply(t, t))
-        u = ctx.divide(t, ctx.add(Decimal(1), ctx.sqrt(one_p_t2)))
-        t = u
-        factor = 2
-    eps = ctx.scaleb(Decimal(1), -(ctx.prec + 2))
+    c_mul = ctx.multiply
+    c_div = ctx.divide
+    c_add = ctx.add
+    thresh = Decimal("0.08")
+    for _ in range(4):
+        if t.copy_abs() > thresh:
+            one_p_t2 = c_add(one, c_mul(t, t))
+            t = c_div(t, c_add(one, ctx.sqrt(one_p_t2)))
+            factor *= 2
+        else:
+            break
+    eps = ctx.scaleb(one, -(ctx.prec + 2))
     total = ctx.plus(Decimal(0))
-    t2 = ctx.multiply(t, t)
-    power = t  # t^(2n+1), starts at n = 0
-    n = 0
-    sign = 1
-    for _ in range(_SERIES_MAX_TERMS):
-        term = ctx.divide(power, Decimal(2 * n + 1))
-        total = ctx.add(total, term) if sign > 0 else ctx.subtract(total, term)
-        power = ctx.multiply(power, t2)
-        n += 1
-        sign = -sign
+    neg_t2 = ctx.minus(c_mul(t, t))
+    power = t
+    for denom in _ATAN_DENOMS:
+        term = c_div(power, denom)
+        total = c_add(total, term)
         if term.copy_abs() < eps:
-            return ctx.multiply(Decimal(factor), total)
+            return c_mul(Decimal(factor), total)
+        power = c_mul(power, neg_t2)
+    n = len(_ATAN_DENOMS)
+    for _ in range(_SERIES_MAX_TERMS):
+        term = c_div(power, Decimal(2 * n + 1))
+        total = c_add(total, term)
+        if term.copy_abs() < eps:
+            return c_mul(Decimal(factor), total)
+        power = c_mul(power, neg_t2)
+        n += 1
     raise ArithmeticError(
         f"arctan Taylor series failed to converge in {_SERIES_MAX_TERMS} "
         f"terms (|t| = {t.copy_abs()} after reduction); refusing silent truncation"
@@ -163,7 +166,7 @@ def decimal_atan2(y: Decimal | int, x: Decimal | int, ctx: Context | None = None
     if yy == 0:
         return c.plus(Decimal(0)) if xx > 0 else decimal_pi(c)
     t = c.divide(yy, xx)
-    base = _arctan(t, make_context(_GUARD_DIGITS))
+    base = _arctan(t, _GUARD_CTX)
     base = c.plus(base)
     if xx > 0:
         return base
@@ -214,50 +217,154 @@ def _reduce_angle(x: Decimal, ctx: Context) -> Decimal:
     return r
 
 
-def decimal_sin(x: Decimal | int, ctx: Context | None = None) -> Decimal:
-    """Sine of x (radians, approximate) via range-reduced Taylor series."""
-    c = ctx or make_context()
-    g = make_context(_GUARD_DIGITS)
-    r = _reduce_angle(_as_decimal(x), g)
-    eps = g.scaleb(Decimal(1), -(g.prec + 2))
-    total = r
-    term = r
-    r2 = g.multiply(r, r)
-    n = 1
-    for _ in range(5000):
-        term = g.multiply(term, r2)
-        term = g.divide(term, Decimal((2 * n) * (2 * n + 1)))
-        if n % 2 == 1:
-            total = g.subtract(total, term)
-        else:
-            total = g.add(total, term)
-        if term.copy_abs() < eps:
+_SIN_DENOMS = tuple(Decimal((2 * n) * (2 * n + 1)) for n in range(1, 64))
+_COS_DENOMS = tuple(Decimal((2 * n - 1) * (2 * n)) for n in range(1, 64))
+_GUARD_CTX_PREC = WORKING_PRECISION + _GUARD_DIGITS
+_GUARD_CTX = Context(prec=_GUARD_CTX_PREC, rounding=ROUND_HALF_EVEN)
+_WORK_CTX_TRIG = Context(prec=WORKING_PRECISION, rounding=ROUND_HALF_EVEN)
+_EPS_GUARD = _GUARD_CTX.scaleb(Decimal(1), -(_GUARD_CTX_PREC + 2))
+_QUARTER_PI_BOUND = Decimal("0.7853981633974483")
+
+
+def _reduce_quadrant(x: Decimal, g: Context) -> tuple[int, Decimal]:
+    """Reduce ``x`` to ``q * (pi/2) + r`` with ``|r| <= pi/4`` in context ``g``."""
+    if x.copy_abs() <= _QUARTER_PI_BOUND:
+        return 0, g.plus(x)
+    extra = max(0, x.adjusted() + 1) if x else 0
+    big = Context(prec=g.prec + extra, rounding=ROUND_HALF_EVEN)
+    half_pi = big.divide(_pi_guard(big.prec), Decimal(2))
+    q_dec = big.to_integral_value(big.divide(x, half_pi))
+    r = g.plus(big.subtract(x, big.multiply(q_dec, half_pi)))
+    return int(q_dec) & 3, r
+
+
+_SMALL_TRIG_THRESH = Decimal("0.08")
+_D1_TRIG = Decimal(1)
+_D2_TRIG = Decimal(2)
+_D3_TRIG = Decimal(3)
+_D4_TRIG = Decimal(4)
+_D16_TRIG = Decimal(16)
+_D27_TRIG = Decimal(27)
+
+
+def _sin_series_small(r: Decimal, g: Context) -> Decimal:
+    """Taylor series for sin(r) with |r| <= pi/4; triple-angle reduction to |u| <= 0.03 (~8 terms)."""
+    g_mul = g.multiply
+    g_div = g.divide
+    g_add = g.add
+    g_sub = g.subtract
+    # Triple-angle reduction: sin(3u) = 3*sin(u) - 4*sin(u)^3
+    if r.copy_abs() > _SMALL_TRIG_THRESH:
+        u = g_div(r, _D27_TRIG)
+        steps = 3
+    else:
+        u = r
+        steps = 0
+    total = u
+    term = u
+    neg_u2 = g.minus(g_mul(u, u))
+    for denom in _SIN_DENOMS:
+        term = g_div(g_mul(term, neg_u2), denom)
+        total = g_add(total, term)
+        if term.copy_abs() < _EPS_GUARD:
             break
-        n += 1
-    return c.plus(total)
+    else:
+        n = len(_SIN_DENOMS) + 1
+        for _ in range(5000):
+            term = g_div(g_mul(term, neg_u2), Decimal((2 * n) * (2 * n + 1)))
+            total = g_add(total, term)
+            if term.copy_abs() < _EPS_GUARD:
+                break
+            n += 1
+    for _ in range(steps):
+        s2 = g_mul(total, total)
+        total = g_sub(g_mul(_D3_TRIG, total), g_mul(_D4_TRIG, g_mul(total, s2)))
+    return total
+
+
+def _cos_series_small(r: Decimal, g: Context) -> Decimal:
+    """Taylor series for cos(r) with |r| <= pi/4; double-angle reduction to |u| <= 0.05 (~8 terms)."""
+    g_mul = g.multiply
+    g_div = g.divide
+    g_add = g.add
+    g_sub = g.subtract
+    # Double-angle reduction: cos(2u) = 2*cos(u)^2 - 1
+    if r.copy_abs() > _SMALL_TRIG_THRESH:
+        u = g_div(r, _D16_TRIG)
+        steps = 4
+    else:
+        u = r
+        steps = 0
+    total = g.plus(_D1_TRIG)
+    term = total
+    neg_u2 = g.minus(g_mul(u, u))
+    for denom in _COS_DENOMS:
+        term = g_div(g_mul(term, neg_u2), denom)
+        total = g_add(total, term)
+        if term.copy_abs() < _EPS_GUARD:
+            break
+    else:
+        n = len(_COS_DENOMS) + 1
+        for _ in range(5000):
+            term = g_div(g_mul(term, neg_u2), Decimal((2 * n - 1) * (2 * n)))
+            total = g_add(total, term)
+            if term.copy_abs() < _EPS_GUARD:
+                break
+            n += 1
+    for _ in range(steps):
+        total = g_sub(g_mul(_D2_TRIG, g_mul(total, total)), _D1_TRIG)
+    return total
+
+
+def decimal_sincos(x: Decimal | int, ctx: Context | None = None) -> tuple[Decimal, Decimal]:
+    """Compute ``(sin(x), cos(x))`` together with a single quadrant reduction."""
+    c = ctx or _WORK_CTX_TRIG
+    g = _GUARD_CTX
+    q, r = _reduce_quadrant(_as_decimal(x), g)
+    s_small = _sin_series_small(r, g)
+    # For |r| <= pi/4, cos(r) >= sqrt(2)/2 > 0, so sqrt(1 - s^2) is exact to guard precision
+    c_small = g.sqrt(g.subtract(_D1_TRIG, g.multiply(s_small, s_small)))
+    if q == 0:
+        sv, cv = s_small, c_small
+    elif q == 1:
+        sv, cv = c_small, g.minus(s_small)
+    elif q == 2:
+        sv, cv = g.minus(s_small), g.minus(c_small)
+    else:
+        sv, cv = g.minus(c_small), s_small
+    return c.plus(sv), c.plus(cv)
+
+
+def decimal_sin(x: Decimal | int, ctx: Context | None = None) -> Decimal:
+    """Sine of x (radians, approximate) via quadrant-reduced Taylor series (|r| <= pi/4)."""
+    c = ctx or _WORK_CTX_TRIG
+    g = _GUARD_CTX
+    q, r = _reduce_quadrant(_as_decimal(x), g)
+    if q == 0:
+        val = _sin_series_small(r, g)
+    elif q == 1:
+        val = _cos_series_small(r, g)
+    elif q == 2:
+        val = g.minus(_sin_series_small(r, g))
+    else:
+        val = g.minus(_cos_series_small(r, g))
+    return c.plus(val)
 
 
 def decimal_cos(x: Decimal | int, ctx: Context | None = None) -> Decimal:
-    """Cosine of x (radians, approximate) via range-reduced Taylor series."""
-    c = ctx or make_context()
-    g = make_context(_GUARD_DIGITS)
-    r = _reduce_angle(_as_decimal(x), g)
-    eps = g.scaleb(Decimal(1), -(g.prec + 2))
-    total = g.plus(Decimal(1))
-    term = g.plus(Decimal(1))
-    r2 = g.multiply(r, r)
-    n = 1
-    for _ in range(5000):
-        term = g.multiply(term, r2)
-        term = g.divide(term, Decimal((2 * n - 1) * (2 * n)))
-        if n % 2 == 1:
-            total = g.subtract(total, term)
-        else:
-            total = g.add(total, term)
-        if term.copy_abs() < eps:
-            break
-        n += 1
-    return c.plus(total)
+    """Cosine of x (radians, approximate) via quadrant-reduced Taylor series (|r| <= pi/4)."""
+    c = ctx or _WORK_CTX_TRIG
+    g = _GUARD_CTX
+    q, r = _reduce_quadrant(_as_decimal(x), g)
+    if q == 0:
+        val = _cos_series_small(r, g)
+    elif q == 1:
+        val = g.minus(_sin_series_small(r, g))
+    elif q == 2:
+        val = g.minus(_cos_series_small(r, g))
+    else:
+        val = _sin_series_small(r, g)
+    return c.plus(val)
 
 
 #: The reciprocals of the circular functions, and the inverse circular

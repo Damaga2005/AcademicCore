@@ -27,11 +27,14 @@ paquete viaja con ella sin más cambios.
 from academic_core.domain.circuits.circuits import (
     bode, cableado, calc_ac, calc_analogico, calc_dc, calc_dispositivos, calc_opamp,
     calc_tiempo, calc_unidades, calculadoras, canonicos, contrato,
-    dibujo, diagrama_bloques, ecuaciones, editor, examenes, fasores, grafo_simbolico,
+    convenciones_ac, convertidores_datos,
+    dibujo, diagrama_bloques, ecuaciones, editor, etapas, examenes, fasores,
+    filtros_certificado, grafo_simbolico,
     grafo_solver, grafo_transformado,
-    invariantes, laplace,
-    pasos, perfil, salidas, schematic, selector, simulacion, sintesis, solver,
-    spice, tramos, transitorio,
+    invariantes, laplace, latex_pasos, limites_dispositivos,
+    pasos, perfil, pll_sintesis, potencia_avanzada, reciprocidad, rf_dispersion,
+    salidas, sc_no_ideal, schematic, selector, simulacion, sintesis, solver,
+    spice, tramos, tramos_fet, transitorio, trazabilidad_metrologica,
 )
 
 __all__ = ["contrato", "invariantes", "canonicos", "ecuaciones", "pasos",

@@ -1,3 +1,4 @@
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """ME — presupuesto de incertidumbre de la Tabla 1 del ejemplo práctico de Sevilla.
 
 Clase de evidencia (declarada, no es examen): artículo-ejemplo publicado en el repositorio

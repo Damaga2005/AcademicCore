@@ -73,8 +73,9 @@ def test_rebotes_oraculo_fdtd_numpy_de_carga_capacitiva():
     r = rl.calc_rebotes("50 ohm", "50 ohm", "inf", "2 V", "10 ns", "6", "C", "200 pF")
     ok(r)
     # la transición lenta (τ = Z0·C = 10 ns = T) no es resoluble con C pequeña: falla cerrado, no «verificado»
+    # τ = 50*10 pF = 0.5 ns < T/5 = 2 ns: resuelto por el método de características (Bergeron)
     r2 = rl.calc_rebotes("50 ohm", "50 ohm", "inf", "2 V", "10 ns", "6", "C", "10 pF")
-    assert r2.sello.veredicto != VERIFICADO and "FUERA DE RANGO" in r2.sello.detalle
+    assert r2.sello.veredicto == VERIFICADO and "Bergeron" in r2.sello.detalle
 
 
 def test_rebotes_invalidos():
