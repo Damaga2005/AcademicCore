@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Señales y Fourier en QML (UI-10, parcial), en la rama `ui/qml-base`
+
+- Se escribe x(t), o la base de una periódica y su periodo, y salen X(f) o los a_k con su fórmula, la potencia o la energía, la autocorrelación, la suma parcial y la salida de un filtro. `domain/signals/continuous_text.py`, `piecewise_exponential.py`, `exact_fourier.py`, `application/fourier_study.py`, `ui/qml_fourier.py`, `ui/qml/Fourier.qml`, `ui/qml/Wave*.qml`. Ruta nueva `engineering/fourier`; «Señales y sistemas» pasa a ser un grupo de la columna y su primera pantalla se llama «Sistemas discretos». Sin migración.
+- 23 casos con solución oficial pasados por la pantalla o su motor coinciden en lo comparado.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Señales y Fourier».
+
 ## 2026-12-23 — Sistemas discretos en QML (UI-10, parcial), en la rama `ui/qml-base`
 
 - Se escribe la ecuación en diferencias, h[n] o H(z) y sale lo que se suele preguntar, con pasos: propiedades, polos y ceros, h[n] en forma cerrada, |H(F)|, salida e inverso. `domain/signals/rational_z.py`, `system_text.py`, `system_analysis.py`, `application/discrete_system.py`, `ui/qml_discrete.py`, `ui/qml/Signals.qml`, `ui/qml/System*.qml`, `ui/qml/StepList.qml`. Sin migración.

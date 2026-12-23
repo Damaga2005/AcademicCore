@@ -236,7 +236,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | App de widgets: no hay portada; el área abre Circuitos. QML: `ui/qml/Labs.qml` + `ui/qml_labs.py` sobre `application/labs_catalog.py` (búsqueda, seguir donde lo dejaste, tus asignaturas, los 15 laboratorios y herramientas); `tests/test_qml_labs.py` | Parcial | Ver «UI-7: comparación con la maqueta» | NX-1 |
 | UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | `ui/math_lab.py`: pestañas Pasos, Gráfica, Gráfica 3D, Calculadoras, Ejercicios | Otra forma | Organizar por bloques de tema como la maqueta; «desde una gráfica» | MA- |
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
-| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `tests/test_discrete_system.py`, `tests/test_qml_discrete.py` | Parcial | «Sistemas discretos» hecha; faltan las otras seis. Ver «UI-10: comparación con la maqueta» | SS- |
+| UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py` | Parcial | «Sistemas discretos» y «Señales y Fourier» hechas; faltan las otras cinco. Ver «UI-10: comparación con la maqueta» | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
 | UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control», «Medida e incertidumbre», «Alta frecuencia», «Energía y tecnología» y «Calculadoras» están en QML (`ui/qml/Calculators.qml`, `application/circuit_tools.py`, `application/circuit_tool_basics.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`, `ui/qml_converter.py`, `application/converter_bench.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`, `ui/qml_smith.py`, `application/smith_bench.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
@@ -943,7 +943,7 @@ Lo que falta:
 
 #### UI-10: comparación con la maqueta
 
-Está «Sistemas discretos». Faltan «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT», «Escuchar» y «Más del motor»: siguen en la app de widgets.
+Están «Sistemas discretos» y «Señales y Fourier». Faltan «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT», «Escuchar» y «Más del motor»: siguen en la app de widgets.
 
 ##### Sistemas discretos
 
@@ -976,7 +976,34 @@ Lo que falta:
 - Solo la h[n] causal, salvo un adelanto finito: no se elige otra región de convergencia.
 - Sistemas no lineales o variantes: se dice por qué no, sin estudiarlos.
 - Grado máximo 30 después de juntar retardos comunes, y retardos hasta 20 000. Con raíces múltiples muy juntas las cifras de los polos pierden precisión; las multiplicidades se cuentan exactas.
-- Enviar el sistema a las demás pantallas de Señales, que aún no están.
+- Enviar el sistema a las demás pantallas de Señales.
+
+##### Señales y Fourier
+
+| Parte | Dónde | Pruebas |
+|---|---|---|
+| Leer x(t) y pasarla a trozos exactos | `domain/signals/continuous_text.py`, `piecewise_exponential.py` | `tests/test_fourier_study.py`: 28 textos sin sentido y 14 que no convergen o no se repiten, rechazados con una frase |
+| X(f), a_k, energía, potencia y autocorrelación | `domain/signals/exact_fourier.py` | 30 señales al azar contra una integración numérica escrita en la prueba, solas y repetidas; sinc y productos de sinc contra su espectro conocido |
+| La pantalla | `application/fourier_study.py`, `ui/qml_fourier.py`, `ui/qml/Fourier.qml`, `ui/qml/Wave*.qml` | `tests/test_qml_fourier.py`: los nueve ejemplos, filtro, unidades, estado estropeado y anchos de 640 a 1440 |
+
+Problemas con solución oficial (regla 11): 13 series, 8 transformadas o energías, una exponencial recortada y una cuadrada filtrada. Los 23 casos coinciden en lo que se compara (a_k a las cifras impresas, potencia, energía, banda a −3 dB). Son de UPC, TU Delft, Berkeley y Meiji; la fuente está en cada caso y en `docs/labs/SIGNALS_EXAMENES_*.md`. Los enunciados se han tomado de las pruebas que ya había, sin volver a abrir los PDF. En algunos se escribe T = 1 o T = 4 donde el enunciado deja una letra.
+
+De más respecto a la maqueta, que calcula los coeficientes con una suma de 4096 muestras salvo un pulso suelto:
+
+- Integrales exactas a trozos, también con exponenciales, rampas y sinusoides recortadas. La fórmula que se enseña se comprueba contra ellas.
+- Señales que no se repiten: X(f), energía, banda a −3 dB y banda del 99 %. Escalones y sinusoides eternas, con sus δ.
+- En la maqueta el ejemplo «Coseno» sale nueve veces mayor, porque suma copias de algo que ya dura siempre. Aquí se toma una vez.
+- Suma parcial de armónicos sobre la señal, con su error; simetrías, armónicos nulos, distorsión, factor de cresta y armónicos para el 90, 99 y 99,9 % de la potencia.
+- La salida de un filtro ideal o RC, con su potencia.
+
+Lo que falta:
+
+- Dibujar la señal a mano o leerla de una foto.
+- Resultados con letras (T, A, τ): hay que dar números.
+- Señales complejas, gaussianas, |cos| directo (se escribe un arco y su periodo) y una sinc recortada por un pulso.
+- El filtro solo se aplica a señales periódicas.
+- La energía de una mezcla de sinc y pulso, y la autocorrelación con impulsos.
+- Transformada inversa: escribir X(f) y obtener x(t).
 
 ## Puntos apuntados al rediseñar las pantallas
 

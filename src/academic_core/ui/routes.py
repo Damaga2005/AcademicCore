@@ -198,6 +198,7 @@ NEW_ROUTES: tuple[Route, ...] = (
     Route("errors", "practice", "Cuaderno de errores", "errors"),
     Route("reports", "reports", "Informes y exportación", "reports", section=False),
     Route("learn/subject/guide", "learn", "Guía docente", "guide", needs_subject=True),
+    Route("engineering/fourier", "labs", "Señales y Fourier", "fourier"),
     Route("engineering/transform", "labs", "Transformar", "transform"),
     Route("engineering/devices", "labs", "Dispositivos", "devices"),
     Route("engineering/analog", "labs", "Analógico y filtros", "analog"),
@@ -215,13 +216,14 @@ RAIL_LABELS = {
     "engineering/circuits": "Resolver",
     "engineering/analysis": "Simular y medir",
     "engineering/lab": "Laboratorio virtual",
-    "engineering/signals": "Señales y sistemas",
+    "engineering/signals": "Sistemas discretos",
 }
 
 #: rótulo de grupo en la columna de secciones: va encima de esa ruta
 RAIL_GROUPS = {
     "practice/exercises": "Practicar",
     "labs": "Laboratorios",
+    "engineering/signals": "Señales y sistemas",
     "engineering/circuits": "Circuitos",
     "engineering/devices": "Electrónica",
 }
@@ -237,7 +239,7 @@ RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("practice", "Practicar", ("practice/exercises", "practice/exercise", "practice/sessions",
                                "practice/plan", "errors", "learn/mastery")),
     ("labs", "Laboratorios", ("labs", "learn/math", "learn/physics", "engineering/digital-logic",
-                              "engineering/signals", "engineering/aerospace",
+                              "engineering/aerospace", "engineering/signals", "engineering/fourier",
                               "engineering/circuits", "engineering/transform",
                               "engineering/analysis", "engineering/lab",
                               "engineering/devices", "engineering/analog",

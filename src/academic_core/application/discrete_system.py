@@ -84,6 +84,7 @@ def num(v) -> str:
         return "∞" if v > 0 else "−∞"
     if v == 0 or abs(v) < 1e-13:
         return "0"
+    v = float(f"{v:.4g}")
     if 1e-3 <= abs(v) < 1e5:
         text = f"{Decimal(repr(float(f'{v:.4g}'))):f}"
         text = text.rstrip("0").rstrip(".") if "." in text else text
