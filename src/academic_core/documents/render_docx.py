@@ -29,6 +29,8 @@ from academic_core.documents.math_tex import MathError
 
 _W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 _FECHA = (2000, 1, 1, 0, 0, 0)
+# declared only when there are pictures: the circuit report adds its own
+_RELATIONSHIPS_NS = ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
 _INLINE = {"text", "emphasis", "strong", "link", "inline_code", "image", "equation"}
 
 _CONTENT_TYPES = (
@@ -247,8 +249,8 @@ def _package(doc, media) -> bytes:
     for c in doc.children:
         cuerpo.extend(_bloques(c))
     documento = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-                 f'<w:document xmlns:w="{_W}" xmlns:m="{math_omml.NAMESPACE}" '
-                 f'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{"".join(cuerpo)}'
+                 f'<w:document xmlns:w="{_W}" xmlns:m="{math_omml.NAMESPACE}"'
+                 f'{_RELATIONSHIPS_NS if media is not None and media.parts else ""}><w:body>{"".join(cuerpo)}'
                  '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
                  '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/>'
                  '</w:sectPr></w:body></w:document>')
