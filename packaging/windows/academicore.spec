@@ -34,7 +34,8 @@ a = Analysis(
     [str(SRC / "academic_core" / "__main__.py")],
     pathex=[str(SRC)],
     binaries=pdfium_binaries,
-    datas=pdfium_datas + [
+    datas=[
+        *pdfium_datas,
         (str(SRC / "academic_core" / "infrastructure" / "migrations"),
          "academic_core/infrastructure/migrations"),
         (str(SRC / "academic_core" / "resources" / "academicore.ico"),
