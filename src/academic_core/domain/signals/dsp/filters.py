@@ -250,6 +250,29 @@ def _group_multiplicity(roots: tuple) -> list:
     return groups
 
 
+def _routh_with_unit_poles(s_den, z_order: int) -> str:
+    """Routh verdict of the inverse-bilinear denominator, counting the poles at z = +1 and z = -1 apart.
+
+    z = +1 is a root at s = 0, which ``routh_of_poly`` reports as STABLE, and z = -1 goes to s = infinity,
+    which only shows as a lost degree: until 2026-12-22 every H(z) with a pole at z = +-1 (an integrator)
+    came out INCONSISTENT.
+    """
+    coeffs = list(s_den.coeffs)  # descending in s
+    at_origin = 0
+    while len(coeffs) > 1 and coeffs[-1] == 0:
+        coeffs.pop()
+        at_origin += 1
+    at_infinity = z_order - (len(coeffs) - 1) - at_origin
+    rest = "STABLE"
+    if len(coeffs) > 1:
+        rest = routh_of_poly(make_tf((Decimal(1),), tuple(coeffs)).den).verdict
+    if rest == "UNSTABLE" or at_origin > 1 or at_infinity > 1:
+        return "UNSTABLE"
+    if rest == "MARGINAL" or at_origin or at_infinity > 0:
+        return "MARGINAL"
+    return "STABLE"
+
+
 def iir_stability(digital: TransferFunctionZ, period: object | None = None) -> StabilityReport:
     """Pole-modulus ladder + inverse-bilinear Routh cross-check.
 
@@ -305,17 +328,17 @@ def iir_stability(digital: TransferFunctionZ, period: object | None = None) -> S
             detail="pole ladder only (no period for Routh cross-check)")
     gain2 = ctx.divide(Decimal(2), t_step)
     _, s_den = _w_to_s_coeffs((Decimal(1),), digital.den_w, gain2)
-    routh = routh_of_poly(s_den)
-    match = ((verdict == "STABLE" and routh.verdict == "STABLE")
-             or (verdict == "MARGINAL" and routh.verdict == "MARGINAL")
-             or (verdict == "UNSTABLE" and routh.verdict == "UNSTABLE"))
+    routh_verdict = _routh_with_unit_poles(s_den, len(digital.den_w) - 1)
+    match = ((verdict == "STABLE" and routh_verdict == "STABLE")
+             or (verdict == "MARGINAL" and routh_verdict == "MARGINAL")
+             or (verdict == "UNSTABLE" and routh_verdict == "UNSTABLE"))
     if not match:
         return StabilityReport(
-            verdict="INCONSISTENT", poles=poles, routh_verdict=routh.verdict,
+            verdict="INCONSISTENT", poles=poles, routh_verdict=routh_verdict,
             agreement=False, roc_radius=str(_roc_of(poles)),
             status="completed", detail="ladder/Routh disagree")
     return StabilityReport(
-        verdict=verdict, poles=poles, routh_verdict=routh.verdict,
+        verdict=verdict, poles=poles, routh_verdict=routh_verdict,
         agreement=True, roc_radius=str(_roc_of(poles)),
         status="completed", detail="ladder/Routh agree")
 

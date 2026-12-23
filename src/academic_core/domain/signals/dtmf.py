@@ -16,6 +16,8 @@ from typing import Dict, List, Optional, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed, require_size
 
 # ITU-T Q.23 Standard Frequencies (Hz)
 DTMF_LOW_FREQS: Tuple[float, ...] = (697.0, 770.0, 852.0, 941.0)
@@ -43,6 +45,30 @@ DTMF_KEYPAD: Dict[str, Tuple[float, float]] = {
 
 
 @dataclass(frozen=True)
+class KeyTonePair:
+    """Key whose two tones (row, column) are closest in frequency."""
+
+    keys: Tuple[str, ...]  # every key attaining the minimum separation
+    f_low_hz: float
+    f_high_hz: float
+    separation_hz: float
+
+
+def closest_key_tone_pair(keypad: Optional[Dict[str, Tuple[float, float]]] = None) -> KeyTonePair:
+    """Smallest |f_high - f_low| over the keys of ``keypad`` (ITU-T Q.23 by
+    default): the hardest pair for a short window to resolve (P5, ES-32).
+    Added 2026-12-20 (SIG-GAP-04)."""
+    pad = DTMF_KEYPAD if keypad is None else keypad
+    if not pad:
+        raise SignalsError(SignalsStatus.INVALID, "empty keypad")
+    seps = {k: abs(hi - lo) for k, (lo, hi) in pad.items()}
+    best = min(seps.values())
+    keys = tuple(sorted(k for k, v in seps.items() if v == best))
+    lo, hi = sorted(pad[keys[0]])
+    return KeyTonePair(keys, lo, hi, best)
+
+
+@dataclass(frozen=True)
 class DTMFDetectionResult:
     """Outcome of DTMF tone detection."""
 
@@ -55,6 +81,7 @@ class DTMFDetectionResult:
     high_group_powers: Dict[float, float]
 
 
+@fail_closed
 def generate_dtmf_tone(
     key: str,
     duration_s: float = 0.05,
@@ -65,6 +92,7 @@ def generate_dtmf_tone(
 
     x(t) = 0.5 * A * cos(2*pi*f_low*t) + 0.5 * A * cos(2*pi*f_high*t).
     """
+    require_finite("generate_dtmf_tone", locals())
     key_upper = key.upper()
     if key_upper not in DTMF_KEYPAD:
         raise SignalsError(SignalsStatus.INVALID, f"Unknown DTMF key: '{key}'. Valid keys: {list(DTMF_KEYPAD.keys())}")
@@ -72,6 +100,7 @@ def generate_dtmf_tone(
         raise SignalsError(SignalsStatus.INVALID, "Duration and fm must be positive")
 
     f_low, f_high = DTMF_KEYPAD[key_upper]
+    require_size("dtmf", duration_s * fm)
     n_samples = max(2, int(round(duration_s * fm)))
     dt = 1.0 / fm
     two_pi = 2.0 * math.pi
@@ -125,6 +154,7 @@ def detect_dtmf_key(
     - Peak detection in high group (1209, 1336, 1477, 1633 Hz).
     - Twist constraint: |20*log10(A_high / A_low)| <= max_twist_db (ITU-T limit).
     """
+    require_finite("detect_dtmf_key", locals())
     fm = signal.fm if signal.fm is not None else (1.0 / signal.axis.step if signal.axis.step > 0 else 8000.0)
     vals = list(signal.values)
     N = len(vals)

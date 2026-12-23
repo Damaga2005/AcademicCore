@@ -35,6 +35,7 @@ def c(z):
 # --- RF-05 -----------------------------------------------------------------------------------
 def test_linea_inversa_coherente():
     r = rl.calc_linea_inversa("1 V", "1.1 V", "60", "1.5 m", "300 MHz", "2", "30", "50 ohm", "10 V", "0", "0")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-linea-inversa
     ok(r)
     # β·l = Δφ + 2πk ⇒ β = (Δφ+2πk)/l en la rama k elegida; v_p = ω/β
     k = int(r.valor["k"])
@@ -72,8 +73,9 @@ def test_rebotes_oraculo_fdtd_numpy_de_carga_capacitiva():
     r = rl.calc_rebotes("50 ohm", "50 ohm", "inf", "2 V", "10 ns", "6", "C", "200 pF")
     ok(r)
     # la transición lenta (τ = Z0·C = 10 ns = T) no es resoluble con C pequeña: falla cerrado, no «verificado»
+    # τ = 50*10 pF = 0.5 ns < T/5 = 2 ns: resuelto por el método de características (Bergeron)
     r2 = rl.calc_rebotes("50 ohm", "50 ohm", "inf", "2 V", "10 ns", "6", "C", "10 pF")
-    assert r2.sello.veredicto != VERIFICADO and "FUERA DE RANGO" in r2.sello.detalle
+    assert r2.sello.veredicto == VERIFICADO and "Bergeron" in r2.sello.detalle
 
 
 def test_rebotes_invalidos():
@@ -84,6 +86,7 @@ def test_rebotes_invalidos():
 # --- RF-08 -----------------------------------------------------------------------------------
 def test_pulso_ejemplo_spec():
     r = rl.calc_pulso_linea("3 ns", "2.25")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-pulso-linea
     ok(r)
     assert v(r, "l_min") == pytest.approx(0.2998, abs=2e-4)       # ≈ 0,30 m
     assert v(r, "vp") == pytest.approx(3e8 / 1.5, rel=2e-3)
@@ -103,6 +106,7 @@ def _py(txt):
 @pytest.mark.parametrize("zl,d", [("50+j50", 0.125), ("100-j50", 0.125), ("30+j20", 0.375), ("15-j10", 0.1)])
 def test_doble_stub_oraculo_numpy(zl, d):
     r = rl.calc_doble_stub(zl, "50 ohm", str(d))
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-doble-stub
     zn = _py(zl) / 50
     yl = 1 / zn
     bd = 2 * math.pi * d
@@ -133,6 +137,7 @@ def _gamma_cascada(z0, zs, zl, th):
 @pytest.mark.parametrize("tipo", ["binomial", "chebyshev"])
 def test_multiseccion_cumple_gamma_en_banda(tipo):
     r = rl.calc_multiseccion("50 ohm", "200 ohm", "0.05", tipo, None, "3")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-multiseccion
     ok(r)
     zs = [F(x) for x in r.valor["impedancias"]]
     assert len(zs) == 3 and all(a < b for a, b in zip(zs, zs[1:])) or all(a > b for a, b in zip(zs, zs[1:]))
@@ -181,6 +186,7 @@ def test_el_transformador_multiseccion_baja_de_50_ms():
 # --- RF-17 -----------------------------------------------------------------------------------
 def test_microstrip_ejemplo_spec():
     r = rl.calc_microstrip("4.4", "1.6 mm", None, "50 ohm", "1 GHz", "90")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-microstrip
     ok(r)
     assert v(r, "W_h") == pytest.approx(1.9, abs=0.05)
     assert v(r, "W") * 1e3 == pytest.approx(3.0, abs=0.15)
@@ -203,6 +209,7 @@ def test_microstrip_invalido():
 # --- RF-24 -----------------------------------------------------------------------------------
 def test_guia_wr90():
     r = rl.calc_guia_onda("22.86 mm", "10 GHz")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-guia-onda
     ok(r)
     assert v(r, "fc10") == pytest.approx(3e8 / (2 * 22.86e-3), rel=1e-3) and v(r, "fc10") / 1e9 == pytest.approx(6.557, abs=0.002)
     assert v(r, "lambda_g") * 1e3 == pytest.approx(39.7, abs=0.1)
@@ -230,6 +237,7 @@ def _gt(S, gs, gl):
 
 def test_amplificador_ejemplo_del_spec():
     r = rs.calc_amplificador_rf("0.5", "0.05", "2", "0.4", "50 ohm", "1 GHz")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-amplificador-rf
     ok(r)
     assert c(r.valor["Delta"]) == pytest.approx(0.1) and v(r, "K") == pytest.approx(3.0)
     assert v(r, "Gmax") == pytest.approx(6.86, abs=0.005) and v(r, "Gmax_dB") == pytest.approx(8.36, abs=0.01)
@@ -281,6 +289,7 @@ TAB = [("1 GHz", "1.3∠20"), ("1.1 GHz", "1.4∠10"), ("1.2 GHz", "1.5∠-5"), 
 
 def test_oscilador_arranque_y_resistencia_negativa():
     r = rs.calc_oscilador_rf(TAB, "0.9∠-10", f0="1.2 GHz", q_l="50", ps="10 mW")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-oscilador-rf
     ok(r)
     assert len(r.valor["f_osc"]) == 1
     # |Γ|>1 ⇔ Re Z<0: oráculo numpy
@@ -319,6 +328,7 @@ def test_oscilador_invalidos():
 # --- RF-22 -----------------------------------------------------------------------------------
 def test_ruido_ejemplo_del_spec():
     r = rs.calc_ruido_rf([("1.5", "20"), ("6", "10")], "1 MHz")
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-ruido-rf
     ok(r)
     f1, g1, f2 = 10 ** 0.15, 100.0, 10 ** 0.6
     assert v(r, "F") == pytest.approx(f1 + (f2 - 1) / g1, rel=1e-12)
@@ -359,6 +369,7 @@ def test_ruido_invalidos():
 # --- RF-23 -----------------------------------------------------------------------------------
 def test_nolineal_formula_en_cascada():
     r = rs.calc_nolineal_rf([("20", "10"), ("15", "20"), ("10", "30")])
+    assert r.sello.ok  # CI-8 (§11 gate evidencia): segundo camino de CI-CALC-nolineal-rf
     ok(r)
     g1, g2 = 100.0, 10 ** 1.5
     inv = 1 / 10 + g1 / 100 + g1 * g2 / 1000

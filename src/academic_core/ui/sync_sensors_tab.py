@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from academic_core.domain.signals.library import Tone
+from academic_core.ui.plot_data_tables import attach_record
 from academic_core.ui.signals_plots import (
     StemPlotWidget,
 )
@@ -70,15 +72,17 @@ class SyncSensorsTabMixin:
             wave_speed = 343.0
             positions = [(0.0, 0.0), (0.5, 0.0), (0.0, 0.5), (0.5, 0.5)]
             ang = math.radians(angle_deg)
-            sig = [math.sin(2 * math.pi * 440 * n * dt) for n in range(512)]
-
-            def delayed(p):
-                advance = (p[0] * math.cos(ang) + p[1] * math.sin(ang)) / (wave_speed * dt)
-                return [sig[min(len(sig) - 1, max(0, int(round(n + advance))))] for n in range(len(sig))]
-
-            sensor_sigs = [delayed(p) for p in positions]
+            # Estímulo: seno de 440 Hz muestreado por el motor a fs = 1/dt.
+            sig = list(self.svc.sample_tones([Tone(1.0, 440.0, waveform="sin")], 1.0 / dt, 512).values)
+            # Modelo de onda plana (retardos interpolados) en el motor, no en la UI.
+            sensor_sigs = self.svc.apply_array_delays(sig, positions, ang, wave_speed, dt)
             y = self.svc.delay_and_sum_beamform(sensor_sigs, positions, ang, wave_speed, dt)
             self.plot_sync.set_discrete_series("DAS", list(range(256)), y[:256])
+            attach_record(self.plot_sync, self.svc.experiment_record(  # SIG-GAP-05
+                "sensor_array_processing.delay_and_sum_beamform", y, signals=sensor_sigs, positions=positions,
+                angle_rad=ang, wave_speed=wave_speed, dt=dt))
+            self.plot_sync.set_status(
+                f"DAS, 4 sensores (cuadrado 0,5 m), c=343 m/s, fs 8000 Hz, θ={angle_deg:g}° · seno 440 Hz, 256 muestras")
             from academic_core.domain.signals.fixed_point_dsp import FixedPointFormat
 
             fmt = FixedPointFormat(16, 14)

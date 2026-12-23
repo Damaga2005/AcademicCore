@@ -4,6 +4,10 @@ import math
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
+from academic_core.domain.signals.gaussian_q import q_func
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
+
 # ---------------------------------------------------------------------------
 # 4. Diagrama de Ojo con Persistencia Térmica tipo DSO (Phosphor / Inferno)
 # ---------------------------------------------------------------------------
@@ -53,8 +57,42 @@ class EyePersistenceData:
     equivalent_ber: float
     mask_violations_count: int
     mask_pass: bool
+    #: symbol period in the units of ``t_trace`` (jitter and eye width are in those units)
+    t_sym: float = 1.0
+
+    # Derived quantities the eye tab used to compute (2026-12-19, SIG-GAP-03).
+    @property
+    def eye_width_fraction(self) -> float:
+        """Horizontal opening as a fraction of the symbol period."""
+        return self.eye_width / self.t_sym
+
+    @property
+    def eye_height_fraction_of_polar_ideal(self) -> float:
+        """Vertical opening relative to the ideal opening 2 of polar levels ±1."""
+        return self.eye_height / 2.0
+
+    @property
+    def jitter_rms_ui(self) -> float:
+        """RMS jitter in unit intervals (symbol periods)."""
+        return self.jitter_rms_sec / self.t_sym
+
+    @property
+    def jitter_pp_ui(self) -> float:
+        """Peak-to-peak jitter in unit intervals."""
+        return self.jitter_pp_sec / self.t_sym
+
+    def jitter_rms_seconds(self, symbol_period_s: float) -> float:
+        """RMS jitter in seconds for a physical symbol period."""
+        require_finite("jitter_rms_seconds", locals())
+        return self.jitter_rms_ui * float(symbol_period_s)
+
+    def jitter_pp_seconds(self, symbol_period_s: float) -> float:
+        """Peak-to-peak jitter in seconds for a physical symbol period."""
+        require_finite("jitter_pp_seconds", locals())
+        return self.jitter_pp_ui * float(symbol_period_s)
 
 
+@fail_closed
 def generate_eye_persistence(
     traces: Sequence[Sequence[float]],
     t_trace: Sequence[float],
@@ -64,6 +102,7 @@ def generate_eye_persistence(
     grid_h: int = 90,
 ) -> EyePersistenceData:
     """Acumula las trazas temporales en un histograma 2D de persistencia y calcula métricas DSO."""
+    require_finite("generate_eye_persistence", locals(), positive=("grid_h", "grid_w", "t_sym"))
     if not traces or not t_trace:
         return EyePersistenceData(
             grid_width=grid_w,
@@ -79,6 +118,7 @@ def generate_eye_persistence(
             equivalent_ber=0.5,
             mask_violations_count=0,
             mask_pass=False,
+            t_sym=t_sym,
         )
 
     min_t, max_t = min(t_trace), max(t_trace)
@@ -138,8 +178,9 @@ def generate_eye_persistence(
     std0 = max(1e-4, std0)
 
     q_factor = max(0.0, (mu1 - mu0) / (std1 + std0))
-    # BER equivalente = 0.5 * erfc(Q / sqrt(2))
-    eq_ber = 0.5 * math.erfc(q_factor / math.sqrt(2.0))
+    # BER equivalente = Q(factor Q), con la Q del motor canónico comms
+    # (vía el adaptador trs_digital.q_func; SIG-GAP-07: antes erfc propia)
+    eq_ber = q_func(q_factor)
 
     # Apertura vertical (Eye Height) = (mu1 - 3*sigma1) - (mu0 + 3*sigma0)
     eye_h = max(0.0, (mu1 - 2.5 * std1) - (mu0 + 2.5 * std0))
@@ -218,6 +259,7 @@ def generate_eye_persistence(
         equivalent_ber=eq_ber,
         mask_violations_count=violations,
         mask_pass=mask_pass,
+        t_sym=t_sym,
     )
 
 

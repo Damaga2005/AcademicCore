@@ -9,7 +9,12 @@ scipy==1.18.1
 antlr4-python3-runtime==4.11.1
 # CI-16 A10: oráculo de la simulación de daltonismo (Machado 2009) y de CIELAB/CAM02-UCS.
 colorspacious==1.1.2
-# DL-11 (imagen → expresión/tabla): visión local. OpenCV es dependencia opcional de la app
-# (extra «vision»); Pillow solo dibuja las imágenes sintéticas de las pruebas.
-opencv-python-headless==5.1.0.95
+# SignalsLab: oráculo de la tabla viridis (matplotlib) en las pruebas de celdas del espectrograma.
+matplotlib==3.11.2
+# SignalsLab SIG-GAP-06: libjpeg (vía Pillow) como implementación JPEG independiente y
+# scikit-image (SSIM de referencia e imágenes reales del corpus de conformidad).
 pillow==13.0.0
+scikit-image==0.26.0
+# DL-11 (imagen → expresión/tabla): visión local. OpenCV es dependencia opcional de la app
+# (extra «vision»); Pillow solo dibuja las imágenes sintéticas de las pruebas (fijado arriba).
+opencv-python-headless==5.1.0.95

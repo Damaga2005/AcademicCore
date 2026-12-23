@@ -171,3 +171,87 @@ def t_to_s(t: TMatrix, reference: DecimalComplex = DEFAULT_REFERENCE) -> SParame
     return SParameters(
         t.t12 / t.t22, det / t.t22, DecimalComplex.one() / t.t22, -t.t21 / t.t22, reference
     )
+
+
+# --- per-port reference impedances (2026-12-20, SIG-GAP-07) -----------------
+#
+# Generalised power-wave S-parameters with a different Kurokawa reference
+# on each port.  Port 2 referred to a load Z_L makes S11 the input
+# reflection of the network terminated in Z_L (a2 = 0 for that load) and
+# |S21|^2 the transducer gain.  Both conversions are built from the
+# definitions above (two basis excitations, exact 2x2 algebra), not from a
+# transcribed closed form; the tests check them against Frickey (1994).
+
+@dataclass(frozen=True)
+class GeneralizedSParameters:
+    s11: DecimalComplex
+    s12: DecimalComplex
+    s21: DecimalComplex
+    s22: DecimalComplex
+    reference1: DecimalComplex
+    reference2: DecimalComplex
+
+
+def _waves(v: DecimalComplex, i_in: DecimalComplex, zref: DecimalComplex, root: Decimal):
+    two_root = DecimalComplex(2 * root, Decimal(0))
+    return (v + zref * i_in) / two_root, (v - zref.conjugate() * i_in) / two_root
+
+
+def _inverse2(m11, m12, m21, m22):
+    det = m11 * m22 - m12 * m21
+    if det.is_zero_exact():
+        raise ControlError(ControlStatus.SINGULAR, "singular 2x2 wave matrix")
+    return m22 / det, -m12 / det, -m21 / det, m11 / det
+
+
+def abcd_to_s_generalized(m: TwoPort, reference1: DecimalComplex, reference2: DecimalComplex,
+                          ctx=None) -> GeneralizedSParameters:
+    """ABCD -> S with Kurokawa reference ``reference1`` at port 1 and ``reference2`` at port 2."""
+    _check_reference(reference1)
+    _check_reference(reference2)
+    if m.kind != "abcd":
+        raise ControlError(ControlStatus.INVALID, "abcd_to_s_generalized needs an abcd two-port")
+    c = ctx or make_context()
+    r1, r2 = decimal_sqrt(reference1.re, c), decimal_sqrt(reference2.re, c)
+    one, zero = DecimalComplex.one(), DecimalComplex.zero()
+    cols = []
+    for v2, i2_out in ((one, zero), (zero, one)):
+        v1 = m.a11 * v2 + m.a12 * i2_out
+        i1 = m.a21 * v2 + m.a22 * i2_out
+        a1, b1 = _waves(v1, i1, reference1, r1)
+        a2, b2 = _waves(v2, -i2_out, reference2, r2)
+        cols.append((a1, a2, b1, b2))
+    (a1x, a2x, b1x, b2x), (a1y, a2y, b1y, b2y) = cols
+    i11, i12, i21, i22 = _inverse2(a1x, a1y, a2x, a2y)
+    s11 = b1x * i11 + b1y * i21
+    s12 = b1x * i12 + b1y * i22
+    s21 = b2x * i11 + b2y * i21
+    s22 = b2x * i12 + b2y * i22
+    return GeneralizedSParameters(s11, s12, s21, s22, reference1, reference2)
+
+
+def s_generalized_to_abcd(s: GeneralizedSParameters, ctx=None) -> TwoPort:
+    """Inverse of ``abcd_to_s_generalized`` (S21 = 0 has no ABCD: SINGULAR)."""
+    if not isinstance(s, GeneralizedSParameters):
+        raise ControlError(ControlStatus.INVALID, "s_generalized_to_abcd needs GeneralizedSParameters")
+    _check_reference(s.reference1)
+    _check_reference(s.reference2)
+    c = ctx or make_context()
+    r1, r2 = decimal_sqrt(s.reference1.re, c), decimal_sqrt(s.reference2.re, c)
+    one, zero = DecimalComplex.one(), DecimalComplex.zero()
+    states = []
+    for a1, a2 in ((one, zero), (zero, one)):
+        b1 = s.s11 * a1 + s.s12 * a2
+        b2 = s.s21 * a1 + s.s22 * a2
+        i1 = (a1 - b1) / DecimalComplex(r1, Decimal(0))
+        i2 = (a2 - b2) / DecimalComplex(r2, Decimal(0))
+        two_r1, two_r2 = DecimalComplex(2 * r1, Decimal(0)), DecimalComplex(2 * r2, Decimal(0))
+        v1 = two_r1 * a1 - s.reference1 * i1
+        v2 = two_r2 * a2 - s.reference2 * i2
+        states.append((v1, i1, v2, -i2))
+    (v1x, i1x, v2x, ox), (v1y, i1y, v2y, oy) = states
+    j11, j12, j21, j22 = _inverse2(v2x, v2y, ox, oy)
+    from academic_core.domain.circuits.rf.networks import make_abcd
+
+    return make_abcd(v1x * j11 + v1y * j21, v1x * j12 + v1y * j22,
+                     i1x * j11 + i1y * j21, i1x * j12 + i1y * j22)

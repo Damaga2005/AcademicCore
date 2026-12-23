@@ -242,3 +242,39 @@ def test_inverse_spectral_reading_control2_2020():
     assert result.tones[0].amplitude == pytest.approx(5.0)
     assert result.tones[1].amplitude == pytest.approx(3.0)
     assert result.average_power == pytest.approx(17.0)
+
+
+# --- null_order (enunciados del tipo "el n-esimo cero cae en k=...") -------------
+# Oraculo independiente: numpy.fft de un tono enventanado rectangular de L
+# muestras; se localiza el n-esimo cero real del lobulo y se comprueba que el
+# lector recupera L. El nulo k0 +- n*N/L es exacto para la ventana rectangular.
+
+def test_null_order_recovers_L_from_nth_numpy_null():
+    import numpy as np
+    from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+
+    N, L, k0 = 1000, 50, 300
+    for order in (1, 2, 3, 5):
+        x = np.zeros(N)
+        n = np.arange(L)
+        x[:L] = np.cos(2 * np.pi * k0 * n / N)
+        X = np.abs(np.fft.fft(x))
+        knull = k0 + order * N // L
+        assert X[knull] < 1e-9 * X[k0]  # cero real (oraculo)
+        inv = solve_inverse_spectrum(N=N, peaks=[(k0, float(X[k0]))], nulls=[knull], null_order=order)
+        assert inv.L == L
+        lo, hi = inv.L_interval
+        assert lo <= L <= hi
+
+
+def test_null_order_misread_changes_L_and_invalid_rejected():
+    from academic_core.domain.signals.errors import SignalsError
+    from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
+
+    # sin null_order, el mismo cero se interpreta como primero: L 5 veces menor
+    a = solve_inverse_spectrum(N=10000, peaks=[(500, 300.0)], nulls=[0])
+    b = solve_inverse_spectrum(N=10000, peaks=[(500, 300.0)], nulls=[0], null_order=5)
+    assert a.L == 20 and b.L == 100
+    for bad in (0, -1, 2.5):
+        with pytest.raises(SignalsError):
+            solve_inverse_spectrum(N=10000, peaks=[(500, 300.0)], nulls=[0], null_order=bad)

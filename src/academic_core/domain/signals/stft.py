@@ -17,6 +17,7 @@ from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.windows import WindowKind, get_window_samples
+from .errors import engine_entry
 
 
 @dataclass(frozen=True)
@@ -167,6 +168,7 @@ class COLAReport:
     is_constant: bool
 
 
+@engine_entry
 def cola_report(window_kind: WindowKind, window_length: int, hop_size: int) -> COLAReport:
     """Suma de solape w^2 en regimen permanente para (ventana, salto)."""
     if window_length <= 0 or hop_size <= 0:
@@ -253,6 +255,7 @@ class STFTReconstructionReport:
     cola: COLAReport
 
 
+@engine_entry
 def stft_roundtrip(signal: Signal, window_length: int = 64, hop_size: int = 16, window_kind: WindowKind = WindowKind.HANN) -> STFTReconstructionReport:
     """``compute_stft`` + ``compute_istft`` y error frente a la señal original."""
     stft_res = compute_stft(signal=signal, window_length=window_length, hop_size=hop_size, window_kind=window_kind)

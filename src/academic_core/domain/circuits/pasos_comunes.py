@@ -98,6 +98,8 @@ def _paso_fases(p, index: int) -> Step:
         condiciones.append(f"comprobación: {p.comprobacion}")
     if p.unidades:
         condiciones.append(f"unidades: {p.unidades}")
+    from academic_core.domain.circuits.circuits.latex_pasos import paso_a_latex
+
     return Step(
         index=index,
         kind=HIPOTESIS if p.fase == "ASSUME" else REGLA,
@@ -108,6 +110,23 @@ def _paso_fases(p, index: int) -> Step:
         conditions=tuple(condiciones),
         why=p.motivo,
         alternatives=(("otros métodos", p.motivo_no),) if p.motivo_no else (),
+        latex=paso_a_latex(p),
+    )
+
+
+def desde_paso_contrato(paso, index: int) -> Step:
+    """``circuits.contrato.Paso`` → común con LaTeX para KaTeX."""
+    from academic_core.domain.circuits.circuits.latex_pasos import paso_a_latex
+
+    return Step(
+        index=index,
+        kind=REGLA,
+        rule=paso.regla,
+        label=paso.etiqueta or paso.regla,
+        before=paso.antes,
+        after=paso.despues,
+        why=paso.motivo,
+        latex=paso_a_latex(paso),
     )
 
 
@@ -166,6 +185,8 @@ def a_comunes(pasos) -> list[Step]:
             out.append(desde_paso_circuito(p, i))
         elif hasattr(p, "regla") and hasattr(p, "datos"):
             out.append(desde_locus(p, i))
+        elif hasattr(p, "regla") and hasattr(p, "etiqueta") and hasattr(p, "despues"):
+            out.append(desde_paso_contrato(p, i))
         else:
             raise TypeError(f"paso de tipo desconocido: {type(p).__name__}")
     return out

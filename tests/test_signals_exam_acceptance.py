@@ -1,65 +1,85 @@
-"""Acceptance test suite executing official UPC Senyals i Sistemes exam problems (Level C).
+"""Acceptance suite for representative official UPC Senyals i Sistemes problems (Level C).
 
-All tests invoke the generalized domain engine (no hardcoded problem dictionaries).
-Validates mathematical exactness against official exam solutions (2018-2025).
+Cases mix direct calls to generalized domain APIs with explicit analytical
+checks written in the test where an exercise is a closed-form identity.
+A case is not an end-to-end engine acceptance test unless it actually invokes
+the relevant domain operation and compares its result with the transcribed source.
 """
 
+import cmath
 import math
 import pytest
 
 from academic_core.domain.signals.conv import (
     apparent_frequency,
-    f_to_F,
-    fold_frequency,
-    linear_conv_bounds,
 )
 from academic_core.domain.signals.conv_view import (
-    circular_convolve_discrete,
     exponential_step_regimes,
     linear_convolve_discrete,
 )
 from academic_core.domain.signals.fir_design import (
-    design_fir_window,
     estimate_firpm_order,
 )
 from academic_core.domain.signals.iir_design import (
-    IIRFamily,
-    design_butterworth_iir,
     estimate_butterworth_order,
     estimate_cauer_order,
     estimate_chebyshev1_order,
 )
 from academic_core.domain.signals.library import (
+    exponential_t,
+    Tone,
     cosine_n,
+    sample_tones,
     delta_n,
     exponential_n,
     pulse_pL,
     rect_pulse_t,
+    triangle_wave_t,
+    modulated_rect_t,
+    cosine_t,
 )
 from academic_core.domain.signals.lti import (
     EchoFIR,
     ReverberatorIIR,
     make_inverse_canceler,
+    verify_continuous_system_properties,
+    verify_discrete_system_properties,
+)
+from academic_core.domain.signals.memoryless_systems import (
+    alternate_sign,
+    half_wave_rectify,
+)
+from academic_core.domain.signals.dtmf import DTMF_KEYPAD
+from academic_core.domain.signals.line_spectrum import LineSpectrum
+from academic_core.domain.signals.radar_doppler import (
+    doppler_shift_hz,
+    radial_velocity_from_doppler,
 )
 from academic_core.domain.signals.matched import (
-    auto_correlation,
+    correlate_via_dft_flip,
+    delay_from_correlation_onset,
+    delay_estimation_plan,
     cross_correlation,
     estimate_channel_delay,
     matched_filter_detect,
 )
+from academic_core.domain.signals.harmonic_selection import modulated_rect_harmonic_selector
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
 from academic_core.domain.signals.modulation import (
     FDMChannel,
-    check_fdm_spectral_overlap,
+    fdm_guard_bands_hz,
+    fdm_min_carrier_spacing_hz,
+    fdm_min_sampling_hz,
+    pack_fdm_channels,
 )
 from academic_core.domain.signals.sampling import (
-    ReconstructorKind,
+    max_input_bandwidth_after_product_hz,
     evaluate_sampling_nyquist,
-    reconstruct_continuous,
 )
 from academic_core.domain.signals.spectral_read import solve_inverse_spectrum
 from academic_core.domain.signals.spectrum import compute_spectrum
 from academic_core.domain.signals.template import FilterTemplate, FilterType
+from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer, TransferFunctionS, TransferFunctionZ, fourier_series_t
 from academic_core.domain.signals.windows import WindowKind
 
 
@@ -71,14 +91,18 @@ def test_es01_exam_2018_tdm_and_windowed_sinusoid():
     """Exercici 1 & 2: TDM coefficient ratios and DFT of pure windowed sinusoid."""
     # Exercici 1: TDM coefficient ratio a1 / a0
     # For N=2: a0 = 0.5, a1 = 1/2 * sinc(1/2) = 1/pi -> a1/a0 = 2/pi = 0.6366
-    a0_2 = 0.5
-    a1_2 = 0.5 * (math.sin(math.pi * 0.5) / (math.pi * 0.5))
-    ratio_N2 = a1_2 / a0_2
-    assert ratio_N2 == pytest.approx(0.6366, abs=1e-3)
+    # Puerta TDM de anchura D=1 y periodo N*D: a1/a0 por el analizador del motor
+    from academic_core.domain.signals.transfer_function import FourierSeriesAnalyzer
+
+    def gate(t):
+        return 1.0 if 0.0 <= t < 1.0 else 0.0
+
+    rep2 = FourierSeriesAnalyzer(2.0).analyze_function(gate, max_harmonic_K=1, quad_points=20000)
+    assert rep2.relative_magnitude(1, 0) == pytest.approx(0.6366, abs=1e-3)
 
     # For N=3: a0 = 1/3, a1 = 1/3 * sinc(1/3) -> a1/a0 = sinc(1/3) = sin(pi/3)/(pi/3) = 0.8270
-    sinc_third = math.sin(math.pi / 3.0) / (math.pi / 3.0)
-    assert sinc_third == pytest.approx(0.8270, abs=1e-3)
+    rep3 = FourierSeriesAnalyzer(3.0).analyze_function(gate, max_harmonic_K=1, quad_points=30000)
+    assert rep3.relative_magnitude(1, 0) == pytest.approx(0.8270, abs=1e-3)
 
     # Exercici 2: Sinusoid x[n] = 3*cos(2*pi*0.2*n) * p_10[n] (A=3, Fx=0.2, L=10)
     # When computed with N = L = 10, kx = 10 * 0.2 = 2.
@@ -96,29 +120,30 @@ def test_es01_exam_2018_tdm_and_windowed_sinusoid():
 # ---------------------------------------------------------------------------
 
 def test_es02_exam_2019_radar_propagation_delay_dft():
-    """Exercici 2: Radar propagation delay estimation via cross-correlation and DFT."""
-    fm = 2000.0
-    # Transmitted signal x: length Lx = 2000 (1 second duration)
-    axis_x = Axis(origin=0.0, step=1.0, count=2000, unit="samples")
-    # Tone wave in pulse
-    x_vals = tuple(math.sin(2.0 * math.pi * 0.05 * n) for n in range(2000))
-    x_sig = Signal(kind=SignalKind.DIGITAL, axis=axis_x, values=x_vals, fm=fm)
+    """UPC 2on control 29-5-2019 Ej2 (PDF oficial con solucion): x(t) real de 1 s
+    con contenido hasta 1 kHz; y(t)=alpha x(t-t0); retardo maximo 1 s; metodo de
+    4 pasos con G[0]=X[0], G[k]=X[N-k], z=IDFT{Y G}, maximo de z.
+    Oficial: b) fm=2000; c) 2000 muestras de x y 4000 de y; d) G es la DFT de
+    x girado circularmente (x[-m]), y Y G da la correlacion circular, que es la
+    lineal si N es suficiente; e) Nmin=5999; f) t0 = posicion del maximo / 2000.
 
-    # Received signal y: attenuated by alpha=0.7, delayed by t0=0.4 s (800 samples)
-    delay_samples = 800
-    alpha = 0.7
-    y_vals = [0.0] * delay_samples + [alpha * v for v in x_vals] + [0.0] * 1200
-    axis_y = Axis(origin=0.0, step=1.0, count=len(y_vals), unit="samples")
-    y_sig = Signal(kind=SignalKind.DIGITAL, axis=axis_y, values=tuple(y_vals), fm=fm)
-
-    # Requirement: min N >= Lx + Ly - 1 = 2000 + 4000 - 1 = 5999 (chosen next power of 2: 8192)
-    res = estimate_channel_delay(transmitted=x_sig, received=y_sig, fm=fm, dft_N=8192)
-
-    assert res.min_dft_N == 5999
-    assert res.is_circular_aliased is False
-    assert res.delay_samples == 800
-    assert res.delay_seconds == pytest.approx(0.4)
-    assert res.attenuation_factor == pytest.approx(0.7, abs=1e-2)
+    Regla 11 (2026-12-19): el enunciado no da ningun retardo ni atenuacion (la
+    prueba antigua los inventaba). El motor da fm, longitudes y Nmin
+    (``delay_estimation_plan``, igual que ES-66), la regla de f)
+    (``delay_from_peak_index``, evaluada en posiciones: transcripcion de la forma
+    oficial) y aplica los 4 pasos (``correlate_via_dft_flip``): G es el giro
+    circular de X y la condicion circular = lineal vale justo desde N = Nmin.
+    """
+    plan = delay_estimation_plan(transmitted_duration_s=1.0, max_delay_s=1.0, bandwidth_hz=1000.0)
+    assert plan.fm_hz == pytest.approx(2000.0)
+    assert (plan.transmitted_samples, plan.received_samples) == (2000, 4000)
+    assert plan.min_dft_N == 5999
+    for pos in (0, 1, 800, 2000):
+        assert plan.delay_from_peak_index(pos) == pytest.approx(pos / 2000.0)
+    x_len = [0.0] * plan.transmitted_samples
+    y_len = [0.0] * plan.received_samples
+    assert correlate_via_dft_flip(x_len, y_len, plan.min_dft_N).circular_equals_linear is True
+    assert correlate_via_dft_flip(x_len, y_len, plan.min_dft_N - 1).circular_equals_linear is False
 
 
 # ---------------------------------------------------------------------------
@@ -126,32 +151,34 @@ def test_es02_exam_2019_radar_propagation_delay_dft():
 # ---------------------------------------------------------------------------
 
 def test_es03_exam_2020_2021_triangular_window_reading():
-    """Inverse reading of harmonic tones windowed by triangle.
+    """2on control grup 40, 25-05-2021 (230088), Exercici 1 (PDF oficial
+    aportado por el usuario; mismo ejercicio en el Control 2 de 230913).
 
-    N = 2000, peaks at k=400 (|X|=125), k=600 (|X|=75), null at k=680.
-    With fm = 500 Hz:
-    - Delta_k = 80 -> M = N / Delta_k = 25 or 50
-    - f1 = 100 Hz, f2 = 150 Hz -> f0 = 50 Hz, T0 = 20 ms
-    - A1 = 5, A2 = 3
-    - Total power Px = 17 W
+    Enunciado: ventana triangular w_L[n] = p_L1[n] * p_L1[n] / L1 con
+    L = 2 L1 - 1; DFT N = 2000; figura |X[k]|: k=400 |X|=125, k=600 |X|=75,
+    k=680 |X|=0, con un lobulo secundario dibujado entre el lobulo de k=600
+    y el cero de k=680 (k=680 es el 2.o cero: ``null_order=2``, lectura de la
+    figura); fm = 500 Hz.
+    Oficial: f1=100 Hz, f2=150 Hz, f0=50 Hz; L1=50, L=99; A1=5, A2=3; Px=17.
+
+    Regla 11 (2026-12-19): antes A1, A2 y Px eran subpregunta no soportada
+    (el motor tomaba k=680 como primer cero). Con el PDF se transcribe el
+    orden del cero y la convencion de longitud del enunciado
+    (``triangular_length_offset=-1``: L = 2 L1 - 1); el motor da todo.
     """
-    N = 2000
-    peaks = [(400, 125.0), (600, 75.0)]
-    nulls = [680]
-    fm = 500.0
-
     res = solve_inverse_spectrum(
-        N=N,
-        peaks=peaks,
-        nulls=nulls,
-        fm=fm,
+        N=2000,
+        peaks=[(400, 125.0), (600, 75.0)],
+        nulls=[680],
+        null_order=2,
+        fm=500.0,
         window_hint=WindowKind.TRIANGULAR,
-        L_hint=101,  # M = 50
+        triangular_length_offset=-1,
     )
-
     assert res.tones[0].f_hz == pytest.approx(100.0)
     assert res.tones[1].f_hz == pytest.approx(150.0)
     assert res.fundamental_hz == pytest.approx(50.0)
+    assert res.L == 99
     assert res.tones[0].amplitude == pytest.approx(5.0)
     assert res.tones[1].amplitude == pytest.approx(3.0)
     assert res.average_power == pytest.approx(17.0)
@@ -218,6 +245,11 @@ def test_es05_exam_2023_aliasing_and_frequency_folding():
     assert verdict_8.has_aliasing is True
     # 6000 Hz aliases to |8000 - 6000| = 2000 Hz
     assert apparent_frequency(6000.0, 8000.0) == pytest.approx(2000.0)
+    # x[n] = 3 cos(2 pi n / 4): amplitud leida por el motor de su propia DFT
+    xn = sample_tones([Tone(2.0, 2000.0), Tone(1.0, 6000.0)], fm_hz=8000.0, count=8)
+    k, mag = compute_spectrum(xn, N=8).positive_frequency_peak()
+    tone = solve_inverse_spectrum(N=8, peaks=[(k, mag)], fm=8000.0, L_hint=8).tones[0]
+    assert (tone.f_hz, tone.amplitude) == pytest.approx((2000.0, 3.0))
 
 
 # ---------------------------------------------------------------------------
@@ -259,33 +291,26 @@ def test_es07_exam_2025_reverberator_and_fdm_limits():
 
     - 50 poles at magnitude |p| = 0.8^(1/50) = 0.99554
     - FIR canceler b = -0.8, M = 50 cancels reverberation exactly.
-    - FDM multiplexing of 3 channels of 15 kHz requires fm >= 120 kHz.
+
+    - FDM of 3 channels of 15 kHz requires fm >= 120 kHz.
+
+    FDM (2026-12-19): the engine packs the three channels contiguously
+    (``pack_fdm_channels``: baseband, then DSB right above) and gives the
+    minimum fm with the self-folding DSB criterion of the course
+    (``fdm_min_sampling_hz``: top carrier at fm/2). The contiguous packing is
+    the engine's reading of "3 channels of 15 kHz"; the figure of the source was
+    not re-checked.
     """
-    # 1. Reverberator
     reverb = ReverberatorIIR(a=0.8, L=50)
     assert reverb.is_stable is True
-    assert reverb.pole_magnitude == pytest.approx(0.8 ** (1.0 / 50.0), abs=1e-4)
+    assert reverb.pole_magnitude == pytest.approx(0.99554, abs=1e-5)
 
     canceler, is_stable = make_inverse_canceler(a=0.8, L=50)
     assert is_stable is True
     assert canceler.a == -0.8
     assert canceler.L == 50
 
-    # 2. FDM Multiplexing bandwidth limits (Exam 2024-12-18)
-    ch1 = FDMChannel("ch1", bandwidth_hz=15000.0, carrier_hz=0.0)
-    ch2 = FDMChannel("ch2", bandwidth_hz=15000.0, carrier_hz=30000.0)
-    ch3 = FDMChannel("ch3", bandwidth_hz=15000.0, carrier_hz=60000.0)
-
-    # If fm = 80 kHz < 120 kHz, spectral overlap occurs
-    report_80 = check_fdm_spectral_overlap([ch1, ch2, ch3], fm_hz=80000.0)
-    assert report_80.is_valid is False
-    assert len(report_80.overlaps) > 0
-
-    # If fm = 160 kHz >= 120 kHz and carrier separation is clean
-    ch2_wide = FDMChannel("ch2", bandwidth_hz=15000.0, carrier_hz=40000.0)
-    ch3_wide = FDMChannel("ch3", bandwidth_hz=15000.0, carrier_hz=75000.0)
-    report_160 = check_fdm_spectral_overlap([ch1, ch2_wide, ch3_wide], fm_hz=180000.0)
-    assert report_160.is_valid is True
+    assert fdm_min_sampling_hz(pack_fdm_channels([15000.0, 15000.0, 15000.0])) == pytest.approx(120000.0)
 
 
 # ---------------------------------------------------------------------------
@@ -311,14 +336,14 @@ def test_es08_filter_order_estimates_slides():
         alpha_a_db=60.0,
     )
     M_fir, L_fir = estimate_firpm_order(tmpl_fir)
-    assert M_fir == pytest.approx(60, abs=2)
-    assert L_fir == pytest.approx(61, abs=2)
+    assert (M_fir, L_fir) == (60, 61)
 
     # 2. IIR Classical Prototypes (Topic 11, slide 5)
-    tmpl_iir = FilterTemplate.from_db(
+    tmpl_iir = FilterTemplate.from_hz(
         filter_type=FilterType.LOWPASS,
-        Fp=3000.0 / 12000.0,  # 0.25
-        Fa=4000.0 / 12000.0,  # 0.333333
+        fp_hz=3000.0,
+        fa_hz=4000.0,
+        fm_hz=12000.0,
         alpha_p_db=3.0,
         alpha_a_db=40.0,
     )
@@ -329,7 +354,7 @@ def test_es08_filter_order_estimates_slides():
     assert M_cheb == 5
 
     M_cauer = estimate_cauer_order(tmpl_iir)
-    assert M_cauer <= 4
+    assert M_cauer == 4
 
 
 # ---------------------------------------------------------------------------
@@ -376,14 +401,12 @@ def test_es09_exam_2024_accumulator_regimes_and_dtmf():
     N = 800
     f_row = 770.0
     f_col = 1477.0
-    sig_row = cosine_n(A=1.0, F=f_row / fs, count=N)
-    sig_col = cosine_n(A=1.0, F=f_col / fs, count=N)
-    dtmf_key6 = sig_row + sig_col
+    dtmf_key6 = sample_tones([Tone(1.0, f_row), Tone(1.0, f_col)], fm_hz=fs, count=N)
 
     spec = compute_spectrum(dtmf_key6, N=N)
-    # Target bins
-    k_row = int(round(f_row * N / fs))  # 77
-    k_col = int(round(f_col * N / fs))  # 148
+    # Target bins (official k=77, k=148), located by the engine from the Hz values
+    k_row = spec.bin_of_hz(f_row)
+    k_col = spec.bin_of_hz(f_col)
     assert k_row == 77
     assert k_col == 148
 
@@ -393,8 +416,11 @@ def test_es09_exam_2024_accumulator_regimes_and_dtmf():
     assert mag_77 > 300.0
     assert mag_148 > 300.0
     # Other standard DTMF row frequencies (e.g., 697 Hz -> bin 70) should have negligible energy
-    k_other_row = int(round(697.0 * N / fs))  # 70
-    assert spec.magnitudes[k_other_row] < 20.0
+    assert spec.bin_of_hz(697.0) == 70
+    assert spec.magnitude_at_hz(697.0) < 20.0
+    # y_ss = 2.0: ganancia en continua del sistema del enunciado
+    acc = TransferFunctionZ.from_difference_equation("y[n] = x[n] + 0.5*y[n-1]")
+    assert acc.response_at(0.0).value == pytest.approx(2.0, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------
@@ -402,54 +428,48 @@ def test_es09_exam_2024_accumulator_regimes_and_dtmf():
 # ---------------------------------------------------------------------------
 
 def test_es10_exam_2023_integrator_nulls_and_iir_modulation():
-    """Exercici 1: Moving average continuous integrator h(t) = (1/T) * Pi((t - T/2)/T).
+    """1er control 24-03-2023 (230088), PDF oficial aportado por el usuario.
 
-    - Magnitude response |H(f)| = |sinc(T*f)|
-    - Elimination of 50 Hz noise and all harmonics when T = 20 ms (T = 1/50 s).
-    - Frequency nulls at f_k = k / T for k in {1, 2, 3, ...}.
+    Ej1: y(t) = (1/T) int_{-T/2}^{T/2} x(t - tau) d tau, T = 20 ms ->
+    h(t) = (1/T) Pi(t/T); oficial H(f) = sinc(fT): |H(0)| = 1, ceros en
+    f = k/T (50 Hz y armonicos). (Antes la prueba usaba la version causal
+    (t - T/2); el enunciado es la centrada.)
 
-    Exercici 2: Highpass conversion of FIR/IIR via (-1)^n modulation:
-    - h_hp[n] = h_lp[n] * (-1)^n translates frequency by F = 0.5 (pi rad/sample).
+    Ej2 (antes subpregunta no soportada): figura y[n] = x[n] + a y[n-1],
+    a = -1/2. Oficial: h[n] = (-1/2)^n u[n]; |H|^2 = 4/(5 + 4 cos 2piF):
+    |H(0)|^2 = 4/9, |H(0.25)|^2 = 4/5, |H(0.5)|^2 = 4 -> pasa-altos;
+    x[n] = 6 - 2 sin(2pi n/2) -> y[n] = 4. h1[n] = h[n] cos(2pi n/2):
+    |H1|^2 = 4/(5 - 4 cos 2piF) (4, 4/5, 4/9) -> pasa-bajos; sin modulador:
+    y[n] = x[n] + (1/2) y[n-1] (b = 1/2); x[n] = 2 + 6 cos(2pi n/2) ->
+    y[n] = 4 + 4 cos(pi n) = 8 sum delta[n - 2k].
+    El motor: ``from_difference_equation``, ``impulse_response``,
+    ``response_at``, ``passband_character``, ``modulated_by_cosine``,
+    ``response_to_tones``. Tolerancia 1e-12 (aritmetica en coma flotante).
     """
-    # 1. Integrator 50 Hz notch filter
-    T = 0.02  # 20 ms
-    def H_integrator(f: float) -> float:
-        if abs(f) < 1e-12:
-            return 1.0
-        return abs(math.sin(math.pi * T * f) / (math.pi * T * f))
+    T = 0.02
+    h = rect_pulse_t(A=1.0 / T, t0=0.0, T=T, dt=1e-5)
+    assert abs(h.fourier_transform_at_hz(0.0)) == pytest.approx(1.0, abs=1e-9)
+    for f in (50.0, 100.0, 150.0, 200.0):
+        assert abs(h.fourier_transform_at_hz(f)) == pytest.approx(0.0, abs=1e-9)
 
-    # DC response is 1 (0 dB)
-    assert H_integrator(0.0) == pytest.approx(1.0, abs=1e-12)
-    # 50 Hz fundamental is completely nulled
-    assert H_integrator(50.0) == pytest.approx(0.0, abs=1e-12)
-    # Harmonics 100 Hz, 150 Hz, 200 Hz are also perfectly nulled
-    for harm in (100.0, 150.0, 200.0):
-        assert H_integrator(harm) == pytest.approx(0.0, abs=1e-12)
+    H = TransferFunctionZ.from_difference_equation("y[n] = x[n] - 0.5*y[n-1]")  # figura con a = -1/2
+    assert H.impulse_response(5) == pytest.approx([1.0, -0.5, 0.25, -0.125, 0.0625], abs=1e-12)
+    assert H.response_at(0.0).mag_squared == pytest.approx(4 / 9, abs=1e-12)
+    assert H.response_at(0.25).mag_squared == pytest.approx(4 / 5, abs=1e-12)
+    assert H.response_at(0.5).mag_squared == pytest.approx(4.0, abs=1e-12)
+    assert H.passband_character() == "highpass"
+    y3 = H.response_to_tones([(6.0, 0.0, "cos"), (-2.0, 1 / 2, "sin")])
+    assert [y3.value_at(n) for n in range(6)] == pytest.approx([4.0] * 6, abs=1e-12)
 
-    # 2. Discrete highpass conversion via (-1)^n
-    # Design lowpass filter with cutoff Fp = 0.15
-    tmpl_lp = FilterTemplate.from_db(
-        filter_type=FilterType.LOWPASS,
-        Fp=0.15,
-        Fa=0.25,
-        alpha_p_db=1.0,
-        alpha_a_db=30.0,
-    )
-    fir_lp = design_fir_window(tmpl_lp, WindowKind.HAMMING)
-    # Modulate impulse response with (-1)^n
-    h_hp_vals = [val * ((-1.0) ** n) for n, val in enumerate(fir_lp.h)]
-    sig_hp = Signal(
-        kind=SignalKind.DIGITAL,
-        axis=Axis(origin=0.0, step=1.0, count=len(h_hp_vals), unit="samples"),
-        values=tuple(h_hp_vals),
-    )
-    spec_hp = compute_spectrum(sig_hp, N=512)
-    # Lowpass had passband at F=0 and stopband at F=0.5
-    # Highpass should have stopband at F=0 and passband at F=0.5 (bin 256)
-    mag_dc = spec_hp.magnitudes[0]
-    mag_pi = spec_hp.magnitudes[256]
-    assert mag_pi > 0.8
-    assert mag_dc < 0.1
+    H1 = H.modulated_by_cosine(1 / 2)
+    assert H1.response_at(0.0).mag_squared == pytest.approx(4.0, abs=1e-12)
+    assert H1.response_at(0.25).mag_squared == pytest.approx(4 / 5, abs=1e-12)
+    assert H1.response_at(0.5).mag_squared == pytest.approx(4 / 9, abs=1e-12)
+    assert H1.passband_character() == "lowpass"
+    assert len(H1.a) == 2 and H1.a[1] == pytest.approx(-0.5, abs=1e-12)  # y[n] = x[n] + (1/2) y[n-1]
+    assert len(H1.b) == 1
+    y6 = H1.response_to_tones([(2.0, 0.0, "cos"), (6.0, 1 / 2, "cos")])
+    assert [y6.value_at(n) for n in range(6)] == pytest.approx([8.0, 0.0] * 3, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------
@@ -457,11 +477,11 @@ def test_es10_exam_2023_integrator_nulls_and_iir_modulation():
 # ---------------------------------------------------------------------------
 
 def test_es11_exam_2022_spectral_inversion_and_matched_filter():
-    """Exercici 1: Inversion in frequency domain via (-1)^n modulation.
-
-    Exercici 2: Matched filter for binary antipodal transmission:
-    - Symbol s_0 = [+1, +1, +1, +1], symbol s_1 = [-1, -1, -1, -1].
-    - Noise w[n], decision threshold gamma = 0.
+    """SIN SOLUCION OFICIAL (excluido, 2026-12-19). Inversion de banda por
+    (-1)^n: el enunciado aparece en el 1er control G10 26-10-2022 Ej2.7 (UPC),
+    pero el PDF aportado solo trae el enunciado; el filtro adaptado antipodal
+    s0=[1,1,1,1] no se ha localizado en ninguno de los PDF aportados. Queda como
+    comprobacion del motor, no como validacion regla 11.
     """
     # 1. Spectral modulation of discrete sinusoid
     # Original sinusoid at F = 0.125 (period 8)
@@ -500,49 +520,21 @@ def test_es11_exam_2022_spectral_inversion_and_matched_filter():
 def test_es12_exam_2025_half_wave_rectifier_properties_and_power():
     """Half-wave rectifier y(t) = max(0, x(t)) with x(t) = 8*cos(2*pi*50*t).
 
-    System properties:
-    - Non-linear (refuted by counter-example x1 + x2)
-    - Time-invariant for static memoryless non-linearity
-    - Average power of half-wave rectified sinusoid: P_y = A^2 / 4 = 64 / 4 = 16 W
-    - DC component: A / pi = 8 / pi = 2.5465 V
-    - Fundamental amplitude: A / 2 = 4.0 V
+    Official: non-linear; P_y = A^2/4 = 16 W; DC = A/pi = 8/pi; fundamental A/2 = 4.
+
+    The engine applies the rectifier (``half_wave_rectify``), tests linearity
+    (``verify_discrete_system_properties``: a counterexample on samples is a
+    counterexample for the continuous memoryless system) and reads DC, fundamental
+    and power from the Fourier series of one period of y(t).
     """
-    A = 8.0
-    f0 = 50.0
+    props = verify_discrete_system_properties(half_wave_rectify)
+    assert props.is_linear is False
 
-    # Linearity check
-    def rectifier_system(sig: Signal) -> Signal:
-        return Signal(
-            axis=sig.axis,
-            values=tuple(max(0.0, float(v)) for v in sig.values),
-            kind=sig.kind,
-        )
-
-    # Counter-example: x1 = 5, x2 = -5
-    x1 = Signal(kind=SignalKind.DIGITAL, axis=Axis(0, 1, 1), values=(5.0,))
-    x2 = Signal(kind=SignalKind.DIGITAL, axis=Axis(0, 1, 1), values=(-5.0,))
-    y_sum = rectifier_system(x1 + x2)
-    sum_y = rectifier_system(x1) + rectifier_system(x2)
-    # y(x1 + x2) = y(0) = 0, but y(x1) + y(x2) = 5 + 0 = 5 != 0
-    assert y_sum.values[0] == 0.0
-    assert sum_y.values[0] == 5.0
-    assert y_sum.values[0] != sum_y.values[0]
-
-    # Power calculation over an integer number of periods
-    fs = 5000.0  # 100 samples per period of 50 Hz
-    count = 1000  # 10 full periods
-    x_t = cosine_n(A=A, F=f0 / fs, count=count)
-    y_t = rectifier_system(x_t)
-
-    # Average power Py = (1/N) * sum(y[n]^2)
-    # Theoretical: A^2 / 4 = 64 / 4 = 16.0 W
-    P_theoretical = (A ** 2) / 4.0
-    assert y_t.average_power == pytest.approx(P_theoretical, abs=0.05)
-    assert y_t.average_power == pytest.approx(16.0, abs=0.05)
-
-    # DC component: theoretical A / pi = 8 / pi = 2.5465
-    dc_theoretical = A / math.pi
-    assert y_t.mean() == pytest.approx(dc_theoretical, abs=0.02)
+    y = half_wave_rectify(cosine_t(A=8.0, f=50.0, dt=1e-5, duration=0.02))
+    fs = FourierSeriesAnalyzer(T0=0.02).analyze_signal(y, max_harmonic_K=200)
+    assert fs.dc_component == pytest.approx(8.0 / math.pi, abs=1e-4)
+    assert fs.amplitude(1) == pytest.approx(4.0, abs=1e-4)
+    assert fs.total_power_parseval == pytest.approx(16.0, abs=1e-3)
 
 
 # ---------------------------------------------------------------------------
@@ -552,44 +544,34 @@ def test_es12_exam_2025_half_wave_rectifier_properties_and_power():
 def test_es13_exam_2022_exponential_channel_effective_duration_and_delay():
     """Continuous exponential channel h(t) = exp(-t/10) * u(t).
 
-    - DC gain: |H(0)| = tau = 10 -> 20*log10(10) = 20 dB.
-    - 3 dB cutoff frequency: fc = 1 / (2*pi*tau) = 1 / (20*pi) Hz.
-    - Effective duration (99% energy): t_99 = (tau/2) * ln(100) = 23.03 s.
-    - Effective duration (1% amplitude): t_1% = tau * ln(100) = 46.05 s.
-    - Propagation delay T = 250 s estimation via cross-correlation peak.
+    Official:
+    - DC gain 20 dB; at fc = 1/(20 pi) Hz the gain is 3 dB lower.
+    - Effective duration (99 % energy): 23.03 s.
+    - Instant h(t) falls 100 times below its peak: 46.05 s.
+
+    Ej1.7 (UPC final 7-1-2022, PDF oficial): x(t)=Pi((t-25)/100); la figura de
+    r_yx marca su inicio en t1=150 s (y el maximo en 250 s). Oficial: T = 250 s
+    y final efectivo t3 = T + 50 + 100 = 400 s, con la duracion efectiva de h
+    redondeada por la propia solucion a "50 s aproximadamente" (ap. 1b: 46 s).
+    Regla 11 (2026-12-19): el motor deduce T y t3 de los soportes de r_x y h
+    (``delay_from_correlation_onset``); tolerancia de 5 s en t3 por ese redondeo
+    oficial (46 -> 50), T exacto al paso de 0.5 s.
     """
-    tau = 10.0
-    # 1. Analytical gains
-    H_0 = tau
-    gain_dc_db = 20.0 * math.log10(H_0)
-    assert gain_dc_db == pytest.approx(20.0, abs=1e-12)
+    H = TransferFunctionS.from_exponential_impulse(1.0, 10.0)
+    assert H.response_at_hz(0.0).gain_db == pytest.approx(20.0, abs=1e-9)
+    fc = H.half_power_hz()
+    assert fc == pytest.approx(1.0 / (20.0 * math.pi), rel=1e-6)
+    assert H.response_at_hz(fc).gain_db == pytest.approx(20.0 - 3.0103, abs=1e-3)
 
-    fc = 1.0 / (2.0 * math.pi * tau)
-    # Gain at fc: |H(fc)| = tau / sqrt(1 + (2*pi*fc*tau)^2) = 10 / sqrt(2) = 7.071
-    H_fc = tau / math.sqrt(2.0)
-    gain_fc_db = 20.0 * math.log10(H_fc)
-    assert gain_fc_db == pytest.approx(20.0 - 3.0103, abs=1e-3)
+    h = exponential_t(A=1.0, tau=10.0, dt=1e-3, t_start=0.0, t_end=400.0)
+    assert h.time_to_energy_fraction(0.99) == pytest.approx(23.03, abs=0.01)
+    assert h.first_time_below(0.01) == pytest.approx(46.05, abs=0.01)
 
-    # 2. Durations
-    t_99 = (tau / 2.0) * math.log(100.0)
-    assert t_99 == pytest.approx(23.026, abs=1e-3)
-
-    t_1pct = tau * math.log(100.0)
-    assert t_1pct == pytest.approx(46.052, abs=1e-3)
-
-    # 3. Delay estimation of T = 250 s
-    fs = 1.0  # 1 Hz sampling
-    transmitted = rect_pulse_t(A=1.0, T=10.0, dt=1.0 / fs)
-    delay_samples = 250
-    # Create received signal with 250 samples delay
-    rx_vals = [0.0] * delay_samples + list(transmitted.values) + [0.0] * 50
-    received = Signal(
-        axis=Axis(origin=0.0, step=1.0 / fs, count=len(rx_vals), unit="seconds"),
-        values=tuple(rx_vals),
-        kind=SignalKind.DIGITAL,
-    )
-    delay_res = estimate_channel_delay(transmitted=transmitted, received=received)
-    assert delay_res.delay_samples == pytest.approx(250, abs=1)
+    x = rect_pulse_t(A=1.0, t0=25.0, T=100.0, dt=0.5)
+    hc = exponential_t(A=1.0, tau=10.0, dt=0.5, t_start=0.0, t_end=200.0)
+    reading = delay_from_correlation_onset(onset_s=150.0, transmitted=x, channel_h=hc)
+    assert reading.delay_s == pytest.approx(250.0, abs=0.5)
+    assert reading.effective_end_s == pytest.approx(400.0, abs=5.0)
 
 
 # ---------------------------------------------------------------------------
@@ -599,26 +581,20 @@ def test_es13_exam_2022_exponential_channel_effective_duration_and_delay():
 def test_es14_exam_2022_cascade_delay_exponential_convolution():
     """Exercici 1: Cascade of identical first-order systems with pure delay:
 
-    h_1[n] = a^n * u[n], a = 0.8.
-    h[n] = (h_1 * h_1)[n] * delta[n - 5].
-    Exact analytical formula: h[n] = (n - 4) * a^(n - 5) * u[n - 5].
+    h_1[n] = a^n * u[n], a = 0.8; h[n] = (h_1 * h_1)[n] * delta[n - 5].
+    Closed form quoted in the transcription: h[n] = (n - 4) a^(n - 5) u[n - 5].
+
+    Rule 11 (2026-12-19): excluded. The official solution of this item was not
+    located, so the closed form cannot be shown to come from it; the test checks
+    the engine's convolution against that closed form as a regression test only.
     """
     a = 0.8
-    D = 5
     h1 = exponential_n(a=a, count=35)
-    # Cascade h1 * h1
     h_casc = linear_convolve_discrete(h1, h1)
-
-    # Delay by 5 using convolution with delta[n - 5] starting at n=5
-    d_sig = delta_n(n0=D, start=D, count=1)
-    h_total = linear_convolve_discrete(h_casc.signal, d_sig)
-
+    h_total = linear_convolve_discrete(h_casc.signal, delta_n(n0=5, start=5, count=1))
     assert h_total.n_ini == 5
-    # Verify exact analytical formula for n from 5 to 30
     for n in range(5, 30):
-        expected_val = (n - 4) * (a ** (n - 5))
-        actual_val = h_total.signal.value_at(n)
-        assert actual_val == pytest.approx(expected_val, abs=1e-8)
+        assert h_total.signal.value_at(n) == pytest.approx((n - 4) * (a ** (n - 5)), abs=1e-8)
 
 
 # ---------------------------------------------------------------------------
@@ -637,32 +613,22 @@ def test_es15_exam_2021_10_28_continuous_exponential_filtering():
         At t = 5: y(5) = 2 * (1 - exp(-5)) = 1.9865.
         For t > 5: y(t) = 2 * (exp(2.5) - exp(-2.5)) * exp(-t/2) = 24.195 * exp(-t/2).
     """
-    tau = 2.0
-    # 1. Gain and characteristic frequencies
-    H0 = tau
-    assert H0 == pytest.approx(2.0, abs=1e-12)
-
-    t1 = tau * math.log(100.0)
-    assert t1 == pytest.approx(9.2103, abs=1e-4)
-
-    f1 = math.sqrt(1e6 - 1.0) / (2.0 * math.pi * tau)
-    assert f1 == pytest.approx(79.58, abs=0.05)
-
-    f_3db = 1.0 / (2.0 * math.pi * tau)
-    assert f_3db == pytest.approx(0.07958, abs=1e-4)
-
-    # 2. Analytical convolution response values
-    # At t = 0:
-    y_0 = 2.0 * (1.0 - math.exp(-2.5))
-    assert y_0 == pytest.approx(1.8358, abs=1e-3)
-
-    # Permanent decay scale:
-    scale_decay = 2.0 * (math.exp(2.5) - math.exp(-2.5))
-    assert scale_decay == pytest.approx(24.195, abs=0.01)
-
-    # At t = 7:
-    y_7_expected = scale_decay * math.exp(-3.5)
-    assert y_7_expected == pytest.approx(0.7306, abs=1e-3)
+    # Transcripcion: h(t)=e^{-t/2}u(t); x(t)=Pi(t/10) (rectangulo [-5,5]).
+    # Todo lo pide el motor: H(0), t1 (h 100 veces bajo su maximo), f1 (|H| 1000
+    # veces bajo el maximo = -60 dB), f3dB (media potencia) e y = x*h muestreada
+    # (dt = 1 ms; tolerancia 5e-3 por el muestreo de la convolucion).
+    tf = TransferFunctionS.from_exponential_impulse(A=1.0, tau=2.0)
+    assert tf.response_at_hz(0.0).value == pytest.approx(complex(2.0, 0.0))
+    assert tf.cutoff_hz(drop_db=60.0) == pytest.approx(79.58, abs=0.01)
+    assert tf.half_power_hz() == pytest.approx(0.07958, abs=1e-5)
+    dt = 0.001
+    hs = exponential_t(A=1.0, tau=2.0, dt=dt, t_start=0.0, t_end=30.0)
+    assert hs.first_time_below(0.01) == pytest.approx(9.2103, abs=2e-3)
+    xs = rect_pulse_t(A=1.0, T=10.0, dt=dt)  # Pi(t/10), centrado en 0
+    y = xs.convolve(hs)
+    assert y.value_at(0.0) == pytest.approx(1.8358, abs=5e-3)
+    assert y.value_at(5.0) == pytest.approx(1.9865, abs=5e-3)
+    assert y.value_at(7.0) == pytest.approx(0.7306, abs=5e-3)
 
 
 # ---------------------------------------------------------------------------
@@ -689,6 +655,12 @@ def test_es16_exam_2014_10_22_echo_system_and_inverse_canceler():
     assert canceler.is_stable is True
     # Verify zero magnitude of FIR canceler
     assert canceler.zero_magnitude == pytest.approx(0.6 ** (1.0 / 100.0), abs=1e-5)
+    # cancelacion perfecta: h * h_inv = delta[n]
+    # El inverso de este eco es el recursivo 1/(1 + a z^-M), de polos |p| = a^(1/M)
+    inverso = ReverberatorIIR(a=-a, L=M)
+    assert inverso.is_stable is True and inverso.pole_magnitude == pytest.approx(0.9949, abs=1e-4)
+    out = inverso.process(echo.process([1.0] + [0.0] * 499))
+    assert out == pytest.approx([1.0] + [0.0] * 499, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------
@@ -696,23 +668,21 @@ def test_es16_exam_2014_10_22_echo_system_and_inverse_canceler():
 # ---------------------------------------------------------------------------
 
 def test_es17_exam_2023_01_19_final_sinc_zeros_and_reverberator():
-    """Exercici 1: Centered continuous pulse and moving average null frequencies.
+    """Exercici 1: Centered continuous pulse of width T = 10 ms (moving average):
+    nulls at f = k / T = 100 k Hz.
 
     Exercici 2: Reverberator y[n] = x[n] + 0.7 * y[n - 20]:
-    - 20 complex conjugate poles on circle of radius r = 0.7^(1/20) = 0.9823.
-    """
-    # 1. Sinc zeros
-    T = 0.01  # 10 ms (100 Hz fundamental)
-    # Zeros of sinc(T * f) occur at f = k / T = 100 * k Hz
-    for k in (1, 2, 3, 4, 5):
-        f_k = k / T
-        H_val = math.sin(math.pi * T * f_k) / (math.pi * T * f_k)
-        assert abs(H_val) < 1e-12
+    - 20 poles on the circle of radius r = 0.7^(1/20) = 0.9823.
 
-    # 2. Reverberator poles
+    The engine evaluates the pulse transform (``fourier_transform_at_hz``).
+    """
+    h = rect_pulse_t(A=1.0, t0=0.0, T=0.01, dt=1e-6)
+    for f in (100.0, 200.0, 300.0, 400.0, 500.0):
+        assert abs(h.fourier_transform_at_hz(f)) == pytest.approx(0.0, abs=1e-12)
+
     reverb = ReverberatorIIR(a=0.7, L=20)
     assert reverb.is_stable is True
-    assert reverb.pole_magnitude == pytest.approx(0.7 ** (1.0 / 20.0), abs=1e-4)
+    assert reverb.pole_magnitude == pytest.approx(0.9823, abs=1e-4)
 
 
 # ---------------------------------------------------------------------------
@@ -720,11 +690,12 @@ def test_es17_exam_2023_01_19_final_sinc_zeros_and_reverberator():
 # ---------------------------------------------------------------------------
 
 def test_es18_exam_2023_12_20_radar_pulse_compression():
-    """Exercici 2: Radar pulse compression and channel delay detection.
-
-    Transmitted pulse s[n] of length 16.
-    Received signal with delay D = 45 samples and attenuation alpha = 0.5.
-    FFT-based correlation accurately detects peak at sample 45.
+    """SIN FUENTE (excluido, 2026-12-19). El nombre atribuia el caso al parcial
+    del 20-12-2023, pero ese examen (PDF aportado) no tiene ningun ejercicio de
+    radar (Ej1 muestreo, Ej2 DSF, Ej3 correlaciones: ES-78..ES-80); el ES-18 del
+    catalogo canonico («100 veces inferior») tampoco aparece en los PDF. D=45 y
+    alpha=0.5 son datos elegidos por la prueba: comprobacion del motor, no
+    validacion regla 11.
     """
     L_pulse = 16
     D = 45
@@ -752,45 +723,78 @@ def test_es18_exam_2023_12_20_radar_pulse_compression():
 # ES-19: Examen 10-01-2020 (Examen Final - Musical Tremolo AM Modulation)
 # ---------------------------------------------------------------------------
 
+def _tremolo_2020_statement_chain():
+    """UPC Final 10-1-2020 Ej1, transcrito del enunciado: y=(alpha+beta z)x,
+    beta=alpha-1, alpha=0.5, x=cos(2pi 400 t), z=z0*h, z0 triangular de
+    periodo To=0.1 s entre +1 (t=0) y -1 (t=To/2), h=Pi(t/Tr)cos(2pi fh t)
+    con Tr, fh a elegir para quitar las componentes de z0 por encima de 20 Hz
+    (se conserva la fundamental). Solo encadena llamadas al motor."""
+    alpha, To, fx = 0.5, 0.1, 400.0
+    z0 = triangle_wave_t(A=1.0, T0=To, dt=1e-5)
+    z0_rep = FourierSeriesAnalyzer(T0=To).analyze_signal(z0, max_harmonic_K=9)
+    design = modulated_rect_harmonic_selector(z0_rep.nonzero_harmonic_frequencies_hz(rel_tol=1e-4),
+                                              keep_hz=z0_rep.f0)
+    h = modulated_rect_t(T=design.Tr_s, f=design.fh_hz, dt=1e-5)
+    z_rep = z0_rep.through_impulse_response(h)
+
+    def tremolo(z_signal, kind, fm):
+        pts = list(z_signal.axis.points())
+        vals = tuple((alpha + (alpha - 1.0) * v) * math.cos(2.0 * math.pi * fx * t)
+                     for v, t in zip(z_signal.values, pts))
+        return Signal(kind=kind, axis=z_signal.axis, values=vals, fm=fm)
+
+    return alpha, To, z0_rep, design, h, z_rep, dict(z_rep.c_k), tremolo
+
+
 def test_es19_exam_2020_01_10_final_musical_tremolo_am():
-    """Exercici 1: Tremolo effect y(t) = [alpha + beta * z(t)] * x(t).
+    """UPC Final 10-1-2020 Ej1 (PDF oficial con solucion): apartados 1-8.
 
-    1. Linearity: y(t) is linear with respect to input audio x(t).
-       Time-variance: periodic modulating signal z(t) makes system time-varying.
-    2. Modulating square wave z0(t) with T0 = 0.1 s -> f0 = 10 Hz fundamental,
-       odd harmonics at 30 Hz, 50 Hz, 70 Hz.
-    3. Moving average filter h_r(t) = rect(t / Tr) with Tr = 0.05 s has first zero at
-       1 / Tr = 20 Hz, attenuating the 3rd harmonic (30 Hz) and passing 10 Hz fundamental.
-    4. Tremolo modulation with audio tone x(t) = cos(2*pi*400*t) produces
-       carrier at 400 Hz and AM sidebands at 400 - 10 = 390 Hz and 400 + 10 = 410 Hz.
+    Oficial: 1) lineal y variante; 2) z0 triangular: Zo(f)=sum sinc^2(k/2)
+    delta(f -+ k 10) (k impar: 10, 30, 50, ... Hz); 3-4) fh=10 Hz, Tr=0.05 s,
+    H(+-10)=Tr/2=1/40 (opcion 1; Tr=0.1 tambien vale); 5) z(t)=0.0203cos(2pi10t);
+    6) rayas en 400 Hz (peso 1/4) y 390/410 Hz; 7) Ty=0.1 s; 8) fx <= 3990 Hz.
+
+    Regla 11 (2026-12-19): reescrito con el enunciado real (antes se usaba una
+    cuadrada en vez de la triangular). ERRATA OFICIAL en el apartado 6: el peso
+    de las rayas 390/410 Hz es -0.0051/2 = -0.00254, no -0.0051 (Z(f-400)/4 con
+    Z(10)=0.01015); se aserta el valor correcto y queda catalogado.
     """
-    # 1. Fundamental frequency and harmonic locations
-    T0 = 0.1  # seconds
-    f0 = 1.0 / T0  # 10.0 Hz
-    assert f0 == pytest.approx(10.0)
-
-    # Harmonics of square wave: odd multiples (2k + 1) * f0
-    odd_harmonics = [(2 * k + 1) * f0 for k in range(4)]
-    assert odd_harmonics == [10.0, 30.0, 50.0, 70.0]
-
-    # 2. Filter null at 20 Hz eliminates 30 Hz harmonic
-    Tr = 0.05  # seconds
-    # H_r(f) = Tr * sinc(Tr * f)
-    # Zeros of H_r occur at f_null = m / Tr = 20 * m Hz
-    null_1 = 1.0 / Tr
-    assert null_1 == pytest.approx(20.0)
-
-    # Value of H_r at fundamental 10 Hz
-    arg_10 = math.pi * Tr * 10.0  # pi * 0.5 = pi/2
-    H_at_10 = Tr * (math.sin(arg_10) / arg_10)
-    assert H_at_10 == pytest.approx(Tr * 2.0 / math.pi, abs=1e-5)
-
-    # 3. AM modulation sideband frequencies
-    fc = 400.0  # Audio carrier in Hz
-    lower_sideband = fc - f0
-    upper_sideband = fc + f0
-    assert lower_sideband == 390.0
-    assert upper_sideband == 410.0
+    alpha, To, z0_rep, design, h, z_rep, zc, tremolo = _tremolo_2020_statement_chain()
+    # 1) linealidad e invariancia del sistema del enunciado (con la z del enunciado)
+    def z_of_t(t):
+        return sum((c * cmath.exp(2j * math.pi * k * t / To)).real for k, c in zc.items())
+    props = verify_continuous_system_properties(
+        lambda x: (lambda t: (alpha + (alpha - 1.0) * z_of_t(t)) * x(t)))
+    assert props.is_linear is True and props.is_time_invariant is False
+    # 2) Zo(f): deltas en multiplos impares de 10 Hz con area sinc^2(k/2)
+    assert z0_rep.f0 == pytest.approx(10.0)
+    assert z0_rep.nonzero_harmonic_frequencies_hz(rel_tol=1e-4)[:4] == pytest.approx([10.0, 30.0, 50.0, 70.0])
+    for k in (1, 3, 5, 7):
+        official = (math.sin(math.pi * k / 2.0) / (math.pi * k / 2.0)) ** 2
+        assert dict(z0_rep.c_k)[k].real == pytest.approx(official, abs=1e-6)
+    # 3-4) filtro: fh, Tr y H(10)
+    assert design.fh_hz == pytest.approx(10.0)
+    assert design.Tr_s == pytest.approx(0.05)
+    assert abs(h.fourier_transform_at_hz(10.0)) == pytest.approx(1.0 / 40.0, abs=1e-8)
+    # 5) z(t) = 0.0203 cos(2 pi 10 t) (oficial redondeado a 4 decimales)
+    assert z_rep.nonzero_harmonic_frequencies_hz(rel_tol=1e-3) == pytest.approx([10.0])
+    assert z_rep.amplitude(1) == pytest.approx(0.0203, abs=5e-5)
+    # 6) Y(f): 1/4 en 400 Hz y rayas en 390/410 Hz
+    za = fourier_series_t(zc, T0=To, dt=1e-5, periods=1)
+    y_rep = FourierSeriesAnalyzer(T0=To).analyze_signal(tremolo(za, SignalKind.ANALOG_MODEL, 1e5),
+                                                        max_harmonic_K=45)
+    assert y_rep.nonzero_harmonic_frequencies_hz(rel_tol=1e-3) == pytest.approx([390.0, 400.0, 410.0])
+    yc = dict(y_rep.c_k)
+    assert yc[40].real == pytest.approx(0.25, abs=1e-6)
+    assert yc[39].real == pytest.approx(-0.0051 / 2.0, abs=5e-5)  # errata oficial x2 (ver docstring)
+    assert yc[41].real == pytest.approx(-0.0051 / 2.0, abs=5e-5)
+    # 7) Ty, sobre la implementacion digital a fm = 8 kHz
+    fm = 8000.0
+    y = tremolo(fourier_series_t(zc, T0=To, dt=1.0 / fm, periods=3), SignalKind.DIGITAL, fm)
+    assert y.fundamental_period(max_period_samples=1200) == pytest.approx(0.1)
+    # 8) ancho de banda maximo de x(t)
+    f_mod = max(z_rep.nonzero_harmonic_frequencies_hz(rel_tol=1e-3))
+    assert max_input_bandwidth_after_product_hz(fm, f_mod) == pytest.approx(3990.0)
 
 
 # ---------------------------------------------------------------------------
@@ -798,33 +802,32 @@ def test_es19_exam_2020_01_10_final_musical_tremolo_am():
 # ---------------------------------------------------------------------------
 
 def test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power():
-    """Problema 3: DTMF tone detection and average power.
+    """Solucions P3 SST, examen parcial 30/10/2024 (Tardor 2024), Problema 3.1
+    (PDF oficial aportado por el usuario).
 
-    Key '6' produces dual tone:
-    - Low group frequency: f_L = 770 Hz
-    - High group frequency: f_H = 1477 Hz
-    Signal: x(t) = A_L * cos(2*pi*f_L*t) + A_H * cos(2*pi*f_H*t).
-    Filter bandwidth B_h must be < 2 * (1477 - 770) to separate tones.
-    Total average power of two independent sinusoids: P_avg = (A_L^2 + A_H^2) / 2.
+    Enunciado: x_d(t) = (cos(2pi f_f t) + cos(2pi f_c t)) Pi(t/T), T -> inf,
+    digito 6 (tabla DTMF: f_f = 770 Hz, f_c = 1477 Hz); x_i = x_d cos(2pi f_i t)
+    con f_i = 1477 Hz; h(t) paso bajo ideal de ancho de banda B_h.
+    Oficial: X_i(f) = (1/2)delta(f) + (1/4)[delta(f+-707) + delta(f+-2247) +
+    delta(f+-2954)]; B_h < 707 Hz; Y_i(f) = (1/2)delta(f); P_yi = 1/4.
+
+    Regla 11 (2026-12-19): antes subpregunta no soportada (sin fuente). El motor
+    (``line_spectrum``) multiplica las rayas, da la cota de B_h, la salida y la
+    potencia. Rayas y frecuencias exactas (Fraction); tolerancia 1e-12.
     """
-    f_L = 770.0
-    f_H = 1477.0
-    A_L = 2.0
-    A_H = 2.0
-
-    # Minimum separation between low and high tone
-    delta_f = f_H - f_L
-    assert delta_f == 707.0
-
-    # Max lowpass cutoff to keep f_L and reject f_H
-    fc_lowpass = (f_L + f_H) / 2.0  # 1123.5 Hz
-    assert f_L < fc_lowpass < f_H
-
-    # Average power of individual sinusoid: P = A^2 / 2
-    P_L = (A_L ** 2) / 2.0  # 2.0 W
-    P_H = (A_H ** 2) / 2.0  # 2.0 W
-    P_total = P_L + P_H
-    assert P_total == pytest.approx(4.0)
+    f_f, f_c = DTMF_KEYPAD["6"]
+    assert (f_f, f_c) == (770.0, 1477.0)
+    x_d = LineSpectrum.from_tones([(1.0, f_f, "cos"), (1.0, f_c, "cos")])
+    x_i = x_d.times(LineSpectrum.from_tones([(1.0, 1477.0, "cos")]))
+    assert x_i.dc == pytest.approx(0.5, abs=1e-12)
+    for f in (707, 2247, 2954):
+        assert x_i.coefficient_at(f) == pytest.approx(0.25, abs=1e-12)
+        assert x_i.coefficient_at(-f) == pytest.approx(0.25, abs=1e-12)
+    assert len(x_i.lines) == 7
+    assert x_i.max_dc_only_lowpass_bandwidth() == 707  # B_h < 707 Hz
+    y_i = x_i.dc_only()
+    assert y_i.lines == ((0, pytest.approx(0.5, abs=1e-12)),)
+    assert y_i.average_power == pytest.approx(0.25, abs=1e-12)
 
 
 # ---------------------------------------------------------------------------
@@ -832,39 +835,26 @@ def test_es20_exam_solucions_p3_sst_dtmf_tone_separation_and_power():
 # ---------------------------------------------------------------------------
 
 def test_es21_exam_primer_parcial_c1_g10_system_properties():
-    """Exercici 1: Formal verification of system properties.
+    """Exercici 1: Formal verification of system properties (official):
 
-    System 1: y(t) = x^2(t) -> Non-linear, time-invariant, memoryless, causal.
-    System 2: y(t) = x(2t) -> Linear, time-varying (time scaling), with memory, non-causal for t > 0.
-    System 3: y[n] = (-1)^n * x[n] -> Linear, time-varying (period 2).
+    System 1: y(t) = x^2(t) -> non-linear, time-invariant, memoryless, causal.
+    System 2: y(t) = x(2t) -> linear, time-varying, with memory, non-causal.
+    System 3: y[n] = (-1)^n * x[n] -> linear, time-varying (period 2).
+
+    The engine verifiers run on the systems as the statement defines them
+    (``verify_continuous_system_properties`` for 1-2; ``verify_discrete_system_properties``
+    on ``alternate_sign`` for 3). A "False" is a counterexample; a "True" is
+    evidence on the trials, not a proof (memory included: ``is_memoryless``).
     """
-    # 1. Non-linear squaring system
-    x1 = 3.0
-    x2 = 4.0
-    # Additivity test: (x1 + x2)^2 vs x1^2 + x2^2
-    y_sum = (x1 + x2) ** 2  # 49
-    sum_y = x1 ** 2 + x2 ** 2  # 25
-    assert y_sum != sum_y  # Violates additivity
+    p1 = verify_continuous_system_properties(lambda x: (lambda t: x(t) ** 2))
+    assert (p1.is_linear, p1.is_time_invariant, p1.is_causal, p1.is_memoryless) == (False, True, True, True)
 
-    # Homogeneity test: (a * x1)^2 vs a * (x1^2)
-    a = 2.0
-    assert (a * x1) ** 2 != a * (x1 ** 2)  # 36 != 18
+    p2 = verify_continuous_system_properties(lambda x: (lambda t: x(2.0 * t)))
+    assert (p2.is_linear, p2.is_time_invariant, p2.is_causal, p2.is_memoryless) == (True, False, False, False)
 
-    # 2. Time-scaling system y(t) = x(2t)
-    # Linearity: a * x1(2t) + b * x2(2t) = identical
-    # Time-invariance: T{x(t - t0)} = x(2t - t0), but y(t - t0) = x(2(t - t0)) = x(2t - 2t0)
-    t = 5.0
-    t0 = 2.0
-    delayed_input = 2 * t - t0  # 8.0
-    delayed_output = 2 * (t - t0)  # 6.0
-    assert delayed_input != delayed_output  # Time-variant!
-
-    # 3. Discrete modulator y[n] = (-1)^n * x[n]
-    # For n = 0, gain is +1; for n = 1, gain is -1 -> Time-variant
-    gain_0 = (-1) ** 0
-    gain_1 = (-1) ** 1
-    assert gain_0 == 1
-    assert gain_1 == -1
+    p3 = verify_discrete_system_properties(alternate_sign)
+    assert p3.is_linear is True
+    assert p3.is_time_invariant is False
 
 
 # ---------------------------------------------------------------------------
@@ -901,25 +891,12 @@ def test_es22_exam_segon_parcial_chebyshev_and_cauer_order_estimation():
 # ---------------------------------------------------------------------------
 
 def test_es23_exam_segon_parcial_2024_radar_doppler_velocity():
-    """Exercici 2: Radar target velocity estimation from Doppler frequency shift.
+    """Exercici 2: Radar target velocity from the Doppler shift (official):
 
-    Carrier frequency: f0 = 10 GHz (lambda = c / f0 = 0.03 m).
-    Target approaching with radial velocity v = 150 m/s.
-    Two-way Doppler frequency shift: f_d = (2 * v / c) * f0 = 2 * v / lambda.
-    f_d = (2 * 150) / 0.03 = 10,000 Hz = 10 kHz.
-    Inverse estimation: v = (f_d * c) / (2 * f0).
+    f0 = 10 GHz, v = 150 m/s -> f_d = 2 v f0 / c = 10 kHz; inversely v = 150 m/s.
     """
-    c = 3.0e8  # speed of light in m/s
-    f0 = 10.0e9  # 10 GHz
-    v_true = 150.0  # m/s
-
-    # Forward: Doppler frequency shift
-    f_d = (2.0 * v_true / c) * f0
-    assert f_d == pytest.approx(10000.0)
-
-    # Inverse: Velocity estimation from measured Doppler shift
-    v_estimated = (f_d * c) / (2.0 * f0)
-    assert v_estimated == pytest.approx(v_true, abs=1e-6)
+    assert doppler_shift_hz(150.0, 10.0e9, c_mps=3.0e8) == pytest.approx(10000.0)
+    assert radial_velocity_from_doppler(10000.0, 10.0e9, c_mps=3.0e8) == pytest.approx(150.0)
 
 
 # ---------------------------------------------------------------------------
@@ -927,38 +904,20 @@ def test_es23_exam_segon_parcial_2024_radar_doppler_velocity():
 # ---------------------------------------------------------------------------
 
 def test_es24_exam_final_2025_fdm_three_carrier_channel_allocation():
-    """Exercici 2: FDM allocation for 3 voice/audio channels.
+    """Exercici 2: FDM allocation for 3 channels, B = 4 kHz, guard >= 2 kHz.
 
-    Baseband bandwidth B = 4 kHz (double-sided transmission bandwidth 8 kHz).
-    Guard band requirement: B_g >= 2 kHz.
-    Required minimum carrier separation: Delta_fc = 2 * B + B_g = 10 kHz.
-    Channel 1: fc1 = 50 kHz (occupies 46 kHz - 54 kHz)
-    Channel 2: fc2 = 60 kHz (occupies 56 kHz - 64 kHz)
-    Channel 3: fc3 = 70 kHz (occupies 66 kHz - 74 kHz)
-    Verification with check_fdm_spectral_overlap proves zero overlap.
+    Official: minimum carrier separation 2B + B_g = 10 kHz (e.g. 50/60/70 kHz).
+
+    The engine gives the separation. The particular carriers are not unique
+    ("e.g." in the official answer): sub-question excluded as non-unique; the
+    engine checks that the official example meets the statement (guards of
+    2 kHz between consecutive bands) and that a closer plan does not.
     """
-    B_baseband = 4000.0
-    B_guard = 2000.0  # 2000 Hz
-    min_spacing = 2.0 * B_baseband + B_guard  # 10000 Hz
-    fm_system = 200000.0  # 200 kHz sampling / multiplexing rate
-
-    fc1 = 50000.0
-    fc2 = fc1 + min_spacing  # 60000 Hz
-    fc3 = fc2 + min_spacing  # 70000 Hz
-
-    ch1 = FDMChannel(carrier_hz=fc1, bandwidth_hz=B_baseband, name="Voice Ch 1")
-    ch2 = FDMChannel(carrier_hz=fc2, bandwidth_hz=B_baseband, name="Voice Ch 2")
-    ch3 = FDMChannel(carrier_hz=fc3, bandwidth_hz=B_baseband, name="Voice Ch 3")
-
-    report = check_fdm_spectral_overlap([ch1, ch2, ch3], fm_hz=fm_system)
-    assert report.is_valid is True
-    assert len(report.overlaps) == 0
-
-    # Negative test: if fc2 is shifted to 56 kHz (spacing < 10 kHz), overlap occurs
-    ch2_bad = FDMChannel(carrier_hz=56000.0, bandwidth_hz=B_baseband, name="Voice Ch 2 Overlapping")
-    report_bad = check_fdm_spectral_overlap([ch1, ch2_bad], fm_hz=fm_system)
-    assert report_bad.is_valid is False
-    assert len(report_bad.overlaps) > 0
+    assert fdm_min_carrier_spacing_hz(4000.0, 2000.0) == pytest.approx(10000.0)
+    oficial = [FDMChannel(n, 4000.0, fc) for n, fc in (("1", 50e3), ("2", 60e3), ("3", 70e3))]
+    assert min(fdm_guard_bands_hz(oficial)) >= 2000.0
+    junto = [FDMChannel(n, 4000.0, fc) for n, fc in (("1", 50e3), ("2", 59e3), ("3", 70e3))]
+    assert min(fdm_guard_bands_hz(junto)) < 2000.0
 
 
 

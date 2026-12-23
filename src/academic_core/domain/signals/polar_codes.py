@@ -3,6 +3,8 @@ import math
 from typing import List, Sequence, Tuple
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.convolutional_codes import _check_bits
+from academic_core.domain.signals.errors import require_finite
+from .errors import fail_closed
 
 # ---------------------------------------------------------------------------
 # Codigo polar + decodificacion SC
@@ -56,8 +58,10 @@ def _polar_encode_recursive(u: List[int]) -> List[int]:
     return [left[i] ^ right[i] for i in range(n // 2)] + right
 
 
+@fail_closed
 def polar_encode(info_bits: Sequence[int], n: int, frozen: Sequence[int]) -> List[int]:
     """Codificacion polar: coloca la informacion en posiciones no congeladas."""
+    require_finite("polar_encode", locals())
     data = _check_bits(info_bits)
     frozen_set = set(frozen)
     if len(data) != n - len(frozen_set):
@@ -110,6 +114,7 @@ def polar_sc_decode(llrs: Sequence[float], frozen: Sequence[int]) -> Tuple[List[
 
     Devuelve (bits_de_informacion, palabra_reconstruida).
     """
+    require_finite("polar_sc_decode", locals())
     n = len(llrs)
     if n < 2 or (n & (n - 1)) != 0:
         raise SignalsError(SignalsStatus.INVALID, "La longitud LLR debe ser potencia de dos >= 2")

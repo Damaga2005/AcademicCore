@@ -230,11 +230,18 @@ def network_transfer(problem, solution, input_source: str, input_ep: Endpoint,
             f"transfer input must be an independent V/I source, got "
             f"{kept.type!r}"
         )
-    derived = deactivate_sources(problem.circuit, keep=input_source)
-    fresh = Circuit(f"{problem.circuit.name}+tin-{input_source.upper()}")
-    for c in derived:
-        fresh.add(c)
-    res = solve_ac(fresh, problem.operating_point.frequency)
+    has_other_indep = any(
+        c.type.upper() in ("V", "I") and c.ref.upper() != input_source.upper()
+        for c in problem.circuit.components
+    )
+    if not has_other_indep:
+        res = solution
+    else:
+        derived = deactivate_sources(problem.circuit, keep=input_source)
+        fresh = Circuit(f"{problem.circuit.name}+tin-{input_source.upper()}")
+        for c in derived:
+            fresh.add(c)
+        res = solve_ac(fresh, problem.operating_point.frequency)
     kind = _kind_for(input_ep, output_ep)
     tag_in = " (deactivation: all independents except " \
         f"{input_source.upper()} set to 0V-short/removed)"
@@ -429,7 +436,7 @@ def frequency_response(circuit, definition: ResponseDefinition,
 
     from academic_core.domain.circuits.ac.problem import build_ac_problem
     from academic_core.domain.circuits.ac.solution import ACStatus
-    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.ac.solver import solve_ac_problem
     from academic_core.domain.circuits.ac.topology import reference_net
     from academic_core.domain.circuits.math.linsolve.problem import NumericMode
 
@@ -451,7 +458,7 @@ def frequency_response(circuit, definition: ResponseDefinition,
             )
             op = ACOperatingPoint.from_frequency(freq, ground)
             problem = build_ac_problem(circuit, op, NumericMode.AUTO)
-            sol = solve_ac(circuit, freq, NumericMode.AUTO, observer)
+            sol = solve_ac_problem(problem, NumericMode.AUTO, observer)
         except Exception as exc:  # validation failures become point data
             points.append(SweepPoint(freq, _status_of(exc), None, str(exc), None))
             failures += 1

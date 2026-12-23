@@ -118,8 +118,8 @@ def material_from_data(*, designation: str, youngs_modulus_pa: object,
 
 
 _MIT_SOURCE = ("MIT 3.11 Mechanical Properties table "
-               "(web.mit.edu/course/3/3.11/www/modules/props.pdf, archivado en "
-               "docs/labs/sources/mit-3-11-props.pdf), valores a temperatura ambiente")
+               "(web.mit.edu/course/3/3.11/www/modules/props.pdf; "
+               "mit-3-11-props.pdf, sha256 en AEROSPACE_VALIDACION_OFICIAL.md), valores a temperatura ambiente")
 
 # Valores tal cual los imprime la tabla MIT (E, sigma_Y; rho en Mg/m3 = g/cm3;
 # alfa en 10^-6/K). Solo se embeben los que el motor necesita y cuya fila

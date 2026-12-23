@@ -12,11 +12,14 @@ entrada que genera quien llama (semilla en origen).
 
 from __future__ import annotations
 
+from operator import mul
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.stochastic_processes import symmetric_eigen_decomposition
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -37,10 +40,6 @@ def _regressor(x: Sequence[float], n: int, L: int) -> List[float]:
     return [float(x[n - k]) if n - k >= 0 else 0.0 for k in range(L)]
 
 
-def _dot(a: Sequence[float], b: Sequence[float]) -> float:
-    return sum(float(u) * float(v) for u, v in zip(a, b))
-
-
 def lms_filter(
     x: Sequence[float],
     d: Sequence[float],
@@ -55,6 +54,7 @@ def lms_filter(
     NLMS: w += mu * e * u / (||u||^2 + eps), estable para 0 < mu < 2.
     LMS: w += mu * e * u (mu debe cumplir 0 < mu < 2/lambda_max(R)).
     """
+    require_finite("lms_filter", locals())
     algo = algorithm.lower().strip()
     if algo not in ("lms", "nlms"):
         raise SignalsError(SignalsStatus.INVALID, "algorithm debe ser 'lms' o 'nlms'")
@@ -72,12 +72,12 @@ def lms_filter(
     snapshots: List[List[float]] = []
     for n in range(len(x)):
         u = _regressor(x, n, filter_len)
-        yv = _dot(w, u)
+        yv = sum(map(mul, w, u))
         e = float(d[n]) - yv
         y_out.append(yv)
         err.append(e)
         if algo == "nlms":
-            denom = _dot(u, u) + 1e-12
+            denom = sum(map(mul, u, u)) + 1e-12
             gain = step_size / denom
         else:
             gain = step_size
@@ -111,13 +111,13 @@ def rls_filter(
     err: List[float] = []
     for n in range(len(x)):
         u = _regressor(x, n, filter_len)
-        yv = _dot(w, u)
+        yv = sum(map(mul, w, u))
         e = float(d[n]) - yv
         y_out.append(yv)
         err.append(e)
         # k = P u / (lam + u^T P u)
-        Pu = [sum(P[i][j] * u[j] for j in range(L)) for i in range(L)]
-        denom = lam + _dot(u, Pu)
+        Pu = [sum(map(mul, row, u)) for row in P]
+        denom = lam + sum(map(mul, u, Pu))
         if denom <= 0:
             raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Denominador RLS no positivo")
         gain = [v / denom for v in Pu]
@@ -125,17 +125,17 @@ def rls_filter(
             w[i] += gain[i] * e
         # P = (P - k u^T P) / lam, simetrizada para evitar deriva numerica
         # (con olvido lambda<1 la asimetria se amplifica sin esta correccion).
+        # one pass in place: both off-diagonal updates are computed before either entry is overwritten
         for i in range(L):
-            for j in range(L):
-                P[i][j] = (P[i][j] - gain[i] * Pu[j]) / lam
-        for i in range(L):
+            row, gi, qi = P[i], gain[i], Pu[i]
+            row[i] = (row[i] - gi * qi) / lam
             for j in range(i + 1, L):
-                avg = 0.5 * (P[i][j] + P[j][i])
-                P[i][j] = avg
-                P[j][i] = avg
+                other = P[j]
+                row[j] = other[i] = 0.5 * ((row[j] - gi * Pu[j]) / lam + (other[i] - gain[j] * qi) / lam)
     return AdaptiveFilterResult(coeffs_final=w, output=y_out, error=err, algorithm="rls", step_size=lam, filter_len=filter_len, weight_snapshots=[])
 
 
+@engine_entry
 def lms_stability_bound(covariance: Sequence[Sequence[float]]) -> Tuple[float, float]:
     """(mu_max_media, mu_practico): 2/lambda_max y 2/tr(R) (rapida)."""
     values, _vecs = symmetric_eigen_decomposition([list(row) for row in covariance])
@@ -146,8 +146,10 @@ def lms_stability_bound(covariance: Sequence[Sequence[float]]) -> Tuple[float, f
     return 2.0 / lam_max, (2.0 / tr if tr > 0 else float("inf"))
 
 
+@fail_closed
 def lms_misadjustment(mu: float, covariance: Sequence[Sequence[float]]) -> float:
     """Misadjustment LMS (aprox. clasica): M ~ mu*tr(R) / (2 - mu*tr(R))."""
+    require_finite("lms_misadjustment", locals())
     tr = sum(float(covariance[i][i]) for i in range(len(covariance)))
     denom = 2.0 - mu * tr
     if denom <= 0:
@@ -162,8 +164,10 @@ def nlms_misadjustment(mu: float) -> float:
     return mu / (2.0 - mu)
 
 
+@fail_closed
 def learning_curve_mse(errors: Sequence[float], window: int = 128) -> List[float]:
     """MSE suavizada por ventana deslizante (media de e^2 en cada ventana)."""
+    require_finite("learning_curve_mse", locals())
     if window < 1:
         raise SignalsError(SignalsStatus.INVALID, "window debe ser >= 1")
     sq = [float(e) * float(e) for e in errors]
@@ -179,8 +183,24 @@ def learning_curve_mse(errors: Sequence[float], window: int = 128) -> List[float
     return out
 
 
+def steady_state_mse(errors: Sequence[float], tail: int) -> float:
+    """MSE de régimen permanente: media de e^2 en las ultimas ``tail`` muestras.
+
+    Added 2026-12-19 (SIG-GAP-03: la pestaña Wiener lo calculaba a mano).
+    """
+    require_finite("steady_state_mse", locals())
+    if int(tail) != tail or tail < 1:
+        raise SignalsError(SignalsStatus.INVALID, "tail debe ser un entero >= 1")
+    errs = [float(e) for e in errors]
+    if len(errs) < tail:
+        raise SignalsError(SignalsStatus.INVALID, "hay menos muestras de error que tail")
+    seg = errs[-int(tail):]
+    return sum(e * e for e in seg) / len(seg)
+
+
 def estimate_convergence_time(mse_curve: Sequence[float], steady_state: float, tolerance_fraction: float = 0.1) -> int:
     """Primera muestra desde la que la curva queda dentro de la tolerancia final."""
+    require_finite("estimate_convergence_time", locals())
     if not mse_curve:
         raise SignalsError(SignalsStatus.EMPTY, "Curva vacia")
     thr = steady_state * (1.0 + tolerance_fraction)
@@ -190,6 +210,7 @@ def estimate_convergence_time(mse_curve: Sequence[float], steady_state: float, t
     return 0
 
 
+@engine_entry
 def adaptive_system_identification(
     x: Sequence[float],
     d: Sequence[float],
@@ -201,6 +222,7 @@ def adaptive_system_identification(
     return lms_filter(x, d, filter_len, step_size, algorithm=algorithm)
 
 
+@engine_entry
 def adaptive_noise_cancellation(
     primary: Sequence[float],
     reference: Sequence[float],
@@ -212,8 +234,10 @@ def adaptive_noise_cancellation(
     return lms_filter(reference, primary, filter_len, step_size, algorithm=algorithm)
 
 
+@fail_closed
 def coefficient_misalignment(coeffs: Sequence[float], true_coeffs: Sequence[float]) -> float:
     """||w - h||^2 / ||h||^2 (desalineacion de coeficientes)."""
+    require_finite("coefficient_misalignment", locals())
     if len(coeffs) != len(true_coeffs) or not true_coeffs:
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Coeficientes y verdad con igual longitud no nula")
     num = sum((float(a) - float(b)) ** 2 for a, b in zip(coeffs, true_coeffs))

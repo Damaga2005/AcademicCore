@@ -12,6 +12,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
+from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
+    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 from academic_core.ui.theme import current_tokens
 from academic_core.ui.signals_plot_common import _tok
 
@@ -144,9 +149,11 @@ class BodePlotWidget(QWidget):
         p.drawText(QRectF(plot_mag.right() - 80, plot_mag.top() + 4, 76, 14), int(Qt.AlignmentFlag.AlignRight), "|H(f)| [dB]")
 
         # 2. Phase or Group Delay Subplot
-        if self.show_group_delay and self.group_delay_samples:
-            min_gd = min(0.0, min(self.group_delay_samples) - 0.5)
-            max_gd = max(4.0, max(self.group_delay_samples) + 0.5)
+        gd_fin = finite_values(self.group_delay_samples or [])
+        if self.show_group_delay and gd_fin:
+            # NaN = undefined delay (zero/pole on the unit circle): gap in the curve
+            min_gd = min(0.0, min(gd_fin) - 0.5)
+            max_gd = max(4.0, max(gd_fin) + 0.5)
             span_gd = max(1.0, max_gd - min_gd)
 
             def sy_gd(g: float) -> float:
@@ -158,9 +165,10 @@ class BodePlotWidget(QWidget):
                 p.setPen(QPen(QColor(tk.hairline), 1, Qt.PenStyle.DashLine))
                 p.drawLine(QPointF(plot_pha.left(), y_zero_gd), QPointF(plot_pha.right(), y_zero_gd))
 
-            gd_pts = [QPointF(sx(f), sy_gd(g)) for f, g in zip(self.freqs, self.group_delay_samples)]
             p.setPen(QPen(_tok("success_ink"), 1.8))
-            p.drawPolyline(QPolygonF(gd_pts))
+            for run in finite_runs(self.freqs, self.group_delay_samples):
+                if len(run) >= 2:
+                    p.drawPolyline(QPolygonF([QPointF(sx(f), sy_gd(g)) for f, g in run]))
 
             # Y-axis ticks in samples
             p.setFont(QFont(p.font().family(), 7))
@@ -225,18 +233,18 @@ class BodePlotWidget(QWidget):
                     p.drawLine(QPointF(xp, plot_mag.top()), QPointF(xp, plot_mag.bottom()))
                     p.drawLine(QPointF(xp, plot_pha.top()), QPointF(xp, plot_pha.bottom()))
                     p.setPen(QColor(tk.secondary))
-                    lbl = f"10^{dec}" if dec != 0 else "1"
+                    lbl = f"10^{dec}"  # same format as the exporter (decade 0 = "10^0")
                     p.drawText(QRectF(xp - 20, plot_pha.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), lbl)
         else:
-            step_f = span_f / 5.0
-            for i in range(6):
-                f_val = min_f + i * step_f
+            for f_val in nice_ticks(min_f, min_f + span_f, 6):
+                if not (min_f - 1e-9 * span_f <= f_val <= min_f + span_f * (1 + 1e-9)):
+                    continue
                 xp = sx(f_val)
                 p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
                 p.drawLine(QPointF(xp, plot_mag.top()), QPointF(xp, plot_mag.bottom()))
                 p.drawLine(QPointF(xp, plot_pha.top()), QPointF(xp, plot_pha.bottom()))
                 p.setPen(QColor(tk.secondary))
-                p.drawText(QRectF(xp - 20, plot_pha.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{f_val:.2g}")
+                p.drawText(QRectF(xp - 30, plot_pha.bottom() + 4, 60, 16), int(Qt.AlignmentFlag.AlignCenter), fmt_tick(f_val))
 
 
 def export_bode_svg(
@@ -247,14 +255,25 @@ def export_bode_svg(
     width: int = 500,
     height: int = 300,
 ) -> str:
-    """Generate scalable vector SVG for stacked Bode plot (Mag & Phase)."""
+    """Generate scalable vector SVG for stacked Bode plot (Mag & Phase).
+
+    Contract (SIG-GAP-02): frequency axis is logarithmic when all
+    frequencies are > 0 and span ≥ 8× (decade labels ``10^k``), linear
+    otherwise; both axes carry numeric labels (``tick-x``, ``tick-mag``,
+    ``tick-pha``) on the same maps as the traces (``data-mag`` /
+    ``data-pha`` polylines); the phase range adapts to the data in 90°
+    multiples (unwrapped phase stays visible); non-finite samples break the
+    trace; both traces are clipped to their panels.
+    """
     ml, mr, mt, mb = 55, 20, 32, 28
     pw = width - ml - mr
     ph_sub = (height - mt - mb) / 2.0 - 6
-    if not freqs or not mag_db:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
+    f_ok = [f for f in freqs if is_finite(f)]
+    mag_runs = finite_runs(freqs, mag_db)
+    if not f_ok or not mag_runs:
+        return svg_empty(width, height)
 
-    min_f, max_f = min(freqs), max(freqs)
+    min_f, max_f = min(f_ok), max(f_ok)
     span_f = max(1e-6, max_f - min_f)
     is_log_f = min_f > 0.0 and (max_f / min_f) >= 8.0
 
@@ -270,48 +289,67 @@ def export_bode_svg(
         def sx(f: float) -> float:
             return ml + (f - min_f) / span_f * pw
 
-    min_db, max_db = min(mag_db) - 3.0, max(mag_db) + 3.0
+    mags = [y for run in mag_runs for _, y in run]
+    min_db, max_db = min(mags) - 3.0, max(mags) + 3.0
     span_db = max(1.0, max_db - min_db)
+    mag_top = mt
+    pha_top = mt + ph_sub + 12
 
     def sy_mag(db: float) -> float:
-        return mt + ph_sub - (db - min_db) / span_db * ph_sub
+        return mag_top + ph_sub - (db - min_db) / span_db * ph_sub
 
-    min_deg = -180.0
-    span_deg = 360.0
+    pha_runs = finite_runs(freqs, phase_deg)
+    phases = [y for run in pha_runs for _, y in run]
+    if phases:
+        min_deg = math.floor(min(phases) / 90.0) * 90.0
+        max_deg = math.ceil(max(phases) / 90.0) * 90.0
+        if max_deg - min_deg < 90.0:
+            max_deg = min_deg + 90.0
+    else:
+        min_deg, max_deg = -180.0, 180.0
+    span_deg = max_deg - min_deg
 
     def sy_pha(deg: float) -> float:
-        return (mt + ph_sub + 12 + ph_sub) - (deg - min_deg) / span_deg * ph_sub
+        return pha_top + ph_sub - (deg - min_deg) / span_deg * ph_sub
+
+    step_deg = 45.0 if span_deg <= 180.0 else 90.0 if span_deg <= 540.0 else 180.0
+    pha_ticks = [min_deg + k * step_deg for k in range(int(round(span_deg / step_deg)) + 1)]
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
-        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<rect x="{ml}" y="{mt + ph_sub + 12}" width="{pw}" height="{ph_sub}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
-        f'<text x="{ml + 6}" y="{mt + 14}f" fill="{_C.accent}" font-size="8" font-weight="bold">|H(f)| [dB]</text>',
-        f'<text x="{ml + 6}" y="{mt + ph_sub + 26}f" fill="{_C.success_ink}" font-size="8" font-weight="bold">∠H(f) [°]</text>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("bode-mag-clip", ml, mag_top, pw, ph_sub),
+        svg_clip_def("bode-pha-clip", ml, pha_top, pw, ph_sub),
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{svg_text(title)}</text>',
+        f'<rect x="{ml}" y="{mag_top}" width="{pw}" height="{ph_sub}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{pha_top}" width="{pw}" height="{ph_sub}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<text x="{ml + 6}" y="{mt + 14}" fill="{_C.accent}" font-size="8" font-weight="bold">|H(f)| [dB]</text>',
+        f'<text x="{ml + 6}" y="{pha_top + 14}" fill="{_C.success_ink}" font-size="8" font-weight="bold">∠H(f) [°]</text>',
     ]
+    svg += svg_y_ticks(nice_ticks(min_db, max_db, 4), sy_mag, ml, ml + pw, axis="mag",
+                       color=_C.secondary, grid_color=_C.hairline)
+    svg += svg_y_ticks(pha_ticks, sy_pha, ml, ml + pw, axis="pha",
+                       color=_C.secondary, grid_color=_C.hairline)
 
-    # Frequency decade lines
     if is_log_f:
-        start_dec = math.floor(log_min_f)
-        end_dec = math.ceil(log_max_f)
-        for dec in range(int(start_dec), int(end_dec) + 1):
-            f_val = 10.0 ** dec
-            if min_f <= f_val <= max_f:
-                xp = sx(f_val)
-                svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph_sub}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-                svg.append(f'<line x1="{xp:.1f}" y1="{mt + ph_sub + 12}" x2="{xp:.1f}" y2="{mt + 2 * ph_sub + 12}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
-                lbl = f"10^{dec}" if dec != 0 else "1"
-                svg.append(f'<text x="{xp:.1f}" y="{mt + 2 * ph_sub + 24:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{lbl}</text>')
+        decs = [d for d in range(math.floor(log_min_f), math.ceil(log_max_f) + 1)
+                if min_f <= 10.0 ** d <= max_f * (1 + 1e-12)]
+        x_vals = [10.0 ** d for d in decs]
+        x_lbls = [f"10^{d}" for d in decs]
+    else:
+        x_vals = nice_ticks(min_f, max_f, 6)
+        x_lbls = None
+    for xv in x_vals:
+        xp = sx(xv)
+        svg.append(f'<line x1="{xp:.1f}" y1="{mag_top}" x2="{xp:.1f}" y2="{mag_top + ph_sub:.1f}" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
+    svg += svg_x_ticks(x_vals, sx, pha_top, pha_top + ph_sub, color=_C.secondary,
+                       grid_color=_C.hairline, labels=x_lbls)
 
-    mag_pts = " ".join(f"{sx(f):.1f},{sy_mag(db):.1f}" for f, db in zip(freqs, mag_db))
-    svg.append(f'<polyline points="{mag_pts}f" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
-
-    pha_pts = " ".join(f"{sx(f):.1f},{sy_pha(deg):.1f}" for f, deg in zip(freqs, phase_deg))
-    svg.append(f'<polyline points="{pha_pts}f" fill="none" stroke="{_C.success_ink}" stroke-width="1.8"/>')
+    svg.append('<g clip-path="url(#bode-mag-clip)">')
+    svg += svg_polylines(mag_runs, sx, sy_mag, f'class="data-mag" fill="none" stroke="{_C.accent}" stroke-width="2"')
+    svg.append('</g><g clip-path="url(#bode-pha-clip)">')
+    svg += svg_polylines(pha_runs, sx, sy_pha, f'class="data-pha" fill="none" stroke="{_C.success_ink}" stroke-width="1.8"')
+    svg.append('</g>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
-
-
+    return svg_portable("\n".join(svg))

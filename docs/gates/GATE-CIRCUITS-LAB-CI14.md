@@ -1,6 +1,6 @@
 # Gate — Circuitos, CI-14 «Tutor y explicación» (2026-11-15)
 
-**Estado: CI-14 hecha en su alcance salvo lo listado en §5 (el 2026-11-28, seis de los siete puntos abiertos cerrados en su alcance, §7; el LLM real sigue sin probar); no se declara «completa» ni «certificada».**
+**Estado: CI-14 hecha en su alcance salvo lo listado en §5 (el 2026-11-28, seis de los siete puntos abiertos cerrados en su alcance, §7; el LLM real sigue sin probar); no se declara «completa» ni «certificada». **Cierre con desviaciones (2026-12-15): cerrada en su alcance con las desviaciones de §8 (LLM real sin probar; CI de GitHub no ejecutada por instrucción expresa); verificación solo local.**
 Local, Linux, Python 3.13, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0). **No es CI**: la CI de GitHub no
 se ha ejecutado. Spec: `CIRCUITS_LAB.md` §16. Acompaña a `GATE-CIRCUITS-LAB-CI13-CIERRE.md` (lo que quedaba de CI-13).
 
@@ -180,3 +180,13 @@ Arquitectura: `tests/test_architecture.py tests/test_e0_execution_trace.py` → 
 
 Lo que **no** se ha demostrado: que las capas, los modos o las variantes **enseñen** (sin alumnos); el aspecto en una pantalla real;
 el LLM real; la corrección del sentido de una variante de enunciado; los modos con entradas fuera de los casos nombrados.
+
+
+## 8. Cierre con desviaciones (2026-12-15)
+
+Se declara **CI-14 cerrada con desviaciones**: verificación solo local (346 tests de
+`ci14_*` + `ci16_llm` verdes el 2026-12-15; ver gate de evidencia §14). Desviaciones
+declaradas: (1) el LLM real sigue sin probar (bloqueo de entorno, §5 punto 6: el
+proveedor existe y está apagado por defecto; su contrato está probado con falsos);
+(2) la CI de GitHub no se ha ejecutado, por instrucción expresa del usuario.
+Los modos asistido/comparación siguen siendo de DC lineal por naturaleza (§5).

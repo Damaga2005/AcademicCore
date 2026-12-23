@@ -7,17 +7,21 @@ periodic pulse trains, and discrete sequences like p_L[n] with n0 != 0.
 from __future__ import annotations
 
 import math
-from typing import Optional
+from dataclasses import dataclass
+from typing import List, Optional
 
 from academic_core.domain.signals.conv import sinc
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.model import Axis, Signal, SignalKind
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 # ---------------------------------------------------------------------------
 # Continuous / Analog Signals
 # ---------------------------------------------------------------------------
 
+@engine_entry
 def delta_t(
     t0: float = 0.0, dt: float = 0.001, t_start: float = -1.0, t_end: float = 1.0
 ) -> Signal:
@@ -28,8 +32,9 @@ def delta_t(
     axis = Axis(origin=t_start, step=dt, count=count, unit="s")
     vals = [0.0] * count
     idx = axis.index_of(t0, tol=0.51)
-    if idx is not None:
-        vals[idx] = 1.0 / dt
+    if idx is None:  # hasta 2026-12-22 devolvía una señal nula sin avisar
+        raise SignalsError(SignalsStatus.INVALID, f"el impulso en t0={t0!r} queda fuera de [{t_start}, {t_end}]")
+    vals[idx] = 1.0 / dt
     return Signal(
         kind=SignalKind.ANALOG_MODEL,
         axis=axis,
@@ -39,6 +44,7 @@ def delta_t(
     )
 
 
+@engine_entry
 def unit_step_t(
     t0: float = 0.0, dt: float = 0.001, t_start: float = -2.0, t_end: float = 5.0
 ) -> Signal:
@@ -64,6 +70,7 @@ def unit_step_t(
     )
 
 
+@fail_closed
 def rect_pulse_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -76,6 +83,7 @@ def rect_pulse_t(
 
     Support is [t0 - T/2, t0 + T/2].
     """
+    require_finite("rect_pulse_t", locals())
     if T <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Pulse width T and step dt must be > 0")
     start = t0 - T if t_start is None else t_start
@@ -101,6 +109,7 @@ def rect_pulse_t(
     )
 
 
+@engine_entry
 def tri_pulse_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -135,6 +144,7 @@ def tri_pulse_t(
     )
 
 
+@fail_closed
 def sinc_t(
     A: float = 1.0,
     t0: float = 0.0,
@@ -144,6 +154,7 @@ def sinc_t(
     t_end: float = 5.0,
 ) -> Signal:
     """Continuous normalized sinc pulse: A * sinc((t - t0)/T) = A * sin(pi*x)/(pi*x)."""
+    require_finite("sinc_t", locals())
     if T <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "T and dt must be > 0")
     count = int(round((t_end - t_start) / dt)) + 1
@@ -158,6 +169,7 @@ def sinc_t(
     )
 
 
+@fail_closed
 def exponential_t(
     A: float = 1.0,
     tau: float = 1.0,
@@ -169,6 +181,7 @@ def exponential_t(
     t_end: float = 5.0,
 ) -> Signal:
     """Continuous exponential: A*e^{-(t-t0)/tau}u(t-t0) or bilateral A*e^{-|t-t0|/tau}."""
+    require_finite("exponential_t", locals())
     if tau <= 0 or dt <= 0:
         raise SignalsError(SignalsStatus.INVALID, "tau and dt must be > 0")
     count = int(round((t_end - t_start) / dt)) + 1
@@ -196,6 +209,7 @@ def exponential_t(
     )
 
 
+@fail_closed
 def cosine_t(
     A: float = 1.0,
     f: float = 100.0,
@@ -205,6 +219,7 @@ def cosine_t(
     t_start: float = 0.0,
 ) -> Signal:
     """Continuous cosine: A * cos(2*pi*f*t + phase)."""
+    require_finite("cosine_t", locals())
     if dt <= 0 or duration <= 0:
         raise SignalsError(SignalsStatus.INVALID, "dt and duration must be > 0")
     count = int(round(duration / dt))
@@ -220,6 +235,117 @@ def cosine_t(
     )
 
 
+@fail_closed
+def square_wave_t(
+    A: float = 1.0,
+    T0: float = 1.0,
+    dt: float = 0.001,
+    duration: Optional[float] = None,
+    t_start: float = 0.0,
+    duty: float = 0.5,
+    bipolar: bool = True,
+) -> Signal:
+    """Periodic square wave of period T0: +A for 0 <= (t mod T0) < duty*T0, else -A (or 0 if not bipolar).
+
+    Samples falling exactly on a transition take the midpoint value (as the
+    Fourier series converges there). ``duration`` defaults to one period.
+    """
+    require_finite("square_wave_t", locals())
+    if T0 <= 0 or dt <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "T0 and dt must be > 0")
+    if not (0.0 < duty < 1.0):
+        raise SignalsError(SignalsStatus.INVALID, "duty must lie in (0, 1)")
+    dur = T0 if duration is None else duration
+    if dur <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "duration must be > 0")
+    count = int(round(dur / dt))
+    axis = Axis(origin=t_start, step=dt, count=count, unit="s")
+    high = float(A)
+    low = -float(A) if bipolar else 0.0
+    edge_tol = 1e-9 * T0
+    vals = []
+    for t in axis.points():
+        ph = math.fmod(t, T0)
+        if ph < 0:
+            ph += T0
+        if min(abs(ph), abs(ph - T0), abs(ph - duty * T0)) <= edge_tol:
+            vals.append(0.5 * (high + low))
+        elif ph < duty * T0:
+            vals.append(high)
+        else:
+            vals.append(low)
+    return Signal(
+        kind=SignalKind.ANALOG_MODEL,
+        axis=axis,
+        values=tuple(vals),
+        fm=1.0 / dt,
+        name=f"square({A}, T0={T0}, duty={duty})",
+    )
+
+
+@fail_closed
+def triangle_wave_t(
+    A: float = 1.0,
+    T0: float = 1.0,
+    dt: float = 0.001,
+    duration: Optional[float] = None,
+    t_start: float = 0.0,
+) -> Signal:
+    """Periodic symmetric triangle wave of period T0 between +A and -A.
+
+    Maximum +A at t = 0 (mod T0), minimum -A at t = T0/2, straight lines between
+    (i.e. A*[Lambda(t/(T0/4)) - Lambda((t-T0/2)/(T0/4))] repeated, shifted to fill
+    the period).  ``duration`` defaults to one period.
+    """
+    require_finite("triangle_wave_t", locals())
+    if T0 <= 0 or dt <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "T0 and dt must be > 0")
+    dur = T0 if duration is None else duration
+    if dur <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "duration must be > 0")
+    count = int(round(dur / dt))
+    axis = Axis(origin=t_start, step=dt, count=count, unit="s")
+    vals = []
+    for t in axis.points():
+        ph = math.fmod(t, T0)
+        if ph < 0:
+            ph += T0
+        d = min(ph, T0 - ph)  # distance to the nearest maximum, in [0, T0/2]
+        vals.append(float(A) * (1.0 - 4.0 * d / T0))
+    return Signal(
+        kind=SignalKind.ANALOG_MODEL,
+        axis=axis,
+        values=tuple(vals),
+        fm=1.0 / dt,
+        name=f"triangle({A}, T0={T0})",
+    )
+
+
+@fail_closed
+def modulated_rect_t(
+    T: float,
+    f: float,
+    dt: float = 1e-5,
+    A: float = 1.0,
+) -> Signal:
+    """h(t) = A * Pi(t/T) * cos(2 pi f t) on [-T, T] (pulse plus margin), one axis."""
+    require_finite("modulated_rect_t", locals())
+    if T <= 0 or dt <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "T and dt must be > 0")
+    rect = rect_pulse_t(A=A, t0=0.0, T=T, dt=dt)
+    pts = list(rect.axis.points())
+    carrier = Signal(
+        kind=SignalKind.ANALOG_MODEL,
+        axis=rect.axis,
+        values=tuple(math.cos(2.0 * math.pi * f * t) for t in pts),
+        fm=1.0 / dt,
+    )
+    out = rect * carrier
+    return Signal(kind=SignalKind.ANALOG_MODEL, axis=out.axis, values=out.values, fm=1.0 / dt,
+                  name=f"{A}*Pi(t/{T})*cos(2*pi*{f}*t)")
+
+
+@engine_entry
 def sine_t(
     A: float = 1.0,
     f: float = 100.0,
@@ -236,6 +362,7 @@ def sine_t(
 # Discrete / Digital Signals
 # ---------------------------------------------------------------------------
 
+@engine_entry
 def delta_n(n0: int = 0, start: int = -5, count: int = 11) -> Signal:
     """Discrete unit impulse delta[n - n0]."""
     if count <= 0:
@@ -250,6 +377,7 @@ def delta_n(n0: int = 0, start: int = -5, count: int = 11) -> Signal:
     )
 
 
+@engine_entry
 def unit_step_n(n0: int = 0, start: int = -5, count: int = 16) -> Signal:
     """Discrete unit step u[n - n0]."""
     if count <= 0:
@@ -264,6 +392,7 @@ def unit_step_n(n0: int = 0, start: int = -5, count: int = 16) -> Signal:
     )
 
 
+@engine_entry
 def pulse_pL(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0) -> Signal:
     """Discrete causal rectangular pulse p_L[n - n0].
 
@@ -290,6 +419,7 @@ def pulse_pL(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0)
     )
 
 
+@engine_entry
 def tooth_n(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0) -> Signal:
     """Discrete tooth pulse (1 - (n - n0)/L) * p_L[n - n0]."""
     if L <= 0:
@@ -312,6 +442,7 @@ def tooth_n(L: int, n0: int = 0, padding_left: int = 0, padding_right: int = 0) 
     )
 
 
+@fail_closed
 def exponential_n(
     a: float = 0.9,
     n0: int = 0,
@@ -320,6 +451,7 @@ def exponential_n(
     bilateral: bool = False,
 ) -> Signal:
     """Discrete exponential: a^{n - n0} * u[n - n0] or bilateral a^{|n - n0|}."""
+    require_finite("exponential_n", locals())
     if count <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Count must be > 0")
     axis = Axis(origin=float(start), step=1.0, count=count, unit="samples")
@@ -341,6 +473,7 @@ def exponential_n(
     )
 
 
+@fail_closed
 def cosine_n(
     A: float = 1.0,
     F: float = 0.1,
@@ -350,6 +483,7 @@ def cosine_n(
     fm: Optional[float] = None,
 ) -> Signal:
     """Discrete cosine: A * cos(2*pi*F*(n - n0) + phase)."""
+    require_finite("cosine_n", locals())
     if count <= 0:
         raise SignalsError(SignalsStatus.INVALID, "Count must be > 0")
     axis = Axis(origin=float(n0), step=1.0, count=count, unit="samples")
@@ -364,6 +498,7 @@ def cosine_n(
     )
 
 
+@engine_entry
 def sine_n(
     A: float = 1.0,
     F: float = 0.1,
@@ -380,6 +515,7 @@ def sine_n(
 # Sampling & Signal Transformations
 # ---------------------------------------------------------------------------
 
+@engine_entry
 def sample_signal(
     signal: Signal, fm: float, t_start: Optional[float] = None, t_end: Optional[float] = None
 ) -> Signal:
@@ -404,3 +540,93 @@ def sample_signal(
         unit=signal.unit,
         name=f"sampled_{signal.name}",
     )
+
+
+# ---------------------------------------------------------------------------
+# Sampled sums of tones given in Hz (statement units) — 2026-12-19
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Tone:
+    """One analog tone A*cos(2*pi*f*t + phase) (or sin), as a statement gives it.
+
+    ``n_start``/``n_end`` (sample indices, end exclusive) gate the tone, e.g. a
+    user that is only present in the second half of the window.
+    """
+
+    amplitude: float
+    freq_hz: float
+    phase: float = 0.0
+    waveform: str = "cos"
+    n_start: Optional[int] = None
+    n_end: Optional[int] = None
+
+
+@engine_entry
+def sample_tones(tones, fm_hz: float, count: int, n0: int = 0) -> Signal:
+    """x[n] = sum_i A_i cos(2*pi*f_i*n/fm + phi_i), n = n0 .. n0+count-1.
+
+    The engine does the normalization F = f/fm (aliasing included: a tone above
+    fm/2 is sampled as it is, so it folds exactly as in the statement). The
+    returned signal carries ``fm`` so spectra read in Hz.
+    """
+    try:
+        fm = float(fm_hz)
+    except (TypeError, ValueError) as exc:
+        raise SignalsError(SignalsStatus.INVALID, "fm_hz must be a real number") from exc
+    if not math.isfinite(fm) or fm <= 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "fm_hz must be finite and > 0")
+    if int(count) != count or count <= 0:
+        raise SignalsError(SignalsStatus.INVALID, "count must be a positive integer")
+    tones = list(tones)
+    if not tones:
+        raise SignalsError(SignalsStatus.INVALID, "at least one tone is required")
+    for t in tones:
+        if not isinstance(t, Tone):
+            raise SignalsError(SignalsStatus.INVALID, "tones must be Tone instances")
+        if t.waveform not in ("cos", "sin"):
+            raise SignalsError(SignalsStatus.INVALID, "waveform must be 'cos' or 'sin'")
+        if not all(math.isfinite(float(v)) for v in (t.amplitude, t.freq_hz, t.phase)):
+            raise SignalsError(SignalsStatus.INVALID, "tone parameters must be finite")
+    vals = []
+    for i in range(int(count)):
+        n = n0 + i
+        acc = 0.0
+        for t in tones:
+            if (t.n_start is not None and n < t.n_start) or (t.n_end is not None and n >= t.n_end):
+                continue
+            ph = t.phase - (math.pi / 2.0 if t.waveform == "sin" else 0.0)
+            acc += float(t.amplitude) * math.cos(2.0 * math.pi * float(t.freq_hz) * n / fm + ph)
+        vals.append(acc)
+    return Signal(
+        kind=SignalKind.DIGITAL,
+        axis=Axis(origin=float(n0), step=1.0, count=int(count), unit="samples"),
+        values=tuple(vals),
+        fm=fm,
+        name="sum of sampled tones",
+    )
+
+
+@engine_entry
+def evaluate_tones(tones, fm_hz: float, n_values) -> List[float]:
+    """sum_i A_i cos(2 pi f_i n / fm + phi_i) at real-valued n (the continuous
+    envelope drawn behind ``sample_tones``). Same validation and conventions
+    as ``sample_tones``; gating by n_start/n_end applies. Added 2026-12-19
+    (SIG-GAP-03: the sampling tab built it by hand)."""
+    tones = list(tones)
+    ns = [float(v) for v in n_values]
+    if not ns or not all(math.isfinite(v) for v in ns):
+        raise SignalsError(SignalsStatus.INVALID, "n_values must be finite and non-empty")
+    sample_tones(tones, fm_hz, 1)  # validates tones and fm
+    fm = float(fm_hz)
+    out = []
+    for n in ns:
+        acc = 0.0
+        for t in tones:
+            if (t.n_start is not None and n < t.n_start) or (t.n_end is not None and n >= t.n_end):
+                continue
+            ph = t.phase - (math.pi / 2.0 if t.waveform == "sin" else 0.0)
+            acc += float(t.amplitude) * math.cos(2.0 * math.pi * float(t.freq_hz) * n / fm + ph)
+        out.append(acc)
+    return out

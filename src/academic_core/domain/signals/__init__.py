@@ -353,6 +353,16 @@ from academic_core.domain.signals.media_compression import (
     lpc_synthesis,
     psnr_db,
 )
+from academic_core.domain.signals.jpeg_baseline import (
+    BlockCoding,
+    JpegDecodeResult,
+    code_block,
+    decode_jpeg_gray,
+    encode_jpeg_gray,
+)
+from academic_core.domain.signals.motion_compensation import MotionField, compensate, estimate_motion
+from academic_core.domain.signals.media_quality_metrics import segmental_snr_db, ssim
+from academic_core.domain.signals.media_profiles import PROFILES as MEDIA_PROFILES, MediaProfile
 from academic_core.domain.signals.fixed_point_dsp import (
     DspCostReport,
     FixedPointBiquadReport,
@@ -498,7 +508,9 @@ from academic_core.domain.signals.rf_lines import (
     calculate_mismatch_loss_db,
     calculate_propagation_constant,
     calculate_return_loss_db,
+    calculate_return_loss_db_from_load,
     calculate_vswr,
+    calculate_vswr_from_load,
     calculate_wavelength,
     cascade_abcd,
     cascade_s_matrices,
@@ -855,6 +867,19 @@ __all__ = [
     "lpc_encode",
     "lpc_synthesis",
     "compress_audio_dct",
+    # Media profiles (SIG-GAP-06)
+    "BlockCoding",
+    "JpegDecodeResult",
+    "code_block",
+    "decode_jpeg_gray",
+    "encode_jpeg_gray",
+    "MotionField",
+    "compensate",
+    "estimate_motion",
+    "segmental_snr_db",
+    "ssim",
+    "MEDIA_PROFILES",
+    "MediaProfile",
     # Fixed-point DSP
     "FixedPointFormat",
     "FixedPointValue",
@@ -1038,7 +1063,9 @@ __all__ = [
     "reflection_at_distance",
     "input_impedance_line",
     "calculate_vswr",
+    "calculate_vswr_from_load",
     "calculate_return_loss_db",
+    "calculate_return_loss_db_from_load",
     "calculate_mismatch_loss_db",
     "solve_single_stub_matching",
     "solve_double_stub_matching",

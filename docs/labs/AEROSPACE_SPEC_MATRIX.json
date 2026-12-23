@@ -1,31 +1,31 @@
 {
   "provenance": [
     {
-      "bytes": 168259,
+      "bytes": 168208,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "4bd41ebefe78f5c5ce2718077ba4f08963c01efdd34cc34c38200498ce4abc05",
+      "sha256": "7f30fe107dfe693ceb0fd018654297e4a7bdc5ac8f9d46be48a111301c9b1242",
       "source_id": "spec-maestra"
     },
     {
-      "bytes": 26283,
+      "bytes": 26013,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_SPEC_RECONCILIACION.md",
-      "sha256": "1984556fbe78cb8514ccdd1111f146a7c9b12dbe9795eb9d2261113b4f2ce225",
+      "sha256": "22d6f5a1834e37fd0539a43a8a9af753a00b745ec3f56217b7550386700d9ef9",
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 259893,
+      "bytes": 260213,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "b7482558bbb0581af3c1d80a3c664d433a4459e73d9c8da83f44809ff2f50dfb",
+      "sha256": "1011f9a4267183c34ac5e5a7e755496997281be848d4ea91207a265797f8da19",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 133147,
+      "bytes": 149487,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "b69eab8e88b65d712d41afe486e25399aa8b317f50b39022dbef32163a5fe746",
+      "sha256": "bfcdddc567e4618d062c923ad8a752f3f3211eb445d210503f329353d1ecc558",
       "source_id": "catalogo-cobertura"
     },
     {
@@ -161,7 +161,7 @@
       "status_code": "basic"
     },
     {
-      "evidence": "`ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41), unificados con los SHA citados en validación/búsqueda en `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json` (capa 86); artefactos oficiales GATE 2026 archivados en `docs/labs/sources/gate-2026/` (QP+AK de EC y AE con sha256 citados en validación) y marcados `in_repo`/`archived` por el propio registro (capa 283); el resto de fuentes externas sigue como hash + cita (archivados en el repo: GATE 2026 x4 + MIT props + ETSI TR 102 376-1 = 6 ficheros; TU Delft AE1102 x3 queda como hash + cita (corrección 2026-12-16: el texto decía 9 y esos PDF no están versionados), capa 286)",
+      "evidence": "`ProvenanceEntry` en `system_model.py` y registro SHA256 de artefactos en `docs/labs/AEROSPACE_SPEC_MATRIX.json` (capa 41), unificados con los SHA citados en validación/búsqueda en `tools/aero_provenance_registry.py` → `AEROSPACE_PROVENANCE_REGISTRY.json` (capa 86); las fuentes externas (GATE 2026 x4, MIT props, ETSI TR 102 376-1, TU Delft AE1102 x3) no se archivan en el repo: quedan como hash + tamaño + URL en validación (PDF retirados el 2026-12-21)",
       "evidence_paths": [
         "docs/labs/AEROSPACE_SPEC_MATRIX.json",
         "tools/aero_provenance_registry.py"
@@ -171,10 +171,7 @@
         "system_model.py",
         "docs/labs/AEROSPACE_SPEC_MATRIX.json",
         "tools/aero_provenance_registry.py",
-        "AEROSPACE_PROVENANCE_REGISTRY.json",
-        "docs/labs/sources/gate-2026/",
-        "in_repo",
-        "archived"
+        "AEROSPACE_PROVENANCE_REGISTRY.json"
       ],
       "req_id": "AE-SYS-004",
       "status": "IMPLEMENTADO (básico)",

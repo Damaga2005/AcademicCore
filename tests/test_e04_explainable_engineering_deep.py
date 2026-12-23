@@ -658,8 +658,9 @@ def test_e04_z03_security_and_layering():
                 assert not node.module.startswith(("academic_core.ui", "academic_core.application", "PySide6"))
     engines = [SRC / "domain" / "circuits" / p for p in
                ("mna/transient.py", "mna/nonlinear.py", "mna/mosfet.py", "mna/jfet.py", "mna/diode.py",
-                "mna/analysis.py", "mna/sensitivity.py", "ac/response.py", "dsp/dft.py", "comms/simulation.py",
+                "mna/analysis.py", "mna/sensitivity.py", "ac/response.py", "comms/simulation.py",
                 "metrology/o2_propagate.py")]
+    engines.append(SRC / "domain" / "signals" / "dsp" / "dft.py")
     for f in engines:
         text = f.read_text(encoding="utf-8")
         assert "academic_core.domain.execution" not in text and "PySide6" not in text and "academic_core.ui" not in text

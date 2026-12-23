@@ -212,6 +212,10 @@ def _comprueba(circuito, p, tabla):
     return None, "superposición condicional: la comprobación no decide"
 
 
+
+# Nombre calc_* para el mapeo del registro (ficha CI-CALC-teoremas).
+calc_teoremas = teoremas_aplicables
+
 def verifica_superposicion(circuito: Circuit, tolerancia: Decimal = Decimal("1e-15")) -> dict:
     """Resuelve el circuito entero y fuente a fuente; compara tensiones de nodo."""
     from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc

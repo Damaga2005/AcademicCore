@@ -68,7 +68,22 @@ def _bound_names_frozen(e: Expr) -> frozenset[str]:
 
 @functools.lru_cache(maxsize=32768)
 def _variables_libres(e: Expr) -> frozenset[str]:
-    return frozenset({n.name for n in _walk(e) if isinstance(n, Sym)} - _bound_names_frozen(e))
+    t = type(e)
+    if t is Num or t is Const:
+        return frozenset()
+    if t is Sym:
+        return frozenset((e.name,))
+    syms: set[str] = set()
+    bound: set[str] = set()
+    for node in _walk(e):
+        nt = type(node)
+        if nt is Sym:
+            syms.add(node.name)
+        elif nt in (Integral, Sum, Derivative, RootSum, RealRoot):
+            bound.add(node.var)
+    if bound:
+        syms -= bound
+    return frozenset(syms)
 
 
 def variables(e: Expr) -> set[str]:
@@ -77,6 +92,11 @@ def variables(e: Expr) -> set[str]:
     Cache estructural (lru_cache) sobre expresiones inmutables: el estudio de una
     funcion pedia esto cientos de miles de veces sobre los mismos arboles,
     incluidos arboles iguales pero distintos como objetos."""
+    t = type(e)
+    if t is Num or t is Const:
+        return set()
+    if t is Sym:
+        return {e.name}
     return set(_variables_libres(e))
 
 

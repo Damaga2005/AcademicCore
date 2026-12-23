@@ -26,6 +26,8 @@ from typing import List, Optional, Sequence, Tuple
 
 from decimal import Decimal
 from functools import lru_cache
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
+from academic_core.domain.circuits.math import make_context
 
 from academic_core.domain.circuits.comms.constellation import (
     bpsk_constellation,
@@ -33,12 +35,14 @@ from academic_core.domain.circuits.comms.constellation import (
     mpsk_constellation,
     qpsk_constellation,
 )
+from academic_core.domain.circuits.certified import comms_metrics as _cr_comms
 from academic_core.domain.circuits.comms.metrics import (
     ber_bfsk,
     ber_bpsk,
     ber_qpsk,
     q_function as _comms_q_function,
     ser_mpsk_approx,
+    shannon_limit_eb_n0 as _comms_shannon_limit,
     spectral_efficiency as _comms_spectral_efficiency,
 )
 from academic_core.domain.circuits.comms.pulse import raised_cosine as _comms_raised_cosine
@@ -50,21 +54,11 @@ from academic_core.domain.signals.conv import sinc
 # Q-Function & Statistical Utilities
 # ---------------------------------------------------------------------------
 
-@lru_cache(maxsize=8192)
-def _q_func_cached(x: float) -> float:
-    return float(_comms_q_function(Decimal(str(x))))
-
-
-def q_func(x: float) -> float:
-    """Función Q gaussiana delegada al motor canónico comms (Decimal).
-
-    Misma definición Q(x) = 0.5*erfc(x/sqrt(2)) que el motor Decimal de
-    Circuits (`comms.metrics.q_function`); la simetría para x<0 se
-    conserva en este adaptador flotante.
-    """
-    if x < 0:
-        return 1.0 - q_func(-x)
-    return _q_func_cached(float(x))
+# q_func moved to gaussian_q.py (SIG-GAP-07); re-exported here for compatibility.
+from academic_core.domain.signals.gaussian_q import q_func  # noqa: E402,F401
+from academic_core.domain.signals.errors import require_member
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 # ---------------------------------------------------------------------------
@@ -88,6 +82,8 @@ def generate_line_code_waveform(
     Returns:
         (t_vals, v_vals) normalitzats al temps de bit Tb = 1.0.
     """
+    require_finite("generate_line_code_waveform", locals())
+    require_member(code, LineCodeType, "code")
     if not bits:
         return [], []
     if samples_per_bit < 2:
@@ -156,6 +152,8 @@ def compute_line_code_psd(
         rb: Taxa de bit (bit/s), Tb = 1 / Rb.
         amplitude: Amplitud de pols A (V).
     """
+    require_finite("compute_line_code_psd", locals())
+    require_member(code, LineCodeType, "code")
     if rb <= 0:
         raise ValueError("rb debe ser estrictamente positiva.")
     tb = 1.0 / rb
@@ -207,6 +205,7 @@ class LineCodePSDResult:
     amplitude: float
 
 
+@fail_closed
 def compute_line_code_psd_result(
     code: LineCodeType,
     f_vals: Sequence[float],
@@ -220,6 +219,7 @@ def compute_line_code_psd_result(
     - RZ unipolar (pulso A de Tb/2): media A/4 -> linea en f=0 de peso A^2/16.
     - Codigos bipolares (media cero): sin lineas espectrales.
     """
+    require_finite("compute_line_code_psd_result", locals())
     continuous = compute_line_code_psd(code, f_vals, rb=rb, amplitude=amplitude)
     lines: List[Tuple[float, float]] = []
     if code == LineCodeType.NRZ_UNIPOLAR:
@@ -238,14 +238,54 @@ def compute_line_code_psd_result(
 # Nyquist ISI & Polsos en Coseno Alzado
 # ---------------------------------------------------------------------------
 
+def _pulse_args(t, t_sym, alpha):
+    t, t_sym, a = float(t), float(t_sym), float(alpha)
+    if not (math.isfinite(t) and math.isfinite(t_sym)):
+        raise ValueError("t y T han de ser finits.")
+    if t_sym <= 0:
+        raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
+    if not (0.0 <= a <= 1.0):
+        raise ValueError("El roll-off alpha ha d'estar en [0, 1].")
+    return t, t_sym, a
+
+
 @lru_cache(maxsize=16384)
 def _rc_cached(t: float, t_sym: float, alpha_c: float) -> float:
-    return float(_comms_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
+    # canonical engine on the exact binary value of each float (domain, delegation) ...
+    _comms_raised_cosine(Decimal(t), Decimal(t_sym), Decimal(alpha_c))
+    # ... and the correctly rounded value of the same formula (certified.comms_metrics, 2026-12-21)
+    return _cr_comms.raised_cosine(t, t_sym, alpha_c)
 
 
 @lru_cache(maxsize=16384)
 def _rrc_cached(t: float, t_sym: float, alpha_c: float) -> float:
-    return float(_comms_root_raised_cosine(Decimal(str(t)), Decimal(str(t_sym)), Decimal(str(alpha_c))))
+    _comms_root_raised_cosine(Decimal(t), Decimal(t_sym), Decimal(alpha_c))
+    return _cr_comms.root_raised_cosine(t, t_sym, alpha_c)
+
+
+@dataclass(frozen=True)
+class RaisedCosineBandwidth:
+    """Baseband bandwidth of a raised-cosine spectrum at symbol rate Rs."""
+
+    symbol_rate_hz: float
+    alpha: float
+    bandwidth_hz: float  # (1 + alpha) Rs / 2
+    nyquist_min_bandwidth_hz: float  # Rs / 2 (alpha = 0)
+    symbol_period_s: float  # 1 / Rs
+
+
+def raised_cosine_bandwidth(symbol_rate_hz: float, alpha: float) -> RaisedCosineBandwidth:
+    """B = (1 + alpha) Rs / 2, B_min = Rs / 2, Ts = 1 / Rs (0 <= alpha <= 1).
+
+    Added 2026-12-19 (SIG-GAP-03: the eye-diagram tab computed it by hand).
+    """
+    rs = float(symbol_rate_hz)
+    a = float(alpha)
+    if not math.isfinite(rs) or rs <= 0.0:
+        raise SignalsError(SignalsStatus.INVALID, "symbol_rate_hz must be finite and > 0")
+    if not math.isfinite(a) or not 0.0 <= a <= 1.0:
+        raise SignalsError(SignalsStatus.INVALID, "alpha must be in [0, 1]")
+    return RaisedCosineBandwidth(rs, a, (1.0 + a) * rs / 2.0, rs / 2.0, 1.0 / rs)
 
 
 def raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
@@ -253,21 +293,16 @@ def raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
 
     p(t) = sinc(t/T) * cos(pi*alpha*t/T) / (1 - (2*alpha*t/T)^2), con los
     limites cerrados en t=0 y en la singularidad |2*alpha*t/T|=1
-    evaluados por `comms.pulse.raised_cosine` en Decimal. El adaptador
-    conserva el contrato flotante historico (alpha recortado a [0,1]).
+    evaluados por `comms.pulse.raised_cosine` en Decimal, con la entrada
+    convertida de forma exacta.  alpha fuera de [0, 1] o valores no finitos
+    se rechazan (hasta el 2026-12-20 alpha se recortaba en silencio).
     """
-    if t_sym <= 0:
-        raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
-    alpha_c = max(0.0, min(1.0, float(alpha)))
-    return _rc_cached(float(t), float(t_sym), alpha_c)
+    return _rc_cached(*_pulse_args(t, t_sym, alpha))
 
 
 def root_raised_cosine_pulse(t: float, t_sym: float, alpha: float) -> float:
-    """Polso en Arrel de Coseno Alzado p_RRC(t), delegado a comms (Decimal)."""
-    if t_sym <= 0:
-        raise ValueError("El temps de símbol T ha de ser estrictament positiu.")
-    alpha_c = max(0.0, min(1.0, float(alpha)))
-    return _rrc_cached(float(t), float(t_sym), alpha_c)
+    """Polso en Arrel de Coseno Alzado p_RRC(t), delegado a comms (Decimal); mismo dominio que RC."""
+    return _rrc_cached(*_pulse_args(t, t_sym, alpha))
 
 
 @dataclass(frozen=True)
@@ -283,6 +318,7 @@ class EyeDiagramData:
     optimum_sample_time: float
 
 
+@fail_closed
 def generate_eye_diagram_traces(
     bits: Optional[Sequence[int]] = None,
     t_sym: float = 1.0,
@@ -292,12 +328,15 @@ def generate_eye_diagram_traces(
     pulse_type: str = "rc",
 ) -> EyeDiagramData:
     """Genera les traces superposades del Diagrama d'Ull en una finestra de 2*T_sym."""
+    require_finite("generate_eye_diagram_traces", locals(), positive=("samples_per_symbol",))
     if bits is None or len(bits) < num_traces + 10:
         rng = random.Random(42)
         sim_bits = [rng.choice([-1.0, 1.0]) for _ in range(num_traces + 30)]
     else:
         sim_bits = [1.0 if b else -1.0 for b in bits]
 
+    if pulse_type.lower() not in ("rc", "rrc"):
+        raise SignalsError(SignalsStatus.INVALID, f"pulse_type desconocido: {pulse_type!r}")
     pulse_fn = raised_cosine_pulse if pulse_type.lower() == "rc" else root_raised_cosine_pulse
 
     # Finestra d'observació: de -T_sym a +T_sym (durada 2*T_sym)
@@ -445,6 +484,7 @@ def get_constellation_ideal_points(kind: ModulationKind) -> List[ConstellationPo
     return out
 
 
+@fail_closed
 def simulate_noisy_constellation(
     kind: ModulationKind,
     eb_n0_db: float,
@@ -453,6 +493,7 @@ def simulate_noisy_constellation(
     seed: Optional[int] = 42,
 ) -> List[Tuple[float, float]]:
     """Simula un núvol de símbols I/Q transmesos a través d'un canal AWGN."""
+    require_finite("simulate_noisy_constellation", locals())
     rng = random.Random(seed)
     ideal_pts = get_constellation_ideal_points(kind)
     if not ideal_pts:
@@ -502,6 +543,59 @@ def simulate_noisy_constellation(
 # Càlcul Analític Exacte de BER ($P_b$) i SER ($P_s$)
 # ---------------------------------------------------------------------------
 
+def ber_square_qam(M: int, eb_n0_db: float) -> float:
+    """BER (Gray) of square M-QAM in AWGN with the same exact composition that
+    ``compute_ber`` uses for 16/64-QAM: per-axis error
+    p = 2 (1 - 1/sqrt(M)) Q(sqrt(3 k Eb/N0 / (M - 1))), P_S = 2p - p^2, BER = P_S / k.
+    Added 2026-12-19 (SIG-GAP-03: was hand-written in the UI for 256-QAM)."""
+    if isinstance(M, bool) or not isinstance(M, (int, float)) or not M >= 4:
+        raise SignalsError(SignalsStatus.INVALID, "M must be a square power of two >= 4")
+    root = int(round(math.sqrt(M)))
+    if root * root != M or root & (root - 1):
+        raise SignalsError(SignalsStatus.INVALID, "M must be a square power of two >= 4")
+    if not math.isfinite(float(eb_n0_db)):
+        raise SignalsError(SignalsStatus.INVALID, "eb_n0_db must be finite")
+    k = int(round(math.log2(M)))
+    lin = 10.0 ** (float(eb_n0_db) / 10.0)
+    _comms_q_function(Decimal(math.sqrt(3.0 * k * lin / (M - 1))))  # canonical Q (domain, delegation)
+    # correctly rounded value of the exact composition with x = 10^(dB/10) exact (2026-12-21)
+    return _cr_comms.ber_square_qam(int(M), float(eb_n0_db))
+
+
+_BITS_BY_NAME = {"BPSK": 1, "QPSK": 2, "8-PSK": 3, "16-QAM": 4, "64-QAM": 6, "256-QAM": 8,
+                 "16-APSK": 4, "BFSK": 1}
+
+
+def bits_per_symbol_by_name(name: str) -> int:
+    """Bits per symbol of the modulations offered by the TRS tab."""
+    try:
+        return _BITS_BY_NAME[name]
+    except KeyError as exc:
+        raise SignalsError(SignalsStatus.INVALID, f"unknown modulation {name!r}") from exc
+
+
+@engine_entry
+def theoretical_ber_by_name(name: str, eb_n0_db: float) -> Optional[float]:
+    """Analytic AWGN BER by display name; ``None`` when the engine has no
+    closed form (16-APSK: use the Monte Carlo estimate instead of a factor)."""
+    bits_per_symbol_by_name(name)
+    if name == "256-QAM":
+        return ber_square_qam(256, eb_n0_db)
+    if name == "16-APSK":
+        return None
+    return compute_ber(ModulationKind(name), eb_n0_db)
+
+
+def es_n0_db_from_eb_n0(eb_n0_db: float, bits_per_symbol: int) -> float:
+    """Es/N0 [dB] = Eb/N0 [dB] + 10 log10(k)."""
+    if int(bits_per_symbol) != bits_per_symbol or bits_per_symbol < 1:
+        raise SignalsError(SignalsStatus.INVALID, "bits_per_symbol must be an integer >= 1")
+    if not math.isfinite(float(eb_n0_db)):
+        raise SignalsError(SignalsStatus.INVALID, "eb_n0_db must be finite")
+    return _cr_comms.db_plus_log10(float(eb_n0_db), int(bits_per_symbol))  # correctly rounded
+
+
+@engine_entry
 def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     """BER analitica delegada al motor canonico comms donde es exacta.
 
@@ -511,28 +605,30 @@ def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     (la aproximacion de union de comms, `ser_mqam_approx`, difiere en
     el termino p^2 y la usa el laboratorio de Circuitos).
     """
+    require_member(kind, ModulationKind, "kind")
     eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
-    lin_d = Decimal(str(eb_n0_lin))
+    lin_d = Decimal(eb_n0_lin)  # exact binary value of the float
+    # The canonical engine is called for the domain and the delegation contract; the value returned
+    # is the correctly rounded BER of the exact definition, with x = 10^(dB/10) exact
+    # (certified.comms_metrics.ber, 2026-12-21; the QAM constants are the exact 4/5 and 2/7).
     if kind == ModulationKind.BPSK:
-        return float(ber_bpsk(lin_d).value)
-    if kind == ModulationKind.QPSK:
-        return float(ber_qpsk(lin_d).value)
-    if kind == ModulationKind.BFSK:
-        return float(ber_bfsk(lin_d).value)
-    if kind == ModulationKind.PSK8:
-        ps = float(ser_mpsk_approx(8, Decimal(3) * lin_d).value)
-        return min(0.5, ps / 3.0)
-    if kind == ModulationKind.QAM16:
-        p_sqrt = 1.5 * q_func(math.sqrt(0.8 * eb_n0_lin))
-        ps = 2.0 * p_sqrt - p_sqrt ** 2
-        return min(0.5, ps / 4.0)
-    if kind == ModulationKind.QAM64:
-        p_sqrt = 1.75 * q_func(math.sqrt((2.0 / 7.0) * eb_n0_lin))
-        ps = 2.0 * p_sqrt - p_sqrt ** 2
-        return min(0.5, ps / 6.0)
-    return 0.5
+        ber_bpsk(lin_d)
+    elif kind == ModulationKind.QPSK:
+        ber_qpsk(lin_d)
+    elif kind == ModulationKind.BFSK:
+        ber_bfsk(lin_d)
+    elif kind == ModulationKind.PSK8:
+        ser_mpsk_approx(8, Decimal(3) * lin_d)
+    elif kind == ModulationKind.QAM16:
+        _comms_q_function(Decimal(math.sqrt(0.8 * eb_n0_lin)))
+    elif kind == ModulationKind.QAM64:
+        _comms_q_function(Decimal(math.sqrt((2.0 / 7.0) * eb_n0_lin)))
+    else:
+        return 0.5
+    return _cr_comms.ber(ModulationKind(kind).value, float(eb_n0_db))
 
 
+@engine_entry
 def compute_ber_curve(
     kind: ModulationKind,
     eb_n0_range_db: Sequence[float],
@@ -541,22 +637,55 @@ def compute_ber_curve(
     return [compute_ber(kind, val) for val in eb_n0_range_db]
 
 
+@fail_closed
 def shannon_spectral_efficiency(eb_n0_db: float, eta_guess: float = 1.0, max_iter: int = 15) -> float:
-    """Eficiencia espectral de Shannon eta = log2(1 + eta*Eb/N0) por punto fijo.
+    """Eficiencia espectral de Shannon: raíz no trivial de eta = log2(1 + eta·Eb/N0).
 
-    El log2 interior se delega a `comms.metrics.spectral_efficiency`.
-    Limite: eta -> 0 exige Eb/N0 >= ln(2) (-1.59 dB).
+    log2(1 + ·) y el límite ln 2 (−1.59 dB) son los de `comms.metrics` (`spectral_efficiency`,
+    `shannon_limit_eb_n0`), en Decimal.  Si Eb/N0 <= ln 2 la única raíz es eta = 0.  Si no,
+    g(eta) = eta − log2(1 + eta·x) es convexa, con g(0) = 0 y g' (0) < 0: Newton, desde un punto con
+    g > 0 y g' > 0, baja de forma monótona hasta la raíz positiva, y se para cuando deja de bajar.
+    Falla cerrado (SignalsError) si no converge.
+
+    2026-12-21: antes era un punto fijo amortiguado con |Δeta| < 1e-5 por paso y 15 iteraciones; se paraba
+    lejos de la raíz (error relativo del 0.1 % a 10 dB, del 34 % a −1 dB y del 451 % a −1.5 dB).
+    ``eta_guess`` y ``max_iter`` se conservan sólo por compatibilidad de la API y no se usan.
     """
-    eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
-    if eb_n0_lin <= math.log(2.0):
-        return 0.0
-    eta = eta_guess
-    for _ in range(max_iter):
-        next_eta = float(_comms_spectral_efficiency(Decimal(str(eta * eb_n0_lin))).value)
-        if abs(next_eta - eta) < 1e-5:
-            eta = next_eta
+    require_finite("shannon_spectral_efficiency", locals())
+    del eta_guess, max_iter
+    if isinstance(eb_n0_db, bool) or not math.isfinite(float(eb_n0_db)):
+        raise SignalsError(SignalsStatus.INVALID, "eb_n0_db must be finite")
+    eb_n0_lin = 10.0 ** (float(eb_n0_db) / 10.0)
+    ctx = make_context()
+    x = Decimal(eb_n0_lin)  # exact binary value of the float
+    ln2 = _comms_shannon_limit().value
+    if x <= ln2:
+        # x rounded to a double; the exact 10^(dB/10) decides (it may lie just above ln 2)
+        return _cr_comms.shannon_efficiency(float(eb_n0_db))
+    one = Decimal(1)
+
+    def g(eta):
+        return ctx.subtract(eta, _comms_spectral_efficiency(ctx.multiply(eta, x)).value)
+
+    def dg(eta):
+        return ctx.subtract(one, ctx.divide(x, ctx.multiply(ctx.add(one, ctx.multiply(eta, x)), ln2)))
+
+    eta = one
+    for _ in range(4096):  # g → +∞: doubling reaches g > 0, g' > 0 in a few steps
+        if g(eta) > 0 and dg(eta) > 0:
             break
-        eta = 0.5 * (eta + next_eta)
-    return max(0.0, eta)
+        eta = ctx.multiply(eta, Decimal(2))
+    else:  # pragma: no cover - unreachable for finite x
+        raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Shannon efficiency: no starting point")
+    for _ in range(2000):
+        step = ctx.divide(g(eta), dg(eta))
+        nxt = ctx.subtract(eta, step)
+        if nxt >= eta or step <= ctx.multiply(eta, Decimal("1e-48")):
+            candidate = float(min(eta, nxt) if nxt > 0 else eta)
+            # certified: the returned double is RN(η*) for the exact x = 10^(dB/10), proven by the
+            # signs of g at the two rounding midpoints (certified.comms_metrics, 2026-12-21)
+            return _cr_comms.shannon_efficiency(float(eb_n0_db), candidate)
+        eta = nxt
+    raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Shannon efficiency: Newton did not converge")
 
 

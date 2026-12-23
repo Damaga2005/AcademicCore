@@ -20,7 +20,10 @@ from typing import List, Optional, Tuple
 from academic_core.domain.circuits.mathlab.senales_energia_correlacion import periodo_comun
 from academic_core.domain.signals.conv import F_to_f
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
-from academic_core.domain.signals.windows import WindowKind
+from academic_core.domain.signals.windows import WindowKind, get_window_samples
+from academic_core.domain.signals.errors import require_member
+from academic_core.domain.signals.errors import require_finite
+from .errors import engine_entry, fail_closed
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,7 @@ class InverseReadingResult:
     delta_k: Optional[int] = None
 
 
+@fail_closed
 def solve_inverse_spectrum(
     N: int,
     peaks: List[Tuple[int, float]],  # (k, magnitude)
@@ -57,8 +61,28 @@ def solve_inverse_spectrum(
     fm: Optional[float] = None,
     window_hint: Optional[WindowKind] = None,
     L_hint: Optional[int] = None,
+    null_order: int = 1,
+    triangular_length_offset: int = 1,
 ) -> InverseReadingResult:
-    """Perform deterministic inverse reading from DFT peak and null measurements."""
+    """Perform deterministic inverse reading from DFT peak and null measurements.
+
+    ``null_order`` says which null the given ``nulls`` are, counted from the
+    nearest peak (1 = first null; e.g. "the 5th zero falls at k=0" is
+    ``null_order=5``): the per-null spacing is then Delta_k / null_order.
+
+    ``triangular_length_offset`` fixes the length convention of the triangular
+    window ``w[n] = p_M[n] * p_M[n] / M``: ``L = 2M + 1`` (default, counting the
+    two zero end samples) or ``L = 2M - 1`` (only the nonzero samples, as
+    statements that write "L = 2 L1 - 1" define it). The coherent gain is
+    ``M`` in both conventions.
+    """
+    require_finite("solve_inverse_spectrum", locals())
+    if window_hint is not None:
+        require_member(window_hint, WindowKind, "window_hint")
+    if triangular_length_offset not in (1, -1):
+        raise SignalsError(SignalsStatus.INVALID, "triangular_length_offset must be +1 or -1")
+    if int(null_order) != null_order or null_order < 1:
+        raise SignalsError(SignalsStatus.INVALID, "null_order must be an integer >= 1")
     if N <= 0:
         raise SignalsError(SignalsStatus.INVALID, "DFT size N must be positive")
     if not peaks:
@@ -94,9 +118,12 @@ def solve_inverse_spectrum(
 
     # 2. Deduce Window Length L
     L = L_hint or N
+    if nulls and L_hint is None and window_kind in (WindowKind.BLACKMAN, WindowKind.KAISER, WindowKind.FLATTOP):
+        # Until 2026-12-23 these fell through and returned L = N without saying so.
+        raise SignalsError(SignalsStatus.INVALID, f"reading L from a null is not supported for {window_kind.value}: give L_hint")
     if nulls and L_hint is None:
         # Find distance between first null and closest peak
-        delta_k = min(abs(n - p[0]) for n in nulls for p in peaks)
+        delta_k = min(abs(n - p[0]) for n in nulls for p in peaks) / float(null_order)
         if delta_k > 0:
             delta_F = delta_k / float(N)
             steps.append(
@@ -109,9 +136,10 @@ def solve_inverse_spectrum(
                 M = float(N) / delta_k
                 # In UPC triangular: w[n] = p_M * p_M / M, L = 2M + 1 (or 2M - 1)
                 M_int = int(round(M))
-                L = 2 * M_int + 1
+                L = 2 * M_int + triangular_length_offset
                 steps.append(
-                    f"   Para triangular, Delta_F = 1/M -> M = {M_int} muestras -> L = 2*M + 1 = {L} muestras"
+                    f"   Para triangular, Delta_F = 1/M -> M = {M_int} muestras -> "
+                    f"L = 2*M {'+' if triangular_length_offset > 0 else '-'} 1 = {L} muestras"
                 )
             elif window_kind in (WindowKind.HANN, WindowKind.HAMMING):
                 L = int(round(2.0 * float(N) / delta_k))
@@ -121,16 +149,17 @@ def solve_inverse_spectrum(
     L_interval = (L, L)
     delta_k_used = None
     if nulls:
-        delta_k_used = min(abs(n - p[0]) for n in nulls for p in peaks)
+        delta_k_used = min(abs(n - p[0]) for n in nulls for p in peaks) / float(null_order)
         if delta_k_used and delta_k_used > 0:
             dk = float(delta_k_used)
+            hb = 0.5 / float(null_order)
             if window_kind == WindowKind.RECTANGULAR:
-                lo_f, hi_f = N / (dk + 0.5), (N / (dk - 0.5) if dk > 0.5 else float(N))
+                lo_f, hi_f = N / (dk + hb), (N / (dk - hb) if dk > hb else float(N))
             elif window_kind == WindowKind.TRIANGULAR:
-                lo_f = 2 * (N / (dk + 0.5)) + 1
-                hi_f = 2 * (N / (dk - 0.5) if dk > 0.5 else float(N)) + 1
+                lo_f = 2 * (N / (dk + hb)) + triangular_length_offset
+                hi_f = 2 * (N / (dk - hb) if dk > hb else float(N)) + triangular_length_offset
             elif window_kind in (WindowKind.HANN, WindowKind.HAMMING):
-                lo_f, hi_f = 2.0 * N / (dk + 0.5), (2.0 * N / (dk - 0.5) if dk > 0.5 else 2.0 * float(N))
+                lo_f, hi_f = 2.0 * N / (dk + hb), (2.0 * N / (dk - hb) if dk > hb else 2.0 * float(N))
             else:
                 lo_f, hi_f = float(L), float(L)
             import math as _math
@@ -145,7 +174,7 @@ def solve_inverse_spectrum(
     if window_kind == WindowKind.RECTANGULAR:
         sum_w = float(L)
     elif window_kind == WindowKind.TRIANGULAR:
-        M = (L - 1) / 2.0
+        M = (L - triangular_length_offset) / 2.0
         sum_w = M if M > 0 else float(L)
     elif window_kind == WindowKind.HANN:
         sum_w = float(L) / 2.0
@@ -153,6 +182,8 @@ def solve_inverse_spectrum(
         sum_w = 0.54 * float(L)
     elif window_kind == WindowKind.BLACKMAN:
         sum_w = 0.42 * float(L)
+    elif window_kind == WindowKind.FLATTOP:
+        sum_w = sum(get_window_samples(WindowKind.FLATTOP, int(L)))
     else:
         sum_w = float(L)
 
@@ -162,8 +193,9 @@ def solve_inverse_spectrum(
         F = k_pos / float(N)
         f_hz = F_to_f(F, fm) if fm is not None else None
         # Peak magnitude: for AC (k > 0), mag = (A / 2) * sum(w) -> A = 2 * mag / sum(w)
-        # for DC (k = 0), there is no conjugate image, so mag = A * sum(w) -> A = mag / sum(w)
-        if k_pos == 0:
+        # for DC (k = 0) and Nyquist (k = N/2) the image falls on the same bin, so A = mag / sum(w)
+        # (at Nyquist this is A*|cos(phase)|: the phase is not recoverable from the magnitude).
+        if k_pos == 0 or 2 * k_pos == N:
             A = mag / sum_w
             calc_str = f"{mag:.3f} / {sum_w:.1f}"
         else:
@@ -177,6 +209,8 @@ def solve_inverse_spectrum(
             dft_magnitude=mag,
         )
         tones.append(tone)
+        if 2 * k_pos == N:
+            steps.append("   (bin de Nyquist: A es A*|cos(fase)|; la fase no se deduce del módulo)")
         f_str = f", f = {f_hz:.2f} Hz" if f_hz is not None else ""
         steps.append(
             f"   - {'Componente continua DC' if k_pos == 0 else 'Pico'} en k = {k_pos}: F = {F:.4f}{f_str} -> Amplitud A = {calc_str} = {A:.4f}"
@@ -204,10 +238,10 @@ def solve_inverse_spectrum(
 
     # 5. Average Power: A_i^2 for DC (k=0), A_i^2 / 2 for AC (k > 0)
     total_power = sum(
-        (t.amplitude ** 2) if t.bin_k == 0 else ((t.amplitude ** 2) / 2.0)
+        (t.amplitude ** 2) if t.bin_k == 0 or 2 * t.bin_k == N else ((t.amplitude ** 2) / 2.0)
         for t in tones
     )
-    steps.append(f"6. Potencia media total: Px = sum(A_i^2/2 [AC] + A_0^2 [DC]) = {total_power:.4f} W")
+    steps.append(f"6. Potencia media total: Px = sum(A_i^2/2 [AC] + A^2 [DC y Nyquist]) = {total_power:.4f} W")
 
     return InverseReadingResult(
         window_kind=window_kind,
@@ -241,8 +275,10 @@ class EchoInferenceResult:
     mag_ratio: float
 
 
+@fail_closed
 def infer_echo_parameters(N: int, delta_k: float, mag_max: float, mag_min: float) -> EchoInferenceResult:
     """Infiere (a, L) del eco desde Δk entre picos y ratio max/min."""
+    require_finite("infer_echo_parameters", locals())
     if N <= 0 or delta_k <= 0 or mag_max <= 0 or mag_min <= 0 or mag_max < mag_min:
         raise SignalsError(SignalsStatus.INVALID, "Lecturas DFT invalidas para inferir el eco")
     ratio = mag_max / mag_min
@@ -280,3 +316,30 @@ def infer_echo_from_dft_magnitudes(magnitudes: Sequence[float], N: int) -> EchoI
     delta_k = (peaks[-1] - peaks[0]) / (len(peaks) - 1)
     mag_min = min(mags[1:])
     return infer_echo_parameters(N, delta_k, gmax, mag_min)
+
+@engine_entry
+def rect_window_length_from_line(peak_magnitude: float, line_coefficient: complex) -> int:
+    """L of a rectangular window from one bin-aligned DFT line.
+
+    A periodic signal with Fourier coefficient c at the line's frequency, windowed
+    by L samples (rectangular) and with the line on a DFT bin, gives |X[k]| = L |c|
+    (P_L(0) = L). So L = round(|X[k]| / |c|).
+    """
+    m = float(peak_magnitude)
+    c = abs(complex(line_coefficient))
+    if not (math.isfinite(m) and m > 0.0) or not (math.isfinite(c) and c > 0.0):
+        raise SignalsError(SignalsStatus.INVALID, "peak magnitude and |c| must be finite and > 0")
+    L = int(round(m / c))
+    if L < 1:
+        raise SignalsError(SignalsStatus.NOT_FOUND, "the reading gives no window sample")
+    return L
+
+
+def window_duration_s(L: int, fm_hz: float) -> float:
+    """Duration spanned by L samples at fm: Tw = (L - 1) / fm (first to last sample)."""
+    if int(L) != L or L < 1:
+        raise SignalsError(SignalsStatus.INVALID, "L must be an integer >= 1")
+    fm = float(fm_hz)
+    if not (math.isfinite(fm) and fm > 0.0):
+        raise SignalsError(SignalsStatus.INVALID, "fm must be finite and > 0")
+    return (int(L) - 1) / fm

@@ -23,6 +23,7 @@ from academic_core.domain.circuits.math import (
     decimal_sin,
     make_context,
 )
+from ..errors import engine_entry
 
 MAX_RECON_LOBES = 5000
 
@@ -173,6 +174,7 @@ def reconstruct(sequence: Sequence, time_s: object, lobes: int = 64) -> Reconstr
         detail="truncated sinc sum" if truncated else "full sinc sum")
 
 
+@engine_entry
 def sample_times(period: Decimal, count: int) -> tuple:
     """Exact node times n·T (the node-shortcut construction)."""
     if isinstance(period, bool) or not isinstance(period, Decimal):

@@ -1,7 +1,7 @@
 """Widget de polos/ceros y su exportador SVG."""
 from __future__ import annotations
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
@@ -13,8 +13,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
 from academic_core.ui.theme import current_tokens
-from academic_core.ui.signals_plot_common import _rgba, _tok
+from academic_core.ui.signals_plot_common import (
+    _rgba, _tok, svg_text, is_finite, svg_clip_def, nice_ticks, fmt_tick,
+)
 
 # ---------------------------------------------------------------------------
 # 1. PoleZeroPlotWidget (Z-Plane and s-Plane with Multiplicity & General ROC)
@@ -36,6 +39,9 @@ class PoleZeroPlotWidget(QWidget):
         self.is_z_plane: bool = True
         self.sigma_cut: float = 0.0  # s-plane: Re(s) > sigma_cut
         self.interactive: bool = True
+        # §19.3 animation: a point on the unit circle with its zero/pole vectors
+        self.probe: Optional[complex] = None
+        self.probe_label: str = ""
         self.conjugate_lock: bool = True
         self._dragged_kind: Optional[str] = None  # 'pole' or 'zero'
         self._dragged_idx: Optional[int] = None
@@ -65,6 +71,12 @@ class PoleZeroPlotWidget(QWidget):
         self.roc_inner = float(roc_inner)
         self.is_z_plane = is_z_plane
         self.sigma_cut = float(sigma_cut)
+        self.update()
+
+    def set_probe(self, z: Optional[complex], label: str = "") -> None:
+        """Mark ``z`` (e.g. e^{j2πF}) with the vectors from every zero and pole."""
+        self.probe = None if z is None else complex(z)
+        self.probe_label = label
         self.update()
 
     def _screen_to_complex(self, pt: QPointF) -> complex:
@@ -274,32 +286,28 @@ class PoleZeroPlotWidget(QWidget):
         p.drawText(QPointF(cx + side / 2.0 - 18, cy - 6), "Re" if self.is_z_plane else "σ")
         p.drawText(QPointF(cx + 6, cy - side / 2.0 + 14), "Im" if self.is_z_plane else "jω")
 
-        # Zeros 'O' with multiplicity detection
-        zero_counts: Dict[Tuple[float, float], int] = {}
-        for z in self.zeros:
-            key = (round(z.real, 3), round(z.imag, 3))
-            zero_counts[key] = zero_counts.get(key, 0) + 1
+        # Zeros 'O' with multiplicity (engine: transfer_function.group_root_multiplicities)
+        from academic_core.application.signals_service import SignalsService
+
+        zero_counts = SignalsService.root_multiplicities(self.zeros)
 
         zero_pen = QPen(_tok("series0"), 2.2)
         p.setPen(zero_pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        for (zr, zi), mult in zero_counts.items():
-            pt = to_screen(complex(zr, zi))
+        for zc, mult in zero_counts:
+            pt = to_screen(zc)
             p.drawEllipse(pt, 5.0, 5.0)
             if mult > 1:
                 p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
                 p.drawText(QPointF(pt.x() + 6, pt.y() - 4), f"({mult})")
 
         # Poles 'X' with multiplicity detection
-        pole_counts: Dict[Tuple[float, float], int] = {}
-        for pol in self.poles:
-            key = (round(pol.real, 3), round(pol.imag, 3))
-            pole_counts[key] = pole_counts.get(key, 0) + 1
+        pole_counts = SignalsService.root_multiplicities(self.poles)
 
         pole_pen = QPen(_tok("error_ink"), 2.5)
         p.setPen(pole_pen)
-        for (pr, pi), mult in pole_counts.items():
-            pt = to_screen(complex(pr, pi))
+        for pc, mult in pole_counts:
+            pt = to_screen(pc)
             d = 5.0
             p.drawLine(QPointF(pt.x() - d, pt.y() - d), QPointF(pt.x() + d, pt.y() + d))
             p.drawLine(QPointF(pt.x() - d, pt.y() + d), QPointF(pt.x() + d, pt.y() - d))
@@ -307,18 +315,38 @@ class PoleZeroPlotWidget(QWidget):
                 p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
                 p.drawText(QPointF(pt.x() + 6, pt.y() - 4), f"({mult})")
 
+        # Probe on the unit circle: vectors z − z_i (zeros) and z − p_k (poles)
+        if self.probe is not None:
+            pz = to_screen(self.probe)
+            p.setPen(QPen(_tok("series0"), 1.2, Qt.PenStyle.DashLine))
+            for z in self.zeros:
+                p.drawLine(to_screen(z), pz)
+            p.setPen(QPen(_tok("error_ink"), 1.2, Qt.PenStyle.DotLine))
+            for pol in self.poles:
+                p.drawLine(to_screen(pol), pz)
+            p.setPen(QPen(QColor(tk.ink), 1.2))
+            p.setBrush(QBrush(QColor(tk.accent)))
+            p.drawEllipse(pz, 4.5, 4.5)
+            if self.probe_label:
+                p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+                fm = p.fontMetrics()
+                tw = fm.horizontalAdvance(self.probe_label)
+                tx = pz.x() + 8 if pz.x() + 8 + tw < plot_rect.right() - 4 else pz.x() - 8 - tw
+                ty = pz.y() - 8 if pz.y() - 8 - fm.ascent() > plot_rect.top() + 2 else pz.y() + 8 + fm.ascent()
+                p.setPen(QColor(tk.ink))
+                p.drawText(QPointF(tx, ty), self.probe_label)
+
         # Status badge
         leg_rect = QRectF(12, h - 25, w - 24, 20)
         p.setPen(QPen(QColor(tk.hairline), 1))
         p.setBrush(QBrush(QColor(tk.field)))
         p.drawRoundedRect(leg_rect, 4, 4)
         p.setFont(QFont(p.font().family(), 7.5, QFont.Weight.Bold))
+        is_stable = SignalsService.poles_are_stable(self.poles, self.is_z_plane)  # engine verdict
         if self.is_z_plane:
-            is_stable = all(abs(p_val) < 1.0 for p_val in self.poles)
             status = "Estable BIBO (|p| < 1)" if is_stable else "Inestable (|p| >= 1)"
             status_col = QColor(tk.success_ink) if is_stable else QColor(tk.error_ink)
         else:
-            is_stable = all(p_val.real < 0.0 for p_val in self.poles)
             status = "Estable Hurwitz (Re(p) < 0)" if is_stable else "Inestable (Re(p) >= 0)"
             status_col = QColor(tk.success_ink) if is_stable else QColor(tk.error_ink)
         p.setPen(status_col)
@@ -339,7 +367,17 @@ def export_pole_zero_svg(
     width: int = 400,
     height: int = 400,
 ) -> str:
-    """Generate scalable vector SVG for pole-zero plot."""
+    """Generate scalable vector SVG for pole-zero plot.
+
+    Contract (SIG-GAP-02): square axes with the same scale on Re and Im,
+    labelled ticks (``class="tick-x"``/``"tick-y"``); zeros are
+    ``class="data-zero"`` circles and poles ``class="data-pole"`` groups
+    centred on the root; coincident roots (|Δ| < 1e-9) are drawn once with a
+    ``class="multiplicity"`` label; the unit circle (z-plane) has
+    ``class="unit-circle"``; non-finite roots are omitted with a visible
+    note; the ROC shading is clipped to the plot square. Stability uses
+    |p| < 1 − 1e-9 (z) or Re(p) < −1e-9 (s).
+    """
     cx = width / 2.0
     cy = height / 2.0 + 8.0
     side = min(width, height) - 40
@@ -349,8 +387,14 @@ def export_pole_zero_svg(
             return complex(pt[0], pt[1])
         return complex(pt)
 
-    poles_c = [_to_c(p) for p in poles]
-    zeros_c = [_to_c(z) for z in zeros]
+    def _ok(z: complex) -> bool:
+        return is_finite(z.real) and is_finite(z.imag)
+
+    poles_all = [_to_c(p) for p in poles]
+    zeros_all = [_to_c(z) for z in zeros]
+    poles_c = [p for p in poles_all if _ok(p)]
+    zeros_c = [z for z in zeros_all if _ok(z)]
+    dropped = len(poles_all) + len(zeros_all) - len(poles_c) - len(zeros_c)
 
     max_coord = 1.6
     all_pts = [abs(z) for z in poles_c + zeros_c]
@@ -358,53 +402,64 @@ def export_pole_zero_svg(
         max_coord = max(max_coord, max(all_pts) * 1.25)
     scale = (side / 2.0) / max_coord
 
-    def to_svg(z: complex) -> Tuple[float, float]:
-        return cx + z.real * scale, cy - z.imag * scale
+    def sx(re: float) -> float:
+        return cx + re * scale
 
-    # Check stability
+    def sy(im: float) -> float:
+        return cy - im * scale
+
+    from academic_core.application.signals_service import SignalsService
+
+    def _groups(pts: List[complex]) -> List[Tuple[complex, int]]:
+        return SignalsService.root_multiplicities(pts)
+
+    is_stable = SignalsService.poles_are_stable(poles_c, is_z_plane)  # engine verdict
     if is_z_plane:
-        is_stable = all(abs(p) < 0.9999 for p in poles_c) if poles_c else True
-        stab_text = "BIBO Estable (|p| &lt; 1)" if is_stable else "Inestable (|p| &ge; 1)"
-        stab_col = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
+        stab_text = "BIBO Estable (|p| &lt; 1)" if is_stable else "Inestable (|p| &#x2265; 1)"
     else:
-        is_stable = all(p.real < -1e-5 for p in poles_c) if poles_c else True
-        stab_text = "Hurwitz Estable (Re &lt; 0)" if is_stable else "Inestable (Re &ge; 0)"
-        stab_col = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
+        stab_text = "Hurwitz Estable (Re &lt; 0)" if is_stable else "Inestable (Re &#x2265; 0)"
+    stab_col = f"{_C.success_ink}" if is_stable else f"{_C.error_ink}"
 
+    x0, y0 = cx - side / 2.0, cy - side / 2.0
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}f" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
-        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{title}</text>',
-        f'<rect x="{width - 165}f" y="8" width="155" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
-        f'<text x="{width - 87}" y="21" fill="{stab_col}" font-size="9" font-weight="bold" text-anchor="middle">{stab_text}</text>',
-        f'<rect x="{cx - side / 2.0:.1f}" y="{cy - side / 2.0:.1f}" width="{side:.1f}" height="{side:.1f}f" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("pz-clip", x0, y0, side, side),
+        f'<rect x="0.5" y="0.5" width="{width - 1.0:.1f}" height="{height - 1.0:.1f}" rx="6" fill="{_C.card}" stroke="{_C.hairline}"/>',
+        f'<text x="12" y="22" fill="{_C.ink}" font-size="12" font-weight="bold">{svg_text(title)}</text>',
+        f'<rect x="{width - 165}" y="8" width="155" height="18" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
+        f'<text class="stability" x="{width - 87}" y="21" fill="{stab_col}" font-size="9" font-weight="bold" text-anchor="middle">{stab_text}</text>',
+        f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{side:.1f}" height="{side:.1f}" rx="4" fill="{_C.ground}" stroke="{_C.hairline}"/>',
     ]
-
-    for r in (0.5, 1.0, 1.5):
+    ticks = [t for t in nice_ticks(-max_coord, max_coord, 6)]
+    svg.append('<g clip-path="url(#pz-clip)">')
+    if is_z_plane and roc_radius > 0 and is_finite(roc_radius):
+        svg.append(f'<circle class="roc" cx="{cx:.1f}" cy="{cy:.1f}" r="{side:.1f}" fill="{_rgba("success_ink", 0.18)}"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{roc_radius * scale:.1f}" fill="{_C.ground}"/>')
+    for r in (0.5, 1.5):
         if r * scale <= side / 2.0:
-            svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}f" fill="none" stroke="{_C.hairline}" stroke-dasharray="3,3" stroke-width="0.8"/>')
-
-    if is_z_plane and roc_radius > 0:
-        r_px = roc_radius * scale
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{side / 2.0:.1f}" fill="{_rgba("success_ink", 0.18)}"/>')
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}f" fill="{_C.ground}"/>')
-
+            svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * scale:.1f}" fill="none" stroke="{_C.hairline}" stroke-dasharray="3,3" stroke-width="0.8"/>')
     if is_z_plane:
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}f" fill="none" stroke="{_C.accent}" stroke-width="1.8"/>')
-
-    svg.append(f'<line x1="{cx - side / 2.0:.1f}" y1="{cy:.1f}" x2="{cx + side / 2.0:.1f}" y2="{cy:.1f}f" stroke="{_C.secondary}" stroke-width="1"/>')
-    svg.append(f'<line x1="{cx:.1f}" y1="{cy - side / 2.0:.1f}" x2="{cx:.1f}" y2="{cy + side / 2.0:.1f}f" stroke="{_C.secondary}" stroke-width="1"/>')
-
-    for z in zeros_c:
-        zx, zy = to_svg(z)
-        svg.append(f'<circle cx="{zx:.1f}" cy="{zy:.1f}f" r="5.5" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
-
-    for p in poles_c:
-        px, py = to_svg(p)
-        svg.append(f'<line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}f" stroke="{_C.error_ink}" stroke-width="2.5"/>')
-        svg.append(f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}f" stroke="{_C.error_ink}" stroke-width="2.5"/>')
+        svg.append(f'<circle class="unit-circle" cx="{cx:.1f}" cy="{cy:.1f}" r="{1.0 * scale:.1f}" fill="none" stroke="{_C.accent}" stroke-width="1.8"/>')
+    svg.append(f'<line x1="{x0:.1f}" y1="{cy:.1f}" x2="{x0 + side:.1f}" y2="{cy:.1f}" stroke="{_C.secondary}" stroke-width="1"/>')
+    svg.append(f'<line x1="{cx:.1f}" y1="{y0:.1f}" x2="{cx:.1f}" y2="{y0 + side:.1f}" stroke="{_C.secondary}" stroke-width="1"/>')
+    for z, m in _groups(zeros_c):
+        zx, zy = sx(z.real), sy(z.imag)
+        svg.append(f'<circle class="data-zero" cx="{zx:.1f}" cy="{zy:.1f}" r="5.5" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
+        if m > 1:
+            svg.append(f'<text class="multiplicity" x="{zx + 7:.1f}" y="{zy - 6:.1f}" fill="{_C.accent}" font-size="9" font-weight="bold">{m}</text>')
+    for p, m in _groups(poles_c):
+        px, py = sx(p.real), sy(p.imag)
+        svg.append(f'<g class="data-pole"><line x1="{px - 5:.1f}" y1="{py - 5:.1f}" x2="{px + 5:.1f}" y2="{py + 5:.1f}" stroke="{_C.error_ink}" stroke-width="2.5"/>'
+                   f'<line x1="{px - 5:.1f}" y1="{py + 5:.1f}" x2="{px + 5:.1f}" y2="{py - 5:.1f}" stroke="{_C.error_ink}" stroke-width="2.5"/></g>')
+        if m > 1:
+            svg.append(f'<text class="multiplicity" x="{px + 7:.1f}" y="{py - 6:.1f}" fill="{_C.error_ink}" font-size="9" font-weight="bold">{m}</text>')
+    svg.append('</g>')
+    # Axis labels outside the square: Re below, Im on the left.
+    for t in ticks:
+        svg.append(f'<text class="tick-x" x="{sx(t):.1f}" y="{y0 + side + 11:.1f}" fill="{_C.secondary}" font-size="7" text-anchor="middle">{fmt_tick(t)}</text>')
+        svg.append(f'<text class="tick-y" x="{x0 - 3:.1f}" y="{sy(t) + 3:.1f}" fill="{_C.secondary}" font-size="7" text-anchor="end">{fmt_tick(t)}</text>')
+    if dropped:
+        svg.append(f'<text class="note" x="12" y="36" fill="{_C.error_ink}" font-size="8">{dropped} raíz(ces) no finitas omitidas</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
-
-
+    return svg_portable("\n".join(svg))

@@ -14,6 +14,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plot_common import svg_portable
+from academic_core.ui.signals_plot_common import (  # svg_helpers_marker
+    _rgba, svg_text, is_finite, finite_values, finite_runs, svg_polylines, svg_clip_def,
+    clamp, nice_ticks, fmt_tick, svg_y_ticks, svg_x_ticks, svg_empty,
+)
 from academic_core.ui.theme import current_tokens
 
 # ---------------------------------------------------------------------------
@@ -121,7 +126,7 @@ class BERWaterfallPlotWidget(QWidget):
             p.setPen(QPen(QColor(tk.hairline), 0.8, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(ml, y_pos), QPointF(ml + pw, y_pos))
             p.setPen(QColor(tk.secondary))
-            lbl = f"10^{exp}" if exp != 0 else "1.0"
+            lbl = f"10^{exp}"  # uniform decade labels, as the exporter
             p.drawText(QRectF(ml - 48, y_pos - 7, 44, 14), int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), lbl)
 
         # X-axis ticks
@@ -154,6 +159,12 @@ class BERWaterfallPlotWidget(QWidget):
             p.setFont(QFont(p.font().family(), 6.5, QFont.Weight.Bold))
             p.setPen(QColor(tk.warning_ink))
             p.drawText(QRectF(ml + pw - 80, y_th - 14, 75, 12), int(Qt.AlignmentFlag.AlignRight), th_name)
+
+        # Curves, operating point and Monte Carlo points are clipped to the
+        # plot: BER below 10^-8 (BPSK beyond ~12 dB) used to be drawn under
+        # the frame and even outside the widget (SIG-GAP-03, 2026-12-20).
+        p.save()
+        p.setClipRect(plot_rect)
 
         # Draw BER Curves
         for name, (eb_vals, ber_vals, col) in self.curves.items():
@@ -218,6 +229,8 @@ class BERWaterfallPlotWidget(QWidget):
             p.setPen(QPen(QColor(tk.card), 1.2))
             p.drawPolygon(diamond)
 
+        p.restore()
+
         # Legend Box (top right inside plot)
         if self.curves:
             leg_w = 115.0
@@ -238,72 +251,105 @@ class BERWaterfallPlotWidget(QWidget):
                 p.drawText(QRectF(legend_x + 22, ly, leg_w - 26, 12), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), name)
 
 
+_BER_DASHES = ("", "6,3", "2,2", "8,3,2,3", "4,4")
+
+
 def export_ber_waterfall_svg(
     curves: Dict[str, Tuple[Sequence[float], Sequence[float], str]],
     width: int = 500,
     height: int = 300,
 ) -> str:
-    """Generate standalone vector SVG for BER waterfall logarithmic curves."""
+    """Generate standalone vector SVG for BER waterfall logarithmic curves.
+
+    Contract (SIG-GAP-02): the Eb/N0 axis covers the finite data (at least
+    −2…16 dB, labelled ``tick-x``) and the BER axis is logarithmic in whole
+    decades from the smallest positive BER (floor 10⁻¹⁵) to 1, labelled
+    ``10^k`` (``tick-y``); BER ≤ 0 or non-finite points cannot sit on a log
+    axis and break the curve (counted in a note), they are never clamped
+    onto the frame; each curve is ``class="data-ber"`` with its own dash
+    pattern repeated in the legend, so colour is not the only channel;
+    names and colours are XML-escaped.
+    """
     ml, mr, mt, mb = 56, 25, 34, 32
     pw, ph = width - ml - mr, height - mt - mb
-    min_eb, max_eb = -2.0, 16.0
-    min_log, max_log = -8.0, 0.0
+    pos = [b for _, (_, bv, _) in curves.items() for b in bv if is_finite(b) and b > 0]
+    ebs = [e for _, (ev, _, _) in curves.items() for e in ev if is_finite(e)]
+    min_eb = min([-2.0] + ebs)
+    max_eb = max([16.0] + ebs)
+    min_log = float(max(-15, math.floor(math.log10(min(pos))) if pos else -8))
+    min_log = min(min_log, -1.0)
+    max_log = 0.0
+    n_bad = sum(1 for _, (ev, bv, _) in curves.items() for e, b in zip(ev, bv)
+                if not (is_finite(e) and is_finite(b) and b > 0))
 
     def sx(e: float) -> float:
         return ml + (e - min_eb) / (max_eb - min_eb) * pw
 
+    def sy_log(lb: float) -> float:
+        return mt + ph - (lb - min_log) / (max_log - min_log) * ph
+
     def sy(b: float) -> float:
-        safe_b = max(1e-12, min(1.0, b))
-        log_b = math.log10(safe_b)
-        norm = (log_b - min_log) / (max_log - min_log)
-        return mt + ph - norm * ph
+        return sy_log(math.log10(b))
 
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}f" style="background:{_C.card}; font-family:sans-serif;">',
-        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}f" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" style="background:{_C.card}; font-family:sans-serif;">',
+        svg_clip_def("ber-clip", ml, mt, pw, ph),
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="6" ry="6" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>',
         f'<text x="12" y="22" fill="{_C.ink}" font-size="11" font-weight="bold">Curvas de Cascada BER (Waterfall)</text>',
-        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}f" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
+        f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="{_C.ground}" stroke="{_C.hairline}" stroke-width="1"/>',
     ]
+    n_dec = int(max_log - min_log)
+    dec_step = 1 if n_dec <= 10 else 2
+    decs = list(range(int(min_log), int(max_log) + 1, dec_step))
+    svg += svg_y_ticks(decs, sy_log, ml, ml + pw, color=_C.secondary, grid_color=_C.hairline,
+                       labels=[f"10^{d}" for d in decs])
+    svg += svg_x_ticks(nice_ticks(min_eb, max_eb, 8), sx, mt, mt + ph, color=_C.secondary, grid_color=_C.hairline)
+    svg.append(f'<text x="{ml + pw/2.0:.1f}" y="{mt + ph + 26:.1f}" fill="{_C.secondary}" font-size="8" font-weight="bold" text-anchor="middle">Eb / N0 [dB]</text>')
 
-    for exp in range(int(min_log), int(max_log) + 1):
-        y_pos = mt + ph - (exp - min_log) / (max_log - min_log) * ph
-        svg.append(f'<line x1="{ml}" y1="{y_pos:.1f}" x2="{ml + pw}" y2="{y_pos:.1f}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
-        lbl = f"10^{exp}" if exp != 0 else "1.0"
-        svg.append(f'<text x="{ml - 8}" y="{y_pos + 3:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="end">{lbl}</text>')
-
-    for e_tick in range(int(min_eb), int(max_eb) + 1, 2):
-        x_pos = sx(float(e_tick))
-        svg.append(f'<line x1="{x_pos:.1f}" y1="{mt}" x2="{x_pos:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2"/>')
-        svg.append(f'<text x="{x_pos:.1f}" y="{mt + ph + 13:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{e_tick}</text>')
-
-    svg.append(f'<text x="{ml + pw/2.0:.1f}" y="{mt + ph + 26:.1f}f" fill="{_C.secondary}" font-size="8" font-weight="bold" text-anchor="middle">Eb / N0 [dB]</text>')
-
+    svg.append('<g clip-path="url(#ber-clip)">')
     shannon_x = sx(-1.59)
     if ml <= shannon_x <= ml + pw:
-        svg.append(f'<line x1="{shannon_x:.1f}" y1="{mt}" x2="{shannon_x:.1f}" y2="{mt + ph}f" stroke="{_C.error_ink}" stroke-dasharray="4,3" stroke-width="1.5"/>')
-        svg.append(f'<text x="{shannon_x + 4:.1f}" y="{mt + 14}f" fill="{_C.error_ink}" font-size="8" font-weight="bold">Shannon -1.59 dB</text>')
-
+        svg.append(f'<line class="shannon" x1="{shannon_x:.1f}" y1="{mt}" x2="{shannon_x:.1f}" y2="{mt + ph}" stroke="{_C.error_ink}" stroke-dasharray="4,3" stroke-width="1.5"/>')
+        svg.append(f'<text x="{shannon_x + 4:.1f}" y="{mt + ph - 6}" fill="{_C.error_ink}" font-size="8" font-weight="bold">Shannon -1.59 dB</text>')
     for th_val, th_name in [(1e-3, "Voz (10⁻³)"), (1e-6, "Datos (10⁻⁶)")]:
-        y_th = sy(th_val)
-        svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}f" stroke="{_C.warning_ink}" stroke-dasharray="4,2"/>')
-        svg.append(f'<text x="{ml + pw - 6}" y="{y_th - 4:.1f}f" fill="{_C.warning_ink}" font-size="7" font-weight="bold" text-anchor="end">{th_name}</text>')
-
-    for name, (eb_vals, ber_vals, hex_col) in curves.items():
-        pts = " ".join(f"{sx(e):.1f},{sy(b):.1f}" for e, b in zip(eb_vals, ber_vals) if min_eb <= e <= max_eb)
-        svg.append(f'<polyline points="{pts}" fill="none" stroke="{hex_col}" stroke-width="2"/>')
+        if min_log <= math.log10(th_val) <= max_log:
+            y_th = sy(th_val)
+            svg.append(f'<line x1="{ml}" y1="{y_th:.1f}" x2="{ml + pw}" y2="{y_th:.1f}" stroke="{_C.warning_ink}" stroke-dasharray="4,2"/>')
+            svg.append(f'<text x="{ml + pw - 6}" y="{y_th - 4:.1f}" fill="{_C.warning_ink}" font-size="7" font-weight="bold" text-anchor="end">{th_name}</text>')
+    for k, (name, (eb_vals, ber_vals, hex_col)) in enumerate(curves.items()):
+        runs = []
+        cur = []
+        for e, b in zip(eb_vals, ber_vals):
+            if is_finite(e) and is_finite(b) and b > 0:
+                cur.append((float(e), float(b)))
+            elif cur:
+                runs.append(cur)
+                cur = []
+        if cur:
+            runs.append(cur)
+        dash = _BER_DASHES[k % len(_BER_DASHES)]
+        dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
+        svg += svg_polylines(runs, sx, sy, f'class="data-ber" data-name="{svg_text(name)}" fill="none" stroke="{svg_text(hex_col)}" stroke-width="2"{dash_attr}')
+        for run in runs:
+            if len(run) == 1:
+                svg.append(f'<circle class="data-ber-point" cx="{sx(run[0][0]):.1f}" cy="{sy(run[0][1]):.1f}" r="2.5" fill="{svg_text(hex_col)}"/>')
+    svg.append('</g>')
 
     if curves:
-        leg_w = 110
+        leg_w = 130
         leg_h = 8 + len(curves) * 14
         leg_x = ml + pw - leg_w - 6
         leg_y = mt + 6
-        svg.append(f'<rect x="{leg_x}" y="{leg_y}" width="{leg_w}" height="{leg_h}f" rx="4" ry="4" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>')
+        svg.append(f'<g class="legend"><rect x="{leg_x}" y="{leg_y}" width="{leg_w}" height="{leg_h}" rx="4" ry="4" fill="{_C.card}" stroke="{_C.hairline}" stroke-width="1"/>')
         for i, (name, (_, _, hex_col)) in enumerate(curves.items()):
             ly = leg_y + 8 + i * 14
-            svg.append(f'<rect x="{leg_x + 6}" y="{ly - 5}" width="10" height="6" rx="1" ry="1" fill="{hex_col}"/>')
-            svg.append(f'<text x="{leg_x + 20}" y="{ly}f" fill="{_C.ink}" font-size="8" font-weight="bold">{name}</text>')
+            dash = _BER_DASHES[i % len(_BER_DASHES)]
+            dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
+            svg.append(f'<line x1="{leg_x + 6}" y1="{ly - 2}" x2="{leg_x + 26}" y2="{ly - 2}" stroke="{svg_text(hex_col)}" stroke-width="2"{dash_attr}/>')
+            svg.append(f'<text x="{leg_x + 30}" y="{ly + 1}" fill="{_C.ink}" font-size="8" font-weight="bold">{svg_text(name)}</text>')
+        svg.append('</g>')
+    if n_bad:
+        svg.append(f'<text class="note" x="{ml}" y="{mt - 4}" fill="{_C.secondary}" font-size="7.5">{n_bad} punto(s) con BER ≤ 0 o no finitos fuera del eje log</text>')
 
     svg.append("</svg>")
-    return "\n".join(svg)
-
-
+    return svg_portable("\n".join(svg))

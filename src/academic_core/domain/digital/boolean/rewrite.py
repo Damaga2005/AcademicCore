@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 
 from academic_core.domain.digital.boolean.canonical import StepVerificationError
 from academic_core.domain.digital.boolean.expr import (
@@ -35,7 +36,13 @@ from academic_core.domain.digital.boolean.laws import (
     coincidencias,
 )
 from academic_core.domain.digital.boolean.parse import BoolParseError, parse_expr
-from academic_core.domain.digital.boolean.truth import MAX_VARIABLES, truth_table
+from academic_core.domain.digital.boolean.truth import (
+    MAX_VARIABLES,
+    _check_vars,
+    _mask,
+    column_mask,
+    truth_table,
+)
 from academic_core.domain.digital.mensajes import NombreEnMinusculas as _Min
 from academic_core.domain.digital.mensajes import campo as _campo
 from academic_core.domain.digital.mensajes import error as _err
@@ -108,26 +115,49 @@ class Coste:
         return _m("dd.bool.rewrite.a.literales_puertas", literales=_v(self.literales), puertas=_v(self.puertas))
 
 
+@lru_cache(maxsize=4096)
 def coste(e: BoolExpr) -> Coste:
-    lits = sum(1 for n in walk(e) if isinstance(n, Var))
-    gates = {n for n in walk(e) if not isinstance(n, (Var, Const))}
+    lits = 0
+    gates: set[BoolExpr] = set()
+    for n in walk(e):
+        t = type(n)
+        if t is Var:
+            lits += 1
+        elif t is not Const:
+            gates.add(n)
     return Coste(lits, len(gates))
+
+
+@lru_cache(maxsize=512)
+def _cols_for(names: tuple[str, ...]) -> tuple[dict[str, int], int, int]:
+    n = len(names)
+    size = 1 << n
+    full = (1 << size) - 1
+    return {v: column_mask(n, k) for k, v in enumerate(names)}, size, full
 
 
 def comparar(a: BoolExpr, b: BoolExpr, names: Sequence[str] | None = None
              ) -> tuple[bool, int, dict[str, int] | None]:
     """(equivalentes, filas comprobadas, contraejemplo o ``None``)."""
-    names = tuple(names) if names is not None else tuple(
-        sorted(set(variables(a)) | set(variables(b))))
+    if names is not None:
+        names = _check_vars(names)
+    else:
+        va, vb = variables(a), variables(b)
+        names = va if va == vb else tuple(sorted(set(va) | set(vb)))
     if len(names) > MAX_VARIABLES:
         raise _err(ValidationError, "INVALID_EXPR",
                    _m("dd.bool.rewrite.mas_variables_comprobacion_exhaustiva", max_variables=_v(MAX_VARIABLES)))
-    ta, tb = truth_table(a, names), truth_table(b, names)
-    diff = ta.ones[0] ^ tb.ones[0]
+    if a._key == b._key:
+        return True, 1 << len(names), None
+    cols, size, full = _cols_for(names)
+    ma = _mask(a, cols, full, {})
+    mb = _mask(b, cols, full, {})
+    diff = ma ^ mb
     if not diff:
-        return True, ta.size, None
+        return True, size, None
     row = (diff & -diff).bit_length() - 1
-    return False, ta.size, dict(zip(names, ta.bits(row)))
+    n = len(names)
+    return False, size, {v: (row >> (n - 1 - k)) & 1 for k, v in enumerate(names)}
 
 
 def _relleno(texto, ancho: int):

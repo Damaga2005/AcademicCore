@@ -19,6 +19,7 @@ and procedural representations:
 import math
 import cmath
 import pytest
+import xml.etree.ElementTree as ET
 
 from academic_core.domain.signals.backend import backend
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
@@ -138,6 +139,45 @@ from academic_core.ui.signals_plots import (
     export_smith_chart_svg,
     export_spectrogram_svg,
 )
+
+
+def _assert_svg_document(svg: str) -> None:
+    """Parse the full XML and validate its root geometry and finite coordinates."""
+    import math as _math
+    import re as _re
+
+    root = ET.fromstring(svg)
+    assert root.tag.rsplit("}", 1)[-1] == "svg"
+    view_box = root.attrib.get("viewBox")
+    assert view_box is not None
+    box = [float(v) for v in _re.split(r"[,\s]+", view_box.strip()) if v]
+    assert len(box) == 4 and all(_math.isfinite(v) for v in box)
+    assert box[2] > 0 and box[3] > 0
+    for dimension in ("width", "height"):
+        value = root.attrib.get(dimension)
+        if value is not None:
+            match = _re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)(?:px)?", value.strip())
+            assert match is not None, f"{dimension} no es una longitud SVG numérica: {value}"
+            assert _math.isfinite(float(match.group(1))) and float(match.group(1)) > 0
+    numeric_attrs = {
+        "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry",
+        "stroke-width", "font-size", "opacity", "fill-opacity", "stroke-opacity",
+    }
+    for element in root.iter():
+        for key in numeric_attrs.intersection(element.attrib):
+            value = element.attrib[key].strip()
+            match = _re.fullmatch(
+                r"([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?:px)?", value)
+            assert match is not None, f"{key} no es numérico: {value}"
+            assert _math.isfinite(float(match.group(1))), f"{key} no finito: {value}"
+        if "points" in element.attrib:
+            points = element.attrib["points"].strip()
+            assert _re.fullmatch(
+                r"[-+0-9.eE,\s]+", points), f"points contiene tokens no numéricos: {points}"
+            numbers = [float(v) for v in _re.findall(
+                r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", points)]
+            assert numbers and len(numbers) % 2 == 0
+            assert all(_math.isfinite(v) for v in numbers)
 
 
 # ===========================================================================
@@ -524,29 +564,29 @@ def test_welch_psd_odd_and_even_fft():
 def test_all_svg_renderers_output_valid_markup():
     # 1. Stem SVG
     svg1 = export_stem_svg([0, 1, 2, 3], [1.0, 2.0, 1.0, 0.5])
-    assert "<svg" in svg1 and "</svg>" in svg1
+    _assert_svg_document(svg1)
 
     # 2. Pole-zero SVG (Z-plane and S-plane)
     svg2 = export_pole_zero_svg(poles=[(0.5, 0.0)], zeros=[(0.0, 0.0)], is_z_plane=True)
-    assert "<svg" in svg2 and "</svg>" in svg2
+    _assert_svg_document(svg2)
     svg2s = export_pole_zero_svg(poles=[(-1.0, 0.0)], zeros=[], is_z_plane=False)
-    assert "<svg" in svg2s and "</svg>" in svg2s
+    _assert_svg_document(svg2s)
 
     # 3. Bode SVG
     svg3 = export_bode_svg([0.0, 0.25, 0.5], [0.0, -3.0, -20.0], [0.0, -45.0, -90.0])
-    assert "<svg" in svg3 and "</svg>" in svg3
+    _assert_svg_document(svg3)
 
     # 4. Frequency response SVG
     svg4 = export_frequency_response_svg([0.0, 0.25, 0.5], [0.0, -3.0, -40.0])
-    assert "<svg" in svg4 and "</svg>" in svg4
+    _assert_svg_document(svg4)
 
     # 5. Sampling spectrum SVG
     svg5 = export_sampling_spectrum_svg(f_max=100.0, fs=300.0)
-    assert "<svg" in svg5 and "</svg>" in svg5
+    _assert_svg_document(svg5)
 
     # 6. Quantization SVG
     svg6 = export_quantization_svg(num_bits=3, v_max=1.0)
-    assert "<svg" in svg6 and "</svg>" in svg6
+    _assert_svg_document(svg6)
 
     # 7. Constellation SVG
     svg7 = export_constellation_svg(
@@ -555,7 +595,7 @@ def test_all_svg_renderers_output_valid_markup():
         noisy_points=[(0.7, 0.7), (-0.7, 0.7)],
         eb_n0_db=20.0,
     )
-    assert "<svg" in svg7 and "</svg>" in svg7
+    _assert_svg_document(svg7)
 
     # 8. Eye diagram SVG
     svg8 = export_eye_diagram_svg(
@@ -564,11 +604,11 @@ def test_all_svg_renderers_output_valid_markup():
         alpha=0.35,
         eye_height=1.5,
     )
-    assert "<svg" in svg8 and "</svg>" in svg8
+    _assert_svg_document(svg8)
 
     # 9. Link budget SVG
     svg9 = export_link_budget_svg([("EIRP", 40.0), ("Lfs", -120.0), ("Prx", -80.0)], fade_margin_db=15.0)
-    assert "<svg" in svg9 and "</svg>" in svg9
+    _assert_svg_document(svg9)
     assert "EIRP" in svg9
     assert "Lfs" in svg9
 
@@ -799,3 +839,39 @@ def test_audit_phase4_acoustic_aliasing_apparent_frequency_unification():
     assert 1000.0 in aliases
 
 
+
+
+def test_all_additional_svg_renderers_output_valid_xml_and_geometry():
+    from academic_core.ui.ber_waterfall_plots import export_ber_waterfall_svg
+    from academic_core.ui.convolution_regime_plots import export_convolution_regimes_svg
+    from academic_core.ui.fdm_spectrum_plots import export_fdm_spectrum_svg
+    from academic_core.ui.radar_plots import export_radar_correlation_svg
+    from academic_core.ui.s_parameter_plots import export_s_parameters_svg
+    from academic_core.ui.smith_chart_plots import export_smith_chart_svg
+    from academic_core.ui.spectrogram_plots import export_spectrogram_svg
+    from academic_core.ui.windowed_spectrum_plots import export_windowed_spectrum_svg
+
+    svgs = [
+        export_radar_correlation_svg([0, 1, 2], [0.1, 1.0, 0.2], peak_delay=1, threshold=0.5),
+        export_windowed_spectrum_svg([0.0, 0.2, 0.4], [-80.0, -12.0, -80.0]),
+        export_convolution_regimes_svg(
+            [0.0, 0.5, 1.0], [0.0, 1.0, 0.0],
+            [{"start": 0.0, "end": 0.5, "name": "R1"}],
+        ),
+        export_s_parameters_svg(
+            [1e9, 1.5e9, 2e9], [-20.0, -30.0, -15.0], [-1.0, -2.0, -1.0],
+            min_s11_point=(1.5e9, -30.0),
+        ),
+        export_smith_chart_svg(complex(1.2, 0.6)),
+        export_spectrogram_svg(
+            [0.0, 0.5, 1.0], [0.0, 100.0, 200.0],
+            [[-10.0, -20.0, -30.0], [-20.0, -30.0, -40.0], [-30.0, -40.0, -50.0]],
+        ),
+        export_fdm_spectrum_svg([("Canal A", 20.0, 5.0), ("Canal B", 40.0, 8.0)]),
+        export_ber_waterfall_svg({
+            "BPSK": ([0.0, 4.0, 8.0], [1e-1, 1e-2, 1e-4], "#3366cc"),
+        }),
+    ]
+    assert len(svgs) == 8
+    for svg in svgs:
+        _assert_svg_document(svg)

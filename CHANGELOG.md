@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-23 — SignalsLab: cuatro piezas de motor e integración en main
+
+- Ventana flat-top, sonificación de curvas, `waveform_to_signal` y `AnalogFilterPrototype` (paso bajo y alto, sobre los prototipos de Circuitos). Solo motor, sin interfaz.
+- La lectura inversa falla, en lugar de suponer `L = N`, al deducir `L` de un cero con Blackman, Kaiser o flat-top.
+- Lo que queda por construir y los límites: `docs/labs/SIGNALS_ESTADO.md` §3 y §4. Integrado en `main` sin ejecutar la CI.
+
+## 2026-12-23 — SignalsLab: endurecimiento del motor
+
+- Las entradas públicas fallan con `SignalsError` (que conserva la clase original) en lugar de excepciones crudas, NaN silencioso, bucles o falta de memoria; límites de magnitud y tamaño en la entrada.
+- Resultados con entradas válidas sin cambios (44 935 filas, 0 diferencias); +3 % en el tiempo de las acciones de la interfaz. Detalle y límites en `docs/labs/SIGNALS_PENDING_GAPS.md`. Sin CI.
+
+## 2026-12-22 — SignalsLab: auditoría del motor función por función
+
+- Corregidos, con test: guardas de entrada, `bessel_i0`, validación de biquads, estabilidad digital con polos en z = ±1, PSD ARMA con a[0] ≠ 1, retardo entre sensores, FIR por muestreo en frecuencia de longitud par y modos desconocidos sustituidos en silencio.
+- Añadidos contrastes `tests/test_signals_oracle_*.py` y resultados de mutación por función en el inventario. Índice y estado en `docs/labs/SIGNALS_ESTADO.md`. Sin CI.
+
 ## 2026-12-23 — PhysicsLab: endurecimiento, segundos caminos y dos errores de cálculo
 
 - Corregidos `seidel_stop_desde_posicion` (posición del stop entre superficies) y `equilibrio_general_3d` (direcciones sin normalizar).
@@ -4109,7 +4125,27 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-CIERRE-2.md`. **CI-6 cerrada con desviac
   manuales del motor, todas detectadas.
 - **No hecho**: bielíptica, cambio de plano, ecuación del cohete, propagación, J2, huella, visibilidad,
   traza E0, interfaz y ejercicios. CI de GitHub sin ejecutar. Matriz:
-  `docs/labs/AEROSPACE_AE_TRANSFERS_MATRIX.md`.
+  `docs/labs/AEROSPACE_AE_TRANSFERS_MATRIX.md`.## 2026-12-08 - CI-16: la guía de usuario fallaba según el orden de las pruebas
+
+- **Defecto** (en la prueba, no en la aplicación): `textos_de` (`tests/test_circuits_ci16_literales.py`)
+  llama a `QAction.menu()` sobre acciones sacadas de una lista temporal `actions()`. En PySide6 6.11.1
+  eso hace al objeto Python del submenú «hijo» del de la acción. Al liberarse la acción, shiboken lo
+  invalida aunque el `QMenu` de C++ siga vivo. Solo afecta a submenús creados en C++
+  (`addMenu("texto")`). En la ventana principal es «&Ver», que el recorrido alcanza por el botón de
+  desbordamiento de la barra de menús oculta (`qt_menubar_ext_button`). Qt crea ese botón al procesar
+  eventos pendientes, así que el fallo dependía del momento. Tras `test_circuits_ci16_literales.py`,
+  el botón ya existía cuando la guía recorría la ventana, y las 4 pruebas de
+  `test_circuits_ci16_guia_usuario.py` daban «Internal C++ object (QMenu) already deleted». Sola
+  también falla si antes se dejan correr los eventos pendientes. La ventana de la otra prueba no
+  interviene.
+- **Arreglo**: `textos_de` guarda las acciones con submenú hasta acabar el recorrido. No cambia lo que
+  recorre ni lo que comprueba. La aplicación no cambia.
+- **Prueba de regresión**: `test_textos_de_no_invalida_submenus_creados_en_cpp`. Falla sin el arreglo
+  con el mismo error y pasa con él.
+- **Comprobado aquí** (PySide6 6.11.1, `QT_QPA_PLATFORM=offscreen`): los dos órdenes, 11 pasan cada
+  uno; con `-n 4 --dist each` y los dos ficheros, 44 pasan en cada orden (sin el arreglo, 4 fallos y
+  16 errores); los 49 ficheros `test_circuits_ci16_*` con `-n 4` (`load`, `loadfile` y `loadscope`)
+  dan 1073 pasan, 5 omitidas y 3 xfail cada vez.
 
 ## 2026-12-06 - CI-16 F13: `calc_perdidas_magneticos` por debajo de 50 ms
 

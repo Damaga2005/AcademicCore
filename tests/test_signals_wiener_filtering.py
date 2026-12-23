@@ -89,3 +89,12 @@ def test_wiener_spectral_gain_and_denoise():
     assert mse_out < 0.8 * mse_in
     with pytest.raises(Exception):
         wiener_spectral_gain([1.0], [1.0, 2.0])
+
+
+def test_autocorrelation_statistics_rejects_invalid_statements():
+    from academic_core.application.signals_service import SignalsService
+    from academic_core.domain.signals.errors import SignalsError
+
+    for args in (([], [0], 1), ([0.0, 0.5], [0], 1), ([1.0, float("nan")], [0], 1), ([1.0], [], 1), ([1.0], [0, 0], 1)):
+        with pytest.raises(SignalsError):
+            SignalsService.autocorrelation_mse_statistics(*args)

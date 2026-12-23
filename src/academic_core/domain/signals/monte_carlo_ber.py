@@ -5,6 +5,8 @@ from statistics import NormalDist
 import random
 from dataclasses import dataclass
 from typing import Optional, Tuple
+from academic_core.domain.signals.backend import backend
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 from academic_core.domain.signals.advanced_constellations import (
     AdvancedConstellationPoint,
     MappingScheme,
@@ -13,6 +15,7 @@ from academic_core.domain.signals.advanced_constellations import (
     get_gray_code_table,
 )
 from academic_core.domain.signals.channel_impairments import ChannelImpairments, apply_channel_impairments
+from .errors import engine_entry
 
 # ---------------------------------------------------------------------------
 # 5. Simulación de Monte Carlo de BER e Intervalo de Confianza de Wilson
@@ -32,6 +35,7 @@ class MonteCarloResult:
     mapping: MappingScheme
 
 
+@engine_entry
 def wilson_score_interval(errors: int, total_trials: int, confidence: float = 0.95) -> Tuple[float, float]:
     """Calcula el intervalo asintótico de confianza binomial de Wilson (Edwin B. Wilson, 1927)."""
     if total_trials <= 0:
@@ -52,6 +56,36 @@ def wilson_score_interval(errors: int, total_trials: int, confidence: float = 0.
     return low, high
 
 
+def _nearest_indices(received, points) -> list:
+    """Búsqueda euclídea exacta: índice del primer punto a distancia mínima (0 si ninguno queda por debajo
+    de 1e12, incluidas las muestras desbordadas). Con NumPy, las mismas operaciones por bloques."""
+    if backend.has_numpy:
+        import numpy as np
+
+        rx = np.array(received, dtype=float)
+        cand = np.array(points, dtype=float)
+        out: list = []
+        with np.errstate(all="ignore"):
+            for start in range(0, len(rx), 4096):
+                block = rx[start:start + 4096]
+                di = block[:, 0:1] - cand[:, 0]
+                dq = block[:, 1:2] - cand[:, 1]
+                dist_sq = di * di + dq * dq
+                out += np.where(dist_sq < 1e12, dist_sq, np.inf).argmin(axis=1).tolist()
+        return out
+    out = []
+    for rx_i, rx_q in received:
+        best_idx, min_dist_sq = 0, 1e12
+        for cand_idx, (cand_i, cand_q) in enumerate(points):
+            di = rx_i - cand_i
+            dq = rx_q - cand_q
+            dist_sq = di * di + dq * dq
+            if dist_sq < min_dist_sq:
+                min_dist_sq, best_idx = dist_sq, cand_idx
+        out.append(best_idx)
+    return out
+
+
 def simulate_monte_carlo_ber(
     kind_str: str,
     impairments: ChannelImpairments,
@@ -59,7 +93,16 @@ def simulate_monte_carlo_ber(
     num_symbols: int = 5000,
     seed: Optional[int] = 42,
 ) -> MonteCarloResult:
-    """Ejecuta una simulación de Monte Carlo completa de transmisión y demodulación."""
+    """Ejecuta una simulación de Monte Carlo completa de transmisión y demodulación.
+
+    ``num_symbols`` se limita a [500, 100000] (el valor usado se devuelve en
+    ``MonteCarloResult.num_symbols``); un valor no entero o < 1 se rechaza (antes se
+    sustituía en silencio por 500; corregido el 2026-12-20, auditoría de bordes SIG-GAP-04).
+    """
+    if isinstance(num_symbols, bool) or not isinstance(num_symbols, int) or num_symbols < 1:
+        raise SignalsError(SignalsStatus.INVALID, f"num_symbols debe ser un entero >= 1 (recibido {num_symbols!r})")
+    if mapping not in (MappingScheme.GRAY, MappingScheme.NATURAL):
+        raise SignalsError(SignalsStatus.INVALID, f"mapping desconocido: {mapping!r}")
     rng = random.Random(seed)
 
     # Identificar constelación
@@ -112,8 +155,19 @@ def simulate_monte_carlo_ber(
                 )
                 s_idx += 1
         bits_per_sym = 4
-    else:
-        # Default QPSK
+    elif kind_str in ("BPSK", "8-PSK", "BFSK"):
+        # Hasta 2026-12-22 estas tres caían en la rama QPSK sin avisar.
+        from academic_core.domain.signals.trs_digital import ModulationKind, get_constellation_ideal_points
+
+        ideal = get_constellation_ideal_points(ModulationKind(kind_str))
+        bits_per_sym = len(ideal[0].bits)
+        const_pts = [
+            AdvancedConstellationPoint(symbol_index=idx, gray_bits=p.bits,
+                                       natural_bits=format(idx, f"0{bits_per_sym}b"), i=p.i, q=p.q)
+            for idx, p in enumerate(ideal)
+        ]
+        norm = 1.0
+    elif kind_str == "QPSK":
         c = 1.0 / math.sqrt(2.0)
         gray_2 = ["00", "01", "11", "10"]
         nat_2 = ["00", "01", "10", "11"]
@@ -124,6 +178,8 @@ def simulate_monte_carlo_ber(
         ]
         bits_per_sym = 2
         norm = c
+    else:
+        raise SignalsError(SignalsStatus.INVALID, f"modulacion desconocida: {kind_str!r}")
 
     # Generar secuencia aleatoria de símbolos
     num_symbols = max(500, min(100000, num_symbols))
@@ -144,20 +200,8 @@ def simulate_monte_carlo_ber(
 
     use_gray = (mapping == MappingScheme.GRAY)
 
-    for true_idx, (rx_i, rx_q) in zip(tx_indices, rx_coords):
-        # Encontrar punto de constelación más cercano
-        best_idx = 0
-        min_dist_sq = 1e12
-
-        # Búsqueda euclídea exacta
-        for cand_idx, cand_pt in enumerate(const_pts):
-            di = rx_i - cand_pt.i
-            dq = rx_q - cand_pt.q
-            dist_sq = di * di + dq * dq
-            if dist_sq < min_dist_sq:
-                min_dist_sq = dist_sq
-                best_idx = cand_idx
-
+    points = [(cand_pt.i, cand_pt.q) for cand_pt in const_pts]
+    for true_idx, best_idx in zip(tx_indices, _nearest_indices(rx_coords, points)):
         if best_idx != true_idx:
             sym_errors += 1
             # Contar diferencias de bits

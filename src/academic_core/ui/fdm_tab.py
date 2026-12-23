@@ -13,11 +13,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from academic_core.ui.theme import live as _C
-from academic_core.domain.signals.modulation import FDMChannel, check_fdm_spectral_overlap
+from academic_core.domain.signals.modulation import FDMChannel
 from academic_core.ui.signals_plots import (
     FDMSpectrumPlotWidget,
 )
+from academic_core.ui.signals_report_style import status_class
 
 
 class FdmTabMixin:
@@ -31,7 +31,7 @@ class FdmTabMixin:
         ctrl_box = QGroupBox("Parámetros Canales FDM")
         ctrl_lay = QVBoxLayout(ctrl_box)
 
-        ctrl_lay.addWidget(QLabel("Canal 1: Portadora fc1 (kHz) y Ancho B1 (kHz):"))
+        ctrl_lay.addWidget(QLabel("Canal 1: Portadora fc1 (kHz) y ancho de banda del mensaje B1 (kHz, canal DSB = 2·B):"))
         self.spin_fc1 = QDoubleSpinBox()
         self.spin_fc1.setRange(10.0, 500.0)
         self.spin_fc1.setValue(50.0)
@@ -41,7 +41,7 @@ class FdmTabMixin:
         ctrl_lay.addWidget(self.spin_fc1)
         ctrl_lay.addWidget(self.spin_b1)
 
-        ctrl_lay.addWidget(QLabel("Canal 2: Portadora fc2 (kHz) y Ancho B2 (kHz):"))
+        ctrl_lay.addWidget(QLabel("Canal 2: Portadora fc2 (kHz) y ancho de banda del mensaje B2 (kHz, canal DSB = 2·B):"))
         self.spin_fc2 = QDoubleSpinBox()
         self.spin_fc2.setRange(10.0, 500.0)
         self.spin_fc2.setValue(75.0)
@@ -51,7 +51,7 @@ class FdmTabMixin:
         ctrl_lay.addWidget(self.spin_fc2)
         ctrl_lay.addWidget(self.spin_b2)
 
-        ctrl_lay.addWidget(QLabel("Canal 3: Portadora fc3 (kHz) y Ancho B3 (kHz):"))
+        ctrl_lay.addWidget(QLabel("Canal 3: Portadora fc3 (kHz) y ancho de banda del mensaje B3 (kHz, canal DSB = 2·B):"))
         self.spin_fc3 = QDoubleSpinBox()
         self.spin_fc3.setRange(10.0, 500.0)
         self.spin_fc3.setValue(105.0)
@@ -84,13 +84,13 @@ class FdmTabMixin:
         c2 = FDMChannel(name="Canal 2", carrier_hz=self.spin_fc2.value() * 1000.0, bandwidth_hz=self.spin_b2.value() * 1000.0)
         c3 = FDMChannel(name="Canal 3", carrier_hz=self.spin_fc3.value() * 1000.0, bandwidth_hz=self.spin_b3.value() * 1000.0)
 
-        fm_eval = max(c1.carrier_hz + c1.bandwidth_hz, c2.carrier_hz + c2.bandwidth_hz, c3.carrier_hz + c3.bandwidth_hz) * 2.5
-        report = check_fdm_spectral_overlap([c1, c2, c3], fm_hz=fm_eval)
+        fm_eval = self.svc.fdm_evaluation_rate_hz([c1, c2, c3])
+        report = self.svc.check_fdm_overlap([c1, c2, c3], fm_hz=fm_eval)
         has_overlap = not report.is_valid
 
         html_out = [
-            f"<h3>Verificación de Multiplexación Espectral FDM</h3>",
-            f"<p><b>Estado de Interferencia Intercanal (ICI)</b>: <span style='color: {f'{_C.error_ink}' if has_overlap else f'{_C.success_ink}'}; font-weight: bold; font-size: 14px;'>"
+            "<h3>Verificación de Multiplexación Espectral FDM</h3>",
+            f"<p><b>Estado de Interferencia Intercanal (ICI)</b>: <span class='{status_class(not has_overlap)} b lg'>"
             f"{'EXISTE SOLAPAMIENTO / COLISIÓN ESPECTRAL' if has_overlap else 'SIN SOLAPAMIENTO (Canales Ortogonales en Frecuencia)'}</span></p>",
             f"<p><b>Frecuencia de muestreo requerida mínima</b>: <b>{report.min_required_fm / 1000.0:.2f} kHz</b></p>",
             "<hr>",
@@ -100,7 +100,7 @@ class FdmTabMixin:
             f"<li><b>Canal 2</b>: Portadora fc = {c2.carrier_hz/1000.0:.1f} kHz | Ancho B = {c2.bandwidth_hz/1000.0:.1f} kHz</li>",
             f"<li><b>Canal 3</b>: Portadora fc = {c3.carrier_hz/1000.0:.1f} kHz | Ancho B = {c3.bandwidth_hz/1000.0:.1f} kHz</li>",
             "</ul>",
-            "<p><i>Condición de no interferencia:</i> Para cada par de canales adyacentes i, j se debe cumplir <code>|fc_i - fc_j| &ge; (B_i + B_j) / 2</code>.</p>",
+            "<p><i>Condición de no interferencia:</i> Para cada par de canales adyacentes i, j se debe cumplir <code>|fc_i - fc_j| &ge; B_i + B_j</code> (cada canal DSB ocupa [fc - B, fc + B]; con fc = 0 ocupa [0, B]).</p>",
         ]
         self.txt_fdm_res.setHtml("".join(html_out))
 
