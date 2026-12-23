@@ -6,12 +6,13 @@ import QtQuick.Layouts
 Column {
     id: root
     property string area
+    property bool titled: true
     spacing: 10
     signal reach(Item item)
     Component.onCompleted: kit.start(area)
     Component.onDestruction: kit.leave()
     Connections { target: nav; function onAsked(route, what) { if (route === "engineering/" + root.area) { kit.pick(what); root.reach(tool) } } }
-    AcText { objectName: "toolCount"; text: "Calculadoras · " + kit.catalog.count; font.pixelSize: 17; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
+    AcText { objectName: "toolCount"; visible: root.titled; text: "Calculadoras · " + kit.catalog.count; font.pixelSize: 17; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
     GridLayout {
         width: parent.width
         readonly property bool wide: width >= 860

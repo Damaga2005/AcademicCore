@@ -11,6 +11,7 @@ evaluación en puntos o doble derivación (línea/fase).
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from fractions import Fraction
 
@@ -763,18 +764,21 @@ EPS0 = Decimal("8.8541878128e-12")
 registra(Calculadora(
     "CI-CALC-lc-geo", "dc", "C de placas, L de solenoide y M",
     (("tipo", "1"), ("A", "1"), ("d", "1"), ("N", "1"), ("l", "1"),
-     ("k", "1"), ("L1", "1"), ("L2", "1")),
+     ("k", "1"), ("L1", "1"), ("L2", "1"), ("er", "1"), ("ur", "1")),
     ("C", "L", "M"),
-    "vacío (sin dieléctrico), SI en números planos",
+    "un número solo va en SI: m² y m",
     "geometría ideal, sin bordes ni saturación",
-    "fórmula inversa", "CCE"))
+    "energía del campo", "CCE"))
+
+_SOLO_NUMERO = re.compile(r"[-+]?[\d.,]+(?:[eE][-+]?\d+)?")
 
 
 def calc_lc_geo(tipo: str, A: str | None = None, d: str | None = None,
                 N: str | None = None, l: str | None = None,
                 k: str | None = None, L1: str | None = None,
-                L2: str | None = None):
-    """C = εA/d, L = μN²A/ℓ, M = k√(L1·L2). Áreas y distancias en SI."""
+                L2: str | None = None, er: str = "1", ur: str = "1"):
+    """C = ε₀ε_rA/d, L = μ₀μ_rN²A/ℓ, M = k√(L1·L2). Un número solo va en SI (m², m); también «2 cm2» o «0.1 mm»."""
+    from academic_core.domain.circuits.circuits.semiconductores import _leer
     calc = CALC["CI-CALC-lc-geo"]
     tp = tipo.strip().lower()
     t = Traza()
@@ -782,32 +786,42 @@ def calc_lc_geo(tipo: str, A: str | None = None, d: str | None = None,
     def num(txt, que):
         return _qdec(Fraction(_base(_mag(txt, "1", que))))
 
+    def medida(txt, clase, que):
+        if txt is None:
+            raise EntradaInvalida(f"falta {que}")
+        return _leer(f"{txt} m2" if clase == "area" and _SOLO_NUMERO.fullmatch(str(txt).strip()) else
+                     f"{txt} m" if _SOLO_NUMERO.fullmatch(str(txt).strip()) else txt, clase, que)
+
     with con_precision():
         mu0 = 4 * decimal_pi() * Decimal("1e-7")
         if tp in ("placas", "condensador"):
-            a, dd = num(A, "área (m²)"), num(d, "distancia (m)")
-            if a <= 0 or dd <= 0:
-                raise EntradaInvalida("A y d positivos (SI)")
-            c = EPS0 * a / dd
-            t.anade("placas", "C = ε₀A/d",
+            a, dd, eps = medida(A, "area", "el área"), medida(d, "longitud", "la distancia"), num(er, "ε_r")
+            if a <= 0 or dd <= 0 or eps < 1:
+                raise EntradaInvalida("A y d positivos, y ε_r ≥ 1")
+            c = EPS0 * eps * a / dd
+            t.anade("placas", "C = ε₀·ε_r·A/d", despues=f"C = {c} F",
                     motivo="campo uniforme entre placas (sin bordes)")
-            return _res(calc, "C = ε₀A/d", {"C": c}, f"A={A}, d={d}", t,
-                        abs(EPS0 * a / dd - c) == 0,
-                        "inversa d = ε₀A/C cuadra", "F",
-                        validez="vacío; sin efectos de borde")
+            # por la energía: ½·C·V² = ½·ε·E²·volumen, con V = 1 V
+            energia = EPS0 * eps * (1 / dd) ** 2 / 2 * (a * dd)
+            return _res(calc, "C = ε₀·ε_r·A/d", {"C": c}, f"A={A}, d={d}, er={er}", t,
+                        abs(2 * energia - c) <= c * Decimal("1e-30"),
+                        "la energía del campo entre las placas, ½·ε·E²·A·d, es ½·C·V²", "F",
+                        validez="placas mucho más anchas que su separación: sin efectos de borde")
         if tp in ("solenoide", "bobina"):
-            a, ll = num(A, "área (m²)"), num(l, "longitud (m)")
+            a, ll, mu = medida(A, "area", "el área"), medida(l, "longitud", "la longitud"), num(ur, "μ_r")
             nn = num(N, "espiras")
-            if min(a, ll) <= 0 or nn <= 0:
-                raise EntradaInvalida("A, ℓ y N positivos (SI)")
-            ind = mu0 * nn * nn * a / ll
-            t.anade("solenoide", "L = μ₀N²A/ℓ",
-                    motivo="flujo N·B·A con B = μ₀NI/ℓ")
-            return _res(calc, "L = μ₀N²A/ℓ", {"L": ind},
-                        f"N={N}, A={A}, l={l}", t,
-                        abs(mu0 * nn * nn * a / ll - ind) == 0,
-                        "inversa N = √(Lℓ/μ₀A) cuadra", "H",
-                        validez="sin saturación ni dispersión")
+            if min(a, ll) <= 0 or nn <= 0 or mu <= 0:
+                raise EntradaInvalida("A, ℓ, N y μ_r positivos")
+            ind = mu0 * mu * nn * nn * a / ll
+            t.anade("solenoide", "L = μ₀·μ_r·N²·A/ℓ", despues=f"L = {ind} H",
+                    motivo="flujo N·B·A con B = μ₀μ_rNI/ℓ")
+            campo = mu0 * mu * nn / ll                        # B con 1 A
+            energia = campo * campo / (2 * mu0 * mu) * (a * ll)
+            return _res(calc, "L = μ₀·μ_r·N²·A/ℓ", {"L": ind},
+                        f"N={N}, A={A}, l={l}, ur={ur}", t,
+                        abs(2 * energia - ind) <= ind * Decimal("1e-30"),
+                        "la energía del campo dentro, B²/(2μ)·A·ℓ, es ½·L·I²", "H",
+                        validez="solenoide mucho más largo que ancho; sin saturación ni dispersión")
         if tp in ("mutua", "acoplo"):
             kk = num(k, "k")
             l1 = _qdec(Fraction(_base(_mag(L1, "H", "L1"))))
@@ -815,7 +829,7 @@ def calc_lc_geo(tipo: str, A: str | None = None, d: str | None = None,
             if not 0 <= kk <= 1 or min(l1, l2) <= 0:
                 raise EntradaInvalida("0 ≤ k ≤ 1, L1 y L2 positivas (SI)")
             m = kk * (l1 * l2).sqrt()
-            t.anade("mutua", "M = k√(L1·L2)",
+            t.anade("mutua", "M = k√(L1·L2)", despues=f"M = {m} H",
                     motivo="k mide el flujo compartido")
             return _res(calc, "M = k√(L1·L2)", {"M": m},
                         f"k={k}, L1={L1}, L2={L2}", t,
@@ -880,7 +894,7 @@ def calc_thevenin_norton(vth: str | None = None, rth: str | None = None,
             despues=f"Thevenin {float(v_th):.6g} V, Norton {float(v_nr):.6g} V",
             motivo="equivalentes en bornes: la carga no distingue")
     out.update({"V": v_th, "I": i_th})
-    return _res(calc, "carga en las dos formas", out,
+    return _res(calc, "V = Vth·RL/(Rth + RL) = In·(Rn‖RL)", out,
                 f"RL={rl}", t, ok,
                 "las dos vías dan la misma tensión" if ok else "DIFIERE",
                 "V/A")

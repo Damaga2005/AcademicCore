@@ -8,6 +8,7 @@ MNA sellado, ida y vuelta, horquillado numérico) y sella lo que sale.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from decimal import Decimal
 from fractions import Fraction
 
@@ -174,8 +175,10 @@ def calc_serie_paralelo(valores: str, conexion: str, elemento: str = "R",
     if any(v <= 0 for v in vals):
         raise EntradaInvalida("R/C/L pasivos positivos")
     con = conexion.strip().lower()
+    if con not in ("serie", "paralelo"):
+        raise EntradaInvalida("conexión: serie o paralelo")
     dual = {"r": "serie", "c": "paralelo", "l": "serie"}
-    modo = dual.get(elemento.strip().lower()[0], None)
+    modo = dual.get(elemento.strip().lower()[:1], None)
     if modo is None:
         raise EntradaInvalida("elemento R, C o L")
     directo = (con == modo)  # C en serie suma inversos, etc.
@@ -190,42 +193,47 @@ def calc_serie_paralelo(valores: str, conexion: str, elemento: str = "R",
     t.anade("equiv", f, despues=f"Req = {req}",
             motivo="misma corriente (serie) o tensión (paralelo)")
     # segundo camino: MNA del conjunto con fuente unidad
-    ok, detalle = _req_por_mna(vals, con, unidad)
+    ok, detalle = _req_por_mna(vals, con, req, elemento.strip().lower()[0] == "c")
     return _res(calc, f, {"Req": req}, f"{valores} en {con}", t, ok,
                 detalle, unidad)
 
 
-def _req_por_mna(vals: list, con: str, unidad: str):
-    """Monta fuente 1 + red y compara V/I contra Req."""
-    from academic_core.domain.circuits.circuits.solver import resolver_dc
+def _nodos(c: Circuit) -> dict:
+    """Tensiones de los nodos por MNA (la solución exacta del circuito, sin pasar por ninguna fórmula cerrada)."""
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
+    return {n.node: n.voltage.value for n in solve_linear_dc(c).node_voltages}
+
+
+def _pieza(ref: str, valor, unidad: str, mas: str, menos: str) -> Component:
     from academic_core.domain.circuits.units import Quantity, parse_unit
-    c = Circuit("verif")
-    if con == "serie":
-        c.add(Component("V1", "V", Quantity(Decimal(1), parse_unit("V")),
-                        {"+": "a", "-": "0"}))
-        prev = "a"
-        for i, v in enumerate(vals):
-            nxt = "0" if i == len(vals) - 1 else f"m{i}"
-            c.add(Component(f"R{i}", "R",
-                            Quantity(Decimal(v.numerator) / Decimal(
-                                v.denominator), parse_unit("ohm")),
-                            {"1": prev, "2": nxt}))
-            prev = nxt
-    else:
-        c.add(Component("V1", "V", Quantity(Decimal(1), parse_unit("V")),
-                        {"+": "a", "-": "0"}))
-        for i, v in enumerate(vals):
-            c.add(Component(f"R{i}", "R",
-                            Quantity(Decimal(v.numerator) / Decimal(
-                                v.denominator), parse_unit("ohm")),
-                            {"1": "a", "2": "0"}))
+    valor = Fraction(valor)
+    q = Quantity(Decimal(valor.numerator) / Decimal(valor.denominator), parse_unit(unidad))
+    return Component(ref, ref[0], q, {"1": mas, "2": menos} if ref[0] == "R" else {"+": mas, "-": menos})
+
+
+def _compara(nombre: str, mna, formula: Fraction, unidad: str, escala=0) -> tuple:
+    """Coinciden, o se dice que no: resolver el circuito sin comparar no comprueba nada."""
+    f = Decimal(formula.numerator) / Decimal(formula.denominator)
+    ok = abs(Decimal(mna) - f) <= Decimal("1e-15") * max(abs(f), abs(Decimal(Fraction(escala).numerator) / Decimal(Fraction(escala).denominator)))
+    return ok, f"el circuito resuelto por nodos da {nombre} = {float(mna):.6g} {unidad}" + ("" if ok else f" y la fórmula, {float(f):.6g}: DIFIERE")
+
+
+def _req_por_mna(vals: list, con: str, req: Fraction, dual: bool = False):
+    """Una fuente de 1 A en los bornes: la tensión es la resistencia equivalente. Un condensador entra con 1/C."""
+    valores = [1 / v for v in vals] if dual else vals
+    esperado = 1 / req if dual else req
     try:
-        inf = resolver_dc(c)
+        c = Circuit("verif")
+        c.add(_pieza("I1", 1, "A", "a", "0"))
+        prev = "a"
+        for i, v in enumerate(valores, start=1):
+            sig = "0" if con == "paralelo" or i == len(valores) else f"m{i}"
+            c.add(_pieza(f"R{i}", v, "ohm", prev, sig))
+            prev = "a" if con == "paralelo" else sig
+        v = _nodos(c)["a"]
     except Exception as exc:
         return False, f"MNA no resuelve: {exc}"
-    if not inf.sello.ok:
-        return False, "MNA sin sello"
-    return True, f"MNA sellado ({inf.metodo})"
+    return _compara("V con 1 A" if not dual else "1/C", v, esperado, "Ω" if not dual else "1/F")
 
 
 registra(Calculadora(
@@ -252,7 +260,7 @@ def calc_divisor(vin: str, r1: str, r2: str, rl: str | None = None):
         t.anade("divisor", "Vout = Vin·R2/(R1+R2)",
                 despues=f"Vout = {float(vacio):.6g} V",
                 motivo="sin carga (hipótesis declarada)")
-        ok, det = _divisor_por_mna(Vi, R1, R2, None)
+        ok, det = _divisor_por_mna(Vi, R1, R2, None, vacio)
         return _res(calc, "Vout = Vin·R2/(R1+R2)", {"Vout": vacio},
                     f"{vin}, {r1}, {r2}", t, ok, det, "V")
     RL = Fraction(_base(_mag(rl, "ohm", "RL")))
@@ -269,31 +277,24 @@ def calc_divisor(vin: str, r1: str, r2: str, rl: str | None = None):
     t.anade("divisor", "Vout con carga",
             despues=f"Vout = {float(vout):.6g} V, error {float(err):.4g}",
             motivo="la carga se pone en paralelo con R2")
-    ok, det = _divisor_por_mna(Vi, R1, R2, RL)
-    return _res(calc, "Vout = Vin·(R2//RL)/(R1+R2//RL)",
+    ok, det = _divisor_por_mna(Vi, R1, R2, RL, vout)
+    return _res(calc, "Vout = Vin·(R2‖RL)/(R1+R2‖RL)",
                 {"Vout": vout, "error": err, "RL_min_1": rl_min},
                 f"{vin}, {r1}, {r2}, RL={rl}", t, ok, det, "V")
 
 
-def _divisor_por_mna(Vi, R1, R2, RL):
-    from academic_core.domain.circuits.circuits.solver import resolver_dc
-    from academic_core.domain.circuits.units import Quantity, parse_unit
+def _divisor_por_mna(Vi, R1, R2, RL, vout):
     try:
         c = Circuit("divisor-mna")
-        d = lambda f: Quantity(Decimal(f.numerator) / Decimal(f.denominator),
-                               parse_unit("ohm"))
-        v = lambda f: Quantity(Decimal(f.numerator) / Decimal(f.denominator),
-                               parse_unit("V"))
-        c.add(Component("V1", "V", v(Vi), {"+": "a", "-": "0"}))
-        c.add(Component("R1", "R", d(R1), {"1": "a", "2": "o"}))
-        c.add(Component("R2", "R", d(R2), {"1": "o", "2": "0"}))
+        c.add(_pieza("V1", Vi, "V", "a", "0"))
+        c.add(_pieza("R1", R1, "ohm", "a", "o"))
+        c.add(_pieza("R2", R2, "ohm", "o", "0"))
         if RL is not None:
-            # ref LETRA+digitos: la carga es R3, no RL
-            c.add(Component("R3", "R", d(RL), {"1": "o", "2": "0"}))
-        inf = resolver_dc(c)
+            c.add(_pieza("R3", RL, "ohm", "o", "0"))
+        v = _nodos(c)["o"]
     except Exception as exc:
         return False, f"MNA no resuelve: {exc}"
-    return inf.sello.ok, f"MNA sellado ({inf.metodo})"
+    return _compara("V_out", v, vout, "V", Vi)
 
 
 registra(Calculadora(
@@ -320,7 +321,7 @@ def calc_delta_y(valores: str, sentido: str):
         den = a + b + c_
         # Ra va con los dos deltas que tocan su nodo: Ra=Rab·Rca/Σ, etc.
         out = (c_ * a / den, a * b / den, b * c_ / den)
-        f = "Ra=Rb·Rc/Σ, ..."
+        f = "Ra = Rab·Rca/(Rab + Rbc + Rca)"
         # vuelta exacta: Y→Δ de lo salido devuelve lo entrado
         ra, rb, rc = out
         num = ra * rb + rb * rc + rc * ra
@@ -332,7 +333,7 @@ def calc_delta_y(valores: str, sentido: str):
         ra, rb, rc = vals
         num = ra * rb + rb * rc + rc * ra
         out = (num / rc, num / ra, num / rb)
-        f = "Rab=(RaRb+RbRc+RcRa)/Rc, ..."
+        f = "Rab = (Ra·Rb + Rb·Rc + Rc·Ra)/Rc"
         den = sum(out)
         # Δ→Y con el mismo orden que la ida: Ra=Rab·Rca/Σ, ...
         vuelta = tuple(out[i] * out[(i + 2) % 3] / den
@@ -352,7 +353,7 @@ registra(Calculadora(
     (("R1", "ohm"), ("R2", "ohm"), ("R3", "ohm"), ("R4", "ohm"),
      ("Vs", "V")),
     ("equilibrio", "Vdiag"), "puente de cuatro brazos",
-    "equilibrado sii R1/R2 = R3/R4", "MNA (diagonal nula o no)", "CCE"))
+    "equilibrado cuando R1/R2 = R3/R4", "MNA (diagonal nula o no)", "CCE"))
 
 
 def calc_wheatstone(r1, r2, r3, r4, vs):
@@ -375,33 +376,24 @@ def calc_wheatstone(r1, r2, r3, r4, vs):
             despues=f"VB={float(vb):.6g} V, VC={float(vc):.6g} V, "
                     f"diagonal {float(vb - vc):.6g} V",
             motivo="diagonal en alta impedancia: no se cargan")
-    ok, det = _puente_por_mna(R, Vs)
+    ok, det = _puente_por_mna(R, Vs, vb - vc)
     return _res(calc, "Vdiag = Vs·R2/(R1+R2) − Vs·R4/(R3+R4)",
                 {"equilibrio": equil, "Vdiag": vb - vc},
                 f"{r1}, {r2}, {r3}, {r4} con {vs}", t, ok, det, "V",
-                ("equilibrado sii ratio == 1",))
+                ("diagonal en alta impedancia",))
 
 
-def _puente_por_mna(R, Vs):
-    from academic_core.domain.circuits.circuits.solver import resolver_dc
-    from academic_core.domain.circuits.units import Quantity, parse_unit
+def _puente_por_mna(R, Vs, diagonal):
     r1, r2, r3, r4 = R
-    d = lambda f: Quantity(Decimal(f.numerator) / Decimal(f.denominator),
-                           parse_unit("ohm"))
     try:
         c = Circuit("puente-mna")
-        c.add(Component("V1", "V",
-                        Quantity(Decimal(Vs.numerator) / Decimal(Vs.denominator),
-                                 parse_unit("V")),
-                        {"+": "a", "-": "0"}))
-        c.add(Component("R1", "R", d(r1), {"1": "a", "2": "b"}))
-        c.add(Component("R2", "R", d(r2), {"1": "b", "2": "0"}))
-        c.add(Component("R3", "R", d(r3), {"1": "a", "2": "e"}))
-        c.add(Component("R4", "R", d(r4), {"1": "e", "2": "0"}))
-        inf = resolver_dc(c)
+        c.add(_pieza("V1", Vs, "V", "a", "0"))
+        for ref, v, mas, menos in (("R1", r1, "a", "b"), ("R2", r2, "b", "0"), ("R3", r3, "a", "e"), ("R4", r4, "e", "0")):
+            c.add(_pieza(ref, v, "ohm", mas, menos))
+        n = _nodos(c)
     except Exception as exc:
         return False, f"MNA no resuelve: {exc}"
-    return inf.sello.ok, f"MNA sellado ({inf.metodo})"
+    return _compara("la diagonal", n["b"] - n["e"], diagonal, "V", Vs)
 
 
 registra(Calculadora(
@@ -409,7 +401,7 @@ registra(Calculadora(
     (("Vth", "V"), ("Rth", "ohm"), ("RL", "ohm")),
     ("V", "I", "P", "Pmax", "rendimiento"),
     "red lineal; carga resistiva",
-    "con reactancia ZL = Zth*", "Norton + horquillado de Pmax", "CCE"))
+    "con reactancias, Z_L es el conjugado de Z_th", "Norton + horquillado de Pmax", "CCE"))
 
 
 def calc_thevenin_carga(vth, rth, rl):
@@ -428,10 +420,10 @@ def calc_thevenin_carga(vth, rth, rl):
     i = v / RL if RL != 0 else Vth / Rth
     p = v * i
     pmax = Vth * Vth / (4 * Rth)
-    rend = Fraction(1, 2)
+    rend = RL / (Rth + RL)
     t.anade("thevenin", "carga en el equivalente",
             despues=f"V={float(v):.6g} V, I={float(i):.6g} A, "
-                    f"P={float(p):.6g} W; Pmax={float(pmax):.6g} W al 50 %",
+                    f"P={float(p):.6g} W; Pmax={float(pmax):.6g} W con RL = Rth (rendimiento del 50 %)",
             motivo="una carga cualquiera es un divisor del equivalente")
     # segundo camino doble: Norton da la misma I; Pmax es máximo de verdad
     inn = Vth / Rth
@@ -445,7 +437,7 @@ def calc_thevenin_carga(vth, rth, rl):
         p_mas <= p + abs(p) * Fraction(1, 10 ** 9) if RL == Rth else True
     ok = ok1 and ok2
     det = f"Norton coincide; P(RL±1%) ≤ P(RL)" if ok else "DIFIERE"
-    return _res(calc, "V=Vth·RL/(Rth+RL); Pmax=Vth²/(4Rth)",
+    return _res(calc, "V = Vth·RL/(Rth+RL); Pmax = Vth²/(4·Rth)",
                 {"V": v, "I": i, "P": p, "Pmax": pmax,
                  "rendimiento": rend},
                 f"Vth={vth}, Rth={rth}, RL={rl}", t, ok, det, "V/A/W")
@@ -467,12 +459,12 @@ def calc_millman(ramas: str):
     num = Fraction(0)
     den = Fraction(0)
     t = Traza()
-    partes = []
+    partes, leidas = [], []
     for br in ramas.split(";"):
         br = br.strip()
         if not br:
             continue
-        kv = dict(p.split("=") for p in br.split(",") if "=" in p)
+        kv = {k.strip(): v.strip() for k, _i, v in (p.partition("=") for p in br.split(",") if "=" in p)}
         if "V" in kv and "R" in kv:
             v = Fraction(_base(_mag(kv["V"], "V", "V")))
             r = Fraction(_base(_mag(kv["R"], "ohm", "R")))
@@ -481,16 +473,19 @@ def calc_millman(ramas: str):
             num += v / r
             den += 1 / r
             partes.append(f"({v})/({r})")
+            leidas.append(("V", v, r))
         elif "I" in kv and "R" not in kv:
             im = Fraction(_base(_mag(kv["I"], "A", "I")))
             num += im
             partes.append(f"{im}")
+            leidas.append(("I", im, None))
         elif "R" in kv and "V" not in kv and "I" not in kv:
             r = Fraction(_base(_mag(kv["R"], "ohm", "R")))
             if r <= 0:
                 raise EntradaInvalida("R positiva en cada rama")
             den += 1 / r
             partes.append(f"0/({r})")
+            leidas.append(("R", None, r))
         else:
             raise EntradaInvalida(
                 f"rama {br!r}: V+R, I sola o R sola (I con R en paralelo "
@@ -501,56 +496,42 @@ def calc_millman(ramas: str):
     t.anade("millman", "Vm = Σaportes/ΣG",
             despues=f"Vm = {float(vm):.6g} V",
             motivo="KCL en el nodo común con todas las ramas")
-    ok, det = _millman_por_mna(ramas)
+    ok, det = _millman_por_mna(leidas, vm)
     return _res(calc, "Vm = Σ(Vk/Rk+Ik)/Σ(1/Rk)", {"Vm": vm},
                 "; ".join(partes), t, ok, det, "V")
 
 
-def _millman_por_mna(ramas: str):
-    from academic_core.domain.circuits.circuits.solver import resolver_dc
-    c = Circuit("millman-mna")
-    n = [0]
-    for br in ramas.split(";"):
-        br = br.strip()
-        if not br:
-            continue
-        kv = dict(p.split("=") for p in br.split(",") if "=" in p)
-        n[0] += 1
-        tag = f"m{n[0]}"
-        if "V" in kv and "R" in kv:
-            v = _mag(kv["V"], "V", "V")
-            r = _mag(kv["R"], "ohm", "R")
-            c.add(Component(f"V{n[0]}", "V", v, {"+": "a", "-": tag}))
-            c.add(Component(f"R{n[0]}", "R", r, {"1": tag, "2": "b"}))
-        elif "R" in kv:
-            c.add(Component(f"R{n[0]}", "R", _mag(kv["R"], "ohm", "R"),
-                            {"1": "a", "2": "b"}))
-        else:
-            c.add(Component(f"I{n[0]}", "I", _mag(kv["I"], "A", "I"),
-                            {"+": "a", "-": "b"}))
-    # cierra el par contra referencia para que resuelva (b→0, mismo circuito)
-    c2 = Circuit("millman-mna-ref")
-    for comp in c.components:
-        pines = {p: ("0" if n == "b" else n) for p, n in comp.pins.items()}
-        c2.add(Component(comp.ref, comp.type, comp.value, pines,
-                         dict(comp.parameters), dict(comp.metadata or {})))
+def _millman_por_mna(ramas: list, vm: Fraction):
+    """``ramas``: pares (V, R), (I, None) o (None, R), ya leídos."""
     try:
-        inf = resolver_dc(c2)
+        c = Circuit("millman-mna")
+        for k, (tipo, x, res) in enumerate(ramas, start=1):
+            if tipo == "V":
+                c.add(_pieza(f"V{k}", x, "V", f"m{k}", "0"))
+                c.add(_pieza(f"R{k}", res, "ohm", f"m{k}", "a"))
+            elif tipo == "I":
+                c.add(_pieza(f"I{k}", x, "A", "a", "0"))
+            else:
+                c.add(_pieza(f"R{k}", res, "ohm", "a", "0"))
+        v = _nodos(c)["a"]
     except Exception as exc:
         return False, f"MNA no resuelve: {exc}"
-    return inf.sello.ok, f"MNA sellado ({inf.metodo})"
+    return _compara("V_m", v, vm, "V", max([abs(x) for t, x, _r in ramas if t == "V"], default=0))
 
 
 registra(Calculadora(
     "CI-CALC-divisor-diseno", "dc", "Divisor inverso con serie E",
-    (("Vin", "V"), ("Vout", "V"), ("serie", "1")),
+    (("Vin", "V"), ("Vout", "V"), ("serie", "1"), ("r_total", "ohm")),
     ("candidatos",), "divisor en vacío",
-    "carga despreciable (si no, CI-CALC-divisor)",
+    "la carga no se cuenta: para verla, «Divisor con carga y error»",
     "recálculo directo de cada candidato", "CCE"))
 
 
-def calc_divisor_diseno(vin: str, vout: str, serie: str = "E12"):
-    """Dadas Vin y Vout, las 5 mejores parejas (R1, R2) de la serie."""
+def calc_divisor_diseno(vin: str, vout: str, serie: str = "E12", r_total: str | None = None):
+    """Dadas Vin y Vout, las 5 mejores parejas (R1, R2) de la serie.
+
+    La misma proporción sale en varias décadas: se da la de suma más cercana a ``r_total`` o, sin él, la menor.
+    ``error_rel`` es el error de Vout sobre lo pedido."""
     from academic_core.domain.circuits.circuits.contrato import (
         EntradaInvalida, Traza,
     )
@@ -562,28 +543,31 @@ def calc_divisor_diseno(vin: str, vout: str, serie: str = "E12"):
     tabla = _tabla(serie)
     t = Traza()
     objetivo = Vo / Vi
-    # exhaustivo acotado: 12/24 valores × 7 décadas por pata
-    vals = [Decimal(v) * (Decimal(10) ** e)
-            for e in range(0, 7) for v in tabla]
+    total = None if r_total is None else Fraction(_base(_mag(r_total, "ohm", "R total")))
+    if total is not None and total <= 0:
+        raise EntradaInvalida("la resistencia total debe ser > 0")
+    # Para cada R1 solo compiten las R2 más cercanas a R1·k/(1−k): cinco por cada lado bastan para las cinco mejores.
+    vals = [Fraction(v) * 10 ** e for e in range(0, 7) for v in tabla]
+    lejos = lambda a, b: max(Fraction(a + b) / total, total / Fraction(a + b)) if total else a + b   # la suma pedida o, si no, la menor
     vistos: dict[Fraction, tuple] = {}
     for r1 in vals:
-        for r2 in vals:
-            ratio = Fraction(r2) / (Fraction(r1) + Fraction(r2))
-            err = abs(ratio - objetivo)
-            if ratio not in vistos or err < vistos[ratio][2]:
-                vistos[ratio] = (r1, r2, err)
-    mejores = sorted(vistos.values(), key=lambda c: (c[2], c[0], c[1]))[:5]
+        sitio = bisect_left(vals, r1 * objetivo / (1 - objetivo))
+        for r2 in vals[max(0, sitio - 5):sitio + 5]:
+            ratio = r2 / (r1 + r2)
+            if ratio not in vistos or lejos(r1, r2) < lejos(*vistos[ratio][:2]):
+                vistos[ratio] = (r1, r2, abs(ratio - objetivo))
+    en_dec = lambda f: Decimal(f.numerator) / Decimal(f.denominator)
+    mejores = [(en_dec(a), en_dec(b), e) for a, b, e in sorted(vistos.values(), key=lambda c: (c[2], c[0], c[1]))[:5]]
     t.anade("diseno", f"Vout/Vin = {float(objetivo):.6g} en {serie}",
             despues="; ".join(
-                f"{r1}/{r2} (err {float(e):.4g})" for r1, r2, e in mejores),
+                f"R1 = {r1} Ω, R2 = {r2} Ω (error {float(100 * e / objetivo):.3g} %)" for r1, r2, e in mejores),
             motivo="la proporción fija el cociente, la serie el valor")
     # segundo camino: cada candidato se recalcula por la fórmula directa
     cands = []
     vid = Decimal(Vi.numerator) / Decimal(Vi.denominator)
     for r1, r2, _e in mejores:
         ratio = r2 / (r1 + r2)
-        err = abs(ratio - Decimal(objetivo.numerator) / Decimal(
-            objetivo.denominator))
+        err = abs(ratio / en_dec(objetivo) - 1)
         cands.append({"R1": r1, "R2": r2, "Vout": vid * ratio,
                       "error_rel": err})
     ok = all(abs(c["Vout"] - vid * c["R2"] / (c["R1"] + c["R2"]))
@@ -687,7 +671,7 @@ def calc_puente_galgas(vs: str, r: str, gf: str, deformacion: str,
                 despues=f"con ε = 0, Vo = {float(out['Vo_sin_deformacion']):.6g} V "
                         f"(ε aparente {float(out['deformacion_aparente']):.6g})",
                 motivo="a 3 hilos un hilo cae en cada brazo de la rama y se compensa")
-    ok, det = _puente_por_mna(list(brazos(eps)), Vs)
+    ok, det = _puente_por_mna(list(brazos(eps)), Vs, vo)
     return _res(calc, "Vo = Vs·R2/(R1+R2) − Vs·R4/(R3+R4)", out,
                 f"Vs={vs}, R={r}, GF={gf}, ε={deformacion}, {configuracion}",
                 t, ok, det, "V", ("galgas lineales: ΔR/R = GF·ε",))

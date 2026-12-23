@@ -23,6 +23,9 @@ _ROLES = {"here": ("series0", "continua"), "family": ("border_control", "continu
           "ec": ("series0", "continua"), "ev": ("series4", "continua"), "ei": ("tertiary", "discontinua"), "efn": ("series1", "continua"), "efp": ("series2", "discontinua")}
 
 
+_RECENT = 12                                 # las que se recuerdan
+
+
 def _dec(v: float) -> Decimal:
     return Decimal(repr(float(v)))
 
@@ -183,6 +186,7 @@ class ToolsBridge(_Saved):
         self._tools: dict[str, str] = {}
         self._texts: dict[str, dict[str, str]] = {}
         self._query = ""
+        self._shelf, self._recent = "", []            # solo en la pantalla que las tiene todas
         self._groups: list[dict] = []
         self._fields: list[dict] = []
         self._result, self._for = T.Result(), ""
@@ -190,7 +194,10 @@ class ToolsBridge(_Saved):
 
     def _load(self, d: dict) -> None:
         known = {t for a in T.AREAS.values() for t in a.examples}
-        tools = {a: t for a, t in d["tools"].items() if a in T.AREAS and t in T.AREAS[a].examples}
+        tools = {a: t for a, t in d["tools"].items() if a in T.AREAS and (t in T.AREAS[a].examples or a == T.EVERY and t in known)}
+        self._recent = [t for t in d.get("recent", []) if t in known][:_RECENT]
+        shelf = d.get("shelf", "")
+        self._shelf = shelf if shelf in {s["id"] for s in T.shelves(self._recent)} else ""
         self._texts = {t: {str(k): str(v) for k, v in x.items()} for t, x in d["texts"].items() if t in known}
         self._tools = tools
 
@@ -212,29 +219,47 @@ class ToolsBridge(_Saved):
     @Slot(str)
     def start(self, area: str) -> None:
         self._open, self._area, self._query = True, area, ""
-        self._groups = T.groups(area)
+        self._list()
         self._choose()
 
+    def _list(self) -> None:
+        self._groups = T.everywhere(self._query, self._shelf, self._recent) if self._area == T.EVERY else T.groups(self._area, self._query)
+
     def _choose(self) -> None:
-        self._fields = T.form(self._area, self.tool, self._texts.get(self.tool))
-        self._keep({"tools": self._tools, "texts": self._texts})
+        self._fields = T.form(T.home(self.tool), self.tool, self._texts.get(self.tool))
+        self._keep({"tools": self._tools, "texts": self._texts, "recent": self._recent, "shelf": self._shelf})
         self._again()
 
     @Slot(str)
     def search(self, text: str) -> None:
         self._query = text
-        self._groups = T.groups(self._area, text)
+        self._list()
         self.changed.emit()
 
     @Slot(str)
-    def pick(self, tool: str) -> None:
-        if tool != self.tool and tool in T.AREAS[self._area].examples:
-            self._tools[self._area] = tool
+    def show(self, shelf: str) -> None:
+        """Otro filtro en la pantalla que las tiene todas. La calculadora abierta sigue abierta."""
+        if shelf in {s["id"] for s in T.shelves(self._recent)}:
+            self._shelf = shelf
+            self._list()
             self._choose()
+
+    @Slot(str)
+    def pick(self, tool: str) -> None:
+        if tool != self.tool and (tool in T.AREAS[self._area].examples or self._area == T.EVERY and T.home(tool)):
+            self._tools[self._area] = tool
+            self._used(tool)
+            self._list()
+            self._choose()
+
+    def _used(self, tool: str) -> None:
+        """La última, la primera; en «Recientes» el orden no baila mientras se elige."""
+        self._recent = [tool, *(t for t in self._recent if t != tool)][:_RECENT] if self._shelf != "recent" or tool not in self._recent else self._recent
 
     @Slot(str, str)
     def put(self, name: str, text: str) -> None:
         self._texts.setdefault(self.tool, {})[name] = text.strip()
+        self._used(self.tool)
         self._choose()
 
     @Slot()
@@ -250,15 +275,19 @@ class ToolsBridge(_Saved):
 
     @Property("QVariant", notify=changed)
     def catalog(self) -> dict:
-        return {"groups": self._groups, "query": self._query, "count": len(T.AREAS[self._area].examples), "title": T.AREAS[self._area].title}
+        every = self._area == T.EVERY
+        shelves = T.shelves(self._recent) if every else []
+        return {"groups": self._groups, "query": self._query, "count": shelves[0]["count"] if every else len(T.AREAS[self._area].examples),
+                "title": "Calculadoras" if every else T.AREAS[self._area].title, "shelves": shelves, "shelf": self._shelf}
 
     @Property("QVariant", notify=changed)
     def view(self) -> dict:
         if not self._fields:
-            return {"tool": "", "title": "", "about": "", "group": "", "touched": False, "fields": [], "ready": False}
+            return {"tool": "", "title": "", "about": "", "group": "", "screen": "", "touched": False, "fields": [], "ready": False}
         texts, now = self._texts.get(self.tool, {}), self._written()
-        title, long = T.title_of(self._area, self.tool), T.full_title(self.tool)
-        return {"tool": self.tool, "title": title, "about": "" if long == title else long, "group": next(g for g, tools in T.AREAS[self._area].groups if self.tool in tools),
+        home = T.home(self.tool)
+        title, long = T.title_of(home, self.tool), T.full_title(self.tool)
+        return {"tool": self.tool, "title": title, "about": "" if long == title else long, "group": next(g for g, tools in T.AREAS[home].groups if self.tool in tools), "screen": T.AREAS[home].title if home != self._area else "",
                 "touched": any(texts.get(f["name"], f["example"]) != f["example"] for f in self._fields), "ready": self._for == self.tool,
                 "fields": [f | {"value": now[f["name"]]} for f in self._fields]}
 

@@ -136,7 +136,7 @@ OPTIONED = [(a, t, f["name"], o["id"]) for a, t in ALL for f in T.form(a, t) for
 def test_choosing_another_option_still_has_a_worked_example(area, tool, name, option):
     texts = {f["name"]: f["example"] for f in T.form(area, tool, {name: option})} | {name: option}
     r = T.run(tool, texts)
-    assert not r.error and r.checked and r.values and not r.unused, (r.error, r.verdict, r.unused)
+    assert not r.error and r.checked and (r.values or r.tables) and not r.unused, (r.error, r.verdict, r.unused)
 
 
 @pytest.mark.parametrize("area", T.AREAS)

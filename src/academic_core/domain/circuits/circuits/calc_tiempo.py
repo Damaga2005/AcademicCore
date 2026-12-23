@@ -16,118 +16,80 @@ from academic_core.domain.circuits.circuits.calculadoras import (
 from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision, declara,
 )
+from academic_core.domain.circuits.circuits.integracion_lineal import avanza
 
 registra(Calculadora(
     "CI-CALC-rc-tau", "tiempo", "Constante RC/RL y tiempos",
     (("R", "ohm"), ("C", "F"), ("L", "H"), ("t", "s"),
-     ("objetivo", "1")),
-    ("tau", "tr", "ts", "valor"), "escalón ideal, primer orden",
-    "un almacenador", "transitorio numérico con ic", "AC"))
+     ("objetivo", "1"), ("inicial", "1"), ("hasta", "1")),
+    ("tau", "tr", "ts", "valor", "t_hasta"), "escalón ideal, primer orden",
+    "un almacenador", "la ecuación de la malla, integrada", "AC"))
 
 
 def calc_rc_tau(r=None, c=None, l=None, t=None, objetivo=None,
-                unidad_c="F"):
-    """τ, subida 10–90, establecimiento 1 %, valor a t o t para valor."""
+                unidad_c="F", inicial=None, hasta=None):
+    """τ, subida 10–90, establecimiento 1 %, valor a t y t para un valor.
+
+    ``objetivo``: valor final (tensión en C o corriente en L); ``inicial``: el de partida (0 si no se da);
+    ``hasta``: valor cuyo instante se busca."""
     calc = CALC["CI-CALC-rc-tau"]
-    t = Traza()
+    traza = Traza()
     if c is not None and l is not None:
         raise EntradaInvalida("R con C o con L, no con los dos")
-    if c is not None:
-        R = Fraction(_base(_mag(r, "ohm", "R")))
-        C = Fraction(_base(_mag(c, unidad_c, "C")))
-        if R <= 0 or C <= 0:
-            raise EntradaInvalida("R y C positivos")
-        tau = R * C
-        kind = "RC"
-    elif l is not None:
-        R = Fraction(_base(_mag(r, "ohm", "R")))
-        L = Fraction(_base(_mag(l, "H", "L")))
-        if R <= 0 or L <= 0:
-            raise EntradaInvalida("R y L positivos")
-        tau = L / R
-        kind = "RL"
-    else:
+    if c is None and l is None:
         raise EntradaInvalida("falta C o L")
+    kind = "RC" if c is not None else "RL"
+    R = Fraction(_base(_mag(r, "ohm", "R")))
+    X = Fraction(_base(_mag(c, unidad_c, "C") if kind == "RC" else _mag(l, "H", "L")))
+    if R <= 0 or X <= 0:
+        raise EntradaInvalida("R y C positivos" if kind == "RC" else "R y L positivos")
+    tau = R * X if kind == "RC" else X / R
+    en_dec = lambda f: Decimal(f.numerator) / Decimal(f.denominator)
     with con_precision():
-        tr = Decimal("2.2") * Decimal(tau.numerator) / Decimal(tau.denominator)
-        ts = Decimal("4.6") * Decimal(tau.numerator) / Decimal(tau.denominator)
-    t.anade("tau", f"τ = {'R·C' if kind == 'RC' else 'L/R'}",
-            despues=f"τ = {tau} s, tr ≈ {tr} s, ts(1 %) ≈ {ts} s",
-            motivo="tr = ln9·τ ≈ 2.2τ; ts(1 %) = ln100·τ ≈ 4.6τ")
+        tr = Decimal("2.2") * en_dec(tau)
+        ts = Decimal("4.6") * en_dec(tau)
+    traza.anade("tau", f"τ = {'R·C' if kind == 'RC' else 'L/R'}",
+                despues=f"τ = {tau} s, tr ≈ {tr} s, ts(1 %) ≈ {ts} s",
+                motivo="tr = ln9·τ ≈ 2.2τ; ts(1 %) = ln100·τ ≈ 4.6τ")
     out = {"tau": tau, "tr_10_90": tr, "ts_1": ts}
-    if objetivo is not None and t is not None:
-        tt = Fraction(_base(_mag(t, "s", "t")))
-        vo = Fraction(_base(_mag(objetivo, "V" if kind == "RC" else "A",
-                                 "objetivo")))
+    unidad = "V" if kind == "RC" else "A"
+    if objetivo is None and (inicial is not None or hasta is not None):
+        raise EntradaInvalida("falta el valor final")
+    puntos = []
+    if objetivo is not None:
+        lee = lambda x, que: en_dec(Fraction(_base(_mag(x, unidad, que))))
         with con_precision():
-            # valor en t partiendo de 0 hacia vo: vo·(1−e^(−t/τ))
-            exp = (-Decimal(tt.numerator) / Decimal(tt.denominator)
-                   / (Decimal(tau.numerator) / Decimal(tau.denominator))).exp()
-            out["valor_t"] = vo - vo * exp
-        t.anade("valor", f"x(t) = X∞·(1−e^(−t/τ)) en t = {t}",
-                motivo="tres constantes desde reposo")
-    ok, det = _tau_por_numerico(kind, R, C if c is not None else L)
-    return _res(calc, f"τ ({kind})", out, f"R={r}", t, ok, det, "s")
+            fin, ini = lee(objetivo, "valor final"), lee(inicial, "valor inicial") if inicial is not None else Decimal(0)
+            if t is not None:
+                tt = en_dec(Fraction(_base(_mag(t, "s", "t"))))
+                if tt < 0:
+                    raise EntradaInvalida("t ≥ 0")
+                out["valor_t"] = fin + (ini - fin) * (-tt / en_dec(tau)).exp()
+                puntos.append((tt, ini, fin, out["valor_t"]))
+                traza.anade("valor", "x(t) = X∞ + (X₀ − X∞)·e^(−t/τ)", despues=f"x({t}) = {out['valor_t']} {unidad}",
+                            motivo="de X₀ a X∞; al cabo de τ queda el 36.8 % del camino")
+            if hasta is not None:
+                x = lee(hasta, "valor buscado")
+                if ini == fin or not 0 < (x - fin) / (ini - fin) <= 1:
+                    raise EntradaInvalida(f"no pasa por {x} {unidad}: va de {ini} a {fin} {unidad}, sin llegar del todo al final")
+                out["t_hasta"] = en_dec(tau) * ((ini - fin) / (x - fin)).ln()
+                puntos.append((out["t_hasta"], ini, fin, x))
+                traza.anade("instante", "t = τ·ln((X₀ − X∞)/(x − X∞))", despues=f"t = {out['t_hasta']} s",
+                            motivo="se despeja t de la exponencial")
+    ok, det = _primer_orden_por_rk4(kind, en_dec(R), en_dec(X), tau=en_dec(tau), puntos=puntos)
+    return _res(calc, "τ = R·C" if kind == "RC" else "τ = L/R", out, f"R={r}", traza, ok, det, "s")
 
 
-def _tau_por_numerico(kind: str, R: Fraction, X: Fraction):
-    """Gemelo numérico con ic=0: τ por el 63.2 % del final."""
-    from decimal import Decimal as D
-    from academic_core.domain.circuits.mna.transient import (
-        TransientConfig, TransientStatus, solve_transient,
-    )
-    from academic_core.domain.circuits.units import Quantity, parse_unit
-    c = Circuit("tau-num")
-    c.add(Component("V1", "V", Quantity(D(1), parse_unit("V")),
-                    {"+": "n1", "-": "0"}))
-    if kind == "RC":
-        c.add(Component("R1", "R",
-                        Quantity(D(R.numerator) / D(R.denominator),
-                                 parse_unit("ohm")), {"1": "n1", "2": "n2"}))
-        c.add(Component("C1", "C",
-                        Quantity(D(X.numerator) / D(X.denominator),
-                                 parse_unit("F")),
-                        {"1": "n2", "2": "0"},
-                        {"ic": Quantity(D(0), parse_unit("V"))}))
-        net = "n2"
-    else:
-        c.add(Component("R1", "R",
-                        Quantity(D(R.numerator) / D(R.denominator),
-                                 parse_unit("ohm")), {"1": "n1", "2": "n2"}))
-        c.add(Component("L1", "L",
-                        Quantity(D(X.numerator) / D(X.denominator),
-                                 parse_unit("H")),
-                        {"1": "n2", "2": "0"},
-                        {"ic": Quantity(D(0), parse_unit("A"))}))
-        net = "n2"
-    cfg = TransientConfig(
-        method="TR", tstop=D("0.01"), h_init=D("0.000025"),
-        h_min=D("0.000025"), h_max=D("0.000025"),
-        reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False)
-    try:
-        num = solve_transient(c, cfg)
-    except Exception as exc:
-        return False, f"numérico no corre: {exc}"
-    if num.status != TransientStatus.COMPLETED:
-        return False, f"numérico: {num.status}"
-    tj = num.node_trajectory(net)
-    if kind == "L":
-        ic = num.inductor_current("L1")
-        ys = list(ic) if ic else []
-    else:
-        ys = list(tj) if tj else []
-    if not ys:
-        return False, "sin trayectoria"
-    final = ys[-1]
-    objetivo = final * D("0.6321205588285576784044762298")
-    t63 = None
-    for tt, y in zip(num.times, ys):
-        if y >= objetivo:
-            t63 = tt
-            break
-    if t63 is None:
-        return False, "no llega al 63.2 %"
-    return True, f"numérico: τ ≈ {t63} s en el 63.2 %"
+def _primer_orden_por_rk4(kind: str, R: Decimal, X: Decimal, tau: Decimal, puntos: list):
+    """Integra la malla (C·v' = (1 − v)/R o L·i' = 1 − R·i) y la compara en τ y en cada punto pedido."""
+    with con_precision():
+        polo, entra = (-1 / (R * X), 1 / (R * X)) if kind == "RC" else (-R / X, R / X)
+        al = avanza([[polo]], [entra], [Decimal(0)], tau)[0]
+        ok = abs(al - (1 - Decimal(-1).exp())) <= Decimal("1e-9")
+        for t, ini, fin, x in puntos:
+            v = avanza([[polo]], [entra * fin], [ini], t)[0]
+            ok = ok and abs(v - x) <= Decimal("1e-9") * max(abs(ini), abs(fin))
+    return ok, f"al integrar la ecuación de la malla, en τ se ha hecho el {100 * al:.4f} % del camino" if ok else "DIFIERE de integrar la malla"
 
 
 registra(Calculadora(
@@ -135,7 +97,7 @@ registra(Calculadora(
     (("R", "ohm"), ("L", "H"), ("C", "F"), ("serie", "1")),
     ("tipo", "zeta", "w0", "Mp", "tp", "ts"),
     "escalón ideal, condiciones iniciales nulas",
-    "lineal de 2.º orden", "sobreoscilación numérica", "AC"))
+    "lineal de 2.º orden", "las ecuaciones del circuito, integradas", "AC"))
 
 
 def calc_rlc_2orden(r, l, c, serie=True):
@@ -162,14 +124,16 @@ def calc_rlc_2orden(r, l, c, serie=True):
                 (D(L.numerator) / D(L.denominator)) / (
                     D(C.numerator) / D(C.denominator))).sqrt()
             q = 1 / (2 * zeta)
-    if zeta > 1:
+    # ζ² es un cociente exacto: con la raíz redondeada, el caso crítico podría no salir
+    zeta2 = R * R * C / (4 * L) if serie else L / (4 * R * R * C)
+    if zeta2 > 1:
         tipo = "sobreamortiguado"
-    elif zeta == 1:
-        tipo = "crítico"
+    elif zeta2 == 1:
+        tipo, zeta, q = "crítico", D(1), D("0.5")
     else:
         tipo = "subamortiguado"
     out = {"tipo": tipo, "zeta": zeta, "w0": w0, "Q": q}
-    if zeta < 1:
+    if zeta2 < 1:
         with con_precision():
             pi = decimal_pi()
             wd = w0 * (1 - zeta * zeta).sqrt()
@@ -180,81 +144,42 @@ def calc_rlc_2orden(r, l, c, serie=True):
     t.anade("rlc", f"RLC {'serie' if serie else 'paralelo'}",
             despues=f"{tipo}: ζ = {zeta}, ω0 = {w0}, Q = {q}",
             motivo="ζ=(R/2)√(C/L) en serie, (1/2R)√(L/C) en paralelo")
-    ok, det = _mp_por_numerico(R, L, C, serie, out.get("Mp"))
-    return _res(calc, "2.º orden", out, f"R={r}, L={l}, C={c}", t, ok, det,
+    ok, det = _escalon_por_rk4(R, L, C, serie, w0, zeta, out.get("Mp"))
+    return _res(calc, "ζ = (R/2)·√(C/L)" if serie else "ζ = √(L/C)/(2·R)", out, f"R={r}, L={l}, C={c}", t, ok, det,
                 "-")
 
 
-def _mp_por_numerico(R, L, C, serie, mp):
-    """Sobreoscilación medida en el transitorio contra la fórmula.
-
-    Solo se mide el PICO en una carrera corta (2 periodos): el valor final
-    es analítico (el escalón de 1 V, sin simular). Carreras largas con
-    ciertos h hacen explotar el TR de producción (E de 1e8 desde el paso
-    1 en un circuito de 1 V: hallazgo upstream para F8-L, ver gate
-    CI-8-1) aunque el mismo circuito con otro h dé 1.16303 exacto; por
-    eso la escalera es corta y con divisores no redondos.
-    """
-    from decimal import Decimal as D
-    from academic_core.domain.circuits.mna.transient import (
-        TransientConfig, TransientStatus, solve_transient,
-    )
-    from academic_core.domain.circuits.units import Quantity, parse_unit
-    if mp is None:
-        return True, "sin sobreoscilación que medir (no subamortiguado)"
-    qd = lambda f: D(f.numerator) / D(f.denominator)
-    c = Circuit("rlc-num")
-    c.add(Component("V1", "V", Quantity(D(1), parse_unit("V")),
-                    {"+": "n1", "-": "0"}))
-    if serie:
-        c.add(Component("R1", "R", Quantity(qd(R), parse_unit("ohm")),
-                        {"1": "n1", "2": "n2"}))
-        c.add(Component("L1", "L", Quantity(qd(L), parse_unit("H")),
-                        {"1": "n2", "2": "n3"},
-                        {"ic": Quantity(D(0), parse_unit("A"))}))
-        c.add(Component("C1", "C", Quantity(qd(C), parse_unit("F")),
-                        {"1": "n3", "2": "0"},
-                        {"ic": Quantity(D(0), parse_unit("V"))}))
-        net = "n3"
-    else:
-        for i, (t_, v_, u_) in (("R", R, "ohm"), ("L", L, "H"), ("C", C, "F")):
-            kw = {"ic": Quantity(D(0), parse_unit("A" if t_ == "L" else "V"))} \
-                if t_ in ("L", "C") else {}
-            c.add(Component(f"{t_}1", t_, Quantity(qd(v_), parse_unit(u_)),
-                            {"1" if t_ != "V" else "+": "n1",
-                             "2" if t_ != "V" else "-": "0"}, kw))
-        net = "n1"
+def _escalon_por_rk4(R, L, C, serie, w0, zeta, mp):
+    """Integra las dos ecuaciones del circuito (v_C en serie, i_L en paralelo) y las compara con la respuesta de 2.º orden."""
+    from academic_core.domain.circuits.math.trig import decimal_cos, decimal_pi, decimal_sin
+    qd = lambda f: Decimal(f.numerator) / Decimal(f.denominator)
     with con_precision():
-        from academic_core.domain.circuits.math.trig import decimal_pi
-        w0 = 1 / (qd(L) * qd(C)).sqrt()
-        periodo = 2 * decimal_pi() / w0
-    # El pico cae antes de 2 periodos para todo ζ < 1 (tp = π/ωd; con
-    # ζ → 1 el pico tiende a 0 y lo cubre la tolerancia absoluta). Si un
-    # peldaño diverge se prueba el siguiente; orden fijo: determinista.
-    tstop = 2 * periodo
-    ys = []
-    for div in (64, 256, 1024):
-        h = periodo / D(div)
-        cfg = TransientConfig(
-            method="TR", tstop=tstop, h_init=h, h_min=h, h_max=h,
-            reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False)
-        try:
-            num = solve_transient(c, cfg)
-        except Exception as exc:
-            return False, f"numérico no corre: {exc}"
-        if num.status == TransientStatus.COMPLETED:
-            ys = list(num.node_trajectory(net) or [])
-            break
-    if not ys:
-        return False, (
-            "numérico: diverge en T/64, T/256 y T/1024 "
-            f"({num.status if num is not None else '?'})")
-    # pico medido contra 1 + Mp; el final es el escalón (analítico, no
-    # simulado: con IC nulas el permanente es la fuente)
-    mp_num = max(ys) - D(1)
-    if abs(mp_num - mp) > max(abs(mp) * D("0.05"), D("1e-6")):
-        return False, f"pico numérico {mp_num} frente a {mp}"
-    return True, f"pico numérico {mp_num} coincide (h=T/{div})"
+        r, l, c = qd(R), qd(L), qd(C)
+        # serie: C·v' = i, L·i' = 1 − R·i − v; paralelo con 1 A: L·i' = v, C·v' = 1 − v/R − i
+        a, b = ([[0, 1 / c], [-1 / l, -r / l]], [0, 1 / l]) if serie else ([[0, 1 / l], [-1 / c, -1 / (r * c)]], [0, 1 / c])
+        alfa = zeta * w0
+
+        def cerrada(t):
+            if zeta < 1:
+                wd = w0 * (1 - zeta * zeta).sqrt()
+                return 1 - (-alfa * t).exp() * (decimal_cos(wd * t) + alfa / wd * decimal_sin(wd * t))
+            if zeta == 1:
+                return 1 - (-w0 * t).exp() * (1 + w0 * t)
+            be = w0 * (zeta * zeta - 1).sqrt()
+            s1, s2 = -alfa + be, -alfa - be
+            s1 = w0 * w0 / s2                                    # sin restar dos números casi iguales
+            return 1 + (s2 * (s1 * t).exp() - s1 * (s2 * t).exp()) / (s1 - s2)
+        ts = [Decimal(k) / w0 for k in ("0.5", "2", "7")]
+        if zeta < 1:
+            ts.append(decimal_pi() / (w0 * (1 - zeta * zeta).sqrt()))
+        medidas = [avanza(a, b, [0, 0], t)[0] for t in ts]
+        ok = all(abs(x - cerrada(t)) <= Decimal("1e-8") for x, t in zip(medidas, ts, strict=True))
+        if mp is not None:
+            ok = ok and abs(medidas[-1] - 1 - mp) <= Decimal("1e-8")
+    que = "v_C" if serie else "i_L"
+    if not ok:
+        return False, f"DIFIERE de integrar el circuito ({que})"
+    return True, f"al integrar el circuito, el pico de {que} pasa un {100 * (medidas[-1] - 1):.4g} % del final" if mp is not None else f"al integrar el circuito, {que} sigue la misma curva y no pasa del final"
 
 
 PWM_N_MAX = 200_000
@@ -348,7 +273,7 @@ def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
     # falla cerrado, nunca se da por bueno.
     unit = vrms / vpd
     if pwm_unos is None and not vals:
-        return _res(calc, f"eficaz ({f})",
+        return _res(calc, "V eficaz = √(media de v²)",
                     {"Vrms": vrms, "Vmed": vmed, "Ff": ff_num, "Fc": fc_num,
                      "Ff_forma": ff, "Fc_forma": fc},
                     f"{vp} {f}", t, False,
@@ -366,7 +291,7 @@ def calc_valor_eficaz(forma: str, vp: str, duty: str | None = None):
           and abs(vmed / vpd) > 0 and rms_num > 0
           and abs(rms_num / med_num - ff_num) <= abs(ff_num) * tol
           and abs(1 / rms_num - fc_num) <= abs(fc_num) * tol)
-    return _res(calc, f"eficaz ({f})",
+    return _res(calc, "V eficaz = √(media de v²)",
                 {"Vrms": vrms, "Vmed": vmed, "Ff": ff_num, "Fc": fc_num,
                  "Ff_forma": ff, "Fc_forma": fc},
                 f"{vp} {f}", t, ok,

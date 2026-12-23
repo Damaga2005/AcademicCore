@@ -15,6 +15,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.application import circuit_tool_analog as analog
+from academic_core.application import circuit_tool_basics as basics
 from academic_core.application import circuit_tool_measurement as measurement
 from academic_core.application import circuit_tool_devices as devices
 from academic_core.application import circuit_tool_power as power
@@ -22,6 +23,7 @@ from academic_core.application import circuit_tool_rf as rf
 from academic_core.application import circuit_tool_words as words
 from academic_core.application.circuit_desk import pretty
 from academic_core.application.circuit_tool_adapters import ADAPTERS
+from academic_core.application.circuit_tool_adapters_basics import ADAPTERS as BASIC_ADAPTERS
 from academic_core.application.circuit_tool_adapters_power import ADAPTERS as POWER_ADAPTERS
 from academic_core.application.circuit_tool_adapters_rf import ADAPTERS as RF_ADAPTERS
 from academic_core.domain.circuits.circuits._complejos import Z
@@ -47,13 +49,14 @@ AREAS = {"devices": Area("Dispositivos", devices.GROUPS, devices.EXAMPLES, devic
          "analog": Area("Analógico y filtros", analog.GROUPS, analog.EXAMPLES, analog.TITLES, analog.VARIANTS),
          "measurement": Area("Medida e incertidumbre", measurement.GROUPS, measurement.EXAMPLES, measurement.TITLES, measurement.VARIANTS),
          "rf": Area("Alta frecuencia", rf.GROUPS, rf.EXAMPLES, rf.TITLES, rf.VARIANTS),
-         "power": Area("Energía y tecnología", power.GROUPS, power.EXAMPLES, power.TITLES, power.VARIANTS)}
+         "power": Area("Energía y tecnología", power.GROUPS, power.EXAMPLES, power.TITLES, power.VARIANTS),
+         "calculators": Area("Circuitos y señales", basics.GROUPS, basics.EXAMPLES, basics.TITLES, basics.VARIANTS)}
 
 
 def _words_of(name: str) -> dict:
     """Las palabras comunes y, por calculadora, las propias de cada pantalla: lo escrito con la calculadora delante manda."""
     out = dict(getattr(words, name))
-    for module in (analog, measurement, rf, power):
+    for module in (analog, measurement, rf, power, basics):
         own = getattr(module, name)
         out |= {f"{tool}.{k}": v for tool in module.EXAMPLES for k, v in own.items() if k.partition(".")[0] not in module.EXAMPLES}
         out |= {k: v for k, v in own.items() if k.partition(".")[0] in module.EXAMPLES}
@@ -61,7 +64,7 @@ def _words_of(name: str) -> dict:
 
 
 FIELDS, RESULTS = _words_of("FIELDS"), _words_of("RESULTS")
-TABLES, REPEATED = words.TABLES | analog.TABLES | measurement.TABLES | rf.TABLES | power.TABLES, words.REPEATED | analog.REPEATED | measurement.REPEATED | rf.REPEATED | power.REPEATED
+TABLES, REPEATED = words.TABLES | analog.TABLES | measurement.TABLES | rf.TABLES | power.TABLES | basics.TABLES, words.REPEATED | analog.REPEATED | measurement.REPEATED | rf.REPEATED | power.REPEATED | basics.REPEATED
 
 
 @dataclass
@@ -95,7 +98,7 @@ def _card(tool: str):
 
 
 def _function(tool: str):
-    return ADAPTERS.get(tool) or RF_ADAPTERS.get(tool) or POWER_ADAPTERS.get(tool) or _engine()[1][f"CI-CALC-{tool}"]
+    return ADAPTERS.get(tool) or RF_ADAPTERS.get(tool) or POWER_ADAPTERS.get(tool) or BASIC_ADAPTERS.get(tool) or _engine()[1][f"CI-CALC-{tool}"]
 
 
 def groups(area: str, query: str = "") -> list[dict]:
@@ -107,6 +110,42 @@ def groups(area: str, query: str = "") -> list[dict]:
         if rows:
             out.append({"title": title, "tools": rows})
     return out
+
+
+def home(tool: str) -> str:
+    """La pantalla en la que está una calculadora."""
+    return next((a for a, x in AREAS.items() if tool in x.examples), "")
+
+
+#: «Calculadoras» las enseña todas: las suyas primero y luego las de cada pantalla.
+EVERY = "calculators"
+
+
+def shelves(recent: list[str]) -> list[dict]:
+    """Los filtros de la pantalla que las tiene todas."""
+    rest = [EVERY, *(a for a in AREAS if a != EVERY)]
+    out = [{"id": "", "text": "Todas", "count": sum(len(a.examples) for a in AREAS.values())}]
+    return out + ([{"id": "recent", "text": "Recientes", "count": len(recent)}] if recent else []) + [{"id": a, "text": AREAS[a].title, "count": len(AREAS[a].examples)} for a in rest]
+
+
+def everywhere(query: str = "", shelf: str = "", recent: list[str] | None = None) -> list[dict]:
+    """Las de todas las pantallas, o las de un filtro. Lo buscado se compara también con el nombre de la pantalla."""
+    if shelf == "recent":
+        rows = [{"id": t, "title": title_of(home(t), t)} for t in recent or [] if _matches(query, t, home(t))]
+        return [{"title": "Recientes", "tools": rows}] if rows else []
+    out = []
+    for area in [EVERY, *(a for a in AREAS if a != EVERY)]:
+        if shelf in ("", area):
+            for title, tools in AREAS[area].groups:
+                rows = [{"id": t, "title": title_of(area, t)} for t in tools if _matches(query, t, area, title)]
+                if rows:
+                    out.append({"title": title, "tools": rows})
+    return out
+
+
+def _matches(query: str, tool: str, area: str, group: str = "") -> bool:
+    text = _haystack(tool, group) + " " + normaliza(AREAS[area].title + " " + title_of(area, tool))
+    return all(w in text for w in normaliza(query).split())
 
 
 def title_of(area: str, tool: str) -> str:
@@ -422,4 +461,4 @@ def as_text(tool: str, texts: dict[str, str], result: Result) -> str:
     return "\n".join([*lines, f"Comprobado: {result.verdict}" if result.checked else f"Sin comprobar: {result.verdict}"])
 
 
-__all__ = ["AREAS", "Area", "Result", "ToolError", "arguments", "as_text", "form", "full_title", "groups", "quantity", "run", "title_of"]
+__all__ = ["AREAS", "Area", "Result", "ToolError", "arguments", "as_text", "form", "full_title", "everywhere", "groups", "home", "quantity", "run", "shelves", "title_of"]

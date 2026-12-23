@@ -763,7 +763,7 @@ def valor_inicial(num: Poli, den: Poli) -> Fraction:
 
 
 def valor_final(num: Poli, den: Poli) -> Fraction:
-    """f(∞) = lim s→0 s·F(s). Exige polos estables (Routh certificado);
+    """f(∞) = lim s→0 s·F(s). Exige estables los polos de s·F(s) (Routh certificado);
     con integrador doble o más no hay valor finito."""
     from decimal import Decimal as D
     from academic_core.domain.circuits.control.poly import Polynomial
@@ -772,14 +772,15 @@ def valor_final(num: Poli, den: Poli) -> Fraction:
     )
     num = _limpia([Fraction(c) for c in num])
     den = _limpia([Fraction(c) for c in den])
-    dec = tuple(D(c.numerator) / D(c.denominator) for c in den)
-    if routh_of_poly(Polynomial(dec)).verdict != "STABLE":
-        raise EntradaInvalida(
-            "valor final sin polos estables: el teorema no aplica")
-    # s·N/D en s = 0: quita factores s del denominador
+    # quita los factores s del denominador: el polo en el origen lo cancela la s del teorema,
+    # y el que tiene que ser estable es el resto
     d = list(den)
     while len(d) > 1 and d[-1] == 0:
         d.pop()
+    dec = tuple(D(c.numerator) / D(c.denominator) for c in d)
+    if len(d) > 1 and routh_of_poly(Polynomial(dec)).verdict != "STABLE":
+        raise EntradaInvalida(
+            "valor final sin polos estables: el teorema no aplica")
     m = _grado(tuple(den)) - _grado(tuple(d))
     if m == 0:
         return Fraction(0)

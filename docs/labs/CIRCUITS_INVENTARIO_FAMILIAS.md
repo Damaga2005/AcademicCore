@@ -64,7 +64,7 @@
 | MNA | `c.metodo_mna:ejecuta` | ENLAZADO | — | `test_circuits_ci1.py` | — |
 | fuentes dependientes | `CI-CCE-05`<br>`CI-AC-24`<br>`c.mna_simbolico:equivalente_mna` | ENLAZADO_CON_LIMITE | CI-AC-24: sin tope de incógnitas (DP hasta 12, Bareiss por encima; 2026-11-08) | `test_circuits_barrido_jw.py`<br>`test_circuits_ci1.py`<br>`test_circuits_ci2_jw.py`<br>(+14) | `test_circuits_examenes_tc_resueltos.py`<br>`test_circuits_mit_ocw_6003_motor.py`<br>(+2) |
 | transformación de fuentes | `CI-CCE-04` | ENLAZADO_CON_LIMITE | CI-CCE-04: fuentes ideales; superfluos solo los dos casos clásicos (R en serie con I, R en paralelo con V) | `test_circuits_ci1.py`<br>`test_circuits_ci36_circuitos_basicos.py` | — |
-| Millman | `c.metodo_millman:ejecuta`<br>`c.calc_dc:calc_millman` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci8.py` | — |
+| Millman | `c.metodo_millman:ejecuta`<br>`c.calc_dc:calc_millman` | ENLAZADO | — | `test_basic_tools.py`<br>`test_circuits_ci1.py`<br>`test_circuits_ci8.py` | — |
 | reciprocidad | `rf.networks:reciprocal` | PARCIAL | solo como propiedad de un dos puertas (z/y/ABCD); no hay teorema de reciprocidad sobre un circuito con pasos | `test_f8p3_rf.py` | — |
 | Tellegen | `CI-CCE-31` | ENLAZADO | — | `test_circuits_auditoria.py`<br>`test_circuits_ci15_asc_falstad_nodal.py`<br>`test_circuits_ci15_circuitjs_ejecutado.py`<br>(+71) | — |
 | selección y justificación de método | `CI-CCE-07` | ENLAZADO | — | `test_circuits_ci1.py` | — |
@@ -78,14 +78,14 @@
 | fuente de prueba | `c.mna_simbolico:equivalente_mna` | ENLAZADO | — | `test_circuits_mit_ocw_601sc_motor.py`<br>`test_circuits_mna_dependientes.py`<br>`test_circuits_mna_simbolico.py`<br>(+3) | `test_circuits_mit_ocw_601sc_motor.py`<br>`test_circuits_parciales_ac_resueltos.py` |
 | máxima transferencia | `CI-CCE-10` | ENLAZADO | — | `test_circuits_ci8.py` | — |
 | equivalentes con dependientes | `c.mna_simbolico:equivalente_mna` | ENLAZADO | — | `test_circuits_mit_ocw_601sc_motor.py`<br>`test_circuits_mna_dependientes.py`<br>`test_circuits_mna_simbolico.py`<br>(+3) | `test_circuits_mit_ocw_601sc_motor.py`<br>`test_circuits_parciales_ac_resueltos.py` |
-| reducción | `CI-CCE-02` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci6_rendimiento_algebra.py`<br>`test_circuits_ci6_rendimiento_op.py`<br>(+1) | — |
+| reducción | `CI-CCE-02` | ENLAZADO | — | `test_basic_tools.py`<br>`test_circuits_ci1.py`<br>`test_circuits_ci6_rendimiento_algebra.py`<br>(+2) | — |
 | verificación independiente | `c.verificacion:verifica` | ENLAZADO | — | `test_circuits_ci6_rendimiento_op.py`<br>`test_mathlab_auditoria.py`<br>`test_mathlab_graficas.py`<br>(+1) | — |
 
 ## C-03 DC y potencia
 
 | Viñeta | Referencias | Estado | Nota / límite | Pruebas (ficheros) | Indicio regla 11 |
 |---|---|---|---|---|---|
-| resistivo | `CI-CCE-01`<br>`CI-CCE-02` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+40) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
+| resistivo | `CI-CCE-01`<br>`CI-CCE-02` | ENLAZADO | — | `test_basic_tools.py`<br>`test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>(+41) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | divisores | `CI-CCE-03` | ENLAZADO | — | `test_circuits_ci8.py` | — |
 | potencia | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+38) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | energía | `c.transitorio_metricas:balance_energia` | ENLAZADO | `transitorio_metricas.energia_almacenada` existe pero ninguna prueba la nombra | `test_circuits_capacidades_2026_11_30.py`<br>`test_circuits_mit_ocw_6013_6622_motor2.py` | `test_circuits_mit_ocw_6013_6622_motor2.py` |
@@ -112,8 +112,8 @@
 |---|---|---|---|---|---|
 | RC | `CI-AC-14` | ENLAZADO | — | `test_circuits_acoplos_corriente_estado.py`<br>`test_circuits_altet.py`<br>`test_circuits_boix_rull.py`<br>(+24) | `test_circuits_ejercicios_cce_transitorios.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
 | RL | `CI-AC-14`<br>`CI-AC-17` | ENLAZADO | — | `test_circuits_acoplos_corriente_estado.py`<br>`test_circuits_altet.py`<br>`test_circuits_boix_rull.py`<br>(+24) | `test_circuits_ejercicios_cce_transitorios.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
-| RLC | `c.calc_tiempo:calc_rlc_2orden` | ENLAZADO | — | `test_circuits_ci8.py` | — |
-| primer/segundo orden | `CI-AC-14`<br>`CI-AC-26`<br>`c.calc_tiempo:calc_rlc_2orden` | ENLAZADO_CON_LIMITE | CI-AC-26: RLC serie con escalón; otras redes: por resolver_laplace (polos racionales) | `test_circuits_acoplos_corriente_estado.py`<br>`test_circuits_altet.py`<br>`test_circuits_boix_rull.py`<br>(+27) | `test_circuits_ejercicios_cce_transitorios.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
+| RLC | `c.calc_tiempo:calc_rlc_2orden` | ENLAZADO | — | `test_basic_tools.py`<br>`test_circuits_ci8.py` | — |
+| primer/segundo orden | `CI-AC-14`<br>`CI-AC-26`<br>`c.calc_tiempo:calc_rlc_2orden` | ENLAZADO_CON_LIMITE | CI-AC-26: RLC serie con escalón; otras redes: por resolver_laplace (polos racionales) | `test_basic_tools.py`<br>`test_circuits_acoplos_corriente_estado.py`<br>`test_circuits_altet.py`<br>(+28) | `test_circuits_ejercicios_cce_transitorios.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
 | condiciones iniciales | `CI-AC-16`<br>`CI-AC-23` | ENLAZADO_CON_LIMITE | CI-AC-23: con diodos que cambian de estado, la transformada es una suma de trozos con retardo (numérica); un factor de grado ≥ 3 sin raíces racionales, por la suma exacta sobre sus raíces (2026-11-11); a tramos con ondas `pwl`, `exp`, `am` y `sffm`, contra oráculos independientes; el bloque de q > 1 periodos solo con un subarmónico forzado (2026-11-11); `pwl` y `exp` a 50 cifras contra la forma cerrada y `pwl` con `td` y `r`; desde la vigesimoquinta tanda el régimen periódico se refina (punto fijo por Newton y resto lineal del transitorio, ~10⁻⁵⁰), `am` y `sffm` con un condensador y un subarmónico verdadero de orden 2 contra oráculos independientes; el ciclo límite con fuentes constantes también se refina y la cola de Bessel del SFFM baja a 10⁻⁵⁵ (vigesimosexta tanda); el ciclo límite arranca con su fase asintótica y las senoides del SFFM se suman por recurrencia (vigesimoséptima tanda) (2026-11-11) | `test_circuits_ac2_upc_garcia.py`<br>`test_circuits_acoplos_corriente_estado.py`<br>`test_circuits_altet.py`<br>(+36) | `test_circuits_ac2_upc_garcia.py`<br>`test_circuits_ejercicios_cce_transitorios.py`<br>(+8) |
 | conmutación | `CI-AC-15`<br>`CI-AC-18` | ENLAZADO | — | `test_circuits_acoplos_corriente_estado.py`<br>`test_circuits_altet.py`<br>`test_circuits_boix_rull.py`<br>(+23) | `test_circuits_ejercicios_cce_transitorios.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |
 | eventos | `CI-AC-19`<br>`CI-AC-22` | ENLAZADO | — | `test_circuits_acoplos_corriente_estado.py`<br>`test_circuits_acoplos_diodos.py`<br>`test_circuits_capacidades_2026_11_30.py`<br>(+17) | `test_circuits_ejercicios_cce_transitorios.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+5) |

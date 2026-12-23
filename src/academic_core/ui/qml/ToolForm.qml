@@ -23,6 +23,7 @@ AcCard {
         Row {
             Layout.alignment: Qt.AlignTop
             spacing: 6
+            AcButton { objectName: "toolScreen"; visible: root.v.screen !== ""; small: true; text: "Ir a «" + root.v.screen + "»"; onClicked: nav.go("calculator:" + root.v.tool) }
             AcButton { objectName: "toolExample"; visible: root.v.touched; small: true; text: "↺ Ejemplo"; onClicked: kit.example() }
             AcButton { objectName: "toolCopy"; small: true; text: "Copiar"; enabled: root.good; onClicked: kit.copy() }
         }
