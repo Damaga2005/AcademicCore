@@ -60,7 +60,7 @@ class KnowledgeService:
         res = self.records.get(resource_id)
         if res is None:
             raise _err(f"unknown resource: {resource_id}", "AC-ACD-002")
-        doc, parser, parser_version = self.documents.load_ast(resource_id)
+        doc, parser, parser_version = self.documents.load_ast(resource_id, layout=False)
         cur = res.current()
         prov = {"resource_id": resource_id, "version": cur.version,
                 "content_hash": cur.content_hash, "parser": parser,

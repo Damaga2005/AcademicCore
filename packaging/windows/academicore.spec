@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 HERE = Path(SPECPATH)
 ROOT = HERE.parent.parent
@@ -21,11 +21,21 @@ VERSION = re.search(r'__version__\s*=\s*"([^"]+)"', text).group(1)
 
 sys.path.insert(0, str(SRC))  # collect_submodules debe poder importar el paquete
 
+# PDFium: a native library plus version files that pypdfium2 reads at import time.
+# NOT VERIFIED on Windows: without it the app silently falls back to pypdf.
+pdfium_datas, pdfium_binaries, pdfium_hidden = [], [], []
+for package in ("pypdfium2", "pypdfium2_raw"):
+    datas, binaries, hidden = collect_all(package)
+    pdfium_datas += datas
+    pdfium_binaries += binaries
+    pdfium_hidden += hidden
+
 a = Analysis(
     [str(SRC / "academic_core" / "__main__.py")],
     pathex=[str(SRC)],
-    binaries=[],
+    binaries=pdfium_binaries,
     datas=[
+        *pdfium_datas,
         (str(SRC / "academic_core" / "infrastructure" / "migrations"),
          "academic_core/infrastructure/migrations"),
         (str(SRC / "academic_core" / "resources" / "academicore.ico"),
@@ -47,7 +57,7 @@ a = Analysis(
     # translations/qtwebengine_locales. NO VERIFICADO en Windows todavía.
     # collect_submodules: textos_digital, math_lab y aero_panel importan por nombre.
     hiddenimports=["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets",
-                   *collect_submodules("academic_core")],
+                   *collect_submodules("academic_core"), *pdfium_hidden],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

@@ -3,23 +3,28 @@
 Each adapter declares support and extracts indexable text WITHOUT mutating
 the canonical blob. PDF text is best-effort with graceful degradation
 (status deferred/failed, never a silent empty index presented as complete).
-ZIP and other containers are explicitly UNSUPPORTED in F2 (boundary pending,
-see docs + test) — never partially extracted.
+ZIP is read in memory with limits (zip_adapter.py). Other containers and
+executables stay refused.
 """
 
 from __future__ import annotations
 
 from html.parser import HTMLParser
 
+from academic_core.documents.decode import decode_text
+from academic_core.documents.pdf_text import repair
 from academic_core.domain.ports import ExtractedContent, ResourceExtractor
+from academic_core.pdf import pdfium
+from academic_core.resources.office_adapter import OfficeAdapter
+from academic_core.resources.zip_adapter import ZipAdapter
 
 MAX_INDEX_CHARS = 200_000
 
 TEXT_EXTENSIONS = {".txt": "text", ".md": "markdown", ".markdown": "markdown"}
 HTML_EXTENSIONS = {".html", ".htm"}
 PDF_EXTENSIONS = {".pdf"}
-# Explicitly refused in F2 (Zip Slip surface, deferred to a later phase).
-REFUSED_EXTENSIONS = {".zip", ".7z", ".rar", ".exe", ".msi", ".bat", ".ps1", ".js"}
+# Never ingested: archives without a safe reader, and executables.
+REFUSED_EXTENSIONS = {".7z", ".rar", ".exe", ".msi", ".bat", ".ps1", ".js"}
 
 
 class UnsupportedType(ValueError):
@@ -31,7 +36,9 @@ def detect_kind(filename: str, head: bytes) -> str:
     lower = filename.lower()
     for ext in REFUSED_EXTENSIONS:
         if lower.endswith(ext):
-            raise UnsupportedType(f"F2 does not ingest {ext} (deferred boundary)")
+            raise UnsupportedType(f"does not ingest {ext}")
+    if lower.endswith(".zip"):
+        return "zip"
     for ext, kind in TEXT_EXTENSIONS.items():
         if lower.endswith(ext):
             return kind
@@ -51,14 +58,10 @@ class LocalFileAdapter(ResourceExtractor):
         return kind == "file"
 
     def extract(self, data: bytes, filename: str) -> ExtractedContent:
-        if b"\x00" in data[:8192]:
+        text = decode_text(data)
+        if text is None:
             return ExtractedContent(is_binary=True, metadata={"size": len(data)},
                                     warnings=("binary content: not indexed",))
-        try:
-            text = data.decode("utf-8")
-        except UnicodeDecodeError:
-            return ExtractedContent(is_binary=True, metadata={"size": len(data)},
-                                    warnings=("non-utf8 bytes: not indexed",))
         if len(text) > MAX_INDEX_CHARS:
             return ExtractedContent(text[:MAX_INDEX_CHARS], truncated=True,
                                     metadata={"size": len(data)},
@@ -75,11 +78,10 @@ class MarkdownAdapter(ResourceExtractor):
         return kind in ("markdown", "text")
 
     def extract(self, data: bytes, filename: str) -> ExtractedContent:
-        try:
-            text = data.decode("utf-8")
-        except UnicodeDecodeError:
+        text = decode_text(data)
+        if text is None:
             return ExtractedContent(status="failed", metadata={"size": len(data)},
-                                    warnings=("markdown must be utf-8",))
+                                    warnings=("not a text file",))
         title = ""
         for line in text.splitlines():
             s = line.strip()
@@ -150,6 +152,15 @@ class HtmlAdapter(ResourceExtractor):
                                 metadata={"size": len(data), "title": title})
 
 
+def _pdfium_texts(data: bytes) -> tuple[list[str], int] | None:
+    if not pdfium.available():
+        return None
+    try:
+        return pdfium.texts_and_count(data, limit=MAX_INDEX_CHARS)
+    except Exception:  # password or damage: pypdf gets its chance next
+        return None
+
+
 class PdfAdapter(ResourceExtractor):
     kind = "pdf"
     name = "pdf"
@@ -160,32 +171,36 @@ class PdfAdapter(ResourceExtractor):
 
     def extract(self, data: bytes, filename: str) -> ExtractedContent:
         try:
-            from pypdf import PdfReader  # lazy: pypdf is optional in F2
+            read = _pdfium_texts(data) or _pypdf_texts(data)
         except ImportError:
             return ExtractedContent(status="deferred", metadata={"size": len(data)},
                                     warnings=("pypdf not installed: text deferred",))
-        import io
-        try:
-            reader = PdfReader(io.BytesIO(data))
-            pages = len(reader.pages)
-            out: list[str] = []
-            for page in reader.pages:
-                out.append(page.extract_text() or "")
-                if sum(map(len, out)) >= MAX_INDEX_CHARS:
-                    break
-            text = "\n".join(out)
-            trunc = len(text) >= MAX_INDEX_CHARS
-            return ExtractedContent(
-                text=text[:MAX_INDEX_CHARS], truncated=trunc,
-                metadata={"size": len(data), "pages": pages},
-                warnings=() if text.strip() else ("no extractable text (scanned?)",))
         except Exception as e:
             return ExtractedContent(status="failed", metadata={"size": len(data)},
                                     warnings=(f"pdf parse failed: {e}",))
+        out, pages = read
+        text = "\n".join(out)
+        return ExtractedContent(
+            text=text[:MAX_INDEX_CHARS], truncated=len(text) >= MAX_INDEX_CHARS,
+            metadata={"size": len(data), "pages": pages},
+            warnings=() if text.strip() else ("no extractable text (scanned?)",))
+
+
+def _pypdf_texts(data: bytes) -> tuple[list[str], int]:
+    import io
+
+    from pypdf import PdfReader  # lazy: pypdf is optional in F2
+    reader = PdfReader(io.BytesIO(data))
+    out: list[str] = []
+    for page in reader.pages:
+        out.append(repair(page.extract_text() or ""))
+        if sum(map(len, out)) >= MAX_INDEX_CHARS:
+            break
+    return out, len(reader.pages)
 
 
 REGISTRY: tuple[ResourceExtractor, ...] = (
-    MarkdownAdapter(), HtmlAdapter(), PdfAdapter(), LocalFileAdapter(),
+    MarkdownAdapter(), HtmlAdapter(), PdfAdapter(), ZipAdapter(), OfficeAdapter(), LocalFileAdapter(),
 )
 
 

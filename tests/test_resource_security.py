@@ -28,7 +28,7 @@ def test_traversal_refused(tmp_path):
         svc.import_bytes(b"x", "a\x00b.md")
 
 
-def test_zip_refused_as_boundary(tmp_path):
+def test_broken_zip_leaves_nothing(tmp_path):
     svc, db = _svc(tmp_path)
     z = tmp_path / "pack.zip"
     z.write_bytes(b"PK\x03\x04" + b"\x00" * 100)

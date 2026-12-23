@@ -304,7 +304,7 @@ class TestPDF:
         doc = eng.to_document(buf.getvalue(), "r", 1)
         assert doc.meta.origin == "pdf"
         hist = doc.history[0]
-        assert "ocr" not in str(hist).lower()  # OCR honestly UNSUPPORTED
+        assert "ocr" not in str(hist).lower()  # blank page: nothing was read by OCR
 
 
 # -- DOCX ----------------------------------------------------------------------

@@ -24,7 +24,17 @@ from academic_core.domain import resources as R
 from academic_core.domain.entities import ResourceReference
 from academic_core.domain.identity import make
 from academic_core.errors import AcademicCoreError
+from academic_core.documents.limits import MAX_ARCHIVE_FILES
+from academic_core.documents.office_security import safe_open_zip
+from academic_core.errors import AdapterError, ValidationError
 from academic_core.resources.adapters import UnsupportedType, adapter_for, detect_kind
+
+
+def _check_zip(data: bytes) -> None:
+    try:
+        safe_open_zip(data, kind="zip", max_files=MAX_ARCHIVE_FILES).close()
+    except (ValidationError, AdapterError) as exc:
+        raise UnsupportedType(f"zip rejected: {exc}") from None
 
 
 class SecurityError(AcademicCoreError):
@@ -80,6 +90,8 @@ class IngestionService:
             raise TooLarge(f"{path} exceeds {self.max_bytes} bytes")
         head = p.open("rb").read(8)
         kind = detect_kind(p.name, head)  # may raise UnsupportedType: no rows yet
+        if kind == "zip":
+            _check_zip(p.read_bytes())  # hostile or broken archive: nothing persisted
         content_hash, size = self.blobs.put_file(p, self.max_bytes)
         return self._commit(kind=kind, filename=p.name, source=str(p),
                             origin="file", subject_id=subject_id,
@@ -96,11 +108,16 @@ class IngestionService:
             from academic_core.infrastructure.cas import TooLarge
             raise TooLarge(f"{filename} exceeds {self.max_bytes} bytes")
         kind = detect_kind(name, data[:8])
+        if kind == "zip":
+            _check_zip(data)
         content_hash = self.blobs.put_bytes(data)
         return self._commit(kind=kind, filename=name, source=filename,
                             origin=origin, subject_id=subject_id,
                             resource_id=resource_id, content_hash=content_hash,
                             size=len(data))
+
+    #: set by the app facade: ``(resource_id, version) -> text`` of a built document
+    derived_text = None
 
     # -- pipeline core ---------------------------------------------------------
     def _commit(self, *, kind: str, filename: str, source: str, origin: str,
@@ -161,7 +178,7 @@ class IngestionService:
                 self.records.append_version(ver, cx)
         self._ensure_link(sid, subject_id, filename)
         try:
-            self.indexer.index(sid, kind, title, extracted.text)
+            self.indexer.index(sid, kind, title, extracted.text, new=outcome == "imported")
         except Exception as e:  # derived index: report, never roll back canonical
             return IngestReport(sid, version_n, content_hash, kind, outcome,
                                 extracted.status,
@@ -196,7 +213,10 @@ class IngestionService:
                 raw = self.blobs.get_bytes(cur.content_hash)
                 ext = _af(res.kind, cur.provenance.original_filename).extract(
                     raw, cur.provenance.original_filename)
-                bodies[sid] = (res.kind, res.title, ext.text)
+                text = ext.text
+                if not text.strip() and self.derived_text is not None:  # e.g. a scanned PDF read by OCR
+                    text = self.derived_text(sid, cur.version)
+                bodies[sid] = (res.kind, res.title, text)
             except Exception:
                 bodies[sid] = (res.kind, res.title, "")
             if progress:

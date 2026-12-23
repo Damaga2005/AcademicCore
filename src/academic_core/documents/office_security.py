@@ -24,7 +24,8 @@ def validate_office_bytes(data: bytes, *, kind: str = "office") -> None:
                               code="AC-VAL-231")
 
 
-def safe_open_zip(data: bytes, *, kind: str = "office") -> zipfile.ZipFile:
+def safe_open_zip(data: bytes, *, kind: str = "office",
+                  max_files: int = L.MAX_ZIP_FILES) -> zipfile.ZipFile:
     """Open a ZIP archive with Slip/Bomb/symlink guards (caller must close)."""
     validate_office_bytes(data, kind=kind)
     try:
@@ -33,7 +34,7 @@ def safe_open_zip(data: bytes, *, kind: str = "office") -> zipfile.ZipFile:
         raise ValidationError(f"MALFORMED_{kind.upper()}: bad zip ({e})",
                               code="AC-VAL-232") from None
     infos = zf.infolist()
-    if len(infos) > L.MAX_ZIP_FILES:
+    if len(infos) > max_files:
         zf.close()
         raise AdapterError(f"TRACE_LIMIT: {kind} has too many members",
                            code="AC-ADP-231")

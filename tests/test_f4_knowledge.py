@@ -98,7 +98,7 @@ def test_teaching_guide_pdf_to_subject_with_provenance(core):
     cur = core.records.get(doc.resource_id).current()
     assert prop.provenance == {"resource_id": doc.resource_id, "version": 1,
                                "content_hash": cur.content_hash, "parser": "pdf-native",
-                               "parser_version": "3.0", "extractor": "syllabus/1"}
+                               "parser_version": "3.1", "extractor": "syllabus/1"}
     assert [(p.name, p.role) for p in prop.professors] == [
         ("Ana Perez", "Responsable (grupo 10)"), ("Luis Gil", "Grupos 11, 12")]
     assert [s.name for s in prop.schemes] == ["Solo examen final", "Con examen parcial"]

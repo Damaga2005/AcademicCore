@@ -160,6 +160,8 @@ def _inline_node(child, math) -> list:
         classes = child.get("class", [])
         if isinstance(classes, str):
             classes = [classes]
+        if child.find("math-shield") is not None:  # the formula was already taken out
+            classes = []
         if "math-display" in classes:
             return [A.equation(child.get_text(), "latex", True)]
         if "math-inline" in classes:
