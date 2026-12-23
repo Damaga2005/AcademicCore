@@ -9,6 +9,7 @@ Column {
     property string name: label
     property string value
     property alias placeholderText: input.placeholderText
+    property alias text: input.text
     property bool bold: false
     property bool compact: false
     signal typed(string text)

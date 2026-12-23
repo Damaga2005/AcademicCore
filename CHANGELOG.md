@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: de la tabla de verdad al circuito (UI-11), en la rama `ui/qml-base`
+
+- Primera pantalla de Lógica digital en QML. Se escribe una expresión o se toca la tabla, y salen la función, su mapa de Karnaugh con los grupos, las formas mínimas y el circuito.
+- Además de lo que enseña la maqueta: varias salidas a la vez, hasta 8 entradas, soluciones empatadas, entradas que sobran, pulsos falsos y cómo quitarlos, transistores, seis formas de montarlo, valores de una fila sobre el circuito, símbolos europeos, y con multiplexor, decodificador o memoria.
+- «Hacerla a mano»: se corrigen la tabla, los mintérminos, los grupos dibujados en el mapa y la expresión, y se dice en qué fila falla.
+- Pruebas: `tests/test_logic_table.py` (la mínima buscada por fuerza bruta en 2 y 3 entradas, y el circuito leído de su propio dibujo) y `tests/test_qml_logic_table.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Física: 38 operaciones más con dibujo y resultados que no se confunden (UI-9), en la rama `ui/qml-base`
 
 - Dibujos nuevos, con sentidos y proporciones que salen del motor:

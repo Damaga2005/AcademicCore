@@ -37,6 +37,7 @@ from .qml_calendar import CalendarBridge
 from .qml_errors import ErrorsBridge
 from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
+from .qml_logic_table import LogicTableBridge
 from .qml_mastery import DailyPlanBridge, MasteryBridge
 from .qml_mocks import MocksBridge
 from .qml_palette import PaletteBridge
@@ -435,6 +436,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     physics = PhysicsBridge(nav, widget)
     widget.rootContext().setContextProperty("physics", physics)
     widget.rootContext().setContextProperty("physex", PhysicsDrillBridge(nav, physics, widget))
+    widget.rootContext().setContextProperty("logictable", LogicTableBridge(nav, widget))
     widget.rootContext().setContextProperty("physdata", PhysicsDataBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("physplay", PhysicsPlayBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("samples", SamplesBridge(nav, widget))
