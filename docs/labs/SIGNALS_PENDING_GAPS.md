@@ -761,3 +761,5 @@ Corregido además: `period_grid` sin límite de puntos, `twist_db` infinito que 
 **Coste:** las 25 acciones de la interfaz pasan de unos 788 ms a unos 813 ms (+3 %, medición local sin repetir en otra máquina); OFDM es la que más sube, unos 7 ms.
 
 **Límites.** Se altera un argumento cada vez, a partir de como mucho 3 llamadas por función: combinaciones de varios valores extremos no están probadas. Los parámetros de tamaño se reconocen por el nombre; un tamaño con otro nombre o producto de varios puede seguir sin límite. 23 funciones no tuvieron llamada capturada.
+
+**Mutación sobre el motor endurecido:** pasada completa sobre 858 funciones; 657 detectadas, 171 por perturbación de la salida, 30 equivalentes, 0 abiertas tras cerrar 6 huecos. Tres de ellos eran que ningún test comprobaba el límite de longitud propio de ruido blanco, aliasing y decodificador DTMF.

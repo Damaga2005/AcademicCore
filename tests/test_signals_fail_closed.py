@@ -13,7 +13,7 @@ from academic_core.domain.signals.audio_synthesis import AcousticAliasingEngine,
 from academic_core.domain.signals.backend import BackendAdapter
 from academic_core.domain.signals.biquad_sos import polynomial_group_delay
 from academic_core.domain.signals.dtmf_sequences import DTMFSequenceDialer, DTMFStreamDecoder
-from academic_core.domain.signals.errors import SignalsError, SignalsStatus, engine_entry, fail_closed
+from academic_core.domain.signals.errors import SignalsError, SignalsStatus, engine_entry, fail_closed, require_size
 from academic_core.domain.signals.experiment_record import data_digest
 from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
 from academic_core.domain.signals.transmission_lines import load_reflection_summary
@@ -37,6 +37,13 @@ def test_the_entry_guard_refuses_unusable_values(kwargs):
 @pytest.mark.parametrize("value", [0.0, -1.0, 1e-299, 1e306, 10**12, 2 + 3j])
 def test_the_entry_guard_lets_ordinary_values_through(value):
     assert _probe(value) == value  # a large int is only refused for parameters that set the amount of work
+
+
+def test_the_size_cap_is_inclusive():
+    require_size("probe", 10_000_000)
+    for too_long in (10_000_001, 1.5e7, math.inf, math.nan):
+        with pytest.raises(SignalsError, match="la longitud pedida"):
+            require_size("probe", too_long)
 
 
 @pytest.mark.parametrize("raised,status", [
