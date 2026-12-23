@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: a qué velocidad puede ir un circuito (UI-11), en la rama `ui/qml-base`
+
+- Pantalla nueva, «Tiempos»: periodo mínimo, setup, hold y desfase de un circuito con registros, con el camino crítico resaltado y su cronograma. Se escribe o se toma del logigrama.
+- Si falla el hold, pone los retardos que faltan. Dice qué bloque conviene acelerar.
+- Cuánto falla una entrada que no va con el reloj, según los biestables que se le pongan.
+- Ejercicios que explican el error cuando es uno habitual.
+- Pruebas: `tests/test_logic_timing.py` (400 circuitos al azar contra todos sus caminos uno a uno; 20 respuestas publicadas que coinciden y 1 que ya constaba como discrepancia) y `tests/test_qml_logic_timing.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: máquinas de estados (UI-11), en la rama `ui/qml-base`
 
 - Pantalla nueva, «Estados»: de una tabla, una secuencia que detectar, un contador, unas ecuaciones o el logigrama salen el diagrama, los estados que sobran y el circuito con biestables D, T, JK o SR.

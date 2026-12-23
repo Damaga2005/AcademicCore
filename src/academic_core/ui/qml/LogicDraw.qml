@@ -260,6 +260,7 @@ Column {
             Tall { visible: (cycle.t.rows?.length ?? 0) > 0; width: cycle.inside; PickTable { objectName: "drawStates"; width: parent.width; choosable: false; heads: [cycle.t.flips ?? ""].concat(cycle.t.inputs?.length ? [cycle.t.inputs.join(" ")] : [], ["Siguiente"], cycle.t.outs?.length ? [cycle.t.outs.join(" ")] : []); least: 60; rows: (cycle.t.rows ?? []).map(r => [r[0]].concat(cycle.t.inputs?.length ? [r[1]] : [], [r[2]], cycle.t.outs?.length ? [r[3]] : [])); now: (cycle.t.rows ?? []).findIndex(r => r[0] === cycle.t.now) } }
             Words { visible: (cycle.t.rows?.length ?? 0) > 0; width: cycle.inside; font.pixelSize: 12; text: "Desde el estado inicial se pasa por " + (cycle.t.count ?? 0) + (cycle.t.count === 1 ? " estado." : " estados.") }
             AcButton { objectName: "drawToStates"; visible: (cycle.t.rows?.length ?? 0) > 0; small: true; text: "Ver su diagrama de estados"; onClicked: logicdraw.toStates() }
+            AcButton { objectName: "drawToTimes"; visible: (cycle.t.rows?.length ?? 0) > 0; small: true; text: "Ver a qué velocidad puede ir"; onClicked: logicdraw.toTimes() }
         }
         AcCard {
             id: facts

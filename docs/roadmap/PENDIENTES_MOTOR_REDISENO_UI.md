@@ -1445,7 +1445,7 @@ Pantallas del rediseño:
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
 | DG-1 | Fallo del motor | explain_transition explica otra transición | pendiente |
-| DG-2 | Falta | Lógica secuencial | en parte (UI-11, «Estados») |
+| DG-2 | Falta | Lógica secuencial | en parte (UI-11, «Estados» y «Tiempos») |
 | DG-3 | Falta | Minimización | pendiente |
 | DG-4 | Falta | Bases, Ca2, BCD/Gray y aritmética | pendiente |
 | DG-5 | Existe · falta conectarlo | Calculadoras en vivo | pendiente |
@@ -1468,7 +1468,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Retardos o modelo con reloj, lazos que se estabilizan (hoy INVALID_CYCLE), biestables D/JK/T/SR, contadores y máquinas de estados.
-- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Falta llevar a la pantalla nueva la temporización (periodo mínimo, setup y hold), la metaestabilidad y los circuitos asíncronos, que el motor ya calcula
+- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Falta llevar a la pantalla nueva los latches y varios relojes (`seq.sta`) y los circuitos asíncronos, que el motor ya calcula
 
 #### DG-3 · Minimización
 
@@ -2238,6 +2238,19 @@ Hecho — **Estados** (`application/logic_states.py`; `ui/qml_logic_states.py`, 
 - Ejercicios con solución publicada por esta entrada: 8 (4 de ecuaciones, 3 de reducción y 1 de análisis; MIT 6.004 y Harris & Harris). Coinciden los 8. Ya estaban en `DIGITAL_VALIDACION_OFICIAL.md`: no son casos nuevos.
 
 Límites: hasta 4 entradas, 32 estados y 64 ciclos; un solo reloj y sin borrado asíncrono; sin retardos. «Qué sale más corto» suma las letras de cada ecuación y solo prueba esos códigos, no todos los repartos posibles.
+
+Hecho — **Tiempos** (`application/logic_timing.py`; `ui/qml_logic_timing.py`, `ui/qml_path_items.py`; `LogicTiming.qml`). No está en la maqueta:
+
+- Se escribe un circuito con registros y bloques de lógica, en casillas o como texto, o se toma del logigrama con los retardos de sus puertas.
+- Periodo mínimo, frecuencia máxima, hold y desfase que aguanta. El circuito se ve desplegado de registro a registro, con el camino elegido resaltado, la suma escrita pieza a pieza y su cronograma con la ventana de setup o de hold.
+- Desfase propio de cada registro, o uno de peor caso entre todos.
+- Si falla el hold, pone los retardos que faltan donde menos sube el periodo, uno a uno: no asegura que sea el mejor reparto posible.
+- Qué bloque merece la pena acelerar, y lo que se pide a las entradas y se da en las salidas.
+- Una entrada que no va con el reloj: cuánto falla con 2 a 5 biestables seguidos y cuántos hacen falta.
+- Practicar: cinco tipos de ejercicio. Los errores habituales (olvidar el setup, sumar el hold al periodo, mirar otro camino) se explican.
+- Respuestas publicadas por esta entrada: 20 coinciden (18 de caminos y 2 de sincronizadores; MIT 6.004, Harris & Harris, WUSTL y Texas Instruments) y 1 no, la `WUSTL-T-EX2C`, que ya estaba en `DIGITAL_VALIDACION_OFICIAL.md` como discrepancia de la solución. No son casos nuevos.
+
+Límites: un solo reloj y un solo flanco, sin latches; hasta 40 piezas; cada bloque tiene un retardo mínimo y uno máximo, sin distinguir entradas ni caminos que nunca se dan. Del logigrama se toma el mismo setup y hold para todos los biestables.
 
 Hecho — **Desde una foto** (`application/logic_photo.py`, `ui/qml_logic_photo.py`, `LogicPhoto.qml`; la lectura es la de DL-11):
 
