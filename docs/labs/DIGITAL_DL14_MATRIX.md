@@ -421,7 +421,7 @@ y 3 excluidos.
 | Unger sin decidir | `unger_inconclusos`: casos en que la segunda o la tercera casilla no está especificada | — | una tabla hecha a mano; la relación anterior (sin ellos fallaba en 7 de 241 tablas: el valor que la realización da a la «-» crea el riesgo) | hecho |
 | Realización con latches SR | `excitacion_sr`, `desde_latches` | WAT-229, WAT-230, KTH-F12 | S·R = 0 en el contador de paridad | hecho |
 | Mensajes | `fund.e.*` registrados; inglés en `ui/textos_digital_en.py`; módulo en `TX.MODULOS_CON_PLANTILLAS` | — | pruebas DL-13 de mensajes, idioma y vocabulario | hecho |
-| Interfaz de la parte A (modo fundamental) | — | — | — | **no hecho** (solo dominio) |
+| Interfaz de la parte A (modo fundamental) | «Asíncronos» en la pantalla nueva: `application/logic_async.py`, `ui/qml_logic_async.py`, `LogicAsync.qml` | 15 ejercicios de §2 por esa entrada (`tests/test_logic_async.py`); discrepa solo la casilla de `UCSD-38-transicion` | carreras frente a seguir todos los órdenes sin el motor (250 circuitos al azar); 60 tablas, con puertas y con latches, frente a recorridos al azar; pantalla en `tests/test_qml_logic_async.py` | hecho (hasta 3 entradas y 4 variables) |
 | Contador con secuencia arbitraria (parte D) | `contadores.fsm_secuencia`, `disenar_contador` (D, T, JK, SR con `seq.sintesis`; la asignación es «estado = su código») | WUN-1/2, UAH (10 ejercicios) | 144 diseños al azar (12 semillas × 4 biestables × 3 modos): una simulación propia de las ecuaciones (características escritas en la prueba) recorre la secuencia | hecho (corte 2) |
 | Códigos no usados y autoarranque | `AnalisisContador` (`siguiente`, `no_usados` con camino y `entra_en`, `ciclos_ilegales`, `autoarranque`; SR prohibido = `None` y no arranca) | WUN-1/2-no-usados, UAH-10fF-11, UAH-10fST3-9, UAH-13fT3-7, UAH-14sF-13 | siguientes, destinos y ciclos frente a un recorrido por fuerza bruta; Johnson de 3 bits (ciclo 010/101) y anillo de 4, hechos a mano | hecho |
 | Forzar el autoarranque | `disenar_contador(no_usados="inicial" \| "autoarranque" \| código)`; «autoarranque» prueba primero las alternativas mínimas y luego fija, de forma voraz, el siguiente de un no usado cada vez | ODU-largo-DA (todos a 011) | en los 48 diseños «autoarranque» arranca solo y recorre la secuencia; si ya arrancaba, las ecuaciones no cambian (40 secuencias); el exacto nunca cuesta más que el voraz (12 secuencias de 3 y 4 bits) | hecho; el voraz no garantiza el mínimo (para eso, el exacto) |
@@ -519,7 +519,7 @@ y 3 excluidos.
   - *Recorrido, divisores y decodificación.* Modelo síncrono ideal; el borrado asíncrono
     actúa al instante (no se calcula la anchura del pulso).
   - *Interfaz.* Probada solo con Qt *offscreen* en Linux, sin usuarios reales ni lector de
-    pantalla. Sigue sin interfaz la parte A (modo fundamental).
+    pantalla. La parte A tiene la suya, «Asíncronos», solo en la interfaz nueva.
   - *Validación oficial.* 21 casos de tres fuentes (Kuphaldt, KFUPM ×2, Oakland); varios
     se vieron como prueba de humo (§2.5).
 - **Plataformas y CI.** Solo se ha probado en Linux. La CI está en `digital.yml`, pero no se

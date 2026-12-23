@@ -1445,7 +1445,7 @@ Pantallas del rediseño:
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
 | DG-1 | Fallo del motor | explain_transition explica otra transición | pendiente |
-| DG-2 | Falta | Lógica secuencial | en parte (UI-11, «Estados» y «Tiempos») |
+| DG-2 | Falta | Lógica secuencial | en parte (UI-11, «Estados», «Tiempos» y «Asíncronos») |
 | DG-3 | Falta | Minimización | pendiente |
 | DG-4 | Falta | Bases, Ca2, BCD/Gray y aritmética | pendiente |
 | DG-5 | Existe · falta conectarlo | Calculadoras en vivo | pendiente |
@@ -1468,7 +1468,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Retardos o modelo con reloj, lazos que se estabilizan (hoy INVALID_CYCLE), biestables D/JK/T/SR, contadores y máquinas de estados.
-- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Falta llevar a la pantalla nueva los latches y varios relojes (`seq.sta`) y los circuitos asíncronos, que el motor ya calcula
+- **Estado:** en parte: biestables, contadores y máquinas de estados en «Estados»; simulación con retardos en Cronogramas; lazos en el logigrama. Periodo mínimo, setup, hold, desfase y sincronizadores en «Tiempos». Circuitos asíncronos en modo fundamental en «Asíncronos». Falta llevar a la pantalla nueva los latches y varios relojes (`seq.sta`) y los biestables con relojes propios y borrado asíncrono (contadores de rizado), que el motor ya calcula
 
 #### DG-3 · Minimización
 
@@ -2251,6 +2251,18 @@ Hecho — **Tiempos** (`application/logic_timing.py`; `ui/qml_logic_timing.py`, 
 - Respuestas publicadas por esta entrada: 20 coinciden (18 de caminos y 2 de sincronizadores; MIT 6.004, Harris & Harris, WUSTL y Texas Instruments) y 1 no, la `WUSTL-T-EX2C`, que ya estaba en `DIGITAL_VALIDACION_OFICIAL.md` como discrepancia de la solución. No son casos nuevos.
 
 Límites: un solo reloj y un solo flanco, sin latches; hasta 40 piezas; cada bloque tiene un retardo mínimo y uno máximo, sin distinguir entradas ni caminos que nunca se dan. Del logigrama se toma el mismo setup y hold para todos los biestables.
+
+Hecho — **Asíncronos** (`application/logic_async.py`; `ui/qml_logic_async.py`; `LogicAsync.qml`, `FlowGrid.qml`; las cuentas, de `seq/fundamental.py`). No está en la maqueta:
+
+- Analizar un circuito que se realimenta: ecuaciones, latches con S y R, o los lazos del logigrama. Salen su tabla de transición, los estados quietos, las carreras críticas y las que no lo son, y las oscilaciones.
+- Recorrerlo cambiando una entrada cada vez, con cronograma. En una carrera crítica se elige qué variable llega antes.
+- Diseñar desde una tabla de flujo: filas que se juntan (tabla en escalera), códigos sin carreras o los que se pongan, y el circuito con puertas o con latches SR. Se comprueba contra la tabla en todos los órdenes de cambio.
+- Riesgos esenciales, y si el circuito aguanta cualquier retardo en sus puertas. Cuando no se puede comprobar, lo dice.
+- Practicar: estados quietos, dónde acaba un cambio, juntar filas y escribir el circuito. Vale cualquier circuito que haga lo que dice la tabla.
+- Ejercicios publicados por esta entrada: 15 (Waterloo, NCU, KTH, UCSD y Verona). Coinciden todos salvo una casilla, `UCSD-38-transicion`, que ya constaba como error de la fuente. No son casos nuevos.
+- En el motor, la búsqueda de códigos recorre cada columna por separado. Con una tabla de cinco filas pasó de 141 s a 0,06 s, con la misma respuesta en los casos ya probados.
+
+Límites: hasta 3 entradas, 4 variables y 12 estados; las entradas cambian de una en una y con el circuito quieto. Con más de cinco filas que necesiten cuatro variables no se prueban todos los códigos, y se dice. Al tomar un logigrama se corta por las menos señales posibles: las demás puertas se dan por inmediatas. No hay contadores de rizado.
 
 Hecho — **Desde una foto** (`application/logic_photo.py`, `ui/qml_logic_photo.py`, `LogicPhoto.qml`; la lectura es la de DL-11):
 

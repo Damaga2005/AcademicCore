@@ -74,7 +74,7 @@ class LogicDrawBridge(_Saved):
     KEY = "digital/drawing"
 
     def __init__(self, nav, place, table, waves, parent=None) -> None:
-        self.cycle = self.pace = None                      # los pone quien monta la pantalla
+        self.cycle = self.pace = self.loops = None         # los pone quien monta la pantalla
         self.place, self.table, self.waves = place, table, waves
         self._board = Board()
         self._name, self._example = "", 0
@@ -596,6 +596,11 @@ class LogicDrawBridge(_Saved):
     def toTimes(self) -> None:  # noqa: N802
         self.pace.fromDrawing()
         self.place.go("times")
+
+    @Slot()
+    def toAsync(self) -> None:  # noqa: N802
+        self.loops.fromDrawing()
+        self.place.go("async")
 
     def take(self, design: DigitalDesign) -> None:
         """Un circuito ya hecho en otra parte."""

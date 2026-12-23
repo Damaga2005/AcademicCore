@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: circuitos asíncronos (UI-11), en la rama `ui/qml-base`
+
+- Pantalla nueva, «Asíncronos»: qué hace un circuito que se realimenta, sin reloj. Estados en que se queda, carreras y oscilaciones, y un recorrido cambio a cambio en el que se elige quién gana una carrera.
+- Diseño desde una tabla de flujo: qué filas se juntan, qué códigos evitan las carreras y el circuito con puertas o con latches SR, comprobado contra la tabla.
+- Cuatro tipos de ejercicio.
+- El logigrama lleva aquí los circuitos con lazos, que hasta ahora no tenían tabla.
+- La búsqueda de códigos sin carreras del motor podía tardar minutos con cinco filas; ahora tarda décimas. Admite un tope de pruebas.
+- Las tiras de pestañas se desplazan solas hasta la elegida cuando no caben.
+- Pruebas: `tests/test_logic_async.py` (contra recorridos hechos sin el motor y 15 ejercicios publicados, con una casilla que ya constaba como error de la fuente) y `tests/test_qml_logic_async.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: a qué velocidad puede ir un circuito (UI-11), en la rama `ui/qml-base`
 
 - Pantalla nueva, «Tiempos»: periodo mínimo, setup, hold y desfase de un circuito con registros, con el camino crítico resaltado y su cronograma. Se escribe o se toma del logigrama.

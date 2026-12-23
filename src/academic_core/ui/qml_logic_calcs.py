@@ -23,13 +23,13 @@ _KEY = "digital/place"
 _LOOK = {"main": ("series0", "continua"), "ref": ("series1", "discontinua")}
 
 
-_SHORT = {"table": "Tabla", "photo": "Foto"}                # con poco ancho
+_SHORT = {"table": "Tabla", "cmos": "CMOS", "photo": "Foto", "calcs": "Cálculos"}  # con poco ancho
 
 
 class LogicPlaceBridge(QObject):
     changed = Signal()
 
-    PLACES = (("table", "Tabla de verdad → circuito"), ("draw", "Logigrama"), ("waves", "Cronogramas"), ("states", "Estados"), ("times", "Tiempos"), ("cmos", "Transistores"), ("photo", "Desde una foto"), ("calcs", "Calculadoras"))
+    PLACES = (("table", "Tabla de verdad → circuito"), ("draw", "Logigrama"), ("waves", "Cronogramas"), ("states", "Estados"), ("times", "Tiempos"), ("async", "Asíncronos"), ("cmos", "Transistores"), ("photo", "Desde una foto"), ("calcs", "Calculadoras"))
 
     def __init__(self, nav, parent=None) -> None:
         super().__init__(parent)

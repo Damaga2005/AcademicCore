@@ -10,6 +10,7 @@ Rectangle {
     property bool small: false
     property bool controlled: false  // `currentIndex` enlazado: solo avisa, no lo pisa
     signal picked(int index)
+    function spot(i) { const b = parts.itemAt(i); return b ? [row.x + b.x, b.width] : [0, 0] }   // dónde cae una opción
     implicitWidth: row.implicitWidth + 6
     implicitHeight: row.implicitHeight + 6
     radius: 10
@@ -20,6 +21,7 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 3
         Repeater {
+            id: parts
             model: root.model
             AbstractButton {
                 id: seg

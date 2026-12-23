@@ -269,6 +269,7 @@ Column {
             readonly property real inside: width - 2 * Theme.card_x
             Head { width: facts.inside; text: "Qué hay y qué revisar" }
             Words { objectName: "drawProblem"; visible: text !== ""; width: facts.inside; text: root.v.problem }
+            AcButton { objectName: "drawToAsync"; visible: root.v.problem.startsWith("Tiene un lazo"); small: true; text: "Ver en qué estados se queda"; onClicked: logicdraw.toAsync() }
             SimKpis { objectName: "drawFacts"; width: facts.inside; most: 2; rows: root.v.facts }
             AcButton { objectName: "drawPath"; visible: root.v.path.length > 0; small: true; text: "Marcar el camino más largo"; onClicked: logicdraw.light(root.v.path) }
             Repeater {
