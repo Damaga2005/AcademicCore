@@ -35,6 +35,9 @@ Este paquete implementa el motor matemático puro de Señales y Sistemas para Ac
 | [`band_plan.py`](band_plan.py) | Reparto de bandas en FDM con racionales: $f_m$ mínima, solapes, márgenes de las portadoras y recuperación. |
 | [`dft_model.py`](dft_model.py) | Leer una DFT: $L$ por los ceros con su intervalo, y portadora, tono y amplitudes con un multiplexor delante. |
 | [`filter_spec.py`](filter_spec.py) | De una plantilla al filtro FIR o IIR más pequeño que la cumple, medido, en secciones y con los coeficientes redondeados. |
+| [`gray_ber.py`](gray_ber.py) | BER exacta de M-PSK y M-QAM con etiquetas Gray, y los símbolos con su etiqueta. |
+| [`eye_pattern.py`](eye_pattern.py) | Diagrama de ojo de una PAM con coseno alzado, medido sobre las trazas. |
+| [`line_codes.py`](line_codes.py) | Diez códigos de línea: niveles, espectro con bits al azar y rachas sin cambios. |
 | [`sound_map.py`](sound_map.py) | Espectrograma de un sonido, cambio de $f_m$ con filtro ideal y teclas DTMF dentro de una grabación. |
 | [`sampling_rules.py`](sampling_rules.py) | Plegado de frecuencias, $f_m$ válidas para una banda (también paso banda) y caída del convertidor D/A. |
 | [`fir_design.py`](fir_design.py) | Síntesis FIR por ventanas y muestreo en frecuencia, estimador Bellanger/Herrmann, clasificador de fase lineal (Tipos I a IV). |

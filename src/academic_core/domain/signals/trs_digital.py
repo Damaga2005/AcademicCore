@@ -38,12 +38,12 @@ from academic_core.domain.circuits.comms.metrics import (
     ber_bpsk,
     ber_qpsk,
     q_function as _comms_q_function,
-    ser_mpsk_approx,
     spectral_efficiency as _comms_spectral_efficiency,
 )
 from academic_core.domain.circuits.comms.pulse import raised_cosine as _comms_raised_cosine
 from academic_core.domain.circuits.comms.pulse import root_raised_cosine as _comms_root_raised_cosine
 from academic_core.domain.signals.conv import sinc
+from academic_core.domain.signals.gray_ber import psk_ber, qam_ber
 
 
 # ---------------------------------------------------------------------------
@@ -217,7 +217,10 @@ def compute_line_code_psd_result(
 
     Con bits equiprobables e independientes:
     - NRZ unipolar (0/A): media A/2 -> linea en f=0 de peso A^2/4.
-    - RZ unipolar (pulso A de Tb/2): media A/4 -> linea en f=0 de peso A^2/16.
+    - RZ unipolar (pulso A de Tb/2): la parte periodica deja lineas de peso
+      (A^2/16)*sinc^2(n/2) en n*Rb: f=0 y los multiplos impares de Rb, de
+      donde se saca el reloj. Se dan las que caben en ``f_vals``, con f >= 0
+      y el peso de cada lado por separado.
     - Codigos bipolares (media cero): sin lineas espectrales.
     """
     continuous = compute_line_code_psd(code, f_vals, rb=rb, amplitude=amplitude)
@@ -226,6 +229,10 @@ def compute_line_code_psd_result(
         lines.append((0.0, amplitude ** 2 / 4.0))
     elif code == LineCodeType.RZ_UNIPOLAR:
         lines.append((0.0, amplitude ** 2 / 16.0))
+        n = 1
+        while n * rb <= max(f_vals, default=0.0) * (1 + 1e-12):
+            lines.append((n * rb, amplitude ** 2 / 16.0 * sinc(n / 2.0) ** 2))
+            n += 2
     return LineCodePSDResult(
         continuous_psd=continuous,
         spectral_lines=lines,
@@ -336,9 +343,18 @@ def generate_eye_diagram_traces(
     eye_h = max(0.0, min_upper - max_lower)
     max_isi = max(0.0, 1.0 - min_upper)
 
-    # Estimació de l'amplada de l'ull (eye width) al voltant de y=0
-    # Mesura la distància temporal entre els creuaments per zero interiors
-    eye_w = max(0.2, 1.0 - alpha * 0.5)
+    # Amplada de l'ull: del creuament per zero mes tarda abans del centre al
+    # mes primerenc despres, mesurats a les traces (en unitats de t_sym).
+    before, after = -t_sym, t_sym
+    for tr in traces:
+        for idx in range(n_pts - 1):
+            if tr[idx] * tr[idx + 1] < 0:
+                t0 = t_trace[idx] + (t_trace[idx + 1] - t_trace[idx]) * tr[idx] / (tr[idx] - tr[idx + 1])
+                if t0 < 0:
+                    before = max(before, t0)
+                else:
+                    after = min(after, t0)
+    eye_w = (after - before) / t_sym
 
     return EyeDiagramData(
         time_span=(-t_sym, t_sym),
@@ -503,13 +519,12 @@ def simulate_noisy_constellation(
 # ---------------------------------------------------------------------------
 
 def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
-    """BER analitica delegada al motor canonico comms donde es exacta.
+    """BER exacta con etiquetas Gray y decision por el punto mas cercano.
 
-    BPSK/QPSK/BFSK: formulas exactas de `comms.metrics` (Decimal).
-    8-PSK: SER de comms / 3. 16/64-QAM: composicion exacta de QAM
-    cuadrado PS = 2p - p^2 con p evaluada por la Q canonica de comms
-    (la aproximacion de union de comms, `ser_mqam_approx`, difiere en
-    el termino p^2 y la usa el laboratorio de Circuitos).
+    BPSK/QPSK/BFSK: formulas de `comms.metrics` (Decimal). 8-PSK y
+    16/64-QAM: `gray_ber`, que suma los bits que cambian en cada region.
+    Antes se usaba SER/log2(M), que con poca senal se queda corta (un
+    20 % en 64-QAM a 4 dB).
     """
     eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
     lin_d = Decimal(str(eb_n0_lin))
@@ -520,16 +535,11 @@ def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     if kind == ModulationKind.BFSK:
         return float(ber_bfsk(lin_d).value)
     if kind == ModulationKind.PSK8:
-        ps = float(ser_mpsk_approx(8, Decimal(3) * lin_d).value)
-        return min(0.5, ps / 3.0)
+        return psk_ber(8, eb_n0_lin)
     if kind == ModulationKind.QAM16:
-        p_sqrt = 1.5 * q_func(math.sqrt(0.8 * eb_n0_lin))
-        ps = 2.0 * p_sqrt - p_sqrt ** 2
-        return min(0.5, ps / 4.0)
+        return qam_ber(16, eb_n0_lin)
     if kind == ModulationKind.QAM64:
-        p_sqrt = 1.75 * q_func(math.sqrt((2.0 / 7.0) * eb_n0_lin))
-        ps = 2.0 * p_sqrt - p_sqrt ** 2
-        return min(0.5, ps / 6.0)
+        return qam_ber(64, eb_n0_lin)
     return 0.5
 
 

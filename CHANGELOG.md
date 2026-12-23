@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Comunicaciones en QML (UI-10, parcial), en la rama `ui/qml-base`
+
+- Modulaciones digitales comparadas (banda, BER, constelación, ojo), AM y FM de un tono, diez códigos de línea y ruido por etapas. `application/{digital_link,analog_modulation,line_code,noise_cascade}_study.py`, `domain/signals/{gray_ber,eye_pattern,line_codes}.py`, `ui/qml_comms.py`, `ui/qml/Comms*.qml`. Ruta nueva `engineering/comms`.
+- Arreglado en el motor, y **cambia también en la app de widgets**: la BER de 8-PSK, 16-QAM y 64-QAM se quedaba corta con poca señal, la anchura del ojo no se medía, al espectro de RZ le faltaban las rayas del reloj y las Bessel fallaban desde x = 20.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Comunicaciones».
+
 ## 2026-12-23 — Diseñar un filtro en QML (UI-10, parcial), en la rama `ui/qml-base`
 
 - De una plantilla (paso bajo, alto, banda o banda eliminada) al filtro digital más pequeño, con doce técnicas comparadas, pasos, polos y ceros, coeficientes, redondeo a pocos bits y código. `domain/signals/filter_spec.py`, `application/filter_study.py`, `ui/qml_filter_design.py`, `ui/qml/Filter{Design,Spec,Compare,Result}.qml`. Ruta nueva `engineering/filter-design`. Sin migración.

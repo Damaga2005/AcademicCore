@@ -17,6 +17,7 @@ from .qml_audio import AudioBridge
 from .qml_budget import BudgetBridge
 from .qml_bench import BenchBridge
 from .qml_coverage import CoverageBridge
+from .qml_comms import CommsBridge
 from .qml_control import ControlBridge
 from .qml_converter import ConverterBridge
 from .qml_devices import CurvesBridge, ToolsBridge
@@ -419,6 +420,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("dft", DftBridge(nav, widget))
     widget.rootContext().setContextProperty("ear", AudioBridge(nav, widget))
     widget.rootContext().setContextProperty("spec", FilterDesignBridge(nav, widget))
+    widget.rootContext().setContextProperty("comms", CommsBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
         widget.rootContext().setContextProperty(name, bridge(nav, widget))
