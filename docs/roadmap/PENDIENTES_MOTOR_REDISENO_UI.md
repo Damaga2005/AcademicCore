@@ -238,7 +238,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
-| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos» y «Analógico y filtros» están en QML (`ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
+| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros» y «Control» están en QML (`ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
@@ -778,6 +778,36 @@ Lo que falta:
 - Al llevar el filtro a Resolver, los op-amp son ideales.
 - Bessel, hasta orden 10. No se elige la topología de cada etapa: la pone el motor.
 - Los ejemplos de las calculadoras prueban un caso por opción. No se han validado contra exámenes resueltos en esta entrega.
+
+##### Control
+
+| Qué | Dónde | Pruebas |
+|---|---|---|
+| El lazo: estabilidad, márgenes, respuestas, errores y ajuste | `domain/circuits/control/loop_study.py` (sobre el paquete `control`), `ratio.py` | `tests/test_control_loop.py`: Bode de 9 plantas y escalón de las tres salidas, con y sin sensor, contra SciPy; intervalo de ganancia contra las raíces de NumPy; márgenes contra `solve_estabilidad` en 4 lazos; segundo orden contra las fórmulas de libro; lo ajustado tiene el margen pedido |
+| Lugar de las raíces para dibujar | `domain/circuits/control/locus_track.py` | la misma: 6 lazos, incluidos polos dobles y triples, contra `sample_locus` |
+| El lazo muestreado | `domain/circuits/control/digital_loop.py` | la misma: Tustin, polos y respuesta contra SciPy con tres periodos, con y sin sensor |
+| Función escrita y lo que se enseña | `application/ratio_input.py`, `application/control_loop.py` | la misma: expresiones contra Python y 19 que se rechazan |
+| Puente y pantalla | `ui/qml_control.py`, `ui/qml/Control.qml`, `LoopBench.qml`, `LoopTables.qml` | `tests/test_qml_control.py` |
+
+Más allá de la maqueta, que analiza un lazo dado por K, polos y ceros:
+
+- **La planta también se escribe** (`10(s+2)/(s(s²+3s+9))`), con polos complejos, sensor H(s) y signo.
+- **Controlador**: P, PI, PID con filtro, adelanto, atraso o uno propio. A mano, por margen de fase o por Ziegler-Nichols, con los pasos. «Pasar a mano y retocar».
+- Bode, Nyquist, Nichols, lugar de las raíces, escalón, **perturbación** y **mando** (lo que se le pide al actuador).
+- Margen de retardo, pico de sensibilidad, ancho de banda, errores ante escalón, rampa y parábola, tabla de Routh e intervalo de ganancias estables, también cuando bajar la ganancia desestabiliza.
+- **En un micro**: con T_s, la ecuación en diferencias para programar y si el lazo muestreado aguanta.
+- Avisos: polo tapado por un cero, varios cruces, lazo que casi no se amortigua, muestreo lento. Routh, Nyquist, Bode y el valor final se comprueban entre sí.
+
+Del motor, arreglado al conectarlo; **vale también para la app de widgets**: Routh daba por **estable** un polinomio con una raíz en el origen (`s² + s`); ahora dice que está en el límite.
+
+Lo que falta:
+
+- **Espacio de estados, Kalman, identificación, no lineales y diseño digital directo**: están en la página de Control de los widgets, no aquí.
+- El lazo no admite un retardo puro; solo se da cuánto aguanta.
+- No se trae H(s) desde Resolver, ni se dibujan asíntotas y puntos de ruptura del lugar.
+- El mando no se satura y no cuenta el tiempo de cálculo del micro.
+- Estudiar un lazo tarda entre 0,1 y 3 s en Linux.
+- No se ha validado contra exámenes resueltos en esta entrega (regla 11).
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 
@@ -1322,7 +1352,7 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** El prototipo trae Transformar, Dispositivos, Analógico y filtros, Control, Medida e incertidumbre, Alta frecuencia y Energía. Con datos nuevos calcula la maqueta; la app debe llamar al motor: dibujo.pasos (Transformar, cualquier circuito); curvas y punto Q de diodo/BJT/MOS sobre la netlist (calc_bjt_polarizacion, calc_mos_q, solve del diodo) y diagrama_bandas con cualquier dopado y tensión; diseño de filtros por etapas (filtros_aprox, filtros_opamp, diseno_banda) con su Bode; solve_estabilidad con LGR dibujable (hoy da asíntotas, rupturas y cruces, no las ramas); evaluate_gum con cualquier modelo; trayectoria_smith y la adaptación; el convertidor DC-DC con sus formas de onda; sim_mc y sim_parametrico en Simular y medir. Las 210 calculadoras ya se pueden llamar con calcular(); lo que falta es devolver salidas uniformes (números, no objetos) para pintarlas.
 - **Evidencia / dónde:** Contraste de la maqueta con el motor en los ejemplos: bjt-q, bjt-polarizacion, zener, mos-q, orden-filtro, sallen-key, dcdc (todas las salidas coinciden); solve_estabilidad en 4 lazos (diagnóstico, MF y K crítica coinciden); evaluate_gum (u_c, k, U coinciden); trayectoria_smith (Γ en βl = 45° coincide); Transformar: mismas sustituciones que dibujo.pasos en 26 de 31 combinaciones circuito × modo (las 5 restantes: fasores, por CI-19, y Laplace con «AC 1», por CI-4; en media banda con BJT ninguno sustituye nada porque el motor no lo admite, CI-18); rd, rπ, gm, Vth y Rth coinciden donde se comparan. Nada de esto prueba las pestañas con otros datos.
-- **Estado:** parcial 2026-12-23: Transformar, Simular y medir y Dispositivos ya llaman al motor (ver «UI-12: comparación con la maqueta»). Faltan Analógico y filtros, Control, Medida e incertidumbre, Alta frecuencia y Energía
+- **Estado:** parcial 2026-12-23: Transformar, Simular y medir, Dispositivos, Analógico y filtros y Control ya llaman al motor (ver «UI-12: comparación con la maqueta»). Faltan Medida e incertidumbre, Alta frecuencia y Energía
 
 #### CI-13 · Exámenes de circuitos para la Biblioteca
 

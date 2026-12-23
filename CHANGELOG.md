@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Control en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- El lazo con su controlador (P, PI, PID, adelanto, atraso o propio), ajuste por margen de fase o Ziegler-Nichols, siete gráficas, Routh, errores y la ecuación para un micro. `domain/circuits/control/loop_study.py`, `locus_track.py`, `digital_loop.py`, `ratio.py`, `application/control_loop.py`, `application/ratio_input.py`, `ui/qml_control.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`. Sin migración.
+- Motor: **Routh daba por estable un polinomio con una raíz en el origen**; ahora, en el límite. **Cambia también en la app de widgets.**
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Control».
+
 ## 2026-12-23 — Analógico y filtros en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - Diseñador de filtros a partir de lo pedido (cinco respuestas, cinco aproximaciones), con valores comerciales, op-amp de GBW finito, tolerancias y salida a Resolver; y las 43 calculadoras analógicas del motor. `domain/circuits/circuits/filtros_respuesta.py`, `application/filter_design.py`, `application/circuit_tool_analog.py`, `ui/qml_filters.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`. Sin migración.

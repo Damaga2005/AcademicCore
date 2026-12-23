@@ -9,32 +9,10 @@ AcCard {
     readonly property real inside: width - 2 * Theme.card_x
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary }
     component Label: AcText { font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.secondary; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Note: Rectangle {
-        property alias text: words.text
-        width: parent.width
-        height: words.implicitHeight + 20
-        radius: 8
-        color: Theme.warning_bg
-        AcText { id: words; x: 12; y: 10; width: parent.width - 24; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.warning_ink; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
-    }
-    component Strip: Flickable {
-        id: strip
-        property alias bar: tabs
-        property var rows: []
-        property string now
-        signal chosen(string id)
-        width: parent.width
-        height: tabs.implicitHeight
-        contentWidth: tabs.implicitWidth
-        clip: true
-        interactive: contentWidth > width
-        flickableDirection: Flickable.HorizontalFlick
-        AcSegmented { id: tabs; controlled: true; model: strip.rows.map(m => m.text); currentIndex: strip.rows.findIndex(m => m.id === strip.now); onPicked: index => strip.chosen(strip.rows[index].id) }
-    }
     Component.onCompleted: filters.start()
     Component.onDestruction: filters.leave()
     AcText { text: "Diseñar un filtro"; font.pixelSize: 17; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    Strip { bar.objectName: "filterModes"; rows: filters.modes; now: root.v.mode; onChosen: id => filters.setMode(id) }
+    PickStrip { bar.objectName: "filterModes"; rows: filters.modes; now: root.v.mode; onChosen: id => filters.setMode(id) }
     GridLayout {
         width: parent.width
         readonly property bool wide: width >= 760
@@ -78,11 +56,11 @@ AcCard {
             Layout.fillWidth: true
             spacing: 10
             opacity: filters.busy && root.v.working === "" ? 0.6 : 1
-            Note { objectName: "filterError"; visible: root.v.error !== ""; text: root.v.error }
+            WarnNote { objectName: "filterError"; visible: root.v.error !== ""; text: root.v.error }
             AcText { objectName: "filterWait"; visible: !root.v.ready && root.v.error === ""; text: "Diseñando el filtro…"; font.pixelSize: 13; color: Theme.secondary }
-            Strip { visible: root.v.ready; bar.small: true; bar.objectName: "filterPlots"; rows: root.v.plots; now: root.v.plot; onChosen: id => filters.show(id) }
+            PickStrip { visible: root.v.ready; bar.small: true; bar.objectName: "filterPlots"; rows: root.v.plots; now: root.v.plot; onChosen: id => filters.show(id) }
             AcPlot { objectName: "filterPlot"; visible: !!filters.figure; width: parent.width; height: 320; figure: filters.figure }
-            Repeater { model: root.v.notes; Note { required property string modelData; objectName: "filterNote"; text: modelData } }
+            Repeater { model: root.v.notes; WarnNote { required property string modelData; objectName: "filterNote"; text: modelData } }
             SimKpis { visible: root.v.ready; width: parent.width; rows: root.v.kpi }
             Column {
                 visible: root.v.meets.length > 0
@@ -134,7 +112,7 @@ AcCard {
             width: parent.width
             spacing: 6
             Label { text: "200 unidades montadas" }
-            Note { visible: root.v.batch.error !== ""; text: root.v.batch.error }
+            WarnNote { visible: root.v.batch.error !== ""; text: root.v.batch.error }
             SimKpis { visible: root.v.batch.kpi.length > 0; width: parent.width; rows: root.v.batch.kpi }
             Words { text: root.v.batch.note + " En la gráfica del módulo, las líneas de puntos son la mejor y la peor." }
         }
