@@ -15,6 +15,25 @@ from academic_core.infrastructure.vision import tesseract
 
 TIMEOUT_S = 60
 PREFERRED = ("spa", "cat", "eng")
+#: word confidence (0-100) below which a line is noise: handwriting, stains, drawings
+MIN_CONFIDENCE = 65
+
+
+def reliable_text(tsv: str) -> str:
+    """Lines of Tesseract's TSV output whose words it actually recognised."""
+    lines: dict[tuple, list[tuple[str, float]]] = {}
+    for row in tsv.splitlines()[1:]:
+        cells = row.split("\t")
+        if len(cells) < 12 or cells[0] != "5" or not cells[11].strip():
+            continue
+        lines.setdefault(tuple(cells[1:5]), []).append((cells[11].strip(), float(cells[10])))
+    kept = []
+    for words in lines.values():
+        weight = sum(len(w) for w, _ in words)
+        confidence = sum(len(w) * c for w, c in words) / weight
+        if confidence >= MIN_CONFIDENCE and any(len(w) > 2 and w.isalnum() for w, _ in words):
+            kept.append(" ".join(w for w, c in words if c >= MIN_CONFIDENCE / 2))
+    return "\n".join(kept)
 
 
 def _languages(program: str) -> str:
@@ -38,8 +57,8 @@ def available_ocr() -> Callable[[bytes], str] | None:
             path = os.path.join(folder, "page.png")
             with open(path, "wb") as handle:
                 handle.write(image_png)
-            done = subprocess.run([program, path, "stdout", "-l", languages], capture_output=True, text=True,
+            done = subprocess.run([program, path, "stdout", "-l", languages, "tsv"], capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=TIMEOUT_S, check=False)
-        return done.stdout.strip() if done.returncode == 0 else ""
+        return reliable_text(done.stdout) if done.returncode == 0 else ""
 
     return read

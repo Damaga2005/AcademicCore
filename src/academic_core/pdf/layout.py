@@ -16,6 +16,8 @@ _PAGE_NUMBER = re.compile(r"^(p[áà]g(ina|\.)?|page)?\s*\d{1,4}(\s*(/|de|of)\s*
 _NUMBERED = re.compile(r"^(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s+(\S.{0,78})$")
 _BULLET = re.compile(r"^(?:[•·▪‣◦●\-–*]|\(?[a-z]\))\s+(\S.*)$")
 _END = (".", ":", "?", "!", ";")
+_WORD = re.compile(r"[^\W\d_]{4}")
+_TRAILING_PAGE = re.compile(r"\s\d{1,4}$")
 
 
 def _key(line: str) -> str:
@@ -47,17 +49,24 @@ def strip_running(pages: list[str]) -> tuple[list[str], int]:
 
 def _heading_level(lines: list[str], i: int) -> int:
     line = lines[i]
+    if line.endswith(_END) or any(c in line for c in "=+<>_/\\") or not _WORD.search(line):
+        return 0
     match = _NUMBERED.match(line)
-    if match and not line.endswith(_END) and match.group(2)[0].isupper():
-        depth = match.group(1).count(".")
+    if match and match.group(2)[0].isupper():
+        number, title = match.group(1), match.group(2)
+        depth = number.count(".")
+        if _TRAILING_PAGE.search(title) or int(number.split(".")[0]) > 40:
+            return 0  # a running header carrying the page number
+        if depth == 0 and not title.isupper() and (len(title.split()) > 6 or "," in title):
+            return 0  # a numbered statement or list entry, not a chapter title
         for near in (i - 1, i + 1):  # consecutive numbers at one depth are a list
             other = _NUMBERED.match(lines[near]) if 0 <= near < len(lines) else None
             if other and other.group(1).count(".") == depth:
                 return 0
         return min(depth + 2, 6)
-    letters = [c for c in line if c.isalpha()]
-    if 4 <= len(letters) and len(line) <= 60 and line.isupper() and not line.endswith(_END) \
-            and not any(c in line for c in "=+<>"):
+    words = line.split()
+    if len(line) <= 60 and line.isupper() and not any(c.isdigit() for c in line) \
+            and (len(words) > 1 or 8 <= len(line) <= 14):
         return 2
     return 0
 

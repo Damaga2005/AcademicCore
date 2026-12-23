@@ -184,6 +184,7 @@ class AcademicMainWindow(QMainWindow):
         self.btn_res_reindex = QPushButton("Reindexar")
         self.btn_res_build = QPushButton("Generar documento")
         self.btn_res_folder = QPushButton("Importar carpeta…")
+        self.btn_res_scans = QPushButton("Leer PDF escaneados")
         self.btn_res_export_md = QPushButton("Exportar MD")
         self.btn_res_export_html = QPushButton("Exportar HTML")
         # PageHeader (spec §8.1): P «Importar archivo…», S «Reindexar»; «…»: Generar
@@ -191,7 +192,7 @@ class AcademicMainWindow(QMainWindow):
         res_header = PageHeader()
         res_header.set_primary(self.btn_res_import)
         res_header.add_secondary(self.btn_res_reindex)
-        for b in (self.btn_res_folder, self.btn_res_build, self.btn_res_export_md, self.btn_res_export_html):
+        for b in (self.btn_res_folder, self.btn_res_scans, self.btn_res_build, self.btn_res_export_md, self.btn_res_export_html):
             res_row.addWidget(b)
             res_header.add_overflow_button(b)
         res_header.layout().setContentsMargins(12, 12, 12, 0)
@@ -554,6 +555,7 @@ class AcademicMainWindow(QMainWindow):
         self.btn_import.clicked.connect(self._import_json)
         self.btn_res_import.clicked.connect(self._import_resource)
         self.btn_res_folder.clicked.connect(self._import_resource_folder)
+        self.btn_res_scans.clicked.connect(self._read_scans)
         self.btn_res_reindex.clicked.connect(self._reindex_resources)
         self.btn_res_build.clicked.connect(self._build_document)
         self.btn_res_export_md.clicked.connect(lambda: self._export_document("md"))
@@ -1377,10 +1379,22 @@ class AcademicMainWindow(QMainWindow):
             self._run_resource_job("Importar", lambda ingest, subject: import_folder(ingest, folder, subject),
                                    lambda report: report.summary())
 
+    def _read_scans(self) -> None:
+        documents = self.app.documents
+
+        def message(r):
+            if not r["ocr"]:
+                return f"Falta Tesseract: {r['pending']} PDF escaneados sin leer"
+            return (f"Leídos: {r['read']}\nSin texto legible (¿manuscritos?): {r['illegible']}\n"
+                    f"Con error: {r['failed']}")
+
+        self._run_resource_job("Leer PDF escaneados", lambda _ingest, _subject: documents.read_scans(), message)
+
     def _run_resource_job(self, title: str, work, message) -> None:
         """Run ``work(ingest, subject_id)`` off the UI thread; buttons stay disabled."""
         subject = self._subject_id()
-        buttons = (self.btn_res_import, self.btn_res_folder, self.btn_res_build, self.btn_res_reindex)
+        buttons = (self.btn_res_import, self.btn_res_folder, self.btn_res_scans, self.btn_res_build,
+                   self.btn_res_reindex)
         for button in buttons:
             button.setEnabled(False)
         worker = ServiceWorker(work, self.app.ingest, subject)

@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 from academic_core.documents import ast as A
-from academic_core.documents import docx_adapter, ipynb_adapter, odf_adapter, pptx_adapter, tabular_adapter
+from academic_core.documents import (
+    docx_adapter,
+    ipynb_adapter,
+    odf_adapter,
+    pptx_adapter,
+    rtf_adapter,
+    tabular_adapter,
+)
 
 
 def _tsv(data, filename):
@@ -11,6 +18,7 @@ def _tsv(data, filename):
 
 
 _PARSERS = {
+    ".rtf": (rtf_adapter, lambda d, p, f: rtf_adapter.parse_rtf(d, p, f)),
     ".docx": (docx_adapter, lambda d, p, f: docx_adapter.parse_docx(d, p, f)),
     ".pptx": (pptx_adapter, lambda d, p, f: pptx_adapter.parse_pptx(d, p, f)),
     ".odt": (odf_adapter, lambda d, p, f: odf_adapter.parse_odf(d, p, f)),

@@ -13,6 +13,7 @@ from academic_core.config import Settings
 from academic_core.documents import ast as A
 from academic_core.documents import dispatch
 from academic_core.documents.decode import decode_text
+from academic_core.documents.pdf_text import repair
 from academic_core.documents.plaintext import rows_as_lines, to_text
 from academic_core.pdf.engine import NativePDFBackend, PDFEngine
 from academic_core.pdf.layout import blocks, strip_running
@@ -233,3 +234,69 @@ def test_odp_slides_without_page_number_fields():
                                 "</office:presentation></office:body></office:document-content>"})
     doc = dispatch.parse(data, "b.odp")[0]
     assert [n.attrs["title"] for n in doc.children] == ["Slide 1", "Slide 2"] and "99" not in to_text(doc)
+
+
+def test_rtf_keeps_text_and_drops_markup_and_pictures():
+    rtf = (b"{\\rtf1\\ansi\\ansicpg1252{\\fonttbl{\\f0 Calibri;}}\\uc1 Teorema espectral\\par "
+           b"matriz sim\\'e9trica \\u945? y {\\b base} ortonormal\\par{\\pict\\wmetafile8 0102abff}fin}")
+    doc = dispatch.parse(rtf, "t.rtf")[0]
+    assert to_text(doc) == "Teorema espectral\nmatriz simétrica α y base ortonormal\nfin"
+
+
+def test_valid_zip_is_imported_through_the_app(core):
+    report = core.ingest.import_bytes(_zip({"notas.txt": "condensador en serie"}), "p.zip")
+    assert report.kind == "zip" and core.fts.search("condensador")
+
+
+def test_build_output_is_left_out_of_folder_imports(tmp_path):
+    (tmp_path / "main.o").write_bytes(b"\x7fELF")
+    (tmp_path / "main.c").write_text("int main(void){return 0;}")
+    paths, skipped = folder_files(tmp_path)
+    assert [p.name for p in paths] == ["main.c"] and skipped == 1
+
+
+def test_tex_accents_are_recomposed():
+    broken = "Integraci´ o de S` eries, m´ ınim relatiu, ling¨ u´ ıstica, fran¸ca, funci´ on i ﬁnal"
+    assert repair(broken) == "Integració de Sèries, mínim relatiu, lingüística, frança, función i final"
+    assert repair("usa `a` en el código") == "usa `a` en el código"
+
+
+@pytest.mark.parametrize("line", ["14. Tres cuerpos A, B y C de capacidades distintas", "90 Integrals de linia 101",
+                                  "8.6. EL TEOREMA DE GAUSS 101", "MAX_TAS", "CGAAGCTGAGTGGCTCGCGCTTCG", "1 A B A B"])
+def test_statements_and_running_headers_are_not_headings(line):
+    assert [n.kind for n in blocks(line)] != ["heading"]
+
+
+@pytest.mark.parametrize("title", ["2 Primitives", "1.5 Conjunts compactes", "LLEI DE GAUSS", "RESOLUCIÓ"])
+def test_real_titles_stay_headings(title):
+    assert [n.kind for n in blocks(title)] == ["heading"]
+
+
+def test_prose_in_columns_is_not_a_table():
+    from academic_core.pdf.tables import split_blocks
+
+    text = "(a)    a = 0    ib = 1\n(b)    a = 1    ib = 1\n(c)    a = |x|    ib = 1\n(d)    a = 1    ib = 0\n"
+    assert [k for k, _ in split_blocks(text)] == ["text"]
+
+
+def test_ocr_noise_is_discarded():
+    from academic_core.infrastructure.pdf_ocr import reliable_text
+
+    def row(line, word, conf, text):
+        return f"5\t1\t1\t1\t{line}\t{word}\t0\t0\t1\t1\t{conf}\t{text}"
+
+    tsv = "\n".join(["header", row(1, 1, 96, "Examen"), row(1, 2, 91, "parcial"), row(2, 1, 31, "Ela"),
+                     row(2, 2, 22, "fp"), row(2, 3, 40, "Gi")])
+    assert reliable_text(tsv) == "Examen parcial"
+
+
+def test_read_scans_builds_only_unread_pdfs(core, monkeypatch):
+    Image = pytest.importorskip("PIL.Image")
+    buf = io.BytesIO()
+    Image.new("RGB", (100, 100), "white").save(buf, "PDF")
+    core.ingest.import_bytes(buf.getvalue(), "escaneo.pdf")
+    core.ingest.import_bytes(b"texto normal", "n.txt")
+    monkeypatch.setattr("academic_core.application.documents.available_ocr", lambda: lambda png: "osciloscopio")
+    got = core.documents.read_scans()
+    assert (got["pending"], got["read"], got["failed"]) == (1, 1, 0)
+    assert core.fts.search("osciloscopio") and core.documents.unread_scans() == []

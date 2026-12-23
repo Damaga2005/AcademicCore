@@ -203,3 +203,18 @@ F3.1 COMPLETE / CERTIFIED
   «Reindexar».
 - Evidencia: `tests/test_f2_f3_formats.py`, con archivos sintéticos mínimos, no
   generados por Office ni LibreOffice.
+
+### Tercera tanda (2026-12-23, probada con un corpus real, no recertificada)
+
+Corpus privado de apuntes de un curso (no está en el repositorio): 312 PDF,
+11 DOCX, 4 RTF, ZIP, código. Resultados de esa ejecución, sin valor general:
+
+- 312/312 PDF se convierten a documento sin error. «Sin error» no significa
+  que la maquetación sea fiel; títulos y tablas se revisaron solo por muestreo.
+- Corregido: ningún ZIP válido se podía importar (faltaba el tipo de recurso).
+- Tildes de PDF hechos con TeX recompuestas (`documents/pdf_text.py`).
+- RTF: se lee el texto, no las imágenes.
+- OCR: se descartan las líneas de baja confianza; 26 de 34 PDF escaneados
+  quedan buscables. La calidad en manuscrito es mala y no está medida.
+- Límite: las fórmulas y los símbolos de fuentes matemáticas salen mal
+  (p. ej. `/H11005`). Un ZIP con más de 1000 archivos se rechaza.

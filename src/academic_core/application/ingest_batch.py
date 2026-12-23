@@ -10,6 +10,8 @@ from academic_core.resources.adapters import REFUSED_EXTENSIONS
 
 MAX_FILES = 2_000
 _SHOWN = 8
+#: compiled build artefacts: no text to find
+_BUILD_OUTPUT = {".o", ".obj", ".pyc", ".class", ".elf"}
 
 
 @dataclass
@@ -43,7 +45,7 @@ def folder_files(folder: str | Path) -> tuple[list[Path], int]:
             path = Path(root) / name
             if name.startswith((".", "~$")) or path.is_symlink():
                 continue
-            if path.suffix.lower() in REFUSED_EXTENSIONS or len(found) >= MAX_FILES:
+            if path.suffix.lower() in REFUSED_EXTENSIONS | _BUILD_OUTPUT or len(found) >= MAX_FILES:
                 skipped += 1
                 continue
             found.append(path)

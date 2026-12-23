@@ -12,6 +12,7 @@ from __future__ import annotations
 from html.parser import HTMLParser
 
 from academic_core.documents.decode import decode_text
+from academic_core.documents.pdf_text import repair
 from academic_core.domain.ports import ExtractedContent, ResourceExtractor
 from academic_core.resources.office_adapter import OfficeAdapter
 from academic_core.resources.zip_adapter import ZipAdapter
@@ -170,7 +171,7 @@ class PdfAdapter(ResourceExtractor):
             pages = len(reader.pages)
             out: list[str] = []
             for page in reader.pages:
-                out.append(page.extract_text() or "")
+                out.append(repair(page.extract_text() or ""))
                 if sum(map(len, out)) >= MAX_INDEX_CHARS:
                     break
             text = "\n".join(out)

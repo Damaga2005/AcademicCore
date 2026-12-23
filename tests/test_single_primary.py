@@ -136,7 +136,7 @@ PHASE_5D = {  # route: (primary or None, secondaries, «…» entries, pill or N
     "learn/subject/planning": ("Crear asignatura…", ["Nuevo", "Registrar nota"], [], None),
     "learn/mastery": (None, ["Recalcular desde la evidencia"], [], None),
     "learn/library": ("Importar archivo…", ["Reindexar"],
-                      ["Importar carpeta…", "Generar documento", "Exportar MD", "Exportar HTML"], None),
+                      ["Importar carpeta…", "Leer PDF escaneados", "Generar documento", "Exportar MD", "Exportar HTML"], None),
     "learn/documents": ("Guardar (nueva versión)", ["Nuevo…", "Abrir"],
                         ["Validar", "Vincular…", "Ciclo de vida…", "Exportar MD", "Exportar HTML"], None),
     "practice/exercises": ("Resolver", ["Explicar", "Paso a paso"], [], "LISTO"),

@@ -103,6 +103,31 @@ class DocumentService:
                 "parser": pname, "blocks": len(doc.children),
                 "title": doc.meta.title, "warnings": warnings}
 
+    def unread_scans(self) -> list[str]:
+        """PDF resources with no searchable text and no derivation yet."""
+        cx = self.db.connect()
+        rows = cx.execute(
+            "SELECT f.stable_id FROM resources_fts f JOIN resources r ON r.stable_id=f.stable_id"
+            " WHERE r.kind='pdf' AND length(trim(f.body))<50 AND NOT EXISTS (SELECT 1 FROM documents d"
+            " WHERE d.resource_id=r.stable_id AND d.resource_version=r.current_version)"
+            " ORDER BY f.stable_id").fetchall()
+        cx.close()
+        return [r["stable_id"] for r in rows]
+
+    def read_scans(self) -> dict:
+        """OCR every unread scan; one broken file never stops the rest."""
+        pending = self.unread_scans()
+        result = {"pending": len(pending), "read": 0, "illegible": 0, "failed": 0, "ocr": available_ocr() is not None}
+        if not result["ocr"]:
+            return result
+        for resource_id in pending:
+            try:
+                built = self.build(resource_id)
+                result["read" if self.derived_text(resource_id, built["version"]).strip() else "illegible"] += 1
+            except Exception:
+                result["failed"] += 1
+        return result
+
     def derived_text(self, resource_id: str, version: int) -> str:
         """Searchable text of the newest stored derivation ("" if none)."""
         cx = self.db.connect()

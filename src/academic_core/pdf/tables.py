@@ -13,6 +13,8 @@ from academic_core.documents import ast as A
 
 _GAP = re.compile(r"\s{2,}")
 MAX_CELL = 40
+_FORMULA = re.compile(r"[∫∂∑∏√{}]")
+_NUMBER = re.compile(r"^[-+−±]?\s?\d[\d.,·]*(\s?[^\d\s]{1,8})?$")
 
 
 def _cells(line: str) -> list[str]:
@@ -20,8 +22,17 @@ def _cells(line: str) -> list[str]:
 
 
 def _looks_like_table(rows: list[list[str]]) -> bool:
-    return (len(rows) >= 3 and all(len(c) <= MAX_CELL for r in rows for c in r)
-            and any(ch.isdigit() for r in rows[1:] for c in r for ch in c))
+    if len(rows) < 3 or any(len(c) > MAX_CELL for r in rows for c in r):
+        return False
+    # data has at least one column of figures; prose beside a drawing, lettered
+    # options or code in two columns do not
+    body = rows[1:]
+    if any(_FORMULA.search(c) for r in rows for c in r):
+        return False  # a displayed equation spread over several lines
+    for i in range(len(rows[0])):
+        if sum(len(r[i]) > 12 and r[i][:1].islower() for r in rows) * 2 > len(rows):
+            return False  # a column of running prose beside a figure
+    return any(sum(bool(_NUMBER.match(r[i])) for r in body) * 3 >= len(body) * 2 for i in range(len(rows[0])))
 
 
 def split_blocks(layout_text: str) -> list[tuple[str, object]]:

@@ -13,6 +13,7 @@ from abc import ABC, abstractmethod
 
 from academic_core.documents import ast as A
 from academic_core.documents import limits as L
+from academic_core.documents.pdf_text import repair
 from academic_core.pdf.layout import blocks as text_blocks, strip_running
 from academic_core.pdf.tables import split_blocks, table_node
 
@@ -88,18 +89,18 @@ class NativePDFBackend(PDFBackend):
     def extract_text(self, data: bytes, pages: list[int] | None = None) -> str:
         r = self._reader(data)
         idx = range(len(r.pages)) if pages is None else pages
-        return "\n".join((r.pages[p].extract_text() or "") for p in idx
+        return "\n".join(repair(r.pages[p].extract_text() or "") for p in idx
                          if 0 <= p < len(r.pages))
 
     def extract_pages(self, data: bytes) -> list[str]:
         r = self._reader(data)
-        return [(r.pages[p].extract_text() or "") for p in range(len(r.pages))]
+        return [repair(r.pages[p].extract_text() or "") for p in range(len(r.pages))]
 
     def layout_pages(self, data: bytes) -> list[str]:
         out = []
         for page in self._reader(data).pages:
             try:
-                out.append(page.extract_text(extraction_mode="layout") or "")
+                out.append(repair(page.extract_text(extraction_mode="layout") or ""))
             except Exception:  # a page layout mode cannot handle keeps its plain text only
                 out.append("")
         return out
@@ -204,7 +205,7 @@ class PDFEngine:
         layouts = self.backend.layout_pages(data) if tables else []
         images = self.backend.page_images(data) if put or ocr else []
         blocks: list = []
-        empty = found_tables = pictures = read_by_ocr = ocr_pages = unreadable = 0
+        illegible = empty = found_tables = pictures = read_by_ocr = ocr_pages = unreadable = 0
         removed = 0
         if tables:
             pages, removed = strip_running(pages)
@@ -236,6 +237,8 @@ class PDFEngine:
                 if joined:
                     body.extend(text_blocks(joined))
                     read_by_ocr += 1
+                else:
+                    illegible += 1
             if not body:
                 empty += 1
             if put is not None:
@@ -251,10 +254,12 @@ class PDFEngine:
             warnings.append(f"{found_tables} table(s) detected from column alignment: check them")
         if read_by_ocr:
             warnings.append(f"{read_by_ocr} page(s) read by OCR: text may contain errors")
+        if illegible:
+            warnings.append(f"{illegible} scanned page(s) OCR could not read reliably (handwriting?)")
         if removed:
             warnings.append(f"{removed} repeated header/footer or page-number line(s) removed")
         if unreadable:
-            warnings.append(f"{unreadable} image(s) could not be read (is Pillow installed?)")
+            warnings.append(f"{unreadable} image(s) could not be read (unsupported image format, or Pillow missing)")
         history = [{"parser": f"pdf-{self.backend.name}", "version": self.backend.version,
                     "source": resource_id, "source_version": resource_version,
                     "pages": info.get("pages", 0), "images": pictures,
