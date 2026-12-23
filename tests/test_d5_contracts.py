@@ -51,7 +51,7 @@ def _tree(p: Path) -> ast.AST:
 def _registered_marks() -> set[str]:
     marks = set()
     for line in (ROOT / "pyproject.toml").read_text(encoding="utf-8").splitlines():
-        m = re.match(r'\s*"([a-z]+):', line)
+        m = re.match(r'\s*"([a-z_]+):', line)
         if m:
             marks.add(m.group(1))
     return marks

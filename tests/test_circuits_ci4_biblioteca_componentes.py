@@ -58,8 +58,8 @@ def _item(**kw):
     (dict(category="Juguetes"), "categoría"),
     (dict(value_default="mucho"), "ilegible"),
     (dict(kind="Q", value_default="", params_default={"Bf": "100", "Is": "1 V"}), "otra dimensión"),
-    # Tf (tiempo de tránsito) no lo tiene el motor de continua (Rbm sí, desde 2026-12-11)
-    (dict(kind="Q", value_default="", params_default={"Tf": "1 ns"}), "no es del motor"),
+    # Un parámetro ajeno al motor de BJT debe rechazarse (Rbm, Tf y Xtf ya son del motor)
+    (dict(kind="Q", value_default="", params_default={"ParamAjeno": "1"}), "no es del motor"),
     (dict(limits={"Pmax": "0.25 A"}), "positivo en W"),
     (dict(limits={"Pmax": "-1 W"}), "positivo en W"),
     (dict(limits={"Tmax": "150"}), "límite"),

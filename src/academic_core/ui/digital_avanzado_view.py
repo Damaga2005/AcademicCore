@@ -23,7 +23,6 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import digital_avanzado as ADV
-from academic_core.domain.digital.cmos import FAMILIAS_LOGICAS
 from academic_core.ui import textos_digital as TX
 
 
@@ -38,6 +37,7 @@ def _salida_readonly() -> QPlainTextEdit:
     out = QPlainTextEdit()
     out.setReadOnly(True)
     out.setMinimumHeight(140)
+    out.setAccessibleName(TX.t("adv.out"))
     return out
 
 
@@ -92,7 +92,7 @@ class DigitalAvanzadoView(QWidget):
             )
             self.out_dl14_ab.setPlainText(txt)
         except Exception as exc:
-            self.out_dl14_ab.setPlainText(f"Error: {exc}")
+            self.out_dl14_ab.setPlainText(TX.t("adv.err", exc=exc))
 
     def _tab_dl14_c(self) -> QWidget:
         w = QWidget()
@@ -127,15 +127,15 @@ class DigitalAvanzadoView(QWidget):
         try:
             comp = ADV.comparar_msi_desde_expresion(self.msi_expr.text(), self.msi_vars.text(), self.msi_ctrl.text())
             exp = ADV.expandir_modulo_texto(self.msi_exp_tipo.currentText(), self.msi_exp_obj.value(), self.msi_exp_blk.value())
-            self.out_dl14_c.setPlainText(comp + "\n\n--- Expansión ---\n" + exp)
+            self.out_dl14_c.setPlainText(comp + TX.t("adv.sep.exp") + exp)
         except Exception as exc:
-            self.out_dl14_c.setPlainText(f"Error: {exc}")
+            self.out_dl14_c.setPlainText(TX.t("adv.err", exc=exc))
 
     def _tab_dl15(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
         form = QFormLayout()
-        fams = list(FAMILIAS_LOGICAS.keys())
+        fams = list(ADV.FAMILIAS_LOGICAS.keys())
         self.cmos_em = QComboBox()
         self.cmos_em.addItems(fams)
         self.cmos_em.setCurrentText("CMOS_5V")
@@ -166,9 +166,9 @@ class DigitalAvanzadoView(QWidget):
         try:
             c = ADV.informe_cmos(self.cmos_em.currentText(), self.cmos_rec.currentText(), self.cmos_expr.text(), self.cmos_fo.value())
             t = ADV.informe_temporizacion(self.tim_per.text(), "1", "2", "1", self.tim_log.text(), "1", "0.5", "0.5")
-            self.out_dl15.setPlainText(c + "\n\n--- Temporización síncrona ---\n" + t)
+            self.out_dl15.setPlainText(c + TX.t("adv.sep.tim") + t)
         except Exception as exc:
-            self.out_dl15.setPlainText(f"Error: {exc}")
+            self.out_dl15.setPlainText(TX.t("adv.err", exc=exc))
 
     def _tab_dl16(self) -> QWidget:
         w = QWidget()
@@ -194,7 +194,7 @@ class DigitalAvanzadoView(QWidget):
         try:
             self.out_dl16.setPlainText(ADV.ejecutar_multiplicador_asm(self.asm_a.value(), self.asm_b.value(), 4))
         except Exception as exc:
-            self.out_dl16.setPlainText(f"Error: {exc}")
+            self.out_dl16.setPlainText(TX.t("adv.err", exc=exc))
 
     def _tab_dl17(self) -> QWidget:
         w = QWidget()
@@ -222,7 +222,7 @@ class DigitalAvanzadoView(QWidget):
                 ADV.informe_memoria_y_pld(16384, 16, 4096, 8, self.mem_expr.text(), self.mem_vars.text(), self.mem_k.value())
             )
         except Exception as exc:
-            self.out_dl17.setPlainText(f"Error: {exc}")
+            self.out_dl17.setPlainText(TX.t("adv.err", exc=exc))
 
     def _tab_dl18(self) -> QWidget:
         w = QWidget()
@@ -249,14 +249,11 @@ class DigitalAvanzadoView(QWidget):
             ej = ADV.generar_ejercicio_grafica(self.ej_tema.value(), self.ej_sem.value())
             evs = ", ".join(f"({e.instante}: {e.senal}={e.valor})" for e in ej.grafica_esperada)
             self.out_dl18.setPlainText(
-                f"Tema {ej.tema} | Competencias: {', '.join(ej.competencias)}\n"
-                f"Enunciado: {ej.enunciado}\n"
-                f"Entregable: {ej.entregable}\n"
-                f"Solución:\n  " + "\n  ".join(ej.solucion_pasos) + f"\nGráfica esperada: {evs}\n"
-                f"Verificación: {ej.verificacion}"
+                TX.t("adv.dl18.fmt", tema=ej.tema, comp=", ".join(ej.competencias), enun=ej.enunciado,
+                     entr=ej.entregable, sol="\n  ".join(ej.solucion_pasos), evs=evs, ver=ej.verificacion)
             )
         except Exception as exc:
-            self.out_dl18.setPlainText(f"Error: {exc}")
+            self.out_dl18.setPlainText(TX.t("adv.err", exc=exc))
 
     def _tab_dl19(self) -> QWidget:
         w = QWidget()
@@ -288,7 +285,7 @@ class DigitalAvanzadoView(QWidget):
                 ADV.informe_pipeline_y_test(self.pipe_etapas.text(), self.pipe_treg.text(), self.pipe_n.value(), self.pipe_burb.value())
             )
         except Exception as exc:
-            self.out_dl19.setPlainText(f"Error: {exc}")
+            self.out_dl19.setPlainText(TX.t("adv.err", exc=exc))
 
     def _tab_dl20(self) -> QWidget:
         w = QWidget()
@@ -320,7 +317,7 @@ class DigitalAvanzadoView(QWidget):
                 ADV.informe_dsp_y_protocolos(self.dsp_ang.text(), self.dsp_it.value(), self.dsp_uart.value(), self.dsp_vin.text(), "5.0")
             )
         except Exception as exc:
-            self.out_dl20.setPlainText(f"Error: {exc}")
+            self.out_dl20.setPlainText(TX.t("adv.err", exc=exc))
 
     def _tab_dl21(self) -> QWidget:
         w = QWidget()
@@ -328,9 +325,11 @@ class DigitalAvanzadoView(QWidget):
         lay.addWidget(QLabel(TX.t("adv.dl21.prog")))
         self.cpu_code = QPlainTextEdit("LDI R0, 0\nLDI R1, 5\nLDI R2, 1\nLOOP:\nADD R0, R1\nSUB R1, R2\nJZ FIN\nJMP LOOP\nFIN:\nST R0, 40\nHALT")
         self.cpu_code.setMaximumHeight(150)
+        self.cpu_code.setAccessibleName(TX.t("adv.dl21.prog"))
         lay.addWidget(self.cpu_code)
         row = QHBoxLayout()
         self.cache_dirs = QLineEdit("0, 4, 64, 0")
+        self.cache_dirs.setAccessibleName(TX.t("adv.dl21.cache"))
         row.addWidget(QLabel(TX.t("adv.dl21.cache")))
         row.addWidget(self.cache_dirs)
         lay.addLayout(row)
@@ -345,9 +344,9 @@ class DigitalAvanzadoView(QWidget):
         try:
             cpu_txt = ADV.ejecutar_cpu_y_verificar(self.cpu_code.toPlainText())
             cache_txt = ADV.simular_cache_texto(self.cache_dirs.text(), 64, 16, 1)
-            self.out_dl21.setPlainText(cpu_txt + "\n\n--- Caché ---\n" + cache_txt)
+            self.out_dl21.setPlainText(cpu_txt + TX.t("adv.sep.cache") + cache_txt)
         except Exception as exc:
-            self.out_dl21.setPlainText(f"Error: {exc}")
+            self.out_dl21.setPlainText(TX.t("adv.err", exc=exc))
 
     def _tab_dl22(self) -> QWidget:
         w = QWidget()
@@ -373,4 +372,4 @@ class DigitalAvanzadoView(QWidget):
         try:
             self.out_dl22.setPlainText(ADV.informe_codigos_hw(self.cod_d4.text(), self.cod_err.value(), self.cod_crc.text()))
         except Exception as exc:
-            self.out_dl22.setPlainText(f"Error: {exc}")
+            self.out_dl22.setPlainText(TX.t("adv.err", exc=exc))

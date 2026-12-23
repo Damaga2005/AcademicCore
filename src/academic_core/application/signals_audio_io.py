@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 from typing import Tuple
 
-from academic_core.domain.signals.audio_wav_io import WavLoadReport, load_wav_with_acquisition
+from academic_core.domain.signals.audio_wav_io import load_wav_with_acquisition
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus
 
 
@@ -23,7 +23,7 @@ def mp3_decoder_available() -> bool:
     return shutil.which("ffmpeg") is not None
 
 
-def load_audio_with_acquisition(path: str | Path) -> WavLoadReport:
+def load_audio_with_acquisition(path: str | Path):
     """Carga un fichero de audio ``.wav`` o ``.mp3`` preservando adquisición."""
     p = Path(path)
     if not p.exists() or not p.is_file():

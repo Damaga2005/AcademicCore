@@ -1424,20 +1424,26 @@ def _carga() -> dict:
     from academic_core.domain.circuits.circuits import (
         amplificadores_an, analisis_biquad, analisis_filtros, calc_ac, calc_analogico, calc_dc,
         calc_dispositivos, calc_dispositivos_fisica, calc_integrador, calc_opamp,
-        calc_potencia_conmutada, calc_tiempo, calc_unidades, circuitos_basicos, convertidores,
-        diseno_banda, dispositivos_ext, etapas, fisica_semiconductores, instrumentos, inversor_mos,
-        magneticos, medida, no_lineales_an, polarizacion_bjt, potencia_ac, recortadores,
-        respuesta_general, rf_lineas, rf_sistemas, semiconductores, sistemas_an, tecnologia,
+        calc_potencia_conmutada, calc_tiempo, calc_unidades, circuitos_basicos, convenciones_ac,
+        convertidores, convertidores_datos, diseno_banda, dispositivos_ext, etapas,
+        filtros_certificado, fisica_semiconductores, instrumentos, inversor_mos,
+        limites_dispositivos, magneticos, medida, no_lineales_an, pll_sintesis, polarizacion_bjt,
+        potencia_ac, potencia_avanzada, reciprocidad, recortadores, respuesta_general,
+        rf_dispersion, rf_lineas, rf_sistemas, sc_no_ideal, semiconductores, sistemas_an,
+        tecnologia, teoremas, tramos_fet, trazabilidad_metrologica,
     )
     from academic_core.domain.circuits.circuits.calculadoras import CALC
     funcs = {}
     for mod in (amplificadores_an, analisis_biquad, analisis_filtros, calc_ac, calc_analogico,
                 calc_dc, calc_dispositivos, calc_dispositivos_fisica, calc_integrador, calc_opamp,
                 calc_potencia_conmutada, calc_tiempo, calc_unidades, circuitos_basicos,
-                convertidores, diseno_banda, dispositivos_ext, etapas, fisica_semiconductores,
-                instrumentos, inversor_mos, magneticos, medida, no_lineales_an, polarizacion_bjt,
-                potencia_ac, recortadores, respuesta_general, rf_lineas, rf_sistemas,
-                semiconductores, sistemas_an, tecnologia):
+                convenciones_ac, convertidores, convertidores_datos, diseno_banda,
+                dispositivos_ext, etapas, filtros_certificado, fisica_semiconductores,
+                instrumentos, inversor_mos, limites_dispositivos, magneticos, medida,
+                no_lineales_an, pll_sintesis, polarizacion_bjt, potencia_ac, potencia_avanzada,
+                reciprocidad, recortadores, respuesta_general, rf_dispersion, rf_lineas,
+                rf_sistemas, sc_no_ideal, semiconductores, sistemas_an, tecnologia, teoremas,
+                tramos_fet, trazabilidad_metrologica):
         for n, f in inspect.getmembers(mod, inspect.isfunction):
             if n.startswith("calc_") and f.__module__ == mod.__name__:
                 funcs[n] = f

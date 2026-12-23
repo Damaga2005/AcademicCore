@@ -7,7 +7,10 @@ import cmath
 import math
 import statistics
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover - entorno sin dependencias científicas (CI-16)
+    np = None  # type: ignore[assignment]
 
 from academic_core.domain.circuits.physics.segundo_camino import raiz, rk4, segundo
 

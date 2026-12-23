@@ -7,9 +7,12 @@ import ast
 import math
 import operator
 
-import numpy as np
-
 from academic_core.domain.circuits.physics.segundo_camino import cruz, derivada, integral, norma, raiz, rk4, segundo
+
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover - entorno sin dependencias científicas (CI-16)
+    np = None  # type: ignore[assignment]
 
 PI = math.pi
 EPS0 = 8.8541878128e-12

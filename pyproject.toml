@@ -48,5 +48,6 @@ markers = [
   "external: needs live external runtime (never blocks normal pytest)",
   "integration: requires an installed external runtime",
   "perf: performance-budget tests (timed, runner-sensitive; explicit runs, thresholds never relaxed to green)",
+  "qt_no_exception_capture: pytest-qt marker to disable Qt exception capture in a test",
   "slow: minutes-long test (exact-rational-arithmetic scaling, ngspice/Floquet/shooting sweeps; >~150 s serial); excluded from the CI `test` job and run by its own `slow` job since 2026-12-01, see docs/testing/CI.md). Besides explicit decorators, tests/conftest.py applies it to the nodeids/files listed in tests/lentos_medidos.txt (measured: call >= 20 s, or file > 150 s; -n 4, 2026-11-30)",
 ]

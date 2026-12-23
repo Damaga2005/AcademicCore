@@ -54,5 +54,5 @@ def test_ctrl_k_bound_and_search_autofocuses(qtbot, tmp_path):
 def test_go_menu_complete(qtbot, tmp_path):
     win = _win(qtbot, tmp_path)
     actions = [a.text() for a in win.go_menu.actions() if not a.isSeparator()]
-    assert len(actions) == 10
+    assert len(actions) == 11
     assert any("Módulos" in t for t in actions)

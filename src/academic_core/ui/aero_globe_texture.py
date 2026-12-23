@@ -167,9 +167,12 @@ class Globe3DWidget(QWidget):
         rend = R3.QGeometryRenderer()
         rend.setPrimitiveType(R3.QGeometryRenderer.Lines)
         rend.setGeometry(_track_geometry(C3, R3, pts))
+        from academic_core.ui.theme import current_tokens
+
         mat = E3.QPhongMaterial()
-        mat.setAmbient(QColor(255, 40, 40))
-        mat.setDiffuse(QColor(255, 40, 40))
+        accent = QColor(current_tokens().accent)
+        mat.setAmbient(accent)
+        mat.setDiffuse(accent)
         ent.addComponent(rend)
         ent.addComponent(mat)
         self._track_entity = ent

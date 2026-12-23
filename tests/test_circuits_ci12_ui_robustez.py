@@ -37,7 +37,7 @@ def test_las_pestanas_estan(pagina):
     nombres = [pagina.tabs.tabText(i) for i in range(pagina.tabs.count())]
     assert nombres == ["Lugar de las raíces", "Compensación", "Estado",
                        "Discretización", "PID", "Identificación",
-                       "Polos y ceros (arrastrar)"]   # séptima: CI-7 ola 39
+                       "Polos y ceros (arrastrar)", "Carta de Nichols"]
 
 
 def test_los_canales_principales_tienen_nombre_accesible(pagina):

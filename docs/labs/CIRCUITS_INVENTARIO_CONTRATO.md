@@ -45,9 +45,9 @@
 | 11 resultado exacto | Fraction 98 · Decimal 27 | — | 3 |
 | 16 calculadora | 63 | — | 65 |
 | 19 tests unitarios | 128 | — | 0 |
-| 20 tests de propiedades/generativos | 83 | — | 45 |
-| 21 integración | 67 | — | 61 |
-| 22 documentación | 121 | — | 7 |
+| 20 tests de propiedades/generativos | 88 | — | 40 |
+| 21 integración | 68 | — | 60 |
+| 22 documentación | 124 | — | 4 |
 | 23 CI | 0 | — | 128 |
 
 Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 de 21; 1280 casillas).
@@ -57,7 +57,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 
 | Viñeta | 11 | 12 | 13 | 14 | 16 | 19 | 20 | 21 | 22 | 23 | 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| clasificación del circuito | Decimal | sí | sí | sí | no | sí | no | no | no | no | ENLAZADO |
+| clasificación del circuito | Decimal | sí | sí | sí | no | sí | no | no | sí | no | ENLAZADO |
 | KCL/KVL | Fraction | sí | módulo | módulo | no | sí | sí | sí | sí | no | ENLAZADO |
 | nodos | Fraction | sí | sí | tubería | no | sí | sí | no | sí | no | ENLAZADO |
 | supernodos | Fraction | sí | sí | tubería | no | sí | sí | no | sí | no | ENLAZADO |
@@ -143,7 +143,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | z/y/h/g/ABCD | Decimal | módulo | no | no | no | sí | no | no | sí | no | ENLAZADO |
 | conversiones | Decimal | módulo | no | no | no | sí | no | no | sí | no | ENLAZADO |
-| cascada | Decimal | sí | no | no | no | sí | no | no | sí | no | ENLAZADO |
+| cascada | Decimal | sí | no | no | no | sí | sí | no | sí | no | ENLAZADO |
 | terminación | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | ganancia | Decimal | sí | sí | módulo | no | sí | sí | sí | sí | no | ENLAZADO |
 | impedancias de entrada/salida | Decimal | sí | sí | módulo | no | sí | sí | sí | sí | no | ENLAZADO |
@@ -178,9 +178,9 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | polarización | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | punto Q | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | pequeña señal | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
-| modelos | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO_CON_LIMITE |
+| modelos | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | límites | Fraction | sí | sí | módulo | sí | sí | no | no | no | no | ENLAZADO |
-| térmica | Fraction | sí | sí | sí | sí | sí | sí | no | no | no | ENLAZADO |
+| térmica | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO |
 
 ## C-10 Analógico
 
@@ -190,7 +190,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | etapas | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | op-amp | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | ideal/no ideal | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
-| realimentación | Decimal | sí | sí | no | no | sí | sí | sí | no | no | ENLAZADO |
+| realimentación | Decimal | sí | sí | no | no | sí | sí | sí | sí | no | ENLAZADO |
 | estabilidad | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |
 | osciladores | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | filtros | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
@@ -203,18 +203,18 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 
 | Viñeta | 11 | 12 | 13 | 14 | 16 | 19 | 20 | 21 | 22 | 23 | 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| líneas | Decimal | sí | sí | módulo | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
-| impedancia característica | Decimal | sí | no | no | no | sí | no | no | sí | no | ENLAZADO |
+| líneas | Decimal | sí | sí | módulo | sí | sí | sí | no | sí | no | ENLAZADO_CON_LIMITE |
+| impedancia característica | Decimal | sí | no | no | no | sí | sí | no | sí | no | ENLAZADO |
 | reflexión | Decimal | sí | no | no | no | sí | sí | sí | sí | no | ENLAZADO |
 | VSWR | Decimal | sí | no | no | no | sí | sí | sí | sí | no | ENLAZADO |
 | Smith | Decimal | sí | sí | no | no | sí | sí | sí | sí | no | ENLAZADO |
 | adaptación | Decimal | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | S | Decimal | sí | no | sí | no | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
-| ABCD | Decimal | sí | no | no | no | sí | no | no | sí | no | ENLAZADO |
+| ABCD | Decimal | sí | no | no | no | sí | sí | no | sí | no | ENLAZADO |
 | ruido | Decimal | sí | sí | módulo | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | Friis | Decimal | sí | sí | módulo | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | guías | Decimal | sí | sí | módulo | sí | sí | sí | no | sí | no | ENLAZADO_CON_LIMITE |
-| pérdidas | Decimal | sí | no | no | no | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
+| pérdidas | Decimal | sí | no | no | no | sí | sí | no | sí | no | ENLAZADO_CON_LIMITE |
 | potencia | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 
 ## C-12 Energía y tecnología

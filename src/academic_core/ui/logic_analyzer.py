@@ -421,8 +421,7 @@ class LogicAnalyzerPanel(QWidget):
     def _a_secuencial(self, texto: str) -> None:
         """DL-11 §13.6: un diagrama de estados leído de una imagen y confirmado → «Secuencial»."""
         from academic_core.application import digital_seq as DS
-        from academic_core.domain.digital.seq import texto as FT
-        self.secuencial.poner_diagrama(DS.diagrama_de_fsm(FT.desde_texto(texto)))
+        self.secuencial.poner_diagrama(DS.diagrama_de_fsm_desde_texto(texto))
         self.tabs.setCurrentWidget(self.secuencial)
 
     def _a_comprobacion_csv(self, csv_texto: str) -> None:
