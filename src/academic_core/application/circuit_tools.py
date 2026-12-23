@@ -17,10 +17,12 @@ from fractions import Fraction
 from academic_core.application import circuit_tool_analog as analog
 from academic_core.application import circuit_tool_measurement as measurement
 from academic_core.application import circuit_tool_devices as devices
+from academic_core.application import circuit_tool_power as power
 from academic_core.application import circuit_tool_rf as rf
 from academic_core.application import circuit_tool_words as words
 from academic_core.application.circuit_desk import pretty
 from academic_core.application.circuit_tool_adapters import ADAPTERS
+from academic_core.application.circuit_tool_adapters_power import ADAPTERS as POWER_ADAPTERS
 from academic_core.application.circuit_tool_adapters_rf import ADAPTERS as RF_ADAPTERS
 from academic_core.domain.circuits.circuits._complejos import Z
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
@@ -44,13 +46,14 @@ class Area:
 AREAS = {"devices": Area("Dispositivos", devices.GROUPS, devices.EXAMPLES, devices.TITLES, devices.VARIANTS),
          "analog": Area("Analógico y filtros", analog.GROUPS, analog.EXAMPLES, analog.TITLES, analog.VARIANTS),
          "measurement": Area("Medida e incertidumbre", measurement.GROUPS, measurement.EXAMPLES, measurement.TITLES, measurement.VARIANTS),
-         "rf": Area("Alta frecuencia", rf.GROUPS, rf.EXAMPLES, rf.TITLES, rf.VARIANTS)}
+         "rf": Area("Alta frecuencia", rf.GROUPS, rf.EXAMPLES, rf.TITLES, rf.VARIANTS),
+         "power": Area("Energía y tecnología", power.GROUPS, power.EXAMPLES, power.TITLES, power.VARIANTS)}
 
 
 def _words_of(name: str) -> dict:
     """Las palabras comunes y, por calculadora, las propias de cada pantalla: lo escrito con la calculadora delante manda."""
     out = dict(getattr(words, name))
-    for module in (analog, measurement, rf):
+    for module in (analog, measurement, rf, power):
         own = getattr(module, name)
         out |= {f"{tool}.{k}": v for tool in module.EXAMPLES for k, v in own.items() if k.partition(".")[0] not in module.EXAMPLES}
         out |= {k: v for k, v in own.items() if k.partition(".")[0] in module.EXAMPLES}
@@ -58,7 +61,7 @@ def _words_of(name: str) -> dict:
 
 
 FIELDS, RESULTS = _words_of("FIELDS"), _words_of("RESULTS")
-TABLES, REPEATED = words.TABLES | analog.TABLES | measurement.TABLES | rf.TABLES, words.REPEATED | analog.REPEATED | measurement.REPEATED | rf.REPEATED
+TABLES, REPEATED = words.TABLES | analog.TABLES | measurement.TABLES | rf.TABLES | power.TABLES, words.REPEATED | analog.REPEATED | measurement.REPEATED | rf.REPEATED | power.REPEATED
 
 
 @dataclass
@@ -92,7 +95,7 @@ def _card(tool: str):
 
 
 def _function(tool: str):
-    return ADAPTERS.get(tool) or RF_ADAPTERS.get(tool) or _engine()[1][f"CI-CALC-{tool}"]
+    return ADAPTERS.get(tool) or RF_ADAPTERS.get(tool) or POWER_ADAPTERS.get(tool) or _engine()[1][f"CI-CALC-{tool}"]
 
 
 def groups(area: str, query: str = "") -> list[dict]:
@@ -149,7 +152,7 @@ def form(area: str, tool: str, texts: dict[str, str] | None = None) -> list[dict
         usual = "" if p.default in (p.empty, None, (), "") else str(p.default)
         out.append({"name": name, "symbol": symbol, "unit": unit.lstrip("="), "note": note, "kind": kind,
                     "options": [dict(zip(("id", "text"), o.split(":", 1), strict=True)) for o in shape] if kind == "choice" else [],
-                    "wide": shape in (["list"], ["pairs"], ["map"], ["netlist"]) or len(given.get(name, "")) > 24, "example": given.get(name, usual if kind != "text" else ""),
+                    "wide": shape in (["list"], ["pairs"], ["rows"], ["map"], ["netlist"]) or len(given.get(name, "")) > 24, "example": given.get(name, usual if kind != "text" else ""),
                     "usual": usual if kind == "text" else "", "needed": p.default is p.empty})
     return out
 
@@ -180,6 +183,8 @@ def _argument(tool: str, name: str, text: str):
         return [_with_unit(x, unit) for x in text.split(";") if x.strip()]
     if kind == "netlist":
         return text
+    if kind == "rows":
+        return [tuple(c.strip() for c in x.split(":")) for x in text.split(";") if x.strip()]
     if kind in ("pairs", "map"):
         rows = [x.split(":") for x in text.split(";") if x.strip()]
         if any(len(r) != 2 or not all(x.strip() for x in r) for r in rows):

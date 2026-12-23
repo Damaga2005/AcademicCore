@@ -40,12 +40,12 @@ def test_inductor_spec_y_energia():
     N = v(r, "N")
     assert v(r, "B_con_N") <= Bmax and v(r, "B_con_N") == pytest.approx(100e-6 * 10 / (N * 100e-6), rel=1e-12)
     assert v(r, "lg_aprox") == pytest.approx(MU0 * N ** 2 * 100e-6 / 100e-6, rel=1e-9)  # spec: lg ≈ μ0 N² Ae / L
-    # con el núcleo incluido el entrehielo es menor que la aproximación
+    # con el núcleo incluido el entrehierro es menor que la aproximación
     lg_exacto = MU0 * 100e-6 * (N ** 2 / 100e-6 - 60e-3 / (MU0 * 2000 * 100e-6))
     assert v(r, "lg") == pytest.approx(lg_exacto, rel=1e-9) and v(r, "lg") < v(r, "lg_aprox")
     assert v(r, "energia") == pytest.approx(0.5 * 100e-6 * 100) and v(r, "AL") == pytest.approx(100e-6 / N ** 2, rel=1e-12)
     assert v(r, "WaAe_min") == pytest.approx(100e-6 * 10 * 6 / (Bmax * 4e6 * 0.4), rel=1e-12)
-    # el entrehielo almacena casi toda la energía
+    # el entrehierro almacena casi toda la energía
     assert v(r, "fraccion_reluctancia_gap") > 0.95
 
 

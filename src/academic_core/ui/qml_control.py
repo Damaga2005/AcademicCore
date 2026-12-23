@@ -74,6 +74,11 @@ class ControlBridge(_Saved):
             self._texts[name] = text.strip()
             self._save()
 
+    def study_plant(self, g: str) -> None:
+        """Otra pantalla deja aquí su planta, con un PI ajustado por margen de fase para empezar."""
+        self._mode, self._texts = "tf", {"g": g, "kind": "PI", "tune": "margin", "pm": "60"}
+        self._save()
+
     @Slot(str)
     def example(self, name: str) -> None:
         """Cambia de lazo. Lo que no dice el ejemplo vuelve a su valor de partida."""

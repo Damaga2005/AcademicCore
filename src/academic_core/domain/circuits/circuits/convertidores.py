@@ -81,7 +81,11 @@ def _periodico(modos):
 
 
 def _modos_ccm(top, p, D, T):
-    """``[(A, b, τ)]`` de los dos intervalos de cada topología; ``p`` trae los parásitos."""
+    """``[(A, b, τ)]`` de los dos intervalos de cada topología; ``p`` trae los parásitos.
+
+    ``ESR``: la del condensador de salida (el estado es la tensión de su parte ideal). ``RD``: resistencia en serie
+    con el diodo, o la del MOSFET que lo sustituye en un rectificador síncrono. Sin ellas valen cero.
+    """
     L, C, R = p["L"], p["C"], p["R"]
     RL, Ron, VF, Vg = p["RL"], p["Ron"], p["VF"], p["Vg"]
     z = D0
@@ -92,20 +96,16 @@ def _modos_ccm(top, p, D, T):
         off = [[z, -a / L], [a / C, carga]]
         return [(on, [Vg / L, z], D * T), (off, [z, z], (1 - D) * T)]
     if top in ("buck", "boost", "buckboost"):
-        carga = -1 / (R * C)
+        esr, rd = p.get("ESR", z), p.get("RD", z)
+        g = R / (R + esr)                        # v_o = g·(v_C + ESR·i), con i lo que llega al nudo de salida
+        carga = -1 / ((R + esr) * C)
         on_b = [Vg / L, z]
+        off = [[-(RL + rd + g * esr) / L, -g / L], [g / C, carga]]
+        off_b = [((Vg if top == "boost" else z) - VF) / L, z]
         if top == "buck":
-            on = [[-(RL + Ron) / L, -1 / L], [1 / C, carga]]
-            off = [[-RL / L, -1 / L], [1 / C, carga]]
-            off_b = [-VF / L, z]
-        elif top == "boost":
-            on = [[-(RL + Ron) / L, z], [z, carga]]
-            off = [[-RL / L, -1 / L], [1 / C, carga]]
-            off_b = [(Vg - VF) / L, z]
+            on = [[-(RL + Ron + g * esr) / L, -g / L], [g / C, carga]]
         else:
             on = [[-(RL + Ron) / L, z], [z, carga]]
-            off = [[-RL / L, -1 / L], [1 / C, carga]]
-            off_b = [-VF / L, z]
         return [(on, on_b, D * T), (off, off_b, (1 - D) * T)]
     L2, C1, Co = p["L2"], p["C1"], p["C"]
     L1 = L
@@ -135,7 +135,7 @@ def _dcm_buck_boost(top, p, D, T):
     """Régimen periódico en DCM (tres tramos); devuelve ``(x0, D2, medias, tramos)`` o ``None`` si no es DCM."""
     L, C, R = p["L"], p["C"], p["R"]
     on, off = _modos_ccm(top, p, D, T)[0:2]
-    A3 = [[D0, D0], [D0, -1 / (R * C)]]
+    A3 = [[D0, D0], [D0, -1 / ((R + p.get("ESR", D0)) * C)]]
 
     def ciclo(vc0):
         x = [D0, vc0]
@@ -223,10 +223,9 @@ def _simula(top, p, D, T):
         x, _ = _aplica(m, x)
         if k == 0:
             il_fin_on = x[0]
-    ccm = x0[0] >= 0 and il_fin_on >= 0 and (n > 2 or True)
-    # comprobación de cada punto interior (corriente monótona en cada tramo ⇒ basta con los extremos)
-    if n == 2 and not (x0[0] >= 0):
-        ccm = False
+    # corriente monótona en cada tramo: basta con los extremos. En Ćuk y SEPIC el diodo lleva i_L1 + i_L2: una de las
+    # dos puede cambiar de signo sin que deje de conducir.
+    ccm = x0[0] + x0[1] >= 0 if n > 2 else x0[0] >= 0 and il_fin_on >= 0
     if ccm or n > 2:
         pts = _muestras(modos, x0)
         idx = 3 if n == 4 else 1
@@ -240,7 +239,7 @@ def _simula(top, p, D, T):
             x, ix = _aplica(m, x)
             ints_v = [a + b for a, b in zip(ints_v, ix)]
         medias = [v / T_ for v in ints_v]
-        return {"modo": "CCM", "x0": x0, "medias": medias, "vC_min": min(vcs), "vC_max": max(vcs),
+        return {"modo": "CCM" if ccm else "DCM", "x0": x0, "medias": medias, "vC_min": min(vcs), "vC_max": max(vcs),
                 "iL_min": min(il), "iL_max": max(il), "iL_inicio": x0[0], "iL_fin_on": il_fin_on,
                 "estado_final": x}
     r = _dcm_buck_boost(top, p, D, T)
@@ -340,6 +339,11 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
                 raise EntradaInvalida("Vo debe darse en valor absoluto y > 0")
             D = {"buck": Vo_t / Vg, "boost": 1 - Vg / Vo_t, "buckboost": Vo_t / (Vg + Vo_t),
                  "cuk": Vo_t / (Vg + Vo_t), "sepic": Vo_t / (Vg + Vo_t)}[top]
+            if top in ("buck", "boost", "buckboost") and 0 < D < 1 and 2 * L / (R * T) < _kcrit(top, D):
+                # esa V_o cae en DCM: el D que la da sale de despejar M(D, K)
+                m = Vo_t / Vg
+                q = m * m / (1 - m) if top == "buck" else m * (m - 1) if top == "boost" else m * m
+                D = decimal_sqrt(2 * L / (R * T) * q)
         if not (0 < D < 1):
             raise EntradaInvalida(f"D = {D} fuera de (0, 1): ese V_o no se alcanza con esta topología")
         M = _m_ideal(top, D)
@@ -378,6 +382,11 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
                 D2 = D / Mdcm
             Vo = Mdcm * Vg
             Io = Vo / R
+            # con la corriente anulándose, el rizado es el pico: v_L·D·T/L con la V_o de verdad
+            dIL = ((Vg - Vo) if top == "buck" else Vg) * D * T / L
+            IL = dIL * (D + D2) / 2
+            sube = D + D2 if top == "buck" else D2                 # lo que dura la corriente que carga el condensador
+            dVC = (dIL - Io) ** 2 / dIL * sube * T / (2 * C)
         # selección de componentes (a partir de objetivos de rizado)
         sel = {}
         if delta_il is not None and top in ("buck", "boost", "buckboost"):
@@ -390,10 +399,11 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
             dV = _q(delta_vc, "V", "delta_vc")
             if dV <= 0:
                 raise EntradaInvalida("delta_vc debe ser > 0")
-            sel["C_min"] = (dIL * T / (8 * dV)) if top == "buck" else (Io * D * T / dV)
-        sel["IC_rms_triangular"] = dIL / (2 * decimal_sqrt(Decimal(3)))
-        sel["IL_max"] = IL + dIL / 2
-        sel["IL_min"] = IL - dIL / 2
+            sel["C_min"] = C * dVC / dV
+        if top in ("buck", "cuk") and modo_f != "DCM":        # en los demás la corriente del condensador no es triangular
+            sel["IC_rms_triangular"] = (extra["dIL2"] if top == "cuk" else dIL) / (2 * decimal_sqrt(Decimal(3)))
+        sel["IL_max"] = dIL if modo_f == "DCM" else IL + dIL / 2
+        sel["IL_min"] = D0 if modo_f == "DCM" else IL - dIL / 2
         tr.anade("M", f"M({top}) por voltios-segundo", despues=f"D = {D}, M = {M}, V_o = {M * Vg} V",
                  motivo="en régimen permanente la tensión media en la bobina es cero: ∫v_L dt = 0 por periodo")
         tr.anade("rizado", "ΔI_L, ΔV_C", despues=f"<I_L> = {IL} A, ΔI_L = {dIL} A, ΔV_C = {dVC} V",
@@ -454,18 +464,18 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
                 {"topologia": top, "D": D, "M": Mdcm if Mdcm else M, "Vo": Vo, "Io": Io, "IL": IL, "dIL": dIL,
                  "dVC": dVC, "K": K, "Kcrit": Kc, "modo": modo_f or ("CCM" if ccm_sim else "DCM"), "D2": D2,
                  "M_sim": Msim, "modo_sim": sim["modo"], "dIL_sim": rizado_il_sim, "dVC_sim": sim["vC_max"] - sim["vC_min"],
-                 "eta_formula": eta_f, "eta_sim": eta_s, "seleccion": sel, **_pendientes(top, D, T, dIL, IL),
+                 "eta_formula": eta_f, "eta_sim": eta_s, "seleccion": sel, **_pendientes(top, D, T, dIL, IL, D2),
                  **extra},
                 f"{top}, Vg={vg}, f={f}, L={l}, C={c}, R={r}", tr, ok, det, "V",
                 hipotesis=("rizado pequeño en el método voltios-segundo", "condensador sin ESR"))
 
 
-def _pendientes(top: str, D, T, dIL, IL) -> dict:
-    """Rizado relativo y pendientes de i_L en cada subintervalo (CCM); Mc mínima del control por pico."""
+def _pendientes(top: str, D, T, dIL, IL, D2=None) -> dict:
+    """Rizado relativo y pendientes de i_L en cada subintervalo; Mc mínima del control por pico (CCM)."""
     out = {"rizado_rel": dIL / (2 * IL) if IL else None}
     if top in ("buck", "boost", "buckboost") and 0 < D < 1:
-        m1, m2 = dIL / (D * T), dIL / ((1 - D) * T)
-        out.update({"m1": m1, "m2": m2, "Mc_min": (m2 - m1) / 2})
+        m1, m2 = dIL / (D * T), dIL / ((1 - D if D2 is None else D2) * T)
+        out.update({"m1": m1, "m2": m2, "Mc_min": (m2 - m1) / 2 if D2 is None else None})
     return out
 
 
@@ -542,7 +552,7 @@ registra(Calculadora(
     (("topologia", "flyback|forward|pushpull|medio_puente|puente"), ("Vg", "V"), ("N1", "1"), ("N2", "1"),
      ("D", "1"), ("f", "Hz"), ("Lm", "H"), ("L", "H"), ("C", "F"), ("R", "ohm")),
     ("Vo", "modo", "Ipk", "Vds_max", "Dmax", "dB"),
-    "flyback CCM V_o = V_g(N₂/N₁)D/(1−D), DCM V_o = V_gD√(RT/2L_m) (balance de energía; el spec añade (N₂/N₁), que no cuadra con ½L_mI_pk²f = V_o²/R); forward V_o = V_g(N₂/N₁)D; "
+    "flyback CCM V_o = V_g(N₂/N₁)D/(1−D), DCM V_o = V_gD√(RT/2L_m) (de ½·L_m·I_pk²·f = V_o²/R); forward V_o = V_g(N₂/N₁)D; "
     "push-pull/puente 2D·V_g·N₂/N₁; medio puente D·V_g·N₂/N₁",
     "transformador ideal sin dispersión; interruptores y diodos ideales",
     "régimen periódico exacto (flyback con L_m referida; los demás como buck equivalente a la frecuencia efectiva)", "PW"))
@@ -721,7 +731,7 @@ def calc_gvd(topologia: str, vg: str, d: str, l: str, c: str, r: str):
     Q = w0 / _dec(-trA)
     cero = None if nn[1] == 0 else _dec(-nn[0] / nn[1])
     with con_precision():
-        tr.anade("promediado", "A = D·A₁ + (1−D)·A₂", despues=f"X = {[_dec(v) for v in X]}",
+        tr.anade("promediado", "A = D·A₁ + (1−D)·A₂", despues="X = (" + "; ".join(str(_dec(v)) for v in X) + ")",
                  motivo="el punto de trabajo anula la derivada media de los estados")
         tr.anade("gvd", "G_vd(s) = c(sI−A)⁻¹B_d", despues=f"G_vd(0) = {_dec(g0)}, ω₀ = {w0}, Q = {Q}"
                  + (f", cero en s = {cero}" if cero else ""),
@@ -744,7 +754,7 @@ def calc_gvd(topologia: str, vg: str, d: str, l: str, c: str, r: str):
     # segundo camino 2: ∂V_o/∂D del régimen periódico exacto (hay rizado: tolerancia de rizado)
     with con_precision():
         p = {"Vg": Vg, "L": L, "C": C, "R": R, "RL": D0, "Ron": D0, "VF": D0}
-        T = 1 / Decimal("100000")
+        T = min(1 / Decimal("100000"), L / (50 * R), R * C / 50)      # lejos de DCM con cualquier L y carga
         h = Decimal("1e-4")
         sp, sm = _simula(top, p, Dd + h, T), _simula(top, p, Dd - h, T)
         deriv = (sp["medias"][1] - sm["medias"][1]) / (2 * h)

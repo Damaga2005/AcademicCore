@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Energía y tecnología en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- Convertidor DC-DC (buck, boost, buck-boost, Ćuk y SEPIC) con ondas, esfuerzo de cada pieza, pérdidas, rendimiento, elección de L y C y su planta para «Control»; y las 30 calculadoras de potencia, magnéticos, calor, EMC y baterías. `domain/circuits/circuits/convertidor_regimen.py`, `application/converter_bench.py`, `application/circuit_tool_power.py`, `application/circuit_tool_adapters_power.py`, `ui/qml_converter.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`. Sin migración.
+- Motor: **resultados que cambian**: `calc_dcdc` en conducción discontinua (rizados, corriente de la bobina, pendientes y el ciclo para una V_o pedida); un Ćuk o SEPIC en discontinua ya no sale como comprobado; `Vrms_total` de `calc_spwm` era su cuadrado; `calc_gvd` ya no difiere con bobinas pequeñas. **Cambia también en la app de widgets.**
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Energía y tecnología».
+
 ## 2026-12-23 — Alta frecuencia en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - Carta de Smith con la carga, la línea (con pérdidas) y todas las redes que la adaptan (L-C, stub en paralelo o en serie, λ/4), con su banda, valores comerciales y salida a Resolver; y las 17 calculadoras de RF. `domain/circuits/rf/matching_network.py`, `application/smith_bench.py`, `application/circuit_tool_rf.py`, `application/circuit_tool_adapters_rf.py`, `ui/qml_smith.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`. Sin migración.

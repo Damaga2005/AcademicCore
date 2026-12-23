@@ -36,9 +36,10 @@ class Z:
     def __repr__(s): return format(s, ".6g")
 
     def __format__(s, forma):
-        """``a + jb``, cada parte con el formato que se pida (``.6g`` si no se pide)."""
+        """``a + jb``, cada parte con el formato que se pida (``.6g`` si no se pide). Un cero es «0», no «0e-47»."""
         forma = forma or ".6g"
-        return f"{format(s.r, forma)} {'-' if s.i < 0 else '+'} j{format(abs(s.i), forma)}"
+        re, im = (x or type(x)(0) for x in (s.r, abs(s.i)))
+        return f"{format(re, forma)} {'-' if s.i < 0 else '+'} j{format(im, forma)}"
 
     def mod2(s): return s.r * s.r + s.i * s.i
     def abs(s): return decimal_sqrt(s.mod2())

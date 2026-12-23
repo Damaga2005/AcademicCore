@@ -719,7 +719,7 @@ def calc_filtro_emi(l: str | None = None, c: str | None = None, rs: str = "50 oh
                     out["f_antiresonancia"] = fa
                     out["Zpico"] = Zpar(fa).abs() if not sin_perdidas else None
                     tr.anade("antiresonancia", "pico de |Z| (Im Y = 0) entre las dos autorresonancias", despues=f"f_ar = {fa} Hz, |Z| = {out['Zpico']} Ω",
-                             motivo="por debajo de su resonancia un condensador es capacitivo y el otro inductivo: resuenan en paralelo")
+                             motivo="por debajo de su resonancia un condensador es capacitivo y el otro inductivo: forman un circuito resonante paralelo")
                     # sin pérdidas: ω² = (C1+C2)/(C1C2(L1+L2))
                     (c1, e1, l1), (c2, e2, l2) = caps
                     if e1 == 0 and e2 == 0:
