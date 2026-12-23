@@ -9,10 +9,10 @@ import pytest
 
 from academic_core.domain.signals import errors
 from academic_core.domain.signals.audio_dither import AudioDitherQuantizer
-from academic_core.domain.signals.audio_synthesis import AudioSynthesizer
+from academic_core.domain.signals.audio_synthesis import AcousticAliasingEngine, AudioSynthesizer
 from academic_core.domain.signals.backend import BackendAdapter
 from academic_core.domain.signals.biquad_sos import polynomial_group_delay
-from academic_core.domain.signals.dtmf_sequences import DTMFSequenceDialer
+from academic_core.domain.signals.dtmf_sequences import DTMFSequenceDialer, DTMFStreamDecoder
 from academic_core.domain.signals.errors import SignalsError, SignalsStatus, engine_entry, fail_closed
 from academic_core.domain.signals.experiment_record import data_digest
 from academic_core.domain.signals.fourier_synth import FourierSeriesSynthesizer
@@ -85,6 +85,16 @@ def test_other_errors_are_not_rewritten():
 ])
 def test_named_engine_cases(call):
     with pytest.raises(SignalsError):
+        call()
+
+
+@pytest.mark.parametrize("call", [
+    lambda: AudioSynthesizer.generate_white_noise(duration_s=1500.0, sample_rate=8000),
+    lambda: AcousticAliasingEngine.simulate_aliasing(f0=100.0, fs_decimated=1.1e7, fs_nominal=8000, duration_s=1.0),
+    lambda: DTMFStreamDecoder.decode_stream([0.0] * 400, sample_rate=8000, step_duration_ms=2.0e6),
+])
+def test_a_derived_length_over_the_cap_is_refused_before_working(call):
+    with pytest.raises(SignalsError, match="la longitud pedida"):
         call()
 
 
