@@ -11,6 +11,7 @@ import json
 from datetime import datetime, timezone
 
 from academic_core.documents import ast as A
+from academic_core.infrastructure.pdf_ocr import available_ocr
 
 
 def _utcnow() -> str:
@@ -63,8 +64,9 @@ class DocumentService:
         elif parser == "pdf":
             from academic_core.pdf.engine import PDFEngine, NativePDFBackend
             engine = PDFEngine(NativePDFBackend())
-            doc = engine.to_document(raw, resource_id, ver.version)
-            pname, pver = "pdf-native", "3.0"
+            doc = engine.to_document(raw, resource_id, ver.version,
+                                     put=self.blobs.put_bytes, ocr=available_ocr())
+            pname, pver = "pdf-native", "3.1"
         else:
             raise ValueError(f"no document parser for kind={kind}")
         A.validate(doc)
@@ -90,11 +92,13 @@ class DocumentService:
             raise KeyError(f"no document {resource_id} v{version} [{parser}]")
         return A.Document.from_dict(json.loads(row["ast_json"]))
 
-    def load_ast(self, resource_id: str, version: int | None = None):
+    def load_ast(self, resource_id: str, version: int | None = None, *,
+                 layout: bool = True):
         """Parse resource bytes to an AST WITHOUT persisting a derivation.
 
         Used by Authoring imports (md/html/pdf); the subsequent save() owns
-        provenance. Returns (Document, parser_name, parser_version)."""
+        provenance. ``layout=False`` reads a PDF as running text only (no tables,
+        images or OCR), for analysers that depend on whole lines. Returns (Document, parser_name, parser_version)."""
         from academic_core.documents import html_parser, markdown_parser
         res = self.records.get(resource_id)
         if res is None:
@@ -121,8 +125,10 @@ class DocumentService:
         if res.kind == "pdf":
             from academic_core.pdf.engine import PDFEngine, NativePDFBackend
             engine = PDFEngine(NativePDFBackend())
-            doc = engine.to_document(raw, resource_id, ver.version)
-            return doc, "pdf-native", "3.0"
+            extra = ({"put": self.blobs.put_bytes, "ocr": available_ocr()} if layout
+                     else {"tables": False})
+            doc = engine.to_document(raw, resource_id, ver.version, **extra)
+            return doc, "pdf-native", "3.1"
         raise ValueError(f"no AST parser for kind={res.kind}")
 
     def list(self, resource_id: str) -> list[dict]:

@@ -3,8 +3,8 @@
 Each adapter declares support and extracts indexable text WITHOUT mutating
 the canonical blob. PDF text is best-effort with graceful degradation
 (status deferred/failed, never a silent empty index presented as complete).
-ZIP and other containers are explicitly UNSUPPORTED in F2 (boundary pending,
-see docs + test) — never partially extracted.
+ZIP is read in memory with limits (zip_adapter.py). Other containers and
+executables stay refused.
 """
 
 from __future__ import annotations
@@ -12,14 +12,15 @@ from __future__ import annotations
 from html.parser import HTMLParser
 
 from academic_core.domain.ports import ExtractedContent, ResourceExtractor
+from academic_core.resources.zip_adapter import ZipAdapter
 
 MAX_INDEX_CHARS = 200_000
 
 TEXT_EXTENSIONS = {".txt": "text", ".md": "markdown", ".markdown": "markdown"}
 HTML_EXTENSIONS = {".html", ".htm"}
 PDF_EXTENSIONS = {".pdf"}
-# Explicitly refused in F2 (Zip Slip surface, deferred to a later phase).
-REFUSED_EXTENSIONS = {".zip", ".7z", ".rar", ".exe", ".msi", ".bat", ".ps1", ".js"}
+# Never ingested: archives without a safe reader, and executables.
+REFUSED_EXTENSIONS = {".7z", ".rar", ".exe", ".msi", ".bat", ".ps1", ".js"}
 
 
 class UnsupportedType(ValueError):
@@ -31,7 +32,9 @@ def detect_kind(filename: str, head: bytes) -> str:
     lower = filename.lower()
     for ext in REFUSED_EXTENSIONS:
         if lower.endswith(ext):
-            raise UnsupportedType(f"F2 does not ingest {ext} (deferred boundary)")
+            raise UnsupportedType(f"does not ingest {ext}")
+    if lower.endswith(".zip"):
+        return "zip"
     for ext, kind in TEXT_EXTENSIONS.items():
         if lower.endswith(ext):
             return kind
@@ -185,7 +188,7 @@ class PdfAdapter(ResourceExtractor):
 
 
 REGISTRY: tuple[ResourceExtractor, ...] = (
-    MarkdownAdapter(), HtmlAdapter(), PdfAdapter(), LocalFileAdapter(),
+    MarkdownAdapter(), HtmlAdapter(), PdfAdapter(), ZipAdapter(), LocalFileAdapter(),
 )
 
 

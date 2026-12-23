@@ -12,6 +12,11 @@ import io
 from abc import ABC, abstractmethod
 
 from academic_core.documents import ast as A
+from academic_core.documents import limits as L
+from academic_core.pdf.tables import split_blocks, table_node
+
+MAX_IMAGES = 500
+MAX_OCR_PAGES = 200
 
 
 class PDFError(ValueError):
@@ -47,6 +52,14 @@ class PDFBackend(ABC):
     def split(self, data: bytes, ranges: list[tuple[int, int]]) -> list[bytes]: ...
     @abstractmethod
     def rotate(self, data: bytes, angle: int, pages: list[int] | None = None) -> bytes: ...
+    def layout_pages(self, data: bytes) -> list[str]:
+        """Text of each page keeping column alignment; empty list if unsupported."""
+        return []
+
+    def page_images(self, data: bytes) -> list[list[tuple[str, bytes]]]:
+        """``(name, PNG bytes)`` of the images of each page; empty list if unsupported."""
+        return []
+
     def render_page(self, data: bytes, page: int, dpi: int = 150) -> bytes:
         raise UnsupportedOperation(f"{self.name} cannot rasterize pages")
 
@@ -80,6 +93,41 @@ class NativePDFBackend(PDFBackend):
     def extract_pages(self, data: bytes) -> list[str]:
         r = self._reader(data)
         return [(r.pages[p].extract_text() or "") for p in range(len(r.pages))]
+
+    def layout_pages(self, data: bytes) -> list[str]:
+        out = []
+        for page in self._reader(data).pages:
+            try:
+                out.append(page.extract_text(extraction_mode="layout") or "")
+            except Exception:  # a page layout mode cannot handle keeps its plain text only
+                out.append("")
+        return out
+
+    def page_images(self, data: bytes) -> list[list[tuple[str, bytes]]]:
+        out, total = [], 0
+        for page in self._reader(data).pages:
+            found: list[tuple[str, bytes]] = []
+            try:
+                count = len(page.images)
+            except Exception:
+                count = 0
+            for i in range(count):
+                if total >= MAX_IMAGES:
+                    break
+                try:  # decoding needs Pillow and fails on exotic filters: skip that image
+                    image = page.images[i]
+                    buf = io.BytesIO()
+                    image.image.save(buf, "PNG")
+                except Exception:
+                    found.append((f"image {i + 1}", b""))  # reported as unreadable
+                    continue
+                if buf.tell() <= L.MAX_ASSET_BYTES:
+                    found.append((image.name, buf.getvalue()))
+                    total += 1
+                else:
+                    found.append((image.name, b""))
+            out.append(found)
+        return out
 
     def merge(self, pdfs: list[bytes]) -> bytes:
         from pypdf import PdfWriter
@@ -143,22 +191,66 @@ class PDFEngine:
         return out
 
     def to_document(self, data: bytes, resource_id: str = "",
-                    resource_version: int = 0) -> A.Document:
-        """One section per page; text-only (scanned pages yield warnings)."""
+                    resource_version: int = 0, *, put=None, ocr=None,
+                    tables: bool = True) -> A.Document:
+        """One section per page: text, detected tables and, with ``put``, its images.
+
+        ``put(bytes) -> hash`` stores an image; ``ocr(png) -> str`` reads pages
+        that carry no text but do carry images.
+        """
         info = self.backend.inspect(data)
         pages = self.backend.extract_pages(data)
+        layouts = self.backend.layout_pages(data) if tables else []
+        images = self.backend.page_images(data) if put or ocr else []
         blocks: list = []
-        empty = 0
+        empty = found_tables = pictures = read_by_ocr = ocr_pages = unreadable = 0
         for i, text in enumerate(pages):
-            kids = [A.text(text.strip())] if text.strip() else []
-            if not kids:
+            body: list = []
+            parts = split_blocks(layouts[i]) if i < len(layouts) else []
+            if any(kind == "table" for kind, _ in parts):
+                for kind, value in parts:
+                    if kind == "table":
+                        body.append(table_node(value))
+                        found_tables += 1
+                    else:
+                        body.append(A.paragraph((A.text(value),)))
+            elif text.strip():
+                body.append(A.paragraph((A.text(text.strip()),)))
+            every = images[i] if i < len(images) else []
+            found = [(name, png) for name, png in every if png]
+            unreadable += len(every) - len(found)
+            if not body and found and ocr is not None and ocr_pages < MAX_OCR_PAGES:
+                ocr_pages += 1
+                seen = []
+                for _name, png in found:
+                    try:
+                        seen.append(ocr(png).strip())
+                    except Exception:  # one unreadable image must not lose the document
+                        seen.append("")
+                joined = "\n".join(x for x in seen if x)
+                if joined:
+                    body.append(A.paragraph((A.text(joined),)))
+                    read_by_ocr += 1
+            if not body:
                 empty += 1
-                continue
-            blocks.append(A.section(f"Page {i + 1}", (A.paragraph(kids),)))
+            if put is not None:
+                for name, png in found:
+                    body.append(A.image(f"cas:{put(png)}", name))
+                    pictures += 1
+            if body:
+                blocks.append(A.section(f"Page {i + 1}", tuple(body)))
+        warnings = []
+        if empty:
+            warnings.append("some pages without extractable text (scanned?)")
+        if found_tables:
+            warnings.append(f"{found_tables} table(s) detected from column alignment: check them")
+        if read_by_ocr:
+            warnings.append(f"{read_by_ocr} page(s) read by OCR: text may contain errors")
+        if unreadable:
+            warnings.append(f"{unreadable} image(s) could not be read (is Pillow installed?)")
         history = [{"parser": f"pdf-{self.backend.name}", "version": self.backend.version,
                     "source": resource_id, "source_version": resource_version,
-                    "pages": info.get("pages", 0),
-                    "warnings": ["some pages without extractable text (scanned?)"]
-                    if empty else []}]
+                    "pages": info.get("pages", 0), "images": pictures,
+                    "warnings": warnings}]
         title = (info.get("metadata", {}) or {}).get("Title", "")
         return A.Document(A.Metadata(title=title, origin="pdf"), tuple(history), tuple(blocks))

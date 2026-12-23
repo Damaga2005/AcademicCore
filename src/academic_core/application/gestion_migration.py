@@ -600,6 +600,8 @@ class _Planner:
             filename = r["nombre_archivo"]
             try:
                 kind, opaque = detect_kind(filename, head), False
+                if kind == "zip":  # legacy archives are carried over untouched
+                    raise UnsupportedType(filename)
             except UnsupportedType:
                 kind, opaque = "file", True
                 self.warnings.append(f"documento#{r['id']}: {filename!r} refused by F2 "

@@ -45,7 +45,7 @@ Modificados (4): `documents/{ast,html_parser,__init__}.py`,
 - REJECTED: fuzzy FS resolver, `extract_figs_from_scripts` (exige JS del
   curso), `problem_generator`, 37 solvers, UPCEngine, guías UPC, GUI Tk,
   lab HTML, `generate_q*`, SPICE/VHDL/C como artefactos F3.
-- DEFERRED: OCR (UNSUPPORTED honesto), PDF tablas/imágenes avanzadas. Catálogo de referencia de modelos candidatos (no integrados ni evaluados aquí): `docs/reference/OCR-DOCUMENT-PARSING.md`
+- DEFERRED (a fecha del gate; ver addendum al final): OCR (UNSUPPORTED honesto), PDF tablas/imágenes avanzadas. Catálogo de referencia de modelos candidatos (no integrados ni evaluados aquí): `docs/reference/OCR-DOCUMENT-PARSING.md`
   (sin gap probado vs pypdf nativo), Anki pleno (solo exporter futuro).
 
 ## 9. Nuevos hallazgos (F3.1, ninguno oculto)
@@ -168,3 +168,20 @@ passed. F3/GATE-F3.md no degradado (95 passed arriba).
 ```text
 F3.1 COMPLETE / CERTIFIED
 ```
+
+## Addendum 2026-12-23 (posterior al gate, no recertificado)
+
+- ZIP (F2): se ingiere. Se indexan los nombres y el texto de Markdown, texto,
+  HTML y PDF; se lee en memoria con límites (rutas, enlaces, nº y tamaño de
+  miembros). Un ZIP hostil o roto no se persiste. Los ZIP anidados no se abren.
+  7z, rar y ejecutables siguen rechazados. `resources/zip_adapter.py`.
+- PDF (F3): tablas detectadas por alineación de columnas (heurística: 3+ filas,
+  mismas columnas, con números; sin celdas combinadas ni tablas partidas entre
+  páginas), imágenes guardadas en el CAS (requiere Pillow) y OCR con Tesseract
+  local de las páginas sin texto que traen imágenes (máx. 200 páginas). Las
+  páginas dibujadas solo con vectores no se leen. El OCR es síncrono.
+  `pdf/tables.py`, `infrastructure/pdf_ocr.py`.
+- Evidencia: `tests/test_f2_zip_f3_pdf.py`, con PDF sintéticos. No se ha medido
+  la calidad con documentos reales.
+- El análisis de guías docentes sigue leyendo el PDF como texto corrido
+  (sin tablas, imágenes ni OCR), para no partir filas.
