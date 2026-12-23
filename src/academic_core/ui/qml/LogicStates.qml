@@ -17,36 +17,6 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
     component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
-    component Charts: Flickable {
-        id: charts
-        property var plots: []
-        property string at: ""
-        property int comb: -1
-        height: flow.implicitHeight
-        contentWidth: flow.width
-        interactive: contentWidth > width
-        flickableDirection: Flickable.HorizontalFlick
-        clip: true
-        Flow {
-            id: flow
-            width: Math.max(charts.width, ...charts.plots.map(p => 106 * p.wide + 8))
-            spacing: 14
-            Repeater {
-                model: charts.plots
-                AsmItem {
-                    required property var modelData
-                    objectName: "statesAsm:" + modelData.name
-                    width: implicitWidth; height: implicitHeight
-                    plot: modelData
-                    comb: modelData.name === charts.at ? charts.comb : -1
-                    family: Theme.font
-                    colors: ({ "ink": Theme.ink, "line": Theme.secondary, "card": Theme.card, "soft": Theme.accent_soft, "hot": Theme.accent_text })
-                    Accessible.role: Accessible.Graphic
-                    Accessible.name: modelData.said
-                }
-            }
-        }
-    }
     Words { width: root.width; text: "Circuitos que recuerdan: escribe la tabla de estados, o di qué tiene que hacer, y salen el diagrama, los estados que sobran y el circuito con biestables." }
     GridLayout {
         width: root.width
@@ -141,7 +111,7 @@ Column {
             readonly property real inside: width - 2 * Theme.card_x
             Head { width: seen.inside; text: root.a.face === "asm" ? "Su carta ASM" : "Su diagrama" }
             AcSegmented { objectName: "statesFace"; small: true; controlled: true; model: ["Diagrama", "Carta ASM"]; currentIndex: root.a.face === "asm" ? 1 : 0; onPicked: i => logicstates.face(["diagram", "asm"][i]) }
-            Charts { objectName: "statesCharts"; visible: root.a.face === "asm" && plots.length > 0; width: seen.inside; plots: logicstates.charts; at: logicstates.now?.at ?? ""; comb: logicstates.now?.comb ?? -1 }
+            AsmCharts { objectName: "statesCharts"; visible: root.a.face === "asm" && plots.length > 0; width: seen.inside; plots: logicstates.charts; at: logicstates.now?.at ?? ""; comb: logicstates.now?.comb ?? -1 }
             Words { visible: root.a.face === "asm" && logicstates.charts.length > 0; width: seen.inside; font.pixelSize: 12; text: "Rectángulo: el estado y las salidas que da siempre. Rombo: una entrada. Redondeado: salidas que solo da por ese camino. Todo un dibujo es un ciclo de reloj." }
             Words { objectName: "statesSteady"; visible: root.a.steady; width: seen.inside; text: "Las salidas no dependen de la entrada: puede escribirse como Moore." }
             StateItem {
@@ -295,7 +265,7 @@ Column {
             spacing: 10
             Words { objectName: "statesTaskText"; color: Theme.ink; font.pixelSize: 14; text: root.h.text }
             MonoText { visible: text !== ""; width: parent.width; font.pixelSize: 13; text: root.h.given }
-            Charts { objectName: "statesTaskCharts"; visible: plots.length > 0; width: parent.width; plots: root.h.charts }
+            AsmCharts { objectName: "statesTaskCharts"; visible: plots.length > 0; width: parent.width; plots: root.h.charts }
             CodeArea { id: mine; objectName: "statesMine"; width: parent.width; lines: 5; name: "Tu respuesta"; value: root.h.mine; onEdited: text => logicstates.answer(text) }
             Words { font.pixelSize: 12; text: root.h.how }
             Flow {

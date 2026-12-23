@@ -2270,7 +2270,15 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 - Cada estado se dibuja aparte, con sus rombos y sus salidas condicionales, y dice a qué estado va. Al simular se marca el camino.
 - Practicar: leer una carta y escribirla.
 
-Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. Faltan las operaciones con registros (ASMD), el microprograma y las máquinas concurrentes, que están en el motor sin pantalla nueva.
+Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. Faltan el microprograma y las máquinas concurrentes, que están en el motor sin pantalla nueva.
+
+Hecho — **Control y datos** (ASMD), cuarta parte de «Estados» (`application/logic_asmd.py`, `logic_asmd_drill.py`; `ui/qml_logic_asmd.py`, `LogicAsmd.qml`). No está en la maqueta:
+
+- Algoritmo escrito con registros, entradas ciclo a ciclo, cables y lo que se hace aparte del control. Tabla, cronograma y lo que cambia en cada flanco.
+- Inventario del circuito y control por separado, que se abre en «Máquinas de estados».
+- Comprueba, con todos los valores, que cada estado tenga un camino y solo uno. Si son más de 2^14 casos lo dice y no separa el control.
+
+Límites: 12 registros de hasta 32 bits, 8 entradas, 24 estados y 256 ciclos; sin números con signo. El inventario no está optimizado ni se dibuja el circuito de datos.
 
 Ejercicios publicados: 4 en alcance (Oakland, ECE-378, 2015, tarea 4, problemas 2 y 3); 3 coinciden y 1 es parcial (el código VHDL lo pasa a carta la prueba).
 

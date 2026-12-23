@@ -212,6 +212,11 @@ class LogicStatesBridge(_Saved):
             self._chart = text
             self._charted()
 
+    def chart(self, text: str) -> None:
+        """Una carta de otra pantalla."""
+        self._way, self._chart = "asm", text
+        self._charted()
+
     @Slot(int)
     def chartExample(self, i: int) -> None:  # noqa: N802
         if 0 <= i < len(ASM.EXAMPLES):

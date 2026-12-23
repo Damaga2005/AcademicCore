@@ -70,5 +70,17 @@ D. Llamocca, ECE-378, Oakland University, invierno de 2015, Homework 4 resuelto,
 | Problema 3, 2.ª parte | diagrama x/z y 9 ciclos | estados, `z`, «es Moore» | coincide |
 | Problema 3, 3.ª parte | código VHDL y 16 ciclos | carta, estados, `x`, `z`, `w` | parcial: el código lo pasa a carta la prueba |
 
-En alcance, 4: 3 coinciden, 1 parcial, 0 fallan. El mismo documento tiene un problema de carta con
-camino de datos, sin catalogar: el motor de esta pantalla no lleva registros.
+En alcance, 4: 3 coinciden, 1 parcial, 0 fallan. El problema de carta con
+camino de datos del mismo documento está en el apartado siguiente.
+
+## Control y datos: ejercicio publicado (2026-12-23)
+
+Mismo documento. Prueba: `tests/test_logic_asmd.py`, por `application.logic_asmd`. Comparación exacta; la carta, el circuito y las
+entradas del cronograma, transcritos por nosotros.
+
+| Caso | Se da | Oficial | Resultado |
+|---|---|---|---|
+| Problema 4 | carta de 3 estados, registro con sumador y multiplexor, y las entradas de 16 ciclos | estado, `Q`, `z`, `p`, `sclr`, `E` y `done` en cada ciclo | coincide |
+
+En alcance, 1: 1 coincide. No dice nada de otros algoritmos; los ejemplos de la pantalla se comprueban contra la aritmética de Python
+(multiplicar y dividir, todos los valores de 4 bits; contar unos, los 256; máximo común divisor, 80 parejas al azar).

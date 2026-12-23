@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: control y datos (UI-11), en la rama `ui/qml-base`
+
+- «Estados» tiene una cuarta parte, «Control y datos»: se escribe un algoritmo con registros y se sigue ciclo a ciclo, con su cronograma.
+- Dice qué circuito pide (de dónde carga cada registro y cuántas operaciones coinciden) y separa el control, que se puede abrir en «Máquinas de estados».
+- Seis ejemplos: multiplicar, dividir, máximo común divisor, contar unos, intercambiar, y el control separado de su circuito.
+- Tres tipos de ejercicio que explican el error cuando es uno habitual.
+- Pruebas: `tests/test_logic_asmd.py` (los algoritmos contra la aritmética de Python, 500 expresiones al azar y un ejercicio publicado de 16 ciclos que coincide) y `tests/test_qml_logic_asmd.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: cartas ASM (UI-11), en la rama `ui/qml-base`
 
 - «Máquinas de estados» se puede escribir como carta ASM: un estado por línea y, debajo, sus caminos. Avisa si a un caso le falta camino o tiene dos.
