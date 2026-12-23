@@ -139,7 +139,7 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "d_hkl": ("d_hkl", "m", "entre planos"), "densidad_superficial": ("Densidad del plano", "m⁻²", "átomos"), "densidad_volumen": ("Densidad", "m⁻³", "átomos"), "atomos_celda": ("Átomos por celda", "", ""), "contado": ("Densidad contada", "m⁻²", "átomos contados uno a uno"),
     "V_T": ("kT/q", "V", ""), "VT": ("kT/q", "V", ""), "D": ("D", "m²/s", "Einstein"), "Dn": ("D_n", "m²/s", "Einstein"), "Dp": ("D_p", "m²/s", "Einstein"), "Jn": ("J_n", "A/m²", "electrones"), "Jp": ("J_p", "A/m²", "huecos"), "J": ("J", "A/m²", "total"), "J_dif": ("J de difusión", "A/m²", ""),
     "E_equilibrio_n": ("E de equilibrio", "V/m", "anula J_n"), "E_eq": ("E de equilibrio", "V/m", "anula la corriente"), "E_v": ("E", "V/m", "para esa velocidad"), "R_H": ("R_H", "m³/C", "coeficiente Hall"), "concentracion": ("Portadores", "m⁻³", ""),
-    "VH_reconstruida": ("V_H recalculada", "V", "comprobación"), "L": ("L", "m", "longitud de difusión"), "perfil": ("Perfil", "", ""), "carga_exceso": ("Exceso por área", "m⁻²", "portadores"), "modo": ("Región", "", ""),
+    "polaridad": ("Transistor", "", ""), "VH_reconstruida": ("V_H recalculada", "V", "comprobación"), "L": ("L", "m", "longitud de difusión"), "perfil": ("Perfil", "", ""), "carga_exceso": ("Exceso por área", "m⁻²", "portadores"), "modo": ("Región", "", ""),
     "exceso_centro": ("Δn en el centro", "m⁻³", ""), "exceso_izq": ("Δn a la izquierda", "m⁻³", ""), "exceso_der": ("Δn a la derecha", "m⁻³", ""), "exceso_x": ("Δn en las posiciones pedidas", "m⁻³", ""), "R_vol_area": ("Recombina en volumen", "m⁻²s⁻¹", "por área"),
     "R_sup_area": ("Recombina en los contactos", "m⁻²s⁻¹", "por área"), "R_sup_izq_area": ("En el izquierdo", "m⁻²s⁻¹", "por área"), "R_sup_der_area": ("En el derecho", "m⁻²s⁻¹", "por área"), "R_vol": ("Recombina en volumen", "s⁻¹", ""), "R_sup": ("Recombina en los contactos", "s⁻¹", ""),
     "R_sup_izq": ("En el izquierdo", "s⁻¹", ""), "R_sup_der": ("En el derecho", "s⁻¹", ""), "G_total": ("Generación total", "s⁻¹", ""), "tau": ("τ", "s", "vida media"), "R_oscuridad": ("R a oscuras", "Ω", ""), "R_iluminada": ("R iluminada", "Ω", ""), "cociente": ("Cociente", "", ""),
@@ -206,6 +206,6 @@ TABLES: dict[str, tuple[tuple[str, str], ...]] = {
 }
 
 #: Resultados que repiten, en columnas sueltas, lo que ya está en una tabla de la misma calculadora.
-REPEATED = {"diodo-temperatura.mV_por_K", "bjt-modelos.equivalencias", "cv-perfil.N", "cv-perfil.sigma_N", "cv-perfil.W", "mos-q-rs.descartada"}
+REPEATED = {"resistencia-barra.R_intervalo", "diodo-temperatura.mV_por_K", "bjt-modelos.equivalencias", "cv-perfil.N", "cv-perfil.sigma_N", "cv-perfil.W", "mos-q-rs.descartada"}
 
 __all__ = ["FIELDS", "REPEATED", "RESULTS", "TABLES"]

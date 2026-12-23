@@ -34,6 +34,12 @@ Column {
         AcText { id: tag; visible: text !== "" && root.bare; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: root.item.unit; font.pixelSize: 12; color: Theme.secondary }
     }
     Loader {
+        active: root.item.kind === "lines"
+        visible: active
+        width: parent.width
+        sourceComponent: CodeArea { objectName: "in:" + root.item.name; name: root.item.symbol + " " + root.item.note; lines: 6; value: root.item.value; onEdited: text => root.committed(text) }
+    }
+    Loader {
         active: root.item.kind === "choice"
         visible: active
         width: parent.width

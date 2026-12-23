@@ -16,6 +16,7 @@ from . import qml_base, routes, state_store
 from .qml_bench import BenchBridge
 from .qml_coverage import CoverageBridge
 from .qml_devices import CurvesBridge, ToolsBridge
+from .qml_filters import FiltersBridge
 from .qml_labs import SERIES_OF, SERIES_OTHER, LabsBridge
 from .qml_exercises import ExercisesBridge
 from .qml_library import LibraryBridge, LibraryPictures
@@ -393,6 +394,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("turn", TransformBridge(nav, bench, widget))
     widget.rootContext().setContextProperty("lab", LabBridge(nav, bench, widget))
     widget.rootContext().setContextProperty("curves", CurvesBridge(nav, bench, widget))
+    widget.rootContext().setContextProperty("filters", FiltersBridge(nav, bench, widget))
     widget.rootContext().setContextProperty("kit", ToolsBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):

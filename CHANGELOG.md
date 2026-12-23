@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 — Analógico y filtros en QML (UI-12, parcial), en la rama `ui/qml-base`
+
+- Diseñador de filtros a partir de lo pedido (cinco respuestas, cinco aproximaciones), con valores comerciales, op-amp de GBW finito, tolerancias y salida a Resolver; y las 43 calculadoras analógicas del motor. `domain/circuits/circuits/filtros_respuesta.py`, `application/filter_design.py`, `application/circuit_tool_analog.py`, `ui/qml_filters.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`. Sin migración.
+- Motor: el slew rate admite `V/µs` y la figura de ruido `nV/√Hz` y `pA/√Hz`. Vale también para la app de widgets.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Analógico y filtros».
+
 ## 2026-12-23 — Dispositivos en QML (UI-12, parcial), en la rama `ui/qml-base`
 
 - Curvas y punto de trabajo de BJT, diodo, MOSFET y JFET, bandas de la unión PN, y las 87 calculadoras de dispositivos del motor con sus pasos. `application/device_curves.py`, `application/circuit_tool*.py`, `ui/qml_devices.py`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`. Sin migración.

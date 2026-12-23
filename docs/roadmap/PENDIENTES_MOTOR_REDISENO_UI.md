@@ -238,7 +238,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-9 | Física: 22 dominios y datos medidos (`physics`, `physics/d0…d21`, `physics/datos`) | `ui/physics_lab.py`: resultados, paso a paso, informe textual | Por comparar | Comparar la navegación por dominio y «Datos medidos» | FI- |
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | `ui/signals_lab.py`: 12 pestañas numeradas (muestreo, LTI, convolución, filtros, radar, ADC, modulación, TRS…) | Otra forma | Reagrupar como la maqueta; lo que falta del motor está en SS- | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor) | Parcial | Cronogramas, tabla → circuito, foto, calculadoras, CMOS | DG- |
-| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual» y «Dispositivos» están en QML (`ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
+| UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos» y «Analógico y filtros» están en QML (`ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
 | UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | El marco QML aún no sustituye a la app actual; no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
@@ -748,6 +748,36 @@ Lo que falta:
 - Solo NPN y canal n. No se puede llevar aquí un transistor de un circuito de Resolver.
 - La unión del diagrama de bandas es abrupta y de silicio.
 - Los ejemplos prueban un caso por calculadora, no todas sus modalidades. No se han validado contra exámenes resueltos en esta entrega.
+
+##### Analógico y filtros
+
+Arriba, un diseñador de filtros; abajo, las 43 calculadoras analógicas del motor (op-amp, etapas, filtros, osciladores y PLL, A/D y D/A, referencias, reguladores y ruido). Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale se comprueba a 1440, 1024, 800 y 640 px con el filtro del ejemplo y cuatro calculadoras. En Linux sin pantalla, no en Windows.
+
+| Qué | Dónde | Pruebas |
+|---|---|---|
+| Respuesta del filtro montado, bandas, cortes, escalón y tirada de unidades | `domain/circuits/circuits/filtros_respuesta.py` | `tests/test_filter_design.py`: orden contra SciPy en cuatro aproximaciones y cuatro respuestas, y curva contra SciPy en Chebyshev I; op-amp real contra la resolución punto a punto; tirada contra el Monte Carlo del motor con la misma semilla |
+| Diseñador: lo pedido, piezas, si cumple, comparación y netlist | `application/filter_design.py` | la misma: la netlist, leída de nuevo y resuelta, da la respuesta del diseño en ocho casos |
+| Las 43 calculadoras | `application/circuit_tool_analog.py`, `circuit_tool_adapters.py` | `tests/test_circuit_tools.py`: el ejemplo de cada una y otro por cada opción de cada selector, también en Dispositivos |
+| Puente y pantalla | `ui/qml_filters.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml` | `tests/test_qml_filters.py` |
+
+Más allá de la maqueta, que solo tiene paso bajo Butterworth y Chebyshev con el orden puesto a mano:
+
+- **Se pide la plantilla** (hasta dónde pasa, desde dónde rechaza y cuántos dB) y sale el menor orden que cumple; también se puede fijar. Paso bajo, alto, banda, rechazo y paso todo; Butterworth, Chebyshev I y II, elíptico y Bessel.
+- **¿Cumple?** Se mide el diseño, con valores comerciales (E6 a E192), con un op-amp de GBW finito y con las dos cosas a la vez.
+- **Reserva**: se diseña algo más exigente que lo pedido para que las piezas no lo saquen de ahí. Sin ella, el ejemplo fallaba por 0,02 dB con el op-amp real.
+- **200 unidades con tolerancias**: cuántas cumplen y entre qué curvas caen. **Comparar** las cinco aproximaciones con lo mismo pedido.
+- Módulo, banda de paso ampliada, fase, retardo de grupo, escalón y polos; sensibilidades por pieza, GBW que hace falta, y «Abrir en Resolver» con el circuito entero.
+- Al elegir otra opción en una calculadora, el ejemplo cambia con ella.
+
+Del motor, arreglado al conectarlo; **vale también para la app de widgets**: el slew rate se lee como en las hojas de datos (`0.5 V/us`), el ruido también (`4 nV/√Hz`), y el PLL dice el detector elegido en sus hipótesis.
+
+Lo que falta:
+
+- Las bandas se miden en 40 puntos por banda y en sus bordes: un pico más estrecho que eso no se vería. No hay cota formal.
+- El op-amp real solo tiene GBW y ganancia de 10⁵; ni slew rate, ni ruido, ni resistencia de salida.
+- Al llevar el filtro a Resolver, los op-amp son ideales.
+- Bessel, hasta orden 10. No se elige la topología de cada etapa: la pone el motor.
+- Los ejemplos de las calculadoras prueban un caso por opción. No se han validado contra exámenes resueltos en esta entrega.
 
 **Dónde está la maqueta:** `docs/ux/maqueta/proto.html` (un solo fichero; se abre con doble clic en Chrome o Edge). Es una foto del 2026-12-07: si la maqueta cambia, hay que volver a subirla. Aun así, cada punto de este documento tiene que entenderse sin abrirla; si un punto solo se entiende mirando la maqueta, hay que completarlo aquí.
 

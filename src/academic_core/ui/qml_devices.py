@@ -216,7 +216,7 @@ class ToolsBridge(_Saved):
         self._choose()
 
     def _choose(self) -> None:
-        self._fields = T.form(self._area, self.tool)
+        self._fields = T.form(self._area, self.tool, self._texts.get(self.tool))
         self._keep({"tools": self._tools, "texts": self._texts})
         self._again()
 

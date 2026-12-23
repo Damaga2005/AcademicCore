@@ -14,9 +14,11 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 
+from academic_core.application import circuit_tool_analog as analog
 from academic_core.application import circuit_tool_devices as devices
+from academic_core.application import circuit_tool_words as words
 from academic_core.application.circuit_desk import pretty
-from academic_core.application.circuit_tool_words import FIELDS, REPEATED, RESULTS, TABLES
+from academic_core.application.circuit_tool_adapters import ADAPTERS
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.glosario import normaliza
 from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud, numero
@@ -32,9 +34,25 @@ class Area:
     groups: tuple[tuple[str, tuple[str, ...]], ...]
     examples: dict[str, dict[str, str]]
     titles: dict[str, str]            # los del motor que no caben en una lista
+    variants: dict[str, dict[str, dict[str, str]]]    # lo que cambia del ejemplo con otra opción
 
 
-AREAS = {"devices": Area("Dispositivos", devices.GROUPS, devices.EXAMPLES, devices.TITLES)}
+AREAS = {"devices": Area("Dispositivos", devices.GROUPS, devices.EXAMPLES, devices.TITLES, devices.VARIANTS),
+         "analog": Area("Analógico y filtros", analog.GROUPS, analog.EXAMPLES, analog.TITLES, analog.VARIANTS)}
+
+
+def _words_of(name: str) -> dict:
+    """Las palabras comunes y, por calculadora, las propias de cada pantalla: lo escrito con la calculadora delante manda."""
+    out = dict(getattr(words, name))
+    for module in (analog,):
+        own = getattr(module, name)
+        out |= {f"{tool}.{k}": v for tool in module.EXAMPLES for k, v in own.items() if k.partition(".")[0] not in module.EXAMPLES}
+        out |= {k: v for k, v in own.items() if k.partition(".")[0] in module.EXAMPLES}
+    return out
+
+
+FIELDS, RESULTS = _words_of("FIELDS"), _words_of("RESULTS")
+TABLES, REPEATED = words.TABLES | analog.TABLES, words.REPEATED | analog.REPEATED
 
 
 @dataclass
@@ -68,7 +86,7 @@ def _card(tool: str):
 
 
 def _function(tool: str):
-    return _engine()[1][f"CI-CALC-{tool}"]
+    return ADAPTERS.get(tool) or _engine()[1][f"CI-CALC-{tool}"]
 
 
 def groups(area: str, query: str = "") -> list[dict]:
@@ -107,17 +125,25 @@ def _key(words: dict, tool: str, name: str) -> str:
 
 # --------------------------------------------------------------------------- datos
 
-def form(area: str, tool: str) -> list[dict]:
-    """Los datos que admite, en el orden del motor: ``kind`` es text, choice o switch."""
-    example = AREAS[area].examples[tool]
+def example(area: str, tool: str, texts: dict[str, str] | None = None) -> dict[str, str]:
+    """El ejemplo, con lo que piden las opciones elegidas en ``texts``."""
+    out = dict(AREAS[area].examples[tool])
+    for name, text in (texts or {}).items():
+        out |= AREAS[area].variants.get(tool, {}).get(f"{name}={text}", {})
+    return out
+
+
+def form(area: str, tool: str, texts: dict[str, str] | None = None) -> list[dict]:
+    """Los datos que admite, en el orden del motor: ``kind`` es text, lines, choice o switch. ``texts``: lo ya escrito, que puede cambiar el ejemplo."""
+    given = example(area, tool, texts)
     out = []
     for name, p in inspect.signature(_function(tool)).parameters.items():
         symbol, unit, note, *shape = FIELDS[_key(FIELDS, tool, name)]
-        kind = "switch" if shape == ["bool"] else "choice" if shape and ":" in shape[0] else "text"
+        kind = "lines" if shape == ["netlist"] else "switch" if shape == ["bool"] else "choice" if shape and ":" in shape[0] else "text"
         usual = "" if p.default in (p.empty, None, (), "") else str(p.default)
         out.append({"name": name, "symbol": symbol, "unit": unit.lstrip("="), "note": note, "kind": kind,
                     "options": [dict(zip(("id", "text"), o.split(":", 1), strict=True)) for o in shape] if kind == "choice" else [],
-                    "wide": shape in (["list"], ["pairs"]) or len(example.get(name, "")) > 24, "example": example.get(name, usual if kind != "text" else ""),
+                    "wide": shape in (["list"], ["pairs"], ["map"], ["netlist"]) or len(given.get(name, "")) > 24, "example": given.get(name, usual if kind != "text" else ""),
                     "usual": usual if kind == "text" else "", "needed": p.default is p.empty})
     return out
 
@@ -146,11 +172,14 @@ def _argument(tool: str, name: str, text: str):
             raise ToolError(f"{symbol} tiene que ser un número entero") from None
     if kind == "list":
         return [_with_unit(x, unit) for x in text.split(";") if x.strip()]
-    if kind == "pairs":
+    if kind == "netlist":
+        return text
+    if kind in ("pairs", "map"):
         rows = [x.split(":") for x in text.split(";") if x.strip()]
         if any(len(r) != 2 or not all(x.strip() for x in r) for r in rows):
             raise ToolError(f"{symbol}: escribe los pares como «a : b; c : d»")
-        return [(a.strip(), _with_unit(b, unit)) for a, b in rows]
+        found = [(a.strip(), _with_unit(b, unit)) for a, b in rows]
+        return dict(found) if kind == "map" else found
     return text if ":" in kind else _with_unit(text, unit)
 
 
@@ -176,6 +205,15 @@ _PREFIXED = {"V", "A", "Ω", "S", "F", "Hz", "s", "W", "J", "m", "eV", "V/K"}
 _TWIN = re.compile(r"_(cm[23]|V_cm|A_cm2|ohm_cm)$")
 
 
+def _roots(pairs) -> str:
+    """Raíces dadas como pares (real, imaginaria): «−500 ± j·9987», con una sola entrada por pareja."""
+    said = []
+    for a, b in pairs:
+        if b >= 0:
+            said.append(numero(float(a)) + (f" ± j·{numero(float(b))}" if b else ""))
+    return "; ".join(said)
+
+
 def quantity(value, unit: str) -> str:
     """Un valor del motor como se escribe a mano."""
     if value is None:
@@ -184,6 +222,8 @@ def quantity(value, unit: str) -> str:
         return "sí" if value else "no"
     if isinstance(value, str):
         return pretty(_words(value))
+    if isinstance(value, tuple):
+        return _roots(value)
     if isinstance(value, Fraction):
         value = Decimal(value.numerator) / Decimal(value.denominator)
     unit, factor = _BOOK.get(unit, (unit, "1"))
@@ -193,7 +233,7 @@ def quantity(value, unit: str) -> str:
     return magnitud(value, unit) if unit in _PREFIXED else f"{numero(float(value))} {unit}".strip()
 
 
-_SAID = {"base_fija": "base fija", "realimentacion": "realimentación de colector", "ec": "emisor común", "cc": "colector común", "bc": "base común", "practica": "de tabla", "cmos": "CMOS",
+_SAID = {"w0": "ω_0", "base_fija": "base fija", "realimentacion": "realimentación de colector", "ec": "emisor común", "cc": "colector común", "bc": "base común", "practica": "de tabla", "cmos": "CMOS",
          "mos": "MOS", "bjt": "BJT", "saturada": "nMOS saturado", "saturacion": "saturación", "eje_iD": "corte con el eje I_D", "V_DS,max": "V_DS,máx", "gm": "g_m", "Av0": "A_v0", "triodo": "tríodo", "corto": "corta", "largo": "larga", "gradual": "gradual lineal"}
 
 
@@ -201,9 +241,13 @@ def _words(text: str) -> str:
     return _SAID.get(text, text)
 
 
+def _label(tool: str, name: str) -> tuple[str, str, str]:
+    """Un resultado sin rótulo sale con el nombre del motor: las pruebas buscan los que falten."""
+    return RESULTS.get(_key(RESULTS, tool, name), (name, "", ""))
+
+
 def _column(tool: str, name: str) -> tuple[str, str]:
-    key = _key(RESULTS, tool, name)
-    return RESULTS[key][:2] if key else (name, "")
+    return _label(tool, name)[:2]
 
 
 def _head(name: str, unit: str) -> str:
@@ -227,11 +271,12 @@ def _axis(name: str, unit: str, values: list) -> tuple[str, str, list[float]]:
 
 def _table(tool: str, name: str, value, given: dict) -> dict:
     """Una lista del motor como tabla. ``points``, los números de una tabla de dos columnas, para poder dibujarla."""
-    title, _unit, note = RESULTS[_key(RESULTS, tool, name)]
+    title, _unit, note = _label(tool, name)
     rows = [(k, *(v if isinstance(v, (tuple, list)) else (v,))) if not isinstance(v, dict) else {"": k} | v for k, v in value.items()] if isinstance(value, dict) else list(value)
     if rows and isinstance(rows[0], dict):
         first = [k for k in rows[0] if not k]
-        columns = [(k, "") if k in first else _column(tool, k) for k in rows[0]]
+        plain = first and name == "sensibilidades"          # las filas son ω₀, Q…: cocientes sin unidad
+        columns = [(k, "") if k in first else (_column(tool, k)[0], "" if plain else _column(tool, k)[1]) for k in rows[0]]
         cells = [tuple(r.values()) for r in rows]
     else:
         columns = TABLES[f"{tool}.{name}"]
@@ -248,7 +293,7 @@ def _table(tool: str, name: str, value, given: dict) -> dict:
 
 
 def _single(tool: str, name: str, value) -> dict:
-    symbol, unit, note = RESULTS[_key(RESULTS, tool, name)]
+    symbol, unit, note = _label(tool, name)
     return {"key": name, "name": symbol, "value": quantity(value, unit), "note": note}
 
 
@@ -262,9 +307,9 @@ def _fill(out: Result, tool: str, values: dict, given: dict) -> None:
         if name == "avisos" or name.startswith("aviso"):
             out.assumptions += [_sentence(x) for x in ([value] if isinstance(value, str) else value)]
         elif value is None:
-            missing.append(RESULTS[_key(RESULTS, tool, name)][0])
+            missing.append(_label(tool, name)[0])
         elif isinstance(value, dict) and not any(isinstance(v, (dict, tuple, list)) for v in value.values()) and f"{tool}.{name}" not in TABLES:
-            title = RESULTS[_key(RESULTS, tool, name)][0]
+            title = _label(tool, name)[0]
             out.tables.append({"title": title, "note": "", "heads": [_column(tool, k)[0] for k in value], "rows": [[quantity(v, _column(tool, k)[1]) for k, v in value.items()]],
                                "points": [], "names": [], "units": []})
         elif isinstance(value, (dict, list, tuple)):

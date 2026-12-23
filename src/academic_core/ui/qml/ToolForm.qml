@@ -71,7 +71,7 @@ AcCard {
                 width: root.width - 2 * Theme.card_x
                 spacing: 4
                 Label { text: table.modelData.title + (table.modelData.note ? " · " + table.modelData.note : "") }
-                SimGrid { width: parent.width; heads: table.modelData.heads; rows: table.modelData.rows; shares: heads.map(() => 10) }
+                SimGrid { width: parent.width; heads: table.modelData.heads; rows: table.modelData.rows; shares: heads.map((h, i) => Math.max(8, h.length, ...rows.map(r => r[i].length))); least: Math.max(70, 7 * shares.reduce((a, b) => a + b, 0) / heads.length) }
             }
         }
         Words { objectName: "toolMissing"; visible: root.r.missing !== ""; text: "Sin valor con estos datos: " + root.r.missing + "." }

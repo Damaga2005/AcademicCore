@@ -123,6 +123,21 @@ EXAMPLES: dict[str, dict[str, str]] = {
     "red-termica": dict(p="10", ta="25", etapas="unión-cápsula : 1.5; cápsula-disipador : 0.5; disipador-aire : 4", tjmax="150"),
 }
 
+#: Lo que cambia del ejemplo al elegir otra opción, para que siga habiendo datos con sentido: ``campo=opción``. Un texto vacío quita el dato.
+VARIANTS: dict[str, dict[str, dict[str, str]]] = {
+    "transporte": {"portador=n": dict(p="", dpdx="", v="1e6")},
+    "difusion-minoritarios": {"modo=corto": dict(ancho="50", x="0; 15; 30; 45")},
+    "union-perfil": {"perfil=gradual": dict(a="1e20", na="", nd="")},
+    "rectificador": {"tipo=media": dict(c="10000 uF")},
+    "recortador": {"tipo=doble": dict(vref_neg="-3")},
+    "linealizacion": {"modelo=mos": dict(vov="0.5", iq="")},
+    "bjt-polarizacion": {"topologia=divisor": dict(rb="47k", r2="10k", re="1k")},
+    "bjt-configuraciones": {"config=cc": dict(re="1k"), "config=bc": dict(re="1k")},
+    "bjt-gummel": {"anchuras=metalurgicas": dict(ndc="1e15")},
+    "etapa-mos": {"entrada=fuente": dict(salida="drenador")},
+    "inversor-mos": {"carga=resistiva": dict(rl="10k", kp="", vtp=""), "carga=saturada": dict(kl="0.05m", vtl="1", kp="", vtp="")},
+}
+
 TITLES = {
     "portadores-ionizacion": "Portadores con ionización parcial", "potencial-equilibrio": "Potencial de equilibrio de una región dopada",
     "barra-iluminada-contactos": "Barra iluminada con recombinación en los contactos", "fotorresistencia": "Fotorresistencia: a oscuras, iluminada y tras apagar",
@@ -132,4 +147,4 @@ TITLES = {
     "umbral-mos": "Umbral del MOS: γ y V_T(V_SB)", "jfet-fuente-corriente": "JFET como fuente de corriente: rango de entrada",
 }
 
-__all__ = ["EXAMPLES", "GROUPS", "TITLES"]
+__all__ = ["EXAMPLES", "GROUPS", "TITLES", "VARIANTS"]

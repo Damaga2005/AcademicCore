@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QObject  # noqa: E402
+from PySide6.QtCore import QEventLoop, QObject, QTimer  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QFileDialog  # noqa: E402
 from test_qml_bench import own_state  # noqa: E402, F401 - fixture automática
@@ -21,9 +21,16 @@ ROUTE = "engineering/analysis"
 SWITCH = "V1 a 0 10\nS1 a b abierto cerrado\nR1 b c 1k\nC1 c 0 1u IC=2\nR2 c 0 1k"
 
 
+def _pause(ms: int) -> None:
+    """Como en la aplicación: ``QTest.qWait`` no suelta el intérprete y el hilo que calcula va veinte veces más lento."""
+    loop = QEventLoop()
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec()
+
+
 def _wait(*bridges) -> None:
     for _ in range(3000):
-        QTest.qWait(10)
+        _pause(10)
         if not any(b.busy or b._stale for b in bridges):
             break
     assert not any(b.busy or b.errorMessage for b in bridges)

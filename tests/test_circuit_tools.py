@@ -126,3 +126,37 @@ def test_the_copied_text_has_the_data_and_the_results():
     texts = _texts("devices", "umbral-mos")
     text = T.as_text("umbral-mos", texts, T.run("umbral-mos", texts))
     assert "t_ox" in text and "V_T = 556,5 mV" in text
+
+
+# -- opciones de cada calculadora ------------------------------------------------------------------------
+OPTIONED = [(a, t, f["name"], o["id"]) for a, t in ALL for f in T.form(a, t) for o in f["options"] if o["id"] != f["example"]]
+
+
+@pytest.mark.parametrize(("area", "tool", "name", "option"), OPTIONED)
+def test_choosing_another_option_still_has_a_worked_example(area, tool, name, option):
+    texts = {f["name"]: f["example"] for f in T.form(area, tool, {name: option})} | {name: option}
+    r = T.run(tool, texts)
+    assert not r.error and r.checked and r.values and not r.unused, (r.error, r.verdict, r.unused)
+
+
+@pytest.mark.parametrize("area", T.AREAS)
+def test_the_variants_name_real_options(area):
+    for tool, found in T.AREAS[area].variants.items():
+        names = {f["name"]: {o["id"] for o in f["options"]} for f in T.form(area, tool)}
+        for key, changes in found.items():
+            name, _eq, option = key.partition("=")
+            assert option in names[name] and set(changes) <= set(names), (tool, key)
+
+
+@pytest.mark.parametrize(("texts", "word"), [({"tipo": "sumador", "v2": ""}, "V_2"), ({"tipo": "restador", "r3": ""}, "R_3"), ({"tipo": "inversor", "rf": ""}, "R_f")])
+def test_the_op_amp_says_which_part_is_missing(texts, word):
+    given = {f["name"]: f["example"] for f in T.form("analog", "opamp", texts)} | texts
+    assert word in T.run("opamp", given).error
+
+
+def test_a_circuit_written_in_a_field():
+    given = T.example("analog", "polos-inferiores")
+    assert "salida" in T.run("polos-inferiores", given | {"salida": "nada"}).error
+    assert T.run("polos-inferiores", given | {"circuito": "R1 a"}).error
+    more = T.run("polos-inferiores", given | {"circuito": given["circuito"].replace("1u", "10u")})
+    assert more.values and more.values != T.run("polos-inferiores", given).values
