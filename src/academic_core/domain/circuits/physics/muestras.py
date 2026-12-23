@@ -1648,3 +1648,17 @@ def audita_laboratorio_fisica() -> dict[str, Any]:
         "fallos": fallos,
         "certifica": comprobadas == total and not fallos,
     }
+
+#: Otras formas de dar los datos de una operación: (nombre para el usuario, entrada de ejemplo).
+VARIANTES: dict[str, tuple[tuple[str, dict], ...]] = {
+    "decaimiento_cascada_tres_cuerpos": (
+        ("Dos cuerpos, madre en reposo",
+         {"masa_padre_MeV": 139.6, "masa_producto1_MeV": 105.7, "masa_producto2_MeV": 0.0}),
+    ),
+    "corrent_desplacament_camp_induit_condensador": (
+        ("A partir de la tensión", {"area_m2": 0.2, "d_m": 0.01, "dV_dt_V_s": 1.0e7}),
+    ),
+    "ciclo_carnot": (
+        ("Desde el rendimiento y el trabajo", {"rendimiento": 0.4, "T_C": 300.0, "trabajo_J": 1000.0, "en_kelvin": True}),
+    ),
+}

@@ -1054,6 +1054,7 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "materiales.eg_ev": ("src/academic_core/domain/circuits/physics/materiales.py", "PHY-INT-002"),
     "materiales.obtener_material": ("src/academic_core/domain/circuits/physics/materiales.py", "PHY-INT-002"),
     "muestras.MUESTRAS": ("src/academic_core/domain/circuits/physics/muestras.py", "PHY-CORE-003"),
+    "muestras.VARIANTES": ("src/academic_core/domain/circuits/physics/muestras.py", "PHY-CORE-003"),
     "muestras.audita_laboratorio_fisica": ("src/academic_core/domain/circuits/physics/muestras.py", "PHY-CORE-003"),
     "unidades.a_si": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),
     "unidades.convertir": ("src/academic_core/domain/circuits/physics/unidades.py", "PHY-CORE-002"),

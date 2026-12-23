@@ -1401,6 +1401,16 @@ class PhysicsLabPanel(QWidget):
             # El ancho lo pone el panel, no el texto más largo de la lista.
             combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             combo.setMinimumContentsLength(12)
+        self.etiqueta_variante = QLabel("Forma de dar los datos")
+        self.etiqueta_variante.setProperty("role", "key")
+        self.variante_combo = QComboBox()
+        self.variante_combo.setAccessibleName("Forma de dar los datos")
+        self.variante_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.variante_combo.setMinimumContentsLength(12)
+        self.etiqueta_variante.setBuddy(self.variante_combo)
+        self.variante_combo.activated.connect(self._al_cambiar_variante)
+        configuracion.add(self.etiqueta_variante)
+        configuracion.add(self.variante_combo)
         # -- Panel «Datos»: formulario o JSON --
         self.editor_entrada = QPlainTextEdit()
         self.editor_entrada.setAccessibleName("Parámetros de entrada de la operación física en formato JSON")
@@ -2184,7 +2194,17 @@ class PhysicsLabPanel(QWidget):
     def cargar_muestra_actual(self) -> None:
         op = self.op_combo.currentText().strip()
         muestra = muestras.MUESTRAS.get(op, {})
+        variantes = muestras.VARIANTES[op] if op in muestras.VARIANTES else ()
+        self.variante_combo.clear()
+        self.variante_combo.addItems(["Ejemplo general", *(nombre for nombre, _ in variantes)])
+        self.etiqueta_variante.setVisible(bool(variantes))
+        self.variante_combo.setVisible(bool(variantes))
         self.editor_entrada.setPlainText(json.dumps(muestra, indent=2, ensure_ascii=False))
+    def _al_cambiar_variante(self, indice: int) -> None:
+        op = self.op_combo.currentText().strip()
+        datos = muestras.VARIANTES[op][indice - 1][1] if indice > 0 else muestras.MUESTRAS[op]
+        self.editor_entrada.setPlainText(json.dumps(datos, indent=2, ensure_ascii=False))
+        self.ejecutar_calculo()
     def ejecutar_calculo(self) -> None:
         self._timer_calculo.stop()
         op = self.op_combo.currentText().strip()
