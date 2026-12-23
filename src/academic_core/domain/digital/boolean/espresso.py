@@ -151,62 +151,82 @@ def espresso(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (), *,
         cubierto = 0
         orden = list(range(n))
         orden = orden[rot % n:] + orden[:rot % n]
+        orden_bits = tuple(1 << (n - 1 - k) for k in orden)
         for c in sorted(cover, key=lambda x: (x.literales, x.valor, x.guiones)):
             cm = M.cubo(c)
-            if cm & on & ~cubierto == 0 and cm & ~(cubierto | dc) == 0:
+            pendiente = on & ~cubierto
+            if (cm & pendiente) == 0 and (cm & ~(cubierto | dc)) == 0:
                 continue        # ya lo cubren los cubos expandidos
+            cv, cg = c.valor, c.guiones
             while True:
-                mejor = None
-                for k in orden:
-                    bit = 1 << (n - 1 - k)
-                    if c.guiones & bit:
+                mejor_gana = -1
+                mejor_bit = 0
+                mejor_gm = 0
+                for bit in orden_bits:
+                    if cg & bit:
                         continue
-                    sh = 1 << (n - 1 - k)   # cambiar la variable k desplaza filas en sh
-                    gm = cm | ((cm >> sh) if c.valor & bit else (cm << sh))
+                    gm = cm | ((cm >> bit) if cv & bit else (cm << bit))
                     if gm & off:
                         continue
-                    gana = (gm & on & ~cubierto).bit_count()
-                    if mejor is None or gana > mejor[0]:
-                        mejor = (gana, k, gm)
-                if mejor is None:
+                    gana = (gm & pendiente).bit_count()
+                    if gana > mejor_gana:
+                        mejor_gana = gana
+                        mejor_bit = bit
+                        mejor_gm = gm
+                if mejor_bit == 0:
                     break
-                _, k, cm = mejor
-                bit = 1 << (n - 1 - k)
-                c = Implicante(n, c.valor & ~bit, c.guiones | bit)
-            keep = [(x, xm) for x, xm in zip(out, masks) if xm & ~cm]
-            out = [x for x, _ in keep] + [c]
-            masks = [xm for _, xm in keep] + [cm]
+                cm = mejor_gm
+                cv &= ~mejor_bit
+                cg |= mejor_bit
+            c = Implicante(n, cv, cg)
+            if out:
+                not_cm = ~cm
+                n_out: list[Implicante] = []
+                n_masks: list[int] = []
+                for x, xm in zip(out, masks):
+                    if xm & not_cm:
+                        n_out.append(x)
+                        n_masks.append(xm)
+                out = n_out
+                masks = n_masks
+            out.append(c)
+            masks.append(cm)
             cubierto |= cm
         return out
 
     def irredundant(cover):
         cs = sorted(cover, key=lambda x: (x.n - x.literales, x.valor, x.guiones))
-        masks = {c: M.cubo(c) for c in cs}
-        vivos = list(cs)
-        for c in cs:
-            otros = 0
-            for x in vivos:
-                if x is not c:
-                    otros |= masks[x]
-            if masks[c] & on & ~otros == 0:
-                vivos.remove(c)
+        m_len = len(cs)
+        ms = [M.cubo(c) for c in cs]
+        suf = [0] * (m_len + 1)
+        for i in range(m_len - 1, -1, -1):
+            suf[i] = suf[i + 1] | ms[i]
+        vivos: list[Implicante] = []
+        pref = 0
+        for i, c in enumerate(cs):
+            mi = ms[i]
+            if mi & on & ~(pref | suf[i + 1]):
+                vivos.append(c)
+                pref |= mi
         return vivos
 
     def reduce(cover):
-        out = []
-        masks = [M.cubo(c) for c in cover]
+        m_len = len(cover)
+        ms = [M.cubo(c) for c in cover]
+        suf = [0] * (m_len + 1)
+        for i in range(m_len - 1, -1, -1):
+            suf[i] = suf[i + 1] | ms[i]
+        out: list[Implicante] = []
+        pref = 0
         for i, c in enumerate(cover):
-            otros = 0
-            for j, xm in enumerate(masks):
-                if j != i:
-                    otros |= xm
-            propio = masks[i] & on & ~otros
+            propio = ms[i] & on & ~(pref | suf[i + 1])
             if propio:
                 r = _supercubo(n, propio)
                 out.append(r)
-                masks[i] = M.cubo(r)
+                pref |= M.cubo(r)
             else:
                 out.append(c)
+                pref |= ms[i]
         return out
 
     inicial = cover

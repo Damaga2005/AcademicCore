@@ -336,38 +336,43 @@ class Columna:
 
 
 def _tabular(n: int, iniciales: Sequence[int]) -> tuple[list[Columna], list[Implicante]]:
-    actual = {Implicante(n, m, 0) for m in iniciales}
+    actual: set[tuple[int, int]] = {(m, 0) for m in iniciales}
+    bits_n = tuple(1 << b for b in range(n))
     columnas: list[Columna] = []
     primos: list[Implicante] = []
     k = 0
     while actual:
         comprobar()
-        combinados: set[Implicante] = set()
-        nuevos: set[Implicante] = set()
-        por_clave: dict[tuple[int, int], list[Implicante]] = {}
-        for imp in actual:
-            por_clave.setdefault((imp.guiones, _pop(imp.valor)), []).append(imp)
+        combinados: set[tuple[int, int]] = set()
+        nuevos: set[tuple[int, int]] = set()
+        por_clave: dict[tuple[int, int], list[int]] = {}
+        for v, g in actual:
+            por_clave.setdefault((g, v.bit_count()), []).append(v)
         for (g, u), lista in por_clave.items():
-            vecinos = por_clave.get((g, u + 1), ())
+            vecinos = por_clave.get((g, u + 1))
             if not vecinos:
                 continue
             comprobar()
-            arriba = {v.valor: v for v in vecinos}
-            for a in lista:
-                for b_bit in range(n):
-                    bit = 1 << b_bit
-                    if a.valor & bit or g & bit:
+            arriba = set(vecinos)
+            for av in lista:
+                for bit in bits_n:
+                    if (av & bit) or (g & bit):
                         continue
-                    b = arriba.get(a.valor | bit)
-                    if b is not None:
-                        nuevos.add(Implicante(n, a.valor, g | bit))
-                        combinados.add(a)
-                        combinados.add(b)
+                    bv = av | bit
+                    if bv in arriba:
+                        nuevos.add((av, g | bit))
+                        combinados.add((av, g))
+                        combinados.add((bv, g))
+        filas_p = []
+        for v, g in actual:
+            imp = Implicante(n, v, g)
+            mts = imp.minterminos()
+            filas_p.append((mts, g, v.bit_count(), imp, (v, g) in combinados))
+        filas_p.sort(key=lambda t: (t[0], t[1]))
         grupos: dict[int, list[FilaTabulacion]] = {}
-        for imp in sorted(actual, key=lambda i: (i.minterminos(), i.guiones)):
-            grupos.setdefault(_pop(imp.valor), []).append(
-                FilaTabulacion(imp, imp.minterminos(), imp in combinados))
-            if imp not in combinados:
+        for mts, _g, pop_v, imp, comb in filas_p:
+            grupos.setdefault(pop_v, []).append(FilaTabulacion(imp, mts, comb))
+            if not comb:
                 primos.append(imp)
         columnas.append(Columna(k + 1, tuple((u, tuple(f)) for u, f in sorted(grupos.items()))))
         if len(primos) > MAX_PRIMOS:
