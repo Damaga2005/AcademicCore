@@ -257,7 +257,11 @@ def _highlight(page, image, marks):
 
 
 def layout(data: bytes):
-    """Per page: ``(glyphs, drawing boxes, size)`` for ``documents.pdf_hybrid``."""
+    """Per page: ``(glyphs, drawing boxes, size)`` for ``documents.pdf_hybrid``.
+
+    Coordinates are those of the visible page. A rotated page comes without
+    glyphs, so that it is kept as a picture.
+    """
     import ctypes
 
     from academic_core.documents.pdf_hybrid import Glyph
@@ -270,22 +274,44 @@ def layout(data: bytes):
         try:
             for number in range(len(document)):
                 page = document[number]
-                textpage = page.get_textpage()
                 width, height = page.get_size()
-                glyphs = []
+                if page.get_rotation():
+                    pages.append(([], [], (width, height)))
+                    page.close()
+                    continue
+                x0, y0 = page.get_cropbox()[:2]
+                textpage = page.get_textpage()
+                handle = textpage.raw
+                glyphs, fonts = [], {}
                 name, flags = ctypes.create_string_buffer(128), ctypes.c_int()
                 x, y = ctypes.c_double(), ctypes.c_double()
+                box = [ctypes.c_double() for _ in range(4)]
+                rgba = [ctypes.c_uint() for _ in range(4)]
+                matrix = raw.FS_MATRIX()
                 for index in range(textpage.count_chars()):
-                    code = raw.FPDFText_GetUnicode(textpage.raw, index)
+                    code = raw.FPDFText_GetUnicode(handle, index)
                     if not code or 0xD800 <= code <= 0xDFFF:
                         continue
-                    left, bottom, right, top = textpage.get_charbox(index)
-                    raw.FPDFText_GetCharOrigin(textpage.raw, index, x, y)
-                    raw.FPDFText_GetFontInfo(textpage.raw, index, name, 128, ctypes.byref(flags))
-                    char = chr(code)
-                    glyphs.append(Glyph(" " if code < 32 else char, left, bottom, right, top,
-                                        raw.FPDFText_GetFontSize(textpage.raw, index), y.value,
-                                        name.value.decode("latin-1")))
+                    raw.FPDFText_GetCharBox(handle, index, *box)
+                    left, right, bottom, top = (value.value for value in box)
+                    raw.FPDFText_GetCharOrigin(handle, index, x, y)
+                    # one look per text object: font, size and colour are shared
+                    item = raw.FPDFText_GetTextObject(handle, index)
+                    key = ctypes.addressof(item.contents) if item else None
+                    style = fonts.get(key) if key else None
+                    if style is None:
+                        raw.FPDFText_GetFontInfo(handle, index, name, 128, ctypes.byref(flags))
+                        size = raw.FPDFText_GetFontSize(handle, index)
+                        if raw.FPDFText_GetMatrix(handle, index, matrix):
+                            size *= (matrix.c ** 2 + matrix.d ** 2) ** 0.5 or 1.0
+                        colour = 0
+                        if raw.FPDFText_GetFillColor(handle, index, *rgba):
+                            colour = (rgba[0].value << 16) | (rgba[1].value << 8) | rgba[2].value
+                        style = (name.value.decode("latin-1"), size, colour)
+                        if key:
+                            fonts[key] = style
+                    glyphs.append(Glyph(chr(code) if code >= 32 else " ", left - x0, bottom - y0,
+                                        right - x0, top - y0, style[1], y.value - y0, style[0], style[2]))
                 boxes = []
                 for item in page.get_objects():
                     if item.type not in (raw.FPDF_PAGEOBJ_PATH, raw.FPDF_PAGEOBJ_IMAGE,
@@ -296,15 +322,14 @@ def layout(data: bytes):
                         raw.FPDFPath_GetDrawMode(item.raw, fill, stroke)
                         if not fill.value and not stroke.value:
                             continue  # a clipping path draws nothing
-                        colour = [ctypes.c_uint() for _ in range(4)]
-                        if not stroke.value and raw.FPDFPageObj_GetFillColor(item.raw, *colour) and all(
-                                c.value >= 250 for c in colour[:3]):
+                        if not stroke.value and raw.FPDFPageObj_GetFillColor(item.raw, *rgba) and all(
+                                c.value >= 250 for c in rgba[:3]):
                             continue  # nor does a white background
                     # named get_bounds from pypdfium2 5, get_pos before
                     where = getattr(item, "get_bounds", None) or item.get_pos
                     left, bottom, right, top = where()
-                    left, bottom = max(left, 0.0), max(bottom, 0.0)
-                    right, top = min(right, width), min(top, height)
+                    left, bottom = max(left - x0, 0.0), max(bottom - y0, 0.0)
+                    right, top = min(right - x0, width), min(top - y0, height)
                     area = max(right - left, 0) * max(top - bottom, 0)
                     if right >= left and top >= bottom and area < 0.9 * width * height:
                         boxes.append((left, bottom, right, top))
@@ -316,29 +341,56 @@ def layout(data: bytes):
     return pages
 
 
-def crops(data: bytes, dpi: int = 200):
-    """``picture(ref)`` cutting ``crop:page:left:bottom:right:top`` out of the pages."""
-    pdfium = _module()
-    rendered: dict[int, tuple] = {}
+class Cutter:
+    """Pieces of the pages as PNG; the last page drawn is kept."""
 
-    def picture(ref: str) -> bytes:
-        _, number, *box = ref.split(":")
-        number, (left, bottom, right, top) = int(number), map(float, box)
-        if number not in rendered:
-            rendered.clear()  # pictures are asked for in page order: keep one page
+    def __init__(self, data: bytes, dpi: int = 200):
+        self.data, self.dpi, self._page = data, dpi, None
+
+    def _render(self, number: int):
+        if self._page is None or self._page[0] != number:
+            pdfium = _module()
             with _LOCK:
-                document = pdfium.PdfDocument(data)
+                document = pdfium.PdfDocument(self.data)
                 try:
                     page = document[number]
-                    scale = min(dpi / 72, _MAX_SIDE / max(page.get_size()))
-                    rendered[number] = (page.render(scale=scale).to_pil(), scale, page.get_size()[1])
+                    scale = min(self.dpi / 72, _MAX_SIDE / max(page.get_size()))
+                    self._page = (number, page.render(scale=scale).to_pil(), scale, page.get_size()[1])
                     page.close()
                 finally:
                     document.close()
-        image, scale, height = rendered[number]
+        return self._page[1:]
+
+    def cut(self, number: int, box, *, trim: bool = False):
+        """``(png, box)``; with ``trim`` the box shrinks to the ink it holds."""
+        from PIL import Image, ImageChops
+
+        image, scale, height = self._render(number)
+        left, bottom, right, top = box
+        area = (int(left * scale), int((height - top) * scale),
+                int(right * scale) + 1, int((height - bottom) * scale) + 1)
+        piece = image.crop(area).convert("RGB")
+        if trim:
+            ink = ImageChops.difference(piece, Image.new("RGB", piece.size, (255, 255, 255))).getbbox()
+            if ink:
+                piece = piece.crop(ink)
+                left, top = (area[0] + ink[0]) / scale, height - (area[1] + ink[1]) / scale
+                right, bottom = left + piece.width / scale, top - piece.height / scale
+        red, green, blue = piece.split()
+        if max(ImageChops.difference(red, green).getextrema()[1],
+               ImageChops.difference(green, blue).getextrema()[1]) <= 12:
+            piece = green  # black on white: one channel says it all, a third of the bytes
         buffer = io.BytesIO()
-        image.crop((int(left * scale), int((height - top) * scale),
-                    int(right * scale) + 1, int((height - bottom) * scale) + 1)).save(buffer, "PNG")
-        return buffer.getvalue()
+        piece.save(buffer, "PNG", compress_level=4)
+        return buffer.getvalue(), (left, bottom, right, top)
+
+
+def crops(data: bytes, dpi: int = 200):
+    """``picture(ref)`` cutting ``crop:page:left:bottom:right:top`` out of the pages."""
+    cutter = Cutter(data, dpi)
+
+    def picture(ref: str) -> bytes:
+        _, number, *box = ref.split(":")
+        return cutter.cut(int(number), tuple(map(float, box)))[0]
 
     return picture

@@ -588,3 +588,66 @@ def test_editable_export_of_a_real_pdf(core):
     assert "teorema de Stokes" in page and "crop:" not in page
     package = zipfile.ZipFile(io.BytesIO(core.documents.export_editable(rep.stable_id, "docx")))
     assert "teorema de Stokes" in package.read("word/document.xml").decode("utf-8")
+
+
+def test_loose_accents_tex_alphabets_and_wide_gaps():
+    from academic_core.documents import pdf_hybrid as H
+
+    accent = _line("`", 75, 705, font="CMR10")  # over the A, but drawn after the whole word
+    word = _line("CALCUL", 70, 700)
+    assert "".join(g.char for g in H.compose(word + accent)) == "CÀLCUL"
+    line = _line("R", 72, 700, font="MSBM10") + _line(" C", 80, 700, font="CMSY10") + _line("fecha", 300, 700)
+    (region,) = H.regions(line)
+    assert [t for t, _, _ in H.line_runs(region, 10.0)] == ["ℝ ", "𝒞\t", "fecha"]
+
+
+def test_word_from_a_pdf_keeps_page_font_colour_and_raised_text():
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    from academic_core.documents import pdf_docx
+
+    title = _line("Teorema", 72, 760, 14.0, "CMBX12")
+    body = _line("Sea la funcion continua", 72, 720, font="Arial-ItalicMT") + _line("2", 188, 724, 7.0, "Arial")
+    for glyph in title:
+        glyph.colour = 0x1F4E79
+    data = pdf_docx.render([(title + body, [], (600.0, 800.0)), ([], [], (800.0, 600.0))],
+                           lambda number, box, trim=False: (_png(), box), "t")
+    xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode("utf-8")
+    ET.fromstring(xml.encode("utf-8"))
+    for expected in ('w:ascii="Cambria"', "<w:b/>", "<w:i/>", 'w:ascii="Arial"', 'w:val="1F4E79"',
+                     'w:val="superscript"', '<w:sz w:val="28"/>', 'w:pStyle w:val="Heading2"',
+                     'w:w="12000" w:h="16000"', 'w:orient="landscape"', "<w:drawing>"):
+        assert expected in xml, expected
+    assert data == pdf_docx.render([(title + body, [], (600.0, 800.0)), ([], [], (800.0, 600.0))],
+                                   lambda number, box, trim=False: (_png(), box), "t")
+
+
+def _png() -> bytes:
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("L", (4, 4), 0).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def test_a_full_page_is_squeezed_rather_than_spilled():
+    from academic_core.documents import pdf_docx
+
+    assert pdf_docx._fit([10.0, 10.0], 100.0, 50.0, 200.0) == (1.0, 1.0)
+    gaps, pictures = pdf_docx._fit([40.0], 100.0, 100.0, 220.0)
+    assert gaps == pytest.approx(0.5) and pictures == 1.0
+    assert pdf_docx._fit([10.0], 100.0, 100.0, 180.0) == (0.0, 0.8)
+
+
+def test_accent_and_position_survive_a_real_pdf(core):
+    pytest.importorskip("pypdfium2")
+    from academic_core.pdf import pdfium
+
+    ((glyphs, _boxes, (width, height)), _) = pdfium.layout(_two_page_pdf())
+    assert "".join(g.char for g in glyphs).startswith("introducción")
+    assert glyphs[0].left == pytest.approx(72, abs=1.5) and glyphs[0].baseline == pytest.approx(700, abs=0.5)
+    assert glyphs[0].size == pytest.approx(12, abs=0.1) and "Helvetica" in glyphs[0].font

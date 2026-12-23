@@ -74,18 +74,18 @@ class DocumentService:
 
     def export_editable(self, resource_id: str, fmt: str) -> bytes:
         """``html`` or ``docx`` from a PDF: editable prose, formulas and figures as crops."""
-        from academic_core.documents import export as X, pdf_hybrid, render_docx
+        from academic_core.documents import export as X, pdf_docx, pdf_hybrid
         from academic_core.pdf import pdfium
         res, data = self.records.get(resource_id), self.original_pdf(resource_id)
         if data is None or not pdfium.available():
             raise ValueError("solo disponible para PDF (necesita pypdfium2)")
         if pdfium.page_count(data) > MAX_PICTURED_PAGES:
             raise ValueError(f"demasiadas páginas (más de {MAX_PICTURED_PAGES})")
-        doc = pdf_hybrid.build(pdfium.layout(data), res.title)
-        picture = pdfium.crops(data)
+        pages = pdfium.layout(data)
         if fmt == "docx":
-            return render_docx.render(doc, picture)
-        return X.standalone_html(doc, picture).encode("utf-8")
+            return pdf_docx.render(pages, pdfium.Cutter(data).cut, res.title)
+        doc = pdf_hybrid.build(pages, res.title)
+        return X.standalone_html(doc, pdfium.crops(data)).encode("utf-8")
 
     def image_bytes(self, ref: str) -> bytes | None:
         try:

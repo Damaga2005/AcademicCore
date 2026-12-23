@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import statistics
+import unicodedata
 from dataclasses import dataclass, field
 
 from academic_core.documents import ast as A
@@ -20,6 +21,12 @@ _EXTENSIBLE = re.compile(r"CMEX|MTEX|txex|pxex", re.I)
 _MATH_CHAR = re.compile("[=<>+±×÷∑∏∫∮√∞∂∇≤≥≠≈≡∈∉⊂⊆∪∩→←↔⇒⇔⟶⟹⟺∀∃·∘|^−]")
 #: symbol fonts whose character codes do not say what they draw
 _UNMAPPED = re.compile(r"CorePI|MathematicalPi|(Accent|Optr|Grk|PBB)2k|MT-?Extra|Wingdings", re.I)
+#: spacing accents TeX prints on their own, and the mark each one stands for
+_ACCENTS = {"´": "\u0301", "`": "\u0300", "¨": "\u0308", "ˆ": "\u0302", "˜": "\u0303", "¯": "\u0304"}
+_BLACKBOARD = str.maketrans("CHNPQRZ", "ℂℍℕℙℚℝℤ")
+_SCRIPT = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "𝒜ℬ𝒞𝒟ℰℱ𝒢ℋℐ𝒥𝒦ℒℳ𝒩𝒪𝒫𝒬ℛ𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵")
+#: arrows TeX builds by overlapping two glyphs
+_JOINED = (("⇐⇒", "⟺"), ("=⇒", "⟹"), ("⇐=", "⟸"), ("−→", "⟶"), ("←−", "⟵"))
 _PROSE_WORD = re.compile(r"[^\W\d_]{3,}")
 _MARKER = re.compile(r"^(\(?[a-z0-9]{1,2}\)|\d{1,2}\.|[•▪‣-])\s")
 _UP = str.maketrans("0123456789+-−=()ni", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ⁿⁱ")
@@ -36,6 +43,7 @@ class Glyph:
     size: float = 0.0
     baseline: float = 0.0
     font: str = ""
+    colour: int = 0  # 0xRRGGBB
 
 
 @dataclass
@@ -56,6 +64,34 @@ class Region:
         self.glyphs += other.glyphs
 
 
+def compose(glyphs: list) -> list:
+    """Put loose accents back on their letter ("`" over "A" reads "À")."""
+    out, merged = list(glyphs), set()
+    for i, g in enumerate(glyphs):
+        mark = _ACCENTS.get(g.char)
+        if not mark:
+            continue
+        middle = (g.left + g.right) / 2
+        # usually the next glyph, but accents on capitals can be drawn much later: look by place
+        near = (i + 1, i + 2, i - 1)
+        for j in (*near, *(k for k in range(len(glyphs)) if k not in near and k != i)):
+            if not 0 <= j < len(glyphs) or j in merged:
+                continue
+            letter = glyphs[j]
+            if (letter.char.isalpha() and letter.left - 0.5 <= middle <= letter.right + 0.5
+                    and -0.7 * letter.size <= g.bottom - letter.top <= 0.4 * letter.size):
+                base = "i" if letter.char == "ı" else letter.char
+                whole = unicodedata.normalize("NFC", base + mark)
+                if len(whole) != 1:
+                    continue
+                out[j] = Glyph(whole, letter.left, letter.bottom, letter.right, max(letter.top, g.top),
+                               letter.size, letter.baseline, letter.font, letter.colour)
+                out[i] = None
+                merged.add(j)
+                break
+    return [g for g in out if g is not None]
+
+
 def body_size(glyphs) -> float:
     sizes = [g.size for g in glyphs if not g.char.isspace() and g.size > 1]
     return statistics.mode(round(s, 1) for s in sizes) if sizes else 10.0
@@ -63,7 +99,7 @@ def body_size(glyphs) -> float:
 
 def _bands(glyphs) -> list[Region]:
     """Group glyphs whose boxes overlap vertically."""
-    inked = sorted((i for i, g in enumerate(glyphs) if not g.char.isspace() and g.top > g.bottom),
+    inked = sorted((i for i, g in enumerate(glyphs) if g.top > g.bottom and not g.char.isspace()),
                    key=lambda i: -glyphs[i].top)
     groups: list[list[int]] = []
     floor = None
@@ -76,16 +112,20 @@ def _bands(glyphs) -> list[Region]:
             groups.append([i])
             floor = g.bottom
     bands = []
+    spaces = [g.char.isspace() for g in glyphs]
     for members in groups:
-        chosen = set(members)
-        # spaces belong to the band when both neighbours do
-        for i, g in enumerate(glyphs):
-            if g.char.isspace() and i - 1 in chosen:
-                chosen.add(i)
-        inside = [glyphs[i] for i in sorted(chosen)]
-        ink = [g for g in inside if not g.char.isspace()]
+        members.sort()
+        chosen: list[int] = []
+        for i in members:
+            chosen.append(i)
+            after = i + 1  # the spaces that follow a glyph travel with its band
+            while after < len(glyphs) and spaces[after]:
+                chosen.append(after)
+                after += 1
+        ink = [glyphs[i] for i in members]
         bands.append(Region(min(g.left for g in ink), min(g.bottom for g in ink),
-                            max(g.right for g in ink), max(g.top for g in ink), False, inside))
+                            max(g.right for g in ink), max(g.top for g in ink), False,
+                            [glyphs[i] for i in chosen]))
     return bands
 
 
@@ -158,73 +198,130 @@ def regions(glyphs, boxes=()) -> list[Region]:
     return merged
 
 
-def line_text(region: Region, size: float) -> str:
-    """The characters of a prose line, with raised and lowered ones marked."""
+def _letter(g: Glyph) -> str:
+    if "MSBM" in g.font:
+        return g.char.translate(_BLACKBOARD)
+    if "CMSY" in g.font:
+        return g.char.translate(_SCRIPT)
+    return g.char
+
+
+def _join_arrows(text: str) -> str:
+    for parts, arrow in _JOINED:
+        text = text.replace(parts, arrow)
+    return text
+
+
+def line_runs(region: Region, size: float, stop: float | None = None) -> list[tuple[str, Glyph, int]]:
+    """``(text, first glyph, raised)`` pieces of a prose line; raised is 1, 0 or -1."""
     full = [g.baseline for g in region.glyphs if not g.char.isspace() and g.size >= 0.85 * size]
     base = statistics.median(full) if full else 0.0
-    out: list[str] = []
-    run, direction = "", 0
+    runs: list[list] = []
+    edge: float | None = None
+    for g in region.glyphs:
+        if g.char.isspace():
+            if runs and runs[-1][2] == 0:
+                runs[-1][0] += " "
+            elif runs:
+                runs.append([" ", runs[-1][1], 0])
+            continue
+        # a wide hole, or the place where the following lines start, is a tab
+        if runs and edge is not None and (g.left - edge > 1.5 * size
+                                          or stop is not None and abs(g.left - stop) < 1.5
+                                          and runs[-1][0].endswith(" ") and g.left - edge > 0.8 * size):
+            runs[-1][0] = runs[-1][0].rstrip(" ") + "\t"
+        edge = g.right
+        level = 0
+        if full and g.size < 0.85 * size:
+            level = 1 if g.baseline > base + 0.15 * size else -1 if g.baseline < base - 0.05 * size else 0
+        last = runs[-1] if runs else None
+        if last and last[2] == level and (last[1].font, last[1].colour) == (g.font, g.colour) \
+                and abs(last[1].size - g.size) < 0.6:
+            last[0] += _letter(g)
+        else:
+            if level and last and last[2] == 0:
+                last[0] = last[0].rstrip()  # "R ²" is one symbol
+            runs.append([_letter(g), g, level])
+    return [("\t".join(_join_arrows(repair(part)) if level == 0 else part for part in text.split("\t")),
+             glyph, level) for text, glyph, level in runs]
 
-    def flush() -> None:
-        nonlocal run
-        if not run:
-            return
-        while out and out[-1] == " ":  # "R ²" is one symbol
-            out.pop()
-        if run.strip() in ("′", "″", "‴"):
-            out.append(run.strip())
-            run = ""
-            return
-        table = _UP if direction > 0 else _DOWN
-        converted = run.translate(table)
-        if all(a != b or a.isspace() for a, b in zip(run, converted)):
+
+def line_text(region: Region, size: float) -> str:
+    """The characters of a prose line, with raised and lowered ones marked."""
+    out: list[str] = []
+    for text, _glyph, level in line_runs(region, size):
+        if not level or text.strip() in ("′", "″", "‴"):
+            out.append(text)
+            continue
+        converted = text.translate(_UP if level > 0 else _DOWN)
+        if all(a != b or a.isspace() for a, b in zip(text, converted)):
             out.append(converted)
         else:
-            mark = "^" if direction > 0 else "_"
-            out.append(f"{mark}{run}" if len(run.strip()) == 1 else f"{mark}({run.strip()})")
-        run = ""
+            mark = "^" if level > 0 else "_"
+            out.append(f"{mark}{text}" if len(text.strip()) == 1 else f"{mark}({text.strip()})")
+    return _join_arrows(re.sub(r"\s+", " ", "".join(out))).strip()
 
-    for g in region.glyphs:
-        now = 0
-        if full and not g.char.isspace() and g.size < 0.85 * size:
-            now = 1 if g.baseline > base + 0.15 * size else -1 if g.baseline < base - 0.05 * size else 0
-        if now != direction:
-            flush()
-            direction = now
-        if now:
-            run += g.char
+
+def grouped(glyphs, boxes=(), found=None) -> list[tuple[str, list[Region]]]:
+    """``text``/``heading`` paragraphs (their lines), ``picture`` and ``rule`` blocks."""
+    size = body_size(glyphs)
+    found = regions(glyphs, boxes) if found is None else found
+    blocks: list[tuple[str, list[Region]]] = []
+    previous: Region | None = None
+    right_edge = max((g.right for g in glyphs if not g.char.isspace()), default=0.0)
+    for region in found:
+        if region.picture:
+            rule = region.top - region.bottom < 2.5 and region.right - region.left > 60 and not region.glyphs
+            blocks.append(("rule" if rule else "picture", [region]))
+            previous = None
+            continue
+        ink = [g for g in region.glyphs if not g.char.isspace()]
+        if not any(g.char.isalnum() for g in ink):  # a stray accent or bullet
+            continue
+        big = statistics.median(g.size for g in ink)
+        heading = big >= 1.15 * size
+        text = line_text(region, size)
+        joins = (previous is not None and blocks[-1][0] == "text" and not heading
+                 and previous.bottom - region.top < 0.6 * size
+                 and previous.right > right_edge - 4 * size and not _MARKER.match(text))
+        if joins:
+            blocks[-1][1].append(region)
         else:
-            out.append("\n" if g.char in "\r\n" else g.char)
-    flush()
-    return re.sub(r"\s+", " ", repair("".join(out))).strip()
+            blocks.append(("heading" if heading else "text", [region]))
+        previous = region
+    return blocks
+
+
+def paragraph_text(lines: list[Region], size: float) -> str:
+    text = ""
+    for region in lines:
+        line = line_text(region, size)
+        if text:
+            text = text[:-1] if text.endswith("-") and line[:1].islower() else text + " "
+        text += line
+    return text
 
 
 def page_blocks(glyphs, boxes=(), found=None) -> list[tuple[str, object]]:
     """``("text", str)``, ``("heading", str)`` and ``("picture", Region)`` in order."""
     size = body_size(glyphs)
-    blocks: list[tuple[str, object]] = []
-    previous: Region | None = None
-    right_edge = max((g.right for g in glyphs if not g.char.isspace()), default=0.0)
-    for region in regions(glyphs, boxes) if found is None else found:
-        if region.picture:
-            blocks.append(("picture", region))
-            previous = None
-            continue
-        text = line_text(region, size)
-        if not any(c.isalnum() for c in text):  # a stray accent or rule
-            continue
-        heading = statistics.median(g.size for g in region.glyphs if not g.char.isspace()) >= 1.15 * size
-        joins = (previous is not None and blocks and blocks[-1][0] == "text" and not heading
-                 and previous.bottom - region.top < 0.6 * size
-                 and previous.right > right_edge - 4 * size and not _MARKER.match(text))
-        if joins:
-            before = str(blocks[-1][1])
-            before = before[:-1] if before.endswith("-") and text[:1].islower() else before + " "
-            blocks[-1] = ("text", before + text)
-        else:
-            blocks.append(("heading" if heading else "text", text))
-        previous = region
-    return blocks
+    return [(kind, lines[0] if kind == "picture" else paragraph_text(lines, size))
+            for kind, lines in grouped(glyphs, boxes, found) if kind != "rule"]
+
+
+def picture_box(region: Region, found: list[Region], width: float, height: float):
+    """The crop of a picture: a little margin, never into the lines above or below."""
+    above = min((r.bottom for r in found if r.bottom >= region.top - 0.5), default=height)
+    below = max((r.top for r in found if r.top <= region.bottom + 0.5), default=0.0)
+    box = (max(region.left - 2, 0), max(region.bottom - 2, min(below + 0.3, region.bottom), 0),
+           min(region.right + 2, width), min(region.top + 2, max(above - 0.3, region.top), height))
+    return box if box[2] - box[0] > 4 and box[3] - box[1] > 4 else None
+
+
+def stays_whole(glyphs, width: float) -> bool:
+    """A page to keep as one picture: no text, or two columns (reordering would cut it up)."""
+    return (all(g.char.isspace() for g in glyphs)
+            or _gutter(_bands(glyphs), body_size(glyphs), width) is not None)
 
 
 def build(pages, title: str = "") -> A.Document:
@@ -235,21 +332,15 @@ def build(pages, title: str = "") -> A.Document:
     """
     children: list = []
     for number, (glyphs, boxes, (width, height)) in enumerate(pages):
-        if not any(not g.char.isspace() for g in glyphs):
+        glyphs = compose(glyphs)
+        if stays_whole(glyphs, width):
             children.append(_crop(number, (0, 0, width, height)))
-            continue
-        if _gutter(_bands(glyphs), body_size(glyphs), width) is not None:
-            children.append(_crop(number, (0, 0, width, height)))  # reordering would cut it up
             continue
         found = regions(glyphs, boxes)
         for kind, value in page_blocks(glyphs, boxes, found):
             if kind == "picture":
-                # a little margin, but never into the lines above or below
-                above = min((r.bottom for r in found if r.bottom >= value.top - 0.5), default=height)
-                below = max((r.top for r in found if r.top <= value.bottom + 0.5), default=0.0)
-                box = (max(value.left - 2, 0), max(value.bottom - 2, min(below + 0.3, value.bottom), 0),
-                       min(value.right + 2, width), min(value.top + 2, max(above - 0.3, value.top), height))
-                if box[2] - box[0] > 4 and box[3] - box[1] > 4:
+                box = picture_box(value, found, width, height)
+                if box:
                     children.append(_crop(number, box))
             elif kind == "heading":
                 children.append(A.heading(2, [A.text(str(value))]))

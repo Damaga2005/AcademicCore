@@ -309,3 +309,19 @@ apariencia se revisó a ojo en pocas páginas.
 Límites: la clasificación texto/fórmula es heurística (una fórmula corta en
 línea puede quedar como texto linealizado); el texto de una imagen o de un
 recorte no se puede editar.
+
+### Novena tanda (2026-12-23, diseño del Word sacado de un PDF; no recertificada)
+
+`documents/pdf_docx.py`: una sección de Word por página, con su tamaño y
+márgenes; familia tipográfica equivalente, cuerpo, negrita, cursiva, color,
+superíndices, sangrías, centrado, justificado, tabuladores, líneas divisorias y
+títulos navegables; fórmulas y figuras como recortes a su tamaño. Recupera
+acentos sueltos de TeX (también en mayúsculas), ℝ, 𝒞 y las flechas largas. Si
+una página no cabe se comprimen espacios y después recortes.
+
+Medido: 312 PDF (3.566 páginas) sin errores, XML válido y sin caracteres con
+tinta perdidos; 533 s → 381 s. Muestra de 40 PDF de hasta 30 páginas abierta con
+LibreOffice: 39 conservan el número de páginas (una se pasa en 1).
+
+No medido: Microsoft Word y Windows (las fuentes reales difieren de las de este
+contenedor); parecido visual más allá de unas pocas páginas revisadas a ojo.
