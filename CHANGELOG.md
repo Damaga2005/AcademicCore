@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: multiplexor, decodificador y memoria dibujados (UI-11), en la rama `ui/qml-base`
+
+- En «Tabla de verdad → circuito → Con otros bloques», de 2 a 5 entradas y con los valores de la fila elegida.
+- Pruebas: `tests/test_logic_blocks.py` lee el dibujo y lo compara con la tabla: todas las funciones de 2 y 3 entradas, con indiferentes, y 300 al azar de 4 y 5. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: recorrer la tabla de páginas (UI-11), en la rama `ui/qml-base`
 
 - En «Estados → Caché y páginas»: se escribe la memoria y se sigue cada acceso por los niveles de la tabla, con sus permisos. x86, RISC-V y un formato de clase.

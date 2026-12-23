@@ -2207,7 +2207,7 @@ Hecho — **Tabla de verdad → circuito** (`application/logic_table.py`, `logic
 - El circuito de dos niveles en seis formas, en símbolos americanos o europeos, con los valores de una fila en color, puertas, transistores CMOS, pulsos falsos y cómo quitarlos. Se comprueba contra la tabla antes de dibujarlo.
 - A mano: tabla, mintérminos, grupos en el mapa y expresión, con corrección de cada parte.
 
-Límites: los pulsos falsos son los de una sola entrada que cambia; el mapa a mano solo agrupa unos; los ejercicios son inventados. «Abrir en el logigrama y simular» llegará con el logigrama. Los otros bloques salen en texto, sin dibujo.
+Límites: los pulsos falsos son los de una sola entrada que cambia; el mapa a mano solo agrupa unos; los ejercicios son inventados. «Abrir en el logigrama y simular» llegará con el logigrama. El multiplexor, el decodificador y la memoria se dibujan de 2 a 5 entradas (`application/logic_blocks.py`), con los valores de la fila elegida y una sola salida; con más entradas, y «Más niveles», solo texto. Esos bloques no se abren en el logigrama: se abre la forma mínima.
 
 Hecho — **Calculadoras** (`application/logic_calcs.py`, `logic_calcs_hardware.py`, `logic_sheets.py`; `ui/qml_logic_calcs.py`; `LogicCalcs.qml`, `LogicSheet.qml` y las piezas `Tool*.qml` de circuitos):
 

@@ -97,6 +97,11 @@ class GateItem(QQuickPaintedItem):
                 painter.drawPolyline(pts)
         for g in gates:
             self._gate(painter, g)
+        for i in d["items"]:
+            if i["kind"] == "box":                          # un bloque: lo de dentro son textos aparte
+                painter.setPen(QPen(self._color("ink"), 1.4))
+                painter.setBrush(self._color("card"))
+                painter.drawRect(QRectF(i["x"], i["y"], i["w"], i["h"]))
         font = QFont(self._family) if self._family else QFont()
         for i in d["items"]:
             x, y = i["points"][0] if "points" in i else (0, 0)
@@ -110,9 +115,9 @@ class GateItem(QQuickPaintedItem):
                 painter.setFont(font)
                 v = (self._values or {}).get(i["net"])
                 painter.setPen(self._color("ink") if v is None else self._signal(i["net"]))
-                text = i["text"] if v is None else f"{i['text']} = {v}" if i["side"] == "right" else i["text"]
-                box = QRectF(x, y - 9, 400, 18) if i["side"] == "right" else QRectF(x - 200, y - 9, 400, 18)
-                painter.drawText(box, Qt.AlignmentFlag.AlignVCenter | (Qt.AlignmentFlag.AlignLeft if i["side"] == "right" else Qt.AlignmentFlag.AlignHCenter), text)
+                text = i["text"] if v is None or i.get("plain") else f"{i['text']} = {v}" if i["side"] == "right" else i["text"]
+                box = QRectF(x, y - 9, 400, 18) if i["side"] == "right" else QRectF(x - 400, y - 9, 400, 18) if i["side"] == "left" else QRectF(x - 200, y - 9, 400, 18)
+                painter.drawText(box, Qt.AlignmentFlag.AlignVCenter | (Qt.AlignmentFlag.AlignLeft if i["side"] == "right" else Qt.AlignmentFlag.AlignRight if i["side"] == "left" else Qt.AlignmentFlag.AlignHCenter), text)
 
     def _gate(self, painter: QPainter, g: dict) -> None:
         painter.save()

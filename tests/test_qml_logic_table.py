@@ -175,3 +175,19 @@ def test_the_screen_answers_to_the_mouse(screen):  # noqa: F811
     assert b.table["place"] == "hand" and _all(widget, "handBit:0")
     _click(widget, _all(widget, "handBit:0")[0])
     assert b.hand["rows"][0]["mine"] == "0"
+
+
+def test_the_other_blocks_are_drawn(logic):
+    logic.write("Y = A·B + A·C + B·C")
+    _wait(logic)
+    assert set(logic.blocks) == {"mux", "decodificador", "rom"} and logic.blocks["mux"]["values"] == {}
+    logic.look(6)
+    assert all(b["values"]["out"] == 1 for b in logic.blocks.values())
+    logic.fill("1")
+    _wait(logic)
+    assert logic.blocks == {}
+    logic.size(6)
+    logic.fill("0")
+    logic.flip(0, 0)
+    _wait(logic)
+    assert logic.view["blocks"] and logic.blocks == {}       # con 6 entradas, solo el texto

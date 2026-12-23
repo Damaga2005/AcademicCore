@@ -234,6 +234,31 @@ Column {
                 width: right.width
                 heading: "Con otros bloques: multiplexor, decodificador o memoria"
                 PickStrip { width: other.width - 2 * Theme.card_x; bar.objectName: "logicBlock"; bar.small: true; rows: other.list; now: other.list[Math.min(other.now, other.list.length - 1)]?.id ?? ""; onChosen: id => other.now = other.list.findIndex(b => b.id === id) }
+                Flickable {
+                    id: pane
+                    readonly property var c: logictable.blocks[other.list[Math.min(other.now, other.list.length - 1)]?.id ?? ""] ?? null
+                    readonly property real scale_: Math.max(0.8, Math.min(1.25, width / (c?.width ?? 1)))
+                    visible: c !== null
+                    width: other.width - 2 * Theme.card_x
+                    height: (c?.height ?? 0) * scale_
+                    contentWidth: Math.max(width, (c?.width ?? 0) * scale_)
+                    clip: true
+                    interactive: contentWidth > width
+                    flickableDirection: Flickable.HorizontalFlick
+                    GateItem {
+                        objectName: "logicBlockPicture"
+                        width: (pane.c?.width ?? 0) * pane.scale_; height: parent.height
+                        drawing: pane.c
+                        values: pane.c?.values ?? ({})
+                        iec: root.v.iec ?? false
+                        family: Theme.font
+                        colors: ({ "ink": Theme.ink, "wire": Theme.secondary, "high": Theme.series[1], "low": Theme.tertiary, "card": Theme.card })
+                        Accessible.role: Accessible.Graphic
+                        Accessible.name: "Dibujo con " + (other.list[Math.min(other.now, other.list.length - 1)]?.text ?? "")
+                        Accessible.description: pane.c?.about ?? ""
+                    }
+                }
+                Words { visible: pane.c !== null; width: other.width - 2 * Theme.card_x; text: pane.c?.about ?? "" }
                 MonoText { objectName: "logicBlockText"; width: other.width - 2 * Theme.card_x; wrapMode: Text.Wrap; text: other.list[Math.min(other.now, other.list.length - 1)]?.body ?? "" }
             }
             AcCard {

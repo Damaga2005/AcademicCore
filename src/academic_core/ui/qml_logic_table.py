@@ -10,6 +10,7 @@ from dataclasses import asdict
 from PySide6.QtCore import Property, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
+from academic_core.application import logic_blocks as K
 from academic_core.application import logic_hand as H
 from academic_core.application import logic_rails as R
 from academic_core.application import logic_table as T
@@ -348,6 +349,20 @@ class LogicTableBridge(_Saved):
                  {"name": "Transistores CMOS", "value": str(whole), "note": "en una puerta compleja" if complex_ else ""}] if net.gates else []
         values = net.values(self._row) if 0 <= self._row < 1 << len(net.names) else {}
         return {"items": list(d.items), "width": d.width, "height": d.height, "error": "", "facts": facts, "values": values}
+
+    @Property("QVariant", notify=figured)
+    def blocks(self) -> dict:
+        """El dibujo de cada bloque que lo tiene, por su nombre."""
+        s, out = self._found, {}
+        if s is None or s.constant or len(s.table.names) > K.MAX_INPUTS:
+            return out
+        for kind in (k for k, _n, _b in s.blocks if k in K.KINDS):
+            try:
+                p = K.picture(kind, s.name, s.table.names, s.table.outs[s.out][1])
+            except ValidationError:                         # el texto sigue estando
+                continue
+            out[kind] = {"items": list(p.items), "width": p.width, "height": p.height, "about": p.about, "values": p.values(self._row) if 0 <= self._row < 1 << len(s.table.names) else {}}
+        return out
 
 
 def inputs_of(net: R.Net) -> int:
