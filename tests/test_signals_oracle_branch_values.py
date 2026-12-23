@@ -8,6 +8,10 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
+import random
+
+from academic_core.domain.signals.audio_synthesis import AcousticAliasingEngine, AudioSynthesizer
+from academic_core.domain.signals.dtmf_sequences import DTMFSequenceDialer, DTMFStreamDecoder
 from academic_core.domain.signals import library
 from academic_core.domain.signals.backend import BackendAdapter
 from academic_core.domain.signals.biquad_sos import BiquadCascade, BiquadSection, group_delay, polynomial_group_delay
@@ -125,3 +129,52 @@ def test_the_integral_of_a_polynomial_piece_away_from_the_origin(scale):
 def test_group_delay_rejects_invalid_arguments_at_its_own_entry(call, function):
     with pytest.raises(SignalsError, match=f"\\] {function}: "):
         call()
+
+
+def test_white_noise_has_the_requested_length_and_range():
+    out = AudioSynthesizer.generate_white_noise(duration_s=0.01, sample_rate=8000, amplitude=0.25, seed=3)
+    assert len(out) == 80 and max(abs(v) for v in out) <= 0.25 and len(set(out)) == 80
+
+
+def test_pink_noise_is_kellets_filter_bank():
+    from scipy.signal import lfilter
+    rng = random.Random(5)
+    white = np.array([rng.uniform(-1.0, 1.0) for _ in range(400)])
+    bank = [(0.99886, 0.0555179), (0.99332, 0.0750759), (0.96900, 0.1538520), (0.86650, 0.3104856),
+            (0.55000, 0.5329522), (-0.7616, -0.0168980)]
+    total = sum(lfilter([g], [1.0, -p], white) for p, g in bank) + 0.5362 * white
+    total[1:] += 0.115926 * white[:-1]
+    out = AudioSynthesizer.generate_pink_noise(duration_s=0.05, sample_rate=8000, amplitude=0.5, seed=5)
+    assert np.allclose(out, 0.11 * 0.5 * total, rtol=0, atol=1e-12)
+
+
+def test_aliasing_playback_is_a_zero_order_hold_of_the_decimated_tone():
+    # 10.4 decimated periods: 10 samples are kept and the last one is held to the end of the nominal signal
+    out = AcousticAliasingEngine.simulate_aliasing(f0=700.0, fs_decimated=1000.0, fs_nominal=8000,
+                                                   duration_s=0.0104, amplitude=0.5)
+    held = [0.5 * math.sin(2 * math.pi * 700.0 * min(9, n // 8) / 1000.0) for n in range(83)]
+    assert out.aliased_playback_samples == pytest.approx(held, abs=1e-12)
+
+
+def test_a_biquad_section_evaluates_its_transfer_function():
+    section = BiquadSection(0.3, -0.2, 0.1, -0.5, 0.25)
+    z = 0.7 * complex(math.cos(1.1), math.sin(1.1))
+    assert section.evaluate_z(z) == pytest.approx(np.polyval([0.3, -0.2, 0.1], z) / np.polyval([1.0, -0.5, 0.25], z))
+
+
+def test_a_dialled_digit_is_the_sum_of_its_two_tones():
+    out = DTMFSequenceDialer.dial_sequence("1", tone_duration_ms=5.0, pause_duration_ms=2.0, sample_rate=8000,
+                                           amplitude=0.8)
+    tone = [0.4 * math.cos(2 * math.pi * 697 * n / 8000) + 0.4 * math.cos(2 * math.pi * 1209 * n / 8000)
+            for n in range(40)]
+    assert out == pytest.approx(tone + [0.0] * 16, abs=1e-12)
+
+
+def test_the_decoder_reports_times_on_its_analysis_grid():
+    tone = DTMFSequenceDialer.dial_sequence("5", tone_duration_ms=100.0, pause_duration_ms=100.0, sample_rate=8000)
+    bursts = DTMFStreamDecoder.decode_stream([0.0] * 800 + tone, sample_rate=8000, frame_duration_ms=25.0,
+                                             step_duration_ms=25.0)
+    assert [b.symbol for b in bursts] == ["5"]
+    for t in (bursts[0].start_time_s, bursts[0].end_time_s):
+        assert t / 0.025 == pytest.approx(round(t / 0.025), abs=1e-9)
+    assert bursts[0].start_time_s == pytest.approx(0.1, abs=0.025)
