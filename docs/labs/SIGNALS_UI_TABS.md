@@ -15,11 +15,11 @@ falla si dejan de coincidir. Lo que se comprueba:
 - que los informes usan solo clases de la hoja del tema, sin `style=` (§5).
 
 **Ruta.** La aplicación abre el laboratorio en la ruta `engineering/signals` (`ui/routes.py`).
-Cada práctica se elige en el panel «Prácticas»: una lista (`ListStack`) con las 17 entradas
+Cada práctica se elige en el panel «Prácticas»: una lista (`ListStack`) con las 20 entradas
 siguientes, en este orden. No hay pestañas ocultas ni rutas propias por práctica.
 
-**Recuento.** Hay **17 pestañas**, construidas por **20 mixins**: la pestaña 10 combina 2 módulos
-y la 11 combina 3. Los recuentos de 10 y 12 pestañas que aparecen en documentos antiguos son
+**Recuento.** Hay **20 pestañas**, construidas por **23 mixins**: la pestaña 10 combina 2 módulos
+y la 11 combina 3. Los recuentos de 10, 12 y 17 pestañas que aparecen en documentos antiguos son
 históricos (véase §4).
 
 ## 1. Catálogo
@@ -54,6 +54,9 @@ Leyenda de columnas:
 | 15 | 15. Transformadas y Compresion | `_create_transforms_tab` | `_run_transforms` | `transforms_tab` | `compress_image_grayscale`, `dct_transform`, `lpc_encode`, `reconstruction_max_abs_error`, `sample_tones`, `wavelet_dwt`, `wavelet_idwt` | `library` | DWT/IDWT y error de reconstrucción, DCT, compresión de imagen y LPC |
 | 16 | 16. OFDM, FEC y MIMO | `_create_ofdm_tab` | `_run_ofdm` | `ofdm_tab` | `experiment_record`, `mimo_capacity`, `mimo_capacity_waterfilling`, `ofdm_modulate`, `simulate_ofdm_ber` | — | Modulación OFDM, BER simulada y capacidad MIMO (con y sin water-filling) |
 | 17 | 17. Sincronizacion, Sensores y Punto Fijo | `_create_sync_sensors_tab` | `_run_sync_sensors` | `sync_sensors_tab` | `apply_array_delays`, `delay_and_sum_beamform`, `estimate_cfo_kay`, `experiment_record`, `fixed_point_fir`, `sample_tones`, `simulate_pll` | `fixed_point_dsp`, `library` | CFO (Kay) y PLL, array con onda plana y beamforming DAS, FIR en punto fijo |
+| 18 | 18. Calculadoras (C1-C25) y Prototipos | `_create_calculators_tab` | `_run_calculators`, `_run_analog_prototype_demo`, `_run_flattop_sonify_demo` | `signals_calculators_tab` | `analog_filter_prototype`, `list_calculators`, `realize_analog_filter`, `run_calculator`, `sonify_curve`, `window_reference` | `errors`, `windows` | Suite de 25 calculadoras C1–C25, prototipo y realización analógica (CircuitsLab), ventana flat-top y sonificación |
+| 19 | 19. Ejercicios y Correccion | `_create_exercises_tab` | `_run_exercises` | `signals_exercises_tab` | `generate_exercise`, `grade_exercise`, `list_exercise_families` | `errors` | Generador sembrado de ejercicios (10 familias), corrector determinista con diagnóstico de errores comunes y pistas graduadas |
+| 20 | 20. Practicas P0-P11 e Informes | `_create_practices_tab` | `_run_practices`, `_run_p0_dimension_check` | `signals_practices_tab` | `create_project_document`, `generate_practice_matlab_script`, `get_practice_guide`, `list_practices`, `render_practice_report_html`, `verify_matlab_dimension_op` | `errors` | Guiones P0–P11 (P3/P8 reservadas), verificador de dimensiones P0, código MATLAB, formato signals-lab/1 e informes |
 <!-- catalogue:end -->
 
 ## 2. La UI no contiene lógica de solver: qué se comprobó

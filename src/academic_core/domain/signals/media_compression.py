@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
 from academic_core.domain.signals.discrete_transforms import (
+    _dct_blocks,
     _idct_blocks,
     dct_ii,
     dct_ii_2d,
@@ -136,12 +137,18 @@ def _code_plane(plane: Sequence[Sequence[float]], table: Sequence[Sequence[int]]
     rows_in, cols_in = len(plane), len(plane[0])
     pr, pc = ((rows_in + 7) // 8) * 8, ((cols_in + 7) // 8) * 8
     rec = [[0.0] * pc for _ in range(pr)]
-    qblocks: List[List[List[int]]] = []
-    for br in range(0, pr, 8):
-        for bc in range(0, pc, 8):
-            block = [[float(plane[min(br + i, rows_in - 1)][min(bc + j, cols_in - 1)]) for j in range(8)]
-                     for i in range(8)]
-            qblocks.append(quantize_block(dct_ii_2d(block), table))
+    raw_blocks = [
+        [[float(plane[min(br + i, rows_in - 1)][min(bc + j, cols_in - 1)]) for j in range(8)] for i in range(8)]
+        for br in range(0, pr, 8)
+        for bc in range(0, pc, 8)
+    ]
+    from academic_core.domain.signals.jpeg_baseline import round_half_away
+
+    dct_all = _dct_blocks(raw_blocks)
+    qblocks: List[List[List[int]]] = [
+        [[round_half_away(c / t) for c, t in zip(row, trow)] for row, trow in zip(blk, table)]
+        for blk in dct_all
+    ]
     deq = [[[q[i][j] * table[i][j] for j in range(8)] for i in range(8)] for q in qblocks]
     corners = ((br, bc) for br in range(0, pr, 8) for bc in range(0, pc, 8))
     for (br, bc), back in zip(corners, _idct_blocks(deq)):

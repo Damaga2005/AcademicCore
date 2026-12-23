@@ -45,10 +45,22 @@ def ofdm_modulate(symbols: Sequence[Sequence[complex]], cp_len: int) -> List[com
     if not symbols or not symbols[0]:
         raise SignalsError(SignalsStatus.EMPTY, "Se necesita al menos un simbolo OFDM")
     n_sub = len(symbols[0])
+    if any(len(sym) != n_sub for sym in symbols):
+        raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Todos los simbolos deben tener igual numero de subportadoras")
+    if backend.has_numpy:
+        import numpy as np  # type: ignore
+
+        mat = np.asarray(symbols, dtype=complex)
+        time_mat = np.fft.ifft(mat, axis=1) * math.sqrt(n_sub)
+        if cp_len:
+            cp = time_mat[:, -cp_len:] if cp_len <= n_sub else np.pad(time_mat, ((0, 0), (cp_len - n_sub, 0)), mode="wrap")[:, :cp_len]
+            # Preserve Python slice semantics when cp_len > n_sub (time_sym[-cp_len:] == time_sym)
+            if cp_len > n_sub:
+                cp = time_mat
+            time_mat = np.concatenate((cp, time_mat), axis=1)
+        return time_mat.ravel().tolist()
     out: List[complex] = []
     for sym in symbols:
-        if len(sym) != n_sub:
-            raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "Todos los simbolos deben tener igual numero de subportadoras")
         time_sym = _ifft_ortho([complex(v) for v in sym])
         if cp_len:
             out.extend(time_sym[-cp_len:])
@@ -61,9 +73,18 @@ def ofdm_demodulate(samples: Sequence[complex], n_sub: int, cp_len: int) -> List
     if n_sub < 2 or cp_len < 0:
         raise SignalsError(SignalsStatus.INVALID, "n_sub >= 2 y cp_len >= 0 requeridos")
     block = n_sub + cp_len
-    vals = [complex(v) for v in samples]
-    if len(vals) % block != 0:
+    n_tot = len(samples)
+    if n_tot % block != 0:
         raise SignalsError(SignalsStatus.INVALID, "La longitud debe ser multiplo de n_sub+cp_len")
+    if n_tot == 0:
+        return []
+    if backend.has_numpy:
+        import numpy as np  # type: ignore
+
+        mat = np.asarray(samples, dtype=complex).reshape(-1, block)
+        freq = np.fft.fft(mat[:, cp_len:], axis=1) / math.sqrt(n_sub)
+        return freq.tolist()
+    vals = [complex(v) for v in samples]
     out: List[List[complex]] = []
     for start in range(0, len(vals), block):
         segment = vals[start + cp_len: start + block]
@@ -76,13 +97,21 @@ def apply_multipath_channel(samples: Sequence[complex], taps: Sequence[complex])
     """Convolucion lineal con el canal FIR (salida truncada a la entrada, con cola cero al final descartada)."""
     if not taps:
         raise SignalsError(SignalsStatus.EMPTY, "El canal no puede estar vacio")
+    if not samples:
+        return []
+    if backend.has_numpy:
+        import numpy as np  # type: ignore
+
+        x = np.asarray(samples, dtype=complex)
+        h = np.asarray(taps, dtype=complex)
+        return np.convolve(x, h)[: len(x)].tolist()
     out: List[complex] = []
-    x = [complex(v) for v in samples]
-    for n in range(len(x)):
+    x_list = [complex(v) for v in samples]
+    for n in range(len(x_list)):
         acc = 0.0j
         for k, hk in enumerate(taps):
             if n - k >= 0:
-                acc += complex(hk) * x[n - k]
+                acc += complex(hk) * x_list[n - k]
         out.append(acc)
     return out
 
@@ -90,6 +119,10 @@ def apply_multipath_channel(samples: Sequence[complex], taps: Sequence[complex])
 @engine_entry
 def channel_frequency_response(taps: Sequence[complex], n_sub: int) -> List[complex]:
     """H[k] = sum_l h[l] e^{-j2pi k l/N} para k=0..N-1."""
+    if backend.has_numpy and n_sub > 0:
+        import numpy as np  # type: ignore
+
+        return np.fft.fft(np.asarray(taps, dtype=complex), n=n_sub).tolist()
     out = []
     for k in range(n_sub):
         acc = 0.0j

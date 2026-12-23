@@ -702,7 +702,8 @@ def traza(q: str, expresion: str | None = None) -> tuple:
     if str(RAIZ / "src") not in sys.path:
         sys.path.insert(0, str(RAIZ / "src"))
     ns = {a: importlib.import_module(f"academic_core.domain.signals.{m}") for a, m in _ALIAS.items()}
-    bases = ((str(DOMINIO / "circuits") + "/", ""), (str(SIG) + "/", "signals/"))
+    bases = ((DOMINIO.joinpath("circuits").resolve().as_posix() + "/", ""),
+             (SIG.resolve().as_posix() + "/", "signals/"))
     codigos: set = set()
 
     def perfil(frame, evento, _arg):
@@ -720,7 +721,7 @@ def traza(q: str, expresion: str | None = None) -> tuple:
         sys.setprofile(None)
     vistas = set()
     for co in codigos:
-        ruta = str(Path(co.co_filename).resolve())
+        ruta = Path(co.co_filename).resolve().as_posix()
         for base, prefijo in bases:
             if ruta.startswith(base):
                 vistas.add(f"{prefijo}{ruta[len(base):]}:{co.co_name}")

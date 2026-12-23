@@ -189,30 +189,65 @@ def compute_spectrum(
             f"DFT size N ({dft_N}) cannot be smaller than signal length ({Lx}) without data truncation",
         )
 
-    # Pad with zeros if dft_N > Lx
-    padded_vals = sig_vals + [0.0] * (dft_N - Lx)
-    fft_vals = backend.fft(padded_vals, n=dft_N)
+    # Pad with zeros if dft_N > Lx and compute FFT
+    if backend.has_numpy:
+        import numpy as np  # type: ignore
 
-    if shift_zero_to_center:
-        fft_vals = backend.fftshift(fft_vals)
-        if dft_N % 2 == 0:
-            k_bins = list(range(-dft_N // 2, dft_N // 2))
+        x_arr = np.asarray(sig_vals)
+        fft_arr = np.fft.fft(x_arr, n=dft_N)
+        if shift_zero_to_center:
+            fft_arr = np.fft.fftshift(fft_arr)
+            k_bins = list(range(-dft_N // 2, dft_N // 2)) if dft_N % 2 == 0 else list(range(-(dft_N - 1) // 2, (dft_N - 1) // 2 + 1))
         else:
-            k_bins = list(range(-(dft_N - 1) // 2, (dft_N - 1) // 2 + 1))
-        F_freqs = [k / float(dft_N) for k in k_bins]
+            k_bins = list(range(dft_N))
+        inv_N = 1.0 / float(dft_N)
+        F_freqs = [k * inv_N for k in k_bins]
+        if signal.fm is not None:
+            fm_f = float(signal.fm)
+            if not math.isfinite(fm_f) or fm_f <= 0.0:
+                raise SignalsError(SignalsStatus.INVALID, "fm must be finite and positive")
+            f_hz = [F * fm_f for F in F_freqs]
+        else:
+            f_hz = None
+
+        mags_arr = np.abs(fft_arr)
+        max_m = float(mags_arr.max()) if mags_arr.size else 1.0
+        href = max_m if max_m > 0.0 else 1.0
+        with np.errstate(divide="ignore"):
+            mags_db_arr = np.where(mags_arr > 0.0, 20.0 * np.log10(mags_arr / href), -np.inf)
+        phases_arr = np.angle(fft_arr)
+        unwrapped_arr = np.unwrap(phases_arr)
+
+        fft_vals = fft_arr.tolist()
+        mags = mags_arr.tolist()
+        mags_db = mags_db_arr.tolist()
+        phases = phases_arr.tolist()
+        unwrapped = unwrapped_arr.tolist()
     else:
-        k_bins = list(range(dft_N))
-        F_freqs = [k / float(dft_N) for k in k_bins]
+        padded_vals = sig_vals + [0.0] * (dft_N - Lx)
+        fft_vals = backend.fft(padded_vals, n=dft_N)
 
-    f_hz = [F_to_f(F, signal.fm) for F in F_freqs] if signal.fm is not None else None
+        if shift_zero_to_center:
+            fft_vals = backend.fftshift(fft_vals)
+            if dft_N % 2 == 0:
+                k_bins = list(range(-dft_N // 2, dft_N // 2))
+            else:
+                k_bins = list(range(-(dft_N - 1) // 2, (dft_N - 1) // 2 + 1))
+            F_freqs = [k / float(dft_N) for k in k_bins]
+        else:
+            k_bins = list(range(dft_N))
+            F_freqs = [k / float(dft_N) for k in k_bins]
 
-    mags = [abs(v) for v in fft_vals]
-    max_m = max(mags) if mags else 1.0
-    href = max_m if max_m > 0 else 1.0
-    mags_db = [mag_to_db(m, href=href) for m in mags]
+        f_hz = [F_to_f(F, signal.fm) for F in F_freqs] if signal.fm is not None else None
 
-    phases = backend.angle(fft_vals)
-    unwrapped = backend.unwrap(phases)
+        mags = [abs(v) for v in fft_vals]
+        max_m = max(mags) if mags else 1.0
+        href = max_m if max_m > 0 else 1.0
+        log10 = math.log10
+        mags_db = [20.0 * log10(m / href) if m > 0.0 else -float("inf") for m in mags]
+
+        phases = backend.angle(fft_vals)
+        unwrapped = backend.unwrap(phases)
 
     return SpectrumResult(
         N=dft_N,

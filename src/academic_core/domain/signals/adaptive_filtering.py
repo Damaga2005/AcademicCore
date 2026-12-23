@@ -67,10 +67,42 @@ def lms_filter(
     w = [float(v) for v in initial_coeffs] if initial_coeffs is not None else [0.0] * filter_len
     if len(w) != filter_len:
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "initial_coeffs debe tener filter_len coeficientes")
+    from academic_core.domain.signals.backend import backend
+
+    n_samples = len(x)
+    if backend.has_numpy and n_samples >= 32:
+        import numpy as np  # type: ignore
+
+        L = filter_len
+        w_np = np.array(w, dtype=float)
+        x_pad = np.empty(n_samples + L - 1, dtype=float)
+        x_pad[:L - 1] = 0.0
+        x_pad[L - 1:] = np.asarray(x, dtype=float)
+        d_arr = np.asarray(d, dtype=float)
+        y_np = np.empty(n_samples, dtype=float)
+        e_np = np.empty(n_samples, dtype=float)
+        snapshots: List[List[float]] = []
+        is_nlms = algo == "nlms"
+        for n in range(n_samples):
+            # u[k] = x[n - k] for k = 0..L-1
+            u = x_pad[n + L - 1:n - 1 if n > 0 else None:-1]
+            yv = float(w_np.dot(u))
+            e = float(d_arr[n]) - yv
+            y_np[n] = yv
+            e_np[n] = e
+            gain = (step_size / (float(u.dot(u)) + 1e-12)) if is_nlms else step_size
+            w_np += (gain * e) * u
+            if snapshot_every and (n + 1) % snapshot_every == 0:
+                snapshots.append(w_np.tolist())
+        return AdaptiveFilterResult(
+            coeffs_final=w_np.tolist(), output=y_np.tolist(), error=e_np.tolist(),
+            algorithm=algo, step_size=step_size, filter_len=filter_len, weight_snapshots=snapshots,
+        )
+
     y_out: List[float] = []
     err: List[float] = []
-    snapshots: List[List[float]] = []
-    for n in range(len(x)):
+    snapshots = []
+    for n in range(n_samples):
         u = _regressor(x, n, filter_len)
         yv = sum(map(mul, w, u))
         e = float(d[n]) - yv
@@ -106,10 +138,45 @@ def rls_filter(
     w = [float(v) for v in initial_coeffs] if initial_coeffs is not None else [0.0] * L
     if len(w) != L:
         raise SignalsError(SignalsStatus.DIMENSION_MISMATCH, "initial_coeffs debe tener filter_len coeficientes")
+
+    from academic_core.domain.signals.backend import backend
+
+    n_samples = len(x)
+    if backend.has_numpy and n_samples >= 32:
+        import numpy as np  # type: ignore
+
+        w_np = np.array(w, dtype=float)
+        P_np = np.eye(L, dtype=float) * float(initial_inverse_cov)
+        x_pad = np.empty(n_samples + L - 1, dtype=float)
+        x_pad[:L - 1] = 0.0
+        x_pad[L - 1:] = np.asarray(x, dtype=float)
+        d_arr = np.asarray(d, dtype=float)
+        y_np = np.empty(n_samples, dtype=float)
+        e_np = np.empty(n_samples, dtype=float)
+        inv_lam = 1.0 / lam
+        for n in range(n_samples):
+            u = x_pad[n + L - 1:n - 1 if n > 0 else None:-1]
+            yv = float(w_np.dot(u))
+            e = float(d_arr[n]) - yv
+            y_np[n] = yv
+            e_np[n] = e
+            Pu = P_np @ u
+            denom = lam + float(u.dot(Pu))
+            if denom <= 0.0:
+                raise SignalsError(SignalsStatus.NUMERICAL_ERROR, "Denominador RLS no positivo")
+            gain = Pu / denom
+            w_np += gain * e
+            P_np = (P_np - np.outer(gain, Pu)) * inv_lam
+            P_np = 0.5 * (P_np + P_np.T)
+        return AdaptiveFilterResult(
+            coeffs_final=w_np.tolist(), output=y_np.tolist(), error=e_np.tolist(),
+            algorithm="rls", step_size=lam, filter_len=filter_len, weight_snapshots=[],
+        )
+
     P = [[initial_inverse_cov if i == j else 0.0 for j in range(L)] for i in range(L)]
     y_out: List[float] = []
     err: List[float] = []
-    for n in range(len(x)):
+    for n in range(n_samples):
         u = _regressor(x, n, filter_len)
         yv = sum(map(mul, w, u))
         e = float(d[n]) - yv
@@ -124,8 +191,6 @@ def rls_filter(
         for i in range(L):
             w[i] += gain[i] * e
         # P = (P - k u^T P) / lam, simetrizada para evitar deriva numerica
-        # (con olvido lambda<1 la asimetria se amplifica sin esta correccion).
-        # one pass in place: both off-diagonal updates are computed before either entry is overwritten
         for i in range(L):
             row, gi, qi = P[i], gain[i], Pu[i]
             row[i] = (row[i] - gi * qi) / lam
