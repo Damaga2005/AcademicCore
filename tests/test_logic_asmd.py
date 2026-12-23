@@ -133,7 +133,7 @@ def test_hardware():
 
 
 @pytest.mark.parametrize("text, says", [
-    ("", "Escribe los registros"), ("registros: A 4\nX / A ← B\n → X", "B no es un registro"), ("registros: A 4\nX / A ← A[4]\n → X", "de A[3] a A[0]"), ("registros: A 4\nX\n A = 1 → X", "X: falta a dónde va con A = 0"),
+    ("", "Escribe los registros"), ("registros: A 4\nX / A ← B\n → X", "B no es un registro"), ("registros: A 4\nX / A ← A[4]\n → X", "de A[3] a A[0]"), ("registros: A 4\nX\n A = 1 → X", "Estado X: falta a dónde va con A = 0"),
     ("registros: A 4\nX\n A > 1 → X\n A < 3 → X", "hay dos caminos con A = 2"), ("registros: A 40\nX\n → X", "de 1 a 32"), ("registros: A 4 = 16\nX\n → X", "no cabe en 4 bits"), ("registros: A 4\nentradas: A\nX\n → X", "entrada y registro"),
     ("registros: A 4\nX / A\n → X", "A ← valor"), ("registros: A 4\nX / {A, 0b1} ← 3\n → X", "registro entero"), ("registros: A 4\nX / A ← {A, 3}\n → X", "0b"), ("registros: A 4\nX\n → Y", "no es un estado"), ("registros: A 4\nX", "Falta a dónde va"),
     ("registros: A 4\nX / A ← A +\n → X", "a medias"), ("registros: A 4\nX / A ← (A\n → X", "falta «)»"), ("registros: A 4\nX\n A → X", "comparar dos cosas"), ("registros: A 4\nX\n A - 1 = 0 → X\n A - 1 ≠ 0 → X", "negativo"), ("registros: A 4\nX / A ← 2 $ 3\n → X", "no entiendo"),

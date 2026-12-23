@@ -39,6 +39,7 @@ from .qml_errors import ErrorsBridge
 from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
 from .qml_logic_asmd import LogicAsmdBridge
+from .qml_logic_concurrent import LogicGroupBridge
 from .qml_logic_async import LogicAsyncBridge
 from .qml_logic_registers import LogicRegistersBridge
 from .qml_logic_ripple import LogicRippleBridge
@@ -462,6 +463,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     drawing.cycle = states
     widget.rootContext().setContextProperty("logicregisters", registers := LogicRegistersBridge(nav, place, drawing, widget))
     widget.rootContext().setContextProperty("logicasmd", LogicAsmdBridge(nav, states, registers, widget))
+    widget.rootContext().setContextProperty("logicgroup", LogicGroupBridge(nav, states, registers, widget))
     widget.rootContext().setContextProperty("logicmemory", LogicMemoryBridge(nav, widget))
     widget.rootContext().setContextProperty("logicphases", LogicPhasesBridge(nav, place, drawing, widget))
     widget.rootContext().setContextProperty("logictimes", times := LogicTimingBridge(nav, place, drawing, widget))

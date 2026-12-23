@@ -2270,7 +2270,14 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 - Cada estado se dibuja aparte, con sus rombos y sus salidas condicionales, y dice a qué estado va. Al simular se marca el camino.
 - Practicar: leer una carta y escribirla.
 
-Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. Faltan las máquinas concurrentes, que están en el motor sin pantalla nueva.
+Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
+
+Hecho — **Varias a la vez**, quinta parte de «Estados» (`application/logic_concurrent.py`, `logic_concurrent_drill.py`; `ui/qml_logic_concurrent.py`, `LogicGroup.qml`). No está en la maqueta:
+
+- Máquinas que se comunican en el mismo ciclo, sin biestable en medio. No usa `simular_concurrentes`, que solo admite dos máquinas con una señal cada una y un ciclo de retraso.
+- Recorre todas las situaciones alcanzables: paradas para siempre, estados y señales que no deben coincidir, y el camino hasta cada caso.
+
+Límites: 4 máquinas, 4 señales de fuera y 5000 situaciones; si hay más, no dice nada de esperas ni de choques. «Se puede mover» quiere decir que hay algún valor de fuera con el que se mueve, no que acabe moviéndose siempre: no se comprueba la espera injusta. Mismo reloj para todas. Sin ejercicios oficiales.
 
 Hecho — **Control y datos** (ASMD), cuarta parte de «Estados» (`application/logic_asmd.py`, `logic_asmd_drill.py`; `ui/qml_logic_asmd.py`, `LogicAsmd.qml`). No está en la maqueta:
 

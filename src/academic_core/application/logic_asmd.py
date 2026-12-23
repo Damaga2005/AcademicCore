@@ -346,8 +346,8 @@ def read(text: str) -> Plan:
         raise ValidationError(f"Aquí caben {MAX_STATES} estados.")
     twice = set(sizes["registros"]) & set(sizes["entradas"])
     if twice:
-        raise ValidationError(f"{sorted(twice)[0]} no puede ser entrada y registro a la vez.")
-    regs = {n: (b, _number(v, b, n)) for n, (b, v) in sizes["registros"].items()}
+        raise ValidationError(f"El nombre {sorted(twice)[0]} no puede ser entrada y registro a la vez.")
+    regs = {n: (b, _number(v, b, f"Registro {n}")) for n, (b, v) in sizes["registros"].items()}
     marks: list[str] = []
 
     def do(text: str, k: int) -> Do:
@@ -377,7 +377,7 @@ def read(text: str) -> Plan:
         if not own:
             raise ValidationError(f"Falta a dónde va {name}. Si va siempre al mismo sitio: → {names[0]}.")
         if sum(p.when is None for p in own) > 1:
-            raise ValidationError(f"{name} tiene más de un «si no».")
+            raise ValidationError(f"El estado {name} tiene más de un «si no».")
         states.append(State(name, do(what, k), tuple(own)))
     if start and start not in names:
         raise ValidationError(f"El estado inicial «{start}» no está.")
@@ -449,7 +449,7 @@ def _wired(p: Plan, v: dict[str, int], some: bool = False) -> dict[str, int]:
         if not some or all(n in v for n in e.names()):
             v[name] = value(e, v)
             if v[name] < 0:
-                raise ValidationError(f"{name} = {e} sale negativo.")
+                raise ValidationError(f"El cable {name} = {e} sale negativo.")
     return v
 
 
@@ -462,7 +462,7 @@ def _way(p: Plan, s: State, v: dict[str, int]) -> Path:
         return other
     used = list(dict.fromkeys(n for x in s.paths for t in x.when or () for e in (t.left, t.right) for n in e.names()))
     said = " con " + ", ".join(f"{n} = {v[n]}" for n in used) if used else ""
-    raise ValidationError(f"{s.name}: {'hay dos caminos' if fits else 'falta a dónde va'}{said}.")
+    raise ValidationError(f"Estado {s.name}: {'hay dos caminos' if fits else 'falta a dónde va'}{said}.")
 
 
 # -- ciclo a ciclo ----------------------------------------------------------------------------
@@ -487,11 +487,11 @@ def feeds(p: Plan, over: dict[str, str] | None = None) -> dict[str, list[int]]:
     out = {}
     for n, (bits, text) in p.inputs.items():
         words = re.split(r"[\s,]+", (over or {}).get(n, text).strip())
-        out[n] = [_number(w, bits, n) for w in words if w]
+        out[n] = [_number(w, bits, f"Entrada {n}") for w in words if w]
         if not out[n]:
-            raise ValidationError(f"{n}: falta su valor.")
+            raise ValidationError(f"Falta el valor de {n}.")
         if len(out[n]) > MAX_CYCLES:
-            raise ValidationError(f"{n}: caben {MAX_CYCLES} ciclos.")
+            raise ValidationError(f"En {n} caben {MAX_CYCLES} ciclos.")
     return out
 
 

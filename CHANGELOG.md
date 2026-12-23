@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: varias máquinas a la vez (UI-11), en la rama `ui/qml-base`
+
+- «Estados» tiene una quinta parte, «Varias a la vez»: hasta cuatro máquinas con el mismo reloj que se miran entre ellas, ciclo a ciclo y con cronograma.
+- Mira todas las situaciones a las que se puede llegar con cualquier valor de fuera y dice si alguna se puede quedar parada para siempre, y si coinciden dos cosas que no deben. Enseña cómo se llega.
+- Avisa si dos salidas dependen una de otra en el mismo ciclo. Las máquinas se pueden abrir juntas como una sola.
+- Tres tipos de ejercicio: seguirlas, contar sus situaciones y ver si se paran.
+- Pruebas: `tests/test_logic_concurrent.py` (150 sistemas al azar contra un comprobador escrito aparte) y `tests/test_qml_logic_concurrent.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI. Sin ejercicios oficiales todavía.
+
 ## 2026-12-23 — Lógica digital: control y datos (UI-11), en la rama `ui/qml-base`
 
 - «Estados» tiene una cuarta parte, «Control y datos»: se escribe un algoritmo con registros y se sigue ciclo a ciclo, con su cronograma.
