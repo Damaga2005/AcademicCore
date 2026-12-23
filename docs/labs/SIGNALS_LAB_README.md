@@ -3,7 +3,7 @@
 > **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Los recuentos de pruebas citados abajo son históricos. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4215 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 > Ver matriz de cobertura: [`SIGNALS_COVERAGE_MATRIX.md`](SIGNALS_COVERAGE_MATRIX.md).
-> **Estado**: núcleo SST y bloque TRS 230918 implementados y verificados en la rama `signals/lab-complete` (matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`, gate global en CI).
+> **Estado**: núcleo SST y bloque TRS 230918 implementados y verificados (rama vigente `claude/modest-heisenberg-2ash32`; matriz trazable en `SIGNALS_COVERAGE_MATRIX.md`, gate global en CI).
 > **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  
 > **Suite de pruebas** (2026-12-23, local, sin CI): 4215 tests de `tests/test_signals*.py` y `test_architecture.py`, 0 fallos, 9 omitidos o con fallo esperado; las cifras 520, 186 (2026-10-23) y 127 (2026-10-16) citadas más abajo son snapshots históricos fechados.
 > **Renderers (2026-12-19)**: auditoría por renderer, consumidores SVG (Qt, Chromium, Cairo) y límites en [`SIGNALS_RENDERER_AUDIT.md`](SIGNALS_RENDERER_AUDIT.md). SIG-GAP-01 y SIG-GAP-02 están verificados en los casos nombrados, con residuales explícitos: la CI está bloqueada por facturación, solo se ha probado Orca (texto, sin audio) y faltan casos oficiales de la regla 11 para varias gráficas. Cada gráfica tiene en su menú contextual, también accesible por teclado, «Exportar SVG…», «Exportar PNG…», «Exportar CSV…» y «Tabla de valores…». El menú también se abre con Shift+F10. Las curvas XY admiten zoom y desplazamiento en x y en y (teclado y rueda) y cursores A/B; el espectrograma, zoom en f. Las demás gráficas tienen lupa (+/−/0, flechas) y cursores de datos A/B. Todos los controles alcanzables con Tab tienen nombre accesible. La PSD y el espectrograma de la pestaña 5 comparten el eje de frecuencia. La pestaña 3 incluye la convolución animada; la 1, el barrido de f_m; la 2, F sobre el círculo unidad; y la 13, las regiones P_FA/P_D. Los SVG se han probado en Qt, Chromium, Cairo, Inkscape, librsvg, Firefox, WebKit, PDF, pdfLaTeX y en la ruta de impresión CUPS con impresora virtual. Cada gráfica §19 nueva tiene al menos un caso oficial de la regla 11 resuelto por el motor (ES-143a, ES-172..178). El 2026-12-19 la suite local daba 1897 tests (cifra histórica).
@@ -15,7 +15,7 @@
 
 ## Auditoría documental 2026-12-11
 
-La especificación maestra §§34–41 reconcilia código, continuaciones UPC y fronteras entre Señales, TRS 230918, Comunicaciones, Circuitos y Aerospace. Las cifras de pruebas anteriores a esta rama (186 en 2026-10-23, 127 en 2026-10-16) son snapshots históricos fechados; el total vigente ejecutado en el cierre es de 373. La UI actual tiene 17 pestañas (catálogo canónico: `SIGNALS_UI_TABS.md`); los nombres internos de transmisión no deben confundirse con la asignatura oficial TRS (Tractament del Senyal).
+La especificación maestra §§34–41 reconcilia código, continuaciones UPC y fronteras entre Señales, TRS 230918, Comunicaciones, Circuitos y Aerospace. Las cifras de pruebas anteriores a esta rama (186 en 2026-10-23, 127 en 2026-10-16) son snapshots históricos fechados; el cierre de aquella rama ejecutó 373 (hoy, 4215). La UI actual tiene 17 pestañas (catálogo canónico: `SIGNALS_UI_TABS.md`); los nombres internos de transmisión no deben confundirse con la asignatura oficial TRS (Tractament del Senyal).
 
 ## 1. Principios Arquitectónicos y Reglas de Implementación
 
@@ -26,14 +26,13 @@ Para auditar y revisar este laboratorio de forma rigurosa, se deben considerar l
    - Los algoritmos resuelven familias matemáticas generales y arbitrarias de forma determinista.
    - Un cambio en los parámetros, orden o números produce el resultado matemáticamente exacto de forma independiente de los documentos originales.
 
-2. **Cero dependencias externas obligatorias (Pure Python con Numerical Backend Adapter):**
-   - El entorno base no requiere NumPy ni SciPy para funcionar.
+2. **Núcleo numérico en Python puro (Numerical Backend Adapter):**
+   - El entorno base no requiere NumPy ni SciPy (la única dependencia obligatoria del paquete es PySide6). Los módulos simbólicos y de extremos de DTFT usan además SymPy.
    - Toda la algoritmia matemática pesada (FFT Cooley-Tukey radix-2, IDFT, algoritmo de Durand-Kerner para raíces complejas en plano Z/S, convolución polinómica, ventanas con función Bessel modificada $I_0$, transformación bilineal con predistorsión $\Omega = \tan(\pi F)$, Media Aritmético-Geométrica (AGM) para integrales elípticas de filtros Cauer, algoritmo de Goertzel y promediado de Welch) está implementada en Python estándar puro en `domain/signals/`.
    - Si NumPy está instalado en el entorno, `BackendAdapter` lo detecta de forma transparente para aceleración vectorial, pero las pruebas registradas en `SIGNALS_LAB.md` pasan en pure-Python en la medición local de 2026-10-23 (186 pruebas; el "100% de 91" es un snapshot de 2026-10-16, no un recuento vigente).
 
-3. **Aislamiento absoluto de ramas (`git worktree`):**
-   - El desarrollo se realiza de forma estricta e independiente en una rama de trabajo aislada (hoy `signals/lab-complete`; el desarrollo histórico ocurrió en `claude/signals-lab`).
-   - Las ramas `main` y `claude/circuits-continuacion` permanecen completamente intactas e inalteradas.
+3. **Ramas de trabajo:**
+   - El desarrollo se realiza en una rama aparte de `main` (hoy `claude/modest-heisenberg-2ash32`; antes `signals/lab-complete` y `claude/signals-lab`).
 
 4. **Sistema de pruebas en tres niveles:**
    - **Nivel A — Pruebas Unitarias Aisladas** (`test_signals_domain_core.py`, 11 tests): validación de modelos de señal, ejes temporales/muestrales, generadores básicos y operaciones matemáticas elementales.
@@ -44,7 +43,7 @@ Para auditar y revisar este laboratorio de forma rigurosa, se deben considerar l
 
 ## 2. Inventario Exhaustivo Módulo por Módulo (`domain/signals/`)
 
-A continuación se detalla cada uno de los **25 apartados de módulos de dominio** en `src/academic_core/domain/signals/`, sin omitir ninguna función ni clase:
+A continuación se describen 25 de los 97 módulos de `src/academic_core/domain/signals/` (el núcleo inicial). No es un inventario completo: el catálogo de todas las funciones públicas, generado desde el código, está en [`SIGNALS_FUNCTION_INVENTORY.md`](SIGNALS_FUNCTION_INVENTORY.md). Las firmas listan los nombres de los parámetros, sin valores por defecto.
 
 ### 2.1 `model.py` — Estructuras Fundamentales de Señal y Eje
 - **`SignalKind(str, Enum)`**: Tipos canónicos de señal:
@@ -68,29 +67,29 @@ A continuación se detalla cada uno de los **25 apartados de módulos de dominio
 
 ### 2.3 `library.py` — Biblioteca Canónica de Formas de Onda
 Generadores analíticos parametrizados:
-- `unit_step_t(A, t0, dt, t_start, t_end)` / `unit_step_n(A, n0, start, count)`: Escalón unitario continuo $A \cdot u(t - t_0)$ y discreto $A \cdot u[n - n_0]$.
-- `delta_t(A, t0, dt, t_start, t_end)` / `delta_n(A, n0, start, count)`: Impulso de Dirac analógico ponderado por área $A/\Delta t$ y delta de Kronecker discreta $A \cdot \delta[n - n_0]$.
-- `rect_pulse_t(A, t0, T, dt, t_start, t_end)` / `pulse_pL(A, n0, L, start, count)`: Pulso rectangular continuo $\Pi((t - t_0)/T)$ y pulso rectangular discreto $p_L[n - n_0]$.
+- `unit_step_t(t0, dt, t_start, t_end)` / `unit_step_n(n0, start, count)`: Escalón unitario continuo $A \cdot u(t - t_0)$ y discreto $A \cdot u[n - n_0]$.
+- `delta_t(t0, dt, t_start, t_end)` / `delta_n(n0, start, count)`: Impulso de Dirac analógico ponderado por área $A/\Delta t$ y delta de Kronecker discreta $A \cdot \delta[n - n_0]$.
+- `rect_pulse_t(A, t0, T, dt, t_start, t_end)` / `pulse_pL(L, n0, padding_left, padding_right)`: Pulso rectangular continuo $\Pi((t - t_0)/T)$ y pulso rectangular discreto $p_L[n - n_0]$.
 - `tri_pulse_t(A, t0, T, dt, t_start, t_end)`: Pulso triangular continuo $\Lambda((t - t_0)/T)$.
 - `sinc_t(A, t0, T, dt, t_start, t_end)`: Pulso sinc normalizado continuo $A \cdot \frac{\sin(\pi x)}{\pi x}$ con $x = (t - t_0)/T$ y $\text{sinc}(0) = 1.0$.
-- `exponential_t(A, tau, dt, t_start, t_end)` / `exponential_n(A, a, start, count)`: Exponencial causal continua $A e^{-t/\tau} u(t)$ y discreta $A a^n u[n]$.
+- `exponential_t(A, tau, dt, t_start, t_end)` / `exponential_n(a, n0, start, count, bilateral)`: Exponencial causal continua $A e^{-t/\tau} u(t)$ y discreta $A a^n u[n]$.
 - `cosine_t` / `cosine_n` / `sine_t` / `sine_n`: Senoides continuas y discretas parametrizadas por amplitud $A$, frecuencia ordinaria ($f_0$ o $F_0 = f_0/f_m$), fase inicial y offset.
-- `tooth_n(A, L, start, count)`: Diente de sierra discreto normalizado de la práctica P2.
-- `sample_signal(analog_sig, fm)`: Muestreador ideal que convierte una `SignalKind.ANALOG_MODEL` en `SignalKind.DIGITAL`.
+- `tooth_n(L, n0, padding_left, padding_right)`: Pulso en diente descendente $1 - (n-n_0)/L$ sobre $L$ muestras (práctica P2).
+- `sample_signal(signal, fm, t_start, t_end)`: Muestreador ideal que convierte una `SignalKind.ANALOG_MODEL` en `SignalKind.DIGITAL`.
 
 ### 2.4 `conv.py` — Utilidades Espectrales y Límites de Convolución
-- Conversiones de escala de frecuencia: `f_to_F(f, fm)`, `F_to_f(F, fm)`, `F_to_k(F, N)`, `k_to_F(k, N)`, `k_to_f(k, N, fm)`.
-- Conversiones logarítmicas: `mag_to_db(m, href)`, `db_to_mag(db, href)`, `power_to_db(p, pref)`, `db_to_power(db, pref)`.
-- Plegado espectral: `fold_frequency(F)` (reduce cualquier frecuencia normalizada $F$ al intervalo simétrico fundamental $[-0.5, 0.5]$), `apparent_frequency(f, fm)` (frecuencia aparente resultante tras aliasing de muestreo en $[0, f_m/2]$).
-- Límites de soporte: `linear_conv_bounds(n1_start, n1_len, n2_start, n2_len)` devuelve `(n_start, total_length)` para convolución discreta. `analog_conv_bounds` para soporte continuo.
+- Conversiones de escala de frecuencia: `f_to_F(f_hz, fm_hz)`, `F_to_f(F, fm_hz)`, `F_to_k(F, N)`, `k_to_F(k, N)`, `k_to_f(k, N, fm_hz)`.
+- Conversiones logarítmicas: `mag_to_db(mag, href)`, `db_to_mag(db, href)`, `power_to_db(power, pref)`, `db_to_power(db, pref)`.
+- Plegado espectral: `fold_frequency(F)` (reduce cualquier frecuencia normalizada $F$ al intervalo simétrico fundamental $[-0.5, 0.5]$), `apparent_frequency(f_hz, fm_hz)` (frecuencia aparente resultante tras aliasing de muestreo en $[0, f_m/2]$).
+- Límites de soporte: `linear_conv_bounds(n_x_ini, L_x, n_h_ini, L_h)` devuelve `(n_ini, n_fin, longitud)` para convolución discreta. `analog_conv_bounds` para soporte continuo.
 
 ### 2.5 `conv_view.py` — Convolución Discreta y Regímenes Temporales
-- **`linear_convolve_discrete(sig1, sig2)`**: Convolución lineal $z[n] = (x * y)[n]$ con cálculo exacto del nuevo eje muestral $n_{\text{ini}} = n_{1,\text{ini}} + n_{2,\text{ini}}$ y longitud $L_z = L_1 + L_2 - 1$.
-- **`circular_convolve_discrete(sig1, sig2, N)`**: Convolución circular módulo $N$ $z[n] = (x \circledast_N y)[n]$ implementada vía IDFT de productos espectrales.
+- **`linear_convolve_discrete(x, h)`**: Convolución lineal $z[n] = (x * y)[n]$ con cálculo exacto del nuevo eje muestral $n_{\text{ini}} = n_{1,\text{ini}} + n_{2,\text{ini}}$ y longitud $L_z = L_1 + L_2 - 1$.
+- **`circular_convolve_discrete(x_vals, h_vals, N)`**: Convolución circular módulo $N$ $z[n] = (x \circledast_N y)[n]$ calculada por la suma directa módulo $N$; devuelve también la convolución lineal y las muestras solapadas.
 - **`exponential_step_regimes(L, a, count)`**: Solución analítica con descomposición en regímenes temporales de la convolución canónica de examen $p_L[n] * (a^n u[n])$: régimen transitorio de subida ($0 \le n < L$) y régimen permanente de decaimiento ($n \ge L$).
 
 ### 2.6 `lti.py` — Sistemas LTI, Eco, Reverberación y Propiedades
-- **`verify_discrete_system_properties(system_func, test_signals)`**: Comprobación algorítmica de:
+- **`verify_discrete_system_properties(system_fn, test_len, seed)`**: Comprobación algorítmica de:
   - Linealidad (principio de superposición: $T\{a x_1 + b x_2\} == a T\{x_1\} + b T\{x_2\}$).
   - Invarianza temporal ($T\{x[n-n_0]\} == y[n-n_0]$).
   - Causalidad ($x_1[n] = x_2[n], \forall n \le n_0 \implies y_1[n] = y_2[n], \forall n \le n_0$).
@@ -100,7 +99,7 @@ Generadores analíticos parametrizados:
 - **`make_inverse_canceler(a, L)`**: Síntesis del filtro inverso exacto $H_{\text{inv}}(z) = \frac{1}{1 + a z^{-L}}$ con verificación formal de estabilidad ($|a| < 1$).
 
 ### 2.7 `transfer_function.py` — Funciones de Transferencia en Planos Z y S, Residuos y Fourier
-- **`find_polynomial_roots(poly_coeffs)`**: Solucionador de raíces polinómicas complejas mediante el algoritmo determinista de Durand-Kerner (sin requerir NumPy/SciPy).
+- **`find_polynomial_roots(coeffs)`**: Solucionador de raíces polinómicas complejas mediante el algoritmo determinista de Durand-Kerner (sin requerir NumPy/SciPy).
 - **`TransferFunctionZ(b, a)`**: Función de transferencia discreta $H(z) = \frac{\sum b_k z^{-k}}{\sum a_k z^{-k}}$.
   - Polos y ceros calculados con precisión flotante.
   - Radio de convergencia ($\text{ROC}$) y veredicto formal de estabilidad ($|p_k| < 1, \forall k$).
@@ -152,7 +151,7 @@ Generadores analíticos parametrizados:
 ### 2.11 `sampling.py` — Muestreo, Aliasing y Reconstrucción
 - **`ReconstructorKind(str, Enum)`**: `IDEAL_SINC` (reconstructor de Whittaker-Shannon), `ZERO_ORDER_HOLD` (retenedor de orden cero $\text{ZOH}$), `LINEAR_TRIANGULAR` (interpolador lineal triangular).
 - **`evaluate_sampling_nyquist(signal_frequencies, fm_hz) -> SamplingVerdict`**: Evaluación del criterio de Nyquist ($f_m > 2 f_{\max}$), detección de aliasing y cálculo de las frecuencias aparentes plegadas en $[0, f_m/2]$.
-- **`reconstruct_continuous(digital_sig, reconstructor, t_points)`**: Reconstrucción analítica continua en cualquier cuadrícula temporal $t$.
+- **`reconstruct_continuous(discrete_signal, reconstructor, dt_fine, t_start, t_end)`**: Reconstrucción analítica continua en cualquier cuadrícula temporal $t$.
 
 ### 2.12 `spectrum.py` — Análisis Espectral Directo
 - **`sv_trf(x, F_grid, n_indices)`**: Evaluación vectorial exacta de la Transformada de Fourier de Tiempo Discreto (DTFT) en una malla arbitraria de frecuencias $F$:
@@ -161,7 +160,7 @@ Generadores analíticos parametrizados:
 - **`compute_spectrum(signal, N, shift_zero_to_center) -> SpectrumResult`**: Espectro DFT/FFT con cálculo simultáneo de frecuencias normalizadas $F \in [0, 1)$, frecuencias ordinarias $f$ en Hz, magnitudes lineales, magnitudes en dB respecto al máximo y fases desenrolladas. Método `find_peaks` para detección de armónicos.
 
 ### 2.13 `spectral_read.py` — Inferencia Inversa de Espectros de Examen (P1/P2/Final)
-- **`solve_inverse_spectrum(tone_readings, N, fm_hz, delta_k_null) -> InverseReadingResult`**:
+- **`solve_inverse_spectrum(N, peaks, nulls, sidelobes, fm, window_hint, L_hint, null_order, triangular_length_offset) -> InverseReadingResult`**:
   - Resuelve el problema inverso clásico de examen: a partir de las lecturas visuales de picos $|X[k_p]|$ y posición del primer cero $\Delta k_{\text{null}}$, deduce:
     1. Familia de la ventana utilizada (Rectangular si lóbulo $\approx -13\text{ dB}$, Triangular si $\approx -26.5\text{ dB}$, Hann si $\approx -31.5\text{ dB}$, Hamming si $\approx -43\text{ dB}$, Blackman si $\approx -58\text{ dB}$).
     2. Longitud temporal de la ventana $L \approx \frac{\text{factor} \cdot N}{\Delta k_{\text{null}}}$.
@@ -174,17 +173,17 @@ Generadores analíticos parametrizados:
 - **`evaluate_windowed_sinusoids_dtft`** / **`evaluate_windowed_sinusoids_dft`**: Evaluación continua y discreta exacta de tonos sinusoides enventanados modelando fuga espectral (*spectral leakage*) y escalonamiento espectral (*scalloping loss*).
 
 ### 2.15 `matched.py` — Filtro Adaptado, Correlación y Telemetría Radar
-- **`auto_correlation(sig)`** / **`cross_correlation(sig1, sig2)`**: Correlación discreta calculada eficientemente en dominio frecuencial con relleno de ceros ($N \ge L_1 + L_2 - 1$). Cumple simetría hermítica $r_{xy}[\tau] = r_{yx}^*[-\tau]$ y valor central igual a la energía $r_x[0] = E_x$.
-- **`matched_filter_detect(received, target_pulse, threshold)`**: Detección óptima de pulsos bajo criterio de máxima relación señal-a-ruido de salida (Cauchy-Schwarz) con respuesta impulsional conjugada e invertida en el tiempo:
+- **`auto_correlation(x)`** / **`cross_correlation(x, y)`**: Correlación discreta $x * y^*(-n)$ calculada como convolución con la señal reflejada y conjugada. El valor central de la autocorrelación es la energía $r_x[0] = E_x$.
+- **`matched_filter_detect(received, symbol_0, symbol_1, decision_sample)`**: Detección binaria con filtro adaptado al símbolo $s_0$; la respuesta impulsional es conjugada e invertida en el tiempo y la decisión se toma en el instante de muestreo:
   $$h_{\text{matched}}[n] = s^*[L - 1 - n]$$
-- **`estimate_channel_delay(transmitted, received)`**: Estimador de retardo temporal $D$ y factor de atenuación de canal $\alpha$ mediante búsqueda del pico de correlación cruzada.
-- **Telemetría Radar Doppler**: Cálculo de distancia $d = \frac{c \cdot \tau}{2}$ y velocidad radial del objetivo $v = \frac{f_d \cdot c}{2 f_0}$.
+- **`estimate_channel_delay(transmitted, received, fm, dft_N)`**: Retardo y factor de atenuación del canal a partir del pico de la correlación calculada con DFT, avisando si $N$ es demasiado corto (aliasing circular).
+- El Doppler radar de ida y vuelta está en el módulo aparte `radar_doppler.py`.
 
 ### 2.16 `modulation.py` — Modulación AM y Multiplexación FDM
-- **`modulate_am(message, carrier_fc, modulation_index, fm)`**: Modulación de amplitud en doble banda lateral con portadora (AM comercial) o portadora suprimida (DSB-SC).
-- **`demodulate_am(modulated, carrier_fc, fm)`**: Demodulación coherente con detección síncrona y filtrado paso bajo.
-- **`FDMChannel(channel_id, carrier_fc_hz, bandwidth_hz)`**: Definición de canal multiplexado en frecuencia.
-- **`check_fdm_spectral_overlap(channels, fm_hz) -> FDMReport`**: Comprobador formal de colisiones o solapamientos espectrales en el intervalo discreto normalizado $F \in [-0.5, 0.5] \pmod 1$.
+- **`modulate_am(signal, f0_hz)`**: Multiplica la señal por la portadora $\cos(2\pi f_0 t)$. Los índices de modulación y las variantes AM/DSB-SC están en `trs_analog.py`.
+- **`demodulate_am(modulated, f0_hz, bandwidth_hz)`**: Demodulación coherente: producto por $2\cos(2\pi f_0 t)$ y paso bajo sinc de ancho `bandwidth_hz`.
+- **`FDMChannel(name, bandwidth_hz, carrier_hz, amplitude)`**: Canal multiplexado en frecuencia.
+- **`check_fdm_spectral_overlap(channels, fm_hz) -> FDMReport`**: Comprobador de solapamientos entre las bandas $[f_c - B, f_c + B]$ de los canales en banda base $[0, f_m/2]$.
 
 ### 2.17 `multirate.py` — Diezmado, Interpolación y Remuestreo Racional
 - **`downsample(signal, factor_M, anti_alias=True) -> Signal`**: Submuestreo por factor entero $M$. Si `anti_alias=True`, aplica previamente un filtro FIR paso bajo lineal sinc con ventana Hamming ($F_c = \frac{0.5}{M}$).
@@ -280,7 +279,7 @@ No cubre: tipos erróneos (una cadena donde va un número), ni el coste de un c�
 
 ## 3. Fachada de la Aplicación: `SignalsService`
 
-La capa de aplicación expone todas las capacidades del dominio a través de [`SignalsService`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/application/signals_service.py), accesible de forma global en la aplicación mediante:
+La capa de aplicación expone las capacidades del dominio a través de [`SignalsService`](../../src/academic_core/application/signals_service.py), accesible de forma global en la aplicación mediante:
 
 ```python
 from academic_core.application import AcademicApp
@@ -290,14 +289,14 @@ app = AcademicApp()
 signals = app.signals
 ```
 
-### Catálogo de Métodos de `SignalsService`:
-- `signals.linear_convolve(sig1, sig2)`: Convolución discreta lineal.
-- `signals.circular_convolve(sig1, sig2, N)`: Convolución discreta circular.
-- `signals.evaluate_regimes(L, a, count)`: Regímenes de convolución $p_L * a^n u[n]$.
+### Métodos principales de `SignalsService` (selección; la clase tiene 264 métodos públicos):
+- `signals.linear_convolve(x, h)`: Convolución discreta lineal.
+- `signals.circular_convolve(x, h, N)`: Convolución discreta circular.
+- `signals.evaluate_regimes(arg1, arg2, count)`: Regímenes de convolución $p_L * a^n u[n]$.
 - `signals.evaluate_sampling(frequencies, fm)`: Veredicto de muestreo y aliasing de Nyquist.
-- `signals.reconstruct(digital_sig, reconstructor, t_points)`: Reconstrucción continua.
+- `signals.reconstruct(digital_sig, reconstructor, dt_fine, t_start, t_end)`: Reconstrucción continua.
 - `signals.compute_spectrum(sig, N)`: DFT/FFT con espectro sincronizado en Hz y normalizado.
-- `signals.solve_inverse_spectrum(readings, N, fm)`: Inferencia de parámetros desde espectro de examen.
+- `signals.solve_inverse_spectrum(N, peaks, nulls, sidelobes, fm, window_hint, L_hint)`: Inferencia de parámetros desde espectro de examen.
 - `signals.design_fir_window(cutoff_F, L, window_kind, filter_type, beta)`: Síntesis FIR por ventanas.
 - `signals.design_fir_frequency_sampling(cutoff_F, N)`: Síntesis FIR por muestreo frecuencial.
 - `signals.estimate_firpm_order(template)`: Estimación de orden mínimo Parks-McClellan.
@@ -306,13 +305,13 @@ signals = app.signals
 - `signals.estimate_iir_order(template, family)`: Orden mínimo Butterworth, Chebyshev I o Cauer.
 - `signals.matched_filter_detect(received, pulse, threshold)`: Filtro adaptado y decisión.
 - `signals.estimate_channel_delay(transmitted, received)`: Estimación de retardo temporal de canal.
-- `signals.modulate_am(message, carrier_fc, m, fm)`: Modulación AM.
-- `signals.demodulate_am(modulated, carrier_fc, fm)`: Demodulación coherente AM.
-- `signals.check_fdm_overlap(channels, fm)`: Verificación de solapamiento en multiplexación FDM.
-- `signals.verify_system(func, test_signals)`: Verificación de propiedades de sistemas LTI.
+- `signals.modulate_am(signal, f0_hz)`: Modulación AM.
+- `signals.demodulate_am(signal, f0_hz, cutoff_hz, bandwidth_hz)`: Demodulación coherente AM.
+- `signals.check_fdm_overlap(channels, fm_hz)`: Verificación de solapamiento en multiplexación FDM.
+- `signals.verify_system(system_fn, test_length)`: Verificación de propiedades de sistemas LTI.
 - `signals.downsample(signal, factor_M, anti_alias)`: Decimación temporal.
 - `signals.upsample(signal, factor_L, anti_image)`: Expansión e interpolación temporal.
-- `signals.resample_rational(signal, up_L, down_M)`: Remuestreo racional $L/M$.
+- `signals.resample_rational(signal, up_factor_L, down_factor_M)`: Remuestreo racional $L/M$.
 - `signals.quantize(signal, num_bits, v_min, v_max)`: Cuantización uniforme y análisis SQNR.
 - `signals.compute_stft(signal, window_length, hop_size, n_fft, window_kind)`: Transformada STFT 2D.
 - `signals.compute_spectrogram(signal, window_length, hop_size, n_fft, window_kind)`: Espectrograma en dB.
@@ -321,10 +320,10 @@ signals = app.signals
 - `signals.detect_dtmf(signal)`: Detector de tonos DTMF por Goertzel.
 - `signals.estimate_psd_welch(signal, segment_length, overlap_fraction)`: Estimador Welch de PSD.
 - `signals.calculate_db(ratio)`: Calculadora de razón a decibelios.
-- `signals.spectral_resolution(L, fm, window_kind)`: Calculadora de resolución frecuencial.
-- `signals.filter_tolerances(alpha_p, alpha_a)`: Conversor de tolerancias de filtro.
-- `signals.da_aperture_compensation(f, fm, reconstructor)`: Ecualizador de apertura D/A.
-- `signals.effective_duration(tau, attenuation_ratio)`: Duración temporal efectiva.
+- `signals.spectral_resolution(L, fm_hz, window_kind)`: Calculadora de resolución frecuencial.
+- `signals.filter_tolerances(alpha_p_db, alpha_a_db)`: Conversor de tolerancias de filtro.
+- `signals.da_aperture_compensation(f_hz, fm_hz, reconstructor)`: Ecualizador de apertura D/A.
+- `signals.effective_duration(tau_seconds, attenuation_ratio)`: Duración temporal efectiva.
 
 ---
 
@@ -376,30 +375,30 @@ El catálogo actual contiene 23 widgets nativos (`QPainter`) y 18 exportadores v
     - Acotación visual del Margen de Desvanecimiento (Fade Margin), resaltado en verde (enlace viable) o rojo (no viable).
 
 ### 4.2 Panel Interactivo de 17 pestañas (`SignalsLabPanel`)
-Implementado en [`src/academic_core/ui/signals_lab.py`](file:///C:/Users/dmart/Documents/AcademicCore-signals/src/academic_core/ui/signals_lab.py), cuenta con divisor responsive `QSplitter` en cada pestaña con controles a la izquierda, pestañas gráficas especializadas en la parte superior derecha y el informe analítico inferior:
+Implementado en [`src/academic_core/ui/signals_lab.py`](../../src/academic_core/ui/signals_lab.py), cuenta con divisor responsive `QSplitter` en cada pestaña con controles a la izquierda, pestañas gráficas especializadas en la parte superior derecha y el informe analítico inferior:
 1. **1. Muestreo y Aliasing**: Muestras $x[n]$ con envolvente continua y espectro replicado $X_s(f)$ con detección de aliasing.
 2. **2. Sistemas LTI y Plano Z**: Diagrama de polos/ceros/ROC en plano Z y diagrama de Bode de magnitud y fase.
 3. **3. Convolución**: Salida discreta $y[n]$ y descomposición en regímenes temporales de solapamiento.
 4. **4. Diseño de Filtros**: Plantilla de tolerancia de magnitud $|H(F)|$ y lectura espectral de lóbulos de ventana.
 5. **5. Radar y Filtro Adaptado**: Pico de correlación cruzada $r_{xy}[\tau]$ y espectrograma STFT 2D del eco recibido.
-6. **6. Cuantización ADC y SQNR**: Curva escalera de cuantización $Q(x)$, diente de sierra del error $e(x)$ y telemetría de bits/SQNR.
+6. **6. Cuantización ADC**: Curva escalera de cuantización $Q(x)$, diente de sierra del error $e(x)$ y telemetría de bits/SQNR.
 7. **7. Modulación y FDM**: Distribución de portadoras, anchos de banda, bandas de guarda y verificación gráfica de colisiones espectrales.
-8. **8. Comunicaciones digitales: Constelaciones I/Q y BER**: Selector interactivo de modulaciones (BPSK a 64-QAM), simulación estocástica del canal AWGN y curvas waterfall de BER vs $E_b/N_0$ con el límite de Shannon.
-9. **9. Comunicaciones digitales: Banda Base y Ojo**: Generación de códigos de línea (NRZ, RZ, Manchester, AMI), pulsos Nyquist (RC y RRC) y visualización del Diagrama de Ojo con márgenes de ruido y jitter.
-10. **10. Comunicaciones: Ruido y Enlace RF**: Cascada de Friis multietapa, cálculo exhaustivo del balance de enlace (EIRP, pérdidas de trayectoria, sensibilidad, margen) y Carta de Smith RF para adaptación.
+8. **8. TRS: Constelaciones I/Q y BER**: Selector interactivo de modulaciones (BPSK a 64-QAM), simulación estocástica del canal AWGN y curvas waterfall de BER vs $E_b/N_0$ con el límite de Shannon.
+9. **9. TRS: Banda Base y Ojo**: Generación de códigos de línea (NRZ, RZ, Manchester, AMI), pulsos Nyquist (RC y RRC) y visualización del Diagrama de Ojo con márgenes de ruido y jitter.
+10. **10. TRS: Ruido y Enlace RF**: Cascada de Friis multietapa, cálculo exhaustivo del balance de enlace (EIRP, pérdidas de trayectoria, sensibilidad, margen) y Carta de Smith RF para adaptación.
 11. **11. Laboratorio Acústico y Audio Real**: WAV, tonos/chirp/ruido, aliasing audible, cuantización/dither, filtros, DTMF y reproducción.
-12. **12. Síntesis de Fourier y Gibbs**: síntesis por armónicos, ventanas/suavizado, sobreoscilación de Gibbs y demostrador de incertidumbre de Gabor.
-13. **13. Procesos, Detección y Estimación**: escena AR(1) sembrada (autocorrelación teórica vs estimada) y prestaciones analíticas de detección binaria.
+12. **12. Síntesis de Fourier y Fenómeno de Gibbs**: síntesis por armónicos, ventanas/suavizado, sobreoscilación de Gibbs y demostrador de incertidumbre de Gabor.
+13. **13. Procesos, Deteccion y Estimacion**: escena AR(1) sembrada (autocorrelación teórica vs estimada) y prestaciones analíticas de detección binaria.
 14. **14. Wiener y Filtrado Adaptativo**: diseño de Wiener causal y adaptación NLMS sobre señal deseada conocida.
-15. **15. Transformadas y Compresión**: DWT Haar/db2 con error de reconstrucción, PSNR de imagen DCT y coeficientes LPC.
+15. **15. Transformadas y Compresion**: DWT Haar/db2 con error de reconstrucción, PSNR de imagen DCT y coeficientes LPC.
 16. **16. OFDM, FEC y MIMO**: BER OFDM sembrada por modulación/SNR/CSI y capacidad MIMO del canal de ejemplo.
-17. **17. Sincronización, Sensores y Punto Fijo**: CFO por Kay y PLL, haz DAS a un ángulo dado y error de FIR en punto fijo.
+17. **17. Sincronizacion, Sensores y Punto Fijo**: CFO por Kay y PLL, haz DAS a un ángulo dado y error de FIR en punto fijo.
 
 ---
 
 ## 5. Batería Completa de Verificación y Auditoría
 
-Las suites disponibles contienen casos de aceptación de exámenes, análisis de SIS, comunicaciones y módulos gráficos. La existencia de identificadores ES-01…ES-40 no significa que los 40 casos estén actualmente certificados; véase la reconciliación de §§34–41 de la especificación maestra.
+Esta sección conserva la primera verificación del laboratorio; el comando y el resultado de abajo son históricos (la batería actual es `python -m pytest tests/test_signals*.py tests/test_architecture.py`, con los recuentos de la cabecera). Las suites disponibles contienen casos de aceptación de exámenes, análisis de SIS, comunicaciones y módulos gráficos. La existencia de identificadores ES-01…ES-40 no significa que los 40 casos estén actualmente certificados; véase la reconciliación de §§34–41 de la especificación maestra.
 
 ### Ejecución de las Pruebas:
 Para reproducir la verificación completa, ejecute el siguiente comando en el terminal:
@@ -432,7 +431,7 @@ tests\test_signals_exhaustive_audit.py ......................            [100%]
 
 ---
 
-## 6. Auditoría Exhaustiva de Calidad y Endurecimiento Matemático (Octubre 2026)
+## 6. Auditoría Exhaustiva de Calidad y Endurecimiento Matemático (Octubre 2026, registro histórico)
 
 Tras una auditoría integral línea a línea del código de dominio, aplicación e interfaz gráfica de la rama `claude/signals-lab`, se identificaron y subsanaron los siguientes aspectos para garantizar máxima resiliencia técnica:
 
