@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-23 — Desarrollo con fórmulas en Física (UI-9, FI-2), en la rama `ui/qml-base`
+
+- 149 operaciones más enseñan la ley, la misma con los números y el resultado: 250 de 332. Una línea que no coincide con el motor no se enseña. `domain/circuits/physics/desarrollo*.py`.
+- Arreglado en el motor, y **cambia también en la app de widgets**:
+  - intercambiador de flujo cruzado: la correlación dividía por NTU^0,22 en vez de multiplicar (con NTU = 5 daba 0,53 en vez de 0,78);
+  - bola de billar: la aceleración restaba el rozamiento en vez de sumarlo;
+  - sistema óptico ABCD: las focales anterior y posterior salían intercambiadas;
+  - umbral de producción: la cantidad de movimiento salía dividida por c una vez de más;
+  - aleta más fría que el fluido: la eficiencia salía 0.
+- Comprobado en Linux (`offscreen`) por ficheros, sin la suite completa ni CI. Lo que falta: `docs/roadmap/PENDIENTES_MOTOR_REDISENO_UI.md`, «Laboratorio de Física».
+
 ## 2026-12-23 — Dibujos y gráficas de Física en QML (UI-9), en la rama `ui/qml-base`
 
 - Dibujo a escala de la situación en 18 operaciones (fuerzas, rayos, líneas de campo, cortante y flector, círculo de Mohr) y gráfica con sus puntos marcados en otras 14. `application/physics_{sketches,charts}.py`, `ui/qml_sketch.py`, `ui/qml/PhysSketch.qml`.

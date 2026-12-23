@@ -1233,13 +1233,15 @@ Ruta `learn/physics`. Todo sale del motor (`domain/circuits/physics`); los datos
 | Resultado, sello, hipótesis, avisos, magnitudes e informe para copiar | `PhysResult.qml` | hecho |
 | Mover un dato y ver la curva; hallar el dato que da un resultado; propagar los errores de medida | `physics_desk.py`, `PhysPlay.qml` | hecho para datos que son un número. La búsqueda dice el tramo mirado: fuera de él puede haber más soluciones. Los errores se suman en cuadratura, sin correlación |
 | Gráfica con sus puntos marcados | motor y `physics_charts.py` | 38 operaciones (65 casos): 24 la traen del motor y 14 se dibujan con sus resultados (movimiento, oscilaciones, ciclos, RC y RL, rendijas, histéresis). Las superficies no se enseñan |
-| Desarrollo con fórmulas | motor | 101 operaciones; las otras 231 solo cuentan el método en una frase (FI-2) |
+| Desarrollo con fórmulas: la ley, con los números y el resultado | motor y `physics/desarrollo*.py` | 250 operaciones: 101 las traen del motor y 149 salen de tablas de fórmulas. Cada línea se evalúa y, si no da lo que el motor, no se enseña. Las otras 82 solo cuentan el método: cálculo numérico (trazado de rayos, Seidel, Navier-Stokes, integradores), tablas, niveles moleculares de orden alto, colisiones relativistas de varios cuerpos y parte de las ondas planas (FI-2) |
 | Dibujo de la situación (fuerzas, rayos, líneas de campo, diagramas de viga, Mohr) | `physics_sketches.py`, `ui/qml_sketch.py`, `PhysSketch.qml` | 18 operaciones. Las demás no tienen: dioptrio, dipolo, hidrostática, satélites, equilibrio en 3D, circuitos… |
 | «Datos medidos»: tabla o CSV, errores por columna, valor o tanto por ciento, transformar cada eje, 16 leyes, parámetros con su error, χ², residuos, comparar con el aceptado, informe | `physics/ajuste_leyes.py`, `physics_data.py`, `ui/qml_physics_data.py`, `PhysData.qml` | hecho. El significado sale de las unidades (78 combinaciones de ley y magnitudes): con otras se da solo el ajuste. No hay ajuste de una fórmula escrita por el usuario ni correlación entre errores |
 | 12 prácticas con datos simulados, que lo dicen | `physics_data.py` | hecho; no son medidas reales |
 | Ejercicios y paso al cuaderno de errores | — | falta |
 
 El sello de `mareas_potencial_efectivo` y `aberracion_esferica_lente` sale como «aproximado» con sus datos de ejemplo; el resto, «comprobado» (es lo que dice el propio motor, no una validación externa). Los valores de `tests/test_physics_desk.py` se contrastan con la fórmula cerrada en unos pocos casos con nombre, no con problemas oficiales.
+
+Las fórmulas de `desarrollo*.py` coinciden con el motor en los casos de ejemplo y con los datos cambiados al azar, y SymPy lee cada línea y le sale el resultado escrito (`tests/test_fisica_desarrollo.py`). Eso contrasta fórmula y motor entre sí; no son problemas oficiales. Al escribirlas aparecieron cinco fallos del motor, ya corregidos (ver CHANGELOG): los ejemplos no los delataban y un test repetía la misma fórmula equivocada.
 
 El ajuste sí se contrasta con una fuente externa: los valores, desviaciones típicas y desviación residual certificados de seis conjuntos de NIST StRD (Norris, NoInt1, Pontius, DanWood, Misra1a y BoxBOD; archivos originales en `tests/nist_strd`). Cubren recta, proporcional, parábola, potencia y «se acerca a un tope» sin errores dados; las otras once leyes solo se han probado con datos simulados.
 
@@ -1579,7 +1581,7 @@ Pantallas del rediseño:
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
 | FI-1 | Fallo del motor | Menús que apuntan a operaciones inexistentes | hecho |
-| FI-2 | Falta | Paso a paso de verdad | parcial: 101 de 332 con fórmulas |
+| FI-2 | Falta | Paso a paso de verdad | parcial: 250 de 332 con fórmulas |
 | FI-3 | Existe · falta conectarlo | Mostrar las gráficas | hecho en QML (sin superficies) |
 | FI-4 | Fuera del alcance de esta fase | Detectar la operación desde el enunciado | parcial (QML) |
 
@@ -1593,7 +1595,7 @@ Pantallas del rediseño:
 
 - **Tipo:** Falta
 - **Qué hay que hacer:** Cada operación da como mucho 1 paso (194 con 1, 4 con ninguno). Matemáticas tiene una mediana de 5.
-- **Estado:** parcial: 101 operaciones enseñan sus fórmulas con números; las otras 231, una frase con el método
+- **Estado:** parcial: 250 operaciones enseñan sus fórmulas con números (solo en QML las 149 nuevas); las otras 82, una frase con el método
 
 #### FI-3 · Mostrar las gráficas
 

@@ -307,12 +307,12 @@ def calculadora_optica_matricial_abcd(entrada: dict[str, Any], traza: Trace) -> 
     # Parámetros del sistema equivalente
     if abs(C) > 1e-9:
         f_efectiva = -1.0 / C
-        focal_frontal_BFL = -A / C
-        focal_posterior_FFL = -D / C
+        focal_posterior_BFL = -A / C
+        focal_frontal_FFL = -D / C
     else:
         f_efectiva = float("inf")
-        focal_frontal_BFL = float("inf")
-        focal_posterior_FFL = float("inf")
+        focal_posterior_BFL = float("inf")
+        focal_frontal_FFL = float("inf")
 
     # Criterio de estabilidad para cavidades ópticas resonadoras periódicas: |(A + D) / 2| <= 1
     factor_estabilidad = 0.5 * (A + D)
@@ -335,8 +335,8 @@ def calculadora_optica_matricial_abcd(entrada: dict[str, Any], traza: Trace) -> 
             "A": A, "B": B, "C": C, "D": D,
             "determinante": det_M,
             "distancia_focal_efectiva_m": f_efectiva,
-            "focal_frontal_m": focal_frontal_BFL,
-            "focal_posterior_m": focal_posterior_FFL,
+            "focal_frontal_m": focal_frontal_FFL,
+            "focal_posterior_m": focal_posterior_BFL,
             "parametro_estabilidad_cavidad": factor_estabilidad,
             "cavidad_resonadora_estable": cavidad_estable,
         },

@@ -18,6 +18,7 @@ from academic_core.application.physics_charts import chart
 from academic_core.application.physics_sketches import sketch
 from academic_core.application.physics_terms import OUT, WORDS, Term, symbol, term, unit_text
 from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.desarrollo import desarrollo
 from academic_core.domain.circuits.physics.unidades import convertir, convertir_salto
 from academic_core.domain.circuits.physics.variantes import OPCIONES, VARIANTES, casos, datos
 from academic_core.errors import ValidationError
@@ -407,12 +408,21 @@ def _run(op: str, entry: dict, detail: str = "detallado"):
     return calcular({"operacion": op, "entrada": copy.deepcopy(entry), "nivel_detalle": detail})
 
 
+def _worked(op: str, entry: dict, r) -> tuple[dict, ...]:
+    """Los pasos del motor y, si solo cuentan el método, las fórmulas comprobadas de ``desarrollo``."""
+    found = steps(r.traza.steps)
+    if any(s["lines"] for s in found) or not (more := desarrollo(op, entry, r.valores)):
+        return found
+    # el motor resume el resultado en una línea: con las fórmulas delante ya sobra
+    return tuple(s | {"after": ""} for s in found) + tuple({"title": t, "before": "", "after": "", "why": "", "lines": lines, "conditions": ""} for t, lines in more)
+
+
 def solve(op: str, entry: dict, case: str = "") -> Solved:
     r = _run(op, entry)
     found = rows(op, entry, r.valores, r.unidades)
     level, name, why = _SEALS.get(r.sello.verdict, ("warn", _words(r.sello.verdict), "El motor no lo da por comprobado"))
     hyps = tuple(hypothesis(h) for h in r.hipotesis)
-    return Solved(op, case, entry, found, _best(found, op), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_line(str(a)) for a in r.avisos), steps(r.traza.steps), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
+    return Solved(op, case, entry, found, _best(found, op), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_line(str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
 
 
 def report(s: Solved) -> str:

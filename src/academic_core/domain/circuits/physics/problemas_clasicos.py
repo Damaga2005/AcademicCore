@@ -294,7 +294,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
     aleta: Q = sqrt(h*P*k*A) * theta_b * tanh(m*Lc), m = sqrt(h*P/(k*A)),
     Lc = L + A/P (longitud corregida de punta). Segundo camino: flujo en
     la base desde el perfil analitico T(x).
-    ntu_cruzado: eps = 1 - exp((exp(-NTU^0.78*Cr)-1)/(Cr*NTU^0.22)) (Cr>0);
+    ntu_cruzado: eps = 1 - exp(NTU^0.22/Cr*(exp(-Cr*NTU^0.78)-1)) (Cr>0);
     Cr=0 -> eps = 1-exp(-NTU).
     """
     modo = req(entrada, "modo")
@@ -315,7 +315,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         lc = longitud + area_t / perimetro
         calor = math.sqrt(h_conv * perimetro * k_cond * area_t) * theta_b * math.tanh(m_param * lc)
         q_max = h_conv * perimetro * lc * theta_b
-        eficiencia = calor / q_max if q_max > 0 else 0.0
+        eficiencia = calor / q_max if q_max else 0.0
         # Segundo camino: derivada numerica del perfil en la base
         def _theta(x: float) -> float:
             return theta_b * math.cosh(m_param * (lc - x)) / math.cosh(m_param * lc)
@@ -351,7 +351,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         elif ntu == 0.0:
             efectividad = 0.0
         else:
-            efectividad = 1.0 - math.exp((math.exp(-(ntu ** 0.78) * cr) - 1.0) / (cr * ntu ** 0.22))
+            efectividad = 1.0 - math.exp(ntu ** 0.22 / cr * (math.exp(-cr * ntu ** 0.78) - 1.0))
         q = efectividad * c_min * (t_h_in - t_c_in)
         t_h_out = t_h_in - q / ch
         t_c_out = t_c_in + q / cc

@@ -347,7 +347,8 @@ def rodadura_billar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     # Coeficiente de fuerza de rozamiento (Ec. 2.e6)
     factor_Fr = (5.0 * h - 2.0 * R) / (7.0 * R)
     F_r = factor_Fr * F
-    a_cm = (F - F_r) / M
+    # F_r > 0 hacia delante: por encima del punto dulce el rozamiento empuja la bola
+    a_cm = (F + F_r) / M
 
     # Altura del punto dulce (sweet spot)
     h_sweet_spot = 0.40 * R
@@ -370,9 +371,7 @@ def rodadura_billar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     # Segundo camino: equilibrio de momentos respecto al centro de masas de la bola
     # F * h - F_r * R = I_CM * alpha = (2/5)*M*R^2 * (a_CM / R)
     # y F + F_r = M * a_CM (en el convenio de fuerzas de los apuntes)
-    # Reconstruir F_r
-    Fr_camino2 = ((5.0 * h - 2.0 * R) / (7.0 * R)) * F
-    disc = abs(F_r - Fr_camino2)
+    disc = abs(F * h - F_r * R - 0.4 * M * R * a_cm) / max(abs(F) * R, 1e-300)
     sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "equilibrio_respecto_CM_bola", f"error={disc:.2e}")
 
     return {

@@ -1068,6 +1068,10 @@ SIMBOLOS_PHY: dict[str, tuple[str, str]] = {
     "ajuste_leyes.probabilidad": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
     "ajuste_leyes.rachas": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
     "ajuste_leyes.valor": ("src/academic_core/domain/circuits/physics/ajuste_leyes.py", "PHY-CORE-002"),
+    "desarrollo.Ley": ("src/academic_core/domain/circuits/physics/desarrollo.py", "PHY-CORE-002"),
+    "desarrollo.desarrollo": ("src/academic_core/domain/circuits/physics/desarrollo.py", "PHY-CORE-002"),
+    "desarrollo.evalua": ("src/academic_core/domain/circuits/physics/desarrollo.py", "PHY-CORE-002"),
+    "desarrollo.leyes": ("src/academic_core/domain/circuits/physics/desarrollo.py", "PHY-CORE-002"),
     "variantes.casos": ("src/academic_core/domain/circuits/physics/variantes.py", "PHY-CORE-003"),
     "variantes.datos": ("src/academic_core/domain/circuits/physics/variantes.py", "PHY-CORE-003"),
 }
