@@ -2272,6 +2272,12 @@ Hecho — **Cartas ASM**, dentro de «Máquinas de estados» (`application/logic
 
 Límites: 4 entradas y 32 estados. No se dibujan flechas de un estado a otro. 
 
+Hecho — **Consumo**, dentro de «Tiempos» (`application/logic_power.py`, `logic_gated_clock.py`, `logic_power_drill.py`; `ui/qml_logic_power.py`, `LogicPower.qml`). No está en la maqueta:
+
+- Contrastado contando cargas ciclo a ciclo, con `estimar_ahorro_clock_gating` y, el reloj parado, con muestras muy juntas.
+
+Límites: 8 bloques; las capacidades y las fugas se escriben, no salen del dibujo; un bloque que sigue en marcha sin trabajar gasta lo mismo; fugas iguales a cualquier tensión; apagar y encender no gasta; sin corriente de cortocircuito.
+
 Hecho — **Entre dos relojes**, dentro de «Tiempos» (`application/logic_crossing.py`, `logic_crossing_drill.py`; `ui/qml_logic_crossing.py`, `LogicCrossing.qml`). No está en la maqueta:
 
 - Se siguen todas las maneras de que acabe cada duda, no una al azar. Contrastado con las ondas escritas aparte, con `simular_cruce_dominios` (un pulso) y, con respuesta, con que en 200 parejas de relojes al azar llegue todo lo que sale, una vez y en orden.

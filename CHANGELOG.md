@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Lógica digital: consumo y reloj parado (UI-11), en la rama `ui/qml-base`
+
+- «Tiempos» tiene «Consumo»: lógica, reloj y fugas de cada bloque, y lo que se ahorra parando su reloj o apagándolo.
+- Una tarea con plazo: deprisa y parar, o despacio y con menos tensión, con la frecuencia que menos gasta.
+- El reloj parado con una AND, una OR o un latch con AND, y los pulsos que se cortan según cuándo cambie el permiso.
+- Cuatro tipos de ejercicio.
+- Pruebas: `tests/test_logic_power.py` y `tests/test_qml_logic_power.py`. Linux (`offscreen`), por ficheros; sin la suite completa ni CI.
+
 ## 2026-12-23 — Lógica digital: avisos entre dos relojes (UI-11), en la rama `ui/qml-base`
 
 - «Tiempos» tiene «Entre dos relojes»: qué ve un reloj de lo que avisa el otro, con las ondas de cada biestable y los flancos en que no se sabe.

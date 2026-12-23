@@ -180,3 +180,15 @@ oficial. Prueba: `tests/test_logic_interrupts.py`, por `application.logic_interr
 | Linköping, apartado 4 | tiempos con recursos compartidos | no soportado |
 
 En alcance, 5: 4 coinciden, 1 sin soporte, 0 fallan.
+
+## Consumo: ejemplos publicados (2026-12-23)
+
+D. Harris, transparencias de *CMOS VLSI Design*, 4.ª ed., tema 7, <https://pages.hmc.edu/harris/class/e158/lect7-power.pdf>
+(SHA-256 `871e322108e883b80e5cf7cc1e108d429ba24b711212fcf3c3ef8ee40774713f`). Prueba: `tests/test_logic_power.py`, por `application.logic_power`.
+
+| Caso | Oficial | Resultado |
+|---|---|---|
+| *Dynamic Power Example* | 27 nF, 171 nF y 6,1 W | coincide (la potencia, a un decimal); **parcial**: la suma 1 + 0,8 fF/µm la hace la prueba |
+| *Static Power Example* | 584 mA, 275 mA y 859 mW | no soportado: las fugas no se calculan por anchura y tipo de transistor |
+
+En alcance, 2: 0 resueltos enteros, 1 parcial, 1 sin soporte, 0 fallan.
