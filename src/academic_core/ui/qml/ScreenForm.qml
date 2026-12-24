@@ -95,8 +95,9 @@ Flickable {
                     required property var modelData
                     required property int index
                     width: parent.width
-                    AcText { text: (index + 1) + ". " + modelData.title; font.weight: Font.DemiBold }
-                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.text; color: Theme.secondary }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: (index + 1) + ". " + modelData.title; font.weight: Font.DemiBold }
+                    MonoText { objectName: "stepFormula"; visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: modelData.formula ?? "" }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.text; color: modelData.ok === undefined ? Theme.secondary : modelData.ok ? Theme.success_ink : Theme.error_ink }
                 }
             }
         }

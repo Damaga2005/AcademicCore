@@ -21,7 +21,7 @@ Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO
 
 ## Resumen de los puntos de la parte 3
 
-La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-24: 67 hechos o cerrados, 17 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-10, AE-13, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 5 pendientes (DG-12, CI-1, CI-15, CI-13, NX-6). «Hecho» es con sus pruebas propias, no certificado.
+La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-24: 68 hechos o cerrados, 16 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-13, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 5 pendientes (DG-12, CI-1, CI-15, CI-13, NX-6). «Hecho» es con sus pruebas propias, no certificado.
 
 | Laboratorio | Puntos | Fallos | Falta | Conectar | Validar | Fuera |
 |---|---|---|---|---|---|---|
@@ -1853,7 +1853,7 @@ Pantallas del rediseño:
 | AE-7 | Falta | Otros cuerpos centrales | hecho |
 | AE-8 | Falta | Convenciones seleccionables | en parte |
 | AE-9 | Falta | Balance con plato, NF y cascada | hecho |
-| AE-10 | Falta | Pasos del balance de enlace (traza E0) | en parte |
+| AE-10 | Falta | Pasos del balance de enlace (traza E0) | hecho |
 | AE-11 | Existe · falta conectarlo | Servicio de aplicación aeroespacial | hecho |
 | AE-12 | Existe · falta conectarlo | Unificar los tres balances de enlace | resuelto (2026-12-20) |
 | AE-13 | Fuera del alcance de esta fase | Lluvia, gases y ruido de cielo según la UIT | en parte |
@@ -1927,7 +1927,7 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** explain_satcom con los pasos que muestra la pantalla: PIRE, pérdida en espacio libre con λ, G/T, C/N₀, Eb/N₀ y margen, cada uno con la fórmula y los números, y una comprobación independiente (p. ej. C − N₀ = C/N₀).
 - **Evidencia / dónde:** AEROSPACE_LAB.md L13; solo existe la traza de órbitas (domain/execution/orbital.py).
-- **Estado:** en parte: la traza está en `domain/execution/linkbudget.py` (`tests/test_aero_e0_enlace.py`). La pantalla escribe sus propios pasos y no la usa.
+- **Estado:** hecho el 2026-12-24: la pantalla saca sus pasos de la traza (`application/aero_link_steps.py`), con fórmula, números y la comprobación por G/T; también en extremo a extremo. La traza está en `domain/execution/linkbudget.py` (`tests/test_aero_e0_enlace.py`).
 
 #### AE-11 · Servicio de aplicación aeroespacial
 
@@ -1957,7 +1957,7 @@ Pantallas del rediseño:
 - **Tipo:** Fuera del alcance de esta fase
 - **Qué hay que hacer:** Hoy la lluvia y los gases se escriben a mano en dB. Calcularlos (P.838/P.618/P.676) y la temperatura de cielo con lluvia es de la siguiente fase; la pantalla no los necesita para funcionar.
 - **Evidencia / dónde:** AEROSPACE_LAB.md L14-L17.
-- **Estado:** en parte: el motor tiene módulos de lluvia, gases y ruido de la UIT en `satcom/` (`docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md`). Desde el 2026-12-24 la pantalla los calcula (`application/aero_propagation.py`) y los pone en el balance. Falta: nubes y centelleo, R0,01 desde el mapa P.837 (hoy se escribe) y sumar el ruido de cielo a Tsys (hoy solo se enseña).
+- **Estado:** en parte: el motor tiene módulos de lluvia, gases y ruido de la UIT en `satcom/` (`docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md`). Desde el 2026-12-24 la pantalla los calcula (`application/aero_propagation.py`) y los pone en el balance. Falta: nubes y centelleo, R0,01 desde el mapa P.837 (hoy se escribe). El ruido que añade la lluvia se suma a Tsys si se dice que la dada es con cielo despejado.
 
 #### AE-14 · Validar con problemas resueltos oficiales
 

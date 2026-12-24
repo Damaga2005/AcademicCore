@@ -123,7 +123,7 @@ Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas**
 3. *(AE-1, las pérdidas del receptor en G/T y C/N₀, quedó arreglado al traer `main`.)*
 4. **Informes, NX-6**: fuera de Circuitos no hay informe. (NX-3 y NX-4, hechos el 2026-12-24.)
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
-6. **Aeroespacial**: nubes, centelleo y R0,01 desde el mapa (AE-13); la traza E0 del enlace (AE-10). (AE-11, hecho el 2026-12-24.)
+6. **Aeroespacial**: nubes, centelleo y R0,01 desde el mapa (AE-13). (AE-10 y AE-11, hechos el 2026-12-24.)
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
 8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; abrir VCD y leer UART, SPI e I²C; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
 9. **Señales**: los resultados de Laplace y Z no se normalizan.

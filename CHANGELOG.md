@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 — Balance de enlace: pasos del motor y ruido de la lluvia (AE-10, AE-13), en la rama `ui/qml-base`
+
+- El paso a paso sale de la traza que graba el motor: ocho pasos con su fórmula y sus números, y las antenas de plato. Al final, C/N₀ por G/T; si no cuadrase, lo dice. «Extremo a extremo» enseña los dos tramos y la suma de ruidos; antes, una línea.
+- Receptor en tierra: si la Tsys dada es con cielo despejado, «Sin lluvia» le suma lo que calienta la lluvia (P.618 § 3), tras los cables. Solo en la bajada.
+- Pruebas: `tests/test_qml_orbit.py` (cada cuenta escrita suma lo que dice; ruido contra una cuenta aparte; 1440 y 390 px), más las de la traza, propagación y arquitectura. Linux; sin suite completa, CI ni Windows.
+
 ## 2026-12-24 — Señales: ventana de Kaiser con su fórmula exacta, en la rama `ui/qml-base`
 
 - `windows.analyze_window` daba el lóbulo secundario y el primer nulo de Kaiser con una aproximación: con β = 5, −42,4 dB donde son −36,7, y un lóbulo principal un 38 % más ancho. Ahora salen de su transformada en forma cerrada (L grande). Cambia el nivel, el primer nulo y la separación mínima entre dos tonos con esa ventana.

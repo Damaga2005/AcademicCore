@@ -7,6 +7,7 @@ Column {
     property string prefix
     property bool txDish: false
     property bool rxDish: false
+    property bool sees_rain: false   // la antena en tierra mira al cielo: la lluvia también le mete ruido
     spacing: 8
     readonly property var fields: {
         var all = { ptx: ptx, gtx: gtx, dtx: dtx, etx: etx, ltx: ltx, f: f, d: d, la: la, lr: lr, lp: lp,
@@ -20,6 +21,7 @@ Column {
         out[prefix + "_gtx_dish"] = txMode.currentIndex
         out[prefix + "_grx_dish"] = rxMode.currentIndex
         out[prefix + "_cascade"] = noise.currentIndex
+        if (sees_rain) out[prefix + "_clear"] = sky.currentIndex
         return out
     }
     function setDistance(km) { d.text = km }
@@ -54,6 +56,7 @@ Column {
         AcField { id: lrx; width: 120; label: "Lrx (dB)" }
         SlideBar { id: noise; model: ["Tsys", "Cascada"]; label: "Ruido del receptor" }
         AcField { id: ts; visible: noise.currentIndex === 0; width: 120; label: "Tsys (K)" }
+        SlideBar { id: sky; objectName: "linkSky"; visible: root.sees_rain; model: ["Ruido con lluvia", "Sin lluvia"]; label: "El ruido dado es con la lluvia o sin ella" }
         AcField { id: b; width: 150; label: "Ancho de banda (MHz)" }
         AcField { id: rb; width: 150; label: "Régimen Rb (Mbit/s)" }
     }

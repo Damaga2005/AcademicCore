@@ -16,7 +16,7 @@ ScreenForm {
         SlideBar { id: scheme; model: ["BPSK", "QPSK", "BFSK", "OOK"]; currentIndex: 1; label: "Modulación" },
         AcField { id: ber; width: 120; label: "BER" },
         AcField { id: margin; width: 150; label: "Margen pedido (dB)" },
-        LinkLeg { id: down; prefix: "down"; rxDish: true; visible: mode.currentIndex === 0; width: screen.width - 48 },
+        LinkLeg { id: down; prefix: "down"; rxDish: true; sees_rain: true; visible: mode.currentIndex === 0; width: screen.width - 48 },
         LinkLeg { id: up; prefix: "up"; txDish: true; visible: mode.currentIndex === 1; width: screen.width - 48 },
         AcText { visible: mode.currentIndex === 2; width: screen.width - 48; wrapMode: Text.WordWrap; color: Theme.secondary; text: "Transpondedor transparente: usa los datos de «Descendente» y «Ascendente»." }
     ]
@@ -77,7 +77,7 @@ ScreenForm {
             AcButton { small: true; text: "Calcular"; enabled: !screen.bridge.busy; onClicked: screen.compute() }
             AcButton { objectName: "airUse"; small: true; text: screen.width < 480 ? "Usar en los dos tramos" : "Poner estas pérdidas en los dos tramos"; enabled: !screen.bridge.busy && screen.result.air?.fill !== undefined; onClicked: { screen.put(screen.result.air.fill); screen.compute() } }
         }
-        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.tertiary; text: "Métodos P.618, P.676, P.838 y P.839. Sin nubes ni centelleo. El ruido de cielo no se suma a Tsys: inclúyelo tú en la temperatura de antena." }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.tertiary; text: "Métodos P.618, P.676, P.838 y P.839. Sin nubes ni centelleo. Si la Tsys que te dan es con cielo despejado, marca «Sin lluvia» en el receptor y se le suma el ruido de la lluvia." }
     }
     AcCard {
         width: parent.width

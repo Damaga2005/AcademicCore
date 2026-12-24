@@ -128,6 +128,58 @@ def test_link_end_to_end_is_worse_than_either_leg():
     assert total == pytest.approx(-10 * math.log10(10 ** (-up / 10) + 10 ** (-down / 10)), abs=0.01)
 
 
+def _said(text: str) -> tuple[float, float]:
+    """«T = 150 K → −117,77 + 228,6 − 21,76 = 89,07 dBHz» → lo que suma la cuenta escrita y lo que pone."""
+    sums, _, result = text.split("→")[-1].split(":")[-1].rpartition(" = ")
+    number = lambda t: float(t.replace(" ", "").replace("−", "-").replace(",", "."))  # noqa: E731
+    parts = sums.replace(" − ", " + −").replace("−−", "").split(" + ")
+    return sum(map(number, parts)), number(result.split()[0])
+
+
+@pytest.mark.parametrize("change", [{}, {"mode": 1}, {"mode": 2}, {"down_clear": 1}, {"scheme": 2, "down_grx_dish": 0}])
+def test_the_link_steps_come_from_the_engine_trace(change):
+    """AE-10: cada cuenta escrita suma lo que dice (con dos decimales por término) y acaba en la tarjeta."""
+    out = qml_link.solve({**LINK, **change})
+    steps = out["steps"]
+    sums = [s for s in steps if " = " in s["text"].split("→")[-1] and "D = " not in s["text"]]
+    assert len(sums) >= 6 and all(s["formula"] and s["text"] for s in steps)
+    for s in sums:
+        got, said = _said(s["text"])
+        assert got == pytest.approx(said, abs=0.04), s
+    checks = [s for s in steps if "ok" in s]
+    assert [s["ok"] for s in checks] == [True] * (3 if change.get("mode") == 2 else 1)
+    assert next(s for s in reversed(steps) if s["title"] == "Margen")["text"].endswith(f"= {out['cards'][3]['value'].replace('-', '−')} dB")
+
+
+def test_a_failed_check_is_said(monkeypatch):
+    from types import SimpleNamespace as Loose
+
+    from academic_core.application import aero_link_steps
+    from academic_core.domain.execution.model import CheckStatus
+    real = aero_link_steps.explain_link_budget
+
+    def broken(**statement):
+        trace = real(**statement)
+        return Loose(events=[Loose(title=e.title, kind=e.kind, values=e.values, check=e.check and Loose(status=CheckStatus.FAIL, actual=e.check.actual)) for e in trace.events])
+
+    monkeypatch.setattr(aero_link_steps, "explain_link_budget", broken)
+    last = qml_link.solve(LINK)["steps"][-1]
+    assert last["ok"] is False and "no cuadra" in last["title"] and "distinto" in last["text"]
+
+
+def test_rain_warms_a_clear_sky_temperature():
+    """P.618 § 3: T = 275·(1 − 10^(−A/10)) + 2,7·10^(−A/10), con lluvia menos sin ella, tras Lrx. Cuenta aparte."""
+    clear, wet = qml_link.solve(LINK), qml_link.solve({**LINK, "down_clear": 1})
+    sky = lambda a: 275 * (1 - 10 ** (-a / 10)) + 2.7 * 10 ** (-a / 10)  # noqa: E731
+    added = (sky(3.5) - sky(0.5)) / 10 ** 0.05
+    value = lambda out: float(out["cards"][0]["value"].replace(",", "."))  # noqa: E731
+    assert value(clear) - value(wet) == pytest.approx(10 * math.log10((150 + added) / 150), abs=0.011)
+    assert dict(wet["rows"])["Ruido que añade la lluvia"].startswith(f"{added:.1f}".replace(".", ","))
+    dry = qml_link.solve({**LINK, "down_clear": 1, "down_lr": "0"})
+    assert "Ruido que añade la lluvia" not in dict(dry["rows"])
+    assert qml_link.solve({**LINK, "down_clear": 1, "mode": 1})["cards"] == qml_link.solve({**LINK, "mode": 1})["cards"]   # el satélite mira a la Tierra
+
+
 @pytest.mark.parametrize("nf,stages", [(0, [["20", "50"], ["-6", "870"], ["30", "1500"]]),
                                        (1, [["20", "1"], ["-6", "6"]])])
 def test_cascade_against_the_friis_formula(nf, stages):
@@ -252,6 +304,11 @@ def test_rain_and_gases_go_into_the_link(qtbot, width, mode):
             qtbot.waitUntil(lambda: not this.busy and bool(this.cards if bridge == "orbit" else this.result.get("cards")), timeout=60000)
             QTest.qWait(80)
             assert _overflowing(_page(widget)) == [], bridge
+        assert len(link.result["steps"]) == 10
+        dry = link.result["cards"]
+        find("linkSky").setProperty("currentIndex", 1)
+        widget.rootObject().findChild(QObject, "airUse").clicked.emit()
+        qtbot.waitUntil(lambda: not link.busy and link.result["cards"] != dry, timeout=60000)
         find("airAvail").setProperty("text", "50")
         find("airPol").setProperty("currentIndex", 2)    # cambiar la polarización recalcula
         qtbot.waitUntil(lambda: not link.busy and "error" in link.result["air"], timeout=60000)

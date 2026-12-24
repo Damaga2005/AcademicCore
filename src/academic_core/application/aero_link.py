@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from academic_core.application import aero_link_steps as ST
 from academic_core.application import aero_propagation as AP
 from academic_core.application.aero_text import PLAIN, Text
 from academic_core.domain.circuits.comms.metrics import from_db10, to_db10
@@ -16,6 +17,7 @@ from academic_core.domain.circuits.satcom import antennas as A
 from academic_core.domain.circuits.satcom import link_problems as LP
 from academic_core.domain.circuits.satcom.losses import LossEntry, total_loss_db
 from academic_core.domain.circuits.satcom.noise import friis_temperature
+from academic_core.domain.circuits.satcom.sky_noise import sky_noise_temperature_k
 
 SCHEMES = ("bpsk", "qpsk", "bfsk", "ook")
 C_M_S = Decimal(299792458)
@@ -34,7 +36,7 @@ EXAMPLES = {"Satélite de 12/14 GHz": {
     "ber": "0.000001", "margin": "3", **_AIR}}
 #: lo que el ejemplo elige fuera de los campos de texto
 DEFAULTS = {"scheme": 1, "mode": 0, "down_grx_dish": 1, "up_gtx_dish": 1,
-            "stages": [["20", "50"], ["-6", "870"], ["30", "1500"]], "nf": 0}
+            "stages": [["20", "50"], ["-6", "870"], ["30", "1500"]], "nf": 0, "down_clear": 0}
 
 
 def with_defaults(fields: dict) -> dict:
@@ -59,16 +61,24 @@ def cascade(stages, nf: bool, say: Text = PLAIN) -> tuple[Decimal, list]:
     return totals[-1], [b - a for a, b in zip([Decimal(0), *totals], totals)]
 
 
-def _antenna(say: Text, form, leg: str, end: str, freq_ghz: Decimal) -> tuple[Decimal, str]:
-    """Ganancia en dBi, dada directamente o por el plato; y el haz a −3 dB del plato."""
+def _antenna(say: Text, form, leg: str, end: str, freq_ghz: Decimal) -> tuple[Decimal, str, tuple]:
+    """Ganancia en dBi, dada directamente o por el plato; y del plato, el haz a −3 dB y (diámetro, eficiencia)."""
     if not int(form.get(f"{leg}_{end}_dish", 0)):
-        return say.read(form, f"{leg}_{end}", f"G{end[1:]}"), ""
+        return say.read(form, f"{leg}_{end}", f"G{end[1:]}"), "", ()
     side = end[1:]  # «tx» o «rx»
     diameter = say.read(form, f"{leg}_d{side}", f"Diámetro {side}")
-    antenna = A.Antenna(diameter_m=diameter, efficiency=say.read(form, f"{leg}_e{side}", f"Eficiencia {side}"))
+    efficiency = say.read(form, f"{leg}_e{side}", f"Eficiencia {side}")
+    antenna = A.Antenna(diameter_m=diameter, efficiency=efficiency)
     wave = C_M_S / (freq_ghz * 1_000_000_000)
     beam = A.beamwidth_approx_deg(diameter, wave)
-    return antenna.gain_dbi_value(wave), f"haz a −3 dB ≈ {say.fmt(getattr(beam, 'value', beam), 2)}°"
+    return antenna.gain_dbi_value(wave), f"haz a −3 dB ≈ {say.fmt(getattr(beam, 'value', beam), 2)}°", (diameter, efficiency)
+
+
+def rain_noise(gas_db: Decimal, rain_db: Decimal, feeder_db: Decimal) -> Decimal:
+    """Lo que la lluvia calienta la antena (P.618 § 3), visto tras los cables del receptor.
+
+    Se compara el cielo con lluvia y sin ella, con la misma temperatura radiante media (275 K)."""
+    return (sky_noise_temperature_k(gas_db + rain_db) - sky_noise_temperature_k(gas_db)) / from_db10(feeder_db)
 
 
 def leg(form: dict, name: str, noise_temperature: Decimal | None, say: Text = PLAIN) -> dict:
@@ -80,22 +90,27 @@ def leg(form: dict, name: str, noise_temperature: Decimal | None, say: Text = PL
     if watts <= 0 or f <= 0:
         raise ValueError("Ptx y la frecuencia deben ser positivas")
     ptx = to_db10(watts)
-    gtx, _ = _antenna(say, form, name, "gtx", f)
-    grx, beam = _antenna(say, form, name, "grx", f)
+    gtx, _, dtx = _antenna(say, form, name, "gtx", f)
+    grx, beam, drx = _antenna(say, form, name, "grx", f)
     ltx, lrx = read("ltx", "Ltx"), read("lrx", "Lrx")
     path = tuple(LossEntry.create(kind, read(key, label)) for kind, key, label in (
         ("atmospheric", "la", "Gases"), ("rain", "lr", "Lluvia"),
         ("polarization", "lp", "Polarización"), ("pointing", "lpt", "Apuntamiento")))
     misc = total_loss_db(path + (LossEntry.create("miscellaneous", lrx),))
     ts = noise_temperature if noise_temperature is not None else read("ts", "Tsys")
+    extra = Decimal(0)
+    if name == "down" and int(form.get("down_clear", 0)):
+        extra = rain_noise(read("la", "Gases"), read("lr", "Lluvia"), lrx)
+        ts += extra
     b, rb = read("b", "Ancho de banda"), read("rb", "Régimen")
-    res = LP.statement_link_budget(
+    statement = dict(
         tx_power_dbw=ptx, tx_gain_dbi=gtx, tx_feeder_loss_db=ltx, distance_km=read("d", "Distancia"),
         frequency_ghz=f, misc_loss_db=misc, rx_gain_dbi=grx, system_temperature_k=ts,
         bandwidth_mhz=b, bit_rate_bps=rb * 1_000_000,
         scheme=SCHEMES[int(form.get("scheme", 1))], target_ber=say.read(form, "ber", "BER"))
+    res = LP.statement_link_budget(**statement)
     return {"res": res, "watts": watts, "ptx": ptx, "gtx": gtx, "grx": grx, "beam": beam, "ltx": ltx,
-            "lrx": lrx, "path": total_loss_db(path), "ts": ts, "b": b, "rb": rb,
+            "lrx": lrx, "path": total_loss_db(path), "ts": ts, "b": b, "rb": rb, "dtx": dtx, "drx": drx, "extra": extra, "statement": statement,
             "gt": grx - lrx - to_db10(ts)}
 
 
@@ -145,6 +160,11 @@ def air(form: dict, say: Text = PLAIN) -> dict:
         return {"error": str(exc)}
 
 
+def _warm(rows: list, x: dict, say: Text) -> None:
+    if x["extra"]:
+        rows.append(["Ruido que añade la lluvia", f"{say.fmt(x['extra'], 1)} K → Tsys = {say.fmt(x['ts'], 1)} K"])
+
+
 def solve(form: dict, say: Text = PLAIN) -> dict:
     mode = int(form.get("mode", 0))
     nf = bool(int(form.get("nf", 0)))
@@ -167,9 +187,10 @@ def solve(form: dict, say: Text = PLAIN) -> dict:
             {"label": "C/N0 bajada", "value": say.fmt(down["res"].cn0_dbhz, 2), "unit": "dBHz", "note": ""},
             {"label": "C/N0 total", "value": say.fmt(total, 2), "unit": "dBHz", "note": f"limita {limit}"},
             {"label": "Margen", "value": say.fmt(margin, 2), "unit": "dB", "note": margin_note(margin)},
-        ], rows=[["Eb/N0 total", f"{say.fmt(ebno, 2)} dB"]], levels=[], steps=[
-            {"title": "Suma de ruidos",
-             "text": f"1/(C/N0)total = 1/(C/N0)subida + 1/(C/N0)bajada (en lineal) → {say.fmt(total, 3)} dBHz"}])
+        ], rows=[["Eb/N0 total", f"{say.fmt(ebno, 2)} dB"]], levels=[], steps=ST.total_steps(
+            *(ST.leg_steps(x, x["statement"], say, until="cn0_dbhz") for x in (up, down)),
+            up["res"].cn0_dbhz, down["res"].cn0_dbhz, total, ebno, down["res"].required_ebno_db, down["rb"], say))
+        _warm(out["rows"], down, say)
         return out
 
     name = ("down", "up")[mode]
@@ -195,15 +216,6 @@ def solve(form: dict, say: Text = PLAIN) -> dict:
         ["Rb máximo (margen 0)", f"{say.fmt(max_rate, 2)} Mbit/s"],
         ["Capacidad de Shannon en B", f"{say.fmt(shannon, 2)} Mbit/s"],
         ["Ptx mínima para el margen", f"{say.fmt(ptx_min, 2)} W"],
-    ], steps=[
-        {"title": "PIRE", "text": f"{say.fmt(x['ptx'], 2)} dBW + {say.fmt(x['gtx'], 2)} dBi − {say.fmt(x['ltx'], 2)} dB "
-                                  f"= {say.fmt(res.eirp_dbw, 2)} dBW"},
-        {"title": "Trayecto", "text": f"L = 20·log(4πd/λ) = {say.fmt(res.fspl_db, 2)} dB"},
-        {"title": "Receptor", "text": f"G/T = {say.fmt(x['grx'], 2)} − {say.fmt(x['lrx'], 2)} − 10·log "
-                                      f"{say.fmt(x['ts'], 1)} = {say.fmt(x['gt'], 2)} dB/K"},
-        {"title": "Relación portadora-ruido", "text": f"C/N0 = PIRE − L − otras + G/T − k = "
-                                                      f"{say.fmt(res.cn0_dbhz, 2)} dBHz"},
-        {"title": "Margen", "text": f"Eb/N0 = C/N0 − 10·log Rb = {say.fmt(res.ebno_db, 2)} dB → margen "
-                                    f"{say.fmt(res.margin_db, 2)} dB"},
-    ])
+    ], steps=ST.leg_steps(x, x["statement"], say))
+    _warm(out["rows"], x, say)
     return out
