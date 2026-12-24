@@ -188,7 +188,8 @@ def test_q7_s05_no_new_runtime_dependency():
     assert 'dependencies = [\n  "PySide6>=6.7",\n  "numpy>=2.0",\n]' in pyproject
     reqs = [x for x in (ROOT / "requirements.txt").read_text(encoding="utf-8").split() if x]
     # pypdfium2 and pillow (PDF text and page rendering) added on 2026-12-23 at the owner's request
-    assert reqs == ["PySide6>=6.7", "beautifulsoup4>=4.12", "lxml>=5.0", "pypdfium2>=4.30",
+    # numpy, on 2026-12-24, also at the owner's request
+    assert reqs == ["PySide6>=6.7", "numpy>=2.0", "beautifulsoup4>=4.12", "lxml>=5.0", "pypdfium2>=4.30",
                     "pillow>=10.0", "pypdf>=5.0"]
     stdlib = set(sys.stdlib_module_names)
     for f in F8Q_MODULES:
