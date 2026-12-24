@@ -1,13 +1,15 @@
 # Changelog
 
-## 2026-12-24 — Las ondas sobre el logigrama, a GIF, vídeo, PDF o imágenes (NX-6), en la rama `ui/qml-base`
+## 2026-12-24 — Las ondas sobre el logigrama y la convolución, a GIF, vídeo, PDF o imágenes (NX-6), en la rama `ui/qml-base`
 
 - «Guardar ▾» junto a «Reproducir»: animación GIF, vídeo MP4 (si está `ffmpeg`), PDF vectorial con un paso por página o una imagen PNG por paso. Cada paso trae el dibujo con sus valores, las ondas con el tramo marcado y qué señales cambian; dura lo que en pantalla.
 - La animación guarda de cada paso solo lo que cambia, y los colores planos salen exactos.
 - El dibujo del logigrama que se guarda como PNG o se lleva a un documento sale siempre en claro y sin los puntos de aviso; antes, con la app en oscuro, salía oscuro.
 - Las imágenes no pisan una serie anterior: se avisa y se pide otro nombre.
+- También en Convolución y correlación: una señal pasando por encima de la otra, su producto y el resultado dibujándose, con los ejes quietos. En n, un paso por muestra (96 como mucho); en t, 41.
+- Arreglado en todas las gráficas: una marca del eje en el cero podía salir como «-0.000000000000000025».
 - Medido aquí con un contador de 3 biestables: 64 tramos, unos 5 s el GIF y 8 s el vídeo, con la app parada mientras tanto. El tope son 256 pasos, sin medir.
-- Pruebas: `tests/test_step_film.py` (el GIF, leído por Qt, se compara píxel a píxel con cada paso; el vídeo, con `ffprobe`) y `tests/test_qml_logic_playback.py`. Linux; sin suite completa, CI ni Windows.
+- Pruebas: `tests/test_step_film.py` (el GIF, leído por Qt, se compara píxel a píxel con cada paso; el vídeo, con `ffprobe`) y `tests/test_qml_logic_playback.py` y `tests/test_qml_convolution.py`. Linux; sin suite completa, CI ni Windows.
 
 ## 2026-12-24 — «Al documento…» en el Laboratorio virtual, estados, tiempos, caché y segmentación (NX-6), en la rama `ui/qml-base`
 

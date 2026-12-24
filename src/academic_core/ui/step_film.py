@@ -12,8 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMarginsF, QRectF
-from PySide6.QtGui import QColor, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMarginsF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter
+from PySide6.QtWidgets import QFileDialog
 
 from academic_core.application.circuits_archivos import escribe_fichero
 from academic_core.errors import ValidationError
@@ -159,4 +160,30 @@ def save(film: Film, path: str | Path, kind: str) -> list[Path]:
     return made
 
 
-__all__ = ["FORMATS", "Film", "gif", "palette", "pdf", "save", "series"]
+def ask(name: str, kind: str) -> str:
+    """Dónde se guarda, preguntando; vacío si se cancela."""
+    return QFileDialog.getSaveFileName(None, "Guardar el paso a paso", f"{name}.{kind}", FORMATS[kind])[0] if kind in FORMATS else ""
+
+
+def save_as(make: Callable[[], Film], path: str, kind: str) -> tuple[str, str]:
+    """Lo prepara y lo guarda, con el cursor de espera; devuelve lo que se dice y, si no ha podido ser, por qué."""
+    QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+    try:
+        made = save(make(), path, kind)
+    except ValidationError as exc:
+        return "", str(exc)
+    finally:
+        QGuiApplication.restoreOverrideCursor()
+    return f"Guardado «{made[0].name}»" if len(made) == 1 else f"Guardadas {len(made)} imágenes, de «{made[0].name}» a «{made[-1].name}»", ""
+
+
+def words(painter: QPainter, room: QRectF, text: str, size: int, tone: str) -> None:
+    """Un renglón que acaba en puntos suspensivos si no cabe."""
+    font = QFont("Inter")
+    font.setPixelSize(size)
+    painter.setFont(font)
+    painter.setPen(QColor(tone))
+    painter.drawText(room, Qt.AlignmentFlag.AlignVCenter, painter.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, round(room.width())))
+
+
+__all__ = ["FORMATS", "Film", "ask", "gif", "palette", "pdf", "save", "save_as", "series", "words"]

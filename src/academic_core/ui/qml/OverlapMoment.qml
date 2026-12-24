@@ -7,6 +7,7 @@ import QtQuick.Layouts
 AcCard {
     id: root
     readonly property var v: conv.view
+    Connections { target: conv; function onSaid(text) { nav.message(text) } }
     AcText { text: "Paso a paso"; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
     RowLayout {
         width: parent.width
@@ -42,7 +43,9 @@ AcCard {
             }
         }
     }
+    WarnNote { objectName: "convFailed"; visible: text !== ""; width: parent.width; text: root.v.wrong ?? "" }
     AcPlot { objectName: "convBothPlot"; visible: !!conv.both; width: parent.width; height: 220; figure: conv.both; options: conv.marks.both }
     AcPlot { objectName: "convProductPlot"; visible: !!conv.product; width: parent.width; height: 180; figure: conv.product; options: conv.marks.product }
+    FilmButton { key: "convSave"; bridge: conv }
     StepList { objectName: "convSteps"; width: parent.width; rows: root.v.steps }
 }

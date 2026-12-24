@@ -33,30 +33,45 @@ def png_bytes(image: QImage) -> bytes:
     return bytes(buffer.data())
 
 
-def png(figure, options: dict | None = None, width: int = WIDTH, height: int = HEIGHT) -> bytes:
-    """Vacío si no hay nada que dibujar."""
+def _scene(figure, options: dict | None, width: int, height: int) -> dict:
+    """Lo que hay que pintar, o nada."""
     if not figure:
-        return b""
+        return {}
     model = PlotModel()
     model.figure = figure
     if options:
         model.options = options
     model.resize(width, height)
-    s = model.scene
-    if s["empty"]:
-        return b""
-    tokens = theme.tokens_de("light")
+    return {} if (s := model.scene)["empty"] else s
 
-    def color(name: str) -> QColor:
-        return QColor(tokens.series[int(name[6:]) % len(tokens.series)] if name.startswith("series") else getattr(tokens, name, name))
+
+def _color(name: str) -> QColor:
+    tokens = theme.tokens_de("light")
+    return QColor(tokens.series[int(name[6:]) % len(tokens.series)] if name.startswith("series") else getattr(tokens, name, name))
+
+
+def paint(p: QPainter, figure, options: dict | None = None, width: int = WIDTH, height: int = HEIGHT) -> None:
+    """La figura, con el ``painter`` ya puesto en su esquina; si está vacía, nada."""
+    if s := _scene(figure, options, width, height):
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.translate(s["pad"], 0)
+        _paint(p, s, _color, width)
+        p.restore()
+
+
+def png(figure, options: dict | None = None, width: int = WIDTH, height: int = HEIGHT) -> bytes:
+    """Vacío si no hay nada que dibujar."""
+    if not (s := _scene(figure, options, width, height)):
+        return b""
     image = QImage(width * SHARP, height * SHARP, QImage.Format.Format_RGB32)
-    image.fill(color("card"))
+    image.fill(_color("card"))
     p = QPainter(image)
     try:
         p.scale(SHARP, SHARP)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.translate(s["pad"], 0)
-        _paint(p, s, color, width)
+        _paint(p, s, _color, width)
     finally:
         p.end()
     return png_bytes(image)
@@ -169,4 +184,4 @@ def _paint(p: QPainter, s: dict, color, width: int) -> None:
             words(x + 8, y - 6, text)
 
 
-__all__ = ["png", "png_bytes"]
+__all__ = ["paint", "png", "png_bytes"]

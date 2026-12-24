@@ -3,19 +3,23 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 
-from PySide6.QtCore import Property, Signal, Slot
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import Property, QRectF, Signal, Slot
+from PySide6.QtGui import QGuiApplication, QPainter
 
 from academic_core.application import convolution_study as S
 
 from .plot import Curva, Ejes, limites_redondos
+from . import plot_picture, step_film, theme
 from .qml_devices import _Saved
 
 #: Por ``role``: color y, en n o si es un δ, la marca. En t las demás son curvas continuas.
 _ROLES = {"x": ("series0", "stem"), "h": ("series1", "stem"), "product": ("series2", "stem"), "y": ("series4", "stem"), "here": ("series1", "circle"), "circular": ("series4", "stem"), "bad": ("series1", "circle"),
           "delta": ("series4", "stem"), "delta_x": ("series0", "stem"), "delta_h": ("series1", "stem")}
+#: en n, tantos pasos como mucho en la animación
+MOST = 96
 _DOTS = {"here", "bad", "delta", "delta_x", "delta_h"}
 
 
@@ -26,6 +30,7 @@ def _dec(v: float) -> Decimal:
 class ConvolutionBridge(_Saved):
     changed = Signal()
     figured = Signal()
+    said = Signal(str)
     KEY = "signals/convolution"
 
     def __init__(self, nav, parent=None) -> None:
@@ -33,7 +38,7 @@ class ConvolutionBridge(_Saved):
         self._texts = {"mode": mode, "kind": kind, "first": first, "second": second, "at": "", "points": ""}
         #: lo último escrito en cada tiempo, para volver a ello al cambiar de n a t
         self._other = {"n": (first, second), "t": S.EXAMPLES[6][4:]}
-        self._found = S.Study()
+        self._found, self._wrong = S.Study(), ""
         super().__init__(nav, parent)
 
     def _load(self, d: dict) -> None:
@@ -51,7 +56,7 @@ class ConvolutionBridge(_Saved):
         return tuple(t.values()), S.study, t["mode"], t["kind"], t["first"], t["second"], at, t["points"]
 
     def _put(self, found: S.Study) -> None:
-        self._found = found
+        self._found, self._wrong = found, ""
 
     def _set(self, **new: str) -> None:
         self._texts |= new
@@ -110,7 +115,7 @@ class ConvolutionBridge(_Saved):
     def view(self) -> dict:
         f, t = self._found, self._texts
         n, corr = t["kind"], t["mode"] == "corr"
-        return {**t, "error": self._message or f.error, "ready": bool(f.kpi) and not f.error, "corr": corr, "kpi": f.kpi, "pieces": f.pieces if any(r[1] for r in f.pieces) else [[r[0], r[2]] for r in f.pieces],
+        return {**t, "error": self._message or f.error, "wrong": self._wrong, "ready": bool(f.kpi) and not f.error, "corr": corr, "kpi": f.kpi, "pieces": f.pieces if any(r[1] for r in f.pieces) else [[r[0], r[2]] for r in f.pieces],
                 "overlap": any(r[1] for r in f.pieces), "samples": f.samples, "steps": f.steps, "facts": f.facts, "copies": f.copies, "circular": f.circular, "circularError": f.circular_error,
                 "finite": f.finite and n == "n", "now": f.at, "nowText": S.num(f.at), "low": f.low, "high": f.high, "notes": f.notes, "checks": f.checks, "passed": len([c for c in f.checks if c["ok"]]), "code": f.code,
                 "names": [f"x{'[n]' if n == 'n' else '(t)'}", f"{'y' if corr else 'h'}{'[n]' if n == 'n' else '(t)'}"],
@@ -119,32 +124,77 @@ class ConvolutionBridge(_Saved):
     @Property("QVariant", notify=figured)
     def marks(self) -> dict:
         """Qué marca lleva cada curva de puntos, por gráfica."""
-        return {name: {"marks": {i: _ROLES[c.role][1] for i, c in enumerate(self._found.plots.get(name, ())) if self._dotted(c)}} for name in ("both", "product", "y", "circular")}
+        return {name: self._marks(self._found.plots.get(name, ())) for name in ("both", "product", "y", "circular")}
+
+    def _marks(self, lines) -> dict:
+        return {"marks": {i: _ROLES[c.role][1] for i, c in enumerate(lines) if self._dotted(c)}}
 
     def _dotted(self, line) -> bool:
         return self._texts["kind"] == "n" or line.role in _DOTS
 
     @Property("QVariant", notify=figured)
     def both(self):
-        return self._figure("both")
+        return self._figure("both", self._found.plots)
 
     @Property("QVariant", notify=figured)
     def product(self):
-        return self._figure("product")
+        return self._figure("product", self._found.plots)
 
     @Property("QVariant", notify=figured)
     def result(self):
-        return self._figure("y")
+        return self._figure("y", self._found.plots)
 
     @Property("QVariant", notify=figured)
     def circular(self):
-        return self._figure("circular")
+        return self._figure("circular", self._found.plots)
 
-    def _figure(self, name: str):
-        lines = [c for c in self._found.plots.get(name, ()) if c.x]
+    # -- llevárselo
+    def film(self) -> step_film.Film:
+        """Una señal pasando por encima de la otra, su producto y el resultado, que se va dibujando. Los ejes no se mueven."""
+        t = dict(self._texts)
+        low, high, whole = self._found.low, self._found.high, t["kind"] == "n"
+        many = min(MOST, round(high - low) + 1) if whole else 41
+        places = [low + (high - low) * k / max(1, many - 1) for k in range(many)]
+        shots = [S.study(t["mode"], t["kind"], t["first"], t["second"], at, "") for at in (dict.fromkeys(map(round, places)) if whole else places)]
+        plots = [{**s.plots, "y": [replace(c, x=c.x[:(k := sum(v <= s.at for v in c.x))], y=c.y[:k]) if c.role != "here" else c for c in s.plots["y"]]} for s in shots]
+        spans = {name: [([v for s in shots for c in s.plots.get(name, ()) for v in getattr(c, axis)]) for axis in "xy"] for name in ("both", "product", "y")}
+        wide, side, tall = 960, 20, {"both": 210, "product": 160, "y": 190}
+        names = {"both": "Una encima de la otra", "product": "Su producto", "y": "El resultado, hasta aquí"}
+
+        def draw(painter: QPainter, k: int) -> None:
+            s, y = shots[k], 66
+            step_film.words(painter, QRectF(side, 10, wide - 2 * side, 25), f"{t['kind']} = {S.num(s.at)}", 17, theme.LIGHT.ink)
+            step_film.words(painter, QRectF(side, 36, wide - 2 * side, 21), s.steps[-1]["text"] if s.steps else "", 13, theme.LIGHT.secondary)
+            for name, high_ in tall.items():
+                step_film.words(painter, QRectF(side, y, wide - 2 * side, 18), names[name], 12, theme.LIGHT.secondary)
+                painter.save()
+                painter.translate(side, y + 20)
+                plot_picture.paint(painter, self._figure(name, plots[k], spans[name]), self._marks(plots[k].get(name, ())), wide - 2 * side, high_)
+                painter.restore()
+                y += high_ + 26
+        return step_film.Film(wide, 66 + sum(tall.values()) + 26 * len(tall), (500 if whole else 150,) * len(shots), draw, "Correlación" if t["mode"] == "corr" else "Convolución")
+
+    @Slot(str)
+    def export(self, kind: str) -> None:
+        if path := step_film.ask("correlacion" if self._texts["mode"] == "corr" else "convolucion", kind):
+            self.saveTo(path, kind)
+
+    @Slot(str, str)
+    def saveTo(self, path: str, kind: str) -> None:  # noqa: N802
+        if self._stale or self.busy or self._found.error or not self._found.kpi:
+            return
+        said, self._wrong = step_film.save_as(self.film, path, kind)
+        if said:
+            self.said.emit(said)
+        self.changed.emit()
+
+    def _figure(self, name: str, plots: dict, span=None):
+        """``span``: todas las x y las y que han de caber, si no son solo las suyas."""
+        lines = [c for c in plots.get(name, ()) if c.x]
         if not lines:
             return None
-        xs, ys = [v for c in lines for v in c.x], [0.0, *(v for c in lines for v in c.y)]
+        xs, ys = span or ([v for c in lines for v in c.x], [v for c in lines for v in c.y])
+        ys = [0.0, *ys]
         if min(ys) == max(ys):
             ys.append(1.0)
         room = 0.04 * (max(ys) - min(ys))                              # que la marca de arriba no quede cortada

@@ -3,12 +3,11 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Property, QObject, QRectF, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtCore import Property, QObject, QRectF, QTimer, Signal, Slot
+from PySide6.QtGui import QPainter
 
 from academic_core.application import logic_playback as L
-from academic_core.errors import AcademicCoreError, ValidationError
+from academic_core.errors import AcademicCoreError
 
 from . import step_film, theme
 from .item_picture import colors
@@ -137,23 +136,15 @@ class LogicPlaybackBridge(QObject):
         wave.setHeight(wave.implicitHeight())
         top, middle = 66, round(board.height() * small)
         lines = {name: p.line(eid) for name, eid, _kind in p.rows}
-        ink, soft = QColor(theme.LIGHT.ink), QColor(theme.LIGHT.secondary)
-
-        def words(painter: QPainter, y: float, text: str, size: int, tone: QColor) -> None:
-            font = QFont("Inter")
-            font.setPixelSize(size)
-            painter.setFont(font)
-            painter.setPen(tone)
-            room = QRectF(side, y, wide - 2 * side, size + 8)
-            painter.drawText(room, Qt.AlignmentFlag.AlignVCenter, painter.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, round(room.width())))
+        room = wide - 2 * side
 
         def draw(painter: QPainter, k: int) -> None:
             board.live_inputs, board._live_values = dict(p.steps[k]), dict(p.values[k])
             wave.picked = {"r0": 0, "r1": len(plot["rows"]) - 1, "c0": k, "c1": k, "row": -1, "slot": -1}
             new = [f"{name}: {line[k - 1]} → {line[k]}" for name, line in lines.items() if k and line[k] != line[k - 1]]
-            words(painter, 10, (said := self._where(k))[:1].upper() + said[1:], 17, ink)
-            words(painter, 36, "Así empieza." if not k else "Cambia " + ",  ".join(new) if new else "No cambia nada.", 13, soft)
-            for x, y, scale, paint in ((side + (wide - 2 * side - board.width() * small) / 2, top, small, board.pintar), (side, top + middle + 12, 1.0, wave.paint)):
+            step_film.words(painter, QRectF(side, 10, room, 25), (said := self._where(k))[:1].upper() + said[1:], 17, theme.LIGHT.ink)
+            step_film.words(painter, QRectF(side, 36, room, 21), "Así empieza." if not k else "Cambia " + ",  ".join(new) if new else "No cambia nada.", 13, theme.LIGHT.secondary)
+            for x, y, scale, paint in ((side + (room - board.width() * small) / 2, top, small, board.pintar), (side, top + middle + 12, 1.0, wave.paint)):
                 painter.save()
                 painter.translate(x, y)
                 painter.scale(scale, scale)
@@ -164,26 +155,17 @@ class LogicPlaybackBridge(QObject):
 
     @Slot(str)
     def export(self, kind: str) -> None:
-        if self._play is not None and kind in step_film.FORMATS:
-            path, _filter = QFileDialog.getSaveFileName(None, "Guardar el paso a paso", f"ondas.{kind}", step_film.FORMATS[kind])
-            if path:
-                self.saveTo(path, kind)
+        if self._play is not None and (path := step_film.ask("ondas", kind)):
+            self.saveTo(path, kind)
 
     @Slot(str, str)
     def saveTo(self, path: str, kind: str) -> None:  # noqa: N802
         self.stop()
         if self._play is None:
             return
-        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            made = step_film.save(self.film(), path, kind)
-        except ValidationError as exc:
-            self._wrong = str(exc)
-        else:
-            self._wrong = ""
-            self.said.emit(f"Guardado «{made[0].name}»" if len(made) == 1 else f"Guardadas {len(made)} imágenes, de «{made[0].name}» a «{made[-1].name}»")
-        finally:
-            QGuiApplication.restoreOverrideCursor()
+        said, self._wrong = step_film.save_as(self.film, path, kind)
+        if said:
+            self.said.emit(said)
         self.changed.emit()
 
     def _where(self, k: int) -> str:

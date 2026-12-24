@@ -107,3 +107,10 @@ def test_the_zones_of_a_gif_are_checked():
     for zones in ([(0, 0, 2, 1), (0, 0, 2, 2)], [(0, 0, 2, 2), (1, 0, 2, 1)], [(0, 0, 2, 2)]):
         with pytest.raises(ValueError):
             gif_anim.codifica(2, 2, ink, [bytes(4), bytes(2)], [100, 100], zonas=zones)
+
+
+def test_a_tick_at_zero_says_zero():
+    from decimal import Decimal
+    from academic_core.ui.plot import _Escala, _marcas
+    said = [text for _x, text in _marcas(_Escala(minimo=Decimal("-2.4"), maximo=Decimal("7.199999999999999"), inicio=0.0, fin=100.0))]
+    assert said[1] == "0" and len(said) == 5
