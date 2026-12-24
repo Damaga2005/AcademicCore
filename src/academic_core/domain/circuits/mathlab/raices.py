@@ -32,6 +32,7 @@ Incluye: Definiciones públicas: Raiz, Ceros, raices_polinomio, ceros.
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -250,7 +251,7 @@ def raices_polinomio(coefs, var: str | None = None) -> Ceros:
             if disc >= 0:
                 for s in (-1, 1):
                     expr = _cuadratica(a, b, disc, s)
-                    x = (-float(b) + s * math.sqrt(float(disc))) / (2 * float(a))
+                    x = _x_cuadratica(a, b, c, disc, s)
                     raices.append(Raiz(expr, x, _multiplicidad(p, x)))
         elif len(libre) == 2:
             r = -libre[0] / libre[1]
@@ -263,7 +264,7 @@ def raices_polinomio(coefs, var: str | None = None) -> Ceros:
                 for s in (-1, 1):
                     k, r = _raiz_simplificada(disc)
                     y_expr = _mas_raiz(-b / (2 * a), s * k / (2 * a), r)
-                    y = (-float(b) + s * math.sqrt(float(disc))) / (2 * float(a))
+                    y = _x_cuadratica(a, b, c, disc, s)
                     if y < 0:
                         continue
                     if y == 0:
@@ -319,7 +320,7 @@ def _raices_por_factores(libre, p, var: str) -> list[Raiz]:
             disc = b * b - 4 * a * c
             if disc >= 0:
                 for s in (-1, 1):
-                    x = (-float(b) + s * math.sqrt(float(disc))) / (2 * float(a))
+                    x = _x_cuadratica(a, b, c, disc, s)
                     salida.append(Raiz(_cuadratica(a, b, disc, s), x, _multiplicidad(p, x)))
             continue
         if len(q) == 2:
@@ -376,6 +377,15 @@ def _expr_polinomio(q, var: str) -> expresiones_ast.Expr:
     return total if total is not None else expresiones_ast.Num(Fraction(0))
 
 
+def _x_cuadratica(a, b, c, disc, s: int) -> float:
+    """(−b + s·√disc)/(2a) sin restar dos números casi iguales: la raíz pequeña sale de
+    x₁·x₂ = c/a. En x² − 2000000·x + 3 la resta dejaba cinco cifras buenas y no pasaba la comprobación."""
+    raiz = math.sqrt(float(disc))
+    if b == 0 or (b > 0) == (s < 0):
+        return (-float(b) + s * raiz) / (2 * float(a))
+    return 2 * float(c) / (-float(b) - s * raiz)
+
+
 def _multiplicidad(p, x: float) -> int:
     m, q = 1, _deriv(p)
     while q and abs(float(_eval(q, Fraction(x)))) < 1e-9 * max(1.0, max(abs(float(c)) for c in q)):
@@ -388,14 +398,20 @@ def _num(q) -> expresiones_ast.Expr:
     return expresiones_ast.Num(q) if q >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-q))
 
 
+TANTEO = 200_000
+
+
+@lru_cache(maxsize=512)
 def _raiz_simplificada(q: Fraction) -> tuple[Fraction, Fraction]:
-    """√q = k·√r with r a square-free integer (q ≥ 0)."""
+    """√q = k·√r with r an integer (q ≥ 0), square-free up to ``TANTEO``."""
     num, den = q.numerator * q.denominator, q.denominator   # √(n/d) = √(n·d)/d
     # tanteo solo hasta ∛n: lo que queda no tiene factores ≤ ∛n, luego tiene a lo
     # sumo dos primos (1, p, p·q o p²) y basta mirar si es un cuadrado. Exacto y
     # O(n^⅓); el tanteo hasta √n tardaba 10 ms por llamada con n ~ 10⁹
     k, libre, m = 1, 1, num
-    tope = round(num ** (1 / 3)) + 2
+    # Con n > 8·10¹⁵ se para en TANTEO: k·√r sigue siendo exacto, aunque a r le
+    # pueda quedar dentro un cuadrado grande (antes el tanteo no acababa)
+    tope = TANTEO if num > TANTEO ** 3 else round(num ** (1 / 3)) + 2
     f = 2
     while f <= tope and f * f <= m:
         e = 0

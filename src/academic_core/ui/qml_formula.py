@@ -12,6 +12,8 @@ from academic_core.application.formula_text import write
 
 from .formula import layout
 
+SMALLEST = 11.0
+
 
 class Formula(QQuickPaintedItem):
     changed = Signal()
@@ -23,6 +25,8 @@ class Formula(QQuickPaintedItem):
     def _again(self) -> None:
         try:
             self._lay = layout(self._source, self._px, self._room) if self._source.strip() else None
+            if self._lay and 0 < self._room < self._lay.width and self._px > SMALLEST:      # lo que no se parte en renglones, una tabla, se encoge
+                self._lay = layout(self._source, max(SMALLEST, self._px * self._room / self._lay.width), self._room)
         except ValueError:
             self._lay = None
         self.setImplicitSize(self._lay.width if self._lay else 0, self._lay.height if self._lay else 0)

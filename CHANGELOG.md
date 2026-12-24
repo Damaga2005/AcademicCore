@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: el camino de las ecuaciones de grado 3 o más, en la rama `ui/qml-base`
+
+- Antes solo se decía el resultado. Ahora salen los pasos: factor común, raíces posibles, la tabla de Ruffini, los factores, el cambio `t = x²` (o `x³`…) y, si no hay raíces racionales, Cardano o la forma con cosenos (`pasos_grado_alto.py`). Los de Ferrari aún no se cuentan.
+- Arreglado: una cúbica con coeficientes grandes, como `x³ − 1000003x² + 7x − 1000000007 = 0`, no acababa nunca; ahora tarda unos 2 s.
+- Arreglado: `x² − 2000000x + 3 = 0` se rechazaba con un error interno, porque la solución pequeña salía de restar dos números casi iguales.
+- Una tabla más ancha que la pantalla se encoge, hasta donde aún se lee.
+- Pruebas: `tests/test_mathlab_pasos_grado_alto.py` compara cientos de polinomios al azar con las raíces de NumPy; `tests/test_mathlab_ecuaciones.py`, los números grandes con 60 cifras. No son problemas oficiales. En seis comparaciones de pruebas de circuitos la tolerancia pasa de fracción a decimal, con el mismo valor: pytest 9.2 no admite fracciones ahí.
+
 ## 2026-12-24 — Laplace y Z: el denominador, en factores, en la rama `ui/qml-base`
 
 - `z² − 5z + 6` sale ya como `(z − 2)·(z − 3)`, y `z² − (a + 1)·z + a` como `(z − 1)·(z − a)`. Las raíces que no son racionales se quedan sin partir, igual que `s² − 4`, y con más de una letra solo se sacan 1, −1 y las potencias.

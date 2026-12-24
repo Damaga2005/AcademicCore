@@ -343,3 +343,17 @@ def test_nothing_overflows(opened, w, op):
 def test_other_themes(opened, theme):
     _widget, _nav, maths = opened(**theme)
     assert maths.view["ready"]
+
+
+def test_a_table_too_wide_is_made_smaller(qapp):
+    from academic_core.ui.qml_formula import Formula
+    f = Formula()
+    f.setProperty("pixelSize", 18)
+    f.setProperty("source", r"\begin{matrix} & 1 & -6 & 11 & -6 & 120 \\ 1 & & 1 & -5 & 6 & 0 \\ & 1 & -5 & 6 & 0 & 120 \end{matrix}")
+    full = f.implicitWidth()
+    f.setProperty("room", full * 0.8)
+    assert f.implicitWidth() <= full * 0.8 + 1
+    f.setProperty("room", full * 2)
+    assert f.implicitWidth() == full
+    f.setProperty("room", 20)                               # hasta donde aún se lee
+    assert f.implicitWidth() > full * 0.5

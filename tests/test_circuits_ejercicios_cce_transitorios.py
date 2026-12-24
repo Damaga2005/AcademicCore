@@ -395,7 +395,7 @@ def test_dc_p3():
     assert a.estados == {"D1": "ON", "D2": "OFF"} and b.estados == {"D1": "ON", "D2": "ON"}
     assert a.xinf == F("4.65") and a.tau == m
     _redondeo(F(a.t_fin) / m, "0.87")
-    assert _x0(b) == pytest.approx(F("2.7"), abs=F(1, 10 ** 30))
+    assert _x0(b) == pytest.approx(F("2.7"), abs=float(F(1, 10 ** 30)))
     assert b.xinf == F("3.675") and b.tau == F(1, 2000)
 
 
@@ -465,7 +465,7 @@ def test_condensadores_p4_simbolico():
     ])
     for t, v in impresas:
         # la resolución toma e^(−10) ≈ 0 en t0: el error relativo queda bajo e^(−10)
-        assert F(s.evalua(t)) == pytest.approx(v, abs=abs(vi) * F(5, 10 ** 5)), (float(t), float(s.evalua(t)), float(v))
+        assert F(s.evalua(t)) == pytest.approx(v, abs=float(abs(vi) * F(5, 10 ** 5))), (float(t), float(s.evalua(t)), float(v))
     # i_C en t1+: V1/R1 − (I2/2)·e^(−1) (resultado simplificado de la resolución)
     _cerca(_salto(s.tramos[2], C), oficial(F(V1, R1) - I2 / 2 * _exp(1)), F(5, 10 ** 5))
 

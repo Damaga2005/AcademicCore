@@ -147,7 +147,7 @@ def test_diodos_p2_oficial_omite_rs_rz(ig):
     ig = F(ig)
     impresa = R.oficial(F(5, 2) * ig - 3 if ig < F(-6, 5) else F(5, 2) * ig + F(15, 2))
     _, vo = R._diodo_p2(ig, 2, 5)
-    assert vo == pytest.approx(impresa, abs=F(1, 20)), (float(vo), float(impresa))
+    assert vo == pytest.approx(impresa, abs=float(F(1, 20))), (float(vo), float(impresa))
 
 
 def test_catalogo_cuenta():

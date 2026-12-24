@@ -730,7 +730,7 @@ def _exactifica_en(f: expresiones_ast.Expr, var: str, x: float) -> expresiones_a
     qp = Fraction(x / math.pi).limit_denominator(48)
     if abs(float(qp) * math.pi - x) < 1e-10 and qp != 0:
         cands.append(_limpio(expresiones_ast.Mul(RZ._num(qp), expresiones_ast.Const("pi"))))
-    if x != 0:
+    if x != 0 and x < 20:                                    # más allá, eˣ no es un número de aquí; y a partir de 709 no cabe
         ql = Fraction(math.exp(x)).limit_denominator(1000)
         if ql > 0 and abs(math.log(float(ql)) - x) < 1e-10:
             cands.append(expresiones_ast.Call("ln", (RZ._num(ql),)))
@@ -902,7 +902,7 @@ def _comprueba(f, var, r: Resultado, trace: Trace, trasladadas=frozenset()) -> R
             continue
         if s.exacta is not None and not _es_cero_exacto(mvexpr_walk.substitute(f, var, s.exacta)):
             v = mvexpr_evaluacion_especiales.valor_real(mvexpr_walk.substitute(f, var, s.exacta), {})
-            if v is None or abs(v) > 1e-9:
+            if v is None or abs(v) > max(1e-9, 1e-12 * _escala(f, var, s.valor)):     # con números de 10¹⁸, 10⁻⁹ no cabe en un decimal
                 raise _error("INTERNAL", f"{mvexpr_presentacion.text(s.exacta)} no cumple la ecuación")
         if not _dominio_ok(f, var, s.valor):
             raise _error("INTERNAL", f"x ≈ {s.valor:.10g} no anula la ecuación")

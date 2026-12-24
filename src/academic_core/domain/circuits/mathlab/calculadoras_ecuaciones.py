@@ -305,7 +305,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     exponenciales, logarítmicas, Lambert y el resto por barrido con forma exacta
     reconocida; cada solución sustituida en la ecuación."""
     from academic_core.domain.circuits.mathlab import ecuacion_general as EG
-    from academic_core.domain.circuits.mathlab import pasos_polinomio
+    from academic_core.domain.circuits.mathlab import pasos_grado_alto, pasos_polinomio
 
     if mvexpr_walk.variables(expresion) - {var}:
         despejada = _despeja(expresion, var, trace)
@@ -328,7 +328,8 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
         sello = V.Seal(V.VERIFIED, "diferencia de los miembros idénticamente nula", donde)
         return _finalizar(peticion, trace, [f"identidad: {donde}"], aproximado=None,
                           sello=sello)
-    pasos_polinomio.pasos(expresion, var, trace)
+    if not pasos_polinomio.pasos(expresion, var, trace):
+        pasos_grado_alto.pasos(expresion, var, trace)
     r = EG.resolver(expresion, var, trace)
     texto = r.texto(var)
     exactas = all(sol.exacta is not None for sol in r.soluciones)
