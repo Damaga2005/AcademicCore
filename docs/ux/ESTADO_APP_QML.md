@@ -125,7 +125,7 @@ Es una lista, no un encargo. El usuario pidió parar de añadir cosas después d
 6. *(Aeroespacial: AE-10, AE-11 y AE-13, hechos el 2026-12-24. Queda validar con exámenes de la asignatura, AE-14.)*
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
 8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
-9. **Señales**: el denominador de Laplace y Z solo sale en factores si es una potencia o lleva la variable delante (`z² − 5z + 6` se queda así).
+9. **Señales**: en Laplace y Z el denominador sale en factores si sus raíces son racionales; con letras, solo se sacan `z − 1`, `z + 1` y las potencias (`z² − (a + b)·z + a·b` se queda así).
 10. **Matemáticas**: pasos muy cortos en ecuaciones de grado 3 o más. `mathlab_bridge.py` no está conectado.
 11. *(Datos: lo que dejaban los archivos borrados se libera desde Ajustes › Datos, `application/disk_space.py`, hecho el 2026-12-24.)*
 

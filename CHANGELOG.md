@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 — Laplace y Z: el denominador, en factores, en la rama `ui/qml-base`
+
+- `z² − 5z + 6` sale ya como `(z − 2)·(z − 3)`, y `z² − (a + 1)·z + a` como `(z − 1)·(z − a)`. Las raíces que no son racionales se quedan sin partir, igual que `s² − 4`, y con más de una letra solo se sacan 1, −1 y las potencias.
+- Se buscan raíces racionales con coeficientes de hasta 10⁸; más allá, el denominador sale desarrollado.
+- Pruebas: `tests/test_mathlab_cociente_ordenado.py` multiplica 300 denominadores de factores conocidos y comprueba que vuelven.
+
 ## 2026-12-24 — Lógica digital: más pantallas al documento y paso a paso en Asíncronos (NX-6), en la rama `ui/qml-base`
 
 - «Al documento…» en «Averías», «Dos cables que se tocan», «Cuánto tarda» y «Desde una foto». Con una avería escondida lleva lo medido, pero no cuál era si no se ha pedido.

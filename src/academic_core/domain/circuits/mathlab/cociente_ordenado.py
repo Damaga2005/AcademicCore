@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Cómo se escribe una transformada: N(s)/D(s) en potencias decrecientes, con coeficientes
-enteros y con las potencias sin desarrollar: ``3/(s^2 + 9)``, ``2/(s + 1)^3``.
+enteros y D en factores: ``3/(s^2 + 9)``, ``2/(s + 1)^3``, ``1/((s + 1)·(s + 2))``.
 
 Solo cambia la forma. Los polinomios son listas de coeficientes de grado bajo a alto:
 ``Fraction`` o expresiones constantes respecto a la variable.
@@ -15,6 +15,8 @@ from academic_core.domain.circuits.mathlab import algebra_lineal as AL
 from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.laplace_base import _como_q, _p_mul, _p_suma, _racional, limpio
+
+MAYOR_COEFICIENTE, MAS_CANDIDATAS = 10**8, 2000             # hasta aquí se buscan raíces racionales
 
 
 def suma(fracciones: list[tuple[list, list[Fraction]]]) -> tuple[list, list[Fraction]]:
@@ -147,19 +149,88 @@ def _raiz(D: list, k: int) -> list | None:
     return P if all(_numero(c) == 0 for c in _resta(D, potencia())) else None
 
 
+def _divisores(n: int) -> list[int]:
+    n = abs(n)
+    bajos = [d for d in range(1, math.isqrt(n) + 1) if n % d == 0]
+    return sorted({*bajos, *(n // d for d in bajos)})
+
+
+def _reparte(D: list[int]) -> tuple[list[tuple[Fraction, int]], list[int]]:
+    """Las raíces racionales de D, con sus veces, y lo que queda al quitarlas. D: enteros, D(0) ≠ 0.
+
+    Con números demasiado grandes no se buscan: D queda entero, que también es correcto."""
+    if len(D) < 3 or max(abs(D[0]), abs(D[-1])) > MAYOR_COEFICIENTE:
+        return [], D
+    raices = []
+    candidatas = sorted({Fraction(signo * p, q) for p in _divisores(D[0]) for q in _divisores(D[-1]) for signo in (1, -1)}, key=lambda r: (abs(r), -r))
+    if len(candidatas) > MAS_CANDIDATAS:
+        return [], D
+    for r in candidatas:
+        veces = 0
+        while len(D) > 1:                                   # D = (q·x − p)·cociente, exacto en enteros
+            baja, resto = [0] * (len(D) - 1), 0
+            for k in range(len(D) - 1, 0, -1):
+                alto = D[k] + (baja[k] * r.numerator if k < len(baja) else 0)
+                if alto % r.denominator:
+                    resto = 1
+                    break
+                baja[k - 1] = alto // r.denominator
+            if resto or D[0] + baja[0] * r.numerator:
+                break
+            D, veces = baja, veces + 1
+        if veces:
+            raices.append((r, veces))
+    return raices, D
+
+
+def _con_letras(D: list) -> tuple[list[tuple[Fraction, int]], list]:
+    """Lo mismo cuando hay letras, y solo con 1 y −1: z² − (a + 1)·z + a = (z − 1)·(z − a)."""
+    raices = []
+    for r in (1, -1):
+        veces = 0
+        while len(D) > 2:
+            baja = [D[-1]]                                  # Ruffini, del coeficiente alto al bajo
+            for c in reversed(D[:-1]):
+                baja.append(_racional(mx.Add(_expr(c), _expr(baja[-1]) if r == 1 else mx.Neg(_expr(baja[-1])))))
+            if not _nulo(baja.pop()):
+                break
+            D, veces = baja[::-1], veces + 1
+        if veces:
+            raices.append((Fraction(r), veces))
+    return raices, D
+
+
+def _expr(c) -> mx.Expr:
+    return Q.num(c) if isinstance(c, Fraction) else c
+
+
+def _elevado(e: mx.Expr, k: int) -> mx.Expr:
+    return e if k == 1 else mx.Pow(e, mx.Num(Fraction(k)))
+
+
 def denominador(D: list, var: str) -> mx.Expr:
-    """D con la variable y las potencias sacadas: ``s·(s^2 + 4)``, ``(2·z - 1)^2``."""
+    """D en factores: ``s·(s^2 + 4)``, ``(2·z - 1)^2``, ``(s + 1)·(s + 2)``. Con raíces que no son racionales, sin partir; ``s^2 - 4``, tampoco."""
     fuera = next(i for i, c in enumerate(D) if not _nulo(c))
     resto = list(D[fuera:])
-    factores = []
-    if fuera:
-        factores.append(mx.Sym(var) if fuera == 1 else mx.Pow(mx.Sym(var), mx.Num(Fraction(fuera))))
+    factores = [_elevado(mx.Sym(var), fuera)] if fuera else []
+    delante = Fraction(1)
+    numeros = [_numero(c) for c in resto]
+    if None not in numeros and len(resto) > 1:
+        delante = 1 / Fraction(math.lcm(*[c.denominator for c in numeros]))
+        enteros = [int(c / delante) for c in numeros]
+        comun = math.gcd(*enteros) * (-1 if enteros[-1] < 0 else 1)
+        delante, enteros = delante * comun, [c // comun for c in enteros]
+        raices, queda = ([], enteros) if len(enteros) == 3 and enteros[1] == 0 else _reparte(enteros)
+        factores += [_elevado(polinomio([Fraction(-r.numerator), Fraction(r.denominator)], var), k) for r, k in raices]
+        resto = [Fraction(c) for c in queda]
+    elif len(resto) > 2:
+        raices, resto = _con_letras(resto)
+        factores += [_elevado(polinomio([Fraction(-r), Fraction(1)], var), k) for r, k in raices]
     grado = len(resto) - 1
     lider = _numero(resto[-1])
     base, k = None, 1
     if grado >= 2 and lider:
-        expr = [mx.Div(Q.num(c) if isinstance(c, Fraction) else c, Q.num(lider)) for c in resto]
-        expr = [limpio(c) for c in expr]
+        expr = [limpio(mx.Div(_expr(c), Q.num(lider))) for c in resto]
         for k in (j for j in range(grado, 1, -1) if grado % j == 0):
             base = _raiz(expr, k)
             if base is not None:
@@ -168,19 +239,16 @@ def denominador(D: list, var: str) -> mx.Expr:
         bq = [_numero(c) for c in base]
         escala = math.lcm(*[c.denominator for c in bq]) if None not in bq else 1
         base = [c * escala for c in bq] if None not in bq else base
-        delante = lider / Fraction(escala) ** k
-        factores.append(mx.Pow(polinomio(base, var), mx.Num(Fraction(k))))
-        if delante != 1:
-            factores.insert(0, Q.num(delante))
+        factores.append(_elevado(polinomio(base, var), k))
+        delante *= lider / Fraction(escala) ** k
     elif grado:
-        numeros = [_numero(c) for c in resto]
-        comun = math.gcd(*[int(c) for c in numeros]) if None not in numeros and all(c.denominator == 1 for c in numeros) else 1
-        if comun > 1:                                       # 2·(z² − z + 1)
-            resto = [c / comun for c in numeros]
-            factores.insert(0, Q.num(comun))
         factores.append(polinomio(resto, var))
-    elif not factores or lider != 1:
+    elif lider is not None:
+        delante *= lider
+    else:
         factores.insert(0, polinomio(resto, var))
+    if delante != 1 or not factores:
+        factores.insert(0, Q.num(delante))
     out = factores[0]
     for f in factores[1:]:
         out = mx.Mul(out, f)

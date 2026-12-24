@@ -26,12 +26,42 @@ def test_laplace_as_in_a_book(f, F):
 
 @pytest.mark.parametrize("x,X,where", [
     ("n*(1/3)^n", "3*z/(3*z - 1)^2", "|z| > 1/3"), ("sin(pi*n/3)", "sqrt(3)*z/(2*(z^2 - z + 1))", "|z| > 1"), ("a^n", "z/(z - a)", "|z| > |a|"), ("n*a^n", "a*z/(z - a)^2", "|z| > |a|"),
-    ("a^(2n)", "z/(z - a^2)", "|z| > |a^2|"), ("cos(b*n)", "(z^2 - cos(b)*z)/(z^2 - 2*cos(b)*z + 1)", "|z| > 1"), ("1+a^n", "(2*z^2 - (a + 1)*z)/(z^2 - (a + 1)*z + a)", "|z| > máx(1, |a|)"),
+    ("a^(2n)", "z/(z - a^2)", "|z| > |a^2|"), ("2^n+3^n", "(2*z^2 - 5*z)/((z - 2)*(z - 3))", "|z| > 3"), ("n+a^n", "(z^3 - z^2 + (1 - a)*z)/((z - 1)^2*(z - a))", "|z| > máx(1, |a|)"), ("cos(b*n)", "(z^2 - cos(b)*z)/(z^2 - 2*cos(b)*z + 1)", "|z| > 1"), ("1+a^n", "(2*z^2 - (a + 1)*z)/((z - 1)*(z - a))", "|z| > máx(1, |a|)"),
 ])
 def test_z_with_and_without_parameters(x, X, where):
     r = TZ.transformada(x)
     assert mx.text(r.expr()) == X and r.radio_txt == where
     assert "zqrt" not in r.texto()                          # «sqrt» llegó a salir así
+
+
+@pytest.mark.parametrize("D,shown", [
+    ((6, -5, 1), "(s - 2)*(s - 3)"), ((2, 3, 1), "(s + 1)*(s + 2)"), ((12, -10, 2), "2*(s - 2)*(s - 3)"), ((-4, 0, 1), "s^2 - 4"), ((5, 2, 1), "s^2 + 2*s + 5"), ((-8, 0, 0, 1), "(s - 2)*(s^2 + 2*s + 4)"),
+    ((-1, 1, -2, 2, -1, 1), "(s - 1)*(s^2 + 1)^2"), ((0, 0, 2, 3, 1), "s^2*(s + 1)*(s + 2)"), ((-2, 0, 1), "s^2 - 2"), ((-1, 1, 1), "s^2 + s - 1"), ((-1, 0, 4), "4*s^2 - 1"), ((-2, 5, -4, 1), "(s - 1)^2*(s - 2)"), ((5,), "5"),
+])
+def test_a_denominator_in_factors(D, shown):
+    assert mx.text(CO.denominador([Fraction(c) for c in D], "s")) == shown
+
+
+def test_every_rational_root_comes_out():
+    """Se multiplican factores conocidos y tienen que volver; lo que queda, sin raíces enteras a mano."""
+    rng = random.Random(3)
+    for _ in range(300):
+        want: dict = {}
+        D = [1]
+        for _k in range(rng.randint(1, 4)):
+            r = Fraction(rng.randint(-7, 7) or 1, rng.randint(1, 4))
+            want[r] = want.get(r, 0) + 1
+            D = [(D[i - 1] * r.denominator if i else 0) - (D[i] * r.numerator if i < len(D) else 0) for i in range(len(D) + 1)]
+        tail = rng.choice([[1], [1, 0, 1], [5, 2, 1], [-3, 0, 1]])
+        D = [sum(D[i] * tail[k - i] for i in range(len(D)) if 0 <= k - i < len(tail)) for k in range(len(D) + len(tail) - 1)]
+        if len(D) > 2:
+            roots, left = CO._reparte(D)
+            assert dict(roots) == want and left == tail
+
+
+def test_numbers_too_big_are_left_alone():
+    D = [Fraction(c) for c in ((10**9 + 7) * (10**9 + 9), -(2 * 10**9 + 16), 1)]
+    assert mx.text(CO.denominador(D, "s")).startswith("s^2 - ")
 
 
 def test_the_text_is_not_ambiguous():
