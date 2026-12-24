@@ -42,6 +42,14 @@ def _pages(text: str) -> DocumentPages:
 
 
 # -- páginas ---------------------------------------------------------------------------------------
+def test_a_long_line_of_code_is_not_cut(qapp):
+    pages = _pages("```\n" + "palabra " * 60 + "\n```")
+    block = pages.text.begin()
+    while not block.text().strip():
+        block = block.next()
+    assert block.layout().lineCount() > 1
+
+
 def test_a_title_is_never_left_alone_at_the_foot(qapp):
     moved = 0
     for lines in range(20, 45):

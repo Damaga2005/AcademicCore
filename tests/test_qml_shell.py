@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QObject, QPointF, Qt, qInstallMessageHandler
+from PySide6.QtCore import QPointF, Qt, qInstallMessageHandler
 from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtTest import QTest
 

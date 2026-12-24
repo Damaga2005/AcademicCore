@@ -70,6 +70,7 @@ Column {
                     width: what.inside
                     Head { Layout.fillWidth: true; text: "Qué función es" + (root.t.outs.length > 1 ? " " + (root.v.name ?? "") : "") }
                     AcButton { id: copy; property bool done: false; objectName: "logicCopy"; small: true; text: done ? "Copiado" : "Copiar"; onClicked: { done = logictable.copy(); wait.restart() } Timer { id: wait; interval: 1600; onTriggered: copy.done = false } }
+                    NoteButton { source: "logictable" }
                 }
                 PickStrip { visible: root.t.outs.length > 1; width: what.inside; bar.objectName: "logicOut"; bar.small: true; rows: root.t.outs.map((o, i) => ({ id: String(i), text: o })); now: String(root.t.out); onChosen: id => logictable.choose(Number(id)) }
                 AcText { objectName: "logicKnown"; visible: text !== ""; width: what.inside; wrapMode: Text.WordWrap; font.pixelSize: 14; font.weight: Font.DemiBold; color: Theme.success_ink; text: root.v.known ? "✓ Es " + root.v.known : "" }
@@ -82,9 +83,9 @@ Column {
                         visible: !!root.v.chart?.maps
                         Layout.alignment: Qt.AlignTop
                         Layout.fillWidth: parent.columns === 1
-                        Layout.preferredWidth: parent.columns === 1 ? what.inside : Math.max(map.implicitWidth, forms.implicitWidth)
+                        Layout.preferredWidth: parent.columns === 1 ? what.inside : Math.max(map.implicitWidth, forms.bar.implicitWidth)
                         spacing: 10
-                        AcSegmented { id: forms; objectName: "logicForm"; visible: !root.v.constant; small: true; controlled: true; model: root.v.forms.map(f => f.text); currentIndex: root.v.forms.findIndex(f => f.id === root.v.form); onPicked: i => logictable.group(root.v.forms[i].id) }
+                        PickStrip { id: forms; bar.objectName: "logicForm"; bar.small: true; visible: !root.v.constant; rows: root.v.forms; now: root.v.form; onChosen: id => logictable.group(id) }
                         LogicMap { id: map; objectName: "logicMap"; width: parent.Layout.fillWidth ? parent.width : implicitWidth; chart: root.v.chart ?? ({}); outlines: root.v.outlines ?? []; onTapped: m => logictable.flip(m, root.t.out) }
                         Words { visible: text !== ""; width: Math.min(what.inside, 420); font.pixelSize: 12; text: root.v.chart?.note ?? "" }
                     }
@@ -137,7 +138,8 @@ Column {
                         }
                     }
                 }
-                Row {
+                Flow {
+                    width: parent.width
                     spacing: 8
                     AcButton { objectName: "logicByHand"; small: true; text: "Hacer esta a mano"; onClicked: logictable.mineToo() }
                     AcButton { objectName: "logicWave"; visible: !root.v.constant && root.t.size <= 6; small: true; text: "Ver su cronograma"; onClicked: { logicwaves.bring((root.v.short ?? []).find(f => f.id === root.v.form).text); logic.go("waves") } }
@@ -179,10 +181,11 @@ Column {
                 Words { objectName: "logicRow"; visible: root.t.row >= 0 && !root.v.constant; width: board.inside; color: Theme.ink; text: "Con los valores de la fila " + root.t.row + ": en color, lo que está a 1." }
                 SimKpis { objectName: "logicFacts"; most: width < 750 ? 2 : 4; visible: board.c.facts.length > 0; width: board.inside; rows: board.c.facts }
                 Words { visible: !root.v.constant; width: board.inside; text: root.v.about ?? "" }
-                Row {
+                Flow {
                     visible: !root.v.constant
+                    width: parent.width
                     spacing: 8
-                    AcText { anchors.verticalCenter: parent.verticalCenter; text: "Símbolos"; font.pixelSize: 12; color: Theme.secondary }
+                    AcText { height: 28; verticalAlignment: Text.AlignVCenter; text: "Símbolos"; font.pixelSize: 12; color: Theme.secondary }
                     AcSegmented { objectName: "logicSymbols"; small: true; controlled: true; model: ["Americanos", "Europeos (IEC)"]; currentIndex: root.v.iec ? 1 : 0; onPicked: i => logictable.symbols(i === 1) }
                 }
                 Column {

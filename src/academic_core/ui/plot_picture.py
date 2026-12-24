@@ -26,6 +26,13 @@ def _mark(p: QPainter, x: float, y: float, kind: str) -> None:
         p.drawEllipse(QPointF(x, y), r, r)
 
 
+def png_bytes(image: QImage) -> bytes:
+    buffer = QBuffer()
+    buffer.open(QBuffer.OpenModeFlag.WriteOnly)
+    image.save(buffer, "PNG")
+    return bytes(buffer.data())
+
+
 def png(figure, options: dict | None = None, width: int = WIDTH, height: int = HEIGHT) -> bytes:
     """Vacío si no hay nada que dibujar."""
     if not figure:
@@ -52,10 +59,7 @@ def png(figure, options: dict | None = None, width: int = WIDTH, height: int = H
         _paint(p, s, color, width)
     finally:
         p.end()
-    buffer = QBuffer()
-    buffer.open(QBuffer.OpenModeFlag.WriteOnly)
-    image.save(buffer, "PNG")
-    return bytes(buffer.data())
+    return png_bytes(image)
 
 
 def _paint(p: QPainter, s: dict, color, width: int) -> None:
@@ -165,4 +169,4 @@ def _paint(p: QPainter, s: dict, color, width: int) -> None:
             words(x + 8, y - 6, text)
 
 
-__all__ = ["png"]
+__all__ = ["png", "png_bytes"]

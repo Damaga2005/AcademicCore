@@ -2,12 +2,12 @@
 
 ## 2026-12-24 — «Al documento…»: lo de cada laboratorio, a un documento propio (NX-6, en parte), en la rama `ui/qml-base`
 
-- Botón nuevo en Aeroespacial, Señales y Sistemas (todas las pantallas menos «Escuchar»), las calculadoras de Circuitos y de Lógica digital, Matemáticas y Física. Añade datos, resultado, pasos, comprobaciones y gráficas al final de un documento, nuevo o ya empezado, que se exporta a PDF, Word, LaTeX, Markdown o HTML. Si el documento está abierto, lo escrito sin guardar se conserva.
+- Botón nuevo en Aeroespacial, Señales y Sistemas (todas las pantallas menos «Escuchar»), «Transformar» (con el circuito de antes y el de después), la tabla de verdad (con su mapa y su circuito), las calculadoras de Circuitos y de Lógica digital, Matemáticas y Física. Añade datos, resultado, pasos, comprobaciones y gráficas al final de un documento, nuevo o ya empezado, que se exporta a PDF, Word, LaTeX, Markdown o HTML. Si el documento está abierto, lo escrito sin guardar se conserva.
 - Las gráficas salen siempre en claro. Los datos son los del resultado que se ve, no los que se estén escribiendo. Unas medidas de ejemplo se marcan como simuladas.
-- «Documentos»: una imagen con solo el ancho salía estirada en las páginas y el PDF; un título ya no se queda solo al pie de una página.
-- Marco: en ventanas estrechas las migas quedaban debajo del buscador; ahora salen enteras o no salen. El título de tres pantallas de Señales ya parte en dos líneas.
-- Límites: falta en «Transformar», los bancos de Circuitos y las demás partes de Lógica digital. La gráfica no guarda el zoom ni los cursores de la pantalla.
-- Pruebas: `tests/test_qml_notes.py` (los 17 sitios a 1440 y 390 px, cada modo y ejemplo de Señales, y un documento con todo en cuatro formatos) y `tests/test_qml_documents.py`. Linux; sin suite completa, CI ni Windows.
+- «Documentos»: una imagen con solo el ancho salía estirada en las páginas y el PDF; un título ya no se queda solo al pie de una página, ni se corta un renglón largo de código.
+- Marco: en ventanas estrechas las migas quedaban debajo del buscador; ahora salen enteras o no salen. El título de tres pantallas de Señales ya parte en dos líneas, y a 390 px ya no se cortan los botones de «Transformar» ni de la tabla de verdad.
+- Límites: falta en los bancos de Circuitos y las demás partes de Lógica digital. La gráfica no guarda el zoom ni los cursores de la pantalla.
+- Pruebas: `tests/test_qml_notes.py` (los 19 sitios a 1440 y 390 px, cada modo y ejemplo de Señales y de «Transformar», y un documento con todo en cuatro formatos) y `tests/test_qml_documents.py`. Linux; sin suite completa, CI ni Windows.
 
 ## 2026-12-24 — Balance de enlace: nubes, centelleo y la lluvia de cada sitio con los mapas de la UIT (AE-13), en la rama `ui/qml-base`
 

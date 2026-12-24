@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Property, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
+
+from .plot_picture import png_bytes
 
 SIGN = {"NOT": "1", "AND": "&", "NAND": "&", "OR": "≥1", "NOR": "≥1", "XOR": "=1", "XNOR": "=1"}
 NEGATED = ("NOT", "NAND", "NOR", "XNOR")
@@ -45,6 +47,21 @@ def gate_path(kind: str, w: float, h: float, iec: bool) -> tuple[QPainterPath, Q
 def _dent(kind: str, end: float, at: float, iec: bool) -> float:
     """Cuánto se mete el fondo cóncavo de una OR a esa altura (0 a 1): hasta ahí tiene que llegar el cable."""
     return 0.0 if iec or kind not in ("OR", "NOR", "XOR", "XNOR") else 0.6 * end * at * (1 - at)
+
+
+def picture(drawing: dict, colors: dict, iec: bool = False, scale: float = 3.0) -> bytes:
+    """El mismo dibujo en un PNG, sin valores."""
+    item = GateItem()
+    item.setWidth(drawing["width"])
+    item.setHeight(drawing["height"])
+    item.drawing, item.colors, item.iec, item.family = drawing, colors, iec, "Inter"
+    image = QImage(round(drawing["width"] * scale), round(drawing["height"] * scale), QImage.Format.Format_RGB32)
+    image.fill(QColor(colors["card"]))
+    painter = QPainter(image)
+    painter.scale(scale, scale)
+    item.paint(painter)
+    painter.end()
+    return png_bytes(image)
 
 
 class GateItem(QQuickPaintedItem):

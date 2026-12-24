@@ -47,6 +47,7 @@ class LabNote:
     checks: tuple[tuple[bool | None, str], ...] = ()      # sí, no, o sin comprobar
     remarks: tuple[str, ...] = ()
     pictures: tuple[Picture, ...] = ()
+    listings: tuple[tuple[str, str], ...] = ()      # (título, texto a máquina): una netlist
 
 
 def _p(*parts) -> A.Node:
@@ -81,7 +82,7 @@ def blocks(note: LabNote, keep: Callable[[bytes], str]) -> list[A.Node]:
     if data := _clean(note.data):
         out += [_head("Datos"), _table(("Dato", "Valor"), data)]
     results = _clean(note.results)
-    if results or note.formulas:
+    if results or note.formulas or any(t.rows for t in note.tables):
         out.append(_head("Resultados"))
         if results:
             out.append(_table(("Magnitud", "Valor"), results))
@@ -92,6 +93,9 @@ def blocks(note: LabNote, keep: Callable[[bytes], str]) -> list[A.Node]:
             out += [*([_p(A.strong([A.text(t.title)]))] if t.title else []), _table(t.heads, t.rows)]
     for picture in note.pictures:
         out += [_p(A.image(keep(picture.png), alt=picture.title, width=560)), _p(A.emphasis([A.text(picture.title)]))]
+    for title, text in note.listings:
+        if text.strip():
+            out += [_p(A.strong([A.text(title)])), A.code_block(text.strip("\n"))]
     if note.formula or note.steps:
         out.append(_head("Desarrollo"))
         if note.formula:

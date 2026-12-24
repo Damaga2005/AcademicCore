@@ -123,6 +123,8 @@ class DocumentPages:
                 fmt.setAlignment(Qt.AlignmentFlag.AlignHCenter)
             elif not sizes and not block.blockFormat().hasProperty(QTextFormat.Property.BlockNonBreakableLines):
                 fmt.setLineHeight(LEAD, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+            if block.blockFormat().nonBreakableLines():         # un renglón de código más largo que la página se cortaba
+                fmt.setNonBreakableLines(False)
             if block.textList() is not None:
                 fmt.setBottomMargin(3)
             cursor.mergeBlockFormat(fmt)

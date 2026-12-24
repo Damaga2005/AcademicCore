@@ -15,7 +15,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 from test_document_desk import png as red  # noqa: E402
 from test_qml_library import _all  # noqa: E402
 from test_qml_sim import _pause, _wait  # noqa: E402
-from test_qml_subjects import _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
+from test_qml_subjects import _items, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
 
 from academic_core.application.document_desk import FORMATS, DocumentDesk  # noqa: E402
 from academic_core.application import lab_note  # noqa: E402
@@ -25,7 +25,8 @@ from academic_core.ui.plot import Curva, Ejes  # noqa: E402
 
 ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-logic", "comms": "engineering/comms", "samples": "engineering/samples", "maths": "learn/math",
           "physics": "learn/physics", "physdata": "learn/physics", "orbit": "engineering/aerospace", "maneuver": "engineering/aerospace", "coverage": "engineering/aerospace", "link": "engineering/aerospace",
-          "fou": "engineering/fourier", "conv": "engineering/convolution", "dft": "engineering/dft", "spec": "engineering/filter-design", "mux": "engineering/multiplex", "dsys": "engineering/signals"}
+          "fou": "engineering/fourier", "conv": "engineering/convolution", "dft": "engineering/dft", "spec": "engineering/filter-design", "mux": "engineering/multiplex", "dsys": "engineering/signals",
+          "turn": "engineering/transform", "logictable": "engineering/digital-logic"}
 TABS = {"maneuver": 1, "coverage": 2, "link": 3}
 
 
@@ -91,6 +92,8 @@ def _ready(widget, source, nav):
     root = widget.rootObject()
     if source in TABS:
         _all(widget, "aeroTabs")[0].setProperty("currentIndex", TABS[source])
+    if source == "logictable":
+        widget.rootContext().contextProperty("logic").go("table")
     if source == "logickit":
         widget.rootContext().contextProperty("logic").go("calcs")
     bridge = widget.rootContext().contextProperty(source)
@@ -112,7 +115,8 @@ def test_every_laboratory_can_write_it_down(screen, source, width):  # noqa: F81
     root, _bridge, button = _ready(widget, source, nav)
     said = []
     nav.message.connect(said.append)
-    assert _overflowing(_page(widget)) == []
+    rolling = {i.property("text") for r in _items(_page(widget)) if r.objectName() == "turnModes" for i in (r, *_items(r))}      # esa tira se desliza
+    assert [o for o in _overflowing(_page(widget)) if o[1] not in rolling] == []
     button.clicked.emit()
     QTest.qWait(80)
     dialog = button.findChild(QObject, "noteDialog")
@@ -129,7 +133,7 @@ def test_every_laboratory_can_write_it_down(screen, source, width):  # noqa: F81
     assert "None" not in text and "undefined" not in text and "[object" not in text
     if source not in ("link", "maths", "kit", "logickit"):
         assert "image" in inside
-    if source not in ("maths",):
+    if source not in ("maths", "turn"):
         assert "Datos" in text
     if source == "physdata":
         assert "simulados" in text
@@ -179,6 +183,52 @@ def test_every_example_of_signals(qapp, source):
             assert any(step.title.startswith("Frecuencia. H(F)") for step in note.steps) or not b.view["frequency"]
         assert all(len(row) == len(t.heads) for t in note.tables for row in t.rows), example
         assert len(lab_note.blocks(note, lambda _data: "cas:1")) > 8
+    b.leave()
+
+
+def test_every_transformation(qapp, core):  # noqa: F811
+    from academic_core.application import circuit_examples as X
+    from academic_core.ui import qml_nav
+    from academic_core.ui.qml_notes import NotesBridge
+    widget = qml_nav.create_shell(qml_nav.Nav(core=core))
+    bench, b = (widget.rootContext().contextProperty(k) for k in ("bench", "turn"))
+    seen = set()
+    for example in X.TITLES:
+        b.example(example)
+        b.start()
+        _wait(bench, b)
+        for mode in [m["id"] for m in b.view["modes"]]:
+            b.setMode(mode)
+            _wait(bench, b)
+            note = NotesBridge.SOURCES["turn"](b, [])
+            if note is None:
+                assert b.view["error"], (example, mode)
+                continue
+            seen.add(mode)
+            assert all(v is not None for _k, v in note.data) and (mode != "fasores" or note.data == (("Frecuencia (Hz)", "1k"),))
+            assert note.steps and note.pictures and note.listings[0][1].strip(), (example, mode)
+            assert lab_note.blocks(note, lambda _data: "cas:1")
+    assert len(seen) >= 6
+    b.leave()
+
+
+@pytest.mark.parametrize("text", ["A'·B + A·C", "A ⊕ B ⊕ C ⊕ D ⊕ E", "A·B·C·D·E·G", "A + A'", "A"])
+def test_a_truth_table(qapp, text):
+    from academic_core.ui import qml_nav
+    from academic_core.ui.qml_notes import NotesBridge
+    widget = qml_nav.create_shell(qml_nav.Nav(core=None))
+    b = widget.rootContext().contextProperty("logictable")
+    b.start()
+    b.write(text)
+    _wait(b)
+    note = NotesBridge.SOURCES["logictable"](b, [])
+    names = b.table["names"]
+    by_title = {t.title.split(",")[0]: t for t in note.tables}
+    assert ("Tabla de verdad" in by_title) == (len(names) <= 5) and all(len(r) == len(t.heads) for t in note.tables for r in t.rows)
+    maps = [t for t in note.tables if t.title.startswith("Mapa")]
+    ones = sum(v == "1" for t in maps for r in t.rows for v in r[1:])
+    assert not maps or ones == sum(r["values"][0] == "1" for r in b.table["rows"])       # el mapa tiene los mismos unos que la tabla
+    assert lab_note.blocks(note, lambda _data: "cas:1")
     b.leave()
 
 
