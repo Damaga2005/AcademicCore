@@ -467,9 +467,11 @@ class Pages:
         image = QImage(width, round(width * HEIGHT / WIDTH), QImage.Format.Format_RGB32)
         image.fill(Qt.GlobalColor.white)
         painter = QPainter(image)
-        painter.scale(width / WIDTH, width / WIDTH)
-        self.paint(painter, index)
-        painter.end()
+        try:
+            painter.scale(width / WIDTH, width / WIDTH)
+            self.paint(painter, index)
+        finally:
+            painter.end()
         return image
 
     def pdf(self, title: str) -> bytes:
@@ -485,12 +487,14 @@ class Pages:
         painter = QPainter()
         if not painter.begin(writer):
             raise OSError("no se pudo generar el PDF")
-        painter.scale(writer.width() / WIDTH, writer.width() / WIDTH)
-        for n in range(len(self.pages)):
-            if n:
-                writer.newPage()
-            self.paint(painter, n)
-        painter.end()
+        try:
+            painter.scale(writer.width() / WIDTH, writer.width() / WIDTH)
+            for n in range(len(self.pages)):
+                if n:
+                    writer.newPage()
+                self.paint(painter, n)
+        finally:
+            painter.end()
         del writer
         buffer.close()
         return bytes(data)

@@ -742,9 +742,11 @@ class LogicDrawBridge(_Saved):
         b.fit()
         image = QImage(2 * w, 2 * h, QImage.Format.Format_RGB32)
         painter = QPainter(image)
-        painter.scale(2, 2)
-        b.pintar(painter)
-        painter.end()
+        try:
+            painter.scale(2, 2)
+            b.pintar(painter)
+        finally:
+            painter.end()
         b.deleteLater()
         return image
 

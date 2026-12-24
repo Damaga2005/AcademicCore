@@ -54,6 +54,7 @@ Column {
         spacing: 6
         AcButton { objectName: "addRow"; small: true; text: "+ Fila"; onClicked: report.growTable(root.section, root.part.id, true) }
         AcButton { objectName: "addColumn"; small: true; text: "+ Columna"; onClicked: report.growTable(root.section, root.part.id, false) }
+        ReportCompare { objectName: "moreCompare"; visible: root.part.compare ?? false; text: "Traer más datos…"; section: root.section; part: root.part.id ?? "" }
         AcButton { objectName: "dropRow"; small: true; kind: "ghost"; text: "− Fila"; Accessible.name: "Quitar la última fila"; enabled: root.rows.length > 1; onClicked: report.shrinkTable(root.section, root.part.id, true) }
         AcButton { objectName: "dropColumn"; small: true; kind: "ghost"; text: "− Columna"; Accessible.name: "Quitar la última columna"; enabled: root.head.length > 2; onClicked: report.shrinkTable(root.section, root.part.id, false) }
     }

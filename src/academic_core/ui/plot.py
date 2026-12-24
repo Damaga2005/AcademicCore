@@ -1379,8 +1379,10 @@ class PlotWidget(QWidget):
         generador.setOutputDevice(buffer)
         generador.setSize(self.size())
         pintor = QPainter(generador)
-        self.render(pintor, QPoint(0, 0))
-        pintor.end()
+        try:
+            self.render(pintor, QPoint(0, 0))
+        finally:
+            pintor.end()
         return bytes(buffer.data())
 
     def a_pdf(self) -> bytes:
@@ -1397,8 +1399,10 @@ class PlotWidget(QWidget):
             QPageLayout.Orientation.Portrait, QMarginsF(0, 0, 0, 0)))
         escritor.setTitle(self.accessibleName() or "Gráfica")
         pintor = QPainter(escritor)
-        self.render(pintor, QPoint(0, 0))
-        pintor.end()
+        try:
+            self.render(pintor, QPoint(0, 0))
+        finally:
+            pintor.end()
         return bytes(buffer.data())
 
     def a_pgfplots(self) -> str:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — Teoría, simulación y medida, solas en el informe (NX-6), en la rama `ui/qml-base`
+
+- En una sección del informe, «+ Teoría y medida…» añade una tabla con lo anotado en el Laboratorio virtual, con una sesión suya guardada entre los archivos del proyecto o con lo último de «Simular y medir» (punto de trabajo, transitorio y Bode). Se eligen las filas. «Traer más datos…» la pone al día sin borrar lo escrito.
+- La diferencia se calcula sola al escribir la medida, aunque esté en otro prefijo (`3900 mV` frente a `4 V`). «Medida» solo trae lo que el alumno apuntó como suyo.
+- Arreglado: si algo fallaba mientras se pintaba una página (informe, documento, circuito o gráfica), el programa podía cerrarse de golpe.
+- Límites: los barridos y las familias de curvas no dan filas; en dB, en grados o frente a cero no hay diferencia; no rellena las tablas leídas del enunciado.
+- Pruebas: `tests/test_compare_table.py` y `tests/test_qml_reports.py`. Linux; sin suite completa, CI ni Windows.
+
 ## 2026-12-24 — «Al documento…»: lo de cada laboratorio, a un documento propio (NX-6, en parte), en la rama `ui/qml-base`
 
 - Botón nuevo en Aeroespacial, Señales y Sistemas (todas las pantallas menos «Escuchar»), «Transformar» (con el circuito de antes y el de después), la tabla de verdad (con su mapa y su circuito), las calculadoras de Circuitos y de Lógica digital, Matemáticas y Física. Añade datos, resultado, pasos, comprobaciones y gráficas al final de un documento, nuevo o ya empezado, que se exporta a PDF, Word, LaTeX, Markdown o HTML. Si el documento está abierto, lo escrito sin guardar se conserva.

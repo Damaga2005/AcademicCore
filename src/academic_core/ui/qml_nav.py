@@ -520,6 +520,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("finder", finder)
     nav.searchRequested.connect(finder.toggle)
     context = widget.rootContext().contextProperty
+    report.lab, report.sim = context("lab"), context("sim")
     widget.rootContext().setContextProperty("notes", NotesBridge(nav, desk, {name: context(name) for name in NotesBridge.SOURCES}, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))
     return widget

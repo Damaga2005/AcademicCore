@@ -15,6 +15,7 @@ from PySide6.QtGui import QDesktopServices, QImage, qGray
 from PySide6.QtQuick import QQuickImageProvider
 from PySide6.QtWidgets import QFileDialog
 
+from academic_core.application import compare_table
 from academic_core.application import reports as rp
 from academic_core.application import subject_overview as so
 from academic_core.application.forms import FormError
@@ -51,6 +52,7 @@ class ReportsBridge(DataBridge):
     changed = Signal()     # todo
     shown = Signal()       # páginas y cobertura: lo que cambia al teclear
     stepsChanged = Signal()
+    compareChanged = Signal()
     overwrite = Signal(str)  # hay ficheros con ese nombre
 
     def __init__(self, nav, parent: QObject | None = None) -> None:
@@ -63,6 +65,8 @@ class ReportsBridge(DataBridge):
         self._circuits: list[tuple[str, str, str]] = []
         self._pages: Pages | None = None
         self._pictures: dict[str, QImage] = {}
+        self._found_bad = ""
+        self._found: dict[str, tuple] = {}     # de dónde traer teoría, simulación y medida
         self._kind = 0
         self._open = ""            # sección abierta en el editor
         self._rev = 0
@@ -395,13 +399,14 @@ class ReportsBridge(DataBridge):
             missing = "El archivo ya no está en el proyecto: elige otro."
         reading = {"full": "Columnas y primera columna leídas del enunciado: compruébalas con el PDF.",
                    "partial": "Columnas leídas a medias del PDF: revisa nombres y unidades.",
-                   "none": "No se ha podido leer la tabla del PDF: escribe las columnas."}.get(p.read, "")
+                   "none": "No se ha podido leer la tabla del PDF: escribe las columnas.",
+                   compare_table.MARK: "Escribe tu medida y la diferencia se calcula sola. Un número sin unidad se toma en la de la teoría."}.get(p.read, "")
         return {"id": p.id, "kind": p.kind, "name": name + (f" · {p.origin}" if p.origin and p.kind != "h2" else ""),
                 "text": p.text, "file": p.file if file else 0, "caption": p.caption, "ask": p.ask, "refs": list(p.refs),
                 "equations": list(p.equations), "missing": missing, "pending": bool(p.need),
                 "picture": f"image://report/file/{p.file}/0" if file and p.kind == "fig" else "",
                 "head": [{"name": n, "unit": u} for n, u in p.head], "rows": [str(r) for r in p.rows],
-                "cells": {k: str(v) for k, v in p.cells.items()}, "reading": reading, "warn": p.read in ("partial", "none")}
+                "cells": {k: str(v) for k, v in p.cells.items()}, "reading": reading, "compare": compare_table.intact(p), "warn": p.read in ("partial", "none")}
 
     @Property("QVariantList", notify=changed)
     def sections(self) -> list[dict]:
@@ -519,7 +524,11 @@ class ReportsBridge(DataBridge):
                 p.cells[f"{row},{column}"] = text
             else:
                 p.cells.pop(f"{row},{column}", None)
+            if row >= 0 and column and compare_table.intact(p):
+                compare_table.again(p)
         self._type(work)
+        if row >= 0 and column and compare_table.intact(p):
+            self.changed.emit()                              # la diferencia, a la vista
 
     @Slot(str, str, bool)
     def growTable(self, section_id: str, part_id: str, row: bool) -> None:
@@ -540,6 +549,43 @@ class ReportsBridge(DataBridge):
             gone = str(len(rows))
             p.cells = {k: v for k, v in p.cells.items() if k.split(",")[0 if row else 1] != gone}
         self._change(work)
+
+    # -- teoría, simulación y medida -------------------------------------------------------------------
+    @Slot()
+    def askCompare(self) -> None:  # noqa: N802
+        """Busca de dónde se puede traer: lo que hay en las pantallas y las sesiones guardadas en el proyecto."""
+        self._found = {}
+        lab, sim = (getattr(self, k, None) for k in ("lab", "sim"))
+        if lab is not None and lab._entries:
+            self._found["lab"] = ("Laboratorio virtual: lo anotado ahora", compare_table.of_session(lab._entries))
+        if sim is not None and not sim._run.error and (rows := compare_table.of_run(sim._run.kind, sim._run.data)):
+            self._found["sim"] = (f"Simular y medir: {sim.view['name']}", rows)
+
+        bad = []
+        try:
+            for f in self.service.lab_files(self._project):
+                try:
+                    self._found[f"file:{f.id}"] = (f"Archivo del proyecto: {f.name}", self.service.lab_rows(self._project, f.id))
+                except FormError as exc:                      # uno estropeado no esconde los demás
+                    bad.append(str(exc))
+        except Exception as exc:  # frontera con la interfaz
+            bad.append(f"No se han podido leer los archivos del proyecto: {exc}")
+        self._found_bad = ". ".join(bad)                    # sin `_try`: rehace la pantalla y se llevaría el diálogo
+        self.compareChanged.emit()
+
+    @Property(str, notify=compareChanged)
+    def compareError(self) -> str:  # noqa: N802
+        return self._found_bad
+
+    @Property("QVariantList", notify=compareChanged)
+    def compareFrom(self) -> list[dict]:  # noqa: N802
+        return [{"id": k, "name": name, "rows": [{"name": r.name, "said": " · ".join(f"{w} {v}" for w, v in (("teoría", r.theory), ("simulación", r.simulated), ("medida", r.measured)) if v)}
+                                                 for r in rows]} for k, (name, rows) in self._found.items()]
+
+    @Slot(str, str, str, "QVariantList", result=bool)
+    def compare(self, section_id: str, part_id: str, source: str, names: list) -> bool:
+        rows = [r for r in self._found.get(source, ("", []))[1] if r.name in names]
+        return self._change(lambda: self.service.compare(self._report, self._at(section_id), part_id, rows), quiet=True)
 
     # -- informe del motor y bibliografía ------------------------------------------------------------------
     @Property("QVariantList", notify=changed)

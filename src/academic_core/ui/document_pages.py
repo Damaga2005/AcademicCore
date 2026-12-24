@@ -67,11 +67,13 @@ class DocumentPages:
         image = QImage(w * SHARP, h * SHARP, QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.transparent)
         p = QPainter(image)
-        p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
-        p.scale(SHARP, SHARP)
-        p.translate(1, 1)
-        drawn.paint(p, QColor(INK))
-        p.end()
+        try:
+            p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
+            p.scale(SHARP, SHARP)
+            p.translate(1, 1)
+            drawn.paint(p, QColor(INK))
+        finally:
+            p.end()
         self._formulas += 1
         name = f"formula:{self._formulas}"
         self._keep(name, image)
@@ -189,9 +191,11 @@ class DocumentPages:
         image = QImage(big, round(big * HEIGHT / WIDTH), QImage.Format.Format_RGB32)
         image.fill(Qt.GlobalColor.white)
         painter = QPainter(image)
-        painter.scale(big / WIDTH, big / WIDTH)
-        self.paint(painter, index)
-        painter.end()
+        try:
+            painter.scale(big / WIDTH, big / WIDTH)
+            self.paint(painter, index)
+        finally:
+            painter.end()
         return image if big == width else image.scaledToWidth(width, Qt.TransformationMode.SmoothTransformation)
 
     def pdf(self) -> bytes:
@@ -206,12 +210,14 @@ class DocumentPages:
         painter = QPainter()
         if not painter.begin(writer):
             raise OSError("no se pudo generar el PDF")
-        painter.scale(writer.width() / WIDTH, writer.width() / WIDTH)
-        for n in range(self.count):
-            if n:
-                writer.newPage()
-            self.paint(painter, n)
-        painter.end()
+        try:
+            painter.scale(writer.width() / WIDTH, writer.width() / WIDTH)
+            for n in range(self.count):
+                if n:
+                    writer.newPage()
+                self.paint(painter, n)
+        finally:
+            painter.end()
         del writer
         buffer.close()
         return bytes(data)

@@ -15,7 +15,7 @@ from dataclasses import asdict, replace
 from datetime import date, timedelta
 from pathlib import Path
 
-from academic_core.application import forms
+from academic_core.application import circuit_notebook, compare_table, forms
 from academic_core.application.forms import FormError
 from academic_core.application.search import norm
 from academic_core.domain import reports as R
@@ -249,6 +249,33 @@ class ReportService:
         elif kind == "tbl":
             part.head, part.rows = [["", ""], ["", ""]], ["", ""]
         report.sections[index].parts.append(part)
+
+    # -- teoría, simulación y medida -------------------------------------------------------------------
+    def lab_files(self, project_id: str) -> list:
+        """Los archivos del proyecto que son una sesión del Laboratorio virtual."""
+        mark = circuit_notebook.FORMAT.encode()
+        return [f for f in self.projects.files(project_id) if f.name.lower().endswith(".json") and mark in self.projects.content(f)[:400]]
+
+    def lab_rows(self, project_id: str, file_id: int) -> list[compare_table.Row]:
+        f = self.projects.file(project_id, file_id)
+        try:
+            entries = circuit_notebook.loads(self.projects.content(f).decode("utf-8-sig"))[3]
+        except (ValueError, TypeError, KeyError) as exc:
+            raise FormError(f"No se ha podido leer «{f.name}»: {exc}") from None
+        return compare_table.of_session(entries)
+
+    def compare(self, report: R.Report, index: int, part_id: str, rows: list[compare_table.Row]) -> tuple[int, int]:
+        """Una tabla nueva con esas filas o, si se da la de antes, puesta al día: ``(nuevas, actualizadas)``."""
+        if not rows:
+            raise FormError("Marca al menos una magnitud")
+        parts = report.sections[index].parts
+        part = next((p for p in parts if p.id == part_id), None)
+        if part is None:
+            part = R.Part("tbl", _id())
+            parts.append(part)
+        elif not compare_table.intact(part):
+            raise FormError("A esa tabla le faltan columnas: añade una nueva")
+        return compare_table.fill(part, rows, report.lang)
 
     def use_file(self, project_id: str, report: R.Report, file_id: int) -> str:
         """Pone el archivo en el informe: en la primera figura pendiente que lo pida; si no, en una sección propia.

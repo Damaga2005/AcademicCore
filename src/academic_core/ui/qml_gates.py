@@ -58,9 +58,11 @@ def picture(drawing: dict, colors: dict, iec: bool = False, scale: float = 3.0) 
     image = QImage(round(drawing["width"] * scale), round(drawing["height"] * scale), QImage.Format.Format_RGB32)
     image.fill(QColor(colors["card"]))
     painter = QPainter(image)
-    painter.scale(scale, scale)
-    item.paint(painter)
-    painter.end()
+    try:
+        painter.scale(scale, scale)
+        item.paint(painter)
+    finally:
+        painter.end()
     return png_bytes(image)
 
 

@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("PySide6")
 
 from pypdf import PdfReader  # noqa: E402
-from PySide6.QtCore import QPointF, QSize, Qt  # noqa: E402
+from PySide6.QtCore import QObject, QPointF, QSize  # noqa: E402
 from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QFileDialog  # noqa: E402
@@ -235,6 +235,24 @@ def test_pictures(bridge, core, pid):  # noqa: F811
         assert p.requestImage(bad, size, QSize(300, -1)).width() == 1
 
 
+@pytest.mark.parametrize("make", ["informe", "documento"])
+def test_a_failure_while_painting_closes_the_painter(qapp, core, pid, monkeypatch, make):  # noqa: F811
+    """Un pintor abierto sobre una imagen que desaparece cierra el programa de golpe."""
+    from academic_core.documents import ast as A
+    from academic_core.ui.document_pages import DocumentPages
+    pages = _pages(core, pid, core.reports.get(pid, TODAY)) if make == "informe" else DocumentPages(A.Document(children=(A.paragraph([A.text("hola")]),)), lambda ref: None)
+    painters = []
+
+    def broken(painter, _n):
+        painters.append(painter)
+        raise ValueError("a medias")
+    monkeypatch.setattr(pages, "paint", broken)
+    for work in (lambda: pages.image(0, 200), lambda: pages.pdf("x") if make == "informe" else pages.pdf()):
+        with pytest.raises(ValueError, match="a medias"):
+            work()
+    assert len(painters) == 2 and not any(p.isActive() for p in painters)
+
+
 def test_use_file_from_the_project(bridge, core, pid, tmp_path):  # noqa: F811
     assert bridge.useFile(core.projects.add_file(pid, _png(tmp_path))) and "«Objectiu»" in bridge.told[-1]
     assert [p.kind for p in core.reports.get(pid, TODAY).sections[0].parts] == ["p", "fig"]
@@ -405,3 +423,43 @@ def test_equation_opens_the_statement_page(screen, core, pid, tmp_path):  # noqa
     assert got == [(st.file, 1)] and r.nav.current == "projects/files"
     preview = s.rootObject().findChild(object, "filePreview")
     assert preview.property("visible") and preview.property("page") == 1
+
+
+@pytest.mark.parametrize("width, theme", [(1440, {}), (480, {"mode": "dark"})])
+def test_theory_simulation_and_measurement(screen, core, pid, width, theme):  # noqa: F811
+    from test_compare_table import _session
+    s, r = _open(screen, core, pid, width, **theme)
+    section = r.sections[0]["id"]
+    if not r.sections[0]["open"]:
+        r.openSection(section)
+    QTest.qWait(80)
+    button = _named(s, "addCompare")
+    r.lab._entries = []
+    button.clicked.emit()
+    dialog = button.findChild(QObject, "compareDialog")
+    assert dialog.property("opened") or dialog.property("visible")
+    assert dialog.property("none") and r.compareFrom == []
+    dialog.close()
+    r.lab._entries = _session()
+    button.clicked.emit()
+    QTest.qWait(150)
+    assert [o["id"] for o in r.compareFrom] == ["lab"] and not dialog.property("none") and _overflowing(_page(s)) == []
+    names = [x["name"] for x in r.compareFrom[0]["rows"]]
+    dialog.setProperty("off", names[1:])
+    dialog.metaObject().invokeMethod(dialog, "submit")
+    QTest.qWait(150)
+    part = r.sections[0]["parts"][-1]
+    assert part["rows"] == names[:1] and part["cells"]["0,3"] == "3,9 V" and part["cells"]["0,4"] == "−2,50 %" and part["compare"]
+    cell = next(i for i in _items(_page(s)) if i.objectName() == "cell" and i.property("value") == "3,9 V")
+    entry = next(i for i in _items(cell) if i.metaObject().indexOfProperty("cursorPosition") >= 0)
+    entry.forceActiveFocus()
+    entry.setProperty("text", "")
+    QTest.keyClicks(s, "4,2")
+    QTest.qWait(80)
+    assert entry.hasActiveFocus() and entry.property("text") == "4,2" and r.sections[0]["parts"][-1]["cells"]["0,4"] == "+5,00 %"
+    assert any(i.objectName() == "cell" and i.property("value") == "+5,00 %" for i in _items(_page(s)))
+    more = _named(s, "moreCompare")
+    more.clicked.emit()
+    QTest.qWait(100)
+    assert r.compare(section, more.property("part"), "lab", names) and r.sections[0]["parts"][-1]["rows"] == names
+    assert not r.compare(section, more.property("part"), "lab", []) and r.formError
