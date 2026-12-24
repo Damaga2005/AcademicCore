@@ -16,6 +16,33 @@ def _vectors(g: dict) -> list[list[object]]:
     return vs if len({len(v) for v in vs}) == 1 and len(vs[0]) > 1 else []
 
 
+_PLAIN_VEC = r"\(\s*[-−]?[\w./√]+(?:\s*,\s*[-−]?[\w./√]+)+\s*\)"
+
+
+def by_hand(raw: str) -> list[Guess]:
+    """«(1, 2)·(3, 4)», «(1, 2, 3)×(4, 5, 6)», «2(1, 2) − (3, 4)»: sin esto, (1,2) se leía como el decimal 1,2."""
+    t = re.sub(r"^\s*(?:calcula |halla |cu[aá]nto (?:es|vale) |suma de vectores |resta de vectores )?", "", raw, flags=re.IGNORECASE).strip(" =.")
+    if not re.search(_PLAIN_VEC, t):
+        return []
+    comma = [Guess("simplificar", raw.strip(), "Si la coma es de decimales, es una cuenta con números")] if not re.search(r"\([^()]*,[^()]*,|\([^()]*[a-z][^()]*,|, ", t) else []
+    if m := re.fullmatch(rf"({_PLAIN_VEC})\s*([·*.×xX∧])\s*({_PLAIN_VEC})", t):
+        u, v = vector(m[1]), vector(m[3])
+        if len(u) != len(v):
+            return []
+        if m[2] in "×xX∧" and len(u) == 3:
+            return [Guess("vectores", {"calculo": "vectorial", "u": u, "v": v}, "Un producto vectorial")]
+        return [Guess("vectores", {"calculo": "escalar", "u": u, "v": v}, "Un producto escalar"), *comma]
+    term = rf"([-+−]?)\s*([\d./]*|\([-−\d./]+\))\s*[·*]?\s*({_PLAIN_VEC})\s*"
+    if re.fullmatch(rf"{term}(?:[-+−]\s*(?:[\d./]*|\([-−\d./]+\))\s*[·*]?\s*{_PLAIN_VEC}\s*)*", t):
+        parts = re.findall(term, t)
+        ks = [("-" if s in "-−" and s else "") + (k.strip("()").replace("−", "-") or "1") for s, k, _v in parts]
+        ks = [k.replace("--", "") for k in ks]
+        vs = [vector(v) for _s, _k, v in parts]
+        if len({len(v) for v in vs}) == 1 and (len(vs) > 1 or ks != ["1"]):
+            return [Guess("vectores", {"calculo": "combinacion", "coeficientes": ks, "vectores": vs}, "Una suma de vectores"), *comma]
+    return []
+
+
 def _independent(g: dict) -> list[Guess]:
     vs = _vectors(g)
     return [Guess("lineal", {"calculo": "independencia", "vectores": vs}, "Si unos vectores son independientes")] if vs else []

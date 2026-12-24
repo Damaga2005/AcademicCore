@@ -357,3 +357,19 @@ def test_a_table_too_wide_is_made_smaller(qapp):
     assert f.implicitWidth() == full
     f.setProperty("room", 20)                               # hasta donde aún se lee
     assert f.implicitWidth() > full * 0.5
+
+
+def test_a_wide_matrix_and_a_long_title_on_a_narrow_screen(opened):
+    """A 390 px el título pisaba «Cambiar» y la matriz se salía de la tarjeta: ahora el botón va debajo y la matriz se arrastra."""
+    widget, _nav, maths = opened(390, 1600)
+    maths.detect("e^([1 -5; 1 -1]*t)")
+    maths.accept()
+    maths.solve()
+    _wait(maths)
+    QTest.qWait(300)
+    title, button = _named(widget, "mathTitle"), _named(widget, "mathChange")
+    a, b = (i.mapRectToScene(i.boundingRect()) for i in (title, button))
+    assert title.property("contentWidth") <= title.width() + 0.5 and not a.intersects(b)
+    slides = [s for s in _all(widget, "mathSlide") if s.isVisible()]
+    wide = [s for s in slides if s.property("contentWidth") > s.width() + 1]
+    assert wide and all(s.property("interactive") and s.clip() for s in wide)

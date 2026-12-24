@@ -639,6 +639,14 @@ def _estadistica(peticion: C.Peticion) -> C.Resultado:
                      "varianza aparece con divisor n y con n − 1 porque dan "
                      "valores distintos, y cada una es la correcta según el "
                      "uso que se vaya a hacer")
+    if isinstance(e, dict) and e.get("pesos"):              # {"datos": [5, 7, 9], "pesos": [1, 2, 3]}
+        return _ponderada(peticion, datos, e["pesos"])
+    if isinstance(e, dict) and e.get("frecuencias"):        # cada dato, tantas veces como diga su frecuencia
+        veces = [probabilidad_base.fraccion(v) for v in e["frecuencias"]]
+        if len(veces) != len(datos) or any(v < 0 or v.denominator != 1 for v in veces) or not 0 < sum(veces) <= 100000:
+            raise C.error("BAD_INPUT", "hace falta una frecuencia por dato: un número entero de veces, y no más de 100.000 en total")
+        datos = [x for x, v in zip(datos, veces, strict=True) for _ in range(int(v))]
+        trace.regla("estadistica.frecuencias", f"Cada dato se repite las veces que dice su frecuencia: {len(datos)} datos en total")
     d = E.descriptiva(datos, trace)
     exacto = {"n": d.n, "media": str(d.media), "mediana": str(d.mediana),
               "moda": [str(m) for m in d.modas], "Q1": str(d.q1), "Q3": str(d.q3),
@@ -665,6 +673,20 @@ def _estadistica(peticion: C.Peticion) -> C.Resultado:
                                   f"{d.q1}–{d.q3}, mediana {d.mediana}")
     return _ok(peticion, trace, exacto, "Σ(x − x̄)² = Σx² − n·x̄² y recuento de la mediana "
                "(exactos)", d.texto(), grafica=grafica)
+
+
+def _ponderada(peticion: C.Peticion, datos, pesos) -> C.Resultado:
+    x, w = [probabilidad_base.fraccion(v) for v in datos], [probabilidad_base.fraccion(v) for v in pesos]
+    if len(x) != len(w) or any(v < 0 for v in w) or not sum(w):
+        raise C.error("BAD_INPUT", "hace falta un peso por dato, ninguno negativo y no todos 0")
+    trace = Trace()
+    trace.metodo("estadistica.ponderada", "Se multiplica cada dato por su peso, se suma y se divide entre la suma de los pesos", why="un dato con el doble de peso cuenta como si estuviera dos veces")
+    arriba, abajo = sum((a * b for a, b in zip(x, w, strict=True)), Fraction(0)), sum(w, Fraction(0))
+    media = arriba / abajo
+    trace.regla("estadistica.ponderada", f"({' + '.join(f'{a}·{b}' for a, b in zip(x, w, strict=True))})/({' + '.join(map(str, w))}) = {arriba}/{abajo} = {media}")
+    if sum(((a - media) * b for a, b in zip(x, w, strict=True)), Fraction(0)):
+        raise C.error("DISCREPANT", "las diferencias con la media no se compensan")
+    return _ok(peticion, trace, {"Media ponderada": str(media), "Sin pesos": str(sum(x, Fraction(0)) / len(x))}, "las diferencias con la media, cada una por su peso, suman 0", "cuenta exacta, con fracciones", aproximado=float(media))
 
 
 @_con_discrepancia
@@ -728,7 +750,10 @@ def _regresion(peticion: C.Peticion) -> C.Resultado:
                               _serie("recta", lambda x: a + b * x, min(xs), max(xs), 2)),
                       x_label="x", y_label="y", description=f"nube de puntos y {r.texto()}")
     exacto = {"a": str(r.a), "b": str(r.b), "r²": str(r.r2), "r": f"{r.r():.10g}",
-              "residuos": [str(v) for v in r.residuos]}
+              "residuos": [str(v) for v in r.residuos],
+              "covarianza (n)": str(r.sxy / len(xs)), "covarianza (n − 1)": str(r.sxy / (len(xs) - 1))}
+    if e.get("pide"):                                       # lo que se ha pedido, lo primero
+        exacto = dict(sorted(exacto.items(), key=lambda kv: not kv[0].startswith(str(e["pide"]))))
     return _ok(peticion, trace, exacto, "Xᵀe = 0 y Σe² = Syy(1 − r²) exactos", r.texto(),
                grafica=grafica)
 

@@ -103,9 +103,9 @@ def test_recurrences_as_they_are_written(frase, n, vale):
     assert _valor(_filas(frase)["aₙ"], n=n) == pytest.approx(vale)
 
 
-def test_a_recurrence_with_complex_roots_or_other_shape_is_refused():
+def test_a_recurrence_with_a_cubic_or_other_shape_is_refused():
     with pytest.raises(AcademicCoreError):
-        recurrencia_general.formula([0, -1], 0, [1, 0], 0, Trace())
+        recurrencia_general.formula([0, 0, 2], 0, [1, 0, 1], 0, Trace())
     assert not any(g.op == "discreta" for g in detect("a_n = n*a_{n-1}, a_0=1"))
     assert not any(g.op == "discreta" for g in detect("a_n = a_{n-1}^2, a_0=1"))
 

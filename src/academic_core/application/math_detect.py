@@ -12,6 +12,7 @@ from dataclasses import replace
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
 from academic_core.application.math_phrases import asked, boundary, phrases, readable, system
+from academic_core.application.math_phrases_vectors import by_hand
 from academic_core.application.math_phrases_base import Guess
 from academic_core.application.math_phrases_geometry import conic
 from academic_core.application.math_phrases_systems import ode_system
@@ -154,7 +155,7 @@ def _matrix_of(text: str) -> list[list]:
 
 #: lo que puede rodear a una matriz sin decir qué se pide
 _AROUND = {"calcula", "calcular", "halla", "hallar", "encuentra", "determina", "obten", "di", "dime", "da", "cual", "cuales", "es", "son", "si", "la", "el", "los", "las", "de", "del", "una", "un", "matriz", "para", "con", "estudia", "comprueba", "que",
-           "polinomio", "forma", "canonica", "factorizacion", "descomposicion", "descompon", "valor", "valores", "vector", "vectores", "propio", "propios", "tipo", "positiva", "negativa", "anti", "semi", "the", "of", "matrix", "find", "is"}
+           "numero", "columnas", "espacio", "columna", "polinomio", "forma", "canonica", "factorizacion", "descomposicion", "descompon", "valor", "valores", "vector", "vectores", "propio", "propios", "tipo", "positiva", "negativa", "anti", "semi", "the", "of", "matrix", "find", "is"}
 
 
 def _matrices(t: str, low: str) -> list[Guess]:
@@ -171,9 +172,19 @@ def _matrices(t: str, low: str) -> list[Guess]:
             return [Guess("lineal", {"calculo": "multiplicar", "matriz": M, "B": B}, "Un producto de matrices")]
         if between in ("+", "-") and B and (len(M), len(M[0])) == (len(B), len(B[0])):
             return [Guess("matriz", {"calculo": "suma" if between == "+" else "resta", "matriz": M, "b": B}, "Una suma de matrices")]
+        if re.search(r"minimos cuadrados", low) and B and len(B) == len(M) and len(B[0]) == 1:
+            return [Guess("lineal", {"calculo": "minimos", "matriz": M, "b": [f[0] for f in B]}, "La solución de un sistema por mínimos cuadrados")]
         if re.fullmatch(r"\*?\s*[a-z]?\s*=", between) and B and len(B) == len(M) and len(B[0]) == 1:
             return [Guess("lineal", {"calculo": "sistema", "matriz": M, "b": [f[0] for f in B]}, "Un sistema con su matriz")]
         return []
+    around = (plain(t[:found[0].start()]) + "·" + plain(t[found[0].end():])).replace(" ", "")
+    if square and (m := re.fullmatch(r"(?:calcula)?(?:e\^\(?|exp\(|(?:la)?exponencial(?:de)?(?:la)?(?:matriz)?)([-\d./]*[a-z]?)\*?·\*?([-\d./]*[a-z]?)\)?", around)) and not (m[1] and m[2]):
+        return [Guess("lineal", {"calculo": "exponencial", "matriz": M, "t": m[1] or m[2] or "1"}, "La exponencial de una matriz")]
+    if (m := re.fullmatch(r"(?:calcula )?(.*?)\s*([-+])\s*(.*)", (t[:found[0].start()] + "·" + t[found[0].end():]).strip())) and square and "·" in (m[1], m[3]) and re.fullmatch(r"[\d./]*\s*\*?\s*[iI]", other := m[3] if m[1] == "·" else m[1]):      # A − 2I
+        k = other.strip().rstrip("iI").strip(" *") or "1"
+        ident = [[k if i == j else 0 for j in range(len(M))] for i in range(len(M))]
+        first, second = (M, ident) if m[1] == "·" else (ident, M)
+        return [Guess("matriz", {"calculo": "suma" if m[2] == "+" else "resta", "matriz": first, "b": second}, "Una suma de matrices, con la identidad")]
     power = re.search(r"\]\s*\^\s*\(?(\d+)\)?\s*$", t)
     if power and square:
         return [Guess("lineal", {"calculo": "potencia", "matriz": M, "n": int(power[1])}, "La potencia de una matriz")]
@@ -187,7 +198,8 @@ def _matrices(t: str, low: str) -> list[Guess]:
     all_ = [("lineal", "espectral", r"espectral", "La descomposición espectral", square), ("algebra", "caracteristico", r"caracteristic", "El polinomio característico", square), ("algebra", "autovectores", r"autovect|vectores propios", "Los autovectores de una matriz", square), ("lineal", "autovalores", r"autoval|valores propios|eig", "Los autovalores de una matriz", square), ("lineal", "inversa", r"inversa|\binv\b|\^\(?-1", "La inversa de una matriz", square), ("lineal", "rango", r"\brango|\brank", "El rango de una matriz", True), ("algebra", "diagonalizar", r"diagonaliz", "Diagonalizar una matriz", square),
             ("matriz", "transpuesta", r"tra(?:n)?spuesta|transpose", "La traspuesta de una matriz", True), ("lineal", "nucleo", r"nucleo|\bker", "El núcleo de una matriz", True), ("matriz", "traza", r"\btraza|\btrace", "La traza de una matriz", square), ("algebra", "jordan", r"jordan", "La forma de Jordan", square), ("algebra", "svd", r"\bsvd|valores singulares", "Los valores singulares", True),
             ("matriz", "qr", r"\bqr\b", "La factorización QR", square), ("numericos", "lu", r"\blu\b", "La factorización LU", square), ("matriz", "adjunta", r"adjunt", "La adjunta de una matriz", square),
-            ("lineal", "cholesky", "cholesky", "La factorización de Cholesky", square), ("lineal", "propiedades", r"simetrica|ortogonal|idempotente|definida|invertible|regular|singular\b", "Qué tipo de matriz es", square),
+            ("lineal", "cholesky", "cholesky", "La factorización de Cholesky", square), ("lineal", "norma", r"\bnormas?\b", "Las normas de una matriz", True), ("lineal", "condicion", r"condicion|mal condicionada", "El número de condición de una matriz", square),
+            ("espacios", "nucleo_imagen", r"\bimagen", "El núcleo y la imagen de una matriz", True), ("lineal", "propiedades", r"simetrica|ortogonal|idempotente|definida|invertible|regular|singular\b", "Qué tipo de matriz es", square),
             ("lineal", "determinante", r"\bdet", "El determinante de una matriz", square)]
     rest = re.sub(_MATRIX.pattern, " ", low)
     for _op, _c, w, _why, _ok in all_:
@@ -197,6 +209,8 @@ def _matrices(t: str, low: str) -> list[Guess]:
         return []
     fits = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, _w, why, ok in all_ if ok]
     said = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, w, why, _ok in all_ if re.search(w, low)]        # si no es cuadrada, que lo diga el motor
+    if said and said[0].entry["calculo"] in ("norma", "condicion", "nucleo_imagen"):
+        return said[:1]
     return said[:1] if said and not square else said + [g for g in ([fits[-1], *fits[:-1]] if square else fits) if g not in said][:5]
 
 
@@ -274,7 +288,12 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         found = [Guess("matlab", {"codigo": raw}, "Código de MATLAB u Octave")]
         t = clean(raw)
         return found + _matrices(t, plain(t))
+    if found := by_hand(raw):
+        return found
     t = asked(clean(raw))
+    if "'" in t or "′" in t or "d" in t and "/d" in t:       # «resuelve por Laplace y″ + y = 0…»: se resuelve igual
+        head = re.match(r"(?:resuelve |resolver |soluciona )?(?:(?:por|con|mediante|usando|aplicando) (?:la )?(?:transformada de )?(?:laplace|separacion de variables|variables separables|factor integrante|variacion de (?:parametros|constantes)))\s*,?\s*(?:la )?(?:ecuacion(?: diferencial)?|edo)?\s*:?\s*", plain(t))
+        t = t[head.end():] if head else t
     t = re.sub(r"(?<![a-zA-Z])(\d*[xt](?:\^\d+)?)(y'+)", r"\1*\2", t)      # x²y″ + xy′: la y va aparte
     low = plain(t)
     found = ode_system(asked(clean(raw))) or system(clean(raw.replace("\n", ";"))) or phrases(t)

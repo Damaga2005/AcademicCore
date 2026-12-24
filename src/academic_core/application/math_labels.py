@@ -19,6 +19,9 @@ WORDS = {
 }
 #: lo que solo se llama así en una operación
 OF = {
+    ("evaluar", "numero"): "Número", ("estadistica", "pesos"): "Peso de cada dato", ("estadistica", "frecuencias"): "Veces que sale cada dato", ("porcentajes", "parte"): "La parte", ("porcentajes", "total"): "El total",
+    ("resolver", "desde"): "Entre", ("resolver", "hasta"): "Y", ("vectores", "coeficientes"): "Número delante de cada vector", ("geometria", "D"): "Punto D", ("geometria", "O"): "Centro", ("geometria", "radio"): "Radio", ("geometria", "foco"): "Foco", ("geometria", "directriz"): "Directriz",
+    ("lineal", "t"): "Número o letra que multiplica a A",
     ("vectorial", "r"): "Curva, por componentes", ("vectorial", "t0"): "En el punto", ("geometria", "m"): "Pendiente",
     ("discreta", "a1"): "Primer término", ("discreta", "d"): "Diferencia", ("discreta", "razon"): "Razón", ("discreta", "lugar"): "Lugar del término dado", ("discreta", "termino"): "Término dado", ("discreta", "lugar2"): "Lugar del otro término", ("discreta", "termino2"): "El otro término",
     ("discreta", "terminos"): "Los números, en orden", ("discreta", "coeficientes"): "Coeficientes de los términos anteriores", ("discreta", "constante"): "Número suelto", ("discreta", "iniciales"): "Primeros valores", ("discreta", "desde"): "El primero es el de n =",

@@ -170,7 +170,7 @@ def _primes(g: dict) -> list[Guess]:
 
 def _conditional(g: dict) -> list[Guess]:
     """P(A|B) con los datos que se den: P(A), P(B), P(A∩B), P(B|A)."""
-    data = {re.sub(r"\s", "", m[1]).replace("^", "∩").replace("n", "∩").upper(): _value(m[2]) for m in re.finditer(r"p\s*\(([^()]*)\)\s*=\s*([-+\d.,/]*\d)", plain(g["data"]))}
+    data = {re.sub(r"\s", "", re.sub(r"\b(?:no|not)\s*|¬", "NO", m[1])).replace("^", "∩").replace("n", "∩").upper().replace("∩O", "NO").replace("NONO", "NO"): _value(m[2]) for m in re.finditer(r"p\s*\(([^()]*)\)\s*=\s*([-+\d.,/]*\d)", plain(g["data"]))}
     left = re.sub(r"p\s*\([^()]*\)\s*=\s*[-+\d.,/]*\d|\by\b|[,;\s]", "", plain(g["data"]))
     return [Guess("probabilidad", {"calculo": "condicionada", "datos": data}, "Las probabilidades de dos sucesos")] if data and not left else []
 
@@ -276,7 +276,7 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:halla |calcula |encuentra |determina )?(?:el |los )?(?:valor(?:es)? )?(?:de )?(?P<k>[a-z](?:\s*(?:,|y|e)\s*[a-z])*)\s+(?:para que|tal que|tales que)\s+(?P<f>.+?)\s+(?:sea|es)\s+(?P<what>continua|derivable|continua y derivable)(?: en .*)?", _by_pieces),
     (r"(?:estudia |calcula |di |analiza )?(?:la )?(?:continuidad(?: y (?:la )?derivabilidad)?|derivabilidad)\s+(?:de |del? la funcion )?(?P<f>.+\s(?:si|para|cuando|if)\s.+)", _by_pieces),
     (r"(?P<f>.+\s(?:si|para|cuando|if)\s.+)", _by_pieces),
-    (r"(?:estudia |calcula |analiza )?(?:la )?(?:continuidad(?: y (?:la )?derivabilidad)?|derivabilidad|discontinuidades)\s+(?:de |del? la funcion )?(?P<f>[^<>]+?)(?:\s+en\s+x\s*=\s*N)?", lambda g: [Guess("diferenciabilidad", {"calculo": "global", "expr": body(g["f"]), "var": var(body(g["f"]))}, "Dónde es continua y derivable una función")]),
+    (r"(?:estudia |calcula |analiza )?(?:la )?(?:continuidad(?: y (?:la )?derivabilidad)?|derivabilidad|discontinuidades)\s+(?:de |del? la funcion )?(?P<f>[^<>]+?)(?:\s+en\s+(?:x\s*=\s*)?N)?", lambda g: [Guess("diferenciabilidad", {"calculo": "global", "expr": body(g["f"]), "var": var(body(g["f"]))}, "Dónde es continua y derivable una función")]),
     (r"(?:la )?(?:regla de la cadena|derivada por la regla de la cadena)\s+(?:de |para |en |a |con )?(?P<f>.+)", lambda g: [Guess("derivar", {"expr": body(g["f"]), "var": var(body(g["f"]))}, "Una derivada")]),
     (r"(?:optimiza|maximiza|minimiza|optimizar|maximizar|minimizar)\s+(?:la funcion )?(?P<f>[^=<>]+)", lambda g: [Guess("estudio", {"expr": body(g["f"]), "pide": "extremos"}, "Los máximos y mínimos de una función")] if len(letters(body(g["f"]))) == 1 else []),
     (r"(?:la )?convolucion\s+(?:de |entre )?(?P<f>.+?)\s+(?:y|con|\*)\s+(?P<g>.+)", lambda g: [Guess("edo", {"calculo": "convolucion", "f": body(g["f"]), "g": body(g["g"])}, "La convolución de dos señales, desde t = 0")]),
@@ -293,6 +293,7 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"triangulo\s+(?:de |con )lados\s+(?P<a>N)\s*,?\s+(?P<b>N)\s*(?:,|y)?\s*(?P<c>N)", _sides),
     (r"(?:los )?divisores\s+de\s+(?P<n>\d+)", _divisors),
     (r"(?:los )?(?:numeros )?primos\s+(?:hasta(?: el)?|menores (?:o iguales )?(?:que|de|a))\s+(?P<n>\d+)", _primes),
+    (r"(?:por |con )?(?:el )?(?:teorema de )?bayes\s*,?\s*(?:con |para |si |:)?\s*(?P<data>p\s*\(.+)", _conditional),
     (r"(?:calcula |la )*(?:probabilidad )?p\s*\([^()]*\)\s*,?\s*(?:si|con|sabiendo que|dados)\s+(?P<data>p\s*\(.+)", _conditional),
     (r"(?P<w>seno|coseno|tangente)\s+de\s+(?P<a>N)\s*(?:grados|º)", lambda g: [Guess("simplificar", f"{ {'s': 'sin', 'c': 'cos', 't': 'tan'}[g['w'][0].lower()] }({g['a']}*pi/180)", "La razón de un ángulo en grados")]),
     (r"(?:saca |sacar )?factor comun\s+(?:de |en |a )?(?P<f>.+)", lambda g: [Guess("factorizar", {"expr": body(g["f"]), "var": var(body(g["f"]))}, "Sacar factor común")]),

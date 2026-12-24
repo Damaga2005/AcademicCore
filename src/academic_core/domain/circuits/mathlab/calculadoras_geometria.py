@@ -13,12 +13,14 @@ from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import _finalizar, con_discrepancia
 from academic_core.domain.circuits.mathlab.trace import VERIFICACION, Trace
 
-_CALCULOS = "dos_puntos, punto_pendiente, tres_puntos, cuatro_puntos, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, conica"
+_CALCULOS = "dos_puntos, punto_pendiente, tres_puntos, cuatro_puntos, centro_radio, foco_directriz, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, conica"
 
 #: cálculo → (qué se hace, por qué)
 _METODOS = {
     "dos_puntos": ("Se resta un punto del otro", "la diferencia es el vector que lleva de uno a otro: da la dirección de la recta y, con su módulo, la distancia"),
     "punto_pendiente": ("Se escribe la recta con el punto y la pendiente", "y − y₀ = m·(x − x₀) pasa por el punto y sube m por cada unidad que avanza"),
+    "centro_radio": ("Se escribe que la distancia al centro es el radio", "elevada al cuadrado, la distancia de (x, y) al centro es (x − a)² + (y − b)²"),
+    "foco_directriz": ("Se igualan la distancia al foco y la distancia a la directriz", "es lo que define a una parábola"),
     "cuatro_puntos": ("Se toman tres aristas que salen del mismo vértice", "su producto mixto es, sin el signo, seis veces el volumen del tetraedro"),
     "tres_puntos": ("Se toman dos lados del triángulo como vectores", "su producto vectorial es perpendicular a los dos y su módulo es el doble del área"),
     "punto_recta": ("Se usa el vector normal de la recta", "la distancia se mide en perpendicular, y los coeficientes de x e y dan esa dirección"),
@@ -56,6 +58,9 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "punto_pendiente":
         out = G.punto_pendiente(pt("P"), dato("m"), trace)
         detalle = "el punto cumple la ecuación"
+    elif calculo == "centro_radio":
+        out = G.centro_radio(pt("O"), pt("P") if e.get("P") else dato("radio"), trace)
+        detalle = "los puntos cumplen la ecuación"
     elif calculo == "cuatro_puntos":
         out = G.cuatro_puntos(pt("A"), pt("B"), pt("C"), pt("D"), trace)
         detalle = "un tercio del área de la base por la altura da el mismo volumen"
@@ -79,8 +84,11 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "rectas_espacio":
         out = G.dos_rectas(pt("P"), pt("u"), pt("Q"), pt("v"), trace)
         detalle = "los puntos más cercanos están a esa distancia, en perpendicular"
-    elif calculo == "conica":
-        con = conicas_elementos.analiza(str(dato("ecuacion")), trace)
+    elif calculo in ("conica", "foco_directriz"):
+        ecuacion = str(dato("ecuacion")) if calculo == "conica" else G.foco_directriz(pt("foco"), G.ecuacion(str(dato("directriz")), 2), trace)
+        con = conicas_elementos.analiza(ecuacion, trace)
+        if calculo == "foco_directriz":
+            con.datos = {"Ecuación": ecuacion.replace("^2", "²").replace("*", "·")} | con.datos
         out = con.datos
         detalle = f"{con.comprobada} puntos de la curva medidos hasta los focos" if con.focos else f"{con.comprobada} puntos probados en la ecuación de partida"
         ramas = conicas_elementos.trazo(con)

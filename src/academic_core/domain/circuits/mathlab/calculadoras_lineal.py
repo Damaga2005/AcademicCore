@@ -13,6 +13,7 @@ import re
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import verify as V
@@ -227,6 +228,31 @@ def _propiedades(peticion: C.Peticion, e: dict) -> C.Resultado:
     return _finalizar(peticion, trace, propiedades_matriz.propiedades(A), aproximado=None, sello=V.Seal(V.VERIFIED, "comparando elemento a elemento", "cuenta exacta, con fracciones"))
 
 
+def _medidas(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
+    """``{"calculo": "exponencial", "matriz": [[0, 1], [-1, 0]], "t": "t"}`` (sin t, e^A), ``norma`` y ``condicion``."""
+    from academic_core.domain.circuits.mathlab import exponencial_matriz
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+
+    if not e.get("matriz"):
+        raise C.error("BAD_INPUT", "falta la «matriz»")
+    A, trace = L.matriz(e["matriz"], L.Racionales()), Trace()
+    if calculo == "exponencial":
+        t = str(e.get("t") or "1").strip()
+        letra = bool(re.fullmatch(r"[A-Za-z]", t)) and t not in "ei"
+        try:
+            valor = expresiones_ast.Sym(t) if letra else expresiones_ast.Num(Fraction(t.replace(",", ".")))
+        except (ValueError, ZeroDivisionError):
+            raise C.error("BAD_INPUT", f"«{t}» tiene que ser una letra o un número") from None
+        trace.metodo("lineal.exponencial", "Se parte la matriz en un trozo por cada autovalor", why="en cada trozo la exponencial es la de un número, por un polinomio si el autovalor se repite")
+        filas = exponencial_matriz.exponencial(A, valor, trace)
+        texto = "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in filas) + "]"
+        return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(V.VERIFIED, "sumando la serie de la exponencial", "coincide con decimales"))
+    trace.metodo(f"lineal.{calculo}", "Se mide cuánto alarga la matriz los vectores", why="hay varias maneras de medirlo y dan números distintos: hay que decir cuál se usa")
+    out = getattr(exponencial_matriz, "normas" if calculo == "norma" else "condicion")(A, trace)
+    decimal = any(v.startswith("≈") for v in out.values())
+    return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.NUMERIC_ONLY if decimal else V.VERIFIED, "la norma 2, multiplicando muchas veces por Aᵀ·A" , "" if not decimal else "sin forma exacta sencilla: con decimales"))
+
+
 def _base_ortonormal(peticion: C.Peticion, e: dict) -> C.Resultado:
     """``{"calculo": "base_ortonormal", "vectores": [[1, 1, 0], [1, 0, 1]]}``: Gram y Schmidt, y cada vector dividido entre su módulo."""
     from academic_core.domain.circuits.mathlab import expresiones_ast as A
@@ -325,6 +351,8 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         return _con_formula(peticion, e, calculo)
     if calculo == "propiedades":
         return _propiedades(peticion, e)
+    if calculo in ("norma", "condicion", "exponencial"):
+        return _medidas(peticion, e, calculo)
     if calculo == "base_ortonormal":
         return _base_ortonormal(peticion, e)
     if calculo == "independencia":

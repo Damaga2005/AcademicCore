@@ -254,6 +254,52 @@ def punto_pendiente(p: Punto, m: object, trace: Trace) -> dict[str, str]:
     return out | ({"Corte con el eje X": escrito((p[0] - p[1] / k, Fraction(0)))} if k else {})
 
 
+def centro_radio(o: Punto, radio: object, trace: Trace) -> dict[str, str]:
+    """Circunferencia por su centro y su radio, o por su centro y un punto suyo."""
+    if len(o) != 2:
+        raise _mal("el centro lleva dos coordenadas")
+    if isinstance(radio, tuple):
+        r2 = escalar(menos(radio, o), menos(radio, o))
+        trace.regla("geometria.radio", f"El radio es la distancia del centro a {escrito(radio)}: {raiz(r2).texto()}")
+    else:
+        m = re.fullmatch(r"\s*(?:sqrt|√)\s*\(?\s*([\d./]+)\s*\)?\s*", str(radio))
+        try:
+            r2 = Fraction(m[1]) if m else Fraction(str(radio).strip().replace(",", ".")) ** 2
+            if not m and str(radio).strip().startswith("-"):
+                raise ValueError
+        except (ValueError, ZeroDivisionError):
+            raise _mal("el radio tiene que ser un número positivo o una raíz, como sqrt(5)") from None
+    if r2 <= 0:
+        raise _mal("el radio tiene que ser mayor que 0")
+    trace.regla("geometria.circunferencia", "Todos los puntos (x, y) que están a esa distancia del centro", after=circunferencia(o, r2))
+    a, b = o
+    c = a * a + b * b - r2
+    general = suma([(Fraction(1), "x²"), (Fraction(1), "y²"), (-2 * a, "x"), (-2 * b, "y"), (c, "")]) + " = 0"
+    # los puntos de los extremos cumplen las dos: (a ± r, b), con r² racional basta con sustituir
+    if (a * a + r2) + b * b - 2 * a * a - 2 * b * b + c:
+        raise discrepa("las dos ecuaciones no dicen lo mismo")
+    trace.verificacion("geometria.pasa", "Los dos extremos del diámetro horizontal cumplen la ecuación desarrollada")
+    r = raiz(r2)
+    pi = lambda k, v: (f"{'' if k == '1' else k + '·'}π") + f" ≈ {v:.10g}"  # noqa: E731
+    doble = raiz(4 * r2)
+    return {"Circunferencia": circunferencia(o, r2), "Desarrollada": general, "Radio": con_decimal(r), "Longitud": pi(doble.texto(), math.pi * doble.valor()), "Área del círculo": pi(str(r2), math.pi * float(r2))}
+
+
+def foco_directriz(f: Punto, d: Lineal, trace: Trace) -> str:
+    """La ecuación de la parábola: (x − p)² + (y − q)² = (ax + by + c)²/(a² + b²), desarrollada."""
+    if len(f) != 2:
+        raise _mal("el foco lleva dos coordenadas")
+    if not d.en(f):
+        raise _mal("el foco está en la directriz: no hay parábola")
+    (a, b), c, nn = d.n, d.c, escalar(d.n, d.n)
+    p, q = f
+    trace.regla("geometria.parabola", f"Los puntos que están a la misma distancia del foco {escrito(f)} que de la directriz {d.texto()}", why="se igualan las dos distancias, elevadas al cuadrado")
+    k = [nn - a * a, -2 * a * b, nn - b * b, -2 * nn * p - 2 * a * c, -2 * nn * q - 2 * b * c, nn * (p * p + q * q) - c * c]
+    menor = next(x for x in k if x)
+    k = [x / menor for x in k]
+    return suma([(x, v) for x, v in zip(k, ("x^2", "x*y", "y^2", "x", "y", ""), strict=True) if x]) + " = 0"
+
+
 def cuatro_puntos(a: Punto, b: Punto, c: Punto, d: Punto, trace: Trace) -> dict[str, str]:
     if {len(p) for p in (a, b, c, d)} != {3}:
         raise _mal("los cuatro puntos llevan tres coordenadas")

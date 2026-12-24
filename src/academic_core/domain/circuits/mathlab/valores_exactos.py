@@ -176,7 +176,15 @@ def _hojas(e: A.Expr) -> list[A.Expr]:
 
 def exactos(e: A.Expr) -> A.Expr:
     """La misma expresión con esos números ya hechos."""
-    if isinstance(e, (A.Add, A.Sub, A.Mul, A.Div)):
+    if isinstance(e, A.Div):
+        a, b = exactos(e.left), exactos(e.right)
+        if isinstance(a, A.Num) and isinstance(b, A.Num) and b.value and (a.value / b.value).denominator != b.value:
+            return _n(a.value / b.value)                    # 3/6 = 1/2; una fracción ya reducida se queda
+        if isinstance(a, A.Mul) and isinstance(a.left, A.Num) and isinstance(b, A.Num) and b.value and (q := a.left.value / b.value) and max(abs(q.numerator), q.denominator) < max(abs(a.left.value), abs(b.value)):
+            arriba = a.right if q.numerator == 1 else A.Neg(a.right) if q.numerator == -1 else A.Mul(_n(Fraction(q.numerator)), a.right)
+            return arriba if q.denominator == 1 else A.Div(arriba, _n(Fraction(q.denominator)))      # 4x/6 = 2x/3
+        return A.Div(a, b)
+    if isinstance(e, (A.Add, A.Sub, A.Mul)):
         return type(e)(exactos(e.left), exactos(e.right))
     if isinstance(e, A.Neg):
         return A.Neg(exactos(e.arg))

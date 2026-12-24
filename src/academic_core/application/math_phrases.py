@@ -14,6 +14,7 @@ from academic_core.application.math_entry import split
 from academic_core.application.math_phrases_base import AND as _AND, CURVE as _CURVE, VEC as _VEC, Guess, body as _body, letters as _letters, number as _int, readable, var as _var, vector as _vector
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
+from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
 from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
 from academic_core.application.math_phrases_numbers import RULES as _NUMBERS
 from academic_core.application.math_phrases_vectors import RULES as _VECTORS
@@ -378,6 +379,7 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
+    *_EVERYDAY,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,

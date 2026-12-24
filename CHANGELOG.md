@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: vectores escritos a mano, exponencial de una matriz, decimales, IVA e intervalos, en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: `y' = 2xy` se resolvía como si la variable fuera t (`e^(2tx)` en vez de `e^(x²)`), y `y″ − xy = 0` daba una fórmula falsa; ahora esta se rechaza. Solo pasaba con la x y la y pegadas. `y' = y(1 − y)` ya se lee.
+- Corregido, también con el sello: `(1,2)·(3,4)` daba 4,08 y `2(1,2) − (3,4)` daba −1, porque leía la coma como decimal. Ahora son vectores: 11 y (−1, 0). Si los números pueden ser decimales, se ofrece esa lectura al lado.
+- Corregido: «mínimos cuadrados [A] x = [b]» contestaba que el sistema no tiene solución. «Simplificar» dejaba `3/6` y `4x/6` sin reducir.
+- Exponencial de una matriz, con número o con letra, y normas y número de condición (`exponencial_matriz.py`). Los autovalores tienen que salir de ecuaciones de grado uno o dos, y los irracionales o complejos no pueden repetirse; hasta 5×5.
+- Las recurrencias con raíces complejas salen con senos y cosenos: `aₙ = aₙ₋₁ − aₙ₋₂` da `(2√3/3)·sen(nπ/3)`.
+- Un decimal en fracción, también periódico (`0,1(6)`, `0.1666...`), y en notación científica (`decimales_escritura.py`).
+- Una ecuación entre dos números: `cos x = 1/2 entre 0 y 2π` da `π/3` y `5π/3`. Si alguna solución solo sale con decimales, lo dice y no contesta.
+- Media con pesos o con frecuencias, covarianza, circunferencia por centro y radio, parábola por foco y directriz, y Bayes a partir de P(B|A) y P(B|no A).
+- «Detectar» entiende además cuentas de cada día (`math_phrases_everyday.py`): IVA (si no se dice, el 21 %, y lo avisa), descuentos, qué porcentaje es, áreas y volúmenes, Pitágoras, dados, intervalos de confianza, límite de una sucesión, sumas por inducción, `A − 2I`, y «por partes», «por Laplace» o «por separación de variables» delante de un problema (se resuelve con el método que elija la app, no con el pedido).
+- En pantalla estrecha, el título de la operación ya no pisa «Cambiar», y una matriz que no cabe se arrastra de lado en vez de salirse de la tarjeta (`MathText.qml`, también en Ejercicios, Física y «Desde una gráfica»).
+- Pruebas: `tests/test_mathlab_cuentas_y_exponencial.py`, con 120 exponenciales y 60 normas contra NumPy, 60 recurrencias contra sumar término a término y 200 decimales contra la división. Batería de Matemáticas en Linux: 12.398 pasan, 22 saltadas, 4 fallos esperados y 4 fallos por la redacción anterior de la inducción, cuyas comparaciones se han puesto al día sin cambiar el veredicto. Sin ejercicios oficiales de estas operaciones.
+
 ## 2026-12-24 — Matemáticas: progresiones, recurrencias, curvatura, recorrido y singularidades esenciales, en la rama `ui/qml-base`
 
 - Corregido: la longitud de media circunferencia, `√(4 − x²)` entre −2 y 2, daba 53,34 en vez de 2π, con el sello de «solo con decimales»; el área de esa misma curva salía como «no coincide» estando bien. Donde la curva acaba en vertical se integra ahora de otra manera (`calculo_extra.py`), y `ln(cos x)` da su longitud exacta.

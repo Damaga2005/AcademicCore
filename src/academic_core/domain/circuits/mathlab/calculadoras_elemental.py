@@ -64,6 +64,9 @@ def _porcentajes(peticion: C.Peticion) -> C.Resultado:
         x = EL.regla_de_tres(e["a"], e["b"], e["c"], str(e.get("tipo", "directa")), trace)
         return _ok(peticion, trace, f"x = {x}", f"regla de tres {e.get('tipo', 'directa')}",
                    "proporción conservada", aproximado=float(x))
+    if calculo == "parte":                                  # {"calculo": "parte", "parte": 20, "total": 80}
+        p = EL.regla_de_tres(e["total"], 100, e["parte"], "directa", trace)
+        return _ok(peticion, trace, f"{p} %", "la parte entre el total, por 100", "proporción conservada", aproximado=float(p))
     if calculo == "variacion":
         p = EL.variacion_porcentual(e["inicial"], e["final"], trace)
         return _ok(peticion, trace, f"{p} %", "variación porcentual",

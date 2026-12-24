@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.errors import AcademicCoreError, ValidationError
 
 #: operación, o (operación, cálculo) → la letra que espera y dónde va la función. Estas entienden ``var``
@@ -82,6 +83,16 @@ def _textos(v: object) -> list[str]:
 
 def cambia(texto: str, de: str, a: str) -> str:
     return re.sub(rf"(?<![{_ABC}]){re.escape(de)}(?![{_ABC}])", a, texto)
+
+
+def separa(texto: str, funcion: str) -> str:
+    """«2xy» → «2x*y», «txy'» → «t*x*y'»: un grupo de dos o tres letras con la función dentro es un producto. «dy» se queda."""
+    def parte(m: re.Match) -> str:
+        w = m[0]
+        return w if funcion not in w or "d" + funcion in w or w.count(funcion) > 1 or w.lower() in mvexpr_parser._SPELLING_TO_NAME else "*".join(w)
+    texto = re.sub(rf"(?<![{_ABC}])[^\W\d_]{{2,3}}(?![{_ABC}(])", parte, texto)
+    # y(1 − y) y x(1 − y) son productos; y(0), y(x) o x(t), no
+    return re.sub(rf"(?<![{_ABC}])({re.escape(funcion)}'*|[xt])\s*\((?=[^()]*(?<![{_ABC}]){re.escape(funcion)}(?![{_ABC}])[^()]*[-+*/^]|[^()]*[-+*/^][^()]*(?<![{_ABC}]){re.escape(funcion)}(?![{_ABC}]))", r"\1*(", texto)
 
 
 _LETRA = rf"(?<![{_ABC}])"

@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
-"""aₙ = c₁·aₙ₋₁ + … + c_k·aₙ₋ₖ + (constante): la fórmula de aₙ, con las raíces de la ecuación característica si son fracciones o van con una raíz cuadrada (Fibonacci), y los primeros términos."""
+"""aₙ = c₁·aₙ₋₁ + … + c_k·aₙ₋ₖ + (constante): la fórmula de aₙ, con las raíces de la ecuación característica si son fracciones, van con una raíz cuadrada (Fibonacci) o son complejas de un factor de grado dos, y los primeros términos."""
 
 from __future__ import annotations
 
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import expresiones_ast as A
-from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales, mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales, mvexpr_presentacion, valores_exactos
 from academic_core.domain.circuits.mathlab import numeros_con_raices as NR
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
@@ -68,20 +68,26 @@ def formula(coefs: list[object], constante: object, inicio: list[object], desde:
     factores = _factores_q(p)[1]
     trace.regla("recurrencia.caracteristica", "Ecuación característica: " + mvexpr_presentacion.pretty(_poli(p)) + " = 0", why="se prueba con aₙ = rⁿ")
     raices: list[tuple[NR.Numero, int]] = []
+    parejas: list[tuple[Fraction, Fraction, int]] = []      # p ± i·√q, repetida m veces
     for f, m in factores:
         if len(f) == 2:
             raices.append(({1: -f[0] / f[1]}, m))
         elif len(f) == 3 and (disc := f[1] ** 2 - 4 * f[2] * f[0]) > 0 and (s := NR.leer(A.Root(2, A.Num(disc)))):
             raices += [(NR.por(NR.mas({1: -f[1]} if f[1] else {}, s, signo), {1: 1 / (2 * f[2])}), m) for signo in (1, -1)]
+        elif len(f) == 3:
+            parejas.append((-f[1] / (2 * f[2]), -disc / (4 * f[2] ** 2), m))
         else:
-            raise UnsupportedError("UNSUPPORTED: la ecuación característica tiene raíces complejas o de grado tres: sin fórmula real sencilla")
-    trace.regla("recurrencia.raices", "Raíces: " + ", ".join(mvexpr_presentacion.pretty(NR.expresion(r)) + (f" (repetida {m} veces)" if m > 1 else "") for r, m in raices), why="cada raíz r pone un rⁿ; si se repite, también n·rⁿ")
+            raise UnsupportedError("UNSUPPORTED: la ecuación característica tiene un factor de grado tres o más sin raíces sencillas")
+    trace.regla("recurrencia.raices", "Raíces: " + ", ".join(mvexpr_presentacion.pretty(NR.expresion(r)) + (f" (repetida {m} veces)" if m > 1 else "") for r, m in raices) + (", " if raices and parejas else "") + ", ".join(f"{p} ± i·{mvexpr_presentacion.pretty(_raiz(q))}".removeprefix("0 ") + (f" (repetidas {m} veces)" if m > 1 else "") for p, q, m in parejas),
+                why="cada raíz r pone un rⁿ; si se repite, también n·rⁿ" + ("; dos complejas conjugadas ponen ρⁿ·cos(nθ) y ρⁿ·sen(nθ), con ρ su módulo y θ su ángulo" if parejas else ""))
     if k:
         uno = next((i for i, (r, _m) in enumerate(raices) if r == {1: 1}), None)
         if uno is None:
             raices.append(({1: Fraction(1)}, 1))
         else:
             raices[uno] = (raices[uno][0], raices[uno][1] + 1)
+    if parejas:
+        return _con_senos(raices, parejas, lista, desde, trace), lista
     base = [(r, j) for r, m in raices for j in range(m)]
     ns = range(desde, desde + len(base))
 
@@ -108,6 +114,73 @@ def formula(coefs: list[object], constante: object, inicio: list[object], desde:
         if v is None or abs(v - float(lista[i])) > 1e-7 * max(1.0, abs(float(lista[i]))):
             raise ValidationError("DISCREPANT: lo escrito no da los primeros términos")
     return e, lista
+
+
+def _raiz(q: Fraction) -> A.Expr:
+    return valores_exactos.exactos(A.Root(2, A.Num(q)))
+
+
+def _angulo(p: Fraction, q: Fraction) -> A.Expr:
+    """El ángulo de p + i·√q, con q > 0: exacto si es de los conocidos."""
+    pi = lambda a, b: A.Div(A.Const("pi") if a == 1 else A.Mul(A.Num(Fraction(a)), A.Const("pi")), A.Num(Fraction(b)))  # noqa: E731
+    for cuadrado, a, b in ((Fraction(0), 1, 2), (Fraction(1, 4), 1, 3), (Fraction(1, 2), 1, 4), (Fraction(3, 4), 1, 6)):
+        if p * p == cuadrado * (p * p + q):
+            return pi(a, b) if p >= 0 else pi(b - a, b)
+    return A.Call("acos", (NR.expresion(NR.por({1: p}, NR.inverso(NR.leer(A.Root(2, A.Num(p * p + q)))))),))
+
+
+def _con_senos(raices, parejas, lista: list[Fraction], desde: int, trace: Trace) -> A.Expr:
+    """Con raíces complejas p ± i√q: rⁿ = U + i·√q·V, con U y V fracciones, así que los coeficientes salen exactos."""
+    n = A.Sym("n")
+    if any(set(r) - {1} for r, _m in raices):
+        raise UnsupportedError("UNSUPPORTED: hay raíces complejas junto a otras con raíz cuadrada: sin fórmula sencilla")
+
+    def uv(p: Fraction, q: Fraction, k: int) -> tuple[Fraction, Fraction]:
+        u, v = Fraction(1), Fraction(0)
+        for _ in range(abs(k)):
+            u, v = u * p - q * v, u + p * v
+        if k < 0:                                            # 1/(U + i√q·V)
+            h = u * u + q * v * v
+            u, v = u / h, -v / h
+        return u, v
+    base = [("r", (r[1],), j) for r, m in raices for j in range(m)] + [(c, (p, q), j) for p, q, m in parejas for j in range(m) for c in "uv"]
+
+    def valor(c: str, d: tuple, j: int, k: int) -> Fraction:
+        x = d[0] ** k if c == "r" else uv(*d, k)[c == "v"]
+        return x * Fraction(k) ** j
+    ns = range(desde, desde + len(base))
+    M = [[{1: x} if (x := valor(*b, k)) else {} for b in base] for k in ns]
+    coef = [x.get(1, Fraction(0)) for x in _resuelve(M, [{1: x} if x else {} for x in lista[: len(base)]])]
+    if any(sum((a * valor(*b, desde + i) for a, b in zip(coef, base, strict=True)), Fraction(0)) != x for i, x in enumerate(lista)):
+        raise ValidationError("DISCREPANT: la fórmula no da los primeros términos")
+    total: A.Expr | None = None
+
+    def pon(factores: list[A.Expr | None], negativo: bool) -> None:
+        nonlocal total
+        t: A.Expr | None = None
+        for f in factores:
+            if f is not None and not (isinstance(f, A.Num) and f.value == 1):
+                t = f if t is None else A.Mul(t, f)
+        t = t if t is not None else A.Num(Fraction(1))
+        total = (A.Neg(t) if negativo else t) if total is None else A.Sub(total, t) if negativo else A.Add(total, t)
+    for a, (c, d, j) in zip(coef, base, strict=True):
+        if not a:
+            continue
+        nj = None if not j else n if j == 1 else A.Pow(n, A.Num(Fraction(j)))
+        if c == "r":
+            pon([A.Num(abs(a)), nj, None if d[0] == 1 else A.Pow(A.Num(d[0]), n)], a < 0)
+            continue
+        p, q = d
+        ro = p * p + q                                      # V = ρⁿ·sen(nθ)/√q
+        delante = A.Num(abs(a)) if c == "u" else NR.expresion(NR.por({1: abs(a)}, NR.inverso(NR.leer(A.Root(2, A.Num(q))))))
+        pon([delante, nj, None if ro == 1 else A.Pow(_raiz(ro), n), A.Call("cos" if c == "u" else "sin", (A.Mul(n, _angulo(p, q)),))], a < 0)
+    e = total if total is not None else A.Num(Fraction(0))
+    for i, x in enumerate(lista[:9]):
+        v = mvexpr_evaluacion_especiales.valor_real(e, {"n": desde + i})
+        if v is None or abs(v - float(x)) > 1e-7 * max(1.0, abs(float(x))):
+            raise ValidationError("DISCREPANT: lo escrito no da los primeros términos")
+    trace.verificacion("recurrencia.senos", "La fórmula da los primeros términos, que salen de aplicar la recurrencia")
+    return e
 
 
 def _poli(p: list[Fraction]) -> A.Expr:

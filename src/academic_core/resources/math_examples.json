@@ -6,7 +6,9 @@
   ["Un ángulo de 75°", "sin(5*pi/12)"]
  ],
 "evaluar": [
-  ["Ejemplo", {"expr": "x^2", "valores": {"x": 3}}]
+  ["Ejemplo", {"expr": "x^2", "valores": {"x": 3}}],
+  ["Decimal en fracción", {"calculo": "fraccion", "numero": "0.1(6)"}],
+  ["Notación científica", {"calculo": "cientifica", "numero": "0.00045"}]
  ],
 "racional": [
   ["Ejemplo", {"expr": "(s^2-1)/(s-1)", "var": "s"}]
@@ -25,7 +27,8 @@
   ["De segundo grado", "x^2-3*x+2 = 0"],
   ["Trigonométrica", "sin(x) = 1/2"],
   ["Exponencial", "2^x = 8"],
-  ["Sistema de ecuaciones", {"ecuaciones": "x^2 + y^2 = 25; x + y = 7"}]
+  ["Sistema de ecuaciones", {"ecuaciones": "x^2 + y^2 = 25; x + y = 7"}],
+  ["En un intervalo", {"ecuacion": "cos(x) = 1/2", "desde": "0", "hasta": "2*pi"}]
  ],
 "resolver_inequidad": [
   ["Trigonométrica", "sin(x) > 1/2"],
@@ -57,7 +60,8 @@
   ["Variación", {"calculo": "variacion", "inicial": 80, "final": 100}],
   ["Variaciones encadenadas", {"calculo": "encadenadas", "porcentajes": [20, -20]}],
   ["Regla de tres directa", {"calculo": "regla_tres", "a": 3, "b": 12, "c": 5}],
-  ["Regla de tres inversa", {"calculo": "regla_tres", "a": 4, "b": 6, "c": 3, "tipo": "inversa"}]
+  ["Regla de tres inversa", {"calculo": "regla_tres", "a": 4, "b": 6, "c": 3, "tipo": "inversa"}],
+  ["Qué porcentaje es", {"calculo": "parte", "parte": 20, "total": 80}]
  ],
 "impuestos": [
   ["Ejemplo", {"base": 30000, "tramos": [[12450, 19], [20200, 24], [35200, 30], [null, 37]]}]
@@ -233,7 +237,10 @@
   ["Base ortonormal", {"calculo": "base_ortonormal", "vectores": [[1, 1, 0], [1, 0, 1]]}],
   ["¿Simétrica, ortogonal, definida…?", {"calculo": "propiedades", "matriz": [[2, -1], [-1, 2]]}],
   ["Potencia n", {"calculo": "potencia", "matriz": [[2, 1], [0, 1]], "k": "n"}],
-  ["Cholesky", {"calculo": "cholesky", "matriz": [[4, 2], [2, 3]]}]
+  ["Cholesky", {"calculo": "cholesky", "matriz": [[4, 2], [2, 3]]}],
+  ["Normas", {"calculo": "norma", "matriz": [[1, 2], [3, 4]]}],
+  ["Número de condición", {"calculo": "condicion", "matriz": [[1, 2], [3, 4]]}],
+  ["Exponencial de una matriz", {"calculo": "exponencial", "matriz": [[0, 1], [-1, 0]], "t": "t"}]
  ],
 "matriz": [
   ["Producto", {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[1, 0], [0, 1]]}],
@@ -296,7 +303,9 @@
   ["Recta y plano", {"calculo": "recta_plano", "P": [0, 0, 0], "v": [1, 1, 2], "plano": "x + y + z = 8"}],
   ["Dos rectas en el espacio", {"calculo": "rectas_espacio", "P": [0, 0, 0], "u": [1, 0, 0], "Q": [0, 1, 1], "v": [0, 1, 0]}],
   ["Recta por un punto con pendiente", {"calculo": "punto_pendiente", "P": [1, 2], "m": 3}],
-  ["Volumen de un tetraedro", {"calculo": "cuatro_puntos", "A": [0, 0, 0], "B": [1, 0, 0], "C": [0, 1, 0], "D": [0, 0, 1]}]
+  ["Volumen de un tetraedro", {"calculo": "cuatro_puntos", "A": [0, 0, 0], "B": [1, 0, 0], "C": [0, 1, 0], "D": [0, 0, 1]}],
+  ["Circunferencia por centro y radio", {"calculo": "centro_radio", "O": [1, 2], "radio": 3}],
+  ["Parábola por foco y directriz", {"calculo": "foco_directriz", "foco": [0, 1], "directriz": "y = -1"}]
  ],
 "rn": [
   ["¿Abierto, cerrado, acotado?", {"calculo": "conjunto", "conjunto": ["x^2+y^2<=1", "y>=0"]}],
@@ -357,7 +366,8 @@
   ["Proyección", {"calculo": "proyeccion", "u": [2, 1], "v": [1, 0]}],
   ["Producto mixto", {"calculo": "mixto", "u": [1, 0, 0], "v": [0, 1, 0], "w": [0, 0, 1]}],
   ["Área del paralelogramo", {"calculo": "area_paralelogramo", "u": [1, 2, 0], "v": [3, 1, 0]}],
-  ["Distancia", {"calculo": "distancia", "u": [1, 2], "v": [4, 6]}]
+  ["Distancia", {"calculo": "distancia", "u": [1, 2], "v": [4, 6]}],
+  ["Suma con números delante", {"calculo": "combinacion", "coeficientes": [2, -1], "vectores": [[1, 2], [3, 4]]}]
  ],
 "operadores": [
   ["Laplaciano", {"calculo": "laplaciano", "V": "1/r", "sistema": "esfericas"}],
@@ -475,7 +485,9 @@
   ["Binomial por la normal", {"dist": "binomial", "parametros": {"n": 50, "p": "1/2"}, "suceso": "P(X<=27)"}]
  ],
 "estadistica": [
-  ["Ejemplo", {"datos": [2, 4, 4, 5, 7]}]
+  ["Ejemplo", {"datos": [2, 4, 4, 5, 7]}],
+  ["Con pesos", {"datos": [5, 7, 9], "pesos": [1, 2, 3]}],
+  ["Con frecuencias", {"datos": [1, 2, 3], "frecuencias": [4, 5, 6]}]
  ],
 "intervalo_confianza": [
   ["Una media", {"parametro": "media", "n": 20, "media": "10.2", "s": "1.5"}],
@@ -647,7 +659,8 @@
   ["Inducción", {"calculo": "induccion", "igualdad": "n*(n+1)/2 = n*(n+1)/2", "var": "n", "base": 1, "termino": "n"}],
   ["Desigualdad", {"calculo": "desigualdad", "f": "exp(x)", "g": "1+x", "a": 0, "b": 1}],
   ["¿Es un subespacio?", {"calculo": "subespacio", "conds": ["x+y"], "vars": ["x", "y"]}],
-  ["Subespacio invariante", {"calculo": "invariante", "matriz": [[0, 1, 1], [1, 0, 1], [1, 1, 2]], "F": [[1, 1, 0], [0, 0, 1]]}]
+  ["Subespacio invariante", {"calculo": "invariante", "matriz": [[0, 1, 1], [1, 0, 1], [1, 1, 2]], "F": [[1, 1, 0], [0, 0, 1]]}],
+  ["Suma por inducción", {"calculo": "induccion", "igualdad": "n^2 = n^2", "var": "n", "base": 1, "termino": "2*n-1"}]
  ],
 "gestion_proyectos": [
   ["Ejemplo", {"calculo": "cpm", "actividades": [{"id": "A", "duracion": 2}]}]

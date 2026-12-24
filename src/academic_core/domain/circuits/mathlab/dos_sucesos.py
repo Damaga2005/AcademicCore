@@ -8,8 +8,9 @@ from fractions import Fraction
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
-_NOMBRES = {"A": "A", "B": "B", "A∩B": "AB", "B∩A": "AB", "A∪B": "U", "B∪A": "U", "AUB": "U", "BUA": "U", "A|B": "A|B", "B|A": "B|A"}
-_TEXTO = {"A": "P(A)", "B": "P(B)", "AB": "P(A∩B)", "U": "P(A∪B)", "A|B": "P(A|B)", "B|A": "P(B|A)"}
+_NOMBRES = {"A": "A", "B": "B", "A∩B": "AB", "B∩A": "AB", "A∪B": "U", "B∪A": "U", "AUB": "U", "BUA": "U", "A|B": "A|B", "B|A": "B|A",
+            **{x + n: "n" + x for x in "AB" for n in ("'", "ᶜ", "̄")}, **{"NO" + x: "n" + x for x in "AB"}, **{f"{y}|{c}": f"{y}|n{x}" for x, y in ("AB", "BA") for c in ("NO" + x, x + "'", x + "ᶜ", x + "̄")}}
+_TEXTO = {"A": "P(A)", "B": "P(B)", "AB": "P(A∩B)", "U": "P(A∪B)", "A|B": "P(A|B)", "B|A": "P(B|A)", "nA": "P(no A)", "nB": "P(no B)", "B|nA": "P(B|no A)", "A|nB": "P(A|no B)"}
 
 
 def calcula(datos: dict[str, object], trace: Trace) -> dict[str, str]:
@@ -37,7 +38,13 @@ def calcula(datos: dict[str, object], trace: Trace) -> dict[str, str]:
         trace.regla("prob.formula", f"{_TEXTO[clave]} = {formula} = {valor}")
     for _ in range(6):
         for x, y in (("A", "B"), ("B", "A")):
-            c = f"{x}|{y}"
+            c, otra, no = f"{x}|{y}", f"{x}|n{y}", f"n{y}"
+            if no in p:
+                pon(y, 1 - p[no], f"1 − P(no {y})")
+            if {c, otra, y} <= set(p):                      # probabilidad total
+                pon(x, p[c] * p[y] + p[otra] * (1 - p[y]), f"P({x}|{y})·P({y}) + P({x}|no {y})·P(no {y})")
+            if {otra, x, y} <= set(p) and c not in p and p[y]:
+                pon("AB", p[x] - p[otra] * (1 - p[y]), f"P({x}) − P({x}|no {y})·P(no {y})")
             if c in p and y in p:
                 pon("AB", p[c] * p[y], f"P({c})·P({y})")
             if "AB" in p and p.get(y):

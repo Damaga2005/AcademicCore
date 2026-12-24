@@ -2620,7 +2620,7 @@ def test_induccion_contra_la_suma_directa(igualdad, termino, veredicto):
     a = sp.sympify(termino.replace("^", "**"))
     cierta = all(sum(a.subs(n, k) for k in range(1, N + 1)) == cerrada.subs(n, N) for N in range(1, 30))
     assert cierta == (veredicto == "probada")
-    assert texto.startswith(veredicto), texto
+    assert texto.startswith({"probada": "Demostrada: ", "falsa": "Falsa: "}[veredicto]), texto
 
 
 @pytest.mark.parametrize("A, F, es", [([[0, 1], [1, 0]], [[1, 0]], False), ([[0, 1], [1, 0]], [[1, 1]], True),
@@ -2701,7 +2701,6 @@ def _oraculo(ex) -> bool:
             sols = sp.solve([sp.diff(f - lam * g, v) for v in vs] + [g], [*vs, lam], dict=True)
             return any(all(_mismo_valor(sol[v], lee(q)) for v, q in zip(vs, fila)) for sol in sols for fila in ex.solucion)
     if op == "edo":
-        y = sp.Function("y")
         izq, der = e["ecuacion"].split("=")
         orden = 2 if "y\'\'" in izq else 1
         sol = lee(ex.solucion)

@@ -30,6 +30,15 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 
 def _evaluar(peticion: C.Peticion) -> C.Resultado:
     entrada = peticion.entrada
+    if isinstance(entrada, dict) and entrada.get("calculo") in ("fraccion", "cientifica"):
+        # {"calculo": "fraccion", "numero": "0.1(6)"}
+        from academic_core.domain.circuits.mathlab import decimales_escritura
+
+        trace = Trace()
+        fraccion = entrada["calculo"] == "fraccion"
+        trace.metodo(f"decimal.{entrada['calculo']}", "Se escribe el mismo número de otra manera", why="un decimal que acaba o que se repite siempre es una fracción" if fraccion else "así se ve de un golpe el tamaño: el exponente dice cuántas cifras tiene")
+        out = getattr(decimales_escritura, entrada["calculo"])(entrada.get("numero"), trace)
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "deshaciendo el cambio", "cuenta exacta, con fracciones"))
     if isinstance(entrada, dict):
         expr, env = _expr(entrada.get("expr")), dict(entrada.get("valores") or {})
     else:

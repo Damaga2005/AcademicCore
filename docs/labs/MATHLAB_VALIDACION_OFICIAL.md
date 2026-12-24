@@ -441,6 +441,8 @@ Fuentes:
   segundo grado con una letra, dos sucesos, divisores y primos (2026-12-24): igual.
 - Progresiones, término general, recurrencias, ecuaciones con enteros, curvatura, centro de una placa, recorrido
   y singularidades esenciales (2026-12-24): igual.
+- Exponencial, normas y condición de una matriz, decimales en fracción, ecuaciones en un intervalo, media con pesos y
+  parábola por foco y directriz (2026-12-24): igual.
 
 **Lo que no prueba:** que `sup_inf`, `grandes_numeros`, `grupos`, `diagonalizar`, `svd`,
 `convolucion`, `sustitucion_euler`, `senales`, `rango_parametrico`, `verifica_demostracion`

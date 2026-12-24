@@ -52,12 +52,66 @@ def _resolver_sistema(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, lineas if len(lineas) > 1 else lineas[0], aproximado=None, sello=sello, avisos=r.avisos)
 
 
+def _entre(peticion: C.Peticion) -> C.Resultado:
+    """``{"ecuacion": "cos(x)=1/2", "desde": "0", "hasta": "2*pi"}``: de las soluciones, las que caen entre los dos números, contados ellos."""
+    e = peticion.entrada
+    var = str(e.get("var") or "x")
+    if e.get("desde") in (None, "") or e.get("hasta") in (None, ""):
+        raise C.error("BAD_INPUT", "hacen falta los dos extremos: «desde» y «hasta»")
+    a, b = (mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(e[k])), {}) for k in ("desde", "hasta"))
+    if a is None or b is None or not a < b:
+        raise C.error("BAD_INPUT", "los extremos tienen que ser dos números, el menor delante")
+    r = _resolver(dataclasses.replace(peticion, entrada={k: v for k, v in e.items() if k not in ("desde", "hasta")}))
+    filas = [str(f) for f in r.exacto] if isinstance(r.exacto, (list, tuple)) else [str(r.exacto)]
+    if filas == ["sin solución"]:
+        return r
+    dentro: dict[float, str] = {}
+    for f in filas:
+        m = re.fullmatch(rf"{re.escape(var)} = ([^,≈]+?)(?:,\s*k ∈ ℤ)?((?:,?\s*k ≠ -?\d+)*)", f if f.startswith(f"{var} ") else f"{var} = {f}")
+        if not m:
+            raise UnsupportedError("UNSUPPORTED: alguna solución solo sale con decimales: sin los extremos se ven todas las halladas")
+        t, quita = mvexpr_parser.parse(m[1].replace("·", "*")), {int(k) for k in re.findall(r"≠ (-?\d+)", m[2])}
+        if "k" not in mvexpr_walk.variables(t):
+            ks = [0]
+        else:
+            en = [mvexpr_evaluacion_especiales.valor_real(t, {"k": k}) for k in (0, 1)]
+            if None in en or en[0] == en[1]:
+                raise UnsupportedError("UNSUPPORTED: no se sabe contar las soluciones de una familia")
+            extremos = sorted((x - en[0]) / (en[1] - en[0]) for x in (a, b))
+            if extremos[1] - extremos[0] > 200:
+                raise C.error("BAD_INPUT", "hay más de 200 soluciones entre esos números: acorta el intervalo")
+            ks = [k for k in range(math.floor(extremos[0]) - 1, math.ceil(extremos[1]) + 2) if k not in quita]
+        for k in ks:
+            x = mvexpr_walk.substitute(t, "k", expresiones_ast.Num(Fraction(k)))
+            v = mvexpr_evaluacion_especiales.valor_real(x, {})
+            if v is not None and a - 1e-9 <= v <= b + 1e-9 and not any(abs(v - w) < 1e-9 for w in dentro):
+                dentro[v] = f"{var} = {mvexpr_presentacion.pretty(_junta_pi(x))}"
+    r.traza.regla("resolver.entre", f"De todas, las que están entre {e['desde']} y {e['hasta']}: {len(dentro)}", why="se prueban los valores de k uno a uno")
+    return dataclasses.replace(r, exacto=[dentro[v] for v in sorted(dentro)] or ["ninguna entre esos números"], exacto_expr=None, avisos=())
+
+
+def _junta_pi(x: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    """1/3·π + 2·π·1 → 7/3·π, si todo es un múltiplo de π."""
+    v = mvexpr_evaluacion_especiales.valor_real(x, {})
+    q = Fraction(v / math.pi).limit_denominator(5000)
+    if q and abs(float(q) * math.pi - v) < 1e-12 * max(1.0, abs(v)):
+        pi = expresiones_ast.Const("pi")
+        arriba = pi if abs(q.numerator) == 1 else expresiones_ast.Mul(expresiones_ast.Num(Fraction(abs(q.numerator))), pi)
+        t = arriba if q.denominator == 1 else expresiones_ast.Div(arriba, expresiones_ast.Num(Fraction(q.denominator)))
+        return expresiones_ast.Neg(t) if q < 0 else t
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    return valores_exactos.en_corto(x)
+
+
 def _resolver(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import ecuaciones_base, ecuaciones_casos
 
     entrada = peticion.entrada
     if isinstance(entrada, dict) and entrada.get("ecuaciones"):
         return _resolver_sistema(peticion)
+    if isinstance(entrada, dict) and (entrada.get("desde") or entrada.get("hasta")):
+        return _entre(peticion)
     if isinstance(entrada, dict):
         ecuacion = str(entrada.get("ecuacion") or entrada.get("expr") or "")
         var = str(entrada.get("var") or "x")

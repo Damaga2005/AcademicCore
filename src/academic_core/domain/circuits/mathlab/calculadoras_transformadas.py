@@ -114,6 +114,8 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
         e = {"calculo": "general", "ecuacion": e}
     if not isinstance(e, dict):
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'ecuacion': ...}")
+    if isinstance(e.get("ecuacion"), str):                  # «xy» son dos letras: sin separarlas, y' = 2xy se resolvía en t y daba e^(2tx)
+        e = {**e, "ecuacion": letra_de_la_funcion.separa(e["ecuacion"], str(e.get("funcion", "y")))}
     nombre = str(e.get("funcion", "y"))
     if nombre != "y" and isinstance(e.get("ecuacion"), str) and letra_de_la_funcion.cambia(e["ecuacion"], "y", "") == e["ecuacion"]:
         # la i de L·i′ + R·i = V es la función, no √−1: por dentro se llama y, y al contestar se le devuelve su nombre
