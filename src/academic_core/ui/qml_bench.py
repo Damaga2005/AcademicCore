@@ -39,13 +39,13 @@ MORE = (("QP", "Transistor PNP"), ("M", "MOSFET de canal N"), ("MP", "MOSFET de 
         ("H", "Fuente de tensión controlada por corriente (H)"), ("F", "Fuente de corriente controlada por corriente (F)"))
 _SKETCH_TOOL = {"GS": "G"}              # «G» en la barra es la masa; en la netlist, la fuente controlada
 HELP = {"sel": "Pulsa un nodo o un componente para calcular en ese punto; Mayús + clic en un segundo nodo para medir entre dos. "
-               "Arrastra una pieza para moverla.",
+               "Arrastra una pieza para moverla. Con el teclado: flechas para señalar e Intro para pulsar.",
         "W": "Cable: clic en el inicio y clic en el final (hace la esquina solo).",
         "X": "Borrar: pulsa un componente, un tramo de cable, una masa o un nombre.",
         "G": "Masa: pulsa el punto que es el nodo 0.", "N": "Escribe el nombre y pulsa el cable o el pin del nodo.",
         "Q": "Pulsa donde va la base.", "QP": "Pulsa donde va la base.", "M": "Pulsa donde va la puerta.",
         "MP": "Pulsa donde va la puerta.", "OA": "Pulsa donde va la entrada −.",
-        "": "Componente: clic en un extremo y clic en el otro (horizontal o vertical). Esc para soltar la herramienta."}
+        "": "Componente: clic en un extremo y clic en el otro (horizontal o vertical). Con el teclado: flechas e Intro. Esc para soltar la herramienta."}
 STATEMENT = ("En el circuito de la figura, V1 = 12 V, R1 = 2 kΩ, R2 = 4 kΩ y R3 = 1 kΩ. Calcula la corriente por R3 y la tensión V_b.",
              "V1 a 0\nR1 a b\nR2 b 0\nR3 b 0")
 EXPORTS = (("spice", "Netlist SPICE (.cir)", "cir"), ("svg", "Dibujo (.svg)", "svg"), ("latex", "LaTeX, CircuiTikZ (.tex)", "tex"),

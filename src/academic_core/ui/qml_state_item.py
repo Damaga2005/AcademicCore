@@ -76,6 +76,11 @@ class StateItem(QQuickPaintedItem):
         f = self._frame()
         return [min(1.0, max(0.0, (x - f.left()) / f.width())), min(1.0, max(0.0, (y - f.top()) / f.height()))]
 
+    @Slot(str, result=list)
+    def where(self, name: str) -> list:
+        """Dónde está ese estado, de 0 a 1 dentro del dibujo."""
+        return next(([float(n["x"]), float(n["y"])] for n in self._nodes() if n["name"] == name), [0.5, 0.5])
+
     def paint(self, painter: QPainter) -> None:
         nodes = {n["name"]: n for n in self._nodes()}
         if not nodes or self.width() < 60:

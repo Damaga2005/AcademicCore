@@ -581,7 +581,7 @@ class LogicStatesBridge(_Saved):
         plain = s.kind == "moore" and (not s.outputs or all(r[2] == [r[0]] for r in s.rows))
         inside = "" if s.kind == "mealy" or plain else "En cada círculo, el estado y su salida. "
         arrow = "" if not s.inputs else f"En cada flecha, {' '.join(s.inputs)}{'/' + ' '.join(s.outputs) if s.kind == 'mealy' and s.outputs else ''}. " + ("El guion es «da igual». " if len(s.inputs) > 0 else "")
-        return inside + arrow + "Los estados se mueven arrastrándolos."
+        return inside + arrow + "Los estados se mueven arrastrándolos, o con el teclado: espacio para elegir uno y las flechas para moverlo."
 
     @Property("QVariant", notify=changed)
     def view(self) -> dict:

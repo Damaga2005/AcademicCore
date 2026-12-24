@@ -108,6 +108,7 @@ Column {
                 AcComboBox { id: gate; objectName: "cmosGate"; width: 110; model: hand.h.gates; Accessible.name: "Señal de la puerta" }
                 AcButton { objectName: "cmosAdd:s"; small: true; text: hand.h.drawn ? "+ en serie" : "Poner el primero"; onClicked: cmos.add(hand.h.drawn ? "s" : "g", gate.currentText) }
                 AcButton { objectName: "cmosAdd:p"; visible: hand.h.drawn; small: true; text: "+ en paralelo"; onClicked: cmos.add("p", gate.currentText) }
+                AcButton { objectName: "cmosNext"; visible: hand.h.drawn; small: true; text: "Elegir el siguiente"; onClicked: cmos.following() }
                 AcButton { objectName: "cmosAdd:g"; visible: hand.h.picked; small: true; text: "Cambiar su señal"; onClicked: cmos.add("g", gate.currentText) }
                 AcButton { objectName: "cmosAdd:x"; visible: hand.h.drawn; small: true; text: hand.h.picked ? "Quitar el elegido" : "Quitar todo"; onClicked: cmos.add("x", "") }
                 AcButton { objectName: "cmosJudge"; small: true; kind: "primary"; enabled: hand.h.drawn; text: "Comprobar"; onClicked: cmos.judge() }

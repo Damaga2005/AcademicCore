@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 — La app sin ratón, en la rama `ui/qml-base`
+
+- El esquema de Circuitos se dibuja entero con el teclado: flechas para señalar (con Mayús, de cinco en cinco), Intro o espacio para pulsar, y las letras de siempre para cada pieza.
+- En el diagrama de estados, espacio elige un estado y las flechas lo mueven. En CMOS, «Elegir el siguiente» recorre los transistores de la red que se está completando.
+- Los buscadores de las calculadoras no tenían nombre para el lector de pantalla.
+- Prueba nueva, `tests/test_qml_accessibility.py`: recorre todas las pantallas y secciones de los laboratorios y falla si hay un control sin nombre o algo que solo se pulse con el ratón (con siete dibujos exceptuados, cada uno con lo que hace lo mismo desde el teclado). No abre los diálogos ni prueba un lector de pantalla de verdad.
+
 ## 2026-12-24 — Matemáticas: el camino de las ecuaciones de grado 3 o más, en la rama `ui/qml-base`
 
 - Antes solo se decía el resultado. Ahora salen los pasos: factor común, raíces posibles, la tabla de Ruffini, los factores, el cambio `t = x²` (o `x³`…) y, si no hay raíces racionales, Cardano o la forma con cosenos (`pasos_grado_alto.py`). Los de Ferrari aún no se cuentan.

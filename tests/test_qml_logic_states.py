@@ -173,6 +173,16 @@ def test_moving_a_state(screen):  # noqa: F811
     assert abs(new.x() - spot.x() - 60) < 4 and abs(new.y() - spot.y() - 60) < 4
     b.tidy()
     assert not b._moved
+    item.forceActiveFocus()                                 # y sin ratón: espacio elige y las flechas mueven
+    QTest.keyClick(widget, Qt.Key.Key_Right)
+    assert not b._moved
+    for _ in range(2):
+        QTest.keyClick(widget, Qt.Key.Key_Space)
+    before = item.where("S1")
+    for key in (Qt.Key.Key_Down, Qt.Key.Key_Left):
+        QTest.keyClick(widget, key)
+    assert list(b._moved) == ["S1"] and item.where("S1") == pytest.approx([max(0, before[0] - 0.05), min(1, before[1] + 0.05)])
+    b.tidy()
     b.section("reduce")
     b.example(7)
     _wait(b)

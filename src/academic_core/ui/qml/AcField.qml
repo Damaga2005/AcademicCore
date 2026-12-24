@@ -22,7 +22,7 @@ Column {
         font.family: Theme.font
         font.pixelSize: 13
         padding: 8
-        Accessible.name: root.label
+        Accessible.name: root.label || root.placeholderText
         onTextEdited: root.edited()
         Keys.onReturnPressed: event => { root.accepted(); event.accepted = false }  // en un diálogo, además guarda
         background: Rectangle {

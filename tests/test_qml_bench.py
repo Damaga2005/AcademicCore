@@ -419,3 +419,42 @@ def test_continue_says_which_circuit(bench):
     assert bench.asks[0] in said and state_store.work_of("engineering/lab") == said and state_store.work_of("engineering/signals") == ""
     bench.blank()
     assert state_store.work_of("engineering/circuits") == ""
+
+
+def test_drawing_without_a_mouse(opened):
+    """Todo lo que se hace con clics, solo con teclas: elegir una pieza, poner otra y tirar un cable."""
+    widget, _nav, b = opened()
+    canvas, sheet = _named(widget, "canvas"), _named(widget, "sheet")
+    sheet.forceActiveFocus()
+
+    def go(x, y):
+        if not canvas.property("keyed"):
+            QTest.keyClick(widget, Qt.Key.Key_Right)        # la primera señala el centro
+        at = canvas.property("cell")
+        for n, less, more in ((x - at.x(), Qt.Key.Key_Left, Qt.Key.Key_Right), (y - at.y(), Qt.Key.Key_Up, Qt.Key.Key_Down)):
+            for _ in range(int(abs(n))):
+                QTest.keyClick(widget, more if n > 0 else less)
+        assert (canvas.property("cell").x(), canvas.property("cell").y()) == (x, y)
+
+    go(16, 3)
+    assert "R3" in canvas.property("under")["tip"]
+    QTest.keyClick(widget, Qt.Key.Key_Return)
+    assert b.here["ref"] == "R3"
+    QTest.keyClick(widget, Qt.Key.Key_Up)                   # elegida, las flechas la mueven
+    assert b.sketch.part("R3").pins["1"] == (12, 2)
+    QTest.keyClick(widget, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    QTest.keyClick(widget, Qt.Key.Key_Escape)
+    QTest.keyClick(widget, Qt.Key.Key_C)
+    go(14, 6)
+    QTest.keyClick(widget, Qt.Key.Key_Return)
+    QTest.keyClick(widget, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
+    QTest.keyClick(widget, Qt.Key.Key_Space)
+    assert b.sketch.part("C1").pins == {"1": (14, 6), "2": (19, 6)}
+    for _ in range(400):                                    # ampliado, lo señalado no se sale de la vista ni del dibujo
+        QTest.keyClick(widget, Qt.Key.Key_Right)
+    canvas.zoomBy(3)
+    QTest.keyClick(widget, Qt.Key.Key_Down)
+    at = _on_sheet(widget, b, canvas.property("cell").x(), canvas.property("cell").y())
+    left = canvas.mapToScene(QPointF(0, 0))
+    assert left.x() <= at.x() <= left.x() + canvas.width() and left.y() <= at.y() <= left.y() + canvas.height()
+    _wait(b)

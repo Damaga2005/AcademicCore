@@ -9,7 +9,7 @@ AcCard {
     property real most: 640  // alto máximo de la lista
     readonly property var groups: root.source.catalog.groups
     signal chosen()
-    AcField { id: search; objectName: "toolSearch"; width: parent.width; placeholderText: "Buscar en " + root.source.catalog.title.toLowerCase() + "…"; onEdited: root.source.search(text); Accessible.name: placeholderText }
+    AcField { id: search; objectName: "toolSearch"; width: parent.width; placeholderText: "Buscar en " + root.source.catalog.title.toLowerCase() + "…"; onEdited: root.source.search(text) }
     AcText { objectName: "noTools"; visible: root.groups.length === 0; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Ninguna calculadora encaja con «" + root.source.catalog.query + "»." }
     Flickable {
         id: view
