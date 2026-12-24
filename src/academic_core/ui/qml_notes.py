@@ -23,6 +23,7 @@ from . import qml_notes_lab as lab
 from . import qml_notes_logic as logic
 from . import qml_notes_machines as machines
 from . import qml_notes_processors as processors
+from . import qml_notes_recall as recall
 from . import qml_notes_signals as signals
 from .note_parts import LEVEL, ORBIT, pictures_of, table, tiles
 
@@ -136,7 +137,7 @@ class NotesBridge(QObject):
         "maneuver": _aero("Maniobra orbital", lambda b: (("La maniobra", b.figure, ORBIT),)),
         "coverage": _aero("Cobertura y visibilidad", lambda b: (("Distancia según la elevación", b.figure, None), ("Traza en tierra", b.track, None))),
         "link": _aero("Balance de enlace", lambda b: ()),
-        **signals.SOURCES, **circuits.SOURCES, **benches.SOURCES, **logic.SOURCES, **machines.SOURCES, **processors.SOURCES, **lab.SOURCES,
+        **signals.SOURCES, **circuits.SOURCES, **benches.SOURCES, **logic.SOURCES, **machines.SOURCES, **processors.SOURCES, **recall.SOURCES, **lab.SOURCES,
     }
 
     def __init__(self, nav, desk, sources: dict, parent=None) -> None:

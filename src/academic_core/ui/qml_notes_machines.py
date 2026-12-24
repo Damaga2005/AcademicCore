@@ -6,7 +6,7 @@ from __future__ import annotations
 from academic_core.application.lab_note import LabNote, Picture, Step
 
 from .item_picture import drawn
-from .note_parts import some, table, tiles
+from .note_parts import some, tiles
 from .qml_path_items import EdgeItem, PathItem
 from .qml_state_item import StateItem
 from .qml_wave_item import WaveItem
@@ -16,6 +16,11 @@ _WIDE = 640
 
 def picture(title: str, data: bytes) -> tuple[Picture, ...]:
     return (Picture(title, data),) if data else ()
+
+
+def waves(plot: dict | None) -> tuple[Picture, ...]:
+    """El cronograma, sin la marca del ciclo que se está mirando: en papel no señala nada."""
+    return picture("Cronograma", drawn(WaveItem, plot | {"marks": []} if plot else plot, _WIDE))
 
 
 def _states(b, _data) -> LabNote | None:
@@ -38,7 +43,7 @@ def _states(b, _data) -> LabNote | None:
                    steps=tuple(Step(f"Quitar estados, {s['name']}", tuple(s["why"]), (s["groups"],)) for s in v["splits"]),
                    checks=((v["checked"], "Con estas ecuaciones hace lo mismo que la tabla" if v["checked"] else "Estas ecuaciones no hacen lo mismo que la tabla"),) if built else (),
                    remarks=tuple(t for t in (v["lonely"], *v["same"], v["refused"], f"Si arranca en un código sin estado: {v['lost']}" if built and v["lost"] else "") if t),
-                   pictures=(*picture("Diagrama de estados", drawn(StateItem, plot, 560, min(520, max(260, 200 + 34 * len(names))), now=now)), *picture("Cronograma", drawn(WaveItem, run, _WIDE))))
+                   pictures=(*picture("Diagrama de estados", drawn(StateItem, plot, 560, min(520, max(260, 200 + 34 * len(names))), now=now)), *waves(run)))
 
 
 def _timing(b, _data) -> LabNote | None:
@@ -58,4 +63,4 @@ def _timing(b, _data) -> LabNote | None:
 
 SOURCES = {"logicstates": _states, "logictimes": _timing}
 
-__all__ = ["SOURCES", "picture"]
+__all__ = ["SOURCES", "picture", "waves"]

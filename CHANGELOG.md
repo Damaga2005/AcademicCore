@@ -6,8 +6,9 @@
 - Máquinas de estados: tabla, diagrama, estados que sobran, códigos, ecuaciones y, desde «Simular», el cronograma. Tiempos con un solo reloj: registros, caminos, el circuito desplegado y el camino elegido en el tiempo.
 - Caché, direcciones virtuales y sustitución de páginas: los datos y todos los accesos. Segmentación: el programa etapa a etapa y por qué espera cada instrucción; si no cabe en la hoja, lo dice en vez de cortarlo.
 - Un botón al que no se le deja su ancho acaba en puntos suspensivos en vez de salirse. En «Tiempos» ya no se corta nada a 390 px.
-- Límites: no se lleva la carta ASM ni las sumas de «Practicar». Siguen sin el botón: logigrama, cronogramas, registros, memorias, control y datos, varias a la vez, procesador, interrupciones, rejilla de caché, latches, entre dos relojes, consumo, asíncronos y transistores.
-- Pruebas: `tests/test_qml_notes.py` (32 sitios a 1440 y 390 px y todos los ejemplos de estos cinco). Linux; sin suite completa, CI ni Windows.
+- También el resto de «Estados»: registros, memorias (RAM, cola y mapa), control y datos, varias máquinas a la vez, procesador, interrupciones (con el dibujo de quién tiene el procesador) y recorrer la tabla de páginas. Las tablas de más de 64 filas se cortan y se dice.
+- Límites: no se lleva la carta ASM ni las sumas de «Practicar». Siguen sin el botón: logigrama, cronogramas, tiempos de una memoria, latches, entre dos relojes, consumo, asíncronos y transistores.
+- Pruebas: `tests/test_qml_notes.py` (39 sitios a 1440 y 390 px y todos los ejemplos de estos doce). Linux; sin suite completa, CI ni Windows.
 
 ## 2026-12-24 — «Al documento…» en Circuitos y Electrónica, y páginas que ya no pierden contenido (NX-6), en la rama `ui/qml-base`
 

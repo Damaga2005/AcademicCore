@@ -28,12 +28,16 @@ ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-log
           "fou": "engineering/fourier", "conv": "engineering/convolution", "dft": "engineering/dft", "spec": "engineering/filter-design", "mux": "engineering/multiplex", "dsys": "engineering/signals",
           "turn": "engineering/transform", "logictable": "engineering/digital-logic",
           "curves": "engineering/devices", "filters": "engineering/analog", "loop": "engineering/control", "converter": "engineering/power", "gum": "engineering/measurement", "smith": "engineering/rf", "sim": "engineering/analysis", "bench": "engineering/circuits",
-          "lab": "engineering/lab", "logicstates": "engineering/digital-logic", "logictimes": "engineering/digital-logic", "logiccache": "engineering/digital-logic", "logicpipe": "engineering/digital-logic"}
+          "lab": "engineering/lab", "logicstates": "engineering/digital-logic", "logictimes": "engineering/digital-logic", "logiccache": "engineering/digital-logic", "logicpipe": "engineering/digital-logic",
+          **{k: "engineering/digital-logic" for k in ("logicregisters", "logicmemory", "logicasmd", "logicgroup", "logiccpu", "logicirq", "logicwalk")}}
 TABS = {"maneuver": 1, "coverage": 2, "link": 3}
 #: parte de Lógica digital y, dentro de «Estados», qué circuito
-PARTS = {"logictable": ("table", ""), "logickit": ("calcs", ""), "logicstates": ("states", "states"), "logictimes": ("times", ""), "logiccache": ("states", "cache"), "logicpipe": ("states", "pipe")}
+PARTS = {"logictable": ("table", ""), "logickit": ("calcs", ""), "logicstates": ("states", "states"), "logictimes": ("times", ""), "logiccache": ("states", "cache"), "logicpipe": ("states", "pipe"),
+         "logicregisters": ("states", "registers"), "logicmemory": ("states", "memory"), "logicasmd": ("states", "asmd"), "logicgroup": ("states", "group"), "logiccpu": ("states", "cpu"), "logicirq": ("states", "irq"), "logicwalk": ("states", "cache")}
 #: sin dibujo: solo tablas y texto
-PLAIN = ("link", "maths", "kit", "logickit", "logiccache", "logicpipe")
+PLAIN = ("link", "maths", "kit", "logickit", "logiccache", "logicpipe", "logiccpu", "logicwalk")
+#: pantallas que no tienen datos aparte: van dentro del programa
+BARE = ("maths", "turn", "bench", "sim", "logiccpu")
 
 
 def _kinds(doc) -> list[str]:
@@ -103,6 +107,8 @@ def _ready(widget, source, nav):
         widget.rootContext().contextProperty("logic").go(place)
         if part:
             widget.rootContext().contextProperty("logicregisters").show(part)
+        if part == "cache":
+            widget.rootContext().contextProperty("logiccache").go("walk" if source == "logicwalk" else "cache")
     bridge = widget.rootContext().contextProperty(source)
     if source == "physdata":
         widget.rootContext().contextProperty("physics").go("data")
@@ -145,7 +151,7 @@ def test_every_laboratory_can_write_it_down(screen, source, width):  # noqa: F81
     assert "None" not in text and "undefined" not in text and "[object" not in text
     if source not in PLAIN:
         assert "image" in inside
-    if source not in ("maths", "turn", "bench", "sim"):
+    if source not in BARE:
         assert "Datos" in text
     if source == "physdata":
         assert "simulados" in text
@@ -435,3 +441,54 @@ def test_the_scope_on_paper_is_white(qapp):
     t = theme.LIGHT
     assert image.pixelColor(30, 30).name() == t.card.lower() and t.series[0].lower() in seen and t.series[1].lower() not in seen
     assert paper({"traces": []}) == b""
+
+
+def test_every_example_of_what_remembers(qapp):
+    names = ("logicregisters", "logicasmd", "logicgroup", "logiccpu", "logicirq", "logicwalk")
+    widget, sources, bridges = _shell(*names)
+    for source, b in zip(names, bridges, strict=True):
+        if hasattr(b, "start"):
+            b.start()
+        assert len(b.ask["examples"]) >= 3
+        for i in range(len(b.ask["examples"])):
+            b.example(i)
+            if source == "logicregisters":
+                _wait(b)
+            note = sources[source](b, [])
+            assert note is not None and note.results and note.tables, (source, i)
+            assert bool(note.pictures) == (source not in ("logiccpu", "logicwalk")), (source, i)
+            _nothing_odd(note)
+    cpu = bridges[3]
+    cpu.write("bucle: JMP bucle")                       # no para nunca: se lleva el principio y se dice
+    note = sources["logiccpu"](cpu, [])
+    past = next(t for t in note.tables if t.title.startswith("Paso a paso"))
+    assert len(past.rows) == 64 and past.rows[0][0] == "1" and cpu.view["total"] > 64 and f"64 de {cpu.view['total']} pasos" in note.remarks[0]
+    cpu.write("ESTO NO EXISTE")
+    assert sources["logiccpu"](cpu, []) is None
+
+
+def test_every_part_of_the_memories(qapp):
+    widget, sources, [memory] = _shell("logicmemory")
+    for part in ("ram", "queue", "bus"):
+        memory.go(part)
+        for i in range(len(memory.ask["examples"])):
+            memory.example(i)
+            note = sources["logicmemory"](memory, [])
+            assert note.data and note.results and note.tables and bool(note.pictures) == (part != "bus"), (part, i)
+            _nothing_odd(note)
+    memory.go("queue")
+    memory.burst("burst", "nada")
+    note = sources["logicmemory"](memory, [])
+    assert not note.steps and "Cola que hace falta para la ráfaga" not in dict(note.results)      # lo mal escrito no se lleva
+    memory.go("time")
+    assert sources["logicmemory"](memory, []) is None
+
+
+def test_the_lanes_of_the_interrupts(qapp):
+    from academic_core.ui.qml_notes_recall import lanes
+    view = {"marks": [{"at": 0.0, "text": "0"}, {"at": 1.0, "text": "9"}],
+            "lanes": [{"name": "teclado & <ratón>", "prio": 1, "on": True, "runs": [[0.1, 0.5]], "waits": [[0.05, 0.5]], "asks": [0.05], "lost": [0.3]}, {"name": "programa", "prio": -1, "on": True, "runs": [[0.5, 1.0]], "waits": [], "asks": [], "lost": []}]}
+    image = QImage.fromData(lanes(view))
+    k, t = image.width() / 640, theme.LIGHT
+    assert image.pixelColor(round((130 + 0.2 * 494) * k), round(20 * k)).name() == t.series[0].lower()
+    assert image.pixelColor(round((130 + 0.8 * 494) * k), round(20 * k)).name() == t.card.lower()

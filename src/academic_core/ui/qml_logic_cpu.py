@@ -141,6 +141,10 @@ class LogicCpuBridge(QObject):
         return {"examples": [n for n, _t in L.EXAMPLES], "example": self._example, "text": self._text, "wrong": self._wrong, "bases": [{"id": i, "text": t} for i, t in BASES], "base": self._base,
                 "isa": [[f"{n}{L._FORM[f].replace('R0, R1', 'Rd, Rs').replace('R0, 5', 'Rd, n').replace('R0', 'Rd').replace('etiqueta', 'n')}", does, flags or "—"] for n, (f, does, flags) in L.ISA.items()]}
 
+    def past(self, most: int, first: int = 0) -> list[list[str]]:
+        """Los pasos desde ``first``: el número, la instrucción, los registros y las banderas."""
+        return [[str(k + 1), x.code, *(format(v, "04X") if self._base == "bin" else self._say(v) for v in x.after), str(x.flags[0]), str(x.flags[1])] for k, x in enumerate(self._run.steps[first:first + most], first)]
+
     @Property("QVariant", notify=changed)
     def view(self) -> dict:
         p, r = self._program, self._run
@@ -160,7 +164,7 @@ class LogicCpuBridge(QObject):
                 "cells": [{"name": f"M[{k}]", "value": say(mem.get(k, 0)), "new": s.wrote is not None and s.wrote[0] == k, "seen": s.seen is not None and s.seen[0] == k} for k in sorted(touched)[:64]],
                 "more": f"Hay {len(touched)} celdas usadas; se enseñan 64." if len(touched) > 64 else "",
                 "program": [[str(k), names.get(k, ""), c, L.split(w)] for k, (c, w) in enumerate(zip((x.split(":")[-1].strip() for x in p.said), p.words, strict=True))], "pc": s.pc,
-                "steps": [[str(k + 1), x.code, *(format(v, "04X") if self._base == "bin" else say(v) for v in x.after), str(x.flags[0]), str(x.flags[1])] for k, x in enumerate(r.steps[first:first + SHOWN], first)], "first": first,
+                "steps": self.past(SHOWN, first), "first": first,
                 "end": {"halt": f"Se para en el paso {len(r.steps)}, con " + ", ".join(f"R{k} = {say(v)}" for k, v in enumerate(r.regs)) + ".", "out": "Se acaba el programa sin HALT. Un procesador de verdad seguiría con lo que hubiera detrás.", "cut": f"No se para en {L.MAX_STEPS} instrucciones: se ha cortado ahí."}[r.end], "good": r.end == "halt"}
 
     @Property("QVariant", notify=changed)
