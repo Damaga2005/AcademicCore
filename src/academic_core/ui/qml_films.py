@@ -94,7 +94,8 @@ def _cache(b) -> Made | None:
         return _film([T.boxes(lambda k: [{"name": f"TLB {i + 1}", "value": h["text"], "new": h["here"]} for i, h in enumerate(seen[k]["held"])], n), T.grid(["Virtual", "Página", "En la TLB", "Marco", "Real"], v["rows"][:n])], heads, title), many
 
     def room(k: int) -> list[dict]:
-        return [{"name": f"{v['setName']} {r['set']}" + (f", vía {w + 1}" if v["ways"] > 1 else ""), "value": (c["tag"] or "vacía") + (" *" if c["dirty"] else ""), "new": c["here"]} for r in seen[k]["room"] for w, c in enumerate(r["ways"])]
+        return [{"name": f"{v['setName']} {r['set']}" + (f", vía {w + 1}" if v["ways"] > 1 else ""), "value": (c["tag"] or "vacía") + (" *" if c["dirty"] else ""), "new": c["here"]} for r in seen[k]["room"] for w, c in enumerate(r["ways"])] + \
+            [{"name": f"Víctima {i + 1}", "value": (c["tag"] or "vacía") + (" *" if c["dirty"] else ""), "new": c["new"]} for i, c in enumerate(seen[k]["victim"])]
     blocks = [T.boxes(room, n)] if len(room(0)) <= 32 else []   # más no se leen: queda la tabla
     return _film([*blocks, T.grid(["", "Dirección", "Etiqueta", v["setName"], "Resultado", "Echa"], v["rows"][:n])], heads, title), many
 

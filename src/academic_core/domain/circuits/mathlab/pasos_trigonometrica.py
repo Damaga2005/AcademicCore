@@ -536,6 +536,116 @@ def _onda_con_raices(e: E.Expr, var: str, trace: Trace) -> list[Familia]:
     return _despeja("sen", (s_tex, seno), v, trace)
 
 
+UNO, CERO = E.Num(F(1)), E.Num(F(0))
+VUELTAS = 12
+
+
+def _limpio(e: E.Expr) -> E.Expr:
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
+
+    return EG._limpio(e)
+
+
+def _veces(a: E.Expr, b: E.Expr) -> E.Expr:
+    """a·b sin unos ni ceros a la vista, el número delante y sen·sen como cuadrado."""
+    if a == UNO or b == CERO:
+        return b
+    if b == UNO or a == CERO:
+        return a
+    if a == b:
+        return E.Pow(a, E.Num(F(2)))
+    return E.Mul(b, a) if isinstance(b, E.Num) else E.Mul(a, b)
+
+
+def _producto(factores: dict[E.Expr, int]) -> E.Expr:
+    out: E.Expr = UNO
+    for g, n in factores.items():
+        out = _veces(out, g if n == 1 else E.Pow(g, E.Num(F(n))))
+    return out
+
+
+def _cociente(e: E.Expr, var: str, agujeros: list[E.Expr]) -> tuple[E.Expr, dict[E.Expr, int]]:
+    """e = N/D, con D en factores (factor → veces) y la tangente, secante… en senos y cosenos.
+
+    ``agujeros`` se lleva lo que tampoco puede ser 0 y desaparece al dar la vuelta: 1/tg x = cos x/sen x, pero donde cos x = 0 no hay tangente."""
+    if var not in mvexpr_walk.variables(e):
+        return e, {}
+    if isinstance(e, E.Call):
+        if len(e.args) != 1 or e.name not in ("sin", "cos", "tan", "cot", "sec", "csc"):
+            raise Fuera
+        seno, coseno = E.Call("sin", e.args), E.Call("cos", e.args)
+        return {"tan": (seno, {coseno: 1}), "cot": (coseno, {seno: 1}), "sec": (UNO, {coseno: 1}), "csc": (UNO, {seno: 1})}.get(e.name, (e, {}))
+    if isinstance(e, E.Neg):
+        n, d = _cociente(e.arg, var, agujeros)
+        return E.Neg(n), d
+    if isinstance(e, (E.Add, E.Sub)):
+        (n, d), (m, q) = _cociente(e.left, var, agujeros), _cociente(e.right, var, agujeros)
+        comun = {g: max(d.get(g, 0), q.get(g, 0)) for g in [*d, *q]}
+        n, m = (_veces(_producto({g: k - t.get(g, 0) for g, k in comun.items() if k > t.get(g, 0)}), p) for p, t in ((n, d), (m, q)))
+        return type(e)(n, m), comun
+    if isinstance(e, E.Mul):
+        (n, d), (m, q) = _cociente(e.left, var, agujeros), _cociente(e.right, var, agujeros)
+        return _veces(n, m), {g: d.get(g, 0) + q.get(g, 0) for g in [*d, *q]}
+    if isinstance(e, E.Div):
+        (n, d), (m, q) = _cociente(e.left, var, agujeros), _cociente(e.right, var, agujeros)
+        if var not in mvexpr_walk.variables(m):
+            return E.Div(n, m) if m != UNO else n, d
+        agujeros += q
+        return _veces(_producto(q), n), {**d, m: d.get(m, 0) + 1}
+    if isinstance(e, E.Pow):
+        k = mvexpr_valor_exacto.exact_integer(e.exponent)
+        n, d = _cociente(e.base, var, agujeros)
+        if k is None or not 1 <= abs(k) <= 6:
+            raise Fuera
+        if k < 0:
+            agujeros += d
+            n, d = _producto(d), {n: 1}
+        return (UNO if n == UNO else E.Pow(n, E.Num(F(abs(k)))) if abs(k) > 1 else n), {g: v * abs(k) for g, v in d.items()}
+    raise Fuera
+
+
+def _con_divisor(e: E.Expr, var: str, trace: Trace) -> list[Familia]:
+    """1/cos x = 2, tg x = sen x: se multiplica por lo que divide, y al final se quita donde vale 0."""
+    agujeros: list[E.Expr] = []
+    n, d = _cociente(e, var, agujeros)
+    nulos = list(dict.fromkeys([*d, *agujeros]))
+    if not nulos:
+        raise Fuera
+    if isinstance(n, E.Sub) and n.right == CERO:
+        n = n.left
+    antes = rf"{mvexpr_presentacion.latex(e.left)} = {mvexpr_presentacion.latex(e.right)}" if isinstance(e, E.Sub) else f"{mvexpr_presentacion.latex(e)} = 0"
+    despues = rf"{mvexpr_presentacion.latex(n.left)} = {mvexpr_presentacion.latex(n.right)}" if isinstance(n, E.Sub) else f"{mvexpr_presentacion.latex(n)} = 0"
+    trace.metodo(REGLA + "divisor", "Se multiplica por lo que divide, que no puede ser 0", latex=rf"{antes} \;\Rightarrow\; {despues}, \quad " + r",\ ".join(rf"{mvexpr_presentacion.latex(g)} \neq 0" for g in nulos),
+                 why="tg = sen/cos, cotg = cos/sen, sec = 1/cos y cosec = 1/sen" if any(c.name not in ("sin", "cos") for c in _llamadas(e, var)) else "así desaparecen los denominadores")
+    out: list[Familia] = []
+    quitadas = 0
+    for f in _pasos(n, var, trace):
+        nulo = []
+        for k in range(5 * VUELTAS):
+            v = [mvexpr_evaluacion_especiales.valor_real(g, {var: f.base + k * f.paso}) for g in nulos]
+            if None in v or any(1e-9 < abs(y) < 1e-6 for y in v):
+                raise Fuera
+            nulo.append(any(abs(y) <= 1e-9 for y in v))
+        if not any(nulo):
+            out.append(f)
+            continue
+        quitadas += 1
+        p = next((p for p in range(1, VUELTAS + 1) if all(nulo[k] == nulo[k % p] for k in range(len(nulo)))), None)
+        if p is None:
+            raise Fuera
+        for k in (k for k in range(p) if not nulo[k]):
+            exacta = None if f.exacta is None else _limpio(E.Add(f.exacta, E.Mul(E.Num(k * f.paso_pi), E.Const("pi"))))
+            out.append(Familia(f.base + k * f.paso, p * f.paso, exacta, p * f.paso_pi))
+    if quitadas:
+        def dice(f: Familia) -> str:
+            base, paso = _en_pi(f.base), _en_pi(f.paso)
+            if base is None or paso is None:
+                raise Fuera
+            return f"{_letra(var)} = {_pi(base) + ' + ' if base else ''}{_pi(paso)} k"
+        trace.regla(REGLA + "agujeros", "Se quitan los valores que anulan lo que divide", latex=r"\text{Quedan } " + r",\quad ".join(map(dice, out)) if out else r"\text{No queda ninguno}", why="ahí la ecuación no existe")
+    return out
+
+
 def _lee(c: E.Call, n: int) -> Mono:
     if c.name == "tan":
         raise Fuera
@@ -544,7 +654,7 @@ def _lee(c: E.Call, n: int) -> Mono:
 
 def pasos(expresion: E.Expr, var: str, trace: Trace) -> list[Familia] | None:
     """Añade los pasos a ``trace`` y devuelve las familias (base, periodo) a las que llega, o ``None`` si no es de estas formas."""
-    for camino in (_pasos, _onda_con_raices):
+    for camino in (_pasos, _onda_con_raices, _con_divisor):
         parte = Trace(trace.level)
         try:
             out = camino(expresion, var, parte)

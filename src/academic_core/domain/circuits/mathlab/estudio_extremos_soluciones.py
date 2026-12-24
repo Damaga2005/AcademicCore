@@ -24,14 +24,17 @@ from academic_core.domain.circuits.mathlab.estudio_base import (
     _fronteras,
     _limpio,
     _texto_punto,
+    _texto_valor,
     _valor,
 )
 from academic_core.domain.circuits.mathlab.estudio_dominio import (
     Dominio,
+    _exactifica,
     _tabla,
     dominio,
 )
 from academic_core.domain.circuits.mathlab.estudio_funcion import _f_en
+from academic_core.domain.circuits.mathlab.estudio_numero_soluciones import Soluciones, numero_de_soluciones
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 
@@ -42,8 +45,8 @@ class Absolutos:
     candidatos: list[tuple[str, expresiones_ast.Expr]]
 
     def texto(self) -> str:
-        return (f"máximo absoluto {mvexpr_presentacion.pretty(self.maximo[0])} en x = {', '.join(self.maximo[1])}; "
-                f"mínimo absoluto {mvexpr_presentacion.pretty(self.minimo[0])} en x = {', '.join(self.minimo[1])}")
+        return (f"máximo absoluto {_texto_valor(self.maximo[0])} en x = {', '.join(self.maximo[1])}; "
+                f"mínimo absoluto {_texto_valor(self.minimo[0])} en x = {', '.join(self.minimo[1])}")
 
 
 def extremos_absolutos(e: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr,
@@ -72,7 +75,7 @@ def extremos_absolutos(e: expresiones_ast.Expr, var: str, a: expresiones_ast.Exp
         candidatos.append((mvexpr_presentacion.text(x), _limpio(mvexpr_walk.substitute(e, var, x)),
                            float(mvexpr_evaluacion_especiales.valor_real(x, {}))))
     crit = RZ.ceros(d1, var, (xa, xb))
-    for r in crit.raices:
+    for r in (_exactifica(d1, var, r) for r in crit.raices):
         if xa < r.x < xb:
             candidatos.append((_texto_punto(r), _f_en(e, var, r), r.x))
     for g in _fronteras(d1):
@@ -82,7 +85,7 @@ def extremos_absolutos(e: expresiones_ast.Expr, var: str, a: expresiones_ast.Exp
                     candidatos.append((_texto_punto(r) + " (f′ no existe)", _f_en(e, var, r), r.x))
     valores = [(t, y, float(mvexpr_evaluacion_especiales.valor_real(y, {}))) for t, y, _ in candidatos]
     for t, y, v in valores:
-        trace.regla("weierstrass.candidato", f"f({t}) = {mvexpr_presentacion.pretty(y)} ≈ {v:.10g}")
+        trace.regla("weierstrass.candidato", f"f({t}) = {mvexpr_presentacion.pretty(y)} ≈ {v:.10g}" if not _texto_valor(y).startswith("≈") else f"f({t}) ≈ {v:.10g}")
     vmax = max(v for _, _, v in valores)
     vmin = min(v for _, _, v in valores)
     tol = 1e-12 * max(abs(vmax), abs(vmin))        # relativa a la escala de la funcion (con max(1.0, ...) las funciones de orden < 1e-12 daban maximo = minimo)
@@ -91,56 +94,6 @@ def extremos_absolutos(e: expresiones_ast.Expr, var: str, a: expresiones_ast.Exp
     return Absolutos((maximo, [t for t, _, v in valores if abs(v - vmax) <= tol]),
                      (minimo, [t for t, _, v in valores if abs(v - vmin) <= tol]),
                      [(t, y) for t, y, _ in valores])
-
-
-@dataclass(frozen=True)
-class Soluciones:
-    numero: int
-    raices: tuple[RZ.Raiz, ...]
-    justificacion: tuple[str, ...]
-    completo: bool
-
-    def texto(self) -> str:
-        return (f"{self.numero} " + ("solución" if self.numero == 1 else "soluciones") + ": "
-                + (", ".join(_texto_punto(r) for r in self.raices) or "—"))
-
-
-def numero_de_soluciones(e: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr | None = None,
-                         b: expresiones_ast.Expr | None = None, trace: Trace | None = None) -> Soluciones:
-    """How many solutions f = 0 has (on [a, b] or on the domain), justified as an exam
-    asks: Bolzano for existence on each interval of strict monotony, monotony for
-    uniqueness."""
-    from academic_core.domain.circuits.mathlab import derive_mv as DM
-
-    trace = trace if trace is not None else Trace()
-    xa = float(mvexpr_evaluacion_especiales.valor_real(a, {})) if a is not None else -RZ.VENTANA
-    xb = float(mvexpr_evaluacion_especiales.valor_real(b, {})) if b is not None else RZ.VENTANA
-    dom = dominio(e, var, trace)
-    d1 = _limpio(DM.differentiate(e, var))
-    tabla, _, completo, _ = _tabla(d1, var, dom)
-    raices = [r for r in RZ.ceros(e, var, (xa, xb)).raices
-              if xa <= r.x <= xb and dom.contiene(r.x)]
-    justificacion = []
-    for ts in tabla:
-        t = ts.tramo
-        lo = max(xa, t.a.x if t.a else xa)
-        hi = min(xb, t.b.x if t.b else xb)
-        if lo >= hi or ts.signo == 0:
-            continue
-        dentro = [r for r in raices if lo <= r.x <= hi]
-        mono = "estrictamente creciente" if ts.signo > 0 else "estrictamente decreciente"
-        if dentro:
-            justificacion.append(
-                f"en {t.texto()} f es {mono} (f′ {'>' if ts.signo > 0 else '<'} 0): a lo sumo un "
-                f"cero; hay cambio de signo, y por Bolzano exactamente uno, en "
-                f"{_texto_punto(dentro[0])}")
-        else:
-            justificacion.append(f"en {t.texto()} f es {mono} y no cambia de signo: ningún cero")
-    for linea in justificacion:
-        trace.regla("bolzano.tramo", linea, why="Bolzano da existencia; la monotonía estricta, "
-                                                "unicidad")
-    return Soluciones(len(raices), tuple(raices), tuple(justificacion), completo)
-
 
 
 # ---------------------------------------------------------------------------
@@ -217,4 +170,7 @@ def desigualdad(g: expresiones_ast.Expr, var: str, operador: str, trace: Trace |
                 puntos.append(r)
     trace.regla("inecuacion.signos", "signo de g en cada tramo entre ceros y bordes del dominio",
                 why="g continua en cada tramo y sin ceros dentro: no cambia de signo")
-    return Conjunto(tuple(tramos), tuple(puntos), completo)
+    return Conjunto(tuple(tramos), tuple(puntos), completo and dom.completo)      # 1/(x − c) cambia de signo en c sin anularse
+
+
+__all__ = ["Absolutos", "Conjunto", "Soluciones", "desigualdad", "extremos_absolutos", "numero_de_soluciones"]

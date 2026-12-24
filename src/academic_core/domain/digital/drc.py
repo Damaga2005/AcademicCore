@@ -219,6 +219,7 @@ def _sort_key(h: Hallazgo):
 
 def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                  *, max_fanout: int = DEFAULT_MAX_FANOUT,
+                 bloque_de: Mapping[str, str] | None = None,
                  semantica: bool = True) -> tuple[Hallazgo, ...]:
     """Revisa un diseño y devuelve los hallazgos ordenados (errores primero).
     ``semantica=False`` omite DRC-10 semántico (tablas de verdad de cada puerta), que solo
@@ -292,6 +293,7 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
     # Cables: DRC-03 (dos fuentes en un pin), DRC-07 (referencias), DRC-11 (pin)
     src_of: dict[tuple[str, int], str] = {}
     fanout: dict[str, int] = {}
+    contados: set[tuple[str, str]] = set()                  # (fuente, bloque): un bloque es una sola carga, no todas sus puertas
     for w in wires:
         try:
             s, d, p = w
@@ -330,7 +332,11 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                          _m("dd.drc.deja_sola_fuente_pin")))
             continue
         src_of[(d, p)] = s
-        fanout[s] = fanout.get(s, 0) + 1
+        en_bloque = (bloque_de or {}).get(d)
+        if en_bloque is None or (bloque_de or {}).get(s) == en_bloque or (s, en_bloque) not in contados:
+            fanout[s] = fanout.get(s, 0) + 1
+            if en_bloque is not None:
+                contados.add((s, en_bloque))
 
     # DRC-01 en las salidas explícitas (y en las resistencias de pull-up)
     for oid in sorted(set(pins) - set(gates)):

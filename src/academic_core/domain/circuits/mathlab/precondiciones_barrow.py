@@ -33,6 +33,7 @@ import math
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 
 #: grid used to bracket the zeros of a dangerous subexpression
 MALLA = 4000
@@ -46,7 +47,7 @@ def _valor(e: mx.Expr, var: str, x: float) -> float | None:
         return None
     if v is None or not math.isfinite(v.real) or abs(v.imag) > 1e-9 * max(1.0, abs(v.real)):
         return None
-    return v.real
+    return v.real if mvexpr_evaluacion_especiales._en_los_reales(e, {var: x}) else None      # e^x·ln x en −20 es casi real, y no existe
 
 
 def peligros(e: mx.Expr, var: str) -> list[mx.Expr]:

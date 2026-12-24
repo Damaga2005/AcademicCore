@@ -56,7 +56,10 @@ class Solucion:
         if isinstance(self.exacta, expresiones_ast.RealRoot):
             # exacta, pero no dice cuánto vale a simple vista: se acompaña del decimal
             return f"{mvexpr_presentacion.text(self.exacta)} ≈ {self.valor:.12g}"
-        return mvexpr_presentacion.text(self.exacta)
+        texto = mvexpr_presentacion.text(self.exacta)
+        if any(isinstance(n, expresiones_ast.Call) and n.name in ("W", "Wm1") for n in mvexpr_walk._walk(self.exacta)):
+            return f"{texto} ≈ {self.valor:.12g}"             # la W tampoco está en la calculadora
+        return texto
 
 
 @dataclass(frozen=True)
@@ -780,7 +783,7 @@ def _exactifica_en(f: expresiones_ast.Expr, var: str, x: float) -> expresiones_a
 
 def resolver(f: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None) -> Resultado:
     """Todas las soluciones reales de f(x) = 0."""
-    from academic_core.domain.circuits.mathlab import numericos_raices
+    from academic_core.domain.circuits.mathlab import ecuacion_coeficientes, ecuacion_lambert, ecuacion_radical, numericos_raices
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
@@ -792,10 +795,10 @@ def resolver(f: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
             raise _no("identidad 0 = 0: toda x del dominio es solución")
         trace.regla("ecuacion.constante", "la incógnita no aparece y no es 0 = 0")
         return Resultado((), True, "sin incógnita")
-    for nombre, metodo in (("binomio", _por_binomio), ("cardano", _por_cardano),
+    for nombre, metodo in (("coeficientes", ecuacion_coeficientes.resolver), ("radical", ecuacion_radical.resolver), ("binomio", _por_binomio), ("cardano", _por_cardano),
                            ("bases_distintas", _por_bases_distintas),
                            ("exponencial", _por_exponencial), ("logaritmo", _por_logaritmo),
-                           ("radicales", _por_radicales), ("lambert", _por_lambert)):
+                           ("radicales", _por_radicales), ("lambert", _por_lambert), ("lambertw", ecuacion_lambert.resolver)):
         try:
             r = metodo(f, var, trace)
         except (UnsupportedError, ValidationError, ArithmeticError, ValueError, TypeError):
@@ -919,7 +922,7 @@ def _comprueba(f, var, r: Resultado, trace: Trace, trasladadas=frozenset()) -> R
              or trigonometrica and graficas_ceros.en_un_agujero(f, var, s.valor)]     # sin(x)/tan(x) = 1 daba x ≈ −1,7·10⁻⁸
     if fuera:                                                # x⁻² − x − x⁻² = x: al simplificar entra x = 0, donde no hay ecuación
         trace.aviso("ecuacion.dominio", "se quitan las que no están en el dominio de la ecuación: "
-                    + ", ".join(f"{var} = {r.soluciones[i].texto()}" for i in fuera[:12]))
+                    + ", ".join(f"{var} = {r.soluciones[i].texto()}".replace("= ≈", "≈") for i in fuera[:12]))
         nuevos = [i for i in range(len(r.soluciones)) if i not in fuera]
         trasladadas = frozenset(k for k, i in enumerate(nuevos) if i in trasladadas)
         r = Resultado(tuple(r.soluciones[i] for i in nuevos), r.completo, r.metodo)
@@ -956,6 +959,7 @@ def _comprueba(f, var, r: Resultado, trace: Trace, trasladadas=frozenset()) -> R
         trace.aviso("ecuacion.dudosas", "la función cambia ahí tan deprisa que con decimales no se puede comprobar, y no se dan por buenas: "
                     + ", ".join(f"{var} {r.soluciones[i].texto()}" for i in dudosas[:12]))
         r = Resultado(tuple(s for i, s in enumerate(r.soluciones) if i not in dudosas), r.completo, r.metodo)
-    trace.verificacion("ecuacion.sustitucion", "cada solución sustituida en la ecuación "
-                       "original (exacta si tiene forma cerrada)")
+    if r.soluciones:
+        trace.verificacion("ecuacion.sustitucion", "cada solución sustituida en la ecuación "
+                           "original (exacta si tiene forma cerrada)")
     return r

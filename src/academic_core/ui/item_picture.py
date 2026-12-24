@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PySide6.QtGui import QColor, QImage, QPainter
 
 from . import theme
@@ -34,16 +36,21 @@ def drawn(kind: type, plot: dict | None, width: float, height: float = 0, scale:
     item = made(kind, plot, width, height, **more)
     if item.height() <= 0:
         return b""
-    image = QImage(round(width * scale), round(item.height() * scale), QImage.Format.Format_RGB32)
+    return painted(width, item.height(), item.paint, scale)
+
+
+def painted(width: float, height: float, paint: Callable[[QPainter], None], scale: float = 2.5) -> bytes:
+    """Lo que pinte ``paint`` en ``width`` × ``height``, sobre blanco."""
+    image = QImage(round(width * scale), round(height * scale), QImage.Format.Format_RGB32)
     image.fill(QColor(theme.LIGHT.card))
     painter = QPainter(image)
     try:
         painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
         painter.scale(scale, scale)
-        item.paint(painter)
+        paint(painter)
     finally:
         painter.end()
     return png_bytes(image)
 
 
-__all__ = ["colors", "drawn", "made"]
+__all__ = ["colors", "drawn", "made", "painted"]

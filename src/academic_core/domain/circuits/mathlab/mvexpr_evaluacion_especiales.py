@@ -348,12 +348,12 @@ def valor_real(e: Expr, env: dict[str, complex | float | int | Fraction] | None 
 
 #: Dónde existe cada función en los reales. Fuera, cmath da un complejo.
 _EXISTE = {"ln": lambda v: v > 0, "log10": lambda v: v > 0, "log": lambda v: v > 0,
-           "asin": lambda v: abs(v) <= 1, "acos": lambda v: abs(v) <= 1, "acosh": lambda v: v >= 1, "atanh": lambda v: abs(v) < 1}
+           "asin": lambda v: abs(v) <= 1, "acos": lambda v: abs(v) <= 1, "acosh": lambda v: v >= 1, "atanh": lambda v: abs(v) < 1, "raíz par": lambda v: v >= -1e-12}
 
 
 @lru_cache(maxsize=4096)
 def _delicadas(e: Expr, variables: frozenset[str]) -> tuple[tuple[str, Expr], ...]:
-    """Los logaritmos, arcosenos… de ``e`` que llevan una variable: (función, argumento)."""
+    """Los logaritmos, arcosenos, raíces cuadradas… de ``e`` que llevan una variable: (función, argumento)."""
     out: dict[tuple[str, Expr], None] = {}
 
     def usa(n: Expr) -> bool:
@@ -362,6 +362,8 @@ def _delicadas(e: Expr, variables: frozenset[str]) -> tuple[tuple[str, Expr], ..
         hijos = [usa(h) for h in _hijos(n)]                  # todos, sin atajos: dentro puede haber más
         if any(hijos) and isinstance(n, Call) and n.name in _EXISTE:
             out[n.name, n.args[-1]] = None
+        elif isinstance(n, Root) and n.degree % 2 == 0 and any(hijos):
+            out["raíz par", n.radicand] = None
         return any(hijos)
 
     usa(e)

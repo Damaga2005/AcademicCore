@@ -401,8 +401,8 @@ def _ceros_por_rolle(g: expresiones_ast.Expr, var: str):
     differentiable on all of ℝ, e.g. atan(x) − x/2."""
     from academic_core.domain.circuits.mathlab import limites_motor
 
-    if any(mvexpr_walk.depends(h, var) for h in _fronteras(g)):
-        return None
+    if any(mvexpr_walk.depends(h, var) for h in _fronteras(g)) or RZ._troceables(g, var):
+        return None                              # |x − 100| − π tiene un pico: su derivada cambia de signo sin anularse
     try:
         dg = _limpio(DM_differentiate(g, var))
         cd = RZ.ceros(dg, var)
@@ -411,6 +411,16 @@ def _ceros_por_rolle(g: expresiones_ast.Expr, var: str):
     except Exception:  # noqa: BLE001
         return None
     if not cd.completo or any(_valor(dg, var, r.x) is None for r in cd.raices):
+        return None
+    picos: list[RZ.Raiz] = []                    # ∛x: la derivada no existe en 0, y ahí también puede dar la vuelta
+    try:
+        for h in _fronteras(dg):
+            if mvexpr_walk.depends(h, var):
+                ch = RZ.ceros(h, var)
+                if not ch.completo:
+                    return None
+                picos.extend(r for r in ch.raices if _valor(dg, var, r.x) is None)
+    except Exception:  # noqa: BLE001
         return None
 
     def extremo(signo):
@@ -425,13 +435,13 @@ def _ceros_por_rolle(g: expresiones_ast.Expr, var: str):
         except Exception:  # noqa: BLE001
             return None
 
-    puntos = sorted(cd.raices, key=lambda r: r.x)
+    puntos = sorted(_sin_repetir([*cd.raices, *picos]), key=lambda r: r.x)
     xs = [None] + [r.x for r in puntos] + [None]
     raices: list[RZ.Raiz] = []
     for r in puntos:
         v = _valor(g, var, r.x)
         if v is not None and abs(v) < 1e-13:
-            raices.append(RZ.Raiz(r.valor, r.x, 2, r.exacta))
+            raices.append(RZ.Raiz(r.valor, r.x, 1 if r in picos else 2, r.exacta))
     for a, b in zip(xs, xs[1:]):
         ga = extremo(-1) if a is None else _valor(g, var, a)
         gb = extremo(1) if b is None else _valor(g, var, b)
@@ -501,9 +511,17 @@ def _singulares(g: expresiones_ast.Expr, var: str, dom: Dominio) -> list[RZ.Raiz
     return salida
 
 
+def _vale_cero(g: expresiones_ast.Expr) -> bool:
+    from academic_core.domain.circuits.mathlab import ecuacion_general
+
+    return ecuacion_general._es_cero_exacto(g)
+
+
 def _tabla(g: expresiones_ast.Expr, var: str, dom: Dominio) -> tuple[list[TramoSigno], list[RZ.Raiz], bool,
                                                          list[str]]:
     """Sign of g on the pieces of the domain cut at the zeros of g."""
+    if RZ._troceables(g, var) and _vale_cero(g):             # la segunda derivada de |x − π|: sus signos serían ruido de redondeo
+        return [TramoSigno(t, 0) for t in dom.tramos], [], True, []
     ceros = _ceros_exactos(g, var)
     corte, completo, avisos = _une_raices([ceros])
     singulares = _singulares(g, var, dom)

@@ -16,9 +16,9 @@ def _cache(a: dict, v: dict) -> LabNote:
     c = a["cache"]
     return LabNote("Accesos a una caché", "Lógica digital, caché", data=(("Tamaño (bytes)", c["size"]), ("Bytes por línea", c["line"]), ("Vías", _pick(c["allWays"], c["ways"])), ("Bits de dirección", c["bits"]), ("En cada dirección hay", _pick(c["units"], c["unit"])),
                                                                         *((("Se echa", _pick(c["policies"], c["policy"])),) if v["ways"] > 1 else ()), ("La memoria se escribe", _pick(c["writes"], c["write"])), ("Al fallar una escritura", "se trae la línea" if c["allocate"] else "no se trae la línea"),
-                                                                        ("Mirar la caché", a["times"]["hit"]), ("Traer una línea", a["times"]["miss"])),
+                                                                        *((("Caché víctima", _pick(c["victims"], c["victim"])),) if c["victim"] != "0" else ()), ("Mirar la caché", a["times"]["hit"]), ("Traer una línea", a["times"]["miss"]), *((("Cambiar con la víctima", a["times"]["swap"]),) if c["victim"] != "0" else ())),
                    results=(*tiles(v["facts"]), *((("Tiempo medio", v["average"]),) if v["average"] else ())),
-                   tables=(*some("Todos los accesos", ["", "Dirección", "Etiqueta", v["setName"], "Resultado", "Echa"], v["rows"]), *some("Los mismos accesos con otras vías", ["Vías", "Fallos", "De media"], v["others"])),
+                   tables=(*some("Todos los accesos", ["", "Dirección", "Etiqueta", v["setName"], "Resultado", "Echa"], v["rows"]), *some("Los mismos accesos con otras vías", ["Vías", "Fallos" if c["victim"] == "0" else "A la memoria", "De media"], v["others"]), *some("Y con otra víctima", ["Líneas", "A la memoria", "De media"], v["rescued"])),
                    remarks=tuple(t for t in (v["traffic"], v["storage"]) if t))
 
 

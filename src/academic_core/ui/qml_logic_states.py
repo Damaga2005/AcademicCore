@@ -13,7 +13,7 @@ from academic_core.application import logic_states as L
 from academic_core.application import logic_table as T
 from academic_core.errors import AcademicCoreError
 
-from . import step_film
+from . import asm_sheet, step_film
 from .item_picture import made
 from .qml_devices import _Saved
 from .qml_state_item import StateItem
@@ -241,6 +241,10 @@ class LogicStatesBridge(_Saved):
     @Property("QVariant", notify=figured)
     def charts(self) -> list:
         return ASM.picture(self._machine) if self._machine is not None and self._face == "asm" else []
+
+    def written(self) -> str:
+        """La misma carta, en renglones."""
+        return ASM.written(self._machine) if self._machine is not None else ""
 
     @Slot()
     def fromDrawing(self) -> None:  # noqa: N802
@@ -478,7 +482,7 @@ class LogicStatesBridge(_Saved):
         return super()._filmed() and self._section == "run" and bool(self._path)
 
     def film(self) -> step_film.Film:
-        """Cada ciclo: el diagrama con la flecha que se sigue y el cronograma con el ciclo marcado."""
+        """Cada ciclo: el diagrama con la flecha que se sigue, o la carta ASM del estado con su camino, y el cronograma con el ciclo marcado."""
         names, plot = self._machine.estados, {k: v for k, v in self.waves.items() if k != "marks"}
         chart = made(StateItem, self.plot, 760, min(520, max(260, 200 + 34 * len(names))))
         wave = made(WaveItem, plot, 920)
@@ -491,7 +495,8 @@ class LogicStatesBridge(_Saved):
             wave.plot = plot | ({"marks": [[str(k), k - 0.5]]} if k else {})
             wave.paint(painter)
         many = len(self._path) + 1
-        return step_film.stacked([(760, chart.height(), 1.0, diagram), (920, wave.height(), 1.0, waves)], lambda k: ("Al principio" if not k else f"Ciclo {k} de {many - 1}", self._cycle(k - 1)["text"].removeprefix(f"Ciclo {k}: ")), (1000,) * many, "Máquina de estados")
+        top = asm_sheet.step(plots, lambda k: self._cycle(k - 1)) if (plots := self.charts) else (760, chart.height(), 1.0, diagram)
+        return step_film.stacked([top, (920, wave.height(), 1.0, waves)], lambda k: ("Al principio" if not k else f"Ciclo {k} de {many - 1}", self._cycle(k - 1)["text"].removeprefix(f"Ciclo {k}: ")), (1000,) * many, "Máquina de estados")
 
     # -- a otras pantallas
     @Slot(str)

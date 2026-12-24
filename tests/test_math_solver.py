@@ -112,7 +112,8 @@ def test_a_number_is_not_sent_on():
     ("1/(x*ln(x))", "2", "oo", "En +∞ se comporta como 1/(x·ln(x)), cuya integral diverge porque el exponente del logaritmo, 1, no es mayor que 1"),
     ("ln(x)/x^3", "0", "1", "En x ∈ [0, 1]: en 0⁺ se comporta como -ln(1/|x|)/|x|^3, cuya integral diverge porque el exponente, 3, es mayor que 1"),
     ("exp(1/x)", "0", "1", "En x ∈ [0, 1]: en 0⁺ se comporta como e^(1/|x|): crece exponencialmente"),
-    ("1/(x-sqrt(2))", "1", "2", "En x ∈ [1; 2]: en 1,41421⁺ se comporta como 1/|x − 1,41421|, cuya integral diverge (sale un logaritmo, que no está acotado); y también en otro sitio"),
+    ("1/(x-sqrt(2))", "1", "2", "En x ∈ [1, 2]: en √2⁺ se comporta como 1/|x − √2|, cuya integral diverge (sale un logaritmo, que no está acotado); y por el otro lado, también"),
+    ("1/(x+1-pi)", "2", "3", "En x ∈ [2, 3]: en π - 1⁺ se comporta como 1/|x − (π - 1)|, cuya integral diverge (sale un logaritmo, que no está acotado); y por el otro lado, también"),
 ])
 def test_why_an_integral_diverges(f, a, b, note):
     s = M.solve("integrar", {"integrando": f, "var": "x", "desde": a, "hasta": b})

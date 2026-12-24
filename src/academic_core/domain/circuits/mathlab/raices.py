@@ -42,7 +42,8 @@ from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
 from academic_core.domain.circuits.mathlab import mvexpr_walk
-from academic_core.errors import UnsupportedError
+from academic_core.domain.circuits.mathlab import raices_lejanas
+from academic_core.errors import UnsupportedError, ValidationError
 
 VENTANA = 50.0
 MUCHAS = 200                                                 # raíces numéricas que se afinan, las más cercanas a 0
@@ -476,6 +477,8 @@ def ceros(e: expresiones_ast.Expr, var: str, ventana: tuple[float, float] = (-VE
     """Real zeros of ``e`` where it is defined."""
     from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 
+    if isinstance(e, expresiones_ast.Sub) and e.right == expresiones_ast.Num(Fraction(0)):      # «f > 0» llega como f − 0, y así no se ve que f es un producto
+        return ceros(e.left, var, ventana)
     if not mvexpr_walk.depends(e, var):
         v = mvexpr_evaluacion_especiales.valor_real(e, {})
         if v is not None and v == 0:
@@ -498,6 +501,9 @@ def ceros(e: expresiones_ast.Expr, var: str, ventana: tuple[float, float] = (-VE
         return Ceros((), True)
     if isinstance(e, expresiones_ast.Neg):
         return ceros(e.arg, var, ventana)
+    con_pi = _con_coeficientes(e, var)
+    if con_pi is not None:
+        return con_pi
     if isinstance(e, (expresiones_ast.Mul, expresiones_ast.Div)):
         # a product vanishes where a factor does (and the product is defined there);
         # the denominator of a quotient contributes no zeros
@@ -516,6 +522,43 @@ def ceros(e: expresiones_ast.Expr, var: str, ventana: tuple[float, float] = (-VE
     if por_atomos is not None:
         return _filtra(por_atomos, e, var)
     return _filtra(_por_factores(e, var, ventana), e, var)
+
+
+def _sin_exponencial(e: expresiones_ast.Expr, var: str) -> expresiones_ast.Expr | None:
+    """e^(−x/π) − (x/π)·e^(−x/π) se anula donde 1 − x/π: la exponencial común no es nunca 0. None si no hay ninguna."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    if isinstance(e, expresiones_ast.Div) and not mvexpr_walk.depends(e.right, var):
+        return _sin_exponencial(e.left, var)
+    try:
+        p = P.as_poly(e)
+        for atomo in {v for m in p for v, _ in m if P.is_atom(v) and P.es_llamada(P.atom_text(v), "exp")}:
+            veces = min(P.mono_exp(m, atomo) for m in p)
+            if veces > 0:
+                return P.to_expr({P.mono_div(m, ((atomo, veces),)): c for m, c in p.items()})
+    except (UnsupportedError, ValidationError):
+        pass
+    return None
+
+
+def _con_coeficientes(e: expresiones_ast.Expr, var: str) -> Ceros | None:
+    """Polinomios y cocientes con π, e, raíces o logaritmos en los coeficientes: x − 100π se sale de la ventana."""
+    from academic_core.domain.circuits.mathlab import ecuacion_coeficientes, ecuacion_radical, numericos_raices
+    from academic_core.domain.circuits.mathlab.trace import Trace
+
+    r = ecuacion_coeficientes.resolver(e, var, Trace()) or ecuacion_radical.resolver(e, var, Trace())
+    if r is None and (sin := _sin_exponencial(e, var)) is not None:
+        return _con_coeficientes(sin, var)
+    if r is None:
+        return None
+    raices = []
+    for s in r.soluciones:
+        try:
+            veces = numericos_raices._multiplicidad_num(e, var, s.valor)
+        except Exception:  # noqa: BLE001
+            veces = 1
+        raices.append(Raiz(s.exacta, s.valor, veces))
+    return Ceros(tuple(raices), True)
 
 
 _TROCEABLES = ("abs", "valor_abs", "sign", "signo")
@@ -736,7 +779,7 @@ def _igual_a(g: expresiones_ast.Expr, K: expresiones_ast.Expr, var: str, ventana
     if p is None or len(p) > 3:
         return ceros(expresiones_ast.Sub(g, K), var, ventana)
     if len(p) == 2:
-        expr = limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Sub(K, _num(p[0])), _num(p[1])))
+        expr = limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Sub(K, _num(p[0])) if p[0] > 0 else expresiones_ast.Add(K, _num(-p[0])) if p[0] else expresiones_ast.Sub(K, _num(0)), _num(p[1])))
         x = (float(mvexpr_evaluacion_especiales.valor_real(K, {})) - float(p[0])) / float(p[1])
         return Ceros((Raiz(expr, x),), True)
     c, b, a = p
@@ -748,7 +791,7 @@ def _igual_a(g: expresiones_ast.Expr, K: expresiones_ast.Expr, var: str, ventana
     for sgn in (-1, 1):
         if b == 0:
             # a·x² + c = K  ⇒  x = ±√((K − c)/a)
-            r = expresiones_ast.Root(2, limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Sub(K, _num(c)), _num(a))))
+            r = expresiones_ast.Root(2, limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Sub(K, _num(c)) if c > 0 else expresiones_ast.Add(K, _num(-c)) if c else expresiones_ast.Sub(K, _num(0)), _num(a))))
             expr = r if sgn > 0 else expresiones_ast.Neg(r)
         else:
             expr = limites_pliega_tasas._limpio(expresiones_ast.Div(expresiones_ast.Add(_num(-b), expresiones_ast.Mul(_num(sgn),
@@ -841,12 +884,15 @@ def _numericos(e: expresiones_ast.Expr, var: str, ventana) -> Ceros:
     hallados = K.ceros_numericos(e, var, a, b)
     if len(hallados) > MUCHAS:                               # sen(x³) = 0 tiene miles: las de cerca del 0 bastan, y se dice
         hallados = sorted(sorted(hallados, key=abs)[:MUCHAS])
+    entera = ventana == (-VENTANA, VENTANA)
+    if entera and len(hallados) < MUCHAS:
+        hallados = sorted({*hallados, *raices_lejanas.cambios(e, var, VENTANA)})
     for c in hallados:
-        r = K.raiz_certificada(e, var, c)
+        r = K.raiz_certificada(e, var, c, 1e-3 * max(1.0, abs(c) / VENTANA))
         if raices and abs(r.valor - raices[-1].x) <= 1e-12 * max(1.0, abs(r.valor)):
             continue
         raices.append(Raiz(expresiones_ast.Num(Fraction(r.valor)), r.valor, 1, exacta=False))
     aviso = (f"«{mvexpr_presentacion.text(e)}» no tiene solución exacta conocida: raíces numéricas "
-             f"certificadas por cambio de signo en [{a:g}, {b:g}]; fuera de ese intervalo no "
-             "se ha buscado")
+             f"certificadas por cambio de signo en [{a:g}, {b:g}]; fuera de ese intervalo "
+             + (f"solo se han mirado los cambios de signo, hasta {raices_lejanas.LEJOS:g}" if entera and not raices_lejanas.oscila(e, var) else "no se ha buscado"))
     return Ceros(tuple(raices), False, (aviso,))

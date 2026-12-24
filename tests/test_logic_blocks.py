@@ -107,3 +107,16 @@ def test_an_input_called_like_the_output():
     """Una entrada que se llama como la salida no se pierde."""
     d = K.design("mux", "A", ("A", "x1", "B_2"), "01101001")
     assert [o for _i, o in D.look(d).rows] == list("01101001") and D.look(d).outs == ("Y",)
+
+
+def test_a_block_is_one_load():
+    """Cada entrada de un decodificador de 4 va a una patilla: salía «fan-out 9», que son las puertas de dentro."""
+    values = "0000111100010001"
+    d = K.design("decodificador", "Y", tuple("ABCD"), values)
+    assert not d.drc()
+    for k in range(9):                                      # nueve inversores sí son demasiada carga
+        n, o = d.add_gate("NOT"), f"Z{k}"
+        d.elements[o] = {"type": "OUTPUT", "x": 0, "y": 0}
+        d.connect("A", n, 0)
+        d.connect(n, o, 0)
+    assert [(h.elemento, str(h.mensaje)) for h in d.drc()] == [("A", "fan-out 10 mayor que 8")]

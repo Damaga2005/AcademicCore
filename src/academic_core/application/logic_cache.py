@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: MIT
 """Caché acceso a acceso (UI-11): cómo se parte la dirección, dónde cae, qué echa, por qué falla y cuánto se tarda de media.
 
-``domain.digital.jerarquia_memoria`` cuenta aciertos con LRU; aquí se añaden FIFO, las escrituras y la causa de cada fallo, y las pruebas comparan los dos."""
+``domain.digital.jerarquia_memoria`` cuenta aciertos con LRU; aquí se añaden FIFO, las escrituras, la causa de cada fallo y la caché víctima, y las pruebas comparan los dos.
+
+La víctima es una caché pequeña donde cualquier línea va en cualquier sitio y que guarda las últimas que se han echado. Al fallar se mira en ella: si está, las dos
+líneas se cambian de sitio y no se va a la memoria; si no, la que se echa entra en ella y sale la más antigua."""
 
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ from decimal import Decimal
 from academic_core.errors import ValidationError
 
 MAX_ACCESSES, MAX_LINES, MAX_BITS = 256, 1024, 48
+VICTIMS = (0, 1, 2, 4, 8, 16)                               # líneas de la víctima
 POLICIES = (("lru", "LRU: la que hace más que no se usa"), ("fifo", "FIFO: la que entró antes"))
 WRITES = (("back", "Al echar la línea (diferida)"), ("through", "Siempre (directa)"))
 WHY = {"cold": "primera vez", "size": "no cabe", "clash": "choque"}
@@ -28,6 +32,7 @@ class Cache:
     allocate: bool = True                                   # al fallar una escritura, traer la línea
     bits: int = 12                                          # de la dirección
     unit: int = 1                                           # bytes que hay en cada dirección
+    victim: int = 0                                         # líneas de la caché víctima; 0, no hay
 
     @property
     def sets(self) -> int:
@@ -48,6 +53,12 @@ class Slot:
 
 
 @dataclass(frozen=True)
+class Victim:
+    block: int                                              # la dirección de la línea, sin la posición: aquí no hay conjuntos
+    dirty: bool
+
+
+@dataclass(frozen=True)
 class Access:
     write: bool
     where: int
@@ -58,8 +69,11 @@ class Access:
     why: str                                                # "", cold, size o clash
     way: int                                                # −1 si no se guarda
     out: int | None                                         # la etiqueta que se echa
-    back: bool                                              # y hay que escribirla antes en la memoria
+    back: bool                                              # y hay que escribirla antes en la memoria; con víctima, la que sale de ella
     after: tuple[Slot | None, ...]                          # cómo queda ese conjunto
+    saved: bool = False                                     # estaba en la víctima
+    gone: int | None = None                                 # la línea que sale de la víctima
+    held: tuple[Victim, ...] = ()                           # cómo queda la víctima, de la más antigua a la última
 
 
 @dataclass(frozen=True)
@@ -77,6 +91,16 @@ class Run:
     @property
     def misses(self) -> int:
         return len(self.turns) - self.hits
+
+    @property
+    def saved(self) -> int:
+        """Fallos que resuelve la víctima."""
+        return sum(t.saved for t in self.turns)
+
+    @property
+    def far(self) -> int:
+        """Fallos que van a la memoria."""
+        return self.misses - self.saved
 
 
 def _power(v: int) -> bool:
@@ -96,6 +120,8 @@ def check(c: Cache) -> Cache:
         raise ValidationError(f"Las vías van de 1 a {c.size // c.line}, y son potencia de 2.")
     if not 1 <= c.bits <= MAX_BITS or c.fields[0] < 0:
         raise ValidationError(f"Con esta caché, la dirección necesita entre {c.fields[1] + c.fields[2]} y {MAX_BITS} bits.")
+    if c.victim not in VICTIMS:
+        raise ValidationError(f"La caché víctima tiene {', '.join(map(str, VICTIMS[1:-1]))} o {VICTIMS[-1]} líneas.")
     return c
 
 
@@ -130,23 +156,30 @@ def run(c: Cache, accesses: tuple[tuple[bool, int], ...]) -> Run:
     room: list[list] = [[None] * c.ways for _ in range(c.sets)]     # [etiqueta, sucia, orden]
     seen: set[int] = set()
     whole: OrderedDict[int, None] = OrderedDict()           # la misma caché sin conjuntos y con LRU: lo que tampoco acierta ella es que no cabe
+    spare: OrderedDict[int, bool] = OrderedDict()           # la víctima: línea → sucia
     turns, fetched, returned, through = [], 0, 0, 0
     for clock, (write, a) in enumerate(accesses):
         block, low = divmod(a, c.line // c.unit)
         tag, index = divmod(block, c.sets)
         line = room[index]
         way = next((w for w, s in enumerate(line) if s and s[0] == tag), -1)
-        hit, out, back = way >= 0, None, False
-        keep = not write or c.allocate
+        hit, out, back, gone = way >= 0, None, False, None
+        saved = not hit and block in spare
+        keep = not write or c.allocate or saved             # lo que ya está en la víctima no hay que traerlo
         why = "" if hit else "cold" if block not in seen else "size" if block not in whole else "clash"
         if not hit and keep:
             way = next((w for w, s in enumerate(line) if s is None), -1)
+            dirty = spare.pop(block, False)
             if way < 0:
                 way = min(range(c.ways), key=lambda w: line[w][2])
                 out, back = line[way][0], line[way][1]
+                if c.victim:
+                    spare[out * c.sets + index], back = back, False
+                    if len(spare) > c.victim:
+                        gone, back = spare.popitem(last=False)
                 returned += back
-            line[way] = [tag, False, clock]
-            fetched += 1
+            line[way] = [tag, dirty, clock]
+            fetched += not saved
         if way >= 0 and hit and c.policy == "lru":
             line[way][2] = clock
         if write:
@@ -161,13 +194,14 @@ def run(c: Cache, accesses: tuple[tuple[bool, int], ...]) -> Run:
             if len(whole) > c.size // c.line:
                 whole.popitem(last=False)
         order = sorted((s[2] for s in line if s))
-        turns.append(Access(write, a, tag, index, low, hit, why, way, out, back, tuple(Slot(s[0], s[1], order.index(s[2])) if s else None for s in line)))
+        turns.append(Access(write, a, tag, index, low, hit, why, way, out, back, tuple(Slot(s[0], s[1], order.index(s[2])) if s else None for s in line),
+                            saved, gone, tuple(Victim(b, d) for b, d in spare.items())))
     return Run(c, tuple(turns), fetched, returned, through)
 
 
-def average(r: Run, hit: Decimal, miss: Decimal) -> Decimal:
-    """Lo que se tarda de media: mirar siempre la caché y, cuando falla, ir además a la memoria."""
-    return hit + Decimal(r.misses) / len(r.turns) * miss
+def average(r: Run, hit: Decimal, miss: Decimal, swap: Decimal = Decimal(0)) -> Decimal:
+    """Lo que se tarda de media: mirar siempre la caché y, cuando falla, cambiarla con la víctima o ir además a la memoria."""
+    return hit + (Decimal(r.far) * miss + Decimal(r.saved) * swap) / len(r.turns)
 
 
 def others(c: Cache, accesses) -> list[tuple[Cache, Run]]:
@@ -181,6 +215,11 @@ def others(c: Cache, accesses) -> list[tuple[Cache, Run]]:
     return out
 
 
+def rescued(c: Cache, accesses) -> list[tuple[Cache, Run]]:
+    """La misma caché sin víctima y con cada tamaño de víctima."""
+    return [(d, run(d, accesses)) for d in (replace(c, victim=v) for v in VICTIMS)]
+
+
 def split(c: Cache, a: int) -> tuple[str, str, str]:
     """La dirección en binario, partida en etiqueta, conjunto y posición."""
     t, i, o = c.fields
@@ -189,9 +228,12 @@ def split(c: Cache, a: int) -> tuple[str, str, str]:
 
 
 def storage(c: Cache) -> tuple[int, int]:
-    """(bits de datos, bits en total): por línea, además de los datos, la etiqueta, el de validez y, con escritura diferida, el de cambio."""
-    lines = c.size // c.line
-    return c.size * 8, lines * (c.line * 8 + c.fields[0] + 1 + (c.write == "back"))
+    """(bits de datos, bits en total): por línea, además de los datos, la etiqueta, el de validez y, con escritura diferida, el de cambio.
+
+    En la víctima la etiqueta es la dirección entera de la línea: no hay conjunto que la complete."""
+    lines, tag, middle = c.size // c.line, *c.fields[:2]
+    each = c.line * 8 + 1 + (c.write == "back")
+    return (c.size + c.victim * c.line) * 8, lines * (each + tag) + c.victim * (each + tag + middle)
 
 
 def told(c: Cache, t: Access) -> str:
@@ -200,8 +242,13 @@ def told(c: Cache, t: Access) -> str:
     if t.hit:
         return place + "Ahí está su etiqueta: acierto." + (" Se escribe también en la memoria." if t.write and c.write == "through" else "")
     why = {"cold": "es la primera vez que se pide", "size": "ya estuvo, pero en la caché no cabe todo lo que se usa entre medias", "clash": "ya estuvo, y la echó otra a la que le toca el mismo sitio. Si pudiera ir en cualquier línea, habría acertado"}[t.why]
+    if t.saved:
+        return place + "No está: " + why + f". Pero sigue en la caché víctima: {'se cambia por la de etiqueta ' + format(t.out, 'X') if t.out is not None else 'vuelve a su sitio'}, sin ir a la memoria." + (" Lo escrito va también a la memoria." if t.write and c.write == "through" else "")
     if t.way < 0:
         return place + f"No está: {why}. Se escribe en la memoria y no se trae."
+    if t.out is not None and c.victim:
+        left = "" if t.gone is None else f" De allí sale la línea {t.gone:X}" + (", que estaba cambiada: antes se copia a la memoria." if t.back else ".")
+        return place + f"No está: {why}. Tampoco está en la víctima. Se trae, y la de etiqueta {t.out:X} pasa a la víctima.{left}"
     out = "" if t.out is None else f" Se echa la de etiqueta {t.out:X}" + (", que estaba cambiada: antes se copia a la memoria." if t.back else ".")
     return place + f"No está: {why}. Se trae.{out}"
 
@@ -209,8 +256,9 @@ def told(c: Cache, t: Access) -> str:
 EXAMPLES = (
     ("Un programa corto", Cache(128, 16, 1), "0x110, 0x136, 0x202, 0x1A3, 0x102, 0x361, 0x204, 0x114, 0x1A4, 0x177, 0x301, 0x206, 0x135"),
     ("Dos que se pisan", Cache(64, 16, 1), "0x00, 0x40, 0x00, 0x40, 0x00, 0x40"),
+    ("Con caché víctima", Cache(64, 16, 1, victim=1), "0x00, 0x40, 0x00, 0x40, 0x10, 0x50, 0x10, 0x00"),
     ("Recorrer un vector", Cache(64, 16, 2), "0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44"),
     ("Con escrituras", Cache(64, 16, 2), "E 0x00, 0x20, 0x04, 0x40, E 0x24, 0x00, 0x60, E 0x44"),
 )
 
-__all__ = ["Access", "Cache", "EXAMPLES", "MAX_BITS", "POLICIES", "Run", "Slot", "WHY", "WRITES", "average", "check", "number", "others", "read", "run", "split", "storage", "told"]
+__all__ = ["Access", "Cache", "EXAMPLES", "MAX_BITS", "POLICIES", "Run", "Slot", "VICTIMS", "Victim", "WHY", "WRITES", "average", "check", "number", "others", "read", "rescued", "run", "split", "storage", "told"]

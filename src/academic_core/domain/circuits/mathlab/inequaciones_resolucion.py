@@ -145,13 +145,15 @@ def ceros(e: mx.Expr, var: str = "x") -> list[mx.Expr] | None:
         # — and there «no hay soluciones» is the truth.
         return None if _cambia_de_signo(e, var) else []
     vistos: list[mx.Expr] = []
+    periodica = D.periodo_minimo(e, var) is not None
     for familia in resolucion.familias:
         if not familia.en_x:
             # The solutions are in the substitution variable, not in x. Reading
             # their base as a value of x is how «5·sen(x + pi/3)» published a
             # zero at 0, where the expression is 4.33 and the real zero is 2pi/3.
             continue
-        base = _dentro_del_periodo(familia.base)
+        # una solución suelta no se dobla: el cero de x − 7π es 7π, y no π
+        base = None if familia.es_punto_unico and not periodica else _dentro_del_periodo(familia.base)
         if base is not None and all(mx.text(base) != mx.text(v) for v in vistos):
             vistos.append(base)
         elif not mx.depends(familia.base, var):

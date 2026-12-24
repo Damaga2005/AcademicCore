@@ -48,6 +48,9 @@ class Local:
 def _motivos(razones: list[str]) -> str:
     """Basta un sitio donde diverja: los demás se cuentan."""
     otros = len(razones) - 1
+    sitios = {re.split("[⁺⁻]", r)[0] for r in razones}
+    if otros == 1 and len(sitios) == 1:
+        return razones[0] + "; y por el otro lado, también"
     return razones[0] + ("" if not otros else "; y también en otro sitio" if otros == 1 else f"; y también en otros {otros} sitios")
 
 
@@ -267,7 +270,8 @@ def _potencia_leida(c: str, k: Fraction, r: Fraction, var: str, punto: str) -> s
         base = var if punto == "+" else f"|{var}|"
         dentro = base
     else:
-        base = f"|{var}|" if punto == "0" else f"|{var} {'+' if punto.startswith('-') else '−'} {punto.removeprefix('-')}|"
+        suma = re.search(r" [+−-] ", punto)                        # x − (π − 1), y no x − π − 1
+        base = f"|{var}|" if punto == "0" else f"|{var} − ({punto})|" if suma else f"|{var} {'+' if punto.startswith('-') else '−'} {punto.removeprefix('-')}|"
         dentro = f"1/{base}"
     arriba = [_elevado(base, -k)] if k < 0 else []
     abajo = [_elevado(base, k)] if k > 0 else []
@@ -282,13 +286,18 @@ def _potencia_leida(c: str, k: Fraction, r: Fraction, var: str, punto: str) -> s
 
 
 def _punto_leido(punto: str) -> str:
-    """Un punto hallado con decimales no necesita dieciséis cifras."""
-    return f"{float(punto):.6g}" if re.fullmatch(r"-?\d+\.\d{7,}", punto) else punto
+    """Como se escribe a mano: √2, y si solo se sabe con decimales, sin dieciséis cifras."""
+    if re.fullmatch(r"-?\d+\.\d{7,}", punto):
+        return f"{float(punto):.6g}"
+    try:
+        return mx.pretty(mx.parse(punto))
+    except (UnsupportedError, ValidationError):
+        return punto
 
 
 def _constante(c: mx.Expr) -> str:
     """La constante del término principal; si exacta ocupa más de lo que se lee, con decimales."""
-    texto = mx.text(c)
+    texto = mx.pretty(c)
     if len(texto) <= 40:
         return texto
     v = mx.valor_real(c, {})

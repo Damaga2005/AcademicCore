@@ -128,9 +128,10 @@ redondeado a dos decimales como en la solución. Transcripción nuestra.
 | UCSD, problema 1, óptimo / LRU / FIFO con 3 y 4 marcos | 12 direcciones, páginas de 1024 | fallos en cada una; 7, 6, 8, 7, 8 y 8 | coinciden los 6 |
 | Chalmers, cuestión 5, LRU / óptimo / FIFO | 20 páginas, 4 marcos | los marcos en cada paso; 10, 8 y 14 fallos | coinciden los 3 |
 | UCSD, problema 2 | tabla con permisos y páginas de 100 bytes | 5 traducciones | no soportado: ni permisos ni páginas que no sean potencia de 2 |
-| MIT, M3.2, caché de víctimas | 17 accesos | aciertos en cada caché | no soportado |
+| MIT, M3.2.B, caché víctima | 17 accesos, 128 bytes directa, víctima de 32 | en cada acceso, si acierta en cada caché y qué guardan las dos | coincide |
+| MIT, M3.2.A y M3.2.C | retardos de las puertas; un 15 % de accesos resueltos en la víctima | 12 800 ps; 7,5 ciclos menos | no soportado: aquí se escriben accesos, no porcentajes ni retardos |
 
-En alcance, 17: 14 coinciden, 1 parcial (CSU), 2 sin soporte, 0 fallan. No prueba otras configuraciones.
+En alcance, 19: 15 coinciden, 1 parcial (CSU), 3 sin soporte, 0 fallan. No prueba otras configuraciones.
 
 ## Segmentación: ejercicios publicados (2026-12-23)
 

@@ -84,8 +84,11 @@ def _resolver(peticion: C.Peticion) -> C.Resultado:
     if resolucion is not None:
         resolucion = _mas_clara(expresion, var, dataclasses.replace(resolucion, familias=_juntas(resolucion.familias)))
     if resolucion is None or not resolucion.familias and not (resolucion.aproximadas and resolucion.periodo):
-        return _resolver_general(peticion, expresion, var, trace)
-    _camino_trigonometrico(expresion, var, _valores_de(resolucion), trace)
+        producto = _como_producto(peticion, expresion, var, trace) if trigonometrica else None
+        return producto or _resolver_general(peticion, expresion, var, trace)
+    if _en_agujeros(expresion, var, resolucion):             # cos x/tg x = 0 no vale en π/2: ahí no hay tangente
+        return _como_producto(peticion, expresion, var, trace) or _resolver_general(peticion, expresion, var, trace)
+    contada = _camino_trigonometrico(expresion, var, _valores_de(resolucion), trace)
     for familia in resolucion.familias:
         trace.cambio(
             "resolver.familia",
@@ -100,15 +103,28 @@ def _resolver(peticion: C.Peticion) -> C.Resultado:
         trace.hipotesis("resolver.condicion", h, "aplica")
     falta = _falta_alguna(expresion, var, resolucion)
     if falta is not None:                                    # los casos no la ven entera: mejor la lista numérica, que lo dice
+        limpia = Trace(trace.level)
+        if (producto := _como_producto(peticion, expresion, var, limpia)) is not None:
+            return producto
         trace.aviso("resolver.incompleta", f"las familias anteriores no son todas: {var} ≈ {falta:.6g} también cumple la ecuación, así que se buscan una a una")
         return _resolver_general(peticion, expresion, var, trace)
     sello = _comprobacion_independiente(expresion, var, resolucion.familias) if resolucion.familias else V.Seal(V.NUMERIC_ONLY, "bisección en un periodo y repetición")
     filas = [f.texto(var) for f in resolucion.familias] + [ecuaciones_base._texto_aproximada(r, resolucion.periodo, var) for r in resolucion.aproximadas]
     if resolucion.aproximadas and sello.verdict != V.DISCREPANT:
         sello = V.Seal(V.NUMERIC_ONLY, sello.method, f"{len(resolucion.aproximadas)} de las {len(filas)} no tienen forma exacta aquí: van con su cota de error")
-    avisos = tuple(resolucion.espurias)
+    avisos = () if contada else tuple(resolucion.espurias)     # los pasos ya dicen qué se quita
     return _finalizar(peticion, trace, filas,
                       aproximado=None, sello=sello, avisos=avisos)
+
+
+def _como_producto(peticion, expresion: expresiones_ast.Expr, var: str, trace: Trace) -> C.Resultado | None:
+    from academic_core.domain.circuits.mathlab import ecuacion_producto
+
+    r = ecuacion_producto.resolver(expresion, var, trace)
+    if r is None:
+        return None
+    sello = V.Seal(V.VERIFIED, "sustitución en la ecuación original", f"y los ceros buscados a ciegas entre −{r.mirado} y {r.mirado} son los mismos")
+    return _finalizar(peticion, trace, r.filas(var), aproximado=None, sello=sello)
 
 
 def _falta_alguna(f: expresiones_ast.Expr, var: str, resolucion) -> float | None:
@@ -188,16 +204,25 @@ def _valores_de(resolucion) -> list[tuple[float, float]] | None:
     return valores + [(r.valor, resolucion.periodo or 0.0) for r in resolucion.aproximadas]
 
 
-def _camino_trigonometrico(f: expresiones_ast.Expr, var: str, valores: list[tuple[float, float]] | None, trace: Trace) -> None:
+def _camino_trigonometrico(f: expresiones_ast.Expr, var: str, valores: list[tuple[float, float]] | None, trace: Trace) -> bool:
     """Los pasos como se escriben en clase, solo si llevan a las mismas soluciones que la respuesta."""
     from academic_core.domain.circuits.mathlab import pasos_trigonometrica as PT
 
     if valores is None or any(not paso for _base, paso in valores):
-        return
+        return False
     parte = Trace(trace.level)
     mias = PT.pasos(f, var, parte)
     if mias is not None and _mismos(PT.puntos(mias), PT.puntos(valores)):
         trace.extend(parte)
+        return True
+    return False
+
+
+def _en_agujeros(f: expresiones_ast.Expr, var: str, resolucion) -> bool:
+    from academic_core.domain.circuits.mathlab import graficas_ceros
+
+    valores = _valores_de(resolucion)
+    return valores is not None and any(graficas_ceros.en_un_agujero(f, var, base + k * paso) for base, paso in valores for k in (range(-3, 4) if paso else (0,)))
 
 
 def _mismos(a, b, margen: float = 1e-6) -> bool:
@@ -421,7 +446,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     exponenciales, logarítmicas, Lambert y el resto por barrido con forma exacta
     reconocida; cada solución sustituida en la ecuación."""
     from academic_core.domain.circuits.mathlab import ecuacion_general as EG
-    from academic_core.domain.circuits.mathlab import pasos_ecuacion, pasos_grado_alto, pasos_polinomio, pasos_trigonometrica, raices
+    from academic_core.domain.circuits.mathlab import pasos_ecuacion, pasos_grado_alto, pasos_polinomio, pasos_trigonometrica, raices, raices_lejanas
 
     if mvexpr_walk.variables(expresion) - {var}:
         despejada = _despeja(expresion, var, trace)
@@ -444,15 +469,18 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
         sello = V.Seal(V.VERIFIED, "diferencia de los miembros idénticamente nula", donde)
         return _finalizar(peticion, trace, [f"identidad: {donde}"], aproximado=None,
                           sello=sello)
-    camino, motor, halladas = Trace(trace.level), Trace(trace.level), None
+    camino, motor, halladas, ninguna = Trace(trace.level), Trace(trace.level), None, False
     if not pasos_polinomio.pasos(expresion, var, trace) and pasos_grado_alto.pasos(expresion, var, trace) is None:
         halladas = pasos_ecuacion.pasos(expresion, var, camino)
         if halladas is None and pasos_trigonometrica.pasos(expresion, var, camino) == []:
-            halladas = []
+            halladas, ninguna = [], True
     r = EG.resolver(expresion, var, motor)
     if halladas is not None and _mismos(halladas, [s.valor for s in r.soluciones]):      # el camino solo se enseña si llega a la respuesta
         trace.extend(camino)
     trace.extend(motor)
+    if ninguna and not r.soluciones:                          # despejando no queda ninguna, y buscando en 15 vueltas tampoco aparece
+        return _finalizar(peticion, trace, ["sin solución"], aproximado=None,
+                          sello=V.Seal(V.VERIFIED, "se ha despejado entera y, además, se ha buscado", f"entre −{EG.VENTANA:g} y {EG.VENTANA:g} tampoco hay ninguna"))
     texto = r.texto(var)
     exactas = all(sol.exacta is not None for sol in r.soluciones)
     if r.completo and exactas:
@@ -462,7 +490,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     sueltas, avisos = r.soluciones, ()
     if not r.completo:
         entre = f"entre {-EG.VENTANA:g} y {EG.VENTANA:g}".replace("-", "−")
-        avisos = (f"buscadas {entre}: fuera de ahí puede haber más, y dentro podría escaparse alguna muy junta a otra",)
+        avisos = (f"buscadas {entre}{raices_lejanas.dicho(expresion, var)}: fuera de ahí puede haber más, y dentro podría escaparse alguna muy junta a otra",)
         if len(sueltas) > MAX_SUELTAS:
             avisos += (f"hay {'más de ' if len(sueltas) >= raices.MUCHAS - 1 else ''}{len(sueltas)} {entre}: se enseñan las {MAX_SUELTAS} más cercanas a 0",)
             sueltas = tuple(sorted(sorted(sueltas, key=lambda s: abs(s.valor))[:MAX_SUELTAS], key=lambda s: s.valor))
@@ -523,7 +551,7 @@ def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
 
 def _inecuacion_no_periodica(peticion, texto_ineq: str, var: str, trace: Trace) -> C.Resultado:
     """ML-2 (T1): polynomial, rational, |·|, exp/ln inequalities by an exact sign chart."""
-    from academic_core.domain.circuits.mathlab import estudio_extremos_soluciones, inequaciones_base, raices
+    from academic_core.domain.circuits.mathlab import estudio_extremos_soluciones, inequaciones_base, raices, raices_lejanas
 
     operador, izquierda, derecha = inequaciones_base._separa(texto_ineq)
     g = expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha))
@@ -533,9 +561,11 @@ def _inecuacion_no_periodica(peticion, texto_ineq: str, var: str, trace: Trace) 
     conjunto = estudio_extremos_soluciones.desigualdad(g, var, operador, trace)
     # second path: seeded points, each must satisfy the inequality iff it is in the set
     malos = 0
-    for x in V.sample_values(count=64) + [k / 7 for k in range(-70, 71)]:
+    bordes = [p.x for t in conjunto.tramos for p in (t.a, t.b) if p is not None]
+    lejos = [lado * 10.0 ** (k / 4) for lado in (-1, 1) for k in range(4, 25)]                      # |x − 100| < π entre −10 y 10 no dice nada
+    for x in [*V.sample_values(count=64), *(k / 7 for k in range(-70, 71)), *lejos, *(b + d * max(1.0, abs(b)) for b in bordes for d in (-0.1, -1e-3, 1e-3, 0.1))]:
         v = mvexpr_evaluacion_especiales.valor_real(g, {var: x})
-        if v is None or abs(v) < 1e-9:
+        if v is None or abs(v) < 1e-9 or not conjunto.completo and abs(x) > raices.VENTANA:
             continue
         cumple = {"<": v < 0, "<=": v < 0, "≤": v < 0, ">": v > 0, ">=": v > 0, "≥": v > 0}[operador]
         if cumple != conjunto.contiene(x):
@@ -545,7 +575,7 @@ def _inecuacion_no_periodica(peticion, texto_ineq: str, var: str, trace: Trace) 
     texto, avisos = conjunto.texto(), ()
     if not conjunto.completo:
         entre = f"entre −{raices.VENTANA:g} y {raices.VENTANA:g}"
-        avisos = (f"los puntos donde cambia se han buscado {entre}: más allá no está comprobado",)
+        avisos = (f"los puntos donde cambia se han buscado {entre}{raices_lejanas.dicho(g, var)}: más allá no está comprobado",)
         bordes = [abs(p.x) for t in conjunto.tramos for p in (t.a, t.b) if p is not None]
         if _oscila(g, var) and bordes and max(bordes) > 0.8 * raices.VENTANA:                                  # x·sen(x) > 0 no acaba en 49: el último tramo no llega a +∞
             lejos = 0.8 * raices.VENTANA                     # e⁻ˣ > sen(2x − 1) sí es cierto hasta −∞: ese tramo se queda

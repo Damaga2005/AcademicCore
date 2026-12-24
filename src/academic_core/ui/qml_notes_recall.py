@@ -10,7 +10,7 @@ from academic_core.application.lab_note import LabNote, Step
 from . import theme
 from .digital_imagen import svg_a_png
 from .note_parts import some, tiles
-from .qml_notes_machines import picture, waves
+from .qml_notes_machines import charts, picture, waves
 
 _WIDE = 640
 #: con más filas la tabla llena varias hojas y ya no se lee; se dice cuántas quedan fuera
@@ -79,7 +79,7 @@ def _asmd(b, _data) -> LabNote | None:
                    listings=(("El algoritmo", a["text"]), ("El control: qué mira y qué órdenes da", "\n".join(v["legend"]))),
                    tables=(*some(f"Ciclo a ciclo, en {_bases(a)}", v["heads"], rows[:MOST]), *some("El circuito: qué carga cada registro", ["Registro", "Bits", "Lo que carga"], [[p["name"], p["bits"], p["text"]] for p in v["parts"]]),
                            *(some("El mismo control, en una memoria", m["heads"], m["rows"]) if m["ready"] else ())),
-                   remarks=tuple(t for t in (*v["units"], v["status"], v["apart"], *((m["size"], m["less"], m["said"]) if m["ready"] else ()), a["unproven"], *_cut(rows, "ciclos")) if t), pictures=waves(b.waves))
+                   remarks=tuple(t for t in (*v["units"], v["status"], v["apart"], *((m["size"], m["less"], m["said"]) if m["ready"] else ()), a["unproven"], *_cut(rows, "ciclos")) if t), pictures=(*waves(b.waves), *charts(b.control())))
 
 
 def _group(b, _data) -> LabNote | None:

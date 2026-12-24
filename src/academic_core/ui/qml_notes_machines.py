@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from academic_core.application.lab_note import LabNote, Picture, Step
 
+from . import asm_sheet
 from .item_picture import drawn
 from .note_parts import some, tiles
 from .qml_path_items import EdgeItem, PathItem
@@ -23,6 +24,12 @@ def waves(plot: dict | None, marks: bool = False) -> tuple[Picture, ...]:
     return picture("Cronograma", drawn(WaveItem, plot | {"marks": plot.get("marks", []) if marks else []} if plot else plot, _WIDE))
 
 
+def charts(plots: list[dict]) -> tuple[Picture, ...]:
+    """La carta ASM, en las hojas que haga falta."""
+    made = asm_sheet.pictures(plots, _WIDE) if plots else ()
+    return tuple(Picture("Carta ASM" + (f", hoja {k} de {len(made)}" if len(made) > 1 else ""), data) for k, data in enumerate(made, 1))
+
+
 def _states(b, _data) -> LabNote | None:
     v, a = b.view, b.ask
     if not v["ready"] or not b._fits:
@@ -34,16 +41,16 @@ def _states(b, _data) -> LabNote | None:
         given.insert(0, ("Secuencia que busca", a["det"]["pattern"]))
     built = v["synth"]
     choice = f"{next((c['text'] for c in a['codes'] if c['id'] == a['opt']['code']), '')}, {a['opt']['flip']}"
-    run, now = b.waves, b.now
+    run, now, chart = b.waves, b.now, b.charts
     # la misma máquina con otros códigos es una comparación aparte: aquí va solo la elegida
     return LabNote(f"Máquina de estados de {len(names)} {'estado' if len(names) == 1 else 'estados'}", "Lógica digital, máquinas de estados", data=tuple(given),
                    results=(*tiles(v["facts"]), *((("Código y biestable", choice),) if built else ()), *((("Códigos", ", ".join(v["codes"])),) if built and v["codes"] else ())),
                    tables=(*some("Tabla de estados", a["heads"], a["rows"]), *(some("Qué necesita cada biestable (X es «da igual»)", v["heads"], v["rows"]) if built and len(v["rows"]) <= 64 else ())),
-                   listings=(*((("Ecuaciones", "\n".join(e["text"] for e in v["equations"])),) if built else ()), ("Sin los estados que sobran", v["small"])),
+                   listings=(*((("Ecuaciones", "\n".join(e["text"] for e in v["equations"])),) if built else ()), ("Sin los estados que sobran", v["small"]), *((("La carta ASM, escrita", b.written()),) if chart else ())),
                    steps=tuple(Step(f"Quitar estados, {s['name']}", tuple(s["why"]), (s["groups"],)) for s in v["splits"]),
                    checks=((v["checked"], "Con estas ecuaciones hace lo mismo que la tabla" if v["checked"] else "Estas ecuaciones no hacen lo mismo que la tabla"),) if built else (),
                    remarks=tuple(t for t in (v["lonely"], *v["same"], v["refused"], f"Si arranca en un código sin estado: {v['lost']}" if built and v["lost"] else "") if t),
-                   pictures=(*picture("Diagrama de estados", drawn(StateItem, plot, 560, min(520, max(260, 200 + 34 * len(names))), now=now)), *waves(run)))
+                   pictures=(*(charts(chart) or picture("Diagrama de estados", drawn(StateItem, plot, 560, min(520, max(260, 200 + 34 * len(names))), now=now))), *waves(run)))
 
 
 def _timing(b, _data) -> LabNote | None:
@@ -63,4 +70,4 @@ def _timing(b, _data) -> LabNote | None:
 
 SOURCES = {"logicstates": _states, "logictimes": _timing}
 
-__all__ = ["SOURCES", "picture", "waves"]
+__all__ = ["SOURCES", "charts", "picture", "waves"]

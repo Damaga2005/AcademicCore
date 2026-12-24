@@ -51,11 +51,35 @@ class Punto:
         return f"{self.tipo} en ({_texto_punto(self.x)}, {yt})"
 
 
+def _llamadas_limpias(v: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    """Sin letras: |0| es 0 y e^(−π/π), e⁻¹. Se ordena lo de dentro de cada función."""
+    from academic_core.domain.circuits.mathlab import ecuacion_general
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    if isinstance(v, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
+        return type(v)(_llamadas_limpias(v.left), _llamadas_limpias(v.right))
+    if isinstance(v, expresiones_ast.Neg):
+        return expresiones_ast.Neg(_llamadas_limpias(v.arg))
+    if not isinstance(v, expresiones_ast.Call) or len(v.args) != 1:
+        return v
+    try:
+        dentro = _limpio(P.to_expr(P.as_poly(v.args[0])))
+        q = Fraction(float(mvexpr_evaluacion_especiales.valor_real(dentro, {}))).limit_denominator(1000)
+        if mvexpr_valor_exacto.exact_value(dentro) is None and ecuacion_general._es_cero_exacto(expresiones_ast.Sub(dentro, expresiones_ast.Num(q))):
+            dentro = expresiones_ast.Num(q)
+    except Exception:  # noqa: BLE001 - se deja como estaba
+        return v
+    if v.name in ("abs", "valor_abs") and (x := mvexpr_valor_exacto.exact_value(dentro)) is not None:
+        return expresiones_ast.Num(abs(Fraction(x)))
+    return expresiones_ast.Call(v.name, (dentro,)) if len(mvexpr_presentacion.text(dentro)) < len(mvexpr_presentacion.text(v.args[0])) else v
+
+
 def _f_en(e: expresiones_ast.Expr, var: str, r: RZ.Raiz) -> expresiones_ast.Expr:
     if r.exacta:
         from academic_core.domain.circuits.mathlab import multiple_integrando
 
         v = _limpio(mvexpr_walk.substitute(e, var, r.valor))
+        v = _llamadas_limpias(v)
         try:
             w = multiple_integrando._limpio(v)
             return w if len(mvexpr_presentacion.text(w)) <= len(mvexpr_presentacion.text(v)) else v

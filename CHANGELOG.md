@@ -1,9 +1,30 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas y lógica: ecuaciones que son un producto con un seno, en la rama `ui/qml-base`
+
+- `sen(x)/x = 0` daba una lista de 30 valores, de −15π a 15π, y ahora `x = πk, k ≠ 0`. Lo mismo con cualquier producto o cociente de senos, cosenos o tangentes con polinomios, raíces, exponenciales y logaritmos: `ln(x)·cos(x) = 0` da `x = 1` y `x = π/2 + πk, k ≥ 0` (`ecuacion_producto.py`). Los pasos dicen qué valores se quitan y por qué. Si algo no se puede asegurar, sale la lista de antes, con su aviso.
+- Corregido: `tg x·(1 + sen x)·|x| = 0` y `sen 2x·x/tg x = 0` daban soluciones donde la tangente no existe.
+- Corregido: la búsqueda numérica que comprueba integrales y ecuaciones tomaba por reales puntos donde `ln x` o `√x` no existen, si la parte imaginaria era diminuta (`eˣ·ln x` en −20).
+- Las que dividen entre un seno o un coseno, o llevan tangentes, secantes… mezcladas (`1/cos x = 2`, `tg x = sen x`) cuentan también el camino: se multiplica por lo que divide y al final se quita donde vale 0.
+- Corregido: `cos x/tg x = 0` daba `π/2 + πk` como «Verificado», y ahí no existe la tangente. Ahora dice que no hay solución.
+- Corregido: `x² = 100πx` perdía la solución 100π, que cae fuera de −50 a 50. Los polinomios y cocientes con π, e, raíces o logaritmos en los coeficientes salen exactos y con sus pasos (`ecuacion_coeficientes.py`): `x² − 2πx + 1 = 0` da `π ± √(π² − 1)`. Llega a los de grado 1 y 2, a los que lo son en una potencia de x y a sus productos.
+- Corregido, y salían con el sello «Verificado»: `|x − 100| < π` contestaba vacío, `(x − π)/(x − 100π) < 0` contestaba `(π, +∞)`, y el dominio de `1/(x + π)` excluía π en vez de −π. Las inecuaciones se comprueban ahora también lejos del 0 y junto a cada borde.
+- Corregido, y también salía «Verificado»: `√(πx) = 2`, `√(x + π) = x` y otras con una raíz y π, e o radicales contestaban «sin solución», porque ese número se perdía al quitar la raíz. Ahora salen exactas y con pasos, con las que sobran al elevar (`ecuacion_radical.py`): una sola raíz, cuadrada o cúbica, y lo que quede de grado 1 o 2.
+- Corregido en «Soluciones reales»: `x³ = 10⁶` contestaba «0 soluciones», verificado, porque solo miraba entre −50 y 50. Ahora la cuenta sale del signo de f en los dos extremos de cada tramo donde solo sube o solo baja, con límites si hace falta (`estudio_numero_soluciones.py`); si un signo no se puede decidir, avisa.
+- Máximo y mínimo: ya no pone `2602466630930143/2251799813685248` por un valor aproximado, ni `|0|`; reconoce los puntos exactos (π).
+- Nuevo: `eˣ + x = 3`, `2ˣ = x²`, `ln x = x − 2`, `x·ln x = 3` y parecidas salen exactas, con todas sus soluciones y con pasos, con la función W de Lambert y el decimal al lado (`ecuacion_lambert.py`). Cuántas hay se demuestra comparando con −1/e; `eˣ = 2x` dice «sin solución» y es seguro. No llega a `eˣ + x² = 3` ni a `ln(x + 1) = x − 1/2`.
+- Lo que no tiene solución exacta se busca también lejos (`raices_lejanas.py`): `x·ln x = 1000` contestaba «sin solución» y es 190,49. Más allá de −50 a 50 solo se ven los cambios de signo, y se dice; con senos no se busca.
+- Diseño de filtros: el mínimax no convergía con bandas muy estrechas (quitar 50 Hz con L = 61, 201, 243 o 401), porque esa banda se quedaba sin puntos de partida. En 280 diseños al azar convergen 267 (antes, unas 250). Abrir la pantalla pasa de 4,8 s de cálculo a 0,5 s.
+- La app usa un solo hilo para los sistemas de ecuaciones: con el equipo ocupado, uno de 100 ecuaciones tardaba 466 ms en vez de 0,2 ms, y el diseño de filtros llegaba a pararse por tiempo.
+- Por qué diverge una integral: escribe el punto exacto (√2, π − 1) y no con decimales.
+- Carta ASM: ya se lleva al documento, en las hojas que haga falta y también escrita, y al guardar el paso a paso sale la carta del estado de cada ciclo con el camino que sigue. En «Control y datos» va la del control.
+- Caché: se le puede poner al lado una caché víctima de 1 a 16 líneas. Se ve qué guarda en cada acceso, cuántos fallos evita y cuánto baja el tiempo medio. Coincide con los 17 accesos del ejercicio M3.2.B del MIT (`DIGITAL_DL14_DL23_MATRIX.md`).
+- Logigrama: el aviso de demasiada carga cuenta un bloque de la biblioteca como una sola carga, no todas sus puertas de dentro. Un decodificador de 4 entradas avisaba siempre.
+- Pruebas: `tests/test_mathlab_ecuacion_coeficientes.py`, `test_mathlab_ecuacion_lambert.py`, `test_mathlab_ecuacion_radical.py`, `test_mathlab_numero_soluciones.py`, `test_mathlab_raices_lejanas.py`, `test_minimax_narrow_bands.py`, `test_one_blas_thread.py`, `test_mathlab_pasos_ecuaciones.py`, `test_asm_sheet.py`, `test_logic_cache.py`, `tests/test_mathlab_ecuacion_producto.py`, que decide aparte, con funciones de Python, qué puntos valen; y `tests/test_logic_blocks.py`. Con dos senos cuyos periodos no se repiten a la vez (`sen(πx)/sen(x)`) no llega.
+
 ## 2026-12-24 — Lógica digital y transformadas: los bloques se abren en el logigrama y los denominadores con letras salen en factores, en la rama `ui/qml-base`
 
 - En «Tabla de verdad → circuito», debajo del multiplexor, el decodificador o la memoria hay «Abrir en el logigrama»: lleva el bloque con sus entradas ya unidas, y las puertas que falten. Antes de abrirse se compara con la tabla, fila a fila (`application/logic_blocks.py`). El decodificador llega a 5 entradas y el multiplexor a 6.
-- Límite: el logigrama cuenta como carga las puertas de dentro del bloque, y con 4 entradas o más avisa en ámbar de que cada entrada alimenta demasiadas.
 - Laplace y Z sacan factor también con varias letras: `aⁿ + bⁿ` da `(2z² − (a + b)z)/((z − a)·(z − b))`. Cada raíz se comprueba dividiendo; las que sean una suma de letras pueden quedarse sin sacar (`cociente_ordenado.py`).
 - Pruebas: `test_logic_blocks.py`, `test_qml_logic_table.py`, `test_mathlab_cociente_ordenado.py`.
 

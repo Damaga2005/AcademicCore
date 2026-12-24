@@ -169,7 +169,7 @@ def test_a_family_is_drawn_as_a_formula():
     s = math_solver.solve("resolver", {"ecuacion": "sin(x)=-1/2"})
     assert [r["tex"] for r in s.rows] == [r"x = -\frac{\pi}{6} + 2 \pi k,\quad k \in \mathbb{Z}", r"x = \frac{7 \pi}{6} + 2 \pi k,\quad k \in \mathbb{Z}"]
     assert not s.hypotheses                                  # las condiciones del motor repetían los pasos
-    assert math_solver.solve("resolver", {"ecuacion": "e^x+x=3"}).rows[0]["text"].startswith("x ≈ 0,792")
+    assert math_solver.solve("resolver", {"ecuacion": "e^x+x^2=3"}).rows[0]["text"].startswith("x ≈ -1,67")
 
 
 def test_all_the_steps_can_be_drawn(qapp):
@@ -199,3 +199,45 @@ def test_a_real_value_has_real_parts(text, x, want):
 def test_the_domain_of_a_squared_logarithm():
     s = math_solver.solve("estudio", {"expr": "ln(x)^2"})
     assert next(r["text"] for r in s.rows if r["label"] == "Dominio") == "(0, +∞)"          # salía (−∞, 0) ∪ (0, +∞)
+
+
+@pytest.mark.parametrize("text,rows,path", [
+    ("1/cos(x) = 2", ["x = 1/3·π + 2·π·k,  k ∈ ℤ", "x = -1/3·π + 2·π·k,  k ∈ ℤ"], ["divisor", "forma", "angulos"]),
+    ("tan(x) = sin(x)", ["x = π·k,  k ∈ ℤ"], ["divisor", "forma", "comun", "angulos", "angulos"]),
+    ("sin(x)/(1+cos(x)) = 1", ["x = 1/2·π + 2·π·k,  k ∈ ℤ"], ["divisor", "forma", "onda", "angulos", "agujeros"]),
+    ("sin(x)*cot(x) = 1", ["sin solución"], ["divisor", "forma", "comun", "angulos", "angulos", "agujeros"]),
+])
+def test_what_divides(text, rows, path):
+    s = math_solver.solve("resolver", {"ecuacion": text})
+    assert [r["text"] for r in s.rows] == rows and s.seal["id"] == "ok" and not s.notes
+    assert [x["rule"].removeprefix("ecuacion.trig.") for x in s.steps[:-1]] == path
+
+
+@pytest.mark.parametrize("text", ["cos(x)/tan(x) = 0", "sin(x)*cot(x) = 1", "(1-cos(x))/sin(x) = 0"])
+def test_there_is_no_tangent_there(text):
+    """cos x/tg x = 0 daba π/2 + πk con el sello «Verificado», y en π/2 no existe la tangente."""
+    s = math_solver.solve("resolver", {"ecuacion": text})
+    assert [r["text"] for r in s.rows] == ["sin solución"] and s.seal["id"] == "ok"
+
+
+def test_dividing_at_random():
+    """Un cociente de senos y cosenos al azar: las familias de los pasos, contra los cambios de signo del numerador donde el divisor no es 0."""
+    rng = random.Random(41)
+    ups = ["1", "sin(x)", "cos(x)", "tan(x)", "(1-2*sin(x))", "cos(2*x)", "sin(2*x)", "2*cos(x)"]
+    seen = 0
+    for _ in range(60):
+        a, b, c = rng.choice(ups), rng.choice(["sin(x)", "cos(x)", "tan(x)", "(2+sin(x))", "(1+2*cos(x))"]), rng.choice(["1", "2", "sin(x)", "cos(x)"])
+        f = mx.parse(f"{a}/{b} - {c}")
+        got = T.pasos(f, "x", Trace())
+        if got is None:
+            continue
+        seen += 1
+        val = lambda x, f=f: mvexpr_evaluacion_especiales.valor_real(f, {"x": x})  # noqa: E731
+        assert all(abs(val(x)) < 1e-6 for x in T.puntos(got)), (a, b, c)
+        xs = [-6.2 + 0.0031 * k for k in range(4000)]
+        ys = [val(x) for x in xs]
+        for x, u, v in zip(xs, ys, ys[1:]):
+            if u is not None and v is not None and u * v < 0 and abs(u) + abs(v) < 0.2:
+                hueco = any(abs(math.sin(x + d)) < 1e-6 or abs(math.cos(x + d)) < 1e-6 for d in [k * 0.0031 / 3100 for k in range(3101)]) and "tan" in a + b
+                assert hueco or min(abs(x + 0.0015 - y) for y in T.puntos(got)) < 0.003, (a, b, c, x)
+    assert seen > 40

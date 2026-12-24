@@ -80,6 +80,7 @@ Column {
                 SimPick { key: "cacheUnit"; label: "En cada dirección hay"; field: 96; rows: root.a.cache.units; current: root.a.cache.unit; onPicked: id => logiccache.put("unit", id) }
                 SimPick { visible: root.a.cache.ways !== "1"; key: "cachePolicy"; label: "Se echa"; field: Math.min(270, from.inside - 60); rows: root.a.cache.policies; current: root.a.cache.policy; onPicked: id => logiccache.put("policy", id) }
                 SimPick { key: "cacheWrite"; label: "La memoria se escribe"; field: Math.min(230, from.inside - 140); rows: root.a.cache.writes; current: root.a.cache.write; onPicked: id => logiccache.put("write", id) }
+                SimPick { key: "cacheVictim"; label: "Caché víctima"; field: 100; rows: root.a.cache.victims; current: root.a.cache.victim; onPicked: id => logiccache.put("victim", id) }
             }
             AcCheckBox { objectName: "cacheAllocate"; visible: root.part === "cache"; width: from.inside; text: from.inside < 320 ? "Traer lo que se escribe" : "Al fallar una escritura, traer la línea"; checked: root.a.cache.allocate; onClicked: logiccache.put("allocate", checked ? "1" : "0") }
             Flow {
@@ -157,6 +158,31 @@ Column {
                 }
             }
             Small { visible: root.part === "cache"; width: play.inside; text: "En cada fila, un" + (root.now.setName === "Línea" ? "a línea" : " conjunto") + " con las etiquetas que guarda, en hexadecimal. • ha cambiado y la memoria aún no lo sabe" + ((root.now.ways ?? 1) > 1 ? "; ↗ la próxima en irse" : "") + ". " + (root.now.few ?? "") }
+            Tag { visible: victims.visible; text: "En la víctima, lo último echado" }
+            Flow {
+                id: victims
+                visible: root.part === "cache" && root.a.cache.victim !== "0"
+                width: play.inside
+                spacing: 4
+                Repeater {
+                    model: victims.visible ? root.now.victim ?? [] : []
+                    Rectangle {
+                        id: kept
+                        required property var modelData
+                        required property int index
+                        objectName: "cacheVictim:" + index
+                        width: Math.max(58, mark.implicitWidth + 34); height: 30; radius: 6
+                        color: modelData.new ? Theme.accent_soft : Theme.field
+                        border.width: modelData.new ? 2 : 1
+                        border.color: modelData.new ? Theme.accent : Theme.hairline
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: "Víctima, sitio " + (index + 1) + ": " + (modelData.tag === "" ? "vacío" : "línea " + modelData.tag + (modelData.dirty ? ", cambiada" : "") + (modelData.new ? ", acaba de entrar" : ""))
+                        MonoText { id: mark; x: 10; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; text: kept.modelData.tag }
+                        AcText { anchors.right: parent.right; anchors.rightMargin: 7; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 11; color: Theme.secondary; text: kept.modelData.dirty ? "•" : "" }
+                    }
+                }
+            }
+            Small { visible: victims.visible; width: play.inside; text: "Aquí cada línea lleva su dirección entera sin la posición, porque cabe en cualquier sitio. La primera es la que saldrá antes." }
             Tag { visible: root.part === "space"; text: "En la TLB" + ((root.now.free ?? 0) > 0 ? " (" + (root.now.free === 1 ? "queda 1 sitio" : "quedan " + root.now.free + " sitios") + ")" : "") }
             Flow {
                 visible: root.part === "space"
@@ -224,7 +250,7 @@ Column {
             readonly property real inside: width - 2 * Theme.card_x
             readonly property bool slim: inside < 420
             Head { width: all.inside; text: root.part === "swap" ? "Con otros marcos y otras normas" : "Todos los accesos" }
-            Rolling { objectName: "cacheRows"; visible: root.part === "cache"; width: all.inside; table.objectName: "cacheTurns"; table.now: root.now.row ?? -1; table.heads: all.slim ? ["Dirección", "Etiq.", root.now.setName === "Línea" ? "Línea" : "Conj.", "Resultado"] : ["", "Dirección", "Etiqueta", root.now.setName ?? "", "Resultado", "Echa"]; table.shares: all.slim ? [11, 6, 6, 13] : [4, 10, 8, 8, 12, 12]; table.rows: root.part === "cache" ? (root.now.rows ?? []).map(r => all.slim ? [r[1], r[2], r[3], r[4]] : r) : [] }
+            Rolling { objectName: "cacheRows"; visible: root.part === "cache"; width: all.inside; table.objectName: "cacheTurns"; table.now: root.now.row ?? -1; table.heads: all.slim ? ["Dirección", "Etiq.", root.now.setName === "Línea" ? "Línea" : "Conj.", "Resultado"] : ["", "Dirección", "Etiqueta", root.now.setName ?? "", "Resultado", "Echa"]; table.shares: all.slim ? [10, 5, 5, 14] : [4, 10, 8, 8, 12, 12]; table.rows: root.part === "cache" ? (root.now.rows ?? []).map(r => all.slim ? [r[1], r[2], r[3], r[4]] : r) : [] }
             Rolling { visible: root.part === "space"; width: all.inside; table.objectName: "spaceTurns"; table.now: root.now.row ?? -1; table.heads: all.slim ? ["Virtual", "TLB", "Real"] : ["Virtual", "Página", "TLB", "Marco", "Real"]; table.shares: all.slim ? [10, 5, 10] : [11, 8, 6, 8, 11]; table.rows: root.part === "space" ? (root.now.rows ?? []).map(r => all.slim ? [r[0], r[2], r[3] === "fallo" ? "fallo" : r[4]] : r) : [] }
             PickTable { objectName: "swapTable"; visible: root.part === "swap"; width: all.inside; least: 40; heads: (root.now.heads ?? []).map((h, i) => all.slim && i === 0 ? "" : h); rows: root.part === "swap" ? root.now.table ?? [] : []; now: root.now.now ?? -1; onChosen: i => logiccache.frames(i + 1) }
             Words { objectName: "swapOdd"; visible: text !== ""; width: all.inside; color: Theme.warning_ink; text: root.now.odd ?? "" }
@@ -243,6 +269,7 @@ Column {
                 spacing: 12
                 Field { key: "cacheHit"; label: "Mirar la caché"; wide: 60; value: root.a.times.hit; onPut: text => logiccache.time("hit", text) }
                 Field { key: "cacheMiss"; label: "Traer una línea"; wide: 60; value: root.a.times.miss; onPut: text => logiccache.time("miss", text) }
+                Field { visible: root.a.cache.victim !== "0"; key: "cacheSwap"; label: "Cambiar con la víctima"; wide: 60; value: root.a.times.swap; onPut: text => logiccache.time("swap", text) }
             }
             Flow {
                 visible: root.part === "space"
@@ -255,7 +282,9 @@ Column {
             WarnNote { visible: root.a.timesWrong !== ""; width: cost.inside; text: root.a.timesWrong }
             Words { objectName: "cacheAverage"; visible: text !== ""; width: cost.inside; color: Theme.ink; font.pixelSize: 14; text: root.now.average ?? "" }
             Tag { visible: root.part === "cache"; text: "Los mismos accesos con otras vías" }
-            PickTable { objectName: "cacheOthers"; visible: root.part === "cache"; width: cost.inside; choosable: false; least: 60; heads: ["Vías", "Fallos", "De media"]; rows: root.part === "cache" ? root.now.others ?? [] : []; now: root.now.other ?? -1 }
+            PickTable { objectName: "cacheOthers"; visible: root.part === "cache"; width: cost.inside; choosable: false; least: 60; heads: ["Vías", root.a.cache.victim === "0" ? "Fallos" : "Memoria", "Media"]; rows: root.part === "cache" ? root.now.others ?? [] : []; now: root.now.other ?? -1 }
+            Tag { visible: more.visible; text: "Y con otra víctima" }
+            PickTable { id: more; objectName: "cacheRescued"; visible: root.part === "cache" && rows.length > 0; width: cost.inside; choosable: false; least: 60; heads: ["Líneas", "Memoria", "Media"]; rows: root.part === "cache" ? root.now.rescued ?? [] : []; now: root.now.kept ?? -1 }
             Words { objectName: "cacheTraffic"; visible: text !== ""; width: cost.inside; text: root.now.traffic ?? "" }
             Words { objectName: "cacheStorage"; visible: text !== ""; width: cost.inside; text: root.now.storage ?? root.now.size ?? "" }
             Words { objectName: "spaceLevels"; visible: text !== ""; width: cost.inside; text: root.now.levels ?? "" }

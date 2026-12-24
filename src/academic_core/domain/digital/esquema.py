@@ -706,7 +706,8 @@ def drc_esquema(elements: Mapping[str, Mapping], wires: Iterable, *,
     a = aplanado if aplanado is not None else aplanar(elements, wires)
     out = list(a.hallazgos)
     con_error = {h.elemento for h in a.hallazgos if h.gravedad == "error"}
-    for h in check_design(a.elements, a.wires, max_fanout=max_fanout):
+    dentro = {k: de for k, de in a.origen.items() if k != de and isinstance(elements.get(de), Mapping) and elements[de].get("type") == MSI}
+    for h in check_design(a.elements, a.wires, max_fanout=max_fanout, bloque_de=dentro):
         de = a.origen.get(h.elemento, h.elemento)
         if h.regla == "DRC-01" and de in con_error:
             continue                      # el pin «suelto» es consecuencia del error ya dado

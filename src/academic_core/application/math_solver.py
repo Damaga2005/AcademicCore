@@ -79,7 +79,7 @@ def _flat(m: re.Match) -> str:
 
 _GREEK = dict(zip("αβγδεζηθκλμνξπρστφχψωΣΔΩ", "alpha beta gamma delta epsilon zeta eta theta kappa lambda mu nu xi pi rho sigma tau varphi chi psi omega Sigma Delta Omega".split(), strict=True))
 _BELOW = str.maketrans("₀₁₂₃₄₅₆₇₈₉ₙₖ", "0123456789nk")
-_WORDS = re.compile(r"(?:a?(?:rc)?(?:sin|sen|cos|tan|tg|sec|csc|cot)h?|sqrt|raiz|exp|ln|log|abs|erf|gamma|pi|oo|sign|max|min|u)$")
+_WORDS = re.compile(r"(?:a?(?:rc)?(?:sin|sen|cos|tan|tg|sec|csc|cot)h?|sqrt|raiz|exp|ln|log|abs|erf|gamma|pi|oo|sign|max|min|u|Wm)$")
 
 
 _ABOVE = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
@@ -159,10 +159,12 @@ def _row(value: object, label: str = "") -> dict:
         m = re.match(r"([^:=;()\[]{2,40}): (.+)$", text) or re.match(r"([^:=;()]*\w{2}[^:=;()]*(?:\([^()=;]*\)|\[[^\]=;]*\])?|[∫∬∭∮][^=;:]*|[A-Z]\[[^\]]*\]) = (.+)$", text)
         if m and len(m[1]) <= 40 and not re.search(r"\b\d", m[1]) and not _formula(text):
             return _row(m[2], m[1].strip()[0].upper() + m[1].strip()[1:] if ": " in text[:len(m[1]) + 2] else m[1].strip())
-    if m := re.fullmatch(r"(.+?),\s+k ∈ ℤ", text):            # una familia de soluciones: x = π/6 + 2πk
+    if m := re.fullmatch(r"(.+?),\s+k ∈ ℤ(?:,\s+(.+))?", text):            # una familia de soluciones: x = π/6 + 2πk
         t = re.sub(r"(?<![\w/])(\d+)/(\d+)·π", lambda f: f"({f[1]}·π)/{f[2]}" if f[1] != "1" else f"π/{f[2]}", m[1])
         found = _formula(t).replace(r"\frac{-", r"-\frac{")
-        return {"label": label, "tex": rf"{found},\quad k \in \mathbb{{Z}}" if found else "", "text": _comma(text)}
+        only = (m[2] or "").replace("−", "-").replace("≠", r"\neq").replace("≤", r"\le").replace("≥", r"\ge").replace(" o ", r"\ \text{o}\ ")
+        only = rf",\ {only}" if only else ""
+        return {"label": label, "tex": rf"{found},\quad k \in \mathbb{{Z}}{only}" if found else "", "text": _comma(text)}
     m = re.match(r"(.+) ≈ (-?[\d.]+)$", text)
     if m and _formula(m[1]):
         if m[1].strip() == m[2]:
@@ -220,12 +222,12 @@ def said(text: str) -> str:
 
 
 #: Cómo cuenta el motor una ecuación por dentro. Sobra cuando está el camino escrito como en clase.
-_INNER = {f"ecuacion.{r}" for r in ("cambio_exp", "cambio_ln", "logs", "ln_ambos", "radicales", "ceros", "descarta", "binomio")} | {"resolver.estrategia", "resolver.familia", "resolver.condicion"}
+_INNER = {f"ecuacion.{r}" for r in ("cambio_exp", "cambio_ln", "logs", "ln_ambos", "radicales", "ceros", "dominio", "descarta", "binomio")} | {"resolver.estrategia", "resolver.familia", "resolver.condicion"}
 
 
 def _told(trace) -> bool:
     """Si la traza lleva el camino de la ecuación escrito como en clase."""
-    return any(s.rule.startswith(("ecuacion.camino.", "ecuacion.trig.")) for s in trace.steps)
+    return any(s.rule.startswith(("ecuacion.camino.", "ecuacion.trig.", "ecuacion.producto.", "ecuacion.coeficientes.", "ecuacion.lambertw.")) for s in trace.steps)
 
 
 def _steps(trace) -> list[dict]:
@@ -245,7 +247,7 @@ def _steps(trace) -> list[dict]:
         if any(o["title"] == title and o["tex"] == formula for o in out) or (s.after and out and said(s.after) == out[-1]["title"] and not formula):
             continue                                        # el motor cuenta dos veces lo mismo al probar caminos o al sellar
         out.append({"title": title, "tex": formula, "after": after, "plain": _comma(s.after) if s.after != s.label else "", "before": _comma(before), "piece": s.piece if s.piece != s.before else "", "why": "" if why == title else why, "verdict": s.after if s.kind == HIPOTESIS else "",
-                    "conditions": "; ".join(s.conditions), "rule": s.rule, "others": [{"name": m, "why": r} for m, r in s.alternatives], "level": level, "kind": s.kind})
+                    "conditions": "; ".join(s.conditions), "rule": s.rule, "others": [{"name": said(m), "why": said(r)} for m, r in s.alternatives], "level": level, "kind": s.kind})
     return out
 
 
