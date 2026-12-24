@@ -215,3 +215,28 @@ def test_a_sum_whose_first_terms_do_not_fit_is_not_taken():
 ])
 def test_the_solutions_between_two_numbers(frase, sale):
     assert [s.lower() for s in _todas(frase)] == [s.lower() for s in sale]
+
+
+# -- lo que no existe
+@pytest.mark.parametrize(("op", "entrada"), [
+    ("simplificar", "tan(pi/2)"), ("simplificar", "tan(3*pi/2)+1"), ("simplificar", "ln(0)"), ("simplificar", "1/sin(pi)"), ("simplificar", "x/ln(1)"), ("aproximar", {"expr": "tan(pi/2)"}), ("aproximar", {"expr": "1/sin(pi)"}),
+    ("evaluar", {"expr": "tan(x)", "valores": {"x": "pi/2"}}), ("evaluar", {"expr": "1/(x-1)", "valores": {"x": 1}}),
+])
+def test_what_does_not_exist_is_said(op, entrada):
+    """tan(π/2) daba 1,6·10¹⁶ con el sello «Verificado», y 1/sen(π), «1/0»."""
+    with pytest.raises(AcademicCoreError, match="no existe|no está definida"):
+        solve(op, entrada)
+
+
+@pytest.mark.parametrize("entrada", ["tan(pi/3)", "ln(2)", "1/sin(pi/2)", "1/(sqrt(2)-1)", "x/(ln(2)-1)", "tan(pi)"])
+def test_what_exists_is_not_refused(entrada):
+    assert solve("simplificar", entrada).seal["id"] == "ok"
+
+
+def test_a_name_with_its_value_is_one_letter():
+    assert solve("evaluar", {"expr": "Vcc^2/R", "valores": {"Vcc": 3, "R": 2}}).rows[0]["text"] == "9/2"
+
+
+@pytest.mark.parametrize(("frase", "sale"), [("5%", "1/20"), ("50% de 80%", "2/5"), ("e^(iπ/3)", "1/2 + 1/2·√3·i"), ("ln(x^2)=2", "x = -exp(1)")])
+def test_more_everyday_questions(frase, sale):
+    assert _todas(frase)[0].startswith(sale)

@@ -52,6 +52,13 @@ def _resolver_sistema(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, lineas if len(lineas) > 1 else lineas[0], aproximado=None, sello=sello, avisos=r.avisos)
 
 
+def _con_e(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    """√(e²) → e."""
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    return valores_exactos.exactos(e) if any(isinstance(n, expresiones_ast.Root) and isinstance(n.radicand, expresiones_ast.Call) and n.radicand.name == "exp" for n in mvexpr_walk._walk(e)) else e
+
+
 def _entre(peticion: C.Peticion) -> C.Resultado:
     """``{"ecuacion": "cos(x)=1/2", "desde": "0", "hasta": "2*pi"}``: de las soluciones, las que caen entre los dos números, contados ellos."""
     e = peticion.entrada
@@ -578,6 +585,9 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
             avisos += (f"hay {'más de ' if len(sueltas) >= raices.MUCHAS - 1 else ''}{len(sueltas)} {entre}: se enseñan las {MAX_SUELTAS} más cercanas a 0",)
             sueltas = tuple(sorted(sorted(sueltas, key=lambda s: abs(s.valor))[:MAX_SUELTAS], key=lambda s: s.valor))
     avisos += _las_complejas(expresion, var)
+    from academic_core.domain.circuits.mathlab import logaritmos_juntos
+
+    sueltas = tuple(s if s.exacta is None else dataclasses.replace(s, exacta=_con_e(logaritmos_juntos.junta(s.exacta))) for s in sueltas)
     return _finalizar(peticion, trace, [s.texto() for s in sueltas] or ["sin solución"],
                       aproximado=None, sello=sello, avisos=avisos)
 
@@ -821,6 +831,9 @@ def _aproximar(peticion: C.Peticion) -> C.Resultado:
         var = str(entrada.get("var") or "x")
     else:
         expr, valores, var = _expr(entrada), {}, "x"
+    from academic_core.domain.circuits.mathlab import sin_valor
+
+    sin_valor.comprueba(expr)
     trace = Trace()
     x = float(valores.get(var, valores.get("x", 0.0)))
     trace.metodo(

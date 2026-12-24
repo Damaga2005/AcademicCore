@@ -18,6 +18,7 @@ from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
 from academic_core.domain.circuits.mathlab import mvexpr_walk
+from academic_core.domain.circuits.mathlab import sin_valor as sin_valor_
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _expr,
@@ -40,9 +41,16 @@ def _evaluar(peticion: C.Peticion) -> C.Resultado:
         out = getattr(decimales_escritura, entrada["calculo"])(entrada.get("numero"), trace)
         return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "deshaciendo el cambio", "cuenta exacta, con fracciones"))
     if isinstance(entrada, dict):
-        expr, env = _expr(entrada.get("expr")), dict(entrada.get("valores") or {})
+        env = dict(entrada.get("valores") or {})
+        largos = {n for n in env if isinstance(n, str) and len(n) > 1 and n.isidentifier()}      # Vcc = 3: Vcc es una letra, no V·c·c
+        expr = mvexpr_parser.parse(entrada["expr"], nombres=largos) if largos and isinstance(entrada.get("expr"), str) else _expr(entrada.get("expr"))
     else:
         expr, env = _expr(entrada), {}
+    puesta = expr
+    for nombre, valor in env.items():
+        if isinstance(valor, str):
+            puesta = mvexpr_walk.substitute(puesta, nombre, _expr(valor))
+    sin_valor_.comprueba(puesta)
     for nombre, valor in list(env.items()):
         # «x = "1/2"» se pasaba tal cual y la evaluación devolvía un resultado vacío
         if isinstance(valor, str):

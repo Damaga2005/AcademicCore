@@ -324,7 +324,10 @@ def _presentable(e: mx.Expr, trace: Trace, profunda: bool = False) -> mx.Expr:
         except Exception:  # noqa: BLE001
             pass
     if profunda:
+        from academic_core.domain.circuits.mathlab import factores_juntos
+
         candidatas += [_sin_ceros(c) for c in (e, *candidatas)]
+        candidatas += [factores_juntos.junta(c) for c in (e, *candidatas)]
     validas = [c for c in candidatas if mx.text(c) != mx.text(e)
                and V.numeric_agreement(c, e)[0]]
     if not validas:

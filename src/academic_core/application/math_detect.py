@@ -63,8 +63,11 @@ def clean(text: str) -> str:
     t = re.sub(r"^L\s*\{(.+)\}$", r"transformada de laplace de \1", t)
     t = re.sub(r"(?<![\w'])([xszn])\s*\((?=[^()]*\1)", r"\1*(", t)                              # s(s+1) es s·(s+1); y(0) y f(x) se quedan
     t = re.sub(r"\blog_?2\s*\(", "log(2, ", t)
+    t = re.sub(r"(\b(?:sen|sin|cos|tan|tg)\s*\(?\s*\d+(?:[.,]\d+)?)\s*grados\b", r"\1°", t, flags=re.IGNORECASE)
+    t = re.sub(r"(?<![\w.,])\d{1,3}(?:\.\d{3})+(?=,\d)|(?<![\w.,])\d{1,3}(?:\.\d{3}){2,}(?![\w.,])", lambda m: m[0].replace(".", ""), t)      # 1.234,5 y 1.000.000
     t = re.sub(r"(\d+(?:\.\d+)?|\b[a-z])\s*°", r"(\1*pi/180)", t)
     t = re.sub(r"(?<=\d),(?=\d)", ".", t) if not re.search(r"[\[(;]", t) and not re.search(r"\d, *\d+, *\d", t) else t
+    t = re.sub(r"(?<![^\W\d_])i\s*(?=π)|(?<=π)\s*(?=i(?![^\W\d_]))", lambda m: "i*" if m[0] else "*", t)      # e^(iπ/3)
     return re.sub(r"\s+", " ", t).strip(" .¿?¡:").removesuffix(" !")
 
 
@@ -270,9 +273,15 @@ def _in_base_ten(text: str) -> str:
     return t if "log10(" in t else text
 
 
+_THOUSANDS = r"(?<![\w.,])[1-9]\d{0,2}\.\d{3}(?![\w.,])"
+
+
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
     found = [g for g in _detect(text) if g.op in ("matlab", "octave") or readable(g.entry.replace(";", " ") if g.op == "resolver_inequidad" and isinstance(g.entry, str) else g.entry)]
+    if found and found[0].op == "simplificar" and isinstance(found[0].entry, str) and re.search(_THOUSANDS, text):
+        whole = re.sub(_THOUSANDS, lambda m: m[0].replace(".", ""), text)
+        found[1:1] = [replace(g, why="El mismo problema, con el punto de los miles") for g in _detect(whole)[:1]]
     if not found or found[0].op in ("matlab", "octave") or (ten := _in_base_ten(text)) == text:
         return found
     first = replace(found[0], why=f"{found[0].why}, con «log» como logaritmo neperiano")
@@ -288,6 +297,10 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         found = [Guess("matlab", {"codigo": raw}, "Código de MATLAB u Octave")]
         t = clean(raw)
         return found + _matrices(t, plain(t))
+    if m := re.fullmatch(r"[\d\s/+*·×:()−-]+", raw):          # 3 1/2 + 1
+        mixed = re.sub(r"(?<![\d/.])(\d+) +(\d+) */ *(\d+)", r"(\1+\2/\3)", m[0])
+        if mixed != m[0]:
+            return [Guess("simplificar", clean(mixed), "Una cuenta con números mixtos: 3 1/2 es 3 + 1/2")]
     if found := by_hand(raw):
         return found
     t = asked(clean(raw))
@@ -310,7 +323,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
     m = re.search(r"^(?:calcula |halla )?(?:la )?(?:(segunda|tercera) )?(?:derivada|derivar|deriva)\b(?: (segunda|tercera))?\s*(?:de |del )?(.+)$", t, re.IGNORECASE) or re.search(r"^\(?\(?()()d\)?\s*/\s*\(?d[a-z]\)?\)?\s*(.+)$", t)
     if m:
         body = m[3]
-        v = re.search(r"\s+(?:respecto (?:de|a)|en funci[oó]n de)\s+([a-z])\s*$", body)
+        v = re.search(r"\s+(?:respecto (?:de|a)|en funci[oó]n de)\s+([a-zα-ω]\d*)\s*$", body)
         expr = _expression(body[:v.start()] if v else body)
         n = {"segunda": 2, "tercera": 3}.get((m[1] or m[2] or "").lower())
         entry = {"expr": expr, "var": v[1] if v else _variable(expr)}
@@ -347,6 +360,8 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
             return [Guess("complejo", t, "Un número complejo")]
         v = _variable(t)
         return [Guess("simplificar", t, "Una expresión"), Guess("estudio", {"expr": t, "var": v}, "También, estudiar la función"), Guess("derivar", {"expr": t, "var": v}, "También, su derivada"), Guess("primitiva", {"expr": t, "var": v}, "También, su primitiva"), Guess("factorizar", {"expr": t, "var": v}, "También, factorizarla")]
+    if re.fullmatch(r"[\w\s().+*/^,√²³π-]+", t) and re.search(r"[-+*/^(²³\d]", t) and not re.search(r"[^\W\d_]{2,}\s+[^\W\d_]{2,}", t) and readable(t):      # 2ab + 3ab, cos(2πft)
+        return [Guess("simplificar", t, "Una expresión")]
     return []
 
 

@@ -14,6 +14,7 @@ import functools
 import re
 from dataclasses import dataclass
 from fractions import Fraction
+from academic_core.domain.circuits.mathlab import funciones_pegadas
 from academic_core.domain.circuits.mathlab.mvexpr_base import (I, MAX_CALL_ARGS, MAX_DEPTH, MAX_ROOT_DEGREE, MAX_SOURCE, PI, _FUNCTIONS, _RESERVED, _SPELLING_TO_NAME)
 from academic_core.domain.circuits.mathlab.expresiones_ast import (Add, Call, Const, Derivative, Div, Expr, Integral, Limit, Mul, Neg, Num, Pow, RealRoot, Root, RootSum, Sub, Sum, Sym, invalid)
 from academic_core.domain.circuits.mathlab.mvexpr_valor_exacto import (_exact_root, exact_integer, exact_value)
@@ -49,7 +50,7 @@ def raiz(degree: int, radicando: Expr) -> Expr:
 _TOKEN = re.compile(
     r"\s*(?:"
     r"(?P<num>[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+(?![A-Za-z_]))?)"
-    r"|(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?P<name>[A-Za-z_][A-Za-z0-9_]*|[α-ωΔΘΛΞΣΦΨΩ][0-9]*)"
     r"|(?P<op>\*\*|\^|[-+*/()=,])"
     r")"
 )
@@ -195,7 +196,11 @@ class _Parser:
         return self.power(depth)
 
     def power(self, depth: int) -> Expr:
+        inicio = self.peek()
         base = self.primary(depth)
+        if self.at_op("^", "**") and inicio is not None and inicio.kind == "name" and isinstance(base, Mul):
+            self.take()                                     # xy^2 es x·y², no (x·y)²: el exponente es de la última letra
+            return Mul(base.left, _make_pow(base.right, self.unary(depth + 1)))
         if self.at_op("^", "**"):
             self.take()
             exponent = self.unary(depth + 1)  # right-associative
@@ -332,7 +337,7 @@ def _number(literal: str) -> Num:
 
 
 def _split_letters(name: str) -> Expr | None:
-    """``xy`` -> ``x*y``; ``x1`` and ``t_0`` stay whole.
+    """``xy`` -> ``x*y``; ``x1`` and ``t_0`` stay whole (``x1y1`` y ``v0t`` ya llegan separados por ``funciones_pegadas``).
 
     Splitting applies only to a run of plain letters longer than one. A digit or
     an underscore marks an indexed variable (``x1``, ``t_0``), which must not be
@@ -341,10 +346,14 @@ def _split_letters(name: str) -> Expr | None:
     """
     if len(name) < 2 or not name.isalpha() or not name.isascii():
         return None
-    node: Expr = Sym(name[0])
-    for letra in name[1:]:
-        node = Mul(node, Sym(letra))
+    partes = [_CONSTANTES.get(p) or Sym(p) for p in re.findall("pi|[A-Za-z]", name)]     # 2pir es 2·π·r; xe^x es x·e^x
+    node: Expr = partes[0]
+    for p in partes[1:]:
+        node = Mul(node, p)
     return node
+
+
+_CONSTANTES = {"pi": PI, "e": Const("e"), "i": Const("i"), "j": I}
 
 
 
@@ -396,7 +405,7 @@ STATEMENTS = ("integral", "int", "limite", "limit", "suma", "sum", "derivada", "
 
 _SUPER = {"⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6",
           "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-"}
-_SIMBOLOS = {"π": "pi", "γ": "gamma", "·": "*", "⋅": "*", "×": "*", "÷": "/", "−": "-", "–": "-",
+_SIMBOLOS = {"π": " pi ", "γ": "gamma", "·": "*", "⋅": "*", "×": "*", "÷": "/", "−": "-", "–": "-",
              "∞": "oo", "\u00a0": " ", "ℯ": "e"}
 
 
@@ -407,6 +416,7 @@ def normaliza_entrada(texto: str) -> str:
     for a, b in _SIMBOLOS.items():
         texto = texto.replace(a, b)
     texto = texto.replace("[", "(").replace("]", ")").replace("{", "(").replace("}", ")")
+    texto = re.sub(r"(?<![A-Za-z])log_?\(?([0-9]+|[a-z])\)?\s*\((?=[^()]*(?:\([^()]*\)[^()]*)*\))", lambda m: f"log({m[1]}, " if "_" in m[0] else m[0], texto)      # log_3(x)
     # superíndices
     out, i = [], 0
     while i < len(texto):
@@ -493,7 +503,8 @@ def _parse_cacheada(source: str, reserved: frozenset[str], nombres: frozenset[st
         raise invalid("EXPRESSION_LIMIT", f"expresión de más de {MAX_SOURCE} caracteres")
     keep = reserved
     source = normaliza_entrada(source)
-    parser = _Parser(_tokenize(source), _RESERVED - keep, frozenset(nombres or ()))
+    tokens = funciones_pegadas.separa(_tokenize(source), nombres | keep, lambda v, p: _Token("op", v, p), lambda v, p: _Token("num", v, p))
+    parser = _Parser(tokens, _RESERVED - keep, frozenset(nombres or ()))
     node = parser.expression(0)
     if parser.pos != len(parser.tokens):
         tok = parser.peek()

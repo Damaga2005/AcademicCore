@@ -83,6 +83,26 @@ def _die(g: dict) -> list[Guess]:
     return [Guess("variable_aleatoria", {"dist": "uniforme_discreta", "parametros": {"a": 1, "b": faces}, "suceso": f"P(X={faces})"}, f"La media y la varianza de un dado de {faces} caras")]
 
 
+def _poles(g: dict) -> list[Guess]:
+    """Los polos son los ceros del denominador que no lo son del numerador: se dan con la factorización a la vista."""
+    f = body(g["f"])
+    m = re.fullmatch(r"(.+?)/\((.+)\)", f)
+    if not m or re.search(r"[-+](?![^()]*\))", m[1]) or m[2].count("(") != m[2].count(")"):
+        return []
+    v = var(m[2])
+    if re.search(rf"(?<![a-z]){v}(?![a-z])", m[1]):
+        return []                                           # podría anularse arriba también
+    return [Guess("complejo", {"calculo": "ecuacion", "ecuacion": f"{m[2]} = 0"}, "Los polos: donde se anula el denominador, porque el numerador es un número")]
+
+
+def _product(g: dict) -> list[Guess]:
+    a, b = int(g["a"]), int(g["b"])
+    f, v = body(g["f"]), g.get("v") or var(g["f"])
+    if not 0 <= b - a <= 12:
+        return []
+    return [Guess("simplificar", "*".join("(" + re.sub(rf"(?<![a-z]){v}(?![a-z])", f"({k})", f) + ")" for k in range(a, b + 1)), "Un producto, factor a factor")]
+
+
 def _once(g: dict) -> list[Guess]:
     c = plain(g["c"])
     if c == "as":
@@ -185,6 +205,11 @@ RULES = (
     (r"(?:composicion|componer|compuesta)\s+(?:de )?f(?:\(x\))?\s*=\s*(?P<f>[^=]+?)\s+(?:y|con|,)\s+g(?:\(x\))?\s*=\s*(?P<g>[^=]+)", lambda g: [Guess("simplificar", re.sub(r"(?<![a-z])x(?![a-z])", f"({b})", a), why) for a, b, why in ((g["f"], g["g"], "f después de g: la x de f se cambia por g"), (g["g"], g["f"], "También, g después de f"))]),
     (r"(?:probabilidad de )?(?:sacar|obtener|que salga)\s+(?:un |una |el )?(?P<c>[1-6]|par|impar|cara|cruz|as)(?:\s+(?:al (?:lanzar|tirar)|en|con|lanzando|tirando)\s+(?:un |una )?(?:dado|moneda))?", _once),
     (r"(?P<n>dos|tres|cuatro|cinco|seis|\d)\s+dados\s+(?:que )?(?:suman|sumen|suma|sumar)\s+(?P<s>\d+)", lambda g: [Guess("probabilidad", {"calculo": "suma_dados", "dados": {"dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6}.get(plain(g["n"])) or int(g["n"]), "suma": int(g["s"])}, "La suma de varios dados")]),
+    (rf"(?P<p>{_N})\s*(?:%|por ciento)(?:\s+(?:en|a) (?:fraccion|decimal))?", lambda g: [Guess("simplificar", f"{body(g['p'])}/100", "Un tanto por ciento es ese número entre 100")]),
+    (rf"(?:el )?(?P<p>{_N})\s*(?:%|por ciento)\s+del?\s+(?P<a>{_N})\s*(?:%|por ciento)", _made("{p}*{a}/10000", "Un tanto por ciento de otro; en tanto por ciento, 100 veces esto")),
+    (r"(?:los )?polos\s+(?:de |del? la funcion )?(?P<f>.+)", _poles),
+    (r"(?:producto|productorio)\s+(?:de )?(?P<f>.+?)\s+(?:de|desde|con|para)\s+(?:(?P<v>[a-z])\s*(?:=|de)\s*)?(?P<a>\d+)\s+(?:a|hasta)\s+(?P<b>\d+)", _product),
+    (r"(?P<f>[^=]*[a-z][^=]*?)\s+(?:factoriza(?:do|r)?|en factores)", lambda g: [Guess("factorizar", {"expr": body(g["f"]), "var": var(g["f"])}, "Una factorización")]),
     (rf"(?:la )?media ponderada\s+(?:de )?(?P<xs>{_LIST})\s*,?\s+(?:con|y)\s+(?P<how>pesos|frecuencias)\s+(?P<ws>{_LIST})", _weighted),
     (rf"(?:la )?(?:media|desviacion tipica|varianza|estadistica|mediana)\s+(?:de )?(?:los datos |los valores )?(?P<xs>{_LIST})\s*,?\s+(?:con|y)\s+(?P<how>pesos|frecuencias)\s+(?P<ws>{_LIST})", _weighted),
     (rf"(?:la )?covarianza\s+(?:de |entre )?(?:los puntos )?(?P<ps>{VEC}(?:\s*(?:,|;|y)?\s*{VEC})+)", _pairs("covarianza", "La covarianza de unos pares de datos")),

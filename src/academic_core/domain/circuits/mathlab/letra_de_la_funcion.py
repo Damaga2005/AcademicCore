@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
-from academic_core.domain.circuits.mathlab import mvexpr_parser
+from academic_core.domain.circuits.mathlab import funciones_pegadas, mvexpr_parser
 from academic_core.errors import AcademicCoreError, ValidationError
 
 #: operación, o (operación, cálculo) → la letra que espera y dónde va la función. Estas entienden ``var``
@@ -201,7 +201,7 @@ def _con_su_letra(operacion: str, entrada: object) -> tuple[object, str]:
             sola, datos = edo_datos_iniciales.separa(entrada["ecuacion"])
             if datos:
                 entrada = {**{k: v for k, v in entrada.items() if k not in ("inicial", "t0")}, "calculo": "pvi", "ecuacion": sola, "iniciales": datos}
-        texto, var, funcion = ecuacion_diferencial(entrada["ecuacion"], str(entrada.get("var") or ""), str(entrada.get("funcion") or ""))
+        texto, var, funcion = ecuacion_diferencial(funciones_pegadas.en_texto(entrada["ecuacion"]), str(entrada.get("var") or ""), str(entrada.get("funcion") or ""))
         return {**entrada, "ecuacion": texto, **({"var": var} if var else {}), **({"funcion": funcion} if funcion != "y" else {})}, ""
     fija = _busca(FIJA, operacion, entrada)
     regla = fija or _busca(CON_VAR, operacion, entrada)

@@ -202,6 +202,10 @@ def _law(g: dict) -> list[Guess]:
     event = re.search(r"[pP]\s*\(([^()]*[a-zA-Z][^()]*)\)", data)
     if event:
         data = data.replace(event[0], " ")
+    if not event and (times := re.search(r"(?:^|[\s,])k\s*=\s*(\d+)", data)):      # binomial n=10 p=0.5 k=3
+        data = data.replace(times[0], " ")
+    else:
+        times = None
     pars: dict = {}
     for k, v in re.findall(rf"(desviaci[oó]n(?: t[ií]pica)?|media|lambda|sigma|mu|[λμσnpab])\s*(?:=|de|es|igual a)?\s*({_N})", data):
         k = k.lower().replace("ó", "o").replace("í", "i")
@@ -219,6 +223,8 @@ def _law(g: dict) -> list[Guess]:
     entry = {"dist": law, "parametros": pars}
     if event:
         entry["suceso"] = f"P({re.sub(r'^[a-zA-Z]', 'X', event[1].strip())})"
+    elif times:
+        entry["suceso"] = f"P(X={times[1]})"
     return [Guess("variable_aleatoria", entry, f"Una ley {law if law != 'geometrica' else 'geométrica'}")]
 
 

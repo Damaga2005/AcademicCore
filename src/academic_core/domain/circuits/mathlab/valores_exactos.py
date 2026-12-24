@@ -9,6 +9,7 @@ from __future__ import annotations
 from fractions import Fraction
 from math import isqrt
 
+from academic_core.domain.circuits.mathlab import factores_juntos, logaritmos_juntos
 from academic_core.domain.circuits.mathlab import expresiones_ast as A
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion, mvexpr_walk, trig_base
 from academic_core.domain.circuits.mathlab.trace import Trace
@@ -129,6 +130,8 @@ def _negativo(e: A.Expr) -> bool:
 
 def _saca(e: A.Root) -> A.Expr:
     valor = _numero(e.radicand)
+    if isinstance(e.radicand, A.Call) and e.radicand.name == "exp" and (k := _numero(e.radicand.args[0])) is not None:
+        return A.Call("exp", (_q(k / e.degree),))           # √(e²) = e
     if valor is None and e.degree == 2:
         return _dos_raices(e.radicand) or e
     if valor == 0:
@@ -176,6 +179,8 @@ def _hojas(e: A.Expr) -> list[A.Expr]:
 
 def exactos(e: A.Expr) -> A.Expr:
     """La misma expresión con esos números ya hechos."""
+    if isinstance(e, (A.Add, A.Sub, A.Mul, A.Div, A.Neg)) and (juntos := logaritmos_juntos.junta(e)) != e:
+        return juntos
     if isinstance(e, A.Div):
         a, b = exactos(e.left), exactos(e.right)
         if isinstance(a, A.Num) and isinstance(b, A.Num) and b.value and (a.value / b.value).denominator != b.value:
@@ -185,7 +190,10 @@ def exactos(e: A.Expr) -> A.Expr:
             return arriba if q.denominator == 1 else A.Div(arriba, _n(Fraction(q.denominator)))      # 4x/6 = 2x/3
         return A.Div(a, b)
     if isinstance(e, (A.Add, A.Sub, A.Mul)):
-        return type(e)(exactos(e.left), exactos(e.right))
+        n = type(e)(exactos(e.left), exactos(e.right))
+        if isinstance(n, A.Mul) and not mvexpr_walk.variables(n) and (j := factores_juntos.junta(n)) != n and len(mvexpr_presentacion.text(j)) < len(mvexpr_presentacion.text(n)):
+            return j                                        # √2·√3 = √6
+        return n
     if isinstance(e, A.Neg):
         return A.Neg(exactos(e.arg))
     if isinstance(e, A.Pow):

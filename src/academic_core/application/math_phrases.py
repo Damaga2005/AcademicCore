@@ -15,6 +15,7 @@ from academic_core.application.math_phrases_base import AND as _AND, CURVE as _C
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
 from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
+from academic_core.application.math_phrases_triangles import RULES as _TRIANGLES
 from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
 from academic_core.application.math_phrases_numbers import RULES as _NUMBERS
 from academic_core.application.math_phrases_vectors import RULES as _VECTORS
@@ -379,14 +380,14 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_EVERYDAY,
+    *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,
     *_VECTORS,
     *_NUMBERS,
     (rf"(?:{_NAMED}|puntos criticos|extremos condicionados|maximiza(?:r)?|minimiza(?:r)?|optimiza(?:r)?|(?:multiplicadores de )?lagrange)\s+(?:de |del |para )?{_CURVE}(?P<f>.+?),?\s+(?:con la (?:condicion|restriccion|ligadura)(?: de)?(?: que)?|sujet[oa]s? a(?: que)?|con|si|restringid[oa] a|tal que)\s+(?P<tie>[^=<>]+=[^=<>]+)", _bound_extrema),
-    (rf"derivada direccional\s+(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})\s*,?\s*(?:en la direccion|segun|en direccion|hacia|con direccion)\s*(?:de |del |el )*(?:vector )?(?P<way>{_VEC})", _directional),
+    (rf"derivada direccional\s+(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})\s*,?\s*(?:en la direccion|segun|en direccion|hacia|con direccion|direccion)\s*(?:de |del |el )*(?:vector )?(?P<way>{_VEC})", _directional),
     (rf"(?:gradiente|plano tangente)\s+(?:de |a |al |del )?(?:la )?(?:superficie |grafica )?(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})", _gradient_at),
     (r"(?:descompon(?:er)?|descomposicion|escribe|separa)?\s*(?:de )?(?:en )?(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)\s*(?:de |:)?\s*(?P<f>.+)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
     (r"(?:descompon(?:er)?|escribe|separa)\s+(?P<f>.+?)\s+(?:en |como )(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
@@ -394,7 +395,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"(?:la )?(?:funcion )?inversa\s+de\s+(?:la funcion )?(?P<f>(?!.*\[)(?!laplace|la transformada).+)", _inverse_function),
     (r"(?:composicion|componer|compuesta)\s+(?:de )?(?P<f>.+?)\s+(?:y|con)\s+(?P<g>.+)", _composed),
     (r"racionaliza(?:r)?\s+(?P<f>.+)", lambda g: [Guess("transformar", {"expr": _body(g["f"]), "objetivo": "racionalizar"}, "Quitar las raíces del denominador")]),
-    (r"(?:convierte|convertir|pasa(?:r)?|escribe)?\s*(?:el numero )?(?P<n>-?[0-9a-f]+)\s+(?:de |en )(?P<start>base \d+|binario|octal|decimal|hexadecimal|hex)\s+(?:a|en)\s+(?P<end>base \d+|binario|octal|decimal|hexadecimal|hex)", _base),
+    (r"(?:convierte|convertir|pasa(?:r)?|escribe)?\s*(?:el numero )?(?P<n>-?[0-9a-f]+)\s+(?:de |en )?(?P<start>base \d+|binario|octal|decimal|hexadecimal|hex)\s+(?:a|en)\s+(?P<end>base \d+|binario|octal|decimal|hexadecimal|hex)", _base),
     (r"(?:convierte|convertir|pasa(?:r)?|escribe)?\s*(?:el numero )?(?P<n>-?\d+)\s+(?:a|en)\s+(?P<end>base \d+|binario|octal|hexadecimal|hex)", _base),
     (rf"(?:radio|intervalo)\s+(?:de convergencia\s+)?(?:de |del )?(?:la serie\s+)?(?:de |del )?(?:{_SIGMA}\s+)?(?:de )?(?P<f>.+)", _radius),
     (rf"(?:es convergente|converge|convergencia|diverge|caracter|criterio(?: del?)? (?:la )?(?:cociente|raiz|razon|comparacion|leibniz))\s*{_EACH}(?:la )?(?:serie\s+)?{_EACH}(?:{_SIGMA}\s+)?(?:de )?(?P<f>[^∑_]*(?<![a-z])[nk](?![a-z])[^∑_]*)", _series),
@@ -454,7 +455,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"(?:el )?(?P<p>\d+(?:\.\d+)?)\s*(?:%|por ciento)\s*(?:de|del)\s+(?P<f>[\d.*/+() -]+)", _percent),
     (r"(?:expande|expandir|desarrolla|desarrollar|multiplica|efectua)\s+(?P<f>[^=]+)", _expand),
     (r"(?:divide|dividir|division de|cociente de)\s+(?P<f>[^=]*[a-z][^=]*?)\s+(?:entre|por)\s+(?P<g>[^=]+)", lambda g: [Guess("polinomios", {"calculo": "dividir", "p": _body(g["f"]), "q": _body(g["g"]), "var": _var(g["f"])}, "Una división de polinomios")]),
-    (r"integral doble\s*(?:de )?(?P<f>.+?),?\s+(?:con |para |donde )?(?P<v1>[a-z])\s+(?:de|desde|entre)\s+(?P<a1>\S+)\s+(?:a|hasta|y)\s+(?P<b1>[^\s,]+?)\s*(?:,|\be\b|\by\b)\s*(?:con )?(?P<v2>[a-z])\s+(?:de|desde|entre)\s+(?P<a2>\S+)\s+(?:a|hasta|y)\s+(?P<b2>\S+)", _double),
+    (r"integral(?: doble)?\s*(?:de )?(?P<f>.+?)(?:\s+d[a-z]\s?d[a-z])?,?\s+(?:con |para |donde )?(?P<v1>[a-z])\s+(?:de|desde|entre)\s+(?P<a1>\S+)\s+(?:a|hasta|y)\s+(?P<b1>[^\s,]+?)\s*(?:,|\be\b|\by\b)\s*(?:con )?(?P<v2>[a-z])\s+(?:de|desde|entre)\s+(?P<a2>\S+)\s+(?:a|hasta|y)\s+(?P<b2>\S+)", _double),
     (r"∫\s*_\s*(?P<a2>\([^()]*\)|-?\w+)\s*\^\s*(?P<b2>\([^()]*\)|\w+)\s*∫\s*_\s*(?P<a1>\([^()]*\)|-?\w+)\s*\^\s*(?P<b1>\([^()]*\)|\w+)\s*(?P<f>.+?)\s*\*?\s*d\s*(?P<v1>[a-z])\s*d\s*(?P<v2>[a-z])", _double),
     (r"p\s*\((?P<event>[^()]*[a-z][^()]*)\)\s*,?\s*(?:con|si|donde|para|siendo|y)?\s*(?P<var>[a-z])\s*(?:~|∼|sigue una|es)\s*(?P<law>[a-z]+)\s*\((?P<pars>[^()]+)\)", _chance),
     (r"(?:raices|ceros|soluciones)\s+(?:de |del )?(?:la ecuacion )?(?P<f>.+)", _roots),

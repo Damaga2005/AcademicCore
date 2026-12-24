@@ -245,7 +245,9 @@ def _reduce_to_one_variable(f: mx.Expr, df: mx.Expr, var: str
 
 
 def _simplificar(peticion: C.Peticion) -> C.Resultado:
-    expr = _expresion_de(peticion.entrada, "expr", "expresion")
+    from academic_core.domain.circuits.mathlab import sin_valor
+
+    expr = sin_valor.comprueba(_expresion_de(peticion.entrada, "expr", "expresion"))
     trace = Trace()
     # the exact simplification the engine can prove: the difference of the
     # expression and its rational normal form is zero
@@ -302,6 +304,12 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
     sello = V.verify_against(exacto, expr)
     if exacto != antes and sello.verdict == V.NUMERIC_ONLY and V.verify_against(antes, expr).verdict == V.VERIFIED and _mismo_numero(exacto, expr):
         sello = V.Seal(V.VERIFIED, "valor exacto y valor con decimales", "el cambio es una igualdad exacta conocida, y los dos valores coinciden en 12 cifras")
+    if sello.verdict == V.NUMERIC_ONLY and not mx.variables(expr):
+        from academic_core.domain.circuits.mathlab import numeros_con_raices
+
+        a, b = numeros_con_raices.leer(exacto), numeros_con_raices.leer(expr)
+        if a is not None and a == b:                        # √6·√10 = 2·√15: los dos, sumas de fracciones por raíces, iguales término a término
+            sello = V.Seal(V.VERIFIED, "suma de fracciones por raíces", "las dos escrituras dan los mismos coeficientes exactos")
     return _finalizar(peticion, trace, exacto, aproximado=mx.evaluate(exacto),
                       sello=sello, avisos=tuple(condiciones))
 

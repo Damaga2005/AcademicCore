@@ -35,6 +35,10 @@ def _law(law: str, why: str, *names: str):
     return build
 
 
+def _exp_mean(g: dict) -> list[Guess]:
+    return _law("exponencial", "Una probabilidad de una exponencial; λ es 1 entre la media", "lambda")(g | {"p1": f"1/({g['p1']})"})
+
+
 def _standard(g: dict) -> list[Guess]:
     return [Guess("variable_aleatoria", {"dist": "normal", "parametros": {"mu": 0, "sigma": 1}, "suceso": f"P({_event({**g, 'v': g['event'][re.search('[zZ]', g['event']).start()]})})"}, "Una probabilidad de la normal de media 0 y desviación 1")]
 
@@ -105,8 +109,8 @@ def _complex_equation(g: dict) -> list[Guess]:
 
 
 def _taylor(g: dict) -> list[Guess]:
-    f = body(g["f"])
-    return [Guess("taylor", {"expr": f, "var": var(f), "centro": "0", "orden": 5}, "El desarrollo en serie alrededor de 0, hasta orden 5")]
+    f, n = body(g["f"]), int(g.get("n") or 5)
+    return [Guess("taylor", {"expr": f, "var": var(f), "centro": g.get("c") or "0", "orden": n}, f"El desarrollo en serie alrededor de {g.get('c') or 0}, hasta orden {n}")] if n <= 20 else []
 
 
 def _remainder(g: dict) -> list[Guess]:
@@ -244,6 +248,8 @@ _LAWS = (
     (r"normal\s+(?:de |con )?media\s+(?P<p1>N)\s+(?:y |, ?)(?P<isvar>varianza)\s+(?P<p2>N)", _law("normal", "Una probabilidad de una normal; la desviación típica es la raíz de la varianza", "mu", "sigma")),
     (r"(?:de )?poisson\s+(?:de |con )?(?:media|parametro|lambda|tasa)\s*(?:=|de)?\s*(?P<p1>N)", _law("poisson", "Una probabilidad de una Poisson", "lambda")),
     (r"exponencial\s+(?:de |con )?(?:parametro|lambda|tasa)\s*(?:=|de)?\s*(?P<p1>N)", _law("exponencial", "Una probabilidad de una exponencial", "lambda")),
+    (r"exponencial\s+(?:de |con )?media\s*(?:=|de)?\s*(?P<p1>N)", _exp_mean),
+    (r"normal(?: estandar| tipificada)?", lambda g: _law("normal", "Una probabilidad de la normal de media 0 y desviación 1, porque no se dan otras", "mu", "sigma")(g | {"p1": "0", "p2": "1"})),
     (r"uniforme\s+(?:entre|en|de)\s+\[?(?P<p1>N)\s*(?:y|a|,)\s*(?P<p2>N)\]?", _law("uniforme", "Una probabilidad de una uniforme", "a", "b")),
 )
 _TOSS = r"(?P<k>\w+)\s+(?P<what>caras?|cruz|cruces|seises|unos|cincos|cuatros|treses|doses)\s+(?:en|al lanzar|lanzando|tirando)\s+(?P<n>\w+)\s+(?:lanzamientos?|tiradas?|monedas?|dados?|veces)(?: de (?:una moneda|un dado))?"
@@ -269,6 +275,7 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:resuelve |raices (?:complejas )?de |soluciones (?:complejas )?de )?(?P<f>(?=[^a-y]*z)[^a-y<>]+=[^a-y<>]+)", _complex_equation),
     (r"(?:raices|soluciones) complejas\s+(?:de |del )?(?:la ecuacion |el polinomio |polinomio )?(?P<f>[^<>]+)", _complex_equation),
     (r"(?:resuelve |soluciones de |raices de )?(?P<f>[^<>]+?)\s+en (?:los (?:numeros )?complejos|c|ℂ)", _complex_equation),
+    (r"(?:(?:la )?serie |(?:el )?polinomio |(?:el )?desarrollo )?(?:de )?(?:taylor|maclaurin)\s+(?:de )?(?P<f>[^=]+?)\s+(?:en (?:x\s*=\s*)?(?P<c>N)\s+)?hasta\s+(?:(?:el )?(?:orden|grado)\s+|x\s*\^\s*)(?P<n>\d+)", _taylor),
     (r"(?:desarrollo en serie|desarrolla en serie|serie de potencias|desarrollo)\s+(?:de potencias )?(?:de |del )?(?!sum\b|∑|Σ)(?P<f>[^=]+)", _taylor),
     (r"resto\s+(?:de |al |de la division de )?(?:dividir )?(?P<f>[^ ].*[a-z].*?)\s+(?:entre|por)\s+(?P<g>.+)", _remainder),
     (r"(?:halla |calcula |encuentra |determina )?(?:el |los |para que )?(?:valor(?:es)? )?(?:de )?(?P<m>[a-z])\s+(?:para que|tal que|tales que|si)\s+(?:la ecuacion )?(?P<f>[^=]+=[^=]+?)\s+(?:tenga|tiene|tengan)\s+(?:una |dos |un )?(?:sola |unica )?(?:solucion(?:es)?|raiz|raices)(?:\s+(?:doble|unica|reales?|distintas|reales distintas|iguales|reales e iguales))*", _double_root),

@@ -80,7 +80,13 @@ _IDENT = re.compile(r"^[A-Za-z][A-Za-z0-9]*$")
 _SUMA, _PRODUCTO, _NEGACION, _POTENCIA, _ATOMO = 1, 2, 3, 4, 5
 
 
+#: ω escrita con su signo es \\omega
+_SIGNOS = dict(zip("αβγδεζηθικλμνξπρστυφχψωΔΘΛΞΣΦΨΩ", "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau upsilon varphi chi psi omega Delta Theta Lambda Xi Sigma Phi Psi Omega".split(), strict=True))
+
+
 def _ident(nombre: str) -> str:
+    if nombre[:1] in _SIGNOS and (nombre[1:].isdigit() or len(nombre) == 1):
+        return "\\" + _SIGNOS[nombre[0]] + (f"_{{{nombre[1:]}}}" if nombre[1:] else "")
     if nombre in _GRIEGAS:
         return "\\" + nombre
     if not _IDENT.match(nombre):

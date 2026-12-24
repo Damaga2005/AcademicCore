@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: lo que se escribe pegado (`xy²`, `2πr`, `xe^x`, `senx`, `v0t`), en la rama `ui/qml-base`
+
+- Corregido, y era grave porque salía con el sello «Verificado»: el lector de fórmulas leía `xy^2` como `(x·y)²`, `πr^2` como `(p·i·r)²`, `xe^x` como `(x·e)^x`, `cosx` como `c·o·s·x` y `v0t` como una sola letra. La derivada de `xy²` respecto a y daba `2x²y`. Afectaba a cualquier operación donde se escribiera sin el punto de multiplicar; con `x*y^2` o `x·y²` iba bien.
+- Ahora el exponente es de la última letra, `π` y `e` pegadas a otras letras son los números, y las funciones se separan (`xcosx`, `sen2x`, `sen²x`, `senxcosx`, `xln(x)`), en `funciones_pegadas.py`. Lo que tiene dos lecturas (`senx^2`, `cosxy`, `log2x`) se rechaza y pide el paréntesis. Las letras griegas se aceptan tal cual (`ω`, `θ`, `φ`).
+- Corregido: `y″ + y = xsenx` daba una fórmula que mezclaba t y x, con sello. `tan(π/2)`, `ln(0)` y `1/sen(π)` no existen y ahora se dice (`sin_valor.py`); la primera daba 1,6·10¹⁶. «Evaluar» con `Vcc = 3` no ponía el dato en `Vcc²`.
+- Las soluciones con logaritmos se acaban de operar (`logaritmos_juntos.py`): `2^(x+1) = 8` da 2 y no `(ln 8 − ln 2)/ln 2`.
+- Cambia una regla que había a propósito: `x2y3` ya no es una sola letra, sino x₂·y₃. Con la regla antigua, la derivada de `x1y1` respecto a `x1` daba 0. La prueba que la fijaba (`tests/test_mathlab_ml0.py`) se ha cambiado; `x1`, `t_0` y `v_max` siguen siendo una letra.
+- Los números de un producto salen juntos (`factores_juntos.py`): la derivada de `(2x+1)^5` es `10·(2x+1)⁴` y no `5·(2x+1)⁴·2`, y `√6·√10` es `2·√15`. Los logaritmos en otra base se escriben `log_3(x)`.
+- Las discontinuidades de `tan x` salen en una línea, `π/2 + π·k`, y no una por una. Sigue con el aviso de lista posiblemente incompleta.
+- `1.234,5` y `1.000.000` se leen con punto de millar. `1.000` puede ser uno o mil: contesta con el uno y ofrece lo otro.
+- «Detectar» entiende además triángulos con tres datos, vértice, pendiente, intersección de dos curvas, perpendiculares y paralelos (`math_phrases_triangles.py`), polos con numerador constante, números mixtos (`3 1/2 + 1`), `5%`, «taylor de … hasta x³» y «P(X > 2) si X es normal» (con media 0 y desviación 1, y lo avisa).
+- Pruebas: `tests/test_mathlab_escritura_pegada.py` (más de cuarenta escrituras y 72 productos de letras, dando números a cada letra) y `tests/test_math_phrases_triangles.py`. Batería de Matemáticas en Linux, antes de los últimos retoques de presentación: 12.974 pasan, 22 saltadas, 9 fallos esperados y 3 fallos, dos por la redacción y uno por la regla de `x2y3`, ya puestos al día. Sobre la versión final, la batería entera está sin terminar; pasan las pruebas de los archivos tocados. No prueba que no quede otra escritura mal leída: solo están comprobadas las de esas pruebas.
+
 ## 2026-12-24 — Matemáticas: vectores escritos a mano, exponencial de una matriz, decimales, IVA e intervalos, en la rama `ui/qml-base`
 
 - Corregido, y salía con el sello «Verificado»: `y' = 2xy` se resolvía como si la variable fuera t (`e^(2tx)` en vez de `e^(x²)`), y `y″ − xy = 0` daba una fórmula falsa; ahora esta se rechaza. Solo pasaba con la x y la y pegadas. `y' = y(1 − y)` ya se lee.
