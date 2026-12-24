@@ -19,6 +19,36 @@ OCR_DPI = 200
 #: largest rendered side in pixels, so a huge page cannot exhaust memory
 _MAX_SIDE = 3500
 _PRIVATE = re.compile("[\uf000-\uf0ff]")
+_TEX_CONTROL = re.compile(r"[\x00-\x08\x0b\x0e-\x1f]")
+
+
+def _recover_tex_controls(textpage, raw, text: str) -> str:
+    """Recover TeX control-code glyphs (CMSY minus, CMMI Greek, etc.) in running text.
+
+    In PDFs produced by TeX without a ToUnicode table, slot 0 of CMSY (``−``) and
+    slots 0..31 of CMMI/CMR arrive as raw ASCII control characters in
+    ``get_text_range()``, which ``pdf_text.repair`` would otherwise strip.
+    Fast-path: pages without control characters return immediately.
+    """
+    if not _TEX_CONTROL.search(text) or len(text) != textpage.count_chars():
+        return text
+    handle = textpage.raw
+    buf, flags = ctypes.create_string_buffer(128), ctypes.c_int()
+    box = [ctypes.c_double() for _ in range(4)]
+    chars = list(text)
+    for match in _TEX_CONTROL.finditer(text):
+        index = match.start()
+        code = ord(chars[index])
+        generated = raw.FPDFText_IsGenerated(handle, index)
+        raw.FPDFText_GetFontInfo(handle, index, buf, 128, ctypes.byref(flags))
+        font = buf.value.decode("utf-8", "replace").split("+")[-1]
+        height = 10.0
+        if raw.FPDFText_GetCharBox(handle, index, *(ctypes.byref(b) for b in box)):
+            height = abs(box[3].value - box[2].value)
+        recovered = _slot(font, code, generated, height)
+        if recovered and not (0xE000 <= ord(recovered) <= 0xF8FF):
+            chars[index] = recovered
+    return "".join(chars)
 
 
 def _module():
@@ -104,7 +134,8 @@ def _read(data: bytes, limit: int | None = None) -> tuple[list[str], list[list[b
                 page = document[number]
                 textpage = page.get_textpage()
                 try:
-                    text = _join_fragments(textpage, raw, textpage.get_text_range())
+                    raw_text = _recover_tex_controls(textpage, raw, textpage.get_text_range())
+                    text = _join_fragments(textpage, raw, raw_text)
                     text = text.replace("\r\n", "\n").replace("\r", "\n")
                     glyphs.append(_private_use(textpage, raw) if _PRIVATE.search(text) else [])
                     texts.append(text)

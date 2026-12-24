@@ -14,6 +14,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from academic_core.documents import ast as A
+from academic_core.documents import pdf_math
 from academic_core.documents.pdf_text import repair
 
 #: fonts that only typeset mathematics
@@ -448,28 +449,58 @@ def stays_whole(glyphs, width: float) -> bool:
             or _gutter(_bands(glyphs), body_size(glyphs), width) is not None)
 
 
-def build(pages, title: str = "") -> A.Document:
+def _emit_blocks(children: list, number: int, glyphs, boxes, width: float, height: float) -> None:
+    found = regions(glyphs, boxes)
+    for kind, value in page_blocks(glyphs, boxes, found):
+        if kind == "picture":
+            inside = [d for d in boxes if d[0] >= value.left - 1 and d[2] <= value.right + 1
+                      and d[1] >= value.bottom - 1 and d[3] <= value.top + 1]
+            latex = pdf_math.to_latex(value.glyphs, inside) if value.glyphs else None
+            if latex is not None:
+                children.append(A.paragraph((A.equation(latex, display=True),)))
+                continue
+            box = picture_box(value, found, width, height)
+            if box:
+                children.append(_crop(number, box))
+        elif kind == "heading":
+            children.append(A.heading(2, [A.text(str(value))]))
+        else:
+            children.append(A.paragraph((A.text(str(value)),)))
+
+
+def build(pages, title: str = "", scan=None) -> A.Document:
     """``pages`` yields ``(glyphs, boxes, (width, height))``; crops are ``crop:`` images.
 
-    A page without text (a scan, a full drawing) is kept whole, and so is a
-    two-column one.
+    Reconstructs TeX equations into ``equation`` nodes, splits clean two-column
+    pages in reading order via ``zones()``, and uses ``scan(number, size)`` on
+    scanned/empty pages when provided (falling back to a whole-page crop).
     """
     children: list = []
     for number, (glyphs, boxes, (width, height)) in enumerate(pages):
         glyphs = compose(glyphs)
-        if stays_whole(glyphs, width):
+        if all(g.char.isspace() for g in glyphs):
+            read = scan(number, (width, height)) if scan is not None else []
+            if read:
+                for text, *_ in read:
+                    clean = text.strip()
+                    if clean:
+                        children.append(A.paragraph((A.text(clean),)))
+            else:
+                children.append(_crop(number, (0, 0, width, height)))
+            continue
+        x = _gutter(_bands(glyphs), body_size(glyphs), width)
+        if x is not None and not clean_columns(boxes):
             children.append(_crop(number, (0, 0, width, height)))
             continue
-        found = regions(glyphs, boxes)
-        for kind, value in page_blocks(glyphs, boxes, found):
-            if kind == "picture":
-                box = picture_box(value, found, width, height)
-                if box:
-                    children.append(_crop(number, box))
-            elif kind == "heading":
-                children.append(A.heading(2, [A.text(str(value))]))
-            else:
-                children.append(A.paragraph((A.text(str(value)),)))
+        if x is not None:
+            for zone_kind, *parts in zones(glyphs, boxes, x):
+                if zone_kind == "full":
+                    _emit_blocks(children, number, *parts[0], width, height)
+                else:
+                    for part_glyphs, part_boxes in parts:
+                        _emit_blocks(children, number, part_glyphs, part_boxes, width, height)
+        else:
+            _emit_blocks(children, number, glyphs, boxes, width, height)
     return A.Document(A.Metadata(title=title), children=tuple(children))
 
 

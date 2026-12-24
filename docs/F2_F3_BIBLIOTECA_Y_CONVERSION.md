@@ -7,9 +7,10 @@ esto está recertificado: las medidas valen para lo que se probó.
 ## Hecho
 
 ### Importar e indexar
-- ZIP (ningún ZIP válido se podía importar), carpetas y varios archivos a la vez.
+- ZIP (ningún ZIP válido se podía importar), **ZIP anidados acotados hasta profundidad 2** (`MAX_ZIP_DEPTH = 2`, con `safe_open_zip` y topes acumulados de ficheros y caracteres), carpetas y varios archivos a la vez.
 - DOCX, PPTX, ODT/ODP/ODS, XLSX, CSV/TSV, IPYNB, RTF y texto cp1252/UTF-16.
 - PDF: texto con PDFium (opcional), fuentes Symbol y MT Extra, tildes de TeX,
+  **recuperación de signos en ranuras de control TeX sin tabla Unicode (`CMSY`/`CMMI`/`CMR`, p. ej. signo menos y griegas) también en lectura e indexado FTS5**,
   tablas, imágenes, cabeceras repetidas, títulos y listas; OCR local.
 - Importación, reindexado y OCR más rápidos.
 
@@ -19,9 +20,14 @@ esto está recertificado: las medidas valen para lo que se probó.
   abrir una copia del original.
 
 ### Exportar y convertir
-- Word con ecuaciones reales e imágenes; HTML en un archivo con MathML; PDF sin
-  conexión. Lectura de ecuaciones de Word, Markdown y MathML.
-- PDF a Word «editable» o «copia fiel»; desde un PDF, a PDF sale el original.
+- Word con ecuaciones reales e imágenes; HTML en un archivo con MathML; **LaTeX
+  autónomo (`tex`/`latex`) con preámbulo completo (`article`, `amsmath`,
+  `amssymb`, `graphicx`, `hyperref`, escape de caracteres especiales y fórmulas
+  preservadas)**; PDF sin conexión. Lectura de ecuaciones de Word, Markdown y MathML.
+- PDF a Word «editable» o «copia fiel»; **PDF a HTML editable con reconstrucción
+  de ecuaciones TeX a MathML, lectura en orden de páginas limpias a dos columnas
+  vía `zones()` y OCR por líneas en escaneados (con recorte de página completa
+  como respaldo)**; desde un PDF, a PDF sale el original.
 
 ### PDF a Word editable
 - Tamaño de página, márgenes, familia de letra, color, sangrías, justificado,
@@ -50,8 +56,7 @@ esto está recertificado: las medidas valen para lo que se probó.
 ## Falta
 
 ### Errores conocidos
-- **El texto de la biblioteca (lectura y búsqueda) pierde el signo menos** en PDF
-  TeX sin tabla Unicode. La corrección solo llegó a la conversión a Word.
+- ~~El texto de la biblioteca (lectura y búsqueda) pierde el signo menos en PDF TeX sin tabla Unicode~~: corregido en `pdfium._read()` mediante `_recover_tex_controls()` (verificado con prueba unitaria sintética; pendiente de re-medir sobre el corpus privado de 312 PDF).
 - Las ecuaciones convertidas pueden tener errores sin detectar; hay que
   revisarlas. Cada muestra comparada a ojo destapó alguno.
 - En páginas superpuestas puede quedar algún solape o desajuste.
@@ -61,11 +66,14 @@ esto está recertificado: las medidas valen para lo que se probó.
 - Fórmulas que el PDF dibuja con trazos, o con fuentes que no son de TeX: imagen.
 - Vectores, subíndices y gorros en líneas con símbolos de páginas superpuestas.
 - Manuscrito y texto sobre fondos no lisos: imagen.
-- La exportación a HTML de un PDF no tiene las ecuaciones, columnas ni rótulos
-  de la de Word: dos columnas y escaneados salen como imagen.
-- DOC/PPT/XLS antiguos, 7z, rar, ZIP anidados o de más de 1000 archivos;
-  ecuaciones de PowerPoint y ODF; dibujos y gráficos de Office.
-- Exportación LaTeX sin preámbulo ni compilación probada.
+- En PDF a HTML editable, los rótulos flotantes sobre figuras/fondos no lisos
+  siguen saliendo como recorte (a diferencia de Word editable con cajas de texto).
+- DOC/PPT/XLS antiguos, 7z, rar, ZIP anidados de profundidad > 2 o de más de
+  1000 archivos acumulados; ecuaciones de PowerPoint y ODF; dibujos y gráficos
+  de Office.
+- La exportación LaTeX autónoma (`standalone_latex`) está verificada
+  estructuralmente con pruebas unitarias, pero no compilada contra `pdflatex`/`xelatex`
+  en entorno local ni CI.
 
 ### No comprobado
 - Microsoft Word, Windows y el ejecutable empaquetado con PDFium.

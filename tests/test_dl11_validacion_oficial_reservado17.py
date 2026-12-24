@@ -34,12 +34,14 @@ import pytest
 
 EX_QT25 = os.path.join("Finales", "DD_ExF_QT25.pdf")
 EX_24TS = os.path.join("Finales", "DD_ExF_24ts.pdf")
+EX_24PS = os.path.join("Finales", "DD_ExF_24ps.pdf")
 EX_23TS = os.path.join("Finales", "DD_ExF_23ts.pdf")
 EX_26PS = os.path.join("Finales", "DD_ExF_26ps_teoria_v10.pdf")
 
 SHA256 = {
     EX_QT25: "b21ad836d2dff264aa2e515efc341144332e1b7e5322297f30848a3a2fe68684",
     EX_24TS: "cce404ddb0ffa6fafddc443ef87c83456e56a17147600cece1f4056524190e6e",
+    EX_24PS: "3b31ed59079830e5df1d4f638162b20a354b48a271f2390a5cafc23a8820a13a",
     EX_23TS: "e5b345b87c0ce0185eca9b4c4fc8f1b1096334b75b0f1dfa2e91cf8c2f8932b5",
     EX_26PS: "2e535b4638b3ad57c1dc90110997329d9e741f7a351469b9fa08a43aa534d4f8",
 }
@@ -50,6 +52,7 @@ RESOLUCION = 300
 CASOS = [
     ("etsetb-qt25-p3a-onehot4dff", EX_QT25, 11, (0.08, 0.09, 0.92, 0.305)),
     ("etsetb-24ts-p3a-onehot2dff", EX_24TS, 7, (0.36, 0.04, 0.92, 0.26)),
+    ("etsetb-24ps-q2-onehot3dff", EX_24PS, 5, (0.18, 0.58, 0.84, 0.77)),
     ("etsetb-23ts-p2-moore2dff", EX_23TS, 2, (0.26, 0.44, 0.74, 0.61)),
     ("etsetb-26ps-p1d-onehot4dff", EX_26PS, 5, (0.14, 0.43, 0.90, 0.605)),
 ]
@@ -57,6 +60,7 @@ CASOS = [
 SIN_AJUSTAR = {
     "etsetb-qt25-p3a-onehot4dff": "coincide",
     "etsetb-24ts-p3a-onehot2dff": "sin_soporte",
+    "etsetb-24ps-q2-onehot3dff": "sin_soporte",
     "etsetb-23ts-p2-moore2dff": "sin_soporte",
     "etsetb-26ps-p1d-onehot4dff": "coincide",
 }
@@ -64,11 +68,12 @@ SIN_AJUSTAR = {
 ESTADO = {
     "etsetb-qt25-p3a-onehot4dff": "coincide",
     "etsetb-24ts-p3a-onehot2dff": "coincide",
+    "etsetb-24ps-q2-onehot3dff": "coincide",
     "etsetb-23ts-p2-moore2dff": "coincide",
     "etsetb-26ps-p1d-onehot4dff": "coincide",
 }
 
-AJUSTADOS = frozenset({"etsetb-24ts-p3a-onehot2dff", "etsetb-23ts-p2-moore2dff"})
+AJUSTADOS = frozenset({"etsetb-24ts-p3a-onehot2dff", "etsetb-24ps-q2-onehot3dff", "etsetb-23ts-p2-moore2dff"})
 DISCREPAN = frozenset(k for k, v in ESTADO.items() if v.startswith("discrepa"))
 
 
@@ -127,6 +132,24 @@ TABLA_23TS_OUT = {
     (0, 1): (0, 1, 0),
     (1, 0): (1, 0, 0),
     (1, 1): (0, 0, 1),
+}
+
+
+#: Tabla oficial de DD_ExF_24ps Q2 (p. 5):
+#: (S0, S1, S2), (stop, start) -> ((S0+, S1+, S2+), Z0, Z1, Z2)
+TABLA_24PS = {
+    ((1, 0, 0), (0, 0)): ((1, 0, 0), 0, 0, 0),
+    ((1, 0, 0), (1, 0)): ((1, 0, 0), 0, 0, 0),
+    ((1, 0, 0), (0, 1)): ((0, 1, 0), 0, 0, 0),
+    ((1, 0, 0), (1, 1)): ((0, 1, 0), 0, 0, 0),
+    ((0, 1, 0), (0, 0)): ((0, 0, 1), 1, 1, 0),
+    ((0, 1, 0), (0, 1)): ((0, 0, 1), 1, 1, 0),
+    ((0, 1, 0), (1, 0)): ((0, 0, 1), 1, 1, 0),
+    ((0, 1, 0), (1, 1)): ((0, 0, 1), 1, 1, 0),
+    ((0, 0, 1), (0, 0)): ((0, 1, 0), 0, 1, 0),
+    ((0, 0, 1), (0, 1)): ((0, 1, 0), 0, 1, 0),
+    ((0, 0, 1), (1, 0)): ((1, 0, 0), 0, 1, 1),
+    ((0, 0, 1), (1, 1)): ((1, 0, 0), 0, 1, 1),
 }
 
 
@@ -248,6 +271,29 @@ def _resultado(caso, imagen):
             )
             outs = tuple(int(evaluate(sal[k], env)) for k in claves_sal)
             if (nxt, *outs) != TABLA_26PS[((s0, s1, s2, s3), ini)]:
+                return "discrepa" if lec.revisar else "discrepa_silenciosa"
+        return "coincide"
+
+    if caso[0] == "etsetb-24ps-q2-onehot3dff":
+        if len(ests) != 3:
+            return "discrepa" if lec.revisar else "discrepa_silenciosa"
+        e0, e1, e2 = ests
+        claves_sal = ("Z0", "Z1", "Z2")
+        if not all(k in sal for k in claves_sal):
+            return "discrepa" if lec.revisar else "discrepa_silenciosa"
+        for (s0, s1, s2), (stop, start) in itertools.product(
+            [(1, 0, 0), (0, 1, 0), (0, 0, 1)],
+            itertools.product((0, 1), repeat=2),
+        ):
+            # e0 tiene inversor en Q y NOR en D (S0 = NOT(e0.nombre)); A=stop, B=Start
+            env = {e0.nombre: 1 - s0, e1.nombre: s1, e2.nombre: s2, "A": stop, "B": start}
+            nxt = (
+                1 - int(evaluate(e0.siguiente, env)),
+                int(evaluate(e1.siguiente, env)),
+                int(evaluate(e2.siguiente, env)),
+            )
+            outs = tuple(int(evaluate(sal[k], env)) for k in claves_sal)
+            if (nxt, *outs) != TABLA_24PS[((s0, s1, s2), (stop, start))]:
                 return "discrepa" if lec.revisar else "discrepa_silenciosa"
         return "coincide"
 

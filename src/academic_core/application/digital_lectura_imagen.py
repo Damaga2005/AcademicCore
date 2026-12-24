@@ -602,10 +602,11 @@ def leer_karnaugh(datos: bytes, *, cancelacion: V.Cancelacion | None = None,
     cols, fils = V.tramos(rejilla)
     # esquina partida por una diagonal («AB» arriba, «CD» abajo): se lee aparte, en la
     # celda entera (el trozo que vio la rejilla puede ser solo uno de los dos triángulos)
-    esq = V.esquina(gris, V.Caja(cols[0][0], fils[0][0], cols[0][1], fils[0][1]),
-                    cancelacion=cancelacion)
-    if esq is not None:
-        textos[0][0] = esq
+    if con_esquina:
+        esq = V.esquina(gris, V.Caja(cols[0][0], fils[0][0], cols[0][1], fils[0][1]),
+                        cancelacion=cancelacion)
+        if esq is not None:
+            textos[0][0] = esq
     _tramo(cancelacion, 75, 95)
     # en un mapa, fuera de la esquina, solo hay 0, 1, X y códigos: lo que no lo es se relee
     # con esa lista (medido: «1» leído «4» en letra con remates); lo releído, **con

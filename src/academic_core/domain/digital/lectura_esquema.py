@@ -1716,6 +1716,13 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                         salida_de.setdefault(k, set()).add(u.raiz(i))
                         salida_y.setdefault(k, []).append((y, u.raiz(i)))
                     continue          # su cable se le une por su punto, no por proximidad
+                if (el.clase == "terminal" and el.tipo == "marco" and not horizontal
+                        and el.y1 - el.y0 > el.x1 - el.x0 and el.x0 <= x <= el.x1):
+                    if lado == 1 and el.y0 - t <= y <= el.y0 + g:
+                        entradas_de.setdefault(k, []).append((y, u.raiz(i)))
+                    elif lado == 0 and el.y1 - g <= y <= el.y1 + t:
+                        salida_de.setdefault(k, set()).add(u.raiz(i))
+                    continue
                 if not el.y0 - g <= y <= el.y1 + g:
                     if not (el.tipo == "rotulo" and horizontal
                             and ((el.y1 + g < y <= el.y1 + max(2 * g, el.y1 - el.y0) + g
@@ -1765,7 +1772,11 @@ def leer_esquema(marcos: Sequence[MarcoE], segmentos: Sequence[SegmentoE],
                 elif (((el.tipo == "cuerpo" and el.fondo and foto and _junto_al_fondo(el, x, y, tol_sup))
                         or (not (el.tipo == "cuerpo" and el.fondo and foto) and el.x0 - t <= x <= el.x0 + g))
                         and (tam_red[u.raiz(i)] > 1
-                             or (s.x0 != s.x1 and ((s.x1 - s.x0) + abs(s.y1 - s.y0) >= 4 * g or el.x0 - x < g)))):
+                             or (s.x0 != s.x1 and ((s.x1 - s.x0) + abs(s.y1 - s.y0) >= 4 * g
+                                                   or el.x0 - x < g
+                                                   or (s.x1 - s.x0 >= 2 * g and el.x0 - x <= g
+                                                       and any(o is not el and o.x1 - g <= s.x0 <= o.x1 + 2 * g
+                                                               and o.y0 - g <= s.y0 <= o.y1 + g for o in elems)))))):
                     entradas_de.setdefault(k, []).append((y, u.raiz(i)))
                 elif el.x1 - g <= x <= derecha + t + (g if derecha > el.x1 else 0) and (
                         el.clase != "puerta" or el.tipo in ("biestable", "decodificador", "demux")

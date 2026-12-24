@@ -78,10 +78,14 @@ MAPAS = [
      "Y*Z + X'*Y*W' + X*Y*W"),
     ("etsetb-lt-p61-4v", LIBRO_TEORIA, 61, (0.55, 0.60, 0.89, 0.83), 300,
      "A'*B*C'*D + A*B'*C*D + A*B*C'*D + A*B*C*D"),
+    ("etsetb-lt-p62-3v", LIBRO_TEORIA, 62, (0.37, 0.23, 0.69, 0.37), 300,
+     "A'*B' + A*B*C'"),
     ("etsetb-lt-p62-4v", LIBRO_TEORIA, 62, (0.37, 0.49, 0.69, 0.70), 300,
      "B' * D"),
     ("etsetb-lt-p63-4v-a", LIBRO_TEORIA, 63, (0.36, 0.07, 0.69, 0.28), 300,
      "B' * D'"),
+    ("etsetb-lt-p63-4v-b", LIBRO_TEORIA, 63, (0.37, 0.37, 0.69, 0.58), 300,
+     "B'*C' + C'*D + A*C"),
     ("etsetb-lt-p63-4v-c", LIBRO_TEORIA, 63, (0.37, 0.70, 0.69, 0.90), 300,
      "X*Z'*W' + Y*W'*Z + X'*Z*W + Y'*Z'*W"),
 ]
@@ -109,8 +113,10 @@ SIN_AJUSTAR = {
     "etsetb-lt-p55-kmap": "sin_soporte",
     "etsetb-lt-p60-4v": "coincide",
     "etsetb-lt-p61-4v": "sin_soporte",
+    "etsetb-lt-p62-3v": "coincide",
     "etsetb-lt-p62-4v": "coincide",
     "etsetb-lt-p63-4v-a": "sin_soporte",
+    "etsetb-lt-p63-4v-b": "coincide",
     "etsetb-lt-p63-4v-c": "coincide",
     "etsetb-t2-p04-andor4": "sin_soporte",
     "etsetb-t2-p06-andor2": "sin_soporte",
@@ -254,7 +260,7 @@ def test_r19_esquemas_combinacionales_oficiales(cid, rel, pag, caja, dpi, salida
 def test_r19_catalogo_coherente():
     todos = ([c[0] for c in EXPRESIONES] + [c[0] for c in TABLAS]
              + [c[0] for c in MAPAS] + [c[0] for c in ESQUEMAS])
-    assert len(todos) == len(set(todos)) == 17
+    assert len(todos) == len(set(todos)) == 19
     assert set(ESTADO) == set(todos)
     assert set(SIN_AJUSTAR) == set(todos)
-    assert PRIMERA_PASADA_COINCIDEN == 7
+    assert PRIMERA_PASADA_COINCIDEN == 9

@@ -90,7 +90,16 @@ class DocumentService:
                 return pdfium.scan_lines(cutter, number, size, read)
 
             return pdf_docx.render(pages, cutter.cut, res.title, scan if read else None)
-        doc = pdf_hybrid.build(pages, res.title)
+        read = available_line_reader()
+        cutter = None
+
+        def scan(number, size):
+            nonlocal cutter
+            if cutter is None:
+                cutter = pdfium.Cutter(data)
+            return pdfium.scan_lines(cutter, number, size, read)
+
+        doc = pdf_hybrid.build(pages, res.title, scan=scan if read else None)
         return X.standalone_html(doc, pdfium.crops(data)).encode("utf-8")
 
     def image_bytes(self, ref: str) -> bytes | None:
@@ -100,7 +109,7 @@ class DocumentService:
             return None
 
     def export(self, resource_id: str, version: int, parser: str, fmt: str, assets: str = "") -> bytes:
-        """``md``, ``html``, ``docx`` or ``print`` (the page a PDF is printed from)."""
+        """``md``, ``html``, ``docx``, ``tex``/``latex`` or ``print`` (the page a PDF is printed from)."""
         from academic_core.documents import export as X, render_docx, render_markdown as RM
         doc = self.get(resource_id, version, parser)
         if fmt == "md":
@@ -109,6 +118,8 @@ class DocumentService:
             return X.standalone_html(doc, self.image_bytes).encode("utf-8")
         if fmt == "docx":
             return render_docx.render(doc, self.image_bytes)
+        if fmt in ("tex", "latex"):
+            return X.standalone_latex(doc).encode("utf-8")
         if fmt == "print":
             return X.print_html(doc, self.image_bytes, assets).encode("utf-8")
         raise ValueError(f"unknown export format: {fmt}")
