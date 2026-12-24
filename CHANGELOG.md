@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — Biblioteca: importar muchos archivos sin que se corte (UI-5), en la rama `ui/qml-base`
+
+- Leer o guardar muchos PDF a la vez se cortaba a los 60 s, con un aviso que hablaba de circuitos. Ya no hay tope: dice por qué archivo va y se puede parar. Lo que ya ha entrado se queda, y lo demás sigue en la lista.
+- Si se cerraba la ventana mientras leía, se volvía a abrir sola al terminar. Ya no.
+- Soltar más archivos mientras está leyendo se ignoraba sin decir nada; ahora lo dice.
+- Un .zip roto se avisa al proponerlo, no al guardarlo. (`test_library` fallaba en esto desde que se trajo `main`, que admite .zip.)
+- Pruebas: `tests/test_qml_library.py` y `tests/test_library.py`, en Linux.
+
 ## 2026-12-24 — Recuperar una copia de seguridad desde Ajustes (UI-17), en la rama `ui/qml-base`
 
 - «Recuperar…» comprueba el .zip, dice de cuándo es y qué trae, y pregunta. El cambio se hace al volver a abrir la app, antes de tocar la base de datos.

@@ -84,6 +84,8 @@ def clock(seconds: int) -> str:
 class LibraryBridge(DataBridge):
     changed = Signal()
     importChanged = Signal()
+    stepChanged = Signal()
+    _told = Signal(int, int)  # desde el otro hilo
     viewerChanged = Signal()
     clockChanged = Signal()
 
@@ -100,6 +102,9 @@ class LibraryBridge(DataBridge):
         self._proposals: list[LB.Proposal] | None = None
         self._into: tuple[int, str] | None = None  # (tema, categoría) de «+ Añadir»
         self._left = 0  # los que se quedaron sin importar
+        self._at = (0, 0)  # por qué archivo va, y cuántos son
+        self._halt = self._unwanted = False
+        self._told.connect(self._tell)
         self._open: tuple[str, str] | None = None  # archivo en el visor
         self._reset_viewer()
         self._pdf_of: tuple = ("", None)
@@ -445,13 +450,45 @@ class LibraryBridge(DataBridge):
         """Lee los archivos en otro hilo: con muchos PDF tarda."""
         have = {p.path for p in self._proposals or ()}
         paths = [p for p in paths if str(p) not in have]
+        if self.busy:
+            self._into = None
+            self.said.emit("Espera a que termine lo que está leyendo")
+            return
         inside = self._shown_subject if self.nav.current == "library/subject" else ""
         if not paths:
             self._into = None
         else:
-            self.run(self._proposed, self.service.propose, paths, inside)
+            self._begin(self._proposed, self.service.propose, paths, inside)
+
+    def _begin(self, done, fn, *args) -> None:
+        """Con cien PDF pasa del minuto: sin tope de tiempo, pero se ve por dónde va y se puede parar."""
+        self._halt = self._unwanted = False
+        self._tell(0, 0)
+
+        def tell(at: int, of: int) -> bool:                 # corre en el otro hilo
+            self._told.emit(at, of)
+            return not self._halt
+        self.run_long(done, fn, *args, tell=tell)
+
+    @Slot(int, int)
+    def _tell(self, at: int, of: int) -> None:
+        self._at = (at, of)
+        self.stepChanged.emit()
+
+    @Property(str, notify=stepChanged)
+    def step(self) -> str:
+        at, of = self._at
+        return f"Leyendo {at + 1} de {of}…" if of > 1 else "Leyendo los archivos…"
+
+    @Slot()
+    def stop(self) -> None:
+        """Acaba el archivo que tiene entre manos y se queda con lo hecho."""
+        self._halt = True
 
     def _proposed(self, found: list[LB.Proposal]) -> None:
+        if self._unwanted:                                  # se cerró mientras leía
+            self._into = None
+            return
         if self._into:
             topic, category = self._into
             self._into = None
@@ -466,6 +503,7 @@ class LibraryBridge(DataBridge):
 
     @Slot()
     def cancelImport(self) -> None:
+        self._halt = self._unwanted = True
         self._proposals = None
         self.importChanged.emit()
 
@@ -520,16 +558,16 @@ class LibraryBridge(DataBridge):
     def take(self) -> None:
         if self._proposals:
             self._left = self.service.status(self._proposals).count(LB.PENDING)
-            self.run(self._taken, self.service.take, list(self._proposals))
+            self._begin(self._taken, self.service.take, list(self._proposals))
 
     def _taken(self, r: LB.Imported) -> None:
-        self._proposals = None
+        self._proposals = [*r.rest] if r.rest and not self._unwanted else None
         self.importChanged.emit()
         self.refresh()
         self.nav.changed.emit()
         parts = [count(r.added, "archivo importado", "archivos importados"),
                  count(r.duplicates, "duplicado omitido", "duplicados omitidos") if r.duplicates else "",
-                 count(self._left, "sin importar", "sin importar") if self._left else "", *r.failed]
+                 count(self._left + len(r.rest), "sin importar", "sin importar") if self._left or r.rest else "", *r.failed]
         self.said.emit(" · ".join(p for p in parts if p))
 
     # -- preparar examen ---------------------------------------------------------------------------

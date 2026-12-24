@@ -208,6 +208,54 @@ def test_a_file_that_looks_like_another_subjects_is_flagged(inside, tmp_path):
     assert (inside.proposals[0]["subject"], inside.proposals[0]["level"]) == (SID, "media")
 
 
+def _many(tmp_path, n=6):
+    out = []
+    for k in range(n):
+        f = tmp_path / f"apunts_{k}.txt"
+        f.write_text(f"texto {k}")
+        out.append(f)
+    return out
+
+
+def test_many_files_can_be_stopped(inside, core, tmp_path, monkeypatch):
+    """Lo que ya ha entrado se queda; lo demás sigue en la lista."""
+    from academic_core.application import plazo
+    monkeypatch.setattr(plazo, "MAX_OPERACION_S", 0.01)     # no cuenta: con muchos PDF se pasa del minuto
+    seen, said, before = [], [], len(core.library.files())
+    inside.stepChanged.connect(lambda: seen.append(inside.step))
+    inside.said.connect(said.append)
+    inside.propose(_many(tmp_path))
+    inside.propose([tmp_path / "otro.txt"])
+    assert said == ["Espera a que termine lo que está leyendo"]
+    _wait()
+    assert len(inside.proposals) == 6 and seen[0] == "Leyendo los archivos…" and seen[-1] == "Leyendo 6 de 6…"
+    real = type(core.library)._take
+
+    def two(self, p):
+        if len(core.library.files()) == before + 1:
+            inside.stop()
+        return real(self, p)
+    monkeypatch.setattr(type(core.library), "_take", two)
+    inside.take()
+    _wait()
+    assert len(core.library.files()) == before + 2 and "4 sin importar" in said[-1]
+    assert inside.importing and len(inside.proposals) == inside.ready == 4
+    monkeypatch.setattr(type(core.library), "_take", real)
+    inside.take()
+    _wait()
+    assert len(core.library.files()) == before + 6 and not inside.importing
+
+
+def test_closing_while_it_reads(inside, core, tmp_path):
+    inside.propose(_many(tmp_path))
+    inside.cancelImport()
+    _wait()
+    assert not inside.importing and not inside.busy
+    inside.propose(_many(tmp_path, 1))
+    _wait()
+    assert len(inside.proposals) == 1
+
+
 # -- buscar ----------------------------------------------------------------------------------------------
 def test_search(shelf):
     shelf.nav.go("learn/library")

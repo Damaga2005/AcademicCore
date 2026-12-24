@@ -82,13 +82,13 @@ class Bridge(QObject):
 
     def run(self, done, fn, *args, **kwargs) -> bool:
         """`fn` en otro hilo y `done(resultado)` en el de la interfaz; False si está ocupado."""
-        return self._start(plazo.MAX_OPERACION_S, done, fn, *args, **kwargs)
+        return self._launch(plazo.MAX_OPERACION_S, done, fn, *args, **kwargs)
 
     def run_long(self, done, fn, *args, **kwargs) -> bool:
         """Sin el tope de 60 s: lo que depende de cuántos datos hay, como una copia de seguridad."""
-        return self._start(None, done, fn, *args, **kwargs)
+        return self._launch(None, done, fn, *args, **kwargs)
 
-    def _start(self, limit, done, fn, *args, **kwargs) -> bool:
+    def _launch(self, limit, done, fn, *args, **kwargs) -> bool:
         if self.busy:
             return False
         self._stopper, self._done = plazo.Detenedor(), done
