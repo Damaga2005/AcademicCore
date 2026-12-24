@@ -137,8 +137,8 @@ def analizar_mapa_direcciones(
     Para buses de hasta 16 bits enumera exhaustivamente el espacio de direcciones (o por granularidad
     de página cuando ``bits_bus > 16``) para detectar solapamientos y huecos exactos.
     """
-    if bits_bus < 2 or bits_bus > 20:
-        raise ValidationError("INVALID_MEM: bits_bus debe estar entre 2 y 20")
+    if bits_bus < 2 or bits_bus > 24:
+        raise ValidationError("INVALID_MEM: bits_bus debe estar entre 2 y 24")
     if not bloques:
         raise ValidationError("INVALID_MEM: se requiere al menos un bloque de memoria")
 
@@ -148,6 +148,8 @@ def analizar_mapa_direcciones(
         raise ValidationError("INVALID_MEM: tamano_palabras debe ser potencia de 2")
     shift = min_tam.bit_length() - 1
     n_pags = 1 << (bits_bus - shift)
+    if n_pags > 1 << 20:
+        raise ValidationError("INVALID_MEM: bloques demasiado pequeños para enumerar este bus")
 
     solapes: dict[tuple[str, str], int] = {}
     huecos: list[int] = []

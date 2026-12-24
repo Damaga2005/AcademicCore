@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.contraste import contraste, menos_gradiente
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -81,7 +82,9 @@ def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace)
             v_total += -G * m_val / dist
 
         g_mod = math.sqrt(sum(gi**2 for gi in g_vec))
-        sello = Seal(VERIFIED, "gravitacion.superposicion", f"|g|={g_mod:.3e} m/s2, V={v_total:.3e} J/kg")
+        # el campo es la pendiente del potencial, cambiada de signo
+        pendiente, tope = menos_gradiente(-G, [(num(m, "m_kg", "m"), vector(m, "pos")) for m in masas], punto_eval)
+        sello = contraste("gravitacion.superposicion", f"|g|={g_mod:.3e} m/s2, V={v_total:.3e} J/kg", *((g, p, tope) for g, p in zip(g_vec, pendiente)), rel=1e-7)
 
         traza.add(
             kind="metodo",

@@ -8,9 +8,8 @@ modelo — y eso hay que decirlo, no suponerlo.
 
 Reutilización (aquí no se reescribe estadística):
 
-* ``metrology.o3_circuit.correlated_normal_samples`` — el muestreo gaussiano
-  **correlacionado**, en Decimal, con Cholesky y Box-Muller ✓ (hasta 10 000
-  muestras: es el límite del motor certificado ✓).
+* ``metrology.o3_circuit._cholesky`` — el factor de la matriz de correlación,
+  en Decimal, para el muestreo gaussiano **correlacionado** ✓.
 * ``mathlab.probabilidad.normal_std`` y ``mathlab.eventos.Generador`` — el
   muestreo normal y el uniforme **sembrado** (SplitMix64) ✓.
 * ``mathlab.probabilidad.distribucion`` — la ley t de Student con su muestreo ✓.
@@ -21,8 +20,8 @@ Lo **nuevo** (y es poco): el muestreo **no gaussiano** por entrada (uniforme,
 triangular, en U) con su semi anchura deducida de la incertidumbre estándar, el
 intervalo de cobertura por percentiles y el veredicto de concordancia.
 
-Límite declarado: el correlacionado solo se aplica si **todas** las entradas
-son gaussianas; si alguna es no gaussiana, el muestreo es independiente y la
+Límite declarado: el correlacionado solo se aplica si las entradas que están
+correlacionadas son gaussianas; si alguna no lo es, el muestreo es independiente y la
 correlación se **declara no aplicada** (con aviso), porque una cópula gaussiana
 no puede representar una suma de uniformes correlacionadas sin más trabajo.
 
@@ -54,11 +53,10 @@ from academic_core.domain.circuits.metrology.errors import (
     MetrologyStatus,
 )
 from academic_core.domain.circuits.metrology.o3_circuit import (
-    correlated_normal_samples,
+    _cholesky,
 )
 
-#: Muestras por defecto.  GUM-S1 propone 10^6; el muestreo correlacionado
-#: certificado llega a 10^4, que es el orden de magnitud con el que el
+#: Muestras por defecto.  GUM-S1 propone 10^6; 10^4 es el orden de magnitud con el que el
 #: intervalo de cobertura se estabiliza al 1 %.
 MUESTRAS_POR_DEFECTO = 10000
 
@@ -141,7 +139,7 @@ def _semianchura(entrada: InputQuantity) -> Decimal:
     return entrada.standard_uncertainty * ctx.sqrt(Decimal(factor))
 
 
-def _muestra_gaussiana(entrada: InputQuantity, g: Generador) -> Decimal:
+def _muestra_gaussiana(entrada: InputQuantity, g: Generador, t_escalada: bool = True) -> Decimal:
     """Una muestra de una entrada gaussiana (normal o t)."""
     sigma = entrada.standard_uncertainty
     if str(entrada.distribution).strip().lower() == "student_t":
@@ -154,7 +152,7 @@ def _muestra_gaussiana(entrada: InputQuantity, g: Generador) -> Decimal:
         # La t muestrea con desviación típica nu/(nu-2): se escala para que la
         # entrada conserve su incertidumbre estándar declarada.
         factor = (decimal_sqrt(Decimal(str(nu - 2)) / Decimal(str(nu)), make_context())
-                  if nu > 2 else Decimal(1))
+                  if t_escalada and nu > 2 else Decimal(1))
         return Decimal(str(ley.muestra(g))) * sigma * factor
     return Decimal(str(normal_std(g))) * sigma
 
@@ -167,9 +165,11 @@ def _muestra_no_gaussiana(entrada: InputQuantity, g: Generador) -> Decimal:
         return Decimal(str(g.uniforme() * 2 - 1)) * a
     if nombre == "triangular":
         return Decimal(str(g.uniforme() + g.uniforme() - 1)) * a
-    # en U: la inversa de la uniforme (|X| llega hasta a).
-    signo = Decimal(1) if g.uniforme() < 0.5 else Decimal(-1)
-    return signo * decimal_sqrt(Decimal(str(g.uniforme())), make_context()) * a
+    # en U: la arcoseno del suplemento 1 del GUM (6.4.6), la de una magnitud que oscila entre -a y a.
+    while True:                                              # el seno de un ángulo al azar, desde un punto al azar del círculo
+        x, y = 2 * g.uniforme() - 1, 2 * g.uniforme() - 1
+        if 0 < x * x + y * y <= 1:
+            return Decimal(str((x * x - y * y) / (x * x + y * y))) * a
 
 
 def simular_gum(
@@ -182,11 +182,15 @@ def simular_gum(
     cobertura: Decimal = Decimal("0.95"),
     correlation: CorrelationMatrix | None = None,
     resultado: GUMResult | None = None,
+    t_escalada: bool = True,
 ) -> ResultadoMonteCarlo:
     """El Monte Carlo sembrado del GUM: ``u_MC`` frente a ``u_c`` y el intervalo.
 
     ``resultado`` (o ``u_analitica``) es la propagación analítica que se quiere
     verificar; si no se da, se toma la de ``resultado``.
+
+    ``t_escalada=False`` muestrea la t como manda el suplemento 1 del GUM (6.4.9): sin encogerla para que su
+    desviación típica sea ``u``. Es lo que hace falta para comparar intervalos de cobertura.
     """
     if isinstance(semilla, bool) or not isinstance(semilla, int) or semilla < 0:
         raise MetrologyError(
@@ -213,49 +217,48 @@ def simular_gum(
             )
         u_analitica = resultado.combined_standard_uncertainty
 
-    todos_gaussianos = all(
-        str(inputs[n].distribution).strip().lower() in _GAUSSIANAS for n in nombres
-    )
-    pares_correlacion: list[tuple[str, str, Decimal]] = []
+    def gaussiana(nombre: str) -> bool:
+        return str(inputs[nombre].distribution).strip().lower() in _GAUSSIANAS
+
+    todos_gaussianos = all(map(gaussiana, nombres))
+    pares_correlacion: dict[tuple[str, str], Decimal] = {}
     if correlation is not None:
         for (v1, v2), valor in correlation.correlations.items():
-            if v1 != v2:
-                pares_correlacion.append((v1, v2, Decimal(str(valor))))
-    if pares_correlacion and not todos_gaussianos:
+            if v1 != v2 and valor != 0:
+                pares_correlacion[(v1, v2)] = Decimal(str(valor))
+    juntas = sorted({v for par in pares_correlacion for v in par} & set(nombres))
+    if not all(map(gaussiana, juntas)):
         avisos.append(
             "la correlación no se aplica: hay entradas no gaussianas y la cópula "
             "gaussiana solo cubre el caso gaussiano"
         )
-        pares_correlacion = []
+        pares_correlacion, juntas = {}, []
 
-    if todos_gaussianos and pares_correlacion:
-        if muestras > 10000:
-            raise MetrologyError(
-                MetrologyStatus.INVALID,
-                "el muestreo correlacionado certificado llega a 10000 muestras",
-            )
-        medias = [inputs[n].nominal_value for n in nombres]
-        sigmas = [inputs[n].standard_uncertainty for n in nombres]
-        filas = correlated_normal_samples(
-            medias, sigmas, pares_correlacion, nombres, muestras, semilla
-        )
-        muestras_por_iteracion = [
-            {nombre: filas[idx][pos] for idx, nombre in enumerate(nombres)}
-            for pos in range(muestras)
-        ]
-    else:
-        g = Generador(semilla)
-        muestras_por_iteracion = []
-        for _ in range(muestras):
-            fila: dict[str, Decimal] = {}
-            for nombre in nombres:
+    triangular = _cholesky(
+        [[Decimal(1) if a == b else pares_correlacion.get((a, b), Decimal(0)) for b in juntas] for a in juntas]
+    ) if juntas else []
+    comunes = {inputs[n].degrees_of_freedom for n in juntas if str(inputs[n].distribution).strip().lower() == "student_t"}
+    # lecturas simultáneas: la t es conjunta, con el mismo divisor para todas
+    nu_comun = int(min(comunes)) if not t_escalada and len(comunes) == 1 and min(comunes) <= 100 else 0
+
+    g = Generador(semilla)
+    muestras_por_iteracion = []
+    for _ in range(muestras):
+        fila: dict[str, Decimal] = {}
+        if juntas:
+            z = [Decimal(str(normal_std(g))) for _ in juntas]
+            ensancha = Decimal(1)
+            if nu_comun:
+                ensancha = Decimal(str((nu_comun / sum(normal_std(g) ** 2 for _ in range(nu_comun))) ** 0.5))
+            for i, nombre in enumerate(juntas):
+                suma = sum((triangular[i][k] * z[k] for k in range(i + 1)), Decimal(0))
+                fila[nombre] = inputs[nombre].nominal_value + inputs[nombre].standard_uncertainty * suma * ensancha
+        for nombre in nombres:
+            if nombre not in fila:
                 entrada = inputs[nombre]
-                if str(entrada.distribution).strip().lower() in _GAUSSIANAS:
-                    valor = _muestra_gaussiana(entrada, g)
-                else:
-                    valor = _muestra_no_gaussiana(entrada, g)
+                valor = _muestra_gaussiana(entrada, g, t_escalada) if gaussiana(nombre) else _muestra_no_gaussiana(entrada, g)
                 fila[nombre] = entrada.nominal_value + valor
-            muestras_por_iteracion.append(fila)
+        muestras_por_iteracion.append(fila)
 
     valores: list[Decimal] = []
     unidades = {nombre: inputs[nombre].unit for nombre in nombres}

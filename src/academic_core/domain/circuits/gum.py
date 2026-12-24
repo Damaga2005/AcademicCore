@@ -957,6 +957,19 @@ class MeasurementModel:
         """Evaluate measurand value Y = f(X1, ..., Xn) for given nominal input values."""
         return self.evaluate_to_quantity(inputs, input_units=input_units).value
 
+    def _in_base_units(
+        self, var_name: str, inputs: dict[str, Decimal], input_units: dict[str, str] | None,
+    ) -> tuple[dict[str, Decimal], Decimal]:
+        """Los valores en unidades base y por cuánto hay que multiplicar la derivada para pasarla a las declaradas.
+
+        Sin esto, V/I con V en V e I en mA derivaba 5/2² en vez de 5/0,002²: la u_c salía mil veces menor."""
+        units = {**self.input_units, **(input_units or {})}
+        factors = {k: _resolve_unit(units.get(k, "")).factor for k in inputs}
+        if all(f == 1 for f in factors.values()) and not self.output_unit.strip():
+            return inputs, Decimal(1)
+        out = self.evaluate_to_quantity(inputs, input_units=input_units).unit.factor
+        return {k: Decimal(str(v)) * factors[k] for k, v in inputs.items()}, factors[var_name] / out
+
     def get_sensitivity(
         self,
         var_name: str,
@@ -990,71 +1003,73 @@ class MeasurementModel:
         # 2. Known analytical equation patterns
         if self.equation:
             eq_clean = self.equation.strip()
+            values, scale = self._in_base_units(var_name, inputs, input_units)
             if "=" in eq_clean:
                 eq_clean = eq_clean.partition("=")[2].strip()
 
             # Pattern: Sum: X1 + X2
             m_sum = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)\s*\+\s*([A-Za-z_][A-Za-z0-9_]*)", eq_clean)
-            if m_sum:
+            if m_sum and m_sum.group(1) != m_sum.group(2):  # X*X no es X1*X2
                 v1, v2 = m_sum.group(1), m_sum.group(2)
                 if var_name in (v1, v2):
                     note(SensitivityMethod.ANALYTIC.value, "sum: d(X1 + X2)/dXi = 1")
-                    return Decimal("1"), SensitivityMethod.ANALYTIC.value
+                    return scale * Decimal("1"), SensitivityMethod.ANALYTIC.value
 
             # Pattern: Difference: X1 - X2
             m_diff = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)\s*\-\s*([A-Za-z_][A-Za-z0-9_]*)", eq_clean)
-            if m_diff:
+            if m_diff and m_diff.group(1) != m_diff.group(2):  # X*X no es X1*X2
                 v1, v2 = m_diff.group(1), m_diff.group(2)
                 if var_name == v1:
                     note(SensitivityMethod.ANALYTIC.value, "difference: d(X1 - X2)/dX1 = 1")
-                    return Decimal("1"), SensitivityMethod.ANALYTIC.value
+                    return scale * Decimal("1"), SensitivityMethod.ANALYTIC.value
                 elif var_name == v2:
                     note(SensitivityMethod.ANALYTIC.value, "difference: d(X1 - X2)/dX2 = -1")
-                    return Decimal("-1"), SensitivityMethod.ANALYTIC.value
+                    return scale * Decimal("-1"), SensitivityMethod.ANALYTIC.value
 
             # Pattern: Product: X1 * X2
             m_prod = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)", eq_clean)
-            if m_prod:
+            if m_prod and m_prod.group(1) != m_prod.group(2):  # X*X no es X1*X2
                 v1, v2 = m_prod.group(1), m_prod.group(2)
                 if var_name == v1:
-                    note(SensitivityMethod.ANALYTIC.value, "product: d(X1*X2)/dX1 = X2", ((v2, inputs[v2]),))
-                    return inputs[v2], SensitivityMethod.ANALYTIC.value
+                    note(SensitivityMethod.ANALYTIC.value, "product: d(X1*X2)/dX1 = X2", ((v2, values[v2]),))
+                    return scale * values[v2], SensitivityMethod.ANALYTIC.value
                 elif var_name == v2:
-                    note(SensitivityMethod.ANALYTIC.value, "product: d(X1*X2)/dX2 = X1", ((v1, inputs[v1]),))
-                    return inputs[v1], SensitivityMethod.ANALYTIC.value
+                    note(SensitivityMethod.ANALYTIC.value, "product: d(X1*X2)/dX2 = X1", ((v1, values[v1]),))
+                    return scale * values[v1], SensitivityMethod.ANALYTIC.value
 
             # Pattern: Quotient: X1 / X2
             m_div = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)\s*/\s*([A-Za-z_][A-Za-z0-9_]*)", eq_clean)
-            if m_div:
+            if m_div and m_div.group(1) != m_div.group(2):  # X*X no es X1*X2
                 v1, v2 = m_div.group(1), m_div.group(2)
                 if var_name == v1:
-                    note(SensitivityMethod.ANALYTIC.value, "quotient: d(X1/X2)/dX1 = 1/X2", ((v2, inputs[v2]),))
-                    return Decimal("1") / inputs[v2], SensitivityMethod.ANALYTIC.value
+                    note(SensitivityMethod.ANALYTIC.value, "quotient: d(X1/X2)/dX1 = 1/X2", ((v2, values[v2]),))
+                    return scale * (Decimal("1") / values[v2]), SensitivityMethod.ANALYTIC.value
                 elif var_name == v2:
                     note(SensitivityMethod.ANALYTIC.value, "quotient: d(X1/X2)/dX2 = -X1/X2^2",
-                         ((v1, inputs[v1]), (v2, inputs[v2])))
-                    return -inputs[v1] / (inputs[v2] ** 2), SensitivityMethod.ANALYTIC.value
+                         ((v1, values[v1]), (v2, values[v2])))
+                    return scale * (-values[v1] / (values[v2] ** 2)), SensitivityMethod.ANALYTIC.value
 
             # Pattern: Voltage divider: Vin * R2 / (R1 + R2)
-            if "Vin" in inputs and "R1" in inputs and "R2" in inputs and "R1 + R2" in eq_clean:
-                vin = inputs["Vin"]
-                r1 = inputs["R1"]
-                r2 = inputs["R2"]
+            if {"Vin", "R1", "R2"} <= set(inputs) and re.sub(r"\s", "", eq_clean) in ("Vin*R2/(R1+R2)", "Vin*(R2/(R1+R2))", "Vin*R2/(R2+R1)", "Vin*(R2/(R2+R1))"):
+                vin = values["Vin"]
+                r1 = values["R1"]
+                r2 = values["R2"]
                 r_sum = r1 + r2
                 divider = (("Vin", vin), ("R1", r1), ("R2", r2))
                 if var_name == "Vin":
                     note(SensitivityMethod.ANALYTIC.value, "divider: dVout/dVin = R2/(R1 + R2)", divider)
-                    return r2 / r_sum, SensitivityMethod.ANALYTIC.value
+                    return scale * (r2 / r_sum), SensitivityMethod.ANALYTIC.value
                 elif var_name == "R1":
                     note(SensitivityMethod.ANALYTIC.value, "divider: dVout/dR1 = -Vin*R2/(R1 + R2)^2", divider)
-                    return -vin * r2 / (r_sum ** 2), SensitivityMethod.ANALYTIC.value
+                    return scale * (-vin * r2 / (r_sum ** 2)), SensitivityMethod.ANALYTIC.value
                 elif var_name == "R2":
                     note(SensitivityMethod.ANALYTIC.value, "divider: dVout/dR2 = Vin*R1/(R1 + R2)^2", divider)
-                    return vin * r1 / (r_sum ** 2), SensitivityMethod.ANALYTIC.value
+                    return scale * (vin * r1 / (r_sum ** 2)), SensitivityMethod.ANALYTIC.value
 
         # 3. Deterministic Numerical Differentiation (Central Finite Difference)
         x_val = inputs[var_name]
-        step = max(abs(x_val) * Decimal("1e-6"), Decimal("1e-9"))
+        # Relativo al valor: con un mínimo fijo de 1e-9, derivar respecto a 10 pF escritos en F daba cualquier cosa.
+        step = abs(x_val) * Decimal("1e-6") or Decimal("1e-9")
 
         inputs_plus = dict(inputs)
         inputs_plus[var_name] = x_val + step
@@ -1225,6 +1240,31 @@ class GUMResult:
 # 7. GUM Engine: Evaluation & Propagation
 # ==============================================================================
 
+def _effective_dof(
+    names: list[str], inputs: dict[str, InputQuantity], contrib: dict[str, Decimal], corr: CorrelationMatrix, uc: Decimal,
+) -> float:
+    """Welch-Satterthwaite with each set of mutually correlated inputs taken as one contribution.
+
+    Its variance is that of the set, covariances included, and its degrees of freedom the smallest of its members:
+    exact for simultaneous readings (GUM H.2.4, second approach: n - 1), conservative otherwise. Treating them one by
+    one gave less than one degree of freedom, and a coverage factor of 10^9, for the very example of the GUM."""
+    left, denominator = list(names), 0.0
+    while left:
+        group = [left.pop(0)]
+        for a in group:                                       # it grows while it is walked: transitive closure
+            for b in [n for n in left if corr.get_correlation(a, n) != 0]:
+                left.remove(b)
+                group.append(b)
+        nu = min(inputs[n].degrees_of_freedom for n in group)
+        if math.isinf(nu):
+            continue
+        if len(group) == 1:
+            denominator += float(contrib[group[0]]) ** 4 / nu
+        else:
+            denominator += float(sum(contrib[a] * contrib[b] * corr.get_correlation(a, b) for a in group for b in group)) ** 2 / nu
+    return float(uc) ** 4 / denominator if denominator else float("inf")
+
+
 def evaluate_gum(
     model: MeasurementModel,
     inputs: dict[str, InputQuantity],
@@ -1299,21 +1339,8 @@ def evaluate_gum(
 
     # 6. Welch-Satterthwaite formula for effective degrees of freedom
     # nu_eff = u_c^4 / sum( (c_i * u_i)^4 / nu_i )
-    ws_denom = 0.0
-    all_infinite = True
-    for name in sorted_names:
-        dof_i = inputs[name].degrees_of_freedom
-        if not math.isinf(dof_i):
-            all_infinite = False
-            ui_flt = float(ui_contrib[name])
-            if dof_i > 0 and ui_flt != 0:
-                ws_denom += (ui_flt ** 4) / dof_i
-
-    if all_infinite or ws_denom == 0.0:
-        nu_eff = float("inf")
-    else:
-        uc_flt = float(uc)
-        nu_eff = (uc_flt ** 4) / ws_denom
+    # GUM G.4.1 asks for independent X_i: correlated ones enter together, as one contribution.
+    nu_eff = _effective_dof(sorted_names, inputs, ui_contrib, corr, uc)
 
     # 7. Coverage factor k with explicit_k validation (Finding 4)
     if explicit_k is not None:

@@ -44,7 +44,7 @@ def _alterar(x):
 def revisar_segundos_caminos(ops: set[str]) -> tuple[dict, list[str]]:
     """Cada segundo camino coincide en su ejemplo y rechaza todas sus magnitudes alteradas un 7 %."""
     fallos, magnitudes, alteradas_no_vistas = [], 0, []
-    sobran = sorted(set(segundo_camino.SEGUNDOS) - ops)
+    sobran = sorted((set(segundo_camino.SEGUNDOS) | set(segundo_camino.MODOS)) - ops)
     if sobran:
         fallos.append(f"segundos caminos de operaciones inexistentes: {sobran}")
     for op, (funcion, _, tol) in segundo_camino.SEGUNDOS.items():
@@ -67,6 +67,8 @@ def revisar_segundos_caminos(ops: set[str]) -> tuple[dict, list[str]]:
     if alteradas_no_vistas:
         fallos.append(f"alteraciones que no se detectan: {alteradas_no_vistas[:5]}")
     return {"operaciones_con_segundo_camino": len(segundo_camino.SEGUNDOS),
+            # los prueba tests/test_fisica_otros_modos.py con los ejemplos de cada modo
+            "comprobaciones_de_otros_modos": sum(map(len, segundo_camino.MODOS.values())),
             "magnitudes_recalculadas_en_ejemplos": magnitudes}, fallos
 
 

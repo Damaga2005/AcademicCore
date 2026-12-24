@@ -130,20 +130,21 @@ def simular_interrupciones(
     *,
     ciclos_cambio_contexto: int = 2,
 ) -> tuple[EventoInterrupcion, ...]:
-    """Arbitra interrupciones por prioridad y máscara, calculando latencia e inicio de ISR."""
+    """Arbitra interrupciones por prioridad y máscara, calculando latencia e inicio de ISR.
+
+    Una ISR no se corta. Al quedar libre la CPU entra, de las que esperan, la más prioritaria, aunque otra haya llegado antes;
+    con la misma prioridad, la de menor número."""
     if ciclos_cambio_contexto < 0:
         raise ValidationError("INVALID_IO: ciclos_cambio_contexto debe ser >= 0")
     ordenadas = sorted(peticiones, key=lambda p: (p[0], p[2], p[1]))
+    inicio: dict[int, int] = {}
+    esperan = [k for k, p in enumerate(ordenadas) if (mascara_habilitadas >> p[1]) & 1]
     cpu_libre_en = 0
-    eventos: list[EventoInterrupcion] = []
-    for ciclo, irq, prio, dur in ordenadas:
-        habilitada = bool((mascara_habilitadas >> irq) & 1)
-        if not habilitada:
-            eventos.append(EventoInterrupcion(ciclo, irq, prio, True, None, None))
-            continue
-        inicio_atencion = max(ciclo, cpu_libre_en)
-        inicio_isr = inicio_atencion + ciclos_cambio_contexto
-        lat = inicio_isr - ciclo
-        cpu_libre_en = inicio_isr + dur
-        eventos.append(EventoInterrupcion(ciclo, irq, prio, False, inicio_isr, lat))
+    while esperan:
+        ahora = max(cpu_libre_en, min(ordenadas[k][0] for k in esperan))
+        k = min((k for k in esperan if ordenadas[k][0] <= ahora), key=lambda k: (ordenadas[k][2], ordenadas[k][1], ordenadas[k][0]))
+        esperan.remove(k)
+        inicio[k] = ahora + ciclos_cambio_contexto
+        cpu_libre_en = inicio[k] + ordenadas[k][3]
+    eventos = [EventoInterrupcion(ciclo, irq, prio, k not in inicio, inicio.get(k), inicio[k] - ciclo if k in inicio else None) for k, (ciclo, irq, prio, _dur) in enumerate(ordenadas)]
     return tuple(eventos)

@@ -126,7 +126,7 @@ def difusion_arrhenius(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     long_dif = math.sqrt(difusividad * tiempo)
     cociente = math.erfc(x_eval / (2.0 * long_dif)) if long_dif > 0 else (1.0 if x_eval == 0 else 0.0)
     q_reconstruido = -r_gas * temp * math.log(difusividad / d0) if difusividad > 0 else 0.0
-    verificado = math.isclose(q_act, q_reconstruido, rel_tol=1e-9, abs_tol=1e-6)
+    verificado = math.isclose(q_act, q_reconstruido, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="materiales.difusion_arrhenius",
         label="Difusión Arrhenius y perfil erfc",

@@ -91,7 +91,7 @@ def conjunta(tabla: list[list], trace: Trace | None = None) -> dict:
         if py[j] > 0:
             Hxy_y += float(py[j]) * H([P[i][j] / py[j] for i in range(len(P))])
     I = Hx + Hy - Hxy
-    if abs((Hx + Hxy_y) - Hxy) > 1e-9 * max(1.0, Hxy):
+    if abs((Hy + Hxy_y) - Hxy) > 1e-9 * max(1.0, Hxy):
         raise _error("DISCREPANT", "H(X,Y) ≠ H(Y) + H(X|Y)")
     if I < -1e-9:
         raise _error("DISCREPANT", "I < 0")

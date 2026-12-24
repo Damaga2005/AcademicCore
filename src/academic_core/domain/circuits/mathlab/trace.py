@@ -91,6 +91,11 @@ AVISO = "aviso"
 KINDS = (REGLA, METODO, CAMBIO, HIPOTESIS, CONVENCION, VERIFICACION, AVISO)
 
 
+#: el nivel de un paso cuando quien lo escribe no lo dice. En el resumen quedan los métodos elegidos, los cambios de
+#: variable y los avisos; antes todo era ``PASO`` y el resumen salía vacío.
+POR_TIPO = {METODO: RESUMEN, CAMBIO: RESUMEN, AVISO: RESUMEN}
+
+
 _ESCAPES = (("\\", "\\\\"), ("\n", "\\n"), ("\r", "\\r"), ("|", "\\p"), ("=", "\\e"))
 
 
@@ -270,12 +275,14 @@ class Trace:
         conditions: Iterable[str] = (),
         why: str = "",
         alternatives: Iterable[tuple[str, str]] = (),
-        detail: str = PASO,
+        detail: str | None = None,
         uses: Iterable[int] = (),
         latex: str = "",
     ) -> int:
         if kind not in KINDS:
             raise _invalid("BAD_STEP", f"tipo de paso desconocido: {kind!r}")
+        if detail is None:
+            detail = POR_TIPO.get(kind, PASO)
         if detail not in LEVELS:
             raise _invalid("BAD_LEVEL", f"nivel de detalle desconocido: {detail!r}")
         if not rule:

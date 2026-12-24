@@ -277,6 +277,71 @@ class PlotView3D(QWidget):
         x, y, z = p[0] - centro[0], p[1] - centro[1], p[2] - centro[2]
         return self._rota(x, y, z)[2]
 
+    def geometria(self, w: float, h: float):
+        """Lo que se pinta, en píxeles: ``(caras, curvas, ejes)``; todo vacío sin datos.
+
+        ``caras = [(color, [(x, y)×4])]`` de atrás adelante, ``curvas = [(color, tramos)]``
+        y ``ejes = [(nombre, x, y)]`` desde ``(44, h - 30)``. La usan el widget y QML.
+        """
+        import math as _m
+        from academic_core.ui.theme import current_tokens
+        tk = current_tokens()
+        marco = self._marco()
+        if marco is None or w < 80 or h < 80:
+            return [], [], []
+        los, his = marco
+        centro = [(a + b) / 2 for a, b in zip(los, his)]
+        radio = max([b - a for a, b in zip(los, his)] + [1e-9]) / 2
+        escala = min(w, h - 30) / 2 / max(radio, 1e-9) * 0.85
+        ox, oy = w / 2, 30 + (h - 30) / 2
+
+        def proy(pt):
+            return self._proyecta(pt, centro, radio, escala, ox, oy)[:2]
+
+        # mallas: cuadriláteros ordenados de atrás adelante por su profundidad
+        # en vista —con yaw/pitch la z del mundo no ordena nada— y sombreado
+        # plano con la normal también en vista (faro): |n·l| + base
+        caras = []
+        for mi, (_, nu, nv, pts) in enumerate(self.mallas):
+            # mismo color que en la leyenda, que cuenta antes las curvas
+            base = QColor(tk.series[(len(self.curvas) + mi) % len(tk.series)])
+            for iu in range(nu - 1):
+                for iv in range(nv - 1):
+                    quad = [pts[iu * nv + iv], pts[(iu + 1) * nv + iv],
+                            pts[(iu + 1) * nv + iv + 1], pts[iu * nv + iv + 1]]
+                    if any(c != c for q in quad for c in q):
+                        continue
+                    prof = sum(self._profundidad(q, centro) for q in quad) / 4
+                    caras.append((prof, base, quad))
+        caras.sort(key=lambda c: c[0], reverse=True)
+        pintadas = []
+        for _, base, quad in caras:
+            ex = tuple(quad[1][k] - quad[0][k] for k in range(3))
+            ey = tuple(quad[3][k] - quad[0][k] for k in range(3))
+            n = (ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2],
+                 ex[0] * ey[1] - ex[1] * ey[0])
+            vista = self._rota(*n)
+            norma = _m.sqrt(sum(c * c for c in vista)) or 1.0
+            luz = abs(vista[2] / norma) * 0.65 + 0.35
+            r, g, b, _a = base.getRgb()
+            color = QColor(min(int(r * luz), 255), min(int(g * luz), 255), min(int(b * luz), 255))
+            pintadas.append((color.name(), [proy(q) for q in quad]))
+        curvas = []
+        for i, (_, xs, ys, zs) in enumerate(self.curvas):
+            tramo, tramos = [], []
+            for pt in zip(xs, ys, zs):
+                if pt[0] != pt[0] or pt[1] != pt[1] or pt[2] != pt[2]:
+                    tramos.append(tramo)
+                    tramo = []
+                else:
+                    tramo.append(pt)
+            tramos.append(tramo)
+            curvas.append((tk.series[i % len(tk.series)],
+                           [[proy(q) for q in t] for t in tramos if len(t) > 1]))
+        ejes = [(nombre, *self._proyecta(vec, (0, 0, 0), 1.0, 26, 44, h - 30)[:2])
+                for nombre, vec in (("x", (1, 0, 0)), ("y", (0, 1, 0)), ("z", (0, 0, 1)))]
+        return pintadas, curvas, ejes
+
     def mousePressEvent(self, event) -> None:  # noqa: N802 — Qt override
         if event.button() == Qt.MouseButton.LeftButton:
             self._arrastre = (event.position().x(), event.position().y(), self.yaw, self.pitch)
@@ -315,66 +380,22 @@ class PlotView3D(QWidget):
             p.drawText(QRectF(0, 24, w, h - 24), int(Qt.AlignmentFlag.AlignCenter), "Sin datos")
             p.end()
             return
-        los, his = marco
-        centro = [(a + b) / 2 for a, b in zip(los, his)]
-        radio = max([b - a for a, b in zip(los, his)] + [1e-9]) / 2
-        escala = min(w, h - 30) / 2 / max(radio, 1e-9) * 0.85
-        ox, oy = w / 2, 30 + (h - 30) / 2
-
-        def proy(pt):
-            return self._proyecta(pt, centro, radio, escala, ox, oy)
-
-        # mallas: cuadriláteros ordenados de atrás adelante por su profundidad
-        # en vista —con yaw/pitch la z del mundo no ordena nada— y sombreado
-        # plano con la normal también en vista (faro): |n·l| + base
-        caras = []
-        for mi, (_, nu, nv, pts) in enumerate(self.mallas):
-            base = QColor(tk.series[mi % len(tk.series)])
-            for iu in range(nu - 1):
-                for iv in range(nv - 1):
-                    quad = [pts[iu * nv + iv], pts[(iu + 1) * nv + iv],
-                            pts[(iu + 1) * nv + iv + 1], pts[iu * nv + iv + 1]]
-                    if any(c != c for q in quad for c in q):
-                        continue
-                    prof = sum(self._profundidad(q, centro) for q in quad) / 4
-                    caras.append((prof, base, quad))
-        caras.sort(key=lambda c: c[0], reverse=True)
-        for _, base, quad in caras:
-            (x1, y1), (x2, y2), (x3, y3), (x4, y4) = (proy(q)[:2] for q in quad)
-            ex = (quad[1][0] - quad[0][0], quad[1][1] - quad[0][1], quad[1][2] - quad[0][2])
-            ey = (quad[3][0] - quad[0][0], quad[3][1] - quad[0][1], quad[3][2] - quad[0][2])
-            n = (ex[1] * ey[2] - ex[2] * ey[1], ex[2] * ey[0] - ex[0] * ey[2],
-                 ex[0] * ey[1] - ex[1] * ey[0])
-            nv = self._rota(*n)
-            norma = _m.sqrt(sum(c * c for c in nv)) or 1.0
-            luz = abs(nv[2] / norma) * 0.65 + 0.35
-            r, g, b, _ = base.getRgb()
+        caras, curvas, ejes = self.geometria(w, h)
+        for color, puntos in caras:
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(min(int(r * luz), 255), min(int(g * luz), 255), min(int(b * luz), 255)))
-            p.drawPolygon(QPolygonF([QPointF(x1, y1), QPointF(x2, y2),
-                                     QPointF(x3, y3), QPointF(x4, y4)]))
+            p.setBrush(QColor(color))
+            p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in puntos]))
         # curvas encima
-        for i, (_, xs, ys, zs) in enumerate(self.curvas):
-            pen = QPen(QColor(tk.series[i % len(tk.series)]), 2)
+        for color, tramos in curvas:
+            pen = QPen(QColor(color), 2)
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(pen)
-            tramo, tramos = [], []
-            for pt in zip(xs, ys, zs):
-                if pt[0] != pt[0] or pt[1] != pt[1] or pt[2] != pt[2]:
-                    tramos.append(tramo)
-                    tramo = []
-                else:
-                    tramo.append(pt)
-            tramos.append(tramo)
             for t in tramos:
-                if len(t) > 1:
-                    p.drawPolyline(QPolygonF([QPointF(*proy(q)[:2]) for q in t]))
+                p.drawPolyline(QPolygonF([QPointF(x, y) for x, y in t]))
         # ejes abajo a la izquierda (direcciones rotadas, longitud fija)
         bx, by = 44, h - 30
-        for etiqueta, vec, color in (("x", (1, 0, 0), tk.ink), ("y", (0, 1, 0), tk.ink),
-                                    ("z", (0, 0, 1), tk.ink)):
-            x1, y1, _ = self._proyecta(vec, (0, 0, 0), 1.0, 26, bx, by)
-            p.setPen(QColor(color))
+        for etiqueta, x1, y1 in ejes:
+            p.setPen(QColor(tk.ink))
             p.drawLine(QPointF(bx, by), QPointF(x1, y1))
             p.drawText(QRectF(x1 - 8, y1 - 8, 16, 16),
                        int(Qt.AlignmentFlag.AlignCenter), etiqueta)

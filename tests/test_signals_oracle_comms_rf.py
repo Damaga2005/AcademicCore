@@ -52,19 +52,25 @@ def test_line_codes_and_their_spectra():
         assert DG.compute_line_code_psd(code, f, rb=1000.0, amplitude=3.0) == pytest.approx(list(ref), abs=1e-15)
     lines = DG.compute_line_code_psd_result(K.NRZ_UNIPOLAR, f, amplitude=3.0).spectral_lines
     assert lines == [(0.0, 2.25)]
-    assert DG.compute_line_code_psd_result(K.RZ_UNIPOLAR, f, amplitude=3.0).spectral_lines == [(0.0, 9 / 16)]
+    assert DG.compute_line_code_psd_result(K.RZ_UNIPOLAR, f, amplitude=3.0).spectral_lines == [
+        (0.0, 9 / 16), (1000.0, pytest.approx((3 / math.pi / 2) ** 2, rel=1e-12))]  # Fourier de la onda RZ media: A/4·sinc(1/2) = A/(2π)
     t, v = DG.generate_line_code_waveform([1, 0], K.RZ_UNIPOLAR, samples_per_bit=4, amplitude=2.0)
     assert t == [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75] and v == [2.0, 2.0, 0, 0, 0, 0, 0, 0]
     _, v = DG.generate_line_code_waveform([1, 0], K.MANCHESTER, samples_per_bit=4)
     assert v == [-1.0, -1.0, 1.0, 1.0, 1.0, 1.0, -1.0, -1.0]
 
 
+def _exact_gray_qam(M, lin):
+    """Exact Gray square-QAM BER (Cho and Yoon 2002) with scipy's erfc."""
+    side, bits = math.isqrt(M), int(math.log2(M)) // 2
+    return sum((-1) ** (i * 2 ** (k - 1) // side) * (2 ** (k - 1) - (2 * i * 2 ** (k - 1) + side) // (2 * side))
+               * special.erfc((2 * i + 1) * math.sqrt(3 * bits * lin / (M - 1)))
+               for k in range(1, bits + 1) for i in range(side - side // 2 ** k)) / side / bits
+
+
 def test_qam_ber_and_shannon_efficiency():
     for M, db in ((16, 10.0), (64, -3.0)):
-        k, lin = math.log2(M), 10 ** (db / 10)
-        p = 2 * (1 - 1 / math.sqrt(M)) * 0.5 * special.erfc(math.sqrt(3 * k * lin / (M - 1) / 2))
-        ref = (2 * p - p * p) / k  # composición exacta por ejes, dividida por k (Gray)
-        assert DG.ber_square_qam(M, db) == pytest.approx(ref, rel=1e-12)
+        assert DG.ber_square_qam(M, db) == pytest.approx(_exact_gray_qam(M, 10 ** (db / 10)), rel=1e-12)
     for db in (-1.0, 3.0, 20.0):
         eta = DG.shannon_spectral_efficiency(db)
         assert eta == pytest.approx(math.log2(1 + eta * 10 ** (db / 10)), rel=1e-12)

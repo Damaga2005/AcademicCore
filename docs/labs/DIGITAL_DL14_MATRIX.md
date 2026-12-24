@@ -45,7 +45,7 @@ simulación de sus ecuaciones). Servicio `application/digital_contadores.py` y p
 de estados (los no usados y los ilegales con otro borde, no solo con color) y cronograma,
 divisores, rizado y registros. Catálogo en §2.5: el reservado 5 (21 casos de 3 fuentes) se
 pasó una vez sin tocar el motor: 21 coinciden. La frecuencia máxima de un contador de
-rizado **no** tiene caso oficial (§4).
+rizado tiene dos casos oficiales, añadidos después (§2.5 y §4).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13)
 
@@ -397,12 +397,36 @@ En Oakland la habilitación E se modela como un control más (E = 0 conserva con
 | `OAK-F24-HW3-P4` | registro de 4 bits con habilitación, desplazamiento y carga paralela; 17 flancos | `disenar_registro` + `simular_registro` | fila Q impresa | coincide |
 | `OAK-W21-HW3-P4` | el mismo con otras ondas | `disenar_registro` + `simular_registro` | fila Q impresa | coincide |
 
+**Rizado, por la entrada de la pantalla nueva** (`logic_ripple.study`, `tests/test_logic_ripple.py`).
+Fuente: A. K. Maini, *Digital Electronics: Principles, Devices and Applications*, Wiley, 2007,
+cap. 11, págs. 412-471 (`http://ebook.pldworld.com/_ebook/FPGA／HDL/-Examples-/counters and shift
+registers.pdf`, SHA-256 `336ec78fe8f96fc97dc91244c0bd514097e91b87d98a303de909c7af2ab5d187`).
+Retardos en ns; la frecuencia se compara como la escribe la pantalla (6 cifras).
+
+| Caso | Se pide | Respuesta impresa | Programa | Resultado |
+|---|---|---|---|---|
+| `MAI-11.1.1` | f máxima de un rizado LSTTL de 4 bits, 25 ns cada uno | 10 MHz | 10 MHz | coincide |
+| `MAI-E3` | módulo y f de Q3 (fig. 11.5, 1,2 MHz) | 12; 100 kHz | 12; 100 kHz | coincide |
+| `MAI-E4` | contador que solo pasa por 000 y 111 (fig. 11.6) y división de cada salida | f_c/2 las tres | 000, 111; ÷ 2 las tres | coincide |
+| `MAI-E5` | secuencia de la fig. 11.7 | 0000, 1111, 1110 … 0001, 0000 | la misma | coincide |
+| `MAI-P3` | 8 bits en 01111111: cuenta tras 135 pulsos | 00000110 | 00000110 | coincide |
+| `MAI-P5` | f máxima, 4 bits, 25 ns al bajar y 10 al subir | 10 MHz | 10 MHz | coincide |
+| `MAI-P6` | secuencia de la fig. 11.55 | 000 … 110 | la misma | coincide |
+| `MAI-P7` | fig. 11.56, 600 kHz: módulo; f de B; ciclo de trabajo de C | 3; 200 kHz; 0 % | 6; 200 kHz; 50 % | **discrepa**: con el borrado de C al aire, como está dibujado, C cambia cada vez que se borra B |
+| `MAI-P10` | secuencia de la fig. 11.57 y si arranca solo | 000 … 100; no | la misma; no (110 y 111) | coincide |
+| `MAI-P4` | f en el último bit de tres décadas en cascada | 256 Hz | — | sin soporte: 12 biestables y la pantalla admite 8 |
+
+Excluidos: ejemplos 11.1 y 11.2 y problema 2 (no preguntan por un circuito, sino cuántos bits
+o pulsos hacen falta). Además pasan por esta entrada `KUPH-CNT-Q3`, `Q32`, `Q33` y `MUD-17` a
+`MUD-19`, que ya estaban contados arriba.
+
 | Conjunto | En el alcance | Coinciden | Discrepan | Sin soporte | Excluidos |
 |---|---|---|---|---|---|
 | reservado 5 (primera pasada) | 21 | 21 | 0 | 0 | 0 |
+| rizado, Maini cap. 11 | 10 | 8 | 1 | 1 | 3 |
 
-Total DL-14 (cortes 1 a 4): 106 ejemplos oficiales en el alcance, 95 coinciden, 11 discrepan
-y 3 excluidos.
+Total DL-14 (cortes 1 a 4): 116 ejemplos oficiales en el alcance, 103 coinciden, 12 discrepan,
+1 sin soporte y 6 excluidos.
 
 ## 3. Matriz: alcance → implementación → pruebas → estado
 
@@ -421,7 +445,7 @@ y 3 excluidos.
 | Unger sin decidir | `unger_inconclusos`: casos en que la segunda o la tercera casilla no está especificada | — | una tabla hecha a mano; la relación anterior (sin ellos fallaba en 7 de 241 tablas: el valor que la realización da a la «-» crea el riesgo) | hecho |
 | Realización con latches SR | `excitacion_sr`, `desde_latches` | WAT-229, WAT-230, KTH-F12 | S·R = 0 en el contador de paridad | hecho |
 | Mensajes | `fund.e.*` registrados; inglés en `ui/textos_digital_en.py`; módulo en `TX.MODULOS_CON_PLANTILLAS` | — | pruebas DL-13 de mensajes, idioma y vocabulario | hecho |
-| Interfaz de la parte A (modo fundamental) | — | — | — | **no hecho** (solo dominio) |
+| Interfaz de la parte A (modo fundamental) | «Asíncronos» en la pantalla nueva: `application/logic_async.py`, `ui/qml_logic_async.py`, `LogicAsync.qml` | 15 ejercicios de §2 por esa entrada (`tests/test_logic_async.py`); discrepa solo la casilla de `UCSD-38-transicion` | carreras frente a seguir todos los órdenes sin el motor (250 circuitos al azar); 60 tablas, con puertas y con latches, frente a recorridos al azar; pantalla en `tests/test_qml_logic_async.py` | hecho (hasta 3 entradas y 4 variables) |
 | Contador con secuencia arbitraria (parte D) | `contadores.fsm_secuencia`, `disenar_contador` (D, T, JK, SR con `seq.sintesis`; la asignación es «estado = su código») | WUN-1/2, UAH (10 ejercicios) | 144 diseños al azar (12 semillas × 4 biestables × 3 modos): una simulación propia de las ecuaciones (características escritas en la prueba) recorre la secuencia | hecho (corte 2) |
 | Códigos no usados y autoarranque | `AnalisisContador` (`siguiente`, `no_usados` con camino y `entra_en`, `ciclos_ilegales`, `autoarranque`; SR prohibido = `None` y no arranca) | WUN-1/2-no-usados, UAH-10fF-11, UAH-10fST3-9, UAH-13fT3-7, UAH-14sF-13 | siguientes, destinos y ciclos frente a un recorrido por fuerza bruta; Johnson de 3 bits (ciclo 010/101) y anillo de 4, hechos a mano | hecho |
 | Forzar el autoarranque | `disenar_contador(no_usados="inicial" \| "autoarranque" \| código)`; «autoarranque» prueba primero las alternativas mínimas y luego fija, de forma voraz, el siguiente de un no usado cada vez | ODU-largo-DA (todos a 011) | en los 48 diseños «autoarranque» arranca solo y recorre la secuencia; si ya arrancaba, las ecuaciones no cambian (40 secuencias); el exacto nunca cuesta más que el voraz (12 secuencias de 3 y 4 bits) | hecho; el voraz no garantiza el mínimo (para eso, el exacto) |
@@ -438,6 +462,8 @@ y 3 excluidos.
 | Contadores de rizado: diseño y análisis (corte 4) | `rizado.contador_rizado`, `disenar_rizado` (sentido, flanco, módulo N por borrado o carga asíncrona), `analizar_rizado` (simulación con retardos `seq.asincrono`: secuencia asentada, transitorios, falsos decodificados, retardo de cada salida, periodo mínimo y frecuencia máxima) | KUPH-CNT-Q3, Q32, Q33, MUD-17, 18, 19, 22 | regla del sentido (fuente × flanco) en todas las combinaciones; retardos (k+1)·tpd; el límite de asentamiento P/2 = n·tpd; el borrado mod N igual que `A.contador`; módulo N hacia abajo correcto si y solo si N ≤ 2^(n−1) (comprobado n ≤ 4) | hecho; frecuencia máxima **sin caso oficial** (§4) |
 | Registros con biestables (corte 4) | `registros_diseno.disenar_registro` (n ≤ 8, hasta 3 controles, una operación por combinación: conservar, desplazar, cargar, borrar, poner, rotar, complementar; síntesis por bit con D, T, JK o SR), `simular_registro` (evalúa las ecuaciones sintetizadas; entradas no dadas solo si el resultado no depende de ellas) | OAK-F24-HW3-P4, OAK-W21-HW3-P4 | 60 semillas frente a listas de Python; igual que `registros.universal`; con SR nunca S = R = 1 | hecho |
 | Interfaz de contadores (corte 4) | `application/digital_contadores.py` (informes y lectura de textos), pestaña «Contadores» en `ui/digital_contadores_view.py` (diseño con diagrama de estados y cronograma, división, rizado, registros); textos en `textos_digital.py` y en inglés | — | pruebas con `qtbot` en modo *offscreen* (español e inglés); pruebas DL-13 de textos, idioma y vocabulario | hecho; probado solo *offscreen* (§4) |
+| Registros en la pantalla nueva | «Estados», «Registros»: `application/logic_registers.py`, `ui/qml_logic_registers.py`, `LogicRegisters.qml` | el registro de Oakland (Fall 2024), repetido por esa entrada (`tests/test_logic_registers.py`) | 200 registros al azar contra listas de Python desplazadas a mano; largo de los ciclos de seis realimentaciones | hecho; hasta 8 bits y 32 ciclos |
+| Contadores de rizado en la pantalla nueva | «Asíncronos», «Contadores de rizado»: `application/logic_ripple.py`, `ui/qml_logic_ripple.py`, `LogicRipple.qml` | 10 de Maini (8 coinciden, 1 discrepa, 1 sin soporte; §2.5) y 6 repetidos de Kuphaldt y Mudawar | fórmula cerrada del rizado binario; 400 circuitos al azar (2 a 4 biestables T, JK o D, relojes y borrados al azar, retardos distintos al subir y al bajar) contra un simulador de paso fijo escrito en la prueba | hecho; hasta 8 biestables, el mismo retardo para todos, sin setup ni hold; probado solo *offscreen* |
 
 
 ## 4. Lo que no está demostrado
@@ -508,8 +534,12 @@ y 3 excluidos.
 - **Contadores (corte 4).**
   - *Frecuencia máxima del rizado.* `periodo_minimo` toma la convención n·tpd (más el
     tiempo extra que se pase) para que la última etapa se asiente antes del flanco
-    siguiente. Hay otras convenciones (medio periodo, contar el decodificador). **No hay
-    caso oficial**; MUD-19 solo valida los retardos τ, 2τ, 3τ, 4τ.
+    siguiente. Hay otras convenciones (medio periodo, contar el decodificador). Dos
+    respuestas publicadas la usan y coinciden (`MAI-11.1.1` y `MAI-P5`, §2.5), las dos de 4
+    bits y sin borrado.
+  - *Flanco y borrado a la vez.* Hasta el 2026-12-23, un flanco que llegaba justo al
+    activarse una asíncrona más rápida que el biestable podía dejar la salida contra la
+    asíncrona. Lo encontró un simulador independiente; corregido en `asincrono.simular`.
   - *Rizado hacia abajo con módulo N.* La carga asíncrona de N−1 al llegar a todo unos
     solo funciona si N ≤ 2^(n−1): con N mayor el transitorio pasa por códigos que vuelven a
     disparar la carga. El motor lo detecta (`cumple` falso), no lo arregla.
@@ -519,7 +549,8 @@ y 3 excluidos.
   - *Recorrido, divisores y decodificación.* Modelo síncrono ideal; el borrado asíncrono
     actúa al instante (no se calcula la anchura del pulso).
   - *Interfaz.* Probada solo con Qt *offscreen* en Linux, sin usuarios reales ni lector de
-    pantalla. Sigue sin interfaz la parte A (modo fundamental).
+    pantalla. La parte A y los contadores de rizado tienen las suyas, en «Asíncronos», solo en
+    la interfaz nueva.
   - *Validación oficial.* 21 casos de tres fuentes (Kuphaldt, KFUPM ×2, Oakland); varios
     se vieron como prueba de humo (§2.5).
 - **Plataformas y CI.** Solo se ha probado en Linux. La CI está en `digital.yml`, pero no se

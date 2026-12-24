@@ -16,6 +16,7 @@ from fractions import Fraction
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits.calc_dispositivos import _q
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.integracion_lineal import avanza
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
 from academic_core.domain.circuits.circuits.etapas import _cerca
 from academic_core.domain.circuits.units import Quantity, parse_unit
@@ -404,18 +405,8 @@ def calc_zir_zsr(r: str, l: str, c: str, v0: str, vc0: str, il0: str, t: str):
     ok, det = True, ""
     laplace_txt = "Laplace exacto no disponible (polos irracionales o fuera de alcance del motor)"
     with con_precision():
-        # RK4 independiente del dominio s y de la forma cerrada
-        n = 4000
-        h = T / n
-        vc, i = Vc0, Il0
-        f = lambda vc_, i_: (i_ / C, (V0 - R * i_ - vc_) / L)
-        for _ in range(n):
-            k1 = f(vc, i)
-            k2 = f(vc + h / 2 * k1[0], i + h / 2 * k1[1])
-            k3 = f(vc + h / 2 * k2[0], i + h / 2 * k2[1])
-            k4 = f(vc + h * k3[0], i + h * k3[1])
-            vc += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0])
-            i += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])
+        # RK4 de las dos ecuaciones, independiente del dominio s y de la forma cerrada
+        vc = avanza([[0, 1 / C], [-1 / L, -R / L]], [0, V0 / L], [Vc0, Il0], T)[0]
         escala = max(Decimal(1), abs(V0), abs(Vc0), abs(Il0 * (L / C).sqrt()))
         rk = abs(vc - tt) <= Decimal("1e-9") * escala
         lap_ok = True
@@ -429,7 +420,7 @@ def calc_zir_zsr(r: str, l: str, c: str, v0: str, vc0: str, il0: str, t: str):
         except EntradaInvalida:
             pass
         ok = rk and lap_ok
-        det = (f"RK4 de la EDO da {vc}; {laplace_txt}" if ok else
+        det = (f"RK4 de las ecuaciones del circuito da {vc}; {laplace_txt}" if ok else
                f"DIFIERE: RK4 {vc} frente a {tt}; {laplace_txt}")
     return _res(calc, "v_C(t) = ZIR(t) + ZSR(t)",
                 {"ZIR": z, "ZSR": s_, "total": tt, "amortiguamiento": amort,

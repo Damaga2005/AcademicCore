@@ -180,3 +180,15 @@ def test_frecuencias_dominio_y_sin_polo_dominante():
     r = p.calc_frecuencias_bjt("0.04", "100", "1 kohm", "10 kohm", "3 kohm", "1 kohm", "5 kohm",
                                "1 nF", "1 nF", "1 nF", "10 nF", "10 nF")
     assert r.sello.veredicto != VERIFICADO
+
+
+def test_emisor_comun_sin_re_es_con_el_emisor_a_masa():
+    """Sin R_E ni R_s (sus valores por defecto) daba ZeroDivisionError."""
+    sin, cero = p.calc_bjt_configuraciones("ec", "40 mS", "100", "3k"), p.calc_bjt_configuraciones("ec", "0.04", "100", "3k", "0 ohm")
+    assert sin.sello.ok and sin.valor == cero.valor
+    assert sin.valor["Av"] == Decimal("-120") and sin.valor["Rin"] == 2500 and sin.valor["Rout"] == 3000
+
+
+def test_gm_admite_su_unidad_en_todas_las_etapas():
+    args = ("100", "1k", "8.2k", "3k", "1k", "10k", "1 uF", "1 uF", "100 uF", "20 pF", "2 pF")
+    assert p.calc_frecuencias_bjt("40 mS", *args).valor == p.calc_frecuencias_bjt("0.04", *args).valor

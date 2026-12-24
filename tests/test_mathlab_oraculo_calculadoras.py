@@ -2636,47 +2636,135 @@ def test_subespacio_invariante_contra_rango(A, F, es):
 # contraste profundo: ejercicios generados (ML-10)
 # ---------------------------------------------------------------------------
 
+def _lee_sympy(texto):
+    """Lo que escribe el motor, leído por SymPy sin pasar por el motor."""
+    from sympy.parsing.sympy_parser import (convert_xor, implicit_multiplication_application, parse_expr,
+                                            standard_transformations)
+
+    x, s, t, y, n = sp.symbols("x s t y n")
+    plano = re.sub(r"√(\d+)", r"sqrt(\1)", str(texto))
+    for a, b in (("·", "*"), ("−", "-"), ("²", "^2"), ("³", "^3"), ("π", "pi"), ("√", "sqrt")):
+        plano = plano.replace(a, b)
+    plano = re.sub("[⁰¹⁴⁵⁶⁷⁸⁹]+", lambda m: "^" + m[0].translate(str.maketrans("⁰¹⁴⁵⁶⁷⁸⁹", "01456789")), plano)
+    plano = re.sub(r"\|([^|]+)\|", r"(Abs(\1))", plano)
+    loc = {"x": x, "s": s, "t": t, "y": y, "n": n, "sen": sp.sin, "ln": sp.log, "arctan": sp.atan, "arcsen": sp.asin, "i": sp.I, "tg": sp.tan,
+           **{f"Y{k}": sp.Symbol(f"Y{k}") for k in range(3)}}
+    return parse_expr(plano, local_dict=loc, transformations=(*standard_transformations, convert_xor, implicit_multiplication_application))
+
+
+def _mismo_valor(a, b, var=None) -> bool:
+    d = a - b
+    if var is None or not d.free_symbols:
+        return abs(complex(sp.N(d))) < 1e-9
+    return sp.simplify(d) == 0 or all(abs(complex(sp.N(d.subs(var, sp.Rational(k, 7))))) < 1e-9 for k in (3, 10, 16, 23, 31))
+
+
+def _oraculo(ex) -> bool:
+    """Resuelve el ejercicio con SymPy y NumPy, a partir de lo que se le pidió al motor."""
+    op, e = ex.origen
+    x, s, t = sp.symbols("x s t")
+    lee = _lee_sympy
+    calculo = e.get("calculo") if isinstance(e, dict) else None
+    if op == "limite":
+        punto = {"oo": sp.oo, "-oo": -sp.oo}.get(str(e["punto"])) or lee(e["punto"])
+        return _mismo_valor(lee(ex.solucion), sp.limit(lee(e["expr"]), x, punto))
+    if op == "derivar":
+        v = sp.Symbol(e["var"])
+        return _mismo_valor(lee(ex.solucion), sp.diff(lee(e["expr"]), v, e.get("orden", 1)), v)
+    if op == "primitiva":
+        return _mismo_valor(sp.diff(lee(ex.solucion).replace(sp.Abs, lambda a: a), x), lee(e["expr"]), x)
+    if op in ("integrar", "impropia"):
+        f, a, b = (e["integrando"], e["desde"], e["hasta"]) if op == "integrar" else (e["expr"], e["a"], e["b"])
+        lim = [{"oo": sp.oo, "-oo": -sp.oo}.get(str(v)) or lee(v) for v in (a, b)]
+        return _mismo_valor(lee(ex.solucion), sp.Integral(lee(f), (x, *lim)).evalf(20))
+    if op == "resolver":
+        izq, der = str(e).split("=")
+        esperadas = sp.solveset(lee(izq) - lee(der), x, sp.S.Reals)
+        mias = [lee(v) for v in (ex.solucion if isinstance(ex.solucion, list) else [ex.solucion])]
+        return len(esperadas) == len(mias) and all(any(_mismo_valor(m, v) for v in esperadas) for m in mias)
+    if op == "complejo":
+        texto = str(e)
+        return _mismo_valor(lee(ex.solucion), lee(texto)) if not texto.lstrip().startswith("{") else False
+    if op == "serie":
+        n = sp.Symbol("n")
+        f = sp.lambdify(n, lee(e["termino"]), "mpmath")
+        import mpmath
+        return abs(complex(mpmath.nsum(f, [e["n0"], mpmath.inf])) - complex(sp.N(lee(ex.solucion)))) < 1e-7
+    if op == "multivar":
+        vs = [sp.Symbol(v) for v in e["vars"]]
+        f = lee(e["expr"])
+        if calculo == "direccional":
+            u = [sp.Integer(k) for k in e["direccion"]]
+            return _mismo_valor(lee(ex.solucion), sum(sp.diff(f, v).subs({w: e["punto"][str(w)] for w in vs}) * k for v, k in zip(vs, u)) / sp.sqrt(sum(k * k for k in u)))
+        if calculo == "lagrange":
+            lam, g = sp.Symbol("lam"), lee(e["ligadura"])
+            sols = sp.solve([sp.diff(f - lam * g, v) for v in vs] + [g], [*vs, lam], dict=True)
+            return any(all(_mismo_valor(sol[v], lee(q)) for v, q in zip(vs, fila)) for sol in sols for fila in ex.solucion)
+    if op == "edo":
+        y = sp.Function("y")
+        izq, der = e["ecuacion"].split("=")
+        orden = 2 if "y\'\'" in izq else 1
+        sol = lee(ex.solucion)
+        def pon(texto):
+            Y = [sp.Symbol(f"Y{k}") for k in range(3)]
+            for k in (2, 1):
+                texto = texto.replace("y" + "'" * k, f"Y{k}")
+            texto = re.sub(r"\by\b", "Y0", texto)
+            return lee(re.sub(r"\bx\b", "t", texto)).subs({Y[k]: sp.diff(sol, t, k) for k in range(3)})
+        return _mismo_valor(pon(izq), pon(der), t) and all(_mismo_valor(sp.diff(sol, t, k).subs(t, 0), lee(v)) for k, v in enumerate(e["iniciales"][:orden]))
+    if op == "laplace":
+        s_ = sp.Symbol("s", positive=True)
+        t_ = sp.Symbol("t", positive=True)
+        f, F = (e["f"], ex.solucion) if calculo == "directa" else (ex.solucion, e["F"])
+        return _mismo_valor(sp.laplace_transform(lee(f).subs(t, t_), t_, s_, noconds=True), lee(F).subs(s, s_), s_)
+    if op in ("lineal", "espacios"):
+        M = sp.Matrix(e["matriz"]) if "matriz" in e else None
+        num = lambda filas: sp.Matrix([[lee(v) for v in fila] for fila in filas])  # noqa: E731
+        if calculo == "determinante":
+            return _mismo_valor(lee(ex.solucion), M.det())
+        if calculo == "autovalores":
+            return sorted(lee(v) for v in ex.solucion) == sorted(M.eigenvals())
+        if calculo == "gram_schmidt":
+            Q, V_ = np.array(num(ex.solucion), float), np.array(e["vectores"], float)
+            G = Q @ Q.T
+            r = np.linalg.matrix_rank
+            return (np.allclose(G, np.eye(len(G))) if ex.propiedad == "ortonormal" else np.allclose(G, np.diag(np.diag(G)))) and r(np.vstack([Q, V_])) == r(V_) == len(Q)
+        esperado = {"rango": lambda: sp.Integer(M.rank()), "multiplicar": lambda: M * sp.Matrix(e["B"]), "inversa": lambda: M.inv(),
+                    "cramer": lambda: M.solve(sp.Matrix(e["b"])).T,
+                    "proyeccion": lambda: (lambda H: sp.Matrix([e["v"]]) * H.T * (H * H.T).inv() * H)(sp.Matrix(e["H"])),
+                    "cambio_base": lambda: sp.Matrix([e["coords"]]) * sp.Matrix(e["B1"]) * sp.Matrix(e["B2"]).inv()}[calculo]()
+        return lee(ex.solucion) == esperado if calculo == "rango" else num(ex.solucion) == esperado
+    if op == "probabilidad":
+        v = lee(ex.solucion)
+        if calculo == "combinatoria":
+            return v == {"combinaciones": sp.binomial, "variaciones": sp.ff}[e["tipo"]](e["n"], e["k"])
+        if calculo == "binomial":
+            p = sp.Rational(e["p"])
+            return v == sp.binomial(e["n"], e["k"]) * p**e["k"] * (1 - p) ** (e["n"] - e["k"])
+        if calculo == "bayes":
+            junta = {k: sp.Rational(e["previas"][k]) * sp.Rational(e["verosimilitudes"][k]) for k in e["previas"]}
+            return v == junta["A"] / sum(junta.values())
+    if op == "modular":
+        v = int(ex.solucion)
+        if calculo == "inverso":
+            return v * e["a"] % e["n"] == 1 and 0 < v < e["n"]
+        if calculo == "potencia":
+            return v == pow(e["a"], e["e"], e["n"])
+        if calculo == "chino":
+            total = int(np.prod(e["modulos"]))
+            return v == next(k for k in range(total) if all((k - r) % m == 0 for r, m in zip(e["restos"], e["modulos"])))
+    raise AssertionError(f"sin oráculo para {op} · {calculo}")   # una forma nueva sin contraste no pasa
+
+
+@pytest.mark.parametrize("dificultad", ["facil", "media", "dificil"])
 @pytest.mark.parametrize("semilla", range(1, 13))
-def test_ejercicios_generados_tienen_la_solucion_correcta(semilla):
+def test_ejercicios_generados_tienen_la_solucion_correcta(semilla, dificultad):
     from academic_core.domain.circuits.mathlab import ejercicios as E
 
-    x, s, t = sp.symbols("x s t")
     for tema in E.TEMAS:
-        ex = E.genera(tema, semilla=semilla)             # antes: DEPENDENT con vectores ligados
-        d = ex.datos
+        ex = E.genera(tema, dificultad, semilla)
         assert "‬" not in ex.enunciado, ex.enunciado
-        if tema == "derivadas":
-            f = sp.sympify(d["expr"].replace("^", "**"))
-            assert sp.simplify(sp.sympify(ex.solucion.replace("^", "**")) - sp.diff(f, x)) == 0
-            assert "*1" not in ex.solucion, ex.solucion
-        elif tema == "integrales":
-            f = sp.sympify(d["integrando"].replace("^", "**"))
-            assert sp.Rational(ex.solucion) == sp.integrate(f, (x, d["desde"], d["hasta"]))
-        elif tema == "algebra lineal":
-            assert sp.Rational(ex.solucion) == sp.Matrix(d["matriz"]).det()
-        elif tema == "ecuaciones":
-            assert sp.Rational(ex.solucion) * d["a"] == d["b"]
-        elif tema == "limites":
-            # se contrasta contra SymPy la forma que salió, no una fija: el
-            # generador reparte entre varias y todas tienen que ser ciertas.
-            # locals traduce el «sen» y el «ln» del motor; los símbolos son los
-            # del test, no los de bonito_sympy, que serian otros objetos.
-            loc = {"x": x, "sen": sp.sin, "cos": sp.cos, "ln": sp.log, "exp": sp.exp}
-            f = sp.sympify(d["expr"].replace("^", "**").replace("·", "*"), locals=loc)
-            esperado = sp.limit(f, x, d["b"])
-            got = sp.sympify(ex.solucion.replace("^", "**").replace("·", "*"), locals=loc)
-            assert sp.simplify(got - esperado) == 0, (ex.id, ex.enunciado)
-        elif tema == "espacios vectoriales":
-            Q = np.array(ex.solucion, float)
-            V_ = np.array(d["vectores"], float)
-            assert np.allclose(Q @ Q.T, np.eye(2))
-            assert np.linalg.matrix_rank(np.vstack([Q, V_])) == np.linalg.matrix_rank(V_)
-        elif tema == "transformadas":
-            loc = {"t": t, "s": s, "sen": sp.sin, "cos": sp.cos, "exp": sp.exp}
-            F = sp.laplace_transform(sp.sympify(d["f"].replace("^", "**"), locals=loc),
-                                      t, s, noconds=True)
-            sol = sp.sympify(ex.solucion.replace("^", "**").replace("·", "*"), locals=loc)
-            assert sp.simplify(sol - F) == 0, (ex.id, ex.enunciado)
+        assert _oraculo(ex), (tema, dificultad, semilla, ex.origen, ex.solucion)
 
 
 def test_corrector_acepta_la_solucion_y_rechaza_otra():

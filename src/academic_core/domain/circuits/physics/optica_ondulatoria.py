@@ -17,6 +17,8 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics import modos_inversos
+from academic_core.domain.circuits.physics.bessel import cero_bessel
+from academic_core.domain.circuits.physics.contraste import contraste, integral
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     NUMERIC_ONLY,
@@ -142,7 +144,14 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
             grosor_minimo_t = longitud_onda / (2.0 * n_film)
             tipo_recubrimiento = "media_onda"
 
-        sello = Seal(VERIFIED, "pelicula_delgada.antirreflectante", f"t_min={grosor_minimo_t*1e9:.1f} nm")
+        # lo que refleja la lámina, con sus dos caras y todos los rebotes: en ese grosor no hay otro menor antes
+        def _refleja(indice: float, grosor: float) -> float:
+            uno, dos = (n_aire - indice) / (n_aire + indice), (indice - n_substrato) / (indice + n_substrato)
+            vuelta = cmath.exp(-4j * math.pi * indice * grosor / longitud_onda)
+            return abs((uno + dos * vuelta) / (1.0 + uno * dos * vuelta)) ** 2
+
+        menor = min(_refleja(n_film, grosor_minimo_t * k / 200.0) for k in range(1, 260))
+        sello = contraste("pelicula_delgada.antirreflectante", f"t_min={grosor_minimo_t*1e9:.1f} nm", (_refleja(n_film, grosor_minimo_t), menor, 1.0), (_refleja(n_film_optimo, longitud_onda / (4.0 * n_film_optimo)), 0.0, 1.0))
 
         return {
             "valores": {
@@ -176,10 +185,10 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
         if ancho_a <= 0 or D_pantalla <= 0:
             raise error("BAD_INPUT", "Ancho de rendija a y distancia D deben ser positivos")
 
-        # Primer mínimo de difracción: a * sin(theta) = lambda => theta_1 = lambda / a
-        if longitud_onda > ancho_a:
-            raise error("PHYSICAL_LIMIT", "rendija más estrecha que la longitud de onda: no hay primer mínimo")
-        theta_min_rad = longitud_onda / ancho_a
+        # Primer mínimo de difracción: a * sin(theta) = lambda
+        if longitud_onda >= ancho_a:
+            raise error("BAD_INPUT", "La rendija tiene que ser más ancha que la longitud de onda: si no, no hay ningún mínimo")
+        theta_min_rad = math.asin(longitud_onda / ancho_a)
         ancho_angular_central_rad = 2.0 * theta_min_rad
         ancho_lineal_central_m = 2.0 * D_pantalla * math.tan(theta_min_rad)
 
@@ -195,7 +204,17 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
             else:
                 intensidad_theta = I0
 
-        sello = Seal(VERIFIED, "fraunhofer.rendija_simple", f"W_central={ancho_lineal_central_m*1e3:.2f} mm")
+        # Huygens: la suma de las ondas de cada punto de la rendija; en el primer mínimo tiene que ser cero
+        def _suma(seno: float) -> float:
+            vueltas = ancho_a * seno / longitud_onda
+            trozos = 20 + min(20000, int(2 * abs(vueltas)))
+            return math.hypot(integral(lambda x: math.cos(2 * math.pi * vueltas * x), -0.5, 0.5, trozos), integral(lambda x: math.sin(2 * math.pi * vueltas * x), -0.5, 0.5, trozos))
+
+        seno_min = longitud_onda / ancho_a
+        pares = [(_suma(math.sin(theta_min_rad)), 0.0, 1.0), (ancho_lineal_central_m, 2.0 * D_pantalla * seno_min / math.sqrt((1.0 - seno_min) * (1.0 + seno_min)))]
+        if intensidad_theta is not None:
+            pares.append((intensidad_theta, I0 * _suma(math.sin(theta_test_rad)) ** 2, I0))
+        sello = contraste("fraunhofer.rendija_simple", f"W_central={ancho_lineal_central_m*1e3:.2f} mm", *pares)
 
         return {
             "valores": {
@@ -224,7 +243,8 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
         theta_airy_rad = 1.22 * (longitud_onda / diametro_D)
         theta_airy_arcsec = math.degrees(theta_airy_rad) * 3600.0
 
-        sello = Seal(VERIFIED, "airy.criterio_rayleigh", f"theta_R={theta_airy_arcsec:.2f} arcsec")
+        # el 1,22 es el primer cero de la función de Bessel J₁ entre π (1,2197), redondeado
+        sello = contraste("airy.criterio_rayleigh", f"theta_R={theta_airy_arcsec:.2f} arcsec", (theta_airy_rad, cero_bessel(1, 1) / math.pi * longitud_onda / diametro_D), rel=1e-3)
         return {
             "valores": {
                 "angulo_resolucion_rayleigh_rad": theta_airy_rad,
@@ -277,7 +297,15 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
                 resolucion["resolucion_longitud_onda_minima_m"] = longitud_onda / poder_resolucion_R
 
         texto_R = f"R={resolucion['poder_resolucion_R']}" if resolucion else "R sin calcular (falta N)"
-        sello = Seal(VERIFIED, "xarxa.resolucio_cromatica", texto_R)
+        # en ese ángulo, las ondas de las líneas llegan todas a una: la suma de cincuenta vale cincuenta
+        pares = [(min(1.0, abs(sin_theta_m)), 1.0)]          # el orden no existe: pediría un seno mayor que 1
+        if orden_posible:
+            vueltas = d_red * math.sin(math.radians(theta_m_deg)) / longitud_onda
+            pares = [(abs(sum(cmath.exp(2j * math.pi * vueltas * k) for k in range(50))), 50.0), (vueltas, float(orden_m), 1.0)]
+        if resolucion and resolucion["poder_resolucion_R"] > 0:      # Rayleigh: con λ + Δλ se retrasa una vuelta más en toda la red
+            otra = longitud_onda + resolucion["resolucion_longitud_onda_minima_m"]
+            pares.append((abs(orden_m) * N_lineas_totales * otra / longitud_onda - abs(orden_m) * N_lineas_totales, 1.0, 1e-3 * abs(orden_m) * N_lineas_totales))
+        sello = contraste("xarxa.resolucio_cromatica", texto_R, *pares, rel=1e-8)
         return {
             "valores": {
                 "espaciado_red_d_m": d_red,
@@ -363,7 +391,9 @@ def calculadora_polaritzacio_malus_brewster(entrada: dict[str, Any], traza: Trac
         # Ángulo transmitido en Brewster: theta_t = 90° - theta_B
         theta_t_deg = 90.0 - theta_B_deg
 
-        sello = Seal(VERIFIED, "brewster.polaritzacio_total", f"theta_B={theta_B_deg:.2f}°")
+        # Fresnel: a ese ángulo no se refleja nada de la onda con E en el plano; y Snell da el otro ángulo
+        entra, sale = math.cos(theta_B_rad), math.cos(math.radians(theta_t_deg))
+        sello = contraste("brewster.polaritzacio_total", f"theta_B={theta_B_deg:.2f}°", (n1 * sale, n2 * entra, n1 + n2), (n1 * math.sin(theta_B_rad), n2 * math.sin(math.radians(theta_t_deg))))
         return {
             "valores": {
                 "angulo_brewster_deg": theta_B_deg,
@@ -461,13 +491,16 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         # P45 = 1/2(P0 + P90) + sqrt(P0 * P90) * cos(Delta_phi)
         denom = math.sqrt(P0 * P90) if P0 > 0 and P90 > 0 else 1.0
         cos_dphi = (P45 - 0.5 * (P0 + P90)) / denom
-        if min(P0, P90, P45) < 0 or abs(cos_dphi) > 1.0 + 1e-3:
-            raise error("PHYSICAL_LIMIT", f"medidas incompatibles: cos(desfase) = {cos_dphi:.3f} fuera de [-1, 1]")
+        if abs(cos_dphi) > 1.0 + 1e-3 or min(P0, P90, P45) < 0:
+            raise error("PHYSICAL_LIMIT", "Esas tres potencias no pueden salir de una misma onda: la de 45° tiene que estar entre (√P0 − √P90)²/2 y (√P0 + √P90)²/2")
         cos_dphi_clamped = max(-1.0, min(1.0, cos_dphi))
         delta_phi_rad = math.acos(cos_dphi_clamped)
         P_total_w_m2 = P0 + P90
 
-        sello = Seal(VERIFIED, "polaritzacio.inversio_stokes", f"P_tot={P_total_w_m2:.3f} W/m2, cos(phi)={cos_dphi:.3f}")
+        # de vuelta: la onda hallada, pasada por los tres polarizadores
+        onda = (E1_mag, E2_mag * cmath.exp(1j * delta_phi_rad))
+        por = [abs(onda[0] * math.cos(g) + onda[1] * math.sin(g)) ** 2 / (2.0 * eta) for g in (0.0, math.pi / 2.0, math.pi / 4.0)]
+        sello = contraste("polaritzacio.inversio_stokes", f"P_tot={P_total_w_m2:.3f} W/m2, cos(phi)={cos_dphi:.3f}", *((p, q, P_total_w_m2) for p, q in zip((P0, P90, P45), por)), rel=2e-6)
         return {
             "valores": {
                 "E1_modulo_V_m": E1_mag,
@@ -557,7 +590,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         tipo_polarizacion = "lineal"
         sentido_giro = "lineal"
         AR = float("inf")
-        psi_deg = math.degrees(math.atan2(abs(E2), abs(E1)))
+        psi_deg = math.degrees(math.atan2(math.copysign(abs(E2), math.cos(phi_rad)), abs(E1)))   # en contrafase, hacia el otro lado
     elif math.isclose(abs(E1), abs(E2), rel_tol=0.03) and math.isclose(abs(math.cos(phi_rad)), 0.0, abs_tol=0.03):
         tipo_polarizacion = "circular"
         sentido_giro = "circular_a_izquierdas" if math.sin(phi_rad) > 0 else "circular_a_derechas"
@@ -703,6 +736,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
             "trazado_etapas": trazado_etapas,
         },
         "unidades": {
+            "re": "V/m", "im": "V/m", **{f"stokes_S{i}": "V²/m²" for i in range(4)},
             "desfase_phi_deg": "°",
             "inclinacion_eje_mayor_psi_deg": "°",
             "potencia_inicial_W_m2": "W/m²",

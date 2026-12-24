@@ -132,6 +132,9 @@ def calc_dimensional(ecuacion: str, valores: str):
     except Exception as exc:
         raise EntradaInvalida(
             f"incoherente en este punto: {exc}") from None
+    dado = env.get(eq.output)
+    if dado is not None and dado.dimension != q1.dimension:
+        raise EntradaInvalida(f"no casa: {eq.output} está en {dado.unit.symbol} y la fórmula da {q1.unit.symbol}")
     # segundo camino: todo ×10 tiene que dar la misma dimensión
     env2 = {k: Quantity(v.value * 10, v.unit) for k, v in env.items()}
     try:
@@ -141,11 +144,12 @@ def calc_dimensional(ecuacion: str, valores: str):
                     ecuacion, t, False,
                     f"al ×10 falla: {exc}", "")
     t.anade("dimensional", f"{ecuacion} en {valores}",
-            despues=f"{q1} [{q1.dim_name}]",
+            despues=f"{q1.value} {q1.unit.symbol}",
             motivo="si las dimensiones no casan, el motor lo dice")
     ok = q2.dimension == q1.dimension
     return _res(calc, "coherencia",
-                {"dimension": q1.dim_name, "valor": q1.value},
+                {"dimension": q1.dim_name, "valor": q1.value, "unidad": q1.unit.symbol,
+                 "coincide": None if dado is None else dado.to_base() == q1.to_base()},
                 ecuacion, t, ok,
                 f"misma dimensión {q1.dim_name} al ×10" if ok
                 else "la dimensión CAMBIA al ×10", "")
@@ -179,14 +183,13 @@ def calc_cifras(valor: str, unidad: str, cifras: str):
     t.anade("cifras", f"{n} cifras (mitad arriba)",
             despues=f"{r} {unidad}",
             motivo="el resultado no puede ser más fino que el dato")
-    # segundo camino: el resultado tiene N cifras (sin ceros de relleno)
+    # segundo camino: con fracciones, r es múltiplo del último puesto y está a medio puesto o menos del dato
     if r == 0:
         ok, det = True, "el cero no tiene cifras que contar"
     else:
-        lleva = len(r.normalize().as_tuple().digits)
-        ok = lleva == n
-        det = f"recuento: {lleva} cifras" if ok else (
-            f"recuento: {lleva}, se pedían {n}")
+        puesto = Fraction(10) ** (d.copy_abs().adjusted() - n + 1)
+        ok = (Fraction(r) / puesto).denominator == 1 and abs(Fraction(r) - Fraction(d)) * 2 <= puesto
+        det = f"recuento: {n} cifras, a medio puesto o menos del dato" if ok else "el redondeo NO es el de esas cifras"
     return _res(calc, f"{n} cifras", {"redondeo": r},
                 f"{valor} [{unidad}]", t, ok, det, unidad)
 

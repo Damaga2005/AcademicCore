@@ -14,13 +14,15 @@ import sys
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation
 from PySide6.QtWidgets import QGraphicsOpacityEffect
 
+from . import theme
+
 # Motion tokens (DESIGN-SYSTEM-2026 §2.4), milliseconds.
 FAST, BASE, SLOW = 100, 140, 180
 
 
 def reduced_motion() -> bool:
-    """True when the user turned animations off (Windows setting or env override)."""
-    if os.environ.get("ACORE_REDUCE_MOTION") == "1":
+    """True when the user turned animations off (Ajustes, Windows setting or env override)."""
+    if os.environ.get("ACORE_REDUCE_MOTION") == "1" or not theme.saved_motion():
         return True
     if sys.platform != "win32":
         return False

@@ -37,7 +37,8 @@ class AcademicIO:
                 "assignments": [a.__dict__ for a in acts["assignments"]],
                 "exams": [{**e.__dict__, "day": e.day.isoformat() if e.day else None}
                           for e in acts["exams"]],
-                "projects": [p.__dict__ for p in acts["projects"]],
+                "projects": [{**p.__dict__, "workspace": self.app.projects.snapshot(p.stable_id)}
+                             for p in acts["projects"]],
                 "labs": [{**lb.__dict__, "day": lb.day.isoformat() if lb.day else None}
                          for lb in acts["labs"]],
                 "tasks": [{**t.__dict__, "day": t.day.isoformat() if t.day else None}
@@ -138,6 +139,11 @@ class AcademicIO:
                     p.get("milestones", []), p.get("links", []),
                     p.get("status", "planned"), p.get("weight"),
                     p.get("score"), p.get("notes", ""))), "project")
+                if p.get("workspace"):
+                    def _workspace(p=p):
+                        missing = self.app.projects.restore_snapshot(p["stable_id"], p["workspace"])
+                        errors.extend(f"project file: {n}: su contenido no está en este equipo" for n in missing)
+                    ok(1, _workspace, "project_workspace")
             for lb in s.get("labs", []):
                 ok(1, lambda lb=lb: pl.add_lab(E.Lab(
                     lb["stable_id"], sid, lb["title"], lb.get("description", ""),

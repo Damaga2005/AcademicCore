@@ -343,6 +343,40 @@ def compara_circuitos(a: Circuit, b: Circuit) -> tuple[str, ...]:
     return tuple(out)
 
 
+def cambios_circuitos(a: Circuit, b: Circuit) -> tuple[tuple[str, str], ...]:
+    """Lo mismo que :func:`compara_circuitos` con el valor de antes y el de después.
+
+    ``(op, texto)`` con op ``+`` (nuevo), ``-`` (quitado) o ``~`` (cambiado).
+    """
+    ca = {c.ref.upper(): c for c in a.components}
+    cb = {c.ref.upper(): c for c in b.components}
+    renombrados = _casa_renombrados({r: ca[r] for r in ca if r not in cb},
+                                    {r: cb[r] for r in cb if r not in ca})
+    casados = {r for par in renombrados for r in par}
+    out = [("~", f"{r} pasa a llamarse {s}") for r, s in renombrados]
+    out += [("-", f"{r} {_valor(ca[r])}".strip()) for r in sorted(set(ca) - set(cb) - casados)]
+    out += [("+", f"{r} {_valor(cb[r])}".strip()) for r in sorted(set(cb) - set(ca) - casados)]
+    for r in sorted(set(ca) & set(cb)):
+        x, y = ca[r], cb[r]
+        if x.type.upper() != y.type.upper():
+            out.append(("~", f"{r}: tipo {x.type} → {y.type}"))
+        if _valor(x) != _valor(y):
+            out.append(("~", f"{r}: {_valor(x) or 'sin valor'} → {_valor(y) or 'sin valor'}"))
+        if x.pins != y.pins:
+            out.append(("~", f"{r}: cambian sus conexiones"))
+        antes, ahora = x.parameters or {}, y.parameters or {}
+        for k in sorted(set(antes) | set(ahora)):
+            if antes.get(k) != ahora.get(k):
+                out.append(("~", f"{r}: {k} {antes.get(k, '—')} → {ahora.get(k, '—')}"))
+    if a.notes != b.notes:
+        out.append(("~", "notas"))
+    return tuple(out)
+
+
+def _valor(c: Component) -> str:
+    return c.value.compact().replace("ohm", "Ω") if c.value is not None else ""
+
+
 def _diferencias_componentes(a: Circuit, b: Circuit) -> list[str]:
     """Altas, bajas, renombrados y cambios de las piezas de dos circuitos."""
     out: list[str] = []

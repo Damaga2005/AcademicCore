@@ -16,6 +16,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     error,
     num,
@@ -87,7 +88,7 @@ def teorema_konig_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         Ek_directa += 0.5 * m * sum(c * c for c in v)
 
     disc = abs(Ek_konig - Ek_directa)
-    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, Ek_directa) else DISCREPANT, "suma_directa_energias_cineticas", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(Ek_konig, Ek_directa) else DISCREPANT, "suma_directa_energias_cineticas", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -150,7 +151,7 @@ def energia_solido_rodante(entrada: dict[str, Any], traza: Trace) -> dict[str, A
 
     # Segundo camino independiente: balance E_kT + E_kR == m*g*h
     disc = abs(E_potencial - Ek_total)
-    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, E_potencial) else DISCREPANT, "conservacion_energia_mecanica_integral", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(E_potencial, Ek_total) else DISCREPANT, "conservacion_energia_mecanica_integral", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -222,6 +223,8 @@ def colision_dos_cuerpos_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     Ek_i = 0.5 * m1 * (v1i ** 2) + 0.5 * m2 * (v2i ** 2)
     Ek_f = 0.5 * m1 * (v1f ** 2) + 0.5 * m2 * (v2f ** 2)
     delta_Ek = Ek_f - Ek_i
+    if abs(delta_Ek) <= 1e-12 * (Ek_i + Ek_f):              # restos de redondeo en un choque elástico
+        delta_Ek = 0.0
 
     # Pérdida teórica mediante masa reducida
     delta_Ek_teorica = -0.5 * (1.0 - e ** 2) * mu * ((v1i - v2i) ** 2)
@@ -242,7 +245,7 @@ def colision_dos_cuerpos_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     disc_e = abs(delta_Ek - delta_Ek_teorica)
     disc = math.hypot(disc_p, disc_e)
 
-    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(p_inicial), Ek_i) else DISCREPANT, "conservacion_momento_y_masa_reducida", f"error_p={disc_p:.2e}, error_E={disc_e:.2e}")
+    sello = Seal(VERIFIED if iguales(p_inicial, p_final, escala=abs(m1 * v1i) + abs(m2 * v2i)) and iguales(delta_Ek, delta_Ek_teorica, escala=0.5 * m1 * v1i**2 + 0.5 * m2 * v2i**2) else DISCREPANT, "conservacion_momento_y_masa_reducida", f"error_p={disc_p:.2e}, error_E={disc_e:.2e}")
 
     return {
         "valores": {
@@ -310,7 +313,7 @@ def colision_masa_pesada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     u_xf = -e * u_xi
     v_xf_camino2 = u_xf + V0_x
     disc = abs(v_xf - v_xf_camino2)
-    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(v_xf)) else DISCREPANT, "transformada_galileana_relativa", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(v_xf, v_xf_camino2) else DISCREPANT, "transformada_galileana_relativa", f"error={disc:.2e}")
 
     return {
         "valores": {
@@ -417,7 +420,7 @@ def choque_con_muelle_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     p_f = m1 * v1f + m2 * v2f
     disc_p = abs(p_i - p_f)
 
-    sello = Seal(VERIFIED if (disc_konig <= 1e-9 * max(1.0, E_tot) and disc_p <= 1e-9 * max(1.0, abs(p_i))) else DISCREPANT, "teorema_konig_y_conservacion_momento", f"err_E={disc_konig:.2e}, err_p={disc_p:.2e}")
+    sello = Seal(VERIFIED if (iguales(E_tot, E_kcm + E_interna) and iguales(p_i, p_f)) else DISCREPANT, "teorema_konig_y_conservacion_momento", f"err_E={disc_konig:.2e}, err_p={disc_p:.2e}")
 
     return {
         "valores": {

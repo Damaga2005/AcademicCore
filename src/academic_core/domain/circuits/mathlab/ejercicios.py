@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
@@ -101,11 +102,14 @@ class Ejercicio:
     datos: dict = field(default_factory=dict)
     solucion: object = None
     pistas: tuple[str, ...] = ()
-    respaldo: str = "G"          # E = sale en exámenes reales (§3)
+    respaldo: str = "G"          # E = sale en exámenes reales (§3); P = propuesto por la aplicación
     dificultad: str = "media"     # facil | media | dificil
     grafica: object = None        # C.Graph: la figura esperada, como datos
     solucion_pasos: str = ""      # la solución paso a paso, como texto
     convenciones: tuple[tuple[str, str], ...] = ()
+    propiedad: str = ""          # respuesta no única: qué se comprueba (ver ``comprueba_propiedad``)
+    origen: tuple | None = None   # (operación, entrada) con que se le pidió al motor
+    pide: str = ""               # el encargo sin la fórmula, para cuando se dibuja aparte
 
     def pistas_hasta(self, n: int) -> tuple[str, ...]:
         if n < 0:
@@ -124,7 +128,7 @@ def _num(x) -> float | None:
     """Lee un número escrito como el escriba el alumno: «1/2», «0,5», «π»."""
     if isinstance(x, (int, float, Fraction)):
         return float(x)
-    s = str(x).strip().replace(",", ".")
+    s = re.sub(r"\bln\s*(\d+)", r"ln(\1)", str(x).strip().replace(",", "."))
     if not s:
         return None
     try:
@@ -135,10 +139,13 @@ def _num(x) -> float | None:
         return float(s)
     except ValueError:
         pass
-    try:                                   # π, e, o «2π/3»
-        return float(mvexpr_evaluacion_especiales.evaluate(mvexpr_parser.parse(s)))
+    try:                                   # π, e, o «2π/3»: ``evaluate`` da un complejo
+        v = mvexpr_evaluacion_especiales.evaluate(mvexpr_parser.parse(s))
     except Exception:
         return None
+    if v is None or abs(complex(v).imag) > _TOL * max(1.0, abs(v)):
+        return None
+    return complex(v).real
 
 
 def _expresion(a: str, b: str) -> tuple[bool, str, str, str]:
@@ -179,18 +186,29 @@ def _matriz(a, b) -> tuple[bool, str, str]:
     return True, "elemento a elemento", "todas las entradas coinciden"
 
 
-def _conjunto(a, b) -> tuple[bool, str, str]:
-    """Conjuntos e intervalos como conjuntos de extremos, sin importar el orden."""
-    try:
-        na = {_num(v) for v in (a if isinstance(a, (list, tuple)) else [a])}
-        nb = {_num(v) for v in (b if isinstance(b, (list, tuple)) else [b])}
-    except TypeError:
-        raise _error("BAD_INPUT", "un conjunto es una lista de valores")
-    if None in na or None in nb:
+def _elementos(x) -> list[float]:
+    """Los valores de «1; 2», «x = 1, x = 2», «{1, 2}» o una lista."""
+    if isinstance(x, str):
+        dentro = re.sub(r"^\s*[\[{(](.*)[\]})]\s*$", r"\1", x) if re.match(r"\s*[\[{]", x) else x
+        dentro = dentro.replace("'", "").replace('"', "")
+        x = [t.split("=")[-1] for t in dentro.split(";" if ";" in dentro else ",") if t.strip()]
+    nums = [_num(v) for v in (x if isinstance(x, (list, tuple, set, frozenset)) else [x])]
+    if None in nums:
         raise _error("BAD_INPUT", "algún valor del conjunto no es un número")
-    if na == nb:
+    out: list[float] = []
+    for v in sorted(nums):
+        if not out or abs(v - out[-1]) > _TOL * max(1.0, abs(v)):
+            out.append(v)
+    return out
+
+
+def _conjunto(a, b) -> tuple[bool, str, str]:
+    """Los mismos valores, sin importar el orden ni las repeticiones."""
+    na, nb = _elementos(a), _elementos(b)
+    if len(na) == len(nb) and all(abs(x - y) <= _TOL * max(1.0, abs(x), abs(y)) for x, y in zip(na, nb)):
         return True, "conjuntos", "mismos elementos"
-    return False, "conjuntos", f"{sorted(na)} frente a {sorted(nb)}"
+    bien = sum(any(abs(x - y) <= _TOL * max(1.0, abs(x), abs(y)) for y in nb) for x in na)
+    return False, "conjuntos", f"{bien} de {len(na)} valores son solución; hay {len(nb)}"
 
 
 def corrige(ex: Ejercicio, respuesta, *, con_evidencia: bool = False) -> Veredicto:
@@ -202,7 +220,7 @@ def corrige(ex: Ejercicio, respuesta, *, con_evidencia: bool = False) -> Veredic
     v = _corrige(ex, respuesta)
     if not con_evidencia:
         return v
-    if ex.tipo in ("expresion", "demostracion"):
+    if ex.tipo in ("expresion", "demostracion") and not ex.propiedad:
         ea, eb = mvexpr_parser.parse(str(respuesta)), mvexpr_parser.parse(str(ex.solucion))
         prueba = (f"respuesta en forma canónica: {mvexpr_presentacion.text(ea)}; solución: {mvexpr_presentacion.text(eb)}; "
                   f"{v.metodo}: {v.detalle}")
@@ -216,6 +234,8 @@ def _corrige(ex: Ejercicio, respuesta) -> Veredicto:
         raise _error("BAD_INPUT", f"tipo de entrega desconocido: {ex.tipo}")
     if respuesta is None or (isinstance(respuesta, str) and not respuesta.strip()):
         raise _error("BAD_INPUT", "respuesta vacía")
+    if ex.propiedad:
+        return comprueba_propiedad(ex.propiedad, respuesta, ex)
     if ex.tipo == "expresion":
         ok, metodo, detalle, sello = _expresion(str(respuesta), str(ex.solucion))
         return Veredicto(ok, metodo, detalle, sello)
@@ -287,7 +307,7 @@ def _reintenta(tema: str, semilla: int, dif: str, fab, vale):
     dice con el motivo en vez de fingir que sí.
     """
     for intento in range(INTENTOS):
-        g = Generador(semilla + intento)
+        g = Generador(semilla + 1_000_003 * intento)     # lejos de las semillas vecinas
         try:
             ex = fab(g, dif)
         except (ValidationError, UnsupportedError):
@@ -319,6 +339,7 @@ def _lim_potencia(g: Generador, dif: str) -> Ejercicio:
         tipo="expresion", respaldo="E", dificultad=dif,
         enunciado=f"Calcula el límite de {expr} cuando x → {b}.",
         datos={"expr": expr, "a": a, "b": b},
+        origen=("limite", {"expr": expr, "var": "x", "punto": str(b)}), pide="Calcula el límite.",
         solucion=r.valor,
         pistas=(f"sale 0/0: es la derivada de x^{a} en x = {b}",
                 f"factoriza x^{a} − {b ** a} como diferencia de potencias",
@@ -339,6 +360,7 @@ def _lim_trig(g: Generador, dif: str) -> Ejercicio:
         tipo="expresion", respaldo="E", dificultad=dif,
         enunciado=f"Calcula el límite de {expr} cuando x → 0.",
         datos={"expr": expr, "a": a, "b": 0},
+        origen=("limite", {"expr": expr, "var": "x", "punto": "0"}), pide="Calcula el límite.",
         solucion=r.valor,
         pistas=("sustituye: sale 0/0, con el numerador de segundo orden",
                 "usa 1 − cos u ~ u²/2 en el origen",
@@ -359,6 +381,7 @@ def _lim_seno(g: Generador, dif: str) -> Ejercicio:
         tipo="expresion", respaldo="E", dificultad=dif,
         enunciado=f"Calcula el límite de {expr} cuando x → 0.",
         datos={"expr": expr, "a": a, "b": 0},
+        origen=("limite", {"expr": expr, "var": "x", "punto": "0"}), pide="Calcula el límite.",
         solucion=r.valor,
         pistas=("sustituye: sale 0/0",
                 "es el límite fundamental del seno, sen u/u → 1",
@@ -379,6 +402,7 @@ def _lim_exp(g: Generador, dif: str) -> Ejercicio:
         tipo="expresion", respaldo="E", dificultad=dif,
         enunciado=f"Calcula el límite de {expr} cuando x → 0.",
         datos={"expr": expr, "a": a, "b": 0},
+        origen=("limite", {"expr": expr, "var": "x", "punto": "0"}), pide="Calcula el límite.",
         solucion=r.valor,
         pistas=("sustituye: sale 0/0",
                 "es la derivada de exp(a·x) en x = 0, por definición de derivada",
@@ -399,6 +423,7 @@ def _lim_log(g: Generador, dif: str) -> Ejercicio:
         tipo="expresion", respaldo="E", dificultad=dif,
         enunciado=f"Calcula el límite de {expr} cuando x → 0.",
         datos={"expr": expr, "a": a, "b": 0},
+        origen=("limite", {"expr": expr, "var": "x", "punto": "0"}), pide="Calcula el límite.",
         solucion=r.valor,
         pistas=("sustituye: sale 0/0",
                 "es la derivada de ln(1 + u) en u = 0, por definición de derivada",
@@ -434,6 +459,7 @@ def _g_derivada(g: Generador, dif: str) -> Ejercicio:
         tipo="expresion", respaldo="E", dificultad=dif,
         enunciado=f"Deriva f(x) = {expr} respecto de x.",
         datos={"expr": expr},
+        origen=("derivar", {"expr": expr, "var": "x"}), pide="Deriva.",
         solucion=mvexpr_presentacion.text(limites_pliega_tasas._limpio(d)),
         pistas=(f"separa en producto: u = x^{a}, v = exp({n}·x)",
                 f"u' = {a}·x^{a - 1} y v' = {n}·exp({n}·x)",
@@ -454,6 +480,7 @@ def _g_integral(g: Generador, dif: str) -> Ejercicio:
         tipo="numero", respaldo="E", dificultad=dif,
         enunciado=f"Calcula ∫₀^{b} x^{a} dx.",
         datos={"integrando": f"x^{a}", "desde": 0, "hasta": b},
+        origen=("integrar", {"integrando": f"x^{a}", "var": "x", "desde": "0", "hasta": str(b)}), pide="Calcula la integral.",
         solucion=str(r.exacto),
         pistas=(f"busca la primitiva de x^{a}",
                 f"usa la potencia: ∫x^{a}dx = x^(%d)/(%d)" % (a + 1, a + 1),
@@ -476,6 +503,7 @@ def _g_lineal(g: Generador, dif: str) -> Ejercicio:
         tipo="numero", respaldo="E", dificultad=dif,
         enunciado=f"Calcula el determinante de [[{a}, {b}], [{c}, {d}]].",
         datos={"matriz": [[a, b], [c, d]]},
+        origen=("lineal", {"calculo": "determinante", "matriz": [[a, b], [c, d]]}), pide="Calcula el determinante.",
         solucion=str(det),
         pistas=("escribe la primera fila y la segunda",
                 "det = a·d − b·c (el segundo producto va con signo menos)",
@@ -500,6 +528,7 @@ def _g_ecuacion(g: Generador, dif: str) -> Ejercicio:
         tipo="numero", respaldo="E", dificultad=dif,
         enunciado=f"Resuelve {a}·x = {b}.",
         datos={"a": a, "b": b},
+        origen=("resolver", f"{a}*x = {b}"), pide="Resuelve.",
         solucion=str(sols[0]) if len(sols) == 1 else sols,
         pistas=("despeja el factor que multiplica a x",
                 f"divide entre {a} por los dos lados",
@@ -525,7 +554,8 @@ def _g_espacio(g: Generador, dif: str) -> Ejercicio:
         dificultad=dif,
         enunciado=f"Da una base ortonormal de span⟨({a}, {b}), ({c}, {d})⟩.",
         datos={"vectores": [[a, b], [c, d]]},
-        solucion=base,
+        solucion=base, propiedad="ortonormal",
+        origen=("lineal", {"calculo": "gram_schmidt", "vectores": [[a, b], [c, d]]}),
         pistas=("normaliza el primer vector: u₁ = v₁/|v₁|",
                 "proyecta v₂ sobre u₁ y réstalo; normaliza el resultado",
                 "se corrige por propiedad: ¿tu matriz cumple Aᵀ·A = I?"),
@@ -554,6 +584,7 @@ def _tra(g: Generador, dif: str, eid: str, f: str, enunciado: str,
         tipo="expresion", respaldo="E", dificultad=dif,
         enunciado=enunciado,
         datos={"f": f},
+        origen=("laplace", {"calculo": "directa", "f": f, "var": "t"}), pide="Calcula la transformada de Laplace.",
         solucion=sol,
         pistas=pistas,
         solucion_pasos=r.traza.render(),
@@ -608,7 +639,7 @@ def _tra_te(g: Generador, dif: str) -> Ejercicio:
                 f"Calcula la transformada de Laplace de f(t) = t·exp(−{a}·t).",
                 ("L{t·f(t)} = −d/ds de L{f(t)}",
                  f"así que es −d/ds de 1/(s + {a}), que da 1/(s + {a})^2",
-                 "el motor lo presenta developado, con el cuadrado hecho"))
+                 "el motor lo presenta desarrollado, con el cuadrado hecho"))
 
 
 #: una forma por semilla; antes solo había una, y con cuatro valores de «a».
@@ -628,16 +659,54 @@ _SANO = {
 }
 
 TEMAS: dict[str, dict] = {
-    "limites": {"generador": _g_limite, "asignatura": "Cálculo"},
-    "derivadas": {"generador": _g_derivada, "asignatura": "Cálculo"},
-    "integrales": {"generador": _g_integral, "asignatura": "Cálculo"},
-    "algebra lineal": {"generador": _g_lineal, "asignatura": "Álgebra Lineal"},
-    "ecuaciones": {"generador": _g_ecuacion, "asignatura": "Cálculo"},
-    "espacios vectoriales": {"generador": _g_espacio,
-                              "asignatura": "Álgebra Lineal"},
-    "transformadas": {"generador": _g_transformada,
-                      "asignatura": "EDO y Transformadas"},
+    "limites": {"generador": _g_limite, "nivel": "media", "asignatura": "Cálculo"},
+    "derivadas": {"generador": _g_derivada, "nivel": "media", "asignatura": "Cálculo"},
+    "integrales": {"generador": _g_integral, "nivel": "facil", "asignatura": "Cálculo"},
+    "algebra lineal": {"generador": _g_lineal, "nivel": "facil", "asignatura": "Álgebra Lineal"},
+    "ecuaciones": {"generador": _g_ecuacion, "nivel": "facil", "asignatura": "Cálculo"},
+    "espacios vectoriales": {"generador": _g_espacio, "nivel": "media", "asignatura": "Álgebra Lineal"},
+    "transformadas": {"generador": _g_transformada, "nivel": "media", "asignatura": "EDO y Transformadas"},
+    "numeros complejos": {"asignatura": "Cálculo"},
+    "ecuaciones diferenciales": {"asignatura": "EDO y Transformadas"},
+    "varias variables": {"asignatura": "Cálculo Avanzado"},
+    "series": {"asignatura": "Cálculo"},
+    "probabilidad": {"asignatura": "Probabilidad y Estadística"},
+    "aritmetica modular": {"asignatura": "Matemática Discreta"},
 }
+
+
+def _con_forma(forma, tema: str):
+    """Pide la solución al motor y la monta; un resultado sin verificar no vale como ejercicio."""
+    def fab(g: Generador, dif: str) -> Ejercicio:
+        from academic_core.domain.circuits.mathlab import contrato as C
+        f = forma(g._azar)
+        r = C.calcular(C.Peticion(f.op, f.entrada))
+        if r.sello.verdict != V.VERIFIED:
+            raise _no("el motor no verifica la solución")
+        try:
+            solucion = f.lee(r.exacto)
+        except (ValueError, IndexError, KeyError, TypeError) as exc:
+            raise _no(f"la solución no se puede leer: {r.exacto}") from exc
+        return Ejercicio(id=f.id, tema=tema, asignatura=TEMAS[tema]["asignatura"], tipo=f.tipo, respaldo="P", dificultad=dif, enunciado=f.enunciado,
+                         datos=f.entrada if isinstance(f.entrada, dict) else {"entrada": f.entrada}, solucion=solucion, pistas=f.pistas,
+                         solucion_pasos=r.traza.render(), propiedad=f.propiedad, origen=(f.op, f.entrada), pide=f.pide)
+    return fab
+
+
+def formas(tema: str, dificultad: str) -> list:
+    """Los generadores de un tema en una dificultad: los de aquí y los de ``ejercicios_formas``."""
+    from academic_core.domain.circuits.mathlab import ejercicios_formas
+    propio = [TEMAS[tema]["generador"]] if TEMAS[tema].get("nivel") == dificultad else []
+    return propio + [_con_forma(f, tema) for f in ejercicios_formas.FORMAS[tema][dificultad]]
+
+
+def _planteado(ex: Ejercicio) -> bool:
+    """Ni degenerado ni contradictorio: el corrector acepta la solución del motor."""
+    if not _SANO.get(ex.tema, lambda e: True)(ex) or (ex.id == "lin-det3" and ex.solucion == "0"):
+        return False
+    if ex.tipo == "matriz" and ex.propiedad == "ortogonal" and any(all(_num(v) == 0 for v in f) for f in ex.solucion):
+        return False                                        # vectores ligados
+    return _corrige(ex, ex.solucion).correcto
 
 
 def genera(tema: str = "limites", dificultad: str = "media",
@@ -652,8 +721,11 @@ def genera(tema: str = "limites", dificultad: str = "media",
                      f"tema desconocido: {tema}. Hay {', '.join(sorted(TEMAS))}")
     if dificultad not in ("facil", "media", "dificil"):
         raise _error("BAD_INPUT", "dificultad facil, media o dificil")
-    return _reintenta(tema, int(semilla), dificultad,
-                      TEMAS[tema]["generador"], _SANO.get(tema, lambda e: True))
+    todas = formas(tema, dificultad)
+
+    def fab(g: Generador, dif: str) -> Ejercicio:           # las formas se turnan: «otro» no repite la misma si hay más
+        return todas[(int(semilla) - 1) % len(todas)](g, dif)
+    return _reintenta(tema, int(semilla), dificultad, fab, _planteado)
 
 
 # ---------------------------------------------------------------------------
@@ -661,30 +733,76 @@ def genera(tema: str = "limites", dificultad: str = "media",
 # ---------------------------------------------------------------------------
 
 
-def comprueba_propiedad(nombre: str, candidata) -> Veredicto:
+def comprueba_propiedad(nombre: str, candidata, ex: Ejercicio | None = None) -> Veredicto:
     """Corrige por propiedad, para lo que no tiene una única respuesta.
 
-    Hoy: base ortonormal (``Aᵀ·A = I``). No se compara con la del ejercicio:
-    se comprueba la propiedad, que es lo que la hace no única.
+    - ``ortonormal``: ``Aᵀ·A = I``.
+    - ``ortogonal``: vectores no nulos, perpendiculares dos a dos y del mismo subespacio que ``ex.datos["vectores"]``.
+    - ``primitiva``: su derivada es ``ex.datos["expr"]``.
+    - ``complejo``: el mismo número una vez operado.
     """
     if nombre == "ortonormal":
         ok, metodo, detalle = _matriz_gram(candidata)
         if not ok:
             return Veredicto(False, "propiedad Aᵀ·A = I", detalle)
         return Veredicto(True, "propiedad Aᵀ·A = I", detalle)
+    if nombre == "ortogonal" and ex is not None:
+        ok, detalle = _base_ortogonal(candidata, ex.datos["vectores"])
+        return Veredicto(ok, "base ortogonal", detalle)
+    if nombre == "primitiva" and ex is not None:
+        from academic_core.domain.circuits.mathlab import derive_mv
+        derivada = mvexpr_presentacion.text(derive_mv.differentiate(mvexpr_parser.parse(re.sub(r"\+\s*C\s*$", "", str(candidata))), "x", Trace()))
+        ok, metodo, detalle, sello = _expresion(derivada, str(ex.datos["expr"]))
+        return Veredicto(ok, "al derivar tu respuesta, " + ("sale" if ok else "no sale") + " la función", detalle, sello)
+    if nombre == "complejo" and ex is not None:
+        from academic_core.domain.circuits.mathlab import contrato as C
+        r = C.calcular(C.Peticion("complejo", str(candidata).replace("·", "*")))
+        ok = str(r.exacto) == str(ex.solucion)
+        return Veredicto(ok, "número complejo", f"{r.exacto} {'=' if ok else '≠'} {ex.solucion}" if ok else f"lo que has escrito vale {r.exacto}")
     raise _error("BAD_INPUT", f"propiedad sin comprobador: {nombre}")
 
 
+def _base_ortogonal(candidata, vectores) -> tuple[bool, str]:
+    try:
+        filas = [[_num(v) for v in f] for f in candidata]
+    except TypeError:
+        raise _error("BAD_INPUT", "una base es una lista de vectores") from None
+    dados = [[float(v) for v in f] for f in vectores]
+    if any(None in f or len(f) != len(dados[0]) for f in filas):
+        raise _error("BAD_INPUT", f"cada vector tiene {len(dados[0])} números")
+    if len(filas) != len(dados):
+        return False, f"hacen falta {len(dados)} vectores"
+
+    def por(u, v):
+        return sum(x * y for x, y in zip(u, v))
+    for i, u in enumerate(filas):
+        if por(u, u) < 1e-18:
+            return False, f"el vector {i + 1} es nulo"
+        for j in range(i):
+            if abs(por(u, filas[j])) > 1e-9 * math.sqrt(por(u, u) * por(filas[j], filas[j])):
+                return False, f"los vectores {j + 1} y {i + 1} no son perpendiculares"
+    for i, v in enumerate(dados):                           # perpendiculares y tantos como hacen falta: solo queda que generen lo mismo
+        resto = [x - sum(por(v, u) / por(u, u) * u[k] for u in filas) for k, x in enumerate(v)]
+        if por(resto, resto) > 1e-16 * max(1.0, por(v, v)):
+            return False, f"no generan el mismo subespacio: falta el vector {i + 1} del enunciado"
+    return True, "perpendiculares dos a dos y del mismo subespacio"
+
+
 def _matriz_gram(a) -> tuple[bool, str, str]:
-    filas = [list(f) for f in a]
+    try:
+        filas = [[_num(v) for v in f] for f in a]
+    except TypeError:
+        raise _error("BAD_INPUT", "una matriz es una lista de filas") from None
+    if any(None in f for f in filas):
+        raise _error("BAD_INPUT", "algún valor de la matriz no es un número")
     n = len(filas)
     if any(len(f) != n for f in filas):
         return False, "propiedad Aᵀ·A = I", "no es una matriz cuadrada"
     cols = [[filas[i][j] for i in range(n)] for j in range(n)]
     for j in range(n):
         for k in range(n):
-            p = sum(_num(cols[j][i]) * _num(cols[k][i]) for i in range(n))
-            if p is None or abs(p - (1.0 if j == k else 0.0)) > 1e-9:
+            p = sum(cols[j][i] * cols[k][i] for i in range(n))
+            if abs(p - (1.0 if j == k else 0.0)) > 1e-9:
                 return (False, "propiedad Aᵀ·A = I",
                         f"la posición ({j}, {k}) de Aᵀ·A vale {p}")
     return True, "propiedad Aᵀ·A = I", "Aᵀ·A = I"

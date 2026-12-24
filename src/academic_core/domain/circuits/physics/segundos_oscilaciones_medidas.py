@@ -74,10 +74,14 @@ def forzado(e, v):
 @segundo("osciladores_acoplados_modos_normales", "autovalores numéricos de la matriz M⁻¹K", 1e-9)
 def acoplados(e, v):
     m1, m2, k1, k2, k3 = (float(e[c]) for c in ("m1_kg", "m2_kg", "k1_N_m", "k2_N_m", "k3_N_m"))
-    lam, vec = np.linalg.eig(np.array([[(k1 + k2) / m1, -k2 / m1], [-k2 / m2, (k2 + k3) / m2]]))
-    orden = np.argsort(lam.real)
+    A = np.array([[(k1 + k2) / m1, -k2 / m1], [-k2 / m2, (k2 + k3) / m2]])
+    # el modo lento sale de la matriz inversa: en la directa, un modo mucho más rápido se come sus cifras
+    inversa, vec_lento = np.linalg.eig(np.linalg.inv(A))
+    directa, vec_rapido = np.linalg.eig(A)
+    a, b = int(np.argmax(inversa.real)), int(np.argmax(directa.real))
+    lam, vec = np.array([1 / inversa[a], directa[b]]), np.column_stack([vec_lento[:, a], vec_rapido[:, b]])
     salida = {}
-    for i, j in enumerate(orden, 1):
+    for i, j in enumerate((0, 1), 1):
         salida[f"frecuencia_modo{i}_Hz"] = math.sqrt(lam.real[j]) / (2 * PI)
         salida[f"relacion_modo{i}_x2_x1"] = float(vec[1, j].real / vec[0, j].real)
     return salida

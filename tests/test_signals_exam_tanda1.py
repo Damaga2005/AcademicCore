@@ -140,7 +140,8 @@ def test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas():
     con la portadora superior en fm/2 su banda se pliega sobre si misma y el
     mensaje se recupera, x[n]=m[n](-1)^n) reproduce la oficial y da fm minima
     120 kHz (``fdm_min_sampling_hz``). El comprobador conservador de banda
-    completa (que la rechaza) sigue disponible y aqui se deja constancia.
+    completa tambien la acepta: con la portadora justo en fm/2 las dos copias
+    coinciden. Entre 120 y 160kHz, con f2 quieta en 60kHz, se pisa.
     Ej3.9: del nulo k=789 al maximo k=771 (N=1000) el motor lee L en [55,57]:
     la oficial aproxima L=55.
     """
@@ -150,6 +151,9 @@ def test_es43_final_2025_fdm_criterio_oficial_vs_bandas_completas():
     ]
     assert fdm_dsb_sampling_check(chs, fm_hz=120000.0).is_valid is True
     assert fdm_min_sampling_hz(chs) == pytest.approx(120000.0)
+    assert check_fdm_spectral_overlap(chs, fm_hz=120000.0).is_valid is True
+    assert check_fdm_spectral_overlap(chs, fm_hz=140000.0).is_valid is False
+    assert check_fdm_spectral_overlap(chs, fm_hz=160000.0).is_valid is True
     inv = solve_inverse_spectrum(
         N=1000,
         peaks=[(104, 54.0), (230, 54.0), (771, 54.0), (896, 54.0)],

@@ -298,10 +298,24 @@ def _directa(circuito: Circuit, fuente, traza: Traza,
         tensiones[pines[0]] = vs
         tensiones[pines[1]] = Fraction(0)
         if set(redes) != set(pines):
-            from academic_core.domain.circuits.mna.errors import (
-                FloatingCircuitError,
-            )
-            raise FloatingCircuitError("fuente y R sin malla común")
+            comun = [n for n in redes if n in pines]
+            if len(comun) != 1 or redes[0] == redes[1]:
+                from academic_core.domain.circuits.mna.errors import (
+                    FloatingCircuitError,
+                )
+                raise FloatingCircuitError("fuente y R sin malla común")
+            # la otra punta de R queda al aire (p. ej. tras abrir un condensador): no hay camino
+            # cerrado, I = 0 y toda la R está a la tensión del nodo que toca (CI-5)
+            suelto = redes[1] if redes[0] == comun[0] else redes[0]
+            tensiones[suelto] = tensiones[comun[0]]
+            corrientes[r.ref.upper()] = corrientes[fuente.ref.upper()] = Fraction(0)
+            traza.anade("SOLVE", metodo, f"{r.ref} queda abierta en {suelto}",
+                        despues="I = 0 A",
+                        motivo=f"sin camino cerrado no circula corriente: {r.ref} no pierde "
+                               f"tensión y {suelto} queda a la de {comun[0]}")
+            d = tensiones[ref]
+            return SolucionDC(corrientes=corrientes, metodo=metodo,
+                              tensiones={n: v - d for n, v in tensiones.items()})
         i = vs / rv if redes[0] == pines[0] else -vs / rv
         corrientes[r.ref.upper()] = i
         corrientes[fuente.ref.upper()] = -i if redes[0] == pines[0] else i

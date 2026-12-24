@@ -132,7 +132,7 @@ def test_shift_f10_opens_the_plot_context_menu_like_the_menu_key():
     root.close()
 
 
-def test_every_tab_reachable_control_of_the_17_pages_has_a_name():
+def test_every_tab_reachable_control_of_the_20_pages_has_a_name():
     """Regression (found with Orca + the Qt tree): 53 of 265 controls had no
     accessible name (results browsers, graph tabs, label-less spin boxes)."""
     from PySide6.QtWidgets import QApplication
@@ -141,7 +141,7 @@ def test_every_tab_reachable_control_of_the_17_pages_has_a_name():
 
     QApplication.instance() or QApplication([])
     p = SignalsLabPanel()
-    assert p.tabs.count() == 17
+    assert p.tabs.count() == 20
     total, unnamed = 0, []
     for i in range(p.tabs.count()):
         for w in tab_reachable_controls(p.tabs.widget(i)):

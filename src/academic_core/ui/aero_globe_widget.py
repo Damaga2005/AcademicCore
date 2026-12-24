@@ -5,6 +5,7 @@ Capa 224: módulo extraído de aero_advanced.py por tema (ver AGENTS.md, «Modul
 
 from __future__ import annotations
 
+from academic_core.ui import theme
 import math
 from decimal import Decimal
 from PySide6.QtCore import QPointF, Qt, QTimer
@@ -211,7 +212,7 @@ class _GlobeWidget(QWidget):
     def _draw_night_shading(self, painter, cx, cy, radius):
         from academic_core.ui.theme import current_tokens
 
-        shade = QColor(current_tokens().fg)
+        shade = QColor(current_tokens().ink)
         shade.setAlpha(120)
         painter.setPen(QPen(shade))
         painter.setBrush(shade)

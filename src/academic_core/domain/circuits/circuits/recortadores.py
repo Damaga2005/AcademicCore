@@ -131,11 +131,12 @@ def calc_recortador(tipo: str, vref: str = "0 V", vgamma: str = "0.7 V", r: str 
             tramos.append(("D1 conduce", lp, None))
         valores = [(v, _transferencia(v, lp, ln, R, Rd)) for v in puntos]
         tr.anade("umbrales", "conduce D1 si v_o > V_ref + V_γ; conduce D2 si v_o < V_ref,neg − V_γ",
-                 despues=f"umbral positivo = {lp}, umbral negativo = {ln}",
+                 despues="; ".join(f"umbral {n} = {u} V" if u is not None else f"sin umbral {n}: falta ese diodo" for n, u in (("positivo", lp), ("negativo", ln))),
                  motivo="el diodo no conduce hasta que su tensión directa alcanza V_γ: el "
                         "nivel de recorte es la referencia más (o menos) esa caída")
         tr.anade("tramos", "función de transferencia por tramos",
-                 despues="; ".join(f"{n}: [{a}, {b}]" for n, a, b in tramos),
+                 despues="; ".join(f"{n}: " + (f"de {a} V a {b} V" if None not in (a, b) else f"desde {a} V" if a is not None
+                                               else f"hasta {b} V" if b is not None else "siempre") for n, a, b in tramos),
                  motivo="en cada tramo el circuito es lineal: pendiente 1 si cortados y "
                         "r_d/(R+r_d) si conduce")
         picos = None

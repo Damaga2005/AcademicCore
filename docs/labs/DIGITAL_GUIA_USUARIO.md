@@ -1,5 +1,7 @@
 # Diseño digital: guía de usuario
 
+> Esta guía describe la página de la **ventana antigua**, que es la que abre el programa. La app nueva (QML) tiene más apartados y aún no tiene guía: ver [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md), § 3.
+
 Esta guía explica cómo se usa la página «Lógica digital» de AcademicCore. La documentación
 técnica (alcance, motores, pruebas, lo que está y no está verificado) está en
 `DIGITAL_DESIGN_LAB.md` y en las matrices `DIGITAL_DL*_MATRIX.md`.

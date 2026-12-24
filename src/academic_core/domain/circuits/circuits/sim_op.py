@@ -527,9 +527,17 @@ def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> 
             i = _valor_f(c, ibr)
             add(c.pins["+"], -i)
             add(c.pins["-"], i)
+        elif t == "G":
+            i = _valor_g(c, v)                          # como la I, con valor ganancia·v(control)
+            add(c.pins["+"], -i)
+            add(c.pins["-"], i)
+        elif t in ("E", "H"):
+            i = _corriente_eh(c, v, ibr)
+            add(c.pins["+"], i)
+            add(c.pins["-"], -i)
         else:
             raise EntradaInvalida(f"{c.ref}: tipo {t!r} no admitido en el OP no lineal "
-                                  f"de CI-6 (R, V, I, C, L, D, Q, M, J, F)")
+                                  f"de CI-6 (R, V, I, C, L, D, Q, M, J, E, F, G, H)")
     return sale
 
 
@@ -539,6 +547,31 @@ def _valor_f(c, ibr: dict) -> Decimal:
     if ctrl not in ibr:
         raise EntradaInvalida(f"{c.ref}: la fuente de control {ctrl or '?'} no tiene corriente de rama")
     return c.value.to_base() * ibr[ctrl]
+
+
+def _control_v(c, v: dict) -> Decimal:
+    p = c.parameters or {}
+    return v.get(p.get("cp"), Decimal(0)) - v.get(p.get("cn"), Decimal(0))
+
+
+def _valor_g(c, v: dict) -> Decimal:
+    """Corriente que entrega una G en «+»: ganancia · tensión de control."""
+    return c.value.to_base() * _control_v(c, v)
+
+
+def _corriente_eh(c, v: dict, ibr: dict) -> Decimal:
+    """Corriente de rama de una E o una H. Su ecuación (v = ganancia · control) no la mira la KCL: se comprueba aquí."""
+    ref = c.ref.upper()
+    if ref not in ibr:
+        raise EntradaInvalida(f"{c.ref}: sin corriente de rama en la solución")
+    if c.type.upper() == "E":
+        debe = c.value.to_base() * _control_v(c, v)
+    else:
+        debe = c.value.to_base() * ibr.get(str((c.parameters or {}).get("control_ref", "")).upper(), Decimal(0))
+    es = v.get(c.pins["+"], Decimal(0)) - v.get(c.pins["-"], Decimal(0))
+    if abs(es - debe) > Decimal("1e-9") * max(Decimal(1), abs(debe)):
+        raise EntradaInvalida(f"{c.ref}: la solución no cumple su ecuación ({es} V en vez de {debe} V)")
+    return ibr[ref]
 
 
 def verifica_no_lineal(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> tuple:
@@ -558,6 +591,10 @@ def verifica_no_lineal(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> tup
             pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * -c.value.to_base()
         elif t == "F":
             pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * -_valor_f(c, ibr)
+        elif t == "G":
+            pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * -_valor_g(c, v)
+        elif t in ("E", "H"):
+            pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * ibr[c.ref.upper()]
         elif c.ref in disp:
             pot[c.ref] = disp[c.ref]["P"]
     bruto = sum(abs(p) for p in pot.values()) or Decimal(1)

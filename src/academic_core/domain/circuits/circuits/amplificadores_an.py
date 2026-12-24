@@ -157,7 +157,7 @@ def calc_cascode(tipo: str, gm: str, ro: str, cpi: str, cmu: str, rs: str, rl: s
     tp = tipo.strip().lower()
     if tp not in ("bjt", "mos"):
         raise EntradaInvalida("tipo: bjt o mos")
-    Gm, Ro, Cp, Cm, Rs, RL = _num(gm, "gm"), _q(ro, "ohm", "ro"), _q(cpi, "F", "Cpi"), _q(cmu, "F", "Cmu"), \
+    Gm, Ro, Cp, Cm, Rs, RL = _q(gm, "S", "gm"), _q(ro, "ohm", "ro"), _q(cpi, "F", "Cpi"), _q(cmu, "F", "Cmu"), \
         _q(rs, "ohm", "Rs"), _q(rl, "ohm", "RL")
     Rpi = _q(rpi, "ohm", "rpi") if (tp == "bjt") else None
     if tp == "bjt" and rpi is None:
@@ -522,7 +522,9 @@ def calc_polos_inferiores(circuito: Circuit, entrada: str, salida: str, f_medio:
     with con_precision():
         fm = Decimal(f_medio) if f_medio is not None else fl * 1000
         try:
-            fex = M.menos3db(circuito, salida, fm, fl / 1000, fl * 20, bajo=True, iters=70)
+            # solo la entrada excita, con 1: «V1 in 0 AC 1» vale 0 en continua y la salida salía nula a toda frecuencia
+            from academic_core.domain.circuits.circuits.resolutor import _circuito_ac
+            fex = M.menos3db(_circuito_ac(circuito, excita=entrada), salida, fm, fl / 1000, fl * 20, bajo=True, iters=70)
         except Exception as exc:
             return _res(calc, "ω_L ≈ Σ1/(R_iC_i)", {"polos": filas, "fL_estimada": fl}, "polos inferiores", tr, False,
                         f"el MNA de CA no resolvió el circuito: {exc}", "Hz")

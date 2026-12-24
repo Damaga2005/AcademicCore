@@ -838,6 +838,10 @@ class DigitalDesign:
         arranque. Se simula entera en el motor ampliado con retardo 0, un instante por paso,
         y se devuelve el valor de cada red al final. Así el estado de los biestables sale de
         la historia, no se guarda aparte (volver a simular da lo mismo)."""
+        return self.recorrer_secuencial(historia, (-1,))[0]
+
+    def recorrer_secuencial(self, historia, pasos=None) -> list[dict[str, str]]:
+        """Lo mismo que ``evaluar_secuencial`` tras cada paso de la historia (o tras los de ``pasos``), con una sola simulación."""
         from decimal import Decimal as _D
 
         from academic_core.domain.digital.digital2.motor import Estimulo, Simulador
@@ -864,13 +868,18 @@ class DigitalDesign:
             c.redes[eid] = cambios[0][1]
             c.estimulos[f"s_{eid}"] = Estimulo(f"s_{eid}", eid, tuple(cambios))
         tr = Simulador(c).ejecutar()
-        out = {r: tr.valor_en(r, tr.fin) for r in c.redes}
-        for o, r in alias.items():
-            out[o] = out[r]
-        for s_, d, _p in wires:
-            if els[d]["type"] == E.BUS:
-                out[s_] = out[d]
-        return out
+        todos = range(len(historia))
+        fuera = []
+        for k in (todos if pasos is None else [todos[p] for p in pasos]):
+            t = tr.fin if k == len(historia) - 1 else _D(k)
+            out = {r: tr.valor_en(r, t) for r in c.redes}
+            for o, r in alias.items():
+                out[o] = out[r]
+            for s_, d, _p in wires:
+                if els[d]["type"] == E.BUS:
+                    out[s_] = out[d]
+            fuera.append(out)
+        return fuera
 
     def evaluar(self, valores: dict[str, int]) -> dict[str, int]:
         """Modo en vivo (§6.2 «entradas interactivas»): valor lógico de cada red plana con

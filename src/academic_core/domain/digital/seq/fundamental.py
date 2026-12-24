@@ -805,8 +805,11 @@ def _rutas(t, cod, reqs, k):
         for c in t.columnas:
             if t.estable(e, c):
                 nxt[(v, c)] = v
-    # los requisitos más cortos primero
-    reqs = sorted(reqs, key=lambda r: (_pop(cod[r[1]] ^ cod[r[2]]), r[0], r[1]))
+    # los requisitos más cortos primero; cada columna por separado: las rutas de una no tocan
+    # las de otra, y volver atrás en todas a la vez cuesta el producto en lugar de la suma
+    por_columna: dict = {}
+    for q in sorted(reqs, key=lambda r: (_pop(cod[r[1]] ^ cod[r[2]]), r[0], r[1])):
+        por_columna.setdefault(q[0], []).append(q)
 
     def puede_fijar(w, c, fin):
         e = de_codigo.get(w)
@@ -817,15 +820,15 @@ def _rutas(t, cod, reqs, k):
             return True
         return t.asentar(e, c) == fin
 
-    def ruta(i):
-        if i == len(reqs):
+    def ruta(i, suyos):
+        if i == len(suyos):
             return True
-        c, e, fin = reqs[i]
+        c, e, fin = suyos[i]
         objetivo = cod[fin]
 
         def paso(w, vistos):
             if w == objetivo:
-                return ruta(i + 1)
+                return ruta(i + 1, suyos)
             if (w, c) in nxt:
                 v = nxt[(w, c)]
                 if v in vistos or v == w:
@@ -847,7 +850,7 @@ def _rutas(t, cod, reqs, k):
 
         return paso(cod[e], {cod[e]})
 
-    return nxt if ruta(0) else None
+    return nxt if all(ruta(0, suyos) for suyos in por_columna.values()) else None
 
 
 def _tabla_asignada(t: TablaFlujo, cod: dict, nxt: dict, k: int) -> tuple[dict, dict, int]:
@@ -866,11 +869,12 @@ def _tabla_asignada(t: TablaFlujo, cod: dict, nxt: dict, k: int) -> tuple[dict, 
     return trans, sal, ciclos
 
 
-def asignar(t: TablaFlujo, bits: int | None = None) -> Asignacion | None:
+def asignar(t: TablaFlujo, bits: int | None = None, tope: int = 200_000) -> Asignacion | None:
     """La asignación sin carreras con menos bits (y, entre ellas, la de menos ciclos; a
     igualdad, la primera en orden de códigos). ``None`` si no hay ninguna hasta
     :data:`MAX_BITS` (o con ``bits``) en este modelo, o si la tabla tiene una entrada que no
-    acaba en un estado estable."""
+    acaba en un estado estable. Con cada número de bits prueba como mucho ``tope`` asignaciones: si
+    no bastan, ``busqueda_completa`` es falso, y ``None`` no quiere decir que no haya."""
     reqs = _requisitos(t)
     if reqs is None:
         return None
@@ -892,7 +896,7 @@ def asignar(t: TablaFlujo, bits: int | None = None) -> Asignacion | None:
         # el primer estado en el código 0 (la traslación con XOR no cambia las distancias)
         for resto in itertools.permutations(codigos[1:], n - 1):
             cuenta += 1
-            if cuenta > 200_000:
+            if cuenta > tope:
                 completa = False
                 break
             cod = dict(zip(t.estados, (0, *resto), strict=True))

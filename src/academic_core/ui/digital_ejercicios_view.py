@@ -389,7 +389,7 @@ class DigitalEjerciciosView(QWidget):
             entrega = self._diseno()
         try:
             r = (self.ex.corrige_entregado(ALUMNO, self.ejercicio, entrega, self.nivel_pista)
-                 if self._entregado else self.ex.corrige(self.ejercicio, entrega))
+                 if self._entregado else self.ex.corrige_suelto(ALUMNO, self.ejercicio, entrega, self.nivel_pista))
         except AcademicCoreError as e:
             self.resultado.setPlainText("✘ " + _msg(e))
             return None

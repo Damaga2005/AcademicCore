@@ -9,6 +9,7 @@ Incluye: Definiciones públicas: con_discrepancia, pliega_constante.
 
 from __future__ import annotations
 
+import dataclasses
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -322,6 +323,8 @@ def _presentable(e: mx.Expr, trace: Trace, profunda: bool = False) -> mx.Expr:
                                   else P.to_expr(razon.numerator))
         except Exception:  # noqa: BLE001
             pass
+    if profunda:
+        candidatas += [_sin_ceros(c) for c in (e, *candidatas)]
     validas = [c for c in candidatas if mx.text(c) != mx.text(e)
                and V.numeric_agreement(c, e)[0]]
     if not validas:
@@ -335,6 +338,24 @@ def _presentable(e: mx.Expr, trace: Trace, profunda: bool = False) -> mx.Expr:
                       "resultado se da plegado, comprobado igual en puntos sembrados"),
                  latex=LX.paso(e, plegada, relacion=LX.IGUAL))
     return plegada
+
+
+def _sin_ceros(e: mx.Expr) -> mx.Expr:
+    """Quita los «+ 0» que deja la derivada de una constante, también dentro de productos y cocientes."""
+    if not dataclasses.is_dataclass(e):
+        return e
+    cambios = {}
+    for campo in dataclasses.fields(e):
+        v = getattr(e, campo.name)
+        if isinstance(v, mx.Expr):
+            cambios[campo.name] = _sin_ceros(v)
+        elif isinstance(v, tuple) and v and all(isinstance(w, mx.Expr) for w in v):
+            cambios[campo.name] = tuple(_sin_ceros(w) for w in v)
+    e = dataclasses.replace(e, **cambios) if cambios else e
+    cero = mx.Num(Fraction(0))
+    if isinstance(e, (mx.Add, mx.Sub)) and e.right == cero:
+        return e.left
+    return e.right if isinstance(e, mx.Add) and e.left == cero else e
 
 
 def _real(value: complex | None) -> float:
@@ -509,16 +530,21 @@ def _primitiva_por_metodo(f: mx.Expr, var: str, metodo: str, trace: Trace) -> mx
         # completo (tabla, cambio, trigonométricas, partes, especiales)
         from academic_core.domain.circuits.mathlab import integracion_base
         from academic_core.domain.circuits.mathlab import integracion_metodos
+        from academic_core.domain.circuits.mathlab import pasos_primitiva
 
         try:
             return _primitiva_por_metodo(f, var, "fracciones_simples", trace)
         except ValidationError:
             pass
-        trace.metodo("primitiva.auto", "estrategia automática",
-                     why="no es un cociente de polinomios: se prueban tabla, cambio de "
-                         "variable, trigonométricas, partes y funciones especiales, y se "
-                         "comprueba derivando")
-        return integracion_metodos.primitiva(f, var, trace)
+        t2 = Trace()
+        F = integracion_metodos.primitiva(f, var, t2)
+        if not pasos_primitiva.pasos(f, var, trace):
+            trace.metodo("primitiva.auto", "estrategia automática",
+                         why="no es un cociente de polinomios: se prueban tabla, cambio de "
+                             "variable, trigonométricas, partes y funciones especiales, y se "
+                             "comprueba derivando")
+        trace.extend(t2)
+        return F
     raise C.error("BAD_INPUT", "metodo = auto | fracciones_simples | sustitucion | partes")
 
 

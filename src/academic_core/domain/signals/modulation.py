@@ -201,8 +201,8 @@ def fdm_dsb_sampling_check(channels: List[FDMChannel], fm_hz: float, tol_hz: flo
 
     Assumes a cosine carrier in phase with the sampling instants (a sine carrier
     at fm/2 would be sampled at its zeros). This is the criterion of the UPC
-    statements (fm >= 2 * highest carrier); the plain checker is the conservative
-    whole-band rule.
+    statements (fm >= 2 * highest carrier). The plain checker accepts the same case
+    only when the carrier is exactly fm/2; this one adds the tolerance and the lowest such fm.
     """
     require_finite("fdm_dsb_sampling_check", locals())
     base = check_fdm_spectral_overlap(channels, fm_hz)
@@ -258,6 +258,8 @@ def check_fdm_spectral_overlap(
     Corresponds to exams 2024-12-18 and 2025-12-23:
     Each channel occupies [f_c - B, f_c + B].
     Requires 4*(B1 + B2) <= fm, 2*(B2 + B3) <= fm, etc.
+    With f_c = fm/2 exactly, cos(2*pi*f_c*n/fm) = cos(pi*n): both copies coincide and the
+    channel takes only [fm/2 - B, fm/2]. ``min_required_fm`` is the rate from which every fm works.
     """
     require_finite("check_fdm_spectral_overlap", locals())
     if fm_hz <= 0:
@@ -274,6 +276,8 @@ def check_fdm_spectral_overlap(
         if ch.bandwidth_hz <= 0:
             raise SignalsError(SignalsStatus.INVALID, f"Channel '{ch.name}' bandwidth_hz must be > 0")
         b_low, b_high = fdm_occupied_band(ch.carrier_hz, ch.bandwidth_hz)
+        if ch.carrier_hz == nyquist_freq:    # las dos copias de la portadora coinciden
+            b_high = ch.carrier_hz
 
         if b_low < 0:
             overlaps.append((ch.name, "origin", f"Channel spills into negative frequencies: {b_low:.1f} Hz < 0"))

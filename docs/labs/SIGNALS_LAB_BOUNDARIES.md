@@ -92,7 +92,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `trs_digital.q_func` | DELEGA | reexportación de `gaussian_q.q_func` (adaptador histórico) | sí | 12 |
 | `trs_digital.raised_cosine_pulse` | DELEGA | `comms.pulse.raised_cosine` (Decimal, entrada exacta Decimal(float), α ∈ [0, 1] validado) | sí | 8 |
 | `trs_digital.root_raised_cosine_pulse` | DELEGA | `comms.pulse.root_raised_cosine` (Decimal, entrada exacta, α validado) | sí | 6 |
-| `trs_digital.compute_ber` | DELEGA | `comms.metrics` ber_bpsk/ber_qpsk/ber_bfsk/ser_mpsk_approx y q_function; valor devuelto: `certified.comms_metrics.ber` (x = 10^(dB/10) exacto; 16/64-QAM con la composición exacta 2p − p²) | sí | 8 |
+| `trs_digital.compute_ber` | DELEGA | `comms.metrics` ber_bpsk/ber_qpsk/ber_bfsk; valor devuelto: `certified.comms_metrics.ber` (x = 10^(dB/10) exacto; 16/64-QAM con la BER Gray exacta) y, en 8-PSK, `gray_ber.psk_ber` | sí | 9 |
 | `trs_digital.shannon_spectral_efficiency` | DELEGA | `comms.metrics.spectral_efficiency` (log2) y `shannon_limit_eb_n0` (ln 2); la raíz de η = log2(1 + ηx) la busca un Newton propio en Decimal | sí | 6 |
 
 ### 2.1 Aritmética float local en nombres DELEGA (cuerpo y auxiliares privados transitivos)
@@ -105,7 +105,6 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `advanced_constellations.generate_apsk16_points` | `math.sin` | geometría APSK 4+12 (radios y ángulos) propia: comms no la ofrece; sólo las etiquetas Gray delegan |
 | `advanced_constellations.generate_apsk16_points` | `math.sqrt` | geometría APSK 4+12 (radios y ángulos) propia: comms no la ofrece; sólo las etiquetas Gray delegan |
 | `eye_diagram_persistence.generate_eye_persistence` | `math.sqrt` | simulación del diagrama de ojo (σ del ruido) propia de Signals; sólo la BER equivalente delega en Q |
-| `trs_digital.compute_ber` | `math.sqrt` | argumento de la llamada al motor `comms.metrics.q_function` en 16/64-QAM (dominio y delegación); el valor devuelto es el certificado de `certified.comms_metrics.ber`, que no usa este float |
 
 ### 2.2 Operadores aritméticos y delegación dinámica de los nombres DELEGA
 
@@ -160,7 +159,7 @@ Generado por `tools/signals_lab_boundaries.py --write`; verificado por `tests/te
 | `trs_digital.q_func` | — | 0 (0) | — | `td.q_func(1.2345)` | `comms/metrics.py:q_function` | ninguno |
 | `trs_digital.raised_cosine_pulse` | `_pulse_args`, `_rc_cached` | 0 (0) | — | `td.raised_cosine_pulse(0.3, 1.0, 0.35)` | `comms/pulse.py:raised_cosine`, `certified/comms_metrics.py:raised_cosine` | ninguno |
 | `trs_digital.root_raised_cosine_pulse` | `_pulse_args`, `_rrc_cached` | 0 (0) | — | `td.root_raised_cosine_pulse(0.3, 1.0, 0.35)` | `comms/pulse.py:root_raised_cosine`, `certified/comms_metrics.py:root_raised_cosine` | ninguno |
-| `trs_digital.compute_ber` | — | 6 (6) | argumentos float de las llamadas al motor (Eb/N0 dB → lineal, 3·Eb/N0 de 8-PSK, √(0.8·x), √((2/7)·x)); el valor devuelto es el certificado de `certified.comms_metrics.ber` | `[td.compute_ber(k, 5.0) for k in td.ModulationKind]` | `comms/metrics.py:ber_bpsk`, `comms/metrics.py:ber_qpsk`, `comms/metrics.py:ber_bfsk`, `comms/metrics.py:ser_mpsk_approx`, `comms/metrics.py:q_function`, `certified/comms_metrics.py:ber` | ninguno |
+| `trs_digital.compute_ber` | — | 2 (2) | Eb/N0 dB → lineal, argumento de las llamadas al motor; el valor devuelto es el certificado de `certified.comms_metrics.ber`, salvo 8-PSK, que integra `gray_ber.psk_ber` en float | `[td.compute_ber(k, 5.0) for k in td.ModulationKind]` | `comms/metrics.py:ber_bpsk`, `comms/metrics.py:ber_qpsk`, `comms/metrics.py:ber_bfsk`, `certified/comms_metrics.py:ber` | ninguno |
 | `trs_digital.shannon_spectral_efficiency` | — | 2 (2) | Eb/N0 dB → lineal; el Newton opera con el contexto Decimal | `td.shannon_spectral_efficiency(3.0)` | `comms/metrics.py:spectral_efficiency`, `comms/metrics.py:shannon_limit_eb_n0`, `certified/comms_metrics.py:shannon_efficiency` | ninguno |
 
 ## 3. Huellas de reimplementación (código sin cadenas ni comentarios)

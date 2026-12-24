@@ -1,0 +1,245 @@
+# SPDX-License-Identifier: MIT
+"""De lo que se escribe o se pega («∫ x² dx de 0 a 1», «límite de sen(x)/x en 0», LaTeX, MATLAB) a una operación y su entrada.
+
+Propone, no decide: devuelve las posibles por orden y por qué. Quien resuelve es el motor, y si la entrada no vale lo dice él.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from academic_core.application.math_catalog import plain
+from academic_core.application.math_entry import split
+
+EXAMPLES = ("∫ x·e^x dx", "derivada de sen(x)·cos(x)", "límite de sen(x)/x cuando x→0", "y'' + y = sen(t)", "x^2 − 3x + 2 = 0", "autovalores de [2 1; 1 2]", "det([1 2; 3 4])")
+_SUPER = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
+_SUB = str.maketrans("₀₁₂₃₄₅₆₇₈₉₋₊", "0123456789-+")
+_LATEX = {r"\cdot": "*", r"\times": "*", r"\pi": "pi", r"\infty": "oo", r"\int": "∫", r"\sum": "∑", r"\to": "→", r"\rightarrow": "→", r"\leq": "<=", r"\geq": ">=", r"\le": "<=", r"\ge": ">=", r"\left": "", r"\right": "", r"\,": " ", r"\;": " ", r"\!": "", r"\quad": " ", r"\mathrm": "", r"\operatorname": "", r"\displaystyle": "", "$": ""}
+_MATRIX = re.compile(r"\[[^\[\]]*(?:;[^\[\]]*)+\]|\[\s*\[.*\]\s*\]", re.DOTALL)
+_NUMBER_WORDS = r"[-−+]?(?:[\w./^()*√π∞]+)"
+
+
+@dataclass(frozen=True)
+class Guess:
+    op: str
+    entry: object
+    why: str
+
+
+def _braces(text: str, at: int) -> tuple[str, int]:
+    """El grupo {…} que empieza en ``at`` y dónde acaba."""
+    deep = 0
+    for i in range(at, len(text)):
+        deep += (text[i] == "{") - (text[i] == "}")
+        if not deep:
+            return text[at + 1:i], i + 1
+    raise ValueError("falta una llave")
+
+
+def from_latex(text: str) -> str:
+    """LaTeX corriente, como se escribe en una línea."""
+    if "\\" not in text:
+        return text
+    t = re.sub(r"\\begin\{[bpv]?matrix\}(.*?)\\end\{[bpv]?matrix\}", lambda m: "[" + "; ".join(", ".join(c.strip() for c in f.split("&")) for f in m[1].split(r"\\") if f.strip()) + "]", text, flags=re.DOTALL)
+    for _ in range(60):
+        m = re.search(r"\\[dt]?frac\s*(?=\{)|\\sqrt\s*(?=\{)", t)
+        if not m:
+            break
+        a, end = _braces(t, m.end())
+        if "frac" in m[0]:
+            b, end = _braces(t, re.compile(r"\s*").match(t, end).end())
+            t = f"{t[:m.start()]}(({a})/({b})){t[end:]}"
+        else:
+            t = f"{t[:m.start()]}sqrt({a}){t[end:]}"
+    for a, b in sorted(_LATEX.items(), key=lambda p: -len(p[0])):
+        t = t.replace(a, b)
+    return re.sub(r"\\([A-Za-z]+)", r"\1", t).replace("{", "(").replace("}", ")")
+
+
+def clean(text: str) -> str:
+    t = from_latex(text.strip()).replace("−", "-").replace("·", "*").replace("×", "*").replace("≤", "<=").replace("≥", ">=").replace("->", "→").replace("’", "'").replace("′", "'").replace("″", "''")
+    t = re.sub(r"(?<=\d),(?=\d)", ".", t) if not re.search(r"[\[(;]", t) and not re.search(r"\d, *\d+, *\d", t) else t
+    return re.sub(r"\s+", " ", t).strip(" .¿?¡!:")
+
+
+def _expression(text: str) -> str:
+    t = re.sub(r"^(?:la|el|de|del|la funcion|funcion|f\(\w\) *=|y *=)\s+", "", text.strip(), flags=re.IGNORECASE)
+    return re.sub(r"^(?:f\(\w\)|y)\s*=\s*", "", t).strip(" ,.;:")
+
+
+def _variable(expr: str, usual: str = "x") -> str:
+    letters = [w for w in re.findall(r"[A-Za-z]+", expr) if len(w) == 1 and w not in "ei"]
+    return usual if usual in letters or not letters else letters[0]
+
+
+def _bound(text: str) -> str:
+    t = text.strip().strip("()").strip()
+    return {"∞": "oo", "+∞": "oo", "-∞": "-oo", "infinito": "oo", "+infinito": "oo", "-infinito": "-oo", "menos infinito": "-oo", "mas infinito": "oo", "inf": "oo", "-inf": "-oo"}.get(plain(t), t)
+
+
+def _integral(t: str) -> list[Guess]:
+    body, a, b = t, None, None
+    m = re.search(r"∫\s*_?\s*(\([^()]*\)|[-+]?[\w./∞]+)\s*\^\s*(\([^()]*\)|[-+]?[\w./∞]+)\s*", t)
+    if m:
+        a, b, body = m[1], m[2], t[m.end():]
+    else:
+        m = re.search(r"∫\s*([₀-₉₋]+)([⁰¹²³⁴-⁹⁻]+)", t)
+        if m:
+            a, b, body = m[1].translate(_SUB), m[2].translate(_SUPER), t[m.end():]
+    body = re.sub(r"^.*?∫\s*", "", body) if "∫" in body else re.sub(r"^.*?\b(?:integral|integra|integrar|primitiva|antiderivada)\b(?: definida| indefinida)?\s*(?:de |del |da )?", "", body, flags=re.IGNORECASE)
+    if a is None:
+        m = re.search(r"\s*,?\s*(?:(?:desde|de|entre)\s+(?:x\s*=\s*)?)(\S+|menos infinito)\s+(?:hasta|a|y)\s+(?:x\s*=\s*)?(\S+|mas infinito|más infinito)\s*$", body, re.IGNORECASE)
+        if m:
+            a, b, body = m[1], m[2], body[:m.start()]
+    m = re.search(r"\s*\*?\s*d\s?([a-z])\s*$", body)
+    var = m[1] if m else None
+    expr = _expression(body[:m.start()] if m else body)
+    if not expr:
+        return []
+    var = var or _variable(expr)
+    if a is not None and b is not None:
+        a, b = _bound(a), _bound(b)
+        if "oo" in a or "oo" in b:
+            return [Guess("impropia", {"expr": expr, "var": var, "a": a, "b": b}, "Una integral con un límite infinito")]
+        return [Guess("integrar", {"integrando": expr, "var": var, "desde": a, "hasta": b}, "Una integral con sus dos límites"), Guess("riemann", {"expr": expr, "a": a, "b": b, "n": 10}, "También, con sumas de Riemann")]
+    return [Guess("primitiva", {"expr": expr, "var": var}, "Una integral sin límites")]
+
+
+def _limit(t: str) -> list[Guess]:
+    m = re.search(r"(?:lim\w*|l[ií]m\w*)\s*_?\s*\(?\s*([a-z])\s*(?:→|tiende a)\s*([-+]?[\w./∞]+)(\s*\^?\s*[+-])?\s*\)?\s*(.+)$", t, re.IGNORECASE)
+    if m:
+        var, point, side, expr = m[1], m[2], m[3], m[4]
+    else:
+        m = re.search(r"(?:lim\w*|l[ií]m\w*)\s+(?:de |del )?(.+?)[\s,]+(?:cuando|si|en|para|con)\s+(?:([a-z])\s*(?:→|tiende a|=)\s*)?([-+]?[\w./∞]+)(\s*\^?\s*[+-])?(\s+por la (?:derecha|izquierda))?\s*$", t, re.IGNORECASE)
+        if not m:
+            return []
+        expr, var, point, side = m[1], m[2], m[3], m[4] or ({"derecha": "+", "izquierda": "-"}[m[5].split()[-1].lower()] if m[5] else None)
+    expr = _expression(expr)
+    entry = {"expr": expr, "var": var or _variable(expr), "punto": _bound(point)}
+    return [Guess("limite", entry | ({"lado": side.strip(" ^")} if side else {}), "Un límite")]
+
+
+def _matrix_of(text: str) -> list[list]:
+    m = _MATRIX.search(text)
+    if not m:
+        return []
+    body = m[0]
+    rows = re.findall(r"\[([^\[\]]+)\]", body[1:-1]) if body[1:].lstrip().startswith("[") else body[1:-1].split(";")
+    out = [[c for c in (split(r, ",") if "," in r else r.split()) if c] for r in rows if r.strip()]
+    if len({len(r) for r in out}) != 1:
+        return []
+    return [[int(c) if re.fullmatch(r"-?\d+", c) else c for c in r] for r in out]
+
+
+def _matrices(t: str, low: str) -> list[Guess]:
+    M = _matrix_of(t)
+    if not M:
+        return []
+    square = len(M) == len(M[0])
+    all_ = [("lineal", "autovalores", r"autoval|valores propios|eig", "Los autovalores de una matriz", square), ("lineal", "inversa", r"inversa|\binv\b|\^\(?-1", "La inversa de una matriz", square), ("lineal", "rango", r"\brango|\brank", "El rango de una matriz", True), ("algebra", "diagonalizar", r"diagonaliz", "Diagonalizar una matriz", square),
+            ("matriz", "transpuesta", r"tra(?:n)?spuesta|transpose", "La traspuesta de una matriz", True), ("lineal", "nucleo", r"nucleo|\bker", "El núcleo de una matriz", True), ("matriz", "traza", r"\btraza|\btrace", "La traza de una matriz", square), ("algebra", "jordan", r"jordan", "La forma de Jordan", square), ("algebra", "svd", r"\bsvd|valores singulares", "Los valores singulares", True),
+            ("lineal", "determinante", r"\bdet", "El determinante de una matriz", square)]
+    fits = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, _w, why, ok in all_ if ok]
+    said = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, w, why, ok in all_ if ok and re.search(w, low)]
+    return said + [g for g in ([fits[-1], *fits[:-1]] if square else fits) if g not in said][:5]
+
+
+def _worded(t: str, low: str) -> list[Guess]:
+    """Las que se piden por su nombre: «taylor de e^x», «factoriza x²−1»."""
+    out = []
+    names = r"(?:polinomio de |serie de |desarrollo de |transformada de |la |el )*"
+    after = re.compile(rf"^{names}(?P<w>\w+)(?: z)?\s*(?:de |del |en |a )?(?P<rest>.+)$", re.IGNORECASE)
+    m = re.match(r"(?:serie|suma|sumatorio|convergencia)(?: de)?(?: la)?(?: serie)?(?: de)?\s+(.*\bn\b.*?)(?:\s+(?:desde|de)\s.*)?$", t, re.IGNORECASE)
+    if m:
+        return [Guess("serie", {"calculo": c, "termino": _expression(m[1])}, why) for c, why in (("convergencia", "Una serie"), ("suma", "También, su suma"))]
+    m = after.match(t)
+    if not m:
+        return out
+    word, rest = plain(m["w"]), _expression(m["rest"])
+    if word.startswith(("taylor", "maclaurin")):
+        found = re.search(r"(?:\s*,?\s*(?:de )?(?:orden|grado)\s+(\d+))", rest)
+        order = int(found[1]) if found else 3
+        rest = re.sub(r"\s*,?\s*(?:de )?(?:orden|grado)\s+\d+", "", rest)
+        found = re.search(r"\s+(?:en|alrededor de)\s+(?:x\s*=\s*)?([-\w./]+)\s*$", rest)
+        out.append(Guess("taylor", {"expr": rest[:found.start()] if found else rest, "var": _variable(rest), "centro": found[1] if found else "0", "orden": order}, "Un desarrollo de Taylor"))
+    elif word.startswith("factoriz"):
+        out.append(Guess("factorizar", {"expr": rest, "var": _variable(rest)}, "Factorizar una expresión"))
+    elif word.startswith("simplific"):
+        out.append(Guess("simplificar", rest, "Simplificar una expresión"))
+    elif word.startswith(("laplace",)) or "laplace" in low and word != "inversa":
+        out.append(Guess("laplace", re.sub(r"^.*laplace\s*(?:de )?", "", rest, flags=re.IGNORECASE) if "laplace" in plain(rest) else rest, "Una transformada de Laplace"))
+    elif word.startswith("gradiente"):
+        out.append(Guess("gradiente", {"expr": rest}, "Un gradiente"))
+    elif word.startswith(("estudi", "representa", "dibuja", "grafica", "analiza")):
+        out.append(Guess("estudio", {"expr": rest, "var": _variable(rest)}, "El estudio de una función"))
+    elif word.startswith(("media", "varianza", "mediana", "desviacion", "estadistica", "moda")) and re.fullmatch(r"[-\d.,; ]+", rest):
+        out.append(Guess("estadistica", {"datos": [float(v) if "." in v else int(v) for v in re.findall(r"-?\d+(?:\.\d+)?", rest)]}, "Unos datos para resumir"))
+    return out
+
+
+def _inlined(code: str) -> str:
+    """«A = [1 2; 3 4]; det(A)» → «det([1 2; 3 4])»: el motor evalúa una sola orden."""
+    known: dict[str, str] = {}
+    lines = [q.strip() for q in re.split(r"\n|;(?![^\[]*\])", re.sub(r"%.*", "", code)) if q.strip()]
+    for line in lines:
+        value = re.sub(r"\b[A-Za-z]\w*\b(?!\s*\()", lambda m: known.get(m[0], m[0]), re.sub(r"^\w+\s*=(?!=)", "", line).strip())
+        m = re.match(r"([A-Za-z]\w*)\s*=(?!=)", line)
+        if m:
+            known[m[1]] = value
+    return value if known else code
+
+
+def detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de escribirlo
+    """Las operaciones que encajan, la mejor delante."""
+    raw = text.strip()
+    if not raw:
+        return []
+    if "\n" in raw and re.search(r"^\s*(?:syms|clear|clc|function|\w+\s*=.*;)", raw, re.MULTILINE) or re.match(r"(?:det|inv|eig|rank|trace|diff|int|solve|limit)\s*\(.*\)\s*;?$", raw) and "[" in raw or raw.startswith("syms"):
+        raw = _inlined(raw)
+        found = [Guess("matlab", {"codigo": raw}, "Código de MATLAB u Octave")]
+        t = clean(raw)
+        return found + _matrices(t, plain(t))
+    t = clean(raw)
+    low = plain(t)
+    if "∫" in t or re.search(r"\b(?:integral|integra|integrar|primitiva|antiderivada)\b", low):
+        return _integral(t)
+    if re.search(r"\blim(?:ite)?\b|lim_", low):
+        found = _limit(t)
+        if found:
+            return found
+    m = re.search(r"^(?:calcula |halla )?(?:la )?(?:(segunda|tercera) )?(?:derivada|deriva|derivar)(?: (segunda|tercera))?\s*(?:de |del )?(.+)$", t, re.IGNORECASE) or re.search(r"^\(?\(?()()d\)?\s*/\s*\(?d[a-z]\)?\)?\s*(.+)$", t)
+    if m:
+        body = m[3]
+        v = re.search(r"\s+(?:respecto (?:de|a)|en funci[oó]n de)\s+([a-z])\s*$", body)
+        expr = _expression(body[:v.start()] if v else body)
+        n = {"segunda": 2, "tercera": 3}.get((m[1] or m[2] or "").lower())
+        entry = {"expr": expr, "var": v[1] if v else _variable(expr)}
+        return [Guess("derivar", entry | ({"orden": n} if n else {}), "Una derivada")]
+    if re.search(r"\b[a-z]'+|\bd\^?2?[a-z]/d[a-z]", t) and "=" in t:
+        return [Guess("edo", t, "Una ecuación con derivadas")]
+    found = _matrices(t, low)
+    if found:
+        return found
+    found = _worded(t, low)
+    if found:
+        return found
+    t = re.sub(r"^(?:resuelve|resolver|calcula|calcular|halla|soluciona|raices de|raíces de|soluciones de)\s+(?:la ecuaci[oó]n |la inecuaci[oó]n )?", "", t, flags=re.IGNORECASE)
+    if re.search(r"<|>", t):
+        return [Guess("resolver_inequidad", t, "Una desigualdad"), Guess("cotas", {"expr": t}, "También, demostrarla con números")][:1 if re.search(r"\b[a-z]\b", t) else 2]
+    if t.count("=") == 1:
+        left, right = (s.strip() for s in t.split("="))
+        if re.fullmatch(r"y|f\(\w\)", left):
+            return [Guess("estudio", {"expr": right, "var": _variable(right)}, "Una función"), Guess("derivar", {"expr": right, "var": _variable(right)}, "También, su derivada")]
+        return [Guess("resolver", t, "Una ecuación"), Guess("igualdad", {"a": left, "b": right}, "También, comprobar si es una identidad")]
+    if re.search(r"\d", t) and not re.search(r"[A-Za-z]", re.sub(r"\b(?:sqrt|raiz|exp|ln|log|sin|sen|cos|tan|tg|pi|e)\b", "", t)):
+        return [Guess("simplificar", t, "Una cuenta"), Guess("aproximar", {"expr": t}, "También, su valor decimal")]
+    if re.search(r"\b[a-z]\b", low) and not re.search(r"[a-z]{3,} [a-z]{3,}", low):
+        if re.search(r"\bi\b", low) and not re.search(r"\b[xyzt]\b", low):
+            return [Guess("complejo", t, "Un número complejo")]
+        v = _variable(t)
+        return [Guess("simplificar", t, "Una expresión"), Guess("estudio", {"expr": t, "var": v}, "También, estudiar la función"), Guess("derivar", {"expr": t, "var": v}, "También, su derivada"), Guess("primitiva", {"expr": t, "var": v}, "También, su primitiva"), Guess("factorizar", {"expr": t, "var": v}, "También, factorizarla")]
+    return []
+
+
+__all__ = ["EXAMPLES", "Guess", "clean", "detect", "from_latex"]

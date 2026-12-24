@@ -17,6 +17,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     error,
     num,
@@ -89,9 +90,14 @@ def momento_cinetico_particula(entrada: dict[str, Any], traza: Trace) -> dict[st
     )
 
     # Segundo camino independiente: determinante 3x3 y relación Lz = I_xy * omega_z en el plano xy
-    Lz_camino2 = I_origen * omega_z if (abs(r_vec[2]) < 1e-9 and abs(v_vec[2]) < 1e-9) else L_vec[2]
+    # y en cualquier plano, |r × p|² = r²p² − (r·p)² (identidad de Lagrange)
+    p2, rp = sum(x * x for x in p_vec), sum(x * y for x, y in zip(r_vec, p_vec))
+    en_plano = r_vec[2] == 0 and v_vec[2] == 0
+    Lz_camino2 = I_origen * omega_z if en_plano else L_vec[2]
     disc = abs(L_vec[2] - Lz_camino2)
-    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(L_vec[2])) else DISCREPANT, "producto_inercia_velocidad_angular", f"error_Lz={disc:.2e}")
+    tope = dist_r**2 * p2
+    lagrange = iguales(sum(x * x for x in L_vec), tope - rp * rp, escala=tope)
+    sello = Seal(VERIFIED if lagrange and iguales(L_vec[2], Lz_camino2, escala=math.sqrt(tope)) else DISCREPANT, "producto_inercia_velocidad_angular", f"error_Lz={disc:.2e}")
 
     return {
         "valores": {
@@ -174,7 +180,7 @@ def momento_fuerza_y_fuerzas_centrales(entrada: dict[str, Any], traza: Trace) ->
     r_x_v = _cross(r_vec, v_vec)
     v_areolar_camino2 = 0.5 * _norm(r_x_v)
     disc = abs(velocidad_areolar - v_areolar_camino2)
-    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(velocidad_areolar)) else DISCREPANT, "ley_de_las_areas_kepler", f"error_areolar={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(velocidad_areolar, v_areolar_camino2) else DISCREPANT, "ley_de_las_areas_kepler", f"error_areolar={disc:.2e}")
 
     return {
         "valores": {
@@ -269,7 +275,7 @@ def rotacion_radio_variable(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     # W = int_{R1}^{R2} (-T(r)) dr = - (L^2/m) * [-1/(2*r^2)]_{R1}^{R2} = (L^2 / (2*m)) * (1/R2^2 - 1/R1^2)
     W_tension_integrado = (L ** 2 / (2.0 * m)) * (1.0 / (R2 ** 2) - 1.0 / (R1 ** 2))
     disc = abs(delta_Ek - W_tension_integrado)
-    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, abs(Ek2)) else DISCREPANT, "integracion_analitica_trabajo_tension", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if iguales(delta_Ek, W_tension_integrado) else DISCREPANT, "integracion_analitica_trabajo_tension", f"error={disc:.2e}")
 
     return {
         "valores": {

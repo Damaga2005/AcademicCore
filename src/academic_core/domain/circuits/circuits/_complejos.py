@@ -71,14 +71,18 @@ class Z:
         d = o.r * o.r + o.i * o.i
         return _mkz((s.r * o.r + s.i * o.i) / d, (s.i * o.r - s.r * o.i) / d)
 
-    def __rtruediv__(s, o):
-        return Z._c(o) / s
+    def __rtruediv__(s, o): return Z._c(o) / s
+    def __str__(s): return format(s, ".6g")
+    def __repr__(s): return format(s, ".6g")
 
-    def mod2(s):
-        return s.r * s.r + s.i * s.i
+    def __format__(s, forma):
+        """``a + jb``, cada parte con el formato que se pida (``.6g`` si no se pide). Un cero es «0», no «0e-47»."""
+        forma = forma or ".6g"
+        re, im = (x or type(x)(0) for x in (s.r, abs(s.i)))
+        return f"{format(re, forma)} {'-' if s.i < 0 else '+'} j{format(im, forma)}"
 
-    def abs(s):
-        return decimal_sqrt(s.r * s.r + s.i * s.i)
+    def mod2(s): return s.r * s.r + s.i * s.i
+    def abs(s): return decimal_sqrt(s.mod2())
 
     def exp(s):
         m = s.r.exp()

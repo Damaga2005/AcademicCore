@@ -19,7 +19,7 @@ import json
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
-CLASES = ("cuaderno", "ejercicio", "informe", "banco_medida")
+CLASES = ("cuaderno", "ejercicio", "informe", "banco_medida", "dibujo")
 MAX_ITEMS = 5000
 MAX_CONTENIDO = 4 * 1024 * 1024
 MAX_REF = 200
@@ -97,8 +97,8 @@ _VALIDADORES = {"cuaderno": _valida_cuaderno, "ejercicio": _valida_ejercicio,
 def valida(kind, ref, titulo, contenido, extra=None) -> dict:
     """Un adjunto validado (sin `creado`): `{kind, ref, titulo, contenido, sha}`.
 
-    `extra` es `{clase: lector}` con los lectores que el dominio no puede importar (hoy solo
-    `banco_medida`); un lector lanza `EntradaInvalida` si el contenido no vale.
+    `extra` es `{clase: lector}` con los lectores que el dominio no puede importar
+    (`banco_medida` y `dibujo`); un lector lanza `EntradaInvalida` si el contenido no vale.
     """
     if kind not in CLASES:
         raise EntradaInvalida(f"clase de adjunto desconocida: {str(kind)[:20]!r}")

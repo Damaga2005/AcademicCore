@@ -196,6 +196,15 @@ def test_jfet_con_rs_negativa_se_rechaza():
         d.calc_jfet("10 mA", "4 V", "-1k", "2.2k", "15 V")
 
 
+def test_jfet_en_triodo():
+    """R_D grande: antes se devolvía la corriente de saturación, imposible con 15 V, sin comprobar."""
+    r = d.calc_jfet("10 mA", "4 V", "100 ohm", "10k", "15 V")
+    i, vds, vgs = (r.valor[k] for k in ("ID", "VDS", "VGS"))
+    assert r.valor["region"] == "triodo" and r.sello.veredicto == "verificado"
+    assert abs(vds - (15 - i * 10100)) < Decimal("1e-20") and 0 < vds < vgs + 4
+    assert abs(i - Decimal("0.01") / 16 * vds * (2 * (vgs + 4) - vds)) < i * Decimal("1e-20")
+
+
 def test_parasitas_ft_530mhz():
     r = d.calc_parasitas("40 mS", "10 pF", "2 pF", "100")
     assert r.sello.ok
@@ -227,3 +236,13 @@ def test_toda_calculadora_nueva_tiene_ficha():
                 "CI-CALC-bjt-ps", "CI-CALC-mos-q", "CI-CALC-mos-ps",
                 "CI-CALC-jfet", "CI-CALC-parasitas", "CI-CALC-termica"):
         assert cid in CALC, cid
+
+
+def test_regulacion_del_zener_es_la_de_su_resistencia_dinamica():
+    ideal = d.calc_zener("5.1 V", "12 V", "100", "1k").valor
+    assert ideal["reg_linea"] == 0 and ideal["reg_carga"] == 0           # un zéner ideal regula perfecto
+    r = d.calc_zener("5.1 V", "12 V", "100", "1k", rz="10")
+    assert r.sello.ok and _cerca(r.valor["reg_linea"], Decimal(10) / 110, Decimal("1e-20"))
+    assert _cerca(r.valor["reg_carga"], Decimal(-1000) / 110, Decimal("1e-20"))
+    with pytest.raises(EntradaInvalida):
+        d.calc_zener("5.1 V", "12 V", "100", "1k", rz="-1")

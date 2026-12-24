@@ -1,5 +1,7 @@
 # Laboratorios: especificaciones de diseño
 
+> **App nueva (QML), 2026-12-23.** Los seis laboratorios tienen pantallas nuevas en la rama `ui/qml-base`: [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). No cambia los estados de esta tabla.
+
 > **Revisión documental: 2026-10-18.** Los estados de esta tabla distinguen implementación de certificación. No se ha ejecutado CI en esta revisión; los recuentos históricos deben contrastarse con una ejecución actual antes de declararse vigentes. Se excluye expresamente `CIRCUITS_LAB.md` de esta actualización.
 >
 > **Actualización 2026-10-23.** La suite completa se ha ejecutado en local (Linux, Python 3.13 y 3.12) y pasa sin fallos: 186 pruebas de Señales (`tests/test_signals*.py`) y 5409 de MathLab (`tests/test_mathlab*.py`). Eso es evidencia de que esas pruebas pasan, no una certificación: el gate de MathLab se ha vuelto a ejecutar después (125 en esa fecha; 131 al 2026-11-19, ver el gate) y CI no ha corrido. Circuitos se documenta en `CIRCUITS_LAB.md` y `docs/gates/GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`.

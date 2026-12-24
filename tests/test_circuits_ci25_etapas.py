@@ -289,9 +289,9 @@ class TestMargenMOS:
 
     def test_limita_corte_o_triodo(self):
         a = E.calc_margen_dinamico_mos("5 mA", "8 V", "3 V", "1 V", "100", "100", "0 ohm")
-        assert a.valor["limita"] in ("corte", "tríode")
+        assert a.valor["limita"] in ("corte", "tríodo")
         b = E.calc_margen_dinamico_mos("5 mA", "2.5 V", "3 V", "1 V", "1000", "2000", "200")
-        assert b.valor["limita"] == "tríode"
+        assert b.valor["limita"] == "tríodo"
 
     def test_rs1_entra_en_la_pendiente_pero_no_en_la_salida(self):
         a = E.calc_margen_dinamico_mos("5 mA", "8 V", "3 V", "1 V", "1000", "2000", "0 ohm")

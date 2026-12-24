@@ -1,10 +1,10 @@
 {
   "provenance": [
     {
-      "bytes": 168208,
+      "bytes": 168583,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "7f30fe107dfe693ceb0fd018654297e4a7bdc5ac8f9d46be48a111301c9b1242",
+      "sha256": "256dbabfa8c1f4628e7b0af210b9c884b73f194240882215692167e0064dc519",
       "source_id": "spec-maestra"
     },
     {
@@ -22,10 +22,10 @@
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 149487,
+      "bytes": 149659,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "bfcdddc567e4618d062c923ad8a752f3f3211eb445d210503f329353d1ecc558",
+      "sha256": "ed42d1e6a05d3ce3bfe1ea6555fc0ed8c13daa123c8d86b5ffdf2d485a519766",
       "source_id": "catalogo-cobertura"
     },
     {

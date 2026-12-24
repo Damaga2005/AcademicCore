@@ -21,6 +21,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import avanzar, contraste, iguales
 from academic_core.domain.circuits.physics.contrato import (
     error,
     num,
@@ -112,7 +113,7 @@ def analisis_datos_discretos_1d(entrada: dict[str, Any], traza: Trace) -> dict[s
         x_reconstruido += v_instantaneas[i] * dt
 
     discrepancia = abs(x_reconstruido - xs[-1])
-    sello = Seal(VERIFIED if discrepancia < 1e-9 * max(1.0, max(abs(x) for x in xs)) else NUMERIC_ONLY, "integracion_trapezoidal_velocidades", f"Δx={discrepancia:.2e}")
+    sello = Seal(VERIFIED if iguales(x_reconstruido, xs[-1]) else NUMERIC_ONLY, "integracion_trapezoidal_velocidades", f"Δx={discrepancia:.2e}")
 
     return {
         "valores": {
@@ -193,26 +194,9 @@ def integrar_aceleracion_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     )
 
     # Segundo camino: diferenciación numérica centrada
-    # paso y tolerancia relativos al tamaño de las magnitudes: con uno absoluto, los valores
-    # grandes daban DISCREPANTE por puro redondeo
-    h = 1e-5 * max(1.0, abs(t))
-    if tipo == "constante":
-        v_h_plus = v0 + alpha * (t + h)
-        v_h_minus = v0 + alpha * (t - h)
-        x_h_plus = x0 + v0 * (t + h) + 0.5 * alpha * (t + h)**2
-        x_h_minus = x0 + v0 * (t - h) + 0.5 * alpha * (t - h)**2
-    else:
-        v_h_plus = v0 + 0.5 * alpha * (t + h)**2
-        v_h_minus = v0 + 0.5 * alpha * (t - h)**2
-        x_h_plus = x0 + v0 * (t + h) + (alpha / 6.0) * (t + h)**3
-        x_h_minus = x0 + v0 * (t - h) + (alpha / 6.0) * (t - h)**3
-
-    a_num = (v_h_plus - v_h_minus) / (2 * h)
-    v_num = (x_h_plus - x_h_minus) / (2 * h)
-
-    err_a = abs(a_val - a_num)
-    err_v = abs(v - v_num)
-    sello = Seal(VERIFIED if (err_a <= 1e-6 * max(1.0, abs(a_val)) and err_v <= 1e-6 * max(1.0, abs(v))) else DISCREPANT, "diferenciacion_numerica_centrada", f"err_v={err_v:.2e}, err_a={err_a:.2e}")
+    # sumando la aceleración paso a paso, desde v0 y x0
+    x_paso, v_paso = avanzar(lambda s, y: (y[1], alpha if tipo == "constante" else alpha * s), (x0, v0), t, 50)
+    sello = contraste("aceleracion_sumada_paso_a_paso", f"v={v:.6g}, x={x:.6g}", (v, v_paso, v0), (x, x_paso, abs(x0) + abs(v0 * t)))
 
     return {
         "valores": {
@@ -320,7 +304,7 @@ def componentes_intrinsecas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     disc_a = abs(a_mod - a_rec)
 
     sello = Seal(
-        VERIFIED if (disc_an <= 1e-9 * max(1.0, a_mod) and disc_a <= 1e-9 * max(1.0, a_mod)) else DISCREPANT,
+        VERIFIED if (iguales(a_n, a_n_camino2) and iguales(a_mod, a_rec)) else DISCREPANT,
         "producto_vectorial_y_pitagoras",
         f"|v x a|/v vs an: error={disc_an:.2e}, sqrt(at^2+an^2) vs |a|: error={disc_a:.2e}",
     )
@@ -446,7 +430,8 @@ def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict
         a_abs[2] - a_a[2] - a_coriolis[2] - a_centripeta[2] - alpha_x_r[2],
     )
     disc = _norm((a_rel_rec[0] - a_rel[0], a_rel_rec[1] - a_rel[1], a_rel_rec[2] - a_rel[2]))
-    sello = Seal(VERIFIED if disc <= 1e-9 * max(1.0, _norm(a_abs)) else DISCREPANT, "inversion_algebraica_vectorial", f"error_relativo={disc:.2e}")
+    tope = _norm(a_rel) + _norm(a_a) + _norm(a_coriolis) + _norm(a_centripeta) + _norm(alpha_x_r)
+    sello = Seal(VERIFIED if disc <= 1e-9 * tope else DISCREPANT, "inversion_algebraica_vectorial", f"error_relativo={disc:.2e}")
 
     return {
         "valores": {
@@ -553,7 +538,7 @@ def cinematica_polar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     disc_v = math.hypot(vr_rec - v_r, vphi_rec - v_phi)
     disc_a = math.hypot(ar_rec - a_r, aphi_rec - a_phi)
 
-    sello = Seal(VERIFIED if (disc_v < 1e-9 and disc_a < 1e-9) else DISCREPANT, "proyeccion_cartesiana_cruzada", f"err_v={disc_v:.2e}, err_a={disc_a:.2e}")
+    sello = Seal(VERIFIED if (disc_v <= 1e-9 * _norm(v_vec) and disc_a <= 1e-9 * _norm(a_vec)) else DISCREPANT, "proyeccion_cartesiana_cruzada", f"err_v={disc_v:.2e}, err_a={disc_a:.2e}")
 
     return {
         "valores": {
@@ -679,7 +664,7 @@ def cruce_rio_relativo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     else:
         disc = 0.0
 
-    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "pitagoras_vs_trigonometria_galileo", f"error={disc:.2e}")
+    sello = Seal(VERIFIED if disc <= 1e-9 * v_barca else DISCREPANT, "pitagoras_vs_trigonometria_galileo", f"error={disc:.2e}")
 
     valores: dict[str, Any] = {
         "menor_tiempo": {
@@ -751,7 +736,7 @@ def hodografa_trayectoria(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         x1, y1 = velocidades[i]
         x2, y2 = velocidades[i + 1]
         giro_total += math.atan2(x1 * y2 - y1 * x2, x1 * x2 + y1 * y2)
-    verificado = math.isclose(area_barrida, area_alt, rel_tol=1e-12, abs_tol=1e-15)
+    verificado = math.isclose(area_barrida, area_alt, rel_tol=1e-12)
     rapidez_max = max(math.hypot(vx, vy) for vx, vy in velocidades)
     rapidez_min = min(math.hypot(vx, vy) for vx, vy in velocidades)
     traza.add(

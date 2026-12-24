@@ -51,8 +51,6 @@ def test_f1_rejilla_de_200_nodos():
     assert t < 0.100
 
 
-@pytest.mark.xfail(strict=True, reason="excepción documentada (decisión del usuario 2026-11-26); medido 2026-11-25: ~9,3 s (Newton exacto en Decimal; el "
-                   "motor rápido no admite dispositivos no lineales)")
 def test_f2_cincuenta_transistores():
     c = M.etapas_bjt(50)
     assert sum(1 for x in c.components if x.type == "Q") == 50

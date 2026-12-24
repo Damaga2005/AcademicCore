@@ -131,17 +131,34 @@ def exporta_pasos(pasos, ruta: str | Path, *, capas: dict | None = None,
         else:
             datos = [_gif(page, pasos, velocidad, ancho, alto)]
     finally:
-        # borrado inmediato: ``deleteLater`` sin bucle de eventos no borra nada, y la
-        # página quedaba suelta hasta el cierre de la aplicación, cuando Qt la
-        # destruía con Python ya desmontado (violación de segmento al salir, 2/8
-        # pasadas de las pruebas de la ola 51)
-        import shiboken6
-        if shiboken6.isValid(page):
-            shiboken6.delete(page)
+        _borra(page)
     from academic_core.application.circuits_archivos import escribe_fichero
     for destino, contenido in zip(destinos, datos):
         escribe_fichero(destino, contenido, sobrescribir=True)   # ya comprobado arriba
     return destinos
+
+
+def _borra(page) -> None:
+    # borrado inmediato: ``deleteLater`` sin bucle de eventos no borra nada, y la
+    # página quedaba suelta hasta el cierre de la aplicación, cuando Qt la
+    # destruía con Python ya desmontado (violación de segmento al salir, 2/8
+    # pasadas de las pruebas de la ola 51)
+    import shiboken6
+    if shiboken6.isValid(page):
+        shiboken6.delete(page)
+
+
+def fotogramas(pasos, *, ancho: int = ANCHO, alto: int = ALTO) -> list:
+    """El dibujo de cada paso (``QImage``), el mismo que va a los ficheros."""
+    page = _pagina(tuple(pasos), None, ancho, alto)
+    try:
+        salida = []
+        for i in range(len(pasos)):
+            page.go(i)
+            salida.append(_imagen(page.canvas, ancho, alto))
+        return salida
+    finally:
+        _borra(page)
 
 
 def comprueba_destinos(destinos: list[Path], sobrescribir: bool) -> None:
@@ -349,5 +366,5 @@ def _mp4(page, pasos, ruta, velocidad, ancho, alto, sin_perdida) -> list[Path]:
     return [destino]
 
 
-__all__ = ["FORMATOS", "FPS_MP4", "exporta_pasos", "comprueba_destinos", "nombres_svg", "texto_del_paso",
+__all__ = ["FORMATOS", "FPS_MP4", "exporta_pasos", "fotogramas", "comprueba_destinos", "nombres_svg", "texto_del_paso",
            "fotograma_rgb", "fotograma_bytes", "duraciones_ms", "repeticiones_mp4", "ffmpeg"]

@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: MIT
+// El enunciado: dice qué operación es, qué datos ha sacado de él y cuáles faltan.
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+AcCard {
+    id: root
+    readonly property var g: physics.guess
+    readonly property real inside: width - 2 * Theme.card_x
+    GridLayout {
+        width: root.inside
+        columns: root.inside > 480 ? 2 : 1
+        columnSpacing: 8; rowSpacing: 8
+        TextArea {
+            id: input
+            objectName: "physAsk"
+            Layout.fillWidth: true
+            padding: 9
+            wrapMode: TextArea.WrapAtWordBoundaryOrAnywhere
+            textFormat: TextEdit.PlainText
+            placeholderText: "Describe el problema con sus datos y unidades…"
+            placeholderTextColor: Theme.tertiary
+            color: Theme.ink
+            selectionColor: Theme.accent_soft
+            selectedTextColor: Theme.ink
+            font.family: Theme.font
+            font.pixelSize: 14
+            selectByMouse: true
+            KeyNavigation.priority: KeyNavigation.BeforeItem
+            KeyNavigation.tab: find
+            Accessible.name: "El enunciado del problema"
+            Keys.onReturnPressed: event => { if (event.modifiers & Qt.ShiftModifier) event.accepted = false; else if (root.g.found && root.g.typed === text) physics.accept(); else physics.detect(text) }
+            background: Rectangle { radius: 8; color: Theme.card; border.width: input.activeFocus ? 2 : 1; border.color: input.activeFocus ? Theme.accent : Theme.border_control }
+            Connections { target: physics; function onGuessed() { if (!physics.guess.typed) input.text = "" } }
+        }
+        AcButton { id: find; objectName: "physDetect"; Layout.alignment: Qt.AlignTop; text: "Leer el enunciado"; onClicked: physics.detect(input.text) }
+    }
+    Flow {
+        visible: !root.g.found
+        width: root.inside
+        spacing: 6
+        AcText { text: "Por ejemplo"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+        Repeater { model: root.g.examples; ToggleChip { required property string modelData; required property int index; objectName: "physTry:" + index; limit: root.inside; text: modelData; onClicked: { input.text = modelData; physics.detect(modelData) } } }
+    }
+    WarnNote { objectName: "physMissed"; visible: root.g.missed; width: root.inside; text: "No reconozco el problema. Di qué cuerpo o aparato es y qué le pasa, o elige la operación debajo." }
+    Rectangle {
+        objectName: "physGuess"
+        visible: root.g.found
+        width: root.inside
+        height: said.implicitHeight + 24
+        radius: 10
+        color: Theme.accent_soft
+        Column {
+            id: said
+            x: 14; y: 12
+            width: parent.width - 28
+            spacing: 10
+            Column {
+                width: parent.width
+                spacing: 2
+                AcText { width: parent.width; wrapMode: Text.WordWrap; text: root.g.name; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.AlertMessage; Accessible.name: "Detectado: " + text }
+                AcText { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; text: root.g.why; font.pixelSize: 12; color: Theme.secondary }
+            }
+            Column {
+                visible: root.g.answer !== ""
+                width: parent.width
+                spacing: 2
+                AcText { objectName: "physAnswer"; width: parent.width; wrapMode: Text.WordWrap; text: root.g.answer; font.pixelSize: 18; font.weight: Font.DemiBold; Accessible.role: Accessible.AlertMessage; Accessible.name: "Hallado: " + text }
+                AcText { width: parent.width; wrapMode: Text.WordWrap; text: root.g.since; font.pixelSize: 12; color: Theme.secondary }
+                AcText { objectName: "physLeans"; visible: root.g.leans !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.warning_ink; text: "Depende de datos que el enunciado no da; se ha supuesto " + root.g.leans }
+            }
+            Column {
+                visible: root.g.taken.length > 0
+                width: parent.width
+                spacing: 3
+                AcText { text: "Datos del enunciado"; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.secondary }
+                Repeater { model: root.g.taken; AcText { required property var modelData; objectName: "physTaken"; width: said.width; wrapMode: Text.WordWrap; font.pixelSize: 13; text: "✓ " + modelData.text + "  ← " + modelData.from } }
+            }
+            Column {
+                visible: root.g.missing.length > 0
+                width: parent.width
+                spacing: 3
+                AcText { width: parent.width; wrapMode: Text.WordWrap; text: "No los dice: se pondrían estos"; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.secondary }
+                AcText { objectName: "physMissing"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: root.g.missing.join("; ") }
+            }
+            AcText { objectName: "physSpare"; visible: root.g.spare !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.warning_ink; text: "No veo dónde va: " + root.g.spare + ". Puede que sobre; si no, ponlo tú en su campo." }
+            Row {
+                spacing: 8
+                AcButton { objectName: "physAccept"; text: root.g.answer ? "Ver la cuenta" : "Resolver"; kind: "primary"; onClicked: physics.accept() }
+                AcButton { text: "Descartar"; kind: "ghost"; onClicked: physics.forget() }
+            }
+            Flow {
+                visible: root.g.others.length > 0
+                width: parent.width
+                spacing: 6
+                AcText { text: "No, es otra:"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+                Repeater { model: root.g.others; ToggleChip { required property var modelData; objectName: "physOther:" + modelData.i; limit: said.width; text: modelData.text; onClicked: physics.other(modelData.i) } }
+            }
+        }
+    }
+}

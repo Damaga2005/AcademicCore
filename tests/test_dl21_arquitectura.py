@@ -77,3 +77,9 @@ def test_dl21_cache_memoria_virtual_e_interrupciones():
     assert evs[0].enmascarada is True  # IRQ 1 prio 0 estaba enmascarada
     assert evs[1].irq == 0 and evs[1].latencia == 2
     assert evs[2].irq == 2 and evs[2].ciclo_inicio_isr == 9  # espera a que termine IRQ 0 en ciclo 7 + 2
+
+
+def test_interrupciones_gana_la_mas_prioritaria_de_las_que_esperan():
+    """Mientras se atiende una llegan dos: primero la menos prioritaria. Al acabar entra la otra (antes entraba por orden de llegada)."""
+    evs = simular_interrupciones([(0, 0, 5, 10), (1, 1, 3, 4), (2, 2, 1, 4)], mascara_habilitadas=0b111, ciclos_cambio_contexto=0)
+    assert [(e.irq, e.ciclo_inicio_isr, e.latencia) for e in evs] == [(0, 0, 0), (1, 14, 13), (2, 10, 8)]

@@ -221,7 +221,7 @@ def test_oscilacion_numerica_del_trapecio_ac_sim_006():
 
 
 def test_oscilacion_como_aviso_si_el_segundo_camino_pasa(monkeypatch):
-    monkeypatch.setattr(ST, "compara", lambda r1, r2, nudo: D(0))
+    monkeypatch.setattr(ST, "compara", lambda *_a, **_k: D(0))
     r = corre(rc(ESCALON, r="1 ohm", c="1 nF"),
               Analisis("TRAN", {"mira": "out", "tstop": "1e-5", "h": "1e-7"}))
     (aviso,) = r.medidas["avisos"]

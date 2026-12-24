@@ -25,7 +25,6 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _finalizar,
     _objetivo_declarado,
     _primitiva_por_metodo,
-    _real,
     _real_exacto,
     _una_variable,
     pliega_constante,
@@ -1059,14 +1058,12 @@ def _error_de_redondeo(valor: float) -> float:
 
 def _grafica_primitiva(integrando: mx.Expr, primitiva: mx.Expr,
                        var: str) -> C.Graph:
-    puntos = sorted(V.sampled_points([var], count=48), key=lambda p: p[var])
-    xs = tuple(p[var] for p in puntos)
+    from academic_core.domain.circuits.mathlab import muestreo_curva as MC
+
     return C.Graph(
         series=(
-            C.Serie(f"f(x) = {mx.pretty(integrando)}", xs,
-                    tuple(_real(mx.evaluate(integrando, p)) for p in puntos)),
-            C.Serie(f"F(x) = {mx.pretty(primitiva)}", xs,
-                    tuple(_real(mx.evaluate(primitiva, p)) for p in puntos)),
+            MC.serie(f"f(x) = {mx.pretty(integrando)}", integrando, var, *MC.ALCANCE),
+            MC.serie(f"F(x) = {mx.pretty(primitiva)}", primitiva, var, *MC.ALCANCE),
         ),
         x_label=var, y_label="y",
         description=f"el integrando {mx.pretty(integrando)} y su primitiva "
@@ -1077,21 +1074,16 @@ def _grafica_primitiva(integrando: mx.Expr, primitiva: mx.Expr,
 def _grafica_area(integrando: mx.Expr, var: str, low, high,
                   valor: float, error: float) -> C.Graph:
     """The integrand, the region and its area (§6)."""
+    from academic_core.domain.circuits.mathlab import muestreo_curva as MC
+
     lo, hi = mx.evaluate(low, {}), mx.evaluate(high, {})
-    puntos = sorted(V.sampled_points([var], count=48), key=lambda p: p[var])
-    xs, ys = [], []
+    series: tuple[C.Serie, ...] = ()
     if lo is not None and hi is not None:
         left, right = min(lo.real, hi.real), max(lo.real, hi.real)
-        for p in puntos:
-            x = p[var]
-            if not left <= x <= right:
-                continue
-            value = mx.evaluate(integrando, p)
-            if value is not None:
-                xs.append(x)
-                ys.append(value.real)
+        if left < right and right - left < float("inf"):
+            series = (MC.serie(f"y = {mx.pretty(integrando)}", integrando, var, left, right),)
     return C.Graph(
-        series=(C.Serie(f"y = {mx.pretty(integrando)}", tuple(xs), tuple(ys)),),
+        series=series,
         x_label=var, y_label="y",
         description=(f"la región bajo {mx.pretty(integrando)} entre {mx.text(low)} y "
                      f"{mx.text(high)}; la integral definida vale {valor:.6g} "

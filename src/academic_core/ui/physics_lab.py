@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from academic_core.application.physics_catalog import BLOQUES_FISICA  # noqa: F401  (también se importa desde aquí)
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
@@ -53,7 +54,8 @@ from academic_core.ui.lab_view import PlotView, PlotView3D
 from academic_core.domain.circuits.physics.graficas import campo_carga_puntual_en, campo_cargas_en, csv_de_grafica, fotogramas_prefijo, informe_grafica_texto, isosuperficie_potencial_cargas, lineas_campo_carga_puntual, mallas_equipotenciales_carga, proyecto_dcl_a_texto, proyecto_dcl_desde_texto
 from academic_core.domain.circuits.physics import calculadoras, enunciado, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
-from academic_core.domain.circuits.physics.bloques import BLOQUES_FISICA
+
+
 def _num(texto: str) -> float:
     """Número de una celda editable: admite coma decimal y rechaza lo no finito."""
     limpio = texto.strip()
@@ -1389,7 +1391,7 @@ class PhysicsLabPanel(QWidget):
         self.shortcut_calc = QShortcut(QKeySequence("Ctrl+Return"), self)
         self.shortcut_calc.activated.connect(self.ejecutar_calculo)
         # -- Panel «Configuración»: Dominio y Operación apilados, etiqueta encima (spec §8.1, D15, D8) --
-        from academic_core.ui.workspace import PageHeader, Panel, Tabs
+        from academic_core.ui.workspace import PageHeader, Panel, Tabs, button_icon
         configuracion = Panel("Configuración")
         configuracion.add(self.buscador)
         for texto, combo in (("Dominio", self.bloque_combo), ("Operación", self.op_combo)):
@@ -1476,7 +1478,6 @@ class PhysicsLabPanel(QWidget):
         self._timer_anim.setInterval(60)
         self._timer_anim.timeout.connect(self._avanzar_animacion)
         fila_anim = QHBoxLayout()
-        from academic_core.ui.workspace import button_icon
         self.btn_reproducir = button_icon(QPushButton("Reproducir"), "play")
         self.btn_reproducir.setToolTip("Reproduce/pausa la animación temporal de la gráfica")
         self.btn_reproducir.clicked.connect(self._alternar_reproduccion)

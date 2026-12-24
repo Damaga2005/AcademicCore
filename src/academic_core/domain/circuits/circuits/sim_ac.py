@@ -277,6 +277,34 @@ def metricas(evalua_h, freqs, *, es_lazo: bool = False) -> dict:
     return out
 
 
+def cortes(evalua_h, freqs) -> dict:
+    """Las frecuencias donde |H| cae a 1/√2 del máximo del barrido, a cada lado de él.
+
+    ``{"max_db", "f_max"[, "inferior"][, "superior"][, "ancho"]}``: ``inferior`` es el corte de un paso alto,
+    ``superior`` el de un paso bajo, y un paso banda tiene los dos. Si no hay corte en la banda, no sale."""
+    freqs = [Decimal(f) for f in freqs]
+
+    def mag_de(f):
+        return _db(evalua_h(f))
+    mag = [mag_de(f) for f in freqs]
+    k = max(range(len(mag)), key=lambda i: mag[i])
+    f_max, tope = freqs[k], mag[k]
+    if 0 < k < len(mag) - 1 and max(tope - mag[k - 1], tope - mag[k + 1]) > Decimal("1e-6"):
+        f_max = _maximo(mag_de, freqs[k - 1], freqs[k + 1])
+        tope = max(tope, mag_de(f_max))
+    out = {"max_db": tope, "f_max": f_max}
+    nivel = tope - 10 * Decimal(2).log10()
+    izq = _cruces(freqs[:k + 1], mag[:k + 1], nivel)
+    der = _cruces(freqs[k:], mag[k:], nivel)
+    if izq:
+        out["inferior"] = _biseca(mag_de, *izq[-1], nivel)
+    if der:
+        out["superior"] = _biseca(mag_de, *der[0], nivel)
+    if izq and der:
+        out["ancho"] = out["superior"] - out["inferior"]
+    return out
+
+
 def _desenvuelve(fases):
     out = [fases[0]]
     for p in fases[1:]:
@@ -524,5 +552,5 @@ def contrasta_hibrido_pi(circuito: Circuit, entrada: str, salida: str, f) -> dic
 
 
 
-__all__ = ["impedancia", "transferencia", "metricas", "retardo_grupo", "ganancia_lazo",
+__all__ = ["impedancia", "transferencia", "metricas", "retardo_grupo", "cortes", "ganancia_lazo",
            "tf", "TOL_CRUCE", "contrasta_hibrido_pi", "TOL_PI"]

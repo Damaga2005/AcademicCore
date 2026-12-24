@@ -209,12 +209,12 @@ def colision_relativista_conservacion(entrada: dict[str, Any], traza: Trace) -> 
         return (u + v_cm) / (1.0 + u * v_cm / (c_luz * c_luz))
 
     u1_cm, u2_cm = al_cm(v1), al_cm(v2)
-    v1_f = desde_cm(-u1_cm)
-    v2_f = desde_cm(-u2_cm)
+    # dos masas iguales se cambian la velocidad: el resto de la última cifra (1e-8 m/s) es cero
+    v1_f, v2_f = (0.0 if abs(v) < 1e-12 * c_luz else v for v in (desde_cm(-u1_cm), desde_cm(-u2_cm)))
     e1f, p1f = energia_momento(m1, v1_f)
     e2f, p2f = energia_momento(m2, v2_f)
     res_e = abs((e1f + e2f) - e_tot) / e_tot
-    res_p = abs((p1f + p2f) - p_tot) * c_luz / e_tot  # p·c frente a la energía total (p_tot puede ser 0)
+    res_p = abs((p1f + p2f) - p_tot) * c_luz / e_tot   # frente a E/c: el momento total puede ser 0
     verificado = res_e <= 1e-12 and res_p <= 1e-12
     traza.add(
         kind="metodo", rule="relatividad.colision_elastica_1d_cm",

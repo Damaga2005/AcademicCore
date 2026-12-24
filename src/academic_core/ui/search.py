@@ -19,6 +19,7 @@ KIND_LABEL = {
     "task": "tarea",
     "assignment": "entrega",
     "project": "proyecto",
+    "project_file": "archivo",
     "milestone": "hito",
     "note": "nota",
     "link": "recurso",

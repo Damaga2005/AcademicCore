@@ -350,8 +350,8 @@ def calc_figura_ruido(en: str | None = None, in_: str | None = None, rs: str | N
     ok, partes = True, []
     with con_precision():
         if en is not None:
-            En = _num(en.replace("V/√Hz", "").strip(), "en")
-            In = _num(in_.replace("A/√Hz", "").strip(), "in") if in_ is not None else None
+            En = _q(en.replace("/√Hz", ""), "V", "en")
+            In = _q(in_.replace("/√Hz", ""), "A", "in") if in_ is not None else None
             if In is None or rs is None:
                 raise EntradaInvalida("faltan in y Rs")
             Rs = _q(rs, "ohm", "Rs")

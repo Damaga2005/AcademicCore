@@ -1,5 +1,7 @@
 # CI / Pipeline D4
 
+> **La rama `ui/qml-base` no tiene CI propia.** Los flujos saltan con cambios en `main`, con una PR hacia `main` o a mano; hasta 2026-12-23 no se han ejecutado para esa rama. Ver [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md), § 1 y § 4.
+
 > **Pipeline canónico:** `.github/workflows/ci.yml` (único workflow; no fragmentar).
 
 ## Qué ejecuta

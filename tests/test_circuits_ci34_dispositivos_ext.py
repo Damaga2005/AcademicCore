@@ -202,11 +202,41 @@ def test_mos_q_rs_espuria_descartada_caso_canonico():
     assert v(r, "VGS") > 2
 
 
+def _rel(a, b) -> Decimal:
+    return abs(a / b - 1)
+
+
 def test_mos_q_rs_corte_y_triodo():
     with pytest.raises(EntradaInvalida):
         d.calc_mos_q_rs("5 V", "9 Mohm", "1 Mohm", "1 kohm", "1 kohm", "1m", "2 V")
     t = d.calc_mos_q_rs("10 V", "1 Mohm", "1 Mohm", "20 kohm", "100 ohm", "10m", "1 V")
-    assert t.valor["region"] == "tríodo" and t.sello.veredicto != VERIFICADO
+    # en tríodo se resuelve con su ecuación; las dos leyes y las rectas, comprobadas a mano
+    v = t.valor
+    assert v["region"] == "tríodo" and t.sello.veredicto == VERIFICADO
+    over = 5 - v["ID"] * 100 - 1
+    assert _rel(v["ID"], Decimal("0.01") * (2 * over * v["VDS"] - v["VDS"] ** 2)) < Decimal("1e-20")
+    assert _rel(v["VDS"], 10 - v["ID"] * 20100) < Decimal("1e-20") and 0 < v["VDS"] < over
+
+
+@pytest.mark.parametrize("rd,rs", [("2 kohm", "2 kohm"), ("1 kohm", "3 kohm"), ("0 ohm", "1 kohm"), ("50 kohm", "1 ohm")])
+def test_mos_q_rs_en_cualquier_region_lo_confirma_el_newton(rd, rs):
+    r = d.calc_mos_q_rs("6 V", "100 kohm", "1 Mohm", rd, rs, "5m", "1 V")
+    assert r.sello.veredicto == VERIFICADO, r.sello
+
+
+def test_ni_por_defecto_sigue_a_la_temperatura():
+    """Sin n_i dada valía la de 300 K a cualquier temperatura: a 77 K, V_bi salía 0,19 V en vez de casi 1,1 V."""
+    frio = d.calc_union_pn("1e17 cm-3", "1e16 cm-3", t="77 K").valor["Vbi"]
+    assert Decimal("1.0") < frio < Decimal("1.12")
+    ref = d.calc_temperatura_intrinseca("300 K", "400 K").valor["ni2"]
+    dada = d.calc_union_pn("1e17 cm-3", "1e16 cm-3", t="400 K", ni=f"{ref} m-3").valor["Vbi"]
+    assert _rel(d.calc_union_pn("1e17 cm-3", "1e16 cm-3", t="400 K").valor["Vbi"], dada) < Decimal("1e-20")
+
+
+def test_linealizacion_mos_con_k_da_siemens():
+    sin, con = d.calc_linealizacion("mos", vov="1 V"), d.calc_linealizacion("mos", vov="1 V", k="0.5m")
+    assert sin.valor["g"] == 2 and con.valor["g"] == Decimal("0.001") and con.sello.veredicto == VERIFICADO
+    assert sin.valor["margen_pos"] == con.valor["margen_pos"]
 
 
 # --- R_on / gmb --------------------------------------------------------------------

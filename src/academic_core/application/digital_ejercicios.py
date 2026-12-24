@@ -113,10 +113,12 @@ def contenido_de(crudo: dict) -> str:
 
 
 class DigitalExercisesService:
-    def __init__(self, repo=None):
+    def __init__(self, repo=None, answers=None):
         """``repo``: ``DigitalExercisesRepository`` (entregados e intentos); sin él no hay
-        «no repetir» ni siguiente adaptado."""
+        «no repetir» ni siguiente adaptado. ``answers``: ``ErrorNotebookRepository``, donde se
+        anota lo que se entrega para el cuaderno de errores."""
         self.repo = repo
+        self.answers = answers
 
     def _repo(self, que: str):
         if self.repo is None:
@@ -166,7 +168,21 @@ class DigitalExercisesService:
         r = self.corrige(crudo, entrega)
         repo.registra_intento(student_id, h, r["digest"], e["plantilla"], e["nivel"],
                               r["veredicto"], pista, datetime.now(UTC).isoformat())
+        self._anota(student_id, h, crudo, entrega, r, True, pista)
         return r
+
+    def corrige_suelto(self, student_id: str, crudo: dict, entrega, pista: int = 0) -> dict:
+        """Corrige un ejercicio que no salió del generador (abierto de un fichero): no cuenta para
+        elegir el siguiente, pero sí va al cuaderno de errores."""
+        r = self.corrige(crudo, entrega)
+        self._anota(self._alumno(student_id), contenido_de(crudo), crudo, entrega, r, False, pista)
+        return r
+
+    def _anota(self, student_id: str, contenido: str, crudo: dict, entrega, r: dict, generado: bool,
+               pista: int) -> None:
+        if self.answers is not None:
+            texto = entrega if isinstance(entrega, str) and crudo.get("entrega") == "expresion" else None
+            self.answers.record("digital", student_id, contenido, r["digest"], crudo, texto, r, generado, pista)
 
     def recomienda(self, student_id: str) -> dict:
         from academic_core.domain.digital.adaptativo import recomienda
@@ -312,4 +328,5 @@ def servicio(db=None) -> DigitalExercisesService:
     if db is None:
         return DigitalExercisesService()
     from academic_core.infrastructure.digital_store import DigitalExercisesRepository
-    return DigitalExercisesService(DigitalExercisesRepository(db))
+    from academic_core.infrastructure.error_notebook import ErrorNotebookRepository
+    return DigitalExercisesService(DigitalExercisesRepository(db), ErrorNotebookRepository(db))

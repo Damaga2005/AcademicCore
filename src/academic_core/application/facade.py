@@ -71,7 +71,9 @@ class AcademicApp:
                                               self.authoring_store)
         from academic_core.application.circuits_exercises import CircuitExercisesService
         from academic_core.infrastructure.circuit_exercises import CircuitExercisesRepository
-        self.circuit_exercises = CircuitExercisesService(CircuitExercisesRepository(self.db))
+        from academic_core.infrastructure.error_notebook import ErrorNotebookRepository
+        self.error_answers = ErrorNotebookRepository(self.db)
+        self.circuit_exercises = CircuitExercisesService(CircuitExercisesRepository(self.db), self.error_answers)
         from academic_core.application.aero_exercises import AeroExerciseService
         from academic_core.infrastructure.aero_exercises import AeroExercisesRepository
         self.aero_exercises = AeroExerciseService(AeroExercisesRepository(self.db))
@@ -115,7 +117,7 @@ class AcademicApp:
         from academic_core.application.search_history import SearchHistoryService
         from academic_core.infrastructure import (
             CourseMaterialRepository, EvaluationRepository, PersonalRepository,
-            SearchHistoryRepository, SeriesRepository, StudySpaceRepository,
+            SchoolCalendarRepository, SearchHistoryRepository, SeriesRepository, StudySpaceRepository,
         )
         self.evaluations = EvaluationRepository(self.db)
         self.course_material = CourseMaterialRepository(self.db)
@@ -123,19 +125,31 @@ class AcademicApp:
         self.series = SeriesRepository(self.db)
         self.personal = PersonalRepository(self.db)
         self.evaluation = EvaluationService(self.academic, self.evaluations)
+        from academic_core.application.school_calendar import SchoolCalendar
+        self.school_calendar = SchoolCalendar(SchoolCalendarRepository(self.db), self.series,
+                                              self.personal)
         self.career = CareerService(self.academic, self.planning, self.evaluation,
                                     self.course_material, self.study_spaces, self.series,
-                                    self.personal)
+                                    self.personal, self.school_calendar)
         self.material = CourseMaterialService(self.academic, self.course_material,
                                               self.study_spaces, self.planning, self.ingest)
         self.calendar = CalendarService(self.academic, self.planning, self.series,
-                                        self.study_spaces)
+                                        self.study_spaces, self.school_calendar)
         self.plans = PlanningService(self.academic, self.personal)
         self.knowledge = KnowledgeService(self.academic, self.documents, self.records,
                                           self.course_material, self.evaluation)
+        # -- UI-14: proyectos de las asignaturas, con lo suyo de los laboratorios --
+        from academic_core.application import digital_proyectos
+        from academic_core.application.projects import ProjectService
+        from academic_core.infrastructure.project_store import ProjectWorkspaceRepository
+        self.projects = ProjectService(
+            ProjectWorkspaceRepository(self.db), self.planning, self.academic, self.svc, self.engineering,
+            digital_proyectos.servicio(self.db, self.academic), self.blobs, self.personal)
+        from academic_core.application.reports import ReportService
+        self.reports = ReportService(self.projects)
         self.unified_search = UnifiedSearchService(self.academic, self.planning,
                                                    self.course_material, self.personal,
-                                                   self.fts)
+                                                   self.fts, self.projects)
         self.migration = GestionMigrationService(self.db, self.blobs, self.records, self.fts,
                                                  self.academic, self.backup)
         # -- F4.2 assistance layer (favourites/recents, notifications, prefs) --
@@ -186,6 +200,25 @@ class AcademicApp:
             qbank=self.qbank, ingest=self.bank_ingest, assessments=self.assessment,
             correction=self.correction, mastery=self.mastery, adaptive=self.adaptive,
             tutor=self.tutor, personal=self.personal, academic=self.academic)
+        from academic_core.application import digital_ejercicios
+        from academic_core.application.error_notebook import ErrorNotebookService
+        from academic_core.application.library import LibraryService
+        from academic_core.infrastructure.library import LibraryRepository
+        library_repo = LibraryRepository(self.db)
+        self.library = LibraryService(library_repo, self)
+        self.error_notebook = ErrorNotebookService(
+            self.error_answers, circuits=self.circuit_exercises, digital=digital_ejercicios.servicio(self.db),
+            aero=self.aero_exercises, academic=self.academic, personal=self.personal, projects=self.projects,
+            library=library_repo)
+        # -- UI-6: Practicar, sobre los correctores y almacenes de arriba --
+        from academic_core.application.daily_plan import DailyPlan
+        from academic_core.application.exercise_catalogue import ExerciseCatalogue
+        from academic_core.application.mock_exams import MockExams
+        from academic_core.infrastructure.practice_store import PracticeStore
+        practice_store = PracticeStore(self.db)
+        self.catalogue = ExerciseCatalogue(self, practice_store)
+        self.mock_exams = MockExams(self, practice_store, self.catalogue)
+        self.daily_plan = DailyPlan(self, self.catalogue, self.mock_exams)
         profile.mark("facade:servicios")
 
     def ensure_demo(self) -> None:
