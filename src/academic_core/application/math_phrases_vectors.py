@@ -43,6 +43,29 @@ def _box(g: dict) -> list[Guess]:
     return [Guess("multiple", {"calculo": "iterada", "expr": f, "limites": limits[::-1]}, f"Una integral {'doble' if len(boxes) == 2 else 'triple'} en un recinto con lados rectos")]
 
 
+def _triangle(g: dict) -> list[Guess]:
+    f = body(re.sub(r"(?:\s*\*?\s*d\s?[xy])+\s*$", "", g["f"]))
+    ps = [vector(p) for p in re.findall(VEC, g["ps"])]
+    return [Guess("multiple", {"calculo": "triangulo", "expr": f, "vertices": ps}, "Una integral doble en un triángulo")] if len(ps) == 3 and all(len(p) == 2 for p in ps) else []
+
+
+def _ball(g: dict) -> str:
+    return f"x^2+y^2+z^2 < ({body(g['r'])})^2"
+
+
+def _over_ball(g: dict) -> list[Guess]:
+    return [Guess("multiple", {"calculo": "iterada", "expr": body(g["f"]), "region": {"desigualdades": [_ball(g)]}}, "Una integral triple en una esfera con centro en el origen")]
+
+
+def _over_disc(g: dict) -> list[Guess]:
+    return [Guess("multiple", {"calculo": "coordenadas", "sistema": "polares", "expr": body(g["f"]), "limites": [["r", "0", body(g["r"])], ["t", "0", "2*pi"]]}, "Una integral doble en un círculo con centro en el origen, en polares")]
+
+
+def _through_sphere(g: dict) -> list[Guess]:
+    f = vector(g["f"])
+    return [Guess("vectorial", {"calculo": "gauss", "campo": f, "region": {"desigualdades": [_ball(g)]}}, "El flujo hacia fuera por una esfera con centro en el origen, con el teorema de Gauss")] if len(f) == 3 else []
+
+
 def _field(which: str, why: str):
     def build(g: dict) -> list[Guess]:
         f = vector(g["f"])
@@ -77,6 +100,10 @@ RULES = (
     (rf"(?:base ortonormal|ortonormaliza(?:r)?)\s*(?:de |a |con |para |a partir de |del? )*(?:los vectores |la base )?:?\s*{_LIST}", _orthonormal),
     (rf"(?:base ortogonal|gram[- ]?schmidt|ortogonaliza(?:r)?)\s*(?:de |a |con |para |a partir de |del? )*(?:los vectores |la base )?:?\s*{_LIST}", _gram_schmidt),
     (rf"(?:integral (?:doble|triple)\s*(?:de |del )?|∫∫∫?\s*)(?P<f>.+?),?\s+(?:en|sobre)\s+(?:el rectangulo |el recinto |la caja )?(?P<box>{_BOX}(?:\s*[x×*]\s*{_BOX})+)", _box),
+    (rf"(?:integral doble\s*(?:de |del )?|∫∫\s*)(?P<f>.+?),?\s+(?:en|sobre)\s+el triangulo\s+(?:de vertices |con vertices (?:en )?)?(?P<ps>{VEC}(?:\s*(?:,|;|y)?\s*{VEC}){{2}})", _triangle),
+    (r"(?:integral triple\s*(?:de |del )?|∫∫∫\s*)(?P<f>.+?),?\s+(?:en|sobre)\s+(?:la esfera|la bola)\s+(?:de |con )?radio\s+(?P<r>[^ ]+)", _over_ball),
+    (r"(?:integral doble\s*(?:de |del )?|∫∫\s*)(?P<f>.+?),?\s+(?:en|sobre)\s+(?:el circulo|el disco)\s+(?:de |con )?radio\s+(?P<r>[^ ]+)", _over_disc),
+    (rf"flujo\s+(?:de |del )?(?:campo )?(?P<f>{VEC})\s+(?:a traves de|por|sobre|que atraviesa)\s+(?:la )?(?:superficie de la )?esfera\s+(?:de |con )?radio\s+(?P<r>[^ ]+)", _through_sphere),
     (rf"(?:funcion )?potencial\s+(?:de |del )?(?:campo )?(?P<f>{VEC})", _field("potencial", "La función potencial de un campo")),
     (rf"(?:es conservativo|es conservativo el campo)\s+(?P<f>{VEC})", _field("potencial", "Si un campo es conservativo, y su potencial")),
     (rf"(?:integral de linea|trabajo|circulacion)\s+(?:de |del )?(?:campo )?(?P<f>{VEC})\s*(?:por el segmento |a lo largo del segmento )?{_SEG}", _segment),

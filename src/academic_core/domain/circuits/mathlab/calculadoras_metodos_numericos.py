@@ -113,6 +113,7 @@ def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
     var = str(e.get("var") or "x")
     trace = Trace()
     F = _primitiva_por_metodo(f, var, str(e.get("metodo") or "auto"), trace)
+    F = primitivas_sustitucion.sin_raiz_del_cuadrado(F, f, var)
     ok, detalle = primitivas_sustitucion.comprueba(F, f, var)
     trace.verificacion("primitiva.derivada", detalle)
     sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "derivando la primitiva", detalle)

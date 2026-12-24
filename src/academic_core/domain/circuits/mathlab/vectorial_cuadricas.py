@@ -225,6 +225,25 @@ def _radio(g: mx.Expr, z: str, a, b, trace: Trace) -> mx.Expr:
     return multiple_integrando._limpio(mx.Pow(g, mx.num(Fraction(1, 2))))
 
 
+def _donde_hay_radio(g: mx.Expr, trace: Trace) -> tuple[list, list]:
+    """Sin cotas de z, un sólido cerrado como x² + y² + z² ≤ 4 va de donde el radio empieza a donde acaba: las dos raíces de g(z) = 4 − z²."""
+    from fractions import Fraction
+
+    from academic_core.domain.circuits.mathlab.euler import _raiz_racional
+
+    c = mx._coeficientes(g, "z")
+    if c is None or len(c) != 3 or c[2] >= 0:
+        return [], []
+    a, b, c0 = Fraction(c[2]), Fraction(c[1]), Fraction(c[0])
+    disc = b * b - 4 * a * c0
+    r = _raiz_racional(disc)
+    if disc <= 0 or r is None:
+        return [], []
+    lo, hi = sorted(((-b - r) / (2 * a), (-b + r) / (2 * a)))
+    trace.regla("vect.revolucion_cerrada", f"x² + y² ≤ {mx.text(g)} solo tiene puntos con {lo} ≤ z ≤ {hi}")
+    return [lo], [hi]
+
+
 def region_revolucion(desigualdades, trace: Trace | None = None) -> dict:
     """Sólido {a ≤ z ≤ b, g_inf(z) ≤ x² + y² ≤ g_sup(z)} leído de sus desigualdades.
 
@@ -275,6 +294,8 @@ def region_revolucion(desigualdades, trace: Trace | None = None) -> dict:
             raise _no(f"«{mx.text(h)} ≤ 0» no depende de x, y solo a través de x² + y²")
         g = multiple_integrando._limpio(mx.Div(mx.Neg(h0), mx.num(k)))
         (g_sup if k > 0 else g_inf).append(g)
+    if not z_lo and not z_hi and len(g_sup) == 1 and not g_inf:
+        z_lo, z_hi = _donde_hay_radio(g_sup[0], trace)
     if len(z_lo) != 1 or len(z_hi) != 1 or len(g_sup) != 1 or len(g_inf) > 1:
         raise _no("se necesita exactamente a ≤ z ≤ b, una cota superior de x² + y² y, como "
                   "mucho, una inferior")

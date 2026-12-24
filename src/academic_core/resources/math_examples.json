@@ -315,7 +315,8 @@
   ["En polares", {"calculo": "coordenadas", "sistema": "polares", "expr": "1", "limites": [["r", 0, 1], ["t", 0, "2*pi"]]}],
   ["Cambiar el orden", {"calculo": "cambio_orden", "expr": "sin(y^2)", "x": "x", "a": 0, "b": 1, "y": "y", "g1": "x", "g2": "1"}],
   ["Masa y centro de masas", {"calculo": "centro_masas", "expr": "x+y", "limites": [["y", "0", "1"], ["x", "0", "1"]]}],
-  ["Regla de Leibniz", {"calculo": "leibniz", "expr": "exp(-x*t)", "x": "x", "t": "t", "a": "0", "b": "1", "t0": "1"}]
+  ["Regla de Leibniz", {"calculo": "leibniz", "expr": "exp(-x*t)", "x": "x", "t": "t", "a": "0", "b": "1", "t0": "1"}],
+  ["En un triángulo", {"calculo": "triangulo", "expr": "x*y", "vertices": [[0, 0], [1, 0], [1, 1]]}]
  ],
 "vectorial": [
   ["Función potencial", {"calculo": "potencial", "campo": ["2*x*y", "x^2"]}],
@@ -434,7 +435,8 @@
   ["Función generatriz", {"calculo": "generatriz", "ley": "geometrica", "parametros": {"p": "1/4", "desde": 0}}],
   ["El primero en llegar", {"calculo": "competicion_exponencial", "tasas": [1, 2, 3]}],
   ["Decisión de Bayes", {"calculo": "decision_bayes", "modelo": "exponencial", "lambda_a": 1, "lambda_b": 3, "pA": "1/2", "pB": "1/2"}],
-  ["Estimación lineal (LMMSE)", {"calculo": "lmmse", "media_x": 1, "media_y": [0, 2], "cov_xy": [1, 1], "cov_yy": [[2, 1], [1, 2]], "var_x": 2}]
+  ["Estimación lineal (LMMSE)", {"calculo": "lmmse", "media_x": 1, "media_y": [0, 2], "cov_xy": [1, 1], "cov_yy": [[2, 1], [1, 2]], "var_x": 2}],
+  ["Suma de varios dados", {"calculo": "suma_dados", "dados": 2, "suma": 7}]
  ],
 "variable_aleatoria": [
   ["Poisson", {"dist": "poisson", "parametros": {"lambda": 2}, "suceso": "P(X<=1)"}],

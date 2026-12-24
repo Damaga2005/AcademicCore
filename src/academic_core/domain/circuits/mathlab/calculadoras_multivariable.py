@@ -346,6 +346,13 @@ def _autovectores(A, trace) -> dict[str, str]:
             return "(" + ", ".join(str(x // g) for x in enteros) + ")"
         return "(" + ", ".join(autovalores_exactos.texto_autovalor(x) for x in v) + ")"
     grupos: dict[str, list[str]] = {}
+    if any(isinstance(v, tuple) for v in autovalores_exactos.autovalores(A, Trace())):      # hay alguno complejo
+        from academic_core.domain.circuits.mathlab import autovectores_cuadraticos
+
+        grupos = autovectores_cuadraticos.vectores(A, trace)
+        if sum(map(len, grupos.values())) < len(A):
+            trace.aviso("algebra.defectiva", "Hay menos vectores propios independientes que filas: la matriz no se puede diagonalizar")
+        return {f"λ = {v}": ", ".join(vs) for v, vs in grupos.items()}
     try:
         P, valores = diagonalizacion.diagonalizar(A, trace)
         for j, v in enumerate(valores):

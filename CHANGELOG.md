@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: autovectores complejos, triángulos y esferas, sistemas de ecuaciones diferenciales escritos y dados, en la rama `ui/qml-base`
+
+- Autovectores de matrices con autovalores complejos (`autovectores_cuadraticos.py`): `[0 −1; 1 0]` da `λ = i: (i, 1)`. Cada autovalor tiene que salir de una ecuación de grado uno o dos; con uno de grado tres sin forma sencilla se rechaza.
+- Integral doble en un triángulo por sus vértices (`integral_triangulo.py`). Una esfera se puede dar solo con su desigualdad, `x² + y² + z² < 4`, sin decir entre qué z: vale para integrales triples, flujo y teorema de Gauss.
+- Probabilidad de que varios dados sumen algo, contada de dos maneras.
+- «Simplificar» opera los complejos: `(3 + 4i)/(1 − 2i) = −1 + 2i`; antes lo dejaba igual. `1/i` daba error.
+- Primitivas: `x²·arctg x` y `x²·arcsen x` salían con `√(x²)` donde va `x`.
+- Finanzas: una cantidad de más de 10.000 perdía los céntimos (`1,2963e+06`).
+- En series, `n^(-1/2)` se escribía `n-1/2`.
+- «Detectar» entiende sistemas de ecuaciones diferenciales lineales (`x' = x + y; y' = 4x + y`, con o sin datos en 0; `math_phrases_systems.py`), integrales en un triángulo, un círculo o una esfera, flujo por una esfera, suma de dados, combinaciones y variaciones «de 3 en 3», e interés simple y compuesto. Los sistemas con un término sin incógnita (`x' = x + y + 1`) no los entiende.
+- Pruebas: `tests/test_mathlab_problemas_de_examen.py`, con 120 matrices y 40 triángulos al azar comprobados por otro camino, y `tests/test_math_phrases.py`. Pasan las pruebas de Matemáticas que tocan estas operaciones: 4.797 y 8 saltadas, en Linux. Sin ejercicios oficiales de estas formas nuevas.
+
 ## 2026-12-24 — Matemáticas: valores exactos, soluciones complejas, derivada de orden n y problemas de examen, en la rama `ui/qml-base`
 
 - Corregido, y era del bloque anterior, ya subido: «Derivada de la inversa» sin el dato `y0` calculaba otra cosa en vez de avisar de que faltaba. La fórmula de la función inversa se pide ahora de forma expresa (`"calculo": "funcion"`).
@@ -11,7 +23,7 @@
 - «log» sin base se toma como neperiano; ahora se dice y se ofrece al lado el mismo problema en base 10.
 - «Detectar» entiende probabilidades de una normal, Poisson, exponencial o uniforme contadas con palabras, monedas y dados, despejar una letra, Newton, bisección, secante, trapecio, Simpson e interpolación, integrales dobles y triples en un rectángulo, integral de línea por un segmento, potencial, jacobiano, regla de tres, grados y radianes, y sumas de los primeros números (`math_phrases_numbers.py`, `math_phrases_vectors.py`).
 - La regla del trapecio acota ya su error cuando la segunda derivada es constante (`x²`).
-- Pruebas: `tests/test_mathlab_valores_exactos.py`, con 60 raíces y 80 polinomios al azar montados desde sus soluciones, y `tests/test_math_phrases.py`. No hay ejercicios oficiales de estas operaciones. Sobre el bloque anterior, todas las de Matemáticas y las de los cursos 6.xxx que la usan: 11.734 pasan, 22 saltadas, 4 fallos previstos y los 2 de «Derivada de la inversa», ya arreglados. Las mismas sobre este bloque se están pasando aún.
+- Pruebas: `tests/test_mathlab_valores_exactos.py`, con 60 raíces y 80 polinomios al azar montados desde sus soluciones, y `tests/test_math_phrases.py`. No hay ejercicios oficiales de estas operaciones. Sobre el bloque anterior, todas las de Matemáticas y las de los cursos 6.xxx que la usan: 11.734 pasan, 22 saltadas, 4 fallos previstos y los 2 de «Derivada de la inversa», ya arreglados. Sobre este bloque: 11.968 pasan, 22 saltadas y 4 fallos previstos, sin ninguno más, en Linux.
 
 ## 2026-12-24 — Matemáticas: rectas, planos y cónicas, fracciones simples, función inversa y más frases, en la rama `ui/qml-base`
 

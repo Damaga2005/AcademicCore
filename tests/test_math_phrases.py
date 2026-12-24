@@ -149,3 +149,18 @@ def test_log_without_a_base_offers_both_readings(text, natural, ten):
     assert ("neperiano" in found[0].why) == bool(other) == (ten is not None)
     if other:
         assert M.solve(other[0].op, other[0].entry).rows[0]["text"] == ten
+
+
+@pytest.mark.parametrize(("text", "answer"), [
+    ("autovectores de [0 -1; 1 0]", "λ = i: (i, 1)"), ("integral doble de x*y sobre el triángulo (0,0), (1,0), (1,1)", "1/8"), ("integral doble de x^2+y^2 en el círculo de radio 2", "8*pi"), ("integral triple de x^2+y^2 en la esfera de radio 1", "8/15*pi"),
+    ("flujo de (x,y,z) a través de la esfera de radio 2", "∭ ∇·F dV: 32*pi ≈ 100,530964915"), ("probabilidad de obtener suma 7 con dos dados", "Probabilidad: 1/6"), ("combinaciones de 8 elementos de 3 en 3", "56"),
+    ("variaciones con repetición de 4 elementos tomados de 2 en 2", "16"), ("interés compuesto 1000 al 5% durante 3 años", "C = 1157,63"), ("interés simple de 250000 € al 3,5 % en 10 años", "C = 337500,00"),
+    ("resuelve x' = y, y' = -x, x(0)=1, y(0)=0", "x(t) = (cos(t), -sen(t))"),
+])
+def test_more_exam_wordings(text, answer):
+    assert answer in solved(text)
+
+
+@pytest.mark.parametrize("text", ["x'=x*y; y'=x", "x'=x+y+1; y'=x", "x' = y; y' = x; x(0) = 1"])
+def test_a_system_that_does_not_fit_is_not_half_read(text):
+    assert all(g.op != "edo" or g.entry.get("calculo") != "sistema" for g in D.detect(text) if isinstance(g.entry, dict))

@@ -129,6 +129,10 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, str(r.valor), sello=V.Seal(sello, metodo, r.formula),
                           avisos=() if r.enumerado is not None else
                           ("sin segundo camino: espacio demasiado grande para enumerar",))
+    if calculo == "suma_dados":
+        # {"calculo": "suma_dados", "dados": 2, "suma": 7, "caras": 6}
+        r = B.suma_dados(int(e.get("dados", 2)), int(e["suma"]), int(e.get("caras", 6)), trace)
+        return _ok(peticion, trace, {"Probabilidad": str(r[0]), "Casos favorables": f"{r[1]} de {r[2]}"}, "contando las tiradas de dos maneras: sumando dado a dado y con números combinatorios", str(r[0]), aproximado=float(r[0]))
     if calculo == "inclusion_exclusion":
         r = B.inclusion_exclusion(e["datos"], trace)
         exacto = {"P(unión)": str(r["union"]), "P(ninguno)": str(r["ninguno"]),

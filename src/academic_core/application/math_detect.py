@@ -14,6 +14,7 @@ from academic_core.application.math_entry import split
 from academic_core.application.math_phrases import asked, boundary, phrases, readable, system
 from academic_core.application.math_phrases_base import Guess
 from academic_core.application.math_phrases_geometry import conic
+from academic_core.application.math_phrases_systems import ode_system
 from academic_core.domain.circuits.mathlab import edo_datos_iniciales
 
 EXAMPLES = ("∫ x·e^x dx", "derivada de sen(x)·cos(x)", "límite de sen(x)/x cuando x→0", "y'' + y = sen(t)", "x^2 − 3x + 2 = 0", "autovalores de [2 1; 1 2]", "det([1 2; 3 4])", "x + y = 3; x − y = 1", "recta tangente a x^2 en x = 1", "P(X<=3) con X ~ B(10, 0.3)")
@@ -254,7 +255,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         return found + _matrices(t, plain(t))
     t = asked(clean(raw))
     low = plain(t)
-    found = system(clean(raw.replace("\n", ";"))) or phrases(t)
+    found = ode_system(asked(clean(raw))) or system(clean(raw.replace("\n", ";"))) or phrases(t)
     if found:
         return found
     if t.count("∫") > 1:                                     # una doble sin límites no es una primitiva

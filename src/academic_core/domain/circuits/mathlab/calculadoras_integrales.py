@@ -420,10 +420,11 @@ def _primitiva(integrando: mx.Expr, var: str, trace: Trace,
         trace.regla(f"e01.{step.rule}", step.explanation or step.rule,
                     before=step.before, after=step.after, piece=step.substitution,
                     uses=step.uses, latex=E01.paso(step))
-    primitiva = mx.from_symbolic(resultado)
+    from academic_core.domain.circuits.mathlab import primitivas_sustitucion
+
+    primitiva = primitivas_sustitucion.sin_raiz_del_cuadrado(mx.from_symbolic(resultado), integrando, var)
     sello = V.verify_by_derivative(primitiva, integrando, var, D.differentiate)
     if sello.verdict != V.VERIFIED:
-        from academic_core.domain.circuits.mathlab import primitivas_sustitucion
         ok, detalle = primitivas_sustitucion.comprueba(primitiva, integrando, var)
         if ok:
             sello = V.Seal(V.VERIFIED, "derivando la primitiva", detalle)
@@ -1193,6 +1194,11 @@ def _multiple(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "'parametros' es una lista de nombres, p. ej. "
                           "[\"a\", \"b\", \"c\"] (constantes positivas)")
         r = multiple_iterada_coordenadas.iterada(expr, _lims(), trace, parametros=params)
+        texto, resultados = r.texto(), [r]
+    elif calculo == "triangulo":
+        from academic_core.domain.circuits.mathlab import integral_triangulo
+
+        r = integral_triangulo.integra(expr, e.get("vertices"), trace)
         texto, resultados = r.texto(), [r]
     elif calculo == "coordenadas":
         r = multiple_iterada_coordenadas.en_coordenadas(expr, sistema, _lims(), trace)

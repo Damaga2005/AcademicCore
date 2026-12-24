@@ -163,6 +163,28 @@ class Conteo:
     enumerado: int | None
 
 
+def suma_dados(dados: int, suma: int, caras: int = 6, trace: Trace | None = None):
+    """(probabilidad, casos favorables, casos posibles) de que ``dados`` dados iguales sumen ``suma``."""
+    trace = trace if trace is not None else Trace()
+    if not 1 <= dados <= 60 or not 2 <= caras <= 100:
+        raise _error("BAD_INPUT", "entre 1 y 60 dados, de 2 a 100 caras")
+    cuenta = {0: 1}
+    for _ in range(dados):
+        nueva: dict[int, int] = {}
+        for s, n in cuenta.items():
+            for c in range(1, caras + 1):
+                nueva[s + c] = nueva.get(s + c, 0) + n
+        cuenta = nueva
+    favorables, posibles = cuenta.get(suma, 0), caras**dados
+    # otro camino: inclusión y exclusión sobre los dados que se pasan de caras
+    otra = sum((-1) ** j * math.comb(dados, j) * math.comb(suma - caras * j - 1, dados - 1) for j in range(dados + 1) if suma - caras * j >= dados)
+    if otra != favorables:
+        raise _error("DISCREPANT", f"dado a dado salen {favorables} casos y con números combinatorios {otra}")
+    trace.metodo("prob.suma_dados", "Se cuentan las tiradas que dan esa suma, dado a dado", why="todas las tiradas son igual de probables: la probabilidad es casos favorables entre casos posibles")
+    trace.regla("prob.casos", f"Casos posibles: {caras}^{dados} = {posibles}. Casos con suma {suma}: {favorables}")
+    return Fraction(favorables, posibles), favorables, posibles
+
+
 def combinatoria(tipo: str, n: int, k: int | None = None, trace: Trace | None = None,
                  grupos: list[int] | None = None) -> Conteo:
     """``tipo`` ∈ variaciones, variaciones_rep, permutaciones, permutaciones_rep,

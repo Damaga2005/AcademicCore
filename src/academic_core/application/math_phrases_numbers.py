@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import VEC, Guess, body, number, var, vector
@@ -112,6 +113,22 @@ def _remainder(g: dict) -> list[Guess]:
     return [Guess("polinomios", {"calculo": "dividir", "p": body(g["f"]), "q": body(g["g"])}, "El resto de dividir dos polinomios")]
 
 
+def _dice(g: dict) -> list[Guess]:
+    n = _count(g["n"])
+    return [Guess("probabilidad", {"calculo": "suma_dados", "dados": n, "suma": int(g["s"])}, "La suma de varios dados")] if n else []
+
+
+def _taken(g: dict) -> list[Guess]:
+    kind = plain(g["w"]) + ("_rep" if g.get("rep") else "")
+    return [Guess("probabilidad", {"calculo": "combinatoria", "tipo": kind, "n": int(g["n"]), "k": int(g["k"])}, "Un recuento: " + plain(g["w"]) + (" con repetición" if g.get("rep") else ""))]
+
+
+def _interest(g: dict) -> list[Guess]:
+    r = str(Decimal(g["r"].replace(",", ".")) / 100)
+    mode = "simple" if g["w"].lower() == "simple" else "compuesto"
+    return [Guess("finanzas", {"calculo": "interes", "C0": _value(g["c"]), "r": r, "t": _value(g["t"]), "modo": mode}, f"Interés {mode}, anual")]
+
+
 def _made(template: str, why: str):
     return lambda g: [Guess("simplificar", template.format(**{k: body(v) for k, v in g.items()}), why)]
 
@@ -162,6 +179,9 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:resuelve |soluciones de |raices de )?(?P<f>[^<>]+?)\s+en (?:los (?:numeros )?complejos|c|ℂ)", _complex_equation),
     (r"(?:desarrollo en serie|desarrolla en serie|serie de potencias|desarrollo)\s+(?:de potencias )?(?:de |del )?(?P<f>[^=]+)", _taylor),
     (r"resto\s+(?:de |al |de la division de )?(?:dividir )?(?P<f>[^ ].*[a-z].*?)\s+(?:entre|por)\s+(?P<g>.+)", _remainder),
+    (r"(?:probabilidad de )?(?:sacar |obtener |que salga |que sumen )?(?:una )?(?:suma |sumar )?(?:de )?(?P<s>\d+)\s+(?:al lanzar|con|al tirar|lanzando|tirando)\s+(?P<n>\w+)\s+dados?", _dice),
+    (r"(?P<w>combinaciones|variaciones)\s+(?P<rep>con repeticion\s+)?de\s+(?P<n>\d+)\s+(?:elementos\s+)?(?:tomad[oa]s\s+)?(?:de\s+(?P<k>\d+)\s+en\s+\d+|en grupos de\s+\d+)", _taken),
+    (r"interes\s+(?P<w>compuesto|simple)\s+(?:de |para |con )?(?P<c>N)\s*(?:€|euros)?\s+al\s+(?P<r>N)\s*(?:%|por ciento)\s*(?:anual\s+)?(?:durante|en|a)\s+(?P<t>N)\s+a[nñ]os?", _interest),
     (r"(?P<a>\d+/\d+)\s+(?:de|del)\s+(?P<b>N)", _made("({a})*({b})", "La fracción de una cantidad")),
     (r"(?:convierte |pasa )?(?P<f>N)\s*(?:grados|º)\s+(?:a|en)\s+radianes", _made("({f})*pi/180", "Grados en radianes")),
     (r"(?:convierte |pasa )?(?P<f>[^=]*(?:pi|\d)[^=]*?)\s*(?:radianes|rad)?\s+(?:a|en)\s+grados", _made("({f})*180/pi", "Radianes en grados")),

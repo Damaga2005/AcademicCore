@@ -295,11 +295,37 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
     hecha, antes = valores_exactos.aplica(exacto, trace), exacto
     if hecha != exacto:
         exacto = min((hecha, _presentable(hecha, Trace(), profunda=True)), key=lambda x: len(mx.text(x)))
+    if (hecho := _complejo_hecho(exacto)) is not None:
+        trace.regla("simplificar.complejo", "se opera con i² = −1 y, si hay un cociente, se multiplica arriba y abajo por el conjugado de abajo")
+        exacto = hecho
     sello = V.verify_against(exacto, expr)
     if exacto != antes and sello.verdict == V.NUMERIC_ONLY and V.verify_against(antes, expr).verdict == V.VERIFIED and _mismo_numero(exacto, expr):
         sello = V.Seal(V.VERIFIED, "valor exacto y valor con decimales", "el cambio es una igualdad exacta conocida, y los dos valores coinciden en 12 cifras")
     return _finalizar(peticion, trace, exacto, aproximado=mx.evaluate(exacto),
                       sello=sello, avisos=tuple(condiciones))
+
+
+def _complejo_hecho(e: mx.Expr) -> mx.Expr | None:
+    """(3 + 4i)/(1 − 2i) → −1 + 2i, si las dos partes salen fracciones."""
+    from academic_core.domain.circuits.mathlab import mvexpr_walk, numeros_complejos_base
+    from academic_core.errors import AcademicCoreError
+
+    if mx.variables(e) or not "i" in mvexpr_walk.constants(e):
+        return None
+    try:
+        z = numeros_complejos_base.Complejo.de_texto(mx.text(e))
+        partes = [mx.exact_value(p) for p in (z.real, z.imag)]
+    except (AcademicCoreError, ValueError, TypeError):
+        return None
+    if None in partes:
+        return None
+    a, b = partes
+    if not b:
+        return mx.num(a)
+    i = mx.Const("i") if abs(b) == 1 else mx.Mul(mx.num(abs(b)), mx.Const("i"))
+    if not a:
+        return mx.Neg(i) if b < 0 else i
+    return mx.Sub(mx.num(a), i) if b < 0 else mx.Add(mx.num(a), i)
 
 
 def _mismo_numero(a: mx.Expr, b: mx.Expr) -> bool:

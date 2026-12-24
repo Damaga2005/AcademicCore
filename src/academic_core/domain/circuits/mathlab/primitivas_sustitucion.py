@@ -182,6 +182,41 @@ def _cadena_j(q0: Fraction, q1: Fraction, j: int, x: str, trace) -> expresiones_
     return LM._limpio(resultado)
 
 
+def sin_raiz_del_cuadrado(F, f, var: str):
+    """El cambio u = x² deja √(x²) donde se quiere leer x. Se quita si la derivada sigue siendo f a los dos lados del 0."""
+    from dataclasses import fields, replace
+
+    from academic_core.domain.circuits.mathlab import derive_mv, mvexpr_evaluacion_especiales, mvexpr_walk
+    from academic_core.domain.circuits.mathlab import expresiones_ast as A
+
+    raiz = A.Root(2, A.Pow(A.Sym(var), A.Num(Fraction(2))))
+
+    def cambia(e):
+        if e == raiz:
+            return A.Sym(var)
+        nuevos = {}
+        for c in fields(e):
+            v = getattr(e, c.name)
+            nuevos[c.name] = cambia(v) if isinstance(v, A.Expr) else tuple(cambia(x) if isinstance(x, A.Expr) else x for x in v) if isinstance(v, tuple) else v
+        return replace(e, **nuevos)
+    if not isinstance(F, A.Expr) or (G := cambia(F)) == F:
+        return F
+    d, otras, vistos = derive_mv.differentiate(G, var, Trace()), sorted(mvexpr_walk.variables(f) - {var}), [0, 0]
+    for i, x in enumerate((-2.7, -0.83, -0.31, 0.29, 0.77, 2.3)):
+        valores = {var: x} | {v: 1.3 + 0.4 * k for k, v in enumerate(otras)}
+        a, b = (mvexpr_evaluacion_especiales.valor_real(t, valores) for t in (d, f))
+        if a is None or b is None:
+            continue
+        if abs(a - b) > 1e-9 * (1 + abs(b)):
+            return F
+        vistos[i > 2] += 1
+    if min(vistos) == 0:
+        return F
+    from academic_core.domain.circuits.mathlab.calculadoras_base import _presentable
+
+    return _presentable(G, Trace(), profunda=True)              # x·x² → x³
+
+
 def comprueba(primitiva: expresiones_ast.Expr, integrando: expresiones_ast.Expr, x: str) -> tuple[bool, str]:
     """Differentiate back (central differences) at points where both are defined."""
     from academic_core.domain.circuits.mathlab import verify as V

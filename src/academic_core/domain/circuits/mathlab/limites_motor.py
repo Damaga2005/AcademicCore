@@ -2134,7 +2134,8 @@ def _potencia(base: str, e) -> str:
     if e == 1:
         return base
     if base.strip("()").replace("−", "").isalpha():
-        return f"{base}{mvexpr_presentacion.superindice(e)}"
+        alto = mvexpr_presentacion.superindice(e)
+        return f"{base}{alto}" if alto != str(e) else f"{base}^({e})" if "/" in alto or alto.startswith("-") else f"{base}^{e}"
     return f"{base}^({e})"
 
 

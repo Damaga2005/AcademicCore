@@ -186,7 +186,7 @@ def _comparacion(b: mx.Expr, var: str) -> Veredicto | None:
                          f"{desc}: comparación con una geométrica")
     if p != -1:
         return Veredicto("converge absolutamente" if p < -1 else "diverge",
-                         f"{desc}: comparación en el límite con Σ n{mx.superindice(p)}, "
+                         f"{desc}: comparación en el límite con Σ {LM._potencia('n', p)}, "
                          f"{'p < −1' if p < -1 else 'p ≥ −1'}")
     if r == 0:
         return Veredicto("diverge", f"{desc}: comparación en el límite con la armónica "

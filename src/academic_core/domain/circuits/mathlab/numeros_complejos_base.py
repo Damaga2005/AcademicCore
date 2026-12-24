@@ -72,7 +72,7 @@ class Complejo:
         import re as _re
 
         limpio = texto.replace(" ", "")
-        if _re.fullmatch(r"[-+]?[0-9./]*[-+]?[0-9./]*\*?[ij]?", limpio) and limpio:
+        if _re.fullmatch(r"[-+]?[0-9./]*[-+]?[0-9./]*\*?[ij]?", limpio) and limpio and not _re.search(r"/[ij]$", limpio):
             plano = limpio.replace("*", "")
             for sufijo in ("i", "j"):
                 if plano.endswith(sufijo):
