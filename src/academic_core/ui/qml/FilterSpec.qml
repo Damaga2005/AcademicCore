@@ -65,6 +65,7 @@ AcCard {
     AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: "El rizado va del máximo al mínimo de la banda de paso, y la atenuación se cuenta desde ese máximo. Con dos bordes, sepáralos con punto y coma." }
     WarnNote { objectName: "specError"; visible: root.v.error !== ""; width: parent.width; text: root.v.error }
     AcText { visible: !root.v.ready && root.v.error === ""; text: "Calculando…"; font.pixelSize: 13; color: Theme.secondary }
+    NoteButton { visible: root.v.ready && root.v.error === ""; source: "spec" }
     SimKpis { objectName: "specKpis"; visible: root.v.ready; width: parent.width; rows: root.v.kpi }
     Repeater { model: root.v.ready ? root.v.notes : []; WarnNote { required property string modelData; objectName: "specNote"; width: root.inside; text: modelData } }
 }

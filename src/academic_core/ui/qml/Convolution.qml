@@ -12,7 +12,7 @@ PageFlick {
     Column {
         width: root.room
         spacing: 4
-        AcText { text: "Convolución y correlación"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; text: "Convolución y correlación"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Escribe las dos señales: se refleja una, se desplaza, se multiplican y se suma. El resultado sale por tramos, con su expresión." }
     }
     OverlapInput { width: root.room }

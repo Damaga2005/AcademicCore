@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QObject, Qt, qInstallMessageHandler
+from PySide6.QtCore import QObject, QPointF, Qt, qInstallMessageHandler
 from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtTest import QTest
 
@@ -137,3 +137,18 @@ def test_subject_has_its_own_tabs(qapp, core):
     QTest.qWait(50)
     assert nav.sections == []  # la ficha lleva sus pestañas dentro, como la maqueta
     widget.close()
+
+
+def test_crumbs_never_go_under_the_search_box(shell):
+    widget, nav, _messages = shell
+    seen = set()
+    for route in ("labs", "engineering/multiplex", "engineering/convolution"):
+        nav.go(route)
+        for width in (390, 700, 800, 1000, 1440):
+            widget.resize(width, 700)
+            QTest.qWait(30)
+            crumbs, box = (next(i for i in _items(widget.rootObject()) if i.objectName() == name) for name in ("crumbs", "search"))
+            fits = crumbs.mapToScene(QPointF(0, 0)).x() + crumbs.width() + 12 <= box.mapToScene(QPointF(0, 0)).x()
+            assert fits == (crumbs.opacity() == 1) == crumbs.isEnabled(), (route, width)
+            seen.add(fits)
+    assert seen == {True, False}

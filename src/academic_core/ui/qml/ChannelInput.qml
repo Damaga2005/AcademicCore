@@ -137,6 +137,7 @@ AcCard {
     }
     WarnNote { objectName: "muxError"; visible: root.v.error !== ""; width: parent.width; text: root.v.error }
     AcText { visible: !root.v.ready && root.v.error === ""; text: "Calculando…"; font.pixelSize: 13; color: Theme.secondary }
+    NoteButton { visible: root.v.ready && root.v.error === ""; source: "mux" }
     SimKpis { objectName: "muxKpis"; visible: root.v.ready; width: parent.width; rows: root.v.kpi }
     Repeater { model: root.v.ready ? root.v.notes : []; WarnNote { required property string modelData; objectName: "muxNote"; width: root.inside; text: modelData } }
 }

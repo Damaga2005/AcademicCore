@@ -14,16 +14,18 @@ from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from test_document_desk import png as red  # noqa: E402
 from test_qml_library import _all  # noqa: E402
-from test_qml_sim import _pause  # noqa: E402
+from test_qml_sim import _pause, _wait  # noqa: E402
 from test_qml_subjects import _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
 
 from academic_core.application.document_desk import FORMATS, DocumentDesk  # noqa: E402
+from academic_core.application import lab_note  # noqa: E402
 from academic_core.application.lab_note import LabNote, Picture, Step, Table  # noqa: E402
 from academic_core.ui import plot_picture, theme  # noqa: E402
 from academic_core.ui.plot import Curva, Ejes  # noqa: E402
 
 ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-logic", "comms": "engineering/comms", "samples": "engineering/samples", "maths": "learn/math",
-          "physics": "learn/physics", "physdata": "learn/physics", "orbit": "engineering/aerospace", "maneuver": "engineering/aerospace", "coverage": "engineering/aerospace", "link": "engineering/aerospace"}
+          "physics": "learn/physics", "physdata": "learn/physics", "orbit": "engineering/aerospace", "maneuver": "engineering/aerospace", "coverage": "engineering/aerospace", "link": "engineering/aerospace",
+          "fou": "engineering/fourier", "conv": "engineering/convolution", "dft": "engineering/dft", "spec": "engineering/filter-design", "mux": "engineering/multiplex", "dsys": "engineering/signals"}
 TABS = {"maneuver": 1, "coverage": 2, "link": 3}
 
 
@@ -138,6 +140,46 @@ def test_every_laboratory_can_write_it_down(screen, source, width):  # noqa: F81
     dialog.findChild(QObject, "formSave").clicked.emit()
     QTest.qWait(150)
     assert desk.opened and desk._id == made.id and len(desk._sheet.doc.children) == 2 * len(kinds) + 1 and desk.pageCount >= 1
+
+
+@pytest.mark.parametrize("source,modes", [("dft", ["make", "read", "echo"]), ("mux", ["many", "tones", "band", "turns"]), ("comms", None), ("samples", None)])
+def test_every_mode_of_a_screen(qapp, source, modes):
+    from academic_core.ui import qml_nav
+    from academic_core.ui.qml_notes import NotesBridge
+    widget = qml_nav.create_shell(qml_nav.Nav(core=None))
+    b = widget.rootContext().contextProperty(source)
+    b.start()
+    _wait(b)
+    for mode in modes or [m["id"] for m in b.view["modes"]]:
+        (b.setMode if modes else b.choose)(mode)
+        _wait(b)
+        for example in b.view["examples"]:
+            b.example(example["id"])
+            _wait(b)
+            note = NotesBridge.SOURCES[source](b, [])
+            assert note.data and note.results and note.steps and note.pictures and all(len(row) == len(t.heads) for t in note.tables for row in t.rows), (mode, example)
+            assert len(lab_note.blocks(note, lambda _data: "cas:1")) > 8
+    b.leave()
+
+
+@pytest.mark.parametrize("source", ["fou", "conv", "dsys", "spec"])
+def test_every_example_of_signals(qapp, source):
+    from academic_core.ui import qml_nav
+    from academic_core.ui.qml_notes import NotesBridge
+    widget = qml_nav.create_shell(qml_nav.Nav(core=None))
+    b = widget.rootContext().contextProperty(source)
+    b.start()
+    _wait(b)
+    for example in b.view["examples"]:
+        b.example(example["id"])
+        _wait(b)
+        note = NotesBridge.SOURCES[source](b, [])
+        assert note.data and note.results and note.steps and note.pictures, example
+        if source == "dsys":
+            assert any(step.title.startswith("Frecuencia. H(F)") for step in note.steps) or not b.view["frequency"]
+        assert all(len(row) == len(t.heads) for t in note.tables for row in t.rows), example
+        assert len(lab_note.blocks(note, lambda _data: "cas:1")) > 8
+    b.leave()
 
 
 def test_nothing_to_write_down_and_what_is_half_written(screen):  # noqa: F811

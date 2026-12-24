@@ -163,32 +163,40 @@ Rectangle {
                 spacing: 6
                 AcButton { objectName: "back"; text: "‹"; kind: "ghost"; small: true; enabled: nav.canBack; Accessible.name: "Atrás"; onClicked: nav.back() }
                 AcButton { objectName: "forward"; text: "›"; kind: "ghost"; small: true; enabled: nav.canForward; Accessible.name: "Adelante"; onClicked: nav.forward() }
-                Repeater {
-                    model: nav.crumbs
-                    Row {
-                        id: crumb
-                        required property var modelData
-                        required property int index
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
-                        AcText { visible: crumb.index > 0; text: "/"; color: Theme.tertiary; font.pixelSize: 13 }
-                        AbstractButton {
-                            id: link
-                            text: crumb.modelData.text
-                            enabled: crumb.modelData.id !== ""
-                            onClicked: nav.go(crumb.modelData.id)
-                            Keys.onReturnPressed: clicked()
-                            contentItem: AcText {
-                                text: link.text
-                                color: Theme.tertiary
-                                font.pixelSize: 13
-                                font.underline: link.visualFocus || (link.enabled && link.hovered)
+                Row {   // enteras o nada: a medias quedaban debajo del buscador, y el título de la pantalla ya dice dónde se está
+                    objectName: "crumbs"
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+                    opacity: x + implicitWidth + 12 <= tools.x ? 1 : 0
+                    enabled: opacity > 0
+                    Repeater {
+                        model: nav.crumbs
+                        Row {
+                            id: crumb
+                            required property var modelData
+                            required property int index
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+                            AcText { visible: crumb.index > 0; text: "/"; color: Theme.tertiary; font.pixelSize: 13 }
+                            AbstractButton {
+                                id: link
+                                text: crumb.modelData.text
+                                enabled: crumb.modelData.id !== ""
+                                onClicked: nav.go(crumb.modelData.id)
+                                Keys.onReturnPressed: clicked()
+                                contentItem: AcText {
+                                    text: link.text
+                                    color: Theme.tertiary
+                                    font.pixelSize: 13
+                                    font.underline: link.visualFocus || (link.enabled && link.hovered)
+                                }
                             }
                         }
                     }
                 }
             }
             Row {
+                id: tools
                 anchors.right: parent.right
                 spacing: 10
                 AcButton {

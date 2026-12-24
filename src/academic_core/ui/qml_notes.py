@@ -13,28 +13,12 @@ from academic_core.application import circuit_tools, logic_calcs, math_catalog, 
 from academic_core.application import physics_data as X
 from academic_core.application import physics_desk as P
 from academic_core.application.forms import FormError
-from academic_core.application.lab_note import LabNote, Picture, Step, Table
+from academic_core.application.lab_note import LabNote, Step, Table
 from academic_core.application.math_text import pretty
 from academic_core.errors import to_ui_error
 
-from .plot_picture import png
-
-_LEVEL = {"ok": True, "warn": None, "bad": False}
-_ORBIT = {"equal": True, "axes": False, "fill": [0]}
-
-
-def _pictures(*rows) -> tuple[Picture, ...]:
-    """(título, figura, opciones) de cada una; las que no hay se saltan."""
-    return tuple(Picture(title, data) for title, figure, options in rows if figure and (data := png(figure, options)))
-
-
-def _tiles(rows) -> tuple[tuple[str, str], ...]:
-    return tuple((r.get("name", r.get("label", "")), f"{r['value']} {r.get('unit', '')}".strip() + (f" ({r['note']})" if r.get("note") else "")) for r in rows)
-
-
-def _table(title: str, heads, rows) -> Table:
-    return Table(title, tuple(heads), tuple(tuple(map(str, r)) for r in rows))
-
+from . import qml_notes_signals as signals
+from .note_parts import LEVEL, ORBIT, pictures_of, table, tiles
 
 # -- una por pantalla: el resultado, o nada si no hay --------------------------------------------------------------------
 def _tool(b, _data) -> LabNote | None:
@@ -44,14 +28,14 @@ def _tool(b, _data) -> LabNote | None:
     logic = "headline" in r
     given = logic_calcs.given(v["tool"], b._written()) if logic else circuit_tools.given(v["tool"], b._written())
     seal = ((r["checked"] or None, ("Comprobado: " if r["checked"] else "Sin comprobar: ") + r["verdict"]),)
-    sheets = tuple(_table(s["title"], ["", *[""] * (max(len(x["cells"]) for x in s["rows"]) - 1), ""], [[x["label"], *(c["t"] for c in x["cells"])] for x in s["rows"]]) for s in r.get("sheets", []) if s["rows"])
+    sheets = tuple(table(s["title"], ["", *[""] * (max(len(x["cells"]) for x in s["rows"]) - 1), ""], [[x["label"], *(c["t"] for c in x["cells"])] for x in s["rows"]]) for s in r.get("sheets", []) if s["rows"])
     return LabNote(v["title"], f"calculadoras de {'Lógica digital' if logic else 'Circuitos'}", v["about"], data=tuple(given),
-                   results=((("Resultado", r["headline"]),) if r.get("headline") else ()) + _tiles(r["values"]), formula=r["formula"],
-                   tables=(*sheets, *(_table(t["title"] + (f" · {t['note']}" if t.get("note") else ""), t["heads"], t["rows"]) for t in r["tables"])),
+                   results=((("Resultado", r["headline"]),) if r.get("headline") else ()) + tiles(r["values"]), formula=r["formula"],
+                   tables=(*sheets, *(table(t["title"] + (f" · {t['note']}" if t.get("note") else ""), t["heads"], t["rows"]) for t in r["tables"])),
                    steps=tuple(Step(s["title"], (s["why"],), (s["before"], s["after"])) for s in r["steps"]), checks=seal,
                    remarks=(*r.get("warnings", []), *([f"No se usa con los demás datos: {r['unused']}"] if r["unused"] else []), *([f"Sin valor con estos datos: {r['missing']}"] if r["missing"] else []),
                             *([f"Hipótesis: {' · '.join(r['assumptions'])}"] if r["assumptions"] else []), *([f"Vale para: {r['validity']}"] if r["validity"] else [])),
-                   pictures=_pictures((v["title"], b.figure, None)))
+                   pictures=pictures_of((v["title"], b.figure, None)))
 
 
 def _study(b, _data) -> LabNote | None:
@@ -68,9 +52,9 @@ def _study(b, _data) -> LabNote | None:
             pictures.append((g.title, b._plot(), b._marks()))
     finally:
         b._shown = shown
-    return LabNote(f"{v['title']}: {name}", v["title"], data=tuple((x["label"], said[x["key"]]) for x in v["fields"]), results=_tiles(v["kpi"]),
-                   tables=(_table(v["tableTitle"], v["heads"], v["table"]),) if v["table"] else (), steps=tuple(Step(s["title"], (s["text"],)) for s in v["steps"]),
-                   checks=tuple((c["ok"], c["text"] + (f": {c['detail']}" if c["detail"] else "")) for c in v["checks"]), remarks=tuple(v["notes"]), pictures=_pictures(*pictures))
+    return LabNote(f"{v['title']}: {name}", v["title"], data=tuple((x["label"], said[x["key"]]) for x in v["fields"]), results=tiles(v["kpi"]),
+                   tables=(table(v["tableTitle"], v["heads"], v["table"]),) if v["table"] else (), steps=tuple(Step(s["title"], (s["text"],)) for s in v["steps"]),
+                   checks=tuple((c["ok"], c["text"] + (f": {c['detail']}" if c["detail"] else "")) for c in v["checks"]), remarks=tuple(v["notes"]), pictures=pictures_of(*pictures))
 
 
 def _math(b, _data) -> LabNote | None:
@@ -82,8 +66,8 @@ def _math(b, _data) -> LabNote | None:
                    results=tuple((k or "Resultado", text) for k, tex, text in rows if not tex) + ((("Valor aproximado", s.approx),) if s.approx else ()),
                    formulas=tuple((k, tex) for k, tex, _text in rows if tex),
                    steps=tuple(Step(x["titleShow"], (x["whyShow"],), () if x["tex"] else (x["beforeShow"], x["afterShow"]), (x["tex"],)) for x in _every(b)),
-                   checks=((_LEVEL[s.seal["id"]], s.seal["name"] + (f": {s.seal['how']}" if s.seal["how"] else "")),),
-                   remarks=(*s.notes, *(f"Se supone que {pretty(h['text'])}" + (f": {h['verdict']}" if h["verdict"] else "") for h in s.hypotheses)), pictures=_pictures(("Gráfica", b.plot, b.marks)))
+                   checks=((LEVEL[s.seal["id"]], s.seal["name"] + (f": {s.seal['how']}" if s.seal["how"] else "")),),
+                   remarks=(*s.notes, *(f"Se supone que {pretty(h['text'])}" + (f": {h['verdict']}" if h["verdict"] else "") for h in s.hypotheses)), pictures=pictures_of(("Gráfica", b.plot, b.marks)))
 
 
 def _every(b) -> list[dict]:
@@ -96,12 +80,12 @@ def _physics(b, _data) -> LabNote | None:
     if s is None:
         return None
     case = dict(P.casos(s.op)).get(s.case, "")
-    return LabNote(P.TITLES[s.op] + (f": {case[:1].lower() + case[1:]}" if case else ""), "Física",
+    return LabNote(P.TITLES[s.op] + (f": {P._lower(case)}" if case else ""), "Física",
                    data=tuple((f"{f['label']} {f['symbol']}".strip(), P.with_unit(f["value"], f["unit"])) for f in P.fields(s.op, s.entry, s.case) if f["kind"] != "rows"),
                    results=tuple((f"{r.name} {r.symbol}".strip(), r.text if r.text == "no existe" else P.with_unit(r.text, r.unit)) for r in s.rows if not r.given),
                    steps=tuple(Step(x["title"], (x["why"], *([] if x["lines"] else (x["before"], x["after"])), *([f"Vale si {x['conditions']}"] if x["conditions"] else [])), tex=tuple(x["lines"])) for x in s.steps),
-                   checks=((_LEVEL[s.seal["id"]], f"{s.seal['name']}: {s.seal['method']}" + (f" ({s.seal['detail']})" if s.seal["detail"] else "")),),
-                   remarks=(*s.warnings, *(f"Se supone: {h['text']}" + (f" ({h['said']})" if h["said"] else "") for h in s.hypotheses)), pictures=_pictures(("Gráfica", b.plot, None)))
+                   checks=((LEVEL[s.seal["id"]], f"{s.seal['name']}: {s.seal['method']}" + (f" ({s.seal['detail']})" if s.seal["detail"] else "")),),
+                   remarks=(*s.warnings, *(f"Se supone: {h['text']}" + (f" ({h['said']})" if h["said"] else "") for h in s.hypotheses)), pictures=pictures_of(("Gráfica", b.plot, None)))
 
 
 def _measured(b, _data) -> LabNote | None:
@@ -115,14 +99,14 @@ def _measured(b, _data) -> LabNote | None:
     score = next((f["cells"][2] for f in b.view["fits"] if f["id"] == s.fit.ley), "")
     rows = [[f"{x:.6g}".replace(".", ","), f"{y:.6g}".replace(".", ",")] for x, y in s.points]
     return LabNote(s.meaning.title if s.meaning else f"Ajuste: {law[:1].lower() + law[1:]}", "Física, medidas de una práctica", s.meaning.note if s.meaning else "",
-                   data=(("Medidas", str(len(s.points))), ("Ley ajustada", law), ("χ²/ν" if s.fit.con_errores else "R²", score)), tables=(_table("Medidas", [head(s.x_name, s.x_unit), head(s.y_name, s.y_unit)], rows),),
+                   data=(("Medidas", str(len(s.points))), ("Ley ajustada", law), ("χ²/ν" if s.fit.con_errores else "R²", score)), tables=(table("Medidas", [head(s.x_name, s.x_unit), head(s.y_name, s.y_unit)], rows),),
                    results=tuple((p.label, X.said(p)) for p in (*s.params, *s.lines)), formulas=(("", s.formula),) if s.formula else (),
-                   checks=tuple((_LEVEL[level], text) for level, text in s.verdict), remarks=(*([f"Datos simulados, no medidos: {b.view['truth']}"] if b.view["truth"] else []), *([s.compared] if s.compared else []), "El ± es una incertidumbre típica (k = 1)."),
-                   pictures=_pictures(("Medidas y ley", b.plot, None), ("Lo que se separa cada medida de la ley", b.rest, None)))
+                   checks=tuple((LEVEL[level], text) for level, text in s.verdict), remarks=(*([f"Datos simulados, no medidos: {b.view['truth']}"] if b.view["truth"] else []), *([s.compared] if s.compared else []), "El ± es una incertidumbre típica (k = 1)."),
+                   pictures=pictures_of(("Medidas y ley", b.plot, None), ("Lo que se separa cada medida de la ley", b.rest, None)))
 
 
 def _air(air: dict) -> tuple[Table, ...]:
-    return tuple(_table(f"Atmósfera. {leg['title']}", ("Pérdida", "Valor"), leg["rows"]) for leg in air.get("legs", []))
+    return tuple(table(f"Atmósfera. {leg['title']}", ("Pérdida", "Valor"), leg["rows"]) for leg in air.get("legs", []))
 
 
 def _aero(title: str, pictures: Callable) -> Callable:
@@ -131,9 +115,9 @@ def _aero(title: str, pictures: Callable) -> Callable:
         if not r.get("cards"):
             return None
         air = r.get("air") or {}
-        return LabNote(title, "Aeroespacial", data=tuple((str(k), str(v)) for k, v in data), results=(*_tiles(r["cards"]), *((k, v) for k, v in r.get("rows", []))),
+        return LabNote(title, "Aeroespacial", data=tuple((str(k), str(v)) for k, v in data), results=(*tiles(r["cards"]), *((k, v) for k, v in r.get("rows", []))),
                        tables=_air(air), steps=tuple(Step(s["title"], (s["text"],), (s.get("formula", ""),)) for s in r.get("steps", [])),
-                       remarks=(air["note"],) if air.get("note") else (), pictures=_pictures(*pictures(b)))
+                       remarks=(air["note"],) if air.get("note") else (), pictures=pictures_of(*pictures(b)))
     return make
 
 
@@ -142,10 +126,11 @@ class NotesBridge(QObject):
 
     SOURCES: dict[str, Callable] = {
         "kit": _tool, "logickit": _tool, "comms": _study, "samples": _study, "maths": _math, "physics": _physics, "physdata": _measured,
-        "orbit": _aero("Órbita", lambda b: (("La órbita en su plano", b.orbitFigure, _ORBIT), ("Altitud y velocidad", b.seriesFigure, None))),
-        "maneuver": _aero("Maniobra orbital", lambda b: (("La maniobra", b.figure, _ORBIT),)),
+        "orbit": _aero("Órbita", lambda b: (("La órbita en su plano", b.orbitFigure, ORBIT), ("Altitud y velocidad", b.seriesFigure, None))),
+        "maneuver": _aero("Maniobra orbital", lambda b: (("La maniobra", b.figure, ORBIT),)),
         "coverage": _aero("Cobertura y visibilidad", lambda b: (("Distancia según la elevación", b.figure, None), ("Traza en tierra", b.track, None))),
         "link": _aero("Balance de enlace", lambda b: ()),
+        **signals.SOURCES,
     }
 
     def __init__(self, nav, desk, sources: dict, parent=None) -> None:
