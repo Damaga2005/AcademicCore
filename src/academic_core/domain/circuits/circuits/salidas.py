@@ -30,7 +30,7 @@ from academic_core.domain.circuits.circuits.bloques import (
 )
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
-__all__ = ["BomRow", "a_ascii", "bom", "bom_csv", "netlist_jerarquico",
+__all__ = ["BomRow", "a_ascii", "bom", "bom_csv", "netlist_de_informe", "netlist_jerarquico",
            "informe_practica", "render_informe"]
 
 
@@ -150,6 +150,28 @@ def netlist_jerarquico(circuito: Circuit,
     return "\n".join(partes) + "\n.end\n"
 
 
+def netlist_de_informe(circuito: Circuit,
+                       biblioteca: dict[str, SubSheet] | None = None) -> str:
+    """El netlist SPICE que lee una persona y un simulador (NX-3).
+
+    El de guardar (:func:`netlist_jerarquico`) lleva líneas `*@ …` con los modelos en
+    JSON y valores como ``0.0000001F``, que en SPICE son femtofaradios. Lo que SPICE no
+    reproduce va dentro, como `* AVISO`.
+    """
+    from academic_core.domain.circuits.circuits.spice import (
+        genera_spice_informe,
+        genera_spice_jerarquico,
+    )
+    if any(c.type.upper() == BLOCK for c in circuito.components):
+        texto, avisos = genera_spice_jerarquico(circuito, biblioteca or {})
+    else:
+        texto, avisos = genera_spice_informe(circuito)
+    cabecera, resto = texto.split("\n", 1)
+    # la etiqueta `[engcircuit/…]` es del formato de guardar
+    cabecera = f"* {circuito.name}"
+    return "\n".join([cabecera, *(f"* AVISO: {a}" for a in avisos), resto])
+
+
 # -- informe de práctica ---------------------------------------------------------------
 #: Anexo C: lo que se supone cuando el enunciado no declara nada (se marca «supuesto»).
 CONVENCIONES_SUPUESTAS = (
@@ -202,7 +224,7 @@ def informe_practica(circuito: Circuit, biblioteca: dict[str, SubSheet] | None =
             hijos.append(_seccion("Convenciones", _tabla_pares(("Convención", "Valor"), filas_c)))
     hijos += [
         _seccion("Componentes", _tabla_bom(filas)),
-        _seccion("Netlist", A.code_block(netlist_jerarquico(circuito, biblioteca), "spice")),
+        _seccion("Netlist", A.code_block(netlist_de_informe(circuito, biblioteca), "spice")),
     ]
     if hipotesis:
         hijos.append(_seccion("Hipótesis", *_parrafos(hipotesis)))
@@ -441,18 +463,54 @@ _UNICODE_LATEX = {
     "π": "\\pi", "√": "\\surd", "Δ": "\\Delta", "∑": "\\sum", "∂": "\\partial",
     "⇒": "\\Rightarrow", "↔": "\\leftrightarrow", "≡": "\\equiv", "∥": "\\parallel",
     "⊥": "\\perp", "ω": "\\omega", "α": "\\alpha", "β": "\\beta", "γ": "\\gamma",
-    "λ": "\\lambda", "φ": "\\varphi", "θ": "\\theta",
+    "λ": "\\lambda", "φ": "\\varphi", "θ": "\\theta", "ϕ": "\\phi",
+    "δ": "\\delta", "ε": "\\varepsilon", "ζ": "\\zeta", "η": "\\eta", "κ": "\\kappa",
+    "ν": "\\nu", "ξ": "\\xi", "ρ": "\\rho", "σ": "\\sigma", "τ": "\\tau", "χ": "\\chi",
+    "ψ": "\\psi", "Γ": "\\Gamma", "Θ": "\\Theta", "Λ": "\\Lambda", "Φ": "\\Phi",
+    "Ψ": "\\Psi", "Σ": "\\Sigma", "Π": "\\Pi", "ℓ": "\\ell", "∆": "\\Delta",
+    "∠": "\\angle", "→": "\\rightarrow", "←": "\\leftarrow", "⇔": "\\Leftrightarrow",
+    "∫": "\\int", "∏": "\\prod", "∇": "\\nabla", "∈": "\\in", "∝": "\\propto",
+    "≪": "\\ll", "≫": "\\gg", "∼": "\\sim", "⋅": "\\cdot", "′": "{}^{\\prime}", "″": "{}^{\\prime\\prime}",
+    "⊕": "\\oplus", "∧": "\\wedge", "∨": "\\vee", "ℜ": "\\Re", "ℑ": "\\Im", "⟨": "\\langle", "⟩": "\\rangle",
+    "⚠": "\\triangle", "✓": "\\checkmark", "✗": "\\times", "●": "\\bullet", "○": "\\circ",
 }
 
 
-def _declara_unicode() -> str:
+#: Fuera de Latin-1, lo que `inputenc` ya conoce con T1.
+_LATEX_DE_SERIE = set("–—‘’“”„…•€™ŒœŠšŽžŸŁłĞğİıŞşĆćČčĘęĄąŃńŘřŚśŹźŻż")
+
+
+def _en_latex(c: str) -> str:
+    """Cómo se escribe ``c`` si no está en la tabla: super y subíndices, lo que tenga
+    equivalente ASCII y, si no hay otra cosa, su código a la vista. Nunca se pierde en silencio."""
+    clase, _, codigos = unicodedata.decomposition(c).partition(" ")
+    if clase in ("<super>", "<sub>") and codigos:
+        base = "".join(chr(int(x, 16)) for x in codigos.split())
+        base = _UNICODE_LATEX.get(base, base if base.isascii() else "")
+        if base:
+            return f"\\ensuremath{{{{}}{'^' if clase == '<super>' else '_'}{{{base}}}}}"
+    from academic_core.documents.render_latex import escape
+    plano = "".join(x for x in unicodedata.normalize("NFKD", c) if x.isascii())
+    if plano.strip():
+        return escape(plano)
+    if unicodedata.category(c) in ("Zs", "Cf"):
+        return " " if unicodedata.category(c) == "Zs" else "{}"
+    return f"\\texttt{{[U+{ord(c):04X}]}}"
+
+
+def _declara_unicode(cuerpo: str = "") -> str:
+    """Los símbolos de la tabla y, además, todo lo que ``cuerpo`` traiga y pdflatex no conozca:
+    con uno solo sin declarar, `inputenc` aborta (NX-4)."""
+    otros = sorted({c for c in cuerpo if ord(c) > 0xFF} - set(_UNICODE_LATEX) - _LATEX_DE_SERIE)
     return "".join(
         f"\\DeclareUnicodeCharacter{{{ord(c):04X}}}{{\\ensuremath{{{m}}}}}\n"
-        for c, m in _UNICODE_LATEX.items() if m)
+        for c, m in _UNICODE_LATEX.items() if m) + "".join(
+        f"\\DeclareUnicodeCharacter{{{ord(c):04X}}}{{{_en_latex(c)}}}\n" for c in otros)
 
 
 def _envoltura_latex(cuerpo: str, titulo: str) -> str:
     from academic_core.documents.render_latex import escape
+    cuerpo, titulo = (unicodedata.normalize("NFC", x) for x in (cuerpo, titulo))
     pre = ("% !TEX program = pdflatex\n"
            "\\documentclass[11pt]{article}\n"
            "\\usepackage[utf8]{inputenc}\n"
@@ -460,7 +518,7 @@ def _envoltura_latex(cuerpo: str, titulo: str) -> str:
            "\\usepackage{amsmath}\n"
            "\\usepackage{amssymb}\n"
            "\\usepackage{graphicx}\n"
-           "\\usepackage{booktabs}\n" + _declara_unicode())
+           "\\usepackage{booktabs}\n" + _declara_unicode(cuerpo + titulo))
     return (pre + "\\title{" + escape(titulo) + "}\n"
             + "\\begin{document}\n\\maketitle\n" + cuerpo
             + "\n\\end{document}\n")

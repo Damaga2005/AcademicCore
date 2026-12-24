@@ -263,7 +263,7 @@ University (Institution)
 ## Desktop Application (UX 2026)
 
 > **A new interface is being built in Qt Quick / QML on the branch `ui/qml-base`.** Every menu route except *Documents* has a
-> QML screen on the real engine and database, but `python -m academic_core` still opens the Qt Widgets application described
+> QML screen on the real engine and database. `python -m academic_core --qml` opens it; without the option you get the Qt Widgets application described
 > below. State and known gaps: [`docs/ux/ESTADO_APP_QML.md`](docs/ux/ESTADO_APP_QML.md). How it is built and how to continue:
 > [`docs/ux/COMO_SE_TRABAJA_QML.md`](docs/ux/COMO_SE_TRABAJA_QML.md) (both in Spanish).
 

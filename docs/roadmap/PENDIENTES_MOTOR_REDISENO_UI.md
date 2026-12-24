@@ -21,7 +21,7 @@ Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO
 
 ## Resumen de los puntos de la parte 3
 
-La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-23: 64 hechos o cerrados, 17 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-10, AE-13, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 8 pendientes (DG-12, CI-1, CI-15, CI-13, AE-11, NX-3, NX-4, NX-6). «Hecho» es con sus pruebas propias, no certificado.
+La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-23: 66 hechos o cerrados, 17 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-10, AE-13, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 6 pendientes (DG-12, CI-1, CI-15, CI-13, AE-11, NX-6). «Hecho» es con sus pruebas propias, no certificado.
 
 | Laboratorio | Puntos | Fallos | Falta | Conectar | Validar | Fuera |
 |---|---|---|---|---|---|---|
@@ -1981,8 +1981,8 @@ Pantallas del rediseño:
 |---|---|---|---|
 | NX-1 | Existe · falta conectarlo | Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra | parcial: hecho en QML salvo las secciones de dentro de los laboratorios |
 | NX-2 | Falta | Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos | parcial: vista única hecha; «Guardar en el proyecto» no |
-| NX-3 | Fallo del motor | Informe de práctica: textos ilegibles en Netlist y Pasos de transformación | pendiente |
-| NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | pendiente |
+| NX-3 | Fallo del motor | Informe de práctica: textos ilegibles en Netlist y Pasos de transformación | hecho 2026-12-24 |
+| NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | hecho 2026-12-24 |
 | NX-5 | Falta | Cuaderno de errores: juntar los fallos corregidos de toda la app | parcial |
 | NX-6 | Existe · falta conectarlo | Informes y exportación fuera de Circuitos; medidas y simulación en el informe | pendiente |
 | NX-7 | Falta | Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas | hecho en QML |
@@ -2011,14 +2011,14 @@ Pantallas del rediseño:
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** Salida real de salidas.informe_practica + render_informe con los circuitos de la maqueta. (a) La sección Netlist es el formato interno, con una línea «*@ V1 {"m":{},"p":{"ac_mag":{"$q":[…]}}}» que un lector no entiende; mejor el netlist de genera_spice_informe o quitar las líneas *@. (b) El último paso dice solo «datos del modo» (Laplace, pequeña señal) o «estado final verificado por el motor» (Thévenin), sin contenido. (c) En diodo por tramos sale la representación de Python: «sin estado supuesto: ['D1'] (ON, OFF o Vγ)». (d) En pequeña señal gm sale con unos 50 dígitos: «gm = 0.046928343518104693903161497367249801521447272244308 S». (e) Componentes, Netlist y Pasos usan los nombres internos R9200, V9200, G9102… (misma causa que CI-20). (f) En Laplace, la fuente «AC 1» se describe como «fuente DC → V1/s» (relacionado con CI-4).
 - **Evidencia / dónde:** repro: c = resolutor._circuito(net)[0] · doc = salidas.informe_practica(c, pasos=[p.descripcion for p in dibujo.pasos(c, modo)[1:]]) · salidas.render_informe(doc, "md"), con las netlists rcpa (laplace_simbolico), bjt (pequena_senal), diodo (diodo_tramos) y wheat (thevenin, polo_a=b, polo_b=c) del anexo
-- **Estado:** pendiente. Repetido el 2026-12-23: con `V1 in 0 AC 1`, la netlist del informe sigue sacando una línea `*@ V1 {…}`; sin parte alterna, no.
+- **Estado:** hecho 2026-12-24 (`tests/test_circuits_informe_legible.py`): (a) `salidas.netlist_de_informe`, SPICE con sus avisos dentro; (b), (c), (d) y (f) en `dibujo.py`; (e) ya lo cubría CI-20 para las pantallas, y el informe sigue usando los nombres del circuito guardado.
 
 #### NX-4 · Informe en LaTeX: ¿compila con ∠, ₀ y ⁻?
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** El motor escribe «∠» en los resultados de fasores y «V₀/s» o «v(0⁻)» en los pasos de Laplace. El preámbulo del .tex declara ✔, ≈, Ω, µ… pero no U+2220 (∠), U+2080 (₀) ni U+207B (⁻). Con inputenc, pdflatex aborta con los caracteres que no conoce. No está comprobado: pdflatex no estaba instalado en el entorno donde se vio. El test actual solo compila los símbolos de _UNICODE_LATEX. Añadir un test que compile el informe de un circuito con resultado fasorial y pasos de Laplace y, si falla, declarar los símbolos que falten.
 - **Evidencia / dónde:** tests/test_circuits_ci15_informe_ui.py:763 (solo símbolos declarados) · salidas._UNICODE_LATEX · informe del circuito rcpa con V(out)@1kHz y modo laplace_simbolico
-- **Estado:** pendiente. `∠` sigue sin estar en `salidas._UNICODE_LATEX` (2026-12-23).
+- **Estado:** hecho 2026-12-24: no compilaba. `salidas._declara_unicode` declara ahora todo lo que traiga el texto; probado con pdflatex (TeX Live) con fasores, Laplace, pequeña señal y caracteres raros.
 
 #### NX-5 · Cuaderno de errores: juntar los fallos corregidos de toda la app
 

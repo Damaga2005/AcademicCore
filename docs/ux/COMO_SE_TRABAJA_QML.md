@@ -21,7 +21,7 @@ Para el agente que continúe. Explica cómo está montada, cómo se hace una pan
 
 ## 3. Ver la app nueva
 
-`python -m academic_core` abre la antigua. Guarda esto fuera del repositorio, por ejemplo como `abre_qml.py`:
+`python -m academic_core --qml` la abre como programa (sin la opción, la antigua). Para ir a una ruta concreta o sacar una imagen, guarda esto fuera del repositorio, por ejemplo como `abre_qml.py`:
 
 ```python
 import sys

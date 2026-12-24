@@ -542,7 +542,9 @@ def _fasores_de(circuito: Circuit, f: str) -> dict:
     """``{nodo: (re, im)}`` del circuito ya excitado."""
     from academic_core.domain.circuits.ac.solution import ACStatus
     from academic_core.domain.circuits.ac.solver import solve_ac
-    sol = solve_ac(circuito, f)
+    from academic_core.domain.circuits.circuits.contrato import magnitud
+    # «1k» vale en todos los campos de frecuencia, pero `solve_ac` pide la unidad
+    sol = solve_ac(circuito, magnitud(f, "Hz", "f") if isinstance(f, str) else f)
     if sol.status != ACStatus.SOLVED:
         raise EntradaInvalida(f"no se resuelve en alterna: {sol.status.value}")
     out = {}
@@ -1014,7 +1016,7 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
             extras = (" + rbb′" if r_bb is not None else "") + (" + ro" if va_q is not None else "")
             s = Sustitucion(
                 c.ref, "BJT", f"{' + '.join(dest)} ({nombre}{extras})",
-                f"gm = {p.g_m} S con IC0 = {p.i_c0} A",
+                f"gm = {_cifras(p.g_m, 'S')} con IC0 = {_cifras(p.i_c0, 'A')}",
                 "TR-SS-5-Q-T" if modelo_bjt == "T" else "TR-SS-5-Q", tuple(dest))
             sust.append(s)
             _foto(s)
@@ -1043,7 +1045,7 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
             _sustituye(c.ref, *comps)
             s = Sustitucion(c.ref, f"{t}MOS" if t == "M" else
                             "JFET", txt,
-                            f"gm = {p.g_m} S en su punto",
+                            f"gm = {_cifras(p.g_m, 'S')} en su punto",
                             f"TR-SS-5-{t}", tuple(dests))
             sust.append(s)
             _foto(s)
@@ -1514,9 +1516,14 @@ def a_laplace_simbolico(circuito: Circuit, condiciones: dict | None = None,
                 despues += f", con amperímetro {amper[0].ref} (0 V) en serie"
                 motivo_p += "; su corriente controla una H o una F"
         else:           # V, I: la DC como escalón
-            antes = "fuente DC"
             u0 = "V₀/s" if t == "V" else "I₀/s"
-            motivo_p = f"la transformada unilateral de una DC es {u0}"
+            if (oc.metadata or {}).get("solo_ac"):
+                # NX-3 (f): «AC 1» no tiene continua; llamarla «fuente DC» era falso
+                antes = "fuente de alterna"
+                motivo_p = f"en este modo la fuente entra como un escalón, {u0}"
+            else:
+                antes = "fuente DC"
+                motivo_p = f"la transformada unilateral de una DC es {u0}"
             despues = etiq[elems[0].ref]
         sup = Sustitucion(ref, antes, despues, motivo_p, "TR-S-1",
                           tuple(e.ref for e in elems))
@@ -1601,7 +1608,7 @@ def a_diodo_tramos(circuito: Circuit, estados: dict,
     if sin_estado:
         return Transformacion(
             "diodo_tramos", circuito, (), False,
-            f"sin estado supuesto: {sin_estado} (ON, OFF o Vγ)")
+            f"sin estado supuesto: {', '.join(sin_estado)} (ON, OFF o Vγ)")
     sust: list[Sustitucion] = []
     comps = list(circuito.components)
     k = 0
@@ -1774,6 +1781,50 @@ def _capas_resultado(modo: str, tr: Transformacion, kw: dict) -> dict:
     return capas
 
 
+def _que_ha_salido(modo: str, tr: Transformacion, kw: dict) -> str:
+    """El paso final dicho con sus números (NX-3 b): antes ponía solo «datos del modo»."""
+    d = tr.datos or {}
+    if modo == "thevenin" and "vth" in d:
+        return (f"desde {kw['polo_a']} y {kw['polo_b']} la red es una fuente de {_cifras(d['vth'], 'V')} en serie con "
+                f"{_cifras(d['rth'], 'Ω')}; comprobado con {d['cargas']} cargas")
+    if modo == "dos_puertos":
+        partes = d.get("partes") or {}
+        familia_ = str(d.get("matriz", "")).lower()[:1]
+        lista = "; ".join(f"{familia_}{k[1:]} = {_complejo(*partes[k])}" if k in partes else f"{familia_}{k[1:]} no existe"
+                          for k in ("a11", "a12", "a21", "a22"))
+        return f"matriz {d.get('matriz', '')} (en unidades SI) a {d.get('f', '')}: {lista}"
+    if modo == "laplace_simbolico":
+        return f"red transformada en s, con cada elemento por su símbolo; {d.get('comprobacion', '')}".rstrip("; ")
+    if modo == "laplace":
+        return f"red transformada en s = {d['s']} s⁻¹; el motor la resuelve"
+    if modo == "fasores":
+        nodos = "; ".join(f"V({n}) = {_fasor(*v)}" for n, v in (d.get("nodos") or {}).items() if str(n).upper() not in ("0", "GND"))
+        return f"fasores a {d.get('f', '')} ({d.get('convenio', '')})" + (f": {nodos}" if nodos else "")
+    if modo == "pequena_senal":
+        return f"circuito incremental a {d.get('f', '')}, comprobado en alterna contra el original"
+    if modo == "media_banda":
+        return "circuito de media banda, comprobado contra el completo"
+    if modo in ("transitorio", "conmutacion"):
+        c = d.get("condiciones") or {}
+        return "red en el instante inicial" + (": " + "; ".join(f"{k} = {v}" for k, v in c.items()) if c else ", con las condiciones iniciales a cero")
+    return ""
+
+
+def _complejo(re_: Decimal, im: Decimal) -> str:
+    from academic_core.domain.circuits.circuits.lectura_respuesta import numero
+    if not im:
+        return numero(re_)
+    return (numero(re_) + (" + " if im > 0 else " − ") if re_ else "" if im > 0 else "−") + f"j{numero(abs(im))}"
+
+
+def _fasor(re_: Decimal, im: Decimal) -> str:
+    import math
+
+    from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud, numero
+    x, y = float(re_), float(im)
+    return f"{magnitud(math.hypot(x, y), 'V')} ∠ {numero(math.degrees(math.atan2(y, x)))}°"
+
+
 def pasos(circuito: Circuit, modo: str, **kw) -> tuple:
     """La transformación como estados completos y reversibles.
 
@@ -1805,14 +1856,14 @@ def pasos(circuito: Circuit, modo: str, **kw) -> tuple:
         # nodos flotantes): se cierra con el estado certificado
         salida.append(Paso(len(salida), "Resultado", _REGLA.get(modo, ""),
                            tr.circuito, None,
-                           "estado final verificado por el motor",
+                           _que_ha_salido(modo, tr, kw) or "estado final verificado por el motor",
                            (), dict(tr.datos or {}),
                            capas=_capas_resultado(modo, tr, kw),
                            origen=t_origen, destinos=t_destinos))
     elif tr.datos:
         # mismo circuito: el paso final solo añade lo que el modo calculó
         salida.append(Paso(len(salida), "Resultado", _REGLA.get(modo, ""),
-                           tr.circuito, None, "datos del modo", (),
+                           tr.circuito, None, _que_ha_salido(modo, tr, kw) or "sin más cambios en la red", (),
                            dict(tr.datos),
                            capas=_capas_resultado(modo, tr, kw),
                            origen=t_origen, destinos=t_destinos))

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — La app nueva se abre con el programa e informes legibles (NX-3, NX-4), en la rama `ui/qml-base`
+
+- `python -m academic_core --qml` abre la interfaz nueva como ventana: recuerda el tamaño, guarda al cerrar lo que un informe tenga a medias y, si no puede abrirse, dice por qué. Sin la opción se abre la de siempre.
+- Informe de práctica: la netlist es SPICE de verdad (antes, líneas internas `*@ …` y valores como `0.0000001F`, que SPICE lee como femtofaradios). El último paso da sus números en vez de «datos del modo»; gm e IC0, con cuatro cifras; una fuente `AC 1` ya no se llama «fuente DC» en Laplace.
+- El `.tex` del informe compila con cualquier carácter que se escriba. Antes, `∠`, `₀` o `⁻` paraban pdflatex. Lo que no tiene equivalente sale con su código, no se pierde.
+- Fasores con la frecuencia escrita «1k»: los nodos quedaban sin resolver.
+- Pruebas: `tests/test_qml_window.py` (abre las rutas de la barra lateral, y el programa entero con y sin `--qml`) y `tests/test_circuits_informe_legible.py` (ida y vuelta de la netlist, cuentas a mano, pdflatex real), más las de Circuitos que usan pasos o informes. Linux (`offscreen`), por ficheros; sin la suite completa, CI ni Windows.
+
 ## 2026-12-23 — `main` fusionado dentro de `ui/qml-base`
 
 - `main` (`731d46a`) entra en la rama. 68 ficheros en conflicto, resueltos uno a uno; el criterio está en `docs/ux/ESTADO_APP_QML.md`, § 6.

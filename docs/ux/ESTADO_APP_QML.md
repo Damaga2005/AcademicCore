@@ -6,10 +6,10 @@ Foto del **2026-12-23**, rama `ui/qml-base`, código en `fd178a6`. Los recuentos
 
 ## 1. Lo primero que hay que saber
 
-1. **La app nueva todavía no se abre con el programa.** `python -m academic_core` abre la ventana antigua (Qt Widgets). El marco QML solo lo crean las pruebas y `tools/ui_compara.py`. Para verlo, usa el guion de `COMO_SE_TRABAJA_QML.md`, § 3.
+1. **La app nueva se abre con `python -m academic_core --qml`** (`ui/qml_window.py`). Sin la opción se abre la ventana antigua (Qt Widgets), que sigue siendo la normal. No se ha probado en Windows.
 2. **El motor es el de siempre.** Las pantallas usan el motor y la base de datos reales. Los números de la maqueta (`docs/ux/maqueta/proto.html`) son de ejemplo y no se han copiado.
 3. **La CI no ha corrido en esta rama.** Los flujos de GitHub solo se lanzan con cambios en `main`, con una PR hacia `main` o a mano. Lo probado se ha probado en local.
-4. **`main` (`731d46a`) ya está dentro de la rama** desde el 2026-12-23. Falta el paso contrario: llevar la rama a `main` (§ 6).
+4. **`main` (`731d46a`) ya está dentro de la rama** desde el 2026-12-23. La rama se llevó a `main` el 2026-12-24 (`504bbc3`) y **se deshizo a petición del usuario** (`71ef316`). No se vuelve a llevar sin que lo pida (§ 6).
 5. **Nada de esto está certificado.** «Hecho» quiere decir: escrito, con pruebas propias que pasan y mirado en pantalla. No quiere decir igual que la maqueta en cada píxel ni correcto en todos los casos.
 6. **Necesita `numpy`**, declarado como dependencia desde el 2026-12-24 por decisión del usuario (cambia la del 2026-11-25). 28 módulos no se importan sin él, entre ellos `ui/qml_nav`; la ventana antigua sí arranca. La lista cerrada está en `test_circuits_ci16_dependencias.py`. El instalador no se ha construido con él.
 
@@ -88,7 +88,7 @@ Casi nada de Estados, Tiempos y Asíncronos estaba en la maqueta: se añadió pe
 - Cada pantalla tiene pruebas que la abren, pulsan y escriben, con cualquier aviso de QML contado como fallo.
 - Los servicios de `application/` tienen pruebas propias, contra cuentas hechas de otra manera cuando se ha podido.
 - Hay ejercicios publicados pasados por el motor (regla 11 de `AGENTS.md`). Los casos y su resultado están en las matrices: `docs/labs/DIGITAL_DL*_MATRIX.md`, `DIGITAL_VALIDACION_OFICIAL.md`, `CIRCUITS_VALIDACION_OFICIAL.md`, `MATHLAB_VALIDACION_OFICIAL.md` y `AEROSPACE_VALIDACION_OFICIAL.md`.
-- Última pasada de todas las pruebas de pantalla: 2026-12-24, los 71 ficheros `tests/test_qml_*.py`, tras traer `main`, en Linux sin pantalla. Fallaron tres casos: dos de `test_qml_calculators.py` (el motor ganó 20 calculadoras que la app no tiene, § 5) y uno de `test_qml_filter_design.py`, que agotó la espera con la máquina cargada y pasa al repetirlo solo.
+- Última pasada de todas las pruebas de pantalla: 2026-12-24, los 71 ficheros `tests/test_qml_*.py`, tras traer `main`, en Linux sin pantalla. Fallaron tres casos: dos de `test_qml_calculators.py` (el motor ganó 20 calculadoras que la app no tiene, § 5; ya pasan, porque la prueba las lleva apuntadas como hueco) y uno de `test_qml_filter_design.py`, que agotó la espera con la máquina cargada y pasa al repetirlo solo.
 
 **Sin comprobar**
 
@@ -118,10 +118,10 @@ Vistas durante la rama o al fusionar. Compruébalo antes de darlas por tuyas.
 
 Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas** después de los dibujos de bloques. Pregunta antes de empezar cualquiera.
 
-1. **Llevar la rama a `main`** (§ 6). `main` ya está dentro de la rama; falta el paso contrario.
-2. **Abrir la app nueva**: un arranque con el marco QML y, cuando convenza, quitar la ventana antigua. Falta `learn/documents`.
+1. **Llevar la rama a `main`** (§ 6): solo si el usuario lo pide; ya se deshizo una vez.
+2. **Que la app nueva sea la normal**: hoy se abre con `--qml`. Falta `learn/documents` y probarla en Windows.
 3. *(AE-1, las pérdidas del receptor en G/T y C/N₀, quedó arreglado al traer `main`.)*
-4. **Informes, NX-3**: si una fuente tiene parte alterna, la netlist del informe enseña líneas internas `*@ …`. NX-4 (si compila el LaTeX con `∠`) y NX-6 (informes fuera de Circuitos), sin hacer.
+4. **Informes, NX-6**: fuera de Circuitos no hay informe. (NX-3 y NX-4, hechos el 2026-12-24.)
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
 6. **Aeroespacial**: las pantallas llaman al motor sin pasar por un servicio de `application/` (AE-11).
 7. **Circuitos**: 20 calculadoras que trajo `main` y no salen en la app nueva (la lista, en `PENDING` de `tests/test_qml_calculators.py`: hay que darles ejemplo, nombres y símbolos); foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
@@ -133,6 +133,8 @@ Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas**
 La lista completa, con su estado, es la de `PENDIENTES_MOTOR_REDISENO_UI.md`.
 
 ## 6. La fusión con `main`
+
+**Si algún día se vuelve a llevar la rama a `main`**: `main` contiene la fusión (`504bbc3`) y su reversión (`71ef316`), así que git cree que los commits hasta `647f86a` ya están y una fusión normal traería solo lo posterior. Hay que revertir antes `71ef316`. Por lo mismo, **no traigas `main` a esta rama sin más**: la reversión borraría aquí la app nueva.
 
 `main` (`731d46a`) está fusionado **dentro** de `ui/qml-base` desde el 2026-12-23. Chocaban 68 ficheros, 43 de ellos en Física. Se resolvió fichero a fichero, no quedándose con un lado entero:
 

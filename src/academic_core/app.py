@@ -12,7 +12,24 @@ from PySide6.QtWidgets import QApplication
 from academic_core import startup_profile as profile
 from academic_core.application import AcademicApp
 from academic_core.config import Settings
-from academic_core.ui.main_window import AcademicMainWindow
+
+
+def _open_window(core, new: bool):
+    """La ventana de siempre o, con ``--qml``, la interfaz nueva. ``None`` si la nueva no se puede abrir (ya avisado)."""
+    if not new:
+        from academic_core.ui.main_window import AcademicMainWindow
+        return AcademicMainWindow(core)
+    from academic_core.ui.qml_window import WindowError, open_window
+    try:
+        return open_window(core)
+    except WindowError as exc:
+        from PySide6.QtWidgets import QMessageBox
+
+        from academic_core import logging_config
+        logging_config.get_logger("academic_core.app").error("la interfaz nueva no se abre: %s", exc)
+        QMessageBox.critical(None, "AcademicCore", "No se ha podido abrir la interfaz nueva.\n\n"
+                             f"{exc}\n\nÁbrelo sin «--qml» para usar la ventana de siempre.")
+        return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -58,7 +75,11 @@ def main(argv: list[str] | None = None) -> int:
     settings.ensure_dirs()
     core = AcademicApp(settings)
     profile.mark("facade")
-    win = AcademicMainWindow(core)
+    win = _open_window(core, "--qml" in argv)
+    if win is None:
+        splash.close()
+        instance.release()
+        return 1
     profile.mark("main_window")
     instance.activated.connect(lambda: windows.bring_to_front(win))
     if is_first_run(QSettings(ORG, APP)):
