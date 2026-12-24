@@ -76,7 +76,7 @@ def explain_link_budget(**statement: str) -> ExecutionTrace:
         res_map = {
             "eirp_dbw": res.eirp_dbw,
             "fspl_db": res.fspl_db,
-            "rx_power_dbw": res.rx_power_dbw,
+            "rx_power_dbw": res.received_power_dbw,
             "noise_power_dbw": res.noise_power_dbw,
             "cn0_dbhz": res.cn0_dbhz,
             "eb_n0_db": res.eb_n0_db,

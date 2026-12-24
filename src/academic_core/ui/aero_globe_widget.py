@@ -212,7 +212,7 @@ class _GlobeWidget(QWidget):
     def _draw_night_shading(self, painter, cx, cy, radius):
         from academic_core.ui.theme import current_tokens
 
-        shade = QColor(current_tokens().fg)
+        shade = QColor(current_tokens().ink)
         shade.setAlpha(120)
         painter.setPen(QPen(shade))
         painter.setBrush(shade)

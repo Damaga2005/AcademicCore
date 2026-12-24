@@ -191,7 +191,7 @@ def test_signals_header_and_practices_list(win, qapp):
     assert hdr.subtitle.isVisible()
     assert hdr.subtitle.text() == "Laboratorio de Señales y Sistemas (ETSETB / UPC)"
     assert hdr.crumb_texts[-1] == "Señales y Sistemas"
-    assert s.lista_practicas.count() == 17 == s.tabs.count()
+    assert s.lista_practicas.count() == 20 == s.tabs.count()
     assert s.lista_practicas.parentWidget().accessibleName() == "Prácticas"
     assert s.tabs.tabText(0) == "1. Muestreo y Aliasing"  # labels unchanged (§7.4)
     # D11: no local style sheet on the page's labels (the accent title is gone)
