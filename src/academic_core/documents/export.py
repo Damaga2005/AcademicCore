@@ -88,3 +88,132 @@ def _tex_holder(attrs) -> str:
     cls = "math-display" if attrs.get("display") else "math-inline"
     source = escape(attrs["source"])
     return f'<span class="{cls}" data-display="{display}" data-tex="{source}">{source}</span>'
+
+
+_TEX_SPECIAL = {
+    "\\": r"\textbackslash{}",
+    "{": r"\{",
+    "}": r"\}",
+    "$": r"\$",
+    "&": r"\&",
+    "%": r"\%",
+    "#": r"\#",
+    "_": r"\_",
+    "~": r"\textasciitilde{}",
+    "^": r"\textasciicircum{}",
+}
+_TEX_RE = re.compile(r"[\\{}$&%#_~^]")
+
+
+def _tex_escape(text: str) -> str:
+    return _TEX_RE.sub(lambda m: _TEX_SPECIAL[m.group(0)], text)
+
+
+def _tex_inline(node) -> str:
+    k, a = node.kind, node.attrs
+    if k == "text":
+        return _tex_escape(a["value"])
+    if k == "emphasis":
+        return r"\emph{" + "".join(_tex_inline(c) for c in node.children) + "}"
+    if k == "strong":
+        return r"\textbf{" + "".join(_tex_inline(c) for c in node.children) + "}"
+    if k == "inline_code":
+        return r"\texttt{" + _tex_escape(a.get("code", "")) + "}"
+    if k == "link":
+        target = a.get("target", "")
+        label = "".join(_tex_inline(c) for c in node.children) or _tex_escape(target)
+        if target and not target.lower().strip().startswith("javascript:"):
+            return r"\href{" + _tex_escape(target) + "}{" + label + "}"
+        return label
+    if k == "image":
+        alt = _tex_escape(a.get("alt") or a.get("title") or a.get("blob_ref") or "imagen")
+        return f"% Imagen: {alt}"
+    if k == "equation":
+        src = a.get("source", "").strip()
+        if not src:
+            return ""
+        if a.get("display"):
+            return f"\\[\n{src}\n\\]"
+        return f"${src}$"
+    return "".join(_tex_inline(c) for c in node.children)
+
+
+def _tex_block(node) -> str:
+    k, a = node.kind, node.attrs
+    if k == "heading":
+        lvl = int(a.get("level", 1))
+        cmd = {1: "section", 2: "subsection", 3: "subsubsection",
+               4: "paragraph", 5: "subparagraph"}.get(lvl, "textbf")
+        return f"\\{cmd}{{" + "".join(_tex_inline(c) for c in node.children) + "}"
+    if k == "paragraph":
+        if len(node.children) == 1 and node.children[0].kind == "equation" and node.children[0].attrs.get("display"):
+            return _tex_inline(node.children[0])
+        return "".join(_tex_inline(c) for c in node.children)
+    if k == "quote":
+        inner = "\n\n".join(p for p in (_tex_block(c) for c in node.children) if p)
+        return f"\\begin{{quote}}\n{inner}\n\\end{{quote}}"
+    if k == "list":
+        env = "enumerate" if a.get("ordered") else "itemize"
+        items = "\n".join(_tex_block(c) for c in node.children)
+        return f"\\begin{{{env}}}\n{items}\n\\end{{{env}}}"
+    if k == "list_item":
+        parts = [(_tex_inline(c) if c.kind in {"text", "emphasis", "strong", "link", "inline_code", "image", "equation"}
+                  else _tex_block(c)) for c in node.children]
+        return r"\item " + " ".join(p for p in parts if p)
+    if k == "code_block":
+        code = a.get("code", "").replace(r"\end{verbatim}", r"\end{verbatim }")
+        return f"\\begin{{verbatim}}\n{code}\n\\end{{verbatim}}"
+    if k == "thematic_break":
+        return r"\par\noindent\rule{\textwidth}{0.4pt}\par"
+    if k == "table":
+        rows = list(node.children)
+        if not rows:
+            return ""
+        ncols = max((len(r.children) for r in rows), default=1)
+        spec = "|" + "l|" * ncols
+        lines = [f"\\begin{{tabular}}{{{spec}}}", r"\hline"]
+        for r in rows:
+            cells = []
+            for c in r.children:
+                txt = "".join(_tex_inline(k) for k in c.children)
+                cells.append(f"\\textbf{{{txt}}}" if c.attrs.get("header") else txt)
+            lines.append(" & ".join(cells) + r" \\ \hline")
+        lines.append(r"\end{tabular}")
+        return "\n".join(lines)
+    if k == "section":
+        head = f"\\section{{{_tex_escape(a['title'])}}}\n\n" if a.get("title") else ""
+        return head + "\n\n".join(p for p in (_tex_block(c) for c in node.children) if p)
+    if k in {"text", "emphasis", "strong", "link", "inline_code", "image", "equation"}:
+        return _tex_inline(node)
+    return "\n\n".join(p for p in (_tex_block(c) for c in node.children) if p)
+
+
+def standalone_latex(doc) -> str:
+    """Complete, standalone LaTeX document with preamble and preserved math."""
+    lang = (doc.meta.language or "es").lower()
+    babel = "english" if lang.startswith("en") else "spanish"
+    lines = [
+        r"\documentclass[11pt,a4paper]{article}",
+        r"\usepackage[utf8]{inputenc}",
+        r"\usepackage[T1]{fontenc}",
+        f"\\usepackage[{babel}]{{babel}}",
+        r"\usepackage{amsmath,amssymb}",
+        r"\usepackage{graphicx}",
+        r"\usepackage{hyperref}",
+    ]
+    if doc.meta.title:
+        lines.append(f"\\title{{{_tex_escape(doc.meta.title)}}}")
+    if doc.meta.author:
+        lines.append(f"\\author{{{_tex_escape(doc.meta.author)}}}")
+    lines.append(r"\date{}")
+    lines.append("")
+    lines.append(r"\begin{document}")
+    if doc.meta.title:
+        lines.append(r"\maketitle")
+        lines.append("")
+    body = "\n\n".join(p for p in (_tex_block(c) for c in doc.children) if p)
+    if body:
+        lines.append(body)
+    lines.append("")
+    lines.append(r"\end{document}")
+    return "\n".join(lines) + "\n"

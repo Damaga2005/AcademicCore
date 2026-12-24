@@ -1328,9 +1328,24 @@ def releer_celda(gris, caja: Caja, lista_blanca: str, *, margen: int = 3,
         # un trazo cortado por algo que se quitó (un lazo de color encima): se cierra el hueco
         rec = _cv2.erode(rec, np.ones((cerrar, cerrar), np.uint8))   # tinta oscura: crece
         rec = _cv2.dilate(rec, np.ones((cerrar, cerrar), np.uint8))
-    rec, _f = escalar_para_ocr(np.pad(rec, 20, constant_values=255))
-    ps = [p for p in palabras(rec, psm=7, lista_blanca=lista_blanca, cancelacion=cancelacion)
-          if p.texto.strip()]
+    rec_pad = np.pad(rec, 20, constant_values=255)
+    rec, _f = escalar_para_ocr(rec_pad)
+    ps: list[PalabraOCR] = []
+    for psm_r in (7, 10, 8):
+        ps = [p for p in palabras(rec, psm=psm_r, lista_blanca=lista_blanca, cancelacion=cancelacion)
+              if p.texto.strip()]
+        if ps:
+            break
+    if not ps:
+        alto_c = alto_de_texto(componentes(tinta(rec_pad)))
+        if alto_c and alto_c > 1.5 * ALTO_TEXTO_OCR:
+            fr = ALTO_TEXTO_OCR / alto_c
+            red = _cv2.resize(rec_pad, None, fx=fr, fy=fr, interpolation=_cv2.INTER_AREA)
+            for psm_r in (10, 8, 7):
+                ps = [p for p in palabras(red, psm=psm_r, lista_blanca=lista_blanca, cancelacion=cancelacion)
+                      if p.texto.strip()]
+                if ps:
+                    break
     if not ps:
         return "", 0.0
     return "".join(p.texto for p in ps), min(p.confianza for p in ps)

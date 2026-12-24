@@ -583,6 +583,41 @@ def _segmentos(b, g: int, largo: int, largo_v: int | None = None, anillos=(), pu
             else:
                 medidos = gruesos
             if float(np.median(medidos)) > 3 * g:
+                # dos cables paralelos pueden quedar unidos en una componente por un borde
+                # vertical grueso (>= largo) o punto de unión: quitar columnas gruesas (> 3*g)
+                # y rescatar las bandas contiguas finas (<= 3*g) de largo suficiente
+                lmin = largo if horizontal else lv
+                fino = sub.copy()
+                fino[:, gruesos > 3 * g] = 0
+                llenas = fino.sum(axis=1) >= lmin
+                idx = 0
+                n_lin = len(llenas)
+                while idx < n_lin:
+                    if not llenas[idx]:
+                        idx += 1
+                        continue
+                    fin = idx
+                    while fin < n_lin and llenas[fin]:
+                        fin += 1
+                    if fin - idx <= 3 * g:
+                        act = fino[idx:fin, :].any(axis=0)
+                        c_b = idx + (fin - idx) // 2
+                        j, nc = 0, len(act)
+                        while j < nc:
+                            if not act[j]:
+                                j += 1
+                                continue
+                            j2 = j
+                            while j2 < nc and act[j2]:
+                                j2 += 1
+                            if j2 - j >= lmin:
+                                a_b, z_b = j, j2 - 1
+                                if horizontal:
+                                    out.append(Segmento(int(x) + a_b, int(y) + c_b, int(x) + z_b, int(y) + c_b))
+                                else:
+                                    out.append(Segmento(int(x) + c_b, int(y) + a_b, int(x) + c_b, int(y) + z_b))
+                            j = j2
+                    idx = fin
                 continue
             filas = np.arange(sub.shape[0])[:, None]
             centros = (sub * filas).sum(axis=0) / np.maximum(gruesos, 1)
@@ -1606,7 +1641,7 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
                               for m in marcos)]
     for cu in cuerpos:
         k = cu.caja
-        sin_marcos[max(0, k.y0 - g):k.y1 + g + 1, max(0, k.x0 - g):k.x1 + g + 1] = 0
+        sin_marcos[max(0, k.y0 - 1):k.y1 + 2, max(0, k.x0 - 1):k.x1 + 2] = 0
     # un anillo que se mete en un marco más de dos trazos no es una burbuja (medido: Hough
     # da un círculo de radio 24 alrededor del terminal «B» y del punto de unión de al lado
     # en UW CSE 369, y al borrarlo se borraba el punto)
@@ -1714,9 +1749,9 @@ def dibujo(gris, *, cancelacion: V.Cancelacion | None = None, es_cuerpo=None) ->
                     r = rotulos[ri]
                     rotulos_puerto.append(r)
                     marcos.append(Marco(pp, r.texto, r.confianza, ()))
-                    sin_marcos[max(0, pp.y0):pp.y1, max(0, pp.x0):pp.x1] = 0
+                    sin_marcos[max(0, pp.y0 - 1):pp.y1 + 1, max(0, pp.x0 - 1):pp.x1 + 1] = 0
                     if sin_seg is not None:
-                        sin_seg[max(0, pp.y0):pp.y1, max(0, pp.x0):pp.x1] = 0
+                        sin_seg[max(0, pp.y0 - 1):pp.y1 + 1, max(0, pp.x0 - 1):pp.x1 + 1] = 0
             if usados_rot:
                 rotulos = [r for ri, r in enumerate(rotulos) if ri not in usados_rot]
         rot_multicomp = {

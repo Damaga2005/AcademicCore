@@ -444,9 +444,8 @@ def test_import_and_reindex_keep_one_index_row_per_resource(core, tmp_path):
 def test_pdfium_is_really_what_reads_the_pdf():
     """A silent fallback to pypdf would pass every content test and be ten times slower."""
     pytest.importorskip("pypdfium2")
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
     import io
-
-    from reportlab.pdfgen import canvas
 
     from academic_core.pdf import pdfium
     from academic_core.resources.adapters import _pdfium_texts
@@ -465,9 +464,8 @@ def test_tall_bracket_leftovers_do_not_split_the_text():
 
 def test_fragments_of_one_visual_line_are_joined():
     pytest.importorskip("pypdfium2")
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
     import io
-
-    from reportlab.pdfgen import canvas
 
     from academic_core.pdf import pdfium
 
@@ -486,9 +484,8 @@ def test_fragments_of_one_visual_line_are_joined():
 
 
 def _two_page_pdf() -> bytes:
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
     import io
-
-    from reportlab.pdfgen import canvas
 
     buffer = io.BytesIO()
     page = canvas.Canvas(buffer)
@@ -568,14 +565,24 @@ def test_editable_pdf_keeps_prose_as_text_and_formulas_as_pictures():
     assert placed == sum(not g.char.isspace() for g in prose + fraction + arrow)  # nothing is lost
 
 
-def test_two_column_and_empty_pages_stay_whole():
+def test_two_column_and_empty_pages_in_editable_html():
     from academic_core.documents import pdf_hybrid as H
 
-    two = [g for row in range(14) for x in (50, 330)
-           for g in _line("palabras de una columna", x, 700 - 20 * row)]
-    doc = H.build([(two, [], (600.0, 800.0)), ([], [], (600.0, 800.0))])
-    refs = [n.children[0].attrs["blob_ref"] for n in doc.children]
-    assert refs == ["crop:0:0.00:0.00:600.00:800.00", "crop:1:0.00:0.00:600.00:800.00"]
+    left_col = [g for row in range(14) for g in _line(f"izq{row} columna izquierda", 50, 700 - 20 * row)]
+    right_col = [g for row in range(14) for g in _line(f"der{row} columna derecha", 330, 700 - 20 * row)]
+    # Clean two-column page -> editable paragraphs in reading order; empty page -> crop
+    doc = H.build([(left_col + right_col, [], (600.0, 800.0)), ([], [], (600.0, 800.0))])
+    txt = to_text(doc)
+    assert "izq0 columna izquierda" in txt and "der0 columna derecha" in txt
+    assert txt.index("izq0") < txt.index("der0")
+    assert doc.children[-1].children[0].attrs["blob_ref"] == "crop:1:0.00:0.00:600.00:800.00"
+    # Non-clean two-column page (wide background box) -> stays whole as a single crop
+    bg_doc = H.build([(left_col + right_col, [(10.0, 10.0, 590.0, 790.0)], (600.0, 800.0))])
+    assert [n.children[0].attrs["blob_ref"] for n in bg_doc.children] == ["crop:0:0.00:0.00:600.00:800.00"]
+    # Scanned/empty page with OCR scan callback -> editable paragraphs
+    scan = lambda number, size: [("Linea escaneada", 72.0, 700.0, 300.0, 712.0, (255, 255, 255), 0)]  # noqa: E731
+    ocr_doc = H.build([([], [], (600.0, 800.0))], scan=scan)
+    assert to_text(ocr_doc) == "Linea escaneada"
 
 
 def test_editable_export_of_a_real_pdf(core):
@@ -796,3 +803,101 @@ def test_line_reader_drops_a_line_with_a_doubtful_word(monkeypatch):
     monkeypatch.setattr(pdf_ocr, "_languages", lambda program: "spa")
     monkeypatch.setattr(pdf_ocr.subprocess, "run", lambda *a, **k: Done())
     assert [line[0] for line in pdf_ocr.available_line_reader()(b"png")] == ["segura"]
+
+
+def test_tex_controls_recovered_for_library_reading_and_search():
+    from academic_core.pdf import pdfium
+
+    # Simulate a TeX PDF without ToUnicode where CMSY slot 0 is \x00 ('−'),
+    # CMMI slot 11 is \x0b ('α'), and CMR10 slot 2 is \x02 (height 0.6 -> '-', height 7.0 -> 'Θ')
+    text = "V = \x005 + \x0b \x02 \x02"
+    fonts = {4: b"ABC+CMSY10", 9: b"CMMI10", 11: b"CMR10", 13: b"CMR10"}
+    heights = {4: 10.0, 9: 10.0, 11: 0.6, 13: 7.0}
+
+    class FakeTextPage:
+        raw = object()
+
+        def count_chars(self):
+            return len(text)
+
+    class FakeRaw:
+        @staticmethod
+        def FPDFText_IsGenerated(_tp, _idx):
+            return 0
+
+        @staticmethod
+        def FPDFText_GetFontInfo(_tp, idx, buf, _size, _flags):
+            buf.value = fonts.get(idx, b"CMR10")
+            return len(buf.value) + 1
+
+        @staticmethod
+        def FPDFText_GetCharBox(_tp, idx, left, right, bottom, top):
+            left._obj.value = 0.0
+            right._obj.value = 5.0
+            bottom._obj.value = 0.0
+            top._obj.value = heights.get(idx, 10.0)
+            return 1
+
+    recovered = pdfium._recover_tex_controls(FakeTextPage(), FakeRaw(), text)
+    assert recovered == "V = −5 + α - Θ"
+    assert repair(recovered) == "V = −5 + α - Θ"
+    # Fast path: text without control characters is untouched
+    assert pdfium._recover_tex_controls(FakeTextPage(), FakeRaw(), "normal text") == "normal text"
+
+
+def test_pdf_hybrid_reconstructs_tex_equations_to_mathml():
+    from academic_core.documents import export as X, pdf_hybrid as H
+
+    prose = _line("Resultado principal", 72, 740)
+    # A TeX fraction (x+1)/(x-1) with a fraction rule box
+    num = _tex("x", 100, 706) + _tex("+", 106, 706, font="CMR10") + _tex("1", 112, 706, font="CMR10")
+    den = _tex("x", 100, 694) + _tex("−", 106, 694, font="CMSY10") + _tex("1", 112, 694, font="CMR10")
+    rule = (98.0, 702.0, 120.0, 702.6)
+    doc = H.build([(prose + num + den, [rule], (600.0, 800.0))], title="Formula")
+    eqs = [c for p in doc.children for c in p.children if c.kind == "equation"]
+    assert eqs and r"\frac" in eqs[0].attrs["source"]
+    html = X.standalone_html(doc, lambda _ref: None)
+    assert "<math" in html and "<mfrac>" in html
+
+
+def test_standalone_latex_export_preamble_escaping_and_math(core):
+    from academic_core.documents import export as X
+
+    doc = A.Document(
+        A.Metadata(title="Filtro RC & 50% de carga", author="Equipo_1", language="es"),
+        children=(
+            A.heading(1, [A.text("Introducción")]),
+            A.paragraph([
+                A.text("Cuesta 10$ y 50% en "),
+                A.strong([A.text("fase_1")]),
+                A.text(" con "),
+                A.equation(r"\omega_c = \frac{1}{RC}", display=False),
+                A.text("."),
+            ]),
+            A.paragraph([A.equation(r"H(j\omega) = \frac{1}{1 + j\omega RC}", display=True)]),
+            A.bullet_list([A.list_item([A.paragraph([A.text("Item A")])])], ordered=False),
+            A.table(
+                A.table_row([A.table_cell([A.text("R")], header=True), A.table_cell([A.text("C")], header=True)]),
+                (A.table_row([A.table_cell([A.text("1k")]), A.table_cell([A.text("1uF")])]),),
+            ),
+            A.code_block("x = 1 # comment", "python"),
+        ),
+    )
+    tex = X.standalone_latex(doc)
+    assert r"\documentclass[11pt,a4paper]{article}" in tex
+    assert r"\usepackage{amsmath,amssymb}" in tex
+    assert r"\usepackage[spanish]{babel}" in tex
+    assert r"\title{Filtro RC \& 50\% de carga}" in tex
+    assert r"\author{Equipo\_1}" in tex
+    assert r"Cuesta 10\$ y 50\% en \textbf{fase\_1}" in tex
+    assert r"$\omega_c = \frac{1}{RC}$" in tex
+    assert r"\[" in tex and r"H(j\omega) = \frac{1}{1 + j\omega RC}" in tex
+    assert r"\begin{itemize}" in tex and r"\begin{tabular}{|l|l|}" in tex and r"\begin{verbatim}" in tex
+    assert r"\end{document}" in tex
+
+    # Also through DocumentService.export(..., "tex") and "latex"
+    rep = core.ingest.import_bytes(b"# Tema 1\nEcuacion $E = mc^2$.\n", "nota.md")
+    built = core.documents.build(rep.stable_id)
+    out_tex = core.documents.export(rep.stable_id, 1, built["parser"], "tex").decode("utf-8")
+    out_latex = core.documents.export(rep.stable_id, 1, built["parser"], "latex").decode("utf-8")
+    assert out_tex == out_latex and r"\documentclass" in out_tex and r"$E = mc^2$" in out_tex

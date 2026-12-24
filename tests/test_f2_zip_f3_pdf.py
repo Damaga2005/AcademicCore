@@ -29,9 +29,23 @@ def test_zip_indexes_names_and_readable_text():
     got = _extract(_zip({"a/notas.md": b"# Tema\nmaquina de estados", "p.html": b"<p>hola<script>x()</script></p>",
                          "dentro.zip": _zip({"s.txt": b"secreto"}), "x.exe": b"MZ", "b.bin": b"\x00\x01"}))
     assert "maquina de estados" in got.text and "hola" in got.text and "a/notas.md" in got.text
-    assert "secreto" not in got.text and "x()" not in got.text
-    assert got.metadata["members"] == 5
+    assert "dentro.zip/s.txt" in got.text and "secreto" in got.text and "x()" not in got.text
+    assert got.metadata["members"] == 6
     assert any("x.exe" in w for w in got.warnings)
+
+
+def test_zip_nested_depth_limit_and_traversal_safety():
+    lvl3 = _zip({"fondo.txt": b"demasiado profundo"})
+    lvl2 = _zip({"n3.zip": lvl3, "dos.txt": b"nivel dos"})
+    lvl1 = _zip({"n2.zip": lvl2, "uno.txt": b"nivel uno"})
+    outer = _zip({"n1.zip": lvl1, "malo.zip": _zip({"../escape.txt": b"bad"})})
+    got = _extract(outer)
+    assert got.status == "ok"
+    assert "nivel uno" in got.text and "nivel dos" in got.text
+    assert "demasiado profundo" not in got.text
+    assert "bad" not in got.text
+    assert any("depth limit" in w for w in got.warnings)
+    assert any("nested zip rejected" in w for w in got.warnings)
 
 
 @pytest.mark.parametrize("name", ["../fuera.txt", "/abs.txt"])
