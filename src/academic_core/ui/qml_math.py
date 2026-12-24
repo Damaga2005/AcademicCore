@@ -132,7 +132,7 @@ class MathBridge(_Saved):
         """La entrada en un renglón."""
         if isinstance(self._entry, str):
             return self._entry
-        return ", ".join(f"{E.LABELS.get(k, k)}: {E.write(v)}" for k, v in self._entry.items() if k not in ("calculo", "teorema"))
+        return ", ".join(f"{E.label(k, v)}: {E.write(v)}" for k, v in self._entry.items() if k not in ("calculo", "teorema"))
 
     def _set(self, op: str, entry: object, solve: bool = True) -> None:
         self._op, self._model, self._texts, self._as_text, self._raw = op, entry, {}, False, ""
@@ -410,7 +410,8 @@ class MathBridge(_Saved):
 
     @Property("QVariant", notify=figured)
     def marks(self) -> dict:
-        return {"fill": self._fill} if self.plot and self._found.area else {}
+        plot, s = self.plot, self._found
+        return ({"fill": self._fill} if s.area else {}) | ({"equal": True} if s.equal else {}) if plot else {}
 
     @Property("QVariant", notify=figured)
     def space(self):

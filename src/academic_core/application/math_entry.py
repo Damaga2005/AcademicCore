@@ -14,6 +14,7 @@ from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import latex_expr
 
 LABELS = {
+    "recta": "Recta", "recta2": "La otra recta", "plano": "Plano", "plano2": "El otro plano",
     "expr": "Expresión", "var": "Variable", "vars": "Variables", "a": "a", "b": "b", "integrando": "Integrando", "desde": "Desde", "hasta": "Hasta", "punto": "Punto", "lado": "Lado", "matriz": "Matriz A", "B": "Matriz B", "ecuacion": "Ecuación", "ecuaciones": "Ecuaciones",
     "termino": "Término general", "n0": "Desde n =", "orden": "Orden", "centro": "Centro", "x0": "x₀", "x1": "Hasta x", "y0": "y₀", "valores": "Valores", "parametros": "Parámetros", "suceso": "Suceso", "dist": "Distribución", "ley": "Ley", "datos": "Datos", "nivel": "Nivel de confianza",
     "cuerpo": "Cuerpo", "campo": "Campo", "curva": "Curva", "superficie": "Superficie", "region": "Región", "limites": "Límites", "direccion": "Dirección", "vectores": "Vectores", "aristas": "Aristas", "izquierda": "Por la izquierda", "derecha": "Por la derecha", "derivable": "Que sea derivable",
@@ -137,6 +138,13 @@ def read(text: str, model: object, label: str = "El campo") -> object:
     return pairs
 
 
+def label(key: str, value: object) -> str:
+    """El rótulo de un campo. «A», «B» y «C» son puntos si traen dos o tres números, y matrices si traen filas."""
+    if len(key) == 1 and key in "ABCPQ" and kind(value) == "list":
+        return f"Punto {key}"
+    return LABELS.get(key, key.replace("_", " "))
+
+
 def fields(model: object, texts: dict[str, str] | None = None) -> list[dict]:
     """Los campos de una entrada con la forma de ``model``. ``texts``: lo escrito, si ya hay algo."""
     items = model.items() if isinstance(model, dict) else (("", model),)
@@ -144,7 +152,7 @@ def fields(model: object, texts: dict[str, str] | None = None) -> list[dict]:
     for key, value in items:
         how = kind(value)
         text = (texts or {}).get(key, write(value))
-        out.append({"key": key, "label": LABELS.get(key, key.replace("_", " ")) if key else "Escribe la fórmula", "value": text, "kind": how, "wide": not key or key in _WIDE or how in ("json", "matrix") or len(text) > 28})
+        out.append({"key": key, "label": label(key, value) if key else "Escribe la fórmula", "value": text, "kind": how, "wide": not key or key in _WIDE or how in ("json", "matrix") or len(text) > 28})
     return out
 
 
@@ -159,7 +167,7 @@ def build(model: object, texts: dict[str, str]) -> object:
     for key, value in model.items():
         text = texts.get(key, write(value))
         if text.strip():
-            out[key] = read(text, value, LABELS.get(key, key))
+            out[key] = read(text, value, label(key, value))
     return out
 
 
@@ -290,6 +298,8 @@ def statement(op: str, entry: object) -> str:  # noqa: C901 - un caso por forma 
     if op == "resolver" and e.get("ecuaciones"):
         lines = [_equation(t) for t in split(str(e["ecuaciones"]), ";") if t]
         return r"\begin{cases}" + r" \\ ".join(lines) + r"\end{cases}" if lines and all(lines) else ""
+    if op == "geometria" and (lines := [_equation(str(e[k])) for k in ("recta", "recta2", "plano", "plano2") if e.get(k)]) and all(lines):
+        return r"\begin{cases}" + r" \\ ".join(lines) + r"\end{cases}" if len(lines) > 1 else lines[0]
     if "ecuacion" in e:
         written = _equation(str(e["ecuacion"]))
         return written + _given(e) if written and op == "edo" and e.get("calculo") == "pvi" else written
@@ -306,4 +316,4 @@ def statement(op: str, entry: object) -> str:  # noqa: C901 - un caso por forma 
     return ""
 
 
-__all__ = ["LABELS", "build", "fields", "kind", "matrix_tex", "raw", "read", "split", "statement", "tex", "write"]
+__all__ = ["LABELS", "build", "fields", "kind", "label", "matrix_tex", "raw", "read", "split", "statement", "tex", "write"]

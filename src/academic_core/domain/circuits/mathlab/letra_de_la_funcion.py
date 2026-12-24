@@ -90,6 +90,43 @@ _LEIBNIZ = re.compile(_LETRA + r"d\s*(?:\^\s*(\d)\s*)?([^\W\d_])\s*/\s*\(?\s*d\s
 _INDEPENDIENTES = "xsrz"
 
 
+_DIFERENCIAL = re.compile(r"(?P<coef>.*?)\*?\s*d\s*(?P<v>[^\W\d_])\s*", re.S)
+
+
+def _sumandos(texto: str) -> list[tuple[str, str]]:
+    """(signo, término) de una suma, sin entrar en paréntesis."""
+    out, hondo, desde, signo = [], 0, 0, "+"
+    for i, c in enumerate(texto):
+        hondo += (c in "([") - (c in ")]")
+        if c in "+-" and not hondo and texto[desde:i].strip() and texto[:i].rstrip()[-1:] not in "*/^":
+            out.append((signo, texto[desde:i].strip()))
+            signo, desde = c, i + 1
+        elif c in "+-" and not hondo and not texto[desde:i].strip():
+            signo, desde = ("-" if signo != c else "+") if c == "-" else signo, i + 1
+    return [*out, (signo, texto[desde:].strip())]
+
+
+def _con_diferenciales(t: str) -> tuple[str, str, str] | None:
+    """``(x² + y²)dx + 2xy dy = 0`` → (``(x²+y²) + (2xy)*y' = 0``, x, y)."""
+    if "'" in t or t.count("=") != 1 or not re.search(rf"(?:^|[^{_ABC}])d\s*[^\W\d_]\s*(?:$|[-+=])", t):
+        return None
+    partes: dict[str, list[str]] = {}
+    for lado, cambio in zip(t.split("="), ("", "-"), strict=True):
+        if lado.strip() == "0":
+            continue
+        for signo, termino in _sumandos(lado):
+            m = _DIFERENCIAL.fullmatch(termino)
+            if not m:
+                return None
+            menos = (signo == "-") != bool(cambio)
+            partes.setdefault(m["v"], []).append(f"{'-' if menos else '+'} ({m['coef'].strip() or '1'})")
+    if len(partes) != 2:
+        return None
+    funcion = "y" if "y" in partes else next((v for v in partes if v not in "xt"), "x")
+    var = next(v for v in partes if v != funcion)
+    return f"({' '.join(partes[funcion])})*{funcion}' + ({' '.join(partes[var])}) = 0", var, funcion
+
+
 def ecuacion_diferencial(texto: str, var: str = "", funcion: str = "") -> tuple[str, str, str]:
     """``dv/dt = −2v`` → (``v' = -2v``, la variable t, la función v). Sin variable a la vista, la vacía."""
     t = texto.replace("²", "^2").replace("³", "^3").replace("⁴", "^4").replace("’", "'").replace("′", "'").replace("″", "''")
@@ -98,6 +135,9 @@ def ecuacion_diferencial(texto: str, var: str = "", funcion: str = "") -> tuple[
             (f, v), = halladas
             funcion, var = funcion or f, var or v
             t = _LEIBNIZ.sub(lambda m: m[2] + "'" * int(m[1] or 1), t)
+    elif suelta := _con_diferenciales(t):
+        t, v, f = suelta
+        funcion, var = funcion or f, var or v
     for f, v in sorted(set(re.findall(_LETRA + r"([^\W\d_])'+\s*\(\s*([^\W\d_])\s*\)", t))):      # y''(x) + y(x) = 0
         if funcion in ("", f) and var in ("", v):
             funcion, var = f, v

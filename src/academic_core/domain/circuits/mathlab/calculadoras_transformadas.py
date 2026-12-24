@@ -379,6 +379,9 @@ def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
         import math as _m
 
         tramos = dato("tramos")
+        if "var" not in e:                                  # «x en [−π, π]»: la variable es la que haya
+            letras = {w for f in tramos for w in mvexpr_walk.variables(mvexpr_parser.parse(str(f[0])))}
+            t = letras.pop() if len(letras) == 1 else t
         s = FO.serie(tramos, t, trace)
         texto = s.texto()
         piezas = FO._lee_tramos(tramos, t)

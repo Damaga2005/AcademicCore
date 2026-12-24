@@ -196,6 +196,7 @@ ESPERADOS: dict[str, Esperado] = {
     "numericos": _txt("R = 1", "[-1, 1)"),
     "operadores": _txt("∇²V = 0"),
     "vectorial": _txt("φ = x^2*y"),
+    "geometria": _txt("y = 2·x", "(2, 4)", "2·√5"),
     "vectores": _txt("(-1, -1, 1)"),
     "factorizar": _txt("(x - 1)·(x + 1)·(x² + 1)"),
     "polinomios": _txt("cociente = x² + x + 3", "resto = 4"),

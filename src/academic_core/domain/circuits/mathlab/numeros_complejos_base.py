@@ -98,6 +98,8 @@ class Complejo:
             a, b = cls.de_expresion(e.left), cls.de_expresion(e.right)
             return (a + b if isinstance(e, mx.Add) else a - b if isinstance(e, mx.Sub)
                     else a * b if isinstance(e, mx.Mul) else a / b)
+        if isinstance(e, mx.Pow) and e.base in (mx.Const("e"), mx.Call("exp", (mx.Num(Fraction(1)),))):       # e^(iπ) = −1, exacto
+            return cls.de_expresion(mx.Call("exp", (e.exponent,)))
         if isinstance(e, mx.Pow):
             base = cls.de_expresion(e.base)
             k = mx.exact_value(e.exponent)

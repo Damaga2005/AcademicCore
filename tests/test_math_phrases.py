@@ -69,3 +69,44 @@ def test_a_system_with_a_parameter() -> None:
 def test_every_example_of_the_box_works() -> None:
     for text in D.EXAMPLES:
         assert solved(text), text
+
+
+@pytest.mark.parametrize(("text", "answer"), [
+    # con una condición, en un punto o en una dirección
+    ("máximos y mínimos de x^2+y^2 con x+y=1", "(1/2, 1/2): f = 1/2"), ("maximiza x*y sujeto a x+y=10", "(5, 5): f = 25"), ("derivada direccional de x^2*y en (1,2) en la dirección (3,4)", "16/5"),
+    ("gradiente de x^2*y en (1,2)", "Gradiente en el punto: (4, 1)"), ("plano tangente a z=x^2+y^2 en (1,1)", "Plano tangente: z = 2·x + 2·y - 2"), ("plano tangente a z=x^2+y^2 en (1,1,2)", "Plano tangente: z = 2·x + 2·y - 2"),
+    # otra forma de lo mismo
+    ("fracciones simples de 1/(x^2-1)", "-1/(2·(x + 1)) + 1/(2·(x - 1))"), ("descompón (x+1)/(x^2-4) en fracciones simples", "1/(4·(x + 2)) + 3/(4·(x - 2))"), ("completar cuadrados x^2+6x+5", "(x + 3)² - 4"),
+    ("función inversa de 2x+3", "f⁻¹(x): (x - 3)/2"), ("composición de x^2 y x+1", "(x + 1)²"), ("racionaliza 1/(1+sqrt(2))", "√2 - 1"), ("2sen²x - 1 = 0", "x = 1/4·π + 1/2·π·k,  k ∈ ℤ"),
+    # números
+    ("convierte 255 a binario", "255 en base 2 es 11111111"), ("FF de hexadecimal a decimal", "FF en base 16 es 255 en base 10"), ("e^(i*pi)", "-1"), ("conjugado de 2-3i", "2 + 3i"), ("argumento de 1+i", "Argumento: 1/4·π"), ("raíces cúbicas de 8i", "√3 + i"),
+    ("autovectores de [2 0; 0 3]", "λ = 2: (1, 0)"), ("regresión lineal de (1,2),(2,3),(3,5)", "a: 1/3"),
+    # series, áreas y diferenciales
+    ("radio de convergencia de x^n/n", "R = 1"), ("serie de fourier de x en [-pi, pi]", "bₙ = -2*(-1)^n/n"), ("(x^2+y^2)dx + 2xy dy = 0", "x*y^2 + 1/3*x^3 = C"),
+    # geometría
+    ("recta que pasa por (1,2) y (3,6)", "Recta: y = 2·x"), ("plano que pasa por (1,0,0), (0,1,0) y (0,0,1)", "Plano: x + y + z - 1 = 0"), ("distancia de (1,2) a la recta 3x+4y=1", "Distancia: 2"), ("distancia del punto (1,2,3) al plano x+2y-z=3", "Proyección: (7/6, 7/3, 17/6)"),
+    ("paralela a y=2x+1 que pasa por (0,3)", "Paralela por el punto: 2·x - y + 3 = 0"), ("intersección de las rectas y=2x+1 y y=-x+4", "Punto de corte: (1, 3)"), ("focos de la elipse x^2/9+y^2/4=1", "Focos: (√5, 0), (-√5, 0)"), ("x^2+y^2=9", "Radio: 3"), ("y^2=8x", "Directriz: x = -2"),
+])
+def test_asked_another_way(text, answer):
+    assert answer in solved(text)
+
+
+@pytest.mark.parametrize(("text", "start"), [
+    ("área entre y=x^2 y y=x", "Área: ∫_0^1 (x - x^2) = 1/6"), ("convergencia de sum 1/n", "diverge"), ("converge la serie 1/n!", "converge absolutamente"),
+])
+def test_asked_another_way_long_answers(text, start):
+    assert any(r.startswith(start) for r in solved(text))
+
+
+@pytest.mark.parametrize("text", ["y = x^2", "y = 2x + 1", "x^3 + y^3 = 6xy", "y = sen(x)", "x + y = 3", "x^2 = 9"])
+def test_not_everything_with_an_equals_sign_is_a_conic(text):
+    """Una cónica pide un cuadrado en x o en y con las dos letras; lo de siempre sigue yendo a donde iba."""
+    first = D.detect(text)[0]
+    assert first.op != "geometria", first
+
+
+def test_a_conic_is_drawn_with_the_same_scale_on_both_axes():
+    g = D.detect("x^2+y^2=9")[0]
+    s = M.solve(g.op, g.entry)
+    assert s.equal and max(s.curves[0][1]) == pytest.approx(3) and max(s.curves[0][2]) == pytest.approx(3)
+    assert not M.solve("estudio", "x^2").equal

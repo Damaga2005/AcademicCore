@@ -8,20 +8,13 @@ palabra suelta como un producto de letras («dominio» = d·o·m·i·n·i·o), a
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
-
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
+from academic_core.application.math_phrases_base import Guess
+from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
 from academic_core.domain.circuits.mathlab import derive_mv, edo_datos_iniciales, mvexpr_evaluacion_especiales, mvexpr_parser, mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as poly
 from academic_core.errors import AcademicCoreError
-
-
-@dataclass(frozen=True)
-class Guess:
-    op: str
-    entry: object
-    why: str
 
 
 _WORDS = {w.lower() for w in mvexpr_parser._SPELLING_TO_NAME} | {
@@ -29,7 +22,7 @@ _WORDS = {w.lower() for w in mvexpr_parser._SPELLING_TO_NAME} | {
     "epsilon", "mu", "rho", "tau", "phi", "psi", "xi", "eta", "zeta", "kappa", "nu", "chi", "euler_gamma"}
 #: palabras cortas que nadie escribe como un producto de letras
 _SHORT = {"de", "del", "el", "la", "las", "lo", "los", "en", "con", "que", "es", "si", "un", "una", "al", "por", "para", "su", "son", "sus", "se", "da", "mas", "hasta", "and", "of", "the", "to", "for"}
-_MATH_KEYS = {"expr", "ecuaciones", "integrando", "f", "g", "F", "ecuacion", "inequacion", "termino", "desde", "hasta", "a", "b", "p", "q", "V", "campo", "x", "X", "polo", "punto", "centro", "u", "v", "w", "ligadura", "valores", "iniciales", "limites", "ca", "cb"}
+_MATH_KEYS = {"expr", "recta", "recta2", "plano", "plano2", "z", "coef", "ecuaciones", "integrando", "f", "g", "F", "ecuacion", "inequacion", "termino", "desde", "hasta", "a", "b", "p", "q", "V", "campo", "x", "X", "polo", "punto", "centro", "u", "v", "w", "ligadura", "valores", "iniciales", "limites", "ca", "cb"}
 
 
 def readable(value: object, joined: bool = False) -> bool:
@@ -337,10 +330,134 @@ def _data(g: dict) -> list[Guess]:
     return [Guess("estadistica", {"datos": [float(v) if "." in v else int(v) for v in re.findall(r"-?\d+(?:\.\d+)?", g["f"])]}, "Unos datos para resumir")]
 
 
+def _between(g: dict) -> list[Guess]:
+    """El área entre dos curvas sin decir desde dónde: entre los puntos en que se cortan."""
+    return [Guess("aplicacion_integral", {"tipo": "area", "f": _body(g["f"]), "g": _body(g["g"])}, "El área que encierran dos curvas, entre los puntos donde se cortan")]
+
+
+def _bound_extrema(g: dict) -> list[Guess]:
+    f, tie = _body(g["f"]), g["tie"].strip()
+    left, right = (p.strip() for p in tie.split("="))
+    names = _letters(f"{f}+{tie}")
+    return [Guess("multivar", {"calculo": "lagrange", "expr": f, "ligadura": left if right == "0" else f"{left}-({right})", "vars": names}, "Extremos con una condición: multiplicadores de Lagrange")] if len(names) in (2, 3) else []
+
+
+def _at(names: list[str], text: str) -> dict | None:
+    values = [v for v in _vector(text)]
+    return dict(zip(names, values, strict=True)) if len(values) == len(names) else None
+
+
+def _directional(g: dict) -> list[Guess]:
+    f = _body(g["f"])
+    names = _letters(f)
+    at, way = _at(names, g["at"]), _vector(g["way"])
+    return [Guess("multivar", {"calculo": "direccional", "expr": f, "vars": names, "punto": at, "direccion": way}, "Una derivada direccional")] if at and len(way) == len(names) else []
+
+
+def _gradient_at(g: dict) -> list[Guess]:
+    f = re.sub(r"^z\s*=\s*", "", _body(g["f"]))
+    at = _at(_letters(f), g["at"]) or (_at([*_letters(f), "z"], g["at"]) if "z" not in _letters(f) else None)
+    if not at:
+        return []
+    at.pop("z", None) if "z" not in _letters(f) else None
+    return [Guess("gradiente", {"expr": f, "punto": at}, "El gradiente en un punto" + (", con su plano tangente" if len(at) == 2 else ""))]
+
+
+def _form(which: str, why: str):
+    def build(g: dict) -> list[Guess]:
+        f = _body(g["f"])
+        return [Guess("transformar", {"expr": f, "objetivo": which, "var": _var(f)}, why)]
+    return build
+
+
+def _inverse_function(g: dict) -> list[Guess]:
+    f = _body(g["f"])
+    return [Guess("inversa", {"expr": f, "var": _var(f)}, "La función inversa")]
+
+
+def _composed(g: dict) -> list[Guess]:
+    f, h = _body(g["f"]), _body(g["g"])
+    v = _var(f)
+    inside = re.sub(rf"(?<![^\W\d_]){v}(?![^\W\d_])", f"({h})", f)
+    return [Guess("simplificar", inside, f"Una función dentro de otra: {v} se cambia por {h}")]
+
+
+def _base(g: dict) -> list[Guess]:
+    names = {"binario": 2, "binaria": 2, "octal": 8, "decimal": 10, "hexadecimal": 16, "hex": 16}
+
+    def number(text: str | None) -> int | None:
+        t = plain(text or "").removeprefix("base ").strip()
+        return names.get(t, _int(t) if t else None)
+    n, start, end = g["n"].strip(), number(g.get("start")), number(g.get("end"))
+    if end is None:
+        return []
+    if start is None:
+        start = 10 if re.fullmatch(r"-?\d+", n) else 16
+    return [Guess("modular", {"calculo": "base", "n": int(n) if start == 10 else n.upper(), "desde": start, "base": end}, "Un cambio de base")]
+
+
+def _radius(g: dict) -> list[Guess]:
+    """Σ c(n)·xⁿ: el coeficiente es lo que multiplica a la potencia."""
+    f = re.sub(r"\s", "", _body(g["f"]))
+    m = re.search(r"(?:\((?P<x>[a-z])(?:[-+][\d./]+)?\)|(?P<y>(?<![^\W\d_])[a-z]))\^(?:n|\(n\))", f)
+    if not m or (m["x"] or m["y"]) == "n":
+        return []
+    coef = f[:m.start()] + "1" + f[m.end():]
+    return [Guess("numericos", {"calculo": "radio", "coef": coef}, "El radio de convergencia de una serie de potencias")] if set(_letters(coef)) <= {"n"} else []
+
+
+def _pairs(g: dict) -> list[Guess]:
+    ps = [_vector(p) for p in re.findall(_VEC, g["f"])]
+    if len(ps) < 2 or any(len(p) != 2 for p in ps):
+        return []
+    number = lambda v: v if isinstance(v, int) else float(v)
+    try:
+        return [Guess("regresion", {"x": [number(p[0]) for p in ps], "y": [number(p[1]) for p in ps]}, "La recta que mejor se ajusta a los puntos")]
+    except ValueError:
+        return []
+
+
+def _fourier_series(g: dict) -> list[Guess]:
+    return [Guess("fourier", {"calculo": "serie", "tramos": [[_body(g["f"]), g["a"], g["b"]]]}, "Una serie de Fourier")]
+
+
+def _complex_root(g: dict) -> list[Guess]:
+    n = {"cuadradas": 2, "cubicas": 3, "cuartas": 4, "quintas": 5, "sextas": 6}.get(plain(g["n"])) or _int(g["n"])
+    return [Guess("complejo", {"calculo": "raices", "expr": _body(g["f"]), "n": n}, "Las raíces de un número complejo")] if n else []
+
+
+def _series(g: dict) -> list[Guess]:
+    term, var = _body(g["f"]), "n" if re.search(r"(?<![a-z])n(?![a-z])", g["f"]) else _var(g["f"])
+    return [Guess("serie", {"calculo": "convergencia", "termino": term, "var": var}, "Si una serie converge")]
+
+
 _X = r"(?:[a-z]\s*=\s*)?"
 _FROM = rf"(?:,?\s*(?:de|desde|entre|en)\s+(?:(?P<xv>[a-z])\s*=\s*)?[\[(]?(?P<a>[^\s,\[\]]+)\s*(?:a|hasta|y|e|,)\s*{_X}(?P<b>[^\s,\[\]]+?)[\])]?)"
 _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|locales|maximos?|minimos?))*"
+_SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
+_EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
+    *_GEOMETRY,
+    (rf"(?:{_NAMED}|puntos criticos|extremos condicionados|maximiza(?:r)?|minimiza(?:r)?|optimiza(?:r)?|(?:multiplicadores de )?lagrange)\s+(?:de |del |para )?{_CURVE}(?P<f>.+?),?\s+(?:con la (?:condicion|restriccion|ligadura)(?: de)?(?: que)?|sujet[oa]s? a(?: que)?|con|si|restringid[oa] a|tal que)\s+(?P<tie>[^=<>]+=[^=<>]+)", _bound_extrema),
+    (rf"derivada direccional\s+(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})\s*,?\s*(?:en la direccion|segun|en direccion|hacia|con direccion)\s*(?:de |del |el )*(?:vector )?(?P<way>{_VEC})", _directional),
+    (rf"(?:gradiente|plano tangente)\s+(?:de |a |al |del )?(?:la )?(?:superficie |grafica )?(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})", _gradient_at),
+    (r"(?:descompon(?:er)?|descomposicion|escribe|separa)?\s*(?:de )?(?:en )?(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)\s*(?:de |:)?\s*(?P<f>.+)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
+    (r"(?:descompon(?:er)?|escribe|separa)\s+(?P<f>.+?)\s+(?:en |como )(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
+    (r"complet(?:a|ar|ando)\s+(?:el |los )?cuadrados?\s*(?:de |en |:)?\s*(?P<f>[^=]+)", _form("completar_cuadrado", "Completar el cuadrado")),
+    (r"(?:la )?(?:funcion )?inversa\s+de\s+(?:la funcion )?(?P<f>(?!.*\[)(?!laplace|la transformada).+)", _inverse_function),
+    (r"(?:composicion|componer|compuesta)\s+(?:de )?(?P<f>.+?)\s+(?:y|con)\s+(?P<g>.+)", _composed),
+    (r"racionaliza(?:r)?\s+(?P<f>.+)", lambda g: [Guess("simplificar", _body(g["f"]), "Quitar las raíces del denominador")]),
+    (r"(?:convierte|convertir|pasa(?:r)?|escribe)?\s*(?:el numero )?(?P<n>-?[0-9a-f]+)\s+(?:de |en )(?P<start>base \d+|binario|octal|decimal|hexadecimal|hex)\s+(?:a|en)\s+(?P<end>base \d+|binario|octal|decimal|hexadecimal|hex)", _base),
+    (r"(?:convierte|convertir|pasa(?:r)?|escribe)?\s*(?:el numero )?(?P<n>-?\d+)\s+(?:a|en)\s+(?P<end>base \d+|binario|octal|hexadecimal|hex)", _base),
+    (rf"(?:radio|intervalo)\s+(?:de convergencia\s+)?(?:de |del )?(?:la serie\s+)?(?:de |del )?(?:{_SIGMA}\s+)?(?:de )?(?P<f>.+)", _radius),
+    (rf"(?:es convergente|converge|convergencia|diverge|caracter|criterio(?: del?)? (?:la )?(?:cociente|raiz|razon|comparacion|leibniz))\s*{_EACH}(?:la )?(?:serie\s+)?{_EACH}(?:{_SIGMA}\s+)?(?:de )?(?P<f>[^∑_]*(?<![a-z])[nk](?![a-z])[^∑_]*)", _series),
+    (rf"(?:recta de )?(?:regresion(?: lineal)?|ajuste lineal|correlacion)\s*{_EACH}(?:los )?(?:puntos )?(?P<f>{_VEC}(?:\s*(?:,|;|y)?\s*{_VEC})+)", _pairs),
+    (r"serie de fourier\s*(?:de )?(?P<f>.+?)\s+(?:en|entre|de|desde)\s+[\[(]?\s*(?P<a>[^\s,\[\]]+)\s*(?:,|a|y|hasta)\s*(?P<b>[^\s,\[\]]+?)\s*[\])]?", _fourier_series),
+    (r"raices\s+(?P<n>cuadradas|cubicas|cuartas|quintas|sextas|\d+)(?:-?esimas)?\s+(?:de |del )(?:numero complejo )?(?P<f>.+)", _complex_root),
+    (r"(?:argumento|fase|angulo)\s+(?:de |del )?(?:numero |complejo )*(?P<f>[^=]*(?<![a-z])i(?![a-z])[^=]*)", lambda g: [Guess("complejo", {"z": _body(g["f"]), "forma": "argumento"}, "El argumento de un número complejo")]),
+    (r"conjugado\s+(?:de |del )?(?P<f>[^=]+)", lambda g: [Guess("complejo", {"z": _body(g["f"]), "forma": "conjugado"}, "El conjugado de un número complejo")]),
+    (r"modulo\s+(?:de |del )?(?:numero |complejo )*(?P<f>[^=(]*(?<![a-z])i(?![a-z])[^=]*)", lambda g: [Guess("complejo", f"abs({_body(g['f'])})", "El módulo de un número complejo")]),
+    (r"(?:es (?:una )?(?:funcion )?(?:par|impar)|es (?:par|impar) o (?:par|impar)|simetria de|continuidad de|es continua)\s+(?:la funcion )?(?P<f>[^=]+)", _study),
     (r"(?P<what>mcd|mcm|maximo comun divisor|minimo comun multiplo)\s*(?:de |entre )?\s*(?P<rest>.+)", _gcd),
     (rf"producto (?:vectorial|cruz)\s*(?:de |entre )?(?P<u>{_VEC}){_AND}(?P<v>{_VEC})", _two_vectors("vectorial", "Un producto vectorial")),
     (rf"producto (?:escalar|punto|interno)\s*(?:de |entre )?(?P<u>{_VEC}){_AND}(?P<v>{_VEC})", _two_vectors("escalar", "Un producto escalar")),
@@ -355,9 +472,10 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"factorial\s*(?:de )?\(?(?P<n>\w+)\)?", lambda g: [Guess("simplificar", f"{g['n']}!", "Un factorial")]),
     (r"∑\s*_?\s*\(?\s*(?P<var>[a-z])\s*=\s*(?P<a>-?\w+)\s*\)?\s*\^\s*(?P<b>\([^()]+\)|[+-]?[\w∞]+)\s*(?P<f>.+)", _sum),
     (r"(?P<what>suma|sumatorio|serie|convergencia)\s+(?:de |del )?(?:la (?:serie|suma)\s+(?:de |del )?)?(?P<f>.+?),?\s+(?:desde|de|para|con)\s+(?P<var>[a-z])\s*=\s*(?P<a>-?\w+)\s+(?:hasta|a)\s+(?:[a-z]\s*=\s*)?(?P<b>[+-]?[\w∞]+)", _sum),
-    (r"(?P<what>suma|sumatorio|serie|convergencia)\s+(?:de |del )?(?:la (?:serie|suma)\s+(?:de |del )?)?(?!taylor|maclaurin|fourier|potencias)(?P<f>.*\bn\b.*?)(?:,?\s+(?:desde|de)\s+(?P<a>-?\d+)\s+(?:hasta|a)\s+(?P<b>[+-]?[\w∞]+))?", _sum),
+    (r"(?P<what>suma|sumatorio|serie|convergencia)\s+(?:de |del )?(?:la (?:serie|suma)\s+(?:de |del )?)?(?!taylor|maclaurin|fourier|potencias)(?:sum |∑ ?|Σ ?)?(?P<f>.*\bn\b.*?)(?:,?\s+(?:desde|de)\s+(?P<a>-?\d+)\s+(?:hasta|a)\s+(?P<b>[+-]?[\w∞]+))?", _sum),
     (rf"(?:ecuacion de la )?(?:recta )?(?:tangente|normal)\s+(?:a |de |en )?{_CURVE}(?P<f>.+?),?\s+(?:en|por|para)\s+(?:el punto )?(?:(?:de abscisa )?(?P<var>[a-z])\s*=\s*)?(?P<a>[^\s,()]+)", _tangent),
     (rf"area\s+(?:entre|encerrada (?:por|entre)|comprendida entre)\s+(?:las curvas )?(?P<f>.+?)\s+(?:y|e)\s+(?!hasta)(?P<g>.+?){_FROM}", _area),
+    (r"area\s+(?:de la region )?(?:entre|encerrada (?:por|entre)|comprendida entre|limitada por)\s+(?:las curvas |las funciones )?(?P<f>.+?)\s+(?:y|e)\s+(?=(?:y\s*=|[^=]*$))(?P<g>.+)", _between),
     (rf"longitud\s+(?:de |del )?(?:arco\s+(?:de |del )?)?{_CURVE}(?P<f>.+?){_FROM}", _length),
     (rf"volumen\s+(?:de revolucion\s+)?(?:de |al girar )?{_CURVE}(?P<f>.+?){_FROM}(?:,?\s*(?:alrededor del|en torno al|respecto al)?\s*eje\s+(?:o)?(?P<axis>[xy]))?", _volume),
     (rf"{_NAMED}\s+(?:de |del )?{_CURVE}(?P<f>.+?){_FROM}", _extrema),

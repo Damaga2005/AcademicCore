@@ -10,7 +10,9 @@ import re
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
-from academic_core.application.math_phrases import Guess, asked, boundary, phrases, readable, system
+from academic_core.application.math_phrases import asked, boundary, phrases, readable, system
+from academic_core.application.math_phrases_base import Guess
+from academic_core.application.math_phrases_geometry import conic
 from academic_core.domain.circuits.mathlab import edo_datos_iniciales
 
 EXAMPLES = ("∫ x·e^x dx", "derivada de sen(x)·cos(x)", "límite de sen(x)/x cuando x→0", "y'' + y = sen(t)", "x^2 − 3x + 2 = 0", "autovalores de [2 1; 1 2]", "det([1 2; 3 4])", "x + y = 3; x − y = 1", "recta tangente a x^2 en x = 1", "P(X<=3) con X ~ B(10, 0.3)")
@@ -53,6 +55,7 @@ def from_latex(text: str) -> str:
 
 def clean(text: str) -> str:
     t = from_latex(text.strip()).replace("−", "-").replace("·", "*").replace("×", "*").replace("≤", "<=").replace("≥", ">=").replace("->", "→").replace("’", "'").replace("′", "'").replace("″", "''")
+    t = re.sub(r"(?<![a-z])((?:sen|sin|cos|tan|tg))\s*²\s*\(?([a-z])\)?", r"\1(\2)^2", t)
     t = re.sub(r"(\d+(?:\.\d+)?|\b[a-z])\s*°", r"(\1*pi/180)", t)
     t = re.sub(r"(?<=\d),(?=\d)", ".", t) if not re.search(r"[\[(;]", t) and not re.search(r"\d, *\d+, *\d", t) else t
     return re.sub(r"\s+", " ", t).strip(" .¿?¡:").removesuffix(" !")
@@ -159,7 +162,7 @@ def _matrices(t: str, low: str) -> list[Guess]:
     power = re.search(r"\]\s*\^\s*\(?(\d+)\)?\s*$", t)
     if power and square:
         return [Guess("lineal", {"calculo": "potencia", "matriz": M, "n": int(power[1])}, "La potencia de una matriz")]
-    all_ = [("algebra", "caracteristico", r"caracteristic", "El polinomio característico", square), ("lineal", "autovalores", r"autoval|valores propios|eig", "Los autovalores de una matriz", square), ("lineal", "inversa", r"inversa|\binv\b|\^\(?-1", "La inversa de una matriz", square), ("lineal", "rango", r"\brango|\brank", "El rango de una matriz", True), ("algebra", "diagonalizar", r"diagonaliz", "Diagonalizar una matriz", square),
+    all_ = [("algebra", "caracteristico", r"caracteristic", "El polinomio característico", square), ("algebra", "autovectores", r"autovect|vectores propios", "Los autovectores de una matriz", square), ("lineal", "autovalores", r"autoval|valores propios|eig", "Los autovalores de una matriz", square), ("lineal", "inversa", r"inversa|\binv\b|\^\(?-1", "La inversa de una matriz", square), ("lineal", "rango", r"\brango|\brank", "El rango de una matriz", True), ("algebra", "diagonalizar", r"diagonaliz", "Diagonalizar una matriz", square),
             ("matriz", "transpuesta", r"tra(?:n)?spuesta|transpose", "La traspuesta de una matriz", True), ("lineal", "nucleo", r"nucleo|\bker", "El núcleo de una matriz", True), ("matriz", "traza", r"\btraza|\btrace", "La traza de una matriz", square), ("algebra", "jordan", r"jordan", "La forma de Jordan", square), ("algebra", "svd", r"\bsvd|valores singulares", "Los valores singulares", True),
             ("lineal", "determinante", r"\bdet", "El determinante de una matriz", square)]
     fits = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, _w, why, ok in all_ if ok]
@@ -244,7 +247,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         n = {"segunda": 2, "tercera": 3}.get((m[1] or m[2] or "").lower())
         entry = {"expr": expr, "var": v[1] if v else _variable(expr)}
         return [Guess("derivar", entry | ({"orden": n} if n else {}), "Una derivada")]
-    if re.search(r"\b[a-z]'+|\bd\^?2?[a-z]/d[a-z]", t) and "=" in t:
+    if (re.search(r"\b[a-z]'+|\bd\^?2?[a-z]/d[a-z]", t) or len(set(re.findall(r"(?<![a-z])d ?([a-z])(?=\s*(?:$|[-+=]))", t))) == 2) and "=" in t:
         t = re.sub(r"^(?:resuelve|resolver|soluciona)?\s*(?:la )?(?:ecuaci[oó]n(?: diferencial)?|edo)?\s*:?\s*", "", t, flags=re.IGNORECASE)
         found = boundary(t)
         if found:
@@ -265,6 +268,9 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         left, right = (s.strip() for s in t.split("="))
         if re.fullmatch(r"y|f\(\w\)", left):
             return [Guess("estudio", {"expr": right, "var": _variable(right)}, "Una función"), Guess("derivar", {"expr": right, "var": _variable(right)}, "También, su derivada")]
+        both = f"{left}-({right})"
+        if re.search(r"(?<![a-z])x(?![a-z])|\dx", both) and re.search(r"(?<![a-z])y(?![a-z])|xy|\dy", both) and re.search(r"[xy]\)?\s*\^\s*2|[xy]²|x\s*\*?\s*y", both) and not re.search(r"\^\s*[3-9(]|[a-z]{3,}", both):
+            return [*conic(t), Guess("multivar", {"calculo": "implicita", "expr": both, "x": "x", "y": "y"}, "También, dy/dx por derivación implícita")]
         return [Guess("resolver", t, "Una ecuación"), Guess("igualdad", {"a": left, "b": right}, "También, comprobar si es una identidad")]
     if re.fullmatch(r"\s*\[?\s*\(?[-+\d][^=<>]*!\)?\s*", t) or re.search(r"\d", t) and not re.search(r"[A-Za-z]", re.sub(r"\b(?:sqrt|raiz|exp|ln|log|sin|sen|cos|tan|tg|pi|e|binomial|abs|mcd|mcm|gcd|lcm|sinh|cosh|tanh|asin|acos|atan|arcsen|arccos|arctan|cot|sec|csc|gamma)\b", "", t)):
         return [Guess("simplificar", t, "Una cuenta"), Guess("aproximar", {"expr": t}, "También, su valor decimal")]

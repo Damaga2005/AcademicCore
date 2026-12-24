@@ -821,6 +821,11 @@ aproximar.
 operador `igualdad` ya comparaban formas normales: aquí se usan, no se
 repiten).
 
+Operación `geometria` (2026-12-24): rectas, planos y cónicas con nueve cálculos
+(`dos_puntos`, `tres_puntos`, `punto_recta`, `punto_plano`, `dos_rectas`, `dos_planos`,
+`recta_plano`, `rectas_espacio`, `conica`). Sin ejercicio oficial todavía: ver
+`MATHLAB_VALIDACION_OFICIAL.md` §3.
+
 | Requisito de §7 | Cómo está resuelto |
 |---|---|
 | Plantilla única | `Ejercicio`: enunciado, datos, tipo de entrega, pistas, respaldo E/G, dificultad, gráfica y solución paso a paso |

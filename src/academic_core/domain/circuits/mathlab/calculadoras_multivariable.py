@@ -330,11 +330,40 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
 
 
+def _autovectores(A, trace) -> dict[str, str]:
+    """Cada autovalor con los vectores que lo cumplen, con enteros cuando se puede."""
+    from math import gcd, lcm
+
+    from academic_core.domain.circuits.mathlab import autovalores_exactos, diagonalizacion
+    from academic_core.errors import UnsupportedError, ValidationError
+
+    def bonito(v) -> str:
+        if all(isinstance(x, (int, Fraction)) for x in v):
+            m = lcm(*(Fraction(x).denominator for x in v))
+            enteros = [int(Fraction(x) * m) for x in v]
+            g = gcd(*enteros) or 1
+            g = -g if next((x for x in enteros if x), 1) < 0 else g
+            return "(" + ", ".join(str(x // g) for x in enteros) + ")"
+        return "(" + ", ".join(autovalores_exactos.texto_autovalor(x) for x in v) + ")"
+    grupos: dict[str, list[str]] = {}
+    try:
+        P, valores = diagonalizacion.diagonalizar(A, trace)
+        for j, v in enumerate(valores):
+            grupos.setdefault(autovalores_exactos.texto_autovalor(v), []).append(bonito([P[i][j] for i in range(len(P))]))
+    except (UnsupportedError, ValidationError) as exc:
+        if "DEFECTIVE" not in str(exc) and "diagonaliz" not in str(exc):
+            raise
+        for v in dict.fromkeys(autovalores_exactos.autovalores(A, trace)):
+            grupos[autovalores_exactos.texto_autovalor(v)] = [bonito(w) for w in autovalores_exactos.autovectores(A, v, trace)]
+        trace.aviso("algebra.defectiva", "Hay menos vectores propios independientes que filas: la matriz no se puede diagonalizar")
+    return {f"λ = {v}": ", ".join(vs) for v, vs in grupos.items()}
+
+
 def _algebra(peticion: C.Peticion) -> C.Resultado:
     """ML-3: autovalores, diagonalización, Gram-Schmidt, Cramer, mínimos
     cuadrados y pseudoinversa — todo exacto sobre ℚ.
 
-    ``{"calculo": "caracteristico"|"autovalores"|"diagonalizar"|"gram_schmidt"|"cramer"|
+    ``{"calculo": "caracteristico"|"autovalores"|"autovectores"|"diagonalizar"|"gram_schmidt"|"cramer"|
     "minimos"|"pseudoinversa"|"proyector"|"simetria"|"analizar_proyector"|"nilpotente"|"svd",
     "matriz": [[...]], "b": [...]}``. Para «proyector» y «simetria», cada fila de
     ``matriz`` es un generador del subespacio W.
@@ -398,6 +427,8 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
             return _finalizar(peticion, trace, texto, aproximado=None, sello=sello,
                               avisos=("sin forma exacta: valores numéricos",))
         texto = "λ = " + ", ".join(_txt(v) for v in vals)
+    elif calculo == "autovectores":
+        texto = _autovectores(A, trace)
     elif calculo == "diagonalizar":
         try:
             P, D = diagonalizacion.diagonalizar(A, trace)

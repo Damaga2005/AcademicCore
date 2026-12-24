@@ -148,6 +148,18 @@ def _grafica_area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: s
         return None
 
 
+def _cortes(f, g, var: str, trace: Trace):
+    """Entre qué puntos encierran área dos curvas: el primero y el último donde se cortan."""
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    r = RZ.ceros(expresiones_ast.Sub(f, g), var)
+    if not r.completo or len(r.raices) < 2:
+        raise C.error("BAD_INPUT", "las dos curvas no se cortan en dos puntos que se puedan hallar: di entre qué valores va el área")
+    puntos = [mvexpr_presentacion.pretty(p.valor) for p in r.raices]
+    trace.regla("aplicacion_integral.cortes", f"Se cortan en {var} = {', '.join(puntos)}: el área va del primero al último")
+    return r.raices[0].valor, r.raices[-1].valor
+
+
 def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T9): ``{"tipo": "area"|"volumen"|"longitud", "f": ..., "g": ..., "a", "b",
     "eje": "x"|"y"}``."""
@@ -157,9 +169,12 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
     tipo = str(e.get("tipo", "area"))
     f = _expresion_de(e, "f", "expr")
     var = str(e.get("var") or "x")
-    a, b = _real_exacto(e["a"], "el extremo a"), _real_exacto(e["b"], "el extremo b")
-    _una_variable(f, var)
     trace = Trace()
+    if tipo == "area" and e.get("a") in (None, "") and e.get("b") in (None, ""):
+        a, b = _cortes(f, _expr(str(e.get("g", "0"))), var, trace)
+    else:
+        a, b = _real_exacto(e["a"], "el extremo a"), _real_exacto(e["b"], "el extremo b")
+    _una_variable(f, var)
     trace.metodo(f"aplicacion_integral.{tipo}",
                  "el área, el volumen o la longitud se hacen integral",
                  why="en las tres la respuesta es un área: la del recorte entre "

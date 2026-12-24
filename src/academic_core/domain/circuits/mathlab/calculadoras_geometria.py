@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: MIT
+"""Geometría analítica: puntos, rectas, planos y cónicas.
+
+Spec: MATH_LAB §8.2 (`docs/labs/MATH_LAB.md`).
+Incluye: Operaciones registradas en el contrato: geometria.
+"""
+
+from __future__ import annotations
+
+from academic_core.domain.circuits.mathlab import conicas_elementos, contrato as C
+from academic_core.domain.circuits.mathlab import geometria_analitica as G
+from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.domain.circuits.mathlab.calculadoras_base import _finalizar, con_discrepancia
+from academic_core.domain.circuits.mathlab.trace import VERIFICACION, Trace
+
+_CALCULOS = "dos_puntos, tres_puntos, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, conica"
+
+#: cálculo → (qué se hace, por qué)
+_METODOS = {
+    "dos_puntos": ("Se resta un punto del otro", "la diferencia es el vector que lleva de uno a otro: da la dirección de la recta y, con su módulo, la distancia"),
+    "tres_puntos": ("Se toman dos lados del triángulo como vectores", "su producto vectorial es perpendicular a los dos y su módulo es el doble del área"),
+    "punto_recta": ("Se usa el vector normal de la recta", "la distancia se mide en perpendicular, y los coeficientes de x e y dan esa dirección"),
+    "punto_plano": ("Se usa el vector normal del plano", "la distancia se mide en perpendicular, y los coeficientes de x, y, z dan esa dirección"),
+    "dos_rectas": ("Se comparan los vectores normales", "si son proporcionales, las rectas son paralelas o la misma; si no, se cortan en un punto"),
+    "dos_planos": ("Se comparan los vectores normales", "si son proporcionales, los planos son paralelos o el mismo; si no, se cortan en una recta"),
+    "recta_plano": ("Se sustituye el punto que recorre la recta en el plano", "queda una ecuación con una sola incógnita, el parámetro t"),
+    "rectas_espacio": ("Se miran los vectores directores y el que une las rectas", "su producto mixto es cero justo cuando las dos rectas caben en un mismo plano"),
+    "conica": ("Se busca el centro y se quitan los términos que sobran", "con los ejes de la propia curva la ecuación queda en su forma reducida, y ahí se leen los elementos"),
+}
+
+
+@con_discrepancia
+def _geometria(peticion: C.Peticion) -> C.Resultado:
+    """``{"calculo": "dos_puntos", "A": [1, 2], "B": [3, 6]}``, ``tres_puntos`` (A, B, C), ``punto_recta`` y ``punto_plano`` (P y la ecuación),
+    ``dos_rectas`` y ``dos_planos`` (dos ecuaciones), ``recta_plano`` (P, v y la ecuación), ``rectas_espacio`` (P, u, Q, v) y ``conica`` (ecuación)."""
+    e = peticion.entrada
+    if not isinstance(e, dict):
+        raise C.error("BAD_INPUT", f"se espera {{'calculo': ...}}; cálculos: {_CALCULOS}")
+    calculo, trace = str(e.get("calculo", "")), Trace()
+
+    def dato(clave: str) -> object:
+        if e.get(clave) in (None, "", []):
+            raise C.error("BAD_INPUT", f"falta «{clave}»")
+        return e[clave]
+
+    def pt(clave: str) -> G.Punto:
+        return G.punto(dato(clave), f"«{clave}»")
+    if calculo in _METODOS:
+        trace.metodo(f"geometria.{calculo}", _METODOS[calculo][0], why=_METODOS[calculo][1])
+    grafica, avisos = None, []
+    if calculo == "dos_puntos":
+        out = G.dos_puntos(pt("A"), pt("B"), trace)
+        detalle = "los puntos cumplen la ecuación"
+    elif calculo == "tres_puntos":
+        out = G.tres_puntos(pt("A"), pt("B"), pt("C"), trace)
+        detalle = "los tres puntos cumplen la ecuación"
+    elif calculo in ("punto_recta", "punto_plano"):
+        p, clave = pt("P"), calculo.removeprefix("punto_")
+        if len(p) != (2 if clave == "recta" else 3):
+            raise C.error("BAD_INPUT", "con una recta del plano el punto lleva dos coordenadas; con un plano, tres")
+        out = G.punto_y_objeto(p, G.ecuacion(str(dato(clave)), len(p)), trace)
+        detalle = "la proyección cumple la ecuación y está a esa distancia"
+    elif calculo in ("dos_rectas", "dos_planos"):
+        n = 2 if calculo == "dos_rectas" else 3
+        r, s = (("recta", "recta2") if n == 2 else ("plano", "plano2"))
+        out = G.dos_objetos(G.ecuacion(str(dato(r)), n), G.ecuacion(str(dato(s)), n), trace)
+        detalle = "el corte cumple las dos ecuaciones"
+    elif calculo == "recta_plano":
+        out = G.recta_y_plano(pt("P"), pt("v"), G.ecuacion(str(dato("plano")), 3), trace)
+        detalle = "el corte cumple la ecuación"
+    elif calculo == "rectas_espacio":
+        out = G.dos_rectas(pt("P"), pt("u"), pt("Q"), pt("v"), trace)
+        detalle = "los puntos más cercanos están a esa distancia, en perpendicular"
+    elif calculo == "conica":
+        con = conicas_elementos.analiza(str(dato("ecuacion")), trace)
+        out = con.datos
+        detalle = f"{con.comprobada} puntos de la curva medidos hasta los focos" if con.focos else f"{con.comprobada} puntos probados en la ecuación de partida"
+        ramas = conicas_elementos.trazo(con)
+        if ramas:
+            grafica = C.Graph(series=tuple(C.Serie(con.tipo if i == 0 else "", tuple(xs), tuple(ys), ()) for i, (xs, ys) in enumerate(ramas)), x_label="x", y_label="y", description=con.tipo)
+        if not con.exacta:
+            avisos.append("los ejes están girados un ángulo sin valor exacto sencillo: los focos, los vértices y los semiejes van con decimales")
+    else:
+        raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»; cálculos: {_CALCULOS}")
+    if trace.steps and trace.steps[-1].kind == VERIFICACION:       # la comprobación ya dice con qué: que no salga dos veces seguidas
+        detalle = trace.steps.pop().label
+        detalle = detalle[:1].lower() + detalle[1:]
+    return _finalizar(peticion, trace, out, sello=V.Seal(V.VERIFIED, detalle, ""), grafica=grafica, avisos=tuple(avisos))
+
+
+C.registrar("geometria", _geometria)

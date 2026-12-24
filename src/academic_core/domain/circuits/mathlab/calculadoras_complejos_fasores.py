@@ -9,6 +9,7 @@ Incluye: Operaciones registradas en el contrato: complejo, fasor.
 
 from __future__ import annotations
 
+import math
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -55,6 +56,9 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
         n = entrada.get("n")
     else:
         texto_z, forma, n = str(entrada), "rectangular", None
+        import re
+        if m := re.fullmatch(r"\s*(arg|argumento|conj|conjugado)\s*\((.+)\)\s*", texto_z):
+            forma, texto_z = "argumento" if m[1].startswith("arg") else "conjugado", m[2]
     trace = Trace()
     _objetivo_declarado(trace, "complejos")
     trace.metodo(
@@ -93,6 +97,16 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
         hipotesis.append(
             "el argumento es el principal, en (-pi, pi]: arg(-1-0i) = pi y no "
             "-pi, y la otra elección desplaza la fase una vuelta entera")
+    elif forma == "argumento":
+        if numeros_complejos_base._es_cero(numero.modulo()):
+            raise C.error("BAD_INPUT", "el cero no tiene argumento")
+        angulo = numeros_complejos_base._fuerte(numero.argumento())
+        grados = math.degrees(float(mvexpr_evaluacion_especiales.valor_real(angulo, {})))
+        exacto = {"Argumento": f"{mvexpr_presentacion.pretty(angulo)}", "En grados": f"{grados:.10g}°"}
+        hipotesis.append("el argumento es el principal, en (−π, π]; sumar vueltas enteras da el mismo número")
+    elif forma == "conjugado":
+        exacto = numeros_complejos_base.Complejo(numero.real, numeros_complejos_base._fuerte(expresiones_ast.Neg(numero.imag))).texto()
+        hipotesis.append("el conjugado cambia el signo de la parte imaginaria")
     elif forma == "log":
         rama = int(entrada.get("k", 0)) if isinstance(entrada, dict) else 0
         # log z = ln|z| + i·(θ + 2kπ): un número en forma RECTANGULAR. Escribirlo como

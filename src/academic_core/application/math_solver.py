@@ -35,6 +35,7 @@ class Solved:
     x: str = ""
     y: str = ""
     area: bool = False
+    equal: bool = False                                     # la misma escala en los dos ejes: una circunferencia se ve redonda
     about: str = ""                                         # la gráfica en palabras
     space: tuple[list, list] = field(default_factory=lambda: ([], []))
     send: str = ""                                          # lo que se puede mandar a otra operación
@@ -123,8 +124,23 @@ def _formula(text: str) -> str:
     return tex(re.sub(r"\be\^\(−", "e^(-", t))
 
 
+def _points(text: str) -> str:
+    """«(√5, 0), (−√5, 0)»: uno o varios puntos o vectores."""
+    out = []
+    for p in split(text, ","):
+        if not re.fullmatch(r"\(.+,.+\)", p):
+            return ""
+        inside = [_formula(q) for q in split(p[1:-1], ",")]
+        if len(inside) not in (2, 3) or not all(inside):
+            return ""
+        out.append(r"\left(" + r",\; ".join(inside) + r"\right)")
+    return r",\quad ".join(out)
+
+
 def _side(text: str) -> str:
-    """Lo que va a la izquierda del igual: un nombre (φ, a₁, f′(x)) o una expresión."""
+    """Lo que va a la izquierda del igual: un nombre (φ, a₁, f′(x)), un lado (AB) o una expresión."""
+    if re.fullmatch(r"\s*[A-Z]{2}\s*", text):
+        return text.strip()
     m = re.fullmatch(r"\s*([A-Za-zα-ωΑ-Ω])_?([₀-₉ₙₖ]*|[A-Za-z0-9])([′']*)(\(\w\))?\s*", text)
     if not m:
         return _formula(text)
@@ -184,14 +200,14 @@ def _row(value: object, label: str = "") -> dict:
     if (m := _WHERE.fullmatch(text)) and (found := _formula(m["what"])) and (where := _where(m)):
         return {"label": label, "tex": found + r",\quad " + where, "text": _comma(text)}
     pairs = split(text, ",")                                 # «x = 3, y = 4»: una solución de un sistema
-    if len(pairs) > 1 and all(re.fullmatch(r"[^\W\d_](?:_?\w)? [=≈] [^=]+", p) for p in pairs) and all(found := [_row(p)["tex"] for p in pairs]):
+    if len(pairs) > 1 and all(re.fullmatch(r"[^\W\d_](?:_?\w)? [=≈] [^=]+", p) for p in pairs) and all(found := [_formula(p) or _row(p)["tex"] for p in pairs]):
         return {"label": label, "tex": r",\quad ".join(found), "text": _comma(text)}
     m = re.match(r"(.+) ≈ (-?[\d.]+)$", text)
     if m and _formula(m[1]):
         if m[1].strip() == m[2]:
             return _row(m[2], label)
         return {"label": label, "tex": rf"{_formula(m[1])} \approx {m[2].replace('.', ',')}", "text": _comma(text)}
-    return {"label": label, "tex": _formula(text), "text": text if re.search(r"[A-Za-z]\.[a-z]|0x", text) else _comma(text)}
+    return {"label": label, "tex": _points(text) or _formula(text), "text": text if re.search(r"[A-Za-z]\.[a-z]|0x", text) else _comma(text)}
 
 
 def _apart(line: str) -> list[str]:
@@ -396,6 +412,7 @@ def solve(op: str, entry: object) -> Solved:
         out.curves = [(s.name, list(s.xs), list(s.ys), tuple(s.discontinuities)) for s in g.series if len(s.xs)]
         out.x, out.y, out.about = g.x_label, g.y_label, g.description
         out.area = op in ("integrar", "impropia") and len(out.curves) == 1
+        out.equal = op == "geometria"
         out.space = curves_3d(g), [(m.name, m.nu, m.nv, list(m.puntos)) for m in g.mallas]
     out.send = sendable(r) or ""
     if not any(len(w) == 1 and w not in "ei" for w in re.findall(r"[A-Za-z]+", out.send)):

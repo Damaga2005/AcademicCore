@@ -247,6 +247,7 @@ MUESTRAS: dict[str, object] = {
     "numericos": {"calculo": "radio", "coef": "1/n"},
     "operadores": {"calculo": "laplaciano", "V": "1/r", "sistema": "esfericas"},
     "vectorial": {"calculo": "potencial", "campo": ["2*x*y", "x^2"]},
+    "geometria": {"calculo": "dos_puntos", "A": [1, 2], "B": [3, 6]},
     "vectores": {"calculo": "vectorial", "u": [1, 2, 3], "v": [0, 1, 1]},
     "factorizar": {"expr": "x^4-1", "cuerpo": "Q"},
     "polinomios": {"calculo": "dividir", "p": "x^3+2*x+1", "q": "x-1"},

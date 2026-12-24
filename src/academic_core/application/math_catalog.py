@@ -31,7 +31,7 @@ BLOQUES: tuple[tuple[str, tuple[str, ...]], ...] = (
                      "compleja", "residuo", "laurent", "integral_contorno", "sustitucion_euler")),
     ("3 · Álgebra lineal", ("algebra", "lineal", "matriz", "teorema_lineal", "espacios",
                             "complejo")),
-    ("4 · Vectorial", ("rn", "gradiente", "multivar", "multiple", "vectorial", "vectores", "operadores",
+    ("4 · Vectorial", ("geometria", "rn", "gradiente", "multivar", "multiple", "vectorial", "vectores", "operadores",
                        "comprobar_gradiente")),
     ("5 · EDO y transformadas", ("edo", "laplace", "fourier", "transformada_z", "contorno",
                                  "distribucion", "edp", "especiales", "legendre", "armonicos", "bessel",
@@ -61,7 +61,7 @@ NAMES = {
     "inversa": "Derivada de la inversa", "teorema": "Teoremas de cálculo", "aplicacion_integral": "Áreas, volúmenes y longitudes", "extremos_absolutos": "Máximo y mínimo absolutos", "a_trozos": "Funciones a trozos", "aproximar": "Valor aproximado", "serie": "Series",
     "gamma": "Función gamma", "diferenciabilidad": "Diferenciabilidad", "compleja": "Variable compleja", "residuo": "Residuo", "laurent": "Serie de Laurent", "integral_contorno": "Integral de contorno", "sustitucion_euler": "Sustitución de Euler",
     "algebra": "Autovalores y descomposiciones", "lineal": "Determinantes y sistemas", "matriz": "Operaciones con matrices", "teorema_lineal": "Teoremas de álgebra lineal", "espacios": "Espacios vectoriales", "complejo": "Números complejos",
-    "rn": "Conjuntos y vectores de ℝⁿ", "gradiente": "Gradiente", "multivar": "Funciones de varias variables", "multiple": "Integral múltiple", "vectorial": "Cálculo vectorial", "vectores": "Producto escalar y vectorial", "operadores": "Rotacional, divergencia y laplaciano",
+    "geometria": "Rectas, planos y cónicas", "rn": "Conjuntos y vectores de ℝⁿ", "gradiente": "Gradiente", "multivar": "Funciones de varias variables", "multiple": "Integral múltiple", "vectorial": "Cálculo vectorial", "vectores": "Producto escalar y vectorial", "operadores": "Rotacional, divergencia y laplaciano",
     "comprobar_gradiente": "Comprobar un gradiente", "edo": "Ecuación diferencial", "laplace": "Transformada de Laplace", "fourier": "Fourier", "transformada_z": "Transformada Z", "contorno": "Problema de contorno", "distribucion": "Deltas y escalones",
     "edp": "Ecuación en derivadas parciales", "especiales": "Funciones especiales", "legendre": "Polinomios de Legendre", "armonicos": "Armónicos esféricos", "bessel": "Función de Bessel", "hilbert": "Aproximación en L²", "proyeccion_l2": "Proyección en L²",
     "trayectorias": "Familias de curvas", "trayectorias_ortogonales": "Trayectorias ortogonales", "probabilidad": "Probabilidad", "variable_aleatoria": "Variable aleatoria", "vector_aleatorio": "Vector aleatorio", "aproximacion_normal": "Aproximación por la normal",
@@ -75,6 +75,7 @@ NAMES = {
 }
 #: Palabras con las que también se busca una operación.
 _ALSO = {
+    "geometria": "geometria analitica punto recta plano distancia circunferencia elipse hiperbola parabola conica foco triangulo pendiente mediatriz",
     "derivar": "derivada diferenciar", "integrar": "integral area barrow", "primitiva": "integral indefinida antiderivada", "limite": "limites lhopital", "lineal": "determinante inversa rango cramer rouche sistema ecuaciones gauss", "algebra": "vectores propios svd diagonalizar",
     "matriz": "traspuesta traza qr adjunta potencia", "edo": "diferencial homogenea", "laplace": "transformada", "transformada_z": "transformada", "fourier": "transformada serie", "taylor": "maclaurin serie", "serie": "convergencia suma radio", "probabilidad": "bayes",
     "variable_aleatoria": "poisson normal binomial exponencial distribucion", "estadistica": "media varianza mediana desviacion", "regresion": "minimos cuadrados correlacion ajuste", "complejo": "modulo argumento polar", "resolver": "raices soluciones", "modular": "mcd euclides chino primo",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: rectas, planos y cónicas, fracciones simples, función inversa y más frases, en la rama `ui/qml-base`
+
+- Nueva operación «Rectas, planos y cónicas» (`geometria_analitica.py`, `conicas_elementos.py`): recta por dos puntos, triángulo y circunferencia o plano por tres, distancia, proyección y simétrico de un punto respecto a una recta o un plano, posición de dos rectas o dos planos, recta y plano, rectas que se cruzan, y los elementos de una cónica por su ecuación (centro, semiejes, focos, vértices, excentricidad, directriz, asíntotas), con su dibujo a la misma escala en los dos ejes. Con los ejes girados un ángulo sin valor sencillo, los focos y los semiejes van con decimales, y se dice.
+- «Transformar» parte en fracciones simples y completa el cuadrado (`fracciones_simples.py`). La inversa de una función sale como fórmula, con el tramo donde vale (`funcion_inversa.py`); si la x aparece varias veces y no se puede juntar (`x³ + x`, `x·eˣ`), lo dice.
+- Autovectores de una matriz; cambio de base, de 2 a 36; argumento y conjugado de un complejo; `e^(iπ)` da −1 exacto (antes, `−1 + 1,2·10⁻¹⁶ i`); área entre dos curvas sin decir los límites; gradiente en un punto, con el plano tangente; y ecuaciones escritas `(x² + y²)dx + 2xy dy = 0`.
+- Corregido: la serie de Fourier de una función de x daba un error interno si no se decía la variable, y el gradiente no hacía caso del punto.
+- «Detectar» entiende también Lagrange («maximiza x·y sujeto a x + y = 10»), derivada direccional, plano tangente, radio y criterios de convergencia, raíces de un complejo, regresión de puntos, composición, racionalizar y las frases de geometría (`math_phrases_geometry.py`). `x² + y² = 9` se toma por una cónica.
+- Pruebas: `tests/test_mathlab_geometria_analitica.py`, con rectas, planos y 60 cónicas al azar montadas desde su centro, sus semiejes y su giro; `tests/test_mathlab_otras_formas.py`, con fracciones, cuadrados, bases y autovectores al azar; y `tests/test_math_phrases.py`. No hay ejercicios oficiales de estas operaciones: queda apuntado en `MATHLAB_VALIDACION_OFICIAL.md`. Sin cubrir: autovectores con autovalores complejos o de grado 3, y derivada de orden n.
+
 ## 2026-12-24 — Matemáticas: el problema con palabras, sistemas de ecuaciones y recta tangente, en la rama `ui/qml-base`
 
 - Corregido, y salía con el sello «Verificado»: en «Detectar», una palabra sin entender se leía como un producto de letras. «Dominio de ln(x − 1)» daba `d·o·m·i·n…`, «∫ de 0 a π de sen²x dx» daba 0 y `[1 2; 3 4]*[0 1; 1 0]`, el determinante de la primera matriz. Ahora, lo que no se entiende no se resuelve.
@@ -9,7 +18,7 @@
 - «Derivar» en un punto da la derivada ahí, la recta tangente y la normal. El campo «Punto» ya existía y no se le hacía caso.
 - «Factorizar» parte un número en primos; «Expandir» multiplica paréntesis, no solo senos; polinomio característico de una matriz; Taylor sale de menor a mayor grado; y se puede estudiar una recta, que daba error.
 - Las letras griegas (λ, ω, φ) se ven en las fórmulas. Al elegir un ejemplo y cambiar los datos, su botón sigue marcado.
-- Pruebas: `tests/test_math_phrases.py` y `tests/test_mathlab_sistemas_ecuaciones.py`. Aparte, 1.000 sistemas al azar con una solución conocida: en unos 890 sale, en unos 60 se rechaza el sistema o tiene infinitas soluciones y en ninguno se ha visto un resultado mal; el resto no eran sistemas válidos o no los supo leer el comprobador. Pasan esas dos y las de la pantalla de Matemáticas, en Linux.
+- Pruebas: `tests/test_math_phrases.py` y `tests/test_mathlab_sistemas_ecuaciones.py`. Aparte, 1.000 sistemas al azar con una solución conocida: en unos 890 sale, en unos 60 se rechaza el sistema o tiene infinitas soluciones y en ninguno se ha visto un resultado mal; el resto no eran sistemas válidos o no los supo leer el comprobador. Pasan esas dos y las de la pantalla de Matemáticas, en Linux; y, sobre el mismo código, 228 archivos de pruebas de Matemáticas y de los cursos que la usan: 11.350 pasan, 22 saltadas y 4 fallos previstos.
 
 ## 2026-12-24 — Matemáticas: los valores iniciales, como se escriben a mano y en cualquier punto, en la rama `ui/qml-base`
 

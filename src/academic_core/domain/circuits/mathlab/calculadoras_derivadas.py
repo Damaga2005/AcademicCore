@@ -20,6 +20,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _finalizar,
     _objetivo_declarado,
     _presentable,
+    con_discrepancia,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
 
@@ -161,7 +162,47 @@ def _gradiente(peticion: C.Peticion) -> C.Resultado:
         if peor_exacto.verdict == V.VERIFIED or peor.verdict != V.VERIFIED:
             peor = peor_exacto
     grad = {k: _presentable(v, trace) for k, v in grad.items()}
+    punto = peticion.entrada.get("punto") if isinstance(peticion.entrada, dict) else None
+    if punto:
+        return _finalizar(peticion, trace, _gradiente_en(expr, grad, punto, trace), sello=peor)
     return _finalizar(peticion, trace, grad, sello=peor)
+
+
+def _gradiente_en(expr: mx.Expr, grad: dict[str, mx.Expr], punto: object, trace: Trace) -> dict[str, str]:
+    """El gradiente en un punto, con lo que más crece la función ahí; y con dos variables, el plano tangente."""
+    nombres = list(grad)
+    if isinstance(punto, (list, tuple)) and len(punto) == len(nombres):
+        punto = dict(zip(nombres, punto))
+    if not isinstance(punto, dict) or set(nombres) - set(punto):
+        raise C.error("BAD_INPUT", f"el punto necesita un valor para cada variable: {', '.join(nombres)}")
+
+    def en(e: mx.Expr) -> mx.Expr:
+        for n in nombres:
+            e = mx.substitute(e, n, mx.parse(str(punto[n])))
+        e = _presentable(e, Trace(), profunda=True)
+        if mx.variables(e) or mx.evaluate(e) is None:
+            raise C.error("BAD_INPUT", "la función o su gradiente no existen en ese punto")
+        return e
+    valores = [en(g) for g in grad.values()]
+    escritos = ", ".join(mx.pretty(v) for v in valores)
+    trace.regla("gradiente.punto", f"Se sustituye el punto: ({escritos})")
+    norma = _presentable(mx.Root(2, _suma_de([mx.Mul(v, v) for v in valores])), Trace(), profunda=True)
+    out = {k: g for k, g in grad.items()} | {"Gradiente en el punto": f"({escritos})", "Derivada direccional máxima": norma}
+    if len(nombres) == 2 and "z" not in nombres:
+        z0 = en(expr)
+        plano = _suma_de([z0, *(mx.Mul(v, mx.Sub(mx.Sym(n), mx.parse(str(punto[n])))) for n, v in zip(nombres, valores))])
+        trace.regla("gradiente.plano", "Plano tangente: z = f(a, b) + f_x·(x − a) + f_y·(y − b)")
+        from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+        out["Plano tangente"] = f"z = {mx.pretty(P.ordenado(P.as_poly(plano)))}"
+    return out
+
+
+def _suma_de(xs: list[mx.Expr]) -> mx.Expr:
+    total = xs[0]
+    for x in xs[1:]:
+        total = mx.Add(total, x)
+    return total
 
 
 def _reduce_to_one_variable(f: mx.Expr, df: mx.Expr, var: str
@@ -455,6 +496,7 @@ def _multiplicado(e: mx.Expr, trace: Trace) -> mx.Expr:
     return P.ordenado(p)
 
 
+@con_discrepancia
 def _transformar(peticion: C.Peticion) -> C.Resultado:
     """T-20 through the calculator: one rewrite objective, chosen by name.
 
@@ -476,9 +518,11 @@ def _transformar(peticion: C.Peticion) -> C.Resultado:
                       + ", ".join(n for n, o in trig_motor_reglas.OBJETIVOS.items() if o.es_reescritura))
     expr = _expresion_de(entrada, "expr", "expresion")
     nombre = str(entrada["objetivo"])
+    if nombre in ("fracciones_simples", "completar_cuadrado"):
+        return _con_forma(peticion, expr, nombre, entrada.get("var"))
     objetivo = trig_motor_reglas.OBJETIVOS.get(nombre)
     if objetivo is None or not objetivo.es_reescritura:
-        raise C.error("BAD_INPUT", f"«{nombre}» no es un objetivo de reescritura; hay: "
+        raise C.error("BAD_INPUT", f"«{nombre}» no es un objetivo de reescritura; hay: fracciones_simples, completar_cuadrado, "
                       + ", ".join(n for n, o in trig_motor_reglas.OBJETIVOS.items() if o.es_reescritura))
     trace = Trace()
     trace.metodo(
@@ -516,6 +560,15 @@ def _transformar(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, resultado, aproximado=None, sello=sello)
 
 
+def _con_forma(peticion: C.Peticion, expr: mx.Expr, nombre: str, pedida: object) -> C.Resultado:
+    """Fracciones simples y completar el cuadrado: la misma expresión, escrita de otra forma."""
+    from academic_core.domain.circuits.mathlab import fracciones_simples as FS
+
+    var, trace = FS.variable(expr, pedida), Trace()
+    r = (FS.descompone if nombre == "fracciones_simples" else FS.completa_cuadrado)(expr, var, trace)
+    return _finalizar(peticion, trace, r, aproximado=None, sello=V.verify_against(r, expr))
+
+
 def _racional(peticion: C.Peticion) -> C.Resultado:
     """ML-12: a rational function of several variables in lowest terms, with its
     gain, zeros and poles in ``var`` and the case discussion of the parameters."""
@@ -549,14 +602,14 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
 
     ``{"calculo": "euclides", "a": 240, "b": 46}``, ``inverso`` (a, n), ``potencia``
     (a, e, n), ``congruencia`` (a, b, n), ``chino`` (restos, modulos), ``phi`` (n),
-    ``orden`` (a, n), ``raiz_primitiva`` (n), ``cuerpo`` (n).
+    ``orden`` (a, n), ``raiz_primitiva`` (n), ``cuerpo`` (n), ``base`` (n, desde, base).
     """
     from academic_core.domain.circuits.mathlab import enteros as Z
 
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: euclides, "
-                      "inverso, potencia, congruencia, chino, phi, orden, raiz_primitiva, cuerpo")
+                      "inverso, potencia, congruencia, chino, phi, orden, raiz_primitiva, cuerpo, base")
     trace = Trace()
     calculo = str(e["calculo"])
     try:
@@ -585,6 +638,10 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
             valor = Z.raiz_primitiva(e["n"], trace)
             texto = (f"{valor} es raíz primitiva módulo {e['n']}" if valor is not None
                      else f"ℤ_{e['n']}* no tiene raíces primitivas")
+        elif calculo == "base":
+            desde, base = int(e.get("desde") or 10), int(e["base"])
+            valor = Z.a_base(Z.de_base(e["n"], desde, trace), base, trace)
+            texto = f"{e['n']} en base {desde} es {valor} en base {base}" if desde != 10 else f"{e['n']} en base {base} es {valor}"
         elif calculo == "cuerpo":
             valor = Z.es_cuerpo(e["n"], trace)
             texto = f"ℤ_{e['n']} {'es' if valor else 'no es'} un cuerpo"
@@ -593,7 +650,7 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
     except KeyError as falta:
         raise C.error("BAD_INPUT", f"falta el dato {falta} para «{calculo}»") from None
     sello = V.Seal(V.VERIFIED, "comprobado por un segundo camino",
-                   "Bézout, a·a⁻¹ ≡ 1, pow(), sustitución o recuento según el cálculo")
+                   "Bézout, a·a⁻¹ ≡ 1, vuelta a la base de partida, pow(), sustitución o recuento según el cálculo")
     return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
 
 

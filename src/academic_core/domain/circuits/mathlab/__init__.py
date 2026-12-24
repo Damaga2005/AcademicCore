@@ -65,6 +65,7 @@ from academic_core.domain.circuits.mathlab import calculadoras_aprende  # noqa: 
 from academic_core.domain.circuits.mathlab import calculadoras_refuerzo  # noqa: F401  ML-20
 from academic_core.domain.circuits.mathlab import calculadoras_finanzas  # noqa: F401  ML-21
 from academic_core.domain.circuits.mathlab import calculadoras_elemental  # noqa: F401  auditoría 2026-10-17
+from academic_core.domain.circuits.mathlab import calculadoras_geometria  # noqa: F401  geometría analítica
 from academic_core.domain.circuits.mathlab import calculadoras_ejercicios  # noqa: F401  ML-10
 from academic_core.domain.circuits.mathlab import calculadoras_pulido  # noqa: F401  ML-11
 from academic_core.domain.circuits.mathlab import calculadoras_cotas_sup_inf  # noqa: F401  ML-24

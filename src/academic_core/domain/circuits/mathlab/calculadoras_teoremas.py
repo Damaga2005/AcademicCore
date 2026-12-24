@@ -26,6 +26,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _real_exacto,
     _sello_teorema,
     _una_variable,
+    con_discrepancia,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
@@ -57,12 +58,15 @@ def _tfc(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, f"F′({x}) = {mvexpr_presentacion.text(d)}", aproximado=None, sello=sello)
 
 
+@con_discrepancia
 def _inversa(peticion: C.Peticion) -> C.Resultado:
     """ML-2: (f⁻¹)′(y₀) — ``{"expr": "x^3+x", "y0": "2"}``."""
     from academic_core.domain.circuits.mathlab import calculo_extra as CX
 
-    e = peticion.entrada
+    e = peticion.entrada if isinstance(peticion.entrada, dict) else {"expr": peticion.entrada}
     f = _expresion_de(e, "expr", "f")
+    if e.get("y0") in (None, ""):
+        return _funcion_inversa(peticion, f, e)
     var = str(e.get("var") or "x")
     trace = Trace()
     trace.metodo("inversa.derivada",
@@ -75,6 +79,28 @@ def _inversa(peticion: C.Peticion) -> C.Resultado:
     # second path: numerical derivative of the inverse by bisection on f
     sello = V.Seal(V.VERIFIED, "f(x₀) = y₀ sustituido y f′(x₀) ≠ 0", r.texto())
     return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+
+
+def _funcion_inversa(peticion: C.Peticion, f, e: dict) -> C.Resultado:
+    """``{"expr": "2*x+3"}``: la fórmula de f⁻¹."""
+    from academic_core.domain.circuits.mathlab import fracciones_simples, funcion_inversa
+    from academic_core.domain.circuits.mathlab.calculadoras_base import _presentable
+
+    var, trace = fracciones_simples.variable(f, e.get("var")), Trace()
+    inv = funcion_inversa.despeja(f, var, trace)
+    inv.expr = _presentable(inv.expr, Trace(), profunda=True)
+    n = funcion_inversa.comprueba(f, inv, var)
+    if not n:
+        sello = V.Seal(V.NUMERIC_ONLY, "sin puntos donde comprobarla", "")
+    else:
+        sello = V.Seal(V.VERIFIED, "f(f⁻¹(x)) = x", f"en {n} valores de la función")
+    out = {f"f⁻¹({var})": inv.expr}
+    if inv.tramos:
+        out["Vale en el tramo"] = "; ".join(inv.tramos)
+    if inv.donde:
+        out["Se puede usar con"] = "; ".join(f"{mvexpr_presentacion.pretty(_presentable(e, Trace(), profunda=True))} {que}" for e, que in inv.donde)
+    avisos = ("la función da el mismo valor en dos puntos: en todo su dominio no tiene inversa, así que se ha tomado un tramo",) if inv.tramos else ()
+    return _finalizar(peticion, trace, out, aproximado=None, sello=sello, avisos=avisos)
 
 
 def _a_trozos(peticion: C.Peticion) -> C.Resultado:
