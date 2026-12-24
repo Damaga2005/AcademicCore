@@ -9,7 +9,7 @@ Foto del **2026-12-23**, rama `ui/qml-base`, código en `fd178a6`. Los recuentos
 1. **La app nueva todavía no se abre con el programa.** `python -m academic_core` abre la ventana antigua (Qt Widgets). El marco QML solo lo crean las pruebas y `tools/ui_compara.py`. Para verlo, usa el guion de `COMO_SE_TRABAJA_QML.md`, § 3.
 2. **El motor es el de siempre.** Las pantallas usan el motor y la base de datos reales. Los números de la maqueta (`docs/ux/maqueta/proto.html`) son de ejemplo y no se han copiado.
 3. **La CI no ha corrido en esta rama.** Los flujos de GitHub solo se lanzan con cambios en `main`, con una PR hacia `main` o a mano. Lo probado se ha probado en local.
-4. **`main` ha avanzado mucho por su cuenta.** La rama tiene 95 commits que no están en `main`, y `main` tiene 352 que no están en la rama. Una fusión de prueba (`git merge-tree`) da **68 ficheros en conflicto** (§ 6).
+4. **`main` (`731d46a`) ya está dentro de la rama** desde el 2026-12-23. Falta el paso contrario: llevar la rama a `main` (§ 6).
 5. **Nada de esto está certificado.** «Hecho» quiere decir: escrito, con pruebas propias que pasan y mirado en pantalla. No quiere decir igual que la maqueta en cada píxel ni correcto en todos los casos.
 
 ## 2. Tamaño
@@ -21,7 +21,7 @@ Foto del **2026-12-23**, rama `ui/qml-base`, código en `fd178a6`. Los recuentos
 | Objetos Python a la vista de QML | 73 (`nav` y 72 puentes) |
 | Pruebas `tests/test_qml_*.py` | 71 ficheros |
 | Migraciones nuevas | 037 calendario, 038 proyectos, 039 informes, 040 errores, 041 biblioteca, 042 práctica |
-| Diferencia con el punto común con `main` | 1031 ficheros, 154 056 líneas añadidas y 4341 quitadas |
+| Diferencia con `main` (`731d46a`) | 1091 ficheros, 155133 líneas añadidas, 4302 quitadas |
 
 ## 3. Pantallas
 
@@ -87,7 +87,7 @@ Casi nada de Estados, Tiempos y Asíncronos estaba en la maqueta: se añadió pe
 - Cada pantalla tiene pruebas que la abren, pulsan y escriben, con cualquier aviso de QML contado como fallo.
 - Los servicios de `application/` tienen pruebas propias, contra cuentas hechas de otra manera cuando se ha podido.
 - Hay ejercicios publicados pasados por el motor (regla 11 de `AGENTS.md`). Los casos y su resultado están en las matrices: `docs/labs/DIGITAL_DL*_MATRIX.md`, `DIGITAL_VALIDACION_OFICIAL.md`, `CIRCUITS_VALIDACION_OFICIAL.md`, `MATHLAB_VALIDACION_OFICIAL.md` y `AEROSPACE_VALIDACION_OFICIAL.md`.
-- Última pasada de todas las pruebas de pantalla: 2026-12-23, los 71 ficheros `tests/test_qml_*.py` y `tests/test_architecture.py`, en Linux sin pantalla. Fallaron dos casos de `test_qml_studies.py`, a 640 px. La pantalla estaba bien: la prueba medía lo que un selector deslizante deja oculto como si se saliera. Se corrigió la medida (`_overflowing`, en `tests/test_qml_subjects.py`), que ahora comprueba el marco del selector, y se repitieron todas las pruebas que la usan: pasan.
+- Última pasada de todas las pruebas de pantalla: 2026-12-24, los 71 ficheros `tests/test_qml_*.py`, tras traer `main`, en Linux sin pantalla. Fallaron tres casos: dos de `test_qml_calculators.py` (el motor ganó 20 calculadoras que la app no tiene, § 5) y uno de `test_qml_filter_design.py`, que agotó la espera con la máquina cargada y pasa al repetirlo solo.
 
 **Sin comprobar**
 
@@ -99,13 +99,16 @@ Casi nada de Estados, Tiempos y Asíncronos estaba en la maqueta: se añadió pe
 
 **Pruebas que ya fallaban o tardan demasiado, ajenas a este trabajo**
 
-Vistas durante la rama; `main` tiene después un arreglo de pruebas (`cebfd4b`) que puede resolver algunas. Compruébalo antes de darlas por tuyas.
+Vistas durante la rama o al fusionar. Compruébalo antes de darlas por tuyas.
 
 - `test_fisica_informe_snapshot` (snapshots dorados), `test_mathlab_auditoria_2026_10_09` (`test_graficas_all…`), `test_mathlab_validacion_oficial` (`upc_2021_06_01`), dos de `test_mathlab_svd_exacta`.
 - `test_f8p5_satcom` (p5037 y p5038), `test_aero_maniobras::test_new_modules_no_dangerous_or_ui_imports`.
 - `test_circuits_ci16_distribucion` (2), `test_circuits_ci6_control::test_simulation_report`, 4 de `mosfet_nivel2`, `e01_z04` y `e04_z03`.
 - 12 de `test_dl13_*` (idioma, mensajes, textos y rendimiento) y las que miden tiempos.
 - `test_mathlab_s4_abel_edo::test_inversa_quintica_calculadora_forma` pasa de 25 minutos.
+- `test_math_fidelity` no arranca: falta `tests/data/formulas.tex`, igual en `main`.
+- `test_aero_ui_advanced` no libera sus ventanas y pasa de 10 GB: córrelo por trozos.
+- `test_dl7_cierre::test_muestrame_por_que_en_las_pestanas` falló una vez dentro de una tanda larga y sola pasa: sin aclarar.
 
 ## 5. Lo que queda, por orden sugerido
 
@@ -117,7 +120,7 @@ Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas**
 4. **Informes, NX-3**: si una fuente tiene parte alterna, la netlist del informe enseña líneas internas `*@ …`. NX-4 (si compila el LaTeX con `∠`) y NX-6 (informes fuera de Circuitos), sin hacer.
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
 6. **Aeroespacial**: las pantallas llaman al motor sin pasar por un servicio de `application/` (AE-11).
-7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
+7. **Circuitos**: 20 calculadoras que trajo `main` y no salen en la app nueva (la lista, en `PENDING` de `tests/test_qml_calculators.py`: hay que darles ejemplo, nombres y símbolos); foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
 8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; abrir VCD y leer UART, SPI e I²C; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
 9. **Señales**: `windows.analyze_window` usa una fórmula aproximada para Kaiser; los resultados de Laplace y Z no se normalizan.
 10. **Matemáticas**: pasos muy cortos en ecuaciones de grado 3 o más. `mathlab_bridge.py` no está conectado.

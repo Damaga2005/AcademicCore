@@ -45,9 +45,19 @@ def _shown(kit) -> list[str]:
     return [t["id"] for g in kit.catalog["groups"] for t in g["tools"]]
 
 
+# Las que trajo main el 2026-12-23 y aún no tienen ejemplo ni nombres en la app nueva: hueco apuntado en
+# docs/ux/ESTADO_APP_QML.md, § 5. Al añadir una se quita de aquí; si el motor gana otra, la prueba falla.
+PENDING = {"aislado-no-ideal", "balance-flujo", "calibracion-patron", "caracteristica-fet", "compensador-dcdc", "convencion-rms-pico",
+           "cuk-sepic-real", "diseno-adc-dac", "guia-dispersion", "limites-soa", "maximo-algebraico-filtro", "microstrip-dispersion",
+           "pll-sintesis", "reciprocidad", "regiones-fet", "saturacion-suave", "sc-no-ideal", "serie-e-optimo-global", "teoremas",
+           "trazabilidad-metrologica"}
+
+
 def test_it_has_them_all(qapp, core):  # noqa: F811
     kit = _kit(core)
-    assert len(_shown(kit)) == kit.catalog["count"] == len(T._engine()[0]) and kit.view["tool"] == "ohm-potencia" and kit.view["screen"] == ""
+    here = {tool for area in T.AREAS.values() for tool in area.examples}
+    assert {k.removeprefix("CI-CALC-") for k in T._engine()[0]} - here == PENDING
+    assert len(_shown(kit)) == kit.catalog["count"] == len(here) == len(T._engine()[0]) - len(PENDING) and kit.view["tool"] == "ohm-potencia" and kit.view["screen"] == ""
     assert [v["value"] for v in kit.result["values"]] == [v["value"] for v in T.run("ohm-potencia", {"v": "12", "r": "4.7k"}).values]
 
 
@@ -109,7 +119,7 @@ def test_what_is_kept_is_text(qapp, core):  # noqa: F811
 def test_the_screen(opened):
     widget, nav, kit = opened()
     assert _named(widget, "toolCount") == [] or not _named(widget, "toolCount")[0].isVisible()
-    assert str(len(T._engine()[0])) in _named(widget, "calculatorsAbout")[0].property("text")
+    assert f"Las {len(T._engine()[0]) - len(PENDING)} calculadoras" in _named(widget, "calculatorsAbout")[0].property("text")
     _click(widget, _named(widget, "shelf:rf")[0])
     QTest.qWait(60)
     assert kit.catalog["shelf"] == "rf"

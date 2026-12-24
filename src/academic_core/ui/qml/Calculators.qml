@@ -11,7 +11,7 @@ PageFlick {
         width: root.room
         spacing: 4
         AcText { text: "Calculadoras"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-        AcText { objectName: "calculatorsAbout"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Las " + kit.catalog.count + " del motor, cada una con un ejemplo que puedes cambiar: resultado, pasos, convención y hasta dónde vale. Para un circuito entero, «Resolver»." }
+        AcText { objectName: "calculatorsAbout"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Las " + kit.catalog.count + " calculadoras, cada una con un ejemplo que puedes cambiar: resultado, pasos, convención y hasta dónde vale. Para un circuito entero, «Resolver»." }
     }
     Flow {
         width: root.room
