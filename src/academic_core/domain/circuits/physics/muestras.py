@@ -503,7 +503,6 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "C0_pF": 88.5,
         "V0": 12.0,
         "area_m2": 0.01,
-        "d_m": 0.001,
         "kappa": 2.0,
     },
     "indicador_capacitiu_combustible": {
@@ -1126,7 +1125,6 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "corriente_I_A": 2.0,
     },
     "calculadora_induccio_i_acoblament_general": {
-        "L": 1.0,
         "tipo": "espira_giratoria_solenoide",
         "n_espiras_por_metro": 1000.0,
         "I_solenoide_A": 2.0,

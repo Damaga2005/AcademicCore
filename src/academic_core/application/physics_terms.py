@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
+from academic_core.application.physics_wording import well_said
 from academic_core.domain.circuits.physics.unidades import SUFIJOS as UNITS
 from academic_core.domain.circuits.physics.unidades import partir_clave
 
@@ -51,6 +52,10 @@ for _line in _SHORT.strip().splitlines():
 
 #: El mismo símbolo, otra cosa: «operación clave nombre|unidad».
 _AT = """
+inversio_parametres_ona_plana_i_potencia campo_por_a Campo que multiplica a la incógnita a|
+inversio_parametres_ona_plana_i_potencia direccion_por_c Dirección que multiplica a la incógnita c|
+ona_plana_condicions_contorn_fase_i_polaritzacio campo_por_A Campo que multiplica a la incógnita A|
+calculadora_moviment_circular_mcu_mcua theta0_deg Ángulo inicial|°
 analisis_datos_discretos_1d t Tiempos|s
 analisis_datos_discretos_1d x Posiciones|m
 integrar_aceleracion_1d alpha Ritmo α de a = α·t (o aceleración constante)|m/s³
@@ -705,7 +710,16 @@ sigma_b_R1_C_m2 Carga ligada por m² en la cara de dentro|C/m²
 sigma_b_R2_C_m2 Carga ligada por m² en la cara de fuera|C/m²
 V1_nou_terra_V Potencial V₁ con la nueva toma de tierra|V
 V2_nou_terra_V Potencial V₂ con la nueva toma de tierra|V
-condensador_amb_dielectric_polaritzacio.E0_V_m Campo sin dieléctrico E₀|V/m
+condensador_amb_dielectric_polaritzacio.E0_V_m Campo de las cargas libres solas E₀|V/m
+condensador_amb_dielectric_polaritzacio.E0_kV_m Campo de las cargas libres solas E₀|kV/m
+condensador_amb_dielectric_polaritzacio.E_d_V_m Campo eléctrico|V/m
+condensador_amb_dielectric_polaritzacio.E_d_kV_m Campo eléctrico|kV/m
+condensador_amb_dielectric_polaritzacio.d_m Separación entre las placas|m
+condensador_amb_dielectric_polaritzacio.d_mm Separación entre las placas|mm
+cuna_sin_rozamiento.alpha_rad Ángulo del plano|rad
+escalfament_termic_pols_electromagnetic.H0_A_mm Campo H₀|A/mm
+escalfament_termic_pols_electromagnetic.E0_kV_m Campo eléctrico E₀|kV/m
+calculadora_moviment_circular_mcu_mcua.alpha_rad_s2 Aceleración angular|rad/s²
 transitori_circuit_rc_carrega_descarrega.V_C_V Tensión del condensador|V
 transitori_circuit_rc_carrega_descarrega.V_R_V Tensión de la resistencia|V
 transitori_circuit_rl_i_superconductivitat.V_L_V Tensión de la bobina|V
@@ -789,7 +803,8 @@ def term(key: str, op: str = "", measured: str = "") -> Term:
     if measured and key in OUT:
         return Term(OUT[key][0], "", OUT[key][1])
     found = _term(key, op, measured)
-    return Term(found.name, "", found.unit) if found.symbol and found.symbol in found.name.split() else found
+    found = replace(found, name=well_said(found.name, rules=(op, key) not in AT and key not in SHORT and key not in ANY))
+    return Term(found.name, "", found.unit) if found.symbol and found.symbol in re.split(r"[ /]", found.name) else found
 
 
 def _term(key: str, op: str, measured: str) -> Term:

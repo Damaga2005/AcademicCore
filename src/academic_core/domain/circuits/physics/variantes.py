@@ -138,7 +138,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
                                                             "UA_WK": 5000.0, "T_caliente_in_K": 350.0, "T_frio_in_K": 300.0}),
     }),
     "pendulo_vertical_huygens": ("modo", {
-        "suelta_con_angulo": ("Se suelta desde un ángulo", None), "vuelta_completa": ("Que dé la vuelta entera", None),
+        "suelta_con_angulo": ("Se suelta desde un ángulo", None), "vuelta_completa": ("Que dé la vuelta entera", {"g": 9.81, "m": 1.0, "R": 1.0}),
     }),
     "precesion_y_rotacion_libre": ("modo", {
         "libre": ("Sólido libre", None),
@@ -304,7 +304,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
         "onda_electromagnetica_plana": ("Onda plana", {"B0": 1.0e-6, "omega": 6.28e7, "eps_r": 1.0, "mu_r": 1.0}),
     }),
     "calculadora_incidencia_oblicua_i_conductors": ("tipo_medio_2", {
-        "dielectrico": ("Sobre un dieléctrico", None), "conductor_perfecte": ("Sobre un conductor perfecto", None),
+        "dielectrico": ("Sobre un dieléctrico", None), "conductor_perfecte": ("Sobre un conductor perfecto", {k: v for k, v in MUESTRAS["calculadora_incidencia_oblicua_i_conductors"].items() if k not in ("n2", "tipo_medio_2")}),
     }),
     "calculadora_guia_ones_rectangular_i_slab": ("modo_operacion", {
         "TE10": ("Modo TE₁₀", None), "TE20": ("Modo TE₂₀", None), "TE01": ("Modo TE₀₁", None), "TE11": ("Modo TE₁₁", None), "TM11": ("Modo TM₁₁", None),
@@ -313,7 +313,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
         "general": ("Onda que entra en el medio", None),
         "muro_estratificado_d": ("Atravesar un muro", {"c": 3.0e8, "frecuencia_hz": 1.0e9, "epsilon_r": 4.0, "tan_delta": 0.05,
                                                       "conductividad_S_m": 0.01, "E0_incidente_V_m": 10.0, "grosor_muro_m": 0.2}),
-        "inversion_diferencia_db": ("Conductividad desde dos grosores", {"c": 3.0e8, "mu_r": 1.0, "frecuencia_hz": 1.0e9, "grosor_grueso_m": 2.0e-5, "grosor_fino_m": 1.0e-5,
+        "inversion_diferencia_db": ("Conductividad desde dos grosores", {"mu_r": 1.0, "frecuencia_hz": 1.0e9, "grosor_grueso_m": 2.0e-5, "grosor_fino_m": 1.0e-5,
                                                                          "delta_atenuacion_dB": 20.0, "longitud_electrodos_m": 0.01, "ancho_electrodos_m": 0.01}),
     }),
     "calculadora_ones_estacionaries_tubs": ("sistema", {

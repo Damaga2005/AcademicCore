@@ -57,7 +57,9 @@ LOG10_E = math.log10(math.e)         # ~0.43429448
 
 def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor para medios disipativos, atenuación y reflexión con pérdidas."""
-    c_light = num(entrada, "c")
+    modo = str(req(entrada, "modo")).lower()
+    # con dos grosores se despeja la conductividad y la velocidad de la luz no entra
+    c_light = C_LIGHT if entrada.get("c") is None and (modo == "inversion_diferencia_db" or "delta_atenuacion_dB" in entrada) else num(entrada, "c")
     if entrada.get("k0_rad_m") is not None:
         frecuencia = num(entrada, "k0_rad_m") * c_light / (2.0 * math.pi)
     else:
@@ -68,7 +70,6 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     k0 = omega / c_light
     lambda0 = c_light / frecuencia
 
-    modo = str(req(entrada, "modo")).lower()
     if modo not in ("general", "general_semiespacio", "inversion_diferencia_db", "inversion_avalancha_deshielo",
                     "radar_pulsat", "muro_estratificado_d", "conductor_por_decaimiento",
                     "conduccion_equivalente"):

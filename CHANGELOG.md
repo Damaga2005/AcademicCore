@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-24 — Física: datos que sobraban y nombres que se entienden, en la rama `ui/qml-base`
+
+Se ha movido cada dato numérico de cada caso de cada operación para ver cuáles no cambian nada. Salieron estos:
+
+- Condensador con dieléctrico: pedía la separación de las placas además de la capacidad y el área, que ya la fijan, y la ignoraba. El formulario ya no la pide; si llega y no cuadra (más de un 2 %), se avisa.
+- Onda plana: pedía ω y no hacía nada con ella. Ahora da la frecuencia, el número de onda y la longitud de onda. Pulso electromagnético: da su longitud en el espacio, y ya no enseña «alcance de radar 0 m» ni «calentamiento 0 K» si nadie los pide.
+- Espira en un solenoide, incidencia sobre un conductor perfecto, péndulo que da la vuelta y conductividad por dos grosores: ya no piden un dato que no cuenta.
+- Quedan algunos a propósito, porque que no cuenten es lo que se aprende (la masa o el radio al rodar por un plano).
+
+Nombres (`physics_wording.py`): unos 500 resultados y datos salían con el identificador a medio traducir («Factor E₀ vs B₀», «Batería connectada», «Velocidade 1», «Vector de Poynting media»). Ahora se dicen en castellano. El calor y el trabajo del ciclo Otto llevaban culombios o nada: van en julios. Un resultado infinito se avisa por su nombre. En el condensador, «Campo sin dieléctrico» era el campo de las cargas libres solas, que con la pila conectada no es el que había antes: se llama así.
+
+Pruebas: `tests/test_physics_desk.py`.
+
 ## 2026-12-24 — Matemáticas: datos que se ignoraban y resultados mal escritos, en la rama `ui/qml-base`
 
 Corregido en el motor. Estos casos daban la respuesta de otro problema, y con el sello «Verificado»:

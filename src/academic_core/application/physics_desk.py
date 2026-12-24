@@ -17,6 +17,7 @@ from academic_core.application.math_text import pretty
 from academic_core.application.physics_catalog import TITLES
 from academic_core.application.physics_charts import chart
 from academic_core.application.physics_sketches import sketch
+from academic_core.application.physics_wording import VALUES, well_said
 from academic_core.application.physics_terms import OUT, SURE, WORDS, Term, symbol, term, unit_text, warm
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.desarrollo import desarrollo
@@ -29,6 +30,8 @@ _QUANTITY = re.compile(rf"\s*({_NUMBER})\s*(?:(?:[·x×*]\s*)?10\s*\^\s*\(?([-+]
 _UP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
 _HIDDEN = ("modo", "submodo", "mode", "tipo", "tipus")
 _DELTA = re.compile(r"(delta|salto|incremento|gradiente|diferencia)_t(emp\w*)?(_|$)", re.IGNORECASE)
+#: Vectores complejos: una fila por componente, con su parte real y su parte imaginaria.
+_PHASOR = re.compile(r"[EHDB]\d?(_|$)|campo_(por|fijo)|corriente_superficial")
 KPIS = 4
 
 
@@ -100,6 +103,8 @@ def _term(op: str, path: str, entry: dict | None = None) -> Term:
     if up and last in ("re", "im"):                          # un dato complejo: qué parte es, de qué, y en la unidad del dato
         whole = _term(op, ".".join(up), entry)
         return replace(whole, name=f"{whole.name}, parte {'real' if last == 're' else 'imaginaria'}")
+    if up and up[-1].startswith("coeficientes") and re.fullmatch(r"(?:[xyz]\d?)+|c", last):       # los de un polinomio: «x2» es el que va con x²
+        return Term("Término constante" if last == "c" else "Coeficiente de " + re.sub(r"\d", lambda m: "⁰¹²³⁴⁵⁶⁷⁸⁹"[int(m[0])], last))
     return warm(term(_key(path), op), entry or {})
 
 
@@ -128,7 +133,7 @@ def _lower(name: str) -> str:
 def _one(name: str) -> str:
     """«Fuerzas conocidas» → «Fuerza conocida», para numerarlas."""
     head = re.match(r"[^(]*?(?= de | que |\s*\(|$)", name)[0]
-    single = " ".join(re.sub(r"ones$", "ón", w) if w.endswith("ones") else re.sub(r"les$", "l", w) if w.endswith("les") else w[:-1] if w.endswith("s") else w for w in head.split())
+    single = " ".join(re.sub(r"ones$", "ón", w) if w.endswith("ones") else re.sub(r"les$", "l", w) if w.endswith("les") else re.sub(r"des$", "d", w) if w.endswith("dades") else w[:-1] if w.endswith("s") else w for w in head.split())
     return single + re.sub(r"^ que (entra|sale)n", r" que \1", name[len(head):])
 
 
@@ -150,12 +155,14 @@ def fields(op: str, entry: dict, case: str = "") -> list[dict]:
                 walk(f"{path}.{k}", v, t.name)
         elif kind == "rows":
             out.append(row | {"value": str(len(value))})
+            phasor = _PHASOR.match(key) and len(value) == 3 and all(isinstance(x, (list, tuple)) and len(x) == 2 for x in value)
             for i, item in enumerate(value):
                 if isinstance(item, dict):
                     for k, v in item.items():
                         walk(f"{path}.{i}.{k}", v, f"{_one(t.name)} {i + 1}")
                 else:
-                    out.append(row | {"path": f"{path}.{i}", "kind": "list", "label": f"{_one(t.name)} {i + 1}", "group": t.name, "value": _text(item)})
+                    label = f"{t.name}, en {'xyz'[i]}: parte real; imaginaria" if phasor else f"{_one(t.name)} {i + 1}"
+                    out.append(row | {"path": f"{path}.{i}", "kind": "list", "label": label, "group": t.name, "value": _text(item)})
         elif kind == "bool":
             out.append(row | {"on": value, "value": "sí" if value else "no"})
         else:
@@ -329,7 +336,8 @@ def _say(v: object) -> str:
     if isinstance(v, (list, tuple)):
         few = [_say(x) for x in v[:12]]
         return "(" + "; ".join(few) + (f"; … {len(v)} valores" if len(v) > 12 else "") + ")"
-    return _words(v) if re.fullmatch(r"\w+", str(v)) else _line(str(v))
+    said = _words(v) if re.fullmatch(r"\w+", str(v)) else _line(str(v))
+    return VALUES.get(said, said)
 
 
 def _numbers(entry: object) -> list[float]:
@@ -341,6 +349,13 @@ def _numbers(entry: object) -> list[float]:
 
 
 def _named(op: str, path: str, unit: str) -> Term:
+    t = _plainly_named(op, path, unit)
+    if not unit and re.search(r"_J\.(?:\w+\.)?(?:Q|W|dU|delta_U)$", path):       # la unidad va en el nombre del grupo: «procesos_J.….Q»
+        t = replace(t, unit="J")
+    return replace(t, name=well_said(t.name, rules=False))
+
+
+def _plainly_named(op: str, path: str, unit: str) -> Term:
     parts = path.split(".")
     if known := SURE.get(f"{op}.{path}") or SURE.get(path) or SURE.get(parts[-1]):
         return Term(known[0], "", known[1])
@@ -430,12 +445,23 @@ def _worked(op: str, entry: dict, r) -> tuple[dict, ...]:
     return tuple(s | {"after": ""} for s in found) + tuple({"title": t, "before": "", "after": "", "why": "", "lines": lines, "conditions": ""} for t, lines in more)
 
 
+def _warning(op: str, text: str) -> str:
+    """Los avisos del motor nombran los resultados por su clave: aquí, por su nombre."""
+    if not (m := re.match(r"(resultado infinito en|no definido con estos datos \(se omite\):) ([\w., ]+?)(?:: .*)?$", text)):
+        return _line(text)
+    names = ", ".join(f"«{_named(op, k, '').name}»" for k in m[2].split(", "))
+    many = ", " in m[2]
+    if m[1].startswith("no"):
+        return f"{names}: {'no tienen' if many else 'no tiene'} valor con estos datos"
+    return f"{names}: {'salen infinitos' if many else 'sale infinito'}. Es un caso límite, o hay un dato que no puede ser"
+
+
 def solve(op: str, entry: dict, case: str = "") -> Solved:
     r = _run(op, entry)
     found = rows(op, entry, r.valores, r.unidades)
     level, name, why = _SEALS.get(r.sello.verdict, ("warn", _words(r.sello.verdict), "El motor no lo da por comprobado"))
     hyps = tuple(hypothesis(h) for h in r.hipotesis)
-    return Solved(op, case, entry, found, _best(found, op), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_line(str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
+    return Solved(op, case, entry, found, _best(found, op), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_warning(op, str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
 
 
 def _written(formula: str) -> str:

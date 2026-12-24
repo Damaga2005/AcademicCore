@@ -471,7 +471,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
 
     # Calentamiento calorimétrico por absorción de pulso
     # Q = m * c_e * Delta_T = U_absorbida
-    delta_T = 0.0
+    delta_T = None
     if "masa_kg" in entrada and "calor_especifico_J_kg_K" in entrada:
         masa = float(entrada["masa_kg"])
         ce = float(entrada["calor_especifico_J_kg_K"])
@@ -498,8 +498,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
 
     # Radar con atenuación exponencial de Beer-Lambert (alpha en Np/m)
     # U_rx = U_tx * R_target * exp(-4 alpha L)
-    alcance_maximo_L = 0.0
-    frecuencia_no_ambigua_max = 0.0
+    radar = {}                                              # solo si se pregunta por él: sin sus datos no hay alcance que dar
     if "alpha_Np_m" in entrada and "umbral_recepcion_J" in entrada:
         alpha = float(entrada["alpha_Np_m"])
         u_min = float(entrada["umbral_recepcion_J"])
@@ -507,11 +506,13 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
         area_antena = num(entrada, "area_antena_rx_m2")
         # Energía interceptada inicial
         u_tx_captable = Up * (area_antena / area_haz)
+        alcance_maximo_L = frecuencia_no_ambigua_max = 0.0
         if alpha > 0 and u_min > 0 and u_tx_captable * rho_target > u_min:
             alcance_maximo_L = (1.0 / (4.0 * alpha)) * math.log((u_tx_captable * rho_target) / u_min)
             tiempo_vuelo_ida_vuelta = 2.0 * alcance_maximo_L / v
             if tiempo_vuelo_ida_vuelta > 0:
                 frecuencia_no_ambigua_max = 1.0 / tiempo_vuelo_ida_vuelta
+        radar = {"alcance_maximo_radar_m": alcance_maximo_L, "frecuencia_no_ambigua_max_hz": frecuencia_no_ambigua_max}
 
     camino_a = Up
     camino_b = P_pk * duracion_efectiva
@@ -544,9 +545,9 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
             "campo_E_pico_V_cm": E_pk * 0.01,
             "campo_H_pico_A_m": H_pk,
             "campo_H_pico_mA_cm": H_pk * 10.0,
-            "alcance_maximo_radar_m": alcance_maximo_L,
-            "frecuencia_no_ambigua_max_hz": frecuencia_no_ambigua_max,
-            "incremento_termico_K": delta_T,
+            "longitud_pulso_m": v * T_fwhm,
+            **radar,
+            **({} if delta_T is None else {"incremento_termico_K": delta_T}),
         },
         "unidades": {
             "T_fwhm_s": "s",
@@ -557,6 +558,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
             "fluencia_J_m2": "J/m2",
             "campo_E_pico_V_m": "V/m",
             "campo_H_pico_A_m": "A/m",
+            "longitud_pulso_m": "m",
             "alcance_maximo_radar_m": "m",
             "frecuencia_no_ambigua_max_hz": "Hz",
             "incremento_termico_K": "K",
