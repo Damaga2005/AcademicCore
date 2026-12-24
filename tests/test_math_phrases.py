@@ -25,7 +25,7 @@ def solved(text: str) -> list[str]:
     # sumas
     ("∑_{n=1}^{oo} 1/n^2", "1/6·π² ≈ 1,64493406685"), (r"\sum_{k=1}^{n} k^2", "n·(2·n + 1)·(n + 1)/6"), ("suma de k desde k=1 hasta n", "n·(n + 1)/2"), ("suma de 1/n^2", "1/6·π² ≈ 1,64493406685"), ("suma de 2^k con k=0 hasta 10", "2047"),
     # derivadas; la r de «derivar» se quedaba dentro de la función
-    ("derivar x^2*sen(x)", "cos(x)·x² + 2·sen(x)·x"), ("derivada parcial de x^2*y^3 respecto a x", "2·x·y³"), ("d^2/dx^2 sen(x)", "-sen(x)"),
+    ("derivar x^2*sen(x)", "x·(x·cos(x) + 2·sen(x))"), ("derivada parcial de x^2*y^3 respecto a x", "2·x·y³"), ("d^2/dx^2 sen(x)", "-sen(x)"),
     # aritmética
     ("5!", "120"), ("mcm(4, 6)", "12"), ("es primo 97", "97 es primo"), ("factoriza 360", "360 = 2^3·3^2·5"), ("20% de 50", "10"), ("log en base 2 de 8", "3"), ("raíz cúbica de 27", "3"), ("sen(30°)", "1/2"), ("binomial(10,3)", "120"), ("2^10 mod 7", "2^10 ≡ 2 (mod 7)"),
     ("inverso de 3 módulo 11", "3⁻¹ ≡ 4 (mod 11)"), ("combinaciones de 5 en 2", "10"),

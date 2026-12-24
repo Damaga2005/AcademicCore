@@ -11,7 +11,7 @@ import re
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
-from academic_core.application.math_phrases_base import AND as _AND, CURVE as _CURVE, VEC as _VEC, Guess, body as _body, counter as _counter, letters as _letters, number as _int, readable, var as _var, vector as _vector
+from academic_core.application.math_phrases_base import AND as _AND, CURVE as _CURVE, VEC as _VEC, Guess, body as _body, coordinates as _coordinates, counter as _counter, letters as _letters, number as _int, readable, var as _var, vector as _vector
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
 from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
@@ -135,7 +135,7 @@ def _extrema(g: dict) -> list[Guess]:
     f = _body(g["f"])
     if g.get("a"):
         return [Guess("extremos_absolutos", {"expr": f, "a": g["a"], "b": g["b"]}, "Los extremos en un intervalo cerrado")]
-    names = _letters(f)
+    names = _coordinates(f)
     return [Guess("multivar", {"calculo": "criticos", "expr": f, "vars": names}, "Los puntos críticos")] if len(names) in (2, 3) else [Guess("estudio", {"expr": f, "var": _var(f), "pide": "extremos"}, "Los máximos y mínimos de una función")]
 
 
@@ -146,7 +146,7 @@ def _wave(g: dict) -> list[Guess]:
 def _several(which: str, why: str):
     def build(g: dict) -> list[Guess]:
         f = _body(g["f"])
-        return [Guess("multivar", {"calculo": which, "expr": f, "vars": _letters(f)}, why)]
+        return [Guess("multivar", {"calculo": which, "expr": f, "vars": _coordinates(f)}, why)]
     return build
 
 
@@ -299,10 +299,13 @@ def _directional(g: dict) -> list[Guess]:
 
 def _gradient_at(g: dict) -> list[Guess]:
     f = re.sub(r"^z\s*=\s*", "", _body(g["f"]))
-    at = _at(_letters(f), g["at"]) or (_at([*_letters(f), "z"], g["at"]) if "z" not in _letters(f) else None)
+    names = _coordinates(f)
+    at = _at(names, g["at"]) or (_at([*names, "z"], g["at"]) if "z" not in names else None)
     if not at:
         return []
-    at.pop("z", None) if "z" not in _letters(f) else None
+    at.pop("z", None) if "z" not in names else None
+    if len(names) < len(_letters(f)):                        # con datos en letras, sin el plano tangente
+        return [Guess("gradiente", {"expr": f, "vars": names}, "Un gradiente")]
     return [Guess("gradiente", {"expr": f, "punto": at}, "El gradiente en un punto" + (", con su plano tangente" if len(at) == 2 else ""))]
 
 
@@ -429,6 +432,8 @@ _RULES = [(re.compile(p), b) for p, b in (
     (rf"volumen\s+(?:de revolucion\s+)?(?:de |al girar )?{_CURVE}(?P<f>.+?){_FROM}(?:,?\s*(?:alrededor del|en torno al|respecto al)?\s*eje\s+(?:o)?(?P<axis>[xy]))?", _volume),
     (rf"{_NAMED}\s+(?:de |del )?{_CURVE}(?P<f>.+?){_FROM}", _extrema),
     (rf"(?:{_NAMED}|puntos criticos)\s+(?:de |del )?{_CURVE}(?P<f>.+)", _extrema),
+    (r"(?:gradiente|(?:las )?derivadas parciales(?: primeras)?)\s+(?:de |del )?(?:la funcion |el campo |el potencial )?(?:\w(?:\([^()]*\))?\s*=\s*)?(?P<f>[^=]+)", lambda g: [Guess("gradiente", {"expr": _body(g["f"]), "vars": _coordinates(_body(g["f"]))}, "Las derivadas parciales, una por variable")] if readable(g["f"]) and _letters(_body(g["f"])) else []),
+    (r"(?:resuelve |resolver )?(?:la )?(?:inecuacion|desigualdad)\s*:?\s*(?P<f>[^<>≤≥]+[<>≤≥][^;,]+)", lambda g: [Guess("resolver_inequidad", _body(g["f"]), "Una desigualdad")]),
     (r"(?:matriz )?(?:hessian[ao])\s+(?:de )?(?P<f>.+)", _several("hessiana", "Una matriz hessiana")),
     (r"(?:derivada|derivacion) implicita\s+(?:de )?(?P<f>.+)", _implicit),
     (r"derivada(?: parcial)?\s+(?:de )?(?P<f>.+?)\s+(?:con respecto|respecto)\s+(?:a|de)\s+(?P<var>[a-z])", _partial),

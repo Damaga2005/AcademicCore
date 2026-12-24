@@ -143,7 +143,7 @@ def _distinto(f: A.Expr) -> str:
     return f"Si {mvexpr_presentacion.pretty(f)} ≠ 0"
 
 
-def reducida(e: A.Expr) -> A.Expr:
+def reducida(e: A.Expr, vueltas: int = 3) -> A.Expr:
     """Lo mismo con cualquier cosa dentro: ln a, √a o eᵃ se tratan como una letra más, y (√a)² es a."""
     atomos: dict[A.Expr, str] = {}
 
@@ -173,7 +173,7 @@ def reducida(e: A.Expr) -> A.Expr:
                 return A.Mul(dentro, b) if sobra else dentro
             return A.Pow(b, k)
         return n
-    for _ in range(3):
+    for _ in range(vueltas):
         atomos.clear()
         tapado = tapa(e)
         de = {v: k for k, v in atomos.items()}

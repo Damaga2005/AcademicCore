@@ -186,7 +186,7 @@ def _row(value: object, label: str = "") -> dict:
     text = re.sub(r"\((\w) - 0\)", r"\1", re.sub(r"(?<=[\[ ,(])'([^']*)'", r"\1", text))
     text = re.sub(r"(\b[a-z])\^1\b", r"\1", text)
     if not label:
-        if m := re.fullmatch(r"(Si [^:;]{2,60}): (\w = .+)", text):         # «Si a = 0: y = …»
+        if m := re.fullmatch(r"(Si [^:;]{2,60}): (\w = .+|.*\S [<>≤≥≠] .+|no hay ninguna solución|vale cualquier \w)", text):         # «Si a = 0: y = …»
             return _row(m[2], m[1])
         m = re.match(r"([^:=;()\[]{2,40}): (.+)$", text) or re.match(r"([^:=;()]*\w{2}[^:=;()]*(?:\([^()=;]*\)|\[[^\]=;]*\])?|[∫∬∭∮][^=;:]*|[A-Z]\[[^\]]*\]) = (.+)$", text)
         if m and len(m[1]) <= 40 and not re.search(r"\b\d", m[1]) and not _formula(text):

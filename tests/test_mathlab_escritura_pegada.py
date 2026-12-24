@@ -62,10 +62,10 @@ def test_the_text_form_says_the_same():
 
 
 @pytest.mark.parametrize(("frase", "sale"), [
-    ("derivada de xy^2 respecto a y", "2·x·y"), ("xy^2 con x=2, y=3", "18"), ("derivada de 2πr", "2·π"), ("integral de πr^2 dr", "1/3·π·r³"), ("derivada de xe^x", "exp(x) + exp(x)·x"), ("e^(iπ)", "-1"),
+    ("derivada de xy^2 respecto a y", "2·x·y"), ("xy^2 con x=2, y=3", "18"), ("derivada de 2πr", "2·π"), ("integral de πr^2 dr", "1/3·π·r³"), ("derivada de xe^x", "exp(x)·(x + 1)"), ("e^(iπ)", "-1"),
     ("integral doble de xy^2 en [0,1]x[0,1]", "1/6"), ("divergencia de (xy^2, yz^2, zx^2)", "∇·F = x² + y² + z²"), ("derivada de v0t+1/2at^2 respecto a t", "a·t + v0"), ("límite de senx/x en 0", "1"),
     ("y''+y=xsenx", "y = C1·cos(x) + C2·sin(x) - 1/4*cos(x)*x^2 + 1/4*sin(x)*x"), ("transformada de laplace de sen(ωt)", "ω/(s² + ω²)"), ("derivada de θ^2 respecto a θ", "2·θ"), ("2ab+3ab", "5·a·b"),
-    ("derivada de x1y1 respecto a x1", "y1"), ("log_3(81)", "4"), ("derivada de (2x+1)^5", "10·(2·x + 1)⁴"), ("derivada de (x²+1)^3", "6·(x² + 1)²·x"), ("derivada de x√x", "3/2·√x"), ("√6·√10", "2·√15"), ("3√2·2√3", "6·√6"),
+    ("derivada de x1y1 respecto a x1", "y1"), ("log_3(81)", "4"), ("derivada de (2x+1)^5", "10·(2·x + 1)⁴"), ("derivada de (x²+1)^3", "6·x·(x² + 1)²"), ("derivada de x√x", "3/2·√x"), ("√6·√10", "2·√15"), ("3√2·2√3", "6·√6"),
     ("2^(x+1)=8", "x = 2"), ("3^(x-1)=9", "x = 3"), ("2^(x+1)=10", "x = ln(5)/ln(2)"), ("4^x-3*2^x+2=0", "x = 0"),
     ("polos de 1/(z^2+1)", "z = i"), ("FF hexadecimal a decimal", "FF en base 16 es 255 en base 10"), ("x^2-4 factoriza", "(x - 2)·(x + 2)"), ("cos(60 grados)", "1/2"), ("producto de n de 1 a 5", "120"), ("3 1/2 + 1", "9/2"),
     ("serie de taylor de ln(1+x) hasta x^3", "x - 1/2·x² + 1/3·x³"), ("1.234,5 + 1", "2471/2"), ("1.000.000 / 4", "250000"), ("demuestra que sen2x=2senxcosx", "Sí"),

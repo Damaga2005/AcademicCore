@@ -298,10 +298,10 @@ def _walk_all(e: mx.Expr):
         yield from _walk_all(e.expr)
 
 
-def gradient(expr: mx.Expr, trace: Trace | None = None) -> dict[str, mx.Expr]:
-    """Partial derivative of ``expr`` in every free variable."""
+def gradient(expr: mx.Expr, trace: Trace | None = None, names: list[str] | None = None) -> dict[str, mx.Expr]:
+    """Partial derivative of ``expr`` in every free variable, or only in ``names``."""
     trace = trace if trace is not None else Trace()
-    names = sorted(mx.variables(expr))
+    names = sorted(names or mx.variables(expr))
     out: dict[str, mx.Expr] = {}
     for name in names:
         out[name] = differentiate(expr, name, trace)

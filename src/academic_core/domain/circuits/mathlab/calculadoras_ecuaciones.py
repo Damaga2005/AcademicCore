@@ -542,6 +542,12 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import pasos_ecuacion, pasos_grado_alto, pasos_polinomio, pasos_trigonometrica, raices, raices_lejanas
 
     if mvexpr_walk.variables(expresion) - {var}:
+        if isinstance(expresion, expresiones_ast.Sub) and any(isinstance(x, expresiones_ast.Call) and x.name == "abs" and var in mvexpr_walk.variables(x) for x in (expresion.left, expresion.right)):
+            from academic_core.domain.circuits.mathlab import desigualdad_con_letras
+
+            cs = desigualdad_con_letras.casos(expresion.left, expresion.right, "=", var, trace)
+            ok, detalle = desigualdad_con_letras.comprueba(cs, [(expresion.left, expresion.right, "=")], var)
+            return _finalizar(peticion, trace, desigualdad_con_letras.escribe(cs, var), aproximado=None, sello=V.Seal(V.VERIFIED if ok else V.DISCREPANT, "puesta en la ecuación con números en las letras", detalle))
         despejada = _despeja(expresion, var, trace)
         if despejada is not None:
             return _finalizar(peticion, trace, despejada[0], aproximado=None,
@@ -606,7 +612,10 @@ def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
         var = str(entrada.get("var") or "x")
     else:
         texto_ineq, var = str(entrada), "x"
-    if len(varias := inequaciones_varias.separa(texto_ineq)) > 1:
+    varias = inequaciones_varias.separa(texto_ineq)
+    if (con_letras := _por_casos(peticion, varias or [texto_ineq], var)) is not None:
+        return con_letras
+    if len(varias) > 1:
         return _varias_a_la_vez(peticion, varias, var)
     trace = Trace()
     trace.metodo(
@@ -647,6 +656,25 @@ def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
                       aproximado=None, sello=sello,
                       avisos=("solución vacía" if solucion.vacia else "") and
                       ("solución vacía",) or ())
+
+
+def _por_casos(peticion: C.Peticion, textos: list[str], var: str) -> C.Resultado | None:
+    """a·x + b > 0 con a y b letras: una solución por cada caso; None si no hay más letras que la incógnita."""
+    from academic_core.domain.circuits.mathlab import desigualdad_con_letras, inequaciones_base
+
+    partes = []
+    for texto in textos:
+        signo, izquierda, derecha = inequaciones_base._separa(texto.replace("≤", "<=").replace("≥", ">="))
+        partes.append((mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha), signo))
+    letras = {v for i, d, _s in partes for v in mvexpr_walk.variables(i) | mvexpr_walk.variables(d)}
+    if not letras - {var}:
+        return None
+    if var not in letras or any(s == "=" for _i, _d, s in partes):
+        raise C.error("BAD_INPUT", f"{'hay letras' if len(letras - {var}) > 1 else 'hay una letra'} sin valor ({', '.join(sorted(letras - {var}))}): esto solo se puede calcular con números")
+    trace = Trace()
+    cs = desigualdad_con_letras.casos(*partes[0], var, trace) if len(partes) == 1 else desigualdad_con_letras.cadena(partes, var, trace)
+    ok, detalle = desigualdad_con_letras.comprueba(cs, partes, var)
+    return _finalizar(peticion, trace, desigualdad_con_letras.escribe(cs, var), aproximado=None, sello=V.Seal(V.VERIFIED if ok else V.DISCREPANT, "se prueba con números en las letras", detalle))
 
 
 def _varias_a_la_vez(peticion: C.Peticion, textos: list[str], var: str) -> C.Resultado:

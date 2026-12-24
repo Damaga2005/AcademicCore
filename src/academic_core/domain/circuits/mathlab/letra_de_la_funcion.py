@@ -52,7 +52,7 @@ FIJA: dict[object, tuple[str, tuple[str, ...]]] = {
 }
 #: aquí una letra de más no es un parámetro: la función no se puede evaluar, y salía «∅», «ninguna raíz» o «u(x, y) = 0» con sello
 SIN_PARAMETROS: dict[object, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "resolver_inequidad": (("x",), ("inequacion",)), "caracteristicas": (("x",), ("expr", "expresion", "f")), ("numericos", "raices"): (("x",), ("expr",)),
+    "caracteristicas": (("x",), ("expr", "expresion", "f")), ("numericos", "raices"): (("x",), ("expr",)),
     ("numericos", "secante"): (("x",), ("expr",)), "edp": (("x", "y"), ("f_arriba", "u_arriba", "u0")),
     ("discreta", "complejidad"): (("n",), ("funciones",)),
 }

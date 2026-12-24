@@ -141,7 +141,8 @@ def suma(T: Termino, n0: int = 1, trace: Trace | None = None) -> mx.Expr:
 
 
 
-def _telescopica(a: mx.Expr, var: str, n0: int, trace: Trace) -> mx.Expr:
+def _en_simples(a: mx.Expr, var: str, n0: int) -> list[tuple[Fraction, Fraction]]:
+    """a(n) = Σ Aᵢ/(n − xᵢ), si se cancela al sumar: [(Aᵢ, xᵢ)]."""
     from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
     from academic_core.domain.circuits.mathlab import raices as RZ
 
@@ -173,6 +174,29 @@ def _telescopica(a: mx.Expr, var: str, n0: int, trace: Trace) -> mx.Expr:
         raise _no("las raíces no difieren en enteros: no telescopa")
     if any(n0 - x <= 0 for _, x in sumandos):
         raise _no("un término anula el denominador dentro del rango de la suma")
+    return sumandos
+
+
+def telescopica_hasta(a: mx.Expr, var: str, n0: int, hasta: mx.Expr, trace: Trace) -> mx.Expr:
+    """Σ_{n=n0}^{N} a(n) = un número − lo que queda sin cancelar al final."""
+    sumandos = _en_simples(a, var, n0)
+    c = max(x for _, x in sumandos)
+    fijo, cola = Fraction(0), {}
+    for coef, x in sumandos:
+        for j in range(int(c - x)):
+            fijo += -coef / (n0 + j - c)
+            cola[j + 1 - c] = cola.get(j + 1 - c, Fraction(0)) + coef
+    suma: mx.Expr = _num(fijo)
+    for d, coef in sorted(cola.items()):
+        if coef:
+            suma = mx.Sub(suma, mx.Div(_num(-coef), mx.Add(hasta, _num(d))))
+    trace.regla("suma.fracciones", "El término se parte: " + " + ".join(f"{mx.pretty(_num(A)) if A > 0 else f'({mx.pretty(_num(A))})'}/{f'({var} {chr(45) if x > 0 else chr(43)} {abs(x)})' if x else var}" for A, x in sorted(sumandos, key=lambda s: -s[1])), why="en fracciones simples se ve qué se cancela")
+    trace.regla("suma.telescopica", f"Quedan los primeros, {fijo}, y los últimos: {mx.pretty(suma)}", why="cada resta se cancela con la suma de un término posterior")
+    return suma
+
+
+def _telescopica(a: mx.Expr, var: str, n0: int, trace: Trace) -> mx.Expr:
+    sumandos = _en_simples(a, var, n0)
     trace.regla("suma.fracciones", "aₙ = " + " + ".join(f"({A})/(n − ({x}))" for A, x in sumandos),
                 why="fracciones simples sobre las raíces del denominador")
     b = min(n0 - x for _, x in sumandos)

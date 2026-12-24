@@ -66,6 +66,13 @@ def letters(text: str, most: str = "xyztuvwabcrsnkpqm") -> list[str]:
     return sorted(seen, key=lambda w: (most.find(w) if w in most else 99, w))
 
 
+def coordinates(text: str) -> list[str]:
+    """Las variables de una función de varias: en ax² + by² son x e y, y a y b son números. Sin dos de x, y, z, todas."""
+    seen = letters(text)
+    usual = [v for v in seen if v in "xyz"]
+    return usual if len(usual) > 1 else seen
+
+
 def _split_products(text: str) -> str:
     """«xy» → «x y»; las funciones, quitadas, también pegadas: «xlnx» → «x x»."""
     def split_(m: re.Match) -> str:
@@ -100,4 +107,4 @@ def counter(text: str, end: object = "") -> str:
     return next((v for v in up if v in found), next((v for v in "knijm" if v in found), var(text)))
 
 
-__all__ = ["AND", "CURVE", "Guess", "VEC", "body", "counter", "letters", "number", "readable", "var", "vector"]
+__all__ = ["AND", "CURVE", "Guess", "VEC", "body", "coordinates", "counter", "letters", "number", "readable", "var", "vector"]

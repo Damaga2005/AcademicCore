@@ -56,6 +56,10 @@ _TOKEN = re.compile(
 )
 
 
+#: letras que se usan para datos, no para funciones: «p(x+1)», «c(t+1)» o «f(a+b)» no se adivinan
+_DATOS = frozenset("abdkmABDKLMRVωc")
+
+
 @dataclass(frozen=True)
 class _Token:
     kind: str
@@ -247,14 +251,18 @@ class _Parser:
 
     def _letra_por_parentesis(self, name: str) -> bool:
         """``x(x+1)``, ``2n(n-1)``: la misma letra dentro, con una cuenta, es un producto; ``f(x)`` o ``x(t+1)`` no se adivinan."""
-        if len(name) > 3 or not name.isalpha() or name in self.nombres:      # ab(a+b) también; con más letras parece una palabra
-            return False
         nivel, dentro = 0, []
         for t in self.tokens[self.pos:]:
             nivel += {"(": 1, ")": -1}.get(t.value, 0) if t.kind == "op" else 0
             dentro.append(t)
             if not nivel:
                 break
+        if any(t.kind == "op" and t.value in "+-" for t in dentro) and not any(t.value == "," for t in dentro):
+            letras = {c for t in dentro if t.kind == "name" and t.value not in _SPELLING_TO_NAME for c in ("y" if re.fullmatch(r"Y\d+__", t.value) else t.value) if c.isalpha()}       # Y0__ es la y de una ecuación diferencial
+            if letras and (name in _DATOS and letras <= _DATOS | {"x", "y"} or name in ("x", "y") and letras <= _DATOS):       # a(b+c), k(x+1), x(a+b)
+                return True
+        if len(name) > 3 or not name.isalpha() or name in self.nombres:      # ab(a+b) también; con más letras parece una palabra
+            return False
         return any(t.kind == "name" and any(c in t.value for c in name) and t.value not in _SPELLING_TO_NAME for t in dentro) and any(t.kind == "op" and t.value not in "()," for t in dentro) and not any(t.value == "," for t in dentro)
 
     def _args(self, tok: _Token, depth: int) -> list[Expr]:

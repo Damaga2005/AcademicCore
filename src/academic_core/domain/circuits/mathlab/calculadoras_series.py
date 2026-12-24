@@ -105,6 +105,8 @@ def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
         fin = mvexpr_valor_exacto.exact_value(N)
         if isinstance(fin, Fraction) and fin.denominator == 1 and 0 <= fin - av <= 1000:
             return _suma_uno_a_uno(peticion, termino, k, int(av), int(fin))
+        if (cancela := _suma_que_se_cancela(peticion, termino, k, int(av), N)) is not None:
+            return cancela
         raise C.unsupported(f"{C.NO_EXACT}: solo términos polinomio·rᵏ (con r racional)")
     coefs = RZ._recorta([Fraction(c) for c in coefs]) or [Fraction(0)]
     d = len(coefs) - 1
@@ -177,6 +179,47 @@ def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
                    f"{bien} valores de N coinciden")
     return _finalizar(peticion, trace, f"Σ_{{{k}={av}}}^{{{mvexpr_presentacion.text(N)}}} {mvexpr_presentacion.text(termino)} = "
                       f"{mvexpr_presentacion.pretty(suma)}", aproximado=None, sello=sello, expr=suma)
+
+
+def _suma_que_se_cancela(peticion: C.Peticion, termino, k: str, a: int, N) -> C.Resultado | None:
+    """Σ 1/(k(k + 1)) hasta n = n/(n + 1); None si los términos no se cancelan."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab import suma_series
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
+    from academic_core.errors import AcademicCoreError
+
+    letras = mvexpr_walk.variables(N)
+    trace = Trace()
+    trace.metodo("suma.telescopica", "fracciones simples: al sumar, casi todo se cancela", why="cada término es una resta de dos vecinos")
+    try:
+        suma = suma_series.telescopica_hasta(termino, k, a, N, trace)
+    except AcademicCoreError:
+        return None
+    if len(letras) != 1:
+        return None
+    razon = P.as_ratio(suma, next(iter(letras)))
+    if razon is None:
+        return None
+    arriba, abajo = (_factoriza_texto(e, next(iter(letras))) or e for e in (P.to_expr(razon.numerator), P.to_expr(razon.denominator)))
+    if isinstance(arriba, expresiones_ast.Div):
+        arriba, abajo = arriba.left, expresiones_ast.Mul(arriba.right, abajo)
+    junta = presentable(expresiones_ast.Div(arriba, abajo))
+    n, bien, directa, hecho = next(iter(letras)), 0, Fraction(0), a - 1
+    for prueba in range(a, a + 8):                          # segundo camino: sumar de verdad
+        x = expresiones_ast.Num(Fraction(prueba))
+        fin = mvexpr_valor_exacto.exact_value(mvexpr_walk.substitute(N, n, x))
+        if not isinstance(fin, Fraction) or fin.denominator != 1 or fin < a:
+            continue
+        for j in range(hecho + 1, int(fin) + 1) if fin >= hecho else ():
+            directa += Fraction(mvexpr_valor_exacto.exact_value(mvexpr_walk.substitute(termino, k, expresiones_ast.Num(Fraction(j)))))
+        hecho = int(fin)
+        if mvexpr_valor_exacto.exact_value(mvexpr_walk.substitute(junta, n, x)) != directa:
+            return _finalizar(peticion, trace, mvexpr_presentacion.pretty(junta), aproximado=None, sello=V.Seal(V.DISCREPANT, "suma directa", f"{n} = {prueba}"))
+        bien += 1
+    if not bien:
+        return None
+    return _finalizar(peticion, trace, f"Σ_{{{k}={a}}}^{{{mvexpr_presentacion.text(N)}}} {mvexpr_presentacion.text(termino)} = {mvexpr_presentacion.pretty(junta)}", aproximado=None,
+                      sello=V.Seal(V.VERIFIED, "suma directa para los primeros", f"{bien} valores de {n} coinciden"), expr=junta)
 
 
 def LM_limite_cociente(T) -> Fraction | None:

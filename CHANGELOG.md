@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: derivadas escritas como en clase y desigualdades con letras, en la rama `ui/qml-base`
+
+- Las derivadas salen en una sola fracción, con el denominador factorizado y sin sumandos que se anulan (`derivada_presentada.py`): `1/(2x+3)` da `−2/(2x + 3)²` y `ln(x + √(x²+1))` da `1/√(x² + 1)`. El valor es el mismo que antes; cambia cómo se escribe.
+- Desigualdades con letras, con una respuesta por caso (`desigualdad_con_letras.py`): `ax + b > 0`, `x² < a`, `x² + bx + c ≤ 0`, `|x − a| < b`, `1 < x + a < 5`. También `|x − a| = b`. Antes pedían números. Siguen sin salir las que llevan una letra en el x² (`ax² > 1`) y las que no son de grado 1 o 2.
+- `a(b + c)`, `k(x + 1)` y `x(a + b)` se leen como productos; antes daban «a no es una función conocida». `p(x + 1)`, `c(t + 1)` o `f(a + b)` siguen sin adivinarse.
+- En el gradiente, la hessiana y los puntos críticos de `ax² + by²`, las variables son x e y; antes derivaba también respecto a a y b. «Detectar» entiende además «derivadas parciales de…» e «inecuación…».
+- Sumas que se cancelan, hasta n: `Σ 1/(k(k+1)) = n/(n + 1)`. Solo si las raíces del denominador son simples y racionales; `Σ 1/k` se rechaza.
+- Pruebas: `test_mathlab_desigualdades_con_letras.py`, con 40 desigualdades y 60 derivadas al azar comparadas con cuentas numéricas aparte, y las sumas término a término. Pasados además 266 ficheros de pruebas de Matemáticas y Circuitos relacionados: quedaron 2 fallos, uno por escribir el mismo producto en otro orden y otro porque `a·x > 1` ya no se rechaza (cambiadas esas dos pruebas). Sin ejercicios oficiales.
+
 ## 2026-12-24 — Practicar: el circuito de cada ejercicio, dibujado, en la rama `ui/qml-base`
 
 - Corregido: los ejercicios de diodos decían «en el circuito…» sin enseñarlo, y los de amplificador operacional no decían si invierte o no. No se podían resolver. Ahora el circuito sale dibujado y el montaje va también en palabras.

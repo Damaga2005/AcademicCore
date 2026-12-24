@@ -56,7 +56,7 @@ def test_la_letra_que_se_cambia_se_dice():
 
 
 @pytest.mark.parametrize("op, entrada", [
-    ("resolver_inequidad", "a*x > 1"),                                                         # decía «∅»
+    ("resolver_inequidad", "a > b"),                                                           # a*x > 1 decía «∅»; ahora sale por casos
     ("caracteristicas", {"f": "a*sin(x)"}),                                                    # decía «amplitud 1 (exacta)»
     ("numericos", {"calculo": "raices", "expr": "a*x^2-1", "a": -2, "b": 2}),                  # decía «ninguna raíz»
     ("edp", {"tipo": "laplace", "a": 1.0, "b": 1.0, "f_arriba": "sin(pi*w)"}),                 # decía «u(x, y) = 0»

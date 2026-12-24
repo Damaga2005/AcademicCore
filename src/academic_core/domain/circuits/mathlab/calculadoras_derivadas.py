@@ -22,6 +22,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _presentable,
     con_discrepancia,
 )
+from academic_core.domain.circuits.mathlab.derivada_presentada import en_clase
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 
@@ -65,7 +66,7 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
         actual = expr
         for i, v in enumerate(lista):
             previa = actual
-            actual = _presentable(D.differentiate(actual, str(v), trace), trace, profunda=True)
+            actual = en_clase(_presentable(D.differentiate(actual, str(v), trace), trace, profunda=True), str(v))
             sello = D.verify_derivative(previa, actual, str(v))
             if sello.verdict == V.DISCREPANT:
                 break
@@ -74,7 +75,7 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
     derivada = D.differentiate(expr, variables, trace)
     sello = D.verify_derivative(expr, derivada, variables)
     _objetivo_declarado(trace, "derivar")
-    derivada = _presentable(derivada, trace, profunda=True)
+    derivada = en_clase(_presentable(derivada, trace, profunda=True), str(variables))
     grafica = _grafica_derivada(expr, derivada, variables)
     if isinstance(entrada, dict) and entrada.get("punto") is not None and set(names) <= {variables}:
         return _finalizar(peticion, trace, _en_un_punto(expr, derivada, str(variables), str(entrada["punto"]), trace), aproximado=None, sello=sello, grafica=grafica)
@@ -154,7 +155,10 @@ def _gradiente(peticion: C.Peticion) -> C.Resultado:
                                    "está definido respecto de nada (es el vector nulo en "
                                    "cualquier espacio que se elija)")
     trace = Trace()
-    grad = D.gradient(expr, trace)
+    pedidas = peticion.entrada.get("vars") if isinstance(peticion.entrada, dict) else None
+    if pedidas and not set(map(str, pedidas)) & mx.variables(expr):
+        raise C.error("BAD_INPUT", f"la función no depende de {', '.join(map(str, pedidas))}")
+    grad = D.gradient(expr, trace, [str(v) for v in pedidas] if pedidas else None)
     sellos = {k: D.verify_derivative(expr, v, k) for k, v in grad.items()}
     peor = max(sellos.values(), key=lambda s: {"discrepa": 2, "solo_numerico": 1,
                                                 "verificado": 0}[s.verdict])
@@ -175,7 +179,7 @@ def _gradiente(peticion: C.Peticion) -> C.Resultado:
                                                            "verificado": 0}[s.verdict])
         if peor_exacto.verdict == V.VERIFIED or peor.verdict != V.VERIFIED:
             peor = peor_exacto
-    grad = {k: _presentable(v, trace) for k, v in grad.items()}
+    grad = {k: en_clase(_presentable(v, trace), k) for k, v in grad.items()}
     punto = peticion.entrada.get("punto") if isinstance(peticion.entrada, dict) else None
     if punto:
         return _finalizar(peticion, trace, _gradiente_en(expr, grad, punto, trace), sello=peor)
