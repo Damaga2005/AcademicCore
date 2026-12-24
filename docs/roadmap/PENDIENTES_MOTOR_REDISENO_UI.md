@@ -259,7 +259,7 @@ Comparada a ojo con `python tools/ui_compara.py labs eng` a 1440×900 y 800×900
 
 Diferencias a propósito:
 
-- **Cifras:** salen del motor al abrir la pantalla. Hoy son 128 operaciones de Matemáticas en 12 temas (hay 131 registradas; `ejercicio`, `convencion` y `pulido` no son de ningún tema), 332 de Física en 21 dominios y 223 calculadoras. La maqueta dice 131, 198 en 22 y 210. No se repite «cada una con un ejemplo real», que no está comprobado para las 223.
+- **Cifras:** salen del motor al abrir la pantalla. Hoy son 128 operaciones de Matemáticas en 12 temas (hay 131 registradas; `ejercicio`, `convencion` y `pulido` no son de ningún tema), 332 de Física en 21 dominios y 243 calculadoras. La maqueta dice 131, 198 en 22 y 210. No se repite «cada una con un ejemplo real», que no está comprobado para todas las operaciones.
 - **Búsqueda:** además del nombre y la descripción mira los nombres de las operaciones y calculadoras, y dice cuáles coinciden. En la maqueta «integral», que es su propio ejemplo, no encuentra nada. Los nombres de operación son los identificadores del motor (sin acentos).
 - **«asignar»:** en la maqueta no hace nada; aquí abre un diálogo y guarda la elección en este equipo (`state_store.subject_tools`), con «cambiar» después.
 - **Rejilla:** columnas iguales, y 3, 2 o 1 según el ancho (la maqueta se sale de la ventana a 800 px). Si no caben el nombre de la herramienta y su laboratorio, se ve el nombre.
@@ -722,7 +722,7 @@ Lo que falta:
 
 ##### Dispositivos
 
-Arriba, un banco de curvas con su punto de trabajo; abajo, las 87 calculadoras de semiconductores, diodos y transistores del motor. Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale de la página se comprueba a 1440, 1024, 800 y 640 px con tres curvas y cuatro calculadoras (`tests/test_qml_devices.py`). Todo en Linux sin pantalla, no en Windows.
+Arriba, un banco de curvas con su punto de trabajo; abajo, las 90 calculadoras de semiconductores, diodos y transistores del motor. Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale de la página se comprueba a 1440, 1024, 800 y 640 px con tres curvas y cuatro calculadoras (`tests/test_qml_devices.py`). Todo en Linux sin pantalla, no en Windows.
 
 | Qué | Dónde | Pruebas |
 |---|---|---|
@@ -755,13 +755,13 @@ Lo que falta:
 
 ##### Analógico y filtros
 
-Arriba, un diseñador de filtros; abajo, las 43 calculadoras analógicas del motor (op-amp, etapas, filtros, osciladores y PLL, A/D y D/A, referencias, reguladores y ruido). Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale se comprueba a 1440, 1024, 800 y 640 px con el filtro del ejemplo y cuatro calculadoras. En Linux sin pantalla, no en Windows.
+Arriba, un diseñador de filtros; abajo, las 48 calculadoras analógicas del motor (op-amp, etapas, filtros, osciladores y PLL, A/D y D/A, referencias, reguladores y ruido). Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale se comprueba a 1440, 1024, 800 y 640 px con el filtro del ejemplo y cuatro calculadoras. En Linux sin pantalla, no en Windows.
 
 | Qué | Dónde | Pruebas |
 |---|---|---|
 | Respuesta del filtro montado, bandas, cortes, escalón y tirada de unidades | `domain/circuits/circuits/filtros_respuesta.py` | `tests/test_filter_design.py`: orden contra SciPy en cuatro aproximaciones y cuatro respuestas, y curva contra SciPy en Chebyshev I; op-amp real contra la resolución punto a punto; tirada contra el Monte Carlo del motor con la misma semilla |
 | Diseñador: lo pedido, piezas, si cumple, comparación y netlist | `application/filter_design.py` | la misma: la netlist, leída de nuevo y resuelta, da la respuesta del diseño en ocho casos |
-| Las 43 calculadoras | `application/circuit_tool_analog.py`, `circuit_tool_adapters.py` | `tests/test_circuit_tools.py`: el ejemplo de cada una y otro por cada opción de cada selector, también en Dispositivos |
+| Las 48 calculadoras | `application/circuit_tool_analog.py`, `circuit_tool_adapters.py` | `tests/test_circuit_tools.py`: el ejemplo de cada una y otro por cada opción de cada selector, también en Dispositivos |
 | Puente y pantalla | `ui/qml_filters.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml` | `tests/test_qml_filters.py` |
 
 Más allá de la maqueta, que solo tiene paso bajo Butterworth y Chebyshev con el orden puesto a mano:
@@ -818,7 +818,7 @@ Lo que falta:
 | Qué | Dónde | Pruebas |
 |---|---|---|
 | Presupuesto (GUM) y sorteo de comprobación | `application/uncertainty_budget.py`, sobre `gum.py` y `metrology/o7_montecarlo.py` | `tests/test_uncertainty_budget.py`: los ejemplos publicados GUM H.2 y EA-4/02 S9; V/I contra la cuenta a mano; el sorteo de 4 ejemplos contra 400 000 sorteos de NumPy; sensibilidades contra derivadas a mano; 14 entradas que se rechazan |
-| Las 22 calculadoras de medida y unidades | `application/circuit_tool_measurement.py`, `circuit_tool_adapters.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
+| Las 24 calculadoras de medida y unidades | `application/circuit_tool_measurement.py`, `circuit_tool_adapters.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
 | Puente y pantalla | `ui/qml_budget.py`, `ui/qml/Measurement.qml`, `BudgetBench.qml`, `InputFlow.qml` | `tests/test_qml_budget.py` |
 
 Más allá de la maqueta, que tiene una u por magnitud:
@@ -854,7 +854,7 @@ Lo que falta:
 |---|---|---|
 | Redes de adaptación, línea y banda | `domain/circuits/rf/matching_network.py`, sobre `rf/matching.py` | `tests/test_smith_bench.py`: cada red de 21 cargas y 4 familias, a cuatro frecuencias, contra una cuenta aparte con complejos de Python; los bordes de la banda; tres diseños del libro de Pozar citados de memoria (contraste, no validación oficial) |
 | La carta y el estudio | `application/smith_bench.py` | Lo mismo: la línea con pérdidas contra la cuenta aparte, la rejilla de la carta, las cuatro formas de dar la carga, 18 entradas que se rechazan, y el circuito que va a Resolver, resuelto nodo a nodo |
-| Las 17 calculadoras de RF | `application/circuit_tool_rf.py`, `circuit_tool_adapters_rf.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
+| Las 19 calculadoras de RF | `application/circuit_tool_rf.py`, `circuit_tool_adapters_rf.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
 | Puente y pantalla | `ui/qml_smith.py`, `ui/qml/Rf.qml`, `SmithBench.qml` | `tests/test_qml_smith.py` |
 
 Más allá de la maqueta:
@@ -886,7 +886,7 @@ Lo que falta:
 |---|---|---|
 | Ondas, esfuerzos, pérdidas y pequeña señal del convertidor | `domain/circuits/circuits/convertidor_regimen.py`, sobre `convertidores.py` | `tests/test_converter_bench.py`: un ciclo de buck, boost y buck-boost, en continua y discontinua, contra una simulación aparte (Runge-Kutta en coma flotante con las mallas escritas a mano); la planta del buck contra su divisor de impedancias; el cero del semiplano derecho y la ganancia máxima del boost contra las fórmulas de los libros; el balance de energía en cada estudio |
 | El estudio | `application/converter_bench.py` | Lo mismo: los valores propuestos cumplen el rizado pedido, las tres formas de dar la carga, 19 entradas que se rechazan, y la planta que recibe «Control» |
-| Las 30 calculadoras de energía | `application/circuit_tool_power.py`, `circuit_tool_adapters_power.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
+| Las 35 calculadoras de energía | `application/circuit_tool_power.py`, `circuit_tool_adapters_power.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
 | Puente y pantalla | `ui/qml_converter.py`, `ui/qml/Power.qml`, `ConverterBench.qml` | `tests/test_qml_converter.py` |
 
 Más allá de la maqueta, que calcula tres topologías ideales:
@@ -916,8 +916,8 @@ Lo que falta:
 
 | Qué | Dónde | Pruebas |
 |---|---|---|
-| Las 24 que no estaban en ninguna pantalla: continua, alterna, transitorios y señales | `application/circuit_tool_basics.py`, `circuit_tool_adapters_basics.py` | `tests/test_basic_tools.py`: contra cuentas hechas aparte (complejos de Python, búsqueda completa de parejas de la serie E, simulación paso a paso, exponenciales). `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, y datos absurdos rechazados |
-| La pantalla con las 223 | `ui/qml/Calculators.qml`, `ui/qml_devices.py` (`ToolsBridge`), `application/circuit_tools.py` (`everywhere`, `shelves`) | `tests/test_qml_calculators.py`; una prueba compara la lista con el registro del motor: no falta ninguna |
+| Las 27 que no están en otra pantalla: continua, alterna, transitorios y señales | `application/circuit_tool_basics.py`, `circuit_tool_adapters_basics.py` | `tests/test_basic_tools.py`: contra cuentas hechas aparte (complejos de Python, búsqueda completa de parejas de la serie E, simulación paso a paso, exponenciales). `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, y datos absurdos rechazados |
+| La pantalla con las 243 | `ui/qml/Calculators.qml`, `ui/qml_devices.py` (`ToolsBridge`), `application/circuit_tools.py` (`everywhere`, `shelves`) | `tests/test_qml_calculators.py`; una prueba compara la lista con el registro del motor: no falta ninguna |
 | Integrar un circuito lineal para comprobar | `domain/circuits/circuits/integracion_lineal.py` | Contra soluciones conocidas, también con constantes de tiempo muy separadas |
 
 Más allá de la maqueta, que enseña el resultado guardado de un ejemplo de cada una:
@@ -934,6 +934,7 @@ Del motor, arreglado al conectarlo; **vale también para la app de widgets y cam
 - Se daban por comprobados sin comparar nada: serie y paralelo, divisor, puentes, Millman, τ y las geometrías. Ahora se compara, y una prueba cambia el resultado para ver que lo nota.
 - «RLC con estado inicial» decía que difería a tiempos largos: el integrador explotaba.
 - El error de «Elegir un divisor» era el de la proporción; ahora es el de V_out sobre lo pedido.
+- El 2026-12-24, al añadir las 20 que trajo `main` (`circuit_tool_adapters_design.py`): ancho de banda del PLL de atraso-adelanto, factor de forma y esquinas del SOA estaban mal; y había datos que tiraban la calculadora o la dejaban sin acabar (`tests/test_circuits_calculadoras_revisadas.py`).
 - El valor final por Laplace no salía nunca si había un polo en el origen. Era un fallo de esta rama, de cuando se corrigió el criterio de Routh en «Control».
 
 Lo que falta:

@@ -203,7 +203,7 @@ def calc_limites_soa(
                 raise EntradaInvalida("v_sb > 0, i_sb > 0 y k_sb > 1 son obligatorios")
             if Vsb >= Vmax:
                 raise EntradaInvalida("v_sb debe ser menor que v_max")
-            if V > Vsb:
+            if V >= Vsb:                      # en V_sb mismo el límite ya es I_sb
                 I_lim_sb = Isb * _pow_dec(Vsb / V, Ksb)
                 tr.anade(
                     "segunda_ruptura", "I_sb_lim(V) = I_sb · (V_sb / V)^k_sb",
@@ -259,19 +259,13 @@ def calc_limites_soa(
         limite_activo = min(margenes, key=lambda par: par[1])[0]
 
         # Esquinas de la envolvente SOA (V, I_max(V))
-        v_codo_p = Pmax_ef / Imax
+        def frontera(v: Decimal) -> Decimal:
+            techo = min(Imax, Pmax_ef / v)
+            return techo if Vsb is None or v < Vsb else min(techo, Isb * _pow_dec(Vsb / v, Ksb))
+
         esquinas: list[tuple[Decimal, Decimal]] = [(Decimal(0), Imax)]
-        if v_codo_p < Vmax:
-            esquinas.append((v_codo_p, Imax))
-            if Vsb is not None and Isb is not None and Ksb is not None and Vsb > v_codo_p:
-                i_en_vsb = min(Pmax_ef / Vsb, Isb)
-                esquinas.append((Vsb, i_en_vsb))
-                i_en_vmax = min(Pmax_ef / Vmax, Isb * _pow_dec(Vsb / Vmax, Ksb))
-                esquinas.append((Vmax, i_en_vmax))
-            else:
-                esquinas.append((Vmax, Pmax_ef / Vmax))
-        else:
-            esquinas.append((Vmax, Imax))
+        cortes = {Pmax_ef / Imax, Vmax} | ({Vsb} if Vsb is not None else set())
+        esquinas += [(v, frontera(v)) for v in sorted(cortes) if v <= Vmax]
         esquinas.append((Vmax, Decimal(0)))
 
         tr.anade(

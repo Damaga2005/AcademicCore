@@ -99,6 +99,20 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "mos-lineal.vt": ("V_T", "V", "umbral"), "mos-canal.vt": ("V_T", "V", "umbral"), "margen-mos.vt": ("V_T", "V", "umbral"), "mos-subumbral.n": ("n", "", "factor de pendiente"), "mos-punto.c": ("C", "F/cm²", "capacidad, en vez de φ_s"),
     "mos-vaciamiento.v": ("V_GB", "V", "puerta-sustrato"), "mos-vaciamiento.eps_s": ("ε_r", "", "permitividad relativa"), "inversor-mos.kp": ("K_p", "=A/V²", "I_D = K_p·(V_SG − |V_Tp|)²"), "inversor-cmos-tp.tp": ("t_p", "s", "retardo medio deseado"),
     "bjt-gummel.wb": ("W_B", "µm", "anchura de la base"), "difusion-minoritarios.ancho": ("W", "µm", "anchura, si es corta"), "parasitas.cpi": ("C_π", "F", "o C_gs"), "parasitas.cmu": ("C_μ", "F", "o C_gd"), "is-diodo.v": ("V", "V", "para I y r_d"),
+    "regiones-fet.tipo": ("Transistor", "", "", "MOSFET:MOSFET", "JFET:JFET"), "regiones-fet.polaridad": ("Canal", "", "", "N:N", "P:P"), "regiones-fet.vdd": ("V_DD", "V", ""),
+    "regiones-fet.vg": ("V_G", "V", "en la puerta, desde masa"), "regiones-fet.rd": ("R_D", "Ω", ""), "regiones-fet.rs": ("R_S", "Ω", "de la fuente a masa"),
+    "regiones-fet.k": ("K", "=A/V²", "I_D = K·(V_GS − V_th)²"), "regiones-fet.vth": ("V_th", "V", "umbral; negativo en los de vaciamiento"), "regiones-fet.idss": ("I_DSS", "A", "del JFET"),
+    "regiones-fet.vp": ("V_P", "V", "del JFET"),
+    "caracteristica-fet.tipo": ("Transistor", "", "", "MOSFET:MOSFET", "JFET:JFET"), "caracteristica-fet.vdd": ("V_DD", "V", ""), "caracteristica-fet.rd": ("R_D", "Ω", ""),
+    "caracteristica-fet.k": ("K", "=A/V²", "I_D = K·(V_GS − V_th)²"), "caracteristica-fet.vth": ("V_th", "V", "umbral; negativo en los de vaciamiento"),
+    "caracteristica-fet.idss": ("I_DSS", "A", "del JFET"), "caracteristica-fet.vp": ("V_P", "V", "del JFET"),
+    "limites-soa.tipo": ("Es", "", "", "bjt:Un BJT", "mosfet:Un MOSFET", "diodo:Un diodo"), "limites-soa.v_op": ("V", "V", "en el punto de trabajo"),
+    "limites-soa.i_op": ("I", "A", "en el punto de trabajo"), "limites-soa.i_max": ("I_máx", "A", "de la hoja"), "limites-soa.v_max": ("V_máx", "V", "BV_CEO, V_DS o V_R"),
+    "limites-soa.p_max": ("P_máx", "W", "de la hoja"), "limites-soa.tj_max": ("T_j,máx", "=°C", ""), "limites-soa.t_amb": ("T_a", "=°C", ""),
+    "limites-soa.rth_ja": ("θ_ja", "=K/W", "con T_j,máx, en vez de P_máx"), "limites-soa.bv_cbo": ("BV_CBO", "V", "con β, da BV_CEO"), "limites-soa.beta": ("β", "", ""),
+    "limites-soa.n_avalancha": ("n", "", "exponente de la avalancha"), "limites-soa.v_sb": ("V_sb", "V", "donde empieza la segunda ruptura"), "limites-soa.i_sb": ("I_sb", "A", "la que admite ahí"),
+    "limites-soa.k_sb": ("k", "", "cómo cae: I_sb·(V_sb/V)^k"), "limites-soa.v_gs": ("V_GS", "V", ""), "limites-soa.v_gs_max": ("V_GS,máx", "V", ""),
+    "limites-soa.t_pulso": ("t_p", "s", "si son pulsos: los tres datos"), "limites-soa.duty_pulso": ("D", "", "ciclo de trabajo de los pulsos"), "limites-soa.tau_termica": ("τ_th", "s", "térmica"),
 }
 
 RESULTS: dict[str, tuple[str, str, str]] = {
@@ -125,7 +139,7 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "margen_pos": ("Margen por arriba", "V", ""), "margen_neg": ("Margen por abajo", "V", ""), "tol": ("Error admitido", "", ""), "simetrico": ("Margen simétrico", "", ""),
     # frecuencia
     "fL": ("f_L", "Hz", "constantes de tiempo"), "fH": ("f_H", "Hz", ""), "fL_exacta": ("f_L exacta", "Hz", "circuito completo"), "fH_exacta": ("f_H exacta", "Hz", "circuito completo"), "fH_miller": ("f_H por Miller", "Hz", ""), "fH_ctc": ("f_H por constantes de tiempo", "Hz", ""),
-    "fT": ("f_T", "Hz", "ganancia de corriente 1"), "GBW": ("GBW", "Hz", "ganancia por ancho de banda"), "ancho_banda": ("Ancho de banda", "Hz", ""), "tau_C1": ("τ de C_1", "s", ""), "tau_C2": ("τ de C_2", "s", ""), "tau_CE": ("τ de C_E", "s", ""),
+    "f_T": ("f_T", "Hz", "ganancia de corriente 1"), "f_beta": ("f_β", "Hz", "f_T/β"), "fT": ("f_T", "Hz", "ganancia de corriente 1"), "GBW": ("GBW", "Hz", "ganancia por ancho de banda"), "ancho_banda": ("Ancho de banda", "Hz", ""), "tau_C1": ("τ de C_1", "s", ""), "tau_C2": ("τ de C_2", "s", ""), "tau_CE": ("τ de C_E", "s", ""),
     "miller": ("Factor de Miller", "", "1 + g_m·R'_L"), "Cin": ("C_in", "F", "con efecto Miller"), "C_miller": ("C de Miller", "F", "C_μ vista en la entrada"), "error_fL": ("Error de f_L", "%", "frente a la exacta"), "error_fH": ("Error de f_H", "%", "frente a la exacta"),
     "error_miller": ("Error de Miller", "%", "frente a la exacta"), "error_ctc": ("Error de las constantes de tiempo", "%", "frente a la exacta"),
     # portadores y transporte
@@ -193,6 +207,15 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "portadores.razon": ("Mayoritarios/n_i", "", ""), "ni-temperatura.razon": ("n_i(T₂)/n_i(T₁)", "", ""), "inversor-energia.P": ("P dinámica", "W", ""), "fotorresistencia.cociente": ("R a oscuras/iluminada", "", ""), "desacoplo-mos.cociente": ("A_v en A/A_v en B", "", ""),
     "is-diodo.I": ("I", "A", "a esa tensión"), "is-diodo.rd": ("r_d", "Ω", "a esa tensión"), "jfet-fuente-corriente.P_R": ("P en R", "W", ""), "difusion-minoritarios.perfil": ("Perfil del exceso", "", ""), "cv-dopaje.perfil": ("Perfil de dopado", "", ""),
     "cv-perfil.perfil": ("Perfil de dopado", "", ""), "cv-perfil.N": ("N", "m⁻³", ""), "union-perfil.perfil": ("Perfil", "", ""), "potenciometro-emisor.curva": ("G_v según x", "", ""), "inversor-mos.curva": ("Transferencia", "V", "entrada y salida"),
+    "regiones-fet.region": ("Región", "", ""), "regiones-fet.ID": ("I_D", "A", ""), "regiones-fet.VGS": ("V_GS", "V", ""), "regiones-fet.VDS": ("V_DS", "V", ""),
+    "regiones-fet.regiones": ("Las tres hipótesis", "", ""), "regiones-fet.supuesta": ("Suponiendo", "", ""), "regiones-fet.cumple": ("¿Se cumple?", "", ""),
+    "regiones-fet.soluciones": ("Hay más de una solución", "", ""),
+    "caracteristica-fet.v_in_corte_sat": ("V_in, corte → saturación", "V", ""), "caracteristica-fet.v_in_sat_triodo": ("V_in, saturación → tríodo", "V", ""),
+    "caracteristica-fet.v_out_sat_triodo": ("V_out ahí", "V", ""), "caracteristica-fet.tramos": ("Tramos", "", ""),
+    "limites-soa.dentro_soa": ("¿Es seguro?", "", ""), "limites-soa.violaciones": ("Se pasa en", "", ""), "limites-soa.limite_activo": ("Lo que limita", "", "lo que está más cerca"),
+    "limites-soa.p_op": ("P", "W", ""), "limites-soa.v_max": ("V_máx", "V", ""), "limites-soa.p_max_efectiva": ("P admisible", "W", ""), "limites-soa.zth_efectiva": ("Z_θ", "=K/W", ""),
+    "limites-soa.tj": ("T_j", "°C", ""), "limites-soa.bv_ceo": ("BV_CEO", "V", ""), "limites-soa.margen_v": ("Margen de V", "%", ""), "limites-soa.margen_i": ("Margen de I", "%", ""),
+    "limites-soa.margen_p": ("Margen de P", "%", ""), "limites-soa.esquinas_soa": ("Esquinas del área", "", "entre ellas manda el límite más bajo"),
 }
 
 #: Columnas de las tablas cuyas filas no llevan nombres. Una columna ``@dato`` se rellena con ese dato de entrada.
@@ -203,9 +226,11 @@ TABLES: dict[str, tuple[tuple[str, str], ...]] = {
     "margen-bjt.puntos": (("Punto", ""), ("V_CE", "V"), ("I_C", "A")), "margen-mos.puntos": (("Punto", ""), ("V_DS", "V"), ("I_D", "A")), "inversor-mos.curva": (("v_I", "V"), ("v_O", "V")),
     "red-termica.temperaturas": (("Etapa", ""), ("T", "°C")), "red-termica.foster_equivalente": (("R_i", "K/W"), ("τ_i", "s")),
     "desacoplo-mos.explicacion": (("Magnitud", ""), ("Qué pasa", "")),
+    "caracteristica-fet.tramos": (("Región", ""), ("V_in", ""), ("V_out", "")),
+    "limites-soa.esquinas_soa": (("V", "V"), ("I máxima", "A")),
 }
 
 #: Resultados que repiten, en columnas sueltas, lo que ya está en una tabla de la misma calculadora.
-REPEATED = {"resistencia-barra.R_intervalo", "diodo-temperatura.mV_por_K", "bjt-modelos.equivalencias", "cv-perfil.N", "cv-perfil.sigma_N", "cv-perfil.W", "mos-q-rs.descartada"}
+REPEATED = {"resistencia-barra.R_intervalo", "diodo-temperatura.mV_por_K", "bjt-modelos.equivalencias", "bjt-modelos.rb", "bjt-modelos.rc", "bjt-modelos.cpi", "bjt-modelos.cmu", "cv-perfil.N", "cv-perfil.sigma_N", "cv-perfil.W", "mos-q-rs.descartada"}
 
 __all__ = ["FIELDS", "REPEATED", "RESULTS", "TABLES"]

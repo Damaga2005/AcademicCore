@@ -24,8 +24,8 @@ def rebotes(z0: str, rg: str, vg: str, t_ida: str, carga: str = "R", rl: str | N
         steps = v.pop("tabla")
         rows = sorted([(t, "carga", x) for t, x in steps["V_L"]] + [(t, "generador", x) for t, x in steps["V_S"]], key=lambda r: r[0])
         return replace(found, valor=v | {"escalones": rows})
-    wave = v.pop("VL_reactiva")
-    return replace(found, valor=v | {"onda": [(one_way * (10 + k) / 10, wave(one_way * (10 + k) / 10)) for k in range(21)]})
+    wave, every = v.pop("VL_reactiva"), v.pop("VL_multi_rebote")
+    return replace(found, valor=v | {"onda": [(one_way * (10 + k) / 10, wave(one_way * (10 + k) / 10)) for k in range(21)], "VL_multi_rebote": every})
 
 
 def doble_stub(zl: str, z0: str = "50 ohm", d: str = "0.125", f: str | None = None, er: str = "1"):

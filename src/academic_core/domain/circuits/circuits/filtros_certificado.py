@@ -9,7 +9,7 @@
   Sturm exacta (sin depender de una guarda muestreada de 4096 puntos) y certifica el
   máximo global de ``|H(jω)|`` y de ``ω·|H(jω)|`` (slew rate) con pasos.
 * ``calc_serie_e_optimo_global``: búsqueda exhaustiva certificada sobre la vecindad
-  discreta de una serie E (E6/E12/E24/E48/E96) para una etapa de filtro (p. ej.
+  discreta de una serie E (E6/E12/E24) para una etapa de filtro (p. ej.
   ``f_0 = 1/(2π·R·C)`` o ``ω_0 = 1/√(R_1R_2C_1C_2)``), devolviendo el óptimo global
   exacto del espacio discreto con certificado de optimalidad y pasos.
 """

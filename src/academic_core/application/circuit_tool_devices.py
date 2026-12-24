@@ -18,9 +18,9 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
              "potenciometro-emisor", "margen-bjt", "estabilidad-termica", "bjt-base-corta", "bjt-componentes", "bjt-gummel", "gbw-etapa")),
     ("MOSFET y JFET", ("mos-q", "mos-q-rs", "mos-diseno", "mos-ps", "mos-gmb", "mos-ron", "mos-subumbral", "mos-lineal", "mos-canal", "umbral-mos", "vt-cuerpo",
                        "mos-estructura", "mos-punto", "mos-vaciamiento", "vfb", "margen-mos", "desacoplo-mos", "etapa-mos", "jfet", "jfet-diseno",
-                       "jfet-fuente-corriente")),
+                       "jfet-fuente-corriente", "regiones-fet", "caracteristica-fet")),
     ("Inversores MOS y CMOS", ("inversor-mos", "inversor-cmos-vm", "inversor-cmos-tp", "inversor-energia")),
-    ("Parásitas y térmica", ("parasitas", "termica", "red-termica")),
+    ("Parásitas y térmica", ("parasitas", "termica", "red-termica", "limites-soa")),
 )
 
 EXAMPLES: dict[str, dict[str, str]] = {
@@ -121,6 +121,9 @@ EXAMPLES: dict[str, dict[str, str]] = {
     "parasitas": dict(gm="40 mS", cpi="20p", cmu="2p", av="90"),
     "termica": dict(p="5", ta="25", rth="10", tjmax="150"),
     "red-termica": dict(p="10", ta="25", etapas="unión-cápsula : 1.5; cápsula-disipador : 0.5; disipador-aire : 4", tjmax="150"),
+    "regiones-fet": dict(tipo="MOSFET", polaridad="N", vdd="12", vg="5", rd="2k", rs="1k", k="1e-3", vth="2"),
+    "caracteristica-fet": dict(tipo="MOSFET", vdd="12", rd="2k", k="1e-3", vth="2"),
+    "limites-soa": dict(tipo="bjt", v_op="20", i_op="2", i_max="10", v_max="60", tj_max="150", t_amb="25", rth_ja="2", v_sb="30", i_sb="1.5"),
 }
 
 #: Lo que cambia del ejemplo al elegir otra opción, para que siga habiendo datos con sentido: ``campo=opción``. Un texto vacío quita el dato.
@@ -136,15 +139,21 @@ VARIANTS: dict[str, dict[str, dict[str, str]]] = {
     "bjt-gummel": {"anchuras=metalurgicas": dict(ndc="1e15")},
     "etapa-mos": {"entrada=fuente": dict(salida="drenador")},
     "inversor-mos": {"carga=resistiva": dict(rl="10k", kp="", vtp=""), "carga=saturada": dict(kl="0.05m", vtl="1", kp="", vtp="")},
+    "regiones-fet": {"tipo=JFET": dict(vg="0", k="", vth="", idss="8m", vp="-4"), "polaridad=P": dict(vdd="-12", vg="-5", vth="-2")},
+    "caracteristica-fet": {"tipo=JFET": dict(k="", vth="", idss="8m", vp="-4")},
+    "limites-soa": {"tipo=mosfet": dict(v_sb="", i_sb="", v_gs="10", v_gs_max="20"), "tipo=diodo": dict(v_sb="", i_sb="")},
 }
 
 TITLES = {
+    "bjt-modelos": "BJT: modelos híbrido-π y T", "regiones-fet": "En qué región está el transistor",
     "portadores-ionizacion": "Portadores con ionización parcial", "potencial-equilibrio": "Potencial de equilibrio de una región dopada",
     "barra-iluminada-contactos": "Barra iluminada con recombinación en los contactos", "fotorresistencia": "Fotorresistencia: a oscuras, iluminada y tras apagar",
     "union-perfil": "Unión PN abrupta o gradual: W y C_j(V)", "diodo-tramos-polarizado": "Diodo con dopado a tramos: tensión aplicada", "corriente-inversa": "Corriente inversa y generación",
     "cv-perfil": "C–V con ruido: perfil de dopado N(x)", "zener-diseno": "Regulador zéner: diseño de R y márgenes", "bjt-base-corta": "BJT de regiones cortas: minoritarios y β",
     "bjt-componentes": "BJT de anchura finita: γ, α_T, β y corrientes", "bjt-gummel": "BJT: del diagrama de Gummel al dopado", "mos-canal": "MOSFET de canal largo: carga, I_D y velocidad",
     "umbral-mos": "Umbral del MOS: γ y V_T(V_SB)", "jfet-fuente-corriente": "JFET como fuente de corriente: rango de entrada",
+    "caracteristica-fet": "V_out(V_in) de un FET, por tramos",
+    "limites-soa": "Área de operación segura (SOA)",
 }
 
 __all__ = ["EXAMPLES", "GROUPS", "TITLES", "VARIANTS"]

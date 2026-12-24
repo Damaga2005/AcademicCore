@@ -107,6 +107,16 @@ def _num(txt: str, que: str) -> Decimal:
         return _num(m.group(1), que) * _qdec(factor)
 
 
+def _entero(txt: str, que: str, minimo: int = 1, maximo: int = 1_000_000) -> int:
+    """Un número de veces, de bits, de armónico…: entero y con tope.
+
+    ``int(_num(…))`` calculaba con 2 cuando se escribía 2,7, y un 1e30 dejaba el bucle corriendo para siempre."""
+    v = _num(txt, que)
+    if v != v.to_integral_value() or not minimo <= v <= maximo:
+        raise EntradaInvalida(f"{que} tiene que ser un entero entre {minimo} y {maximo}")
+    return int(v)
+
+
 # ---------------------------------------------------------------------------
 # Semiconductor intrínseco y dopado (acción de masas + neutralidad)
 # ---------------------------------------------------------------------------

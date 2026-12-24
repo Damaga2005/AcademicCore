@@ -37,18 +37,21 @@ registra(Calculadora(
      "r1", "r2", "tau1", "tau2", "error_fase_escalon_f", "error_fase_rampa_f",
      "rango_enganche", "t_captura"),
     "f_out = (N/R)·f_ref + f_mix; PI: ω_n = √(K_dK_o/(Nτ_1)), ζ = τ_2·ω_n/2; "
-    "ω_{-3dB} = ω_n·√(1 + 2ζ² + √((1 + 2ζ²)² + 1))",
+    "ω_{-3dB} = ω_n·√(c + √(c² + 1)), c = 1 + (ω_nτ_2)² − 2ζ² (en el PI, 1 + 2ζ²)",
     "modelo lineal de pequeña señal para el lazo; aproximación de Gardner/Best para "
     "rango de enganche (2ζω_n) y tiempo de captura (Δω²/(2ζω_n³))",
     "reconstrucción de (ω_n, ζ) desde (R_1, R_2, C_1) y verificación directa |H(jω_{-3dB})| = 1/√2",
     "CA"))
 
 
-def _mod2_h_pi(w: Decimal, wn: Decimal, zeta: Decimal) -> Decimal:
-    """|H(jω)|² para el PLL tipo 2 con filtro PI: H(s) = (2ζω_n s + ω_n²)/(s² + 2ζω_n s + ω_n²)."""
-    num2 = (wn * wn) ** 2 + (Decimal(2) * zeta * wn * w) ** 2
-    den2 = (wn * wn - w * w) ** 2 + (Decimal(2) * zeta * wn * w) ** 2
-    return num2 / den2
+def _mod2_lazo(w: Decimal, kv: Decimal, t1: Decimal, t2: Decimal, flt: str) -> Decimal:
+    """|H(jω)|² = |G|²/|1 + G|² desde el lazo abierto, sin pasar por ω_n ni ζ.
+
+    PI: G = K_v(1 + τ_2 s)/(τ_1 s²). Atraso-adelanto: G = K_v(1 + τ_2 s)/(s(1 + (τ_1 + τ_2)s)).
+    """
+    nr, ni = kv, kv * t2 * w                      # K_v(1 + jωτ_2)
+    dr, di = (-t1 * w * w, Decimal(0)) if flt == "pi" else (-(t1 + t2) * w * w, w)
+    return (nr * nr + ni * ni) / ((dr + nr) ** 2 + (di + ni) ** 2)
 
 
 def calc_pll_sintesis(
@@ -153,9 +156,10 @@ def calc_pll_sintesis(
             raise EntradaInvalida("indica (tau1, tau2) para análisis o (wn_obj, zeta_obj) para síntesis")
 
         fn = wn / (Decimal(2) * pi)
-        # Ancho de banda -3 dB exacto de H(s) = (2ζω_n s + ω_n²)/(s² + 2ζω_n s + ω_n²)
-        a_bw = Decimal(1) + Decimal(2) * zeta * zeta
-        w_3db = wn * decimal_sqrt(a_bw + decimal_sqrt(a_bw * a_bw + Decimal(1)))
+        # Ancho de banda -3 dB exacto de H(s) = (ω_n²τ_2 s + ω_n²)/(s² + 2ζω_n s + ω_n²). En el PI, ω_n²τ_2 = 2ζω_n;
+        # en el atraso-adelanto, no (2ζω_n − ω_n²/K_v).
+        c_bw = (Decimal(2) + (wn * t2) ** 2 * Decimal(2) - (Decimal(2) * zeta) ** 2) / Decimal(2)
+        w_3db = wn * decimal_sqrt(c_bw + decimal_sqrt(c_bw * c_bw + Decimal(1)))
         f_3db = w_3db / (Decimal(2) * pi)
 
         # Errores de fase estacionarios
@@ -182,7 +186,7 @@ def calc_pll_sintesis(
 
     # Segundo camino independiente: |H(jω_{-3dB})|² == 1/2 y reconstrucción de ω_n, ζ
     with con_precision():
-        mod2_3db = _mod2_h_pi(w_3db, wn, zeta)
+        mod2_3db = _mod2_lazo(w_3db, Kv, t1, t2, flt)
         ok_bw = _cerca(mod2_3db, Decimal("0.5"), Decimal("1e-20"))
         if flt == "pi":
             wn_check = decimal_sqrt(Kv / t1)

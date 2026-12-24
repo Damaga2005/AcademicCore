@@ -377,7 +377,10 @@ def calc_trazabilidad_metrologica(
         presupuesto: dict[str, Decimal] = {}
         for esl in eslabones_proc:
             u_i = esl["u_estandar"]
-            presupuesto[f"eslabon:{esl['nivel']}"] = (u_i * u_i / var_tot) * 100
+            clave = f"eslabon:{esl['nivel']}"
+            if clave in presupuesto:                    # dos eslabones del mismo nivel no se pisan
+                clave += f" [{esl['certificado']}]"
+            presupuesto[clave] = presupuesto.get(clave, Decimal(0)) + (u_i * u_i / var_tot) * 100
         if u_a > 0:
             presupuesto["dato:repetibilidad_tipo_a"] = (u_a * u_a / var_tot) * 100
         if u_res > 0:

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-24 — Las 243 calculadoras de Circuitos, y fallos del motor que salieron al revisarlas, en la rama `ui/qml-base`
+
+- Las 20 que faltaban en la app nueva ya están: SOA, regiones y curva de un FET, PLL sintetizador, condensador conmutado real, máximo exacto de |H|, RC normalizado, bits de un convertidor, calibración, trazabilidad, dispersión en microstrip y guía, Ćuk/SEPIC con pérdidas, flyback con red RCD, compensador tipo II/III, flujo en push-pull, saturación suave, eficaz/pico/dB, teoremas y reciprocidad (`circuit_tool_adapters_design.py`).
+- **Resultados que estaban mal en el motor:** ancho de banda del PLL con filtro de atraso-adelanto (511,5 Hz donde son 454,7), factor de forma invertido, corriente máxima en las esquinas del SOA. El push-pull dice ahora en qué ciclo satura contando la excursión. La cadena de trazabilidad perdía un eslabón si dos tenían el mismo nivel. El SPWM con `m_max = 1` se daba por no comprobado.
+- **Datos que tiraban la calculadora o no acababan:** cero en prefijos, R_s negativa en el zéner, tiempo de recuperación en el integrador, tiempo sin longitud en el pulso de una línea, potencias de diez enormes, y números de bits, armónicos o rebotes como 1e30. Un «número de veces» con decimales se truncaba en silencio; ahora se rechaza (`_entero`).
+- Los avisos llaman a cada dato como en su campo, no como en el código. 19 resultados que solo salían con datos opcionales no tenían nombre.
+- Las tablas de frases se leen enteras (`SimProse.qml`); a 390 px los botones de la tarjeta ya no se salen.
+- Pruebas: `tests/test_circuits_calculadoras_revisadas.py` (nueva) y `tests/test_circuit_tools.py`, que mete seis datos raros en cada campo de texto de las 243. Además, los ficheros de Circuitos que usan los módulos tocados, arquitectura y nueve de pantalla. Linux (`offscreen`); sin la suite completa, CI ni Windows. Las 20 se han contrastado con cuentas aparte o con la comprobación del propio motor, no con exámenes resueltos (regla 11).
+
 ## 2026-12-24 — Aeroespacial: lluvia, gases y servicio de aplicación (AE-11, AE-13), en la rama `ui/qml-base`
 
 - «Balance de enlace» calcula la lluvia (P.618, P.838, P.839), los gases (P.676) y el ruido de cielo (P.618 § 3) a la frecuencia de cada tramo, y los pone en el balance con un botón. R0,01 se escribe: el mapa no viene con la app. Sin nubes ni centelleo.

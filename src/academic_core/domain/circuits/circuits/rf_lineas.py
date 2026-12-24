@@ -20,7 +20,7 @@ from decimal import Decimal
 from math import comb
 
 from academic_core.domain.circuits.circuits._complejos import J, Z
-from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calc_dispositivos import _entero, _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
 from academic_core.domain.circuits.circuits.etapas import _cerca
@@ -89,7 +89,7 @@ def calc_linea_inversa(v0: str, vl: str, dphi: str, l: str, f: str, roe: str, fa
         pi = decimal_pi()
         deg = pi / 180
         alpha = (Vl / V0).ln() / L
-        nb = int(_num(ramas, "ramas"))
+        nb = _entero(ramas, "ramas", 1, 1000)
         tabla = []
         minima = None
         for kk in range(nb):
@@ -102,7 +102,7 @@ def calc_linea_inversa(v0: str, vl: str, dphi: str, l: str, f: str, roe: str, fa
                 minima = kk
         if minima is None:
             raise EntradaInvalida(f"ninguna de las {nb} primeras ramas da ε_r ≥ 1: sube el número de ramas")
-        kk = int(_num(k, "k")) if k is not None else minima
+        kk = _entero(k, "k", 0, 999) if k is not None else minima
         if not (0 <= kk < nb):
             raise EntradaInvalida("k fuera de las ramas enumeradas")
         beta = (dph * deg + 2 * pi * kk) / L
@@ -303,8 +303,8 @@ def calc_rebotes(z0: str, rg: str, rl: str, vg: str, t_ida: str, n: str = "8", c
     Z0, Rg, Vg, T = _q(z0, "ohm", "Z0"), _q(rg, "ohm", "Rg"), _q(vg, "V", "Vg"), _q(t_ida, "s", "T")
     abierto = rl.strip().lower() in ("inf", "∞", "abierto", "open")
     RL = None if abierto else _q(rl, "ohm", "RL")
-    nb = int(_num(n, "n"))
-    ncel = int(_num(celdas, "celdas"))
+    nb = _entero(n, "n", 2, 200)
+    ncel = _entero(celdas, "celdas", 5, 1000)
     if min(Z0, Rg, T) <= 0 or Vg == 0 or (RL is not None and RL <= 0) or nb < 2 or ncel < 5:
         raise EntradaInvalida("Z0, Rg, T > 0; R_L > 0 o abierto; V_g ≠ 0; n ≥ 2 y ≥ 5 celdas")
     cg = carga.strip().upper()
@@ -472,7 +472,7 @@ def calc_pulso_linea(tp: str | None = None, er: str | None = None, z0: str = "50
                          motivo="la distancia entre los dos escalones es la ida y vuelta")
             # segundo camino: el diagrama de rebotes con los parámetros despejados
             if Rg is not None:
-                Tn = Tm / 2 if t_ida_vuelta is not None else Decimal("1e-9")
+                Tn = Tm / 2 if t_ida_vuelta is not None and l is not None else Decimal("1e-9")
                 RLx = f"{RL} ohm" if RL is not None else "inf"
                 rb = calc_rebotes(f"{Z0} ohm", f"{Rg} ohm", RLx, f"{Vg} V", f"{Tn} s", "4")
                 v1_r = rb.valor["tabla"]["V_S"][0][1]
@@ -696,7 +696,7 @@ def calc_multiseccion(z0: str, zl: str, gamma_m: str, tipo: str = "binomial", bw
             th_m = decimal_atan2(decimal_sqrt(1 - (1 / sec) ** 2), 1 / sec)
             return th_m, 2 - 4 * th_m / pi
         if n is not None:
-            N = int(_num(n, "N"))
+            N = _entero(n, "N", 1, 50)
         else:
             N = 1
             while N < 12:
@@ -965,7 +965,7 @@ def calc_guia_onda(a: str, f: str, b: str | None = None, er: str = "1", m: str =
     calc = CALC["CI-CALC-guia-onda"]
     A, Fh, ER = _q(a, "m", "a"), _q(f, "Hz", "f"), _num(er, "er")
     B = _q(b, "m", "b") if b is not None else A / 2
-    mm, nn = int(_num(m, "m")), int(_num(n, "n"))
+    mm, nn = _entero(m, "m", 0), _entero(n, "n", 0)
     if min(A, B, Fh) <= 0 or ER < 1 or (mm == 0 and nn == 0) or mm < 0 or nn < 0:
         raise EntradaInvalida("a, b, f > 0, ε_r ≥ 1 y (m, n) ≠ (0, 0)")
     tr = Traza()
@@ -993,7 +993,7 @@ def calc_guia_onda(a: str, f: str, b: str | None = None, er: str = "1", m: str =
                 for t_ in tipos:
                     modos.append((fcij, f"{t_}{i}{j}"))
         modos.sort(key=lambda x: (x[0], x[1]))
-        mmax = int(_num(modos_max, "modos_max"))
+        mmax = _entero(modos_max, "modos_max")
         out["modos"] = [(fcm, nombre, "propaga" if fcm < Fh else "evanescente") for fcm, nombre in modos[:mmax]]
         out["banda_monomodo"] = (fc10, min(2 * fc10, c_med / (2 * B)) if B < A else 2 * fc10)
         if Fh > fc:
@@ -1010,7 +1010,7 @@ def calc_guia_onda(a: str, f: str, b: str | None = None, er: str = "1", m: str =
                      motivo="por debajo del corte el campo decae exponencialmente: la guía es un filtro paso alto")
         if d is not None:
             Dd = _q(d, "m", "d")
-            pp = int(_num(p, "p"))
+            pp = _entero(p, "p", 0)
             if Dd <= 0 or pp < 0:
                 raise EntradaInvalida("d > 0 y p ≥ 0")
             fres = c_med / 2 * decimal_sqrt((mm / A) ** 2 + (nn / B) ** 2 + (pp / Dd) ** 2)

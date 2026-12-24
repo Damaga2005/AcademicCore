@@ -736,6 +736,9 @@ def calc_zener_peor_caso(vz: str, rz: str, izmin: str, pzmax: str, vin_min: str,
     if min(Vz, Izm, Pzm, Rla) <= 0 or Rz < 0 or Va <= Vz or Vb < Va or Rlb < Rla:
         raise EntradaInvalida("Vz, IZmin, PZmax, RL > 0; rz ≥ 0; Vin_min > Vz; Vin_max ≥ Vin_min; "
                               "RL_max ≥ RL_min")
+    Rs_dada = _q(rs, "ohm", "Rs") if rs is not None else None
+    if Rs_dada is not None and Rs_dada <= 0:
+        raise EntradaInvalida("Rs debe ser > 0")
     tr = Traza()
     with con_precision():
         izmax = Pzm / Vz
@@ -744,7 +747,7 @@ def calc_zener_peor_caso(vz: str, rz: str, izmin: str, pzmax: str, vin_min: str,
         # R_s mínima: con Vin_max y RL_max (mínima carga) I_z ≤ IZmax
         rs_min = (Vb - Vz) / (izmax + Vz / Rlb)
         viable = rs_min <= rs_max
-        elegida = _q(rs, "ohm", "Rs") if rs is not None else (rs_min * rs_max).sqrt() if viable else None
+        elegida = Rs_dada if rs is not None else (rs_min * rs_max).sqrt() if viable else None
         def esquina(vin, rl, r_s):
             iz = ((vin - Vz) / r_s - Vz / rl) / (1 + Rz / r_s + Rz / rl)
             return iz, Vz + Rz * iz, (Vz + Rz * iz) * iz

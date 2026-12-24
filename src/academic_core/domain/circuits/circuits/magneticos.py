@@ -17,6 +17,7 @@ from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculador
 from academic_core.domain.circuits.circuits.canonicos import gauss
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
 from academic_core.domain.circuits.circuits.etapas import _cerca, _dec
+from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud as escrita
 from academic_core.domain.circuits.circuits.semiconductores import _gauss5, _leer
 from academic_core.domain.circuits.math.trig import (
     decimal_cos, decimal_pi, decimal_sin, decimal_sqrt, make_context,
@@ -104,7 +105,7 @@ registra(Calculadora(
     "Balance de flujo en push-pull: deriva de B por desbalance de voltios-segundo (PW-12)",
     (("Vin", "V"), ("D1", "1"), ("D2", "1"), ("desbalance", "1"), ("f", "Hz"), ("N", "1"),
      ("Ae", "mm2"), ("Bsat", "T"), ("ciclos", "1")),
-    ("dB_ciclo", "dB_swing", "deriva_total", "Bmax_sim", "ciclos_a_bsat", "satura"),
+    ("dB_ciclo", "dB_swing", "deriva_total", "Bmax_sim", "ciclos_a_bsat", "satura", "ciclo_satura"),
     "Δλ_neto/ciclo = Vin·T·(D1 − desbalance·D2); ΔB_neto = Δλ/(N·Ae); el flujo deriva esa cantidad por ciclo",
     "push-pull simétrico con desbalance relativo en el segundo semiciclo; sin resistencia ni "
     "saturación suave (la saturación se declara al alcanzar Bsat)",
@@ -131,17 +132,20 @@ def calc_balance_flujo(vin: str, d1: str, d2: str, f: str, n: str, ae: str, bsat
         dB_neto = (dlam1 - dlam2) / (Nn * Ae)
         dB_swing = dlam1 / (Nn * Ae)
         deriva = dB_neto * Cic
-        b, bmax = D0, D0
-        for _ in range(int(Cic)):
+        b, bmax, primero = D0, D0, None
+        for ciclo in range(1, int(Cic) + 1):
             b += dlam1 / (Nn * Ae)
             bmax = max(bmax, abs(b))
             b -= dlam2 / (Nn * Ae)
             bmax = max(bmax, abs(b))
+            if primero is None and bmax >= Bsat:
+                primero = ciclo                 # el pico llega antes que la deriva sola
         ciclos_bsat = (Bsat / abs(dB_neto)) if dB_neto != 0 else None
         satura = bmax >= Bsat
         ok = _cerca(b, deriva, Decimal("1e-30")) and bmax <= abs(deriva) + dB_swing
         res = {"dB_ciclo": dB_neto, "dB_swing": dB_swing, "deriva_total": deriva,
-               "Bmax_sim": bmax, "ciclos_a_bsat": ciclos_bsat, "satura": satura}
+               "Bmax_sim": bmax, "ciclos_a_bsat": ciclos_bsat, "satura": satura,
+               "ciclo_satura": primero}
         tr.anade("balance", "Δλ_neto = Vin·T·(D1 − desbalance·D2); ΔB = Δλ/(N·Ae)",
                  despues=f"ΔB/ciclo = {dB_neto} T, deriva en {int(Cic)} ciclos = {deriva} T, Bmax sim = {bmax} T",
                  motivo="si los voltios-segundo de los dos semiciclos no se cancelan, el flujo camina hacia la saturación")
@@ -444,6 +448,8 @@ def calc_perdidas_magneticos(datos: list | None = None, f: str | None = None, b:
                 aa = _q(a, "m", "a")
                 if aa <= 0:
                     raise EntradaInvalida("el radio a debe ser > 0")
+                if aa > 60 * delta:                 # la serie de Bessel y el contraste solo están medidos hasta ahí
+                    raise EntradaInvalida(f"el radio a pasa de 60 profundidades peliculares ({escrita(60 * delta, 'm')}): el hilo es demasiado grueso para esa f")
                 gam = Z(1, 1) / delta
                 x = gam * aa
                 j0a = _jn(0, x)

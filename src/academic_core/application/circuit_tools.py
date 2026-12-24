@@ -24,6 +24,7 @@ from academic_core.application import circuit_tool_words as words
 from academic_core.application.circuit_desk import pretty
 from academic_core.application.circuit_tool_adapters import ADAPTERS
 from academic_core.application.circuit_tool_adapters_basics import ADAPTERS as BASIC_ADAPTERS
+from academic_core.application.circuit_tool_adapters_design import ADAPTERS as DESIGN_ADAPTERS
 from academic_core.application.circuit_tool_adapters_power import ADAPTERS as POWER_ADAPTERS
 from academic_core.application.circuit_tool_adapters_rf import ADAPTERS as RF_ADAPTERS
 from academic_core.domain.circuits.circuits._complejos import Z
@@ -98,7 +99,7 @@ def _card(tool: str):
 
 
 def _function(tool: str):
-    return ADAPTERS.get(tool) or RF_ADAPTERS.get(tool) or POWER_ADAPTERS.get(tool) or BASIC_ADAPTERS.get(tool) or _engine()[1][f"CI-CALC-{tool}"]
+    return ADAPTERS.get(tool) or RF_ADAPTERS.get(tool) or POWER_ADAPTERS.get(tool) or BASIC_ADAPTERS.get(tool) or DESIGN_ADAPTERS.get(tool) or _engine()[1][f"CI-CALC-{tool}"]
 
 
 def groups(area: str, query: str = "") -> list[dict]:
@@ -233,12 +234,19 @@ def _argument(tool: str, name: str, text: str):
     return text if ":" in kind else _with_unit(text, unit)
 
 
+#: Ninguna magnitud física se acerca a esto, y con más ni el motor ni las gráficas acaban la cuenta.
+_FAR = 60
+_POWER = re.compile(r"(?<=[\d.])[eE]([+\-−]?\d+)")
+
+
 def arguments(tool: str, texts: dict[str, str]) -> dict:
     """Los campos escritos, como los pide el motor. Un campo vacío no se manda: vale lo que el motor supone."""
     out = {}
     for name, p in inspect.signature(_function(tool)).parameters.items():
         text = str(texts.get(name, "")).strip()
         if text:
+            if any(abs(int(e.replace("−", "-"))) > _FAR for e in _POWER.findall(text)):
+                raise ToolError(f"{FIELDS[_key(FIELDS, tool, name)][0]}: la potencia de diez se sale de lo que se puede calcular (de −{_FAR} a {_FAR})")
             out[name] = _argument(tool, name, text)
         elif p.default is p.empty:
             raise ToolError(f"Falta {FIELDS[_key(FIELDS, tool, name)][0]}")
@@ -402,8 +410,16 @@ def _sentence(text: str) -> str:
     return text[:1].upper() + text[1:] if _WORD.match(text) else text
 
 
-def _said(exc: Exception) -> str:
-    return _sentence(str(exc))
+def _said(exc: Exception, tool: str) -> str:
+    """Lo que dice el motor, con cada dato llamado como en su campo: «V_th», no «param2» ni «delta_f_rampa»."""
+    text = str(exc).replace("decimal_sqrt of negative value", "sale la raíz de un número negativo")
+    for name in sorted(inspect.signature(_function(tool)).parameters, key=len, reverse=True):
+        symbol = FIELDS[_key(FIELDS, tool, name)][0]
+        if "_" in name or re.search(r"[a-z]\d", name):
+            text = re.sub(rf"\b{re.escape(name)}\b", symbol, text)
+        elif re.match(rf"{re.escape(name)}\b(?= (no es|debe|ha de|tiene|fuera))", text, re.I):
+            text = symbol + text[len(name):]
+    return _sentence(text)
 
 
 def _ignored(tool: str, given: dict) -> list[str]:
@@ -431,10 +447,10 @@ def run(tool: str, texts: dict[str, str]) -> Result:
         out.error = str(exc)
         return out
     except EntradaInvalida as exc:
-        out.error = _said(exc)
+        out.error = _said(exc, tool)
         return out
     except (ArithmeticError, ValueError, IndexError) as exc:       # el motor no ha sabido rechazarlo mejor
-        out.error = f"Con estos datos no hay resultado: {_said(exc)}" if isinstance(exc, ValueError) else "Con estos datos no hay resultado: alguno lleva a dividir entre cero o a un número fuera de rango"
+        out.error = f"Con estos datos no hay resultado: {_said(exc, tool)}" if isinstance(exc, ValueError) else "Con estos datos no hay resultado: alguno lleva a dividir entre cero o a un número fuera de rango"
         return out
     _fill(out, tool, found.valor, given)
     out.unused = _ignored(tool, given)

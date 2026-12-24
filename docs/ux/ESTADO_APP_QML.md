@@ -88,7 +88,7 @@ Casi nada de Estados, Tiempos y Asíncronos estaba en la maqueta: se añadió pe
 - Cada pantalla tiene pruebas que la abren, pulsan y escriben, con cualquier aviso de QML contado como fallo.
 - Los servicios de `application/` tienen pruebas propias, contra cuentas hechas de otra manera cuando se ha podido.
 - Hay ejercicios publicados pasados por el motor (regla 11 de `AGENTS.md`). Los casos y su resultado están en las matrices: `docs/labs/DIGITAL_DL*_MATRIX.md`, `DIGITAL_VALIDACION_OFICIAL.md`, `CIRCUITS_VALIDACION_OFICIAL.md`, `MATHLAB_VALIDACION_OFICIAL.md` y `AEROSPACE_VALIDACION_OFICIAL.md`.
-- Última pasada de todas las pruebas de pantalla: 2026-12-24, los 71 ficheros `tests/test_qml_*.py`, tras traer `main`, en Linux sin pantalla. Fallaron tres casos: dos de `test_qml_calculators.py` (el motor ganó 20 calculadoras que la app no tiene, § 5; ya pasan, porque la prueba las lleva apuntadas como hueco) y uno de `test_qml_filter_design.py`, que agotó la espera con la máquina cargada y pasa al repetirlo solo.
+- Última pasada de todas las pruebas de pantalla: 2026-12-24, los 71 ficheros `tests/test_qml_*.py`, tras traer `main`, en Linux sin pantalla. Fallaron tres casos: dos de `test_qml_calculators.py` (el motor ganó 20 calculadoras que la app no tenía; añadidas el 2026-12-24) y uno de `test_qml_filter_design.py`, que agotó la espera con la máquina cargada y pasa al repetirlo solo.
 
 **Sin comprobar**
 
@@ -124,7 +124,7 @@ Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas**
 4. **Informes, NX-6**: fuera de Circuitos no hay informe. (NX-3 y NX-4, hechos el 2026-12-24.)
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
 6. **Aeroespacial**: nubes, centelleo y R0,01 desde el mapa (AE-13); la traza E0 del enlace (AE-10). (AE-11, hecho el 2026-12-24.)
-7. **Circuitos**: 20 calculadoras que trajo `main` y no salen en la app nueva (la lista, en `PENDING` de `tests/test_qml_calculators.py`: hay que darles ejemplo, nombres y símbolos); foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
+7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
 8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; abrir VCD y leer UART, SPI e I²C; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
 9. **Señales**: `windows.analyze_window` usa una fórmula aproximada para Kaiser; los resultados de Laplace y Z no se normalizan.
 10. **Matemáticas**: pasos muy cortos en ecuaciones de grado 3 o más. `mathlab_bridge.py` no está conectado.
