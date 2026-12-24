@@ -22,6 +22,7 @@ from academic_core.domain.digital import descripcion
 from academic_core.domain.digital.esquema import MSI
 from academic_core.errors import AcademicCoreError, ValidationError
 
+from .save_file import save
 from . import digital_geometria as G
 from . import textos_digital as TX
 from . import theme
@@ -719,10 +720,10 @@ class LogicDrawBridge(_Saved):
                 box = QBuffer()
                 box.open(QBuffer.OpenModeFlag.WriteOnly)
                 self.picture().save(box, "PNG")
-                Path(path).write_bytes(incrustar_png(bytes(box.data()), b.design))      # con el circuito dentro: «Desde una foto» lo recupera
+                save(path, incrustar_png(bytes(box.data()), b.design))      # con el circuito dentro: «Desde una foto» lo recupera
             else:
                 text = b.design.to_json() if kind == "json" else incrustar_svg(esquema_svg(b.design, estilo=b.style_id), b.design) if kind == "svg" else diseno_a_blif(b.design)
-                Path(path).write_text(text, encoding="utf-8")
+                save(path, text)
         except OSError:
             self._refuse(ValidationError("No se ha podido guardar ahí."))
             return

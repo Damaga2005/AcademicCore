@@ -19,6 +19,7 @@ from academic_core.application import error_notebook as EN
 from academic_core.application import subject_overview as so
 from academic_core.domain import error_notebook as N
 
+from .save_file import save
 from .qml_subjects import DataBridge
 
 STATES = {N.OPEN: ("Abierto", "bad"), N.REVIEW: ("Repasando", "warn"), N.DONE: ("Superado", "ok")}
@@ -388,7 +389,7 @@ class ErrorsBridge(DataBridge):
         path, _filter = QFileDialog.getSaveFileName(None, "Guardar el ejercicio", "ejercicio.json", "Ejercicio (*.json)")
         if path:
             try:
-                Path(path).write_text(self.service.exercise_json(m), encoding="utf-8")
+                save(path, self.service.exercise_json(m))
                 self.said.emit(f"Guardado en {Path(path).name}")
             except OSError:
                 self.said.emit("No se pudo guardar ahí")

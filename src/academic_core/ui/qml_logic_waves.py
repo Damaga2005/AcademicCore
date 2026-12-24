@@ -16,6 +16,7 @@ from academic_core.application import logic_waves as W
 from academic_core.application import wave_vcd
 from academic_core.application.logic_netlist import Net, read
 
+from .save_file import save
 from .qml_devices import _Saved
 
 _KEPT = 60_000                                              # un fichero mayor no se guarda para la próxima vez
@@ -448,7 +449,7 @@ class LogicWavesBridge(_Saved):
     @Slot(str, str)
     def saveTo(self, path: str, kind: str) -> None:  # noqa: N802
         try:
-            Path(path).write_text(W.as_csv(self._found) if kind == "csv" else W.as_vcd(self._found), encoding="utf-8")
+            save(path, W.as_csv(self._found) if kind == "csv" else W.as_vcd(self._found))
             self.said.emit("Cronograma guardado")
         except OSError:
             self._refuse(ValueError("No se ha podido guardar ahí."))

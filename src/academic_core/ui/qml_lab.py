@@ -25,6 +25,7 @@ from academic_core.application.circuit_scene import G as STEP
 from academic_core.application.circuit_scene import scene
 from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
 
+from .save_file import save
 from . import state_store
 from .qml_sim import _shape
 from .qml_subjects import DataBridge
@@ -522,13 +523,13 @@ class LabBridge(DataBridge):
     def save(self) -> None:
         path, _f = QFileDialog.getSaveFileName(None, "Guardar la sesión del laboratorio", "laboratorio.json", "Sesión del laboratorio (*.json)")
         if path:
-            self._try(lambda: Path(path).write_text(N.dumps(self._name(), self.bench.text, self._setup, self._entries), encoding="utf-8"), "Sesión guardada")
+            self._try(lambda: save(path, N.dumps(self._name(), self.bench.text, self._setup, self._entries)), "Sesión guardada")
 
     @Slot()
     def table(self) -> None:
         path, _f = QFileDialog.getSaveFileName(None, "Guardar las medidas", "medidas.csv", "Tabla (*.csv)")
         if path:
-            self._try(lambda: Path(path).write_text(N.to_csv(self._entries), encoding="utf-8"), "Medidas guardadas")
+            self._try(lambda: save(path, N.to_csv(self._entries)), "Medidas guardadas")
 
     @Slot()
     def open(self) -> None:

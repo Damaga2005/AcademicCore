@@ -15,6 +15,7 @@ from academic_core.application.document_desk import FORMATS, IMPORTS, TEMPLATES,
 from academic_core.application.forms import FormError
 from academic_core.application.palette import fold
 
+from .save_file import save
 from .document_pages import WIDTH, DocumentPages
 from .qml_subjects import DataBridge
 
@@ -338,7 +339,7 @@ class DocumentsBridge(DataBridge):
             if kind == "pdf" and self._pages is None:
                 raise FormError("No se ha podido componer el documento en páginas")
             data = self._pages.pdf() if kind == "pdf" else self._desk.export(self._sheet, kind)
-            Path(path).write_bytes(data)
+            save(path, data)
         self._told(work, f"Guardado {Path(path).name}")
 
     def _told(self, fn, said: str = "") -> bool:

@@ -26,6 +26,7 @@ from academic_core.application import subject_overview as so
 from academic_core.application.forms import FormError
 from academic_core.domain import library as L
 
+from .save_file import save
 from . import state_store
 from .qml_labs import ICONS, ROUTE_OF, SERIES_OF, SERIES_OTHER
 from .qml_projects import _local, _pdf, count, picture_of, size_text
@@ -371,7 +372,7 @@ class LibraryBridge(DataBridge):
     def saveCopy(self, subject_id: str, resource_id: str) -> None:
         path, _filter = QFileDialog.getSaveFileName(None, "Guardar una copia", self._find(subject_id, resource_id).filename)
         if path:
-            self._do(lambda: Path(path).write_bytes(self.service.content(resource_id)), "Copia guardada")
+            self._do(lambda: save(path, self.service.content(resource_id)), "Copia guardada")
 
     @Property("QVariantList", notify=changed)
     def subjects(self) -> list[dict]:

@@ -24,6 +24,7 @@ from academic_core.application.circuit_scene import G, scene, svg
 from academic_core.application.circuit_values import fields, kind_name, new_tail, set_model
 from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
 
+from .save_file import save
 from . import state_store, theme
 from .plot import Cursor, Curva, Ejes
 from .qml_subjects import DataBridge
@@ -870,7 +871,7 @@ class BenchBridge(DataBridge):
             return
         path, _filter = QFileDialog.getSaveFileName(None, title, f"{self._saved[1] or 'circuito'}.{end}")
         if path:
-            self._try(lambda: Path(path).write_text(text, encoding="utf-8"), "Exportado")
+            self._try(lambda: save(path, text), "Exportado")
 
     @Slot()
     def copyText(self) -> None:  # noqa: N802

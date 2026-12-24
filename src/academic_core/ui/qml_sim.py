@@ -20,6 +20,7 @@ from academic_core.application import circuit_sketch as K
 from academic_core.application.circuit_scene import G as STEP
 from academic_core.application.circuit_scene import scene
 
+from .save_file import save
 from . import state_store
 from .plot import Cursor, Curva, Ejes, Marcador, limites_redondos
 from .qml_subjects import DataBridge
@@ -382,7 +383,7 @@ class SimBridge(DataBridge):
         title = dict(S.KINDS)[self._kind]
         path, _filter = QFileDialog.getSaveFileName(None, f"Guardar los datos: {title}", f"{self._kind}.csv", "Tabla (*.csv)")
         if path:
-            self._try(lambda: Path(path).write_text(S.to_csv(self._run), encoding="utf-8"), "Datos guardados")
+            self._try(lambda: save(path, S.to_csv(self._run)), "Datos guardados")
 
 
 def _dec(v) -> Decimal:

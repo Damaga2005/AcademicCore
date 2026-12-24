@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 — Al guardar un fichero desde cualquier pantalla, entero o nada, en la rama `ui/qml-base`
+
+- Trece módulos de pantallas (Audio, Circuitos, Calendario, Documentos, Cuaderno de errores, Laboratorio, Biblioteca, Placa, Logigrama, Cronogramas, Multiplexación, Simular y Transformar) escribían directamente encima: con el disco lleno se perdía el fichero que hubiera. Ahora se escribe aparte y se cambia al final (`ui/save_file.py`).
+- En Windows, los textos exportados llevan ahora saltos de línea `\n`; antes, `\r\n`. El calendario `.ics` sigue con los que pide su norma.
+- Pruebas: `tests/test_save_file.py`, que también vigila que ninguna pantalla QML vuelva a escribir encima. Solo en Linux.
+
 ## 2026-12-24 — Biblioteca: importar muchos archivos sin que se corte (UI-5), en la rama `ui/qml-base`
 
 - Leer o guardar muchos PDF a la vez se cortaba a los 60 s, con un aviso que hablaba de circuitos. Ya no hay tope: dice por qué archivo va y se puede parar. Lo que ya ha entrado se queda, y lo demás sigue en la lista.

@@ -7,7 +7,6 @@ qué paso se va, lo que se ha contestado y lo que se ha elegido. Se calcula en o
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from PySide6.QtCore import Property, Signal, Slot
 from PySide6.QtWidgets import QFileDialog
@@ -20,6 +19,7 @@ from academic_core.application.circuit_autolayout import draw
 from academic_core.application.circuit_scene import G as STEP
 from academic_core.application.circuit_scene import scene, svg, svg_sheet
 
+from .save_file import save
 from . import state_store, theme
 from .qml_sim import _shape
 from .qml_subjects import DataBridge
@@ -318,7 +318,7 @@ class TransformBridge(DataBridge):
         path, _filter = QFileDialog.getSaveFileName(None, "Guardar el dibujo", "transformar.svg" if kind == "all" else f"transformar-paso-{self._at}.svg", "SVG (*.svg)")
         if path:
             try:
-                Path(path).write_text(self.content(kind), encoding="utf-8")
+                save(path, self.content(kind))
                 self._message = "Guardado"
             except OSError as exc:
                 self._message = f"No se ha podido guardar: {exc.strerror or exc}"
