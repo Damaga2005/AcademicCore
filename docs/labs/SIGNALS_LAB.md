@@ -1657,7 +1657,7 @@ El motor certificado `dsp/` trabaja en `Decimal` con topes deliberados: `MAX_FFT
 
 ### 24.3 Implementación de la vía rápida
 
-- **NumPy es opcional** (D2, decidido; se añade a `requirements.txt` como **recomendado**, nunca obligatorio). Con NumPy: `numpy.fft`, `convolve`, ventanas vectorizadas, remuestreo. **Sin NumPy**: implementación en Python puro (`cmath`, listas o `array`) de una FFT radix-2 iterativa más Bluestein para `N` arbitrario, **límite blando `N ≤ 2¹⁶`** con aviso, hilo aparte y barra de progreso. El laboratorio **sigue funcionando** sin NumPy con funcionalidad reducida declarada en pantalla.
+- **Cambiado el 2026-12-24: NumPy es dependencia del programa** (decisión del usuario); lo que sigue es la decisión anterior. **NumPy es opcional** (D2, decidido; se añade a `requirements.txt` como **recomendado**, nunca obligatorio). Con NumPy: `numpy.fft`, `convolve`, ventanas vectorizadas, remuestreo. **Sin NumPy**: implementación en Python puro (`cmath`, listas o `array`) de una FFT radix-2 iterativa más Bluestein para `N` arbitrario, **límite blando `N ≤ 2¹⁶`** con aviso, hilo aparte y barra de progreso. El laboratorio **sigue funcionando** sin NumPy con funcionalidad reducida declarada en pantalla.
 - El código del dominio **no importa NumPy directamente**: usa un pequeño **adaptador** (`signals/backend.py`) con una sola implementación activa por proceso y la misma API; las pruebas corren con las dos.
 - Operaciones por bloques (`fft` por tramos del STFT) para acotar memoria.
 

@@ -185,7 +185,7 @@ def test_q7_s04_single_logic_analyzer_and_no_ui_domain_logic():
 
 def test_q7_s05_no_new_runtime_dependency():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'dependencies = [\n  "PySide6>=6.7",\n]' in pyproject
+    assert 'dependencies = [\n  "PySide6>=6.7",\n  "numpy>=2.0",\n]' in pyproject
     reqs = [x for x in (ROOT / "requirements.txt").read_text(encoding="utf-8").split() if x]
     # pypdfium2 and pillow (PDF text and page rendering) added on 2026-12-23 at the owner's request
     assert reqs == ["PySide6>=6.7", "beautifulsoup4>=4.12", "lxml>=5.0", "pypdfium2>=4.30",

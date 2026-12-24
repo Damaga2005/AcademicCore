@@ -11,7 +11,7 @@ Foto del **2026-12-23**, rama `ui/qml-base`, código en `fd178a6`. Los recuentos
 3. **La CI no ha corrido en esta rama.** Los flujos de GitHub solo se lanzan con cambios en `main`, con una PR hacia `main` o a mano. Lo probado se ha probado en local.
 4. **`main` (`731d46a`) ya está dentro de la rama** desde el 2026-12-23. Falta el paso contrario: llevar la rama a `main` (§ 6).
 5. **Nada de esto está certificado.** «Hecho» quiere decir: escrito, con pruebas propias que pasan y mirado en pantalla. No quiere decir igual que la maqueta en cada píxel ni correcto en todos los casos.
-6. **Necesita `numpy`, y el proyecto no lo declara.** Con `numpy` bloqueado, 28 módulos no se importan: 27 de la rama en Señales y audio y `ui/qml_nav`, sin el que no abre la app nueva. La ventana antigua sí arranca. Contradice la decisión del 2026-11-25 (D10 de `CIRCUITS_CI16_MATRIX.md`): o se declara como dependencia o se reescriben. `test_circuits_ci16_dependencias` queda en rojo hasta decidirlo.
+6. **Necesita `numpy`**, declarado como dependencia desde el 2026-12-24 por decisión del usuario (cambia la del 2026-11-25). 28 módulos no se importan sin él, entre ellos `ui/qml_nav`; la ventana antigua sí arranca. La lista cerrada está en `test_circuits_ci16_dependencias.py`. El instalador no se ha construido con él.
 
 ## 2. Tamaño
 
