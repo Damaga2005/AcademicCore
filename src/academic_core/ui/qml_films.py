@@ -176,8 +176,47 @@ def _walk(b) -> Made | None:
     return _film([T.boxes(fields.__getitem__, n, 145), T.lines(lambda k: seen[k]["steps"], n), T.grid(["Acceso", "Dirección real", "Resultado"], v["rows"][:n])], [(f"Acceso {k} de {many}: {x['title']}", x["result"]) for k, x in enumerate(seen, 1)], "Tabla de páginas", 3000), many
 
 
+def _ripple(b) -> Made | None:
+    v = b.view
+    if not v["ready"] or not v["steps"] or b.ask["wrong"]:
+        return None
+    many, rows = len(v["steps"]) + v["more"], v["steps"]
+    seen = _each(b, "_step", len(rows), lambda: {"near": b.view["near"], "waves": b.waves})
+    plots = [made(WaveItem, x["waves"], T.WIDE) for x in seen]
+    n = len(seen)
+    return _film([(T.WIDE, max(p.height() for p in plots), 1.0, lambda painter, k: plots[k].paint(painter)), T.grid(["De", "Un instante en", "A", "Tarda"], rows[:n])],
+                 [(f"Cuenta {k} de {many}: de {r[0]} a {r[2]}", x["near"]) for k, (r, x) in enumerate(zip(rows, seen, strict=False), 1)], "Contador de rizado"), many
+
+
+def _async(b) -> Made | None:
+    """El recorrido que se ha hecho, estado a estado."""
+    if not b.waves or b.ask["wrong"]:
+        return None
+    from academic_core.application.logic_async import bits, together
+    w = b._walk
+    ex, path = w.ex, w.path
+    k, n, many = len(ex.variables), len(ex.entradas), len(path)
+
+    def cells(i: int) -> list[dict]:
+        (y, c), was = path[i], path[max(0, i - 1)]
+        now = [*zip(ex.entradas, bits(c, n), strict=True), *zip(ex.variables, bits(y, k), strict=True), *((z, x) for (z, _e), x in zip(ex.salidas, ex.salida(y, c), strict=True) if z not in ex.variables)]
+        old = bits(was[1], n) + bits(was[0], k)
+        return [{"name": name, "value": x, "new": j < n + k and x != old[j]} for j, (name, x) in enumerate(now)]
+
+    def said(i: int) -> tuple[str, str]:
+        y, c = path[i]
+        then = ex.siguiente(y, c)
+        changed = [f"{x['name']} pasa a {x['value']}" for x in cells(i) if x["new"]]
+        many_move = (then ^ y).bit_count() > 1
+        rest = "Se queda quieto." if then == y else f"{together(ex.variables)} va hacia {bits(then, k)}" + (": cambian varias a la vez, hay carrera." if many_move else ".")
+        return f"Momento {i + 1} de {many}: " + (" y ".join(changed) or ("sigue igual" if i else "empieza")), rest
+    seen = min(many, MOST)
+    return _film([T.boxes(cells, seen), _wave(b.waves)], [said(i) for i in range(seen)], "Circuito asíncrono"), many
+
+
 SOURCES: dict[str, tuple[str, Callable]] = {"logiccpu": ("procesador", _cpu), "logicasmd": ("control-y-datos", _asmd), "logicgroup": ("maquinas", _group), "logicpipe": ("segmentacion", _pipe), "logiccache": ("memoria", _cache),
-                                            "logicirq": ("interrupciones", _irq), "logicregisters": ("registro", _registers), "logicmemory": ("memoria", _memory), "logicwalk": ("tabla-de-paginas", _walk)}
+                                            "logicirq": ("interrupciones", _irq), "logicregisters": ("registro", _registers), "logicmemory": ("memoria", _memory), "logicwalk": ("tabla-de-paginas", _walk),
+                                            "logicripple": ("contador-de-rizado", _ripple), "logicasync": ("circuito-asincrono", _async)}
 
 
 class FilmsBridge(QObject):

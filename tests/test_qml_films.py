@@ -131,6 +131,63 @@ def test_the_buttons_fit(at, part, source):
     assert [o for o in _overflowing(_page(widget)) if "film" in str(o)] == []
 
 
+def _clocks(screen, source, width=1440, mode="light"):  # noqa: F811
+    widget, nav = screen("home", width, 900, mode=mode)
+    context = widget.rootContext().contextProperty
+    context("logic").go("async")
+    context("logicripple").show(source == "logicripple")
+    nav.go("engineering/digital-logic")
+    b = context(source)
+    b.start()
+    _wait(b)
+    QTest.qWait(80)
+    return widget, b, context("films")
+
+
+def test_a_ripple_counter_count_by_count(screen, monkeypatch):  # noqa: F811
+    _widget, b, films = _clocks(screen, "logicripple")
+    b.look(2)
+    film, many = films.film("logicripple")
+    assert b.view["step"] == 2 and many == len(b.view["steps"]) == len(film.ms)
+    b.look(2)                                               # quita la cuenta de cerca
+    for k, texts in enumerate(_reads(monkeypatch, film)):
+        b.look(k)
+        assert b.view["near"] in texts and b.view["steps"][k][3] in texts
+    b.write("nada")
+    _wait(b)
+    assert films.film("logicripple") is None
+
+
+def test_the_walk_of_an_asynchronous_circuit(screen, monkeypatch):  # noqa: F811
+    _widget, b, films = _clocks(screen, "logicasync")
+    if b.ask["way"] != "circuit":
+        b.way("circuit")
+        _wait(b)
+    assert films.film("logicasync") is None                 # sin moverse no hay pasos
+    for i in (0, 0, len(b.walk["inputs"]) - 1):
+        b.flip(i)
+        if b.walk["choices"]:
+            b.win(0)
+    film, many = films.film("logicasync")
+    path = b._walk.path
+    assert many == len(film.ms) == len(path) > 3
+    ex = b._walk.ex
+    for (y, c), texts in zip(path, _reads(monkeypatch, film), strict=True):
+        assert ("Se queda quieto." in texts) == (ex.siguiente(y, c) == y)
+        assert all(name in texts for name in (*ex.entradas, *ex.variables))
+
+
+@pytest.mark.parametrize("source", ["logicripple", "logicasync"])
+def test_the_buttons_of_the_clocks_fit(screen, source):  # noqa: F811
+    widget, b, _films = _clocks(screen, source, 390, "dark")
+    if source == "logicasync":
+        b.flip(0)
+        QTest.qWait(60)
+    button = _named(widget, f"film:{source}")
+    x, _y, wide, _h = _box(button)
+    assert button.isVisible() and x >= 0 and x + wide <= 390
+
+
 def test_the_window_follows_the_step():
     w = step_tables.window
     assert [w(k, 20, 5) for k in (0, 4, 5, 19)] == [0, 0, 1, 15] and w(3, 4, 5) == 0

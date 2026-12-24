@@ -7,9 +7,12 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
+from academic_core.application.asked_function import Asked, split
+from academic_core.application.asked_function import rows as asked_rows
 from academic_core.application.digital_design import FLIPFLOPS, GATES, INPUT, OUTPUT, PULLUP, DigitalDesign, default_stim
 from academic_core.application.logic_netlist import MAX_INPUTS, MAX_LINES, Flip, read
 from academic_core.application.logic_waves import evaluate, letters
@@ -338,35 +341,62 @@ def compare(design: DigitalDesign, text: str) -> tuple[bool, str, dict[str, int]
         raise ValidationError("Con biestables no hay una función que comparar.")
     short = lambda x: re.sub(r"_(\d+)\Z", r"\1", x)         # noqa: E731 - el bit 2 de S se escribe S2
     outs = {short(k): k for k, e in els.items() if e["type"] == OUTPUT}
+    ins = {short(k): k for k, e in els.items() if e["type"] == INPUT}
+    asked = split(text)
+    listed = asked.listed and "\n" not in text.strip()
+    if listed or asked.names:
+        if extra := [k for k in asked.names if k not in ins]:
+            raise ValidationError(f"El circuito no tiene la entrada {extra[0]}.")
+        text = f"{asked.name} = {asked.body}" if asked.name else asked.body
     if "=" not in text:
         if len(outs) != 1:
             raise ValidationError(f"Di de qué salida es, como en «{next(iter(outs), 'Y')} = {text.strip() or 'A·B'}».")
         text = f"{next(iter(outs))} = {text}"
-    ins = {short(k): k for k, e in els.items() if e["type"] == INPUT}
-    long = [k for k in ins if len(k.rstrip("0123456789")) > 1]
-    net = read((f"entradas: {', '.join(long)}\n" if long else "") + text)
-    if net.looped:
-        raise ValidationError("La función no puede depender de sí misma.")
-    wanted = [k for k in net.made if k in outs]
-    if not wanted:
-        raise ValidationError(f"El circuito no tiene ninguna salida que se llame {' ni '.join(net.made)}. Las suyas: {', '.join(outs)}.")
-    if extra := [k for k in net.inputs if k not in ins]:
-        raise ValidationError(f"El circuito no tiene la entrada {extra[0]}.")
+    known, theirs = _listed(replace(asked, name=split(text).name), ins, outs) if listed else _written(text, ins, outs)
     if len(ins) > COMPARE_INPUTS:
         raise ValidationError(f"Se comparan circuitos de hasta {COMPARE_INPUTS} entradas.")
     flat = design.datos_planos()
     for m in range(1 << len(ins)):
         row = {k: m >> (len(ins) - 1 - n) & 1 for n, k in enumerate(ins)}
         ours = evaluar_plano(*flat, {ins[k]: v for k, v in row.items()})
-        for k in wanted:
-            theirs = int(_value(net, k, row))
-            if int(ours[outs[k]]) != theirs:
+        for k in known:
+            right = theirs(k, row)
+            if right is not None and int(ours[outs[k]]) != right:
                 values: dict[str, int] = {}
                 for x, v in row.items():
                     home = origin.get(ins[x], ins[x])
                     values[home] = values.get(home, 0) | v << (int(ins[x].rsplit("_", 1)[1]) if home != ins[x] else 0)
-                return False, f"No es lo mismo. Con {', '.join(f'{x} = {v}' for x, v in row.items())}, {k} da {ours[outs[k]]} en el circuito y {theirs} en la función.", values
-    return True, f"Hacen lo mismo en las {1 << len(ins)} combinaciones" + (f" ({', '.join(wanted)})." if len(outs) > 1 else "."), {}
+                return False, f"No es lo mismo. Con {', '.join(f'{x} = {v}' for x, v in row.items())}, {k} da {ours[outs[k]]} en el circuito y {right} en la función.", values
+    return True, f"Hacen lo mismo en las {1 << len(ins)} combinaciones" + (f" ({', '.join(known)})." if len(outs) > 1 else "."), {}
+
+
+def _known(made, outs: dict[str, str]) -> list[str]:
+    if not (known := [k for k in made if k in outs]):
+        raise ValidationError(f"El circuito no tiene ninguna salida que se llame {' ni '.join(made)}. Las suyas: {', '.join(outs)}.")
+    return known
+
+
+def _written(text: str, ins: dict[str, str], outs: dict[str, str]) -> tuple[list[str], Callable[[str, dict[str, int]], int | None]]:
+    """Las señales de unas ecuaciones y lo que vale cada una con unas entradas."""
+    long = [k for k in ins if len(k.rstrip("0123456789")) > 1]
+    net = read((f"entradas: {', '.join(long)}\n" if long else "") + text)
+    if net.looped:
+        raise ValidationError("La función no puede depender de sí misma.")
+    known = _known(net.made, outs)
+    if extra := [k for k in net.inputs if k not in ins]:
+        raise ValidationError(f"El circuito no tiene la entrada {extra[0]}.")
+    return known, lambda name, row: int(_value(net, name, row))
+
+
+def _listed(asked: Asked, ins: dict[str, str], outs: dict[str, str]) -> tuple[list[str], Callable[[str, dict[str, int]], int | None]]:
+    """Lo mismo de una lista de números: sus variables son las entradas, en el orden de la tabla. Las filas que dan igual, sin valor."""
+    known = _known([asked.name], outs)
+    names, ones, free = asked_rows(asked, tuple(sorted(ins, key=lambda x: _weight(ins[x]))))
+
+    def value(_name: str, row: dict[str, int]) -> int | None:
+        m = int("".join(str(row[x]) for x in names), 2)
+        return None if m in free else int(m in ones)
+    return known, value
 
 
 def _value(net, name: str, row: dict[str, int]) -> str:

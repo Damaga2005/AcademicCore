@@ -334,6 +334,13 @@ class LogicPhotoBridge(Bridge):
             self.draw.trace(self._image)
             self.place.go("draw")
 
+    @property
+    def picture(self) -> bytes:
+        """Para un documento: como se ha dejado, y no más ancha de lo que cabe bien en una hoja."""
+        if self._image is None:
+            return b""
+        return self._data if self._image.width() <= 1600 else _png(self._image.scaledToWidth(1600, Qt.TransformationMode.SmoothTransformation))
+
     # -- lo que se ve
     @Property("QVariant", constant=True)
     def kinds(self) -> list:

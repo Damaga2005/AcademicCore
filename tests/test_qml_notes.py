@@ -29,16 +29,17 @@ ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-log
           "turn": "engineering/transform", "logictable": "engineering/digital-logic",
           "curves": "engineering/devices", "filters": "engineering/analog", "loop": "engineering/control", "converter": "engineering/power", "gum": "engineering/measurement", "smith": "engineering/rf", "sim": "engineering/analysis", "bench": "engineering/circuits",
           "lab": "engineering/lab", "logicstates": "engineering/digital-logic", "logictimes": "engineering/digital-logic", "logiccache": "engineering/digital-logic", "logicpipe": "engineering/digital-logic",
-          **{k: "engineering/digital-logic" for k in ("logicregisters", "logicmemory", "logicasmd", "logicgroup", "logiccpu", "logicirq", "logicwalk", "logicwaves", "logicserial", "logicdraw", "logiccross", "logicpower", "logicphases", "logicmemtime", "logicasync", "logicripple", "cmos")}}
+          **{k: "engineering/digital-logic" for k in ("logicregisters", "logicmemory", "logicasmd", "logicgroup", "logiccpu", "logicirq", "logicwalk", "logicwaves", "logicserial", "logicdraw", "logiccross", "logicpower", "logicphases", "logicmemtime", "logicasync", "logicripple", "cmos", "logicfaults", "logicbridges", "logicdelay")}}
 TABS = {"maneuver": 1, "coverage": 2, "link": 3}
 #: parte de Lógica digital y, dentro de «Estados», qué circuito
 PARTS = {"logictable": ("table", ""), "logickit": ("calcs", ""), "logicstates": ("states", "states"), "logictimes": ("times", ""), "logiccache": ("states", "cache"), "logicpipe": ("states", "pipe"),
          "logicregisters": ("states", "registers"), "logicmemory": ("states", "memory"), "logicasmd": ("states", "asmd"), "logicgroup": ("states", "group"), "logiccpu": ("states", "cpu"), "logicirq": ("states", "irq"), "logicwalk": ("states", "cache"),
-         "logicwaves": ("waves", ""), "logicserial": ("waves", ""), "logicdraw": ("draw", ""), "logiccross": ("times", ""), "logicpower": ("times", ""), "logicphases": ("times", ""), "logicmemtime": ("states", "memory"), "logicasync": ("async", ""), "logicripple": ("async", ""), "cmos": ("cmos", "")}
+         "logicwaves": ("waves", ""), "logicserial": ("waves", ""), "logicdraw": ("draw", ""), "logiccross": ("times", ""), "logicpower": ("times", ""), "logicphases": ("times", ""), "logicmemtime": ("states", "memory"), "logicasync": ("async", ""), "logicripple": ("async", ""), "cmos": ("cmos", ""),
+         "logicfaults": ("table", ""), "logicbridges": ("table", ""), "logicdelay": ("draw", "")}
 #: sin dibujo: solo tablas y texto
-PLAIN = ("link", "maths", "kit", "logickit", "logiccache", "logicpipe", "logiccpu", "logicwalk", "logicasync")
+PLAIN = ("link", "maths", "kit", "logickit", "logiccache", "logicpipe", "logiccpu", "logicwalk", "logicasync", "logicfaults", "logicbridges", "logicdelay")
 #: pantallas que no tienen datos aparte: van dentro del programa
-BARE = ("maths", "turn", "bench", "sim", "logiccpu", "logicdraw", "logicasync")
+BARE = ("maths", "turn", "bench", "sim", "logiccpu", "logicdraw", "logicasync", "logicfaults")
 
 
 @pytest.fixture(autouse=True)
@@ -120,6 +121,12 @@ def _ready(widget, source, nav):
             widget.rootContext().contextProperty(name).show(name == source)
         widget.rootContext().contextProperty("logicmemory").go("time" if source == "logicmemtime" else "ram")
     bridge = widget.rootContext().contextProperty(source)
+    if source in ("logicfaults", "logicbridges"):
+        widget.rootContext().contextProperty("logictable").go("faults")
+        _pause(50)
+        bridge.start()
+    if source == "logicdelay":
+        bridge.show(True)
     if source == "physdata":
         widget.rootContext().contextProperty("physics").go("data")
         _pause(50)

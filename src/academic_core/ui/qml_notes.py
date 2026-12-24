@@ -20,6 +20,7 @@ from academic_core.errors import to_ui_error
 from . import qml_notes_benches as benches
 from . import qml_notes_circuits as circuits
 from . import qml_notes_clocks as clocks
+from . import qml_notes_faults as faults
 from . import qml_notes_gates as gates
 from . import qml_notes_lab as lab
 from . import qml_notes_logic as logic
@@ -139,7 +140,7 @@ class NotesBridge(QObject):
         "maneuver": _aero("Maniobra orbital", lambda b: (("La maniobra", b.figure, ORBIT),)),
         "coverage": _aero("Cobertura y visibilidad", lambda b: (("Distancia según la elevación", b.figure, None), ("Traza en tierra", b.track, None))),
         "link": _aero("Balance de enlace", lambda b: ()),
-        **signals.SOURCES, **circuits.SOURCES, **benches.SOURCES, **logic.SOURCES, **machines.SOURCES, **processors.SOURCES, **recall.SOURCES, **clocks.SOURCES, **gates.SOURCES, **lab.SOURCES,
+        **signals.SOURCES, **circuits.SOURCES, **benches.SOURCES, **logic.SOURCES, **machines.SOURCES, **processors.SOURCES, **recall.SOURCES, **clocks.SOURCES, **gates.SOURCES, **faults.SOURCES, **lab.SOURCES,
     }
 
     def __init__(self, nav, desk, sources: dict, parent=None) -> None:

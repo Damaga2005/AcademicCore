@@ -10,6 +10,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from academic_core.application import asked_function as A
 from academic_core.application import digital_lectura_imagen as LI
 from academic_core.application import digital_marca_imagen as M
 from academic_core.application.digital_design import DigitalDesign
@@ -18,6 +19,7 @@ from academic_core.application.digital_lab import _funcion
 from academic_core.application.logic_drawing import from_text
 from academic_core.domain.digital.boolean import to_text
 from academic_core.domain.digital.boolean.expr import And, Nand, Nor, Not, Or, Xnor, Xor, evaluate
+from academic_core.domain.digital.boolean.truth import truth_table_from_indices
 from academic_core.domain.digital.seq import fsm as F
 from academic_core.domain.digital.seq import sintesis as S
 from academic_core.errors import ValidationError
@@ -252,10 +254,24 @@ def compare(meaning: Meaning, out: str, statement: str) -> tuple[bool, str]:
         raise ValidationError("Aquí no hay una función que comparar.")
     if not statement.strip():
         raise ValidationError("Escribe la función del enunciado, por ejemplo A·B + C'.")
+    asked = A.split(statement)
+    if len(meaning.sides) > 1 and asked.name and asked.name != out:
+        raise ValidationError(f"Elige arriba la salida {asked.name} para compararla." if asked.name in meaning.sides else f"No hay ninguna salida que se llame {asked.name}. Las que hay: {', '.join(meaning.sides)}.")
     side, which = meaning.sides[out]
+    free: tuple[int, ...] = ()
     try:
-        spec = _funcion(statement.strip())
-        r = LI.comparar(side, spec.expr if spec.expr is not None else spec.table(), which)
+        if asked.listed:
+            names = getattr(side, "variables", None) or meaning.heads[:-len(meaning.outs)] or LI.variables(side)
+            names, ones, free = A.rows(asked, tuple(names))
+            mine = LI.sop_canonica(side, which) if which else side
+            if stray := sorted(set(LI.variables(mine)) - set(names)):
+                raise ValidationError(f"En la función del enunciado no está {stray[0]}.")
+            if which and set(side.variables) <= set(names):     # lo que la tabla leída deja libre
+                free = tuple(sorted({*free, *A.moved(side.dont_cares(which), tuple(side.variables), names)}))
+            r = LI.equivalencia(mine, LI.sop_canonica(truth_table_from_indices(names, ones, output="F"), "F"), nombres=names, indiferentes=free)
+        else:
+            spec = _funcion(f"{asked.name}({','.join(asked.names)}) = {asked.body}" if asked.names else asked.body)
+            r = LI.comparar(side, spec.expr if spec.expr is not None else spec.table(), which)
     except (ValueError, ValidationError) as exc:
         raise ValidationError(failure(exc)) from None
     if r.equivalentes:

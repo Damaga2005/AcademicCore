@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 — Lógica digital: más pantallas al documento y paso a paso en Asíncronos (NX-6), en la rama `ui/qml-base`
+
+- «Al documento…» en «Averías», «Dos cables que se tocan», «Cuánto tarda» y «Desde una foto». Con una avería escondida lleva lo medido, pero no cuál era si no se ha pedido.
+- «Guardar ▾» en los contadores de rizado, cuenta a cuenta, y en los circuitos con lazos, con el recorrido que se haya hecho.
+- Arreglado: en «Desde una foto», comparar con la función del enunciado escrita como «F = A·B» daba error, y una lista como Σm(1,3) se leía con dos variables aunque el circuito tuviera tres, así que podía dar «no es la misma» siéndolo. El logigrama no admitía listas ni «F(A,B,C) = …». Los dos aceptan ya todas esas formas (`application/asked_function.py`).
+- Pruebas: `tests/test_qml_notes_faults.py`, `tests/test_qml_films.py`, `tests/test_asked_function.py`. Son casos propios, no exámenes; solo en Linux.
+
 ## 2026-12-24 — Al guardar un fichero desde cualquier pantalla, entero o nada, en la rama `ui/qml-base`
 
 - Trece módulos de pantallas (Audio, Circuitos, Calendario, Documentos, Cuaderno de errores, Laboratorio, Biblioteca, Placa, Logigrama, Cronogramas, Multiplexación, Simular y Transformar) escribían directamente encima: con el disco lleno se perdía el fichero que hubiera. Ahora se escribe aparte y se cambia al final (`ui/save_file.py`).
