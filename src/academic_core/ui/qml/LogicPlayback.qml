@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Las ondas de un cronograma o de una captura, paso a paso sobre el logigrama.
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import AcademicCore 1.0
 
@@ -10,6 +11,7 @@ Column {
     readonly property var v: logicplay.view
     spacing: 10
     Component.onDestruction: logicplay.stop()
+    Connections { target: logicplay; function onSaid(text) { nav.message(text) } }
     component Words: AcText { width: root.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
 
     Flow {
@@ -20,8 +22,24 @@ Column {
         AcButton { objectName: "playRun"; small: true; kind: "primary"; text: root.v.moving ? "Parar" : "Reproducir"; onClicked: logicplay.play() }
         AcButton { objectName: "playNext"; small: true; text: "›"; Accessible.name: "Paso siguiente"; enabled: root.v.at < root.v.last; onClicked: logicplay.step(1) }
         AcSegmented { objectName: "playPace"; small: true; controlled: true; model: root.v.paces ?? []; currentIndex: root.v.pace ?? 1; onPicked: i => logicplay.pace(i) }
+        AcButton {
+            id: save
+            objectName: "playSave"
+            small: true; text: "Guardar ▾"
+            onClicked: files.open()
+            AcMenu {
+                id: files
+                y: save.height + 4
+                implicitWidth: 230
+                MenuItem { text: "Animación GIF"; onTriggered: logicplay.export("gif") }
+                MenuItem { text: "Vídeo MP4"; onTriggered: logicplay.export("mp4") }
+                MenuItem { text: "PDF, un paso por página"; onTriggered: logicplay.export("pdf") }
+                MenuItem { text: "Imágenes PNG, una por paso"; onTriggered: logicplay.export("png") }
+            }
+        }
         AcButton { objectName: "playClose"; small: true; text: "Quitar las ondas"; onClicked: logicplay.close() }
     }
+    WarnNote { objectName: "playFailed"; visible: text !== ""; width: root.width; text: root.v.wrong ?? "" }
     Words { objectName: "playWhere"; text: root.v.on ? root.v.title + ": " + root.v.where : "" }
     WaveItem {
         id: wave

@@ -321,8 +321,17 @@ def ffmpeg() -> str | None:
 
 
 def _mp4(page, pasos, ruta, velocidad, ancho, alto, sin_perdida) -> list[Path]:
+    def fotos():
+        for i in range(len(pasos)):
+            page.go(i)
+            yield fotograma_bytes(page.canvas, ancho, alto)
+    return [graba_mp4(fotos(), duraciones_ms(pasos, velocidad), ruta, ancho, alto, sin_perdida)]
+
+
+def graba_mp4(fotos, duraciones: list[int], ruta, ancho: int, alto: int, sin_perdida: bool = False) -> Path:
+    """Los fotogramas (``rgb24`` crudo, uno por paso) en un MP4; cada uno se repite lo que cubre su duración."""
     destino = Path(ruta)
-    reps = repeticiones_mp4(duraciones_ms(pasos, velocidad))
+    reps = repeticiones_mp4(duraciones)
     codec = (["-c:v", "libx264rgb", "-qp", "0", "-pix_fmt", "rgb24"] if sin_perdida else
              ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart"])
     orden = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
@@ -334,9 +343,7 @@ def _mp4(page, pasos, ruta, velocidad, ancho, alto, sin_perdida) -> list[Path]:
     cortado = False
     try:
         try:
-            for i, n in enumerate(reps):
-                page.go(i)
-                foto = fotograma_bytes(page.canvas, ancho, alto)
+            for foto, n in zip(fotos, reps):
                 for _ in range(n):
                     proc.stdin.write(foto)
             proc.stdin.close()
@@ -363,8 +370,8 @@ def _mp4(page, pasos, ruta, velocidad, ancho, alto, sin_perdida) -> list[Path]:
     except OSError:
         temporal.unlink(missing_ok=True)
         raise
-    return [destino]
+    return destino
 
 
-__all__ = ["FORMATOS", "FPS_MP4", "exporta_pasos", "fotogramas", "comprueba_destinos", "nombres_svg", "texto_del_paso",
+__all__ = ["FORMATOS", "FPS_MP4", "exporta_pasos", "graba_mp4", "fotogramas", "comprueba_destinos", "nombres_svg", "texto_del_paso",
            "fotograma_rgb", "fotograma_bytes", "duraciones_ms", "repeticiones_mp4", "ffmpeg"]

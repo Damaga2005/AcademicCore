@@ -116,12 +116,12 @@ Vistas durante la rama o al fusionar. Compruébalo antes de darlas por tuyas.
 
 ## 5. Lo que queda, por orden sugerido
 
-Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas** después de los dibujos de bloques. Pregunta antes de empezar cualquiera.
+Es una lista, no un encargo. El usuario pidió parar de añadir cosas después de los dibujos de bloques y, más tarde (2026-12-24), **seguir añadiendo y endureciendo la app**.
 
 1. **Llevar la rama a `main`** (§ 6): solo si el usuario lo pide; ya se deshizo una vez.
 2. **Que la app nueva sea la normal**: hoy se abre con `--qml`. Falta probarla en Windows.
 3. *(AE-1, las pérdidas del receptor en G/T y C/N₀, quedó arreglado al traer `main`.)*
-4. **Informes, NX-6**: «Al documento…» está en Aeroespacial, Señales y Sistemas, Circuitos y Electrónica, Lógica digital (salvo «Buscar averías», el retardo con puertas, «Desde una foto» y la carta ASM), calculadoras, Matemáticas y Física. Falta sacar el paso a paso como imagen o vídeo fuera de Circuitos. La tabla «teoría, simulación y medida» ya se rellena sola (`application/compare_table.py`).
+4. **Informes, NX-6**: «Al documento…» está en Aeroespacial, Señales y Sistemas, Circuitos y Electrónica, Lógica digital (salvo «Buscar averías», el retardo con puertas, «Desde una foto» y la carta ASM), calculadoras, Matemáticas y Física. El paso a paso se guarda como GIF, MP4, PDF o PNG en Circuitos y en las ondas sobre el logigrama (`ui/step_film.py`, que sirve para cualquier pantalla: solo hay que decirle cómo se pinta cada paso); falta en las demás. La tabla «teoría, simulación y medida» ya se rellena sola (`application/compare_table.py`).
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
 6. *(Aeroespacial: AE-10, AE-11 y AE-13, hechos el 2026-12-24. Queda validar con exámenes de la asignatura, AE-14.)*
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
