@@ -25,6 +25,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_vectores_matrices import
     _matrices_ops,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import ValidationError
 
 
 def _det_simbolico(M: list[list[mx.Expr]]) -> mx.Expr:
@@ -168,6 +169,68 @@ def _todo_racional(datos) -> bool:
     return False
 
 
+def _base_ortonormal(peticion: C.Peticion, e: dict) -> C.Resultado:
+    """``{"calculo": "base_ortonormal", "vectores": [[1, 1, 0], [1, 0, 1]]}``: Gram y Schmidt, y cada vector dividido entre su módulo."""
+    from academic_core.domain.circuits.mathlab import expresiones_ast as A
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    vectores = e.get("vectores") or e.get("matriz")
+    if not vectores:
+        raise C.error("BAD_INPUT", "faltan los «vectores»")
+    trace, hechos = Trace(), []
+    trace.metodo("lineal.base_ortonormal", "A cada vector se le quita su proyección sobre los anteriores y al final se divide entre su módulo",
+                 why="lo que queda al quitar la proyección es perpendicular a todos los de antes")
+
+    def por(u, v):
+        return sum((x * y for x, y in zip(u, v, strict=True)), Fraction(0))
+
+    def escrito(v):
+        return "(" + ", ".join(str(x) for x in v) + ")"
+    for i, v in enumerate(L.matriz(vectores, L.Racionales())):
+        w = list(v)
+        for h in hechos:
+            k = por(v, h) / por(h, h)
+            w = [x - k * y for x, y in zip(w, h, strict=True)]
+        if not any(w):
+            trace.regla("lineal.sobra", f"v{i + 1} = {escrito(v)} sale de los anteriores: no añade ninguno")
+            continue
+        trace.regla("lineal.quita", f"v{i + 1} = {escrito(v)}: queda {escrito(w)}, de módulo² {por(w, w)}")
+        hechos.append(w)
+    if not hechos:
+        raise C.error("BAD_INPUT", "todos los vectores son cero")
+    if any(por(u, v) for i, u in enumerate(hechos) for v in hechos[:i]):
+        raise ValidationError("DISCREPANT: los vectores no salen perpendiculares")
+    unitarios = ["(" + ", ".join(mx.pretty(valores_exactos.exactos(A.Root(2, A.Num(x * x / por(w, w)))) if x >= 0 else valores_exactos.exactos(A.Neg(A.Root(2, A.Num(x * x / por(w, w))))))
+                                 for x in w) + ")" for w in hechos]
+    out = {"Base ortonormal": ", ".join(unitarios), "Sin dividir": ", ".join(escrito(w) for w in hechos)}
+    return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "los productos escalares entre ellos son 0", "cuenta exacta, con fracciones"))
+
+
+def _independencia(peticion: C.Peticion, e: dict) -> C.Resultado:
+    """``{"calculo": "independencia", "vectores": [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}``: si lo son y, si no, qué combinación da cero."""
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+
+    vectores = e.get("vectores") or e.get("matriz")
+    if not vectores:
+        raise C.error("BAD_INPUT", "faltan los «vectores»")
+    K, trace = L.Racionales(), Trace()
+    A = L.matriz(vectores, K)
+    trace.metodo("lineal.independencia", "Se ponen los vectores como filas y se calcula el rango",
+                 why="el rango cuenta cuántos vectores hay que no salen de los demás: si es igual al número de vectores, son independientes")
+    rango, n = L.rango(A, K, trace), len(A)
+    base = L.nucleo([list(c) for c in zip(*A, strict=True)], K, trace) if rango < n else []
+    out = {"Respuesta": "linealmente independientes" if rango == n else "linealmente dependientes", "Rango": f"{rango} de {n} vectores"}
+    if base:
+        combinacion = base[0]
+        if any(sum(c * f[j] for c, f in zip(combinacion, A, strict=True)) for j in range(len(A[0]))):
+            raise ValidationError("DISCREPANT: la combinación no da el vector cero")
+        nombres = [(c, f"v{'₀₁₂₃₄₅₆₇₈₉'[i + 1] if i < 9 else i + 1}") for i, c in enumerate(combinacion) if c]
+        out["Relación"] = " ".join((("- " if c < 0 else "+ ") if i else "-" if c < 0 else "") + (f"{abs(c)}·" if abs(c) != 1 else "") + v for i, (c, v) in enumerate(nombres)) + " = 0"
+    sello = V.Seal(V.VERIFIED, "la combinación da el vector cero" if base else "rango exacto, con fracciones", "")
+    return _finalizar(peticion, trace, out, aproximado=None, sello=sello)
+
+
 def _lineal(peticion: C.Peticion) -> C.Resultado:
     """ML-12 & ML-Advanced: álgebra lineal, operaciones matriciales y teoremas estructurales.
 
@@ -200,7 +263,11 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
     if not calculo:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ..., 'cuerpo': ...}; "
                                    "cálculos: rango, determinante, inversa, nucleo, sistema")
-    if calculo in ("suma", "traspuesta"):
+    if calculo == "base_ortonormal":
+        return _base_ortonormal(peticion, e)
+    if calculo == "independencia":
+        return _independencia(peticion, e)
+    if calculo in ("suma", "resta", "escalar", "traspuesta"):
         return _matrices_ops(peticion, e, calculo)
     if calculo in ("autovalores", "jordan", "pseudoinversa", "minimos", "proyector",
                    "simetria", "analizar_proyector", "nilpotente", "svd") and "matriz" in e:

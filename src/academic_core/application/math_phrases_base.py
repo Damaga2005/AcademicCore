@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: MIT
-"""Lo que propone «Detectar»: una operación, su entrada y por qué."""
+"""Las piezas de las reglas de «Detectar»: lo que proponen (:class:`Guess`), cómo se recorta una fórmula de una frase y :func:`readable`."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+
+from academic_core.application.math_catalog import plain
+from academic_core.application.math_entry import split
+from academic_core.domain.circuits.mathlab import mvexpr_parser
 
 
 @dataclass(frozen=True)
@@ -13,4 +18,69 @@ class Guess:
     why: str
 
 
-__all__ = ["Guess"]
+_WORDS = {w.lower() for w in mvexpr_parser._SPELLING_TO_NAME} | {
+    "pi", "oo", "inf", "infinito", "u", "delta", "dirac", "escalon", "heaviside", "mod", "sgn", "rect", "tri", "sinc", "alpha", "beta", "gamma", "theta", "omega", "lambda", "sigma",
+    "epsilon", "mu", "rho", "tau", "phi", "psi", "xi", "eta", "zeta", "kappa", "nu", "chi", "euler_gamma"}
+#: palabras cortas que nadie escribe como un producto de letras
+_SHORT = {"de", "del", "el", "la", "las", "lo", "los", "en", "con", "que", "es", "si", "un", "una", "al", "por", "para", "su", "son", "sus", "se", "da", "mas", "hasta", "and", "of", "the", "to", "for"}
+_MATH_KEYS = {"expr", "recta", "recta2", "plano", "plano2", "z", "coef", "ecuaciones", "integrando", "f", "g", "F", "ecuacion", "inequacion", "termino", "desde", "hasta", "a", "b", "p", "q", "V", "campo", "x", "X", "polo", "punto", "centro", "u", "v", "w", "ligadura", "valores", "iniciales", "limites", "ca", "cb"}
+
+
+def readable(value: object, joined: bool = False) -> bool:
+    """Si todo lo escrito son fórmulas: ninguna palabra que el motor leería como un producto de letras."""
+    if isinstance(value, dict):
+        return all(readable(v, k == "ecuaciones") for k, v in value.items() if k in _MATH_KEYS)
+    if isinstance(value, (list, tuple)):
+        return all(readable(v) for v in value)
+    if not isinstance(value, str):
+        return True
+    if re.search(r"[∫∑→~≡?]" if joined else r"[;∫∑→~≡?]", value):
+        return False
+    text = plain(value)
+    if re.search(r"[\w)\]] (?:a|e|o|y) [\w(]", text) and re.search(r"\d (?:a|e|o|y) [\w(]", text):      # «0 a pi»: la a es una palabra
+        return False
+    for w in re.findall(r"[^\W\d_]+", text):
+        if w in _WORDS or len(w) == 1:
+            continue
+        if w in _SHORT or len(w) > 3 and not any(w.startswith(f) and len(w) - len(f) <= 1 for f in _WORDS if len(f) > 2):
+            return False
+    return True
+
+
+# -- piezas
+VEC = r"[(\[<]\s*[^()\[\]<>]*(?:\([^()]*\)[^()\[\]<>]*)*[)\]>]"
+AND = r"\s*(?:,|;|\be\b|\by\b|\bpor\b|\bx\b)\s*"
+CURVE = r"(?:la |el )?(?:curva |funcion |grafica de |parabola )?"
+
+
+def vector(text: str) -> list[object]:
+    return [int(c) if re.fullmatch(r"-?\d+", c) else c for c in split(text.strip()[1:-1], ",")]
+
+
+def letters(text: str, most: str = "xyztuvwabcrsnkpqm") -> list[str]:
+    """Las letras sueltas de una fórmula, en el orden de siempre."""
+    seen = {w for w in re.findall(r"(?<![^\W\d_])[^\W\d_](?![^\W\d_])", _split_products(text))} - {"e", "i"}
+    return sorted(seen, key=lambda w: (most.find(w) if w in most else 99, w))
+
+
+def _split_products(text: str) -> str:
+    """«xy» → «x y»; las funciones, quitadas."""
+    return re.sub(r"[^\W\d_]{2,}", lambda m: " " if m[0].lower() in _WORDS else " ".join(m[0]), text)
+
+
+def var(text: str) -> str:
+    found = letters(text)
+    return found[0] if found else "x"
+
+
+def body(text: str) -> str:
+    """La fórmula, sin «la función» ni «f(x) =» delante."""
+    t = re.sub(r"^(?:(?:la|el|de|del|funci[oó]n|curva|expresi[oó]n|polinomio)\s+)+", "", text.strip(), flags=re.IGNORECASE)
+    return re.sub(r"^(?:[a-zA-Z]\(\w\)|y)\s*=\s*", "", t).strip(" ,.;:")
+
+
+def number(text: str) -> int | None:
+    return int(text) if re.fullmatch(r"\s*-?\d+\s*", text) else None
+
+
+__all__ = ["AND", "CURVE", "Guess", "VEC", "body", "letters", "number", "readable", "var", "vector"]

@@ -50,18 +50,18 @@ def test_completar_el_cuadrado(semilla):
     ("x^2 - 4*x + 1", lambda y: 2 + math.sqrt(y + 3)), ("sin(2*x)", lambda y: math.asin(y) / 2),
 ])
 def test_funcion_inversa(f, g):
-    r = mx.parse(str(calc("inversa", {"expr": f})["f⁻¹(x)"]))
+    r = mx.parse(str(calc("inversa", {"calculo": "funcion", "expr": f})["f⁻¹(x)"]))
     for y in (0.2, 0.55, 0.9):
         assert VAL.valor_real(r, {"x": y}) == pytest.approx(g(y), rel=1e-9)
 
 
 def test_sin_formula_o_con_dos_ramas_se_dice():
-    assert calc("inversa", {"expr": "x^2"})["Vale en el tramo"] == "x ≥ 0"
-    assert "Vale en el tramo" not in calc("inversa", {"expr": "x^3"})
-    assert calc("inversa", {"expr": "sqrt(x-2) + 1"})["Se puede usar con"] == "x - 1 ≥ 0"
+    assert calc("inversa", {"calculo": "funcion", "expr": "x^2"})["Vale en el tramo"] == "x ≥ 0"
+    assert "Vale en el tramo" not in calc("inversa", {"calculo": "funcion", "expr": "x^3"})
+    assert calc("inversa", {"calculo": "funcion", "expr": "sqrt(x-2) + 1"})["Se puede usar con"] == "x - 1 ≥ 0"
     for f in ("x^3 + x", "x*exp(x)", "5", "a*x + b"):
         with pytest.raises(AcademicCoreError):
-            calc("inversa", {"expr": f})
+            calc("inversa", {"calculo": "funcion", "expr": f})
 
 
 @pytest.mark.parametrize("semilla", range(20))

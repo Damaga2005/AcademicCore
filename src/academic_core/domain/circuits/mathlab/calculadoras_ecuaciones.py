@@ -456,6 +456,20 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
     return textos, sello, tuple(dict.fromkeys(condiciones))
 
 
+def _las_complejas(expresion, var: str) -> tuple[str, ...]:
+    """Si es un polinomio con soluciones no reales, cuáles son: «sin solución» habla solo de los números reales."""
+    from academic_core.domain.circuits.mathlab import raices, raices_complejas
+
+    p = raices._polinomio_de(expresion, var)
+    if p is None or not 2 <= len(p) - 1 <= 12:
+        return ()
+    try:
+        otras = raices_complejas.parejas(raices_complejas.todas(p))
+    except Exception:  # noqa: BLE001 - es información de más: sin ella la respuesta sigue siendo la misma
+        return ()
+    return (f"en los números complejos también: {var} = {', '.join(otras)}",) if otras else ()
+
+
 def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     """Ecuaciones no trigonométricas: polinómicas, racionales, |·|, radicales,
     exponenciales, logarítmicas, Lambert y el resto por barrido con forma exacta
@@ -509,6 +523,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
         if len(sueltas) > MAX_SUELTAS:
             avisos += (f"hay {'más de ' if len(sueltas) >= raices.MUCHAS - 1 else ''}{len(sueltas)} {entre}: se enseñan las {MAX_SUELTAS} más cercanas a 0",)
             sueltas = tuple(sorted(sorted(sueltas, key=lambda s: abs(s.valor))[:MAX_SUELTAS], key=lambda s: s.valor))
+    avisos += _las_complejas(expresion, var)
     return _finalizar(peticion, trace, [s.texto() for s in sueltas] or ["sin solución"],
                       aproximado=None, sello=sello, avisos=avisos)
 

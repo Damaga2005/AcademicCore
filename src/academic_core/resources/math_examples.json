@@ -2,7 +2,8 @@
 "simplificar": [
   ["Identidad", "sin(x)^2+cos(x)^2"],
   ["Fracción", "(x^2-1)/(x-1)"],
-  ["Con raíces", "sqrt(8)+sqrt(2)"]
+  ["Con raíces", "sqrt(8)+sqrt(2)"],
+  ["Un ángulo de 75°", "sin(5*pi/12)"]
  ],
 "evaluar": [
   ["Ejemplo", {"expr": "x^2", "valores": {"x": 3}}]
@@ -101,7 +102,8 @@
  ],
 "derivar": [
   ["Una función", "x^3+2*x"],
-  ["En un punto, con la recta tangente", {"expr": "x^3", "var": "x", "punto": "2"}]
+  ["En un punto, con la recta tangente", {"expr": "x^3", "var": "x", "punto": "2"}],
+  ["La derivada de orden n", {"expr": "1/(1-x)", "var": "x", "orden": "n"}]
  ],
 "limite": [
   ["En un punto", {"expr": "sin(x)/x", "punto": "0"}],
@@ -134,7 +136,7 @@
  ],
 "inversa": [
   ["Ejemplo", {"expr": "x^3+x", "y0": "2"}],
-  ["La función inversa", {"expr": "(2*x+1)/(x-3)"}]
+  ["La función inversa", {"calculo": "funcion", "expr": "(2*x+1)/(x-3)"}]
  ],
 "teorema": [
   ["Rolle", {"teorema": "rolle", "expr": "x^2-4*x", "a": "0", "b": "4"}],
@@ -220,7 +222,9 @@
   ["Pseudoinversa", {"calculo": "pseudoinversa", "matriz": [[1, 2], [2, 4]]}],
   ["Producto", {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[2, 0], [1, 2]]}],
   ["Potencia", {"calculo": "potencia", "matriz": [[1, 1], [1, 0]], "n": 10}],
-  ["Gram y Schmidt", {"calculo": "gram_schmidt", "vectores": [[1, 0, 0], [1, 1, 0], [1, 1, 1]]}]
+  ["Gram y Schmidt", {"calculo": "gram_schmidt", "vectores": [[1, 0, 0], [1, 1, 0], [1, 1, 1]]}],
+  ["¿Son independientes?", {"calculo": "independencia", "vectores": [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}],
+  ["Base ortonormal", {"calculo": "base_ortonormal", "vectores": [[1, 1, 0], [1, 0, 1]]}]
  ],
 "matriz": [
   ["Producto", {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[1, 0], [0, 1]]}],
@@ -231,7 +235,9 @@
   ["Adjunta", {"calculo": "adjunta", "matriz": [[1, 2], [3, 4]]}],
   ["Inversa por adjuntos", {"calculo": "inversa_adjunta", "matriz": [[1, 2], [3, 4]]}],
   ["Gram y Schmidt", {"calculo": "gram_schmidt", "matriz": [[1, 1], [1, 0]]}],
-  ["Factorización QR", {"calculo": "qr", "matriz": [[1, 1], [1, 0]]}]
+  ["Factorización QR", {"calculo": "qr", "matriz": [[1, 1], [1, 0]]}],
+  ["Resta", {"calculo": "resta", "matriz": [[1, 2], [3, 4]], "b": [[1, 0], [0, 1]]}],
+  ["Un número por una matriz", {"calculo": "escalar", "matriz": [[1, 2], [3, 4]], "k": "2"}]
  ],
 "teorema_lineal": [
   ["Cayley y Hamilton", {"teorema": "cayley_hamilton", "matriz": [[1, 2], [3, 4]]}],
@@ -265,7 +271,8 @@
   ["Raíces de un número", "sqrt(-1)"],
   ["Lugar geométrico", {"calculo": "lugar_geometrico", "ecuacion": "|z - (1 + 2i)| = 3"}],
   ["Argumento", {"z": "-1+i", "forma": "argumento"}],
-  ["Exponencial", "e^(i*pi)"]
+  ["Exponencial", "e^(i*pi)"],
+  ["Todas las soluciones", {"calculo": "ecuacion", "ecuacion": "z^4 = -1"}]
  ],
 "geometria": [
   ["Recta por dos puntos", {"calculo": "dos_puntos", "A": [1, 2], "B": [3, 6]}],

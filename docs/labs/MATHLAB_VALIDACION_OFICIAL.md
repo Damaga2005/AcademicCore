@@ -434,6 +434,8 @@ Fuentes:
   ejercicio; semirrecta (Cantelli) sí (6.042 S02).
 - RealRoot de grado ≥ 5, Lagrange/d'Alembert y Puiseux fraccionario (ML-36).
 - `ln` de sumas dominantes y `sqrt(S²)` (ML-37).
+- Valores exactos de raíces y ángulos, soluciones complejas, derivada de orden n, independencia y base
+  ortonormal (2026-12-24): sin ejercicio oficial; solo pruebas propias y al azar.
 
 **Lo que no prueba:** que `sup_inf`, `grandes_numeros`, `grupos`, `diagonalizar`, `svd`,
 `convolucion`, `sustitucion_euler`, `senales`, `rango_parametrico`, `verifica_demostracion`

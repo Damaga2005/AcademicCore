@@ -136,6 +136,9 @@ def _print(e: Expr, power: str, style: str) -> str:
             if style == "latex":
                 return rf"\left|{inner}\right|"
             return f"|{inner}|"
+        if e.name == "factorial" and len(e.args) == 1 and style == "pretty":
+            dentro = _print(e.args[0], power, style)
+            return f"{dentro}!" if isinstance(e.args[0], Sym) or dentro.isdigit() else f"({dentro})!"
         name = _LATEX_FN.get(e.name, e.name) if style == "latex" else (
             _PRETTY_FN.get(e.name, e.name) if style == "pretty" else e.name)
         args = ", ".join(_print(a, power, style) for a in e.args)

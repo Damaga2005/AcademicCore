@@ -27,11 +27,36 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError
 
 
+def _ecuacion_compleja(peticion: C.Peticion, entrada: dict) -> C.Resultado:
+    """``{"calculo": "ecuacion", "ecuacion": "z^4 = -1"}``: todas las soluciones de un polinomio, reales y complejas."""
+    from academic_core.domain.circuits.mathlab import mvexpr_parser, raices, raices_complejas
+
+    texto = str(entrada.get("ecuacion") or "")
+    izquierda, _, derecha = texto.partition("=")
+    e = expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha or "0"))
+    letras = sorted(mvexpr_walk.variables(e))
+    p = raices._polinomio_de(e, letras[0]) if len(letras) == 1 else None
+    if p is None or len(p) < 2:
+        raise C.error("BAD_INPUT", "hace falta una ecuación de polinomios con una sola letra y números reales racionales")
+    var, trace = letras[0], Trace()
+    trace.metodo("complejo.ecuacion", f"Un polinomio de grado {len(p) - 1} tiene {len(p) - 1} soluciones complejas, contando las repetidas",
+                 why="es el teorema fundamental del álgebra: en los reales pueden faltar, en los complejos no")
+    if len(p) > 3 and not any(p[1:-1]):
+        trace.regla("complejo.binomio", f"{var}^{len(p) - 1} = {-p[0] / p[-1]}: todas tienen el mismo módulo y están repartidas por igual en una circunferencia, cada {360 / (len(p) - 1):g}°")
+    else:
+        trace.regla("complejo.factores", "Se factoriza con números racionales y se resuelve cada factor; en los de segundo grado, un discriminante negativo da dos conjugadas")
+    halladas = raices_complejas.todas(p)
+    sello = V.Seal(V.VERIFIED if all(r.exacta for r in halladas) else V.NUMERIC_ONLY, "cada solución se ha puesto en el polinomio", "y hay tantas como dice el grado")
+    return _finalizar(peticion, trace, [f"{var} = {r.texto}".replace("= ≈", "≈") + (f" (multiplicidad {r.veces})" if r.veces > 1 else "") for r in halladas], aproximado=None, sello=sello)
+
+
 def _complejo(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import complejos_lugares
     from academic_core.domain.circuits.mathlab import numeros_complejos_base
 
     entrada = peticion.entrada
+    if isinstance(entrada, dict) and entrada.get("calculo") == "ecuacion":
+        return _ecuacion_compleja(peticion, entrada)
     if isinstance(entrada, dict) and (entrada.get("calculo") == "lugar_geometrico" or entrada.get("ecuacion") or "=" in str(entrada.get("expr", "")) or "=" in str(entrada.get("z", ""))):
         ecuacion = str(entrada.get("ecuacion") or entrada.get("expr") or entrada.get("z") or "")
         trace = Trace()

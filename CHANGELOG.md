@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: valores exactos, soluciones complejas, derivada de orden n y problemas de examen, en la rama `ui/qml-base`
+
+- Corregido, y era del bloque anterior, ya subido: «Derivada de la inversa» sin el dato `y0` calculaba otra cosa en vez de avisar de que faltaba. La fórmula de la función inversa se pide ahora de forma expresa (`"calculo": "funcion"`).
+- Corregido: «Detectar» contestaba el determinante a `2*[1 2; 3 4]`. También resta matrices.
+- «Simplificar» da `√50 = 5√2`, `√(3 + 2√2) = 1 + √2`, `|3 + 4i| = 5`, `log₁₀ 1000 = 3` y el seno, coseno y tangente de los múltiplos de 15°, 18° y 22,5° (`valores_exactos.py`).
+- Todas las soluciones de una ecuación de una incógnita con coeficientes racionales, también las complejas (`raices_complejas.py`): `z⁴ = −1`. Si una ecuación no tiene solución real, se dice cuáles son las complejas. Las que no tienen forma exacta salen con decimales y con «≈».
+- La derivada de orden n como fórmula (`derivada_enesima.py`): `(1/(1 − x))⁽ⁿ⁾ = n!/(1 − x)ⁿ⁺¹`. Llega a exponenciales, senos, cosenos y logaritmos de `a·x + b`, a un polinomio por una de ellas (no por un logaritmo) y a cocientes que se parten en factores de grado uno. No a `tg x`, `√x`, `sen² x` ni `1/(x² + 1)`: lo dice. Se comprueba con números en seis órdenes seguidos, no para todo n.
+- Independencia lineal, con la relación que hay entre los vectores, y base ortonormal con sus raíces exactas.
+- «log» sin base se toma como neperiano; ahora se dice y se ofrece al lado el mismo problema en base 10.
+- «Detectar» entiende probabilidades de una normal, Poisson, exponencial o uniforme contadas con palabras, monedas y dados, despejar una letra, Newton, bisección, secante, trapecio, Simpson e interpolación, integrales dobles y triples en un rectángulo, integral de línea por un segmento, potencial, jacobiano, regla de tres, grados y radianes, y sumas de los primeros números (`math_phrases_numbers.py`, `math_phrases_vectors.py`).
+- La regla del trapecio acota ya su error cuando la segunda derivada es constante (`x²`).
+- Pruebas: `tests/test_mathlab_valores_exactos.py`, con 60 raíces y 80 polinomios al azar montados desde sus soluciones, y `tests/test_math_phrases.py`. No hay ejercicios oficiales de estas operaciones. Sobre el bloque anterior, todas las de Matemáticas y las de los cursos 6.xxx que la usan: 11.734 pasan, 22 saltadas, 4 fallos previstos y los 2 de «Derivada de la inversa», ya arreglados. Las mismas sobre este bloque se están pasando aún.
+
 ## 2026-12-24 — Matemáticas: rectas, planos y cónicas, fracciones simples, función inversa y más frases, en la rama `ui/qml-base`
 
 - Nueva operación «Rectas, planos y cónicas» (`geometria_analitica.py`, `conicas_elementos.py`): recta por dos puntos, triángulo y circunferencia o plano por tres, distancia, proyección y simétrico de un punto respecto a una recta o un plano, posición de dos rectas o dos planos, recta y plano, rectas que se cruzan, y los elementos de una cónica por su ecuación (centro, semiejes, focos, vértices, excentricidad, directriz, asíntotas), con su dibujo a la misma escala en los dos ejes. Con los ejes girados un ángulo sin valor sencillo, los focos y los semiejes van con decimales, y se dice.

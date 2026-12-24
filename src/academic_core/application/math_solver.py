@@ -80,7 +80,7 @@ def _flat(m: re.Match) -> str:
 
 _GREEK = dict(zip("αβγδεζηθκλμνξπρστφχψωΣΔΩ", "alpha beta gamma delta epsilon zeta eta theta kappa lambda mu nu xi pi rho sigma tau varphi chi psi omega Sigma Delta Omega".split(), strict=True))
 _BELOW = str.maketrans("₀₁₂₃₄₅₆₇₈₉ₙₖ", "0123456789nk")
-_WORDS = re.compile(r"(?:a?(?:rc)?(?:sin|sen|cos|tan|tg|sec|csc|cot)h?|sqrt|raiz|exp|ln|log|abs|erf|gamma|pi|oo|sign|max|min|u|Wm)$")
+_WORDS = re.compile(r"(?:a?(?:rc)?(?:sin|sen|cos|tan|tg|sec|csc|cot)h?|sqrt|raiz|exp|ln|log|abs|erf|gamma|pi|oo|sign|max|min|u|Wm|factorial)$")
 
 
 _ABOVE = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")

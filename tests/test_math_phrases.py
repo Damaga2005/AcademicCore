@@ -110,3 +110,42 @@ def test_a_conic_is_drawn_with_the_same_scale_on_both_axes():
     s = M.solve(g.op, g.entry)
     assert s.equal and max(s.curves[0][1]) == pytest.approx(3) and max(s.curves[0][2]) == pytest.approx(3)
     assert not M.solve("estudio", "x^2").equal
+
+
+@pytest.mark.parametrize(("text", "answer"), [
+    ("derivada n-ésima de e^(2x)", "Derivada de orden n: 2^n·exp(2·x)"), ("int x^2 dx from 0 to 3", "9"), ("calcula la integral de 1/(1+x^2) entre 0 e infinito", "converge y vale pi/2"), ("límite por la derecha de 1/x en 0", "+∞"),
+    ("despeja t en v = v0 + a*t", "t = (-v0 + v)/a"), ("resuelve log2(x) + log2(x-2) = 3", "x = 4"), ("z^2 + 1 = 0", "z = i"), ("x^2+1=0 en los complejos", "x = -i"), ("L{t^2}", "2/s³"), ("desarrollo en serie de sen(x)", "x - 1/6·x³ + 1/120·x⁵"),
+    # probabilidad
+    ("P(X<=2) si X es Poisson de media 3", "P(X<=2): 17/2*exp(-3)"), ("P(X>70) con X normal de media 65 y desviación 5", "P(X>70): 1 − Φ(1) ≈ 0,1586552539"), ("P(X<2) con X normal de media 1 y varianza 4", "P(X<2): Φ(0,5) ≈ 0,6914624613"),
+    ("P(Z < 1.96)", "P(X<1.96): Φ(1,96) ≈ 0,9750021049"), ("X ~ N(0,1), P(X>1)", "P(X>1): 1 − Φ(1) ≈ 0,1586552539"), ("probabilidad de sacar 3 caras en 5 lanzamientos", "P(X=3): 5/16"), ("C(10,3)", "120"),
+    # métodos numéricos y cuentas
+    ("interpola (0,1), (1,3), (2,7)", "P(x) = x^2 + x + 1"), ("regla de tres 3 es a 5 como 6 es a x", "x = 10"), ("suma de los 100 primeros números", "5050"), ("suma de los primeros n números impares", "n²"), ("serie geométrica de razón 1/2", "2"),
+    ("resto de x^3-1 entre x-2", "resto: 7"), ("3/4 de 200", "150"), ("convierte 180 grados a radianes", "π"), ("pi/4 en grados", "45"),
+    # vectores, matrices y varias variables
+    ("2*[1 2; 3 4]", "[2, 4; 6, 8]"), ("[1 2; 3 4] - [1 0; 0 1]", "[0, 2; 3, 3]"), ("son linealmente independientes (1,2,3), (4,5,6), (7,8,9)", "Respuesta: linealmente dependientes"), ("base ortonormal de (3,4), (1,0)", "Base ortonormal: (3/5, 4/5), (4/5, -3/5)"),
+    ("integral doble de x*y en [0,1]x[0,2]", "1"), ("integral doble de x en [0,1]x[0,3]", "3/2"), ("integral triple de x*y*z en [0,1]x[0,1]x[0,1]", "1/8"), ("integral de línea de (y, x) entre (0,0) y (1,1)", "∫ F·dr: 1"), ("potencial de (2x*y, x^2)", "φ = x^2*y + C"),
+    ("derivada parcial respecto de y de x*y^2", "2·x·y"), ("jacobiano de (r*cos(t), r*sin(t))", "[cos(t), -sin(t)*r; sin(t), cos(t)*r]"),
+])
+def test_exam_wordings(text, answer):
+    assert answer in solved(text)
+
+
+@pytest.mark.parametrize(("text", "op"), [("newton raphson x^3 - x - 2 = 0 desde 1.5", "metodo_numerico"), ("bisección de cos(x) - x en [0,1]", "metodo_numerico"), ("trapecio de x^2 entre 0 y 1 con 4 intervalos", "metodo_numerico"), ("método de la secante para x^2-2 entre 1 y 2", "numericos")])
+def test_numerical_methods_say_they_are_approximate(text, op):
+    g = D.detect(text)[0]
+    assert g.op == op and M.solve(g.op, g.entry).seal["id"] == "warn"
+
+
+def test_the_trapezoid_rule_bounds_its_error_when_the_second_derivative_is_constant():
+    g = D.detect("trapecio de x^2 entre 0 y 1 con 4 intervalos")[0]
+    assert "error ≤ 0,0104" in M.solve(g.op, g.entry).rows[0]["text"]
+
+
+@pytest.mark.parametrize(("text", "natural", "ten"), [("log(100)", "ln(100)", "2"), ("log 100", "ln(100)", "2"), ("log(x)=2", "x = exp(2)", "x = 100"), ("log(2,8)", "3", None), ("ln(x)=2", "x = exp(2)", None)])
+def test_log_without_a_base_offers_both_readings(text, natural, ten):
+    found = D.detect(text)
+    assert M.solve(found[0].op, found[0].entry).rows[0]["text"] == natural
+    other = [g for g in found if "base 10" in g.why]
+    assert ("neperiano" in found[0].why) == bool(other) == (ten is not None)
+    if other:
+        assert M.solve(other[0].op, other[0].entry).rows[0]["text"] == ten

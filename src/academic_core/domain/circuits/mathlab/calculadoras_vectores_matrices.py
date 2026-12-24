@@ -165,6 +165,14 @@ def _matrices_ops(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
         ok = all(mvexpr_presentacion.text(_limpia(expresiones_ast.Sub(x, y))) == "0"
                  for f1, f2 in zip(T(R), mul(T(B), T(A))) for x, y in zip(f1, f2))
         detalle = "(AB)ᵀ = BᵀAᵀ"
+    elif calculo == "resta":
+        B = mat(e.get("b"), "b")
+        if len(A) != len(B) or len(A[0]) != len(B[0]):
+            raise C.error("BAD_INPUT", "las dos matrices tienen que tener el mismo tamaño")
+        R, ok = [[_limpia(expresiones_ast.Sub(x, y)) for x, y in zip(f, g)] for f, g in zip(A, B)], True
+    elif calculo == "escalar":
+        k = _expr(str(e.get("k", e.get("n", 1))))
+        R, ok = [[_limpia(expresiones_ast.Mul(k, x)) for x in f] for f in A], True
     elif calculo == "suma":
         B = mat(e.get("b"), "b")
         if len(A) != len(B) or len(A[0]) != len(B[0]):

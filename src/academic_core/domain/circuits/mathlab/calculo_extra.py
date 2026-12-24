@@ -526,8 +526,11 @@ def cuadratura(f, var, a: expresiones_ast.Expr, b: expresiones_ast.Expr, n: int,
     for _ in range(k):
         deriv = _d(deriv, var)
     try:
-        r = estudio_extremos_soluciones.extremos_absolutos(deriv, var, a, b)
-        M = max(abs(_v(r.maximo[0])), abs(_v(r.minimo[0])))
+        if var in mvexpr_walk.variables(deriv):
+            r = estudio_extremos_soluciones.extremos_absolutos(deriv, var, a, b)
+            M = max(abs(_v(r.maximo[0])), abs(_v(r.minimo[0])))
+        else:                                               # x²: la segunda derivada es siempre 2
+            M = abs(_v(deriv))
         cota = (xb - xa) * h ** orden * M / fac
         nota = f"cota a priori (b − a)·h^{orden}·M/{fac} con M = máx |f^({k})| = {M:.6g}"
     except Exception:  # noqa: BLE001

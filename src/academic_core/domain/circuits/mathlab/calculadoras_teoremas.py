@@ -63,9 +63,9 @@ def _inversa(peticion: C.Peticion) -> C.Resultado:
     """ML-2: (f⁻¹)′(y₀) — ``{"expr": "x^3+x", "y0": "2"}``."""
     from academic_core.domain.circuits.mathlab import calculo_extra as CX
 
-    e = peticion.entrada if isinstance(peticion.entrada, dict) else {"expr": peticion.entrada}
+    e = _diccionario(peticion.entrada, "inversa")
     f = _expresion_de(e, "expr", "f")
-    if e.get("y0") in (None, ""):
+    if e.get("calculo") == "funcion":
         return _funcion_inversa(peticion, f, e)
     var = str(e.get("var") or "x")
     trace = Trace()
@@ -82,7 +82,7 @@ def _inversa(peticion: C.Peticion) -> C.Resultado:
 
 
 def _funcion_inversa(peticion: C.Peticion, f, e: dict) -> C.Resultado:
-    """``{"expr": "2*x+3"}``: la fórmula de f⁻¹."""
+    """``{"calculo": "funcion", "expr": "2*x+3"}``: la fórmula de f⁻¹. Hay que pedirla: sin «calculo» y sin «y0» es que falta el dato."""
     from academic_core.domain.circuits.mathlab import fracciones_simples, funcion_inversa
     from academic_core.domain.circuits.mathlab.calculadoras_base import _presentable
 

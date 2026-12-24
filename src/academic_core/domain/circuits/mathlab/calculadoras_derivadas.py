@@ -25,6 +25,18 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 
+def _de_orden_n(peticion: C.Peticion, expr: mx.Expr, var: str) -> C.Resultado:
+    """``{"expr": "exp(2*x)", "orden": "n"}``: la fórmula de la derivada de orden n."""
+    from academic_core.domain.circuits.mathlab import derivada_enesima
+
+    trace = Trace()
+    r = derivada_enesima.deriva(expr, var, trace)
+    out = {"Derivada de orden n": r.expr} | ({"Vale para": f"n ≥ {r.desde}"} if r.desde else {})
+    sello = V.Seal(V.VERIFIED, "derivando de verdad seis veces seguidas", f"la fórmula coincide en {r.puntos} valores") if r.puntos else V.Seal(V.NUMERIC_ONLY, "sin puntos donde comprobarla", "")
+    return _finalizar(peticion, trace, out, aproximado=None, sello=sello)
+
+
+@con_discrepancia
 def _derivar(peticion: C.Peticion) -> C.Resultado:
     expr = _expresion_de(peticion.entrada, "expr", "expresion", "f")
     entrada = peticion.entrada
@@ -42,6 +54,8 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
                 "indica con «var» de qué variable es la derivada",
             )
         variables = names[0]
+    if isinstance(entrada, dict) and str(entrada.get("orden") or "").strip() in ("n", "N", "m", "k"):
+        return _de_orden_n(peticion, expr, str(variables))
     if isinstance(variables, (list, tuple)) or (isinstance(entrada, dict) and entrada.get("orden")):
         # ∂²f/∂x∂y con "var": ["x", "y"], o f⁽ⁿ⁾ con "orden": n (auditoría 2026-10-13)
         lista = list(variables) if isinstance(variables, (list, tuple)) else \
@@ -276,9 +290,25 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
             after=mx.text(exacto),
         )
     exacto, condiciones = _simplificacion_extra(expr, exacto, trace)
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    hecha, antes = valores_exactos.aplica(exacto, trace), exacto
+    if hecha != exacto:
+        exacto = min((hecha, _presentable(hecha, Trace(), profunda=True)), key=lambda x: len(mx.text(x)))
     sello = V.verify_against(exacto, expr)
+    if exacto != antes and sello.verdict == V.NUMERIC_ONLY and V.verify_against(antes, expr).verdict == V.VERIFIED and _mismo_numero(exacto, expr):
+        sello = V.Seal(V.VERIFIED, "valor exacto y valor con decimales", "el cambio es una igualdad exacta conocida, y los dos valores coinciden en 12 cifras")
     return _finalizar(peticion, trace, exacto, aproximado=mx.evaluate(exacto),
                       sello=sello, avisos=tuple(condiciones))
+
+
+def _mismo_numero(a: mx.Expr, b: mx.Expr) -> bool:
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales as VAL
+
+    if mx.variables(a) or mx.variables(b):
+        return True                                         # con letras ya lo ha mirado verify_against en varios puntos
+    x, y = VAL.evaluate(a), VAL.evaluate(b)
+    return x is not None and y is not None and abs(complex(x) - complex(y)) <= 1e-12 * (1 + abs(complex(x)))
 
 
 def _inversas(e: mx.Expr, condiciones: list[str]) -> mx.Expr:

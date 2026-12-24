@@ -7,6 +7,7 @@ Propone, no decide: devuelve las posibles por orden y por qué. Quien resuelve e
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
@@ -56,6 +57,9 @@ def from_latex(text: str) -> str:
 def clean(text: str) -> str:
     t = from_latex(text.strip()).replace("−", "-").replace("·", "*").replace("×", "*").replace("≤", "<=").replace("≥", ">=").replace("->", "→").replace("’", "'").replace("′", "'").replace("″", "''")
     t = re.sub(r"(?<![a-z])((?:sen|sin|cos|tan|tg))\s*²\s*\(?([a-z])\)?", r"\1(\2)^2", t)
+    t = re.sub(r"^int\s+(?=\S.*\bd\s?[a-z]\b)", "∫ ", t)                                   # «int x^2 dx from 0 to 3»
+    t = re.sub(r"^L\s*\{(.+)\}$", r"transformada de laplace de \1", t)
+    t = re.sub(r"\blog_?2\s*\(", "log(2, ", t)
     t = re.sub(r"(\d+(?:\.\d+)?|\b[a-z])\s*°", r"(\1*pi/180)", t)
     t = re.sub(r"(?<=\d),(?=\d)", ".", t) if not re.search(r"[\[(;]", t) and not re.search(r"\d, *\d+, *\d", t) else t
     return re.sub(r"\s+", " ", t).strip(" .¿?¡:").removesuffix(" !")
@@ -97,7 +101,7 @@ def _integral(t: str) -> list[Guess]:
             a, b, body = m[1].translate(_SUB), m[2].translate(_SUPER), t[m.end():]
     body = re.sub(r"^.*?∫\s*", "", body) if "∫" in body else re.sub(r"^.*?\b(?:integral|integra|integrar|primitiva|antiderivada)\b(?: definida| indefinida)?\s*(?:de |del |da )?(?!\S+ (?:a|hasta|y) \S+ de )", "", body, flags=re.IGNORECASE)
     if a is None:
-        ends = rf"(?:desde|de|entre)\s+(?:[a-z]\s*=\s*)?({_WORD_BOUND})\s+(?:hasta|a|y)\s+(?:[a-z]\s*=\s*)?({_WORD_BOUND})"
+        ends = rf"(?:desde|de|entre|from)\s+(?:[a-z]\s*=\s*)?({_WORD_BOUND})\s+(?:hasta|a|y|e|to)\s+(?:[a-z]\s*=\s*)?({_WORD_BOUND})"
         m = re.search(rf"\s*,?\s*{ends}\s*$", body, re.IGNORECASE)
         first = None if m else re.match(rf"\s*{ends}\s+(?:de\s+)?(?=\S)", body, re.IGNORECASE)
         if m:
@@ -119,6 +123,8 @@ def _integral(t: str) -> list[Guess]:
 
 
 def _limit(t: str) -> list[Guess]:
+    if m := re.match(r"(l[ií]m\w*)\s+por la (derecha|izquierda)\s+(.+)$", t, re.IGNORECASE):       # el lado, detrás: es como lo lee lo que sigue
+        t = f"{m[1]} {m[3]} por la {m[2]}"
     m = re.search(r"(?:lim\w*|l[ií]m\w*)\s*_?\s*\(?\s*([a-z])\s*(?:→|tiende a)\s*([-+]?[\w./∞]+)(\s*\^?\s*[+-])?\s*\)?\s*(.+)$", t, re.IGNORECASE)
     if m:
         var, point, side, expr = m[1], m[2], m[3], m[4]
@@ -150,6 +156,8 @@ def _matrices(t: str, low: str) -> list[Guess]:
         return []
     square = len(M) == len(M[0])
     found = list(_MATRIX.finditer(t))
+    if len(found) == 1 and (k := re.fullmatch(r"(?:calcula )?(-|[-+]?[\d./]+|\([^()\[\]]+\)|[a-z])\s*\*?\s*", t[:found[0].start()])) and not t[found[0].end():].strip():      # 2·[1 2; 3 4]
+        return [Guess("matriz", {"calculo": "escalar", "matriz": M, "k": "-1" if k[1] == "-" else k[1]}, "Un número por una matriz")]
     if len(found) == 2:                                      # «[1 2; 3 4]·[0 1; 1 0]» y «[2 1; 1 −1]·x = [5; 1]»
         B, between = _matrix_of(t[found[1].start():]), t[found[0].end():found[1].start()].strip()
         if between in ("*", "", "x", "por") and B and len(M[0]) == len(B):
@@ -212,9 +220,27 @@ def _inlined(code: str) -> str:
     return value if known else code
 
 
+def _in_base_ten(text: str) -> str:
+    """«log» sin base pasa a base 10: en los libros es unas veces el neperiano y otras el decimal."""
+    t = re.sub(r"\blog\s+(\d+(?:\.\d+)?|[a-z])(?![\w(])", r"log(\1)", text)
+    for m in reversed(list(re.finditer(r"\blog\s*\(", t))):
+        depth = 1
+        for c in t[m.end():]:
+            depth += (c == "(") - (c == ")")
+            if not depth or depth == 1 and c == ",":         # con coma lleva ya su base
+                break
+        if not depth:
+            t = f"{t[:m.start()]}log10({t[m.end():]}"
+    return t if "log10(" in t else text
+
+
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
-    return [g for g in _detect(text) if g.op in ("matlab", "octave") or readable(g.entry.replace(";", " ") if g.op == "resolver_inequidad" and isinstance(g.entry, str) else g.entry)]
+    found = [g for g in _detect(text) if g.op in ("matlab", "octave") or readable(g.entry.replace(";", " ") if g.op == "resolver_inequidad" and isinstance(g.entry, str) else g.entry)]
+    if not found or found[0].op in ("matlab", "octave") or (ten := _in_base_ten(text)) == text:
+        return found
+    first = replace(found[0], why=f"{found[0].why}, con «log» como logaritmo neperiano")
+    return [first, *(replace(g, why="El mismo problema, con «log» en base 10") for g in detect(ten)[:1]), *found[1:]]
 
 
 def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de escribirlo
@@ -272,7 +298,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         if re.search(r"(?<![a-z])x(?![a-z])|\dx", both) and re.search(r"(?<![a-z])y(?![a-z])|xy|\dy", both) and re.search(r"[xy]\)?\s*\^\s*2|[xy]²|x\s*\*?\s*y", both) and not re.search(r"\^\s*[3-9(]|[a-z]{3,}", both):
             return [*conic(t), Guess("multivar", {"calculo": "implicita", "expr": both, "x": "x", "y": "y"}, "También, dy/dx por derivación implícita")]
         return [Guess("resolver", t, "Una ecuación"), Guess("igualdad", {"a": left, "b": right}, "También, comprobar si es una identidad")]
-    if re.fullmatch(r"\s*\[?\s*\(?[-+\d][^=<>]*!\)?\s*", t) or re.search(r"\d", t) and not re.search(r"[A-Za-z]", re.sub(r"\b(?:sqrt|raiz|exp|ln|log|sin|sen|cos|tan|tg|pi|e|binomial|abs|mcd|mcm|gcd|lcm|sinh|cosh|tanh|asin|acos|atan|arcsen|arccos|arctan|cot|sec|csc|gamma)\b", "", t)):
+    if re.fullmatch(r"\s*\[?\s*\(?[-+\d][^=<>]*!\)?\s*", t) or re.search(r"\d", t) and not re.search(r"[A-Za-z]", re.sub(r"\b(?:sqrt|raiz|exp|ln|log|log10|sin|sen|cos|tan|tg|pi|e|binomial|abs|mcd|mcm|gcd|lcm|sinh|cosh|tanh|asin|acos|atan|arcsen|arccos|arctan|cot|sec|csc|gamma)\b", "", t)):
         return [Guess("simplificar", t, "Una cuenta"), Guess("aproximar", {"expr": t}, "También, su valor decimal")]
     if (re.search(r"(?<![a-z])[a-z](?![a-z])", low) or re.fullmatch(r"[a-z]{2}(?:\W.*)?", low)) and not re.search(r"[a-z]{3,} [a-z]{3,}", low):
         if re.search(r"\bi\b", low) and not re.search(r"\b[xyzt]\b", low):

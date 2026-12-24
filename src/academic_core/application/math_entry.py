@@ -283,7 +283,7 @@ def statement(op: str, entry: object) -> str:  # noqa: C901 - un caso por forma 
         return rf"f\left({var}\right) = {f},\quad f'\left({tex(e['punto'])}\right)"
     if op == "derivar" and f:
         n = int(e.get("orden", 1)) if str(e.get("orden", 1)).isdigit() else 1
-        up = f"^{{{n}}}" if n > 1 else ""
+        up = f"^{{{n}}}" if n > 1 else f"^{{{e['orden']}}}" if str(e.get("orden", "")).strip() in ("n", "m", "k") else ""
         others = {w for w in re.findall(r"[^\W\d_]+", str(e["expr"])) if len(w) == 1 and w not in "ei"} - {str(e.get("var", "x"))}
         if {str(e.get("var", "x")), *others} >= {"x", "y"}:                      # f(x, y): derivada parcial
             return rf"\frac{{\partial{up}}}{{\partial {var}{up}}}\left({f}\right)"
