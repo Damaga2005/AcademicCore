@@ -83,6 +83,11 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
         sust = {str(k): mvexpr_parser.parse(str(v)) for k, v in dict(e.get("sust", {})).items()}
         texto = mvexpr_presentacion.text(calculo_hessiano.cadena(_expresion_de(e, "expr", "f"), sust, str(e.get("t", "t")),
                                   trace))
+    elif calculo == "tangente_implicita":                   # {"calculo": "tangente_implicita", "expr": "x^2+y^2-25", "punto": [3, 4]}
+        from academic_core.domain.circuits.mathlab import tangente_implicita
+
+        filas = tangente_implicita.rectas(_expresion_de(e, "expr", "f"), str(e.get("x", "x")), str(e.get("y", "y")), e.get("punto"), trace)
+        return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "avanzando un poco por la recta", "la curva y la recta se separan como el cuadrado de lo avanzado"))
     elif calculo == "implicita":
         texto = mvexpr_presentacion.text(calculo_hessiano.implicita(_expresion_de(e, "expr", "f"), str(e.get("x", "x")),
                                      str(e.get("y", "y")), trace))

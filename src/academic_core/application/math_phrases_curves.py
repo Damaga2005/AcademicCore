@@ -104,7 +104,22 @@ def _implicit(g: dict) -> list[Guess]:
 _CALC = r"(?:calcula |halla |encuentra |determina |estudia |di )?(?:el |la |los |las )?"
 _AT = r"\s*,?\s+(?:en|para)\s+(?:el punto )?(?:de abscisa )?(?:[a-z]\s*=\s*)?(?P<a>[^\s,()=]+)"
 _FROM = r"\s*,?\s+(?:entre|desde|de|en|con x (?:de|entre))\s+[\[(]?\s*(?:x\s*=\s*)?(?P<a>[^\s,\[\]]+)\s*(?:,|a|y|hasta)\s*(?:x\s*=\s*)?(?P<b>[^\s,\[\]]+?)\s*[\])]?"
+def _tangent_at(g: dict) -> list[Guess]:
+    """«recta tangente a x² + y² = 25 en (3, 4)»; con y = x², la misma curva escrita y − x² = 0."""
+    f, p = re.sub(r"^(?:la |el )?(?:curva |circunferencia |elipse |parabola |parábola |hiperbola |hipérbola |grafica de )?", "", g["f"].strip(), flags=re.IGNORECASE), vector(g["p"])
+    left, right = f.split("=") if f.count("=") == 1 else ("y", f)
+    left = "y" if re.fullmatch(r"\s*[a-z]\(x\)\s*", left) else left
+    f = f"{left}={right}"
+    if len(p) != 2 or "z" in letters(f) or not {"x", "y"} >= set(letters(f)):
+        return []
+    left = left.strip()
+    right = right.strip()
+    whole = left if right == "0" else f"{left}-{right}" if re.fullmatch(r"[\w.²³]+", right) else f"{left}-({right})"
+    return [Guess("multivar", {"calculo": "tangente_implicita", "expr": whole, "x": "x", "y": "y", "punto": p}, "Las rectas tangente y normal a una curva en uno de sus puntos")]
+
+
 RULES = (
+    (rf"(?:ecuacion(?:es)? de )?(?:las? )?(?:rectas? )?(?:tangente|normal)(?: y (?:la )?(?:normal|tangente))?\s+(?:a |de |en )?(?P<f>[^\[\]]+?)\s*,?\s+(?:en|por)\s+(?:el punto )?(?P<p>{VEC})", _tangent_at),
     (rf"{_CALC}curvatura\s+(?:de |del )?(?:la curva |la helice )?(?:r\s*(?:\(t\))?\s*=\s*)?(?P<r>{VEC})(?:{_AT})?", _curvature),
     (rf"{_CALC}(?:radio de |centro de )?curvatura\s+(?:de |del )?{CURVE}(?P<f>[^=]*?(?:y\s*=\s*)?[^=]+?){_AT}", _curvature),
     (rf"{_CALC}(?:centro de (?:masas?|gravedad)|centroide|baricentro)\s+(?:de |del )?(?:la region |el area |la placa )?(?:entre |bajo )?{CURVE}(?P<f>.+?)(?:\s+(?:y|e)\s+(?P<g>[^\[\]]*[a-z][^\[\]]*?))?{_FROM}", _centroid),

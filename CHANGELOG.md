@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: recta tangente a una curva como `x² + y² = 25`, en la rama `ui/qml-base`
+
+- Tangente, normal y pendiente en un punto de una curva escrita como igualdad (`tangente_implicita.py`), también si la tangente es vertical. Si el punto no está en la curva, o si el gradiente es 0 ahí (la curva puede cruzarse), lo dice y no contesta.
+- «Detectar» entiende «recta tangente a la circunferencia x²+y²=2 en el punto (1,-1)» y «recta tangente a f(x)=ln(x) en (1,0)». Está también en los ejemplos.
+- Corregido: «Detectar» no veía la letra de `x²` si el exponente iba en pequeño.
+- Pruebas: `tests/test_mathlab_tangente_implicita.py`, con 40 cónicas contra la pendiente entre dos puntos muy cercanos de la curva. Pasan 3.361 pruebas de los 36 archivos relacionados (8 saltadas), en Linux. Sin ejercicios oficiales.
+
 ## 2026-12-24 — Matemáticas: lo que se escribe pegado (`xy²`, `2πr`, `xe^x`, `senx`, `v0t`), en la rama `ui/qml-base`
 
 - Corregido, y era grave porque salía con el sello «Verificado»: el lector de fórmulas leía `xy^2` como `(x·y)²`, `πr^2` como `(p·i·r)²`, `xe^x` como `(x·e)^x`, `cosx` como `c·o·s·x` y `v0t` como una sola letra. La derivada de `xy²` respecto a y daba `2x²y`. Afectaba a cualquier operación donde se escribiera sin el punto de multiplicar; con `x*y^2` o `x·y²` iba bien.
@@ -11,7 +18,7 @@
 - Las discontinuidades de `tan x` salen en una línea, `π/2 + π·k`, y no una por una. Sigue con el aviso de lista posiblemente incompleta.
 - `1.234,5` y `1.000.000` se leen con punto de millar. `1.000` puede ser uno o mil: contesta con el uno y ofrece lo otro.
 - «Detectar» entiende además triángulos con tres datos, vértice, pendiente, intersección de dos curvas, perpendiculares y paralelos (`math_phrases_triangles.py`), polos con numerador constante, números mixtos (`3 1/2 + 1`), `5%`, «taylor de … hasta x³» y «P(X > 2) si X es normal» (con media 0 y desviación 1, y lo avisa).
-- Pruebas: `tests/test_mathlab_escritura_pegada.py` (más de cuarenta escrituras y 72 productos de letras, dando números a cada letra) y `tests/test_math_phrases_triangles.py`. Batería de Matemáticas en Linux, antes de los últimos retoques de presentación: 12.974 pasan, 22 saltadas, 9 fallos esperados y 3 fallos, dos por la redacción y uno por la regla de `x2y3`, ya puestos al día. Sobre la versión final, la batería entera está sin terminar; pasan las pruebas de los archivos tocados. No prueba que no quede otra escritura mal leída: solo están comprobadas las de esas pruebas.
+- Pruebas: `tests/test_mathlab_escritura_pegada.py` (más de cuarenta escrituras y 72 productos de letras, dando números a cada letra) y `tests/test_math_phrases_triangles.py`. Batería de Matemáticas en Linux sobre la versión final: 13.020 pasan, 22 saltadas, 9 fallos esperados y ningún fallo. No prueba que no quede otra escritura mal leída: solo están comprobadas las de esas pruebas.
 
 ## 2026-12-24 — Matemáticas: vectores escritos a mano, exponencial de una matriz, decimales, IVA e intervalos, en la rama `ui/qml-base`
 

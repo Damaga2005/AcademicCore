@@ -60,7 +60,8 @@ def vector(text: str) -> list[object]:
 
 
 def letters(text: str, most: str = "xyztuvwabcrsnkpqm") -> list[str]:
-    """Las letras sueltas de una fórmula, en el orden de siempre."""
+    """Las letras sueltas de una fórmula, en el orden de siempre. Para Python ² también es una letra: x² no daba ninguna."""
+    text = re.sub("[⁰¹²³⁴-⁹₀-₉]", " ", text)
     seen = {w for w in re.findall(r"(?<![^\W\d_])[^\W\d_](?![^\W\d_])", _split_products(text))} - {"e", "i"}
     return sorted(seen, key=lambda w: (most.find(w) if w in most else 99, w))
 
