@@ -165,6 +165,8 @@ def onda(e, v):
     if abs(y(x, t) - v["elongacion_y_m"]) > 1e-9 * A:
         raise KeyError("otra elección de origen")
     vel = derivada(lambda s: y(x, s), t, T / 200)
+    # en una cresta la altura casi no cambia y no se puede seguir: se sigue el punto, entre los de media onda, que está más cerca de cero
+    x = min((x + i * lam / 16 for i in range(8)), key=lambda q: abs(y(q, t)))
     # cuánto hay que correrse para ver, un poco después, la misma altura
     dt = T / 50
     dx = raiz(lambda q: y(x + q, t + dt) - y(x, t), 0.0, -signo * lam / 25)

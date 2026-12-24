@@ -55,6 +55,17 @@ ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 LOG10_E = math.log10(math.e)         # ~0.43429448
 
 
+def _muro_con_rebotes(n: complex, fase: float, E0: float) -> dict[str, float]:
+    """Reparto exacto en un muro de índice ``n`` (n′ − j·n″) entre aire y aire, con ``fase`` = k₀·d: suma todos los rebotes."""
+    rho = (1.0 - n) / (1.0 + n)
+    ida = cmath.exp(-1j * n * fase)
+    lazo = 1.0 - rho ** 2 * ida ** 2
+    r, t = rho * (1.0 - ida ** 2) / lazo, (1.0 - rho ** 2) * ida / lazo
+    reflejada, transmitida = abs(r) ** 2, abs(t) ** 2
+    return {"amplitud_transmitida_con_rebotes_V_m": E0 * abs(t), "ratio_reflejada_con_rebotes": reflejada,
+            "ratio_transmitida_con_rebotes": transmitida, "ratio_absorbida_con_rebotes": 1.0 - reflejada - transmitida}
+
+
 def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor para medios disipativos, atenuación y reflexión con pérdidas."""
     modo = str(req(entrada, "modo")).lower()
@@ -427,13 +438,18 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
             "ratio_potencia_transmitida": P_trans_ratio,
             "ratio_potencia_absorbida": P_abs_ratio,
             "suma_balance_potencias": P_ref_ratio + P_trans_ratio + P_abs_ratio,
+            **_muro_con_rebotes(complex(nr, -ni), k0 * d_muro, E0i),
         }
         unidades = {
             "alpha_atenuacion_Np_m": "Np/m",
             "beta_fase_rad_m": "rad/m",
             "amplitud_transmitida_V_m": "V/m",
+            "amplitud_transmitida_con_rebotes_V_m": "V/m",
             "grosor_maximo_m": "m",
         }
+        suma = P_ref_ratio + P_trans_ratio + P_abs_ratio
+        avisos = [] if abs(suma - 1.0) < 0.005 else [
+            f"La cuenta de una sola pasada no incluye lo que rebota dentro del muro: el reparto suma {100 * suma:.1f} %. El que lleva «con rebotes» los cuenta todos"]
         # una sola pasada, sin los rebotes dentro del muro: R + T + A no suma 1, así que no hay nada que verificar
         sello = Seal(NUMERIC_ONLY, "perdues.muro_d", f"d_max={d_max_calc:.2f} m, Et={Et:.2e} V/m, R+T+A={P_ref_ratio+P_trans_ratio+P_abs_ratio:.3f}")
         traza.add(
@@ -449,6 +465,7 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
             "unidades": unidades,
             "sello": sello,
             "hipotesis": ("Onda plana uniforme en incidencia normal", "Aproximación de reflexión simple"),
+            "avisos": avisos,
         }
 
     # -----------------------------------------------------------------------

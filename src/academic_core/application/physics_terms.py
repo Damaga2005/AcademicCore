@@ -52,6 +52,14 @@ for _line in _SHORT.strip().splitlines():
 
 #: El mismo símbolo, otra cosa: «operación clave nombre|unidad».
 _AT = """
+calculadora_medis_amb_perdues_general n_r Parte real del índice n′|
+calculadora_medis_amb_perdues_general n_i Parte imaginaria del índice n″|
+calculadora_medis_amb_perdues_general ratio_reflejada_con_rebotes Parte que se refleja, con rebotes|
+calculadora_medis_amb_perdues_general ratio_transmitida_con_rebotes Parte que pasa, con rebotes|
+calculadora_medis_amb_perdues_general ratio_absorbida_con_rebotes Parte que se absorbe, con rebotes|
+calculadora_medis_amb_perdues_general suma_balance_potencias Suma de las tres partes, en una pasada|
+aleta_e_intercambiador_cruzado efectividad Efectividad, con la fórmula ajustada|
+aleta_e_intercambiador_cruzado efectividad_exacta Efectividad, con la serie exacta|
 inversio_parametres_ona_plana_i_potencia campo_por_a Campo que multiplica a la incógnita a|
 inversio_parametres_ona_plana_i_potencia direccion_por_c Dirección que multiplica a la incógnita c|
 ona_plana_condicions_contorn_fase_i_polaritzacio campo_por_A Campo que multiplica a la incógnita A|

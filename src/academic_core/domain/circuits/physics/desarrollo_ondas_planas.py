@@ -280,7 +280,7 @@ LEYES: list[Ley] = [
         ("Densidad de potencia", "P", r"\frac{«S»}{2·«z»}"), ("Relación entre los ejes de la elipse", "R", r"\sqrt{\frac{«S» + \sqrt{«T»^{2} + «U»^{2}}}{«S» - \sqrt{«T»^{2} + «U»^{2}}}}"),
             ]),
     Ley("ona_pulsada_parametres_i_fwhm", _PULSO, _pulso(r"\frac{«T»}{2·\sqrt{\ln\left(2\right)}}", r"\frac{2·«U»}{«T»}·\sqrt{\frac{\ln\left(2\right)}{\pi}}"), si={"perfil": "gaussia"}),
-    Ley("ona_pulsada_parametres_i_fwhm", _PULSO, _pulso(r"\frac{«T»}{1.76}", r"\frac{0.88·«U»}{«T»}"), si={"perfil": "sech2"}),
+    Ley("ona_pulsada_parametres_i_fwhm", _PULSO, _pulso(r"\frac{«T»}{2·\ln\left(1 + \sqrt{2}\right)}", r"\frac{«U»}{2·«t»}"), si={"perfil": "sech2"}),
     Ley("ona_plana_direccio_arbitraria_i_retards", {}, (), segun=_direccion),
     Ley("calculadora_sensors_triangulacio_multicami", {}, (), segun=_retardos("sensores_posiciones", "retardos_relativos_s", "direccion_onda"), si={"modo": "matriz_sensores"}),
     Ley("lamina_corrent_emissio_ones_hertz", _LAM, [

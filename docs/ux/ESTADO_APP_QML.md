@@ -138,7 +138,7 @@ La lista completa, con su estado, es la de `PENDIENTES_MOTOR_REDISENO_UI.md`.
 `main` (`731d46a`) está fusionado **dentro** de `ui/qml-base` desde el 2026-12-23. Chocaban 68 ficheros, 43 de ellos en Física. Se resolvió fichero a fichero, no quedándose con un lado entero:
 
 - **Física**: comparaciones más estrictas y segundas cuentas de la rama, junto con el sistema de comprobaciones de `main` (`comprobaciones.py`, `segundo_camino.py`). Un método deja de ser «solo numérico» únicamente si su comprobación recorre otro camino.
-- **Modos sin segundo camino**: `segundos_otros_modos.py` añade 22 comprobaciones. Todavía salen «solo numérico» los modos que solo tienen la misma fórmula reescrita; es lo correcto hasta que alguien les escriba una.
+- **Modos sin segundo camino**: `segundos_otros_modos.py`, `segundos_calor_giro.py` y `segundos_pulsos_condensadores.py`; los 23 ejemplos que quedan, con su porqué, en `tests/test_fisica_otros_modos.py`. Todavía salen «solo numérico» los modos que solo tienen la misma fórmula reescrita; es lo correcto hasta que alguien les escriba una.
 - **Señales, circuitos y RF**: de cada función, la versión más general o más exacta, con las pruebas de los dos lados.
 - **Documentos generados** (`CIRCUITS_MATRIX`, inventarios): vueltos a generar.
 

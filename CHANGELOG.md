@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — Física: más resultados comprobados por un segundo camino, en la rama `ui/qml-base`
+
+- Unos 20 ejemplos que decían «Solo numérico» se comprueban ahora por otro camino, integrando o buscando la solución: la órbita de dos cuerpos, la rodadura de cada forma, el peón, los procesos politrópicos, Brayton y Stirling, el intercambiador en paralelo, el condensador con la pila puesta, los pulsos sech, la onda plana, las barras en serie y en paralelo, las dos láminas por decibelios… Están en `segundos_calor_giro.py` y `segundos_pulsos_condensadores.py`; cada uno coincide con el motor y nota un error del 1 %.
+- Quedan 23 sin comprobar, apuntados con su porqué en `tests/test_fisica_otros_modos.py`: casi todos son definiciones, una resta de datos o una lectura de tabla. La pantalla ya no los llama «aproximación numérica», que no lo son: dice «Con la fórmula».
+- Pulsos sech y sech²: la anchura usaba 2,62 y 1,76 redondeados; la potencia de pico salía un 0,5 % y un 0,2 % fuera. Ahora es la exacta.
+- Muro con pérdidas: la cuenta de una sola pasada (la de los problemas oficiales) reparte un 95,6 % de la potencia en el ejemplo. Se avisa, y al lado va el reparto exacto con todos los rebotes.
+- Intercambiador de flujo cruzado: junto a la fórmula ajustada, la efectividad exacta.
+
 ## 2026-12-24 — Física: datos que sobraban y nombres que se entienden, en la rama `ui/qml-base`
 
 Se ha movido cada dato numérico de cada caso de cada operación para ver cuáles no cambian nada. Salieron estos:

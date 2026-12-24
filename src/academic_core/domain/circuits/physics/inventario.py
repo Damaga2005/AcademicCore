@@ -1135,6 +1135,8 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "segundos_mecanica": "polar rio hodografa rotatorio newton pozo rodadura tensor satelite mareas",
     "segundos_ondas": "acustica doppler cuerda tubos directividad fibra",
     "segundos_optica_mecanica": "red young mas batidos espectro membrana_c membrana_r laplace deslizamiento compuesto steiner rueda umbral secciones cromatica lente",
+    "segundos_calor_giro": "dos_cuerpos rodadura peon rueda politropico_general politropico wien_desde_onda mb_energias_julios brayton stirling paralelo poliatomico pompa_y_chorro",
+    "segundos_pulsos_condensadores": "pulso pulso_haz onda_plana bimetal barras_en_serie condensador_conectado dielectrico_conectado serie lamina_db cociente",
     "segundos_otros_modos": "mru mcu trabajo_constante pendulo_vuelta deslizamiento rodante geoestacionario oscilador cavidad onda contacto_masas proceso condensador_curvo divisor rc_descarga voltimetro hilo espejo microscopio malus bohr radiactividad",
     "segundos_termo": "atmosfera maxwell_v niveles entropia equiparticion gas piston proceso cilindro fourier conveccion contacto wien stefan carnot_general diesel intercambiador exergia saturacion superconductor cambio_fase",
     "segundos_campos_geometrias": "gauge contorno dipolo_zonas antena operadores multicapa escorza placa bimetal coaxial_energia coaxial_poynting cilindro_faraday esferas densidad arco polinomico hilo_espira acoplamiento poligono curvilineas proyeccion",

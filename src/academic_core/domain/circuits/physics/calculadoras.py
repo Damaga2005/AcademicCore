@@ -16,6 +16,7 @@ from academic_core.errors import AcademicCoreError
 from academic_core.domain.circuits.physics import comprobaciones as _sellos
 from academic_core.domain.circuits.physics import segundo_camino as _segundo
 from academic_core.domain.circuits.physics import (  # noqa: F401  (registran sus segundos caminos)
+    segundos_calor_giro,
     segundos_campos_em,
     segundos_campos_geometrias,
     segundos_cinematica_fuerzas,
@@ -33,6 +34,7 @@ from academic_core.domain.circuits.physics import (  # noqa: F401  (registran su
     segundos_oscilaciones_medidas,
     segundos_optica_mecanica,
     segundos_otros_modos,
+    segundos_pulsos_condensadores,
     segundos_solido_energia,
     segundos_termo,
     segundos_termo_balances,

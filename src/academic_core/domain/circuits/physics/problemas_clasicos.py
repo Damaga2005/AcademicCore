@@ -310,6 +310,20 @@ def batidos_ondas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     }
 
 
+def _cruzado_exacto(ntu: float, cr: float) -> float:
+    """Flujo cruzado sin mezclar: la serie exacta, Σ P(n, NTU)·P(n, Cr·NTU)/(Cr·NTU), con P(n, x) = 1 − e⁻ˣ·Σ xᵏ/k!."""
+    if ntu <= 0 or cr <= 0:
+        return 1.0 - math.exp(-ntu) if ntu > 0 else 0.0
+    suma, a, b = 0.0, math.exp(-ntu), math.exp(-cr * ntu)
+    queda_a, queda_b, k = 1.0 - a, 1.0 - b, 0
+    while (paso := queda_a * queda_b) > 1e-14 * suma and k < 5000:
+        suma += paso
+        k += 1
+        a, b = a * ntu / k, b * cr * ntu / k
+        queda_a, queda_b = max(queda_a - a, 0.0), max(queda_b - b, 0.0)
+    return suma / (cr * ntu)
+
+
 def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Aleta recta de seccion constante y NTU cruzado no mezclado (modo obligatorio, PHY-CAL-001).
 
@@ -391,6 +405,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         valores = {
             "efectividad": efectividad, "NTU": ntu, "relacion_capacidades_Cr": cr,
             "Q_W": q, "T_caliente_out_K": t_h_out, "T_frio_out_K": t_c_out,
+            **({"efectividad_exacta": _cruzado_exacto(ntu, cr)} if ntu <= 500 else {}),        # más allá, e⁻ˣ se acerca al cero de la máquina
         }
         unidades = {
             "efectividad": "1", "NTU": "1", "relacion_capacidades_Cr": "1",
@@ -400,6 +415,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         regla = "calor.intercambiador_ntu_cruzado"
         hipotesis = (
             ("flujo_cruzado_ambos_no_mezclados", "asumida"),
+            ("formula_de_ntu_ajustada", "aproximacion"),
             ("cp_constantes", "asumida"),
             ("sin_perdidas_externas", "asumida"),
         )

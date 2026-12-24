@@ -92,6 +92,7 @@ def test_ntu_cruzado_contra_la_serie_exacta(ua, m_frio):
         "m_frio_kg_s": m_frio, "cp_frio_J_kgK": 4180.0, "UA_WK": ua,
         "T_caliente_in_K": 350.0, "T_frio_in_K": 300.0})
     assert r.valores["efectividad"] == pytest.approx(_mason(ua / 4180.0, 1.0 / m_frio), rel=0.05)
+    assert r.valores["efectividad_exacta"] == pytest.approx(_mason(ua / 4180.0, 1.0 / m_frio), rel=1e-12)
 
 
 def test_aberracion_esferica_plano_convexa():
