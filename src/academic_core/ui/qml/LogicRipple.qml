@@ -112,6 +112,7 @@ Column {
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
         SimKpis { objectName: "rippleFacts"; width: board.inside; rows: root.v.facts ?? [] }
+        NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logicripple" }
         GridLayout {
             width: board.inside
             columns: root.wide ? 2 : 1

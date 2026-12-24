@@ -88,6 +88,7 @@ Column {
         AcText { objectName: "memtimeSaid"; width: film.inside; wrapMode: Text.WordWrap; font.pixelSize: 14; color: root.v.good ? Theme.success_ink : Theme.warning_ink; text: root.v.said ?? "" }
         SimPick { visible: (root.v.picks ?? []).length > 0; key: "memtimeWaits"; label: "Esperas"; field: 140; rows: root.v.picks ?? []; current: root.v.pick ?? "-1"; onPicked: id => logicmemtime.waits(Number(id)) }
         SimKpis { width: film.inside; visible: (root.v.kpis ?? []).length > 0; rows: root.v.kpis ?? [] }
+        NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logicmemtime" }
         WaveItem {
             objectName: "memtimeWaves"
             visible: (plot?.rows?.length ?? 0) > 0

@@ -9,7 +9,7 @@ import pytest
 
 pytest.importorskip("PySide6.QtQuick")
 
-from PySide6.QtCore import QObject  # noqa: E402
+from PySide6.QtCore import QObject, QSettings  # noqa: E402
 from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from test_document_desk import png as red  # noqa: E402
@@ -20,7 +20,7 @@ from test_qml_subjects import _box, _items, _overflowing, _page, core, screen  #
 from academic_core.application.document_desk import FORMATS, DocumentDesk  # noqa: E402
 from academic_core.application import lab_note  # noqa: E402
 from academic_core.application.lab_note import LabNote, Picture, Step, Table  # noqa: E402
-from academic_core.ui import plot_picture, theme  # noqa: E402
+from academic_core.ui import plot_picture, state_store, theme  # noqa: E402
 from academic_core.ui.plot import Curva, Ejes  # noqa: E402
 
 ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-logic", "comms": "engineering/comms", "samples": "engineering/samples", "maths": "learn/math",
@@ -29,15 +29,22 @@ ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-log
           "turn": "engineering/transform", "logictable": "engineering/digital-logic",
           "curves": "engineering/devices", "filters": "engineering/analog", "loop": "engineering/control", "converter": "engineering/power", "gum": "engineering/measurement", "smith": "engineering/rf", "sim": "engineering/analysis", "bench": "engineering/circuits",
           "lab": "engineering/lab", "logicstates": "engineering/digital-logic", "logictimes": "engineering/digital-logic", "logiccache": "engineering/digital-logic", "logicpipe": "engineering/digital-logic",
-          **{k: "engineering/digital-logic" for k in ("logicregisters", "logicmemory", "logicasmd", "logicgroup", "logiccpu", "logicirq", "logicwalk")}}
+          **{k: "engineering/digital-logic" for k in ("logicregisters", "logicmemory", "logicasmd", "logicgroup", "logiccpu", "logicirq", "logicwalk", "logicwaves", "logicdraw", "logiccross", "logicpower", "logicphases", "logicmemtime", "logicasync", "logicripple", "cmos")}}
 TABS = {"maneuver": 1, "coverage": 2, "link": 3}
 #: parte de Lógica digital y, dentro de «Estados», qué circuito
 PARTS = {"logictable": ("table", ""), "logickit": ("calcs", ""), "logicstates": ("states", "states"), "logictimes": ("times", ""), "logiccache": ("states", "cache"), "logicpipe": ("states", "pipe"),
-         "logicregisters": ("states", "registers"), "logicmemory": ("states", "memory"), "logicasmd": ("states", "asmd"), "logicgroup": ("states", "group"), "logiccpu": ("states", "cpu"), "logicirq": ("states", "irq"), "logicwalk": ("states", "cache")}
+         "logicregisters": ("states", "registers"), "logicmemory": ("states", "memory"), "logicasmd": ("states", "asmd"), "logicgroup": ("states", "group"), "logiccpu": ("states", "cpu"), "logicirq": ("states", "irq"), "logicwalk": ("states", "cache"),
+         "logicwaves": ("waves", ""), "logicdraw": ("draw", ""), "logiccross": ("times", ""), "logicpower": ("times", ""), "logicphases": ("times", ""), "logicmemtime": ("states", "memory"), "logicasync": ("async", ""), "logicripple": ("async", ""), "cmos": ("cmos", "")}
 #: sin dibujo: solo tablas y texto
-PLAIN = ("link", "maths", "kit", "logickit", "logiccache", "logicpipe", "logiccpu", "logicwalk")
+PLAIN = ("link", "maths", "kit", "logickit", "logiccache", "logicpipe", "logiccpu", "logicwalk", "logicasync")
 #: pantallas que no tienen datos aparte: van dentro del programa
-BARE = ("maths", "turn", "bench", "sim", "logiccpu")
+BARE = ("maths", "turn", "bench", "sim", "logiccpu", "logicdraw", "logicasync")
+
+
+@pytest.fixture(autouse=True)
+def own_state(monkeypatch, tmp_path):
+    """Cada prueba empieza con las pantallas como vienen de fábrica, y no toca lo guardado en este ordenador."""
+    monkeypatch.setattr(state_store, "shell_settings", lambda: QSettings(str(tmp_path / "ui.ini"), QSettings.Format.IniFormat))
 
 
 def _kinds(doc) -> list[str]:
@@ -109,6 +116,9 @@ def _ready(widget, source, nav):
             widget.rootContext().contextProperty("logicregisters").show(part)
         if part == "cache":
             widget.rootContext().contextProperty("logiccache").go("walk" if source == "logicwalk" else "cache")
+        for name in ("logiccross", "logicpower", "logicphases", "logicripple"):
+            widget.rootContext().contextProperty(name).show(name == source)
+        widget.rootContext().contextProperty("logicmemory").go("time" if source == "logicmemtime" else "ram")
     bridge = widget.rootContext().contextProperty(source)
     if source == "physdata":
         widget.rootContext().contextProperty("physics").go("data")
@@ -492,3 +502,72 @@ def test_the_lanes_of_the_interrupts(qapp):
     k, t = image.width() / 640, theme.LIGHT
     assert image.pixelColor(round((130 + 0.2 * 494) * k), round(20 * k)).name() == t.series[0].lower()
     assert image.pixelColor(round((130 + 0.8 * 494) * k), round(20 * k)).name() == t.card.lower()
+
+
+def test_every_example_of_the_clocks(qapp):
+    names = ("logiccross", "logicmemtime", "logicphases", "logicripple", "logicwaves", "logicpower")
+    widget, sources, bridges = _shell(*names)
+    for source, b in zip(names, bridges, strict=True):
+        if hasattr(b, "start"):
+            b.start()
+        for i in range(len(b.ask.get("examples", [0]))):
+            if "examples" in b.ask:
+                b.example(i)
+            _wait(b) if hasattr(b, "busy") else None
+            for section in [s["id"] for s in b.ask.get("sections", [])] or [""]:
+                if section:
+                    b.section(section)
+                note = sources[source](b, [])
+                assert note is not None and note.tables and note.pictures, (source, i, section)
+                _nothing_odd(note)
+
+
+def test_what_is_drawn_by_hand_does_not_give_the_answer(qapp):
+    widget, sources, [waves] = _shell("logicwaves")
+    waves.start()
+    _wait(waves)
+    waves.mode("draw")
+    note = sources["logicwaves"](waves, [])
+    assert waves.ask["mode"] == "draw" and note.title == "Cronograma dibujado" and not note.results and not note.tables and not note.checks
+    waves.grade()                                       # sin nada dibujado no hay nota, pero la hoja se puede llevar
+    assert waves.ask["error"] and not sources["logicwaves"](waves, []).checks
+    name = waves.view["outs"][0]
+    waves.solve(name)
+    [(good, said)] = sources["logicwaves"](waves, []).checks
+    assert good and said.startswith(name)
+
+
+def test_every_example_without_a_clock_and_of_the_transistors(qapp):
+    widget, sources, [asyn, cmos] = _shell("logicasync", "cmos")
+    asyn.start()
+    for way in ("circuit", "table"):
+        asyn.way(way)
+        _wait(asyn)
+        for i in range(len(asyn.ask["examples"])):
+            asyn.example(i)
+            _wait(asyn)
+            note = sources["logicasync"](asyn, [])
+            assert note is not None and note.results and note.tables, (way, i)
+            _nothing_odd(note)
+    cmos.start()
+    for i in range(len(cmos.ask["examples"])):
+        cmos.example(i)
+        _wait(cmos)
+        for section in ("see", "delay", "power", "size", "waves"):
+            cmos.section(section)
+            note = sources["cmos"](cmos, [])
+            assert note is not None and note.results and note.pictures, (i, section)
+            _nothing_odd(note)
+        cmos.section("hand")
+        assert sources["cmos"](cmos, []) is None        # ahí está la solución del ejercicio
+
+
+def test_every_example_of_the_drawing(qapp):
+    widget, sources, [draw] = _shell("logicdraw")
+    draw.start() if hasattr(draw, "start") else None
+    for i in range(len(draw.parts["examples"])):
+        draw.example(i)
+        _wait(draw)
+        note = sources["logicdraw"](draw, [])
+        assert note is not None and note.pictures and QImage.fromData(note.pictures[0].png).width() <= 3300, i
+        _nothing_odd(note)

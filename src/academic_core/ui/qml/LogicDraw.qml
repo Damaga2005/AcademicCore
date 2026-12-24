@@ -211,6 +211,7 @@ Column {
             AcButton { objectName: "drawTidy"; visible: !root.a.live; small: true; text: "Ordenar el dibujo"; enabled: !root.a.empty; onClicked: logicdraw.act("tidy") }
             AcButton { objectName: "drawWave"; visible: root.v.ready && root.v.problem === "" && root.v.kind !== "bus"; small: true; text: "Ver su cronograma"; onClicked: logicdraw.toWaves() }
             AcButton { objectName: "drawTable"; visible: root.v.toTable; small: true; text: "Estudiar su tabla y simplificarlo"; onClicked: logicdraw.toTable() }
+            NoteButton { visible: root.v.ready && !root.a.empty; source: "logicdraw" }
             AcCheckBox { objectName: "drawNames"; text: "Nombres de las puertas"; checked: root.a.names; onToggled: logicdraw.showNames(checked) }
         }
     }

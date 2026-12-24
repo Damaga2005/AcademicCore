@@ -717,7 +717,7 @@ class LogicDrawBridge(_Saved):
             if kind == "png":
                 box = QBuffer()
                 box.open(QBuffer.OpenModeFlag.WriteOnly)
-                self._picture().save(box, "PNG")
+                self.picture().save(box, "PNG")
                 Path(path).write_bytes(incrustar_png(bytes(box.data()), b.design))      # con el circuito dentro: «Desde una foto» lo recupera
             else:
                 text = b.design.to_json() if kind == "json" else incrustar_svg(esquema_svg(b.design, estilo=b.style_id), b.design) if kind == "svg" else diseno_a_blif(b.design)
@@ -730,13 +730,13 @@ class LogicDrawBridge(_Saved):
             return
         self.said.emit("Logigrama guardado")
 
-    def _picture(self) -> QImage:
-        """El dibujo entero, sin rejilla ni lo elegido, a doble resolución."""
+    def picture(self, most: float = 6000) -> QImage:
+        """El dibujo entero, sin rejilla ni lo elegido, a doble resolución; ``most``, el ancho que no se pasa."""
         b = Board()
         b.set_design(DigitalDesign.from_json(self._board.design.to_json()))
         b.style_id, b.names, b.show_grid, b.show_minimap = self._board.style_id, self._board.names, False, False
         boxes = [G.caja(e) for e in b.design.elements.values()] or [G.Bounds(0, 0, 10, 10)]
-        k = min(20.0, 6000 / max(1.0, max(c.x1 for c in boxes) - min(c.x0 for c in boxes) + 6))
+        k = min(20.0, most / max(1.0, max(c.x1 for c in boxes) - min(c.x0 for c in boxes) + 6))
         w, h = (int(k * (max(getattr(c, a + "1") for c in boxes) - min(getattr(c, a + "0") for c in boxes) + 6)) for a in "xy")
         b.resize(w, h)
         b.fit()

@@ -154,6 +154,7 @@ Column {
         readonly property real inside: width - 2 * Theme.card_x
         AcSegmented { objectName: "phaseSection"; visible: root.width >= 480; small: true; controlled: true; model: root.a.sections.map(s => s.text); currentIndex: root.a.sections.findIndex(s => s.id === root.a.section); onPicked: i => logicphases.section(root.a.sections[i].id) }
         SimPick { visible: root.width < 480; key: "phaseSection"; label: "Ver"; field: 180; rows: root.a.sections; current: root.a.section; onPicked: id => logicphases.section(id) }
+        NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logicphases" }
         Column {
             visible: root.a.section === "loans"
             width: board.inside

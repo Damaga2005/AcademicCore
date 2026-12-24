@@ -76,6 +76,7 @@ Column {
             readonly property bool slim: inside < 420
             Head { width: bill.inside; text: "En qué se va" }
             SimKpis { width: bill.inside; most: 2; rows: root.v.kpis ?? [] }
+            NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logicpower" }
             Repeater {
                 model: root.v.bars ?? []
                 Column {

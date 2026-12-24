@@ -247,3 +247,20 @@ def test_no_page_is_blank_or_starts_with_a_stray_heading(qapp):
             block = block.next()
         assert pages.text.pageCount() == count and tops[-1] < count * room
     assert moved >= 3
+
+
+def test_a_title_after_a_table_that_ends_in_an_empty_cell_keeps_its_place(qapp):
+    """Qt no contaba el margen de lo que va detrás de esa tabla: el título salía pegado y, al pie, se quedaba solo."""
+    from PySide6.QtGui import QTextTable
+    from academic_core.ui import document_pages as DP
+    room, places = DP.HEIGHT - 2 * DP.MARGIN, {}
+    for last in ("2", ""):
+        for rows in range(16, 27):
+            pages = _pages("| a | b |\n|---|---|\n" + "| 1 | 2 |\n" * rows + f"| 1 | {last} |\n\n**Otra**\n\n| a | b |\n|---|---|\n| 1 | 2 |\n| 1 | 2 |\n| 1 | 2 |\n")
+            layout_ = pages.text.documentLayout()
+            _first, second = [f for f in pages.text.rootFrame().childFrames() if isinstance(f, QTextTable)]
+            title = pages.text.find("Otra").block()
+            top, next_row = DP._top(layout_, title), DP._top(layout_, second.firstCursorPosition().block())
+            assert int(top // room) == int(next_row // room), (last, rows)
+            places.setdefault(rows, set()).add(round(top))
+    assert all(len(p) == 1 for p in places.values()), places      # con la casilla vacía o llena, en el mismo sitio

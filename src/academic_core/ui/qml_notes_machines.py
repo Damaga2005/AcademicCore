@@ -18,9 +18,9 @@ def picture(title: str, data: bytes) -> tuple[Picture, ...]:
     return (Picture(title, data),) if data else ()
 
 
-def waves(plot: dict | None) -> tuple[Picture, ...]:
-    """El cronograma, sin la marca del ciclo que se está mirando: en papel no señala nada."""
-    return picture("Cronograma", drawn(WaveItem, plot | {"marks": []} if plot else plot, _WIDE))
+def waves(plot: dict | None, marks: bool = False) -> tuple[Picture, ...]:
+    """El cronograma, sin la marca del ciclo que se está mirando (en papel no señala nada); con ``marks``, con las que se han puesto."""
+    return picture("Cronograma", drawn(WaveItem, plot | {"marks": plot.get("marks", []) if marks else []} if plot else plot, _WIDE))
 
 
 def _states(b, _data) -> LabNote | None:

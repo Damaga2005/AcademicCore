@@ -122,12 +122,14 @@ Column {
             AcButton { objectName: "waveCopy"; visible: !root.drawing; small: true; text: "Copiar"; onClicked: logicwaves.copy() }
             AcButton { objectName: "waveCsv"; visible: !root.drawing; small: true; text: "Guardar CSV"; onClicked: logicwaves.export("csv") }
             AcButton { objectName: "waveVcd"; visible: !root.drawing; small: true; text: "Guardar VCD"; onClicked: logicwaves.export("vcd") }
+            NoteButton { source: "logicwaves" }
         }
         Flow {
             visible: !root.filed
             width: board.inside
             spacing: 14
-            Row { spacing: 6; AcText { anchors.verticalCenter: parent.verticalCenter; text: "Tramos"; font.pixelSize: 12; color: Theme.secondary } AcSegmented { objectName: "waveSize"; small: true; controlled: true; model: root.a.sizes; currentIndex: root.a.size; onPicked: i => logicwaves.size(Number(root.a.sizes[i])) } }
+            SimPick { visible: board.inside < 420; key: "waveCount"; label: "Tramos"; field: 80; rows: root.a.sizes.map(n => ({ id: n, text: n })); current: root.a.sizes[root.a.size] ?? ""; onPicked: id => logicwaves.size(Number(id)) }
+            Row { visible: board.inside >= 420; spacing: 6; AcText { anchors.verticalCenter: parent.verticalCenter; text: "Tramos"; font.pixelSize: 12; color: Theme.secondary } AcSegmented { objectName: "waveSize"; small: true; controlled: true; model: root.a.sizes; currentIndex: root.a.size; onPicked: i => logicwaves.size(Number(root.a.sizes[i])) } }
             Repeater { model: root.a.times; SimInput { required property var modelData; key: "wave:" + modelData.id; label: modelData.label; unit: "ns"; field: 60; value: modelData.value; onCommitted: text => logicwaves.put(modelData.id, text) } }
         }
         Column {

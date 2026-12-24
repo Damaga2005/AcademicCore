@@ -62,6 +62,7 @@ Column {
         SimKpis { objectName: "cmosFacts"; width: board.inside; rows: root.v.facts ?? [] }
         AcSegmented { objectName: "cmosSection"; visible: root.width >= 720; small: true; controlled: true; model: root.a.sections; currentIndex: root.a.section; onPicked: i => cmos.section(["see", "delay", "power", "size", "waves", "hand"][i]) }
         SimPick { visible: root.width < 720; key: "cmosSection"; label: "Ver"; field: 200; rows: root.a.sections.map((t, i) => ({ id: ["see", "delay", "power", "size", "waves", "hand"][i], text: t })); current: root.a.now; onPicked: id => cmos.section(id) }
+        NoteButton { visible: root.v.ready && root.a.error === "" && root.a.now !== "hand"; source: "cmos" }
         Flow { visible: root.a.now === "see"; width: board.inside; spacing: 8; Repeater { model: root.a.now === "see" ? root.v.inputs ?? [] : []; Bit { required property var modelData; objectName: "cmosBit:" + modelData.id; pin: modelData; onClicked: cmos.flip(modelData.id) } } }
         Column {
             visible: root.a.now === "delay" || root.a.now === "power"
@@ -172,7 +173,7 @@ Column {
             width: board.inside
             spacing: 8
             Repeater { model: root.a.now === "see" ? (root.v.facts ?? []).slice(0, -1) : []; AcButton { required property var modelData; objectName: "cmosToTable:" + modelData.name; visible: !modelData.value.includes(" si "); small: true; text: "Estudiar la función de " + modelData.name; onClicked: cmos.toTable(modelData.name) } }
-            AcButton { objectName: "cmosInverter"; visible: root.a.now === "see"; small: true; text: "El inversor por dentro: curva y márgenes de ruido"; onClicked: cmos.toInverter() }
+            AcButton { objectName: "cmosInverter"; visible: root.a.now === "see"; small: true; text: board.inside < 340 ? "El inversor por dentro" : "El inversor por dentro: curva y márgenes de ruido"; onClicked: cmos.toInverter() }
         }
     }
 }

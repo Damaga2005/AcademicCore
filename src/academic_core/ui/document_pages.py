@@ -143,6 +143,11 @@ class DocumentPages:
                 fmt.setTopMargin(4)
                 fmt.setBottomMargin(0)          # el hueco lo pone lo que sigue: si no cabe al pie, Qt repite la cabecera sola en la otra hoja
                 after = frame.lastCursorPosition().block().next()
+                if after.isValid() and after.text() and QTextCursor(after).currentTable() is None:
+                    split = QTextCursor(after)          # si la última casilla está vacía Qt no lo deja, y entonces no cuenta el margen de lo que sigue
+                    split.insertBlock()
+                    after = frame.lastCursorPosition().block().next()
+                    QTextCursor(after).setBlockFormat(QTextBlockFormat())
                 while after.isValid() and not after.text() and after.next().isValid():      # Qt deja un párrafo vacío detrás
                     after = after.next()
                 if after.isValid():

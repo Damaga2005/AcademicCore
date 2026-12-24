@@ -133,6 +133,7 @@ Column {
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
         SimKpis { objectName: "asyncFacts"; width: board.inside; rows: root.v.facts ?? [] }
+        NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logicasync" }
         Column {
             visible: root.given
             width: board.inside
