@@ -11,7 +11,8 @@
   ["Ejemplo", {"expr": "(s^2-1)/(s-1)", "var": "s"}]
  ],
 "factorizar": [
-  ["Ejemplo", {"expr": "x^4-1", "cuerpo": "Q"}]
+  ["Un polinomio", {"expr": "x^4-1", "cuerpo": "Q"}],
+  ["Un número en primos", {"expr": "360"}]
  ],
 "polinomios": [
   ["Dividir", {"calculo": "dividir", "p": "x^3+2*x+1", "q": "x-1"}],
@@ -21,17 +22,20 @@
   ["Lineal", "2*x-4=0"],
   ["De segundo grado", "x^2-3*x+2 = 0"],
   ["Trigonométrica", "sin(x) = 1/2"],
-  ["Exponencial", "2^x = 8"]
+  ["Exponencial", "2^x = 8"],
+  ["Sistema de ecuaciones", {"ecuaciones": "x^2 + y^2 = 25; x + y = 7"}]
  ],
 "resolver_inequidad": [
   ["Trigonométrica", "sin(x) > 1/2"],
-  ["Racional", "(x-1)/(x+2) >= 0"]
+  ["Racional", "(x-1)/(x+2) >= 0"],
+  ["Varias a la vez", "1 < x + 2 < 5"]
  ],
 "igualdad": [
   ["Ejemplo", {"a": "(x^2-1)/(x-1)", "b": "x+1"}]
  ],
 "transformar": [
   ["Expandir", {"expr": "sin(x+y)", "objetivo": "expandir"}],
+  ["Multiplicar paréntesis", {"expr": "(x+1)^3", "objetivo": "expandir"}],
   ["De producto a suma", {"expr": "sin(x)*cos(3*x)", "objetivo": "producto_a_suma"}],
   ["De suma a producto", {"expr": "sin(x)+sin(3*x)", "objetivo": "suma_a_producto"}],
   ["Bajar potencias", {"expr": "sin(x)^2*cos(x)^2", "objetivo": "potencias"}],
@@ -94,7 +98,8 @@
   ["Dos ángulos y un lado", {"A": 40, "B": 60, "c": 10}]
  ],
 "derivar": [
-  ["Ejemplo", "x^3+2*x"]
+  ["Una función", "x^3+2*x"],
+  ["En un punto, con la recta tangente", {"expr": "x^3", "var": "x", "punto": "2"}]
  ],
 "limite": [
   ["En un punto", {"expr": "sin(x)/x", "punto": "0"}],
@@ -185,6 +190,7 @@
  ],
 "algebra": [
   ["Autovalores", {"calculo": "autovalores", "matriz": [[2, 1], [1, 2]]}],
+  ["Polinomio característico", {"calculo": "caracteristico", "matriz": [[2, 1], [1, 2]]}],
   ["Diagonalizar", {"calculo": "diagonalizar", "matriz": [[2, 1], [1, 2]]}],
   ["Valores singulares (SVD)", {"calculo": "svd", "matriz": [[1, 1, -1], [1, 1, 1], [-1, 1, 1], [0, 0, 0]]}],
   ["Proyector sobre las columnas", {"calculo": "proyector", "matriz": [[1, 2], [2, 4]]}],

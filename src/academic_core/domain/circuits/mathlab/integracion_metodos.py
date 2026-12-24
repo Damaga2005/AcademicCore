@@ -143,6 +143,17 @@ def _tabla_sec(f: mx.Expr, var: str, profundidad: int):
     return _limpio(total)
 
 
+def _exponencial_compleja(f: mx.Expr, var: str, trace: Trace, _profundidad: int) -> mx.Expr:
+    """Sumas de xⁿ·e^(ax)·sen(bx), por alta que sea n y con los tres factores a la vez: x²·eˣ·sen x."""
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+
+    F = Q.a_expr(Q.primitiva(Q.leer(f, var)), var)
+    trace.regla("integral.exponencial_compleja", f"∫ {mx.text(f)} d{var} = {mx.text(F)}",
+                why="xⁿ·e^(ax)·cos(bx) es la parte real de xⁿ·e^((a+bi)x): por partes n veces, "
+                    "∫xⁿ·e^(cx) = xⁿ·e^(cx)/c − (n/c)·∫xⁿ⁻¹·e^(cx), y se separa la parte real")
+    return F
+
+
 def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int = 0
               ) -> mx.Expr:
     trace = trace if trace is not None else Trace()
@@ -196,7 +207,8 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
             return F
     for nombre, estrategia in (("raiz_tan", _raiz_tan), ("especial", _especial),
                                ("cambio", _cambio),
-                               ("trigonometrica", _trigonometrica), ("partes", _partes)):
+                               ("trigonometrica", _trigonometrica), ("partes", _partes),
+                               ("exponencial_compleja", _exponencial_compleja)):
         t = Trace()
         # 'cambio' es la más cara: se le acorta el plazo para que no se lo coma todo
         acotado = _plazo_acortado() if nombre == "cambio" else contextlib.nullcontext()

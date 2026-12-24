@@ -520,6 +520,9 @@ def _vale_cero(g: expresiones_ast.Expr) -> bool:
 def _tabla(g: expresiones_ast.Expr, var: str, dom: Dominio) -> tuple[list[TramoSigno], list[RZ.Raiz], bool,
                                                          list[str]]:
     """Sign of g on the pieces of the domain cut at the zeros of g."""
+    if var not in mvexpr_walk.variables(g):                  # la derivada de una recta: el mismo signo en todas partes
+        v = 0.0 if _vale_cero(g) else _valor(g, var, 0.0) or 0.0
+        return [TramoSigno(t, (v > 0) - (v < 0)) for t in dom.tramos], [], True, []
     if RZ._troceables(g, var) and _vale_cero(g):             # la segunda derivada de |x − π|: sus signos serían ruido de redondeo
         return [TramoSigno(t, 0) for t in dom.tramos], [], True, []
     ceros = _ceros_exactos(g, var)

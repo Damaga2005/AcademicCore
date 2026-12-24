@@ -137,15 +137,15 @@ def _coeficiente_pi(e: mx.Expr) -> Fraction | None:
     return trig._multiplo_de_pi(e)
 
 
-def _dentro_del_periodo(base: mx.Expr) -> mx.Expr | None:
-    """Reduce a solution value into ``[0, 2pi)``.
+def _dentro_del_periodo(base: mx.Expr, periodo=2) -> mx.Expr | None:
+    """Reduce a solution value into ``[0, 2pi)``, or into one ``periodo`` (in units of ``pi``) when it is longer: ``sin(x/2)`` takes ``4pi``.
 
     ``None`` when the value is not a multiple of ``pi``: an ``asin(c)`` cannot be
     shifted by ``2k*pi`` without evaluating it, and the caller has to know that
     rather than assume it.
     """
     coeficiente = _coeficiente_pi(base)
-    return mx.Mul(mx.Num(coeficiente % 2), mx.PI) if coeficiente is not None else None
+    return mx.Mul(mx.Num(coeficiente % max(2, periodo)), mx.PI) if coeficiente is not None else None
 
 
 def _a_punto(e: mx.Expr) -> D.Punto | None:

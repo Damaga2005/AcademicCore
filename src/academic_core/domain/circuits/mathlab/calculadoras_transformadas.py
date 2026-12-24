@@ -25,6 +25,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     con_discrepancia,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import UnsupportedError
 
 
 def _ml8_dato(e: dict, calculo: str):
@@ -98,6 +99,9 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
     "impulsional"|"convolucion"|"volterra"|"integro"|"picard"|"wronskiano"|"reduccion"|
     "euler_cauchy", "ecuacion": "y'' + 3y' + 2y = u(t-1)", ...}``."""
     from academic_core.domain.circuits.mathlab import edo_base
+    from academic_core.domain.circuits.mathlab import edo_datos_iniciales
+    from academic_core.domain.circuits.mathlab import edo_pasos
+    from academic_core.domain.circuits.mathlab import letra_de_la_funcion
     from academic_core.domain.circuits.mathlab import edo_lineal_constante
     from academic_core.domain.circuits.mathlab import edo_metodos_generales
     from academic_core.domain.circuits.mathlab import edo_oscilador_convolucion
@@ -110,6 +114,10 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
         e = {"calculo": "general", "ecuacion": e}
     if not isinstance(e, dict):
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'ecuacion': ...}")
+    nombre = str(e.get("funcion", "y"))
+    if nombre != "y" and isinstance(e.get("ecuacion"), str) and letra_de_la_funcion.cambia(e["ecuacion"], "y", "") == e["ecuacion"]:
+        # la i de L·i′ + R·i = V es la función, no √−1: por dentro se llama y, y al contestar se le devuelve su nombre
+        e = {**{k: e[k] for k in e}, "ecuacion": letra_de_la_funcion.cambia(e["ecuacion"], nombre, "y"), "funcion": "y"}
     calculo = str(e.get("calculo", "general"))
     dato = _ml8_dato(e, calculo)
     t = str(e.get("var", "t"))
@@ -122,28 +130,24 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
             ec0 = edo_base.leer(ecu_txt, t, str(e.get("funcion", "y")))
             # aₖ = cₖ·tᵏ: Cauchy–Euler, que el característico de coeficientes constantes
             # rechazaba («coeficiente x no racional»)
-            if not ec0.constantes() and ec0.orden >= 2 and all(
+            if ec0.lineal and not ec0.constantes() and ec0.orden >= 2 and all(
                     not mvexpr_walk.depends(_limpio_cociente(ec0.coefs[k], t, k), t)
                     for k in range(ec0.orden + 1) if ec0.coefs[k] is not None):
                 calculo = "euler_cauchy"
         except Exception:  # noqa: BLE001 - el camino general dirá lo que pasa
             pass
     trace = Trace()
-    trace.metodo(f"edo.{calculo}",
-                 "el método que corresponde al tipo de ecuación, con su "
-                 "ecuación característica o su linealidad",
-                 why="la solución de una lineal homogénea se construye con "
-                     "las raíces de su característico, y en la no homogénea "
-                     "se añade un término particular: elegir mal ese término "
-                     "es lo que hace que la solución no verifique la "
-                     "ecuación, así que se nombra el método y se comprueba "
-                     "sustituyendo")
+    trace.metodo(f"edo.{calculo}", "Se mira de qué tipo es la ecuación",
+                 why="el tipo decide el método: en primer orden, separar variables, un factor integrante o un cambio; con coeficientes "
+                     "constantes, la ecuación característica o Laplace, y una solución particular si hay segundo miembro")
     grafica = None
     if calculo == "general":
         ec = edo_base.leer(str(dato("ecuacion")), t, str(e.get("funcion", "y")))
-        if ec.orden == 1 and not ec.constantes():
-            texto = edo_primer_orden.primer_orden(str(dato("ecuacion")), t, str(e.get("funcion", "y")),
-                                    None, trace).solucion
+        if ec.orden == 1 and (not ec.constantes() or _con_parametros(ec, t)):
+            r = edo_primer_orden.primer_orden(str(dato("ecuacion")), t, str(e.get("funcion", "y")), None, trace)
+            texto = r.solucion + _sueltas(r)
+        elif ec.orden == 2 and not ec.constantes():
+            texto = edo_metodos_generales.orden_dos_reducible(str(dato("ecuacion")), t, str(e.get("funcion", "y")), None, trace).solucion
         else:
             g = edo_lineal_constante.general(ec, trace)
             texto = g.texto()
@@ -154,13 +158,33 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
                     avisos=("raíces sin forma exacta sencilla: coeficientes numéricos",))
     elif calculo == "pvi":
         ec = edo_base.leer(str(dato("ecuacion")), t, str(e.get("funcion", "y")))
-        ini = list(dato("iniciales", "condiciones"))
-        if ec.orden == 1 and not ec.constantes():
-            t0 = e.get("t0", "0")
-            texto = edo_primer_orden.primer_orden(str(dato("ecuacion")), t, str(e.get("funcion", "y")),
-                                    (t0, ini[0]), trace).solucion
+        punto, ini = edo_datos_iniciales.lee(dato("iniciales", "condiciones"), e.get("t0"))
+        en_cero = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(punto), {}) == 0
+        r = None
+        if ec.lineal and ec.orden != len(ini):
+            raise C.error("BAD_INPUT", f"la ecuación es de orden {ec.orden}: hacen falta {ec.orden} valores iniciales y hay {len(ini)}")
+        if edo_primer_orden.es_euler_cauchy(ec):
+            texto = edo_datos_iniciales.pvi(ec, ini, punto, trace)
+        elif ec.orden == 2 and not ec.constantes() and len(ini) == 2:
+            texto = edo_metodos_generales.orden_dos_reducible(str(dato("ecuacion")), t, str(e.get("funcion", "y")), (punto, *ini), trace).solucion
+        elif ec.orden != 1 and any(mvexpr_walk.variables(c) for c in ec.coefs if c is not None) and ec.constantes():
+            if not en_cero:
+                raise C.unsupported("con constantes sin valor, los valores iniciales tienen que estar en 0")
+            texto = edo_lineal_constante.pvi_con_letras(ec, ini, trace)
+        elif ec.orden == 1 and (not ec.constantes() or _con_parametros(ec, t)):
+            texto = _primero(dato, e, t, punto, ini, trace)
         else:
-            r = edo_pvi_laplace.pvi_laplace(ec, ini, trace)
+            antes = len(trace.steps)
+            if en_cero:
+                try:
+                    r = edo_pvi_laplace.pvi_laplace(ec, ini, trace)
+                except UnsupportedError:
+                    if re.search(r"\b(?:u|dirac|delta|escalon|heaviside)\s*\(|δ", ec.f_texto):
+                        raise
+                    del trace.steps[antes:]                 # 1/cos(t) no tiene transformada: se va por la solución general
+            if r is None:
+                texto = _primero(dato, e, t, punto, ini, trace) if ec.orden == 1 else edo_datos_iniciales.pvi(ec, ini, punto, trace)
+        if r is not None:
             texto = r.texto()
             T = _ml8_horizonte(r.inversa)
             grafica = _ml8_grafica([_ml8_serie("y(t)", lambda x: _ml8_valor_inversa(r.inversa, x),
@@ -232,7 +256,52 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
         texto = edo_primer_orden.euler_cauchy(str(dato("ecuacion")), t, trace)
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
+    if calculo in ("general", "pvi", "primer_orden", "euler_cauchy"):       # la función y la variable, con su letra: v(t), no y(t)
+        if nombre != "y":
+            edo_pasos.renombra(trace, nombre)
+        texto = letra_de_la_funcion.cambia(texto, "y", nombre).replace(f"{nombre}(t) =", f"{nombre}({t}) =").replace("(t ≥ 0)", f"({t} ≥ 0)")
     return _ml8_cierre(peticion, trace, texto.replace("+ -", "- "), grafica=grafica)
+
+
+def _primero(dato, e: dict, t: str, punto: str, ini: list, trace: Trace) -> str:
+    from academic_core.domain.circuits.mathlab import edo_primer_orden
+
+    r = edo_primer_orden.primer_orden(str(dato("ecuacion")), t, str(e.get("funcion", "y")), (punto, ini[0]), trace)
+    return r.solucion + "".join(f"; {p}" for p in r.pasos if "única solución" in p)
+
+
+def _sueltas(r) -> str:
+    """Las soluciones que no salen de ningún valor de C: y = 0 en y′ = x·y²."""
+    fuera = []
+    for paso in r.pasos:
+        if not re.search(r"soluci(?:ones constantes|ón singular)|también es solución", paso):
+            continue
+        if r.explicita is not None and paso.startswith("soluciones constantes: "):
+            # y = K·e^t ya da y = 0 con K = 0
+            cte = "C" if "C" in mvexpr_walk.variables(r.explicita) else "K"
+            con_cero = _limpia(mvexpr_walk.substitute(r.explicita, cte, mvexpr_parser.parse("0")))
+            quedan = [v for v in paso.removeprefix("soluciones constantes: ").split(", ") if v != f"y = {con_cero}"]
+            if not quedan:
+                continue
+            paso = "soluciones constantes: " + ", ".join(quedan)
+        fuera.append(paso)
+    return "".join(f"; {p}" for p in fuera)
+
+
+def _limpia(e) -> str:
+    from academic_core.domain.circuits.mathlab.edo_base import _bonito
+
+    try:
+        return mvexpr_presentacion.text(_bonito(e))
+    except Exception:  # noqa: BLE001 - 0/0 al poner C = 0
+        return ""
+
+
+def _con_parametros(ec, t: str) -> bool:
+    """¿Hay constantes sin valor? y′ = k·y: sus raíces no son números, pero de primer orden sale por el factor integrante."""
+    from academic_core.domain.circuits.mathlab.edo_base import _simbolo
+
+    return bool(mvexpr_walk.variables(ec.E) - {t, _simbolo(0), _simbolo(1)})
 
 
 def _laplace_calc(peticion: C.Peticion) -> C.Resultado:

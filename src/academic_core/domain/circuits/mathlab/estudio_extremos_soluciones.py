@@ -43,10 +43,11 @@ class Absolutos:
     maximo: tuple[expresiones_ast.Expr, list[str]]
     minimo: tuple[expresiones_ast.Expr, list[str]]
     candidatos: list[tuple[str, expresiones_ast.Expr]]
+    var: str = "x"
 
     def texto(self) -> str:
-        return (f"máximo absoluto {_texto_valor(self.maximo[0])} en x = {', '.join(self.maximo[1])}; "
-                f"mínimo absoluto {_texto_valor(self.minimo[0])} en x = {', '.join(self.minimo[1])}")
+        return (f"máximo absoluto {_texto_valor(self.maximo[0])} en {self.var} = {', '.join(self.maximo[1])}; "
+                f"mínimo absoluto {_texto_valor(self.minimo[0])} en {self.var} = {', '.join(self.minimo[1])}")
 
 
 def extremos_absolutos(e: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr,
@@ -93,7 +94,7 @@ def extremos_absolutos(e: expresiones_ast.Expr, var: str, a: expresiones_ast.Exp
     minimo = next(y for _, y, v in valores if abs(v - vmin) <= tol)
     return Absolutos((maximo, [t for t, _, v in valores if abs(v - vmax) <= tol]),
                      (minimo, [t for t, _, v in valores if abs(v - vmin) <= tol]),
-                     [(t, y) for t, y, _ in valores])
+                     [(t, y) for t, y, _ in valores], var)
 
 
 # ---------------------------------------------------------------------------

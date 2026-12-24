@@ -210,7 +210,7 @@ def _extremo_mayor(a: Punto | None, abierto_a: bool,
         return a, abierto_a
     if b > a:
         return b, abierto_b
-    return a, abierto_a and abierto_b          # same point: open only if both are
+    return a, abierto_a or abierto_b           # el mismo punto: está solo si está en los dos
 
 
 def _extremo_menor(a: Punto | None, abierto_a: bool,
@@ -224,7 +224,7 @@ def _extremo_menor(a: Punto | None, abierto_a: bool,
         return a, abierto_a
     if b < a:
         return b, abierto_b
-    return a, abierto_a and abierto_b
+    return a, abierto_a or abierto_b
 
 
 def _exige_punto(p) -> None:
@@ -348,6 +348,9 @@ class Conjunto:
 
     intervalos: tuple[Intervalo, ...] = ()
     periodo: "Fraction | None" = None
+    #: lo que no se repite y lo que sí, cuando hay de los dos (``ln(x)/cos(x)``): vale lo que esté en todos,
+    #: y ``intervalos`` es solo la primera vuelta
+    ademas: "tuple[Conjunto, ...]" = ()
 
     @property
     def vacio(self) -> bool:
@@ -363,11 +366,15 @@ class Conjunto:
         not give a point of the same lattice.
         """
         _exige_punto(p)
+        if self.ademas:
+            return all(c.contiene(p) for c in self.ademas)
         if self.periodo is not None and p.expresion is None and p.es_pi:
             p = punto_pi(p.coeficiente % self.periodo)
         return any(i.contiene(p) for i in self.intervalos)
 
     def texto(self) -> str:
+        if self.ademas:
+            return "   y además   ".join(c.texto() for c in self.ademas)
         if not self.intervalos:
             return "∅"
         partes = []
@@ -689,7 +696,7 @@ def periodo_minimo(e: mx.Expr, var: str = "x") -> Fraction | None:
     only ever halves, which is enough because trigonometric periods are always a
     power-of-two multiple of the base one.
     """
-    candidato = periodo(e)
+    candidato = periodo(e, var)
     if candidato is None:
         return None
     # Halved for as long as the halved version holds — but NOT for ever. A

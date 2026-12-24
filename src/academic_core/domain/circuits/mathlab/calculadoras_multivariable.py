@@ -334,7 +334,7 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     """ML-3: autovalores, diagonalización, Gram-Schmidt, Cramer, mínimos
     cuadrados y pseudoinversa — todo exacto sobre ℚ.
 
-    ``{"calculo": "autovalores"|"diagonalizar"|"gram_schmidt"|"cramer"|
+    ``{"calculo": "caracteristico"|"autovalores"|"diagonalizar"|"gram_schmidt"|"cramer"|
     "minimos"|"pseudoinversa"|"proyector"|"simetria"|"analizar_proyector"|"nilpotente"|"svd",
     "matriz": [[...]], "b": [...]}``. Para «proyector» y «simetria», cada fila de
     ``matriz`` es un generador del subespacio W.
@@ -381,7 +381,10 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
                      "singulares) sale de ahí; factorizar exactamente el "
                      "polinomio es lo que evita resolver el problema en coma "
                      "flotante y perder la raíz grande")
-    if calculo == "autovalores":
+    if calculo == "caracteristico":
+        coefs = autovalores_exactos.polinomio_caracteristico(A, trace)
+        texto = f"p(λ) = {autovalores_exactos._texto_poli(coefs)}"
+    elif calculo == "autovalores":
         try:
             vals = autovalores_exactos.autovalores(A, trace)
         except UnsupportedError:

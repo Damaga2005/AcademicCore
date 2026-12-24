@@ -354,7 +354,25 @@ def _bonito(e):
             candidatas.append(MI._limpio(f(r)))
         except Exception:  # noqa: BLE001
             pass
-    return min(candidatas, key=lambda c: len(mvexpr_presentacion.text(c)))
+    return _sin_exp_0(min(candidatas, key=lambda c: len(mvexpr_presentacion.text(c))))
+
+
+def _sin_exp_0(e):
+    """e⁰ = 1, que al multiplicar e^(−x²) por e^(x²) se quedaba escrito."""
+    if "exp(0" not in mvexpr_presentacion.text(e):
+        return e
+
+    def quita(n):
+        if isinstance(n, expresiones_ast.Call):
+            return expresiones_ast.Num(Fraction(1)) if n.name == "exp" and Q.es_cero(n.args[0]) else expresiones_ast.Call(n.name, tuple(map(quita, n.args)))
+        if isinstance(n, expresiones_ast.Neg):
+            return expresiones_ast.Neg(quita(n.arg))
+        if isinstance(n, expresiones_ast.Pow):
+            return expresiones_ast.Pow(quita(n.base), quita(n.exponent))
+        if isinstance(n, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
+            return type(n)(quita(n.left), quita(n.right))
+        return n
+    return limpio(quita(e))
 
 
 _LLAMADA_EN_0 = {"exp": 1, "cos": 1, "cosh": 1, "sin": 0, "sinh": 0, "tan": 0, "tanh": 0,

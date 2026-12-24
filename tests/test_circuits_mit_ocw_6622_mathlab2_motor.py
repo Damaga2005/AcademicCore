@@ -109,9 +109,10 @@ def test_ps7_4_tercer_armonico_y_frontera_de_distorsion_parcial():
     crit = 2 / math.sqrt(3)
     d = lambda m: f"1/2+{m!r}/2*sin(t)+{m!r}/12*sin(3*t)"
     mx_crit = _calc("extremos_absolutos", {"expr": d(crit), "var": "t", "a": "0", "b": "2*pi"}).exacto
-    assert mx_crit.startswith("máximo absoluto 1 en x = ≈1.0471975")                   # d1 <= 1 hasta m = 2/sqrt3, maximo en t = pi/3
-    texto = _calc("extremos_absolutos", {"expr": d(crit * 1.01), "var": "t", "a": "0", "b": "2*pi"}).exacto
-    assert float(texto.split("máximo absoluto ")[1].split(" ")[0].split("/")[0]) / float(texto.split("máximo absoluto ")[1].split(" ")[0].split("/")[1]) > 1   # m > 2/sqrt3 satura
+    maximo = lambda t: [mx.valor_real(mx.parse(v.replace("·", "*").replace("√3", "sqrt(3)")), {}) if k == 0 else v for k, v in enumerate(t.split(";")[0].removeprefix("máximo absoluto ").split(" en t = "))]
+    valor, donde = maximo(mx_crit)
+    assert valor == pytest.approx(1, rel=1e-9) and donde.startswith("1/3·π")           # d1 <= 1 hasta m = 2/sqrt3, maximo en t = pi/3
+    assert maximo(_calc("extremos_absolutos", {"expr": d(crit * 1.01), "var": "t", "a": "0", "b": "2*pi"}).exacto)[0] > 1   # m > 2/sqrt3 satura
     assert _calc("igualdad", {"a": "(m/2*sin(t)+m/12*sin(3*t))-(m/2*sin(t-2*pi/3)+m/12*sin(3*t))", "b": "m*sqrt(3)/2*sin(t+pi/6)"}).exacto is True   # vab sin 3.er armonico (sello numerico)
 
 
@@ -126,7 +127,7 @@ def test_ps10_1_fundamental_de_la_corriente_del_buck_parcial():
     campos = {c.split("=", 1)[0].strip(): c.split("=", 1)[1].strip() for c in r.exacto.split(";") if "=" in c}
     b1 = mx.valor_real(mx.parse(campos["bₙ"].replace("·", "*")), {"n": 1})
     assert b1 == pytest.approx(6.36, abs=0.01)                                          # impreso: Ix,1 = 2 IL sin(pi D)/pi = 6,36 A
-    assert "máximo absoluto 1 en x = ≈0.5" in _calc("extremos_absolutos", {"expr": "sin(pi*D)", "var": "D", "a": "0.01", "b": "0.99"}).exacto   # maximo en D = 0,5
+    assert "máximo absoluto 1 en D = 1/2;" in _calc("extremos_absolutos", {"expr": "sin(pi*D)", "var": "D", "a": "0.01", "b": "0.99"}).exacto   # maximo en D = 0,5
 
 
 def test_ps10_3_c_sin_resistencia_la_transicion_es_directa_parcial():

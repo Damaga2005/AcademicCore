@@ -370,6 +370,14 @@ def _taylor(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, r.texto(var), aproximado=None, sello=sello, expr=r.P, grafica=grafica)
 
 
+def _por_grado(P, var):
+    """1 + x + x²/2 + …, de menor a mayor, si los coeficientes son números."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as PM
+
+    p = PM.as_poly(P)
+    return PM.ordenado(p, ascendente=True) if PM.all_vars(p) == {var} else P
+
+
 def _taylor_polinomio(f, var, a, n, trace):
     """Pₙ y el resto de Lagrange en forma simbólica (sin punto donde acotarlo);
     segundo camino: lím (f − Pₙ)/(x − a)ⁿ = 0, exacto."""
@@ -378,7 +386,7 @@ def _taylor_polinomio(f, var, a, n, trace):
     from academic_core.domain.circuits.mathlab import taylor_lagrange as TL
 
     crudo = TL.polinomio(f, var, a, n)
-    P = multiple_integrando._limpio(crudo)
+    P = _por_grado(multiple_integrando._limpio(crudo), var)
     # en potencias de (x − a), como se escribe un polinomio de Taylor: _limpio lo
     # expandía en potencias de x cuando el centro era racional ≠ 0
     if mvexpr_valor_exacto.exact_value(a) != 0:

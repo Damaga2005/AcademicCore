@@ -12,7 +12,7 @@ from fractions import Fraction
 from academic_core.application import math_catalog as K
 from academic_core.application.math_entry import LABELS, matrix_tex, split, statement, tex
 from academic_core.domain.circuits.mathlab import contrato as C
-from academic_core.domain.circuits.mathlab import expresiones_ast, latex_expr, mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import expresiones_ast, latex_expr, letra_de_la_funcion, mvexpr_presentacion
 from academic_core.domain.circuits.mathlab.trace import DETALLADO, HIPOTESIS
 
 SEALS = {"verificado": ("ok", "Verificado", "Comprobado por un segundo camino"), "solo_numerico": ("warn", "Solo numérico", "Es un valor aproximado: no hay comprobación exacta"), "discrepa": ("bad", "Discrepa", "Los dos caminos no dan lo mismo: no te fíes del resultado")}
@@ -129,7 +129,21 @@ def _side(text: str) -> str:
     if not m:
         return _formula(text)
     name = "\\" + _GREEK[m[1]] if m[1] in _GREEK else m[1]
-    return name + (f"_{{{m[2].translate(_BELOW)}}}" if m[2] else "") + "'" * len(m[3]) + (rf"\left({m[4][1]}\right)" if m[4] else "")
+    return name + (f"_{{{m[2].translate(_BELOW)}}}" if m[2] else "") + "'" * len(m[3]) + (rf"\left({tex(m[4][1])}\right)" if m[4] else "")
+
+
+#: dónde vale lo que se da: «…, t ∈ (0, 1)», «… (t ≥ 0)» o «… si 1 ≤ t < 2»
+_WHERE = re.compile(r"(?P<what>.+?)(?:, (?P<var>[a-z]) ∈ (?P<open>[(\[])(?P<a>[^,]+), (?P<b>[^,]+)(?P<close>[)\]])| \((?P<pos>[a-z] [≥>] [^()]+)\)| si (?P<piece>[^<≤]+ [<≤] [a-z] [<≤] .+))")
+
+
+def _where(m: re.Match) -> str:
+    if m["var"]:
+        a, b = tex(m["a"]), tex(m["b"])
+        return rf"{m['var']} \in \left{m['open']}{a},\, {b}\right{m['close']}" if a and b else ""
+    parts = re.split(r" ([<≤≥>]) ", m["pos"] or m["piece"].removesuffix(" < +∞"))
+    sides = [tex(p) for p in parts[::2]]
+    signs = [{"≤": r"\le", "≥": r"\ge"}.get(s, s) for s in parts[1::2]]
+    return " ".join([sides[0], *(f"{s} {p}" for s, p in zip(signs, sides[1:], strict=True))]) if all(sides) else ""
 
 
 def _row(value: object, label: str = "") -> dict:
@@ -165,6 +179,13 @@ def _row(value: object, label: str = "") -> dict:
         only = (m[2] or "").replace("−", "-").replace("≠", r"\neq").replace("≤", r"\le").replace("≥", r"\ge").replace(" o ", r"\ \text{o}\ ")
         only = rf",\ {only}" if only else ""
         return {"label": label, "tex": rf"{found},\quad k \in \mathbb{{Z}}{only}" if found else "", "text": _comma(text)}
+    if (m := re.fullmatch(r"\{([^{}]+)\}", text)) and (inside := [tex(p) for p in split(m[1], ",")]) and all(inside):      # {1, 2}: las llaves de un conjunto no se pierden
+        return {"label": label, "tex": r"\left\{" + r",\, ".join(inside) + r"\right\}", "text": _comma(text)}
+    if (m := _WHERE.fullmatch(text)) and (found := _formula(m["what"])) and (where := _where(m)):
+        return {"label": label, "tex": found + r",\quad " + where, "text": _comma(text)}
+    pairs = split(text, ",")                                 # «x = 3, y = 4»: una solución de un sistema
+    if len(pairs) > 1 and all(re.fullmatch(r"[^\W\d_](?:_?\w)? [=≈] [^=]+", p) for p in pairs) and all(found := [_row(p)["tex"] for p in pairs]):
+        return {"label": label, "tex": r",\quad ".join(found), "text": _comma(text)}
     m = re.match(r"(.+) ≈ (-?[\d.]+)$", text)
     if m and _formula(m[1]):
         if m[1].strip() == m[2]:
@@ -176,7 +197,7 @@ def _row(value: object, label: str = "") -> dict:
 def _apart(line: str) -> list[str]:
     """«a = 5, b = 7» son dos resultados."""
     parts = split(line, ",")
-    return parts if len(parts) > 1 and all(re.fullmatch(r"(?:[^=≈<>\s]+ ?){1,2} = [^=]+", p) for p in parts) else [line]
+    return parts if len(parts) > 1 and all(re.fullmatch(r"(?:[^=≈<>\s]+ ?){1,2} [=≈] [^=]+", p) for p in parts) else [line]
 
 
 def _name(key: str) -> str:
@@ -218,7 +239,7 @@ def said(text: str) -> str:
     if not t:
         return ""
     t = t[:-1] if t.endswith(".") and not t.endswith("..") else t
-    return t[0].upper() + t[1:] if re.match(r"(?:[a-zà-ÿ]{3,}|se|el|la|un|en|no|es|si)[ ,:]", t) and not re.match(r"(?:sin|sen|cos|tan|exp|det|lim|ln) ", t) else t
+    return t[0].upper() + t[1:] if re.match(r"(?:[a-zà-ÿ]{3,}|se|el|la|lo|al|un|en|no|es|si)[ ,:]", t) and not re.match(r"(?:sin|sen|cos|tan|exp|det|lim|ln) ", t) else t
 
 
 #: Cómo cuenta el motor una ecuación por dentro. Sobra cuando está el camino escrito como en clase.
@@ -335,6 +356,7 @@ class _Read(dict):
 
 def solve(op: str, entry: object) -> Solved:
     K.operations()
+    entry, renamed = letra_de_la_funcion.prepara(op, entry)
     given = _Read(entry) if isinstance(entry, dict) else entry
     r = C.calcular(C.Peticion(op, given, nivel=DETALLADO))
     exact = r.exacto
@@ -344,7 +366,7 @@ def solve(op: str, entry: object) -> Solved:
     rows = _rows("diverge" if reason else exact, r.exacto_expr, entry if isinstance(entry, dict) else {})
     out = Solved(op, statement(op, entry), [f for f in rows if f["text"]])
     out.approx = _approx(r.aproximado)
-    if op == "resolver":                                    # las soluciones, con su incógnita delante
+    if op == "resolver" and not (isinstance(entry, dict) and entry.get("ecuaciones")):                                    # las soluciones, con su incógnita delante
         x = entry.get("var", "x") if isinstance(entry, dict) else "x"
         out.rows = [f | {"tex": f"{tex(x)} = {f['tex']}", "text": f"{x} = {f['text']}"} if f["tex"] and "=" not in f["text"] else f | {"text": f"{x} {f['text']}"} if f["text"].startswith("≈") else f for f in out.rows]
     if len(out.rows) == 1 and out.approx.replace("−", "-") == out.rows[0]["text"].replace("−", "-"):
@@ -358,13 +380,13 @@ def solve(op: str, entry: object) -> Solved:
     if not out.rows and out.approx:
         out.rows, out.approx = [{"label": "", "tex": "", "text": out.approx}], ""
     kind, name, why = SEALS[r.sello.verdict]
-    out.seal = {"id": kind, "name": name, "why": why, "how": r.sello.method}
+    out.seal = {"id": kind, "name": name, "why": why, "how": "" if r.sello.method.casefold() == why.casefold() else r.sello.method}
     if not out.rows and not (r.grafica and (r.grafica.series or r.grafica.mallas)):      # sin nada que enseñar, el sello no puede hablar de «un valor aproximado»
         out.rows = [{"label": "", "tex": "", "text": "No se puede calcular"}]
         out.seal = {"id": "warn", "name": "Sin resultado", "why": said(r.sello.detail.removeprefix("no hay ningún verificador externo aplicable; ")) or "El motor no ha llegado a un resultado", "how": ""}
     inner = {s.label for s in r.traza.steps if s.rule == "resolver.condicion"} if _told(r.traza) else set()
     out.hypotheses = [{"text": said(a), "verdict": b, "ok": not re.search(r"no se cumple|^falla|^no\b", b)} for a, b in r.hipotesis if b != "regla disponible" and a not in inner]
-    out.notes = ([said(reason[1] or reason[2])] if reason else []) + [said(str(a)) for a in r.avisos]
+    out.notes = ([said(reason[1] or reason[2])] if reason else []) + ([said(renamed)] if renamed else []) + [said(str(a)) for a in r.avisos]
     if isinstance(given, _Read) and (spare := [LABELS.get(k, k) for k in dict.keys(given) if k not in given.read]):
         out.notes.append(("Este dato no se ha usado: " if len(spare) == 1 else "Estos datos no se han usado: ") + ", ".join(spare))
     out.conventions = " · ".join(r.convenciones.as_lines())

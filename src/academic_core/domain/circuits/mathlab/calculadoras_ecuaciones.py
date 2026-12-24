@@ -39,10 +39,25 @@ LARGA = 24                                                   # una base con más
 MAX_SUELTAS = 100                                            # soluciones numéricas que se enseñan
 
 
+def _resolver_sistema(peticion: C.Peticion) -> C.Resultado:
+    """``{"ecuaciones": "x^2 + y^2 = 25; x + y = 7"}``, con «incognitas» si hace falta decir cuáles son."""
+    from academic_core.domain.circuits.mathlab import sistemas_ecuaciones
+
+    entrada = peticion.entrada
+    trace = Trace()
+    r = sistemas_ecuaciones.resolver(entrada["ecuaciones"], trace, entrada.get("incognitas"))
+    sello = V.Seal(V.VERIFIED, "cada solución cumple todas las ecuaciones", "") if r.completo and r.exacto else V.Seal(
+        V.NUMERIC_ONLY, "cada solución se ha sustituido en todas las ecuaciones", "" if r.completo else "puede haber más fuera de la zona donde se ha buscado")
+    lineas = r.lineas()
+    return _finalizar(peticion, trace, lineas if len(lineas) > 1 else lineas[0], aproximado=None, sello=sello, avisos=r.avisos)
+
+
 def _resolver(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import ecuaciones_base, ecuaciones_casos
 
     entrada = peticion.entrada
+    if isinstance(entrada, dict) and entrada.get("ecuaciones"):
+        return _resolver_sistema(peticion)
     if isinstance(entrada, dict):
         ecuacion = str(entrada.get("ecuacion") or entrada.get("expr") or "")
         var = str(entrada.get("var") or "x")
@@ -501,6 +516,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
 def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import inequaciones_cartas
     from academic_core.domain.circuits.mathlab import inequaciones_resolucion
+    from academic_core.domain.circuits.mathlab import inequaciones_varias
 
     entrada = peticion.entrada
     if isinstance(entrada, dict):
@@ -508,6 +524,8 @@ def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
         var = str(entrada.get("var") or "x")
     else:
         texto_ineq, var = str(entrada), "x"
+    if len(varias := inequaciones_varias.separa(texto_ineq)) > 1:
+        return _varias_a_la_vez(peticion, varias, var)
     trace = Trace()
     trace.metodo(
         "resolver_inequidad.carta",
@@ -547,6 +565,27 @@ def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
                       aproximado=None, sello=sello,
                       avisos=("solución vacía" if solucion.vacia else "") and
                       ("solución vacía",) or ())
+
+
+def _varias_a_la_vez(peticion: C.Peticion, textos: list[str], var: str) -> C.Resultado:
+    """«1 < x + 2 < 5»: el conjunto, y cada punto de prueba mirado en todas las desigualdades."""
+    from academic_core.domain.circuits.mathlab import inequaciones_base, inequaciones_varias
+
+    trace = Trace()
+    conjunto = inequaciones_varias.resuelve(textos, var, trace)
+    condiciones = []
+    for t in textos:
+        operador, izquierda, derecha = inequaciones_base._separa(t)
+        condiciones.append((operador, expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha))))
+    bordes = [p.x for t in conjunto.tramos for p in (t.a, t.b) if p is not None]
+    malos = 0
+    for x in [*V.sample_values(count=64), *(k / 7 for k in range(-70, 71)), *(b + d * max(1.0, abs(b)) for b in bordes for d in (-0.1, -1e-3, 1e-3, 0.1))]:
+        valores = [mvexpr_evaluacion_especiales.valor_real(g, {var: x}) for _o, g in condiciones]
+        if any(v is not None and abs(v) < 1e-9 for v in valores):
+            continue
+        malos += conjunto.contiene(x) != all(v is not None and _cumple(o, v) for v, (o, _g) in zip(valores, condiciones, strict=True))
+    sello = V.Seal(V.DISCREPANT if malos else V.VERIFIED if conjunto.completo else V.NUMERIC_ONLY, "puntos de prueba en todas las desigualdades", f"{malos} discrepancias")
+    return _finalizar(peticion, trace, conjunto.texto(), aproximado=None, sello=sello, avisos=() if conjunto.completo else ("los puntos donde cambia se han buscado entre −50 y 50",))
 
 
 def _inecuacion_no_periodica(peticion, texto_ineq: str, var: str, trace: Trace) -> C.Resultado:
@@ -753,6 +792,8 @@ def _caracteristicas(peticion: C.Peticion) -> C.Resultado:
         var = str(entrada.get("var") or "x")
     else:
         expr, var = _expr(entrada), "x"
+    if len(letras := mvexpr_walk.variables(expr)) == 1:      # sen(t), sin tener que decir que la letra es t
+        var, = letras
     trace = Trace()
     trace.metodo(
         "graficas.caracteristicas",

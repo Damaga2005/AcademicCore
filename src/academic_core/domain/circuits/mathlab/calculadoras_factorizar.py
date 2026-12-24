@@ -14,6 +14,7 @@ from fractions import Fraction
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
 from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
@@ -23,6 +24,9 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
 )
 from academic_core.domain.circuits.mathlab.calculadoras_series import _candidatas
 from academic_core.domain.circuits.mathlab.trace import Trace
+
+#: con más cifras, dividir por todos los números hasta la raíz tarda demasiado
+MAYOR = 10 ** 12
 
 
 def _poli_expr(c: list[Fraction], var: str) -> expresiones_ast.Expr:
@@ -121,6 +125,8 @@ def _factorizar(peticion: C.Peticion) -> C.Resultado:
     c = RZ._polinomio_de(f, var)
     if c is None:
         raise C.unsupported(f"{C.NO_EXACT}: solo polinomios en {var} con coeficientes racionales")
+    if not libres and (n := mvexpr_valor_exacto.exact_value(f)) is not None and Fraction(n).denominator == 1:
+        return _en_primos(peticion, int(n))
     trace = Trace()
     trace.metodo("factorizar.q", "raíces racionales (Ruffini), factores cuadráticos por "
                  "Kronecker y, sobre ℝ o ℂ, las raíces de los cuadráticos",
@@ -166,6 +172,26 @@ def _factorizar(peticion: C.Peticion) -> C.Resultado:
                   "cuadráticos racionales",)
     return _finalizar(peticion, trace, mvexpr_presentacion.pretty(producto), aproximado=None, sello=sello,
                       expr=producto, avisos=avisos)
+
+
+def _en_primos(peticion: C.Peticion, n: int) -> C.Resultado:
+    """360 = 2³·3²·5; de un primo se dice que lo es."""
+    from academic_core.domain.circuits.mathlab import divisibilidad
+
+    if abs(n) > MAYOR:
+        raise C.unsupported(f"{C.NO_EXACT}: un número de más de {len(str(MAYOR)) - 1} cifras tarda demasiado en partirse en primos")
+    trace = Trace()
+    arbol = divisibilidad.factorizar(n, trace)
+    producto = 1
+    for p, k in arbol.factores:
+        producto *= p ** k
+    if n in (0, 1, -1):
+        texto = f"{n} no se parte en primos"
+    elif arbol.primo:
+        texto = f"{n} es primo" if n > 0 else f"{n} = -1·{-n}, y {-n} es primo"
+    else:
+        texto = f"{n} = " + ("-1·" if n < 0 else "") + "·".join(f"{p}^{k}" if k > 1 else str(p) for p, k in arbol.factores)
+    return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(V.VERIFIED if producto == abs(n) or n == 0 else V.DISCREPANT, "el producto de los factores vuelve a dar el número", ""))
 
 
 def _dividir_polinomios(peticion: C.Peticion) -> C.Resultado:

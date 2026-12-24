@@ -801,7 +801,7 @@ def resolver_sistema(A: Matriz, b: list, K: Cuerpo, trace: Trace | None = None) 
     particular = [K.cero()] * n
     for fila, c in enumerate(E.pivotes):
         particular[c] = E.matriz[fila][n]
-    base = nucleo(A, K, trace)
+    base = nucleo(A, K, trace if E.rango < n else None)      # con solución única no hay nada que enseñar: serían los mismos pasos otra vez
     if not all(K.igual(_dot(f, particular, K), y) for f, y in zip(A, b)):
         raise _error("INTERNAL", "la solución particular no cumple A·x = b")
     trace.verificacion("sistema.sustitucion", "A·x = b con la solución particular")

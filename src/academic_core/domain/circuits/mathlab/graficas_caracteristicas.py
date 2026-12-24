@@ -11,6 +11,9 @@ Incluye: Definiciones públicas: caracteristicas.
 
 from __future__ import annotations
 
+import math
+from dataclasses import fields, is_dataclass, replace
+
 from academic_core.domain.circuits.mathlab import dominio as D
 from academic_core.domain.circuits.mathlab import inequaciones_resolucion
 from academic_core.domain.circuits.mathlab import mvexpr as mx
@@ -36,6 +39,60 @@ from academic_core.domain.circuits.mathlab.graficas_extremos import _amplitud
 
 def caracteristicas(expresion: mx.Expr, var: str = "x") -> Caracteristicas:
     """Describe the graph of ``expresion``, exactly where it can and not otherwise."""
+    escalada = _con_pi_por_dentro(expresion, var)
+    if escalada is None:
+        return _caracteristicas(expresion, var)
+    c = _caracteristicas(escalada, var)                      # f(u/π), que se repite cada múltiplo de π
+    saltos = tuple(_entre_pi(p) for p in c.discontinuidades)
+    entre = c.intervalo_de_ceros and tuple(v / math.pi for v in c.intervalo_de_ceros)
+    antes, ahora = (f"[{t[0]:.6g}, {t[1]:.6g})" if t else "" for t in (c.intervalo_de_ceros, entre))
+    return replace(c, expresion=expresion, en_pi=False, fase=(forma := _forma_sinusoidal(expresion, var)) and forma[1],
+                   ceros=tuple(_entre_pi(p) for p in c.ceros), discontinuidades=saltos, asintotas=_asintotas(expresion, var, saltos),
+                   huecos=tuple((_entre_pi(p), v) for p, v in c.huecos),
+                   ceros_aproximados=tuple(v / math.pi for v in c.ceros_aproximados),
+                   intervalo_de_ceros=entre, hipotesis=tuple(h.replace(antes, ahora) for h in c.hipotesis))
+
+
+def _entre_pi(p: D.Punto) -> D.Punto:
+    if p.expresion is None and (p.es_pi or not p.coeficiente):
+        return D.punto(p.coeficiente)
+    from academic_core.domain.circuits.mathlab import cuasipolinomios
+
+    return D.Punto(expresion=cuasipolinomios.limpio(mx.Div(p.expr(), mx.PI)))
+
+
+def _con_pi_por_dentro(e: mx.Expr, var: str) -> mx.Expr | None:
+    """``f(u/π)`` si todos los senos y compañía llevan un múltiplo de πx: ``sen(πx)`` se repite cada 2, no cada múltiplo de π."""
+    from academic_core.domain.circuits.mathlab import cuasipolinomios, dominio_expresion
+    from academic_core.domain.circuits.mathlab.inequaciones_base import _coeficiente_pi
+
+    dentro = {n.args[0] for n in mx._walk(e) if isinstance(n, mx.Call) and n.name in dominio_expresion.CIRCULARES and mx.depends(n, var)}
+    if not dentro:
+        return None
+    x = mx.Sym(var)
+    cambios = {}
+    for a in dentro:
+        partes = cuasipolinomios._lineal(a, var)
+        q = _coeficiente_pi(partes[0]) if partes else None
+        if not q:
+            return None
+        cambios[a] = mx.Mul(mx.Num(q), x) if mx.exact_value(partes[1]) == 0 else mx.Add(mx.Mul(mx.Num(q), x), partes[1])
+
+    def cambia(n: mx.Expr) -> mx.Expr:
+        if isinstance(n, mx.Call) and n.args[0] in cambios and n.name in dominio_expresion.CIRCULARES:
+            return mx.Call(n.name, (cambios[n.args[0]],))
+        if n == x:
+            return mx.Div(x, mx.PI)
+        nuevos = {}
+        for campo in fields(n):
+            v = getattr(n, campo.name)
+            nuevos[campo.name] = tuple(map(cambia, v)) if isinstance(v, tuple) else cambia(v) if is_dataclass(v) else v
+        return replace(n, **nuevos)
+
+    return cambia(e)
+
+
+def _caracteristicas(expresion: mx.Expr, var: str) -> Caracteristicas:
     periodo = D.periodo_minimo(expresion, var)
     sinusoidal = _forma_sinusoidal(expresion, var)
     ceros, ceros_conocidos = _ceros_y_si_se_saben(expresion, var)
@@ -67,9 +124,9 @@ def caracteristicas(expresion: mx.Expr, var: str = "x") -> Caracteristicas:
             "pueden establecer (§5.4)")
     if amplitud is None:
         hipotesis.append(
-            "no se declara amplitud: la función no está acotada, y «sin máximo» no "
-            "es una amplitud. Un número aquí sería una altura muestreada que no "
-            "significa nada (§5.4)")
+            "no se declara amplitud: solo la tiene una función que se repite, está "
+            "acotada y existe en todo el periodo. Un número aquí sería una altura "
+            "muestreada que no significa nada (§5.4)")
     elif exacta:
         hipotesis.append(
             "la amplitud es exacta: en un senoide A·sen(Bx + C) + D el recorrido es "

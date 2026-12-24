@@ -66,6 +66,8 @@ from academic_core.errors import UnsupportedError, ValidationError
 
 OP = "integral"
 MAX_DEPTH = 8
+#: hasta qué potencia de x se integra por partes una y otra vez
+MAX_PARTS = 12
 
 # ∫ f(u) du for the table: (rule name, antiderivative builder)
 _TABLE = {
@@ -2412,7 +2414,9 @@ def _by_parts(e: Expr, var: str, log: StepLog, depth: int) -> tuple[Expr, int] |
                  f"{text(Mul(u, v))} - {_integral(w, var)}",
                  substitution=f"u = {text(u)}, v = {text(v)}, du = {text(du)} d{var}",
                  explanation="Se sustituyen u, v y du en ∫u dv = u·v - ∫v du.", uses=(s1, s2))
-    fw, sw = integrate(w, var, log, depth + 1)
+    mono = _monomial(u, var)
+    baja = mono is not None and 0 < mono[1] <= MAX_PARTS      # el grado de u baja en cada vuelta: x⁶·cos(3x) acaba, y no gasta profundidad
+    fw, sw = integrate(w, var, log, max(depth - 2, 0) if baja else depth + 1)
     out = Sub(Mul(u, v), fw)
     return out, log.add(OP, "integración por partes: combinar", f"{text(Mul(u, v))} - ({text(fw)})", text(out),
                         uses=(s3, sw))

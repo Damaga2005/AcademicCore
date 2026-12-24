@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: el problema con palabras, sistemas de ecuaciones y recta tangente, en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: en «Detectar», una palabra sin entender se leía como un producto de letras. «Dominio de ln(x − 1)» daba `d·o·m·i·n…`, «∫ de 0 a π de sen²x dx» daba 0 y `[1 2; 3 4]*[0 1; 1 0]`, el determinante de la primera matriz. Ahora, lo que no se entiende no se resuelve.
+- «Detectar» entiende unas 60 formas de pedir las cosas (`math_phrases.py`): recta tangente, extremos, dominio, área, volumen, mcd y mcm, vectores, gradiente y rotacional, probabilidades con su ley, sumas, transformadas inversas, módulo, porcentajes, grados (`sen 30°`), producto y potencia de matrices, `A·x = b` y datos en dos puntos.
+- Sistemas de ecuaciones escritos con sus letras, lineales o no: `x² + y² = 25; x + y = 7`. Cada solución se comprueba en todas las ecuaciones (`sistemas_ecuaciones.py`). Con un parámetro (`x + a·y = 1; x − y = 2`) dice cuándo vale. No resuelve sistemas con senos o cosenos: lo dice.
+- Desigualdades a la vez: `1 < x + 2 < 5` y `x² > 4; x < 10` (`inequaciones_varias.py`). Las periódicas en cadena se rechazan.
+- «Derivar» en un punto da la derivada ahí, la recta tangente y la normal. El campo «Punto» ya existía y no se le hacía caso.
+- «Factorizar» parte un número en primos; «Expandir» multiplica paréntesis, no solo senos; polinomio característico de una matriz; Taylor sale de menor a mayor grado; y se puede estudiar una recta, que daba error.
+- Las letras griegas (λ, ω, φ) se ven en las fórmulas. Al elegir un ejemplo y cambiar los datos, su botón sigue marcado.
+- Pruebas: `tests/test_math_phrases.py` y `tests/test_mathlab_sistemas_ecuaciones.py`. Aparte, 1.000 sistemas al azar con una solución conocida: en unos 890 sale, en unos 60 se rechaza el sistema o tiene infinitas soluciones y en ninguno se ha visto un resultado mal; el resto no eran sistemas válidos o no los supo leer el comprobador. Pasan esas dos y las de la pantalla de Matemáticas, en Linux.
+
+## 2026-12-24 — Matemáticas: los valores iniciales, como se escriben a mano y en cualquier punto, en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: con los datos en un punto que no era 0 (`y′ = 2y`, `y(1) = 1`), la solución salía como si lo fuera; solo una nota decía que el dato no se había usado. Ahora vale cualquier punto (`edo_datos_iniciales.py`).
+- Se puede escribir todo seguido: «`y″ + 4y = 0 con y(0)=1 e y′(0)=2`». También en el campo de valores iniciales, y con `y″(x) + y(x) = 0`. Si falta un dato, sobra o están en puntos distintos, dice cuál.
+- `y″ + y = 1/cos t`, `tan t` o `eᵗ/t` con valores iniciales se resuelven por variación de parámetros, y se da el intervalo donde vale la solución. Antes contestaba que «no tiene transformada conocida». Euler y Cauchy admite valores iniciales en x > 0.
+- Primer orden: `y′ = eʸ`, `y′ = y² − 1` y parecidas salen ya despejadas; el intervalo no pasa por donde la ecuación no existe (`y′ = (y² − 1)/x`); y `y′ = cos² y` da `π/2 + kπ` como soluciones constantes, no seis sueltas. `y′ = x·e^(2y)` se rechazaba a sí misma.
+- Los pasos de las ecuaciones diferenciales van en fórmulas, con el nombre de tu función y tu variable: tipo, factor integrante, ecuación característica, forma de prueba, wronskiano, `Y(s)` y sus fracciones simples (`edo_pasos.py`). Cómo sale `F(s)` queda en «Detallado».
+- Los resultados con intervalo, con «t ≥ 0» o por tramos se ven también como fórmula, y el enunciado enseña los valores iniciales.
+- Pruebas: `tests/test_mathlab_edo_datos_iniciales.py` contrasta trece problemas con un Runge–Kutta escrito aparte. Otros 180 de primer orden al azar: 127 bien, 0 mal, 52 rechazados y 1 que tarda más de 12 s. No cubierto: valores iniciales en x < 0 en Euler y Cauchy, y raíces características sin forma exacta con los datos fuera de 0.
+
+## 2026-12-24 — Matemáticas: la variable puede ser cualquier letra, dominios con varios periodos y ecuaciones diferenciales con letras, en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: `t² > 4` contestaba «∅», `Σ 1/k²`, «diverge», y Laplace de `e^(−2x)`, `e^(−2x)/s`, porque la variable tenía que llamarse x, n o t. Ahora, si no se dice, se toma la letra que haya (`letra_de_la_funcion.py`). Si hay que cambiarla por otra, se avisa.
+- Con una letra sin valor donde hacen falta números (`a·x > 1`, las raíces de `a·x² − 1`, `a·sen x` en características), lo dice. Antes contestaba «∅», «ninguna raíz» o «amplitud 1 (exacta)».
+- Corregido el dominio de las funciones con senos, cosenos y tangentes de periodos distintos (`dominio_expresion.py`): de 120 al azar salían mal 71; ahora, ninguno en tres tandas de 120. Si una condición se repite y otra no (`√x/sen x`), se dan las dos. `1/sen(πx)` se rechaza: no sabe escribirlo.
+- Corregidas las inecuaciones periódicas con periodos distintos: `sen(x/3)/cos(x/2) ≤ 0` solo daba el principio del patrón.
+- Características: `sen(πx)` tiene ya periodo 2, `ln(sen x)` no sale como «Discrepa», y `√sen x` no se da por no acotada.
+- Ecuaciones diferenciales: se pueden escribir con `dy/dx` o `d²y/dt²`; la solución lleva el nombre de la función y su variable (`v(t)`, `y(x)`); y admiten constantes con letra: `y″ = −g`, `v′ = g − k·v`, `L·i′ + R·i = V`, `m·x″ + k·x = 0`. Con rozamiento y letras (`m·x″ + c·x′ + k·x = 0`) no, porque depende de sus valores.
+- Primer orden con valor inicial: el intervalo de `y′ = 1 + y²` es ya (−π/2, π/2); se toma la rama negativa de la raíz cuando el dato la pide; se enseñan las soluciones constantes y se avisa si por el punto pasa más de una; `y·y″ = y′²` y otras de segundo orden que bajan a primero se resuelven; Clairaut da su envolvente sin parámetro. Si falta una integral, dice cuál. Contrastado con un cálculo numérico aparte en 180 problemas al azar: 137 bien, 0 mal, 42 rechazados y 1 que tarda más de 12 s (`y′ = e^(−x)·y + cos x`), sin investigar.
+- Reparadas cinco pruebas que ya fallaban antes: el vocabulario en español, los pasos en LaTeX y las de fórmulas del 6.622. En estas últimas se ajustó cómo se lee la respuesta, no el valor oficial.
+- Integrales: `x⁶·cos(3x)`, `3 − x⁴·cos x` o `x²·eˣ·sen x` contestaban «No se puede calcular».
+- Pruebas: `tests/test_mathlab_letra_de_la_funcion.py` y `tests/test_mathlab_dominio_expresion.py`, que compara dominios e inecuaciones al azar con una evaluación aparte, y `tests/test_mathlab_edo_primer_orden_pvi.py`. Todas las de Matemáticas, las de los cursos 6.xxx que la usan y la de arquitectura: 8.617 pasan, 9 saltadas y 14 fallos previstos, en Linux.
+
 ## 2026-12-24 — Matemáticas y lógica: ecuaciones que son un producto con un seno, en la rama `ui/qml-base`
 
 - `sen(x)/x = 0` daba una lista de 30 valores, de −15π a 15π, y ahora `x = πk, k ≠ 0`. Lo mismo con cualquier producto o cociente de senos, cosenos o tangentes con polinomios, raíces, exponenciales y logaritmos: `ln(x)·cos(x) = 0` da `x = 1` y `x = π/2 + πk, k ≥ 0` (`ecuacion_producto.py`). Los pasos dicen qué valores se quitan y por qué. Si algo no se puede asegurar, sale la lista de antes, con su aviso.

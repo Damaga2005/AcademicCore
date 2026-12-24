@@ -47,6 +47,14 @@ def es_cero(e: expresiones_ast.Expr) -> bool:
     v = mvexpr_valor_exacto.exact_value(e)
     if v is not None:
         return v == 0
+    if letras := mvexpr_walk.variables(e):                     # g − g y a·(1/2) − a/2 también son cero
+        for semilla in (0.37, 1.61):
+            w = mvexpr_evaluacion_especiales.valor_real(e, {v: semilla + 0.7548 * i for i, v in enumerate(sorted(letras))})
+            if w is None or abs(w) > 1e-9:
+                return False
+        from academic_core.domain.circuits.mathlab.edo_base import _eq0
+
+        return _eq0(e)                                         # los dos puntos solo descartan; esto lo demuestra
     w = mvexpr_evaluacion_especiales.valor_real(e, {})
     return w is not None and abs(w) < 1e-14 and mvexpr_valor_exacto.exact_value(limpio(e)) == 0
 

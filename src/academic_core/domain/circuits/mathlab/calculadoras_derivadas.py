@@ -61,10 +61,50 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
     _objetivo_declarado(trace, "derivar")
     derivada = _presentable(derivada, trace, profunda=True)
     grafica = _grafica_derivada(expr, derivada, variables)
+    if isinstance(entrada, dict) and entrada.get("punto") is not None and set(names) <= {variables}:
+        return _finalizar(peticion, trace, _en_un_punto(expr, derivada, str(variables), str(entrada["punto"]), trace), aproximado=None, sello=sello, grafica=grafica)
     return _finalizar(peticion, trace, derivada, aproximado=mx.evaluate(derivada),
                       sello=sello, grafica=grafica)
 
 
+
+
+def _en_un_punto(f: mx.Expr, df: mx.Expr, var: str, punto: str, trace: Trace) -> dict:
+    """La derivada en un punto, y las rectas tangente y normal ahí."""
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
+    from academic_core.domain.circuits.mathlab.calculadoras_base import _real_exacto
+    from academic_core.domain.circuits.mathlab.multiple_integrando import _limpio
+
+    a = _real_exacto(punto, "el punto")
+    x = mx.valor_real(a, {})
+    y0, m = (mx.valor_real(g, {var: x}) for g in (f, df))
+    donde = mx.pretty(a)
+    if y0 is None:
+        raise C.error("BAD_INPUT", f"en {var} = {donde} la función no existe: no hay recta tangente")
+    if m is None:
+        raise C.unsupported(f"en {var} = {donde} la derivada no existe o es infinita")
+    alto, pendiente = (_limpio(mvexpr_walk.substitute(g, var, a)) for g in (f, df))
+    trace.regla("derivar.en_un_punto", f"Se pone {var} = {donde} en la función y en su derivada", after=f"f({donde}) = {mx.pretty(alto)}, f'({donde}) = {mx.pretty(pendiente)}", why="la derivada en el punto es la pendiente de la recta tangente")
+
+    def recta(k: mx.Expr, menos: bool = False) -> str:
+        """y = ±k·x + n, por (a, f(a))."""
+        subida = mx.Mul(k, a)
+        n = _limpio((mx.Add if menos else mx.Sub)(alto, subida))
+        if mx.exact_value(k) == 0:
+            return f"y = {mx.pretty(n)}"
+        inclinada = mx.pretty(_limpio(mx.Mul(mx.Neg(k) if menos else k, mx.Sym(var))))
+        if mx.exact_value(n) == 0:
+            return f"y = {inclinada}"
+        if (mx.valor_real(n, {}) or 0) >= 0:
+            return f"y = {inclinada} + {mx.pretty(n)}"
+        resta = _limpio(mx.Neg(n))
+        t = mx.pretty(resta)
+        return f"y = {inclinada} - " + (f"({t})" if isinstance(resta, (mx.Add, mx.Sub)) else t)
+
+    trace.regla("derivar.tangente", "Recta tangente: y = f(a) + f'(a)·(x − a)", after=recta(pendiente), why="pasa por el punto y tiene su misma pendiente")
+    cero = abs(m) < 1e-12
+    return {"Derivada": mx.pretty(df), f"Derivada en {var} = {donde}": mx.pretty(pendiente), "Recta tangente": recta(pendiente),
+            "Recta normal": f"{var} = {donde}" if cero else recta(_limpio(mx.Div(mx.ONE, pendiente)), menos=True)}
 
 
 def _grafica_derivada(f: mx.Expr, df: mx.Expr, var: str) -> C.Graph:
@@ -403,6 +443,18 @@ def _pliega_argumentos(e: mx.Expr) -> mx.Expr:
     return e
 
 
+def _multiplicado(e: mx.Expr, trace: Trace) -> mx.Expr:
+    """(x + 1)³ → x³ + 3x² + 3x + 1: sin senos ni logaritmos que abrir, «expandir» es multiplicar los paréntesis."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    try:
+        p = P.as_poly(e)
+    except Exception:  # noqa: BLE001 - demasiados términos
+        return e
+    trace.regla("expandir.producto", "Se multiplican los paréntesis término a término y se juntan los del mismo grado", why="(a + b)·c = a·c + b·c, tantas veces como haga falta")
+    return P.ordenado(p)
+
+
 def _transformar(peticion: C.Peticion) -> C.Resultado:
     """T-20 through the calculator: one rewrite objective, chosen by name.
 
@@ -449,6 +501,8 @@ def _transformar(peticion: C.Peticion) -> C.Resultado:
             if mx.text(siguiente) == mx.text(resultado):
                 break
             resultado = siguiente
+    if nombre == "expandir" and mx.text(resultado) == mx.text(expr):
+        resultado = _multiplicado(expr, trace)
     plegado = _expande(_pliega_argumentos(resultado)) if nombre in (
         "producto_a_suma", "potencias") else _pliega_argumentos(resultado)
     if V.numeric_agreement(plegado, resultado)[0]:

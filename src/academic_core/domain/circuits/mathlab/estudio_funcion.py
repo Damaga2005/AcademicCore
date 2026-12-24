@@ -150,6 +150,12 @@ def _simetria(e: expresiones_ast.Expr, var: str, dom: Dominio) -> str:
     return "ni par ni impar"
 
 
+def _es_recta(e: expresiones_ast.Expr, var: str) -> bool:
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+
+    return var not in mvexpr_walk.variables(_limpio(DM.differentiate(e, var)))
+
+
 def estudiar(e: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None) -> Estudio:
     from academic_core.domain.circuits.mathlab import derive_mv as DM
     from academic_core.domain.circuits.mathlab import limites_motor
@@ -233,8 +239,8 @@ def estudiar(e: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
                 est.asintotas.append(f"vertical x = {_texto_punto(punto)} "
                                      f"(por la {'derecha' if lado == '+' else 'izquierda'} "
                                      f"→ {lim.valor})")
-    # horizontal / oblique (una periódica no constante no tiene: oscila sin límite)
-    for inf, nombre in (() if T is not None else (("oo", "+∞"), ("-oo", "−∞"))):
+    # horizontal / oblique (una periódica no constante no tiene: oscila sin límite; una recta tampoco: es ella misma)
+    for inf, nombre in (() if T is not None or _es_recta(e, var) else (("oo", "+∞"), ("-oo", "−∞"))):
         extremo = dom.tramos[-1].b if inf == "oo" else dom.tramos[0].a if dom.tramos else 0
         if not dom.tramos or extremo is not None:
             continue

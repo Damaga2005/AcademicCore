@@ -10,10 +10,13 @@ Incluye: Definiciones públicas: Modo, base_homogenea, General, general, particu
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+from academic_core.domain.circuits.mathlab import edo_pasos
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import laplace_base
 from academic_core.domain.circuits.mathlab import laplace_directa
 from academic_core.domain.circuits.mathlab import laplace_inversa_parcial
@@ -26,6 +29,7 @@ from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab.edo_base import (
     Ecuacion,
     _a_sec,
+    _bonito,
     _coefs_q,
     _d,
     _det,
@@ -171,10 +175,39 @@ def base_homogenea(p: list[Fraction], trace: Trace, simb: list | None = None,
     if defs and len(simb) < len(modos):
         # los modos de factores lineales y cuadráticos son iguales en las dos listas
         simb[:] = _alinea(modos, simb)
-    trace.regla("edo.caracteristico", f"p(λ) = {_texto_poli(p)} = 0: " + "; ".join(raices),
-                why="y = e^(λt) es solución si y solo si p(λ) = 0; una raíz de multiplicidad "
-                    "m da tʲe^(λt), j < m; un par complejo p ± iω da e^(pt)cos ωt y e^(pt)sen ωt")
+    trace.regla("edo.caracteristico", "Ecuación característica y sus raíces", after=f"{_texto_poli(p)} = 0: " + "; ".join(raices),
+                latex=edo_pasos.polinomio(p) + r" = 0 \;\Rightarrow\; " + r",\ ".join(_raiz_tex(r) for r in raices) if all(map(_raiz_tex, raices)) else "",
+                why="e^(λt) es solución si y solo si λ es raíz; una raíz de multiplicidad m da también t·e^(λt)… hasta t^(m − 1), y un par a ± bi da e^(at)·cos(bt) y e^(at)·sen(bt)")
     return modos, raices
+
+
+def _por(k: str, t: str) -> str:
+    """k·t sin el 1 delante."""
+    return t if k == "1" else f"-{t}" if k == "-1" else f"({k})*{t}" if re.search(r"[+\-]", k[1:]) else f"{k}*{t}"
+
+
+def _raiz_tex(raiz: str) -> str:
+    """«λ = -2 (doble)» en fórmula, o vacío si no se puede leer."""
+    m = re.fullmatch(r"λ = (.+?)(?: ± (.+?)(·i)?)?( \(.+\))?", raiz)
+    if not m:
+        return ""
+    a, b = LX.de_texto(m[1].replace("·", "*")), LX.de_texto(m[2].replace("·", "*")) if m[2] else ""
+    if not a or m[2] and not b:
+        return ""
+    par = (("" if a == "0" else a + " ") + r"\pm " + (b if not m[3] else r"\mathrm{i}" if b == "1" else b + r"\,\mathrm{i}")) if m[2] else a
+    return r"\lambda = " + par + (rf"\text{{{m[4]}}}" if m[4] else "")
+
+
+def _base_tex(modos: list, t: str = "t") -> str:
+    partes = []
+    for i, m in enumerate(modos):
+        e = Q.a_expr([Q.Termino(expresiones_ast.Num(Fraction(1)), m.n, m.alfa, m.tipo, m.beta)], t)
+        uno = not mvexpr_walk.depends(e, t)
+        trozo = LX.latex_o_vacio(e)
+        if not trozo:
+            return ""
+        partes.append(f"C_{{{i + 1}}}" + ("" if uno else r"\," + trozo))
+    return "y_h = " + " + ".join(partes)
 
 
 def _modo_texto(x: Q.Termino, t: str) -> str:
@@ -203,11 +236,11 @@ class General:
             t += " donde " + "; ".join(f"{n} = {mvexpr_presentacion.text(e)}" for n, e in self.definiciones)
         if self.aproximada:
             t = laplace_base.decimales(t) + " (raíces del característico numéricas)"
-        return t
+        return t + self.prueba
 
     def _texto(self) -> str:
         base = self.simbolicos if self.simbolicos else self.homogenea
-        yh = " + ".join(f"C{i + 1}·{_modo_texto(m, self.t)}" for i, m in enumerate(base))
+        yh = " + ".join(f"C{i + 1}·{m}" if m != "1" else f"C{i + 1}" for i, m in enumerate(_modo_texto(m, self.t) for m in base))
         if isinstance(self.particular, list):
             yp = mvexpr_presentacion.text(Q.a_expr(self.particular, self.t)) if self.particular else "0"
         else:
@@ -225,11 +258,85 @@ class General:
 
 
 
+def _raiz_positiva(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    """√e con los parámetros positivos: √(c·Π vᵃ) = √c·Π v^(a/2) si los exponentes son pares."""
+    from academic_core.domain.circuits.mathlab import multiple_integrando
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    try:
+        R = multiple_integrando._racional(e)
+        num, den = (R.left, R.right) if isinstance(R, expresiones_ast.Div) else (R, expresiones_ast.Num(Fraction(1)))
+        pn, pd = P.as_poly(num), P.as_poly(den)
+    except Exception:  # noqa: BLE001
+        return _bonito(expresiones_ast.Root(2, e))
+    if len(pn) == 1 and len(pd) == 1:
+        (mn, cn), = pn.items()
+        (md, cd), = pd.items()
+        if all(k % 2 == 0 for _, k in mn) and all(k % 2 == 0 for _, k in md) and cn > 0 and cd > 0:
+            raiz_n = P.to_expr({tuple((v, k // 2) for v, k in mn): Fraction(1)})
+            raiz_d = P.to_expr({tuple((v, k // 2) for v, k in md): Fraction(1)})
+            c = _bonito(expresiones_ast.Root(2, Q.num(cn / cd)))
+            return _bonito(expresiones_ast.Div(expresiones_ast.Mul(c, raiz_n), raiz_d))
+    return _bonito(expresiones_ast.Root(2, e))
+
+
+def _con_letras(ec: Ecuacion, trace: Trace) -> General | None:
+    """y″ + w²·y = 0, m·x″ + k·x = F: segundo orden sin término en y′ y con constantes sin valor, que se toman positivas."""
+    A = expresiones_ast
+    letras = sorted({v for c in ec.coefs if c is not None for v in mvexpr_walk.variables(c)})
+    if not letras or ec.orden != 2:
+        return None
+    c, b, a = (Q.limpio(x) for x in ec.coefs)
+    if not Q.es_cero(b):
+        raise _no(f"con {', '.join(letras)} sin valor no se sabe si las raíces de {mvexpr_presentacion.text(a)}·λ² + ({mvexpr_presentacion.text(b)})·λ + "
+                  f"({mvexpr_presentacion.text(c)}) son reales o complejas: dales un número")
+    signos = set()
+    for semilla in range(1, 13):
+        env = {v: 0.17 + (semilla * (i + 2) * 0.7548) % 3 for i, v in enumerate(letras)}
+        v = mvexpr_evaluacion_especiales.valor_real(A.Div(c, a), env)
+        signos.add(0 if v is None or v == 0 else 1 if v > 0 else -1)
+    if signos not in ({1}, {-1}) or mvexpr_walk.depends(ec.f, ec.t):
+        raise _no(f"con {', '.join(letras)} sin valor no hay una sola solución general: dales un número")
+    r = _raiz_positiva(Q.limpio(A.Div(c, a) if signos == {1} else A.Neg(A.Div(c, a))))
+    cero, uno = A.Num(Fraction(0)), A.Num(Fraction(1))
+    modos = [Q.Termino(uno, 0, cero, "cos", r), Q.Termino(uno, 0, cero, "sin", r)] if signos == {1} else \
+        [Q.Termino(uno, 0, r, "1", cero), Q.Termino(uno, 0, Q.limpio(A.Neg(r)), "1", cero)]
+    yp = cero if Q.es_cero(ec.f) else Q.limpio(A.Div(ec.f, c))
+    y = A.Add(Q.a_expr([Q.Termino(A.Num(Fraction(2 + i)), m.n, m.alfa, m.tipo, m.beta) for i, m in enumerate(modos)], ec.t), yp)
+    raiz = mvexpr_presentacion.text(r)
+    trace.regla("edo.caracteristico", f"{mvexpr_presentacion.text(a)}·λ² + ({mvexpr_presentacion.text(c)}) = 0 ⇒ λ = ±{raiz}" + ("·i" if signos == {1} else ""),
+                why="con las letras positivas, λ² " + ("es negativo: senos y cosenos" if signos == {1} else "es positivo: dos exponenciales"))
+    _verifica_simbolica(ec, y, trace)
+    return General(modos, yp, "característico con letras", t=ec.t, prueba=" (" + ", ".join(f"{v} > 0" for v in letras) + ")")
+
+
+def pvi_con_letras(ec: Ecuacion, iniciales: list, trace: Trace) -> str:
+    """El mismo caso con y(0) e y′(0): x″ + w²·x = 0, x(0) = A, x′(0) = 0 ⇒ A·cos(wt)."""
+    A = expresiones_ast
+    g = _con_letras(ec, trace)
+    if g is None or len(iniciales) != 2:
+        raise _no("con constantes sin valor hacen falta y(0) e y′(0) de una ecuación de segundo orden: dales un número")
+    y0, v0 = (mvexpr_parser.parse(str(v)) for v in iniciales)
+    y0 = Q.limpio(A.Sub(y0, g.particular))
+    m = g.homogenea[0]
+    if m.tipo == "cos":
+        cs = [y0, Q.limpio(A.Div(v0, m.beta))]
+    else:
+        cs = [Q.limpio(A.Div(op(y0, A.Div(v0, m.alfa)), A.Num(Fraction(2)))) for op in (A.Add, A.Sub)]
+    y = A.Add(Q.a_expr([Q.Termino(c, x.n, x.alfa, x.tipo, x.beta) for c, x in zip(cs, g.homogenea)], ec.t), g.particular)
+    y = _bonito(y)
+    trace.regla("edo.iniciales", f"C1 = {mvexpr_presentacion.text(cs[0])}, C2 = {mvexpr_presentacion.text(cs[1])}", why="y(0) e y′(0) fijan las dos constantes")
+    _verifica_simbolica(ec, y, trace)
+    return f"y(t) = {mvexpr_presentacion.text(y)}{g.prueba}"
+
+
 def general(ec: Ecuacion, trace: Trace | None = None) -> General:
     """Solución general de una lineal de coeficientes constantes."""
     trace = trace if trace is not None else Trace()
     if not ec.constantes():
         raise _no("la solución general por el característico necesita coeficientes constantes")
+    if (letras := _con_letras(ec, trace)) is not None:
+        return letras
     p = _coefs_q(ec)
     simb: list = []
     defs: list = []
@@ -239,8 +346,11 @@ def general(ec: Ecuacion, trace: Trace | None = None) -> General:
         if "grado ≥ 4" not in str(exc) and "grado ≥ 3" not in str(exc):
             raise
         return _general_numerica(ec, p, trace)
+    if modos and not defs:
+        trace.regla("edo.base", "Soluciones de la ecuación sin segundo miembro", after="y_h = " + " + ".join(f"C{i + 1}·{_modo_texto(m, ec.t)}" for i, m in enumerate(modos)),
+                    latex=_base_tex(modos, ec.t), why="la ecuación es lineal: las combinaciones de esas soluciones son todas las de la homogénea")
     if Q.es_cero(ec.f):
-        trace.regla("edo.homogenea", "segundo miembro nulo: y = yₕ")
+        trace.regla("edo.homogenea", "No hay segundo miembro: esa ya es la solución")
         return General(modos, [], "homogénea", t=ec.t, simbolicos=simb if defs else [],
                        definiciones=defs)
     try:
@@ -252,8 +362,7 @@ def general(ec: Ecuacion, trace: Trace | None = None) -> General:
         res = Q.normaliza(Q.suma(_residuo(p, yp), Q.escala(fq, expresiones_ast.Num(Fraction(-1)))))
         if res and not _residuo_nulo_num(res, ec.t):
             raise _error("DISCREPANT", "la particular no verifica la ecuación")
-        trace.verificacion("edo.particular", "Σ aₖ·y_p⁽ᵏ⁾ = f exactamente (álgebra de "
-                           "cuasipolinomios)", why="sustitución en la ecuación")
+        trace.verificacion("edo.particular", "Se comprueba: puesta en la ecuación, da el segundo miembro")
         return General(modos, yp, "coeficientes indeterminados", t=ec.t,
                        simbolicos=simb if defs else [], definiciones=defs)
     yp = variacion_parametros(ec, modos, trace)
@@ -327,7 +436,8 @@ def particular_indeterminados(p: list[Fraction], fq: Q.Cuasi, modos: list[Q.Term
     for x in fq:
         clave = (mvexpr_presentacion.text(x.alfa), mvexpr_presentacion.text(x.beta) if x.tipo != "1" else "0")
         grupos[clave] = max(grupos.get(clave, 0), x.n)
-    formas = []
+    formas: list[str] = []
+    resonancias: list[str] = []
     for (al, be), m in grupos.items():
         alfa = mvexpr_parser.parse(al)
         beta = mvexpr_parser.parse(be)
@@ -337,18 +447,18 @@ def particular_indeterminados(p: list[Fraction], fq: Q.Cuasi, modos: list[Q.Term
         mult = sum(1 for x in modos if Q.es_cero(limpio(expresiones_ast.Sub(x.alfa, alfa))) and
                    (x.tipo == "1" if be == "0" else x.tipo == "cos" and
                     Q.es_cero(limpio(expresiones_ast.Sub(x.beta, beta)))))
-        poli = " + ".join(f"A{k}·t^{k}" if k > 1 else ("A1·t" if k == 1 else "A0")
-                          for k in range(m + 1))
-        trig = "" if be == "0" else f"·(cos({be}·t), sen({be}·t))"
-        ex = "" if al == "0" else f"·e^({al}·t)"
-        pre = "" if mult == 0 else f"t^{mult}·" if mult > 1 else "t·"
-        formas.append(f"{pre}({poli}){ex}{trig}" + (
-            f" — resonancia: {al}{' ± ' + be + 'i' if be != '0' else ''} es raíz de "
-            f"multiplicidad {mult}" if mult else ""))
+        letras = iter("ABDEFGHJ"[2 * len(formas):] or "AB")
+        polis = ["(" + "+".join(f"{c}{k}" + (f"*{t}^{k}" if k > 1 else f"*{t}" if k else "") for k in range(m + 1)) + ")" if m else f"{c}0"
+                 for c in (next(letras), next(letras, "B"))]
+        cuerpo = polis[0] if be == "0" else f"({polis[0]}*cos({_por(be, t)})+{polis[1]}*sin({_por(be, t)}))"
+        formas.append((f"{t}^{mult}*" if mult > 1 else f"{t}*" if mult else "") + cuerpo + ("" if al == "0" else f"*exp({_por(al, t)})"))
+        if mult:
+            resonancias.append(f"{al if al != '0' or be == '0' else ''}{' ± ' + ('' if be == '1' else be) + 'i' if be != '0' else ''}".strip())
         _ = s
-    trace.regla("edo.forma_prueba", "y_p = " + "; ".join(formas),
-                why="coeficientes indeterminados: misma forma que f, multiplicada por tˢ con s la "
-                    "multiplicidad de α ± iβ como raíz del característico")
+    forma = "+".join(formas)
+    trace.regla("edo.forma_prueba", "Se prueba con una solución de la misma forma que el segundo miembro", after="y_p = " + forma, latex=LX.une("y_p", LX.de_texto(forma), sep=" = "),
+                why=(f"{' y '.join(resonancias)} ya es raíz de la ecuación característica (resonancia), así que se multiplica por {t} las veces que lo sea" if resonancias
+                     else "solo faltan los coeficientes: el exponente y la frecuencia no cambian al derivar"))
     # coeficientes: L⁻¹{F(s)/p(s)} con condiciones nulas, sin los modos homogéneos
     total: Q.Cuasi = []
     for x in fq:
@@ -361,9 +471,9 @@ def particular_indeterminados(p: list[Fraction], fq: Q.Cuasi, modos: list[Q.Term
         total = Q.suma(total, g)
     yp = [x for x in total if not _es_modo(x, modos) and not _es_modo_num(x, modos)]
     yp = Q.normaliza(yp)
-    trace.regla("edo.coeficientes", f"y_p = {mvexpr_presentacion.text(Q.a_expr(yp, t))}",
-                why="los coeficientes A₀, A₁… se obtienen exactos (sistema lineal equivalente: "
-                    "fracciones simples de F(s)/p(s) quitando los modos de la homogénea)")
+    ype = Q.a_expr(yp, t)
+    trace.regla("edo.coeficientes", "Los coeficientes, al ponerla en la ecuación", after=f"y_p = {mvexpr_presentacion.text(ype)}", latex=edo_pasos.tex("y_p = <yp>", yp=ype),
+                why="se igualan los términos semejantes de los dos lados")
     return yp
 
 
@@ -390,8 +500,7 @@ def variacion_parametros(ec: Ecuacion, modos: list[Q.Termino], trace: Trace) -> 
             filas.append(actual)
             actual = [_d(f, ec.t) for f in actual]
     W = MI._limpio(_det(filas))
-    trace.regla("edo.wronskiano", f"W = {mvexpr_presentacion.text(W)}",
-                why="Wronskiano de la base: no se anula, así que el sistema de Cramer es único")
+    edo_pasos.paso(trace, "edo.wronskiano", "Variación de parámetros: el wronskiano de esas soluciones", "W = <W>", W=W, why="no se anula, así que el sistema para C1′ y C2′ tiene una sola solución")
     an = ec.coefs[n]
     total = None
     for i in range(n):
@@ -418,8 +527,8 @@ def variacion_parametros(ec: Ecuacion, modos: list[Q.Termino], trace: Trace) -> 
             raise _no(f"variación de parámetros: sin primitiva exacta de "
                       f"{mvexpr_presentacion.text(integrando)} ({ultimo})")
         ci, integrando = min(primitivas, key=lambda p_: len(mvexpr_presentacion.text(p_[0])))
-        trace.regla("edo.variacion", f"C{i + 1}′ = {mvexpr_presentacion.text(integrando)} ⇒ C{i + 1} = "
-                    f"{mvexpr_presentacion.text(ci)}", why="Cramer: Cᵢ′ = Wᵢ·f/(aₙ·W)")
+        edo_pasos.paso(trace, "edo.variacion", f"La función que acompaña a la solución {i + 1}", rf"C_{{{i + 1}}}' = <d> \;\Rightarrow\; C_{{{i + 1}}} = <ci>", f"C{i + 1}′ = <d> ⇒ C{i + 1} = <ci>", d=integrando, ci=ci,
+                       why="regla de Cramer: Cᵢ′ = Wᵢ·f/(aₙ·W)")
         term = expresiones_ast.Mul(ci, base_expr[i])
         total = term if total is None else expresiones_ast.Add(total, term)
     yp = _sin_modos(MI._limpio(total), modos, ec.t)
@@ -665,5 +774,4 @@ def _verifica_simbolica(ec: Ecuacion, y: expresiones_ast.Expr, trace: Trace) -> 
                            "con exponentes irracionales)", why="definición de solución")
         return
     _ = V
-    trace.verificacion("edo.sustitucion", "la solución sustituida da el segundo miembro "
-                       "(equivalencia exacta)", why="definición de solución")
+    trace.verificacion("edo.sustitucion", "Se comprueba: puesta en la ecuación, da el segundo miembro")

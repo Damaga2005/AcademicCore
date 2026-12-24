@@ -44,6 +44,9 @@ def _scalar(v: object) -> bool:
     return isinstance(v, (str, int, float)) and not isinstance(v, bool) and not (isinstance(v, str) and re.search(r"[,;=]", v))
 
 
+_DATUM = re.compile(r"\s*[^\W\d_]'*\([^,;=]+\)\s*=[^,;=]+")       # y'(1) = 0
+
+
 def kind(value: object) -> str:
     if isinstance(value, bool):
         return "bool"
@@ -51,7 +54,7 @@ def kind(value: object) -> str:
         return "text"
     if isinstance(value, (int, float)):
         return "number"
-    if isinstance(value, list) and value and all(_scalar(v) for v in value):
+    if isinstance(value, list) and value and (all(_scalar(v) for v in value) or all(isinstance(v, str) and _DATUM.fullmatch(v) for v in value)):
         return "list"
     if isinstance(value, list) and value and all(isinstance(r, list) and len(r) == len(value[0]) and r and all(_scalar(v) for v in r) for r in value):
         return "matrix"
@@ -173,14 +176,27 @@ def raw(text: str) -> object:
 
 # ---------------------------------------------------------------- el enunciado como fórmula
 
+_GREEK = {"α": "alpha", "β": "beta", "δ": "delta", "ε": "varepsilon", "ζ": "zeta", "η": "eta", "θ": "theta", "κ": "kappa", "λ": "lambda", "μ": "mu", "ν": "nu", "ξ": "xi", "ρ": "rho", "σ": "sigma", "τ": "tau", "φ": "varphi", "χ": "chi", "ψ": "psi", "ω": "omega"}
+_GREEK_ALONE = re.compile(r"(?<![^\W\d_])[α-ω](?![^\W\d_])")
+
+
 def tex(value: object) -> str:
     """LaTeX de una expresión escrita, o vacío si no lo es."""
     t = str(value).strip()
+    greek = [c for c in dict.fromkeys(_GREEK_ALONE.findall(t)) if c in _GREEK]
+    spare = [c for c in "JQKYWUV" if c not in t]
+    if greek and len(greek) <= len(spare):                    # el motor no lee letras griegas: van con otra y vuelven al escribirlas
+        swap = dict(zip(greek, spare, strict=False))
+        out = tex(_GREEK_ALONE.sub(lambda m: swap.get(m[0], m[0]), t))
+        for c, s in swap.items():
+            out = re.sub(rf"(?<![A-Za-z\\]){s}(?![A-Za-z])", lambda _m, c=c: rf"\{_GREEK[c]}", out)
+        return out
     if t in ("oo", "+oo", "∞", "+∞", "inf"):
         return r"\infty"
     if t in ("-oo", "-∞", "−∞", "-inf"):
         return r"-\infty"
-    return re.sub(r"(^|[=(&]\s*)\\frac\{-(\d+)\}", r"\1-\\frac{\2}", latex_expr.de_texto(t))
+    t = re.sub(r"(?<!\w)u(?=\([^(),]*\))", "heaviside", t)      # u(t − 1) es el escalón, no u por un paréntesis
+    return re.sub(r"(^|[=(&]\s*)\\frac\{-(\d+)\}", r"\1-\\frac{\2}", latex_expr.de_texto(t)).replace(r"\operatorname{H}", "u")
 
 
 def matrix_tex(rows: object) -> str:
@@ -200,8 +216,13 @@ def _around(value: object) -> str:
     return rf"\left({t}\right)" if re.search(r"[+-]", re.sub(r"\{[^{}]*\}|\\left\(.*?\\right\)", "", t)) else t
 
 
+_SIGNS = {"<": "<", ">": ">", "<=": r"\leq", ">=": r"\geq", "≤": r"\leq", "≥": r"\geq"}
+
+
 def _equation(text: str) -> str:
     sides = re.split(r"(<=|>=|=|<|>|≤|≥)", text)
+    if len(sides) > 3 and all(s in _SIGNS for s in sides[1::2]) and all(tex(s) for s in sides[::2]):      # 1 < x + 2 < 5
+        return tex(sides[0]) + "".join(f" {_SIGNS[s]} {tex(b)}" for s, b in zip(sides[1::2], sides[2::2], strict=True))
     if len(sides) != 3:
         return tex(text)
     # y'' se escribe con sus comillas; el motor las lee aparte
@@ -209,6 +230,21 @@ def _equation(text: str) -> str:
         bare = re.sub(r"([a-z])('+)(?:\((\w)\))?", lambda m: f"{m[1]}_{len(m[2])}", s)
         return re.sub(r"([a-z])_\{([1-4])\}", lambda m: m[1] + "'" * int(m[2]), tex(bare)) if "'" in s else tex(s)
     return latex_expr.une(side(sides[0]), side(sides[2]), sep=" " + {"<=": r"\leq", ">=": r"\geq", "≤": r"\leq", "≥": r"\geq"}.get(sides[1], sides[1]) + " ")
+
+
+def _given(e: dict) -> str:
+    """Los valores iniciales, detrás de la ecuación: y(0) = 1, y'(0) = 0."""
+    out = []
+    values = e.get("iniciales") if isinstance(e.get("iniciales"), (list, tuple)) else ()
+    primed = re.search(r"(?<![^\W\d_])(?:d(?:\^?\d|[²³])?\s*([^\W\d_])\s*/\s*d|([^\W\d_])['′″])", str(e["ecuacion"]))
+    name = str(e.get("funcion") or primed and (primed[1] or primed[2]) or "y")
+    for k, v in enumerate(values):
+        m = re.fullmatch(r"\s*([^\W\d_])('*)\((.+?)\)\s*=\s*(.+)", str(v))
+        f, primes, at, value = m.groups() if m else (name, "'" * k, str(e.get("t0") or 0), str(v))
+        if not tex(at) or not tex(value):
+            return ""
+        out.append(rf"{f}{primes}\left({tex(at)}\right) = {tex(value)}")
+    return r",\quad " + r",\; ".join(out) if out else ""
 
 
 def statement(op: str, entry: object) -> str:  # noqa: C901 - un caso por forma de escribirlo
@@ -235,6 +271,8 @@ def statement(op: str, entry: object) -> str:  # noqa: C901 - un caso por forma 
     if op == "limite" and f and tex(e.get("punto", "")):
         side = {"+": "^{+}", "-": "^{-}"}.get(str(e.get("lado", "")), "")
         return rf"\lim_{{{var} \to {tex(e['punto'])}{side}}} {_around(e['expr'])}"
+    if op == "derivar" and f and e.get("punto") is not None and tex(e["punto"]):
+        return rf"f\left({var}\right) = {f},\quad f'\left({tex(e['punto'])}\right)"
     if op == "derivar" and f:
         n = int(e.get("orden", 1)) if str(e.get("orden", 1)).isdigit() else 1
         up = f"^{{{n}}}" if n > 1 else ""
@@ -249,8 +287,12 @@ def statement(op: str, entry: object) -> str:  # noqa: C901 - un caso por forma 
     if op in ("lineal", "matriz", "algebra", "teorema_lineal", "espacios") and matrix_tex(e.get("matriz")):
         extra = matrix_tex(e["B"]) if "B" in e else matrix_tex([[v] for v in e["b"]]) if isinstance(e.get("b"), list) else ""
         return matrix_tex(e["matriz"]) + (rf"\;{extra}" if "B" in e else rf"\,x = {extra}" if extra else "")
+    if op == "resolver" and e.get("ecuaciones"):
+        lines = [_equation(t) for t in split(str(e["ecuaciones"]), ";") if t]
+        return r"\begin{cases}" + r" \\ ".join(lines) + r"\end{cases}" if lines and all(lines) else ""
     if "ecuacion" in e:
-        return _equation(str(e["ecuacion"]))
+        written = _equation(str(e["ecuacion"]))
+        return written + _given(e) if written and op == "edo" and e.get("calculo") == "pvi" else written
     if op == "igualdad":
         return latex_expr.une(tex(e.get("a", "")), tex(e.get("b", "")), sep=r" = ")
     if f and ("expr" in e or "f" in e):
