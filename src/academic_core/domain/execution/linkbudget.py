@@ -73,18 +73,8 @@ def explain_link_budget(**statement: str) -> ExecutionTrace:
 
         values = {k: _dec(k) for k in _KEYS if k != "scheme"}
         res = LP.statement_link_budget(scheme=statement["scheme"], **values)
-        res_map = {
-            "eirp_dbw": res.eirp_dbw,
-            "fspl_db": res.fspl_db,
-            "rx_power_dbw": res.received_power_dbw,
-            "noise_power_dbw": res.noise_power_dbw,
-            "cn0_dbhz": res.cn0_dbhz,
-            "eb_n0_db": res.eb_n0_db,
-            "required_eb_n0_db": res.required_eb_n0_db,
-            "margin_db": res.margin_db,
-        }
         for attr, unit, formula in _ROWS:
-            value = res_map[attr]
+            value = getattr(res, attr)
             prev = rec.event(EventKind.STEP, attr, refs=(prev,), formula=formula,
                              values=((attr, TraceValue.of_number(value, unit)),))
         res_id = rec.event(EventKind.RESULT, "Margen del enlace", refs=(prev,),
