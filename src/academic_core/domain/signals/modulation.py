@@ -201,8 +201,8 @@ def fdm_dsb_sampling_check(channels: List[FDMChannel], fm_hz: float, tol_hz: flo
 
     Assumes a cosine carrier in phase with the sampling instants (a sine carrier
     at fm/2 would be sampled at its zeros). This is the criterion of the UPC
-    statements (fm >= 2 * highest carrier); the plain checker is the conservative
-    whole-band rule.
+    statements (fm >= 2 * highest carrier). The plain checker accepts the same case
+    only when the carrier is exactly fm/2; this one adds the tolerance and the lowest such fm.
     """
     require_finite("fdm_dsb_sampling_check", locals())
     base = check_fdm_spectral_overlap(channels, fm_hz)

@@ -51,7 +51,7 @@ def eye(count: int, alpha: float, noise: float = 0.0, traces: int = 120, seed: i
             gaps.append(float(over.min() - under.max()) / 2)
     before, after = -1.0, 1.0
     for cut in (levels[:-1] + levels[1:]) / 2:
-        r, c = np.nonzero((rows[:, :-1] - cut) * (rows[:, 1:] - cut) < 0)
+        r, c = np.nonzero(((rows[:, :-1] - cut) * (rows[:, 1:] - cut) <= 0) & (rows[:, :-1] != rows[:, 1:]))
         y0, y1 = rows[r, c] - cut, rows[r, c + 1] - cut
         x = t[c] + (t[c + 1] - t[c]) * y0 / (y0 - y1)
         before, after = max(before, float(np.max(x[x < 0], initial=-1.0))), min(after, float(np.min(x[x > 0], initial=1.0)))

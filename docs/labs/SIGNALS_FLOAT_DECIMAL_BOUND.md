@@ -142,7 +142,7 @@ Código: `circuits/certified/rigorous_interval.py` (núcleo de intervalos), `cir
 | `solve_double_stub_matching` | g_max = 1/sen²θ; w = ±√(g/sen²θ − g²); b_s1 = cot θ − w − b; b_s2 = cot θ − w/g |
 | `q_func` | Q(x) = P(N(0,1) > x), x de cualquier signo |
 | `raised_cosine_pulse`, `root_raised_cosine_pulse` | las de `comms.pulse`, con sus límites en t = 0 y en las singularidades evitables |
-| `compute_ber`, `ber_square_qam`, `theoretical_ber_by_name` | BPSK/QPSK Q(√(2x)); BFSK Q(√x); 8-PSK mín(½, (2/3)·Q(√(6x)·sen(π/8))); M-QAM p = 2(1 − 1/√M)·Q(√(3kx/(M − 1))), BER = mín(½, (2p − p²)/k), con las constantes exactas 4/5 y 2/7 en 16/64-QAM |
+| `compute_ber`, `ber_square_qam`, `theoretical_ber_by_name` | BPSK/QPSK Q(√(2x)); BFSK Q(√x); 8-PSK (sólo `compute_ber`) densidad de la fase integrada en float, no certificada: 1e-11 relativo hasta 20 dB; M-QAM BER Gray exacta, Σ wₙ·Q((2n+1)√(3kx/(M − 1))), con las constantes exactas 4/5 y 2/7 en 16/64-QAM |
 | `es_n0_db_from_eb_n0` | dB + 10·log10 k |
 | `shannon_spectral_efficiency` | raíz positiva de η = log2(1 + ηx) si x > ln 2; si no, 0. Se certifica con el signo de g(η) = η − log2(1 + ηx), convexa, en los dos puntos medios de redondeo alrededor del resultado |
 

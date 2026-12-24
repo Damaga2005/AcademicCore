@@ -374,9 +374,9 @@ def test_radar_welch_gap_is_the_window_weighting_not_an_engine_error(panel, dela
     assert np.allclose(psd.psd_v2_per_hz, p, rtol=1e-9, atol=1e-15 * max(p))
     df = psd.fm_hz / n_fft
     rect = float(np.sum(p) * df)
-    trap = rect - 0.5 * (p[0] + p[-1]) * df
-    assert psd.integrated_power == pytest.approx(trap, rel=1e-9)
-    # Parseval: the rectangle sum is the window-weighted segment power.
+    # Parseval: every bin whole (2026-12-24; the trapezoid halved DC and Nyquist, which are not doubled)
+    # and the sum is the window-weighted segment power.
+    assert psd.integrated_power == pytest.approx(rect, rel=1e-9)
     assert rect == pytest.approx(_weighted_segment_power(x, w, hop), rel=1e-9)
     assert psd.time_domain_power == pytest.approx(float(np.mean(x ** 2)), rel=1e-12)
 

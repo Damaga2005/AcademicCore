@@ -11,9 +11,8 @@ from functools import lru_cache
 
 import numpy as np
 
-
-def _q(x: float) -> float:
-    return 0.5 * math.erfc(x / math.sqrt(2))
+from academic_core.domain.circuits.certified.comms_metrics import gray_pam_weights
+from academic_core.domain.signals.gaussian_q import q_func
 
 
 def _different(i: int, j: int) -> int:
@@ -30,16 +29,8 @@ def qam_ber(M: int, eb_n0: float) -> float:
         raise ValueError("Eb/N0 no puede ser negativa")
     k = int(math.log2(side))
     step = math.sqrt(6 * k / (M - 1) * eb_n0)                # media distancia entre niveles, en desviaciones típicas: d²=3kE_b/(M−1)·2/N0
-    edges = [2 * i + 1 for i in range(side - 1)]             # umbrales con el nivel i en 2i
-    total = 0.0
-    for i in range(side):
-        below = 0.0                                          # P(r < umbral)
-        for j in range(side):
-            upto = _q((2 * i - edges[j]) * step) if j < side - 1 else 1.0
-            if j != i:
-                total += (upto - below) * _different(i, j)
-            below = upto
-    return total / (side * k)
+    # contando desde el nivel enviado hacia fuera: restar P(r < umbral), casi 1, dejaba la mitad con mucha señal
+    return sum(float(w) * q_func((2 * n + 1) * step) for n, w in enumerate(gray_pam_weights(side)))
 
 
 @lru_cache(maxsize=64)

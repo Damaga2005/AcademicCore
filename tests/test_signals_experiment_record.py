@@ -27,6 +27,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from academic_core.domain.signals import experiment_record as er
@@ -77,6 +78,10 @@ SPECS = {
         lambda: dict(tx_iq=[(0.7071, 0.7071), (-0.7071, 0.7071)] * 8, impairments=_impairments()), True, True),
     "dtmf_sequences.DTMFSequenceDialer.dial_sequence": (
         lambda: dict(sequence="15", tone_duration_ms=20.0, pause_duration_ms=10.0, snr_db=10.0), True, True),
+    "exercise_generator.generate_exercise": (lambda: dict(family=_resolve("exercise_generator._FAMILY_IDS")[0]), True, True),
+    "eye_pattern.eye": (lambda: dict(count=2, alpha=0.35, noise=0.2, traces=10), True, True),
+    "pulse_compression.hits": (
+        lambda: dict(s=np.ones(8), delay=20, room=60, sigma=1.5, near=2, runs=200), True, True),
     "ldpc_codes.construct_ldpc_code": (lambda: dict(n=12, dv=3), True, True),
     "lti.verify_discrete_system_properties": (lambda: dict(system_fn=_resolve("discrete_transforms.dct_ii"), test_len=8), True, True),
     "lti.verify_continuous_system_properties": (
@@ -115,7 +120,7 @@ SEED_INSENSITIVE_RESULT: dict = {}
 def test_specs_cover_every_seeded_function():
     """The spec table is exactly the AST inventory (no seeded function left out)."""
     assert sorted(SPECS) == sorted(mc_inv.descubrir())
-    assert len(SPECS) == 22
+    assert len(SPECS) == 25
 
 
 @pytest.mark.parametrize("name", sorted(SPECS))

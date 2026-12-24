@@ -47,7 +47,7 @@ from academic_core.domain.circuits.comms.metrics import (
 from academic_core.domain.circuits.comms.pulse import raised_cosine as _comms_raised_cosine
 from academic_core.domain.circuits.comms.pulse import root_raised_cosine as _comms_root_raised_cosine
 from academic_core.domain.signals.conv import sinc
-from academic_core.domain.signals.gray_ber import psk_ber, qam_ber
+from academic_core.domain.signals.gray_ber import psk_ber
 
 
 # ---------------------------------------------------------------------------
@@ -387,7 +387,7 @@ def generate_eye_diagram_traces(
     before, after = -t_sym, t_sym
     for tr in traces:
         for idx in range(n_pts - 1):
-            if tr[idx] * tr[idx + 1] < 0:
+            if tr[idx] * tr[idx + 1] <= 0 and tr[idx] != tr[idx + 1]:    # un cruce puede caer justo en una muestra
                 t0 = t_trace[idx] + (t_trace[idx + 1] - t_trace[idx]) * tr[idx] / (tr[idx] - tr[idx + 1])
                 if t0 < 0:
                     before = max(before, t0)
@@ -560,9 +560,8 @@ def simulate_noisy_constellation(
 # ---------------------------------------------------------------------------
 
 def ber_square_qam(M: int, eb_n0_db: float) -> float:
-    """BER (Gray) of square M-QAM in AWGN with the same exact composition that
-    ``compute_ber`` uses for 16/64-QAM: per-axis error
-    p = 2 (1 - 1/sqrt(M)) Q(sqrt(3 k Eb/N0 / (M - 1))), P_S = 2p - p^2, BER = P_S / k.
+    """Exact BER (Gray, nearest point) of square M-QAM in AWGN, the same that
+    ``compute_ber`` gives for 16/64-QAM: every region counted by the bits that change.
     Added 2026-12-19 (SIG-GAP-03: was hand-written in the UI for 256-QAM)."""
     if isinstance(M, bool) or not isinstance(M, (int, float)) or not M >= 4:
         raise SignalsError(SignalsStatus.INVALID, "M must be a square power of two >= 4")
@@ -615,30 +614,27 @@ def es_n0_db_from_eb_n0(eb_n0_db: float, bits_per_symbol: int) -> float:
 def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     """BER exacta con etiquetas Gray y decision por el punto mas cercano.
 
-    BPSK/QPSK/BFSK: formulas de `comms.metrics` (Decimal). 8-PSK y
-    16/64-QAM: `gray_ber`, que suma los bits que cambian en cada region.
-    Antes se usaba SER/log2(M), que con poca senal se queda corta (un
-    20 % en 64-QAM a 4 dB).
+    Suma los bits que cambian en cada region: SER/log2(M) se queda corta
+    con poca senal (un 20 % en 64-QAM a 4 dB). Todas salen redondeadas
+    correctamente de `certified.comms_metrics`, salvo 8-PSK, que se integra
+    en float (`gray_ber.psk_ber`).
     """
     require_member(kind, ModulationKind, "kind")
     eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
     lin_d = Decimal(eb_n0_lin)  # exact binary value of the float
     # The canonical engine is called for the domain and the delegation contract; the value returned
-    # is the correctly rounded BER of the exact definition, with x = 10^(dB/10) exact
-    # (certified.comms_metrics.ber, 2026-12-21; the QAM constants are the exact 4/5 and 2/7).
+    # is the correctly rounded BER of the exact definition, with x = 10^(dB/10) exact.
     if kind == ModulationKind.BPSK:
-        return float(ber_bpsk(lin_d).value)
-    if kind == ModulationKind.QPSK:
-        return float(ber_qpsk(lin_d).value)
-    if kind == ModulationKind.BFSK:
-        return float(ber_bfsk(lin_d).value)
-    if kind == ModulationKind.PSK8:
+        ber_bpsk(lin_d)
+    elif kind == ModulationKind.QPSK:
+        ber_qpsk(lin_d)
+    elif kind == ModulationKind.BFSK:
+        ber_bfsk(lin_d)
+    elif kind == ModulationKind.PSK8:
         return psk_ber(8, eb_n0_lin)
-    if kind == ModulationKind.QAM16:
-        return qam_ber(16, eb_n0_lin)
-    if kind == ModulationKind.QAM64:
-        return qam_ber(64, eb_n0_lin)
-    return 0.5
+    elif kind not in (ModulationKind.QAM16, ModulationKind.QAM64):
+        return 0.5
+    return _cr_comms.ber(ModulationKind(kind).value, float(eb_n0_db))
 
 
 @engine_entry

@@ -71,6 +71,10 @@ def test_the_exact_ber_against_the_closed_forms():
             assert v == pytest.approx(erfc(math.sqrt(g)) / 2, rel=1e-6)
         q = [erfc(m * math.sqrt(0.4 * g)) / 2 for m in (1, 3, 5)]            # 16-QAM, la fórmula de tres términos de Cho y Yoon
         assert qam_ber(16, g) == pytest.approx((3 * q[0] + 2 * q[1] - q[2]) / 4, rel=1e-9)
+    from academic_core.domain.signals.trs_digital import ber_square_qam
+    for M in (4, 16, 64, 256):                                               # con mucha señal: antes salía la mitad
+        for db in (14, 20, 25, 30):
+            assert qam_ber(M, 10 ** (db / 10)) == pytest.approx(ber_square_qam(M, db), rel=1e-9, abs=0)
     for bad in (3, 8, 2, 0):
         with pytest.raises(ValueError):
             qam_ber(bad, 1.0)

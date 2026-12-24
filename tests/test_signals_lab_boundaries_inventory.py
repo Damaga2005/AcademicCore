@@ -73,11 +73,11 @@ def test_verifier_is_not_vacuous(monkeypatch):
 def test_local_arithmetic_and_frontier_fingerprints_are_enforced(monkeypatch):
     m = _mod()
     sin_motivo = dict(m.ARITMETICA_LOCAL)
-    del sin_motivo[("trs_digital.compute_ber", "math.sqrt")]
+    del sin_motivo[("eye_diagram_persistence.generate_eye_persistence", "math.sqrt")]
     sin_motivo[("transmission_lines.calculate_vswr", "math.sqrt")] = "obsoleto"
     monkeypatch.setattr(m, "ARITMETICA_LOCAL", sin_motivo)
     probs = m.problemas()
-    assert any("compute_ber: DELEGA con aritmética float local no justificada (math.sqrt)" in p
+    assert any("generate_eye_persistence: DELEGA con aritmética float local no justificada (math.sqrt)" in p
                for p in probs)
     assert any("justificada pero ausente: transmission_lines.calculate_vswr (math.sqrt)" in p for p in probs)
     monkeypatch.setattr(m, "ARITMETICA_LOCAL", dict(m.ARITMETICA_LOCAL))

@@ -43,8 +43,9 @@ def bessel_j(n: int, x: float, max_terms: int = 25) -> float:
     |x| + n puntos.
     """
     require_finite("bessel_j", locals())
-    if abs(n) > 100:
-        raise SignalsError(SignalsStatus.INVALID, f"bessel_j: |n| <= 100 (received {n})")
+    limit = 100 if abs(x) <= 8.0 else 10_000    # la serie desborda con n grande; la integral no, y con beta grande hacen falta
+    if abs(n) > limit:
+        raise SignalsError(SignalsStatus.INVALID, f"bessel_j: |n| <= {limit} (received {n})")
     if n < 0:
         return (-1.0) ** n * bessel_j(-n, x, max_terms)
     if abs(x) > 8.0:
