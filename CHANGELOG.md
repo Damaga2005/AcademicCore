@@ -14,7 +14,7 @@
 - Máximo y mínimo: ya no pone `2602466630930143/2251799813685248` por un valor aproximado, ni `|0|`; reconoce los puntos exactos (π).
 - Nuevo: `eˣ + x = 3`, `2ˣ = x²`, `ln x = x − 2`, `x·ln x = 3` y parecidas salen exactas, con todas sus soluciones y con pasos, con la función W de Lambert y el decimal al lado (`ecuacion_lambert.py`). Cuántas hay se demuestra comparando con −1/e; `eˣ = 2x` dice «sin solución» y es seguro. No llega a `eˣ + x² = 3` ni a `ln(x + 1) = x − 1/2`.
 - Lo que no tiene solución exacta se busca también lejos (`raices_lejanas.py`): `x·ln x = 1000` contestaba «sin solución» y es 190,49. Más allá de −50 a 50 solo se ven los cambios de signo, y se dice; con senos no se busca.
-- Diseño de filtros: el mínimax no convergía con bandas muy estrechas (quitar 50 Hz con L = 61, 201, 243 o 401), porque esa banda se quedaba sin puntos de partida. En 280 diseños al azar convergen 267 (antes, unas 250). Abrir la pantalla pasa de 4,8 s de cálculo a 0,5 s.
+- Diseño de filtros: el mínimax no convergía con bandas muy estrechas (quitar 50 Hz con L = 61, 201, 243 o 401), porque esa banda se quedaba sin puntos de partida. En 280 diseños al azar convergen 267 (antes, 204). Abrir la pantalla pasa de 4,8 s de cálculo a 0,5 s.
 - La app usa un solo hilo para los sistemas de ecuaciones: con el equipo ocupado, uno de 100 ecuaciones tardaba 466 ms en vez de 0,2 ms, y el diseño de filtros llegaba a pararse por tiempo.
 - Por qué diverge una integral: escribe el punto exacto (√2, π − 1) y no con decimales.
 - Carta ASM: ya se lleva al documento, en las hojas que haga falta y también escrita, y al guardar el paso a paso sale la carta del estado de cada ciclo con el camino que sigue. En «Control y datos» va la del control.
