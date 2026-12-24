@@ -17,6 +17,7 @@ from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.laplace_base import _como_q, _p_mul, _p_suma, _racional, limpio
 
 MAYOR_COEFICIENTE, MAS_CANDIDATAS = 10**8, 2000             # hasta aquí se buscan raíces racionales
+MAS_LETRAS = 80                                             # y estas, con letras
 
 
 def suma(fracciones: list[tuple[list, list[Fraction]]]) -> tuple[list, list[Fraction]]:
@@ -183,20 +184,53 @@ def _reparte(D: list[int]) -> tuple[list[tuple[Fraction, int]], list[int]]:
     return raices, D
 
 
-def _con_letras(D: list) -> tuple[list[tuple[Fraction, int]], list]:
-    """Lo mismo cuando hay letras, y solo con 1 y −1: z² − (a + 1)·z + a = (z − 1)·(z − a)."""
+def _piezas(x: mx.Expr | None) -> list[tuple[mx.Expr, int]]:
+    """Un monomio como base y veces: 2·a²·b → [(a, 2), (b, 1)]. Una exponencial es una pieza."""
+    if x is None:
+        return []
+    if isinstance(x, mx.Mul):
+        out = dict(_piezas(x.left))
+        for b, n in _piezas(x.right):
+            out[b] = out.get(b, 0) + n
+        return list(out.items())
+    if isinstance(x, mx.Pow) and isinstance(x.exponent, mx.Num) and x.exponent.value.denominator == 1 and 0 < x.exponent.value <= 6:
+        return [(b, n * int(x.exponent.value)) for b, n in _piezas(x.base)]
+    return [(x, 1)]
+
+
+def _candidatas(D: list) -> list[mx.Expr]:
+    """Las raíces que puede tener D (mónico) si es un producto de cosas como z − a, z + 2b o z − a·b: dividen al término independiente o son un sumando del segundo coeficiente."""
+    fijo = _sumandos(D[0]) if isinstance(D[0], mx.Expr) else [(D[0], None)]
+    letras: list[mx.Expr | None] = [None]
+    if len(fijo) == 1:
+        for b, n in _piezas(fijo[0][1]):
+            letras = [x if k == 0 else p if x is None else mx.Mul(x, p) for x in letras for k in range(n + 1) for p in [_elevado(b, max(k, 1))]]
+        q = fijo[0][0]
+        numeros = {Fraction(1), *(Fraction(p, d) for p in _divisores(q.numerator) for d in _divisores(q.denominator))} if max(abs(q.numerator), q.denominator) <= 1000 else {Fraction(1)}
+    else:
+        numeros = {Fraction(1)}
+    pares = sorted(((v, x) for x in letras[:MAS_LETRAS] for v in numeros), key=lambda p: (0 if p[1] is None else len(mx.text(p[1])), "" if p[1] is None else mx.text(p[1]), p[0] != 1, p[0]))[:MAS_LETRAS]
+    pares = [(signo * v, x) for v, x in pares for signo in (1, -1)]
+    pares += [(-q, x) for q, x in _sumandos(_expr(D[-2]))]   # el segundo coeficiente es la suma de las raíces: si son distintas, están ahí
+    return [Q.num(v) if x is None else x if v == 1 else mx.Neg(x) if v == -1 else mx.Mul(Q.num(v), x) for v, x in pares]
+
+
+def _con_letras(D: list) -> tuple[list[tuple[mx.Expr, int]], list]:
+    """Lo mismo cuando hay letras: z² − (a + b)·z + a·b = (z − a)·(z − b). Cada raíz se comprueba dividiendo."""
     raices = []
-    for r in (1, -1):
+    if _numero(D[-1]) != 1:
+        return raices, D
+    for r in _candidatas(D):
         veces = 0
-        while len(D) > 2:
+        while len(D) > 1:
             baja = [D[-1]]                                  # Ruffini, del coeficiente alto al bajo
             for c in reversed(D[:-1]):
-                baja.append(_racional(mx.Add(_expr(c), _expr(baja[-1]) if r == 1 else mx.Neg(_expr(baja[-1])))))
+                baja.append(_racional(mx.Add(_expr(c), mx.Mul(r, _expr(baja[-1])))))
             if not _nulo(baja.pop()):
                 break
             D, veces = baja[::-1], veces + 1
         if veces:
-            raices.append((Fraction(r), veces))
+            raices.append((r, veces))
     return raices, D
 
 
@@ -225,7 +259,7 @@ def denominador(D: list, var: str) -> mx.Expr:
         resto = [Fraction(c) for c in queda]
     elif len(resto) > 2:
         raices, resto = _con_letras(resto)
-        factores += [_elevado(polinomio([Fraction(-r), Fraction(1)], var), k) for r, k in raices]
+        factores += [_elevado(polinomio([_racional(mx.Neg(r)), Fraction(1)], var), k) for r, k in raices]
     grado = len(resto) - 1
     lider = _numero(resto[-1])
     base, k = None, 1

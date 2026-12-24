@@ -49,14 +49,14 @@ def _faltan(ecuacion: str, filas: list[str]) -> list[float]:
 
 
 @pytest.mark.parametrize("ecuacion,filas", [
-    ("x*sin(x)=0", ["x = 0 + 2·π·k,  k ∈ ℤ", "x = π + 2·π·k,  k ∈ ℤ"]),                       # se quedaba en 0 y π + 2πk
-    ("x*tan(x)=0", ["x = 0 + π·k,  k ∈ ℤ"]),                                                    # solo daba el 0
-    ("x+sin(-2*x-1)*x=x", ["x = 0", "x = -1/2 + π·k,  k ∈ ℤ", "x = -1/2·π - 1/2 + π·k,  k ∈ ℤ"]),
+    ("x*sin(x)=0", ["x = π·k,  k ∈ ℤ"]),                       # se quedaba en 0 y π + 2πk
+    ("x*tan(x)=0", ["x = π·k,  k ∈ ℤ"]),                                                    # solo daba el 0
+    ("x+sin(-2*x-1)*x=x", ["x = 0", "x = -1/2 + 1/2·π·k,  k ∈ ℤ"]),
     ("sin(-2*x)=1", ["x = -1/4·π + π·k,  k ∈ ℤ"]),
-    ("sin(-x/3+1)=0", ["x = 3 + 6·π·k,  k ∈ ℤ", "x = 3 - 3·π + 6·π·k,  k ∈ ℤ"]),
-    ("sin(pi*x)=0", ["x = 0 + 2·k,  k ∈ ℤ", "x = 1 + 2·k,  k ∈ ℤ"]),
+    ("sin(-x/3+1)=0", ["x = 3 + 3·π·k,  k ∈ ℤ"]),
+    ("sin(pi*x)=0", ["x = k,  k ∈ ℤ"]),
     ("cos(2*pi*x)=1/2", ["x = 1/6 + k,  k ∈ ℤ", "x = -1/6 + k,  k ∈ ℤ"]),                     # daba error
-    ("x^2*cos(x)=cos(x)", ["x = 1/2·π + 2·π·k,  k ∈ ℤ", "x = -1/2·π + 2·π·k,  k ∈ ℤ", "x = -1", "x = 1"])])
+    ("x^2*cos(x)=cos(x)", ["x = 1/2·π + π·k,  k ∈ ℤ", "x = -1", "x = 1"])])
 def test_las_familias_enteras(ecuacion, filas):
     dadas, r = _filas(ecuacion)
     assert dadas == filas and r.seal["id"] == "ok" and not _faltan(ecuacion, dadas)

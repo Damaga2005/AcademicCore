@@ -150,6 +150,10 @@ def _casos(f: mx.Expr, var: str):
     tangente = _caso_tangente(f, var)
     if tangente is not None:
         return tangente
+    # sen(x) + sen(2x) = 0 es sen(x)·(1 + 2cos(x)) = 0: con t = tg(x/2) salía con arcotangentes
+    desarrollada = _desarrolla_angulos_multiples(f, var)
+    if desarrollada != f and (producto := _caso_producto(desarrollada, var)) is not None:
+        return producto
     universal = _caso_sustitucion_universal(
         _desarrolla_angulos_multiples(f, var), var)
     if universal is not None:

@@ -427,7 +427,7 @@ def test_un_factor_de_grado_siete_no_borra_las_familias_del_seno():
 
     En 12π el factor vale miles de millones y el último decimal de x deja un residuo de 6·10⁻⁷: no es motivo para quitar la familia."""
     r = ecuaciones_casos.resolver("sin(x)*(x^5 - x^7 + 1) = 0")
-    assert [f.texto("x").split(",")[0] for f in r.familias] == ["x = 0 + 2·π·k", "x = π + 2·π·k", "x = raíz₁(x⁷ - x⁵ - 1)"] and not r.espurias
+    assert [f.texto("x").split(",")[0] for f in r.familias] == ["x = 2·π·k", "x = π + 2·π·k", "x = raíz₁(x⁷ - x⁵ - 1)"] and not r.espurias
 
 
 def test_el_paso_dice_que_un_producto_se_anula_si_alguno_de_sus_factores():

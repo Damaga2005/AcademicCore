@@ -627,6 +627,18 @@ class LogicDrawBridge(_Saved):
         self._example = -1
         self._after()
 
+    @Slot(str)
+    def block(self, kind: str) -> None:
+        """La función de la tabla, con un multiplexor, un decodificador o una memoria."""
+        try:
+            design = self.table.block(kind)
+            ordenar(design)
+        except ValidationError as exc:
+            self._refuse(exc)
+        else:
+            self.take(design)
+        self.place.go("draw")
+
     # -- calcar una foto
     def trace(self, image: QImage) -> None:
         """La foto, de fondo en un dibujo nuevo."""

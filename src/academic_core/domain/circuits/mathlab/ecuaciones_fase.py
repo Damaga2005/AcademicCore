@@ -106,9 +106,10 @@ def _resolver_por_fase(a: Fraction, b: Fraction, cte: Fraction, u: mx.Expr, var:
     familias = [
         Familia(mx.Sub(alfa, phi), _dos_pi(),
                 "a·sin(u)+b·cos(u) = R·sin(u+phi), luego u = arcsin(c) − phi"),
-        Familia(mx.Sub(beta, phi), _dos_pi(),
-                "la segunda rama del seno, u = pi − arcsin(c) − phi"),
     ]
+    if cte * cte != R2:                     # con seno = ±1 las dos ramas son la misma: 3·sin+4·cos = 5 salía repetida
+        familias.append(Familia(mx.Sub(beta, phi), _dos_pi(),
+                                "la segunda rama del seno, u = pi − arcsin(c) − phi"))
     hipotesis = [
         f"R = {mx.pretty(norma)} y phi = atan2(b,a): el desplazamiento de fase es "
         "lo que convierte la suma en un solo seno (§5.5b)",

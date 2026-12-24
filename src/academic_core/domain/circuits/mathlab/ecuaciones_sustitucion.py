@@ -9,7 +9,6 @@ Incluye: Helpers compartidos: _a_racional_en_u, _cuadrado_elimina_una_funcion, _
 
 from __future__ import annotations
 
-from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
@@ -17,6 +16,7 @@ from academic_core.domain.circuits.mathlab import trig
 from academic_core.domain.circuits.mathlab.ecuaciones_base import (
     Familia,
     _arccoseno_exacto,
+    _simplifica_base,
     _soluciones_coseno,
     _soluciones_seno,
     _soluciones_tangente,
@@ -249,6 +249,8 @@ def _caso_sustitucion_universal(f: mx.Expr, var: str):
     - every published family goes back through :func:`_comprobar` against the
       ORIGINAL expression.
     """
+    from academic_core.domain.circuits.mathlab.calculadoras_base import pliega_constante
+
     ratio = _a_racional_en_u(f, var)
     if ratio is None:
         return None
@@ -276,14 +278,14 @@ def _caso_sustitucion_universal(f: mx.Expr, var: str):
                 "anula y la ecuación ni siquiera está planteada")
             continue
         limpia = trig.reducir_radicales(raiz).expresion
-        base = mx.Add(mx.Mul(mx.Num(2), mx.Call("atan", (limpia,))), paso)
+        base = _simplifica_base(mx.Mul(mx.Num(2), pliega_constante(mx.Call("atan", (limpia,)))))
         validas.append(Familia(base, paso, "u = t y x = 2·arctg(t) + 2k·pi"))
     hipotesis.append(
         "t = tg(x/2) no está definida en x = pi, que es el punto que el cambio de "
         "variable no alcanza: se pregunta aparte")
     en_pi = _evaluar(mx.substitute(f, var, mx.PI))
     if en_pi is not None and abs(en_pi) < 1e-9:
-        validas.append(Familia(mx.PI, mx.Num(Fraction(0)), "x = pi", en_x=False))
+        validas.append(Familia(mx.PI, paso, "x = pi + 2k·pi"))
         hipotesis.append("x = pi sí anula la ecuación: el cambio de variable no la "
                          "alcanza porque tg(pi/2) no existe")
     if not validas:

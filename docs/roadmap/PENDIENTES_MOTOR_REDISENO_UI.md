@@ -1280,7 +1280,7 @@ Falta o no está comprobado:
 
 - Los ejemplos no recorren todas las cuentas que admite cada operación; el motor tiene más palabras clave de `calculo` que ejemplos.
 - Las ecuaciones de grado tres o más y otras operaciones siguen con pasos cortos.
-- Hecho (2026-12-24): Laplace y Z escriben el resultado ordenado, `3/(s² + 9)` o `2/(s + 1)³` (`cociente_ordenado.py`), y Z admite parámetros. Los denominadores solo se sacan factor si son una potencia o llevan la variable delante: `z² − 5·z + 6` no se escribe `(z − 2)·(z − 3)`.
+- Hecho (2026-12-24): Laplace y Z escriben el resultado ordenado, `3/(s² + 9)` o `2/(s + 1)³` (`cociente_ordenado.py`), y Z admite parámetros. Los denominadores salen en factores si las raíces son racionales o, con letras, monomios como `a`, `−2·b`, `a·b` o `e^(−a)`: `z² − (a + b)·z + a·b` es `(z − a)·(z − b)`.
 - Que un ejemplo salga «Verificado» es la comprobación interna del motor, no un problema oficial resuelto; esos están en los `test_mathlab_*`.
 
 ## Puntos apuntados al rediseñar las pantallas
@@ -2222,7 +2222,7 @@ Hecho — **Tabla de verdad → circuito** (`application/logic_table.py`, `logic
 - El circuito de dos niveles en seis formas, en símbolos americanos o europeos, con los valores de una fila en color, puertas, transistores CMOS, pulsos falsos y cómo quitarlos. Se comprueba contra la tabla antes de dibujarlo.
 - A mano: tabla, mintérminos, grupos en el mapa y expresión, con corrección de cada parte.
 
-Límites: los pulsos falsos son los de una sola entrada que cambia; el mapa a mano solo agrupa unos; los ejercicios son inventados. «Abrir en el logigrama» lleva la forma mínima. El multiplexor, el decodificador y la memoria se dibujan de 2 a 5 entradas (`application/logic_blocks.py`), con los valores de la fila elegida y una sola salida; con más entradas, y «Más niveles», solo texto. Esos bloques no se abren en el logigrama: se abre la forma mínima.
+Límites: los pulsos falsos son los de una sola entrada que cambia; el mapa a mano solo agrupa unos; los ejercicios son inventados. «Abrir en el logigrama» lleva la forma mínima o el bloque elegido (2026-12-24): multiplexor hasta 6 entradas, decodificador y memoria hasta 5, comprobado contra la tabla antes de abrirse. El multiplexor, el decodificador y la memoria se dibujan de 2 a 5 entradas (`application/logic_blocks.py`), con los valores de la fila elegida y una sola salida; con más entradas, y «Más niveles», solo texto. Esos bloques no se abren en el logigrama: se abre la forma mínima.
 
 Hecho — **Calculadoras** (`application/logic_calcs.py`, `logic_calcs_hardware.py`, `logic_sheets.py`; `ui/qml_logic_calcs.py`; `LogicCalcs.qml`, `LogicSheet.qml` y las piezas `Tool*.qml` de circuitos):
 

@@ -316,17 +316,31 @@ def sin_ceros_en(f: mx.Expr, var: str, a: float, b: float) -> bool:
 
 
 def no_cubiertos(raices: list[float], valores: list[tuple[float, float]],
-                 tolerancia: float = 1e-6) -> list[float]:
-    """The roots not of the form ``base + k·paso`` for any ``(base, paso)`` given."""
+                 tolerancia: float = 1e-6, f: mx.Expr | None = None, var: str = "x") -> list[float]:
+    """The roots not of the form ``base + k·paso`` for any ``(base, paso)`` given.
+
+    With ``f``, a root next to a given one is also covered when ``f`` is lost in
+    rounding all the way between them: (1 − cos x)² is 5·10⁻¹⁷ at x = 10⁻⁴, and
+    the scan reported that as another solution beside x = 0.
+    """
+    def llano(r: float, cerca: float) -> bool:
+        if f is None or not 0 < abs(r - cerca) < 1e-2:
+            return False
+        def y(x: float) -> float:
+            v = mx.valor_real(f, {var: x})
+            return math.inf if v is None else abs(v)
+        escala = max([1.0] + [v for v in (y(cerca + 0.3), y(cerca - 0.7)) if v < math.inf])
+        return all(y(r + (cerca - r) * t) < 1e-14 * escala for t in (0.0, 0.2, 0.4, 0.6, 0.8))
+
     faltan = []
     for r in raices:
         cubierta = False
         for base, paso in valores:
             if paso:
-                k = (r - base) / paso
-                cubierta = abs(k - round(k)) * abs(paso) < tolerancia
+                cerca = base + round((r - base) / paso) * paso
             else:
-                cubierta = abs(r - base) < tolerancia
+                cerca = base
+            cubierta = abs(r - cerca) < tolerancia or llano(r, cerca)
             if cubierta:
                 break
         if not cubierta:

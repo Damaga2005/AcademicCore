@@ -12,6 +12,8 @@ from __future__ import annotations
 import cmath
 import math
 from fractions import Fraction
+from functools import lru_cache
+
 from academic_core.domain.circuits.mathlab.mvexpr_base import (MAX_DEPTH)
 from academic_core.domain.circuits.mathlab.expresiones_ast import (Add, Call, Const, Div, Expr, Integral, Mul, Neg, Num, Pow, RealRoot, Root, RootSum, Sub, Sum, Sym)
 from academic_core.domain.circuits.mathlab.mvexpr_valor_exacto import (_CONST_NUMERIC, _lambert, _raices_rootsum, _raiz_real, _real, _reciproca)
@@ -337,9 +339,51 @@ def valor_real(e: Expr, env: dict[str, complex | float | int | Fraction] | None 
     valor = evaluate(e, env)
     if valor is None:
         return None
-    if isinstance(valor, complex):
-        return None if abs(valor.imag) > 1e-12 else float(valor.real)
-    return float(valor)
+    if isinstance(valor, complex) and abs(valor.imag) > 1e-12:
+        return None
+    if env and not _en_los_reales(e, env):
+        return None
+    return float(valor.real if isinstance(valor, complex) else valor)
+
+
+#: Dónde existe cada función en los reales. Fuera, cmath da un complejo.
+_EXISTE = {"ln": lambda v: v > 0, "log10": lambda v: v > 0, "log": lambda v: v > 0,
+           "asin": lambda v: abs(v) <= 1, "acos": lambda v: abs(v) <= 1, "acosh": lambda v: v >= 1, "atanh": lambda v: abs(v) < 1}
+
+
+@lru_cache(maxsize=4096)
+def _delicadas(e: Expr, variables: frozenset[str]) -> tuple[tuple[str, Expr], ...]:
+    """Los logaritmos, arcosenos… de ``e`` que llevan una variable: (función, argumento)."""
+    out: dict[tuple[str, Expr], None] = {}
+
+    def usa(n: Expr) -> bool:
+        if isinstance(n, Sym):
+            return n.name in variables
+        hijos = [usa(h) for h in _hijos(n)]                  # todos, sin atajos: dentro puede haber más
+        if any(hijos) and isinstance(n, Call) and n.name in _EXISTE:
+            out[n.name, n.args[-1]] = None
+        return any(hijos)
+
+    usa(e)
+    return tuple(out)
+
+
+def _hijos(n: Expr) -> list[Expr]:
+    if isinstance(n, (Integral, Sum, RealRoot, RootSum)):    # con su propia variable dentro
+        return []
+    hijos = [c for h in ("left", "right", "arg", "base", "exponent", "radicand") if isinstance(c := getattr(n, h, None), Expr)]
+    return hijos + [a for a in getattr(n, "args", ()) if isinstance(a, Expr)]
+
+
+def _en_los_reales(e: Expr, env: dict) -> bool:
+    """ln(x)² en x = −1 es (iπ)², que es un número real: el resultado engaña, así que se mira cada logaritmo por separado."""
+    if any(isinstance(v, complex) and v.imag for v in env.values()):
+        return True                                          # se ha pedido con complejos: no es una pregunta de ℝ
+    for nombre, arg in _delicadas(e, frozenset(env)):
+        v = evaluate(arg, env)
+        if v is None or abs(complex(v).imag) > 1e-12 or not _EXISTE[nombre](complex(v).real):
+            return False
+    return True
 
 
 def _eval(e: Expr, env: dict, depth: int) -> complex:

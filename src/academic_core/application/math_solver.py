@@ -159,6 +159,10 @@ def _row(value: object, label: str = "") -> dict:
         m = re.match(r"([^:=;()\[]{2,40}): (.+)$", text) or re.match(r"([^:=;()]*\w{2}[^:=;()]*(?:\([^()=;]*\)|\[[^\]=;]*\])?|[∫∬∭∮][^=;:]*|[A-Z]\[[^\]]*\]) = (.+)$", text)
         if m and len(m[1]) <= 40 and not re.search(r"\b\d", m[1]) and not _formula(text):
             return _row(m[2], m[1].strip()[0].upper() + m[1].strip()[1:] if ": " in text[:len(m[1]) + 2] else m[1].strip())
+    if m := re.fullmatch(r"(.+?),\s+k ∈ ℤ", text):            # una familia de soluciones: x = π/6 + 2πk
+        t = re.sub(r"(?<![\w/])(\d+)/(\d+)·π", lambda f: f"({f[1]}·π)/{f[2]}" if f[1] != "1" else f"π/{f[2]}", m[1])
+        found = _formula(t).replace(r"\frac{-", r"-\frac{")
+        return {"label": label, "tex": rf"{found},\quad k \in \mathbb{{Z}}" if found else "", "text": _comma(text)}
     m = re.match(r"(.+) ≈ (-?[\d.]+)$", text)
     if m and _formula(m[1]):
         if m[1].strip() == m[2]:
@@ -215,10 +219,21 @@ def said(text: str) -> str:
     return t[0].upper() + t[1:] if re.match(r"(?:[a-zà-ÿ]{3,}|se|el|la|un|en|no|es|si)[ ,:]", t) and not re.match(r"(?:sin|sen|cos|tan|exp|det|lim|ln) ", t) else t
 
 
+#: Cómo cuenta el motor una ecuación por dentro. Sobra cuando está el camino escrito como en clase.
+_INNER = {f"ecuacion.{r}" for r in ("cambio_exp", "cambio_ln", "logs", "ln_ambos", "radicales", "ceros", "descarta", "binomio")} | {"resolver.estrategia", "resolver.familia", "resolver.condicion"}
+
+
+def _told(trace) -> bool:
+    """Si la traza lleva el camino de la ecuación escrito como en clase."""
+    return any(s.rule.startswith(("ecuacion.camino.", "ecuacion.trig.")) for s in trace.steps)
+
+
 def _steps(trace) -> list[dict]:
     """Los pasos para leer. El motor añade a algunas operaciones su objetivo declarado: solo se enseña si no hay nada más."""
     declared = [s for s in trace.steps if s.before.startswith("objetivo declarado")]
     real = [s for s in trace.steps if s not in declared and s.after != "declarado"]
+    if _told(trace):
+        real = [s for s in real if s.rule not in _INNER]    # lo mismo contado dos veces
     real = real or declared[:1]
     out = []
     for s in real:
@@ -329,7 +344,7 @@ def solve(op: str, entry: object) -> Solved:
     out.approx = _approx(r.aproximado)
     if op == "resolver":                                    # las soluciones, con su incógnita delante
         x = entry.get("var", "x") if isinstance(entry, dict) else "x"
-        out.rows = [f | {"tex": f"{tex(x)} = {f['tex']}", "text": f"{x} = {f['text']}"} if f["tex"] and "=" not in f["text"] else f for f in out.rows]
+        out.rows = [f | {"tex": f"{tex(x)} = {f['tex']}", "text": f"{x} = {f['text']}"} if f["tex"] and "=" not in f["text"] else f | {"text": f"{x} {f['text']}"} if f["text"].startswith("≈") else f for f in out.rows]
     if len(out.rows) == 1 and out.approx.replace("−", "-") == out.rows[0]["text"].replace("−", "-"):
         out.approx = ""
         if r.error_acotado and r.error_acotado > 1e-15 * abs(r.aproximado):
@@ -345,7 +360,8 @@ def solve(op: str, entry: object) -> Solved:
     if not out.rows and not (r.grafica and (r.grafica.series or r.grafica.mallas)):      # sin nada que enseñar, el sello no puede hablar de «un valor aproximado»
         out.rows = [{"label": "", "tex": "", "text": "No se puede calcular"}]
         out.seal = {"id": "warn", "name": "Sin resultado", "why": said(r.sello.detail.removeprefix("no hay ningún verificador externo aplicable; ")) or "El motor no ha llegado a un resultado", "how": ""}
-    out.hypotheses = [{"text": said(a), "verdict": b, "ok": not re.search(r"no se cumple|^falla|^no\b", b)} for a, b in r.hipotesis if b != "regla disponible"]
+    inner = {s.label for s in r.traza.steps if s.rule == "resolver.condicion"} if _told(r.traza) else set()
+    out.hypotheses = [{"text": said(a), "verdict": b, "ok": not re.search(r"no se cumple|^falla|^no\b", b)} for a, b in r.hipotesis if b != "regla disponible" and a not in inner]
     out.notes = ([said(reason[1] or reason[2])] if reason else []) + [said(str(a)) for a in r.avisos]
     if isinstance(given, _Read) and (spare := [LABELS.get(k, k) for k in dict.keys(given) if k not in given.read]):
         out.notes.append(("Este dato no se ha usado: " if len(spare) == 1 else "Estos datos no se han usado: ") + ", ".join(spare))

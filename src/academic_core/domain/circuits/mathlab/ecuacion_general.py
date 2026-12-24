@@ -69,7 +69,7 @@ class Resultado:
         if not self.soluciones:
             base = "sin soluciones reales"
         else:
-            base = ", ".join(f"{var} = {s.texto()}" for s in self.soluciones[:24])
+            base = ", ".join(f"{var} {s.texto()}" if s.exacta is None else f"{var} = {s.texto()}" for s in self.soluciones[:24])
             if len(self.soluciones) > 24:
                 base += f"… y {len(self.soluciones) - 24} más"
         if not self.completo:
@@ -805,7 +805,7 @@ def resolver(f: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
     try:
         c = RZ.ceros(f, var, (-VENTANA, VENTANA))
         sols, trasladadas = _exactas_por_periodo(f, var, c.raices)
-        r = Resultado(sols, c.completo, "Sturm / casos de raíces")
+        r = Resultado(sols, c.completo, "búsqueda de raíces reales")
         izquierda = f.left if isinstance(f, expresiones_ast.Sub) and mvexpr_presentacion.text(f.right) == "0" else f
         trace.regla("ecuacion.ceros", f"{mvexpr_presentacion.text(izquierda)} = 0: {c.texto()}",
                     why="raíces reales por casos exactos (polinomios, racionales, valor "
@@ -911,8 +911,12 @@ def _no_existe(f, var, s: Solucion) -> bool:
 
 
 def _comprueba(f, var, r: Resultado, trace: Trace, trasladadas=frozenset()) -> Resultado:
+    from academic_core.domain.circuits.mathlab import graficas_ceros
+
     limpias = []
-    fuera = [i for i, s in enumerate(r.soluciones) if _no_existe(f, var, s)]
+    trigonometrica = any(f"{n}(" in mvexpr_presentacion.text(f) for n in ("tan", "cot", "sec", "csc", "sin", "cos"))
+    fuera = [i for i, s in enumerate(r.soluciones) if _no_existe(f, var, s)
+             or trigonometrica and graficas_ceros.en_un_agujero(f, var, s.valor)]     # sin(x)/tan(x) = 1 daba x ≈ −1,7·10⁻⁸
     if fuera:                                                # x⁻² − x − x⁻² = x: al simplificar entra x = 0, donde no hay ecuación
         trace.aviso("ecuacion.dominio", "se quitan las que no están en el dominio de la ecuación: "
                     + ", ".join(f"{var} = {r.soluciones[i].texto()}" for i in fuera[:12]))

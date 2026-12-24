@@ -9,7 +9,9 @@ Incluye: Operaciones registradas en el contrato: resolver, resolver_inequidad, r
 
 from __future__ import annotations
 
+import dataclasses
 import math
+import re
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -33,6 +35,7 @@ from academic_core.errors import UnsupportedError
 
 
 TRAMOS = 12                                                  # intervalos de una inecuación que oscila
+LARGA = 24                                                   # una base con más letras que estas busca una forma más corta
 MAX_SUELTAS = 100                                            # soluciones numéricas que se enseñan
 
 
@@ -73,8 +76,16 @@ def _resolver(peticion: C.Peticion) -> C.Resultado:
             resolucion = ecuaciones_casos.resolver(ecuacion, var)
         except Exception:  # noqa: BLE001 - se prueba el resolvedor general
             resolucion = None
-    if resolucion is None or not resolucion.familias:
+    if resolucion is not None and resolucion.sin_soluciones_reales:
+        _camino_trigonometrico(expresion, var, [], trace)
+        nada = resolucion.hipotesis[-1]
+        trace.hipotesis("resolver.sin_reales", nada, "aplica")
+        return _finalizar(peticion, trace, ["sin solución"], aproximado=None, sello=V.Seal(V.VERIFIED, "acotada en un periodo completo", "no llega a anularse"))
+    if resolucion is not None:
+        resolucion = _mas_clara(expresion, var, dataclasses.replace(resolucion, familias=_juntas(resolucion.familias)))
+    if resolucion is None or not resolucion.familias and not (resolucion.aproximadas and resolucion.periodo):
         return _resolver_general(peticion, expresion, var, trace)
+    _camino_trigonometrico(expresion, var, _valores_de(resolucion), trace)
     for familia in resolucion.familias:
         trace.cambio(
             "resolver.familia",
@@ -91,9 +102,9 @@ def _resolver(peticion: C.Peticion) -> C.Resultado:
     if falta is not None:                                    # los casos no la ven entera: mejor la lista numérica, que lo dice
         trace.aviso("resolver.incompleta", f"las familias anteriores no son todas: {var} ≈ {falta:.6g} también cumple la ecuación, así que se buscan una a una")
         return _resolver_general(peticion, expresion, var, trace)
-    sello = _comprobacion_independiente(expresion, var, resolucion.familias)
+    sello = _comprobacion_independiente(expresion, var, resolucion.familias) if resolucion.familias else V.Seal(V.NUMERIC_ONLY, "bisección en un periodo y repetición")
     filas = [f.texto(var) for f in resolucion.familias] + [ecuaciones_base._texto_aproximada(r, resolucion.periodo, var) for r in resolucion.aproximadas]
-    if resolucion.aproximadas and sello.verdict == V.VERIFIED:
+    if resolucion.aproximadas and sello.verdict != V.DISCREPANT:
         sello = V.Seal(V.NUMERIC_ONLY, sello.method, f"{len(resolucion.aproximadas)} de las {len(filas)} no tienen forma exacta aquí: van con su cota de error")
     avisos = tuple(resolucion.espurias)
     return _finalizar(peticion, trace, filas,
@@ -104,6 +115,68 @@ def _falta_alguna(f: expresiones_ast.Expr, var: str, resolucion) -> float | None
     """Un cero de ``f`` cerca del origen que no esté en la respuesta. Sustituir solo prueba que lo que se da cumple; esto, que no falta."""
     from academic_core.domain.circuits.mathlab import precondiciones_barrow as K
 
+    valores = _valores_de(resolucion)
+    if valores is None:
+        return None
+    faltan = K.no_cubiertos(K.ceros_numericos(f, var, -10.0123, 10.0123), valores, 1e-5, f, var)
+    return min(faltan, key=abs) if faltan else None
+
+
+def _mas_clara(f: expresiones_ast.Expr, var: str, resolucion):
+    """Si parte de la respuesta son decimales o arcotangentes larguísimas y los pasos llegan a lo mismo con formas exactas, se dan esas.
+
+    Solo si cada una se demuestra al sustituirla y entre todas son exactamente las mismas soluciones."""
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
+    from academic_core.domain.circuits.mathlab import pasos_trigonometrica as PT
+    from academic_core.domain.circuits.mathlab.ecuaciones_base import Familia
+
+    antes = [mvexpr_presentacion.text(f.base) for f in resolucion.familias]
+    if not resolucion.aproximadas and all(len(t) <= LARGA for t in antes):
+        return resolucion
+    valores = _valores_de(resolucion)
+    mias = PT.pasos(f, var, Trace())
+    if not mias or valores is None or any(m.exacta is None for m in mias) or not _mismos(PT.puntos(mias), PT.puntos(valores), 1e-5):
+        return resolucion
+    if any(len(mvexpr_presentacion.text(m.exacta)) > LARGA for m in mias) or not all(EG._es_cero_exacto(mvexpr_walk.substitute(f, var, m.exacta)) for m in mias):
+        return resolucion
+    paso = expresiones_ast.Const("pi")
+    nuevas = [Familia(m.exacta, paso if m.paso_pi == 1 else expresiones_ast.Mul(expresiones_ast.Num(m.paso_pi), paso), "por los pasos") for m in mias]
+    return dataclasses.replace(resolucion, familias=_juntas(nuevas), aproximadas=())
+
+
+def _juntas(familias) -> tuple:
+    """2kπ y π + 2kπ son kπ: dos familias separadas medio paso se escriben como una."""
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
+
+    def num(e) -> float | None:
+        return mvexpr_evaluacion_especiales.valor_real(e, {})
+
+    def media(a, b) -> bool:
+        if a.es_punto_unico or not (a.en_x and b.en_x) or mvexpr_presentacion.text(a.paso) != mvexpr_presentacion.text(b.paso):
+            return False
+        u, v, paso = num(a.base), num(b.base), num(a.paso)
+        if None in (u, v, paso) or not paso:
+            return False
+        vueltas = 2 * (v - u) / paso
+        n = round(vueltas)
+        return n % 2 == 1 and abs(vueltas - n) < 1e-9 and EG._es_cero_exacto(expresiones_ast.Sub(
+            expresiones_ast.Sub(b.base, a.base), expresiones_ast.Mul(expresiones_ast.Num(Fraction(n, 2)), a.paso)))
+
+    def corta(e):                                            # (½π − arctan(4/3) − 0)/(2π) + 2π/(2π)·k
+        t = mvexpr_presentacion.text(e)
+        return EG._limpio(e) if re.search(r"[-+] 0(?![\d.])|pi/(?:\(\d*\*?pi\)|pi)", t) else e
+
+    out = [dataclasses.replace(f, base=corta(f.base), paso=corta(f.paso)) for f in familias]
+    while (par := next(((i, j) for i in range(len(out)) for j in range(i + 1, len(out)) if media(out[i], out[j])), None)) is not None:
+        i, j = par
+        a, b = out[i], out.pop(j)
+        menor = min((a, b), key=lambda f: (num(f.base) < 0, abs(num(f.base))))
+        out[i] = dataclasses.replace(menor, paso=EG._limpio(expresiones_ast.Mul(expresiones_ast.Num(Fraction(1, 2)), a.paso)))
+    return tuple(out)
+
+
+def _valores_de(resolucion) -> list[tuple[float, float]] | None:
+    """La respuesta como (base, paso) en decimales; ``None`` si alguna familia no está dada en la incógnita."""
     valores = []
     for familia in resolucion.familias:
         if not familia.en_x:
@@ -112,9 +185,23 @@ def _falta_alguna(f: expresiones_ast.Expr, var: str, resolucion) -> float | None
         if base is None or paso is None:
             return None
         valores.append((base, paso))
-    valores += [(r.valor, resolucion.periodo or 0.0) for r in resolucion.aproximadas]
-    faltan = K.no_cubiertos(K.ceros_numericos(f, var, -10.0123, 10.0123), valores, 1e-5)
-    return min(faltan, key=abs) if faltan else None
+    return valores + [(r.valor, resolucion.periodo or 0.0) for r in resolucion.aproximadas]
+
+
+def _camino_trigonometrico(f: expresiones_ast.Expr, var: str, valores: list[tuple[float, float]] | None, trace: Trace) -> None:
+    """Los pasos como se escriben en clase, solo si llevan a las mismas soluciones que la respuesta."""
+    from academic_core.domain.circuits.mathlab import pasos_trigonometrica as PT
+
+    if valores is None or any(not paso for _base, paso in valores):
+        return
+    parte = Trace(trace.level)
+    mias = PT.pasos(f, var, parte)
+    if mias is not None and _mismos(PT.puntos(mias), PT.puntos(valores)):
+        trace.extend(parte)
+
+
+def _mismos(a, b, margen: float = 1e-6) -> bool:
+    return len(a) == len(b) and all(abs(u - v) <= margen * max(1.0, abs(v)) for u, v in zip(sorted(a), sorted(b), strict=True))
 
 
 def _nodos_de(e):
@@ -334,7 +421,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     exponenciales, logarítmicas, Lambert y el resto por barrido con forma exacta
     reconocida; cada solución sustituida en la ecuación."""
     from academic_core.domain.circuits.mathlab import ecuacion_general as EG
-    from academic_core.domain.circuits.mathlab import pasos_grado_alto, pasos_polinomio, raices
+    from academic_core.domain.circuits.mathlab import pasos_ecuacion, pasos_grado_alto, pasos_polinomio, pasos_trigonometrica, raices
 
     if mvexpr_walk.variables(expresion) - {var}:
         despejada = _despeja(expresion, var, trace)
@@ -357,9 +444,15 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
         sello = V.Seal(V.VERIFIED, "diferencia de los miembros idénticamente nula", donde)
         return _finalizar(peticion, trace, [f"identidad: {donde}"], aproximado=None,
                           sello=sello)
-    if not pasos_polinomio.pasos(expresion, var, trace):
-        pasos_grado_alto.pasos(expresion, var, trace)
-    r = EG.resolver(expresion, var, trace)
+    camino, motor, halladas = Trace(trace.level), Trace(trace.level), None
+    if not pasos_polinomio.pasos(expresion, var, trace) and pasos_grado_alto.pasos(expresion, var, trace) is None:
+        halladas = pasos_ecuacion.pasos(expresion, var, camino)
+        if halladas is None and pasos_trigonometrica.pasos(expresion, var, camino) == []:
+            halladas = []
+    r = EG.resolver(expresion, var, motor)
+    if halladas is not None and _mismos(halladas, [s.valor for s in r.soluciones]):      # el camino solo se enseña si llega a la respuesta
+        trace.extend(camino)
+    trace.extend(motor)
     texto = r.texto(var)
     exactas = all(sol.exacta is not None for sol in r.soluciones)
     if r.completo and exactas:

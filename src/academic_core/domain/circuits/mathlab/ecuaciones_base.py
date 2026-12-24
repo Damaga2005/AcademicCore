@@ -61,8 +61,9 @@ class Familia:
     def texto(self, var: str) -> str:
         if self.es_punto_unico:
             return f"{var} = {mx.pretty(self.base)}"
-        paso = " + k" if mx.text(self.paso) == "1" else f" + {mx.pretty(self.paso)}·k"
-        return f"{var} = {mx.pretty(self.base)}{paso},  k ∈ ℤ"
+        paso = "k" if mx.text(self.paso) == "1" else f"{mx.pretty(self.paso)}·k"
+        base = "" if mx.valor_real(self.base, {}) == 0 else f"{mx.pretty(self.base)} + "
+        return f"{var} = {base}{paso},  k ∈ ℤ"
 
     def miembro(self, k: int, var: str) -> mx.Expr:
         return mx.Add(self.base, mx.Mul(mx.Num(Fraction(k)), self.paso))
@@ -325,7 +326,7 @@ def _numericas(f: mx.Expr, familias, var: str):
             raices.append(r)
     if len(raices) > 1 and abs(raices[0] + longitud - raices[-1]) < 1e-9 * longitud:
         raices.pop()
-    faltan = K.no_cubiertos(raices, valores)
+    faltan = K.no_cubiertos(raices, valores, f=f, var=var)
     # a missing root that is exactly k·pi/q is proved by substitution and goes
     # out as an EXACT family: x = pi is no «3.14159265359»
     from academic_core.domain.circuits.mathlab import graficas_ceros
@@ -335,7 +336,7 @@ def _numericas(f: mx.Expr, familias, var: str):
                       D.punto_pi(periodo).expr(),
                       "valor exacto hallado por barrido y comprobado sustituyendo")
               for p in exactas.values()]
-    faltan = [r for r in faltan if round(r, 9) not in exactas]
+    faltan = [r for r in faltan if all(abs(r - v) > 1e-6 for v in exactas) and not graficas_ceros.en_un_agujero(f, var, r)]
     aproximadas = [K.raiz_certificada(f, var, r) for r in faltan]
     sin_reales = (not familias and not raices
                   and K.sin_ceros_en(f, var, 0.0, longitud))

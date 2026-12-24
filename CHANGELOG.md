@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-24 — Lógica digital y transformadas: los bloques se abren en el logigrama y los denominadores con letras salen en factores, en la rama `ui/qml-base`
+
+- En «Tabla de verdad → circuito», debajo del multiplexor, el decodificador o la memoria hay «Abrir en el logigrama»: lleva el bloque con sus entradas ya unidas, y las puertas que falten. Antes de abrirse se compara con la tabla, fila a fila (`application/logic_blocks.py`). El decodificador llega a 5 entradas y el multiplexor a 6.
+- Límite: el logigrama cuenta como carga las puertas de dentro del bloque, y con 4 entradas o más avisa en ámbar de que cada entrada alimenta demasiadas.
+- Laplace y Z sacan factor también con varias letras: `aⁿ + bⁿ` da `(2z² − (a + b)z)/((z − a)·(z − b))`. Cada raíz se comprueba dividiendo; las que sean una suma de letras pueden quedarse sin sacar (`cociente_ordenado.py`).
+- Pruebas: `test_logic_blocks.py`, `test_qml_logic_table.py`, `test_mathlab_cociente_ordenado.py`.
+
+## 2026-12-24 — Matemáticas: los pasos de las ecuaciones que no son polinomios, en la rama `ui/qml-base`
+
+- Las ecuaciones con fracciones, valores absolutos, raíces, exponenciales, logaritmos y senos, cosenos o tangentes cuentan el camino como en clase (`pasos_ecuacion.py`, `pasos_trigonometrica.py`): los valores prohibidos, el cambio de incógnita, elevar y comprobar, sacar factor común, los ángulos… Antes decían «ceros: …» o enseñaban nombres internos. El camino solo se enseña si llega a las mismas soluciones que la respuesta; si no, sale lo de antes.
+- Las familias se dibujan como fórmula y se escriben juntas: `x = πk` en vez de `0 + 2πk` y `π + 2πk`.
+
+Fallos del motor que salieron al escribirlos, corregidos:
+
+- `sen x + sen 2x = 0` perdía casi todas las soluciones de `π + 2πk` (daba solo `x = π`) con el sello «Verificado», y el resto con arcotangentes.
+- `3·sen x + 4·cos x = 5` daba la misma familia dos veces. `cos²x − 2cos x + 1 = 0` añadía «soluciones» falsas como 0,0001. `sen x / tg x = 1` daba x ≈ −1,7·10⁻⁸, donde la ecuación no existe.
+- `√3·sen x + cos x = 1`, `sen(x/2) = cos x` y otras daban decimales donde hay valor exacto (2π/3, 3π, arctan 2). `cos x = 2` dice que no tiene solución, sin el aviso de haber mirado solo entre −50 y 50.
+- `ln²x` o `ln x − ln 2x` con x negativa se tomaban por reales, porque las partes imaginarias se cancelan. Así, el dominio de `ln²x` incluía los negativos, y la integral de `ln x − ln 2x` o de `√x·√x` entre −2 y −1 salía «Verificada». Ahora se dice que ahí no hay función.
+- Pruebas: `tests/test_mathlab_pasos_ecuaciones.py`, con ecuaciones al azar sustituidas y contrastadas con los cambios de signo. No llegan las que mezclan tipos (`eˣ + x = 3`) ni `1/cos x = 2`. En cinco casos de `tests/test_mathlab_ecuaciones_completas.py`, uno de `…_sonido.py` y uno de `…_soluciones_numericas.py` cambia cómo se escriben las soluciones, no cuáles son.
+
 ## 2026-12-24 — Física: más resultados comprobados por un segundo camino, en la rama `ui/qml-base`
 
 - Unos 20 ejemplos que decían «Solo numérico» se comprueban ahora por otro camino, integrando o buscando la solución: la órbita de dos cuerpos, la rodadura de cada forma, el peón, los procesos politrópicos, Brayton y Stirling, el intercambiador en paralelo, el condensador con la pila puesta, los pulsos sech, la onda plana, las barras en serie y en paralelo, las dos láminas por decibelios… Están en `segundos_calor_giro.py` y `segundos_pulsos_condensadores.py`; cada uno coincide con el motor y nota un error del 1 %.

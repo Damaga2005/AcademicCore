@@ -144,6 +144,19 @@ def _ceros_no_listados(expresion: mx.Expr, var: str, ceros, periodo,
     return intervalo, K.no_cubiertos(numericos, exactos)
 
 
+def en_un_agujero(expresion: mx.Expr, var: str, r: float) -> bool:
+    """Si ``r`` es un múltiplo de π donde la expresión no existe: 1/tan(x)·sin(x) tiende a 0 en π/2, pero ahí no hay tangente."""
+    from academic_core.domain.circuits.mathlab import inequaciones_resolucion
+
+    k = Fraction(r / math.pi).limit_denominator(24)
+    if abs(float(k) * math.pi - r) > 1e-6:
+        return False
+    try:
+        return not inequaciones_resolucion.dominio(expresion, var).contiene(D.punto_pi(k))
+    except Exception:  # noqa: BLE001 - sin dominio no se afirma nada
+        return False
+
+
 def ceros_exactos_en_la_rejilla(expresion: mx.Expr, var: str,
                                 aproximados: list[float]) -> list[D.Punto]:
     """Approximate zeros that are EXACTLY ``k·pi/q``, proved by substitution.
@@ -153,11 +166,18 @@ def ceros_exactos_en_la_rejilla(expresion: mx.Expr, var: str,
     then is it an exact zero; otherwise it stays an approximation.
     """
 
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
+    from academic_core.domain.circuits.mathlab import ecuaciones_verificacion as VE
+    from academic_core.domain.circuits.mathlab.ecuaciones_base import Familia
+
+    def existe(punto: D.Punto) -> bool:                      # si no se sabe, es que no se ha demostrado
+        return VE._publica_si_el_punto_existe([Familia(punto.expr(), mx.ZERO)], expresion, var) is not None
+
     salida = []
     for r in aproximados:
         for q in (1, 2, 3, 4, 6, 8, 12):
             k = round(r * q / math.pi)
-            if abs(r - k * math.pi / q) > 1e-8:
+            if abs(r - k * math.pi / q) > 1e-6:              # una raíz doble solo se ve con la mitad de decimales; quien decide es la sustitución
                 continue
             punto = D.punto_pi(Fraction(k, q))
             try:
@@ -170,7 +190,8 @@ def ceros_exactos_en_la_rejilla(expresion: mx.Expr, var: str,
                 valor = pliega_constante(mx.substitute(expresion, var, punto.expr()))
             except Exception:  # noqa: BLE001 - no proof, no claim
                 continue
-            if _es_cero_exacto(valor):
+            # el segundo sabe que √3·√3 = 3, pero al simplificar pierde los agujeros: 1/tan(x)·sin(x) no existe en π/2
+            if _es_cero_exacto(valor) or EG._es_cero_exacto(valor) and existe(punto):
                 salida.append(punto)
             break
     return salida

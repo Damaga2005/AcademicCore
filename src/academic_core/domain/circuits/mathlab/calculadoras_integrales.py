@@ -464,6 +464,8 @@ def _integral_definida(integrando: mx.Expr, var: str, bounds, trace: Trace,
     rounded out of a float.
     """
     low, high = bounds
+    if (rechazo := _fuera_del_dominio(integrando, var, low, high, trace)) is not None:
+        return rechazo
     # camino general primero: primitiva (E0.1 ampliado: partes, cambio, especiales,
     # |u| a trozos) + Barrow simbólico, contrastado con cuadratura independiente
     # traza aparte: los pasos del camino general solo entran si ese camino decide
@@ -634,6 +636,33 @@ def _cerrado(e: mx.Expr) -> bool:
     return False
 
 
+def _rechazo_sin_valor(integrando: mx.Expr, var: str, lo: float, hi: float, trace: Trace):
+    """La negativa si el integrando no existe en ℝ en una parte de [lo, hi]; si existe, None."""
+    hueco = _sin_valor(integrando, var, lo, hi)
+    if hueco is None:
+        return None
+    mensaje = (f"el integrando no tiene valor real en una parte del intervalo (por ejemplo, en {var} = {hueco:.4g}): "
+               "la integral no existe con números reales")
+    trace.aviso("integral.dominio", mensaje)
+    return (None, None, V.Seal(V.NUMERIC_ONLY, "no se puede calcular", mensaje), None, None)
+
+
+def _fuera_del_dominio(integrando: mx.Expr, var: str, low: mx.Expr, high: mx.Expr, trace: Trace):
+    """La negativa si el dominio deja fuera un trozo del intervalo.
+
+    Va antes que la primitiva: √x·√x se simplifica a x y ln(x) − ln(2x) a −ln 2, y con x < 0 salía un número «verificado» de una función que ahí no existe."""
+    from academic_core.domain.circuits.mathlab import dominio, inequaciones_resolucion
+
+    a, b = mx.valor_real(low, {}), mx.valor_real(high, {})
+    if a is None or b is None or (hueco := _sin_valor(integrando, var, min(a, b), max(a, b))) is None:
+        return None
+    try:
+        dentro = inequaciones_resolucion.dominio(integrando, var).contiene(dominio.Punto(expresion=mx.Num(Fraction(hueco).limit_denominator(10**6))))
+    except Exception:  # noqa: BLE001 - sin dominio no se niega nada: deciden los caminos de siempre
+        return None
+    return None if dentro else _rechazo_sin_valor(integrando, var, min(a, b), max(a, b), trace)
+
+
 def _singularidad_en(integrando: mx.Expr, var: str, a: float, b: float,
                      trace: Trace):
     """A refusal when the integrand is unbounded somewhere on ``[a, b]``, else None.
@@ -651,11 +680,8 @@ def _singularidad_en(integrando: mx.Expr, var: str, a: float, b: float,
     if impropia is not None:
         return impropia
     punto = f"{malos[0]:.10g}"
-    if (hueco := _sin_valor(integrando, var, lo, hi)) is not None:
-        mensaje = (f"el integrando no tiene valor real en una parte del intervalo (por ejemplo, en {var} = {hueco:.4g}): "
-                   "la integral no existe con números reales")
-        trace.aviso("integral.dominio", mensaje)
-        return (None, None, V.Seal(V.NUMERIC_ONLY, "no se puede calcular", mensaje), None, None)
+    if (rechazo := _rechazo_sin_valor(integrando, var, lo, hi, trace)) is not None:
+        return rechazo
     mensaje = (f"el integrando no está acotado (o no está definido) en {var} ≈ {punto}, "
                f"dentro de [{lo:.10g}, {hi:.10g}]: la integral es impropia y la regla "
                "de Barrow no se aplica, porque exige un integrando continuo en todo "

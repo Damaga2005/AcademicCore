@@ -570,4 +570,4 @@ def _comprobacion_independiente(expresion: mx.Expr, var: str,
         return V.Seal(V.DISCREPANT, "sustitución de miembros",
                       "no satisfacen la ecuación original: " + "; ".join(malos))
     return V.Seal(V.VERIFIED, "sustitución de miembros en la ecuación original",
-                  f"las {len(familias)} familias cumplen al sustituir")
+                  f"las {len(familias)} familias cumplen al sustituir" if len(familias) > 1 else "la familia cumple al sustituir")

@@ -42,6 +42,31 @@ def test_a_denominator_in_factors(D, shown):
     assert mx.text(CO.denominador([Fraction(c) for c in D], "s")) == shown
 
 
+@pytest.mark.parametrize("x,X", [
+    ("a^n+b^n", "(2*z^2 - (a + b)*z)/((z - a)*(z - b))"), ("a^n+(1/2)^n", "(2*z^2 - (a + 1/2)*z)/((z - 1/2)*(z - a))"), ("a^n+(-a)^n", "2*z^2/((z - a)*(z + a))"),
+    ("n*a^n+b^n", "(z^3 - a*z^2 + (a^2 - a*b)*z)/((z - a)^2*(z - b))"), ("a^n+b^n+c^n", "(3*z^3 - (2*a + 2*b + 2*c)*z^2 + (a*b + a*c + b*c)*z)/((z - a)*(z - b)*(z - c))"),
+])
+def test_a_denominator_with_several_letters(x, X):
+    assert mx.text(TZ.transformada(x).expr()) == X
+
+
+def test_factors_with_letters_come_back():
+    """Se multiplican factores con letras y tienen que volver los mismos, con lo que no se parte (z² + a²) detrás."""
+    rng = random.Random(17)
+    raices = ["a", "-a", "b", "2*a", "-b/3", "a*b", "a^2", "1", "-1", "1/2", "exp(-T)", "3"]
+    for _ in range(60):
+        want = [mx.parse(rng.choice(raices)) for _k in range(rng.randint(2, 3))]
+        D = [mx.Num(Fraction(1))]
+        for r in want:
+            D = [CO._racional(mx.Sub(D[i - 1] if i else mx.Num(Fraction(0)), mx.Mul(r, D[i]) if i < len(D) else mx.Num(Fraction(0)))) for i in range(len(D) + 1)]
+        found, left = CO._con_letras(D)
+        env = {"a": 1.7, "b": 0.43, "T": 0.9}
+        assert len(left) <= 2, (want, left)                  # lo que queda, si queda, ya es un factor de grado 1
+        suelta = [-mx.valor_real(left[0], env) / mx.valor_real(left[1], env)] if len(left) == 2 else []
+        assert sorted(suelta + [mx.valor_real(r, env) for r, k in found for _k in range(k)]) == pytest.approx(sorted(mx.valor_real(r, env) for r in want)), want
+    assert mx.text(CO.denominador([mx.parse("a^2"), Fraction(0), Fraction(1)], "z")) == "z^2 + a^2"
+
+
 def test_every_rational_root_comes_out():
     """Se multiplican factores conocidos y tienen que volver; lo que queda, sin raíces enteras a mano."""
     rng = random.Random(3)

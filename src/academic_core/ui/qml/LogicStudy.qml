@@ -233,13 +233,14 @@ Column {
                 id: other
                 property int now: 0
                 readonly property var list: root.v.blocks ?? []
+                readonly property var chosen: list[Math.min(now, list.length - 1)] ?? null
                 visible: list.length > 0
                 width: right.width
                 heading: "Con otros bloques: multiplexor, decodificador o memoria"
-                PickStrip { width: other.width - 2 * Theme.card_x; bar.objectName: "logicBlock"; bar.small: true; rows: other.list; now: other.list[Math.min(other.now, other.list.length - 1)]?.id ?? ""; onChosen: id => other.now = other.list.findIndex(b => b.id === id) }
+                PickStrip { width: other.width - 2 * Theme.card_x; bar.objectName: "logicBlock"; bar.small: true; rows: other.list; now: other.chosen?.id ?? ""; onChosen: id => other.now = other.list.findIndex(b => b.id === id) }
                 Flickable {
                     id: pane
-                    readonly property var c: logictable.blocks[other.list[Math.min(other.now, other.list.length - 1)]?.id ?? ""] ?? null
+                    readonly property var c: logictable.blocks[other.chosen?.id ?? ""] ?? null
                     readonly property real scale_: Math.max(0.8, Math.min(1.25, width / (c?.width ?? 1)))
                     visible: c !== null
                     width: other.width - 2 * Theme.card_x
@@ -257,12 +258,13 @@ Column {
                         family: Theme.font
                         colors: ({ "ink": Theme.ink, "wire": Theme.secondary, "high": Theme.series[1], "low": Theme.tertiary, "card": Theme.card })
                         Accessible.role: Accessible.Graphic
-                        Accessible.name: "Dibujo con " + (other.list[Math.min(other.now, other.list.length - 1)]?.text ?? "")
+                        Accessible.name: "Dibujo con " + (other.chosen?.text ?? "")
                         Accessible.description: pane.c?.about ?? ""
                     }
                 }
                 Words { visible: pane.c !== null; width: other.width - 2 * Theme.card_x; text: pane.c?.about ?? "" }
-                MonoText { objectName: "logicBlockText"; width: other.width - 2 * Theme.card_x; wrapMode: Text.Wrap; text: other.list[Math.min(other.now, other.list.length - 1)]?.body ?? "" }
+                AcButton { objectName: "logicBlockDraw"; visible: other.chosen?.opens ?? false; small: true; text: "Abrir en el logigrama"; onClicked: logicdraw.block(other.chosen.id) }
+                MonoText { objectName: "logicBlockText"; width: other.width - 2 * Theme.card_x; wrapMode: Text.Wrap; text: other.chosen?.body ?? "" }
             }
             AcCard {
                 id: share
