@@ -463,18 +463,24 @@ def run(tool: str, texts: dict[str, str]) -> Result:
     return out
 
 
-def as_text(tool: str, texts: dict[str, str], result: Result) -> str:
-    """Datos y resultados en texto, para llevarlos a un informe."""
-    lines = [_card(tool).titulo]
+def given(tool: str, texts: dict[str, str]) -> list[tuple[str, str]]:
+    """Los datos escritos: símbolo y valor con su unidad."""
+    out = []
     for name, text in texts.items():
         if str(text).strip():
             symbol, unit, *_ = FIELDS[_key(FIELDS, tool, name)]
             bare = _BARE.fullmatch(str(text).strip().replace(",", ".").replace("−", "-"))
-            lines.append(f"  {symbol} = {text}{' ' + unit.lstrip('=') if unit and bare else ''}")
+            out.append((symbol, f"{text}{' ' + unit.lstrip('=') if unit and bare else ''}"))
+    return out
+
+
+def as_text(tool: str, texts: dict[str, str], result: Result) -> str:
+    """Datos y resultados en texto, para llevarlos a un informe."""
+    lines = [_card(tool).titulo, *(f"  {symbol} = {text}" for symbol, text in given(tool, texts))]
     lines += [f"{v['name']} = {v['value']}" for v in result.values]
     for t in result.tables:
         lines += [t["title"], "\t".join(t["heads"]), *("\t".join(r) for r in t["rows"])]
     return "\n".join([*lines, f"Comprobado: {result.verdict}" if result.checked else f"Sin comprobar: {result.verdict}"])
 
 
-__all__ = ["AREAS", "Area", "Result", "ToolError", "arguments", "as_text", "form", "full_title", "everywhere", "groups", "home", "quantity", "run", "shelves", "title_of"]
+__all__ = ["AREAS", "Area", "Result", "ToolError", "arguments", "as_text", "form", "full_title", "everywhere", "given", "groups", "home", "quantity", "run", "shelves", "title_of"]

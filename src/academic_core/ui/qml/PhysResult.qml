@@ -22,6 +22,7 @@ AcCard {
         width: root.inside
         AcText { Layout.fillWidth: true; text: "Resultado"; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
         AcButton { id: copy; property bool done: false; objectName: "physCopy"; small: true; text: done ? "Copiado" : "Copiar informe"; onClicked: { done = physics.copy(); wait.restart() } Timer { id: wait; interval: 1600; onTriggered: copy.done = false } }
+        NoteButton { source: "physics" }
     }
     SimKpis { objectName: "physKpis"; visible: rows.length > 0; width: root.inside; rows: root.v.kpis ?? [] }
     Repeater { model: root.v.main ?? []; Line { required property var modelData; width: root.inside; row: modelData } }

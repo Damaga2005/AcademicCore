@@ -363,13 +363,19 @@ def follow(tool: str, texts: dict[str, str]) -> list[dict]:
     return out
 
 
-def as_text(tool: str, texts: dict[str, str], r: Result) -> str:
-    """Datos y resultado en texto, para llevarlos a un informe."""
-    lines = [str(CALCS[tool].titulo)]
+def given(tool: str, texts: dict[str, str]) -> list[tuple[str, str]]:
+    """Los datos escritos: nombre y valor con su unidad."""
+    out = []
     for f in form(tool, texts):
         said = next((o["text"] for o in f["options"] if o["id"] == f["value"]), {"True": "sí", "False": "no"}.get(f["value"], f["value"]))
         if said:
-            lines.append(f"  {f['symbol']}: {said}{' ' + f['unit'] if f['unit'] and _BARE.fullmatch(said) else ''}")
+            out.append((f["symbol"], f"{said}{' ' + f['unit'] if f['unit'] and _BARE.fullmatch(said) else ''}"))
+    return out
+
+
+def as_text(tool: str, texts: dict[str, str], r: Result) -> str:
+    """Datos y resultado en texto, para llevarlos a un informe."""
+    lines = [str(CALCS[tool].titulo), *(f"  {symbol}: {said}" for symbol, said in given(tool, texts))]
     lines += [f"Resultado: {r.headline}"] if r.headline else []
     lines += [f"{v['name']}: {v['value']}" for v in r.values]
     for s in r.sheets:
@@ -381,4 +387,4 @@ def as_text(tool: str, texts: dict[str, str], r: Result) -> str:
     return "\n".join([*lines, f"Comprobado: {r.verdict}" if r.checked else f"Sin comprobar: {r.verdict}"])
 
 
-__all__ = ["CALCS", "GROUPS", "Result", "as_text", "follow", "form", "group_of", "groups", "number", "run", "say", "usual", "values"]
+__all__ = ["CALCS", "GROUPS", "Result", "as_text", "follow", "form", "given", "group_of", "groups", "number", "run", "say", "usual", "values"]

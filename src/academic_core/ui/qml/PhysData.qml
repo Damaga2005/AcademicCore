@@ -119,6 +119,7 @@ GridLayout {
                 width: result.inside
                 Head { Layout.fillWidth: true; text: root.v.title || root.v.lawName || "" }
                 AcButton { id: copy; property bool done: false; objectName: "dataCopy"; Layout.alignment: Qt.AlignTop; small: true; text: done ? "Copiado" : "Copiar informe"; onClicked: { done = physdata.copy(); wait.restart() } Timer { id: wait; interval: 1600; onTriggered: copy.done = false } }
+                NoteButton { source: "physdata"; Layout.alignment: Qt.AlignTop }
             }
             MathText { objectName: "dataFormula"; width: result.inside; tex: root.v.tex ?? ""; show: root.v.lawName ?? ""; size: 20 }
             Repeater {

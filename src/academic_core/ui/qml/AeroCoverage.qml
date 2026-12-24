@@ -8,8 +8,10 @@ ScreenForm {
     property var orbit: null   // la pestaña Órbitas
     extraNow: () => orbit ? ({ orbit: orbit.form() }) : ({})
     bridge: coverage
+    source: "coverage"
     intro: "Huella de un satélite, distancia y retardo según la elevación, apuntamiento a un GEO y traza en tierra."
     fields: ({ h: h, elev: elev, lat: lat, lon: lon, geo: geo })
+    given: () => Object.values(fields).map(f => [f.label, f.text]).concat(orbit ? orbit.given().map(r => ["Órbita de la traza · " + r[0], r[1]]) : [])
     initial: "LEO 780 km (Iridium)"
     inputs: [
         AcField { id: h; width: 150; label: "Altitud del satélite (km)" },

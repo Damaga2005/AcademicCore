@@ -50,6 +50,7 @@ class DocumentPages:
         self._add_pictures(doc.children, images)
         self.text.setHtml(render_html.render(doc, equation=self._formula))
         self._finish()
+        self._keep_titles()
         self.count = max(1, self.text.pageCount())
         self.title = doc.meta.title
 
@@ -106,8 +107,10 @@ class DocumentPages:
                 name = form.name()
                 if not name.startswith("formula:"):
                     image = self.text.resource(QTextDocument.ResourceType.ImageResource, QUrl(name))
-                    w = form.width() or (image.width() if isinstance(image, QImage) else 0)
-                    h = form.height() or (image.height() if isinstance(image, QImage) else 0)
+                    own_w, own_h = (image.width(), image.height()) if isinstance(image, QImage) else (0, 0)
+                    w, h = form.width(), form.height()
+                    if not (w and h) and own_w and own_h:       # con una sola medida, la otra guarda la proporción
+                        w, h = (w, w * own_h / own_w) if w else (h * own_w / own_h, h) if h else (own_w, own_h)
                     shrink = min(1.0, room / w, (HEIGHT - 2 * MARGIN - 40) / h) if w and h else 1.0
                     form.setWidth(w * shrink)
                     form.setHeight(h * shrink)
@@ -138,6 +141,24 @@ class DocumentPages:
                 if frame.columns() > 6:
                     fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
                 frame.setFormat(fmt)
+
+    def _keep_titles(self) -> None:
+        """Un título no se queda solo al pie: pasa a la página de lo que encabeza."""
+        room, layout_ = HEIGHT - 2 * MARGIN, self.text.documentLayout()
+
+        def page(block) -> int:
+            return int((layout_.blockBoundingRect(block).top() + 1) // room)
+        titles, block = [], self.text.begin()
+        while block.isValid():
+            if _heads(block):
+                titles.append(block)
+            else:
+                if titles and page(block) > page(titles[0]) == page(titles[-1]) and page(titles[0].previous()) == page(titles[0]):
+                    fmt = QTextBlockFormat()
+                    fmt.setPageBreakPolicy(QTextFormat.PageBreakFlag.PageBreak_AlwaysBefore)
+                    QTextCursor(titles[0]).mergeBlockFormat(fmt)
+                titles = []
+            block = block.next()
 
     def paint(self, painter: QPainter, index: int) -> None:
         """La página en ``WIDTH`` × ``HEIGHT``, con el ``painter`` ya escalado."""
@@ -192,6 +213,19 @@ class DocumentPages:
         del writer
         buffer.close()
         return bytes(data)
+
+
+def _heads(block) -> bool:
+    """Un título, o un párrafo entero en negrita, fuera de tablas y listas."""
+    if block.textList() is not None or QTextCursor(block).currentTable() is not None or not block.text().strip():
+        return False
+    if block.blockFormat().headingLevel():
+        return True
+    it, bold = block.begin(), True
+    while not it.atEnd():
+        bold = bold and it.fragment().charFormat().fontWeight() >= QFont.Weight.DemiBold
+        it += 1
+    return bold
 
 
 def _missing(name: str) -> QImage:

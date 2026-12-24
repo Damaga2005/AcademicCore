@@ -24,7 +24,13 @@ Flickable {
         for (var k in fields) out[k] = fields[k].text
         return out
     }
-    function compute() { bridge.compute(values()) }
+    // los datos con su nombre, para llevarlos a un documento: los de lo que ha salido, no los que se estén escribiendo
+    property string source
+    property var given: () => Object.values(fields).map(f => [f.label, f.text])
+    property var asked: []
+    property var told: []
+    Connections { target: root.bridge; function onChanged() { root.told = root.asked } }
+    function compute() { var rows = given().filter(r => r[1] !== ""); if (bridge.compute(values())) asked = rows }
     function fill(name) { put(bridge.example(name)) }
     function put(x) {
         for (var k in x) if (fields[k]) fields[k].text = x[k]
@@ -51,6 +57,7 @@ Flickable {
                 width: parent.width
                 spacing: 8
                 AcButton { objectName: "compute"; kind: "primary"; text: root.bridge.busy ? "Calculando…" : "Calcular"; enabled: !root.bridge.busy; onClicked: root.compute() }
+                NoteButton { visible: root.source !== ""; source: root.source; given: () => root.told; enabled: !root.bridge.busy && (root.result.cards ?? []).length > 0 }
                 Repeater { model: root.bridge.examples; AcButton { required property string modelData; small: true; text: modelData; onClicked: root.load(modelData) } }
             }
             AcText {

@@ -6,6 +6,14 @@ ScreenForm {
     property var stages: [["20", "50"], ["-6", "870"], ["30", "1500"]]
     function setDistance(km) { start(); down.setDistance(km); mode.currentIndex = 0 }  // al activarse calcula
     bridge: link
+    source: "link"
+    given: () => {
+        var both = mode.currentIndex === 2, legs = both ? [["Subida: ", up], ["Bajada: ", down]] : [["", mode.currentIndex ? up : down]]
+        var rows = [["Enlace", mode.model[mode.currentIndex].toLowerCase()], ["Modulación", scheme.model[scheme.currentIndex]], [ber.label, ber.text], [margin.label, margin.text]]
+        for (var [name, leg] of legs) rows = rows.concat(leg.given().map(r => [name + r[0], r[1]]))
+        if (legs.some(x => x[1].cascaded)) rows = rows.concat(stages.map((s, i) => ["Etapa " + (i + 1) + " de la cascada", s[0] + " dB, " + (noiseKind.currentIndex ? "NF " + s[1] + " dB" : s[1] + " K")]))
+        return rows.concat(sky.given())
+    }
     intro: "Escribe el enlace como lo da el enunciado: potencias en W, antenas por ganancia o por plato, pérdidas una a una."
     fields: Object.assign({ ber: ber, margin: margin }, sky.fields, down.fields, up.fields)
     extra: Object.assign({ scheme: scheme.currentIndex, nf: noiseKind.currentIndex }, sky.extra, down.extra, up.extra)

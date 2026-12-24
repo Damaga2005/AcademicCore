@@ -24,6 +24,14 @@ Column {
         if (sees_rain) out[prefix + "_clear"] = sky.currentIndex
         return out
     }
+    // los datos con su nombre; de la antena y del ruido, solo los que se usan
+    function given() {
+        var fixed = (f) => [f.label, f.text]
+        return [fixed(ptx), ...(txMode.currentIndex ? [fixed(dtx), fixed(etx)] : [fixed(gtx)]), fixed(ltx), fixed(f), fixed(d), fixed(la), fixed(lr), fixed(lp), fixed(lpt),
+                ...(rxMode.currentIndex ? [fixed(drx), fixed(erx)] : [fixed(grx)]), fixed(lrx), noise.currentIndex ? ["Ruido del receptor", "el de la cascada"] : fixed(ts),
+                ...(sees_rain ? [["El ruido dado es", sky.currentIndex ? "sin lluvia" : "con la lluvia"]] : []), fixed(b), fixed(rb)]
+    }
+    readonly property bool cascaded: noise.currentIndex === 1
     function setDistance(km) { d.text = km }
 
     AcText { text: "Transmisor"; font.weight: Font.DemiBold }

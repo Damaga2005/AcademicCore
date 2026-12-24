@@ -121,7 +121,7 @@ Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas**
 1. **Llevar la rama a `main`** (§ 6): solo si el usuario lo pide; ya se deshizo una vez.
 2. **Que la app nueva sea la normal**: hoy se abre con `--qml`. Falta probarla en Windows.
 3. *(AE-1, las pérdidas del receptor en G/T y C/N₀, quedó arreglado al traer `main`.)*
-4. **Informes, NX-6**: fuera de Circuitos no hay informe. (NX-3 y NX-4, hechos el 2026-12-24.)
+4. **Informes, NX-6**: «Al documento…» está en Aeroespacial, calculadoras, Comunicaciones, Procesar muestras, Matemáticas y Física. Falta en el resto de Señales, los bancos de Circuitos y las demás partes de Lógica digital, y rellenar solas las columnas de simulación y medida.
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
 6. *(Aeroespacial: AE-10, AE-11 y AE-13, hechos el 2026-12-24. Queda validar con exámenes de la asignatura, AE-14.)*
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.

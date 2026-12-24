@@ -119,6 +119,21 @@ class DocumentsBridge(DataBridge):
             self.openDocument(made[0])
         return ok
 
+    def write_down(self, note, doc_id: str = "", title: str = "", subject_id: str = "") -> str:
+        """Lo de un laboratorio, a un documento. Si está abierto, lo escrito sin guardar va por delante."""
+        self.clearError()
+        self.flush()
+        if self._error is not None:             # si no, al volver a abrirlo se perdería
+            raise FormError("Lo que tienes escrito en el documento abierto no se ha podido guardar: revísalo antes")
+        self.refresh()
+        if self._desk is None:
+            raise FormError("No se puede abrir tus documentos")
+        made = self._desk.write_down(note, doc_id, title, subject_id)
+        if made == self._id:
+            self.openDocument(made)
+        self.refresh()
+        return made
+
     @Slot()
     def bring(self) -> None:
         kinds = " ".join(f"*{x}" for x in IMPORTS)

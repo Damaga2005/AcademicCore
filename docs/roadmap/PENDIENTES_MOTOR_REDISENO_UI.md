@@ -21,7 +21,7 @@ Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO
 
 ## Resumen de los puntos de la parte 3
 
-La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-24: 69 hechos o cerrados, 15 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 5 pendientes (DG-12, CI-1, CI-15, CI-13, NX-6). «Hecho» es con sus pruebas propias, no certificado.
+La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-24: 69 hechos o cerrados, 16 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-14, NX-1, NX-2, NX-5, NX-6, NX-9, NX-11, NX-12) y 4 pendientes (DG-12, CI-1, CI-15, CI-13). «Hecho» es con sus pruebas propias, no certificado.
 
 | Laboratorio | Puntos | Fallos | Falta | Conectar | Validar | Fuera |
 |---|---|---|---|---|---|---|
@@ -1985,7 +1985,7 @@ Pantallas del rediseño:
 | NX-3 | Fallo del motor | Informe de práctica: textos ilegibles en Netlist y Pasos de transformación | hecho 2026-12-24 |
 | NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | hecho 2026-12-24 |
 | NX-5 | Falta | Cuaderno de errores: juntar los fallos corregidos de toda la app | parcial |
-| NX-6 | Existe · falta conectarlo | Informes y exportación fuera de Circuitos; medidas y simulación en el informe | pendiente |
+| NX-6 | Existe · falta conectarlo | Informes y exportación fuera de Circuitos; medidas y simulación en el informe | en parte 2026-12-24 |
 | NX-7 | Falta | Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas | hecho en QML |
 | NX-8 | Falta | Proyecto personalizable: tareas, checklist de entrega, miembros, portada, color y pestañas | hecho en QML |
 | NX-9 | Falta | Banco de archivos del proyecto con vista previa y etiquetas | parcial: banco hecho; sin colores de código ni «usar en el informe» |
@@ -2034,7 +2034,7 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** El informe de práctica (informe_practica), el paso a paso exportado (SVG, PDF, GIF, MP4) y el netlist con la lista de materiales solo existen para Circuitos. Señales, Lógica digital y Aeroespacial no tienen informe ni exportación de pasos. Además, en «Comparación teoría–simulación–medida» las columnas se pasan a mano: la de simulación debería salir de la última ejecución de Simular y medir, y la de medida de las sesiones del banco f8n-lab/1 adjuntas al proyecto.
 - **Evidencia / dónde:** domain/circuits/circuits/salidas.py:166 (informe_practica: medidas = cuádruplas) · ui/exporta_pasos.py · ui/informe_pdf.py
-- **Estado:** pendiente
+- **Estado:** en parte (2026-12-24). «Al documento…» lleva datos, resultado, pasos, comprobaciones y gráficas a uno de los documentos del usuario, nuevo o ya empezado, y de ahí a PDF, Word, LaTeX, Markdown o HTML. Está en Aeroespacial (las cuatro partes), las calculadoras de Circuitos y de Lógica digital, «Comunicaciones», «Procesar muestras», Matemáticas y Física (calculadora y datos medidos). `application/lab_note.py`, `ui/qml_notes.py`, `ui/plot_picture.py`, `NoteButton.qml`; `tests/test_qml_notes.py`. Falta: el resto de Señales (sistemas discretos, Fourier, convolución, muestreo, DFT, filtros), Transformar, los bancos de Circuitos y las demás partes de Lógica digital; el paso a paso exportado como imagen o vídeo fuera de Circuitos; y que las columnas de simulación y medida de la comparación se rellenen solas.
 
 #### NX-7 · Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas
 

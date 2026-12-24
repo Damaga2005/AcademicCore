@@ -11,6 +11,10 @@ AcCard {
     signal used(var fill)          // llevar las pérdidas a los tramos
     readonly property var fields: ({ air_lat: lat, air_lon: lon, air_hs: hs, air_r001: r001, air_elev: elev, air_avail: avail, air_p: p, air_t: t, air_rho: rho })
     readonly property var extra: ({ air_pol: pol.currentIndex, air_src: source.currentIndex })
+    function given() {
+        return [lat, lon, hs, elev, avail].concat(mapped ? [] : [r001, p, t, rho]).map(f => ["Estación · " + f.label, f.text])
+            .concat([["Polarización", pol.model[pol.currentIndex].toLowerCase()], ["Clima", source.model[source.currentIndex].toLowerCase()]])
+    }
     readonly property bool mapped: source.currentIndex === 1
     // lo que ha salido con la otra opción no se enseña mientras llega lo nuevo
     readonly property var shown: air && (air.mapped ?? mapped) === mapped ? air : null

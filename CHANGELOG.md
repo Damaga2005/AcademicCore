@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — «Al documento…»: lo de cada laboratorio, a un documento propio (NX-6, en parte), en la rama `ui/qml-base`
+
+- Botón nuevo en Aeroespacial, las calculadoras de Circuitos y de Lógica digital, «Comunicaciones», «Procesar muestras», Matemáticas y Física. Añade datos, resultado, pasos, comprobaciones y gráficas al final de un documento, nuevo o ya empezado, que se exporta a PDF, Word, LaTeX, Markdown o HTML. Si el documento está abierto, lo escrito sin guardar se conserva.
+- Las gráficas salen siempre en claro. Los datos son los del resultado que se ve, no los que se estén escribiendo. Unas medidas de ejemplo se marcan como simuladas.
+- «Documentos»: una imagen con solo el ancho salía estirada en las páginas y el PDF; un título ya no se queda solo al pie de una página.
+- Límites: falta en el resto de Señales, los bancos de Circuitos y las demás partes de Lógica digital. La gráfica no guarda el zoom ni los cursores de la pantalla.
+- Pruebas: `tests/test_qml_notes.py` (los once sitios a 1440 y 390 px, y un documento con todo en cuatro formatos) y `tests/test_qml_documents.py`. Linux; sin suite completa, CI ni Windows.
+
 ## 2026-12-24 — Balance de enlace: nubes, centelleo y la lluvia de cada sitio con los mapas de la UIT (AE-13), en la rama `ui/qml-base`
 
 - «La atmósfera» tiene dos formas de dar el clima: escrito, como hasta ahora, o con los mapas de la UIT. Con los mapas basta la posición, y salen gases, nubes, lluvia y centelleo combinados por P.618 § 2.5. La antena de tierra que promedia el centelleo es la del propio tramo.

@@ -3,6 +3,7 @@ import QtQuick
 
 ScreenForm {
     bridge: maneuver
+    source: "maneuver"
     intro: "Transferencia de Hohmann entre dos órbitas circulares, cambio de plano y ecuación del cohete."
     fields: ({ h1: h1, h2: h2, di: di, isp: isp, m0: m0, mf: mf, rb: rb })
     initial: "LEO → GEO"

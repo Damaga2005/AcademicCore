@@ -73,6 +73,7 @@ from .qml_palette import PaletteBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
 from .qml_math import MathBridge
+from .qml_notes import NotesBridge
 from .qml_drill import MathDrillBridge, PhysicsDrillBridge
 from .qml_math_graph import MathGraphBridge
 from .qml_physics import PhysicsBridge
@@ -518,5 +519,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     finder = PaletteBridge(nav, widget)
     widget.rootContext().setContextProperty("finder", finder)
     nav.searchRequested.connect(finder.toggle)
+    context = widget.rootContext().contextProperty
+    widget.rootContext().setContextProperty("notes", NotesBridge(nav, desk, {name: context(name) for name in NotesBridge.SOURCES}, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))
     return widget

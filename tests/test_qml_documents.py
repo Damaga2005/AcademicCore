@@ -13,6 +13,7 @@ from test_document_desk import png  # noqa: E402
 from test_qml_subjects import SID, _named, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
 
 from academic_core.application.document_desk import Sheet  # noqa: E402
+from academic_core.documents import ast as A  # noqa: E402
 from academic_core.documents.markdown_parser import parse_markdown  # noqa: E402
 from academic_core.ui import qml_documents, qml_nav  # noqa: E402
 from academic_core.ui.document_pages import DocumentPages  # noqa: E402
@@ -27,11 +28,39 @@ def desk(qapp, core):  # noqa: F811
     return b
 
 
+def _tops(pages):
+    from academic_core.ui.document_pages import HEIGHT, MARGIN
+    room, block, out = HEIGHT - 2 * MARGIN, pages.text.begin(), {}
+    while block.isValid():
+        out[block.text()] = int((pages.text.documentLayout().blockBoundingRect(block).top() + 1) // room)
+        block = block.next()
+    return out
+
+
 def _pages(text: str) -> DocumentPages:
     return DocumentPages(Sheet(parse_markdown(text)).doc, lambda ref: png(4000, 10) if ref.endswith("1") else None)
 
 
 # -- páginas ---------------------------------------------------------------------------------------
+def test_a_title_is_never_left_alone_at_the_foot(qapp):
+    moved = 0
+    for lines in range(20, 45):
+        for title, after in (("## Fin", "Texto"), ("**Fin**", "Texto"), ("## Fin", "| Texto |\n|---|\n| 1 |")):
+            tops = _tops(_pages("\n\n".join([f"renglón {i}" for i in range(lines)] + [title, after])))
+            assert tops["Fin"] == tops["Texto"], (lines, title)
+            moved += tops["Fin"] > tops[f"renglón {lines - 1}"]
+    assert moved >= 3
+
+
+@pytest.mark.parametrize("asked,shown", [({"width": 200}, (200, 100)), ({"height": 50}, (100, 50)), ({}, (400, 200)), ({"width": 90, "height": 90}, (90, 90))])
+def test_a_picture_keeps_its_shape(qapp, asked, shown):
+    doc = Sheet(parse_markdown("")).doc
+    from dataclasses import replace
+    pages = DocumentPages(replace(doc, children=(A.paragraph([A.image("cas:1", **asked)]),)), lambda _ref: png(400, 200))
+    form = pages.text.begin().begin().fragment().charFormat().toImageFormat()
+    assert (round(form.width()), round(form.height())) == shown
+
+
 def test_pages_and_pdf(qapp):
     one, many = _pages("hola $x^2$"), _pages("\n\n".join(["Un párrafo. " * 60] * 20))
     assert one.count == 1 and many.count > 3

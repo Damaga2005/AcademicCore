@@ -16,6 +16,15 @@ Flickable {
                  perigee: perigee.text, apogee: apogee.text, a: semi.text, e: ecc.text,
                  period: period.text, inclination: inclination.text, raan: raan.text, argp: argp.text }
     }
+    // los datos con su nombre, los de lo que ha salido
+    property var asked: []
+    property var told: []
+    Connections { target: orbit; function onChanged() { root.told = root.asked } }
+    function given() {
+        var own = [[perigee, apogee], [semi, ecc], [period, ecc]][mode.currentIndex]
+        return [["Cuerpo", body.model[body.currentIndex]], ["Radio", radius.model[radius.currentIndex].toLowerCase()]].concat(own.concat([inclination, raan, argp]).map(f => [f.label, f.text]).filter(r => r[1] !== ""))
+    }
+    function compute() { var rows = given(); if (orbit.compute(form())) asked = rows }
     function load(name) {
         var x = orbit.example(name)
         mode.currentIndex = x.mode
@@ -25,7 +34,7 @@ Flickable {
         ecc.text = x.e ?? ecc.text
         period.text = x.period ?? period.text
         inclination.text = x.inclination
-        orbit.compute(form())
+        compute()
     }
     Component.onCompleted: load("ISS")
 
@@ -57,7 +66,8 @@ Flickable {
                 AcField { id: inclination; width: 150; label: "Inclinación i (°)" }
                 AcField { id: raan; width: 120; label: "Nodo Ω (°)"; text: "0" }
                 AcField { id: argp; width: 150; label: "Arg. del perigeo ω (°)"; text: "0" }
-                AcButton { objectName: "compute"; kind: "primary"; text: orbit.busy ? "Calculando…" : "Calcular"; enabled: !orbit.busy; onClicked: orbit.compute(root.form()) }
+                AcButton { objectName: "compute"; kind: "primary"; text: orbit.busy ? "Calculando…" : "Calcular"; enabled: !orbit.busy; onClicked: root.compute() }
+                NoteButton { source: "orbit"; given: () => root.told; enabled: !orbit.busy && orbit.cards.length > 0 }
             }
             Flow {
                 width: parent.width

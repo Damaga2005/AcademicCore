@@ -49,6 +49,7 @@ AcCard {
         width: root.inside
         spacing: 6
         AcButton { id: copy; property bool done: false; objectName: "mathCopy"; small: true; text: done ? "Copiado" : "Copiar"; onClicked: { done = maths.copy(); wait.restart() } Timer { id: wait; interval: 1600; onTriggered: copy.done = false } }
+        NoteButton { source: "maths" }
         AcText { visible: (root.v.send ?? []).length > 0; text: "Seguir con él:"; height: 26; leftPadding: 6; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
         Repeater { model: root.v.send ?? []; ToggleChip { required property var modelData; objectName: "mathSend:" + modelData.id; text: modelData.text; topPadding: 4; bottomPadding: 4; onClicked: maths.send(modelData.id) } }
     }

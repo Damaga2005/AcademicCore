@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from academic_core.application.forms import FormError, text as wanted
+from academic_core.application.lab_note import LabNote, blocks
 from academic_core.documents import ast as A
 from academic_core.documents import dispatch, export, render_docx, render_markdown
 from academic_core.documents.markdown_parser import parse_markdown
@@ -123,6 +124,20 @@ class DocumentDesk:
         if subject_id:
             self.service.link(doc_id, "subject", subject_id)
         return doc_id
+
+    def write_down(self, note: LabNote, doc_id: str = "", title: str = "", subject_id: str = "") -> str:
+        """Lo de un laboratorio al final de ese documento, como borrador; sin documento, en uno nuevo."""
+        nodes = blocks(note, lambda data: f"cas:{self.core.blobs.put_bytes(data)}")
+        if doc_id:
+            sheet, _draft = self.open(doc_id)
+            doc = replace(sheet.doc, children=(*sheet.doc.children, *nodes))
+            A.validate(doc)
+            self.keep(doc_id, Sheet(doc))
+            return doc_id
+        title = " ".join(title.split()) or note.title
+        doc = replace(parse_markdown(""), children=tuple(nodes[title == note.title:]))
+        A.validate(doc)
+        return self._mint(doc, title, subject_id, "generated", "lab")
 
     def bring(self, path: str | Path, subject_id: str = "") -> tuple[str, list[str]]:
         """Un fichero de fuera, como documento que se puede seguir escribiendo; y los avisos de lo que no se ha podido traer."""
