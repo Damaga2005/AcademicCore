@@ -41,7 +41,7 @@ def _logic() -> list[Section]:
     from .qml_logic_states import WAYS
 
     lab = "Lógica digital"
-    words = {"table": "karnaugh simplificar quine minterminos", "draw": "puertas esquema dibujar", "waves": "cronograma latch biestable", "cmos": "cmos nmos pmos inversor", "photo": "foto imagen leer", "calcs": "binario hexadecimal complemento a dos bcd"}
+    words = {"table": "karnaugh simplificar quine minterminos", "draw": "puertas esquema dibujar", "waves": "cronograma latch biestable analizador logico csv vcd uart spi i2c bus serie baudios", "cmos": "cmos nmos pmos inversor", "photo": "foto imagen leer", "calcs": "binario hexadecimal complemento a dos bcd"}
     out = [Section(f"logic/{k}", t, lab, _LOGIC, (("logic", "go", k),), words.get(k, "")) for k, t in LogicPlaceBridge.PLACES]
     states = ("logic", "go", "states")
     out += [Section(f"logic/states/{k}", t, f"{lab} › Estados", _LOGIC, (states, ("logicregisters", "show", k)), w) for k, (t, w) in _RECALL.items()]

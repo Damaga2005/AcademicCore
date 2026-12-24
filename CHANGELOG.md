@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-24 — Cronogramas: abrir VCD y leer UART, SPI e I²C (UI-11), en la rama `ui/qml-base`
+
+- «Abrir una captura» admite también VCD (hasta 32 señales y 2 MB). Los buses se reparten en sus bits y lo que no se abre se dice.
+- «Leer un bus serie»: se elige qué señal es cada cable (o se adivina por el nombre) y lo leído sale en una fila más del cronograma y en una tabla. Al pulsar una fila, el cronograma va a ese dato.
+- Dice los fallos de paridad y de parada, los cortes, los datos a medias, si nadie contesta en I²C y si el modo de SPI parece otro. La velocidad de una UART se puede dejar vacía y se estima.
+- Cinco ejemplos y cuatro tipos de ejercicio; mientras no se acierta, la lectura no se enseña ni se lleva a un documento.
+- Límites: la estimación falla si en toda la captura no hay un bit suelto; no se vigilan los tiempos de la norma de I²C; no hay CAN, 1-Wire ni SPI de varios hilos.
+- Pruebas: tramas escritas a mano bit a bit, las 256 de cada paridad con el otro codificador de UART del motor, y cientos al azar. No son problemas oficiales ni capturas de un analizador real. Linux; sin suite completa, CI ni Windows.
+
 ## 2026-12-24 — Todo «Estados» de Lógica digital, paso a paso, a GIF, vídeo, PDF o imágenes (NX-6), en la rama `ui/qml-base`
 
 - «Guardar ▾» en Registros, Memorias (RAM y cola), Control y datos, Varias máquinas a la vez, Procesador, Segmentación, Caché, De virtual a real, Qué página se quita, Recorrer la tabla e Interrupciones. Cada paso trae la explicación de la pantalla, lo que hay guardado y la tabla o el dibujo hasta ese momento.

@@ -73,7 +73,7 @@ Lógica digital, por apartados:
 |---|---|
 | Logigrama | Dibujar, probar, leer, cuánto tarda, usar ondas como estímulos, placa DE2 |
 | Tabla de verdad → circuito | Simplificar, mapa a mano, montar con NAND, NOR u otros bloques (ya dibujados), averías (con cables que se tocan, scan y autoprueba) |
-| Cronogramas | Simular con retardos, corregir las dibujadas a mano, CSV y VCD |
+| Cronogramas | Simular con retardos, corregir las dibujadas a mano, abrir y guardar CSV y VCD, leer UART, SPI e I²C |
 | Estados | Máquinas y cartas ASM, registros, memorias, control y datos, varias a la vez, procesador, segmentación, caché y páginas (con «Recorrer la tabla»), interrupciones |
 | Tiempos | Periodo mínimo, setup y hold, latches y varios relojes, consumo, entre dos relojes |
 | Asíncronos | Modo fundamental y contadores de rizado |
@@ -109,7 +109,6 @@ Vistas durante la rama o al fusionar. Compruébalo antes de darlas por tuyas.
 - Las puertas de Aeroespacial dicen «no certificado»: 51 y 14 filas de su inventario sin caso oficial.
 - Cuatro de `test_dl13_mensajes` y `test_dl13_vocabulario_es`: textos y palabras sin clasificar. El de etiquetas de una palabra lo provoca `application/digital_link_study.py`, que es de Señales pero empieza por «digital». Las de `test_dl13_rendimiento` fallan con la máquina cargada.
 - Ya pasan, tras traer `main`: `test_fisica_informe_snapshot`, `test_f8p5_satcom`, `test_aero_maniobras`, `test_e01*`, `test_e04*`, `test_circuits_ci16_distribucion` y los cuatro ficheros de Matemáticas que estaban en esta lista.
-- `test_mathlab_s4_abel_edo::test_inversa_quintica_calculadora_forma` pasa de 25 minutos.
 - `test_math_fidelity` no arranca: falta `tests/data/formulas.tex`, igual en `main`.
 - `test_aero_ui_advanced` no libera sus ventanas y pasa de 10 GB: córrelo por trozos.
 - `test_dl7_cierre::test_muestrame_por_que_en_las_pestanas` falló una vez dentro de una tanda larga y sola pasa: sin aclarar.
@@ -125,8 +124,8 @@ Es una lista, no un encargo. El usuario pidió parar de añadir cosas después d
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
 6. *(Aeroespacial: AE-10, AE-11 y AE-13, hechos el 2026-12-24. Queda validar con exámenes de la asignatura, AE-14.)*
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
-8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; abrir VCD y leer UART, SPI e I²C; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
-9. **Señales**: los resultados de Laplace y Z no se normalizan.
+8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
+9. **Señales**: el denominador de Laplace y Z solo sale en factores si es una potencia o lleva la variable delante (`z² − 5z + 6` se queda así).
 10. **Matemáticas**: pasos muy cortos en ecuaciones de grado 3 o más. `mathlab_bridge.py` no está conectado.
 11. **Datos**: borrar un archivo de un proyecto deja su contenido en la carpeta de datos.
 
@@ -186,7 +185,8 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 | `physex` | `qml_drill.py` | `math_drill`, `math_entry`, `math_text`, `physics_drill` | `test_qml_physics_drill.py`, `test_physics_drill.py` |
 | `logictable` | `qml_logic_table.py` | `logic_blocks`, `logic_hand`, `logic_rails`, `logic_table` | `test_qml_logic_table.py`, `test_logic_blocks.py`, `test_logic_table.py` |
 | `logic` | `qml_logic_calcs.py` | `logic_calcs` | `test_qml_logic_calcs.py`, `test_logic_calcs.py` |
-| `logicwaves` | `qml_logic_waves.py` | `logic_netlist`, `logic_waves` | `test_qml_logic_waves.py`, `test_logic_waves.py` |
+| `logicwaves` | `qml_logic_waves.py` | `logic_netlist`, `logic_waves` | `test_qml_logic_waves.py`, `test_logic_waves.py`, `test_wave_vcd.py` |
+| `logicserial` | `qml_logic_serial.py` | `serial_bus` (motor: `domain/digital/lineas_serie.py`) | `test_qml_logic_serial.py`, `test_lineas_serie.py` |
 | `logicdraw` | `qml_logic_draw.py` | `digital_design`, `digital_galeria`, `digital_intercambio`, `digital_marca_imagen`, `logic_drawing`, `logic_parts`, `logic_waves` | `test_qml_logic_draw.py`, `test_logic_drawing.py`, `test_logic_waves.py` |
 | `logicplay` | `qml_logic_playback.py` | `logic_playback` | `test_qml_logic_playback.py`, `test_logic_playback.py` |
 | `logicfaults` | `qml_logic_faults.py` | `logic_bridges`, `logic_faults`, `logic_states`, `logic_test_drill` | `test_qml_logic_faults.py`, `test_logic_bridges.py`, `test_logic_faults.py`, `test_logic_states.py` |

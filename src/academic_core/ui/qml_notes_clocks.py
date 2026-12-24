@@ -30,6 +30,20 @@ def _wave(b, _data) -> LabNote | None:
                    checks=tuple((False, t) for t in v["lates"]), remarks=_said(*v["blips"], *v["notes"], marks["gap"], *part), pictures=waves(plot, marks=True))
 
 
+def _serial(b, _data) -> LabNote | None:
+    v, a = b.view, b.ask
+    if not v["ready"]:                                      # tampoco en un ejercicio sin acertar: daría la respuesta
+        return None
+    name = lambda rows, now: next((r["text"] for r in rows if r["id"] == now), now)  # noqa: E731
+    given = [("Bus", name(a["protos"], a["proto"])), *((w["label"], name(w["options"], w["now"])) for w in a["wires"])]
+    if a["proto"] == "uart":
+        given += [("Velocidad", f"{a['bauds']} baudios" if a["bauds"] else "sin poner"), ("Bits", a["bits"]), ("Paridad", name(a["parities"], a["parity"])), ("Paradas", a["stops"]), *((("Línea", "invertida"),) if a["inverted"] else ())]
+    elif a["proto"] == "spi":
+        given += [("Modo", name(a["modes"], a["mode"])), ("Bits por palabra", a["word"]), ("Va primero", name(a["orders"], a["order"]))]
+    return LabNote("Lo que manda un bus serie", "Lógica digital, cronogramas", data=tuple(given), results=(*tiles(v["facts"]), *((("Texto", v["text"]),) if v["text"] else ())),
+                   tables=some("Lo leído", v["heads"], v["rows"]), remarks=_said(*v["notes"], v["few"]), pictures=waves(b.waves.plot, marks=True))
+
+
 def _crossing(b, _data) -> LabNote | None:
     v, a = b.view, b.ask
     if not v["ready"] or a["wrong"]:
@@ -78,6 +92,6 @@ def _ripple(b, _data) -> LabNote | None:
                    checks=((not v["slow"], v["late"]), *(((False, v["broken"]),) if v["broken"] else ())), remarks=_said(v["risk"], v["before"], v["start"], v["clean"], v["near"], f"Hay {v['more']} cuentas más." if v["more"] else "", "Todos los biestables tardan lo mismo y los cables nada."), pictures=waves(b.waves))
 
 
-SOURCES = {"logicwaves": _wave, "logiccross": _crossing, "logicmemtime": _memory, "logicphases": _latches, "logicripple": _ripple}
+SOURCES = {"logicwaves": _wave, "logicserial": _serial, "logiccross": _crossing, "logicmemtime": _memory, "logicphases": _latches, "logicripple": _ripple}
 
 __all__ = ["SOURCES"]

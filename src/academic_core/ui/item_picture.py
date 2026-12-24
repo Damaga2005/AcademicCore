@@ -13,7 +13,7 @@ def colors() -> dict[str, str]:
     """Todos los papeles que usan ``StateItem``, ``WaveItem``, ``PathItem``, ``EdgeItem`` y ``ShiftItem``, siempre en claro."""
     t = theme.LIGHT
     return {"ink": t.ink, "dim": t.secondary, "line": t.secondary, "card": t.card, "soft": t.accent_soft, "hot": t.accent, "grid": t.border_control, "clock": t.secondary, "data": t.series[0], "moving": t.field,
-            "good": t.accent_soft, "bad": t.error_bg, "badInk": t.error_ink, "goodInk": t.success_ink, "mark": t.accent, "blur": t.field, "input": t.series[0], "output": t.series[1], "made": t.series[1], "mine": t.series[2], "bus": t.secondary, "wrong": t.error_bg,
+            "good": t.accent_soft, "bad": t.error_bg, "badInk": t.error_ink, "goodInk": t.success_ink, "mark": t.accent, "blur": t.field, "input": t.series[0], "output": t.series[1], "made": t.series[1], "mine": t.series[2], "read": t.series[2], "bus": t.secondary, "wrong": t.error_bg,
             **{f"group{i}": t.series[i % len(t.series)] for i in range(6)}}
 
 

@@ -13,6 +13,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog
 
 from academic_core.application import logic_waves as W
+from academic_core.application import wave_vcd
 from academic_core.application.logic_netlist import Net, read
 
 from .qml_devices import _Saved
@@ -43,6 +44,7 @@ class LogicWavesBridge(_Saved):
         self._view: tuple[Decimal, Decimal] | None = None   # el trozo que se ve; None, todo
         self._picked, self._cell = (-1, -1, -1, -1), (-1, -1)
         self._example = 0
+        self._read: list[dict] = []                         # lo que se ha leído de un bus serie (qml_logic_serial.py)
         self._take(*W.EXAMPLES[0][1:])
         super().__init__(nav, parent)
 
@@ -345,6 +347,22 @@ class LogicWavesBridge(_Saved):
             self._view = (a, a + wide)
             self.changed.emit()
 
+    def overlay(self, rows: list[dict]) -> None:
+        """Filas de debajo que no son señales: ``name`` y ``runs`` en ns."""
+        if rows != self._read:
+            self._read = rows
+            self.changed.emit()
+
+    def frame(self, a: Decimal, b: Decimal) -> None:
+        """Enseña de ``a`` a ``b`` con algo de sitio a los lados, y pone las marcas."""
+        if self._found is None or b <= a:
+            return
+        end, room = self._found.end, (b - a) / 2
+        x, y = max(Decimal(0), a - room), min(end, b + room)
+        self._view = None if y - x >= end else (x, y)
+        self._marks = [a, min(b, end)]
+        self._look()
+
     @Slot(str)
     def radix(self, radix: str) -> None:
         if radix in W.RADIX:
@@ -378,7 +396,7 @@ class LogicWavesBridge(_Saved):
     # -- ficheros
     @Slot()
     def browse(self) -> None:
-        path, _filter = QFileDialog.getOpenFileName(None, "Abrir una captura", "", "Capturas (*.csv *.txt *.tsv);;Todos (*)")
+        path, _filter = QFileDialog.getOpenFileName(None, "Abrir una captura", "", "Capturas (*.csv *.txt *.tsv *.vcd);;Todos (*)")
         if path:
             self.open(path)
 
@@ -386,8 +404,8 @@ class LogicWavesBridge(_Saved):
     def open(self, path: str) -> None:
         file = Path(QUrl(path).toLocalFile() if path.startswith("file:") else path)
         try:
-            if file.stat().st_size > W.MAX_CSV * 2:
-                raise ValueError("El fichero es demasiado grande: hasta 400 kB.")
+            if file.stat().st_size > wave_vcd.MAX_VCD * 2:
+                raise ValueError("El fichero es demasiado grande: hasta 2 MB.")
             text = file.read_text(encoding="utf-8-sig")
             W.capture(text)
         except OSError:
@@ -402,7 +420,7 @@ class LogicWavesBridge(_Saved):
         self.take(text, file.name)
 
     def take(self, text: str, name: str) -> None:
-        """Un CSV con tiempo, ya comprobado."""
+        """Un CSV con tiempo, o un VCD, ya comprobado."""
         self._file, self._file_name, self._unit = text, name, ""
         self._marks, self._view = [], None
         self._loose()
@@ -484,7 +502,7 @@ class LogicWavesBridge(_Saved):
         net = self._net
         return {"text": self._text, "examples": [e[0] for e in W.EXAMPLES], "now": self._which(), "error": self._refused, "notes": list(net.notes),
                 "times": [{"id": k, "label": v[0], "value": self._times[k]} for k, v in W.TIMES.items() if k in ("step", "gate") or net.flips], "sizes": [str(n) for n in W.SLOTS], "size": W.SLOTS.index(self._n) if self._n in W.SLOTS else -1,
-                "mode": self._mode, "every": str(self._every), "file": self._file_name if self._file else "", "unit": self._unit or (W.unit_of(self._file) if self._file else ""), "units": [{"id": u, "text": u} for u in W.UNITS],
+                "mode": self._mode, "every": str(self._every), "file": self._file_name if self._file else "", "unit": self._unit or (W.unit_of(self._file) if self._file and not wave_vcd.is_vcd(self._file) else ""), "units": [{"id": u, "text": u} for u in W.UNITS],
                 "radixes": [{"id": k, "text": t} for k, t in W.RADIX.items()], "radix": self._radix}
 
     @Property("QVariant", notify=changed)
@@ -509,6 +527,7 @@ class LogicWavesBridge(_Saved):
             ticks = [f.step * k for k in range(0, self._n + 1, count) if a <= f.step * k <= b]
         else:
             ticks = lines = [a + (b - a) * k / 8 for k in range(9)]
+        rows += [{"name": r["name"], "tone": "read", "bus": True, "runs": clip(r["runs"])} for r in self._read]
         return {"rows": rows, "start": float(a), "end": float(b), "total": float(f.end), "step": float(f.step or 0), "lines": [float(t) for t in lines], "ticks": [[float(t), W.say_time(t)] for t in ticks],
                 "marks": [["AB"[i], float(t)] for i, t in enumerate(self._marks)], "lates": sorted({float(x.time) for x in f.lates}) if self._mode == "see" else []}
 

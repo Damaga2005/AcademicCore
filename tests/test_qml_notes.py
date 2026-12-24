@@ -29,12 +29,12 @@ ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-log
           "turn": "engineering/transform", "logictable": "engineering/digital-logic",
           "curves": "engineering/devices", "filters": "engineering/analog", "loop": "engineering/control", "converter": "engineering/power", "gum": "engineering/measurement", "smith": "engineering/rf", "sim": "engineering/analysis", "bench": "engineering/circuits",
           "lab": "engineering/lab", "logicstates": "engineering/digital-logic", "logictimes": "engineering/digital-logic", "logiccache": "engineering/digital-logic", "logicpipe": "engineering/digital-logic",
-          **{k: "engineering/digital-logic" for k in ("logicregisters", "logicmemory", "logicasmd", "logicgroup", "logiccpu", "logicirq", "logicwalk", "logicwaves", "logicdraw", "logiccross", "logicpower", "logicphases", "logicmemtime", "logicasync", "logicripple", "cmos")}}
+          **{k: "engineering/digital-logic" for k in ("logicregisters", "logicmemory", "logicasmd", "logicgroup", "logiccpu", "logicirq", "logicwalk", "logicwaves", "logicserial", "logicdraw", "logiccross", "logicpower", "logicphases", "logicmemtime", "logicasync", "logicripple", "cmos")}}
 TABS = {"maneuver": 1, "coverage": 2, "link": 3}
 #: parte de Lógica digital y, dentro de «Estados», qué circuito
 PARTS = {"logictable": ("table", ""), "logickit": ("calcs", ""), "logicstates": ("states", "states"), "logictimes": ("times", ""), "logiccache": ("states", "cache"), "logicpipe": ("states", "pipe"),
          "logicregisters": ("states", "registers"), "logicmemory": ("states", "memory"), "logicasmd": ("states", "asmd"), "logicgroup": ("states", "group"), "logiccpu": ("states", "cpu"), "logicirq": ("states", "irq"), "logicwalk": ("states", "cache"),
-         "logicwaves": ("waves", ""), "logicdraw": ("draw", ""), "logiccross": ("times", ""), "logicpower": ("times", ""), "logicphases": ("times", ""), "logicmemtime": ("states", "memory"), "logicasync": ("async", ""), "logicripple": ("async", ""), "cmos": ("cmos", "")}
+         "logicwaves": ("waves", ""), "logicserial": ("waves", ""), "logicdraw": ("draw", ""), "logiccross": ("times", ""), "logicpower": ("times", ""), "logicphases": ("times", ""), "logicmemtime": ("states", "memory"), "logicasync": ("async", ""), "logicripple": ("async", ""), "cmos": ("cmos", "")}
 #: sin dibujo: solo tablas y texto
 PLAIN = ("link", "maths", "kit", "logickit", "logiccache", "logicpipe", "logiccpu", "logicwalk", "logicasync")
 #: pantallas que no tienen datos aparte: van dentro del programa
@@ -124,6 +124,9 @@ def _ready(widget, source, nav):
         widget.rootContext().contextProperty("physics").go("data")
         _pause(50)
         bridge.practice("pendulo")
+    if source == "logicserial":
+        _pause(50)
+        bridge.example(3)                                   # sin nada que leer, no hay botón
     for _ in range(1500):
         _pause(10)
         if not getattr(bridge, "busy", False) and (shown := [b for b in _all(widget, f"note:{source}") if b.property("visible") and b.property("enabled")]):
