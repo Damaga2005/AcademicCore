@@ -77,7 +77,7 @@ Column {
             Boxes { width: play.inside; model: root.v.cells ?? [] }
             Small { visible: text !== ""; width: play.inside; text: root.v.more ?? "" }
             Words { objectName: "cpuEnd"; width: play.inside; color: root.v.good ? Theme.ink : Theme.warning_ink; text: root.v.end ?? "" }
-            NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logiccpu" }
+            TakeAway { visible: root.v.ready && root.a.wrong === ""; source: "logiccpu"; width: parent.width }
         }
     }
     GridLayout {

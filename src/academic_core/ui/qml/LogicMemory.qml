@@ -193,7 +193,7 @@ Column {
                 }
                 Small { visible: (logicmemory.bus.more ?? 0) > 0; text: "Y " + logicmemory.bus.more + " trozos más." }
             }
-            NoteButton { source: "logicmemory" }
+            TakeAway { source: "logicmemory"; steps: root.cells; width: parent.width }
         }
     }
     AcCard {

@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: MIT
+"""«Guardar ▾» en el procesador, control y datos, varias máquinas, la segmentación, la caché y las interrupciones."""
+
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from PySide6.QtGui import QImage  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from test_qml_bench import own_state  # noqa: E402, F401 - fixture automática
+from test_qml_sim import _wait  # noqa: E402
+from test_qml_subjects import _box, _named, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
+
+from academic_core.ui import qml_films, step_film, step_tables, theme  # noqa: E402
+
+#: pantalla, sección y puente
+PLACES = [("logic/states/cpu", "logiccpu"), ("logic/states/asmd", "logicasmd"), ("logic/states/group", "logicgroup"), ("logic/states/pipe", "logicpipe"), ("logic/states/irq", "logicirq"),
+          ("logic/cache/space", "logiccache"), ("logic/cache/swap", "logiccache"), ("logic/states/cache", "logiccache"), ("logic/states/registers", "logicregisters"),
+          ("logic/memory/ram", "logicmemory"), ("logic/memory/queue", "logicmemory"), ("logic/cache/walk", "logicwalk")]
+
+
+@pytest.fixture
+def at(screen):  # noqa: F811
+    def make(part, width=1440, mode="light"):
+        widget, nav = screen("home", width, 900, mode=mode)
+        nav.go(f"part:{part}")
+        QTest.qWait(80)
+        context = widget.rootContext().contextProperty
+        if part == "logic/states/cache":
+            context("logiccache").go("cache")
+            QTest.qWait(40)
+        _wait(context("logicregisters"))
+        return widget, nav, context
+    return make
+
+
+def _reads(monkeypatch, film):
+    """Los textos de cada paso, tal como se mandan pintar."""
+    out, real = [], step_tables._cell
+    monkeypatch.setattr(step_tables, "_cell", lambda p, room, text, *a, **k: (out[-1].append(text), real(p, room, text, *a, **k))[1])
+    line = step_film.words
+    monkeypatch.setattr(step_film, "words", lambda p, room, text, *a: (out[-1].append(text), line(p, room, text, *a))[1])
+    for k in range(len(film.ms)):
+        out.append([])
+        film.frame(k)
+    return out
+
+
+@pytest.mark.parametrize("part,source", PLACES)
+def test_each_step_says_what_the_screen_says(at, monkeypatch, part, source):
+    _w, _nav, context = at(part)
+    b, films = context(source), context("films")
+    key = {"logicregisters": "title", "logicwalk": "result"}.get(source, "said")
+    said = lambda: (getattr(b, b.ask["part"]) if source in ("logiccache", "logicmemory") else b.view)[key]  # noqa: E731
+    if source != "logicpipe":
+        b.look(1)
+    before = said()
+    film, many = films.film(source)
+    assert said() == before and len(film.ms) == many > 1     # la pantalla sigue donde estaba
+    texts = _reads(monkeypatch, film)
+    if source != "logicpipe":
+        for k in range(many):
+            b.look(k)
+            now = said()
+            assert now[:1].upper() + now[1:] in texts[k], k
+    assert len({film.frame(k).constBits().tobytes() for k in range(many)}) == many   # ningún paso igual a otro
+
+
+def test_the_pipeline_shows_only_what_has_happened(at, monkeypatch):
+    _w, _nav, context = at("logic/states/pipe")
+    v = context("logicpipe").view
+    film, many = context("films").film("logicpipe")
+    assert many == v["cycles"]
+    for k, texts in enumerate(_reads(monkeypatch, film)):
+        there = sorted(s for r in v["rows"] for j, s in enumerate(r["cells"]) if r["from"] + j <= k + 1)
+        assert sorted(t for t in texts if t in {"IF", "ID", "EX", "MEM", "WB", "·", "×", "…"}) == there
+
+
+@pytest.mark.parametrize("kind", ["gif", "pdf", "png"])
+def test_saved_to_disk(at, tmp_path, kind):
+    _w, nav, context = at("logic/cache/swap")
+    said = []
+    nav.message.connect(said.append)
+    many = context("films").film("logiccache")[1]
+    context("films").saveTo("logiccache", str(tmp_path / f"x.{kind}"), kind)
+    made = sorted(tmp_path.glob("x*"))
+    assert len(made) == (many if kind == "png" else 1) and all(p.stat().st_size > 500 for p in made) and said and said[0].startswith("Guardad")
+    if kind != "pdf":
+        assert not QImage(str(made[0])).isNull()
+
+
+def test_a_long_run_is_cut_and_said(at, tmp_path, monkeypatch):
+    _w, nav, context = at("logic/states/cpu")
+    said = []
+    nav.message.connect(said.append)
+    monkeypatch.setattr(qml_films, "MOST", 5)
+    film, many = context("films").film("logiccpu")
+    assert len(film.ms) == 5 < many
+    context("films").saveTo("logiccpu", str(tmp_path / "x.gif"), "gif")
+    assert said == [f"Guardado «x.gif», con los 5 primeros pasos de {many}"]
+
+
+def test_a_broken_program_cannot_be_saved(at):
+    _w, nav, context = at("logic/states/cpu")
+    said = []
+    nav.message.connect(said.append)
+    context("logiccpu").write("ESTO NO ES NADA")
+    assert context("films").film("logiccpu") is None
+    context("films").export("logiccpu", "gif")
+    assert said == ["Aún no hay ningún paso que guardar"]
+
+
+def test_not_while_it_calculates(at):
+    _w, _nav, context = at("logic/states/registers")
+    b, films = context("logicregisters"), context("films")
+    b.example(1)
+    assert b.busy and films.film("logicregisters") is None
+    _wait(b)
+    assert films.film("logicregisters") is not None
+
+
+@pytest.mark.parametrize("part,source", PLACES)
+def test_the_buttons_fit(at, part, source):
+    widget, _nav, _context = at(part, 390, "dark")
+    button = _named(widget, f"film:{source}")
+    button = button[0] if isinstance(button, list) else button
+    x, _y, wide, _h = _box(button)
+    assert button.isVisible() and x >= 0 and x + wide <= 390
+    assert [o for o in _overflowing(_page(widget)) if "film" in str(o)] == []
+
+
+def test_the_window_follows_the_step():
+    w = step_tables.window
+    assert [w(k, 20, 5) for k in (0, 4, 5, 19)] == [0, 0, 1, 15] and w(3, 4, 5) == 0
+    for k in range(20):
+        assert w(k, 20, 5) <= k < w(k, 20, 5) + 5
+    assert theme.LIGHT.card                                 # siempre en claro: no depende del tema puesto

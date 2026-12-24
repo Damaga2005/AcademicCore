@@ -134,7 +134,7 @@ Column {
         Head { width: all.inside; text: "Todos los accesos" }
         PickTable { objectName: "walkRows"; width: all.inside; heads: all.slim ? ["Acceso", "Resultado"] : ["Acceso", "Dirección real", "Resultado"]; shares: all.slim ? [10, 12] : [10, 9, 14]; least: 60; rows: (all.slim ? root.v.short : root.v.rows) ?? []; now: root.v.row ?? -1; onChosen: i => logicwalk.look(i) }
         SimKpis { width: all.inside; most: 3; rows: root.v.facts ?? [] }
-        NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logicwalk" }
+        TakeAway { visible: root.v.ready && root.a.wrong === ""; source: "logicwalk"; width: all.inside }
     }
     AcCard {
         id: drill

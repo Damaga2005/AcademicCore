@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — Todo «Estados» de Lógica digital, paso a paso, a GIF, vídeo, PDF o imágenes (NX-6), en la rama `ui/qml-base`
+
+- «Guardar ▾» en Registros, Memorias (RAM y cola), Control y datos, Varias máquinas a la vez, Procesador, Segmentación, Caché, De virtual a real, Qué página se quita, Recorrer la tabla e Interrupciones. Cada paso trae la explicación de la pantalla, lo que hay guardado y la tabla o el dibujo hasta ese momento.
+- Se guardan 120 pasos como mucho; si hay más, el aviso dice cuántos han quedado fuera.
+- El dibujo sale siempre en claro. Lo hacen `ui/qml_films.py` (qué se pinta) y `ui/step_tables.py` (tablas, casillas, etapas y marcos).
+- Con más de 32 casillas de caché no se dibujan: queda la tabla de accesos.
+- Pruebas: `tests/test_qml_films.py` compara el texto de cada paso con el que enseña la pantalla, y mira que la segmentación solo dibuje lo que ya ha pasado. Linux; sin suite completa, CI ni Windows.
+
 ## 2026-12-24 — Ctrl+K llega a las secciones de dentro de los laboratorios (NX-1), en la rama `ui/qml-base`
 
 - Se encuentran y se abren las secciones de Lógica digital (caché, segmentación, entre dos relojes…), Señales, Simular, Transformar, Dispositivos y Filtros, y también cada operación de Matemáticas y de Física. Valen otras palabras: «metaestabilidad», «pipeline», «lru».

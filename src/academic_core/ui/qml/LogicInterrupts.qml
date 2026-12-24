@@ -120,7 +120,7 @@ Column {
             readonly property bool slim: inside < 420
             Head { width: seen.inside; text: "Lo que ha pasado" }
             SimKpis { width: seen.inside; most: 2; rows: root.v.facts ?? [] }
-            NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logicirq" }
+            TakeAway { visible: root.v.ready && root.a.wrong === ""; source: "logicirq"; width: parent.width }
             PickTable { objectName: "irqTable"; width: seen.inside; choosable: false; least: 48; heads: seen.slim ? ["", "Espera", "Acaba", "Pierde"] : ["", "Avisos", "Espera más larga", "Hasta acabar", "Pierde"]; shares: seen.slim ? [12, 8, 8, 8] : [12, 7, 13, 11, 7]; rows: (root.v.rows ?? []).map(r => seen.slim ? [r[0], r[2], r[3], r[4]] : r) }
             Small { width: seen.inside; text: "Lo más que ha tardado cada una en empezar y en acabar, desde que avisa." }
         }

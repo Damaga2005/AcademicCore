@@ -24,6 +24,8 @@ from .qml_devices import CurvesBridge, ToolsBridge
 from .qml_dft import DftBridge
 from .qml_discrete import DiscreteBridge
 from .qml_filter_design import FilterDesignBridge
+from .qml_films import SOURCES as FILMS
+from .qml_films import FilmsBridge
 from .qml_filters import FiltersBridge
 from .qml_convolution import ConvolutionBridge
 from .qml_fourier import FourierBridge
@@ -526,5 +528,6 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     nav.partRequested.connect(lambda key: lab_sections.visit(key, nav.go, context))
     report.lab, report.sim = context("lab"), context("sim")
     widget.rootContext().setContextProperty("notes", NotesBridge(nav, desk, {name: context(name) for name in NotesBridge.SOURCES}, widget))
+    widget.rootContext().setContextProperty("films", FilmsBridge(nav, {name: context(name) for name in FILMS}, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))
     return widget
