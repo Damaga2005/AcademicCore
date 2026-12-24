@@ -16,7 +16,7 @@ _ROLES = ("ink", "secondary", "accent", "accent_soft", "card", "info_bg", "info_
 STEMS = {"marks": {str(n): "stem" for n in range(5)}}
 
 
-def _drawing(title: str, drawn: dict | None) -> tuple[Picture, ...]:
+def drawing(title: str, drawn: dict | None) -> tuple[Picture, ...]:
     if not drawn or not drawn["drawn"]:
         return ()
     return (Picture(title, svg_a_png(svg(drawn, {k: getattr(theme.LIGHT, k) for k in _ROLES}), 3.0)),)
@@ -53,7 +53,7 @@ def _turn(b, _data) -> LabNote | None:
     r = s.result
     mode = next((m["text"] for m in v["modes"] if m["id"] == v["mode"]), "")
     return LabNote(f"{v['name']}: {mode[:1].lower() + mode[1:]}", "Transformar un circuito", v["about"], data=tuple(_given(v["asked"], v["choices"])), results=tiles(r.get("kpi", [])),
-                   tables=tuple(table(t["title"], t["heads"], t["rows"]) for t in r.get("tables", [])), pictures=(*_drawing("El circuito", b._picture(0)), *_drawing("El circuito que queda", b._left())),
+                   tables=tuple(table(t["title"], t["heads"], t["rows"]) for t in r.get("tables", [])), pictures=(*drawing("El circuito", b._picture(0)), *drawing("El circuito que queda", b._left())),
                    listings=(("El circuito, en texto", b.bench.text), ("El que queda, en texto", s.text)),
                    steps=tuple(Step(x.title, (x.why, f"Regla: {x.rule}" if x.rule else ""), (f"{x.was}  →  {x.becomes}" if x.was and x.becomes else x.was or x.becomes,)) for x in s.steps),
                    formula="\n".join(r.get("formulas", [])), checks=((True, s.checked),) if s.checked else (), remarks=tuple(s.notes))
@@ -90,7 +90,7 @@ def _sim(b, _data) -> LabNote | None:
     given = tuple((_SAID[k], views.get(x) or _WORDS.get(k, {}).get(x, x)) for k, x in (v["asked"] | run.used).items() if k in _SAID and x)
     drawn = b.sheet if run.kind == "op" else b.drawing
     return LabNote(f"{v['name']}: {kind[:1].lower() + kind[1:] if run.kind != 'mc' else kind}", "Simular y medir", data=given, results=tiles(d.get("kpi", [])), tables=_simulated(run),
-                   pictures=(*_drawing("El circuito", drawn), *pictures_of((kind, b.figure, None), ("Fase", b.phase, None), ("Espectro", b.spectrum, STEMS))),
+                   pictures=(*drawing("El circuito", drawn), *pictures_of((kind, b.figure, None), ("Fase", b.phase, None), ("Espectro", b.spectrum, STEMS))),
                    listings=(("El circuito, en texto", b.bench.text),), checks=(*((c["ok"], f"{c['text']}: {c['tip']}") for c in d.get("checks", [])), *(((True, v["checked"]),) if v["checked"] else ())), remarks=tuple(v["notes"]))
 
 
@@ -105,7 +105,7 @@ def _solved(b, _data) -> LabNote | None:
     drawn = b.drawing if c["drawn"] else None
     table_ = b.table
     return LabNote(f"Resolver: {', '.join(a.ask for a in open_)}", "Resolver un circuito", f"{facts['kind']}. {facts['note']}" if facts["kind"] else "", results=tuple((a.ask, a.text) for a in open_ if not a.error),
-                   pictures=(*(_drawing("El circuito", drawn | {"drawn": True}) if drawn and drawn["items"] else ()), *pictures_of((now.ask, b.figure, None))), listings=(("El circuito, en texto", b.text),),
+                   pictures=(*(drawing("El circuito", drawn | {"drawn": True}) if drawn and drawn["items"] else ()), *pictures_of((now.ask, b.figure, None))), listings=(("El circuito, en texto", b.text),),
                    tables=tuple(t for t in (table("Tensiones de los nodos", ["Nodo", "Tensión"], [[n["name"], n["v"]] for n in table_["nodes"]]),
                                             table("Los componentes", ["Elemento", "Entre", "V", "I", "P"], [[p["ref"], p["nodes"], p["v"], p["i"], p["p"]] for p in table_["parts"]])) if t.rows and len(open_) == len(b._answers)),
                    steps=tuple(Step(f"{now.ask}. {s['phase']}" + (f": {s['rule']}" if s["rule"] else ""), (*(f"Hipótesis: {x}" for x in s["assume"]), s["why"], s["check"]), ("\n".join(s["lines"]),)) for s in steps),
@@ -115,4 +115,4 @@ def _solved(b, _data) -> LabNote | None:
 
 SOURCES = {"turn": _turn, "sim": _sim, "bench": _solved}
 
-__all__ = ["SOURCES"]
+__all__ = ["SOURCES", "drawing"]

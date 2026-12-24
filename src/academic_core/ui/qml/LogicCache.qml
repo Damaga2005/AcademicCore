@@ -208,6 +208,7 @@ Column {
                 }
             }
             Steps { visible: root.part === "swap" }
+            NoteButton { source: "logiccache" }
             Words { objectName: "swapFaults"; visible: root.part === "swap"; width: play.inside; font.pixelSize: 14; color: Theme.ink; text: (root.now.faults ?? 0) + " fallos en " + (root.now.total ?? 0) + " peticiones." }
             Small { visible: root.now.clock ?? false; width: play.inside; text: "En negrita, las usadas desde que pasó el reloj. Con borde, la que se mirará primero." }
         }

@@ -15,7 +15,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 from test_document_desk import png as red  # noqa: E402
 from test_qml_library import _all  # noqa: E402
 from test_qml_sim import _pause, _wait  # noqa: E402
-from test_qml_subjects import _items, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
+from test_qml_subjects import _box, _items, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
 
 from academic_core.application.document_desk import FORMATS, DocumentDesk  # noqa: E402
 from academic_core.application import lab_note  # noqa: E402
@@ -27,8 +27,13 @@ ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-log
           "physics": "learn/physics", "physdata": "learn/physics", "orbit": "engineering/aerospace", "maneuver": "engineering/aerospace", "coverage": "engineering/aerospace", "link": "engineering/aerospace",
           "fou": "engineering/fourier", "conv": "engineering/convolution", "dft": "engineering/dft", "spec": "engineering/filter-design", "mux": "engineering/multiplex", "dsys": "engineering/signals",
           "turn": "engineering/transform", "logictable": "engineering/digital-logic",
-          "curves": "engineering/devices", "filters": "engineering/analog", "loop": "engineering/control", "converter": "engineering/power", "gum": "engineering/measurement", "smith": "engineering/rf", "sim": "engineering/analysis", "bench": "engineering/circuits"}
+          "curves": "engineering/devices", "filters": "engineering/analog", "loop": "engineering/control", "converter": "engineering/power", "gum": "engineering/measurement", "smith": "engineering/rf", "sim": "engineering/analysis", "bench": "engineering/circuits",
+          "lab": "engineering/lab", "logicstates": "engineering/digital-logic", "logictimes": "engineering/digital-logic", "logiccache": "engineering/digital-logic", "logicpipe": "engineering/digital-logic"}
 TABS = {"maneuver": 1, "coverage": 2, "link": 3}
+#: parte de Lógica digital y, dentro de «Estados», qué circuito
+PARTS = {"logictable": ("table", ""), "logickit": ("calcs", ""), "logicstates": ("states", "states"), "logictimes": ("times", ""), "logiccache": ("states", "cache"), "logicpipe": ("states", "pipe")}
+#: sin dibujo: solo tablas y texto
+PLAIN = ("link", "maths", "kit", "logickit", "logiccache", "logicpipe")
 
 
 def _kinds(doc) -> list[str]:
@@ -93,10 +98,11 @@ def _ready(widget, source, nav):
     root = widget.rootObject()
     if source in TABS:
         _all(widget, "aeroTabs")[0].setProperty("currentIndex", TABS[source])
-    if source == "logictable":
-        widget.rootContext().contextProperty("logic").go("table")
-    if source == "logickit":
-        widget.rootContext().contextProperty("logic").go("calcs")
+    if source in PARTS:
+        place, part = PARTS[source]
+        widget.rootContext().contextProperty("logic").go(place)
+        if part:
+            widget.rootContext().contextProperty("logicregisters").show(part)
     bridge = widget.rootContext().contextProperty(source)
     if source == "physdata":
         widget.rootContext().contextProperty("physics").go("data")
@@ -104,7 +110,7 @@ def _ready(widget, source, nav):
         bridge.practice("pendulo")
     for _ in range(1500):
         _pause(10)
-        if not bridge.busy and (shown := [b for b in _all(widget, f"note:{source}") if b.property("visible") and b.property("enabled")]):
+        if not getattr(bridge, "busy", False) and (shown := [b for b in _all(widget, f"note:{source}") if b.property("visible") and b.property("enabled")]):
             return root, bridge, shown[0]
     raise AssertionError(f"{source}: no aparece el botón")
 
@@ -117,6 +123,11 @@ def test_every_laboratory_can_write_it_down(screen, source, width):  # noqa: F81
     said = []
     nav.message.connect(said.append)
     rolling = {i.property("text") for r in _items(_page(widget)) if r.objectName() in ("turnModes", "simTabs") for i in (r, *_items(r))}      # esa tira se desliza
+    for strip in _items(_page(widget)):                 # y las tablas anchas, dentro de su marco, también
+        if strip.isVisible() and strip.inherits("QQuickFlickable") and strip.clip() and strip.property("interactive") and strip.property("contentWidth") > strip.width() + 1:
+            left, _y, across, _h = _box(_page(widget))
+            assert left - 1 <= _box(strip)[0] and _box(strip)[0] + strip.width() <= left + across + 1
+            rolling |= {i.property("text") for i in _items(strip)}
     assert [o for o in _overflowing(_page(widget)) if o[1] not in rolling] == []
     button.clicked.emit()
     QTest.qWait(80)
@@ -132,7 +143,7 @@ def test_every_laboratory_can_write_it_down(screen, source, width):  # noqa: F81
     kinds, inside, text = _kinds(sheet.doc), _deep(sheet.doc), _plain(sheet.doc)
     assert "Resultados" in text and ("equation" if source == "maths" else "table") in inside and "Calculado con AcademicCore" in text
     assert "None" not in text and "undefined" not in text and "[object" not in text
-    if source not in ("link", "maths", "kit", "logickit"):
+    if source not in PLAIN:
         assert "image" in inside
     if source not in ("maths", "turn", "bench", "sim"):
         assert "Datos" in text
@@ -316,3 +327,111 @@ def test_nothing_to_write_down_and_what_is_half_written(screen):  # noqa: F811
     assert desk.text.startswith("Lo que estaba escribiendo") and "Divisor" in desk.text and "«Uno»" in said[-1]
     notes._note = NOTE
     assert not notes.put("no-existe", "", "", False) and notes.view["error"]
+
+
+def _shell(*names):
+    from academic_core.ui import qml_nav
+    from academic_core.ui.qml_notes import NotesBridge
+    widget = qml_nav.create_shell(qml_nav.Nav(core=None))
+    return widget, NotesBridge.SOURCES, [widget.rootContext().contextProperty(n) for n in names]
+
+
+def test_every_example_of_the_machines(qapp):
+    widget, sources, [states, times] = _shell("logicstates", "logictimes")
+    for b, source in ((states, "logicstates"), (times, "logictimes")):
+        b.start()
+        _wait(b)
+        for i in range(len(b.ask["examples"])):
+            b.example(i)
+            _wait(b)
+            for section in [s["id"] for s in b.ask["sections"]]:
+                b.section(section)
+                note = sources[source](b, [])
+                assert note is not None and note.results and note.pictures, (source, i)
+                assert ("Cronograma" in [p.title for p in note.pictures]) == (section == "run"), (source, i, section)
+                _nothing_odd(note)
+    times.watch("hold")
+    _wait(times)
+    note = sources["logictimes"](times, [])
+    assert any(t.title == "Caminos, hold" for t in note.tables)
+    states.names("inputs", "1 2 !")                     # lo que no vale no se lleva
+    _wait(states)
+    if states.ask["wrong"]:
+        assert not states.view["ready"] or sources["logicstates"](states, []) is not None
+
+
+def test_every_part_of_the_memory_and_the_pipeline(qapp):
+    widget, sources, [cache, pipe] = _shell("logiccache", "logicpipe")
+    for part in ("cache", "space", "swap"):
+        cache.go(part)
+        for i in range(len(cache.ask["examples"])):
+            cache.example(i)
+            note = sources["logiccache"](cache, [])
+            assert note.data and note.results and note.tables, (part, i)
+            _nothing_odd(note)
+    asked = [t for t in note.tables if t.title.startswith("Paso a paso")]
+    assert [p for t in asked for p in t.heads[1:]] == [c["page"] for c in cache.swap["columns"]] and sum(t.rows[-1].count("F") for t in asked) == cache.swap["faults"]
+    cache.write("refs", ", ".join(str(k % 5) for k in range(47)))
+    parts = [t for t in sources["logiccache"](cache, []).tables if t.title.startswith("Paso a paso")]
+    assert [len(t.heads) - 1 for t in parts] == [20, 20, 7]
+    cache.write("refs", "uno, dos")
+    assert cache.ask["wrong"] and sources["logiccache"](cache, []) is None
+    cache.go("walk")
+    assert sources["logiccache"](cache, []) is None
+    for i in range(len(pipe.ask["examples"])):
+        pipe.example(i)
+        note = sources["logicpipe"](pipe, [])
+        film = dict(note.listings).get("Etapa a etapa (esp: espera; ×: anulada)", "")
+        assert len(note.steps) == len(pipe.view["rows"]) and (film == "" or film.count("\n") == len(note.steps)), i
+        assert all(len(line) <= 88 for line in film.split("\n")) and bool(film) != any("no cabe" in r for r in note.remarks)
+        _nothing_odd(note)
+    pipe.write("esto no es un programa")
+    assert sources["logicpipe"](pipe, []) is None
+
+
+def test_the_laboratory_keeps_its_secret(qapp):
+    """Con una avería escondida se dice que la hay, y no cuál."""
+    from academic_core.application import circuit_examples as X
+    widget, sources, [bench, lab] = _shell("bench", "lab")
+    lab.start()
+
+    def settled():
+        for _ in range(3000):
+            _pause(10)
+            if not lab.view["doing"] and lab.meter["ready"] and lab.scope["ready"] and lab.board["ready"]:
+                return
+        raise AssertionError("no termina de medir")
+    lab.clear()
+    for example in ("divisor", "rc", "bjt"):
+        lab.example(example)
+        settled()
+        note = sources["lab"](lab, [])
+        assert note.title == f"{X.TITLES[example]}: medidas" and note.results and len(note.pictures) == 2
+        _nothing_odd(note)
+    lab.record()
+    lab.setMine(lab.notebook["rows"][0]["n"], "5")
+    lab.setNote(lab.notebook["rows"][0]["n"], "con el polímetro viejo")
+    [log] = [t for t in sources["lab"](lab, []).tables if t.title == "Registro de medidas"]
+    assert log.heads[-3:] == ("En mi laboratorio", "Diferencia", "Nota") and log.rows[0][-1] == "con el polímetro viejo" and log.rows[0][-3].startswith("5")
+    lab.example("divisor")
+    settled()
+    lab.breakPart("R1", "open")
+    settled()
+    shown = " ".join(_plain(b) for b in lab_note.blocks(sources["lab"](lab, []), lambda _d: "cas:1"))
+    assert "Avería puesta" in shown and "R1: abierta" in shown
+    lab.repair()
+    lab.hide()
+    settled()
+    assert lab.view["game"]["hidden"]
+    hidden = " ".join(_plain(b) for b in lab_note.blocks(sources["lab"](lab, []), lambda _d: "cas:1"))
+    assert "avería escondida" in hidden and "Avería puesta" not in hidden and lab._setup.fault["ref"] not in hidden.split("El circuito, en texto")[0].split("Resultados")[0]
+
+
+def test_the_scope_on_paper_is_white(qapp):
+    from academic_core.ui.qml_notes_lab import screen as paper
+    shot = {"traces": [{"id": "1", "points": [0.0, 1.0, 10.0, 1.0]}, {"id": "2", "points": [0.0, 9.0, 10.0, 9.0]}]}      # la segunda se sale por arriba
+    image = QImage.fromData(paper(shot))
+    seen = {image.pixelColor(x, y).name() for x in range(0, image.width(), 7) for y in range(image.height())}
+    t = theme.LIGHT
+    assert image.pixelColor(30, 30).name() == t.card.lower() and t.series[0].lower() in seen and t.series[1].lower() not in seen
+    assert paper({"traces": []}) == b""

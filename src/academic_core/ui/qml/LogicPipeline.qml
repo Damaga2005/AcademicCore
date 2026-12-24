@@ -44,6 +44,7 @@ Column {
             SimPick { key: "pipeGuess"; label: "Mientras"; field: Math.min(230, how.inside - 80); rows: root.a.guesses; current: root.a.guess; onPicked: id => logicpipe.put("guess", id) }
             Small { width: how.inside; text: ({ wait: "No se busca nada hasta saber por dónde sigue.", no: "Se busca la siguiente. Si al final salta, se anula lo buscado.", yes: "Se busca el destino en cuanto se conoce, al acabar ID. Si no salta, se anula.", slot: "La instrucción que va detrás del salto se ejecuta siempre. Cambia lo que hace el programa." })[root.a.guess] }
             SimKpis { visible: root.v.ready; width: how.inside; most: 2; rows: root.v.facts ?? [] }
+            NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logicpipe" }
         }
     }
     AcCard {

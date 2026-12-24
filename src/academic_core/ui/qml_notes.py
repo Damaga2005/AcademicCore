@@ -19,7 +19,10 @@ from academic_core.errors import to_ui_error
 
 from . import qml_notes_benches as benches
 from . import qml_notes_circuits as circuits
+from . import qml_notes_lab as lab
 from . import qml_notes_logic as logic
+from . import qml_notes_machines as machines
+from . import qml_notes_processors as processors
 from . import qml_notes_signals as signals
 from .note_parts import LEVEL, ORBIT, pictures_of, table, tiles
 
@@ -133,7 +136,7 @@ class NotesBridge(QObject):
         "maneuver": _aero("Maniobra orbital", lambda b: (("La maniobra", b.figure, ORBIT),)),
         "coverage": _aero("Cobertura y visibilidad", lambda b: (("Distancia según la elevación", b.figure, None), ("Traza en tierra", b.track, None))),
         "link": _aero("Balance de enlace", lambda b: ()),
-        **signals.SOURCES, **circuits.SOURCES, **benches.SOURCES, **logic.SOURCES,
+        **signals.SOURCES, **circuits.SOURCES, **benches.SOURCES, **logic.SOURCES, **machines.SOURCES, **processors.SOURCES, **lab.SOURCES,
     }
 
     def __init__(self, nav, desk, sources: dict, parent=None) -> None:
@@ -148,7 +151,7 @@ class NotesBridge(QObject):
             data = data.toVariant()
         self._error, self._note = "", None
         try:
-            if self._sources[source].busy:
+            if getattr(self._sources[source], "busy", False):          # las que calculan al momento no lo tienen
                 raise FormError("Espera a que termine de calcular")
             self._note = self.SOURCES[source](self._sources[source], data or [])
             if self._note is None:

@@ -24,4 +24,9 @@ def table(title: str, heads, rows) -> Table:
     return Table(title, tuple(heads), tuple(tuple(map(str, r)) for r in rows))
 
 
-__all__ = ["LEVEL", "ORBIT", "pictures_of", "table", "tiles"]
+def some(title: str, heads, rows) -> tuple[Table, ...]:
+    """La tabla, o nada si no tiene filas."""
+    return (table(title, heads, rows),) if rows else ()
+
+
+__all__ = ["LEVEL", "ORBIT", "pictures_of", "some", "table", "tiles"]

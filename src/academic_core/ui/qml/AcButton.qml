@@ -21,6 +21,7 @@ Button {
         color: root.kind === "primary" ? Theme.accent_ink : root.kind === "ghost" ? Theme.secondary : Theme.ink
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight      // si no se le deja su ancho, puntos suspensivos y no texto por fuera
     }
     background: Rectangle {
         radius: 10

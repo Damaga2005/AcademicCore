@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-24 — «Al documento…» en el Laboratorio virtual, estados, tiempos, caché y segmentación (NX-6), en la rama `ui/qml-base`
+
+- Laboratorio virtual: el montaje, el registro de medidas (con «la mía» y las notas), el circuito con las puntas y la pantalla del osciloscopio, dibujada sobre blanco. El documento dice que son medidas simuladas. Si hay una avería escondida, dice que la hay y no cuál.
+- Máquinas de estados: tabla, diagrama, estados que sobran, códigos, ecuaciones y, desde «Simular», el cronograma. Tiempos con un solo reloj: registros, caminos, el circuito desplegado y el camino elegido en el tiempo.
+- Caché, direcciones virtuales y sustitución de páginas: los datos y todos los accesos. Segmentación: el programa etapa a etapa y por qué espera cada instrucción; si no cabe en la hoja, lo dice en vez de cortarlo.
+- Un botón al que no se le deja su ancho acaba en puntos suspensivos en vez de salirse. En «Tiempos» ya no se corta nada a 390 px.
+- Límites: no se lleva la carta ASM ni las sumas de «Practicar». Siguen sin el botón: logigrama, cronogramas, registros, memorias, control y datos, varias a la vez, procesador, interrupciones, rejilla de caché, latches, entre dos relojes, consumo, asíncronos y transistores.
+- Pruebas: `tests/test_qml_notes.py` (32 sitios a 1440 y 390 px y todos los ejemplos de estos cinco). Linux; sin suite completa, CI ni Windows.
+
 ## 2026-12-24 — «Al documento…» en Circuitos y Electrónica, y páginas que ya no pierden contenido (NX-6), en la rama `ui/qml-base`
 
 - El botón está también en Resolver, Simular y medir, Dispositivos, Analógico y filtros, Control, Energía (convertidores), Medida e incertidumbre y Alta frecuencia (Smith). En Resolver, con «Primero lo intento yo», no enseña las respuestas tapadas. De los bancos con varias gráficas lleva la elegida.

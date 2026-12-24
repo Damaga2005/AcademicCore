@@ -152,6 +152,7 @@ Column {
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
         SimKpis { objectName: "statesFacts"; width: board.inside; rows: root.v.facts ?? [] }
+        NoteButton { source: "logicstates" }
         AcSegmented { objectName: "statesSection"; visible: root.width >= 480; small: true; controlled: true; model: root.a.sections.map(s => s.text); currentIndex: root.a.sections.findIndex(s => s.id === root.a.section); onPicked: i => logicstates.section(root.a.sections[i].id) }
         SimPick { visible: root.width < 480; key: "statesSection"; label: "Ver"; field: 180; rows: root.a.sections; current: root.a.section; onPicked: id => logicstates.section(id) }
         Column {
