@@ -17,7 +17,7 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 
 def cerrar_sumatorio(tipo: str, n, trace: Trace | None = None, **kw) -> dict:
     """Cerradas exactas + dominante. Aritmética y cuadrados de 1 a n;
-    geométrica de 0 a n (n+1 términos)."""
+    geométrica de 0 a n (n+1 términos), o los n primeros si se da a1."""
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.sumatorio", "fórmula cerrada exacta según la progresión",
                  why="contar lleva al sumatorio y cerrarlo da el dominante "
@@ -32,11 +32,16 @@ def cerrar_sumatorio(tipo: str, n, trace: Trace | None = None, **kw) -> dict:
         dom = "Θ(n²)" if d != 0 else "Θ(n)"
     elif tipo == "geometrica":
         r = _Q(kw.get("r", 2))
-        if r == 1:
+        if kw.get("a1") is not None:                        # con primer término, los n primeros: a₁ + a₁r + … + a₁rⁿ⁻¹
+            a1 = _Q(kw["a1"])
+            tot = n * a1 if r == 1 else a1 * (r**n - 1) / (r - 1)
+            num = sum(a1 * r**k for k in range(n))
+        elif r == 1:
             tot = Fraction(n + 1)
         else:
             tot = (r ** (n + 1) - 1) / (r - 1)
-        num = sum(r ** k for k in range(n + 1))
+        if kw.get("a1") is None:
+            num = sum(r ** k for k in range(n + 1))
         dom = f"Θ({r}ⁿ)" if r != 1 else "Θ(n)"
     elif tipo == "cuadrados":
         tot = Fraction(n) * (n + 1) * (2 * n + 1) / 6

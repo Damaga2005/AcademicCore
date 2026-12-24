@@ -152,6 +152,19 @@ def _gamma(x: float) -> float:
     return math.gamma(x)
 
 
+def _sin_menos_cero(v: complex) -> complex:
+    """−1 llega como (−1, −0) y el logaritmo se iba a −πi: el valor principal de ln(−1) es +πi."""
+    return complex(v.real, v.imag + 0.0)
+
+
+def _ln(v: complex) -> complex:
+    return cmath.log(_sin_menos_cero(complex(v)))
+
+
+def _log10(v: complex) -> complex:
+    return cmath.log10(_sin_menos_cero(complex(v)))
+
+
 _FN_NUMERIC = {
     "W": lambda z: complex(_lambert(_real(z), 0)),
     "Wm1": lambda z: complex(_lambert(_real(z), -1)),
@@ -178,7 +191,7 @@ _FN_NUMERIC = {
     "sech": lambda z: _reciproca(cmath.cosh(z)),
     "csch": lambda z: _reciproca(cmath.sinh(z)),
     "asinh": cmath.asinh, "acosh": cmath.acosh, "atanh": cmath.atanh,
-    "exp": cmath.exp, "ln": cmath.log, "log10": cmath.log10,
+    "exp": cmath.exp, "ln": _ln, "log10": _log10,
     "abs": lambda z: complex(abs(z)),
     "sign": lambda z: complex(0 if z == 0 else (1 if z.real > 0 else -1)),
     "floor": lambda z: complex(math.floor(z.real), 0),
@@ -290,7 +303,7 @@ def _comp(e, depth):
                     raise ValueError("base de logaritmo inválida")
                 if aa == 0:
                     raise ValueError("logaritmo de cero")
-                return cmath.log(aa) / cmath.log(bb)
+                return _ln(aa) / _ln(bb)
             return log
         if e.name not in _FN_NUMERIC:
             raise ValueError(f"función no evaluable {e.name}")
@@ -430,7 +443,7 @@ def _eval(e: Expr, env: dict, depth: int) -> complex:
                 raise ValueError("base de logaritmo inválida")
             if arg == 0:
                 raise ValueError("logaritmo de cero")
-            return cmath.log(arg) / cmath.log(base)
+            return _ln(arg) / _ln(base)
         if e.name not in _FN_NUMERIC:
             raise ValueError(f"función no evaluable {e.name}")
         if e.name == "ln" and _eval(e.args[0], env, depth + 1) == 0:
@@ -454,4 +467,4 @@ def _eval(e: Expr, env: dict, depth: int) -> complex:
 
 def _croot(z: complex, degree: int) -> complex:
     """Principal ``degree``-th root on the whole plane."""
-    return cmath.exp(cmath.log(z) / degree)
+    return cmath.exp(_ln(z) / degree)

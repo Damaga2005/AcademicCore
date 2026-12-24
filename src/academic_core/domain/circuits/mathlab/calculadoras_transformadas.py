@@ -558,6 +558,20 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
     expr = e.get("expr", e.get("f", "1/(z^2+1)"))
     var = str(e.get("var", "z"))
 
+    if calc_tipo in ("laurent", "serie_laurent") or calc_tipo in ("residuo", "compleja") and "polo" in e and e.get("orden") is None:
+        from academic_core.domain.circuits.mathlab import singularidad_esencial
+
+        f_, z0_ = CP._a_expr(expr), CP._a_expr(e.get("polo" if "polo" in e else "centro") or "0")
+        propia = Trace()
+        if (r := singularidad_esencial.desarrolla(f_, var, z0_, propia)) is not None:
+            trace.metodo("laurent.esencial", "La serie de la función, con el cociente puesto dentro", why="cerca del punto la función no se parece a ninguna potencia: hacen falta infinitas, y se sacan de una serie conocida")
+            trace.extend(propia)
+            centro_ = complex(mvexpr_evaluacion_especiales.evaluate(z0_, {}))
+            bien = all(abs((CP._coef_cauchy(f_, var, centro_, k, 1.0) or 0j) - float(r.coefs.get(k, 0) if k != -1 else r.residuo)) < 1e-7 * max(1.0, abs(float(r.coefs.get(k, 1)))) for k in {*r.coefs, -1})
+            sello = V.Seal(V.VERIFIED if bien else V.DISCREPANT, "integral de Cauchy con decimales en un círculo de radio 1", f"{len(r.coefs)} coeficientes")
+            if calc_tipo in ("laurent", "serie_laurent"):
+                return _finalizar(peticion, trace, {"Serie": r.texto(), "Residuo": str(r.residuo), "Singularidad": "esencial: infinitas potencias negativas"}, sello=sello)
+            return _finalizar(peticion, trace, expresiones_ast.Num(r.residuo), aproximado=float(r.residuo), sello=sello, avisos=("es una singularidad esencial, no un polo",))
     if calc_tipo in ("residuo", "compleja") and "polo" in e:
         polo = e.get("polo", "0")
         orden = int(e["orden"]) if e.get("orden") is not None else None
@@ -565,7 +579,7 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, r.residuo, aproximado=r.residuo_num, sello=r.sello)
     elif calc_tipo in ("laurent", "serie_laurent"):
         centro = e.get("centro", "0")
-        neg = int(e.get("orden_neg", 2))
+        neg = int(e["orden_neg"]) if e.get("orden_neg") not in (None, "") else None
         pos = int(e.get("orden_pos", 3))
         r = CP.serie_laurent(expr, var=var, centro=centro, orden_neg=neg, orden_pos=pos, trace=trace)
         return _finalizar(peticion, trace, r.texto(), sello=r.sello)

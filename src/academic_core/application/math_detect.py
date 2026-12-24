@@ -60,6 +60,7 @@ def clean(text: str) -> str:
     t = re.sub(r"(?<![a-z])((?:sen|sin|cos|tan|tg))\s*²\s*\(?([a-z])\)?", r"\1(\2)^2", t)
     t = re.sub(r"^int\s+(?=\S.*\bd\s?[a-z]\b)", "∫ ", t)                                   # «int x^2 dx from 0 to 3»
     t = re.sub(r"^L\s*\{(.+)\}$", r"transformada de laplace de \1", t)
+    t = re.sub(r"(?<![\w'])([xszn])\s*\((?=[^()]*\1)", r"\1*(", t)                              # s(s+1) es s·(s+1); y(0) y f(x) se quedan
     t = re.sub(r"\blog_?2\s*\(", "log(2, ", t)
     t = re.sub(r"(\d+(?:\.\d+)?|\b[a-z])\s*°", r"(\1*pi/180)", t)
     t = re.sub(r"(?<=\d),(?=\d)", ".", t) if not re.search(r"[\[(;]", t) and not re.search(r"\d, *\d+, *\d", t) else t
@@ -151,6 +152,11 @@ def _matrix_of(text: str) -> list[list]:
     return [[int(c) if re.fullmatch(r"-?\d+", c) else c for c in r] for r in out]
 
 
+#: lo que puede rodear a una matriz sin decir qué se pide
+_AROUND = {"calcula", "calcular", "halla", "hallar", "encuentra", "determina", "obten", "di", "dime", "da", "cual", "cuales", "es", "son", "si", "la", "el", "los", "las", "de", "del", "una", "un", "matriz", "para", "con", "estudia", "comprueba", "que",
+           "polinomio", "forma", "canonica", "factorizacion", "descomposicion", "descompon", "valor", "valores", "vector", "vectores", "propio", "propios", "tipo", "positiva", "negativa", "anti", "semi", "the", "of", "matrix", "find", "is"}
+
+
 def _matrices(t: str, low: str) -> list[Guess]:
     M = _matrix_of(t)
     if not M:
@@ -171,12 +177,27 @@ def _matrices(t: str, low: str) -> list[Guess]:
     power = re.search(r"\]\s*\^\s*\(?(\d+)\)?\s*$", t)
     if power and square:
         return [Guess("lineal", {"calculo": "potencia", "matriz": M, "n": int(power[1])}, "La potencia de una matriz")]
-    all_ = [("algebra", "caracteristico", r"caracteristic", "El polinomio característico", square), ("algebra", "autovectores", r"autovect|vectores propios", "Los autovectores de una matriz", square), ("lineal", "autovalores", r"autoval|valores propios|eig", "Los autovalores de una matriz", square), ("lineal", "inversa", r"inversa|\binv\b|\^\(?-1", "La inversa de una matriz", square), ("lineal", "rango", r"\brango|\brank", "El rango de una matriz", True), ("algebra", "diagonalizar", r"diagonaliz", "Diagonalizar una matriz", square),
+    if raised := re.fullmatch(r"(?:calcula )?\^\s*\(?\s*(-\s*\d+|[a-zA-Z])\s*\)?|(')", (t[:found[0].start()] + t[found[0].end():]).strip()):      # [1 1; 0 1]^n, [1 2; 3 4]^-1, [1 2; 3 4]^T
+        k = (raised[1] or "T").replace(" ", "")
+        if k in "Tt" and k != "":
+            return [Guess("matriz", {"calculo": "transpuesta", "matriz": M}, "La traspuesta de una matriz")]
+        return [Guess("lineal", {"calculo": "inversa", "matriz": M} if k == "-1" else {"calculo": "potencia", "matriz": M, "k": int(k) if k.startswith("-") else k}, "La inversa de una matriz" if k == "-1" else "La potencia de una matriz")]
+    if nth := re.search(r"potencia\s+(?:de orden )?([a-z]|\d+)(?:-esima|esima)?\s+de", low):
+        return [Guess("lineal", {"calculo": "potencia", "matriz": M, "k": int(nth[1]) if nth[1].isdigit() else nth[1]}, "La potencia de una matriz")]
+    all_ = [("lineal", "espectral", r"espectral", "La descomposición espectral", square), ("algebra", "caracteristico", r"caracteristic", "El polinomio característico", square), ("algebra", "autovectores", r"autovect|vectores propios", "Los autovectores de una matriz", square), ("lineal", "autovalores", r"autoval|valores propios|eig", "Los autovalores de una matriz", square), ("lineal", "inversa", r"inversa|\binv\b|\^\(?-1", "La inversa de una matriz", square), ("lineal", "rango", r"\brango|\brank", "El rango de una matriz", True), ("algebra", "diagonalizar", r"diagonaliz", "Diagonalizar una matriz", square),
             ("matriz", "transpuesta", r"tra(?:n)?spuesta|transpose", "La traspuesta de una matriz", True), ("lineal", "nucleo", r"nucleo|\bker", "El núcleo de una matriz", True), ("matriz", "traza", r"\btraza|\btrace", "La traza de una matriz", square), ("algebra", "jordan", r"jordan", "La forma de Jordan", square), ("algebra", "svd", r"\bsvd|valores singulares", "Los valores singulares", True),
+            ("matriz", "qr", r"\bqr\b", "La factorización QR", square), ("numericos", "lu", r"\blu\b", "La factorización LU", square), ("matriz", "adjunta", r"adjunt", "La adjunta de una matriz", square),
+            ("lineal", "cholesky", "cholesky", "La factorización de Cholesky", square), ("lineal", "propiedades", r"simetrica|ortogonal|idempotente|definida|invertible|regular|singular\b", "Qué tipo de matriz es", square),
             ("lineal", "determinante", r"\bdet", "El determinante de una matriz", square)]
+    rest = re.sub(_MATRIX.pattern, " ", low)
+    for _op, _c, w, _why, _ok in all_:
+        rest = re.sub(rf"\w*(?:{w})\w*", " ", rest)
+    rest = re.sub(r"\b[a-z]\s*=(?=\s*$|\s\s)", " ", rest)                            # «A = […]»
+    if any(word not in _AROUND for word in re.findall(r"[a-z]{2,}", rest)) or re.search(r"[^\sa-z,.:;¿?()|]|[a-z]\s*[*^]", rest):        # «[…]^n» o «la norma de […]» no es su determinante
+        return []
     fits = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, _w, why, ok in all_ if ok]
-    said = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, w, why, ok in all_ if ok and re.search(w, low)]
-    return said + [g for g in ([fits[-1], *fits[:-1]] if square else fits) if g not in said][:5]
+    said = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, w, why, _ok in all_ if re.search(w, low)]        # si no es cuadrada, que lo diga el motor
+    return said[:1] if said and not square else said + [g for g in ([fits[-1], *fits[:-1]] if square else fits) if g not in said][:5]
 
 
 def _worded(t: str, low: str) -> list[Guess]:
@@ -254,6 +275,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         t = clean(raw)
         return found + _matrices(t, plain(t))
     t = asked(clean(raw))
+    t = re.sub(r"(?<![a-zA-Z])(\d*[xt](?:\^\d+)?)(y'+)", r"\1*\2", t)      # x²y″ + xy′: la y va aparte
     low = plain(t)
     found = ode_system(asked(clean(raw))) or system(clean(raw.replace("\n", ";"))) or phrases(t)
     if found:

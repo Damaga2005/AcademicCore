@@ -295,6 +295,7 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
     hecha, antes = valores_exactos.aplica(exacto, trace), exacto
     if hecha != exacto:
         exacto = min((hecha, _presentable(hecha, Trace(), profunda=True)), key=lambda x: len(mx.text(x)))
+    exacto = valores_exactos.sin_fraccion_abajo(exacto)
     if (hecho := _complejo_hecho(exacto)) is not None:
         trace.regla("simplificar.complejo", "se opera con i² = −1 y, si hay un cociente, se multiplica arriba y abajo por el conjugado de abajo")
         exacto = hecho
@@ -326,6 +327,18 @@ def _complejo_hecho(e: mx.Expr) -> mx.Expr | None:
     if not a:
         return mx.Neg(i) if b < 0 else i
     return mx.Sub(mx.num(a), i) if b < 0 else mx.Add(mx.num(a), i)
+
+
+def _sin_raices_abajo(peticion: C.Peticion, expr: mx.Expr) -> C.Resultado:
+    """``{"expr": "1/(sqrt(3)-1)", "objetivo": "racionalizar"}``."""
+    from academic_core.domain.circuits.mathlab import numeros_con_raices
+
+    trace = Trace()
+    hecho, condiciones = numeros_con_raices.racionaliza(expr, trace)
+    sello = V.verify_against(hecho, expr)
+    if sello.verdict == V.NUMERIC_ONLY and not mx.variables(expr) and _mismo_numero(hecho, expr):
+        sello = V.Seal(V.VERIFIED, "cuenta exacta con raíces y valor con decimales", "los dos valores coinciden en 12 cifras")
+    return _finalizar(peticion, trace, hecho, aproximado=mx.evaluate(hecho), sello=sello, avisos=tuple(condiciones))
 
 
 def _mismo_numero(a: mx.Expr, b: mx.Expr) -> bool:
@@ -574,11 +587,13 @@ def _transformar(peticion: C.Peticion) -> C.Resultado:
                       + ", ".join(n for n, o in trig_motor_reglas.OBJETIVOS.items() if o.es_reescritura))
     expr = _expresion_de(entrada, "expr", "expresion")
     nombre = str(entrada["objetivo"])
+    if nombre == "racionalizar":
+        return _sin_raices_abajo(peticion, expr)
     if nombre in ("fracciones_simples", "completar_cuadrado"):
         return _con_forma(peticion, expr, nombre, entrada.get("var"))
     objetivo = trig_motor_reglas.OBJETIVOS.get(nombre)
     if objetivo is None or not objetivo.es_reescritura:
-        raise C.error("BAD_INPUT", f"«{nombre}» no es un objetivo de reescritura; hay: fracciones_simples, completar_cuadrado, "
+        raise C.error("BAD_INPUT", f"«{nombre}» no es un objetivo de reescritura; hay: fracciones_simples, completar_cuadrado, racionalizar, "
                       + ", ".join(n for n, o in trig_motor_reglas.OBJETIVOS.items() if o.es_reescritura))
     trace = Trace()
     trace.metodo(
@@ -665,7 +680,7 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: euclides, "
-                      "inverso, potencia, congruencia, chino, phi, orden, raiz_primitiva, cuerpo, base")
+                      "inverso, potencia, congruencia, chino, phi, orden, raiz_primitiva, cuerpo, base, divisores, primos")
     trace = Trace()
     calculo = str(e["calculo"])
     try:
@@ -677,13 +692,17 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
             texto = f"{e['a']}⁻¹ ≡ {valor} (mod {e['n']})"
         elif calculo == "potencia":
             valor = Z.potencia_modular(e["a"], e["e"], e["n"], trace)
-            texto = f"{e['a']}^{e['e']} ≡ {valor} (mod {e['n']})"
+            texto = f"{e['a']}^{e['e']} ≡ {valor} (mod {e['n']})" if int(e["e"]) != 1 else f"{e['a']} ≡ {valor} (mod {e['n']})"
         elif calculo == "congruencia":
             r = Z.congruencia_lineal(e["a"], e["b"], e["n"], trace)
             valor, texto = list(r.soluciones), r.texto()
         elif calculo == "chino":
             r = Z.teorema_chino(e["restos"], e["modulos"], trace)
             valor, texto = r.resto, r.texto()
+        elif calculo == "diofantica":
+            from academic_core.domain.circuits.mathlab import diofantica
+
+            texto = diofantica.resuelve(int(e["a"]), int(e["b"]), int(e["c"]), trace)
         elif calculo == "phi":
             valor = Z.phi(e["n"], trace)
             texto = f"φ({e['n']}) = {valor}"
@@ -698,6 +717,12 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
             desde, base = int(e.get("desde") or 10), int(e["base"])
             valor = Z.a_base(Z.de_base(e["n"], desde, trace), base, trace)
             texto = f"{e['n']} en base {desde} es {valor} en base {base}" if desde != 10 else f"{e['n']} en base {base} es {valor}"
+        elif calculo in ("divisores", "primos"):
+            from academic_core.domain.circuits.mathlab import divisores_primos
+
+            valor = getattr(divisores_primos, calculo)(e["n"], trace)
+            texto = ({f"Divisores de {e['n']}": ", ".join(map(str, valor)), "Cuántos": str(len(valor)), "Suman": str(sum(valor))} if calculo == "divisores"
+                     else {f"Primos hasta {e['n']}": ", ".join(map(str, valor)), "Cuántos": str(len(valor))})
         elif calculo == "cuerpo":
             valor = Z.es_cuerpo(e["n"], trace)
             texto = f"ℤ_{e['n']} {'es' if valor else 'no es'} un cuerpo"

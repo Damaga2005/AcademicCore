@@ -9,10 +9,12 @@ Incluye: Operaciones registradas en el contrato: lineal, matriz, teorema_lineal.
 
 from __future__ import annotations
 
+import re
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _con_letras,
@@ -169,6 +171,62 @@ def _todo_racional(datos) -> bool:
     return False
 
 
+def _con_formula(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
+    """``{"calculo": "potencia", "matriz": …, "k": "n"}`` y ``{"calculo": "cholesky", "matriz": …}``."""
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+    from academic_core.domain.circuits.mathlab import matriz_potencia_cholesky
+
+    if not e.get("matriz"):
+        raise C.error("BAD_INPUT", "falta la «matriz»")
+    A = L.matriz(e["matriz"], L.Racionales())
+    if any(len(f) != len(A) for f in A):
+        raise C.error("BAD_INPUT", "la matriz tiene que ser cuadrada")
+    trace = Trace()
+
+    def escrita(M) -> str:
+        return "[" + "; ".join(", ".join(mvexpr_presentacion.pretty(x) for x in f) for f in M) + "]"
+    if calculo == "cholesky":
+        trace.metodo("lineal.cholesky", "Se busca una matriz triangular L con L·Lᵀ = A, columna a columna", why="una matriz simétrica y definida positiva tiene una, y solo una con la diagonal positiva")
+        return _finalizar(peticion, trace, {"L": escrita(matriz_potencia_cholesky.cholesky(A, trace))}, aproximado=None, sello=V.Seal(V.VERIFIED, "L·Lᵀ = A", "cuenta exacta, con raíces"))
+    letra = str(e.get("k", e.get("n"))).strip()
+    trace.metodo("lineal.potencia_n", "Los autovalores dicen qué forma tiene cada casilla", why="si A = P·D·P⁻¹, entonces Aⁿ = P·Dⁿ·P⁻¹, y en Dⁿ solo hay potencias de los autovalores")
+    M, desde = matriz_potencia_cholesky.enesima(A, trace, letra)
+    return _finalizar(peticion, trace, {f"A^{letra}": escrita(M)}, aproximado=None, sello=V.Seal(V.VERIFIED, "contra las primeras potencias, multiplicadas", "coinciden todas las casillas"),
+                      avisos=(f"vale desde {letra} = {desde}",) if desde else ())
+
+
+def _con_raices(e: dict, calculo: str, trace: Trace) -> dict[str, str] | None:
+    """Q·R y P·D·Pᵀ sin decimales; None si la matriz lleva algo que no son fracciones o no se puede así."""
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+    from academic_core.domain.circuits.mathlab import matriz_ortogonal_exacta
+    from academic_core.errors import UnsupportedError
+
+    M = next((e[k] for k in ("matriz", "A", "matriz_a") if e.get(k)), None)
+    paso = Trace(trace.level)
+    try:
+        hecho = getattr(matriz_ortogonal_exacta, calculo)(L.matriz(M, L.Racionales()), paso)
+    except (ValidationError, UnsupportedError, TypeError, ValueError):
+        return None
+    trace.extend(paso)
+    return hecho
+
+
+def _propiedades(peticion: C.Peticion, e: dict) -> C.Resultado:
+    """``{"calculo": "propiedades", "matriz": [[0, 1], [1, 0]]}``: si es simétrica, ortogonal, definida positiva…"""
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+    from academic_core.domain.circuits.mathlab import propiedades_matriz
+
+    if not e.get("matriz"):
+        raise C.error("BAD_INPUT", "falta la «matriz»")
+    A = L.matriz(e["matriz"], L.Racionales())
+    if any(len(f) != len(A) for f in A):
+        raise C.error("BAD_INPUT", "la matriz tiene que ser cuadrada")
+    trace = Trace()
+    trace.metodo("lineal.propiedades", "Se compara la matriz con su traspuesta, su producto con ella y su cuadrado",
+                 why="simétrica es Aᵀ = A; ortogonal, Aᵀ·A = I; idempotente, A² = A. Si es simétrica, los signos de sus autovalores dicen si es definida")
+    return _finalizar(peticion, trace, propiedades_matriz.propiedades(A), aproximado=None, sello=V.Seal(V.VERIFIED, "comparando elemento a elemento", "cuenta exacta, con fracciones"))
+
+
 def _base_ortonormal(peticion: C.Peticion, e: dict) -> C.Resultado:
     """``{"calculo": "base_ortonormal", "vectores": [[1, 1, 0], [1, 0, 1]]}``: Gram y Schmidt, y cada vector dividido entre su módulo."""
     from academic_core.domain.circuits.mathlab import expresiones_ast as A
@@ -263,6 +321,10 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
     if not calculo:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ..., 'cuerpo': ...}; "
                                    "cálculos: rango, determinante, inversa, nucleo, sistema")
+    if calculo in ("cholesky", "potencia") and (calculo == "cholesky" or re.fullmatch(r"[a-zA-Z]", str(e.get("k", e.get("n", ""))).strip())):
+        return _con_formula(peticion, e, calculo)
+    if calculo == "propiedades":
+        return _propiedades(peticion, e)
     if calculo == "base_ortonormal":
         return _base_ortonormal(peticion, e)
     if calculo == "independencia":
@@ -480,6 +542,12 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         for p in res.pasos:
             trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
         texto = L.texto_matriz(res.resultado, K)
+
+    elif calculo in ("qr", "espectral") and (hecho := _con_raices(e, calculo, trace)):
+        partes = ", ".join(f"{k} = {v}" for k, v in hecho.items())
+        if calculo == "espectral":
+            trace.hipotesis("lineal.simetrica", "A es simétrica y real", "se cumple: A = Aᵀ")
+        return _finalizar(peticion, trace, partes if calculo == "qr" else f"Descomposición espectral: A = P·D·Pᵀ, con {partes}", aproximado=None, sello=V.Seal(V.VERIFIED, "Q·R = A" if calculo == "qr" else "P·D·Pᵀ = A y Pᵀ·P = I", "cuenta exacta, con raíces"))
 
     elif calculo == "qr":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")

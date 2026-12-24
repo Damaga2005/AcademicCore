@@ -221,7 +221,7 @@ ESPERADOS: dict[str, Esperado] = {
     "senales": _txt("[1, 3, 5, 3]"),
     "polarizacion": _txt("A = 1", "φ = 0"),
     "demuestra": _txt("c = 0"),
-    "discreta": _txt("3/4"),
+    "discreta": _txt("3 de 4 casos", "'p = V, q = F': 'falsa'"),
     "codigos": _txt("KROD"),
     "deteccion": _txt("1.5", "0.5"),
     "refuerzo": _txt("t = 2", "P(→0) = 1"),
@@ -229,7 +229,7 @@ ESPERADOS: dict[str, Esperado] = {
     "ejercicio": _txt("'-12/5'"),                           # 3x − 7 = 8x + 5
     "compleja": _num(-0.5j),
     "residuo": _num(-0.5j),
-    "laurent": _txt("1/(z - 0)^2", "1/(z - 0)^1", "1/2", "1/6*(z - 0)"),
+    "laurent": _txt("1/z² + 1/z + 1/2 + 1/6·z"),
     "integral_contorno": _num(0, fuente="Res(i) + Res(−i) = 0"),
     "edp": _txt("= sen(πx)·senh(πy)/senh(π)"),
     "especiales": _txt("3/2·x² - 1/2"),

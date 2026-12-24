@@ -13,7 +13,7 @@ from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import verify as V
-from academic_core.domain.circuits.mathlab.calculadoras_base import _finalizar
+from academic_core.domain.circuits.mathlab.calculadoras_base import _expr, _finalizar
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -40,14 +40,15 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
                       "superficie_escalar, green, stokes, gauss")
     calculo = str(e["calculo"])
     trace = Trace()
-    trace.metodo(f"vectorial.{calculo}",
-                 "el cálculo se hace sobre la curva o la superficie "
-                 "parametrizada, con la normal orientada",
-                 why="una integral de línea o de superficie es un integral "
-                     "paramétrico, y la orientación decide el signo: por eso "
-                     "la normal es r_u × r_v y no «la que toque». En los "
-                     "teoremas se calculan los dos lados y se comparan, que "
-                     "es lo que hace visible un error de orientación")
+    if calculo != "curvatura":                              # esa trae su propia explicación
+        trace.metodo(f"vectorial.{calculo}",
+                     "el cálculo se hace sobre la curva o la superficie "
+                     "parametrizada, con la normal orientada",
+                     why="una integral de línea o de superficie es un integral "
+                         "paramétrico, y la orientación decide el signo: por eso "
+                         "la normal es r_u × r_v y no «la que toque». En los "
+                         "teoremas se calculan los dos lados y se comparan, que "
+                         "es lo que hace visible un error de orientación")
     _METODO_VECTORIAL = {
         "circulacion": "circulación por Green cuando la curva es cerrada",
         "potencial": "potencial por integración línea a línea, comprobando rot F = 0",
@@ -135,6 +136,23 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT,
                        "tangentes exactas en P; ángulo contrastado en coma flotante", texto)
         return _finalizar(peticion, trace, texto, aproximado=mvexpr_evaluacion_especiales.evaluate(theta), sello=sello)
+    elif calculo == "curvatura":
+        # {"calculo": "curvatura", "r": ["t", "t^2"], "var": "t", "t0": "1"}
+        from academic_core.domain.circuits.mathlab import curvatura as CU
+
+        if not isinstance(dato("r"), (list, tuple)):
+            raise C.error("BAD_INPUT", "la curva va por componentes: ['t', 't^2']")
+        t_ = str(e.get("var") or "t")
+        r_ = [_expr(str(x)) for x in e["r"]]
+        donde = e.get("t0")
+        punto_ = None if donde in (None, "") else _expr(str(donde))
+        out = CU.calcula(r_, t_, punto_, trace)
+        x_ = 0.7 if punto_ is None else mvexpr_evaluacion_especiales.valor_real(punto_, {})
+        otra = None if x_ is None else CU.por_puntos(r_, t_, x_)
+        k_ = None if x_ is None else mvexpr_evaluacion_especiales.valor_real(out["Curvatura"], {t_: x_})
+        bien = None not in (otra, k_) and abs(otra - k_) < 1e-3 * max(1.0, abs(k_))
+        sello = V.Seal(V.VERIFIED if bien else V.NUMERIC_ONLY if None in (otra, k_) else V.DISCREPANT, "la circunferencia por tres puntos muy juntos de la curva", "" if None in (otra, k_) else f"{k_:.6g} / {otra:.6g}")
+        return _finalizar(peticion, trace, out, aproximado=None, sello=sello)
     elif calculo in ("tangente_curva", "plano_tangente"):
         from academic_core.domain.circuits.mathlab import geometria_local_rn as DF
 

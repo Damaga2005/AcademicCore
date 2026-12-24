@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 
+from academic_core.application import math_labels
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import latex_expr
 
@@ -17,7 +18,7 @@ LABELS = {
     "recta": "Recta", "recta2": "La otra recta", "plano": "Plano", "plano2": "El otro plano",
     "expr": "Expresión", "var": "Variable", "vars": "Variables", "a": "a", "b": "b", "integrando": "Integrando", "desde": "Desde", "hasta": "Hasta", "punto": "Punto", "lado": "Lado", "matriz": "Matriz A", "B": "Matriz B", "ecuacion": "Ecuación", "ecuaciones": "Ecuaciones",
     "termino": "Término general", "n0": "Desde n =", "orden": "Orden", "centro": "Centro", "x0": "x₀", "x1": "Hasta x", "y0": "y₀", "valores": "Valores", "parametros": "Parámetros", "suceso": "Suceso", "dist": "Distribución", "ley": "Ley", "datos": "Datos", "nivel": "Nivel de confianza",
-    "cuerpo": "Cuerpo", "campo": "Campo", "curva": "Curva", "superficie": "Superficie", "region": "Región", "limites": "Límites", "direccion": "Dirección", "vectores": "Vectores", "aristas": "Aristas", "izquierda": "Por la izquierda", "derecha": "Por la derecha", "derivable": "Que sea derivable",
+    "cuerpo": "Cuerpo", "trozos": "Trozos", "letra": "Letra", "campo": "Campo", "curva": "Curva", "superficie": "Superficie", "region": "Región", "limites": "Límites", "direccion": "Dirección", "vectores": "Vectores", "aristas": "Aristas", "izquierda": "Por la izquierda", "derecha": "Por la derecha", "derivable": "Que sea derivable",
     "iniciales": "Valores iniciales", "ca": "Condición en a", "cb": "Condición en b", "polo": "Polo", "radio": "Radio", "tramos": "Tramos", "actividades": "Actividades", "probabilidades": "Probabilidades", "probs": "Probabilidades", "texto": "Texto", "formula": "Fórmula", "funciones": "Funciones",
     "codigo": "Código", "metodo": "Método", "teorema": "Teorema", "objetivo": "Objetivo", "tipo": "Tipo", "calculo": "Cálculo", "sistema": "Coordenadas", "eje": "Eje", "previas": "Probabilidades previas", "verosimilitudes": "Verosimilitudes", "flujos": "Flujos", "media": "Media", "exitos": "Éxitos",
     "consulta": "Pregunta", "familia": "Familia", "generadores": "Generadores", "parametro": "Parámetro", "lambda": "λ", "mu": "μ", "omega": "ω", "simular": "Pasos simulados", "clientes": "Clientes", "muestras": "Muestras", "grado": "Grado", "inicial": "Inicial", "final": "Final",
@@ -138,25 +139,29 @@ def read(text: str, model: object, label: str = "El campo") -> object:
     return pairs
 
 
-def label(key: str, value: object) -> str:
+def label(key: str, value: object, op: str = "") -> str:
     """El rótulo de un campo. «A», «B» y «C» son puntos si traen dos o tres números, y matrices si traen filas."""
     if len(key) == 1 and key in "ABCPQ" and kind(value) == "list":
         return f"Punto {key}"
-    return LABELS.get(key, key.replace("_", " "))
+    return named(key, op)
 
 
-def fields(model: object, texts: dict[str, str] | None = None) -> list[dict]:
+def named(key: str, op: str = "") -> str:
+    return math_labels.OF.get((op, key)) or LABELS.get(key) or math_labels.name(key, op)
+
+
+def fields(model: object, texts: dict[str, str] | None = None, op: str = "") -> list[dict]:
     """Los campos de una entrada con la forma de ``model``. ``texts``: lo escrito, si ya hay algo."""
     items = model.items() if isinstance(model, dict) else (("", model),)
     out = []
     for key, value in items:
         how = kind(value)
         text = (texts or {}).get(key, write(value))
-        out.append({"key": key, "label": label(key, value) if key else "Escribe la fórmula", "value": text, "kind": how, "wide": not key or key in _WIDE or how in ("json", "matrix") or len(text) > 28})
+        out.append({"key": key, "label": label(key, value, op) if key else "Escribe la fórmula", "value": text, "kind": how, "wide": not key or key in _WIDE or how in ("json", "matrix") or len(text) > 28})
     return out
 
 
-def build(model: object, texts: dict[str, str]) -> object:
+def build(model: object, texts: dict[str, str], op: str = "") -> object:
     """Lo escrito, como lo quiere el motor."""
     if not isinstance(model, dict):
         t = texts.get("", write(model)).strip()
@@ -167,7 +172,7 @@ def build(model: object, texts: dict[str, str]) -> object:
     for key, value in model.items():
         text = texts.get(key, write(value))
         if text.strip():
-            out[key] = read(text, value, label(key, value))
+            out[key] = read(text, value, label(key, value, op))
     return out
 
 
@@ -316,4 +321,4 @@ def statement(op: str, entry: object) -> str:  # noqa: C901 - un caso por forma 
     return ""
 
 
-__all__ = ["LABELS", "build", "fields", "kind", "label", "matrix_tex", "raw", "read", "split", "statement", "tex", "write"]
+__all__ = ["LABELS", "build", "fields", "kind", "label", "matrix_tex", "named", "raw", "read", "split", "statement", "tex", "write"]

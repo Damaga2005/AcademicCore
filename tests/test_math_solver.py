@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import pytest
 
 from academic_core.application import math_catalog as K
@@ -46,7 +47,7 @@ def test_searching_the_name_goes_first_and_nonsense_finds_nothing():
     ("límite de sen(x)/x cuando x→0", "limite", "1"), (r"\lim_{x \to 0} \frac{\sin x}{x}", "limite", "1"), ("límite de 1/x cuando x tiende a 0 por la derecha", "limite", "+∞"), ("x^2 − 3x + 2 = 0", "resolver", "x = 1"), ("1,5*x+2 = 5", "resolver", "x = 2"),
     ("autovalores de [2 1; 1 2]", "lineal", "λ = 1, 3"), ("inversa de [1 2; 3 4]", "lineal", "[-2, 1; 3/2, -1/2]"), ("[1 2; 3 4]", "lineal", "-2"), (r"\begin{pmatrix}1&2\\3&4\end{pmatrix}", "lineal", "-2"), ("y' = y^2", "edo", "y = -1/(C + t)"), ("(1+i)^2", "complejo", "2i"),
     ("sqrt(8)+sqrt(2)", "simplificar", "3·√2"), ("1/3+1/4", "simplificar", "7/12"), ("sen(x) > 1/2", "resolver_inequidad", None), ("taylor de exp(x) en 0 de orden 4", "taylor", None), ("factoriza x^3-1", "factorizar", "(x - 1)·(x² + x + 1)"), ("serie de 1/n^2", "serie", None),
-    ("media de 2, 4, 4, 5", "estadistica", "4"), ("y = x^3-3x", "estudio", None), ("A = [1 2; 3 4];\ndet(A)", "matlab", None), ("gradiente de x^2*y", "gradiente", "2·x·y"), ("transformada de laplace de t*exp(-2*t)", "laplace", None),
+    ("media de 2, 4, 4, 5", "estadistica", "15/4"), ("y = x^3-3x", "estudio", None), ("A = [1 2; 3 4];\ndet(A)", "matlab", None), ("gradiente de x^2*y", "gradiente", "2·x·y"), ("transformada de laplace de t*exp(-2*t)", "laplace", None),
 ])
 def test_what_is_typed_is_understood_and_solved(text, op, answer):
     g = D.detect(text)[0]
@@ -194,3 +195,12 @@ def test_results_are_written_for_people():
                 if re.search(r"\b(minimo|optimo|region|condicion|regresion|sim|ciclico|verdict)\b", r["label"]) or (op not in ("matlab", "octave", "cotas") and re.search(r"\+ -\w|\{'|\d,\d{13}|(?<![\d,])\d+,0(?!\d)", r["text"])):
                     bad.append((op, name, r["label"], r["text"][:80]))
     assert not bad
+
+
+def test_the_fields_never_show_an_internal_name():
+    """«cov_xy», «mu0» o «lambda_a» son nombres del programa, no de un libro."""
+    for op in K.shown():
+        for name, entry in K.examples(op):
+            for f in E.fields(entry, op=op):
+                assert "_" not in f["label"] and not re.fullmatch(r"(?:mu|sigma|lambda|eps|alpha|theta|omega)\d*", f["label"]), (op, name, f["label"])
+    assert E.named("mu0") == "μ₀" and E.named("lambda_a") == "λₐ" and E.named("G_dB") == "G (dB)" and E.named("mu0", "contraste") == "Media supuesta" and E.named("C0", "finanzas") == "Capital inicial"

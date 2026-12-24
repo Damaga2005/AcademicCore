@@ -13,11 +13,13 @@ from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import _finalizar, con_discrepancia
 from academic_core.domain.circuits.mathlab.trace import VERIFICACION, Trace
 
-_CALCULOS = "dos_puntos, tres_puntos, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, conica"
+_CALCULOS = "dos_puntos, punto_pendiente, tres_puntos, cuatro_puntos, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, conica"
 
 #: cálculo → (qué se hace, por qué)
 _METODOS = {
     "dos_puntos": ("Se resta un punto del otro", "la diferencia es el vector que lleva de uno a otro: da la dirección de la recta y, con su módulo, la distancia"),
+    "punto_pendiente": ("Se escribe la recta con el punto y la pendiente", "y − y₀ = m·(x − x₀) pasa por el punto y sube m por cada unidad que avanza"),
+    "cuatro_puntos": ("Se toman tres aristas que salen del mismo vértice", "su producto mixto es, sin el signo, seis veces el volumen del tetraedro"),
     "tres_puntos": ("Se toman dos lados del triángulo como vectores", "su producto vectorial es perpendicular a los dos y su módulo es el doble del área"),
     "punto_recta": ("Se usa el vector normal de la recta", "la distancia se mide en perpendicular, y los coeficientes de x e y dan esa dirección"),
     "punto_plano": ("Se usa el vector normal del plano", "la distancia se mide en perpendicular, y los coeficientes de x, y, z dan esa dirección"),
@@ -51,6 +53,12 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
     if calculo == "dos_puntos":
         out = G.dos_puntos(pt("A"), pt("B"), trace)
         detalle = "los puntos cumplen la ecuación"
+    elif calculo == "punto_pendiente":
+        out = G.punto_pendiente(pt("P"), dato("m"), trace)
+        detalle = "el punto cumple la ecuación"
+    elif calculo == "cuatro_puntos":
+        out = G.cuatro_puntos(pt("A"), pt("B"), pt("C"), pt("D"), trace)
+        detalle = "un tercio del área de la base por la altura da el mismo volumen"
     elif calculo == "tres_puntos":
         out = G.tres_puntos(pt("A"), pt("B"), pt("C"), trace)
         detalle = "los tres puntos cumplen la ecuación"

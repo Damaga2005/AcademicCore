@@ -7,7 +7,7 @@ import re
 from decimal import Decimal
 
 from academic_core.application.math_catalog import plain
-from academic_core.application.math_phrases_base import VEC, Guess, body, number, var, vector
+from academic_core.application.math_phrases_base import VEC, Guess, body, letters, number, var, vector
 
 _N = r"[-+]?\d+(?:[.,]\d+)?(?:/\d+)?"
 _COUNT = {"un": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10}
@@ -129,6 +129,98 @@ def _interest(g: dict) -> list[Guess]:
     return [Guess("finanzas", {"calculo": "interes", "C0": _value(g["c"]), "r": r, "t": _value(g["t"]), "modo": mode}, f"Interés {mode}, anual")]
 
 
+def _theorem(which: str, why: str):
+    return lambda g: [Guess("teorema", {"teorema": which, "expr": body(g["f"]), "a": g["a"], "b": g["b"]}, why)]
+
+
+def _taylor_error(g: dict) -> list[Guess]:
+    f = body(g["f"])
+    return [Guess("taylor", {"expr": f, "var": var(f), "centro": g.get("c") or "0", "orden": int(g["n"]), "x0": g["a"]}, "El error de un polinomio de Taylor, acotado con el resto de Lagrange")]
+
+
+def _sum(g: dict) -> list[Guess]:
+    f = body(g["f"])
+    end = "oo" if plain(g["b"]) in ("infinito", "infinity", "oo", "∞", "inf") else g["b"]
+    k = var(f)
+    if end == "oo":
+        return [Guess("serie", {"calculo": "suma", "termino": f, "n0": number(g["a"]) or 0}, "La suma de una serie")]
+    return [Guess("serie", {"calculo": "suma_finita", "termino": f, "desde": number(g["a"]) if number(g["a"]) is not None else g["a"], "hasta": number(end) if number(end) is not None else end, "var": k}, "Una suma con un número de términos")]
+
+
+def _telescoping(g: dict) -> list[Guess]:
+    return [Guess("serie", {"calculo": "suma", "termino": body(g["f"]), "n0": 1}, "La suma de una serie, desde n = 1")]
+
+
+def _power_series(g: dict) -> list[Guess]:
+    f = body(g["f"])
+    return [Guess("serie", {"calculo": "suma_potencias", "termino": f, "var": "n", "x": "x"}, "La suma de una serie de potencias")] if re.search(r"x\s*\^", f) and "n" in f else []
+
+
+def _sides(g: dict) -> list[Guess]:
+    return [Guess("triangulo", {k: _value(g[k]) for k in "abc"}, "Un triángulo por sus tres lados")]
+
+
+def _divisors(g: dict) -> list[Guess]:
+    return [Guess("modular", {"calculo": "divisores", "n": int(g["n"])}, "Los divisores de un número")]
+
+
+def _primes(g: dict) -> list[Guess]:
+    return [Guess("modular", {"calculo": "primos", "n": int(g["n"])}, "Los números primos hasta uno dado")]
+
+
+def _conditional(g: dict) -> list[Guess]:
+    """P(A|B) con los datos que se den: P(A), P(B), P(A∩B), P(B|A)."""
+    data = {re.sub(r"\s", "", m[1]).replace("^", "∩").replace("n", "∩").upper(): _value(m[2]) for m in re.finditer(r"p\s*\(([^()]*)\)\s*=\s*([-+\d.,/]*\d)", plain(g["data"]))}
+    left = re.sub(r"p\s*\([^()]*\)\s*=\s*[-+\d.,/]*\d|\by\b|[,;\s]", "", plain(g["data"]))
+    return [Guess("probabilidad", {"calculo": "condicionada", "datos": data}, "Las probabilidades de dos sucesos")] if data and not left else []
+
+
+def _double_root(g: dict) -> list[Guess]:
+    f, m = body(g["f"]), g["m"]
+    rest = [v for v in letters(f) if v != m]
+    return [Guess("polinomios", {"calculo": "discriminante", "ecuacion": f, "var": rest[0], "letra": m}, "Qué valores de una letra dan una solución doble, dos o ninguna")] if len(rest) == 1 and m in letters(f) else []
+
+
+_WHERE = r"(?:si|para|cuando|if|,|;|en)"
+
+
+def pieces(text: str) -> list[list[str]]:
+    """«x+1 si x<1, x^2 si x>=1» → [["x+1", "x<1"], ["x^2", "x>=1"]]."""
+    t = re.sub(r"^[{\[(]\s*(?=.*[}\])]$)|(?<=.)[}\]]$", "", text.strip())
+    out = []
+    for part in re.split(r"\s*[,;]\s*(?:y\s+)?(?=[^,;]*\s(?:si|para|cuando|en otro caso|en el resto|if)\s?)|\s+y\s+(?=[^,;]*\s(?:si|para|cuando|en otro caso|en el resto|if)\s?)", t):
+        if m := re.fullmatch(r"(.+?)\s*,?\s+(?:si|para|cuando|if)\s+(.+)", part):
+            out.append([m[1].strip(), m[2].strip()])
+        elif m := re.fullmatch(r"(.+?)\s*,?\s+(?:en otro caso|en el resto|otherwise)", part):
+            out.append([m[1].strip(), "resto"])
+        else:
+            return []
+    return out if len(out) > 1 and all(re.search(r"[<>=≠]|^resto$", c) for _f, c in out) else []
+
+
+def _by_pieces(g: dict) -> list[Guess]:
+    parts = pieces(body(g["f"]))
+    if not parts:
+        return []
+    x = (letters(re.sub(r"[^a-z]", " ", " ".join(c for _f, c in parts if c != "resto").lower())) or ["x"])[0]
+    named = [w for w in re.findall(r"\b[a-z]\b", g.get("k") or "") if w != "y" or x != "x"]
+    others = [v for v in letters(" , ".join(f for f, _c in parts)) if v != x]
+    unknown = named or others
+    if any(v not in unknown for v in others):
+        return []
+    smooth = "derivable" in plain(g.get("what") or "")
+    written = "; ".join(f"{f} en otro caso" if c == "resto" else f"{f} si {c}" for f, c in parts).replace("≤", "<=").replace("≥", ">=")
+    return [Guess("a_trozos", {"trozos": written, "var": x, **({"parametros": unknown, "derivable": smooth} if unknown else {})}, "Una función a trozos: si es continua y derivable" if not unknown else "Los valores que hacen " + ("derivable" if smooth else "continua") + " una función a trozos")]
+
+
+def _change_basis(g: dict) -> list[Guess]:
+    old, new = ([vector(v) for v in re.findall(VEC, g.get(k) or "")] for k in ("b1", "b2"))
+    v = vector(g["v"])
+    n = len(v)
+    old = old or [[int(i == j) for j in range(n)] for i in range(n)]
+    return [Guess("espacios", {"calculo": "cambio_base", "coords": v, "B1": old, "B2": new}, "Las coordenadas de un vector en otra base")] if len(new) == n and all(len(b) == n for b in (*old, *new)) else []
+
+
 def _made(template: str, why: str):
     return lambda g: [Guess("simplificar", template.format(**{k: body(v) for k, v in g.items()}), why)]
 
@@ -177,8 +269,39 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:resuelve |raices (?:complejas )?de |soluciones (?:complejas )?de )?(?P<f>(?=[^a-y]*z)[^a-y<>]+=[^a-y<>]+)", _complex_equation),
     (r"(?:raices|soluciones) complejas\s+(?:de |del )?(?:la ecuacion |el polinomio |polinomio )?(?P<f>[^<>]+)", _complex_equation),
     (r"(?:resuelve |soluciones de |raices de )?(?P<f>[^<>]+?)\s+en (?:los (?:numeros )?complejos|c|ℂ)", _complex_equation),
-    (r"(?:desarrollo en serie|desarrolla en serie|serie de potencias|desarrollo)\s+(?:de potencias )?(?:de |del )?(?P<f>[^=]+)", _taylor),
+    (r"(?:desarrollo en serie|desarrolla en serie|serie de potencias|desarrollo)\s+(?:de potencias )?(?:de |del )?(?!sum\b|∑|Σ)(?P<f>[^=]+)", _taylor),
     (r"resto\s+(?:de |al |de la division de )?(?:dividir )?(?P<f>[^ ].*[a-z].*?)\s+(?:entre|por)\s+(?P<g>.+)", _remainder),
+    (r"(?:halla |calcula |encuentra |determina )?(?:el |los |para que )?(?:valor(?:es)? )?(?:de )?(?P<m>[a-z])\s+(?:para que|tal que|tales que|si)\s+(?:la ecuacion )?(?P<f>[^=]+=[^=]+?)\s+(?:tenga|tiene|tengan)\s+(?:una |dos |un )?(?:sola |unica )?(?:solucion(?:es)?|raiz|raices)(?:\s+(?:doble|unica|reales?|distintas|reales distintas|iguales|reales e iguales))*", _double_root),
+    (r"(?:discute|estudia)(?: segun)?(?: los valores de| el valor de)?\s+(?P<m>[a-z])\s+(?:la ecuacion|las soluciones de|el numero de soluciones de)\s+(?P<f>[^=]+=[^=]+)", _double_root),
+    (r"(?:halla |calcula |encuentra |determina )?(?:el |los )?(?:valor(?:es)? )?(?:de )?(?P<k>[a-z](?:\s*(?:,|y|e)\s*[a-z])*)\s+(?:para que|tal que|tales que)\s+(?P<f>.+?)\s+(?:sea|es)\s+(?P<what>continua|derivable|continua y derivable)(?: en .*)?", _by_pieces),
+    (r"(?:estudia |calcula |di |analiza )?(?:la )?(?:continuidad(?: y (?:la )?derivabilidad)?|derivabilidad)\s+(?:de |del? la funcion )?(?P<f>.+\s(?:si|para|cuando|if)\s.+)", _by_pieces),
+    (r"(?P<f>.+\s(?:si|para|cuando|if)\s.+)", _by_pieces),
+    (r"(?:estudia |calcula |analiza )?(?:la )?(?:continuidad(?: y (?:la )?derivabilidad)?|derivabilidad|discontinuidades)\s+(?:de |del? la funcion )?(?P<f>[^<>]+?)(?:\s+en\s+x\s*=\s*N)?", lambda g: [Guess("diferenciabilidad", {"calculo": "global", "expr": body(g["f"]), "var": var(body(g["f"]))}, "Dónde es continua y derivable una función")]),
+    (r"(?:la )?(?:regla de la cadena|derivada por la regla de la cadena)\s+(?:de |para |en |a |con )?(?P<f>.+)", lambda g: [Guess("derivar", {"expr": body(g["f"]), "var": var(body(g["f"]))}, "Una derivada")]),
+    (r"(?:optimiza|maximiza|minimiza|optimizar|maximizar|minimizar)\s+(?:la funcion )?(?P<f>[^=<>]+)", lambda g: [Guess("estudio", {"expr": body(g["f"]), "pide": "extremos"}, "Los máximos y mínimos de una función")] if len(letters(body(g["f"]))) == 1 else []),
+    (r"(?:la )?convolucion\s+(?:de |entre )?(?P<f>.+?)\s+(?:y|con|\*)\s+(?P<g>.+)", lambda g: [Guess("edo", {"calculo": "convolucion", "f": body(g["f"]), "g": body(g["g"])}, "La convolución de dos señales, desde t = 0")]),
+    (r"(?:transformada de )?laplace\s+(?:de )?(?:la )?(?:funcion )?(?:escalon|de heaviside)(?: unitario)?\s+(?P<f>.+)", lambda g: [Guess("laplace", body(g["f"]), "Una transformada de Laplace")]),
+    (rf"(?:cambio de base|cambia de base|coordenadas)\s+(?:de |del vector |del |el vector )?(?P<v>{VEC})\s*(?:,|de la base (?P<b1>.+?))?\s*(?:a|en|respecto (?:de|a))\s+(?:la )?(?:base )?(?P<b2>.+)", _change_basis),
+    (rf"(?:teorema de )?rolle\s+(?:para |de |a |con )?(?P<f>.+?){_IN}", _theorem("rolle", "El teorema de Rolle")),
+    (rf"(?:calcula )?(?:el )?valor medio (?:de |del? la funcion )(?P<f>.+?){_IN}", lambda g: [Guess("aplicacion_integral", {"tipo": "valor_medio", "f": body(g["f"]), "a": g["a"], "b": g["b"]}, "El valor medio de una función en un intervalo")]),
+    (rf"teorema (?:del |de )?(?:valor medio|lagrange|incrementos finitos)\s+(?:para |de |a |con )?(?P<f>.+?){_IN}", _theorem("valor_medio", "El teorema del valor medio")),
+    (rf"(?:teorema de )?bolzano\s+(?:para |de |a |con )?(?P<f>.+?){_IN}", _theorem("bolzano", "El teorema de Bolzano")),
+    (r"error de (?:taylor|maclaurin)\s+(?:de )?(?P<f>.+?)\s+(?:de )?(?:orden|grado)\s+(?P<n>\d+)\s+(?:en|para)\s+(?:x\s*=\s*)?(?P<a>N)", _taylor_error),
+    (r"(?:sum|suma|sumatorio|∑|Σ)\s+(?:de )?(?P<f>.+?),?\s+(?:from|desde|de)\s+(?:[a-z]\s*=\s*)?(?P<a>\d+|[a-z])\s+(?:to|hasta|a)\s+(?P<b>\w+|∞)", _sum),
+    (r"suma telescopica\s+(?:de )?(?P<f>.+)", _telescoping),
+    (r"(?:suma de la )?serie de potencias\s+(?:sum |de |∑\s*|Σ\s*)?(?P<f>[^=]*n[^=]*)", _power_series),
+    (r"triangulo\s+(?:de |con )lados\s+(?P<a>N)\s*,?\s+(?P<b>N)\s*(?:,|y)?\s*(?P<c>N)", _sides),
+    (r"(?:los )?divisores\s+de\s+(?P<n>\d+)", _divisors),
+    (r"(?:los )?(?:numeros )?primos\s+(?:hasta(?: el)?|menores (?:o iguales )?(?:que|de|a))\s+(?P<n>\d+)", _primes),
+    (r"(?:calcula |la )*(?:probabilidad )?p\s*\([^()]*\)\s*,?\s*(?:si|con|sabiendo que|dados)\s+(?P<data>p\s*\(.+)", _conditional),
+    (r"(?P<w>seno|coseno|tangente)\s+de\s+(?P<a>N)\s*(?:grados|º)", lambda g: [Guess("simplificar", f"{ {'s': 'sin', 'c': 'cos', 't': 'tan'}[g['w'][0].lower()] }({g['a']}*pi/180)", "La razón de un ángulo en grados")]),
+    (r"(?:saca |sacar )?factor comun\s+(?:de |en |a )?(?P<f>.+)", lambda g: [Guess("factorizar", {"expr": body(g["f"]), "var": var(body(g["f"]))}, "Sacar factor común")]),
+    (r"(?:simplifica |calcula )?raiz (?:cuadrada )?de\s+(?P<a>\d+)", _made("sqrt({a})", "Una raíz cuadrada")),
+    (r"(?:simplifica |calcula )?raiz cubica de\s+(?P<a>-?\d+)", _made("root({a},3)", "Una raíz cúbica")),
+    (r"area del? (?:un )?circulo\s+de radio\s+(?P<a>[^ ]+)", _made("pi*({a})^2", "El área de un círculo, π·r²")),
+    (r"(?:longitud de (?:la |una )?circunferencia|perimetro del? (?:un )?circulo)\s+de radio\s+(?P<a>[^ ]+)", _made("2*pi*({a})", "La longitud de una circunferencia, 2π·r")),
+    (r"volumen de (?:la |una )?esfera\s+de radio\s+(?P<a>[^ ]+)", _made("4/3*pi*({a})^3", "El volumen de una esfera, 4/3·π·r³")),
+    (r"(?:area|superficie) de (?:la |una )?esfera\s+de radio\s+(?P<a>[^ ]+)", _made("4*pi*({a})^2", "La superficie de una esfera, 4π·r²")),
     (r"(?:probabilidad de )?(?:sacar |obtener |que salga |que sumen )?(?:una )?(?:suma |sumar )?(?:de )?(?P<s>\d+)\s+(?:al lanzar|con|al tirar|lanzando|tirando)\s+(?P<n>\w+)\s+dados?", _dice),
     (r"(?P<w>combinaciones|variaciones)\s+(?P<rep>con repeticion\s+)?de\s+(?P<n>\d+)\s+(?:elementos\s+)?(?:tomad[oa]s\s+)?(?:de\s+(?P<k>\d+)\s+en\s+\d+|en grupos de\s+\d+)", _taken),
     (r"interes\s+(?P<w>compuesto|simple)\s+(?:de |para |con )?(?P<c>N)\s*(?:€|euros)?\s+al\s+(?P<r>N)\s*(?:%|por ciento)\s*(?:anual\s+)?(?:durante|en|a)\s+(?P<t>N)\s+a[nñ]os?", _interest),

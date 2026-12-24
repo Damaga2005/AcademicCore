@@ -253,6 +253,10 @@ def _inversa(funcion: str, valor) -> tuple[mx.Expr, bool, str]:
         k_negativo = _indice_notable(funcion, mx.Neg(expresion))
         if k_negativo is not None:
             return mx.Neg(D.punto_pi(k_negativo).expr()), True, ""
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    if mx.exact_value(expresion) is None and (arco := valores_exactos.arco(funcion, expresion)) is not None:
+        return arco, True, ""
     if mx.exact_value(expresion) is not None:
         nota = (f"{funcion}({mx.text(expresion)}) no es un ángulo notable: se deja "
                 "como expresión exacta y no como decimal (§5.4)")

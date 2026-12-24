@@ -10,7 +10,7 @@ from fractions import Fraction
 from math import isqrt
 
 from academic_core.domain.circuits.mathlab import expresiones_ast as A
-from academic_core.domain.circuits.mathlab import mvexpr_walk, trig_base
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion, mvexpr_walk, trig_base
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 _n = A.Num
@@ -181,7 +181,12 @@ def exactos(e: A.Expr) -> A.Expr:
     if isinstance(e, A.Neg):
         return A.Neg(exactos(e.arg))
     if isinstance(e, A.Pow):
-        return A.Pow(exactos(e.base), exactos(e.exponent))
+        b, k = exactos(e.base), exactos(e.exponent)
+        if isinstance(b, A.Num) and isinstance(k, A.Num) and k.value.denominator == 1 and abs(k.value) <= 60 and (b.value or k.value > 0):
+            v = b.value ** int(k.value)                     # 2¹⁰ = 1024
+            if max(abs(v.numerator), v.denominator) < 10**15:
+                return _n(v)
+        return A.Pow(b, k)
     if isinstance(e, A.Root):
         return _saca(A.Root(e.degree, exactos(e.radicand)))
     if isinstance(e, A.Call) and len(e.args) == 1:
@@ -195,6 +200,59 @@ def exactos(e: A.Expr) -> A.Expr:
                 return v
         return A.Call(e.name, (exactos(u),))
     return e
+
+
+def sin_fraccion_abajo(e: A.Expr) -> A.Expr:
+    """1/(3/8·π) → 8/(3·π): el número de abajo, si es una fracción, sube del revés."""
+    if not isinstance(e, A.Div):
+        return e
+
+    def parte(x: A.Expr) -> tuple[Fraction, A.Expr | None]:
+        if isinstance(x, A.Num):
+            return Fraction(x.value), None
+        if isinstance(x, A.Mul) and isinstance(x.left, A.Num):
+            return Fraction(x.left.value), x.right
+        return Fraction(1), x
+    (a, u), (b, v) = parte(e.left), parte(e.right)
+    if b.denominator == 1 and (u is not None or a.denominator == 1) or not b or v is None:
+        return e
+    k = a / b
+    arriba = _n(Fraction(k.numerator)) if u is None else u if k.numerator == 1 else A.Mul(_n(Fraction(k.numerator)), u)
+    return A.Div(arriba, v if k.denominator == 1 else A.Mul(_n(Fraction(k.denominator)), v))
+
+
+def en_corto(e: A.Expr) -> A.Expr:
+    """Lo que da «simplificar», si es lo mismo; si algo falla, como estaba."""
+    from academic_core.domain.circuits.mathlab import contrato as C
+
+    try:
+        r = C.calcular(C.Peticion("simplificar", {"expr": mvexpr_presentacion.text(e)}))
+    except Exception:  # noqa: BLE001 - se queda como estaba
+        return e
+    return r.exacto_expr if isinstance(r.exacto_expr, A.Expr) and r.sello.verdict != "discrepa" else e
+
+
+def arco(funcion: str, valor: A.Expr) -> A.Expr | None:
+    """El ángulo k·π cuyo seno, coseno o tangente es ese número, si es uno de los de la tabla: arccos(√(1/2 − √3/4)) = 5π/12. Se compara el cuadrado, que es exacto, y el signo."""
+    from math import acos, asin, atan, pi
+
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales, numeros_con_raices
+
+    v = mvexpr_evaluacion_especiales.valor_real(valor, {}) if not mvexpr_walk.variables(valor) else None
+    if v is None or funcion != "tan" and abs(v) > 1:
+        return None
+    x = {"sin": asin, "cos": acos, "tan": atan}[funcion](v) / pi
+    k = Fraction(x).limit_denominator(12)
+    if abs(float(k) - x) > 1e-12 or (exacto := _angulo(funcion, k)) is None:
+        return None
+    a, b = (numeros_con_raices.leer(_al_cuadrado(t)) for t in (valor, exacto))
+    if a is None or a != b:
+        return None
+    return A.Neg(_por_pi(-k)) if k < 0 else _por_pi(k)
+
+
+def _por_pi(k: Fraction) -> A.Expr:
+    return A.Const("pi") if k == 1 else A.Mul(_n(k), A.Const("pi"))
 
 
 def aplica(e: A.Expr, trace: Trace) -> A.Expr:

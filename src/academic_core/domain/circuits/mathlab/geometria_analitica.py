@@ -238,6 +238,41 @@ def dos_puntos(a: Punto, b: Punto, trace: Trace) -> dict[str, str]:
     return out | {"Vector director": escrito(d), "Distancia": con_decimal(largo), "Punto medio": escrito(medio)}
 
 
+def punto_pendiente(p: Punto, m: object, trace: Trace) -> dict[str, str]:
+    if len(p) != 2:
+        raise _mal("el punto lleva dos coordenadas")
+    try:
+        k = Fraction(str(m).strip().replace(",", "."))
+    except (ValueError, ZeroDivisionError):
+        raise _mal("la pendiente tiene que ser un número") from None
+    trace.regla("geometria.punto_pendiente", "Recta que pasa por el punto con esa pendiente", after=f"y - ({p[1]}) = {k}*(x - ({p[0]}))")
+    r = lineal((k, Fraction(-1)), p[1] - k * p[0])
+    if r.en(p) or r.en((p[0] + 1, p[1] + k)):
+        raise discrepa("la recta no pasa por el punto")
+    trace.verificacion("geometria.pasa", "El punto cumple la ecuación, y al avanzar 1 en x la recta sube la pendiente")
+    out = {"Recta": explicita(r), "Ecuación general": r.texto(), "Corte con el eje Y": escrito((Fraction(0), p[1] - k * p[0]))}
+    return out | ({"Corte con el eje X": escrito((p[0] - p[1] / k, Fraction(0)))} if k else {})
+
+
+def cuatro_puntos(a: Punto, b: Punto, c: Punto, d: Punto, trace: Trace) -> dict[str, str]:
+    if {len(p) for p in (a, b, c, d)} != {3}:
+        raise _mal("los cuatro puntos llevan tres coordenadas")
+    u, v, w = menos(b, a), menos(c, a), menos(d, a)
+    n = vectorial(u, v)
+    mixto = escalar(n, w)
+    trace.regla("geometria.aristas", f"Aristas desde A: {escrito(u)}, {escrito(v)}, {escrito(w)}")
+    trace.regla("geometria.mixto", f"Producto mixto: {mixto}", why="el volumen del paralelepípedo que forman las tres aristas")
+    if not mixto:
+        return {"Volumen": "0", "Los cuatro puntos": "están en un mismo plano"}
+    # segundo camino: base BCD y la altura desde A
+    m = vectorial(menos(c, b), menos(d, b))
+    if abs(escalar(m, menos(a, b))) != abs(mixto):
+        raise discrepa("el volumen cambia al tomar otra cara como base")
+    trace.verificacion("geometria.otra_base", "Con otra cara de base sale el mismo volumen")
+    area = raiz(escalar(n, n) / 4)
+    return {"Volumen": str(abs(mixto) / 6), "Volumen del paralelepípedo": str(abs(mixto)), "Área de la base ABC": con_decimal(area), "Altura desde D": con_decimal(raiz(mixto * mixto / escalar(n, n)))}
+
+
 def tres_puntos(a: Punto, b: Punto, c: Punto, trace: Trace) -> dict[str, str]:
     _distintos(a, b, c)
     u, v = menos(b, a), menos(c, a)

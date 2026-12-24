@@ -129,6 +129,9 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
         grados = math.degrees(float(mvexpr_evaluacion_especiales.valor_real(angulo, {})))
         exacto = {"Argumento": f"{mvexpr_presentacion.pretty(angulo)}", "En grados": f"{grados:.10g}°"}
         hipotesis.append("el argumento es el principal, en (−π, π]; sumar vueltas enteras da el mismo número")
+    elif forma == "partes":
+        exacto = {"Parte real": mvexpr_presentacion.pretty(numeros_complejos_base._fuerte(numero.real)), "Parte imaginaria": mvexpr_presentacion.pretty(numeros_complejos_base._fuerte(numero.imag))}
+        hipotesis.append("la parte imaginaria es el número que acompaña a i, sin la i")
     elif forma == "conjugado":
         exacto = numeros_complejos_base.Complejo(numero.real, numeros_complejos_base._fuerte(expresiones_ast.Neg(numero.imag))).texto()
         hipotesis.append("el conjugado cambia el signo de la parte imaginaria")

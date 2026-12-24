@@ -83,17 +83,25 @@ class ResultadoLaurent:
     sello: V.Seal
 
     def texto(self) -> str:
-        terminos = []
-        for t in self.parte_principal:
-            terminos.append(f"{mx.pretty(t.coeficiente)}/({self.var} - {mx.pretty(self.centro)})^{abs(t.potencia)}")
-        for t in self.parte_analitica:
-            if t.potencia == 0:
-                terminos.append(f"{mx.pretty(t.coeficiente)}")
-            elif t.potencia == 1:
-                terminos.append(f"{mx.pretty(t.coeficiente)}*({self.var} - {mx.pretty(self.centro)})")
+        """−1/z − 1 − z − z²: con el signo entre términos y sin «^1» ni «1·»."""
+        z = mx.Sym(self.var)
+        base = z if mx.exact_value(self.centro) == 0 else mx.Add(z, self.centro.arg) if isinstance(self.centro, mx.Neg) else mx.Sub(z, self.centro)
+        salida = ""
+        for t in [*self.parte_principal, *self.parte_analitica]:
+            c, k = t.coeficiente, abs(t.potencia)
+            v = mx.exact_value(c)
+            menos = v < 0 if v is not None else isinstance(c, mx.Neg)
+            c = mx.Num(abs(v)) if v is not None else c.arg if isinstance(c, mx.Neg) else c
+            potencia = base if k == 1 else mx.Pow(base, mx.Num(Fraction(k)))
+            if t.potencia < 0:
+                e = mx.Div(mx.Num(Fraction(v.numerator if v >= 0 else -v.numerator)), potencia if v.denominator == 1 else mx.Mul(mx.Num(Fraction(v.denominator)), potencia)) if v is not None else mx.Div(c, potencia)
             else:
-                terminos.append(f"{mx.pretty(t.coeficiente)}*({self.var} - {mx.pretty(self.centro)})^{t.potencia}")
-        return " + ".join(terminos) or "0"
+                e = c if not k else potencia if v is not None and abs(v) == 1 else mx.Mul(c, potencia)
+            texto = mx.pretty(e)
+            if isinstance(e, (mx.Add, mx.Sub)) and menos:
+                texto = f"({texto})"
+            salida += (" - " if menos else " + ") + texto if salida else ("-" if menos else "") + texto
+        return salida or "0"
 
 
 @dataclass(frozen=True)
@@ -397,7 +405,7 @@ def residuo(expr: mx.Expr | str, var: str = "z", polo: mx.Expr | str = "0",
 
 
 def serie_laurent(expr: mx.Expr | str, var: str = "z", centro: mx.Expr | str = "0",
-                  orden_neg: int = 2, orden_pos: int = 3,
+                  orden_neg: int | None = 2, orden_pos: int = 3,
                   trace: Trace | None = None) -> ResultadoLaurent:
     """Términos de la serie de Laurent de f en torno a ``centro``, de grado
     −orden_neg a +orden_pos, exactos y comprobados por la fórmula de Cauchy."""
@@ -406,13 +414,13 @@ def serie_laurent(expr: mx.Expr | str, var: str = "z", centro: mx.Expr | str = "
     z0 = _a_expr(centro)
     trace.regla("laurent.planteamiento",
                 f"Serie de Laurent de {mx.text(f)} en {var}₀ = {mx.text(z0)} "
-                f"[-{orden_neg} .. +{orden_pos}]",
+                + (f"[-{orden_neg} .. +{orden_pos}]" if orden_neg is not None else f"hasta el grado {orden_pos}"),
                 why="Desarrollo de singularidades aisladas en corona circular")
     trace.metodo("laurent.desarrollo", f"cambio {var} = {mx.text(z0)} + u y serie exacta en u",
                  why="la serie se compone con las de las funciones elementales; no "
                      "depende de que el denominador tenga una forma concreta")
     m, coefs = _coeficientes_laurent(f, var, z0, orden_pos)
-    if m < -orden_neg:
+    if orden_neg is not None and m < -orden_neg:
         raise _no(f"el polo es de orden {-m} > orden_neg = {orden_neg}: la parte "
                   f"principal quedaría truncada; pide orden_neg ≥ {-m}")
     principal: list[TerminoLaurent] = []

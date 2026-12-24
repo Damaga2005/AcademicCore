@@ -191,10 +191,20 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
         grafica = _grafica_area_entre(f, g, var, a, b)
     elif tipo == "volumen":
         r = CX.volumen_revolucion(f, var, a, b, str(e.get("eje", "x")), trace)
+    elif tipo == "centroide":
+        g = _expr(str(e.get("g") or "0"))
+        _una_variable(g, var, "g")
+        area, x, y = CX.centroide(f, g, var, a, b, trace)
+        bien = all(v.exacto is None or abs(float(mvexpr_evaluacion_especiales.valor_real(v.exacto, {})) - v.aproximado) < 1e-7 * max(1.0, abs(v.aproximado)) for v in (area, x, y))
+        exactas = all(v.exacto is not None for v in (area, x, y))
+        out = {n: v.exacto if v.exacto is not None else f"≈ {v.aproximado:.10g}" for n, v in (("x del centro", x), ("y del centro", y), ("Área", area))}
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.DISCREPANT if not bien else V.VERIFIED if exactas else V.NUMERIC_ONLY, "Barrow frente a Simpson", ""), grafica=_grafica_area_entre(f, g, var, a, b))
+    elif tipo == "valor_medio":
+        r = CX.valor_medio(f, var, a, b, trace)
     elif tipo == "longitud":
         r = CX.longitud_arco(f, var, a, b, trace)
     else:
-        raise C.error("BAD_INPUT", "tipo = area | volumen | longitud")
+        raise C.error("BAD_INPUT", "tipo = area | volumen | longitud | valor_medio | centroide")
     if r.exacto is None:
         sello = V.Seal(V.NUMERIC_ONLY, "Simpson con 4000 subintervalos", r.texto())
     else:

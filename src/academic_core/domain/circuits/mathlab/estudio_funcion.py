@@ -205,15 +205,18 @@ def estudiar(e: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
         rb = tramo.b if (tramo.b is not None and b <= T + 1e-12) else RZ.Raiz(Texpr, T)
         return Tramo(ra, rb, tramo.cerrado_a and ra is tramo.a, tramo.cerrado_b and rb is tramo.b)
     if T is not None:
-        piezas = [recorta(t) for t in dom.tramos]
-        est.dominio_texto = (" ∪ ".join(p.texto() for p in piezas if p is not None)
-                             + f" y sus traslados k·{mvexpr_presentacion.pretty(Texpr)}")
+        piezas = [p for p in map(recorta, dom.tramos) if p is not None]
+        if len(dom.tramos) == 1 and dom.tramos[0].a is None and dom.tramos[0].b is None and not dom.puntos_aislados:
+            est.dominio_texto = "ℝ"
+        else:                                               # el 0 es del dominio aunque el periodo se corte ahí
+            piezas = [Tramo(p.a, p.b, p.cerrado_a or p.a.x == 0.0 and dom.contiene(0.0), p.cerrado_b) for p in piezas]
+            est.dominio_texto = " ∪ ".join(p.texto() for p in piezas) + f" y sus traslados k·{mvexpr_presentacion.pretty(Texpr)}"
         if periodo_cubierto:
             est.completo = True
             est.avisos = []
     # intercepts
     if dom.contiene(0.0):
-        est.cortes.append(f"eje Y en (0, {mvexpr_presentacion.pretty(_limpio(mvexpr_walk.substitute(e, var, expresiones_ast.Num(Fraction(0)))))})")
+        est.cortes.append(f"eje Y en (0, {mvexpr_presentacion.pretty(_f_en(e, var, RZ.Raiz(expresiones_ast.Num(Fraction(0)), 0.0)))})")
     ceros = _ceros_exactos(e, var)
     for r in ceros.raices:
         if dom.contiene(r.x) and en_periodo(r.x):

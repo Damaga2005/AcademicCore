@@ -12,6 +12,8 @@ import re
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
 from academic_core.application.math_phrases_base import AND as _AND, CURVE as _CURVE, VEC as _VEC, Guess, body as _body, letters as _letters, number as _int, readable, var as _var, vector as _vector
+from academic_core.application.math_phrases_curves import RULES as _CURVES
+from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
 from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
 from academic_core.application.math_phrases_numbers import RULES as _NUMBERS
 from academic_core.application.math_phrases_vectors import RULES as _VECTORS
@@ -132,7 +134,7 @@ def _extrema(g: dict) -> list[Guess]:
     if g.get("a"):
         return [Guess("extremos_absolutos", {"expr": f, "a": g["a"], "b": g["b"]}, "Los extremos en un intervalo cerrado")]
     names = _letters(f)
-    return [Guess("multivar", {"calculo": "criticos", "expr": f, "vars": names}, "Los puntos críticos")] if len(names) in (2, 3) else _study(g)
+    return [Guess("multivar", {"calculo": "criticos", "expr": f, "vars": names}, "Los puntos críticos")] if len(names) in (2, 3) else [Guess("estudio", {"expr": f, "var": _var(f), "pide": "extremos"}, "Los máximos y mínimos de una función")]
 
 
 def _wave(g: dict) -> list[Guess]:
@@ -265,7 +267,8 @@ def _limit_two(g: dict) -> list[Guess]:
 
 
 def _data(g: dict) -> list[Guess]:
-    return [Guess("estadistica", {"datos": [float(v) if "." in v else int(v) for v in re.findall(r"-?\d+(?:\.\d+)?", g["f"])]}, "Unos datos para resumir")]
+    asked = next((row for row, words in (("desviación", "desviacion"), ("varianza", "varianza"), ("mediana", "mediana"), ("moda", "moda"), ("media", "media"), ("q", "cuartiles")) if plain(g.get("what") or "").startswith(words)), "")
+    return [Guess("estadistica", ({"pide": asked} if asked else {}) | {"datos": [float(v) if "." in v else int(v) for v in re.findall(r"-?\d+(?:\.\d+)?", g["f"])]}, "Unos datos para resumir")]
 
 
 def _between(g: dict) -> list[Guess]:
@@ -375,6 +378,8 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
+    *_CURVES,
+    *_DISCRETE,
     *_GEOMETRY,
     *_VECTORS,
     *_NUMBERS,
@@ -386,7 +391,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"complet(?:a|ar|ando)\s+(?:el |los )?cuadrados?\s*(?:de |en |:)?\s*(?P<f>[^=]+)", _form("completar_cuadrado", "Completar el cuadrado")),
     (r"(?:la )?(?:funcion )?inversa\s+de\s+(?:la funcion )?(?P<f>(?!.*\[)(?!laplace|la transformada).+)", _inverse_function),
     (r"(?:composicion|componer|compuesta)\s+(?:de )?(?P<f>.+?)\s+(?:y|con)\s+(?P<g>.+)", _composed),
-    (r"racionaliza(?:r)?\s+(?P<f>.+)", lambda g: [Guess("simplificar", _body(g["f"]), "Quitar las raíces del denominador")]),
+    (r"racionaliza(?:r)?\s+(?P<f>.+)", lambda g: [Guess("transformar", {"expr": _body(g["f"]), "objetivo": "racionalizar"}, "Quitar las raíces del denominador")]),
     (r"(?:convierte|convertir|pasa(?:r)?|escribe)?\s*(?:el numero )?(?P<n>-?[0-9a-f]+)\s+(?:de |en )(?P<start>base \d+|binario|octal|decimal|hexadecimal|hex)\s+(?:a|en)\s+(?P<end>base \d+|binario|octal|decimal|hexadecimal|hex)", _base),
     (r"(?:convierte|convertir|pasa(?:r)?|escribe)?\s*(?:el numero )?(?P<n>-?\d+)\s+(?:a|en)\s+(?P<end>base \d+|binario|octal|hexadecimal|hex)", _base),
     (rf"(?:radio|intervalo)\s+(?:de convergencia\s+)?(?:de |del )?(?:la serie\s+)?(?:de |del )?(?:{_SIGMA}\s+)?(?:de )?(?P<f>.+)", _radius),
@@ -462,7 +467,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"(?:descompon(?:er)?|factoriza(?:cion)?|factorizar|factores primos)\s+(?:de |del |en factores primos )?(?:numero )?(?P<n>-?\d+)(?: en factores(?: primos)?)?", lambda g: [Guess("factorizar", {"expr": g["n"]}, "Los factores primos de un número")]),
     (r"lim(?:ite)?\w*\s*_?\s*\(?\s*\(\s*(?P<vars>[a-z]\s*,\s*[a-z])\s*\)\s*(?:→|tiende a)\s*\((?P<at>[^()]+)\)\s*\)?\s*(?:de )?(?P<f>.+)", _limit_two),
     (r"lim(?:ite)?\s+(?:de )?(?P<f>.+?),?\s+(?:cuando|si|en)\s+\(\s*(?P<vars>[a-z]\s*,\s*[a-z])\s*\)\s*(?:→|tiende a|=)\s*\((?P<at>[^()]+)\)", _limit_two),
-    (r"(?:media|varianza|mediana|moda|cuartiles|desviacion(?: tipica| estandar| media)?|estadisticas?)(?:\s+(?:y|e|media|varianza|mediana|moda|desviacion|tipica))*\s+(?:de |de los datos )?:?\s*(?P<f>[-\d.,; ]+)", _data),
+    (r"(?P<what>media|varianza|mediana|moda|cuartiles|desviacion(?: tipica| estandar| media)?|estadisticas?)(?:\s+(?:y|e|media|varianza|mediana|moda|desviacion|tipica))*\s+(?:de |de los datos )?:?\s*(?P<f>[-\d.,; ]+)", _data),
 )]
 _ASK = re.compile(r"^(?:(?:calcula|calcular|halla|hallar|encuentra|encontrar|obten|obtener|determina|determinar|dime|cual es|cuales son|cuanto (?:es|vale)|busca|escribe|da)\s+|(?:el|la|los|las)\s+)+")
 

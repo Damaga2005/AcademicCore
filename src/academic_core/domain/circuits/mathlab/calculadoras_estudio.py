@@ -149,7 +149,7 @@ def _grafica_estudio(f: expresiones_ast.Expr, var: str, est, n_puntos: int = 240
 
 def _estudio(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T7): the complete study of f — ``{"expr": "x*exp(-x)", "var": "x"}``."""
-    from academic_core.domain.circuits.mathlab import estudio_funcion
+    from academic_core.domain.circuits.mathlab import estudio_funcion, recorrido
 
     e = peticion.entrada
     f = _expresion_de(e, "expr", "f")
@@ -165,7 +165,19 @@ def _estudio(peticion: C.Peticion) -> C.Resultado:
     if not est.completo:
         sello = V.Seal(V.NUMERIC_ONLY, sello.method, sello.detail)
     grafica = _grafica_estudio(f, var, est)
-    return _finalizar(peticion, trace, est.texto(), aproximado=None, sello=sello,
+    lineas = est.texto().split("\n")
+    try:
+        ancho = recorrido.recorrido(est)
+    except Exception:  # noqa: BLE001 - un límite que no sale: no se dice
+        ancho = ""
+    if ancho:
+        lineas.append(f"recorrido: {ancho}")
+    if isinstance(e, dict) and e.get("pide"):               # lo que se ha pedido, lo primero
+        pide = tuple(str(e["pide"]).lower().split("|"))
+        if pide == ("recorrido",) and not ancho:
+            avisos += ("el recorrido no se puede asegurar con lo que se sabe de esta función",)
+        lineas.sort(key=lambda t: not t.startswith(pide))
+    return _finalizar(peticion, trace, "\n".join(lineas), aproximado=None, sello=sello,
                       avisos=avisos, grafica=grafica)
 
 

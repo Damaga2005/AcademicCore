@@ -514,7 +514,7 @@ def _H(ps):
 
 
 def test_logica_y_equivalencia():
-    assert "3/4" in str(calc("discreta", {"calculo": "logica", "formula": "p -> q"}).exacto)
+    assert "3 de 4 casos" in str(calc("discreta", {"calculo": "logica", "formula": "p -> q"}).exacto)
     assert "NO" not in str(calc("discreta", {"calculo": "equivalencia"}).exacto)
     r = calc("discreta", {"calculo": "equivalencia", "f": "p -> q", "g": "q -> p"})
     assert "NO" in str(r.exacto)

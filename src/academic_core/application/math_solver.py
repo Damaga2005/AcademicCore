@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from academic_core.application import math_catalog as K
-from academic_core.application.math_entry import LABELS, matrix_tex, split, statement, tex
+from academic_core.application.math_entry import matrix_tex, named, split, statement, tex
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast, latex_expr, letra_de_la_funcion, mvexpr_presentacion
 from academic_core.domain.circuits.mathlab.trace import DETALLADO, HIPOTESIS
@@ -403,7 +403,7 @@ def solve(op: str, entry: object) -> Solved:
     inner = {s.label for s in r.traza.steps if s.rule == "resolver.condicion"} if _told(r.traza) else set()
     out.hypotheses = [{"text": said(a), "verdict": b, "ok": not re.search(r"no se cumple|^falla|^no\b", b)} for a, b in r.hipotesis if b != "regla disponible" and a not in inner]
     out.notes = ([said(reason[1] or reason[2])] if reason else []) + ([said(renamed)] if renamed else []) + [said(str(a)) for a in r.avisos]
-    if isinstance(given, _Read) and (spare := [LABELS.get(k, k) for k in dict.keys(given) if k not in given.read]):
+    if isinstance(given, _Read) and (spare := [named(k, op) for k in dict.keys(given) if k not in given.read]):
         out.notes.append(("Este dato no se ha usado: " if len(spare) == 1 else "Estos datos no se han usado: ") + ", ".join(spare))
     out.conventions = " · ".join(r.convenciones.as_lines())
     out.steps = _steps(r.traza)

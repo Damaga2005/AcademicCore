@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MIT
+"""Cómo se llama en pantalla cada dato de una operación de Matemáticas: con palabras si las tiene, y si es un símbolo, escrito como en un libro (``mu0`` → μ₀, ``cov_xy`` → cov xy, ``EbN0_dB`` → Eb/N0 (dB))."""
+
+from __future__ import annotations
+
+import re
+
+#: lo mismo en cualquier operación
+WORDS = {
+    "certificado": "Demostración", "elemento": "Elemento", "dominio": "Dominio", "exprs": "Expresiones", "punto_a": "Punto a", "punto_b": "Punto b", "var1": "Primera variable", "var2": "Segunda variable", "coords": "Coordenadas del vector", "B1": "Base de partida", "B2": "Base nueva",
+    "imagenes": "Imágenes", "gram": "Matriz de Gram", "condicion": "Condición", "recinto": "Recinto", "ligadura": "Ligadura", "fs": "Funciones", "vertices": "Vértices", "borde": "Borde", "curvas": "Curvas", "de": "Coordenadas de partida", "iteraciones": "Iteraciones", "extremo": "Valor en el extremo", "periodo": "Periodo",
+    "tasas": "Tasas", "modelo": "Modelo", "dados": "Dados", "suma": "Suma", "cov": "Matriz de covarianzas", "observadas": "Variables observadas", "varianza": "Varianza", "desviacion": "Desviación típica", "confianza": "Confianza", "cerrado": "Con los extremos", "modulacion": "Modulación", "gl": "Grados de libertad",
+    "tareas": "Tareas", "pesos": "Pesos", "cantidad": "Cantidad", "clave": "Clave", "claves": "Claves", "secreto": "Secreto", "partes": "Partes", "mensaje": "Mensaje", "generador": "Generador", "bits": "Bits", "palabras": "Palabras", "coefs": "Coeficientes", "registros": "Datos", "sensibilidad": "Sensibilidad",
+    "tabla": "Tabla", "longitudes": "Longitudes", "param": "Parámetro", "tasa": "Tasa", "origen": "Origen", "dirigido": "Dirigido", "igualdad": "Igualdad", "conds": "Condiciones", "pv": "Valor planificado", "ev": "Valor ganado", "ac": "Coste real", "pagos": "Pagos", "episodio": "Episodio", "inicios": "Inicios",
+    "acts": "Activaciones", "lote": "Lote", "modo": "Modo", "precio": "Precio", "nodos": "Nodos", "salida": "Salida", "pulsos": "Pulsos", "realiz": "Realizaciones", "Pfa": "Probabilidad de falsa alarma", "params": "Parámetros", "caja": "Caja", "caps": "Capacidades", "proceso": "Proceso", "figura": "Figura", "forma": "Forma",
+    "cap": "Capacidad", "VP": "Verdaderos positivos", "FP": "Falsos positivos", "FN": "Falsos negativos", "VN": "Verdaderos negativos", "pA": "P(A)", "pB": "P(B)", "media_x": "Media de X", "media_y": "Media de Y", "cov_xy": "Covarianza de X e Y", "cov_yy": "Varianza de Y", "var_x": "Varianza de X",
+    "EbN0_dB": "Eb/N0 (dB)", "snr_media_db": "SNR media (dB)", "umbral_db": "Umbral (dB)", "t_prop": "Tiempo de propagación", "t_trama": "Tiempo de una trama", "dE_eV": "ΔE (eV)", "dT": "ΔT", "alfa": "α", "eps": "ε", "lam": "λ", "sust": "Cambio de variables", "densidad2": "Densidad de la otra",
+    "sigma2": "σ²", "sigma_d2": "σ² de la señal deseada", "tand": "tan δ", "pol": "Polarización", "valor": "Valor", "pares": "Pares", "op": "Operación", "cuant": "Cuantificador", "T_sys": "Temperatura de ruido (K)", "ns": "Índices de las capas", "ds": "Grosor de las capas", "logvar": "ln σ²",
+}
+#: lo que solo se llama así en una operación
+OF = {
+    ("vectorial", "r"): "Curva, por componentes", ("vectorial", "t0"): "En el punto", ("geometria", "m"): "Pendiente",
+    ("discreta", "a1"): "Primer término", ("discreta", "d"): "Diferencia", ("discreta", "razon"): "Razón", ("discreta", "lugar"): "Lugar del término dado", ("discreta", "termino"): "Término dado", ("discreta", "lugar2"): "Lugar del otro término", ("discreta", "termino2"): "El otro término",
+    ("discreta", "terminos"): "Los números, en orden", ("discreta", "coeficientes"): "Coeficientes de los términos anteriores", ("discreta", "constante"): "Número suelto", ("discreta", "iniciales"): "Primeros valores", ("discreta", "desde"): "El primero es el de n =",
+    ("finanzas", "C0"): "Capital inicial", ("finanzas", "S0"): "Precio de hoy", ("finanzas", "K"): "Precio de ejercicio", ("finanzas", "T"): "Plazo (años)", ("finanzas", "sigma"): "Volatilidad", ("finanzas", "r"): "Interés por periodo", ("finanzas", "rf"): "Interés sin riesgo", ("finanzas", "Sigma"): "Matriz de covarianzas",
+    ("intervalo_confianza", "s"): "Desviación típica", ("contraste", "s"): "Desviación típica", ("contraste", "mu0"): "Media supuesta", ("contraste", "p0"): "Proporción supuesta", ("intervalo_confianza", "n"): "Tamaño de la muestra", ("contraste", "n"): "Tamaño de la muestra", ("campos", "Pt"): "Potencia emitida", ("a_trozos", "punto"): "Punto de unión",
+}
+_GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε", "eps": "ε", "eta": "η", "theta": "θ", "kappa": "κ", "lambda": "λ", "mu": "μ", "nu": "ν", "rho": "ρ", "sigma": "σ", "tau": "τ", "phi": "φ", "omega": "ω", "Sigma": "Σ", "Omega": "Ω", "Delta": "Δ"}
+_SUB = dict(zip("0123456789aehijklmnoprstuvx", "₀₁₂₃₄₅₆₇₈₉ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ", strict=True))
+
+
+def symbol(key: str) -> str:
+    """``lambda_a`` → λₐ, ``r1`` → r₁, ``G_dB`` → G (dB). Lo que no es un símbolo se queda como está, sin guiones bajos."""
+    unit = re.fullmatch(r"(.+)_(dB|eV)", key)
+    if unit:
+        return f"{symbol(unit[1])} ({unit[2]})"
+    m = re.fullmatch(rf"({'|'.join(sorted(_GREEK, key=len, reverse=True))}|[A-Za-z])_?([0-9]+|_[A-Za-z]+|(?<=_)[A-Za-z]+)?", key)
+    if not m:
+        return key.replace("_", " ")
+    head, tail = _GREEK.get(m[1], m[1]), m[2] or ""
+    return head + "".join(_SUB[c] for c in tail) if len(tail) < 3 and all(c in _SUB for c in tail) else f"{head} {tail}"
+
+
+def name(key: str, op: str = "") -> str:
+    return OF.get((op, key)) or WORDS.get(key) or symbol(key)
+
+
+__all__ = ["OF", "WORDS", "name", "symbol"]

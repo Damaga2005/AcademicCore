@@ -74,12 +74,13 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
     if calculo == "logica":
         r = logica_proposicional.tabla_verdad(e.get("formula", "p -> q"), trace)
         n1 = sum(1 for _, v in r["filas"] if v)
-        g = _grafica([_serie("V/F", list(range(len(r["filas"]))),
-                             [1 if v else 0 for _, v in r["filas"]])],
-                     "valoración", "V", "tabla de verdad")
-        return _ok(peticion, trace,
-                   f"{n1}/{len(r['filas'])} verdaderas en {r['vars']}",
-                   "tabla de verdad", f"{n1} de {len(r['filas'])}", grafica=g)
+        total = len(r["filas"])
+        tabla = {"Es": "una tautología: siempre verdadera" if n1 == total else "una contradicción: siempre falsa" if not n1 else "una contingencia: a veces verdadera y a veces falsa", "Verdadera en": f"{n1} de {total} casos"}
+        if total <= 32:                                     # empieza por todo verdadero, como se escribe a mano
+            orden = sorted(r["filas"], key=lambda fila: [not fila[0][v] for v in r["vars"]])
+            tabla |= {", ".join(f"{v} = {'V' if env[v] else 'F'}" for v in r["vars"]): "verdadera" if valor else "falsa" for env, valor in orden}
+        return _ok(peticion, trace, tabla,
+                   "todos los casos, uno a uno", f"{n1} de {len(r['filas'])}")
     if calculo == "equivalencia":
         r = logica_proposicional.equivalencia(e.get("f", "p -> q"), e.get("g", "no p o q"), trace)
         return _ok(peticion, trace,
@@ -108,6 +109,27 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
         r = binomio.vandermonde(e.get("r", 3), e.get("s", 4), e.get("n", 2), trace)
         return _ok(peticion, trace, f"Σ = {r['suma']}", "Vandermonde sumando",
                    f"Σ = {r['suma']}")
+    if calculo == "progresion":
+        # {"calculo": "progresion", "tipo": "aritmetica", "a1": 2, "d": 3, "n": 10}, o dos términos: "lugar": 3, "termino": 8, "lugar2": 7, "termino2": 20
+        from academic_core.domain.circuits.mathlab import progresiones
+
+        tipo = str(e.get("tipo", "aritmetica"))
+        if tipo not in ("aritmetica", "geometrica"):
+            raise C.error("BAD_INPUT", "tipo: aritmetica o geometrica")
+        return _ok(peticion, trace, progresiones.cuenta(tipo, e, trace), "la fórmula de la suma contra sumar los términos, y los datos sustituidos", "coinciden")
+    if calculo == "termino_general":
+        from academic_core.domain.circuits.mathlab import progresiones
+
+        r = progresiones.termino_general(list(e.get("terminos") or []), trace)
+        return _finalizar(peticion, trace, r, aproximado=None, sello=V.Seal(V.VERIFIED, "la fórmula da todos los términos dados", ""),
+                          avisos=("con unos cuantos términos caben infinitas leyes: esta es la más sencilla que los cumple",))
+    if calculo == "recurrencia_general":
+        # {"calculo": "recurrencia_general", "coeficientes": [1, 1], "constante": 0, "iniciales": [0, 1], "desde": 0}
+        from academic_core.domain.circuits.mathlab import mvexpr_presentacion, recurrencia_general
+
+        trace.metodo("recurrencia.lineal", "Se resuelve su ecuación característica", why="las soluciones de una recurrencia lineal son sumas de potencias rⁿ de esas raíces")
+        f_, lista = recurrencia_general.formula(list(e.get("coeficientes") or []), e.get("constante") or 0, list(e.get("iniciales") or []), int(e.get("desde") or 0), trace)
+        return _ok(peticion, trace, {"aₙ": mvexpr_presentacion.pretty(f_), "Los primeros": ", ".join(map(str, lista[:10])) + "…"}, "la fórmula contra los primeros términos, uno a uno", "cuenta exacta, con raíces")
     if calculo == "recurrencia":
         r = recurrencias.recurrencia_lineal(e.get("a", 1), e.get("b", 1), e.get("c", 0),
                                  e.get("f0", 0), e.get("f1", 1),

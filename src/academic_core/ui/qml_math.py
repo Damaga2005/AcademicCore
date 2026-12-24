@@ -110,7 +110,7 @@ class MathBridge(_Saved):
 
     # -- pedir
     def _wanted(self) -> object:
-        return E.raw(self._raw) if self._as_text else E.build(self._model, self._texts)
+        return E.raw(self._raw) if self._as_text else E.build(self._model, self._texts, self._op)
 
     def _job(self) -> tuple:
         return (self._op, json.dumps(self._entry, ensure_ascii=False, sort_keys=True)), M.solve, self._op, self._entry
@@ -132,7 +132,7 @@ class MathBridge(_Saved):
         """La entrada en un renglón."""
         if isinstance(self._entry, str):
             return self._entry
-        return ", ".join(f"{E.label(k, v)}: {E.write(v)}" for k, v in self._entry.items() if k not in ("calculo", "teorema"))
+        return ", ".join(f"{E.label(k, v, self._op)}: {E.write(v)}" for k, v in self._entry.items() if k not in ("calculo", "teorema"))
 
     def _set(self, op: str, entry: object, solve: bool = True) -> None:
         self._op, self._model, self._texts, self._as_text, self._raw = op, entry, {}, False, ""
@@ -294,7 +294,7 @@ class MathBridge(_Saved):
         rows = [e for _n, e in K.examples(self._op) if isinstance(e, dict) and e.get("calculo") == self._model.get("calculo")] if isinstance(self._model, dict) else []
         fixed = {k for k in _KIND if len(K.examples(self._op)) > 1 and (k in ("calculo", "teorema") or len({str(e.get(k)) for e in rows}) > 1)}
         return {"op": self._op, "name": K.name(self._op), "block": K.BLOCKS[i][0], "asText": self._as_text, "raw": self._raw, "variant": self._variant(), "variants": [n for n, _e in K.examples(self._op)] if len(K.examples(self._op)) > 1 else [],
-                "fields": [f for f in E.fields(self._model, self._texts) if f["key"] not in fixed]}
+                "fields": [f for f in E.fields(self._model, self._texts, self._op) if f["key"] not in fixed]}
 
     @Property("QVariant", notify=wrote)
     def written(self) -> dict:

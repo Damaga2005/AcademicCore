@@ -229,7 +229,7 @@ class _Parser:
             return Const("gamma")
         if name in _SPELLING_TO_NAME:
             return self._call(_SPELLING_TO_NAME[name], self._args(tok, depth), depth)
-        if self.at_op("("):
+        if self.at_op("(") and not self._letra_por_parentesis(name):
             raise invalid(
                 "PARSE_ERROR",
                 f"«{name}» no es una función conocida (posición {tok.pos + 1}; "
@@ -239,6 +239,18 @@ class _Parser:
             raise invalid("PARSE_ERROR", f"nombre de variable demasiado largo en la posición {tok.pos + 1}")
         producto = None if name in self.nombres else _split_letters(name)
         return producto if producto is not None else Sym(name)
+
+    def _letra_por_parentesis(self, name: str) -> bool:
+        """``x(x+1)``, ``2n(n-1)``: la misma letra dentro, con una cuenta, es un producto; ``f(x)`` o ``x(t+1)`` no se adivinan."""
+        if len(name) != 1:
+            return False
+        nivel, dentro = 0, []
+        for t in self.tokens[self.pos:]:
+            nivel += {"(": 1, ")": -1}.get(t.value, 0) if t.kind == "op" else 0
+            dentro.append(t)
+            if not nivel:
+                break
+        return any(t.kind == "name" and name in t.value and t.value not in _SPELLING_TO_NAME for t in dentro) and any(t.kind == "op" and t.value not in "()," for t in dentro) and not any(t.value == "," for t in dentro)
 
     def _args(self, tok: _Token, depth: int) -> list[Expr]:
         if not self.at_op("("):

@@ -10,6 +10,7 @@ Incluye: Operaciones registradas en el contrato: factorizar, polinomios.
 from __future__ import annotations
 
 from fractions import Fraction
+from math import lcm, prod
 
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast
@@ -133,6 +134,10 @@ def _factorizar(peticion: C.Peticion) -> C.Resultado:
                  why="un polinomio con coeficientes racionales se factoriza primero sobre ℚ; "
                      "lo que no se parte allí se parte en ℝ con el discriminante")
     lider, factores = _factores_q(c)
+    if cuerpo == "Q":                                       # 3x·(2x + 3), y no 6x·(x + 3/2)
+        enteros = [(lcm(*(x.denominator for x in fac)), fac, m) for fac, m in factores]
+        lider /= prod(k**m for k, _fac, m in enteros)
+        factores = [([k * x for x in fac], m) for k, fac, m in enteros]
     piezas: list[tuple[expresiones_ast.Expr, int]] = []
     for fac, m in factores:
         grado = len(fac) - 1
@@ -199,6 +204,16 @@ def _dividir_polinomios(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     e = peticion.entrada
+    if isinstance(e, dict) and e.get("calculo") == "discriminante":
+        # {"calculo": "discriminante", "ecuacion": "x^2+m*x+4=0", "letra": "m"}
+        from academic_core.domain.circuits.mathlab import segundo_grado_letra
+
+        if not e.get("ecuacion") or not e.get("letra"):
+            raise C.error("BAD_INPUT", "faltan la «ecuacion» o la «letra»")
+        trace, letra = Trace(), str(e["letra"])
+        out, disc, coefs = segundo_grado_letra.discute(str(e["ecuacion"]), str(e.get("var") or "x"), letra, trace)
+        bien = segundo_grado_letra.comprueba(disc, coefs, letra)
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "b² − 4ac con números en cinco valores de la letra", ""))
     if not isinstance(e, dict) or "p" not in e or "q" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': 'dividir'|'mcd', 'p': ..., 'q': ...}")
     var = str(e.get("var") or "x")

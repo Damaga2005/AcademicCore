@@ -103,6 +103,56 @@ def _funcion_inversa(peticion: C.Peticion, f, e: dict) -> C.Resultado:
     return _finalizar(peticion, trace, out, aproximado=None, sello=sello, avisos=avisos)
 
 
+def _por_tramos(peticion: C.Peticion, e: dict, var: str, parametros: list[str]) -> C.Resultado:
+    """``{"trozos": [["x+1", "x<1"], ["a*x^2", "x>=1"]], "parametros": ["a"], "derivable": false}``."""
+    from academic_core.domain.circuits.mathlab import funcion_a_trozos as FT
+
+    trace = Trace()
+    trace.metodo("a_trozos.uniones", "Se mira cada punto donde cambia la fórmula, y los puntos donde se rompe una de ellas",
+                 why="dentro de cada tramo la función es la de su fórmula; lo que hay que comprobar es que los tramos casen")
+    tramos = FT.lee(e.get("trozos") or [[e["izquierda"], f"{var}<{e['punto']}"], [e["derecha"], f"{var}>={e['punto']}"]], var, parametros)
+    out: dict[str, str] = {}
+    avisos: list[str] = []
+    if parametros:
+        s = FT.halla(FT.condiciones(tramos, var, bool(e.get("derivable")), trace), parametros, trace)
+        que = "Continua y derivable con" if e.get("derivable") else "Continua con"
+        if s is None:
+            out[que.removesuffix(" con")] = "con cualquier valor de " + " y ".join(parametros)
+            return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "las condiciones se cumplen solas", "las diferencias valen 0"))
+        out[que] = s.frase or " o ".join(s.lineas())
+        if s.frase or not s.parejas:
+            sello = V.Seal(V.VERIFIED, "sistema de condiciones", "resuelto exactamente") if s.exacto and s.completo else V.Seal(V.NUMERIC_ONLY, "sistema de condiciones", "resuelto con decimales")
+            return _finalizar(peticion, trace, out, aproximado=None, sello=sello, avisos=s.avisos)
+        avisos += s.avisos
+        casos = [(", ".join(f"{k} = {mvexpr_presentacion.pretty(v)}" for k, v in zip(s.incognitas, p, strict=True)), FT.pon(tramos, dict(zip(s.incognitas, p, strict=True)))) for p in s.parejas]
+        if len(s.incognitas) < len(parametros):
+            avisos.append("vale cualquier valor de " + " y ".join(p for p in parametros if p not in s.incognitas))
+            return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED if s.exacto and s.comprobado else V.NUMERIC_ONLY, "sustituyendo en las condiciones", ""), avisos=tuple(avisos))
+    else:
+        casos = [("", tramos)]
+    bien, dudas = True, False
+    for nombre, ts in casos:
+        us = FT.estudia(ts, var, trace)
+        bien = bien and all(FT.comprueba(u, ts, var) for u in us)
+        if parametros:                                      # con esos valores tiene que salir lo pedido
+            bien = bien and all(u.continua and (u.derivable is not False or not e.get("derivable")) for u in us if any(u.punto == t.hasta for t in ts))
+        dudas = dudas or any(u.derivable is None and u.continua and "no está definida" not in (u.antes, u.despues) for u in us)
+        con = f" con {nombre}" if len(casos) > 1 else ""
+        mal = [u for u in us if not u.continua]
+        punto = lambda u: f"{var} = {mvexpr_presentacion.pretty(u.punto)}"  # noqa: E731
+        if not parametros or mal:
+            out["Continua" + con] = "en todo su dominio" if not mal else "salvo en " + ", ".join(f"{punto(u)} ({'discontinuidad evitable' if u.clase == 'evitable' else u.clase})" for u in mal)
+        picos = [u for u in us if u.continua and u.derivable is False]
+        out["Derivable" + con] = "en todo su dominio" if not mal and not picos else "salvo en " + ", ".join(punto(u) for u in us if not u.continua or u.derivable is False)
+        if not parametros:
+            for u in us:
+                out[f"En {punto(u)}"] = f"por la izquierda {u.antes}, por la derecha {u.despues}, f = {u.valor}" + (f"; pendientes {u.derivadas[0]} y {u.derivadas[1]}" if u.derivadas[0] else "")
+    if dudas:
+        avisos.append("en algún punto no se ha podido decidir si es derivable")
+    sello = V.Seal(V.DISCREPANT if not bien else V.NUMERIC_ONLY if dudas else V.VERIFIED, "límites por los dos lados y valores cercanos con decimales", "coinciden" if bien else "los valores cercanos no cuadran")
+    return _finalizar(peticion, trace, out, aproximado=None, sello=sello, avisos=tuple(avisos))
+
+
 def _a_trozos(peticion: C.Peticion) -> C.Resultado:
     """ML-2: ``{"izquierda": "a*x+b", "derecha": "x^2", "punto": "1",
     "parametros": ["a", "b"], "derivable": true}`` (izquierda para x < punto)."""
@@ -110,7 +160,9 @@ def _a_trozos(peticion: C.Peticion) -> C.Resultado:
 
     e = _diccionario(peticion.entrada, "a_trozos")
     var = str(e.get("var") or "x")
-    parametros = [str(p) for p in e.get("parametros", [])]
+    parametros = [str(p) for p in e.get("parametros") or []]
+    if e.get("trozos") or not parametros and all(e.get(k) not in (None, "") for k in ("izquierda", "derecha", "punto")):
+        return _por_tramos(peticion, e, var, parametros)
     nombres = set(parametros) | {var}
     izq = mvexpr_parser.parse(str(e["izquierda"]), nombres=nombres)
     der = mvexpr_parser.parse(str(e["derecha"]), nombres=nombres)

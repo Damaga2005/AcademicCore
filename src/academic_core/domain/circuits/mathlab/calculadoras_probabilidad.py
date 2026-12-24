@@ -129,6 +129,13 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, str(r.valor), sello=V.Seal(sello, metodo, r.formula),
                           avisos=() if r.enumerado is not None else
                           ("sin segundo camino: espacio demasiado grande para enumerar",))
+    if calculo == "condicionada":
+        # {"calculo": "condicionada", "datos": {"A": "0.3", "B": "0.5", "A∩B": "0.1"}}
+        from academic_core.domain.circuits.mathlab import dos_sucesos
+
+        if not isinstance(e.get("datos"), dict):
+            raise C.error("BAD_INPUT", "faltan los «datos»: P(A), P(B), P(A∩B)…")
+        return _ok(peticion, trace, dos_sucesos.calcula(e["datos"], trace), "cada dato que sobra se compara con el que sale de los otros", "cuenta exacta, con fracciones")
     if calculo == "suma_dados":
         # {"calculo": "suma_dados", "dados": 2, "suma": 7, "caras": 6}
         r = B.suma_dados(int(e.get("dados", 2)), int(e["suma"]), int(e.get("caras", 6)), trace)
@@ -615,6 +622,7 @@ def _aproximacion_normal(peticion: C.Peticion) -> C.Resultado:
 def _estadistica(peticion: C.Peticion) -> C.Resultado:
     """``{"datos": [2, 4, 4, 5, ...]}`` (o el texto con los datos)."""
     from academic_core.domain.circuits.mathlab import estadistica as E
+    from academic_core.domain.circuits.mathlab import valores_exactos
 
     e = peticion.entrada
     datos = e.get("datos") if isinstance(e, dict) else e
@@ -637,6 +645,13 @@ def _estadistica(peticion: C.Peticion) -> C.Resultado:
               "varianza (n)": str(d.var_n),
               "cuasivarianza (n − 1)": None if d.var_n1 is None else str(d.var_n1),
               "atípicos": [str(a) for a in d.atipicos]}
+    raiz = lambda v: valores_exactos.exactos(expresiones_ast.Root(2, expresiones_ast.Num(Fraction(v))))  # noqa: E731
+    exacto["desviación típica (n)"] = f"{mvexpr_presentacion.pretty(raiz(d.var_n))} ≈ {math.sqrt(d.var_n):.10g}" if d.var_n else "0"
+    if d.var_n1:
+        exacto["desviación típica (n − 1)"] = f"{mvexpr_presentacion.pretty(raiz(d.var_n1))} ≈ {math.sqrt(d.var_n1):.10g}"
+    if isinstance(e, dict) and e.get("pide"):               # lo que se ha pedido, lo primero
+        pide = str(e["pide"]).lower()
+        exacto = dict(sorted(exacto.items(), key=lambda kv: not kv[0].startswith(pide)))
     xs, ys = [], []
     for lo, hi, c in d.histograma:
         xs += [lo, lo, hi, hi]
