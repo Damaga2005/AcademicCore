@@ -27,7 +27,7 @@ These rules apply to every change in AcademicCore, across all Labs, modules, tes
 - Inspect the existing architecture, canonical scope catalogue, relevant implementation, tests, docs, and CI before editing.
 - Create or update a traceable matrix: scope item → implementation → assumptions/domain → tests → independent evidence (where applicable) → latest result → status/gap.
 - Implement one coherent slice at a time; add regression tests for the discovered defect and tests for relevant boundaries and counterexamples.
-- Run only the tests affected by the change. Do not run the full suite locally (it takes about 8 h); CI covers it. If any required check cannot be run or fails, say so plainly and leave certification unresolved.
+- Run only the tests affected by the change. Do not run the full suite locally (it takes about 8 h); CI (`ci.yml`) runs it only on pushes to `main` and PRs to `main`, without the `external` tests, and not at all for commits marked `[skip ci]`; do not cite CI for a commit whose run you have not seen. If any required check cannot be run or fails, say so plainly and leave certification unresolved.
 - For engine work, add or update official-solution validation cases (rule 11) and run them through the engine; report matches and mismatches against the official answers.
 - Review changes for unintended cross-Lab edits. Do not modify another Lab's documentation or behavior without explicit scope.
 - Finish with a concise evidence-based report: changes, exact checks and outcomes, remaining gaps, and what is **not** proven.
@@ -54,5 +54,5 @@ CI definition: `.github/workflows/ci.yml` and `digital.yml`. More pytest markers
 
 - Name new engine/UI modules after the topic they implement (e.g. `contact_scheduling.py`, `aero_orbit_geometry.py`), never after waves/layers ("oleadas") or implementation order. Wave/layer provenance goes only in comments/docstrings inside the file and in docs/commits, never in filenames.
 - One coherent topic per file. When a file mixes unrelated subsystems, split it into topic modules instead of growing a catch-all mega-file.
-- When splitting an existing file, leave a compatibility shim in the original module re-exporting the names other code and tests import, update internal imports in the same change, and verify with the affected test suites and both gates.
+- When splitting an existing file, leave a compatibility shim in the original module re-exporting the names other code and tests import, update internal imports in the same change, and verify with the affected test suites and the affected Lab's certification gates (`tools/*_cert_gate*.py`), where it has any.
 - This applies to every Lab/subject, not only AerospaceLab.
