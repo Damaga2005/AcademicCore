@@ -20,6 +20,7 @@ from functools import lru_cache
 from academic_core.application import error_notebook as EN
 from academic_core.application import subject_overview as so
 from academic_core.application.app_settings import AppSettings
+from academic_core.application.exercise_circuit import Figure, figure
 from academic_core.application.forms import FormError
 from academic_core.application.library import official_number
 from academic_core.application.math_text import pretty
@@ -81,6 +82,7 @@ class Sheet:
     margin: str
     solution: tuple[str, ...]
     solution_from: str
+    drawn: Figure | None = None  # el circuito del que habla
 
 
 @dataclass(frozen=True)
@@ -279,7 +281,8 @@ class ExerciseCatalogue:
 
     def _circuit_sheet(self, e: Exercise) -> Sheet:
         raw = e.source
-        text, fields = str(raw["enunciado"]), []
+        drawn = figure(raw)
+        text, fields = str(raw["enunciado"]) + (f"\n{drawn.words}" if drawn and drawn.words else ""), []
         for goal in raw["objetivos"]:
             name = goal.get("magnitud") or goal["id"]
             if ask := goal.get("afirmacion") or goal.get("pregunta"):
@@ -290,7 +293,7 @@ class ExerciseCatalogue:
         return Sheet(text, tuple(f"{k} = {EN.comma(v)}" for k, v in raw.get("datos", {}).items()),
                      EN.Redo("fields", tuple(fields)),
                      tuple(f"{g.get('magnitud') or g['id']}: {g['pista']}" for g in raw["objetivos"] if g.get("pista")),
-                     "Las tolerancias son las del ejercicio.", tuple(EN.comma(s) for s in steps), EN.ENGINE)
+                     "Las tolerancias son las del ejercicio.", tuple(EN.comma(s) for s in steps), EN.ENGINE, drawn)
 
     def _digital_sheet(self, e: Exercise) -> Sheet:
         solution = e.source.get("solucion") or {}

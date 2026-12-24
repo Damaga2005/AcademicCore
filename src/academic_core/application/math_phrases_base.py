@@ -93,4 +93,11 @@ def number(text: str) -> int | None:
     return int(text) if re.fullmatch(r"\s*-?\d+\s*", text) else None
 
 
-__all__ = ["AND", "CURVE", "Guess", "VEC", "body", "letters", "number", "readable", "var", "vector"]
+def counter(text: str, end: object = "") -> str:
+    """La letra que cuenta en una suma: en «r^k de 0 a n» es la k, no la r."""
+    found = [v for v in letters(text) if v != str(end)]
+    up = re.findall(r"\^\(?[^()+\-*/ ]*?([knijm])", text)
+    return next((v for v in up if v in found), next((v for v in "knijm" if v in found), var(text)))
+
+
+__all__ = ["AND", "CURVE", "Guess", "VEC", "body", "counter", "letters", "number", "readable", "var", "vector"]

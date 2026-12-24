@@ -89,7 +89,7 @@ def test_despejar_con_parametros():
     assert r.sello.verdict == "verificado" and len(r.exacto) == 2
     assert all("√" in s for s in r.exacto)            # antes: «(−b − 1)/(2a)»
     r = calc("resolver", {"ecuacion": "y=exp(2x)+1"})
-    assert r.exacto == ["x = 1/2·ln(y - 1)"]
+    assert r.exacto == ["x = ln(y - 1)/2"]
 
 
 def test_bonito_no_pierde_el_factor_de_menos_uno():

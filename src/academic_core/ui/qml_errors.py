@@ -17,8 +17,10 @@ from PySide6.QtWidgets import QFileDialog
 
 from academic_core.application import error_notebook as EN
 from academic_core.application import subject_overview as so
+from academic_core.application.exercise_circuit import figure
 from academic_core.domain import error_notebook as N
 
+from . import exercise_figure
 from .save_file import save
 from .qml_subjects import DataBridge
 
@@ -264,10 +266,13 @@ class ErrorsBridge(DataBridge):
             return {}
         label, tone = STATES[m.review.state]
         route, opens = OPEN_AT[m.origin]
+        drawn = figure(m.source) if m.origin == EN.CIRCUITS else None
         if m.origin == EN.LIBRARY:
             route = f"library:{m.source['subject_id']}|{m.source['resource_id']}"
         elif m.origin == EN.PRACTICE:
             route = f"exercise:{m.key}"
+        elif drawn:
+            route, opens = exercise_figure.route(drawn, not self._covered), "Abrir el circuito en Resolver"
         elif m.origin == EN.SOLVER:
             route = f"do:engineering/circuits|netlist|{m.source['ask']}|{m.source['netlist']}"
         elif m.origin == EN.PHYSICS:
@@ -279,7 +284,7 @@ class ErrorsBridge(DataBridge):
                 opens = "Abrir Matemáticas"
         return {"key": m.key, "state": label, "tone": tone, "done": m.review.state == N.DONE, "byHand": m.review.by_hand,
                 "subject": m.subject, "origin": EN.ORIGINS[m.origin], "place": f"{m.place} · {so.short_day(m.day, self.today())}",
-                "ask": m.ask, "data": [f"{k} = {v}" for k, v in m.data],
+                "ask": m.ask, "data": [f"{k} = {v}" for k, v in m.data], "words": drawn.words if drawn else "", "box": exercise_figure.drawing(drawn),
                 "given": m.given or "—", "correct": m.correct or "El banco no la trae escrita", "correctFrom": m.correct_from,
                 "where": m.where or "El corrector de esta pregunta solo mira el resultado: no sabe en qué paso te separaste.",
                 "known": m.where != "", "method": self._extra.get("method", []),

@@ -15,6 +15,7 @@ from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _diccionario,
@@ -126,7 +127,7 @@ def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
             if tabla is None:
                 raise
     F, avisos = tabla
-    F = primitivas_sustitucion.sin_raiz_del_cuadrado(F, f, var)
+    F = primitivas_sustitucion.sin_constante(primitivas_sustitucion.sin_raiz_del_cuadrado(F, f, var), var)
     ok, detalle = primitivas_sustitucion.comprueba(F, f, var)
     trace.verificacion("primitiva.derivada", detalle)
     sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "derivando la primitiva", detalle)
@@ -174,6 +175,24 @@ def _cortes(f, g, var: str, trace: Trace):
     return r.raices[0].valor, r.raices[-1].valor
 
 
+def _valor_medio(peticion: C.Peticion, f, var: str, a, b, eficaz: bool) -> C.Resultado | None:
+    from academic_core.domain.circuits.mathlab import valor_medio as VM
+
+    trace = Trace()
+    trace.metodo("valor_medio.definicion", "valor eficaz: la raíz del valor medio del cuadrado" if eficaz else "valor medio: la integral partida por lo que mide el intervalo",
+                 why="es la altura del rectángulo que tiene la misma área" if not eficaz else "es el valor continuo que daría la misma potencia en una resistencia")
+    try:
+        r = VM.calcula(f, var, a, b, eficaz, trace, peticion)
+    except UnsupportedError:
+        r = None
+    if r is None:
+        return None
+    bien = VM.comprueba(f, var, a, b, eficaz, r[0])
+    trace.verificacion("valor_medio.cuadratura", "midiendo el área con otro método sale lo mismo" if bien else "midiendo el área con otro método no sale lo mismo")
+    return _finalizar(peticion, trace, r[0], aproximado=None if mvexpr_walk.variables(r[0]) else mvexpr_evaluacion_especiales.valor_real(r[0], {}), avisos=r[1],
+                      sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "midiendo el área con otra cuadratura", ""))
+
+
 def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T9): ``{"tipo": "area"|"volumen"|"longitud", "f": ..., "g": ..., "a", "b",
     "eje": "x"|"y"}``."""
@@ -184,6 +203,11 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
     f = _expresion_de(e, "f", "expr")
     var = str(e.get("var") or "x")
     trace = Trace()
+    if tipo in ("valor_medio", "valor_eficaz"):
+        if (r := _valor_medio(peticion, f, var, _expr(str(e["a"])), _expr(str(e["b"])), tipo == "valor_eficaz")) is not None:
+            return r
+        if tipo == "valor_eficaz":
+            raise C.unsupported("la integral del cuadrado de esa función no me sale exacta")
     if tipo == "area" and e.get("a") in (None, "") and e.get("b") in (None, ""):
         a, b = _cortes(f, _expr(str(e.get("g", "0"))), var, trace)
     else:
@@ -217,7 +241,7 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
     elif tipo == "longitud":
         r = CX.longitud_arco(f, var, a, b, trace)
     else:
-        raise C.error("BAD_INPUT", "tipo = area | volumen | longitud | valor_medio | centroide")
+        raise C.error("BAD_INPUT", "tipo = area | volumen | longitud | valor_medio | valor_eficaz | centroide")
     if r.exacto is None:
         sello = V.Seal(V.NUMERIC_ONLY, "Simpson con 4000 subintervalos", r.texto())
     else:

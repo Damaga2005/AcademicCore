@@ -162,6 +162,7 @@
   ["Longitud de arco", {"tipo": "longitud", "f": "x^(3/2)", "a": "0", "b": "4"}],
   ["Área entre los cortes", {"tipo": "area", "f": "x^3", "g": "x"}],
   ["Valor medio", {"tipo": "valor_medio", "f": "x^2", "a": "0", "b": "3"}],
+  ["Valor eficaz", {"tipo": "valor_eficaz", "f": "A*sin(w*t)", "a": "0", "b": "2*pi/w", "var": "t"}],
   ["Centro de masas", {"tipo": "centroide", "f": "x^2", "g": "0", "a": "0", "b": "1"}]
  ],
 "extremos_absolutos": [

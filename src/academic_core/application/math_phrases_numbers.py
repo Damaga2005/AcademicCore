@@ -7,7 +7,7 @@ import re
 from decimal import Decimal
 
 from academic_core.application.math_catalog import plain
-from academic_core.application.math_phrases_base import VEC, Guess, body, letters, number, var, vector
+from academic_core.application.math_phrases_base import VEC, Guess, body, counter, letters, number, readable, var, vector
 
 _N = r"[-+]?\d+(?:[.,]\d+)?(?:/\d+)?"
 _COUNT = {"un": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10}
@@ -145,9 +145,11 @@ def _taylor_error(g: dict) -> list[Guess]:
 def _sum(g: dict) -> list[Guess]:
     f = body(g["f"])
     end = "oo" if plain(g["b"]) in ("infinito", "infinity", "oo", "∞", "inf") else g["b"]
-    k = var(f)
+    k = counter(f, end)
+    if end == "oo" and re.search(r"!|/", f) and len(rest := [v for v in letters(f) if v != k]) == 1 and re.search(rf"{rest[0]}\s*\^\(?[^()]*{k}", f):
+        return [Guess("serie", {"calculo": "suma_potencias", "termino": f, "var": k, "x": rest[0], "n0": number(g["a"]) or 0}, "La suma de una serie de potencias")]
     if end == "oo":
-        return [Guess("serie", {"calculo": "suma", "termino": f, "n0": number(g["a"]) or 0}, "La suma de una serie")]
+        return [Guess("serie", {"calculo": "suma", "termino": f, "n0": number(g["a"]) or 0} | ({"var": k} if k != "n" else {}), "La suma de una serie")]
     return [Guess("serie", {"calculo": "suma_finita", "termino": f, "desde": number(g["a"]) if number(g["a"]) is not None else g["a"], "hasta": number(end) if number(end) is not None else end, "var": k}, "Una suma con un número de términos")]
 
 
@@ -157,11 +159,27 @@ def _telescoping(g: dict) -> list[Guess]:
 
 def _power_series(g: dict) -> list[Guess]:
     f = body(g["f"])
-    return [Guess("serie", {"calculo": "suma_potencias", "termino": f, "var": "n", "x": "x"}, "La suma de una serie de potencias")] if re.search(r"x\s*\^", f) and "n" in f else []
+    return [Guess("serie", {"calculo": "suma_potencias", "termino": f, "var": "n", "x": "x", "n0": 1}, "La suma de una serie de potencias, desde n = 1")] if re.search(r"x\s*\^", f) and "n" in f else []
 
 
 def _sides(g: dict) -> list[Guess]:
     return [Guess("triangulo", {k: _value(g[k]) for k in "abc"}, "Un triángulo por sus tres lados")]
+
+
+def _mean(g: dict) -> list[Guess]:
+    """El valor medio o eficaz; de un seno o un coseno sin intervalo, en un periodo."""
+    f = body(g["f"])
+    if not all(readable(x) for x in (f, g.get("a") or "0", g.get("b") or "1")):
+        return []
+    v = "t" if "t" in letters(f) else var(f)
+    kind, name = ("valor_medio", "El valor medio de una función") if g["w"] == "medio" else ("valor_eficaz", "El valor eficaz de una función")
+    if g.get("a"):
+        return [Guess("aplicacion_integral", {"tipo": kind, "f": f, "a": g["a"], "b": g["b"], "var": v}, name)]
+    waves = re.findall(rf"(?:sen|sin|cos)\s*\(\s*([^()]*?)\*?·?{v}\s*(?:[+-][^()]*)?\)", f)
+    if len(waves) != 1:
+        return []
+    speed = waves[0].strip(" *·")
+    return [Guess("aplicacion_integral", {"tipo": kind, "f": f, "a": "0", "b": f"2*pi/({speed})" if speed else "2*pi", "var": v}, f"{name}, en un periodo")]
 
 
 def _divisors(g: dict) -> list[Guess]:
@@ -269,6 +287,7 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (rf"(?:interpola(?:r|cion)?|polinomio (?:interpolador |de interpolacion |de lagrange )?(?:que pasa )?|interpolacion de lagrange)\s*(?:de |del? |por |en |para )*(?:los puntos )?:?\s*(?P<ps>{VEC}(?:\s*(?:,|;|y)?\s*{VEC})+)", _interpolate),
     (r"(?:regla de tres:?\s*)?(?:si )?(?P<a>N)\s+(?:es a|son|cuestan|equivalen? a|corresponden? a)\s+(?P<b>N)\s*,?\s*(?:como\s+|y\s+|entonces\s+)?(?P<c>N)\s+(?:es a|son|cuestan|equivalen? a|corresponden? a)\s*(?:x|\?|cuanto|cuantos)?", _three),
     (r"(?:despeja(?:r)?|aisla(?:r)?)\s+(?:la )?(?P<v>[a-z])\s+(?:de|en)\s+(?:la (?:ecuacion|formula) )?(?P<f>[^=]+=[^=]+)", _isolate),
+    (r"(?:resuelve|resolver|soluciona)\s+(?P<f>[^=]+=[^=]+?)\s+(?:para|respecto (?:a|de)|en funcion de|en|con incognita)\s+(?:la )?(?P<v>[a-z])", _isolate),
     (r"(?:de |en )?(?P<f>[^=]+=[^=]+?)\s*,?\s+(?:despeja(?:r|ndo)?|aisla(?:r|ndo)?)\s+(?:la )?(?P<v>[a-z])", _isolate),
     (r"suma\s+(?:de )?(?:los |las )?(?:primeros |primeras )?(?P<n>n|\d+)\s+(?:primeros |primeras )?(?:numeros |enteros )?(?P<what>pares|impares|naturales|enteros|cuadrados|cubos|numeros)(?: pares| impares| naturales)?", _first_numbers),
     (r"suma\s+(?:de )?(?:los |las )?(?:primeros |primeras )?(?P<n>n|\d+)\s+(?:primeros |primeras )?(?:numeros )(?P<what>pares|impares|naturales|enteros|cuadrados)?", _first_numbers),
@@ -291,7 +310,8 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:transformada de )?laplace\s+(?:de )?(?:la )?(?:funcion )?(?:escalon|de heaviside)(?: unitario)?\s+(?P<f>.+)", lambda g: [Guess("laplace", body(g["f"]), "Una transformada de Laplace")]),
     (rf"(?:cambio de base|cambia de base|coordenadas)\s+(?:de |del vector |del |el vector )?(?P<v>{VEC})\s*(?:,|de la base (?P<b1>.+?))?\s*(?:a|en|respecto (?:de|a))\s+(?:la )?(?:base )?(?P<b2>.+)", _change_basis),
     (rf"(?:teorema de )?rolle\s+(?:para |de |a |con )?(?P<f>.+?){_IN}", _theorem("rolle", "El teorema de Rolle")),
-    (rf"(?:calcula )?(?:el )?valor medio (?:de |del? la funcion )(?P<f>.+?){_IN}", lambda g: [Guess("aplicacion_integral", {"tipo": "valor_medio", "f": body(g["f"]), "a": g["a"], "b": g["b"]}, "El valor medio de una función en un intervalo")]),
+    (r"(?:calcula )?(?:el )?valor (?P<w>medio|eficaz|rms) (?:de |del? la funcion )(?P<f>.+?)\s*,?\s+(?:en|entre|de|desde)\s+\[?\s*(?P<a>[^\s,]+)\s*(?:,|y|a|hasta)\s*(?P<b>[^\s,\]]+)\s*\]?", _mean),
+    (r"(?:calcula )?(?:el )?valor (?P<w>medio|eficaz|rms) (?:de |del? la funcion )(?P<f>[^,]+?)(?: en un periodo)?", _mean),
     (rf"teorema (?:del |de )?(?:valor medio|lagrange|incrementos finitos)\s+(?:para |de |a |con )?(?P<f>.+?){_IN}", _theorem("valor_medio", "El teorema del valor medio")),
     (rf"(?:teorema de )?bolzano\s+(?:para |de |a |con )?(?P<f>.+?){_IN}", _theorem("bolzano", "El teorema de Bolzano")),
     (r"error de (?:taylor|maclaurin)\s+(?:de )?(?P<f>.+?)\s+(?:de )?(?:orden|grado)\s+(?P<n>\d+)\s+(?:en|para)\s+(?:x\s*=\s*)?(?P<a>N)", _taylor_error),

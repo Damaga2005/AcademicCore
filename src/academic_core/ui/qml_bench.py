@@ -251,7 +251,7 @@ class BenchBridge(DataBridge):
             self._reset()
 
             def go() -> None:
-                self.text, self.sketch, self.asks, self._example, self._saved = text, F.sketch_of(text), [ask] if ask else [], "", ("", "")
+                self.text, self.sketch, self.asks, self._example, self._saved = text, F.sketch_of(text), D.split(ask), "", ("", "")
             self._edit(go)
 
     # -- lo que se ve ---------------------------------------------------------------------------

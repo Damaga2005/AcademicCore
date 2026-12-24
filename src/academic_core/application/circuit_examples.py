@@ -60,12 +60,17 @@ TITLES = {key: name for _g, items in GROUPS for key, name in items}
 def example(key: str) -> tuple[str, Sketch, str]:
     """``(netlist, dibujo, pedidos)``."""
     text, asks, at, wires, ground, labels = _E[key]
+    return text, placed(text, at, wires, ground, labels), asks
+
+
+def placed(text: str, at: dict, wires: list, ground: tuple, labels: dict) -> Sketch:
+    """El dibujo de ``text`` con cada pieza donde dice ``at``."""
     lines, extra, _problems = read(text)
 
     def pairs(flat) -> list:
         return [(float(flat[i]), float(flat[i + 1])) for i in range(0, len(flat), 2)]
     parts = [Part(x.ref, x.kind, dict(zip(PINS[x.kind], pairs(at[x.ref]), strict=True)), x.tail, x.bulk) for x in lines]
-    return text, Sketch(parts, [pairs(w) for w in wires], pairs(ground), [(n, pairs(p)[0]) for n, p in labels.items()], extra), asks
+    return Sketch(parts, [pairs(w) for w in wires], pairs(ground), [(n, pairs(p)[0]) for n, p in labels.items()], extra)
 
 
-__all__ = ["GROUPS", "TITLES", "example"]
+__all__ = ["GROUPS", "TITLES", "example", "placed"]

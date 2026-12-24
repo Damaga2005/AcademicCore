@@ -12,6 +12,7 @@ from academic_core.domain.circuits.mathlab import expresiones_ast as A
 from academic_core.domain.circuits.mathlab import factorizacion_enteros as FE
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion, mvexpr_valor_exacto, mvexpr_walk
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+from academic_core.errors import UnsupportedError
 
 _UNO: P.Polynomial = {(): Fraction(1)}
 Factores = list[tuple[A.Expr, int]]
@@ -93,7 +94,10 @@ def _acorta(e: A.Expr) -> tuple[A.Expr, list[str]]:
     n, d = _lee(e, abajo)
     if P.is_zero(n):
         return A.Num(Fraction(0)), []
-    (kn, fn), (kd, fd) = _parte(n, letras), _parte(d, letras)
+    try:
+        (kn, fn), (kd, fd) = _parte(n, letras), _parte(d, letras)
+    except UnsupportedError:                                # demasiadas letras para partirla: se deja como está
+        raise _NoEs from None
     for f in set(fn) & set(fd):
         k = min(fn[f], fd[f])
         for x in (fn, fd):
@@ -109,9 +113,34 @@ def _acorta(e: A.Expr) -> tuple[A.Expr, list[str]]:
                 r = P.mul(r, P.as_poly(f))
         suelto = P.ordenado(P.scale(r, q.numerator))
         arriba = suelto if len(mvexpr_presentacion.text(suelto)) + 2 < len(mvexpr_presentacion.text(arriba)) else arriba
+    if isinstance(arriba, A.Neg) and isinstance(arriba.arg, A.Add | A.Sub):        # −(a − 1) es 1 − a
+        r = P.scale(P.as_poly(arriba.arg), -1)
+        arriba = min((P.ordenado(r, ascendente=True), P.ordenado(r), arriba), key=lambda t: mvexpr_presentacion.text(t).startswith("-"))
     fuera = {f for p in abajo for f in _parte(p, letras)[1]} - set(fd)
     r = arriba if bajo == A.Num(Fraction(1)) else A.Div(arriba, bajo)
     return r, [f"Donde {mvexpr_presentacion.pretty(f)} ≠ 0" for f in sorted(fuera, key=mvexpr_presentacion.text)]
+
+
+def no_cero(e: A.Expr) -> list[str]:
+    """Las condiciones para que ``e`` no sea 0, factor a factor."""
+    letras = sorted(mvexpr_walk.variables(e))
+    if not letras:
+        return []
+    try:
+        fs = _parte(_lee(e, [])[0], letras)[1]
+    except (_NoEs, UnsupportedError):
+        return [f"Si {mvexpr_presentacion.pretty(e)} ≠ 0"]
+    return [_distinto(f) for f in fs]
+
+
+def _distinto(f: A.Expr) -> str:
+    """r − 1 ≠ 0 se dice r ≠ 1; a − b ≠ 0, a ≠ b."""
+    p = P.as_poly(f)
+    letra = [m for m, c in p.items() if c == 1 and len(m) == 1 and m[0][1] == 1]
+    resto = {m: c for m, c in p.items() if m not in letra[:1]}
+    if letra and len(resto) == 1 and (next(iter(resto)) == () or next(iter(resto.values())) < 0):
+        return f"Si {letra[0][0][0]} ≠ {mvexpr_presentacion.pretty(P.ordenado(P.scale(resto, -1)))}"
+    return f"Si {mvexpr_presentacion.pretty(f)} ≠ 0"
 
 
 def reducida(e: A.Expr) -> A.Expr:
@@ -155,6 +184,40 @@ def reducida(e: A.Expr) -> A.Expr:
         if nuevo == e:
             break
         e = nuevo
+    return e
+
+
+def _sin_menos(e: A.Expr) -> A.Expr:
+    """−4ac + b² se escribe b² − 4ac, también dentro de una raíz o de una fracción."""
+    if isinstance(e, A.Neg):
+        return A.Neg(_sin_menos(e.arg))
+    if isinstance(e, A.Root):
+        return A.Root(e.degree, _sin_menos(e.radicand))
+    if isinstance(e, A.Pow):
+        return A.Pow(_sin_menos(e.base), e.exponent)
+    if isinstance(e, (A.Mul, A.Div)):
+        return type(e)(_sin_menos(e.left), _sin_menos(e.right))
+    if isinstance(e, (A.Add, A.Sub)):
+        p = P.as_poly(e)
+        if not P.atoms_of(p) and mvexpr_presentacion.text(e).startswith("-"):
+            return min((e, P.ordenado(p, ascendente=True), P.ordenado(p)), key=lambda t: mvexpr_presentacion.text(t).startswith("-"))
+        return type(e)(_sin_menos(e.left), _sin_menos(e.right))
+    return e
+
+
+def presentable(e: A.Expr) -> A.Expr:
+    """La escritura más corta de una solución con letras, sin empezar por un menos si se puede."""
+    if not mvexpr_walk.variables(e):
+        return e
+    corta = e if any(isinstance(n, A.Root) and mvexpr_walk.variables(n) for n in mvexpr_walk._walk(e)) else reducida(e)       # (−b ± √…)/(2a) se queda como en clase
+    e = _sin_menos(corta if len(mvexpr_presentacion.text(corta)) < len(mvexpr_presentacion.text(e)) else e)
+    if isinstance(e, A.Div) and isinstance(e.left, A.Neg):
+        e = A.Neg(A.Div(e.left.arg, e.right))
+    if isinstance(e, A.Neg) and isinstance(e.arg, A.Div) and isinstance(e.arg.right, A.Add | A.Sub | A.Mul):       # −a/(r − 1) es a/(1 − r)
+        p = P.as_poly(e.arg.right)
+        d = P.ordenado(P.scale(p, -1), ascendente=True)
+        if not P.atoms_of(p) and not mvexpr_presentacion.text(d).startswith("-") and len(mvexpr_presentacion.text(d)) <= len(mvexpr_presentacion.text(e.arg.right)):
+            return A.Div(e.arg.left, d)
     return e
 
 
@@ -251,4 +314,4 @@ def logaritmos(e: A.Expr, condiciones: list[str]) -> A.Expr:
     return A.Num(Fraction(0)) if r == A.Num(Fraction(1)) else A.Call("ln", (r,))
 
 
-__all__ = ["logaritmos", "potencias", "reducida", "signo_arriba", "una_sola"]
+__all__ = ["logaritmos", "no_cero", "potencias", "presentable", "reducida", "signo_arriba", "una_sola"]

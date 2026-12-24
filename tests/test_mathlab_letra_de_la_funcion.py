@@ -111,9 +111,11 @@ def test_con_valores_iniciales(ecuacion, iniciales, solucion):
     assert _textos("edo", {"calculo": "pvi", "ecuacion": ecuacion, "iniciales": iniciales}) == [solucion]
 
 
-def test_el_amortiguado_con_letras_se_rechaza_porque_depende_del_signo():
-    with pytest.raises(AcademicCoreError, match="reales o complejas"):
-        M.solve("edo", "m*x'' + c*x' + k*x = 0")
+def test_el_amortiguado_con_letras_sale_por_casos_porque_depende_del_signo():
+    s = M.solve("edo", "m*x'' + c*x' + k*x = 0")
+    assert len(s.rows) == 3 and s.seal["id"] == "ok" and all(r["text"].startswith("x = ") for r in s.rows)
+    with pytest.raises(AcademicCoreError):                                          # con datos iniciales todavía no
+        M.solve("edo", {"calculo": "pvi", "ecuacion": "m*x'' + c*x' + k*x = 0", "iniciales": "x(0)=1, x'(0)=0"})
 
 
 @pytest.mark.parametrize("f", ["x^4*cos(x)", "3-x^4*cos(x)", "x^6*cos(3*x)", "x^4*sin(x)+1", "x^2*exp(x)*sin(x)", "x*exp(x)*cos(x)", "x^8*exp(-x)"])

@@ -213,7 +213,7 @@ def test_generate_and_remove(core, drill):  # noqa: F811
     assert not drill.generate(0, 9, "") and drill.formError
     assert drill.generate(0, 1, topics(core)[0].id)
     s = drill.sheet
-    assert s["made"] and s["topic"] == 1 and s["toolRoute"] == "engineering/circuits" and drill.form["fields"] and drill.hints == []
+    assert s["made"] and s["topic"] == 1 and s["toolRoute"].startswith("do:engineering/circuits|netlist||") and drill.form["fields"] and drill.hints == []
     drill.hint()
     assert len(drill.hints) == min(1, s["hints"])
     right = {x["id"]: x["esperado"].removesuffix(" 1") for x in core.circuit_exercises.corrige(drill._now().source, {})["por_paso"]}

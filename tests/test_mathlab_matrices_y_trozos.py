@@ -224,7 +224,7 @@ def test_divisores_y_primos():
     ("polinomio de taylor de e^x en x=1 de orden 2", "e + e·(x - 1) + 1/2·e·(x - 1)²"), ("factor común de 6x^2 + 9x", "3·x·(2·x + 3)"), ("suma de (1/3)^n desde 0 a infinito", "3/2"),
     ("sum k^2 from 1 to n", "n·(2·n + 1)·(n + 1)/6"), ("sum 1/n^2 from 1 to 10", "1968329/1270080"), ("suma telescópica 1/(n(n+1))", "1"), ("laplace inversa 1/(s(s+1))", "-exp(-t) + 1"),
     ("seno de 30 grados", "1/2"), ("simplifica raíz de 72", "6·√2"), ("área del círculo de radio 3", "9·π"), ("volumen de la esfera de radio 2", "32/3·π"), ("cambio de base (1,2) a la base (1,1), (1,-1)", "(3/2, -1/2)"),
-    ("valor medio de x^2 en [0,3]", "Valor medio: 1/3·∫_0^3 (x^2) dx = 3"), ("regla de la cadena sen(x^2)", "2·cos(x²)·x"),
+    ("valor medio de x^2 en [0,3]", "3"), ("regla de la cadena sen(x^2)", "2·cos(x²)·x"),
 ])
 def test_frases_de_examen(text, sale):
     assert rows(text)[0] == sale

@@ -19,7 +19,7 @@ from academic_core.application.error_notebook import CIRCUITS, DIGITAL, MATH, PH
 from academic_core.domain import library as L
 from academic_core.domain import practice as P
 
-from . import state_store
+from . import exercise_figure, state_store
 from .circuits_ejercicios import AYUDA_TIPO
 from .qml_labs import ROUTE_OF, SERIES_OF, SERIES_OTHER
 from .qml_subjects import DataBridge
@@ -36,6 +36,9 @@ LOOSE = "-"           # los que no tienen tema
 PAGE = 60             # filas que se enseñan de golpe
 RATES = ((P.HARD, "Difícil"), (P.GOOD, "Bien"), (P.EASY, "Fácil"))
 SHORT_OPTIONS = 48
+#: los generados que no son un circuito que se pueda montar: la herramienta que los hace
+TOOL_OF = {"buck-ccm": "power", "linea-zin": "rf", "smith-adaptacion": "rf", "routh-estabilidad": "control", "bode-sintesis": "control",
+           "gum-propagacion": "measurement"}
 
 
 def count(n: int, one: str, many: str = "") -> str:
@@ -357,7 +360,10 @@ class ExercisesBridge(PracticeBridge):
     def _tool(self, e: X.Exercise) -> tuple[str, str]:
         lab = self.service.lab_of(e)
         if lab == CIRCUITS:
-            return "Resolver circuitos", ROUTE_OF["solve"]
+            if self._sheet and self._sheet.drawn:
+                return "el circuito en Resolver", exercise_figure.route(self._sheet.drawn, self._solved)
+            tool = TOOL_OF.get(str(e.source.get("semilla") or "").partition("@")[0], "")
+            return (labs_catalog.BY_ID[tool].name, ROUTE_OF[tool]) if tool else ("Resolver circuitos", ROUTE_OF["solve"])
         if lab == DIGITAL:
             return "Lógica digital", ROUTE_OF["digital"]
         if lab == MATH:
@@ -366,6 +372,17 @@ class ExercisesBridge(PracticeBridge):
             return "Física", ROUTE_OF["physics"]
         wanted = e.source["question"].tool if e.origin == X.EXAM else ""
         return next(((labs_catalog.BY_ID[tool].name, ROUTE_OF[tool]) for tool in [wanted] if tool in labs_catalog.BY_ID), ("", ""))
+
+    @property
+    def _solved(self) -> bool:
+        return self._solution or (self._outcome is not None and self._outcome.ok is True)
+
+    @Property("QVariantMap", notify=sheetChanged)
+    def figure(self) -> dict:
+        """El circuito del enunciado y, ya resuelto, en qué se aparta Resolver de él."""
+        f = self._sheet.drawn if self._sheet else None
+        drawn = exercise_figure.drawing(f)
+        return {"box": drawn, "note": f.note if self._solved else ""} if drawn else {}
 
     @Property("QVariantMap", notify=sheetChanged)
     def form(self) -> dict:

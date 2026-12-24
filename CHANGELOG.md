@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-24 — Practicar: el circuito de cada ejercicio, dibujado, en la rama `ui/qml-base`
+
+- Corregido: los ejercicios de diodos decían «en el circuito…» sin enseñarlo, y los de amplificador operacional no decían si invierte o no. No se podían resolver. Ahora el circuito sale dibujado y el montaje va también en palabras.
+- El dibujo sale en 9 de los 16 tipos generados, en el ejercicio, en los simulacros y en el cuaderno de errores (`application/exercise_circuit.py`, `ui/exercise_figure.py`).
+- «Abrir el circuito en Resolver» lo lleva montado. Lo que se pide solo va puesto si el ejercicio ya está resuelto o se ha mirado la solución. Se puede deshacer si había otro circuito a medias.
+- Otros 6 tipos abren su herramienta (potencia, alta frecuencia, control o medida) y no Resolver. El de pequeña señal sigue abriendo Resolver sin circuito: el modelo es parte de lo que se pregunta.
+- Con diodos y BJT, Resolver usa curvas reales y no los 0,7 V fijos, así que no coincide del todo; se avisa. Tampoco satura el amplificador; también se avisa.
+- Al revisar un simulacro ya guardado no sale el dibujo, solo el texto. La ventana antigua sigue sin dibujo.
+- Pruebas: `test_exercise_circuit.py` resuelve cada circuito con el motor y lo compara con la clave en 12 ejercicios por tipo.
+
+## 2026-12-24 — Matemáticas: matrices, sumas y osciladores con letras; valor eficaz, en la rama `ui/qml-base`
+
+- Matrices con letras (`matrices_con_letras.py`): producto, potencia, autovalores y autovectores. `[a b; b a]` da `a + b` y `a − b`; antes pedía números. Autovalores hasta 4×4, si el polinomio característico se parte en factores de grado 1 o 2; autovectores, si salen sin raíces.
+- `m·x″ + b·x′ + k·x = F` con letras da los tres casos, cada uno con su condición (`oscilador_con_letras.py`). Con datos iniciales todavía pide números.
+- Sumas con letras (`suma_con_letras.py`): `Σ rᵏ`, `Σ a·rⁿ = a/(1 − r)` si |r| < 1, `Σ (a + b·k)`.
+- Corregido: «serie de potencias x^n/n!» empieza en n = 1 y no lo decía. Ahora lo dice, y «suma de … de 0 a infinito» empieza en 0.
+- División, máximo común divisor y completar el cuadrado con letras (`polinomios_con_letras.py`).
+- Valor eficaz, y valor medio con letras (`valor_medio.py`): `A·sen(ωt)` da `A/√2`. El valor medio se escribe como un número y no como `1/(1/2·π)`.
+- Las primitivas con un cuadrado de senos, cosenos o exponenciales lo desarrollan antes: `(3 + 4·sen t)²` daba una fórmula correcta pero ilegible, con `tan(t/2)`, y su integral entre 0 y 2π no salía exacta. Se quita la constante suelta que quedaba en algunas.
+- Los sistemas con letras se comprueban ahora poniendo la solución en el sistema; antes solo se comprobaba el determinante. Sus soluciones y las de las ecuaciones salen sin empezar por un menos (`b² − 4·a·c`).
+- «Detectar» entiende además `ax+by=e; cx+dy=f`, «resuelve … para b» y «suma a/b + c/d».
+- Pruebas: `test_mathlab_matrices_y_sumas_con_letras.py`, con 60 matrices al azar contra NumPy, sumas término a término y el oscilador contra integrar la ecuación paso a paso. Pasadas además las pruebas de Matemáticas y Circuitos relacionadas: quedaron 5 fallos, 3 por escribir igual valor de otra forma, 1 porque el oscilador con letras ya no se rechaza (cambiadas esas 4 pruebas) y 1 porque una recta empezaba por el término suelto (corregido en el motor). Sin ejercicios oficiales.
+
 ## 2026-12-24 — Matemáticas: cuentas con letras (factorizar, primitivas, límites e integrales), en la rama `ui/qml-base`
 
 - Corregido, y salía con el sello «Verificado»: el límite de `(x²−a²)/(x−a)` cuando x → a daba «(a²−a²)/(a−a)». Ahora da 2a. También salen las derivadas por la definición (`((x+h)²−x²)/h` → 2x), que contestaban «un valor finito que depende de x» (`limite_con_letras.py`). Los límites con parámetro de antes se repasan además dando números a la letra.

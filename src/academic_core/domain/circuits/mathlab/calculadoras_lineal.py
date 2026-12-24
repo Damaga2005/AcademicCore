@@ -12,7 +12,9 @@ from __future__ import annotations
 import re
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import calculadoras_matrices_letras
 from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import matrices_con_letras as ML
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
@@ -27,6 +29,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_multivariable import _al
 from academic_core.domain.circuits.mathlab.calculadoras_vectores_matrices import (
     _matrices_ops,
 )
+from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
 
@@ -101,6 +104,8 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
         avisos.append(f"válido donde det = {mx.pretty(det)} ≠ 0")
         if calculo == "inversa":
             inv = [[normal(mx.Div(adj[i][j], det)) for j in range(n)] for i in range(n)]
+            if not ML.comprueba_producto([M, inv], [[mx.Num(Fraction(int(i == j))) for j in range(n)] for i in range(n)]):
+                return _finalizar(peticion, trace, "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in inv) + "]", aproximado=None, sello=V.Seal(V.DISCREPANT, "A·A⁻¹ con números en las letras", ""))
             texto = "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in inv) + "]"
         else:
             b = [_expr(str(v)) for v in e.get("b") or []]
@@ -111,7 +116,10 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
                 suma: mx.Expr = mx.Num(Fraction(0))
                 for k in range(n):
                     suma = mx.Add(suma, mx.Mul(adj[i][k], b[k]))
-                xs.append(normal(mx.Div(suma, det)))
+                xs.append(presentable(normal(mx.Div(suma, det))))
+            if not ML.comprueba_producto([M, [[x] for x in xs]], [[x] for x in b]):
+                return _finalizar(peticion, trace, "x = (" + ", ".join(mx.pretty(x) for x in xs) + ")", aproximado=None, sello=V.Seal(V.DISCREPANT, "poniendo la solución en el sistema, con números en las letras", ""))
+            trace.verificacion("lineal.en_el_sistema", "la solución, puesta en el sistema con números en las letras, lo cumple")
             texto = "x = (" + ", ".join(mx.pretty(x) for x in xs) + ")"
         trace.aviso("lineal.condicion", avisos[0])
     else:
@@ -349,6 +357,8 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
                                    "cálculos: rango, determinante, inversa, nucleo, sistema")
     if calculo in ("cholesky", "potencia") and (calculo == "cholesky" or re.fullmatch(r"[a-zA-Z]", str(e.get("k", e.get("n", ""))).strip())):
         return _con_formula(peticion, e, calculo)
+    if (r := calculadoras_matrices_letras.calcula(peticion, e, calculo)) is not None:
+        return r
     if calculo == "propiedades":
         return _propiedades(peticion, e)
     if calculo in ("norma", "condicion", "exponencial"):

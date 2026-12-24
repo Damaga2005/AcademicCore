@@ -678,6 +678,11 @@ def _con_forma(peticion: C.Peticion, expr: mx.Expr, nombre: str, pedida: object)
     from academic_core.domain.circuits.mathlab import fracciones_simples as FS
 
     var, trace = FS.variable(expr, pedida), Trace()
+    if nombre != "fracciones_simples" and len(mx.variables(expr)) > 1:
+        from academic_core.domain.circuits.mathlab import polinomios_con_letras
+
+        r, condiciones = polinomios_con_letras.completa_cuadrado(expr, var, trace)
+        return _finalizar(peticion, trace, r, aproximado=None, sello=V.verify_against(r, expr), avisos=tuple(condiciones))
     r = (FS.descompone if nombre == "fracciones_simples" else FS.completa_cuadrado)(expr, var, trace)
     return _finalizar(peticion, trace, r, aproximado=None, sello=V.verify_against(r, expr))
 

@@ -154,6 +154,30 @@ def _exponencial_compleja(f: mx.Expr, var: str, trace: Trace, _profundidad: int)
     return F
 
 
+def cuadrado_desarrollado(f: mx.Expr, var: str) -> mx.Expr | None:
+    """(3 + 4·sen t)² → 9 + 24·sen t + 16·sen² t, si dentro hay senos, cosenos o exponenciales; si no, None."""
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    def abre(n: mx.Expr) -> bool:
+        return (isinstance(n, mx.Pow) and isinstance(n.base, (mx.Add, mx.Sub)) and mx.exact_value(n.exponent) in (2, 3, 4) and var in mx.variables(n.base)
+                and any(isinstance(x, mx.Call) and x.name in ("sin", "cos", "exp", "sinh", "cosh") or isinstance(x, mx.Pow) and var in mx.variables(x.exponent) for x in mvexpr_walk._walk(n.base)))
+
+    def dentro(n: mx.Expr) -> bool:                         # solo si el cuadrado es un factor, no dentro de otra función
+        if isinstance(n, mx.Neg):
+            return dentro(n.arg)
+        if isinstance(n, (mx.Mul, mx.Add, mx.Sub)):
+            return dentro(n.left) or dentro(n.right)
+        return dentro(n.left) if isinstance(n, mx.Div) and var not in mx.variables(n.right) else abre(n)
+    if not dentro(f):
+        return None
+    try:
+        p = P.as_poly(f)
+    except (UnsupportedError, ValidationError):
+        return None
+    return P.ordenado(p) if 1 < len(p) <= 15 else None
+
+
 def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int = 0
               ) -> mx.Expr:
     trace = trace if trace is not None else Trace()
@@ -178,6 +202,15 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
                             why="|u| = u·sgn(u) con u lineal: la primitiva u·|u|/(2a) vale "
                                 "a ambos lados del cero y es derivable en él")
                 return F
+    if (abierta := cuadrado_desarrollado(f, var)) is not None:
+        try:
+            F = _limpio(MI.primitiva(abierta, var, Trace()))
+        except (UnsupportedError, ValidationError, ZeroDivisionError, ValueError):
+            F = None
+        if F is not None and comprueba(F, f, var):
+            trace.regla("integral.desarrolla", f"se desarrolla el cuadrado: {mx.text(abierta)}", why="una suma se integra término a término; sin desarrollar habría que hacer el cambio t = tan(x/2)")
+            trace.regla("integral.comprobada", f"∫ {mx.text(f)} d{var} = {mx.text(F)}", why="comprobada derivando: F′ = f", latex=LX.integral_igual(f, var, F))
+            return F
     red = _reduccion_sec(f, var)
     if red is not None and comprueba(red, f, var):
         trace.regla("integral.reduccion_sec", f"∫ {mx.text(f)} d{var} = {mx.text(red)}",

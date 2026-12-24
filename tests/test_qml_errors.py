@@ -302,5 +302,7 @@ def test_from_the_project_and_back(screen, core, tmp_path):
     _click(widget, _named(widget, "toNotebook"))
     QTest.qWait(80)
     assert nav.current == "errors" and "vth" not in _named(widget, "given").property("value")
+    _page(widget).setProperty("contentY", 250)      # el dibujo del circuito empuja el enlace hacia abajo
+    QTest.qWait(80)
     _click(widget, _named(widget, "project"))
     assert nav.current == "projects/summary" and nav.projectId == pid

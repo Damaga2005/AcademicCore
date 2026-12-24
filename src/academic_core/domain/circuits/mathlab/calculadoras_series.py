@@ -54,6 +54,19 @@ def _suma_uno_a_uno(peticion: C.Peticion, termino, k: str, a: int, N: int) -> C.
     return _finalizar(peticion, trace, f"≈ {aprox:.12g}", aproximado=aprox, sello=V.Seal(V.NUMERIC_ONLY, "suma con decimales", f"{N - a + 1} términos"))
 
 
+def _suma_letras(peticion: C.Peticion, termino, k: str, a: int, N) -> C.Resultado:
+    """Σ rᵏ = (rⁿ⁺¹ − 1)/(r − 1); ``N`` None es infinito."""
+    from academic_core.domain.circuits.mathlab import suma_con_letras as SL
+
+    trace = Trace()
+    trace.metodo("suma.letras", "las demás letras son números fijos", why="el índice es lo único que cambia de un término a otro")
+    r, condiciones = SL.suma(termino, k, a, N, trace)
+    bien = SL.comprueba(termino, k, a, N, r)
+    trace.verificacion("suma.a_mano", "sumando uno a uno, con números en las letras, sale lo mismo" if bien else "sumando uno a uno no sale lo mismo")
+    return _finalizar(peticion, trace, r, aproximado=None, avisos=tuple(condiciones),
+                      sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "sumando uno a uno con números en las letras", ""))
+
+
 def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
     """Σ_{k=a}^{N} P(k)·rᵏ en forma cerrada (Σk² = N(N+1)(2N+1)/6, Σk·2ᵏ…).
 
@@ -73,6 +86,8 @@ def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
     if not isinstance(av, Fraction) or av.denominator != 1:
         raise C.error("BAD_INPUT", "el índice inicial tiene que ser un entero")
     N = _expr(str(e.get("hasta", "n")))
+    if mvexpr_walk.variables(termino) - {k}:
+        return _suma_letras(peticion, termino, k, int(av), N)
     trace = Trace()
     trace.metodo("suma.antidiferencia", "antidiferencia: F(k + 1) − F(k) = término",
                  why="es el análogo discreto de la primitiva: con ella la suma es "
@@ -242,6 +257,15 @@ def _serie(peticion: C.Peticion) -> C.Resultado:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'termino': ...}")
     if str(e.get("calculo")) == "suma_finita" or e.get("hasta") is not None:
         return _suma_finita(peticion, e)
+    if str(e.get("calculo")) == "suma":
+        k = str(e.get("var") or "n")
+        termino = _expr(str(e["termino"])) if "!" not in str(e["termino"]) else None
+        if termino is not None and k in mvexpr_walk.variables(termino) and mvexpr_walk.variables(termino) - {k}:
+            try:
+                return _suma_letras(peticion, termino, k, int(e.get("n0", 1)), None)
+            except UnsupportedError as exc:
+                if "polinomios del índice" not in str(exc):         # xⁿ/n!, sen(nx)/n: por las series conocidas
+                    raise
     T = convergencia_base.leer(str(e["termino"]), str(e.get("var") or "n"))
     n0 = int(e.get("n0", 1))
     calculo = str(e.get("calculo", "convergencia"))

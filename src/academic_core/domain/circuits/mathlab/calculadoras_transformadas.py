@@ -154,6 +154,9 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
         else:
             g = edo_lineal_constante.general(ec, trace)
             texto = g.texto()
+            if letras := getattr(g, "letras", ()):          # por casos
+                return _finalizar(peticion, trace, letra_de_la_funcion.cambia(texto, "y", nombre), aproximado=None, avisos=(f"Se toman positivas {', '.join(letras)}" if len(letras) > 1 else f"Si {letras[0]} > 0",),
+                                  sello=V.Seal(V.VERIFIED, "puesta en la ecuación con números en las letras", ""))
             if g.aproximada:
                 return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(
                     V.NUMERIC_ONLY, "raíces numéricas del característico",

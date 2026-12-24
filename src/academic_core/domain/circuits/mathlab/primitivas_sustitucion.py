@@ -182,6 +182,17 @@ def _cadena_j(q0: Fraction, q1: Fraction, j: int, x: str, trace) -> expresiones_
     return LM._limpio(resultado)
 
 
+def sin_constante(F, var: str):
+    """x + 3/2 es la misma primitiva que x: el número suelto se quita."""
+    E = expresiones_ast
+    if isinstance(F, (E.Add, E.Sub)):
+        if isinstance(F.right, E.Num) and var in mvexpr_walk.variables(F.left):
+            return sin_constante(F.left, var)
+        if isinstance(F, E.Add) and isinstance(F.left, E.Num) and var in mvexpr_walk.variables(F.right):
+            return sin_constante(F.right, var)
+    return F
+
+
 def sin_raiz_del_cuadrado(F, f, var: str):
     """El cambio u = x² deja √(x²) donde se quiere leer x. Se quita si la derivada sigue siendo f a los dos lados del 0."""
     from dataclasses import fields, replace

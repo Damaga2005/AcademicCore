@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import calculadoras_matrices_letras
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
@@ -411,6 +412,8 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
             return f"{autovalores_exactos.texto_autovalor(v)} ≈ {mvexpr_evaluacion_especiales.valor_real(v, {}):.10g}"
         return autovalores_exactos.texto_autovalor(v)
 
+    if (r := calculadoras_matrices_letras.calcula(peticion, e, str(e["calculo"]))) is not None:
+        return r
     A = [[_ent(v, "la matriz") for v in fila] for fila in e["matriz"]]
     trace = Trace()
     calculo = str(e["calculo"])

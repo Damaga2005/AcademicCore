@@ -15,7 +15,7 @@ from academic_core.application import subject_overview as so
 from academic_core.application.error_notebook import CIRCUITS
 from academic_core.application.forms import FormError
 
-from . import state_store
+from . import exercise_figure, state_store
 from .qml_exercises import PracticeBridge, answer_form, chosen
 from .qml_library import DURATIONS, clock
 
@@ -222,7 +222,7 @@ class MocksBridge(PracticeBridge):
         rows = []
         for n, (e, points) in enumerate(self._items):
             s = self._sheets[n]
-            row = {"title": f"Ejercicio {n + 1}", "points": f"{so.num(points)} puntos", "text": s.text, "data": list(s.data),
+            row = {"title": f"Ejercicio {n + 1}", "points": f"{so.num(points)} puntos", "text": s.text, "data": list(s.data), "box": exercise_figure.drawing(s.drawn),
                    **answer_form(s.redo, self._answers[n], self.core.catalogue.lab_of(e) == CIRCUITS)}
             if marking:
                 o = self._outcomes[n]

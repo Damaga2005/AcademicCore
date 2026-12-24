@@ -288,8 +288,9 @@ def _con_letras(ec: Ecuacion, trace: Trace) -> General | None:
         return None
     c, b, a = (Q.limpio(x) for x in ec.coefs)
     if not Q.es_cero(b):
-        raise _no(f"con {', '.join(letras)} sin valor no se sabe si las raíces de {mvexpr_presentacion.text(a)}·λ² + ({mvexpr_presentacion.text(b)})·λ + "
-                  f"({mvexpr_presentacion.text(c)}) son reales o complejas: dales un número")
+        from academic_core.domain.circuits.mathlab import oscilador_con_letras
+
+        return oscilador_con_letras.resuelve(a, b, c, ec.f, ec.t, trace)
     signos = set()
     for semilla in range(1, 13):
         env = {v: 0.17 + (semilla * (i + 2) * 0.7548) % 3 for i, v in enumerate(letras)}
@@ -316,6 +317,8 @@ def pvi_con_letras(ec: Ecuacion, iniciales: list, trace: Trace) -> str:
     g = _con_letras(ec, trace)
     if g is None or len(iniciales) != 2:
         raise _no("con constantes sin valor hacen falta y(0) e y′(0) de una ecuación de segundo orden: dales un número")
+    if not g.homogenea:
+        raise _no("con letras y rozamiento sale una solución distinta en cada caso: con datos iniciales, dales un número")
     y0, v0 = (mvexpr_parser.parse(str(v)) for v in iniciales)
     y0 = Q.limpio(A.Sub(y0, g.particular))
     m = g.homogenea[0]

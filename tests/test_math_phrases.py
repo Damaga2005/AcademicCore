@@ -114,7 +114,7 @@ def test_a_conic_is_drawn_with_the_same_scale_on_both_axes():
 
 @pytest.mark.parametrize(("text", "answer"), [
     ("derivada n-ésima de e^(2x)", "Derivada de orden n: 2^n·exp(2·x)"), ("int x^2 dx from 0 to 3", "9"), ("calcula la integral de 1/(1+x^2) entre 0 e infinito", "converge y vale pi/2"), ("límite por la derecha de 1/x en 0", "+∞"),
-    ("despeja t en v = v0 + a*t", "t = (-v0 + v)/a"), ("resuelve log2(x) + log2(x-2) = 3", "x = 4"), ("z^2 + 1 = 0", "z = i"), ("x^2+1=0 en los complejos", "x = -i"), ("L{t^2}", "2/s³"), ("desarrollo en serie de sen(x)", "x - 1/6·x³ + 1/120·x⁵"),
+    ("despeja t en v = v0 + a*t", "t = (v - v0)/a"), ("resuelve log2(x) + log2(x-2) = 3", "x = 4"), ("z^2 + 1 = 0", "z = i"), ("x^2+1=0 en los complejos", "x = -i"), ("L{t^2}", "2/s³"), ("desarrollo en serie de sen(x)", "x - 1/6·x³ + 1/120·x⁵"),
     # probabilidad
     ("P(X<=2) si X es Poisson de media 3", "P(X<=2): 17/2*exp(-3)"), ("P(X>70) con X normal de media 65 y desviación 5", "P(X>70): 1 − Φ(1) ≈ 0,1586552539"), ("P(X<2) con X normal de media 1 y varianza 4", "P(X<2): Φ(0,5) ≈ 0,6914624613"),
     ("P(Z < 1.96)", "P(X<1.96): Φ(1,96) ≈ 0,9750021049"), ("X ~ N(0,1), P(X>1)", "P(X>1): 1 − Φ(1) ≈ 0,1586552539"), ("probabilidad de sacar 3 caras en 5 lanzamientos", "P(X=3): 5/16"), ("C(10,3)", "120"),

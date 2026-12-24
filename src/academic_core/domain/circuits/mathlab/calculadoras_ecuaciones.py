@@ -30,6 +30,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _objetivo_declarado,
     _saca_signo,
 )
+from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError
 
@@ -371,7 +372,7 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
                 soluciones.append(multiple_integrando._limpio(expresiones_ast.Div(expresiones_ast.Add(expresiones_ast.Neg(b), expresiones_ast.Mul(expresiones_ast.Num(Fraction(sg)), raiz)),
                                                     expresiones_ast.Mul(expresiones_ast.Num(Fraction(2)), a))))
             if mvexpr_walk.variables(disc):
-                condiciones.append(f"reales si {mvexpr_presentacion.pretty(disc)} ≥ 0")
+                condiciones.append(f"reales si {mvexpr_presentacion.pretty(presentable(disc))} ≥ 0")
             if mvexpr_walk.variables(a):
                 condiciones.append(f"si {mvexpr_presentacion.pretty(_saca_signo(a)[1])} ≠ 0")
             trace.regla("despeja.cuadratica", f"cuadrática en {var}: discriminante "
@@ -491,6 +492,8 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
                         "(exp ↔ ln, √ ↔ potencia, suma ↔ resta…)")
     if not soluciones:
         return None
+    # una recta despejada en y se queda como y = m·x + n, aunque m sea negativa
+    soluciones = [x if var == "y" and mvexpr_walk.variables(x) == {"x"} and isinstance(x, expresiones_ast.Add | expresiones_ast.Sub) else presentable(x) for x in soluciones]
     # comprobación en valores de los parámetros: positivos (ln, √) y también negativos
     # (discriminantes, signos); deterministas, el dominio no usa random
     ok = 0

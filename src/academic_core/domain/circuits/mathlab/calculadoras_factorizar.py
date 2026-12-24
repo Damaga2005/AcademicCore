@@ -237,6 +237,21 @@ def _en_primos(peticion: C.Peticion, n: int) -> C.Resultado:
     return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(V.VERIFIED if producto == abs(n) or n == 0 else V.DISCREPANT, "el producto de los factores vuelve a dar el número", ""))
 
 
+def _con_letras_polinomios(peticion: C.Peticion, p, q, calculo: str, var: str) -> C.Resultado:
+    """x³ − y³ entre x − y; mcd de a² − b² y a² + ab."""
+    from academic_core.domain.circuits.mathlab import polinomios_con_letras as PL
+
+    trace, bonito = Trace(), mvexpr_presentacion.pretty
+    if calculo == "mcd":
+        trace.metodo("polinomios.mcd", "se parten los dos en factores y se toman los comunes", why="el máximo común divisor es el producto de los factores que están en los dos, con el menor exponente")
+        g, bien = PL.mcd(p, q, trace)
+        return _finalizar(peticion, trace, f"mcd = {bonito(g)}", aproximado=None, sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "divide a los dos sin resto", ""))
+    trace.metodo("polinomios.division", f"división larga respecto a {var}", why=f"las demás letras son números fijos; se para cuando el resto tiene menos grado en {var} que el divisor")
+    c, r, condiciones, bien = PL.divide(p, q, var, trace)
+    return _finalizar(peticion, trace, f"cociente = {bonito(c)}; resto = {bonito(r)}", aproximado=None, avisos=tuple(condiciones),
+                      sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "q·c + r = p", ""))
+
+
 def _dividir_polinomios(peticion: C.Peticion) -> C.Resultado:
     """``{"calculo": "dividir"|"mcd", "p": ..., "q": ..., "var": "x"}``."""
     from academic_core.domain.circuits.mathlab import raices as RZ
@@ -255,8 +270,14 @@ def _dividir_polinomios(peticion: C.Peticion) -> C.Resultado:
     if not isinstance(e, dict) or "p" not in e or "q" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': 'dividir'|'mcd', 'p': ..., 'q': ...}")
     var = str(e.get("var") or "x")
-    a = RZ._polinomio_de(_expr(str(e["p"])), var)
-    b = RZ._polinomio_de(_expr(str(e["q"])), var)
+    p, q = _expr(str(e["p"])), _expr(str(e["q"]))
+    letras = mvexpr_walk.variables(p) | mvexpr_walk.variables(q)
+    if len(letras) > 1:
+        return _con_letras_polinomios(peticion, p, q, str(e.get("calculo", "dividir")), var if var in mvexpr_walk.variables(q) else sorted(mvexpr_walk.variables(q) or letras)[0])
+    if len(letras) == 1 and var not in letras:
+        var = next(iter(letras))
+    a = RZ._polinomio_de(p, var)
+    b = RZ._polinomio_de(q, var)
     if a is None or b is None:
         raise C.error("BAD_INPUT", f"p y q tienen que ser polinomios en {var}")
     a, b = RZ._recorta([Fraction(x) for x in a]), RZ._recorta([Fraction(x) for x in b])

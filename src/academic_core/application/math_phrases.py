@@ -11,7 +11,7 @@ import re
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
-from academic_core.application.math_phrases_base import AND as _AND, CURVE as _CURVE, VEC as _VEC, Guess, body as _body, letters as _letters, number as _int, readable, var as _var, vector as _vector
+from academic_core.application.math_phrases_base import AND as _AND, CURVE as _CURVE, VEC as _VEC, Guess, body as _body, counter as _counter, letters as _letters, number as _int, readable, var as _var, vector as _vector
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
 from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
@@ -61,7 +61,7 @@ def _by_matrix(rows: list, unknowns: list[str]) -> list[Guess]:
         parts: dict[str, dict] = {u: {} for u in ("", *unknowns)}
         for mono, c in r.items():
             mine = [(n, k) for n, k in mono if n in unknowns]
-            if len(mine) > 1 or mine and mine[0][1] != 1 or any(poly.is_atom(n) for n, _k in mono):
+            if len(mine) > 1 or mine and mine[0][1] != 1 or any(poly.is_atom(n) and poly.atom_text(n) != "e" for n, _k in mono):
                 return []
             parts[mine[0][0] if mine else ""][tuple(q for q in mono if q[0] not in unknowns)] = c if mine else -c
         matrix.append([written(parts[u]) for u in unknowns])
@@ -100,7 +100,7 @@ def _choose(g: dict) -> list[Guess]:
 
 
 def _sum(g: dict) -> list[Guess]:
-    term, var = _body(g["f"]), g.get("var") or _var(g["f"])
+    term, var = _body(g["f"]), g.get("var") or _counter(g["f"], (g.get("b") or "").strip(" ()"))
     first, last = (g.get("a") or "1").strip(" ()"), plain((g.get("b") or "oo").strip(" ()"))
     if last in ("oo", "+oo", "∞", "+∞", "infinito", "inf"):
         out = [Guess("serie", {"calculo": c, "termino": term, "var": var} | ({"n0": int(first)} if _int(first) is not None else {}), why) for c, why in (("suma", "La suma de una serie"), ("convergencia", "También, si converge"))]
@@ -391,6 +391,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (rf"(?:gradiente|plano tangente)\s+(?:de |a |al |del )?(?:la )?(?:superficie |grafica )?(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})", _gradient_at),
     (r"(?:descompon(?:er)?|descomposicion|escribe|separa)?\s*(?:de )?(?:en )?(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)\s*(?:de |:)?\s*(?P<f>.+)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
     (r"(?:descompon(?:er)?|escribe|separa)\s+(?P<f>.+?)\s+(?:en |como )(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
+    (r"(?:suma|resta|opera|calcula|junta)\s+(?:las fracciones\s+)?(?P<f>[^=,;∫]*/[^=,;∫]*)", lambda g: [Guess("simplificar", _body(g["f"]), "Una cuenta con fracciones")] if readable(g["f"]) and not re.search(r"\b(?:de|del|a|hasta|entre) ", g["f"]) and len(_letters(g["f"])) > 1 else []),
     (r"complet(?:a|ar|ando)\s+(?:el |los )?cuadrados?\s*(?:de |en |:)?\s*(?P<f>[^=]+)", _form("completar_cuadrado", "Completar el cuadrado")),
     (r"(?:la )?(?:funcion )?inversa\s+de\s+(?:la funcion )?(?P<f>(?!.*\[)(?!laplace|la transformada).+)", _inverse_function),
     (r"(?:composicion|componer|compuesta)\s+(?:de )?(?P<f>.+?)\s+(?:y|con)\s+(?P<g>.+)", _composed),
