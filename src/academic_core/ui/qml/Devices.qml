@@ -10,7 +10,7 @@ PageFlick {
     Column {
         width: root.room
         spacing: 4
-        AcText { text: "Dispositivos"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; text: "Dispositivos"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Curvas, punto de trabajo y modelos de diodo, BJT y transistores de efecto de campo; física de la unión. Cambia un valor y la curva se mueve." }
     }
     DeviceBench { width: root.room }

@@ -26,7 +26,8 @@ from academic_core.ui.plot import Curva, Ejes  # noqa: E402
 ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-logic", "comms": "engineering/comms", "samples": "engineering/samples", "maths": "learn/math",
           "physics": "learn/physics", "physdata": "learn/physics", "orbit": "engineering/aerospace", "maneuver": "engineering/aerospace", "coverage": "engineering/aerospace", "link": "engineering/aerospace",
           "fou": "engineering/fourier", "conv": "engineering/convolution", "dft": "engineering/dft", "spec": "engineering/filter-design", "mux": "engineering/multiplex", "dsys": "engineering/signals",
-          "turn": "engineering/transform", "logictable": "engineering/digital-logic"}
+          "turn": "engineering/transform", "logictable": "engineering/digital-logic",
+          "curves": "engineering/devices", "filters": "engineering/analog", "loop": "engineering/control", "converter": "engineering/power", "gum": "engineering/measurement", "smith": "engineering/rf", "sim": "engineering/analysis", "bench": "engineering/circuits"}
 TABS = {"maneuver": 1, "coverage": 2, "link": 3}
 
 
@@ -115,7 +116,7 @@ def test_every_laboratory_can_write_it_down(screen, source, width):  # noqa: F81
     root, _bridge, button = _ready(widget, source, nav)
     said = []
     nav.message.connect(said.append)
-    rolling = {i.property("text") for r in _items(_page(widget)) if r.objectName() == "turnModes" for i in (r, *_items(r))}      # esa tira se desliza
+    rolling = {i.property("text") for r in _items(_page(widget)) if r.objectName() in ("turnModes", "simTabs") for i in (r, *_items(r))}      # esa tira se desliza
     assert [o for o in _overflowing(_page(widget)) if o[1] not in rolling] == []
     button.clicked.emit()
     QTest.qWait(80)
@@ -133,7 +134,7 @@ def test_every_laboratory_can_write_it_down(screen, source, width):  # noqa: F81
     assert "None" not in text and "undefined" not in text and "[object" not in text
     if source not in ("link", "maths", "kit", "logickit"):
         assert "image" in inside
-    if source not in ("maths", "turn"):
+    if source not in ("maths", "turn", "bench", "sim"):
         assert "Datos" in text
     if source == "physdata":
         assert "simulados" in text
@@ -210,6 +211,75 @@ def test_every_transformation(qapp, core):  # noqa: F811
             assert lab_note.blocks(note, lambda _data: "cas:1")
     assert len(seen) >= 6
     b.leave()
+
+
+def _nothing_odd(note):
+    said = " ".join(_plain(b) for b in lab_note.blocks(note, lambda _data: "cas:1"))
+    assert not any(x in said for x in ("None", "{'", "[(", "True", "undefined")), said
+    assert all(len(r) == len(t.heads) for t in note.tables for r in t.rows)
+
+
+@pytest.mark.parametrize("source", ["curves", "filters", "loop", "converter", "gum", "smith"])
+def test_every_mode_and_example_of_a_bench(qapp, source):
+    from academic_core.ui import qml_nav
+    from academic_core.ui.qml_notes import NotesBridge
+    widget = qml_nav.create_shell(qml_nav.Nav(core=None))
+    b = widget.rootContext().contextProperty(source)
+    b.start()
+    _wait(b)
+    ways = [(b.setMode, m["id"]) for m in b.modes] if source in ("curves", "filters") else [(b.example, e["id"]) for e in b.view["examples"]]
+    assert len(ways) >= 5
+    for go, way in ways:
+        go(way)
+        _wait(b)
+        note = NotesBridge.SOURCES[source](b, [])
+        assert (note is None) == bool(b.view["error"] or not b.view["ready"]), way
+        if note is not None:
+            assert note.data and note.results and note.pictures, way
+            _nothing_odd(note)
+
+
+def test_every_analysis_and_every_circuit(qapp):
+    from academic_core.application import circuit_examples as X
+    from academic_core.ui import qml_nav
+    from academic_core.ui.qml_notes import NotesBridge
+    widget = qml_nav.create_shell(qml_nav.Nav(core=None))
+    bench, sim = (widget.rootContext().contextProperty(k) for k in ("bench", "sim"))
+    sim.start()
+    seen = set()
+    for example in ("divisor", "rc", "bjt"):
+        bench.setText(X.example(example)[0])
+        for kind in [k["id"] for k in sim.kinds]:
+            sim.setKind(kind)
+            _wait(bench, sim)
+            note = NotesBridge.SOURCES["sim"](sim, [])
+            assert (note is None) == bool(sim.view["error"]), (example, kind)
+            if note is not None:
+                seen.add(kind)
+                assert note.results or note.tables, (example, kind)
+                _nothing_odd(note)
+    assert seen == {"op", "dc", "ac", "tr", "mc", "par"}
+
+
+def test_covered_answers_stay_covered(qapp):
+    """Con «primero lo intento yo», el documento no enseña lo que aún está tapado."""
+    from academic_core.ui import qml_nav
+    from academic_core.ui.qml_notes import NotesBridge
+    widget = qml_nav.create_shell(qml_nav.Nav(core=None))
+    b = widget.rootContext().contextProperty("bench")
+    b.setText("V1 a 0 12\nR1 a b 10k\nR2 b 0 5k")
+    b.ask("V(b), I(R1)")
+    _wait(b)
+    make = NotesBridge.SOURCES["bench"]
+    note = make(b, [])
+    assert dict(note.results)["V(b)"].startswith("4 V") and len(note.tables) == 2 and note.steps and note.pictures
+    _nothing_odd(note)
+    b.setFirst(True)
+    assert make(b, []) is None
+    b.show(1)
+    b.reveal()
+    note = make(b, [])
+    assert [k for k, _v in note.results] == ["I(R1)"] and note.tables == () and note.steps      # los pasos de la destapada, como en la pantalla
 
 
 @pytest.mark.parametrize("text", ["A'·B + A·C", "A ⊕ B ⊕ C ⊕ D ⊕ E", "A·B·C·D·E·G", "A + A'", "A"])

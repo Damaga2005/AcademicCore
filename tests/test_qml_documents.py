@@ -29,10 +29,10 @@ def desk(qapp, core):  # noqa: F811
 
 
 def _tops(pages):
-    from academic_core.ui.document_pages import HEIGHT, MARGIN
+    from academic_core.ui.document_pages import HEIGHT, MARGIN, _top
     room, block, out = HEIGHT - 2 * MARGIN, pages.text.begin(), {}
     while block.isValid():
-        out[block.text()] = int((pages.text.documentLayout().blockBoundingRect(block).top() + 1) // room)
+        out[block.text()] = int(_top(pages.text.documentLayout(), block) // room)
         block = block.next()
     return out
 
@@ -206,3 +206,44 @@ def test_screens(screen, width, mode):  # noqa: F811
     find("removeDialog").accept()
     QTest.qWait(60)
     assert desk.total == 0
+
+
+def test_no_page_is_blank_or_starts_with_a_stray_heading(qapp):
+    """Ni hojas en blanco, ni títulos solos, ni la cabecera de una tabla repetida sin filas; y nada fuera de la última página."""
+    from random import Random
+
+    from PySide6.QtGui import QTextTable
+
+    from academic_core.ui.document_pages import _top
+    moved = 0
+    for seed in (1, 11, 15, 19, 27, 34, 48, 51, 60, 61):
+        r = Random(seed)
+        parts = ["palabra " * r.randint(1, 200)]
+        for k in range(r.randint(3, 14)):
+            parts += [f"**Tabla {k}**", "| a | b |\n|---|---|\n" + "| 1 | 2 |\n" * r.randint(1, 14)]
+            if r.random() < 0.4:
+                parts.append("texto " * r.randint(1, 120))
+        pages = _pages("\n\n".join(parts))
+        layout, room = pages.text.documentLayout(), pages.text.pageSize().height()
+        for n in range(pages.count):
+            image = pages.image(n, 200)
+            assert min(image.pixelColor(x, y).lightness() for y in range(16, 262) for x in range(18, 182, 2)) < 235, (seed, n)
+        for frame in pages.text.rootFrame().childFrames():
+            if isinstance(frame, QTextTable):
+                last = layout.blockBoundingRect(frame.cellAt(frame.rows() - 1, 0).firstCursorPosition().block())
+                assert layout.frameBoundingRect(frame).bottom() // room == last.bottom() // room, seed
+        block, tops = pages.text.begin(), []
+        while block.isValid():
+            tops.append(layout.blockBoundingRect(block).top())
+            if block.text().startswith("Tabla ") and block.next().isValid():
+                assert _top(layout, block) // room == _top(layout, block.next()) // room, seed
+                moved += block.blockFormat().topMargin() > 20
+            block = block.next()
+        count = pages.count
+        pages.text.markContentsDirty(0, pages.text.characterCount())        # colocado de cero, lo mismo
+        block = pages.text.begin()
+        for top in tops:
+            assert abs(layout.blockBoundingRect(block).top() - top) < 1, seed
+            block = block.next()
+        assert pages.text.pageCount() == count and tops[-1] < count * room
+    assert moved >= 3

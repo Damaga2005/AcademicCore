@@ -62,6 +62,7 @@ PageFlick {
                 width: parent.width
                 spacing: 8
                 AcButton { objectName: "export"; small: true; text: "Guardar datos (CSV)"; enabled: root.v.ready && !sim.busy && root.v.error === ""; onClicked: sim.export() }
+                NoteButton { visible: root.v.ready && !sim.busy && root.v.error === ""; source: "sim" }
                 AcButton { objectName: "bring"; visible: root.v.canMeasure; small: true; text: "Añadir medidas del laboratorio"; onClicked: sim.bring() }
                 AcButton { objectName: "dropMeasured"; visible: root.v.measured.length > 0; small: true; text: "Quitar medidas"; onClicked: sim.dropMeasured() }
                 AcButton { objectName: "usual"; visible: root.v.touched; small: true; text: "Valores propuestos"; onClicked: sim.usual() }

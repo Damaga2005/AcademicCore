@@ -69,6 +69,7 @@ AcCard {
             PickStrip { visible: root.v.ready; bar.small: true; bar.objectName: "converterPlots"; rows: root.v.plots; now: root.v.plot; onChosen: id => converter.show(id) }
             AcPlot { objectName: "converterPlot"; visible: !!converter.figure; width: parent.width; height: 340; figure: converter.figure }
             Words { visible: root.v.ready; text: root.v.about }
+            NoteButton { visible: root.v.ready && root.v.error === ""; source: "converter" }
             SimKpis { objectName: "converterKpis"; visible: root.v.ready; width: parent.width; most: 4; rows: root.v.kpi }
             Repeater { model: root.v.notes; WarnNote { required property string modelData; objectName: "converterNote"; text: modelData } }
         }

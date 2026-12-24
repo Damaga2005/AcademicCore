@@ -10,7 +10,7 @@ PageFlick {
     Column {
         width: root.room
         spacing: 4
-        AcText { text: "Control"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; text: "Control"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Escribe la planta y elige el controlador: estabilidad, márgenes, lugar de las raíces, respuesta y cómo programarlo. Realimentación negativa, con L(s) = C(s)·G(s)·H(s)." }
     }
     LoopBench { width: root.room }

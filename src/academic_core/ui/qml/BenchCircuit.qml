@@ -37,7 +37,7 @@ AcCard {
     Flow {
         width: parent.width
         spacing: 4
-        AcSegmented { objectName: "benchTabs"; small: root.width < 420; model: ["Esquema", "Netlist", "Desde el enunciado"]; controlled: true; currentIndex: root.c.tab; onPicked: index => bench.setTab(index) }
+        AcSegmented { objectName: "benchTabs"; small: root.width < 420; model: ["Esquema", "Netlist", root.width < 340 ? "Enunciado" : "Desde el enunciado"]; controlled: true; currentIndex: root.c.tab; onPicked: index => bench.setTab(index) }
         AcButton { objectName: "original"; visible: root.c.canReset; kind: "ghost"; leftPadding: 9; rightPadding: 9; text: "↺ Volver al original"; onClicked: bench.original() }
         AcButton { objectName: "blank"; kind: "ghost"; leftPadding: 9; rightPadding: 9; text: "＋ Dibujar desde cero"; onClicked: bench.blank() }
         AcButton { objectName: "bring"; kind: "ghost"; leftPadding: 9; rightPadding: 9; text: "⇪ Subir archivo"; onClicked: bench.bring() }

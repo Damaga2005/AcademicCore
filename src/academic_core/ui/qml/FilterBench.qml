@@ -61,6 +61,7 @@ AcCard {
             PickStrip { visible: root.v.ready; bar.small: true; bar.objectName: "filterPlots"; rows: root.v.plots; now: root.v.plot; onChosen: id => filters.show(id) }
             AcPlot { objectName: "filterPlot"; visible: !!filters.figure; width: parent.width; height: 320; figure: filters.figure }
             Repeater { model: root.v.notes; WarnNote { required property string modelData; objectName: "filterNote"; text: modelData } }
+            NoteButton { visible: root.v.ready && root.v.error === ""; source: "filters" }
             SimKpis { visible: root.v.ready; width: parent.width; rows: root.v.kpi }
             Column {
                 visible: root.v.meets.length > 0

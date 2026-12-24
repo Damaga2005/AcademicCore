@@ -17,6 +17,7 @@ from academic_core.application.lab_note import LabNote, Step, Table
 from academic_core.application.math_text import pretty
 from academic_core.errors import to_ui_error
 
+from . import qml_notes_benches as benches
 from . import qml_notes_circuits as circuits
 from . import qml_notes_logic as logic
 from . import qml_notes_signals as signals
@@ -132,7 +133,7 @@ class NotesBridge(QObject):
         "maneuver": _aero("Maniobra orbital", lambda b: (("La maniobra", b.figure, ORBIT),)),
         "coverage": _aero("Cobertura y visibilidad", lambda b: (("Distancia según la elevación", b.figure, None), ("Traza en tierra", b.track, None))),
         "link": _aero("Balance de enlace", lambda b: ()),
-        **signals.SOURCES, **circuits.SOURCES, **logic.SOURCES,
+        **signals.SOURCES, **circuits.SOURCES, **benches.SOURCES, **logic.SOURCES,
     }
 
     def __init__(self, nav, desk, sources: dict, parent=None) -> None:

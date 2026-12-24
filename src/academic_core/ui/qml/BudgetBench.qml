@@ -80,6 +80,7 @@ AcCard {
                 spacing: 12
                 AcText { objectName: "gumSaid"; width: parent.width; wrapMode: Text.WordWrap; text: root.v.said; font.pixelSize: 22; font.weight: Font.DemiBold }
                 Words { visible: root.v.verdict.text !== ""; objectName: "gumVerdict"; color: root.v.verdict.ok ? Theme.ink : Theme.warning_ink; text: root.v.verdict.text + ". " + root.v.verdict.note + "." }
+                NoteButton { visible: root.v.ready && root.v.error === ""; source: "gum" }
                 SimKpis { objectName: "gumKpis"; width: parent.width; rows: root.v.kpi }
                 Repeater { model: root.v.notes; WarnNote { required property string modelData; objectName: "gumNote"; text: modelData } }
                 Head { text: "Quién pone la incertidumbre" }

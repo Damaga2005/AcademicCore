@@ -10,7 +10,7 @@ PageFlick {
     Column {
         width: root.room
         spacing: 4
-        AcText { text: "Medida e incertidumbre"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; text: "Medida e incertidumbre"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Arriba, el presupuesto de incertidumbre (GUM) de una medida con las lecturas y la hoja del instrumento; abajo, sensores, instrumentos, ruido e interferencias." }
     }
     BudgetBench { width: root.room }

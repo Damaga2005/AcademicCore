@@ -10,7 +10,7 @@ PageFlick {
     Column {
         width: root.room
         spacing: 4
-        AcText { text: "Energía y tecnología"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; text: "Energía y tecnología"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Arriba, un convertidor DC-DC con sus ondas, lo que aguanta cada pieza, sus pérdidas y su lazo; abajo, rectificadores, inversores, magnéticos, calor, EMC y baterías." }
     }
     ConverterBench { width: root.room }

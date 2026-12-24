@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — «Al documento…» en Circuitos y Electrónica, y páginas que ya no pierden contenido (NX-6), en la rama `ui/qml-base`
+
+- El botón está también en Resolver, Simular y medir, Dispositivos, Analógico y filtros, Control, Energía (convertidores), Medida e incertidumbre y Alta frecuencia (Smith). En Resolver, con «Primero lo intento yo», no enseña las respuestas tapadas. De los bancos con varias gráficas lleva la elegida.
+- Arreglado en «Documentos» (vista y PDF): cuando un título pasaba de página, lo de detrás no se recolocaba; podían faltar las últimas hojas, salir una en blanco o una tabla pisada. Una cabecera de tabla ya no se repite sin filas y la leyenda va con su imagen.
+- Con la ventana a 390 px, en Resolver, Simular y medir, Dispositivos y Medida ya no se cortan pestañas, selectores ni el título.
+- Límites: falta en el Laboratorio virtual y en las demás partes de Lógica digital. Un documento de unas 150 páginas con muchas tablas tarda unos 2,5 s en paginarse.
+- Pruebas: `tests/test_qml_notes.py` (27 sitios a 1440 y 390 px; cada modo o ejemplo de los bancos; los seis análisis en tres circuitos) y `tests/test_qml_documents.py` (diez documentos al azar). Linux; sin suite completa, CI ni Windows.
+
 ## 2026-12-24 — Teoría, simulación y medida, solas en el informe (NX-6), en la rama `ui/qml-base`
 
 - En una sección del informe, «+ Teoría y medida…» añade una tabla con lo anotado en el Laboratorio virtual, con una sesión suya guardada entre los archivos del proyecto o con lo último de «Simular y medir» (punto de trabajo, transitorio y Bode). Se eligen las filas. «Traer más datos…» la pone al día sin borrar lo escrito.

@@ -8,7 +8,10 @@ Column {
     spacing: 18
     AcCard {
         width: parent.width
-        AcCardHead { width: parent.width; title: "Tensiones sobre el esquema"
+        AcCardHead { width: parent.width; title: "Tensiones sobre el esquema" }
+        Flow {
+            width: parent.width
+            spacing: 6
             Repeater { model: root.d.checks ?? []; AcPill { required property var modelData; objectName: "simCheck"; tone: modelData.ok ? "ok" : "bad"; text: (modelData.ok ? "✓ " : "✗ ") + modelData.text; Accessible.role: Accessible.StaticText; Accessible.name: text + ". " + modelData.tip } }
         }
         SimSheet { objectName: "simSheet"; visible: sim.sheet.drawn; width: parent.width; box: sim.sheet }

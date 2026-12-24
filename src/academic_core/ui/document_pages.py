@@ -141,26 +141,49 @@ class DocumentPages:
                 fmt.setCellPadding(5)
                 fmt.setCellSpacing(0)
                 fmt.setTopMargin(4)
-                fmt.setBottomMargin(12)
+                fmt.setBottomMargin(0)          # el hueco lo pone lo que sigue: si no cabe al pie, Qt repite la cabecera sola en la otra hoja
+                after = frame.lastCursorPosition().block().next()
+                while after.isValid() and not after.text() and after.next().isValid():      # Qt deja un párrafo vacío detrás
+                    after = after.next()
+                if after.isValid():
+                    gap = QTextBlockFormat()
+                    gap.setTopMargin(max(12.0, after.blockFormat().topMargin()))
+                    QTextCursor(after).mergeBlockFormat(gap)
                 if frame.columns() > 6:
                     fmt.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
                 frame.setFormat(fmt)
 
     def _keep_titles(self) -> None:
-        """Un título no se queda solo al pie: pasa a la página de lo que encabeza."""
+        """Un título no se queda solo al pie, ni una imagen sin su leyenda: pasan a la página de lo que sigue."""
         room, layout_ = HEIGHT - 2 * MARGIN, self.text.documentLayout()
 
         def page(block) -> int:
-            return int((layout_.blockBoundingRect(block).top() + 1) // room)
+            return int(_top(layout_, block) // room)
+        layout_.documentSize()                          # obliga a colocarlo todo antes de mirar
         titles, block = [], self.text.begin()
         while block.isValid():
-            if _heads(block):
+            ended = QTextCursor(block.previous()).currentTable() if block.previous().isValid() and QTextCursor(block).currentTable() is None else None
+            if ended is not None and ended.format().topMargin() < 60 and layout_.frameBoundingRect(ended).bottom() // room > layout_.blockBoundingRect(block.previous()).bottom() // room:
+                fmt = ended.format()                    # la última fila roza el pie: que pase entera a la otra hoja, y no solo la cabecera
+                fmt.setTopMargin(fmt.topMargin() + 16)
+                ended.setFormat(fmt)
+                self.text.markContentsDirty(0, self.text.characterCount())
+                block, titles = ended.firstCursorPosition().block().previous(), []      # se vuelve a mirar el título de esa tabla
+                while block.previous().isValid() and _heads(block):
+                    block = block.previous()
+                block = block if block.isValid() else self.text.begin()
+                continue
+            if _heads(block) or _captioned(block):
                 titles.append(block)
             else:
                 if titles and page(block) > page(titles[0]) == page(titles[-1]) and page(titles[0].previous()) == page(titles[0]):
                     fmt = QTextBlockFormat()
-                    fmt.setPageBreakPolicy(QTextFormat.PageBreakFlag.PageBreak_AlwaysBefore)
+                    # con un salto de página, si delante hay una tabla que acaba justo al pie, Qt deja una hoja en blanco
+                    top = layout_.blockBoundingRect(titles[0]).top()
+                    fmt.setTopMargin(titles[0].blockFormat().topMargin() + (page(titles[0]) + 1) * room - top)
                     QTextCursor(titles[0]).mergeBlockFormat(fmt)
+                    # Qt solo recoloca lo cambiado: sin esto, lo de detrás se queda donde estaba y faltan páginas
+                    self.text.markContentsDirty(0, self.text.characterCount())
                 titles = []
             block = block.next()
 
@@ -221,6 +244,26 @@ class DocumentPages:
         del writer
         buffer.close()
         return bytes(data)
+
+
+def _top(layout_, block) -> float:
+    """Dónde empieza el primer renglón: si no cabe al pie pasa a la otra hoja, aunque el párrafo se cuente desde esta."""
+    first = block.layout().lineAt(0).y() if block.layout().lineCount() else 0.0
+    return layout_.blockBoundingRect(block).top() + first + 1
+
+
+def _captioned(block) -> bool:
+    """Una imagen sola en su párrafo, con la leyenda en cursiva detrás."""
+    def pieces(b) -> list:
+        it, out = b.begin(), []
+        while not it.atEnd():
+            if it.fragment().text().strip():
+                out.append(it.fragment().charFormat())
+            it += 1
+        return out
+    after = pieces(block.next()) if block.next().isValid() else []
+    own = pieces(block)
+    return bool(own and after) and all(f.isImageFormat() for f in own) and all(f.fontItalic() and not f.isImageFormat() for f in after)
 
 
 def _heads(block) -> bool:
