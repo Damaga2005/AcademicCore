@@ -2217,10 +2217,10 @@ class SignalsService:
         return normalized_impedance(z, z0)
 
     @staticmethod
-    def window_reference(kind: WindowKind, L: int, symmetric: bool = True):
+    def window_reference(kind: WindowKind, L: int, symmetric: bool = True, beta: float = 5.0):
         """Propiedades de referencia de una ventana (lóbulo secundario, primer nulo, ENBW)."""
         from academic_core.domain.signals.windows import analyze_window
-        return analyze_window(kind=kind, L=L, symmetric=symmetric)
+        return analyze_window(kind=kind, L=L, symmetric=symmetric, beta=beta)
 
     # --- AnalogFilterPrototype & AnalogFilterRealization (§12.11, §23.4, D8) ---
     @staticmethod

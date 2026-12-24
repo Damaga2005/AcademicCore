@@ -214,9 +214,14 @@ def analyze_window(
         sidelobe_db = -93.0  # measured, L = 64 and 1024 (tests)
         null_F = 5.0
     elif kind == WindowKind.KAISER:
-        # empirical sidelobe relation for Kaiser
-        sidelobe_db = -20.0 - 14.1 * beta / math.pi
-        null_F = 1.0 + beta / math.pi
+        # Closed form of its transform, sinh(sqrt(b^2 - x^2))/sqrt(b^2 - x^2) with x = pi*L*F (large L):
+        # past x = b it is sin(u)/u, so the highest sidelobe is the rectangular one over the taller main
+        # lobe, and the first null is at u = pi. Until 2026-12-24: -20 - 14.1*b/pi dB and 1 + b/pi, up to
+        # 6 dB too low and 38 % too wide for b = 5.
+        b = abs(beta)
+        log_gain = math.log(-math.expm1(-2.0 * b) / (2.0 * b)) + b if b > 0 else 0.0  # ln(sinh(b)/b)
+        sidelobe_db = -13.2615 - 20.0 / math.log(10.0) * log_gain
+        null_F = math.hypot(1.0, b / math.pi)
     else:
         sidelobe_db = -13.26
         null_F = 1.0

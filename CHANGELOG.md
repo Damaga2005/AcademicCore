@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 — Señales: ventana de Kaiser con su fórmula exacta, en la rama `ui/qml-base`
+
+- `windows.analyze_window` daba el lóbulo secundario y el primer nulo de Kaiser con una aproximación: con β = 5, −42,4 dB donde son −36,7, y un lóbulo principal un 38 % más ancho. Ahora salen de su transformada en forma cerrada (L grande). Cambia el nivel, el primer nulo y la separación mínima entre dos tonos con esa ventana.
+- La pérdida entre muestras del espectro (C7) con Kaiser era siempre 1,50 dB; ahora se lee de la ventana. `window_reference` admite β.
+- La prueba que había comparaba con la misma aproximación del motor; ahora compara con la FFT de la ventana de SciPy para cinco β (L = 1025; 0,05 dB y 0,3 %).
+- Pruebas: los ficheros de Señales que usan ventanas y arquitectura, en Linux; sin la suite completa ni CI.
+
 ## 2026-12-24 — Las 243 calculadoras de Circuitos, y fallos del motor que salieron al revisarlas, en la rama `ui/qml-base`
 
 - Las 20 que faltaban en la app nueva ya están: SOA, regiones y curva de un FET, PLL sintetizador, condensador conmutado real, máximo exacto de |H|, RC normalizado, bits de un convertidor, calibración, trazabilidad, dispersión en microstrip y guía, Ćuk/SEPIC con pérdidas, flyback con red RCD, compensador tipo II/III, flujo en push-pull, saturación suave, eficaz/pico/dB, teoremas y reciprocidad (`circuit_tool_adapters_design.py`).

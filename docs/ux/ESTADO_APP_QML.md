@@ -126,7 +126,7 @@ Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas**
 6. **Aeroespacial**: nubes, centelleo y R0,01 desde el mapa (AE-13); la traza E0 del enlace (AE-10). (AE-11, hecho el 2026-12-24.)
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
 8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; abrir VCD y leer UART, SPI e I²C; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
-9. **Señales**: `windows.analyze_window` usa una fórmula aproximada para Kaiser; los resultados de Laplace y Z no se normalizan.
+9. **Señales**: los resultados de Laplace y Z no se normalizan.
 10. **Matemáticas**: pasos muy cortos en ecuaciones de grado 3 o más. `mathlab_bridge.py` no está conectado.
 11. **Datos**: borrar un archivo de un proyecto deja su contenido en la carpeta de datos.
 
