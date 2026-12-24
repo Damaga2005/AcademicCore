@@ -21,6 +21,7 @@ from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _diccionario,
+    _expr,
     _finalizar,
     con_discrepancia,
 )
@@ -306,6 +307,28 @@ def _con_parametros(ec, t: str) -> bool:
     return bool(mvexpr_walk.variables(ec.E) - {t, _simbolo(0), _simbolo(1)})
 
 
+def _inversa_con_letras(peticion: C.Peticion, F, t: str) -> C.Resultado:
+    """1/(s + a) → e^(−a·t); ω/(s² + ω²) → sen(ω·t)."""
+    from academic_core.domain.circuits.mathlab import laplace_inversa_con_letras as LL
+
+    trace = Trace()
+    trace.metodo("laplace.inversa", "fracciones simples con las letras como números fijos", why="cada fracción simple es una de la tabla")
+    tarde = LL.retardo(F, "s")
+    F, T = tarde if tarde else (F, None)
+    f, condiciones = LL.inversa(F, "s", t, trace)
+    bien = LL.comprueba(F, f, "s", t)
+    trace.verificacion("laplace.area", "la integral de f(t)·e^(-s·t), medida con números en las letras, vuelve a dar F(s)" if bien else "la integral de f(t)·e^(-s·t) no da F(s)")
+    if T is not None:
+        pasado = expresiones_ast.Sub(expresiones_ast.Sym(t), T)
+        escalon = expresiones_ast.Call("u", (pasado,))
+        f = escalon if f == expresiones_ast.Num(Fraction(1)) else expresiones_ast.Mul(mvexpr_walk.substitute(f, t, pasado), escalon)
+        trace.regla("laplace.retardo", f"e^(-{mvexpr_presentacion.pretty(T)}·s) retrasa la señal: se cambia {t} por {mvexpr_presentacion.pretty(pasado)} y antes vale 0")
+        if mvexpr_walk.variables(T):
+            condiciones.append(f"Si {mvexpr_presentacion.pretty(T)} ≥ 0")
+    return _finalizar(peticion, trace, f"f(t) = {mvexpr_presentacion.pretty(f)}", aproximado=None, expr=f, avisos=(*condiciones, f"Para {t} ≥ 0"),
+                      sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "midiendo la transformada con valores en las letras", ""))
+
+
 def _laplace_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: ``{"calculo": "directa", "f": "t*u(t-1)"}`` o ``{"calculo": "inversa",
     "F": "e^(-2s)/(s(s+1))"}``."""
@@ -338,6 +361,9 @@ def _laplace_calc(peticion: C.Peticion) -> C.Resultado:
                                            max(cortes + [0.0]) + 6.0, 300)],
                                t, "f", "la señal en el tiempo (t ≥ 0)")
     elif calculo == "inversa":
+        F = _expr(str(dato("F", "expr")))
+        if len(mvexpr_walk.variables(F) | {"s"}) > 1 and "s" in mvexpr_walk.variables(F):
+            return _inversa_con_letras(peticion, F, t)
         r = laplace_inversa.inversa(str(dato("F", "expr")), "s", t, trace)
         texto = r.texto()
         grafica = _ml8_grafica([_ml8_serie("f(t)", lambda x: _ml8_valor_inversa(r, x), 0.0,

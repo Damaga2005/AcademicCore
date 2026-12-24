@@ -376,6 +376,8 @@ def _taylor(peticion: C.Peticion) -> C.Resultado:
     # «punto» y «a» también nombran el centro: antes se ignoraban en silencio y el
     # desarrollo salía en 0 (ln x «en 1» fallaba con «ln(0)», auditoría 2026-10-12)
     centro = next((e[k] for k in ("centro", "punto", "a") if e.get(k) is not None), "0")
+    if e.get("x0") is None and e.get("tolerancia") is None and not e.get("intervalo") and len(mvexpr_walk.variables(f) | mvexpr_walk.variables(_expr(str(centro))) | {var}) > 1:
+        return _taylor_letras(peticion, f, var, _expr(str(centro)), int(e.get("orden", 3)))
     a = _real_exacto(centro, "el centro")
     x0 = _real_exacto(e["x0"], "el punto x0") if e.get("x0") is not None else None
     _una_variable(f, var)
@@ -414,6 +416,25 @@ def _taylor(peticion: C.Peticion) -> C.Resultado:
     grafica = _grafica_taylor(f, r.P, var, a, x0)
     avisos = () if x0 is None or r.valor is None else (f"en {var} = {mvexpr_presentacion.pretty(x0)} el polinomio vale {mvexpr_evaluacion_especiales.valor_real(r.valor, {}):.10g} y se separa de la función en {real:.3g}; el resto de Lagrange asegura que no pasa de {cota:.3g}",)
     return _finalizar(peticion, trace, r.texto(var), aproximado=None, sello=sello, expr=r.P, grafica=grafica, avisos=avisos)
+
+
+def _taylor_letras(peticion: C.Peticion, f, var: str, a, n: int) -> C.Resultado:
+    """(1 + x)ⁿ = 1 + n·x + n·(n − 1)/2·x² + …"""
+    from academic_core.domain.circuits.mathlab import taylor_con_letras as TC
+
+    if var in mvexpr_walk.variables(a):
+        raise C.error("BAD_INPUT", f"el centro no puede llevar la variable {var}")
+    trace = Trace()
+    trace.metodo("taylor.letras", "se opera con las series cortadas en el orden pedido", why="las demás letras son números fijos: los coeficientes salen como cuentas con ellas")
+    P, coeficientes, condiciones = TC.polinomio(f, var, a, n)
+    for k, c in enumerate(coeficientes):
+        trace.regla("taylor.coeficiente", f"coeficiente de grado {k}: {mvexpr_presentacion.pretty(c)}")
+    bien = TC.comprueba(f, P, var, a, n)
+    trace.verificacion("taylor.letras_error", f"con números en las letras, al acercarse la mitad al centro el error baja como corresponde al orden {n}" if bien else "el error no baja como debería")
+    donde = var if mvexpr_valor_exacto.exact_value(a) == 0 else f"({var} - {mvexpr_presentacion.text(a)})"
+    resto = f"R_{n}({var}) = f^({n + 1})(ξ)/{n + 1}!·{donde}^{n + 1}, ξ entre {mvexpr_presentacion.text(a)} y {var}"
+    return _finalizar(peticion, trace, f"P_{n}({var}) = {mvexpr_presentacion.pretty(P)}; {resto}", aproximado=None, expr=P, avisos=tuple(condiciones),
+                      sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "cómo baja el error al acercarse al centro", "con valores en las letras"))
 
 
 def _por_grado(P, var):

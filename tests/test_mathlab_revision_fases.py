@@ -35,8 +35,8 @@ def test_integrar_hasta_infinito_ya_no_lee_o_por_o(hasta):
 
 
 @pytest.mark.parametrize("f,a,b,esperado", [
-    ("k*x*(1-x)", "0", "1", "1/6·k"),
-    ("x^2", "0", "a", "1/3·a³"),
+    ("k*x*(1-x)", "0", "1", "k/6"),
+    ("x^2", "0", "a", "a³/3"),
     ("k*exp(-k*x)", "0", "c", "-exp(-c·k) + 1"),
 ])
 def test_integrar_con_parametros_ya_no_dice_que_no_esta_acotada(f, a, b, esperado):

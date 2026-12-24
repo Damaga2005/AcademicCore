@@ -269,6 +269,7 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (rf"(?:interpola(?:r|cion)?|polinomio (?:interpolador |de interpolacion |de lagrange )?(?:que pasa )?|interpolacion de lagrange)\s*(?:de |del? |por |en |para )*(?:los puntos )?:?\s*(?P<ps>{VEC}(?:\s*(?:,|;|y)?\s*{VEC})+)", _interpolate),
     (r"(?:regla de tres:?\s*)?(?:si )?(?P<a>N)\s+(?:es a|son|cuestan|equivalen? a|corresponden? a)\s+(?P<b>N)\s*,?\s*(?:como\s+|y\s+|entonces\s+)?(?P<c>N)\s+(?:es a|son|cuestan|equivalen? a|corresponden? a)\s*(?:x|\?|cuanto|cuantos)?", _three),
     (r"(?:despeja(?:r)?|aisla(?:r)?)\s+(?:la )?(?P<v>[a-z])\s+(?:de|en)\s+(?:la (?:ecuacion|formula) )?(?P<f>[^=]+=[^=]+)", _isolate),
+    (r"(?:de |en )?(?P<f>[^=]+=[^=]+?)\s*,?\s+(?:despeja(?:r|ndo)?|aisla(?:r|ndo)?)\s+(?:la )?(?P<v>[a-z])", _isolate),
     (r"suma\s+(?:de )?(?:los |las )?(?:primeros |primeras )?(?P<n>n|\d+)\s+(?:primeros |primeras )?(?:numeros |enteros )?(?P<what>pares|impares|naturales|enteros|cuadrados|cubos|numeros)(?: pares| impares| naturales)?", _first_numbers),
     (r"suma\s+(?:de )?(?:los |las )?(?:primeros |primeras )?(?P<n>n|\d+)\s+(?:primeros |primeras )?(?:numeros )(?P<what>pares|impares|naturales|enteros|cuadrados)?", _first_numbers),
     (r"(?:suma de (?:la |una )?)?(?:serie|progresion) geometrica\s+(?:infinita )?(?:de |con )?(?:primer termino (?P<a>[^ ]+) y )?razon\s+(?P<r>[^ ]+)", _geometric),

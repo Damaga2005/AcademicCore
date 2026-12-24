@@ -247,7 +247,7 @@ class _Parser:
 
     def _letra_por_parentesis(self, name: str) -> bool:
         """``x(x+1)``, ``2n(n-1)``: la misma letra dentro, con una cuenta, es un producto; ``f(x)`` o ``x(t+1)`` no se adivinan."""
-        if len(name) != 1:
+        if len(name) > 3 or not name.isalpha() or name in self.nombres:      # ab(a+b) también; con más letras parece una palabra
             return False
         nivel, dentro = 0, []
         for t in self.tokens[self.pos:]:
@@ -255,7 +255,7 @@ class _Parser:
             dentro.append(t)
             if not nivel:
                 break
-        return any(t.kind == "name" and name in t.value and t.value not in _SPELLING_TO_NAME for t in dentro) and any(t.kind == "op" and t.value not in "()," for t in dentro) and not any(t.value == "," for t in dentro)
+        return any(t.kind == "name" and any(c in t.value for c in name) and t.value not in _SPELLING_TO_NAME for t in dentro) and any(t.kind == "op" and t.value not in "()," for t in dentro) and not any(t.value == "," for t in dentro)
 
     def _args(self, tok: _Token, depth: int) -> list[Expr]:
         if not self.at_op("("):

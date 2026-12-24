@@ -286,7 +286,7 @@ class MathBridge(_Saved):
         if self._model in rows and not self._texts:
             return rows.index(self._model)
         kind = [str(self._model[k]) for k in _KIND if k in self._model] if isinstance(self._model, dict) else []
-        return next((i for i, e in enumerate(rows) if kind and isinstance(e, dict) and kind == [str(e[k]) for k in _KIND if k in e]), next((i for i, e in enumerate(rows) if not kind and isinstance(e, dict) and isinstance(self._model, dict) and len(rows) > 1 and set(e) == set(self._model)), -1))
+        return next((i for i, e in enumerate(rows) if kind and isinstance(e, dict) and kind == [str(e[k]) for k in _KIND if k in e]), next((i for i, e in enumerate(rows) if not kind and isinstance(e, dict) and isinstance(self._model, dict) and len(rows) > 1 and set(e) | {"var"} == set(self._model) | {"var"} and (str(e.get("punto")) == "oo") == (str(self._model.get("punto")).lstrip("+-") == "oo")), -1))
 
     @Property("QVariant", notify=asked)
     def ask(self) -> dict:

@@ -124,10 +124,15 @@ def test_dos_normales_momentos() -> None:
     assert r.exacto["E[Z]"] == "0" and r.exacto["Var(Z)"] == "2"
 
 
-def test_normal_mas_uniforme_falla_cerrado() -> None:
-    """Necesita erf: no hay forma exacta; no se inventa."""
-    _falla("variable_aleatoria", {"densidad": [["exp(-x^2/2)/sqrt(2*pi)", "-oo", "oo"]],
-                                  "densidad2": [["1", "0", "1"]], "calculo": "convolucion"})
+def test_normal_mas_uniforme_sale_con_erf() -> None:
+    """Se rechazaba porque no se integraba la campana con una letra en el extremo. La densidad es Φ(z) − Φ(z − 1), con Φ de ``math.erf``."""
+    r = C.calcular(C.Peticion("variable_aleatoria", {"densidad": [["exp(-x^2/2)/sqrt(2*pi)", "-oo", "oo"]],
+                                                     "densidad2": [["1", "0", "1"]], "calculo": "convolucion"}))
+    f = mx.parse(r.exacto["f_Z"].split(" en [")[0])
+    normal = lambda t: (1 + math.erf(t / math.sqrt(2))) / 2  # noqa: E731
+    for z in (-2.0, -0.5, 0.4, 1.0, 2.5):
+        assert mx.valor_real(f, {"z": z}) == pytest.approx(normal(z) - normal(z - 1), abs=1e-12)
+    assert r.exacto["E[Z]"].startswith("no calculado")      # la media sigue sin salir, y se dice
 
 
 def test_parametros_fuera_de_convolucion_se_rechazan() -> None:

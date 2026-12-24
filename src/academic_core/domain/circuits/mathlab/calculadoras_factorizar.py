@@ -25,6 +25,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
 )
 from academic_core.domain.circuits.mathlab.calculadoras_series import _candidatas
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import AcademicCoreError
 
 #: con más cifras, dividir por todos los números hasta la raíz tarda demasiado
 MAYOR = 10 ** 12
@@ -124,6 +125,8 @@ def _factorizar(peticion: C.Peticion) -> C.Resultado:
     var = str(e.get("var")) if isinstance(e, dict) and e.get("var") else (libres[0] if libres else "x")
     cuerpo = str(e.get("cuerpo", "Q")).upper() if isinstance(e, dict) else "Q"
     c = RZ._polinomio_de(f, var)
+    if c is None and len(libres) > 1 and (hecho := _con_varias_letras(peticion, f, libres, cuerpo)) is not None:
+        return hecho
     if c is None:
         raise C.unsupported(f"{C.NO_EXACT}: solo polinomios en {var} con coeficientes racionales")
     if not libres and (n := mvexpr_valor_exacto.exact_value(f)) is not None and Fraction(n).denominator == 1:
@@ -134,6 +137,10 @@ def _factorizar(peticion: C.Peticion) -> C.Resultado:
                  why="un polinomio con coeficientes racionales se factoriza primero sobre ℚ; "
                      "lo que no se parte allí se parte en ℝ con el discriminante")
     lider, factores = _factores_q(c)
+    if any(len(fac) > 6 for fac, _ in factores):            # grado 6 o más sin factores de grado 1 ni 2: aún puede ser 3 × 3
+        from academic_core.domain.circuits.mathlab import factorizacion_enteros
+
+        factores = [([Fraction(x, g[-1]) for x in g], k * m) for fac, m in factores for g, k in factorizacion_enteros.una([int(x * lcm(*(y.denominator for y in fac))) for x in fac])]
     if cuerpo == "Q":                                       # 3x·(2x + 3), y no 6x·(x + 3/2)
         enteros = [(lcm(*(x.denominator for x in fac)), fac, m) for fac, m in factores]
         lider /= prod(k**m for k, _fac, m in enteros)
@@ -177,6 +184,37 @@ def _factorizar(peticion: C.Peticion) -> C.Resultado:
                   "cuadráticos racionales",)
     return _finalizar(peticion, trace, mvexpr_presentacion.pretty(producto), aproximado=None, sello=sello,
                       expr=producto, avisos=avisos)
+
+
+def _con_varias_letras(peticion: C.Peticion, f: expresiones_ast.Expr, libres: list[str], cuerpo: str) -> C.Resultado | None:
+    """a² − b² = (a − b)·(a + b); None si no es un polinomio en esas letras."""
+    from academic_core.domain.circuits.mathlab import factorizacion_enteros as FE
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    try:
+        p = P.as_poly(f)
+    except AcademicCoreError:
+        return None
+    if not p or P.atoms_of(p) or cuerpo != "Q":
+        return None
+    numero, limpio = FE.en_enteros({tuple(P.mono_exp(m, v) for v in libres): c for m, c in p.items()})
+    factores = sorted(FE.varias(limpio), key=lambda g: (len(g[0]), max(map(sum, g[0])), [(tuple(-e for e in m), g[0][m]) for m in sorted(g[0], reverse=True)]))
+    bien = FE.multiplicado(factores) == limpio
+    trace = Trace()
+    trace.metodo("factorizar.varias", "Cada letra se cambia por una potencia de una sola, se factoriza y se deshace el cambio",
+                 why="con potencias bastante separadas dos términos distintos no se mezclan, y así un polinomio de varias letras se parte como uno de una")
+    producto: expresiones_ast.Expr | None = None if numero == 1 else expresiones_ast.Num(numero)
+    for g, k in factores:
+        t = P.ordenado({tuple((v, e) for v, e in zip(libres, m) if e): Fraction(c) for m, c in g.items()})
+        t = t if k == 1 else expresiones_ast.Pow(t, expresiones_ast.Num(Fraction(k)))
+        producto = t if producto is None else expresiones_ast.Mul(producto, t)
+    entero = len(factores) == 1 and factores[0][1] == 1 and numero in (1, -1)
+    if entero:
+        producto = f
+    trace.regla("factorizar.resultado", mvexpr_presentacion.pretty(producto))
+    return _finalizar(peticion, trace, mvexpr_presentacion.pretty(producto), aproximado=None, expr=producto,
+                      sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "multiplicando los factores", "sale el polinomio de partida"),
+                      avisos=("No se puede partir en factores con coeficientes racionales",) if entero else ())
 
 
 def _en_primos(peticion: C.Peticion, n: int) -> C.Resultado:

@@ -21,8 +21,8 @@ class Guess:
 _WORDS = {w.lower() for w in mvexpr_parser._SPELLING_TO_NAME} | {
     "pi", "oo", "inf", "infinito", "u", "delta", "dirac", "escalon", "heaviside", "mod", "sgn", "rect", "tri", "sinc", "alpha", "beta", "gamma", "theta", "omega", "lambda", "sigma",
     "epsilon", "mu", "rho", "tau", "phi", "psi", "xi", "eta", "zeta", "kappa", "nu", "chi", "euler_gamma"}
-_GLUED = re.compile(r"([a-z]{0,2}?)(?:arcsen|arcsin|arccos|arctan|arctg|sqrt|sen|sin|cos|tan|exp|log|tg|ln)([a-z]|pi|π)?")
-_MANY = re.compile(r"(?:[a-z]{0,2}?(?:sen|sin|cos|tan|exp|log|tg|ln)[a-z]){2,3}")
+_GLUED = re.compile(r"([a-z]{0,2}?)(?:cosec|cotg|sec|csc|cot|arcsen|arcsin|arccos|arctan|arctg|sqrt|sen|sin|cos|tan|exp|log|tg|ln)([a-z]|pi|π)?")
+_MANY = re.compile(r"(?:[a-z]{0,2}?(?:cosec|cotg|sec|csc|cot|sen|sin|cos|tan|exp|log|tg|ln)[a-z]){2,3}")
 #: palabras cortas que nadie escribe como un producto de letras
 _SHORT = {"de", "del", "el", "la", "las", "lo", "los", "en", "con", "que", "es", "si", "un", "una", "al", "por", "para", "su", "son", "sus", "se", "da", "mas", "hasta", "and", "of", "the", "to", "for"}
 _MATH_KEYS = {"expr", "recta", "recta2", "plano", "plano2", "z", "coef", "ecuaciones", "integrando", "f", "g", "F", "ecuacion", "inequacion", "termino", "desde", "hasta", "a", "b", "p", "q", "V", "campo", "x", "X", "polo", "punto", "centro", "u", "v", "w", "ligadura", "valores", "iniciales", "limites", "ca", "cb"}
@@ -41,7 +41,7 @@ def readable(value: object, joined: bool = False) -> bool:
     text = plain(value)
     if re.search(r"[\w)\]] (?:a|e|o|y) [\w(]", text) and re.search(r"\d (?:a|e|o|y) [\w(]", text):      # «0 a pi»: la a es una palabra
         return False
-    for w in re.findall(r"[^\W\d_]+", text):
+    for w in re.findall(r"[^\W\d_]+", re.sub("[⁰¹²³⁴-⁹₀-₉]", " ", text)):
         if w in _WORDS or len(w) == 1 or _GLUED.fullmatch(w) or _MANY.fullmatch(w) or re.fullmatch(r"[a-z]{0,3}(?:π|pi)[a-z]{0,3}", w):
             continue
         if w in _SHORT or len(w) > 3 and not any(w.startswith(f) and len(w) - len(f) <= 1 for f in _WORDS if len(f) > 2):

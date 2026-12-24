@@ -188,7 +188,7 @@ def _laplacian(g: dict) -> list[Guess]:
 
 
 def _evaluate(g: dict) -> list[Guess]:
-    pairs = dict(p.split("=") for p in re.split(r"\s*(?:,|;|\be\b|\by\b(?!\s*=))\s*", g["at"]) if p.count("=") == 1)
+    pairs = dict(p.split("=") for p in re.split(r"\s*(?:,|;|\be\b|\by\b(?!\s*=))\s*|\s+(?=[a-z]\s*=)", g["at"]) if p.count("=") == 1)
     return [Guess("evaluar", {"expr": _body(g["f"]), "valores": {k.strip(): v.strip() for k, v in pairs.items()}}, "El valor de una expresión en un punto")] if pairs else []
 
 
@@ -440,7 +440,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (rf"divergencia\s+(?:de |del campo )?(?P<u>{_VEC})", _field("divergencia", "La divergencia de un campo")),
     (rf"rotacional\s+(?:de |del campo )?(?P<u>{_VEC})", _field("rotacional", "El rotacional de un campo")),
     (r"laplaciano\s+(?:de )?(?P<f>.+)", _laplacian),
-    (r"(?:evalua|valor (?:numerico )?de|calcula|sustituye(?: en)?)?\s*(?P<f>(?:[a-z]\([a-z]\)\s*=\s*)?[^=]+?)\s*,?\s+(?:en|para|cuando|con|si)\s+(?P<at>[a-z]\s*=\s*[^=]+(?:(?:,|;| y| e)\s*[a-z]\s*=\s*[^=]+)*)", _evaluate),
+    (r"(?:evalua|valor (?:numerico )?de|calcula|sustituye(?: en)?)?\s*(?P<f>(?:[a-z]\([a-z]\)\s*=\s*)?[^=]+?)\s*,?\s+(?:en|para|cuando|con|si)\s+(?P<at>[a-z]\s*=\s*[^=]+(?:(?:,|;| y| e|\s)\s*[a-z]\s*=\s*[^=]+)*)", _evaluate),
     (rf"(?:estudio|estudia|representa|dibuja|grafica|analiza|dominio(?: y recorrido)?|recorrido|imagen|asintotas?|monotonia|crecimiento|curvatura|concavidad|convexidad|simetria|(?:puntos? de )?(?:inflexion|corte)|cortes(?: con los ejes)?|intervalos de \w+)\s+(?:de |del )?{_CURVE}(?P<f>.+)", _study),
     (rf"(?:periodo|amplitud|frecuencia|fase|paridad|caracteristicas)\s+(?:de |del )?{_CURVE}(?P<f>.+)", _wave),
     (r"(?:(?:la )?transformada )?(?:inversa de (?:la transformada de )?laplace|de laplace inversa|laplace inversa|inversa de laplace|antitransformada(?: de laplace)?)\s*(?:de )?(?P<f>.+)", _transform("laplace", "F", "inversa", "Una transformada inversa de Laplace")),

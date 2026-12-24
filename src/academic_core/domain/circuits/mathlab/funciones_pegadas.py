@@ -13,7 +13,7 @@ from dataclasses import replace
 from academic_core.domain.circuits.mathlab.expresiones_ast import invalid
 from academic_core.domain.circuits.mathlab.mvexpr_base import _SPELLING_TO_NAME
 
-_F = "arcsen|arcsin|arccos|arctan|arctg|asin|acos|atan|sqrt|sen|sin|cos|tan|exp|log|tg|ln"
+_F = "cosec|cotg|sec|csc|cot|arcsen|arcsin|arccos|arctan|arctg|asin|acos|atan|sqrt|sen|sin|cos|tan|exp|log|tg|ln"
 _CON_PARENTESIS = re.compile(rf"([A-Za-z]{{1,3}}?)({_F})")
 _SIN_PARENTESIS = re.compile(rf"([A-Za-z]{{0,3}}?)({_F})(\d*)(pi|[A-Za-z])?")
 _EMPIEZA = re.compile(rf"({_F})[A-Za-z]{{2,}}")

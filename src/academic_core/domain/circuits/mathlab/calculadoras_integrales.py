@@ -17,6 +17,7 @@ from academic_core.domain.circuits.mathlab import derive_mv as D
 from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import latex_pasos_symbolic as E01
 from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import precondiciones_barrow as K
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
@@ -287,27 +288,34 @@ def _integral_parametrica(peticion: C.Peticion, integral: mx.Integral,
     import math as _m
 
     from academic_core.domain.circuits.mathlab import (
+        impropia_con_letras,
         integracion_metodos,
         limites_pliega_tasas,
+        primitivas_sustitucion,
     )
 
     f, var = integral.integrand, integral.var
     a, b = integral.lower, integral.upper
     trace = Trace()
+    condiciones: list[str] = []
     F, sello = _primitiva(f, var, trace, peticion)
     if F is None:
         try:
             F = integracion_metodos.primitiva(f, var, trace)
         except Exception:  # noqa: BLE001
-            return None
-        if V.verify_by_derivative(F, f, var, D.differentiate).verdict != V.VERIFIED:
-            return None
-    valor = mx.Sub(mx.substitute(F, var, b), mx.substitute(F, var, a))
+            F = None
+        # si no hay prueba exacta de F′ = f vale con números: después se compara además el área con Simpson
+        if F is None or V.verify_by_derivative(F, f, var, D.differentiate).verdict != V.VERIFIED and not primitivas_sustitucion.comprueba(F, f, var)[0]:
+            F, condiciones = _primitiva_de_letras(f, var, trace)
+            if F is None:
+                return None
+    arriba, abajo = (_en_extremo(F, var, p, condiciones) for p in (b, a))
+    valor = mx.Sub(arriba, abajo)
     try:
         valor = pliega_constante(valor)
     except Exception:  # noqa: BLE001
         pass
-    valor = limites_pliega_tasas._limpio(valor)
+    valor = _corto_con_letras(limites_pliega_tasas._limpio(valor))
     trace.regla("integral.parametrica",
                 f"∫[{mx.text(a)}, {mx.text(b)}] {mx.text(f)} d{var} = F({mx.text(b)}) − "
                 f"F({mx.text(a)}) = {mx.text(valor)}",
@@ -340,6 +348,9 @@ def _integral_parametrica(peticion: C.Peticion, integral: mx.Integral,
         except (ValueError, ZeroDivisionError, OverflowError, TypeError):
             continue
         if not _m.isfinite(simpson) or abs(simpson - float(exacto)) > 1e-7 * max(1.0, abs(simpson)):
+            medida = impropia_con_letras.area_entre(f, var, av, bv, val)
+            simpson = simpson if medida is None else medida
+        if not _m.isfinite(simpson) or abs(simpson - float(exacto)) > 1e-7 * max(1.0, abs(simpson)):
             return None
         comprobadas += 1
     if comprobadas < 2:
@@ -352,8 +363,104 @@ def _integral_parametrica(peticion: C.Peticion, integral: mx.Integral,
     return _finalizar(peticion, trace, valor, aproximado=None, sello=V.Seal(
         V.VERIFIED, "primitiva comprobada derivando y cuadratura en valores de prueba",
         f"{mx.text(valor)}"),
-        avisos=(f"válido para los valores de {', '.join(parametros)} con los que el "
+        avisos=(*dict.fromkeys(condiciones), f"válido para los valores de {', '.join(parametros)} con los que el "
                 "integrando es continuo en el intervalo",))
+
+
+def _primitiva_de_letras(f: mx.Expr, var: str, trace: Trace) -> tuple[mx.Expr | None, list[str]]:
+    """La de la tabla con letras, comprobada derivando con números."""
+    from academic_core.domain.circuits.mathlab import primitivas_con_letras, primitivas_sustitucion
+
+    r = primitivas_con_letras.directa(f, var, trace) or primitivas_con_letras.primitiva(f, var, trace)
+    if r is None or not primitivas_sustitucion.comprueba(r[0], f, var)[0]:
+        return None, []
+    return r[0], list(r[1])
+
+
+def _en_extremo(F: mx.Expr, var: str, p: mx.Expr, condiciones: list[str]) -> mx.Expr:
+    """F en un extremo; 0^(n + 1) es 0 si n + 1 > 0, y se dice."""
+    def rec(e: mx.Expr) -> mx.Expr:
+        if isinstance(e, mx.Pow) and e.base == mx.Sym(var) and mx.variables(e.exponent):
+            condiciones[:] = [c for c in condiciones if not c.startswith(f"Si {mx.pretty(e.exponent)} ≠ 0")]
+            condiciones.append(f"Si {mx.pretty(e.exponent)} > 0")
+            return mx.Num(Fraction(0))
+        if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+            return type(e)(rec(e.left), rec(e.right))
+        return mx.Neg(rec(e.arg)) if isinstance(e, mx.Neg) else e
+    return mx.substitute(rec(F) if mx.exact_value(p) == 0 else F, var, p)
+
+
+def _corto_con_letras(e: mx.Expr) -> mx.Expr:
+    """arctan(a/a) es π/4 y cos(πL/L), −1: primero se arregla lo de dentro de cada función."""
+    from academic_core.domain.circuits.mathlab import calculo_hessiano, limites_pliega_tasas, valores_exactos
+
+    def dentro(n: mx.Expr) -> mx.Expr:
+        if isinstance(n, mx.Call):
+            return mx.Call(n.name, tuple(calculo_hessiano._reducida(limites_pliega_tasas._limpio(dentro(h))) for h in n.args))
+        if isinstance(n, mx.Root):
+            return mx.Root(n.degree, calculo_hessiano._reducida(dentro(n.radicand)))
+        if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+            return type(n)(dentro(n.left), dentro(n.right))
+        return mx.Neg(dentro(n.arg)) if isinstance(n, mx.Neg) else n
+    r = calculo_hessiano._reducida(valores_exactos.en_corto(limites_pliega_tasas._limpio(valores_exactos.en_corto(dentro(e)))))
+    q = mx.exact_value(r.left) if isinstance(r, mx.Div) and mx.variables(r) and not mx.variables(r.left) else None
+    if isinstance(q, Fraction) and q.denominator > 1:       # 1/2/a es 1/(2·a)
+        r = mx.Div(mx.Num(Fraction(q.numerator)), mx.Mul(mx.Num(Fraction(q.denominator)), r.right))
+
+    def cuadrado(n: mx.Expr) -> mx.Expr:
+        if isinstance(n, (mx.Mul, mx.Div)):
+            return type(n)(cuadrado(n.left), cuadrado(n.right))
+        return n.radicand if isinstance(n, mx.Root) and n.degree == 2 else mx.Mul(n, n)
+    if any(isinstance(n, mx.Root) for n in mvexpr_walk._walk(r)) and isinstance(s := calculo_hessiano._reducida(cuadrado(r)), mx.Num) and s.value > 0:      # √2·√π/√(2π) es 1
+        v = mx.valor_real(r, dict.fromkeys(mx.variables(r), 1.3))
+        if v is not None and abs(v * v - float(s.value)) < 1e-9 * (1 + v * v):
+            r = valores_exactos.en_corto(mx.Root(2, s) if v > 0 else mx.Neg(mx.Root(2, s)))
+    return r
+
+
+def _impropia_con_letras(peticion: C.Peticion, f: mx.Expr, var: str, a: str, b: str) -> C.Resultado | None:
+    """∫₀^∞ e^(−ax) dx = 1/a si a > 0; None si no sale así."""
+    import math as _m
+
+    from academic_core.domain.circuits.mathlab import impropia_con_letras as I
+    from academic_core.domain.circuits.mathlab import integracion_metodos
+
+    letras = sorted((mx.variables(f) | {v for p in (a, b) if not _es_infinito(p) for v in mx.variables(mx.parse(p))}) - {var})
+    trace = Trace()
+    F, condiciones = _primitiva_de_letras(f, var, trace)
+    if F is None:
+        try:
+            F = integracion_metodos.primitiva(f, var, trace)
+        except (UnsupportedError, ValidationError):
+            return None
+    condiciones = [c for c in condiciones if not c.endswith("≠ 0")]
+    condiciones += [f"Si {v} > 0" for p in (a, b) if not _es_infinito(p) for v in sorted(mx.variables(mx.parse(p)))]
+    try:
+        lados = [I.limite(F, var, p.strip().replace("−", "-").startswith("-"), condiciones) if _es_infinito(p) else mx.substitute(F, var, mx.parse(p)) for p in (a, b)]
+        valor = _corto_con_letras(mx.Sub(lados[1], lados[0]))
+    except (UnsupportedError, ValidationError):
+        return None
+    trace.regla("impropia.letras", f"En el infinito la primitiva vale {mx.pretty(_corto_con_letras(lados[1] if _es_infinito(b) else lados[0]))}, y el resultado es {mx.pretty(valor)}",
+                why="una exponencial que decae va a 0 más deprisa de lo que crece cualquier potencia")
+    buenas = 0
+    for q in (0.7, 1.3, 2.3, 1.9):
+        env = {p: q + 0.37 * i for i, p in enumerate(letras)}
+        try:
+            v = mx.valor_real(valor, env)
+            extremos = [None if _es_infinito(p) else float(mx.valor_real(mx.parse(p), env)) for p in (a, b)]
+        except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+            continue
+        medido = I.area(f, var, extremos[0], extremos[1], env)
+        if v is None or medido is None:
+            continue
+        if not _m.isclose(float(v), medido, rel_tol=1e-5, abs_tol=1e-6):
+            return None
+        buenas += 1
+    if buenas < 2:
+        return None
+    detalle = f"el área medida con números coincide en {buenas} valores de {', '.join(letras)}"
+    trace.verificacion("impropia.letras.area", detalle, why="segundo camino: no usa la primitiva")
+    return _finalizar(peticion, trace, valor, aproximado=None, sello=V.Seal(V.VERIFIED, "cuadratura con valores en las letras", detalle), avisos=tuple(dict.fromkeys(condiciones)))
 
 
 def _sustituye_todo(e: mx.Expr, valores: dict) -> mx.Expr:
@@ -1265,6 +1372,15 @@ def _calc_impropia(peticion: C.Peticion) -> C.Resultado:
     f = _expresion_de(e, "expr", "f")
     var = str(e.get("var") or "x")
     a, b = str(e["a"]), str(e["b"])
+    if not e.get("parametro") and (_es_infinito(a) or _es_infinito(b)) and (mx.variables(f) - {var} or any(mx.variables(mx.parse(p)) for p in (a, b) if not _es_infinito(p))):
+        if any(var in mx.variables(mx.parse(p)) for p in (a, b) if not _es_infinito(p)):
+            raise C.error("BAD_INPUT", f"un extremo lleva {var}, la variable de la integral: no es un número")
+        hecho = _impropia_con_letras(peticion, f, var, a, b)
+        if hecho is not None:
+            return hecho
+        if not mx.variables(f) - {var}:
+            raise C.unsupported(f"{C.NO_EXACT}: con una letra en el extremo solo salen las que tienen una primitiva que se queda en un valor en el infinito")
+        raise C.unsupported(f"{C.NO_EXACT}: con letras solo salen las que tienen una primitiva que se queda en un valor en el infinito, con las letras positivas; dales un número para saber si converge")
     def _ext(x, que):
         if x.strip().replace("−", "-").lstrip("+-") in ("oo", "inf", "∞"):
             return x

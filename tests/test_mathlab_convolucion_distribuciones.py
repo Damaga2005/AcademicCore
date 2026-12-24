@@ -170,7 +170,7 @@ def test_un_compacto_por_un_no_compacto_si_esta_definido():
      "2*t + 3*t^2 + 3"),
     (dict(calculo="convolucion", expr="delta'(t-1)", f="t^3"), "3*(t - 1)^2"),
     (dict(calculo="convolucion", expr="u(t)-u(t-1)", f="1"), "1"),
-    (dict(calculo="convolucion", expr="u(t)-u(t-1)", f="t"), "t + -1/2"),
+    (dict(calculo="convolucion", expr="u(t)-u(t-1)", f="t"), "t - 1/2"),
 ])
 def test_calculadora_convolucion_cumple_el_contrato(entrada, esperado):
     r = ML.calcular(ML.Peticion("distribucion", entrada))

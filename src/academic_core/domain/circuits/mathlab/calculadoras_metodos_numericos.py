@@ -29,6 +29,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_integrales import (
     _grafica_primitiva,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import UnsupportedError
 
 
 def _metodo_numerico(peticion: C.Peticion) -> C.Resultado:
@@ -112,13 +113,25 @@ def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
     f = _expresion_de(e, "expr", "f")
     var = str(e.get("var") or "x")
     trace = Trace()
-    F = _primitiva_por_metodo(f, var, str(e.get("metodo") or "auto"), trace)
+    from academic_core.domain.circuits.mathlab import primitivas_con_letras
+
+    metodo = str(e.get("metodo") or "auto")
+    tabla = primitivas_con_letras.directa(f, var, trace) if metodo == "auto" else None
+    if tabla is None:
+        try:
+            F = _primitiva_por_metodo(f, var, metodo, trace)
+            tabla = F, primitivas_con_letras.divisores(F, var)
+        except UnsupportedError:
+            tabla = primitivas_con_letras.primitiva(f, var, trace) if metodo == "auto" else None
+            if tabla is None:
+                raise
+    F, avisos = tabla
     F = primitivas_sustitucion.sin_raiz_del_cuadrado(F, f, var)
     ok, detalle = primitivas_sustitucion.comprueba(F, f, var)
     trace.verificacion("primitiva.derivada", detalle)
     sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "derivando la primitiva", detalle)
     grafica = _grafica_primitiva(f, F, var) if F is not None else None
-    return _finalizar(peticion, trace, F, aproximado=None, sello=sello, grafica=grafica)
+    return _finalizar(peticion, trace, F, aproximado=None, sello=sello, grafica=grafica, avisos=avisos)
 
 
 def _grafica_area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a, b, n_puntos: int = 120) -> C.Graph | None:

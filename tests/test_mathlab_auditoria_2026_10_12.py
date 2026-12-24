@@ -255,7 +255,7 @@ def test_limites_auditoria(expr, punto, lado, esperado):
              limites=C.Limites(timeout_segundos=40))
     assert r.sello.verdict == "verificado", (expr, r.exacto, r.sello)
     if esperado is None:                 # paramétrico: (aˣ − 1)/x
-        assert r.exacto == "a ≠ 1: ln(a); a = 1: 0"
+        assert r.exacto == "ln(a)"       # antes «a ≠ 1: ln(a); a = 1: 0»: lo mismo, porque ln(1) = 0
     elif isinstance(esperado, str):
         assert r.exacto == esperado
     else:

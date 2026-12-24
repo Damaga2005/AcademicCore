@@ -792,7 +792,7 @@ def resolver(f: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
         raise _no(f"más de una incógnita ({', '.join(sorted(otras))}); fija su valor")
     if var not in mvexpr_walk.variables(f):
         if _es_cero_exacto(f):
-            raise _no("identidad 0 = 0: toda x del dominio es solución")
+            raise _no(f"los dos lados son iguales: se cumple siempre que tenga sentido, valga lo que valga {var}")
         trace.regla("ecuacion.constante", "la incógnita no aparece y no es 0 = 0")
         return Resultado((), True, "sin incógnita")
     for nombre, metodo in (("coeficientes", ecuacion_coeficientes.resolver), ("radical", ecuacion_radical.resolver), ("binomio", _por_binomio), ("cardano", _por_cardano),

@@ -373,3 +373,13 @@ def test_a_wide_matrix_and_a_long_title_on_a_narrow_screen(opened):
     slides = [s for s in _all(widget, "mathSlide") if s.isVisible()]
     wide = [s for s in slides if s.property("contentWidth") > s.width() + 1]
     assert wide and all(s.property("interactive") and s.clip() for s in wide)
+
+
+def test_a_limit_at_a_letter_is_not_marked_as_at_infinity():
+    from academic_core.ui.qml_math import MathBridge
+
+    m = MathBridge.__new__(MathBridge)
+    m._op, m._texts = "limite", {}
+    for point, chip in (("a", 0), ("0", 0), ("oo", 1), ("-oo", 1)):
+        m._model = {"expr": "1/(x-7)", "var": "x", "punto": point}
+        assert m._variant() == chip

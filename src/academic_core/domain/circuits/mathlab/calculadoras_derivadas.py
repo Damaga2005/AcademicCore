@@ -301,7 +301,16 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
     if (hecho := _complejo_hecho(exacto)) is not None:
         trace.regla("simplificar.complejo", "se opera con i² = −1 y, si hay un cociente, se multiplica arriba y abajo por el conjugado de abajo")
         exacto = hecho
+    exacto, mas = _con_varias_letras(expr, exacto, trace)
+    condiciones += mas
     sello = V.verify_against(exacto, expr)
+    if sello.verdict != V.VERIFIED and any(c.endswith("> 0") for c in mas):       # la igualdad solo vale con letras positivas: con ellas se mira
+        from academic_core.domain.circuits.mathlab import limite_con_letras as L
+
+        pares = [(L._valor(exacto, env), L._valor(expr, env)) for env in L._entornos(sorted(mx.variables(expr)))]
+        pares = [(a, b) for a, b in pares if a is not None and b is not None]
+        bien = len(pares) >= 4 and all(abs(a - b) <= 1e-9 * (1 + abs(b)) for a, b in pares)
+        sello = V.Seal(V.VERIFIED if bien else V.DISCREPANT, "regla exacta y valores con las letras positivas", f"{len(pares)} valores")
     if exacto != antes and sello.verdict == V.NUMERIC_ONLY and V.verify_against(antes, expr).verdict == V.VERIFIED and _mismo_numero(exacto, expr):
         sello = V.Seal(V.VERIFIED, "valor exacto y valor con decimales", "el cambio es una igualdad exacta conocida, y los dos valores coinciden en 12 cifras")
     if sello.verdict == V.NUMERIC_ONLY and not mx.variables(expr):
@@ -312,6 +321,31 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
             sello = V.Seal(V.VERIFIED, "suma de fracciones por raíces", "las dos escrituras dan los mismos coeficientes exactos")
     return _finalizar(peticion, trace, exacto, aproximado=mx.evaluate(exacto),
                       sello=sello, avisos=tuple(condiciones))
+
+
+def _con_varias_letras(expr: mx.Expr, e: mx.Expr, trace: Trace) -> tuple[mx.Expr, list[str]]:
+    """1/(1/R₁ + 1/R₂) → R₁·R₂/(R₁ + R₂); aᵐ·aⁿ → aᵐ⁺ⁿ; ln(ab) − ln b → ln a."""
+    from academic_core.domain.circuits.mathlab import fracciones_con_letras as F
+    from academic_core.errors import AcademicCoreError
+
+    if len(mx.variables(e)) < 2:
+        return e, []
+    condiciones: list[str] = []
+    try:
+        r = F.una_sola(expr)
+        if r is None or F._divisiones(e) < 2 and len(mx.text(r[0])) > len(mx.text(e)):
+            r = F.una_sola(e)
+        if r is not None and r[0] != e:
+            trace.regla("simplificar.una_fraccion", "se pone todo en una fracción y se quitan los factores comunes", why="se multiplica arriba y abajo por los denominadores que hay dentro")
+            return r
+        for f, dicho in ((F.potencias, "se suman los exponentes de la misma base"), (F.logaritmos, "la resta de logaritmos es el logaritmo del cociente")):
+            if (h := f(e, condiciones)) != e:
+                trace.regla("simplificar.letras", dicho)
+                return h, condiciones
+        return F.signo_arriba(e), []
+    except (AcademicCoreError, RecursionError):
+        pass
+    return e, []
 
 
 def _complejo_hecho(e: mx.Expr) -> mx.Expr | None:

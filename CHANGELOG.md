@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: cuentas con letras (factorizar, primitivas, límites e integrales), en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: el límite de `(x²−a²)/(x−a)` cuando x → a daba «(a²−a²)/(a−a)». Ahora da 2a. También salen las derivadas por la definición (`((x+h)²−x²)/h` → 2x), que contestaban «un valor finito que depende de x» (`limite_con_letras.py`). Los límites con parámetro de antes se repasan además dando números a la letra.
+- Corregido: en `1/(ax+b)`, «Detectar» integraba respecto a b, porque no veía la x pegada a la a. La respuesta era correcta para b, pero no era la pregunta. También corregido: `secx`, `cscx` y `cotx` se leían como productos de letras.
+- «Factorizar» con varias letras: `a²−b²`, `xy²−x`, `a³+b³+c³−3abc`; y con una letra encuentra también factores de grado 3 o más sin raíces (`factorizacion_enteros.py`). Prueba todos los grupos de factores posibles; si son demasiados, lo dice. Solo con coeficientes racionales.
+- Primitivas de tabla con letras (`primitivas_con_letras.py`): `xⁿ`, `(ax+b)ⁿ`, `1/(x²±a²)`, `1/√(x²±a²)`, `√(a²−x²)`, `e^(ax)·cos(bx)` y la campana de Gauss con erf. Cada una dice su condición (`a > 0`, `n + 1 ≠ 0`), y las demás dicen por qué letra se divide.
+- Integrales definidas con letras, también hasta el infinito (`impropia_con_letras.py`): `∫₀^∞ e^(−ax) dx = 1/a` si a > 0, `∫₀^L sen²(πx/L) dx = L/2`. Suponen las letras positivas y lo avisan. Las que divergen o dependen del signo se rechazan, sin decir cuál de las dos cosas pasa.
+- «Simplificar» junta fracciones con varias letras (`fracciones_con_letras.py`): `1/(1/R1+1/R2)` da `R1·R2/(R1+R2)`, y antes se quedaba igual. También `aᵐ·aⁿ`, `(xᵃ)ᵇ` y `ln(ab) − ln b`, con la condición de que las letras sean positivas.
+- Taylor con letras (`taylor_con_letras.py`): `(1+x)ⁿ`, `e^(ax)`, `1/(a+x)`, o con el centro en `a`, hasta orden 8. Antes pedía un número para cada letra.
+- Inversa de Laplace con letras (`laplace_inversa_con_letras.py`): `1/(s+a)`, `ω/(s²+ω²)`, `V/(s(Ls+R))`, `ω²/(s²+2ζωs+ω²)` y con retardo `e^(−as)`. No llega a denominadores de grado 3 que no se partan ni a los de grado 2 repetidos: lo dice.
+- Corregido: un límite en `a` marcaba el ejemplo «En el infinito» en pantalla.
+- Las ecuaciones de física escritas pegadas se leen: `my''+ky=0`, `Li'+Ri=V`, `Lq''+q/C=0`.
+- «Detectar» entiende además `ab(a+b)`, `xy^2 cuando x=1 y=3` y `f = ma despeja a`.
+- Pruebas: `test_mathlab_factorizacion_y_letras.py`, `test_mathlab_limite_con_letras.py` y `test_mathlab_integrales_con_letras.py`: 150 productos al azar vueltos a partir, 24 primitivas contra Simpson y 14 integrales contra una cuadratura escrita aparte. `test_mathlab_fracciones_con_letras.py`, con fracciones al azar contra `fractions.Fraction`. `test_mathlab_taylor_y_laplace_con_letras.py`, contra los coeficientes de la tabla y contra otra cuadratura. Batería de Matemáticas en Linux: 13.144 pasan, 22 saltadas, 9 fallos esperados y 2 fallos. Los dos se han puesto al día y pasan: uno comparaba «t + -1/2» con «t − 1/2», y el otro pedía que se rechazara la suma de una normal y una uniforme, que ahora sale con erf y se compara con Φ(z) − Φ(z − 1). Lo de Taylor y Laplace es posterior a esa batería: se han pasado aparte todos los archivos de prueba que usan esas dos operaciones y ninguno falla. Sin ejercicios oficiales.
+
 ## 2026-12-24 — Matemáticas: recta tangente a una curva como `x² + y² = 25`, en la rama `ui/qml-base`
 
 - Tangente, normal y pendiente en un punto de una curva escrita como igualdad (`tangente_implicita.py`), también si la tangente es vertical. Si el punto no está en la curva, o si el gradiente es 0 ahí (la curva puede cruzarse), lo dice y no contesta.

@@ -250,7 +250,7 @@ def _rows(exact: object, expr: object, asked: dict) -> list[dict]:
 
 def said(text: str) -> str:
     """Una frase del motor: mayúscula, coma decimal y sin las claves internas del proyecto."""
-    text = re.sub(r"\s*\([^()]*§[^()]*\)|\s*§\d[\w.]*", "", text)
+    text = re.sub(r"\s*\([^()]*§[^()]*\)|\s*§\d[\w.]*:?", "", text)
     t = _comma(re.sub(r"\s*(?:de|del motor) [TE]-?\d+(?:\.\d+)?\b", "", text.strip()))
     if not t:
         return ""

@@ -16,7 +16,8 @@ from academic_core.application.math_phrases_vectors import by_hand
 from academic_core.application.math_phrases_base import Guess
 from academic_core.application.math_phrases_geometry import conic
 from academic_core.application.math_phrases_systems import ode_system
-from academic_core.domain.circuits.mathlab import edo_datos_iniciales
+from academic_core.domain.circuits.mathlab import edo_datos_iniciales, mvexpr_parser, mvexpr_walk
+from academic_core.errors import AcademicCoreError
 
 EXAMPLES = ("∫ x·e^x dx", "derivada de sen(x)·cos(x)", "límite de sen(x)/x cuando x→0", "y'' + y = sen(t)", "x^2 − 3x + 2 = 0", "autovalores de [2 1; 1 2]", "det([1 2; 3 4])", "x + y = 3; x − y = 1", "recta tangente a x^2 en x = 1", "P(X<=3) con X ~ B(10, 0.3)")
 _SUPER = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
@@ -58,7 +59,7 @@ def from_latex(text: str) -> str:
 
 def clean(text: str) -> str:
     t = from_latex(text.strip()).replace("−", "-").replace("·", "*").replace("×", "*").replace("≤", "<=").replace("≥", ">=").replace("->", "→").replace("’", "'").replace("′", "'").replace("″", "''")
-    t = re.sub(r"(?<![a-z])((?:sen|sin|cos|tan|tg))\s*²\s*\(?([a-z])\)?", r"\1(\2)^2", t)
+    t = re.sub(r"(?<![a-z])((?:sen|sin|cos|tan|tg|sec|csc|cosec|cotg?))\s*²\s*(?:\(([a-z])\)|([a-z])(?![\w²³^(]))", lambda m: f"{m[1]}({m[2] or m[3]})^2", t)
     t = re.sub(r"^int\s+(?=\S.*\bd\s?[a-z]\b)", "∫ ", t)                                   # «int x^2 dx from 0 to 3»
     t = re.sub(r"^L\s*\{(.+)\}$", r"transformada de laplace de \1", t)
     t = re.sub(r"(?<![\w'])([xszn])\s*\((?=[^()]*\1)", r"\1*(", t)                              # s(s+1) es s·(s+1); y(0) y f(x) se quedan
@@ -76,9 +77,17 @@ def _expression(text: str) -> str:
     return re.sub(r"^(?:f\(\w\)|y)\s*=\s*", "", t).strip(" ,.;:")
 
 
+#: qué letra suele ser la variable, de más a menos; las de los datos, al final
+_USUAL = "xtyzuvwsrθφnkmpqdhcba"
+
+
 def _variable(expr: str, usual: str = "x") -> str:
-    letters = [w for w in re.findall(r"[A-Za-z]+", expr) if len(w) == 1 and w not in "ei"]
-    return usual if usual in letters or not letters else letters[0]
+    """La variable de una fórmula: x si está, y si no la más corriente. En «ax+b» es la x: antes no se veía y salía la b."""
+    try:
+        seen = {w for w in mvexpr_walk.variables(mvexpr_parser.parse(expr)) if len(w) == 1}
+    except (AcademicCoreError, ValueError, RecursionError):
+        seen = {w for w in re.findall(r"[A-Za-z]+", expr) if len(w) == 1 and w not in "ei"}
+    return usual if usual in seen or not seen else min(seen, key=lambda w: (_USUAL.find(w) if w in _USUAL else 99, w))
 
 
 def _bound(text: str) -> str:
@@ -307,6 +316,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
     if "'" in t or "′" in t or "d" in t and "/d" in t:       # «resuelve por Laplace y″ + y = 0…»: se resuelve igual
         head = re.match(r"(?:resuelve |resolver |soluciona )?(?:(?:por|con|mediante|usando|aplicando) (?:la )?(?:transformada de )?(?:laplace|separacion de variables|variables separables|factor integrante|variacion de (?:parametros|constantes)))\s*,?\s*(?:la )?(?:ecuacion(?: diferencial)?|edo)?\s*:?\s*", plain(t))
         t = t[head.end():] if head else t
+    t = re.sub(r"(?<![a-zA-Z])([A-Zmkbcalr]|RC|LC)([yxviqu]'+)", lambda m: "*".join(m[1]) + "*" + m[2], t)      # my″ + ky = 0, Li′ + Ri = V
     t = re.sub(r"(?<![a-zA-Z])(\d*[xt](?:\^\d+)?)(y'+)", r"\1*\2", t)      # x²y″ + xy′: la y va aparte
     low = plain(t)
     found = ode_system(asked(clean(raw))) or system(clean(raw.replace("\n", ";"))) or phrases(t)
