@@ -112,7 +112,7 @@ def test_every_route_opens_without_errors(qapp, core):  # noqa: F811
             QTest.qWait(30)
             if nav.current == route and loader.property("item") is None:
                 empty.append(route)
-        assert empty == ["learn/documents"]          # la única que falta por pasar
+        assert empty == []
         assert [m for m in said if ".qml" in m] == []
     finally:
         window.close()

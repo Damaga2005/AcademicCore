@@ -19,14 +19,15 @@ class WindowError(RuntimeError):
 
 
 class _Keeper(QObject):
-    """Al cerrar guarda el tamaño y lo que un informe tuviera a medio escribir."""
+    """Al cerrar guarda el tamaño y lo que un informe o un documento tuviera a medio escribir."""
 
     def eventFilter(self, window, event) -> bool:  # noqa: N802 — Qt
         if event.type() == QEvent.Type.Close:
             settings = shell_settings()
             settings.setValue(GEOMETRY_KEY, window.saveGeometry())
             settings.sync()
-            window.rootContext().contextProperty("report").flush()
+            for name in ("report", "desk"):
+                window.rootContext().contextProperty(name).flush()
         return False
 
 

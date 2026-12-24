@@ -26,7 +26,7 @@ Foto del **2026-12-23**, rama `ui/qml-base`, código en `fd178a6`. Los recuentos
 
 ## 3. Pantallas
 
-Todas las rutas del menú tienen pantalla, menos `learn/documents`. La tabla de rutas está en `ui/routes.py` (`RAIL`) y la que dice qué fichero abre cada una, en `ui/qml/Shell.qml` (propiedad `screen`).
+Todas las rutas del menú tienen pantalla. La última, `learn/documents` (2026-12-24): lista de documentos propios, plantillas en español, texto en Markdown con las páginas A4 al lado, borrador automático, versiones que se recuperan y exportación a PDF, Word, LaTeX, Markdown y HTML. No tiene los estados «Revisión / Publicado» ni los vínculos a entregas o exámenes del panel de siempre: solo la asignatura. La tabla de rutas está en `ui/routes.py` (`RAIL`) y la que dice qué fichero abre cada una, en `ui/qml/Shell.qml` (propiedad `screen`).
 
 El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites) está en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md), en el apartado del punto UI- que se indica. Aquí va el resumen.
 
@@ -119,7 +119,7 @@ Vistas durante la rama o al fusionar. Compruébalo antes de darlas por tuyas.
 Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas** después de los dibujos de bloques. Pregunta antes de empezar cualquiera.
 
 1. **Llevar la rama a `main`** (§ 6): solo si el usuario lo pide; ya se deshizo una vez.
-2. **Que la app nueva sea la normal**: hoy se abre con `--qml`. Falta `learn/documents` y probarla en Windows.
+2. **Que la app nueva sea la normal**: hoy se abre con `--qml`. Falta probarla en Windows.
 3. *(AE-1, las pérdidas del receptor en G/T y C/N₀, quedó arreglado al traer `main`.)*
 4. **Informes, NX-6**: fuera de Circuitos no hay informe. (NX-3 y NX-4, hechos el 2026-12-24.)
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.

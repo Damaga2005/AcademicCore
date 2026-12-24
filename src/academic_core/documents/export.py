@@ -9,6 +9,7 @@ from collections.abc import Callable
 from html import escape
 
 from academic_core.documents import render_html
+from academic_core.documents.ast import section_title
 
 #: ``(blob_ref) -> bytes``; returns ``None`` for what it does not hold
 Images = Callable[[str], "bytes | None"]
@@ -181,7 +182,8 @@ def _tex_block(node) -> str:
         lines.append(r"\end{tabular}")
         return "\n".join(lines)
     if k == "section":
-        head = f"\\section{{{_tex_escape(a['title'])}}}\n\n" if a.get("title") else ""
+        own = section_title(node)
+        head = f"\\section{{{_tex_escape(own)}}}\n\n" if own else ""
         return head + "\n\n".join(p for p in (_tex_block(c) for c in node.children) if p)
     if k in {"text", "emphasis", "strong", "link", "inline_code", "image", "equation"}:
         return _tex_inline(node)

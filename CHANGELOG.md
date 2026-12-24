@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — «Documentos» en la app nueva y tres arreglos del Markdown, en la rama `ui/qml-base`
+
+- «Documentos» (Biblioteca), la única ruta del menú que faltaba: apuntes y memorias en Markdown con las páginas del PDF al lado. Lo escrito se guarda solo en un borrador; una versión, al pedirla, y las viejas se recuperan. Plantillas, asignatura, imágenes, traer `.md`, `.docx`, `.odt`, `.html`… y exportar a PDF (sin navegador), Word, LaTeX, Markdown y HTML. Se abre también desde Inicio y Ctrl+K.
+- Los bloques que no se tocan se conservan enteros: una tabla con celdas unidas no se pierde al escribir en otro párrafo.
+- Motor de documentos: el título de una sección salía dos veces en Markdown, HTML, LaTeX, Word e índice; las sublistas se aplanaban al leer Markdown; `V_in y V_out` se leía como cursiva. Lo ya importado no cambia hasta que se vuelva a leer.
+- Límites: un título puede quedar solo al pie de una página; las fórmulas del PDF son imágenes de 384 puntos por pulgada y no se pueden copiar como texto; una orden de LaTeX que la app no sabe dibujar sale como se escribió. «Quitar» saca el documento de la lista, pero su contenido sigue en la carpeta de datos.
+- Pruebas: `tests/test_document_desk.py` (incluye 480 cambios al azar contra la lectura del texto entero) y `tests/test_qml_documents.py`; con todas las `test_qml_*` y las de documentos: 1846 pasan. Linux; sin suite completa, CI ni Windows.
+
 ## 2026-12-24 — Balance de enlace: pasos del motor y ruido de la lluvia (AE-10, AE-13), en la rama `ui/qml-base`
 
 - El paso a paso sale de la traza que graba el motor: ocho pasos con su fórmula y sus números, y las antenas de plato. Al final, C/N₀ por G/T; si no cuadrase, lo dice. «Extremo a extremo» enseña los dos tramos y la suma de ruidos; antes, una línea.

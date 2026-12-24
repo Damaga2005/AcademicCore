@@ -38,6 +38,7 @@ from .qml_calendar import CalendarBridge
 from .qml_errors import ErrorsBridge
 from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
+from .qml_documents import DocumentPictures, DocumentsBridge
 from .qml_logic_asmd import LogicAsmdBridge
 from .qml_logic_concurrent import LogicGroupBridge
 from .qml_logic_cache import LogicCacheBridge
@@ -437,6 +438,9 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     report = ReportsBridge(nav, widget)
     widget.engine().addImageProvider("report", ReportPictures(report))
     widget.rootContext().setContextProperty("report", report)
+    desk = DocumentsBridge(nav, widget)
+    widget.engine().addImageProvider("desk", DocumentPictures(desk))
+    widget.rootContext().setContextProperty("desk", desk)
     shelf = LibraryBridge(nav, widget)
     widget.engine().addImageProvider("library", LibraryPictures(shelf))
     widget.rootContext().setContextProperty("shelf", shelf)

@@ -19,8 +19,8 @@ def _lines(node, out: list[str]) -> None:
     if node.kind in ("paragraph", "heading", "code_block", "equation"):
         out.append(_inline(node))
         return
-    if node.kind == "section" and node.attrs.get("title"):
-        out.append(node.attrs["title"])
+    if node.kind == "section" and A.section_title(node):
+        out.append(A.section_title(node))
     for child in node.children:
         _lines(child, out)
 

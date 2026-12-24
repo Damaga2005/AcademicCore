@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from html import escape
 
+from academic_core.documents.ast import section_title
 from academic_core.documents.math_mathml import to_mathml
 from academic_core.documents.math_tex import MathError
 from academic_core.documents.security import (
@@ -125,7 +126,8 @@ def _block(n) -> str:
         parts.append("</tbody></table>")
         return "\n".join(parts)
     if k == "section":
-        title = f"<h2>{escape(a['title'])}</h2>\n" if a.get("title") else ""
+        own = section_title(n)
+        title = f"<h2>{escape(own)}</h2>\n" if own else ""
         return f"<section>\n{title}" + "\n".join(_block(c) for c in n.children) + "\n</section>"
     return "\n".join(_block(c) for c in n.children)
 

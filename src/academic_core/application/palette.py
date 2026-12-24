@@ -146,9 +146,13 @@ def inside_documents(core, query: str, limit: int = PER_GROUP) -> list[Entry]:
         files[f.resource_id] = (f, False)
         if f.meta.solution:
             files[f.meta.solution] = (f, True)
-    subjects = subject_names(core)
+    subjects, written = subject_names(core), set(core.authoring_store.authored_ids())
     out = []
     for hit in core.unified_search.documents(query, limit * 3):
+        if hit.ref in written:
+            out.append(Entry(DOCUMENT, hit.title or "Sin título", f"Documentos — {' '.join(hit.snippet.split())}",
+                             f"do:learn/documents|{hit.ref}", "dentro"))
+            continue
         if hit.ref not in files:
             continue  # sin asignatura: aún no hay pantalla que lo abra
         f, solution = files[hit.ref]
