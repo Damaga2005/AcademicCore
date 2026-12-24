@@ -677,10 +677,10 @@ la prueba falla para cambiarlo a mano.
 | Tipo | En el alcance | Coinciden | % | Veredicto |
 |---|---|---|---|---|
 | expresiones y tablas impresas | 132 | 116 | 87,9 % | llega |
-| mapas de Karnaugh impresos | 68 | 64 | 94,1 % | llega |
+| mapas de Karnaugh impresos | 70 | 66 | 94,3 % | llega |
 | esquemas de puertas impresos | 54 | 46 | 85,2 % | llega |
 | esquemas a mano fotografiados | 4 | 4 | 100,0 % | llega |
-| esquemas secuenciales impresos | 21 | 17 | 81,0 % | llega |
+| esquemas secuenciales impresos | 22 | 18 | 81,8 % | llega |
 | esquemas impresos sin ajustar (informativo) | 8 | 6 | 75,0 % |
 | mapas UW CSE 369, primera pasada sin ajustar (informativo) | 18 | 16 | 88,9 % |
 | tablas UW CSE 369 (Quiz 2), primera pasada sin ajustar (informativo) | 17 | 0 | 0,0 % |

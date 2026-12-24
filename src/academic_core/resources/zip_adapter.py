@@ -18,6 +18,8 @@ from academic_core.errors import AdapterError, ValidationError
 
 #: per member, so one huge file cannot spend the whole budget
 MAX_MEMBER_TEXT_BYTES = 5 * 1024 * 1024
+#: maximum nesting depth for ZIP-inside-ZIP (0 = root, 1..2 = nested)
+MAX_ZIP_DEPTH = 2
 CODE = (".py", ".c", ".h", ".cpp", ".java", ".m", ".v", ".vhd", ".vhdl", ".asm", ".tex")
 
 
@@ -38,39 +40,73 @@ class ZipAdapter(ResourceExtractor):
             return ExtractedContent(status="failed", metadata={"size": len(data)}, warnings=(str(exc),))
         parts: list[str] = []
         warnings: list[str] = []
-        length = members = 0
-        with archive:
-            for info in sorted(archive.infolist(), key=lambda i: i.filename):
+        state = {"length": 0, "members": 0}
+
+        def walk(zf: zipfile.ZipFile, prefix: str, depth: int) -> None:
+            for info in sorted(zf.infolist(), key=lambda i: i.filename):
                 if info.is_dir():
                     continue
-                members += 1
-                parts.append(info.filename)
-                length += len(info.filename) + 1
-                if length >= MAX_INDEX_CHARS:
+                if state["members"] >= L.MAX_ARCHIVE_FILES:
+                    warnings.append(f"{prefix or filename}: archive member limit reached ({L.MAX_ARCHIVE_FILES})")
+                    break
+                state["members"] += 1
+                full_name = f"{prefix}/{info.filename}" if prefix else info.filename
+                parts.append(full_name)
+                state["length"] += len(full_name) + 1
+                if state["length"] >= MAX_INDEX_CHARS:
                     break
                 try:
                     kind = detect_kind(info.filename, b"")
                 except UnsupportedType:
-                    warnings.append(f"{info.filename}: listed only (not ingested)")
+                    warnings.append(f"{full_name}: listed only (not ingested)")
                     continue
-                if kind == "zip" or (kind == "file" and not dispatch.handles(info.filename)
-                                     and not info.filename.lower().endswith(CODE)):  # nested zips stay closed
+                if kind == "zip":
+                    if depth >= MAX_ZIP_DEPTH:
+                        warnings.append(f"{full_name}: nested zip depth limit ({MAX_ZIP_DEPTH}) reached, listed only")
+                        continue
+                    if info.file_size > MAX_MEMBER_TEXT_BYTES:
+                        warnings.append(f"{full_name}: too large, listed only")
+                        continue
+                    try:
+                        with zf.open(info) as handle:
+                            body = handle.read(MAX_MEMBER_TEXT_BYTES + 1)
+                    except (RuntimeError, NotImplementedError, zipfile.BadZipFile, zlib.error, OSError) as exc:
+                        warnings.append(f"{full_name}: unreadable ({exc})")
+                        continue
+                    if len(body) > MAX_MEMBER_TEXT_BYTES:
+                        warnings.append(f"{full_name}: too large, listed only")
+                        continue
+                    remaining = max(L.MAX_ARCHIVE_FILES - state["members"], 1)
+                    try:
+                        nested = safe_open_zip(body, kind="zip", max_files=remaining)
+                    except (ValidationError, AdapterError) as exc:
+                        warnings.append(f"{full_name}: nested zip rejected ({exc})")
+                        continue
+                    with nested:
+                        walk(nested, full_name, depth + 1)
+                    if state["length"] >= MAX_INDEX_CHARS:
+                        break
+                    continue
+                if kind == "file" and not dispatch.handles(info.filename) and not info.filename.lower().endswith(CODE):
                     continue
                 if info.file_size > MAX_MEMBER_TEXT_BYTES:
-                    warnings.append(f"{info.filename}: too large, listed only")
+                    warnings.append(f"{full_name}: too large, listed only")
                     continue
                 try:
-                    with archive.open(info) as handle:
+                    with zf.open(info) as handle:
                         body = handle.read(MAX_MEMBER_TEXT_BYTES + 1)
                 except (RuntimeError, NotImplementedError, zipfile.BadZipFile, zlib.error, OSError) as exc:
-                    warnings.append(f"{info.filename}: unreadable ({exc})")  # encrypted or damaged
+                    warnings.append(f"{full_name}: unreadable ({exc})")  # encrypted or damaged
                     continue
                 adapter = next(a for a in REGISTRY if a.supports(kind, info.filename))
                 text = adapter.extract(body, info.filename).text
                 parts.append(text)
-                length += len(text) + 1
-                if length >= MAX_INDEX_CHARS:
+                state["length"] += len(text) + 1
+                if state["length"] >= MAX_INDEX_CHARS:
                     break
+
+        with archive:
+            walk(archive, "", 0)
         joined = "\n".join(p for p in parts if p)
-        return ExtractedContent(text=joined[:MAX_INDEX_CHARS], truncated=length >= MAX_INDEX_CHARS,
-                                metadata={"size": len(data), "members": members}, warnings=tuple(warnings))
+        return ExtractedContent(text=joined[:MAX_INDEX_CHARS], truncated=state["length"] >= MAX_INDEX_CHARS,
+                                metadata={"size": len(data), "members": state["members"]}, warnings=tuple(warnings))
