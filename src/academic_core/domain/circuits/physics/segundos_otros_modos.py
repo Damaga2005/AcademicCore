@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import math
 
-import numpy as np
 
 from .constantes import CATALOGO
 from .segundo_camino import cruz, derivada, integral, norma, otro_modo, raiz, rk4
@@ -44,22 +43,22 @@ def mcu(e, v):
     R, w, t = _nums(e, "radio_m", "omega_rad_s", "t")
     if w <= 0:
         raise KeyError("giro parado")
-    pos = lambda s: np.array([R * math.cos(w * s), R * math.sin(w * s)])  # noqa: E731
+    pos = lambda s: (R * math.cos(w * s), R * math.sin(w * s))  # noqa: E731
     h = 1e-3 / w
     T = raiz(lambda s: pos(s)[1], 1.5 * PI / w, 2.5 * PI / w)              # vuelve a cruzar el eje x
-    return {"v_lineal_m_s": norma((pos(t + h) - pos(t - h)) / (2 * h)), "aceleracion_centripeta_m_s2": norma((pos(t + h) - 2 * pos(t) + pos(t - h)) / h ** 2),
+    return {"v_lineal_m_s": norma([(q - p) / (2 * h) for p, q in zip(pos(t - h), pos(t + h), strict=True)]), "aceleracion_centripeta_m_s2": norma([(p - 2 * m + q) / h ** 2 for p, m, q in zip(pos(t - h), pos(t), pos(t + h), strict=True)]),
             "periodo_s": T, "frecuencia_hz": 1 / T, "rpm": 60 / T, "vueltas_recorridas": t / T}
 
 
 @otro_modo("trabajo_y_potencia", "suma de F·dr a lo largo del camino", 1e-9)
 def trabajo_constante(e, v):
     _solo(e, "modo", "fuerza_constante")
-    F, a, b = (np.array([float(x) for x in e[k]]) for k in ("F", "r_inicial", "r_final"))
-    r = lambda s: a + s * (b - a)  # noqa: E731
+    F, a, b = ([float(x) for x in e[k]] for k in ("F", "r_inicial", "r_final"))
+    r = lambda s: [p + s * (q - p) for p, q in zip(a, b, strict=True)]  # noqa: E731
     potencia = lambda s: float(sum(f * derivada(lambda q, k=k: float(r(q)[k]), s, 1e-2) for k, f in enumerate(F)))  # noqa: E731
     W = integral(potencia, 0.0, 1.0, 20)
     # el producto escalar puede ser la resta de números grandes: ahí la comparación relativa no dice nada
-    if abs(W) < 1e-6 * norma(F) * norma(b - a):
+    if abs(W) < 1e-6 * norma(F) * norma([q - p for p, q in zip(a, b, strict=True)]):
         raise KeyError("trabajo casi nulo")
     return {"trabajo": W}
 
@@ -267,9 +266,10 @@ def espejo(e, v):
     def corte(h: float) -> float:
         """Rayo que sale del pie del objeto, da en el espejo a altura h y vuelve a cruzar el eje."""
         x = R - math.copysign(math.sqrt(R * R - h * h), R)
-        d = np.array([x - s, h]) / math.hypot(x - s, h)
-        n = np.array([x - R, h]) / R
-        r = d - 2 * (d @ n) * n
+        largo = math.hypot(x - s, h)
+        d, n = ((x - s) / largo, h / largo), ((x - R) / R, h / R)
+        doble = 2 * (d[0] * n[0] + d[1] * n[1])
+        r = (d[0] - doble * n[0], d[1] - doble * n[1])
         return x - h * r[0] / r[1]
 
     imagen = corte(1e-4 * min(abs(R), abs(s)))
@@ -297,11 +297,12 @@ def malus(e, v):
         raise KeyError("hace falta la dirección del haz")
 
     def sale(polarizacion: float) -> float:
-        campo = np.array([math.cos(polarizacion), math.sin(polarizacion)])
+        campo = (math.cos(polarizacion), math.sin(polarizacion))
         for a in angulos:
-            eje = np.array([math.cos(a), math.sin(a)])
-            campo = (campo @ eje) * eje
-        return float(campo @ campo)
+            eje = (math.cos(a), math.sin(a))
+            largo = campo[0] * eje[0] + campo[1] * eje[1]
+            campo = (largo * eje[0], largo * eje[1])
+        return campo[0] ** 2 + campo[1] ** 2
 
     total = I0 * sum(sale(PI * k / 180) for k in range(180)) / 180
     if total < 1e-9 * I0:

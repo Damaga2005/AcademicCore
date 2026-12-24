@@ -402,7 +402,7 @@ Las 21 con una sola llamada (frío, no comparable): `amplificadores_an.calc_polo
 ### Errores y avisos de esta medición
 
 - **F1 rejilla 10×20**: 405 ms (objetivo < 100 ms). No cumple.
-- **F2 50 BJT**: 6 517 ms, una sola pasada (objetivo < 1 s). No cumple.
+- **F2 50 BJT**: 6 517 ms, una sola pasada (objetivo < 1 s). No cumple. **2026-12-24**: 0,14 s en el contenedor Linux, cumple; la prueba ya no va como fallo esperado. Sin repetir en el equipo de referencia.
 - **F4 transitorio**: 3 754 775 ms, una sola pasada (objetivo < 3 s). No cumple. Ojo: con
   «auto», `corre` elige el motor **exacto** (31 nudos < 40) y no hay plazo de 60 s en el
   medidor; **no es la cifra de 8,8 s** del contenedor, que pidió `motor=rapido`. La fila mide

@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import math
 from functools import lru_cache
-
-import numpy as np
+from typing import TYPE_CHECKING
 
 from academic_core.domain.circuits.certified.comms_metrics import gray_pam_weights
 from academic_core.domain.signals.gaussian_q import q_func
@@ -33,9 +32,27 @@ def qam_ber(M: int, eb_n0: float) -> float:
     return sum(float(w) * q_func((2 * n + 1) * step) for n, w in enumerate(gray_pam_weights(side)))
 
 
-@lru_cache(maxsize=64)
-def _nodes() -> tuple[np.ndarray, np.ndarray]:
-    return np.polynomial.legendre.leggauss(200)
+if TYPE_CHECKING:
+    import numpy as np
+
+
+@lru_cache(maxsize=1)
+def _nodes(n: int = 200) -> tuple[tuple[float, float], ...]:
+    """Gauss-Legendre (nodo, peso), por Newton. Escrito aquí porque el programa arranca sin numpy."""
+    out = []
+    for i in range(n):
+        x = math.cos(math.pi * (i + 0.75) / (n + 0.5))
+        for _ in range(100):
+            a, b = 1.0, x
+            for k in range(2, n + 1):
+                a, b = b, ((2 * k - 1) * x * b - (k - 1) * a) / k
+            slope = n * (x * b - a) / (x * x - 1)
+            step = b / slope
+            x -= step
+            if abs(step) < 1e-15:
+                break
+        out.append((x, 2 / ((1 - x * x) * slope * slope)))
+    return tuple(out)
 
 
 def psk_ber(M: int, eb_n0: float) -> float:
@@ -46,16 +63,15 @@ def psk_ber(M: int, eb_n0: float) -> float:
         raise ValueError("Eb/N0 no puede ser negativa")
     k = int(math.log2(M))
     g = k * eb_n0                                            # E_s/N0
-    x, w = _nodes()
 
-    def density(a: np.ndarray) -> np.ndarray:
+    def density(a: float) -> float:
         """La de la fase de 1 + ruido complejo."""
-        c = math.sqrt(g) * np.cos(a)
-        return math.exp(-g) / (2 * np.pi) + c / (2 * math.sqrt(np.pi)) * np.exp(-g * np.sin(a) ** 2) * (1 + np.vectorize(math.erf)(c))
+        c = math.sqrt(g) * math.cos(a)
+        return math.exp(-g) / (2 * math.pi) + c / (2 * math.sqrt(math.pi)) * math.exp(-g * math.sin(a) ** 2) * (1 + math.erf(c))
     total = 0.0
     for j in range(1, M // 2 + 1):                           # a los dos lados por igual
         lo, hi = (2 * j - 1) * math.pi / M, min((2 * j + 1) * math.pi / M, math.pi)
-        p = float(np.sum(w * density((hi - lo) / 2 * x + (hi + lo) / 2)) * (hi - lo) / 2)
+        p = math.fsum(w * density((hi - lo) / 2 * x + (hi + lo) / 2) for x, w in _nodes()) * (hi - lo) / 2
         # con Gray los bits que cambian dependen del punto de partida: se promedia, a un lado y a otro
         bits = sum(_different(i, (i + j) % M) + _different(i, (i - j) % M) for i in range(M)) / M
         total += p * bits
@@ -64,6 +80,7 @@ def psk_ber(M: int, eb_n0: float) -> float:
 
 def points(kind: str, M: int) -> tuple[np.ndarray, np.ndarray]:
     """Los símbolos, con energía media 1, y su etiqueta Gray. ``kind``: psk o qam."""
+    import numpy as np
     gray = np.arange(M) ^ (np.arange(M) >> 1)
     if kind == "psk":
         turn = 0 if M == 2 else np.pi / M if M == 4 else 0

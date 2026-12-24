@@ -12,7 +12,7 @@ Model parameters (via ``Component.parameters``, all required, no defaults):
       ``Vto > 0`` is an enhancement device; ``Vto <= 0`` a depletion one
       (2026-12-08: before, Level 1 required ``Vto > 0``). The SPICE ``VTO``
       maps as ``Vto = VTO`` (NMOS) and ``Vto = -VTO`` (PMOS); for every
-      enhancement device that is ``|VTO|``, as before. EKV still needs > 0.
+      enhancement device that is ``|VTO|``, as before. EKV takes either sign too.
     - Lambda: channel-length modulation (Quantity in 1/V, >= 0;
       ``Lambda = 0`` honestly disables it, giving infinite output resistance)
     - Phi: surface potential (Quantity in volts, >= 0)
@@ -467,8 +467,8 @@ def _extract_ekv(comp: Component, params: dict) -> MOSParams:
         if not v.is_finite():
             raise InvalidCircuitError(f"{comp.ref}: MOSFET parameter {key!r} is not finite")
         base[key] = v
-    if base[PARAM_KP] <= 0 or base[PARAM_VTO] <= 0 or base[PARAM_UT] <= 0:
-        raise InvalidCircuitError(f"{comp.ref}: EKV needs Kp > 0, Vto > 0 and Ut > 0")
+    if base[PARAM_KP] <= 0 or base[PARAM_UT] <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: EKV needs Kp > 0 and Ut > 0")
     if base[PARAM_N] < 1:
         raise InvalidCircuitError(f"{comp.ref}: EKV slope factor N must be >= 1, got {base[PARAM_N]}")
     return MOSParams(polarity=raw_pol.upper(), Kp=base[PARAM_KP], Vto=base[PARAM_VTO],
