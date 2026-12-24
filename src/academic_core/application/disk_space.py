@@ -15,7 +15,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
-from academic_core.errors import ValidationError
+from academic_core.application.forms import FormError
 
 RECENT = 24 * 3600
 _CHUNK = 1 << 20
@@ -110,7 +110,7 @@ class DiskSpace:
                 todo += new
             sizes = {h: p.stat().st_size for h, p in stored.items()}
         except (OSError, sqlite3.Error) as exc:
-            raise ValidationError("No se ha podido leer todo, así que no se sabe qué sobra. No se ha borrado nada.") from exc
+            raise FormError("No se ha podido leer todo, así que no se sabe qué sobra. No se ha borrado nada.") from exc
         return Spare(tuple(sorted((h, n) for h, n in sizes.items() if h not in live)), len(live), sum(sizes[h] for h in live))
 
     def free(self, asked: Spare) -> Spare:

@@ -247,12 +247,29 @@ PageFlick {
                     AcButton { objectName: "openFolder"; text: "Abrir carpeta de datos"; enabled: settings.folder !== ""; onClicked: settings.openFolder() }
                 }
                 SettingsRow {
-                    title: "Copia de seguridad"; note: "Todo en un archivo .zip, y se comprueba al terminar"
-                    AcButton { objectName: "backup"; text: settings.busy ? "Espera…" : "Crear copia…"; enabled: !settings.busy && settings.folder !== ""; onClicked: settings.backup() }
+                    objectName: "backupRow"
+                    title: "Copia de seguridad"; note: settings.restore.text; error: settings.dataErrors.backup
+                    Row {
+                        spacing: 8
+                        visible: !settings.restore.pending
+                        AcButton { objectName: "backup"; text: settings.busy ? "Espera…" : "Crear…"; enabled: !settings.busy && settings.folder !== ""; onClicked: settings.backup() }
+                        AcButton { objectName: "restore"; visible: !settings.busy; text: "Recuperar…"; enabled: settings.folder !== ""; onClicked: settings.openBackup() }
+                    }
+                    Row {
+                        spacing: 8
+                        visible: settings.restore.pending
+                        AcButton { objectName: "restoreCancel"; text: "No cambiar"; onClicked: settings.cancelRestore() }
+                        AcButton { objectName: "restoreClose"; kind: "primary"; text: "Cerrar la app"; onClicked: settings.closeApp() }
+                    }
+                }
+                SettingsRow {
+                    visible: settings.restore.before.length > 0
+                    title: "Volver a lo de antes"; note: "Lo que había al recuperar una copia. Sigue en la carpeta de datos hasta que la borres tú"
+                    AcButton { objectName: "restoreBack"; text: "Volver…"; enabled: !settings.busy; onClicked: undo.open() }
                 }
                 SettingsRow {
                     objectName: "spareRow"
-                    title: "Espacio en disco"; note: settings.spare.text
+                    title: "Espacio en disco"; note: settings.spare.text; error: settings.dataErrors.spare
                     AcButton { objectName: "spare"; text: settings.busy ? "Espera…" : settings.spare.any ? "Borrarlos…" : "Buscar lo que sobra"; enabled: !settings.busy && settings.folder !== ""; onClicked: settings.spare.any ? free.open() : settings.lookForSpare() }
                 }
                 SettingsRow {
@@ -324,6 +341,26 @@ PageFlick {
         }
     }
 
+    Connections { target: settings; function onArchiveReady() { restoring.open() } }
+    AcConfirmDialog {
+        id: restoring
+        objectName: "restoreDialog"
+        width: Math.min(400, parent ? parent.width - 40 : 400)
+        title: "¿Recuperar esta copia?"
+        message: settings.restore.ask
+        acceptText: "Recuperar"
+        onAccepted: settings.confirmRestore()
+        onRejected: settings.cancelRestore()
+    }
+    AcConfirmDialog {
+        id: undo
+        objectName: "undoDialog"
+        width: Math.min(400, parent ? parent.width - 40 : 400)
+        title: "¿Volver a lo de antes?"
+        message: "Se pone lo de la carpeta «" + (settings.restore.before[0] ?? "") + "» al volver a abrir la app. Lo de ahora se guarda aparte."
+        acceptText: "Volver"
+        onAccepted: settings.goBack(settings.restore.before[0])
+    }
     AcConfirmDialog {
         id: free
         objectName: "spareDialog"

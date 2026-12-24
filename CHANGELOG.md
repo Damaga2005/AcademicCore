@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-24 — Recuperar una copia de seguridad desde Ajustes (UI-17), en la rama `ui/qml-base`
+
+- «Recuperar…» comprueba el .zip, dice de cuándo es y qué trae, y pregunta. El cambio se hace al volver a abrir la app, antes de tocar la base de datos.
+- Lo que había no se borra: queda en `antes-de-recuperar-<fecha>`, dentro de la carpeta de datos, y «Volver a lo de antes» lo pone otra vez.
+- Si el cambio se corta a medias, al abrir de nuevo termina. Las copias de una versión más nueva se rechazan.
+- Arreglado: una copia que tardaba más de 60 s se cortaba y podía dejar inservible la que hubiera con ese nombre. Ya no tiene tope, y solo sustituye a la anterior cuando está entera y comprobada.
+- Arreglado: con un archivo muy repetitivo en un proyecto (un CSV lleno de ceros), la copia se rechazaba a sí misma.
+- Los fallos de copia, recuperación y limpieza salen en su fila; antes, arriba del todo, fuera de la vista.
+- No se puede recuperar si los archivos están en otra carpeta (`cas_dir`).
+- Pruebas: `tests/test_restore.py` corta el cambio en cada paso; `tests/test_qml_settings.py`, la pantalla; y una vez a mano, con la app entera. Todo en Linux: en Windows no se ha probado.
+
 ## 2026-12-24 — Ajustes: liberar lo que ya no usa nada (UI-17), en la rama `ui/qml-base`
 
 - Al quitar un archivo de un proyecto, su contenido se quedaba para siempre en la carpeta de datos. En «Datos», «Buscar lo que sobra» dice cuántos hay y cuánto ocupan, y «Borrarlos…» pregunta antes.

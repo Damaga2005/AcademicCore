@@ -39,6 +39,11 @@ _MIGRATIONS = ("001_academic.sql", "002_grading.sql",
                "040_error_notebook.sql", "041_library.sql", "042_practice.sql")
 
 
+def newest_version() -> int:
+    """La última versión de la base de datos que entiende esta app."""
+    return len(_MIGRATIONS)
+
+
 def _split_statements(script: str) -> list[str]:
     """Split a migration script into individually-executable statements.
 

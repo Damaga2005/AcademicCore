@@ -15,6 +15,7 @@ from academic_core.application import components
 from academic_core.application.app_settings import FILE_TYPES, HITS, SETTINGS, SIZES_MB, AppSettings, read_file
 from academic_core.application.disk_space import Spare, said
 from academic_core.application.forms import FormError
+from academic_core.application.restore import Found
 from academic_core.domain import reports as R
 
 from . import qml_base, state_store, textos_digital, theme
@@ -57,6 +58,7 @@ def save_look(values: dict) -> None:
 
 class SettingsBridge(DataBridge):
     changed = Signal()
+    archiveReady = Signal()
 
     def __init__(self, nav, parent=None) -> None:
         super().__init__(nav.core, parent)
@@ -65,6 +67,8 @@ class SettingsBridge(DataBridge):
         self._errors: dict[str, str] = {}
         self._parts: list[dict] = []
         self._spare: Spare | None = None
+        self._archive: Found | None = None
+        self._trouble = ("", "")                            # en qué fila de «Datos» y qué ha pasado
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._system_changed)
 
     def refresh(self) -> None:
@@ -75,6 +79,7 @@ class SettingsBridge(DataBridge):
         self._errors = {}
         self.changed.emit()
         if self.core is not None and not self._parts:
+            self._trouble = ("", "")
             self.run(self._found, components.found, self.core)
 
     def _found(self, parts: list[dict]) -> None:
@@ -253,21 +258,83 @@ class SettingsBridge(DataBridge):
             self._apply()
             self.said.emit("Ajustes importados" + (f". No valían y se quedan como estaban: {', '.join(bad)}" if bad else ""))
 
+    def _data_job(self, row: str, done, fn, *args) -> None:
+        """Sin el tope de 60 s, y si falla se dice en su fila: el aviso de arriba queda fuera de la vista."""
+        self.clearFormError()
+        self._trouble = (row, "")
+        self.run_long(done, fn, *args)
+        self.changed.emit()
+
+    def _failed(self, exc) -> None:
+        super()._failed(exc)
+        if self._trouble[0]:
+            self._trouble = (self._trouble[0], str(exc) if isinstance(exc, FormError) else f"{self.errorMessage} {self.errorAction}".strip())
+            self.clearError()
+            self.changed.emit()
+
+    @Property("QVariantMap", notify=changed)
+    def dataErrors(self) -> dict:
+        row, text = self._trouble
+        return {"backup": "", "spare": ""} | ({row: text} if row else {})
+
     @Slot()
     def backup(self) -> None:
         path, _filter = QFileDialog.getSaveFileName(None, "Copia de seguridad", f"academiccore_{self.today().isoformat()}.zip",
                                                     "Copia de AcademicCore (*.zip)")
         if path:
-            self.clearFormError()
-            self.run(self._backed_up, self._backup, path)
+            self._data_job("backup", self._backed_up, self._backup, path)
 
     def _backup(self, path: str) -> str:
         done = self.core.backup.export_zip(path, self.core.blobs.root)
-        self.core.backup.verify_zip(path)
         return f"Copia guardada y comprobada: {done.blobs} archivo{'' if done.blobs == 1 else 's'}"
 
     def _backed_up(self, text: str) -> None:
         self.said.emit(text)
+
+    # -- recuperar una copia
+    @Property("QVariantMap", notify=changed)
+    def restore(self) -> dict:
+        if self.core is None:
+            return {"pending": False, "text": "", "ask": "", "before": []}
+        pending, f = self.core.restore.pending, self._archive
+        count = lambda n, one, many: f"{n} {one if n == 1 else many}"  # noqa: E731
+        return {"pending": pending, "before": [] if pending else self.core.restore.before(),
+                "text": "Preparado: el cambio se hace al volver a abrir AcademicCore" if pending else "Todo en un archivo .zip, y se comprueba al terminar",
+                "ask": f"Copia del {f.made[8:]}/{f.made[5:7]}/{f.made[:4]}: {count(f.subjects, 'asignatura', 'asignaturas')}, {count(f.projects, 'proyecto', 'proyectos')} y {count(f.files, 'archivo', 'archivos')}. "
+                       "Sustituirá a todo lo de ahora al volver a abrir la app. Lo de ahora se guarda aparte y podrás volver." if f else ""}
+
+    @Slot()
+    def openBackup(self) -> None:
+        path, _filter = QFileDialog.getOpenFileName(None, "Recuperar una copia", "", "Copia de AcademicCore (*.zip)")
+        if path:
+            self._data_job("backup", self._opened, self.core.restore.prepare, path)
+
+    def _opened(self, found: Found) -> None:
+        self._archive = found
+        self.changed.emit()
+        self.archiveReady.emit()
+
+    @Slot()
+    def confirmRestore(self) -> None:
+        self._try(self.core.restore.confirm)
+        self._archive = None
+        self.changed.emit()
+
+    @Slot(str)
+    def goBack(self, name: str) -> None:
+        self._try(lambda: self.core.restore.back(name))
+        self.changed.emit()
+
+    @Slot()
+    def cancelRestore(self) -> None:
+        """También si se dice que no en el diálogo."""
+        self._archive = None
+        self._try(self.core.restore.cancel)
+        self.changed.emit()
+
+    @Slot()
+    def closeApp(self) -> None:
+        QApplication.closeAllWindows()
 
     # -- lo que ocupa y no usa nada
     @Property("QVariantMap", notify=changed)
@@ -281,8 +348,7 @@ class SettingsBridge(DataBridge):
 
     @Slot()
     def lookForSpare(self) -> None:
-        self.clearFormError()
-        self.run(self._spared, self.core.disk.spare)
+        self._data_job("spare", self._spared, self.core.disk.spare)
 
     def _spared(self, found: Spare) -> None:
         self._spare = found
@@ -291,8 +357,7 @@ class SettingsBridge(DataBridge):
     @Slot()
     def freeSpare(self) -> None:
         if self._spare is not None and self._spare.items:
-            self.clearFormError()
-            self.run(self._freed, self.core.disk.free, self._spare)
+            self._data_job("spare", self._freed, self.core.disk.free, self._spare)
 
     def _freed(self, gone: Spare) -> None:
         left = len(self._spare.items) - len(gone.items) if self._spare else 0

@@ -32,6 +32,21 @@ def _open_window(core, new: bool):
         return None
 
 
+def _restore(data) -> str | None:
+    """Hace la recuperación que quedó pedida en Ajustes. ``None`` si no se ha podido (ya avisado): con la mitad de los datos no se abre."""
+    from academic_core.application.restore import Restore
+    try:
+        return Restore(data).apply()
+    except OSError as exc:
+        from PySide6.QtWidgets import QMessageBox
+
+        from academic_core import logging_config
+        logging_config.get_logger("academic_core.app").error("no se puede recuperar la copia: %s", exc)
+        QMessageBox.critical(None, "AcademicCore", "No se ha podido terminar de recuperar la copia de seguridad.\n\n"
+                             "No se ha borrado nada. Cierra los programas que tengan abierta la carpeta de datos y vuelve a abrir AcademicCore.")
+        return None
+
+
 def main(argv: list[str] | None = None) -> int:
     profile.mark("main:inicio")
     argv = sys.argv[1:] if argv is None else argv
@@ -73,6 +88,11 @@ def main(argv: list[str] | None = None) -> int:
     app.processEvents()
     profile.mark("splash")
     settings.ensure_dirs()
+    restored = _restore(settings.storage.location)          # antes de abrir la base de datos
+    if restored is None:
+        splash.close()
+        instance.release()
+        return 1
     core = AcademicApp(settings)
     profile.mark("facade")
     win = _open_window(core, "--qml" in argv)
@@ -87,6 +107,9 @@ def main(argv: list[str] | None = None) -> int:
         profile.mark("first_run")
     win.show()
     splash.finish(win)
+    if restored:
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.information(win, "AcademicCore", f"Copia recuperada. Lo que había está en la carpeta «{restored}», dentro de la carpeta de datos.")
     profile.mark("ventana_visible")
     profile.report()
     code = app.exec()

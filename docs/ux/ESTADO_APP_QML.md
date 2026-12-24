@@ -52,7 +52,7 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-14 | `projects`, `projects/…` | Resumen, tareas, checklist, archivos, circuitos | «Guardar en el proyecto» desde los laboratorios |
 | UI-15 | `reports` | Informe de práctica con diseños, vista previa y PDF; paso a paso; netlist | Probar el lector de enunciados con enunciados reales |
 | UI-16 | `errors` | Fallos de toda la app, rehacer y repasar | Tipos de error más finos |
-| UI-17 | `settings` | Aspecto, datos, copias, ajustes | Recuperar una copia desde la pantalla |
+| UI-17 | `settings` | Aspecto, datos, copias (hacer y recuperar), espacio en disco, ajustes | Recuperar una copia en Windows, sin probar |
 | UI-18 | Ctrl+K | Buscar pantallas, documentos, calculadoras, fallos, secciones de los laboratorios y operaciones de Matemáticas y Física (`ui/lab_sections.py`) | — |
 
 ### Laboratorios
@@ -217,7 +217,7 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 | `physdata` | `qml_physics_data.py` | `physics_data`, `physics_desk`, `point_table` | `test_qml_physics_data.py`, `test_physics_data.py`, `test_physics_desk.py` |
 | `physplay` | `qml_physics_play.py` | `physics_desk` | `test_qml_physics.py`, `test_physics_desk.py` |
 | `samples` | `qml_samples.py` | `noise_spectrum_study`, `pulse_detection_study`, `quantization_study`, `rate_change_study`, `window_study` | `test_qml_studies.py` |
-| `settings` | `qml_settings.py` | `app_settings`, `circuits_archivos`, `components`, `disk_space`, `forms` | `test_qml_settings.py`, `test_app_settings.py`, `test_disk_space.py` |
+| `settings` | `qml_settings.py` | `app_settings`, `circuits_archivos`, `components`, `disk_space`, `forms`, `restore` | `test_qml_settings.py`, `test_app_settings.py`, `test_disk_space.py`, `test_restore.py` |
 | `finder` | `qml_palette.py` | `app_settings`, `circuit_examples`, `palette` | `test_qml_palette.py`, `test_app_settings.py`, `test_palette.py` |
 | `orbit` | `qml_orbit.py` | ninguno: llama al motor | `test_qml_orbit.py` |
 | `maneuver` | `qml_maneuver.py` | ninguno: llama al motor | `test_qml_orbit.py` |

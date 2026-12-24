@@ -10,7 +10,7 @@ import time
 import pytest
 
 from academic_core.application.disk_space import RECENT, DiskSpace, said
-from academic_core.errors import ValidationError
+from academic_core.application.forms import FormError
 from academic_core.infrastructure.cas import FileBlobStore
 
 
@@ -104,7 +104,7 @@ def test_if_something_cannot_be_read_nothing_goes(place):
     h = put(b"suelto")
     s = disk.spare()
     (folder / "rota.db").write_bytes(b"SQLite format 3\x00" + b"basura" * 400)
-    with pytest.raises(ValidationError, match="No se ha borrado nada"):
+    with pytest.raises(FormError, match="No se ha borrado nada"):
         disk.free(s)
     assert cas.exists(h)
 

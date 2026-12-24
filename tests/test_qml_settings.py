@@ -354,3 +354,66 @@ def test_the_row_fits(screen, core, width):  # noqa: F811
     b.lookForSpare()
     _wait()
     assert b.spare["any"] and _overflowing(_page(widget)) == []
+
+
+# -- recuperar una copia ---------------------------------------------------------------------------
+def test_restore_from_the_screen(screen, core, tmp_path, monkeypatch):  # noqa: F811
+    from academic_core.application.restore import Restore
+    path = tmp_path / "copia.zip"
+    core.projects.create("De la copia", SID)
+    core.backup.export_zip(path, core.blobs.root)
+    core.projects.create("Posterior", SID)
+    widget, _nav = screen("settings", 390, 1000, mode="dark")
+    b = widget.rootContext().contextProperty("settings")
+    root = widget.rootObject()
+    pick = lambda p: monkeypatch.setattr(qml_settings.QFileDialog, "getOpenFileName", lambda *a: (str(p), ""))  # noqa: E731
+    bad = tmp_path / "mala.zip"
+    bad.write_text("nada")
+    pick(bad)
+    b.openBackup()
+    _wait()
+    assert "no es una copia" in b.dataErrors["backup"] and b.errorMessage == "" and not root.findChild(QObject, "restoreDialog").property("opened")
+    pick(path)
+    b.openBackup()
+    _wait()
+    dialog = root.findChild(QObject, "restoreDialog")
+    assert dialog.property("opened") and "1 proyecto y" in b.restore["ask"] and b.dataErrors["backup"] == ""
+    dialog.reject()
+    QTest.qWait(80)
+    assert not b.restore["pending"] and not core.restore.pending
+    b.openBackup()
+    _wait()
+    dialog.accept()
+    QTest.qWait(80)
+    assert b.restore["pending"] and "al volver a abrir" in b.restore["text"] and _overflowing(_page(widget)) == []
+    b.cancelRestore()
+    assert not b.restore["pending"]
+    b.openBackup()
+    _wait()
+    dialog.accept()
+    QTest.qWait(80)
+    kept = Restore(core.settings.storage.location).apply()  # como al abrir la app
+    b.refresh()
+    assert b.restore["before"] == [kept] and not b.restore["pending"]
+    QTest.qWait(50)
+    assert _overflowing(_page(widget)) == []
+    undo = root.findChild(QObject, "undoDialog")
+    undo.open()
+    QTest.qWait(80)
+    assert kept in undo.property("message")
+    undo.accept()
+    QTest.qWait(80)
+    assert b.restore["pending"]
+
+
+def test_long_jobs_have_no_time_limit(bridge, monkeypatch):
+    """Una copia de muchos datos no se corta a los 60 s."""
+    from academic_core.application import plazo
+    monkeypatch.setattr(plazo, "MAX_OPERACION_S", 0.05)
+    got = []
+    bridge.run_long(got.append, lambda: time.sleep(0.2) or "copia")
+    _wait()
+    assert got == ["copia"]
+    bridge.run(got.append, lambda: [time.sleep(0.01) for _ in range(50)])
+    _wait()
+    assert got == ["copia"] and bridge.errorMessage
