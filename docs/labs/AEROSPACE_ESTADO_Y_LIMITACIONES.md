@@ -146,6 +146,13 @@ de la covarianza temporal, métodos de características para tobera Rao, equilib
 químico tipo CEA (exige las tablas LOX/RP-1 no embebidas), efeméride de flujo solar,
 y todo el capítulo de estructuras. Tests: `tests/test_aero_avanzado_enlace.py` y
 `tests/test_aero_avanzado_orbita.py`.
+### Ruido de cielo por la atmósfera (2026-12-24, sin certificar)
+
+- `satcom/sky_noise.py`: ecs. (69) y (70) de P.618-14 § 3. Fuera del inventario de las puertas.
+- Evidencia: la ec. (69) reescrita en coma flotante y sus límites (0 dB → 2,7 K; mucha atenuación → T_mr). Sin caso oficial resuelto.
+- No incluye el Sol, la Luna, la galaxia, el suelo que ve la antena ni el efecto en Tsys.
+- `application/aero_propagation.py` lo junta con lluvia (P.618/P.838/P.839) y gases (P.676) para «Balance de enlace».
+
 ### Ampliación 2 (2026-12-10, también sin certificar)
 
 - **SGP4 near-Earth completo** (`orbital/sgp4.py`): traducción Decimal del algoritmo

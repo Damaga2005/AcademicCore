@@ -65,7 +65,7 @@ ui/qml_X.py    el puente: guarda lo escrito, llama a application, da a QML propi
 ui/qml/X.qml   pinta y avisa de lo que se pulsa. Ninguna cuenta
 ```
 
-- `tests/test_architecture.py` vigila parte de esto. Aeroespacial es la excepción pendiente: sus puentes llaman al dominio (AE-11).
+- `tests/test_architecture.py` vigila parte de esto.
 - **Si falta una cuenta, va al motor**, no al puente ni a QML.
 - **Un fallo del motor se arregla en el motor**, con una prueba que falle antes. Nunca se tapa en la pantalla ni se cambia el valor esperado.
 - Los colores salen de `Theme` (`ui/theme.py`). Ningún color escrito en QML.

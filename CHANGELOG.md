@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-24 — Aeroespacial: lluvia, gases y servicio de aplicación (AE-11, AE-13), en la rama `ui/qml-base`
+
+- «Balance de enlace» calcula la lluvia (P.618, P.838, P.839), los gases (P.676) y el ruido de cielo (P.618 § 3) a la frecuencia de cada tramo, y los pone en el balance con un botón. R0,01 se escribe: el mapa no viene con la app. Sin nubes ni centelleo.
+- Motor: `satcom/sky_noise.py`, nuevo.
+- Las cuatro pantallas ya no llaman al motor desde el puente: lo hace `application/aero_{orbits,maneuvers,coverage,link}.py`.
+- A 390 px, Aeroespacial se salía de la pantalla y el diagrama de niveles pisaba sus números. Nuevos `SlideBar.qml` (selector que se desliza) y `FactRow.qml` (nombre y valor); los títulos de tarjeta bajan de línea en toda la app.
+- Las pruebas de pantalla fallaban a veces porque guardaban referencias viejas de una a otra (`tests/conftest.py`, `_class` en `test_qml_subjects.py`).
+- Pruebas: `tests/test_aero_propagation_service.py` (5 ejemplos de validación de la UIT para Londres desde latitud y longitud; ec. 69 en coma flotante; bordes) y `tests/test_qml_orbit.py` (las cuatro pestañas a 1440 y 390). Todas las `tests/test_qml_*.py`. Linux (`offscreen`); sin la suite completa, CI ni Windows.
+
 ## 2026-12-24 — La app nueva se abre con el programa e informes legibles (NX-3, NX-4), en la rama `ui/qml-base`
 
 - `python -m academic_core --qml` abre la interfaz nueva como ventana: recuerda el tamaño, guarda al cerrar lo que un informe tenga a medias y, si no puede abrirse, dice por qué. Sin la opción se abre la de siempre.

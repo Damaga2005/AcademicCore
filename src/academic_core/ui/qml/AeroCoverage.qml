@@ -22,7 +22,7 @@ ScreenForm {
         width: parent.width
         title: "Distancia según la elevación"
         AcPlot { width: parent.width; height: 240; figure: coverage.figure }
-        AcButton { small: true; visible: (screen.result.geo_range ?? "") !== ""; text: "Usar la distancia al GEO en el balance de enlace"; onClicked: screen.useDistance(screen.result.geo_range) }
+        AcButton { small: true; visible: (screen.result.geo_range ?? "") !== ""; text: screen.width < 480 ? "Usar en el balance de enlace" : "Usar la distancia al GEO en el balance de enlace"; onClicked: screen.useDistance(screen.result.geo_range) }
     }
     AcCard {
         width: parent.width

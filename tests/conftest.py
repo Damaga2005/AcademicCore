@@ -148,6 +148,17 @@ def pytest_make_collect_report(collector):
 
 
 @pytest.fixture(autouse=True)
+def _let_go_of_the_screens():
+    """Las pruebas de pantalla guardan los envoltorios de lo que miran (`_alive`). Si pasan a la prueba siguiente y Qt
+    reutiliza una dirección, PySide devuelve el objeto viejo: fallos sueltos que no se repiten."""
+    yield
+    for name in ("test_qml_subjects", "test_qml_labs"):
+        kept = getattr(sys.modules.get(name) or sys.modules.get(f"tests.{name}"), "_alive", None)
+        if kept:
+            kept.clear()
+
+
+@pytest.fixture(autouse=True)
 def _mpmath_precision_of_the_module(request):
     if _mpmath is None:
         yield

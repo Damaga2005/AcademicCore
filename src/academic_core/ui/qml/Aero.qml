@@ -5,7 +5,7 @@ import QtQuick.Layouts
 
 Item {
     Connections { target: nav; function onAsked(where, what) { if (where === "engineering/aerospace") tabs.currentIndex = parseInt(what) } }
-    AcSegmented { id: tabs; objectName: "aeroTabs"; model: ["Órbitas", "Maniobras y lanzamiento", "Cobertura y visibilidad", "Balance de enlace"] }
+    SlideBar { id: tabs; objectName: "aeroTabs"; model: ["Órbitas", "Maniobras y lanzamiento", "Cobertura y visibilidad", "Balance de enlace"] }
     StackLayout {
         anchors { top: tabs.bottom; topMargin: 12; left: parent.left; right: parent.right; bottom: parent.bottom }
         currentIndex: tabs.currentIndex

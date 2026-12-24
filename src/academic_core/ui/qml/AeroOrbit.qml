@@ -42,9 +42,9 @@ Flickable {
             Flow {
                 width: parent.width
                 spacing: 12
-                AcSegmented { id: body; model: ["Tierra", "Luna", "Marte"]; Accessible.name: "Cuerpo" }
-                AcSegmented { id: radius; model: ["Radio medio", "Ecuatorial"] }
-                AcSegmented { id: mode; model: ["Altitudes", "a y e", "Periodo"] }
+                SlideBar { id: body; model: ["Tierra", "Luna", "Marte"]; label: "Cuerpo" }
+                SlideBar { id: radius; model: ["Radio medio", "Ecuatorial"] }
+                SlideBar { id: mode; model: ["Altitudes", "a y e", "Periodo"] }
             }
             Flow {
                 width: parent.width
@@ -83,8 +83,8 @@ Flickable {
                 AcCard {
                     required property var modelData
                     width: root.wide ? (column.width - 48) / 5 : (column.width - 12) / 2
-                    AcText { text: modelData.label.toUpperCase(); font.pixelSize: 11; color: Theme.tertiary }
-                    AcText { text: modelData.value + " " + modelData.unit; font.pixelSize: 20; font.weight: Font.DemiBold }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.label.toUpperCase(); font.pixelSize: 11; color: Theme.tertiary }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.value + " " + modelData.unit; font.pixelSize: 20; font.weight: Font.DemiBold }
                     AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.note; font.pixelSize: 12; color: Theme.secondary }
                 }
             }
@@ -122,16 +122,11 @@ Flickable {
                 }
                 Grid {
                     width: parent.width
-                    columns: 2
+                    columns: width >= 420 ? 2 : 1
                     columnSpacing: 16; rowSpacing: 4
                     Repeater {
                         model: orbit.now
-                        Item {
-                            required property var modelData
-                            width: (parent.width - 16) / 2; height: 20
-                            AcText { text: modelData[0]; font.pixelSize: 12; color: Theme.tertiary }
-                            AcText { anchors.right: parent.right; text: modelData[1]; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        }
+                        FactRow { required property var modelData; width: parent.columns === 2 ? (parent.width - 16) / 2 : parent.width; size: 12; fact: modelData }
                     }
                 }
             }
@@ -148,12 +143,7 @@ Flickable {
                     title: "Perturbación J2"
                     Repeater {
                         model: orbit.j2
-                        Item {
-                            required property var modelData
-                            width: parent.width; height: 24
-                            AcText { text: modelData[0] }
-                            AcText { anchors.right: parent.right; text: modelData[1]; font.weight: Font.DemiBold }
-                        }
+                        FactRow { required property var modelData; fact: modelData }
                     }
                     AcText { width: parent.width; wrapMode: Text.WordWrap; text: orbit.j2Note; font.pixelSize: 12; color: Theme.secondary }
                 }

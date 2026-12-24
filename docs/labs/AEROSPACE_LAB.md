@@ -477,7 +477,7 @@ Resultado: la fase AE-R **solo cambia cadenas** en cuatro ficheros de tests de U
 | L13 | **No hay traza E0 de `satcom`** (el balance de enlace no se explica paso a paso) | §15.2 |
 | L14 | No hay atenuación por lluvia (UIT-R P.838 `γ = k·R^α`, P.618 longitud efectiva) | `BL-AE-9` |
 | L15 | No hay gases atmosféricos ni nubes (valores de tabla, entrada del usuario) | `BL-AE-9` |
-| L16 | No hay temperatura de ruido de cielo por lluvia `T = T_m·(1−10^(−A/10))`, ni ruido del suelo/spillover, ni `T_A` de antena | `BL-AE-10` |
+| L16 | Ruido de cielo por lluvia: hecho el 2026-12-24 (`satcom/sky_noise.py`, P.618 § 3). No hay ruido del suelo/spillover, ni `T_A` de antena | `BL-AE-10` |
 | L17 | No hay degradación C/N en lluvia ni disponibilidad estadística (porcentaje de tiempo) | `BL-AE-9` (opcional) |
 | L18 | No hay interferencias: C/I, C/(N+I), enlace descendente con interferencia de satélite adyacente | `BL-AE-11` |
 | L19 | No hay pérdida de apuntamiento ni por polarización (PLF) en el balance (solo `LossEntry` genérica) | `BL-AE-8` |

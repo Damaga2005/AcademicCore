@@ -28,7 +28,7 @@ Column {
     Flow {
         width: parent.width; spacing: 12
         AcField { id: ptx; width: 120; label: "Ptx (W)" }
-        AcSegmented { id: txMode; model: ["Ganancia", "Plato"]; currentIndex: root.txDish ? 1 : 0; Accessible.name: "Antena transmisora" }
+        SlideBar { id: txMode; model: ["Ganancia", "Plato"]; currentIndex: root.txDish ? 1 : 0; label: "Antena transmisora" }
         AcField { id: gtx; visible: txMode.currentIndex === 0; width: 120; label: "Gtx (dBi)" }
         AcField { id: dtx; visible: txMode.currentIndex === 1; width: 120; label: "Diámetro tx (m)" }
         AcField { id: etx; visible: txMode.currentIndex === 1; width: 120; label: "Eficiencia tx" }
@@ -47,12 +47,12 @@ Column {
     AcText { text: "Receptor"; font.weight: Font.DemiBold }
     Flow {
         width: parent.width; spacing: 12
-        AcSegmented { id: rxMode; model: ["Ganancia", "Plato"]; currentIndex: root.rxDish ? 1 : 0; Accessible.name: "Antena receptora" }
+        SlideBar { id: rxMode; model: ["Ganancia", "Plato"]; currentIndex: root.rxDish ? 1 : 0; label: "Antena receptora" }
         AcField { id: grx; visible: rxMode.currentIndex === 0; width: 120; label: "Grx (dBi)" }
         AcField { id: drx; visible: rxMode.currentIndex === 1; width: 120; label: "Diámetro rx (m)" }
         AcField { id: erx; visible: rxMode.currentIndex === 1; width: 120; label: "Eficiencia rx" }
         AcField { id: lrx; width: 120; label: "Lrx (dB)" }
-        AcSegmented { id: noise; model: ["Tsys", "Cascada"]; Accessible.name: "Ruido del receptor" }
+        SlideBar { id: noise; model: ["Tsys", "Cascada"]; label: "Ruido del receptor" }
         AcField { id: ts; visible: noise.currentIndex === 0; width: 120; label: "Tsys (K)" }
         AcField { id: b; width: 150; label: "Ancho de banda (MHz)" }
         AcField { id: rb; width: 150; label: "Régimen Rb (Mbit/s)" }

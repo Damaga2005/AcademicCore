@@ -25,8 +25,8 @@ Flickable {
         return out
     }
     function compute() { bridge.compute(values()) }
-    function fill(name) {
-        var x = bridge.example(name)
+    function fill(name) { put(bridge.example(name)) }
+    function put(x) {
         for (var k in x) if (fields[k]) fields[k].text = x[k]
     }
     function load(name) { fill(name); compute() }
@@ -69,8 +69,8 @@ Flickable {
                 AcCard {
                     required property var modelData
                     width: root.wide ? (column.width - 36) / 4 : (column.width - 12) / 2
-                    AcText { text: modelData.label.toUpperCase(); font.pixelSize: 11; color: Theme.tertiary }
-                    AcText { text: modelData.value + " " + modelData.unit; font.pixelSize: 20; font.weight: Font.DemiBold }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.label.toUpperCase(); font.pixelSize: 11; color: Theme.tertiary }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.value + " " + modelData.unit; font.pixelSize: 20; font.weight: Font.DemiBold }
                     AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.note; font.pixelSize: 12; color: Theme.secondary }
                 }
             }
@@ -82,12 +82,7 @@ Flickable {
             title: "Resultados"
             Repeater {
                 model: root.result.rows ?? []
-                Item {
-                    required property var modelData
-                    width: parent.width; height: 24
-                    AcText { text: modelData[0] }
-                    AcText { anchors.right: parent.right; text: modelData[1]; font.weight: Font.DemiBold }
-                }
+                FactRow { required property var modelData; fact: modelData }
             }
         }
         AcCard {

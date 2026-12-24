@@ -15,6 +15,6 @@ Item {
         x: Theme.card_x; y: Theme.card_y
         width: root.width - 2 * Theme.card_x
         spacing: 12
-        AcText { visible: root.title; text: root.title; font.pixelSize: 15; font.weight: Font.DemiBold }
+        AcText { visible: root.title; width: Math.min(implicitWidth, parent.width); wrapMode: Text.WordWrap; text: root.title; font.pixelSize: 15; font.weight: Font.DemiBold }
     }
 }

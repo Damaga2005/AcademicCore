@@ -10,6 +10,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QLocale, QObject, qInstallMessageHandler  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
+from academic_core.application import aero_coverage, aero_link, aero_maneuvers, aero_orbits  # noqa: E402
 from academic_core.domain.circuits.orbital import problems as P  # noqa: E402
 from academic_core.ui import qml_coverage, qml_link, qml_maneuver, qml_nav, qml_orbit  # noqa: E402
 
@@ -147,9 +148,9 @@ def test_cascade_temperature_is_used_when_chosen():
 def test_orientation_moves_the_eci_position_and_the_track():
     base = {**qml_orbit.EXAMPLES["ISS"]}
     turned = {**base, "raan": "90", "argp": "30"}
-    assert qml_coverage.ground_track(base)[0] != qml_coverage.ground_track(turned)[0]
-    name, mu, _r, _eq, el, i, raan, argp = qml_orbit.elements(turned)
-    x, y, z = (float(v) for v in qml_orbit.state_vector(mu, el, i, raan, argp).r_vec)
+    assert aero_coverage.ground_track(base)[0] != aero_coverage.ground_track(turned)[0]
+    name, mu, _r, _eq, el, i, raan, argp = aero_orbits.elements(turned)
+    x, y, z = (float(v) for v in aero_orbits.state_vector(mu, el, i, raan, argp).r_vec)
     # órbita circular: u = ω; la latitud del punto cumple sin φ = sin i · sin u
     assert z / math.hypot(x, y, z) == pytest.approx(math.sin(math.radians(51.6)) * math.sin(math.radians(30)))
 
@@ -224,3 +225,50 @@ def test_coverage_distance_reaches_the_link_tab(qtbot):
     screen.useDistance.emit("40000")
     qtbot.waitUntil(lambda: bool(link.result.get("cards")) and not link.busy, timeout=60000)
     assert dict(link.result["rows"])["Pérdida en espacio libre"] != "205,63 dB"  # 38 000 km del ejemplo
+
+
+@pytest.mark.parametrize("width, mode", [(1440, "light"), (390, "dark")])
+def test_rain_and_gases_go_into_the_link(qtbot, width, mode):
+    from test_qml_subjects import _overflowing, _page
+    messages = []
+    old = qInstallMessageHandler(lambda _t, _c, text: messages.append(text))
+    try:
+        nav = qml_nav.Nav()
+        widget = qml_nav.create_shell(nav, mode=mode)
+        qtbot.addWidget(widget)
+        widget.resize(width, 3200)
+        widget.show()
+        nav.go("engineering/aerospace")
+        link = widget.rootContext().contextProperty("link")
+        find = lambda name: widget.rootObject().findChild(QObject, name)  # noqa: E731
+        find("aeroTabs").setProperty("currentIndex", 3)
+        qtbot.waitUntil(lambda: bool(link.result.get("air")) and not link.busy, timeout=60000)
+        before = link.result["cards"]
+        find("airUse").clicked.emit()
+        qtbot.waitUntil(lambda: not link.busy and link.result["cards"] != before, timeout=60000)
+        for tab, bridge in enumerate(("orbit", "maneuver", "coverage", "link")):   # nada se sale en ninguna pestaña
+            find("aeroTabs").setProperty("currentIndex", tab)
+            this = widget.rootContext().contextProperty(bridge)
+            qtbot.waitUntil(lambda: not this.busy and bool(this.cards if bridge == "orbit" else this.result.get("cards")), timeout=60000)
+            QTest.qWait(80)
+            assert _overflowing(_page(widget)) == [], bridge
+        find("airAvail").setProperty("text", "50")
+        find("airPol").setProperty("currentIndex", 2)    # cambiar la polarización recalcula
+        qtbot.waitUntil(lambda: not link.busy and "error" in link.result["air"], timeout=60000)
+        assert find("airError").property("visible") and link.result["cards"]
+        QTest.qWait(50)
+    finally:
+        qInstallMessageHandler(old)
+    assert not [m for m in messages if "/qml/" in m], messages
+
+
+def test_the_bridges_only_paint_what_the_service_computes():
+    """AE-11: ningún puente de Aeroespacial llama al motor, y sin pantalla el servicio da lo mismo con punto decimal."""
+    from pathlib import Path
+
+    for bridge in (qml_orbit, qml_maneuver, qml_coverage, qml_link):
+        assert "academic_core.domain" not in Path(bridge.__file__).read_text(encoding="utf-8"), bridge.__name__
+    assert aero_orbits.solve(ISS)["cards"][0]["value"] == "92.82"
+    assert aero_maneuvers.solve({"h1": "250", "h2": "35786"})["cards"][1]["value"] == "1472.8"
+    assert aero_coverage.solve({"h": "780", "elev": "10", "lat": "41.39", "lon": "2.11", "geo": "19.2"})["rows"][0][1] == "39.08°"
+    assert aero_link.solve(LINK)["cards"][3]["value"] == "3.77"

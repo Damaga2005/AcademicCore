@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+import shiboken6  # noqa: E402
 from PySide6.QtCore import QObject, QPointF, Qt, qInstallMessageHandler  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
@@ -200,6 +201,15 @@ def test_a_failing_store_shows_an_error(qapp, core, monkeypatch):
 _alive = []  # si se recoge el envoltorio de la página, PySide invalida los de sus hijos
 
 
+def _class(item):
+    """El nombre de su tipo. El envoltorio de `metaObject()` se suelta en el acto: si queda vivo y Qt reutiliza su
+    dirección, PySide devuelve un `QMetaObject` donde había un elemento."""
+    meta = item.metaObject()
+    name = meta.className()
+    shiboken6.invalidate(meta)
+    return name
+
+
 def _items(item):
     _alive.append(item)
     for child in item.childItems():
@@ -301,14 +311,14 @@ def _overflowing(page):
     tabs = page.findChild(QObject, "subjectTabs") or page.findChild(QObject, "projectTabs")  # estas se desplazan de lado; se miran aparte
     scrolled = set(_items(tabs)) | {tabs} if tabs else set()
     for strip in _items(page):  # se desliza y recorta lo que no cabe: el que tiene que caber es su marco
-        if strip.metaObject().className().startswith("PickStrip"):
+        if _class(strip).startswith(("PickStrip", "SlideBar")):
             assert strip.property("clip")
             scrolled |= set(_items(strip)) - {strip}
     for i in _items(page):
-        if i not in scrolled and i.isVisible() and i.width() and i.metaObject().className().startswith(("AcText", "AcCard", "AcButton", "AcSeg", "AcPill", "CardBack", "PickStrip")):
+        if i not in scrolled and i.isVisible() and i.width() and _class(i).startswith(("AcText", "AcCard", "AcButton", "AcSeg", "AcPill", "CardBack", "PickStrip", "SlideBar")):
             x, _iy, w, _ih = _box(i)
             if x < left - 1 or x + w > left + width + 1:
-                out.append((i.metaObject().className(), i.property("text"), x, w))
+                out.append((_class(i), i.property("text"), x, w))
     return out
 
 
