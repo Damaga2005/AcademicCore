@@ -115,23 +115,6 @@ class Ejes:
     unidad_der: str = ""
 
 
-def limites_redondos(valores, tramos: int = 4) -> tuple[Decimal, Decimal]:
-    """El menor intervalo que contiene los valores y cuyas ``tramos + 1`` marcas son números redondos.
-
-    El paso es 1, 2, 2,5 o 5 por una potencia de diez y los extremos son múltiplos de él."""
-    lo, hi = min(valores), max(valores)
-    if hi - lo <= abs(hi) * Decimal("1e-9"):               # una recta horizontal: que quede en medio
-        holgura = abs(hi) / 4 or Decimal(1)
-        lo, hi = lo - holgura, hi + holgura
-    potencia = Decimal(1).scaleb(((hi - lo) / tramos).adjusted())
-    resto = (hi - lo) * Decimal("1e-6")                    # un −1e-15 no pide otra marca por debajo de 0
-    for m in (Decimal(x) * potencia for x in ("1", "2", "2.5", "5", "10", "20")):
-        abajo = ((lo + resto) / m).to_integral_value(rounding="ROUND_FLOOR") * m
-        if abajo + tramos * m >= hi - resto:
-            break
-    return abajo, abajo + tramos * m
-
-
 @dataclass(frozen=True)
 class Cursor:
     """Un cursor vertical: una abscisa con su etiqueta."""
@@ -406,11 +389,7 @@ def _marcas(escala: _Escala, cantidad: int = 5, factor=None) -> tuple:
     salida = []
     for i in range(cantidad):
         t = Decimal(i) / Decimal(cantidad - 1)
-        if escala.log and escala.minimo > 0:
-            # el píxel avanza en décadas, así que el valor de la marca también
-            valor = escala.minimo * (escala.maximo / escala.minimo) ** t
-        else:
-            valor = escala.minimo + (escala.maximo - escala.minimo) * t
+        valor = escala.minimo + (escala.maximo - escala.minimo) * t
         pix = escala.inicio + float(t) * (escala.fin - escala.inicio)
         texto = (marca(valor, factor) if factor is not None and not escala.log
                  else _etiqueta(valor, escala.log))
@@ -433,11 +412,7 @@ def _rotulo_y_factor(escala: _Escala, etiqueta: str, unidad: str) -> tuple:
 def _etiqueta(valor: Decimal, log: bool) -> str:
     """La etiqueta de una marca: corta y sin decimales inútiles ✓."""
     if log:
-        # las marcas salen de 10**x en coma flotante: 100 puede llegar como 99,999…
-        exponente = math.log10(float(valor)) if valor > 0 else None
-        if exponente is not None and abs(exponente - round(exponente)) < 1e-6:
-            return f"1e{round(exponente)}"
-        return f"{valor:.3g}"
+        return f"1e{valor.normalize().as_tuple().exponent}"
     return f"{valor:.4g}"
 
 
@@ -460,10 +435,6 @@ def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
     todos = puntos_izq + puntos_der
     if not todos:
         return Trazo(rect=(x0, y0, x1, y1), vacio=True)
-    if puntos_der:  # las marcas y el rótulo de la derecha necesitan su margen
-        x1 = float(ancho - max(der, 56))
-        if x1 <= x0:
-            return Trazo(vacio=True)
 
     x_lo, x_hi = _extremos([p for p in todos], ejes.x_min, ejes.x_max)
     escala_x = _Escala(x_lo, x_hi, x0, x1, ejes.x_log)

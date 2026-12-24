@@ -17,7 +17,6 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
-from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import error, num, req
 from academic_core.domain.circuits.physics.materiales import eg_ev, obtener_material
 
@@ -165,7 +164,7 @@ def elasticidad_deformacion(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         unidades = {"flecha_extremo_m": "m", "momento_maximo_N_m": "N m",
                     "tension_maxima_Pa": "Pa", "energia_deformacion_J": "J"}
         despues = f"delta={delta:.6g} m, sigma_max={tension_max:.6g} Pa"
-        verificado = math.isclose(delta, delta2, rel_tol=1e-6)
+        verificado = math.isclose(delta, delta2, rel_tol=1e-6, abs_tol=1e-15)
         detalle = f"delta={delta:.6g}, delta_castigliano={delta2:.6g}"
     traza.add(
         kind="metodo", rule=f"elasticidad.{modo}",
@@ -203,8 +202,9 @@ def exergia_flujo_gas_ideal(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     exergia = d_entalpia - t0 * d_entropia
     ex2 = (cp * (temp - t0) - t0 * cp * math.log(temp / t0)) + t0 * r_gas * math.log(pres / p0)
     verificado = (
-        # la de flujo sí puede ser negativa: con p < p0 hay que gastar trabajo para sacar el gas
-        iguales(exergia, ex2, escala=abs(d_entalpia) + abs(t0 * d_entropia))
+        abs(exergia - ex2) <= 1e-9 * max(1.0, abs(exergia))
+        # la exergía de flujo solo puede ser negativa por debajo de la presión del estado muerto
+        and (pres < p0 or exergia >= -1e-9 * max(1.0, abs(d_entalpia)))
     )
     traza.add(
         kind="metodo", rule="termodinamica.exergia_flujo",
@@ -295,8 +295,8 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     """Semiconductor con el catalogo canonico de materiales (PHY-MAT-001).
 
     Eg(T) Varshni, Nc/Nv(T) escalados desde 300 K y concentraciones por
-    neutralidad cuadratica. Segundo camino: el nivel de Fermi por la forma
-    n - p = 2 ni senh(u), y contraste con el ni de libro a 300 K escalado (modelo practica).
+    neutralidad cuadratica. Segundo camino: ley de accion de masas n*p = ni^2
+    y contraste con el ni de libro a 300 K escalado (modelo practica).
     """
     material_id = req(entrada, "material_id")
     if not isinstance(material_id, str):
@@ -319,16 +319,12 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     kt_ev = _cte("k_B") / _cte("e") * temp
     ni = math.sqrt(nc * nv) * math.exp(-eg / (2.0 * kt_ev))
     dif = nd - na
-    # primero el portador mayoritario, que es una suma: al reves se restan dos numeros casi iguales
-    mayor = (abs(dif) + math.hypot(dif, 2.0 * ni)) / 2.0
-    menor = ni * ni / mayor if mayor > 0 else 0.0
-    nport, pport = (mayor, menor) if dif >= 0 else (menor, mayor)
-    if ni > 0:
-        u = math.asinh(dif / (2.0 * ni))                     # u = (EF - Ei)/kT, sin pasar por la cuadratica
-        residuo = max(abs(ni * math.exp(u) / nport - 1.0), abs(ni * math.exp(-u) / pport - 1.0), abs(nport - pport - dif) / mayor)
-    else:                                                   # tan frio que ni no cabe en un numero: no se puede comprobar
-        u, residuo = 0.0, math.inf
-    ef_menos_ei = kt_ev * u
+    # la mayoritaria sale sin cancelación (|dif| + raíz) y la minoritaria de n·p = ni²
+    mayoritaria = (abs(dif) + math.hypot(dif, 2.0 * ni)) / 2.0
+    minoritaria = ni * ni / mayoritaria if mayoritaria > 0 else 0.0
+    nport, pport = (mayoritaria, minoritaria) if dif >= 0 else (minoritaria, mayoritaria)
+    ef_menos_ei = kt_ev * math.log(nport / ni) if nport > 0 and ni > 0 else 0.0
+    residuo_accion = abs(nport * pport / (ni * ni) - 1.0) if ni > 0 else 0.0
     degenerado = nport > 0.1 * nc or pport > 0.1 * nv
     eg300 = eg_ev(material_id, 300.0)
     kt300 = _cte("k_B") / _cte("e") * 300.0
@@ -342,14 +338,13 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             f"ni de libro a 300 K escalado difiere de sqrt(Nc*Nv)*exp(-Eg/2kT) por factor {ratio_libro:.3g} "
             "(inconsistencia conocida de las tablas; se declara el modelo usado)"
         )
-    # degenerado: los dos caminos usan Boltzmann, que ahí ya no vale; no es que no cuadren, es que no prueban nada
-    veredicto = NUMERIC_ONLY if degenerado else VERIFIED if residuo < 1e-9 else DISCREPANT
+    verificado = residuo_accion < 1e-9 and not degenerado
     traza.add(
         kind="metodo", rule="semiconductor.canonico",
         label=f"Semiconductor canónico {material_id} (Eg Varshni, neutralidad)",
         before=f"material={material_id}, T={temp:g} K, Nd={nd:g} m^-3, Na={na:g} m^-3",
         after=f"Eg={eg:.6g} eV, ni={ni:.6g} m^-3, n={nport:.6g} m^-3, p={pport:.6g} m^-3",
-        why="Neutralidad de carga con estadistica de Boltzmann; segundo camino: nivel de Fermi por n - p = 2 ni senh((EF-Ei)/kT).",
+        why="Neutralidad de carga con estadistica de Boltzmann; segundo camino: ley de accion de masas n*p=ni^2.",
     )
     return {
         "valores": {
@@ -363,9 +358,9 @@ def semiconductor_canonico(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             "EF_menos_Ei_eV": "eV", "material": "1",
         },
         "sello": Seal(
-            veredicto,
-            "nivel_de_fermi_y_no_degeneracion",
-            f"residuo={residuo:.3e}, degenerado={degenerado}",
+            VERIFIED if verificado else (NUMERIC_ONLY if residuo_accion < 1e-9 else DISCREPANT),
+            "accion_masas_y_no_degeneracion",
+            f"residuo_n*p/ni^2-1={residuo_accion:.3e}, degenerado={degenerado}",
         ),
         "hipotesis": (
             ("equilibrio_termico", "cumplida"),
@@ -397,7 +392,7 @@ def banda_parabolica_dos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     e_mas = hbar * hbar * (k_num + h_k) ** 2 / (2.0 * m_star)
     e_menos = hbar * hbar * (k_num - h_k) ** 2 / (2.0 * m_star)
     v_num = (e_mas - e_menos) / (2.0 * h_k * hbar)  # (dE/dk)/hbar = v_g
-    verificado = math.isclose(v_grupo, v_num, rel_tol=1e-6)
+    verificado = math.isclose(v_grupo, v_num, rel_tol=1e-6, abs_tol=1e-12)
     e_eval_j = e_eval_ev * _cte("e")
     dos_j = (1.0 / (2.0 * math.pi ** 2)) * (2.0 * m_star / (hbar * hbar)) ** 1.5 * math.sqrt(e_eval_j) \
         if e_eval_j > 0 else 0.0

@@ -73,7 +73,7 @@ def _ejercicio(peticion: C.Peticion) -> C.Resultado:
                            f"correcta por {v.metodo}")
         cuerpo = (f"{ex.enunciado}\n"
                   f"tipo de entrega: {ex.tipo}; respaldo: {ex.respaldo} "
-                  f"({dict(E='examen real', G='solo guía', P='propuesto por la aplicación')[ex.respaldo]}); "
+                  f"({'examen real' if ex.respaldo == 'E' else 'solo guía'}); "
                   f"dificultad: {ex.dificultad}\n"
                   f"solución: {ex.solucion!r}")
         return _ok(peticion, trace, cuerpo,

@@ -303,9 +303,6 @@ def _partes(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
                 if r is not None:
                     return r
                 continue
-        t = [LX.latex_o_vacio(x) for x in (mx.Mul(u, v), nuevo, resto_int)]
-        trace.regla("integral.partes.resto", f"queda u·v − ∫ {mx.text(nuevo)} d{var}, con ∫ {mx.text(nuevo)} d{var} = {mx.text(resto_int)}",
-                    latex=rf"{t[0]} - \int {t[1]}{_d_tex(var)},\quad \int {t[1]}{_d_tex(var)} = {t[2]}" if all(t) else "")
         return mx.Sub(mx.Mul(u, v), resto_int)
     return None
 

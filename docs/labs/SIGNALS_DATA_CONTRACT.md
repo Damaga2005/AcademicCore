@@ -2,7 +2,7 @@
 
 Generado por `tools/signals_data_contract.py --write`; lo verifica `tests/test_signals_data_contract.py` (falla si una función sembrada o un campo queda sin clasificar, si hay una celda ✘, si una prueba citada no existe o si este documento está desfasado).
 
-Flujos: 33 (25 funciones sembradas descubiertas por AST + 8 flujos de E/S, exportación, adquisición e incertidumbre). Celdas: 462 = ✔ 189 · n/a 273 · ✘ 0.
+Flujos: 30 (22 funciones sembradas descubiertas por AST + 8 flujos de E/S, exportación, adquisición e incertidumbre). Celdas: 420 = ✔ 174 · n/a 246 · ✘ 0.
 
 Pruebas: `tests/test_signals_experiment_record.py`, `tests/test_signals_data_provenance_io.py`, `tests/test_signals_measurement_uncertainty.py`.
 
@@ -15,8 +15,6 @@ Pruebas: `tests/test_signals_experiment_record.py`, `tests/test_signals_data_pro
 | Función sembrada · audio_synthesis.AudioSynthesizer.generate_pink_noise | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | n/a | ✔ | n/a | ✔ | n/a |
 | Función sembrada · channel_impairments.apply_channel_impairments | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | ✔ | ✔ | n/a | ✔ | n/a |
 | Función sembrada · dtmf_sequences.DTMFSequenceDialer.dial_sequence | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | n/a | ✔ | n/a | ✔ | n/a |
-| Función sembrada · exercise_generator.generate_exercise | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | n/a | ✔ | n/a | ✔ | n/a |
-| Función sembrada · eye_pattern.eye | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | n/a | ✔ | n/a | ✔ | n/a |
 | Función sembrada · ldpc_codes.construct_ldpc_code | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | n/a | ✔ | n/a | ✔ | n/a |
 | Función sembrada · lti.verify_discrete_system_properties | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | ✔ | ✔ | n/a | ✔ | n/a |
 | Función sembrada · lti.verify_continuous_system_properties | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | n/a | n/a | n/a | ✔ | n/a | ✔ | n/a |
@@ -26,7 +24,6 @@ Pruebas: `tests/test_signals_experiment_record.py`, `tests/test_signals_data_pro
 | Función sembrada · ofdm_modulation.simulate_ofdm_ber | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | n/a | ✔ | n/a | ✔ | n/a |
 | Función sembrada · parameter_estimation.estimator_mc | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | n/a | n/a | n/a | ✔ | n/a | ✔ | n/a |
 | Función sembrada · parameter_estimation.amplitude_estimation_mc | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | ✔ | ✔ | n/a | ✔ | n/a |
-| Función sembrada · pulse_compression.hits | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | n/a | ✔ | n/a | ✔ | n/a |
 | Función sembrada · signal_detection.simulate_detection_mc | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | ✔ | ✔ | n/a | ✔ | n/a |
 | Función sembrada · stochastic_processes.generate_ar1_process | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | n/a | ✔ | n/a | ✔ | n/a |
 | Función sembrada · stochastic_processes.generate_ma_process | n/a | n/a | n/a | n/a | n/a | n/a | ✔ | ✔ | ✔ | n/a | ✔ | n/a | ✔ | n/a |
@@ -115,40 +112,6 @@ Pruebas: `tests/test_signals_experiment_record.py`, `tests/test_signals_data_pro
 - **exportación** n/a: el resultado se exporta por los flujos WAV/CSV/SVG/PNG de esta tabla
 
 ### Función sembrada · dtmf_sequences.DTMFSequenceDialer.dial_sequence
-
-- **fs** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **duración** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **N** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **cuantización** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **instrumento** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **calibración** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **semilla** ✔ `test_same_seed_bit_identical_different_seed_differs`, `test_default_seed_is_recorded_and_missing_seed_is_refused`
-- **versión del motor** ✔ `test_record_json_replay_reproduces`
-- **parámetros** ✔ `test_record_json_replay_reproduces`
-- **datos crudos** n/a: la función genera los datos: no hay datos crudos de entrada aparte de los parámetros
-- **datos procesados** ✔ `test_record_json_replay_reproduces`, `test_same_seed_bit_identical_different_seed_differs`
-- **incertidumbre ≠ discrepancia** n/a: resultado de una simulación: su contraste con la teoría (IC) está en SIGNALS_MONTE_CARLO_INVENTORY.md; un presupuesto se adjunta al registro (`test_record_carries_acquisition_and_uncertainty`)
-- **reproducción exacta** ✔ `test_same_seed_bit_identical_different_seed_differs`, `test_record_json_replay_reproduces`
-- **exportación** n/a: el resultado se exporta por los flujos WAV/CSV/SVG/PNG de esta tabla
-
-### Función sembrada · exercise_generator.generate_exercise
-
-- **fs** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **duración** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **N** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **cuantización** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **instrumento** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **calibración** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **semilla** ✔ `test_same_seed_bit_identical_different_seed_differs`, `test_default_seed_is_recorded_and_missing_seed_is_refused`
-- **versión del motor** ✔ `test_record_json_replay_reproduces`
-- **parámetros** ✔ `test_record_json_replay_reproduces`
-- **datos crudos** n/a: la función genera los datos: no hay datos crudos de entrada aparte de los parámetros
-- **datos procesados** ✔ `test_record_json_replay_reproduces`, `test_same_seed_bit_identical_different_seed_differs`
-- **incertidumbre ≠ discrepancia** n/a: resultado de una simulación: su contraste con la teoría (IC) está en SIGNALS_MONTE_CARLO_INVENTORY.md; un presupuesto se adjunta al registro (`test_record_carries_acquisition_and_uncertainty`)
-- **reproducción exacta** ✔ `test_same_seed_bit_identical_different_seed_differs`, `test_record_json_replay_reproduces`
-- **exportación** n/a: el resultado se exporta por los flujos WAV/CSV/SVG/PNG de esta tabla
-
-### Función sembrada · eye_pattern.eye
 
 - **fs** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
 - **duración** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
@@ -313,23 +276,6 @@ Pruebas: `tests/test_signals_experiment_record.py`, `tests/test_signals_data_pro
 - **versión del motor** ✔ `test_record_json_replay_reproduces`
 - **parámetros** ✔ `test_record_json_replay_reproduces`
 - **datos crudos** ✔ `test_record_json_replay_reproduces`
-- **datos procesados** ✔ `test_record_json_replay_reproduces`, `test_same_seed_bit_identical_different_seed_differs`
-- **incertidumbre ≠ discrepancia** n/a: resultado de una simulación: su contraste con la teoría (IC) está en SIGNALS_MONTE_CARLO_INVENTORY.md; un presupuesto se adjunta al registro (`test_record_carries_acquisition_and_uncertainty`)
-- **reproducción exacta** ✔ `test_same_seed_bit_identical_different_seed_differs`, `test_record_json_replay_reproduces`
-- **exportación** n/a: el resultado se exporta por los flujos WAV/CSV/SVG/PNG de esta tabla
-
-### Función sembrada · pulse_compression.hits
-
-- **fs** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **duración** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **N** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **cuantización** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **instrumento** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **calibración** n/a: la función no adquiere datos: si su salida es una señal muestreada, fs, N y duración son parámetros registrados y el registro admite un AcquisitionInfo (`test_record_carries_acquisition_and_uncertainty`)
-- **semilla** ✔ `test_same_seed_bit_identical_different_seed_differs`, `test_default_seed_is_recorded_and_missing_seed_is_refused`
-- **versión del motor** ✔ `test_record_json_replay_reproduces`
-- **parámetros** ✔ `test_record_json_replay_reproduces`
-- **datos crudos** n/a: la función genera los datos: no hay datos crudos de entrada aparte de los parámetros
 - **datos procesados** ✔ `test_record_json_replay_reproduces`, `test_same_seed_bit_identical_different_seed_differs`
 - **incertidumbre ≠ discrepancia** n/a: resultado de una simulación: su contraste con la teoría (IC) está en SIGNALS_MONTE_CARLO_INVENTORY.md; un presupuesto se adjunta al registro (`test_record_carries_acquisition_and_uncertainty`)
 - **reproducción exacta** ✔ `test_same_seed_bit_identical_different_seed_differs`, `test_record_json_replay_reproduces`

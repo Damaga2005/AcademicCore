@@ -20,6 +20,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _finalizar,
     _objetivo_declarado,
     _presentable,
+    _real,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
 
@@ -69,12 +70,14 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
 
 def _grafica_derivada(f: mx.Expr, df: mx.Expr, var: str) -> C.Graph:
     """Function and derivative on the same axes (§6: «función y derivada»)."""
-    from academic_core.domain.circuits.mathlab import muestreo_curva as MC
-
+    puntos = sorted(V.sampled_points([var], count=48), key=lambda p: p[var])  # por x: es una polilínea
+    xs = tuple(p[var] for p in puntos)
+    ys = tuple(_real(mx.evaluate(f, p)) for p in puntos)
+    dys = tuple(_real(mx.evaluate(df, p)) for p in puntos)
     return C.Graph(
         series=(
-            MC.serie(f"y = {mx.pretty(f)}", f, var, *MC.ALCANCE),
-            MC.serie(f"y' = {mx.pretty(df)}", df, var, *MC.ALCANCE),
+            C.Serie(f"y = {mx.pretty(f)}", xs, ys),
+            C.Serie(f"y' = {mx.pretty(df)}", xs, dys),
         ),
         x_label=var,
         y_label="y",

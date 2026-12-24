@@ -207,8 +207,7 @@ def desarrollo(operacion: str, entrada: dict[str, Any], traza: Trace, valores: d
     intermedios = _intermedios(operacion, entrada)
 
     def escribe(paso: dict[str, Any]) -> None:
-        vuelta = f" (vuelta {paso['vuelta']} del bucle)" if paso["vuelta"] else ""
-        nombre = f"cálculo de {paso['corto']}{vuelta}"
+        nombre = f"cálculo de {paso['corto']}{f" (vuelta {paso['vuelta']} del bucle)" if paso['vuelta'] else ''}"
         # si la expresión no se puede escribir como matemáticas, se da el valor: nunca código
         formula = paso["latex"]
         if not formula and paso["simbolo"] and math.isfinite(abs(paso["valor"])):

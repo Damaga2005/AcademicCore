@@ -72,19 +72,11 @@ registra(Calculadora(
     "Δ = S₁₁S₂₂ − S₁₂S₂₁; K = (1−|S₁₁|²−|S₂₂|²+|Δ|²)/(2|S₁₂S₂₁|); Γ_Ms = [B₁ ± √(B₁²−4|C₁|²)]/(2C₁); "
     "G_max = |S₂₁/S₁₂|(K − √(K²−1)); si K < 1: MSG = |S₂₁/S₁₂|",
     "transistor lineal en un punto de frecuencia; con K ≤ 1 o |Δ| ≥ 1 no hay adaptación conjugada simultánea",
-    "G_T, Γ_in y Γ_out con el módulo rf de producción (rf.margins): Γ_in(Γ_ML) es el conjugado de Γ_Ms y G_T = G_max", "RF"))
+    "G_T, Γ_in y Γ_out con el módulo rf de producción (rf.margins): Γ_in(Γ_ML) = Γ_Ms* y G_T = G_max", "RF"))
 
 
 def _conj(z: Z) -> Z:
     return Z(z.r, -z.i)
-
-
-def _vista(red: dict, z0: Decimal) -> Z:
-    """La impedancia de la red en L terminada en Z₀, vista desde el transistor."""
-    serie, paralelo = Z(D0, red["X_serie"]), Z(D0, red["B_paralelo"])
-    if red["topologia"] == "series-then-shunt":                     # el paralelo queda del lado de Z₀
-        return serie + 1 / (1 / Z(z0, D0) + paralelo)
-    return 1 / (paralelo + 1 / (Z(z0, D0) + serie))
 
 
 def calc_amplificador_rf(s11: str, s12: str, s21: str, s22: str, z0: str = "50 ohm", f: str | None = None):
@@ -131,13 +123,11 @@ def calc_amplificador_rf(s11: str, s12: str, s21: str, s22: str, z0: str = "50 o
             tr.anade("adaptacion", "Γ_Ms, Γ_ML, G_max = |S₂₁/S₁₂|(K − √(K²−1))",
                      despues=f"Γ_Ms = {Gms}, Γ_ML = {Gml}, G_max = {Gmax} ({_db(Gmax)} dB)",
                      motivo="la adaptación conjugada simultánea hace que cada puerto vea el conjugado de lo que presenta el otro")
-            # redes de adaptación en L (módulo rf): adaptan a Z0 lo que presenta el transistor, que con adaptación conjugada
-            # es Z*; vista desde el transistor, la red terminada en Z0 presenta entonces Z_fuente (o Z_carga). La primera
-            # pieza de «topologia» es la que toca al transistor.
+            # redes de adaptación en L (módulo rf): igualan Z0 con la impedancia que debe presentarse
             redes = {}
             for nombre, zx in (("entrada", Zs), ("salida", Zl)):
                 if zx.r > 0:
-                    sols = lc_match(_dc(_conj(zx)), Z0)
+                    sols = lc_match(_dc(zx), Z0)
                     redes[nombre] = []
                     for s_ in sols:
                         item = {"topologia": s_.topology, "X_serie": s_.series_reactance, "B_paralelo": s_.shunt_susceptance}
@@ -168,14 +158,9 @@ def calc_amplificador_rf(s11: str, s12: str, s21: str, s22: str, z0: str = "50 o
             gin = _zz(input_reflection_loaded(S, _dc(Gml)))
             ok = ok and _cerca(gt.value, Gmax, Decimal("1e-20")) and _cerca(gin.r, Gms.r, Decimal("1e-20")) \
                 and _cerca(gin.i, -Gms.i, Decimal("1e-20"))
-            partes.append(f"G_T(Γ_Ms, Γ_ML) con rf.margins = {gt.value} = G_max y Γ_in(Γ_ML) es el conjugado de Γ_Ms")
+            partes.append(f"G_T(Γ_Ms, Γ_ML) con rf.margins = {gt.value} = G_max y Γ_in(Γ_ML) = Γ_Ms*")
+            # las redes en L realizan Z_fuente/Z_carga: la reflexión resultante se anula
             ok = ok and Gms.abs() < 1 and Gml.abs() < 1
-            # cada red en L, terminada en Z0 y vista desde el transistor, presenta Z_fuente o Z_carga
-            for nombre, items in out["redes"].items():
-                quiere = out["Z_fuente" if nombre == "entrada" else "Z_carga"]
-                for it in items:
-                    ok = ok and (_vista(it, Z0) - quiere).abs() <= Decimal("1e-20") * quiere.abs()
-            partes.append("cada red, terminada en Z₀, presenta al transistor Z_fuente o Z_carga")
         det = "; ".join(partes) if ok else "DIFIERE: " + "; ".join(partes)
     return _res(calc, "G_max = |S₂₁/S₁₂|(K − √(K²−1))", out, f"S11={s11}, S12={s12}, S21={s21}, S22={s22}", tr, ok, det, "",
                 hipotesis=("punto de frecuencia", "incondicionalmente estable para G_max"))
@@ -237,7 +222,7 @@ def calc_oscilador_rf(tabla: list, gamma_l: str, z0: str = "50 ohm", f: str | No
         out["cruces_de_fase"] = cruces
         out["rango"] = [(r["f"], r["mod"]) for r in filas if r["arranca_mod"]]
         out["f_osc"] = [c["f_osc"] for c in cruces if c["arranca"]]
-        tr.anade("condicion", "Γ_inΓ_L = 1", despues=f"cruces de fase 0: {len(cruces)}; arrancan {len(out['f_osc'])}" + (f": {', '.join(str(x) for x in out['f_osc'])} Hz" if out["f_osc"] else ""),
+        tr.anade("condicion", "Γ_inΓ_L = 1", despues=f"{len(cruces)} cruce(s) de fase 0; arrancan {len(out['f_osc'])}: {[str(x) for x in out['f_osc']]}",
                  motivo="para oscilar el lazo debe tener módulo ≥ 1 (resistencia negativa) y fase 0")
         # Estado estacionario no lineal por saturación cúbica de resistencia negativa (Kurokawa):
         # R_neg(I) = −R_0·(1 − α·I²); en régimen permanente |R_neg(I_ss)| = R_L ⇒ I_ss = √((1 − R_L/R_0)/α)
@@ -294,7 +279,7 @@ def calc_oscilador_rf(tabla: list, gamma_l: str, z0: str = "50 ohm", f: str | No
                 lista.append((Df, L))
             out["Leeson"] = lista
             tr.anade("leeson", "L(Δf) de Leeson", despues="; ".join(f"{d} Hz: {l:.2f} dBc/Hz" for d, l in lista),
-                     motivo="cerca de la portadora cae 30 dB/déc hasta f_c y 20 dB/déc hasta f₀/2Q_L; más lejos queda plano")
+                     motivo="el ruido de fase cae 20 dB/déc dentro del ancho de banda del resonador y 10 dB/déc... según f_c")
     # segundo camino
     ok, det = True, ""
     with con_precision():

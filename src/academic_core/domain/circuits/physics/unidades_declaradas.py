@@ -27,10 +27,10 @@ _SIMPLES = {
     "H": "H", "K": "K", "Pa": "Pa",
 }
 _ADIMENSIONALES = ("numero_", "factor_", "razon_", "relacion_", "coeficiente_", "fraccion_", "rendimiento_",
-                   "probabilidad_", "aumento_", "nucleos_", "reflectancia", "transmitancia", "reflectividad", "rho_", "tau_", "error_relativo",
+                   "probabilidad_", "reflectancia", "transmitancia", "reflectividad", "rho_", "tau_", "error_relativo",
                    "excentricidad", "determinante", "vswr", "roe_vswr", "stokes_", "n_")
 #: palabras tras las que una letra final es un símbolo, no una unidad (p. ej. numero_moleculas_N)
-_LETRA_ES_SIMBOLO = ("numero_", "nucleos_", "aumento_", "factor_", "modulo_", "radio_R", "u_", "e_", "v_")
+_LETRA_ES_SIMBOLO = ("numero_", "factor_", "modulo_", "radio_R", "u_", "e_", "v_")
 
 
 #: magnitudes cuyo nombre no dice la unidad: asignada a mano («según…»: depende de lo que se dé)
@@ -147,8 +147,6 @@ _POR_CLAVE = {
     "incertidumbre_absoluta": "según los datos",
     "incertidumbre_gaussiana": "según los datos",
     "media_muestral": "según los datos",
-    "desviacion_estandar_s": "según los datos",      # la s es su símbolo, no segundos
-    "constante_elastica_k_N_m": "N/m",
     "error_estandar_media": "según los datos",
     "camp_vectorial": "según el campo",
     "rotacional_text": "según el campo",

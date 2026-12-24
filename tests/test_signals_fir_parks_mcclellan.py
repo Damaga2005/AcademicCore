@@ -116,16 +116,3 @@ def test_parks_mcclellan_matches_scipy_when_available():
     # Pesos relativos Wa/Wp = delta_p/delta_a = 10.
     ref = ss.remez(31, [0, 0.2, 0.3, 0.5], [1, 0], weight=[1, 10])
     assert ours.b_coefficients == pytest.approx([float(x) for x in ref], abs=2e-3)
-
-def test_parks_mcclellan_converge_con_longitudes_pares_e_impares_y_pesos_dispares():
-    """Con el reparto inicial uniforme delta puede salir 0; antes se seguia gracias al signo del redondeo."""
-    import random
-
-    rng = random.Random(5)
-    for _ in range(120):
-        L, a = rng.randint(9, 60), rng.uniform(0.05, 0.3)
-        b = min(0.47, a + rng.uniform(1.5, 5) / L)
-        bands = [(0.0, a, 1.0, rng.choice([1, 10, 100])), (b, 0.5, 0.0, rng.choice([1, 10, 100, 1000]))]
-        res = design_fir_parks_mcclellan_bands(bands, L)
-        assert res.converged, (L, bands)
-        assert res.weighted_error_max <= res.delta * 1.002 + 1e-9

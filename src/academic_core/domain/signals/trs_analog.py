@@ -35,22 +35,11 @@ from .errors import fail_closed
 # ---------------------------------------------------------------------------
 
 def bessel_j(n: int, x: float, max_terms: int = 25) -> float:
-    """Bessel J_n(x): serie de Taylor si |x| <= 8; si no, su integral.
-
-    Con |x| grande los terminos de la serie llegan a e^|x| y se cancelan (a
-    partir de 20 salian disparates). J_n(x) = (1/pi) * int_0^pi cos(n*t - x*sin t) dt,
-    y la regla del trapecio converge exponencialmente en cuanto hay mas de
-    |x| + n puntos.
-    """
+    """Compute Bessel function of the first kind J_n(x) using Taylor series."""
     require_finite("bessel_j", locals())
-    limit = 100 if abs(x) <= 8.0 else 10_000    # la serie desborda con n grande; la integral no, y con beta grande hacen falta
-    if abs(n) > limit:
-        raise SignalsError(SignalsStatus.INVALID, f"bessel_j: |n| <= {limit} (received {n})")
-    if n < 0:
-        return (-1.0) ** n * bessel_j(-n, x, max_terms)
-    if abs(x) > 8.0:
-        points = 2 * (int(abs(x)) + n + 40)
-        return sum(math.cos(n * t - x * math.sin(t)) for t in (2.0 * math.pi * k / points for k in range(points))) / points
+    n = abs(n)
+    if n > 100:  # the double series overflows beyond this order
+        raise SignalsError(SignalsStatus.INVALID, f"bessel_j: |n| <= 100 (received {n})")
     total = 0.0
     x_half = x / 2.0
     for k in range(max_terms):
@@ -322,7 +311,6 @@ def snr_post_detection_fm(snr_base: float, beta: float) -> float:
     """Calcula la SNR de sortida per a FM sobre el llindar davant soroll AWGN.
 
     SNR_out = 3 * beta^2 * (beta + 1) * SNR_b = 3 * beta^2 * (BT / 2W) * SNR_b
-    ``snr_base`` aqui es C/N en la banda de Carson, no S/(N0*W) com a l'AM.
     """
     require_finite("snr_post_detection_fm", locals())
     return 3.0 * (beta**2) * (beta + 1.0) * snr_base

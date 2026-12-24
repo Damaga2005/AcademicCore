@@ -45,7 +45,7 @@
 | 11 resultado exacto | Fraction 98 · Decimal 27 | — | 3 |
 | 16 calculadora | 63 | — | 65 |
 | 19 tests unitarios | 128 | — | 0 |
-| 20 tests de propiedades/generativos | 90 | — | 38 |
+| 20 tests de propiedades/generativos | 88 | — | 40 |
 | 21 integración | 68 | — | 60 |
 | 22 documentación | 124 | — | 4 |
 | 23 CI | 0 | — | 128 |
@@ -66,7 +66,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | MNA | Fraction | sí | sí | sí | no | sí | no | no | sí | no | ENLAZADO |
 | fuentes dependientes | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | transformación de fuentes | Fraction | sí | sí | módulo | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
-| Millman | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO |
+| Millman | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO |
 | reciprocidad | Fraction | sí | sí | sí | sí | sí | no | sí | sí | no | ENLAZADO |
 | Tellegen | Decimal | módulo | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |
 | selección y justificación de método | no | sí | sí | tubería | no | sí | no | sí | sí | no | ENLAZADO |
@@ -114,7 +114,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | RC | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | RL | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
-| RLC | Fraction | sí | sí | módulo | sí | sí | sí | no | sí | no | ENLAZADO |
+| RLC | Fraction | sí | sí | módulo | sí | sí | no | no | sí | no | ENLAZADO |
 | primer/segundo orden | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | condiciones iniciales | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | conmutación | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |

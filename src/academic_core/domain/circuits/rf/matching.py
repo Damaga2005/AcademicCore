@@ -94,8 +94,7 @@ def lc_match(zl: DecimalComplex, z0: Decimal, ctx=None) -> tuple:
 
     * RL <= Z0: series reactance Xs at the load, then a shunt
       susceptance Bp toward the source (``series-then-shunt``).
-    * Re(1/ZL) <= 1/Z0 (any RL >= Z0, and RL < Z0 with enough
-      reactance): shunt susceptance Bp at the load, then a series
+    * RL >= Z0: shunt susceptance Bp at the load, then a series
       reactance Xs toward the source (``shunt-then-series``).
 
     RL <= 0 -> UNSUPPORTED (no real resistive part to match)."""
@@ -120,9 +119,7 @@ def lc_match(zl: DecimalComplex, z0: Decimal, ctx=None) -> tuple:
                 solutions.append(LMatchSolution("series-then-shunt", xs, bp))
                 if disc == 0:
                     break
-    # the shunt-first topology needs Re(1/ZL) <= 1/Z0, i.e. |ZL|^2 >= RL*Z0: every RL >= Z0 and also
-    # RL < Z0 with enough reactance (such a load has four networks). Pure RL = Z0 is already matched above.
-    if c.add(c.multiply(rl, rl), c.multiply(xl, xl)) >= c.multiply(rl, z0) and (rl != z0 or xl != 0):
+    if rl >= z0:
         rl2xl2 = c.add(c.multiply(rl, rl), c.multiply(xl, xl))
         if rl2xl2 == 0:
             raise ControlError(ControlStatus.SINGULAR, "lc_match singular (ZL == 0)")
@@ -151,8 +148,10 @@ def _quadratic_roots(a: Decimal, b: Decimal, c_coef: Decimal, ctx) -> tuple:
     c = ctx
     if a == 0:
         if b == 0:
-            return (Decimal(0),) if c_coef == 0 else ()
-        return (c.minus(c.divide(c_coef, b)), None)      # None: the other root went to infinity, tap at lambda/4
+            return ()
+        # the other root is t = tan(beta*d) = infinity, i.e. d = lambda/4 (None); it was dropped until
+        # 2026-12-21, so a load whose inverse already lies on the unit circle lost a valid solution
+        return (c.minus(c.divide(c_coef, b)), None)
     disc = c.subtract(c.multiply(b, b), c.multiply(Decimal(4), c.multiply(a, c_coef)))
     if disc < 0:
         return ()
@@ -208,12 +207,15 @@ def single_stub_shunt_match(zl: DecimalComplex, z0: Decimal, beta: Decimal, ctx=
 
     solutions: list = []
     for t in t_roots:
-        one_plus_t2 = c.add(Decimal(1), c.multiply(t, t)) if t is not None else None
-        b_stub = c.minus(c.divide(xl, rl)) if t is None else c.divide(
-            c.subtract(c.multiply(xl, c.subtract(Decimal(1), c.multiply(t, t))), c.multiply(t, c.subtract(c.add(c.multiply(rl, rl), c.multiply(xl, xl)), Decimal(1)))),
-            c.multiply(rl, one_plus_t2),
-        )
-        d = c.divide(decimal_pi(c), c.multiply(Decimal(2), beta)) if t is None else _length_from_tan(t, beta, c)
+        if t is None:
+            b_stub, d = c.minus(c.divide(xl, rl)), c.divide(decimal_pi(c), c.multiply(Decimal(2), beta))
+        else:
+            one_plus_t2 = c.add(Decimal(1), c.multiply(t, t))
+            b_stub = c.divide(
+                c.subtract(c.multiply(xl, c.subtract(Decimal(1), c.multiply(t, t))), c.multiply(t, c.subtract(c.add(c.multiply(rl, rl), c.multiply(xl, xl)), Decimal(1)))),
+                c.multiply(rl, one_plus_t2),
+            )
+            d = _length_from_tan(t, beta, c)
         if b_stub == 0:
             l_short = c.divide(decimal_pi(c), c.multiply(Decimal(2), beta))
             l_open = Decimal(0)
@@ -249,14 +251,17 @@ def single_stub_series_match(zl: DecimalComplex, z0: Decimal, beta: Decimal, ctx
 
     solutions: list = []
     for t in t_roots:
-        one_plus_t2 = c.add(Decimal(1), c.multiply(t, t)) if t is not None else None
-        x_stub = c.divide(xl, rl) if t is None else c.minus(
-            c.divide(
-                c.add(xl, c.subtract(c.multiply(t, c.subtract(Decimal(1), c.add(c.multiply(xl, xl), c.multiply(rl, rl)))), c.multiply(xl, c.multiply(t, t)))),
-                c.multiply(rl, one_plus_t2),
+        if t is None:
+            x_stub, d = c.divide(xl, rl), c.divide(decimal_pi(c), c.multiply(Decimal(2), beta))
+        else:
+            one_plus_t2 = c.add(Decimal(1), c.multiply(t, t))
+            x_stub = c.minus(
+                c.divide(
+                    c.add(xl, c.subtract(c.multiply(t, c.subtract(Decimal(1), c.add(c.multiply(xl, xl), c.multiply(rl, rl)))), c.multiply(xl, c.multiply(t, t)))),
+                    c.multiply(rl, one_plus_t2),
+                )
             )
-        )
-        d = c.divide(decimal_pi(c), c.multiply(Decimal(2), beta)) if t is None else _length_from_tan(t, beta, c)
+            d = _length_from_tan(t, beta, c)
         if x_stub == 0:
             l_open = c.divide(decimal_pi(c), c.multiply(Decimal(2), beta))
             l_short = Decimal(0)

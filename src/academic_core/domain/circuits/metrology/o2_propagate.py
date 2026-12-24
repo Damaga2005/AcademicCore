@@ -12,7 +12,7 @@ deterministic ingress validation, typed error mapping and thin builders.
 Sensitivity order (delegated to ``MeasurementModel.get_sensitivity``):
 EXPLICIT (user-supplied) > ANALYTIC (closed patterns: sum, difference,
 product, quotient, voltage divider) > NUMERICAL (central finite difference
-with ``h = |x| * 1e-6``, or 1e-9 at 0, bilateral, full Decimal precision).
+with ``h = max(|x| * 1e-6, 1e-9)``, bilateral, full Decimal precision).
 ADAPT: if the ANALYTIC closed form raises ``ArithmeticError`` at a singular
 point, the same gate step rule is applied through the certified
 ``model.evaluate`` (tagged NUMERICAL, never silent).
@@ -119,13 +119,13 @@ def _fd_fallback(
 
     Used ONLY when the ANALYTIC path raises ``ArithmeticError`` (e.g. a
     quotient pole at ``x_j = 0``). Step rule exactly per gate (bilateral,
-    ``h = |x| * 1e-6``, or 1e-9 at 0, full Decimal precision, no rounding).
+    ``h = max(|x| * 1e-6, 1e-9)``, full Decimal precision, no rounding).
     The result is tagged ``NUMERICAL`` so a pole FD can never pass as an
     analytic derivative; evaluation failure maps to ``NUMERIC_ERROR``.
     """
     x_val = nominals[var_name]
     step = abs(x_val) * Decimal("1e-6")
-    if step == 0:
+    if step < Decimal("1e-9"):
         step = Decimal("1e-9")
     try:
         up_inputs = dict(nominals)

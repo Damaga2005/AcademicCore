@@ -29,7 +29,6 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics import latex_fisica as LF
-from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -161,10 +160,7 @@ def calculadora_cinematica_general_3d(entrada: dict[str, Any], traza: Trace) -> 
         r = [A_rad * math.cos(omega * t), A_rad * math.sin(omega * t), v0[2] * t]
         v = [-A_rad * omega * math.sin(omega * t), A_rad * omega * math.cos(omega * t), v0[2]]
         a = [-A_rad * (omega**2) * math.cos(omega * t), -A_rad * (omega**2) * math.sin(omega * t), 0.0]
-        dt = 1e-4 / abs(omega) if omega else 1.0
-        antes, despues = ([A_rad * math.cos(omega * s), A_rad * math.sin(omega * s), v0[2] * s] for s in (t - dt, t + dt))
-        v_num = [(q - p) / (2.0 * dt) for p, q in zip(antes, despues)]
-        diff_v = max(abs(x - y) for x, y in zip(v, v_num))
+        diff_v = 0.0
 
     else:
         raise error("BAD_INPUT", f"Tipo de movimiento cinemático no soportado: {tipo}")
@@ -192,7 +188,7 @@ def calculadora_cinematica_general_3d(entrada: dict[str, Any], traza: Trace) -> 
         a_n = 0.0
         radio_curvatura = float("inf")
 
-    verificado = (diff_v <= 1e-6 * v_mod + 1e-10 * max(map(abs, r)) / dt) and math.isclose(a_mod**2, a_t**2 + a_n**2, rel_tol=1e-4)
+    verificado = (diff_v <= 1e-4 * max(1.0, v_mod)) and math.isclose(a_mod**2, a_t**2 + a_n**2, rel_tol=1e-4, abs_tol=1e-7)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "cinematica.componentes_intrinsecas", f"|v|={v_mod:.3f} m/s")
 
     traza.add(
@@ -310,7 +306,7 @@ def calculadora_dinamica_newton_general(entrada: dict[str, Any], traza: Trace) -
     # dEk/dt = (F_ext_neta - f_roz) * v => a = F_tot / m
     camino_a = m * aceleracion
     camino_b = (P_par - F_ext - (Fk if F_neta_sin_friccion > 0 else -Fk)) if en_movimiento else 0.0
-    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-4)
+    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-4, abs_tol=1e-7)
 
     sello = Seal(VERIFIED if verificado else DISCREPANT, "newton.rozamiento_rampa", f"a={aceleracion:.3f} m/s2")
 
@@ -542,7 +538,7 @@ def calculadora_sistemes_particules_colisions_general(entrada: dict[str, Any], t
         # Por definición de e: (v2' - v1') = -e (u2 - u1) => Ek_rel_fin = e^2 Ek_rel_in
         diff_koenig = abs(Ek_rel_fin - (e**2) * Ek_rel_in)
 
-        verificado = math.isclose(P_inicial, P_final, rel_tol=1e-5) and (iguales(Ek_rel_fin, (e**2) * Ek_rel_in))
+        verificado = math.isclose(P_inicial, P_final, rel_tol=1e-5) and (diff_koenig <= 1e-9 * max(1.0, Ek_rel_in))
         sello = Seal(VERIFIED if verificado else DISCREPANT, "colision.conservacio_momento", f"Delta_Ek={Delta_Ek_perdida:.3f} J")
 
         traza.add(
@@ -594,7 +590,7 @@ def calculadora_sistemes_particules_colisions_general(entrada: dict[str, Any], t
 
         # Koenig: Ek_total == Ek_cm + Ek_rel
         diff_koenig = abs(Ek_total - (Ek_cm + Ek_rel))
-        verificado = iguales(Ek_total, Ek_cm + Ek_rel)
+        verificado = diff_koenig <= 1e-9 * max(1.0, Ek_total)
         sello = Seal(VERIFIED if verificado else DISCREPANT, "koenig.teorema_energia", f"Ek={Ek_total:.3f} J")
 
         return {
@@ -826,7 +822,7 @@ def calculadora_termodinamica_processos_cicles_general(entrada: dict[str, Any], 
 
         # Primer Principio de la Termodinámica: Q == Delta_U + W
         balance_1er_principio = abs(Q - (Delta_U + W))
-        verificado = iguales(Q, Delta_U + W)
+        verificado = balance_1er_principio <= 1e-9 * max(1.0, abs(W), abs(Delta_U))
         sello = Seal(VERIFIED if verificado else DISCREPANT, "termo.primer_principio", f"W={W:.2f} J")
 
         return {

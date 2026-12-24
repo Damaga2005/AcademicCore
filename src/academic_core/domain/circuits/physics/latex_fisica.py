@@ -86,8 +86,7 @@ def _sustituye(plantilla: str, valores: Mapping[str, tuple[str, float]], numeric
             raise KeyError(f"la plantilla usa «{nombre}» y no está en los valores")
         simbolo, valor, *resto = valores[nombre]
         if not numerica:
-            # «E^{*}» al cuadrado: dos exponentes seguidos no son LaTeX válido
-            return rf"\left({simbolo}\right)" if "^" in simbolo and plantilla[m.end():m.end() + 1] == "^" else simbolo
+            return simbolo
         t = num(valor)
         if resto and resto[0] == "°":
             t += r"^{\circ}"

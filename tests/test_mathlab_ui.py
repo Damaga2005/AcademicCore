@@ -349,7 +349,7 @@ def test_ejercicio_con_insignia_convenciones_pistas_y_correccion(panel, qtbot):
     e.btn_generar.click()
     ex = E.genera("ecuaciones", "media", 3)
     assert e.enunciado.text() == ex.enunciado
-    assert e.insignia.text().startswith({"E": "[E · sale en exámenes reales]", "P": "[P · propuesto por la aplicación]"}[ex.respaldo])
+    assert e.insignia.text().startswith("[E · sale en exámenes reales]")
     assert e.convenciones.text().startswith("convenciones:")
     e.respuesta.setText(str(ex.solucion))
     e.btn_corregir.click()

@@ -18,8 +18,6 @@ from academic_core.domain import course_material as CM
 from academic_core.domain import evaluation as EV
 from academic_core.domain import planning as PL
 from academic_core.domain.entities import StudySpace
-from academic_core.domain.schedule import Series
-from academic_core.domain.school_calendar import Period
 from academic_core.infrastructure.database import Database
 from academic_core.infrastructure.repositories import IntegrityError
 
@@ -96,10 +94,6 @@ class EvaluationRepository(_Base):
                   " name, kind, weight, score, min_grade, ord) VALUES (?,?,?,?,?,?,?,?,?,?)",
                   (m.stable_id, scheme.subject_id, scheme.stable_id, block_id, m.name, m.kind,
                    str(m.weight), _s(m.score), _s(m.min_grade), m.order))
-
-    def subjects_with_schemes(self) -> set[str]:
-        with self._read() as cx:
-            return {r[0] for r in cx.execute("SELECT DISTINCT subject_id FROM assessment_schemes")}
 
     def schemes_of(self, subject_id: str) -> list[EV.AssessmentScheme]:
         with self._read() as cx:
@@ -351,15 +345,6 @@ class StudySpaceRepository(_Base):
                               " ORDER BY stable_id").fetchall()
         return [r["stable_id"] for r in rows]
 
-    def delete(self, stable_id: str) -> None:
-        """Only an empty space: one with documents or goals is the student's work."""
-        with self._tx() as c:
-            for query in ("SELECT 1 FROM study_space_documents WHERE space_id=?",
-                          "SELECT 1 FROM study_space_goals WHERE space_id=?"):
-                if c.execute(query, (stable_id,)).fetchone():
-                    raise IntegrityError(f"study space is not empty: {stable_id}")
-            c.execute("DELETE FROM study_spaces WHERE stable_id=?", (stable_id,))
-
     def add_document(self, d: CM.StudySpaceDocument, cx=None) -> None:
         with self._tx(cx) as c:
             if not c.execute("SELECT 1 FROM study_spaces WHERE stable_id=?",
@@ -408,67 +393,22 @@ class SeriesRepository(_Base):
 
     def add(self, stable_id: str, subject_id: str, kind: str, weekday: int, start: str,
             end: str, first_day: date, last_day: date, interval_weeks: int = 1,
-            room: str = "", notes: str = "", day_type: str = "", cx=None) -> None:
+            room: str = "", notes: str = "", cx=None) -> None:
         with self._tx(cx) as c:
             if c.execute("SELECT 1 FROM schedule_series WHERE stable_id=?",
                          (stable_id,)).fetchone():
                 raise IntegrityError(f"series exists: {stable_id}")
             c.execute("INSERT INTO schedule_series(subject_id, kind, weekday, start, end,"
-                      " first_day, last_day, interval_weeks, room, stable_id, notes, day_type)"
-                      " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                      " first_day, last_day, interval_weeks, room, stable_id, notes)"
+                      " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                       (subject_id, kind, weekday, start, end, first_day.isoformat(),
-                       last_day.isoformat(), interval_weeks, room, stable_id, notes, day_type))
-
-    def delete(self, stable_id: str) -> None:
-        with self._tx() as c:
-            c.execute("DELETE FROM schedule_series WHERE stable_id=? OR (stable_id='' AND id=?)",
-                      (stable_id, stable_id))
-
-    def replace(self, stable_id: str, s: Series) -> None:
-        with self._tx() as c:
-            c.execute("UPDATE schedule_series SET subject_id=?, kind=?, weekday=?, start=?, end=?,"
-                      " first_day=?, last_day=?, interval_weeks=?, room=?, day_type=?"
-                      " WHERE stable_id=? OR (stable_id='' AND id=?)",
-                      (s.subject_id, s.kind, s.weekday, s.start, s.end, s.first_day.isoformat(),
-                       s.last_day.isoformat(), s.interval_weeks, s.room, s.day_type,
-                       stable_id, stable_id))
+                       last_day.isoformat(), interval_weeks, room, stable_id, notes))
 
     def all(self) -> list[dict]:
         with self._read() as cx:
             rows = cx.execute("SELECT * FROM schedule_series"
                               " ORDER BY weekday, start, subject_id, stable_id, id").fetchall()
         return [dict(r) for r in rows]
-
-
-class SchoolCalendarRepository(_Base):
-    """Periods without classes and A/B days (037)."""
-
-    def periods(self) -> list[Period]:
-        with self._read() as cx:
-            return [Period(r["kind"], r["title"], date.fromisoformat(r["first_day"]),
-                           date.fromisoformat(r["last_day"]), r["follows"], r["id"])
-                    for r in cx.execute("SELECT * FROM calendar_periods ORDER BY first_day, id")]
-
-    def add_period(self, p: Period) -> None:
-        with self._tx() as c:
-            c.execute("INSERT INTO calendar_periods(kind, title, first_day, last_day, follows)"
-                      " VALUES (?,?,?,?,?)", (p.kind, p.title, p.first.isoformat(),
-                                              p.last.isoformat(), p.follows))
-
-    def delete_period(self, period_id: int) -> None:
-        with self._tx() as c:
-            c.execute("DELETE FROM calendar_periods WHERE id=?", (period_id,))
-
-    def day_types(self) -> dict[date, str]:
-        with self._read() as cx:
-            return {date.fromisoformat(r["day"]): r["type"]
-                    for r in cx.execute("SELECT * FROM calendar_day_types")}
-
-    def set_day_type(self, day: date, kind: str) -> None:
-        with self._tx() as c:
-            c.execute("DELETE FROM calendar_day_types WHERE day=?", (day.isoformat(),))
-            if kind:
-                c.execute("INSERT INTO calendar_day_types VALUES (?,?)", (day.isoformat(), kind))
 
 
 # ------------------------------------------------------------------ personal
@@ -526,10 +466,6 @@ class PersonalRepository(_Base):
                                 date.fromisoformat(r["last_review"]) if r["last_review"] else None,
                                 date.fromisoformat(r["next_review"]) if r["next_review"] else None)
                 for r in rows]
-
-    def delete_concept(self, stable_id: str) -> None:
-        with self._tx() as c:
-            c.execute("DELETE FROM study_concepts WHERE stable_id=?", (stable_id,))
 
     def add_activity_day(self, day: date, cx=None) -> None:
         with self._tx(cx) as c:

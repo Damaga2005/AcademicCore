@@ -10,7 +10,6 @@ EJECUTADO (no declarado) con sello, validez declarada y digest. Registro
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
@@ -57,15 +56,7 @@ def busca(q: str) -> list[Calculadora]:
                    for campo in (c.id, c.titulo, c.asignatura, c.area))]
 
 
-_PENDIENTE = re.compile(r"\s*([-+]?[\d.,]+(?:[eE][-+]?\d+)?)\s*(k|M)?V/(ms|us|µs|μs|ns)\s*")
-
-
 def _mag(texto, unidad: str, que: str):
-    """El slew-rate de las hojas de datos va en ``V/µs`` y el lector de unidades solo conoce ``V/s``."""
-    if unidad == "V/s" and (m := _PENDIENTE.fullmatch(str(texto))):
-        exponente = {"ms": 3, "ns": 9}.get(m.group(3), 6) + {"k": 3, "M": 6}.get(m.group(2), 0)
-        q = magnitud(m.group(1), unidad, que)
-        return _q(_base(q) * Decimal(10) ** exponente, unidad)
     return magnitud(texto, unidad, que)
 
 

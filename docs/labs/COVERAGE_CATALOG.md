@@ -1,7 +1,5 @@
 # Catálogo maestro de cobertura de Laboratorios
 
-> Las pantallas QML de la rama `ui/qml-base` ([`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md)) no cambian ningún estado de este catálogo: tener pantalla no es cobertura.
-
 Fecha de revisión documental: 2026-12-16 (base histórica: 2026-10-01); familias de Circuitos reconciliadas parcialmente el 2026-12-11 (§4); familias de Digital Design Lab reconciliadas el 2026-12-16 (§6); familias de AerospaceLab sincronizadas el 2026-12-16 (§7); PhysicsLab incorporado en §11
 
 Este documento establece el nivel de exhaustividad obligatorio para los seis laboratorios de AcademicCore (MathLab, CircuitsLab, SignalsLab, Digital Design Lab, AerospaceLab y PhysicsLab). Su objetivo es evitar el patrón detectado en trigonometría: un documento puede declarar un área amplia sin haber descompuesto todas sus familias, casos límite, verificaciones y criterios de completitud.

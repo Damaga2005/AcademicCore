@@ -22,21 +22,12 @@ from academic_core.errors import ValidationError
 CLOCK_50_HZ = 50_000_000
 CLOCK_27_HZ = 27_000_000
 
-# Pines del manual de la DE2 (DE2 User Manual, tablas 4.1 a 4.4), del bit 0 en adelante
-_PINES: dict[str, str] = {
-    "SW": "N25 N26 P25 AE14 AF14 AD13 AC13 C13 B13 A13 N1 P1 P2 T7 U3 U4 V1 V2",
-    "KEY": "G26 N23 P23 W26",
-    "LEDR": "AE23 AF23 AB21 AC22 AD22 AD23 AD21 AC21 AA14 Y13 AA13 AC14 AD15 AE15 AF13 AE13 AE12 AD12",
-    "LEDG": "AE22 AF22 W19 V18 U18 U17 AA20 Y18 Y12",
-    "HEX0": "AF10 AB12 AC12 AD11 AE11 V14 V13", "HEX1": "V20 V21 W21 Y22 AA24 AA23 AB24",
-    "HEX2": "AB23 V22 AC25 AC26 AB26 AB25 Y24", "HEX3": "Y23 AA25 AA26 Y26 Y25 U22 W24",
-    "HEX4": "U9 U1 U2 T4 R7 R6 T3", "HEX5": "T2 P6 P7 T9 R5 R4 R3",
-    "HEX6": "R2 P4 P3 M2 M3 M5 M4", "HEX7": "L3 L2 L9 L6 L7 P9 N9",
-}
-# Ampliables vía importar_pines_csv
+# Pines reales seleccionados de DE2_Pin_Table.pdf (ampliables vía importar_pines_csv)
 PINES_DE2_BASE: dict[str, str] = {
-    **{f"{grupo}[{i}]": f"PIN_{p}" for grupo, pines in _PINES.items() for i, p in enumerate(pines.split())},
-    "CLOCK_50": "PIN_N2", "CLOCK_27": "PIN_D13",
+    "SW[0]": "PIN_N25", "SW[1]": "PIN_N26", "SW[2]": "PIN_P25", "SW[3]": "PIN_AE14",
+    "KEY[0]": "PIN_G26", "KEY[1]": "PIN_N23", "KEY[2]": "PIN_P23", "KEY[3]": "PIN_W26",
+    "LEDR[0]": "PIN_AE23", "LEDG[0]": "PIN_AE22",
+    "HEX0[0]": "PIN_AF10", "CLOCK_50": "PIN_N2", "CLOCK_27": "PIN_D13",
 }
 
 # Tabla BCD/hex (0..15) -> 7 segmentos activos a nivel bajo (bit i = segmento i, 0=encendido, 1=apagado)

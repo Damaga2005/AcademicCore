@@ -190,7 +190,7 @@ def dinamica_inversa_analitica(entrada: dict[str, Any], traza: Trace) -> dict[st
     # h ni demasiado pequeño (cancelación) ni grande (error O(h²·x⁗)): 1e-3·escala
     h_paso = max(1e-3 * max(1.0, abs(t_eval)), 1e-6)
     a_num = (x_en(t_eval + h_paso) - 2.0 * posicion + x_en(t_eval - h_paso)) / (h_paso * h_paso)
-    verificado = math.isclose(aceleracion, a_num, rel_tol=1e-4)
+    verificado = math.isclose(aceleracion, a_num, rel_tol=1e-4, abs_tol=1e-9)
     energia_cinetica = 0.5 * masa * velocidad * velocidad
     traza.add(
         kind="metodo", rule="mecanica.dinamica_inversa_analitica",

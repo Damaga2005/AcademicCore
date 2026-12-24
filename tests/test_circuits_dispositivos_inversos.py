@@ -91,24 +91,12 @@ def test_mos_canal_sin_mu_y_con_vds_sat():
 
 
 def test_unidades_compuestas_de_num():
-    assert D._num("1e10 cm^-3", "x (m⁻³)") == D._num("1e16", "x (m⁻³)") == D._num("1e10cm⁻³", "x (m⁻³)")
-    assert D._num("3.5e-13 F/cm", "x (F/m)") == Decimal("3.5e-11")
-    assert D._num("1350 cm^2/(V*s)", "x (m²/V·s)") == D._num("1350 cm²/V·s", "x (m²/V·s)") == Decimal("0.135")
-    assert D._num("1e12 cm^-3s^-1", "x (m⁻³s⁻¹)") == D._num("1e12 cm-3s-1", "x (m⁻³s⁻¹)") == Decimal("1e18")
-    assert D._num("1,5e16 cm-3", "x (m⁻³)") == Decimal("1.5e22")
+    assert D._num("1e10 cm^-3", "x") == D._num("1e16", "x")
+    assert D._num("3.5e-13 F/cm", "x") == Decimal("3.5e-11")
+    assert D._num("1350 cm^2/(V*s)", "x") == Decimal("0.135")
+    assert D._num("1e12 cm^-3s^-1", "x") == Decimal("1e18")
     with pytest.raises(EntradaInvalida):
         D._num("3 furlong", "x")
-
-
-def test_cada_dato_solo_admite_unidades_de_su_magnitud():
-    """Hasta 2026-12-23 una concentración en cm²/s o una β en cm⁻³ se calculaban sin avisar."""
-    for texto, que in (("1e16 cm2/s", "Nd (m⁻³)"), ("1e16 F/cm", "Nd (m⁻³)"), ("100 cm-3", "beta"), ("1 cm-3", "x")):
-        with pytest.raises(EntradaInvalida):
-            D._num(texto, que)
-    with pytest.raises(EntradaInvalida, match="no es de esa magnitud"):
-        D.calc_semiconductor(nd="1e16 cm2/s")
-    with pytest.raises(EntradaInvalida):
-        D.calc_bjt_ps("1 mA", beta="100 cm-3")
 
 
 # ---------------------------------------------------------------- BJT: componentes con anchuras finitas

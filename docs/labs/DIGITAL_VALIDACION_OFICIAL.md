@@ -385,8 +385,7 @@ Harris, *CMOS VLSI Design*, 3.ª ed.
 (<https://pages.hmc.edu/harris/cmosvlsi/4e/solutions3eodd.pdf>, SHA-256
 `a06467209462a8b39e22c96fc3c56c8d7322f438036f2a185fcbcc4307ae95b0`): traen respuestas de
 latches y préstamo de tiempo (7.5, 7.9, 7.11, 7.19), pero los enunciados y figuras solo están
-en el libro, así que no se pueden transcribir (§4). El 2026-12-23 se usaron las de la 4.ª ed., con los
-enunciados del libro: `DIGITAL_DL8_MATRIX.md`, § 2 bis.
+en el libro, así que no se pueden transcribir (§4).
 
 Prueba de DL-8: `tests/test_dl8_validacion_oficial.py` (`DL8_IDS`); el catálogo se sincroniza
 desde `test_catalogo_sincronizado` de la prueba de DL-0.
@@ -1203,7 +1202,7 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
   pasan también por `sta`, filas `-STA`, sin latches ni varias fases; en la sexta, dos más
   con el periodo solo por el setup; la búsqueda de la sexta tanda —UBC ELEX 7660, cuya
   solución son sentencias SDC y no tiempos, y Berkeley EE251B, tras CalNet— no dio casos de
-  `set_input_delay`/`set_output_delay` ni de latches), los **latches** (desde el 2026-12-23, diez respuestas de la 4.ª ed. de Weste y Harris, fuera de este recuento: `DIGITAL_DL8_MATRIX.md`, § 2 bis; antes, las únicas soluciones encontradas,
+  `set_input_delay`/`set_output_delay` ni de latches), los **latches** (las únicas soluciones encontradas,
   Weste y Harris 7.5–7.19, no traen enunciado; §4; búsqueda del 2026-12-04 por la tarde:
   la solución de Berkeley EE251B HW3 2024 sigue pidiendo inicio de sesión, la de Purdue
   ECE559 (2009, examen 2) y la de UC Davis EEC118 (2011, hw5) son de latches a nivel de

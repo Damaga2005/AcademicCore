@@ -204,7 +204,7 @@ class AnalisisRizado:
 
 
 def _holgado(bs: Sequence[A.BiestableA]) -> Decimal:
-    total = sum((max(b.tpd, b.tpd_sube or 0) + b.tpd_clr) for b in bs)
+    total = sum((b.tpd + b.tpd_clr) for b in bs)
     return Decimal(4) * (total + 1)
 
 

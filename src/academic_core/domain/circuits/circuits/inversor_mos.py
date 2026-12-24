@@ -22,7 +22,6 @@ from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
-from academic_core.domain.circuits.circuits.dispositivos_ext import _kfac
 from academic_core.domain.circuits.circuits.contrato import (
     EntradaInvalida, Traza, con_precision,
 )
@@ -248,7 +247,7 @@ def calc_inversor_mos(carga: str, vdd: str, kn: str | None, vtn: str, rl: str | 
 
 
 def _kp(txt, que: str) -> Decimal:
-    v = _kfac(txt, que)
+    v = _num(str(txt).replace("A/V2", "").replace("A/V²", "").strip(), que)
     if v <= 0:
         raise EntradaInvalida(f"{que} > 0")
     return v

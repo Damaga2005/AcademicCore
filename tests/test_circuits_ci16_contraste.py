@@ -33,7 +33,7 @@ UI = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "ui"
 #: Los pintores de Circuitos: el lienzo, los diagramas de bloques, la gráfica
 #: común, Smith, el laboratorio, Control y el analizador lógico.
 PINTORES = ("schematic", "bloques", "plot", "smith", "lab_view", "control", "waveform",
-            "digital_pintura")
+            "digital_editor")
 
 TEXTO = {"ink", "secondary", "accent", "accent_text", "success_ink", "warning_ink",
          "error_ink", "idle_ink", "info_ink", "series"}

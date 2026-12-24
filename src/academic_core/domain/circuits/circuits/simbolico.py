@@ -231,8 +231,6 @@ class InformeSimbolico:
     pasos: tuple = ()
     comprobacion: str = ""
     valor: str = ""        # doble vista: valor numérico cuando no hay `s`
-    num: dict | None = None    # numerador y denominador (monomio → coeficiente) si los hay
-    den: dict | None = None
 
     def linea(self) -> str:
         if self.estado != "SOLVED":

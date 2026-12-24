@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
 """CI-16 D10 (§19.1): «numpy, scipy, sympy y mpmath solo como oráculos opcionales de pruebas».
-Desde el 2026-12-24, por decisión del usuario, numpy sí es dependencia del programa; las otras tres, no.
 
 Método: en un subproceso se **bloquean** esas cuatro (como si no estuvieran instaladas) y se importan
 los 900 módulos de `academic_core` (`circuits_sin_cientificas.py`). Hallazgos del 2026-11-23:
@@ -36,14 +35,8 @@ RAIZ = Path(__file__).resolve().parents[1]
 SRC = RAIZ / "src"
 AYUDANTE = Path(__file__).with_name("circuits_sin_cientificas.py")
 
-#: Módulos de `src` que necesitan numpy. Ninguno hasta el 2026-12-24, cuando el usuario decidió declararlo
-#: como dependencia para las pantallas nuevas de Señales y audio. La lista es cerrada: ni la ventana antigua ni los
-#: motores de Circuitos pueden entrar en ella sin que esta prueba lo diga.
-SOLO_CON_NUMPY: set[str] = {f"academic_core.{paquete}.{m}" for paquete, nombres in {
-    "application": "analog_modulation_study audio_study dft_study digital_link_study filter_study line_code_study listen noise_cascade_study noise_spectrum_study pulse_detection_study quantization_study rate_change_study window_study",
-    "domain.signals": "eye_pattern filter_spec line_codes pcm pulse_compression rate_change sound_map window_measure",
-    "ui": "qml_audio qml_comms qml_dft qml_filter_design qml_multiplex qml_nav qml_samples",
-}.items() for m in nombres.split()}
+#: módulos de `src` que no se importan sin numpy: ninguno (D10, 2026-11-25)
+SOLO_CON_NUMPY: set[str] = set()
 
 #: los que necesitan numpy y se sacaron del producto (no pueden volver a `src`)
 FUERA_DEL_PRODUCTO = ("ciclo_limite_opamp", "ciclo_limite_real")
@@ -74,7 +67,6 @@ def test_sin_dependencias_cientificas_se_importa_todo_src():
     assert len(salida) > 800                      # recorrió el paquete, no un trozo
     fallan = {m for m, e in salida.items() if e}
     assert fallan == SOLO_CON_NUMPY, {m: salida[m] for m in fallan ^ SOLO_CON_NUMPY}
-    assert all("numpy" in salida[m] for m in fallan)      # y ninguno por scipy, sympy o mpmath
 
 
 def test_los_motores_con_numpy_estan_fuera_del_producto():
@@ -101,12 +93,12 @@ def test_ningun_modulo_de_src_importa_los_que_necesitan_numpy():
     assert usos == []
 
 
-def test_de_las_cientificas_la_aplicacion_solo_declara_numpy():
+def test_las_dependencias_de_la_aplicacion_no_incluyen_las_cientificas():
     proyecto = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     todas = proyecto["dependencies"] + [d for g in proyecto.get("optional-dependencies", {}).values()
                                         for d in g]
     nombres = {d.split(">")[0].split("=")[0].split("<")[0].strip().lower() for d in todas}
-    assert nombres & {"numpy", "scipy", "sympy", "mpmath"} == {"numpy"}
+    assert not nombres & {"numpy", "scipy", "sympy", "mpmath"}
 
 
 def test_laplace_sin_mpmath_rehusa_en_vez_de_romper():

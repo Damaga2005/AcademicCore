@@ -19,7 +19,6 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics import latex_fisica as LF
-from academic_core.domain.circuits.physics.contraste import contraste, iguales, menos_gradiente
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -163,8 +162,8 @@ def canvi_base_cilindriques_esferiques(entrada: dict[str, Any], traza: Trace) ->
         raise error("BAD_INPUT", f"sistema_destino desconocido: {sistema_destino}")
 
     norma_destino = math.sqrt(sum(c ** 2 for c in v_dest))
-    disc = abs(norma_origen - norma_destino)
-    sello = Seal(VERIFIED if iguales(norma_origen, norma_destino) else DISCREPANT, "invarianza_norma_rotacion_ortonormal", f"disc={disc:.2e}")
+    disc = abs(norma_origen - norma_destino) / max(1.0, norma_origen)
+    sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "invarianza_norma_rotacion_ortonormal", f"disc={disc:.2e}")
 
     traza.add(
         kind="metodo",
@@ -315,7 +314,7 @@ def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     mod_coulomb = math.sqrt(sum(c ** 2 for c in E_coulomb))
     mod_formula = math.sqrt(sum(c ** 2 for c in E_vector))
 
-    disc = abs(mod_coulomb - mod_formula) / max(mod_coulomb, 1e-300)
+    disc = abs(mod_coulomb - mod_formula) / mod_coulomb
     if not (en_eje_z or en_eje_x):
         # fuera de los ejes las dos expresiones son la misma suma: se contrasta con -grad V numérico
         h = 1e-6 * min(d1, d2)
@@ -422,10 +421,26 @@ def potencial_sistema_carregues_puntuals(entrada: dict[str, Any], traza: Trace) 
         e_total[1] += fac_e * dy
         e_total[2] += fac_e * dz
 
-    mod_analitico = math.hypot(*e_total)
-    # Segundo camino de verificación: el campo es la pendiente del potencial, cambiada de signo
-    e_num, tope = menos_gradiente(K_COULOMB, [(float(c["q"]), [float(x) for x in c["pos"]]) for c in cargas], punto)
-    sello = contraste("analitico_vs_gradiente_potencial", f"|E|={mod_analitico:.4g} V/m", *((x, y, tope) for x, y in zip(e_total, e_num)), rel=1e-7)
+    # Segundo camino de verificación: Diferenciación numérica del potencial E = -grad(V)
+    h_eps = 1e-6 * min(math.dist(punto, [float(x) for x in c["pos"]]) for c in cargas)
+    e_num = [0.0, 0.0, 0.0]
+    for axis in range(3):
+        p_plus = list(punto)
+        p_minus = list(punto)
+        p_plus[axis] += h_eps
+        p_minus[axis] -= h_eps
+
+        v_plus = sum(float(c["q"]) * K_COULOMB / math.sqrt(sum((p_plus[j] - float(c["pos"][j])) ** 2 for j in range(3))) for c in cargas)
+        v_minus = sum(float(c["q"]) * K_COULOMB / math.sqrt(sum((p_minus[j] - float(c["pos"][j])) ** 2 for j in range(3))) for c in cargas)
+
+        e_num[axis] = -(v_plus - v_minus) / (2.0 * h_eps)
+
+    mod_analitico = math.sqrt(sum(c ** 2 for c in e_total))
+    mod_numerico = math.sqrt(sum(c ** 2 for c in e_num))
+    # la escala es la suma de los módulos: si los campos se cancelan, el total puede ser ~0
+    escala = sum(K_COULOMB * abs(float(c["q"])) / math.dist(punto, [float(x) for x in c["pos"]]) ** 2 for c in cargas)
+    disc = math.dist(e_total, e_num) / max(escala, 1e-300)
+    sello = Seal(VERIFIED if disc < 1e-4 else DISCREPANT, "analitico_vs_gradiente_potencial", f"disc={disc:.2e}")
 
     traza.add(
         kind="metodo",
@@ -485,7 +500,7 @@ def energia_electrostica_sistema_puntual(entrada: dict[str, Any], traza: Trace) 
         raise error("BAD_INPUT", "Se requieren al menos 2 cargas para calcular la energía electrostática")
 
     # Camino 1: Suma sobre todos los pares no repetidos (i < j)
-    u_pares = tope = 0.0
+    u_pares = 0.0
     for i in range(n):
         qi = float(cargas[i]["q"])
         pos_i = [float(x) for x in cargas[i]["pos"]]
@@ -496,7 +511,6 @@ def energia_electrostica_sistema_puntual(entrada: dict[str, Any], traza: Trace) 
             if math.isclose(rij, 0.0, abs_tol=1e-12):
                 raise error("SINGULARITY", f"Cargas {i} y {j} se encuentran en la misma posición")
             u_pares += K_COULOMB * qi * qj / rij
-            tope += abs(K_COULOMB * qi * qj / rij)
 
     # Camino 2: Ensamble secuencial W_total = W1 + W2 + ... + Wn (Exemple 23.16 Tipler)
     w_ensamble = 0.0
@@ -512,8 +526,11 @@ def energia_electrostica_sistema_puntual(entrada: dict[str, Any], traza: Trace) 
             v_pre += K_COULOMB * qj / rij
         w_ensamble += qi * v_pre
 
-    disc = abs(u_pares - w_ensamble)
-    sello = Seal(VERIFIED if iguales(u_pares, w_ensamble, escala=tope) else DISCREPANT, "suma_pares_vs_ensamble_secuencial", f"disc={disc:.2e}")
+    escala = sum(K_COULOMB * abs(float(cargas[i]["q"]) * float(cargas[j]["q"]))
+                 / math.dist([float(x) for x in cargas[i]["pos"]], [float(x) for x in cargas[j]["pos"]])
+                 for i in range(n) for j in range(i + 1, n))
+    disc = abs(u_pares - w_ensamble) / max(escala, 1e-300)
+    sello = Seal(VERIFIED if disc < 1e-8 else DISCREPANT, "suma_pares_vs_ensamble_secuencial", f"disc={disc:.2e}")
 
     traza.add(
         kind="metodo",
@@ -988,7 +1005,7 @@ def singularidades_campos_electrostaticos(entrada: dict[str, Any], traza: Trace)
         campo = k_e * q_carga / r_en ** 2
         h_paso = r_en * 1e-6
         campo_alt = -((k_e * q_carga / (r_en + h_paso)) - (k_e * q_carga / (r_en - h_paso))) / (2.0 * h_paso)
-        verificado = math.isclose(campo, campo_alt, rel_tol=1e-8)
+        verificado = math.isclose(campo, campo_alt, rel_tol=1e-8, abs_tol=1e-15 * max(1.0, abs(campo)))
         traza.add(
             kind="metodo", rule="electrostatica.singularidades_limites",
             label="Singularidad de carga puntual (limite r -> 0)",
@@ -1046,7 +1063,7 @@ def singularidades_campos_electrostaticos(entrada: dict[str, Any], traza: Trace)
         denominador_latex = radio_esf
     from academic_core.domain.circuits.physics.constantes import valor as _cte_local
     campo_alt = q_total / (4.0 * math.pi * _cte_local("eps0") * radio_campo ** 2) if radio_campo >= radio_esf else 0.0
-    verificado = math.isclose(campo, campo_alt, rel_tol=1e-8)
+    verificado = math.isclose(campo, campo_alt, rel_tol=1e-8, abs_tol=1e-15 * max(1.0, abs(campo)))
     traza.add(
         kind="metodo", rule="electrostatica.singularidades_limites",
         label="Limites geometricos en esfera conductora (salto sigma/eps0)",

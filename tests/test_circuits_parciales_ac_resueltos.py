@@ -258,7 +258,7 @@ def test_p2021_p1_ganancias_parcial():
 
 def test_p2021_p1i_margen_dinamico():
     r = calc_margen_dinamico_mos("10 mA", "2 V", "2 V", "1 V", "500 ohm", "2000 ohm", "0 ohm")
-    assert r.sello.veredicto == "verificado" and r.valor["limita"] == "tríodo"
+    assert r.sello.veredicto == "verificado" and r.valor["limita"] == "tríode"
     _redondeo(F(r.valor["puntos"]["triodo"][0]), "1.1")                       # V_DS,po
     _redondeo(F(r.valor["Vo_pico"]), "0.9")                                   # MD = 2 − 1,1
 
@@ -399,7 +399,7 @@ def test_p2223_y_p2324_p2_rout_parcial():
 
 def test_p2223_y_p2324_p2_recta_ac_y_margen():
     r = calc_margen_dinamico_mos("10 mA", "5 V", "2 V", "1 V", "1000 ohm", "5000 ohm", "50 ohm")
-    assert r.sello.veredicto == "verificado" and r.valor["limita"] == "tríodo"
+    assert r.sello.veredicto == "verificado" and r.valor["limita"] == "tríode"
     _cerca(F(r.valor["R_ac"]), oficial(F(5, 6) * k + 50))                     # impreso: R_D∥R_L + R_S1
     _redondeo(F(r.valor["puntos"]["eje_iD"][1]) * 1000, "15.7")               # corte con el eje i_D
     _redondeo(F(r.valor["puntos"]["corte"][0]), "13.83")                      # DISCREPANCIAS P2223-P2f

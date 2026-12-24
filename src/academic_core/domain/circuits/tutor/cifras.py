@@ -55,7 +55,6 @@ _RE_ESTRUCT = re.compile(
 # entero; antes se enmascaraba «engancha_1» y quedaba la cifra «.2» suelta (falso «no verificado»)
 _RE_IDENT = re.compile(r"(?<![\w.])(?:[A-Za-zωΩΔμµαβγ][A-Za-z0-9ωΩΔμµαβγ]{0,30}_\d{1,6}\.\d{1,6}(?![\w.])|"
                        r"[A-Za-zωΩΔμµαβγ][A-Za-z0-9ωΩΔμµαβγ_]{0,30}?\d[A-Za-z0-9_]{0,30}|[VIPZYS]\([^()\s]{1,12}\))")
-_RE_IMAGINARIO = re.compile(r"(?<![\w.])j(?=\d{1,60}(?:[.,]\d|(?![\w.])))")
 _RE_COMPONENTE = re.compile(r"\b[RCLVIQDMJXUTEFGHK]\d{1,6}[A-Za-z0-9_]{0,30}\b")
 _RE_UNIDAD_TRAS_NUM = re.compile(
     rf"(?:{_NUM})\s*(?P<u>[A-Za-zΩ°µμ%]{{1,4}})(?![A-Za-z0-9])")
@@ -206,7 +205,7 @@ def _enmascara(texto: str) -> str:
 def extrae_cifras(texto: str, estructurales: bool = True) -> list:
     """Las cifras de ``texto``. Con ``estructurales=True`` (texto generado) se saltan índices e
     identificadores; con ``False`` (contexto) se leen todos los números que haya."""
-    base = _RE_IMAGINARIO.sub(" ", texto[:MAX_TEXTO])          # «0.10 + j0.25»: la parte imaginaria también es una cifra
+    base = texto[:MAX_TEXTO]
     t = _enmascara(base) if estructurales else base
     out = []
     for m in _RE_NUM.finditer(t):

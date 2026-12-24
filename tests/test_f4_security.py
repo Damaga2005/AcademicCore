@@ -85,7 +85,7 @@ def test_harness_subprocess_is_argv_only():
 
 @pytest.mark.parametrize("path", F41_DOMAIN, ids=lambda p: p.name)
 def test_f41_domain_is_pure(path):
-    allowed_stdlib = {"__future__", "dataclasses", "datetime", "decimal", "fractions", "enum", "re",
+    allowed_stdlib = {"__future__", "dataclasses", "datetime", "decimal", "enum", "re",
                       "typing"}
     for n in ast.walk(_tree(path)):
         if isinstance(n, ast.ImportFrom):

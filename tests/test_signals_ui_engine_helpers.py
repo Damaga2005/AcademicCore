@@ -44,12 +44,10 @@ def _digital(vals, fm=1000.0):
 @pytest.mark.parametrize("M", [4, 16, 64, 256, 1024])
 @pytest.mark.parametrize("ebn0", [-2.0, 0.0, 6.0, 10.0, 14.0, 20.0])
 def test_ber_square_qam_matches_scipy_closed_form(M, ebn0):
-    k = int(math.log2(M))
+    k = math.log2(M)
     lin = 10 ** (ebn0 / 10)
-    side, bits = math.isqrt(M), k // 2  # exact Gray BER, Cho and Yoon 2002 (2026-12-24: before, SER/k)
-    expected = sum((-1) ** (i * 2 ** (n - 1) // side) * (2 ** (n - 1) - (2 * i * 2 ** (n - 1) + side) // (2 * side))
-                   * 2 * _q((2 * i + 1) * math.sqrt(3 * k * lin / (M - 1)))
-                   for n in range(1, bits + 1) for i in range(side - side // 2 ** n)) / side / bits
+    p = 2 * (1 - 1 / math.sqrt(M)) * _q(math.sqrt(3 * k * lin / (M - 1)))
+    expected = min(0.5, (2 * p - p * p) / k)
     # rel 1e-9: the engine's Q comes from the Decimal comms engine, the oracle from scipy erfc
     assert ber_square_qam(M, ebn0) == pytest.approx(expected, rel=1e-9, abs=1e-300)
 

@@ -126,9 +126,7 @@ def test_dsb_self_folding_criterion_recovers_message_and_min_fm():
     # a sine carrier at fm/2 is sampled at its zeros (assumption of the criterion)
     assert max(abs(math.sin(2 * math.pi * fc * n / fm)) for n in range(64)) < 1e-12
     chs = [FDMChannel("a", 10.0, 0.0), FDMChannel("b", 10.0, 30.0)]
-    assert check_fdm_spectral_overlap(chs, 60.0).is_valid is True  # carrier exactly at fm/2: both copies coincide (see x above)
-    assert check_fdm_spectral_overlap(chs, 60.0 + 1e-8).is_valid is False  # only this one has no tolerance
-    assert fdm_dsb_sampling_check(chs, 60.0 + 1e-8).is_valid is True
+    assert check_fdm_spectral_overlap(chs, 60.0).is_valid is False
     assert fdm_dsb_sampling_check(chs, 60.0).is_valid is True
     assert fdm_dsb_sampling_check(chs, 58.0).is_valid is False
     assert fdm_min_sampling_hz(chs) == pytest.approx(60.0)

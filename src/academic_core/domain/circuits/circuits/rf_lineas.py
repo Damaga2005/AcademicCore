@@ -317,17 +317,11 @@ def calc_rebotes(z0: str, rg: str, rl: str, vg: str, t_ida: str, n: str = "8", c
         tabla = {"V_L": [(m * T, val) for m, val in vl], "V_S": [(m * T, val) for m, val in vs]}
         out = {"V1": V1, "Gamma_g": Gg, "Gamma_L": GL, "VL_inf": VL_inf,
                "VL_inf_serie": V1 * (1 + GL) / (1 - Gg * GL), "tabla": tabla, "T": T, "roe_carga": None}
-        tr.anade("rebotes", "V₁ = V_gZ₀/(R_g+Z₀); Γ_g, Γ_L" if cg == "R" else "V₁ = V_gZ₀/(R_g+Z₀); Γ_g",
-                 despues=f"V₁ = {V1}, Γ_g = {Gg}" + (f", Γ_L = {GL}, V_L(∞) = {VL_inf}" if cg == "R" else ""),
-                 motivo="cada ida y vuelta multiplica la onda por Γ_gΓ_L: la tensión converge geométricamente al divisor resistivo"
-                 if cg == "R" else "lo que sale del generador; lo que hace la carga depende del tiempo")
+        tr.anade("rebotes", "V₁ = V_gZ₀/(R_g+Z₀); Γ_g, Γ_L", despues=f"V₁ = {V1}, Γ_g = {Gg}, Γ_L = {GL}, V_L(∞) = {VL_inf}",
+                 motivo="cada ida y vuelta multiplica la onda por Γ_gΓ_L: la tensión converge geométricamente al divisor resistivo")
         if cg != "R":
             if c_o_l is None:
                 raise EntradaInvalida("la carga reactiva necesita C o L")
-            # la carga es solo el C o la L: ni R_L, ni su Γ, ni las mesetas del diagrama resistivo valen aquí
-            for sobra in ("Gamma_L", "VL_inf_serie", "tabla", "roe_carga"):
-                out.pop(sobra)
-            out["VL_inf"] = Vg if cg == "C" else D0
             if cg == "C":
                 C = _q(c_o_l, "F", "C")
                 tau = Z0 * C
@@ -533,10 +527,6 @@ def calc_doble_stub(zl: str, z0: str = "50 ohm", d: str = "0.125", f: str | None
                 for tipo in ("abierto", "corto"):
                     soluciones.append({"rama": 1 if sgn == 1 else 2, "tipo": tipo, "bs1": bs1, "bs2": bs2,
                                        "l1": _long_stub(bs1, tipo, pi), "l2": _long_stub(bs2, tipo, pi), "g_tras_linea": yd.r})
-        if f is not None:                                    # las longitudes, también en metros
-            onda = C0 / decimal_sqrt(_num(er, "er")) / _q(f, "Hz", "f")
-            for s in soluciones:
-                s.update({"l1_m": s["l1"] * onda, "l2_m": s["l2"] * onda})
         out = {"zona_prohibida": prohibida, "g_max": g_max, "soluciones": soluciones, "yL": yl, "t": t}
         if prohibida:
             tr.anade("prohibida", "g_L > 1/sen²(βd)", despues=f"g_L = {g} > {g_max}: sin solución con d = {dl}λ",
@@ -790,7 +780,7 @@ def calc_multiseccion(z0: str, zl: str, gamma_m: str, tipo: str = "binomial", bw
                "tipo": tp, "G0": G0, "salto_final": ZL / zs[-1]}
         if tp == "chebyshev":
             out.update(out_extra)
-        tr.anade("secciones", f"{tp}: N = {N}", despues=f"Z_n = {', '.join(str(round(x, 4)) for x in zs)} Ω; ancho de banda fraccional {bw_n}",
+        tr.anade("secciones", f"{tp}: N = {N}", despues=f"Z_n = {[str(round(x, 4)) for x in zs]} Ω; BW fraccional {bw_n}",
                  motivo="más secciones ensanchan la banda a igual Γ_m; el binomial es plano, el Chebyshev admite rizado Γ_m en la banda")
     # segundo camino: cascado exacto y bordes de banda por bisección
     ok, det = True, ""
@@ -1130,9 +1120,7 @@ def calc_onda_plana(exponente: dict, eps_r: str = "1", mu_r: str = "1", campo: s
         if campo is not None:
             if campo.upper() not in ("E", "H") or not componentes or set(componentes) - set("xyz"):
                 raise EntradaInvalida("campo E o H y sus componentes (x, y, z)")
-            if "z" not in componentes and k["x"].abs() == 0 and k["y"].abs() == 0:
-                tipo = "TEM"                                     # avanza por z: ni E ni H tienen componente z
-            elif "z" not in componentes:
+            if "z" not in componentes:
                 tipo = "TM" if campo.upper() == "H" else "TE"
             else:
                 tipo = "ni TE ni TM con solo este campo"

@@ -9,11 +9,10 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from academic_core.application.ids import allocate
 from academic_core.domain import entities as E
 from academic_core.domain import grading as G
 from academic_core.domain import schedule as S
-from academic_core.domain.identity import slugify
+from academic_core.domain.identity import make, slugify
 from academic_core.errors import AcademicCoreError
 from academic_core.infrastructure.repositories import (
     AcademicRepository, GradingRepository, PlanningRepository, StudyRepository,
@@ -52,10 +51,13 @@ class AcademicService:
     def create_assignment(self, plan: PlanningRepository, subject_id: str,
                           title: str, **kw) -> E.Assignment:
         _need(self.repo.get_subject(subject_id) is not None, "unknown subject")
-        a = E.Assignment(allocate(self.repo, "assignment", subject_id,
-                                  [x.stable_id for x in plan.assignments_of(subject_id)]),
+        alloc = self.repo.allocator()
+        n = self.repo.load_counters().get("assignment", 0) + 1
+        a = E.Assignment(make("assignment", subject_id.split(":", 1)[1], f"{n:05d}"),
                          subject_id, title.strip(), **kw)
         plan.add_assignment(a)
+        alloc.counters["assignment"] = n
+        self.repo.save_counters(alloc.snapshot())
         return a
 
     def schedule_assignment(self, plan: PlanningRepository, assignment_id: str,
@@ -68,29 +70,32 @@ class AcademicService:
     def create_exam(self, plan: PlanningRepository, subject_id: str,
                     title: str, **kw) -> E.Exam:
         _need(self.repo.get_subject(subject_id) is not None, "unknown subject")
-        e = E.Exam(allocate(self.repo, "exam", subject_id,
-                            [x.stable_id for x in plan.exams_of(subject_id)]),
+        n = self.repo.load_counters().get("exam", 0) + 1
+        e = E.Exam(make("exam", subject_id.split(":", 1)[1], f"{n:05d}"),
                    subject_id, title.strip(), **kw)
         plan.add_exam(e)
+        self.repo.save_counters({"exam": n, **self.repo.load_counters()})
         return e
 
     def create_project(self, plan: PlanningRepository, subject_id: str,
                        title: str, **kw) -> E.Project:
         _need(self.repo.get_subject(subject_id) is not None, "unknown subject")
-        p = E.Project(allocate(self.repo, "project", subject_id,
-                            [x.stable_id for x in plan.projects_of(subject_id)]),
+        n = self.repo.load_counters().get("project", 0) + 1
+        p = E.Project(make("project", subject_id.split(":", 1)[1], f"{n:05d}"),
                       subject_id, title.strip(), **kw)
         plan.add_project(p)
+        self.repo.save_counters({"project": n, **self.repo.load_counters()})
         return p
 
     def create_task(self, plan: PlanningRepository, study: StudyRepository,
                     subject_id: str, title: str, kind: str = "tarea_general",
                     **kw) -> E.Task:
         _need(self.repo.get_subject(subject_id) is not None, "unknown subject")
-        t = E.Task(allocate(self.repo, "task", subject_id,
-                            [x.stable_id for x in plan.tasks_of(subject_id)]),
+        n = self.repo.load_counters().get("task", 0) + 1
+        t = E.Task(make("task", subject_id.split(":", 1)[1], f"{n:05d}"),
                    subject_id, title.strip(), kind, **kw)
         plan.add_task(t)
+        self.repo.save_counters({"task": n, **self.repo.load_counters()})
         if t.is_exam:
             # Exam tasks auto-create their StudySpace (refs, never copies).
             study.ensure_study_space(E.StudySpace(subject_id, t.stable_id,

@@ -144,7 +144,7 @@ INVENTARIO: dict = {
     "trs_digital.q_func": ("DELEGA", "reexportación de `gaussian_q.q_func` (adaptador histórico)"),
     "trs_digital.raised_cosine_pulse": ("DELEGA", "`comms.pulse.raised_cosine` (Decimal, entrada exacta Decimal(float), α ∈ [0, 1] validado)"),
     "trs_digital.root_raised_cosine_pulse": ("DELEGA", "`comms.pulse.root_raised_cosine` (Decimal, entrada exacta, α validado)"),
-    "trs_digital.compute_ber": ("DELEGA", "`comms.metrics` ber_bpsk/ber_qpsk/ber_bfsk; valor devuelto: `certified.comms_metrics.ber` (x = 10^(dB/10) exacto; 16/64-QAM con la BER Gray exacta) y, en 8-PSK, `gray_ber.psk_ber`"),
+    "trs_digital.compute_ber": ("DELEGA", "`comms.metrics` ber_bpsk/ber_qpsk/ber_bfsk/ser_mpsk_approx y q_function; valor devuelto: `certified.comms_metrics.ber` (x = 10^(dB/10) exacto; 16/64-QAM con la composición exacta 2p − p²)"),
     "trs_digital.shannon_spectral_efficiency": ("DELEGA", "`comms.metrics.spectral_efficiency` (log2) y `shannon_limit_eb_n0` (ln 2); la raíz de η = log2(1 + ηx) la busca un Newton propio en Decimal"),
     # --- punto fijo (motor de Signals, contrato con DigitalLab DL-20)
     "biquad_sos.FixedPointQuantizer": ("DELEGA", "`fixed_point_dsp.quantize_fixed_point` (nearest_even, overflow validado)"),
@@ -201,6 +201,9 @@ ARITMETICA_LOCAL = {
        for c in ("math.cos", "math.sin", "math.sqrt")},
     ("eye_diagram_persistence.generate_eye_persistence", "math.sqrt"):
         "simulación del diagrama de ojo (σ del ruido) propia de Signals; sólo la BER equivalente delega en Q",
+    ("trs_digital.compute_ber", "math.sqrt"):
+        "argumento de la llamada al motor `comms.metrics.q_function` en 16/64-QAM (dominio y delegación); el "
+        "valor devuelto es el certificado de `certified.comms_metrics.ber`, que no usa este float",
     **{("trs_noise_link.compute_link_budget", c):
        "Tsys float sólo para la llamada al motor (dominio y delegación); los valores devueltos son los "
        "certificados de `certified.satcom_link.link_budget`, que no usan este float" for c in ("math.expm1", "math.log")},
@@ -231,8 +234,8 @@ OPERADORES_REVISADOS = {
         17, "escala 2^F, métricas de desplazamiento de polos y simulación DF-II del biquad cuantizado; la "
             "cuantización la hace `fixed_point_dsp.quantize_fixed_point`"),
     "trs_digital.compute_ber": (
-        2, "Eb/N0 dB → lineal, argumento de las llamadas al motor; el valor devuelto es el certificado de "
-           "`certified.comms_metrics.ber`, salvo 8-PSK, que integra `gray_ber.psk_ber` en float"),
+        6, "argumentos float de las llamadas al motor (Eb/N0 dB → lineal, 3·Eb/N0 de 8-PSK, √(0.8·x), "
+           "√((2/7)·x)); el valor devuelto es el certificado de `certified.comms_metrics.ber`"),
     "trs_digital.shannon_spectral_efficiency": (2, "Eb/N0 dB → lineal; el Newton opera con el contexto Decimal"),
     "eye_diagram_persistence.generate_eye_persistence": (
         82, "simulación y rejilla del diagrama de ojo propias de Signals; sólo la BER equivalente delega en Q"),
@@ -385,7 +388,7 @@ DELEGACION_DINAMICA = {
     'trs_digital.compute_ber': (
         '[td.compute_ber(k, 5.0) for k in td.ModulationKind]',
         ('comms/metrics.py:ber_bpsk', 'comms/metrics.py:ber_qpsk', 'comms/metrics.py:ber_bfsk',
-         'certified/comms_metrics.py:ber')),
+         'comms/metrics.py:ser_mpsk_approx', 'comms/metrics.py:q_function', 'certified/comms_metrics.py:ber')),
     'trs_digital.shannon_spectral_efficiency': (
         'td.shannon_spectral_efficiency(3.0)',
         ('comms/metrics.py:spectral_efficiency', 'comms/metrics.py:shannon_limit_eb_n0',

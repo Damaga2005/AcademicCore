@@ -199,13 +199,12 @@ def medida_nudo(nudo: str, motor: str = "auto"):
     from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
-    from academic_core.domain.circuits.mna.analysis import dc_equivalent
     if motor not in ("auto", "exacto", "rapido"):
         raise EntradaInvalida(f"motor {motor!r}: auto, exacto o rapido")
     estado: dict = {"motor": None, "rapida": None}
 
     def exacta(c: Circuit) -> Decimal:
-        r = solve_nonlinear_dc(dc_equivalent(c))
+        r = solve_nonlinear_dc(c)
         if r.status != NonlinearStatus.CONVERGED:
             raise InvarianteRota(f"muestra sin OP: {r.status.value}")
         for nv in r.node_voltages:
@@ -234,7 +233,7 @@ def medida_nudo(nudo: str, motor: str = "auto"):
             ref = exacta(c)
         else:
             from academic_core.domain.circuits.mna.solver import solve_linear_dc
-            ref = next(nv.voltage.to_base() for nv in solve_linear_dc(dc_equivalent(c)).node_voltages
+            ref = next(nv.voltage.to_base() for nv in solve_linear_dc(c).node_voltages
                        if nv.node == nudo)
         if abs(v - ref) > REL_CONTRASTE * abs(ref) + ABS_CONTRASTE:
             raise InvarianteRota(f"OP rápido {v} frente a exacto {ref} en {nudo}")
@@ -402,7 +401,7 @@ def sensibilidades(circuito: Circuit, nominales: dict, medida, rel=Decimal("1e-6
 
 
 def compara(circuito: Circuit, vars_: dict, medida, n: int = 1000, semilla: int = 7,
-            lhs: bool = False, limites=None) -> dict:
+            lhs: bool = False) -> dict:
     """La tabla de §8.7.4: MC frente a WCA frente a GUM."""
     if any(d.get("tipo") == "lotdev" for d in vars_.values()):
         raise EntradaInvalida("la tabla GUM/WCA es para variables independientes "
@@ -430,7 +429,7 @@ def compara(circuito: Circuit, vars_: dict, medida, n: int = 1000, semilla: int 
                                              for r, s in zip(refs, bits)})))
         wca["exhaustivo"] = (min(ys), max(ys))
         wca["coincide_con_exhaustivo"] = (min(ys) == wca["y_min"] and max(ys) == wca["y_max"])
-    mc = monte_carlo(circuito, vars_, medida, n, semilla, lhs, limites)
+    mc = monte_carlo(circuito, vars_, medida, n, semilla, lhs)
     orden = sorted(mc["salidas"])
     filas = [
         {"metodo": "WCA (sensibilidad con signo)", "centro": y0,

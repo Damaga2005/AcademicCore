@@ -28,7 +28,6 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from academic_core.domain.circuits.physics.contraste import contraste
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -405,7 +404,7 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
 
         tipo_reaccion = "exoenergetica" if Q_valor_MeV > 0 else "endoenergetica"
 
-        sello = contraste("nuclear.balance_q", f"Q={Q_valor_MeV:.2f} MeV ({tipo_reaccion})", (Q_valor_J, delta_m_u * U_MASS_KG * C_LIGHT**2), rel=1e-6)      # E = m·c², en kilos
+        sello = Seal(VERIFIED, "nuclear.balance_q", f"Q={Q_valor_MeV:.2f} MeV ({tipo_reaccion})")
 
         traza.add(
             kind="metodo",

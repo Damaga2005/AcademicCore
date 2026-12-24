@@ -940,4 +940,4 @@ def test_m_net_cap6_p10_vector_imantacio_i_material_magnetic():
     v = res.valores
     assert v["susceptibilitat_chi_m"] > 0.0
     assert math.isclose(v["permeabilitat_relativa_Km"], 1.0 + v["susceptibilitat_chi_m"], rel_tol=1e-12)
-    assert res.sello.verdict == "verificado"
+    assert res.sello.verdict == "solo_numerico"

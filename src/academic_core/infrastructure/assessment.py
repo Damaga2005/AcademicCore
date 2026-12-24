@@ -658,17 +658,6 @@ class AssessmentRepository:
         finally:
             cx.close()
 
-    def recent_results(self, limit: int = 6) -> list[dict]:
-        """Lo último corregido, para Inicio."""
-        cx = self.db.connect()
-        try:
-            return [dict(r) for r in cx.execute(
-                "SELECT a.title, a.subject_id, r.total_score, r.max_possible, r.evaluated_at"
-                " FROM assessment_results r JOIN assessments a ON a.stable_id = r.assessment_id"
-                " ORDER BY r.evaluated_at DESC, r.session_id LIMIT ?", (limit,)).fetchall()]
-        finally:
-            cx.close()
-
     def save_snapshot_batch(self, session_id: str, snaps: list[dict],
                             cx=None) -> None:
         """Freeze examined questions (INSERT OR IGNORE: snapshots never move)."""

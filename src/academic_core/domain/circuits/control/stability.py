@@ -143,7 +143,7 @@ def routh_of_poly(poly: Polynomial) -> RouthResult:
     changes = _sign_changes(first_col)
     if changes > 0:
         verdict = "UNSTABLE"
-    elif used_aux or fracs[-1] == 0:          # a zero constant term is a root at the origin: no zero row, but not stable
+    elif used_aux:
         verdict = "MARGINAL"
     else:
         verdict = "STABLE"

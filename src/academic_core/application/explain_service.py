@@ -435,9 +435,8 @@ def transition_explanation(trace: ExecutionTrace, channel: str, index: int) -> T
     event = transitions[index]
     values = dict(event.values)
     time = f"{values['time'].number.normalize():f}" if values["time"].number is not None else ""
-    # el paso que explica una transición la cita la primera; los de las que vienen detrás la citan como causa
     causes = [trace.event(c) for c in trace.consumers(event.event_id)
-              if trace.event(c).refs[0] == event.event_id and trace.event(c).kind in (EventKind.STEP, EventKind.WARNING)
+              if trace.event(c).kind in (EventKind.STEP, EventKind.WARNING)
               and "driver" in {n for n, _ in trace.event(c).values}]
     cause = causes[0] if causes else None
     driver = dict(cause.values)["driver"].text if cause is not None else ""

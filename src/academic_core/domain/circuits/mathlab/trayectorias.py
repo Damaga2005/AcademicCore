@@ -61,7 +61,7 @@ class ResultadoTrayectorias:
         ]
         if self.puntos_comprobados:
             pts_str = ", ".join(f"({p['x']:.2f}, {p['y']:.2f}): m1*m2={p['prod']:.2f}" for p in self.puntos_comprobados[:3])
-            lineas.append(f"  Verificación de tangentes perpendiculares: {pts_str}")
+            lineas.append(f"  Verificacion de tangentes perpendiculares: {pts_str}")
         return "\n".join(lineas)
 
 

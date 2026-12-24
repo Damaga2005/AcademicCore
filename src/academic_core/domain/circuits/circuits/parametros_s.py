@@ -6,7 +6,8 @@ Para cada frecuencia del barrido:
 1. **Camino principal**: la matriz ABCD del circuito (`ac.twoport.abcd_parameters`,
    puerta 2 en abierto y en cortocircuito) y su conversión a S con la
    referencia `Z0` (`rf.sparams.abcd_to_s`, ondas de potencia de Kurokawa).
-   Si la ABCD no se puede medir pero Y sí, S sale de
+   Si la ABCD no se puede medir (una impedancia serie pura: con la puerta 2
+   en abierto la corriente de prueba no tiene retorno) pero Y sí, S sale de
    Y y el punto queda **sin segundo camino** (``UNVERIFIED``).
 2. **Segundo camino**, independiente: la matriz Z (solo excitaciones en
    abierto, `ac.twoport.z_parameters`) y `S = (Z − Z0·I)·(Z + Z0·I)⁻¹` escrita
@@ -152,7 +153,8 @@ def parametros_s(circuito, puerta1: tuple, puerta2: tuple, frecuencias,
         except TwoPortError as exc:
             raise EntradaInvalida(str(exc)) from exc
         if abcd is None:
-            # Si Y existe, S sale de Y,
+            # p. ej. una impedancia serie pura: con la puerta 2 en abierto la
+            # corriente de prueba no tiene retorno. Si Y existe, S sale de Y,
             # pero entonces no queda un segundo camino independiente.
             y, _ = _matriz(y_parameters(circuito, p1, p2, texto_f))
             s_y = _s_desde_y(y, z0c) if y is not None else None

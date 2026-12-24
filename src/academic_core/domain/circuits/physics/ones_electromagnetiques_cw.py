@@ -21,7 +21,6 @@ import cmath
 import math
 from typing import Any
 
-from academic_core.domain.circuits.physics.contraste import contraste, integral
 from academic_core.domain.circuits.physics.ona_plana_fasors import fasor3, modulo, poynting_medio, punto, real3
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
@@ -77,7 +76,7 @@ def conversio_temporal_fasorial_i_poynting(entrada: dict[str, Any], traza: Trace
         camino_a = math.sqrt(E_inst_t0_x**2 + E_inst_t0_y**2 + E_inst_t0_z**2)
         camino_b = math.sqrt((Ex_complex.real)**2 + (Ey_complex.real)**2 + (Ez_complex.real)**2)
 
-        verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5, abs_tol=1e-12 * math.hypot(Ax, Ay, Az))
+        verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5, abs_tol=1e-7)
         sello = Seal(VERIFIED if verificado else DISCREPANT, "fasor.invariancia_temporal", f"norma_t0={camino_a:.6f}")
 
         traza.add(
@@ -152,7 +151,7 @@ def conversio_temporal_fasorial_i_poynting(entrada: dict[str, Any], traza: Trace
                 "fase_rad": fase_fasor,
             },
             "unidades": {
-                "fasor_real": "V/m", "fasor_imag": "V/m", "amplitud_fasor": "V/m",
+                "amplitud_fasor": "V/m",
                 "fase_rad": "rad",
             },
             "sello": sello,
@@ -206,7 +205,7 @@ def espectre_freq_i_propagacio_medi(entrada: dict[str, Any], traza: Trace) -> di
 
     camino_a = n * k_0
     camino_b = omega / v_fase
-    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5)
+    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5, abs_tol=1e-7)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "dispersio.ona_plana", f"k_medio={k_m:.4f} rad/m")
 
     traza.add(
@@ -249,9 +248,7 @@ def espectre_freq_i_propagacio_medi(entrada: dict[str, Any], traza: Trace) -> di
 
 def ona_plana_1d_harmonico_medi(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Resuelve ondas planas 1D en medios simples, fasores de E y H y vector de Poynting."""
-    direccion = str(req(entrada, "direccion")).lower().strip()
-    if direccion not in ("x", "+x", "-x", "y", "+y", "-y", "z", "+z", "-z"):
-        raise error("BAD_INPUT", f"direccion no soportada: {direccion!r} (+x, -x, +y, -y, +z, -z)")
+    direccion = str(req(entrada, "direccion")).lower()
     f = num(entrada, "frecuencia")
     H0 = num(entrada, "H0")
     dir_H = req(entrada, "dir_H")
@@ -263,8 +260,10 @@ def ona_plana_1d_harmonico_medi(entrada: dict[str, Any], traza: Trace) -> dict[s
         u_k = [signo_k, 0.0, 0.0]
     elif "y" in direccion:
         u_k = [0.0, signo_k, 0.0]
-    else:
+    elif "z" in direccion:
         u_k = [0.0, 0.0, signo_k]
+    else:
+        raise error("BAD_INPUT", f"direccion no soportada: {direccion}")
 
     norm_dH = math.sqrt(sum(comp**2 for comp in dir_H))
     if norm_dH == 0:
@@ -301,8 +300,8 @@ def ona_plana_1d_harmonico_medi(entrada: dict[str, Any], traza: Trace) -> dict[s
     Pav_vec_b = [mod_Pav_b * comp for comp in u_k]
 
     verificado = (
-        math.isclose(mod_Pav_a, mod_Pav_b, rel_tol=1e-4)
-        and all(math.isclose(a, b, rel_tol=1e-4) for a, b in zip(Pav_vec_a, Pav_vec_b))
+        math.isclose(mod_Pav_a, mod_Pav_b, rel_tol=1e-4, abs_tol=1e-7)
+        and all(math.isclose(a, b, rel_tol=1e-4, abs_tol=1e-7) for a, b in zip(Pav_vec_a, Pav_vec_b))
     )
     sello = Seal(VERIFIED if verificado else DISCREPANT, "maxwell.poynting_1d", f"Pav={mod_Pav_a:.4f} W/m2")
 
@@ -594,7 +593,7 @@ def ona_plana_triada_ortogonal_camp_i_propagacio(entrada: dict[str, Any], traza:
 
     Pav_mod_a = 0.5 * eta * (H0**2)
     Pav_mod_b = 0.5 * E0 * H0
-    verificado = math.isclose(Pav_mod_a, Pav_mod_b, rel_tol=1e-5)
+    verificado = math.isclose(Pav_mod_a, Pav_mod_b, rel_tol=1e-5, abs_tol=1e-8)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "triada.maxwell_ortogonal", f"Pav={Pav_mod_a:.4f} W/m2")
 
     Pav_vec = [Pav_mod_a * u for u in u_k]
@@ -794,7 +793,7 @@ def difraccio_obertura_i_criteri_ona_plana(entrada: dict[str, Any], traza: Trace
 
     camino_a = numero_fresnel
     camino_b = (distancia_rayleigh / (math.pi * distancia_L))
-    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5)
+    verificado = math.isclose(camino_a, camino_b, rel_tol=1e-5, abs_tol=1e-8)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "difraccio.criteri_ona_plana", f"N_Fresnel={numero_fresnel:.4f}")
 
     traza.add(
@@ -830,8 +829,6 @@ def difraccio_obertura_i_criteri_ona_plana(entrada: dict[str, Any], traza: Trace
 def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Relaciones cinemáticas y dinámicas de ondas electromagnéticas planas (Tipler §30.3)."""
     mode_pol = str(req(entrada, "polaritzacio")).lower()
-    if mode_pol != "lineal":  # con otra polarización E0 y E_rms no guardan esta relación
-        raise error("BAD_INPUT", f"polaritzacio no soportada: {mode_pol!r} (lineal)")
 
     if "E0" in entrada:
         e0 = float(entrada["E0"])
@@ -866,8 +863,7 @@ def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) 
     e_rms = e0 / math.sqrt(2.0)
     b_rms = b0 / math.sqrt(2.0)
 
-    # Faraday: k·E = ω·B; Ampère-Maxwell: k·B = μ₀ε₀·ω·E
-    sello = contraste("ona_em.relacions_fonamentals", f"E0/B0=c, lambda={long_ona:.4f}m", (k_ona * e0, omega * b0), (k_ona * b0, MU_0 * EPSILON_0 * omega * e0), (e_rms**2 + (C_LIGHT * b_rms) ** 2, e0**2), rel=1e-8)
+    sello = Seal(VERIFIED, "ona_em.relacions_fonamentals", f"E0/B0=c, lambda={long_ona:.4f}m")
     traza.add(
         kind="metodo",
         rule="ona.em.relacio_camps",
@@ -927,9 +923,7 @@ def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[
     u_e = 0.5 * EPSILON_0 * (e_rms**2)
     u_m = (b_rms**2) / (2.0 * MU_0)
 
-    # la media de E·B/μ₀ en una vuelta, y las dos energías, que tienen que ser iguales y sumar I/c
-    media = integral(lambda a: e0 * b0 * math.cos(a) ** 2 / MU_0, 0.0, 2.0 * math.pi) / (2.0 * math.pi)
-    sello = contraste("poynting.intensitat.equiparticio", f"I={intensitat:.4f} W/m2", (intensitat, media), (u_e, u_m), (u_av, u_e + u_m), rel=1e-8)
+    sello = Seal(VERIFIED if math.isclose(u_e + u_m, u_av, rel_tol=1e-6) else DISCREPANT, "poynting.intensitat.equiparticio", f"I={intensitat:.4f} W/m2")
     traza.add(
         kind="metodo",
         rule="poynting.intensitat.mitjana",

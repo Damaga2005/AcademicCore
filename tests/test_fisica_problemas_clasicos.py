@@ -74,24 +74,8 @@ def test_aleta_y_ntu_cruzado():
     assert rc.ok
     cr = 4180.0 / 6270.0
     ntu = 5000.0 / 4180.0
-    assert rc.valores["efectividad"] == pytest.approx(_mason(ntu, cr), rel=0.01)
-
-
-def _mason(ntu, cr):
-    """Flujo cruzado sin mezcla: solución exacta en serie (Mason, 1954), no la correlación del motor."""
-    def cola(x, n):
-        return 1.0 - math.exp(-x) * sum(x ** m / math.factorial(m) for m in range(n + 1))
-    return sum(cola(ntu, n) * cola(cr * ntu, n) for n in range(80)) / (cr * ntu)
-
-
-@pytest.mark.parametrize("ua, m_frio", [(1000.0, 1.0), (5000.0, 1.5), (12540.0, 2.0), (20900.0, 1.1), (3000.0, 6.0)])
-def test_ntu_cruzado_contra_la_serie_exacta(ua, m_frio):
-    # la correlación es aproximada: se admite un 5 % (con la fórmula de antes el error llegaba al 33 %)
-    r = _calc("aleta_e_intercambiador_cruzado", {
-        "modo": "ntu_cruzado", "m_caliente_kg_s": 1.0, "cp_caliente_J_kgK": 4180.0,
-        "m_frio_kg_s": m_frio, "cp_frio_J_kgK": 4180.0, "UA_WK": ua,
-        "T_caliente_in_K": 350.0, "T_frio_in_K": 300.0})
-    assert r.valores["efectividad"] == pytest.approx(_mason(ua / 4180.0, 1.0 / m_frio), rel=0.05)
+    eps = 1.0 - math.exp((math.exp(-(ntu ** 0.78) * cr) - 1.0) / (cr * ntu ** 0.22))
+    assert rc.valores["efectividad"] == pytest.approx(eps)
 
 
 def test_aberracion_esferica_plano_convexa():

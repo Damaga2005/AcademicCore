@@ -330,7 +330,7 @@ class EjerciciosPanel(QWidget):
             lineas += ["", "Pistas:"] + [f"• {m}" for m in r["pistas"]]
         if r["pendiente_revision"]:
             lineas.append("Pendiente de revisión (no se pudo decidir): " + ", ".join(r["pendiente_revision"]))
-        lineas.append(f"\n{'Intento guardado.' if r['registrado'] else 'Intento no guardado en tu progreso (ejercicio no entregado por el generador); los fallos sí van al Cuaderno de errores.'}")
+        lineas.append(f"\n{'Intento guardado.' if r['registrado'] else 'Intento no guardado (ejercicio no entregado por el generador).'}")
         self.resultado.setPlainText("\n".join(lineas))
 
     def _proyecto(self):

@@ -31,13 +31,12 @@ def test_las_comprobaciones_van_aparte_y_los_indices_se_sustituyen():
         return calcular({"operacion": op, "entrada": copy.deepcopy(MUESTRAS[op])}).desarrollo().steps
 
     pasos = {s.label: s for s in desarrollo("integrar_aceleracion_1d")}
+    # a es resultado; h y el error de v solo sirven al sello
     assert "Cálculo de a" in pasos and "Cálculo de v" not in pasos  # v ya sale en la fórmula del motor
-    assert not [p for p in pasos if "vuelta" in p]                  # las cuentas de dentro de la comprobación no son del problema
-    # a es resultado; el paso h y la aceleración numérica solo sirven al sello
-    etiquetas = [s.label for s in desarrollo("dinamica_inversa_analitica")]
-    assert not [e for e in etiquetas if e.startswith("Cálculo de h")]
-    assert {"Comprobación: cálculo de h paso", "Comprobación: cálculo de aₙᵤₘ"} <= set(etiquetas)
-    assert etiquetas.index("Cálculo de a") < etiquetas.index("Comprobación: cálculo de h paso")
+    assert "Cálculo de h" not in pasos
+    assert {"Comprobación: cálculo de h", "Comprobación: cálculo de errorᵥ"} <= set(pasos)
+    etiquetas = [s.label for s in desarrollo("integrar_aceleracion_1d")]
+    assert etiquetas.index("Cálculo de a") < etiquetas.index("Comprobación: cálculo de h")
     # ts[-1] - ts[0] se escribe con sus números
     delta = next(s for s in desarrollo("analisis_datos_discretos_1d") if s.label == "Cálculo de Δtₜₒₜ")
     assert "10 - 0" in delta.latex
@@ -57,7 +56,7 @@ def test_la_pantalla_pliega_la_comprobacion(qtbot, monkeypatch):
     monkeypatch.setenv("ACORE_NO_WEBENGINE", "1")
     from academic_core.ui.physics_lab import VisorTrazaFisica
 
-    op = "dinamica_inversa_analitica"
+    op = "integrar_aceleracion_1d"
     traza = calcular({"operacion": op, "entrada": copy.deepcopy(MUESTRAS[op])}).desarrollo()
     visor = VisorTrazaFisica()
     qtbot.addWidget(visor)

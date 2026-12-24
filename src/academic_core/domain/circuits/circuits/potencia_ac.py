@@ -328,11 +328,6 @@ def calc_spwm(topologia: str, vdc: str, ma: str, mf: str, f1: str = "50 Hz", l: 
     MM = int(_num(m_max, "m_max"))
     if Vdc <= 0 or F1 <= 0 or not (0 < Ma <= 1) or Mf < 9 or MM < 1:
         raise EntradaInvalida("Vdc, f1 > 0, 0 < m_a ≤ 1 (zona lineal), m_f ≥ 9 entero y m_max ≥ 1")
-    if l is not None and c is not None:
-        L, C = _q(l, "H", "L"), _q(c, "F", "C")
-        R = _q(r, "ohm", "R") if r is not None else None
-        if min(L, C) <= 0 or (R is not None and R <= 0):
-            raise EntradaInvalida("L, C, R > 0")
     tr = Traza()
     pi = decimal_pi()
     with con_precision():
@@ -368,6 +363,10 @@ def calc_spwm(topologia: str, vdc: str, ma: str, mf: str, f1: str = "50 Hz", l: 
         thd_exacta = None if vrms2 is None else decimal_sqrt(vrms2 / (V1 * V1 / 2) - 1)
         fc = att = None
         if l is not None and c is not None:
+            L, C = _q(l, "H", "L"), _q(c, "F", "C")
+            R = _q(r, "ohm", "R") if r is not None else None
+            if min(L, C) <= 0 or (R is not None and R <= 0):
+                raise EntradaInvalida("L, C, R > 0")
             fc = 1 / (2 * pi * decimal_sqrt(L * C))
             def H(h):
                 w = 2 * pi * F1 * h
@@ -382,8 +381,8 @@ def calc_spwm(topologia: str, vdc: str, ma: str, mf: str, f1: str = "50 Hz", l: 
             thd_filtrada = None
         tr.anade("fundamental", "V_o1 = m_a·V_dc/2 | m_a·V_dc", despues=f"V_o1 (pico) = {V1} V, teórico {vo1_teor} V",
                  motivo="en la zona lineal la fundamental es proporcional al índice de modulación")
-        tr.anade("armonicos", "h = m·m_f ± n", despues="amplitudes: " + "; ".join(f"V_{h} = {v} V" for h, v in sorted(sorted(arm.items(), key=lambda x: -abs(x[1]))[:6])),
-                 motivo="la energía está en torno a los múltiplos de la portadora, lejos de la fundamental")
+        tr.anade("armonicos", "h = m·m_f ± n", despues=f"armónicos principales: {dict(list(arm.items())[:6])}",
+                 motivo="la energía está en torno a las múltiplos de la portadora, lejos de la fundamental")
     # segundo camino: serie doble de Fourier con Bessel, A_mn = (4V₀/(mπ))·J_n(mπm_a/2)·sen((m+n)π/2)
     ok, det = True, ""
     with con_precision():
@@ -409,7 +408,7 @@ def calc_spwm(topologia: str, vdc: str, ma: str, mf: str, f1: str = "50 Hz", l: 
         det += f"; {len(comp)} armónicos de portadora/bandas laterales coinciden con Bessel (desviación máx. {peor:.3e} V)"
     return _res(calc, "serie doble de Fourier de SPWM",
                 {"topologia": top, "Vo1": V1, "Vo1_teorica": vo1_teor, "armonicos": arm, "THD": thd,
-                 "THD_exacta": thd_exacta, "THD_filtrada": thd_filtrada, "fc": fc, "atenuacion": att, "Vrms_total": None if vrms2 is None else decimal_sqrt(vrms2),
+                 "THD_exacta": thd_exacta, "THD_filtrada": thd_filtrada, "fc": fc, "atenuacion": att, "Vrms_total": vrms2,
                  "mf": Mf, "ma": Ma},
                 f"{top}, Vdc={vdc}, ma={ma}, mf={mf}", tr, ok, det, "V",
                 hipotesis=("zona lineal m_a ≤ 1", "muestreo natural", "sin tiempo muerto"))

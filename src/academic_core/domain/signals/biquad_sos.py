@@ -637,7 +637,7 @@ class CodeGenerator:
             # CMSIS-DSP order: {b0, b1, b2, a1, a2} with a1, a2 negated in some versions,
             # or standard: {b0, b1, b2, -a1, -a2}
             coeff_lines.append(
-                f"    /* Stage {i + 1} */ {s.b0:+.8e}f, {s.b1:+.8e}f, {s.b2:+.8e}f, {-s.a1:+.8e}f, {-s.a2:+.8e}f,"
+                f"    /* Stage {i + 1} */ {s.b0:+.8f}f, {s.b1:+.8f}f, {s.b2:+.8f}f, {-s.a1:+.8f}f, {-s.a2:+.8f}f,"
             )
         coeffs_str = "\n".join(coeff_lines) if coeff_lines else "    0.0f, 0.0f, 0.0f, 0.0f, 0.0f"
 
@@ -648,7 +648,7 @@ class CodeGenerator:
 #include "arm_math.h"
 
 #define {filter_name.upper()}_NUM_STAGES {num_sec}
-#define {filter_name.upper()}_GAIN {cascade.gain:.8e}f
+#define {filter_name.upper()}_GAIN {cascade.gain:.8f}f
 
 static const float32_t {filter_name}_coeffs[{num_decl * 5}] = {{
 {coeffs_str}
@@ -678,7 +678,7 @@ static inline void {filter_name}_process(const float32_t *src, float32_t *dst, u
         sec_inits = []
         for i, s in enumerate(cascade.sections):
             sec_inits.append(
-                f"    {{{s.b0:+.8e}f, {s.b1:+.8e}f, {s.b2:+.8e}f, {s.a1:+.8e}f, {s.a2:+.8e}f, 0.0f, 0.0f}}"
+                f"    {{{s.b0:+.8f}f, {s.b1:+.8f}f, {s.b2:+.8f}f, {s.a1:+.8f}f, {s.a2:+.8f}f, 0.0f, 0.0f}}"
             )
         inits_str = ",\n".join(sec_inits) if sec_inits else "    {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}"
 
@@ -701,7 +701,7 @@ typedef struct {{
 }} {filter_name}_t;
 
 static inline void {filter_name}_reset({filter_name}_t *filter) {{
-    filter->gain = {cascade.gain:.8e}f;
+    filter->gain = {cascade.gain:.8f}f;
     filter->num_stages = {num_sec};
     BiquadSection_t defaults[{num_decl}] = {{
 {inits_str}

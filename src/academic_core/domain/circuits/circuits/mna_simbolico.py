@@ -896,7 +896,7 @@ def transferencia_mna(circuito: Circuit, entrada: str, salida: str, comun: str,
         return InformeSimbolico("UNSUPPORTED", None,
                                 f"el MNA simbólico no cuadra con el motor: {comprobacion}",
                                 pasos, comprobacion)
-    return InformeSimbolico("SOLVED", ast, texto(ast), pasos, comprobacion, num=num, den=den)
+    return InformeSimbolico("SOLVED", ast, texto(ast), pasos, comprobacion)
 
 
 # --------------------------------------------------------------------------- #

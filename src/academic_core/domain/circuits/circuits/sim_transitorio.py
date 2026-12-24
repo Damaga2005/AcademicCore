@@ -806,19 +806,11 @@ class _Perezoso(dict):
         return [self._dec(k) for k in self.keys()]
 
 
-#: por debajo de esto una traza es cero (al comparar con la tolerancia del pico)
-PICO_MINIMO = Decimal("1e-12")
-
-
-def compara(r1: dict, r2: dict, nudo: str, al_pico: bool = False) -> Decimal:
-    """Peor diferencia (en unidades de la tolerancia) en los instantes comunes.
-
-    `al_pico`: la tolerancia es 10⁻³ del pico de la traza en toda ella. La de siempre es relativa a cada
-    instante y, donde una senoidal cruza por cero, exige 10⁻⁶ del pico: para una gráfica no hace falta."""
+def compara(r1: dict, r2: dict, nudo: str) -> Decimal:
+    """Peor diferencia (en unidades de la tolerancia) en los instantes comunes."""
     d2 = dict(zip(r2["tiempos"], r2["nudos"][nudo]))
     y1 = r1["nudos"][nudo]
-    pico = max(abs(y) for y in y1)
-    escala = max(Decimal(1), pico)
+    escala = max(Decimal(1), max(abs(y) for y in y1))
     peor = Decimal(0)
     comunes = 0
     for t, a in zip(r1["tiempos"], y1):
@@ -826,8 +818,7 @@ def compara(r1: dict, r2: dict, nudo: str, al_pico: bool = False) -> Decimal:
         if b is None:
             continue
         comunes += 1
-        tol = REL_SEGUNDO * max(pico, PICO_MINIMO) if al_pico else \
-            REL_SEGUNDO * max(abs(a), abs(b)) + ABS_SEGUNDO * escala
+        tol = REL_SEGUNDO * max(abs(a), abs(b)) + ABS_SEGUNDO * escala
         peor = max(peor, abs(a - b) / tol)
     if comunes < 2:
         raise InvarianteRota("el segundo camino no comparte instantes con el primero")
@@ -1284,8 +1275,7 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
             raise EntradaInvalida("régimen permanente: paso fijo y sin inicio ni ic propios "
                                   "(el estado inicial lo busca el disparo)")
         tstop = Decimal(str(params["estacionario"]))
-        # ``semilla_disparo``: estado de partida (el punto de trabajo, p. ej.); sin él, unos periodos desde reposo
-        pss = estacionario(circuito, tstop, metodo=metodo, h=h, motor=motor, semilla=params.get("semilla_disparo"),
+        pss = estacionario(circuito, tstop, metodo=metodo, h=h, motor=motor,
                            max_iter=int(params.get("max_iter_disparo", MAX_ITER_DISPARO)))
         ic = {k: str(v) for k, v in pss["estado"].items()}
         ic.update(pss["lineas"])
@@ -1319,12 +1309,7 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
     else:
         r2 = integra(circuito, h=r1["h"] / 2, **kw)
         segundo = f"{metodo} contra {metodo}/2" if metodo != "TR" else "TR contra TR/2"
-    al_pico = params.get("tolerancia", "instante") == "pico"
-    peor = compara(r1, r2, nudo, al_pico)
-    for otro in params.get("sondas", ()):              # varias trazas a la vez: la peor manda
-        if otro not in r1["nudos"]:
-            raise EntradaInvalida(f"sin trayectoria de {otro}")
-        peor = max(peor, compara(r1, r2, otro, al_pico))
+    peor = compara(r1, r2, nudo)
     if r1["celdas"]:
         # líneas con distorsión partidas en N celdas: otro camino con 2N (su
         # régimen permanente propio si lo hay), que mide el error de la partición
@@ -1356,7 +1341,7 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
                 "hacer: Euler hacia atrás (BE) o Gear (BDF2), o un paso menor (§8.14)",
                 arreglos=arreglo_osc)
         raise InvarianteRota(f"{segundo}: difieren {peor} veces la tolerancia "
-                             + ("(10⁻³ del pico)" if al_pico else "(10⁻³ relativo + 10⁻⁶·máx(1, pico))"))
+                             f"(10⁻³ relativo + 10⁻⁶·máx(1, pico))")
     traza.anade("VERIFY", "TRAN", segundo,
                 despues=f"peor diferencia = {peor:.3g} × tolerancia",
                 motivo="el refinamiento confirma la convergencia")

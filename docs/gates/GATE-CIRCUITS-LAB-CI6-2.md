@@ -45,7 +45,7 @@ Análisis nuevos en `corre`: `TF`, `LAZO`, `OBJETIVO`, `OPTIM`, `NOISE`.
 | D1 | `corre("TRAN")` rehusaba una rampa PWL desde 0 V: el segundo camino era puramente relativo (0,39 mV contra 0,39 mV) | `test_rampa_pwl_con_el_paso_por_defecto_el_caso_original` (mutación M2 detectada) |
 | D2 | el paso que acababa en un flanco usaba el valor de **después** del flanco | `test_flanco_del_pulso_en_un_instante_que_no_es_multiplo_de_h` (M1) |
 | D3 | `corre("OP")` rehusaba **cualquier** circuito con C o L («hay reactivos») | `test_op_con_condensador_y_bobina_usa_el_equivalente_en_continua` |
-| D4 | el elector automático de CI-1 escoge serie-paralelo y falla con una R colgante; CI-6 reintenta por MNA (el defecto de CI-1 queda como tarea aparte) | `test_op_con_resistencias_colgantes` (2026-12-22: el elector ya va directo al MNA; no hay reintento) |
+| D4 | el elector automático de CI-1 escoge serie-paralelo y falla con una R colgante; CI-6 reintenta por MNA (el defecto de CI-1 queda como tarea aparte) | `test_op_con_resistencia_colgante_se_reintenta_por_mna` |
 | D5 | el método MNA de CI-1 devolvía como «exactas» fracciones sacadas de un Decimal de 28 cifras (−47/11 → …273/10²⁷), y el sello las aceptaba; ahora toma la solución exacta que el motor ya calculaba | corpus `op-amp inversor 1` |
 | D6 | el OP lineal convertía las tensiones con el contexto de 28 cifras | corpus (`cerca` a 10⁻⁴⁰) |
 | D7 | `corre("AC")` rompía cuando el motor devolvía un complejo racional exacto (red resistiva) | corpus `inversor en alterna` |

@@ -29,7 +29,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
-from fractions import Fraction
 
 from academic_core.domain.entities import DomainError
 from academic_core.domain.grading import PASS_MARK, SCHEME_RULES, Aggregate, Scored, aggregate
@@ -290,58 +289,3 @@ def required_score(scheme: AssessmentScheme, target: Decimal = PASS_MARK) -> Dec
     points = sum((i.weight * i.score for i in eff if i.score is not None), Decimal(0))
     from academic_core.domain.grading import _q2
     return _q2((Decimal(target) * total - points) / pending)
-
-
-@dataclass(frozen=True)
-class Leaf:
-    """One gradable test with its real share of the whole subject (0..1)."""
-    component: AssessmentComponent
-    block_id: str
-    share: Fraction
-
-
-@dataclass(frozen=True)
-class Standing:
-    """Points out of 10 already decided, test by test.
-
-    Unlike ``required_score`` (Gestion parity, where a block with one mark counts as
-    fully evaluated), the unmarked tests of a half-done block are still pending here,
-    so ``required`` is the mean that really reaches ``target``."""
-    obtained: Fraction
-    evaluated: Fraction
-    pending: Fraction
-    target: Fraction
-
-    @property
-    def lost(self) -> Fraction:
-        return self.evaluated - self.obtained
-
-    @property
-    def mean(self) -> Fraction | None:
-        return self.obtained * 10 / self.evaluated if self.evaluated else None
-
-    @property
-    def required(self) -> Fraction | None:
-        """Mean needed on everything pending; > 10 is unreachable, <= 0 already reached."""
-        return (self.target - self.obtained) * 10 / self.pending if self.pending else None
-
-
-def leaves(scheme: AssessmentScheme) -> list[Leaf]:
-    total = sum((Fraction(i.weight) for i in (*scheme.components, *scheme.blocks)), Fraction(0))
-    if total <= 0:
-        return []
-    out = [Leaf(c, "", Fraction(c.weight) / total) for c in scheme.loose()]
-    for b in scheme.ordered_blocks():
-        inner = sum((Fraction(c.weight) for c in b.members()), Fraction(0))
-        if inner > 0:
-            out += [Leaf(c, b.stable_id, Fraction(b.weight) / total * Fraction(c.weight) / inner)
-                    for c in b.members()]
-    return out
-
-
-def standing(scheme: AssessmentScheme, target: Decimal = PASS_MARK) -> Standing:
-    marked = [x for x in leaves(scheme) if x.component.score is not None]
-    evaluated = sum((x.share * 10 for x in marked), Fraction(0))
-    # a block without tests, or a scheme without weights, stays pending
-    return Standing(sum((x.share * Fraction(x.component.score) for x in marked), Fraction(0)),
-                    evaluated, 10 - evaluated, Fraction(target))

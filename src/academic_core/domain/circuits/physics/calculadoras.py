@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import math
 
-import re
 from typing import Any, Callable
 
 from academic_core.errors import AcademicCoreError
@@ -32,7 +31,6 @@ from academic_core.domain.circuits.physics import (  # noqa: F401  (registran su
     segundos_ondas_planas,
     segundos_oscilaciones_medidas,
     segundos_optica_mecanica,
-    segundos_otros_modos,
     segundos_solido_energia,
     segundos_termo,
     segundos_termo_balances,
@@ -54,7 +52,6 @@ from academic_core.domain.circuits.physics import (
     mecanica_avanzada,
     niveles_moleculares,
     optica_trazado,
-    seidel,
     particulas_reacciones,
     problemas_clasicos,
     materiales_avanzados,
@@ -468,10 +465,10 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "oscilador_cuantico_armonico": cuantica_estados.oscilador_cuantico_armonico,
     "dinamica_inversa_fuerza_variable": mecanica_avanzada.dinamica_inversa_fuerza_variable,
     "dinamica_inversa_analitica": mecanica_avanzada.dinamica_inversa_analitica,
-    "seidel_desde_traza_paraxial": seidel.seidel_desde_traza_paraxial,
-    "seidel_desde_geometria": seidel.seidel_desde_geometria,
-    "seidel_con_stop_desplazado": seidel.seidel_con_stop_desplazado,
-    "seidel_stop_desde_posicion": seidel.seidel_stop_desde_posicion,
+    "seidel_desde_traza_paraxial": optica_trazado.seidel_desde_traza_paraxial,
+    "seidel_desde_geometria": optica_trazado.seidel_desde_geometria,
+    "seidel_con_stop_desplazado": optica_trazado.seidel_con_stop_desplazado,
+    "seidel_stop_desde_posicion": optica_trazado.seidel_stop_desde_posicion,
     "trazado_optico_completo": optica_trazado.trazado_optico_completo,
     "trazado_optico_conico": optica_trazado.trazado_optico_conico,
     "sensibilidad_tolerancias_optica": optica_trazado.sensibilidad_tolerancias_optica,
@@ -516,15 +513,13 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
 }
 
 
-#: lo que dice ``math`` cuando el argumento no vale (el texto cambia con la versión de Python)
-_DOMINIO = re.compile(r"math domain error|expected a (?:non|pos|finite|number)")
-
-
 _CAUSAS: tuple[tuple[type[BaseException], str], ...] = (
     (ZeroDivisionError, "los datos llevan a una división por cero (¿alguna magnitud nula?)"),
     (ArithmeticError, "los datos dan un número demasiado grande para calcularlo"),
+    (KeyError, "falta un dato o un nombre no es uno de los admitidos"),
     (IndexError, "faltan elementos en alguna lista de datos"),
     (TypeError, "algún dato no tiene el tipo esperado (número, texto o lista)"),
+    (ValueError, "algún dato está fuera del dominio de la fórmula (¿signo o rango?)"),
 )
 
 
@@ -535,13 +530,6 @@ def _ejecutar(op: str, fn: Callable[..., dict[str, Any]], entrada: dict[str, Any
         res = fn(entrada, traza)
     except AcademicCoreError:
         raise
-    except ValueError as exc:
-        if type(exc) is ValueError and _DOMINIO.search(str(exc)):   # se dice qué dato es negativo
-            negativos = ", ".join(f"«{k}»" for k, v in entrada.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and v < 0)
-            raise error("DOMAIN", "con esos datos sale la raíz o el logaritmo de un número negativo" + (f"; es negativo {negativos}" if negativos else "")) from exc
-        raise error("DOMAIN", f"«{op}»: algún dato está fuera del dominio de la fórmula (¿signo o rango?) [{exc}]") from exc
-    except KeyError as exc:                                 # un dato leído sin ``req``
-        raise error("MISSING_INPUT", f"falta el dato «{exc.args[0]}»") from exc
     except tuple(tipo for tipo, _ in _CAUSAS) as exc:
         causa = next(texto for tipo, texto in _CAUSAS if isinstance(exc, tipo))
         raise error("DOMAIN", f"«{op}»: {causa} [{type(exc).__name__}: {exc}]") from exc

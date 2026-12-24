@@ -81,18 +81,19 @@ def test_una_resistencia_adaptada_no_refleja():
     assert r.reciproca
 
 
-def test_una_impedancia_serie_pura_se_verifica_por_y():
+def test_una_impedancia_serie_pura_sale_de_y_y_queda_sin_verificar():
     # una sola R entre las dos puertas y nada a masa: con la puerta 2 en
-    # abierto no circula corriente, así que Z no existe. La ABCD sí (A = 1, B = R,
-    # C = 0, D = 1): S sale de ella y se comprueba por la matriz Y
+    # abierto la corriente de prueba no tiene retorno, así que ni la ABCD ni Z
+    # se pueden medir; S sale de Y y el punto se declara sin segundo camino
     # (R2 solo hace que la masa «0» exista)
     c = Circuit("serie")
     c.add(Component("R1", "R", q("50 ohm"), {"1": "a", "2": "b"}))
     c.add(Component("R2", "R", q("1 ohm"), {"1": "x", "2": "0"}))
     r = parametros_s(c, ("a", "0"), ("b", "0"), [D("1e3")])
     p = r.puntos[0]
-    assert r.status == "SOLVED" and r.avisos == ()
-    assert p.segundo == "Y" and p.desviacion < D("1e-40")
+    assert r.status == "UNVERIFIED"
+    assert p.segundo == "" and p.desviacion is None
+    assert any("matriz Y" in a for a in r.avisos)
     # S de una impedancia serie Z: S11 = Z/(Z + 2Z0), S21 = 2Z0/(Z + 2Z0)
     assert abs(_c(p.s11) - 50 / 150) < 1e-25 and abs(_c(p.s21) - 100 / 150) < 1e-25
 

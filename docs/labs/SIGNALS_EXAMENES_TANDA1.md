@@ -37,9 +37,9 @@ Inventario por PDF (E = enunciado presente, S = solución oficial presente en el
   ak≠0 solo impar → potencia previa en `test_es12` previo (con f0=50 Hz escalada);
   **ES-42** lo ata al enunciado real (5 kHz) y aserta los coeficientes de la puerta.
 - Ej3 FDM (Bxi=20kHz, f1≥B, f2≥3B): Ej3.4 oficial fm≥120 kHz por condición de
-  portadora 3B/fm≤1/2. **Corregido el 2026-12-23**: el motor coincide, porque f2 cae en fm/2 y
-  sus dos copias son la misma. **ES-43** daba 120 kHz por no válido y apuntaba el criterio
-  oficial como incompleto: el error era nuestro. Ej3.9: L=55 oficial; motor: intervalo [55,57] ∋ 55.
+  portadora 3B/fm≤1/2; bandas completas del motor: 120 kHz **no** válido (banda
+  superior 80 kHz > Nyquist 60 kHz), 160 kHz válido → **ES-43** documenta el criterio
+  oficial como incompleto. Ej3.9: L=55 oficial; motor: intervalo [55,57] ∋ 55.
   Ej3.8 (F1=1/6) y Ej3.10 (A1≈4, A2≈2 desde el pico 54 de la figura 3.3):
   **parcial** — el motor lee tonos en 0.104/0.230/0.771/0.896; F1 exige el offset
   1/16 de la estructura de modulación (paso de solución, no se aserta).
@@ -118,9 +118,8 @@ Inventario por PDF (E = enunciado presente, S = solución oficial presente en el
 
 - En este alcance: 11 exámenes únicos (12 PDF), ~30 ejercicios inventariados arriba.
 - Resuelto por el motor y coincidente con la oficial: ES-41..ES-62 (22 tests), con
-  3 discrepancias oficiales asertadas como errata/criterio incompleto
-  (2025 Ej1.7, 2021-06 Ej2 lista bk, 2023-05-31 Ej3.3c Tw). Eran 4: la de 2025 Ej3.4 era
-  un fallo del motor, corregido el 2026-12-23.
+  4 discrepancias oficiales asertadas como errata/criterio incompleto
+  (2025 Ej1.7, 2025 Ej3.4, 2021-06 Ej2 lista bk, 2023-05-31 Ej3.3c Tw).
 - Ya cubierto antes de la tanda: reverberador/cancelador 2025, potencia del
   rectificador 2025, duración efectiva/ganancias 2022 Ej1, D/A 2022 Ej2 (tipo ES-15).
 - Parcial o no soportado (registrado, no contado como resuelto): Ej1 de 2024 (figura),

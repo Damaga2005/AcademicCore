@@ -5,7 +5,6 @@ Capa 224: módulo extraído de aero_advanced.py por tema (ver AGENTS.md, «Modul
 
 from __future__ import annotations
 
-from academic_core.ui import theme
 import ast
 import dataclasses
 import importlib

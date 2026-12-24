@@ -86,8 +86,6 @@ class ExportSeries:
     interval_weeks: int = 1
     location: str = ""
     prefix: str = ""
-    skipped: tuple[date, ...] = ()  # regular days without class
-    extra: tuple[date, ...] = ()    # days that follow this weekday's timetable
 
 
 def export_calendar(tasks: list[ExportTask], series: list[ExportSeries], *,
@@ -120,8 +118,6 @@ def export_calendar(tasks: list[ExportTask], series: list[ExportSeries], *,
         out += ["BEGIN:VEVENT", f"UID:{s.uid}@academiccore.local", f"DTSTAMP:{dtstamp}",
                 f"DTSTART:{d}T{_hhmmss(s.start)}", f"DTEND:{d}T{_hhmmss(s.end)}", rule,
                 "SUMMARY:" + escape(f"{s.prefix} · {s.title}" if s.prefix else s.title)]
-        out += [f"{name}:{d.strftime('%Y%m%d')}T{_hhmmss(s.start)}"
-                for name, days in (("EXDATE", s.skipped), ("RDATE", s.extra)) for d in days]
         if s.location:
             out.append("LOCATION:" + escape(s.location))
         out.append("END:VEVENT")

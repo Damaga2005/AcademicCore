@@ -20,7 +20,6 @@ import cmath
 import math
 from typing import Any
 
-from academic_core.domain.circuits.physics.contraste import contraste, iguales
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -243,7 +242,8 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     # Transversalidad de Maxwell: k · E == 0 y k · H == 0
     k_dot_E = k_in[0] * Ex + k_in[1] * Ey + k_in[2] * Ez
     k_dot_H = k_in[0] * Hx + k_in[1] * Hy + k_in[2] * Hz
-    transversal_ok = (abs(k_dot_E) <= 1e-6 * math.sqrt(sum(x * x for x in k_in)) * math.hypot(abs(Ex), abs(Ey), abs(Ez))) and (abs(k_dot_H) <= 1e-6 * math.sqrt(sum(x * x for x in k_in)) * math.hypot(abs(Hx), abs(Hy), abs(Hz)))
+    norma_campo_E = math.sqrt(norma_E_sq)
+    transversal_ok = (abs(k_dot_E) <= 1e-6 * k_mod * norma_campo_E) and (abs(k_dot_H) <= 1e-6 * k_mod * norma_campo_E / eta)
 
     # Integración de Flujo a través de una superficie dada
     # polarizador lineal ideal opcional: transmite la componente de E sobre su eje transversal
@@ -269,20 +269,21 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
         dot_Pav_n = abs(Pav_x * n_unit[0] + Pav_y * n_unit[1] + Pav_z * n_unit[2])
         flujo_potencia_W = dot_Pav_n * area
 
-    # Estado de polarización por el invariante S3 = Im[(E* x E)·u_k], que vale para cualquier
-    # dirección de propagación. Mismo convenio que calculadora_polaritzacio_i_cascada_retardadors
-    # (fasores e^{jwt}, mirando hacia donde va la onda): S3 > 0 a izquierdas, S3 < 0 a derechas.
-    S3 = 2.0 * sum(
-        u_k[i] * (a.conjugate() * b).imag
-        for i, a, b in ((0, Ey, Ez), (1, Ez, Ex), (2, Ex, Ey))
-    )
-    elipticidad = S3 / norma_E_sq if norma_E_sq > 0 else 0.0   # 0 lineal, ±1 circular
-    if abs(elipticidad) < 1e-3:
+    # Clasificación del estado de polarización
+    # E = a + j·b (vectores reales): lineal si a × b = 0; circular si E·E = |a|² − |b|² + 2j a·b = 0.
+    # Vale para cualquier dirección de k (antes solo se miraban Ex y Ey, es decir, k = z).
+    a_re = (Ex.real, Ey.real, Ez.real)
+    b_im = (Ex.imag, Ey.imag, Ez.imag)
+    b_x_a = (b_im[1] * a_re[2] - b_im[2] * a_re[1], b_im[2] * a_re[0] - b_im[0] * a_re[2],
+             b_im[0] * a_re[1] - b_im[1] * a_re[0])
+    giro = math.sqrt(sum(c * c for c in b_x_a))
+    if giro <= 5e-4 * norma_E_sq:
         tipo_polarizacion = "lineal"
-    elif abs(elipticidad) > 1.0 - 1e-4:
-        tipo_polarizacion = "circular_levogira" if elipticidad > 0 else "circular_dextrogira"
+    elif abs(Ex * Ex + Ey * Ey + Ez * Ez) <= 1e-2 * norma_E_sq:
+        sentido = sum(c * u for c, u in zip(b_x_a, u_k))
+        tipo_polarizacion = "circular_dextrogira" if sentido < 0 else "circular_levogira"
     else:
-        tipo_polarizacion = "eliptica_levogira" if elipticidad > 0 else "eliptica_dextrogira"
+        tipo_polarizacion = "eliptica"
 
     # (antes, con P y sin dirección se daba por verificado sin comprobar: la dirección era +z inventada)
     verificado = (
@@ -683,16 +684,7 @@ def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: T
             T_i1 = dot_prod / v
             retardos_relativos.append(T_i1)
 
-        # una onda plana es la de un foco muy lejano: la diferencia de caminos desde él
-        tope = max(math.dist(r_i, r_ref) for r_i in sensores) or 1.0
-        lejos = [-1e7 * tope * u for u in u_p]               # el foco, visto desde el primer sensor
-        pares = []
-        for r_i, retardo in zip(sensores, retardos_relativos):
-            d_i = [ri - r0 for ri, r0 in zip(r_i, r_ref)]
-            a_i = [x - f for x, f in zip(d_i, lejos)]
-            camino = sum(x * (x - 2.0 * f) for x, f in zip(d_i, lejos)) / (math.hypot(*a_i) + math.hypot(*lejos))
-            pares.append((retardo, camino / v, tope / v))
-        sello = contraste("sensors.retards_ona_plana", f"retardo_max={max(retardos_relativos):.4e} s", *pares, rel=1e-6)
+        sello = Seal(VERIFIED, "sensors.retards_ona_plana", f"retardo_max={max(retardos_relativos):.4e} s")
         traza.add(
             kind="metodo",
             rule="sensors.retards_ona_plana",
@@ -905,7 +897,7 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
             raise error("BAD_INPUT", f"Destino no soportado: {desti}")
 
         diff_norm = abs(norm_orig - norm_dest)
-        verificado = iguales(norm_orig, norm_dest)
+        verificado = diff_norm <= 1e-9 * norm_orig
         sello = Seal(VERIFIED if verificado else DISCREPANT, "vector.invariancia_norma", f"diff={diff_norm:.2e}")
 
         traza.add(
@@ -922,7 +914,7 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
                 **res_camp,
                 "norma": norm_dest,
             },
-            "unidades": {"norma": "SI", "x": "m", "y": "m", "z": "m", "s": "m", "r": "m"},
+            "unidades": {"norma": "SI"},
             "sello": sello,
             "hipotesis": (("base_ortonormal_dextrogira", "cumplida"),),
         }

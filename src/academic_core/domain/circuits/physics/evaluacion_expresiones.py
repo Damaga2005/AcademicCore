@@ -74,9 +74,7 @@ def _valor(n: ast.AST, a: dict[str, Any]) -> Any:
             args.extend(_valor(x.value, a)) if isinstance(x, ast.Starred) else args.append(_valor(x, a))
         return _valor(n.func, a)(*args, **{k.arg: _valor(k.value, a) for k in n.keywords})
     if isinstance(n, (ast.Tuple, ast.List)):
-        elementos: list[Any] = []
-        for x in n.elts:
-            elementos.extend(_valor(x.value, a)) if isinstance(x, ast.Starred) else elementos.append(_valor(x, a))
+        elementos = [_valor(x, a) for x in n.elts]
         return tuple(elementos) if isinstance(n, ast.Tuple) else elementos
     if isinstance(n, ast.Dict):
         return {_valor(k, a): _valor(v, a) for k, v in zip(n.keys, n.values)}

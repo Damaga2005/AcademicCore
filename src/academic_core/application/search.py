@@ -10,8 +10,6 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from unicodedata import combining, normalize
 
-from academic_core.application.app_settings import AppSettings
-
 
 def norm(text: str) -> str:
     # F4.1 fix: the former ``c.iscombining()`` does not exist on str, so every
@@ -64,7 +62,7 @@ class SimpleSearchService(SearchService):
 
 @dataclass(frozen=True)
 class UnifiedHit:
-    kind: str  # subject|professor|task|project|project_file|milestone|note|link|document
+    kind: str  # subject|professor|task|milestone|note|link|document
     ref: str
     title: str
     subject_id: str = ""
@@ -73,25 +71,12 @@ class UnifiedHit:
 
 
 class UnifiedSearchService:
-    def __init__(self, academic, planning, material, personal, fts, projects=None):
+    def __init__(self, academic, planning, material, personal, fts):
         self.academic = academic
         self.planning = planning
         self.material = material
         self.personal = personal
         self.fts = fts
-        self.projects = projects  # para los archivos de cada proyecto
-
-    def _project_hits(self, q: str, subject_id: str) -> list[UnifiedHit]:
-        if not AppSettings(self.personal).get("search_projects"):
-            return []
-        mine = {p.stable_id: p for p in self.planning.all_projects() if subject_id in ("", p.subject_id)}
-        out = [UnifiedHit("project", p.stable_id, p.title, p.subject_id) for p in mine.values()
-               if q in norm(f"{p.title} {p.description}")]
-        for f in self.projects.files() if self.projects else ():
-            if f.project_id in mine and q in norm(f"{f.name} {f.caption} {' '.join(f.tags)}"):
-                p = mine[f.project_id]
-                out.append(UnifiedHit("project_file", f"{p.stable_id}|{f.id}", f"{f.name} · {p.title}", p.subject_id))
-        return out
 
     @staticmethod
     def _page_of(pages: list[tuple[int, str]], q: str) -> tuple[int | None, str]:
@@ -124,7 +109,6 @@ class UnifiedSearchService:
             if (not subject_id or t.subject_id == subject_id) and q in norm(
                     f"{t.title} {t.description}"):
                 hits.append(UnifiedHit("task", t.stable_id, t.title, t.subject_id))
-        hits += self._project_hits(q, subject_id)
         for m in self.personal.milestones():
             if (not subject_id or m.subject_id == subject_id) and q in norm(m.name):
                 hits.append(UnifiedHit("milestone", m.stable_id, m.name, m.subject_id))
@@ -136,14 +120,6 @@ class UnifiedSearchService:
             if (not subject_id or x.subject_id == subject_id) and q in norm(
                     f"{x.name} {x.kind} {x.provider}"):
                 hits.append(UnifiedHit("link", x.stable_id, x.name, x.subject_id))
-        return (hits + self.documents(query, limit, subject_id))[:limit]
-
-    def documents(self, query: str, limit: int = 50, subject_id: str = "") -> list[UnifiedHit]:
-        """Dentro de los documentos, con la página donde sale la frase entera si la hay."""
-        q = norm(query.strip())
-        if len(q) < 2:
-            return []
-        hits: list[UnifiedHit] = []
         docs = self.fts.search(query, subject=subject_id, limit=limit)
         ctx = self.material.search_context([d["stable_id"] for d in docs])
         for d in docs:
@@ -151,4 +127,4 @@ class UnifiedSearchService:
             page, snippet = self._page_of(pages, q)
             hits.append(UnifiedHit("document", d["stable_id"], d["title"],
                                    subs[0] if subs else "", snippet or d["snippet"], page))
-        return hits
+        return hits[:limit]

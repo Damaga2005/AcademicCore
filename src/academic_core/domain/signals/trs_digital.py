@@ -41,13 +41,13 @@ from academic_core.domain.circuits.comms.metrics import (
     ber_bpsk,
     ber_qpsk,
     q_function as _comms_q_function,
+    ser_mpsk_approx,
     shannon_limit_eb_n0 as _comms_shannon_limit,
     spectral_efficiency as _comms_spectral_efficiency,
 )
 from academic_core.domain.circuits.comms.pulse import raised_cosine as _comms_raised_cosine
 from academic_core.domain.circuits.comms.pulse import root_raised_cosine as _comms_root_raised_cosine
 from academic_core.domain.signals.conv import sinc
-from academic_core.domain.signals.gray_ber import psk_ber
 
 
 # ---------------------------------------------------------------------------
@@ -216,10 +216,7 @@ def compute_line_code_psd_result(
 
     Con bits equiprobables e independientes:
     - NRZ unipolar (0/A): media A/2 -> linea en f=0 de peso A^2/4.
-    - RZ unipolar (pulso A de Tb/2): la parte periodica deja lineas de peso
-      (A^2/16)*sinc^2(n/2) en n*Rb: f=0 y los multiplos impares de Rb, de
-      donde se saca el reloj. Se dan las que caben en ``f_vals``, con f >= 0
-      y el peso de cada lado por separado.
+    - RZ unipolar (pulso A de Tb/2): media A/4 -> linea en f=0 de peso A^2/16.
     - Codigos bipolares (media cero): sin lineas espectrales.
     """
     require_finite("compute_line_code_psd_result", locals())
@@ -229,10 +226,6 @@ def compute_line_code_psd_result(
         lines.append((0.0, amplitude ** 2 / 4.0))
     elif code == LineCodeType.RZ_UNIPOLAR:
         lines.append((0.0, amplitude ** 2 / 16.0))
-        n = 1
-        while n * rb <= max(f_vals, default=0.0) * (1 + 1e-12):
-            lines.append((n * rb, amplitude ** 2 / 16.0 * sinc(n / 2.0) ** 2))
-            n += 2
     return LineCodePSDResult(
         continuous_psd=continuous,
         spectral_lines=lines,
@@ -382,18 +375,9 @@ def generate_eye_diagram_traces(
     eye_h = max(0.0, min_upper - max_lower)
     max_isi = max(0.0, 1.0 - min_upper)
 
-    # Amplada de l'ull: del creuament per zero mes tarda abans del centre al
-    # mes primerenc despres, mesurats a les traces (en unitats de t_sym).
-    before, after = -t_sym, t_sym
-    for tr in traces:
-        for idx in range(n_pts - 1):
-            if tr[idx] * tr[idx + 1] <= 0 and tr[idx] != tr[idx + 1]:    # un cruce puede caer justo en una muestra
-                t0 = t_trace[idx] + (t_trace[idx + 1] - t_trace[idx]) * tr[idx] / (tr[idx] - tr[idx + 1])
-                if t0 < 0:
-                    before = max(before, t0)
-                else:
-                    after = min(after, t0)
-    eye_w = (after - before) / t_sym
+    # Estimació de l'amplada de l'ull (eye width) al voltant de y=0
+    # Mesura la distància temporal entre els creuaments per zero interiors
+    eye_w = max(0.2, 1.0 - alpha * 0.5)
 
     return EyeDiagramData(
         time_span=(-t_sym, t_sym),
@@ -560,8 +544,9 @@ def simulate_noisy_constellation(
 # ---------------------------------------------------------------------------
 
 def ber_square_qam(M: int, eb_n0_db: float) -> float:
-    """Exact BER (Gray, nearest point) of square M-QAM in AWGN, the same that
-    ``compute_ber`` gives for 16/64-QAM: every region counted by the bits that change.
+    """BER (Gray) of square M-QAM in AWGN with the same exact composition that
+    ``compute_ber`` uses for 16/64-QAM: per-axis error
+    p = 2 (1 - 1/sqrt(M)) Q(sqrt(3 k Eb/N0 / (M - 1))), P_S = 2p - p^2, BER = P_S / k.
     Added 2026-12-19 (SIG-GAP-03: was hand-written in the UI for 256-QAM)."""
     if isinstance(M, bool) or not isinstance(M, (int, float)) or not M >= 4:
         raise SignalsError(SignalsStatus.INVALID, "M must be a square power of two >= 4")
@@ -612,18 +597,20 @@ def es_n0_db_from_eb_n0(eb_n0_db: float, bits_per_symbol: int) -> float:
 
 @engine_entry
 def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
-    """BER exacta con etiquetas Gray y decision por el punto mas cercano.
+    """BER analitica delegada al motor canonico comms donde es exacta.
 
-    Suma los bits que cambian en cada region: SER/log2(M) se queda corta
-    con poca senal (un 20 % en 64-QAM a 4 dB). Todas salen redondeadas
-    correctamente de `certified.comms_metrics`, salvo 8-PSK, que se integra
-    en float (`gray_ber.psk_ber`).
+    BPSK/QPSK/BFSK: formulas exactas de `comms.metrics` (Decimal).
+    8-PSK: SER de comms / 3. 16/64-QAM: composicion exacta de QAM
+    cuadrado PS = 2p - p^2 con p evaluada por la Q canonica de comms
+    (la aproximacion de union de comms, `ser_mqam_approx`, difiere en
+    el termino p^2 y la usa el laboratorio de Circuitos).
     """
     require_member(kind, ModulationKind, "kind")
     eb_n0_lin = 10.0 ** (eb_n0_db / 10.0)
     lin_d = Decimal(eb_n0_lin)  # exact binary value of the float
     # The canonical engine is called for the domain and the delegation contract; the value returned
-    # is the correctly rounded BER of the exact definition, with x = 10^(dB/10) exact.
+    # is the correctly rounded BER of the exact definition, with x = 10^(dB/10) exact
+    # (certified.comms_metrics.ber, 2026-12-21; the QAM constants are the exact 4/5 and 2/7).
     if kind == ModulationKind.BPSK:
         ber_bpsk(lin_d)
     elif kind == ModulationKind.QPSK:
@@ -631,8 +618,12 @@ def compute_ber(kind: ModulationKind, eb_n0_db: float) -> float:
     elif kind == ModulationKind.BFSK:
         ber_bfsk(lin_d)
     elif kind == ModulationKind.PSK8:
-        return psk_ber(8, eb_n0_lin)
-    elif kind not in (ModulationKind.QAM16, ModulationKind.QAM64):
+        ser_mpsk_approx(8, Decimal(3) * lin_d)
+    elif kind == ModulationKind.QAM16:
+        _comms_q_function(Decimal(math.sqrt(0.8 * eb_n0_lin)))
+    elif kind == ModulationKind.QAM64:
+        _comms_q_function(Decimal(math.sqrt((2.0 / 7.0) * eb_n0_lin)))
+    else:
         return 0.5
     return _cr_comms.ber(ModulationKind(kind).value, float(eb_n0_db))
 

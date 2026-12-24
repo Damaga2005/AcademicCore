@@ -540,7 +540,7 @@ def _txt_tj(sol: dict) -> str:
     return ", ".join(f"Tj({r}) = {t:.6g} °C" for r, t in sol["tj"].items())
 
 
-def _dc_puntos_rapidos(circuito: Circuit, params: dict, grid, curvas: dict | None = None) -> list:
+def _dc_puntos_rapidos(circuito: Circuit, params: dict, grid) -> list:
     """Barrido DC en flotante por punto, con arranque en caliente entre puntos.
 
     Mismo contrato de reanudación que el exacto (`recorre` con huella): cada
@@ -570,8 +570,6 @@ def _dc_puntos_rapidos(circuito: Circuit, params: dict, grid, curvas: dict | Non
     hechos = recorre("DC", (circuit_digest(circuito), "rapido", params["barre"],
                             repr(valores), tuple(mira)),
                      len(valores), en_k, "DC rápido: punto")
-    if curvas is not None:
-        curvas.update({n: [h[i] for h in hechos] for i, n in enumerate(mira)})
     return [(valores[k], hechos[k][0]) for k in range(len(valores))]
 
 
@@ -586,8 +584,7 @@ def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from academic_core.domain.circuits.circuits.sim_transitorio import elige_motor
     motor_dc, _motivo_dc = elige_motor(circuito, params.get("motor", "auto"))
     if motor_dc == "rapido":
-        curvas: dict = {}
-        puntos = _dc_puntos_rapidos(circuito, params, grid, curvas)
+        puntos = _dc_puntos_rapidos(circuito, params, grid)
         traza.anade("SOLVE", "DC", f"barrido {params['barre']} ({len(puntos)} puntos)",
                     motivo="motor rápido flotante por punto (Newton con arranque "
                            "en caliente entre puntos de la rejilla)")
@@ -606,18 +603,15 @@ def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
             x = dict(p.parameters)[f"{params['barre']}.value"]
             y = p.observables[f"node_voltage:{params.get('mira', ['out'])[0]}"]
             puntos.append((x, y))
-        curvas = {n: [p.observables[f"node_voltage:{n}"] for p in res.points] for n in params.get("mira", ["out"])}
-    for otro in params.get("mira", ["out"])[1:]:
-        _extremos_contra_op(circuito, {**params, "mira": [otro]},
-                            [(puntos[k][0], curvas[otro][k]) for k in (0, -1)], f"barrido DC ({otro})")
     lineal = _extremos_contra_op(circuito, params, puntos, "barrido DC")
     traza.anade("VERIFY", "DC", "extremos contra OP" if lineal else
                 "extremos contra el OP no lineal en frío (KCL con ensamblado propio)",
                 motivo="dos MNA independientes no comparten error" if lineal else
                 "otro arranque (en frío y con rescates) y otra comprobación de Kirchhoff")
-    med = mide([p[0] for p in puntos], [p[1] for p in puntos]) if len(puntos) > 1 else {}
     return ResultadoSim(
-        "DC", puntos, params["barre"], "V", med | {"curvas": curvas}, "OP en extremos" if lineal else
+        "DC", puntos, params["barre"], "V", mide([p[0] for p in puntos],
+                                                [p[1] for p in puntos])
+        if len(puntos) > 1 else {}, "OP en extremos" if lineal else
         "OP no lineal en frío en los extremos",
         _digest(circuito.to_netlist(), "DC", params, puntos), traza)
 
@@ -735,7 +729,6 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         return _ac_rapido(circuito, params, freqs, traza)
     if {c.type.upper() for c in circuito.components} & {"D", "Q", "M", "J"}:
         return _ac_pequena_senal(circuito, params, freqs, traza)
-    circuito = _solo_fuente(circuito, src)
     d = ResponseDefinition(
         "transfer", (Endpoint("voltage", params["entrada"], "0"),
                      Endpoint("voltage", params["salida"], "0"), src))
@@ -793,20 +786,6 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", med,
         segundo, _digest(circuito.to_netlist(), "AC", params, puntos),
         traza)
-
-
-def _solo_fuente(circuito: Circuit, fuente: str) -> Circuit:
-    """H(f) es de una sola fuente: las demás se anulan y la pedida vale 1. Antes una segunda fuente entraba en
-    el contraste fasorial (que discrepaba) y con «AC 1» sin continua el barrido salía vacío."""
-    from academic_core.domain.circuits.ac.impedance import deactivate_sources
-    from academic_core.domain.circuits.units import Quantity
-    out = Circuit(circuito.name)
-    for c in deactivate_sources(circuito, keep=fuente):
-        if c.ref.upper() == fuente.upper():
-            c = Component(c.ref, c.type, Quantity(Decimal(1), c.value.unit), dict(c.pins), {}, dict(c.metadata or {}))
-        out.add(c)
-    out.nets.update(circuito.nets)
-    return out
 
 
 def _db_rapido(circuito: Circuit, params: dict, f_hz: Decimal) -> Decimal:
@@ -1240,9 +1219,9 @@ def _residuo_en_motor_ca(circuito: Circuit, fuente: str, sis, f_hz: Decimal) -> 
     d = sis.fuentes[fuente.upper()]
     escala = b[prob.vsource_index[next(r for r in prob.vsource_index
                                          if r.upper() == fuente.upper())]] if d[0] == "V" \
-        else next((s * b[prob.node_index[c.pins[p]]] for c in fresco.components
-                   if c.ref.upper() == fuente.upper() for p, s in (("+", 1), ("-", -1))
-                   if c.pins[p] in prob.node_index), None)      # con el «+» a masa se lee en el otro
+        else next((b[prob.node_index[c.pins["+"]]] for c in fresco.components
+                   if c.ref.upper() == fuente.upper() and c.pins["+"] in prob.node_index),
+                  None)
     if escala is None:
         raise InvarianteRota("contraste AC: no se lee la amplitud de la fuente")
     x = [0j] * prob.size
@@ -1285,10 +1264,6 @@ def _medidas_ac(circuito: Circuit, params: dict, freqs: list, traza: Traza,
         traza.anade("SOLVE", "AC", "métricas del Bode",
                     despues=str(sorted(k for k in med["metricas"])),
                     motivo="cruces refinados por bisección en log f con el motor de CA")
-    if params.get("cortes") and len(freqs) > 1:
-        med["cortes"] = sim_ac.cortes(h, freqs)
-        traza.anade("SOLVE", "AC", "cortes a 1/√2 del máximo", despues=str(med["cortes"]),
-                    motivo="refinados por bisección en log f")
     if params.get("zin"):
         med["zin"], med["zin_segundo"] = memo(
             lambda: ("Zin", repr(freqs)),
@@ -1454,8 +1429,6 @@ def _tran(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     ts, ys, extra, segundo, r = corre_tran(circuito, params, traza)
     med = mide(ts, ys)
     med.update(extra)
-    if params.get("sondas"):
-        med["sondas"] = {n: list(r["nudos"][n]) for n in params["sondas"]}
     ent = params.get("entrada_nudo")
     med["tiempo"] = mide_completo(
         ts, ys, t0=params.get("t0"), banda=params.get("banda", "0.02"),
@@ -1606,7 +1579,7 @@ def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
                               + (" cuando cada muestra es un transitorio (§19)"
                                  if tope == MAX_MC_TRANSITORIO else " (§19)"))
     if params.get("compara"):
-        t = sim_mc.compara(circuito, params["vars"], medida, n, semilla, lhs, params.get("limites"))
+        t = sim_mc.compara(circuito, params["vars"], medida, n, semilla, lhs)
         med = {"tabla": t["tabla"], "gum_u": t["gum_u"], "wca": t["wca"],
                "sensibilidades": t["sensibilidades"], "y_nominal": t["y_nominal"],
                **{k: v for k, v in t["mc"].items() if k not in ("muestras",)}}
@@ -1634,8 +1607,7 @@ def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 def _exacto(circuito: Circuit, nudo: str) -> Decimal:
     """Tensión de `nodo` por la tubería sellada de CI-1 (fracciones exactas)."""
     from academic_core.domain.circuits.circuits.solver import resolver_dc
-    from academic_core.domain.circuits.mna.analysis import dc_equivalent
-    v = resolver_dc(dc_equivalent(circuito)).solucion.tensiones[nudo]      # C abiertos y L en corto
+    v = resolver_dc(circuito).solucion.tensiones[nudo]
     return Decimal(v.numerator) / Decimal(v.denominator)
 
 

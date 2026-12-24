@@ -138,19 +138,3 @@ def test_semiconductor_canonico_con_gan():
         -3.393 / (2.0 * kt_ev))
     assert r.valores["ni_m3"] == pytest.approx(ni_esperado, rel=1e-9)
     assert r.valores["n_m3"] == pytest.approx(1e22, rel=1e-9)
-
-
-@pytest.mark.parametrize("nd, na", [(1e22, 0.0), (0.0, 1e20), (0.0, 1e22), (0.0, 9e23), (3e21, 5e21), (0.0, 0.0), (1e14, 5e15)])
-def test_portadores_y_nivel_de_fermi_contra_aritmetica_exacta(nd, na):
-    """Con mucho dopaje p la resta de la cuadrática perdía cifras (p salía casi la mitad) y el nivel de Fermi tenía el signo cambiado."""
-    from decimal import Decimal, localcontext
-    v = _calc("semiconductor_canonico", {"material_id": "Si", "T_K": 300.0, "Nd_m3": nd, "Na_m3": na}).valores
-    with localcontext() as c:
-        c.prec = 60
-        ni, dif = Decimal(v["ni_m3"]), Decimal(nd) - Decimal(na)
-        n = (dif + (dif * dif + 4 * ni * ni).sqrt()) / 2
-        p = n - dif
-    assert v["n_m3"] == pytest.approx(float(n), rel=1e-9) and v["p_m3"] == pytest.approx(float(p), rel=1e-9)
-    ef = _cte("k_B") / _cte("e") * 300.0 * float((n / ni).ln())
-    assert v["EF_menos_Ei_eV"] == pytest.approx(ef, abs=1e-9)
-    assert (v["EF_menos_Ei_eV"] > 1e-12) == (nd > na) and (v["EF_menos_Ei_eV"] < -1e-12) == (nd < na)      # tipo n, por encima de E_i

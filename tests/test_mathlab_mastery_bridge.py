@@ -136,11 +136,3 @@ def test_integracion_con_mastery_service(tmp_path):
     st2 = service.get_mastery("student-42", c_ref2)
     assert st2 is not None
     assert st2.beta > Decimal(1)
-
-
-def test_una_solucion_fraccionaria_no_se_pierde():
-    from dataclasses import replace
-
-    ex = replace(EJ.genera("ecuaciones", "media", 3), tipo="numero")
-    assert ejercicio_a_question(replace(ex, solucion="1/3")).answer_spec == {"expression": "1/3"}
-    assert ejercicio_a_question(replace(ex, solucion="1.5")).answer_spec == {"value": "1.5"}

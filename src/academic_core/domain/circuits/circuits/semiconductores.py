@@ -21,7 +21,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.circuits.circuits.calc_dispositivos import (
-    EPS0, K_B, Q_C, _canonica, _num, _q,
+    EPS0, K_B, Q_C, _num, _q,
 )
 from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
@@ -82,16 +82,17 @@ def _leer(txt, tabla: str, que: str) -> Decimal:
     """Valor en SI de ``«1350 cm2/Vs»``; sin unidad o con otra, se rechaza diciendo cuál."""
     if isinstance(txt, (bool, float)):
         raise EntradaInvalida(f"{que} llegó como {type(txt).__name__}; escríbelo como texto con unidad")
-    m = re.fullmatch(r"\s*" + _NUM + r"\s*(?![eE][-+]?\d)([^\s\d.,].*?)\s*", str(txt))
+    m = re.fullmatch(r"\s*" + _NUM + r"\s*(\S+)\s*", str(txt))
     if not m:
         raise EntradaInvalida(
             f"{que}: «{txt}» necesita valor y unidad ({', '.join(sorted(_TABLAS[tabla]))})")
-    unidades = {_canonica(u): f for u, (f, _si) in _TABLAS[tabla].items()}
-    if _canonica(m.group(2)) not in unidades:
+    unidad = m.group(2).lower().replace("·", "").replace(" ", "")
+    if unidad not in _TABLAS[tabla]:
         raise EntradaInvalida(
             f"{que}: unidad «{m.group(2)}» no válida; use {', '.join(sorted(_TABLAS[tabla]))} "
             f"(cuidado: cm²/V·s y m²/V·s difieren en 10⁴)")
-    return Decimal(m.group(1).replace(",", ".")) * unidades[_canonica(m.group(2))]
+    factor, _ = _TABLAS[tabla][unidad]
+    return Decimal(m.group(1).replace(",", ".")) * factor
 
 
 def _temperatura(txt, que: str) -> Decimal:
@@ -681,7 +682,7 @@ _EG_SI_V = Decimal("1.12")
 
 def calc_ruptura(na: str, nd: str, t: str = "300 K", n_miller: str = "3", tensiones=None):
     """Tipo de ruptura, ``V_BR(T)``, campo y ancho en la ruptura y factor de multiplicación."""
-    from academic_core.domain.circuits.circuits.dispositivos_ext import _ni
+    from academic_core.domain.circuits.circuits.calc_dispositivos import NI_SI_300
     calc = CALC["CI-CALC-ruptura"]
     Na_ = _leer(na, "concentracion", "Na")
     Nd_ = _leer(nd, "concentracion", "Nd")
@@ -695,7 +696,7 @@ def calc_ruptura(na: str, nd: str, t: str = "300 K", n_miller: str = "3", tensio
         n_ef = Na_ * Nd_ / (Na_ + Nd_)                          # m⁻³
         n_cm = n_ef / Decimal("1e6")
         vt = K_B * T / Q_C
-        vbi = vt * (Na_ * Nd_ / _ni(None, T) ** 2).ln()
+        vbi = vt * (Na_ * Nd_ / NI_SI_300 ** 2).ln()
         vbr300 = 60 * (Decimal("-0.75") * (n_cm / Decimal("1e16")).ln()).exp()
         if vbr300 < 4 * _EG_SI_V:
             tipo, tc = "Zener (efecto túnel)", Decimal("-5e-4")

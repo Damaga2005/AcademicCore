@@ -104,8 +104,7 @@ def test_simulation_report():
     # avisos e hipótesis desde la traza
     k = Circuit("rc")
     k.add(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}))
-    k.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "m"}))
-    k.add(Component("R2", "R", q("1 kohm"), {"1": "m", "2": "out"}))   # dos R colgantes: CI-1 falla y se reintenta
+    k.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}))
     k.add(Component("C1", "C", q("1 uF"), {"1": "out", "2": "0"}))
     op = corre(k, Analisis("OP"))
     assert any("equivalente en continua" in h for h in op.informe.hipotesis)

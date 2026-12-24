@@ -70,7 +70,7 @@ def test_serie_e_por_exceso_y_defecto_son_de_norma():
 
 
 def test_serie_e_desconocida_se_rechaza():
-    with pytest.raises(EntradaInvalida, match="E6, E12, E24, E48, E96, E192"):
+    with pytest.raises(EntradaInvalida, match="E12 o E24"):
         calc_dc.calc_serie_e("4k7", serie="E99")
 
 

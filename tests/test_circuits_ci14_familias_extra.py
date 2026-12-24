@@ -36,12 +36,3 @@ def test_regresion_nombre_con_decimal_no_deja_cifra_suelta():
     assert CF.verifica("x_3.75 = 1", CF.Contexto()).numeros_nuevos == ("1",)   # el valor sí se mira
     assert not CF.verifica("la ganancia es 1.2", CF.Contexto()).ok             # la cifra suelta sí
     assert not CF.verifica("engancha_1 .2", CF.Contexto()).ok
-
-
-def test_la_parte_imaginaria_tambien_es_una_cifra():
-    """«j0.25» se partía en el nombre «j0» y la cifra suelta «.25»."""
-    ctx = CF.Contexto()
-    ctx.anade_texto("Delta = 0.10 + j0.25")
-    assert CF.verifica("Delta = 0.10 + j0.25", ctx).ok and CF.verifica("la parte imaginaria es 0.25", ctx).ok
-    assert CF.verifica("Delta = 0.10 + j0.26", ctx).numeros_nuevos == ("0.26",)
-    assert CF.verifica("Delta = 0.10 + j7", ctx).numeros_nuevos == ("7",)

@@ -80,7 +80,7 @@ def primitiva(f: expresiones_ast.Expr, var: str, trace: Trace) -> expresiones_as
         raise _no(f"la primitiva de {mvexpr_presentacion.text(f)} en d{var} no se verifica derivando")
     F = _limpio(F)
     trace.regla("multiple.primitiva", f"∫ {mvexpr_presentacion.text(f)} d{var} = {mvexpr_presentacion.text(F)}",
-                why="las demás variables son constantes en esta integración (Fubini)" if mvexpr_walk.variables(f) - {var} else "",
+                why="las demás variables son constantes en esta integración (Fubini)",
                 latex=LX.integral_igual(f, var, F))
     return F
 

@@ -31,7 +31,6 @@ on 2026-11-20 by the visual-shell spec.
 |---|---|
 | Design system (tokens, components, rules) | `docs/ux/DESIGN-SYSTEM-2026.md` |
 | Token values actually used | `src/academic_core/ui/theme.py` (`Tokens`, `LIGHT`, `DARK`, `stylesheet`) |
-| QML interface (branch `ui/qml-base`): components `ui/qml/Ac*.qml`, tokens through `theme.tokens_qml` | `docs/ux/COMO_SE_TRABAJA_QML.md`, `docs/ux/ESTADO_APP_QML.md` |
 | Shell, page header and per-route layout (normative, with deviations D-1…D-12) | `docs/superpowers/specs/2026-11-20-academiccore-sistema-visual-shell-diseno.md` |
 | Contrast pairs (WCAG 2.x, 80 pairs × 2 themes) | Annex A of that spec; `tests/test_theme_contrast.py` |
 | No literal colours outside `theme.py` | `tests/test_theme_no_hex.py` |

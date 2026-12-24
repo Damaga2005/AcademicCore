@@ -176,16 +176,8 @@ def _resolver_dc(circuito: Circuit, objetivo: str, puerto, metodo) -> InformeDC:
     elif eleccion.metodo == "NORTON":
         sol, equiv = metodo_thevenin.ejecuta_norton(circuito, perfil, traza)
     else:
-        from academic_core.domain.circuits.mna.errors import FloatingCircuitError
-        try:
-            sol = _CORREDORES[eleccion.metodo](circuito, perfil, traza,
-                                               metodo=eleccion.metodo)
-        except FloatingCircuitError:
-            # las R no se juntan en los bornes de la fuente (dos partes que solo comparten la
-            # masa): la reducción no llega, pero el circuito tiene solución y la da el MNA
-            if metodo is not None or eleccion.metodo == "MNA":
-                raise
-            return _resolver_dc(circuito, objetivo, puerto, "MNA")
+        sol = _CORREDORES[eleccion.metodo](circuito, perfil, traza,
+                                           metodo=eleccion.metodo)
         equiv = {}
     traza.anade("RESULT", eleccion.metodo, "solución completa",
                 despues="; ".join(

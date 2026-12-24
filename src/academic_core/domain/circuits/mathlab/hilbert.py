@@ -60,8 +60,8 @@ class ResultadoHilbert:
 
     def resumen(self) -> str:
         lineas = [
-            f"Aproximación en espacio de Hilbert L^2[{self.intervalo[0]}, {self.intervalo[1]}]:",
-            f"  Función objetivo f(x) = {self.funcion}",
+            f"Aproximacion en Espacio de Hilbert L^2[{self.intervalo[0]}, {self.intervalo[1]}]:",
+            f"  Funcion objetivo f(x) = {self.funcion}",
             f"  Grado del subespacio = {self.grado}",
             "  Base ortogonal {phi_k}:",
         ]

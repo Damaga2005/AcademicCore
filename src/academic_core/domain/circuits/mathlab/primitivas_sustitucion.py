@@ -16,7 +16,6 @@ from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
-from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import raices as RZ
 from academic_core.domain.circuits.mathlab.primitivas_base import (
     _desplaza,
@@ -187,15 +186,12 @@ def comprueba(primitiva: expresiones_ast.Expr, integrando: expresiones_ast.Expr,
     from academic_core.domain.circuits.mathlab import verify as V
 
     malos, buenos = 0, 0
-    letras = sorted((mvexpr_walk.variables(primitiva) | mvexpr_walk.variables(integrando)) - {x})
-    for i, p in enumerate(V.sample_values(count=24)):
-        # los parámetros, positivos y distintos en cada punto
-        fijos = {n: 0.4 + (0.37 * (i + 1) * (j + 1)) % 1.9 for j, n in enumerate(letras)}
+    for p in V.sample_values(count=24):
         h = 1e-6 * max(1.0, abs(p))
         try:
-            a = mvexpr_evaluacion_especiales.valor_real(primitiva, {**fijos, x: p + h})
-            b = mvexpr_evaluacion_especiales.valor_real(primitiva, {**fijos, x: p - h})
-            f = mvexpr_evaluacion_especiales.valor_real(integrando, {**fijos, x: p})
+            a = mvexpr_evaluacion_especiales.valor_real(primitiva, {x: p + h})
+            b = mvexpr_evaluacion_especiales.valor_real(primitiva, {x: p - h})
+            f = mvexpr_evaluacion_especiales.valor_real(integrando, {x: p})
         except (OverflowError, ValueError, ZeroDivisionError):
             continue
         if None in (a, b, f):
@@ -205,5 +201,5 @@ def comprueba(primitiva: expresiones_ast.Expr, integrando: expresiones_ast.Expr,
             malos += 1
         else:
             buenos += 1
-    return malos == 0 and buenos >= 4, f"F′ = f en {buenos} puntos" + (f" ({', '.join(letras)} > 0)" if letras else "") + (
+    return malos == 0 and buenos >= 4, f"F′ = f en {buenos} puntos" + (
         f", falla en {malos}" if malos else "")

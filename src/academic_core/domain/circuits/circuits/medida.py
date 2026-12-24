@@ -905,8 +905,7 @@ def calc_aberrantes(datos: list, dmax: str = "3"):
             efecto = {"r1_original": r1, "r1_eliminando": _r1(sin), "r1_sustituyendo": _r1(sust),
                       "nota": "eliminar rompe la secuencia temporal (junta vecinos que no lo eran); sustituir la respeta"}
         tr.anade("criterios", "curso / z / Chauvenet / IQR",
-                 despues="; ".join(f"{que}: {', '.join(f'dato {i + 1}' for i in malos) or 'ninguno'}" for que, malos in
-                                   (("curso", quitados_curso), ("z", aberr_z), ("Chauvenet", aberr_ch), ("IQR", aberr_iqr))) + f" (z_c = {zc})",
+                 despues=f"curso {quitados_curso}, z {aberr_z}, Chauvenet {aberr_ch} (z_c = {zc}), IQR {aberr_iqr}",
                  motivo="los criterios no coinciden: Chauvenet depende de N y el curso es iterativo; se muestran todos")
         tr.anade("independencia", "r₁ y ±3,2905/√N", despues=f"r₁ = {r1}, límite = ±{lim}"
                  f" → {'dependiente' if abs(r1) > lim else 'compatible con independiente'}",

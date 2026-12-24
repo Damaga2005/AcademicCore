@@ -18,25 +18,12 @@ from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONL
 #: operación → (comprobación, descripción del camino, tolerancia relativa)
 SEGUNDOS: dict[str, tuple[Callable[[dict, dict], dict], str, float]] = {}
 
-#: operación → comprobaciones de sus otros modos; se prueban cuando la principal no es aplicable a esos datos
-MODOS: dict[str, list[tuple[Callable[[dict, dict], dict], str, float]]] = {}
-
-_NO_APLICABLE = (KeyError, TypeError, ValueError, ArithmeticError, StopIteration, IndexError, AttributeError)
-
 
 def segundo(operacion: str, descripcion: str, tol: float = 1e-6):
     def registra(funcion):
         if operacion in SEGUNDOS:
             raise ValueError(f"segundo camino repetido: {operacion}")
         SEGUNDOS[operacion] = (funcion, descripcion, tol)
-        return funcion
-    return registra
-
-
-def otro_modo(operacion: str, descripcion: str, tol: float = 1e-6):
-    """Como :func:`segundo`, para un modo de la operación que su comprobación principal no cubre."""
-    def registra(funcion):
-        MODOS.setdefault(operacion, []).append((funcion, descripcion, tol))
         return funcion
     return registra
 
@@ -67,11 +54,7 @@ def cuadra(obtenido: Any, esperado: Any, tol: float) -> bool:
 
 def discrepancias(operacion: str, entrada: dict[str, Any], valores: dict[str, Any]) -> tuple[int, list[str]]:
     """(magnitudes recalculadas, claves que no cuadran). Lanza si no es aplicable."""
-    return _compara(SEGUNDOS[operacion], entrada, valores)
-
-
-def _compara(camino, entrada: dict[str, Any], valores: dict[str, Any]) -> tuple[int, list[str]]:
-    funcion, _, tol = camino
+    funcion, _, tol = SEGUNDOS[operacion]
     esperados = funcion(entrada, valores)
     if not esperados:
         raise KeyError("la comprobación no recalcula nada con estos datos")
@@ -86,22 +69,20 @@ def aplicar(operacion: str, sello: Seal | None, entrada: dict[str, Any],
     declara «discrepa»: con datos extremos un método numérico pierde precisión y eso no demuestra que
     el motor esté mal. En los ejemplos, la puerta y las pruebas exigen coincidencia.
     """
-    if sello is None or sello.verdict == DISCREPANT:
+    if operacion not in SEGUNDOS or sello is None or sello.verdict == DISCREPANT:
         return sello
-    for camino in ([SEGUNDOS[operacion]] if operacion in SEGUNDOS else []) + (MODOS[operacion] if operacion in MODOS else []):
-        try:
-            cuantas, malas = _compara(camino, entrada, valores)
-        except _NO_APLICABLE:
-            continue
-        descripcion = camino[1]
-        break
-    else:
+    try:
+        cuantas, malas = discrepancias(operacion, entrada, valores)
+    except (KeyError, TypeError, ValueError, ArithmeticError, StopIteration, IndexError, AttributeError):
         return sello
-    if not malas and sello.verdict != NUMERIC_ONLY:
+    descripcion = SEGUNDOS[operacion][1]
+    if malas:
+        return Seal(NUMERIC_ONLY, "segundo_camino",
+                    f"{descripcion}: con estos datos no coincide en {', '.join(malas)}; sin decidir")
+    if sello.verdict != NUMERIC_ONLY:
         return sello
     de = sum(1 for x in valores.values() if isinstance(x, (int, float)) and not isinstance(x, bool))
-    return Seal(NUMERIC_ONLY if malas else VERIFIED, "segundo_camino",
-                f"{descripcion}: con estos datos no coincide en {', '.join(malas)}; sin decidir" if malas else
+    return Seal(VERIFIED, "segundo_camino",
                 f"{descripcion} ({cuantas} magnitudes recalculadas de {max(de, cuantas)})")
 
 

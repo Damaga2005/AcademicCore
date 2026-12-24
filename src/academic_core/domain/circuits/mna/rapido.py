@@ -555,20 +555,6 @@ def _valor_onda(spec: dict, dc: Decimal, t: float, ctx) -> float:
     return float(_wave_value(spec, dc, Decimal(repr(t)), ctx))
 
 
-#: ondas ya evaluadas: ``{onda: {t: valor}}``. El disparo del régimen permanente recorre los mismos instantes en cada
-#: periodo y ensambla de nuevo cada trozo; el seno en Decimal es lo más caro de un circuito pequeño.
-_ONDAS: dict = {}
-
-
-def _memoria_de(spec: dict, dc: Decimal) -> dict:
-    clave = repr((sorted(spec.items(), key=lambda kv: kv[0]), dc))
-    if clave not in _ONDAS:
-        while len(_ONDAS) >= 8:
-            _ONDAS.pop(next(iter(_ONDAS)))
-        _ONDAS[clave] = {}
-    return _ONDAS[clave]
-
-
 def _evaluador(spec: dict, dc: Decimal):
     """La onda como función float de t: directa para `step` y `pwl` sin
     repetición (lo que queda en cada trozo de `sim_transitorio`, afín), por
@@ -590,16 +576,7 @@ def _evaluador(spec: dict, dc: Decimal):
         return pwl
     from academic_core.domain.circuits.math.trig import make_context
     ctx = make_context()
-    hechos = _memoria_de(spec, dc)
-
-    def onda(t: float) -> float:
-        v = hechos.get(t)
-        if v is None:
-            if len(hechos) > 50_000:
-                hechos.clear()
-            v = hechos[t] = _valor_onda(spec, dc, t, ctx)
-        return v
-    return onda
+    return lambda t: _valor_onda(spec, dc, t, ctx)
 
 
 def _b_en(sis: SistemaRapido, t: float, ctx) -> list:

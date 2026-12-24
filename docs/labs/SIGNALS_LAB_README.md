@@ -1,7 +1,5 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Señales y Sistemas (SIGNALS_LAB)
 
-> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-23), punto UI-10:** nueve pantallas. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); el estado general, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). Que haya pantalla no certifica nada de este laboratorio.
->
 > **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Los recuentos de pruebas citados abajo son históricos. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 > Ver matriz de cobertura: [`SIGNALS_COVERAGE_MATRIX.md`](SIGNALS_COVERAGE_MATRIX.md).

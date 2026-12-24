@@ -111,9 +111,8 @@ def test_ber_exact_kinds_match_comms():
         assert compute_ber(ModulationKind.BPSK, db) == pytest.approx(float(ber_bpsk(lin).value), rel=1e-12)
         assert compute_ber(ModulationKind.QPSK, db) == pytest.approx(float(ber_qpsk(lin).value), rel=1e-12)
         assert compute_ber(ModulationKind.BFSK, db) == pytest.approx(float(ber_bfsk(lin).value), rel=1e-12)
-        # 8-PSK ya no es SER/3: es exacta, y se le acerca cuando casi todos los fallos son de un bit.
         assert compute_ber(ModulationKind.PSK8, db) == pytest.approx(
-            min(0.5, float(ser_mpsk_approx(8, Decimal(3) * lin).value) / 3.0), rel=0.06 if db < 5 else 5e-3
+            min(0.5, float(ser_mpsk_approx(8, Decimal(3) * lin).value) / 3.0), rel=1e-12
         )
 
 

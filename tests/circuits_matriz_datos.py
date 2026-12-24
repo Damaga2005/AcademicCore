@@ -267,7 +267,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-PW-12": (("c.convertidores:calc_aislado",), 'push-pull y puentes como buck equivalente; el balance de flujo se declara, no se simula'),
     "CI-PW-13": (("c.potencia_ac:calc_spwm",), 'muestreo natural, zona lineal m_a ≤ 1, sin tiempo muerto; THD truncada a m ≤ m_max (la exacta se da aparte)'),
     "CI-PW-14": (("c.convertidores:calc_gvd",), 'buck, boost y buck-boost ideales en CCM; sin compensación ni modo corriente'),
-    "CI-PW-15": (("c.magneticos:calc_inductor",), 'entrehierro concentrado sin dispersión de bordes; sin saturación suave del núcleo'),
+    "CI-PW-15": (("c.magneticos:calc_inductor",), 'entrehielo concentrado sin dispersión de bordes; sin saturación suave del núcleo'),
     "CI-PW-16": (("c.calc_ac:calc_transformador", "c.calc_ac:calc_transformador_nucleo"), "Faraday contrastado por integral (seno y cuadrada simétrica); L_m por AL o reluctancia con entrehierro sin franjas; L_lk por modelo T con dispersión repartida a partes iguales desde Loc y Lsc; núcleo lineal, sin pérdidas ni R_c"),
     "CI-PW-17": (("c.magneticos:calc_perdidas_magneticos", "c.magneticos:factor_dowell"), 'Steinmetz solo en el rango ajustado; cobre: hilo redondo aislado sin proximidad (a) o devanado de m capas con el factor de Dowell (1-D, sinusoidal, capas llenas del ancho de ventana, sin entrehierro cercano ni efecto 2-D; hilo redondo por espesor equivalente d·√(π/4) y porosidad η; sin armónicos), contrastado con la integral de la ecuación de difusión (mpmath y diferencias finitas)'),
     "CI-PW-18": (("c.magneticos:calc_perdidas_semiconductor",), 'transiciones por el modelo de solape (el simultáneo lineal da 1/3); R_ds(on) lineal en T_j; la red térmica (CI-PW-19) no se calcula aquí'),
@@ -282,7 +282,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     # ---- ME ----------------------------------------------------------
     "CI-ME-01": (("me.o1_inputs:type_a", "me.o1_inputs:type_b_rectangular", "g.gum:evaluate_gum"), ""),
     "CI-ME-02": (("me.o2_propagate:evaluate_budget", "me.o2_propagate:coverage_factor"), ""),
-    "CI-ME-03": (("me.o7_montecarlo:simular_gum",), "correlación solo entre entradas gaussianas; hasta 1 000 000 de muestras (`MAX_MUESTRAS_GUM`, CI-16 E6)"),
+    "CI-ME-03": (("me.o7_montecarlo:simular_gum",), "correlación solo gaussiana; hasta 10 000 muestras en el muestreo correlacionado y 1 000 000 en el independiente (`MAX_MUESTRAS_GUM`, CI-16 E6)"),
     "CI-ME-04": (("c.medida:calc_ajuste_lineal",), 'errores solo en y (MCO); sin Deming ni ponderados; intervalo de trabajo por búsqueda exhaustiva de tramos contiguos, no por bisección'),
     "CI-ME-05": (("c.medida:calc_ajuste_linealizado",), 'tres modelos (inversa, exponencial, potencia); Gauss–Newton de dos parámetros, sin Levenberg–Marquardt'),
     "CI-ME-06": (("c.medida:calc_rtd", "c.medida:calc_ntc"), 'RTD solo T ≥ 0 °C (sin término C); NTC: modelo β y Steinhart–Hart con puntos dados'),

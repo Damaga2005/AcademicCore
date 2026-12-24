@@ -9,13 +9,8 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics import datos_vidrios as _vidrios
+from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.contrato import error, num, req, veredicto_con_redondeo
-from academic_core.domain.circuits.physics.seidel import (  # noqa: F401 - se movieron a seidel.py
-    seidel_con_stop_desplazado,
-    seidel_desde_geometria,
-    seidel_desde_traza_paraxial,
-    seidel_stop_desde_posicion,
-)
 
 
 def _en_rama(zeta: float, radio: float, k: float) -> bool:
@@ -36,6 +31,13 @@ def _limite_paraxial_ok(trazar, ym_paraxial: float, escala: float) -> bool:
     return math.isclose(trazar(1e-5)[0][-1] / 1e-5, ym_paraxial, rel_tol=1e-5, abs_tol=1e-6 * escala)
 
 
+def _sumas_superficie(n: float, n2: float, radio: float, y: float, yb: float, u: float, ub: float):
+    """(S_I, S_II, S_III, Petzval, S_V) de una superficie; A = n·i es el invariante de refracción."""
+    a, ab = n * (u + y / radio), n * (ub + yb / radio)
+    d = (n * u - y * (n2 - n) / radio) / n2 / n2 - u / n
+    h = n * (yb * u - y * ub)
+    s_v = -ab * (ab * ab * (1.0 / n2**2 - 1.0 / n**2) * y - (ab * y - h) * yb * (1.0 / n2 - 1.0 / n) / radio)
+    return (-a * a * y * d, -a * ab * y * d, -ab * ab * y * d, (n2 - n) / (radio * n * n2), s_v)
 
 
 def aberraciones_seidel_aplicacion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -102,6 +104,384 @@ def aberraciones_seidel_aplicacion(entrada: dict[str, Any], traza: Trace) -> dic
         "hipotesis": (
             ("tercer_orden_seidel_valida", "asumida"),
             ("coeficientes_suministrados_no_calculados", "cumplida"),
+        ),
+    }
+
+
+def seidel_desde_traza_paraxial(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Coeficientes de Seidel desde superficies y trazado paraxial suministrados (PHY-OPT-001).
+
+    Entradas por superficie (listas de igual longitud): radios, índices
+    antes/después, alturas marginal y principal, y ángulos incidentes
+    marginal/principal del trazado paraxial. Sumas S_I (esférica),
+    S_II (coma), S_III (astigmatismo) con la convención declarada
+    S = −Σ A·Ā·y·Δ(u/n) y suma de Petzval S_IV = ΣΦ_j/n'_j. La distorsión
+    S_V no se calcula (declarado). Segundo camino: residuo del invariante
+    paraxial de refracción n'u' = n·u − y·Φ en cada superficie.
+    """
+    def _lista(clave: str) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < 1:
+            raise error("BAD_INPUT", f"«{clave}» debe ser una lista no vacía")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", f"«{clave}» debe ser numérica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
+    alt_marg = _lista("alturas_marginales_m")
+    alt_prin = _lista("alturas_principales_m")
+    ang_marg = _lista("angulos_marginales_rad")
+    ang_prin = _lista("angulos_principales_rad")
+    longitudes = {len(radios), len(n_antes), len(n_despues), len(alt_marg),
+                  len(alt_prin), len(ang_marg), len(ang_prin)}
+    if len(longitudes) != 1:
+        raise error("BAD_INPUT", "todas las listas de superficies deben tener igual longitud")
+    s_i = s_ii = s_iii = 0.0
+    petzval = 0.0
+    invariantes = []
+    for j in range(len(radios)):
+        if radios[j] == 0 or n_antes[j] == 0 or n_despues[j] == 0:
+            raise error("BAD_INPUT", "radios e índices no nulos requeridos en cada superficie")
+        t = _sumas_superficie(n_antes[j], n_despues[j], radios[j], alt_marg[j], alt_prin[j], ang_marg[j], ang_prin[j])
+        s_i, s_ii, s_iii, petzval = s_i + t[0], s_ii + t[1], s_iii + t[2], petzval + t[3]
+        invariantes.append(n_antes[j] * (alt_prin[j] * ang_marg[j] - alt_marg[j] * ang_prin[j]))
+    # los datos de una traza paraxial real conservan el invariante de Lagrange de superficie a superficie
+    residuo_max = max(abs(h - invariantes[0]) for h in invariantes)
+    verificado = residuo_max <= 1e-9 * max(abs(h) for h in invariantes)
+    traza.add(
+        kind="metodo", rule="optica.seidel_desde_traza",
+        label="Sumas de Seidel desde trazado paraxial suministrado",
+        before=f"{len(radios)} superficies, Petzval={petzval:.6g} 1/m",
+        after=f"S_I={s_i:.6g} m, S_II={s_ii:.6g} m, S_III={s_iii:.6g} m",
+        why="Sumas de Seidel con la convencion declarada; segundo camino: invariante de Lagrange de los datos suministrados entre superficies.",
+    )
+    return {
+        "valores": {
+            "S_I_esferica_m": s_i,
+            "S_II_coma_m": s_ii,
+            "S_III_astigmatismo_m": s_iii,
+            "S_IV_petzval_1_m": petzval,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "S_I_esferica_m": "m",
+            "S_II_coma_m": "m",
+            "S_III_astigmatismo_m": "m",
+            "S_IV_petzval_1_m": "1/m",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "lagrange_entre_superficies", f"residuo_max={residuo_max:.3e}"),
+        "hipotesis": (
+            ("trazado_paraxial_suministrado", "cumplida"),
+            ("convencion_signo_declarada", "cumplida"),
+            ("sin_distorsion_sv_declarado", "asumida"),
+        ),
+    }
+
+
+def seidel_desde_geometria(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Coeficientes de Seidel desde la geometría (trazado paraxial propio, PHY-OPT-001).
+
+    Entradas: radios, índices antes/después y espesores al siguiente
+    elemento por superficie, más alturas y ángulos paraxiales iniciales
+    de los rayos marginal y principal. El trazado se ejecuta aquí:
+    refracción n'u' = n·u − y·Φ con Φ=(n'−n)/R y transferencia
+    y ← y + d·u'. Sumas S_I/S_II/S_III y Petzval con la misma convención
+    que `seidel_desde_traza_paraxial`. Segundo camino: el invariante de
+    Lagrange H = n(ȳ·u − y·ū) se conserva de entrada a salida.
+    S_V es la suma de distorsión de Welford en la forma que no divide por A.
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser una lista de longitud ≥ {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", f"«{clave}» debe ser numérica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
+    y_marg = num(entrada, "altura_marginal_inicial_m")
+    y_prin = num(entrada, "altura_principal_inicial_m")
+    u_marg = num(entrada, "angulo_marginal_inicial_rad")
+    u_prin = num(entrada, "angulo_principal_inicial_rad")
+    if any(r == 0 for r in radios) or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "radios e índices no nulos requeridos en cada superficie")
+    h_entrada = n_antes[0] * (y_prin * u_marg - y_marg * u_prin)
+    s_i = s_ii = s_iii = s_v = 0.0
+    petzval = 0.0
+    for j in range(len(radios)):
+        phi = (n_despues[j] - n_antes[j]) / radios[j]
+        u_m2 = (n_antes[j] * u_marg - y_marg * phi) / n_despues[j]
+        u_p2 = (n_antes[j] * u_prin - y_prin * phi) / n_despues[j]
+        t = _sumas_superficie(n_antes[j], n_despues[j], radios[j], y_marg, y_prin, u_marg, u_prin)
+        s_i, s_ii, s_iii = s_i + t[0], s_ii + t[1], s_iii + t[2]
+        petzval, s_v = petzval + t[3], s_v + t[4]
+        u_marg, u_prin = u_m2, u_p2
+        if j < len(espesores):
+            y_marg += espesores[j] * u_marg
+            y_prin += espesores[j] * u_prin
+    h_salida = n_despues[-1] * (y_prin * u_marg - y_marg * u_prin)
+    escala_h = abs(n_despues[-1]) * (abs(y_prin * u_marg) + abs(y_marg * u_prin))
+    verificado = math.isclose(h_entrada, h_salida, rel_tol=1e-12, abs_tol=1e-18)
+    traza.add(
+        kind="metodo", rule="optica.seidel_desde_geometria",
+        label="Trazado paraxial propio y sumas de Seidel",
+        before=f"{len(radios)} superficies desde geometría suministrada, H={h_entrada:.6g}",
+        after=f"S_I={s_i:.6g} m, S_II={s_ii:.6g} m, S_III={s_iii:.6g} m, Petzval={petzval:.6g} 1/m",
+        why="Traza paraxial completo desde radios/indices/espesores; segundo camino: invariante de Lagrange conservado.",
+    )
+    return {
+        "valores": {
+            "S_I_esferica_m": s_i,
+            "S_II_coma_m": s_ii,
+            "S_III_astigmatismo_m": s_iii,
+            "S_IV_petzval_1_m": petzval,
+            "S_V_distorsion_m": s_v,
+            "altura_marginal_final_m": y_marg,
+            "angulo_marginal_salida_rad": u_marg,
+            "invariante_lagrange_entrada": h_entrada,
+            "invariante_lagrange_salida": h_salida,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "S_I_esferica_m": "m",
+            "S_II_coma_m": "m",
+            "S_III_astigmatismo_m": "m",
+            "S_IV_petzval_1_m": "1/m",
+            "S_V_distorsion_m": "m",
+            "altura_marginal_final_m": "m",
+            "angulo_marginal_salida_rad": "rad",
+            "invariante_lagrange_entrada": "1",
+            "invariante_lagrange_salida": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(h_entrada, h_salida, escala_h), "lagrange_conservado", f"H_in={h_entrada:.6g}, H_out={h_salida:.6g}"),
+        "hipotesis": (
+            ("aproximacion_paraxial", "asumida"),
+            ("geometria_suministrada", "cumplida"),
+            ("sv_welford_con_el_rayo_principal_suministrado", "cumplida"),
+        ),
+    }
+
+
+def seidel_con_stop_desplazado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """Seidel con el stop desplazado (corrección de la S_V, PHY-OPT-001).
+
+    Mismo trazado paraxial que `seidel_desde_geometria`, pero el rayo
+    principal se desplaza según el parámetro ε suministrado:
+    ȳ_j' = ȳ_j + ε·y_j y ū_j' = ū_j + ε·u_j en cada superficie (la
+    combinación lineal de dos rayos paraxiales es otro rayo paraxial).
+    S_V se calcula con el rayo desplazado; con ε=0 reproduce exactamente
+    la S_V cruda de `seidel_desde_geometria` salvo corrección de stop.
+    Segundo camino: el invariante de Lagrange del rayo desplazado se
+    conserva entrada-salida (H' = H porque ε(y·u − y·u) = 0).
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser una lista de longitud ≥ {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", f"«{clave}» debe ser numérica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
+    y_marg = num(entrada, "altura_marginal_inicial_m")
+    y_prin = num(entrada, "altura_principal_inicial_m")
+    u_marg = num(entrada, "angulo_marginal_inicial_rad")
+    u_prin = num(entrada, "angulo_principal_inicial_rad")
+    epsilon = num(entrada, "desplazamiento_stop_relativo")
+    if any(r == 0 for r in radios) or any(n == 0 for n in n_antes + n_despues):
+        raise error("BAD_INPUT", "radios e índices no nulos requeridos en cada superficie")
+    # Rayo principal desplazado: ȳ' = ȳ + ε·y, ū' = ū + ε·u (linealidad paraxial)
+    y_prin_d = y_prin + epsilon * y_marg
+    u_prin_d = u_prin + epsilon * u_marg
+    h_entrada = n_antes[0] * (y_prin_d * u_marg - y_marg * u_prin_d)
+    s_i = s_ii = s_iii = s_v = 0.0
+    petzval = 0.0
+    for j in range(len(radios)):
+        phi = (n_despues[j] - n_antes[j]) / radios[j]
+        u_m2 = (n_antes[j] * u_marg - y_marg * phi) / n_despues[j]
+        u_p2 = (n_antes[j] * u_prin_d - y_prin_d * phi) / n_despues[j]
+        t = _sumas_superficie(n_antes[j], n_despues[j], radios[j], y_marg, y_prin_d, u_marg, u_prin_d)
+        s_i, s_ii, s_iii = s_i + t[0], s_ii + t[1], s_iii + t[2]
+        petzval, s_v = petzval + t[3], s_v + t[4]
+        u_marg, u_prin_d = u_m2, u_p2
+        if j < len(espesores):
+            y_marg += espesores[j] * u_marg
+            y_prin_d += espesores[j] * u_prin_d
+    h_salida = n_despues[-1] * (y_prin_d * u_marg - y_marg * u_prin_d)
+    escala_h = abs(n_despues[-1]) * (abs(y_prin_d * u_marg) + abs(y_marg * u_prin_d))
+    verificado = math.isclose(h_entrada, h_salida, rel_tol=1e-12, abs_tol=1e-18)
+    traza.add(
+        kind="metodo", rule="optica.seidel_stop_desplazado",
+        label="Seidel con stop desplazado (corrección de S_V)",
+        before=f"ε_stop={epsilon:g}, {len(radios)} superficies",
+        after=f"S_V={s_v:.6g} m (ε=0: S_V cruda), S_III={s_iii:.6g} m",
+        why="Rayo principal desplazado ȳ+εy/ū+εu por linealidad paraxial; segundo camino: invariante de Lagrange del rayo desplazado.",
+    )
+    return {
+        "valores": {
+            "S_I_esferica_m": s_i,
+            "S_II_coma_m": s_ii,
+            "S_III_astigmatismo_m": s_iii,
+            "S_V_distorsion_m": s_v,
+            "S_IV_petzval_1_m": petzval,
+            "desplazamiento_stop_relativo": epsilon,
+            "invariante_lagrange_entrada": h_entrada,
+            "invariante_lagrange_salida": h_salida,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "S_I_esferica_m": "m",
+            "S_II_coma_m": "m",
+            "S_III_astigmatismo_m": "m",
+            "S_V_distorsion_m": "m",
+            "S_IV_petzval_1_m": "1/m",
+            "desplazamiento_stop_relativo": "1",
+            "invariante_lagrange_entrada": "1",
+            "invariante_lagrange_salida": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else veredicto_con_redondeo(h_entrada, h_salida, escala_h), "lagrange_rayo_desplazado", f"H_in={h_entrada:.6g}, H_out={h_salida:.6g}"),
+        "hipotesis": (
+            ("aproximacion_paraxial", "asumida"),
+            ("desplazamiento_stop_suministrado", "cumplida"),
+            ("sv_welford_con_el_rayo_principal_desplazado", "cumplida"),
+        ),
+    }
+
+
+def seidel_stop_desde_posicion(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """ε de desplazamiento del stop derivado de su posición (PHY-OPT-001).
+
+    El stop (centrado en el eje) está tras la superficie
+    `superficies_antes_del_stop` (0 = antes de la primera), a
+    `distancia_stop_m` de esa superficie. Se traza el rayo principal
+    original hasta el plano del stop y se elige ε tal que el rayo
+    desplazado ȳ' = ȳ + ε·y cruce el eje en el stop:
+    ε = −ȳ_stop / y_stop. Después se recalculan las sumas de Seidel con
+    el rayo desplazado (misma convención que `seidel_con_stop_desplazado`).
+    Segundo camino: la altura del rayo desplazado en el plano del stop
+    reconstruida en el segundo trazado es cero, y el invariante de
+    Lagrange del rayo desplazado se conserva.
+    """
+    def _lista(clave: str, minimo: int = 1) -> list[float]:
+        crudo = req(entrada, clave)
+        if not isinstance(crudo, (list, tuple)) or len(crudo) < minimo:
+            raise error("BAD_INPUT", f"«{clave}» debe ser una lista de longitud ≥ {minimo}")
+        try:
+            return [float(v) for v in crudo]
+        except (TypeError, ValueError):
+            raise error("BAD_INPUT", f"«{clave}» debe ser numérica") from None
+    radios = _lista("radios_m")
+    n_antes = _lista("indices_antes")
+    n_despues = _lista("indices_despues")
+    _medios(n_antes, n_despues)
+    espesores = _lista("espesores_siguientes_m", minimo=0)
+    if len({len(radios), len(n_antes), len(n_despues)}) != 1 or len(espesores) != len(radios) - 1:
+        raise error("BAD_INPUT", "radios/índices de igual longitud y espesores_siguientes_m de longitud n_superficies−1")
+    y_marg0 = num(entrada, "altura_marginal_inicial_m")
+    y_prin0 = num(entrada, "altura_principal_inicial_m")
+    u_marg0 = num(entrada, "angulo_marginal_inicial_rad")
+    u_prin0 = num(entrada, "angulo_principal_inicial_rad")
+    dist_stop = num(entrada, "distancia_stop_m")
+    k_crudo = req(entrada, "superficies_antes_del_stop")
+    if isinstance(k_crudo, bool) or not isinstance(k_crudo, (int, float)) \
+            or int(k_crudo) != k_crudo or not (0 <= int(k_crudo) <= len(radios)):
+        raise error("BAD_INPUT", f"«superficies_antes_del_stop» debe ser un entero en [0, {len(radios)}], llegó {k_crudo!r}")
+    k_stop = int(k_crudo)
+    if any(r == 0 for r in radios) or any(n == 0 for n in n_antes + n_despues) or dist_stop < 0:
+        raise error("BAD_INPUT", "radios/índices no nulos y distancia_stop_m ≥ 0 requeridos")
+
+    def trazar(y_prin_ini: float, u_prin_ini: float, hasta_stop: bool):
+        y_m, y_p = y_marg0, y_prin_ini
+        u_m, u_p = u_marg0, u_prin_ini
+        s_i = s_ii = s_iii = s_v = 0.0
+        petzval = 0.0
+        # stop antes de la primera superficie: se retrocede la distancia desde su vértice
+        altura_stop = (y_m - dist_stop * u_m, y_p - dist_stop * u_p) if hasta_stop and k_stop == 0 else None
+        for j in range(len(radios)):
+            phi = (n_despues[j] - n_antes[j]) / radios[j]
+            u_m2 = (n_antes[j] * u_m - y_m * phi) / n_despues[j]
+            u_p2 = (n_antes[j] * u_p - y_p * phi) / n_despues[j]
+            t = _sumas_superficie(n_antes[j], n_despues[j], radios[j], y_m, y_p, u_m, u_p)
+            s_i, s_ii, s_iii = s_i + t[0], s_ii + t[1], s_iii + t[2]
+            petzval, s_v = petzval + t[3], s_v + t[4]
+            u_m, u_p = u_m2, u_p2
+            if hasta_stop and k_stop == j + 1:  # tras esta superficie, antes de transferir a la siguiente
+                altura_stop = (y_m + dist_stop * u_m, y_p + dist_stop * u_p)
+            if j < len(espesores):
+                y_m += espesores[j] * u_m
+                y_p += espesores[j] * u_p
+        return (s_i, s_ii, s_iii, s_v, petzval, altura_stop, y_m, y_p, u_m, u_p)
+
+    _si, _sii, _siii, _sv, _petz, altura_stop, *_resto = trazar(y_prin0, u_prin0, True)
+    if altura_stop is None:
+        raise error("BAD_INPUT", "no se alcanzó el plano del stop en el trazado")
+    y_stop_marg, y_stop_prin = altura_stop
+    if y_stop_marg == 0:
+        raise error("BAD_INPUT", "altura marginal nula en el stop: ε no definido")
+    epsilon = -y_stop_prin / y_stop_marg
+    y_prin_d0 = y_prin0 + epsilon * y_marg0
+    u_prin_d0 = u_prin0 + epsilon * u_marg0
+    h_entrada = n_antes[0] * (y_prin_d0 * u_marg0 - y_marg0 * u_prin_d0)
+    s_i, s_ii, s_iii, s_v, petzval, altura_stop2, y_m_fin, y_p_fin, u_m_fin, u_p_fin =         trazar(y_prin_d0, u_prin_d0, True)
+    h_salida = n_despues[-1] * (y_p_fin * u_m_fin - y_m_fin * u_p_fin)
+    escala_h = abs(n_despues[-1]) * (abs(y_p_fin * u_m_fin) + abs(y_m_fin * u_p_fin))
+    cruza_eje = altura_stop2 is not None and abs(altura_stop2[1]) <= 1e-12 * max(1.0, abs(y_stop_prin))
+    verificado = cruza_eje and math.isclose(h_entrada, h_salida, rel_tol=1e-12, abs_tol=1e-18)
+    traza.add(
+        kind="metodo", rule="optica.epsilon_desde_posicion_stop",
+        label="ε del stop desde su posición (rayo desplazado por el eje)",
+        before=f"stop tras {k_stop} superficies a {dist_stop:g} m",
+        after=f"ε={epsilon:.6g}, S_V={s_v:.6g} m, altura_stop_desplazada={altura_stop2[1] if altura_stop2 else 0:.3e} m",
+        why="ε=-ȳ_stop/y_stop para que el rayo desplazado cruce el eje en el stop; segundo camino: altura reconstruida cero y Lagrange conservado.",
+    )
+    return {
+        "valores": {
+            "epsilon_stop": epsilon,
+            "S_I_esferica_m": s_i,
+            "S_II_coma_m": s_ii,
+            "S_III_astigmatismo_m": s_iii,
+            "S_V_distorsion_m": s_v,
+            "S_IV_petzval_1_m": petzval,
+            "altura_principal_en_stop_m": y_stop_prin,
+            "invariante_lagrange_entrada": h_entrada,
+            "invariante_lagrange_salida": h_salida,
+            "numero_superficies": float(len(radios)),
+        },
+        "unidades": {
+            "epsilon_stop": "1",
+            "S_I_esferica_m": "m",
+            "S_II_coma_m": "m",
+            "S_III_astigmatismo_m": "m",
+            "S_V_distorsion_m": "m",
+            "S_IV_petzval_1_m": "1/m",
+            "altura_principal_en_stop_m": "m",
+            "invariante_lagrange_entrada": "1",
+            "invariante_lagrange_salida": "1",
+            "numero_superficies": "1",
+        },
+        "sello": Seal(VERIFIED if verificado else (veredicto_con_redondeo(h_entrada, h_salida, escala_h) if cruza_eje else DISCREPANT), "cruce_eje_en_stop", f"altura_stop'={altura_stop2[1] if altura_stop2 else 0:.3e} m, H_in={h_entrada:.6g}"),
+        "hipotesis": (
+            ("stop_centrado_en_el_eje", "cumplida"),
+            ("aproximacion_paraxial", "asumida"),
+            ("epsilon_desde_posicion_declarada", "cumplida"),
         ),
     }
 
@@ -813,7 +1193,7 @@ def _presupuesto_tolerancias_optica(entrada: dict[str, Any], traza: Trace) -> di
             alturas_m.append(pm[1])
             alturas_p.append(pp[1])
             dm = refractar(dm[0], dm[1], pm[0], pm[1], j)
-            dp = refractar(dp[0], dp[1], pp[0], pp[1], j)
+            dp = refractar(dp[0], dp[1], pp[0], dp[1] if False else pp[1], j)
             oz_m, oy_m = pm
             oz_p, oy_p = pp
         return alturas_m, alturas_p

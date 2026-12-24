@@ -215,7 +215,7 @@ def test_signals_lab_panel_ui_creation(qtbot):
     panel = SignalsLabPanel()
     qtbot.addWidget(panel)
 
-    assert panel.tabs.count() == 20
+    assert panel.tabs.count() == 17
     assert panel.tabs.tabText(0) == "1. Muestreo y Aliasing"
     assert panel.tabs.tabText(1) == "2. Sistemas LTI y Plano Z"
     assert panel.tabs.tabText(2) == "3. Convolución"

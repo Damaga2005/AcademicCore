@@ -26,8 +26,7 @@ def aplanar(valores: dict[str, Any], unidades: dict[str, str]) -> list[tuple[str
         elif isinstance(v, dict) and nivel < 2:
             for i, (k, x) in enumerate(v.items(), 1):
                 # una clave con puntos o signos no se puede escribir: se numera
-                sufijo = k if re.fullmatch(r"\w+", str(k)) else i
-                anade(f"{nombre}_{sufijo}", x, "", nivel + 1)
+                anade(f"{nombre}_{k if re.fullmatch(r'\w+', str(k)) else i}", x, "", nivel + 1)
         elif isinstance(v, (list, tuple)) and 0 < len(v) <= MAX_COMPONENTES and nivel < 2:
             sufijos = "xyz" if len(v) == 3 else [str(i) for i in range(1, len(v) + 1)]
             for sufijo, x in zip(sufijos, v):

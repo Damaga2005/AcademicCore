@@ -176,7 +176,6 @@ def division(a, b, n, restauradora: bool = True) -> Resultado:
     res = Resultado(_m("mul.titulo.division", a=dividendo, b=divisor, tipo=tipo, n=n), "")
     A, Q, M = 0, dividendo, divisor
     res.pasos.append(_m("mul.div.inicio", q=a_bits(Q, n), m=a_bits(M, n)))
-    registros = []
     for paso in range(1, n + 1):
         if restauradora:
             A = (A << 1) | ((Q >> (n - 1)) & 1)
@@ -197,12 +196,11 @@ def division(a, b, n, restauradora: bool = True) -> Resultado:
                 Q |= 1
             txt = _m("mul.div.negativo" if neg else "mul.div.positivo", q0=Q & 1)
         res.pasos.append(_m("mul.div.paso", k=paso, txt=txt, a=A, q=a_bits(Q, n)))
-        registros.append((A, a_bits(Q, n)))
     if not restauradora and A < 0:
         A += M
         res.pasos.append(_m("mul.div.correccion", a=A))
     res.valor = _m("mul.valor.division", q=Q, bits=a_bits(Q, n), r=A)
-    res.datos.update(cociente=Q, resto=A, registros=registros)
+    res.datos.update(cociente=Q, resto=A)
     return verificar(res, (Q, A) == divmod(dividendo, divisor), _m("mul.metodo.division"))
 
 

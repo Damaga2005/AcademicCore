@@ -75,9 +75,6 @@ intervalo de cobertura del Monte Carlo lo reimplementa con la misma definición
 
 ### 4.4 El muestreo independiente llega a 10^6; el correlacionado, a 10 000
 
-**Desde el 2026-12-23 el correlacionado admite también 10^6** y las demás entradas
-pueden no ser gaussianas; lo que sigue es como estaba.
-
 GUM-S1 propone 10^6. El muestreo independiente de `simular_gum` acepta hasta
 `MAX_MUESTRAS_GUM = 1 000 000` muestras (por defecto 10 000); el límite de
 10 000 se mantiene solo para el muestreo correlacionado (cópula gaussiana).

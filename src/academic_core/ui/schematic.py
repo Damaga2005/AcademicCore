@@ -370,7 +370,6 @@ class SchematicView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.circuit = None
-        self.tokens = None                         # colores; None: los guardados en Ajustes
         self.ultimas_etiquetas: dict = {}          # §6.9: ref -> (candidata, cajas, textos), último pintado
         self.saltos_en_cruces = False              # §6.9 opcional: salto donde se cruzan dos redes
         self.ultimos_saltos: list = []             # [(punto px, red horizontal, red vertical)]
@@ -1260,7 +1259,7 @@ class SchematicView(QWidget):
     # -- painting --------------------------------------------------------------------------------
     def paintEvent(self, _e) -> None:  # noqa: N802 - Qt override
         from academic_core.ui.theme import current_tokens
-        tk = self.tokens or current_tokens()
+        tk = current_tokens()
         p = QPainter(self)
         detalle = self.u >= LOD_U
         dpr = self.devicePixelRatioF()

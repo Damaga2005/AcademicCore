@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Magnéticos y semiconductores de potencia (CI-PW-15/17/18).
 
-* ``calc_inductor``              PW-15: espiras, entrehierro, energía y producto de áreas.
+* ``calc_inductor``              PW-15: espiras, entrehielo, energía y producto de áreas.
 * ``calc_perdidas_magneticos``   PW-17: Steinmetz por ajuste log-log y cobre con efecto pelicular.
 * ``calc_perdidas_semiconductor`` PW-18: MOSFET (conducción, conmutación, puerta, C_oss) y diodo.
 """
@@ -41,7 +41,7 @@ registra(Calculadora(
      ("J", "A/mm2"), ("ku", "1"), ("margen", "1")),
     ("N", "lg", "Bmax", "energia", "AL", "WaAe_min"),
     "N = L·I_pk/(B_max·A_e); ℜ = N²/L; l_g = μ₀A_e(ℜ − l_e/(μ₀μ_rA_e)); W_aA_e ≥ L·I_pk·I_rms/(B_max·J·k_u)",
-    "reluctancia de un solo camino con entrehierro concentrado; sin dispersión de bordes (corrección 10–20 % aparte)",
+    "reluctancia de un solo camino con entrehielo concentrado; sin dispersión de bordes (corrección 10–20 % aparte)",
     "energía de campo en núcleo + entrehierro = ½·L·I_pk²", "PW"))
 
 

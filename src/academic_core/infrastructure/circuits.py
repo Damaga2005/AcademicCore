@@ -104,7 +104,6 @@ class EngineeringRepository:
             raise IntegrityError(f"cannot delete project {name}: circuits({n}) "
                                  f"calculations({m}) attachments({a})")
         cx.execute("DELETE FROM engineering_projects WHERE name=?", (name,))
-        cx.execute("DELETE FROM project_labs WHERE lab='circuits' AND name=?", (name,))
         cx.commit(); cx.close()
 
     def delete_project_cascade(self, name: str) -> bool:
@@ -124,7 +123,6 @@ class EngineeringRepository:
                           "project_bloques", "project_componentes", "circuit_project_items"):
                 cx.execute(f"DELETE FROM {tabla} WHERE project=?", (name,))
             cx.execute("DELETE FROM engineering_projects WHERE name=?", (name,))
-            cx.execute("DELETE FROM project_labs WHERE lab='circuits' AND name=?", (name,))
             cx.commit()
             return True
         except BaseException:
@@ -393,7 +391,6 @@ class EngineeringRepository:
                           "circuit_results", "project_bloques", "project_componentes",
                           "circuit_project_items"):
                 cx.execute(f"UPDATE {tabla} SET project=? WHERE project=?", (new, old))
-            cx.execute("UPDATE OR REPLACE project_labs SET name=? WHERE lab='circuits' AND name=?", (new, old))
             cx.commit()
         except Exception:
             cx.rollback()

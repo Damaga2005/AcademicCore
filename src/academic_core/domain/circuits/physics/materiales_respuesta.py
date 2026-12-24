@@ -9,7 +9,6 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED, Seal
 from academic_core.domain.circuits.physics.constantes import valor as _cte
-from academic_core.domain.circuits.physics.contraste import avanzar, iguales
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
 
@@ -53,10 +52,8 @@ def magnetizacion_langevin_brillouin(entrada: dict[str, Any], traza: Trace) -> d
         if mu <= 0:
             raise error("BAD_INPUT", "momento_magnetico_medio_J_T debe ser > 0")
         alpha = mu * campo_b / (kb * temp)
-        if abs(alpha) > 700:
-            rel = 1.0
-        elif abs(alpha) < 1e-2:                              # coth α − 1/α resta dos números enormes: mejor la serie
-            rel = alpha / 3.0 - alpha**3 / 45.0 + 2.0 * alpha**5 / 945.0
+        if abs(alpha) < 1e-4:
+            rel = alpha / 3.0
         else:
             rel = 1.0 / math.tanh(alpha) - 1.0 / alpha
         rel_num = _promedio_coseno_numerico(alpha)
@@ -68,11 +65,12 @@ def magnetizacion_langevin_brillouin(entrada: dict[str, Any], traza: Trace) -> d
             raise error("BAD_INPUT", "J debe ser entero o semientero ≥ 1/2 y factor_g ≠ 0")
         mu_b = _cte("mu_B")
         x_arg = g_factor * mu_b * j_raw * campo_b / (kb * temp)
-        def coth(z: float) -> float:
-            return 1.0 / math.tanh(z) if abs(z) > 1e-12 else float("inf")
-        rel = ((2.0 * j_raw + 1.0) / (2.0 * j_raw)) * coth(((2.0 * j_raw + 1.0) / (2.0 * j_raw)) * x_arg) \
-            - (1.0 / (2.0 * j_raw)) * coth(x_arg / (2.0 * j_raw)) if abs(x_arg) > 1e-3 * j_raw else \
-            (j_raw + 1.0) / (3.0 * j_raw) * x_arg - ((2.0 * j_raw + 1.0) ** 4 - 1.0) / (45.0 * (2.0 * j_raw) ** 4) * x_arg ** 3      # poco campo: la serie, sin restar dos números enormes
+        a_j = (2.0 * j_raw + 1.0) / (2.0 * j_raw)
+        b_j = 1.0 / (2.0 * j_raw)
+        if abs(a_j * x_arg) < 1e-4:
+            rel = (j_raw + 1.0) * x_arg / (3.0 * j_raw)  # límite de Curie; coth - coth cancela
+        else:
+            rel = a_j / math.tanh(a_j * x_arg) - b_j / math.tanh(b_j * x_arg)
         # Suma de Boltzmann sobre m = -J..J (segundo camino)
         pesos = []
         m = -j_raw
@@ -82,7 +80,7 @@ def magnetizacion_langevin_brillouin(entrada: dict[str, Any], traza: Trace) -> d
         suma = sum(p for _, p in pesos)
         rel_num = (sum(mm * p for mm, p in pesos) / suma) / j_raw if suma else 0.0
         alpha = x_arg
-    verificado = math.isclose(rel, rel_num, rel_tol=1e-6, abs_tol=1e-15)  # sin campo, la suma deja un resto de redondeo
+    verificado = math.isclose(rel, rel_num, rel_tol=1e-6, abs_tol=1e-9)
     traza.add(
         kind="metodo", rule=f"materiales.magnetizacion_{modo}",
         label=f"Magnetización {modo} de sólidos (promedio de Boltzmann)",
@@ -124,11 +122,13 @@ def viscoelasticidad_kelvin_voigt(entrada: dict[str, Any], traza: Trace) -> dict
         raise error("BAD_INPUT", "modulo_elastico_Pa y viscosidad_Pa_s > 0 y t_s ≥ 0 requeridos")
     tau = eta / e_mod
     eps_inf = sigma0 / e_mod
-    eps = -eps_inf * math.expm1(-tiempo / tau)
-    # segundo camino: la ecuación σ₀ = E·ε + η·ε′ desde cero, paso a paso
-    paso_a_paso = avanzar(lambda _t, y: ((sigma0 - e_mod * y[0]) / eta,), (0.0,), min(tiempo, 40.0 * tau))[0]
-    residuo = e_mod * (eps - paso_a_paso)
-    verificado = iguales(eps, paso_a_paso, 1e-8)
+    eps = eps_inf * (1.0 - math.exp(-tiempo / tau)) if tau > 0 else eps_inf
+    h_paso = tau * 1e-4
+    def eps_en(tt: float) -> float:
+        return eps_inf * (1.0 - math.exp(-tt / tau))
+    deriv_num = (eps_en(tiempo + h_paso) - eps_en(tiempo - h_paso)) / (2.0 * h_paso)
+    residuo = e_mod * eps + eta * deriv_num - sigma0
+    verificado = abs(residuo) <= 1e-6 * max(1.0, abs(sigma0))
     traza.add(
         kind="metodo", rule="materiales.kelvin_voigt_fluencia",
         label="Fluencia Kelvin-Voigt bajo tensión constante",

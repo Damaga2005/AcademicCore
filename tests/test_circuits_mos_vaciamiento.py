@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-from dataclasses import replace
 from decimal import Decimal, localcontext
 from fractions import Fraction as F
 
@@ -74,26 +73,15 @@ def test_exportar_spice_conserva_el_signo():
         assert a == b == Decimal(-1)
 
 
-def test_ekv_admite_vaciamiento():
+def test_ekv_sigue_exigiendo_vto_positivo():
     from academic_core.domain.circuits.units import Quantity, Unit, parse_unit
     from academic_core.domain.circuits.circuit import Component
-    from academic_core.domain.circuits.math import make_context
-    from academic_core.domain.circuits.mna.mosfet import mos_operating_point
     m = Component("M1", "M", None, {"D": "d", "G": "g", "S": "0", "B": "0"}, parameters={
         "polarity": "NMOS", "Model": "EKV",
         "Kp": Quantity(Decimal("1e-4"), Unit("A/V2", "A", "", (-2, -4, 6, 3, 0, 0, 0), Decimal(1))),
         "Vto": Quantity(Decimal(-1), parse_unit("V")),
         "N": Quantity(Decimal("1.3"), Unit("1", "1", "", (0,) * 7, Decimal(1))),
         "Ut": Quantity(Decimal("0.025"), parse_unit("V"))})
-    # Hasta el 2026-12-24 se rechazaba. Un umbral corrido y una puerta corrida lo mismo son el mismo transistor,
-    # y en inversión fuerte sale la ley cuadrática Kp/(2N)·(VGS − Vto)².
-    p, ctx = extract_mosfet_params(m), make_context(50)
-    cero, d = Decimal(0), Decimal(3)
-    aqui = mos_operating_point(d, cero, cero, cero, p, ctx)
-    corrido = mos_operating_point(d, Decimal(2), cero, cero, replace(p, Vto=Decimal(1)), ctx)
-    assert float(aqui[1]) == pytest.approx(1e-4 / (2 * 1.3), rel=1e-6)
-    assert aqui[1] == corrido[1] and aqui[2:5] == corrido[2:5]
-    m.parameters["Kp"] = Quantity(Decimal(0), m.parameters["Kp"].unit)
     with pytest.raises(InvalidCircuitError, match="EKV"):
         extract_mosfet_params(m)
 

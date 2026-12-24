@@ -33,7 +33,7 @@ from academic_core.domain.circuits.physics.constantes import valor as _cte
 R_GAS = _cte("R")        # J / (mol K)
 I_0_ACOUSTIC = 1.0e-12     # W / m^2 (umbral de audición humana a 1 kHz)
 P_0_ACOUSTIC = 20.0e-6     # Pa (20 microPa, umbral de presión acústica)
-SISTEMAS_AMBOS_IGUALES = ("corda_fixa_fixa", "corda_tensada", "tub_obert_obert", "abierto_abierto")
+SISTEMAS_AMBOS_IGUALES = ("corda_fixa_fixa", "tub_obert_obert", "abierto_abierto")
 SISTEMAS_ABIERTO_CERRADO = ("tub_obert_tancat", "abierto_cerrado", "semiabierto")
 
 
@@ -200,10 +200,10 @@ def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> di
     p_rms_calc = math.sqrt(intensidad_I * impedancia_acustica_Z)
     nivel_presion_dBSPL = 20.0 * math.log10(p_rms_calc / P_0_ACOUSTIC)
 
-    # Doble vía de verificación: los dos niveles difieren exactamente en 10·log10(Z·I0/p0²), que solo es
-    # casi 0 con aire a temperatura ambiente (antes se exigía que coincidieran a 1 dB en cualquier gas)
-    salto_dB = 10.0 * math.log10(impedancia_acustica_Z * I_0_ACOUSTIC / P_0_ACOUSTIC**2)
-    verificado = math.isclose(nivel_presion_dBSPL, nivel_dB + salto_dB, rel_tol=1e-9, abs_tol=1e-9)
+    # Doble vía de verificación: nivel_dB vs nivel_presion_dBSPL
+    # L_p - L_I = 10·log10(Z·I0/p0²): solo se anula cuando Z es la del aire en condiciones normales (400)
+    desfase = 10.0 * math.log10(impedancia_acustica_Z * I_0_ACOUSTIC / P_0_ACOUSTIC ** 2)
+    verificado = math.isclose(nivel_presion_dBSPL - nivel_dB, desfase, rel_tol=1e-9, abs_tol=1e-9)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "acustica.decibels_laplace", f"v={v_sonido:.2f} m/s, dB={nivel_dB:.1f}")
 
     traza.add(
@@ -244,15 +244,7 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
     if sistema not in SISTEMAS_AMBOS_IGUALES + SISTEMAS_ABIERTO_CERRADO:
         raise error("BAD_INPUT", f"Sistema de cavidad acústica no reconocido: {sistema}")
     L = num(entrada, "longitud_L_m")
-    propias, unidades_propias = {}, {}
-    if sistema == "corda_tensada":                           # la velocidad sale de la tensión y de la masa por metro
-        tension, masa = num(entrada, "tension_N"), num(entrada, "masa_cuerda_kg")
-        if tension <= 0 or masa <= 0 or L <= 0:
-            raise error("BAD_INPUT", "La tensión, la masa y la longitud de la cuerda deben ser positivas")
-        v = math.sqrt(tension * L / masa)
-        propias = {"densidad_lineal_kg_m": masa / L, "velocidad_propagacion_m_s": v}
-        unidades_propias = {"densidad_lineal_kg_m": "kg/m", "velocidad_propagacion_m_s": "m/s"}
-    elif entrada.get("velocidad_propagacion_m_s") is None and _hay(entrada, "velocidad_sonido_0C_m_s"):
+    if entrada.get("velocidad_propagacion_m_s") is None and _hay(entrada, "velocidad_sonido_0C_m_s"):
         T = num(entrada, "temperatura_C") + 273.15  # v(T) = v0 sqrt(T / 273,15 K)
         if T <= 0:
             raise error("BAD_INPUT", "La temperatura está por debajo del cero absoluto")
@@ -299,7 +291,6 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
     return {
         "valores": {
             "longitud_L_m": L,
-            **propias,
             "frecuencia_fundamental_hz": f_fundamental,
             "frecuencia_armonico_hz": frecuencia_n,
             "longitud_onda_armonico_m": longitud_onda_n,
@@ -308,7 +299,6 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
         },
         "unidades": {
             "longitud_L_m": "m",
-            **unidades_propias,
             "frecuencia_fundamental_hz": "Hz",
             "frecuencia_armonico_hz": "Hz",
             "longitud_onda_armonico_m": "m",

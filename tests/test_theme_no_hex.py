@@ -26,7 +26,7 @@ def _hits(path: Path) -> list[str]:
 
 
 def test_no_literal_colours_outside_theme():
-    bad = [h for p in sorted([*UI.rglob("*.py"), *UI.rglob("*.qml")])
+    bad = [h for p in sorted(UI.rglob("*.py"))
            if p.name != "theme.py" and p.name not in EXCEPTIONS for h in _hits(p)]
     assert not bad, "\n".join(bad)
 

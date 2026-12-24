@@ -288,7 +288,7 @@ def test_los_programas_externos_solo_con_una_accion():
 
 #: llamadas que fijan un tamaño de letra en las vistas digitales, con su motivo
 TAMANOS_PROPIOS = {
-    ("digital_pintura.py", "setPointSizeF"): "rótulos del lienzo: siguen al zoom del lienzo",
+    ("digital_editor.py", "setPointSizeF"): "rótulos del lienzo: siguen al zoom del lienzo",
     ("digital_onda5.py", "setPointSize"): "rótulos de la onda: un punto menos que la letra actual",
 }
 

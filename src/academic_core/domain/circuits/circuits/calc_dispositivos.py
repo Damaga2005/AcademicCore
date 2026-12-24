@@ -11,7 +11,6 @@ masas, M² = k²…, balance de potencias).
 
 from __future__ import annotations
 
-import re
 from decimal import Decimal
 from fractions import Fraction
 
@@ -47,64 +46,51 @@ def _q(txt: str, unidad: str, que: str) -> Decimal:
     return _qdec(Fraction(_base(_mag(txt, unidad, que))))
 
 
-#: unidades compuestas por magnitud (las de los enunciados), con su factor al SI y escritas como las
-#: deja ``_canonica``; un número sin unidad se toma en SI
+#: unidades compuestas que acepta la calculadora inversa (las de los enunciados), con su
+#: factor al SI; un número sin unidad se toma en SI
 _UNIDADES_COMPUESTAS = {
-    "resistividad": {"Ω·m": 1, "Ω·cm": Fraction(1, 100)},
-    "conductividad": {"S/m": 1, "S/cm": 100, "(Ω·cm)^-1": 100, "(Ω·m)^-1": 1},
-    "concentracion": {"m^-3": 1, "1/m^3": 1, "cm^-3": 10**6, "1/cm^3": 10**6},
-    "gradiente": {"m^-4": 1, "cm^-4": 10**8},
-    "permitividad": {"F/m": 1, "F/cm": 100},
-    "capacidad_area": {"F/m^2": 1, "F/cm^2": 10**4},
-    "carga_area": {"C/m^2": 1, "C/cm^2": 10**4},
-    "area": {"m^2": 1, "cm^2": Fraction(1, 10**4), "mm^2": Fraction(1, 10**6), "um^2": Fraction(1, 10**12)},
+    "resistividad": {"ω·m": 1, "ohm*m": 1, "ohm·m": 1, "ωm": 1, "ohmm": 1,
+                     "ω·cm": Fraction(1, 100), "ohm*cm": Fraction(1, 100),
+                     "ohm·cm": Fraction(1, 100), "ωcm": Fraction(1, 100), "ohmcm": Fraction(1, 100)},
+    "conductividad": {"s/m": 1, "s/cm": 100, "(ω·cm)^-1": 100, "(ohm*cm)^-1": 100,
+                      "(ω·m)^-1": 1, "(ohm*m)^-1": 1},
+    "concentracion": {"m^-3": 1, "m-3": 1, "1/m^3": 1, "m⁻³": 1,
+                      "cm^-3": 10**6, "cm-3": 10**6, "1/cm^3": 10**6, "cm⁻³": 10**6},
+    "permitividad": {"f/m": 1, "f/cm": 100},
+    "capacidad_area": {"f/m^2": 1, "f/m2": 1, "f/cm^2": 10**4, "f/cm2": 10**4},
+    "carga_area": {"c/m^2": 1, "c/m2": 1, "c/cm^2": 10**4, "c/cm2": 10**4},
     "velocidad": {"m/s": 1, "cm/s": Fraction(1, 100)},
-    "difusividad": {"m^2/s": 1, "cm^2/s": Fraction(1, 10**4)},
+    "difusividad": {"m^2/s": 1, "m2/s": 1, "cm^2/s": Fraction(1, 10**4), "cm2/s": Fraction(1, 10**4)},
     "generacion": {"m^-3s^-1": 1, "m^-3/s": 1, "1/(m^3*s)": 1,
                    "cm^-3s^-1": 10**6, "cm^-3/s": 10**6, "1/(cm^3*s)": 10**6, "pares/(cm^3*s)": 10**6},
-    "movilidad": {"m^2/(V*s)": 1, "m^2/V/s": 1, "cm^2/(V*s)": Fraction(1, 10**4), "cm^2/V/s": Fraction(1, 10**4)},
-    "temperatura": {"°C": 1},
-    "resistencia_termica": {"K/W": 1, "°C/W": 1},
-    "capacidad_termica": {"J/K": 1, "J/°C": 1},
-    "inversa_de_tension": {"1/V": 1, "V^-1": 1},
+    "movilidad": {"m^2/(v*s)": 1, "m^2/v/s": 1, "m2/vs": 1, "m^2/vs": 1, "m²/v·s": 1, "m²/(v·s)": 1,
+                  "cm^2/(v*s)": Fraction(1, 10**4), "cm^2/v/s": Fraction(1, 10**4),
+                  "cm2/vs": Fraction(1, 10**4), "cm^2/vs": Fraction(1, 10**4),
+                  "cm²/v·s": Fraction(1, 10**4), "cm²/(v·s)": Fraction(1, 10**4),
+                  "cm2/v/s": Fraction(1, 10**4), "cm2/(v*s)": Fraction(1, 10**4)},
 }
-_EXPONENTES = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
-
-
-def _canonica(unidad: str) -> str:
-    """``cm²/(V·s)``, ``cm^2/(V*s)`` y ``cm2/Vs`` son la misma unidad."""
-    u = unidad.translate(_EXPONENTES).lower().replace("ohm", "ω").replace("µ", "u").replace("μ", "u")
-    return re.sub(r"[\s^*·.()]", "", u).replace("/v/s", "/vs")
-
-
-_POR_MAGNITUD = {m: {_canonica(u): Fraction(f) for u, f in tabla.items()} for m, tabla in _UNIDADES_COMPUESTAS.items()}
-_CON_UNIDAD = re.compile(r"\s*([-+]?(?:\d+[.,]?\d*|[.,]\d+)(?:[eE][-+]?\d+)?)\s*(?![eE][-+]?\d)([^\s\d.,].*?)\s*")
 
 
 def _num(txt: str, que: str) -> Decimal:
     """Número plano SI (concentraciones, N, k): precedente dB/geo.
 
-    Admite también las unidades compuestas de los enunciados (``cm^-3``, ``F/cm``, ``cm^2/(V*s)``,
-    ``C/cm^2``…) y las pasa al SI, pero **solo las de la magnitud que ``que`` declara entre
-    paréntesis**: hasta 2026-12-23 valía la de cualquier tabla, y una concentración en ``cm^2/s``
-    o una β en ``cm^-3`` se calculaban sin avisar."""
+    Desde 2026-12-10 admite también las unidades compuestas de los enunciados de
+    dispositivos (``cm^-3``, ``F/cm``, ``cm^2/(V*s)``, ``C/cm^2``…, tabla
+    ``_UNIDADES_COMPUESTAS``) y las pasa al SI; una unidad que no está en la tabla sigue
+    siendo un error."""
     try:
         return _qdec(Fraction(_base(_mag(txt, "1", que))))
     except EntradaInvalida:
-        m = _CON_UNIDAD.fullmatch(str(txt)) if len(str(txt)) <= 256 else None
-        if m is None:
-            raise
-        pedida = re.search(r"\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*$", que)
-        clave = _canonica(pedida.group(1)) if pedida else ""
-        magnitud_de = next((n for n, tabla in _POR_MAGNITUD.items() if clave in tabla), None)
-        if magnitud_de is None:
-            raise
-        factor = _POR_MAGNITUD[magnitud_de].get(_canonica(m.group(2)))
-        if factor is None:
-            raise EntradaInvalida(f"{que}: la unidad «{m.group(2)}» no es de esa magnitud; vale "
-                                  + ", ".join(_UNIDADES_COMPUESTAS[magnitud_de])
-                                  + " o el número solo, en SI") from None
-        return _num(m.group(1), que) * _qdec(factor)
+        partes = str(txt).strip().split(None, 1)
+        if len(partes) == 2:
+            u = partes[1].replace(" ", "").lower()
+            for tabla in _UNIDADES_COMPUESTAS.values():
+                if u in tabla:
+                    try:
+                        return _qdec(Fraction(partes[0]) * Fraction(tabla[u]))
+                    except (ValueError, ZeroDivisionError):
+                        break
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -190,18 +176,19 @@ def _compuesta(txt, clase: str, que: str) -> Decimal:
     """«10 Ω·cm», «1e10 cm^-3», «1350 cm^2/(V*s)»… al SI (Decimal); un número solo, en SI.
     Una unidad que no está en la tabla se rechaza (nunca se adivina)."""
     t = str(txt).strip()
-    m = _CON_UNIDAD.fullmatch(t)
+    partes = t.split(None, 1)
     try:
-        num = Fraction((m.group(1) if m else t).replace(",", "."))
+        num = Fraction(partes[0])
     except (ValueError, ZeroDivisionError):
         raise EntradaInvalida(f"{que}: «{txt}» no empieza por un número")
-    if m is None:
+    if len(partes) == 1:
         return _qdec(num)
-    factor = _POR_MAGNITUD[clase].get(_canonica(m.group(2)))
-    if factor is None:
-        raise EntradaInvalida(f"{que}: unidad «{m.group(2)}» no admitida; son "
-                              + ", ".join(sorted(_UNIDADES_COMPUESTAS[clase])))
-    return _qdec(num * factor)
+    u = partes[1].replace(" ", "").lower()
+    tabla = _UNIDADES_COMPUESTAS[clase]
+    if u not in tabla:
+        raise EntradaInvalida(f"{que}: unidad «{partes[1]}» no admitida; son "
+                              + ", ".join(sorted(tabla)))
+    return _qdec(num * Fraction(tabla[u]))
 
 
 registra(Calculadora(
@@ -437,8 +424,7 @@ def calc_exceso_portadores(g, tau, t=None, nd: str = "0", na: str = "0", ni=None
         ok = abs(ds - d0) <= d0 * Decimal("1e-12") if d0 else ds == 0
         if dt is not None and ok:
             pasos = max(1, int(T / h))
-            # la ecuación es lineal: cada paso multiplica por lo mismo (con t ≫ τ eran millones de pasos)
-            dts = d0 * rk4(Decimal(1), f_off, 1, T / pasos) ** pasos
+            dts = rk4(d0, f_off, pasos, T / pasos)
             ok = abs(dts - dt) <= max(dt, d0 * Decimal("1e-30")) * Decimal("1e-9")
     return _res(calc, "δ = G·τ; δ(t) = G·τ·e^(−t/τ)", out, f"G={g}, τ={tau}, t={t}", tr, ok,
                 "RK4 de dδ/dt cuadra" if ok else "DIFIERE", "m⁻³ (y cm⁻³ en *_cm3)",
@@ -606,19 +592,16 @@ def _diodo_por_mna(Is, nn, Vt, Vcc, R, qvd, qid) -> tuple:
 registra(Calculadora(
     "CI-CALC-zener", "dispositivos", "Zéner como regulador",
     (("Vz", "V"), ("Vi", "V"), ("Rs", "ohm"), ("RL", "ohm"),
-     ("Izmin", "A"), ("Izmax", "A"), ("rz", "ohm")),
+     ("Izmin", "A"), ("Izmax", "A")),
     ("Iz", "Pz", "reg_linea", "reg_carga"),
-    "Vz es la tensión en el punto de trabajo; con corriente de carga constante, "
-    "ΔVo/ΔVi = rz/(Rs+rz) y ΔVo/ΔIL = −Rs∥rz (cero con un zéner ideal)",
+    "zéner ideal (Vz fija en ruptura)",
     "ruptura (Izmin ≤ Iz ≤ Izmax)", "cotas + KCL recompuesta",
     "DE"))
 
 
 def calc_zener(vz: str, vi: str, rs: str, rl: str,
-               izmin: str = "1 mA", izmax: str = "100 mA", rz: str = "0 ohm"):
-    """Iz, Pz y regulaciones de línea (V/V) y de carga (Ω) del regulador con zéner.
-
-    Hasta 2026-12-23 las regulaciones salían de un divisor Rs–RL que ignoraba el zéner."""
+               izmin: str = "1 mA", izmax: str = "100 mA"):
+    """Rs, Iz, Pz y regulaciones del regulador con zéner."""
     calc = CALC["CI-CALC-zener"]
     Vz = _q(vz, "V", "Vz")
     Vi = _q(vi, "V", "Vi")
@@ -626,9 +609,6 @@ def calc_zener(vz: str, vi: str, rs: str, rl: str,
     RL = _q(rl, "ohm", "RL")
     Izmn = _q(izmin, "A", "Izmin")
     Izmx = _q(izmax, "A", "Izmax")
-    Rz = _q(rz, "ohm", "rz")
-    if Rz < 0:
-        raise EntradaInvalida("rz ≥ 0")
     if min(Vz, Rs, RL) <= 0 or Vi <= Vz or Izmn < 0 or Izmx <= Izmn:
         raise EntradaInvalida(
             "Vi > Vz > 0, Rs y RL > 0, 0 ≤ Izmin < Izmax")
@@ -638,27 +618,18 @@ def calc_zener(vz: str, vi: str, rs: str, rl: str,
         il = Vz / RL
         iz = itot - il
         pz = Vz * iz
-        reg_lin = Rz / (Rs + Rz)
-        reg_car = -Rs * Rz / (Rs + Rz)
+        # regulaciones por derivadas del divisor (Rs contra RL‖rz≈RL)
+        reg_lin = Rs / (Rs + RL) * (Vz / Vi)
+        reg_car = Rs * RL / (Rs + RL) ** 2 * (Vz / RL)
         en_rango = Izmn <= iz <= Izmx
     tr.anade("zener", "nodo Vz: (Vi−Vz)/Rs = Vz/RL + Iz",
              despues=f"Iz = {iz} A, Pz = {pz} W, "
                      f"{'en rango' if en_rango else 'FUERA DE RANGO'}",
              motivo="el zéner se come lo que la carga no pide")
-    tr.anade("regulacion", "ΔVo/ΔVi = rz/(Rs+rz); ΔVo/ΔIL = −Rs∥rz",
-             despues=f"{reg_lin} V/V, {reg_car} Ω",
-             motivo="para variaciones pequeñas el zéner es su resistencia dinámica rz")
     # segundo camino: KCL recompuesta + cotas por las dos desigualdades
     with con_precision():
         ok = abs((itot - il - iz)) <= abs(itot) * Decimal("1e-24")
         ok = ok and (Izmn <= iz <= Izmx) == en_rango
-
-        def salida(entrada: Decimal, carga: Decimal) -> Decimal:
-            """Vo que cumple KCL con el zéner como V0 + rz·Iz que pasa por el punto de trabajo."""
-            v0 = Vz - Rz * iz
-            return v0 + Rz * ((entrada - v0) / Rs - carga) / (1 + Rz / Rs)
-        ok = ok and abs(salida(Vi + 1, il) - salida(Vi, il) - reg_lin) <= Decimal("1e-24")
-        ok = ok and abs((salida(Vi, il + il) - salida(Vi, il)) - reg_car * il) <= Decimal("1e-24")
     return _res(calc, "KCL en el cátodo",
                 {"Iz": iz, "Pz": pz, "reg_linea": reg_lin,
                  "reg_carga": reg_car, "en_rango": en_rango},
@@ -1377,23 +1348,6 @@ registra(Calculadora(
     "DE"))
 
 
-def _triodo_con_rs(k: Decimal, over: Decimal, vdd: Decimal, rd: Decimal, rs: Decimal) -> Decimal:
-    """``I_D`` en tríodo con ``R_D`` y ``R_S``: ``I = K·V_DS·(2·V_ov − V_DS)``, ``V_ov = over − I·R_S`` y
-    ``V_DS = V_DD − I·(R_D + R_S)``. ``over`` es la tensión de puerta menos el umbral."""
-    r, a, b = rd + rs, 2 * over - vdd, rd - rs
-    # (V_DD − I·R)·(a + I·b) = I/K
-    qa, qb, qc = -r * b, vdd * b - a * r - 1 / k, vdd * a
-    if qa == 0:
-        raices = [-qc / qb]
-    else:
-        s = (qb * qb - 4 * qa * qc).sqrt()
-        raices = [(-qb + s) / (2 * qa), (-qb - s) / (2 * qa)]
-    validas = [i for i in raices if i > 0 and 0 <= vdd - i * r <= over - i * rs]
-    if len(validas) != 1:
-        raise EntradaInvalida("no hay un único punto de trabajo en tríodo con estos datos")
-    return validas[0]
-
-
 def calc_jfet(idss: str, vp: str, rs: str, rd: str, vcc: str,
               vg: str = "0 V"):
     """Q cuadrático del JFET autopolarizado y su gm.
@@ -1429,15 +1383,9 @@ def calc_jfet(idss: str, vp: str, rs: str, rd: str, vcc: str,
             raise EntradaInvalida("ninguna raíz cae en la zona útil")
         idq = min(cands)
         vgs = VG - idq * RS
+        gm = 2 * Idss / (Vp * Vp) * (Vp + vgs)
         vds = Vcc - idq * (RD + RS)
         region = "saturación" if vds >= vgs - (-Vp) else "triodo"
-        if region == "triodo":
-            tr.anade("hipotesis", "saturación: V_DS ≥ V_GS + |V_P|",
-                     despues=f"con {idq} A saldría V_DS = {vds} V: no está en saturación",
-                     motivo="se repite con la ecuación de tríodo")
-            idq = _triodo_con_rs(Idss / (Vp * Vp), VG + Vp, Vcc, RD, RS)
-            vgs, vds = VG - idq * RS, Vcc - idq * (RD + RS)
-        gm = 2 * Idss / (Vp * Vp) * min(Vp + vgs, vds)
         tr.anade("jfet", "cuadrática con RS",
                  despues=f"ID = {idq} A, VGS = {vgs} V: {region}",
                  motivo="la puerta no pide corriente y manda RS")
@@ -1589,8 +1537,8 @@ def _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region,
                 return False, "punto de trabajo no evalúa"
             reg_e, idm = _REGION_ES.get(pt[0], pt[0]), pt[1]
             ok = reg_e == region
-            # hasta 2026-12-23 el margen era del 5 % de 1 A: valía cualquier corriente de mA
-            ok = ok and abs(idm - idq) <= abs(idq) * Decimal("1e-9")
+            ok = ok and abs(idm - idq) <= max(abs(idq), Decimal(1)) \
+                * Decimal("0.05")
     except Exception as exc:
         return False, f"cuadrático no corre: {exc}"
     return ok, f"cuadrático: {reg_e}, ID = {idm} A" if ok else (

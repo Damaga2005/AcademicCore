@@ -29,7 +29,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 MOTOR = RAIZ / "src" / "academic_core" / "domain" / "signals"
 SALIDA = RAIZ / "docs" / "labs" / "SIGNALS_MONTE_CARLO_INVENTORY.md"
-PRUEBAS = ("test_signals_monte_carlo_theory.py", "test_signals_monte_carlo_impairments_theory.py", "test_samples_studies.py")
+PRUEBAS = ("test_signals_monte_carlo_theory.py", "test_signals_monte_carlo_impairments_theory.py")
 
 CLASIFICACION = {
     "monte_carlo_ber.simulate_monte_carlo_ber": ("teoría", [
@@ -104,12 +104,6 @@ CLASIFICACION = {
         "verificador empírico: las entradas aleatorias buscan contraejemplos de linealidad/invariancia; un «sí» es evidencia, no una estimación"),
     "lti.verify_continuous_system_properties": ("no es estimación", [],
         "verificador empírico de propiedades en tiempo continuo (como el discreto)"),
-    "exercise_generator.generate_exercise": ("no es estimación", [],
-        "sortea el enunciado de un ejercicio; sus soluciones se prueban en test_signals_exercises.py"),
-    "eye_pattern.eye": ("no es estimación", [],
-        "traza un ojo con símbolos y ruido sorteados; la abertura con y sin ruido se prueba en test_comms_studies.py::test_the_eye"),
-    "pulse_compression.hits": ("teoría", ["test_the_hits_against_the_theory"],
-        "alcance: sin ruido (acierta siempre) y con el pulso enterrado (azar); sin contrastar: ruido intermedio"),
     "ldpc_codes.construct_ldpc_code": ("no es estimación", [],
         "construcción aleatoria de la matriz de paridad; su estructura se prueba en test_signals_channel_coding*.py"),
     "turbo_codes.turbo_interleaver": ("no es estimación", [],

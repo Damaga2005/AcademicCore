@@ -64,13 +64,6 @@ class AuthoringStore:
         cx.close()
         return [dict(r) for r in rows]
 
-    def recent(self, limit: int = 6) -> list[dict]:
-        cx = self.db.connect()
-        rows = cx.execute("SELECT resource_id, updated_at FROM authored WHERE updated_at <> ''"
-                          " ORDER BY updated_at DESC, resource_id LIMIT ?", (limit,)).fetchall()
-        cx.close()
-        return [dict(r) for r in rows]
-
     def authored_ids(self) -> list[str]:
         cx = self.db.connect()
         rows = cx.execute("SELECT resource_id FROM authored ORDER BY updated_at DESC").fetchall()

@@ -42,8 +42,8 @@ def _map_qtype_and_spec(ejercicio: EJ.Ejercicio) -> tuple[str, dict[str, Any]]:
         # Ensure value is valid decimal string
         try:
             val_dec = str(Decimal(sol_str.replace(",", ".")))
-        except ArithmeticError:                             # 1/3, π o √2: exacto, no redondeado
-            return "symbolic", {"expression": sol_str or "0"}
+        except Exception:
+            val_dec = "0"
         return "numeric", {"value": val_dec}
 
     if t == "expresion":

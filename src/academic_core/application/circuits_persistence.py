@@ -111,16 +111,7 @@ def _valida_banco(contenido: str) -> None:
         raise EntradaInvalida(f"banco de medida: {r.status.lower()}")
 
 
-def _valida_dibujo(contenido: str) -> None:
-    from academic_core.application.circuit_files import read_drawing
-    try:
-        read_drawing(contenido)
-    except (ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
-        raise EntradaInvalida(f"dibujo: {str(exc)[:80] or 'mal formado'}") from exc
-
-
-#: lectores que no están en el dominio; ``dibujo`` es el esquema de un circuito tal como se dibujó en Resolver
-VALIDADORES_ADJUNTOS = {"banco_medida": _valida_banco, "dibujo": _valida_dibujo}
+VALIDADORES_ADJUNTOS = {"banco_medida": _valida_banco}
 
 
 @dataclass(frozen=True)

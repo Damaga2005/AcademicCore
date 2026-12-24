@@ -1,7 +1,5 @@
 # Architecture Overview (Phase 0)
 
-> **QML interface (2026-12-23, branch `ui/qml-base`).** The UI layer now has two halves: the Qt Widgets window that `python -m academic_core` opens, and the QML shell (`ui/qml_nav.py`, `ui/qml/`), not yet the default. The path is domain → `application/` → Python bridge (`ui/qml_*.py`) → QML, with no calculation in QML. See [`COMO_SE_TRABAJA_QML.md`](../ux/COMO_SE_TRABAJA_QML.md).
-
 Modular monolith, Windows-native (PySide6/Qt), Python throughout.
 
 ```

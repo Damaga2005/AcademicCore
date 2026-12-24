@@ -11,7 +11,6 @@ evaluación en puntos o doble derivación (línea/fase).
 
 from __future__ import annotations
 
-import re
 from decimal import Decimal
 from fractions import Fraction
 
@@ -403,9 +402,9 @@ registra(Calculadora(
     "CI-CALC-resonancia", "ac", "Resonancia serie y paralelo",
     (("topo", "1"), ("R", "ohm"), ("L", "H"), ("C", "F")),
     ("f0", "Q", "BW", "f1", "f2", "sobretension"),
-    "lineal sin tolerancia",
+    "lineal sin tolerancia, banda estrecha para f1/f2",
     "circuito serie o paralelo ideal",
-    "|Z| evaluada en f0, f1 y f2 (R y R√2, o R/√2)", "AC"))
+    "|Z| evaluada en f0/f1 (R y R√2)", "AC"))
 
 
 def calc_resonancia(topo: str, r: str, l: str, c: str):
@@ -425,39 +424,42 @@ def calc_resonancia(topo: str, r: str, l: str, c: str):
         f0 = w0 / (2 * decimal_pi())
         q = (w0 * L / R) if tp == "serie" else (R / (w0 * L))
         bw = f0 / q
-        # las exactas: |X| = R en serie (|B| = 1/R en paralelo); f1·f2 = f0² y f2 − f1 = BW con cualquier Q
-        lado = (1 + 1 / (4 * q * q)).sqrt()
-        f1, f2 = f0 * (lado - 1 / (2 * q)), f0 * (lado + 1 / (2 * q))
+        f1, f2 = f0 - bw / 2, f0 + bw / 2
     t.anade("resonancia", "f0 = 1/(2π√LC)" + (
         "; Q = ω0L/R (serie)" if tp == "serie" else "; Q = R/(ω0L)"),
         despues=f"f0 = {f0} Hz, Q = {q}, BW = {bw} Hz",
         motivo="se anulan las reactancias" + (
             "; a f0 toda la fuente cae en R" if tp == "serie"
             else "; a f0 la corriente se queda en el tanque"))
-    ok, det = _resonancia_por_puntos(tp, R, L, C, f0, f1, f2)
+    ok, det = _resonancia_por_puntos(tp, R, L, C, f0, f1, q)
     return _res(calc, "f0 = 1/(2π√LC)",
                 {"f0": f0, "Q": q, "BW": bw, "f1": f1, "f2": f2,
                  "sobretension": q},
                 f"{topo} R={r}, L={l}, C={c}", t, ok, det, "Hz",
                 conv=(("ac", "pico, e^+jωt"),),
-                validez="f1 y f2 exactas a −3 dB, con cualquier Q")
+                validez="f1/f2 por banda estrecha (Q ≫ 1)")
 
 
-def _resonancia_por_puntos(tp: str, R, L, C, f0, f1, f2) -> tuple:
-    """En f0 |Z| = R; en f1 y f2 |Z| = R√2 (serie) o R/√2 (paralelo)."""
+def _resonancia_por_puntos(tp: str, R, L, C, f0, f1, q) -> tuple:
+    """En f0 |Z| = R; en f1 |Z| = R√2 (serie) o R/√2 (paralelo)."""
     try:
         with con_precision():
             pi = decimal_pi()
-            tol = Decimal("1e-12")
-
-            def x(f):                                # |Z| en serie, |Y| en paralelo
-                w = 2 * pi * f
-                return (R * R + (w * L - 1 / (w * C)) ** 2).sqrt() if tp == "serie" else ((1 / R) ** 2 + (w * C - 1 / (w * L)) ** 2).sqrt()
-            centro = R if tp == "serie" else 1 / R
-            z0, z1, z2 = x(f0), x(f1), x(f2)
-            ok = abs(z0 - centro) <= centro * tol and all(abs(z - centro * Decimal(2).sqrt()) <= centro * tol for z in (z1, z2))
-            det0 = (f"|Z(f0)| = {z0} = R; |Z(f1)| = |Z(f2)| = {z1} = R√2" if tp == "serie"
-                    else f"|Z(f0)| = {1 / z0} = R; |Z(f1)| = |Z(f2)| = {1 / z1} = R/√2")
+            w0, w1 = 2 * pi * f0, 2 * pi * f1
+            if tp == "serie":
+                z0 = (R * R + (w0 * L - 1 / (w0 * C)) ** 2).sqrt()
+                z1 = (R * R + (w1 * L - 1 / (w1 * C)) ** 2).sqrt()
+                ok = abs(z0 - R) <= R * Decimal("1e-12")
+                ok = ok and abs(z1 - R * Decimal(2).sqrt()) <= R * Decimal(
+                    "0.02")
+                det0 = f"|Z(f0)| = {z0} = R; |Z(f1)| = {z1} ≈ R√2"
+            else:
+                y0 = ((1 / R) ** 2 + (w0 * C - 1 / (w0 * L)) ** 2).sqrt()
+                y1 = ((1 / R) ** 2 + (w1 * C - 1 / (w1 * L)) ** 2).sqrt()
+                ok = abs(1 / y0 - R) <= R * Decimal("1e-12")
+                ok = ok and abs(1 / y1 - R / Decimal(2).sqrt()) <= R * Decimal(
+                    "0.02")
+                det0 = f"|Z(f0)| = {1 / y0} = R; |Z(f1)| ≈ R/√2"
     except Exception as exc:
         return False, f"evaluación no corre: {exc}"
     return ok, det0 if ok else "DIFIERE en los puntos"
@@ -634,7 +636,8 @@ def calc_colores(bandas: str | None = None, valor: str | None = None,
     if bandas is not None and valor is not None:
         raise EntradaInvalida("bandas o valor, no las dos")
     if bandas is not None:
-        cols = bandas.replace(";", " ").replace(",", " ").lower().split()
+        cols = [c.strip().lower() for c in bandas.replace(";", ",").split(
+            ",") if c.strip()]
         # n cifras: n−1 dígitos + multiplicador + tolerancia (+ tempco).
         # La tolerancia siempre va en cols[n−1]; el tempco, si lo hay, en
         # cols[n] (4 bandas: tol; 5 bandas: tol + tempco).
@@ -647,8 +650,8 @@ def calc_colores(bandas: str | None = None, valor: str | None = None,
                     f"banda {cols[n]!r} no es tempco conocido")
         else:
             raise EntradaInvalida(
-                f"con {n} bandas: {n - 1} de valor y la de tolerancia"
-                f" (o {n + 1} con la de temperatura); hay {len(cols)}")
+                f"para {n} cifras: {n} bandas + tolerancia"
+                f" (o {n + 1} con tempco); llegaron {len(cols)}")
         digs = cols[:n - 2]
         try:
             mant = 0
@@ -764,21 +767,18 @@ EPS0 = Decimal("8.8541878128e-12")
 registra(Calculadora(
     "CI-CALC-lc-geo", "dc", "C de placas, L de solenoide y M",
     (("tipo", "1"), ("A", "1"), ("d", "1"), ("N", "1"), ("l", "1"),
-     ("k", "1"), ("L1", "1"), ("L2", "1"), ("er", "1"), ("ur", "1")),
+     ("k", "1"), ("L1", "1"), ("L2", "1")),
     ("C", "L", "M"),
-    "un número solo va en SI: m² y m",
+    "vacío (sin dieléctrico), SI en números planos",
     "geometría ideal, sin bordes ni saturación",
-    "energía del campo", "CCE"))
-
-_SOLO_NUMERO = re.compile(r"[-+]?[\d.,]+(?:[eE][-+]?\d+)?")
+    "fórmula inversa", "CCE"))
 
 
 def calc_lc_geo(tipo: str, A: str | None = None, d: str | None = None,
                 N: str | None = None, l: str | None = None,
                 k: str | None = None, L1: str | None = None,
-                L2: str | None = None, er: str = "1", ur: str = "1"):
-    """C = ε₀ε_rA/d, L = μ₀μ_rN²A/ℓ, M = k√(L1·L2). Un número solo va en SI (m², m); también «2 cm2» o «0.1 mm»."""
-    from academic_core.domain.circuits.circuits.semiconductores import _leer
+                L2: str | None = None):
+    """C = εA/d, L = μN²A/ℓ, M = k√(L1·L2). Áreas y distancias en SI."""
     calc = CALC["CI-CALC-lc-geo"]
     tp = tipo.strip().lower()
     t = Traza()
@@ -786,42 +786,32 @@ def calc_lc_geo(tipo: str, A: str | None = None, d: str | None = None,
     def num(txt, que):
         return _qdec(Fraction(_base(_mag(txt, "1", que))))
 
-    def medida(txt, clase, que):
-        if txt is None:
-            raise EntradaInvalida(f"falta {que}")
-        return _leer(f"{txt} m2" if clase == "area" and _SOLO_NUMERO.fullmatch(str(txt).strip()) else
-                     f"{txt} m" if _SOLO_NUMERO.fullmatch(str(txt).strip()) else txt, clase, que)
-
     with con_precision():
         mu0 = 4 * decimal_pi() * Decimal("1e-7")
         if tp in ("placas", "condensador"):
-            a, dd, eps = medida(A, "area", "el área"), medida(d, "longitud", "la distancia"), num(er, "ε_r")
-            if a <= 0 or dd <= 0 or eps < 1:
-                raise EntradaInvalida("A y d positivos, y ε_r ≥ 1")
-            c = EPS0 * eps * a / dd
-            t.anade("placas", "C = ε₀·ε_r·A/d", despues=f"C = {c} F",
+            a, dd = num(A, "área (m²)"), num(d, "distancia (m)")
+            if a <= 0 or dd <= 0:
+                raise EntradaInvalida("A y d positivos (SI)")
+            c = EPS0 * a / dd
+            t.anade("placas", "C = ε₀A/d",
                     motivo="campo uniforme entre placas (sin bordes)")
-            # por la energía: ½·C·V² = ½·ε·E²·volumen, con V = 1 V
-            energia = EPS0 * eps * (1 / dd) ** 2 / 2 * (a * dd)
-            return _res(calc, "C = ε₀·ε_r·A/d", {"C": c}, f"A={A}, d={d}, er={er}", t,
-                        abs(2 * energia - c) <= c * Decimal("1e-30"),
-                        "la energía del campo entre las placas, ½·ε·E²·A·d, es ½·C·V²", "F",
-                        validez="placas mucho más anchas que su separación: sin efectos de borde")
+            return _res(calc, "C = ε₀A/d", {"C": c}, f"A={A}, d={d}", t,
+                        abs(EPS0 * a / dd - c) == 0,
+                        "inversa d = ε₀A/C cuadra", "F",
+                        validez="vacío; sin efectos de borde")
         if tp in ("solenoide", "bobina"):
-            a, ll, mu = medida(A, "area", "el área"), medida(l, "longitud", "la longitud"), num(ur, "μ_r")
+            a, ll = num(A, "área (m²)"), num(l, "longitud (m)")
             nn = num(N, "espiras")
-            if min(a, ll) <= 0 or nn <= 0 or mu <= 0:
-                raise EntradaInvalida("A, ℓ, N y μ_r positivos")
-            ind = mu0 * mu * nn * nn * a / ll
-            t.anade("solenoide", "L = μ₀·μ_r·N²·A/ℓ", despues=f"L = {ind} H",
-                    motivo="flujo N·B·A con B = μ₀μ_rNI/ℓ")
-            campo = mu0 * mu * nn / ll                        # B con 1 A
-            energia = campo * campo / (2 * mu0 * mu) * (a * ll)
-            return _res(calc, "L = μ₀·μ_r·N²·A/ℓ", {"L": ind},
-                        f"N={N}, A={A}, l={l}, ur={ur}", t,
-                        abs(2 * energia - ind) <= ind * Decimal("1e-30"),
-                        "la energía del campo dentro, B²/(2μ)·A·ℓ, es ½·L·I²", "H",
-                        validez="solenoide mucho más largo que ancho; sin saturación ni dispersión")
+            if min(a, ll) <= 0 or nn <= 0:
+                raise EntradaInvalida("A, ℓ y N positivos (SI)")
+            ind = mu0 * nn * nn * a / ll
+            t.anade("solenoide", "L = μ₀N²A/ℓ",
+                    motivo="flujo N·B·A con B = μ₀NI/ℓ")
+            return _res(calc, "L = μ₀N²A/ℓ", {"L": ind},
+                        f"N={N}, A={A}, l={l}", t,
+                        abs(mu0 * nn * nn * a / ll - ind) == 0,
+                        "inversa N = √(Lℓ/μ₀A) cuadra", "H",
+                        validez="sin saturación ni dispersión")
         if tp in ("mutua", "acoplo"):
             kk = num(k, "k")
             l1 = _qdec(Fraction(_base(_mag(L1, "H", "L1"))))
@@ -829,7 +819,7 @@ def calc_lc_geo(tipo: str, A: str | None = None, d: str | None = None,
             if not 0 <= kk <= 1 or min(l1, l2) <= 0:
                 raise EntradaInvalida("0 ≤ k ≤ 1, L1 y L2 positivas (SI)")
             m = kk * (l1 * l2).sqrt()
-            t.anade("mutua", "M = k√(L1·L2)", despues=f"M = {m} H",
+            t.anade("mutua", "M = k√(L1·L2)",
                     motivo="k mide el flujo compartido")
             return _res(calc, "M = k√(L1·L2)", {"M": m},
                         f"k={k}, L1={L1}, L2={L2}", t,
@@ -894,7 +884,7 @@ def calc_thevenin_norton(vth: str | None = None, rth: str | None = None,
             despues=f"Thevenin {float(v_th):.6g} V, Norton {float(v_nr):.6g} V",
             motivo="equivalentes en bornes: la carga no distingue")
     out.update({"V": v_th, "I": i_th})
-    return _res(calc, "V = Vth·RL/(Rth + RL) = In·(Rn‖RL)", out,
+    return _res(calc, "carga en las dos formas", out,
                 f"RL={rl}", t, ok,
                 "las dos vías dan la misma tensión" if ok else "DIFIERE",
                 "V/A")

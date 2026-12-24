@@ -234,18 +234,6 @@ def _dec(x: Fraction) -> Decimal:
         return Decimal(x.numerator) / Decimal(x.denominator)
 
 
-def _ritmos(polos) -> list:
-    """``[(|Re p|, |Im p|, decae)]`` de los polos no nulos. Aberth deja en el polo de una entrada
-    constante (s = 0) y en la parte imaginaria de uno real un resto del orden de su precisión, que
-    no es ni un modo lentísimo ni una oscilación: por debajo de 10⁻¹⁵ del mayor polo es cero."""
-    if not polos:
-        return []
-    chico = max(abs(p.re) + abs(p.im) for p in polos) * Decimal("1e-15")
-    limpio = [(p.re if abs(p.re) > chico else Decimal(0), abs(p.im) if abs(p.im) > chico else Decimal(0))
-              for p in polos]
-    return [(abs(r), i, r < 0) for r, i in limpio if r or i]
-
-
 def _ritmo_lento(x: LC.Racional, polos_numericos) -> Decimal | None:
     """`1/min|Re p|` de los polos que decaen: la escala del tramo infinito."""
     from academic_core.domain.circuits.circuits.laplace_numerico import _aberth
@@ -255,7 +243,7 @@ def _ritmo_lento(x: LC.Racional, polos_numericos) -> Decimal | None:
             polos = _aberth(x.den) if len(x.den) > 1 else ()
         except Exception:  # noqa: BLE001 - sin escala, sin contraste numérico
             return None
-    res = [r for r, _i, decae in _ritmos(polos) if decae]
+    res = [abs(p.re) for p in polos if p.re < 0]
     return (1 / min(res)) if res else None
 
 
@@ -365,36 +353,6 @@ def _suma(terminos):
     return f
 
 
-def _ventanas(x_s, polos_numericos, dur: Decimal) -> list:
-    """``[(método, duración, pasos, desde)]`` para comparar cuando los polos están muy separados.
-
-    La primera ventana cubre el modo más rápido (o cuatro ciclos de la oscilación más rápida, a 400
-    pasos por ciclo). Las demás se alargan de diez en diez hasta el final con BDF2, que no arrastra
-    el rizado del trapecio, y se comparan desde el 5 % (lo anterior lo cubre la ventana previa). Si
-    una oscilación sigue viva, no se alarga más: los primeros ciclos ya llevan su frecuencia y su
-    amortiguamiento, y el contraste exacto en ``s`` cubre el resto.
-    """
-    from academic_core.domain.circuits.circuits.laplace_numerico import _aberth
-    ritmo = [(r, i) for r, i, _d in _ritmos(polos_numericos or _aberth(x_s.den))]
-    if not ritmo:
-        return []
-    w = max(i for _r, i in ritmo)
-    corta, pasos = 8 / max(r + i for r, i in ritmo), 400
-    if w > 0:
-        corta, pasos = max(corta, Decimal("25.13274") / w), 1600
-    if corta >= dur:
-        return [("TR", dur, pasos, Decimal(0))]
-    out = [("TR", corta, pasos, Decimal(0))]
-    largo = corta
-    while largo < dur:
-        largo = min(largo * 10, dur)
-        desde = largo / 20                    # 20 pasos para que se apague lo que el paso no sigue
-        if any(i * largo / 400 > Decimal("0.05") and r * desde < 10 for r, i in ritmo):
-            break                             # queda una oscilación que este paso no resuelve
-        out.append(("BDF2", largo, 400, desde))
-    return out
-
-
 def _contraste_numerico(tramo, ref, tipo, iniciales, evalua, x_s, polos_n,
                         traza, k, verifica_pieza) -> None:
     """`x(t)` contra `solve_transient` con todas las `ic`, si el motor lo admite."""
@@ -418,8 +376,7 @@ def _contraste_numerico(tramo, ref, tipo, iniciales, evalua, x_s, polos_n,
                            list(almacenadores(tramo.circuito)[ref][2]),
                            tramo.t_ini, tramo.t_fin, ics[ref],
                            escala, en_absoluto, traza, f"tramo {k}",
-                           ics=ics, tolera_fallo=True,
-                           ventanas=lambda dur: _ventanas(x_s, polos_n, dur))
+                           ics=ics, tolera_fallo=True)
     if not hecho:
         traza.anade("VERIFY", "ORDEN_N", f"tramo {k}: sin contraste numérico",
                     motivo="solve_transient no arranca con estas ic (lazo de "

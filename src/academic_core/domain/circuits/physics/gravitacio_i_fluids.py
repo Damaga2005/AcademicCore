@@ -226,7 +226,7 @@ def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -
     presion_absoluta_pa = presion_superficie_pa + presion_manometrica_pa
     valores_extra: dict[str, Any] = {}
     verificado = math.isclose(presion_absoluta_pa - presion_superficie_pa,
-                              densidad_fluido_kg_m3 * g_local * profundidad_h_m, rel_tol=1e-9)
+                              densidad_fluido_kg_m3 * g_local * profundidad_h_m, rel_tol=1e-9, abs_tol=1e-9)
 
     # 2. Prensa hidráulica: solo si se da (los tres datos juntos; antes, áreas <= 0 daban F2 = 0)
     PRENSA = ("area_embolo_1_m2", "area_embolo_2_m2", "fuerza_aplicada_f1_n")

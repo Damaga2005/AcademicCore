@@ -1,7 +1,5 @@
 # Laboratorio de Diseño Digital — Especificación de diseño
 
-> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-23), punto UI-11:** logigrama, tabla de verdad, cronogramas, estados, tiempos, asíncronos, desde una foto, calculadoras y transistores. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); el estado general, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). Que haya pantalla no certifica nada de este laboratorio.
-
 > Auditoría integral de trazabilidad: [DIGITAL_DESIGN_TRACEABILITY_AUDIT.md](DIGITAL_DESIGN_TRACEABILITY_AUDIT.md).  
 > Inventario consolidado de funcionalidades pendientes y roadmap: [DIGITAL_DESIGN_PENDING_GAPS.md](DIGITAL_DESIGN_PENDING_GAPS.md).
 

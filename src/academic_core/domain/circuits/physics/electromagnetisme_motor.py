@@ -30,7 +30,6 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.contrato import Graph, Serie
 from academic_core.domain.circuits.physics import latex_fisica as LF
-from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -127,7 +126,8 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         q_num = sum((sigma_func(i * dz) * (4.0 if i % 2 == 1 else 2.0)) for i in range(1, pasos_z))
         q_num = (q_num + sigma_func(0.0) + sigma_func(H_cil)) * (2.0 * math.pi * R_cil * dz / 3.0)
 
-        sello = Seal(VERIFIED if iguales(Q_total_an, q_num, 1e-4) else DISCREPANT, "electrostatica.cilindre_superficial", f"Q={Q_total_an:.4e} C")
+        disc = abs(Q_total_an - q_num) / max(abs(Q_total_an), 1e-300)
+        sello = Seal(VERIFIED if disc < 1e-3 else DISCREPANT, "electrostatica.cilindre_superficial", f"Q={Q_total_an:.4e} C")
         traza.add(
             kind="metodo",
             rule="electrostatica.distribucio_superficial_cilindre",
@@ -138,7 +138,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
                 LF.dato(r"Q_{\mathrm{Simpson}}", q_num, "C")),
             label=f"Superficie Cilíndrica Cargada (R={R_cil*1e2:.1f} cm, H={H_cil*1e2:.1f} cm)",
             before=f"R={R_cil} m, H={H_cil} m, n={n_z}, sigma_0={sigma_0:.3e} C/m2",
-            after=f"Q_total={Q_total_an:.6e} C, Q_Simpson={q_num:.6e} C, disc={abs(Q_total_an - q_num):.2e}",
+            after=f"Q_total={Q_total_an:.6e} C, Q_Simpson={q_num:.6e} C, disc={disc:.2e}",
             why="Integración analítica de la densidad superficial de carga dQ = sigma(z) 2 pi R dz y contraprueba por cuadratura de Simpson (M. Net Cap. 1 P4).",
         )
         return {
@@ -726,7 +726,7 @@ def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: T
     u_final_b = u_capa1 + u_capa2
 
     diferencia_u = abs(u_final_a - u_final_b)
-    verificado = math.isclose(u_final_a, u_final_b, rel_tol=1e-4)
+    verificado = math.isclose(u_final_a, u_final_b, rel_tol=1e-4, abs_tol=1e-12)
     sello = Seal(VERIFIED if verificado else DISCREPANT, "conductores.balance_energia", f"disc_u={diferencia_u:.2e}")
 
     traza.add(
@@ -838,19 +838,16 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
 
         # Verificación por segundo camino: integración por Biot-Savart segmento a segmento
         # dB_z por segmento = (mu0 I / (4 pi d)) * 2 sin(theta_0) = (mu0 I / (2 pi R cos(th))) * sin(th) = tan(th)
-        verificado = math.isclose(B_centro_exacto, B_circular_limite * (n_costats / math.pi) * math.tan(theta_0), rel_tol=1e-5)
-
-        # A una distancia z sobre el eje: cada lado (de longitud L y apotema d) da un campo
-        # mu0 I L / (4 pi s sqrt(s^2 + L^2/4)) con s = sqrt(d^2 + z^2), del que se suma la parte axial d/s.
-        # (Antes z se pedía y no se usaba.)
-        apotema, medio = R * math.cos(theta_0), R * math.sin(theta_0)
-        B_eje = MU_0 * n_costats * I * apotema * medio / (2.0 * math.pi * (apotema**2 + z**2) * math.sqrt(R**2 + z**2))
-        # segundo camino: Biot-Savart sumado a trozos sobre un lado, dB_z = mu0 I d dx / (4 pi r^3)
-        trozos = 2000
-        paso = 2.0 * medio / trozos
-        B_suma = n_costats * MU_0 * I / (4.0 * math.pi) * sum(
-            apotema * paso / math.sqrt(apotema**2 + z**2 + ((i + 0.5) * paso - medio) ** 2) ** 3 for i in range(trozos))
-        verificado = verificado and math.isclose(B_eje, B_suma, rel_tol=1e-5)
+        apotema = R * math.cos(theta_0)
+        semi = R * math.sin(theta_0)
+        rho2 = apotema * apotema + z * z
+        B_eje = n_costats * MU_0 * I * apotema * semi / (2.0 * math.pi * rho2 * math.sqrt(R * R + z * z))
+        # Integral de Biot-Savart sobre un lado (s = rho·tan(u)), proyectada sobre el eje
+        u_max = math.atan(semi / math.sqrt(rho2))
+        paso_u = 2.0 * u_max / 200
+        integral = sum((1 if i in (0, 200) else 4 if i % 2 else 2) * math.cos(-u_max + i * paso_u) for i in range(201)) * paso_u / 3.0
+        B_numerico = n_costats * MU_0 * I / (4.0 * math.pi) * apotema / rho2 * integral
+        verificado = math.isclose(B_eje, B_numerico, rel_tol=1e-7)
         sello = Seal(VERIFIED if verificado else DISCREPANT, "biot_savart.espira_poligonal", f"B_0={B_centro_exacto:.4e} T")
 
         traza.add(
@@ -859,10 +856,7 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
             latex=LF.sistema(
                 LF.ec(r"B_{\mathrm{centro}}", r"\frac{«mu»·«N»·«I»}{2\pi·«R»}·\tan\frac{\pi}{«N»}", {"mu": _MU, "N": ("N", n_costats), "I": ("I", I),
                       "R": ("R", R)}, B_centro_exacto, "T"),
-                LF.ec(r"B_{N\to\infty}", r"\frac{«mu»·«I»}{2·«R»}", {"mu": _MU, "I": ("I", I), "R": ("R", R)}, B_circular_limite, "T"),
-                *([] if z == 0 else [
-                    LF.ec(r"B(z)", r"\frac{«mu»·«N»·«I»·«R»^{2}·\sin\frac{\pi}{«N»}·\cos\frac{\pi}{«N»}}{2\pi·\left(«R»^{2}·\cos^{2}\frac{\pi}{«N»} + «z»^{2}\right)·\sqrt{«R»^{2} + «z»^{2}}}",
-                          {"mu": _MU, "N": ("N", n_costats), "I": ("I", I), "R": ("R", R), "z": ("z", z)}, B_eje, "T")])),
+                LF.ec(r"B_{N\to\infty}", r"\frac{«mu»·«I»}{2·«R»}", {"mu": _MU, "I": ("I", I), "R": ("R", R)}, B_circular_limite, "T")),
             label=f"Espira Poligonal Regular (N={n_costats}, R={R*1e2:.1f} cm, I={I:.2f} A)",
             before=f"N={n_costats}, R={R} m, I={I} A",
             after=f"B_centro={B_centro_exacto:.4e} T, B_limite_circ={B_circular_limite:.4e} T",
@@ -891,7 +885,6 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
                 "campo_B_centro_T": B_centro_exacto,
                 "campo_B_eje_T": B_eje,
                 "camp_magnetic_centre_T": B_centro_exacto,
-                "campo_B_eje_z_T": B_eje,
                 "campo_B_limite_circular_T": B_circular_limite,
                 "camp_cercle_limit_T": B_circular_limite,
                 "ratio_convergencia": B_centro_exacto / B_circular_limite,
@@ -904,7 +897,6 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
                 "campo_B_centro_T": "T",
                 "campo_B_eje_T": "T",
                 "camp_magnetic_centre_T": "T",
-                "campo_B_eje_z_T": "T",
                 "campo_B_limite_circular_T": "T",
                 "camp_cercle_limit_T": "T",
                 "apotema_m": "m",
@@ -1472,7 +1464,6 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
             segs = req(entrada, "segmentos")
             p_eval = [float(x) for x in req(entrada, "punto_evaluacion")]
 
-        tope_E = 0.0                                         # los módulos de cada varilla, por si entre todas se anulan
         E_total_an = [0.0, 0.0, 0.0]
         E_total_num = [0.0, 0.0, 0.0]
         V_total_an = 0.0
@@ -1519,13 +1510,13 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
 
                 E_seg_vec = [E_perp * n_hat[j] + E_paral * u_hat[j] for j in range(3)]
                 V_seg = K_COULOMB * lam_seg * (math.asinh(u2 / d) - math.asinh(u1 / d))
-            elif -s1 < 0.0 < L - s1 or min(abs(s1), abs(L - s1)) < 1e-12:
-                raise error("SINGULARITY", "El punto está sobre una varilla cargada: ahí el campo no existe")
-            else:                                            # en la prolongación de la varilla (antes salía cero)
+            else:
+                # punto en la recta de la varilla, fuera de ella: campo axial
                 r1, r2 = abs(s1), abs(L - s1)
-                E_seg_vec = [K_COULOMB * lam_seg * (1.0 / r2 - 1.0 / r1) * u_hat[j] for j in range(3)]
-                V_seg = K_COULOMB * lam_seg * abs(math.log(r2 / r1))
-            tope_E += math.hypot(*E_seg_vec)
+                signo = 1.0 if s1 > L else -1.0
+                E_paral = K_COULOMB * lam_seg * (1.0 / r2 - 1.0 / r1)
+                E_seg_vec = [E_paral * u_hat[j] for j in range(3)]
+                V_seg = K_COULOMB * lam_seg * signo * math.log(r1 / r2)
 
             escala_E += math.sqrt(sum(c**2 for c in E_seg_vec))
             for j in range(3):
@@ -1550,7 +1541,9 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
                     V_total_num += (K_COULOMB * lam_seg * ds / 3.0) * peso / dist_r
 
         mod_E_an = math.sqrt(sum(c**2 for c in E_total_an))
-        sello = Seal(VERIFIED if all(iguales(x, y, 1e-4, 1e-3 * tope_E) for x, y in zip(E_total_an, E_total_num)) else DISCREPANT, "varetes.coulomb_exacte_vs_quadratura", f"|E|={mod_E_an:.2f} V/m")
+        mod_E_num = math.sqrt(sum(c**2 for c in E_total_num))
+        disc_E = math.sqrt(sum((a - b) ** 2 for a, b in zip(E_total_an, E_total_num))) / max(escala_E, 1e-300)
+        sello = Seal(VERIFIED if disc_E < 1e-4 else DISCREPANT, "varetes.coulomb_exacte_vs_quadratura", f"|E|={mod_E_an:.2f} V/m")
 
         traza.add(
             kind="metodo",
@@ -1646,7 +1639,8 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
             Ex_num += (K_COULOMB * dq * vec_r[0]) / (dist_r**3)
             V_num += (K_COULOMB * dq) / dist_r
 
-        sello = Seal(VERIFIED if iguales(Ex_an, Ex_num, 1e-9, K_COULOMB * Q_ring / R_ring**2) else DISCREPANT, "anell.eix_coulomb_vs_discret", f"Ex={Ex_an:.2f} V/m")
+        disc_ring = abs(Ex_an - Ex_num) / max(K_COULOMB * abs(Q_ring) / (x_dist**2 + R_ring**2), 1e-300)
+        sello = Seal(VERIFIED if disc_ring < 1e-4 else DISCREPANT, "anell.eix_coulomb_vs_discret", f"Ex={Ex_an:.2f} V/m")
 
         traza.add(
             kind="metodo",
@@ -1758,7 +1752,7 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
         ey = -factor * int_y
         modul_E = math.sqrt(ex**2 + ey**2)
 
-        disc_q = abs(q_analitica - q_num) / (abs(q_analitica) + 1e-3 * abs(a_coef * r_arc * (th2 - th1)) + 1e-300)
+        disc_q = abs(q_analitica - q_num) / (abs(a_coef) * r_arc * (th2 - th1))
         sello = Seal(VERIFIED if disc_q < 1e-4 else DISCREPANT, "arc.coulomb_simpson", f"Q={q_arc:.4e} C, Vo={v_o:.2f} V")
 
         traza.add(

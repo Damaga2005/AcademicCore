@@ -11,17 +11,11 @@ def scope_of(subject_id: str) -> str:
     return subject_id.split(":", 1)[1] if subject_id and ":" in subject_id else GENERAL_SCOPE
 
 
-def allocate(academic, kind: str, subject_id: str = "", taken=()) -> str:
+def allocate(academic, kind: str, subject_id: str = "") -> str:
     """Allocate the next id of ``kind`` and persist the counter.
 
-    ``academic`` is the AcademicRepository (owner of ``id_counters``).
-    ``taken``: ids already stored. The counter skips past them: databases written
-    before 2026-12-22 have exam/project/task counters stuck at 1, and the
-    repositories replace on a repeated id, so trusting the counter loses data."""
-    counters = academic.load_counters()
-    used = [int(n) for n in (i.rsplit(":", 1)[-1] for i in taken) if n.isdigit()]
-    counters[kind] = max([counters.get(kind, 0), *used])
-    alloc = IdAllocator(counters)
+    ``academic`` is the AcademicRepository (owner of ``id_counters``)."""
+    alloc = IdAllocator(academic.load_counters())
     sid = alloc.allocate(kind, scope_of(subject_id))
-    academic.save_counters({kind: alloc.counters[kind]})
+    academic.save_counters(alloc.snapshot())
     return sid

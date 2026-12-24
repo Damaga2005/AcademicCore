@@ -719,7 +719,7 @@ def calc_filtro_emi(l: str | None = None, c: str | None = None, rs: str = "50 oh
                     out["f_antiresonancia"] = fa
                     out["Zpico"] = Zpar(fa).abs() if not sin_perdidas else None
                     tr.anade("antiresonancia", "pico de |Z| (Im Y = 0) entre las dos autorresonancias", despues=f"f_ar = {fa} Hz, |Z| = {out['Zpico']} Ω",
-                             motivo="por debajo de su resonancia un condensador es capacitivo y el otro inductivo: forman un circuito resonante paralelo")
+                             motivo="por debajo de su resonancia un condensador es capacitivo y el otro inductivo: resuenan en paralelo")
                     # sin pérdidas: ω² = (C1+C2)/(C1C2(L1+L2))
                     (c1, e1, l1), (c2, e2, l2) = caps
                     if e1 == 0 and e2 == 0:
@@ -859,11 +859,6 @@ def _R_estados(est, t, lam):
     return tot
 
 
-def _en_tuplas(nodo):
-    """El árbol tal como llega de una pantalla o de JSON (listas), en tuplas."""
-    return tuple(_en_tuplas(x) for x in nodo) if isinstance(nodo, list | tuple) else nodo
-
-
 def calc_fiabilidad(estructura, lambdas: dict, t: str, ea: str | None = None, tu: str | None = None,
                     ts: str | None = None, unidad: str = "FIT"):
     """Fiabilidad de un sistema serie/paralelo de componentes con tasa de fallo constante."""
@@ -874,7 +869,6 @@ def calc_fiabilidad(estructura, lambdas: dict, t: str, ea: str | None = None, tu
     T = _num(t.replace("h", "").strip(), "t")
     if T < 0:
         raise EntradaInvalida("t ≥ 0")
-    estructura = _en_tuplas(estructura)
     hojas = list(dict.fromkeys(_hojas(estructura, [])))
     if len(hojas) > 14:
         raise EntradaInvalida("máximo 14 componentes distintos para la enumeración de estados")

@@ -143,123 +143,115 @@ def design_fir_parks_mcclellan_bands(
     else:
         grid_basis = [_basis(K, type_ii, w) for w in grid_w]
 
+    extremal_F: List[float] = []
+    for r in range(R):
+        u = total_width * r / (R - 1) if R > 1 else total_width / 2.0
+        acc = 0.0
+        for (lo, hi, _, _) in bands:
+            if u <= acc + (hi - lo):
+                extremal_F.append(lo + (u - acc))
+                break
+            acc += hi - lo
+        else:
+            extremal_F.append(bands[-1][1])
+
     best = None
     converged = False
     delta = 0.0
     coeffs: List[float] = [0.0] * K
     iterations = 0
-    # Con los puntos de partida repartidos por igual, una banda simetrica (o F = 0.5
-    # con L par, donde todo vale cero) puede dar delta = 0 y no hay de donde tirar:
-    # entonces se empieza otra vez con otro reparto.
-    span = total_width * (1.0 - 0.25 / R) if type_ii else total_width
-    for warp in (1.0, 1.08, 0.92, 1.2, 0.8):
-        extremal_F: List[float] = []
-        for r in range(R):
-            u = span * (r / (R - 1)) ** warp if R > 1 else total_width / 2.0
-            acc = 0.0
-            for (lo, hi, _, _) in bands:
-                if u <= acc + (hi - lo):
-                    extremal_F.append(lo + (u - acc))
-                    break
-                acc += hi - lo
-            else:
-                extremal_F.append(bands[-1][1])
-
-        for iterations in range(1, max_iterations + 1):
-            if use_np:
-                mat_np = np.empty((R, R), dtype=float)
-                rhs_np = np.empty(R, dtype=float)
-                for i, F in enumerate(extremal_F):
-                    des, wgt, _ = _desired_weight_at(bands, F)
-                    mat_np[i, :K] = np.cos((2.0 * math.pi * F) * k_vec)
-                    mat_np[i, K] = (-1.0 if (i & 1) else 1.0) / wgt
-                    rhs_np[i] = des
-                try:
-                    sol_np = np.linalg.solve(mat_np, rhs_np)
-                    coeffs = sol_np[:K].tolist()
-                    delta = float(sol_np[K])
-                except np.linalg.LinAlgError:
-                    sol = _solve_linear(mat_np.tolist(), rhs_np.tolist())
-                    coeffs = sol[:K]
-                    delta = sol[K]
-                    sol_np = np.asarray(sol, dtype=float)
-                errors_np = grid_wgt_np * (grid_des_np - grid_basis_np @ sol_np[:K])
-                errors = errors_np.tolist()
-                wmax = float(np.max(np.abs(errors_np)))
-            else:
-                matrix: List[List[float]] = []
-                rhs: List[float] = []
-                for i, F in enumerate(extremal_F):
-                    des, wgt, _ = _desired_weight_at(bands, F)
-                    row = _basis(K, type_ii, 2.0 * math.pi * F) + [(-1.0) ** i / wgt]
-                    matrix.append(row)
-                    rhs.append(des)
-                sol = _solve_linear(matrix, rhs)
+    for iterations in range(1, max_iterations + 1):
+        if use_np:
+            mat_np = np.empty((R, R), dtype=float)
+            rhs_np = np.empty(R, dtype=float)
+            for i, F in enumerate(extremal_F):
+                des, wgt, _ = _desired_weight_at(bands, F)
+                mat_np[i, :K] = np.cos((2.0 * math.pi * F) * k_vec)
+                mat_np[i, K] = (-1.0 if (i & 1) else 1.0) / wgt
+                rhs_np[i] = des
+            try:
+                sol_np = np.linalg.solve(mat_np, rhs_np)
+                coeffs = sol_np[:K].tolist()
+                delta = float(sol_np[K])
+            except np.linalg.LinAlgError:
+                sol = _solve_linear(mat_np.tolist(), rhs_np.tolist())
                 coeffs = sol[:K]
                 delta = sol[K]
-
-                errors = [
-                    grid_weight[gi] * (grid_desired[gi] - sum(c * b for c, b in zip(coeffs, grid_basis[gi])))
-                    for gi in range(len(grid_F))
-                ]
-                wmax = max(abs(e) for e in errors)
-            if best is None or wmax < best[0]:
-                best = (wmax, coeffs[:], abs(delta), extremal_F[:], iterations)
-
-            candidates: List[Tuple[int, float]] = []
-            seen_idx = set()
-            for gi in range(len(grid_F)):
-                is_edge = gi == 0 or gi == len(grid_F) - 1 or grid_band[gi] != grid_band[gi - 1] or grid_band[gi] != grid_band[gi + 1]
-                is_local = 0 < gi < len(grid_F) - 1 and grid_band[gi] == grid_band[gi - 1] == grid_band[gi + 1] and (errors[gi] - errors[gi - 1]) * (errors[gi + 1] - errors[gi]) < 0.0
-                if (is_edge or is_local) and gi not in seen_idx:
-                    candidates.append((gi, errors[gi]))
-                    seen_idx.add(gi)
-            alt: List[Tuple[int, float]] = []
-            for gi, e in candidates:
-                # Con L par el error en F = 0.5 es cero salvo redondeo: no es un extremo.
-                if abs(e) <= 1e-9 * wmax:
-                    continue
-                if alt and (alt[-1][1] > 0) == (e > 0):
-                    if abs(e) > abs(alt[-1][1]):
-                        alt[-1] = (gi, e)
-                else:
-                    alt.append((gi, e))
-            while len(alt) > R:
-                if abs(alt[0][1]) <= abs(alt[-1][1]):
-                    alt.pop(0)
-                else:
-                    alt.pop()
-            guard = 0
-            while len(alt) < R and guard < 4 * R:
-                guard += 1
-                chosen = {gi for gi, _ in alt}
-                cand_gi = max(range(len(grid_F)), key=lambda gi: abs(errors[gi]) if gi not in chosen else 0.0)
-                alt.append((cand_gi, errors[cand_gi]))
-                alt.sort(key=lambda t: t[0])
-                alt2: List[Tuple[int, float]] = []
-                for gi, e in alt:
-                    if alt2 and (alt2[-1][1] > 0) == (e > 0):
-                        if abs(e) > abs(alt2[-1][1]):
-                            alt2[-1] = (gi, e)
-                    else:
-                        alt2.append((gi, e))
-                alt = alt2
-            new_extremal_F = [grid_F[gi] for gi, _ in alt]
-
-            extremal_errs = []
-            for F in extremal_F:
+                sol_np = np.asarray(sol, dtype=float)
+            errors_np = grid_wgt_np * (grid_des_np - grid_basis_np @ sol_np[:K])
+            errors = errors_np.tolist()
+            wmax = float(np.max(np.abs(errors_np)))
+        else:
+            matrix: List[List[float]] = []
+            rhs: List[float] = []
+            for i, F in enumerate(extremal_F):
                 des, wgt, _ = _desired_weight_at(bands, F)
-                amp = sum(c * b for c, b in zip(coeffs, _basis(K, type_ii, 2.0 * math.pi * F)))
-                extremal_errs.append(abs(wgt * (des - amp)))
-            equiosc = (max(extremal_errs) - min(extremal_errs)) <= 1e-3 * max(1.0, abs(delta)) if extremal_errs else False
-            if equiosc and wmax <= abs(delta) * 1.001 + 1e-9:
-                converged = True
-                break
-            if new_extremal_F == extremal_F or len(new_extremal_F) != R:
-                break
-            extremal_F = new_extremal_F
-        if converged:
+                row = _basis(K, type_ii, 2.0 * math.pi * F) + [(-1.0) ** i / wgt]
+                matrix.append(row)
+                rhs.append(des)
+            sol = _solve_linear(matrix, rhs)
+            coeffs = sol[:K]
+            delta = sol[K]
+
+            errors = [
+                grid_weight[gi] * (grid_desired[gi] - sum(c * b for c, b in zip(coeffs, grid_basis[gi])))
+                for gi in range(len(grid_F))
+            ]
+            wmax = max(abs(e) for e in errors)
+        if best is None or wmax < best[0]:
+            best = (wmax, coeffs[:], abs(delta), extremal_F[:], iterations)
+
+        candidates: List[Tuple[int, float]] = []
+        seen_idx = set()
+        for gi in range(len(grid_F)):
+            is_edge = gi == 0 or gi == len(grid_F) - 1 or grid_band[gi] != grid_band[gi - 1] or grid_band[gi] != grid_band[gi + 1]
+            is_local = 0 < gi < len(grid_F) - 1 and grid_band[gi] == grid_band[gi - 1] == grid_band[gi + 1] and (errors[gi] - errors[gi - 1]) * (errors[gi + 1] - errors[gi]) < 0.0
+            if (is_edge or is_local) and gi not in seen_idx:
+                candidates.append((gi, errors[gi]))
+                seen_idx.add(gi)
+        alt: List[Tuple[int, float]] = []
+        for gi, e in candidates:
+            if e == 0.0:
+                continue
+            if alt and (alt[-1][1] > 0) == (e > 0):
+                if abs(e) > abs(alt[-1][1]):
+                    alt[-1] = (gi, e)
+            else:
+                alt.append((gi, e))
+        while len(alt) > R:
+            if abs(alt[0][1]) <= abs(alt[-1][1]):
+                alt.pop(0)
+            else:
+                alt.pop()
+        guard = 0
+        while len(alt) < R and guard < 4 * R:
+            guard += 1
+            chosen = {gi for gi, _ in alt}
+            cand_gi = max(range(len(grid_F)), key=lambda gi: abs(errors[gi]) if gi not in chosen else 0.0)
+            alt.append((cand_gi, errors[cand_gi]))
+            alt.sort(key=lambda t: t[0])
+            alt2: List[Tuple[int, float]] = []
+            for gi, e in alt:
+                if alt2 and (alt2[-1][1] > 0) == (e > 0):
+                    if abs(e) > abs(alt2[-1][1]):
+                        alt2[-1] = (gi, e)
+                else:
+                    alt2.append((gi, e))
+            alt = alt2
+        new_extremal_F = [grid_F[gi] for gi, _ in alt]
+
+        extremal_errs = []
+        for F in extremal_F:
+            des, wgt, _ = _desired_weight_at(bands, F)
+            amp = sum(c * b for c, b in zip(coeffs, _basis(K, type_ii, 2.0 * math.pi * F)))
+            extremal_errs.append(abs(wgt * (des - amp)))
+        equiosc = (max(extremal_errs) - min(extremal_errs)) <= 1e-3 * max(1.0, abs(delta)) if extremal_errs else False
+        if equiosc and wmax <= abs(delta) * 1.001 + 1e-9:
+            converged = True
             break
+        if new_extremal_F == extremal_F or len(new_extremal_F) != R:
+            break
+        extremal_F = new_extremal_F
 
     assert best is not None
     if not converged:

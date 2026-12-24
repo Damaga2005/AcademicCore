@@ -140,7 +140,7 @@ def test_todos_los_temas_generan_y_su_solucion_se_corrige():
         ex = EJ.genera(tema, "media", 5)
         assert ex.enunciado and ex.tipo in EJ.TIPOS
         assert ex.pistas, f"{tema} sin pistas"
-        assert ex.respaldo in ("E", "G", "P")
+        assert ex.respaldo in ("E", "G")
         v = EJ.corrige(ex, ex.solucion)
         assert v.correcto, (tema, v.detalle)
 
