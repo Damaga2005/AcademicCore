@@ -142,7 +142,8 @@ def _name(key: str) -> str:
 
 def _rows(exact: object, expr: object, asked: dict) -> list[dict]:
     if isinstance(expr, expresiones_ast.Expr):
-        return [_row(expr)]
+        region = re.search(r"región de convergencia: (.+)$", exact) if isinstance(exact, str) else None
+        return [_row(expr)] + ([{"label": "Región de convergencia", "tex": "", "text": _comma(region[1])}] if region else [])
     if exact is None:
         return []
     if isinstance(exact, dict):                             # sin repetir lo que ya se había escrito

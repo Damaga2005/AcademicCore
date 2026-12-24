@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
@@ -12,7 +11,7 @@ from academic_core.application import home
 from academic_core.application.circuit_tools import AREAS
 from academic_core.application.projects import CLOSED
 
-from . import qml_base, routes, state_store
+from . import lab_sections, qml_base, routes, state_store
 from .qml_audio import AudioBridge
 from .qml_budget import BudgetBridge
 from .qml_bench import BenchBridge
@@ -105,6 +104,7 @@ class Nav(QObject):
     changed = Signal()
     sectionsChanged = Signal()
     searchRequested = Signal()
+    partRequested = Signal(str)  # una sección de dentro de un laboratorio (lab_sections)
     message = Signal(str)
     fileRequested = Signal(int, int)  # abrir un archivo del proyecto por una página
     libraryFileRequested = Signal(str, int)  # abrir un archivo de la Biblioteca por una página (0: donde se dejó)
@@ -302,6 +302,9 @@ class Nav(QObject):
             route_id, _bar, what = key[len("do:"):].partition("|")
             self.go(route_id)
             self.asked.emit(route_id, what)
+            return
+        if key.startswith("part:"):
+            self.partRequested.emit(key[len("part:"):])
             return
         if key.startswith("day:"):
             self.go("calendar")
@@ -520,6 +523,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("finder", finder)
     nav.searchRequested.connect(finder.toggle)
     context = widget.rootContext().contextProperty
+    nav.partRequested.connect(lambda key: lab_sections.visit(key, nav.go, context))
     report.lab, report.sim = context("lab"), context("sim")
     widget.rootContext().setContextProperty("notes", NotesBridge(nav, desk, {name: context(name) for name in NotesBridge.SOURCES}, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))

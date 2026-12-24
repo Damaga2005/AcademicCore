@@ -6,13 +6,18 @@ Las cuentas son de ``application.logic_states``."""
 from __future__ import annotations
 
 from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtGui import QPainter
 
 from academic_core.application import logic_asm as ASM
 from academic_core.application import logic_states as L
 from academic_core.application import logic_table as T
 from academic_core.errors import AcademicCoreError
 
+from . import step_film
+from .item_picture import made
 from .qml_devices import _Saved
+from .qml_state_item import StateItem
+from .qml_wave_item import WaveItem
 
 WAYS = (("table", "Una tabla"), ("detector", "Detector de secuencia"), ("counter", "Contador"), ("circuit", "Un circuito"), ("asm", "Una carta ASM"))
 SECTIONS = (("reduce", "Quitar estados"), ("build", "Circuito"), ("run", "Simular"))
@@ -25,6 +30,7 @@ class LogicStatesBridge(_Saved):
     figured = Signal()
     said = Signal(str)
     KEY = "digital/states"
+    FILM = "estados"
 
     def __init__(self, nav, place, table, draw, parent=None) -> None:
         self.place, self.table, self.draw = place, table, draw
@@ -455,15 +461,37 @@ class LogicStatesBridge(_Saved):
 
     @Property("QVariant", notify=figured)
     def now(self) -> dict:
+        return self._cycle(self._at)
+
+    def _cycle(self, k: int) -> dict:
         m = self._machine
         if m is None or self._section != "run" or not self._path:
             return {}
-        if self._at < 0:
+        if k < 0:
             return {"at": m.inicial, "to": "", "comb": -1, "text": f"Empieza en {m.inicial}."}
-        p = L.waves(m, self._path)["path"][self._at]
+        p = L.waves(m, self._path)["path"][k]
         seen = f" con {' '.join(m.entradas)} = {p['in']}" if m.entradas else ""
         gives = f" sale {' '.join(m.salidas)} = {p['out']} y" if m.salidas else ""
-        return {"at": p["at"], "to": p["to"], "comb": self._path[self._at], "text": f"Ciclo {self._at + 1}: en {p['at']}{seen}{gives} {'se queda' if p['to'] == p['at'] else 'pasa a ' + p['to']}."}
+        return {"at": p["at"], "to": p["to"], "comb": self._path[k], "text": f"Ciclo {k + 1}: en {p['at']}{seen}{gives} {'se queda' if p['to'] == p['at'] else 'pasa a ' + p['to']}."}
+
+    def _filmed(self) -> bool:
+        return super()._filmed() and self._section == "run" and bool(self._path)
+
+    def film(self) -> step_film.Film:
+        """Cada ciclo: el diagrama con la flecha que se sigue y el cronograma con el ciclo marcado."""
+        names, plot = self._machine.estados, {k: v for k, v in self.waves.items() if k != "marks"}
+        chart = made(StateItem, self.plot, 760, min(520, max(260, 200 + 34 * len(names))))
+        wave = made(WaveItem, plot, 920)
+
+        def diagram(painter: QPainter, k: int) -> None:
+            chart.now = self._cycle(k - 1)
+            chart.paint(painter)
+
+        def waves(painter: QPainter, k: int) -> None:
+            wave.plot = plot | ({"marks": [[str(k), k - 0.5]]} if k else {})
+            wave.paint(painter)
+        many = len(self._path) + 1
+        return step_film.stacked([(760, chart.height(), 1.0, diagram), (920, wave.height(), 1.0, waves)], lambda k: ("Al principio" if not k else f"Ciclo {k} de {many - 1}", self._cycle(k - 1)["text"].removeprefix(f"Ciclo {k}: ")), (1000,) * many, "Máquina de estados")
 
     # -- a otras pantallas
     @Slot(str)
@@ -546,7 +574,7 @@ class LogicStatesBridge(_Saved):
                 "states": [r[0] for r in s.rows], "heads": heads, "rows": [[e, *nx, *(o if s.outputs else [])] for e, nx, o in s.rows], "order": f"Con {' '.join(s.inputs)} en ese orden." if many else "", "legend": self._legend(), "raw": self._raw, "text": s.text(), "wrong": self._wrong or self._message, "det": self._det, "cnt": self._cnt, "given": self._text, "chart": self._chart, "chartTries": [t for t, _x in ASM.EXAMPLES], "face": self._face, "steady": self._machine is not None and s.kind == "mealy" and bool(s.outputs) and ASM.steady(self._machine),
                 "next": [f"{q} = {e}" for q, e in self._given.next] if self._given else [], "note": self._given.note if self._given else "", "sections": [{"id": i, "text": t} for i, t in SECTIONS], "section": self._section, "opt": self._opt,
                 "codes": [{"id": i, "text": t} for i, t in L.CODES if i != "own" or self._machine is not None and L.own_codes(self._machine)], "flips": list(L.FLIPS), "unused": [{"id": i, "text": t} for i, t in UNUSED], "full": len(s.rows) >= L.MAX_STATES,
-                "seq": self._seq, "seqWrong": self._seq_wrong, "at": self._at, "last": len(self._path) - 1, "free": self._machine is not None and not self._machine.entradas}
+                "seq": self._seq, "seqWrong": self._seq_wrong, "unsaved": self._unsaved, "at": self._at, "last": len(self._path) - 1, "free": self._machine is not None and not self._machine.entradas}
 
     def _legend(self) -> str:
         s = self._sheet

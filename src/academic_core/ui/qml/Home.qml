@@ -136,7 +136,7 @@ PageFlick {
                         contentItem: Row {
                             spacing: 6
                             Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 4; color: home.course.ok ? Theme.success_ink : Theme.warning_ink }
-                            AcText { anchors.verticalCenter: parent.verticalCenter; text: home.course.text ?? ""; font.pixelSize: 12; color: Theme.secondary }
+                            AcText { anchors.verticalCenter: parent.verticalCenter; text: bar.width < 260 ? (home.course.text ?? "").split(" · ").pop() : home.course.text ?? ""; font.pixelSize: 12; color: Theme.secondary }
                             AcText { anchors.verticalCenter: parent.verticalCenter; text: home.course.ok ? "Actualizar" : "Poner"; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.accent_text }
                         }
                     }

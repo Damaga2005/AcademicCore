@@ -42,6 +42,7 @@ from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
 from academic_core.domain.circuits.mathlab import mvexpr_walk
+from academic_core.domain.circuits.mathlab.cociente_ordenado import cociente
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -124,6 +125,10 @@ class DirectaZ:
     X: expresiones_ast.Expr
     radio: float | None
     radio_txt: str
+    rhos: tuple = ()                 # los ρ de cada término: con parámetros, el radio depende de ellos
+
+    def expr(self) -> expresiones_ast.Expr:
+        return ordenada(self.X)
 
     def texto(self) -> str:
         return f"X(z) = {racional_txt(self.X)}; región de convergencia: {self.radio_txt}"
@@ -190,6 +195,7 @@ def transformada(texto: str, n: str = "n", trace: Trace | None = None) -> Direct
     z = expresiones_ast.Sym(Z)
     total = None
     radio = None
+    rhos: list[expresiones_ast.Expr] = []
     for term in _terminos(e):
         deltas, escalones, resto, signo = _factores(term)
         g = expresiones_ast.Num(Fraction(signo))
@@ -217,7 +223,8 @@ def transformada(texto: str, n: str = "n", trace: Trace | None = None) -> Direct
             for x in ts:
                 Xi = z_termino(x)
                 X = Xi if X is None else expresiones_ast.Add(X, Xi)
-                rv = mvexpr_evaluacion_especiales.valor_real(_rho_de(x.alfa), {})
+                rhos.append(_rho_de(x.alfa))
+                rv = mvexpr_evaluacion_especiales.valor_real(rhos[-1], {})
                 if rv is not None and (radio is None or abs(rv) > radio):
                     radio = abs(rv)
             if X is None:
@@ -228,12 +235,25 @@ def transformada(texto: str, n: str = "n", trace: Trace | None = None) -> Direct
                             why="desplazamiento en el tiempo")
         total = X if total is None else expresiones_ast.Add(total, X)
     X = _bonito(total) if total is not None else expresiones_ast.Num(Fraction(0))
-    txt = "todo z ≠ 0" if radio is None else f"|z| > {_txt_num(radio)}"
-    r = DirectaZ(X, radio, txt)
+    simb = [f"|{mvexpr_presentacion.text(p)}|" for p in rhos if mvexpr_walk.variables(p)]
+    cotas = ([] if radio is None else [_txt_num(radio)]) + list(dict.fromkeys(simb))
+    txt = "todo z ≠ 0" if not cotas else f"|z| > {cotas[0]}" if len(cotas) == 1 else f"|z| > máx({', '.join(cotas)})"
+    r = DirectaZ(X, radio, txt, tuple(rhos))
     trace.regla("z.directa", r.texto(), why="tabla: Z{ρⁿ} = z/(z − ρ), Z{ρⁿcos βn}, "
                 "Z{ρⁿsen βn} y Z{nᵏx[n]} = (−z·d/dz)ᵏX(z)")
     _verifica_directa(e, n, r, trace)
     return r
+
+
+def ordenada(X: expresiones_ast.Expr, var: str = Z) -> expresiones_ast.Expr:
+    """X(z) escrita como N(z)/D(z), también con parámetros; si no es racional, como está."""
+    R = laplace_base._racional(X)
+    n_e, d_e = (R.left, R.right) if isinstance(R, expresiones_ast.Div) else (R, expresiones_ast.Num(Fraction(1)))
+    try:
+        num, den = laplace_inversa._coefs(n_e, var), laplace_inversa._coefs(d_e, var)
+    except UnsupportedError:
+        return X
+    return cociente(num, laplace_base._como_q(den) or den, var)
 
 
 def racional_txt(X: expresiones_ast.Expr, var: str = Z) -> str:
@@ -241,7 +261,7 @@ def racional_txt(X: expresiones_ast.Expr, var: str = Z) -> str:
     try:
         num, den = laplace_inversa._num_den(mvexpr_walk.substitute(X, var, expresiones_ast.Sym("s")), "s")
     except Exception:  # noqa: BLE001
-        return mvexpr_presentacion.text(X)
+        return mvexpr_presentacion.text(ordenada(X, var))
     fr = laplace_base.Fraccion(expresiones_ast.Num(Fraction(0)), num, den)
     d = laplace_directa.Directa([fr], None, "", None)
     try:
@@ -250,7 +270,7 @@ def racional_txt(X: expresiones_ast.Expr, var: str = Z) -> str:
         return mvexpr_presentacion.text(X)
     if not partes:
         return "0"
-    return partes[0][1].replace("s", var)
+    return re.sub(r"\bs\b", var, partes[0][1])             # la s de «sqrt» y «sin» no es la variable
 
 
 def _txt_num(v: float) -> str:
@@ -258,7 +278,7 @@ def _txt_num(v: float) -> str:
     return str(q) if abs(float(q) - v) < 1e-12 else f"{v:.10g}"
 
 
-def _valor_x(e: expresiones_ast.Expr, n: str, k: int) -> float:
+def _valor_x(e: expresiones_ast.Expr, n: str, k: int, env: dict | None = None) -> float:
     """x[k] evaluando escalones y deltas discretos."""
     def ev(nd):
         if isinstance(nd, expresiones_ast.Call) and nd.name == "delta":
@@ -276,24 +296,28 @@ def _valor_x(e: expresiones_ast.Expr, n: str, k: int) -> float:
         if isinstance(nd, expresiones_ast.Call):
             return expresiones_ast.Call(nd.name, tuple(ev(a) for a in nd.args))
         return nd
-    v = mvexpr_evaluacion_especiales.valor_real(ev(e), {n: k})
+    v = mvexpr_evaluacion_especiales.valor_real(ev(e), {**(env or {}), n: k})
     return float(v) if v is not None else float("nan")
 
 
 def _verifica_directa(e, n, r: DirectaZ, trace) -> None:
     """Σ x[k]·z^{−k} hasta converger, en dos z reales de la región."""
-    base = 1.0 if r.radio is None else r.radio
+    X = r.expr()
+    params = sorted((mvexpr_walk.variables(e) | mvexpr_walk.variables(X)) - {n, Z})
+    env = {p: 0.7 + 0.4 * i for i, p in enumerate(params)}
+    radios = [mvexpr_evaluacion_especiales.valor_real(p, env) for p in r.rhos]
+    base = max((abs(float(v)) for v in radios if v is not None), default=1.0)
     peor = 0.0
     for zv in (base * 1.7 + 0.5, base * 3.1 + 1.0):
         suma = 0.0
         cota = base / zv
         for k in range(0, 2000):
-            xk = _valor_x(e, n, k)
+            xk = _valor_x(e, n, k, env)
             term = xk * zv ** (-k)
             suma += term
             if k > 30 and (k + 1) ** 4 * cota ** k < 1e-18:
                 break           # la cola está acotada por C·k⁴·(ρ/|z|)^k
-        ex = mvexpr_evaluacion_especiales.valor_real(r.X, {Z: zv})
+        ex = mvexpr_evaluacion_especiales.valor_real(X, {**env, Z: zv})
         if ex is None:
             raise _error("DISCREPANT", "X(z) no evaluable")
         peor = max(peor, abs(ex - suma) / max(1.0, abs(ex)))

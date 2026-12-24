@@ -712,6 +712,18 @@ _NOMBRES_TRIG_MOTOR = frozenset({
 })
 
 
+def _hay_que_visitar(e: mx.Expr) -> bool:
+    """Sin trigonometría también importan dos cosas: un doble signo, ``-(-8)``, y un árbol más hondo de lo que el motor recorre."""
+    pila = [(e, 0)]
+    while pila:
+        n, hondo = pila.pop()
+        if hondo > MAX_REWRITE_DEPTH or isinstance(n, mx.Neg) and isinstance(n.arg, mx.Neg):
+            return True
+        hijos = n.args if isinstance(n, mx.Call) else [getattr(n, c) for c in ("left", "right", "base", "exponent", "arg", "radicand") if isinstance(getattr(n, c, None), mx.Expr)]
+        pila.extend((h, hondo + 1) for h in hijos)
+    return False
+
+
 def _tiene_trig(e: mx.Expr) -> bool:
     """Devuelve True solo si ``e`` contiene alguna llamada trig/hiperbólica/exp/log."""
     pila = [e]
@@ -741,7 +753,7 @@ import functools
 @functools.lru_cache(maxsize=512)
 def simplify_ex(expr: mx.Expr, *, max_passes: int = MAX_PASSES) -> Simplificacion:
     """:func:`simplify` plus the families it used, for the step log (§5.2)."""
-    if not _tiene_trig(expr):
+    if not _tiene_trig(expr) and not _hay_que_visitar(expr):
         return Simplificacion(expr, ())
     resultado, pasos = _bucle(expr, _REGLAS, reducir=True, max_passes=max_passes)
     return Simplificacion(resultado, tuple(dict.fromkeys(pasos)))

@@ -15,7 +15,7 @@ from PySide6.QtGui import QGuiApplication
 from academic_core.application import circuit_tools as T
 from academic_core.application import device_curves as D
 
-from . import state_store
+from . import state_store, step_film
 from .plot import Curva, Ejes, Marcador, limites_redondos
 from .qml_subjects import DataBridge
 
@@ -63,7 +63,30 @@ class _Saved(DataBridge):
     def leave(self) -> None:
         self._open = False
 
+    # -- guardar el paso a paso (ui/step_film.py): quien lo tenga define ``film``, ``FILM`` y la señal ``said``
+    FILM = ""
+    _unsaved = ""
+
+    def _filmed(self) -> bool:
+        """Lo que se ve está calculado y se puede guardar."""
+        return bool(self.FILM) and not self.busy and not self._stale
+
+    @Slot(str)
+    def export(self, kind: str) -> None:
+        if self._filmed() and (path := step_film.ask(self.FILM, kind)):
+            self.saveTo(path, kind)
+
+    @Slot(str, str)
+    def saveTo(self, path: str, kind: str) -> None:  # noqa: N802
+        if not self._filmed():
+            return
+        said, self._unsaved = step_film.save_as(self.film, path, kind)
+        if said:
+            self.said.emit(said)
+        self.changed.emit()
+
     def _again(self) -> None:
+        self._unsaved = ""
         key, fn, *args = self._job()
         self._last = key
         self._stale = not self.run(lambda found: self._store(key, found), fn, *args)

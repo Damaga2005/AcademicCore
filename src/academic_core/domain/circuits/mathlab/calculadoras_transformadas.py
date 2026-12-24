@@ -388,7 +388,7 @@ def _z_calc(peticion: C.Peticion) -> C.Resultado:
         return C.Serie(nombre, xs, tuple(ys))
     if calculo == "directa":
         rz = TZ.transformada(str(dato("x", "expr")), n, trace)
-        texto, expr_z = rz.texto(), rz.X
+        texto, expr_z = rz.texto(), rz.expr()
         xe = __import__("academic_core.domain.circuits.mathlab.laplace",
                         fromlist=["x"])._expande(mvexpr_parser.parse(TZ.prepara(str(dato("x", "expr")))))
         grafica = _ml8_grafica([secuencia("x[n]", lambda k: TZ._valor_x(xe, n, k))], n, "x",

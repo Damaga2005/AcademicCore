@@ -236,7 +236,7 @@ def _coefs(e: mx.Expr, s: str) -> list:
         if not mx.depends(g, s):
             out.append(limpio(mx.Div(g, mx.Num(Fraction(fact)))))
             break
-        out.append(limpio(mx.Div(mx.substitute(g, s, mx.Num(Fraction(0))), mx.Num(Fraction(fact)))))
+        out.append(limpio(mx.Div(Q.sin_ceros(mx.substitute(g, s, mx.Num(Fraction(0)))), mx.Num(Fraction(fact)))))
         g = limpio(DM.differentiate(g, s))
         fact *= k + 1
     else:

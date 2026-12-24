@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from test_qml_bench import own_state  # noqa: E402, F401 - fixture automática
@@ -148,7 +148,7 @@ def test_the_screen(opened):
     assert _named(widget, "convError")[0].isVisible() and not any(i.isVisible() for i in _named(widget, "convResultPlot"))
 
 
-@pytest.mark.parametrize("width", [1440, 1024, 800, 640])
+@pytest.mark.parametrize("width", [1440, 1024, 800, 640, 390])
 def test_nothing_overflows(opened, width):
     widget, _nav, conv = opened(width)
     for name in ("echo", "list", "auto", "delay", "rects", "rc"):
@@ -156,6 +156,8 @@ def test_nothing_overflows(opened, width):
         _wait(conv)
         QTest.qWait(80)
         assert _overflowing(_page(widget)) == [], name
+        slide, card = _named(widget, "convSlide")[0], _named(widget, "convSteps")[0]
+        assert slide.mapToItem(card, QPointF(slide.width(), 0)).x() <= card.width() + 1 and slide.width() > 120, name
 
 
 @pytest.mark.parametrize("name,many", [("echo", 19), ("delay", 11), ("rects", 41)])

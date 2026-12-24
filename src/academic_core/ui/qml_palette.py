@@ -12,7 +12,7 @@ from academic_core.application import palette as P
 from academic_core.application.app_settings import AppSettings
 from academic_core.application.circuit_examples import TITLES as CIRCUITS
 
-from . import routes, state_store
+from . import lab_sections, routes, state_store
 from .qml_bridge import Bridge
 
 #: lo que se puede hacer desde aquí: (título, dónde, clave de Nav, también por…)
@@ -50,6 +50,11 @@ def places(nav) -> list[P.Entry]:
                   for n, name in enumerate(AERO)]
 
 
+def parts() -> list[P.Entry]:
+    """Las secciones de dentro de los laboratorios, y las operaciones de Matemáticas y Física, que van con las calculadoras."""
+    return [P.Entry(P.CALCULATOR if s.kind == "operación" else P.PLACE, s.title, s.where, f"part:{s.key}", s.kind, s.words, own=s.kind != "operación") for s in lab_sections.sections().values()]
+
+
 class PaletteBridge(Bridge):
     changed = Signal()
 
@@ -73,7 +78,7 @@ class PaletteBridge(Bridge):
             return
         self.clearError()
         if not self._calculators:
-            self.run(self._store, lambda: [*P.calculators(), *P.digital_calculators()])
+            self.run(self._store, lambda: [*parts(), *P.calculators(), *P.digital_calculators()])
         self._open, self._query = True, ""
         self._items = [P.Entry(P.ACTION, t, s, go, "acción", words) for t, s, go, words in ACTIONS] + places(self.nav)
         try:

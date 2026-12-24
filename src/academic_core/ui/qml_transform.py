@@ -52,7 +52,7 @@ class TransformBridge(DataBridge):
         self._story, self._known = T.Story(""), {}
         self._open = self._stale = False
         self._at, self._told = 0, {}
-        self._message = ""
+        self._message, self._wanted = "", False              # si el modo lo ha pedido alguien, se le dice cuando no vale
         self._last: tuple = ()
         self._begin()
         bench.changed.connect(self._follow)
@@ -117,9 +117,12 @@ class TransformBridge(DataBridge):
     def _put(self, found: tuple) -> None:
         self._modes, story = found
         if self._mode != story.mode:                          # el modo guardado no vale para este circuito
+            if self._wanted and story.mode in T.MODES:
+                self._message = f"Este circuito no se puede ver en «{T.MODES[self._mode][0]}». Se enseña «{T.MODES[story.mode][0]}»."
             self._mode = story.mode
             self._last = self._key()
             self._keep()
+        self._wanted = False
         self._story = story
         self._at = min(self._at, max(0, len(story.steps) - 1))
         self.changed.emit()
@@ -137,6 +140,7 @@ class TransformBridge(DataBridge):
     def setMode(self, mode: str) -> None:  # noqa: N802 — nombres vistos desde QML
         if mode in T.MODES and mode != self._mode:
             self._mode, self._message, self._at, self._told = mode, "", 0, {}
+            self._wanted = True
             self._again()
 
     @Slot(str)

@@ -98,6 +98,11 @@ def name(op: str) -> str:
     return NAMES.get(op, op.replace("_", " ").capitalize())
 
 
+def also(op: str) -> str:
+    """Otras palabras con las que se busca."""
+    return _ALSO.get(op, "")
+
+
 def block_of(op: str) -> int:
     return next((i for i, (_n, ops) in enumerate(BLOCKS) if op in ops), 0)
 
@@ -134,4 +139,4 @@ def search(text: str) -> list[tuple[int, str]]:
     return sorted(out, key=lambda f: not all(w in plain(name(f[1])) for w in words))
 
 
-__all__ = ["BLOCKS", "BLOQUES", "NAMES", "block_of", "examples", "name", "operations", "plain", "sample", "search", "shown"]
+__all__ = ["BLOCKS", "BLOQUES", "NAMES", "also", "block_of", "examples", "name", "operations", "plain", "sample", "search", "shown"]

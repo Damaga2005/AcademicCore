@@ -284,6 +284,8 @@ def _con_signo(coeficiente: Fraction, producto: mx.Expr) -> mx.Expr:
         return producto
     if coeficiente == -1:
         return mx.Neg(producto)
+    if producto == mx.ONE:                    # el término independiente es «2», no «2·1»
+        return mx.Num(coeficiente) if coeficiente > 0 else mx.Neg(mx.Num(-coeficiente))
     if coeficiente < 0:
         return mx.Neg(mx.Mul(mx.Num(-coeficiente), producto))
     return mx.Mul(mx.Num(coeficiente), producto)

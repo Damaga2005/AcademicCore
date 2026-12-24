@@ -286,3 +286,28 @@ def test_asm_exercises(screen):  # noqa: F811
     b.answer(b.hand["solution"])
     b.judge()
     assert b.hand["good"]
+
+
+def test_the_run_can_be_taken_away(screen, tmp_path):  # noqa: F811
+    from PySide6.QtGui import QImageReader
+    widget, b = _open(screen)
+    b.example(0)
+    _wait(b)
+    b.section("build")
+    b.saveTo(str(tmp_path / "no.gif"), "gif")               # solo con la simulación a la vista
+    assert not (tmp_path / "no.gif").exists()
+    b.section("run")
+    b.feed("10110")
+    b.go(2)
+    film = b.film()
+    assert len(film.ms) == 6 and len({bytes(film.frame(k, 0.5).constBits()) for k in range(6)}) == 6
+    said = []
+    b.said.connect(said.append)
+    b.saveTo(str(tmp_path / "e.gif"), "gif")
+    assert said == ["Guardado «e.gif»"] and QImageReader(str(tmp_path / "e.gif")).imageCount() == 6 and b.ask["at"] == 2
+    b.saveTo(str(tmp_path / "no" / "e.gif"), "gif")
+    assert _all(widget, "statesUnsaved")[0].property("text") == "No se ha podido guardar ahí."
+    b.way("counter")                                        # sin entradas también
+    _wait(b)
+    b.section("run")
+    assert len(b.film().ms) == b.ask["last"] + 2

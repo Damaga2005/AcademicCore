@@ -230,7 +230,9 @@ Column {
                 AcButton { objectName: "statesFirst"; small: true; text: "Al principio"; enabled: root.a.at >= 0; onClicked: logicstates.go(-1) }
                 AcButton { objectName: "statesBack"; small: true; text: "‹ Atrás"; enabled: root.a.at >= 0; onClicked: logicstates.go(root.a.at - 1) }
                 AcButton { objectName: "statesStep"; small: true; kind: "primary"; text: "Siguiente ciclo ›"; enabled: root.a.at < root.a.last; onClicked: logicstates.go(root.a.at + 1) }
+                FilmButton { key: "statesSave"; bridge: logicstates }
             }
+            WarnNote { objectName: "statesUnsaved"; visible: text !== ""; width: parent.width; text: root.a.unsaved ?? "" }
             Words { visible: root.a.last >= 0; color: Theme.ink; text: logicstates.now?.text ?? "" }
             WaveItem {
                 id: wave

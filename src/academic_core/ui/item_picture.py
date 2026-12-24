@@ -17,15 +17,21 @@ def colors() -> dict[str, str]:
             **{f"group{i}": t.series[i % len(t.series)] for i in range(6)}}
 
 
-def drawn(kind: type, plot: dict | None, width: float, height: float = 0, scale: float = 2.5, **more) -> bytes:
-    """``kind`` es la clase del elemento; sin ``height``, la que él pide. Vacío si no hay nada que pintar."""
-    if not plot:
-        return b""
+def made(kind: type, plot: dict, width: float, height: float = 0, **more):
+    """El elemento, listo para pintarlo; sin ``height``, con la que él pide."""
     item = kind()
     item.setWidth(width)
     for name, value in {"family": "Inter", "colors": colors(), "plot": plot, **more}.items():
         setattr(item, name, value)
     item.setHeight(height or item.implicitHeight())
+    return item
+
+
+def drawn(kind: type, plot: dict | None, width: float, height: float = 0, scale: float = 2.5, **more) -> bytes:
+    """``kind`` es la clase del elemento; sin ``height``, la que él pide. Vacío si no hay nada que pintar."""
+    if not plot:
+        return b""
+    item = made(kind, plot, width, height, **more)
     if item.height() <= 0:
         return b""
     image = QImage(round(width * scale), round(item.height() * scale), QImage.Format.Format_RGB32)
@@ -40,4 +46,4 @@ def drawn(kind: type, plot: dict | None, width: float, height: float = 0, scale:
     return png_bytes(image)
 
 
-__all__ = ["colors", "drawn"]
+__all__ = ["colors", "drawn", "made"]

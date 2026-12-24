@@ -288,6 +288,14 @@ def impuestos(base, tramos: list, trace: Trace | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _veces(e: expresiones_ast.Expr, var: str) -> int:
+    """Cuántas veces sale ``var``."""
+    if isinstance(e, expresiones_ast.Sym):
+        return int(e.name == var)
+    hijos = e.args if isinstance(e, expresiones_ast.Call) else [getattr(e, c, None) for c in ("left", "right", "base", "exponent", "arg", "radicand")]
+    return sum(_veces(h, var) for h in hijos if isinstance(h, expresiones_ast.Expr))
+
+
 def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
                            trace: Trace | None = None) -> dict:
     """g(x) = a·f(b·(x − c)) + d, explicando cada paso sobre la gráfica de f.
@@ -307,7 +315,9 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
         raise _error("BAD_INPUT", "a y b no pueden ser 0 (la gráfica se aplastaría)")
     fx = multiple_base.leer(str(f))
     X = expresiones_ast.Sym(var)
-    interior = expresiones_ast.Mul(expresiones_ast.Num(abs(b)), expresiones_ast.Sub(X, expresiones_ast.Num(c) if c >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-c))))
+    interior = expresiones_ast.Sub(X, expresiones_ast.Num(c)) if c > 0 else expresiones_ast.Add(X, expresiones_ast.Num(-c)) if c else X
+    if abs(b) != 1:
+        interior = expresiones_ast.Mul(expresiones_ast.Num(abs(b)), interior)
     if b < 0:
         interior = expresiones_ast.Neg(interior)
     g = mvexpr_walk.substitute(fx, var, interior)
@@ -316,7 +326,8 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
         g = expresiones_ast.Neg(g)
     if d:
         g = expresiones_ast.Add(g, expresiones_ast.Num(d)) if d > 0 else expresiones_ast.Sub(g, expresiones_ast.Num(-d))
-    g = multiple_integrando._limpio(g)
+    if _veces(fx, var) > 1:                   # con la x una sola vez se deja como a·f(b·(x − c)) + d, que es donde se ve cada cambio
+        g = multiple_integrando._limpio(g)
     pasos = []
     if c:
         pasos.append(f"desplazar {abs(c)} hacia la {'derecha' if c > 0 else 'izquierda'} (x → x − {c})")

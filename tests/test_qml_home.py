@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from test_error_notebook import WRONG, _bank, _practice  # noqa: E402
 from test_qml_subjects import (  # noqa: E402, F401 - fixtures
+    _box,
     SID, _click, _items, _named, _overflowing, _page, _top, core, screen,
 )
 
@@ -141,6 +142,15 @@ def test_screen_leads_everywhere(screen, core):
     day = next(d for d in _every(widget, "monthDay") if d.property("modelData")["today"])
     _click(widget, day)
     assert nav.current == "calendar" and agenda.view == "day" and agenda.atToday
+
+
+@pytest.mark.parametrize("width", [390, 480, 1440])
+def test_the_course_label_stays_in_its_card(screen, width):
+    widget, _nav = screen("home", width, 800)
+    chip = _named(widget, "course")
+    x, _y, wide, _h = _box(chip)
+    left, _t, room, _b = _box(chip.parentItem())
+    assert left <= x and x + wide <= left + room + 1 and "días A/B" in chip.property("text")
 
 
 def test_course_opens_the_setup(screen, core):

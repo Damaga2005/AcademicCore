@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-24 — Ctrl+K llega a las secciones de dentro de los laboratorios (NX-1), en la rama `ui/qml-base`
+
+- Se encuentran y se abren las secciones de Lógica digital (caché, segmentación, entre dos relojes…), Señales, Simular, Transformar, Dispositivos y Filtros, y también cada operación de Matemáticas y de Física. Valen otras palabras: «metaestabilidad», «pipeline», «lru».
+- La lista está en `ui/lab_sections.py` y sale de las mismas que enseñan las pantallas. Cualquier enlace puede usar `nav.go("part:logic/times/cross")`.
+- Transformar: si se pide un modo que no vale para el circuito de ahora, lo dice; antes enseñaba otro sin avisar.
+- Inicio a 390 px: la etiqueta del curso ya no se sale de la tarjeta.
+- No están las secciones de Control, Medida, Alta frecuencia ni Energía: esas pantallas son una sola página.
+- Pruebas: `tests/test_qml_lab_sections.py` abre todas las secciones y tres operaciones, y mira qué queda puesto.
+
+## 2026-12-24 — Laplace y Z escritas como en los libros, y con parámetros, en la rama `ui/qml-base`
+
+- El resultado sale en potencias decrecientes, con coeficientes enteros y sin desarrollar las potencias: `3/(s² + 9)` y no `1/(1/3·s² + 3)`; `2/(s + 1)³`; `s/(s² + 1) + 1/s²`. Lo hace `mathlab/cociente_ordenado.py`, y la comprobación numérica del motor se hace ya sobre lo que se enseña.
+- Z admite parámetros: `aⁿ` da `z/(z − a)` con |z| > |a|. Antes salía «el segundo camino no coincide». Al comprobarlo, a los parámetros se les da un valor concreto.
+- El resultado dice la región de convergencia; antes solo estaba en los pasos.
+- Arreglado: «zqrt(3)» por «sqrt(3)» en Z; «cos(a·0)» sin resolver en `sin(a·t)`; la región de `1 − e^(−a·t)` olvidaba el polo en 0; `1/2/s²` se leía mal.
+- Rápido otra vez: las inversas con una raíz real de grado 5 (`1/(s⁵ − 5·s³ + 4·s − 1)`) tardaban más de 7 minutos y ahora unos 6 s. El motor guardaba cada raíz calculada donde ya nadie la buscaba, desde que se partieron los ficheros.
+- Arreglado en todo el motor de Matemáticas: resultados con «2·1» sin multiplicar, como `−z + 2·1`.
+- También: `−(−8)` vuelve a dar 8, una expresión demasiado honda se rechaza con su motivo aunque no lleve senos, y al trasladar y estirar una gráfica se escribe `2·sin(2·(x − 1))`, donde se ve cada cambio. Las dos primeras tenían pruebas que fallaban desde antes.
+- Límite: el denominador solo se factoriza si es una potencia o lleva la variable delante.
+- Pruebas: `tests/test_mathlab_cociente_ordenado.py` (20 transformadas y 120 cocientes al azar evaluados aparte). No son problemas oficiales.
+
 ## 2026-12-24 — Las ondas sobre el logigrama y la convolución, a GIF, vídeo, PDF o imágenes (NX-6), en la rama `ui/qml-base`
 
 - «Guardar ▾» junto a «Reproducir»: animación GIF, vídeo MP4 (si está `ffmpeg`), PDF vectorial con un paso por página o una imagen PNG por paso. Cada paso trae el dibujo con sus valores, las ondas con el tramo marcado y qué señales cambian; dura lo que en pantalla.
@@ -7,7 +28,9 @@
 - El dibujo del logigrama que se guarda como PNG o se lleva a un documento sale siempre en claro y sin los puntos de aviso; antes, con la app en oscuro, salía oscuro.
 - Las imágenes no pisan una serie anterior: se avisa y se pide otro nombre.
 - También en Convolución y correlación: una señal pasando por encima de la otra, su producto y el resultado dibujándose, con los ejes quietos. En n, un paso por muestra (96 como mucho); en t, 41.
+- También en Máquinas de estados, «Simular»: cada ciclo, con la flecha que se sigue en el diagrama y el ciclo marcado en el cronograma.
 - Arreglado en todas las gráficas: una marca del eje en el cero podía salir como «-0.000000000000000025».
+- Arreglado en Convolución a 390 px: el deslizador se salía de la tarjeta.
 - Medido aquí con un contador de 3 biestables: 64 tramos, unos 5 s el GIF y 8 s el vídeo, con la app parada mientras tanto. El tope son 256 pasos, sin medir.
 - Pruebas: `tests/test_step_film.py` (el GIF, leído por Qt, se compara píxel a píxel con cada paso; el vídeo, con `ffprobe`) y `tests/test_qml_logic_playback.py` y `tests/test_qml_convolution.py`. Linux; sin suite completa, CI ni Windows.
 

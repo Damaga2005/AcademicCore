@@ -38,7 +38,7 @@ class ConvolutionBridge(_Saved):
         self._texts = {"mode": mode, "kind": kind, "first": first, "second": second, "at": "", "points": ""}
         #: lo último escrito en cada tiempo, para volver a ello al cambiar de n a t
         self._other = {"n": (first, second), "t": S.EXAMPLES[6][4:]}
-        self._found, self._wrong = S.Study(), ""
+        self._found = S.Study()
         super().__init__(nav, parent)
 
     def _load(self, d: dict) -> None:
@@ -56,7 +56,7 @@ class ConvolutionBridge(_Saved):
         return tuple(t.values()), S.study, t["mode"], t["kind"], t["first"], t["second"], at, t["points"]
 
     def _put(self, found: S.Study) -> None:
-        self._found, self._wrong = found, ""
+        self._found = found
 
     def _set(self, **new: str) -> None:
         self._texts |= new
@@ -115,7 +115,7 @@ class ConvolutionBridge(_Saved):
     def view(self) -> dict:
         f, t = self._found, self._texts
         n, corr = t["kind"], t["mode"] == "corr"
-        return {**t, "error": self._message or f.error, "wrong": self._wrong, "ready": bool(f.kpi) and not f.error, "corr": corr, "kpi": f.kpi, "pieces": f.pieces if any(r[1] for r in f.pieces) else [[r[0], r[2]] for r in f.pieces],
+        return {**t, "error": self._message or f.error, "wrong": self._unsaved, "ready": bool(f.kpi) and not f.error, "corr": corr, "kpi": f.kpi, "pieces": f.pieces if any(r[1] for r in f.pieces) else [[r[0], r[2]] for r in f.pieces],
                 "overlap": any(r[1] for r in f.pieces), "samples": f.samples, "steps": f.steps, "facts": f.facts, "copies": f.copies, "circular": f.circular, "circularError": f.circular_error,
                 "finite": f.finite and n == "n", "now": f.at, "nowText": S.num(f.at), "low": f.low, "high": f.high, "notes": f.notes, "checks": f.checks, "passed": len([c for c in f.checks if c["ok"]]), "code": f.code,
                 "names": [f"x{'[n]' if n == 'n' else '(t)'}", f"{'y' if corr else 'h'}{'[n]' if n == 'n' else '(t)'}"],
@@ -174,19 +174,12 @@ class ConvolutionBridge(_Saved):
                 y += high_ + 26
         return step_film.Film(wide, 66 + sum(tall.values()) + 26 * len(tall), (500 if whole else 150,) * len(shots), draw, "Correlación" if t["mode"] == "corr" else "Convolución")
 
-    @Slot(str)
-    def export(self, kind: str) -> None:
-        if path := step_film.ask("correlacion" if self._texts["mode"] == "corr" else "convolucion", kind):
-            self.saveTo(path, kind)
+    @property
+    def FILM(self) -> str:  # noqa: N802
+        return "correlacion" if self._texts["mode"] == "corr" else "convolucion"
 
-    @Slot(str, str)
-    def saveTo(self, path: str, kind: str) -> None:  # noqa: N802
-        if self._stale or self.busy or self._found.error or not self._found.kpi:
-            return
-        said, self._wrong = step_film.save_as(self.film, path, kind)
-        if said:
-            self.said.emit(said)
-        self.changed.emit()
+    def _filmed(self) -> bool:
+        return super()._filmed() and not self._found.error and bool(self._found.kpi)
 
     def _figure(self, name: str, plots: dict, span=None):
         """``span``: todas las x y las y que han de caber, si no son solo las suyas."""

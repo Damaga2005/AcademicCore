@@ -3,14 +3,14 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Property, QObject, QRectF, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QPainter
 
 from academic_core.application import logic_playback as L
 from academic_core.errors import AcademicCoreError
 
-from . import step_film, theme
-from .item_picture import colors
+from . import step_film
+from .item_picture import made
 from .qml_wave_item import WaveItem
 
 PACES = (("slow", "Despacio", 1500), ("normal", "Normal", 700), ("fast", "Deprisa", 250))
@@ -125,33 +125,25 @@ class LogicPlaybackBridge(QObject):
     # -- llevárselo
     def film(self) -> step_film.Film:
         """Cada paso, como se ve aquí: el dibujo con sus valores, las ondas con el tramo marcado y lo que ha cambiado."""
-        p, wide, side = self._play, 960, 20
-        board, plot = self.draw.paper(wide - 2 * side), self.view["plot"]
-        small = min(1.0, 460 / board.height())
+        p, wide = self._play, 920
+        board, plot = self.draw.paper(wide), self.view["plot"]
         board.live = True
-        wave = WaveItem()
-        wave.setWidth(wide - 2 * side)
-        for name, value in {"family": "Inter", "colors": colors(), "names": 110.0, "plot": plot}.items():
-            setattr(wave, name, value)
-        wave.setHeight(wave.implicitHeight())
-        top, middle = 66, round(board.height() * small)
+        wave = made(WaveItem, plot, wide, names=110.0)
         lines = {name: p.line(eid) for name, eid, _kind in p.rows}
-        room = wide - 2 * side
 
-        def draw(painter: QPainter, k: int) -> None:
+        def scheme(painter: QPainter, k: int) -> None:
             board.live_inputs, board._live_values = dict(p.steps[k]), dict(p.values[k])
+            board.pintar(painter)
+
+        def waves(painter: QPainter, k: int) -> None:
             wave.picked = {"r0": 0, "r1": len(plot["rows"]) - 1, "c0": k, "c1": k, "row": -1, "slot": -1}
+            wave.paint(painter)
+
+        def said(k: int) -> tuple[str, str]:
             new = [f"{name}: {line[k - 1]} → {line[k]}" for name, line in lines.items() if k and line[k] != line[k - 1]]
-            step_film.words(painter, QRectF(side, 10, room, 25), (said := self._where(k))[:1].upper() + said[1:], 17, theme.LIGHT.ink)
-            step_film.words(painter, QRectF(side, 36, room, 21), "Así empieza." if not k else "Cambia " + ",  ".join(new) if new else "No cambia nada.", 13, theme.LIGHT.secondary)
-            for x, y, scale, paint in ((side + (room - board.width() * small) / 2, top, small, board.pintar), (side, top + middle + 12, 1.0, wave.paint)):
-                painter.save()
-                painter.translate(x, y)
-                painter.scale(scale, scale)
-                paint(painter)
-                painter.restore()
+            return self._where(k), "Así empieza." if not k else "Cambia " + ",  ".join(new) if new else "No cambia nada."
         pace = next(ms for key, _t, ms in PACES if key == self._pace)
-        return step_film.Film(wide, round(top + middle + 12 + wave.height() + 10), (pace,) * len(p.steps), draw, self._title)
+        return step_film.stacked([(board.width(), board.height(), min(1.0, 460 / board.height()), scheme), (wide, wave.height(), 1.0, waves)], said, (pace,) * len(p.steps), self._title)
 
     @Slot(str)
     def export(self, kind: str) -> None:

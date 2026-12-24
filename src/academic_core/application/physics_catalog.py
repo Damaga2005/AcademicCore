@@ -24,6 +24,11 @@ def _index() -> tuple[tuple[int, str, str], ...]:
     return tuple((i, op, fold(f"{TITLES[op]} {BLOCKS[i]} {_ALSO.get(op, '')} " + " ".join(n for _v, n in casos(op)))) for i, (_name, ops) in enumerate(BLOQUES_FISICA) for op in ops)
 
 
+def also(op: str) -> str:
+    """Otras palabras con las que se busca."""
+    return _ALSO.get(op, "")
+
+
 def block_of(op: str) -> int:
     return next(i for i, o, _t in _index() if o == op)
 
@@ -37,4 +42,4 @@ def search(text: str) -> list[tuple[int, str]]:
     return [(i, op) for i, op, _t in found]
 
 
-__all__ = ["BLOCKS", "BLOQUES_FISICA", "TITLES", "block_of", "search"]
+__all__ = ["BLOCKS", "BLOQUES_FISICA", "TITLES", "also", "block_of", "search"]

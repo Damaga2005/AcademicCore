@@ -9,9 +9,12 @@ AcCard {
     readonly property var v: conv.view
     Connections { target: conv; function onSaid(text) { nav.message(text) } }
     AcText { text: "Paso a paso"; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    RowLayout {
+    GridLayout {
+        id: ruler
+        readonly property bool slim: width < 420        // el deslizador, debajo
         width: parent.width
-        spacing: 10
+        columns: slim ? 4 : 5
+        columnSpacing: 10; rowSpacing: 8
         AcButton { objectName: "convBack"; small: true; text: "◀"; Accessible.name: "Anterior"; onClicked: conv.step(-1) }
         AcText { text: root.v.kind + " ="; font.pixelSize: 13 }
         CommitField { objectName: "conv:at"; Layout.preferredWidth: 76; height: 32; mono: true; name: "Instante"; value: root.v.nowText; onCommitted: text => conv.put("at", text) }
@@ -20,6 +23,7 @@ AcCard {
             id: slide
             objectName: "convSlide"
             Layout.fillWidth: true
+            Layout.columnSpan: ruler.slim ? 4 : 1
             Layout.minimumWidth: 60
             from: root.v.low; to: root.v.high
             stepSize: root.v.kind === "n" ? 1 : (to - from) / 200

@@ -150,6 +150,27 @@ def producto(a: Cuasi, b: Cuasi) -> Cuasi:
     return normaliza(out)
 
 
+def sin_ceros(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    """a·0 = 0 también con parámetros: ``limpio`` deja «a·0» como está."""
+    if isinstance(e, expresiones_ast.Neg):
+        x = sin_ceros(e.arg)
+        return x if x == _cero() else expresiones_ast.Neg(x)
+    if isinstance(e, expresiones_ast.Mul):
+        x, y = sin_ceros(e.left), sin_ceros(e.right)
+        return _cero() if _cero() in (x, y) else expresiones_ast.Mul(x, y)
+    if isinstance(e, expresiones_ast.Div):
+        x = sin_ceros(e.left)
+        return x if x == _cero() and mvexpr_valor_exacto.exact_value(e.right) != 0 else expresiones_ast.Div(x, e.right)
+    if isinstance(e, (expresiones_ast.Add, expresiones_ast.Sub)):
+        x, y = sin_ceros(e.left), sin_ceros(e.right)
+        if y == _cero():
+            return x
+        if x == _cero():
+            return y if isinstance(e, expresiones_ast.Add) else expresiones_ast.Neg(y)
+        return type(e)(x, y)
+    return e
+
+
 def _lineal(e: expresiones_ast.Expr, t: str) -> tuple[expresiones_ast.Expr, expresiones_ast.Expr] | None:
     """e = m·t + c con m, c constantes."""
     from academic_core.domain.circuits.mathlab import derive_mv as DM
@@ -160,7 +181,7 @@ def _lineal(e: expresiones_ast.Expr, t: str) -> tuple[expresiones_ast.Expr, expr
         return None
     if mvexpr_walk.depends(m, t):
         return None
-    c = limpio(mvexpr_walk.substitute(e, t, _cero()))
+    c = limpio(sin_ceros(mvexpr_walk.substitute(e, t, _cero())))
     if mvexpr_walk.depends(c, t):
         return None
     return m, c
@@ -301,6 +322,8 @@ def a_expr(ts: Cuasi, t: str = "t") -> expresiones_ast.Expr:
 
 def desplaza(ts: Cuasi, a: expresiones_ast.Expr) -> Cuasi:
     """f(t + a)."""
+    if es_cero(a):
+        return list(ts)
     T = expresiones_ast.Sym("t")
     out: Cuasi = []
     for x in ts:

@@ -53,7 +53,7 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-15 | `reports` | Informe de práctica con diseños, vista previa y PDF; paso a paso; netlist | Probar el lector de enunciados con enunciados reales |
 | UI-16 | `errors` | Fallos de toda la app, rehacer y repasar | Tipos de error más finos |
 | UI-17 | `settings` | Aspecto, datos, copias, ajustes | Recuperar una copia desde la pantalla |
-| UI-18 | Ctrl+K | Buscar pantallas, documentos, calculadoras, fallos | Ir a una sección de dentro de un laboratorio |
+| UI-18 | Ctrl+K | Buscar pantallas, documentos, calculadoras, fallos, secciones de los laboratorios y operaciones de Matemáticas y Física (`ui/lab_sections.py`) | — |
 
 ### Laboratorios
 
@@ -121,7 +121,7 @@ Es una lista, no un encargo. El usuario pidió parar de añadir cosas después d
 1. **Llevar la rama a `main`** (§ 6): solo si el usuario lo pide; ya se deshizo una vez.
 2. **Que la app nueva sea la normal**: hoy se abre con `--qml`. Falta probarla en Windows.
 3. *(AE-1, las pérdidas del receptor en G/T y C/N₀, quedó arreglado al traer `main`.)*
-4. **Informes, NX-6**: «Al documento…» está en Aeroespacial, Señales y Sistemas, Circuitos y Electrónica, Lógica digital (salvo «Buscar averías», el retardo con puertas, «Desde una foto» y la carta ASM), calculadoras, Matemáticas y Física. El paso a paso se guarda como GIF, MP4, PDF o PNG en Circuitos, en las ondas sobre el logigrama y en Convolución (`ui/step_film.py`, que sirve para cualquier pantalla: solo hay que decirle cómo se pinta cada paso); falta en las demás. La tabla «teoría, simulación y medida» ya se rellena sola (`application/compare_table.py`).
+4. **Informes, NX-6**: «Al documento…» está en Aeroespacial, Señales y Sistemas, Circuitos y Electrónica, Lógica digital (salvo «Buscar averías», el retardo con puertas, «Desde una foto» y la carta ASM), calculadoras, Matemáticas y Física. El paso a paso se guarda como GIF, MP4, PDF o PNG en Circuitos, en las ondas sobre el logigrama, en Convolución y en Máquinas de estados (`ui/step_film.py`, que sirve para cualquier pantalla: solo hay que decirle cómo se pinta cada paso); falta en las demás. La tabla «teoría, simulación y medida» ya se rellena sola (`application/compare_table.py`).
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
 6. *(Aeroespacial: AE-10, AE-11 y AE-13, hechos el 2026-12-24. Queda validar con exámenes de la asignatura, AE-14.)*
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.

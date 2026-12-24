@@ -248,7 +248,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
 | UI-16 | Cuaderno de errores (`errors`) | `ui/qml/Error*.qml`, `ui/qml_errors.py`, `application/error_notebook.py` | Parcial | Tipos de error más finos (ver «UI-16: comparación con la maqueta») | NX-5, NX-10 |
 | UI-17 | Ajustes (`settings`) | App de widgets: pestaña de ajustes en `ui/main_window.py`. QML: `ui/qml/Settings*.qml`, `ui/qml_settings.py`, `application/app_settings.py`; `tests/test_app_settings.py`, `tests/test_qml_settings.py` | Parcial | Recuperar una copia de seguridad desde la pantalla (ver «UI-17: comparación con la maqueta») | NX-10 |
-| UI-18 | Buscar (Ctrl+K) | App de widgets: `ui/search.py`. QML: `ui/qml/Finder.qml`, `ui/qml_palette.py`, `application/palette.py`; `tests/test_palette.py`, `tests/test_qml_palette.py` | Parcial | Ir a una sección de dentro de un laboratorio o a una calculadora concreta (ver «UI-18: comparación con la maqueta») | NX-1 |
+| UI-18 | Buscar (Ctrl+K) | App de widgets: `ui/search.py`. QML: `ui/qml/Finder.qml`, `ui/qml_palette.py`, `application/palette.py`; `ui/lab_sections.py`; `tests/test_palette.py`, `tests/test_qml_palette.py`, `tests/test_qml_lab_sections.py` | Hecho | Nada conocido (ver «UI-18: comparación con la maqueta») | NX-1 |
 | UI-19 | Rutas antiguas de asignatura (`subject/summary…`) y `documents` sin título | — | No se construyen | Son restos de la maqueta; las sustituye UI-4 | — |
 
 Resumen de UI-1 a UI-19 (2026-12-23): 18 pantallas o grupos tienen pantalla QML, todas con algo pendiente, y 1 no se construye. Ninguna se da por terminada: falta la comparación completa con la maqueta y la prueba en Windows.
@@ -560,8 +560,7 @@ Diferencias a propósito:
 
 Lo que falta:
 
-- Elegir una calculadora lleva a la sección Calculadoras, sin abrir esa en concreto.
-- Las secciones de dentro de los laboratorios, salvo las cuatro de Aeroespacial.
+- Las secciones de Control, Medida, Alta frecuencia y Energía, que son una sola página. Las de los demás laboratorios sí se encuentran.
 - Un circuito abre la pestaña Circuitos de su proyecto. Los circuitos sin proyecto no salen.
 - Dentro de los documentos se busca la frase tal cual para dar la página; los PDF escaneados no llevan texto. Los documentos que no son de ninguna asignatura y las notas personales no salen: no tienen pantalla en QML.
 - Con otro diálogo abierto, Ctrl+K no hace nada.
@@ -1280,7 +1279,7 @@ Falta o no está comprobado:
 
 - Los ejemplos no recorren todas las cuentas que admite cada operación; el motor tiene más palabras clave de `calculo` que ejemplos.
 - Las ecuaciones de grado tres o más y otras operaciones siguen con pasos cortos.
-- Laplace y Z no simplifican el resultado: `1/(1/3·s² + 3)` en vez de `3/(s² + 9)`.
+- Hecho (2026-12-24): Laplace y Z escriben el resultado ordenado, `3/(s² + 9)` o `2/(s + 1)³` (`cociente_ordenado.py`), y Z admite parámetros. Los denominadores solo se sacan factor si son una potencia o llevan la variable delante: `z² − 5·z + 6` no se escribe `(z − 2)·(z − 3)`.
 - Que un ejemplo salga «Verificado» es la comprobación interna del motor, no un problema oficial resuelto; esos están en los `test_mathlab_*`.
 
 ## Puntos apuntados al rediseñar las pantallas
@@ -1980,7 +1979,7 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| NX-1 | Existe · falta conectarlo | Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra | parcial: hecho en QML salvo las secciones de dentro de los laboratorios |
+| NX-1 | Existe · falta conectarlo | Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra | hecho en QML |
 | NX-2 | Falta | Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos | parcial: vista única hecha; «Guardar en el proyecto» no |
 | NX-3 | Fallo del motor | Informe de práctica: textos ilegibles en Netlist y Pasos de transformación | hecho 2026-12-24 |
 | NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | hecho 2026-12-24 |
@@ -1998,7 +1997,7 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** La paleta de la maqueta encuentra secciones de todos los laboratorios, asignaturas, exámenes de la Biblioteca, proyectos y sus circuitos, el cuaderno de errores, los 11 circuitos típicos, las 210 calculadoras y acciones. UnifiedSearchService.search solo busca asignaturas, profesores, tareas, hitos, notas, enlaces y documentos (texto completo). La etiqueta «proyecto» existe en KIND_LABEL, pero ningún proyecto entra en los resultados; «entrega» tampoco. El «Ir a» sale de la tabla de rutas (20 rutas): no llega a las subpestañas de los laboratorios. Hace falta un indexador por fuente en la capa de aplicación (proyectos, circuitos, calculadoras por id y título, apartados de examen, errores), rutas de las subpestañas y la lista de comandos (§6.6). Debe seguir siendo un solo buscador, sin acentos ni mayúsculas, y con un mínimo de 2 caracteres.
 - **Evidencia / dónde:** application/search.py:91 (UnifiedSearchService.search) · ui/search.py KIND_LABEL · ui/routes.py:34-53
-- **Estado:** parcial. Hecho en QML (UI-18): `application/palette.py`, `ui/qml_palette.py`. Los circuitos típicos también salen. Faltan las secciones de dentro de los laboratorios.
+- **Estado:** hecho en QML (UI-18): `application/palette.py`, `ui/qml_palette.py`. Los circuitos típicos también salen, y las secciones de dentro de los laboratorios y las operaciones de Matemáticas y Física (`ui/lab_sections.py`, `tests/test_qml_lab_sections.py`).
 
 #### NX-2 · Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos
 
@@ -2034,7 +2033,7 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** El informe de práctica (informe_practica), el paso a paso exportado (SVG, PDF, GIF, MP4) y el netlist con la lista de materiales solo existen para Circuitos. Señales, Lógica digital y Aeroespacial no tienen informe ni exportación de pasos. Además, en «Comparación teoría–simulación–medida» las columnas se pasan a mano: la de simulación debería salir de la última ejecución de Simular y medir, y la de medida de las sesiones del banco f8n-lab/1 adjuntas al proyecto.
 - **Evidencia / dónde:** domain/circuits/circuits/salidas.py:166 (informe_practica: medidas = cuádruplas) · ui/exporta_pasos.py · ui/informe_pdf.py
-- **Estado:** en parte (2026-12-24). «Al documento…» lleva datos, resultado, pasos, comprobaciones y gráficas a uno de los documentos del usuario, nuevo o ya empezado, y de ahí a PDF, Word, LaTeX, Markdown o HTML. Está en Aeroespacial (las cuatro partes), Señales y Sistemas (todas las pantallas menos «Escuchar»), Resolver, Simular y medir, «Transformar», el Laboratorio virtual, los seis bancos de Electrónica, las calculadoras de Circuitos, Lógica digital (salvo «Buscar averías», el retardo con puertas, «Desde una foto» y la carta ASM), Matemáticas y Física (calculadora y datos medidos). `application/lab_note.py`, `ui/qml_notes.py`, `ui/qml_notes_signals.py`, `ui/qml_notes_circuits.py`, `ui/qml_notes_benches.py`, `ui/qml_notes_lab.py`, `ui/qml_notes_machines.py`, `ui/qml_notes_processors.py`, `ui/qml_notes_recall.py`, `ui/qml_notes_clocks.py`, `ui/qml_notes_gates.py`, `ui/item_picture.py`, `ui/qml_notes_logic.py`, `ui/plot_picture.py`, `NoteButton.qml`; `tests/test_qml_notes.py`. Las ondas sobre el logigrama y la convolución se guardan paso a paso como GIF, MP4 (con `ffmpeg`), PDF o PNG (`ui/step_film.py`, `ui/qml_logic_playback.py`; `tests/test_step_film.py`). Falta: lo mismo en las demás pantallas con pasos. La comparación teoría–simulación–medida ya se rellena sola desde el Laboratorio virtual, una sesión suya del proyecto o «Simular y medir» (`application/compare_table.py`, `ReportCompare.qml`; `tests/test_compare_table.py`); no rellena las tablas leídas del enunciado.
+- **Estado:** en parte (2026-12-24). «Al documento…» lleva datos, resultado, pasos, comprobaciones y gráficas a uno de los documentos del usuario, nuevo o ya empezado, y de ahí a PDF, Word, LaTeX, Markdown o HTML. Está en Aeroespacial (las cuatro partes), Señales y Sistemas (todas las pantallas menos «Escuchar»), Resolver, Simular y medir, «Transformar», el Laboratorio virtual, los seis bancos de Electrónica, las calculadoras de Circuitos, Lógica digital (salvo «Buscar averías», el retardo con puertas, «Desde una foto» y la carta ASM), Matemáticas y Física (calculadora y datos medidos). `application/lab_note.py`, `ui/qml_notes.py`, `ui/qml_notes_signals.py`, `ui/qml_notes_circuits.py`, `ui/qml_notes_benches.py`, `ui/qml_notes_lab.py`, `ui/qml_notes_machines.py`, `ui/qml_notes_processors.py`, `ui/qml_notes_recall.py`, `ui/qml_notes_clocks.py`, `ui/qml_notes_gates.py`, `ui/item_picture.py`, `ui/qml_notes_logic.py`, `ui/plot_picture.py`, `NoteButton.qml`; `tests/test_qml_notes.py`. Las ondas sobre el logigrama, la convolución y la simulación de estados se guardan paso a paso como GIF, MP4 (con `ffmpeg`), PDF o PNG (`ui/step_film.py`, `ui/qml_logic_playback.py`; `tests/test_step_film.py`). Falta: lo mismo en las demás pantallas con pasos. La comparación teoría–simulación–medida ya se rellena sola desde el Laboratorio virtual, una sesión suya del proyecto o «Simular y medir» (`application/compare_table.py`, `ReportCompare.qml`; `tests/test_compare_table.py`); no rellena las tablas leídas del enunciado.
 
 #### NX-7 · Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas
 

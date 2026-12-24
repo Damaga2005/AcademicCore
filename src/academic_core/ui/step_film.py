@@ -160,6 +160,29 @@ def save(film: Film, path: str | Path, kind: str) -> list[Path]:
     return made
 
 
+#: Lo que se apila en cada paso: ancho, alto, escala y quién lo pinta.
+Block = tuple[float, float, float, Callable[[QPainter, int], None]]
+
+
+def stacked(blocks: list[Block], said: Callable[[int], tuple[str, str]], ms: tuple[int, ...], title: str) -> Film:
+    """Dos renglones, ``said(k)``, y debajo los dibujos, uno encima de otro."""
+    wide, side, gap = 960, 20, 12
+
+    def draw(painter: QPainter, k: int) -> None:
+        head, note = (t[:1].upper() + t[1:] for t in said(k))
+        words(painter, QRectF(side, 10, wide - 2 * side, 25), head, 17, theme.LIGHT.ink)
+        words(painter, QRectF(side, 36, wide - 2 * side, 21), note, 13, theme.LIGHT.secondary)
+        y = 66.0
+        for width, height, scale, paint in blocks:
+            painter.save()
+            painter.translate((wide - width * scale) / 2, y)
+            painter.scale(scale, scale)
+            paint(painter, k)
+            painter.restore()
+            y += round(height * scale) + gap
+    return Film(wide, 66 + sum(round(h * s) + gap for _w, h, s, _p in blocks), ms, draw, title)
+
+
 def ask(name: str, kind: str) -> str:
     """Dónde se guarda, preguntando; vacío si se cancela."""
     return QFileDialog.getSaveFileName(None, "Guardar el paso a paso", f"{name}.{kind}", FORMATS[kind])[0] if kind in FORMATS else ""
@@ -186,4 +209,4 @@ def words(painter: QPainter, room: QRectF, text: str, size: int, tone: str) -> N
     painter.drawText(room, Qt.AlignmentFlag.AlignVCenter, painter.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, round(room.width())))
 
 
-__all__ = ["FORMATS", "Film", "ask", "gif", "palette", "pdf", "save", "save_as", "series", "words"]
+__all__ = ["FORMATS", "Film", "ask", "gif", "palette", "pdf", "save", "save_as", "series", "stacked", "words"]
