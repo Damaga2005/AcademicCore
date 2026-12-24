@@ -21,7 +21,7 @@ Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO
 
 ## Resumen de los puntos de la parte 3
 
-La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-24: 68 hechos o cerrados, 16 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-13, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 5 pendientes (DG-12, CI-1, CI-15, CI-13, NX-6). «Hecho» es con sus pruebas propias, no certificado.
+La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-24: 69 hechos o cerrados, 15 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 5 pendientes (DG-12, CI-1, CI-15, CI-13, NX-6). «Hecho» es con sus pruebas propias, no certificado.
 
 | Laboratorio | Puntos | Fallos | Falta | Conectar | Validar | Fuera |
 |---|---|---|---|---|---|---|
@@ -1856,7 +1856,7 @@ Pantallas del rediseño:
 | AE-10 | Falta | Pasos del balance de enlace (traza E0) | hecho |
 | AE-11 | Existe · falta conectarlo | Servicio de aplicación aeroespacial | hecho |
 | AE-12 | Existe · falta conectarlo | Unificar los tres balances de enlace | resuelto (2026-12-20) |
-| AE-13 | Fuera del alcance de esta fase | Lluvia, gases y ruido de cielo según la UIT | en parte |
+| AE-13 | Fuera del alcance de esta fase | Lluvia, gases y ruido de cielo según la UIT | hecho |
 | AE-14 | Validar | Validar con problemas resueltos oficiales | en parte |
 
 #### AE-1 · C/N₀ y G/T no restan L_rx
@@ -1957,7 +1957,7 @@ Pantallas del rediseño:
 - **Tipo:** Fuera del alcance de esta fase
 - **Qué hay que hacer:** Hoy la lluvia y los gases se escriben a mano en dB. Calcularlos (P.838/P.618/P.676) y la temperatura de cielo con lluvia es de la siguiente fase; la pantalla no los necesita para funcionar.
 - **Evidencia / dónde:** AEROSPACE_LAB.md L14-L17.
-- **Estado:** en parte: el motor tiene módulos de lluvia, gases y ruido de la UIT en `satcom/` (`docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md`). Desde el 2026-12-24 la pantalla los calcula (`application/aero_propagation.py`) y los pone en el balance. Falta: nubes y centelleo, R0,01 desde el mapa P.837 (hoy se escribe). El ruido que añade la lluvia se suma a Tsys si se dice que la dada es con cielo despejado.
+- **Estado:** hecho el 2026-12-24. Con el clima escrito, lluvia y gases (`application/aero_propagation.py`). Con los mapas de la UIT, además nubes, centelleo y el R0,01 del sitio, todo junto por P.618 § 2.5 (`application/aero_maps.py`); los mapas (unos 820 MB, 195 en disco) se descargan de itu.int al pedirlo y se comprueba su huella. Límites con mapas: 4-55 GHz, elevación de 5° o más, disponibilidad del 95 al 99,999 %, año medio y no mes a mes; la altura de la estación se escribe. El ruido que añade la lluvia se suma a Tsys si se dice que la dada es con cielo despejado.
 
 #### AE-14 · Validar con problemas resueltos oficiales
 

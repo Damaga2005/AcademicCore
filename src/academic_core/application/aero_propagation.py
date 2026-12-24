@@ -2,8 +2,8 @@
 """Lluvia, gases y ruido de cielo de un enlace con una estación en tierra, con los métodos de la UIT-R.
 
 Junta los del motor: altura de lluvia (P.839), lluvia en trayecto oblicuo (P.618 §2.2.1.1), gases con los datos de
-superficie (P.676, anexo 2) y ruido de cielo (P.618 §3). La intensidad de lluvia R0,01 es un dato: su mapa (P.837) no
-viene con la app. Sin nubes ni centelleo."""
+superficie (P.676, anexo 2) y ruido de cielo (P.618 §3). Aquí la intensidad de lluvia R0,01 es un dato, y no hay nubes ni
+centelleo; con los mapas de la UIT, ``aero_maps``."""
 
 from __future__ import annotations
 

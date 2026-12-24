@@ -28,6 +28,7 @@ class _Keeper(QObject):
             settings.sync()
             for name in ("report", "desk"):
                 window.rootContext().contextProperty(name).flush()
+            window.rootContext().contextProperty("link").maps.stop()      # si no, el programa espera a la descarga
         return False
 
 

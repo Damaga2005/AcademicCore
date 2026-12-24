@@ -58,10 +58,15 @@ class ServiceWorker(QRunnable):
     @Slot()
     def run(self) -> None:  # noqa: D102 — Qt slot, runs off the UI thread
         try:
-            self.signals.finished.emit(self._llama())
-        except Exception as exc:  # D2 boundary: value crosses to UI thread
-            exc._f15_trace = traceback.format_exc(limit=3)  # noqa: SLF001
-            self.signals.failed.emit(exc)
+            try:
+                signal, value = self.signals.finished, self._llama()
+            except Exception as exc:  # D2 boundary: value crosses to UI thread
+                exc._f15_trace = traceback.format_exc(limit=3)  # noqa: SLF001
+                signal, value = self.signals.failed, exc
+            try:
+                signal.emit(value)
+            except RuntimeError:        # la ventana se cerró mientras tanto: ya no hay a quién avisar
+                pass
         finally:
             with _CERROJO:
                 _VIVOS.discard(self)

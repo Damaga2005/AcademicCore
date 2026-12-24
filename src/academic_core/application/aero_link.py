@@ -10,9 +10,11 @@ from __future__ import annotations
 from decimal import Decimal
 
 from academic_core.application import aero_link_steps as ST
+from academic_core.application import aero_maps as AM
 from academic_core.application import aero_propagation as AP
 from academic_core.application.aero_text import PLAIN, Text
 from academic_core.domain.circuits.comms.metrics import from_db10, to_db10
+from academic_core.domain.circuits.math.trig import decimal_pi
 from academic_core.domain.circuits.satcom import antennas as A
 from academic_core.domain.circuits.satcom import link_problems as LP
 from academic_core.domain.circuits.satcom.losses import LossEntry, total_loss_db
@@ -36,7 +38,7 @@ EXAMPLES = {"Satélite de 12/14 GHz": {
     "ber": "0.000001", "margin": "3", **_AIR}}
 #: lo que el ejemplo elige fuera de los campos de texto
 DEFAULTS = {"scheme": 1, "mode": 0, "down_grx_dish": 1, "up_gtx_dish": 1,
-            "stages": [["20", "50"], ["-6", "870"], ["30", "1500"]], "nf": 0, "down_clear": 0}
+            "stages": [["20", "50"], ["-6", "870"], ["30", "1500"]], "nf": 0, "down_clear": 0, "air_src": 0}
 
 
 def with_defaults(fields: dict) -> dict:
@@ -128,11 +130,46 @@ def _levels(x: dict, say: Text) -> list:
              "delta": "" if d is None else f"{say.fmt(d, 2)} dB"} for name, d, v in out]
 
 
+def _aperture(say: Text, form: dict, leg_name: str, freq_ghz: Decimal) -> Decimal:
+    """Diámetro eficaz (√η·D) de la antena de tierra; sale igual de su ganancia que de su plato: G = (π·D/λ)²."""
+    gain, _, _ = _antenna(say, form, leg_name, "grx" if leg_name == "down" else "gtx", freq_ghz)
+    return C_M_S / (freq_ghz * 1_000_000_000) / decimal_pi() * from_db10(gain).sqrt()
+
+
+def _air_from_maps(form: dict, say: Text) -> dict:
+    """Con el clima de los mapas: gases, nubes, lluvia y centelleo."""
+    def read(key: str, label: str) -> Decimal:
+        return say.read(form, f"air_{key}", label)
+
+    site = AP.Site(latitude_deg=read("lat", "Latitud"), longitude_deg=read("lon", "Longitud"), height_km=read("hs", "Altura de la estación"),
+                   r001_mm_h=Decimal(0), elevation_deg=read("elev", "Elevación"), polarization=POLARIZATIONS[int(form.get("air_pol", 0))],
+                   availability_percent=read("avail", "Disponibilidad"))
+    out = {"legs": [], "fill": {}, "mapped": True}
+    for name, title in (("down", "Descendente"), ("up", "Ascendente")):
+        f = say.read(form, f"{name}_f", f"Frecuencia ({title.lower()})")
+        if f <= 0:
+            raise ValueError("La frecuencia debe ser positiva")
+        x = AM.path_loss(site, f, _aperture(say, form, name, f), Decimal(1))
+        out["fill"] |= {f"{name}_lr": say.fmt(x.weather_db), f"{name}_la": say.fmt(x.gas_db)}
+        rows = [["Gases", f"{say.fmt(x.gas_db)} dB"], ["Nubes", f"{say.fmt(x.cloud_db)} dB"], ["Lluvia", f"{say.fmt(x.rain_db)} dB"],
+                ["Centelleo", f"{say.fmt(x.scintillation_db)} dB"], ["Total", f"{say.fmt(x.total_db)} dB"]]
+        if name == "down":
+            rows.append(["Ruido de cielo", f"{say.fmt(x.sky_rain_k, 1)} K con ese tiempo"])
+        out["legs"].append({"title": f"{title}, {say.fmt(x.frequency_ghz)} GHz", "rows": rows})
+    out["note"] = (f"Pérdidas que solo se superan el {say.fmt(100 - site.availability_percent)} % del año. En este sitio, según los mapas: "
+                   f"R0,01 = {say.fmt(x.r001_mm_h, 1)} mm/h y altura de lluvia de {say.fmt(x.rain_height_km, 2)} km. El total no es la suma: "
+                   "gases + √((lluvia + nubes)² + centelleo²). En «Lluvia» de cada tramo se pone todo menos los gases.")
+    return out
+
+
 def air(form: dict, say: Text = PLAIN) -> dict:
     """Lluvia y gases a la frecuencia de cada tramo; con un dato malo, el motivo, sin tumbar el balance."""
     if not any(str(form.get(k, "")).strip() for k in _AIR):
         return {}
     try:
+        if int(form.get("air_src", 0)):
+            return _air_from_maps(form, say)
+
         def read(key: str, label: str) -> Decimal:
             return say.read(form, f"air_{key}", label)
 
@@ -141,7 +178,7 @@ def air(form: dict, say: Text = PLAIN) -> dict:
                        elevation_deg=read("elev", "Elevación"), polarization=POLARIZATIONS[int(form.get("air_pol", 0))],
                        availability_percent=read("avail", "Disponibilidad"), pressure_hpa=read("p", "Presión"),
                        temperature_c=read("t", "Temperatura"), vapour_g_m3=read("rho", "Vapor de agua"))
-        out = {"legs": [], "fill": {}}
+        out = {"legs": [], "fill": {}, "mapped": False}
         for name, title in (("down", "Descendente"), ("up", "Ascendente")):
             x = AP.path_loss(site, say.read(form, f"{name}_f", f"Frecuencia ({title.lower()})"))
             out["fill"] |= {f"{name}_lr": say.fmt(x.rain_db), f"{name}_la": say.fmt(x.gas_db)}

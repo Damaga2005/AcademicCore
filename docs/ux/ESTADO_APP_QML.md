@@ -65,7 +65,7 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-10 | `engineering/signals`, `fourier`, `convolution`, `multiplex`, `dft`, `listen`, `filter-design`, `comms`, `samples` | Sistemas discretos, Fourier, convolución, muestreo y FDM, leer una DFT, escuchar, filtros, comunicaciones | APSK, EVM, Monte Carlo; síntesis de Fourier |
 | UI-11 | `engineering/digital-logic` | Ver la tabla siguiente | Ver § 5 |
 | UI-12 | `engineering/circuits`, `analysis`, `transform`, `lab`, `devices`, `analog`, `control`, `measurement`, `rf`, `power`, `calculators` | Resolver, simular y medir, transformar, laboratorio virtual, y un banco más sus calculadoras en cada tema | Subir una foto (CI-15), exámenes (CI-13), resto de CI-24 |
-| UI-13 | `engineering/aerospace` | Órbitas, maniobras, cobertura, balance de enlace | Nubes, centelleo y el mapa de lluvia R0,01 (se escribe a mano) |
+| UI-13 | `engineering/aerospace` | Órbitas, maniobras, cobertura, balance de enlace | Nubes, centelleo y R0,01 piden descargar los mapas de la UIT (unos 820 MB) |
 
 Lógica digital, por apartados:
 
@@ -123,7 +123,7 @@ Es una lista, no un encargo: el usuario pidió **parar de añadir cosas nuevas**
 3. *(AE-1, las pérdidas del receptor en G/T y C/N₀, quedó arreglado al traer `main`.)*
 4. **Informes, NX-6**: fuera de Circuitos no hay informe. (NX-3 y NX-4, hechos el 2026-12-24.)
 5. **Accesibilidad (UI-27) e instalador (UI-28).** El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
-6. **Aeroespacial**: nubes, centelleo y R0,01 desde el mapa (AE-13). (AE-10 y AE-11, hechos el 2026-12-24.)
+6. *(Aeroespacial: AE-10, AE-11 y AE-13, hechos el 2026-12-24. Queda validar con exámenes de la asignatura, AE-14.)*
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s), que un ejercicio lleve su circuito al laboratorio.
 8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; abrir VCD y leer UART, SPI e I²C; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
 9. **Señales**: los resultados de Laplace y Z no se normalizan.

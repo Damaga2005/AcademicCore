@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — Balance de enlace: nubes, centelleo y la lluvia de cada sitio con los mapas de la UIT (AE-13), en la rama `ui/qml-base`
+
+- «La atmósfera» tiene dos formas de dar el clima: escrito, como hasta ahora, o con los mapas de la UIT. Con los mapas basta la posición, y salen gases, nubes, lluvia y centelleo combinados por P.618 § 2.5. La antena de tierra que promedia el centelleo es la del propio tramo.
+- Los mapas no vienen con la app: se bajan de itu.int al pulsar el botón (unos 820 MB; quedan 195 en disco), con avance, «Parar» y sin bloquear la pantalla. Se comprueba la huella de cada uno; si se corta, sigue por el conjunto donde iba. Calcular nunca descarga.
+- Arreglado: cambiar la polarización recalculaba con la anterior; una descarga cortada se tomaba por un fichero cambiado; cerrar la ventana con un cálculo en marcha dejaba un error en la consola.
+- Límites: 4-55 GHz, elevación de 5° o más, disponibilidad del 95 al 99,999 %, año medio. La altura de la estación se escribe. El ruido de la lluvia con cielo despejado cuenta también el centelleo, que no calienta: sale algo alto.
+- Pruebas: `tests/test_aero_maps_service.py` (cuatro filas oficiales de «Att_Tot» con los mapas reales, a 1E-7; sin los mapas se saltan) y `tests/test_qml_orbit.py`. Linux; sin suite completa, CI ni Windows.
+
 ## 2026-12-24 — «Documentos» en la app nueva y tres arreglos del Markdown, en la rama `ui/qml-base`
 
 - «Documentos» (Biblioteca), la única ruta del menú que faltaba: apuntes y memorias en Markdown con las páginas del PDF al lado. Lo escrito se guarda solo en un borrador; una versión, al pedirla, y las viejas se recuperan. Plantillas, asignatura, imágenes, traer `.md`, `.docx`, `.odt`, `.html`… y exportar a PDF (sin navegador), Word, LaTeX, Markdown y HTML. Se abre también desde Inicio y Ctrl+K.

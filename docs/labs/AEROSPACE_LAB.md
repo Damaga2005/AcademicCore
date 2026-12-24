@@ -475,10 +475,10 @@ Resultado: la fase AE-R **solo cambia cadenas** en cuatro ficheros de tests de U
 | L11 | Solo existe la Tierra como preset (`make_body` genérico sin catálogo de Luna, Marte, Sol, Júpiter) | `BL-AE-1` |
 | L12 | `ClassicalElements` no tiene la ley de Kepler del tiempo (`t_p`) ni la validación de tipo cónico (hiperbólica) | `BL-AE-2` |
 | L13 | **No hay traza E0 de `satcom`** (el balance de enlace no se explica paso a paso) | §15.2 |
-| L14 | No hay atenuación por lluvia (UIT-R P.838 `γ = k·R^α`, P.618 longitud efectiva) | `BL-AE-9` |
-| L15 | No hay gases atmosféricos ni nubes (valores de tabla, entrada del usuario) | `BL-AE-9` |
+| L14 | Atenuación por lluvia (P.838, P.618): hecha, y en el balance de enlace desde el 2026-12-24 (`application/aero_propagation.py`) | `BL-AE-9` |
+| L15 | Gases, nubes y centelleo: hechos, y en el balance de enlace desde el 2026-12-24 (`application/aero_maps.py`; nubes y centelleo, solo con los mapas de la UIT) | `BL-AE-9` |
 | L16 | Ruido de cielo por lluvia: hecho el 2026-12-24 (`satcom/sky_noise.py`, P.618 § 3). No hay ruido del suelo/spillover, ni `T_A` de antena | `BL-AE-10` |
-| L17 | No hay degradación C/N en lluvia ni disponibilidad estadística (porcentaje de tiempo) | `BL-AE-9` (opcional) |
+| L17 | Pérdidas para una disponibilidad dada (P.618) y ruido con lluvia: hechos el 2026-12-24. No busca la disponibilidad que da un margen | `BL-AE-9` (opcional) |
 | L18 | No hay interferencias: C/I, C/(N+I), enlace descendente con interferencia de satélite adyacente | `BL-AE-11` |
 | L19 | No hay pérdida de apuntamiento ni por polarización (PLF) en el balance (solo `LossEntry` genérica) | `BL-AE-8` |
 | L20 | No hay canal con multicamino (Rayleigh, Rice, Loo/LMSC) ni margen de desvanecimiento | `BL-AE-10b` |

@@ -2,6 +2,8 @@
 """UI-13 «Órbitas»: los números salen del motor y la pantalla los enseña."""
 
 import math
+import threading
+from decimal import Decimal as D
 
 import pytest
 
@@ -329,3 +331,71 @@ def test_the_bridges_only_paint_what_the_service_computes():
     assert aero_maneuvers.solve({"h1": "250", "h2": "35786"})["cards"][1]["value"] == "1472.8"
     assert aero_coverage.solve({"h": "780", "elev": "10", "lat": "41.39", "lon": "2.11", "geo": "19.2"})["rows"][0][1] == "39.08°"
     assert aero_link.solve(LINK)["cards"][3]["value"] == "3.77"
+
+
+@pytest.mark.parametrize("width, mode", [(1440, "light"), (390, "dark")])
+def test_the_maps_are_downloaded_from_the_screen(qtbot, monkeypatch, width, mode):
+    from test_qml_subjects import _overflowing, _page
+
+    from academic_core.application import aero_maps
+    from academic_core.ui import qml_maps
+    have, go, tries = {"mb": 820}, threading.Event(), []
+
+    def fetch(progress, stopped):
+        tries.append(1)
+        if len(tries) == 1:
+            raise aero_maps.MapsMissing("No hay conexión")
+        progress(205_000_000)
+        while not go.wait(0.02):
+            if stopped():
+                return False
+        have["mb"] = 0
+        return True
+    monkeypatch.setattr(qml_maps.service, "pending_mb", lambda: have["mb"])
+    monkeypatch.setattr(qml_maps.service, "fetch", fetch)
+    monkeypatch.setattr(aero_maps, "ready", lambda: have["mb"] == 0)
+    monkeypatch.setattr(aero_maps, "path_loss", lambda site, f, d, e: aero_maps.MapLoss(f, D(26), D(2), D(1), D(1), D(3), D(3), D(6), D(90)) if have["mb"] == 0
+                        else (_ for _ in ()).throw(aero_maps.MapsMissing("Faltan")))
+    messages = []
+    old = qInstallMessageHandler(lambda _t, _c, text: messages.append(text))
+    try:
+        nav = qml_nav.Nav()
+        widget = qml_nav.create_shell(nav, mode=mode)
+        qtbot.addWidget(widget)
+        widget.resize(width, 3200)
+        widget.show()
+        nav.go("engineering/aerospace")
+        link = widget.rootContext().contextProperty("link")
+        find = lambda name: widget.rootObject().findChild(QObject, name)  # noqa: E731
+        find("aeroTabs").setProperty("currentIndex", 3)
+        qtbot.waitUntil(lambda: bool(link.result.get("air")) and not link.busy, timeout=60000)
+        assert not find("airMaps").property("visible")
+        find("airSource").setProperty("currentIndex", 1)
+        qtbot.waitUntil(lambda: "error" in link.result["air"] and not link.busy, timeout=60000)
+        assert find("airMaps").property("visible") and not find("airError").property("visible")
+        find("airFetch").clicked.emit()
+        qtbot.waitUntil(lambda: link.maps.state["error"] == "No hay conexión")
+        assert find("airMapsError").property("visible")
+        find("airFetch").clicked.emit()
+        qtbot.waitUntil(lambda: link.maps.state["text"] == "205 de unos 820 MB")
+        assert link.maps.state["share"] == 0.25 and not link.maps.state["error"] and find("airFetch").property("text") == "Parar"
+        QTest.qWait(50)
+        assert _overflowing(_page(widget)) == []
+        find("airFetch").clicked.emit()                       # parar
+        qtbot.waitUntil(lambda: not link.maps.state["busy"])
+        assert find("airMaps").property("visible") and find("airFetch").property("text") == "Descargar los mapas"
+        go.set()
+        find("airFetch").clicked.emit()                       # al llegar, calcula sola
+        qtbot.waitUntil(lambda: link.result["air"].get("mapped") is True and not link.busy, timeout=60000)
+        QTest.qWait(50)
+        assert not find("airMaps").property("visible") and find("airUse").property("enabled")
+        assert _overflowing(_page(widget)) == []
+        find("airSource").setProperty("currentIndex", 0)      # y al volver, con la opción nueva
+        qtbot.waitUntil(lambda: link.result["air"].get("mapped") is False, timeout=60000)
+        horizontal = link.result["air"]["fill"]
+        qtbot.waitUntil(lambda: not link.busy)
+        find("airPol").setProperty("currentIndex", 1)
+        qtbot.waitUntil(lambda: not link.busy and link.result["air"]["fill"] != horizontal, timeout=60000)
+    finally:
+        qInstallMessageHandler(old)
+    assert not [m for m in messages if "/qml/" in m], messages
