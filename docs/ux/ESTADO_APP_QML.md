@@ -127,7 +127,7 @@ Es una lista, no un encargo. El usuario pidió parar de añadir cosas después d
 8. **Lógica digital**: abrir multiplexor, decodificador y memoria en el logigrama; lazos con transistores de paso (DG-10); exámenes (DG-12); caché víctima; segmentación más larga; fugas; límites de las memorias dinámicas; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
 9. **Señales**: el denominador de Laplace y Z solo sale en factores si es una potencia o lleva la variable delante (`z² − 5z + 6` se queda así).
 10. **Matemáticas**: pasos muy cortos en ecuaciones de grado 3 o más. `mathlab_bridge.py` no está conectado.
-11. **Datos**: borrar un archivo de un proyecto deja su contenido en la carpeta de datos.
+11. *(Datos: lo que dejaban los archivos borrados se libera desde Ajustes › Datos, `application/disk_space.py`, hecho el 2026-12-24.)*
 
 La lista completa, con su estado, es la de `PENDIENTES_MOTOR_REDISENO_UI.md`.
 
@@ -217,7 +217,7 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 | `physdata` | `qml_physics_data.py` | `physics_data`, `physics_desk`, `point_table` | `test_qml_physics_data.py`, `test_physics_data.py`, `test_physics_desk.py` |
 | `physplay` | `qml_physics_play.py` | `physics_desk` | `test_qml_physics.py`, `test_physics_desk.py` |
 | `samples` | `qml_samples.py` | `noise_spectrum_study`, `pulse_detection_study`, `quantization_study`, `rate_change_study`, `window_study` | `test_qml_studies.py` |
-| `settings` | `qml_settings.py` | `app_settings`, `circuits_archivos`, `components`, `forms` | `test_qml_settings.py`, `test_app_settings.py` |
+| `settings` | `qml_settings.py` | `app_settings`, `circuits_archivos`, `components`, `disk_space`, `forms` | `test_qml_settings.py`, `test_app_settings.py`, `test_disk_space.py` |
 | `finder` | `qml_palette.py` | `app_settings`, `circuit_examples`, `palette` | `test_qml_palette.py`, `test_app_settings.py`, `test_palette.py` |
 | `orbit` | `qml_orbit.py` | ninguno: llama al motor | `test_qml_orbit.py` |
 | `maneuver` | `qml_maneuver.py` | ninguno: llama al motor | `test_qml_orbit.py` |

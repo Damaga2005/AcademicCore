@@ -100,7 +100,7 @@ PageFlick {
                 note: "El aspecto es de este equipo. Lo demás va con tus datos, y en la copia de seguridad."
                 SettingsRow {
                     title: "Tema"; note: "«Seguir el sistema» usa el modo claro u oscuro del sistema operativo"
-                    AcSegmented { objectName: "mode"; controlled: true; model: ["Seguir el sistema", "Claro", "Oscuro"]; currentIndex: root.look.modeIndex; onPicked: index => settings.setMode(index) }
+                    AcSegmented { objectName: "mode"; controlled: true; model: [root.width < 420 ? "Sistema" : "Seguir el sistema", "Claro", "Oscuro"]; currentIndex: root.look.modeIndex; onPicked: index => settings.setMode(index) }
                 }
                 SettingsRow {
                     small: true
@@ -114,7 +114,7 @@ PageFlick {
                         spacing: 4
                         Repeater { model: root.look.swatches; Rectangle { required property string modelData; width: 16; height: 16; radius: 4; color: modelData } }
                     }
-                    AcSegmented { objectName: "vision"; controlled: true; model: ["Estándar", "Aptos para daltonismo"]; currentIndex: root.look.vision ? 1 : 0; onPicked: index => settings.setLook("vision", index === 1) }
+                    AcSegmented { objectName: "vision"; controlled: true; model: ["Estándar", root.width < 420 ? "Daltonismo" : "Aptos para daltonismo"]; currentIndex: root.look.vision ? 1 : 0; onPicked: index => settings.setLook("vision", index === 1) }
                 }
                 SettingsRow {
                     title: "Densidad"; note: "Compacta muestra más filas en tablas y listas"
@@ -190,7 +190,8 @@ PageFlick {
                 }
                 SettingsRow {
                     title: "Tipos que acepta el banco"; note: "Los de otras clases, como un .zip, se aceptan siempre"
-                    Row {
+                    Grid {
+                        columns: root.width < 420 ? 2 : 4
                         spacing: 6
                         Repeater { model: settings.types; ToggleChip { required property var modelData; objectName: "type_" + modelData.id; text: modelData.name; on: modelData.on; onClicked: settings.toggleType(modelData.id) } }
                     }
@@ -248,6 +249,11 @@ PageFlick {
                 SettingsRow {
                     title: "Copia de seguridad"; note: "Todo en un archivo .zip, y se comprueba al terminar"
                     AcButton { objectName: "backup"; text: settings.busy ? "Espera…" : "Crear copia…"; enabled: !settings.busy && settings.folder !== ""; onClicked: settings.backup() }
+                }
+                SettingsRow {
+                    objectName: "spareRow"
+                    title: "Espacio en disco"; note: settings.spare.text
+                    AcButton { objectName: "spare"; text: settings.busy ? "Espera…" : settings.spare.any ? "Borrarlos…" : "Buscar lo que sobra"; enabled: !settings.busy && settings.folder !== ""; onClicked: settings.spare.any ? free.open() : settings.lookForSpare() }
                 }
                 SettingsRow {
                     title: "Asignaturas"; note: "En JSON, para pasarlas a otro equipo"
@@ -318,6 +324,15 @@ PageFlick {
         }
     }
 
+    AcConfirmDialog {
+        id: free
+        objectName: "spareDialog"
+        width: Math.min(400, parent ? parent.width - 40 : 400)
+        title: "¿Borrar lo que no se usa?"
+        message: settings.spare.ask
+        acceptText: "Borrar"
+        onAccepted: settings.freeSpare()
+    }
     AcConfirmDialog {
         id: confirm
         title: "¿Volver a los ajustes de fábrica?"

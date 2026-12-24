@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 — Ajustes: liberar lo que ya no usa nada (UI-17), en la rama `ui/qml-base`
+
+- Al quitar un archivo de un proyecto, su contenido se quedaba para siempre en la carpeta de datos. En «Datos», «Buscar lo que sobra» dice cuántos hay y cuánto ocupan, y «Borrarlos…» pregunta antes.
+- Un contenido solo sobra si su huella no aparece en ningún sitio: toda la base de datos, los demás ficheros de la carpeta (copias y borradores) y dentro de los contenidos que sí se usan, como las imágenes de un documento. Lo de las últimas 24 horas no se toca, y si algo no se puede leer no se borra nada (`application/disk_space.py`).
+- Los documentos que se quitan siguen guardados con sus versiones, así que no liberan espacio.
+- Ajustes a 390 px: «Tema», «Colores de las series» y «Tipos que acepta el banco» se salían de la tarjeta.
+- Pruebas: `tests/test_disk_space.py` y dos en `tests/test_qml_settings.py`. No probado con carpetas de varios gigas ni en Windows.
+
 ## 2026-12-24 — Cronogramas: abrir VCD y leer UART, SPI e I²C (UI-11), en la rama `ui/qml-base`
 
 - «Abrir una captura» admite también VCD (hasta 32 señales y 2 MB). Los buses se reparten en sus bits y lo que no se abre se dice.

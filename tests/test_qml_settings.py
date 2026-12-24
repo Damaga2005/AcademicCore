@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 import uuid
 import zipfile
 
@@ -258,7 +260,7 @@ def test_the_index_goes_to_each_block(screen):  # noqa: F811
     assert seen == sorted(seen) and seen[0] < 100 < seen[2]
 
 
-@pytest.mark.parametrize("width", [1440, 1100, 800, 480])
+@pytest.mark.parametrize("width", [1440, 1100, 800, 480, 390])
 @pytest.mark.parametrize("look", [{}, {"mode": "dark"}, {"contrast": "high"}])
 def test_nothing_overflows(screen, core, width, look):  # noqa: F811
     s = AppSettings(core.personal)
@@ -305,3 +307,50 @@ def test_without_a_core(qapp):
     bridge.load()
     bridge.setText("name", "Ana")
     assert bridge.values["name"] == "Ana" and bridge.folder == "" and bridge.components == [] and not bridge.busy
+
+
+# -- lo que ocupa y no usa nada --------------------------------------------------------------------
+def _aged(core, sha):  # noqa: F811
+    at = time.time() - 3 * 24 * 3600
+    os.utime(core.blobs._path(sha), (at, at))
+    return sha
+
+
+def test_a_removed_file_can_be_freed(screen, core, tmp_path):  # noqa: F811
+    keep, gone = tmp_path / "una.txt", tmp_path / "dos.txt"
+    keep.write_text("se queda")
+    gone.write_text("se quita " * 200)
+    pid = core.projects.create("Amplificador", SID).stable_id
+    files = [core.projects.file(pid, core.projects.add_file(pid, p)) for p in (keep, gone)]
+    shas = [_aged(core, f.sha) for f in files]
+    widget, _nav = screen("settings", 1440, 1000)
+    b = widget.rootContext().contextProperty("settings")
+    said = []
+    b.said.connect(said.append)
+    b.lookForSpare()
+    _wait()
+    assert not b.spare["any"] and "No sobra nada" in b.spare["text"]
+    core.projects.delete_file(pid, files[1].id)
+    b.lookForSpare()
+    _wait()
+    assert b.spare["text"] == "Ya no usa nada: 1 archivo, 1,8 kB"
+    button = next(i for i in _items(_top(widget)) if i.objectName() == "spare")
+    assert button.property("text") == "Borrarlos…"
+    button.clicked.emit()                                   # primero pregunta
+    QTest.qWait(80)
+    dialog = widget.rootObject().findChild(QObject, "spareDialog")
+    assert dialog.property("opened") and core.blobs.exists(shas[1])
+    dialog.accept()
+    _wait()
+    assert said == ["Liberados 1,8 kB"] and not core.blobs.exists(shas[1])
+    assert core.projects.content(core.projects.file(pid, files[0].id)) == b"se queda" and not b.spare["any"]
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_row_fits(screen, core, width):  # noqa: F811
+    _aged(core, core.blobs.put_bytes(b"suelto"))
+    widget, _nav = screen("settings", width, 1000, mode="light" if width > 400 else "dark")
+    b = widget.rootContext().contextProperty("settings")
+    b.lookForSpare()
+    _wait()
+    assert b.spare["any"] and _overflowing(_page(widget)) == []

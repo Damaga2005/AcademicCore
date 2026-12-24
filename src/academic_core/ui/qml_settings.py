@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 from academic_core import __version__
 from academic_core.application import components
 from academic_core.application.app_settings import FILE_TYPES, HITS, SETTINGS, SIZES_MB, AppSettings, read_file
+from academic_core.application.disk_space import Spare, said
 from academic_core.application.forms import FormError
 from academic_core.domain import reports as R
 
@@ -63,6 +64,7 @@ class SettingsBridge(DataBridge):
         self.store = AppSettings(self.core.personal if self.core is not None else _Memory())
         self._errors: dict[str, str] = {}
         self._parts: list[dict] = []
+        self._spare: Spare | None = None
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._system_changed)
 
     def refresh(self) -> None:
@@ -266,6 +268,37 @@ class SettingsBridge(DataBridge):
 
     def _backed_up(self, text: str) -> None:
         self.said.emit(text)
+
+    # -- lo que ocupa y no usa nada
+    @Property("QVariantMap", notify=changed)
+    def spare(self) -> dict:
+        s = self._spare
+        if s is None:
+            return {"text": "Al quitar un archivo, su contenido se queda en la carpeta por si lo usa otra cosa", "ask": "", "any": False}
+        many = f"{len(s.items)} archivo{'' if len(s.items) == 1 else 's'}, {said(s.size)}"
+        return {"any": bool(s.items), "text": f"Ya no usa nada: {many}" if s.items else f"No sobra nada. En uso: {s.kept} archivo{'' if s.kept == 1 else 's'}, {said(s.used)}",
+                "ask": f"Son {many}, de archivos que quitaste. No se pueden recuperar."}
+
+    @Slot()
+    def lookForSpare(self) -> None:
+        self.clearFormError()
+        self.run(self._spared, self.core.disk.spare)
+
+    def _spared(self, found: Spare) -> None:
+        self._spare = found
+        self.changed.emit()
+
+    @Slot()
+    def freeSpare(self) -> None:
+        if self._spare is not None and self._spare.items:
+            self.clearFormError()
+            self.run(self._freed, self.core.disk.free, self._spare)
+
+    def _freed(self, gone: Spare) -> None:
+        left = len(self._spare.items) - len(gone.items) if self._spare else 0
+        self._spare = None
+        self.changed.emit()
+        self.said.emit(f"Liberados {said(gone.size)}" + (f". {left} se quedan: se están usando" if left else ""))
 
     @Slot()
     def exportSubjects(self) -> None:

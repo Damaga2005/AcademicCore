@@ -12,6 +12,7 @@ from academic_core.application.academic_io import AcademicIO
 from academic_core.application.assessment import AssessmentService
 from academic_core.application.authoring import AuthoringService
 from academic_core.application.backup import BackupService
+from academic_core.application.disk_space import DiskSpace
 from academic_core.application.documents import DocumentService
 from academic_core.application.circuits import CircuitsService
 from academic_core.application.ingest import IngestionService
@@ -60,6 +61,7 @@ class AcademicApp:
         self.documents = DocumentService(self.blobs, self.records, self.db, indexer=self.fts)
         self.ingest.derived_text = self.documents.derived_text
         self.backup = BackupService(self.db.path)
+        self.disk = DiskSpace(self.db.path, data, cas_root)
         self.io = AcademicIO(self)
         self.lock = AppLock()
         self.authoring_store = AuthoringStore(self.db)
