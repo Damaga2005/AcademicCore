@@ -103,3 +103,93 @@ def test_joint_entropy_of_an_uneven_table():
 
 def test_a_number_is_not_sent_on():
     assert M.solve("simplificar", "1/3+1/4").send == "" and M.solve("derivar", {"expr": "x^3", "var": "x"}).send
+
+
+@pytest.mark.parametrize("f,a,b,note", [
+    ("1/x", "1", "oo", "En +∞ se comporta como 1/x, cuya integral diverge (sale un logaritmo, que no está acotado)"),
+    ("x^2", "-oo", "0", "En −∞ se comporta como |x|^2, cuya integral diverge porque no tiende a 0"),
+    ("1/(x+2)^2", "-2", "0", "En x ∈ [-2, 0]: en -2⁺ se comporta como 1/|x + 2|^2, cuya integral diverge porque el exponente, 2, es mayor que 1"),
+    ("1/(x*ln(x))", "2", "oo", "En +∞ se comporta como 1/(x·ln(x)), cuya integral diverge porque el exponente del logaritmo, 1, no es mayor que 1"),
+    ("ln(x)/x^3", "0", "1", "En x ∈ [0, 1]: en 0⁺ se comporta como -ln(1/|x|)/|x|^3, cuya integral diverge porque el exponente, 3, es mayor que 1"),
+    ("exp(1/x)", "0", "1", "En x ∈ [0, 1]: en 0⁺ se comporta como e^(1/|x|): crece exponencialmente"),
+    ("1/(x-sqrt(2))", "1", "2", "En x ∈ [1; 2]: en 1,41421⁺ se comporta como 1/|x − 1,41421|, cuya integral diverge (sale un logaritmo, que no está acotado); y también en otro sitio"),
+])
+def test_why_an_integral_diverges(f, a, b, note):
+    s = M.solve("integrar", {"integrando": f, "var": "x", "desde": a, "hasta": b})
+    assert [r["text"] for r in s.rows] == ["diverge"] and s.notes == [note]
+
+
+@pytest.mark.parametrize("f,a,b", [("ln(x-1)", "-1", "1"), ("sqrt(x-3)", "0", "2"), ("ln(cos(3*x))", "0", "5")])
+def test_an_integral_that_does_not_exist_says_so(f, a, b):
+    s = M.solve("integrar", {"integrando": f, "var": "x", "desde": a, "hasta": b})
+    assert [r["text"] for r in s.rows] == ["No se puede calcular"]
+    assert s.seal["name"] == "Sin resultado" and s.seal["why"].startswith("El integrando no tiene valor real en una parte del intervalo")
+
+
+#: datos de los ejemplos que no cambian el resultado, y por qué
+_SPARE = {("proceso", "lambda"): "entre dos instantes con sus cuentas dadas, la tasa se cancela"}
+
+
+def test_no_example_has_data_that_the_engine_ignores():
+    """Un dato que nadie lee es un resultado de otro problema: así salía uniforme cualquier densidad que se escribiera."""
+    for op in K.shown():
+        for name, entry in K.examples(op):
+            told = [n for n in M.solve(op, entry).notes if "no se ha" in n and "usado" in n]
+            assert not told or any(op == o and told == [f"Este dato no se ha usado: {E.LABELS.get(k, k)}"] for o, k in _SPARE), (op, name, told)
+
+
+def test_a_piece_of_data_that_is_not_used_is_said():
+    s = M.solve("variable_aleatoria", {"dist": "exponencial", "parametros": {"lambda": 2}, "suceso": "P(X>1)", "sobra": 3})
+    assert s.notes[-1] == "Este dato no se ha usado: sobra"
+
+
+@pytest.mark.parametrize("op, entry, want", [
+    ("vector_aleatorio", {"calculo": "continuo_2d", "densidad": "x+y"}, {"Constante": "3", "E[X]": "3/8", "Var X": "19/320", "Cov(X, Y)": "-13/320", "Independientes": "No"}),
+    ("vector_aleatorio", {"calculo": "continuo_2d", "densidad": "c*x*y", "region": "rectangulo"}, {"Constante": "4", "E[X]": "2/3", "Cov(X, Y)": "0", "Independientes": "Sí"}),
+    ("vector_aleatorio", {"calculo": "continuo_2d", "densidad": "x^2+y^2", "region": "circulo"}, {"Constante": "2/pi", "Var X": "1/3", "Independientes": "No"}),
+    ("proceso", {"tipo": "telegrafo", "lambda": 1, "tau": 1}, {"R(τ)": "0,1353352832"}),                       # e^(−2λτ)
+    ("proceso", {"tipo": "wiener", "sigma2": 3, "t1": 1, "t2": 2}, {"Covarianza": "3", "ρ": "0,7071067812"}),
+    ("proceso", {"tipo": "media_movil", "h": ["1", "1"], "sigma2": 2}, {"Potencia": "4"}),
+    ("vectorial", {"calculo": "linea_escalar", "campo": "x*y", "curva": {"r": ["cos(t)", "sin(t)", "t"], "t": "t", "a": "0", "b": "2*pi"}}, {"∫ f ds": "0"}),
+    ("vectorial", {"calculo": "superficie_escalar", "campo": "z", "superficie": {"r": ["u*cos(v)", "u*sin(v)", "u"], "u": "u", "v": "v", "limites": [["u", "0", "1"], ["v", "0", "2*pi"]]}}, {"∬ f dS": "2/3*pi*sqrt(2)"}),
+    ("riemann", {"expr": "x^2", "a": "0", "b": "2", "n": 4, "tipo": "medio"}, {"Punto medio": "2,625"}),
+])
+def test_data_that_used_to_be_ignored(op, entry, want):
+    s = M.solve(op, entry)
+    rows = {r["label"]: r["text"] for r in s.rows}
+    assert {k: rows.get(k) for k in want} == want and not any("usado" in n for n in s.notes)
+
+
+@pytest.mark.parametrize("entry, why", [
+    ({"densidad": "x-y", "region": "rectangulo"}, "es negativa"), ({"densidad": "x+c"}, "multiplicar"), ({"densidad": "x*z"}, "«z» sobra"), ({"densidad": "0"}, "integra 0"),
+    ({"densidad": "x", "region": "estrella"}, "región"), ({"densidad": "1", "limites": [["y", "0", "-1"], ["x", "0", "1"]]}, "al revés"),
+])
+def test_what_is_not_a_density_is_refused(entry, why):
+    with pytest.raises(ValidationError, match=why):
+        M.solve("vector_aleatorio", {"calculo": "continuo_2d"} | entry)
+
+
+def test_a_joint_density_against_a_plain_double_sum():
+    """El mismo problema sumando en una rejilla fina, sin el motor."""
+    import math
+    n, f = 400, lambda x, y: math.exp(x) * (1 + y * y)
+    cells = [((i + 0.5) / n, (j + 0.5) / n) for i in range(n) for j in range(n)]
+    mass = sum(f(x, y) for x, y in cells)
+    ex, ey = (sum(p[k] * f(*p) for p in cells) / mass for k in (0, 1))
+    rows = {r["label"]: r for r in M.solve("vector_aleatorio", {"calculo": "continuo_2d", "densidad": "exp(x)*(1+y^2)", "region": "rectangulo"}).rows}
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    for label, want in (("E[X]", ex), ("E[Y]", ey)):
+        text = rows[label]["text"]
+        assert (float(text.replace(",", ".")) if "," in text else mx.valor_real(mx.parse(text), {})) == pytest.approx(want, rel=1e-5)
+
+
+def test_results_are_written_for_people():
+    """Ni claves sin tilde, ni diccionarios, ni «+ -», ni dieciséis decimales en ningún ejemplo."""
+    import re
+    bad = []
+    for op in K.shown():
+        for name, entry in K.examples(op):
+            for r in M.solve(op, entry).rows:
+                if re.search(r"\b(minimo|optimo|region|condicion|regresion|sim|ciclico|verdict)\b", r["label"]) or (op not in ("matlab", "octave", "cotas") and re.search(r"\+ -\w|\{'|\d,\d{13}|(?<![\d,])\d+,0(?!\d)", r["text"])):
+                    bad.append((op, name, r["label"], r["text"][:80]))
+    assert not bad

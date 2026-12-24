@@ -71,7 +71,7 @@ AcFormDialog {
                 }
             }
         }
-        AcText { topPadding: 6; text: "Días sin clase, exámenes y cambios de horario"; font.weight: Font.DemiBold }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; topPadding: 6; text: "Días sin clase, exámenes y cambios de horario"; font.weight: Font.DemiBold }
         Column {
             width: parent.width
             Repeater {

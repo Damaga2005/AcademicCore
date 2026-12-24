@@ -230,7 +230,7 @@ ESPERADOS: dict[str, Esperado] = {
     "residuo": _num(-0.5j),
     "laurent": _txt("1/(z - 0)^2", "1/(z - 0)^1", "1/2", "1/6*(z - 0)"),
     "integral_contorno": _num(0, fuente="Res(i) + Res(−i) = 0"),
-    "edp": _txt("sen(1πx", "senh(1πy"),
+    "edp": _txt("= sen(πx)·senh(πy)/senh(π)"),
     "especiales": _txt("3/2·x² - 1/2"),
     "legendre": _txt("3/2·x² - 1/2"),
     "armonicos": _txt("√(3/4/π)·cos(theta)"),

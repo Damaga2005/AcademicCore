@@ -34,6 +34,7 @@ from academic_core.domain.circuits.mathlab.edo_base import (
     limpio,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import ValidationError
 
 
 @dataclass
@@ -46,7 +47,7 @@ class PVI:
     def texto(self) -> str:
         cuerpo = self.inversa.texto().replace("f(t) =", "y(t) =")
         if len(self.piezas_tramos) > 1:
-            trozos = "; ".join(f"{mvexpr_presentacion.text(e)} si {a} ≤ t < {b}"
+            trozos = "; ".join(f"{laplace_base.decimales(mvexpr_presentacion.text(e)) if self.inversa.aproximada else mvexpr_presentacion.text(e)} si {a} ≤ t < {b}"
                                for a, b, e in self.piezas_tramos)
             cuerpo += f"; a trozos: {trozos}"
         return cuerpo
@@ -86,22 +87,32 @@ def pvi_laplace(ec: Ecuacion, iniciales: list, trace: Trace | None = None) -> PV
         fracs.append(laplace_base.Fraccion(expresiones_ast.Num(Fraction(0)), I, list(p)))
     trace.regla("edo.Y", "Y(s) = [F(s) + I(s)]/p(s)",
                 why="se despeja la transformada de la solución")
-    inv = inversa_fracciones(fracs, ec.t, trace)
-    tramos = _por_tramos(inv, ec.t)
-    r = PVI(inv, ec.t, tramos, "")
+    try:
+        return _resuelto(ec, p, y0, senal, inversa_fracciones(fracs, ec.t, trace), trace)
+    except ValidationError as exc:
+        if not str(exc).startswith("EXPRESSION_LIMIT"):
+            raise
+    # y‴ − y′ + 2y = 0: las raíces por Cardano llenan páginas. La solución se da con decimales, y se dice.
+    trace.aviso("edo.larga", "con las raíces exactas de la cúbica la solución ocupa páginas: se escribe con decimales")
+    return _resuelto(ec, p, y0, senal, inversa_fracciones(fracs, ec.t, trace, numerica=True), trace)
+
+
+def _resuelto(ec, p, y0, senal, inv, trace) -> PVI:
+    r = PVI(inv, ec.t, _por_tramos(inv, ec.t), "")
     _verifica_pvi(ec, p, y0, inv, senal, trace)
     trace.regla("edo.solucion", r.texto())
     return r
 
 
-def inversa_fracciones(fracs: list, t: str, trace: Trace):
+def inversa_fracciones(fracs: list, t: str, trace: Trace, numerica: bool = False):
     grupos: dict[str, list] = {}
     aproximada = False
     definiciones: list = []
     for fr in fracs:
         grupos.setdefault(mvexpr_presentacion.text(fr.retardo), [fr.retardo, [], []])
         g = grupos[mvexpr_presentacion.text(fr.retardo)]
-        cuasi, simb, defs, entera, aprox = laplace_inversa_parcial.inversa_racional(fr.num, fr.den)
+        cuasi, simb, defs, entera, aprox = (laplace_inversa_parcial.inversa_con_decimales if numerica
+                                             else laplace_inversa_parcial.inversa_racional)(fr.num, fr.den)
         g[1] = Q.suma(g[1], cuasi)
         aproximada = aproximada or aprox
         for d in defs:
@@ -131,6 +142,11 @@ def inversa_fracciones(fracs: list, t: str, trace: Trace):
     return inv
 
 
+def _numero(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    v = None if mvexpr_valor_exacto.exact_value(e) is not None and len(mvexpr_presentacion.text(e)) < 12 else mvexpr_evaluacion_especiales.valor_real(e, {})
+    return e if v is None else expresiones_ast.Num(Fraction(v))
+
+
 def _por_tramos(inv, t: str) -> list:
     cortes = sorted({float(mvexpr_evaluacion_especiales.valor_real(a, {})) for a, _, _ in inv.piezas} | {0.0})
     textos = {float(mvexpr_evaluacion_especiales.valor_real(a, {})): a for a, _, _ in inv.piezas}
@@ -144,6 +160,8 @@ def _por_tramos(inv, t: str) -> list:
         hasta = "+∞" if i + 1 == len(cortes) else mvexpr_presentacion.text(textos.get(cortes[i + 1],
                                                                      expresiones_ast.Num(Fraction(0))))
         desde = mvexpr_presentacion.text(textos.get(c, expresiones_ast.Num(Fraction(0))))
+        if inv.aproximada:                                  # los números, ya hechos: no e^0,06·cos(0,71) por fracciones de 17 cifras
+            activo = [Q.Termino(_numero(x.coef), x.n, x.alfa, x.tipo, x.beta) for x in activo]
         out.append((desde, hasta, Q.a_expr(activo, t)))
     return out
 

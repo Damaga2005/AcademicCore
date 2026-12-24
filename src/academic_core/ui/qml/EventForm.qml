@@ -30,7 +30,7 @@ AcFormDialog {
         return {id: activityId, kind: kind.currentIndex, title: name.text, day: when.text, start: from.text, end: to.text,
                 room: room.text, subject: subjects[subject.currentIndex]?.id ?? ""}
     }
-    AcSegmented { id: kind; objectName: "activityKind"; visible: root.activityId === ""; model: ["Entrega", "Tarea", "Parcial", "Examen final"] }
+    SlideBar { id: kind; label: "Qué es"; objectName: "activityKind"; visible: root.activityId === ""; model: ["Entrega", "Tarea", "Parcial", "Examen final"] }
     AcField { id: name; objectName: "activityTitle"; width: parent.width; label: "Título" }
     Column {
         visible: root.subjects.length > 0 && root.activityId === ""

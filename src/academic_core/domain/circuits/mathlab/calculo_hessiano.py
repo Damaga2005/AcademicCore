@@ -95,6 +95,16 @@ def cadena(f: mx.Expr, sustituciones: dict[str, mx.Expr], t: str,
     return total
 
 
+def _reducida(e: mx.Expr) -> mx.Expr:
+    """El cociente sin factor común (−2x/(2y) es −x/y), si la simplificación lo acorta."""
+    from academic_core.domain.circuits.mathlab import contrato as C
+    try:
+        s = C.calcular(C.Peticion("simplificar", mx.text(e))).exacto_expr
+    except Exception:  # noqa: BLE001 - sin simplificar también vale
+        return e
+    return s if isinstance(s, mx.Expr) and len(mx.text(s)) < len(mx.text(e)) else e
+
+
 def implicita(F: mx.Expr, x: str, y: str, trace: Trace | None = None) -> mx.Expr:
     """y′ = −Fx/Fy con Fy ≠ 0 comprobado; identidad Fx + Fy·y′ = 0 exacta."""
     from academic_core.domain.circuits.mathlab import limites_termino_principal as LM
@@ -105,7 +115,7 @@ def implicita(F: mx.Expr, x: str, y: str, trace: Trace | None = None) -> mx.Expr
         raise _error("HYPOTHESIS", "Fy es idénticamente 0: no hay función implícita")
     trace.hipotesis("implicita.fy", "Fy ≠ 0 en el punto",
                     "se cumple si el punto no anula Fy (se comprueba al evaluar)")
-    yp = LM._limpio(mx.Div(mx.Neg(Fx), Fy))
+    yp = _reducida(LM._limpio(mx.Div(mx.Neg(Fx), Fy)))
     trace.regla("mv.implicita", f"y′ = −Fx/Fy = {mx.text(yp)}",
                 why="derivar F(x, y(x)) = 0 y despejar y′")
     resto = LM._limpio(mx.Add(Fx, mx.Mul(Fy, yp)))

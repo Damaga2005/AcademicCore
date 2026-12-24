@@ -9,6 +9,7 @@ Incluye: Operaciones registradas en el contrato: resolver, resolver_inequidad, r
 
 from __future__ import annotations
 
+import math
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -31,8 +32,12 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError
 
 
+TRAMOS = 12                                                  # intervalos de una inecuación que oscila
+MAX_SUELTAS = 100                                            # soluciones numéricas que se enseñan
+
+
 def _resolver(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.circuits.mathlab import ecuaciones_casos
+    from academic_core.domain.circuits.mathlab import ecuaciones_base, ecuaciones_casos
 
     entrada = peticion.entrada
     if isinstance(entrada, dict):
@@ -82,10 +87,34 @@ def _resolver(peticion: C.Peticion) -> C.Resultado:
         )
     for h in resolucion.hipotesis:
         trace.hipotesis("resolver.condicion", h, "aplica")
+    falta = _falta_alguna(expresion, var, resolucion)
+    if falta is not None:                                    # los casos no la ven entera: mejor la lista numérica, que lo dice
+        trace.aviso("resolver.incompleta", f"las familias anteriores no son todas: {var} ≈ {falta:.6g} también cumple la ecuación, así que se buscan una a una")
+        return _resolver_general(peticion, expresion, var, trace)
     sello = _comprobacion_independiente(expresion, var, resolucion.familias)
+    filas = [f.texto(var) for f in resolucion.familias] + [ecuaciones_base._texto_aproximada(r, resolucion.periodo, var) for r in resolucion.aproximadas]
+    if resolucion.aproximadas and sello.verdict == V.VERIFIED:
+        sello = V.Seal(V.NUMERIC_ONLY, sello.method, f"{len(resolucion.aproximadas)} de las {len(filas)} no tienen forma exacta aquí: van con su cota de error")
     avisos = tuple(resolucion.espurias)
-    return _finalizar(peticion, trace, [f.texto(var) for f in resolucion.familias],
+    return _finalizar(peticion, trace, filas,
                       aproximado=None, sello=sello, avisos=avisos)
+
+
+def _falta_alguna(f: expresiones_ast.Expr, var: str, resolucion) -> float | None:
+    """Un cero de ``f`` cerca del origen que no esté en la respuesta. Sustituir solo prueba que lo que se da cumple; esto, que no falta."""
+    from academic_core.domain.circuits.mathlab import precondiciones_barrow as K
+
+    valores = []
+    for familia in resolucion.familias:
+        if not familia.en_x:
+            return None
+        base, paso = (mvexpr_evaluacion_especiales.valor_real(e, {}) for e in (familia.base, familia.paso))
+        if base is None or paso is None:
+            return None
+        valores.append((base, paso))
+    valores += [(r.valor, resolucion.periodo or 0.0) for r in resolucion.aproximadas]
+    faltan = K.no_cubiertos(K.ceros_numericos(f, var, -10.0123, 10.0123), valores, 1e-5)
+    return min(faltan, key=abs) if faltan else None
 
 
 def _nodos_de(e):
@@ -305,7 +334,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     exponenciales, logarítmicas, Lambert y el resto por barrido con forma exacta
     reconocida; cada solución sustituida en la ecuación."""
     from academic_core.domain.circuits.mathlab import ecuacion_general as EG
-    from academic_core.domain.circuits.mathlab import pasos_grado_alto, pasos_polinomio
+    from academic_core.domain.circuits.mathlab import pasos_grado_alto, pasos_polinomio, raices
 
     if mvexpr_walk.variables(expresion) - {var}:
         despejada = _despeja(expresion, var, trace)
@@ -337,8 +366,14 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
         sello = V.Seal(V.VERIFIED, f"{r.metodo}; cada solución sustituida exactamente", texto)
     else:
         sello = V.Seal(V.NUMERIC_ONLY, f"{r.metodo}; sustitución numérica", texto)
-    avisos = () if r.completo else ("todas las soluciones de la ventana estudiada",)
-    return _finalizar(peticion, trace, [s.texto() for s in r.soluciones] or ["sin solución"],
+    sueltas, avisos = r.soluciones, ()
+    if not r.completo:
+        entre = f"entre {-EG.VENTANA:g} y {EG.VENTANA:g}".replace("-", "−")
+        avisos = (f"buscadas {entre}: fuera de ahí puede haber más, y dentro podría escaparse alguna muy junta a otra",)
+        if len(sueltas) > MAX_SUELTAS:
+            avisos += (f"hay {'más de ' if len(sueltas) >= raices.MUCHAS - 1 else ''}{len(sueltas)} {entre}: se enseñan las {MAX_SUELTAS} más cercanas a 0",)
+            sueltas = tuple(sorted(sorted(sueltas, key=lambda s: abs(s.valor))[:MAX_SUELTAS], key=lambda s: s.valor))
+    return _finalizar(peticion, trace, [s.texto() for s in sueltas] or ["sin solución"],
                       aproximado=None, sello=sello, avisos=avisos)
 
 
@@ -395,8 +430,7 @@ def _resolver_inequidad(peticion: C.Peticion) -> C.Resultado:
 
 def _inecuacion_no_periodica(peticion, texto_ineq: str, var: str, trace: Trace) -> C.Resultado:
     """ML-2 (T1): polynomial, rational, |·|, exp/ln inequalities by an exact sign chart."""
-    from academic_core.domain.circuits.mathlab import estudio_extremos_soluciones
-    from academic_core.domain.circuits.mathlab import inequaciones_base
+    from academic_core.domain.circuits.mathlab import estudio_extremos_soluciones, inequaciones_base, raices
 
     operador, izquierda, derecha = inequaciones_base._separa(texto_ineq)
     g = expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha))
@@ -415,7 +449,25 @@ def _inecuacion_no_periodica(peticion, texto_ineq: str, var: str, trace: Trace) 
             malos += 1
     sello = V.Seal(V.DISCREPANT if malos else (V.VERIFIED if conjunto.completo else V.NUMERIC_ONLY),
                    "puntos de prueba frente a la desigualdad", f"{malos} discrepancias")
-    return _finalizar(peticion, trace, conjunto.texto(), aproximado=None, sello=sello)
+    texto, avisos = conjunto.texto(), ()
+    if not conjunto.completo:
+        entre = f"entre −{raices.VENTANA:g} y {raices.VENTANA:g}"
+        avisos = (f"los puntos donde cambia se han buscado {entre}: más allá no está comprobado",)
+        bordes = [abs(p.x) for t in conjunto.tramos for p in (t.a, t.b) if p is not None]
+        if _oscila(g, var) and bordes and max(bordes) > 0.8 * raices.VENTANA:                                  # x·sen(x) > 0 no acaba en 49: el último tramo no llega a +∞
+            lejos = 0.8 * raices.VENTANA                     # e⁻ˣ > sen(2x − 1) sí es cierto hasta −∞: ese tramo se queda
+            cercanos = [t for t in conjunto.tramos if not (t.a is None and t.b.x < -lejos or t.b is None and t.a.x > lejos)]
+            cercanos = sorted(sorted(cercanos, key=lambda t: 0 if t.a is None or t.b is None else abs(t.a.x + t.b.x))[:TRAMOS],
+                              key=lambda t: -math.inf if t.a is None else t.a.x)
+            if cercanos:
+                antes, despues = ([] if cercanos[0].a is None else ["…"]), ([] if cercanos[-1].b is None else ["…"])
+                texto = " ∪ ".join([*antes, *(t.texto() for t in cercanos), *despues])
+            avisos = (f"sigue cambiando sin fin: se enseñan los {len(cercanos)} tramos más cercanos a 0, y no son todos",) if cercanos else avisos
+    return _finalizar(peticion, trace, texto, aproximado=None, sello=sello, avisos=avisos)
+
+
+def _oscila(e: expresiones_ast.Expr, var: str) -> bool:
+    return any(isinstance(n, expresiones_ast.Call) and n.name in ("sin", "cos", "tan", "cot", "sec", "csc") and var in mvexpr_walk.variables(n) for n in _nodos_de(e))
 
 
 def _sello_numerico_de_conjunto(texto_ineq: str, var: str, solucion) -> V.Seal:

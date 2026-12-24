@@ -1,5 +1,46 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: datos que se ignoraban y resultados mal escritos, en la rama `ui/qml-base`
+
+Corregido en el motor. Estos casos daban la respuesta de otro problema, y con el sello «Verificado»:
+
+- Densidad conjunta f(x, y): no se usaba la densidad escrita y salía siempre la uniforme. Ahora se integra de verdad (`va_densidad_conjunta.py`) sobre un triángulo, un rectángulo, un círculo o unos límites propios, con su constante, momentos, marginales e independencia. Se rechaza la que es negativa en algún punto o no se puede normalizar.
+- Integral de línea y de superficie de una función: se ignoraba la función, y salían la longitud y el área.
+- Señal telegráfica: se ignoraba τ. Movimiento browniano: σ². Media móvil: los coeficientes. Sumas de Riemann: el tipo pedido (salían las cuatro).
+- Ecuación de Lagrange: el signo de la familia que se enseñaba estaba al revés; la solución era correcta.
+
+Y para que no vuelva a pasar en silencio: si un dato de los que se escriben no lo lee el motor, el resultado lo dice («Este dato no se ha usado: …»). Solo mira el primer nivel de datos, no los que van dentro de otro.
+
+Presentación:
+
+- Una integral que diverge dice «diverge» y, aparte, por qué, en la variable del enunciado («en 0⁺ se comporta como 1/|x|…»); antes salía en una sola frase con una variable `w` sin explicar. Si el integrando no existe en parte del intervalo, se dice, en vez de dejar el resultado vacío.
+- Nombres con tilde y completos, `x − x²` en vez de `x + -x^2`, matrices sin dieciséis decimales, los límites dobles camino a camino, y −x/y en vez de −2x/(2y).
+- El motor no se importa ya con `numpy` por culpa de «Guardar ▾»: vuelve a pasar `test_circuits_ci16_dependencias`, que fallaba desde que se añadió.
+- Pruebas: `tests/test_math_solver.py`. Una recorre todos los ejemplos y falla si alguno lleva un dato que no se usa. En `esperados.py` cambia cómo se escribe la solución de Laplace (`sen(πx)` por `sen(1πx/1.0)`), no su valor.
+
+## 2026-12-24 — Matemáticas: el camino de las de grado 4 que no se parten, en la rama `ui/qml-base`
+
+- `x⁴ + 2x³ − 3x² + x − 5 = 0` cuenta ya el método de Ferrari: quitar el término de grado 3, la ecuación en m que deja un cuadrado perfecto a cada lado, y las dos de segundo grado. La m se da exacta si es racional y, si no, con seis cifras; la solución exacta sigue en el resultado.
+- La coma de los decimales se dibujaba con un hueco detrás en algunas fórmulas.
+- Pruebas: `tests/test_mathlab_pasos_grado_alto.py`, con cientos de ecuaciones al azar y las raíces de NumPy como patrón.
+
+## 2026-12-24 — Los diálogos sin ratón y los pasos de Matemáticas fuera de la app, en la rama `ui/qml-base`
+
+- El calendario para elegir una fecha se abre en la fecha escrita, no siempre en el mes de hoy, y se maneja con flechas, Av Pág, Re Pág e Intro. El menú de filtros de Asignaturas y «Más piezas» del logigrama se recorren ya con el teclado al abrirse.
+- En una ventana estrecha, los diálogos de confirmar, la tira «Entrega, Tarea…» y algunas etiquetas se salían de su sitio.
+- Los pasos de Matemáticas se guardan como GIF, vídeo, PDF o imágenes («Guardar ▾», `ui/step_pages.py`). Si se van descubriendo, solo salen los ya vistos.
+- Pruebas: `tests/test_qml_accessibility.py` abre también los diálogos de cada pantalla (el foco entra, el tabulador no se escapa, Esc los cierra, todo tiene nombre, caben a 390 px) y repite la revisión con una asignatura y un proyecto llenos. Los diálogos se abren sin datos, y sigue sin probarse un lector de pantalla de verdad.
+
+## 2026-12-24 — Matemáticas: ecuaciones a las que les faltaban soluciones, en la rama `ui/qml-base`
+
+- Varias ecuaciones con senos y tangentes perdían familias enteras y aun así salían como «Verificado»: `x·sen(x) = 0`, `x·tg(x) = 0`, `sen(−2x) = 1`. También `sen(πx) = 0` y `cos(2πx) = ½` se dan ahora enteras y exactas.
+- «Verificado» solo decía que lo escrito cumple la ecuación, no que estuviera todo. Ahora se busca además si falta alguna entre −10 y 10; si falta, se pasa a la lista numérica. Es una búsqueda, no una demostración.
+- La búsqueda numérica se saltaba soluciones pegadas a una asíntota o al borde del dominio. Las encuentra y la nota dice que ha mirado entre −50 y 50 y que puede escaparse alguna. Si hay cientos, enseña las 100 más cercanas a 0.
+- Una inecuación que oscila sin fin, como `x·sen(x) > 0`, acababa en un intervalo hasta infinito que era falso. Ahora se enseñan los tramos cercanos a 0, con puntos suspensivos.
+- Una EDO de orden 3 con raíces sin forma sencilla se rechazaba; ahora se resuelve con decimales, y se dice.
+- A los autovalores complejos de una cúbica les faltaban unos paréntesis, y tal como estaban escritos eran otro número.
+- Pruebas: `tests/test_mathlab_ecuaciones_completas.py` compara con los cambios de signo de una malla de NumPy (120 ecuaciones al azar y los casos de arriba); `tests/test_mathlab_raices_feas.py`, con SciPy y NumPy. No son problemas oficiales. Una prueba de `test_mathlab_ecuaciones_sonido.py` usaba como ejemplo sin respuesta una ecuación que ahora se resuelve: usa otra, y la antigua comprueba la respuesta entera.
+
 ## 2026-12-24 — La app sin ratón, en la rama `ui/qml-base`
 
 - El esquema de Circuitos se dibuja entero con el teclado: flechas para señalar (con Mayús, de cinco en cinco), Intro o espacio para pulsar, y las letras de siempre para cada pieza.
@@ -9,7 +50,7 @@
 
 ## 2026-12-24 — Matemáticas: el camino de las ecuaciones de grado 3 o más, en la rama `ui/qml-base`
 
-- Antes solo se decía el resultado. Ahora salen los pasos: factor común, raíces posibles, la tabla de Ruffini, los factores, el cambio `t = x²` (o `x³`…) y, si no hay raíces racionales, Cardano o la forma con cosenos (`pasos_grado_alto.py`). Los de Ferrari aún no se cuentan.
+- Antes solo se decía el resultado. Ahora salen los pasos: factor común, raíces posibles, la tabla de Ruffini, los factores, el cambio `t = x²` (o `x³`…) y, si no hay raíces racionales, Cardano o la forma con cosenos (`pasos_grado_alto.py`). Los de Ferrari se añadieron después.
 - Arreglado: una cúbica con coeficientes grandes, como `x³ − 1000003x² + 7x − 1000000007 = 0`, no acababa nunca; ahora tarda unos 2 s.
 - Arreglado: `x² − 2000000x + 3 = 0` se rechazaba con un error interno, porque la solución pequeña salía de restar dos números casi iguales.
 - Una tabla más ancha que la pantalla se encoge, hasta donde aún se lee.

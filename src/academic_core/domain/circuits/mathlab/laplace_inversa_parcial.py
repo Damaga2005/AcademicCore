@@ -373,6 +373,23 @@ def inversa_racional(num: list, den: list[Fraction]):
     return inversa_numerica(num, den), None, [], [], True
 
 
+def inversa_con_decimales(num: list, den: list[Fraction]):
+    """Como :func:`inversa_racional`, con las raíces de las cúbicas irreducibles en decimales y lo demás exacto."""
+    from academic_core.domain.circuits.mathlab import cubica as CU
+
+    sep = CU.separa(num, den)
+    if sep is None:
+        return inversa_racional(num, den)
+    _cubicas, num1, P, num2, R = sep
+    g = inversa_numerica(num1, P)
+    if len(R) <= 1:
+        return g, None, [], [limpio(mx.Div(c, Q.num(R[0]))) for c in num2], True
+    entera, fs = simples(num2, R)
+    for f in fs:
+        g = Q.suma(g, inversa_simple(f))
+    return g, None, [], entera, True
+
+
 def inversa_numerica(num: list, den: list[Fraction]) -> Q.Cuasi:
     """L⁻¹{num/den} por residuos en raíces numéricas simples (Durand-Kerner):
     A = num(p)/den′(p); un par conjugado da e^{at}(2Re A·cos bt − 2Im A·sen bt).

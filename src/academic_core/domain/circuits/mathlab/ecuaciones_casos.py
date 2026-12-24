@@ -210,6 +210,8 @@ def _caso_lineal(f: mx.Expr, var: str):
     base = _simplifica_base(_divide_por_constante(
         _simplifica_base(mx.Sub(derecha, b)) if b != mx.ZERO
         else _simplifica_base(derecha), a))
+    if mx.exact_value(base) is not None:
+        base = mx.Num(Fraction(mx.exact_value(base)))        # 1, y no −(−1)
     metodo = (f"a·{var} + b = c con a = {_frac(a)} y b = {mx.text(b)}: "
               f"la ecuación lineal se deshace en una sola solución, "
               f"x = (c - b)/a")
@@ -419,6 +421,19 @@ def _saca_factor_comun(f: mx.Expr, var: str):
     return factorizado if comparados >= 3 else None
 
 
+def _puntos_de_un_factor(factor: mx.Expr, var: str) -> list[Familia] | None:
+    """Las soluciones de un factor sin funciones trigonométricas (``x² − 1``), si se saben todas y exactas."""
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    try:
+        ceros = RZ.ceros(factor, var)
+    except Exception:  # noqa: BLE001 - no se sabe: no se responde
+        return None
+    if not ceros.completo or not all(r.exacta for r in ceros.raices):
+        return None
+    return [Familia(r.valor, mx.ZERO, f"{mx.text(factor)} = 0", "una solución aislada") for r in ceros.raices]
+
+
 def _caso_producto(f: mx.Expr, var: str):
     """``A·B = 0`` is ``A = 0`` or ``B = 0``: one factor at a time.
 
@@ -464,12 +479,13 @@ def _caso_producto(f: mx.Expr, var: str):
                  "factores, así que la ecuación se parte en una por factor y "
                  "se responden todas"]
     for factor in factores:
-        parcial = _casos(mx.Sub(factor, mx.ZERO), var)
-        if parcial is None:
-            return None
+        parcial = _casos(mx.Sub(factor, mx.ZERO), var) or ([], [MOTIVO_SIN_CASO], [])
         nuevas, pasos, _ = parcial
         if not nuevas and any(MOTIVO_SIN_CASO in h for h in pasos):
-            return None                 # un factor que no se sabe: no se responde
+            sueltas = _puntos_de_un_factor(factor, var)
+            if sueltas is None:
+                return None             # un factor que no se sabe: no se responde
+            nuevas, pasos = sueltas, [f"«{mx.text(factor)} = 0» no lleva senos ni cosenos: sus soluciones son puntos sueltos"]
         familias.extend(nuevas)
         hipotesis.extend(pasos)
     if not familias:

@@ -83,12 +83,29 @@ def _comprobar(familias: list[Familia], ecuacion: expresiones_ast.Expr, var: str
             numerico = _evaluar(resto)
             if numerico is None:
                 continue  # undefined there: not evidence either way
+            if TOLERANCIA < numerico < 1e-3 and _es_redondeo(ecuacion, var, valor, numerico):
+                continue
             escala = max(1.0, abs(numerico))
             peor = max(peor, abs(numerico) / escala)
         if peor > TOLERANCIA:
             espurias.append(f"{familia.texto(var)} no satisface la ecuación "
                             f"(residuo {peor:.3g}); se descarta como espuria")
     return espurias
+
+
+def _es_redondeo(ecuacion: expresiones_ast.Expr, var: str, valor: expresiones_ast.Expr, residuo: float) -> bool:
+    """El residuo es el de la última cifra de x: ``sen(x)·(x⁵ − x⁷ + 1)`` en 12π vale 6·10⁻⁷ y es cero.
+
+    Se divide por la pendiente medida ahí: si la raíz está a menos de 10⁻¹³ (relativo) de x, es x."""
+    x = mvexpr_evaluacion_especiales.valor_real(valor, {})
+    if x is None:
+        return False
+    d = 1e-8 * max(1.0, abs(x))
+    try:
+        y = [mvexpr_evaluacion_especiales.valor_real(ecuacion, {var: x + s}) for s in (-d, d)]
+    except (ValueError, ZeroDivisionError, OverflowError):
+        return False
+    return None not in y and y[0] * y[1] < 0 and residuo < 1e-13 * max(1.0, abs(x)) * abs(y[1] - y[0]) / (2 * d)
 
 
 def _evaluar(e: expresiones_ast.Expr) -> float | None:

@@ -45,6 +45,7 @@ from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.errors import UnsupportedError
 
 VENTANA = 50.0
+MUCHAS = 200                                                 # raíces numéricas que se afinan, las más cercanas a 0
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,8 @@ class Ceros:
     def texto(self) -> str:
         if not self.raices:
             return "ninguno" + ("" if self.completo else " en la ventana estudiada")
+        if len(self.raices) > 24:              # cos(2·pi·x) = 1/2 tiene 200 en la ventana: no caben en un paso
+            return ", ".join(r.texto() for r in self.raices[:24]) + f"… y {len(self.raices) - 24} más"
         return ", ".join(r.texto() for r in self.raices)
 
 
@@ -835,8 +838,13 @@ def _numericos(e: expresiones_ast.Expr, var: str, ventana) -> Ceros:
 
     a, b = ventana
     raices = []
-    for c in K.ceros_numericos(e, var, a, b):
+    hallados = K.ceros_numericos(e, var, a, b)
+    if len(hallados) > MUCHAS:                               # sen(x³) = 0 tiene miles: las de cerca del 0 bastan, y se dice
+        hallados = sorted(sorted(hallados, key=abs)[:MUCHAS])
+    for c in hallados:
         r = K.raiz_certificada(e, var, c)
+        if raices and abs(r.valor - raices[-1].x) <= 1e-12 * max(1.0, abs(r.valor)):
+            continue
         raices.append(Raiz(expresiones_ast.Num(Fraction(r.valor)), r.valor, 1, exacta=False))
     aviso = (f"«{mvexpr_presentacion.text(e)}» no tiene solución exacta conocida: raíces numéricas "
              f"certificadas por cambio de signo en [{a:g}, {b:g}]; fuera de ese intervalo no "

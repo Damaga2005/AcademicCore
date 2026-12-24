@@ -40,6 +40,19 @@ def _error(codigo: str, mensaje: str) -> ValidationError:
     return ValidationError(f"{codigo}: {mensaje}")
 
 
+def _coef(v: float) -> str:
+    """El coeficiente de un modo, sin un 1 delante que no dice nada."""
+    t = f"{v:.4f}"
+    return "" if t == "1.0000" else "-" if t == "-1.0000" else f"{t}·"
+
+
+def _modo(n: int, var: str, largo: float) -> str:
+    """nπx/L sin los unos: πx, 2πx, πx/3."""
+    numero = var == "1" or var[0].isdigit()
+    arriba = ("" if n == 1 else str(n)) + "π" + ("" if var == "1" else f"·{var}" if numero else var)
+    return arriba if largo == 1 else f"{arriba}/{largo:g}"
+
+
 @dataclass(frozen=True)
 class ModoEDP:
     n: int
@@ -94,7 +107,7 @@ def laplace_rectangulo(a: float = 1.0, b: float = 1.0, f_arriba: str = "sin(pi*x
 
         if abs(An) > 1e-6:
             # Term: An * sin(n*pi*x/a) * sinh(n*pi*y/a) / sinh(n*pi*b/a)
-            t_str = f"{An:.4f}·sen({n}πx/{a})·senh({n}πy/{a})/senh({n}π{b}/{a})"
+            t_str = f"{_coef(An)}sen({_modo(n, 'x', a)})·senh({_modo(n, 'y', a)})/senh({_modo(n, f'{b:g}', a)})"
             terminos_str.append(t_str)
             modos.append(ModoEDP(n, 0, An, n * math.pi / a, t_str))
             trace.regla(f"edp.modo_{n}", f"Modo n={n}: A_{n} = {An:.5f}")
@@ -158,7 +171,7 @@ def calor_2d(a: float = 1.0, b: float = 1.0, difusividad: float = 1.0,
             lambda_nm = difusividad * math.pi * math.pi * (n * n / (a * a) + m * m / (b * b))
 
             if abs(Cnm) > 1e-5:
-                t_str = f"{Cnm:.4f}·sen({n}πx/{a})·sen({m}πy/{b})·e^{{-{lambda_nm:.2f}t}}"
+                t_str = f"{_coef(Cnm)}sen({_modo(n, 'x', a)})·sen({_modo(m, 'y', b)})·e^(-{lambda_nm:.2f}·t)"
                 terminos_str.append(t_str)
                 modos.append(ModoEDP(n, m, Cnm, lambda_nm, t_str))
 
@@ -217,7 +230,7 @@ def ondas_2d(a: float = 1.0, b: float = 1.0, c: float = 1.0,
             omega_nm = c * math.pi * math.sqrt(n * n / (a * a) + m * m / (b * b))
 
             if abs(Anm) > 1e-5:
-                t_str = f"{Anm:.4f}·sen({n}πx/{a})·sen({m}πy/{b})·cos({omega_nm:.2f}t)"
+                t_str = f"{_coef(Anm)}sen({_modo(n, 'x', a)})·sen({_modo(m, 'y', b)})·cos({omega_nm:.2f}·t)"
                 terminos_str.append(t_str)
                 modos.append(ModoEDP(n, m, Anm, omega_nm, t_str))
 

@@ -10,10 +10,11 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     modal: true
-    width: 400
+    width: Math.min(400, parent ? parent.width - 40 : 400)
+    height: 56 + 44 + head.implicitHeight + body.implicitHeight
     padding: 22
-    header: AcText { text: root.title; font.pixelSize: 16; font.weight: Font.DemiBold; leftPadding: 22; topPadding: 20 }
-    contentItem: AcText { id: body; color: Theme.secondary; wrapMode: Text.WordWrap }
+    header: AcText { id: head; text: root.title; font.pixelSize: 16; font.weight: Font.DemiBold; leftPadding: 22; rightPadding: 22; topPadding: 20; elide: Text.ElideRight }
+    contentItem: Item { implicitHeight: body.implicitHeight; AcText { id: body; width: root.width - 44; color: Theme.secondary; wrapMode: Text.WordWrap } }
     footer: Item {
         implicitHeight: 56
         Row {

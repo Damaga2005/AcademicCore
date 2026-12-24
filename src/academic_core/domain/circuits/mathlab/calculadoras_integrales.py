@@ -651,12 +651,37 @@ def _singularidad_en(integrando: mx.Expr, var: str, a: float, b: float,
     if impropia is not None:
         return impropia
     punto = f"{malos[0]:.10g}"
+    if (hueco := _sin_valor(integrando, var, lo, hi)) is not None:
+        mensaje = (f"el integrando no tiene valor real en una parte del intervalo (por ejemplo, en {var} = {hueco:.4g}): "
+                   "la integral no existe con números reales")
+        trace.aviso("integral.dominio", mensaje)
+        return (None, None, V.Seal(V.NUMERIC_ONLY, "no se puede calcular", mensaje), None, None)
     mensaje = (f"el integrando no está acotado (o no está definido) en {var} ≈ {punto}, "
                f"dentro de [{lo:.10g}, {hi:.10g}]: la integral es impropia y la regla "
                "de Barrow no se aplica, porque exige un integrando continuo en todo "
                "el intervalo")
     trace.aviso("integral.dominio", mensaje)
     return (None, None, V.Seal(V.NUMERIC_ONLY, "dominio", mensaje), None, None)
+
+
+def _sin_valor(f: mx.Expr, var: str, lo: float, hi: float) -> float | None:
+    """Un punto en medio de un trozo donde el integrando no es un número real, o None. Un solo punto suelto no cuenta."""
+    if not (math.isfinite(lo) and math.isfinite(hi)):
+        return None
+    vacios: list[float] = []
+    for k in range(1, 200):
+        x = lo + (hi - lo) * k / 200
+        try:
+            v = mx.valor_real(f, {var: x})
+        except (ArithmeticError, ValueError):
+            v = None
+        if v is None:
+            vacios.append(x)
+        elif len(vacios) > 2:
+            break
+        else:
+            vacios = []
+    return vacios[len(vacios) // 2] if len(vacios) > 2 else None
 
 
 def _suma_exacta_por_tramos(F: mx.Expr, var: str, puntos, decimal: float):

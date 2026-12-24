@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, QRectF, Signal, Slot
 from PySide6.QtGui import QColor, QPainter
 
 from . import step_film, theme
+from . import step_pages as P
 from . import step_tables as T
 from .item_picture import made
 from .qml_path_items import ShiftItem
@@ -214,9 +215,25 @@ def _async(b) -> Made | None:
     return _film([T.boxes(cells, seen), _wave(b.waves)], [said(i) for i in range(seen)], "Circuito asíncrono"), many
 
 
+def _maths(b) -> Made | None:
+    """Los pasos del nivel elegido; si se van descubriendo, solo los que ya se han visto."""
+    v = b.steps
+    if not v["rows"]:
+        return None
+    dim, many = theme.LIGHT.secondary, v["total"]
+
+    def page(s: dict) -> list[P.Piece]:
+        rows = [P.Words(f"{b.title} · paso {s['n']} de {many}", 13, dim), P.Words(s["titleShow"], 19, bold=True)]
+        rows += [P.Words("Antes: " + s["beforeShow"], 14, dim)] if s["beforeShow"] else []
+        rows += [P.Math(s["tex"], s["afterShow"])] if s["tex"] or s["afterShow"] else []
+        rows += [P.Words(s["verdict"])] if s["verdict"] else []
+        return rows + [P.Words(t, 14, dim) for t in (s["whyShow"], "Vale si " + s["conditions"] if s["conditions"] else "") if t]
+    return P.pages([page(s) for s in v["rows"][:MOST]], b.title, 2600), many
+
+
 SOURCES: dict[str, tuple[str, Callable]] = {"logiccpu": ("procesador", _cpu), "logicasmd": ("control-y-datos", _asmd), "logicgroup": ("maquinas", _group), "logicpipe": ("segmentacion", _pipe), "logiccache": ("memoria", _cache),
                                             "logicirq": ("interrupciones", _irq), "logicregisters": ("registro", _registers), "logicmemory": ("memoria", _memory), "logicwalk": ("tabla-de-paginas", _walk),
-                                            "logicripple": ("contador-de-rizado", _ripple), "logicasync": ("circuito-asincrono", _async)}
+                                            "logicripple": ("contador-de-rizado", _ripple), "logicasync": ("circuito-asincrono", _async), "maths": ("pasos", _maths)}
 
 
 class FilmsBridge(QObject):

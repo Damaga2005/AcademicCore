@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
+import ast
 import math
 import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
 from academic_core.application import math_catalog as K
-from academic_core.application.math_entry import matrix_tex, split, statement, tex
+from academic_core.application.math_entry import LABELS, matrix_tex, split, statement, tex
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast, latex_expr, mvexpr_presentacion
 from academic_core.domain.circuits.mathlab.trace import DETALLADO, HIPOTESIS
@@ -38,6 +39,42 @@ class Solved:
     space: tuple[list, list] = field(default_factory=lambda: ([], []))
     send: str = ""                                          # lo que se puede mandar a otra operación
     copy: str = ""
+
+
+#: Claves del motor que se leen mal tal cual: sin tildes, a medias o en otro idioma.
+_NAMES = {
+    "acc": "Acierto", "auxiliar t": "t auxiliar", "cov": "Covarianza", "det": "Determinante", "eps": "ε", "es ciclico": "Es cíclico", "inf": "Ínfimo", "sup": "Supremo", "ley": "Ley", "n minimo": "n mínimo", "omega corte": "ω de corte",
+    "omega corte valor": "ω de corte (valor)", "f corte": "f de corte", "p error min": "P de error mínima", "prob": "Probabilidad", "prob conjunta": "Probabilidad conjunta",
+    "prob sim": "Probabilidad simulada", "prob primero": "Quién llega antes", "prob falta memoria": "Falta de memoria", "prob diferencia": "Probabilidad de la diferencia", "primitiva texto": "Primitiva, para copiar", "rho": "ρ", "rk4": "RK4",
+    "r1 sim": "R(1) simulada", "sum tasas": "Suma de tasas", "t optimo": "t óptimo", "tau": "τ", "verdict": "Resultado", "media minimo": "Media del mínimo", "media minimo sim": "Media del mínimo (simulada)", "dist minimo": "Ley del mínimo",
+    "curva regresion": "Curva de regresión", "n inc": "Llegadas que faltan", "k inc": "Llegadas pedidas en el tramo", "lambda a": "λ de A", "lambda b": "λ de B", "potencia": "Potencia", "región": "Región", "constante": "Constante", "independientes": "Independientes",
+}
+_EXACT = {"P b": "P de error de bit", "P 0": "P(0)", "P 1": "P(1)", "ecm sim": "ECM (simulado)", "ecm": "ECM", "R sim": "R (simulada)", "P A": "P(A)", "P B": "P(B)"}
+_ACCENTS = {"aproximacion": "aproximación", "comprobacion": "comprobación", "condicion": "condición", "cuadratico": "cuadrático", "estimacion": "estimación", "maximo": "máximo", "minimo": "mínimo", "numericas": "numéricas", "optimo": "óptimo", "region": "región",
+            "regresion": "regresión", "sustitucion": "sustitución", "sim": "(simulada)", "triangulo": "triángulo", "circulo": "círculo", "rectangulo": "rectángulo"}
+_MARKED = re.compile(r"\b(" + "|".join(_ACCENTS) + r")\b", re.IGNORECASE)
+
+
+def _accents(text: str) -> str:
+    return _MARKED.sub(lambda m: (w := _ACCENTS[m[1].lower()]) and (w[0].upper() + w[1:] if m[1][0].isupper() else w), text)
+
+
+def _tidy(text: str) -> str:
+    """Lo que el motor escribe como programa y no como cuenta: a + -b, diccionarios, 0.30000000000000004, 1.0."""
+    text = re.sub(r"\{[^{}]*:[^{}]*\}", _flat, text)
+    text = re.sub(r"\+ -(?=[\w(])", "- ", text)
+    text = re.sub(r"(?<![\w.])\d+\.\d{13,16}(?![\w.])", lambda m: f"{float(m[0]):.10g}" if len(m[0].replace(".", "").lstrip("0")) <= 17 else m[0], text)
+    text = re.sub(r"(?<![\w.])(\d+)\.0(?![\w.])", r"\1", text)
+    text = re.sub(r"(?<![\w.,)²])-0(?![\w.,])", "0", text)
+    return re.sub(r"= (-?[\d.]+) ≈ \1$", r"= \1", text)
+
+
+def _flat(m: re.Match) -> str:
+    try:
+        value = ast.literal_eval(m[0])
+    except (ValueError, SyntaxError):
+        return m[0]
+    return ", ".join(f"{k} = {v}" for k, v in value.items()) if isinstance(value, dict) else m[0]
 
 
 _GREEK = dict(zip("αβγδεζηθκλμνξπρστφχψωΣΔΩ", "alpha beta gamma delta epsilon zeta eta theta kappa lambda mu nu xi pi rho sigma tau varphi chi psi omega Sigma Delta Omega".split(), strict=True))
@@ -109,13 +146,14 @@ def _row(value: object, label: str = "") -> dict:
         return {"label": label, "tex": "", "text": ", ".join(f"{k} = {_row(v)['text']}" for k, v in value.items())}
     if isinstance(value, (list, tuple)):
         if value and all(isinstance(f, (list, tuple)) for f in value):
-            cells = [[_row(v)["text"] for v in f] for f in value]
+            cells = [[f"({', '.join(str(w) for w in v)})" if isinstance(v, (list, tuple)) else _row(v)["text"] for v in f] for f in value]
             return {"label": label, "tex": matrix_tex(cells) if len({len(f) for f in cells}) == 1 else "", "text": "; ".join(", ".join(f) for f in cells)}
         cells = [_row(v)["text"] for v in value]
         return {"label": label, "tex": "", "text": ("; " if any("," in c for c in cells) else ", ").join(cells)}
     if value is None:
         return {"label": label, "tex": "", "text": "—"}
-    text = re.sub(r"\((\w) - 0\)", r"\1", re.sub(r"(?<=[\[ ,(])'([^']*)'", r"\1", str(value).strip()))
+    text = _tidy(str(value).strip())
+    text = re.sub(r"\((\w) - 0\)", r"\1", re.sub(r"(?<=[\[ ,(])'([^']*)'", r"\1", text))
     text = re.sub(r"(\b[a-z])\^1\b", r"\1", text)
     if not label:
         m = re.match(r"([^:=;()\[]{2,40}): (.+)$", text) or re.match(r"([^:=;()]*\w{2}[^:=;()]*(?:\([^()=;]*\)|\[[^\]=;]*\])?|[∫∬∭∮][^=;:]*|[A-Z]\[[^\]]*\]) = (.+)$", text)
@@ -132,11 +170,16 @@ def _row(value: object, label: str = "") -> dict:
 def _apart(line: str) -> list[str]:
     """«a = 5, b = 7» son dos resultados."""
     parts = split(line, ",")
-    return parts if len(parts) > 1 and all(re.fullmatch(r"[^=≈<>]{1,24} = [^=]+", p) for p in parts) else [line]
+    return parts if len(parts) > 1 and all(re.fullmatch(r"(?:[^=≈<>\s]+ ?){1,2} = [^=]+", p) for p in parts) else [line]
 
 
 def _name(key: str) -> str:
     key = key.replace("_", " ").replace("R tau", "R(τ)").replace("infimo", "ínfimo")
+    if key in _EXACT:
+        return _EXACT[key]
+    if key.lower() in _NAMES and not (len(key) < 3 and key[0].isupper()):
+        return _NAMES[key.lower()]
+    key = _accents(key)
     return key[0].upper() + key[1:] if re.match(r"[a-zà-ÿ]{4}", key) else key
 
 
@@ -150,6 +193,9 @@ def _rows(exact: object, expr: object, asked: dict) -> list[dict]:
         return [_row(v, _name(str(k))) for k, v in exact.items() if k not in asked or str(asked[k]) != str(v)][:_MOST]
     if isinstance(exact, (list, tuple)):
         return [_row(v) for v in exact][:_MOST]
+    if m := re.match(r"(.*)\bno existe: (y = 0: .+)$", str(exact), re.S):      # un límite doble: lo que sale por cada camino
+        paths = [p.rsplit(": ", 1) for p in split(m[2], ";") if ": " in p]
+        return [*(_row(t.strip().rstrip(":").strip()) for t in split(m[1], ";") if t.strip()), {"label": "", "tex": "", "text": "El límite no existe"}, *(_row(v, f"Por {p.strip()}") for p, v in paths)][:_MOST]
     lines = [t for t in str(exact).split("\n") if t.strip()]
     if len(lines) == 1:
         parts = split(lines[0], ";")
@@ -215,11 +261,70 @@ def sendable(r: C.Resultado | None) -> str | None:
     return e if isinstance(e, str) and e.strip() else None
 
 
+class _Read(dict):
+    """Los datos, apuntando cuáles mira el motor: uno que no se mira no puede callarse."""
+
+    def __init__(self, data: dict) -> None:
+        super().__init__(data)
+        self.read: set = set()
+
+    def _all(self) -> None:
+        self.read.update(dict.keys(self))
+
+    def __getitem__(self, k):
+        self.read.add(k)
+        return super().__getitem__(k)
+
+    def __contains__(self, k) -> bool:
+        self.read.add(k)
+        return super().__contains__(k)
+
+    def get(self, k, default=None):
+        self.read.add(k)
+        return super().get(k, default)
+
+    def pop(self, k, *default):
+        self.read.add(k)
+        return super().pop(k, *default)
+
+    def __iter__(self):
+        self._all()
+        return super().__iter__()
+
+    def keys(self):
+        self._all()
+        return super().keys()
+
+    def items(self):
+        self._all()
+        return super().items()
+
+    def values(self):
+        self._all()
+        return super().values()
+
+    def __or__(self, other):
+        self._all()
+        return dict(super().items()) | other
+
+    def __ror__(self, other):
+        self._all()
+        return other | dict(super().items())
+
+    def copy(self) -> dict:
+        self._all()
+        return dict(super().items())
+
+
 def solve(op: str, entry: object) -> Solved:
     K.operations()
-    r = C.calcular(C.Peticion(op, entry, nivel=DETALLADO))
-    exact = re.sub(r" ≈ -?[\d.]+(?:e[-+]?\d+)?$", "", r.exacto) if isinstance(r.exacto, str) and r.aproximado is not None else r.exacto
-    rows = _rows(exact, r.exacto_expr, entry if isinstance(entry, dict) else {})
+    given = _Read(entry) if isinstance(entry, dict) else entry
+    r = C.calcular(C.Peticion(op, given, nivel=DETALLADO))
+    exact = r.exacto
+    if isinstance(exact, str) and r.aproximado is not None and not re.search(r"; [^=;]+ ≈ [^;]+$", exact):      # «F′(t₀) ≈ 0,26» es todo el resultado, no la coletilla
+        exact = re.sub(r" ≈ -?[\d.]+(?:e[-+]?\d+)?$", "", exact)
+    reason = re.fullmatch(r"diverge(?: \((.+)\)|: (.+))", exact, re.S) if op in ("integrar", "impropia") and isinstance(exact, str) else None
+    rows = _rows("diverge" if reason else exact, r.exacto_expr, entry if isinstance(entry, dict) else {})
     out = Solved(op, statement(op, entry), [f for f in rows if f["text"]])
     out.approx = _approx(r.aproximado)
     if op == "resolver":                                    # las soluciones, con su incógnita delante
@@ -227,14 +332,23 @@ def solve(op: str, entry: object) -> Solved:
         out.rows = [f | {"tex": f"{tex(x)} = {f['tex']}", "text": f"{x} = {f['text']}"} if f["tex"] and "=" not in f["text"] else f for f in out.rows]
     if len(out.rows) == 1 and out.approx.replace("−", "-") == out.rows[0]["text"].replace("−", "-"):
         out.approx = ""
+        if r.error_acotado and r.error_acotado > 1e-15 * abs(r.aproximado):
+            out.rows[0] |= {"tex": "", "text": f"{out.rows[0]['text']} ± {number(r.error_acotado, 2)}"}
+    if out.approx and out.rows and out.rows[-1]["text"].endswith(f"≈ {out.approx.replace('−', '-')}"):
+        out.approx = ""
     if out.approx and r.error_acotado and r.error_acotado > 1e-15 * abs(r.aproximado):
         out.approx += f" ± {number(r.error_acotado, 2)}"
     if not out.rows and out.approx:
         out.rows, out.approx = [{"label": "", "tex": "", "text": out.approx}], ""
     kind, name, why = SEALS[r.sello.verdict]
     out.seal = {"id": kind, "name": name, "why": why, "how": r.sello.method}
-    out.hypotheses = [{"text": a, "verdict": b, "ok": not re.search(r"no se cumple|^falla|^no\b", b)} for a, b in r.hipotesis]
-    out.notes = [said(str(a)) for a in r.avisos]
+    if not out.rows and not (r.grafica and (r.grafica.series or r.grafica.mallas)):      # sin nada que enseñar, el sello no puede hablar de «un valor aproximado»
+        out.rows = [{"label": "", "tex": "", "text": "No se puede calcular"}]
+        out.seal = {"id": "warn", "name": "Sin resultado", "why": said(r.sello.detail.removeprefix("no hay ningún verificador externo aplicable; ")) or "El motor no ha llegado a un resultado", "how": ""}
+    out.hypotheses = [{"text": said(a), "verdict": b, "ok": not re.search(r"no se cumple|^falla|^no\b", b)} for a, b in r.hipotesis if b != "regla disponible"]
+    out.notes = ([said(reason[1] or reason[2])] if reason else []) + [said(str(a)) for a in r.avisos]
+    if isinstance(given, _Read) and (spare := [LABELS.get(k, k) for k in dict.keys(given) if k not in given.read]):
+        out.notes.append(("Este dato no se ha usado: " if len(spare) == 1 else "Estos datos no se han usado: ") + ", ".join(spare))
     out.conventions = " · ".join(r.convenciones.as_lines())
     out.steps = _steps(r.traza)
     g = r.grafica

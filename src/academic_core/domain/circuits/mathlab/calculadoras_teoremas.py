@@ -9,6 +9,8 @@ Incluye: Operaciones registradas en el contrato: tfc, inversa, a_trozos, teorema
 
 from __future__ import annotations
 
+import dataclasses
+
 from academic_core.domain.circuits.mathlab import precondiciones_barrow as K
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
@@ -444,6 +446,11 @@ def _riemann(peticion: C.Peticion) -> C.Resultado:
                                    f"{malos[0]:.10g}, dentro de [{lo_:.10g}, {hi_:.10g}]: no es "
                                    "integrable Riemann ahí y las sumas no tienen sentido")
     r = CX.riemann(f, var, a, b, int(e.get("n", 10)))
+    if e.get("tipo"):                                       # la suma que se pide, y no las cuatro
+        pedida = next((k for k in r.sumas if str(e["tipo"]).lower()[:5] in k.lower()), None)
+        if pedida is None:
+            raise C.error("BAD_INPUT", f"tipo «{e['tipo']}»: se admiten {', '.join(r.sumas)}")
+        r = dataclasses.replace(r, sumas={pedida: r.sumas[pedida]})
     trace = Trace()
     trace.metodo("riemann.sumar",
                  "sumas de Riemann: rectángulos de base (b − a)/n tomados "

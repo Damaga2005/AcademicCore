@@ -67,6 +67,13 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         if k not in e:
             raise C.error("BAD_INPUT", f"falta '{k}' para «{calculo}»")
         return e[k]
+
+    def escalar():
+        """La función que se integra, «f» o «campo»; sin ella, 1 (la longitud o el área)."""
+        f = e.get("f", e.get("campo", "1"))
+        if isinstance(f, (list, tuple)):
+            raise C.error("BAD_INPUT", f"«{calculo}» integra una función, no un campo de vectores: para F·dr o F·dS están circulacion y flujo")
+        return f
     valores = []
     if calculo == "circulacion":
         v = vectorial_curvas.circulacion(dato("campo"), dato("curva"), trace)
@@ -79,7 +86,7 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         except (ValidationError, UnsupportedError):
             pass
     elif calculo == "linea_escalar":
-        v = vectorial_curvas.linea_escalar(e.get("f", "1"), dato("curva"), trace)
+        v = vectorial_curvas.linea_escalar(escalar(), dato("curva"), trace)
         texto, valores = "∫ f ds = " + v.texto(), [v]
     elif calculo == "potencial":
         phi = vectorial_potencial.potencial(dato("campo"), trace)
@@ -185,7 +192,7 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         v = vectorial_superficies.flujo(dato("campo"), S, trace)
         texto, valores = "∬ F·dS = " + v.texto(), [v]
     elif calculo == "superficie_escalar":
-        v = vectorial_superficies.superficie_escalar(e.get("f", "1"), dato("superficie"), trace)
+        v = vectorial_superficies.superficie_escalar(escalar(), dato("superficie"), trace)
         texto, valores = "∬ f dS = " + v.texto(), [v]
     elif calculo in ("green", "stokes", "gauss"):
         if calculo == "green":

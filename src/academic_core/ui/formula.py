@@ -19,7 +19,7 @@ from academic_core.application.formula_symbols import BIG, BIN, CAPITAL, FENCE, 
 
 FAMILIES = ["Cambria", "STIX Two Text", "Latin Modern Roman", "Times New Roman", "Georgia", "DejaVu Serif"]
 _SPACE = {",": 0.17, ":": 0.22, ";": 0.28, " ": 0.25, "!": -0.1, "quad": 1.0, "qquad": 2.0}
-_TOKEN = re.compile(r"\\[A-Za-z]+|\\.|\d+(?:[.,]\d+)?|\s+|.", re.DOTALL)
+_TOKEN = re.compile(r"\\[A-Za-z]+|\\.|\d+(?:(?:[.,]|\{,\})\d+)?|\s+|.", re.DOTALL)
 _MOST = 4000                                                # caracteres: lo que cabe en un paso del motor
 
 
@@ -389,7 +389,7 @@ class _Reader:
             raise ValueError("fórmula sin acabar")
         if not t.startswith("\\"):
             if t[0].isdigit():
-                return _text(t.replace(".", ","), px)
+                return _text(t.replace("{,}", ",").replace(".", ","), px)
             if t in "+-−*/":
                 return _text({"-": "−", "*": "·"}.get(t, t), px, kind="ord" if t == "/" else "bin")
             if t in "=<>≤≥≈→∈≠":

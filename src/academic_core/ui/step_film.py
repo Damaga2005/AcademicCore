@@ -10,8 +10,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import numpy as np
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMarginsF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter
 from PySide6.QtWidgets import QFileDialog
@@ -22,6 +22,9 @@ from academic_core.errors import ValidationError
 from . import exporta_pasos as X
 from . import gif_anim, theme
 from .plot_picture import png_bytes
+
+if TYPE_CHECKING:
+    import numpy as np                      # al arrancar no hace falta: lo carga quien guarda
 
 FORMATS = {"gif": "Animación (*.gif)", "mp4": "Vídeo (*.mp4)", "pdf": "PDF (*.pdf)", "png": "Una imagen por paso (*.png)"}
 
@@ -51,12 +54,16 @@ class Film:
 
 def _array(image: QImage) -> np.ndarray:
     """Un entero 0xRRGGBB por píxel, como copia: la imagen puede irse."""
+    import numpy as np
+
     raw = np.frombuffer(bytes(image.constBits()), dtype="<u4").reshape(image.height(), image.bytesPerLine() // 4)
     return raw[:, :image.width()] & 0xFFFFFF
 
 
 def palette(frames: list[np.ndarray]) -> np.ndarray:
     """Los colores del GIF: todos si caben en 256; si no, los 40 que más salen y 216 repartidos: así ninguno queda lejos."""
+    import numpy as np
+
     count: dict[int, int] = {}
     for f in frames:
         for c, n in zip(*(x.tolist() for x in np.unique(f, return_counts=True)), strict=True):
@@ -68,10 +75,14 @@ def palette(frames: list[np.ndarray]) -> np.ndarray:
 
 
 def _parts(c: np.ndarray) -> np.ndarray:
+    import numpy as np
+
     return np.stack([c >> 16 & 255, c >> 8 & 255, c & 255], axis=-1).astype(np.int64)
 
 
 def _indexed(frame: np.ndarray, colors: np.ndarray) -> np.ndarray:
+    import numpy as np
+
     own, where = np.unique(frame, return_inverse=True)
     near = np.array([int(np.argmin(((_parts(colors) - p) ** 2).sum(axis=1))) for p in _parts(own.astype(np.int64))], dtype=np.uint8)
     return near[where].reshape(frame.shape)
@@ -79,6 +90,8 @@ def _indexed(frame: np.ndarray, colors: np.ndarray) -> np.ndarray:
 
 def gif(film: Film, scale: float = 1.0) -> bytes:
     """De cada paso, solo el rectángulo que cambia respecto al anterior."""
+    import numpy as np
+
     frames = [_array(film.frame(k, scale)) for k in range(len(film.ms))]
     colors = palette(frames)
     tall, wide = frames[0].shape
@@ -96,6 +109,8 @@ def gif(film: Film, scale: float = 1.0) -> bytes:
 
 
 def _rgb(image: QImage) -> bytes:
+    import numpy as np
+
     a = _array(image)
     return _parts(a).astype(np.uint8).tobytes()
 

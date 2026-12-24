@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Los pasos de una ecuación de grado 3 o más: factor común, raíces racionales con Ruffini, cambio t = xᵐ, y Cardano si no queda otra.
+"""Los pasos de una ecuación de grado 3 o más: factor común, raíces racionales con Ruffini, cambio t = xᵐ, y Cardano (grado 3) o Ferrari (grado 4) si no queda otra.
 
 Solo cuenta el camino: las soluciones las halla y las comprueba ``ecuacion_general``. ``pasos`` devuelve las que salen por aquí,
 para poder compararlas en las pruebas.
@@ -158,6 +158,66 @@ def _cardano(c: list[Fraction], x: str, trace: Trace) -> list[float]:
     return valores
 
 
+def _dec(v: float) -> str:
+    return f"{v:.6g}".replace(".", "{,}") if abs(v) > 1e-12 else "0"
+
+
+def _mas(v: str) -> str:
+    """Con su signo, para ponerlo detrás de otro término."""
+    return f"- {v[1:]}" if v.startswith("-") else f"+ {v}"
+
+
+def _ferrari(c: list[Fraction], x: str, trace: Trace) -> list[float]:
+    """La cuártica que no se parte con racionales: x = y − b/(4a), y un cuadrado perfecto a cada lado."""
+    e, d, k, b = (v / c[4] for v in c[:4])
+    h = b / 4
+    p, q, r = k - 6 * h * h, d - 2 * k * h + 8 * h**3, e - d * h + k * h * h - 3 * h**4
+    vuelta = "" if not h else rf"{x} = y {'-' if h > 0 else '+'} {_q(abs(h))}"
+    y = "y" if h else x
+    if h:
+        trace.regla("ecuacion.grado_alto.reducida", "Se quita el término de tercer grado", latex=rf"{vuelta} \;\Rightarrow\; {_poli([r, q, p, F(0), F(1)], 'y')} = 0", why="el método de Ferrari es para y⁴ + p·y² + q·y + r = 0")
+    if q == 0:
+        out = _cambio([r, F(0), p, F(0), F(1)], 2, y, trace)
+    else:
+        resolvente, _por = _enteros([-q * q, 2 * p * p - 8 * r, 8 * p, F(8)])
+        trace.regla("ecuacion.grado_alto.resolvente", "Ferrari: un cuadrado perfecto a cada lado", latex=rf"\left({y}^{{2}} + \frac{{p}}{{2}} + m\right)^{{2}} = 2 m {y}^{{2}} - q {y} + m^{{2}} + p m + \frac{{p^{{2}}}}{{4}} - r \;\Rightarrow\; {_poli(resolvente, 'm')} = 0",
+                    why=f"el de la derecha lo es si su discriminante es 0, y eso da una de tercer grado en m, con p = {p}, q = {q} y r = {r}")
+        exacta = next((v for v in _candidatas(resolvente) if v > 0 and _en(resolvente, v) == 0), None) if max(abs(resolvente[0]), abs(resolvente[-1])) <= MAYOR_COEFICIENTE else None
+        m = float(exacta) if exacta is not None else _positiva([float(v) for v in resolvente])
+        s = math.sqrt(2 * m)
+        cual = "= " + _q(exacta) if exacta is not None else r"\approx " + _dec(m)
+        trace.regla("ecuacion.grado_alto.resolvente_raiz", "Sirve cualquiera de sus soluciones positivas", latex=rf"m {cual} \;\Rightarrow\; {y}^{{2}} + \frac{{p}}{{2}} + m = \pm \sqrt{{2 m}} \left({y} - \frac{{q}}{{4 m}}\right)",
+                    why="siempre hay una: en m = 0 la expresión es negativa y para m grande es positiva" + ("" if exacta is not None else ". Exacta sale por Cardano; aquí, con decimales"))
+        out = []
+        for signo in (1, -1):
+            u, w = -signo * s, float(p) / 2 + m + signo * float(q) / (2 * s)
+            delta = u * u - 4 * w
+            cabeza = rf"{y}^{{2}} {_mas(_dec(u))} {y} {_mas(_dec(w))} = 0:\quad \Delta \approx {_dec(delta)}"
+            if delta < 0:
+                trace.regla("ecuacion.grado_alto.segundo", "Una de las dos ecuaciones no tiene soluciones reales", latex=cabeza + " < 0")
+                continue
+            grande = -(u + math.copysign(math.sqrt(delta), u)) / 2
+            dos = sorted((grande, w / grande))
+            out += dos
+            trace.regla("ecuacion.grado_alto.segundo", "Una de las dos ecuaciones de segundo grado", latex=rf"{cabeza} \;\Rightarrow\; {y} \approx {_dec(dos[0])},\quad {y} \approx {_dec(dos[1])}")
+    if h and out:
+        out = [v - float(h) for v in out]
+        trace.regla("ecuacion.grado_alto.vuelta", "Se deshace el cambio", latex=rf"{vuelta} \;\Rightarrow\; " + r",\quad ".join(rf"{x} \approx {_dec(v)}" for v in sorted(out)))
+    return out
+
+
+def _positiva(c: list[float]) -> float:
+    """Una raíz positiva de un polinomio que en 0 es negativo y acaba siendo positivo, por bisección."""
+    def f(v: float) -> float:
+        return ((c[3] * v + c[2]) * v + c[1]) * v + c[0]
+    a, b = 0.0, 1.0
+    while f(b) <= 0:
+        b *= 2
+    while (medio := (a + b) / 2) not in (a, b):
+        a, b = (medio, b) if f(medio) <= 0 else (a, medio)
+    return b
+
+
 def _polinomio(c: list[Fraction], x: str, trace: Trace) -> list[float] | None:
     """Las soluciones reales de c = 0 contando el camino; ``None`` si aquí no se sabe acabar."""
     partes: list[tuple[str, int]] = []
@@ -198,9 +258,9 @@ def _polinomio(c: list[Fraction], x: str, trace: Trace) -> list[float] | None:
                 trace.regla("ecuacion.grado_alto.dos_de_segundo", "Pero se parte en dos factores de segundo grado", latex=rf"\left({_poli(dos[0], x)}\right) \cdot \left({_poli(dos[1], x)}\right) = 0",
                             why="se busca (x² + u·x + q)·(x² + v·x + s) igualando los coeficientes, con q·s igual al término independiente")
                 return sorted({*valores, *_segundo(dos[0], x, trace)[1], *_segundo(dos[1], x, trace)[1]})
-            if len(c) != 4:
+            if len(c) > 5:
                 return None
-            return sorted({*valores, *_cardano(c, x, trace)})
+            return sorted({*valores, *(_cardano if len(c) == 4 else _ferrari)(c, x, trace)})
         baja = [c[-1]]
         for v in reversed(c[:-1]):
             baja.append(baja[-1] * r + v)

@@ -431,6 +431,7 @@ PageFlick {
         width: 210
         padding: 6
         focus: true
+        onOpened: contentItem.nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
         background: Rectangle { radius: 12; color: Theme.popover; border.color: Theme.hairline }
         contentItem: Column {
             Repeater {

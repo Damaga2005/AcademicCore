@@ -123,6 +123,11 @@ class MathBridge(_Saved):
         self._save()
         self.walked.emit()
 
+    @property
+    def title(self) -> str:
+        """Qué se ha pedido, en un renglón: para lo que se guarda fuera."""
+        return pretty(f"{self._title(self._op, self._entry)}: {self._line()}")
+
     def _line(self) -> str:
         """La entrada en un renglón."""
         if isinstance(self._entry, str):
@@ -306,7 +311,7 @@ class MathBridge(_Saved):
         out = {"place": self._place, "ready": s is not None, "error": self._message, "working": self.busy}
         if s is not None:
             v = self._variable()
-            out |= {"rows": [r | {"label": M.said(r["label"]), "show": pretty(M.said(r["text"]))} for r in s.rows], "approx": s.approx, "seal": s.seal, "hypotheses": [h | {"text": pretty(h["text"])} for h in s.hypotheses], "notes": s.notes, "conventions": s.conventions, "about": M.said(s.about),
+            out |= {"rows": [r | {"label": M.said(r["label"]), "show": pretty(M.said(r["text"]))} for r in s.rows], "approx": s.approx, "seal": s.seal, "hypotheses": [h | {"text": pretty(h["text"])} for h in s.hypotheses], "notes": [pretty(n) for n in s.notes], "conventions": s.conventions, "about": M.said(s.about),
                     "plot": bool(s.curves), "space": bool(s.space[0] or s.space[1]), "send": [{"id": op, "text": t.replace(" en ", f" en {v} = ") if " en " in t else t} for op, t, _f in SEND if op != self._op] if s.send else []}
         return out
 

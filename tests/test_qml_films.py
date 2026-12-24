@@ -16,6 +16,7 @@ from test_qml_subjects import _box, _named, _overflowing, _page, core, screen  #
 from academic_core.ui import qml_films, step_film, step_tables, theme  # noqa: E402
 
 #: pantalla, sección y puente
+step_pages_real = __import__("academic_core.ui.step_pages", fromlist=["pages"]).pages
 PLACES = [("logic/states/cpu", "logiccpu"), ("logic/states/asmd", "logicasmd"), ("logic/states/group", "logicgroup"), ("logic/states/pipe", "logicpipe"), ("logic/states/irq", "logicirq"),
           ("logic/cache/space", "logiccache"), ("logic/cache/swap", "logiccache"), ("logic/states/cache", "logiccache"), ("logic/states/registers", "logicregisters"),
           ("logic/memory/ram", "logicmemory"), ("logic/memory/queue", "logicmemory"), ("logic/cache/walk", "logicwalk")]
@@ -194,3 +195,50 @@ def test_the_window_follows_the_step():
     for k in range(20):
         assert w(k, 20, 5) <= k < w(k, 20, 5) + 5
     assert theme.LIGHT.card                                 # siempre en claro: no depende del tema puesto
+
+
+@pytest.fixture
+def maths(screen):  # noqa: F811
+    widget, nav = screen("home", 1440, 900)
+    nav.go("learn/math")
+    QTest.qWait(50)
+    context = widget.rootContext().contextProperty
+    b = context("maths")
+    b.start()
+    b.take("resolver", "x^3-6*x^2+11*x-6=0")
+    _wait(b)
+    QTest.qWait(50)
+    return widget, b, context("films")
+
+
+def test_the_steps_of_a_calculation_are_the_ones_on_the_screen(maths, monkeypatch, tmp_path):
+    from academic_core.ui import step_pages
+    widget, b, films = maths
+    assert _named(widget, "film:maths")
+    b.go(2)
+    kept = []
+    monkeypatch.setattr(step_pages, "pages", lambda pages, *a: (kept.append(pages), step_pages_real(pages, *a))[1])
+    film, many = films.film("maths")
+    rows = b.steps["rows"]
+    assert many == len(rows) == len(film.ms) > 5 and b.steps["at"] == 2
+    for s, page in zip(rows, kept[0], strict=True):
+        assert [p.tex for p in page if isinstance(p, step_pages.Math)] == ([s["tex"]] if s["tex"] or s["afterShow"] else [])
+        assert s["titleShow"] in [p.text for p in page if isinstance(p, step_pages.Words)]
+    assert len({film.frame(k).constBits().tobytes() for k in range(many)}) == many
+    for kind in ("gif", "pdf"):
+        films.saveTo("maths", str(tmp_path / f"p.{kind}"), kind)
+        assert (tmp_path / f"p.{kind}").stat().st_size > 2000
+
+
+def test_what_is_still_to_discover_is_not_saved(maths):
+    _widget, b, films = maths
+    b.discover(True)
+    b.go(1)
+    film, many = films.film("maths")
+    assert len(film.ms) == 2 < many
+
+
+def test_a_formula_that_cannot_be_drawn_goes_as_words():
+    from academic_core.ui import step_pages as P
+    film = P.pages([[P.Math(r"\nada{", "x = 1")], [P.Math("+".join(f"x_{{{i}}}^{{2}}" for i in range(200)), "larga")], [P.Words("palabra " * 300)]], "", 100)
+    assert film.width == P.WIDE and film.height > 200 and len({film.frame(k).constBits().tobytes() for k in range(3)}) == 3

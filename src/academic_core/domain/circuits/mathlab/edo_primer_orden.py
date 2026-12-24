@@ -858,6 +858,6 @@ def _lagrange(ec: Ecuacion, t: str = "t", y: str = "y", trace: Trace | None = No
     trace.verificacion("edo1.lagrange.sustitucion",
                        "y′ − [(2/3)t·y′ + (λ/6)(y′)²] = 0 tras sustituir la solución",
                        why="sustitución exacta en la ecuación original, sin muestreo")
-    pasos = [f"familia: y = (2/3)·t·y′ + ({lam}/6)·(y′)²; auxiliar t = C·p² + {lam}·p",
+    pasos = [f"familia: y = (2/3)·t·y′ + ({-lam / 6})·(y′)²; auxiliar t = C·p² + {lam}·p",
              "solución singular descartada por el cambio: y = 0 (p = 0)"]
     return PrimerOrden("Lagrange (d'Alembert)", f"y = {mvexpr_presentacion.text(sol)}", sol, None, pasos)

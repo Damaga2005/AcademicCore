@@ -11,6 +11,7 @@ Incluye: Definiciones públicas: Local, Convergencia.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -44,6 +45,12 @@ class Local:
     razon: str
 
 
+def _motivos(razones: list[str]) -> str:
+    """Basta un sitio donde diverja: los demás se cuentan."""
+    otros = len(razones) - 1
+    return razones[0] + ("" if not otros else "; y también en otro sitio" if otros == 1 else f"; y también en otros {otros} sitios")
+
+
 @dataclass(frozen=True)
 class Convergencia:
     converge: bool
@@ -53,7 +60,7 @@ class Convergencia:
 
     def texto(self) -> str:
         if not self.converge:
-            return "diverge: " + "; ".join(l.razon for l in self.locales if not l.converge)
+            return "diverge: " + _motivos([l.razon for l in self.locales if not l.converge])
         if self.valor is not None:
             from academic_core.domain.circuits.mathlab import calculators as K
 
@@ -180,7 +187,7 @@ def _local(f: mx.Expr, var: str, punto: str, lado: str) -> Local:
         t = LM.principal(g)
     except LM.NoSe as exc:
         raise _no(f"no sé el comportamiento cerca de {punto}: {exc}") from None
-    donde = f"en {'+∞' if inf > 0 else '−∞' if inf < 0 else punto + ('⁺' if lado == '+' else '⁻')}"
+    donde = f"en {'+∞' if inf > 0 else '−∞' if inf < 0 else _punto_leido(punto) + ('⁺' if lado == '+' else '⁻')}"
     if t is None or isinstance(t, LM._CeroAcotado):
         if isinstance(t, LM._CeroAcotado):
             # |e⁻ˣ·sin x| ≤ e⁻ˣ: convergencia absoluta por comparación, antes que Dirichlet
@@ -226,19 +233,66 @@ def _local(f: mx.Expr, var: str, punto: str, lado: str) -> Local:
     q, p, r = t.escala[:3]
     if q != 0:
         conv = q < 0
-        razon = f"{donde} se comporta como e^({q}·w){'' if not p else f'·w^{p}'}: " + (
+        razon = f"{donde} se comporta como {_exponencial(q, p if inf else p + 2, var, inf, _punto_leido(punto))}: " + (
             "decae exponencialmente" if conv else "crece exponencialmente")
-    elif p != -1:
-        conv = p < -1
-        razon = (f"{donde} ~ {mx.text(t.c)}·w^{p}" + (f"·ln(w)^{r}" if r else "")
-                 + f" con w → ∞: {'p < −1, converge' if conv else 'p ≥ −1, diverge'} "
-                   "(comparación con ∫ w^p)")
     else:
-        conv = r < -1
-        razon = (f"{donde} ~ {mx.text(t.c)}·w^(−1)" + (f"·ln(w)^{r}" if r else "")
-                 + f": integral de Bertrand, {'converge' if conv else 'diverge'} (r "
-                   f"{'<' if conv else '≥'} −1)")
+        conv = p < -1 or p == -1 and r < -1
+        # con x = c ± 1/w el integrando es w²·g: cerca de c va como 1/|x − c|^(p+2); en ±∞, como 1/|x|^(−p)
+        k = -p if inf else p + 2
+        razon = f"{donde} se comporta como {_potencia_leida(_constante(t.c), k, r, var, '+' if inf > 0 else '-' if inf < 0 else _punto_leido(punto))}, cuya integral " + ("converge" if conv else "diverge")
+        if k <= 0 and not conv:
+            razon += " porque no tiende a 0"
+        elif p != -1:
+            razon += f" porque el exponente, {k}, es {'mayor' if k > 1 else 'menor'} que 1"
+        elif r:
+            razon += f" porque el exponente del logaritmo, {-r}, {'es mayor' if conv else 'no es mayor'} que 1"
+        else:
+            razon += " (sale un logaritmo, que no está acotado)"
     return Local(punto, lado, conv, razon)
+
+
+def _exponencial(q: Fraction, p: Fraction, var: str, inf: int, punto: str) -> str:
+    w = var if inf > 0 else f"|{var}|" if inf else f"1/{_potencia_leida('1', Fraction(-1), Fraction(0), var, punto)}"
+    potencia = "" if not p else f"·{_elevado(w if inf else f'({w})', p)}"
+    return f"e^({'-' if q < 0 else ''}{'' if abs(q) == 1 else f'{abs(q)}·'}{w}){potencia}"
+
+
+def _elevado(base: str, k: Fraction) -> str:
+    return base if k == 1 else f"{base}^{k}" if k.denominator == 1 else f"{base}^({k})"
+
+
+def _potencia_leida(c: str, k: Fraction, r: Fraction, var: str, punto: str) -> str:
+    """C/|x − c|^k (o C/x^k en ±∞) con su logaritmo, escrito en la variable del enunciado."""
+    if punto in ("+", "-"):
+        base = var if punto == "+" else f"|{var}|"
+        dentro = base
+    else:
+        base = f"|{var}|" if punto == "0" else f"|{var} {'+' if punto.startswith('-') else '−'} {punto.removeprefix('-')}|"
+        dentro = f"1/{base}"
+    arriba = [_elevado(base, -k)] if k < 0 else []
+    abajo = [_elevado(base, k)] if k > 0 else []
+    if r:
+        (arriba if r > 0 else abajo).append(_elevado(f"ln({dentro})", abs(r)))
+    signo, c = ("-", c[1:]) if c.startswith("-") else ("", c)
+    if (arriba or abajo) and re.search(r"[ +/]|(?<!^)-", c):
+        c = f"({c})"
+    if c != "1" or not arriba:
+        arriba.insert(0, c)
+    return signo + "·".join(arriba) + ("" if not abajo else f"/{abajo[0]}" if len(abajo) == 1 else f"/({'·'.join(abajo)})")
+
+
+def _punto_leido(punto: str) -> str:
+    """Un punto hallado con decimales no necesita dieciséis cifras."""
+    return f"{float(punto):.6g}" if re.fullmatch(r"-?\d+\.\d{7,}", punto) else punto
+
+
+def _constante(c: mx.Expr) -> str:
+    """La constante del término principal; si exacta ocupa más de lo que se lee, con decimales."""
+    texto = mx.text(c)
+    if len(texto) <= 40:
+        return texto
+    v = mx.valor_real(c, {})
+    return texto if v is None else f"{v:.6g}"
 
 
 def _dirichlet(f: mx.Expr, var: str, punto: str, inf: int) -> str | None:

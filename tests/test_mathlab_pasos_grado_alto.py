@@ -52,7 +52,7 @@ def test_ruffini_table():
     assert steps[3].latex == r"(x - 1) \cdot \left(x^{2} - 5 x + 6\right) = 0"
 
 
-@pytest.mark.parametrize("text", ["x^5-x-1=0", "x^4+x+1=0", "x^2-1=0", "sin(x)=0", "x^13=1", "x^3-1000003*x^2+7*x-1000000007=0"])
+@pytest.mark.parametrize("text", ["x^5-x-1=0", "x^2-1=0", "sin(x)=0", "x^13=1", "x^3-1000003*x^2+7*x-1000000007=0"])
 def test_where_it_does_not_reach(text):
     assert _run(text)[0] is None
     assert math_solver.solve("resolver", text).rows          # y el motor resuelve igual
@@ -112,3 +112,36 @@ def test_every_step_can_be_drawn(qapp):
 def test_huge_numbers_do_not_break_it():
     out = _run(f"x^3-{10**400}*x^2+1=0")[0]
     assert out is None
+
+
+def test_la_de_grado_cuatro_que_no_se_parte_se_cuenta_con_ferrari():
+    """Cientos al azar, con las raíces de NumPy como patrón; y lo que dice el paso de la m se cumple."""
+    R, vistas = random.Random(11), 0
+    for _ in range(500):
+        c = [R.randint(-9, 9) for _ in range(5)]
+        if not c[4] or not c[0]:
+            continue
+        trace = Trace()
+        dadas = G.pasos(mx.parse("+".join(f"({k})*x^{i}" if i else f"({k})" for i, k in enumerate(c))), "x", trace)
+        assert dadas is not None
+        if not any(s.rule.endswith("resolvente") for s in trace.steps):
+            continue
+        vistas += 1
+        patron = sorted(float(z.real) for z in np.roots(c[::-1]) if abs(z.imag) < 1e-7)
+        assert dadas == pytest.approx(patron, rel=1e-6, abs=1e-6), c
+    assert vistas > 250
+
+
+def test_los_pasos_de_ferrari():
+    assert _run("x^4+x+1=0")[0] == []                       # antes no llegaba: ninguna solución real
+    trace = Trace()
+    G.pasos(mx.parse("x^4+2*x^3-3*x^2+x-5"), "x", trace)
+    dice = {s.rule.rsplit(".", 1)[-1]: s.latex for s in trace.steps}
+    assert dice["reducida"].endswith(r"y^{4} - \frac{9}{2} y^{2} + 5 y - \frac{103}{16} = 0")
+    assert dice["resolvente"].endswith("8 m^{3} - 36 m^{2} + 92 m - 25 = 0") and r"m \approx 0{,}305857" in dice["resolvente_raiz"]
+    assert dice["vuelta"].endswith(r"x \approx -3{,}19182,\quad x \approx 1{,}4097")
+
+
+def test_la_coma_decimal_no_deja_hueco(qapp):
+    from academic_core.ui.formula import layout
+    assert layout("0{,}5", 20).width == layout("0.5", 20).width < layout("0, 5", 20).width

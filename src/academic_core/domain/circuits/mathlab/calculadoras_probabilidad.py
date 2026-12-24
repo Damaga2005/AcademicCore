@@ -547,6 +547,13 @@ def _vector_aleatorio(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace, exacto, "suma sobre el símplex discreto y covarianza analítica (exactas)", "")
     if calculo in ("continuo_2d", "geometrico_2d"):
         from academic_core.domain.circuits.mathlab import va_bidimensional
+        if e.get("densidad") or e.get("limites") or "rect" in str(e.get("region", "")).lower():
+            from academic_core.domain.circuits.mathlab.va_densidad_conjunta import densidad_conjunta
+            r = densidad_conjunta({"densidad": "1"} | e, trace)
+            exacto = {k: v if isinstance(v, (str, bool, float)) else mvexpr_presentacion.text(v) for k, v in r.items()}
+            decimales = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in exacto.items()}
+            sello = _numerico if any(isinstance(v, float) for v in exacto.values()) else _ok
+            return sello(peticion, trace, decimales, "integrales dobles contrastadas con su cuadratura", "")
         r = va_bidimensional.vector_continuo_2d(e, trace)
         exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
         return _ok(peticion, trace, exacto, "integración simbólica y cuadratura 2D adaptativa independiente", "")

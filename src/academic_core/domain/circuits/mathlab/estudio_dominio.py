@@ -47,6 +47,9 @@ class Dominio:
         partes = [t.texto() for t in self.tramos]
         partes += ["{" + _texto_punto(p) + "}" for p in self.puntos_aislados]
         texto = " ∪ ".join(partes)
+        if len(texto) > 2500:                               # tan(3x + 1): noventa y seis trozos no caben en un paso
+            cerca = sorted(range(len(self.tramos)), key=lambda i: abs(self.tramos[i].medio()))[:12]
+            texto = f"… ∪ {' ∪ '.join(self.tramos[i].texto() for i in sorted(cerca))} ∪ …"
         return "ℝ" if texto == "(−∞, +∞)" else texto
 
     def contiene(self, x: float) -> bool:

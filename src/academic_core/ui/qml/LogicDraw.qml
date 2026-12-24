@@ -87,6 +87,8 @@ Column {
                     width: Math.min(560, board.inside)
                     height: Math.min(420, all.implicitHeight + 24)
                     padding: 12
+                    focus: true
+                    onOpened: all.nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
                     background: Rectangle { radius: 12; color: Theme.popover; border.color: Theme.hairline }
                     contentItem: Flickable {
                         contentHeight: all.implicitHeight
