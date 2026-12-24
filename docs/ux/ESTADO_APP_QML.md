@@ -104,7 +104,11 @@ Vistas durante la rama o al fusionar. Compruébalo antes de darlas por tuyas.
 
 - `test_fisica_informe_snapshot` (snapshots dorados), `test_mathlab_auditoria_2026_10_09` (`test_graficas_all…`), `test_mathlab_validacion_oficial` (`upc_2021_06_01`), dos de `test_mathlab_svd_exacta`.
 - `test_f8p5_satcom` (p5037 y p5038), `test_aero_maniobras::test_new_modules_no_dangerous_or_ui_imports`.
-- `test_circuits_ci16_distribucion` (2), `test_circuits_ci6_control::test_simulation_report`, 4 de `mosfet_nivel2`, `e01_z04` y `e04_z03`.
+- `test_circuits_ci6_control::test_simulation_report`, `e01_z04` y `e04_z03`.
+- Los que piden ngspice, que esta máquina no tiene: 4 de `mosfet_nivel2`. `test_circuits_sensibilidad_diodo_ngspice` (`cola_inversa_ikf_isr`) falla en el cálculo, también apuntado en `main`.
+- `test_circuits_ci13_ocr_real`: Tesseract lee «Rl» por «R1». Tres de `test_dl11_vision` y `test_dl11_esquema_imagen` leen mal una letra o una red.
+- `test_circuits_ci6_perf`: dos tiempos por encima del tope en un contenedor de 4 núcleos (5,9 s de 2 y 0,32 s de 0,3).
+- Las puertas de Aeroespacial dicen «no certificado»: 51 y 14 filas de su inventario sin caso oficial.
 - 12 de `test_dl13_*` (idioma, mensajes, textos y rendimiento) y las que miden tiempos.
 - `test_mathlab_s4_abel_edo::test_inversa_quintica_calculadora_forma` pasa de 25 minutos.
 - `test_math_fidelity` no arranca: falta `tests/data/formulas.tex`, igual en `main`.

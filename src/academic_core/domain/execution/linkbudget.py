@@ -12,6 +12,7 @@ same pattern as execution.maneuvers). ``replay_link_budget`` re-runs from the in
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from decimal import Decimal, InvalidOperation
 
 from academic_core.domain.execution.model import (
@@ -73,8 +74,9 @@ def explain_link_budget(**statement: str) -> ExecutionTrace:
 
         values = {k: _dec(k) for k in _KEYS if k != "scheme"}
         res = LP.statement_link_budget(scheme=statement["scheme"], **values)
+        values_out = asdict(res)
         for attr, unit, formula in _ROWS:
-            value = getattr(res, attr)
+            value = values_out[attr]
             prev = rec.event(EventKind.STEP, attr, refs=(prev,), formula=formula,
                              values=((attr, TraceValue.of_number(value, unit)),))
         res_id = rec.event(EventKind.RESULT, "Margen del enlace", refs=(prev,),

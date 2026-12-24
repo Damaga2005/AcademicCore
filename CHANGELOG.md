@@ -4,7 +4,11 @@
 
 - `main` (`731d46a`) entra en la rama. 68 ficheros en conflicto, resueltos uno a uno; el criterio está en `docs/ux/ESTADO_APP_QML.md`, § 6.
 - Física: 22 comprobaciones independientes para modos que solo reescribían su fórmula (`segundos_otros_modos.py`); fórmulas del paso a paso que valen con cualquier dato; unidades que se leían mal del nombre del dato (constante del muelle, aumento lateral, núcleos, desviación típica).
-- Pruebas: Física por ficheros, en Linux, menos `test_fisica_informe_snapshot`; su puerta pasa (286 de 286 en alcance, 5 no soportados). Señales, Circuitos, resto de la app y pantallas QML: pendientes de terminar y revisar al hacer esta entrada. Sin la suite completa ni CI.
+- Señales: BER exacta de 16/64/256-QAM (una versión daba la mitad con mucha señal; la otra se quedaba corta con poca), Bessel sin el tope que rompía índices de modulación grandes, anchura del ojo.
+- Aeroespacial: el balance de enlace del panel de órbita y la sombra del globo, rotos en `main`. Circuitos: EKV con umbral negativo; parámetros S de una impedancia serie, con segundo camino.
+- `numpy` pasa a ser dependencia del programa (decisión del usuario); la ventana antigua arranca sin él.
+- Pendiente: 20 calculadoras de `main` que la app nueva no enseña.
+- Pruebas: por zonas, en Linux: Física, Señales (con su puerta), Circuitos afectados, resto de la app, Digital de imágenes y las 71 de pantalla. Lo que falla está en `docs/ux/ESTADO_APP_QML.md`, § 4. Sin la suite completa, CI, Windows ni instalador; los casos que leen PDF del usuario se saltan.
 
 ## 2026-12-23 — Documentación de la app nueva (QML), en la rama `ui/qml-base`
 
