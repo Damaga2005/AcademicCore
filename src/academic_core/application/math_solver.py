@@ -227,7 +227,7 @@ def _name(key: str) -> str:
     if key.lower() in _NAMES and not (len(key) < 3 and key[0].isupper()):
         return _NAMES[key.lower()]
     key = _accents(key)
-    return key[0].upper() + key[1:] if re.match(r"[a-zà-ÿ]{4}", key) else key
+    return key[0].upper() + key[1:] if re.match(r"[a-zà-ÿ]{4}", key) and not re.match(r"(?:cotg|cosec) ", key) else key
 
 
 def _rows(exact: object, expr: object, asked: dict) -> list[dict]:
@@ -243,6 +243,13 @@ def _rows(exact: object, expr: object, asked: dict) -> list[dict]:
     if m := re.match(r"(.*)\bno existe: (y = 0: .+)$", str(exact), re.S):      # un límite doble: lo que sale por cada camino
         paths = [p.rsplit(": ", 1) for p in split(m[2], ";") if ": " in p]
         return [*(_row(t.strip().rstrip(":").strip()) for t in split(m[1], ";") if t.strip()), {"label": "", "tex": "", "text": "El límite no existe"}, *(_row(v, f"Por {p.strip()}") for p, v in paths)][:_MOST]
+    if m := re.fullmatch(r"rango genérico (\d+); (.+)", str(exact)):      # el rango de una matriz con una letra
+        if m[2] == "sin puntos excepcionales":
+            return [{"label": "Con cualquier valor", "tex": "", "text": f"rango {m[1]}"}]
+        cases = [c.rsplit(": ", 1) for c in re.split(r"(?<=\d), |(?<=ℝ), ", m[2])]
+        if all(len(c) == 2 for c in cases):
+            real = [{"label": f"Si {c}", "tex": "", "text": v} for c, v in cases if "no reales" not in c]
+            return [*real, {"label": "En los demás casos" if real else "Con cualquier valor", "tex": "", "text": f"rango {m[1]}"}]
     lines = [t for t in str(exact).split("\n") if t.strip()]
     if len(lines) == 1:
         parts = split(lines[0], ";")

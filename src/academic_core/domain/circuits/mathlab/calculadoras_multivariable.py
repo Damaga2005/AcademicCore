@@ -124,6 +124,11 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", f"f = {mvexpr_presentacion.text(f_)} no depende de {', '.join(vars)}: "
                                        "es constante y todo punto es crítico (ni máximo ni "
                                        "mínimo estrictos)")
+        if len(vars) == 2 and mvexpr_walk.variables(f_) - set(vars):
+            from academic_core.domain.circuits.mathlab import criticos_con_letras
+
+            if (filas := criticos_con_letras.criticos(f_, *vars, trace)) is not None:
+                return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "con números en las letras, el método general da el mismo punto y la misma clase", ""))
         infinitas = None
         try:
             pts = calculo_hessiano.puntos_criticos(f_, vars, trace)

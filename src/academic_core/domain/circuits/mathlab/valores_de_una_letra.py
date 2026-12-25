@@ -181,6 +181,49 @@ def con_pendiente(f: A.Expr, x: str, pendiente: A.Expr, trace: Trace) -> list[tu
     return out
 
 
+def con_pendiente_y_letras(f: A.Expr, x: str, pendiente: A.Expr, trace: Trace) -> tuple[dict[str, str], tuple[str, ...]]:
+    """(las filas, lo que tienen que cumplir las letras) de los puntos de y = f(x) con esa pendiente cuando f lleva letras.
+
+    La última fila dice si hay alguno valgan lo que valgan las letras: solo «Sí» si no queda ninguna condición.
+    """
+    from academic_core.domain.circuits.mathlab import cuasipolinomios
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
+
+    trace.metodo("puntos.pendiente", "La pendiente de la tangente es la derivada: se iguala a la que se pide", why="dos rectas son paralelas si tienen la misma pendiente")
+    letras = sorted((mvexpr_walk.variables(f) | mvexpr_walk.variables(pendiente)) - {x})
+    df = derive_mv.differentiate(f, x)
+    if x not in mvexpr_walk.variables(df):
+        raise UnsupportedError(f"la pendiente es {_p(df)} en todos los puntos")
+    trace.regla("puntos.ecuacion", f"{_p(df)} = {_p(pendiente)}")
+    r = C.calcular(C.Peticion("resolver", {"ecuacion": f"{_t(df)} = {_t(pendiente)}", "var": x}))
+    if r.sello.verdict != V.VERIFIED or not isinstance(r.exacto, (list, tuple)):
+        raise UnsupportedError("con esas letras no sé despejar el punto")
+    filas: dict[str, str] = {}
+    for s in r.exacto:
+        donde = mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(str(s).split(" = ")[-1]))
+        alto = presentable(cuasipolinomios.limpio(mvexpr_walk.substitute(f, x, donde)))
+        corte = presentable(cuasipolinomios.limpio(A.Sub(mvexpr_walk.substitute(f, x, donde), A.Mul(pendiente, donde))))
+        sube = cuasipolinomios.limpio(A.Mul(pendiente, A.Sym(x)))
+        recta = corte if not mvexpr_walk.variables(pendiente) and _valor(pendiente, {}) == 0 else sube if corte == A.Num(0) else A.Add(sube, corte)
+        bien = 0
+        for i in range(12):
+            en = {v: 0.7 + 0.9 * i * (j + 1) - 4.0 * (i % 3) for j, v in enumerate(letras)}
+            xv = _valor(donde, en)
+            if xv is None:
+                continue
+            medidas = [(_valor(df, en | {x: xv}), _valor(pendiente, en)), (_valor(f, en | {x: xv}), _valor(recta, en | {x: xv})), (_valor(f, en | {x: xv}), _valor(alto, en))]
+            if any(a is None or b is None or abs(a - b) > 1e-8 * max(1.0, abs(a)) for a, b in medidas):
+                raise UnsupportedError("en alguno de los puntos la pendiente no se ha podido comprobar")
+            bien += 1
+        if bien < 4:
+            raise UnsupportedError("no se ha podido comprobar con números en las letras")
+        filas[f"{x} = {_p(donde)}"] = f"y = {_p(alto)}, tangente y = {_p(recta)}"
+    avisos = tuple(re.sub(r"^(?:reales )?si ", "solo si ", str(a)) for a in r.avisos)
+    cual = " y ".join(letras)
+    trace.regla("puntos.siempre", f"El punto existe para cualquier valor de {cual}" if not avisos else f"No vale para cualquier valor de {cual}: {'; '.join(avisos)}")
+    return filas | {f"¿Hay siempre, para cualquier valor de {cual}?": "Sí" if not avisos else f"No: {'; '.join(avisos)}"}, avisos
+
+
 def desde_la_derivada(derivada: A.Expr, x: str, orden: int, datos: list[tuple[int, A.Expr, A.Expr]], trace: Trace) -> A.Expr:
     """f a partir de f′ (o f″, f‴) y de tantos datos «f⁽ᵏ⁾(x₀) = y₀» como veces hay que integrar."""
     if mvexpr_walk.variables(derivada) - {x} or any(mvexpr_walk.variables(p) | mvexpr_walk.variables(v) for _k, p, v in datos):

@@ -28,7 +28,7 @@ def _what(text: str) -> tuple[str, object] | None:
     words, rest = _clean(text)
     if re.fullmatch(r"origen(?: de coordenadas)?", plain(rest).strip()):
         return "punto", [0, 0, 0]
-    if re.fullmatch(r"(?:[A-Z]\s*)?\([^()=]+,[^()=]+,[^()=]+\)", rest) and not re.search(r"(?<![a-z])[a-zλμ](?![a-z])", rest):
+    if re.fullmatch(r"(?:[A-Z]\s*)?\([^()=]+,[^()=]+,[^()=]+\)", rest) and "recta" not in words and ("punto" in words or not re.search(r"(?<![a-z])[e-zλμ](?![a-z])", rest)):
         return ("punto", [int(c) if re.fullmatch(r"-?\d+", c.strip()) else c.strip() for c in rest[rest.index("(") + 1:-1].split(",")])
     try:
         rectas_del_espacio.lee(rest)

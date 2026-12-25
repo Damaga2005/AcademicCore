@@ -55,6 +55,14 @@ def _progression(g: dict) -> list[Guess]:
     return [Guess("discreta", e, f"Una progresión {'aritmética' if kind == 'aritmetica' else 'geométrica'}")] if enough else []
 
 
+def _sum_of_list(g: dict) -> list[Guess]:
+    """«Suma de los 20 primeros términos de 3, 7, 11»: solo si la lista es de una progresión."""
+    for kind in ("aritmetica", "geometrica"):
+        if found := _progression({"kind": kind, "ask": "", "data": f" {g['list'].strip(' .…')}"}):
+            return [Guess("discreta", found[0].entry | {"n": int(g["n"])}, found[0].why)]
+    return []
+
+
 def _general_term(g: dict) -> list[Guess]:
     terms = re.findall(_N, re.sub(r"\s*,\s*", " ", g["list"]))
     return [Guess("discreta", {"calculo": "termino_general", "terminos": [_q(t) for t in terms]}, "La ley de una lista de números")] if len(terms) >= 3 else []
@@ -247,6 +255,7 @@ def _logic(g: dict) -> list[Guess]:
 _CALC = r"(?:calcula |halla |encuentra |determina |di )?"
 _SEQ = r"(?:la )?(?:sucesion|recurrencia|relacion de recurrencia|ecuacion en diferencias|formula (?:general )?de|formula cerrada de|resuelve)"
 RULES = (
+    (rf"(?:(?:halla|calcula|cuanto (?:vale|es|suma))\s+)?(?:la )?suma(?: de)? (?:los )?(?:(?P<n>\d+) primeros|primeros (?P<m>\d+)) terminos (?:de |del? )(?:la |una )?(?:progresion|sucesion|lista)?\s*:?\s*(?P<list>{_N}(?:\s*,\s*{_N}){{2,}}[\s,.…]*)", lambda g: _sum_of_list(g | {"n": g.get("n") or g["m"]})),
     (r"(?P<ask>.*?)\bprogresion (?P<kind>aritmetica|geometrica)\b\s*(?P<data>.+)", _progression),
     (r"(?P<ask>.+)\b(?:de una |de la )?progresion (?P<kind>aritmetica|geometrica)", _progression),
     (rf"{_CALC}(?:el )?(?:termino general|formula|ley|siguiente(?: termino)?|proximo termino|termino siguiente)\s+(?:de (?:la )?(?:sucesion|serie|lista)?:?\s*)?(?P<list>{_N}(?:\s*,\s*{_N}){{2,}})\s*(?:,?\s*(?:\.\.\.|…))?", _general_term),

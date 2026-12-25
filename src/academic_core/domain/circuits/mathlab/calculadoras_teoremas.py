@@ -10,6 +10,7 @@ Incluye: Operaciones registradas en el contrato: tfc, inversa, a_trozos, teorema
 from __future__ import annotations
 
 import dataclasses
+import re
 
 from academic_core.domain.circuits.mathlab import precondiciones_barrow as K
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -174,9 +175,30 @@ def _por_tramos(peticion: C.Peticion, e: dict, var: str, parametros: list[str]) 
                 out[f"En {punto(u)}"] = f"por la izquierda {u.antes}, por la derecha {u.despues}, f = {u.valor}" + (f"; pendientes {u.derivadas[0]} y {u.derivadas[1]}" if u.derivadas[0] else "")
     if e.get("tangente_en") not in (None, "") and not parametros:
         out = {**_tangente_por_tramos(tramos, us, var, mvexpr_parser.parse(str(e["tangente_en"])), trace), **out}
+    decimales = False
+    if e.get("ceros") or e.get("bolzano"):
+        from academic_core.domain.circuits.mathlab import ceros_a_trozos as CT
+
+        if len(casos) != 1:
+            raise C.unsupported("hay más de un valor para las letras: prueba cada uno por separado")
+        ts = casos[0][1]
+        entre = lambda k: [mvexpr_parser.parse(p) for p in re.split(r"\s*[,;]\s*", str(e[k]).strip(" ()[]"))]  # noqa: E731
+        if any(e.get(k) and len(entre(k)) != 2 for k in ("bolzano", "entre")):
+            raise C.error("BAD_INPUT", "el intervalo necesita dos números, por ejemplo 0, 2*pi")
+        delante: dict[str, str] = {}
+        if e.get("bolzano"):
+            delante |= CT.bolzano(ts, us, var, *entre("bolzano"), trace)
+        if e.get("ceros"):
+            zona = CT.recorta(ts, *entre("entre"), not str(e["entre"]).strip().startswith("("), not str(e["entre"]).strip().endswith(")")) if e.get("entre") else ts
+            raices, exactas = CT.ceros(zona, var, trace)
+            decimales = not exactas
+            delante["Dónde vale 0"] = "; ".join(f"{var} = {s}" for _v, s in raices) or "en ningún punto"
+            if raices and exactas:
+                delante["Cuántas veces"] = "una sola" if len(raices) == 1 else str(len(raices))
+        out = {**{k: v for k, v in out.items() if parametros and k in ("Continua con", "Continua y derivable con")}, **delante, **out}
     if dudas:
         avisos.append("en algún punto no se ha podido decidir si es derivable")
-    sello = V.Seal(V.DISCREPANT if not bien else V.NUMERIC_ONLY if dudas else V.VERIFIED, "límites por los dos lados y valores cercanos con decimales", "coinciden" if bien else "los valores cercanos no cuadran")
+    sello = V.Seal(V.DISCREPANT if not bien else V.NUMERIC_ONLY if dudas or decimales else V.VERIFIED, "límites por los dos lados y valores cercanos con decimales", "coinciden" if bien else "los valores cercanos no cuadran")
     return _finalizar(peticion, trace, out, aproximado=None, sello=sello, avisos=tuple(avisos))
 
 

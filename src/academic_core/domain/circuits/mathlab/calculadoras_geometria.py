@@ -58,6 +58,12 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
     if calculo in _METODOS:
         trace.metodo(f"geometria.{calculo}", _METODOS[calculo][0], why=_METODOS[calculo][1])
     grafica, avisos = None, []
+    from academic_core.domain.circuits.mathlab import geometria_con_letras as L
+
+    otra = {"dos_puntos": "B", "punto_recta": "recta", "punto_plano": "plano"}.get(calculo)
+    if otra and L.con_letras(dato("A" if otra == "B" else "P"), dato(otra)):
+        out = L.dos_puntos(dato("A"), dato("B"), trace) if otra == "B" else L.punto_y_objeto(dato("P"), str(dato(otra)), trace)
+        return _finalizar(peticion, trace, out, sello=V.Seal(V.VERIFIED, "con números en las letras, la geometría exacta da lo mismo", ""))
     if calculo == "dos_puntos":
         out = G.dos_puntos(pt("A"), pt("B"), trace)
         detalle = "los puntos cumplen la ecuación"
@@ -109,6 +115,31 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "la longitud tiene que ser un número, como 3 o sqrt(2)")
         out = geometria_encadenada.triangulo_rectangulo(R.lee(str(dato("cateto"))), R.lee(str(dato("hipotenusa"))), Fraction(largo), trace)
         detalle = "el ángulo recto y la longitud de la hipotenusa, medidos en el triángulo que ha salido"
+    elif calculo == "letra":
+        # {"calculo": "letra", "que": "perpendiculares", "ecuaciones": ["y = k*x + 1", "y = 2*x - 3"], "letra": "k"}
+        from academic_core.domain.circuits.mathlab import letra_en_vectores
+
+        if e.get("puntos"):                                     # {"calculo": "letra", "que": "alineados", "puntos": [[1, 2], [2, 4], [3, "k"]], "letra": "k"}
+            out = letra_en_vectores.alineados(e["puntos"], str(dato("letra")), trace)
+            return _finalizar(peticion, trace, out, sello=V.Seal(V.VERIFIED, "cada valor, puesto en los puntos y medido", ""))
+        dadas = dato("ecuaciones")
+        out, avisos = letra_en_vectores.objetos(str(dato("que")), dadas if isinstance(dadas, list) else [q.strip() for q in str(dadas).split(";") if q.strip()], str(dato("letra")), trace)
+        avisos = list(avisos)
+        detalle = "cada valor, puesto en las ecuaciones y medido"
+    elif calculo == "tres_planos":
+        from academic_core.domain.circuits.mathlab import tres_planos
+
+        out = tres_planos.posicion([G.ecuacion(str(dato(k)), 3) for k in ("plano", "plano2", "plano3")], trace)
+        detalle = "los rangos y cada pareja de planos cuentan lo mismo"
+    elif calculo == "figura":
+        # {"calculo": "figura", "figura": "rectángulo", "datos": {"perímetro": 20, "base": 4}, "pide": "área"}
+        from academic_core.domain.circuits.mathlab import figuras_y_cuerpos
+
+        medidas = dato("datos")
+        if not isinstance(medidas, dict):
+            medidas = dict((p.strip() for p in t.split("=", 1)) for t in str(medidas).split(";") if t.count("=") == 1)
+        out = figuras_y_cuerpos.mide(str(dato("figura")), medidas, str(e.get("pide") or ""), trace)
+        detalle = "las medidas que salen dan los datos de partida"
     elif calculo == "cubo":
         from academic_core.domain.circuits.mathlab import geometria_encadenada
 
@@ -135,6 +166,11 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
             avisos.append("los ejes están girados un ángulo sin valor exacto sencillo: los focos, los vértices y los semiejes van con decimales")
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»; cálculos: {_CALCULOS}")
+    if (primero := str(e.get("pide") or "")) and calculo in ("dos_puntos", "tres_puntos"):
+        if primero == "¿Alineados?":
+            out = {"¿Están alineados?": "Sí" if "" in out else "No"} | {k: v for k, v in out.items() if k}
+        elif primero in out:
+            out = {primero: out[primero]} | out
     if trace.steps and trace.steps[-1].kind == VERIFICACION:       # la comprobación ya dice con qué: que no salga dos veces seguidas
         detalle = trace.steps.pop().label
         detalle = detalle[:1].lower() + detalle[1:]

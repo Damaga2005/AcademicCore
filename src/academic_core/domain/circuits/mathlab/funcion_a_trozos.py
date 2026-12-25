@@ -54,11 +54,14 @@ def lee(trozos, var: str, parametros: list[str]) -> list[Tramo]:
     """«x+1 si x<1; x^2 si x>=1», o [["x+1", "x<1"], ["x^2", "x>=1"]], de izquierda a derecha y sin solaparse."""
     if isinstance(trozos, str):                             # «x+1 si x<1; x^2 si x>=1»
         trozos = [re.split(r"\s+(?:si|if)\s+", t.strip(), maxsplit=1) if re.search(r"\s(?:si|if)\s", t) else re.split(r"\s+(?=en otro caso|en el resto)", t.strip(), maxsplit=1) for t in trozos.split(";") if t.strip()]
+    from academic_core.domain.circuits.mathlab import calculadoras_series
+
     out, resto = [], None
     if not isinstance(trozos, (list, tuple)) or len(trozos) < 2 or any(not isinstance(t, (list, tuple)) or len(t) != 2 for t in trozos):
         raise _malo("los «trozos» son al menos dos parejas [fórmula, condición]")
     for formula, condicion in trozos:
         f = mvexpr_parser.parse(str(formula), nombres={*parametros, var})
+        f = calculadoras_series._e_como_exp(f)              # e^x: su pendiente en 0 es 1, no ln(e)
         sobran = mvexpr_walk.variables(f) - {var, *parametros}
         if sobran:
             raise _malo(f"no se sabe qué es «{', '.join(sorted(sobran))}» en {formula}")

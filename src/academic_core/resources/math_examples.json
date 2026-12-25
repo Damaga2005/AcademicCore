@@ -62,7 +62,9 @@
   ["Regla de tres directa", {"calculo": "regla_tres", "a": 3, "b": 12, "c": 5}],
   ["Regla de tres inversa", {"calculo": "regla_tres", "a": 4, "b": 6, "c": 3, "tipo": "inversa"}],
   ["Qué porcentaje es", {"calculo": "parte", "parte": 20, "total": 80}],
-  ["Un reparto", {"calculo": "reparto", "total": 1000, "partes": [2, 3, 5], "inverso": false}]
+  ["Un reparto", {"calculo": "reparto", "total": 1000, "partes": [2, 3, 5], "inverso": false}],
+  ["Lo que se duplica", {"calculo": "crecimiento", "inicial": 1000, "factor": 2, "cada": 3, "tiempo": 12}],
+  ["Cuánto tarda en llegar", {"calculo": "crecimiento", "inicial": 1000, "factor": 2, "cada": 3, "final": 10000}]
  ],
 "impuestos": [
   ["Ejemplo", {"base": 30000, "tramos": [[12450, 19], [20200, 24], [35200, 30], [null, 37]]}]
@@ -106,7 +108,8 @@
 "triangulo": [
   ["Dos lados y el ángulo", {"a": 5, "b": 7, "C": 60}],
   ["Tres lados", {"a": 3, "b": 4, "c": 5}],
-  ["Dos ángulos y un lado", {"A": 40, "B": 60, "c": 10}]
+  ["Dos ángulos y un lado", {"A": 40, "B": 60, "c": 10}],
+  ["Las razones desde una", {"calculo": "razones", "dato": "sen x", "vale": "3/5", "cuadrante": 2, "pide": "cos x, tan x"}]
  ],
 "derivar": [
   ["Una función", "x^3+2*x"],
@@ -164,6 +167,7 @@
 "aplicacion_integral": [
   ["Área entre curvas", {"tipo": "area", "f": "x^2", "g": "x", "a": "0", "b": "2"}],
   ["Volumen de revolución", {"tipo": "volumen", "f": "x^2", "a": "0", "b": "1", "eje": "y"}],
+  ["Una letra que da un área", {"tipo": "area_con_letra", "f": "a*x^2", "g": "x", "valor": "6", "letra": "a"}],
   ["Longitud de arco", {"tipo": "longitud", "f": "x^(3/2)", "a": "0", "b": "4"}],
   ["Área entre los cortes", {"tipo": "area", "f": "x^3", "g": "x"}],
   ["Valor medio", {"tipo": "valor_medio", "f": "x^2", "a": "0", "b": "3"}],
@@ -312,6 +316,9 @@
   ["Plano por tres puntos", {"calculo": "tres_puntos", "A": [1, 0, 0], "B": [0, 2, 0], "C": [0, 0, 3]}],
   ["Punto y plano", {"calculo": "punto_plano", "P": [1, 2, 3], "plano": "x + 2y - z = 3"}],
   ["Dos planos", {"calculo": "dos_planos", "plano": "x + y + z = 1", "plano2": "x - y = 2"}],
+  ["Tres planos", {"calculo": "tres_planos", "plano": "x + y + z = 1", "plano2": "x - y + z = 2", "plano3": "2x + 2z = 5"}],
+  ["Medidas de una figura", {"calculo": "figura", "figura": "rectángulo", "datos": "perímetro = 20; base = 4", "pide": "área"}],
+  ["Valor de una letra", {"calculo": "letra", "que": "perpendiculares", "ecuaciones": "y = k*x + 1; y = 2x - 3", "letra": "k"}],
   ["Recta y plano", {"calculo": "recta_plano", "P": [0, 0, 0], "v": [1, 1, 2], "plano": "x + y + z = 8"}],
   ["Dos rectas en el espacio", {"calculo": "rectas_espacio", "P": [0, 0, 0], "u": [1, 0, 0], "Q": [0, 1, 1], "v": [0, 1, 0]}],
   ["Dos rectas escritas", {"calculo": "rectas_espacio", "recta": "(1 + t, 1, 0)", "recta2": "x - 2y + 3z = 3, x - y = 0"}],
@@ -385,7 +392,8 @@
   ["Producto mixto", {"calculo": "mixto", "u": [1, 0, 0], "v": [0, 1, 0], "w": [0, 0, 1]}],
   ["Área del paralelogramo", {"calculo": "area_paralelogramo", "u": [1, 2, 0], "v": [3, 1, 0]}],
   ["Distancia", {"calculo": "distancia", "u": [1, 2], "v": [4, 6]}],
-  ["Suma con números delante", {"calculo": "combinacion", "coeficientes": [2, -1], "vectores": [[1, 2], [3, 4]]}]
+  ["Suma con números delante", {"calculo": "combinacion", "coeficientes": [2, -1], "vectores": [[1, 2], [3, 4]]}],
+  ["Valor de una letra", {"calculo": "letra", "que": "perpendiculares", "vectores": [[1, "k", 2], [3, 1, -1]], "letra": "k"}]
  ],
 "operadores": [
   ["Laplaciano", {"calculo": "laplaciano", "V": "1/r", "sistema": "esfericas"}],

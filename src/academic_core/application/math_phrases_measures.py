@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 
 from academic_core.application.math_catalog import plain
-from academic_core.application.math_phrases_base import Guess, body
+from academic_core.application.math_phrases_base import Guess, body, letters
 
 _V = r"\d+(?:[.,]\d+)?(?:\s*(?:pi|π))?"
 _UNIT = re.compile(r"(?<=\d|i|π)\s*(?P<u>km|hm|dm|cm|mm|m|metros|centimetros|decimetros|milimetros|kilometros|unidades)(?:\s*(?:cuadrad[oa]s|cubic[oa]s)|\^?[23²³])?(?![a-z0-9])")
@@ -154,8 +154,38 @@ def _nearest(g: dict) -> list[Guess]:
     return [Guess("multivar", entry, "El punto de la curva que está más cerca: se hace mínima la distancia")]
 
 
+def _inscribed(g: dict) -> list[Guess]:
+    """Un rectángulo con dos lados en los ejes y un vértice en la curva, o apoyado en el eje x bajo una curva simétrica."""
+    t = plain(g["all"])
+    if not re.search(_MAX, t) or re.search(_MIN, t):
+        return []
+    f = re.sub(r"^\s*(?:y|f\(x\))\s*=", "", g["f"]).strip(" .") if "=" not in re.sub(r"^\s*(?:y|f\(x\))\s*=", "", g["f"]) else ""
+    line = g["f"].strip(" .") if not f else f"y = {body(f)}"
+    if line.count("=") != 1 or set(letters(re.sub(r"\bf\(x\)", "y", line))) - {"x", "y"}:
+        return []
+    if g.get("base"):
+        from academic_core.domain.circuits.mathlab import mvexpr_parser
+        from academic_core.domain.circuits.mathlab.mvexpr_evaluacion_especiales import valor_real
+
+        try:                                                  # bajo la curva y apoyado en el eje: solo si es simétrica
+            e = mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(line.split("=")[1]))
+            pairs = [(valor_real(e, {"x": v}), valor_real(e, {"x": -v})) for v in (0.31, 0.77, 1.13)]
+        except (ValueError, ZeroDivisionError):
+            return []
+        if any(a is None or b is None or abs(a - b) > 1e-9 for a, b in pairs):
+            return []
+        entry = {"calculo": "optimiza", "expr": "2*x*y", "sujeto": line, "busca": "máximo", "nombres": {"x": "Media base", "y": "Altura"}, "mide": "Área máxima"}
+        return [Guess("multivar", entry, "El mayor rectángulo que cabe bajo la curva: por simetría, la base es 2x")]
+    entry = {"calculo": "optimiza", "expr": "x*y", "sujeto": line, "busca": "máximo", "nombres": {"x": "Base", "y": "Altura"}, "mide": "Área máxima"}
+    return [Guess("multivar", entry, "El mayor rectángulo con un vértice en el origen y el opuesto en la curva")]
+
+
 _N = r"-?\d+(?:[.,/]\d+)?"
+_BIG = r"(?:(?:halla|calcula|encuentra|determina)\s+)?(?:las dimensiones del |el |un |la )?(?:area maxima (?:de |del )(?:un |el )?)?(?:mayor )?rectangulo(?: de (?:mayor |maxima )?area(?: maxima| mayor)?)?"
+_ON = r"(?:la )?(?:recta |curva |parabola |grafica (?:de )?|funcion )*(?:de ecuacion )?(?P<f>[^=]*?(?:=[^=]+?)?)"
 RULES = (
+    (rf"(?P<all>{_BIG},?\s+(?:que tiene |que tenga |con )?(?:un )?vertice en el origen(?: de coordenadas)?,?\s*(?:(?:y )?(?:con )?dos (?:de sus )?lados (?:sobre|en|apoyados en) los (?:semi)?ejes(?: positivos| de coordenadas)?,?\s*)?(?:y |con )?(?:el (?:vertice )?opuesto|el otro)\s+(?:en|sobre)\s+{_ON})", _inscribed),
+    (rf"(?P<all>{_BIG}\s+(?:inscrito |que cabe |que se puede inscribir )?(?:bajo|debajo de|entre)\s+{_ON}?,?\s+(?P<base>(?:y |con |que tiene )?(?:la |su )?(?:base |y |un lado |apoyado |sobre |en )*(?:en |sobre )?el eje (?:de )?(?:x|ox|abscisas|las x)))", _inscribed),
     (r"(?P<all>.*\b(?:cort|recort|quit)\w*\b.*\b(?:esquinas?|vertices?)\b.*)", _sheet),
     (rf"(?:halla |calcula |encuentra |determina |cual es )?(?:el |los )?puntos? (?:de|en) (?:la )?(?:curva|parabola|grafica|recta|hiperbola|funcion)(?: de)?(?: la funcion)? (?:y|f\(x\))\s*=\s*(?P<f>[^=]+?),? (?:que (?:esta|este|estan) )?(?P<w>mas (?:cercanos?|cerca|proximos?)|a (?:menor|minima) distancia) (?:al? |del? )(?:punto )?(?:[a-z]\s*=?\s*)?\(\s*(?P<a>{_N})\s*[,;]\s*(?P<b>{_N})\s*\)", _nearest),
     (r"(?P<all>.*\b(?:rectangul[oa]s?|rectangular|numeros|sumandos|partes|caja|deposito|cilindr\w+|lata|bote|vallar?|cercar|alambr\w+)\b.*)", _measures),

@@ -132,7 +132,7 @@ class MathBridge(_Saved):
         """La entrada en un renglón."""
         if isinstance(self._entry, str):
             return self._entry
-        return ", ".join(f"{E.label(k, v, self._op)}: {E.write(v)}" for k, v in self._entry.items() if k not in ("calculo", "teorema"))
+        return ", ".join(f"{E.label(k, v, self._op)}: {E.write(v)}" for k, v in self._entry.items() if k not in ("calculo", "teorema") and not (k == "tipo" and "_" in str(v)))
 
     def _set(self, op: str, entry: object, solve: bool = True) -> None:
         self._op, self._model, self._texts, self._as_text, self._raw = op, entry, {}, False, ""
@@ -286,6 +286,9 @@ class MathBridge(_Saved):
         if self._model in rows and not self._texts:
             return rows.index(self._model)
         kind = [str(self._model[k]) for k in _KIND if k in self._model] if isinstance(self._model, dict) else []
+        same = [i for i, e in enumerate(rows) if kind and isinstance(e, dict) and kind == [str(e[k]) for k in _KIND if k in e]]
+        if len(same) > 1:                                       # la misma cuenta con otros datos: el tiempo o la cantidad final
+            return max(same, key=lambda i: len(set(rows[i]) & set(self._model)) - len(set(rows[i]) - set(self._model)))
         return next((i for i, e in enumerate(rows) if kind and isinstance(e, dict) and kind == [str(e[k]) for k in _KIND if k in e]), next((i for i, e in enumerate(rows) if not kind and isinstance(e, dict) and isinstance(self._model, dict) and len(rows) > 1 and set(e) | {"var"} == set(self._model) | {"var"} and (str(e.get("punto")) == "oo") == (str(self._model.get("punto")).lstrip("+-") == "oo")), -1))
 
     @Property("QVariant", notify=asked)

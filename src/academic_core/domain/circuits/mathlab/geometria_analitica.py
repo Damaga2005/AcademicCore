@@ -351,7 +351,19 @@ def tres_puntos(a: Punto, b: Punto, c: Punto, trace: Trace) -> dict[str, str]:
         out |= {"Circunferencia por los tres": circunferencia(o, r2), "Circuncentro": escrito(o), "Radio": con_decimal(raiz(r2))}
     cuadrados = sorted(escalar(menos(p, q), menos(p, q)) for p, q in ((a, b), (b, c), (c, a)))
     clase = "equilátero" if cuadrados[0] == cuadrados[2] else ("isósceles" if len(set(cuadrados)) == 2 else "escaleno") + " y " + ("rectángulo" if cuadrados[0] + cuadrados[1] == cuadrados[2] else "obtusángulo" if cuadrados[0] + cuadrados[1] < cuadrados[2] else "acutángulo")
-    return out | {"Área del triángulo": con_decimal(area), "Lados": ", ".join(f"{k} = {x.texto()}" for k, x in lados.items()), "Triángulo": clase, "Baricentro": escrito(centro)}
+    if len(a) == 2:                                           # O, G y H están en la recta de Euler: H = A + B + C − 2·O
+        h = tuple(p + q + r - 2 * s for p, q, r, s in zip(a, b, c, o, strict=True))
+        if escalar(menos(h, a), menos(b, c)) or escalar(menos(h, b), menos(a, c)):
+            raise discrepa("el ortocentro no está en las alturas")
+        out["Ortocentro"] = escrito(h)
+    por_raiz: dict[int, Fraction] = {}                        # √5 y 3·√5 suman 4·√5
+    for x in lados.values():
+        for r, k in ((1, x.a), (x.r, x.b)):
+            por_raiz[r] = por_raiz.get(r, Fraction(0)) + k
+    perimetro = " + ".join(str(k) if r == 1 else Raiz(Fraction(0), k, r).texto() for r, k in sorted(por_raiz.items()) if k)
+    if set(r for r, k in por_raiz.items() if k) != {1}:
+        perimetro += f" ≈ {sum(x.valor() for x in lados.values()):.10g}"
+    return out | {"Área del triángulo": con_decimal(area), "Perímetro": perimetro, "Lados": ", ".join(f"{k} = {x.texto()}" for k, x in lados.items()), "Triángulo": clase, "Baricentro": escrito(centro)}
 
 
 def circunferencia(o: Punto, r2: Fraction) -> str:

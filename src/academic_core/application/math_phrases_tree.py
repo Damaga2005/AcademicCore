@@ -136,10 +136,54 @@ def machines(t: str) -> list[Guess]:
     return _tree(dict(zip(who, values[:k], strict=True)), dict(zip(who, values[k:], strict=True)), word, f"no {word}", asked) if asked else []
 
 
+def _described(t: str) -> str:
+    """«El 85 % viven en la localidad y el resto en pueblos. El 75 % de los que vienen de fuera de la localidad…» con cada grupo por su nombre.
+
+    Los grupos se dicen con una frase entera y luego con otra. Se queda una palabra de cada uno, y «fuera de» la primera es el segundo.
+    """
+    m = re.search(rf"{_PC} (?:de (?:los|las) (?P<who>[a-zñ]+)(?P<pop> del? (?:un |una |la |el )?[a-zñ]+)? (?P<one>[^.;%]+?)),? y (?:el resto|los demas|las demas) (?P<two>[^.;%]+)\.", t)
+    if not m:
+        return t
+    pop = m["pop"].split()[-1] if m["pop"] else ""
+    first = re.split(r"\b(?:en (?:la|el) que|donde|que)\b", m["one"])[0]
+    names = [[w for w in re.findall(r"[a-zñ]{5,}", x) if w not in ("misma", "mismo", pop) and not re.match(_IS + "$", w)] for x in (first, m["two"])]
+    if not names[0] or not names[1] or _alike(names[0][-1], names[1][0]):
+        return t
+    a, b = names[0][-1], names[1][0]
+
+    def group(text: str) -> str | None:
+        text = re.sub(rf"\b(?:fuera|lejos) (?:de |del )(?:la |el |su )?(?:misma |mismo )?{a}\b", b, text)
+        hits = {g for g, ws in ((a, [a]), (b, names[1])) for w in re.findall(r"[a-zñ]{5,}", text) if any(_alike(re.sub("s$", "", w), re.sub("s$", "", x)) for x in ws)}
+        return hits.pop() if len(hits) == 1 else None
+
+    words = "|".join(p for pair in _OPPOSITE for p in pair)
+    clause = re.compile(rf"(?P<pc>{_PC}) de (?:los|las) {m['who']} que (?P<who>[^.;%]+?) (?P<what>[a-zñ]+ (?:{words})\b[^.;%]*?)(?=,| y (?:el |un )\d|\.)")
+    out, last, groups = [], m.end(), []
+    for c in clause.finditer(t, m.end()):
+        groups.append(group(c["who"]))
+        if groups[-1] is None:
+            return t
+        out += [t[last:c.start()], f"{c['pc']} de los {groups[-1]} {c['what']}"]
+        last = c.end()
+    if sorted(map(str, groups)) != sorted((a, b)):
+        return t
+    tail = t[last:]
+    if m["pop"]:
+        tail = re.sub(rf"\b(?:de |del )(?:un |una |la |el )?{pop}\b", " ", tail)
+    tail = re.sub(rf"\b(?:fuera|lejos) (?:de |del )(?:la |el |su )?{a}\b", b, tail)
+    for w in names[1][1:]:
+        tail = re.sub(rf"\b(?:del? )?{w}\b", " ", tail)
+    tail = re.sub(rf"\ben (?:la |el )?(?:misma |mismo )({a})\b", r"en \1", tail)
+    tail = re.sub(rf"\b({_PICK} (?:a )?una? {re.sub('e?s$', '', m['who'])}[a-z]*) (?:de |del )(?:el |la |un |una |ese |esa )?[a-zñ]+(?= al azar)", r"\1", tail)
+    whole = re.sub(r"\bpor la (?:manana|tarde|noche)\b", " ", f"{''.join(out)}{tail}")
+    return re.sub(r"\s+", " ", f"{t[:m.start()]}{m[1]}% son {a} y el resto {b}.{whole}").strip()
+
+
 def two_groups(t: str) -> list[Guess]:
     """«El 40 % son mujeres. El 30 % de las mujeres y el 20 % de los hombres juegan al tenis»."""
     group = r"de (?:los|las) (?:de (?:la |los |las )?|del )?([a-zñ]+)"
     pair = re.compile(rf"{_PC} {group}(?P<first>[^%.;\d]*?)(?:,| y| e| mientras que|\.)\s*(?:el |un )?{_PC} {group}\s+(?P<what>(?:(?!, (?:calcul|hall|cual|si|que|determin))[^.;?\d])+)")
+    t = _described(t)
     given, prior, before = None, [], ""
     turned = re.compile(rf"(?P<what>[^.;%\d]+?)\s+(?:en|a|al)\s+(?:el |un )?{_PC} {group}\s*(?:,|y|e|,? pero|,? mientras que)\s+(?:tambien )?(?:en|a|al)\s+(?:el |un )?{_PC} {group}")
     t = re.sub(rf"([^.;%]*\benfermedad\b[^.;%]*?) afecta al? {_PC} (?=de )", lambda m: f"el {m[2]}% enfermos ", t) if "enfermos" in t else t

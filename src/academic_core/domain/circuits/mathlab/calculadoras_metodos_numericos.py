@@ -233,6 +233,12 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
         letra = str(e.get("letra") or "a")
         sale = valores_de_una_letra.integral(f, var, _expr(str(e["a"])), _expr(str(e["b"])), _expr(str(e["valor"])), letra, trace)
         return _finalizar(peticion, trace, [f"{letra} = {t}" for t, _v in sale] or f"Ningún valor de {letra}", aproximado=sale[0][1] if len(sale) == 1 else None, sello=V.Seal(V.VERIFIED, "la integral medida con cada valor" if sale else "la ecuación de la letra no tiene solución", ""))
+    if tipo == "area_con_letra":                                # {"tipo": "area_con_letra", "f": "a*x^2", "g": "x", "valor": 6, "letra": "a"}
+        from academic_core.domain.circuits.mathlab import area_con_letra
+
+        letra = str(e.get("letra") or "a")
+        sale = area_con_letra.halla(f, _expr(str(e.get("g") or "0")), var, _expr(str(e["valor"])), letra, trace, positiva=bool(e.get("positiva")))
+        return _finalizar(peticion, trace, [f"{letra} = {t}" for t, _v in sale] or f"Ningún valor de {letra}", aproximado=sale[0][1] if len(sale) == 1 else None, sello=V.Seal(V.VERIFIED, "el área medida con cada valor" if sale else "la ecuación no tiene solución", ""))
     if tipo in ("valor_medio", "valor_eficaz"):
         if (r := _valor_medio(peticion, f, var, _expr(str(e["a"])), _expr(str(e["b"])), tipo == "valor_eficaz")) is not None:
             return r

@@ -16,12 +16,16 @@ from academic_core.application.math_phrases_areas import RULES as _AREAS
 from academic_core.application.math_phrases_chance import RULES as _CHANCE
 from academic_core.application.math_phrases_complex import RULES as _COMPLEX
 from academic_core.application.math_phrases_conditions import RULES as _CONDITIONS
+from academic_core.application.math_phrases_counted_things import RULES as _THINGS
 from academic_core.application.math_phrases_counting import RULES as _COUNTING
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
 from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
 from academic_core.application.math_phrases_events import RULES as _EVENTS
 from academic_core.application.math_phrases_everyday import put_inside
+from academic_core.application.math_phrases_figures import RULES as _FIGURES
+from academic_core.application.math_phrases_letter_so_that import RULES as _SO_THAT
+from academic_core.application.math_phrases_points import RULES as _POINTS
 from academic_core.application.math_phrases_triangles import RULES as _TRIANGLES
 from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
 from academic_core.application.math_phrases_lines import RULES as _LINES
@@ -50,6 +54,8 @@ def _discussed(text: str) -> tuple[str, list[str], bool]:
     letter = r"([a-zλμα])\b(?:\s*(?:,|y)\s*([a-z])\b(?!\s*[=+*/-]))?"
     t = re.sub(rf"[,;]?\s*(?:seg[uú]n|en funci[oó]n)\s+(?:(?:los|el)\s+)?(?:(?:distintos |diferentes )?valor(?:es)?\s+)?(?:que tome\s+)?(?:del?\s+)?(?:(?:los |el )?par[aá]metros?\s+(?:real(?:es)?\s+)?)?{letter}\s*[,:]?", which, text, flags=re.IGNORECASE)
     t = re.sub(rf"^\W*(?:para|con)\s+qu[eé]\s+valor(?:es)?\s+(?:de |del )(?:par[aá]metro (?:real )?)?{letter}\s*,?", which, t, flags=re.IGNORECASE)
+    t = re.sub(rf"^\W*(?:(?:halla|calcula|encuentra|determina|estudia)\s+)?(?:(?:el|los)\s+)?valor(?:es)?\s+(?:reales?\s+)?(?:de |del )(?:par[aá]metro (?:real )?)?{letter}\s*,?\s*(?:para (?:el |los )?(?:que|cual(?:es)?)|tal(?:es)? que|que hacen? que)\s+(?=(?:el )?sistema\b)", which, t, flags=re.IGNORECASE)
+    t = re.sub(r"\s*,?\s*(?:(?:no )?ten(?:ga|gan)|no tiene) (?:infinitas |una (?:unica |única |sola )?|m[aá]s de una )?soluci[oó]n(?:es)?(?: [uú]nica)?\s*\??\.?$", "", t, flags=re.IGNORECASE)
     t = re.sub(r"\s*,?\s*(?:es|sea) (?:in)?compatible(?: (?:in)?determinado)?\s*\??$|\s*,?\s*tiene (?:infinitas |una (?:unica |única )?)?soluci[oó]n(?:es)?(?: [uú]nica)?\s*\??$", "", t, flags=re.IGNORECASE)
     asked_for = bool(params or re.search(r"\b(?:discut|clasific|compatib)", t, re.IGNORECASE))
     return re.sub(rf"^\W*{_VERBS}\s*:?\s+(?=[^=]*=)", "", t.strip(), flags=re.IGNORECASE), params, asked_for
@@ -433,7 +439,7 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_COMPLEX, *_CONDITIONS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
+    *_COMPLEX, *_SO_THAT, *_POINTS, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,
@@ -531,6 +537,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"lim(?:ite)?\s+(?:de )?(?P<f>.+?),?\s+(?:cuando|si|en)\s+\(\s*(?P<vars>[a-z]\s*,\s*[a-z])\s*\)\s*(?:→|tiende a|=)\s*\((?P<at>[^()]+)\)", _limit_two),
     (r"(?P<what>media|varianza|mediana|moda|cuartiles|desviacion(?: tipica| estandar| media)?|estadisticas?)(?:\s+(?:y|e|media|varianza|mediana|moda|desviacion|tipica))*\s+(?:de |de los datos )?:?\s*(?P<f>[-\d.,; ]+)", _data),
     *_WORD_EQUATIONS, *_CHANCE,
+    *_FIGURES,
 )]
 _ASK = re.compile(r"^(?:(?:calcula|calcular|halla|hallar|encuentra|encontrar|obten|obtener|determina|determinar|dime|cual es|cuales son|cuanto (?:es|vale)|busca|escribe|da)\s+|(?:el|la|los|las)\s+)+")
 

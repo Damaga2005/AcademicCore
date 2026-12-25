@@ -83,6 +83,14 @@ def _vectores(peticion: C.Peticion) -> C.Resultado:
                 s = expresiones_ast.Add(s, expresiones_ast.Mul(k, v[i]))
             w.append(_limpia(s))
         return _finalizar(peticion, trace, _vtxt(w), aproximado=None, sello=V.Seal(V.VERIFIED, "componente a componente", "cuenta exacta"))
+    if calc == "letra":                                      # {"calculo": "letra", "que": "perpendiculares", "vectores": [[1, "k"], [3, 1]], "letra": "k"}
+        from academic_core.domain.circuits.mathlab import letra_en_vectores
+
+        vs, trace = e.get("vectores") or [], Trace()
+        if not isinstance(vs, list) or not all(isinstance(v, (list, tuple)) for v in vs):
+            raise C.error("BAD_INPUT", "hacen falta los vectores, uno por línea")
+        filas = letra_en_vectores.frase(str(e.get("que") or ""), [list(v) for v in vs], str(e.get("letra") or ""), trace, e.get("vale") or None)
+        return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "cada valor, puesto en los vectores y medido", ""))
     u = _vec_de(e.get("u") or e.get("a"), "u")
     v = _vec_de(e.get("v") or e.get("b"), "v") if (e.get("v") or e.get("b")) else None
     trace = Trace()

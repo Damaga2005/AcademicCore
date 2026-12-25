@@ -459,13 +459,13 @@ Tres exámenes modelo, cada uno con el documento «MATEMÁTICAS II–SOLUCIONES 
 PDF se leyeron para copiar enunciado y respuesta y **no** se guardan en el repositorio. Los pasa
 `tests/test_mathlab_validacion_oficial_pau_madrid.py` por «Detectar» y la calculadora, que es lo que usa la pantalla.
 
-41 apartados en alcance: 29 resueltos por el motor y coinciden, 10 parciales, 2 no resueltos, 0 discrepancias.
+41 apartados en alcance: 38 resueltos por el motor y coinciden, 3 parciales, 0 no resueltos, 0 discrepancias.
 
 | Examen | Apartados | Resueltos | Parciales | No resueltos |
 |---|---:|---:|---:|---:|
-| UAH, modelo orientativo PAU 2026 | 15 | 10 | 4 | 1 |
-| UAM, matematicas-ii-rep1 | 12 | 9 | 3 | 0 |
-| UCM, matemáticas-ii-25 | 14 | 10 | 3 | 1 |
+| UAH, modelo orientativo PAU 2026 | 15 | 13 | 2 | 0 |
+| UAM, matematicas-ii-rep1 | 12 | 11 | 1 | 0 |
+| UCM, matemáticas-ii-25 | 14 | 14 | 0 | 0 |
 
 Fuentes:
 - UAH: <https://precomunicacion.uah.es/export/sites/uah/es/admision-y-ayudas/.galleries/Coordinacion-EvAU/Modelo-PAU-Matematicas-II-2026.pdf>
@@ -476,20 +476,11 @@ Un parcial compara la cifra oficial, pero la prueba ha hecho algún paso, y por 
 
 - UAH 1b1 (parcial): que el plano de vuelo es el paralelo a π por A lo pone la prueba.
 - UAH 1b2 (parcial): que A′, a la mitad de la distancia, es el punto medio de A y su proyección lo pone la prueba.
-- UAH 3b (parcial): p sale de restar a 1 el apartado a), y el 60 % de 100 bolsas lo cuenta la prueba.
-- UAH 5.1a (parcial): que las hipótesis de Bolzano piden continuidad lo pone la prueba, y falta mirar el signo en los extremos.
-- UAH 5.1b (no resuelto): demostrar que la raíz es única en una función a trozos.
-- UAM 1a (parcial): el 15 % y el 25 % de los que llegan tarde los resta la prueba.
-- UAM 1b (parcial): el 15 % y el 95 % de puntuales los resta la prueba.
 - UAM 2 (parcial): plantear qué se integra y qué se hace máximo lo pone la prueba; el área roja, 37/16, es una resta que no se hace.
-- UCM 1 (parcial): las ecuaciones las escribe la prueba a partir del problema con palabras.
-- UCM 4.2a (parcial): «a lo sumo uno lo hace mal» lo pasa la prueba a «al menos nueve lo hacen bien».
-- UCM 4.2b (parcial): que más de 180 es no llegar al 10 % de errores lo cuenta la prueba.
-- UCM 5.1b (no resuelto): justificar que hay una tangente paralela para cualquier b.
 
 En la 4.1 de la UCM el PDF escribe el suceso contrario con una raya encima, que se pierde al copiar el texto; se comprobó mirando la
 página. Tolerancias: texto exacto si la respuesta lo es; media unidad de la última cifra impresa si es decimal; en la 4.2 b) de la UCM,
 1e-4, porque el propio documento da por buenas 0,0019 y 0,002.
 
 No se pudieron obtener el modelo de la UPM ni otros dos de la UAM (la descarga falló), y los de Salamanca de 2024 y 2025 traen
-criterios de corrección, no soluciones. Esto valida esos 29 apartados, no la asignatura entera.
+criterios de corrección, no soluciones. Esto valida esos 38 apartados, no la asignatura entera.

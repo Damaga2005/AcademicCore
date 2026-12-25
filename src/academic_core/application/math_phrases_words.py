@@ -7,7 +7,7 @@ import re
 
 ASK = r"(?:probabilidad(?:es)? (?:de|hay)|(?:que|cual es el|calcul[ae] el|hall[ae] el|determin[ae] el) (?:porcentaje|tanto por ciento|proporcion)|que proporcion)"
 
-NEUTRAL = {"haya", "sean", "sera", "salga", "salgan", "sale", "menos", "como", "mucho", "minimo", "maximo", "exactamente", "justo", "solo", "solamente", "obtener", "tener", "tenga", "tengan", "entre", "ellos", "ellas", "esos", "esas", "elegidos",
+NEUTRAL = {"haya", "vaya", "vayan", "sean", "sera", "salga", "salgan", "sale", "menos", "como", "mucho", "minimo", "maximo", "exactamente", "justo", "solo", "solamente", "obtener", "tener", "tenga", "tengan", "entre", "ellos", "ellas", "esos", "esas", "elegidos",
             "elegidas", "azar", "sumo", "mismo", "encontrar", "exactamente", "sean", "estos", "estas", "resulten", "resulte", "total", "sacar", "todos", "todas", "veces", "ocasiones", "cada", "tiene", "tienen", "esta", "este", "probabilidad", "para", "estan", "esten"}
 
 

@@ -50,6 +50,13 @@ def _resolver_sistema(peticion: C.Peticion) -> C.Resultado:
     sello = V.Seal(V.VERIFIED, "cada solución cumple todas las ecuaciones", "") if r.completo and r.exacto else V.Seal(
         V.NUMERIC_ONLY, "cada solución se ha sustituido en todas las ecuaciones", "" if r.completo else "puede haber más fuera de la zona donde se ha buscado")
     lineas = r.lineas()
+    nombres = entrada.get("nombres") if isinstance(entrada.get("nombres"), dict) else {}
+    if nombres and len(r.parejas) == 1 and set(nombres) == set(r.incognitas) and len(set(nombres.values())) == len(nombres):
+        valores = {str(nombres[k]): v for k, v in zip(r.incognitas, r.parejas[0], strict=True)}
+        avisos = (*r.avisos, *([str(entrada["se_supone"])] if entrada.get("se_supone") else []))
+        if entrada.get("enteras") and any(not isinstance(v, expresiones_ast.Num) or v.value.denominator != 1 or v.value < 0 for v in valores.values()):
+            avisos = (*avisos, "Se cuentan cosas enteras y aquí no salen números enteros y positivos: con esos datos no puede ser")
+        return _finalizar(peticion, trace, {k: mvexpr_presentacion.text(v) for k, v in valores.items()}, aproximado=None, sello=sello, avisos=avisos)
     return _finalizar(peticion, trace, lineas if len(lineas) > 1 else lineas[0], aproximado=None, sello=sello, avisos=r.avisos)
 
 
@@ -652,6 +659,12 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import pasos_ecuacion, pasos_grado_alto, pasos_polinomio, pasos_trigonometrica, raices, raices_lejanas
 
     if mvexpr_walk.variables(expresion) - {var}:
+        from academic_core.domain.circuits.mathlab import valor_absoluto_con_letras
+
+        if (barra := valor_absoluto_con_letras.resuelve(expresion, var, trace)) is not None:
+            filas, nulos, veces = barra
+            avisos = tuple(dict.fromkeys(a[0].upper() + a[1:] for a in map(_no_nulo, nulos)))
+            return _finalizar(peticion, trace, filas if "" not in filas else [filas[""]], aproximado=None, avisos=avisos, sello=V.Seal(V.VERIFIED, "puesta en la ecuación con números en las letras", f"{veces} comprobaciones"))
         if isinstance(expresion, expresiones_ast.Sub) and any(isinstance(x, expresiones_ast.Call) and x.name == "abs" and var in mvexpr_walk.variables(x) for x in (expresion.left, expresion.right)):
             from academic_core.domain.circuits.mathlab import desigualdad_con_letras
 

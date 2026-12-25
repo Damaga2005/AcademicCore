@@ -12,6 +12,7 @@ from fractions import Fraction
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import Guess
+from academic_core.application.math_phrases_samples import packs, rightly
 from academic_core.application.math_phrases_tree import machines, two_groups
 from academic_core.application.math_phrases_words import ASK, content, num, stem
 
@@ -162,7 +163,7 @@ def _level(t: str) -> list[Guess]:
 
 
 # -- binomial
-_TAKE = (r"(?:(?:se |si |al )*(?:elig\w+|elegi\w*|escog\w+|tom\w+|selecciona\w*|lanz\w+|extra\w+|tir[ao]\w*|fabrica\w*|compr\w+|examina\w*|jueg\w+|jugar?\w*|analiza\w*|pregunta\w*|encuesta\w*|respond\w+|contesta\w*|plant\w+|repit\w+|observa\w*|revis\w+|dispar\w+|hac\w+|realiza\w*|entrevista\w*)"
+_TAKE = (r"(?:(?:se |si |al )*(?:elig\w+|elegi\w*|escog\w+|tom\w+|selecciona\w*|lanz\w+|extra\w+|tir[ao]\w*|fabrica\w*|compr\w+|examina\w*|jueg\w+|jugar?\w*|analiza\w*|pregunta\w*|encuesta\w*|respond\w+|contesta\w*|plant\w+|repit\w+|observa\w*|revis\w+|dispar\w+|hac\w+|realiza\w*|entrevista\w*|pasan|circulan|acuden|viajan|llaman|nacen)"
          r"|muestra de|grupo de|lote de|de entre)\s+(?:al azar\s+|aleatoriamente\s+)?(?:a )?(?:una? (?:muestra|grupo|lote|total|caja|clase|familia) (?:de |con ))?")
 
 
@@ -172,7 +173,7 @@ def _binomial(t: str) -> list[Guess]:
         return []
     data, asked = split
     if m := re.search(rf"(?P<p>{_V})\s*(?:%|por ciento)(?: (?:de|del) (?:(?:los|las|sus|la|el) )?(?P<noun>[a-zñ]+))?", data):
-        p = f"{float(num(m['p'])) / 100:.10g}" if "/" not in m["p"] else ""
+        p = f"{float(num(m['p'])) / 100:.10g}" if "/" not in m["p"] else str(Fraction(m["p"]) / 100)
     elif m := re.search(rf"\bprobabilidad (?:de |que )+[^.]*?(?:es|=|sea)\s+(?:de )?(?P<p>{_V})(?P<noun>x{{0}})", data):
         p = num(m["p"])
     else:
@@ -193,8 +194,8 @@ def _binomial(t: str) -> list[Guess]:
         return []
     if negative[0] != negative[1]:                               # se da «lo hacen» y se pregunta por los que no lo hacen
         p, before = str(1 - Fraction(p)), p
-        return _law_guess("binomial", {"n": size, "p": p}, e[0], f"Se pregunta por lo contrario: su probabilidad es 1 − {before} = {p}. Una binomial")
-    return _law_guess("binomial", {"n": size, "p": p}, e[0], f"{size} veces lo mismo, cada una con probabilidad {p}: una binomial")
+        return _law_guess("binomial", {"n": size, "p": p}, e[0], f"Se pregunta por lo contrario: su probabilidad es 1 − {before.replace('.', ',')} = {p}. Una binomial")
+    return _law_guess("binomial", {"n": size, "p": p}, e[0], f"{size} veces lo mismo, cada una con probabilidad {p.replace('.', ',')}: una binomial")
 
 
 def _value(text: str) -> float:
@@ -408,13 +409,24 @@ def _card(t: str) -> list[Guess]:
 
 
 # -- Bayes con palabras
-_READERS = (_urn, _card, _dice, _coins, machines, two_groups, _continuous, _poisson, _binomial)
+_READERS = (rightly, packs, _urn, _card, _dice, _coins, machines, two_groups, _continuous, _poisson, _binomial)
+
+
+_EACH = {"veinte": 20, "cien": 100, "mil": 1000}
+
+
+def _of_each(m: re.Match) -> str:
+    """«una de cada veinte piezas es» → «el 5 % de las piezas es»; «uno de cada tres», el 100/3 %."""
+    p = Fraction(_int(m[1]), _EACH.get(m[2]) or _int(m[2])) * 100
+    written = f"{float(p):.10g}"
+    return f"el {written if Fraction(written) == p else p} % de los " if 0 < p < 100 else m[0]
 
 
 def _story(g: dict) -> list[Guess]:
     t = re.sub(r"\s+", " ", plain(g["all"]).replace("¿", " ").replace("≤", "<=").replace("≥", ">=")).strip()
     if not _clear(t):
         return []
+    t = re.sub(r"\b(una|uno|dos|tres|cuatro|cinco|\d+) de cada (\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|veinte|cien|mil) (?:de )?(?=[a-zñ]{4,} )", _of_each, t)
     for read in _READERS:
         if out := read(t):
             return out

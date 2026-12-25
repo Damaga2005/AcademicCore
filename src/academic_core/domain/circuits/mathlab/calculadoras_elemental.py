@@ -39,6 +39,12 @@ def _triangulo(peticion: C.Peticion) -> C.Resultado:
     """``{"a": 5, "b": 7, "C": 60}`` (lados a, b, c; ángulos A, B, C en grados)."""
     e = _dict(peticion, "triangulo")
     trace = Trace()
+    if e.get("calculo") == "razones":                          # {"calculo": "razones", "dato": "sen x", "vale": "3/5", "cuadrante": 2, "pide": "cos x, tan x"}
+        from academic_core.domain.circuits.mathlab import razones_trigonometricas as RT
+
+        pide = [q.strip() for q in str(e.get("pide") or "").split(",") if q.strip()]
+        out = RT.razones(str(e.get("dato") or ""), e.get("vale"), e.get("cuadrante"), pide, trace)
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "cada razón, medida en el ángulo", ""))
     sols = EL.triangulo(e, trace)
 
     def txt(t):
@@ -75,6 +81,11 @@ def _porcentajes(peticion: C.Peticion) -> C.Resultado:
         p = EL.variacion_porcentual(e["inicial"], e["final"], trace)
         return _ok(peticion, trace, f"{p} %", "variación porcentual",
                    "reconstruye el valor final", aproximado=float(p))
+    if calculo == "crecimiento":                               # {"calculo": "crecimiento", "inicial": 1000, "factor": 2, "cada": 3, "tiempo": 12}
+        from academic_core.domain.circuits.mathlab import crecimiento_por_factor as CF
+
+        out = CF.calcula(e.get("inicial"), e.get("factor"), e.get("cada") or 1, e.get("tiempo"), e.get("final"), trace)
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "al deshacer la cuenta sale el dato", ""))
     if calculo == "encadenadas":
         p = EL.encadenadas(e["porcentajes"], trace)
         return _ok(peticion, trace, f"variación total {p} %", "producto de factores",

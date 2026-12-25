@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: MIT
+"""«Un rectángulo tiene perímetro 20 y base 4, halla el área», «el área de un círculo es 25π, halla su longitud»: una figura y sus medidas.
+
+Se quita lo leído; si queda un número o una palabra que no se conoce, o faltan datos, no se propone nada.
+"""
+
+from __future__ import annotations
+
+import re
+
+from academic_core.application.math_catalog import plain
+from academic_core.application.math_phrases_base import Guess
+from academic_core.application.math_phrases_measures import _tidy
+from academic_core.domain.circuits.mathlab.figuras_y_cuerpos import FIGURAS
+
+_V = r"(?:\d+(?:[.,]\d+)?(?:/\d+)?\s*\*?\s*(?:(?:√|sqrt)\(?\s*\d+\)?)?\s*(?:pi\b|π)?|(?:√|sqrt)\(?\s*\d+\)?|π|pi\b)"
+_NOUNS = (
+    (r"triangulo (?:rectangulo isosceles|isosceles rectangulo)", ""),                       # con otra fórmula: no
+    (r"triangulo equilatero", "triángulo equilátero"), (r"triangulo isosceles", "triángulo isósceles"), (r"triangulo rectangulo", "triángulo rectángulo"),
+    (r"hexagono(?: regular)?", "hexágono regular"), (r"piramide(?: recta| regular)? de base cuadrada|piramide cuadrangular(?: regular)?", "pirámide de base cuadrada"),
+    (r"prisma(?: recto)? de base cuadrada", "prisma de base cuadrada"), (r"circulo|circunferencia", "círculo"), (r"cuadrado", "cuadrado"), (r"rectangulo", "rectángulo"),
+    (r"rombo", "rombo"), (r"cubo", "cubo"), (r"esfera|bola", "esfera"), (r"cilindro", "cilindro"), (r"cono", "cono"),
+)
+_ALSO = {
+    "círculo": {"perimetro": "longitud", "superficie": "área", "longitud de la circunferencia": "longitud"}, "cubo": {"lado": "arista", "superficie": "área", "area total": "área"},
+    "triángulo isósceles": {"lados iguales": "lado igual", "altura sobre la base": "altura"}, "triángulo rectángulo": {"catetos": "cateto", "el otro cateto": "otro cateto"},
+    "rombo": {"diagonales": "diagonal", "la otra diagonal": "otra diagonal"}, "pirámide de base cuadrada": {"apotema": "altura de una cara", "arista de la base": "lado de la base", "lado": "lado de la base"},
+    "prisma de base cuadrada": {"arista de la base": "lado de la base", "lado": "lado de la base"},
+}
+_NOTHING = re.compile(
+    r"\b(?:un|una|unos|el|la|los|las|de|del|al|y|e|o|que|con|cuy[oa]s?|su|sus|es|son|sea|tiene|tienen|tenga|mide|miden|mida|vale|valen|si|cuanto|cuanta|cual|cuales|sabiendo|se|sabe|dato|datos|dad[oa]|sera|seran|"
+    r"halla\w*|calcul\w*|encuentr\w*|determin\w*|averigu\w*|di|dame|obten\w*|ocupa|hay|igual|a|entonces|cada|uno|en|figura|medidas?|longitud(?:es)?|valor|exacta?|exactamente|total|otro|otra)\b|[.,;:¿?=()]")
+
+
+def _names(figure: str) -> dict[str, str]:
+    """Cómo se puede llamar cada medida, sin acentos."""
+    f = FIGURAS[figure]
+    out = {plain(n): n for n in (*f.basicas.values(), *f.medidas)} | _ALSO.get(figure, {})
+    return out | ({"superficie": "área", "area total": "área"} if "área" in f.medidas else {})
+
+
+def _figures(g: dict) -> list[Guess]:
+    tidy = _tidy(re.sub(r"\s+", " ", plain(g["all"])).strip())
+    if tidy is None:
+        return []
+    t, unit = tidy
+    found = next(((name, m) for noun, name in _NOUNS if (m := re.search(rf"\b(?:{noun})\b", t))), None)
+    if not found or not found[0]:
+        return []
+    figure, noun = found
+    names = _names(figure)
+    t = re.sub(r"\bun[oa]? de (?:sus|los|las) (catetos?|diagonal(?:es)?)\b", r"\1", t)
+    t = re.sub(r"\b(catetos|diagonales)\b", lambda m: "cateto" if m[1] == "catetos" else "diagonal", t)
+    t = re.sub(r"\bcircunferencia (?=(?:que )?(?:mide|de longitud))", "circunferencia , longitud ", t)
+    t = re.sub(rf"\b(area|perimetro|volumen|superficie|longitud|diagonal|radio|diametro|lado|base|altura|arista|hipotenusa)( total| lateral)? (?:del?|de (?:un|una|el|la|este|dicho)) {noun[0]}\b", lambda m: f"{noun[0]} , {m[1]}{m[2] or ''}", t)
+    if m := re.search(rf"\b(cateto|diagonal)\b(?: (?:de|miden|que miden|son|valen|iguales a|=))* ({_V}) y ({_V})(?![\d.,]*\d)", t):      # «catetos 3 y 4»
+        t = f"{t[:m.start()]} {m[1]} {m[2]} {'otro cateto' if m[1] == 'cateto' else 'otra diagonal'} {m[3]} {t[m.end():]}"
+    t = t.replace(noun[0], " ", 1) if figure != "círculo" else re.sub(r"\b(?:circulo|circunferencia)\b", " ", t)
+    words = sorted(names, key=len, reverse=True)
+    data: dict[str, str] = {}
+    for word in words:
+        w = re.escape(word)
+        m = re.search(rf"\b{w}\b(?: (?:de|es|es de|mide|vale|igual a|es igual a|sea))* ?=? ?(?P<v>{_V})(?![\d/*^]|\s*[+*/^])", t) or re.search(rf"(?<![\d.,/])(?P<v>{_V}) de {w}\b", t)
+        if m:
+            name = names[word]
+            if name in data:
+                return []
+            data[name] = re.sub(r"\s+", "", m["v"]).replace(",", ".")
+            t = f"{t[:m.start()]} . {t[m.end():]}"
+    asked = []
+    for word in words:
+        if m := re.search(rf"\b{re.escape(word)}\b", t):
+            if names[word] not in asked:
+                asked.append(names[word])
+            t = f"{t[:m.start()]} , {t[m.end():]}"
+    if re.search(r"\d|π|\bpi\b", t) or _NOTHING.sub(" ", t).strip() or set(asked) & set(data) or len(data) != len(FIGURAS[figure].basicas):
+        return []
+    if not asked and set(data) <= set(FIGURAS[figure].basicas.values()):
+        return []                                             # solo la figura, sin pregunta ni nada que despejar
+    entry = {"calculo": "figura", "figura": figure, "datos": "; ".join(f"{k} = {v}" for k, v in data.items())} | ({"pide": asked[0]} if asked else {})
+    return [Guess("geometria", entry, f"Las medidas de {'una' if figure.split()[0] in ('esfera', 'pirámide') else 'un'} {figure} con los datos que hay" + (f", en {unit}" if unit else ""))]
+
+
+RULES = ((r"(?P<all>.*\b(?:triangulo (?:equilatero|isosceles|rectangulo)|hexagono|piramide|prisma|circulo|circunferencia|cuadrado|rectangulo|rombo|cubo|esfera|bola|cilindro|cono)\b.*)", _figures),)
+
+__all__ = ["RULES"]

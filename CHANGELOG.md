@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-25 — Matemáticas: problemas de examen con el enunciado entero, en la rama `ui/qml-base`
+
+- Sistemas en los que se cuentan cosas con nombre: puntos de un partido, entradas de cine, monedas, gallinas y conejos, aciertos y fallos (`math_phrases_counted_things.py`). La respuesta sale con su nombre. Si se cuenta con algo que el enunciado no dice (4 patas por conejo, ninguna pregunta en blanco) o no salen números enteros, se avisa junto al resultado.
+- Muestras de gente que hace algo bien o mal, y condiciones como «si el porcentaje es superior o igual al 10 %, el barrio es penalizado»; bolsas o cajas con algo dentro, una o muchas (`math_phrases_samples.py`).
+- Probabilidad total y Bayes cuando cada grupo se describe con una frase: «viven en la misma localidad» y «acuden desde fuera de la localidad».
+- PAU de Madrid: 38 apartados de 41 resueltos con su enunciado y 3 parciales. Pasan a resueltos UAM 1 a y 1 b, UCM 1, 4.2 a, 4.2 b y 5.1 b, y UAH 3 b, 5.1 a y 5.1 b. El 3 a de la UAH ya contaba como resuelto, pero la prueba lo traducía a una binomial: ahora pasa el enunciado.
+- Si falta o sobra un dato, o un número no se sabe a qué se refiere, no se propone nada.
+- Corregido: «distancia del punto (a, 0, 0) al plano…» tomaba el punto por una recta y contestaba otra cosa con el sello de verificado.
+- Letras en las coordenadas: distancia de (a, b) a una recta o un plano, proyección, recta por (0, a) y (b, 0) (`geometria_con_letras.py`). Puntos críticos de funciones de segundo grado en x, y con letras, con la clase según su signo (`criticos_con_letras.py`). Ecuaciones `a·|x| = b` y `|ax + b| = c` (`valor_absoluto_con_letras.py`).
+- Se entienden «halla a si a + 2 = 5», «una de cada veinte» y «por un radar pasan 200 coches».
+- Funciones a trozos: dónde valen 0 y cuántas veces, en toda la recta o en un intervalo, y si cumplen el teorema de Bolzano, con los valores en los extremos (`ceros_a_trozos.py`). Si alguna ecuación tiene infinitas soluciones, se pide un intervalo. La pendiente de eˣ en 0 ya sale 1 y no «ln(e)».
+- Tangentes paralelas a una recta cuando la función lleva una letra: el punto, la tangente y si la hay para cualquier valor de la letra.
+- Figuras y cuerpos: con los datos justos salen todas sus medidas, exactas y con decimales («un cono tiene 5 cm de radio y 13 cm de generatriz, calcula su volumen»). Catorce figuras en `figuras_y_cuerpos.py`. Si faltan o sobran datos, se mezclan unidades o hay dos figuras posibles, no se elige.
+- El valor de una letra para que unos vectores, rectas o planos sean perpendiculares, paralelos, coincidentes, dependientes o midan algo (`letra_en_vectores.py`). Posición de tres planos: punto, recta común, prisma, paralelos (`tres_planos.py`).
+- El mayor rectángulo con un vértice en el origen y el opuesto en una curva, o apoyado en el eje x bajo una curva simétrica; suma de los n primeros términos de una lista; distancia del origen a una recta o a un plano; «halla m para que el sistema no tenga solución».
+- El rango de una matriz con una letra se dice por casos («Si k = 2: rango 1. En los demás casos: rango 2»).
+- Dos o tres puntos: sale lo primero lo que se pide (mediatriz, baricentro, ortocentro, área, perímetro), «¿están alineados?» y la letra que los alinea (`math_phrases_points.py`).
+- Todas las razones de un ángulo desde una y su cuadrante, también del ángulo doble. Sin cuadrante se dan los dos casos (`razones_trigonometricas.py`).
+- La letra que hace que dos curvas encierren un área, con dos o tres cortes; cada valor se comprueba midiendo el área (`area_con_letra.py`). Con un cuarto corte, o si los cortes no salen con la letra dentro, se dice que no.
+- Cantidades que se duplican o triplican cada cierto tiempo, y años que tarda en doblarse un capital (`crecimiento_por_factor.py`).
+- Se entienden la velocidad media, «un extremo en x = 1 y otro en x = 3», «¿cuántas soluciones tiene…?», «sube un 10 % y luego baja un 10 %» y «expresa en radianes 135 grados». `1/(π/2)` se simplifica a `2/π` (`fraccion_de_pi.py`).
+- Pruebas nuevas: `test_mathlab_puntos_razones_y_crecimiento.py`, contra SymPy y decimales, `test_mathlab_figuras_letras_y_planos.py`, `test_mathlab_muestras_y_cosas_contadas.py`, contra SciPy, fracciones a mano y búsqueda entre enteros, y `test_mathlab_geometria_y_criticos_con_letras.py` y `test_mathlab_ceros_a_trozos_y_tangentes.py`, contra SymPy. Las letras no tienen ejercicio oficial.
+
 ## 2026-12-25 — Matemáticas: geometría con nombres, complejos con letras y más respuestas con letras, en la rama `ui/qml-base`
 
 - Puntos, rectas y planos con nombre, usados unos en otros: «sea t la recta paralela a s que pasa por C(1, 0, 0). Halla la distancia entre s y t» (`geometria_encadenada.py`, `math_phrases_named_geometry.py`). También un cubo con una cara en un plano y un vértice dado, y la recta que cierra un triángulo rectángulo con otras dos. En la PAU pasan a resueltos, con su enunciado, UCM 3 b1 y UAM 4.1 b, 4.2 a y 4.2 b, y UAH 1 b1 y 1 b2 pasan de no resueltos a parciales: 29 resueltos de 41, 10 parciales y 2 no resueltos.

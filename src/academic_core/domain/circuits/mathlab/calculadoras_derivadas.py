@@ -65,7 +65,7 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, {f"{letra} = {v}": f"se tocan en ({x}, {y})" for v, x, y in sale} or f"Ningún valor de {letra}", aproximado=None, sello=V.Seal(V.VERIFIED, "valor y pendiente en cada punto" if sale else "el sistema no tiene solución", ""))
     if isinstance(entrada, dict) and (recta := entrada.get("paralela") or entrada.get("perpendicular")):
         k = D.differentiate(_expresion_de(re.sub(r"^\s*y\s*=", "", str(recta)), "expr"), str(variables))
-        if mx.variables(k):
+        if str(variables) in mx.variables(k):
             raise C.error("BAD_INPUT", f"«{recta}» no es una recta")
         if entrada.get("perpendicular"):
             if mx.exact_value(k) == 0:
@@ -77,6 +77,10 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
     if isinstance(entrada, dict) and entrada.get("pendiente") not in (None, ""):
         from academic_core.domain.circuits.mathlab import valores_de_una_letra
 
+        k = mx.parse(str(entrada["pendiente"]))
+        if (mx.variables(expr) | mx.variables(k)) - {str(variables)}:
+            filas, _avisos = valores_de_una_letra.con_pendiente_y_letras(expr, str(variables), k, trace)
+            return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "la derivada en cada punto, con números en las letras", ""))
         puntos = valores_de_una_letra.con_pendiente(expr, str(variables), mx.parse(str(entrada["pendiente"])), trace)
         return _finalizar(peticion, trace, {f"({x}, {y})": f"tangente {recta}" for x, y, recta in puntos} or "Ningún punto", aproximado=None, sello=V.Seal(V.VERIFIED, "la derivada en cada punto" if puntos else "la derivada no llega a ese valor", ""))
     if isinstance(entrada, dict) and str(entrada.get("orden") or "").strip() in ("n", "N", "m", "k"):
@@ -364,6 +368,9 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
     if hecha != exacto:
         exacto = min((hecha, _presentable(hecha, Trace(), profunda=True)), key=lambda x: len(mx.text(x)))
     exacto = valores_exactos.sin_fraccion_abajo(exacto)
+    from academic_core.domain.circuits.mathlab import fraccion_de_pi
+
+    exacto = fraccion_de_pi.sin_pisos(exacto)
     if (hecho := _complejo_hecho(exacto)) is not None:
         trace.regla("simplificar.complejo", "se opera con i² = −1 y, si hay un cociente, se multiplica arriba y abajo por el conjugado de abajo")
         exacto = hecho
