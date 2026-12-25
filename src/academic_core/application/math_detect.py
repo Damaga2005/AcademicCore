@@ -392,7 +392,7 @@ def _asked_first(found: list[Guess], low: str) -> list[Guess]:
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
     try:
-        found = _asked_first(_any_order(text) or vat(text) or backwards(text), plain(text))
+        found = _asked_first(_any_order(text) or vat(text) or backwards(text), " ".join(plain(text).split()))
     except (ArithmeticError, ValueError):                     # «el 1/0 %», «2² oros», una llave sin cerrar: el dato no es un número, y no se adivina
         found = []
     if found and _PART.match(found[0].why):
