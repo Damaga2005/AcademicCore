@@ -252,22 +252,15 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
             matriz = texto.split("]", 1)[0].removeprefix("e^(At) = ") + "]"
             texto = cada | ({"Tipo": r.fases} if r.fases else {}) | {"Autovalores": r.autovalores, "e^(At)": matriz}
         if r.n == 2:
-            import math as _m
-
             from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+            from academic_core.domain.circuits.mathlab import retrato_de_fases
 
             Phi = [[Q.a_expr(c, t) for c in fila] for fila in r.exponencial]
-            series = []
-            for k in range(8):
-                x0 = (_m.cos(k * _m.pi / 4), _m.sin(k * _m.pi / 4))
-
-                def traza_xy(tv, comp, x0=x0):
-                    return sum(float(mvexpr_evaluacion_especiales.valor_real(Phi[comp][j], {t: tv})) * x0[j] for j in range(2))
-                pts = [(traza_xy(tv / 40, 0), traza_xy(tv / 40, 1)) for tv in range(121)]
-                pts = [(a, b) for a, b in pts if abs(a) < 1e6 and abs(b) < 1e6]
-                series.append(C.Serie(f"trayectoria {k + 1}", tuple(a for a, _ in pts),
-                                      tuple(b for _, b in pts)))
-            grafica = _ml8_grafica(series, "x₁", "x₂", f"plano de fases: {r.fases}")
+            curvas = retrato_de_fases.curvas(lambda tv: [[float(mvexpr_evaluacion_especiales.valor_real(c, {t: tv})) for c in fila] for fila in Phi],
+                                             max(abs(float(mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(v)), {}))) for fila in dato("A", "matriz") for v in fila))
+            series = [C.Serie(f"trayectoria {k + 1}", tuple(a for a, _ in c), tuple(b for _, b in c)) for k, c in enumerate(curvas)]
+            ejes = [str(v) for v in e["letras"]] if e.get("letras") else ["x₁", "x₂"]
+            grafica = _ml8_grafica(series, *ejes, f"plano de fases: {r.fases}")
     elif calculo == "oscilador":
         r = edo_oscilador_convolucion.oscilador(dato("m"), dato("b"), dato("k"), e.get("F"), e.get("x0"),
                          e.get("v0"), t, trace)

@@ -29,6 +29,7 @@ def _table() -> dict[str, tuple[Fraction, dict[str, int]]]:
     out |= {"kilo": out["kg"], "tonelada": (Fraction(10**6), {"M": 1}), "t": (Fraction(10**6), {"M": 1}), "ha": (Fraction(10**4), {"L": 2}), "hectarea": (Fraction(10**4), {"L": 2})}
     for names, s in ((("s", "segundo"), 1), (("min", "minuto"), 60), (("h", "hora"), 3600), (("dia",), 86400), (("semana",), 604800)):
         out |= dict.fromkeys(names, (Fraction(s), {"T": 1}))
+        out |= dict.fromkeys((f"{names[0]}2", f"{names[-1]} cuadrado"), (Fraction(s) ** 2, {"T": 2}))
     return out
 
 

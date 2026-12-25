@@ -11,11 +11,15 @@ from dataclasses import replace
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
+from academic_core.application.math_phrases_same_thing import same_thing
 from academic_core.application.math_phrases_sets import sets
 from academic_core.application.math_phrases_discrete_tools import tools
 from academic_core.application.math_phrases_money import money
 from academic_core.application.math_phrases_physics import physics
 from academic_core.application.math_phrases_subspaces import subspaces
+from academic_core.application.math_phrases_chance_in_short import bayes_symbols, chance_in_short
+from academic_core.application.math_phrases_classic_problems import classic_problems
+from academic_core.application.math_phrases_conics import conics
 from academic_core.application.math_phrases_equations_of_change import equations_of_change
 from academic_core.application.math_phrases_logic_and_graphs import logic_and_graphs
 from academic_core.application.math_phrases_statistics import statistics
@@ -76,6 +80,7 @@ def clean(text: str) -> str:
     t = re.sub(r"^L\s*\{(.+)\}$", r"transformada de laplace de \1", t)
     t = re.sub(r"(?<![\w'])([xszn])\s*\((?=[^()]*\1)", r"\1*(", t)                              # s(s+1) es s·(s+1); y(0) y f(x) se quedan
     t = re.sub(r"\blog_?2\s*\(", "log(2, ", t)
+    t = re.sub(r"\blog_?\(?(\d+)\)?\s*\((\d+(?:/\d+)?)\)", r"(ln(\2)/ln(\1))", t)                       # log₂(32), log_3(81): entre números
     t = re.sub(r"(\b(?:sen|sin|cos|tan|tg)\s*\(?\s*\d+(?:[.,]\d+)?)\s*grados\b", r"\1°", t, flags=re.IGNORECASE)
     t = re.sub(r"(?<![\w.,])\d{1,3}(?:\.\d{3})+(?=,\d)|(?<![\w.,])\d{1,3}(?:\.\d{3}){2,}(?![\w.,])", lambda m: m[0].replace(".", ""), t)      # 1.234,5 y 1.000.000
     t = re.sub(r"(?:°|º)\s*([CF])\b", lambda m: " celsius" if m[1] == "C" else " fahrenheit", t)      # 25 °C no es un ángulo
@@ -433,11 +438,13 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         mixed = re.sub(r"(?<![\d/.])(\d+) +(\d+) */ *(\d+)", r"(\1+\2/\3)", m[0])
         if mixed != m[0]:
             return [Guess("simplificar", clean(mixed), "Una cuenta con números mixtos: 3 1/2 es 3 + 1/2")]
+    if (other := same_thing(raw)) and (found := _detect(other)):
+        return found
     if found := by_hand(raw) or named_matrices(raw):
         return found
     if re.fullmatch(r"\s*[^\W\d_]\s*=\s*[\[({]\s*-?\d+(?:\s*,\s*-?\d+)+\s*[\])}]\s*", raw):      # A = [2,3]: un dato suelto, no 2,3 con decimales
         return []
-    if found := sets(raw, clean) or tools(raw, clean) or logic_and_graphs(raw, clean) or statistics(raw, clean) or money(raw, clean) or equations_of_change(raw, clean) or physics(raw, clean) or subspaces(raw, clean) or _locus(raw):
+    if found := sets(raw, clean) or tools(raw, clean) or logic_and_graphs(raw, clean) or statistics(raw, clean) or money(raw, clean) or equations_of_change(raw, clean) or bayes_symbols(raw) or physics(raw, clean) or subspaces(raw, clean) or _locus(raw):
         return found
     raw = re.sub(r"^\s*(?:resuelve |resolver |soluciona |integra )?(?:la )?(?:ecuaci[oó]n (?:diferencial )?(?:exacta|homog[eé]nea|lineal|separable|de variables separadas)|(?:un |el )?factor integrante (?:de|para))\s*:?\s*(?=.*(?:\bd[a-z]\b|['′]))", "", raw, flags=re.IGNORECASE)
     t = asked(clean(raw))
@@ -447,7 +454,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
     t = re.sub(r"(?<![a-zA-Z])([A-Zmkbcalr]|RC|LC)([yxviqu]'+)", lambda m: "*".join(m[1]) + "*" + m[2], t)      # my″ + ky = 0, Li′ + Ri = V
     t = re.sub(r"(?<![a-zA-Z])(\d*[xt](?:\^\d+|[²³])?)(y'+)", r"\1*\2", t)      # x²y″ + xy′: la y va aparte
     low = plain(t)
-    found = ode_system(asked(clean(raw))) or system(clean(raw.replace("\n", ";"))) or phrases(t) or named_objects(raw)
+    found = ode_system(asked(clean(raw))) or system(clean(raw.replace("\n", ";"))) or phrases(t) or classic_problems(raw, clean) or chance_in_short(raw, clean) or conics(raw, clean) or named_objects(raw)
     if found:
         return found
     if t.count("∫") > 1:                                     # una doble sin límites no es una primitiva

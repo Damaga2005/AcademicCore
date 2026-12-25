@@ -29,7 +29,7 @@ def divisores(n: object, trace: Trace) -> list[int]:
     return out
 
 
-def primos(n: object, trace: Trace) -> list[int]:
+def primos(n: object, trace: Trace, desde: object = None) -> list[int]:
     m = int(str(n))
     if not 2 <= m <= 2000:
         raise ValidationError("BAD_INPUT: entre 2 y 2000")
@@ -38,7 +38,10 @@ def primos(n: object, trace: Trace) -> list[int]:
         if vivo[p]:
             for k in range(p * p, m + 1, p):
                 vivo[k] = False
-    out = [k for k in range(2, m + 1) if vivo[k]]
+    a = 2 if desde in (None, "") else int(str(desde))
+    if a > m:
+        raise ValidationError("BAD_INPUT: el primer número tiene que ser el menor")
+    out = [k for k in range(max(a, 2), m + 1) if vivo[k]]
     if any(len(enteros.factorizacion(k)) != 1 or enteros.factorizacion(k)[k] != 1 for k in out):
         raise ValidationError("DISCREPANT: la criba deja un número compuesto")
     trace.regla("primos.criba", f"Se tachan los múltiplos de cada primo hasta √{m} ≈ {isqrt(m)}", why="un número compuesto tiene un divisor primo que no pasa de su raíz cuadrada")

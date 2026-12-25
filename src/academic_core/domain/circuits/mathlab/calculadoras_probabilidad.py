@@ -129,6 +129,10 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
             valor, exacto = todo[cual], {cual: str(todo[cual])} | {k: v for k, v in exacto.items() if k != cual}
         return _ok(peticion, trace, exacto, "probabilidad total exacta, complementario y "
                    "simulación sembrada del árbol", r.texto(), aproximado=float(valor))
+    if calculo == "coincidencias":                             # {"calculo": "coincidencias", "n": 23, "dias": 365}
+        from academic_core.domain.circuits.mathlab import coincidencias
+
+        return _finalizar(peticion, trace, coincidencias.calcula(e.get("n"), e.get("dias"), trace), sello=V.Seal(V.VERIFIED, "contando las listas posibles", "suponiendo todos los días igual de probables"))
     if calculo == "combinatoria":
         k = e.get("k")
         r = B.combinatoria(str(e["tipo"]), int(e["n"]), None if k is None else int(k), trace,
@@ -343,6 +347,8 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
                     + (f" = {probabilidad_intervalos.texto_exacto(ex)}" if ex is not None else "") + f" ≈ {valor:.10g}")
         _segundo_camino_suceso(d, I, Bc, valor, trace, peticion.semilla)
         texto = probabilidad_intervalos.texto_exacto(ex) if ex is not None and len(probabilidad_intervalos.texto_exacto(ex)) < 90 else None
+        if texto and len(texto) > 34 and re.fullmatch(r"\d+/\d+", texto):         # una fracción de veinte cifras no dice nada: con decimales, y la exacta en los pasos
+            texto = None
         if texto is None and d.tabla and Bc is None and _forma_tabla(d, I):
             texto = f"{_forma_tabla(d, I)} ≈ {valor:.10g}"
         exacto[e["suceso"]] = texto or f"{valor:.10g}"

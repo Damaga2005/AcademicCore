@@ -9,6 +9,8 @@ Incluye: Operaciones registradas en el contrato: evaluar, igualdad.
 
 from __future__ import annotations
 
+import re
+
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -40,6 +42,30 @@ def _evaluar(peticion: C.Peticion) -> C.Resultado:
         trace.metodo(f"decimal.{entrada['calculo']}", "Se escribe el mismo número de otra manera", why="un decimal que acaba o que se repite siempre es una fracción" if fraccion else "así se ve de un golpe el tamaño: el exponente dice cuántas cifras tiene")
         out = getattr(decimales_escritura, entrada["calculo"])(entrada.get("numero"), trace)
         return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "deshaciendo el cambio", "cuenta exacta, con fracciones"))
+    if isinstance(entrada, dict) and entrada.get("calculo") == "redondeo":
+        # {"calculo": "redondeo", "numero": "3.14159", "decimales": 2}, o "significativas": 3, o "truncar": true
+        from academic_core.domain.circuits.mathlab import decimales_escritura
+
+        trace = Trace()
+        trace.metodo("decimal.redondeo", "Se mira solo la parte que se quita", why="si es la mitad o más, el número de arriba queda más cerca")
+        out = decimales_escritura.redondeo(entrada.get("numero"), trace, entrada.get("decimales"), entrada.get("significativas"), bool(entrada.get("truncar")))
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "midiendo lo que se pierde", "cuenta exacta, con fracciones"))
+    if isinstance(entrada, dict) and entrada.get("calculo") == "tiempo":
+        # {"calculo": "tiempo", "segundos": [9900, 5400]}: se suman y se escriben en horas, minutos y segundos
+        partes = entrada.get("segundos")
+        if not isinstance(partes, (list, tuple)) or not partes or any(not re.fullmatch(r"-?\d{1,12}", str(v)) for v in partes):
+            raise C.error("BAD_INPUT", "los tiempos van en segundos enteros")
+        total = sum(int(str(v)) for v in partes)
+        if total < 0:
+            raise C.error("BAD_INPUT", "el tiempo que se quita es mayor")
+        trace = Trace()
+        trace.metodo("tiempo.sesenta", "Se pasa todo a segundos, se suma y se deshace", why="cada 60 segundos son un minuto y cada 60 minutos, una hora")
+        h, m, s = total // 3600, total % 3600 // 60, total % 60
+        if (h * 60 + m) * 60 + s != total:
+            raise C.error("DISCREPANT", "al deshacer no sale lo mismo")
+        trace.regla("tiempo.total", f"En total, {total} segundos")
+        texto = " ".join(p for p in (f"{h} h" if h else "", f"{m} min" if m else "", f"{s} s" if s else "") if p) or "0 s"
+        return _finalizar(peticion, trace, {"Tiempo": texto} | ({"En minutos": str(total // 60)} if total % 60 == 0 and h else {}), aproximado=None, sello=V.Seal(V.VERIFIED, "volviendo a pasar a segundos", ""))
     if isinstance(entrada, dict) and entrada.get("calculo") == "ordenar":
         from academic_core.domain.circuits.mathlab import orden_de_numeros
 

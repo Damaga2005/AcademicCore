@@ -914,9 +914,9 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
         elif calculo in ("divisores", "primos"):
             from academic_core.domain.circuits.mathlab import divisores_primos
 
-            valor = getattr(divisores_primos, calculo)(e["n"], trace)
+            valor = divisores_primos.divisores(e["n"], trace) if calculo == "divisores" else divisores_primos.primos(e["n"], trace, e.get("desde"))
             texto = ({f"Divisores de {e['n']}": ", ".join(map(str, valor)), "Cuántos": str(len(valor)), "Suman": str(sum(valor))} if calculo == "divisores"
-                     else {f"Primos hasta {e['n']}": ", ".join(map(str, valor)), "Cuántos": str(len(valor))})
+                     else {(f"Primos entre {e['desde']} y {e['n']}" if e.get("desde") else f"Primos hasta {e['n']}"): ", ".join(map(str, valor)) or "ninguno", "Cuántos": str(len(valor))})
         elif calculo == "division":
             a, b = int(str(e["a"])), int(str(e["b"]))
             if b == 0:

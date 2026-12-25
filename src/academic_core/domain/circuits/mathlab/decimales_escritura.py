@@ -91,4 +91,64 @@ def cientifica(texto: object, trace: Trace) -> dict[str, str]:
     return out
 
 
-__all__ = ["cientifica", "fraccion"]
+def redondeo(texto: object, trace: Trace, decimales: object = None, significativas: object = None, truncar: bool = False) -> dict[str, str]:
+    """El número con unas cifras: el 5 sube (alejándose del 0), como en clase. Decimales negativos: decenas, centenas…"""
+    v = _valor(*_lee(texto))
+    if (decimales is None) == (significativas is None):
+        raise ValidationError("BAD_INPUT: di con cuántos decimales o con cuántas cifras significativas")
+    try:
+        k = int(str(decimales if significativas is None else significativas))
+    except ValueError as e:
+        raise ValidationError("BAD_INPUT: las cifras se cuentan con un número entero") from e
+    if significativas is not None:
+        if not 1 <= k <= 60:
+            raise ValidationError("BAD_INPUT: entre 1 y 60 cifras significativas")
+        if v:
+            e = 0                                           # 10^e ≤ |v| < 10^(e+1)
+            while abs(v) >= Fraction(10) ** (e + 1):
+                e += 1
+            while abs(v) < Fraction(10) ** e:
+                e -= 1
+            k = k - 1 - e
+    if not -60 <= k <= 200:
+        raise ValidationError("BAD_INPUT: demasiadas cifras")
+    paso = Fraction(10) ** -k
+    n = abs(v) // paso
+    resto = abs(v) - n * paso
+    sube = not truncar and 2 * resto >= paso
+    r = (n + sube) * paso
+    if significativas is not None and v and r >= Fraction(10) ** (int(str(significativas)) - k):          # 0,0996 → 0,10: al subir hay una cifra más delante
+        k -= 1
+    if not (abs(abs(v) - r) * 2 <= paso or truncar and 0 <= abs(v) - r < paso):
+        raise ValidationError("DISCREPANT: el redondeo queda demasiado lejos")
+    trace.regla("decimal.redondeo", "Se quitan las cifras que siguen, sin mirar nada más" if truncar else f"Lo que se quita {'llega a la mitad o la pasa: la última cifra sube uno' if sube else 'no llega a la mitad: se quita sin más'}")
+    trace.verificacion("decimal.redondeo_cerca", "Lo que se pierde es menos que una unidad de la última cifra" if truncar else "Lo que se pierde no pasa de media unidad de la última cifra")
+    r = -r if v < 0 else r
+    if k > 0:
+        cifras = str(int(abs(r) * 10**k)).rjust(k + 1, "0")
+        texto_r = f"{'−' if r < 0 else ''}{cifras[:-k]},{cifras[-k:]}"
+    else:
+        texto_r = str(int(r)).replace("-", "−")
+    error = abs(v - r)
+    return {"Truncado" if truncar else "Redondeado": texto_r, "Se pierde": str(error) if error.denominator > 10**9 or not _acaba(error) else _coma(error)}
+
+
+def _acaba(v: Fraction) -> bool:
+    d = v.denominator
+    for p in (2, 5):
+        while d % p == 0:
+            d //= p
+    return d == 1
+
+
+def _coma(v: Fraction) -> str:
+    k = 0
+    while (v * 10**k).denominator != 1:
+        k += 1
+    if not k:
+        return str(v)
+    c = str(int(v * 10**k)).rjust(k + 1, "0")
+    return f"{c[:-k]},{c[-k:]}"
+
+
+__all__ = ["cientifica", "fraccion", "redondeo"]

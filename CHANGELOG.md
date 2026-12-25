@@ -2,6 +2,14 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- Los problemas de siempre, escritos como en clase: gallinas y conejos, dos grifos, trenes que se cruzan o se alcanzan, mezclas, la sombra de un árbol, un radio que se duplica, rebajas seguidas, cuántos términos hay que sumar y números de tres cifras. Si sobra un dato, no se propone nada.
+- Más problemas de clase: el precio antes de la rebaja, pisos con sótanos, sumar y restar horas, chicos y chicas en tanto por ciento, edades de padre e hijo, un móvil con aceleración, primos entre dos números.
+- Redondear y truncar a unos decimales o a unas cifras significativas (`evaluar`, cálculo `redondeo`). Logaritmos en otra base entre números: log₂(32).
+- Probabilidad en corto: piezas defectuosas en una caja, llegadas por hora (suponiendo una Poisson, y se dice), una prueba médica con los tres porcentajes en cualquier orden, Bayes con símbolos, cumpleaños que coinciden (`coincidencias.py`) y comités.
+- El plano de fases de un sistema se dibuja cerca del origen, hacia delante y hacia atrás en el tiempo: antes una curva que se iba a miles lo dejaba en una raya.
+- «Valor de la derivada de…», «pendiente de la recta tangente a…», «polinomio de Maclaurin de grado 4 de…» y «regla de L’Hôpital para…» se leen como sus otras formas (`math_phrases_same_thing.py`).
+- La elipse y la hipérbola por sus focos y un semieje, los vértices o la excentricidad, también giradas (`geometria`, cálculo `dos_focos`).
+- Una probabilidad que era una fracción de veinte cifras sale con decimales; la exacta queda en los pasos. En los sistemas con nombres, delante sale lo que se pregunta.
 - La ley de enfriamiento de Newton contada con palabras: la temperatura en un momento o cuánto se tarda en llegar a una (`enfriamiento_de_newton.py`). Poblaciones y precios que cambian un tanto por ciento cada año.
 - Los sistemas x′ = x + 2y, y′ = 2x + y dan primero cada incógnita, x(t) = C₁·e^(3t) + C₂·e^(−t), y luego la matriz (`solucion_general_de_un_sistema.py`). Se entienden «ecuación exacta…», «factor integrante de…», «teorema de Green con P = −y, Q = x en el círculo unidad» y «lim (1+1/n)^n».
 - Pedir a los números complejos un cálculo que no existe devolvía el mismo número como si fuera la respuesta; ahora se rechaza. La negación de «para todo x existe y…» se comprueba caso a caso, y varios datos de grafos y lógica tenían en pantalla el nombre de otro.

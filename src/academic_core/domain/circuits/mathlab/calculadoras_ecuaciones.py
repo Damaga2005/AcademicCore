@@ -60,7 +60,8 @@ def _resolver_sistema(peticion: C.Peticion) -> C.Resultado:
     lineas = r.lineas()
     nombres = entrada.get("nombres") if isinstance(entrada.get("nombres"), dict) else {}
     if nombres and len(r.parejas) == 1 and set(nombres) == set(r.incognitas) and len(set(nombres.values())) == len(nombres):
-        valores = {str(nombres[k]): v for k, v in zip(r.incognitas, r.parejas[0], strict=True)}
+        dadas = dict(zip(r.incognitas, r.parejas[0], strict=True))
+        valores = {str(n): dadas[k] for k, n in nombres.items()}                   # en el orden en que se pusieron los nombres: delante, lo que se pregunta
         avisos = (*r.avisos, *([str(entrada["se_supone"])] if entrada.get("se_supone") else []))
         if entrada.get("enteras") and any(not isinstance(v, expresiones_ast.Num) or v.value.denominator != 1 or v.value < 0 for v in valores.values()):
             avisos = (*avisos, "Se cuentan cosas enteras y aquí no salen números enteros y positivos: con esos datos no puede ser")

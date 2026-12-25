@@ -9,7 +9,8 @@
   ["Ejemplo", {"expr": "x^2", "valores": {"x": 3}}],
   ["Decimal en fracción", {"calculo": "fraccion", "numero": "0.1(6)"}],
   ["Notación científica", {"calculo": "cientifica", "numero": "0.00045"}],
-  ["Poner en orden", {"calculo": "ordenar", "numeros": ["1/2", "2/3", "3/5"]}]
+  ["Poner en orden", {"calculo": "ordenar", "numeros": ["1/2", "2/3", "3/5"]}],
+  ["Redondear", {"calculo": "redondeo", "numero": "3.14159", "decimales": 2}]
  ],
 "racional": [
   ["Ejemplo", {"expr": "(s^2-1)/(s-1)", "var": "s"}]
@@ -341,7 +342,8 @@
   ["Circunferencia por centro y radio", {"calculo": "centro_radio", "O": [1, 2], "radio": 3}],
   ["Parábola por foco y directriz", {"calculo": "foco_directriz", "foco": [0, 1], "directriz": "y = -1"}],
   ["Plano con condiciones", {"calculo": "construye", "que": "plano", "contiene": ["(1 + t, 1, 0)"], "paralelo": ["(t, t, 1)"]}],
-  ["Recta con condiciones", {"calculo": "construye", "que": "recta", "pasa": [[1, 2, 3]], "perpendicular": ["x + y + z = 1"]}]
+  ["Recta con condiciones", {"calculo": "construye", "que": "recta", "pasa": [[1, 2, 3]], "perpendicular": ["x + y + z = 1"]}],
+  ["Elipse por sus focos", {"calculo": "dos_focos", "F1": [3, 0], "F2": [-3, 0], "a2": 25}]
  ],
 "rn": [
   ["¿Abierto, cerrado, acotado?", {"calculo": "conjunto", "conjunto": ["x^2+y^2<=1", "y>=0"]}],
@@ -510,7 +512,8 @@
   ["Urna", {"calculo": "urna", "bolas": {"rojas": 3, "negras": 5}, "n": 2, "reemplazo": false, "suceso": {"tipo": "mismo"}}],
   ["Dados", {"calculo": "dados", "dados": 2, "que": "suma", "signo": ">", "valor": 9}],
   ["Una carta", {"calculo": "carta", "baraja": 40, "rasgos": ["as", "oros"], "junta": "o"}],
-  ["Números con unas cifras", {"calculo": "numeros", "cifras": [0, 1, 2, 3], "largo": 3, "repite": false, "condicion_final": "pares"}]
+  ["Números con unas cifras", {"calculo": "numeros", "cifras": [0, 1, 2, 3], "largo": 3, "repite": false, "condicion_final": "pares"}],
+  ["Cumpleaños que coinciden", {"calculo": "coincidencias", "n": 23, "dias": 365}]
  ],
 "variable_aleatoria": [
   ["Poisson", {"dist": "poisson", "parametros": {"lambda": 2}, "suceso": "P(X<=1)"}],

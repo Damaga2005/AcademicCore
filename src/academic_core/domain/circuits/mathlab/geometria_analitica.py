@@ -313,6 +313,28 @@ def foco_directriz(f: Punto, d: Lineal, trace: Trace) -> str:
     return suma([(x, v) for x, v in zip(k, ("x^2", "x*y", "y^2", "x", "y", ""), strict=True) if x]) + " = 0"
 
 
+def dos_focos(f: Punto, g: Punto, dos_a2: Fraction, trace: Trace) -> str:
+    """La ecuación de la elipse o la hipérbola de focos f y g con (2a)² = ``dos_a2``: (d₁² − d₂² − K)² = 4·K·d₂², que sale de d₁ ± d₂ = ±2a."""
+    if len(f) != 2 or len(g) != 2:
+        raise _mal("los focos llevan dos coordenadas")
+    lejos = escalar(menos(f, g), menos(f, g))
+    if not lejos:
+        raise _mal("los dos focos son el mismo punto: sería una circunferencia, y basta el centro y el radio")
+    if dos_a2 <= 0 or dos_a2 == lejos:
+        raise _mal("con esos datos no hay ni elipse ni hipérbola")
+    suma_ = dos_a2 > lejos
+    trace.regla("geometria.dos_focos", f"Los puntos cuya {'suma' if suma_ else 'diferencia'} de distancias a {escrito(f)} y a {escrito(g)} es 2a, con (2a)² = {dos_a2}", why="se pasa una de las raíces al otro lado y se eleva al cuadrado dos veces")
+    # d₁² − d₂² − K = l·x + m·y + n
+    l, m = -2 * (f[0] - g[0]), -2 * (f[1] - g[1])  # noqa: E741
+    n = escalar(f, f) - escalar(g, g) - dos_a2
+    K4 = 4 * dos_a2
+    k = [l * l - K4, 2 * l * m, m * m - K4, 2 * l * n + 2 * K4 * g[0], 2 * m * n + 2 * K4 * g[1], n * n - K4 * escalar(g, g)]
+    primero = next(x for x in k if x)                       # con enteros sin factor común y el primero positivo: 16x² + 25y² − 400 = 0
+    por = Fraction(math.lcm(*(x.denominator for x in k)), math.gcd(*(int(x * math.lcm(*(y.denominator for y in k))) for x in k))) * (1 if primero > 0 else -1)
+    k = [x * por for x in k]
+    return suma([(x, v) for x, v in zip(k, ("x^2", "x*y", "y^2", "x", "y", ""), strict=True) if x]) + " = 0"
+
+
 def cuatro_puntos(a: Punto, b: Punto, c: Punto, d: Punto, trace: Trace) -> dict[str, str]:
     if {len(p) for p in (a, b, c, d)} != {3}:
         raise _mal("los cuatro puntos llevan tres coordenadas")

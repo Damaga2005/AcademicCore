@@ -84,3 +84,22 @@ def test_an_unknown_complex_operation_is_refused():
     with pytest.raises(Exception, match="cálculo desconocido|BAD_INPUT"):
         r = solve("complejo", {"calculo": "logaritmo", "z": "-1"})
     assert r is None
+
+
+@pytest.mark.parametrize("A", [[[1, 2], [2, 1]], [[0, -1], [1, 0]], [[1, 1], [0, 1]], [[-1, -5], [5, -1]], [[0, 0], [0, 0]], [[40, 0], [0, -30]]])
+def test_the_phase_portrait_stays_near_the_origin_and_follows_the_field(A):
+    from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales as E
+    from academic_core.domain.circuits.mathlab.retrato_de_fases import LADO, curvas
+
+    phi = [[Q.a_expr(c, "t") for c in row] for row in sistema(A).exponencial]
+    lines = curvas(lambda t: [[float(E.valor_real(c, {"t": t})) for c in row] for row in phi], max(abs(v) for row in A for v in row))
+    assert len(lines) == 8
+    for line in lines:
+        assert all(abs(x) <= LADO + 1e-9 and abs(y) <= LADO + 1e-9 for x, y in line)
+        for (x, y), (u, v) in zip(line, line[1:]):          # cada trocito va en la dirección de A·x
+            mx, my = (x + u) / 2, (y + v) / 2
+            fx, fy = A[0][0] * mx + A[0][1] * my, A[1][0] * mx + A[1][1] * my
+            step, field = math.hypot(u - x, v - y), math.hypot(fx, fy)
+            if step > 1e-6:
+                assert ((u - x) * fx + (v - y) * fy) / (step * field) > 0.999

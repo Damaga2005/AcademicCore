@@ -29,23 +29,27 @@ _ASKS = (
     (r"(?:que |la )?aceleracion", "FM", "{F}/{M}", "En m/s²: a = F/m"),
     (r"(?:que |la )?aceleracion(?: media)?", "TV", "{V}/{T}", "En m/s²: a = v/t, saliendo parado"),
     (r"(?:cuanto pesa|peso|que peso tiene)", "M", f"{{M}}*{_G}", "En newtons: P = m·g, con g = 9,8 m/s²"),
+    (r"(?:trabajo|energia(?: potencial)?(?: elastica)?)(?= .*muelle)", "KL", "1/2*{K}*{L}^2", "En julios: W = ½·k·x², desde que el muelle está sin estirar"),
     (r"trabajo", "FL", "{F}*{L}", "En julios: W = F·d, con la fuerza en la dirección en que se mueve"),
     (r"potencia", "ET", "{E}/{T}", "En vatios: P = W/t"),
     (r"presion", "FS", "{F}/{S}", "En pascales: p = F/S"),
     (r"densidad", "MO", "{M}/{O}", "En kg/m³: ρ = m/V"),
     (r"(?:periodo|cuanto tarda en oscilar)(?: de oscilacion)?(?= .*pendulo)", "L", f"2*pi*sqrt({{L}}/{_G})", "En segundos: T = 2π·√(L/g), para oscilaciones pequeñas y con g = 9,8 m/s²"),
     (r"periodo(?: de oscilacion)?(?= .*muelle)", "KM", "2*pi*sqrt({M}/{K})", "En segundos: T = 2π·√(m/k)"),
+    (r"(?:que |la |cuanta )?(?:distancia|espacio)(?: que)?(?: ha)? recorr(?:e|ido|era)", "ATV", "{V}*{T} + 1/2*{A}*{T}^2", "En metros: x = v₀·t + ½·a·t²"),
+    (r"(?:que |la |cual es la |con que )?velocidad(?: final| lleva| tiene| tendra| alcanza)+", "ATV", "{V} + {A}*{T}", "En m/s: v = v₀ + a·t"),
+    (r"(?:que |la |hasta que |cual es la )?altura maxima(?: alcanza)?", "V", f"{{V}}^2/(2*{_G})", "En metros: h = v²/(2g), sin aire y con g = 9,8 m/s²"),
     (r"(?:cae|cayendo|se deja caer|se suelta)(?=.*(?:cuanto (?:tiempo )?tarda|que tiempo tarda))", "L", f"sqrt(2*{{L}}/{_G})", "En segundos: t = √(2h/g), saliendo parado, sin aire y con g = 9,8 m/s²"),
     (r"(?:cae|cayendo|se deja caer|se suelta)(?=.*(?:que velocidad|con que velocidad))", "L", f"sqrt(2*{_G}*{{L}})", "En m/s: v = √(2·g·h), saliendo parado, sin aire y con g = 9,8 m/s²"),
 )
-_OTHER = re.compile(r"\b(?:un[oa]?|el|la|los|las|de|del|a|al|en|con|desde|por|que|se|es|si|tiene|y|calcula|halla|cual|cuanto|cuanta|tiempo|tarda|suelo|llega|llegar|toca|tocar|velocidad|impacta|cuerpo|objeto|piedra|pelota|bola|coche|moto|persona|caja|bloque|altura|"
+_OTHER = re.compile(r"\b(?:sale|parte|inicial|constante|acelera|aceleracion|movil|tren|recorre|hacia arriba|lanza|lanzada|lanzado|verticalmente|cabo|segundos|como|maxima|alcanza|un[oa]?|para|estirar|comprimir|estirarlo|comprimirlo|longitud|constante|k(?= ?=)|el|la|los|las|de|del|a|al|en|con|desde|por|que|se|es|si|tiene|y|calcula|halla|cual|cuanto|cuanta|tiempo|tarda|suelo|llega|llegar|toca|tocar|velocidad|impacta|cuerpo|objeto|piedra|pelota|bola|coche|moto|persona|caja|bloque|altura|"
                     r"masa|va|mueve|movil|pendulo|simple|longitud|largo|muelle|constante|mide|pesa|aplicar|aplica|sobre|para|fuerza|hace|realiza|realizado|lo|mueve|ocupa|superficie|volumen|como|alcanza|pasa|parado|reposo|partiendo|mover|recorre|recorrer|metros|durante|una)\b")
 
 
 def physics(raw: str, clean) -> list[Guess]:  # noqa: ARG001 - la misma forma que las otras lecturas del texto original
     t = re.sub(r"\s+", " ", plain(raw).replace("²", "2").replace("³", "3").replace("^", "")).strip()
     found = list(_QUANTITY.finditer(t))
-    if not found or len(found) > 2:
+    if not found or len(found) > 3:
         return []
     values = {_UNIT[m[2]][0]: (num(m[1]), Fraction(_UNIT[m[2]][1])) for m in found}
     if len(values) != len(found):

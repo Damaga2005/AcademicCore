@@ -23,6 +23,8 @@ OF = {
     ("resolver", "desde"): "Entre", ("resolver", "hasta"): "Y", ("vectores", "coeficientes"): "Número delante de cada vector", ("geometria", "D"): "Punto D", ("geometria", "O"): "Centro", ("geometria", "radio"): "Radio", ("geometria", "foco"): "Foco", ("geometria", "directriz"): "Directriz",
     ("discreta", "cuantificadores"): "Para todo (∀) y existe (∃), en orden", ("discreta", "matriz"): "Lo que se afirma", ("discreta", "parejas"): "Parejas", ("discreta", "conjunto"): "Conjunto", ("discreta", "forma"): "Forma normal", ("discreta", "sistema"): "Monedas que hay",
     ("grafo", "origen"): "Desde el punto", ("grafo", "destino"): "Hasta el punto", ("modular", "signo"): "Cuenta", ("aproximar", "con"): "Aproximar con", ("vae", "x_rec"): "Reconstrucción", ("ml_avanzado", "x_rec"): "Reconstrucción",
+    ("evaluar", "decimales"): "Decimales", ("evaluar", "significativas"): "Cifras significativas", ("evaluar", "truncar"): "Cortar sin redondear",
+    ("evaluar", "segundos"): "Tiempos, en segundos", ("modular", "desde"): "Desde", ("probabilidad", "dias"): "Días del año", ("geometria", "F1"): "Un foco", ("geometria", "F2"): "El otro foco", ("geometria", "a2"): "Semieje a, al cuadrado",
     ("porcentajes", "inicial"): "Al principio", ("porcentajes", "ambiente"): "Temperatura del ambiente", ("porcentajes", "momento"): "En el momento", ("porcentajes", "temperatura"): "Está a", ("porcentajes", "tiempo"): "Tiempo por el que se pregunta", ("edo", "letras"): "Nombre de cada incógnita",
     ("lineal", "t"): "Número o letra que multiplica a A",
     ("vectorial", "r"): "Curva, por componentes", ("vectorial", "t0"): "En el punto", ("geometria", "m"): "Pendiente",
