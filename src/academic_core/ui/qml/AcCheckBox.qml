@@ -15,5 +15,5 @@ CheckBox {
         border.color: root.visualFocus ? Theme.accent : root.checked ? Theme.success_ink : Theme.border_control
         AcText { anchors.centerIn: parent; visible: root.checked; text: "✓"; color: Theme.card; font.pixelSize: 12 }
     }
-    contentItem: AcText { leftPadding: 26; text: root.text; verticalAlignment: Text.AlignVCenter }
+    contentItem: AcText { leftPadding: 26; text: root.text; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap }
 }

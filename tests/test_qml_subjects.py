@@ -364,7 +364,7 @@ def test_front_page_geometry_matches_the_mockup(screen, core):
 
 
 @pytest.mark.parametrize("theme", [{}, {"mode": "dark", "contrast": "high"}])
-@pytest.mark.parametrize("width", [1440, 800, 480])
+@pytest.mark.parametrize("width", [1440, 800, 480, 390])
 def test_nothing_overflows(screen, core, width, theme):
     _full(core)
     widget, nav = screen(width=width, **theme)

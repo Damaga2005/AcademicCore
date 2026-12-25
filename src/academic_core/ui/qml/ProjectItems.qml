@@ -62,9 +62,9 @@ GridLayout {
                             AcText { Layout.fillWidth: true; text: line.modelData.title; font.pixelSize: 13; font.weight: Font.Medium; wrapMode: Text.WordWrap }
                             AcText { visible: text !== ""; Layout.fillWidth: true; text: line.modelData.note; font.pixelSize: 12; color: Theme.error_ink; wrapMode: Text.WordWrap }
                             AcLink { objectName: "toNotebook"; visible: line.modelData.mistakes; text: "Cuaderno de errores"; Accessible.name: "Ver " + line.modelData.title + " en el cuaderno de errores"; onClicked: { notebook.showExercise(line.modelData.index); nav.go("errors") } }
-                            AcText { Layout.fillWidth: true; text: (root.roomy ? "" : line.modelData.kind + " · ") + "ref. " + line.modelData.ref + " · sha256 " + line.modelData.sha; font.pixelSize: 12; color: Theme.tertiary; elide: Text.ElideRight }
+                            AcText { Layout.fillWidth: true; text: (root.roomy ? "" : line.modelData.kind + " · ") + (root.width >= 340 ? "" : line.modelData.day + " · ") + "ref. " + line.modelData.ref + " · sha256 " + line.modelData.sha; font.pixelSize: 12; color: Theme.tertiary; elide: Text.ElideRight }
                         }
-                        AcText { text: line.modelData.day; font.pixelSize: 13; color: Theme.secondary }
+                        AcText { visible: root.width >= 340; text: line.modelData.day; font.pixelSize: 13; color: Theme.secondary }
                         AcButton { objectName: "openItem"; small: true; text: "Ver"; Accessible.name: "Ver " + line.modelData.title; onClicked: { viewer.title = line.modelData.title; body.text = board.itemText(line.modelData.index); viewer.open() } }
                         AcLink { objectName: "removeItem"; text: "×"; color: Theme.tertiary; Accessible.name: "Quitar " + line.modelData.title; onClicked: { remove.target = line.modelData; remove.open() } }
                     }

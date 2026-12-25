@@ -153,7 +153,8 @@ AcFormDialog {
         width: parent.width
         spacing: 12
         AcText { width: parent.width; text: "En Atenea: Calendario → Importar o exportar calendarios → Exportar. Guarda el fichero .ics y elígelo aquí. La app no se conecta a internet."; font.pixelSize: 13; color: Theme.secondary; wrapMode: Text.WordWrap }
-        Row {
+        Flow {
+            width: parent.width
             spacing: 8
             AcButton { text: "Elegir fichero .ics…"; onClicked: agenda.chooseIcs() }
             AcButton { text: "Exportar mi calendario…"; onClicked: agenda.exportIcs() }

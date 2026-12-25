@@ -18,10 +18,12 @@ PageFlick {
         columns: root.width >= 560 ? 2 : 1
         rowSpacing: 10
         AcText { Layout.fillWidth: true; text: "Ejercicios"; font.pixelSize: 26; font.weight: Font.Bold; Accessible.role: Accessible.Heading; Accessible.name: text }
-        Row {
+        Flow {
+            Layout.preferredWidth: make.visible ? make.width + 8 + start.width : start.width
+            Layout.maximumWidth: root.width
             spacing: 8
-            AcButton { objectName: "make"; visible: drill.subject !== ""; text: "Generar ejercicio"; onClicked: maker.open() }
-            AcButton { objectName: "start"; text: "▶ Empezar con estos"; kind: "primary"; enabled: drill.canStart; onClicked: drill.start() }
+            AcButton { id: make; objectName: "make"; visible: drill.subject !== ""; text: "Generar ejercicio"; onClicked: maker.open() }
+            AcButton { id: start; objectName: "start"; text: "▶ Empezar con estos"; kind: "primary"; enabled: drill.canStart; onClicked: drill.start() }
         }
     }
     Item { width: 1; height: 16 }

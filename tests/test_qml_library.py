@@ -588,7 +588,7 @@ def _full(core, folder):  # noqa: F811
 
 
 @pytest.mark.parametrize("theme", [{}, {"mode": "dark"}, {"mode": "dark", "contrast": "high"}], ids=["light", "dark", "contrast"])
-@pytest.mark.parametrize("width", [1440, 1100, 800, 480])
+@pytest.mark.parametrize("width", [1440, 1100, 800, 480, 390])
 def test_nothing_overflows(screen, core, folder, width, theme):  # noqa: F811
     f = _full(core, folder)
     widget, nav = screen("learn/library", width, **theme)

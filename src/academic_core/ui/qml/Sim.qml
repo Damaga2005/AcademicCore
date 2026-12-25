@@ -56,7 +56,7 @@ PageFlick {
                 clip: true
                 interactive: contentWidth > width
                 flickableDirection: Flickable.HorizontalFlick
-                AcSegmented { id: tabs; objectName: "simTabs"; controlled: true; model: sim.kinds.map(k => k.text); currentIndex: sim.kinds.findIndex(k => k.id === root.v.kind); onCurrentIndexChanged: strip.reveal(); onPicked: index => sim.setKind(sim.kinds[index].id) }
+                AcSegmented { id: tabs; objectName: "simTabs"; room: strip.width >= 700 ? strip.width : 0; controlled: true; model: sim.kinds.map(k => k.text); currentIndex: sim.kinds.findIndex(k => k.id === root.v.kind); onCurrentIndexChanged: strip.reveal(); onPicked: index => sim.setKind(sim.kinds[index].id) }
             }
             Flow {
                 width: parent.width
@@ -77,7 +77,7 @@ PageFlick {
                 width: parent.width
                 active: root.v.ready
                 opacity: sim.busy ? 0.6 : 1
-                source: ({"op": "SimPoint.qml", "dc": "SimSweep.qml", "ac": "SimBode.qml", "tr": "SimScope.qml", "mc": "SimSpread.qml", "par": "SimFamily.qml"})[root.v.kind]
+                source: ({"op": "SimPoint.qml", "dc": "SimSweep.qml", "ac": "SimBode.qml", "tr": "SimScope.qml", "mc": "SimSpread.qml", "par": "SimFamily.qml", "gate": "SimGate.qml"})[root.v.kind]
             }
             Column {
                 visible: root.v.error === ""

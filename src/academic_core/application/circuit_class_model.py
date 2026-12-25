@@ -21,7 +21,7 @@ _MOST_SWEPT = 250
 _MOST = 2000                                                               # combinaciones que se prueban sin esperar demasiado
 
 
-def _amount(v: Fraction | None, unit: str) -> str:
+def amount(v: Fraction | None, unit: str) -> str:
     if v is None:
         return "—"
     d = G.Decimal(v.numerator) / G.Decimal(v.denominator)
@@ -37,6 +37,12 @@ def _fraction(text: str, what: str, zero: bool = False) -> Fraction:
     if v < 0 or (v == 0 and not zero):
         raise RigError(f"{what} tiene que ser mayor que cero" if not zero else f"{what} no puede ser negativa")
     return Fraction(v)
+
+
+def still(r: G.Rig) -> list[K.Line]:
+    """El circuito en continua, sin contarlo: condensadores fuera, bobinas en corto y sin las fuentes que solo unía un condensador."""
+    left = [replace(x, ref=f"V_{x.ref}", kind="V", tail="0") if x.kind == "L" else x for x in r.lines if x.kind != "C"]
+    return [x for x in left if x.kind != "V" or not _alone(x, left)]
 
 
 def _quiet(t) -> list[K.Line]:
@@ -58,7 +64,7 @@ def _alone(x: K.Line, lines: list[K.Line]) -> bool:
     return any(not K.is_ground(n) and sum(n in y.nodes for y in lines) == 1 for n in x.nodes)
 
 
-def _models(circuit, name, written: dict) -> tuple[dict, dict, dict]:
+def models_of(circuit, name, written: dict) -> tuple[dict, dict, dict]:
     """``(modelos, β de cada transistor, lo que se ha usado)``; β, si no se escribe, la de cada transistor."""
     from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
     from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos
@@ -85,7 +91,7 @@ def fields(lines: list[K.Line]) -> list[dict]:
     return [{"id": k, "name": n, "unit": u} for k, n, u, _s in NUMBERS if k != "vd" or diodes]
 
 
-def _of_whom(betas: dict, asked: dict) -> str:
+def of_whom(betas: dict, asked: dict) -> str:
     return "" if asked["beta"] else "Con β en blanco se usa la del modelo: " + ", ".join(f"{r}, {_plain(b)}" for r, b in betas.items()) + "."
 
 
@@ -94,29 +100,29 @@ def _need(said: str, model, state: str, value: Fraction | None) -> tuple[str, st
     def back(limit) -> Fraction | None:
         return None if value is None else Fraction(limit) - value
     if said == "I_B":
-        return f"I_B = {_amount(value, 'A')}", "I_B ≥ 0"
+        return f"I_B = {amount(value, 'A')}", "I_B ≥ 0"
     if said == "I_C":
-        return f"I_C = {_amount(value, 'A')}", "I_C ≥ 0"
+        return f"I_C = {amount(value, 'A')}", "I_C ≥ 0"
     if said.startswith("V_CE"):
         v = None if value is None else value + Fraction(model.vce_sat)
-        return f"V_CE = {_amount(v, 'V')}", f"V_CE ≥ {_amount(Fraction(model.vce_sat), 'V')}"
+        return f"V_CE = {amount(v, 'V')}", f"V_CE ≥ {amount(Fraction(model.vce_sat), 'V')}"
     if said.startswith("V_BE"):
-        return f"V_BE = {_amount(back(model.vbe_on), 'V')}", f"V_BE ≤ {_amount(Fraction(model.vbe_on), 'V')}"
+        return f"V_BE = {amount(back(model.vbe_on), 'V')}", f"V_BE ≤ {amount(Fraction(model.vbe_on), 'V')}"
     if said.startswith("V_BC"):
-        return f"V_BC = {_amount(back(model.vbc_umbral), 'V')}", f"V_BC ≤ {_amount(model.vbc_umbral, 'V')}"
+        return f"V_BC = {amount(back(model.vbc_umbral), 'V')}", f"V_BC ≤ {amount(model.vbc_umbral, 'V')}"
     if said.startswith("β"):
-        return f"β·I_B − I_C = {_amount(value, 'A')}", "I_C ≤ β·I_B"
+        return f"β·I_B − I_C = {amount(value, 'A')}", "I_C ≤ β·I_B"
     if said.startswith("Vγ"):
-        return f"V = {_amount(back(model.vgamma), 'V')}", f"V ≤ {_amount(Fraction(model.vgamma), 'V')}"
+        return f"V = {amount(back(model.vgamma), 'V')}", f"V ≤ {amount(Fraction(model.vgamma), 'V')}"
     if said.startswith("V(A)"):
-        return f"V = {_amount(None if value is None else value - model.vz, 'V')}", f"V ≥ −{_amount(Fraction(model.vz), 'V')}"
-    return (f"I = {_amount(value, 'A')}", "I ≥ 0") if state == "ON" else (f"I inversa = {_amount(value, 'A')}", "I inversa ≥ 0")
+        return f"V = {amount(None if value is None else value - model.vz, 'V')}", f"V ≥ −{amount(Fraction(model.vz), 'V')}"
+    return (f"I = {amount(value, 'A')}", "I ≥ 0") if state == "ON" else (f"I inversa = {amount(value, 'A')}", "I inversa ≥ 0")
 
 
 def _swap(t, ref: str, model, state: str) -> None:
     """Cuenta por qué se cambia la pieza en ese estado."""
     if hasattr(model, "beta"):
-        p, vbe, vce = model.polaridad == "PNP", _amount(Fraction(model.vbe_on), "V"), _amount(Fraction(model.vce_sat), "V")
+        p, vbe, vce = model.polaridad == "PNP", amount(Fraction(model.vbe_on), "V"), amount(Fraction(model.vce_sat), "V")
         be, ce = ("V_EB", "V_EC") if p else ("V_BE", "V_CE")
         gain = f"{_plain(model.beta)}·I_B"
         sub = {"kind": "model", "form": {"CORTE": "cut", "ACTIVA": "active", "SATURACION": "sat"}[state], "vbe": vbe, "vce": vce, "gain": gain, "p": p}
@@ -125,10 +131,10 @@ def _swap(t, ref: str, model, state: str) -> None:
                      "SATURACION": (f"{be} = {vbe} y {ce} = {vce}", "Se supone saturado: conducen las dos uniones. El colector ya no sigue a la base: su corriente la pone el circuito.")}[state]
         t.add(f"{ref}: {NAMES[state]}", why, ref=ref, was="transistor bipolar", becomes=text, rule="TR-PW-2", sub=sub)
         return
-    drop = _amount(Fraction(model.vgamma), "V")
+    drop = amount(Fraction(model.vgamma), "V")
     sub, text, why = {"ON": ({"kind": "two", "as": "V", "name": f"V_D ({ref})", "value": drop}, f"una fuente de {drop}", "Se supone que conduce: en conducción cae siempre casi lo mismo."),
                       "OFF": ({"kind": "open", "value": "cortado"}, "abierto", "Se supone cortado: no deja pasar corriente."),
-                      "BRK": ({"kind": "two", "as": "V", "name": f"−V_Z ({ref})", "value": f"−{_amount(Fraction(model.vz), 'V')}"}, f"una fuente de {_amount(Fraction(model.vz), 'V')} al revés", "Se supone en ruptura: el zéner mantiene su tensión en inversa.")}[state]
+                      "BRK": ({"kind": "two", "as": "V", "name": f"−V_Z ({ref})", "value": f"−{amount(Fraction(model.vz), 'V')}"}, f"una fuente de {amount(Fraction(model.vz), 'V')} al revés", "Se supone en ruptura: el zéner mantiene su tensión en inversa.")}[state]
     t.add(f"{ref}: {NAMES[state]}", why, ref=ref, was="diodo", becomes=text, rule="TR-PW-2", sub=sub)
 
 
@@ -140,8 +146,8 @@ def tell(t) -> None:
     t.rig = G.load(t.r, [], text=K.write(lines, t.r.extra))
     t.back = {v.upper(): k for k, v in t.rig.renamed.items()}
     circuit = t.rig.circuit
-    models, betas, asked = _models(circuit, t.ref, t.asked)
-    t.story.choices |= {"numbers": fields(t.r.lines), "beta": _of_whom(betas, asked)}
+    models, betas, asked = models_of(circuit, t.ref, t.asked)
+    t.story.choices |= {"numbers": fields(t.r.lines), "beta": of_whom(betas, asked)}
     t.story.asked |= asked
     states = {t.ref(r): (estados_bjt(m) if hasattr(m, "beta") else _estados_de(m)) for r, m in models.items()}
     t.story.choices["pieces"] = [{"ref": r, "rows": [{"id": "", "text": "Que lo busque"}, *({"id": s, "text": NAMES[s][0].upper() + NAMES[s][1:]} for s in there)]} for r, there in states.items()]
@@ -168,7 +174,7 @@ def tell(t) -> None:
     except ModeloInconsistente as exc:
         raise RigError("Con esa suposición el circuito no tiene solución: quedan fuentes enfrentadas o una parte al aire. Prueba otro estado") from exc
     good = tried.vale
-    volts = {n: _amount(v, "V") for n, v in tried.tensiones.items() if not K.is_ground(n)}
+    volts = {n: amount(v, "V") for n, v in tried.tensiones.items() if not K.is_ground(n)}
     t.story.steps.append(Step("Se resuelve y se comprueba", "Todo lo supuesto se cumple." if good else "Algo de lo supuesto no se cumple: hay que cambiar ese estado y repetir.", subs=dict(t.subs), volts=volts))
     by_ref = {r.upper(): m for r, m in models.items()}
     rows = []
@@ -179,7 +185,7 @@ def tell(t) -> None:
         rows.append([t.ref(r), NAMES[tried.estados[r]], out, need, "—" if value is None else "✓ se cumple" if value >= 0 else "✗ no se cumple"])
     tables = [{"title": "¿Se cumple lo supuesto?", "heads": ["", "Supuesto", "Sale", "Tiene que ser", ""], "rows": rows},
               {"title": "Punto de trabajo" if good else "Lo que saldría", "heads": ["", "I_B", "I_C", "V_BE", "V_CE"],
-               "rows": [[t.ref(r), _amount(q.ib, "A"), _amount(q.ic, "A"), _amount(q.vbe, "V"), _amount(q.vce, "V")] for r, q in tried.bjt.items()]}]
+               "rows": [[t.ref(r), amount(q.ib, "A"), amount(q.ic, "A"), amount(q.vbe, "V"), amount(q.vce, "V")] for r, q in tried.bjt.items()]}]
     if any(m.polaridad == "PNP" for m in models.values() if hasattr(m, "beta")):
         t.story.notes.append("En los PNP, las tensiones de la tabla son V_EB y V_EC, y las corrientes, las que salen por la base y el colector.")
     if found and found.alternativas:
@@ -213,35 +219,32 @@ def sweep(r: G.Rig, ref: str, probes: list[str], lo, hi, written: dict) -> dict:
     """La característica por tramos de cada tensión en ``probes`` frente a la fuente ``ref``: sus tramos y, si es un inversor, sus niveles."""
     from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     from academic_core.domain.circuits.circuits.tramos import ModeloInconsistente, _estados_de
-    from academic_core.domain.circuits.circuits.tramos_bjt import caracteristica_bjt, consumo_estatico, estados_bjt, niveles_logicos
-    still = [replace(x, ref=f"V_{x.ref}", kind="V", tail="0") if x.kind == "L" else x for x in r.lines if x.kind != "C"]
-    still = [x for x in still if x.kind != "V" or not _alone(x, still)]
-    if all(x.ref != ref for x in still):
+    from academic_core.domain.circuits.circuits.tramos_bjt import caracteristica_bjt, consumo_estatico, estados_bjt, fan_out, niveles_logicos
+    lines = still(r)
+    if all(x.ref != ref for x in lines):
         raise RigError(f"{ref} solo está unida por un condensador: en continua no manda en nada")
-    rig = G.load(r, [], text=K.write(still, r.extra))
+    rig = G.load(r, [], text=K.write(lines, r.extra))
     back = {v.upper(): k for k, v in rig.renamed.items()}
 
     def name(engine: str) -> str:
         return back.get(engine.upper(), engine)
-    models, betas, asked = _models(rig.circuit, name, written)
+    models, betas, asked = models_of(rig.circuit, name, written)
     many = 1
     for m in models.values():
         many *= len(estados_bjt(m) if hasattr(m, "beta") else _estados_de(m))
     if many > _MOST_SWEPT:
         raise RigError(f"Hay {many} combinaciones de estados: demasiadas para la característica por tramos")
-    sign = rig.signs.get(ref, 1)
-    a, b = (Fraction(lo), Fraction(hi)) if sign > 0 else (-Fraction(hi), -Fraction(lo))
-    out = {"curves": [], "tables": [], "kpi": [], "asked": asked, "fields": fields(r.lines), "beta": _of_whom(betas, asked), "notes": []}
+    out = {"curves": [], "tables": [], "kpi": [], "asked": asked, "fields": fields(r.lines), "beta": of_whom(betas, asked), "notes": [], "gate": False}
     for k, probe in enumerate(probes):
         if not probe.startswith("V(") or K.is_ground(probe[2:-1]):
             continue
         try:
-            car = caracteristica_bjt(rig.circuit, models, rig.ref(ref), probe[2:-1], a, b)
+            car = caracteristica_bjt(rig.circuit, models, rig.ref(ref), probe[2:-1], Fraction(lo), Fraction(hi))
         except ModeloInconsistente as exc:
             raise RigError("Con el modelo de clase hay un trozo del intervalo en el que ningún estado se cumple") from exc
         if len(probes) > 1 and all(t.pendiente == 0 and t.ordenada == car.tramos[0].ordenada for t in car.tramos):
             continue                                                        # una alimentación: no cambia con la entrada
-        pieces = car.tramos if sign > 0 else tuple(replace(t, desde=-t.hasta, hasta=-t.desde, pendiente=-t.pendiente) for t in reversed(car.tramos))
+        pieces = car.tramos
         points = [(pieces[0].desde, pieces[0].salida(pieces[0].desde))]
         for t in pieces:
             for x in (t.desde, t.hasta):
@@ -251,27 +254,33 @@ def sweep(r: G.Rig, ref: str, probes: list[str], lo, hi, written: dict) -> dict:
         rows = []
         for t in pieces:
             law = _plain(t.ordenada) if t.pendiente == 0 else f"{_plain(t.pendiente)}·{ref}" + ("" if t.ordenada == 0 else f" {'+' if t.ordenada > 0 else '−'} {_plain(abs(t.ordenada))}")
-            rows.append([f"{_amount(t.desde, 'V')} … {_amount(t.hasta, 'V')}", ", ".join(f"{name(q)} {NAMES[e]}" for q, e in t.estados), law])
+            rows.append([f"{amount(t.desde, 'V')} … {amount(t.hasta, 'V')}", ", ".join(f"{name(q)} {NAMES[e]}" for q, e in t.estados), law])
         out["tables"].append({"title": f"{probe} por tramos", "heads": [ref, "Estados", f"{probe} (V)"], "rows": rows})
         if car.ambiguos:
             out["notes"].append(f"{probe}: hay entradas con más de un estado posible; se enseña uno de los caminos.")
-        if sign < 0:
-            continue
         try:
             n = niveles_logicos(car)
         except EntradaInvalida:
             continue
         tiles = [("V_OH", n.voh, "salida con un 0 a la entrada"), ("V_OL", n.vol, "salida con un 1 a la entrada"), ("V_IL", n.vil, "hasta aquí, la entrada es un 0"), ("V_IH", n.vih, "desde aquí, la entrada es un 1"),
                  ("NM_L", n.nml, "V_IL − V_OL"), ("NM_H", n.nmh, "V_OH − V_IH")]
-        rows = [{"name": f"{x} de {probe}", "value": _amount(v, "V"), "note": note} for x, v, note in tiles]
+        rows = [{"name": f"{x} de {probe}", "value": amount(v, "V"), "note": note} for x, v, note in tiles]
         feeds = [x for x in r.sources if x.kind == "V" and x.ref != ref and r.value(x)]
+        out["gate"] = len(feeds) == 1
+        if len(feeds) == 1 and written.get("fan"):
+            try:
+                f = fan_out(rig.circuit, models, rig.ref(ref), probe[2:-1], n, [rig.ref(feeds[0].ref)])
+                why = "V_OH baja de V_IH" if "VIH" in f.falla else "V_OL pasa de V_IL"
+                rows.append({"name": f"Puertas iguales que mueve {probe}", "value": str(f.n), "note": f"con una más, {why}"})
+            except (EntradaInvalida, ModeloInconsistente):
+                out["notes"].append(f"{probe}: no se ha podido contar a cuántas puertas iguales puede alimentar.")
         if len(feeds) == 1:
             p = consumo_estatico(rig.circuit, models, rig.ref(feeds[0].ref), rig.ref(ref), n)
-            rows += [{"name": f"P de {feeds[0].ref}, entrada {w}", "value": _amount(v, "W"), "note": f"con {ref} en {o}"} for w, v, o in (("a 0", p.entrada_baja, "V_OL"), ("a 1", p.entrada_alta, "V_OH"))]
+            rows += [{"name": f"P de {feeds[0].ref}, entrada {w}", "value": amount(v, "W"), "note": f"con {ref} en {o}"} for w, v, o in (("a 0", p.entrada_baja, "V_OL"), ("a 1", p.entrada_alta, "V_OH"))]
         out["kpi"] += rows
     if not out["curves"]:
         raise RigError(f"Elige la tensión de algún nudo que cambie con {ref} para ver su característica por tramos")
     return out
 
 
-__all__ = ["NAMES", "NUMBERS", "fits", "sweep", "tell"]
+__all__ = ["NAMES", "NUMBERS", "amount", "fields", "fits", "models_of", "of_whom", "still", "sweep", "tell"]

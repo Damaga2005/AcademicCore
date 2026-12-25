@@ -12,12 +12,13 @@ PageFlick {
 
     Component.onCompleted: plan.refresh()
 
-    component Heading: Row {
+    component Heading: Flow {
+        width: parent.width
         property string text
         property string note
         spacing: 10
         AcText { id: title; text: parent.text; font.pixelSize: 15; font.weight: Font.Bold; Accessible.role: Accessible.Heading; Accessible.name: text }
-        AcText { text: parent.note; font.pixelSize: 12; color: Theme.tertiary; anchors.baseline: title.baseline }
+        AcText { text: parent.note; width: Math.min(implicitWidth, parent.width); topPadding: 3; font.pixelSize: 12; color: Theme.tertiary; wrapMode: Text.WordWrap }
     }
 
     component Figure: Column {
@@ -112,7 +113,7 @@ PageFlick {
             x: 22; y: 16
             width: parent.width - 44
             columns: root.width >= 620 ? 4 : 3
-            columnSpacing: 36; rowSpacing: 14
+            columnSpacing: root.width >= 460 ? 36 : 14; rowSpacing: 14
             ColumnLayout {
                 Layout.columnSpan: root.width >= 620 ? 1 : 3
                 Layout.fillWidth: true

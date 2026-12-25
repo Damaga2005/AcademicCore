@@ -187,18 +187,21 @@ Column {
                 AcText { visible: !marks.g.id; width: parent.width; text: sheet.info.final !== "" ? "Nota final: " + sheet.info.final : "Indica las partes y sus pesos para saber cómo vas y qué necesitas."; font.pixelSize: 13; color: Theme.tertiary; wrapMode: Text.WordWrap }
                 RowLayout {
                     visible: !!marks.g.id
+                    id: both
                     width: parent.width
+                    readonly property real half: (width - 12) / 2
                     Column {
+                        Layout.maximumWidth: marks.g.final ? both.width : both.half
                         AcText { text: marks.g.final ? "Nota final" : "Ahora"; font.pixelSize: 12; color: Theme.tertiary }
                         AcText { objectName: "nowMark"; text: marks.g.final || marks.g.mean || ""; font.pixelSize: 28; font.weight: Font.Bold }
-                        AcText { text: marks.g.final ? "puesta a mano" : "sobre el " + marks.g.percent + " % evaluado"; font.pixelSize: 12; color: Theme.tertiary }
+                        AcText { width: Math.min(implicitWidth, both.half); wrapMode: Text.WordWrap; text: marks.g.final ? "puesta a mano" : "sobre el " + marks.g.percent + " % evaluado"; font.pixelSize: 12; color: Theme.tertiary }
                     }
                     Item { Layout.fillWidth: true }
                     Column {
                         visible: !marks.g.final
                         AcText { anchors.right: parent.right; text: "Para el 5"; font.pixelSize: 12; color: Theme.tertiary }
                         AcText { objectName: "neededMark"; anchors.right: parent.right; text: marks.g.needed ?? ""; font.pixelSize: 28; font.weight: Font.Bold }
-                        AcText { anchors.right: parent.right; text: marks.g.neededNote ?? ""; font.pixelSize: 12; color: Theme.tertiary }
+                        AcText { anchors.right: parent.right; width: Math.min(implicitWidth, both.half); wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignRight; text: marks.g.neededNote ?? ""; font.pixelSize: 12; color: Theme.tertiary }
                     }
                 }
                 GradeBar { visible: !!marks.g.id; width: parent.width; height: 8; obtained: marks.g.obtainedShare ?? 0; lost: marks.g.lostShare ?? 0 }

@@ -532,7 +532,7 @@ def _long(core, filled):  # noqa: F811
 
 
 @pytest.mark.parametrize("theme", [{}, {"mode": "dark", "contrast": "high"}], ids=["light", "contrast"])
-@pytest.mark.parametrize("width", [1440, 1100, 800, 480])
+@pytest.mark.parametrize("width", [1440, 1100, 800, 480, 390])
 def test_nothing_overflows(screen, core, filled, width, theme):  # noqa: F811
     _long(core, filled)
     widget, nav = screen("practice/exercises", width, **theme)

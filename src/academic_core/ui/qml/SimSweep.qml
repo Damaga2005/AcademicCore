@@ -33,6 +33,7 @@ AcCard {
         }
         AcText { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: root.d.model?.beta ?? "" }
         SimKpis { width: parent.width; rows: root.d.model?.kpi ?? [] }
+        AcButton { objectName: "simFan"; visible: (root.d.model?.gate ?? false) && !sim.view.asked.fan; small: true; text: "¿A cuántas puertas iguales puede alimentar?"; width: Math.min(implicitWidth, parent.width); onClicked: sim.set("fan", "1") }
         Repeater {
             model: root.d.model?.tables ?? []
             Column {

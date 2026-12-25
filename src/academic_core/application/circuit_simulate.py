@@ -21,7 +21,7 @@ from academic_core.application.circuit_rig import Rig, RigError, number, positiv
 from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
 
 KINDS = (("op", "Punto de trabajo"), ("dc", "Barrido DC"), ("ac", "Frecuencia (Bode)"), ("tr", "Transitorio"), ("mc", "Monte Carlo"),
-         ("par", "Paramétrico"))
+         ("par", "Paramétrico"), ("gate", "Tabla de verdad"))
 STEPS = 400
 MAX_STEPS = 40_000
 HARMONICS = 10
@@ -67,7 +67,7 @@ def simulate(text: str, kind: str, probes: list[str], asked: dict) -> Run:
     try:
         r = G.rig(text)
         probes = [p for p in probes if r.is_probe(p)] or G.default_probes(r)
-        run = {"op": _point, "dc": _sweep, "ac": _bode, "tr": _scope, "mc": _monte_carlo, "par": _family}[kind](r, probes, asked)
+        run = {"op": _point, "dc": _sweep, "ac": _bode, "tr": _scope, "mc": _monte_carlo, "par": _family, "gate": _gate}[kind](r, probes, asked)
         run.notes += G.mega_notes(r.lines)
         return run
     except (ValueError, ArithmeticError, KeyError) as exc:
@@ -102,6 +102,24 @@ def _point(r: Rig, _probes: list[str], _asked: dict) -> Run:
     if r.storage:
         run.notes.append("En continua, los condensadores están abiertos y las bobinas son un cable.")
     return run
+
+
+# --------------------------------------------------------------------------- puerta lógica
+
+def _gate(r: Rig, probes: list[str], asked: dict) -> Run:
+    from academic_core.application.circuit_gate import table
+    d = table(r, probes, asked)
+    return Run("gate", data=d["data"], used=d["used"], checked=d["checked"], notes=d["notes"])
+
+
+def kinds(text: str) -> list[tuple[str, str]]:
+    """Los análisis que pegan con ese circuito: la tabla de verdad, solo donde hay entradas y algo que conmute."""
+    from academic_core.application.circuit_gate import fits
+    try:
+        gate = fits(G.rig(text))
+    except (ValueError, ArithmeticError, KeyError):
+        gate = False
+    return [k for k in KINDS if k[0] != "gate" or gate]
 
 
 # --------------------------------------------------------------------------- barrido en continua
@@ -152,7 +170,9 @@ def _sweep(r: Rig, probes: list[str], asked: dict) -> Run:
         run.used |= line["asked"]
         run.notes += line["notes"]
         run.model = [Curve(f"{p}, modelo de clase", [a for a, _b in points], [b for _a, b in points], "V", k) for p, k, points in line["curves"]]
-        run.data["model"] = {k: line[k] for k in ("fields", "tables", "kpi", "beta")}
+        run.data["model"] = {k: line[k] for k in ("fields", "tables", "kpi", "beta", "gate")}
+        if asked.get("fan"):
+            run.used["fan"] = asked["fan"]
     return run
 
 
@@ -820,6 +840,9 @@ def to_csv(run: Run) -> str:
         w.writerow([])
         w.writerow(["elemento", "V", "I (A)", "P (W)"])
         w.writerows([celda_segura(ref), _dot(v), _dot(i), _dot(p)] for ref, v, i, p in run.data["raw"])
+    elif run.kind == "gate":
+        w.writerow([*map(celda_segura, run.data["heads"])])
+        w.writerows([celda_segura(x) for x in row] for row in run.data["rows"])
     elif run.kind == "mc":
         w.writerow([f"desde ({run.data['unit']})", f"hasta ({run.data['unit']})", "muestras"])
         w.writerows([repr(a), repr(b), n] for a, b, n in run.data["bins"])
@@ -843,4 +866,4 @@ def _dot(v) -> str:
     return f"{float(v):.10g}"
 
 
-__all__ = ["KINDS", "Curve", "Run", "at", "between", "find_value", "read_measurements", "simulate", "targets", "to_csv"]
+__all__ = ["KINDS", "Curve", "Run", "at", "between", "find_value", "kinds", "read_measurements", "simulate", "targets", "to_csv"]

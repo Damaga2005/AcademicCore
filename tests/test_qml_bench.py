@@ -282,7 +282,7 @@ def test_without_data_the_screen_still_solves(qapp):
 
 
 # -- pantalla --------------------------------------------------------------------------------------
-@pytest.mark.parametrize(("w", "h", "theme"), [(1440, 900, {}), (1100, 800, {"mode": "dark"}), (800, 900, {}), (480, 800, {"contrast": "high"})])
+@pytest.mark.parametrize(("w", "h", "theme"), [(1440, 900, {}), (1100, 800, {"mode": "dark"}), (800, 900, {}), (480, 800, {"contrast": "high"}), (390, 800, {})])
 def test_fits_with_every_card_open(opened, w, h, theme):
     widget, _nav, b = opened(w, h, **theme)
     for key in ("puente", "bjt", "rc"):
@@ -380,7 +380,7 @@ def test_opened_from_the_palette_and_a_project(opened):
     _wait(b)
     assert b.circuit["empty"]
     assert {f"do:{ROUTE}|blank"} <= {a[2] for a in __import__("academic_core.ui.qml_palette", fromlist=["ACTIONS"]).ACTIONS}
-    assert len(X.TITLES) == 11
+    assert len(X.TITLES) == 14
 
 
 def test_a_failed_check_goes_to_the_error_notebook(bench):

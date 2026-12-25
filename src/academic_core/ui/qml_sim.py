@@ -35,8 +35,8 @@ def _work(text: str, kind: str, probes: list[str], asked: dict) -> tuple[dict, S
     try:
         r = G.rig(text)
     except (ValueError, ArithmeticError) as exc:
-        return {"nodes": [], "meters": [], "usual": []}, S.Run(kind, error=str(exc))
-    return {"nodes": r.nodes, "meters": r.meters, "usual": G.default_probes(r)}, S.simulate(text, kind, probes, asked)
+        return {"nodes": [], "meters": [], "usual": [], "kinds": []}, S.Run(kind, error=str(exc))
+    return {"nodes": r.nodes, "meters": r.meters, "usual": G.default_probes(r), "kinds": [k for k, _t in S.kinds(text)]}, S.simulate(text, kind, probes, asked)
 
 
 def _shape(text: str) -> list:
@@ -52,7 +52,7 @@ class SimBridge(DataBridge):
         super().__init__(nav.core, parent)
         self.nav, self.bench = nav, bench
         self._kind, self._probes, self._asked, self._for = "op", [], {}, None
-        self._head: dict = {"nodes": [], "meters": [], "usual": []}
+        self._head: dict = {"nodes": [], "meters": [], "usual": [], "kinds": []}
         self._run, self._known = S.Run("op"), {}
         self._open = self._stale = False
         self._cursors = ["", ""]
@@ -207,9 +207,9 @@ class SimBridge(DataBridge):
         self.changed.emit()
 
     # -- lo que se ve ---------------------------------------------------------------------------
-    @Property("QVariantList", constant=True)
+    @Property("QVariantList", notify=changed)
     def kinds(self) -> list[dict]:
-        return [{"id": k, "text": t} for k, t in S.KINDS]
+        return [{"id": k, "text": t} for k, t in S.KINDS if k != "gate" or k in self._head["kinds"] or self._kind == k]
 
     @Property("QVariant", notify=changed)
     def view(self) -> dict:

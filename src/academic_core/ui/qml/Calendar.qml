@@ -52,7 +52,7 @@ PageFlick {
                     width: parent.width
                     spacing: 8
                     AcButton { objectName: "previous"; small: true; height: 32; text: "‹"; Accessible.name: "Anterior"; onClicked: agenda.move(-1) }
-                    AcText { objectName: "calendarTitle"; height: 32; verticalAlignment: Text.AlignVCenter; text: agenda.title; font.pixelSize: 17; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
+                    AcText { objectName: "calendarTitle"; width: Math.min(implicitWidth, bar.width); height: Math.max(32, implicitHeight); wrapMode: Text.WordWrap; verticalAlignment: Text.AlignVCenter; text: agenda.title; font.pixelSize: 17; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
                     AcButton { objectName: "next"; small: true; height: 32; text: "›"; Accessible.name: "Siguiente"; onClicked: agenda.move(1) }
                     AcButton { objectName: "today"; small: true; height: 32; kind: "ghost"; text: "Hoy"; enabled: !agenda.atToday; onClicked: agenda.move(0) }
                     Item { visible: agenda.clashes > 0; width: clash.implicitWidth; height: 32; AcPill { id: clash; objectName: "clashes"; anchors.verticalCenter: parent.verticalCenter; tone: "warn"; text: "⚠ " + agenda.clashes + (agenda.clashes === 1 ? " solape" : " solapes") } }
@@ -60,7 +60,7 @@ PageFlick {
                         readonly property real used: [...bar.children].filter(c => c !== this && c.visible).reduce((s, c) => s + c.width + 8, 0)
                         width: Math.max(0, bar.width - used - 1); height: 1
                     }
-                    AcSegmented { objectName: "calendarView"; controlled: true; model: ["Día", "Semana", "Mes", "Lista"]; currentIndex: root.views.indexOf(agenda.view); onPicked: index => agenda.setView(root.views[index]) }
+                    AcSegmented { objectName: "calendarView"; room: bar.width; controlled: true; model: ["Día", "Semana", "Mes", "Lista"]; currentIndex: root.views.indexOf(agenda.view); onPicked: index => agenda.setView(root.views[index]) }
                 }
                 Rectangle {
                     objectName: "gap"

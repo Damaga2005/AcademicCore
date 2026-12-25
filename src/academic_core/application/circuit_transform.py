@@ -91,6 +91,7 @@ def modes(r: Rig) -> list[dict]:
           "fasores": not r.nonlinear or alive, "laplace_simbolico": r.storage and not r.nonlinear, "thevenin": not r.nonlinear,
           "dos_puertos": len(r.nodes) > 1 and (not r.nonlinear or alive), "diodo_tramos": only_diodes,
           "bjt_clase": any(x.kind == "Q" for x in r.lines) and not any(x.kind in "MJ" for x in r.lines)}
+    on["continua"] = on["continua"] or not any(on.values())          # un circuito de MOS en continua: al menos, resuelto
     return [{"id": k, "text": MODES[k][0]} for k in MODES if on[k]]
 
 
@@ -391,7 +392,7 @@ def _dc(t: _Teller) -> None:
             c = t.r.value(x)
             energy = magnitud(_dec(c) * (v if x.kind == "C" else i) ** 2 / 2, "J") if c is not None else "—"
             rows.append([x.ref, magnitud(v, "V"), magnitud(i, "A"), energy])
-    t.story.result = {"tables": [{"title": "Cómo queda cada C y cada L", "heads": ["", "Tensión", "Corriente", "Energía"], "rows": rows}]}
+    t.story.result = {"tables": [{"title": "Cómo queda cada C y cada L", "heads": ["", "Tensión", "Corriente", "Energía"], "rows": rows}]} if rows else {}
     t.story.checked = "Las tensiones salen del punto de trabajo del motor, no del dibujo"
 
 

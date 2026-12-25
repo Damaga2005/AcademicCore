@@ -276,7 +276,7 @@ def _reach(s, item):
     return item
 
 
-@pytest.mark.parametrize("width,theme", [(1440, {}), (800, {"mode": "dark"}), (480, {"contrast": "high"})])
+@pytest.mark.parametrize("width,theme", [(1440, {}), (800, {"mode": "dark"}), (480, {"contrast": "high"}), (390, {})])
 @pytest.mark.parametrize("statement", [NUMBERED, LABELLED], ids=("numeros", "etiquetas"))
 def test_nothing_overflows(screen, core, pid, tmp_path, width, theme, statement):  # noqa: F811
     _full(core, pid, tmp_path)
@@ -425,7 +425,7 @@ def test_equation_opens_the_statement_page(screen, core, pid, tmp_path):  # noqa
     assert preview.property("visible") and preview.property("page") == 1
 
 
-@pytest.mark.parametrize("width, theme", [(1440, {}), (480, {"mode": "dark"})])
+@pytest.mark.parametrize("width, theme", [(1440, {}), (480, {"mode": "dark"}), (390, {})])
 def test_theory_simulation_and_measurement(screen, core, pid, width, theme):  # noqa: F811
     from test_compare_table import _session
     s, r = _open(screen, core, pid, width, **theme)

@@ -60,7 +60,7 @@ def _turn(b, _data) -> LabNote | None:
 
 
 _SAID = {"what": "Se barre", "from": "De", "to": "A", "entry": "Entrada", "end": "Duración (s)", "start": "Empieza en", "target": "Se mide", "n": "Muestras", "law": "Reparto", "tolR": "Resistencias, ± (%)",
-         "tolC": "Condensadores, ± (%)", "tolL": "Bobinas, ± (%)", "values": "Valores", "view": "Se ve", "ppm": "Resistencias (ppm/°C)", "low": "Mínimo", "high": "Máximo", "beta": "β", "vbe": "V_BE (V)", "vce": "V_CE,sat (V)", "vd": "V_D (V)"}
+         "tolC": "Condensadores, ± (%)", "tolL": "Bobinas, ± (%)", "values": "Valores", "view": "Se ve", "ppm": "Resistencias (ppm/°C)", "low": "Mínimo", "high": "Máximo", "inputs": "Entradas", "out": "Salida", "limit": "Es un 1 desde (V)", "beta": "β", "vbe": "V_BE (V)", "vce": "V_CE,sat (V)", "vd": "V_D (V)"}
 _WORDS = {"start": {"rest": "reposo", "op": "punto de trabajo", "steady": "régimen permanente"}, "law": {"uniform": "uniforme", "normal": "normal (3σ)"}, "what": {"TEMP": "temperatura"}}
 
 
@@ -75,6 +75,8 @@ def _simulated(run) -> tuple:
         out = [table("Medidas", ["", *(m["name"] for m in d["measures"])], [[c["label"], *(next((x["value"] for x in m["cells"] if x["label"] == c["label"]), "") for m in d["measures"])] for c in cells])]
     elif run.kind == "par":
         out = [table(f"Familia de {d['ref']}", ["", *(c["name"] for c in d["columns"])], [[r["name"], *r["cells"]] for r in d["rows"]])]
+    elif run.kind == "gate":
+        out = [table(d["verdict"] + (f". {d['formula']}" if d["formula"] else ""), d["heads"], d["rows"])]
     elif run.kind == "mc" and d.get("share"):
         out = [table("Quién manda en la dispersión", ["Pieza", "Parte"], [[s["name"], s["text"]] for s in d["share"]])]
     out += [table(t["title"], t["heads"], t["rows"]) for t in (d.get("model") or {}).get("tables", [])]

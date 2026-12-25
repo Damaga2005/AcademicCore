@@ -59,7 +59,7 @@ GridLayout {
             Flow {
                 width: parent.width
                 spacing: 6
-                Repeater { model: board.info.members ?? []; AcButton { required property string modelData; objectName: "member"; small: true; text: modelData + "  ✕"; Accessible.name: "Quitar a " + modelData; onClicked: board.removeMember(modelData) } }
+                Repeater { model: board.info.members ?? []; AcButton { required property string modelData; objectName: "member"; small: true; cut: Text.ElideMiddle; width: Math.min(implicitWidth, parent.width); text: modelData + "  ✕"; Accessible.name: "Quitar a " + modelData; onClicked: board.removeMember(modelData) } }
                 AcField { id: member; objectName: "newMember"; width: 200; placeholderText: "+ nombre (Intro)"; onAccepted: if (text.trim() && board.addMember(text)) { text = ""; focusInput() } }
             }
             Hint { text: "Sirven para repartir las tareas." }

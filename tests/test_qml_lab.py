@@ -294,7 +294,7 @@ def test_typing_keeps_the_focus(opened):
     assert s.view["signals"][0]["amplitude"] == "2" and _named(widget, "sim:amplitude:V1")[0].hasActiveFocus()
 
 
-@pytest.mark.parametrize(("w", "theme"), [(480, {}), (800, {"mode": "dark"}), (1440, {"contrast": "high"})])
+@pytest.mark.parametrize(("w", "theme"), [(390, {}), (480, {}), (800, {"mode": "dark"}), (1440, {"contrast": "high"})])
 @pytest.mark.parametrize("example", ["bjt", "rc"])
 def test_nothing_overflows(opened, w, theme, example):
     widget, _nav, _b, s = opened(w, 1000, example, **theme)

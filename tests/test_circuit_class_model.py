@@ -152,6 +152,15 @@ def test_official_logic_levels(text, probe, official):
         assert unit == same and float(a) == pytest.approx(float(b), abs=0.0051), name
 
 
+def test_official_fan_out():
+    """UMA, examen ITIS 06/07 septiembre, problema 2 (p. 99 y 102): 36 puertas. β, V_BE y V_CE,sat son los que halla el propio examen
+    en otro apartado y aquí se escriben: por la pantalla, el ejercicio está resuelto en parte."""
+    text = "V1 vcc 0 3\nV2 va 0 0\nR1 vcc c 1k\nR2 va b 5k\nQ1 c b 0 QP" + MODEL
+    r = S.simulate(text, "dc", ["V(c)"], {"what": "V2", "from": "0", "to": "3", "model": "1", "beta": "50", "vbe": "0.622", "vce": "0.1", "fan": "1"})
+    assert next(k["value"] for k in r.data["model"]["kpi"] if k["name"].startswith("Puertas")) == "36"
+    assert not any(k["name"].startswith("Puertas") for k in curve(UMA_15, "V(c)").data["model"]["kpi"])     # sin pedirlo no se calcula
+
+
 def test_official_pieces():
     rows = curve(UMA_15, "V(c)").data["model"]["tables"][0]["rows"]
     assert [r[1] for r in rows] == ["Q1 cortado", "Q1 en activa", "Q1 saturado"]

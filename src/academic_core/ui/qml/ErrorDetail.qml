@@ -122,6 +122,7 @@ ColumnLayout {
         AcSegmented {
             objectName: "choice"
             visible: again.redo.inline ?? false
+            room: again.width - 40
             controlled: true
             model: visible ? again.redo.options.map(o => o.name) : []
             currentIndex: again.redo.chosen && again.redo.chosen.length ? again.redo.chosen[0] : -1

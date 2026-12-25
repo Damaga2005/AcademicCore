@@ -252,7 +252,7 @@ def test_a_document_opens_by_its_page_and_a_mistake_by_itself(screen, core, fill
     assert context("shelf")._open == (SID, f.resource_id) and context("shelf")._page == int(hit.go.split("|")[2])
 
 
-@pytest.mark.parametrize("width", [1440, 800, 480])
+@pytest.mark.parametrize("width", [1440, 800, 480, 390])
 @pytest.mark.parametrize("look", [{}, {"mode": "dark"}, {"contrast": "high"}])
 def test_nothing_overflows(screen, core, width, look):  # noqa: F811
     core.projects.create("Un_título_larguísimo_sin_espacios_" * 6, SID)

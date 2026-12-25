@@ -367,7 +367,7 @@ def test_task_board_by_hand(show, core, pid):
     assert core.projects.tasks(pid)[0].title == "Medir otra vez"
 
 
-@pytest.mark.parametrize("width", [1440, 800, 480])
+@pytest.mark.parametrize("width", [1440, 800, 480, 390])
 def test_task_buttons_stay_inside_the_card(show, core, pid, width):
     today = ProjectsBridge.today()
     core.projects.change_task(core.projects.add_task(pid, "Medir", "media", today.isoformat(), "Júlia", today), state="doing")
@@ -520,7 +520,7 @@ def test_hidden_tab_says_so(show, core, pid):
     assert any("escondida" in str(i.property("text")) for i in _items(_page(widget)) if i.isVisible())
 
 
-@pytest.mark.parametrize("width", [1440, 800, 480])
+@pytest.mark.parametrize("width", [1440, 800, 480, 390])
 @pytest.mark.parametrize("theme", [{}, {"mode": "dark"}, {"contrast": "high"}], ids=["light", "dark", "high"])
 def test_nothing_overflows(show, core, pid, tmp_path, width, theme):
     _full(core, pid, tmp_path)

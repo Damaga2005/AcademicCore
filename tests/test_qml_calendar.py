@@ -209,7 +209,7 @@ def test_geometry_matches_the_mockup(screen, full):  # noqa: F811
 
 
 @pytest.mark.parametrize("theme", [{}, {"mode": "dark", "contrast": "high"}])
-@pytest.mark.parametrize("width", [1440, 800, 480])
+@pytest.mark.parametrize("width", [1440, 800, 480, 390])
 def test_nothing_overflows(screen, full, width, theme):  # noqa: F811
     widget, _nav = screen("calendar", width=width, **theme)
     page = _page(widget)
@@ -224,7 +224,7 @@ def test_nothing_overflows(screen, full, width, theme):  # noqa: F811
         assert found == [], view
 
 
-@pytest.mark.parametrize("width", [1440, 480])
+@pytest.mark.parametrize("width", [1440, 480, 390])
 def test_the_setup_dialog_fits(screen, full, width):  # noqa: F811
     widget, _nav = screen("calendar", width=width)
     dialog = widget.rootObject().findChild(QObject, "calendarSetup")

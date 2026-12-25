@@ -217,7 +217,7 @@ def test_route_and_palette(screen):
 
 
 @pytest.mark.parametrize("theme", [{}, {"mode": "dark"}, {"mode": "dark", "contrast": "high"}])
-@pytest.mark.parametrize("width", [1440, 1100, 800, 480])
+@pytest.mark.parametrize("width", [1440, 1100, 800, 480, 390])
 def test_nothing_overflows(screen, core, width, theme):
     _fill_book(core)
     widget, _nav = screen("errors", width, **theme)

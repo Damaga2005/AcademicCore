@@ -50,7 +50,7 @@ AcCard {
         AcCheckBox { objectName: "likeStatement"; text: "Numerar como el enunciado"; checked: report.options.like_statement ?? false; onToggled: report.setOption("like_statement", checked) }
         Hint { leftPadding: 26; text: "Las demás secciones van sin número." }
     }
-    AcButton { objectName: "buildStatement"; visible: root.read; small: true; kind: root.st.built ? "normal" : "primary"; text: root.st.built ? "Completar la estructura con lo que falte" : "Montar el informe desde el enunciado"; onClicked: report.buildFromStatement() }
+    AcButton { objectName: "buildStatement"; width: Math.min(implicitWidth, parent.width); visible: root.read; small: true; kind: root.st.built ? "normal" : "primary"; text: root.st.built ? "Completar la estructura con lo que falte" : "Montar el informe desde el enunciado"; onClicked: report.buildFromStatement() }
 
     ListView {
         id: list

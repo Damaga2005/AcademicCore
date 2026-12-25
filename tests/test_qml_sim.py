@@ -116,7 +116,7 @@ def test_probes_stop_at_five_and_never_at_none(sim):
 
 
 def test_every_analysis_paints_something(sim):
-    for kind in KINDS:
+    for kind in [k for k in KINDS if k != "gate"]:             # la tabla de verdad, en su prueba: este circuito no conmuta
         sim.setKind(kind)
         _wait(sim)
         assert sim.view["ready"] and sim.view["error"] == "" and sim.data["kind"] == kind, kind
@@ -191,9 +191,9 @@ def test_files_go_out_and_lab_data_goes_on_top(sim, tmp_path, monkeypatch):
 
 # -- pantalla -------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("kind", KINDS)
-@pytest.mark.parametrize("width", [1440, 1100, 800, 480])
+@pytest.mark.parametrize("width", [1440, 1100, 800, 480, 390])
 def test_nothing_overflows(opened, kind, width):
-    widget, _nav, _b, s = opened(width, 900, "bjt", kind)
+    widget, _nav, _b, s = opened(width, 900, "nand" if kind == "gate" else "bjt", kind)
     assert s.view["error"] == "" and _outside(widget) == []
 
 
@@ -213,6 +213,16 @@ def test_the_class_model_goes_over_the_sweep(opened, width):
     s.set("model", "")
     _wait(s)
     assert not s._run.model and not _named(widget, "sim:beta")
+
+
+def test_the_truth_table_on_the_screen(opened):
+    widget, _nav, b, s = opened(example="nand", kind="gate")
+    assert _named(widget, "gateName")[0].property("text") == "Una puerta NAND" and len(_named(widget, "simRow")) == 4
+    assert "gate" in [k["id"] for k in s.kinds]
+    s.setKind("op")
+    b.example("divisor")
+    _wait(b, s)
+    assert "gate" not in [k["id"] for k in s.kinds]
 
 
 def test_the_screen_shows_the_point_and_changes_analysis(opened):

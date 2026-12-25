@@ -49,11 +49,24 @@ _E = {  # clave: (netlist, pedidos, piezas, cables, masa, nombres)
               {"V1": (10, 9, 10, 14), "R1": (6, 6, 6, 14), "R2": (6, 3, 19, 3), "O1": (12, 8, 12, 6, 19, 7)},
               [(12, 6, 6, 6), (6, 6, 6, 3), (19, 3, 19, 7), (19, 7, 23, 7), (12, 8, 10, 8, 10, 9), (6, 14, 10, 14)], (8, 14),
               {"in": (10, 8), "n": (6, 3), "out": (23, 7)}),
+    "and": ("VCC vcc 0 5\nVA a 0 5\nVB b 0 0\nR1 vcc y 10k\nD1 y a DMOD\nD2 y b DMOD\n.model DMOD D(Is=1e-14)", "V(y), I(R1)",
+            {"VCC": (3, 3, 3, 17), "VA": (8, 8, 8, 17), "VB": (12, 11, 12, 17), "R1": (16, 3, 16, 8), "D1": (16, 8, 8, 8), "D2": (16, 11, 12, 11)},
+            [(3, 3, 16, 3), (16, 8, 16, 11), (16, 8, 20, 8), (3, 17, 12, 17)], (6, 17), {"vcc": (8, 3), "a": (8, 8), "b": (12, 11), "y": (20, 8)}),
+    "rtl": ("VCC vcc 0 5\nVA a 0 5\nRB a b 10k\nRC vcc y 1k\nQ1 y b 0 QN\n.model QN NPN(Bf=100)", "V(y), Q",
+            {"VCC": (3, 3, 3, 16), "VA": (7, 10, 7, 16), "RB": (7, 10, 13, 10), "RC": (17, 3, 17, 8), "Q1": (17, 8, 13, 10, 17, 12)},
+            [(3, 3, 17, 3), (17, 8, 21, 8), (17, 12, 17, 16), (3, 16, 17, 16)], (10, 16), {"vcc": (10, 3), "a": (7, 10), "b": (13, 10), "y": (21, 8)}),
+    "nand": ("VDD vdd 0 5\nVA a 0 5\nVB b 0 5\nM1 y a vdd vdd MP\nM2 y b vdd vdd MP\nM3 y a m 0 MN\nM4 m b 0 0 MN\n"
+             ".model MN NMOS(KP=100u VTO=1)\n.model MP PMOS(KP=100u VTO=-1)", "V(y)",
+             {"VDD": (3, 3, 3, 22), "VA": (7, 12, 7, 22), "VB": (16, 16, 16, 22), "M1": (13, 7, 9, 5, 13, 3), "M2": (22, 7, 18, 5, 22, 3),
+              "M3": (22, 10, 18, 12, 22, 14), "M4": (22, 14, 18, 16, 22, 18)},
+             [(3, 3, 22, 3), (13, 7, 22, 7), (22, 7, 22, 10), (22, 8, 26, 8), (9, 5, 9, 12), (7, 12, 18, 12), (18, 5, 16, 5), (16, 5, 16, 16), (16, 16, 18, 16),
+              (22, 18, 22, 22), (3, 22, 22, 22)], (12, 22), {"vdd": (8, 3), "a": (7, 12), "b": (16, 16), "y": (26, 8), "m": (22, 14)}),
 }
 GROUPS = (("Resistivos", (("divisor", "Divisor de tensión"), ("puente", "Red con dos fuentes"), ("wheat", "Puente de Wheatstone"))),
           ("RC, RL y RLC", (("rc", "Carga de un RC"), ("rl", "Corriente en un RL"), ("rcpa", "RC paso alto"), ("rlc", "RLC serie"))),
           ("Diodos y transistores", (("diodo", "Diodo y resistencia"), ("bjt", "Emisor común (BJT)"))),
-          ("Amplificador operacional", (("opamp", "Inversor"), ("noinv", "No inversor"))))
+          ("Amplificador operacional", (("opamp", "Inversor"), ("noinv", "No inversor"))),
+          ("Puertas lógicas", (("and", "AND de diodos"), ("rtl", "Inversor con transistor"), ("nand", "NAND CMOS"))))
 TITLES = {key: name for _g, items in GROUPS for key, name in items}
 
 
