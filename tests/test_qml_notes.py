@@ -27,7 +27,7 @@ ROUTES = {"kit": "engineering/calculators", "engine": "engineering/comms", "logi
           "physics": "learn/physics", "physdata": "learn/physics", "orbit": "engineering/aerospace", "maneuver": "engineering/aerospace", "coverage": "engineering/aerospace", "link": "engineering/aerospace",
           "fou": "engineering/fourier", "conv": "engineering/convolution", "dft": "engineering/dft", "spec": "engineering/filter-design", "mux": "engineering/multiplex", "dsys": "engineering/signals",
           "turn": "engineering/transform", "logictable": "engineering/digital-logic",
-          "curves": "engineering/devices", "filters": "engineering/analog", "loop": "engineering/control", "identify": "engineering/control", "linearize": "engineering/control", "converter": "engineering/power", "gum": "engineering/measurement", "smith": "engineering/rf", "sim": "engineering/analysis", "bench": "engineering/circuits",
+          "curves": "engineering/devices", "filters": "engineering/analog", "loop": "engineering/control", "identify": "engineering/control", "linearize": "engineering/control", "statelab": "engineering/control", "converter": "engineering/power", "gum": "engineering/measurement", "smith": "engineering/rf", "sim": "engineering/analysis", "bench": "engineering/circuits",
           "lab": "engineering/lab", "logicstates": "engineering/digital-logic", "logictimes": "engineering/digital-logic", "logiccache": "engineering/digital-logic", "logicpipe": "engineering/digital-logic",
           **{k: "engineering/digital-logic" for k in ("logicregisters", "logicmemory", "logicasmd", "logicgroup", "logiccpu", "logicirq", "logicwalk", "logicwaves", "logicserial", "logicdraw", "logiccross", "logicpower", "logicphases", "logicmemtime", "logicasync", "logicripple", "cmos", "logicfaults", "logicbridges", "logicdelay")}}
 TABS = {"maneuver": 1, "coverage": 2, "link": 3}
@@ -112,6 +112,8 @@ def _ready(widget, source, nav):
         _all(widget, "aeroTabs")[0].setProperty("currentIndex", TABS[source])
     if source == "linearize":
         widget.rootContext().contextProperty("loop").go("around")
+    if source == "statelab":
+        widget.rootContext().contextProperty("loop").go("states")
     if source == "identify":
         widget.rootContext().contextProperty("loop").go("measured")
     if source == "engine":

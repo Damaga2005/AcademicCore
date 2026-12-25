@@ -220,3 +220,59 @@ def test_fast_and_slow_plants(scale):
     f = T.place(s, [(-2 * k, 2 * k), (-2 * k, -2 * k)])
     assert f.k == (6, 1) and [float(re / T._decimal_fraction(k)) for re, _im in T.poles_of(s.poly)] == pytest.approx([-1, -2])
     assert float(T.respond(s, f).output[-1]) == pytest.approx(1, abs=2e-3)
+
+
+# -- otras formas de escribirlo ----------------------------------------------------------------------
+@pytest.mark.parametrize("seed", range(40))
+def test_kalman_and_modal_against_numpy(seed):
+    """Sistemas enteros al azar, con trozos sueltos para que falten modos: dimensiones por rango y polos por numpy."""
+    from academic_core.domain.circuits.control.canonical import canonical_forms, rebuild
+    from academic_core.domain.circuits.control.kalman import hidden_modes, kalman_decomposition
+    from academic_core.domain.circuits.control.statespace import make_statespace
+    rng = random.Random(seed)
+    n = rng.randint(2, 5)
+    a = [[rng.randint(-3, 3) if rng.random() < 0.5 else 0 for _ in range(n)] for _ in range(n)]
+    b, c = [[rng.choice([0, 0, 1, 2])] for _ in range(n)], [[rng.choice([0, 0, 1, -1]) for _ in range(n)]]
+    ss = make_statespace(a, b, c, [[0]])
+    k = kalman_decomposition(ss)
+    A, B, C = _np(a), _np(b), _np(c)
+    ctrb = np.hstack([np.linalg.matrix_power(A, i) @ B for i in range(n)])
+    obsv = np.vstack([C @ np.linalg.matrix_power(A, i) for i in range(n)])
+    r, o = np.linalg.matrix_rank(ctrb), np.linalg.matrix_rank(obsv)
+    both = np.linalg.matrix_rank(obsv @ ctrb) if r and o else 0                       # rango de la matriz de Hankel: el orden mínimo
+    assert k.dimensions() == {"co": both, "cu": r - both, "uo": o - both, "uu": n - r - o + both}
+    t, d = _np(k.transform), k.dimensions()
+    assert np.allclose(t @ _np(k.a), A @ t) and np.allclose(t @ _np(k.b), B) and np.allclose(C @ t, _np(k.c))
+    held, seen = range(r), [i for i in range(n) if i < d["co"] or r <= i < r + d["uo"]]
+    lost, dark = range(r, n), [i for i in range(n) if i not in seen]
+    m = _np(k.a)
+    assert all(m[i, j] == 0 for i in lost for j in held) and all(m[i, j] == 0 for i in seen for j in dark)
+    assert all(_np(k.b)[i, 0] == 0 for i in lost) and all(_np(k.c)[0, j] == 0 for j in dark)
+    hidden = hidden_modes(ss)
+    assert hidden.dimension == n - o and np.allclose([float(x) for x in hidden.polynomial], np.poly(m[np.ix_(dark, dark)]) if dark else [1])
+    for f in canonical_forms(ss).values():
+        if f is not None and f.transform:
+            assert np.allclose(_np(rebuild(f)[0]), A) and np.allclose(_np(rebuild(f)[1]), B) and np.allclose(_np(rebuild(f)[2]), C)
+
+
+def _titles(study):
+    return [p["title"] for p in study.forms]
+
+
+def test_the_forms_that_are_shown():
+    assert _titles(S.study("tf", {"g": "1/(s+1)^3"}))[2] == "Forma de Jordan"
+    fixed = S.study("abcd", {"a": "-1 0; 0 -3", "b": "1; 0", "c": "1 1"})
+    assert fixed.forms[0]["title"].startswith("Las cuatro partes") and "z₁ se controla y se ve; z₂ se ve y no se controla" in fixed.forms[0]["text"] and "Forma canónica controlable" not in _titles(fixed)
+    swing = S.study("abcd", {"a": "0 1; -4 -0.4"})
+    assert "Forma diagonal" in _titles(swing) and "complejos" in swing.forms[2]["text"] and all(c["ok"] for c in swing.checks)
+    assert "no es estable" in S.study("abcd", {"a": "1 1; 0 -2", "b": "1; 0", "c": "1 1"}).forms[-1]["text"]
+    assert _titles(S.study("abcd", {"a": "-2", "b": "1", "c": "1"})) == ["La prueba de Lyapunov"]
+
+
+def test_the_sampled_system():
+    """Doble integrador, de libro: Φ = [1 T; 0 1], Γ = [T²/2; T]."""
+    found = S.study("abcd", {"a": "0 1; 0 0", "ts": "0.2"}).forms[-1]
+    assert r"1 & 0{,}2 \\ 0 & 1" in found["lines"][0] and r"0{,}02 \\ 0{,}2" in found["lines"][1]
+    turn = S.study("abcd", {"a": "0 1; -9.869604401089358 0", "ts": "1"})
+    assert any("medias vueltas" in n for n in turn.notes)
+    assert not any("medias vueltas" in n for n in S.study("abcd", {"a": "0 1; -9.8696 0", "ts": "0.3"}).notes)

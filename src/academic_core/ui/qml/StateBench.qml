@@ -8,6 +8,24 @@ Column {
     spacing: 18
     readonly property var v: statelab.view
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary }
+    component Rows: Column {
+        id: lines
+        property var rows: []
+        width: parent.width
+        spacing: 14
+        Repeater {
+            model: lines.rows
+            Column {
+                id: line
+                required property var modelData
+                width: lines.width
+                spacing: 6
+                AcText { width: parent.width; wrapMode: Text.WordWrap; text: line.modelData.title; font.pixelSize: 13; font.weight: Font.DemiBold }
+                Repeater { model: line.modelData.lines; MathText { required property string modelData; width: line.width; tex: modelData; size: 17 } }
+                Words { visible: text !== ""; text: line.modelData.text }
+            }
+        }
+    }
     Component.onCompleted: statelab.start()
     Component.onDestruction: statelab.leave()
     AcCard {
@@ -56,6 +74,7 @@ Column {
                     SimPick { key: "stateWay"; field: parent.width; rows: statelab.ways; current: root.v.way; onPicked: id => statelab.put("way", id) }
                     Words { text: root.v.about }
                 }
+                NoteButton { visible: root.v.ready && root.v.error === ""; source: "statelab" }
                 Words { text: root.v.mode === "tf" ? "Se pasa a la forma canónica controlable." : "Los números de una fila, separados por espacios; las filas, por punto y coma. Los polos: −3; −2±2j." }
             }
             Column {
@@ -81,19 +100,17 @@ Column {
             objectName: "statePart"
             width: root.width
             AcText { width: parent.width; text: part.modelData.title; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-            Repeater {
-                model: part.modelData.rows
-                Column {
-                    id: line
-                    required property var modelData
-                    width: parent.width
-                    spacing: 6
-                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: line.modelData.title; font.pixelSize: 13; font.weight: Font.DemiBold }
-                    Repeater { model: line.modelData.lines; MathText { required property string modelData; width: line.width; tex: modelData; size: 17 } }
-                    Words { visible: text !== ""; text: line.modelData.text }
-                }
-            }
+            Rows { rows: part.modelData.rows }
         }
+    }
+    FoldCard {
+        id: forms
+        objectName: "stateForms"
+        visible: root.v.forms.length > 0
+        width: root.width
+        heading: "Otras formas de escribirlo" + (root.v.sampled ? ", y muestreado" : "")
+        open: root.v.sampled
+        Rows { rows: forms.open ? root.v.forms : [] }
     }
     AcCard {
         visible: root.v.checks.length > 0

@@ -125,6 +125,57 @@ def _base_por_columnas(matriz: list) -> list:
     return base
 
 
+def _completa(base: list, candidatos: list) -> list:
+    """Los ``candidatos`` que hacen falta para ampliar ``base`` al espacio de todos ellos."""
+    nuevos: list = []
+    for v in candidatos:
+        if not _en_espacio(base + nuevos, v):
+            nuevos.append(v)
+    return nuevos
+
+
+def _nucleo(filas: list, n: int) -> list:
+    """Base de ``{x : fila·x = 0 para cada fila}``; ``filas`` son independientes."""
+    tabla, pivotes = [list(f) for f in filas], []
+    for columna in range(n):
+        en = len(pivotes)
+        pivote = next((r for r in range(en, len(tabla)) if tabla[r][columna] != 0), None)
+        if pivote is None:
+            continue
+        tabla[en], tabla[pivote] = tabla[pivote], tabla[en]
+        divisor = tabla[en][columna]
+        tabla[en] = [v / divisor for v in tabla[en]]
+        for r in range(len(tabla)):
+            if r != en and tabla[r][columna] != 0:
+                factor = tabla[r][columna]
+                tabla[r] = [v - factor * w for v, w in zip(tabla[r], tabla[en])]
+        pivotes.append(columna)
+    base = []
+    for libre in (j for j in range(n) if j not in pivotes):
+        x = [Fraction(0)] * n
+        x[libre] = Fraction(1)
+        for r, columna in enumerate(pivotes):
+            x[columna] = -tabla[r][libre]
+        base.append(x)
+    return base
+
+
+def _interseccion(u: list, v: list) -> list:
+    """Base de la intersección de los espacios de ``u`` y ``v`` (dos bases)."""
+    if not u or not v:
+        return []
+    n = len(u[0])
+    # Σ α·u − Σ β·v = 0: las α de cada solución dan un vector común
+    columnas = u + [[-x for x in w] for w in v]
+    filas = _base_filas([[w[i] for w in columnas] for i in range(n)])
+    return [[sum(alfa[k] * u[k][i] for k in range(len(u))) for i in range(n)]
+            for alfa in _nucleo(filas, len(columnas))]
+
+
+def _base_filas(filas: list) -> list:
+    return _completa([], filas)
+
+
 @dataclass(frozen=True)
 class HiddenModes:
     """Hidden (unobservable) modes and the detectability of the system.
@@ -166,21 +217,18 @@ def hidden_modes(ss: StateSpace) -> HiddenModes:
     from academic_core.domain.circuits.control.stability import routh_of_poly
 
     descomp = kalman_decomposition(ss)
-    # Los modos ocultos viven en la parte no observable: «cu» + «uu».
-    base = list(descomp.cu) + list(descomp.uu)
-    n = len(base)
+    # Los modos ocultos viven en la parte no observable, «cu» + «uu», que es invariante:
+    # su bloque de la A transformada es A restringida a ella.
+    d = descomp.dimensions()
+    donde = list(range(d["co"], d["co"] + d["cu"])) + list(range(ss.order - d["uu"], ss.order))
+    n = len(donde)
     if n == 0:
         return HiddenModes(polynomial=(Decimal(1),), verdict="STABLE",
                            detectable=True, dimension=0,
                            detail="todo el estado es observable: no hay modos ocultos")
-    a = _matriz_fractions(ss.a)
-    columnas = [[base[j][i] for j in range(n)] for i in range(n)]
-    try:
-        t_inversa = _inversa_filas(columnas)
-    except ControlError as exc:
-        raise ControlError(ControlStatus.SINGULAR,
-                           "the hidden basis is singular: " + str(exc))
-    a_u = _multiplica(_multiplica(t_inversa, a), columnas)
+    t = [[v[i] for v in descomp.co + descomp.cu + descomp.uo + descomp.uu] for i in range(ss.order)]
+    entera = _multiplica(_multiplica(_inversa_filas(t), _matriz_fractions(ss.a)), t)
+    a_u = [[entera[i][j] for j in donde] for i in donde]
     coefs = _char_poly(a_u)
     ctx = make_context()
     polinomio = Polynomial(coeffs=tuple(ctx.divide(Decimal(c.numerator),
@@ -299,21 +347,15 @@ def kalman_decomposition(ss: StateSpace) -> KalmanDecomposition:
             observables.append(vector)
         potencia = _multiplica(potencia, a)
 
-    # Intersección: vectores controlables que viven en el espacio observable.
-    co = [v for v in controlables if _en_espacio(observables, v)]
-    cu = [v for v in controlables if v not in co]
-
-    # Parte observable que no es co, y resto (uu) completado con la base canónica.
-    uo = []
-    for v in observables:
-        if not _en_espacio(co, v) and not _en_espacio(uo, v):
-            uo.append(v)
-    base_total = co + cu + uo
-    uu = []
-    for i in range(n):
-        canonico = [Fraction(1) if j == i else Fraction(0) for j in range(n)]
-        if not _en_espacio(base_total + uu, canonico):
-            uu.append(canonico)
+    # Lo que no se ve es el núcleo de la matriz de observabilidad; con lo controlable, los dos
+    # subespacios invariantes de A que fijan la forma. (Hasta 2026-12-25 «co» eran los vectores
+    # controlables que caían en el espacio fila de la observabilidad: solo valía si coincidían.)
+    ocultos = _nucleo(observables, n)
+    cu = _interseccion(controlables, ocultos)
+    co = _completa(cu, controlables)
+    uu = _completa(cu, ocultos)
+    canonica = [[Fraction(1) if j == i else Fraction(0) for j in range(n)] for i in range(n)]
+    uo = _completa(cu + co + uu, observables + canonica)
 
     columnas = co + cu + uo + uu
     if len(columnas) != n:

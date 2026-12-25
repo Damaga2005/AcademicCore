@@ -53,6 +53,16 @@ def test_an_error_empties_the_screen(lab):
     assert "filas" in lab.view["error"] and not lab.view["ready"] and lab.figure is None and lab.view["parts"] == []
 
 
+def test_the_other_forms_and_the_sampled_system(lab):
+    assert [r["title"] for r in lab.view["forms"]] == ["Forma canónica controlable", "Forma canónica observable", "Forma modal", "La prueba de Lyapunov"] and not lab.view["sampled"]
+    lab.put("ts", "0,1")
+    _wait(lab)
+    assert lab.view["sampled"] and lab.view["forms"][-1]["title"] == "Muestreado cada 100 ms"
+    lab.put("ts", "0")
+    _wait(lab)
+    assert "mayor que cero" in lab.view["error"]
+
+
 @pytest.mark.parametrize("saved", ["{", "[]", '{"mode": 3}', '{"mode": "nada", "texts": {}}', '{"mode": "tf", "texts": [1]}', '{"mode": "tf", "texts": {"zz": 1, "way": "??"}}'])
 def test_a_spoilt_state_is_ignored(qapp, saved):
     state_store.shell_settings().setValue(StatesBridge.KEY, saved)
@@ -80,6 +90,10 @@ def test_the_screen(screen, width, theme):  # noqa: F811
         assert _overflowing(_page(widget)) == [], name
         for part in ("stateModel", "stateKpis", "statePlot", "statePart"):
             assert any(i.isVisible() for i in _named(widget, part)), (name, part)
+        _named(widget, "stateForms")[0].setProperty("open", True)
+        QTest.qWait(60)
+        assert _overflowing(_page(widget)) == [], name
+        _named(widget, "stateForms")[0].setProperty("open", False)
     loop.study_plant("1/(s+1)")                              # quien deja una planta en el lazo quiere ver el lazo
     assert loop.place == "loop"
     _wait(loop)

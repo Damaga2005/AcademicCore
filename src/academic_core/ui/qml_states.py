@@ -102,9 +102,9 @@ class StatesBridge(_Saved):
         way = C.way_of(texts)
         parts = [("El sistema", f.facts), ("La realimentación", f.design), ("El observador", f.observer)]
         return {"mode": self._mode, "way": way, "about": C.ABOUT[way], "error": self._message or f.error, "ready": bool(f.plots), "model": f.model, "kpi": f.kpi, "notes": f.notes, "checks": f.checks,
-                "parts": [{"title": t, "rows": rows} for t, rows in parts if rows], "example": now, "examples": [{"id": k, "text": t} for k, t, _m, _d in C.EXAMPLES],
+                "parts": [{"title": t, "rows": rows} for t, rows in parts if rows], "forms": f.forms, "sampled": bool(f.forms and texts.get("ts")), "example": now, "examples": [{"id": k, "text": t} for k, t, _m, _d in C.EXAMPLES],
                 "plots": [{"id": k, "text": t} for k, t in PLOTS if k in f.plots], "plot": self._shown(), "plotAbout": ABOUT[self._shown()],
-                "fields": [{"name": n, "symbol": s, "unit": u, "note": w, "value": texts.get(n, v), "needed": bool(v), "usual": "", "kind": "text", "options": [], "wide": n in ("g", "a", "poles", "see")} for n, s, u, w, v in C.fields(self._mode, texts)]}
+                "fields": [{"name": n, "symbol": s, "unit": u, "note": w, "value": texts.get(n, v), "needed": bool(v), "usual": "", "kind": "text", "options": [], "wide": n in ("g", "a", "poles", "see", "ts")} for n, s, u, w, v in C.fields(self._mode, texts)]}
 
     def _shown(self) -> str:
         return self._plot if self._plot in self._found.plots else "out"

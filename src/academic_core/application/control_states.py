@@ -27,6 +27,7 @@ _FIELDS = {
     "g": ("g", "G(s)", "", "la planta", "10/(s(s+1)(s+10))"),
     "poles": ("poles", "Polos", "", "los que se quieren", "-2±2j"), "q": ("q", "Q", "", "un peso por estado", "1 1"), "r": ("r", "R", "", "el peso de la entrada", "1"),
     "see": ("see", "Polos del observador", "", "vacío: sin observador", ""),
+    "ts": ("ts", "Se muestrea cada", "s", "vacío: solo en tiempo continuo", ""),
 }
 EXAMPLES = (
     ("second", "Dos polos reales", "abcd", {"way": "place"}),
@@ -47,6 +48,7 @@ class Study:
     notes: list[str] = field(default_factory=list)
     design: list[dict] = field(default_factory=list)                       # como ``facts``: la realimentación, paso a paso
     observer: list[dict] = field(default_factory=list)
+    forms: list[dict] = field(default_factory=list)                        # las otras maneras de escribir el mismo sistema
     checks: list[dict] = field(default_factory=list)
     plots: dict[str, list[Line]] = field(default_factory=dict)             # out, states, drive, error, plane
     error: str = ""
@@ -67,7 +69,7 @@ def way_of(texts: dict[str, str]) -> str:
 
 def fields(mode: str, texts: dict[str, str]) -> tuple[tuple[str, str, str, str, str], ...]:
     way = way_of(texts)
-    names = (*(("g",) if mode == "tf" else ("a", "b", "c", "d")), *{"none": (), "place": ("poles",), "integral": ("poles",), "lqr": ("q", "r")}[way], "see")
+    names = (*(("g",) if mode == "tf" else ("a", "b", "c", "d")), *{"none": (), "place": ("poles",), "integral": ("poles",), "lqr": ("q", "r")}[way], "see", "ts")
     return tuple(_FIELDS[n] for n in names)
 
 
@@ -208,6 +210,9 @@ def study(mode: str, texts: dict[str, str]) -> Study:
                 raise RigError(f"Falta {symbol}")
         s = _system(mode, d, T)
         _about(out, s, T)
+        _forms(out, s, T)
+        if d["ts"]:
+            _sampled(out, s, _value(d["ts"], "El periodo de muestreo"), T)
         way = way_of(texts)
         control = _control(out, s, way, d, T)
         observer = _observer(out, s, d["see"], control, T) if d["see"] else None
@@ -253,6 +258,110 @@ def _about(out: Study, s, T) -> None:
             fine = _stability(poly, T) == "estable"
             many = len(poly) > 2
             out.notes.append(f"{'Los polos' if many else 'El polo'} s = {_poles_text(poly)} {lost.replace('puede', 'pueden').replace('nota', 'notan') if many else lost}. " + (f"Como {'son estables' if many else 'es estable'}, el sistema es {saved}." if fine else f"Y no {'son estables' if many else 'es estable'}: el sistema no es {saved}."))
+
+
+def _exact(rows) -> tuple:
+    return tuple(tuple(Fraction(x) for x in row) for row in rows)
+
+
+_FORMS = (("controlable", "Forma canónica controlable", "Es la que tiene B = (1, 0, …). En otros libros sale traspuesta o con los estados en otro orden."),
+          ("observable", "Forma canónica observable", "Es la que tiene C = (1, 0, …)."),
+          ("modal", "Forma modal", "Cada polo va por su lado: los reales, en la diagonal; cada pareja compleja σ ± jω, en un cuadro con σ en la diagonal y ω fuera."))
+_CORNERS = (("co", "se controla y se ve"), ("cu", "se controla y no se ve"), ("uo", "se ve y no se controla"), ("uu", "ni se controla ni se ve"))
+
+
+def _who(sizes: dict[str, int]) -> str:
+    out, at = [], 1
+    for key, said in _CORNERS:
+        n = sizes[key]
+        if n:
+            out.append(", ".join(f"z{'₁₂₃₄₅₆'[i - 1]}" for i in range(at, at + n)) + " " + (said if n == 1 else said.replace("controla", "controlan").replace("ve", "ven")))
+        at += n
+    return "; ".join(out)
+
+
+def _exact_tex(text: str) -> str:
+    """``-1/5 + 3/5·√11·i`` en TeX."""
+    text = re.sub(r"√(\d+)", r"\\sqrt{\1}", text)
+    text = re.sub(r"\((\d+/\d+)\)", r"\1", text)
+    return re.sub(r"(\d+)/(\d+)", r"\\frac{\1}{\2}", text).replace("·", r"\,")
+
+
+def _jordan(f) -> list[dict]:
+    cells = [v for v, size, times in f.blocks for _ in range(times) for v in [(v, size)]]
+    columns = [c.strip()[1:-1].split(", ") for c in f.columns]
+    n = sum(size for _v, size in cells)
+    if n != len(columns) or max(len(x) for c in columns for x in c) > 40 or max(len(v) for v, _s in cells) > 40:
+        return []                                                 # raíces de cúbica o cuártica: no caben ni dicen nada
+    rows, at = [["0"] * n for _ in range(n)], 0
+    for value, size in cells:
+        for i in range(size):
+            rows[at + i][at + i] = _exact_tex(value)
+            if i + 1 < size:
+                rows[at + i][at + i + 1] = "1"
+        at += size
+
+    def written(m) -> str:
+        return r"\begin{pmatrix}" + r" \\ ".join(" & ".join(row) for row in m) + r"\end{pmatrix}"
+    chained = any(size > 1 for _v, size in cells)
+    return [_part("Forma de Jordan" if chained else "Forma diagonal", [rf"T^{{-1}}AT = {written(rows)}", rf"T = {written([[_exact_tex(c[i]) for c in columns] for i in range(n)])}"],
+                  "Hay un polo repetido sin bastantes direcciones propias: los unos de encima de la diagonal lo encadenan." if chained
+                  else "Cada polo va por su lado." + (" Con polos complejos, los nuevos estados también lo son." if any("i" in v for v, _s in cells) else ""))]
+
+
+def _forms(out: Study, s, T) -> None:
+    """El mismo sistema con otros estados, ``x = T·z``: las canónicas, las cuatro partes de Kalman y la prueba de Lyapunov."""
+    from academic_core.domain.circuits.control.canonical import canonical_forms, rebuild
+    from academic_core.domain.circuits.control.kalman import kalman_decomposition
+    from academic_core.domain.circuits.control.state_design import lyapunov_stability
+    from academic_core.domain.circuits.control.statespace import make_statespace
+    try:
+        ss = make_statespace(*(tuple(tuple(_dec(x) for x in row) for row in m) for m in (s.a, s.b, s.c, ((s.d,),))))
+        found = canonical_forms(ss) if s.order > 1 else dict.fromkeys(k for k, _t, _s in _FORMS)      # con un estado no hay nada que cambiar
+    except ControlError:
+        return
+    if s.ctrb_rank < s.order or s.obsv_rank < s.order:
+        k = kalman_decomposition(ss)
+        sizes = k.dimensions()
+        out.forms.append(_part("Las cuatro partes (Kalman)", [rf"T = {_mat(_exact(k.transform))}", rf"T^{{-1}}AT = {_mat(_exact(k.a))}", rf"T^{{-1}}B = {_mat(_exact(k.b))}, \quad CT = {_mat(_exact(k.c))}"],
+                               "Los nuevos estados: " + _who(sizes) + ". Solo la parte que se controla y se ve sale en G(s)."))
+    same = True
+    for key, title, said in _FORMS:
+        f = found[key]
+        if f is None:
+            continue
+        if not f.transform:                                       # polos que no son fracciones, o repetidos: Jordan, exacta
+            out.forms += _jordan(f)
+            continue
+        out.forms.append(_part(title, [rf"T^{{-1}}AT = {_mat(_exact(f.a))}", rf"T^{{-1}}B = {_mat(_exact(f.b))}, \quad CT = {_mat(_exact(f.c))}", rf"x = T\,z, \quad T = {_mat(_exact(f.transform))}"], said))
+        same = same and all(abs(Fraction(x) - y) <= max(abs(y), Fraction(1)) / 10 ** 9 for new, old in zip(rebuild(f)[:3], (s.a, s.b, s.c), strict=True)
+                            for p, q in zip(new, old, strict=True) for x, y in zip(p, q, strict=True))
+    if any(f is not None and f.transform for f in found.values()):
+        out.checks.append({"text": "Deshaciendo el cambio de estados de cada forma vuelve el sistema de partida", "ok": same, "detail": ""})
+    try:
+        v = lyapunov_stability(ss.a)
+    except ControlError:                                          # dos polos opuestos o uno en el eje: la ecuación no tiene solución única
+        return
+    out.forms.append(_part("La prueba de Lyapunov", [r"A^{T}P + PA = -I", rf"P = {_mat(_exact(v.p))}"],
+                           "Los menores de P son " + "; ".join(quantity(x, "") for x in v.minors) + (": todos positivos, así que es estable." if v.stable else ": no son todos positivos, así que no es estable.")))
+
+
+def _sampled(out: Study, s, period: Fraction, T) -> None:
+    """``x[k+1] = Φ·x[k] + Γ·u[k]`` con la entrada quieta entre muestras."""
+    from academic_core.domain.circuits.control.discrete import zoh
+    from academic_core.domain.circuits.control.loop_study import pi
+    from academic_core.domain.circuits.control.state_design import _char_poly_coeffs
+    if period <= 0:
+        raise RigError("El periodo de muestreo tiene que ser mayor que cero")
+    z = zoh(*(tuple(tuple(_dec(x) for x in row) for row in m) for m in (s.a, s.b)), _dec(period))
+    phi, gamma = (tuple(tuple(round(Fraction(x), 30) for x in row) for row in m) for m in (z.phi, z.gamma))
+    out.forms.append(_part(f"Muestreado cada {quantity(_dec(period), 's')}", [r"\Phi = e^{AT_s} = " + _mat(phi), r"\Gamma = \int_0^{T_s} e^{A\tau}\,d\tau\;B = " + _mat(gamma), r"x[k+1] = \Phi\,x[k] + \Gamma\,u[k]"],
+                           "La entrada se queda quieta entre muestra y muestra. Los polos pasan de s a z = e^(s·T_s): z = " + _poles_text(_char_poly_coeffs(phi)) + "."))
+    for re_, im in T.poles_of(s.poly):
+        turns = im * _dec(period) / pi()
+        if im > 0 and round(turns) and abs(turns - round(turns)) < Decimal("1e-6"):
+            out.notes.append("Ese periodo es un número entero de medias vueltas de la oscilación: el sistema muestreado deja de ser controlable. Cambia el periodo.")
+            break
 
 
 def _over(n: int) -> str:

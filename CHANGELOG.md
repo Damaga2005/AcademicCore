@@ -3,6 +3,10 @@
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
 - Gráficas de la app: las marcas de los ejes van en números redondos (antes, el rango partido en cuatro: «161,8») y no se montan unas con otras en pantallas estrechas; en los ejes logarítmicos, por décadas.
+- Control, «Variables de estado»: tarjeta «Otras formas de escribirlo» (canónicas, modal o de Jordan, las cuatro partes de Kalman si algo no se controla o no
+  se ve, y la prueba de Lyapunov), sistema muestreado con periodo a elegir, y «Al documento…», que faltaba.
+- Motor de control, dos errores corregidos: la descomposición de Kalman (y `hidden_modes`) fallaba o daba otro polinomio si los subespacios no estaban
+  alineados con los ejes; la forma modal salía mal si a una pareja de polos complejos le seguía otro polo.
 - Simular y medir, circuitos con op-amps: interruptor «Con un op-amp de verdad» (741, TL081, LM358, OPA277 o tus datos). En el punto de trabajo: si la salida
   llega a su tope, el error por offset y corrientes de entrada en el peor caso, y entre qué valores puede ir cada fuente. En frecuencia: la curva real sobre
   la ideal y hasta dónde se parecen. Avisa si manda la realimentación positiva. «Barrido AC vacío» ya se dice en palabras.
