@@ -15,6 +15,8 @@ from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import latex_expr
 
 LABELS = {
+    "condiciones": "Condiciones", "vale": "Tiene que valer", "tangente_en": "Recta tangente en", "pendiente": "Pendiente", "paralela": "Paralela a", "perpendicular": "Perpendicular a", "paralelo": "Paralelo a", "corta": "Corta en perpendicular a", "contiene": "Contiene a", "contenida": "Contenida en", "pasa": "Pasa por", "que": "Qué",
+    "busca": "Se busca que", "bolas": "Bolas", "reemplazo": "Se devuelven", "sabiendo": "Se sabe que", "dados": "Dados", "signo": "Comparación", "valor": "Valor", "baraja": "Cartas de la baraja", "rasgos": "Qué carta", "junta": "Se juntan con", "evidencia": "Lo que se observa",
     "recta": "Recta", "recta2": "La otra recta", "plano": "Plano", "plano2": "El otro plano",
     "expr": "Expresión", "pide": "Lo que se pide", "var": "Variable", "vars": "Variables", "a": "a", "b": "b", "integrando": "Integrando", "desde": "Desde", "hasta": "Hasta", "punto": "Punto", "lado": "Lado", "matriz": "Matriz A", "matrices": "Matrices", "incognitas": "Incógnitas", "tangente": "Que sea tangente", "propiedad": "Que sea", "B": "Matriz B", "ecuacion": "Ecuación", "ecuaciones": "Ecuaciones",
     "termino": "Término general", "n0": "Desde n =", "orden": "Orden", "centro": "Centro", "x0": "x₀", "x1": "Hasta x", "y0": "y₀", "valores": "Valores", "parametros": "Parámetros", "suceso": "Suceso", "dist": "Distribución", "ley": "Ley", "datos": "Datos", "nivel": "Nivel de confianza",
@@ -60,6 +62,8 @@ def kind(value: object) -> str:
         return "list"
     if isinstance(value, list) and value and all(isinstance(r, list) and len(r) == len(value[0]) and r and all(_scalar(v) for v in r) for r in value):
         return "matrix"
+    if isinstance(value, list) and value and all(isinstance(v, str) and v.strip() and ";" not in v for v in value):
+        return "lines"                                        # ecuaciones o rectas: x-1=y=z; (1+t, 1, 0)
     if isinstance(value, dict) and value and all(_scalar(v) for v in value.values()):
         return "pairs"
     return "json"
@@ -78,6 +82,8 @@ def write(value: object) -> str:
         return _written(value)
     if how == "list":
         return ", ".join(_written(v) for v in value)
+    if how == "lines":
+        return "; ".join(value)
     if how == "matrix":
         return "; ".join(", ".join(_written(v) for v in r) for r in value)
     if how == "pairs":
@@ -125,6 +131,8 @@ def read(text: str, model: object, label: str = "El campo") -> object:
             raise C.error("BAD_INPUT", f"«{label}» no está bien escrito: hay un error en la columna {exc.colno}") from exc
     if how == "list":
         return [_one(v, worded) for v in split(t, ",") if v]
+    if how == "lines":
+        return [v.strip() for v in split(t, ";") if v.strip()]
     if how == "matrix":
         rows = [[_one(v, worded) for v in (split(r, ",") if len(split(r, ",")) > 1 else r.split())] for r in split(t, ";") if r]
         if len({len(r) for r in rows}) > 1:

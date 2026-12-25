@@ -422,6 +422,12 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
     var = str(e.get("var") or next((v for v in ("x", "t", "n", "z", "y") if v in libres),
                                    (libres or ["x"])[0]))
     otras = [v for v in libres if v != var]
+    if e.get("vale") not in (None, ""):
+        from academic_core.domain.circuits.mathlab import valores_de_una_letra
+
+        trace, letra = Trace(), str(e.get("letra") or (otras or ["a"])[0])
+        sale = valores_de_una_letra.limite(expr, var, str(e["punto"]), str(e.get("lado") or ""), mx.parse(str(e["vale"])), letra, trace)
+        return _finalizar(peticion, trace, [f"{letra} = {t}" for t, _v in sale] or f"Ningún valor de {letra}", aproximado=sale[0][1] if len(sale) == 1 else None, sello=V.Seal(V.VERIFIED, "el límite rehecho con cada valor puesto" if sale else "ningún caso del límite da ese valor", ""))
     if not e.get("parametro") and moivre is None and (con_letras := _limite_con_letras(peticion, expr, var, str(e["punto"]), str(e.get("lado") or ""), otras)) is not None:
         return con_letras
     if len(otras) == 1 and not e.get("parametro"):
@@ -464,7 +470,9 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
         dudosos = _repasa_casos(casos, expr, var, punto, alfa, lado)
         malos += [c for c, bien in dudosos if bien is False]
         barrido = barrido or bool(dudosos)
+        sin_saber = [c.condicion for c in casos if c.valor.startswith("no lo sé")]
         sello = (V.Seal(V.DISCREPANT, "casos puntuales evaluados", ", ".join(malos)) if malos else
+                 V.Seal(V.NUMERIC_ONLY, "falta por saber algún caso", ", ".join(sin_saber)) if sin_saber else
                  V.Seal(V.NUMERIC_ONLY, "algún caso no se ha podido comprobar", ", ".join(c for c, _b in dudosos)) if dudosos and not any(c.condicion == "método" for c in casos) else
                  V.Seal(V.NUMERIC_ONLY if barrido else V.VERIFIED,
                         "barrido exacto en el parámetro" if barrido else

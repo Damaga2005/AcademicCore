@@ -157,6 +157,15 @@ def _estudio(peticion: C.Peticion) -> C.Resultado:
     var = str(e.get("var") or "x") if isinstance(e, dict) else "x"
     trace = Trace()
     pedido = str(e.get("pide") or "").lower() if isinstance(e, dict) else ""
+    if isinstance(e, dict) and e.get("condiciones"):
+        from academic_core.domain.circuits.mathlab import funcion_con_condiciones
+
+        buenas, notas = funcion_con_condiciones.halla(f, var, str(e["condiciones"]), trace)
+        fuera = {}
+        for i, (valores, funcion) in enumerate(buenas, 1):
+            marca = f" ({i})" if len(buenas) > 1 else ""
+            fuera |= {k + marca: v for k, v in valores.items()} | {f"f({var})" + marca: funcion}
+        return _finalizar(peticion, trace, fuera or "Ningún valor de las letras cumple todo", aproximado=None, avisos=tuple(n[0].upper() + n[1:] for n in notas), sello=V.Seal(V.VERIFIED, "poniendo los valores y mirando cada condición otra vez", ""))
     if mvexpr_walk.variables(f) - {var} and var in mvexpr_walk.variables(f):
         from academic_core.domain.circuits.mathlab import estudio_con_letras
 

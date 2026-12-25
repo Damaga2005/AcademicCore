@@ -63,6 +63,22 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
         letra = str(entrada.get("letra") or next((v for v in names if v != variables), "b"))
         sale = valores_de_una_letra.tangente(expr, _expresion_de(re.sub(r"^\s*y\s*=", "", str(entrada["tangente"])), "expr"), str(variables), letra, trace)
         return _finalizar(peticion, trace, {f"{letra} = {v}": f"se tocan en ({x}, {y})" for v, x, y in sale} or f"Ningún valor de {letra}", aproximado=None, sello=V.Seal(V.VERIFIED, "valor y pendiente en cada punto" if sale else "el sistema no tiene solución", ""))
+    if isinstance(entrada, dict) and (recta := entrada.get("paralela") or entrada.get("perpendicular")):
+        k = D.differentiate(_expresion_de(re.sub(r"^\s*y\s*=", "", str(recta)), "expr"), str(variables))
+        if mx.variables(k):
+            raise C.error("BAD_INPUT", f"«{recta}» no es una recta")
+        if entrada.get("perpendicular"):
+            if mx.exact_value(k) == 0:
+                raise C.unsupported("la recta es horizontal: la tangente tendría que ser vertical")
+            k = mx.Neg(mx.Div(mx.Num(Fraction(1)), k))
+        k = mx.Num(v) if isinstance(v := mx.exact_value(k), Fraction) else k
+        trace.regla("puntos.recta", f"La tangente tiene que llevar pendiente {mx.pretty(k)}")
+        entrada = {**entrada, "pendiente": mx.text(k)}
+    if isinstance(entrada, dict) and entrada.get("pendiente") not in (None, ""):
+        from academic_core.domain.circuits.mathlab import valores_de_una_letra
+
+        puntos = valores_de_una_letra.con_pendiente(expr, str(variables), mx.parse(str(entrada["pendiente"])), trace)
+        return _finalizar(peticion, trace, {f"({x}, {y})": f"tangente {recta}" for x, y, recta in puntos} or "Ningún punto", aproximado=None, sello=V.Seal(V.VERIFIED, "la derivada en cada punto" if puntos else "la derivada no llega a ese valor", ""))
     if isinstance(entrada, dict) and str(entrada.get("orden") or "").strip() in ("n", "N", "m", "k"):
         return _de_orden_n(peticion, expr, str(variables))
     if isinstance(variables, (list, tuple)) or (isinstance(entrada, dict) and entrada.get("orden")):

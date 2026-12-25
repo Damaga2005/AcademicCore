@@ -39,7 +39,7 @@ _METODOS = {
 def _geometria(peticion: C.Peticion) -> C.Resultado:
     """``{"calculo": "dos_puntos", "A": [1, 2], "B": [3, 6]}``, ``tres_puntos`` (A, B, C), ``punto_recta`` y ``punto_plano`` (P y la ecuación),
     ``dos_rectas`` y ``dos_planos`` (dos ecuaciones), ``recta_plano`` (P, v y la ecuación), ``rectas_espacio`` (P, u, Q, v, o las dos rectas escritas),
-    ``punto_recta_espacio`` (P y la recta) y ``conica`` (ecuación)."""
+    ``punto_recta_espacio`` (P y la recta), ``conica`` (ecuación) y ``construye`` (una recta o un plano con condiciones)."""
     e = peticion.entrada
     if not isinstance(e, dict):
         raise C.error("BAD_INPUT", f"se espera {{'calculo': ...}}; cálculos: {_CALCULOS}")
@@ -93,6 +93,11 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "punto_recta_espacio":
         out = R.punto_y_recta(pt("P"), *R.lee(str(dato("recta"))), trace)
         detalle = "la distancia sale igual por dos caminos"
+    elif calculo == "construye":
+        from academic_core.domain.circuits.mathlab import rectas_y_planos_pedidos
+
+        out = rectas_y_planos_pedidos.construye(e, trace)
+        detalle = "cada condición, mirada en lo que ha salido"
     elif calculo in ("conica", "foco_directriz"):
         ecuacion = str(dato("ecuacion")) if calculo == "conica" else G.foco_directriz(pt("foco"), G.ecuacion(str(dato("directriz")), 2), trace)
         con = conicas_elementos.analiza(ecuacion, trace)

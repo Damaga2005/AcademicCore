@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
-"""«Halla a para que…»: que una integral valga lo que se dice, o que una recta sea tangente a una curva.
+"""«Halla a para que…»: que una integral o un límite valga lo que se dice, o que una recta sea tangente a una curva. También los
+puntos con una pendiente dada y la función que tiene una derivada y pasa por un punto.
 
 Se plantea la ecuación con la letra dentro, se resuelve con la calculadora de ecuaciones y cada valor se vuelve a poner en el
 problema: la integral se mide con una cuadratura y la tangencia con la función y su pendiente medida.
@@ -15,7 +16,7 @@ from academic_core.domain.circuits.mathlab import expresiones_ast as A
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError
+from academic_core.errors import UnsupportedError, ValidationError
 
 _p, _t = mvexpr_presentacion.pretty, mvexpr_presentacion.text
 _valor = mvexpr_evaluacion_especiales.valor_real
@@ -28,6 +29,23 @@ def _escrito(texto: str) -> str:
         return _p(presentable(e))
     except (UnsupportedError, ValueError):
         return _p(e)
+
+
+def por_potencias(e: A.Expr, x: str) -> A.Expr:
+    """x³ − 3x² + 4 y no 4 − 3·x² + x³; si no es un polinomio, sin los 1· y los +0."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab.cuasipolinomios import limpio
+
+    try:
+        p = P.as_poly(e)
+        if not P.atoms_of(p) and P.real_variables(p) <= {x}:
+            return P.ordenado(p)
+    except (UnsupportedError, ValidationError):
+        pass
+    try:
+        return presentable(limpio(e))
+    except (UnsupportedError, ValueError):
+        return e
 
 
 def _soluciones(entrada: dict) -> list[str]:
@@ -97,4 +115,118 @@ def tangente(f: A.Expr, g: A.Expr, x: str, letra: str, trace: Trace) -> list[tup
     return out
 
 
-__all__ = ["integral", "tangente"]
+def limite(f: A.Expr, x: str, punto: str, lado: str, valor: A.Expr, letra: str, trace: Trace) -> list[tuple[str, float]]:
+    """Los valores de ``letra`` con los que el límite de f vale ``valor``. El límite se calcula por casos y cada caso da los suyos."""
+    trace.metodo("letra.limite", f"Se calcula el límite con {letra} dentro y se iguala a lo que tiene que valer", why=f"para el límite, {letra} es un número fijo")
+    _uno_solo(letra, valor, A.Sym(letra))
+    if mvexpr_walk.variables(f) != {x, letra}:
+        raise C.error("BAD_INPUT", f"en la función tienen que aparecer {x} y {letra}, y ninguna letra más")
+    entrada = {"var": x, "punto": punto, "lado": lado}
+    r = C.calcular(C.Peticion("limite", {"expr": _t(f), **entrada}))
+    if r.exacto is None:
+        raise UnsupportedError("el límite no sale exacto con la letra dentro")
+    quiere = _valor(valor, {})
+    out: dict[float, str] = {}
+    for caso in str(r.exacto).split("; "):
+        condicion, _, sale = caso.rpartition(": ") if re.match(rf"{letra} (?:=|≠|<|>|≤|≥)", caso) else ("", "", caso)
+        if "no existe" in caso or "∞" in sale:
+            continue
+        if "no lo sé" in caso:
+            raise UnsupportedError(f"el límite no se sabe cuando {condicion}")
+        e = mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(sale))
+        trace.regla("letra.caso", f"{condicion + ': ' if condicion else ''}{_p(e)} = {_p(valor)}")
+        if m := re.fullmatch(rf"{letra} = (.+)", condicion):
+            candidatos = [m[1]] if (v := _valor(e, {})) is not None and abs(v - quiere) < 1e-9 * max(1.0, abs(quiere)) else []
+        elif letra in mvexpr_walk.variables(e):
+            candidatos = [s.split(" = ")[-1] for s in _soluciones({"ecuacion": f"{_t(e)} = {_t(valor)}", "var": letra})]
+        elif abs(_valor(e, {}) - quiere) < 1e-9 * max(1.0, abs(quiere)):
+            raise UnsupportedError(f"el límite vale {_p(e)} con infinitos valores de {letra}" + (f" ({condicion})" if condicion else ""))
+        else:
+            candidatos = []
+        for texto in candidatos:
+            c = mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(texto))
+            if any(abs(_valor(c, {}) - v) < 1e-9 for v in out):
+                continue
+            dentro = C.calcular(C.Peticion("limite", {"expr": _t(mvexpr_walk.substitute(f, letra, c)), **entrada}))
+            escrito = _escrito(texto)
+            hay = None if dentro.exacto is None or re.search("existe|∞", str(dentro.exacto)) else _valor(dentro.exacto_expr if dentro.exacto_expr is not None else mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(str(dentro.exacto))), {})
+            if hay is not None and abs(hay - quiere) < 1e-9 * max(1.0, abs(quiere)):
+                out[_valor(c, {})] = escrito
+            elif not condicion:                                  # con condición, ese valor puede quedar fuera del caso
+                raise UnsupportedError(f"con {letra} = {escrito} el límite no se ha podido comprobar")
+    return [(out[v], v) for v in sorted(out)]
+
+
+def con_pendiente(f: A.Expr, x: str, pendiente: A.Expr, trace: Trace) -> list[tuple[str, str, str]]:
+    """(x, y, recta tangente) de los puntos de y = f(x) en los que la tangente tiene esa pendiente."""
+    trace.metodo("puntos.pendiente", "La pendiente de la tangente es la derivada: se iguala a la que se pide", why="dos rectas son paralelas si tienen la misma pendiente")
+    if mvexpr_walk.variables(f) != {x} or mvexpr_walk.variables(pendiente):
+        raise C.error("BAD_INPUT", f"hace falta una función de {x} y una pendiente con número")
+    df = derive_mv.differentiate(f, x)
+    if x not in mvexpr_walk.variables(df):
+        raise UnsupportedError(f"la pendiente es {_p(df)} en todos los puntos")
+    trace.regla("puntos.ecuacion", f"{_p(df)} = {_p(pendiente)}")
+    out = []
+    for s in _soluciones({"ecuacion": f"{_t(df)} = {_t(pendiente)}", "var": x}):
+        if _valor(f, {x: _valor(mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(s.split(" = ")[-1])), {})}) is None:
+            trace.regla("puntos.fuera", f"{x} = {_escrito(s.split(' = ')[-1])} no vale: ahí la función no existe")
+            continue
+        r = C.calcular(C.Peticion("derivar", {"expr": _t(f), "var": x, "punto": s.split(" = ")[-1]}))
+        medida = _valor(df, {x: _valor(mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(s.split(" = ")[-1])), {})})
+        if r.sello.verdict != V.VERIFIED or abs(medida - _valor(pendiente, {})) > 1e-8 * max(1.0, abs(medida)):
+            raise UnsupportedError("en alguno de los puntos la pendiente no se ha podido comprobar")
+        donde = mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(s.split(" = ")[-1]))
+        alto = C.calcular(C.Peticion("simplificar", _t(mvexpr_walk.substitute(f, x, donde))))
+        out.append((_escrito(s.split(" = ")[-1]), _p(alto.exacto_expr) if alto.exacto_expr is not None else str(alto.exacto), str(r.exacto["Recta tangente"])))
+    return out
+
+
+def desde_la_derivada(derivada: A.Expr, x: str, orden: int, datos: list[tuple[int, A.Expr, A.Expr]], trace: Trace) -> A.Expr:
+    """f a partir de f′ (o f″, f‴) y de tantos datos «f⁽ᵏ⁾(x₀) = y₀» como veces hay que integrar."""
+    if mvexpr_walk.variables(derivada) - {x} or any(mvexpr_walk.variables(p) | mvexpr_walk.variables(v) for _k, p, v in datos):
+        raise C.error("BAD_INPUT", f"solo puede aparecer {x}, y los datos con números")
+    if len(datos) != orden or any(not 0 <= k < orden for k, _p0, _v0 in datos):
+        raise C.error("BAD_INPUT", f"hay que integrar {orden} {'vez' if orden == 1 else 'veces'}: {'hace falta 1 dato' if orden == 1 else f'hacen falta {orden} datos'} de f" + (" o de sus derivadas anteriores" if orden > 1 else ""))
+    trace.metodo("primitiva.con_datos", "Se integra, se suma una constante cada vez y los datos dicen cuánto vale", why="todas las funciones con la misma derivada se diferencian en una constante")
+    letras = [v for v in "CKHMN" if v != x][:orden]
+    sin, hechas = derivada, {orden: derivada}                    # «sin»: lo ya integrado, sin las constantes
+    for i in range(orden):
+        r = C.calcular(C.Peticion("primitiva", {"expr": _t(sin), "var": x}))
+        if r.exacto_expr is None or r.sello.verdict != V.VERIFIED:
+            raise UnsupportedError("la primitiva no sale con una fórmula")
+        e = sin = r.exacto_expr
+        for j in range(i + 1):                                   # C₁·xⁱ⁻ʲ/(i−j)!
+            veces, fact = i - j, 1
+            for q in range(2, veces + 1):
+                fact *= q
+            monomio = A.Sym(letras[j]) if veces == 0 else A.Div(A.Mul(A.Sym(letras[j]), A.Pow(A.Sym(x), A.Num(veces))), A.Num(fact))
+            e = A.Add(e, monomio)
+        hechas[orden - 1 - i] = e
+        trace.regla("primitiva.integra", f"f{'′' * (orden - 1 - i)}({x}) = {_p(e)}")
+    ecs = []
+    for k, p, v in datos:
+        lado = mvexpr_walk.substitute(hechas[k], x, p)
+        trace.regla("primitiva.dato", f"f{'′' * k}({_p(p)}) = {_p(v)}", after=f"{_p(lado)} = {_p(v)}")
+        ecs.append(f"{_t(lado)} = {_t(v)}")
+    sale = _soluciones({"ecuaciones": "; ".join(ecs)} if orden > 1 else {"ecuacion": ecs[0], "var": letras[0]})
+    if len(sale) != 1:
+        raise UnsupportedError("los datos no fijan las constantes")
+    valores = dict(re.findall(r"([^\W\d_]) = ((?:[^,()]|\([^()]*\))+)", sale[0])) or {letras[0]: sale[0]}
+    f = hechas[0]
+    for k, v in valores.items():
+        f = mvexpr_walk.substitute(f, k, mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(v)))
+    f = por_potencias(f, x)
+    ds = [f]
+    for _ in range(orden):
+        ds.append(derive_mv.differentiate(ds[-1], x))
+    for k, p, v in datos:
+        if abs(_valor(ds[k], {x: _valor(p, {})}) - _valor(v, {})) > 1e-8 * max(1.0, abs(_valor(v, {}))):
+            raise UnsupportedError("la función que sale no cumple los datos")
+    vistos = [(_valor(ds[orden], {x: u}), _valor(derivada, {x: u})) for u in (0.37, 1.41, 2.73, -0.61, -1.9)]
+    vistos = [(a, b) for a, b in vistos if a is not None and b is not None]
+    if not vistos or any(abs(a - b) > 1e-7 * max(1.0, abs(b)) for a, b in vistos):
+        raise UnsupportedError("al derivar la función que sale no vuelve la derivada")
+    return f
+
+
+__all__ = ["con_pendiente", "desde_la_derivada", "integral", "limite", "tangente"]

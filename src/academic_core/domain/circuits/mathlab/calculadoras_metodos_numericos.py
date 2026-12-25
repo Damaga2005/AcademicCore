@@ -9,6 +9,7 @@ Incluye: Operaciones registradas en el contrato: primitiva, metodo_numerico, apl
 
 from __future__ import annotations
 
+import re
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -114,6 +115,8 @@ def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
     f = _expresion_de(e, "expr", "f")
     var = str(e.get("var") or "x")
     trace = Trace()
+    if e.get("datos"):
+        return _desde_la_derivada(peticion, f, var, str(e["datos"]), trace)
     from academic_core.domain.circuits.mathlab import primitivas_con_letras
 
     metodo = str(e.get("metodo") or "auto")
@@ -140,6 +143,20 @@ def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
     sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "derivando la primitiva", detalle)
     grafica = _grafica_primitiva(f, F, var) if F is not None else None
     return _finalizar(peticion, trace, F, aproximado=None, sello=sello, grafica=grafica, avisos=avisos)
+
+
+def _desde_la_derivada(peticion: C.Peticion, f: expresiones_ast.Expr, var: str, datos: str, trace: Trace) -> C.Resultado:
+    """``{"expr": "6x", "datos": "f(0) = 1; f'(0) = 2", "orden": 2}``: la función que tiene esa derivada y cumple los datos."""
+    from academic_core.domain.circuits.mathlab import valores_de_una_letra
+
+    leidos = []
+    for d in (q.strip() for q in datos.replace("′", "'").replace("″", "''").split(";")):
+        m = re.fullmatch(r"[a-zA-Z]('{0,3})\(([^()]+)\)\s*=\s*(.+)", d)
+        if not m:
+            raise C.error("BAD_INPUT", f"no se entiende el dato «{d}»: vale «f(0) = 2» o «f'(1) = 3»")
+        leidos.append((len(m[1]), _expr(m[2]), _expr(m[3])))
+    F = valores_de_una_letra.desde_la_derivada(f, var, int(e_orden) if str(e_orden := peticion.entrada.get("orden") or 1).isdigit() else 1, leidos, trace)
+    return _finalizar(peticion, trace, {f"f({var})": mvexpr_presentacion.pretty(F)}, aproximado=None, sello=V.Seal(V.VERIFIED, "derivando la función y poniendo los datos", ""), grafica=_grafica_primitiva(f, F, var) if str(e_orden) == "1" else None)
 
 
 def _grafica_area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a, b, n_puntos: int = 120) -> C.Graph | None:

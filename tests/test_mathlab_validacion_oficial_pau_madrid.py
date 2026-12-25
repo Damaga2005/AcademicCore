@@ -34,7 +34,7 @@ BOLZANO = "f(x) = (-8+cos(x))/2 si 0≤x<π/2, a·sen(x)+4 si π/2≤x<π, 2·se
 
 #: (examen, apartado, estado, [(lo que se escribe, etiqueta de la fila, respuesta oficial)], lo que falta)
 CASOS: tuple[tuple[str, str, str, tuple, str], ...] = (
-    (UAH, "1a", "resuelto", (("distancia del punto (1,0,2) al plano x+y+2z+1=0", "Distancia", "√6"), ("plano paralelo a x+y+2z+1=0 que pasa por (1,0,2)", "Plano paralelo por el punto", "x + y + 2·z - 5 = 0")), ""),
+    (UAH, "1a", "resuelto", (("distancia del punto (1,0,2) al plano x+y+2z+1=0", "Distancia", "√6"), ("plano paralelo a x+y+2z+1=0 que pasa por (1,0,2)", "Plano", "x + y + 2·z - 5 = 0")), ""),
     (UAH, "1b1", "no", (), "la recta del plano de vuelo que va al punto más cercano a C: pide encadenar una proyección y una recta"),
     (UAH, "1b2", "no", (), "el ángulo con un punto que hay que construir antes, a mitad de la distancia"),
     (UAH, "2a", "resuelto", (("paridad de (x²+1)/(|x|+1)", "Simetría", "par: f(−x) = f(x), simétrica respecto del eje Y"),
@@ -50,7 +50,8 @@ CASOS: tuple[tuple[str, str, str, tuple, str], ...] = (
     (UAH, "5.1a", "parcial", ((f"{BOLZANO}, halla a y b para que sea continua", "Continua con", "a = -8, b = 4"),), "que las hipótesis de Bolzano piden continuidad lo pone la prueba, y falta mirar el signo en los extremos"),
     (UAH, "5.1b", "no", (), "demostrar que la raíz es única en una función a trozos"),
     (UAH, "5.2a", "resuelto", (("f(x) = ln(x²+1)/x si x≠0, 0 si x=0, es continua", "Continua", "en todo su dominio"),), ""),
-    (UAH, "5.2b", "parcial", (("f(x) = ln(x²+1)/x si x≠0, 0 si x=0, es derivable", "En x = 0", "por la izquierda 0, por la derecha 0, f = 0; pendientes 1 y 1"),), "da la derivada, 1, pero no escribe la recta tangente y = x"),
+    (UAH, "5.2b", "resuelto", (("f(x) = ln(x²+1)/x si x≠0, 0 si x=0. Determinar si f(x) es derivable en el punto x = 0 y, si existe, calcular la ecuación de la recta tangente a la gráfica de f(x) para x = 0", "Derivable", "en todo su dominio"),
+                               ("f(x) = ln(x²+1)/x si x≠0, 0 si x=0. Determinar si f(x) es derivable en el punto x = 0 y, si existe, calcular la ecuación de la recta tangente a la gráfica de f(x) para x = 0", "Recta tangente en x = 0", "y = x")), ""),
     (UAM, "1a", "parcial", (("", {"calculo": "bayes", "previas": {"localidad": "0.85", "pueblos": "0.15"}, "verosimilitudes": {"localidad": "0.05", "pueblos": "0.25"}}, 0.08),), "el 15 % y el 25 % de los que llegan tarde los resta la prueba"),
     (UAM, "1b", "parcial", (("", {"calculo": "bayes", "previas": {"localidad": "0.85", "pueblos": "0.15"}, "verosimilitudes": {"localidad": "0.95", "pueblos": "0.75"}, "de": "pueblos"}, 0.1223),), "el 15 % y el 95 % de puntuales los resta la prueba"),
     (UAM, "2", "parcial", (("área entre la curva y=2-∛x y la recta y=2 entre x=0 y x=8", "Área", "12"), ("máximo de x(2-∛x)", "Extremos relativos", "máximo relativo en (27/8, 27/16)")), "plantear qué se integra y qué se hace máximo lo pone la prueba; el área roja, 37/16, es una resta que no se hace"),

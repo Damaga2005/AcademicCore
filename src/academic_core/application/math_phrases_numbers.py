@@ -222,7 +222,8 @@ def pieces(text: str) -> list[list[str]]:
 
 def _by_pieces(g: dict) -> list[Guess]:
     f, asks = g["f"], ""
-    if m := re.search(r"\s*[.,;:]?\s*(?:¿|\b(?:es|sea|estudia|di|calcula|halla|determina|derivada|derivable|continuidad|derivabilidad|para que|cuanto|valor(?:es)?)\b)[^<>=≤≥]*(?:x\s*=\s*[^=,;<>]+)?$", plain(f)):       # «…, es continua», «…, halla a y b para que sea continua»
+    whole = re.search(r"\.\s+(?=(?:¿|(?:se pide|determin|calcul|hall|estudi|justifi|comprueb|comprob|di)\w*\b))", plain(f))
+    if m := whole or re.search(r"\s*[.,;:]?\s*(?:¿|\b(?:es|sea|estudia|di|calcula|halla|determina|derivada|derivable|continuidad|derivabilidad|para que|cuanto|valor(?:es)?|(?:la )?(?:ecuacion de la )?recta tangente)\b)[^<>=≤≥]*(?:x\s*=\s*[^=,;<>]+)?$", plain(f)):       # «…, es continua», «…, halla a y b para que sea continua»
         f, asks = f[:m.start()], plain(f)[m.start():]
         k = re.search(r"\b([a-z](?:\s*(?:,|y|e)\s*[a-z])*)\s+para que\b", asks)
         g = g | {"what": g.get("what") or asks} | ({"k": k[1]} if k else {})
@@ -236,8 +237,11 @@ def _by_pieces(g: dict) -> list[Guess]:
     if any(v not in unknown for v in others):
         return []
     smooth = "derivable" in plain(g.get("what") or "")
+    line = re.search(r"tangente\b.*?\b(?:en|para)\s+(?:el punto )?(?:de abscisa )?(?:[a-z]\s*=\s*)?(-?[\w/.]+)\s*[.?]?\s*$", asks)
+    if "tangente" in asks and (not line or unknown):
+        return []
     written = "; ".join(f"{f} en otro caso" if c == "resto" else f"{f} si {c}" for f, c in parts).replace("≤", "<=").replace("≥", ">=")
-    return [Guess("a_trozos", {"trozos": written, "var": x, **({"parametros": unknown, "derivable": smooth} if unknown else {})}, "Una función a trozos: si es continua y derivable" if not unknown else "Los valores que hacen " + ("derivable" if smooth else "continua") + " una función a trozos")]
+    return [Guess("a_trozos", {"trozos": written, "var": x, **({"parametros": unknown, "derivable": smooth} if unknown else {}), **({"tangente_en": line[1]} if line else {})}, "Una función a trozos: si es continua y derivable" if not unknown else "Los valores que hacen " + ("derivable" if smooth else "continua") + " una función a trozos")]
 
 
 def _change_basis(g: dict) -> list[Guess]:

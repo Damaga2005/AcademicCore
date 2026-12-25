@@ -443,6 +443,8 @@ Fuentes:
   y singularidades esenciales (2026-12-24): igual.
 - Exponencial, normas y condición de una matriz, decimales en fracción, ecuaciones en un intervalo, media con pesos y
   parábola por foco y directriz (2026-12-24): igual.
+- Función que cumple unas condiciones, límite que tiene que valer algo, puntos con una pendiente, f a partir de f′, urnas,
+  dados y cartas, leyes contadas con palabras y rectas y planos pedidos por condiciones (2026-12-25): igual.
 
 **Lo que no prueba:** que `sup_inf`, `grandes_numeros`, `grupos`, `diagonalizar`, `svd`,
 `convolucion`, `sustitucion_euler`, `senales`, `rango_parametrico`, `verifica_demostracion`
@@ -456,11 +458,11 @@ Tres exámenes modelo, cada uno con el documento «MATEMÁTICAS II–SOLUCIONES 
 PDF se leyeron para copiar enunciado y respuesta y **no** se guardan en el repositorio. Los pasa
 `tests/test_mathlab_validacion_oficial_pau_madrid.py` por «Detectar» y la calculadora, que es lo que usa la pantalla.
 
-41 apartados en alcance: 24 resueltos por el motor y coinciden, 12 parciales, 5 no resueltos, 0 discrepancias.
+41 apartados en alcance: 25 resueltos por el motor y coinciden, 11 parciales, 5 no resueltos, 0 discrepancias.
 
 | Examen | Apartados | Resueltos | Parciales | No resueltos |
 |---|---:|---:|---:|---:|
-| UAH, modelo orientativo PAU 2026 | 15 | 9 | 3 | 3 |
+| UAH, modelo orientativo PAU 2026 | 15 | 10 | 2 | 3 |
 | UAM, matematicas-ii-rep1 | 12 | 6 | 5 | 1 |
 | UCM, matemáticas-ii-25 | 14 | 9 | 4 | 1 |
 
@@ -476,7 +478,6 @@ Un parcial compara la cifra oficial, pero la prueba ha hecho algún paso, y por 
 - UAH 3b (parcial): p sale de restar a 1 el apartado a), y el 60 % de 100 bolsas lo cuenta la prueba.
 - UAH 5.1a (parcial): que las hipótesis de Bolzano piden continuidad lo pone la prueba, y falta mirar el signo en los extremos.
 - UAH 5.1b (no resuelto): demostrar que la raíz es única en una función a trozos.
-- UAH 5.2b (parcial): da la derivada, 1, pero no escribe la recta tangente y = x.
 - UAM 1a (parcial): el 15 % y el 25 % de los que llegan tarde los resta la prueba.
 - UAM 1b (parcial): el 15 % y el 95 % de puntuales los resta la prueba.
 - UAM 2 (parcial): plantear qué se integra y qué se hace máximo lo pone la prueba; el área roja, 37/16, es una resta que no se hace.
@@ -494,4 +495,4 @@ página. Tolerancias: texto exacto si la respuesta lo es; media unidad de la úl
 1e-4, porque el propio documento da por buenas 0,0019 y 0,002.
 
 No se pudieron obtener el modelo de la UPM ni otros dos de la UAM (la descarga falló), y los de Salamanca de 2024 y 2025 traen
-criterios de corrección, no soluciones. Esto valida esos 24 apartados, no la asignatura entera.
+criterios de corrección, no soluciones. Esto valida esos 25 apartados, no la asignatura entera.

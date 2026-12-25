@@ -13,6 +13,7 @@ import dataclasses
 
 from academic_core.domain.circuits.mathlab import precondiciones_barrow as K
 from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
@@ -103,6 +104,30 @@ def _funcion_inversa(peticion: C.Peticion, f, e: dict) -> C.Resultado:
     return _finalizar(peticion, trace, out, aproximado=None, sello=sello, avisos=avisos)
 
 
+def _tangente_por_tramos(tramos, uniones, var: str, c, trace: Trace) -> dict[str, str]:
+    """La recta tangente en x = c: donde se juntan dos tramos, con la pendiente que coincide por los dos lados."""
+    from academic_core.domain.circuits.mathlab.valores_de_una_letra import por_potencias
+
+    valor = mvexpr_evaluacion_especiales.valor_real
+    x0, etiqueta = valor(c, {}), f"Recta tangente en {var} = {mvexpr_presentacion.pretty(c)}"
+    if x0 is None:
+        raise C.error("BAD_INPUT", "el punto de la tangente tiene que ser un número")
+    junta = next((u for u in uniones if abs(valor(u.punto, {}) - x0) < 1e-12), None)
+    if junta is not None:
+        if not junta.derivable:
+            return {etiqueta: "no hay: ahí no es derivable" if junta.derivable is False or not junta.continua else "no se ha podido decidir"}
+        m, y0 = (mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(t)) for t in (junta.derivadas[0], junta.valor))
+    else:
+        dentro = next((t for t in tramos if (t.desde is None or valor(t.desde, {}) < x0) and (t.hasta is None or x0 < valor(t.hasta, {}))), None)
+        if dentro is None or valor(dentro.f, {var: x0}) is None:
+            return {etiqueta: "no hay: ahí no está definida"}
+        r = C.calcular(C.Peticion("derivar", {"expr": mvexpr_presentacion.text(dentro.f), "var": var, "punto": mvexpr_presentacion.text(c)}))
+        return {etiqueta: str(r.exacto["Recta tangente"])}
+    recta = por_potencias(expresiones_ast.Add(expresiones_ast.Mul(m, expresiones_ast.Sub(expresiones_ast.Sym(var), c)), y0), var)
+    trace.regla("trozos.tangente", f"y = {mvexpr_presentacion.pretty(y0)} + {mvexpr_presentacion.pretty(m)}·({var} − {mvexpr_presentacion.pretty(c)})", after=f"y = {mvexpr_presentacion.pretty(recta)}", why="pasa por el punto y lleva la pendiente que coincide por los dos lados")
+    return {etiqueta: f"y = {mvexpr_presentacion.pretty(recta)}"}
+
+
 def _por_tramos(peticion: C.Peticion, e: dict, var: str, parametros: list[str]) -> C.Resultado:
     """``{"trozos": [["x+1", "x<1"], ["a*x^2", "x>=1"]], "parametros": ["a"], "derivable": false}``."""
     from academic_core.domain.circuits.mathlab import funcion_a_trozos as FT
@@ -147,6 +172,8 @@ def _por_tramos(peticion: C.Peticion, e: dict, var: str, parametros: list[str]) 
         if not parametros:
             for u in us:
                 out[f"En {punto(u)}"] = f"por la izquierda {u.antes}, por la derecha {u.despues}, f = {u.valor}" + (f"; pendientes {u.derivadas[0]} y {u.derivadas[1]}" if u.derivadas[0] else "")
+    if e.get("tangente_en") not in (None, "") and not parametros:
+        out = {**_tangente_por_tramos(tramos, us, var, mvexpr_parser.parse(str(e["tangente_en"])), trace), **out}
     if dudas:
         avisos.append("en algún punto no se ha podido decidir si es derivable")
     sello = V.Seal(V.DISCREPANT if not bien else V.NUMERIC_ONLY if dudas else V.VERIFIED, "límites por los dos lados y valores cercanos con decimales", "coinciden" if bien else "los valores cercanos no cuadran")

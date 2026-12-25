@@ -153,7 +153,7 @@ _CARDS = {"as": (4, 4), "ases": (4, 4), "rey": (4, 4), "reyes": (4, 4), "sota": 
 
 
 def _cards(g: dict) -> list[Guess]:
-    deck, k, drawn = int(g.get("deck") or 40), _count(g["k"]), _count(g["n"]) if g.get("n") else None
+    deck, k, drawn = int(g.get("deck") or (52 if g.get("fifty") else 40)), _count(g["k"]), _count(g["n"]) if g.get("n") else None
     have = _CARDS.get(g["what"].lower())
     if k is None or have is None or deck not in (40, 52):
         return []
@@ -255,7 +255,7 @@ RULES = (
     (r"(?:de )?(?:cuantas (?:formas|maneras)|formas|maneras)\s+(?:distintas )?(?:se pueden |se puede |hay )?(?:de )?(?:elegir|escoger|seleccionar)\s+(?:a )?(?P<k>\w+)\s+(?:\w+ )?(?:de|entre)\s+(?:un (?:grupo|total) de )?(?P<n>\w+)(?: \w+)?", _count_guess("combinaciones", "Las maneras de elegir, sin que importe el orden")),
     (r"(?:cuantas palabras se (?:pueden )?(?:forman?|formar) con (?:las letras de )?|permutaciones con repeticion (?:de |con )(?:las letras (?:de )?)?|anagramas de )(?P<w>[a-zñ]+)", _anagrams),
     (r"(?:combinatoria|numero combinatorio|coeficiente binomial)\s+(?:de )?(?P<n>\d+)\s*(?:sobre|,|y)\s*(?P<k>\d+)", lambda g: [Guess("simplificar", f"binomial({g['n']}, {g['k']})", "Un número combinatorio")]),
-    (r"(?:probabilidad de )?(?:sacar|obtener|que salgan)\s+(?P<k>\w+)\s+(?P<what>\w+)\s+(?:de|en|con)\s+una baraja(?: (?:espanola|francesa|inglesa))?(?: de (?P<deck>\d+)(?: cartas)?)?(?:\s+(?:al (?:sacar|coger)|sacando|cogiendo|en|con)\s+(?P<n>\w+)\s+(?:cartas|extracciones))?", _cards),
+    (r"(?:probabilidad de )?(?:sacar|obtener|que salgan)\s+(?P<k>\w+)\s+(?P<what>\w+)\s+(?:de|en|con)\s+una baraja(?: (?:espanola|(?P<fifty>francesa|inglesa)))?(?: de (?P<deck>\d+)(?: cartas)?)?(?:\s+(?:al (?:sacar|coger)|sacando|cogiendo|en|con)\s+(?P<n>\w+)\s+(?:cartas|extracciones))?", _cards),
     (r"(?P<f>[^=<>]+=\s*-?\d+)\s*,?\s*(?:en|con|,)\s*(?:los |numeros |soluciones )*(?:enteros|enteras|z|ℤ)", _diophantine),
     (r"(?:ecuacion diofantica|soluciones enteras (?:de|para)|resuelve en (?:los )?enteros)\s+(?P<f>[^=<>]+=\s*-?\d+)", _diophantine),
     (r"(?:resuelve |sistema de congruencias |congruencias? )*(?P<f>\d*\s*\*?\s*[a-z]\s*(?:≡|=|es congruente con)\s*-?\d+\s*,?\s*\(?\s*mod.*)", _congruences),

@@ -93,7 +93,8 @@
   ["Ejemplo", "x^2-1"]
  ],
 "estudio": [
-  ["Ejemplo", {"expr": "x^3-3*x"}]
+  ["Ejemplo", {"expr": "x^3-3*x"}],
+  ["Función con condiciones", {"expr": "x^3+a*x^2+b*x", "var": "x", "condiciones": "extremo en 1; pasa por (1, 2)"}]
  ],
 "soluciones": [
   ["Ejemplo", {"expr": "x^3+x-1"}]
@@ -109,13 +110,15 @@
 "derivar": [
   ["Una función", "x^3+2*x"],
   ["En un punto, con la recta tangente", {"expr": "x^3", "var": "x", "punto": "2"}],
-  ["La derivada de orden n", {"expr": "1/(1-x)", "var": "x", "orden": "n"}]
+  ["La derivada de orden n", {"expr": "1/(1-x)", "var": "x", "orden": "n"}],
+  ["Puntos con una pendiente", {"expr": "x^3-3x", "var": "x", "pendiente": "0"}]
  ],
 "limite": [
   ["En un punto", {"expr": "sin(x)/x", "punto": "0"}],
   ["En el infinito", {"expr": "(2*x^2+x)/(x^2+1)", "var": "x", "punto": "oo"}],
   ["Por la derecha", {"expr": "ln(x)*x", "var": "x", "punto": "0", "lado": "+"}],
-  ["Con un parámetro", {"expr": "(a*x^2+x)/(x^2+1)", "punto": "oo", "parametro": "a"}]
+  ["Con un parámetro", {"expr": "(a*x^2+x)/(x^2+1)", "punto": "oo", "parametro": "a"}],
+  ["Que valga un número", {"expr": "(e^(k*x)-1)/x", "var": "x", "punto": "0", "vale": "3", "letra": "k"}]
  ],
 "taylor": [
   ["Ejemplo", {"expr": "exp(x)", "centro": "0", "orden": 3, "x0": "1/2"}]
@@ -128,7 +131,8 @@
   ["Automática", {"expr": "(x+3)/(x^2-3*x+2)"}],
   ["Por partes", {"expr": "x^2*cos(x)", "metodo": "partes"}],
   ["Por sustitución", {"expr": "2*x*cos(x^2)", "metodo": "sustitucion"}],
-  ["Por fracciones simples", {"expr": "(x+3)/(x^2-3*x+2)", "metodo": "fracciones_simples"}]
+  ["Por fracciones simples", {"expr": "(x+3)/(x^2-3*x+2)", "metodo": "fracciones_simples"}],
+  ["Desde f′ y un dato", {"expr": "3x^2+1", "var": "x", "datos": "f(0) = 2"}]
  ],
 "riemann": [
   ["Las cuatro sumas", {"expr": "x^2", "a": "0", "b": "1", "n": 10}],
@@ -311,7 +315,9 @@
   ["Recta por un punto con pendiente", {"calculo": "punto_pendiente", "P": [1, 2], "m": 3}],
   ["Volumen de un tetraedro", {"calculo": "cuatro_puntos", "A": [0, 0, 0], "B": [1, 0, 0], "C": [0, 1, 0], "D": [0, 0, 1]}],
   ["Circunferencia por centro y radio", {"calculo": "centro_radio", "O": [1, 2], "radio": 3}],
-  ["Parábola por foco y directriz", {"calculo": "foco_directriz", "foco": [0, 1], "directriz": "y = -1"}]
+  ["Parábola por foco y directriz", {"calculo": "foco_directriz", "foco": [0, 1], "directriz": "y = -1"}],
+  ["Plano con condiciones", {"calculo": "construye", "que": "plano", "contiene": ["(1 + t, 1, 0)"], "paralelo": ["(t, t, 1)"]}],
+  ["Recta con condiciones", {"calculo": "construye", "que": "recta", "pasa": [[1, 2, 3]], "perpendicular": ["x + y + z = 1"]}]
  ],
 "rn": [
   ["¿Abierto, cerrado, acotado?", {"calculo": "conjunto", "conjunto": ["x^2+y^2<=1", "y>=0"]}],
@@ -467,7 +473,10 @@
   ["Decisión de Bayes", {"calculo": "decision_bayes", "modelo": "exponencial", "lambda_a": 1, "lambda_b": 3, "pA": "1/2", "pB": "1/2"}],
   ["Estimación lineal (LMMSE)", {"calculo": "lmmse", "media_x": 1, "media_y": [0, 2], "cov_xy": [1, 1], "cov_yy": [[2, 1], [1, 2]], "var_x": 2}],
   ["Suma de varios dados", {"calculo": "suma_dados", "dados": 2, "suma": 7}],
-  ["Dos sucesos", {"calculo": "condicionada", "datos": {"A": "3/10", "B": "1/2", "A∩B": "1/10"}}]
+  ["Dos sucesos", {"calculo": "condicionada", "datos": {"A": "3/10", "B": "1/2", "A∩B": "1/10"}}],
+  ["Urna", {"calculo": "urna", "bolas": {"rojas": 3, "negras": 5}, "n": 2, "reemplazo": false, "suceso": {"tipo": "mismo"}}],
+  ["Dados", {"calculo": "dados", "dados": 2, "que": "suma", "signo": ">", "valor": 9}],
+  ["Una carta", {"calculo": "carta", "baraja": 40, "rasgos": ["as", "oros"], "junta": "o"}]
  ],
 "variable_aleatoria": [
   ["Poisson", {"dist": "poisson", "parametros": {"lambda": 2}, "suceso": "P(X<=1)"}],
@@ -477,7 +486,8 @@
   ["Uniforme", {"dist": "uniforme", "parametros": {"a": 0, "b": 4}, "suceso": "P(X<=1)"}],
   ["Geométrica", {"dist": "geometrica", "parametros": {"p": "1/6"}, "suceso": "P(X>3)"}],
   ["Hipergeométrica", {"dist": "hipergeometrica", "parametros": {"N": 20, "K": 7, "n": 5}, "suceso": "P(X=2)"}],
-  ["Suma de dos variables", {"densidad": [["1", "0", "1"]], "calculo": "convolucion", "densidad2": [["2*x", "0", "1"]]}]
+  ["Suma de dos variables", {"densidad": [["1", "0", "1"]], "calculo": "convolucion", "densidad2": [["2*x", "0", "1"]]}],
+  ["El valor con una probabilidad", {"dist": "normal", "parametros": {"mu": 70, "sigma": 10}, "busca": "P(X>k)=0.05", "letra": "k"}]
  ],
 "vector_aleatorio": [
   ["Tabla conjunta", {"calculo": "tabla", "x": [0, 1], "y": [0, 1], "p": [["1/4", "1/4"], ["1/8", "3/8"]]}],

@@ -127,7 +127,7 @@ def bayes(previas: dict, verosimilitudes: dict, evidencia: str | None = None,
     post = tuple(c / total for c in conj)
     for h, c, q in zip(nombres, conj, post):
         trace.regla("bayes.posterior", f"P({h} | {evidencia}) = P({h} ∩ {evidencia})/P("
-                                       f"{evidencia}) = {c}/{total} = {q}",
+                                       f"{evidencia}) = {c if c.denominator == 1 else f'({c})'}/{total if total.denominator == 1 else f'({total})'} = {q}",
                     why="teorema de Bayes: la probabilidad condicionada es la fracción de B "
                         "que corresponde a cada hipótesis")
     # segundo camino: por el complementario y la normalización

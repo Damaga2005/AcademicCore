@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-25 — Matemáticas: probabilidad con palabras, funciones con condiciones y rectas y planos pedidos, en la rama `ui/qml-base`
+
+- Problemas de probabilidad contados: urnas, dados, cartas, «el 60 % aprueba, se eligen 5…», «el peso sigue una normal de media 70…», «¿qué peso supera el 10 %?» (`math_phrases_chance.py`, `casos_favorables.py`). Si sobra un número o la pregunta no es sobre lo que se da, no se propone nada.
+- Probabilidad total y Bayes con palabras (`math_phrases_tree.py`): contesta delante justo lo que se pide, sea P(E), P(grupo | E), P(E | grupo) o las dos cosas a la vez, y también el caso contrario. Se lee el problema del test que da positivo en enfermos y sanos.
+- «Halla a, b para que la función pase por…, tenga un máximo en…, la tangente en… sea…» (`funcion_con_condiciones.py`). Si el extremo sale del otro tipo, se descarta y se dice.
+- «Halla k para que el límite valga…», puntos con una pendiente dada, tangentes paralelas o perpendiculares a una recta, y f a partir de f′ y un dato (`valores_de_una_letra.py`).
+- Rectas y planos que cumplen condiciones: pasar por puntos, contener una recta, ser paralelos o perpendiculares, cortar a otra (`rectas_y_planos_pedidos.py`). Si falta un dato o no se pueden cumplir todas, se dice.
+- Recta tangente en un punto de una función a trozos, también donde se juntan dos tramos. Con esto, el apartado 5.2 b) de la UAH pasa de parcial a resuelto: 25 de 41, 11 parciales y 5 no resueltos.
+- Corregido: `√(x²) − x` y `|x|` en el infinito no tenían límite.
+- Corregido: un límite con letras llevaba el sello de verificado aunque uno de sus casos dijera «no lo sé».
+- Corregido: la baraja francesa se contaba con 40 cartas; son 52.
+- Las listas de ecuaciones se escriben separadas por punto y coma, no con corchetes y comillas. En los pasos de Bayes, `(3/25)/(6/25)` en vez de `3/25/6/25`.
+- Pruebas nuevas: `test_mathlab_probabilidad_con_palabras.py`, `test_mathlab_funcion_con_condiciones.py` y `test_mathlab_rectas_y_planos_pedidos.py`, contra SciPy, cuentas a mano y casos al azar. No hay ejercicio oficial para casi nada de esto: solo el apartado citado de la UAH.
+
 ## 2026-12-25 — Matemáticas: exámenes de la PAU de Madrid, matrices con nombre y estudio con letras, en la rama `ui/qml-base`
 
 - Tres exámenes modelo de la PAU de Matemáticas II (UAH, UAM y UCM, curso 2025-2026) contra sus soluciones publicadas: 41 apartados, 24 resueltos y coinciden, 12 parciales y 5 no resueltos. Qué falta en cada uno, en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md` §6. Los que siguen salen de lo que fallaba al pasarlos.

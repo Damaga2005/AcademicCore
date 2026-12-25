@@ -19,6 +19,7 @@ Incluye: Operaciones registradas en el contrato: probabilidad, variable_aleatori
 from __future__ import annotations
 
 import math
+import re
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -118,8 +119,16 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
             f"{n['padre']} → {n['etiqueta']} ({n['p']})" for n in arbol if n["padre"]))
         exacto = {"P(" + r.evidencia + ")": str(r.total),
                   **{f"P({h} | {r.evidencia})": str(q) for h, q in zip(r.hipotesis, r.posteriores)}}
+        valor, pide = r.total, re.sub(r"\s+", "", str(e.get("pide") or ""))
+        if pide:                                             # lo que se pregunta, delante
+            todo = {**{k: Fraction(v) for k, v in exacto.items()}, **{f"P({r.evidencia} | {h})": q for h, q in zip(r.hipotesis, r.verosimilitudes)},
+                    **{f"P({h} ∩ {r.evidencia})": q for h, q in zip(r.hipotesis, r.conjuntas)}}
+            cual = next((k for k in todo if re.sub(r"\s+", "", k) == pide), None)
+            if cual is None:
+                raise C.error("BAD_INPUT", f"no sé qué es «{e['pide']}»: se puede pedir " + ", ".join(todo))
+            valor, exacto = todo[cual], {cual: str(todo[cual])} | {k: v for k, v in exacto.items() if k != cual}
         return _ok(peticion, trace, exacto, "probabilidad total exacta, complementario y "
-                   "simulación sembrada del árbol", r.texto(), aproximado=float(r.total))
+                   "simulación sembrada del árbol", r.texto(), aproximado=float(valor))
     if calculo == "combinatoria":
         k = e.get("k")
         r = B.combinatoria(str(e["tipo"]), int(e["n"]), None if k is None else int(k), trace,
@@ -140,6 +149,20 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
         # {"calculo": "suma_dados", "dados": 2, "suma": 7, "caras": 6}
         r = B.suma_dados(int(e.get("dados", 2)), int(e["suma"]), int(e.get("caras", 6)), trace)
         return _ok(peticion, trace, {"Probabilidad": str(r[0]), "Casos favorables": f"{r[1]} de {r[2]}"}, "contando las tiradas de dos maneras: sumando dado a dado y con números combinatorios", str(r[0]), aproximado=float(r[0]))
+    if calculo in ("urna", "dados", "carta"):
+        from academic_core.domain.circuits.mathlab import casos_favorables as K
+
+        if calculo == "urna":
+            # {"calculo": "urna", "bolas": {"rojas": 3, "negras": 5}, "n": 2, "reemplazo": false, "suceso": {"tipo": "mismo"}}
+            if not isinstance(e.get("bolas"), dict) or not isinstance(e.get("suceso"), dict):
+                raise C.error("BAD_INPUT", "faltan las «bolas» de cada color o el «suceso»")
+            sale, como = K.urna(e["bolas"], int(e.get("n", 1)), bool(e.get("reemplazo")), e["suceso"], trace, e.get("sabiendo")), "contando los casos y, aparte, bola a bola como en un árbol"
+        elif calculo == "dados":
+            sale, como = K.dados(int(e.get("dados", 1)), str(e.get("que", "suma")), str(e.get("signo", "=")), e.get("valor"), trace), "contando todos los resultados uno a uno"
+        else:
+            sale, como = K.carta(int(e.get("baraja", 40)), [str(r) for r in e.get("rasgos") or []], str(e.get("junta") or "y"), trace), "contando todas las cartas una a una"
+        p = next(iter(sale.values()))
+        return _ok(peticion, trace, {k: str(v) for k, v in sale.items()}, como, str(p), aproximado=float(p))
     if calculo == "inclusion_exclusion":
         r = B.inclusion_exclusion(e["datos"], trace)
         exacto = {"P(unión)": str(r["union"]), "P(ninguno)": str(r["ninguno"]),
@@ -209,6 +232,42 @@ _LEYES = ("binomial", "poisson", "geometrica", "hipergeometrica", "normal", "exp
 # ---------------------------------------------------------------------------
 
 
+def _valor_que_deja(d, busca: str, letra: str, trace: Trace) -> tuple[str, float]:
+    """«P(X>k)=0.05» o «P(70-k<X<70+k)=0.95»: el k que lo cumple, comprobado midiendo el área."""
+    import re
+
+    if d.discreta:
+        raise C.unsupported("buscar el valor solo vale con leyes continuas")
+    m = re.fullmatch(r"P\((.+)\)=(.+)", busca.replace(" ", "").replace("≤", "<=").replace("≥", ">="))
+    if not m:
+        raise C.error("BAD_INPUT", "se espera «P(X<k)=0.9», «P(X>k)=0.05» o «P(70-k<X<70+k)=0.95»")
+    p = probabilidad_base.fraccion(m[2], "la probabilidad")
+    if not 0 < p < 1:
+        raise C.error("BAD_INPUT", "la probabilidad tiene que estar entre 0 y 1, sin llegar")
+    suceso = m[1].replace("<=", "<").replace(">=", ">")          # en una ley continua un punto no pesa nada
+    if (lado := re.fullmatch(rf"X([<>]){letra}|{letra}([<>])X", suceso)):
+        izquierda = lado[1] == "<" or lado[2] == ">"
+        nivel = p if izquierda else 1 - p
+        k = d.cuantil(float(nivel))
+        trace.regla("dist.busca", f"P(X < {letra}) = {nivel}" + ("" if izquierda else f", porque a la derecha queda {p}"), why="el valor que deja esa probabilidad por debajo")
+        a, b = (None, k) if izquierda else (k, None)
+    elif (dentro := re.fullmatch(rf"(.*?)-{letra}<X<(.*?)\+{letra}", suceso)) and dentro[1] == dentro[2]:
+        centro = probabilidad_base.fraccion(dentro[1] or "0", "el centro")
+        mu = d.media_f()
+        if d.titulo().split("(")[0].strip() != "normal" or mu is None or abs(float(mu) - float(centro)) > 1e-12:
+            raise C.unsupported("el intervalo tiene que estar centrado en la media de una normal")
+        k = d.cuantil(float((1 + p) / 2)) - float(centro)
+        trace.regla("dist.busca", f"P(X < {centro} + {letra}) = {(1 + p) / 2}", why=f"fuera queda {1 - p}, la mitad a cada lado")
+        a, b = float(centro) - k, float(centro) + k
+    else:
+        raise C.error("BAD_INPUT", f"no se entiende el suceso «{m[1]}» con la letra {letra}")
+    F = [0.0 if a is None else probabilidad_intervalos.F_por_cuadratura(d, a), 1.0 if b is None else probabilidad_intervalos.F_por_cuadratura(d, b)]
+    if abs(F[1] - F[0] - float(p)) > 1e-7:
+        raise C.error("DISCREPANT", f"con {letra} = {k:.10g} el área da {F[1] - F[0]:.8g} y no {float(p):.8g}")
+    trace.verificacion("dist.busca_area", f"con {letra} = {k:.8g} el área medida es {F[1] - F[0]:.10f}")
+    return letra, k
+
+
 @_con_discrepancia
 def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
     """``{"dist": "binomial", "parametros": {"n": 10, "p": "0.3"}, "suceso": "P(X<=3)"}``
@@ -273,6 +332,10 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
             lo_s = a if I.lo is None else max(a, float(I.lo))
             hi_s = b if I.hi is None else min(b, float(I.hi))
             sombra = _serie("área sombreada", d.densidad, lo_s, hi_s, 120)
+    if e.get("busca"):
+        letra, k = _valor_que_deja(d, str(e["busca"]), str(e.get("letra") or "k"), trace)
+        exacto = {letra: f"{k:.10g}", **exacto}
+        aproximado = k
     if e.get("cuantil") is not None:
         p = probabilidad_base.fraccion(e["cuantil"], "p")
         q = d.cuantil(float(p))
