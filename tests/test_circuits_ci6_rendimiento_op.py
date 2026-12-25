@@ -640,10 +640,13 @@ def test_gauss_columna_vacia_es_singular():
 
 
 def test_fmt_frac_igual_que_antes():
+    """La misma escritura que antes de acelerarla, salvo (desde 2026-12-25) que una fracción de más de seis cifras se da solo en decimal."""
     from decimal import Decimal
     rng = random.Random(3)
     for _ in range(200):
         x = Fraction(rng.randint(-10 ** 40, 10 ** 40), rng.randint(1, 10 ** 40))
-        viejo = (str(x.numerator) if x.denominator == 1 else
-                 f"{x}≈{Decimal(x.numerator) / Decimal(x.denominator):.6g}")
-        assert fmt_frac(x, "V") == f"{viejo} V"
+        cerca = f"{Decimal(x.numerator) / Decimal(x.denominator):.6g}"
+        assert fmt_frac(x, "V") == f"{x.numerator if x.denominator == 1 else cerca} V"
+        y = Fraction(rng.randint(-999999, 999999), rng.randint(2, 999999))
+        cerca = f"{Decimal(y.numerator) / Decimal(y.denominator):.6g}"
+        assert fmt_frac(y, "V") == (f"{y} V" if y.denominator == 1 else f"{y}≈{cerca} V")

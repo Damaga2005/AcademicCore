@@ -284,7 +284,7 @@ def test_op_con_resistencias_colgantes():
     r = corre(c, Analisis("OP"))
     assert dict(r.puntos)["out"] == 1 and r.medidas["balance"] == 0
     assert not r.informe.avisos                     # desde 2026-12-22 el serie-paralelo lo resuelve a la primera
-    # con dos R colgantes se elige el MNA directamente (antes fallaba el serie-paralelo y se reintentaba)
+    # con dos R colgantes, a la primera por nudos (desde 2026-12-25 el serie-paralelo sabe que ahí no hay camino que reducir)
     c = Circuit("rrc")
     c.add(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}))
     c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "m"}))
@@ -293,4 +293,4 @@ def test_op_con_resistencias_colgantes():
     r = corre(c, Analisis("OP"))
     assert dict(r.puntos)["out"] == 1 and r.medidas["balance"] == 0
     assert dict(r.puntos)["m"] == 1 and not r.informe.avisos
-    assert any(p.regla.startswith("MNA exacto") for p in r.traza.pasos) and any(p.regla.startswith("segundo camino") for p in r.traza.pasos)
+    assert any(p.regla.startswith("elegido NODAL") for p in r.traza.pasos) and any(p.regla.startswith("segundo camino") for p in r.traza.pasos)
