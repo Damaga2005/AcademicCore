@@ -53,8 +53,10 @@ def reparte(c: Circuit) -> tuple[list, list]:
     return cables, cierran
 
 
-def corto_en_continua(c: Circuit) -> str:
-    """Por qué el circuito no tiene régimen permanente de continua, o ``""`` si por aquí no hay problema."""
+def corto_en_continua(c: Circuit, valores: dict | None = None) -> str:
+    """Por qué el circuito no tiene régimen permanente de continua, o ``""`` si por aquí no hay problema.
+
+    Con ``valores`` (lo que da cada fuente en un instante, por referencia) no cuentan las mallas cuya tensión suma cero."""
     fuentes = [x for x in c.components if x.type.upper() == "V"]
     vistas: list = list(fuentes)
     for x in reparte(c)[0]:
@@ -64,6 +66,8 @@ def corto_en_continua(c: Circuit) -> str:
             vistas.append(x)
             continue
         malas = [y.ref for y, _s in ruta if y.type.upper() == "V"]
+        if valores is not None and not sum(s * valores.get(y.ref.upper(), 0) for y, s in ruta if y.type.upper() == "V"):
+            continue
         otras = [y.ref for y, _s in ruta if y.type.upper() == "L"]
         quien = f"las bobinas {', '.join([*otras, x.ref])} son un cable" if otras else f"la bobina {x.ref} es un cable"
         return (f"en continua {quien} y {'deja' if not otras else 'dejan'} en cortocircuito a {' y '.join(malas)}: la corriente crece "

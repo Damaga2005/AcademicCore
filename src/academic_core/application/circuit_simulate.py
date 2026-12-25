@@ -58,6 +58,8 @@ def _say(exc: Exception) -> str:
     text = pretty(str(exc))
     if "difieren" in text or "discrepa" in text:
         return "El cálculo no sale igual con un paso más fino, así que no se enseña. Prueba con un tiempo más corto o una señal más lenta."
+    if "régimen permanente" in text and "es un cable" in text:
+        return text.split(". Pide el transitorio")[0][:1].upper() + text.split(". Pide el transitorio")[0][1:] + ". Arranca desde reposo."
     if "Jacobian" in text or "initial DC solve" in text:
         return ("El circuito no tiene un arranque definido: hay un bucle de fuentes y condensadores, o un nudo al que solo llegan bobinas y fuentes de corriente. "
                 "Pon en serie la resistencia que tendría de verdad, aunque sea pequeña.")
@@ -341,7 +343,8 @@ def _setup(r: Rig, probes: list[str], asked: dict) -> tuple:
     """Las señales, el arranque y la ventana del osciloscopio."""
     slow, swing = _times(G.load(r, []).circuit) if r.storage else (0.0, 0.0)
     signals = asked.get("signals") or {}
-    waves = {x.ref: G.wave_of(r, x, signals.get(x.ref), slow) for x in r.sources}
+    seen = min(slow, swing) if swing and slow else slow      # si oscila mucho antes de calmarse, la señal va al ritmo de la oscilación
+    waves = {x.ref: G.wave_of(r, x, signals.get(x.ref), seen) for x in r.sources}
     # una fuente sin «(» que se queda en continua no se toca; lo escrito en la netlist tampoco
     tails = {ref: w.text() for ref, w in waves.items() if w is not None and (w.shape != "dc" or signals.get(ref, {}).get("shape"))}
     freqs = [w.freq for w in waves.values() if w is not None and w.freq] + [f for x in r.sources if waves[x.ref] is None for f in _written_freq(x.tail)]
@@ -349,7 +352,9 @@ def _setup(r: Rig, probes: list[str], asked: dict) -> tuple:
     if start == "steady" and not freqs:
         raise RigError("para el régimen permanente hace falta una fuente periódica")
     if freqs:
-        end = 5 / min(freqs)
+        # con una cuadrada en un circuito que oscila bastan dos periodos: cada escalón enseña lo mismo
+        rings = swing and 5 / min(freqs) > RINGS * Decimal(repr(swing)) and any(w is not None and w.shape == "square" for w in waves.values())
+        end = (2 if rings else 5) / min(freqs)
     else:
         end = Decimal(repr(G.round_nice(5 * max(slow, swing)) if not slow else 5 * slow)) if slow or swing else Decimal("0.001")
         if swing and end > RINGS * Decimal(repr(swing)):

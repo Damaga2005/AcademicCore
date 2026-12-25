@@ -324,6 +324,9 @@ def a_continua(circuito: Circuit, _col: "_Colector | None" = None
     numeros = [int("".join(ch for ch in c.ref if ch.isdigit()) or 0)
                for c in circuito.components if c.type.upper() == "V"]
     base_num = max(numeros + [9000])
+    from academic_core.domain.circuits.circuits.bobinas_en_continua import corto_en_continua
+    if porque := corto_en_continua(circuito):
+        return Transformacion("continua", circuito, (), False, porque)
     sust = []
     k = 0
     for c in circuito.components:
@@ -350,11 +353,14 @@ def a_continua(circuito: Circuit, _col: "_Colector | None" = None
     ok = "C" not in tipos
     for c in circuito.components:
         if c.type.upper() == "L":
+            aqui = {c.pins["1"], c.pins["2"]}
             puentes = [x for x in nuevo.components
-                       if x.type.upper() == "V"
-                       and set(x.pins.values()) == {c.pins["1"],
-                                                    c.pins["2"]}]
-            ok = ok and len(puentes) == 1
+                       if x.type.upper() == "V" and not x.value.value
+                       and set(x.pins.values()) == aqui]
+            gemelas = [x for x in circuito.components      # las que están en paralelo con ella, y ella; y fuentes de 0 V del dibujo
+                       if set(x.pins.values()) == aqui
+                       and (x.type.upper() == "L" or x.type.upper() == "V" and not x.value.value)]
+            ok = ok and len(puentes) == len(gemelas)
     if not ok:
         return Transformacion("continua", nuevo, tuple(sust), False,
                               "la estructura no cuadra con lo declarado")
@@ -1219,7 +1225,8 @@ def a_thevenin(circuito: Circuit, polo_a: str, polo_b: str,
     if str(res.status) not in ("EquivalentStatus.SOLVED",
                                  "EquivalentStatus.VERIFIED"):
         return Transformacion("thevenin", circuito, (), False,
-                              f"thévenin: {res.status}")
+                              "entre esos dos nodos no hay un equivalente de Thévenin: o están al aire, o la red "
+                              "que se ve desde ellos no tiene una solución única")
 
     def _qd(f):
         return Decimal(f.numerator) / Decimal(f.denominator) \

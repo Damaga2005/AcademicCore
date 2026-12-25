@@ -10,11 +10,20 @@ from dataclasses import fields, replace
 from fractions import Fraction
 from math import gcd, lcm
 
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError
 
 _INDICE_MAX = 12
+
+
+def _tex(raiz: mx.Expr, x_de_u: mx.Expr, en_u: mx.Expr, F: mx.Expr, var: str, letra: str) -> str:
+    """``u = ⁿ√…,  x = …`` y la integral en ``u`` ya hecha (todo o nada)."""
+    t, integral = [LX.latex_o_vacio(x) for x in (raiz, x_de_u)], LX.integral_igual(en_u, letra, F)
+    if not all(t) or not integral:
+        return ""
+    return rf"{letra} = {t[0]},\quad {LX.latex_o_vacio(mx.Sym(var))} = {t[1]}\;:\;\;" + integral
 
 
 def _raiz(e: mx.Expr) -> tuple[mx.Expr, Fraction] | None:
@@ -82,7 +91,8 @@ def primitiva(f: mx.Expr, var: str, trace: Trace, profundidad: int = 0) -> mx.Ex
             return raiz if k == g else mx.Pow(raiz, _num(k / g))
         return None
     trace.regla("integral.raices_de_lo_mismo", f"u = {mx.pretty(mx.Root(m, L))}, {var} = {mx.pretty(x_de_u)}: ∫ {mx.pretty(en_u)} d{letra} = {mx.pretty(F)}",
-                why=f"con u elevado a {m}, el mínimo común múltiplo de los índices, desaparecen todas las raíces y queda un cociente de polinomios")
+                why=f"con u elevado a {m}, el mínimo común múltiplo de los índices, desaparecen todas las raíces y queda un cociente de polinomios",
+                latex=_tex(mx.Root(m, L), x_de_u, en_u, F, var, letra))
     return _cambia(F, deshaz)
 
 

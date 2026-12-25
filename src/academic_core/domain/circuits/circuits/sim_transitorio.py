@@ -49,6 +49,7 @@ cerrado; los cruces se buscan en la traza del primer camino.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 
 from academic_core.domain.circuits.circuit import Circuit, Component
@@ -283,6 +284,60 @@ def _fuentes_en(circuito: Circuit, t: Decimal) -> dict:
     ctx = Context(prec=50)
     return {c.ref.upper(): _wave_value(_validate_wave(c), c.value.to_base(), t, ctx)
             for c in circuito.components if c.type.upper() in ("V", "I")}
+
+
+def _sin_amperimetros(circuito: Circuit) -> Circuit:
+    """El mismo circuito con cada fuente fija de 0 V hecha un cable: un amperímetro no abre una malla de bobinas."""
+    uso = [n for c in circuito.components for n in (*c.pins.values(), *(v for k, v in (c.parameters or {}).items() if k in ("cp", "cn")))]
+    # una H con la salida al aire solo mide: se va con su amperímetro. Si manda en otra pieza, su fuente se queda
+    miden = {c.ref for c in circuito.components if c.type.upper() == "H" and any(uso.count(n) == 1 for n in c.pins.values())}
+    mandan = {str((c.parameters or {}).get("control_ref", "")).upper() for c in circuito.components if c.type.upper() in ("F", "H") and c.ref not in miden}
+    sigue: dict = {}
+
+    def nudo(n: str) -> str:
+        while n in sigue:
+            n = sigue[n]
+        return n
+    quedan = []
+    for c in circuito.components:
+        if c.ref in miden:
+            continue
+        if c.type.upper() != "V" or c.ref.upper() in mandan or c.value.to_base() or set(c.parameters or {}) - {"ac_mag", "ac_phase", "spice_extra"}:
+            quedan.append(c)
+            continue
+        a, b = sorted((nudo(n) for n in c.pins.values()), key=lambda n: n not in ("0", "GND"))
+        if a != b:
+            sigue[b] = a
+    if not sigue:
+        return circuito
+    out = Circuit(circuito.name)
+    for c in quedan:
+        params = {k: nudo(v) if k in ("cp", "cn") else v for k, v in (c.parameters or {}).items()}
+        out.add(replace(c, pins={p: nudo(n) for p, n in c.pins.items()}, parameters=params))
+    return out
+
+
+def _bobinas_en_malla(circuito: Circuit, t: Decimal) -> dict:
+    """La corriente de cada bobina en el punto de trabajo cuando hay bobinas en malla, que la continua no reparte; si no, ``{}``."""
+    from academic_core.domain.circuits.circuits.bobinas_en_continua import corrientes_de_bobinas, corto_en_continua, reparte
+    from academic_core.domain.circuits.mna import rapido as R
+    circuito = _sin_amperimetros(circuito)
+    if porque := corto_en_continua(circuito, _fuentes_en(circuito, t)):
+        raise EntradaInvalida(porque)
+    cierran = {x.ref for x, _camino in reparte(circuito)[1]}
+    if not cierran:
+        return {}
+    abierto = Circuit(circuito.name)
+    for c in circuito.components:
+        if c.ref not in cierran:
+            abierto.add(c)
+    try:
+        sis = R.ensambla(abierto)
+        x0, _ic, _vl = R.estado_inicial(sis, "dc", t0=float(t))
+    except (R.SingularRapido, R.NoSoportado):
+        return {}
+    cables = {ref: Decimal(repr(x0[k])) for ref, k, _l in sis.bobs}
+    return {ref.upper(): v for ref, v in corrientes_de_bobinas(circuito, {ref: ref for ref in cables}, cables).items()}
 
 
 def _con_ic(circuito: Circuit, ics: dict, nombre: str, libres=()) -> Circuit:
@@ -587,7 +642,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         ics = {r: Decimal(0) for r in dinamicos}
         ics.update(ic)
     else:
-        ics = dict(ic)
+        ics = dict(ic) or _bobinas_en_malla(circuito, Decimal(desde))
     desde = Decimal(desde)
     fin = desde + tstop
     reales = set(quiebros(circuito, tstop, desde))

@@ -22,6 +22,10 @@
   - «Serie-paralelo» se ofrecía aunque las resistencias no cerraran camino; `H(1,1)` y similares, también; y las continuas con la fuente en cortocircuito por una bobina.
   - Los pedidos a medias dicen qué falta con un ejemplo del propio circuito (`revision_pedido.py`) en vez de «list index out of range» o «SINGULAR». Valen
     `V(gnd)`, `V(2)@50`, `Zin(V1)@1kHz` y mayúsculas distintas. Fracciones de veinte cifras se escriben en decimal, y el transitorio con diodos sale como fórmula.
+- Circuitos, Simular y Transformar, con los mismos casos (`tests/test_circuit_inductor_loops.py`, soluciones de libro): con bobinas en paralelo el transitorio
+  desde el punto de trabajo, la continua y el Thévenin se negaban; ahora se calculan. La ventana de tiempo se propone también cuando la continua no tiene
+  solución única (condensadores en serie, bobinas en malla). Una cuadrada en un circuito que oscila tardaba más de un minuto y acababa sin respuesta: se
+  proponen otra frecuencia y dos periodos. Una bobina en los bornes de una fuente se explica. Los casos sin R y muy rígidos aún tardan decenas de segundos.
 - Matemáticas, estadística: contrastes que comparan grupos (`contraste_de_grupos.py`): dos medias (σ conocidas, varianzas iguales o Welch), datos
   emparejados, dos varianzas, dos proporciones y ANOVA de un factor. Coinciden con scipy en 100 sorteos (`tests/test_math_comparing_groups.py`). Se piden con sus datos
   o con una frase («¿hay diferencia entre […] y […]?»). A la vista, también, seis intervalos de confianza que el motor ya sabía y no salían en la lista.

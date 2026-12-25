@@ -178,6 +178,9 @@ class _Teller:
                       "ninguna fuente tiene alterna: escribe, por ejemplo, «AC 1» en la de entrada"),
                      ("(ganancia 0)", "y la salida vale 0"), ("la banda ha colapsado", "no queda circuito a media banda")):
             text = text.replace(a, b)
+        if loose := re.search(r"terminal '([^']*)' is not a net of circuit", text):
+            return (f"sin la fuente que alimenta el puerto, a {_gnd(loose[1])} no llega ninguna pieza: el puerto queda al aire por ese lado. "
+                    "Elige otros bornes")
         return pretty(text)
 
     def value(self, circuit, engine: str) -> Decimal:
@@ -611,7 +614,11 @@ def _thevenin(t: _Teller) -> None:
                   "En continua, por un condensador ya cargado no pasa corriente.", ref=x.ref, was=_KIND[x.kind], becomes="un cable" if short else "abierto",
                   rule="TR-DC-2" if short else "TR-DC-1", sub={"kind": "short" if short else "open", "value": "cable" if short else "abierto"}, quiz="short" if short else "open")
     if r.storage:                                            # el equivalente en continua es el de la red sin C y con cada L hecha un cable
-        still = [K.Line(f"V_{x.ref}", "V", x.nodes, "0") if x.kind == "L" else x for x in r.lines if x.kind != "C"]
+        from academic_core.domain.circuits.circuits.bobinas_en_continua import corto_en_continua, reparte
+        if why := corto_en_continua(t.rig.circuit):
+            raise RigError(t._said(why))
+        spare = {t.ref(x.ref) for x, _way in reparte(t.rig.circuit)[1]}      # en paralelo con otra bobina: un cable basta
+        still = [K.Line(f"V_{x.ref}", "V", x.nodes, "0") if x.kind == "L" else x for x in r.lines if x.kind != "C" and x.ref not in spare]
         r = G.rig(K.write(still, r.extra))
         r.names = {**t.r.names, **{f"V_{x.ref}": x.ref for x in t.r.lines if x.kind == "L"}}
         t.rig = G.load(r, [])
