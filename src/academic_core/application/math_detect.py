@@ -101,6 +101,12 @@ _ONE_BOUND = r"(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|[-+]?(?:[\d.]+|∞|oo
 _WORD_BOUND = r"(?:menos infinito|m[aá]s infinito|\S+)"
 
 
+def _by_its_end(expr: str, end: str | None) -> str | None:
+    """De 0 a R, la variable es la r; de 0 a T, la t."""
+    small = (end or "").strip().lower()
+    return small if end and len(small) == 1 and end.strip() != small and small not in "ei" and re.search(rf"(?<![A-Za-z]){small}(?![A-Za-z])", expr) else None
+
+
 def _integral(t: str) -> list[Guess]:
     body, a, b = t, None, None
     m = re.search(rf"∫\s*_\s*({_ONE_BOUND})\s*\^\s*({_ONE_BOUND})\s*", t) or re.search(rf"∫\s*({_ONE_BOUND})\s*\^\s*({_ONE_BOUND})\s+(?=\S)", t)
@@ -128,7 +134,7 @@ def _integral(t: str) -> list[Guess]:
     expr = _expression(body[:m.start()] if m else body)
     if not expr:
         return []
-    var = var or _variable(expr)
+    var = var or _by_its_end(expr, b) or _variable(expr)
     if a is not None and b is not None:
         a, b = _bound(a), _bound(b)
         if "oo" in a or "oo" in b:
@@ -338,8 +344,9 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         n = {"segunda": 2, "tercera": 3}.get((m[1] or m[2] or "").lower())
         entry = {"expr": expr, "var": v[1] if v else _variable(expr)}
         return [Guess("derivar", entry | ({"orden": n} if n else {}), "Una derivada")]
-    if (re.search(r"\b[a-z]'+|\bd\^?2?[a-z]/d[a-z]", t) or len(set(re.findall(r"(?<![a-z])d ?([a-z])(?=\s*(?:$|[-+=]))", t))) == 2) and "=" in t:
+    if (re.search(r"\b[a-z]'+|[A-Z]'+\s*(?:\(t\)\s*)?[-+=]|\bd\^?2?[A-Za-z]/d[a-z]", t) or len(set(re.findall(r"(?<![a-z])d ?([a-z])(?=\s*(?:$|[-+=]))", t))) == 2) and "=" in t:
         t = re.sub(r"^(?:resuelve|resolver|soluciona)?\s*(?:la )?(?:ecuaci[oó]n(?: diferencial)?|edo)?\s*:?\s*", "", t, flags=re.IGNORECASE)
+        t = re.sub(r"(?<![A-Za-z])([A-Za-z])([A-Za-z])(?='+)", r"\1*\2", t)                     # LI' + RI = V
         found = boundary(t)
         if found:
             return found

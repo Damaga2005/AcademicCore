@@ -16,7 +16,7 @@ from academic_core.domain.circuits.mathlab import latex_expr
 
 LABELS = {
     "recta": "Recta", "recta2": "La otra recta", "plano": "Plano", "plano2": "El otro plano",
-    "expr": "Expresión", "var": "Variable", "vars": "Variables", "a": "a", "b": "b", "integrando": "Integrando", "desde": "Desde", "hasta": "Hasta", "punto": "Punto", "lado": "Lado", "matriz": "Matriz A", "B": "Matriz B", "ecuacion": "Ecuación", "ecuaciones": "Ecuaciones",
+    "expr": "Expresión", "pide": "Lo que se pide", "var": "Variable", "vars": "Variables", "a": "a", "b": "b", "integrando": "Integrando", "desde": "Desde", "hasta": "Hasta", "punto": "Punto", "lado": "Lado", "matriz": "Matriz A", "B": "Matriz B", "ecuacion": "Ecuación", "ecuaciones": "Ecuaciones",
     "termino": "Término general", "n0": "Desde n =", "orden": "Orden", "centro": "Centro", "x0": "x₀", "x1": "Hasta x", "y0": "y₀", "valores": "Valores", "parametros": "Parámetros", "suceso": "Suceso", "dist": "Distribución", "ley": "Ley", "datos": "Datos", "nivel": "Nivel de confianza",
     "cuerpo": "Cuerpo", "trozos": "Trozos", "letra": "Letra", "campo": "Campo", "curva": "Curva", "superficie": "Superficie", "region": "Región", "limites": "Límites", "direccion": "Dirección", "vectores": "Vectores", "aristas": "Aristas", "izquierda": "Por la izquierda", "derecha": "Por la derecha", "derivable": "Que sea derivable",
     "iniciales": "Valores iniciales", "ca": "Condición en a", "cb": "Condición en b", "polo": "Polo", "radio": "Radio", "tramos": "Tramos", "actividades": "Actividades", "probabilidades": "Probabilidades", "probs": "Probabilidades", "texto": "Texto", "formula": "Fórmula", "funciones": "Funciones",
@@ -195,7 +195,8 @@ _GREEK_ALONE = re.compile(r"(?<![^\W\d_])[α-ω](?![^\W\d_])")
 
 def tex(value: object) -> str:
     """LaTeX de una expresión escrita, o vacío si no lo es."""
-    t = str(value).strip()
+    t = str(value).strip().replace("δ(", "delta(")          # el impulso, no la letra
+    t = re.sub(r"(?<![^\W\d_])([^\W\d_])([₀-₉]+)", lambda m: m[1] + m[2].translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")), t)      # ω₀
     greek = [c for c in dict.fromkeys(_GREEK_ALONE.findall(t)) if c in _GREEK]
     spare = [c for c in "JQKYWUV" if c not in t]
     if greek and len(greek) <= len(spare):                    # el motor no lee letras griegas: van con otra y vuelven al escribirlas

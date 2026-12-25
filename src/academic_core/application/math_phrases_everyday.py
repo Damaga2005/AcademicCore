@@ -103,6 +103,18 @@ def _product(g: dict) -> list[Guess]:
     return [Guess("simplificar", "*".join("(" + re.sub(rf"(?<![a-z]){v}(?![a-z])", f"({k})", f) + ")" for k in range(a, b + 1)), "Un producto, factor a factor")]
 
 
+def put_inside(f: str, inside: str, v: str = "x") -> str:
+    """f con (inside) donde va v, también en «ax + b»: un grupo corto de letras que no es una función es un producto."""
+    def part(m: re.Match) -> str:
+        w = m[0]
+        if w == v:
+            return f"({inside})"
+        if v not in w or len(w) > 3 or w.lower() in mvexpr_parser._SPELLING_TO_NAME or w in ("exp", "max"):
+            return w
+        return "*".join(f"({inside})" if c == v else c for c in w)
+    return re.sub(r"[A-Za-zα-ωΑ-Ω]+", part, f)
+
+
 def _once(g: dict) -> list[Guess]:
     c = plain(g["c"])
     if c == "as":
@@ -202,7 +214,7 @@ RULES = (
     (r"(?:el )?limite de (?:la )?sucesion\s+(?:de )?(?P<f>.+)", _sequence_limit),
     (rf"si\s+(?P<v>[a-z])\s*=\s*(?P<a>{_N})\s*,?\s*(?:cuanto (?:vale|es)|calcula|halla|cual es)\s+(?P<f>.+)", _value_at),
     (r"(?:la )?integral impropia\s+(?:de )?(?P<f>.+?)\s+(?:de|desde|entre)\s+(?P<a>\S+|menos infinito)\s+(?:a|hasta|y|e)\s+(?P<b>\S+|mas infinito)", _improper),
-    (r"(?:composicion|componer|compuesta)\s+(?:de )?f(?:\(x\))?\s*=\s*(?P<f>[^=]+?)\s+(?:y|con|,)\s+g(?:\(x\))?\s*=\s*(?P<g>[^=]+)", lambda g: [Guess("simplificar", re.sub(r"(?<![a-z])x(?![a-z])", f"({b})", a), why) for a, b, why in ((g["f"], g["g"], "f después de g: la x de f se cambia por g"), (g["g"], g["f"], "También, g después de f"))]),
+    (r"(?:composicion|componer|compuesta)\s+(?:de )?f(?:\(x\))?\s*=\s*(?P<f>[^=]+?)\s+(?:y|con|,)\s+g(?:\(x\))?\s*=\s*(?P<g>[^=]+)", lambda g: [Guess("simplificar", put_inside(a, b), why) for a, b, why in ((g["f"], g["g"], "f después de g: la x de f se cambia por g"), (g["g"], g["f"], "También, g después de f"))]),
     (r"(?:probabilidad de )?(?:sacar|obtener|que salga)\s+(?:un |una |el )?(?P<c>[1-6]|par|impar|cara|cruz|as)(?:\s+(?:al (?:lanzar|tirar)|en|con|lanzando|tirando)\s+(?:un |una )?(?:dado|moneda))?", _once),
     (r"(?P<n>dos|tres|cuatro|cinco|seis|\d)\s+dados\s+(?:que )?(?:suman|sumen|suma|sumar)\s+(?P<s>\d+)", lambda g: [Guess("probabilidad", {"calculo": "suma_dados", "dados": {"dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6}.get(plain(g["n"])) or int(g["n"]), "suma": int(g["s"])}, "La suma de varios dados")]),
     (rf"(?P<p>{_N})\s*(?:%|por ciento)(?:\s+(?:en|a) (?:fraccion|decimal))?", lambda g: [Guess("simplificar", f"{body(g['p'])}/100", "Un tanto por ciento es ese número entre 100")]),

@@ -208,6 +208,15 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
             return r
         if tipo == "valor_eficaz":
             raise C.unsupported("la integral del cuadrado de esa función no me sale exacta")
+    if tipo in ("area", "volumen", "longitud"):
+        g_, (a_, b_) = _expr(str(e.get("g") or "0")), (None if e.get(k) in (None, "") else _expr(str(e[k])) for k in ("a", "b"))
+        if set().union(*(mvexpr_walk.variables(v) for v in (f, g_, a_, b_) if v is not None)) - {var}:
+            from academic_core.domain.circuits.mathlab import aplicacion_con_letras
+
+            if tipo != "area" and (a_ is None or b_ is None):
+                raise C.error("BAD_INPUT", "di entre qué valores va")
+            texto, sello, avisos = aplicacion_con_letras.calcula(tipo, f, g_, var, a_, b_, str(e.get("eje", "x")), trace)
+            return _finalizar(peticion, trace, texto, aproximado=None, sello=sello, avisos=avisos)
     if tipo == "area" and e.get("a") in (None, "") and e.get("b") in (None, ""):
         a, b = _cortes(f, _expr(str(e.get("g", "0"))), var, trace)
     else:

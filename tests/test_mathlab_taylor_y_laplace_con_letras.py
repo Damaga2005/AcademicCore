@@ -76,7 +76,7 @@ def test_the_inverse_against_another_quadrature(F):
         assert area == pytest.approx(_valor(e, {**env, "s": s}), rel=1e-9), (F, condiciones)
 
 
-@pytest.mark.parametrize("F", ["K/(s^3+s+1)", "1/(s^2+a^2)^2", "a*s/(s+1)", "a/(s^2-3)", "ln(s+a)"])
+@pytest.mark.parametrize("F", ["K/(s^3+s+1)", "1/(s^2+a^2)^3", "a*s/(s+1)", "a/(s^2-3)", "ln(s+a)"])
 def test_what_is_not_done_says_so(F):
     with pytest.raises(UnsupportedError):
         solve("laplace", {"calculo": "inversa", "F": F})

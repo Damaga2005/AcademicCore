@@ -9,6 +9,7 @@ Incluye: Operaciones registradas en el contrato: edo, laplace, fourier, transfor
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from fractions import Fraction
 
@@ -26,7 +27,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     con_discrepancia,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError
+from academic_core.errors import AcademicCoreError, UnsupportedError, ValidationError
 
 
 def _ml8_dato(e: dict, calculo: str):
@@ -95,6 +96,37 @@ def _limpio_cociente(a: expresiones_ast.Expr, t: str, k: int) -> expresiones_ast
     return multiple_integrando._limpio(expresiones_ast.Div(a, expresiones_ast.Pow(expresiones_ast.Sym(t), expresiones_ast.Num(Fraction(k))))) if k else multiple_integrando._limpio(a)
 
 
+def _letras_de_la_ecuacion(texto: str) -> set[str]:
+    """También las que van pegadas: en «ax + by» hay una x."""
+    fuera: set[str] = set()
+    for lado in re.sub(r"(?<=[A-Za-z])\s*['′’]+(?:\s*\([a-z]\))?", "", texto).split("="):
+        try:
+            fuera |= mvexpr_walk.variables(mvexpr_parser.parse(lado))
+        except AcademicCoreError:
+            return set()
+    return fuera
+
+
+def _edo_con_sus_letras(peticion: C.Peticion) -> C.Resultado:
+    """y′ = C·y: la C del enunciado no es la constante de integración."""
+    from academic_core.domain.circuits.mathlab import edo_letras_propias
+
+    e = peticion.entrada
+    if isinstance(e, str):
+        e = {"calculo": "general", "ecuacion": e}
+    if not isinstance(e, dict) or str(e.get("calculo", "general")) not in ("general", "pvi", "primer_orden"):
+        return _edo_calc(peticion)
+    e, vuelta = edo_letras_propias.aparta(e)
+    if not vuelta:
+        return _edo_calc(peticion)
+    try:
+        return edo_letras_propias.devuelve(_edo_calc(dataclasses.replace(peticion, entrada=e)), vuelta)
+    except AcademicCoreError as exc:                        # el mensaje, también con sus letras
+        exc.message = edo_letras_propias._cambia(exc.message, vuelta)
+        exc.args = (exc.message,)
+        raise
+
+
 def _edo_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: EDO. ``{"calculo": "general"|"pvi"|"primer_orden"|"sistema"|"oscilador"|
     "impulsional"|"convolucion"|"volterra"|"integro"|"picard"|"wronskiano"|"reduccion"|
@@ -126,7 +158,7 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
     t = str(e.get("var", "t"))
     ecu_txt = str(e.get("ecuacion") or "")
     if "var" not in e and re.search(r"(?<![A-Za-z_])x(?![A-Za-z_])", ecu_txt) and \
-            not re.search(r"(?<![A-Za-z_])t(?![A-Za-z_])", ecu_txt):
+            not re.search(r"(?<![A-Za-z_])t(?![A-Za-z_])", ecu_txt) or "var" not in e and _letras_de_la_ecuacion(ecu_txt) & {"x", "t"} == {"x"}:
         t = "x"          # y'' + y = sin(x): la independiente es x (auditoría 2026-10-13)
     if calculo == "general" and ecu_txt:
         try:
@@ -384,10 +416,27 @@ def _laplace_calc(peticion: C.Peticion) -> C.Resultado:
     return _ml8_cierre(peticion, trace, texto.replace("+ -", "- "), grafica=grafica, expr=expr)
 
 
+def _espectro_de_tabla(senal: str, t: str) -> tuple[Trace, str, tuple[str, ...]] | None:
+    """(pasos, «X(ω) = …», condiciones) si la señal está en la tabla y las cuentas con números lo confirman."""
+    from academic_core.domain.circuits.mathlab import fourier_con_letras as FL
+
+    trace = Trace()
+    trace.metodo("fourier.tabla", "Por la tabla, con las letras como números fijos", why="cada sumando es una señal conocida")
+    try:
+        X = FL.espectro(senal, t, trace)
+        if not FL.comprueba(X, t):
+            return None
+    except (UnsupportedError, ValidationError, ValueError, KeyError, OverflowError, ZeroDivisionError):
+        return None
+    return trace, FL.texto(X.expr), tuple(X.condiciones)
+
+
 def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: ``{"calculo": "serie", "tramos": [["t", "-pi", "pi"]]}``, ``"evaluar"`` (con
     "t0") o ``{"calculo": "transformada", "x": "e^(-2|t|)"}`` (frecuencia ordinaria f)."""
     from academic_core.domain.circuits.mathlab import fourier as FO
+    from academic_core.domain.circuits.mathlab import fourier_con_letras
+    from academic_core.domain.circuits.mathlab import fourier_serie_con_letras
 
     e = _diccionario(peticion.entrada, "fourier")
     calculo = str(e.get("calculo", "serie"))
@@ -412,7 +461,14 @@ def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
         tramos = dato("tramos")
         if "var" not in e:                                  # «x en [−π, π]»: la variable es la que haya
             letras = {w for f in tramos for w in mvexpr_walk.variables(mvexpr_parser.parse(str(f[0])))}
-            t = letras.pop() if len(letras) == 1 else t
+            t = letras.pop() if len(letras) == 1 and min(letras) in "xtsuzyθ" else t if t in letras or not letras else "x" if "x" in letras else t
+        if fourier_serie_con_letras.tiene_letras(tramos, t):
+            if calculo == "evaluar":
+                raise C.unsupported("para el valor de la serie en un punto hacen falta números en todas las letras")
+            s = fourier_serie_con_letras.serie(tramos, t, trace)
+            bien = fourier_serie_con_letras.comprueba(tramos, s)
+            return _finalizar(peticion, trace, s.texto(), aproximado=None, avisos=tuple(f"Se toma {v} > 0" for v in s.positivas),
+                              sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "repitiendo la serie entera con números en las letras", ""))
         s = FO.serie(tramos, t, trace)
         texto = s.texto()
         piezas = FO._lee_tramos(tramos, t)
@@ -440,8 +496,17 @@ def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "transformada":
         import math as _m
 
-        r = FO.transformada(str(dato("x", "f", "expr")), t, trace)
-        texto = r.texto()
+        senal = str(dato("x", "f", "expr"))
+        tabla = _espectro_de_tabla(senal, t)
+        try:
+            r = FO.transformada(senal, t, trace)
+        except (UnsupportedError, ValidationError):
+            if tabla is None:
+                fourier_con_letras.espectro(senal, t, Trace())              # si la tabla sabe por qué no, lo dice ella
+                raise
+            return _finalizar(peticion, tabla[0], tabla[1], aproximado=None, expr=None, avisos=tabla[2],
+                              sello=V.Seal(V.VERIFIED, "midiendo la integral con números; los impulsos, deshaciéndolos", ""))
+        texto = r.texto() + (f"; {tabla[1]}" if tabla else "")
 
         def modulo(f):
             re_, im_ = mvexpr_evaluacion_especiales.valor_real(r.re, {"f": f}), mvexpr_evaluacion_especiales.valor_real(r.im, {"f": f})
@@ -623,7 +688,7 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
                           avisos=(C.NO_EXACT,) if r.integral is None else ())
 
 
-C.registrar("edo", con_discrepancia(_edo_calc))
+C.registrar("edo", con_discrepancia(_edo_con_sus_letras))
 C.registrar("laplace", con_discrepancia(_laplace_calc))
 C.registrar("fourier", con_discrepancia(_fourier_calc))
 C.registrar("transformada_z", con_discrepancia(_z_calc))

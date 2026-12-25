@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 from fractions import Fraction
-from math import isqrt
+from math import gcd, isqrt, lcm
 
 from academic_core.domain.circuits.mathlab import expresiones_ast as A
 from academic_core.domain.circuits.mathlab import limite_con_letras, mvexpr_presentacion, mvexpr_walk
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+from academic_core.domain.circuits.mathlab.desigualdad_con_letras import _cambia
+from academic_core.domain.circuits.mathlab.fracciones_con_letras import _lee, _NoEs, _parte, reducida
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import AcademicCoreError
 
@@ -165,6 +167,161 @@ def _campana(f: A.Expr, x: str) -> tuple[A.Expr, list[str]] | None:
     return A.Div(_por(a2, A.Root(2, A.Const("pi")), A.Call("erf", (dentro,))), _por(_2, a1)), [f"Si {v} > 0" for v in (*c1, *c2, *l1, *l2)]
 
 
+def _dos_ondas(f: A.Expr, x: str) -> tuple[A.Expr, list[str]] | None:
+    """∫sen(ax)·cos(bx): el producto se pasa a suma, y cada sumando es inmediato."""
+    if not isinstance(f, A.Mul) or not all(isinstance(h, A.Call) and h.name in ("sin", "cos") for h in (f.left, f.right)):
+        return None
+    f = _cambia(f, A.Const("pi"), A.Sym("pi__"))            # π cuenta como una letra más
+    uno, otro = (f.right, f.left) if (f.left.name, f.right.name) == ("cos", "sin") else (f.left, f.right)
+    fr = [limite_con_letras._fraccion(h.args[0]) for h in (uno, otro)]
+    try:
+        d1, d2 = (P.as_poly(d) for _n, d in fr)
+        ps = [_coeficientes(P.to_expr(P.mul(P.as_poly(n), d)), x) for (n, _d), d in zip(fr, ({(): Fraction(1)}, {(): Fraction(1)}) if d1 == d2 else (d2, d1), strict=True)]
+        bajo = d1 if d1 == d2 else P.mul(d1, d2)
+    except AcademicCoreError:
+        return None
+    if P.atoms_of(bajo) or x in P.all_vars(bajo):
+        return None
+    if any(not c or 1 not in c or not set(c) <= {0, 1} for c in ps) or not set().union(*(P.all_vars(c[1]) for c in ps)):
+        return None
+    u, v = (P.as_poly(P.to_expr(P.add(c.get(0, {}), P.mul(c[1], P.as_poly(A.Sym(x))), 1))) for c in ps)
+    con_sen = (uno.name, otro.name) == ("sin", "cos")
+    partes, donde = [], []
+    for w, signo in ((P.add(u, v, 1), 1), (P.add(u, v, -1), -1)):
+        k = P.add(ps[0][1], ps[1][1], signo)
+        vale = Fraction(-1 if uno.name == "sin" and not con_sen and signo > 0 else 1, 2)
+        if not k and not w:
+            return None                                     # sen(ax)·cos(ax): el motor ya la da mejor
+        if mvexpr_presentacion.text(P.ordenado(k or w)).startswith("-"):
+            w, k, vale = P.scale(w, -1), P.scale(k, -1), -vale if con_sen else vale
+        dentro = P.ordenado(w) if set(bajo) == {()} and bajo[()] == 1 else A.Div(P.ordenado(w), P.ordenado(bajo))
+        if not k:                                           # sen(wt)·sen(wt + p): queda cos(p), que no lleva la variable
+            partes.append(_cociente(vale, {(): Fraction(1)}, {(): Fraction(1)}, A.Sym(x), A.Call("sin" if con_sen else "cos", (dentro,))))
+            continue
+        partes.append(_cociente(-vale if con_sen else vale, bajo, k, A.Call("cos" if con_sen else "sin", (dentro,))))
+        if P.all_vars(k):
+            donde.append(P.ordenado(_sin_numero({tuple(t for t in m if t[0] != 'pi__'): c for m, c in k.items()})[1]))
+    partes.sort(key=lambda t: isinstance(t, A.Neg))
+    F, G = partes
+    F = _cambia(A.Sub(F, G.arg) if isinstance(G, A.Neg) else A.Add(F, G), A.Sym("pi__"), A.Const("pi"))
+    return F, [f"Si {mvexpr_presentacion.pretty(d)} ≠ 0" for d in donde]
+
+
+def _sin_numero(p: P.Polynomial) -> tuple[Fraction, P.Polynomial]:
+    """6·a + 4·b = 2·(3·a + 2·b)."""
+    c = Fraction(gcd(*(k.numerator for k in p.values())), lcm(*(k.denominator for k in p.values())))
+    return c, P.scale(p, 1 / c)
+
+
+def _cociente(q: Fraction, arriba: P.Polynomial, abajo: P.Polynomial, *fs: A.Expr, bajo: A.Expr = _1) -> A.Expr:
+    """q·arriba·fs/(abajo·bajo), con un solo número arriba y otro abajo."""
+    (c1, u), (c2, v) = _sin_numero(arriba), _sin_numero(abajo)
+    q = q * c1 / c2
+    num = _por(A.Num(Fraction(abs(q.numerator))), P.ordenado(u), *fs)
+    e = _entre(num, _por(A.Num(Fraction(q.denominator)), P.ordenado(v), bajo))
+    return A.Neg(e) if q < 0 else e
+
+
+def _campana_por_potencia(f: A.Expr, x: str) -> tuple[A.Expr, list[str]] | None:
+    """∫x²·e^(−a·x²) y las siguientes potencias pares: por partes se baja de dos en dos hasta la campana."""
+    if not isinstance(f, A.Mul):
+        return None
+    pot, camp = (f.left, f.right) if isinstance(f.left, A.Pow) and f.left.base == A.Sym(x) else (f.right, f.left)
+    if not (isinstance(pot, A.Pow) and pot.base == A.Sym(x) and isinstance(pot.exponent, A.Num)):
+        return None
+    n = pot.exponent.value
+    if n.denominator != 1 or n % 2 or not 2 <= n <= 10 or (base := _campana(camp, x)) is None:
+        return None
+    u = camp.exponent if isinstance(camp, A.Pow) else camp.args[0]
+    arriba, abajo = limite_con_letras._fraccion(_constante(u, x)[0])
+    a, b = P.ordenado(P.scale(P.as_poly(arriba), -1)), abajo                # e^(−(a/b)·x²)
+    raiz, abajo_ = base[0].left, base[0].right              # √π·…·erf(…) y 2·√a…
+    q, pa, pb, resto = Fraction(1), {(): Fraction(1)}, {(): Fraction(1)}, None
+    for m in range(int(n), 0, -2):                          # Iₘ = −(b/2a)·x^(m−1)·e + (m−1)·(b/2a)·Iₘ₋₂
+        q, pa, pb = q / 2, P.mul(pa, P.as_poly(a)), P.mul(pb, P.as_poly(b))
+        t = _cociente(q, pb, pa, A.Sym(x) if m == 2 else A.Pow(A.Sym(x), A.Num(Fraction(m - 1))), camp)
+        resto = t if resto is None else A.Add(resto, t)
+        q *= m - 1
+    dos = isinstance(abajo_, A.Mul) and abajo_.left == _2
+    return A.Sub(_cociente(q / 2 if dos else q, pb, pa, raiz, bajo=abajo_.right if dos else abajo_), resto), base[1]
+
+
+def _cuadrado_a_tres_medios(f: A.Expr, x: str) -> tuple[A.Expr, list[str]] | None:
+    """∫dx/(q·x² + p)^(3/2) = x/(p·√(q·x² + p)): el campo de un hilo o de un disco."""
+    if not (isinstance(f, A.Div) and f.left == _1):
+        return None
+    d, raiz = f.right, None
+    if isinstance(d, A.Pow) and d.exponent == A.Num(Fraction(3, 2)):
+        raiz = d.base
+    elif isinstance(d, A.Pow) and d.exponent == A.Num(Fraction(3)) and isinstance(d.base, A.Root) and d.base.degree == 2:
+        raiz = d.base.radicand
+    elif isinstance(d, A.Root) and d.degree == 2 and isinstance(d.radicand, A.Pow) and d.radicand.exponent == A.Num(Fraction(3)):
+        raiz = d.radicand.base
+    elif isinstance(d, A.Mul):                              # así llega (x² + a²)^(3/2)
+        for q, r in ((d.left, d.right), (d.right, d.left)):
+            if isinstance(r, A.Root) and r.degree == 2 and P.as_poly(r.radicand) == P.as_poly(q):
+                raiz = q
+    while isinstance(raiz, A.Pow) and raiz.exponent == _1:
+        raiz = raiz.base
+    c = _coeficientes(raiz, x) if raiz is not None else None
+    if c is None or set(c) != {0, 2} or not (P.all_vars(c[0]) | P.all_vars(c[2])):
+        return None
+    p = P.ordenado(c[0])
+    return A.Div(A.Sym(x), _por(p, A.Root(2, raiz))), [f"Si {mvexpr_presentacion.pretty(e)} ≠ 0" for e in ([p.base] if isinstance(p, A.Pow) else [p]) if mvexpr_walk.variables(e)]
+
+
+def _racional(f: A.Expr, x: str) -> tuple[A.Expr, list[str]] | None:
+    """N/((x + a)·(x + b)…), con todos los factores de grado 1 y distintos: fracciones simples y un logaritmo por cada una."""
+    letras = sorted(mvexpr_walk.variables(f))
+    try:
+        n, d = _lee(f, [])
+        if not n:
+            return None
+        (kn, arriba), (kd, abajo) = _parte(n, letras), _parte(d, letras)
+    except (_NoEs, AcademicCoreError):
+        return None
+    comun = {q: min(v, abajo.get(q, 0)) for q, v in arriba.items()}
+    arriba = {q: v - comun[q] for q, v in arriba.items()}
+    abajo = {q: v - comun.get(q, 0) for q, v in abajo.items()}
+    rectas = [q for q, v in abajo.items() if v and x in mvexpr_walk.variables(q)]
+    grado = sum(P.degree_in(P.as_poly(q), x) * v for q, v in arriba.items())
+    if len(rectas) < 2 or grado >= len(rectas) or any(abajo[q] != 1 or P.degree_in(P.as_poly(q), x) != 1 for q in rectas):
+        return None
+    sin_x = _por(A.Num(kn / kd), *(A.Pow(q, A.Num(Fraction(v))) for q, v in arriba.items() if v))
+    for q, v in abajo.items():
+        if v and q not in rectas:
+            sin_x = A.Div(sin_x, A.Pow(q, A.Num(Fraction(v))))
+    partes, donde = [], []
+    for q in rectas:
+        c = _coeficientes(q, x)
+        a = P.ordenado(c[1])
+        r = reducida(A.Neg(A.Div(P.ordenado(c[0]), a))) if c.get(0) else A.Num(Fraction(0))
+        coef = A.Div(mvexpr_walk.substitute(sin_x, x, r), a)
+        for otra in rectas:
+            if otra != q:
+                en_r = mvexpr_walk.substitute(otra, x, r)
+                coef = A.Div(coef, en_r)
+                if mvexpr_walk.variables(p := reducida(en_r)):
+                    donde += [f"Si {mvexpr_presentacion.pretty(h)} ≠ 0" for h in _parte(_lee(p, [])[0], sorted(mvexpr_walk.variables(p)))[1]]
+        coef = reducida(coef)
+        if not (isinstance(coef, A.Num) and coef.value == 0):
+            partes.append((coef, q))
+    if len(partes) == 2 and reducida(A.Add(partes[0][0], partes[1][0])) == A.Num(Fraction(0)):                 # c·ln|u| − c·ln|v| = c·ln|u/v|
+        partes.sort(key=lambda t: mvexpr_presentacion.text(t[0]).startswith("-"))
+        (k, u), (_k, v) = partes
+        partes = [(k, A.Div(u, v))]
+    out = None
+    for k, u in partes:
+        ln = A.Call("ln", (A.Call("abs", (u,)),))
+        menos = isinstance(k, A.Neg) or isinstance(k, A.Num) and k.value < 0 or isinstance(k, A.Div) and isinstance(k.left, A.Num) and k.left.value < 0
+        if menos:
+            k = k.arg if isinstance(k, A.Neg) else A.Num(-k.value) if isinstance(k, A.Num) else A.Div(A.Num(-k.left.value), k.right)
+        t = A.Div(_por(k.left, ln), k.right) if isinstance(k, A.Div) else _por(k, ln)
+        out = (A.Neg(t) if menos else t) if out is None else A.Sub(out, t) if menos else A.Add(out, t)
+    donde += [f"Si {mvexpr_presentacion.pretty(q)} ≠ 0" for q, v in abajo.items() if v and q not in rectas]
+    return out, list(dict.fromkeys(donde))
+
+
 def _factores(e: A.Expr) -> list[A.Expr]:
     if isinstance(e, A.Mul):
         return _factores(e.left) + _factores(e.right)
@@ -184,11 +341,17 @@ def directa(f: A.Expr, x: str, trace: Trace) -> tuple[A.Expr, tuple[str, ...]] |
         trace.metodo("primitiva.tabla", "Es de la tabla: una exponencial por un seno o un coseno", why="integrando por partes dos veces vuelve a salir la misma integral, y se despeja")
     elif (r := _campana(g, x)) is not None:
         trace.metodo("primitiva.tabla", "Es de la tabla: la campana de Gauss, con la función erf", why="no tiene primitiva con las funciones corrientes; erf se define como esa integral")
+    elif (r := _dos_ondas(g, x)) is not None:
+        trace.metodo("primitiva.tabla", "Se pasa el producto a suma: sen u·cos v = (sen(u + v) + sen(u − v))/2, y las parecidas", why="cada seno o coseno suelto se integra directamente")
+    elif (r := _campana_por_potencia(g, x)) is not None:
+        trace.metodo("primitiva.tabla", "Por partes, bajando la potencia de dos en dos hasta la campana de Gauss", why="x·e^(−a·x²) sí tiene primitiva, −e^(−a·x²)/(2a), y con ella se baja la potencia")
+    elif (r := _cuadrado_a_tres_medios(g, x)) is not None:
+        trace.metodo("primitiva.tabla", "Es de la tabla: con x = a·tan t queda ∫cos t dt", why="1 + tan²t = 1/cos²t quita la raíz")
     else:
         return None
     F = _por(k, r[0])
     trace.regla("primitiva.tabla.resultado", f"∫ {mvexpr_presentacion.pretty(f)} d{x} = {mvexpr_presentacion.pretty(F)}")
-    return F, tuple(r[1])
+    return F, tuple(dict.fromkeys(r[1]))
 
 
 def primitiva(f: A.Expr, x: str, trace: Trace) -> tuple[A.Expr, tuple[str, ...]] | None:
@@ -203,6 +366,10 @@ def primitiva(f: A.Expr, x: str, trace: Trace) -> tuple[A.Expr, tuple[str, ...]]
         r = _cuadratica(g.radicand, x, "raiz")
     else:
         r = _potencia(g, x)
+    if r is None and (r := _racional(f, x)) is not None:
+        trace.metodo("primitiva.simples", "Se parte en fracciones simples, con las letras como números fijos", why="cada una es de la forma c/(x + a), y su primitiva es c·ln|x + a|")
+        trace.regla("primitiva.tabla.resultado", f"∫ {mvexpr_presentacion.pretty(f)} d{x} = {mvexpr_presentacion.pretty(r[0])}")
+        return r[0], tuple(r[1])
     if r is None:
         return None
     F = _por(k, r[0])

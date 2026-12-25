@@ -14,7 +14,7 @@ import academic_core.domain.circuits.mathlab as ML
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
-from academic_core.errors import ValidationError
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 def pedir(op, entrada):
@@ -87,8 +87,8 @@ def test_ml8_devuelve_el_sello_discrepa(monkeypatch):
      "no es un número"),
     ("riemann", {"expr": "1/x", "a": "0", "b": "1", "n": 10}, "no está acotada"),
     ("aplicacion_integral", {"tipo": "area", "f": "k*x", "g": "x", "a": "0", "b": "2"},
-     "letras sin valor"),
-    ("estudio", {"expr": "k*x"}, "letras sin valor"),
+     "depende de las letras"),
+    ("estudio", {"expr": "asin(k*x)"}, "con letras"),
     ("tfc", {"f": "exp(-t^2)", "desde": "k*x", "hasta": "x^2"}, "letras sin valor"),
     ("gradiente", {"expr": "0"}, "no tiene variables"),
     ("multivar", {"calculo": "criticos", "expr": "x-x", "vars": ["x", "y"]}, "constante"),
@@ -98,7 +98,7 @@ def test_ml8_devuelve_el_sello_discrepa(monkeypatch):
     ("markov", {"P": [["1/2", "1/2"], ["1/3", "2/3"]], "simular": None}, "None"),
 ])
 def test_entradas_invalidas_se_rechazan_con_su_motivo(op, entrada, motivo):
-    with pytest.raises(ValidationError, match=motivo):
+    with pytest.raises((ValidationError, UnsupportedError), match=motivo):         # con letras ya no es un error de escritura: es que no se sabe
         ML.calcular(ML.Peticion(op, entrada))
 
 

@@ -41,7 +41,7 @@ from academic_core.domain.circuits.mathlab.edo_lineal_constante import (
 )
 from academic_core.domain.circuits.mathlab.edo_pasos import paso, polinomio
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import AcademicCoreError, UnsupportedError, ValidationError
 
 
 @dataclass
@@ -102,7 +102,7 @@ def primer_orden(texto: str, t: str = "t", y: str = "y", inicial: tuple | None =
     M = limpio(mvexpr_walk.substitute(M, Y0, Ys))
     N = limpio(mvexpr_walk.substitute(N, Y0, Ys))
     F = _bonito(expresiones_ast.Neg(expresiones_ast.Div(M, N)))
-    paso(trace, "edo1.forma", "Se despeja la derivada", f"{y}' = <F>", F=F)
+    paso(trace, "edo1.forma", "Se despeja la derivada", f"{y}' = <F>", F=_corta(F) if mvexpr_walk.variables(F) - {t, y} else F)
     atasco: tuple | str = ""
     for metodo in (_lineal1, _separable, _bernoulli, _exacta, _homogenea, _mu_mixto,
                    _homogenea_desplazada, _argumento_lineal, _riccati):
@@ -176,9 +176,48 @@ def _lineal1(F, M, N, t, y, trace):
     return PrimerOrden("lineal", f"y = {mvexpr_presentacion.text(sol)}", sol, None, propias=expresiones_ast.Add(P, q))
 
 
+def _sin_su_exponencial(integral, mu):
+    """∫ e^(−bt)·at dt entre e^(−bt), con letras: −a·t/b − a/b², sumando a sumando. None si queda alguna exponencial."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import _lee, _NoEs, reducida
+
+    A = expresiones_ast
+    u = mu.args[0]
+    if len(mvexpr_walk.variables(u)) < 2:                   # con números ya sale bien
+        return None
+
+    def tapa(n):
+        if isinstance(n, A.Call) and n.name == "exp":
+            for signo, sale in ((A.Sub, A.Sym("zz")), (A.Add, A.Div(A.Num(Fraction(1)), A.Sym("zz")))):
+                if Q.es_cero(reducida(signo(n.args[0], u))):
+                    return sale
+            raise _NoEs
+        if isinstance(n, (A.Add, A.Sub, A.Mul, A.Div)):
+            return type(n)(tapa(n.left), tapa(n.right))
+        return A.Neg(tapa(n.arg)) if isinstance(n, A.Neg) else n
+
+    try:
+        g = reducida(A.Div(tapa(integral), A.Sym("zz")))
+        num, den = _lee(g, [])
+    except (_NoEs, AcademicCoreError):
+        return None
+    if "zz" in mvexpr_walk.variables(g) or not num:
+        return None
+    out = None
+    for m, c in sorted(num.items(), key=lambda mc: -sum(k for v, k in mc[0] if v in ("t", "x"))):
+        trozo = reducida(A.Div(P.to_expr({m: abs(c)}), P.ordenado(den)))
+        menos = c < 0
+        if isinstance(trozo, A.Neg):
+            trozo, menos = trozo.arg, not menos
+        out = (A.Neg(trozo) if menos else trozo) if out is None else A.Sub(out, trozo) if menos else A.Add(out, trozo)
+    return out
+
+
 def _entre_mu(integral, mu):
     """(∫μq + C)/μ, multiplicando si μ ya es un inverso: C·√(x² + 1) y no C/(x² + 1)^(−1/2)."""
     A = expresiones_ast
+    if isinstance(mu, A.Call) and mu.name == "exp" and mvexpr_walk.variables(integral) and (sin_exp := _sin_su_exponencial(integral, mu)) is not None:
+        return A.Add(sin_exp, _bonito(A.Div(A.Sym("C"), mu)))
     num = A.Sym("C") if Q.es_cero(integral) else A.Add(integral, A.Sym("C"))
     if isinstance(mu, A.Div) and mu.left == A.Num(Fraction(1)):
         return _bonito(A.Mul(num, mu.right))
@@ -230,7 +269,7 @@ def _separable(F, M, N, t, y, trace):
     else:
         return None
     un_y = _bonito(expresiones_ast.Div(expresiones_ast.Num(Fraction(1)), h))
-    paso(trace, "edo1.separable", "Las variables se separan: cada una a un lado", rf"<un_y>\,d{y} = <g>\,d{t}", f"<un_y> d{y} = <g> d{t}", un_y=un_y, g=g,
+    paso(trace, "edo1.separable", "Las variables se separan: cada una a un lado", rf"<un_y>\,d{y} = <g>\,d{t}", f"<un_y> d{y} = <g> d{t}", un_y=_corta(un_y) if mvexpr_walk.variables(un_y) - {y} else un_y, g=g,
          why="el segundo miembro es un producto de algo que solo lleva la variable por algo que solo lleva la función")
     H, G = _prim(un_y, y), _prim(g, t)
     paso(trace, "edo1.integra", "Se integran los dos lados", "<H> = <G> + C", H=H, G=G,
@@ -254,9 +293,11 @@ def _separable(F, M, N, t, y, trace):
 
 def _para_quitar_fracciones(H) -> Fraction:
     """½·ln|y − 1| − ½·ln|y + 1| → 2: por cuánto hay que multiplicar para que delante de los logaritmos no queden fracciones."""
-    dens = [Fraction(v).denominator for n in _nodos(H) if isinstance(n, expresiones_ast.Mul) and isinstance(n.right, expresiones_ast.Call) and n.right.name == "ln"
+    son = [Fraction(v) for n in _nodos(H) if isinstance(n, expresiones_ast.Mul) and isinstance(n.right, expresiones_ast.Call) and n.right.name == "ln"
             and (v := mvexpr_valor_exacto.exact_value(n.left)) is not None]
-    return Fraction(math.lcm(*dens)) if dens else Fraction(1)
+    sueltos = any(isinstance(n, expresiones_ast.Call) and n.name == "ln" for n in _nodos(H)) and len(son) < sum(isinstance(n, expresiones_ast.Call) and n.name == "ln" for n in _nodos(H))
+    comun = 1 if sueltos else math.gcd(*(v.numerator for v in son)) or 1          # 2·ln|y| − 2·ln|y − 100| = t: se parte por 2
+    return Fraction(math.lcm(*(v.denominator for v in son)), comun) if son else Fraction(1)
 
 
 def _exp_de_logs(H):
@@ -275,14 +316,55 @@ def _exp_de_logs(H):
     return expresiones_ast.Call("exp", (H,))
 
 
+def _un_logaritmo_entre_letras(H, y: str):
+    """ln|u|/r o k·ln|u|/r, con letras sin la función: (ln|u|, r/k). None si no es eso."""
+    from academic_core.domain.circuits.mathlab import impropia_base
+
+    if not (mvexpr_walk.variables(H) - {y}):
+        return None
+    nums, dens = impropia_base._factores_mul_div(H)
+    if any(isinstance(x, expresiones_ast.Neg) and mvexpr_walk.depends(x, y) for x in nums):          # −ln|u| = −1·ln|u|
+        nums = [x.arg if isinstance(x, expresiones_ast.Neg) and mvexpr_walk.depends(x, y) else x for x in nums] + [expresiones_ast.Num(Fraction(-1))]
+    con_y = [x for x in nums if mvexpr_walk.depends(x, y)]
+    if len(con_y) != 1 or any(mvexpr_walk.depends(x, y) for x in dens) or not (isinstance(con_y[0], expresiones_ast.Call) and con_y[0].name == "ln"):
+        return None
+    pasa = expresiones_ast.Num(Fraction(1))
+    for x in dens:
+        pasa = expresiones_ast.Mul(pasa, x)
+    for x in nums:
+        if x is not con_y[0]:
+            pasa = expresiones_ast.Div(pasa, x)
+    return con_y[0], pasa
+
+
+def _ceros_con_letras(h, y: str) -> list[str]:
+    """r·y·(1 − y/K) es 0 en y = 0 y en y = K: los factores de grado 1."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab import primitivas_con_letras
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import _lee, _NoEs, _parte, reducida
+
+    try:
+        factores = _parte(_lee(h, [])[0], sorted(mvexpr_walk.variables(h)))[1]
+    except (_NoEs, AcademicCoreError):
+        return []
+    out = []
+    for q, veces in factores.items():
+        c = primitivas_con_letras._coeficientes(q, y) if veces and y in mvexpr_walk.variables(q) else None
+        if c and set(c) <= {0, 1} and c.get(1):
+            out.append(mvexpr_presentacion.text(reducida(expresiones_ast.Neg(expresiones_ast.Div(P.ordenado(c.get(0) or P.const(Fraction(0))), P.ordenado(c[1]))))))
+    return sorted(out, key=lambda v: (v != "0", v))
+
+
 def _ceros_h(h, y) -> list[str]:
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     try:
         c = RZ.ceros(h, y)
     except Exception:  # noqa: BLE001
-        return []
+        return _ceros_con_letras(h, y)
     exactas = [r.valor for r in c.raices if r.exacta]
+    if not exactas and mvexpr_walk.variables(h) - {y}:
+        return _ceros_con_letras(h, y)
     if (cada := dominio.periodo_minimo(h, y)) and exactas:   # cos²(y) = 0: π/2 + π·k, y no seis de las infinitas
         vuelta = {}
         for v in exactas:
@@ -335,20 +417,23 @@ def _despeja(H: expresiones_ast.Expr, G: expresiones_ast.Expr, y: str) -> expres
         from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 
         veces = _para_quitar_fracciones(Hs)
+        junto = _un_logaritmo_entre_letras(Hs, y)          # ln|y/(K − y)|/r = G + C: se pasa la r al otro lado
         try:
+            if junto is not None:
+                Hs, G = junto[0], _bonito(expresiones_ast.Mul(junto[1], G))
             R = MI._racional(MI._limpio(_exp_de_logs(_sin_abs(Hs if veces == 1 else Q.limpio(expresiones_ast.Mul(Q.num(veces), Hs))))))
             num, den = (R.left, R.right) if isinstance(R, expresiones_ast.Div) else (R, expresiones_ast.Num(Fraction(1)))
             ln_ = Q._lineal(num, y)
             ld = Q._lineal(den, y)
         except Exception:  # noqa: BLE001
             ln_ = ld = None
-        if ln_ is not None and ld is not None and not (mvexpr_walk.variables(R) - {y}):
+        if ln_ is not None and ld is not None and (junto is not None or not (mvexpr_walk.variables(R) - {y})):
             (a, b), (c, d) = ln_, ld
             E_ = expresiones_ast.Mul(K, expresiones_ast.Call("exp", (G if veces == 1 else _bonito(expresiones_ast.Mul(Q.num(veces), G)),)))
             sol = _bonito(expresiones_ast.Div(expresiones_ast.Sub(expresiones_ast.Mul(E_, d), b), expresiones_ast.Sub(a, expresiones_ast.Mul(E_, c))))
             if mvexpr_walk.depends(sol, y):
                 return None
-            return sol
+            return sol if junto is None else _corta(sol)
         _ = P
     if isinstance(Hs, (expresiones_ast.Div, expresiones_ast.Neg, expresiones_ast.Mul)):
         # −1/y = G + C
@@ -526,6 +611,52 @@ def _homogenea(F, M, N, t, y, trace):
     return PrimerOrden("homogénea", f"{mvexpr_presentacion.text(imp)} = C", None, imp, [f"soluciones constantes: {', '.join(rectas)}"] if rectas else [])
 
 
+def _sin_exponentes_nulos(e):
+    """e^(R·0/L) = 1, también con letras."""
+    A = expresiones_ast
+    if isinstance(e, A.Call) and e.name == "exp" and mvexpr_walk.variables(e):
+        from academic_core.domain.circuits.mathlab.fracciones_con_letras import reducida
+
+        try:
+            return A.Num(Fraction(1)) if Q.es_cero(reducida(e.args[0])) else e
+        except AcademicCoreError:
+            return e
+    if isinstance(e, (A.Add, A.Sub, A.Mul, A.Div)):
+        return type(e)(_sin_exponentes_nulos(e.left), _sin_exponentes_nulos(e.right))
+    return A.Neg(_sin_exponentes_nulos(e.arg)) if isinstance(e, A.Neg) else e
+
+
+def _corta(e):
+    """Con letras en el enunciado, en una sola fracción si así queda más corta."""
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
+
+    if isinstance(e, expresiones_ast.Root):                 # √(2e^(ay)/a + 2/a − 2/a)
+        return expresiones_ast.Root(e.degree, _corta(e.radicand))
+    if isinstance(e, expresiones_ast.Neg) and isinstance(e.arg, expresiones_ast.Root):
+        return expresiones_ast.Neg(_corta(e.arg))
+    try:
+        r = presentable(e)
+    except AcademicCoreError:
+        return e
+    return r if len(mvexpr_presentacion.text(r)) < len(mvexpr_presentacion.text(e)) else e
+
+
+def _constante_en_fraccion(ecu, cte: str):
+    """a/(b + C·a) − c = 0: el numerador es de grado 1 en C."""
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import _lee, _NoEs, reducida
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab import primitivas_con_letras
+
+    try:
+        n = P.ordenado(_lee(ecu, [])[0])
+        c = primitivas_con_letras._coeficientes(n, cte)
+    except (_NoEs, AcademicCoreError):
+        return None
+    if not c or set(c) - {0, 1} or not c.get(1):
+        return None
+    return reducida(expresiones_ast.Neg(expresiones_ast.Div(P.ordenado(c.get(0) or P.const(Fraction(0))), P.ordenado(c[1]))))
+
+
 def _con_inicial(r: PrimerOrden, t, y, inicial, trace) -> PrimerOrden:
     t0, y0 = (mvexpr_parser.parse(str(inicial[0])), mvexpr_parser.parse(str(inicial[1])))
     if r.explicita is not None:
@@ -547,7 +678,7 @@ def _con_inicial(r: PrimerOrden, t, y, inicial, trace) -> PrimerOrden:
 
         # Vía 2: resolvedor de ecuaciones generales o despeje lineal
         if valor is None:
-            ecu = _bonito(expresiones_ast.Sub(mvexpr_walk.substitute(e, t, t0), y0))
+            ecu = _bonito(_sin_exponentes_nulos(expresiones_ast.Sub(mvexpr_walk.substitute(e, t, t0), y0)))
             sols = []
             try:
                 sols = EG.resolver(ecu, cte).soluciones
@@ -557,6 +688,8 @@ def _con_inicial(r: PrimerOrden, t, y, inicial, trace) -> PrimerOrden:
             if not sols:
                 # p. ej. 4·ln2 + 4·C = 0: lineal con constante trascendente o parámetros libres
                 sols = _despeje_lineal(ecu, cte, trace)
+            if not sols and (sola := _constante_en_fraccion(ecu, cte)) is not None:
+                valor = sola
             if sols:
                 valor = sols[0].exacta
 
@@ -569,7 +702,9 @@ def _con_inicial(r: PrimerOrden, t, y, inicial, trace) -> PrimerOrden:
             return _con_inicial(PrimerOrden(r.tipo, r.solucion, None, r.implicita, r.pasos), t, y, inicial, trace)
         if valor is None:
             raise _no(f"la condición inicial no fija {cte}")
-        sol = _bonito(mvexpr_walk.substitute(e, cte, valor))
+        sol = _bonito(_sin_exponentes_nulos(mvexpr_walk.substitute(e, cte, _sin_exponentes_nulos(valor))))
+        if mvexpr_walk.variables(sol) - {t}:
+            sol = _corta(sol)
         paso(trace, "edo1.pvi", f"El dato inicial fija la constante {cte}", rf"{y}\left(<t0>\right) = <y0> \;\Rightarrow\; {cte} = <c>", f"{y}(<t0>) = <y0> ⇒ {cte} = <c>", t0=t0, y0=y0, c=valor)
         intervalo = _intervalo_maximo(sol if r.propias is None else expresiones_ast.Add(sol, r.propias), t, t0) or r.propias is not None and _intervalo_maximo(r.propias, t, t0)
         texto = f"y = {mvexpr_presentacion.text(sol)}"

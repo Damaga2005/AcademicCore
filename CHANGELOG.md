@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-24 — Matemáticas: integrales, Fourier y Laplace con letras, en la rama `ui/qml-base`
+
+- Transformada de Fourier con letras y en ω, por la tabla (`fourier_con_letras.py`): `e^(−at)·u(t)` da `1/(a + iω)`; también `e^(−a|t|)`, la campana, un pulso entre dos escalones, y constantes, senos y cosenos con impulsos. Con números se da además de la que ya salía en f. Un escalón suelto, `u(t)`, sigue sin salir.
+- Corregido: la transformada en f se escribía a veces con dos menos seguidos (`--1*(…)`).
+- Inversa de Laplace con letras y un factor de grado 2 repetido dos veces: `1/(s² + a²)²`. Repetido tres veces se rechaza.
+- `∫sen(ax)·cos(bx)` y las parecidas se pasan de producto a suma; antes salía una fórmula correcta pero ilegible, con sumandos que se anulaban. Nuevas: `∫x²·e^(−ax²)` y hasta x¹⁰, y `∫1/(x² + a²)^(3/2)`, también hasta el infinito.
+- Corregido: en «integral de 0 a R de r/(r²+z²)^(3/2)» se integraba respecto a z. Si el límite de arriba es una mayúscula y su minúscula está en la fórmula, esa es la variable.
+- La inversa de una matriz con letras lleva el determinante debajo en todas las casillas. La de un giro (`cos t`, `sen t`) sale ya como verificada.
+- Se leen `a|t|`, `A(u(t) − u(t − T))`, «probabilidad de que X<=3 con X~B(10, 0.3)», «número complejo (1+i)^10» e «integral triple de … con x de…, y de…, z de…».
+- Corregido: en `y' = C·y` la constante de integración salía con la misma letra C del enunciado (`y = C·e^(C·t)`). Ahora toma otra (`edo_letras_propias.py`).
+- Corregido: «máximo de x(L − x)» tomaba L como otra variable y contestaba «punto de silla en (0, 0)»; ahora, máximo en (L/2, L²/4).
+- Corregido: la composición con `f(x) = ax + b` dejaba la x de dentro sin cambiar.
+- Corregido: despejar g de `T = 2π√(L/g)` daba el valor bueno marcado como erróneo. Ahora sale verificado, con la condición T ≥ 0.
+- Corregido: `−(a·b)` se partía en dos factores con dos menos, que se anulaban, dentro de integrales impropias, Laplace y ecuaciones diferenciales.
+- Despejar con letras va factor a factor: `(x−a)(x−b)=0` da a y b, y también salen `x³ = a²x`, `a/x + b/x = c`, `xⁿ = a` (la solución positiva) y `aˣ = b`.
+- La ecuación logística `y' = r·y·(1 − y/K)`, con o sin dato inicial, y la caída con rozamiento `v' = g − k·v²`, con letras. Integrales de fracciones simples con letras.
+- Corregido: en `y' = ax + by`, con la x pegada a su letra, la x se tomaba como un número fijo y se integraba respecto a t.
+- Se leen ecuaciones diferenciales con la función en mayúscula o pegada a su coeficiente: `T' = −k(T − 20)`, `dN/dt = −kN`, `LI' + RI = V`, `P' = rP(1 − P/K)`.
+- Series de Fourier con letras, también en `[−L, L]` (`fourier_serie_con_letras.py`); antes una de ellas rompía. Sin Parseval ni valor en un punto.
+- Recta tangente y normal con letras; antes contestaba solo la derivada.
+- Dominio y extremos con letras (`estudio_con_letras.py`), y áreas, volúmenes de revolución y longitudes de arco (`aplicacion_con_letras.py`). Se toman positivas las letras y se dice. No salen el crecimiento, la curvatura ni las asíntotas, ni un dominio con varias condiciones, ni el área si las curvas se cruzan dentro del intervalo.
+- Pruebas: `test_mathlab_integrales_y_transformadas_con_letras.py`, `test_mathlab_ecuaciones_y_estudio_con_letras.py` y `test_mathlab_areas_y_volumenes_con_letras.py`, contra SciPy y NumPy. Pasada en Linux sobre 215 ficheros de pruebas de matemáticas: 11.631 bien y 3 fallos, dos de ellos pruebas que exigían que no se contestara algo que ahora sale. Corregidos los tres, se repitieron solo los 37 ficheros de ecuaciones diferenciales y los afectados: 3.470 bien. No se ha pasado la suite entera ni Windows. Sin ejercicios oficiales.
+
 ## 2026-12-24 — Matemáticas: derivadas escritas como en clase y desigualdades con letras, en la rama `ui/qml-base`
 
 - Las derivadas salen en una sola fracción, con el denominador factorizado y sin sumandos que se anulan (`derivada_presentada.py`): `1/(2x+3)` da `−2/(2x + 3)²` y `ln(x + √(x²+1))` da `1/√(x² + 1)`. El valor es el mismo que antes; cambia cómo se escribe.

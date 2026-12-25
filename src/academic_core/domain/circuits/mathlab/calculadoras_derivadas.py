@@ -24,6 +24,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
 )
 from academic_core.domain.circuits.mathlab.derivada_presentada import en_clase
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 def _de_orden_n(peticion: C.Peticion, expr: mx.Expr, var: str) -> C.Resultado:
@@ -77,12 +78,50 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
     _objetivo_declarado(trace, "derivar")
     derivada = en_clase(_presentable(derivada, trace, profunda=True), str(variables))
     grafica = _grafica_derivada(expr, derivada, variables)
-    if isinstance(entrada, dict) and entrada.get("punto") is not None and set(names) <= {variables}:
+    if isinstance(entrada, dict) and entrada.get("punto") is not None and set(names) <= {variables} and not _con_letras(str(entrada["punto"])):
         return _finalizar(peticion, trace, _en_un_punto(expr, derivada, str(variables), str(entrada["punto"]), trace), aproximado=None, sello=sello, grafica=grafica)
+    if isinstance(entrada, dict) and entrada.get("punto") is not None:
+        return _finalizar(peticion, trace, _en_un_punto_con_letras(expr, derivada, str(variables), str(entrada["punto"]), trace), aproximado=None, sello=sello)
     return _finalizar(peticion, trace, derivada, aproximado=mx.evaluate(derivada),
                       sello=sello, grafica=grafica)
 
 
+
+
+def _con_letras(texto: str) -> bool:
+    try:
+        return bool(mx.variables(mx.parse(texto)))
+    except (UnsupportedError, ValidationError):
+        return False
+
+
+def _en_un_punto_con_letras(f: mx.Expr, df: mx.Expr, var: str, punto: str, trace: Trace) -> dict:
+    """La tangente a a·x² en x = b: y = 2ab·x − ab²."""
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
+    from academic_core.domain.circuits.mathlab.cuasipolinomios import limpio
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
+
+    a = mx.parse(punto)
+    if var in mx.variables(a):
+        raise C.error("BAD_INPUT", f"el punto no puede llevar la variable {var}")
+    alto, m = (presentable(limpio(mvexpr_walk.substitute(g, var, a))) for g in (f, df))
+    donde = mx.pretty(a)
+    trace.regla("derivar.en_un_punto", f"Se pone {var} = {donde} en la función y en su derivada", after=f"f({donde}) = {mx.pretty(alto)}, f'({donde}) = {mx.pretty(m)}", why="la derivada en el punto es la pendiente de la recta tangente")
+
+    def recta(k: mx.Expr) -> str:
+        n = presentable(limpio(mx.Sub(alto, presentable(limpio(mx.Mul(k, a))))))
+        if mx.exact_value(k) == 0:
+            return f"y = {mx.pretty(n)}"
+        subida = mx.Neg(mx.Mul(k.arg, mx.Sym(var))) if isinstance(k, mx.Neg) else mx.Mul(k, mx.Sym(var))
+        if mx.exact_value(n) == 0:
+            return f"y = {mx.pretty(subida)}"
+        return f"y = {mx.pretty(mx.Sub(subida, n.arg) if isinstance(n, mx.Neg) else mx.Add(subida, n))}".replace("+ -", "- ")
+
+    fuera = {"Derivada": mx.pretty(df), f"Derivada en {var} = {donde}": mx.pretty(m), "Recta tangente": recta(m)}
+    trace.regla("derivar.tangente", "Recta tangente: y = f(a) + f'(a)·(x − a)", after=fuera["Recta tangente"], why="pasa por el punto y tiene su misma pendiente")
+    if mx.exact_value(m) == 0:
+        return {**fuera, "Recta normal": f"{var} = {donde}"}
+    return {**fuera, "Recta normal": recta(presentable(limpio(mx.Neg(mx.Div(mx.ONE, m)))))}
 
 
 def _en_un_punto(f: mx.Expr, df: mx.Expr, var: str, punto: str, trace: Trace) -> dict:

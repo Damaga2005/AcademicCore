@@ -3,7 +3,8 @@
 
 El denominador se parte en factores; los de grado 1 dan exponenciales (con
 potencias de t si se repiten) y los de grado 2, si no se repiten, senos y
-cosenos. Fuera queda lo que tenga grado mayor, se repita con grado 2 o lleve retardos.
+cosenos. Uno de grado 2 al cuadrado da además t·sen y t·cos. Fuera queda lo
+que tenga grado mayor, se repita más veces o lleve retardos.
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ def _coeficientes(f: A.Expr, s: str) -> list[A.Expr]:
 def _termino(c: A.Expr, potencia: int, t: str, *funciones: A.Expr) -> A.Expr | None:
     if c == _CERO:
         return None
+    if isinstance(c, A.Div) and (isinstance(c.left, A.Neg) or isinstance(c.left, A.Num) and c.left.value < 0):
+        c = A.Neg(A.Div(c.left.arg if isinstance(c.left, A.Neg) else A.Num(-c.left.value), c.right))      # −1/(2a²)
     negado = isinstance(c, A.Neg) or isinstance(c, A.Num) and c.value < 0
     m = (c.arg if isinstance(c, A.Neg) else A.Num(-c.value)) if negado else c
     if potencia:
@@ -115,8 +118,8 @@ def inversa(F: A.Expr, s: str, t: str, trace: Trace) -> tuple[A.Expr, list[str]]
     grados = {f: len(_coeficientes(f, s)) - 1 for f in con_s}
     if sum(grados[f] * v for f, v in con_s.items()) <= sum((len(_coeficientes(f, s)) - 1) * v for f, v in fn.items() if v and s in mvexpr_walk.variables(f)):
         raise unsupported("el numerador tiene que ser de menor grado que el denominador: si no, salen impulsos")
-    if any(g > 2 or g == 2 and v > 1 for (f, v) in con_s.items() for g in (grados[f],)):
-        raise unsupported("con letras, el denominador tiene que partirse en factores de grado 1, o de grado 2 sin repetir")
+    if any(g > 2 or g == 2 and v > 2 for (f, v) in con_s.items() for g in (grados[f],)):
+        raise unsupported("con letras, el denominador tiene que partirse en factores de grado 1, o de grado 2 repetidos dos veces como mucho")
     if sum(g == 2 for g in grados.values()) > 1:
         raise unsupported("con letras, como mucho un factor de grado 2 en el denominador")
     trace.regla("laplace.factores", "polos: " + ", ".join(f"{mvexpr_presentacion.pretty(f)} = 0" + (f" ({v} veces)" if v > 1 else "") for f, v in con_s.items()))
@@ -156,6 +159,9 @@ def inversa(F: A.Expr, s: str, t: str, trace: Trace) -> tuple[A.Expr, list[str]]
         if grados[f] != 2:
             continue
         c0, c1, c2 = _coeficientes(f, s)
+        if con_s[f] == 2:
+            trozos += _doble(f, (c0, c1, c2), cociente(f), simples, s, t, condiciones, trace)
+            continue
 
         def recta(x: int) -> A.Expr:                        # lo que queda arriba de s² + bs + c, en s = x
             en = lambda e: mvexpr_walk.substitute(e, s, _n(x))  # noqa: E731
@@ -182,6 +188,54 @@ def inversa(F: A.Expr, s: str, t: str, trace: Trace) -> tuple[A.Expr, list[str]]
     for x in trozos[1:]:
         out = A.Sub(out, x.arg) if isinstance(x, A.Neg) else A.Add(out, x)
     return out, list(dict.fromkeys(condiciones))
+
+
+def _doble(f: A.Expr, cs: tuple[A.Expr, ...], resto: A.Expr, simples: list[A.Expr], s: str, t: str, condiciones: list[str], trace: Trace) -> list[A.Expr | None]:
+    """N(s)/((s − α)² + w²)², con N de grado 3 como mucho: senos y cosenos, y los mismos por t."""
+    c0, c1, c2 = cs
+
+    def en(e: A.Expr, x: int) -> A.Expr:
+        return mvexpr_walk.substitute(e, s, _n(x))
+    ys = []
+    for x in range(4):                                      # N en cuatro puntos: con eso está dicho
+        y = A.Div(en(resto, x + 2), A.Mul(c2, c2))
+        for q in simples:
+            y = A.Sub(y, A.Mul(en(q, x + 2), A.Pow(A.Div(en(f, x + 2), c2), _n(2))))
+        ys.append(reducida(y))
+    d = [ys]                                                # diferencias de Newton en 2, 3, 4 y 5
+    for k in range(1, 4):
+        d.append([reducida(A.Div(A.Sub(b, a), _n(k))) for a, b in zip(d[-1], d[-1][1:], strict=False)])
+    alfa = _CERO if c1 == _CERO else reducida(A.Neg(A.Div(c1, A.Mul(_n(2), c2))))
+    ns: list[A.Expr] = [_CERO]                              # N en potencias de s − α, por Horner
+    for k in (3, 2, 1, 0):
+        nudo = A.Sub(alfa, _n(k + 2))                       # s − (k + 2) = (s − α) + (α − k − 2)
+        ns = [reducida(A.Add(A.Mul(nudo, a), b)) for a, b in zip([*ns, _CERO], [_CERO, *ns], strict=True)]
+        ns[0] = reducida(A.Add(ns[0], d[k][0]))
+    ns = (ns + [_CERO] * 4)[:4]
+    W = reducida(A.Sub(A.Div(c0, c2), A.Mul(alfa, alfa)))
+    w, condicion = _raiz(W)
+    if _hiperbolicas(w):
+        raise unsupported("ese factor de grado 2 tiene raíces reales que no son fracciones: con letras no está hecho")
+    if condicion:
+        condiciones.append(condicion)
+    elif mvexpr_walk.variables(w):
+        condiciones.append(f"Si {mvexpr_presentacion.pretty(w)} ≠ 0")
+    B1, C1 = ns[3], ns[2]
+    B2, C2 = reducida(A.Sub(ns[1], A.Mul(B1, W))), reducida(A.Sub(ns[0], A.Mul(C1, W)))
+    v, p = _n(2), mvexpr_presentacion.pretty
+
+    def recta_en_u(b: A.Expr, c: A.Expr) -> str:
+        return " + ".join(x for x in ("" if b == _CERO else "u" if b == _UNO else f"{p(b)}·u", "" if c == _CERO else p(c)) if x)
+    trace.regla("laplace.cuadrado_doble", f"Con u = {s}{'' if alfa == _CERO else f' - ({p(alfa)})'} y w = {p(w)}: {' + '.join(f'({recta})/{abajo}' if ' ' in recta else f'{recta}/{abajo}' for recta, abajo in ((recta_en_u(B1, C1), '(u² + w²)'), (recta_en_u(B2, C2), '(u² + w²)²')) if recta)}",
+                why="1/(u² + w²)² viene de (sen(wt) − wt·cos(wt))/(2w³), y u/(u² + w²)², de t·sen(wt)/(2w)")
+    angulo = _por(w, A.Sym(t))
+    e, sen, cos = _exp(alfa, t), A.Call("sin", (angulo,)), A.Call("cos", (angulo,))
+    return [
+        _termino(B1, 0, t, e, cos),
+        _termino(reducida(A.Add(A.Div(C1, w), A.Div(C2, A.Mul(v, A.Pow(w, _n(3)))))), 0, t, e, sen),
+        _termino(reducida(A.Div(B2, A.Mul(v, w))), 1, t, e, sen),
+        _termino(reducida(A.Neg(A.Div(C2, A.Mul(v, W)))), 1, t, e, cos),
+    ]
 
 
 def retardo(F: A.Expr, s: str) -> tuple[A.Expr, A.Expr] | None:

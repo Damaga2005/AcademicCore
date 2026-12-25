@@ -259,7 +259,7 @@ class _Parser:
                 break
         if any(t.kind == "op" and t.value in "+-" for t in dentro) and not any(t.value == "," for t in dentro):
             letras = {c for t in dentro if t.kind == "name" and t.value not in _SPELLING_TO_NAME for c in ("y" if re.fullmatch(r"Y\d+__", t.value) else t.value) if c.isalpha()}       # Y0__ es la y de una ecuación diferencial
-            if letras and (name in _DATOS and letras <= _DATOS | {"x", "y"} or name in ("x", "y") and letras <= _DATOS):       # a(b+c), k(x+1), x(a+b)
+            if letras and (name in _DATOS and letras <= _DATOS | {"x", "y"} or name in ("x", "y") and letras <= _DATOS or name in ("A", "K") and letras <= _DATOS | {"x", "y", "t", "T", "ω"}):       # a(b+c), k(x+1), x(a+b)
                 return True
         if len(name) > 3 or not name.isalpha() or name in self.nombres:      # ab(a+b) también; con más letras parece una palabra
             return False
@@ -485,7 +485,10 @@ def normaliza_entrada(texto: str) -> str:
             previo = "".join(out).rstrip()
             abre = not previo or previo[-1] in "+-*/^(,=" or not pila
             if abre:
-                funcion = bool(re.search(r"(?<![A-Za-z])(ln|log|exp|sqrt|sen|sin|cos)$", previo))      # ln|x| es ln(|x|)
+                funcion = bool(re.search(r"(ln|log|exp|sqrt|sen|sin|cos|tan|tg)$", previo))      # ln|x| es ln(|x|)
+                letras = re.search(r"[A-Za-z]+$", previo)                       # a|t| es a·|t|; en ln|x| no
+                if letras and not any(letras[0].endswith(f) for f in _SPELLING_TO_NAME):
+                    out.append("*")
                 out.append("(abs(" if funcion else "abs(")
                 pila.append(funcion)
             else:

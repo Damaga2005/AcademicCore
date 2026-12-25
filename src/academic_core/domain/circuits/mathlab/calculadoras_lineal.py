@@ -101,9 +101,18 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
                 menor = [fila[:j] + fila[j + 1:] for k, fila in enumerate(M) if k != i]
                 c = _det_simbolico(menor) if menor else mx.Num(Fraction(1))
                 adj[j][i] = c if (i + j) % 2 == 0 else mx.Neg(c)
-        avisos.append(f"válido donde det = {mx.pretty(det)} ≠ 0")
+        if mx.variables(det):
+            avisos.append(f"válido donde det = {mx.pretty(det)} ≠ 0")
+
+        def sobre_det(x: mx.Expr) -> mx.Expr:               # b/(bc − ad) se dice −b/(ad − bc): todas con el determinante debajo
+            if not isinstance(x, mx.Div) or not mx.variables(det):
+                return x
+            try:
+                return mx.Neg(mx.Div(x.left, det)) if not P.add(P.as_poly(x.right), P.as_poly(det), 1) else x
+            except Exception:  # noqa: BLE001
+                return x
         if calculo == "inversa":
-            inv = [[normal(mx.Div(adj[i][j], det)) for j in range(n)] for i in range(n)]
+            inv = [[sobre_det(presentable(normal(mx.Div(adj[i][j], det)))) for j in range(n)] for i in range(n)]
             if not ML.comprueba_producto([M, inv], [[mx.Num(Fraction(int(i == j))) for j in range(n)] for i in range(n)]):
                 return _finalizar(peticion, trace, "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in inv) + "]", aproximado=None, sello=V.Seal(V.DISCREPANT, "A·A⁻¹ con números en las letras", ""))
             texto = "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in inv) + "]"
@@ -121,7 +130,8 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
                 return _finalizar(peticion, trace, "x = (" + ", ".join(mx.pretty(x) for x in xs) + ")", aproximado=None, sello=V.Seal(V.DISCREPANT, "poniendo la solución en el sistema, con números en las letras", ""))
             trace.verificacion("lineal.en_el_sistema", "la solución, puesta en el sistema con números en las letras, lo cumple")
             texto = "x = (" + ", ".join(mx.pretty(x) for x in xs) + ")"
-        trace.aviso("lineal.condicion", avisos[0])
+        if avisos:
+            trace.aviso("lineal.condicion", avisos[0])
     else:
         raise C.error("BAD_INPUT", "con parámetros: determinante, inversa o sistema")
     # segundo camino: valores racionales al azar y eliminación exacta en ℚ
@@ -158,6 +168,8 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
     sello = V.Seal(V.VERIFIED if comprobados >= 5 else V.NUMERIC_ONLY,
                    "eliminación exacta en ℚ en valores racionales de los parámetros",
                    f"{comprobados} sustituciones coinciden exactamente")
+    if comprobados < 5 and calculo != "determinante":       # con senos y cosenos no hay racionales, pero el producto ya se ha comprobado arriba
+        sello = V.Seal(V.VERIFIED, "A·A⁻¹ = I con números en las letras" if calculo == "inversa" else "la solución, puesta en el sistema con números en las letras", "")
     return _finalizar(peticion, trace, texto, aproximado=None, sello=sello,
                       avisos=tuple(avisos))
 

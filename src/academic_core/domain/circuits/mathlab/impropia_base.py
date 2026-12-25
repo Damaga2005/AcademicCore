@@ -454,5 +454,5 @@ def _factores_mul_div(e: mx.Expr) -> tuple[list, list]:
         return a1 + b2, b1 + a2
     if isinstance(e, mx.Neg):
         n, d = _factores_mul_div(e.arg)
-        return [mx.Neg(x) for x in n], d
+        return [mx.Neg(n[0]), *n[1:]], d                    # un solo menos: con dos factores se anulaba
     return [e], []

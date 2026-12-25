@@ -252,6 +252,13 @@ def _nth(g: dict) -> list[Guess]:
     return [Guess("derivar", {"expr": f, "var": var(f), "orden": "n"}, "La derivada de orden n, como fórmula")]
 
 
+def _said_twice(g: dict) -> list[Guess]:
+    """«probabilidad de P(X > 10) con X ~ N(8, 2)» o «probabilidad de que X > 10 con…»."""
+    from academic_core.application.math_phrases import phrases
+
+    return phrases(f"{g['pr']}{g['rest']}" if g.get("pr") else f"P({g['ev']}){g['rest']}")
+
+
 def _law_first(g: dict) -> list[Guess]:
     """«X ~ N(0, 1), P(X > 1)»: como si la probabilidad fuera delante."""
     from academic_core.application.math_phrases import phrases
@@ -275,6 +282,8 @@ _FROM = r"\s*,?\s+(?:desde|en|con|empezando en|a partir de|partiendo de)\s+(?:[a
 _IN = r"\s*,?\s+(?:en|entre|de|desde)\s+\[?\s*(?P<a>N)\s*(?:,|y|a|hasta)\s*(?P<b>N)\s*\]?"
 RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     *((_P + _CON + law, build) for law, build in _LAWS),
+    (r"(?:calcula |halla )?(?:la )?probabilidad\s+(?:de )?(?:que )?(?:(?P<pr>p\s*\([^()]*\))|(?P<ev>[^()~∼,]*[<>=≤≥][^()~∼,]*?))(?P<rest>\s*,?\s*(?:con|si|donde|para|siendo|,)\s.*(?:~|∼|\bnormal|\bbinomial|\bpoisson|\bexponencial|\buniforme).*)", _said_twice),
+    (r"(?:el )?(?:numero )?complejo\s+(?P<f>[^=<>]*\bi\b[^=<>]*|[^=<>]*\di[^=<>]*)", lambda g: [Guess("complejo", body(g["f"]), "Un número complejo")]),
     (r"(?:si |sea )?(?P<law>[a-z]\s*(?:~|∼|sigue|es)\s*.+?)\s*[,;:.]?\s*(?:calcula |halla |entonces )?(?P<pr>p\s*\([^()]*[<>=][^()]*\))", _law_first),
     (r"(?:derivada (?:n|enesima|n-?esima|de orden n)|n-?esima derivada)\s+(?:de |del )?(?P<f>.+)", _nth),
     (r"p\s*\((?P<event>[^()a-y]*z[^()a-y]*)\)", _standard),

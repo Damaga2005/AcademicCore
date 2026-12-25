@@ -32,7 +32,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
 )
 from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 TRAMOS = 12                                                  # intervalos de una inecuación que oscila
@@ -317,6 +317,83 @@ def _nodos_de(e):
             yield from _nodos_de(a)
 
 
+def _sin_su_numero(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    """T/(2π) ≥ 0 es T ≥ 0: se quitan los números positivos que multiplican o dividen."""
+    if isinstance(e, (expresiones_ast.Mul, expresiones_ast.Div)):
+        for uno, otro in ((e.left, e.right), (e.right, e.left)):
+            if not mvexpr_walk.variables(uno) and mvexpr_walk.variables(otro) and (mvexpr_evaluacion_especiales.valor_real(uno, {}) or 0) > 0:
+                return _sin_su_numero(otro)
+    return e
+
+
+def _no_nulo(e: expresiones_ast.Expr) -> str:
+    return f"si {mvexpr_presentacion.pretty(presentable(_sin_su_numero(_saca_signo(e)[1])))} ≠ 0"
+
+
+def _nunca_real(textos: list[str], letras: list[str]) -> bool:
+    """±√(−a²): con letras positivas o negativas, nunca sale un número real."""
+    for i in range(24):
+        env = {v: (0.3 + ((0.6180339887 * (i + 1) * (j + 3)) % 1) * 2.3) * (-1) ** (i >> j) for j, v in enumerate(letras)}
+        if any(mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(t.split(" = ", 1)[1]), env) is not None for t in textos):
+            return False
+    return True
+
+
+def _por_partes(f: expresiones_ast.Expr, var: str, trace: Trace):
+    """(x − a)·(x − b) = 0, x³ = a²·x y a/x + b/x = c: el numerador, en factores, y cada factor por su lado. None si no hay nada que partir."""
+    from academic_core.domain.circuits.mathlab import multiple_integrando
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import _lee, _NoEs, _parte
+
+    try:
+        n, d = _lee(f, [])
+        letras = sorted(mvexpr_walk.variables(f))
+        if not n:
+            return None
+        (_k, factores), (_q, abajo) = _parte(n, letras), _parte(d, letras)
+        factores = {q: v - abajo.get(q, 0) for q, v in factores.items() if v > abajo.get(q, 0)}
+        n, d = P.ordenado(n), P.ordenado(d)
+    except (_NoEs, UnsupportedError, ValidationError):
+        return None
+    con_var = [q for q, v in factores.items() if v and var in mvexpr_walk.variables(q)]
+    if not con_var or len(con_var) == 1 and max(v for q, v in factores.items() if q in con_var) == 1 and var not in mvexpr_walk.variables(d):
+        return None
+    textos: list[str] = []
+    condiciones: list[str] = []
+    if var in mvexpr_walk.variables(d):
+        trace.regla("despeja.denominador", f"Se multiplica por {mvexpr_presentacion.pretty(d)} y queda {mvexpr_presentacion.pretty(n)} = 0", why=f"vale mientras {mvexpr_presentacion.pretty(d)} no sea 0")
+    if len(con_var) > 1:
+        trace.regla("despeja.factores", " · ".join(f"({mvexpr_presentacion.pretty(q)})" for q in con_var) + " = 0", why="un producto es 0 cuando lo es alguno de sus factores")
+    for q in con_var:
+        r = _despeja(q, var, trace)
+        if r is not None and isinstance(r[0], list) and len(con_var) > 1 and _nunca_real(r[0], sorted(mvexpr_walk.variables(q) - {var})):
+            trace.regla("despeja.sin_reales", f"{mvexpr_presentacion.pretty(q)} no es 0 con ningún número real", why="es una suma de cuadrados")
+            continue
+        if r is None or r[1].verdict != V.VERIFIED or not isinstance(r[0], list):
+            return None
+        textos += [t for t in r[0] if t not in textos]
+        condiciones += r[2]
+    sin_var = [q for q, v in factores.items() if v and var not in mvexpr_walk.variables(q) and mvexpr_walk.variables(q)]
+    condiciones += [_no_nulo(q) for q in sin_var]
+    bien = 0                                                # cada una, puesta en la ecuación de partida
+    for i in range(12):
+        env = {v: 0.3 + ((0.6180339887 * (i + 1) * (j + 3)) % 1) * 2.3 for j, v in enumerate(sorted(mvexpr_walk.variables(f) - {var}))}
+        for t in textos:
+            xv = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(t.split(" = ", 1)[1]), env)
+            fv = None if xv is None else mvexpr_evaluacion_especiales.valor_real(f, {**env, var: xv})
+            if fv is None:
+                continue
+            if abs(fv) > 1e-7 * max(1.0, abs(xv)):
+                return None
+            bien += 1
+    if bien < 4:
+        return None
+    if var in mvexpr_walk.variables(d):
+        sin = [t for t in textos if multiple_integrando._limpio(mvexpr_walk.substitute(d, var, mvexpr_parser.parse(t.split(" = ", 1)[1]))) == expresiones_ast.Num(Fraction(0))]
+        textos = [t for t in textos if t not in sin]
+    return (textos, V.Seal(V.VERIFIED, "cada solución, puesta en la ecuación con números en las letras", f"{bien} comprobaciones"), tuple(dict.fromkeys(condiciones))) if textos else None
+
+
 def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
     """f(var, parámetros) = 0 → var en función de los parámetros (x² + y² = 1 →
     x = ±√(1 − y²)): lineal, cuadrática o con la incógnita una sola vez bajo
@@ -327,7 +404,10 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
 
     if var not in mvexpr_walk.variables(f):
         return None
+    if (partida := _por_partes(f, var, trace)) is not None:
+        return partida
     otras = sorted(mvexpr_walk.variables(f) - {var})
+    exige: list[expresiones_ast.Expr] = []                  # lo que no puede ser negativo para que valga la solución
     soluciones: list[expresiones_ast.Expr] = []
     coef = {}
     condiciones: list[str] = []
@@ -348,7 +428,7 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
         if grado == 1:
             soluciones.append(multiple_integrando._limpio(expresiones_ast.Neg(expresiones_ast.Div(b, a))))
             if mvexpr_walk.variables(a):
-                condiciones.append(f"si {mvexpr_presentacion.pretty(_saca_signo(a)[1])} ≠ 0")
+                condiciones.append(_no_nulo(a))
             trace.regla("despeja.lineal", f"lineal en {var}: {var} = −b/a",
                         why=f"{var} aparece con grado 1: se despeja dividiendo por su coeficiente")
         else:
@@ -361,7 +441,7 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
                 if mvexpr_walk.variables(q_):
                     condiciones.append(f"reales si {mvexpr_presentacion.pretty(q_)} ≥ 0")
                 if mvexpr_walk.variables(a):
-                    condiciones.append(f"si {mvexpr_presentacion.pretty(_saca_signo(a)[1])} ≠ 0")
+                    condiciones.append(_no_nulo(a))
                 trace.regla("despeja.cuadrado", f"{var}² = {mvexpr_presentacion.pretty(q_)}: {var} = ±√(…)")
                 coef = None
         if grado == 2 and coef is not None:
@@ -374,13 +454,15 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
             if mvexpr_walk.variables(disc):
                 condiciones.append(f"reales si {mvexpr_presentacion.pretty(presentable(disc))} ≥ 0")
             if mvexpr_walk.variables(a):
-                condiciones.append(f"si {mvexpr_presentacion.pretty(_saca_signo(a)[1])} ≠ 0")
+                condiciones.append(_no_nulo(a))
             trace.regla("despeja.cuadratica", f"cuadrática en {var}: discriminante "
                         f"{mvexpr_presentacion.pretty(disc)}", why="fórmula de la ecuación de segundo grado con "
                         "coeficientes que dependen de los parámetros")
     else:
         # la incógnita una sola vez: se deshacen las funciones de fuera hacia dentro
         izq, der = f, expresiones_ast.Num(Fraction(0))
+        if isinstance(f, expresiones_ast.Sub) and mvexpr_valor_exacto.exact_value(f.right) == 0 and isinstance(f.left, expresiones_ast.Sub):      # x³ − a = 0
+            f = f.left
         if isinstance(f, expresiones_ast.Sub):
             izq, der = f.left, f.right
             if var in mvexpr_walk.variables(der) and var not in mvexpr_walk.variables(izq):
@@ -417,7 +499,7 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
                 otro = izq.right if lado_var is izq.left else izq.left
                 der, izq = expresiones_ast.Div(der, otro), lado_var
                 if mvexpr_walk.variables(otro):
-                    condiciones.append(f"si {mvexpr_presentacion.pretty(_saca_signo(otro)[1])} ≠ 0")
+                    condiciones.append(_no_nulo(otro))
             elif isinstance(izq, expresiones_ast.Div):
                 if var in mvexpr_walk.variables(izq.left):
                     der, izq = expresiones_ast.Mul(der, izq.right), izq.left
@@ -452,7 +534,9 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
                 break
             elif isinstance(izq, expresiones_ast.Root) and var in mvexpr_walk.variables(izq.radicand):
                 if izq.degree % 2 == 0:
-                    condiciones.append(f"si {mvexpr_presentacion.pretty(multiple_integrando._limpio(der))} ≥ 0")
+                    exige.append(der)
+                    if mvexpr_walk.variables(der):
+                        condiciones.append(f"si {mvexpr_presentacion.pretty(presentable(_sin_su_numero(multiple_integrando._limpio(der))))} ≥ 0")
                 der, izq = expresiones_ast.Pow(der, expresiones_ast.Num(Fraction(izq.degree))), izq.radicand
             elif isinstance(izq, expresiones_ast.Pow) and var in mvexpr_walk.variables(izq.base) and \
                     not mvexpr_walk.variables(izq.exponent):
@@ -464,8 +548,15 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
                     trace.regla("despeja.par", "potencia par: ± al deshacerla")
                     der = ("±", der)
                     break
+            elif isinstance(izq, expresiones_ast.Pow) and var not in mvexpr_walk.variables(izq.exponent):
+                condiciones += [f"si {mvexpr_presentacion.pretty(multiple_integrando._limpio(der))} > 0: es la solución positiva", f"si {mvexpr_presentacion.pretty(izq.exponent)} ≠ 0"]      # xⁿ = a
+                der, izq = expresiones_ast.Pow(der, expresiones_ast.Div(expresiones_ast.Num(Fraction(1)), izq.exponent)), izq.base
             elif isinstance(izq, expresiones_ast.Pow) and var in mvexpr_walk.variables(izq.exponent) and \
-                    not mvexpr_walk.variables(izq.base):
+                    var not in mvexpr_walk.variables(izq.base):
+                if mvexpr_walk.variables(der):
+                    condiciones.append(f"si {mvexpr_presentacion.pretty(multiple_integrando._limpio(der))} > 0")
+                if mvexpr_walk.variables(izq.base):
+                    condiciones += [f"si {mvexpr_presentacion.pretty(izq.base)} > 0", f"si {mvexpr_presentacion.pretty(izq.base)} ≠ 1"]
                 der, izq = expresiones_ast.Div(expresiones_ast.Call("ln", (der,)), expresiones_ast.Call("ln", (izq.base,))), izq.exponent
             else:
                 return None
@@ -500,7 +591,10 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
     for i in range(30):
         env = {v: (0.2 + ((0.6180339887 * (i + 1) * (j + 3)) % 1) * 2.3) * (1 if i % 2 == 0 or
                (i + j) % 3 else -1) for j, v in enumerate(otras)}
-        env["n"] = float(i % 5 - 2)
+        if "n" not in otras:
+            env["n"] = float(i % 5 - 2)
+        if any((mvexpr_evaluacion_especiales.valor_real(e, env) or 0.0) < 0 for e in exige):
+            continue
         for sol in soluciones:
             xv = mvexpr_evaluacion_especiales.valor_real(sol, env)
             if xv is None:
@@ -549,6 +643,9 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
             ok, detalle = desigualdad_con_letras.comprueba(cs, [(expresion.left, expresion.right, "=")], var)
             return _finalizar(peticion, trace, desigualdad_con_letras.escribe(cs, var), aproximado=None, sello=V.Seal(V.VERIFIED if ok else V.DISCREPANT, "puesta en la ecuación con números en las letras", detalle))
         despejada = _despeja(expresion, var, trace)
+        if despejada is not None and isinstance(despejada[0], list) and _nunca_real(despejada[0], sorted(mvexpr_walk.variables(expresion) - {var})):
+            return _finalizar(peticion, trace, "sin solución en los números reales", aproximado=None, avisos=("Salvo si alguna letra vale 0", f"En los complejos: {'; '.join(despejada[0])}"),
+                              sello=V.Seal(V.VERIFIED, "con números positivos y negativos en las letras nunca sale un número real", ""))
         if despejada is not None:
             return _finalizar(peticion, trace, despejada[0], aproximado=None,
                               sello=despejada[1], avisos=despejada[2])

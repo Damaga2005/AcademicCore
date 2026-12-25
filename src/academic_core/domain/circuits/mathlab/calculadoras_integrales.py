@@ -10,6 +10,7 @@ Incluye: Operaciones registradas en el contrato: integrar, impropia, multiple.
 from __future__ import annotations
 
 import math
+import re
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -291,6 +292,7 @@ def _integral_parametrica(peticion: C.Peticion, integral: mx.Integral,
         impropia_con_letras,
         integracion_metodos,
         limites_pliega_tasas,
+        primitivas_con_letras,
         primitivas_sustitucion,
     )
 
@@ -298,7 +300,11 @@ def _integral_parametrica(peticion: C.Peticion, integral: mx.Integral,
     a, b = integral.lower, integral.upper
     trace = Trace()
     condiciones: list[str] = []
-    F, sello = _primitiva(f, var, trace, peticion)
+    tabla = primitivas_con_letras.directa(f, var, trace)
+    if tabla is not None and primitivas_sustitucion.comprueba(tabla[0], f, var)[0]:
+        F, condiciones = tabla[0], list(tabla[1])
+    else:
+        F, _ = _primitiva(f, var, trace, peticion)
     if F is None:
         try:
             F = integracion_metodos.primitiva(f, var, trace)
@@ -402,7 +408,18 @@ def _corto_con_letras(e: mx.Expr) -> mx.Expr:
         if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
             return type(n)(dentro(n.left), dentro(n.right))
         return mx.Neg(dentro(n.arg)) if isinstance(n, mx.Neg) else n
-    r = calculo_hessiano._reducida(valores_exactos.en_corto(limites_pliega_tasas._limpio(valores_exactos.en_corto(dentro(e)))))
+    def sin_ceros(n: mx.Expr) -> mx.Expr:                   # sen(0·x)/(m + n) deja 0/(m + n)
+        if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+            u, v = sin_ceros(n.left), sin_ceros(n.right)
+            nulo = [mx.exact_value(h) == 0 if not mx.variables(h) else False for h in (u, v)]
+            if isinstance(n, (mx.Mul, mx.Div)) and nulo[0] or isinstance(n, mx.Mul) and nulo[1]:
+                return mx.Num(Fraction(0))
+            if isinstance(n, (mx.Add, mx.Sub)) and any(nulo):
+                return u if nulo[1] else v if isinstance(n, mx.Add) else mx.Neg(v)
+            return type(n)(u, v)
+        return mx.Neg(sin_ceros(n.arg)) if isinstance(n, mx.Neg) else n
+    e = sin_ceros(valores_exactos.en_corto(dentro(e)))
+    r = calculo_hessiano._reducida(valores_exactos.en_corto(limites_pliega_tasas._limpio(e)))
     q = mx.exact_value(r.left) if isinstance(r, mx.Div) and mx.variables(r) and not mx.variables(r.left) else None
     if isinstance(q, Fraction) and q.denominator > 1:       # 1/2/a es 1/(2·a)
         r = mx.Div(mx.Num(Fraction(q.numerator)), mx.Mul(mx.Num(Fraction(q.denominator)), r.right))
@@ -433,6 +450,7 @@ def _impropia_con_letras(peticion: C.Peticion, f: mx.Expr, var: str, a: str, b: 
             F = integracion_metodos.primitiva(f, var, trace)
         except (UnsupportedError, ValidationError):
             return None
+    distintas = [c for c in condiciones if re.fullmatch(r"Si \w ≠ 0", c)]
     condiciones = [c for c in condiciones if not c.endswith("≠ 0")]
     condiciones += [f"Si {v} > 0" for p in (a, b) if not _es_infinito(p) for v in sorted(mx.variables(mx.parse(p)))]
     try:
@@ -440,6 +458,7 @@ def _impropia_con_letras(peticion: C.Peticion, f: mx.Expr, var: str, a: str, b: 
         valor = _corto_con_letras(mx.Sub(lados[1], lados[0]))
     except (UnsupportedError, ValidationError):
         return None
+    condiciones += [c for c in distintas if c.replace("≠", ">") not in condiciones]
     trace.regla("impropia.letras", f"En el infinito la primitiva vale {mx.pretty(_corto_con_letras(lados[1] if _es_infinito(b) else lados[0]))}, y el resultado es {mx.pretty(valor)}",
                 why="una exponencial que decae va a 0 más deprisa de lo que crece cualquier potencia")
     buenas = 0

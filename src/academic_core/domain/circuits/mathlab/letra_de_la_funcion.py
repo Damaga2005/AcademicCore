@@ -91,8 +91,11 @@ def separa(texto: str, funcion: str) -> str:
         w = m[0]
         return w if funcion not in w or "d" + funcion in w or w.count(funcion) > 1 or w.lower() in mvexpr_parser._SPELLING_TO_NAME else "*".join(w)
     texto = re.sub(rf"(?<![{_ABC}])[^\W\d_]{{2,3}}(?![{_ABC}(])", parte, texto)
-    # y(1 − y) y x(1 − y) son productos; y(0), y(x) o x(t), no
-    return re.sub(rf"(?<![{_ABC}])({re.escape(funcion)}'*|[xt])\s*\((?=[^()]*(?<![{_ABC}]){re.escape(funcion)}(?![{_ABC}])[^()]*[-+*/^]|[^()]*[-+*/^][^()]*(?<![{_ABC}]){re.escape(funcion)}(?![{_ABC}]))", r"\1*(", texto)
+    # rP(1 − P/K): r por P por el paréntesis
+    texto = re.sub(rf"(?<![{_ABC}])([^\W\d_]{{1,2}}){re.escape(funcion)}\s*\((?=[^()]*(?<![{_ABC}]){re.escape(funcion)}(?![{_ABC}]))",
+                   lambda m: m[0] if (m[1] + funcion).lower() in mvexpr_parser._SPELLING_TO_NAME else "*".join(m[1]) + f"*{funcion}*(", texto)
+    # y(1 − y), x(1 − y) y k(y − T) son productos; y(0), y(x) o x(t), no
+    return re.sub(rf"(?<![{_ABC}])({re.escape(funcion)}'*|[a-tv-zA-GI-VX-Z])\s*\((?=[^()]*(?<![{_ABC}]){re.escape(funcion)}(?![{_ABC}])[^()]*[-+*/^]|[^()]*[-+*/^][^()]*(?<![{_ABC}]){re.escape(funcion)}(?![{_ABC}]))", r"\1*(", texto)
 
 
 _LETRA = rf"(?<![{_ABC}])"

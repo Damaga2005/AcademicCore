@@ -59,6 +59,33 @@ def _principal(e: A.Expr, x: str, condiciones: list[str]) -> tuple[int, int]:
     return g, _signo({tuple((v, k) for v, k in m if v != x): c for m, c in p.items() if P.mono_exp(m, x) == g}, condiciones)
 
 
+def _manda(e: A.Expr, x: str) -> tuple[Fraction, A.Expr] | None:
+    """(grado, coeficiente) del término que manda: en √(4x² + a²), (1, √4)."""
+    if isinstance(e, A.Mul):
+        a, b = _manda(e.left, x), _manda(e.right, x)
+        return None if a is None or b is None else (a[0] + b[0], A.Mul(a[1], b[1]))
+    if isinstance(e, A.Root) and e.degree == 2 and mvexpr_walk.depends(e, x):
+        r = _manda(e.radicand, x)
+        return None if r is None else (r[0] / 2, A.Root(2, r[1]))
+    if not mvexpr_walk.depends(e, x):
+        return Fraction(0), e
+    p = P.as_poly(e)
+    if any(x in P.atom_text(t) for t in P.atoms_of(p)):
+        return None
+    g = P.degree_in(p, x)
+    return Fraction(g), P.ordenado({tuple((v, k) for v, k in m if v != x): c for m, c in p.items() if P.mono_exp(m, x) == g})
+
+
+def _cociente(e: A.Div, x: str, condiciones: list[str]) -> A.Expr | None:
+    """x/√(x² + a²) va a 1: el cociente de los que mandan. Solo si arriba no manda más que abajo."""
+    if not any(isinstance(n, A.Root) and mvexpr_walk.depends(n, x) for n in mvexpr_walk._walk(e.right)) or (a := _manda(e.left, x)) is None or (b := _manda(e.right, x)) is None or a[0] > b[0]:
+        return None
+    raices = [n.radicand for n in mvexpr_walk._walk(b[1]) if isinstance(n, A.Root)]
+    if any(_signo_de(r, condiciones) <= 0 for r in raices):
+        return None                                         # √(a² − x²) no existe en el infinito
+    return A.Div(a[1], b[1]) if a[0] == b[0] else _CERO
+
+
 def al_infinito(e: A.Expr, x: str, condiciones: list[str]) -> tuple[str, A.Expr]:
     """Qué hace e cuando x → +∞."""
     if not mvexpr_walk.depends(e, x):
@@ -89,6 +116,8 @@ def al_infinito(e: A.Expr, x: str, condiciones: list[str]) -> tuple[str, A.Expr]
         if g and s:
             v = A.Num(Fraction(s)) if e.name == "erf" else A.Mul(A.Num(Fraction(s, 2)), A.Const("pi"))
             return FIJO, v
+    if isinstance(e, A.Div) and mvexpr_walk.depends(e.right, x) and (v := _cociente(e, x, condiciones)) is not None:
+        return FIJO, v
     if isinstance(e, A.Div):
         k, v = al_infinito(e.left, x, condiciones)
         if not mvexpr_walk.depends(e.right, x):

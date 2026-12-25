@@ -15,6 +15,7 @@ from academic_core.application.math_phrases_base import AND as _AND, CURVE as _C
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
 from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
+from academic_core.application.math_phrases_everyday import put_inside
 from academic_core.application.math_phrases_triangles import RULES as _TRIANGLES
 from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
 from academic_core.application.math_phrases_numbers import RULES as _NUMBERS
@@ -136,6 +137,8 @@ def _extrema(g: dict) -> list[Guess]:
     if g.get("a"):
         return [Guess("extremos_absolutos", {"expr": f, "a": g["a"], "b": g["b"]}, "Los extremos en un intervalo cerrado")]
     names = _coordinates(f)
+    if "x" in names and all(n.isupper() or n in "abcdkmnpqrw" for n in names if n != "x"):          # x(L − x): L es un número fijo
+        names = ["x"]
     return [Guess("multivar", {"calculo": "criticos", "expr": f, "vars": names}, "Los puntos críticos")] if len(names) in (2, 3) else [Guess("estudio", {"expr": f, "var": _var(f), "pide": "extremos"}, "Los máximos y mínimos de una función")]
 
 
@@ -212,6 +215,19 @@ def _percent(g: dict) -> list[Guess]:
 
 def _expand(g: dict) -> list[Guess]:
     return [Guess("transformar", {"expr": _body(g["f"]), "objetivo": "expandir"}, "Desarrollar una expresión")]
+
+
+def _triple(g: dict) -> list[Guess]:
+    """Tres variables con sus límites, de dentro afuera: va antes la que no sale en los límites de las que quedan."""
+    left = [[m[1], m[2], m[3]] for m in re.finditer(r"([a-z])\s+(?:de|desde|entre)\s+(\S+)\s+(?:a|hasta|y)\s+([^\s,;]+)", g["lims"])]
+    inside = []
+    while left:
+        free = next((v for v in reversed(left) if not any(v[0] in _letters(f"{w[1]}+{w[2]}") for w in left)), None)
+        if free is None:
+            return []
+        inside.append(free)
+        left.remove(free)
+    return [Guess("multiple", {"calculo": "iterada", "expr": _body(g["f"]), "limites": inside}, "Una integral triple")] if len({v[0] for v in inside}) == 3 else []
 
 
 def _double(g: dict) -> list[Guess]:
@@ -324,7 +340,7 @@ def _inverse_function(g: dict) -> list[Guess]:
 def _composed(g: dict) -> list[Guess]:
     f, h = _body(g["f"]), _body(g["g"])
     v = _var(f)
-    inside = re.sub(rf"(?<![^\W\d_]){v}(?![^\W\d_])", f"({h})", f)
+    inside = put_inside(f, h, v)
     return [Guess("simplificar", inside, f"Una función dentro de otra: {v} se cambia por {h}")]
 
 
@@ -429,6 +445,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (rf"area\s+(?:entre|encerrada (?:por|entre)|comprendida entre)\s+(?:las curvas )?(?P<f>.+?)\s+(?:y|e)\s+(?!hasta)(?P<g>.+?){_FROM}", _area),
     (r"area\s+(?:de la region )?(?:entre|encerrada (?:por|entre)|comprendida entre|limitada por)\s+(?:las curvas |las funciones )?(?P<f>.+?)\s+(?:y|e)\s+(?=(?:y\s*=|[^=]*$))(?P<g>.+)", _between),
     (rf"longitud\s+(?:de |del )?(?:arco\s+(?:de |del )?)?{_CURVE}(?P<f>.+?){_FROM}", _length),
+    (rf"volumen\s+(?:de revolucion\s+)?(?:de |al girar )?{_CURVE}(?P<f>.+?)\s*,?\s*(?:alrededor|en torno|respecto)\s+(?:del?|al?)\s*(?:eje\s+)?(?:o)?(?P<axis>[xy]){_FROM}", _volume),
     (rf"volumen\s+(?:de revolucion\s+)?(?:de |al girar )?{_CURVE}(?P<f>.+?){_FROM}(?:,?\s*(?:alrededor del|en torno al|respecto al)?\s*eje\s+(?:o)?(?P<axis>[xy]))?", _volume),
     (rf"{_NAMED}\s+(?:de |del )?{_CURVE}(?P<f>.+?){_FROM}", _extrema),
     (rf"(?:{_NAMED}|puntos criticos)\s+(?:de |del )?{_CURVE}(?P<f>.+)", _extrema),
@@ -461,7 +478,8 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"(?:el )?(?P<p>\d+(?:\.\d+)?)\s*(?:%|por ciento)\s*(?:de|del)\s+(?P<f>[\d.*/+() -]+)", _percent),
     (r"(?:expande|expandir|desarrolla|desarrollar|multiplica|efectua)\s+(?P<f>[^=]+)", _expand),
     (r"(?:divide|dividir|division de|cociente de)\s+(?P<f>[^=]*[a-z][^=]*?)\s+(?:entre|por)\s+(?P<g>[^=]+)", lambda g: [Guess("polinomios", {"calculo": "dividir", "p": _body(g["f"]), "q": _body(g["g"]), "var": _var(g["f"])}, "Una división de polinomios")]),
-    (r"integral(?: doble)?\s*(?:de )?(?P<f>.+?)(?:\s+d[a-z]\s?d[a-z])?,?\s+(?:con |para |donde )?(?P<v1>[a-z])\s+(?:de|desde|entre)\s+(?P<a1>\S+)\s+(?:a|hasta|y)\s+(?P<b1>[^\s,]+?)\s*(?:,|\be\b|\by\b)\s*(?:con )?(?P<v2>[a-z])\s+(?:de|desde|entre)\s+(?P<a2>\S+)\s+(?:a|hasta|y)\s+(?P<b2>\S+)", _double),
+    (r"integral(?: triple)?\s*(?:de )?(?P<f>.+?)(?:\s+d[a-z]\s?d[a-z]\s?d[a-z])?,?\s+(?:con |para |donde |en )?(?P<lims>(?:[a-z]\s+(?:de|desde|entre)\s+\S+\s+(?:a|hasta|y)\s+[^\s,;]+\s*(?:[,;]|\be\b|\by\b)?\s*(?:con )?){3})", _triple),
+    (r"integral(?: doble)?\s*(?:de )?(?P<f>.+?)(?:\s+d[a-z]\s?d[a-z])?,?\s+(?:con |para |donde |en )?(?P<v1>[a-z])\s+(?:de|desde|entre)\s+(?P<a1>\S+)\s+(?:a|hasta|y)\s+(?P<b1>[^\s,]+?)\s*(?:,|\be\b|\by\b)\s*(?:con )?(?P<v2>[a-z])\s+(?:de|desde|entre)\s+(?P<a2>\S+)\s+(?:a|hasta|y)\s+(?P<b2>\S+)", _double),
     (r"∫\s*_\s*(?P<a2>\([^()]*\)|-?\w+)\s*\^\s*(?P<b2>\([^()]*\)|\w+)\s*∫\s*_\s*(?P<a1>\([^()]*\)|-?\w+)\s*\^\s*(?P<b1>\([^()]*\)|\w+)\s*(?P<f>.+?)\s*\*?\s*d\s*(?P<v1>[a-z])\s*d\s*(?P<v2>[a-z])", _double),
     (r"p\s*\((?P<event>[^()]*[a-z][^()]*)\)\s*,?\s*(?:con|si|donde|para|siendo|y)?\s*(?P<var>[a-z])\s*(?:~|∼|sigue una|es)\s*(?P<law>[a-z]+)\s*\((?P<pars>[^()]+)\)", _chance),
     (r"(?:raices|ceros|soluciones)\s+(?:de |del )?(?:la ecuacion )?(?P<f>.+)", _roots),

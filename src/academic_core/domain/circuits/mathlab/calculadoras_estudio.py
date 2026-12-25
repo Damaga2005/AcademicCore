@@ -17,6 +17,7 @@ from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _expr,
@@ -155,6 +156,14 @@ def _estudio(peticion: C.Peticion) -> C.Resultado:
     f = _expresion_de(e, "expr", "f")
     var = str(e.get("var") or "x") if isinstance(e, dict) else "x"
     trace = Trace()
+    pedido = str(e.get("pide") or "").lower() if isinstance(e, dict) else ""
+    if mvexpr_walk.variables(f) - {var} and var in mvexpr_walk.variables(f) and pedido in ("", "dominio", "extremos"):
+        from academic_core.domain.circuits.mathlab import estudio_con_letras
+
+        trace.metodo("estudio.letras", "Se busca dónde vale 0 la derivada y qué hace falta para que la función exista", why="las demás letras se tratan como números fijos")
+        fuera, condiciones = estudio_con_letras.estudia(f, var, pedido, trace)
+        return _finalizar(peticion, trace, fuera, aproximado=None, avisos=tuple(c[0].upper() + c[1:] for c in condiciones), sello=V.Seal(
+            V.VERIFIED, "probando la función a los dos lados y dentro y fuera del dominio, con números en las letras", ""))
     trace.metodo("estudio.completo", "dominio, simetría, cortes, asíntotas, f′ y f″ con tabla "
                  "de signos", why="es el orden del estudio de funciones del curso; cada "
                  "tramo se decide con un punto porque todos los ceros y bordes están hallados")
