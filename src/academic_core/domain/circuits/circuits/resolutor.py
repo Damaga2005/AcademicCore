@@ -24,7 +24,12 @@ import re
 from dataclasses import dataclass, field
 
 from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.bobinas_en_continua import (
+    camino, corrientes_de_bobinas, corto_en_continua, reparte,
+)
+from academic_core.domain.circuits.circuits.condicion_inicial import condicion_inicial
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.revision_pedido import revisa_pedido
 
 # --------------------------------------------------------------------------- teoría de los métodos
 
@@ -349,6 +354,17 @@ def _fmt(x, unidad: str = "") -> str:
     return f"{x} {unidad}".strip()
 
 
+_SIN_ALTERNA = ("en alterna el circuito no tiene una solución única: mira si algún nodo queda al aire, si dos fuentes se "
+                "contradicen o si es una resonancia sin pérdidas")
+
+
+def _con_permanente(c: Circuit) -> Circuit:
+    """El mismo circuito, si tiene régimen permanente de continua; si una bobina cortocircuita una fuente, se dice."""
+    if porque := corto_en_continua(c):
+        raise EntradaInvalida(porque)
+    return c
+
+
 def _no_lineal(c: Circuit) -> bool:
     return any(x.type.upper() in ("D", "Q", "M", "J") for x in c.components)
 
@@ -414,19 +430,19 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
         nonlocal dc
         if dc is None:
             from academic_core.domain.circuits.circuits.solver import resolver_dc
+            _con_permanente(c)
             dc = resolver_dc(c_dc, metodo=metodo)
             res.anota(dc.traza)
             usados.append(dc.metodo)
-            for l_ref, v_ref in bobinas.items():          # I(L1) = corriente de su cortocircuito
-                if v_ref in dc.solucion.corrientes:
-                    dc.solucion.corrientes[l_ref] = dc.solucion.corrientes[v_ref]
+            if bobinas:                                   # I(L1) = corriente de su cortocircuito
+                dc.solucion.corrientes.update(corrientes_de_bobinas(c, bobinas, dc.solucion.corrientes))
             for x in c.components:
                 if x.type.upper() == "C":
                     dc.solucion.corrientes.setdefault(x.ref, 0)
         return dc
 
     for p_original in _pedidos(pide):
-        p = _traduce(p_original, ren)
+        p = revisa_pedido(c, _traduce(p_original, ren), ren)
         fm = re.fullmatch(r"(?i)\s*(.+?)\s*@\s*([0-9.eE+-]+\s*[kKmMG]?Hz)\s*", p)
         f_ac = fm.group(2) if fm else frecuencia
         mp = re.fullmatch(r"(?i)\s*(PequenaSenal|Peque[nñ]aSe[nñ]al|PS)\s*(?:\(\s*([^)]*)\))?\s*",
@@ -484,7 +500,7 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             res.valores[p_original], res.respuestas[p_original] = _alterna(c, fm.group(1) if fm else p, f_ac, res, usados)
             continue
         if re.match(r"(?i)\s*superposici[oó]n\s*\(", p):
-            res.valores[p_original], res.respuestas[p_original] = _superposicion(c, p, res, usados)
+            res.valores[p_original], res.respuestas[p_original] = _superposicion(_con_permanente(c) and c_dc, p, res, usados)
             continue
         m = re.fullmatch(r"(?i)\s*(\w+)\s*(?:\(\s*([^)]*)\))?\s*", p)
         if not m:
@@ -567,6 +583,7 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
                 raise EntradaInvalida(f"no existe el equivalente de Norton entre {args[0]} y {args[1]}: una fuente de "
                                       "tensión ideal fija esa tensión, Rth = 0 y la corriente de cortocircuito no "
                                       "tiene límite; usa el de Thévenin")
+            _con_permanente(c)
             r = resolver_dc(c_dc, que, (args[0], args[1]))
             res.anota(r.traza)
             usados += [r.metodo, que]
@@ -577,7 +594,9 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             from academic_core.domain.circuits.circuits import mna_simbolico as MS
             h = MS.transferencia_mna(c, args[0], args[1], args[2] if len(args) > 2 else "0", simbolos)
             if h is None or h.estado != "SOLVED":
-                raise EntradaInvalida("la función de transferencia queda fuera del MNA simbólico")
+                raise EntradaInvalida("H(s) es de circuitos lineales: con diodos o transistores pide la ganancia en pequeña "
+                                      f"señal, Av({args[0]},{args[1]})@1kHz" if _no_lineal(c)
+                                      else "la función de transferencia queda fuera del MNA simbólico")
             usados.append("MNA_SIMBOLICO")
             from academic_core.domain.circuits.circuits.lectura_respuesta import lee_transferencia
             lectura = lee_transferencia(h.num, h.den) if h.den else None
@@ -601,13 +620,14 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             e = MS.ecuacion_diferencial_mna(c, args[0], args[1], args[2] if len(args) > 2 else "0", simbolos,
                                             nombres=(f"v_{args[0]}", f"v_{args[1]}"))
             if e is None or e.estado != "SOLVED":
-                raise EntradaInvalida("la ecuación diferencial queda fuera del MNA simbólico")
+                raise EntradaInvalida("la ecuación diferencial es de circuitos lineales: con diodos o transistores no hay una sola"
+                                      if _no_lineal(c) else "la ecuación diferencial queda fuera del MNA simbólico")
             usados += ["MNA_SIMBOLICO", "EDO"]
             res.valores[p_original], res.respuestas[p_original] = e, e.texto
         elif que == "X":
             res.valores[p_original], res.respuestas[p_original] = _transitorio(c, args, previo, iniciales, res, usados)
         elif que == "SUPERPOSICION":
-            res.valores[p_original], res.respuestas[p_original] = _superposicion(c, p, res, usados)
+            res.valores[p_original], res.respuestas[p_original] = _superposicion(_con_permanente(c) and c_dc, p, res, usados)
         elif que in ("FC", "BODE"):
             res.valores[p_original], res.respuestas[p_original] = _frecuencia(c, que, args, res, usados)
         elif que == "Q":
@@ -759,7 +779,7 @@ def _alterna(c: Circuit, pedido: str, f: str, res: Resolucion, usados: list):
     else:
         r = solve_ac(_circuito_ac(c), f.replace("hz", "Hz").replace("HZ", "Hz"))
     if r.status.name != "SOLVED":
-        raise EntradaInvalida(f"el análisis en alterna no se resolvió: {r.status.name}")
+        raise EntradaInvalida(_SIN_ALTERNA)
     if "FASORES" not in usados and "PEQUENA_SENAL" not in usados:
         usados.append("FASORES")
         res.anota(f"Régimen senoidal a {f}: cada elemento por su impedancia (R, jωL, 1/(jωC))\n"
@@ -956,7 +976,6 @@ def _transitorio(c: Circuit, args: list, previo, iniciales, res: Resolucion, usa
     from academic_core.domain.circuits.circuits.transitorio import (
         EstadoInicial, Tramo, solve_con_diodos, solve_transitorio,
     )
-    from academic_core.domain.circuits.units import parse_quantity
     if not args:
         raise EntradaInvalida("x(C1) o x(L1): di de qué condensador o bobina")
     ref = args[0]
@@ -974,10 +993,8 @@ def _transitorio(c: Circuit, args: list, previo, iniciales, res: Resolucion, usa
             if iniciales and x.ref in iniciales:
                 vals[x.ref] = Fraction(str(iniciales[x.ref]))
                 continue
-            m = re.search(r"(?i)\bIC\s*=\s*([^\s]+)", str((x.parameters or {}).get("spice_extra", "")))
-            if m:
-                vals[x.ref] = Fraction(str(parse_quantity(m.group(1)).to_base())) if any(
-                    ch.isalpha() for ch in m.group(1)) else Fraction(m.group(1))
+            if (dado := condicion_inicial(x)) is not None:
+                vals[x.ref] = dado
         faltan = [x.ref for x in alm if x.ref not in vals]
         origen = "condiciones iniciales dadas"
         if faltan:                     # sin dato: el circuito arranca en reposo (lo habitual al conectar en t = 0)
@@ -1003,6 +1020,12 @@ def _transitorio(c: Circuit, args: list, previo, iniciales, res: Resolucion, usa
         sol = solve_transitorio(tramos, ref, estado)
     usados.append("TRANSITORIO")
     unidad = "V" if sol.tipo == "C" else "A"
+    if estado.kind == "valores":
+        dado, nace = float(estado.valores[ref]), float(sol.evalua(Fraction(0)))
+        if abs(dado - nace) > 1e-9 * max(abs(dado), abs(nace)):
+            que = "tensión" if unidad == "V" else "corriente"
+            res.avisos.append(f"{ref} partía de {dado:g} {unidad}, pero el circuito obliga a que su {que} sea {nace:g} {unidad} "
+                              "en cuanto se conecta: salta de golpe (en la realidad lo limita la resistencia de los cables)")
     res.anota(f"Transitorio de {ref} ({origen}); {len(sol.tramos)} tramo(s):")
     if len(sol.tramos) == 1 and sol.tramos[0].tau is not None and sol.tramos[0].xinf is not None and sol.x_es_de_ref:
         res.anota("Primer orden: con tres datos basta\n" + _primer_orden(sol.tramos[0], ref, unidad))
@@ -1101,7 +1124,7 @@ def _respuesta(c: Circuit, entrada: str, salida: str):
     def h(f: float) -> complex:
         r = solve_ac(nuevo, f"{f:.12e} Hz")
         if r.status.name != "SOLVED":
-            raise EntradaInvalida(f"el análisis en alterna no se resolvió a {f} Hz")
+            raise EntradaInvalida(f"a {f} Hz: {_SIN_ALTERNA}")
         vo = r.voltage_of(salida)
         vi = r.voltage_of(entrada)
         zo = complex(float(vo.re), float(vo.im)) if vo is not None else 0j
@@ -1142,13 +1165,15 @@ def _amplificador(c: Circuit, que: str, args: list, f: str, res: Resolucion, usa
     nuevo = _circuito_ac(base, excita=f"I{k}")
     r = solve_ac(nuevo, f.replace("hz", "Hz"))
     if r.status.name != "SOLVED":
-        raise EntradaInvalida(f"el análisis en alterna no se resolvió: {r.status.name}")
+        if camino([x for x in base.components if x.ref != f"I{k}" and x.type.upper() in "RCLV"], a, b) is None:
+            raise EntradaInvalida(f"nada une {a} con {b} por dentro del circuito: no entra corriente y la impedancia es infinita")
+        raise EntradaInvalida(_SIN_ALTERNA)
     va, vb = r.voltage_of(a), (r.voltage_of(b) if b != "0" else None)
     z = complex(float(va.re), float(va.im)) - (complex(float(vb.re), float(vb.im)) if vb is not None else 0)
     res.anota(f"{que}({a},{b}) a {f}: 1 A de alterna inyectado entre {a} y {b}, demás fuentes de alterna anuladas"
                      + (f"; se retira {', '.join(quitadas)}, la fuente que alimenta esa entrada" if quitadas else "")
                      + "; Z = V/I.")
-    return z, f"{abs(z):.6g} ∠ {cmath.phase(z) * 180 / math.pi:.4g}° Ω  (= {z.real:.6g} {'+' if z.imag >= 0 else '−'} j{abs(z.imag):.6g} Ω) a {f}"
+    return z, f"{abs(z):.6g} ∠ {cmath.phase(z) * 180 / math.pi:.4g}° Ω (= {z.real:.6g} {'+' if z.imag >= 0 else '−'} j{abs(z.imag):.6g} Ω) a {f}"
 
 
 def _superposicion(c: Circuit, pedido: str, res: Resolucion, usados: list):
@@ -1165,6 +1190,10 @@ def _superposicion(c: Circuit, pedido: str, res: Resolucion, usados: list):
     if _no_lineal(c):
         raise EntradaInvalida("la superposición solo vale en circuitos lineales")
     que, args = m.group(1).upper(), [a.strip() for a in m.group(2).split(",")]
+    if que == "V" and any(n not in c.nets for n in args):
+        raise EntradaInvalida(_no_hay_nodo(c, args))
+    if que == "I" and not any(x.ref == args[0] for x in c.components):
+        raise EntradaInvalida(f"no hay ningún componente {args[0]} por el que pase corriente continua")
     fuentes = [x for x in c.components if x.type.upper() in ("V", "I")]
 
     def lee(sol):
@@ -1173,7 +1202,7 @@ def _superposicion(c: Circuit, pedido: str, res: Resolucion, usados: list):
             return t.get(args[0], Fraction(0)) - (t.get(args[1], Fraction(0)) if len(args) > 1 else 0)
         return sol.corrientes[args[0]]
     aportes = []
-    for f in fuentes:
+    for f in [x for x in fuentes if x.value is None or x.value.value] or fuentes[:1]:      # los cables de las bobinas no aportan
         sub = Circuit(f"{c.name}·{f.ref}")
         for x in c.components:
             if x.type.upper() in ("V", "I") and x.ref != f.ref:
@@ -1246,9 +1275,10 @@ def _equivalente_continua(c: Circuit):
         return c, {}
     dc = Circuit(c.name)
     bobinas = {}
+    sobran = {x.ref for x, _camino in reparte(c)[1]}      # cierran malla con otras bobinas: un cable en paralelo con otro
     k = 9700
     for x in c.components:
-        if x.type.upper() == "C":
+        if x.type.upper() == "C" or x.ref in sobran:
             continue
         if x.type.upper() == "L":
             while any(y.ref == f"V{k}" for y in c.components):
@@ -1291,7 +1321,7 @@ def _primer_orden(tr, ref: str, unidad: str) -> str:
              + ("el condensador, abierto)" if unidad == "V" else "la bobina, en corto)")]
     if r:
         filas.append(f"R_th vista desde {ref}: {r}")
-        filas.append(f"τ = " + (f"R_th·{ref}" if unidad == "V" else f"{ref}/R_th") + f" = {tau}")
+        filas.append("τ = " + (f"R_th·{ref}" if unidad == "V" else f"{ref}/R_th") + f" = {tau}")
     else:
         filas.append(f"τ = {tau}")
     filas.append(f"{x}(t) = {x}(∞) + [{x}(0⁺) − {x}(∞)]·e^(−t/τ)")
@@ -1328,7 +1358,7 @@ def metodos_de(circuito) -> list:
     c, _avisos, _ren = _circuito(circuito)
     if _no_lineal(c):
         return []
-    dc, _bobinas = _equivalente_continua(c)
+    dc, _bobinas = _equivalente_continua(_con_permanente(c))
     perfil = clasifica(dc, "DC_OP", None)
     out = []
     for codigo, mod in (("SERIE_PARALELO", metodo_reduccion), ("MILLMAN", metodo_millman), ("NODAL", metodo_nodal),
@@ -1341,25 +1371,12 @@ def metodos_de(circuito) -> list:
 def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
     from decimal import Decimal
 
-    from academic_core.domain.circuits.circuit import Component
     from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
-    from academic_core.domain.circuits.units import Quantity, parse_unit
     cortos = {}
+    entero = c
     if any(x.type.upper() in ("C", "L") for x in c.components):    # en continua: C abierto, L en corto
-        dc = Circuit(c.name)
-        k = 9700
-        for x in c.components:
-            if x.type.upper() == "C":
-                continue
-            if x.type.upper() == "L":
-                while any(y.ref == f"V{k}" for y in c.components):
-                    k += 1
-                dc.add(Component(f"V{k}", "V", Quantity(Decimal(0), parse_unit("V")), {"+": x.pins["1"], "-": x.pins["2"]}))
-                cortos[x.ref] = f"V{k}"
-                k += 1
-                continue
-            dc.add(x)
-        dc.nets.update(c.nets)
+        _con_permanente(c)
+        dc, cortos = _equivalente_continua(c)
         res.anota("Punto de trabajo en continua: condensadores abiertos y bobinas en cortocircuito.")
         c = dc
     r = solve_nonlinear_dc(c, limit_junctions=True)
@@ -1374,7 +1391,8 @@ def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
         try:
             sol = op_no_lineal(c, {}, Traza())[0]
         except SimulacionSinConvergencia as exc:
-            raise EntradaInvalida(f"el punto de trabajo no converge ({r.status.name}): {'; '.join(r.diagnostics)}") from exc
+            raise EntradaInvalida("no se llega a un punto de trabajo en continua: mira si a un diodo o a un transistor no le "
+                                  "limita la corriente ninguna resistencia, o si un nodo queda al aire") from exc
         tens, corr = dict(sol.tensiones), dict(sol.corrientes)
         como = (f"Newton-Raphson desde cero no arranca ({r.status.name}); {sol.rescate}: converge, con KCL y balance de "
                 "potencias comprobados")
@@ -1388,8 +1406,8 @@ def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
         res.avisos.append("no se pudo clasificar la región de cada dispositivo")
     usados.append("NO_LINEAL")
     res.anota(como)
-    for l_ref, v_ref in cortos.items():
-        corr[l_ref] = corr.get(v_ref, Decimal(0))
+    if cortos:
+        corr.update(corrientes_de_bobinas(entero, cortos, corr))
     return {"tensiones": tens, "corrientes": corr, "regiones": regiones, "dispositivos": disp}
 
 
@@ -1412,7 +1430,11 @@ def _ss(c: Circuit, f: float, dc=None):
     from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
     r = solve_small_signal_ac(c, f"{f:.12e} Hz", dc_result=dc)
     if r.status.name != "SOLVED":
-        raise EntradaInvalida(f"pequeña señal a {f:.4g} Hz: {r.status.name} ({'; '.join(r.diagnostics)})")
+        if any("DC operating point failed" in str(d) for d in r.diagnostics):
+            raise EntradaInvalida("no se llega a un punto de trabajo en continua, y sin él no hay pequeña señal: mira si algún "
+                                  "nodo queda al aire")
+        raise EntradaInvalida(f"en pequeña señal, a {f:.4g} Hz el circuito no tiene una solución única: "
+                              "mira si algún nodo queda al aire o si dos fuentes se contradicen")
     return r
 
 
@@ -1740,16 +1762,18 @@ def analisis_posibles(circuito) -> dict:
             for x in reactivos:              # sin continua ni estado inicial todo se queda a cero
                 ops.append(("Transitorio", f"{'Tensión' if x.type.upper() == 'C' else 'Corriente'} de "
                             f"{nombre(x.ref)} para t ≥ 0", f"x({nombre(x.ref)})"))
-        ops.append(("Dominio s", f"Función de transferencia V({salida})/V({entrada})", f"H({entrada},{salida})"))
-        ops.append(("Dominio s", f"Ecuación diferencial de V({salida})", f"EDO({entrada},{salida})"))
-        ops.append(("Frecuencia", f"Frecuencias de corte de V({salida})/V({entrada})", f"fc({entrada},{salida})"))
-        ops.append(("Frecuencia", "Diagrama de Bode", f"Bode({entrada},{salida})"))
+        if salida != entrada:
+            ops.append(("Dominio s", f"Función de transferencia V({salida})/V({entrada})", f"H({entrada},{salida})"))
+            ops.append(("Dominio s", f"Ecuación diferencial de V({salida})", f"EDO({entrada},{salida})"))
+            ops.append(("Frecuencia", f"Frecuencias de corte de V({salida})/V({entrada})", f"fc({entrada},{salida})"))
+            ops.append(("Frecuencia", "Diagrama de Bode", f"Bode({entrada},{salida})"))
     elif reactivos and no_lineal:
         for x in reactivos:
             ops.append(("Transitorio", f"{'Tensión' if x.type.upper() == 'C' else 'Corriente'} de {nombre(x.ref)} "
                         "para t ≥ 0 (numérico)", f"x({nombre(x.ref)}, 1m)"))
     if con_ac and not no_lineal and entrada:
-        ops.append(("Alterna", f"Ganancia V({salida})/V({entrada}) a 1 kHz", f"Av({entrada},{salida})@1kHz"))
+        if salida != entrada:
+            ops.append(("Alterna", f"Ganancia V({salida})/V({entrada}) a 1 kHz", f"Av({entrada},{salida})@1kHz"))
         ops.append(("Alterna", f"Impedancia de entrada en {entrada} a 1 kHz", f"Zin({entrada},0)@1kHz"))
         ops.append(("Alterna", f"Impedancia de salida en {salida} a 1 kHz", f"Zout({salida},0)@1kHz"))
         for n in nodos:
@@ -1761,6 +1785,8 @@ def analisis_posibles(circuito) -> dict:
         ops.append(("Pequeña señal", f"Ganancia v({salida})/v({ent_amp}) a 1 kHz", f"Av({ent_amp},{salida})@1kHz"))
         ops.append(("Pequeña señal", f"Impedancia de entrada en {ent_amp} a 1 kHz", f"Zin({ent_amp},0)@1kHz"))
         ops.append(("Pequeña señal", f"Impedancia de salida en {salida} a 1 kHz", f"Zout({salida},0)@1kHz"))
+    if corto_en_continua(c):                 # una bobina cortocircuita la fuente: en continua no hay nada que dar
+        ops = [o for o in ops if o[0] in ("Transitorio", "Dominio s", "Frecuencia", "Alterna", "Pequeña señal")]
     cuenta = ", ".join(f"{len(v)} {k}" for k, v in sorted(tipos.items()))
     resumen = (f"{tipo}: {len(nodos)} nodos además de masa ({', '.join(nodos)}); componentes: {cuenta}"
                + (f"; fuente de señal {nombre(con_ac[0].ref)}" if con_ac else "")

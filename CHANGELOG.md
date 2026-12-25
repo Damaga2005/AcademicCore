@@ -10,6 +10,18 @@
 - Matemáticas, enunciados: el límite se puede decir en cualquier orden («límite cuando x tiende a 0 de sen(x)/x», «¿hacia qué tiende (2n+1)/(n+3)?»); leyes de
   probabilidad por su nombre (`math_phrases_named_laws.py`: t de Student, χ², F, hipergeométrica, gamma, beta, Weibull, Rayleigh, Z…), con probabilidad,
   cuantil o «k tal que», comprobadas con scipy (`tests/test_math_named_laws.py`). Con dos preguntas se contestan las dos: antes se callaba la segunda.
+- Circuitos, Resolver, comparado con un nodal propio (numpy) y con la exponencial de la matriz de estado (scipy) en circuitos sorteados
+  (`tests/test_circuit_desk_against_own_nodal.py`, `tests/test_circuit_requests.py`). Los valores que daba eran buenos; fallaba esto:
+  - `IC=5m` se leía como 5 metros: la bobina arrancaba con 5 A en vez de 5 mA. Ahora es un número de SPICE; también se admite coma y espacios en la ficha de la pieza.
+  - Dos bobinas en paralelo (o en malla) dejaban sin respuesta todo lo de continua. La corriente se reparte ahora por conservación del flujo
+    (`bobinas_en_continua.py`) y coincide con el límite del transitorio.
+  - Un condensador o una bobina que no ven ninguna resistencia daban un error interno («Fraction(1, 0)», «τ = 0»): ahora se contesta la recta o la constante, con su gráfica,
+    y se avisa si el circuito obliga a un salto en t = 0.
+  - Dos bobinas dibujadas desde la masa («L1 0 2») hacían fallar la comprobación de la reducción.
+  - Fórmulas buenas con constantes de tiempo muy separadas se rechazaban por el error del cálculo de contraste; ahora ese cálculo se afina. El umbral (0,1 %) no cambia.
+  - «Serie-paralelo» se ofrecía aunque las resistencias no cerraran camino; `H(1,1)` y similares, también; y las continuas con la fuente en cortocircuito por una bobina.
+  - Los pedidos a medias dicen qué falta con un ejemplo del propio circuito (`revision_pedido.py`) en vez de «list index out of range» o «SINGULAR». Valen
+    `V(gnd)`, `V(2)@50`, `Zin(V1)@1kHz` y mayúsculas distintas. Fracciones de veinte cifras se escriben en decimal, y el transitorio con diodos sale como fórmula.
 - Matemáticas, estadística: contrastes que comparan grupos (`contraste_de_grupos.py`): dos medias (σ conocidas, varianzas iguales o Welch), datos
   emparejados, dos varianzas, dos proporciones y ANOVA de un factor. Coinciden con scipy en 100 sorteos (`tests/test_math_comparing_groups.py`). Se piden con sus datos
   o con una frase («¿hay diferencia entre […] y […]?»). A la vista, también, seis intervalos de confianza que el motor ya sabía y no salían en la lista.

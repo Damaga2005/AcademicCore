@@ -460,6 +460,11 @@
   ["catalogo_serie","f","Lo que ve el alumno al elegir: nombre, título, pines, parámetros y procedencia.",[],""],
   ["hoja_serie","f","",[["nombre","text","",null,""]],"academic_core.domain.circuits.circuits.bloques:SubSheet"],
   ["anade_a_biblioteca","f","La biblioteca con el bloque de serie añadido (sin pisar una hoja del alumno).",[["biblioteca","dict","",null,""],["nombre","text","",null,""]],""]]},
+"academic_core.domain.circuits.circuits.bobinas_en_continua":{"about":"Las bobinas en régimen de continua: son cables, y eso trae dos casos que el circuito resistivo no sabe contestar.","items":[
+  ["camino","f","[(pieza, +1 o −1)] para ir de a a b por aristas; el signo dice si se recorre del pin 1 al 2.",[["aristas","list","",null,""],["a","text","",null,""],["b","text","",null,""]],""],
+  ["reparte","f","(las que se quedan como cable, [(bobina que cierra malla, camino de las otras)]).",[["c","object","academic_core.domain.circuits.circuit:Circuit",null,""]],""],
+  ["corto_en_continua","f","Por qué el circuito no tiene régimen permanente de continua, o \"\" si por aquí no hay problema.",[["c","object","academic_core.domain.circuits.circuit:Circuit",null,""]],""],
+  ["corrientes_de_bobinas","f","La corriente de cada bobina, del pin 1 al 2: la de su cable, repartida donde cierran malla.",[["c","object","academic_core.domain.circuits.circuit:Circuit",null,""],["fuente_de","dict","",null,""],["corrientes","dict","",null,""]],""]]},
 "academic_core.domain.circuits.circuits.bode":{"about":"CI-2 ola 6 (§5, Bode): asíntotas y curva real con errores explícitos.","items":[
   ["Esquina","o","Un polo/cero: pulsación, orden y signo (+cero, −polo).",[["w","num","Fraction",null,""],["orden","int","","1",""],["cero","bool","","False",""],["q","num","Fraction","",""]],"academic_core.domain.circuits.circuits.bode:Esquina"],
   ["FormaBode","o","H(s) factorizada estilo Bode.",[["k","num","Fraction",null,""],["esquinas","list","","()",""],["integradores","int","","0",""]],"academic_core.domain.circuits.circuits.bode:FormaBode"],
@@ -630,6 +635,8 @@
   ["disena_cero_realimentacion","f","Diseña `Cf` en paralelo con `Rf` para el `MF` pedido (TIA).",[["rf","any","",null,""],["cin","any","",null,""],["gbw","any","",null,""],["pm_obj","any","","45",""],["cf","any","","",""],["traza","trace","academic_core.domain.circuits.circuits.pasos:Traza","",""]],"academic_core.domain.circuits.circuits.compensacion:Compensacion"],
   ["disena_carga_capacitiva","f","`MF` con `CL` y la `Riso` que aísla la carga.",[["gbw","any","",null,""],["ro","any","",null,""],["cl","any","",null,""],["riso","any","","0",""],["pm_obj","any","","45",""],["traza","trace","academic_core.domain.circuits.circuits.pasos:Traza","",""]],"academic_core.domain.circuits.circuits.compensacion:Compensacion"],
   ["disena_doble_polo","f","Diseña el cero `fz` de un lazo con doble polo en `f_dp`.",[["f_dp","any","",null,""],["k","any","",null,""],["pm_obj","any","","45",""],["fz","any","","",""],["traza","trace","academic_core.domain.circuits.circuits.pasos:Traza","",""]],"academic_core.domain.circuits.circuits.compensacion:Compensacion"]]},
+"academic_core.domain.circuits.circuits.condicion_inicial":{"about":"El IC= de un condensador o una bobina de la netlist: su tensión o su corriente en t = 0.","items":[
+  ["condicion_inicial","f","El valor escrito en IC=, o None si no lo hay.",[["pieza","any","",null,""]],""]]},
 "academic_core.domain.circuits.circuits.contrato":{"about":"CI-0 (§14.1): el contrato común de toda calculadora del laboratorio de circuitos, con magnitudes exactas y unidades.","items":[
   ["Paso","o","Un paso de la traza: qué se hizo, antes, después y **por qué**.",[["regla","text","",null,""],["etiqueta","text","",null,""],["antes","text","","",""],["despues","text","","",""],["motivo","text","","",""]],"academic_core.domain.circuits.circuits.contrato:Paso"],
   ["Paso.linea","a","",[["self","object","academic_core.domain.circuits.circuits.contrato:Paso",null,"/"]],""],
@@ -1508,6 +1515,7 @@
   ["ramas","f","(componente, red_a, red_b) por cada rama de dos pines, en pin-orden.",[["circuito","object","academic_core.domain.circuits.circuit:Circuit",null,""]],""],
   ["resuelve_sistema","f","Gauss propio de CI-0; el pivote nulo es sistema singular.",[["a","list","",null,""],["b","list","Fraction",null,""],["que","text","",null,""]],""],
   ["fmt_frac","f","Como lo escribiría un alumno: entero o fracción, con unidad.",[["x","num","Fraction",null,""],["unidad","text","","",""]],""],
+  ["fraccion_corta","f","22/3 tal cual; una fracción que nadie escribiría (9187…/1116…), en decimal con 6 cifras.",[["x","num","Fraction",null,""]],""],
   ["ecuacion_de_fila","f","Una fila de A·x = b como la escribiría un alumno: 11/6000·V(B) − 1/3000·V(C) = 0.",[["fila","any","",null,""],["incognitas","list","",null,""],["rhs","num","Fraction",null,""]],""],
   ["paso_sistema","f","CI-14 (§16.1): la matriz del sistema que se resuelve, fila a fila, en la traza.",[["traza","trace","academic_core.domain.circuits.circuits.contrato:Traza",null,""],["metodo","text","",null,""],["regla","text","",null,""],["incognitas","list","",null,""],["a","list","",null,""],["b","list","",null,""],["motivo","text","",null,""],["maximo","int","","12",""]],""]]},
 "academic_core.domain.circuits.circuits.metodo_mallas":{"about":"CI-1 (M-MESH): corrientes de malla sobre ciclos fundamentales.","items":[
@@ -1826,6 +1834,8 @@
 "academic_core.domain.circuits.circuits.respuesta_general":{"about":"Respuesta a excitaciones generales y a señales periódicas (CI-AC-31, CI-AC-35).","items":[
   ["calc_excitacion_general","f","y(t) por el teorema del desplazamiento, contrastada con la convolución.",[["num","any","",null,""],["den","any","",null,""],["excitacion","any","",null,""],["tiempos","any","",null,""]],""],
   ["calc_fourier_filtro","f","Armónicos de entrada y salida, K por potencia acumulada y muestras de y(t).",[["forma","text","",null,""],["amplitud","any","",null,""],["periodo","any","",null,""],["num","any","",null,""],["den","any","",null,""],["potencia_min","any","","0.99",""],["max_armonicos","int","","400",""]],""]]},
+"academic_core.domain.circuits.circuits.revision_pedido":{"about":"Revisa lo que se le pide a un circuito antes de calcular: V(b), H(in,out), Zin(a,0)@1kHz…","items":[
+  ["revisa_pedido","f","El pedido listo para calcular, o EntradaInvalida diciendo qué falta. Lo que no reconoce lo deja como está.",[["c","object","academic_core.domain.circuits.circuit:Circuit",null,""],["pedido","text","",null,""],["nombres","dict","","",""]],""]]},
 "academic_core.domain.circuits.circuits.rf_dispersion":{"about":"Dispersión en frecuencia de microstrip y guía rectangular con pérdidas (CI-10 / C-11).","items":[
   ["calc_microstrip_dispersion","f","Calcula la dispersión en frecuencia de una línea microstrip (modelo de Getsinger).",[["z0_dc","text","",null,""],["eps_r","text","",null,""],["eps_eff0","text","",null,""],["h","text","",null,""],["f","text","",null,""]],""],
   ["calc_guia_dispersion","f","Calcula dispersión (v_p, v_g, λ_g) y atenuación de conductor α_c en guía rectangular TE_10.",[["a","text","",null,""],["b","text","",null,""],["f","text","",null,""],["sigma","text","","5.8e7",""],["eps_r","text","","1",""]],""]]},

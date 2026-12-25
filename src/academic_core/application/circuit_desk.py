@@ -49,6 +49,7 @@ def pretty(text: str) -> str:
     def one(m) -> str:
         angle = f" ∠ {numero(num(m[3].replace('∠', '').replace('°', '')))}°" if m[3] else ""
         return f"{magnitud(num(m[1]), m[4])}{angle}"
+    text = re.sub(r" de CI-\d+(?:\.\d+)?\b", "", text)       # etiquetas de desarrollo del motor, que no dicen nada a quien estudia
     out = _QUANTITY.sub(one, text)
     out = _PLAIN.sub(lambda m: m[1].replace("-", "−") if m[1].lstrip("-").isdigit() and len(m[1]) < 7 else numero(num(m[1])), out)
     out = re.sub(rf"\bj({_NUM})(?![\w.])", lambda m: "j" + numero(num(m[1])), out).replace(" - j", " − j")
@@ -212,7 +213,7 @@ def _headline(ask: str, value, text: str) -> str:
     exact = ""
     if isinstance(value, Fraction) and 1 < value.denominator <= 99 and Fraction(f"{float(value):.4g}") != value:
         exact = f" (= {value.numerator}/{value.denominator})"
-    out = re.sub(r"\s+\(", " (", pretty(re.sub(r" \(= [^)]*\)", "", text)))
+    out = re.sub(r"\s+(\(|a )", r" \1", pretty(re.sub(r" \(= [^)]*\)", "", text)))
     return re.sub(r"(\S+ [a-zµ]?(?:V|A|W))\b", rf"\1{exact}", out, count=1) if exact and ask[:1].upper() == "V" else out
 
 
@@ -293,6 +294,8 @@ def _curves(after: str, ask: str, head: str, value) -> list[dict]:
             tau = [float(t.tau) for t in value.tramos if t.tau]
             slow = max(tau, default=0.0) or _slowest(value)
             end = 5 * slow if slow else 0.0
+            if not end and (lone := _line_span(value)):       # una recta: sin exponencial que diga cuánto enseñar
+                end = lone
             if end:
                 from decimal import Decimal
                 xs = [end * k / 240 for k in range(241)]
@@ -303,9 +306,16 @@ def _curves(after: str, ask: str, head: str, value) -> list[dict]:
     return []
 
 
+def _line_span(sol) -> float:
+    """Para x₀ + k·t: lo que tarda en cambiar tanto como valía al principio (1 ms si parte de cero). 0 si no cambia."""
+    from decimal import Decimal
+    start, rate = float(sol.evalua(Decimal(0))), float(sol.evalua(Decimal(1)) - sol.evalua(Decimal(0)))
+    return 0.0 if not rate else 2 * abs(start / rate) if start else 1e-3
+
+
 def _slowest(sol) -> float:
     rates = []
-    for t in sol.tramos[-1].terminos:
+    for t in [x for y in sol.tramos[-1].terminos for x in getattr(getattr(y, "resp", None), "terminos", [y])]:
         if hasattr(t, "modos_complejos"):
             rates += [abs(float(p[0])) or abs(float(p[1])) / 6 for _c, p, _m in t.modos_complejos() if any(map(float, p))]
         else:

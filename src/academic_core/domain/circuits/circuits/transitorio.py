@@ -530,7 +530,24 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
                 f"el tramo {k} cambia el almacenador ({ref}): cada tramo "
                 f"comparte elemento; lo que cambia es la red")
         _solo_uno(tramo.circuito, ref)
-        rth = _rth_vista(tramo.circuito, ref, redes, traza)
+        try:
+            rth = _rth_vista(tramo.circuito, ref, redes, traza)
+        except UnsupportedElementError as exc:
+            rth, sin_vista = None, exc
+        if rth is None or rth == 0:
+            traza.anade("CLASSIFY", "TRES_CONSTANTES", f"{ref} no ve una resistencia",
+                        despues="no hay constante de tiempo: no es una exponencial",
+                        motivo=("sin R en serie, una tensión fija hace crecer la corriente en línea recta y una corriente "
+                                "fija se la impone" if tipo == "L"
+                                else "sin R en paralelo, una corriente fija carga el condensador en línea recta" if rth is None
+                                else "en los bornes de una tensión fija, el condensador tiene esa tensión")
+                        + "; pasa al transitorio de orden N")
+            try:
+                return _orden_n(originales, ref, estado_original, traza)
+            except EntradaInvalida:
+                if rth is None:                  # tampoco por ahí: la red no fija su estado
+                    raise sin_vista from None
+                raise
         tau = rth * valor if tipo == "C" else valor / rth
         if tau <= 0:
             traza.anade("ASSUME", "TRES_CONSTANTES",
@@ -676,10 +693,22 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
         # 400 pasos iguales no siguen a la vez un modo rápido y uno lento, ni muchos ciclos de
         # una oscilación: el que se aparta es el gemelo. Se repite por ventanas, cada una con el
         # paso de lo que hay en ella; el umbral es el mismo y basta una que no coincida.
-        otras = [desvio(TransientConfig(
-            method=metodo, tstop=largo, h_init=largo / n, h_min=largo / n, h_max=largo / n,
-            reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False), desde)
-            for metodo, largo, n, desde in ventanas(dur)]
+        def en_ventana(metodo, largo, n, desde):
+            return desvio(TransientConfig(
+                method=metodo, tstop=largo, h_init=largo / n, h_min=largo / n, h_max=largo / n,
+                reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False), desde)
+        otras = []
+        for v in ventanas(dur):
+            d = en_ventana(*v)
+            for mas in (4, 16):
+                # con el cuádruple de pasos el error del gemelo baja 16 veces; el de una fórmula
+                # equivocada, no: en cuanto deja de bajar se para. El umbral no cambia.
+                if d is None or d <= D("1e-3"):
+                    break
+                antes, d = d, en_ventana(v[0], v[1], mas * v[2], v[3])
+                if d is not None and d > antes / 8:
+                    break
+            otras.append(d)
         if otras and None not in otras:
             peor = max(otras)
             como = "por ventanas: " + ", ".join(
@@ -905,6 +934,8 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
                 equiv, sustitutas = _equivalente(tramo.circuito, modelos,
                                                  estados)
                 rth = _rth_vista(equiv, ref, redes, traza)
+                if tipo == "L" and rth == 0:
+                    return general("bobina sin resistencia en serie: no hay constante de tiempo")
                 tau = rth * valor if tipo == "C" else valor / rth
                 xinf = _permanente(equiv, tipo, ref, redes, traza,
                                    f"tramo {ti} {estados}")
