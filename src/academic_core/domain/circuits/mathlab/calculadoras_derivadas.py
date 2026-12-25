@@ -434,7 +434,7 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
     exacto, mas = _sin_factores_comunes(expr, exacto, trace)
     condiciones += [c for c in mas if c not in condiciones]
     sello = V.verify_against(exacto, expr)
-    if sello.verdict != V.VERIFIED and any(c.endswith("> 0") for c in mas):       # la igualdad solo vale con letras positivas: con ellas se mira
+    if sello.verdict != V.VERIFIED and any(c.endswith("> 0") for c in condiciones):       # la igualdad solo vale con letras positivas: con ellas se mira
         from academic_core.domain.circuits.mathlab import limite_con_letras as L
 
         pares = [(L._valor(exacto, env), L._valor(expr, env)) for env in L._entornos(sorted(mx.variables(expr)))]

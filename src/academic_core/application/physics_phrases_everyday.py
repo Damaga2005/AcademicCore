@@ -89,6 +89,8 @@ EVERYDAY: tuple[tuple[str, str, dict], ...] = (
         "cues": {"b1": r"(?:un[oa]? (?:solo|sola|\w+)|cada un[oa]|altavoces de|maquinas de|motores de|fuentes de|produce|emite)[^@#]{0,40}#", "b": r"(?:todos|todas|juntos|juntas|a la vez|tener|alcanzar|llegar|superar|obtener|conseguir|total)[^@#]{0,30}#", "n": r"#"},
         "asks": {"n": r"cuant[oa]s", "b": r"que nivel|cuantos decibelios|(?:el|que) nivel (?:de intensidad |sonoro |total )*(?:de|si|cuando|que|con|producen|hay|habra)"}, "given": tuple((rf"\b{w}\b (?:altavoces|maquinas|motores|violines|personas|fuentes|instrumentos|aspiradoras|motos|coches|sirenas|cantantes|voces|grillos|perros)", "n", float(k), f"son {w}") for w, k in _NUMBERS),
         "never": r"distancia|metros|\ba @ ?m\b|\ba # ?m\b|potencia|\bw\b|umbral|\d ?m\b"}),
+    ("altavoces_a_la_vez", r"^un\w? [^.@#]{0,30}(?:\d ?db\b|decibel).*\b(?:iguales|como el|como ese)\b", {
+        "cues": {"b1": r"^un\w? [^@#]{0,30}#", "n": r"#(?= (?:iguales|como))", "b": r"$^", "I1": r"$^", "I": r"$^"}, "asks": {"b": r"cuantos (?:decibelios|db)|que nivel"}, "never": r"distancia|metros|potencia|umbral|\d ?m\b"}),
     ("cargas_iguales", r"(?=.*cargas)(?=.*(?:iguales|identicas|misma carga))(?=.*(?:fuerza|repel))", {
         "cues": {"F": r"#", "d": r"#", "q": r"#"}, "asks": {"q": r"(?:que|la|el valor de(?: la)?|cuanto vale(?: la| cada)?) carga|cuanto (?:vale|valen)", "F": r"(?:que|la|con que) fuerza", "d": r"a que distancia|que distancia"},
         "never": r"campo|potencial|tercera|tres cargas|cuatro|punto|equilibrio|vertice|triangulo|cuadrado|agua|medio|magnetic|velocidad|hilo|cuelg|signo|kg\b|\bg\b|esferas"}),
@@ -105,6 +107,10 @@ EVERYDAY: tuple[tuple[str, str, dict], ...] = (
         "cues": {"x": r"#", "R": r"radio[^@#]{0,30}#", "m": r"#", "g0": r"#"}, "asks": {"h": r"a que altura|que altura", "r": r"a que distancia del centro|distancia al centro"} | {"h": r"a que (?:altura|distancia (?:de|sobre) la (?:superficie|tierra))|que altura"},
         "given": (*((rf"\b{w}\b", "x", 1 / n, f"{say} de la gravedad del suelo") for w, n, say in (("mitad", 2, "la mitad"), ("tercera parte", 3, "la tercera parte"), ("tercio", 3, "un tercio"), ("cuarta parte", 4, "la cuarta parte"), ("novena parte", 9, "la novena parte"), ("decima parte", 10, "la décima parte"))), (r"^(?!.*\b(?:luna|marte|jupiter|venus|planeta)\b)", "R", 6.371e6, "el radio de la Tierra"), (_EARTH[0], "g0", *_EARTH[2:])),
         "never": r"reduc\w* (?:en )?un|menos|profundidad|interior|satelite|orbita|potencial|energia|velocidad"}),
+    ("gravedad_con_la_altura", r"(?=.*(?:pesa|peso|gravedad))(?=.*\d (?:km|m|kilometros|metros) (?:de altura|sobre la (?:superficie|tierra)|por encima))", {
+        "cues": {"h": r"\ba (?:una altura de )?#", "m": r"#", "R": r"radio[^@#]{0,30}#", "x": r"$^", "r": r"$^", "g0": r"$^", "gh": r"$^", "P": r"$^"}, "asks": {"P": r"cuanto pesa|que peso|cual es (?:el|su) peso|el peso", "gh": r"(?:que|la|cual es la|cuanto vale la) (?:aceleracion de la )?gravedad"},
+        "given": ((r"^(?!.*\b(?:luna|marte|jupiter|venus|planeta|radio)\b)", "R", 6.371e6, "el radio de la Tierra"), (_EARTH[0], "g0", *_EARTH[2:])),
+        "never": r"\bcae|deja caer|lanza|suelta|sube|trabajo|energia|velocidad|orbita|satelite|profundidad|potencia|tiempo|tarda|\bmasa de la tierra|luna|marte|jupiter|venus|planeta"}),
     ("densidad_por_el_empuje", r"(?=.*\bdensidad)(?=.*(?:pesa|peso))(?=.*(?:agua|liquido|aceite|alcohol))(?=.*\baire\b)", {
         "cues": {"P": r"(?:en el aire|fuera)[^@#]{0,20}#|#[^@#]{0,14}(?:en el aire|fuera)|pesa #", "Pa": r"(?:en (?:el )?agua|dentro|sumergido|en (?:el|un) liquido|aparente)[^@#]{0,24}#|#[^@#]{0,30}(?:en (?:el )?agua|dentro|sumergido|en (?:el|un) liquido)", "rl": r"densidad (?:del|de) (?:agua|liquido|aceite|alcohol)[^@#]{0,20}#"}, "told": ("rl",),
         "asks": {"rho": r"(?:que|la|su|cual es (?:la|su)) densidad(?! del? (?:agua|liquido|aceite))", "V": r"(?:que|el|su) volumen", "E": r"(?:que|el) empuje"},

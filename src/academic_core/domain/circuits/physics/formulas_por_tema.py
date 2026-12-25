@@ -18,6 +18,7 @@ from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.formulas_de_problemas_de_examen import EXAMEN
 from academic_core.domain.circuits.physics.formulas_de_energia import ENERGIA
 from academic_core.domain.circuits.physics.formulas_de_giro_y_equilibrio import GIRO_Y_EQUILIBRIO
+from academic_core.domain.circuits.physics.formulas_de_persecuciones_y_empujes import PERSECUCIONES_Y_EMPUJES
 from academic_core.domain.circuits.physics.formulas_de_situaciones_corrientes import SITUACIONES
 from academic_core.domain.circuits.physics.unidades import partir_clave
 
@@ -449,7 +450,7 @@ def _letra(texto: str) -> Letra:
 @lru_cache(maxsize=1)
 def temas() -> dict[str, Tema]:
     out = {}
-    for trozo in (_LISTA.strip() + "\n" + SITUACIONES.strip() + "\n" + EXAMEN.strip() + "\n" + ENERGIA.strip() + "\n" + GIRO_Y_EQUILIBRIO.strip()).replace("{g}", _G).strip().split("\n# "):
+    for trozo in (_LISTA.strip() + "\n" + SITUACIONES.strip() + "\n" + EXAMEN.strip() + "\n" + ENERGIA.strip() + "\n" + GIRO_Y_EQUILIBRIO.strip() + "\n" + PERSECUCIONES_Y_EMPUJES.strip()).replace("{g}", _G).strip().split("\n# "):
         cabeza, letras, formulas, ejemplo = trozo.removeprefix("# ").strip().split("\n")
         ident, titulo = (x.strip() for x in cabeza.split("|"))
         datos, _, supone = ejemplo.removeprefix(">").partition("|")

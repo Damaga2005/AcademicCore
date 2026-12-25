@@ -379,6 +379,12 @@ def _each_with_its_unit(m: re.Match) -> str:
     return m[1] + ", ".join(f"{x} {m[4]}" for x in re.split(r",\s+", m[2])) + m[3] + m[4]
 
 
+#: «pasa de 0,2 Wb a 0 en 0,1 s»: el cero lleva la unidad del otro
+_TO_ZERO = re.compile(rf"(\bde {_NUM} ?)([^\W\d_]{{1,3}})( (?:a|hasta)) 0(?= en\b|,(?!\d)|;|\?)")
+#: «g = 9,8», sin unidad
+_BARE_G = re.compile(r"((?<![\w.])g ?= ?(?:9[.,]8\d*|10))(?= y\b| e\b|,(?!\d)|;|\.(?!\d)|\)|\?|$)")
+
+
 def _listed(text: str) -> str:
     """Una tabla en una línea, «Tiempo (h): 4, 16», con la unidad en cada número: «Tiempo: 4 h y 16 h»."""
     text = re.sub(r"\b([A-Za-z])_\d{2,}[-\w]*(?=\s*=)", r"\1", text)                      # «M_222-Rn = 222 u»: el primer 222 es del nombre
@@ -386,6 +392,8 @@ def _listed(text: str) -> str:
     text = _OF_EARTH.sub(_like_earth, text)
     text = _MILLIONS.sub(lambda m: f"{m[1]}·10⁶ {m[2] or ''}", text)
     text = _EXOPLANET.sub("exoplaneta", re.sub(rf"exoplaneta,? (?={_EXOPLANET.pattern})", "", text))
+    text = _TO_ZERO.sub(r"\1\2\3 0 \2", text)
+    text = _BARE_G.sub(r"\1 m/s²", text)
     text = _LITERAL.sub(" ", text)
     text = _PER_METRE.sub(r"\1/m", text)
     text = _HALF.sub(lambda m: f"0,5 {m[1]}", text)

@@ -132,6 +132,9 @@ def _years_until(t: str) -> list[Guess]:
     m = re.search(r"\b(dentro de|hace) cuant[oa]s anos\b(?P<rest>.*)", t)
     times = re.search(r"\b(doble|triple|cuadruple|quintuple)\b", m["rest"]) if m else None
     ages = [int(x) for x in re.findall(r"\b\d+\b", t[: m.start()])] if m else []
+    who = r"\b(?:abuel[oa]|padre|madre|hij[oa]|herman[oa]|ti[oa]|prim[oa]|niet[oa]|sobrin[oa]|vecin[oa]|amig[oa]|espos[oa]|profesor[a]?)\b"
+    if m and not set(re.findall(who, m["rest"])) <= set(re.findall(who, t[: m.start()])):
+        return []                                           # se pregunta por la edad de alguien de quien no se ha dicho nada
     if not times or len(ages) != 2 or ages[0] == ages[1] or re.search(r"\d|\bsuma|\bentre los dos|\bmas\b|\bmenos\b", m["rest"]):
         return []
     a, b, s = max(ages), min(ages), "+" if m[1] == "dentro de" else "-"

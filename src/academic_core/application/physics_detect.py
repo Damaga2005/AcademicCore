@@ -631,6 +631,8 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
     for i, (score, r) in enumerate(scored[:limit]):         # ¿pregunta por un dato en vez de por un resultado?
         if back := turned(r.op, r.case, text, r.why):
             scored[i] = (score + 3.0 * (len(back.taken) + 2 - len(r.taken)) - 2.0 * (len(back.spare) - len(r.spare)), back)
+    if any(a.unit for a in amounts(text)):                  # donde no cabe ningún dato del enunciado se contestaría solo con el ejemplo
+        scored = [p for p in scored if p[1].taken or p[1].back or not p[1].spare]
     scored.sort(key=lambda p: -p[0])
     out, seen = [], set()
     for _s, r in scored:

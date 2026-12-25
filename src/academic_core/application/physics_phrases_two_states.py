@@ -28,10 +28,10 @@ TWO_STATES: tuple[tuple[str, str, dict], ...] = (
     ("sonido", r"(?:superficie|area|microfono|timpano).{0,160}potencia[^.?]{0,40}(?:detect|recib|recog|lleg|capt)|potencia (?:que )?[^.?]{0,40}(?:detect|recib|recog|lleg|capt)[^.?]{0,120}(?:microfono|timpano|superficie|area)", {
         "cues": {"S": r"(?:superficie|area|seccion)[^@#]{0,20}#|#[^@#]{0,8}(?:de superficie|de area)", "Pr": r"$^", "N": r"$^", "P1": r"$^", "P": r"#", "r": r"#", "b": r"#", "I": r"#"},
         "asks": {"Pr": r"potencia[^.?]{0,40}(?:detect|recib|recog|lleg|capt)"}}),
-    ("actividad_dos_medidas", r"actividad.*(?:lecturas|medidas?|horas|\bh\b|dias|minutos)", {
-        "cues": {"t1": r"#.?", "t2": r"#.?", "A1": r"#.?", "A2": r"#.?", "T": r"$^", "k": r"$^", "A0": r"$^", "N0": r"$^", "m0": r"$^", "Mm": r"(?:masa (?:atomica|molar)|peso atomico)[^@#]{0,30}#|#.{0,4}/mol"},
+    ("actividad_dos_medidas", r"(?:actividad|\d ?[kmg]?bq\b).*(?:lecturas|medidas?|horas|\bh\b|dias|minutos)", {
+        "cues": {"t1": r"^(?!.*al cabo de).*#.?", "t2": r"#.?", "A1": r"#.?", "A2": r"#.?", "T": r"$^", "k": r"$^", "A0": r"$^", "N0": r"$^", "m0": r"$^", "Mm": r"(?:masa (?:atomica|molar)|peso atomico)[^@#]{0,30}#|#.{0,4}/mol"},
         "asks": {"T": r"periodo|semivida", "A0": r"actividad (?:inicial|al principio|original)|actividad[^.]{0,40}(?:se (?:creo|preparo)|instante inicial)", "m0": r"(?:que|la|cual es la) (?:masa|cantidad)(?! (?:atomica|molar))", "k": r"constante (?:de desintegracion|radiactiva)", "N0": r"numero de (?:nucleos|atomos)"},
-        "never": r"carbono|(?:semidesintegracion|semivida)[^.@#]{0,14}(?:es|de) (?:de )?\d"}),
+        "given": ((r"al cabo de", "t1", 0.0, "se cuenta desde la primera medida"),), "never": r"carbono|(?:semidesintegracion|semivida)[^.@#]{0,14}(?:es|de) (?:de )?\d"}),
     ("lente_dos_posiciones", r"\blente\b.*(?:situacion b|a continuacion|despues|luego|ahora|nueva posicion|segund[oa])", {
         "cues": {"y1": r"imagen[^@#]{0,70}(?:altura|tamano|mide|alto) (?:de )?#", "i1": r"imagen[^@#]{0,40} a #", "s1": r"\ba (?:una distancia de )?#[^@#]{0,34}(?:de|ante) (?:una|la) lente", "s2": r"(?:hasta|ahora|aleja|acerca|coloca|situa|mueve)[^@#]{0,40} a #|hasta #|\ba (?:una distancia de )?#[^@#]{0,34}de la lente", "y": r"objeto (?:luminoso |vertical )?de #|#[^@#]{0,8}de (?:altura|alto)", "f": r"focal[^@#]{0,14}#", "P": r"#", "M1": r"$^", "M2": r"$^", "i2": r"$^", "y2": r"$^"},
         "asks": {"f": r"(?:que|la|su) distancia focal|la focal", "P": r"potencia", "M2": r"aumento", "i2": r"(?:posicion|donde|a que distancia)[^.]{0,40}imagen", "y2": r"tamano de la (?:nueva |segunda )?imagen"},
