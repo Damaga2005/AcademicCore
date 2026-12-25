@@ -90,7 +90,7 @@ def test_progreso_en_el_transitorio_y_el_parametrico():
     assert "TRAN: trozo" in vistos and "PARAM: combinación" in vistos
 
 
-def test_simulation_report():
+def test_simulation_report(monkeypatch):
     r = corre(divisor(), Analisis("MC", {**MC, "n": 20}), control=SC.Control())
     inf = r.informe
     assert isinstance(inf, SC.SimulationReport)
@@ -105,8 +105,18 @@ def test_simulation_report():
     k = Circuit("rc")
     k.add(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}))
     k.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "m"}))
-    k.add(Component("R2", "R", q("1 kohm"), {"1": "m", "2": "out"}))   # dos R colgantes: CI-1 falla y se reintenta
+    k.add(Component("R2", "R", q("1 kohm"), {"1": "m", "2": "out"}))
     k.add(Component("C1", "C", q("1 uF"), {"1": "out", "2": "0"}))
+    # el primer método falla y se reintenta por MNA: el aviso llega al informe. (Este circuito ya sale a la primera: el fallo se provoca)
+    from academic_core.domain.circuits.circuits import solver
+    from academic_core.domain.circuits.mna.errors import FloatingCircuitError
+    de_verdad = solver.resolver_dc
+
+    def primero_falla(circuito, **kw):
+        if kw.get("metodo") != "MNA":
+            raise FloatingCircuitError("un nudo al aire")
+        return de_verdad(circuito, **kw)
+    monkeypatch.setattr(solver, "resolver_dc", primero_falla)
     op = corre(k, Analisis("OP"))
     assert any("equivalente en continua" in h for h in op.informe.hipotesis)
     assert any("falla" in a for a in op.informe.avisos)
