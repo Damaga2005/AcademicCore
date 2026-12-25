@@ -18,9 +18,9 @@ PageFlick {
         width: root.room
         spacing: 4
         AcText { width: parent.width; wrapMode: Text.WordWrap; text: "Física"; font.pixelSize: 26; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: root.listing ? "Todo lo que se puede calcular, por temas." : root.place === "drill" ? "Problemas con datos distintos cada vez. Contesta con tres cifras y, si quieres, en otra unidad." : root.place === "data" ? "Lo que has medido en el laboratorio: qué ley sigue y cuánto vale lo que buscabas, con su error." : "Cuenta el problema o elígelo, pon los datos con sus unidades y mira cómo se resuelve." }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: root.place === "more" ? "Todas las funciones de Física del motor, una a una, también las que no salen en la calculadora." : root.listing ? "Todo lo que se puede calcular, por temas." : root.place === "drill" ? "Problemas con datos distintos cada vez. Contesta con tres cifras y, si quieres, en otra unidad." : root.place === "data" ? "Lo que has medido en el laboratorio: qué ley sigue y cuánto vale lo que buscabas, con su error." : "Cuenta el problema o elígelo, pon los datos con sus unidades y mira cómo se resuelve." }
     }
-    PickStrip { width: root.room; bar.objectName: "physPlace"; rows: [{ id: "desk", text: "Calculadora" }, { id: "drill", text: "Ejercicios" }, { id: "data", text: "Datos medidos" }]; now: root.listing ? "desk" : root.place; onChosen: id => physics.go(id) }
+    PickStrip { width: root.room; bar.objectName: "physPlace"; rows: [{ id: "desk", text: "Calculadora" }, { id: "drill", text: "Ejercicios" }, { id: "data", text: "Datos medidos" }, { id: "more", text: "Más cálculos" }]; now: root.listing ? "desk" : root.place; onChosen: id => physics.go(id) }
     Loader { active: root.place === "drill"; visible: active; width: root.room; sourceComponent: DrillSheet { ex: physex; width: root.room } }
     Loader { active: root.place === "data"; visible: active; width: root.room; sourceComponent: PhysData { width: root.room } }
     PhysAll { visible: root.listing; width: root.room }
@@ -29,4 +29,5 @@ PageFlick {
     PhysResult { visible: root.desk && physics.view.ready; width: root.room }
     PhysPlay { visible: root.desk && physics.view.ready && physplay.view.ready; width: root.room }
     PhysRecent { visible: root.desk && physics.recent.length > 0; width: root.room }
+    MoreTools { visible: root.place === "more"; fixed: visible; onSummoned: physics.go("more"); width: root.room; area: "learn/physics" }
 }

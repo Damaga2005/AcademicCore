@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
 
-from academic_core.application import home
+from academic_core.application import engine_run, home
 from academic_core.application.circuit_tools import AREAS
 from academic_core.application.projects import CLOSED
 
@@ -20,6 +20,7 @@ from .qml_cmos import CmosBridge
 from .qml_comms import CommsBridge
 from .qml_control import ControlBridge
 from .qml_converter import ConverterBridge
+from .qml_engine import EngineBridge
 from .qml_devices import CurvesBridge, ToolsBridge
 from .qml_dft import DftBridge
 from .qml_discrete import DiscreteBridge
@@ -111,6 +112,7 @@ class Nav(QObject):
     message = Signal(str)
     fileRequested = Signal(int, int)  # abrir un archivo del proyecto por una página
     libraryFileRequested = Signal(str, int)  # abrir un archivo de la Biblioteca por una página (0: donde se dejó)
+    engineAsked = Signal(str, str)  # pantalla y función del motor que abrir en sus «Más cálculos»
     asked = Signal(str, str)  # algo que hacer en la pantalla que se acaba de abrir
     mistakeRequested = Signal(str)
     mockRequested = Signal(int)  # empezar un simulacro de esos minutos con el examen abierto
@@ -317,6 +319,12 @@ class Nav(QObject):
             self.go("errors")
             self.mistakeRequested.emit(key[len("mistake:"):])
             return
+        if key.startswith("engine:"):  # una función del motor, en la pantalla de su laboratorio
+            tool = key[len("engine:"):]
+            if area := engine_run.area_of(tool.partition(":")[0]):
+                self.go(area)
+                self.engineAsked.emit(area, tool)
+            return
         if key.startswith("calculator:"):  # las de una pantalla ya hecha se abren en ella
             tool = key[len("calculator:"):].removeprefix("CI-CALC-")
             area = next((a for a, x in AREAS.items() if tool in x.examples), "")
@@ -518,6 +526,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("logickit", LogicCalcsBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("physdata", PhysicsDataBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("physplay", PhysicsPlayBridge(nav, physics, widget))
+    widget.rootContext().setContextProperty("engine", EngineBridge(nav, widget))
     widget.rootContext().setContextProperty("samples", SamplesBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):

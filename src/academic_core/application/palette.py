@@ -17,14 +17,15 @@ from academic_core.application.projects import STATES
 from academic_core.application.subject_overview import short_day
 from academic_core.domain.library import EXAMS
 
-RECENT, ACTION, PLACE, SUBJECT, EXAM, PROJECT, MISTAKE, CIRCUIT, DATE, PERSON, CALCULATOR, DOCUMENT = (
-    "recent", "action", "place", "subject", "exam", "project", "mistake", "circuit", "date", "person", "calculator", "document")
+RECENT, ACTION, PLACE, SUBJECT, EXAM, PROJECT, MISTAKE, CIRCUIT, DATE, PERSON, CALCULATOR, ENGINE, DOCUMENT = (
+    "recent", "action", "place", "subject", "exam", "project", "mistake", "circuit", "date", "person", "calculator", "engine", "document")
 #: grupos, en su orden
 GROUPS = {RECENT: "Recientes", ACTION: "Acciones", PLACE: "Ir a", SUBJECT: "Asignaturas", EXAM: "Exámenes de la Biblioteca",
           PROJECT: "Proyectos", MISTAKE: "Cuaderno de errores", CIRCUIT: "Circuitos", DATE: "Calendario",
-          PERSON: "Profesores y enlaces", CALCULATOR: "Calculadoras", DOCUMENT: "Documentos"}
+          PERSON: "Profesores y enlaces", CALCULATOR: "Calculadoras", ENGINE: "Más cálculos", DOCUMENT: "Documentos"}
 PER_GROUP = 6
 PER_GROUP_OF = {CALCULATOR: 8}
+ENGINE_SHOWN = 4
 RECENT_SHOWN = 5
 AREA = "Área"  # las de la barra lateral: salen sin escribir nada
 
@@ -137,6 +138,12 @@ def digital_calculators() -> list[Entry]:
     """Las de «Lógica digital», que tienen su propia pantalla."""
     from academic_core.application.logic_calcs import CALCS, group_of
     return [Entry(CALCULATOR, str(c.titulo), f"Calculadora · Lógica digital · {group_of(k)}", f"digital:{k}", "calculadora", k) for k, c in CALCS.items()]
+
+
+def in_the_engine(query: str) -> list[Entry]:
+    """Las funciones del motor que mejor encajan, tengan o no pantalla propia."""
+    from academic_core.application import engine_run as E
+    return [Entry(ENGINE, t["title"], f"{E.areas()[E.area_of(t['id'].partition(':')[0])]['text']} · {g['title']}", f"engine:{t['id']}", "cálculo") for g in E.search(query)[0] for t in g["tools"]][:ENGINE_SHOWN]
 
 
 def inside_documents(core, query: str, limit: int = PER_GROUP) -> list[Entry]:

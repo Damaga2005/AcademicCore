@@ -17,10 +17,10 @@ Foto del **2026-12-23**, rama `ui/qml-base`, código en `fd178a6`. Los recuentos
 
 | Qué | Cuánto |
 |---|---|
-| Ficheros QML (`src/academic_core/ui/qml/`) | 276 |
-| Módulos `ui/qml_*.py` (puentes y dibujo) | 89 |
+| Ficheros QML (`src/academic_core/ui/qml/`) | 290 |
+| Módulos `ui/qml_*.py` (puentes y dibujo) | 107 |
 | Objetos Python a la vista de QML | 73 (`nav` y 72 puentes) |
-| Pruebas `tests/test_qml_*.py` | 71 ficheros |
+| Pruebas `tests/test_qml_*.py` | 82 ficheros |
 | Migraciones nuevas | 037 calendario, 038 proyectos, 039 informes, 040 errores, 041 biblioteca, 042 práctica |
 | Diferencia con `main` (`731d46a`) | 1091 ficheros, 155133 líneas añadidas, 4302 quitadas |
 
@@ -66,6 +66,16 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-11 | `engineering/digital-logic` | Ver la tabla siguiente | Ver § 5 |
 | UI-12 | `engineering/circuits`, `analysis`, `transform`, `lab`, `devices`, `analog`, `control`, `measurement`, `rf`, `power`, `calculators` | Resolver, simular y medir, transformar, laboratorio virtual, y un banco más sus calculadoras en cada tema | Subir una foto (CI-15), exámenes (CI-13), resto de CI-24 |
 | UI-13 | `engineering/aerospace` | Órbitas, maniobras, cobertura, balance de enlace | Nubes, centelleo y R0,01 piden descargar los mapas de la UIT (unos 820 MB) |
+
+**«Más cálculos»** (2026-12-25) está en las 24 pantallas de laboratorio: como apartado en Matemáticas, Física, Lógica digital y Aeroespacial, y plegado al pie en los demás. Enseña todo lo público de `academic_core.domain` que es de un laboratorio: 1 322 módulos y 11 944 piezas (funciones, objetos que crear, y lo que se hace con ellos), con buscador, formulario, resultado, «Copiar» y «Al documento…». Qué módulo va a qué pantalla lo dice `AREAS`, en `application/engine_run.py`.
+
+Sus límites:
+
+- «Conectado» quiere decir que se puede usar desde la app, no que tenga una pantalla cuidada. El resultado sale con el sello «Sin comprobar».
+- Unas 3 760 piezas se llaman con lo que dicen de sí mismas; las demás, con su nombre de dentro del código, a veces en inglés.
+- Solo 2 459 traen un ejemplo resuelto, sacado de las pruebas. De las otras no se ha comprobado que se puedan rellenar a mano: algunas piden objetos que solo dan otras funciones.
+- Fuera, a propósito: los avisos de error, las tres funciones que abren o guardan un WAV por su ruta (eso se hace en «Escuchar») y lo de asignaturas, notas, calendario y biblioteca, que no es de un laboratorio y tiene sus pantallas.
+- Los servicios de `application/` que no se usan en la app nueva no entran aquí: el tutor de circuitos, la cola de simulaciones, la nota final.
 
 Lógica digital, por apartados:
 
@@ -216,6 +226,7 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 | `logickit` | `qml_logic_calcs.py` | `logic_calcs` | `test_qml_logic_calcs.py`, `test_logic_calcs.py` |
 | `physdata` | `qml_physics_data.py` | `physics_data`, `physics_desk`, `point_table` | `test_qml_physics_data.py`, `test_physics_data.py`, `test_physics_desk.py` |
 | `physplay` | `qml_physics_play.py` | `physics_desk` | `test_qml_physics.py`, `test_physics_desk.py` |
+| `engine` | `qml_engine.py` | `engine_run`, `engine_values` | `test_qml_engine.py`, `test_engine_run.py` |
 | `samples` | `qml_samples.py` | `noise_spectrum_study`, `pulse_detection_study`, `quantization_study`, `rate_change_study`, `window_study` | `test_qml_studies.py` |
 | `settings` | `qml_settings.py` | `app_settings`, `circuits_archivos`, `components`, `disk_space`, `forms`, `restore` | `test_qml_settings.py`, `test_app_settings.py`, `test_disk_space.py`, `test_restore.py` |
 | `finder` | `qml_palette.py` | `app_settings`, `circuit_examples`, `palette` | `test_qml_palette.py`, `test_app_settings.py`, `test_palette.py` |

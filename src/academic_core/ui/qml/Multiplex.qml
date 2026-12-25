@@ -17,4 +17,5 @@ PageFlick {
     }
     ChannelInput { width: root.room }
     ChannelResult { visible: mux.view.ready; width: root.room }
+    MoreTools { width: root.room; area: "engineering/multiplex" }
 }

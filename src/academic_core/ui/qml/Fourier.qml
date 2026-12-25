@@ -18,4 +18,5 @@ PageFlick {
     WaveInput { width: root.room }
     WaveSpectrum { visible: fou.view.ready; width: root.room }
     WavePower { visible: fou.view.ready; width: root.room }
+    MoreTools { width: root.room; area: "engineering/fourier" }
 }

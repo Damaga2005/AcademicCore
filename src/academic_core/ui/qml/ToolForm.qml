@@ -30,7 +30,7 @@ AcCard {
             AcButton { objectName: "toolScreen"; visible: root.v.screen !== ""; small: true; text: "Ir a «" + root.v.screen + "»"; onClicked: nav.go("calculator:" + root.v.tool) }
             AcButton { objectName: "toolExample"; visible: root.v.touched; small: true; text: "↺ Ejemplo"; onClicked: root.source.example() }
             AcButton { objectName: "toolCopy"; small: true; text: "Copiar"; enabled: root.good; onClicked: root.source.copy() }
-            NoteButton { source: root.source === logickit ? "logickit" : "kit"; enabled: root.good }
+            NoteButton { source: root.source === logickit ? "logickit" : root.source === engine ? "engine" : "kit"; enabled: root.good }
         }
     }
     Flow {
@@ -110,7 +110,7 @@ AcCard {
             visible: (root.v.actions ?? []).length > 0
             width: parent.width
             spacing: 8
-            Repeater { model: root.v.actions ?? []; AcButton { required property string modelData; required property int index; objectName: "toolNext"; small: true; text: modelData + " →"; onClicked: root.source.act(index) } }
+            Repeater { model: root.v.actions ?? []; AcButton { required property string modelData; required property int index; objectName: "toolNext"; width: Math.min(implicitWidth, parent.width); small: true; text: modelData + " →"; onClicked: root.source.act(index) } }
         }
         Label { visible: root.r.steps.length > 0; text: "Cómo se calcula" }
         Repeater {

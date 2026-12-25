@@ -17,4 +17,5 @@ PageFlick {
     }
     ListenInput { width: root.room }
     ListenResult { visible: ear.view.ready; width: root.room }
+    MoreTools { width: root.room; area: "engineering/listen" }
 }

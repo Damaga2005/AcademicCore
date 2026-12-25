@@ -48,6 +48,15 @@ def _tool(b, _data) -> LabNote | None:
                    pictures=pictures_of((v["title"], b.figure, None)))
 
 
+def _engine(b, _data) -> LabNote | None:
+    v, r = b.view, b.result
+    if not v["ready"] or r["error"]:
+        return None
+    return LabNote(v["title"], v["group"], v["about"], data=tuple((f["symbol"], f["value"]) for f in v["fields"] if f["value"]), results=((("Resultado", r["headline"]),) if r["headline"] else ()) + tiles(r["values"]),
+                   tables=tuple(table(t["title"] + (f" · {t['note']}" if t["note"] else ""), t["heads"], t["rows"]) for t in r["tables"]), formula=r["formula"],
+                   steps=tuple(Step(s["title"], (s["why"],), (s["before"], s["after"])) for s in r["steps"]), checks=((None, "Sin comprobar: " + r["verdict"]),), pictures=pictures_of((v["title"], b.figure, None)))
+
+
 def _study(b, _data) -> LabNote | None:
     v, f = b._view(), b._found
     if not v["ready"] or v["error"]:
@@ -135,7 +144,7 @@ class NotesBridge(QObject):
     changed = Signal()
 
     SOURCES: dict[str, Callable] = {
-        "kit": _tool, "logickit": _tool, "comms": _study, "samples": _study, "maths": _math, "physics": _physics, "physdata": _measured,
+        "kit": _tool, "logickit": _tool, "engine": _engine, "comms": _study, "samples": _study, "maths": _math, "physics": _physics, "physdata": _measured,
         "orbit": _aero("Órbita", lambda b: (("La órbita en su plano", b.orbitFigure, ORBIT), ("Altitud y velocidad", b.seriesFigure, None))),
         "maneuver": _aero("Maniobra orbital", lambda b: (("La maniobra", b.figure, ORBIT),)),
         "coverage": _aero("Cobertura y visibilidad", lambda b: (("Distancia según la elevación", b.figure, None), ("Traza en tierra", b.track, None))),

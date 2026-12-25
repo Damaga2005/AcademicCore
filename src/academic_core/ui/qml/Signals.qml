@@ -18,4 +18,5 @@ PageFlick {
     SystemInput { width: root.room }
     SystemFacts { visible: dsys.view.ready; width: root.room }
     SystemResponse { visible: dsys.view.ready; width: root.room }
+    MoreTools { width: root.room; area: "engineering/signals" }
 }

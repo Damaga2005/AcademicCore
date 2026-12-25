@@ -202,4 +202,5 @@ PageFlick {
             }
         }
     }
+    MoreTools { width: root.room; area: "engineering/transform" }
 }

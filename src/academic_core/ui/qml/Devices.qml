@@ -15,4 +15,5 @@ PageFlick {
     }
     DeviceBench { width: root.room }
     ToolDesk { id: desk; width: root.room; area: "devices"; onReach: item => Qt.callLater(() => { root.contentY = Math.max(0, Math.min(root.contentHeight - root.height, desk.y + item.mapToItem(desk, 0, 0).y - 8)) }) }
+    MoreTools { width: root.room; area: "engineering/devices" }
 }

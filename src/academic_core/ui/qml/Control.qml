@@ -15,4 +15,5 @@ PageFlick {
     }
     LoopBench { width: root.room }
     LoopTables { visible: loop.view.ready; width: root.room }
+    MoreTools { width: root.room; area: "engineering/control" }
 }

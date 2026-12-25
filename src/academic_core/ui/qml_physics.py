@@ -383,7 +383,7 @@ class PhysicsBridge(_Saved):
     # -- el catálogo
     @Slot(str)
     def go(self, place: str) -> None:
-        self._place = place if place in ("desk", "all", "data", "drill") else "desk"
+        self._place = place if place in ("desk", "all", "data", "drill", "more") else "desk"
         self._search = ""
         self.listed.emit()
         self.changed.emit()

@@ -23,7 +23,7 @@ from academic_core.application.lab_note import LabNote, Picture, Step, Table  # 
 from academic_core.ui import plot_picture, state_store, theme  # noqa: E402
 from academic_core.ui.plot import Curva, Ejes  # noqa: E402
 
-ROUTES = {"kit": "engineering/calculators", "logickit": "engineering/digital-logic", "comms": "engineering/comms", "samples": "engineering/samples", "maths": "learn/math",
+ROUTES = {"kit": "engineering/calculators", "engine": "engineering/comms", "logickit": "engineering/digital-logic", "comms": "engineering/comms", "samples": "engineering/samples", "maths": "learn/math",
           "physics": "learn/physics", "physdata": "learn/physics", "orbit": "engineering/aerospace", "maneuver": "engineering/aerospace", "coverage": "engineering/aerospace", "link": "engineering/aerospace",
           "fou": "engineering/fourier", "conv": "engineering/convolution", "dft": "engineering/dft", "spec": "engineering/filter-design", "mux": "engineering/multiplex", "dsys": "engineering/signals",
           "turn": "engineering/transform", "logictable": "engineering/digital-logic",
@@ -37,7 +37,7 @@ PARTS = {"logictable": ("table", ""), "logickit": ("calcs", ""), "logicstates": 
          "logicwaves": ("waves", ""), "logicserial": ("waves", ""), "logicdraw": ("draw", ""), "logiccross": ("times", ""), "logicpower": ("times", ""), "logicphases": ("times", ""), "logicmemtime": ("states", "memory"), "logicasync": ("async", ""), "logicripple": ("async", ""), "cmos": ("cmos", ""),
          "logicfaults": ("table", ""), "logicbridges": ("table", ""), "logicdelay": ("draw", "")}
 #: sin dibujo: solo tablas y texto
-PLAIN = ("link", "maths", "kit", "logickit", "logiccache", "logicpipe", "logiccpu", "logicwalk", "logicasync", "logicfaults", "logicbridges", "logicdelay")
+PLAIN = ("link", "maths", "kit", "engine", "logickit", "logiccache", "logicpipe", "logiccpu", "logicwalk", "logicasync", "logicfaults", "logicbridges", "logicdelay")
 #: pantallas que no tienen datos aparte: van dentro del programa
 BARE = ("maths", "turn", "bench", "sim", "logiccpu", "logicdraw", "logicasync", "logicfaults")
 
@@ -110,6 +110,8 @@ def _ready(widget, source, nav):
     root = widget.rootObject()
     if source in TABS:
         _all(widget, "aeroTabs")[0].setProperty("currentIndex", TABS[source])
+    if source == "engine":
+        _all(widget, "moreTools")[0].setProperty("open", True)
     if source in PARTS:
         place, part = PARTS[source]
         widget.rootContext().contextProperty("logic").go(place)

@@ -20,4 +20,5 @@ PageFlick {
     Loader { active: logic.place === "cmos"; visible: active; width: root.room; sourceComponent: LogicCmos { width: root.room } }
     Loader { active: logic.place === "waves"; visible: active; width: root.room; sourceComponent: LogicWaves { width: root.room } }
     Loader { active: logic.place === "calcs"; visible: active; width: root.room; sourceComponent: LogicCalcs { width: root.room; onReach: item => Qt.callLater(() => { root.contentY = Math.max(0, Math.min(root.contentHeight - root.height, item.mapToItem(root.contentItem, 0, 0).y - 12)) }) } }
+    MoreTools { visible: logic.place === "more"; fixed: visible; onSummoned: logic.go("more"); width: root.room; area: "engineering/digital-logic" }
 }

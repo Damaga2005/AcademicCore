@@ -130,7 +130,7 @@ def test_calculators_arrive_later(qapp, core, monkeypatch):  # noqa: F811
     bridge.search("divisor cargado")
     QThreadPool.globalInstance().waitForDone(20000)
     QTest.qWait(50)
-    assert _titles(bridge) == ["Divisor cargado"]
+    assert _titles(bridge)[0] == "Divisor cargado"      # detrás, lo del motor que se parece
     bridge.choose(0)
     assert bridge.nav.current == "engineering/calculators"
     bridge.choose(5)  # ya cerrada

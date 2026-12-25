@@ -78,7 +78,7 @@ class PaletteBridge(Bridge):
             return
         self.clearError()
         if not self._calculators:
-            self.run(self._store, lambda: [*parts(), *P.calculators(), *P.digital_calculators()])
+            self.run(self._store, lambda: [*parts(), *P.calculators(), *P.digital_calculators(), *P.in_the_engine("")])
         self._open, self._query = True, ""
         self._items = [P.Entry(P.ACTION, t, s, go, "acción", words) for t, s, go, words in ACTIONS] + places(self.nav)
         try:
@@ -127,6 +127,8 @@ class PaletteBridge(Bridge):
             self._rows = P.start(items, self._recents())
         else:
             found = P.find(items, self._query)
+            if self._calculators and len(self._query.strip()) > 2:       # el índice ya está leído
+                found += P.in_the_engine(self._query)
             if self.core is not None and len(self._query.strip()) > 1:
                 try:
                     found += P.inside_documents(self.core, self._query)

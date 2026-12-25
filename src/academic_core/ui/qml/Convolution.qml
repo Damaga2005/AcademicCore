@@ -18,4 +18,5 @@ PageFlick {
     OverlapInput { width: root.room }
     OverlapMoment { visible: conv.view.ready; width: root.room }
     OverlapResult { visible: conv.view.ready; width: root.room }
+    MoreTools { width: root.room; area: "engineering/convolution" }
 }

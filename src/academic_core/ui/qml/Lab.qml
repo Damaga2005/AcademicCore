@@ -99,4 +99,5 @@ PageFlick {
             Loader { width: parent.width; active: !root.wide; visible: active; sourceComponent: LabNotes {} }
         }
     }
+    MoreTools { width: root.room; area: "engineering/lab" }
 }
