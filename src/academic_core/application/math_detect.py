@@ -11,8 +11,11 @@ from dataclasses import replace
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
+from academic_core.application.math_phrases_angles_and_chases import angles_and_chases
+from academic_core.application.math_phrases_percentages_backwards import backwards
 from academic_core.application.math_phrases_rates import rates
 from academic_core.application.math_phrases_same_thing import same_thing
+from academic_core.application.math_phrases_vat import vat
 from academic_core.application.math_phrases_sets import sets
 from academic_core.application.math_phrases_discrete_tools import tools
 from academic_core.application.math_phrases_money import money
@@ -373,7 +376,7 @@ _ORDER = re.compile(r"^(?:¿\s*)?(?:calcul(?:a|e|ar|ad)|hall(?:a|e|ar|ad)|determ
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
     try:
-        found = _any_order(text)
+        found = _any_order(text) or vat(text) or backwards(text)
     except (ArithmeticError, ValueError):                     # «el 1/0 %», «2² oros», una llave sin cerrar: el dato no es un número, y no se adivina
         found = []
     if found and _PART.match(found[0].why):
@@ -482,7 +485,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         return []
     if (other := same_thing(raw)) and (found := _detect(other)):
         return found
-    if found := by_hand(raw) or named_matrices(raw) or rates(raw):
+    if found := by_hand(raw) or named_matrices(raw) or rates(raw) or angles_and_chases(raw):
         return found
     if re.fullmatch(r"\s*[^\W\d_]\s*=\s*[\[({]\s*-?\d+(?:\s*,\s*-?\d+)+\s*[\])}]\s*", raw):      # A = [2,3]: un dato suelto, no 2,3 con decimales
         return []

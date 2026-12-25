@@ -38,6 +38,7 @@ _SAME = (
     (rf"{_ASK}(?:el )?[aá]ngulo (?:que )?(?:forman|formado por|determinad?o? por|determinan) (?P<w>las|los|la|el) (?P<r>(?:rectas?|planos?|vectores) .+)$", lambda m: f"ángulo entre {m['w']} {m['r']}"),
     (rf"{_ASK}(?:el )?punto de (?:intersecci[oó]n|corte) (?:de |entre )(?:la )?recta (?P<r>.+?) (?:con|y) (?:el )?plano (?P<p>.+)$", lambda m: f"corte de la recta {m['r']} con el plano {m['p']}"),
     (r"^(?P<a>.*\bmatriz )\((?P<m>[^()]*;[^()]*)\)(?P<b>.*)$", lambda m: f"{m['a']}[{m['m']}]{m['b']}"),
+    (r"^(?:son|c[oó]mo son|comprueba si son|averigua si son) (?:paralel[oa]s|perpendiculares|secantes|coincidentes)(?: o (?:paralel[oa]s|perpendiculares|secantes|coincidentes))? (?P<w>las rectas|los planos) (?P<r>.+)$", lambda m: f"posición relativa de {m['w']} {m['r']}"),
     (rf"{_ASK}(?:la )?parte entera de (?P<f>-?\d+(?:[.,]\d+)?(?:/\d+)?|(?:sqrt|√)\S+|pi|π|e)$", lambda m: f"floor({m['f'].replace(',', '.')})"),
     (r"^(?:Σ|∑)\s*(?P<f>.+?) desde (?P<a>[a-z]\s*=\s*\d+) hasta (?:el )?(?P<b>infinito|∞|\d+)$", lambda m: f"suma de {m['f']} desde {m['a']} hasta {m['b']}"),
     (r"^(?:expresa|escribe|pasa|convierte|pon)(?: (?:el )?n[uú]mero complejo| el complejo)? (?P<z>[^=]+?) (?:en|a) (?:su )?forma (?P<w>polar|m[oó]dulo[- ]argumental)$", lambda m: f"forma polar de {m['z']}"),

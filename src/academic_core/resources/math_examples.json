@@ -120,7 +120,8 @@
   ["Una función", "x^3+2*x"],
   ["En un punto, con la recta tangente", {"expr": "x^3", "var": "x", "punto": "2"}],
   ["La derivada de orden n", {"expr": "1/(1-x)", "var": "x", "orden": "n"}],
-  ["Puntos con una pendiente", {"expr": "x^3-3x", "var": "x", "pendiente": "0"}]
+  ["Puntos con una pendiente", {"expr": "x^3-3x", "var": "x", "pendiente": "0"}],
+  ["Dos cantidades que cambian a la vez", {"calculo": "ritmos", "var": "r", "magnitudes": {"V": "4/3*pi*r^3"}, "sabe": "V", "ritmo": "100", "ahora": {"r": "5"}, "pide": "r", "nombre": "el radio", "unidad": "cm/s"}]
  ],
 "limite": [
   ["En un punto", {"expr": "sin(x)/x", "punto": "0"}],

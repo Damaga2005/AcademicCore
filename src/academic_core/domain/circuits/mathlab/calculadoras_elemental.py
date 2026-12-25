@@ -110,7 +110,7 @@ def _porcentajes(peticion: C.Peticion) -> C.Resultado:
     if calculo == "precio":                                    # {"calculo": "precio", "precio": 50, "porcentajes": [10, -10], "antes": false}
         from academic_core.domain.circuits.mathlab import precios_con_porcentajes as PP
 
-        out = PP.calcula(e.get("precio"), e.get("porcentajes"), bool(e.get("antes")), trace)
+        out = PP.calcula(e.get("precio"), e.get("porcentajes"), bool(e.get("antes")), trace, str(e.get("que") or "precio"))
         return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "al deshacer la cuenta sale el dato", ""))
     if calculo == "encadenadas":
         p = EL.encadenadas(e["porcentajes"], trace)

@@ -155,6 +155,30 @@ t1 = (sqrt(c**2 + 2*g*c*t) - c)/g ; h = g*t1**2/2 ; h = c*t2 ; t = t1 + t2
 L:longitud_m:+:Longitud de la cuerda:m:L ; v:velocidad_onda_m_s:+:Velocidad de la onda:m/s ; F:tension_N:+:Tensión:N:F_T ; mu:masa_por_metro_kg_m:+:Masa por metro:kg/m:\\mu ; m:masa_kg:+:Masa de la cuerda:kg ; lam:longitud_de_onda_fundamental_m:+:Longitud de onda de la fundamental:m:\\lambda_1 ; f1:frecuencia_fundamental_Hz:+:Frecuencia fundamental:Hz:f_1 ; n:armonico:>:Armónico::n ; fn:frecuencia_del_armonico_Hz:+:Frecuencia de ese armónico:Hz:f_n
 lam = 2*L ; v = lam*f1 ; mu = m/L ; v = sqrt(F/mu) ; fn = n*f1
 > L=2 v=100 | en los dos extremos la cuerda no se mueve
+# eco | Un eco: el sonido va y vuelve
+d:distancia_m:+:Distancia hasta donde rebota:m:d ; v:velocidad_del_sonido_m_s:+:Velocidad del sonido:m/s ; t:tiempo_en_volver_s:+:Tiempo en ir y volver:s
+2*d = v*t
+> d=170 v=340 | quien lo emite y quien lo oye están en el mismo sitio, quietos
+# bateria | Batería o pila: lo que guarda y lo que dura
+q:capacidad_mAh:+:Capacidad:mAh:Q ; V:tension_V:+:Tensión:V ; E:energia_Wh:+:Energía que guarda:Wh ; I:corriente_mA:+:Corriente, al cargar o al gastar:mA ; t:tiempo_h:+:Tiempo en cargarse o en gastarse:h ; P:potencia_mW:+:Potencia:mW
+q = I*t ; E = q*V/1000 ; P = V*I
+> q=5000 V=3.7 I=1000 | la corriente no cambia y no se pierde energía
+# velocidad_limite | Caer a velocidad constante
+m:masa_kg:+:Masa:kg ; F:fuerza_del_aire_N:+:Fuerza del aire:N:F_a ; v:velocidad_limite_m_s:+:Velocidad:m/s ; b:rozamiento_por_velocidad_kg_s:+:Coeficiente, si la fuerza va con la velocidad:kg/s:b ; Pa:potencia_que_se_disipa_W:+:Potencia que se disipa:W:P_d ; {g}
+F = m*g ; F = b*v ; Pa = F*v
+> m=80 v=5 g=9.8 | a velocidad constante la fuerza total es cero: el aire empuja lo mismo que pesa
+# dioptrias | Potencia de una lente
+f:distancia_focal_m:-:Distancia focal, positiva si es convergente:m ; P:potencia_en_dioptrias:-:Potencia, en dioptrías:1/m
+P = 1/f
+> f=0.25 | lente delgada en el aire
+# gafas_de_miope | Gafas para ver de lejos
+x:hasta_donde_ve_m:+:Hasta dónde ve bien sin gafas:m:x ; f:distancia_focal_m:-:Distancia focal, positiva si es convergente:m ; P:potencia_en_dioptrias:-:Potencia, en dioptrías:1/m
+f = -x ; P = 1/f
+> x=0.5 | la lente lleva lo que está muy lejos hasta donde el ojo ve; no se cuenta la distancia de la lente al ojo
+# moleculas_de_una_masa | Moléculas que hay en una masa
+m:masa_g:+:Masa:g ; Mm:masa_molar_g_mol:+:Masa molar:g/mol:M ; n:moles:+:Cantidad de sustancia:mol ; N:moleculas:+:Moléculas::N
+m = n*Mm ; N = n*6.02214076e23
+> m=18 Mm=18.015 | sustancia pura
 """
 
 __all__ = ["SITUACIONES"]

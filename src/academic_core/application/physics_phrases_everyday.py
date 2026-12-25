@@ -37,7 +37,7 @@ EVERYDAY: tuple[tuple[str, str, dict], ...] = (
     ("consumo", r"kwh|kilovatio|€|euros?\b", {
         "cues": {"P": r"#", "td": r"# (?:al|cada|por|diari\w+)(?: dia)?", "D": r"(?:al|cada|por) dia[^#]*#|diari\w+[^#]*#|durante #[^#]*(?:(?:al|cada|por) dia|diari)", "t": r"#", "E": r"$^", "K": r"#", "p": _PRICE, "C": r"(?:factura|se paga|pagamos|cuesta en total|gasto) [^@#]{0,20}#"},
         "asks": {"C": r"cuanto (?:cuesta|costara|se paga|pagamos|vale|dinero|gasta en dinero)|que (?:coste|importe)|(?:el|su) (?:coste|importe|precio)(?! (?:del?|por) (?:kwh|kilovatio))|cuantos euros", "K": r"cuant[oa]s (?:kwh|kilovatios)|(?:energia|consum\w*|gasta)[^.|?]{0,30}(?:en )?kwh|cuanta energia", "t": _TIME + r"|cuantas horas", "P": r"que potencia"},
-        "given": ((r"(?:(?:al|cada|por) dia|diari).*\b(?:un|al|cada) mes\b(?! de)|\b(?:un|al|cada) mes\b(?! de).*(?:(?:al|cada|por) dia|diari)", "D", 2592000.0, "un mes de 30 días"),), "never": r"litros|calient|rendimiento|voltios|resistencia de|semana|al ano"}),
+        "given": ((r"(?:(?:al|cada|por) dia|diari).*\b(?:un|al|cada) mes\b(?! de)|\b(?:un|al|cada) mes\b(?! de).*(?:(?:al|cada|por) dia|diari)", "D", 2592000.0, "un mes de 30 días"),), "never": r"\bmasa\b|litros|calient|rendimiento|voltios|resistencia de|semana|al ano"}),
     ("pasar_por_un_tunel", r"tren.{0,120}(?:tunel|puente)|(?:tunel|puente).{0,120}tren", {
         "cues": {"l": r"tren[^@#]{0,40} (?:de|mide) #|tren[^@#]{0,40}(?:longitud|largo)[^@#]{0,10}#", "L": r"(?:tunel|puente)[^@#]{0,40}#", "v": r"#", "t": r"#", "d": r"$^"},
         "asks": {"t": _TIME, "v": _V, "L": r"longitud del? (?:tunel|puente)|cuanto mide el (?:tunel|puente)", "l": r"longitud del tren|cuanto mide el tren"}, "never": r"aceler|frena|dentro del tunel|completamente dentro|otro tren|dos trenes"}),
@@ -143,10 +143,26 @@ EVERYDAY: tuple[tuple[str, str, dict], ...] = (
     ("pozo_que_se_oye", r"(?=.*\bpozo)(?=.*(?:se oye|oimos|oye el|se escucha|escuchamos|oigo))", {
         "cues": {"t": r"#", "c": r"sonido[^@#]{0,30}#", "h": r"(?:profundidad|pozo)[^@#]{0,14}#", "t1": r"$^", "t2": r"$^"}, "asks": {"h": r"profundidad|(?:que|a que) (?:altura|distancia)|como de hondo", "t": r"cuanto (?:tiempo )?(?:tarda|pasa)|(?:que|el) tiempo"},
         "given": ((r"^(?!.*sonido[^.;?]{0,40}\d)", "c", 340.0, "la velocidad del sonido en el aire (unos 340 m/s)"), _EARTH), "never": r"\blanza|velocidad inicial|despreci\w+ (?:el tiempo|lo que tarda)"}),
-    ("cuerda_sujeta", r"(?=.*(?:cuerda|guitarra|violin|piano))(?=.*(?:fundamental|armonico))", {
-        "cues": {"L": r"#", "v": r"#", "F": r"(?:tension|tensa\w*|fuerza)[^@#]{0,20}#", "mu": r"#", "m": r"#", "f1": r"fundamental[^@#]{0,20}#", "n": r"$^", "fn": r"$^", "lam": r"$^"},
+    ("cuerda_sujeta", r"(?=.*(?:cuerda|guitarra|violin|piano))(?=.*(?:fundamental|armonico))|(?=.*(?:guitarra|violin|piano))(?=.*(?:vibra|suena|frecuencia))", {
+        "cues": {"L": r"#", "v": r"#", "F": r"(?:tension|tensa\w*|fuerza)[^@#]{0,20}#", "mu": r"#", "m": r"#", "f1": r"(?:fundamental|vibra|suena)[^@#]{0,20}#", "n": r"$^", "fn": r"$^", "lam": r"$^"},
         "asks": {"f1": r"(?:frecuencia|nota) fundamental(?! (?:de|es) ?\d)", "fn": r"(?:segundo|tercer|cuarto|quinto) armonico", "v": r"velocidad", "F": r"\btension(?! (?:de|es) ?\d)", "lam": r"longitud de onda"},
-        "given": tuple((rf"\b{w} armonico", "n", float(k), f"el {w} armónico") for w, k in (("segundo", 2), ("tercer", 3), ("cuarto", 4), ("quinto", 5))), "never": r"tubo|un extremo|extremo libre|nodos|vientres|ecuacion|sen\("}),
+        "given": tuple((rf"\b{w} armonico", "n", float(k), f"el {w} armónico") for w, k in (("segundo", 2), ("tercer", 3), ("cuarto", 4), ("quinto", 5))), "never": r"ondas? sonora|velocidad del sonido|tubo|un extremo|extremo libre|nodos|vientres|ecuacion|sen\("}),
+    ("eco", r"\beco\b|\bsonar\b|\bgrit[ao]\b.{0,80}\b(?:oye|oigo|vuelve|montana|acantilado|pared)", {
+        "cues": {"d": r"#", "v": r"#", "t": r"#"}, "asks": {"t": r"cuanto (?:tiempo )?(?:tarda|tardara|pasa)", "d": r"a que distancia|que (?:distancia|profundidad)|a que profundidad|como de lejos", "v": r"velocidad del sonido(?! (?:de|es) ?\d)"},
+        "given": ((r"^(?!.*(?:\bagua\b|\bmar\b|submarino|sonar|velocidad del sonido[^.;?]{0,40}\d|\d ?m/s))", "v", 340.0, "la velocidad del sonido en el aire (unos 340 m/s)"),), "never": r"acerca|aleja|frecuencia|otra pared|dos paredes|entre (?:dos|las)|temperatura|km/h"}),
+    ("bateria", r"(?=.*(?:bateria|\bpila\b|movil|telefono|power ?bank|cargador))(?=.*\d ?m?ah\b)", {
+        "cues": {"q": r"#", "V": r"#", "I": r"#", "P": r"#", "E": r"$^", "t": r"$^"}, "asks": {"E": r"(?:que|cuanta|la) energia", "t": r"cuant[oa]s? (?:tiempo |horas )?(?:tarda|dura|tardara|durara|se tarda)|en cuanto tiempo|cuantas horas", "q": r"que capacidad"},
+        "given": (), "never": r"rendimiento|%|perdidas|en serie|en paralelo|interna"}),
+    ("velocidad_limite", r"(?=.*(?:paracaid|gota|cae))(?=.*(?:velocidad (?:constante|limite|terminal)))", {
+        "cues": {"m": r"#", "v": r"#", "b": r"$^", "F": r"$^", "Pa": r"$^"}, "asks": {"F": r"(?:fuerza|resistencia|rozamiento) (?:del|con el|de) (?:aire|rozamiento)|que fuerza", "Pa": r"potencia"}, "given": (_EARTH,), "never": r"viscos|densidad|coeficiente|area|seccion|radio|empuje|campo|carga"}),
+    ("dioptrias", r"(?=.*dioptria)(?=.*(?:lente|lupa))", {"cues": {"f": r"#", "P": r"#"}, "asks": {"P": r"(?:que|cuantas|la|cual es la) (?:potencia|dioptrias)", "f": r"(?:que|la|cual es la|su) (?:distancia )?focal"}, "defines": {},
+        "never": r"objeto|imagen|divergente|dos lentes|junt|radio|indice|miope|hipermetrope|gafas|ojo|persona"}),
+    ("gafas_de_miope", r"(?=.*(?:miope|\bve bien\b|\bver bien\b|\bve (?:nitid|clar)\w+))(?=.*(?:gafas|lente|lentilla|dioptria|corregir))", {
+        "cues": {"x": r"(?:hasta|mas alla de|a mas de|remoto[^@#]{0,20})[^@#]{0,14}#", "P": r"$^", "f": r"$^"}, "asks": {"P": r"gafas|dioptrias|potencia|que lentes?|corregir", "f": r"distancia focal"}, "never": r"desde|a partir|hipermetrop|presbicia|leer|punto proximo|cerca|entre"}),
+    ("moleculas_de_una_masa", r"(?=.*(?:cuant[ao]s (?:moleculas|moles)|numero de (?:moleculas|moles)))(?=.*\d ?(?:kg|g|mg)\b)", {
+        "cues": {"m": r"#", "Mm": r"#", "n": r"$^", "N": r"$^"}, "asks": {"N": r"moleculas", "n": r"\bmoles\b"},
+        "given": tuple((rf"\b(?:de|del) {w}\b", "Mm", mm, f"la masa molar {say}") for w, mm, say in (("agua", 18.015, "del agua (18,015 g/mol)"), ("(?:co2|dioxido de carbono)", 44.009, "del CO₂ (44,009 g/mol)"), ("(?:o2|oxigeno)", 31.998, "del O₂ (31,998 g/mol)"), ("(?:n2|nitrogeno)", 28.014, "del N₂ (28,014 g/mol)"))),
+        "never": r"presion|temperatura|volumen|litro|atm|°|mezcla|atomos|disolucion"}),
 )
 
 __all__ = ["EVERYDAY"]

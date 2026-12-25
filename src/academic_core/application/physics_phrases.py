@@ -345,6 +345,8 @@ _PER_METRE = re.compile(rf"\b({_NUM} ?(?:g|kg|N|Ω|V)) por metro\b(?! cuadrado| 
 _HALF = re.compile(r"\bmedi[oa] (litro|kilo|kilogramo|metro|kilómetro|kilometro|minuto|segundo|hora|tonelada|mol)\b", re.IGNORECASE)
 #: «3 pisos de 3 m» son 9 m, y «50 personas de 70 kg», 3500 kg
 _FLOORS = re.compile(rf"\b(\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez) (pisos|plantas|escalones|pelda[nñ]os|personas|cajas|sacos|ladrillos|pasajeros)((?: [a-zñáéíóú]+)?) de ({_NUM}) (cm|m|kg|metros|kilos)\b(?: cada un[oa])?", re.IGNORECASE)
+#: «contra otra igual»: la masa es la misma
+_SAME_AGAIN = re.compile(r"\b((?:contra|con|a) otr[oa](?: (?:bola|pelota|coche|vagón|vagon|bloque|cuerpo|carrito))?) (?:igual|idéntic[oa]|identic[oa]|de la misma masa)\b", re.IGNORECASE)
 _COUNT = {"dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10}
 
 
@@ -392,6 +394,8 @@ def _listed(text: str) -> str:
     if re.search(r"\b(?:sub|elev|levant)", D.fold(text)) and re.search(r"potencia|trabajo|energia", D.fold(text)):
         text = _FLOORS.sub(_all_of_them, text)
     text = _SHARED.sub(_each_with_its_unit, text)
+    if len(masses := re.findall(rf"(?<![\w,.])({_NUM} ?(?:kg|g|t))\b", text)) == 1:
+        text = _SAME_AGAIN.sub(lambda m: f"{m[1]} de {masses[0]}", text)
     return _LIST.sub(lambda m: f": {m[2]} {m[1]} y {m[3]} {m[1]}", text)
 
 

@@ -46,7 +46,7 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
 
         trace = Trace()
         filas = ritmos_relacionados.calcula(peticion.entrada, trace)
-        return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "moviendo la letra un poco, sin derivar", ""))
+        return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "moviendo la letra un poco a cada lado, sin derivar", ""))
     expr = _expresion_de(peticion.entrada, "expr", "expresion", "f")
     entrada = peticion.entrada
     variables = entrada.get("var") if isinstance(entrada, dict) else None

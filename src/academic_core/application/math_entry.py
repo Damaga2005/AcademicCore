@@ -26,6 +26,7 @@ LABELS = {
     "consulta": "Pregunta", "familia": "Familia", "generadores": "Generadores", "parametro": "Parámetro", "lambda": "λ", "mu": "μ", "omega": "ω", "simular": "Pasos simulados", "dato": "Lo que se sabe", "cuadrante": "Cuadrante", "factor": "Por cuánto se multiplica", "cada": "Cada cuánto tiempo", "clientes": "Clientes", "muestras": "Muestras", "grado": "Grado", "inicial": "Inicial", "final": "Final",
     "coef": "Coeficiente", "puntos": "Puntos", "restos": "Restos", "modulos": "Módulos", "conjunto": "Desigualdades", "dimensiones": "Unidades", "topologia": "Conexión", "componentes": "Componentes", "tiempo": "Tiempo", "numero": "Número", "precision": "Precisión", "base": "Base", "ranurado": "Ranurado",
     "medidas": "Medidas", "error": "Error", "comandos": "Órdenes", "capas": "Capas", "pasos": "Pasos", "variante": "Variante", "densidad": "Densidad", "potencial": "Potencial", "f_arriba": "u en el lado de arriba", "k": "k", "n": "n", "simplificado": "Simplificado", "porcentajes": "Porcentajes", "dep": "Variable dependiente",
+    "magnitudes": "Las cantidades, con una letra", "sabe": "Se sabe cómo cambia", "ritmo": "Lo que cambia por unidad de tiempo", "ahora": "En ese momento", "nombre": "Cómo se llama", "unidad": "Unidad",
 }
 _NUMBER = re.compile(r"[-−+]?\d+(?:[.]\d+)?(?:[eE][-+]?\d+)?$")
 _WIDE = frozenset({"expr", "integrando", "ecuacion", "codigo", "texto", "formula", "certificado"})

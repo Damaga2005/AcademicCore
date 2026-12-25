@@ -11,7 +11,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast as A
-from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales, mvexpr_parser, mvexpr_presentacion, mvexpr_valor_exacto, mvexpr_walk
+from academic_core.domain.circuits.mathlab import derive_mv, mvexpr_evaluacion_especiales, mvexpr_parser, mvexpr_presentacion, mvexpr_valor_exacto, mvexpr_walk
 from academic_core.domain.circuits.mathlab.cuasipolinomios import limpio
 from academic_core.domain.circuits.mathlab.derive_mv import derivada_directa
 from academic_core.domain.circuits.mathlab.fraccion_de_pi import una_vez
@@ -64,12 +64,15 @@ def calcula(entrada: dict, trace: Trace) -> dict[str, str]:
             raise C.error("BAD_INPUT", f"no se ha escrito «{nombre}» con la letra {letra}")
     if sobra := set().union(*(mvexpr_walk.variables(e) for e in f.values())) - {letra}:
         raise C.error("BAD_INPUT", f"todo tiene que ir con la letra {letra}; sobra {', '.join(sorted(sobra))}")
+    from academic_core.domain.circuits.mathlab import calculadoras_base
+
     ritmo = _lee(entrada.get("ritmo"), "lo deprisa que cambia lo que se sabe")
     d = {k: _hecho(derivada_directa(e, letra)) for k, e in f.items()}
     trace.metodo("ritmos.cadena", f"Todo se escribe con {letra}, y se deriva respecto del tiempo", why="si dos cantidades dependen de la misma letra, la regla de la cadena une lo deprisa que cambian")
     for k in dict.fromkeys((sabe, pide)):
         if k != letra:
-            trace.regla("ritmos.derivada", f"{k} = {_p(f[k])}, así que {k}′ = ({_p(d[k])})·{letra}′")
+            vista = exactos(calculadoras_base._presentable(derive_mv.differentiate(f[k], letra), Trace())) if "√" in _p(d[k]) else d[k]        # −x/√(25 − x²), sin la raíz arriba
+            trace.regla("ritmos.derivada", f"{k} = {_p(f[k])}, así que {k}′ = ({_p(vista)})·{letra}′")
     ahora = entrada.get("ahora")
     fijas = not (mvexpr_walk.variables(d[sabe]) | mvexpr_walk.variables(d[pide]))
     if isinstance(ahora, dict) and len(ahora) == 1:
@@ -102,7 +105,7 @@ def calcula(entrada: dict, trace: Trace) -> dict[str, str]:
     n, r = _vale(sale, letra, x), _vale(ritmo, letra, x)
     if abs(n * sube[sabe] - r * sube[pide]) > 1e-6 * (abs(r * sube[pide]) + 1e-300):
         raise C.error("DISCREPANT", "al mover la letra un poco, las cantidades no cambian así de deprisa")
-    trace.verificacion("ritmos.numeros", f"moviendo {letra} un poco a cada lado, {sabe} y {pide} cambian en esa proporción")
+    trace.verificacion("ritmos.numeros", f"moviendo {letra} un poco a cada lado se ve lo mismo: los cambios de {sabe} y de {pide} guardan esa proporción")
     unidad = str(entrada.get("unidad") or "")
     q = mvexpr_valor_exacto.exact_value(sale)
     corto = f"{n:.6g}".replace(".", ",").replace("-", "−")

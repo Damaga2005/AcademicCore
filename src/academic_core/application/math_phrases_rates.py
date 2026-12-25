@@ -204,13 +204,40 @@ def _lamp(t: str) -> list[Guess]:
     return _entry("x", {"s": f"{person / (high - person)}*x"}, "x", units.rate(r)[0], None, "s", "la sombra", units.of(1), "Triángulos semejantes: s es lo que mide la sombra y x, la distancia a la farola")
 
 
+def _watched(t: str) -> list[Guess]:
+    """Un globo que sube en vertical y alguien que lo mira desde el suelo: d² = D² + h²."""
+    if not re.search(r"\b(?:observador|persona|camara|alguien|espectador)\w*\b", t) or not (p := _parts(t)):
+        return []
+    told, asked, r, lengths = p
+    before, _, when = asked.partition(" cuando ")
+    if not re.search(r"\b(?:asciende|sube|se eleva|despega)\b", told) or not re.search(r"\bvertical\w*", told) or not when or len(lengths) != 2 or any(m["e"] for m in lengths) or r["l"] or r["e"]:
+        return []
+    if not re.search(r"\b(?:se aleja|distancia|separa\w*)\b", before) or not re.search(r"\b(?:altura|alto|sube|ha subido|del suelo)\b", when) or not t.rindex(when) <= lengths[1].start():
+        return []
+    units = _Units(r["u"], r["t"])
+    away, high = (units.length(m) for m in lengths)
+    return _entry("h", {"d": f"sqrt({away * away}+h^2)"}, "h", units.rate(r)[0], ("h", high), "d", "la distancia al observador", units.of(1), "Un triángulo rectángulo: h es la altura, y d, la distancia en línea recta")
+
+
+def _apart(t: str) -> list[Guess]:
+    """Dos que salen a la vez del mismo sitio en direcciones perpendiculares."""
+    v = [m for m in _RATE.finditer(t) if not m["l"] and not m["e"]]
+    ways = re.findall(r"\b(?:norte|sur|este|oeste)\b", t)
+    if not re.search(r"\bmismo (?:punto|sitio|lugar)\b|\bmisma ciudad\b", t) or not re.search(r"\b(?:a que velocidad|con que (?:rapidez|velocidad)|a que ritmo)\b.*\b(?:separ|alej)\w*|\bdistancia entre\b", t) or len(v) != 2 or len({(m["u"], m["t"]) for m in v}) != 1:
+        return []
+    if len(ways) != 2 or (ways[0] in ("norte", "sur")) == (ways[1] in ("norte", "sur")) or re.search(r"\b(?:mas tarde|despues|antes)\b", t):
+        return []
+    a, b = (_number(m["n"]) for m in v)
+    return [Guess("simplificar", f"sqrt(({a})^2+({b})^2)", f"En {v[0]['u']}/{_Units(v[0]['u'], v[0]['t']).time}: van en ángulo recto, así que cada unidad de tiempo se separan la hipotenusa; siempre lo mismo")]
+
+
 def rates(raw: str) -> list[Guess]:
     if len(raw) > 500 or re.search(r"\d\.\d{3}(?!\d)", raw):
         return []
     t = _flat(raw)
     if not _ASK.search(t):
         return []
-    for read in (_ladder, _lamp, _tank, _bodies):
+    for read in (_apart, _watched, _ladder, _lamp, _tank, _bodies):
         if found := read(t):
             return found
     return []

@@ -48,7 +48,7 @@ _ORDER = {"primera": 1, "segunda": 2, "tercera": 3, "cuarta": 4, "quinta": 5, "s
 
 def _until(t: str) -> list[Guess]:
     """«Se lanza un dado hasta que sale un 6. ¿Probabilidad de necesitar más de 3 tiradas?»: una geométrica."""
-    m = re.search(rf"(?:\b(?:lanza|tira|lanzamos|tiramos)\w* )?(?:un |una )?\b(?P<w>moneda|dado)(?: (?!hasta)\w+){{0,3}}?(?: al aire)? hasta (?:que (?:sale|salga|sea|aparece|aparezca)|sacar|obtener|conseguir) (?:(?:la )?primera )?(?:un |una )?(?P<x>cara|cruz|par|impar|[1-6]|uno|dos|tres|cuatro|cinco|seis)\b", t)
+    m = re.search(r"(?:\b(?:lanza|tira|lanzamos|tiramos)\w* )?(?:un |una )?\b(?P<w>moneda|dado)(?: (?!hasta)\w+){0,3}?(?: al aire)? hasta (?:que (?:sale|salga|sea|aparece|aparezca)|sacar|obtener|conseguir) (?:(?:la )?primera )?(?:un |una )?(?P<x>cara|cruz|par|impar|[1-6]|uno|dos|tres|cuatro|cinco|seis)\b", t)
     if not m or (m["w"] == "moneda") != (m["x"] in ("cara", "cruz")):
         return []
     p = "1/2" if m["x"] in ("cara", "cruz", "par", "impar") else "1/6"
