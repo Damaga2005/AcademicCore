@@ -185,10 +185,11 @@ PageFlick {
                     }
                 }
                 Row {
+                    width: parent.width
                     visible: root.v.questions > 0
                     spacing: 8
                     AcSwitch { objectName: "quizSwitch"; anchors.verticalCenter: parent.verticalCenter; text: "Preguntarme antes de cada cambio"; on: root.v.quiz; onClicked: turn.setQuiz(!root.v.quiz) }
-                    AcText { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.secondary; text: "Preguntarme antes de cada cambio" }
+                    AcText { width: parent.width - 44; wrapMode: Text.WordWrap; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.secondary; text: "Preguntarme antes de cada cambio" }
                 }
                 Words { objectName: "score"; visible: root.v.answered > 0; font.pixelSize: 12; text: "Aciertos: " + root.v.good + " de " + root.v.answered + " contestadas" }
                 Flow {

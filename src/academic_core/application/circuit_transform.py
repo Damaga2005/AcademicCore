@@ -32,6 +32,7 @@ MODES = {
     "thevenin": ("Thévenin y Norton", "Todo lo que hay detrás de dos bornes, visto como una fuente y una resistencia"),
     "dos_puertos": ("Dos puertos", "La red vista desde fuera: cuatro números entre la entrada y la salida"),
     "diodo_tramos": ("Diodo por tramos", "Se supone el estado de cada diodo, se resuelve y se comprueba si la suposición se cumple"),
+    "bjt_clase": ("Modelo de clase", "Con V_BE = 0,7 V y β: se supone cómo está cada transistor, se resuelve y se comprueba"),
 }
 #: lo que se contesta en «Antes de verlo»
 ANSWERS = {"open": "Se queda abierto", "short": "Se convierte en un cable", "source": "Se cambia por una fuente",
@@ -88,7 +89,8 @@ def modes(r: Rig) -> list[dict]:
     only_diodes = any(x.kind == "D" for x in r.lines) and not any(x.kind in "QMJ" for x in r.lines)
     on = {"continua": r.storage, "transitorio": r.storage, "pequena_senal": r.nonlinear and alive, "media_banda": alive and (r.storage or r.nonlinear),
           "fasores": not r.nonlinear or alive, "laplace_simbolico": r.storage and not r.nonlinear, "thevenin": not r.nonlinear,
-          "dos_puertos": len(r.nodes) > 1 and (not r.nonlinear or alive), "diodo_tramos": only_diodes}
+          "dos_puertos": len(r.nodes) > 1 and (not r.nonlinear or alive), "diodo_tramos": only_diodes,
+          "bjt_clase": any(x.kind == "Q" for x in r.lines) and not any(x.kind in "MJ" for x in r.lines)}
     return [{"id": k, "text": MODES[k][0]} for k in MODES if on[k]]
 
 
@@ -314,6 +316,9 @@ class _Teller:
                 x.tail = same.tail
             elif x.kind == "G" and value is not None:        # el motor la guarda con el signo contrario
                 x.nodes, x.tail = x.nodes[::-1], " ".join([*x.tail.split()[:2], G.written(value.to_base(), 8)])
+            elif x.kind == "F" and value is not None:        # también con el signo contrario; la fuente que la manda aquí se llama de otra forma
+                gain = value.to_base()
+                x.nodes, x.tail = x.nodes[::-1] if gain > 0 else x.nodes, f"{self.ref(x.tail.split()[0])} {G.written(abs(gain), 8)}"
             elif x.kind in "RCLVI" and value is not None:
                 x.tail = G.written(value.to_base(), 8)
                 x.nodes = x.nodes[::-1] if x.kind == "I" and same is None and value.value < 0 else x.nodes
@@ -835,8 +840,13 @@ def _judge(r: Rig, states: dict) -> tuple[list[dict], list[K.Line], dict]:
     return out, lines, _no_ground(run.data["volts"])
 
 
+def _class_model(t: _Teller) -> None:
+    from academic_core.application.circuit_class_model import tell
+    tell(t)
+
+
 _MAKE = {"continua": _story(_dc), "transitorio": _story(_instant), "pequena_senal": _story(_small), "media_banda": _story(_band),
          "fasores": _story(_phasors), "laplace_simbolico": _story(_laplace), "thevenin": _story(_thevenin), "dos_puertos": _story(_two_port),
-         "diodo_tramos": _story(_diodes)}
+         "diodo_tramos": _story(_diodes), "bjt_clase": _story(_class_model)}
 
 __all__ = ["ANSWERS", "MODES", "STATES", "TWO_PORT", "Step", "Story", "first_mode", "modes", "polar", "transform"]

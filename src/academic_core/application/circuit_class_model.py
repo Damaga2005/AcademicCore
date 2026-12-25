@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: MIT
+"""«Transformar» › «Modelo de clase»: los transistores con V_BE = 0,7 V, β y V_CE,sat, y los diodos con su caída fija.
+
+Se supone el estado de cada pieza, se cambia por fuentes, se resuelve y se mira si la suposición se cumple. Las sustituciones,
+los números y las condiciones son de ``circuits.tramos_bjt``."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from fractions import Fraction
+
+from academic_core.application import circuit_rig as G
+from academic_core.application import circuit_sketch as K
+from academic_core.application.circuit_rig import RigError
+from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud, numero
+
+NAMES = {"CORTE": "cortado", "ACTIVA": "en activa", "SATURACION": "saturado", "ON": "conduce", "OFF": "cortado", "BRK": "en ruptura"}
+#: (clave, rótulo, unidad, de partida)
+NUMBERS = (("beta", "β", "", ""), ("vbe", "V_BE", "V", "0.7"), ("vce", "V_CE,sat", "V", "0.2"), ("vd", "V_D", "V", "0.7"))
+_MOST = 2000                                                               # combinaciones que se prueban sin esperar demasiado
+
+
+def _amount(v: Fraction | None, unit: str) -> str:
+    if v is None:
+        return "—"
+    d = G.Decimal(v.numerator) / G.Decimal(v.denominator)
+    return f"{numero(d)} V" if unit == "V" and G.Decimal("0.1") <= abs(d) < 1 else magnitud(d, unit)     # 0,7 V, no 700 mV
+
+
+def _fraction(text: str, what: str, zero: bool = False) -> Fraction:
+    v = G.number(text, what)
+    if v < 0 or (v == 0 and not zero):
+        raise RigError(f"{what} tiene que ser mayor que cero" if not zero else f"{what} no puede ser negativa")
+    return Fraction(v)
+
+
+def _quiet(t) -> list[K.Line]:
+    """El circuito en continua: sin condensadores y con las bobinas en corto."""
+    left = []
+    for x in t.r.lines:
+        if x.kind == "C":
+            t.add(f"{x.ref}: abierto", "En continua, por un condensador ya cargado no pasa corriente.", ref=x.ref, was="condensador", becomes="abierto", rule="TR-DC-1", sub={"kind": "open", "value": "abierto"}, quiz="open")
+        elif x.kind == "L":
+            t.add(f"{x.ref}: un cable", "En continua la corriente no cambia, y una bobina con corriente constante no tiene tensión.", ref=x.ref, was="bobina", becomes="un cable", rule="TR-DC-2", sub={"kind": "short", "value": "cable"}, quiz="short")
+            left.append(replace(x, ref=f"V_{x.ref}", kind="V", tail="0"))
+        else:
+            left.append(x)
+    alive = [x for x in left if not (x.kind == "V" and "ac" in x.tail.lower().split() and _alone(x, left))]    # la señal, si solo la unía un condensador
+    return alive
+
+
+def _alone(x: K.Line, lines: list[K.Line]) -> bool:
+    return any(not K.is_ground(n) and sum(n in y.nodes for y in lines) == 1 for n in x.nodes)
+
+
+def _models(t, circuit, renamed: dict) -> dict:
+    """Los modelos con lo escrito; β, si no se escribe, la de cada transistor."""
+    from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+    from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos
+    asked = {k: str(t.asked.get(k, "") or start) for k, _n, _u, start in NUMBERS}
+    vbe, vce, vd = (_fraction(asked[k], n, True) for k, n in (("vbe", "V_BE"), ("vce", "V_CE,sat"), ("vd", "V_D")))
+    if vce > vbe:
+        raise RigError("V_CE,sat tiene que ser menor que V_BE")
+    beta = _fraction(asked["beta"], "β") if asked["beta"] else None
+    out, betas = {}, {}
+    for c in circuit.components:
+        kind, ref = c.type.upper(), c.ref
+        if kind == "Q":
+            betas[t.ref(ref)] = beta or Fraction(c.parameters["Bf"].value)
+            out[ref] = ModeloBJTTramos(ref, beta=betas[t.ref(ref)], vbe_on=vbe, vce_sat=vce, polaridad=c.parameters["polarity"])
+        elif kind == "D":
+            bv = (c.metadata.get("spice_model") or {}).get("BV")               # la nominal; el motor guarda otra, corregida para la exponencial
+            out[ref] = ModeloDiodo(ref, kind="ZENER", vgamma=vd, vz=_fraction(bv, "BV")) if bv else ModeloDiodo(ref, kind="VGAMMA", vgamma=vd) if vd else ModeloDiodo(ref, kind="IDEAL", vgamma=Fraction(0))
+    diodes = any(x.kind == "D" for x in t.r.lines)
+    t.story.choices["numbers"] = [{"id": k, "name": n, "unit": u} for k, n, u, _s in NUMBERS if k != "vd" or diodes]
+    t.story.choices["beta"] = "" if beta else "Con β en blanco se usa la del modelo: " + ", ".join(f"{r}, {numero(G.Decimal(b.numerator) / G.Decimal(b.denominator))}" for r, b in betas.items()) + "."
+    t.story.asked |= asked
+    return out
+
+
+def _need(said: str, model, state: str, value: Fraction | None) -> tuple[str, str]:
+    """(lo que sale, lo que tiene que cumplir), con palabras de clase."""
+    def back(limit) -> Fraction | None:
+        return None if value is None else Fraction(limit) - value
+    if said == "I_B":
+        return f"I_B = {_amount(value, 'A')}", "I_B ≥ 0"
+    if said == "I_C":
+        return f"I_C = {_amount(value, 'A')}", "I_C ≥ 0"
+    if said.startswith("V_CE"):
+        v = None if value is None else value + Fraction(model.vce_sat)
+        return f"V_CE = {_amount(v, 'V')}", f"V_CE ≥ {_amount(Fraction(model.vce_sat), 'V')}"
+    if said.startswith("V_BE"):
+        return f"V_BE = {_amount(back(model.vbe_on), 'V')}", f"V_BE ≤ {_amount(Fraction(model.vbe_on), 'V')}"
+    if said.startswith("V_BC"):
+        return f"V_BC = {_amount(back(model.vbc_umbral), 'V')}", f"V_BC ≤ {_amount(model.vbc_umbral, 'V')}"
+    if said.startswith("β"):
+        return f"β·I_B − I_C = {_amount(value, 'A')}", "I_C ≤ β·I_B"
+    if said.startswith("Vγ"):
+        return f"V = {_amount(back(model.vgamma), 'V')}", f"V ≤ {_amount(Fraction(model.vgamma), 'V')}"
+    if said.startswith("V(A)"):
+        return f"V = {_amount(None if value is None else value - model.vz, 'V')}", f"V ≥ −{_amount(Fraction(model.vz), 'V')}"
+    return (f"I = {_amount(value, 'A')}", "I ≥ 0") if state == "ON" else (f"I inversa = {_amount(value, 'A')}", "I inversa ≥ 0")
+
+
+def _swap(t, ref: str, model, state: str) -> None:
+    """Cuenta por qué se cambia la pieza en ese estado."""
+    if hasattr(model, "beta"):
+        p, vbe, vce = model.polaridad == "PNP", _amount(Fraction(model.vbe_on), "V"), _amount(Fraction(model.vce_sat), "V")
+        be, ce = ("V_EB", "V_EC") if p else ("V_BE", "V_CE")
+        gain = f"{numero(G.Decimal(model.beta.numerator) / G.Decimal(model.beta.denominator))}·I_B"
+        sub = {"kind": "model", "form": {"CORTE": "cut", "ACTIVA": "active", "SATURACION": "sat"}[state], "vbe": vbe, "vce": vce, "gain": gain, "p": p}
+        text, why = {"CORTE": ("tres terminales sueltos", "Se supone cortado: la unión de emisor no llega a conducir y no pasa ninguna corriente."),
+                     "ACTIVA": (f"{be} = {vbe} e I_C = {gain}", "Se supone en activa: la unión de emisor conduce con su caída de siempre y el colector lleva β veces la corriente de base."),
+                     "SATURACION": (f"{be} = {vbe} y {ce} = {vce}", "Se supone saturado: conducen las dos uniones. El colector ya no sigue a la base: su corriente la pone el circuito.")}[state]
+        t.add(f"{ref}: {NAMES[state]}", why, ref=ref, was="transistor bipolar", becomes=text, rule="TR-PW-2", sub=sub)
+        return
+    drop = _amount(Fraction(model.vgamma), "V")
+    sub, text, why = {"ON": ({"kind": "two", "as": "V", "name": f"V_D ({ref})", "value": drop}, f"una fuente de {drop}", "Se supone que conduce: en conducción cae siempre casi lo mismo."),
+                      "OFF": ({"kind": "open", "value": "cortado"}, "abierto", "Se supone cortado: no deja pasar corriente."),
+                      "BRK": ({"kind": "two", "as": "V", "name": f"−V_Z ({ref})", "value": f"−{_amount(Fraction(model.vz), 'V')}"}, f"una fuente de {_amount(Fraction(model.vz), 'V')} al revés", "Se supone en ruptura: el zéner mantiene su tensión en inversa.")}[state]
+    t.add(f"{ref}: {NAMES[state]}", why, ref=ref, was="diodo", becomes=text, rule="TR-PW-2", sub=sub)
+
+
+def tell(t) -> None:
+    from academic_core.application.circuit_transform import Step, _rows_of
+    from academic_core.domain.circuits.circuits.tramos import ModeloInconsistente, _estados_de
+    from academic_core.domain.circuits.circuits.tramos_bjt import estados_bjt, prueba_estado, solve_piecewise_bjt
+    lines = _quiet(t)
+    t.rig = G.load(t.r, [], text=K.write(lines, t.r.extra))
+    t.back = {v.upper(): k for k, v in t.rig.renamed.items()}
+    circuit = t.rig.circuit
+    models = _models(t, circuit, t.rig.renamed)
+    states = {t.ref(r): (estados_bjt(m) if hasattr(m, "beta") else _estados_de(m)) for r, m in models.items()}
+    t.story.choices["pieces"] = [{"ref": r, "rows": [{"id": "", "text": "Que lo busque"}, *({"id": s, "text": NAMES[s][0].upper() + NAMES[s][1:]} for s in there)]} for r, there in states.items()]
+    chosen = {r: s for r, s in (t.asked.get("states") or {}).items() if s in states.get(r, ())}
+    t.story.asked["chosen"] = chosen
+    many = 1
+    for there in states.values():
+        many *= len(there)
+    found = None
+    if set(chosen) != set(states):
+        if many > _MOST:
+            raise RigError(f"Hay {many} combinaciones de estados, demasiadas para probarlas todas: di tú cómo está cada pieza")
+        try:
+            found = solve_piecewise_bjt(circuit, models)
+        except ModeloInconsistente as exc:
+            raise RigError("Ninguna combinación de estados se cumple: con el colector y el emisor al revés haría falta la β inversa, o hay fuentes que se contradicen") from exc
+    guess = {t.ref(r): s for r, s in found.estados.items()} if found else {}
+    guess |= chosen
+    engine = {t.ref(r).upper(): r for r in models}
+    for r in states:
+        _swap(t, r, models[engine[r.upper()]], guess[r])
+    try:
+        tried = prueba_estado(circuit, models, {engine[r.upper()]: s for r, s in guess.items()})
+    except ModeloInconsistente as exc:
+        raise RigError("Con esa suposición el circuito no tiene solución: quedan fuentes enfrentadas o una parte al aire. Prueba otro estado") from exc
+    good = tried.vale
+    volts = {n: _amount(v, "V") for n, v in tried.tensiones.items() if not K.is_ground(n)}
+    t.story.steps.append(Step("Se resuelve y se comprueba", "Todo lo supuesto se cumple." if good else "Algo de lo supuesto no se cumple: hay que cambiar ese estado y repetir.", subs=dict(t.subs), volts=volts))
+    by_ref = {r.upper(): m for r, m in models.items()}
+    rows = []
+    for r, said, value in tried.condiciones:
+        out, need = _need(said, by_ref[r], tried.estados[r], value)
+        if getattr(by_ref[r], "polaridad", "") == "PNP":
+            out, need = (x.replace("V_CE", "V_EC").replace("V_BE", "V_EB").replace("V_BC", "V_CB") for x in (out, need))
+        rows.append([t.ref(r), NAMES[tried.estados[r]], out, need, "—" if value is None else "✓ se cumple" if value >= 0 else "✗ no se cumple"])
+    tables = [{"title": "¿Se cumple lo supuesto?", "heads": ["", "Supuesto", "Sale", "Tiene que ser", ""], "rows": rows},
+              {"title": "Punto de trabajo" if good else "Lo que saldría", "heads": ["", "I_B", "I_C", "V_BE", "V_CE"],
+               "rows": [[t.ref(r), _amount(q.ib, "A"), _amount(q.ic, "A"), _amount(q.vbe, "V"), _amount(q.vce, "V")] for r, q in tried.bjt.items()]}]
+    if any(m.polaridad == "PNP" for m in models.values() if hasattr(m, "beta")):
+        t.story.notes.append("En los PNP, las tensiones de la tabla son V_EB y V_EC, y las corrientes, las que salen por la base y el colector.")
+    if found and found.alternativas:
+        t.story.notes.append("Hay más de una combinación de estados que se cumple: el circuito tiene varios puntos de trabajo, y se enseña uno.")
+    if found and good and not chosen:
+        t.story.notes.append("El estado de cada pieza se ha elegido probando combinaciones hasta dar con la que se cumple.")
+    if good:
+        try:
+            real = _rows_of(t.r.after)
+            near = [[n, volts[n], magnitud(G.Decimal(str(v)) if not isinstance(v, str) else v, "V") if not isinstance(v, str) else v] for n, v in real["volts"].items() if n in volts]
+            tables.append({"title": "Con las ecuaciones exponenciales", "heads": ["Nodo", "Modelo de clase", "Exponencial"], "rows": near})
+        except RigError:
+            pass
+    t.story.result = {"tables": tables, "ok": good}
+    for r, there in tried.sustitutas.items():
+        ref = t.ref(r)
+        for role, name in there.items():
+            spice, shown = {"v": (f"V_{ref}", f"V_D ({ref})"), "vb": (f"Vbe_{ref}", f"V_BE ({ref})"), "vc": (f"Vce_{ref}", f"V_CE ({ref})"), "f": (f"F_{ref}", f"β·I_B ({ref})")}[role]
+            t.name(name, spice, shown)
+    t.final(tried.equivalente)
+    t.story.checked = (f"Probadas las {many} combinaciones de estados: solo se cumple esta" if found and not found.alternativas and not chosen else "Las condiciones de cada estado, calculadas por el motor") if good else ""
+
+
+__all__ = ["NAMES", "NUMBERS", "tell"]

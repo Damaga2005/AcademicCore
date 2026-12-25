@@ -911,6 +911,53 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
                              reparto_indeterminado=indet)
 
 
+@dataclass(frozen=True)
+class PruebaEstado:
+    """Lo que sale al suponer un estado, valga o no: el paso «supongo y compruebo» de clase."""
+
+    estados: dict
+    #: ``(elemento, descripción, holgura)``: el estado vale si todas son ≥ 0; ``None``: no se puede mirar
+    condiciones: tuple
+    bjt: dict
+    diodos: dict
+    tensiones: dict
+    #: el circuito lineal del estado y las fuentes que hacen de cada elemento
+    equivalente: Circuit
+    sustitutas: dict
+
+    @property
+    def vale(self) -> bool:
+        return all(h is not None and h >= 0 for _r, _d, h in self.condiciones)
+
+
+def prueba_estado(circuito: Circuit, modelos: dict, estado: dict) -> PruebaEstado:
+    """Resuelve el circuito con el ``estado`` supuesto ``{ref: estado}`` y da cada condición con
+    su holgura. No dice qué estado es el bueno (eso es :func:`solve_piecewise_bjt`)."""
+    diodos, bjts, refs, listas = _clasifica(circuito, modelos)
+    est = {r.upper(): e for r, e in estado.items()}
+    if set(est) != set(refs):
+        raise EntradaInvalida(f"hay que suponer el estado de {', '.join(refs)}")
+    for r, posibles in zip(refs, listas):
+        if est[r] not in posibles:
+            raise EntradaInvalida(f"{r}: el estado es uno de {', '.join(posibles)}")
+    equiv, sust = _equivalente(circuito, diodos, bjts, est)
+    t, i = {}, {}
+    try:
+        inf = resolver_dc(equiv)
+        _kcl(equiv, inf)
+        t = {k: Fraction(v) for k, v in inf.solucion.tensiones.items()}
+        i = {k: Fraction(v) for k, v in inf.solucion.corrientes.items()}
+    except ModeloInconsistente:
+        raise
+    except Exception as exc:
+        # con todo cortado quedan nodos al aire: cada unión se mira por su puerto
+        if not all(e in ("OFF", "CORTE") for e in est.values()):
+            raise ModeloInconsistente(f"con ese estado el circuito no tiene solución única ({exc})", ()) from exc
+    lect_b, lect_d = _lee(circuito, diodos, bjts, est, equiv, sust, t, i)
+    return PruebaEstado(est, tuple(_holguras(circuito, diodos, bjts, est, equiv, sust, t, i)),
+                        lect_b, lect_d, t, equiv, sust)
+
+
 # --------------------------------------------------------------------------- #
 # Característica de transferencia exacta por tramos: V(salida) frente a la fuente
 # --------------------------------------------------------------------------- #
@@ -1785,7 +1832,7 @@ def caracteristica_bjt(circuito: Circuit, modelos: dict, fuente: str, salida: st
 
 __all__ = ["ModeloBJTTramos", "LecturaBJT", "SolucionTramosBJT", "solve_piecewise_bjt",
            "BalancePotencias", "ConsumoEstatico", "consumo_estatico", "FanOut", "fan_out",
-           "TramoBJT", "CaracteristicaBJT", "caracteristica_bjt", "NivelesLogicos",
+           "PruebaEstado", "prueba_estado", "TramoBJT", "CaracteristicaBJT", "caracteristica_bjt", "NivelesLogicos",
            "niveles_logicos", "TablaVerdad", "tabla_verdad", "TOLERANCIA_NIVEL",
            "IntervalosRegiones", "intervalos_regiones", "TOLERANCIA_FRONTERA",
            "ESTADOS_BJT", "ESTADOS_BJT_CON_INVERSA", "estados_bjt", "TOPE_COMBINACIONES", "TOLERANCIA_NO_LINEAL"]

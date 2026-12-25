@@ -278,6 +278,20 @@ def _model(pen: _Pen, part: Part, sub: dict, color: str, soft: str, style: str) 
     def two(kind: str, a: Point, b: Point, name: str, value: str) -> None:
         pins = {"1": (a[0] / G, a[1] / G), "2": (b[0] / G, b[1] / G)}
         _two(pen, Part("", kind, pins), color, soft or "card", name, value, style)
+    if sub["form"] in ("cut", "active", "sat"):                 # el modelo de clase, en continua
+        pen.line(at(0, half), at(end, half), stroke=color)
+        for spot, there, value in ((0, sub["form"] != "cut", sub.get("vbe", "")), (end, sub["form"] == "sat", sub.get("vce", ""))):
+            top = at(spot, 0 if spot == 0 else -half)
+            if there:
+                a, b = (at(spot, half), top) if sub.get("p") else (top, at(spot, half))
+                two("V", a, b, "", value)
+            elif spot and sub["form"] == "active":
+                a, b = (at(end, half), top) if sub.get("p") else (top, at(end, half))
+                two("F", a, b, "β·I_B", sub["gain"])
+            else:
+                for x in (top, at(spot, half)):
+                    pen.circle(*x, 3, color, 1.5, "card")
+        return
     if sub["form"] == "T":
         pen.line(at(0, 0), at(end, 0), stroke=color)
         two("G", at(end, -half), at(end, 0), sub["gain"], sub["gm"])
