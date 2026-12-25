@@ -67,15 +67,15 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-12 | `engineering/circuits`, `analysis`, `transform`, `lab`, `devices`, `analog`, `control`, `measurement`, `rf`, `power`, `calculators` | Resolver, simular y medir, transformar, laboratorio virtual, y un banco más sus calculadoras en cada tema | Subir una foto (CI-15), exámenes (CI-13), resto de CI-24 |
 | UI-13 | `engineering/aerospace` | Órbitas, maniobras, cobertura, balance de enlace | Nubes, centelleo y R0,01 piden descargar los mapas de la UIT (unos 820 MB) |
 
-**«Más cálculos»** (2026-12-25) está en las 24 pantallas de laboratorio: como apartado en Matemáticas, Física, Lógica digital y Aeroespacial, y plegado al pie en los demás. Enseña todo lo público de `academic_core.domain` que es de un laboratorio, y 11 servicios de `application/` que ninguna pantalla nueva usaba (`EXTRA`, en `tools/engine_index.py`): 1 333 módulos y 12 336 piezas (funciones, objetos que crear, y lo que se hace con ellos), con buscador, formulario, resultado, «Copiar» y «Al documento…». Qué módulo va a qué pantalla lo dice `AREAS`, en `application/engine_run.py`.
+**«Más cálculos»** (2026-12-25) está en las 24 pantallas de laboratorio: como apartado en Matemáticas, Física, Lógica digital y Aeroespacial, y plegado al pie en los demás. Enseña todo lo público de `academic_core.domain` que es de un laboratorio, y 12 servicios de `application/` que ninguna pantalla nueva usaba (`EXTRA`, en `tools/engine_index.py`): 1 334 módulos y 12 343 piezas (funciones, objetos que crear, y lo que se hace con ellos), con buscador, formulario, resultado, «Copiar» y «Al documento…». Qué módulo va a qué pantalla lo dice `AREAS`, en `application/engine_run.py`.
 
 Sus límites:
 
 - «Conectado» quiere decir que se puede usar desde la app, no que tenga una pantalla cuidada. El resultado sale con el sello «Sin comprobar».
 - Unas 3 960 piezas se llaman con lo que dicen de sí mismas; las demás, con su nombre de dentro del código, a veces en inglés.
-- Solo 2 877 traen un ejemplo resuelto, sacado de las pruebas. De las otras no se ha comprobado que se puedan rellenar a mano: algunas piden objetos que solo dan otras funciones.
+- Solo 2 881 traen un ejemplo resuelto, sacado de las pruebas. Las demás no se han probado una a una. Sí se comprueba que los objetos que piden los da otra función a la que se llega desde la app; fallan 13 piezas internas.
 - Fuera, a propósito: los avisos de error, las tres funciones que abren o guardan un WAV por su ruta (eso se hace en «Escuchar») y lo de asignaturas, notas, calendario y biblioteca, que no es de un laboratorio y tiene sus pantallas.
-- Servicios de `application/` que siguen sin salir en la app nueva: `simulacion_cola`, `simulacion_contraste` y `simulacion_maestria` (la cola de simulaciones y el contraste con ngspice), `digital_externos` (llama a programas de fuera), `explain_service` y `nota_final`.
+- Servicios de `application/` que siguen sin salir en la app nueva: `simulacion_cola`, `simulacion_contraste` y `simulacion_maestria` (la cola de simulaciones y el contraste con ngspice), `digital_externos` (llama a programas de fuera) y `explain_service`.
 
 Lógica digital, por apartados:
 

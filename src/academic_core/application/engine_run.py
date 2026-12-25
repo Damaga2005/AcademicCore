@@ -52,7 +52,7 @@ AREAS = (
     ("engineering/circuits", "circuitos", r"^circuits|^execution"),
 )
 #: los servicios, por cómo empieza su nombre
-_OF_SERVICES = {"aero": "engineering/aerospace", "circuits": "engineering/circuits", "explain": "engineering/circuits", "digital": "engineering/digital-logic", "mathlab": "learn/math", "signals": "engineering/signals"}
+_OF_SERVICES = {"aero": "engineering/aerospace", "circuits": "engineering/circuits", "explain": "engineering/circuits", "digital": "engineering/digital-logic", "mathlab": "learn/math", "nota": "engineering/calculators", "signals": "engineering/signals"}
 _PATTERNS = tuple((key, re.compile(how)) for key, _t, how in AREAS)
 KINDS = {"f": "función", "o": "objeto", "a": "acción", "p": "dato de un objeto"}
 _WORDS = {"num": "número", "int": "entero", "text": "texto", "list": "lista, separada por ;", "table": "filas separadas por ; y números por espacios", "dict": "nombre = valor; …", "fn": "función, como x^2+1", "any": "número, texto o lista",

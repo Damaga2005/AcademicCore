@@ -59,6 +59,20 @@ def test_everything_can_be_reached_and_has_a_form():
         assert all(r["options"] for r in rows if r["kind"] == "choice"), ident
 
 
+def test_what_a_calculation_asks_for_can_be_made():
+    """Quien pide un objeto lo tiene en otra función a la que se puede llegar. Las 13 excepciones son piezas internas, contadas."""
+    raw = {f"{m}:{i[0]}": i for m, x in E._modules().items() for i in x["items"]}
+    every, have = [E.entry(k) for k in raw], set()
+
+    def fits(e) -> bool:
+        return all(p.detail in V.READERS or p.detail in have for p in e.params if p.needed and p.kind == "object")
+
+    while more := {raw[e.id][4] for e in every if raw[e.id][4] and fits(e)} - have:
+        have |= more
+    lost = [e.id for e in every if not fits(e)]
+    assert len(lost) <= 13, lost
+
+
 def test_each_calculation_is_in_its_own_laboratory():
     """Por carpetas enteras del motor."""
     assert all(a["count"] for a in E.areas().values())
