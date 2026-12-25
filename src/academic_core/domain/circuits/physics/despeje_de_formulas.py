@@ -84,7 +84,24 @@ def _calcula(ident: str, funcion: Any, valores: dict[str, float]) -> float | Non
         x = funcion(*(_numero(k, valores) for k in sorted(letras)))
     except (ValueError, ZeroDivisionError, OverflowError, TypeError):
         return None
-    return None if isinstance(x, complex) else float(x)
+    if isinstance(x, complex):
+        return None
+    return None if _es_infinito(ident, funcion, valores, float(x)) else float(x)
+
+
+def _es_infinito(ident: str, funcion: Any, valores: dict[str, float], x: float) -> bool:
+    """Un número enorme que cambia del todo al mover un dato en la última cifra es un «dividido entre cero» que el redondeo ha tapado."""
+    if abs(x) <= 1e9 * max((abs(v) for v in valores.values()), default=0.0):
+        return False
+    letras, _e = _simbolos(ident)
+    for k, v in valores.items():
+        try:
+            y = funcion(*(_numero(n, {**valores, k: v * (1 + 1e-13)}) for n in sorted(letras)))
+        except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+            return True
+        if isinstance(y, complex) or abs(y - x) > 0.05 * abs(x):
+            return True
+    return False
 
 
 @lru_cache(maxsize=None)
@@ -234,7 +251,8 @@ def _seguir(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float,
             out += _seguir(tema, {**valores, letra: x}, (*pasos, (i, letra, expr)), holgura, choques)
         if salen or not _siempre(tema.ident, i, letra, valores):
             if not salen:
-                choques.append((len(pasos), f"ningún valor de {_en_minuscula(por_letra[letra].nombre)} cumple {_dicha(tema, i)}"))
+                lejos = "la imagen se forma en el infinito, porque el objeto está justo en el foco y los rayos salen paralelos: " if por_letra[letra].clave.startswith("distancia_imagen") else ""
+                choques.append((len(pasos), f"{lejos}ningún valor de {_en_minuscula(por_letra[letra].nombre)} cumple {_dicha(tema, i)}"))
             return out[:_MAX_RAMAS]
         # con estos datos esa fórmula se cumple valga lo que valga la letra: puede que otra sí la dé
     return [(valores, pasos)]

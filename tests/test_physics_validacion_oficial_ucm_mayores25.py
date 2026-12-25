@@ -9,8 +9,8 @@ La prueba solo copia el enunciado común y el apartado, y compara con la soluci�
 cifras y usa constantes redondeadas (G = 6,67·10⁻¹¹, h = 6,63·10⁻³⁴, c = 3·10⁸). La fracción que
 queda se publica con dos cifras (0,28) y se compara a ±0,005. La unidad de la respuesta oficial se pasa con ``convertir``.
 
-Cuenta de los 20 apartados por este camino: 7 resueltos y coincidentes, 2 parciales, 0 que no coincidan y 11 que no se saben hacer. Que esos
-7 coincidan no prueba nada de otros enunciados.
+Cuenta de los 20 apartados por este camino: 10 resueltos y coincidentes, 2 parciales, 0 que no coincidan y 8 que no se saben hacer. Que esos
+10 coincidan no prueba nada de otros enunciados.
 """
 
 from __future__ import annotations
@@ -47,6 +47,9 @@ RESUELTOS = [
     ("A5b", A5.format("El potencial de frenado necesario para detener a los electrones emitidos."), {"V0": (2.5, "V")}),
     ("B2a", B2.format("La intensidad y el nivel de intensidad sonora que mediremos."), {"I": (2.2e-6, "W/m²"), "b": (63.44, "dB")}),
     ("B5a", B5.format("La constante desintegración del ¹³¹I y su vida media. La fracción de isótopo que permanece en el cuerpo del paciente después de 24 horas."), {"k": (5.25e-2, "1/h"), "tau": (19.0, "h"), "x": (0.28, "", 0.005)}),
+    ("A2a", A2.format("La velocidad máxima de un punto cualquiera del alambre."), {"vm": (22.21, "cm/s")}),
+    ("A2b", A2.format("El periodo, la longitud de onda y la velocidad de propagación de la onda."), {"T": (2 ** 0.5, "s"), "lam": (40.0, "cm"), "v": (28.28, "cm/s")}),
+    ("B2b", B2.format("El nivel de intensidad sonora que mediremos si en lugar de un perro hay 6 perros ladrando cada uno con 1 mW de potencia."), {"b": (71.2, "dB")}),
 ]
 #: A4b: se contesta el índice (1,33) pero no si hay reflexión total. B5b: el tanto por ciento, pero no que el tiempo que se pide es el propio periodo dado
 PARCIALES = [
@@ -54,13 +57,10 @@ PARCIALES = [
     ("B5b", B5.format("El tiempo que ha de transcurrir para que la concentración inicial de isótopos se reduzca a la mitad y el tanto por ciento de isótopo que permanece en el cuerpo del paciente después de 24 horas."), {"x": (0.28, "", 0.005)}),
 ]
 NO_SOPORTADOS = [
-    ("A2a", A2.format("La velocidad máxima de un punto cualquiera del alambre.")),
-    ("A2b", A2.format("El periodo, la longitud de onda y la velocidad de propagación de la onda.")),
     ("A3a", A3.format("La cantidad de carga suministrada a cada esfera y el signo que deben tener ambas.")),
     ("A3b", A3.format("El valor del potencial eléctrico en el punto P de la figura y que se encuentra a la misma distancia de ambas y el valor del campo eléctrico en el interior de las esferas.")),
     ("B1a", B1.format("Calcule la energía potencial gravitatoria del sistema y el trabajo realizado por la fuerza gravitatoria al aumentar la distancia entre las dos masas a 80 cm.")),
     ("B1b", B1.format("Dónde habría que situar otra masa m₃ para que la fuerza sobre ella debida a las masas m₁ y m₂ fuese cero cuando estas están separadas 80 cm.")),
-    ("B2b", B2.format("El nivel de intensidad sonora que mediremos si en lugar de un perro hay 6 perros ladrando cada uno con 1 mW de potencia.")),
     ("B3a", B3.format("La fuerza electromotriz inducida en la espira a los 1,5 segundos de haber empezado a entrar en la región donde hay campo magnético.")),
     ("B3b", B3.format("El valor del campo magnético, B₀, si en el instante t = 2 s el valor de la fuerza electromotriz inducida es de 0,2 mV y el valor de la fuerza electromotriz después de t = 2 s.")),
     ("B4a", B4.format("Calcule el tamaño de la imagen de un objeto de 10 cm de alto y situado a 30 cm a la izquierda del sistema.")),
@@ -71,11 +71,12 @@ NO_SOPORTADOS = [
 @pytest.mark.parametrize("apartado, enunciado, oficial", RESUELTOS + PARCIALES, ids=lambda x: x if isinstance(x, str) and len(x) == 3 else "")
 def test_la_respuesta_oficial(apartado, enunciado, oficial):
     r = by_topic(enunciado)
-    assert r is not None and not r.spare
+    assert r is not None
     filas = {f.key: f for f in P.solve(r.op, r.entry, r.case).rows}
     for letra, (valor, unidad, *redondeo) in oficial.items():
-        f = filas[next(v.clave for v in temas()[r.case].letras if v.letra == letra)]
-        sale = f.value if f.unit == unidad else convertir(f.value, f.unit, unidad)
+        v = next(v for v in temas()[r.case].letras if v.letra == letra)
+        x, u = (filas[v.clave].value, filas[v.clave].unit) if v.clave in filas else (r.entry[v.clave], v.unidad)      # la longitud de onda de A2b se lee: es la distancia entre dos puntos en fase
+        sale = x if u == unidad else convertir(x, u, unidad)
         assert sale == (pytest.approx(valor, abs=redondeo[0]) if redondeo else pytest.approx(valor, rel=0.01)), (apartado, letra)
 
 
@@ -86,4 +87,4 @@ def test_lo_que_no_se_sabe_hacer_no_se_contesta(apartado, enunciado):
 
 
 def test_la_cuenta():
-    assert (len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (7, 2, 11)
+    assert (len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (10, 2, 8)

@@ -24,6 +24,17 @@ def halla(tema, **datos):
 
 
 CASOS = [
+    ("lente", dict(D=0.9, s=0.6), dict(f=0.2, M=-0.5)),
+    ("lente", dict(D=4, M=-3), dict(s=1, si=3, f=0.75)),
+    ("dos_lentes", dict(f1=0.1, f2=0.05, L=0.3, s1=0.2, y=0.01), dict(i1=0.2, s2=0.1, i2=0.1, y1=-0.01, y2=0.01, M=1)),
+    ("campo_alterno", dict(N=10, B=0.2, S=0.01, f=50, R=4), dict(E=2 * math.pi, Im=math.pi / 2)),
+    ("alternador", dict(N=10, B=0.2, S=0.01, f=50, R=4), dict(E=2 * math.pi, Im=math.pi / 2)),
+    ("dos_luces", dict(l1=400, V1=1.1, l2=500, V2=0.48), dict(h=E * 0.62 / (C / 400e-9 - C / 500e-9))),
+    ("actividad", dict(m=1e-6, Mm=226, T=5.05e10), dict(N=1e-3 / 226 * NA, A=math.log(2) / 5.05e10 * 1e-3 / 226 * NA)),
+    ("orbita", dict(M=6e24, R=6.4e6, h=6e5, m=100), dict(Ep=-G * 6e26 / 7e6, Ec=G * 3e26 / 7e6, Eo=G * 6e26 * (1 / 6.4e6 - 1 / 14e6), Ee=G * 3e26 / 7e6)),
+    ("solenoide", dict(N=1000, L=0.5, r=0.05, I=2), dict(B=4e-7 * math.pi * 4000, F=1000 * 4e-7 * math.pi * 4000 * math.pi * 0.0025)),
+    ("angulo_limite", dict(n1=1.5, n2=1, h=2), dict(R=2 * math.tan(math.asin(1 / 1.5)))),
+    ("haz_de_fotones", dict(P=2, lam=500, t=10), dict(Et=20, n=2 / (H * C / 500e-9))),
     ("mru", dict(v=20, d=1000), dict(t=50)),
     ("mrua", dict(v0=25, v=0, a=-5), dict(t=5, s=62.5)),
     ("mrua", dict(v0=20, a=0, s=30), dict(v=20, t=1.5)),
@@ -117,3 +128,10 @@ def test_lo_que_se_pide_sale_primero():
     letras = {v.letra: v.clave for v in temas()["ohm"].letras}
     s = P.solve(OP, {"tema": "ohm", **dict.fromkeys(letras.values()), letras["P"]: 60.0, letras["V"]: 230.0, "pide": letras["R"]}, "ohm")
     assert next(r for r in s.rows if not r.given).key == letras["R"]
+
+
+
+@pytest.mark.parametrize("tema, datos", [("lente", dict(f=0.1, s=0.1)), ("dos_lentes", dict(f1=0.1, f2=0.2, L=0.5, s1=0.15))])       # la segunda: 1/0,2 − 1/0,19999999999999996
+def test_una_imagen_en_el_infinito_se_dice(tema, datos):
+    with pytest.raises(ValidationError, match="infinito"):
+        halla(tema, **datos)

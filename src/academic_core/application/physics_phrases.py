@@ -27,17 +27,21 @@ _UMA = 1.66053906660e-27
 #: unidades que el motor no convierte
 _UNITS = {("uma", "kg"): _UMA, ("u", "kg"): _UMA, ("espiras", ""): 1.0, ("vueltas", ""): 1.0, ("J/g°C", "J/(kg·K)"): 1000.0, ("J/kg°C", "J/(kg·K)"): 1.0, ("J/(kg·°C)", "J/(kg·K)"): 1.0, ("J/(g·°C)", "J/(kg·K)"): 1000.0, ("cal/g°C", "J/(kg·K)"): 4184.0,
           ("J/g", "J/kg"): 1000.0, ("kJ/kg", "J/kg"): 1000.0, ("cal/g", "J/kg"): 4184.0, ("g/mol", "kg/mol"): 1e-3, ("1/°C", "1/K"): 1.0, ("°C⁻¹", "1/K"): 1.0, ("K⁻¹", "1/K"): 1.0, ("rpm", "Hz"): 1 / 60, ("vueltas/min", "Hz"): 1 / 60, ("vueltas/s", "Hz"): 1.0,
-          ("Bq", ""): 1.0, ("g", ""): 1.0, ("mg", ""): 1.0, ("kg", ""): 1.0, ("N·s", "N·s"): 1.0, ("N s", "N·s"): 1.0, ("Ω·m", "Ω·m"): 1.0, ("Ω·mm²/m", "Ω·m"): 1e-6}
+          ("uma", "g/mol"): 1.0, ("u", "g/mol"): 1.0, ("Bq", ""): 1.0, ("g", ""): 1.0, ("mg", ""): 1.0, ("kg", ""): 1.0, ("N·s", "N·s"): 1.0, ("N s", "N·s"): 1.0, ("Ω·m", "Ω·m"): 1.0, ("Ω·mm²/m", "Ω·m"): 1e-6}
 
 
+#: la masa o el radio de un astro con nombre
+_BODY = r"\b(?:masa|radio) (?:de(?:l| la)?) (?:tierra|luna|sol|marte|jupiter|venus|saturno|mercurio|urano|neptuno)\b.{0,14}#"
+#: con esto en el enunciado, un dato sin usar cambiaría la respuesta
+_SPOILS = r"(?<!sin )\brozamiento(?! desprec)|\bfriccion|\bviento|(?<!despreciando la )(?<!desprecia la )resistencia del aire(?! desprec)|\bfuerza (?:de @|constante|externa|media|horizontal)|\bempuj"
 _DATA = re.compile(r"\bDatos?\s*:\s*(.*)$", re.S)
 _LOW = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 _KNOWN = (("G", "G"), ("K", "K"), ("k", "K"), ("c", "c"), ("h", "hp"), ("e", "qe"), ("qe", "qe"), ("I0", "I0"), ("NA", "NA"), ("R", "Rg"), ("μ0", "mu0"), ("ε0", "eps0"), ("me", "me"))
-_MORE = re.compile(r"\s*(?:(u|uma|umas)\b|(?:1/|/)?\s*(?:1\s*/\s*)?(s|día|días|h|año|años|min)(?:⁻¹|\^-1)?\b|(?:vueltas|revoluciones) (?:por|cada|al) (?:minuto|segundo)|(fotones) (?:por|cada|al) segundo)")
+_MORE = re.compile(r"\s*(?:(u|uma|umas)\b|(?:1/|/)?\s*(?:1\s*/\s*)?(s|día|días|h|año|años|min)(?:⁻¹|\^-1)?\b|(?:vueltas|revoluciones) (?:por|cada|al) (?:minuto|segundo)|(fotones)(?: (?:por|cada|al) segundo| s⁻¹|/s))")
 _LONG = {"s": 1.0, "min": 60.0, "h": 3600.0, "dia": 86400.0, "dias": 86400.0, "ano": 31557600.0, "anos": 31557600.0}
 
 
-_ORDER = r"\b(?:calcul|hall|determin|obten|obtener|encuentr|averigu|dime|cuant[oa]s? |estim)"
+_ORDER = r"\b(?:calcul|hall|determin|obteng|(?<!para )obtener|encuentre\b|averigu|dime|cuant[oa]s? |estim)"
 
 
 @dataclass(frozen=True)
@@ -48,13 +52,16 @@ class Rule:
     asks: dict[str, str] = field(default_factory=dict, hash=False)      # letra → cómo se pregunta
     given: tuple[tuple[str, str, float, str], ...] = ()     # (palabras, letra, valor, cómo se dice)
     never: str = ""
+    defines: dict[str, str] = field(default_factory=dict, hash=False)   # letra → la cantidad que es ella por definición, aunque también se pida
+    told: tuple[str, ...] = ()                              # letras que no se suponen nunca: solo con sus palabras al lado
+    apart: str = ""                                         # cantidades que se dicen así no son de este tema
     turns: tuple[tuple[str, str], ...] = ()                 # (palabras, letra): dicho así, esa cantidad va en contra y es negativa
 
 
 def _value(a: D.Amount, v: Letra, topic: str) -> float | None:
     if a.unit == "%" and v.signo != "1":
         return None
-    if a.unit in ("Bq", "g", "mg", "kg") and v.unidad == "" and topic != "radiactividad":      # solo allí «cuánto queda» puede ir en gramos
+    if a.unit in ("Bq", "g", "mg", "kg") and v.unidad == "" and (topic != "radiactividad" or v.signo == "1"):      # solo allí «cuánto queda» puede ir en gramos
         return None
     if a.unit == "°" and v.unidad == "":                    # un ángulo no es un coeficiente
         return None
@@ -104,17 +111,39 @@ def _marked(text: str, found: list[D.Amount], i: int) -> str:
     return re.sub(r"\s+", " ", D.fold(whole[start:min(ends, default=len(whole))])).strip()
 
 
-def _place(rule: Rule, text: str, found: list[D.Amount], asked: list[str]) -> dict[str, tuple[int, float]] | None:
-    """Cada cantidad en su letra; ``None`` si alguna no encaja o no está claro dónde va."""
+def _place(rule: Rule, text: str, found: list[D.Amount], asked: list[str], spare: list[str] | None = None, aside: list[str] | None = None) -> dict[str, tuple[int, float]] | None:
+    """Cada cantidad en su letra; ``None`` si alguna no encaja o no está claro dónde va.
+
+    Con ``spare``, las que no son de ninguna magnitud del tema se apuntan ahí en vez de echarlo todo atrás."""
     letters = temas()[rule.topic].letras
     out: dict[str, tuple[int, float]] = {}
     rest = []
     for i, a in enumerate(found):
         fits = {v.letra: x for v in letters if (x := _value(a, v, rule.topic)) is not None and (a.unit or v.unidad == "")}
-        if not fits:
-            return None
-        named = [k for k in fits if a.sign and D.fold(a.sign) in {D.fold(k), D.fold(k).replace("_", "")}]
         near = _marked(text, found, i)
+        foreign = False
+        if re.search(r"(?:diametro.{0,12}#|#.{0,6}de diametro)", near) and not any("iámetro" in v.nombre for v in letters):
+            fits = {v.letra: fits[v.letra] / 2 for v in letters if v.letra in fits and v.nombre.startswith("Radio")}
+        if a.sign in ("x", "y", "z", "t") and a.sign not in fits or rule.apart and re.search(rule.apart, near):       # un punto o un instante de otro apartado
+            fits, foreign = {}, True
+        if re.search(_BODY, near):                          # «Masa de Júpiter» no es la del satélite del que se habla
+            fits = {k: x for k, x in fits.items() if re.search(rule.cues.get(k, "$^"), near) and rule.cues[k] != _MARK and k not in out}
+            foreign = not fits
+        if not fits:
+            if spare is None or a.unit == "°":             # un ángulo sin usar nunca es un dato de más
+                return None
+            spare.append(a.text)
+            if foreign and aside is not None:
+                aside.append(a.text)
+            continue
+        if one := next((k for k, how in rule.defines.items() if k in fits and k not in out and re.search(how, near)), None):
+            out[one] = (i, fits[one])
+            continue
+        if any(k in out and out[k][1] == x and re.search(rule.cues.get(k, "$^"), near) for k, x in fits.items()):       # el mismo dato, dicho dos veces
+            continue
+        named = [k for k in fits if a.sign and D.fold(a.sign) in {D.fold(k), D.fold(k).replace("_", "")}]
+        if not named and "_" in a.sign and a.sign.split("_")[0] in ("M", "R"):          # «R_T»
+            named = [k for k in fits if k == a.sign.split("_")[0] and k not in out]
         said = [k for k in named or fits if k not in out and (named or k not in asked and rule.cues.get(k, _MARK) != _MARK and re.search(rule.cues[k], near))]
         if said and not re.search(r"hasta (?:los |las )?#", near) and (one := said[0][:-1] + "1") != said[0] and said[0].endswith("2") and one in fits and one not in out and one not in asked and rule.cues.get(one) == _MARK:
             said = [one]                                    # sin un estado inicial no hay final
@@ -125,8 +154,12 @@ def _place(rule: Rule, text: str, found: list[D.Amount], asked: list[str]) -> di
             out[said[0]] = (i, fits[said[0]])
         else:
             rest.append((i, fits))
+    if [set(f) for _i, f in rest] == [{"M", "m"}] * 2 and rule.topic == "orbita":     # el que gira es el ligero
+        heavy, light = sorted(rest, key=lambda r: -r[1]["M"])
+        out |= {"M": (heavy[0], heavy[1]["M"]), "m": (light[0], light[1]["m"])}
+        rest = []
     for i, fits in rest:
-        free = [k for k in fits if k not in out and k not in asked]
+        free = [k for k in fits if k not in out and k not in asked and k not in rule.told]
         if len(twins := [k for k in free if k[-1] in "12" and k not in rule.cues]) == len([k for k in free if k not in rule.cues]) and twins and len({k[:-1] for k in twins}) == 1:
             out[twins[0]] = (i, fits[twins[0]])              # m₁ y m₂, en el orden en que se cuentan
             if len(twins) == 2 and re.search(rf"\b(?:dos|ambas|ambos|cada un[oa]|iguales)\b.{{0,40}}{_MARK}", _marked(text, found, i)) and sum(twins[0] in f for _n, f in rest) == 1:
@@ -147,7 +180,7 @@ def _question(said: str) -> str:
     """Solo lo que se pregunta: «¿…?» o la frase que manda calcular, sin las condiciones («para que el alcance sea 200 m»)."""
     parts = re.findall(r"¿[^?]*", said) + [m[0] for m in re.finditer(_ORDER + r"[^.?¿;]*", said)]
     if listed := re.search(_ORDER + r"[^.?¿;:]*:(.*)$", said):               # «Determine: a) … b) …»: todo lo que sigue
-        parts.append(listed[1])
+        parts.append(re.split(r"\bdatos?\s*:", listed[1])[0])                 # sin los datos que van al final
     return re.sub(r"(?<!¿)\b(?:para que|sabiendo|si|cuando) .*?(?=[,;]| y (?:el|la|su|que|cual) |$)", "", " | ".join(parts)) if parts else said
 
 
@@ -158,10 +191,25 @@ def _asked(rule: Rule, text: str) -> list[str]:
     return [k for k, how in rule.asks.items() if any(re.search(how, w) for w in ways)]
 
 
+#: lo que se puede pedir junto a otra cosa: «el periodo y la velocidad»
+_THINGS = (r"\by (?:(?:calcul|determin|hall|obteng)\w* )?(?:el valor de |cual es )?(?:el|la|los|las|su|sus|que) (?=(?:energia|periodo|frecuencia|velocidad|aceleracion|masa|radio|altura|potencia|trabajo|fuerza|tiempo|distancia|temperatura|"
+           r"presion|intensidad|corriente|angulo|tamano|aumento|longitud|campo|potencial|flujo|carga|volumen|densidad|amplitud|indice|nivel|peso|posicion|resistencia|tension|espacio|constante|vida)\b(?!.{0,40}\d))")
+
+
+def _unanswered(rule: Rule, text: str) -> bool:
+    """¿Se pide, junto a lo que se entiende, algo de lo que esta regla no sabe nada? Contestar a medias sin decirlo engaña."""
+    said = _question(re.sub(r"\s+", " ", D.fold(text)))
+    if re.search(r"\benergias? \w+(?: \w+)? y (?:la )?(?:cinetica|potencial|mecanica)", said) and sum(bool(re.search(rule.asks[k], said)) for k in ("Ec", "Ep", "Em") if k in rule.asks) < 2:
+        return True
+    return any(not any(re.search(how, w) for how in rule.asks.values() for w in (said[m.start() + 2:], "que " + said[m.end():], "la " + said[m.end():])) for m in re.finditer(_THINGS, said))
+
+
 def _without_constants(text: str) -> str:
     """El enunciado sin las constantes universales que un examen da al final («Dato: G = 6,67·10⁻¹¹ N m² kg⁻²»): las pone el motor."""
     def known(piece: str) -> bool:
         found = D.amounts(piece)
+        if re.search(r"^[^=]*[µμ]₀\s*=\s*4\s*[·]?\s*π", piece):
+            return True
         if len(found) == 1 and found[0].value == 1 and re.search(r"indice.*(?:aire|vacio)", D.fold(piece)):
             return True
         name = found[0].sign.replace("_", "").translate(_LOW) if len(found) == 1 else ""
@@ -174,17 +222,19 @@ def _without_constants(text: str) -> str:
     return text[:m.start()].rstrip() + (" Datos: " + "; ".join(kept) if kept else "")
 
 
-def _read(rule: Rule, text: str) -> D.Reading | None:
+def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
     said = re.sub(r"\s+", " ", D.fold(text))
     m = re.search(rule.said, said)
-    if not m or rule.never and re.search(rule.never, said):
+    if not m or rule.never and re.search(rule.never, said) or loose and re.search(_SPOILS, said):
         return None
     topic = temas()[rule.topic]
     by_letter = {v.letra: v for v in topic.letras}
     found = [a for a in _amounts(text) if a.unit or not re.search(SAID, " ".join((*a.before[-2:], a.text)).lower())]
     asked = _asked(rule, text)
-    placed = _place(rule, text, found, asked) if asked else None
-    if placed is None:
+    spare: list[str] = []
+    aside: list[str] = []                                   # de lo que sobra, lo que se sabe que es de otra cosa
+    placed = _place(rule, text, found, asked, spare if loose else None, aside) if asked and not _unanswered(rule, text) else None
+    if placed is None or len(spare) - len(aside) > len(placed):          # sobra más de lo que se entiende
         return None
     entry: dict[str, object] = {"tema": rule.topic, **{v.clave: None for v in topic.letras}}
     taken = []
@@ -192,7 +242,8 @@ def _read(rule: Rule, text: str) -> D.Reading | None:
         if x > 0 and any(k == turned and re.search(words, said) for words, turned in rule.turns):
             x = -x
         entry[by_letter[k].clave] = x
-        taken.append(D.Taken(by_letter[k].clave, by_letter[k].nombre, found[i].text, x))
+        half = by_letter[k].nombre.startswith("Radio") and abs(2 * x / (_value(found[i], by_letter[k], rule.topic) or x) - 1) < 1e-9
+        taken.append(D.Taken(by_letter[k].clave, by_letter[k].nombre, f"la mitad de {found[i].text}" if half else found[i].text, x))
     for words, k, x, why in rule.given:
         if k not in placed and k not in asked and entry[by_letter[k].clave] is None and re.search(words, said):
             entry[by_letter[k].clave] = x
@@ -209,15 +260,16 @@ def _read(rule: Rule, text: str) -> D.Reading | None:
         got = {by_letter[k].clave: 0.0 for k in asked}      # datos imposibles: que lo diga el motor al resolver
     if any(by_letter[k].clave not in got for k in asked):
         return None
-    return D.Reading(BY_TOPIC, rule.topic, topic.titulo[:1].lower() + topic.titulo[1:], entry, tuple(taken))
+    return D.Reading(BY_TOPIC, rule.topic, topic.titulo[:1].lower() + topic.titulo[1:], entry, tuple(taken), (), tuple(spare))
 
 
 def by_topic(text: str) -> D.Reading | None:
     """La lectura con las fórmulas de un tema, o ``None`` si el enunciado no da lo que pide."""
     text = _without_constants(text)
-    for row in RULES:
-        if (r := _read(Rule(*row[:2], **row[2]), text)) is not None:
-            return r
+    for loose in (False, True):                             # un examen da en el mismo enunciado los datos de los dos apartados
+        for row in RULES:
+            if (r := _read(Rule(*row[:2], **row[2]), text, loose)) is not None:
+                return r
     return None
 
 

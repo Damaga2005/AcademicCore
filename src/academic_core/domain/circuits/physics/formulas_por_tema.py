@@ -170,8 +170,8 @@ g:gravedad_m_s2:+:Gravedad en la superficie:m/s² ; M:masa_planeta_kg:+:Masa del
 g = G*M/R**2 ; ve = sqrt(2*G*M/R) ; M = rho*4*pi*R**3/3 ; g = 4*pi*G*rho*R/3 ; ve = sqrt(2*g*R) ; P = m*g
 > M=6.42e23 R=3.39e6 | planeta esférico y sin girar
 # orbita | Órbita circular
-M:masa_central_kg:+:Masa del cuerpo central:kg ; r:radio_orbita_m:+:Radio de la órbita:m ; v:velocidad_orbital_m_s:+:Velocidad orbital:m/s ; T:periodo_s:+:Periodo:s ; R:radio_planeta_m:+:Radio del cuerpo central:m ; h:altura_m:+:Altura sobre la superficie:m ; m:masa_satelite_kg:+:Masa del satélite:kg ; Em:energia_mecanica_J:-:Energía mecánica:J:E_m ; g:gravedad_superficie_m_s2:+:Gravedad en la superficie:m/s² ; P:peso_satelite_N:+:Peso del satélite en la superficie:N
-v = sqrt(G*M/r) ; r = R + h ; T = 2*pi*r/v ; T**2 = 4*pi**2*r**3/(G*M) ; Em = -G*M*m/(2*r) ; g = G*M/R**2 ; P = m*g
+M:masa_central_kg:+:Masa del cuerpo central:kg ; r:radio_orbita_m:+:Radio de la órbita:m ; v:velocidad_orbital_m_s:+:Velocidad orbital:m/s ; T:periodo_s:+:Periodo:s ; R:radio_planeta_m:+:Radio del cuerpo central:m ; h:altura_m:+:Altura sobre la superficie:m ; m:masa_satelite_kg:+:Masa del satélite:kg ; Em:energia_mecanica_J:-:Energía mecánica:J:E_m ; Ec:energia_cinetica_J:+:Energía cinética:J:E_c ; Ep:energia_potencial_J:-:Energía potencial:J:E_p ; Eo:energia_para_poner_en_orbita_J:+:Energía para ponerlo en órbita desde la superficie, sin contar el giro del planeta:J:E_{lanz} ; Ee:energia_para_escapar_J:+:Energía que falta para escapar:J:E_{esc} ; rs:radio_satelite_m:+:Radio del satélite:m:R_s ; rhos:densidad_satelite_kg_m3:+:Densidad del satélite:kg/m³:\\rho_s ; g:gravedad_superficie_m_s2:+:Gravedad en la superficie:m/s² ; P:peso_satelite_N:+:Peso del satélite en la superficie:N
+v = sqrt(G*M/r) ; r = R + h ; T = 2*pi*r/v ; T**2 = 4*pi**2*r**3/(G*M) ; Em = -G*M*m/(2*r) ; Ec = m*v**2/2 ; Ee = G*M*m/(2*r) ; Ep = -G*M*m/r ; Eo = G*M*m/R - G*M*m/(2*r) ; m = 4*pi*rhos*rs**3/3 ; g = G*M/R**2 ; P = m*g
 > M=5.972e24 R=6.371e6 h=4e5 | órbita circular alrededor de un cuerpo mucho más pesado
 # coulomb | Fuerza entre dos cargas
 F:fuerza_N:-:Fuerza (positiva si se repelen):N ; q1:carga_1_C:-:Primera carga:C:q_1 ; q2:carga_2_C:-:Segunda carga:C:q_2 ; d:distancia_m:+:Distancia:m
@@ -222,8 +222,8 @@ f:fuerza_por_metro_N_m:+:Fuerza por metro:N/m ; I1:corriente_1_A:+:Primera corri
 f = mu0*I1*I2/(2*pi*d)
 > I1=5 I2=8 d=0.1 | hilos rectos y largos; se atraen si las corrientes van en el mismo sentido
 # solenoide | Campo dentro de una bobina
-B:campo_T:+:Campo magnético:T ; N:espiras:+:Número de espiras: ; I:corriente_A:+:Corriente:A ; L:longitud_m:+:Longitud:m
-B = mu0*N*I/L
+B:campo_T:+:Campo magnético:T ; N:espiras:+:Número de espiras: ; I:corriente_A:+:Corriente:A ; L:longitud_m:+:Longitud:m ; r:radio_m:+:Radio de las espiras:m ; S:area_m2:+:Área de cada espira:m² ; F:flujo_total_Wb:+:Flujo a través de todas las espiras:Wb:\\Phi
+B = mu0*N*I/L ; S = pi*r**2 ; F = N*B*S
 > N=500 I=2 L=0.25 | bobina larga, sin núcleo
 # espira | Campo en el centro de una espira circular
 B:campo_T:+:Campo magnético:T ; N:espiras:+:Número de espiras: ; I:corriente_A:+:Corriente:A ; r:radio_m:+:Radio:m
@@ -250,29 +250,37 @@ N:espiras:+:Número de espiras: ; F1:flujo_inicial_Wb:-:Flujo al principio, por 
 F1 = B1*S ; F2 = B2*S ; E = -N*(F2 - F1)/t ; I = E/R
 > N=1 B1=0.1 B2=0.5 S=0.02 t=0.2 | campo perpendicular a las espiras; el signo menos dice que se opone al cambio
 # alternador | Bobina que gira en un campo magnético
-E:fem_maxima_V:+:Fuerza electromotriz máxima:V:\\varepsilon_{max} ; N:espiras:+:Número de espiras: ; B:campo_T:+:Campo magnético:T ; S:area_m2:+:Área:m² ; w:velocidad_angular_rad_s:+:Velocidad angular:rad/s:\\omega ; f:frecuencia_Hz:+:Frecuencia:Hz ; r:radio_m:+:Radio de la espira:m ; Ef:fem_eficaz_V:+:Fuerza electromotriz eficaz:V:\\varepsilon_{ef}
-E = N*B*S*w ; w = 2*pi*f ; S = pi*r**2 ; Ef = E/sqrt(2)
+E:fem_maxima_V:+:Fuerza electromotriz máxima:V:\\varepsilon_{max} ; N:espiras:+:Número de espiras: ; B:campo_T:+:Campo magnético:T ; S:area_m2:+:Área:m² ; w:velocidad_angular_rad_s:+:Velocidad angular:rad/s:\\omega ; f:frecuencia_Hz:+:Frecuencia:Hz ; r:radio_m:+:Radio de la espira:m ; Ef:fem_eficaz_V:+:Fuerza electromotriz eficaz:V:\\varepsilon_{ef} ; t:tiempo_s:0:Tiempo desde que el campo atraviesa la bobina de frente:s ; F:flujo_en_ese_tiempo_Wb:-:Flujo por espira en ese tiempo:Wb:\\Phi ; e:fem_en_ese_tiempo_V:-:Fuerza electromotriz en ese tiempo:V:\\varepsilon ; R:resistencia_ohm:+:Resistencia de la bobina:Ω ; Im:corriente_maxima_A:+:Corriente máxima:A:I_{max}
+F = B*S*cos(w*t) ; e = N*B*S*w*sin(w*t) ; E = N*B*S*w ; w = 2*pi*f ; S = pi*r**2 ; Ef = E/sqrt(2) ; Im = E/R
 > N=1 B=0.5 r=0.1 f=50 | gira a velocidad constante alrededor de un eje perpendicular al campo
+# campo_alterno | Campo que oscila a través de una bobina quieta
+B:campo_maximo_T:+:Campo magnético máximo:T:B_0 ; N:espiras:+:Número de espiras: ; S:area_m2:+:Área:m² ; r:radio_m:+:Radio de la espira:m ; w:pulsacion_rad_s:+:Pulsación:rad/s:\\omega ; f:frecuencia_Hz:+:Frecuencia:Hz ; E:fem_maxima_V:+:Fuerza electromotriz máxima:V:\\varepsilon_{max} ; R:resistencia_ohm:+:Resistencia de la bobina:Ω ; Im:corriente_maxima_A:+:Corriente máxima:A:I_{max}
+E = N*B*S*w ; w = 2*pi*f ; S = pi*r**2 ; Im = E/R
+> N=1 B=0.2 r=0.1 w=100 R=10 | el campo es perpendicular a la bobina y vale B₀·sen(ωt)
 # transformador | Transformador ideal
 V1:tension_1_V:+:Tensión del primario:V:V_1 ; V2:tension_2_V:+:Tensión del secundario:V:V_2 ; N1:espiras_1:+:Espiras del primario::N_1 ; N2:espiras_2:+:Espiras del secundario::N_2 ; I1:corriente_1_A:+:Corriente del primario:A:I_1 ; I2:corriente_2_A:+:Corriente del secundario:A:I_2
 V1/V2 = N1/N2 ; V1*I1 = V2*I2 ; N1*I1 = N2*I2
 > V1=230 V2=12 N1=1000 I2=2 | sin pérdidas
 # onda | Velocidad, longitud de onda y frecuencia
-v:velocidad_onda_m_s:+:Velocidad de la onda:m/s ; lam:longitud_onda_m:+:Longitud de onda:m:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz ; T:periodo_s:+:Periodo:s ; k:numero_onda_rad_m:+:Número de onda:rad/m ; w:pulsacion_rad_s:+:Pulsación:rad/s:\\omega
-v = lam*f ; T = 1/f ; k = 2*pi/lam ; w = 2*pi*f ; v = w/k
+v:velocidad_onda_m_s:+:Velocidad de la onda:m/s ; lam:longitud_onda_m:+:Longitud de onda:m:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz ; T:periodo_s:+:Periodo:s ; k:numero_onda_rad_m:+:Número de onda:rad/m ; w:pulsacion_rad_s:+:Pulsación:rad/s:\\omega ; A:amplitud_m:+:Amplitud:m ; vm:velocidad_maxima_punto_m_s:+:Velocidad máxima de un punto:m/s:v_{max} ; am:aceleracion_maxima_punto_m_s2:+:Aceleración máxima de un punto:m/s²:a_{max} ; d:distancia_que_recorre_m:+:Distancia que recorre la onda:m ; dt:tiempo_en_llegar_s:+:Tiempo que tarda en recorrerla:s:\\Delta t
+v = lam*f ; T = 1/f ; k = 2*pi/lam ; w = 2*pi*f ; v = w/k ; vm = w*A ; am = w**2*A ; d = v*dt
 > v=340 f=440 | medio homogéneo
 # refraccion | Refracción de la luz
 n1:indice_1:>:Índice del primer medio::n_1 ; i:angulo_incidencia_deg:<:Ángulo de incidencia:°:i ; n2:indice_2:>:Índice del segundo medio::n_2 ; r:angulo_refraccion_deg:<:Ángulo de refracción:°:r
 n1*sin(i) = n2*sin(r)
 > n1=1 i=45 n2=1.33 | ángulos medidos desde la normal
 # angulo_limite | Ángulo límite y reflexión total
-n1:indice_1:>:Índice del medio de donde viene la luz::n_1 ; n2:indice_2:>:Índice del otro medio::n_2 ; L:angulo_limite_deg:<:Ángulo límite:°
-sin(L) = n2/n1
+n1:indice_1:>:Índice del medio de donde viene la luz::n_1 ; n2:indice_2:>:Índice del otro medio::n_2 ; L:angulo_limite_deg:<:Ángulo límite:° ; h:profundidad_foco_m:+:Profundidad del foco de luz:m ; R:radio_circulo_m:+:Radio del círculo por donde sale la luz:m
+sin(L) = n2/n1 ; R = h*tan(L)
 > n1=1.5 n2=1 | la luz va hacia un medio de menor índice
 # lente | Lente delgada
-f:distancia_focal_m:-:Distancia focal, positiva si es convergente:m:f' ; s:distancia_objeto_m:+:Distancia del objeto a la lente:m:d_o ; si:distancia_imagen_m:-:Distancia de la imagen, positiva al otro lado:m:d_i ; M:aumento:-:Aumento, negativo si está invertida: ; y:tamano_objeto_m:+:Tamaño del objeto:m:y ; yi:tamano_imagen_m:-:Tamaño de la imagen, negativo si está invertida:m:y' ; P:potencia_dioptrias:-:Potencia de la lente:1/m
-1/f = 1/s + 1/si ; M = -si/s ; yi = M*y ; P = 1/f
+D:distancia_objeto_pantalla_m:-:Distancia del objeto a la imagen o a la pantalla:m ; f:distancia_focal_m:-:Distancia focal, positiva si es convergente:m:f' ; s:distancia_objeto_m:+:Distancia del objeto a la lente:m:d_o ; si:distancia_imagen_m:-:Distancia de la imagen, positiva al otro lado:m:d_i ; M:aumento:-:Aumento, negativo si está invertida: ; y:tamano_objeto_m:+:Tamaño del objeto:m:y ; yi:tamano_imagen_m:-:Tamaño de la imagen, negativo si está invertida:m:y' ; P:potencia_dioptrias:-:Potencia de la lente:1/m
+1/f = 1/s + 1/si ; M = -si/s ; yi = M*y ; P = 1/f ; s = f*(1 - 1/M) ; si = f*(1 - M) ; D = s + si ; D = s*(1 - M)
 > f=0.1 s=0.3 y=0.02 | lente delgada en aire; aquí las distancias al objeto y a la imagen real son positivas
+# dos_lentes | Dos lentes seguidas
+f1:focal_1_m:-:Distancia focal de la primera, positiva si es convergente:m:f_1 ; f2:focal_2_m:-:Distancia focal de la segunda:m:f_2 ; L:separacion_m:+:Separación entre las lentes:m ; s1:distancia_objeto_m:+:Distancia del objeto a la primera:m:d_{o1} ; i1:distancia_imagen_1_m:-:Distancia de la primera imagen a la primera lente:m:d_{i1} ; s2:distancia_objeto_2_m:-:Distancia de esa imagen a la segunda lente:m:d_{o2} ; i2:distancia_imagen_final_m:-:Distancia de la imagen final a la segunda lente, positiva al otro lado:m:d_{i2} ; y:tamano_objeto_m:+:Tamaño del objeto:m:y ; y1:tamano_imagen_1_m:-:Tamaño de la primera imagen:m:y_1 ; y2:tamano_imagen_final_m:-:Tamaño de la imagen final, negativo si está invertida:m:y_2 ; M:aumento_total:-:Aumento total:
+1/f1 = 1/s1 + 1/i1 ; s2 = L - i1 ; 1/f2 = 1/s2 + 1/i2 ; y1 = -y*i1/s1 ; y2 = -y1*i2/s2 ; M = i1*i2/(s1*s2)
+> f1=0.1 f2=0.05 L=0.3 s1=0.2 y=0.01 | lentes delgadas en aire con el mismo eje; la imagen de la primera es el objeto de la segunda
 # doppler | Efecto Doppler del sonido
 f:frecuencia_emitida_Hz:+:Frecuencia que se emite:Hz ; fo:frecuencia_oida_Hz:+:Frecuencia que se oye:Hz:f_o ; vs:velocidad_foco_m_s:-:Velocidad del que emite, positiva si se acerca:m/s:v_s ; vo:velocidad_observador_m_s:-:Velocidad del que oye, positiva si se acerca:m/s:v_o ; v:velocidad_sonido_m_s:+:Velocidad del sonido:m/s
 fo = f*(v + vo)/(v - vs)
@@ -282,21 +290,25 @@ n:indice_refraccion:>:Índice de refracción: ; v:velocidad_m_s:+:Velocidad en e
 v = c/n ; v = x*c ; lam = lam0/n ; f = c/lam0
 > n=1.33 lam0=600 | la frecuencia no cambia al pasar de un medio a otro
 # sonido | Intensidad y nivel del sonido
-I:intensidad_W_m2:+:Intensidad:W/m² ; b:nivel_dB:-:Nivel de intensidad:dB:\\beta ; P:potencia_W:+:Potencia de la fuente:W ; r:distancia_m:+:Distancia a la fuente:m
-b = 10*log(I/I0, 10) ; I = P/(4*pi*r**2)
+I:intensidad_W_m2:+:Intensidad:W/m² ; b:nivel_dB:-:Nivel de intensidad:dB:\\beta ; P:potencia_W:+:Potencia de la fuente:W ; r:distancia_m:+:Distancia a la fuente:m ; N:fuentes_iguales:+:Número de fuentes iguales: ; P1:potencia_de_cada_una_W:+:Potencia de cada una:W:P_1
+b = 10*log(I/I0, 10) ; I = P/(4*pi*r**2) ; P = N*P1
 > P=0.5 r=15 | la fuente emite igual en todas las direcciones y nada se absorbe
 # foton | Fotón: energía, frecuencia y longitud de onda
 E:energia_foton_eV:+:Energía del fotón:eV ; f:frecuencia_Hz:+:Frecuencia:Hz ; lam:longitud_onda_nm:+:Longitud de onda:nm:\\lambda ; p:momento_kg_m_s:+:Cantidad de movimiento:kg·m/s
 E = hp*f ; c = lam*f ; E = hp*c/lam ; p = hp/lam
 > lam=500 | en el vacío
 # haz_de_fotones | Fotones que emite una fuente de luz
-P:potencia_W:+:Potencia de la fuente:W ; lam:longitud_onda_nm:+:Longitud de onda:nm:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz ; E:energia_foton_J:+:Energía de un fotón:J ; n:fotones_por_segundo_1_s:+:Fotones por segundo:1/s
-c = lam*f ; E = hp*f ; P = n*E
+P:potencia_W:+:Potencia de la fuente:W ; lam:longitud_onda_nm:+:Longitud de onda:nm:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz ; E:energia_foton_J:+:Energía de un fotón:J ; n:fotones_por_segundo_1_s:+:Fotones por segundo:1/s ; t:tiempo_s:+:Tiempo:s ; Et:energia_en_ese_tiempo_J:+:Energía en ese tiempo:J:E_t
+c = lam*f ; E = hp*f ; P = n*E ; Et = P*t
 > P=5e-3 lam=633 | luz de un solo color
 # fotoelectrico | Efecto fotoeléctrico
-lam:longitud_onda_nm:+:Longitud de onda de la luz:nm:\\lambda ; f:frecuencia_Hz:+:Frecuencia de la luz:Hz ; E:energia_foton_eV:+:Energía del fotón:eV ; W:trabajo_extraccion_eV:+:Trabajo de extracción:eV ; f0:frecuencia_umbral_Hz:+:Frecuencia umbral:Hz:f_0 ; lam0:longitud_onda_umbral_nm:+:Longitud de onda umbral:nm:\\lambda_0 ; Ec:energia_cinetica_eV:0:Energía cinética máxima:eV:E_c ; V0:potencial_frenado_V:0:Potencial de frenado:V:V_0 ; v:velocidad_electron_m_s:0:Velocidad máxima de los electrones:m/s
-c = lam*f ; E = hp*f ; E = W + Ec ; W = hp*f0 ; c = lam0*f0 ; Ec = qe*V0 ; Ec = me*v**2/2
+lam:longitud_onda_nm:+:Longitud de onda de la luz:nm:\\lambda ; f:frecuencia_Hz:+:Frecuencia de la luz:Hz ; E:energia_foton_eV:+:Energía del fotón:eV ; W:trabajo_extraccion_eV:+:Trabajo de extracción:eV ; f0:frecuencia_umbral_Hz:+:Frecuencia umbral:Hz:f_0 ; lam0:longitud_onda_umbral_nm:+:Longitud de onda umbral:nm:\\lambda_0 ; Ec:energia_cinetica_eV:0:Energía cinética máxima:eV:E_c ; V0:potencial_frenado_V:0:Potencial de frenado:V:V_0 ; v:velocidad_electron_m_s:0:Velocidad máxima de los electrones:m/s ; lb:longitud_onda_de_broglie_nm:+:Longitud de onda de De Broglie de esos electrones:nm:\\lambda_e
+c = lam*f ; E = hp*f ; E = W + Ec ; W = hp*f0 ; c = lam0*f0 ; Ec = qe*V0 ; Ec = me*v**2/2 ; lb = hp/(me*v)
 > lam=400 W=2.28 | cada fotón arranca un solo electrón
+# dos_luces | Efecto fotoeléctrico con dos luces: la constante de Planck
+l1:longitud_onda_1_nm:+:Longitud de onda de la primera luz:nm:\\lambda_1 ; l2:longitud_onda_2_nm:+:Longitud de onda de la segunda luz:nm:\\lambda_2 ; f1:frecuencia_1_Hz:+:Frecuencia de la primera luz:Hz ; f2:frecuencia_2_Hz:+:Frecuencia de la segunda luz:Hz ; V1:potencial_frenado_1_V:0:Potencial de frenado con la primera:V ; V2:potencial_frenado_2_V:0:Potencial de frenado con la segunda:V ; h:constante_de_planck_J_s:+:Constante de Planck que sale de esas medidas:J·s ; W:trabajo_extraccion_eV:+:Trabajo de extracción:eV
+c = l1*f1 ; c = l2*f2 ; h = qe*(V1 - V2)/(f1 - f2) ; W = h*f1 - qe*V1 ; W = h*f2 - qe*V2
+> l1=400 V1=1.1 l2=500 V2=0.48 | el mismo metal con las dos luces; h se deduce de las medidas, no se da por sabida
 # broglie | Longitud de onda de De Broglie
 lam:longitud_onda_m:+:Longitud de onda:m:\\lambda ; m:masa_kg:+:Masa:kg ; v:velocidad_m_s:+:Velocidad:m/s ; p:momento_kg_m_s:+:Cantidad de movimiento:kg·m/s ; Ec:energia_cinetica_eV:+:Energía cinética:eV:E_c
 lam = hp/p ; p = m*v ; Ec = p**2/(2*m)
@@ -310,9 +322,13 @@ E:energia_J:+:Energía:J ; m:masa_kg:+:Masa:kg
 E = m*c**2
 > m=0.001 |
 # radiactividad | Desintegración radiactiva
-N0:nucleos_iniciales:+:Cantidad al principio (núcleos, masa o actividad)::N_0 ; N:nucleos:+:Cantidad que queda: ; x:fraccion_que_queda:1:Fracción que queda: ; t:tiempo_s:+:Tiempo:s ; T:semivida_s:+:Periodo de semidesintegración:s:T_{1/2} ; k:constante_radiactiva_1_s:+:Constante radiactiva:1/s:\\lambda ; tau:vida_media_s:+:Vida media:s:\\tau
-x = exp(-k*t) ; N = N0*x ; k = log(2)/T ; tau = 1/k
+N0:nucleos_iniciales:+:Cantidad al principio (núcleos, masa o actividad)::N_0 ; N:nucleos:+:Cantidad que queda: ; x:fraccion_que_queda:1:Fracción que queda: ; xd:fraccion_perdida:1:Fracción que ya se ha desintegrado::x_d ; t:tiempo_s:+:Tiempo:s ; T:semivida_s:+:Periodo de semidesintegración:s:T_{1/2} ; k:constante_radiactiva_1_s:+:Constante radiactiva:1/s:\\lambda ; tau:vida_media_s:+:Vida media:s:\\tau
+x = exp(-k*t) ; N = N0*x ; xd = 1 - x ; k = log(2)/T ; tau = 1/k
 > x=0.25 T=1.808e11 |
+# actividad | Actividad de una muestra radiactiva
+A:actividad_Bq:+:Actividad:Bq ; N:nucleos:+:Número de núcleos: ; m:masa_kg:+:Masa del isótopo:kg ; Mm:masa_molar_g_mol:+:Masa molar:g/mol:M ; T:semivida_s:+:Periodo de semidesintegración:s:T_{1/2} ; k:constante_radiactiva_1_s:+:Constante radiactiva:1/s:\\lambda ; tau:vida_media_s:+:Vida media:s:\\tau
+A = k*N ; N = m*1000*NA/Mm ; k = log(2)/T ; tau = 1/k
+> m=1e-6 Mm=226 T=5.05e10 | todos los núcleos de la muestra son del mismo isótopo
 # densidad | Densidad
 rho:densidad_kg_m3:+:Densidad:kg/m³:\\rho ; m:masa_kg:+:Masa:kg ; V:volumen_m3:+:Volumen:m³
 rho = m/V

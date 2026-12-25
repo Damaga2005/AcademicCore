@@ -57,6 +57,14 @@ FRASES = [
     ("Un microondas de 800 W calienta 200 g de agua de 20 °C a 100 °C. ¿Cuánto tarda?", "calor", 0.2 * 4180 * 80 / 800),
     ("Un gas a 1 atm ocupa 5 L. ¿Qué presión tendrá si se comprime hasta 2 L a temperatura constante?", "gas_misma_temperatura", 2.5 * 101325),
     ("Un neumático tiene una presión de 2 atm a 20 °C. ¿Qué presión tendrá a 50 °C si no cambia de volumen?", "gas_mismo_volumen", 202650 * 323.15 / 293.15),
+    ("Un planeta tiene un diámetro de 12000 km y una densidad de 5 g/cm³. Calcule la gravedad en su superficie.", "planeta", 4 * math.pi * G * 5000 * 6e6 / 3),
+    ("Un objeto se coloca a 90 cm de una pantalla. A 60 cm del objeto se sitúa una lente. ¿Cuál es la distancia focal de la lente?", "lente", 0.2),
+    ("Se quiere proyectar un objeto sobre una pantalla que está a 4 m del objeto, con una imagen invertida y el triple de grande. ¿A qué distancia del objeto hay que poner la lente?", "lente", 1.0),
+    ("Un satélite de 500 kg gira en órbita a 400 km de altura sobre la Tierra. Calcula sus energías cinética y potencial.", "orbita", G * MT * 250 / (RT + 4e5)),
+    ("La actividad de una muestra de 2 mg de radio es la que se pide. El periodo de semidesintegración es de 1600 años y la masa molar 226 g/mol. Calcula la actividad.", "actividad", math.log(2) / (1600 * 365.25 * 86400) * 2e-3 / 226 * 6.02214076e23),
+    ("Dos lentes convergentes de 10 cm y 20 cm de distancia focal están separadas 50 cm. Se coloca un objeto a 20 cm a la izquierda de la primera. ¿Dónde se forma la imagen final?", "dos_lentes", 0.6),
+    ("Un láser de 633 nm emite 3·10¹⁵ fotones por segundo. Calcula su potencia y la energía emitida en 2 minutos.", "haz_de_fotones", 3e15 * H * C / 633e-9),
+    ("Las ondas del mar tienen 20 m de longitud de onda y 5 s de periodo. ¿Cuánto tardan en recorrer 400 m?", "onda", 100.0),
     ("Un gas a 27 °C ocupa 3 L a 1 atm. ¿Qué volumen ocupará a 127 °C y 2 atm?", "gas_dos_estados", 0.003 * 400.15 / 300.15 / 2),
     ("Una máquina térmica trabaja entre 500 K y 300 K. Rendimiento máximo", "carnot", 0.4),
     ("Por una tubería de 4 cm de diámetro circula agua a 2 m/s. Si se estrecha a 2 cm, ¿qué velocidad lleva en la parte estrecha?", "caudal", 8.0),
@@ -108,6 +116,8 @@ def test_se_contesta_lo_que_se_pregunta(frase, tema, valor):
 
 
 @pytest.mark.parametrize("frase", [
+    "Un fotón tiene una longitud de onda de 500 nm. Calcula su energía y la masa del electrón que arranca.",       # lo segundo no se sabe
+    "Un péndulo de 1 m se suelta desde 10°. ¿Qué velocidad lleva abajo?",
     "Un tren de 200 m cruza un túnel de 800 m a 72 km/h. ¿Cuánto tarda?",
     "Un coche de 900 kg que va a 20 m/s frena por el rozamiento con coeficiente 0,5. ¿Qué distancia recorre hasta parar?",
     "El oído recibe 60 dB de una máquina. ¿Cuántos dB hay con dos máquinas iguales?",
@@ -147,3 +157,13 @@ def test_un_resultado_igual_a_un_dato_se_ve():
     """Dos bolas iguales se cambian las velocidades: los resultados valen lo mismo que los datos y desaparecían de la respuesta."""
     r = by_topic("Una bola de 1 kg a 4 m/s choca elásticamente contra otra de 1 kg que va a 2 m/s. ¿Qué velocidad tienen después?")
     assert [k.value for k in P.solve(r.op, r.entry, r.case).kpis] == [2.0, 4.0]
+
+
+def test_un_dato_que_no_es_del_tema_se_deja_y_se_dice():
+    r = by_topic("Una cuerda de 3 kg vibra con una onda de 20 Hz y 2 m de longitud de onda. Calcula la velocidad de la onda.")
+    assert r.case == "onda" and r.spare == ("3 kg",)
+
+
+def test_los_datos_del_final_no_son_la_pregunta():
+    r = by_topic("Un satélite de 150 kg está en una órbita a 1200 km de altura sobre la Tierra. Determine: La energía cinética. Datos: Masa de la Tierra, M_T = 5,97·10²⁴ kg; Radio de la Tierra, R_T = 6,37·10⁶ m.")
+    assert r.entry["pide"] == "energia_cinetica_J" and 6.37e6 in [t.value for t in r.taken]
