@@ -266,11 +266,11 @@ class SimBridge(DataBridge):
         both = {c.unit for c in run.curves} == {"V", "A"}
         axes = Ejes(d["ref"] if run.kind == "dc" else "t", "corriente" if amps else "tensión", "corriente" if both else "",
                     unidad_x=d["unit"] if run.kind == "dc" else "s", unidad_izq="A" if amps else "V", unidad_der="A" if both else "",
-                    **_span([c.y for c in run.curves if c.unit == ("A" if amps else "V")]), **(_span([c.y for c in run.curves if c.unit == "A"], "y_der_") if both else {}))
+                    **_span([c.y for c in (*run.curves, *run.model) if c.unit == ("A" if amps else "V")]), **(_span([c.y for c in run.curves if c.unit == "A"], "y_der_") if both else {}))
         curves = tuple(self._curve(c, eje="der" if both and c.unit == "A" else "izq") for c in run.curves)
         cursors = (Cursor(_dec(d["now"][0]), d["now"][1]),) if run.kind == "dc" and "now" in d else \
             tuple(Cursor(_dec(self._read[k]), k.upper()) for k in "ab" if k in self._read) if run.kind == "tr" else ()
-        return axes, (*curves, *self._overlay()), cursors
+        return axes, (*curves, *(Curva(c.name, tuple(zip(map(_dec, c.x), map(_dec, c.y), strict=True)), estilo=_STYLES[1], color=f"series{c.probe}") for c in run.model), *self._overlay()), cursors
 
     @Property("QVariant", notify=figured)
     def phase(self):

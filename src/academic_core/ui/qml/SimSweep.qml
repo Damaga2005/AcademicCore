@@ -15,4 +15,33 @@ AcCard {
     }
     AcPlot { objectName: "simPlot"; visible: !!sim.figure; width: parent.width; height: 320; figure: sim.figure }
     SimKpis { width: parent.width; rows: root.d.kpi ?? [] }
+    Row {
+        visible: root.d.classy ?? false
+        width: parent.width
+        spacing: 8
+        AcSwitch { objectName: "simModel"; anchors.verticalCenter: parent.verticalCenter; text: "Comparar con el modelo de clase"; on: !!root.d.model; onClicked: sim.set("model", root.d.model ? "" : "1") }
+        AcText { width: parent.width - 44; wrapMode: Text.WordWrap; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.secondary; text: "Comparar con el modelo de clase (V_BE = 0,7 V y β): la salida por tramos y los niveles lógicos" }
+    }
+    Column {
+        visible: !!root.d.model
+        width: parent.width
+        spacing: 10
+        Flow {
+            width: parent.width
+            spacing: 12
+            Repeater { model: root.d.model?.fields ?? []; SimInput { required property var modelData; label: modelData.name; unit: modelData.unit; key: modelData.id; value: sim.view.used[modelData.id] ?? sim.view.asked[modelData.id] ?? ""; onCommitted: text => sim.set(key, text) } }
+        }
+        AcText { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: root.d.model?.beta ?? "" }
+        SimKpis { width: parent.width; rows: root.d.model?.kpi ?? [] }
+        Repeater {
+            model: root.d.model?.tables ?? []
+            Column {
+                required property var modelData
+                width: parent.width
+                spacing: 4
+                AcText { width: parent.width; font.pixelSize: 12; color: Theme.secondary; text: modelData.title }
+                SimGrid { width: parent.width; least: 170; heads: modelData.heads; rows: modelData.rows; shares: [10, 16, 12] }
+            }
+        }
+    }
 }

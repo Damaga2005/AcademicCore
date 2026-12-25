@@ -125,3 +125,62 @@ def test_the_engine_test_of_a_state_agrees_with_the_search():
     for wrong in ({}, {"Q1": "ON"}, {"Q1": "ACTIVA", "Q2": "CORTE"}):
         with pytest.raises(EntradaInvalida):
             prueba_estado(circuit, models, wrong)
+
+
+# -- la salida frente a la entrada (barrido en continua) --------------------------------------------------
+UMA = "UMA, Dispositivos Electrónicos, colección con soluciones"
+MODEL = "\n.model QMOD NPN(Bf=100)\n.model QP NPN(Bf=100)\n.model DG D"
+UMA_04 = "V1 vcc 0 5\nV2 vi 0 1.5\nR1 vi b1 800k\nR2 vcc c1 10k\nQ1 c1 b1 e1 QMOD\nQ2 e1 e1 0 QMOD" + MODEL                       # ordinario II 03/04, p. 27/29
+UMA_11 = "V1 vcc 0 5\nV2 va 0 5\nV3 vb 0 0\nD1 va n1 DG\nD2 vb n1 DG\nR1 n1 b 1.8k\nR2 b 0 1.2k\nR3 vcc c 2k\nQ1 c b 0 QP" + MODEL    # ordinario ITIG 04/05, p. 61/63-66
+UMA_15 = "V1 vcc 0 5\nV2 vi 0 1\nR1 vi b 100k\nR2 b 0 100k\nR3 vcc c 200k\nR4 c 0 200k\nQ1 c b 0 QP" + MODEL                       # ordinario ITIG 05/06, p. 79/81-82
+
+
+def curve(text, probe, **more):
+    run_ = S.simulate(text, "dc", [probe], {"what": "V2", "from": "0", "to": "5", "model": "1", **more})
+    assert not run_.error, run_.error
+    return run_
+
+
+@pytest.mark.parametrize("text, probe, official", [
+    (UMA_04, "V(c1)", {"V_OH": "5 V", "V_OL": "0,9 V", "V_IL": "1,4 V", "V_IH": "4,68 V"}),
+    (UMA_11, "V(c)", {"V_OH": "5 V", "V_OL": "0,2 V", "V_IL": "2,45 V", "V_IH": "2,49 V", "NM_L": "2,25 V", "NM_H": "2,51 V", "P de V1, entrada a 1": "12 mW"})])
+def test_official_logic_levels(text, probe, official):
+    """Los valores impresos llevan dos decimales: la tolerancia es media unidad de la última cifra."""
+    got = {k["name"].replace(f" de {probe}", ""): k["value"] for k in curve(text, probe).data["model"]["kpi"]}
+    for name, said in official.items():
+        (a, unit), (b, same) = (v.replace(",", ".").split() for v in (got[name], said))
+        assert unit == same and float(a) == pytest.approx(float(b), abs=0.0051), name
+
+
+def test_official_pieces():
+    rows = curve(UMA_15, "V(c)").data["model"]["tables"][0]["rows"]
+    assert [r[1] for r in rows] == ["Q1 cortado", "Q1 en activa", "Q1 saturado"]
+    assert [r[2] for r in rows] == ["2,5", "−100·V2 + 142,5", "0,2"] and rows[0][0].endswith("1,4 V") and rows[1][0].endswith("1,423 V")
+
+
+def test_the_class_curve_goes_with_the_real_one():
+    r = curve(UMA_15, "V(c)")
+    line = r.model[0]
+    assert line.x[0] == 0 and line.x[-1] == 5 and all(a <= b for a, b in zip(line.x, line.x[1:]))
+    for x in (0, 0.5, 4, 5):
+        assert float(S.at(r.curves[0], x)) == pytest.approx(float(S.at(line, x)), abs=0.2)
+
+
+def test_it_is_only_offered_with_a_bipolar_and_a_voltage_source():
+    assert S.simulate(UMA_15, "dc", ["V(c)"], {"what": "V2"}).data["classy"]
+    assert not S.simulate(UMA_15, "dc", ["V(c)"], {"what": "R3"}).data["classy"]
+    assert not S.simulate(X.example("divisor")[0], "dc", [], {}).data["classy"]
+
+
+def test_what_cannot_be_drawn_keeps_the_real_curve():
+    r = S.simulate(UMA_15, "dc", ["I(R3)"], {"what": "V2", "model": "1"})
+    assert not r.error and r.curves and not r.model and "nudo" in r.notes[-1]
+    r = S.simulate(UMA_15, "dc", ["V(c)"], {"what": "V2", "model": "1", "beta": "0"})
+    assert r.curves and not r.model and "β" in r.notes[-1]
+
+
+def test_a_source_drawn_upside_down():
+    up = curve(UMA_15, "V(c)").data["model"]["tables"][0]["rows"]
+    r = S.simulate(UMA_15.replace("V2 vi 0 1", "V2 0 vi -1"), "dc", ["V(c)"], {"what": "V2", "from": "-5", "to": "0", "model": "1"})
+    down = r.data["model"]["tables"][0]["rows"]
+    assert [x[1] for x in down] == [x[1] for x in up][::-1] and down[1][2] == "100·V2 + 142,5"

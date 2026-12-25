@@ -46,6 +46,7 @@ class Run:
     checked: str = ""
     notes: list[str] = field(default_factory=list)
     error: str = ""
+    model: list[Curve] = field(default_factory=list)         # las curvas del modelo de clase, encima de las otras
 
 
 def _unit(probe: str) -> str:
@@ -138,6 +139,20 @@ def _sweep(r: Rig, probes: list[str], asked: dict) -> Run:
         run.data["kpi"] = rows
     if r.storage:
         run.notes.append("Cada punto es un estado final: condensadores abiertos y bobinas en cortocircuito.")
+    from academic_core.application import circuit_class_model as M
+    run.data["classy"] = x.kind == "V" and M.fits(r.lines)
+    if run.data["classy"] and asked.get("model"):
+        run.used["model"] = asked["model"]
+        try:
+            line = M.sweep(r, ref, probes, min(lo, hi), max(lo, hi), asked)
+        except RigError as exc:                                  # la curva de verdad se sigue viendo
+            run.notes.append(str(exc))
+            run.data["model"] = {"fields": M.fields(r.lines), "tables": [], "kpi": [], "beta": ""}
+            return run
+        run.used |= line["asked"]
+        run.notes += line["notes"]
+        run.model = [Curve(f"{p}, modelo de clase", [a for a, _b in points], [b for _a, b in points], "V", k) for p, k, points in line["curves"]]
+        run.data["model"] = {k: line[k] for k in ("fields", "tables", "kpi", "beta")}
     return run
 
 

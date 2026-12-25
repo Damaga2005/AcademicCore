@@ -17,6 +17,7 @@ from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud, n
 NAMES = {"CORTE": "cortado", "ACTIVA": "en activa", "SATURACION": "saturado", "ON": "conduce", "OFF": "cortado", "BRK": "en ruptura"}
 #: (clave, rótulo, unidad, de partida)
 NUMBERS = (("beta", "β", "", ""), ("vbe", "V_BE", "V", "0.7"), ("vce", "V_CE,sat", "V", "0.2"), ("vd", "V_D", "V", "0.7"))
+_MOST_SWEPT = 250
 _MOST = 2000                                                               # combinaciones que se prueban sin esperar demasiado
 
 
@@ -25,6 +26,10 @@ def _amount(v: Fraction | None, unit: str) -> str:
         return "—"
     d = G.Decimal(v.numerator) / G.Decimal(v.denominator)
     return f"{numero(d)} V" if unit == "V" and G.Decimal("0.1") <= abs(d) < 1 else magnitud(d, unit)     # 0,7 V, no 700 mV
+
+
+def _plain(v: Fraction) -> str:
+    return numero(G.Decimal(v.numerator) / G.Decimal(v.denominator))
 
 
 def _fraction(text: str, what: str, zero: bool = False) -> Fraction:
@@ -53,29 +58,35 @@ def _alone(x: K.Line, lines: list[K.Line]) -> bool:
     return any(not K.is_ground(n) and sum(n in y.nodes for y in lines) == 1 for n in x.nodes)
 
 
-def _models(t, circuit, renamed: dict) -> dict:
-    """Los modelos con lo escrito; β, si no se escribe, la de cada transistor."""
+def _models(circuit, name, written: dict) -> tuple[dict, dict, dict]:
+    """``(modelos, β de cada transistor, lo que se ha usado)``; β, si no se escribe, la de cada transistor."""
     from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
     from academic_core.domain.circuits.circuits.tramos_bjt import ModeloBJTTramos
-    asked = {k: str(t.asked.get(k, "") or start) for k, _n, _u, start in NUMBERS}
+    asked = {k: str(written.get(k, "") or start) for k, _n, _u, start in NUMBERS}
     vbe, vce, vd = (_fraction(asked[k], n, True) for k, n in (("vbe", "V_BE"), ("vce", "V_CE,sat"), ("vd", "V_D")))
     if vce > vbe:
-        raise RigError("V_CE,sat tiene que ser menor que V_BE")
+        raise RigError("V_CE,sat no puede ser mayor que V_BE")
     beta = _fraction(asked["beta"], "β") if asked["beta"] else None
     out, betas = {}, {}
     for c in circuit.components:
         kind, ref = c.type.upper(), c.ref
         if kind == "Q":
-            betas[t.ref(ref)] = beta or Fraction(c.parameters["Bf"].value)
-            out[ref] = ModeloBJTTramos(ref, beta=betas[t.ref(ref)], vbe_on=vbe, vce_sat=vce, polaridad=c.parameters["polarity"])
+            betas[name(ref)] = beta or Fraction(c.parameters["Bf"].value)
+            out[ref] = ModeloBJTTramos(ref, beta=betas[name(ref)], vbe_on=vbe, vce_sat=vce, polaridad=c.parameters["polarity"])
         elif kind == "D":
             bv = (c.metadata.get("spice_model") or {}).get("BV")               # la nominal; el motor guarda otra, corregida para la exponencial
             out[ref] = ModeloDiodo(ref, kind="ZENER", vgamma=vd, vz=_fraction(bv, "BV")) if bv else ModeloDiodo(ref, kind="VGAMMA", vgamma=vd) if vd else ModeloDiodo(ref, kind="IDEAL", vgamma=Fraction(0))
-    diodes = any(x.kind == "D" for x in t.r.lines)
-    t.story.choices["numbers"] = [{"id": k, "name": n, "unit": u} for k, n, u, _s in NUMBERS if k != "vd" or diodes]
-    t.story.choices["beta"] = "" if beta else "Con β en blanco se usa la del modelo: " + ", ".join(f"{r}, {numero(G.Decimal(b.numerator) / G.Decimal(b.denominator))}" for r, b in betas.items()) + "."
-    t.story.asked |= asked
-    return out
+    return out, betas, asked
+
+
+def fields(lines: list[K.Line]) -> list[dict]:
+    """Los datos que se pueden escribir en ese circuito."""
+    diodes = any(x.kind == "D" for x in lines)
+    return [{"id": k, "name": n, "unit": u} for k, n, u, _s in NUMBERS if k != "vd" or diodes]
+
+
+def _of_whom(betas: dict, asked: dict) -> str:
+    return "" if asked["beta"] else "Con β en blanco se usa la del modelo: " + ", ".join(f"{r}, {_plain(b)}" for r, b in betas.items()) + "."
 
 
 def _need(said: str, model, state: str, value: Fraction | None) -> tuple[str, str]:
@@ -107,7 +118,7 @@ def _swap(t, ref: str, model, state: str) -> None:
     if hasattr(model, "beta"):
         p, vbe, vce = model.polaridad == "PNP", _amount(Fraction(model.vbe_on), "V"), _amount(Fraction(model.vce_sat), "V")
         be, ce = ("V_EB", "V_EC") if p else ("V_BE", "V_CE")
-        gain = f"{numero(G.Decimal(model.beta.numerator) / G.Decimal(model.beta.denominator))}·I_B"
+        gain = f"{_plain(model.beta)}·I_B"
         sub = {"kind": "model", "form": {"CORTE": "cut", "ACTIVA": "active", "SATURACION": "sat"}[state], "vbe": vbe, "vce": vce, "gain": gain, "p": p}
         text, why = {"CORTE": ("tres terminales sueltos", "Se supone cortado: la unión de emisor no llega a conducir y no pasa ninguna corriente."),
                      "ACTIVA": (f"{be} = {vbe} e I_C = {gain}", "Se supone en activa: la unión de emisor conduce con su caída de siempre y el colector lleva β veces la corriente de base."),
@@ -129,7 +140,9 @@ def tell(t) -> None:
     t.rig = G.load(t.r, [], text=K.write(lines, t.r.extra))
     t.back = {v.upper(): k for k, v in t.rig.renamed.items()}
     circuit = t.rig.circuit
-    models = _models(t, circuit, t.rig.renamed)
+    models, betas, asked = _models(circuit, t.ref, t.asked)
+    t.story.choices |= {"numbers": fields(t.r.lines), "beta": _of_whom(betas, asked)}
+    t.story.asked |= asked
     states = {t.ref(r): (estados_bjt(m) if hasattr(m, "beta") else _estados_de(m)) for r, m in models.items()}
     t.story.choices["pieces"] = [{"ref": r, "rows": [{"id": "", "text": "Que lo busque"}, *({"id": s, "text": NAMES[s][0].upper() + NAMES[s][1:]} for s in there)]} for r, there in states.items()]
     chosen = {r: s for r, s in (t.asked.get("states") or {}).items() if s in states.get(r, ())}
@@ -190,4 +203,75 @@ def tell(t) -> None:
     t.story.checked = (f"Probadas las {many} combinaciones de estados: solo se cumple esta" if found and not found.alternativas and not chosen else "Las condiciones de cada estado, calculadas por el motor") if good else ""
 
 
-__all__ = ["NAMES", "NUMBERS", "tell"]
+# --------------------------------------------------------------------------- la salida frente a la entrada
+
+def fits(lines: list[K.Line]) -> bool:
+    return any(x.kind == "Q" for x in lines) and not any(x.kind in "MJ" for x in lines)
+
+
+def sweep(r: G.Rig, ref: str, probes: list[str], lo, hi, written: dict) -> dict:
+    """La característica por tramos de cada tensión en ``probes`` frente a la fuente ``ref``: sus tramos y, si es un inversor, sus niveles."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.tramos import ModeloInconsistente, _estados_de
+    from academic_core.domain.circuits.circuits.tramos_bjt import caracteristica_bjt, consumo_estatico, estados_bjt, niveles_logicos
+    still = [replace(x, ref=f"V_{x.ref}", kind="V", tail="0") if x.kind == "L" else x for x in r.lines if x.kind != "C"]
+    still = [x for x in still if x.kind != "V" or not _alone(x, still)]
+    if all(x.ref != ref for x in still):
+        raise RigError(f"{ref} solo está unida por un condensador: en continua no manda en nada")
+    rig = G.load(r, [], text=K.write(still, r.extra))
+    back = {v.upper(): k for k, v in rig.renamed.items()}
+
+    def name(engine: str) -> str:
+        return back.get(engine.upper(), engine)
+    models, betas, asked = _models(rig.circuit, name, written)
+    many = 1
+    for m in models.values():
+        many *= len(estados_bjt(m) if hasattr(m, "beta") else _estados_de(m))
+    if many > _MOST_SWEPT:
+        raise RigError(f"Hay {many} combinaciones de estados: demasiadas para la característica por tramos")
+    sign = rig.signs.get(ref, 1)
+    a, b = (Fraction(lo), Fraction(hi)) if sign > 0 else (-Fraction(hi), -Fraction(lo))
+    out = {"curves": [], "tables": [], "kpi": [], "asked": asked, "fields": fields(r.lines), "beta": _of_whom(betas, asked), "notes": []}
+    for k, probe in enumerate(probes):
+        if not probe.startswith("V(") or K.is_ground(probe[2:-1]):
+            continue
+        try:
+            car = caracteristica_bjt(rig.circuit, models, rig.ref(ref), probe[2:-1], a, b)
+        except ModeloInconsistente as exc:
+            raise RigError("Con el modelo de clase hay un trozo del intervalo en el que ningún estado se cumple") from exc
+        if len(probes) > 1 and all(t.pendiente == 0 and t.ordenada == car.tramos[0].ordenada for t in car.tramos):
+            continue                                                        # una alimentación: no cambia con la entrada
+        pieces = car.tramos if sign > 0 else tuple(replace(t, desde=-t.hasta, hasta=-t.desde, pendiente=-t.pendiente) for t in reversed(car.tramos))
+        points = [(pieces[0].desde, pieces[0].salida(pieces[0].desde))]
+        for t in pieces:
+            for x in (t.desde, t.hasta):
+                if (x, t.salida(x)) != points[-1]:
+                    points.append((x, t.salida(x)))
+        out["curves"].append((probe, k, [tuple(G.Decimal(v.numerator) / G.Decimal(v.denominator) for v in p) for p in points]))
+        rows = []
+        for t in pieces:
+            law = _plain(t.ordenada) if t.pendiente == 0 else f"{_plain(t.pendiente)}·{ref}" + ("" if t.ordenada == 0 else f" {'+' if t.ordenada > 0 else '−'} {_plain(abs(t.ordenada))}")
+            rows.append([f"{_amount(t.desde, 'V')} … {_amount(t.hasta, 'V')}", ", ".join(f"{name(q)} {NAMES[e]}" for q, e in t.estados), law])
+        out["tables"].append({"title": f"{probe} por tramos", "heads": [ref, "Estados", f"{probe} (V)"], "rows": rows})
+        if car.ambiguos:
+            out["notes"].append(f"{probe}: hay entradas con más de un estado posible; se enseña uno de los caminos.")
+        if sign < 0:
+            continue
+        try:
+            n = niveles_logicos(car)
+        except EntradaInvalida:
+            continue
+        tiles = [("V_OH", n.voh, "salida con un 0 a la entrada"), ("V_OL", n.vol, "salida con un 1 a la entrada"), ("V_IL", n.vil, "hasta aquí, la entrada es un 0"), ("V_IH", n.vih, "desde aquí, la entrada es un 1"),
+                 ("NM_L", n.nml, "V_IL − V_OL"), ("NM_H", n.nmh, "V_OH − V_IH")]
+        rows = [{"name": f"{x} de {probe}", "value": _amount(v, "V"), "note": note} for x, v, note in tiles]
+        feeds = [x for x in r.sources if x.kind == "V" and x.ref != ref and r.value(x)]
+        if len(feeds) == 1:
+            p = consumo_estatico(rig.circuit, models, rig.ref(feeds[0].ref), rig.ref(ref), n)
+            rows += [{"name": f"P de {feeds[0].ref}, entrada {w}", "value": _amount(v, "W"), "note": f"con {ref} en {o}"} for w, v, o in (("a 0", p.entrada_baja, "V_OL"), ("a 1", p.entrada_alta, "V_OH"))]
+        out["kpi"] += rows
+    if not out["curves"]:
+        raise RigError(f"Elige la tensión de algún nudo que cambie con {ref} para ver su característica por tramos")
+    return out
+
+
+__all__ = ["NAMES", "NUMBERS", "fits", "sweep", "tell"]

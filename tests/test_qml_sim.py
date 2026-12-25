@@ -197,6 +197,24 @@ def test_nothing_overflows(opened, kind, width):
     assert s.view["error"] == "" and _outside(widget) == []
 
 
+@pytest.mark.parametrize("width", [1440, 480, 390])
+def test_the_class_model_goes_over_the_sweep(opened, width):
+    widget, _nav, b, s = opened(width, 900, "divisor", "dc")
+    assert not _named(widget, "simModel")
+    b.setText("V1 vcc 0 5\nV2 vi 0 1\nR1 vi b 100k\nR3 vcc c 10k\nQ1 c b 0 QP\n.model QP NPN(Bf=100)")
+    _wait(b, s)
+    s.set("what", "V2")
+    s.set("to", "5")
+    _wait(s)
+    assert len(s.figure[1]) == len(s._run.curves) and _named(widget, "simModel") and not _named(widget, "sim:beta")
+    s.set("model", "1")
+    _wait(s)
+    assert s.view["error"] == "" and any("modelo de clase" in c.nombre for c in s.figure[1]) and _named(widget, "sim:beta") and _outside(widget) == []
+    s.set("model", "")
+    _wait(s)
+    assert not s._run.model and not _named(widget, "sim:beta")
+
+
 def test_the_screen_shows_the_point_and_changes_analysis(opened):
     widget, _nav, _b, s = opened(example="puente")
     assert len(_named(widget, "simRow")) == 6 and len(_named(widget, "simCheck")) == 2

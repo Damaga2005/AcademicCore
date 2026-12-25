@@ -60,7 +60,7 @@ def _turn(b, _data) -> LabNote | None:
 
 
 _SAID = {"what": "Se barre", "from": "De", "to": "A", "entry": "Entrada", "end": "Duración (s)", "start": "Empieza en", "target": "Se mide", "n": "Muestras", "law": "Reparto", "tolR": "Resistencias, ± (%)",
-         "tolC": "Condensadores, ± (%)", "tolL": "Bobinas, ± (%)", "values": "Valores", "view": "Se ve", "ppm": "Resistencias (ppm/°C)", "low": "Mínimo", "high": "Máximo"}
+         "tolC": "Condensadores, ± (%)", "tolL": "Bobinas, ± (%)", "values": "Valores", "view": "Se ve", "ppm": "Resistencias (ppm/°C)", "low": "Mínimo", "high": "Máximo", "beta": "β", "vbe": "V_BE (V)", "vce": "V_CE,sat (V)", "vd": "V_D (V)"}
 _WORDS = {"start": {"rest": "reposo", "op": "punto de trabajo", "steady": "régimen permanente"}, "law": {"uniform": "uniforme", "normal": "normal (3σ)"}, "what": {"TEMP": "temperatura"}}
 
 
@@ -77,6 +77,7 @@ def _simulated(run) -> tuple:
         out = [table(f"Familia de {d['ref']}", ["", *(c["name"] for c in d["columns"])], [[r["name"], *r["cells"]] for r in d["rows"]])]
     elif run.kind == "mc" and d.get("share"):
         out = [table("Quién manda en la dispersión", ["Pieza", "Parte"], [[s["name"], s["text"]] for s in d["share"]])]
+    out += [table(t["title"], t["heads"], t["rows"]) for t in (d.get("model") or {}).get("tables", [])]
     return tuple(t for t in out if t.rows)
 
 
@@ -89,7 +90,7 @@ def _sim(b, _data) -> LabNote | None:
     views = {x["id"]: x["text"] for x in d.get("views", [])}
     given = tuple((_SAID[k], views.get(x) or _WORDS.get(k, {}).get(x, x)) for k, x in (v["asked"] | run.used).items() if k in _SAID and x)
     drawn = b.sheet if run.kind == "op" else b.drawing
-    return LabNote(f"{v['name']}: {kind[:1].lower() + kind[1:] if run.kind != 'mc' else kind}", "Simular y medir", data=given, results=tiles(d.get("kpi", [])), tables=_simulated(run),
+    return LabNote(f"{v['name']}: {kind[:1].lower() + kind[1:] if run.kind != 'mc' else kind}", "Simular y medir", data=given, results=tiles([*d.get("kpi", []), *(d.get("model") or {}).get("kpi", [])]), tables=_simulated(run),
                    pictures=(*drawing("El circuito", drawn), *pictures_of((kind, b.figure, None), ("Fase", b.phase, None), ("Espectro", b.spectrum, STEMS))),
                    listings=(("El circuito, en texto", b.bench.text),), checks=(*((c["ok"], f"{c['text']}: {c['tip']}") for c in d.get("checks", [])), *(((True, v["checked"]),) if v["checked"] else ())), remarks=tuple(v["notes"]))
 
