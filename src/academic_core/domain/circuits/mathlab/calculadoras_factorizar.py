@@ -257,6 +257,8 @@ def _dividir_polinomios(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     e = peticion.entrada
+    if isinstance(e, dict) and str(e.get("calculo") or "dividir") not in ("dividir", "mcd", "mcm", "discriminante", "raices_coeficientes"):
+        raise C.error("BAD_INPUT", f"cálculo desconocido «{e['calculo']}»; cálculos: dividir, mcd, mcm, discriminante, raices_coeficientes")
     if isinstance(e, dict) and e.get("calculo") == "discriminante":
         # {"calculo": "discriminante", "ecuacion": "x^2+m*x+4=0", "letra": "m"}
         from academic_core.domain.circuits.mathlab import segundo_grado_letra

@@ -205,7 +205,7 @@ def test_calc_gram_schmidt():
     assert res.ok
     assert res.sello.verdict == V.VERIFIED
     # v1 = [1, 1], v2 = [1, 0] - 1/2 [1, 1] = [1/2, -1/2]
-    assert res.exacto == "[1, 1; 1/2, -1/2]"
+    assert res.exacto == {"Base ortogonal": "(1, 1), (1/2, -1/2)"}
     assert len(res.traza.steps) > 0
 
 
@@ -217,7 +217,15 @@ def test_calc_gram_schmidt_vectores_key():
     res = C.calcular(p)
     assert res.ok
     assert res.sello.verdict == V.VERIFIED
-    assert res.exacto == "[1, 0, 0; 0, 1, 0; 0, 0, 1]"
+    assert res.exacto == {"Base ortogonal": "(1, 0, 0), (0, 1, 0), (0, 0, 1)"}
+
+
+def test_calc_gram_schmidt_dependientes_y_normalizar():
+    e = {"calculo": "gram_schmidt", "vectores": [[1, 1], [2, 2], [1, 0]]}
+    r = C.calcular(C.peticion("lineal", e)).exacto
+    assert r["Base ortogonal"] == "(1, 1), (1/2, -1/2)" and r["No entran, porque dependen de los anteriores"] == "v2"
+    r = C.calcular(C.peticion("lineal", e | {"normalizar": True})).exacto
+    assert r["Base ortonormal"] == "(√2/2, √2/2), (√2/2, -√2/2)"
 
 
 def test_calc_qr():

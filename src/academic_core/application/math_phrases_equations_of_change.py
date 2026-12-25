@@ -102,11 +102,16 @@ def _green(raw: str) -> list[Guess]:
     return []
 
 
-def equations_of_change(raw: str, clean) -> list[Guess]:  # noqa: ARG001 - la misma forma que las otras lecturas del texto original
+def _orthogonal(raw: str, clean) -> list[Guess]:
+    m = re.match(r"^\s*¿?\s*(?:(?:halla|calcula|determina|encuentra|obt[eé]n|cu[aá]les son)\s+)?(?:las? )?(?:trayectorias?|curvas?|familia) ortogonal(?:es)?\s+(?:de|del|a|al|para)\s+(?:(?:la|las|los|el)\s+)?(?:familia\s+(?:de\s+)?)?(?:(?:curvas|par[aá]bolas|circunferencias|hip[eé]rbolas|elipses|rectas)\s+)?([^=]+=[^=]+?)\s*[?.]*\s*$", raw, re.IGNORECASE)
+    return [Guess("trayectorias", {"ecuacion": re.sub(r"\b([ck])\s*\(", r"\1*(", clean(m[1]))}, "Las curvas que cortan a todas en ángulo recto; la letra que sobra es la constante de la familia")] if m else []
+
+
+def equations_of_change(raw: str, clean) -> list[Guess]:
     t = re.sub(r"\s+", " ", plain(raw)).strip()
     if len(t) > 500:
         return []
-    return _cooling(t) or _percent_growth(t) or _green(raw)
+    return _cooling(t) or _percent_growth(t) or _green(raw) or _orthogonal(raw, clean)
 
 
 __all__ = ["equations_of_change"]

@@ -57,6 +57,13 @@ def _vector(r) -> list[list[str]]:
     return [[v.strip() for v in dentro[1].split(",")]]
 
 
+def _base(r) -> list[list[str]]:
+    """Los vectores de una base; si alguno del enunciado sobraba, va detrás como nulo y el ejercicio se descarta."""
+    filas = [[v.strip() for v in f.split(",")] for f in re.findall(r"\(([^()]*)\)", r["Base ortogonal"])]
+    sobran = r.get("No entran, porque dependen de los anteriores", "")
+    return filas + [["0"] * len(filas[0]) for _ in sobran.split(",") if sobran]
+
+
 def _tras_igual(r) -> str:
     return str(r).split("=", 1)[1].split(";")[0].strip()
 
@@ -369,7 +376,7 @@ def esp_ortogonal(z: Azar) -> Forma:
     n = z(2, 3, 30)
     v = [[z(0, 3, 31 + 3 * i + j) for j in range(3)] for i in range(n)]
     return Forma("esp-ortogonal", "lineal", {"calculo": "gram_schmidt", "vectores": v}, "Da una base ortogonal del subespacio generado por " + ", ".join(f"({', '.join(map(str, f))})" for f in v) + ".",
-                 ("Gram y Schmidt: el primero se queda como está", "a cada uno réstale su proyección sobre los anteriores", "no hace falta normalizar; vale cualquier base ortogonal del mismo subespacio"), "matriz", _filas, "ortogonal")
+                 ("Gram y Schmidt: el primero se queda como está", "a cada uno réstale su proyección sobre los anteriores", "no hace falta normalizar; vale cualquier base ortogonal del mismo subespacio"), "matriz", _base, "ortogonal")
 
 
 # --- transformadas

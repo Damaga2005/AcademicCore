@@ -603,13 +603,17 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
         vectores = e.get("vectores") if "vectores" in e else e.get("matriz") if "matriz" in e else e.get("A")
         if vectores is None:
             raise C.error("BAD_INPUT", "falta 'vectores' (o 'matriz') para «gram_schmidt»")
-        normalizar = bool(e.get("normalizar", False))
-        res = gram_schmidt_matrices.gram_schmidt(vectores, normalizar=normalizar, K=K)
+        if str(e.get("normalizar") or "no").strip().lower() not in ("no", "false", "0"):
+            return _base_ortonormal(peticion, e | {"vectores": vectores})
+        res = gram_schmidt_matrices.gram_schmidt(vectores, K=K)
         if res.resultado is None:
             raise C.error("BAD_INPUT", res.mensaje or "gram_schmidt inválido")
         for p in res.pasos:
             trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        texto = L.texto_matriz(res.resultado, K)
+        nulos = [all(K.es_cero(x) for x in u) for u in res.resultado]
+        texto = {"Base ortogonal": ", ".join(f"({', '.join(K.texto(x) for x in u)})" for u, nulo in zip(res.resultado, nulos, strict=True) if not nulo) or "ninguno: son todos nulos"}
+        if any(nulos):
+            texto["No entran, porque dependen de los anteriores"] = ", ".join(f"v{i}" for i, nulo in enumerate(nulos, 1) if nulo)
 
     elif calculo in ("qr", "espectral") and (hecho := _con_raices(e, calculo, trace)):
         partes = ", ".join(f"{k} = {v}" for k, v in hecho.items())

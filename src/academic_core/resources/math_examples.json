@@ -486,7 +486,8 @@
   ["Aproximar con polinomios", {"f": "exp(x)", "a": 0, "b": 1, "grado": 2}]
  ],
 "trayectorias": [
-  ["Curvas ortogonales", {"ecuacion": "x^2 + y^2 = 2*c*x"}]
+  ["Curvas ortogonales", {"ecuacion": "x^2 + y^2 = 2*c*x"}],
+  ["En polares", {"ecuacion": "r = c*(1 + cos(theta))"}]
  ],
 "trayectorias_ortogonales": [
   ["Ejemplo", {"ecuacion": "x^2 + y^2 = 2*c*x"}]

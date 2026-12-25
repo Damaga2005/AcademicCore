@@ -760,7 +760,7 @@ class EstudioGlobal:
                 return "; ".join(r)
             return "; ".join(f"{self.var} = {_texto(p.x)} ({p.tipo})" for p in ps) or "ninguno"
 
-        t = (f"discontinuidades: {lista(self.discontinuidades)}; "
+        t = (f"discontinuidades: {lista(self.discontinuidades).replace('ninguno', 'ninguna')}; "
              f"no derivable en: {lista(self.no_derivable)}")
         return t + ("" if self.completo else " (lista posiblemente incompleta)")
 

@@ -64,8 +64,8 @@ def _finanzas(peticion: C.Peticion) -> C.Resultado:
     if calculo == "interes":
         r = F.interes(e.get("C0", 1000), e.get("r", "0.05"), e.get("t", 10),
                       e.get("modo", "compuesto"), e.get("m", 1), trace)
-        return _ok(peticion, trace, f"C = {_dinero(r['C'])}; TAE = {r['TAE']:.6g}; Intereses = {r['C'] - float(Fraction(str(e.get('C0', 1000)))):.2f}",
-                   "interés", f"TAE = {r['TAE']:.6g}")
+        return _ok(peticion, trace, f"C = {_dinero(r['C'])}; TAE = {r['TAE'] * 100:.6g} %; Intereses = {r['C'] - float(Fraction(str(e.get('C0', 1000)))):.2f}",
+                   "interés", f"TAE = {r['TAE'] * 100:.6g} %")
     if calculo == "tiempo":
         r = F.despejar_tiempo(e.get("C0", 1000), e.get("C", 2000),
                               e.get("r", "0.05"), e.get("modo", "compuesto"),

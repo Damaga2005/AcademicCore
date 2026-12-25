@@ -298,6 +298,8 @@ def _serie(peticion: C.Peticion) -> C.Resultado:
     e = peticion.entrada
     if not isinstance(e, dict) or "termino" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'termino': ...}")
+    if str(e.get("calculo") or "convergencia") not in ("convergencia", "potencias", "suma", "suma_potencias", "suma_finita"):
+        raise C.error("BAD_INPUT", f"cálculo desconocido «{e['calculo']}»; cálculos: convergencia, potencias, suma, suma_potencias, suma_finita")
     if str(e.get("calculo")) == "suma_finita" or e.get("hasta") is not None:
         return _suma_finita(peticion, e)
     if str(e.get("calculo")) == "suma":

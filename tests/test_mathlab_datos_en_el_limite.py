@@ -22,3 +22,9 @@ def test_the_logarithm_of_zero_is_refused():
 def test_a_letter_too_many_is_refused():
     with pytest.raises(AcademicCoreError, match="aparece k"):
         solve("multivar", {"calculo": "criticos", "expr": "x^3 + k", "vars": ["x", "y"]})
+
+
+@pytest.mark.parametrize("op, entry", [("polinomios", {"p": "x^3-1", "q": "x-1"}), ("serie", {"termino": "2*k-1", "var": "k", "desde": 1, "hasta": "n"}), ("complejo", {"z": "-1"})])
+def test_an_unknown_calculation_is_refused_instead_of_doing_another(op, entry):
+    with pytest.raises(AcademicCoreError, match="desconocido"):
+        solve(op, entry | {"calculo": "no_existe"})
