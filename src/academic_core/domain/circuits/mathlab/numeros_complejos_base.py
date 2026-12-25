@@ -16,7 +16,7 @@ from fractions import Fraction
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab import trig as T
-from academic_core.errors import UnsupportedError
+from academic_core.errors import UnsupportedError, ValidationError
 
 UNIDAD = "i"
 
@@ -489,6 +489,8 @@ def log_multi(z: Complejo, k: int = 0) -> Polar:
     """
     from fractions import Fraction as F
 
+    if _es_cero(z.real) and _es_cero(z.imag):
+        raise ValidationError("DOMAIN: el 0 no tiene logaritmo, tampoco en los complejos")
     angulo = z.argumento()
     if k:
         angulo = mx.Add(angulo, mx.Mul(mx.Num(F(2 * k)), mx.PI))
@@ -502,6 +504,8 @@ def potencia_principal(z: Complejo, exponente) -> Complejo:
     + i·sen(…)). Antes faltaba el factor |z|^w: √(−4) daba i en lugar de 2i."""
     w = exponente if isinstance(exponente, Complejo) else Complejo.de_expresion(
         exponente if isinstance(exponente, mx.Expr) else mx.Num(Fraction(exponente)))
+    if _es_cero(z.real) and _es_cero(z.imag) and _es_cero(w.imag) and (q := mx.exact_value(w.real)) is not None and Fraction(q) > 0:
+        return z                                            # √0 = 0: el cero no tiene argumento, pero sus raíces sí existen
     if _es_cero(w.imag) and (q := mx.exact_value(w.real)) is not None and Fraction(q).denominator > 1 and abs(Fraction(q).numerator) <= 12:
         from academic_core.domain.circuits.mathlab import raices_de_un_complejo
 

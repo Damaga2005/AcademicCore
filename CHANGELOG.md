@@ -8,6 +8,7 @@
 - Probabilidad en corto: piezas defectuosas en una caja, llegadas por hora (suponiendo una Poisson, y se dice), una prueba médica con los tres porcentajes en cualquier orden, Bayes con símbolos, cumpleaños que coinciden (`coincidencias.py`) y comités.
 - El plano de fases de un sistema se dibuja cerca del origen, hacia delante y hacia atrás en el tiempo: antes una curva que se iba a miles lo dejaba en una raya.
 - «Valor de la derivada de…», «pendiente de la recta tangente a…», «polinomio de Maclaurin de grado 4 de…» y «regla de L’Hôpital para…» se leen como sus otras formas (`math_phrases_same_thing.py`).
+- Un dato que no es un número («el 1/0 %», un grifo que tarda 0 horas) ya no da error al leer el problema: no se propone nada. √0 en los complejos es 0, el logaritmo de 0 se rechaza diciendo por qué, y una letra de más en los puntos críticos, también.
 - La elipse y la hipérbola por sus focos y un semieje, los vértices o la excentricidad, también giradas (`geometria`, cálculo `dos_focos`).
 - Una probabilidad que era una fracción de veinte cifras sale con decimales; la exacta queda en los pasos. En los sistemas con nombres, delante sale lo que se pregunta.
 - La ley de enfriamiento de Newton contada con palabras: la temperatura en un momento o cuánto se tarda en llegar a una (`enfriamiento_de_newton.py`). Poblaciones y precios que cambian un tanto por ciento cada año.

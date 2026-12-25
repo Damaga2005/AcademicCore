@@ -368,6 +368,13 @@ _ORDER = re.compile(r"^(?:¿\s*)?(?:calcul(?:a|e|ar|ad)|hall(?:a|e|ar|ad)|determ
 
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
+    try:
+        return _any_order(text)
+    except (ArithmeticError, ValueError):                     # «el 1/0 %», «2² oros», una llave sin cerrar: el dato no es un número, y no se adivina
+        return []
+
+
+def _any_order(text: str) -> list[Guess]:
     if (found := _read(text)) or not (m := _ORDER.match(text.strip())):
         return found
     rest = text.strip()[m.end():]                            # «determina», «obtén» o «¿cuál es…?» piden lo mismo que «calcula»

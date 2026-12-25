@@ -137,6 +137,8 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
             pts = calculo_hessiano.puntos_criticos(f_, vars, trace)
             curvas = []
         except UnsupportedError as exc:
+            if sobran := sorted(mvexpr_walk.variables(f_) - set(vars)):
+                raise C.unsupported(f"{C.NO_EXACT}: además de {', '.join(vars)} aparece {', '.join(sobran)}, y con letras sin valor aquí no se sabe qué puntos salen") from None
             if "no están aisladas" in str(exc):
                 try:
                     pts, curvas = criticos_taylor_lagrange.conjunto_critico(f_, vars, trace)

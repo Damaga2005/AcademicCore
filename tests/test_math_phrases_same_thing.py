@@ -23,3 +23,14 @@ def test_the_same_reading(said, known):
 
 def test_a_centre_is_not_made_up():
     assert detect("polinomio de Taylor de grado 3 de ln(x)") == []
+
+
+@pytest.mark.parametrize("broken", [
+    "Un grifo llena un depósito en 3 horas y otro en 0, ¿cuánto tardan juntos?",
+    "El 1/0% de los pacientes está infectado. El test da positivo en el 98% de los infectados y negativo en el 97% de los sanos. ¿Cuál es la probabilidad de dar positivo?",
+    "Bayes: P(E)=0.01/0, P(+|E)=0.00, P(+|no E)=0.05",
+    "sacar 2² oros de una baraja de 40",
+    "integral de línea de (y,x) por y=x^2 de (0,{0) a (1,2)",
+])
+def test_a_datum_that_is_not_a_number_is_not_an_error(broken):
+    assert detect(broken) == []
