@@ -416,6 +416,11 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
     if (hecho := _complejo_hecho(exacto)) is not None:
         trace.regla("simplificar.complejo", "se opera con i² = −1 y, si hay un cociente, se multiplica arriba y abajo por el conjugado de abajo")
         exacto = hecho
+    from academic_core.domain.circuits.mathlab import calculadoras_evaluacion
+
+    if not names and "*1/sqrt(" in mx.text(exacto).replace(" ", "") and (junto := calculadoras_evaluacion._evaluacion_exacta(exacto)) not in (None, exacto) and "/sqrt(" not in mx.text(junto).replace(" ", ""):      # 50·1/√3
+        trace.regla("simplificar.racionaliza", "se quita la raíz de abajo multiplicando arriba y abajo por ella", before=mx.text(exacto), after=mx.text(junto))
+        exacto = junto
     exacto, mas = _con_varias_letras(expr, exacto, trace)
     condiciones += mas
     sello = V.verify_against(exacto, expr)

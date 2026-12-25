@@ -8,7 +8,8 @@
 "evaluar": [
   ["Ejemplo", {"expr": "x^2", "valores": {"x": 3}}],
   ["Decimal en fracción", {"calculo": "fraccion", "numero": "0.1(6)"}],
-  ["Notación científica", {"calculo": "cientifica", "numero": "0.00045"}]
+  ["Notación científica", {"calculo": "cientifica", "numero": "0.00045"}],
+  ["Poner en orden", {"calculo": "ordenar", "numeros": ["1/2", "2/3", "3/5"]}]
  ],
 "racional": [
   ["Ejemplo", {"expr": "(s^2-1)/(s-1)", "var": "s"}]

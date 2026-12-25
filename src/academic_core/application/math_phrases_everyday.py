@@ -214,7 +214,7 @@ RULES = (
     (rf"volumen del? (?:un )?cono\s+(?:de |con )radio\s+(?P<r>{_L})\s*(?:y|,)\s*(?:de )?altura\s+(?P<h>{_L})", _made("pi*{r}^2*{h}/3", "El volumen de un cono, π·r²·h/3")),
     (rf"area lateral del? (?:un )?cilindro\s+(?:de |con )radio\s+(?P<r>{_L})\s*(?:y|,)\s*(?:de )?altura\s+(?P<h>{_L})", _made("2*pi*{r}*{h}", "El área lateral de un cilindro, 2π·r·h")),
     (rf"volumen del? (?:un )?cubo\s+(?:de |con )(?:lado|arista)\s+(?P<b>{_L})", _made("{b}^3", "El volumen de un cubo, el lado al cubo")),
-    (rf"volumen del? (?:un )?(?:prisma|ortoedro|paralelepipedo|caja)\s+(?:de |con )(?:lados |aristas )?(?P<b>{_L})\s*(?:x|por|,)\s*(?P<c>{_L})\s*(?:x|por|,|y)\s*(?P<h>{_L})", _made("{b}*{c}*{h}", "El volumen, largo por ancho por alto")),
+    (rf"volumen del? (?:un |una )?(?:prisma|ortoedro|paralelepipedo|caja)\s+(?:de |con )(?:lados |aristas )?(?P<b>{_L})\s*(?:x|por|,)\s*(?P<c>{_L})\s*(?:x|por|,|y)\s*(?P<h>{_L})", _made("{b}*{c}*{h}", "El volumen, largo por ancho por alto")),
     (rf"volumen de (?:una )?piramide\s+(?:de |con )(?:area de la )?base\s+(?P<b>{_L})\s*(?:y|,)\s*(?:de )?altura\s+(?P<h>{_L})", _made("{b}*{h}/3", "El volumen de una pirámide: área de la base por altura entre 3")),
     (r"(?P<f>[^=<>]+=[^=<>]+?)\s*,?\s+(?:entre|en|con x entre|para x entre|en el intervalo)\s+[\[(]?\s*(?P<a>[^,\[\] ]+)\s*(?:y|,|a)\s*(?P<b>[^,\[\] ]+?)\s*[\])]?(?P<deg>\s*grados)?", _solve_between),
     (r"(?:el )?limite de (?:la )?sucesion\s+(?:de )?(?P<f>.+)", _sequence_limit),

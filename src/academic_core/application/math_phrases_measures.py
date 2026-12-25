@@ -72,7 +72,10 @@ def _figure(t: str) -> Figure | None:
 
 
 def _measures(g: dict) -> list[Guess]:
-    tidy = _tidy(re.sub(r"\s+", " ", plain(g["all"]).replace("¿", " ").replace("?", " ")))
+    said = re.sub(r"\s+", " ", plain(g["all"]).replace("¿", " ").replace("?", " "))
+    if not re.search(r"\b(?:area|superficie|volumen)\b", said):      # «un campo de 100 m²»: los m² ya dicen que es el área
+        said = re.sub(r"\b(?:de |con )(\d+(?:[.,]\d+)? ?(?:m|cm|km|dm))(?:²|2| ?\^2| cuadrados)(?![\w])", r"de area \1", said)
+    tidy = _tidy(said)
     if tidy is None:
         return []
     t, unit = tidy
@@ -99,7 +102,7 @@ def _measures(g: dict) -> list[Guess]:
         named = re.escape(word)
         if m := re.search(rf"(?P<v>{_V}) (?:de )?{named}\b(?! {_MAX}| {_MIN})|\b{named}\b(?: total| del? rectangulo| de la caja| de la base)? ?(?:de|es|sea|=|vale|mide|tiene que ser|debe ser|es de|sea de|igual a|,)* ?(?P<w>{_V})", t):
             given[figure.is_worth[word]] = (word, (m["v"] or m["w"]).replace(",", "."))
-        elif m := re.search(rf"\b(?P<max>{_MAX})(?: (?:el|la|su))? {named}\b|\b(?P<min>{_MIN})(?: (?:el|la|su))? (?:cantidad de )?{named}\b|\b{named}\b(?: total| del? rectangulo)?(?: (?:sea|es|tiene que ser|debe ser|resulte|lo|la|el|posible))* (?:(?P<max2>{_MAX})|(?P<min2>{_MIN}))\b", t):
+        elif m := re.search(rf"\b(?P<max>{_MAX})(?: (?:el|la|su))? {named}\b|\b(?P<min>{_MIN})(?: (?:el|la|su))? (?:cantidad de |de )?{named}\b|\b{named}\b(?: total| del? rectangulo)?(?: (?:sea|es|tiene que ser|debe ser|resulte|lo|la|el|posible))* (?:(?P<max2>{_MAX})|(?P<min2>{_MIN}))\b", t):
             if goal:
                 return []
             goal = (word, "máximo" if m["max"] or m["max2"] else "mínimo")
@@ -113,7 +116,7 @@ def _measures(g: dict) -> list[Guess]:
     what = f", en {unit}" if unit else ""
     if goal and len(data) == 1:
         entry = {"calculo": "optimiza", "expr": figure.is_worth[goal[0]], "sujeto": data[0], "busca": goal[1], "nombres": figure.names, "mide": _label(*goal)}
-        return [Guess("multivar", entry, f"Lo que hace {goal[1]} {_the(goal[0])}: se deja con una letra y se deriva{what}")]
+        return [Guess("multivar", entry, f"Lo que hace {goal[1] if _the(goal[0]).startswith('el ') else goal[1][:-1] + 'a'} {_the(goal[0])}: se deja con una letra y se deriva{what}")]
     if not goal and len(data) == 2:
         a, b = figure.names
         return [Guess("resolver", {"ecuaciones": "; ".join(data)}, f"Dos datos y dos cantidades ({a}: {figure.names[a].lower()}, {b}: {figure.names[b].lower()}{what})")]
@@ -136,7 +139,7 @@ def _sheet(g: dict) -> list[Guess]:
         return []
     t, unit = tidy
     n = [v.replace(",", ".") for v in re.findall(r"\d+(?:[.,]\d+)?", t)]
-    square = re.search(r"\b(?:cuadrad[ao] de|lado)\b[^.]*?\d", t) and len(n) == 1
+    square = re.search(r"\b(?:cuadrad[ao] de|lado)\b[^.]*?\d|\d+(?:[.,]\d+)? ?de lado\b", t) and len(n) == 1
     if not re.search(r"\b(?:volumen|capacidad)\b", t) or not re.search(_MAX, t) or re.search(_MIN, t) or not (square or len(n) == 2):
         return []
     a, b = (n * 2)[:2]
@@ -148,7 +151,7 @@ def _sheet(g: dict) -> list[Guess]:
 
 
 def _nearest(g: dict) -> list[Guess]:
-    f, a, b = body(g["f"]), body(g["a"]), body(g["b"])
+    f, a, b = body(g["f"]), body(g.get("a") or "0"), body(g.get("b") or "0")
     far = g["w"].startswith(("lej", "mas lej", "alej", "mas alej"))
     entry = {"calculo": "optimiza", "expr": f"sqrt((x - ({a}))^2 + (y - ({b}))^2)", "sujeto": f"y = {f}", "busca": "máximo" if far else "mínimo", "positivas": False, "nombres": {"x": "x", "y": "y"}, "mide": "Distancia máxima" if far else "Distancia mínima"}
     return [Guess("multivar", entry, "El punto de la curva que está más cerca: se hace mínima la distancia")]
@@ -187,7 +190,7 @@ RULES = (
     (rf"(?P<all>{_BIG},?\s+(?:que tiene |que tenga |con )?(?:un )?vertice en el origen(?: de coordenadas)?,?\s*(?:(?:y )?(?:con )?dos (?:de sus )?lados (?:sobre|en|apoyados en) los (?:semi)?ejes(?: positivos| de coordenadas)?,?\s*)?(?:y |con )?(?:el (?:vertice )?opuesto|el otro)\s+(?:en|sobre)\s+{_ON})", _inscribed),
     (rf"(?P<all>{_BIG}\s+(?:inscrito |que cabe |que se puede inscribir )?(?:bajo|debajo de|entre)\s+{_ON}?,?\s+(?P<base>(?:y |con |que tiene )?(?:la |su )?(?:base |y |un lado |apoyado |sobre |en )*(?:en |sobre )?el eje (?:de )?(?:x|ox|abscisas|las x)))", _inscribed),
     (r"(?P<all>.*\b(?:cort|recort|quit)\w*\b.*\b(?:esquinas?|vertices?)\b.*)", _sheet),
-    (rf"(?:halla |calcula |encuentra |determina |cual es )?(?:el |los )?puntos? (?:de|en) (?:la )?(?:curva|parabola|grafica|recta|hiperbola|funcion)(?: de)?(?: la funcion)? (?:y|f\(x\))\s*=\s*(?P<f>[^=]+?),? (?:que (?:esta|este|estan) )?(?P<w>mas (?:cercanos?|cerca|proximos?)|a (?:menor|minima) distancia) (?:al? |del? )(?:punto )?(?:[a-z]\s*=?\s*)?\(\s*(?P<a>{_N})\s*[,;]\s*(?P<b>{_N})\s*\)", _nearest),
+    (rf"(?:halla |calcula |encuentra |determina |cual es )?(?:el |los )?puntos? (?:de|en) (?:la )?(?:curva|parabola|grafica|recta|hiperbola|funcion)(?: de)?(?: la funcion)? (?:y|f\(x\))\s*=\s*(?P<f>[^=]+?),? (?:que (?:esta|este|estan) )?(?P<w>mas (?:cercanos?|cerca|proximos?)|a (?:menor|minima) distancia) (?:al? |del? )(?:(?:punto )?(?:[a-z]\s*=?\s*)?\(\s*(?P<a>{_N})\s*[,;]\s*(?P<b>{_N})\s*\)|origen(?: de coordenadas)?)", _nearest),
     (r"(?P<all>.*\b(?:rectangul[oa]s?|rectangular|numeros|sumandos|partes|caja|deposito|cilindr\w+|lata|bote|vallar?|cercar|alambr\w+)\b.*)", _measures),
 )
 

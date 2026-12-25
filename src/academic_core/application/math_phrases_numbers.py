@@ -388,6 +388,8 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?P<w>combinaciones|variaciones)\s+(?P<rep>con repeticion\s+)?de\s+(?P<n>\d+)\s+(?:elementos\s+)?(?:tomad[oa]s\s+)?(?:de\s+(?P<k>\d+)\s+en\s+\d+|en grupos de\s+\d+)", _taken),
     (r"interes\s+(?P<w>compuesto|simple)\s+(?:de |para |con )?(?P<c>N)\s*(?:€|euros)?\s+al\s+(?P<r>N)\s*(?:%|por ciento)\s*(?:anual\s+)?(?:durante|en|a)\s+(?P<t>N)\s+a[nñ]os?", _interest),
     (r"(?P<a>\d+/\d+)\s+(?:de|del)\s+(?P<b>N)", _made("({a})*({b})", "La fracción de una cantidad")),
+    (r"(?:un angulo de |cuantos radianes son )(?P<f>\(\d+(?:\.\d+)?\*pi/180\))(?:[.,;]? ¿?(?:cuantos radianes (?:son|es|mide)|a radianes|en radianes))?", _made("{f}", "Grados en radianes")),      # «30°» ya viene pasado
+    (r"(?:un angulo de |cuantos radianes son )(?P<f>N)\s*(?:grados|º|°)(?:[.,;]? ¿?(?:cuantos radianes (?:son|es|mide)|a radianes|en radianes))?", _made("({f})*pi/180", "Grados en radianes")),
     (r"(?:convierte |pasa )?(?P<f>N)\s*(?:grados|º)\s+(?:a|en)\s+radianes", _made("({f})*pi/180", "Grados en radianes")),
     (r"(?:expresa|escribe|pon|pasa|convierte)\s+(?:a|en)\s+radianes\s+(?:un angulo de )?(?P<f>N)\s*(?:grados|º|°)", _made("({f})*pi/180", "Grados en radianes")),
     (r"(?:expresa|escribe|pon|pasa|convierte)\s+(?:a|en)\s+grados\s+(?:un angulo de )?(?P<f>[^=]*(?:pi|\d)[^=]*?)\s*(?:radianes|rad)?", _made("({f})*180/pi", "Radianes en grados")),

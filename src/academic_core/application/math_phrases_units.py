@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: MIT
+"""Cambios de unidades («72 km/h a m/s», «2 horas y 15 minutos en segundos»), escalas de un mapa, las agujas del reloj y el día de la semana.
+
+Cada unidad lleva su factor exacto y su dimensión; si las dos no miden lo mismo no se propone nada. El mes y el año no están: no duran siempre igual.
+"""
+
+from __future__ import annotations
+
+import re
+from fractions import Fraction
+
+from academic_core.application.math_catalog import plain
+from academic_core.application.math_phrases_base import Guess
+from academic_core.application.math_phrases_words import num
+
+_N = r"\d+(?:[.,]\d+)?"
+_PREFIX = {"k": (1000, "kilo"), "h": (100, "hecto"), "da": (10, "deca"), "": (1, ""), "d": (Fraction(1, 10), "deci"), "c": (Fraction(1, 100), "centi"), "m": (Fraction(1, 1000), "mili")}
+
+
+def _table() -> dict[str, tuple[Fraction, dict[str, int]]]:
+    """nombre → (cuánto es en metros, gramos o segundos; dimensión)."""
+    out: dict[str, tuple[Fraction, dict[str, int]]] = {}
+    for p, (k, word) in _PREFIX.items():
+        out[f"{p}m"] = out[f"{word}metro"] = (Fraction(k), {"L": 1})
+        out[f"{p}g"] = out[f"{word}gramo"] = (Fraction(k), {"M": 1})
+        out[f"{p}l"] = out[f"{word}litro"] = (Fraction(k, 1000), {"L": 3})
+        out[f"{p}m2"] = out[f"{word}metro cuadrado"] = (Fraction(k) ** 2, {"L": 2})
+        out[f"{p}m3"] = out[f"{word}metro cubico"] = (Fraction(k) ** 3, {"L": 3})
+    out |= {"kilo": out["kg"], "tonelada": (Fraction(10**6), {"M": 1}), "t": (Fraction(10**6), {"M": 1}), "ha": (Fraction(10**4), {"L": 2}), "hectarea": (Fraction(10**4), {"L": 2})}
+    for names, s in ((("s", "segundo"), 1), (("min", "minuto"), 60), (("h", "hora"), 3600), (("dia",), 86400), (("semana",), 604800)):
+        out |= dict.fromkeys(names, (Fraction(s), {"T": 1}))
+    return out
+
+
+_UNITS = _table()
+
+
+def _unit(text: str) -> tuple[Fraction, dict[str, int]] | None:
+    t = re.sub(r"\s+", " ", plain(text).replace("²", "2").replace("³", "3").replace("^", "")).strip(" .")
+    parts = re.split(r"\s*/\s*| por ", t)
+    if len(parts) > 2:
+        return None
+    k, dim = Fraction(1), {}
+    for sign, p in zip((1, -1), parts, strict=False):
+        u = _UNITS.get(p) or _UNITS.get(" ".join(re.sub(r"s$", "", w) for w in p.split()))
+        if u is None:
+            return None
+        k = k * u[0] ** sign
+        for d, e in u[1].items():
+            dim[d] = dim.get(d, 0) + sign * e
+    return k, {d: e for d, e in dim.items() if e}
+
+
+def _one(name: str) -> str:
+    return " ".join(re.sub(r"(?<=[a-zé]{3})s$", "", w) for w in name.strip().split())
+
+
+def _by(k: Fraction) -> str:
+    return "" if k == 1 else f"*{k}" if k.denominator == 1 else f"*({k})"
+
+
+def _change(g: dict) -> list[Guess]:
+    """Una o varias cantidades de lo mismo, sumadas en la unidad que se pide."""
+    to = _unit(g["to"])
+    pieces = [m for m in re.split(r"\s*(?:,|\sy)?\s+(?=\d)", g["q"].strip()) if m]
+    if to is None or not pieces:
+        return []
+    terms, rates = [], []
+    for p in pieces:
+        m = re.fullmatch(rf"({_N})\s*(.+)", p.strip())
+        u = _unit(m[2]) if m else None
+        if u is None or u[1] != to[1]:
+            return []
+        k = u[0] / to[0]
+        terms.append(num(m[1]) + _by(k))
+        rates.append(f"1 {_one(m[2])} = {k} {g['to'].strip(' ?.')}")
+    if len(set(rates)) != len(rates) or len(pieces) > 1 and to[1] != {"T": 1} and len(to[1]) != 1:
+        return []
+    return [Guess("evaluar", " + ".join(terms), f"{'; '.join(rates)}")]
+
+
+def _scale(g: dict) -> list[Guess]:
+    small, big = _unit(g["u"]), _unit(g["to"])
+    if small is None or big is None or small[1] != {"L": 1} or big[1] != {"L": 1}:
+        return []
+    k = small[0] / big[0]
+    scale = g["s"].replace(".", "").replace(" ", "")
+    return [Guess("evaluar", f"{num(g['n'])}*{scale}{_by(k)}", f"En la realidad es {scale} veces más grande; el resultado, en {g['to'].strip(' ?.')}")]
+
+
+def _clock(g: dict) -> list[Guess]:
+    h, m = int(g["h"]), int(g["m"] or 0)
+    if h > 23 or m > 59:
+        return []
+    a = Fraction(30 * (h % 12)) - Fraction(11 * m, 2)
+    whole = f"(30*{h % 12} + {m}/2) - 6*{m}" if a >= 0 else f"6*{m} - (30*{h % 12} + {m}/2)"
+    return [Guess("evaluar", whole if abs(a) <= 180 else f"360 - ({whole})", "En grados: la corta avanza 30 por hora y medio por minuto; la larga, 6 por minuto. El menor de los dos ángulos")]
+
+
+_DAYS = "lunes|martes|miercoles|jueves|viernes|sabado|domingo"
+
+
+def _weekday(g: dict) -> list[Guess]:
+    return [Guess("modular", {"calculo": "division", "a": int(g["n"]), "b": 7}, f"Los días de la semana se repiten cada 7: el resto son los días que hay que contar desde el {g['d']}")]
+
+
+_U = r"[a-zµ²³0-9^/ ]*?[a-z²³][23]?"
+RULES = (
+    (rf"(?:pasa(?:r)? |convierte |convertir |expresa |cuanto (?:es|son) )?(?P<q>{_N} ?{_U}(?:(?:,| y)? {_N} ?{_U})*) (?:a|en) (?P<to>{_U})\??", _change),
+    (rf"cuant[oa]s (?P<to>{_U}) (?:son|hay en|es|tienen|equivalen a|dura[n]?) (?P<q>{_N} ?{_U}(?:(?:,| y)? {_N} ?{_U})*)\??", _change),
+    (rf"(?:en un (?:mapa|plano) (?:a|de) |a )?escala (?:de )?1 ?: ?(?P<s>\d[\d. ]*)[.,;]?,? (?:si (?:dos \w+ (?:estan|distan) )?a? ?)?(?P<n>{_N}) ?(?P<u>[a-z]+)(?: (?:en|del|sobre) el (?:mapa|plano))?[.,;]? ¿?(?:cuant[oa]s (?P<to>[a-z]+) son(?: en la realidad)?)\??", _scale),
+    (r"(?:que |el )?angulo (?:que )?(?:forman |hay |entre |hay entre )(?:las )?(?:agujas|manecillas)(?: del? (?:un )?reloj)? a las? (?P<h>\d{1,2})(?::(?P<m>\d{2})| en punto)?\??", _clock),
+    (rf"(?:si )?(?:hoy es (?P<d>{_DAYS}),? ¿?que dia (?:de la semana )?(?:sera|es) dentro de (?P<n>\d+) dias)\??", _weekday),
+    (rf"que dia (?:de la semana )?(?:sera|es) dentro de (?P<n>\d+) dias,? si hoy es (?P<d>{_DAYS})\??", _weekday),
+)
+
+__all__ = ["RULES"]

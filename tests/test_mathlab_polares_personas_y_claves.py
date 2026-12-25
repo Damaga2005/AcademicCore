@@ -53,7 +53,8 @@ def test_area_en_polares_que_no_se_da(f, dice):
 def test_area_en_polares_escrita():
     assert _sale("área encerrada por la cardioide r = a(1+cos θ)")[0]["Área"] == "3/2·π·a²"
     assert _sale("área de la espiral r = θ entre 0 y 2π")[0]["Área"] == "4/3·π³"
-    assert math_detect.detect("área de un pétalo de r = 2 sen(3θ)") == []
+    assert _sale("área de un pétalo de r = 2 sen(3θ)")[0]["Área"] == "1/3·π"      # antes no se entendía; ½·∫₀^(π/3) 4·sen²3θ dθ = 2·π/6
+    assert math_detect.detect("área de dos pétalos de r = 2 sen(3θ)") == []
 
 
 @pytest.mark.parametrize(("expr", "sale"), [("sin(-2*pi/3)", -math.sqrt(3) / 2), ("cos(-5/6*pi)", -math.sqrt(3) / 2), ("tan(-3/4*pi)", 1.0), ("sin(-7/4*pi)", math.sqrt(2) / 2)])

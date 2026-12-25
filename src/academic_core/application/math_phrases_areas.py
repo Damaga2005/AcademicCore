@@ -65,7 +65,7 @@ def _polar(g: dict) -> list[Guess]:
     """«área de la cardioide r = 1 + cos θ», «r² = 4·cos 2θ», entre dos ángulos o la curva entera."""
     f = re.sub(r"(?<![\w])([a-z])(?=\()", r"\1*", body(g["f"]))      # «a(1 + cos θ)»: aquí a no es una función
     x = next((v for v in ("θ", "φ", "t", "x") if v in letters(f)), "")
-    if not x and letters(f) or not x and not g.get("a"):
+    if not x and letters(f) or not x and not g.get("a") and not re.search(r"polar", plain(g["all"])):
         return []
     if g.get("long"):
         if g.get("sq"):
@@ -77,9 +77,20 @@ def _polar(g: dict) -> list[Guess]:
     return [Guess("aplicacion_integral", entry, "El área que encierra una curva en polares: la mitad de la integral de r²")]
 
 
+def _petal(g: dict) -> list[Guess]:
+    """Un pétalo de r = k·cos(nθ) o k·sen(nθ): entre dos ángulos seguidos donde r vale 0."""
+    n = int(g["n"])
+    if n < 2:
+        return []
+    ends = (f"-pi/{2 * n}", f"pi/{2 * n}") if plain(g["w"]) == "cos" else ("0", f"pi/{n}")
+    v = g["v"]
+    return [Guess("aplicacion_integral", {"tipo": "area_polar", "f": f"{g.get('k') or 1}*{'cos' if plain(g['w']) == 'cos' else 'sen'}({n}*{v})", "var": v, "a": ends[0], "b": ends[1]}, "Un pétalo va de un ángulo en que r vale 0 al siguiente")]
+
+
 _POLAR = r"(?:(?:la |el |una? )?(?:curva|cardioide|rosa(?: de \w+ petalos)?|lemniscata|limacon|caracol|circunferencia|espiral|region|grafica|recinto)(?: polar| en polares| limitad[ao] por| de ecuacion)? (?:de |en polares )?)"
 RULES = (
-    (rf"(?:(?:el )?area (?:encerrada |limitada |interior |que encierra |dentro )?|(?:la )?(?P<long>longitud|perimetro) )(?:por |a |de |del )?(?:arco de )?{_POLAR}*r(?P<sq> ?(?:²|\^2))?(?: ?\([θφtx]\))? ?= ?(?P<f>.+?)(?:,? (?:en|entre|desde|de|para) (?:[θφt] ?= ?)?(?P<a>[^\s,]+) (?:y|a|hasta) (?:[θφt] ?= ?)?(?P<b>[^\s,]+))?(?: en (?:coordenadas )?polares)?", _polar),
-(r"(?:calcula |halla |encuentra |determina )?(?:el )?area\s+(?P<t>.+)", _area),)
+    (r"(?:(?:calcula|halla|determina) )?(?:el )?area (?:encerrada |limitada )?(?:de |por )(?:un(?: solo)?|cada|uno de los) (?:petalo|lazo|hoja)s? (?:de |de la )(?:la )?(?:rosa |curva )?(?:polar )?(?:de ecuacion )?r ?= ?(?P<k>\d+)? ?\*?·? ?(?P<w>cos|sen|sin) ?\(? ?(?P<n>\d) ?\*?·?(?P<v>[θφt])\)?", _petal),
+    (rf"(?P<all>(?:(?:el )?area (?:encerrada |limitada |interior |que encierra |dentro )?|(?:la )?(?P<long>longitud|perimetro) )(?:por |a |de |del )?(?:arco de )?{_POLAR}*r(?P<sq> ?(?:²|\^2))?(?: ?\([θφtx]\))? ?= ?(?P<f>.+?)(?:,? (?:en|entre|desde|de|para) (?:[θφt] ?= ?)?(?P<a>[^\s,]+) (?:y|a|hasta) (?:[θφt] ?= ?)?(?P<b>[^\s,]+))?(?: en (?:coordenadas )?polares)?)", _polar),
+    (r"(?:calcula |halla |encuentra |determina )?(?:el )?area\s+(?P<t>.+)", _area),)
 
 __all__ = ["RULES"]

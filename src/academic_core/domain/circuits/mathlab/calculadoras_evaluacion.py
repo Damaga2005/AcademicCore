@@ -40,6 +40,12 @@ def _evaluar(peticion: C.Peticion) -> C.Resultado:
         trace.metodo(f"decimal.{entrada['calculo']}", "Se escribe el mismo número de otra manera", why="un decimal que acaba o que se repite siempre es una fracción" if fraccion else "así se ve de un golpe el tamaño: el exponente dice cuántas cifras tiene")
         out = getattr(decimales_escritura, entrada["calculo"])(entrada.get("numero"), trace)
         return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "deshaciendo el cambio", "cuenta exacta, con fracciones"))
+    if isinstance(entrada, dict) and entrada.get("calculo") == "ordenar":
+        from academic_core.domain.circuits.mathlab import orden_de_numeros
+
+        trace = Trace()
+        trace.metodo("orden", "Se comparan de dos en dos", why="las fracciones se comparan en exacto; las raíces y π, por su valor")
+        return _finalizar(peticion, trace, orden_de_numeros.ordena(entrada.get("numeros"), bool(entrada.get("mayor_primero")), trace), aproximado=None, sello=V.Seal(V.VERIFIED, "comparados de dos en dos", "en exacto si son fracciones"))
     if isinstance(entrada, dict):
         env = dict(entrada.get("valores") or {})
         largos = {n for n in env if isinstance(n, str) and len(n) > 1 and n.isidentifier()}      # Vcc = 3: Vcc es una letra, no V·c·c

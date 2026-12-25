@@ -32,6 +32,7 @@ from academic_core.application.math_phrases_points import RULES as _POINTS
 from academic_core.application.math_phrases_people import RULES as _PEOPLE
 from academic_core.application.math_phrases_production import RULES as _PRODUCTION
 from academic_core.application.math_phrases_school import RULES as _SCHOOL
+from academic_core.application.math_phrases_units import RULES as _UNITS
 from academic_core.application.math_phrases_programming import RULES as _PROGRAMMING
 from academic_core.application.math_phrases_told_problems import RULES as _TOLD
 from academic_core.application.math_phrases_triangles import RULES as _TRIANGLES
@@ -447,7 +448,7 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_COMPLEX, *_PROGRAMMING, *_PRODUCTION, *_PEOPLE, *_SCHOOL, *_MANY_EVENTS, *_SO_THAT, *_POINTS, *_TOLD, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
+    *_COMPLEX, *_PROGRAMMING, *_PRODUCTION, *_PEOPLE, *_SCHOOL, *_UNITS, *_MANY_EVENTS, *_SO_THAT, *_POINTS, *_TOLD, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,
@@ -570,6 +571,10 @@ def boundary(t: str) -> list[Guess]:
 
 def phrases(t: str) -> list[Guess]:
     """Lo que encaje entero en alguna de las formas de pedirlo."""
+    return _fits(t) or (_fits(in_degrees) if (in_degrees := re.sub(r"\((\d+(?:\.\d+)?)\*pi/180\)", r"\1 grados", t)) != t else [])      # «30°» llega ya en radianes
+
+
+def _fits(t: str) -> list[Guess]:
     low = plain(t)
     if len(low) != len(t):                                  # un acento suelto descuadraría los recortes
         t = low

@@ -40,6 +40,7 @@ class _Reader:
         self.equations: list[str] = []
         self.things: set[str] = set()
         self.last = ""
+        self.pair: tuple[str, str] | None = None
 
     def thing(self, w: str | None) -> None:
         for k in (w or "").split():
@@ -57,14 +58,17 @@ class _Reader:
             shift, s = f"{'+' if m['w'] != 'hace' else '-'} {m['k']}", s[m.end():]
         elif m := re.search(r",? (?P<w>dentro de|hace) (?P<k>\d+) anos$", s):
             shift, s = f"{'+' if m['w'] != 'hace' else '-'} {m['k']}", s[:m.start()]
-        tense = {t for t, w in (("+", r"\btendran?\b"), ("-", r"\btenian?\b")) if re.search(w, s)}
+        tense = {t for t, w in (("+", r"\b(?:tendran?|seran?)\b"), ("-", r"\b(?:tenian?|eran?)\b")) if re.search(w, s)}
         if tense and (len(tense) > 1 or not shift or shift[0] not in tense) or shift and not tense:
             raise _Unread                                                            # «tenía» sin decir cuándo
-        s = re.sub(rf"^(?:que |y |ademas |hoy |ahora |actualmente |la edad de (?={self.who}))", "", s)
+        s = re.sub(rf"^(?:que |y |ademas |hoy |ahora |actualmente |(?:la )?edad de (?={self.who}))", "", s)
         s = re.sub(rf"^(?={_HAS} )", f"{self.last} ", s) if self.last else s          # «Ana tiene 5 y … »: sigue hablando de ella
         W = rf"(?P<a>{self.who})"
-        B = rf"(?:de |la edad de |la que (?:tiene|tenia|tendra) |los que tiene |las que tiene |lo que (?:tiene|gana|cobra|pesa|mide) )*(?P<b>{self.who})(?: (?:tenia|tendra|tiene))?"
-        if m := re.fullmatch(rf"{W} (?:{_HAS}|es) (?P<n>{_N}) ?(?P<t>[a-zñ€]+)? (?P<s>mas|menos|mayor|menor) que {B}", s):
+        B = rf"(?:de |la edad de |la de |la que (?:tiene|tenia|tendra) |los que tiene |las que tiene |lo que (?:tiene|gana|cobra|pesa|mide) )*(?P<b>{self.who})(?: (?:tenia|tendra|tiene))?"
+        if self.pair and (m := re.fullmatch(rf"(?:{self.pair[0]} )?(?:{_HAS}|es|sera|era) (?:el |la )?(?P<k>{_K}|\d+ veces)(?: que (?:el|ella|la suya|la del otro|la de la otra))?", s)):
+            k = _TIMES.get(m["k"]) or m["k"].split()[0]       # «y dentro de 10 años será el doble»: de los mismos dos
+            self.equations.append(f"{self.then(self.pair[0], shift)} = {k}*{self.then(self.pair[1], shift)}")
+        elif m := re.fullmatch(rf"{W} (?:{_HAS}|es) (?P<n>{_N}) ?(?P<t>[a-zñ€]+)? (?P<s>mas|menos|mayor|menor) que {B}", s):
             sign = "+" if m["s"] in ("mas", "mayor") else "-"
             self.add(m, f"{self.then(m['a'], shift)} = {self.then(m['b'], shift)} {sign} {num(m['n'])}")
         elif m := re.fullmatch(rf"{W} (?:{_HAS}|es) (?:el |la )?(?P<k>{_K}|\d+ veces)(?: de)?(?P<t> (?:la )?[a-zñ]+)?(?: que| de)? {B}", s):
@@ -89,6 +93,8 @@ class _Reader:
         if g.get("b") == m["a"]:
             raise _Unread
         self.last = m["a"]
+        if g.get("b"):
+            self.pair = (m["a"], g["b"])
         self.thing(g.get("t"))
         self.equations.append(equation)
 
@@ -99,7 +105,7 @@ def people(g: dict) -> list[Guess]:
     t = plain(said)
     if not 2 <= len(names) <= 3 or len(t) != len(said):
         return []
-    ask = re.search(rf"(?:^|[.;,] ?|\s)¿?\s*(?:(?:calcula|halla|determina|averigua|encuentra|di) )?(?:cuant[oa]s? (?P<t>[a-zñ]+ )?{_HAS[:-1]}|tienen) cada (?:uno|una)|(?:que|cual es la|la|las) edad(?:es)?(?: (?:tiene|de))?(?: cada (?:uno|una)| (?:los|las) (?:dos|tres)| ambos)?|cuant[oa]s? (?P<t2>[a-zñ]+ )?{_HAS} (?P<one>[a-zñ]+))\s*[?.]*$", t)
+    ask = re.search(rf"(?:^|[.;,] ?|\s)¿?\s*(?:(?:calcula|halla|determina|averigua|encuentra|di) )?(?:cuant[oa]s? (?P<t>[a-zñ]+ )?{_HAS[:-1]}|tienen) cada (?:uno|una)|(?:que|cual es la|la|las) edad(?:es)?(?: (?:tienen?|de))?(?: cada (?:uno|una)| (?:los|las) (?:dos|tres)| ambos)?|cuant[oa]s? (?P<t2>[a-zñ]+ )?{_HAS} (?P<one>[a-zñ]+))\s*[?.]*$", t)
     if not ask:
         return []
     r = _Reader(names)
@@ -120,6 +126,6 @@ def people(g: dict) -> list[Guess]:
     return [Guess("resolver", entry, "Una ecuación por cada dato, con lo de cada persona como incógnita")]
 
 
-RULES = ((rf"(?P<all>(?=.*\b{_HAS}\b)(?=.*(?:\bcuant|\bedad)).*\d.*)", people),)
+RULES = ((rf"(?P<all>(?=.*\b(?:{_HAS}|tienen)\b)(?=.*(?:\bcuant|\bedad)).*\d.*)", people),)
 
 __all__ = ["RULES", "people"]

@@ -7,8 +7,13 @@
 - La derivada segunda, tercera… se puede pedir en un punto («calcula f″(2)»): antes salía la fórmula sin el valor. Con «la posición es s(t) = …» se entienden la velocidad y la aceleración, y con dos funciones, f∘g, g(f(x)) y (g∘f)(2).
 - Cociente y resto de dos números enteros. Corregido: «resto de 100 entre 7» contestaba 0, porque dividía como si fueran polinomios; «los 10 primeros naturales pares» sumaba los naturales.
 - Lo que se duplica cada tanto, o crece un tanto por ciento al año, con los tiempos en unidades distintas.
+- Cambios de unidades («72 km/h a m/s», «2 horas y 15 minutos a segundos»), escalas de mapa y ángulo de las agujas del reloj (`math_phrases_units.py`). Si las dos unidades no miden lo mismo, no se propone nada; el mes y el año no están, porque no duran siempre igual.
+- Varias cartas iguales de una baraja, con y sin devolución; el área de un pétalo de una rosa polar; edades con «dentro de 10 años será el doble».
 - En una ley de probabilidad, lo que se pregunta sale en la primera línea, y después la media y la varianza.
-- Prueba nueva: `test_mathlab_problemas_de_curso.py`, con las cuentas hechas a mano. No hay ejercicio oficial de esto.
+- Poner números en orden (fracciones, raíces, π), diciendo cuándo dos son iguales (`orden_de_numeros.py`); un triángulo dice de qué tipo es, y «¿es rectángulo?» se entiende.
+- «Solo números positivos» en un sistema: cuando son medidas, la solución negativa no se enseña. Más formas de contar sombras, alturas, vallas, cajas y la edad de un padre y un hijo.
+- Corregido: `50·(1/√3)` se quedaba como `50·1/√3`; ahora `50/3·√3`.
+- Pruebas nuevas: `test_mathlab_problemas_de_curso.py`, `test_mathlab_unidades_cartas_y_edades.py` y `test_mathlab_orden_triangulos_y_medidas.py`, con las cuentas hechas a mano. No hay ejercicio oficial de esto.
 
 ## 2026-12-25 — Matemáticas: programación lineal, sucesos y enunciados completos de un examen, en la rama `ui/qml-base`
 

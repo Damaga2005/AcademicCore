@@ -47,6 +47,14 @@ def _resolver_sistema(peticion: C.Peticion) -> C.Resultado:
     entrada = peticion.entrada
     trace = Trace()
     r = sistemas_ecuaciones.resolver(entrada["ecuaciones"], trace, entrada.get("incognitas"))
+    if entrada.get("positivas") and r.parejas:               # medidas: una negativa no vale
+        en_numeros = [[mvexpr_evaluacion_especiales.valor_real(v, {}) for v in p] for p in r.parejas]
+        valen = [p for p, vs in zip(r.parejas, en_numeros, strict=True) if all(v is not None and v > 0 for v in vs)]
+        if any(None in vs for vs in en_numeros) or not valen:
+            raise UnsupportedError("UNSUPPORTED: con esos datos no sale ninguna medida positiva")
+        if len(valen) < len(r.parejas):
+            trace.regla("sistema.positivas", f"De {len(r.parejas)} soluciones quedan {len(valen)}", why="son medidas, y ninguna puede ser negativa ni cero")
+            r = dataclasses.replace(r, parejas=valen, avisos=(*r.avisos, "Las soluciones con alguna medida negativa no se cuentan"))
     sello = V.Seal(V.VERIFIED, "cada solución cumple todas las ecuaciones", "") if r.completo and r.exacto else V.Seal(
         V.NUMERIC_ONLY, "cada solución se ha sustituido en todas las ecuaciones", "" if r.completo else "puede haber más fuera de la zona donde se ha buscado")
     lineas = r.lineas()

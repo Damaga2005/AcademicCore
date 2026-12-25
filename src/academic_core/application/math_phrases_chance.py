@@ -412,8 +412,33 @@ def _card(t: str) -> list[Guess]:
     return [Guess("probabilidad", {"calculo": "carta", "baraja": deck, "rasgos": names, "junta": join}, f"Casos favorables entre casos posibles{said}")]
 
 
+_HOW_MANY = {"dos": 2, "tres": 3, "cuatro": 4}
+_SUITS = {"oros": 10, "copas": 10, "espadas": 10, "bastos": 10, "corazones": 13, "diamantes": 13, "picas": 13, "treboles": 13}
+
+
+def _cards(t: str) -> list[Guess]:
+    """«Al sacar dos cartas, que las dos sean oros»: todas iguales; sin devolver, salvo que se diga."""
+    m = re.search(r"\b(?:sacar|extraer|sacan|extraen|saco|sacamos|coger|cogen|robar|elegir) (dos|tres|cuatro) (?:cartas|naipes)\b", t)
+    if not m or not re.search(r"\bbaraja\b", t):
+        return []
+    n = _HOW_MANY[m[1]]
+    deck = 52 if re.search(r"\b(?:francesa|inglesa|poker|52)\b", t) else 40 if re.search(r"\b(?:espanola|40)\b", t) else 0
+    ask = re.search(rf"(?:\bsean?|\bsalgan|\bsacar|\bobtener) (?:(?:las )?{m[1]}|ambas|todas|las {m[1]})?(?: cartas)?(?: sean| de)? ?({'|'.join(_SUITS)}|ases|reyes|figuras|rojas|negras)\b", t)
+    left = re.sub(r"\bde (?:40|52)(?: cartas)?\b", " ", t)
+    if not deck or not ask or re.search(r"\d", left) or re.search(r"\b(?:o|ni|no|alguna|menos|sabiendo|una|primera|segunda|distint[oa]s?|mism[oa]|exactamente|solo)\b", re.sub(r"\buna baraja\b|\b(?:sin|con) (?:devolver(?:la|las)?|reemplazamiento|devolucion|reposicion)\b|\buna a una\b", " ", t)):
+        return []
+    if len(re.findall(rf"\b(?:{'|'.join(_SUITS)}|ases|reyes|figuras|rojas|negras)\b", t)) != 1:
+        return []
+    what = ask[1]
+    if (what in ("oros", "copas", "espadas", "bastos")) and deck != 40 or what in ("corazones", "diamantes", "picas", "treboles", "rojas", "negras") and deck != 52:
+        return []
+    good = _SUITS.get(what) or {"ases": 4, "reyes": 4, "figuras": 12, "rojas": 26, "negras": 26}[what]
+    back = bool(re.search(r"\bcon (?:devolucion|reemplazamiento|reposicion)\b|\bdevolviendo", t))
+    return [Guess("evaluar", "*".join(f"{good - (0 if back else i)}/{deck - (0 if back else i)}" for i in range(n)), f"Una carta detrás de otra: hay {good} de {deck}" + (", y cada carta se devuelve" if back else ", y cada vez queda una menos (sin devolverlas)"))]
+
+
 # -- Bayes con palabras
-_READERS = (rightly, packs, _urn, _card, _dice, _coins, machines, two_groups, several_groups, _continuous, _poisson, _binomial)
+_READERS = (rightly, packs, _urn, _card, _cards, _dice, _coins, machines, two_groups, several_groups, _continuous, _poisson, _binomial)
 
 
 _EACH = {"veinte": 20, "cien": 100, "mil": 1000}

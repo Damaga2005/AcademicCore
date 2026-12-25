@@ -52,10 +52,26 @@ def _triangulo(peticion: C.Peticion) -> C.Resultado:
                 f"B = {t['B']:.6g}°, C = {t['C']:.6g}°; área = {t['area']:.6g}")
     texto = " | ".join(f"triángulo {i + 1}: {txt(t)}" for i, t in enumerate(sols)) \
         if len(sols) > 1 else txt(sols[0])
-    avisos = ("caso ambiguo: dos triángulos cumplen los datos",) if len(sols) > 1 else ()
+    avisos = ("caso ambiguo: dos triángulos cumplen los datos",) if len(sols) > 1 else (f"Es un triángulo {_clase(sols[0], e)}",)
     return _ok(peticion, trace, texto, "teoremas del seno y del coseno",
                "suma de ángulos, seno, coseno y Herón comprobados",
                aproximado=sols[0]["area"], avisos=avisos)
+
+
+def _clase(t: dict, dados: dict) -> str:
+    """«rectángulo y escaleno»: con los tres lados dados se mira en exacto; si no, por los ángulos medidos."""
+    from fractions import Fraction
+
+    try:
+        lados = sorted(Fraction(str(dados[k])) for k in "abc")
+        falta = lados[0] ** 2 + lados[1] ** 2 - lados[2] ** 2
+        iguales = 4 - len(set(lados))
+    except (KeyError, ValueError, ZeroDivisionError):
+        lados = sorted(t[k] for k in "abc")
+        falta = 90 - max(t[k] for k in "ABC")
+        falta = 0 if abs(falta) < 1e-9 else falta
+        iguales = 3 if lados[2] - lados[0] < 1e-9 * lados[2] else 2 if min(lados[1] - lados[0], lados[2] - lados[1]) < 1e-9 * lados[2] else 1
+    return ("rectángulo" if falta == 0 else "acutángulo" if falta > 0 else "obtusángulo") + {1: " y escaleno", 2: " e isósceles", 3: " y equilátero"}[iguales]
 
 
 @con_discrepancia

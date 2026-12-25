@@ -76,6 +76,8 @@ def _dot(g: dict) -> list[Guess]:
 _TRI = r"(?:resuelve |resolver |calcula |halla |area del? )?(?:el |un )?(?:triangulo|(?:teorema|ley) (?:del?|de los?) (?:coseno|seno)s?)"
 RULES = (
     (rf"{_TRI}\s*(?:con |de |si |para |en )?:?\s*(?P<data>[abc]\s*=.+)", _data),
+    (rf"(?:es|son) (?P<w>rectangulo|acutangulo|obtusangulo) (?:el|un) triangulo de lados\s+(?P<a>{_N})\s*,\s*(?P<b>{_N})\s*(?:,|y)\s*(?P<c>{_N})\??", _heron),
+    (rf"(?:un )?triangulo (?:tiene |de |con )lados\s+(?P<a>{_N})\s*,\s*(?P<b>{_N})\s*(?:,|y)\s*(?P<c>{_N})[.,;]? ¿?es (?P<w>rectangulo|acutangulo|obtusangulo)\??", _heron),
     (rf"{_TRI}\s+(?:de |con )?lados\s+(?P<a>{_N})\s*[, ]\s*(?P<b>{_N})\s*(?:,|y| )\s*(?P<c>{_N})", _heron),
     (rf"{_TRI}\s+(?:de |con )?lados\s+(?P<a>{_N})\s*(?:,|y)\s*(?P<b>{_N})\s*(?:,|y)?\s*(?:con |y )?(?:un )?angulo\s+(?:de |entre ellos )*\(?(?P<w>{_N})\s*(?:°|\*pi/180\)|grados)", _sas),
     (r"(?:el )?vertice\s+(?:de |del? la parabola |de la )*(?:y\s*=\s*)?(?P<f>.+)", _vertex),
