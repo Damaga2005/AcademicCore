@@ -298,10 +298,13 @@
   ["Argumento", {"z": "-1+i", "forma": "argumento"}],
   ["Exponencial", "e^(i*pi)"],
   ["Todas las soluciones", {"calculo": "ecuacion", "ecuacion": "z^4 = -1"}],
-  ["Parte real e imaginaria", {"z": "e^(1+i)", "forma": "partes"}]
+  ["Parte real e imaginaria", {"z": "e^(1+i)", "forma": "partes"}],
+  ["Con letras", "(a+b*i)*(a-b*i)"],
+  ["¿Qué letra lo hace real?", {"z": "(2+a*i)/(1-i)", "para_que": "real", "letra": "a"}]
  ],
 "geometria": [
   ["Recta por dos puntos", {"calculo": "dos_puntos", "A": [1, 2], "B": [3, 6]}],
+  ["Objetos con nombre", {"calculo": "cadena", "objetos": ["A = (1, 0, 2)", "C = (0, -3, 1)", "π = x + y + 2z + 1 = 0", "α = plano_paralelo(A, π)"], "pide": "recta(A, proyeccion(C, α))"}],
   ["Tres puntos", {"calculo": "tres_puntos", "A": [0, 0], "B": [4, 0], "C": [0, 3]}],
   ["Punto y recta", {"calculo": "punto_recta", "P": [1, 2], "recta": "3x + 4y = 1"}],
   ["Dos rectas", {"calculo": "dos_rectas", "recta": "y = 2x + 1", "recta2": "y = -x + 4"}],

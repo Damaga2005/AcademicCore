@@ -326,6 +326,22 @@ def _sin_su_numero(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     return e
 
 
+def _discriminante_corto(e: expresiones_ast.Expr) -> expresiones_ast.Expr | None:
+    """4a² − 4b² ≥ 0 es a² − b² ≥ 0; None si es una suma de cuadrados, que nunca es negativa."""
+    from math import gcd, lcm
+
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    p = P.as_poly(e)
+    if P.atoms_of(p):
+        return _sin_su_numero(e)
+    if all(c > 0 and all(k % 2 == 0 for _v, k in m) for m, c in p.items()):
+        return None
+    cs = [Fraction(c) for c in p.values()]
+    comun = Fraction(gcd(*(c.numerator for c in cs)), lcm(*(c.denominator for c in cs)))
+    return P.ordenado({m: c / comun for m, c in p.items()}) if comun != 1 else e
+
+
 def _no_nulo(e: expresiones_ast.Expr) -> str:
     return f"si {mvexpr_presentacion.pretty(presentable(_sin_su_numero(_saca_signo(e)[1])))} ≠ 0"
 
@@ -451,8 +467,8 @@ def _despeja(f: expresiones_ast.Expr, var: str, trace: Trace):
             for sg in (-1, 1):
                 soluciones.append(multiple_integrando._limpio(expresiones_ast.Div(expresiones_ast.Add(expresiones_ast.Neg(b), expresiones_ast.Mul(expresiones_ast.Num(Fraction(sg)), raiz)),
                                                     expresiones_ast.Mul(expresiones_ast.Num(Fraction(2)), a))))
-            if mvexpr_walk.variables(disc):
-                condiciones.append(f"reales si {mvexpr_presentacion.pretty(presentable(disc))} ≥ 0")
+            if mvexpr_walk.variables(disc) and (sin := _discriminante_corto(disc)) is not None:
+                condiciones.append(f"reales si {mvexpr_presentacion.pretty(presentable(sin))} ≥ 0")
             if mvexpr_walk.variables(a):
                 condiciones.append(_no_nulo(a))
             trace.regla("despeja.cuadratica", f"cuadrática en {var}: discriminante "
@@ -646,6 +662,11 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
         if despejada is not None and isinstance(despejada[0], list) and _nunca_real(despejada[0], sorted(mvexpr_walk.variables(expresion) - {var})):
             return _finalizar(peticion, trace, "sin solución en los números reales", aproximado=None, avisos=("Salvo si alguna letra vale 0", f"En los complejos: {'; '.join(despejada[0])}"),
                               sello=V.Seal(V.VERIFIED, "con números positivos y negativos en las letras nunca sale un número real", ""))
+        if despejada is None:
+            from academic_core.domain.circuits.mathlab import cambio_de_variable_con_letras
+
+            if (cambio := cambio_de_variable_con_letras.resuelve(expresion, var, _despeja, trace)) is not None:
+                despejada = ([f"{var} = {mvexpr_presentacion.pretty(s)}" for s in cambio[0]], V.Seal(V.VERIFIED, "cada solución, puesta en la ecuación con números en las letras", f"{cambio[2]} comprobaciones"), tuple(dict.fromkeys(cambio[1])))
         if despejada is not None:
             return _finalizar(peticion, trace, despejada[0], aproximado=None,
                               sello=despejada[1], avisos=despejada[2])

@@ -105,10 +105,29 @@ def ceros(e: A.Expr, x: str, trace: Trace) -> list[A.Expr]:
     return out
 
 
+def _raices_de_quebrados(e: A.Expr) -> A.Expr:
+    """√(1/2) es √2/2."""
+    from academic_core.domain.circuits.mathlab.estudio_diferenciabilidad import _mapea
+
+    def una(n: A.Expr) -> A.Expr:
+        if isinstance(n, A.Root) and n.degree == 2 and isinstance(n.radicand, A.Num) and n.radicand.value.denominator > 1:
+            q = n.radicand.value
+            return A.Div(A.Root(2, A.Num(Fraction(q.numerator * q.denominator))), A.Num(Fraction(q.denominator)))
+        return n
+
+    return _mapea(e, una)
+
+
 def _sin_cuadrados(e: A.Expr) -> A.Expr:
     """√(3·a²) es √3·a con a > 0, y −ln(1/b) es ln b."""
     from academic_core.domain.circuits.mathlab.primitivas_con_letras import _raiz
 
+    if isinstance(e, A.Div):                                # a/√a es √a
+        baja = e.right.arg if isinstance(e.right, A.Neg) else e.right
+        if isinstance(baja, A.Root) and baja.degree == 2 and baja.radicand == e.left:
+            return A.Neg(baja) if isinstance(e.right, A.Neg) else baja
+    if isinstance(e, A.Pow) and isinstance(e.base, A.Root) and e.base.degree == 2 and e.exponent == A.Num(Fraction(2)):
+        return e.base.radicand
     if isinstance(e, (A.Add, A.Sub, A.Mul, A.Div)):
         return type(e)(_sin_cuadrados(e.left), _sin_cuadrados(e.right))
     if isinstance(e, A.Neg):
@@ -126,7 +145,7 @@ def _sin_cuadrados(e: A.Expr) -> A.Expr:
             return e
         if p and len(p) == 1 and next(iter(p.values())) > 0:
             _s, r, pide, _c = _raiz(p)
-            return r if not pide else e
+            return _raices_de_quebrados(r) if not pide else e
     return e
 
 
@@ -215,7 +234,7 @@ def curvatura(f: A.Expr, x: str, trace: Trace) -> dict[str, str]:
     m = mapa(f, d, x, trace)
     trace.regla("estudio.letras.curvatura", f"f''({x}) = {_p(presentable(d))} puede cambiar de signo en {', '.join(_p(c) for c in m.cortes) or 'ningún punto'}", why="donde f″ > 0 la curva se abre hacia arriba, y donde f″ < 0, hacia abajo")
     return {"cóncava hacia arriba (∪) en": m.donde(1), "cóncava hacia abajo (∩) en": m.donde(-1),
-            "Puntos de inflexión": "; ".join(f"inflexión en ({_p(m.cortes[k])}, {_p(_en(f, x, m.cortes[k]))})" for k in m.cambios()) or "ninguno"}
+            "Puntos de inflexión": "; ".join(f"inflexión en ({_p(m.cortes[k])}, {_p(presentable(limpio(_sin_cuadrados(_en(f, x, m.cortes[k])))))})" for k in m.cambios()) or "ninguno"}
 
 
 def simetria(f: A.Expr, x: str) -> str:
@@ -238,7 +257,7 @@ def cortes(f: A.Expr, x: str, trace: Trace) -> str:
     letras = sorted(mvexpr_walk.variables(f) - {x})
     fuera = []
     if all(_valor(f, {**env, x: 0.0}) is not None for env in _entornos(letras)):
-        fuera.append(f"eje Y en (0, {_p(_sin_cuadrados(limpio(_en(f, x, _CERO))))})")
+        fuera.append(f"eje Y en (0, {_p(presentable(reducida(limpio(_sin_cuadrados(limpio(_en(f, x, _CERO)))))))})")
     for c in _ordena(ceros(f, x, trace), letras):
         if all((y := _valor(f, {**env, x: _valor(c, env)})) is not None and abs(y) < 1e-6 for env in _entornos(letras)):
             fuera.append(f"eje X en ({_p(c)}, 0)")

@@ -48,6 +48,8 @@ def _signo(d: A.Expr, letras: list[str]) -> tuple[int, A.Expr | None]:
 
 
 def _exp(k: A.Expr, t: str) -> A.Expr:
+    if k == _CERO:
+        return _UNO
     return A.Pow(A.Const("e"), A.Neg(A.Mul(k.arg, A.Sym(t))) if isinstance(k, A.Neg) else A.Mul(k, A.Sym(t)))
 
 
@@ -86,7 +88,7 @@ def resuelve(a: A.Expr, b: A.Expr, c: A.Expr, f: A.Expr, t: str, trace: Trace) -
         lo, hi = A.Add(alfa, r), A.Sub(alfa, r)
         if not any(isinstance(n, A.Root) for n in mvexpr_walk._walk(r)):
             lo, hi = reducida(lo), reducida(hi)
-        return _mas(A.Add(A.Mul(C1, _exp(lo, t)), A.Mul(C2, _exp(hi, t))), yp)
+        return _mas(A.Add(C1 if lo == _CERO else A.Mul(C1, _exp(lo, t)), C2 if hi == _CERO else A.Mul(C2, _exp(hi, t))), yp)
 
     def oscila() -> A.Expr:
         w, _c = _raiz(d)

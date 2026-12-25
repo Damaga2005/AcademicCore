@@ -54,6 +54,20 @@ def _factores(e: A.Expr, x: str) -> list[A.Expr]:
     return [q for q in fs if x in mvexpr_walk.variables(q)]
 
 
+def _de_e(u: A.Expr) -> A.Expr | None:
+    """k si u es e^k, 1/e^k o e: su logaritmo."""
+    if isinstance(u, A.Div) and u.left == A.Num(Fraction(1)):
+        k = _de_e(u.right)
+        return None if k is None else limpio(A.Neg(k))
+    if isinstance(u, A.Const) and u.name == "e":
+        return A.Num(Fraction(1))
+    if isinstance(u, A.Call) and u.name == "exp":
+        return u.args[0]
+    if isinstance(u, A.Root) and (k := _de_e(u.radicand)) is not None:
+        return limpio(A.Div(k, A.Num(Fraction(u.degree))))
+    return u.exponent if isinstance(u, A.Pow) and isinstance(u.base, A.Const) and u.base.name == "e" else None
+
+
 def _en(f: A.Expr, x: str, a: A.Expr) -> A.Expr:
     """f(a), con las cuentas hechas también dentro de e^… y ln …"""
     def exp(k: A.Expr) -> A.Expr:
@@ -73,8 +87,12 @@ def _en(f: A.Expr, x: str, a: A.Expr) -> A.Expr:
             if isinstance(n.base, A.Const) and n.base.name == "e":
                 return exp(k)
             return limpio(A.Pow(dentro(n.base), k))
+        if isinstance(n, A.Root):
+            return limpio(A.Root(n.degree, reducida(limpio(dentro(n.radicand)))))
         if isinstance(n, A.Call):
             args = tuple(reducida(limpio(dentro(u))) for u in n.args)
+            if n.name == "ln" and (k := _de_e(args[0])) is not None:
+                return k
             return exp(args[0]) if n.name == "exp" else limpio(A.Call(n.name, args))
         return n
 
@@ -97,16 +115,72 @@ def _tipo(f: A.Expr, x: str, donde: A.Expr, letras: list[str]) -> str | None:
     return vistos.pop() if len(vistos) == 1 else None
 
 
+def _a_trozos(e: A.Expr, x: str) -> list[A.Expr]:
+    from academic_core.domain.circuits.mathlab.tramos_con_letras import _trozos
+
+    return _trozos(e, x)
+
+
+def _con_letras_positivas(e: A.Expr) -> A.Expr:
+    from academic_core.domain.circuits.mathlab.tramos_con_letras import _sin_cuadrados
+
+    return _sin_cuadrados(e)
+
+
+def _onda(f: A.Expr, x: str) -> tuple[list[str], list[str]] | None:
+    """A·sen(ω·x + φ) + C: los máximos y los mínimos se repiten en cada vuelta. None si f no es eso."""
+    from academic_core.domain.circuits.mathlab.cuasipolinomios import _lineal
+
+    ondas = {n for n in mvexpr_walk._walk(f) if isinstance(n, A.Call) and n.name in ("sin", "cos") and mvexpr_walk.depends(n, x)}
+    if len(ondas) != 1:
+        return None
+    (o,) = ondas
+    dentro, fuera = _lineal(o.args[0], x), _lineal(_cambia_onda(f, o), "zz")
+    if dentro is None or fuera is None or mvexpr_walk.depends(fuera[0], x) or mvexpr_walk.depends(fuera[1], x):
+        return None
+    (w, fase), (a, c) = dentro, fuera
+    letras = sorted(mvexpr_walk.variables(f) - {x})
+    signos = {(_valor(a, e) or 0) > 0 for e in (_numeros(letras, i) for i in range(12))}
+    if len(signos) != 1:
+        return None
+    medio = A.Div(A.Const("pi"), A.Num(Fraction(2)))
+    arriba, abajo = (medio, A.Neg(medio)) if o.name == "sin" else (_CERO, A.Const("pi"))
+    if not signos.pop():
+        arriba, abajo = abajo, arriba
+    alto = A.Neg(a) if isinstance(limpio(a), A.Neg) else a
+    salen = []
+    for tipo, u, y in (("máximo", arriba, A.Add(c, alto)), ("mínimo", abajo, A.Sub(c, alto))):
+        vuelta = A.Mul(A.Mul(A.Num(Fraction(2)), A.Const("pi")), A.Sym("n"))
+        numerador = limpio(A.Sub(A.Add(u, vuelta), fase))
+        donde = f"({_p(numerador)})/{_p(w)}" if w != A.Num(Fraction(1)) and isinstance(numerador, A.Add | A.Sub) else _p(limpio(A.Div(numerador, w)))
+        salen.append(f"{tipo} relativo en ({donde}, {_p(presentable(limpio(y)))})")
+    return salen, ["Con n entero cualquiera", f"Se toma{'n' if len(letras) > 1 else ''} {', '.join(letras)} > 0"]
+
+
+def _cambia_onda(f: A.Expr, onda: A.Expr) -> A.Expr:
+    from academic_core.domain.circuits.mathlab.estudio_diferenciabilidad import _mapea
+
+    return _mapea(f, lambda n: A.Sym("zz") if n == onda else n)
+
+
 def extremos(f: A.Expr, x: str, trace: Trace) -> tuple[list[str], list[str]]:
     """(«máximo relativo en (L/2, L²/4)»…, condiciones)."""
     from academic_core.domain.circuits.mathlab.calculadoras_ecuaciones import _despeja
 
     d = limpio(derive_mv.differentiate(f, x))
     trace.regla("estudio.letras.derivada", f"f'({x}) = {_p(presentable(d))}", why="en un extremo relativo, si hay derivada, vale 0")
+    if (onda := _onda(f, x)) is not None:
+        return onda
     try:
         factores = _factores(d, x)
-    except _NoEs:
-        raise UnsupportedError("no sé resolver f′ = 0 con esas letras: dales un número") from None
+    except (_NoEs, UnsupportedError):                       # con raíces o logaritmos: los factores del numerador, tal cual
+        from academic_core.domain.circuits.mathlab.limite_con_letras import _fraccion
+
+        try:
+            _pide(f, x)                                     # sin saber dónde existe no se dice que no haya extremos
+            factores = _a_trozos(_fraccion(reducida(d))[0], x)
+        except AcademicCoreError:
+            raise UnsupportedError("no sé resolver f′ = 0 con esas letras: dales un número") from None
     letras = sorted(mvexpr_walk.variables(f) - {x})
     puntos: list[A.Expr] = []
     condiciones: list[str] = []
@@ -131,7 +205,7 @@ def extremos(f: A.Expr, x: str, trace: Trace) -> tuple[list[str], list[str]]:
         if tipo is None:
             raise UnsupportedError(f"en {x} = {_p(a)} el tipo depende de los números que lleven las letras: dales un valor")
         if tipo:
-            fuera.append(f"{tipo} relativo en ({_p(presentable(a))}, {_p(_en(f, x, a))})")
+            fuera.append(f"{tipo} relativo en ({_p(presentable(limpio(_con_letras_positivas(a))))}, {_p(presentable(limpio(_con_letras_positivas(_en(f, x, a)))))})")
     condiciones.append(f"Se toma{'n' if len(letras) > 1 else ''} {', '.join(letras)} > 0")
     return fuera or ["ninguno"], condiciones
 
@@ -195,6 +269,7 @@ def dominio(f: A.Expr, x: str, trace: Trace) -> list[str]:
 
 def estudia(f: A.Expr, x: str, pide: str, trace: Trace) -> tuple[dict[str, str], list[str]]:
     """Lo que se sepa decir, con lo pedido delante; si lo pedido no sale, se dice por qué. ``pide`` lleva los comienzos de las filas separados por «|»."""
+    from academic_core.domain.circuits.mathlab import recorrido_con_letras as R
     from academic_core.domain.circuits.mathlab import tramos_con_letras as T
 
     letras = sorted(mvexpr_walk.variables(f) - {x})
@@ -223,6 +298,7 @@ def estudia(f: A.Expr, x: str, pide: str, trace: Trace) -> tuple[dict[str, str],
         (("asíntotas",), lambda: ({"Asíntotas": T.asintotas(f, x, trace)}, [positivas])),
         (("crece", "decrece"), lambda: (T.crecimiento(f, x, trace), [positivas])),
         (("extremos",), los_extremos),
+        (("recorrido",), lambda: ({"Recorrido": R.recorrido(f, x, trace)}, [positivas])),
         (("cóncava", "puntos de inflexión"), lambda: (T.curvatura(f, x, trace), [positivas])),
     )
     quiere = tuple(q for q in pide.split("|") if q)
@@ -238,7 +314,7 @@ def estudia(f: A.Expr, x: str, pide: str, trace: Trace) -> tuple[dict[str, str],
             if set(nombres) & set(quiere):
                 raise
             fallo = fallo or exc
-            faltan.append({"crece": "el crecimiento", "cóncava": "la curvatura", "dominio": "el dominio"}.get(nombres[0], f"l{'a' if nombres[0] == 'asíntotas' else 'o'}s {nombres[0]}"))
+            faltan.append({"crece": "el crecimiento", "cóncava": "la curvatura", "dominio": "el dominio", "recorrido": "el recorrido"}.get(nombres[0], f"l{'a' if nombres[0] == 'asíntotas' else 'o'}s {nombres[0]}"))
             del trace.steps[antes:]
             continue
         fuera |= filas

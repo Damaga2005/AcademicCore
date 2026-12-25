@@ -19,6 +19,7 @@ from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.errors import AcademicCoreError
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _finalizar,
     _objetivo_declarado,
@@ -48,6 +49,32 @@ def _ecuacion_compleja(peticion: C.Peticion, entrada: dict) -> C.Resultado:
     halladas = raices_complejas.todas(p)
     sello = V.Seal(V.VERIFIED if all(r.exacta for r in halladas) else V.NUMERIC_ONLY, "cada solución se ha puesto en el polinomio", "y hay tantas como dice el grado")
     return _finalizar(peticion, trace, [f"{var} = {r.texto}".replace("= ≈", "≈") + (f" (multiplicidad {r.veces})" if r.veces > 1 else "") for r in halladas], aproximado=None, sello=sello)
+
+
+def _complejo_con_letras(peticion: C.Peticion, entrada: object, texto: str, forma: str, n: object, trace: Trace) -> C.Resultado | None:
+    """(a + bi)², |a + bi|, o {"z": "(2+a*i)/(1-i)", "para_que": "real"}: letras que son números reales."""
+    from academic_core.domain.circuits.mathlab import complejos_con_letras, mvexpr_walk
+
+    pide = str(entrada.get("para_que") or "") if isinstance(entrada, dict) else ""
+    try:
+        z = complejos_con_letras.lee(texto)
+    except (AcademicCoreError, ValueError):
+        if pide:
+            raise
+        return None                                         # «3∠45°»: lo lee el camino de siempre
+    if not mvexpr_walk.variables(z) and not pide:
+        return None
+    if n is not None:
+        raise C.unsupported("no sé sacar las raíces de un complejo con letras: dales un número")
+    if pide:
+        pide = {"real": "real", "imag": "imaginario", "de m": "modulo", "modu": "modulo", "módu": "modulo", "igua": "igual"}.get(pide.strip().lower()[:4], pide)
+        if pide not in ("real", "imaginario", "modulo", "igual"):
+            raise C.error("BAD_INPUT", "se puede pedir que sea real, imaginario, que tenga un módulo o que sea igual a otro")
+        sale, avisos, bien = complejos_con_letras.halla(z, pide, str(entrada.get("valor") or ""), str(entrada.get("letra") or ""), trace)
+    else:
+        sale, avisos, bien = complejos_con_letras.calcula(z, forma, trace)
+    sello = V.Seal(V.VERIFIED if bien else V.NUMERIC_ONLY, "la misma cuenta hecha directamente con complejos, con números en las letras", f"{bien} comprobaciones")
+    return _finalizar(peticion, trace, sale, aproximado=None, sello=sello, avisos=tuple(dict.fromkeys(avisos)))
 
 
 def _complejo(peticion: C.Peticion) -> C.Resultado:
@@ -86,6 +113,8 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
             forma, texto_z = "argumento" if m[1].startswith("arg") else "conjugado", m[2]
     trace = Trace()
     _objetivo_declarado(trace, "complejos")
+    if (con := _complejo_con_letras(peticion, entrada, texto_z, forma, n, trace)) is not None:
+        return con
     trace.metodo(
         "complejo.exacto",
         "se guarda como un par de expresiones exactas, no como un par de flotantes",

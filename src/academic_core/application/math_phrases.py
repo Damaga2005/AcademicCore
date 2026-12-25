@@ -14,6 +14,7 @@ from academic_core.application.math_entry import split
 from academic_core.application.math_phrases_base import AND as _AND, CURVE as _CURVE, VEC as _VEC, Guess, body as _body, coordinates as _coordinates, counter as _counter, letters as _letters, number as _int, readable, var as _var, vector as _vector
 from academic_core.application.math_phrases_areas import RULES as _AREAS
 from academic_core.application.math_phrases_chance import RULES as _CHANCE
+from academic_core.application.math_phrases_complex import RULES as _COMPLEX
 from academic_core.application.math_phrases_conditions import RULES as _CONDITIONS
 from academic_core.application.math_phrases_counting import RULES as _COUNTING
 from academic_core.application.math_phrases_curves import RULES as _CURVES
@@ -432,7 +433,7 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_CONDITIONS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
+    *_COMPLEX, *_CONDITIONS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,

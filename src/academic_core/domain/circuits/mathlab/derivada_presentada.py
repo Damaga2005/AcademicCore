@@ -142,6 +142,10 @@ def _sin_suma_de_raiz(e: A.Expr) -> list[A.Expr]:
 
 def en_clase(derivada: A.Expr, var: str) -> A.Expr:
     """``derivada`` en una fracción y con el denominador en factores; igual que estaba si no mejora o no se comprueba."""
+    from academic_core.domain.circuits.mathlab import exponentes_con_letras
+
+    if exponentes_con_letras.hay(derivada):                 # n·xⁿ⁻¹·ln x + xⁿ/x
+        return exponentes_con_letras.saca_factor(derivada)
     if not mvexpr_walk.variables(derivada) or len(mvexpr_presentacion.text(derivada)) > LARGA:
         return derivada
     try:

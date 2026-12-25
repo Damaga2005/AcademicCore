@@ -303,7 +303,25 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
         if nombre != "y":
             edo_pasos.renombra(trace, nombre)
         texto = letra_de_la_funcion.cambia(texto, "y", nombre).replace(f"{nombre}(t) =", f"{nombre}({t}) =").replace("(t ≥ 0)", f"({t} ≥ 0)")
-    return _ml8_cierre(peticion, trace, texto.replace("+ -", "- "), grafica=grafica)
+    r = _ml8_cierre(peticion, trace, texto.replace("+ -", "- "), grafica=grafica)
+    return dataclasses.replace(r, avisos=(*r.avisos, *_no_nulos(texto, t))) if calculo in ("general", "pvi", "primer_orden") else r
+
+
+def _no_nulos(texto: str, t: str) -> list[str]:
+    """«Si a − b ≠ 0»: las letras del enunciado que la solución deja debajo de una fracción."""
+    from academic_core.domain.circuits.mathlab.calculadoras_ecuaciones import _no_nulo
+
+    fuera: list[str] = []
+    for trozo in re.split(r"[;,]", texto):
+        try:
+            e = mvexpr_parser.parse(trozo.split(" = ", 1)[1])
+        except (AcademicCoreError, ValueError, IndexError):
+            continue
+        for n in mvexpr_walk._walk(e):
+            if isinstance(n, expresiones_ast.Div) and (v := mvexpr_walk.variables(n.right)) and not v & {t, "C", "K", "C1", "C2", "y"} and not any(isinstance(q, expresiones_ast.Call) for q in mvexpr_walk._walk(n.right)):
+                aviso = _no_nulo(n.right.base if isinstance(n.right, expresiones_ast.Pow) else n.right)
+                fuera.append(aviso[0].upper() + aviso[1:])
+    return list(dict.fromkeys(fuera))
 
 
 def _primero(dato, e: dict, t: str, punto: str, ini: list, trace: Trace) -> str:

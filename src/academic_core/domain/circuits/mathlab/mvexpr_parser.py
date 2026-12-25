@@ -246,6 +246,8 @@ class _Parser:
             )
         if len(name) > 32:
             raise invalid("PARSE_ERROR", f"nombre de variable demasiado largo en la posición {tok.pos + 1}")
+        if name in _GRIEGAS and name not in self.nombres:   # tau es τ, y no t·a·u
+            return Sym(_GRIEGAS[name])
         producto = None if name in self.nombres else _split_letters(name)
         return producto if producto is not None else Sym(name)
 
@@ -342,6 +344,10 @@ class _Parser:
 
 def _number(literal: str) -> Num:
     return Num(Fraction(literal.replace(",", ".")))
+
+
+#: las que se escriben con su nombre; xi y nu no están: pueden ser x·i y n·u
+_GRIEGAS = {"alpha": "α", "alfa": "α", "beta": "β", "delta": "δ", "epsilon": "ε", "eta": "η", "theta": "θ", "kappa": "κ", "lambda": "λ", "mu": "μ", "rho": "ρ", "sigma": "σ", "tau": "τ", "phi": "φ", "psi": "ψ", "omega": "ω"}
 
 
 def _split_letters(name: str) -> Expr | None:

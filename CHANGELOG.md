@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-25 — Matemáticas: geometría con nombres, complejos con letras y más respuestas con letras, en la rama `ui/qml-base`
+
+- Puntos, rectas y planos con nombre, usados unos en otros: «sea t la recta paralela a s que pasa por C(1, 0, 0). Halla la distancia entre s y t» (`geometria_encadenada.py`, `math_phrases_named_geometry.py`). También un cubo con una cara en un plano y un vértice dado, y la recta que cierra un triángulo rectángulo con otras dos. En la PAU pasan a resueltos, con su enunciado, UCM 3 b1 y UAM 4.1 b, 4.2 a y 4.2 b, y UAH 1 b1 y 1 b2 pasan de no resueltos a parciales: 29 resueltos de 41, 10 parciales y 2 no resueltos.
+- Corregido: «tau», «omega» o «lambda» escritos con su nombre se leían como un producto de letras (t·a·u) y el resultado, falso, podía llevar el sello de verificado. Ahora son una sola letra. «xi» y «nu» se quedan como estaban, porque pueden ser x·i y n·u.
+- Complejos con letras reales: operar, módulo, conjugado, partes, «halla a para que (2+ai)/(1−i) sea real», imaginario puro o de módulo 5, y «(x+yi)² = 3+4i» (`complejos_con_letras.py`). El argumento con letras no se da: depende del cuadrante.
+- Ecuaciones con letras por cambio de variable: `e^x + a·e^(−x) = 2b`, `cosh x = a`, `x⁴ + a·x² + b = 0`, `4^x − 2^x = a` (`cambio_de_variable_con_letras.py`). «Reales si…» sale sin el número que sobra y no aparece cuando se cumple siempre.
+- Recorrido con letras (`recorrido_con_letras.py`), y extremos de `sen(ax)`, `√(a² − x²)`, `x·√(a² − x²)` y `x·ln(x/a)`.
+- Potencias con la letra en el exponente juntas y con factor común: la derivada de `xⁿ·ln x` es `xⁿ⁻¹·(n·ln x + 1)` (`exponentes_con_letras.py`). Polinomio por exponencial, seno o coseno con letras, sin arrastrar términos (`primitivas_exponencial_por_polinomio.py`).
+- Ecuaciones diferenciales de primer orden con letras escritas en corto, y con el aviso de lo que no puede ser 0 («Si a − b ≠ 0»), que antes faltaba.
+- Pruebas nuevas: `test_mathlab_geometria_encadenada.py` (contra la geometría de SymPy) y `test_mathlab_letras_varias.py` (casos al azar, búsqueda de cambios de signo y derivada numérica). La prueba que exigía rechazar «recorrido de x²+a» comprueba ahora su valor. De esto solo tiene ejercicio oficial la geometría. Pasada en Linux: 12.292 bien y 31 mal, todas por leer «pi» como p·i en los complejos; corregido, los ficheros que fallaban y los nuevos pasan enteros (2.114). La suite completa no se ha pasado y la CI no se ha visto.
+
 ## 2026-12-25 — Matemáticas: máximos y mínimos con palabras, recuentos y problemas de ecuaciones, en la rama `ui/qml-base`
 
 - Problemas de optimización contados: rectángulos, cajas con y sin tapa, cilindros, vallas junto a un río, cuadrados cortados en las esquinas, dos números y el punto de una curva más cercano a otro (`math_phrases_measures.py`). El motor despeja, sustituye, deriva y compara con otros valores que cumplen los datos (`optimizacion_con_ligaduras.py`); si algo mejora el resultado, dice que no hay máximo o mínimo.

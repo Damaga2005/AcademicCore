@@ -7,7 +7,10 @@ Incluye: Operaciones registradas en el contrato: geometria.
 
 from __future__ import annotations
 
+from fractions import Fraction
+
 from academic_core.domain.circuits.mathlab import conicas_elementos, contrato as C
+from academic_core.domain.circuits.mathlab import cuasipolinomios, mvexpr_parser, mvexpr_valor_exacto
 from academic_core.domain.circuits.mathlab import geometria_analitica as G
 from academic_core.domain.circuits.mathlab import rectas_del_espacio as R
 from academic_core.domain.circuits.mathlab import verify as V
@@ -98,6 +101,26 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
 
         out = rectas_y_planos_pedidos.construye(e, trace)
         detalle = "cada condición, mirada en lo que ha salido"
+    elif calculo == "triangulo_rectangulo":
+        from academic_core.domain.circuits.mathlab import geometria_encadenada
+
+        largo = mvexpr_valor_exacto.exact_value(cuasipolinomios.limpio(mvexpr_parser.parse(f"({dato('longitud_hipotenusa')})^2")))
+        if largo is None:
+            raise C.error("BAD_INPUT", "la longitud tiene que ser un número, como 3 o sqrt(2)")
+        out = geometria_encadenada.triangulo_rectangulo(R.lee(str(dato("cateto"))), R.lee(str(dato("hipotenusa"))), Fraction(largo), trace)
+        detalle = "el ángulo recto y la longitud de la hipotenusa, medidos en el triángulo que ha salido"
+    elif calculo == "cubo":
+        from academic_core.domain.circuits.mathlab import geometria_encadenada
+
+        out = geometria_encadenada.cubo(pt("P"), G.ecuacion(str(dato("plano")), 3), trace)
+        detalle = "el otro vértice está en el plano, en perpendicular, y a la distancia que da la fórmula"
+    elif calculo == "cadena":
+        # {"calculo": "cadena", "objetos": ["A = (1, 0, 2)", "π = x + y + z = 1"], "pide": "distancia(A, π)"}
+        from academic_core.domain.circuits.mathlab import geometria_encadenada
+
+        lista = dato("objetos")
+        out = geometria_encadenada.encadena(lista if isinstance(lista, list) else [o for o in str(lista).split(";") if o.strip()], str(dato("pide")), trace)
+        detalle = "cada cosa construida, puesta en las condiciones que la definen"
     elif calculo in ("conica", "foco_directriz"):
         ecuacion = str(dato("ecuacion")) if calculo == "conica" else G.foco_directriz(pt("foco"), G.ecuacion(str(dato("directriz")), 2), trace)
         con = conicas_elementos.analiza(ecuacion, trace)

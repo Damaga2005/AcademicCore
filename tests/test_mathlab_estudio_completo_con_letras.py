@@ -99,9 +99,10 @@ def test_simetria_y_cortes():
 def test_un_dominio_con_dos_condiciones():
     assert filas("dominio de ln(x-a)/x")["dominio"] == "(a, +∞)"
     assert filas("estudia y=x³-a")["crece en"] == "ℝ"
+    assert filas("recorrido de x²+a")["recorrido"] == "[a, +∞)"         # antes no se contestaba
 
 
-@pytest.mark.parametrize("texto", ["crecimiento de (ax²+b)/(cx²+d)", "cortes de x²-2ax+b", "curvatura de sen(ax)", "crecimiento de |x-a|", "recorrido de x²+a"])
+@pytest.mark.parametrize("texto", ["crecimiento de (ax²+b)/(cx²+d)", "cortes de x²-2ax+b", "curvatura de sen(ax)", "crecimiento de |x-a|"])
 def test_lo_que_depende_de_los_numeros_o_no_se_sabe_no_se_contesta(texto):
     with pytest.raises(AcademicCoreError):
         filas(texto)

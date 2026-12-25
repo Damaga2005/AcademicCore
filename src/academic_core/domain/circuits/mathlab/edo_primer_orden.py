@@ -26,6 +26,8 @@ from academic_core.domain.circuits.mathlab.edo_base import (
     _bonito,
     _d,
     _eq0,
+    _exp_bonito,
+    _junta_exp,
     _error,
     _no,
     _nodos,
@@ -165,13 +167,15 @@ def _lineal1(F, M, N, t, y, trace):
         sol = _bonito(expresiones_ast.Add(_prim(q, t), expresiones_ast.Sym("C")))
         paso(trace, "edo1.integral", "La derivada solo depende de la variable: se integra", rf"{y} = \int <q>\,d{t} = <sol>", f"{y} = ∫ <q> d{t} = <sol>", q=q, sol=sol)
         return PrimerOrden("integración directa", f"y = {mvexpr_presentacion.text(sol)}", sol, None, propias=q)
-    mu = _sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(P, t)),))))
+    mu = _en_potencias(_sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(P, t)),)))))
     if not Q.es_cero(P):
         paso(trace, "edo1.lineal", f"Es lineal de primer orden: {y}′ + P·{y} = q", r"P = <P>,\quad q = <q>", "P = <P>, q = <q>", P=P, q=q)
         paso(trace, "edo1.mu", "Factor integrante", rf"\mu = e^{{\int P\,d{t}}} = <mu>", "μ = e^(∫P) = <mu>", mu=mu,
              why="al multiplicar por μ, el primer miembro es la derivada de un producto: (μ·" + y + ")′ = μ·q")
-    integral = _prim(expresiones_ast.Mul(mu, q), t) if not Q.es_cero(q) else expresiones_ast.Num(Fraction(0))
-    sol = _entre_mu(integral, mu)
+    integral = _con_letras_o(expresiones_ast.Mul(mu, q), t) if not Q.es_cero(q) else expresiones_ast.Num(Fraction(0))
+    sol = _en_potencias(_entre_mu(integral, mu))
+    if not Q.es_cero(integral) and (mvexpr_walk.variables(integral) | mvexpr_walk.variables(mu)) - {t}:
+        sol = min((sol, _repartida(integral, mu)), key=lambda e: len(mvexpr_presentacion.text(e)))
     paso(trace, "edo1.solucion", "Se integra y se divide entre μ", rf"{y} = \frac{{\int \mu\,q\,d{t} + C}}{{\mu}} = <sol>", f"{y} = (∫μ·q + C)/μ = <sol>", sol=sol)
     return PrimerOrden("lineal", f"y = {mvexpr_presentacion.text(sol)}", sol, None, propias=expresiones_ast.Add(P, q))
 
@@ -211,6 +215,53 @@ def _sin_su_exponencial(integral, mu):
             trozo, menos = trozo.arg, not menos
         out = (A.Neg(trozo) if menos else trozo) if out is None else A.Sub(out, trozo) if menos else A.Add(out, trozo)
     return out
+
+
+def _sin_e(e):
+    """e^u escrito con la potencia o con exp, siempre igual."""
+    from academic_core.domain.circuits.mathlab.estudio_diferenciabilidad import _mapea
+
+    return _mapea(e, lambda n: expresiones_ast.Call("exp", (n.exponent,)) if isinstance(n, expresiones_ast.Pow) and n.base == expresiones_ast.Const("e") else n)
+
+
+def _con_letras_o(e, t):
+    """La primitiva; con letras, antes la de la tabla, que junta e^(ax)·e^(−bx)."""
+    from academic_core.domain.circuits.mathlab import primitivas_con_letras, primitivas_sustitucion
+    from academic_core.domain.circuits.mathlab.trace import Trace
+
+    if mvexpr_walk.variables(e) - {t}:
+        junto = _bonito(_en_potencias(_junta_exp(_exp_bonito(_sin_e(e)))))
+        try:
+            r = primitivas_con_letras.directa(junto, t, Trace()) or primitivas_con_letras.primitiva(junto, t, Trace())
+        except AcademicCoreError:
+            r = None
+        if r is not None and primitivas_sustitucion.comprueba(r[0], junto, t)[0]:
+            return r[0]
+        if not mvexpr_walk.variables(junto) - {t}:          # e^(ax)·e^(−ax) = 1
+            return _prim(junto, t)
+    return _prim(e, t)
+
+
+def _repartida(integral, mu):
+    """La particular por un lado y C/μ por otro: x²/(2 − a) + C·x^a."""
+    from academic_core.domain.circuits.mathlab.exponentes_con_letras import _sumandos
+
+    def entre(n):
+        r = _en_potencias(_junta_exp(_exp_bonito(expresiones_ast.Div(n, mu))))
+        return _bonito(r)
+
+    sale = None
+    for s, n in _sumandos(integral):
+        n = entre(n)
+        sale = (n if s > 0 else expresiones_ast.Neg(n)) if sale is None else expresiones_ast.Add(sale, n) if s > 0 else expresiones_ast.Sub(sale, n)
+    return expresiones_ast.Add(sale, entre(expresiones_ast.Sym("C")))
+
+
+def _en_potencias(e):
+    """e^(a·ln x) es x^a."""
+    from academic_core.domain.circuits.mathlab import exponentes_con_letras
+
+    return exponentes_con_letras.junta(e) if exponentes_con_letras.hay(e) else e
 
 
 def _entre_mu(integral, mu):
@@ -281,6 +332,7 @@ def _separable(F, M, N, t, y, trace):
         trace.regla("edo1.equilibrios", pasos[0], why="donde se anula lo que lleva la función, la derivada es 0")
     imp = _bonito(expresiones_ast.Sub(H, G))
     if explicita is not None:
+        explicita = _en_potencias(explicita)
         r = PrimerOrden("separable", f"y = {mvexpr_presentacion.text(explicita)}", explicita, imp, pasos, propias=g)
         if isinstance(explicita, expresiones_ast.Root) and explicita.degree % 2 == 0:          # y²/2 = G + C tiene dos ramas
             r.otra = _bonito(expresiones_ast.Neg(explicita))
@@ -541,7 +593,7 @@ def _bernoulli(F, M, N, t, y, trace):
              f"A = <A>, B = <B>, n = {ene}, v = y^({un})", A=A, B=B, why="v′ = (1 − n)·A·v + (1 − n)·B")
         P = _bonito(expresiones_ast.Mul(Q.num(-uno_n), A))
         q = _bonito(expresiones_ast.Mul(Q.num(uno_n), B))
-        mu = _sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(P, t)),))))
+        mu = _en_potencias(_sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(P, t)),)))))
         v = _bonito(expresiones_ast.Div(expresiones_ast.Add(_prim(expresiones_ast.Mul(mu, q), t), expresiones_ast.Sym("C")), mu))
         paso(trace, "edo1.bernoulli_v", "Se resuelve la lineal con su factor integrante", "v = <v>", v=v)
         sol = _bonito(expresiones_ast.Pow(v, Q.num(Fraction(1) / uno_n)))
@@ -562,12 +614,12 @@ def _exacta(F, M, N, t, y, trace):
         r2 = _bonito(expresiones_ast.Div(expresiones_ast.Sub(Nt, My), M))
         if not mvexpr_walk.depends(r1, y) or _eq0(_d(r1, y)):
             r1 = _bonito(mvexpr_walk.substitute(r1, y, expresiones_ast.Num(Fraction(1, 3)))) if mvexpr_walk.depends(r1, y) else r1
-            mu = _sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(r1, t)),))))
+            mu = _en_potencias(_sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(r1, t)),)))))
             paso(trace, "edo1.mu", "Factor integrante que la hace exacta", rf"\frac{{M_y - N_{t}}}{{N}} = <r>,\quad \mu = e^{{\int <r>\,d{t}}} = <mu>", f"(M_y − N_{t})/N = <r>, μ = <mu>", r=r1, mu=mu,
                  why=f"el cociente solo depende de {t}, así que μ también")
         elif not mvexpr_walk.depends(r2, t) or _eq0(_d(r2, t)):
             r2 = _bonito(mvexpr_walk.substitute(r2, t, expresiones_ast.Num(Fraction(1, 3)))) if mvexpr_walk.depends(r2, t) else r2
-            mu = _sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(r2, y)),))))
+            mu = _en_potencias(_sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(r2, y)),)))))
             paso(trace, "edo1.mu", "Factor integrante que la hace exacta", rf"\frac{{N_{t} - M_y}}{{M}} = <r>,\quad \mu = e^{{\int <r>\,dy}} = <mu>", f"(N_{t} − M_y)/M = <r>, μ = <mu>", r=r2, mu=mu,
                  why=f"el cociente solo depende de {y}, así que μ también")
         else:
@@ -824,7 +876,7 @@ def _prueba_puntos(res, t, sol, y, params, constantes) -> int:
     """En cuántos puntos se ha podido probar; −½·ln(−2C − x²) no existe con C positiva."""
     env_base = dict(constantes)
     for i, p_name in enumerate(params):
-        env_base[p_name] = 2.0 + 0.5 * i
+        env_base[p_name] = 2.137 + 0.5 * i               # ni 2 ni otro número redondo: 1/(2 − a) no existiría
     malos = 0
     probados = 0
     # más allá de los cuatro primeros solo si ninguno valió: y = 2/√(1 − 24t) acaba en 1/24
@@ -1005,7 +1057,7 @@ def _riccati(F, M, N, t, y, trace, particular: str | None = None):
                 f"particular y₁ = {mvexpr_presentacion.text(y1)}", why="y = y₁ + 1/v la vuelve lineal en v")
     # v′ = −(Q + 2R·y₁)·v − R
     P_ = _bonito(expresiones_ast.Add(Qc, expresiones_ast.Mul(expresiones_ast.Mul(expresiones_ast.Num(2), R), y1)))
-    mu = _sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(P_, t)),))))
+    mu = _en_potencias(_sin_abs(_bonito(expresiones_ast.Call("exp", (_sin_abs(_prim(P_, t)),)))))
     v = _bonito(expresiones_ast.Div(expresiones_ast.Add(_prim(expresiones_ast.Mul(mu, expresiones_ast.Neg(R)), t), expresiones_ast.Sym("C")), mu))
     sol = _bonito(expresiones_ast.Add(y1, expresiones_ast.Div(expresiones_ast.Num(1), v)))
     _ = T
@@ -1032,7 +1084,7 @@ def _mu_mixto(F, M, N, t, y, trace):
         if mvexpr_walk.depends(fz, t):
             fz = _bonito(mvexpr_walk.substitute(fz, t, expresiones_ast.Num(Fraction(1, 3))))
         zexp = expresiones_ast.Mul(expresiones_ast.Sym(t), expresiones_ast.Sym(y)) if nombre == "t·y" else expresiones_ast.Add(expresiones_ast.Sym(t), expresiones_ast.Sym(y))
-        mu = _sin_abs(_bonito(mvexpr_walk.substitute(expresiones_ast.Call("exp", (_sin_abs(_prim(fz, "z")),)), "z", zexp)))
+        mu = _en_potencias(_sin_abs(_bonito(mvexpr_walk.substitute(expresiones_ast.Call("exp", (_sin_abs(_prim(fz, "z")),)), "z", zexp))))
         M2, N2 = _bonito(expresiones_ast.Mul(mu, M)), _bonito(expresiones_ast.Mul(mu, N))
         if not _eq0(expresiones_ast.Sub(_d(M2, y), _d(N2, t))):
             continue

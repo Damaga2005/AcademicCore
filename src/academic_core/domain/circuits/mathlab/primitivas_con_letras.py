@@ -336,6 +336,12 @@ def divisores(F: A.Expr, x: str) -> tuple[str, ...]:
 
 def directa(f: A.Expr, x: str, trace: Trace) -> tuple[A.Expr, tuple[str, ...]] | None:
     """Las que conviene dar por la tabla aunque el motor sepa hacerlas."""
+    from academic_core.domain.circuits.mathlab import primitivas_exponencial_por_polinomio as E
+
+    if (r := E.primitiva(f, x)) is not None:
+        trace.metodo("primitiva.tabla", "La primitiva tiene la misma forma: se deriva y se igualan los coeficientes", why="al derivar un polinomio por e^(αx), por cos(βx) o por sen(βx) sale otra función del mismo tipo; es como integrar por partes tantas veces como el grado del polinomio")
+        trace.regla("primitiva.tabla.resultado", f"∫ {mvexpr_presentacion.pretty(f)} d{x} = {mvexpr_presentacion.pretty(r[0])}")
+        return r
     k, g = _constante(f, x)
     if (r := _exponencial_por_onda(g, x)) is not None:
         trace.metodo("primitiva.tabla", "Es de la tabla: una exponencial por un seno o un coseno", why="integrando por partes dos veces vuelve a salir la misma integral, y se despeja")
@@ -358,6 +364,10 @@ def primitiva(f: A.Expr, x: str, trace: Trace) -> tuple[A.Expr, tuple[str, ...]]
     """(primitiva, condiciones) si f es una de la tabla; si no, None."""
     if not mvexpr_walk.variables(f) - {x}:
         return None
+    from academic_core.domain.circuits.mathlab import exponentes_con_letras
+
+    if exponentes_con_letras.hay(f):                        # x·x^a = x^(a + 1), y ya es de la tabla
+        f = exponentes_con_letras.junta(f, quebrado=False)
     k, g = _constante(f, x)
     r = None
     if isinstance(g, A.Div) and g.left == _1:

@@ -12,6 +12,7 @@ from dataclasses import replace
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
 from academic_core.application.math_phrases_matrices import named_matrices
+from academic_core.application.math_phrases_named_geometry import named_objects
 from academic_core.application.math_phrases import asked, boundary, phrases, readable, system
 from academic_core.application.math_phrases_vectors import by_hand
 from academic_core.application.math_phrases_base import Guess, letters as _letters
@@ -340,7 +341,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
     t = re.sub(r"(?<![a-zA-Z])([A-Zmkbcalr]|RC|LC)([yxviqu]'+)", lambda m: "*".join(m[1]) + "*" + m[2], t)      # my″ + ky = 0, Li′ + Ri = V
     t = re.sub(r"(?<![a-zA-Z])(\d*[xt](?:\^\d+)?)(y'+)", r"\1*\2", t)      # x²y″ + xy′: la y va aparte
     low = plain(t)
-    found = ode_system(asked(clean(raw))) or system(clean(raw.replace("\n", ";"))) or phrases(t)
+    found = ode_system(asked(clean(raw))) or system(clean(raw.replace("\n", ";"))) or phrases(t) or named_objects(raw)
     if found:
         return found
     if t.count("∫") > 1:                                     # una doble sin límites no es una primitiva
