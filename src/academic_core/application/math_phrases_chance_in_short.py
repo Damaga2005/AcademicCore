@@ -10,6 +10,8 @@ from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import Guess
 from academic_core.application.math_phrases_chance import _K, _V, _event, _int, _law_guess, _question
 from academic_core.application.math_phrases_simple_chance import READERS
+from academic_core.application.math_phrases_teams_and_tables import READERS as MORE
+from academic_core.application.math_phrases_teams_and_tables import lettered_triangle, turned
 from academic_core.application.math_phrases_words import num
 
 
@@ -178,10 +180,10 @@ def chance_in_short(raw: str, clean) -> list[Guess]:  # noqa: ARG001 - la misma 
     t = re.sub(r"\s+", " ", plain(raw).replace("¿", " ")).strip(" ?.!")
     if len(t) > 500:
         return []
-    for read in (_defective, _arrivals, _medical_short, _birthdays, _birthdays_half, _committees, *READERS):
+    for read in (_defective, _arrivals, _medical_short, _birthdays, _birthdays_half, _committees, *READERS, *MORE):
         if found := read(t):
             return found
-    return []
+    return lettered_triangle(raw) or turned(raw)
 
 
 __all__ = ["bayes_symbols", "chance_in_short"]

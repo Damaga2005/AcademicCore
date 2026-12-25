@@ -13,13 +13,13 @@ cinética, porque la solución resta dos números ya redondeados.
 
 | Curso | Apartados | Primera pasada | Ahora: coinciden | Parciales | No coinciden | No soportados |
 |---|---|---|---|---|---|---|
-| 2019-20 | 20 | 0 | 16 | 1 | 0 | 3 |
-| 2020-21 | 20 | 0 bien, **1 mal** | 10 | 0 | 0 | 10 |
+| 2019-20 | 20 | 0 | 19 | 1 | 0 | 0 |
+| 2020-21 | 20 | 0 bien, **1 mal** | 15 | 0 | 0 | 5 |
 | 2022-23 | 20 | 1 bien, **3 mal** | 14 | 0 | 0 | 6 |
-| 2024-25 | 15 | 0 | 7 | 0 | 0 | 8 |
+| 2024-25 | 15 | 0 | 11 | 0 | 0 | 4 |
 | 2022-23 bis | 20 | 1 bien, y en 2 se decía «no hay solución» sin ser verdad | 15 | 2 | 0 | 3 |
 | 2024-25 bis | 19 | 0 bien, **1 mal** | 14 | 0 | 0 | 5 |
-| Total | 114 | 2 bien, 5 mal, 2 falsos «no hay solución» | 76 | 3 | 0 | 35 |
+| Total | 114 | 2 bien, 5 mal, 2 falsos «no hay solución» | 88 | 3 | 0 | 23 |
 
 La primera pasada de cada examen se hizo con la app ya ampliada con los exámenes anteriores a él (2022-23 y 2024-25, a la vez; sus enunciados
 ya se habían leído al ampliarla con el segundo, aunque no se usaron; los dos «bis», también a la vez y sin leerlos antes). **Es el número
@@ -82,6 +82,22 @@ pide algo que la regla no conoce, no se contesta.
 | 2022-23 | B3a | aceleración | 2,41·10¹⁰ m/s² | 2,412·10¹⁰ m/s² |
 | 2019-20 | A2a (parcial) | longitud de onda | 0,487 m | 0,4871 m |
 
+| 2019-20 | B3a | flujo; fuerza electromotriz | 1,66·10⁻⁶ Wb; −4,75·10⁻⁴ V | 1,663·10⁻⁶ Wb; −4,75·10⁻⁴ V |
+| 2019-20 | B5a | frecuencia y longitud de onda del fotón | 6,66·10¹⁴ Hz; 450 nm | 6,674·10¹⁴ Hz; 449,2 nm |
+| 2019-20 | B5b | longitud de onda; potencia del láser | 600 nm; 6,62·10⁻³ W | 599 nm; 6,633·10⁻³ W |
+| 2020-21 | B1a | masa de la otra estrella | 2,39·10³⁰ kg | 2,389·10³⁰ kg |
+| 2020-21 | B1b | energía mecánica del exoplaneta | −9,85·10³⁸ J | −9,851·10³⁸ J |
+| 2020-21 | B3b | fuerza electromotriz en la espira de dentro | 1,59·10⁻³ V | 1,6·10⁻³ V |
+| 2020-21 | B4b | radio del objeto opaco | 3,42 m | 3,421 m |
+| 2020-21 | B5b | energía que recibe la persona | 5760 J | 5571 J |
+| 2024-25 | 1b | energía mecánica; velocidad en el perihelio | −1,11·10²⁹ J; 6,1·10³ m/s | −1,114·10²⁹ J; 6102 m/s |
+| 2024-25 | 3Ab | potencia; nivel en el barco B | 0,543 W; 56,17 dB | 0,5429 W; 56,17 dB |
+| 2024-25 | 4Ba | actividad | 2,53·10⁶ Bq | 2,532·10⁶ Bq |
+| 2024-25 | 4Bb | edad de los sedimentos | 7,31·10¹² s | 7,315·10¹² s |
+
+En 2020-21 B5b la tolerancia es del 4 %: la solución resta 2,66·10¹⁸ − 2,648·10¹⁸, ya redondeados, y sigue con 1,2·10¹⁶
+desintegraciones; sin redondear son 1,16·10¹⁶.
+
 En 2022-23 B4 el ángulo del prisma (60º) solo está en el dibujo: se ha escrito en el enunciado copiado, y es el único dato añadido.
 En el parcial falta decir si la onda es longitudinal o transversal.
 
@@ -125,10 +141,9 @@ En los dos parciales la solución dibuja además la marcha de los rayos, y la ap
 
 ## Los que no sabe hacer desde el enunciado
 
-- 2019-20: B3a, B5a, B5b.
-- 2020-21: A3a, A3b, A4b, B1a, B1b, B2b, B3b, B4b, B5a, B5b.
+- 2020-21: A3a, A3b, A4b, B2b, B5a. En B2b se dejan de oír «las fuentes», que son las 100 que salen en el apartado a): el apartado b) no lo dice.
 - 2022-23: A3a, A3b, A4b, A5b, B3b, B5b.
-- 2024-25: 1b, 2Ab, 3Ab, 3Ba, 3Bb, 3Bc, 4Ba, 4Bb.
+- 2024-25: 2Ab, 3Ba, 3Bb, 3Bc.
 - 2022-23 bis: B3b, B4a, B4b.
 - 2024-25 bis: 3Ab, 3Ac, y los tres de 2A. En 2A el periodo que da el enunciado (3,43 h) no es el que tiene esa órbita con los otros datos
   (unas 6,07 h); la solución no lo usa. La app dice que los datos se contradicen y cuáles, pero no contesta: cuentan como no resueltos.

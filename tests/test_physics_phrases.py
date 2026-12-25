@@ -71,9 +71,9 @@ FRASES = [
     ("Desde un acantilado de 45 m de altura se lanza horizontalmente una piedra con una velocidad de 15 m/s. ¿A qué distancia de la base cae?", "horizontal", 15 * math.sqrt(90 / 9.8)),
     ("Una pelota rueda por una mesa de 0,8 m de altura y sale horizontalmente a 2 m/s. ¿Con qué velocidad llega al suelo?", "horizontal", math.sqrt(4 + 2 * 9.8 * 0.8)),
     ("Un esquiador baja por una pendiente de 20° con un coeficiente de rozamiento de 0,05. ¿Qué aceleración tiene?", "plano_inclinado", 9.8 * (_sen(20) - 0.05 * _cos(20))),
-    ("Una caja desciende por una rampa de 5 m de longitud inclinada 30° sin rozamiento partiendo del reposo. ¿Con qué velocidad llega al final?", "plano_inclinado", 7.0),
+    ("Una caja desciende por una rampa de 5 m de longitud inclinada 30° sin rozamiento partiendo del reposo. ¿Con qué velocidad llega al final?", "bajar_sin_rozamiento", 7.0),
     ("Un cuerpo de 3 kg cae desde 10 m. ¿Con qué energía cinética llega al suelo?", "energia_al_caer", 294.0),
-    ("Se lanza una pelota hacia arriba a 10 m/s desde un edificio de 30 m. ¿Con qué velocidad llega al suelo?", "energia_al_caer", math.sqrt(100 + 60 * 9.8)),
+    ("Se lanza una pelota hacia arriba a 10 m/s desde un edificio de 30 m. ¿Con qué velocidad llega al suelo?", "lanzado_desde_una_altura", math.sqrt(100 + 60 * 9.8)),
     ("Una vagoneta de montaña rusa parte del reposo desde 30 m de altura. ¿Qué velocidad lleva cuando está a 10 m del suelo?", "energia_al_caer", math.sqrt(40 * 9.8)),
     ("Dos trenes separados 300 km van uno hacia el otro a 90 km/h y 60 km/h. ¿Cuánto tardan en encontrarse?", "encuentro", 7200.0),
     ("Un coche va a 90 km/h y el conductor tarda 0,5 s en reaccionar antes de frenar a 6 m/s². ¿Qué distancia recorre?", "reaccion_y_frenada", 12.5 + 625 / 12),
@@ -129,7 +129,6 @@ def test_se_contesta_lo_que_se_pregunta(frase, tema, valor):
 
 @pytest.mark.parametrize("frase", [
     "Un fotón tiene una longitud de onda de 500 nm. Calcula su energía y la masa del electrón que arranca.",       # lo segundo no se sabe
-    "Un péndulo de 1 m se suelta desde 10°. ¿Qué velocidad lleva abajo?",
     "Un tren de 200 m cruza un túnel de 800 m a 72 km/h. ¿Cuánto tiempo está completamente dentro del túnel?",
     "Un coche de 900 kg que va a 20 m/s frena por el rozamiento al subir una cuesta con coeficiente 0,5. ¿Qué distancia recorre hasta parar?",
     "El oído recibe 60 dB de una máquina. ¿Cuántos dB hay con dos máquinas iguales?",

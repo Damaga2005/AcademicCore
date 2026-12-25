@@ -12,7 +12,7 @@ from academic_core.domain.circuits.mathlab import expresiones_ast as A
 from academic_core.domain.circuits.mathlab import factorizacion_enteros as FE
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion, mvexpr_valor_exacto, mvexpr_walk
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
-from academic_core.errors import UnsupportedError
+from academic_core.errors import AcademicCoreError, UnsupportedError
 
 _UNO: P.Polynomial = {(): Fraction(1)}
 Factores = list[tuple[A.Expr, int]]
@@ -20,6 +20,9 @@ Factores = list[tuple[A.Expr, int]]
 
 class _NoEs(Exception):
     pass
+
+
+_RAROS = (AcademicCoreError, ArithmeticError, ValueError, TypeError)
 
 
 def _lee(e: A.Expr, abajo: list[P.Polynomial]) -> tuple[P.Polynomial, P.Polynomial]:
@@ -85,6 +88,49 @@ def una_sola(e: A.Expr) -> tuple[A.Expr, list[str]] | None:
     try:
         return _acorta(e)
     except _NoEs:
+        return None
+
+
+def comunes(e: A.Expr) -> tuple[A.Expr, A.Expr, list[A.Expr]] | None:
+    """De un cociente de polinomios, sus dos partes en factores y los factores que se van; None si no hay ninguno.
+
+    (x² − 4)/(x² − 4x + 4): (x − 2)·(x + 2), (x − 2)² y [x − 2].
+    """
+    letras = sorted(mvexpr_walk.variables(e))
+    if not letras or not isinstance(e, A.Div | A.Neg):
+        return None
+    try:
+        n, d = _lee(e, [])
+        if P.is_zero(n) or P.is_zero(d):
+            return None
+        (kn, fn), (kd, fd) = _parte(n, letras), _parte(d, letras)
+    except (_NoEs, UnsupportedError):
+        return None
+    juntos = [f if (k := min(fn[f], fd[f])) == 1 else A.Pow(f, A.Num(Fraction(k))) for f in fn if f in fd]
+    return (_producto(kn, fn), _producto(kd, fd), juntos) if juntos else None
+
+
+def fracciones_abajo(e: A.Expr) -> bool:
+    """¿Hay fracciones dentro de un denominador, como en 1/(x/2 + 1/2)?"""
+    return any(isinstance(n, A.Div) and any(isinstance(m, A.Num) and Fraction(m.value).denominator > 1 for m in mvexpr_walk._walk(n.right)) for n in mvexpr_walk._walk(e))
+
+
+def ordenado(e: A.Expr) -> A.Expr | None:
+    """Un polinomio de mayor a menor grado; None si no lo es o si no es solo cuestión de orden."""
+    try:
+        p = P.as_poly(e)
+    except _RAROS:
+        return None
+    if P.atoms_of(p) or len(mvexpr_presentacion.text(s := P.ordenado(p))) != len(mvexpr_presentacion.text(e)):
+        return None
+    return s
+
+
+def en_una(e: A.Expr) -> A.Expr | None:
+    """Una sola fracción sin factores comunes, con una letra o con varias; None si no es una cuenta de fracciones de polinomios."""
+    try:
+        return _acorta(e)[0]
+    except (_NoEs, UnsupportedError):
         return None
 
 

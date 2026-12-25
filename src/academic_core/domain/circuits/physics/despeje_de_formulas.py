@@ -339,7 +339,7 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         acaban = _seguir(tema, dados, (), _CASA, [])
     if not acaban:
         porque = min(choques, key=lambda c: c[0])[1] if choques else "no casan entre sí"
-        raise error("DOMAIN", f"con esos datos no hay solución: {porque}{_sin_cual(tema, dados)}")
+        raise error("DOMAIN", f"con esos datos no hay solución: {porque}{_sin_cual(tema, dados)}" + (f". Aquí se supone: {tema.supone}" if tema.supone else ""))
     valores, pasos = acaban[0]
     if not pasos:
         raise error("MISSING_INPUT", "con esos datos no se puede hallar nada" if len(dados) < len(por_clave) else "están todos los datos: deja en blanco lo que quieras hallar")

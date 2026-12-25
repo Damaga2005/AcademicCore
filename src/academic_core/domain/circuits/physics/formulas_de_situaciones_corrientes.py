@@ -2,7 +2,8 @@
 """Más temas para ``formulas_por_tema``, con la misma escritura: situaciones corrientes que juntan dos o tres fórmulas de otros temas.
 
 Lo que gasta un aparato, un tren en un túnel, una pelota que bota, subir por una rampa, frenar por el rozamiento, cruzar un río,
-varios aparatos iguales en serie o en paralelo, el prisma en desviación mínima y la masa que falta en un núcleo.
+varios aparatos iguales en serie o en paralelo, el prisma en desviación mínima, una curva sin derrapar, el hielo que acaba en vapor,
+varios altavoces a la vez, dos cargas iguales, las vueltas en un día, el flujo por una espira y los electrones que pasan por un cable.
 """
 
 SITUACIONES = """
@@ -70,6 +71,90 @@ A = 2*r ; D = 2*i - A ; sin(i) = n*sin(r)
 F1:fuerza_1_N:+:Fuerza en el émbolo pequeño:N:F_1 ; S1:superficie_1_m2:+:Superficie del pequeño:m²:S_1 ; m:masa_kg:+:Masa que levanta el grande:kg ; F2:fuerza_2_N:+:Fuerza en el émbolo grande:N:F_2 ; S2:superficie_2_m2:+:Superficie del grande:m²:S_2 ; {g}
 F2 = m*g ; F1/S1 = F2/S2
 > S1=0.001 S2=0.02 m=1000 g=9.8 | los dos émbolos están a la misma altura
+# curva_sin_derrapar | Coche en una curva llana
+v:velocidad_maxima_m_s:+:Velocidad máxima sin derrapar:m/s:v_{max} ; mu:coeficiente_rozamiento:+:Coeficiente de rozamiento::\\mu ; R:radio_m:+:Radio de la curva:m:R ; m:masa_kg:+:Masa:kg ; Fr:fuerza_rozamiento_N:+:Rozamiento que hace falta a esa velocidad:N:F_r ; {g}
+v**2 = mu*g*R ; Fr = m*v**2/R
+> mu=0.6 R=50 m=1000 g=9.8 | la curva no tiene peralte: solo el rozamiento lleva el coche hacia dentro
+# hielo_a_vapor | Hielo que acaba en vapor
+m:masa_kg:+:Masa:kg ; T1:temperatura_del_hielo_C:-:Temperatura del hielo:°C:T_1 ; ch:calor_especifico_hielo_J_kgK:+:Calor específico del hielo:J/(kg·K):c_h ; Lf:calor_de_fusion_J_kg:+:Calor latente de fusión:J/kg:L_f ; ca:calor_especifico_agua_J_kgK:+:Calor específico del agua:J/(kg·K):c_a ; Lv:calor_de_vaporizacion_J_kg:+:Calor latente de vaporización:J/kg:L_v ; Q1:calor_calentar_hielo_J:0:Calentar el hielo hasta 0 °C:J:Q_1 ; Q2:calor_fundir_J:+:Fundirlo:J:Q_2 ; Q3:calor_calentar_agua_J:+:Calentar el agua de 0 a 100 °C:J:Q_3 ; Q4:calor_evaporar_J:+:Evaporarla:J:Q_4 ; Q:calor_total_J:+:Calor en total:J
+Q1 = -m*ch*T1 ; Q2 = m*Lf ; Q3 = 100*m*ca ; Q4 = m*Lv ; Q = Q1 + Q2 + Q3 + Q4
+> m=0.2 T1=-10 ch=2090 Lf=334000 ca=4180 Lv=2257000 | a 1 atm: funde a 0 °C y hierve a 100 °C
+# altavoces_a_la_vez | Varias fuentes iguales a la vez
+n:cuantas:>:Cuántas son::n ; b1:nivel_de_una_dB:-:Nivel de una sola:dB:\\beta_1 ; b:nivel_de_todas_dB:-:Nivel de todas a la vez:dB:\\beta ; I1:intensidad_de_una_W_m2:+:Intensidad de una sola:W/m²:I_1 ; I:intensidad_de_todas_W_m2:+:Intensidad de todas:W/m²
+b1 = 10*log(I1/I0, 10) ; I = n*I1 ; b = 10*log(I/I0, 10)
+> n=10 b1=80 | todas a la misma distancia; se suman las intensidades, no los decibelios
+# cargas_iguales | Dos cargas iguales
+F:fuerza_N:+:Fuerza con que se repelen:N ; q:carga_de_cada_una_C:+:Carga de cada una, sin signo:C ; d:distancia_m:+:Distancia:m
+F = K*q**2/d**2
+> F=0.1 d=0.3 | cargas puntuales en el vacío; pueden ser las dos positivas o las dos negativas
+# vueltas | Cuántas vueltas en un tiempo
+n:numero_de_vueltas:+:Número de vueltas::n ; T:periodo_s:+:Lo que tarda en una vuelta:s ; t:tiempo_s:+:Tiempo en total:s ; f:frecuencia_Hz:+:Frecuencia:Hz
+t = n*T ; f = 1/T
+> T=5400 t=86400 | siempre al mismo ritmo
+# flujo_magnetico | Flujo a través de una espira
+F:flujo_Wb:0:Flujo:Wb:\\Phi ; N:espiras:+:Número de espiras: ; B:campo_T:+:Campo magnético:T ; S:area_m2:+:Área:m² ; l:lado_m:+:Lado, si es cuadrada:m:l ; r:radio_m:+:Radio, si es circular:m ; th:angulo_deg:<:Ángulo entre el campo y la normal:°:\\theta
+F = N*B*S*cos(th) ; S = l**2 ; S = pi*r**2
+> N=1 B=0.5 l=0.1 th=60 | el campo es el mismo en toda la espira
+# carga_que_pasa | Carga y electrones que pasan por un cable
+I:corriente_A:+:Corriente:A ; t:tiempo_s:+:Tiempo:s ; Q:carga_C:+:Carga que pasa:C ; N:electrones:+:Número de electrones:
+Q = I*t ; Q = N*qe
+> I=2 t=10 | la corriente no cambia
+# gravedad_con_la_altura | Cuánto baja la gravedad al subir
+h:altura_m:0:Altura sobre la superficie:m ; R:radio_del_planeta_m:+:Radio del planeta:m:R ; r:distancia_al_centro_m:+:Distancia al centro:m ; x:fraccion_de_la_gravedad:1:Fracción de la gravedad del suelo::x ; g0:gravedad_en_el_suelo_m_s2:+:Gravedad en el suelo:m/s²:g_0 ; gh:gravedad_a_esa_altura_m_s2:+:Gravedad a esa altura:m/s²:g_h ; m:masa_kg:+:Masa:kg ; P:peso_a_esa_altura_N:+:Peso a esa altura:N
+r = R + h ; x = R**2/r**2 ; gh = g0*x ; P = m*gh
+> x=0.5 R=6371000 g0=9.8 | por encima de la superficie
+# densidad_por_el_empuje | Densidad de un cuerpo pesándolo dentro y fuera de un líquido
+P:peso_N:+:Peso en el aire:N ; Pa:peso_en_el_liquido_N:0:Peso dentro del líquido:N:P_a ; E:empuje_N:+:Empuje:N ; V:volumen_m3:+:Volumen del cuerpo:m³ ; rl:densidad_liquido_kg_m3:+:Densidad del líquido:kg/m³:\\rho_l ; rho:densidad_kg_m3:+:Densidad del cuerpo:kg/m³:\\rho ; m:masa_kg:+:Masa:kg ; {g}
+E = P - Pa ; E = rl*g*V ; P = m*g ; rho = m/V
+> P=50 Pa=30 rl=1000 g=9.8 | el cuerpo está entero dentro del líquido
+# pilas_en_serie | Pilas iguales en serie
+n:cuantas:>:Cuántas pilas::n ; e1:fem_de_cada_una_V:+:Tensión de cada una:V:\\varepsilon_1 ; e:fem_total_V:+:Tensión de todas:V:\\varepsilon ; r1:resistencia_interna_de_cada_una_Ohm:0:Resistencia interna de cada una:Ω:r_1 ; R:resistencia_Ohm:+:Resistencia exterior:Ω ; I:corriente_A:+:Corriente:A ; V:tension_en_la_resistencia_V:+:Tensión en la resistencia:V ; P:potencia_W:+:Potencia en la resistencia:W
+e = n*e1 ; e = I*(R + n*r1) ; V = I*R ; P = V*I
+> n=3 e1=1.5 r1=0 R=9 | todas puestas en el mismo sentido
+# polea_con_mesa | Un cuerpo que cuelga tira de otro que está en una mesa
+m1:masa_que_cuelga_kg:+:Masa del que cuelga:kg:m_1 ; m2:masa_en_la_mesa_kg:+:Masa del que está en la mesa:kg:m_2 ; mu:coeficiente_rozamiento:0:Coeficiente de rozamiento con la mesa::\\mu ; a:aceleracion_m_s2:0:Aceleración:m/s² ; F:tension_N:+:Tensión de la cuerda:N:F_T ; {g}
+m1*g - mu*m2*g = (m1 + m2)*a ; F = m1*g - m1*a
+> m1=3 m2=2 mu=0 g=9.8 | cuerda y polea sin masa
+# dos_pesos_en_una_polea | Dos pesos colgados de una polea
+m1:masa_mayor_kg:+:Masa del más pesado:kg:m_1 ; m2:masa_menor_kg:+:Masa del más ligero:kg:m_2 ; a:aceleracion_m_s2:0:Aceleración:m/s² ; F:tension_N:+:Tensión de la cuerda:N:F_T ; h:lo_que_baja_m:+:Lo que baja el más pesado:m ; t:tiempo_s:+:Tiempo desde que se sueltan:s ; v:velocidad_m_s:+:Velocidad entonces:m/s ; {g}
+m1*g - m2*g = (m1 + m2)*a ; F = m2*(g + a) ; h = a*t**2/2 ; v = a*t
+> m1=3 m2=2 t=1 g=9.8 | cuerda y polea sin masa y sin rozamiento, y se sueltan parados
+# carga_en_un_campo | Fuerza de un campo eléctrico sobre una carga
+q:carga_C:-:Carga:C ; E:campo_N_C:+:Campo eléctrico:N/C ; F:fuerza_N:-:Fuerza (negativa si va en contra del campo):N ; m:masa_kg:+:Masa:kg ; a:aceleracion_m_s2:-:Aceleración:m/s²
+F = q*E ; a = F/m
+> q=2e-6 E=500 | el campo es el mismo en todo el sitio
+# hielo_en_agua | Hielo a 0 °C que se echa en agua
+mh:masa_de_hielo_kg:+:Masa de hielo:kg:m_h ; ma:masa_de_agua_kg:+:Masa de agua:kg:m_a ; Ta:temperatura_del_agua_C:+:Temperatura del agua:°C:T_a ; Lf:calor_de_fusion_J_kg:+:Calor latente de fusión:J/kg:L_f ; ca:calor_especifico_agua_J_kgK:+:Calor específico del agua:J/(kg·K):c_a ; Qf:calor_para_fundir_J:+:Calor para fundir el hielo:J:Q_f ; Tf:temperatura_final_C:0:Temperatura final:°C:T_f ; Va:volumen_de_agua_m3:+:Volumen de agua:m³:V_a ; rho:densidad_del_agua_kg_m3:+:Densidad del agua:kg/m³:\\rho
+ma = rho*Va ; Qf = mh*Lf ; ma*ca*(Ta - Tf) = mh*Lf + mh*ca*Tf
+> mh=0.02 ma=0.2 Ta=25 Lf=334000 ca=4180 | el hielo se funde entero y no se pierde calor (si no llega para fundirlo, se queda todo a 0 °C)
+# fuerza_del_agua | Fuerza del agua sobre una ventana o una escotilla
+h:profundidad_m:+:Profundidad:m ; rho:densidad_kg_m3:+:Densidad del líquido:kg/m³:\\rho ; p:presion_Pa:+:Presión del líquido:Pa ; S:superficie_m2:+:Superficie:m²:S ; F:fuerza_N:+:Fuerza del líquido:N ; {g}
+p = rho*g*h ; F = p*S
+> h=150 rho=1025 S=0.5 g=9.8 | la ventana es pequeña comparada con la profundidad; no se cuenta la presión del aire
+# espejo_esferico | Espejo cóncavo o convexo
+R:radio_m:-:Radio, positivo si es cóncavo y negativo si es convexo:m:R ; f:distancia_focal_m:-:Distancia focal, con el mismo signo que el radio:m ; s:distancia_objeto_m:+:Distancia del objeto al espejo:m:d_o ; si:distancia_imagen_m:-:Distancia de la imagen, positiva delante del espejo y negativa detrás:m:d_i ; M:aumento:-:Aumento, negativo si está invertida: ; y:tamano_objeto_m:+:Tamaño del objeto:m:y ; yi:tamano_imagen_m:-:Tamaño de la imagen, negativo si está invertida:m:y'
+f = R/2 ; 1/f = 1/s + 1/si ; M = -si/s ; yi = M*y
+> R=0.4 s=0.3 y=0.02 | rayos cerca del eje; aquí las distancias delante del espejo son positivas (con las normas DIN serían negativas)
+# lanzado_desde_una_altura | Lanzado hacia arriba desde una altura
+h0:altura_inicial_m:0:Altura desde la que se lanza:m:h_0 ; v0:velocidad_inicial_m_s:0:Velocidad con que se lanza hacia arriba:m/s:v_0 ; H:altura_maxima_m:+:Altura máxima sobre el suelo:m ; ts:tiempo_en_subir_s:0:Tiempo en llegar arriba:s:t_s ; tc:tiempo_en_llegar_al_suelo_s:+:Tiempo en llegar al suelo:s:t ; v:velocidad_al_llegar_m_s:+:Velocidad al llegar al suelo:m/s ; {g}
+ts = v0/g ; H = h0 + v0**2/(2*g) ; v**2 = v0**2 + 2*g*h0 ; tc = (v0 + v)/g
+> h0=10 v0=15 g=9.8 | sin rozamiento con el aire
+# peso_en_otro_sitio | El mismo cuerpo, en la Tierra y en otro sitio
+P1:peso_en_la_tierra_N:+:Peso en la Tierra:N:P_1 ; g1:gravedad_en_la_tierra_m_s2:+:Gravedad en la Tierra:m/s²:g_1 ; m:masa_kg:+:Masa:kg ; P2:peso_en_el_otro_sitio_N:+:Peso en el otro sitio:N:P_2 ; g2:gravedad_en_el_otro_sitio_m_s2:+:Gravedad en el otro sitio:m/s²:g_2
+P1 = m*g1 ; P2 = m*g2
+> P1=700 g1=9.8 g2=3.71 | la masa es la misma en los dos sitios
+# agua_que_desplaza | Lo que se hunde un barco
+m:masa_kg:+:Masa del barco y su carga:kg ; rho:densidad_del_agua_kg_m3:+:Densidad del agua:kg/m³:\\rho ; Vs:volumen_de_agua_que_desplaza_m3:+:Volumen de agua que desplaza:m³:V_s ; E:empuje_N:+:Empuje:N ; {g}
+m = rho*Vs ; E = m*g
+> m=5000000 rho=1025 g=9.8 | flota en reposo
+# pozo_que_se_oye | Piedra que cae a un pozo y se oye el golpe
+h:profundidad_m:+:Profundidad del pozo:m ; t1:tiempo_cayendo_s:+:Tiempo que cae la piedra:s:t_1 ; t2:tiempo_del_sonido_s:+:Tiempo que tarda el sonido en subir:s:t_2 ; t:tiempo_total_s:+:Tiempo hasta que se oye:s ; c:velocidad_del_sonido_m_s:+:Velocidad del sonido:m/s:v_s ; {g}
+t1 = (sqrt(c**2 + 2*g*c*t) - c)/g ; h = g*t1**2/2 ; h = c*t2 ; t = t1 + t2
+> t=3 c=340 g=9.8 | se deja caer, y sin rozamiento con el aire
+# cuerda_sujeta | Cuerda sujeta por los dos extremos
+L:longitud_m:+:Longitud de la cuerda:m:L ; v:velocidad_onda_m_s:+:Velocidad de la onda:m/s ; F:tension_N:+:Tensión:N:F_T ; mu:masa_por_metro_kg_m:+:Masa por metro:kg/m:\\mu ; m:masa_kg:+:Masa de la cuerda:kg ; lam:longitud_de_onda_fundamental_m:+:Longitud de onda de la fundamental:m:\\lambda_1 ; f1:frecuencia_fundamental_Hz:+:Frecuencia fundamental:Hz:f_1 ; n:armonico:>:Armónico::n ; fn:frecuencia_del_armonico_Hz:+:Frecuencia de ese armónico:Hz:f_n
+lam = 2*L ; v = lam*f1 ; mu = m/L ; v = sqrt(F/mu) ; fn = n*f1
+> L=2 v=100 | en los dos extremos la cuerda no se mueve
 """
 
 __all__ = ["SITUACIONES"]

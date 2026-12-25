@@ -16,6 +16,8 @@ from academic_core.application import physics_detect as D
 from academic_core.application.physics_phrases_bodies import bodies
 from academic_core.application.physics_phrases_given_wave import given_wave
 from academic_core.application.physics_phrases_places import charges, wave
+from academic_core.application.physics_phrases_exam_problems import grown, levels
+from academic_core.application.physics_phrases_nuclei import nucleus
 from academic_core.application.physics_phrases_topics import RULES, SAID
 from academic_core.application.physics_phrases_vectors import moving_charge
 from academic_core.application.physics_terms import BY_TOPIC
@@ -266,11 +268,17 @@ def _without_constants(text: str) -> str:
     return text[:m.start()].rstrip() + (" Datos: " + "; ".join(kept) if kept else "")
 
 
+#: los temas en que algo baja como e^(−t/τ)
+_FADING = ("campo_que_se_apaga", "carga_rc", "radiactividad", "actividad")
+
+
 def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
     said = re.sub(r"\s+", " ", D.fold(text))
     m = re.search(rule.said, said)
     if not m or rule.never and re.search(rule.never, said) or loose and re.search(_SPOILS, said):
         return None
+    if re.search(r"\be ?\^ ?\(? ?[−-]", said) and rule.topic not in _FADING:
+        return None                                         # algo se va apagando, y este tema lo tomaría como fijo
     topic = temas()[rule.topic]
     by_letter = {v.letra: v for v in topic.letras}
     found = [a for a in _amounts(text) if a.unit or not re.search(SAID, " ".join((*a.before[-2:], a.text)).lower())]
@@ -286,11 +294,13 @@ def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
     entry: dict[str, object] = {"tema": rule.topic, **{v.clave: None for v in topic.letras}}
     taken = []
     for k, (i, x) in sorted(placed.items(), key=lambda p: p[1][0]):
+        against = False
         if x > 0 and any(k == turned and re.search(words, said) for words, turned in rule.turns):
-            x = -x
+            x, against = -x, True
         entry[by_letter[k].clave] = x
+        said_as = ("−" if against and not re.match(r"[-−]", found[i].text) else "") + found[i].text
         half = by_letter[k].nombre.startswith("Radio") and abs(2 * x / (_value(found[i], by_letter[k], rule.topic) or x) - 1) < 1e-9
-        taken.append(D.Taken(by_letter[k].clave, by_letter[k].nombre, f"la mitad de {found[i].text}" if half else found[i].text, x, True))
+        taken.append(D.Taken(by_letter[k].clave, by_letter[k].nombre, f"la mitad de {found[i].text}" if half else said_as, x, True))
     for words, k, x, why in rule.given:
         if k not in placed and k not in asked and entry[by_letter[k].clave] is None and re.search(words, said):
             entry[by_letter[k].clave] = x
@@ -327,6 +337,39 @@ def _like_earth(m: re.Match) -> str:
     return m[1] + f"{9.8 * part:.6g}".replace(".", ",") + " m/s²" if part else m[0]
 
 
+#: el hielo que se echa a 0 °C: eso ya va en la fórmula
+_MELTING = re.compile(r"(\bhielo\b[^.°@]{0,30}?),? a 0 ?°C\b", re.IGNORECASE)
+#: «0,6 g por metro» es 0,6 g/m
+_PER_METRE = re.compile(rf"\b({_NUM} ?(?:g|kg|N|Ω|V)) por metro\b(?! cuadrado| cúbico| cubico)")
+#: «medio litro», «media hora»: no «un punto medio»
+_HALF = re.compile(r"\bmedi[oa] (litro|kilo|kilogramo|metro|kilómetro|kilometro|minuto|segundo|hora|tonelada|mol)\b", re.IGNORECASE)
+#: «3 pisos de 3 m» son 9 m, y «50 personas de 70 kg», 3500 kg
+_FLOORS = re.compile(rf"\b(\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez) (pisos|plantas|escalones|pelda[nñ]os|personas|cajas|sacos|ladrillos|pasajeros)((?: [a-zñáéíóú]+)?) de ({_NUM}) (cm|m|kg|metros|kilos)\b(?: cada un[oa])?", re.IGNORECASE)
+_COUNT = {"dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10}
+
+
+def _all_of_them(m: re.Match) -> str:
+    high = D.fold(m[2]) in ("pisos", "plantas", "escalones", "peldanos")
+    if high != (m[5] in ("cm", "m", "metros")):
+        return m[0]
+    many = _COUNT.get(m[1].lower()) or int(m[1])
+    return f"{many * float(m[4].replace(',', '.')):.10g} {m[5]}".replace(".", ",") + (" de altura" if high else "")
+
+
+_MILLIONS = re.compile(rf"\b({_NUM}) millones(?: de (años|kilómetros|km|m|metros|toneladas|voltios|julios|vatios|electronvoltios|eV|átomos|núcleos)\b)?")
+#: «51 Pegasus b», «Kepler-186 f»: son nombres, no cantidades
+_EXOPLANET = re.compile(r"\b(?:\d+ (?:Pegasi|Pegasus|Cancri|Eridani|Virginis|Ursae Majoris)|(?:Kepler|HD|GJ|Gliese|TRAPPIST|WASP|K2|TOI|HR|HIP|CoRoT)[- ]?\d+) ?[b-h]\b")
+#: una fórmula que el enunciado recuerda, «E = −G m₁ m₂/(2a)»: el 2 no es un dato
+_LITERAL = re.compile(r"\b[A-Za-z]\w{0,2}(?:_\w+)?\s?=\s?[−-]?\s?(?:[A-Za-zλμρω][₀₁₂′']?\s?[·*]?\s?)+/\s?\(\s?\d\s?[·*]?\s?[A-Za-z][₀₁₂²³]?\s?\)")
+#: «B(t) = 0,3 e^(−t/2) T»: el 0,3 son teslas y el 2, segundos
+_FADES = re.compile(rf"(?P<b>{_NUM}) ?(?:[·*] ?)?e ?\^ ?\(? ?[−-] ?(?:t ?/ ?(?P<tau>{_NUM})|(?P<k>{_NUM}) ?[·*]? ?t) ?\)? ?\(?(?P<u>[mµμ]?T)\b\)?")
+
+
+def _fading(m: re.Match) -> str:
+    rate = float((m["tau"] or m["k"]).replace(",", "."))
+    return f"{m['b']} {m['u']} e^(−t/τ), τ = " + f"{rate if m['tau'] else 1 / rate:.10g}".replace(".", ",") + " s" if rate else m[0]
+
+
 def _each_with_its_unit(m: re.Match) -> str:
     """«de 10, 20 y 30 Ω»: la unidad es de los tres."""
     if m[4] in ("a", "y", "e", "o", "u") or not (one := D.amounts(f"1 {m[4]}")) or not one[0].unit:
@@ -337,7 +380,17 @@ def _each_with_its_unit(m: re.Match) -> str:
 def _listed(text: str) -> str:
     """Una tabla en una línea, «Tiempo (h): 4, 16», con la unidad en cada número: «Tiempo: 4 h y 16 h»."""
     text = re.sub(r"\b([A-Za-z])_\d{2,}[-\w]*(?=\s*=)", r"\1", text)                      # «M_222-Rn = 222 u»: el primer 222 es del nombre
+    text = grown(_FADES.sub(_fading, text))
     text = _OF_EARTH.sub(_like_earth, text)
+    text = _MILLIONS.sub(lambda m: f"{m[1]}·10⁶ {m[2] or ''}", text)
+    text = _EXOPLANET.sub("exoplaneta", re.sub(rf"exoplaneta,? (?={_EXOPLANET.pattern})", "", text))
+    text = _LITERAL.sub(" ", text)
+    text = _PER_METRE.sub(r"\1/m", text)
+    text = _HALF.sub(lambda m: f"0,5 {m[1]}", text)
+    if re.search(r"temperatura (?:final|de equilibrio)|a que temperatura|(?:convert|transform)\w+[^.]{0,20} en hielo", D.fold(text)):
+        text = _MELTING.sub(r"\1", text)
+    if re.search(r"\b(?:sub|elev|levant)", D.fold(text)) and re.search(r"potencia|trabajo|energia", D.fold(text)):
+        text = _FLOORS.sub(_all_of_them, text)
     text = _SHARED.sub(_each_with_its_unit, text)
     return _LIST.sub(lambda m: f": {m[2]} {m[1]} y {m[3]} {m[1]}", text)
 
@@ -345,7 +398,7 @@ def _listed(text: str) -> str:
 def by_topic(text: str) -> D.Reading | None:
     """La lectura con las fórmulas de un tema, o ``None`` si el enunciado no da lo que pide."""
     text = _listed(_without_constants(D.degrees(text)))
-    for place in (given_wave, moving_charge, wave, charges, bodies):
+    for place in (given_wave, moving_charge, nucleus, levels, wave, charges, bodies):
         if (r := place(text)) is not None:
             return r
     for loose in (False, True):                             # un examen da en el mismo enunciado los datos de los dos apartados

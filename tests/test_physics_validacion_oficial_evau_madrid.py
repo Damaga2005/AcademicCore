@@ -187,7 +187,7 @@ RESUELTOS = {
     ("2024-25", "1a"): {"M": (1.66e22, "kg"), "g": (0.82, "m/s²")},
     ("2024-25", "2Ba"): {"Im": (0.0236, "A")},
     ("2024-25", "2Bb"): {"Im": (0.0471, "A")},
-    ("2024-25", "3Aa"): {"d": (120.0, "m")},
+    ("2024-25", "3Aa"): {"h": (120.0, "m")},
     ("2024-25", "4Aa"): {"E": (4.78, "eV")},
     ("2024-25", "4Ab"): {"P": (1.99e-4, "W"), "Et": (0.358, "J")},
 }
@@ -204,6 +204,22 @@ RESUELTOS |= {
     ("2022-23", "B4b"): {"im": (40.39, "°")},
     ("2022-23", "B1b"): {"distancia_al_primero_m": (3.46e8, "m")},
     ("2024-25", "2Aa"): {"campo_electrico_vector_N_C": ((0.0, 1.73e7, 0.0), "N/C")},
+}
+#: las que juntan fórmulas de varios bloques (``formulas_de_problemas_de_examen``)
+RESUELTOS |= {
+    ("2019-20", "B3a"): {"F": (1.66e-6, "Wb"), "e": (-4.75e-4, "V")},
+    ("2019-20", "B5a"): {"f": (6.66e14, "Hz"), "lam": (4.50e-7, "m")},
+    ("2019-20", "B5b"): {"lam": (6.00e-7, "m"), "P": (6.62e-3, "W")},
+    ("2020-21", "B1a"): {"M2": (2.39e30, "kg")},
+    ("2020-21", "B1b"): {"E2": (-9.85e38, "J")},
+    ("2020-21", "B3b"): {"e": (1.59e-3, "V")},
+    ("2020-21", "B4b"): {"R": (3.42, "m")},
+    # la solución resta 2,66·10¹⁸ − 2,648·10¹⁸ ya redondeados y se queda con 1,2·10¹⁶ desintegraciones: sin redondear son 1,16·10¹⁶
+    ("2020-21", "B5b"): {"E": (5760.0, "J", 0.04)},
+    ("2024-25", "1b"): {"Em": (-1.11e29, "J"), "vp": (6.1e3, "m/s")},
+    ("2024-25", "3Ab"): {"P": (0.543, "W"), "b2": (56.17, "dB")},
+    ("2024-25", "4Ba"): {"A": (2.53e6, "Bq")},
+    ("2024-25", "4Bb"): {"t": (7.31e12, "s")},
 }
 #: se pregunta si el rayo sale, y la respuesta es que no
 NO_SALE = [("2019-20", "A4b")]
@@ -257,4 +273,4 @@ def test_lo_que_no_se_sabe_hacer_no_se_contesta(cual):
 
 def test_la_cuenta():
     assert len(NO_SALE) == 1
-    assert (len(ENUNCIADOS), len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (75, 46, 1, 27)
+    assert (len(ENUNCIADOS), len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (75, 58, 1, 15)

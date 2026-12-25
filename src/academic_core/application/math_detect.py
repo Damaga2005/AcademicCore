@@ -297,6 +297,7 @@ def _matrices(t: str, low: str) -> list[Guess]:
 def _worded(t: str, low: str) -> list[Guess]:
     """Las que se piden por su nombre: «taylor de e^x», «factoriza x²−1»."""
     out = []
+    t = re.sub(r"^(?:factori[zc]a (?:y|e) simplifica|simplific[ae]r?)\s+(?:(?:la|esta|el|las?) )?(?:siguientes? )?(?:(?:fracci[oó]n|expresi[oó]n|cociente)(?: algebraic[ao]| racional)?(?: siguiente)?\s*:?\s*)?(?=\S)", "simplifica ", t, flags=re.IGNORECASE)
     names = r"(?:polinomio de |serie de |desarrollo de |transformada de |la |el )*"
     after = re.compile(rf"^{names}(?P<w>\w+)(?: z(?= de | del ))?\s*(?:de |del |en |a )?(?P<rest>.+)$", re.IGNORECASE)
     m = after.match(t)

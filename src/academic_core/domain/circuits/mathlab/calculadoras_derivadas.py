@@ -379,15 +379,14 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
         # The rational form is a *normalisation*, not a rewrite: the displayed
         # value stays the student's expression and the equality is what the
         # seal attests, so no new (possibly uglier) form is shown.
-        metodo = "forma normal racional"
+        metodo = "se mira como un cociente de polinomios"
     if len(names) > 1:
         metodo = "comparación multivariable: una forma normal por variable"
     trace.metodo(
         "simplificar.forma_normal",
         metodo,
-        why=("se compara con la forma normal exacta del motor, que agrupa términos "
-             "iguales y pliega constantes; si la forma normal ya es la expresión, no "
-             "hay nada que simplificar"),
+        why=("se juntan los términos iguales, se hacen las cuentas con números y se quita lo "
+             "que sobra; al final se comprueba que el resultado vale lo mismo que la expresión de partida"),
         alternatives=(
             ("simplificar numéricamente", "perdería la forma exacta (§5.1)"),
             ("usar la librería externa como resultado",
@@ -426,6 +425,8 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
         exacto = junto
     exacto, mas = _con_varias_letras(expr, exacto, trace)
     condiciones += mas
+    exacto, mas = _sin_factores_comunes(expr, exacto, trace)
+    condiciones += [c for c in mas if c not in condiciones]
     sello = V.verify_against(exacto, expr)
     if sello.verdict != V.VERIFIED and any(c.endswith("> 0") for c in mas):       # la igualdad solo vale con letras positivas: con ellas se mira
         from academic_core.domain.circuits.mathlab import limite_con_letras as L
@@ -444,6 +445,31 @@ def _simplificar(peticion: C.Peticion) -> C.Resultado:
             sello = V.Seal(V.VERIFIED, "suma de fracciones por raíces", "las dos escrituras dan los mismos coeficientes exactos")
     return _finalizar(peticion, trace, exacto, aproximado=mx.evaluate(exacto),
                       sello=sello, avisos=tuple(condiciones))
+
+
+def _sin_factores_comunes(original: mx.Expr, e: mx.Expr, trace: Trace) -> tuple[mx.Expr, list[str]]:
+    """(x² − 4)/(x² − 4x + 4) → (x + 2)/(x − 2); 1/x + 1/(x + 1) → (2x + 1)/(x·(x + 1))."""
+    from academic_core.domain.circuits.mathlab import fracciones_con_letras as F
+
+    letras = mx.variables(e)
+    if not letras:
+        return e, []
+    if len(letras) == 1 and isinstance(e, mx.Add | mx.Sub) and not F._divisiones(e) and (p := F.ordenado(e)) is not None and "^" in mx.text(p):
+        return p, []                                        # 2x + x² + 1 es x² + 2x + 1
+    varias = F._divisiones(e) >= 2 or F.fracciones_abajo(e)
+    partes = F.comunes(e)
+    if not varias and partes is None or (r := F.en_una(e)) is None or r == e or varias and F._divisiones(r) > 1:
+        return e, []
+    if varias:
+        trace.regla("simplificar.una_fraccion", "se pone todo en una fracción y se quitan los factores comunes", why="se multiplica cada una arriba y abajo por lo que le falta para tener el mismo denominador", before=mx.text(e), after=mx.text(r))
+    else:
+        arriba, abajo, juntos = partes                      # type: ignore[misc]
+        trace.regla("simplificar.factores", "se ponen en factores el numerador y el denominador", before=mx.text(e), after=mx.text(mx.Div(arriba, abajo)))
+        trace.regla("simplificar.se_van", "se quitan los factores que están arriba y abajo", why="dividir arriba y abajo por lo mismo no cambia la fracción: " + ", ".join(mx.pretty(f) for f in juntos), before=mx.text(mx.Div(arriba, abajo)), after=mx.text(r))
+    if len(letras) == 1:
+        perdido = _dominio_perdido(original, r)
+        return r, [perdido] if perdido else []
+    return r, [f"Donde {mx.pretty(f)} ≠ 0" for f in (partes[2] if partes else [])]
 
 
 def _con_varias_letras(expr: mx.Expr, e: mx.Expr, trace: Trace) -> tuple[mx.Expr, list[str]]:

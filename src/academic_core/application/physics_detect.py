@@ -179,8 +179,8 @@ propagacion_errores:producto | propagacion error; propagar error; incertidumbre 
 """
 
 _STOP = frozenset("de del la el los las un una unos unas y o a en con por para que se su sus al es son esta este cual cuales cuanto cuanta cuantos calcula calcular halla hallar determina si como sobre desde hasta tiene hay lo".split())
-_WORD_UNITS = {"segundo": "s", "metro": "m", "kilo": "kg", "kilogramo": "kg", "gramo": "g", "kilometro": "km", "centimetro": "cm", "milimetro": "mm", "newton": "N", "julio": "J", "vatio": "W", "voltio": "V", "amperio": "A", "ohmio": "Ω", "tesla": "T", "hercio": "Hz", "grado": "°", "kelvin": "K",
-               "litro": "l", "hora": "h", "minuto": "min", "dia": "d", "atmosfera": "atm", "mol": "mol", "mole": "mol", "faradio": "F", "henrio": "H", "culombio": "C", "nanometro": "nm", "radian": "rad", "dioptria": "1/m"}
+_WORD_UNITS = {"segundo": "s", "metro": "m", "kilo": "kg", "tonelada": "Mg", "kilogramo": "kg", "gramo": "g", "kilometro": "km", "centimetro": "cm", "milimetro": "mm", "newton": "N", "julio": "J", "vatio": "W", "voltio": "V", "amperio": "A", "ohmio": "Ω", "tesla": "T", "hercio": "Hz", "grado": "°", "kelvin": "K",
+               "litro": "l", "hora": "h", "minuto": "min", "dia": "d", "atmosfera": "atm", "mol": "mol", "mole": "mol", "faradio": "F", "henrio": "H", "culombio": "C", "nanometro": "nm", "radian": "rad", "dioptria": "1/m", "milisegundo": "ms", "microsegundo": "µs", "nanosegundo": "ns", "micrometro": "µm", "milivoltio": "mV", "miliamperio": "mA", "militesla": "mT", "kilohercio": "kHz", "megahercio": "MHz", "kilovoltio": "kV", "kilovatio": "kW", "megavatio": "MW", "kilojulio": "kJ"}
 _NOT_UNITS = {"e", "in", "a", "y", "da", "ha", "mi", "d", "o", "h/", "as", "al"}
 #: palabras que dicen lo mismo: a la izquierda la del enunciado, a la derecha las del dato
 _SAME = {"dilucion": "volumen", "ocupa": "volumen", "tarda": "tiempo", "vibra": "frecuencia", "suena": "frecuencia", "mm": "milimetro", "dura": "tiempo", "durante": "tiempo", "cabo": "tiempo", "lanza": "inicial velocidad", "sale": "inicial", "arranca": "inicial", "pesa": "masa", "masa": "masa m", "bola": "masa", "bloque": "masa", "cuerpo": "masa", "bateria": "fuerza electromotriz tension fem", "pila": "fuerza electromotriz tension fem",
@@ -192,6 +192,7 @@ _SAME = {"dilucion": "volumen", "ocupa": "volumen", "tarda": "tiempo", "vibra": 
 #: datos que solo se llenan si el enunciado nombra lo que son
 _ONLY = {"altura_objeto_y_m": ("altura", "alto", "alta", "tamano", "mide"), "y_objeto_m": ("altura", "alto", "alta", "tamano", "mide"), "posicion_y_m": ("altura", "posicion", "centro"),
          "x0": ("inicial", "origen"), "velocidad_observador_m_s": ("observador", "oyente", "persona"), "velocidad_sonido_m_s": ("sonido",), "numero_lineas_iluminadas": ("iluminad",), "distancia_observacion_m": ("proximo", "ojo", "vision")}
+_HEIGHTS = ("altura_objeto_y_m", "y_objeto_m")
 _YEARS = {"año": (31557600.0, "s"), "año luz": (9.4607304725808e15, "m")}
 _E = 1.602176634e-19
 #: medio → índice de refracción (luz visible)
@@ -441,6 +442,8 @@ def _match(a: Amount, name: str, sign: str, key: str) -> float:
     for w in a.after:
         if w not in _STOP and ({w, *_SAME.get(w, "").split()} and any(s[:6] in label for s in {w, *_SAME.get(w, "").split()} if s)):
             score += 2.5
+    if a.before[-2:] == ("objeto", "de") and key in _HEIGHTS:          # «un objeto de 5 cm»: su tamaño, no dónde está
+        score += 8
     if a.sign and fold(a.sign) in {fold(sign), fold(key), fold(key.split("_")[0]), fold(sign.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")))}:
         score += 12
     elif a.sign and fold(a.sign) == fold(_family(key)):
@@ -477,7 +480,7 @@ def fill(op: str, case: str, text: str, unknown: str = "", apart: int = -1) -> t
         for j, k in enumerate(keys):
             t = term(k, op)
             v = _fits(a, t.unit, k)
-            if k in _ONLY and not any(w.startswith(o) for w in (*a.before, *a.after) for o in _ONLY[k]):
+            if k in _ONLY and not (a.before[-2:] == ("objeto", "de") and k in _HEIGHTS) and not any(w.startswith(o) for w in (*a.before, *a.after) for o in _ONLY[k]):
                 continue
             if k == "t_s" and "periodo" in a.before:
                 continue
@@ -508,6 +511,8 @@ def fill(op: str, case: str, text: str, unknown: str = "", apart: int = -1) -> t
         out["posicion_objeto_s_m"] *= -1
     if "s_objeto_m" in taken and out["s_objeto_m"] > 0:
         out["s_objeto_m"] *= -1
+    if "radio_curvatura_R_m" in taken and out["radio_curvatura_R_m"] > 0 and re.search(r"espejo[^.]{0,30}concav", fold(text)):
+        out["radio_curvatura_R_m"] *= -1                    # el centro de un espejo cóncavo está delante, como el objeto
     if "en_kelvin" in out and any(found[i].unit in ("°C", "K") for i, _v in taken.values()):
         out["en_kelvin"] = all(found[i].unit != "°C" for i, _v in taken.values())
         for k, (i, _v) in taken.items():

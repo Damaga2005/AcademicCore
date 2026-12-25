@@ -63,7 +63,6 @@ def test_se_lee_y_sale_lo_de_la_cuenta_a_mano(text, topic, key, by_hand):
 
 
 @pytest.mark.parametrize("text", [
-    "¿Qué calor hace falta para convertir 1 kg de hielo a 0 °C en vapor a 100 °C?",          # son tres calores, no uno
     "¿Cuánto calor hace falta para fundir 2 kg de hielo a -10 °C?",                          # antes hay que calentarlo
     "¿Cuánto calor hace falta para evaporar 2 kg de agua a 0 °C?",
     "Un tren de 200 m cruza un túnel de 800 m. ¿Cuánto tarda?",                              # falta la velocidad

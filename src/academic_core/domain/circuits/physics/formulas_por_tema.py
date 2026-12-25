@@ -15,6 +15,8 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from academic_core.domain.circuits.physics.constantes import valor as _cte
+from academic_core.domain.circuits.physics.formulas_de_problemas_de_examen import EXAMEN
+from academic_core.domain.circuits.physics.formulas_de_energia import ENERGIA
 from academic_core.domain.circuits.physics.formulas_de_situaciones_corrientes import SITUACIONES
 from academic_core.domain.circuits.physics.unidades import partir_clave
 
@@ -175,8 +177,8 @@ M:masa_central_kg:+:Masa del cuerpo central:kg ; r:radio_orbita_m:+:Radio de la 
 v = sqrt(G*M/r) ; r = R + h ; T = 2*pi*r/v ; T**2 = 4*pi**2*r**3/(G*M) ; Em = -G*M*m/(2*r) ; Ec = m*v**2/2 ; Ee = G*M*m/(2*r) ; Ep = -G*M*m/r ; ac = v**2/r ; Eo = G*M*m/R - G*M*m/(2*r) ; m = 4*pi*rhos*rs**3/3 ; g = G*M/R**2 ; P = m*g
 > M=5.972e24 R=6.371e6 h=4e5 | órbita circular alrededor de un cuerpo mucho más pesado
 # orbita_eliptica | Órbita elíptica: el punto más cercano y el más lejano
-M:masa_central_kg:+:Masa del cuerpo central:kg ; R:radio_planeta_m:+:Radio del cuerpo central:m ; m:masa_satelite_kg:+:Masa del satélite:kg ; hp:altura_mas_cerca_m:+:Altura en el punto más cercano:m:h_p ; rp:distancia_mas_cerca_m:+:Distancia al centro en el punto más cercano:m:r_p ; vp:velocidad_mas_cerca_m_s:+:Velocidad en el punto más cercano:m/s:v_p ; ha:altura_mas_lejos_m:+:Altura en el punto más lejano:m:h_a ; ra:distancia_mas_lejos_m:+:Distancia al centro en el punto más lejano:m:r_a ; va:velocidad_mas_lejos_m_s:+:Velocidad en el punto más lejano:m/s:v_a ; a:semieje_mayor_m:+:Semieje mayor:m:a ; T:periodo_s:+:Periodo:s ; L:momento_angular_kg_m2_s:+:Momento angular:kg·m²/s ; Em:energia_mecanica_J:-:Energía mecánica:J:E_m ; W:trabajo_del_mas_lejano_al_mas_cercano_J:+:Trabajo de la gravedad del punto más lejano al más cercano:J:W
-rp = R + hp ; ra = R + ha ; 2*a = rp + ra ; vp**2 = G*M*(2/rp - 1/a) ; va**2 = G*M*(2/ra - 1/a) ; T**2 = 4*pi**2*a**3/(G*M) ; va*ra = vp*rp ; Em = -G*M*m/(2*a) ; L = m*rp*vp ; W = m*(vp**2 - va**2)/2
+M:masa_central_kg:+:Masa del cuerpo central:kg ; R:radio_planeta_m:+:Radio del cuerpo central:m ; m:masa_satelite_kg:+:Masa del satélite:kg ; hp:altura_mas_cerca_m:+:Altura en el punto más cercano:m:h_p ; rp:distancia_mas_cerca_m:+:Distancia al centro en el punto más cercano:m:r_p ; vp:velocidad_mas_cerca_m_s:+:Velocidad en el punto más cercano:m/s:v_p ; ha:altura_mas_lejos_m:+:Altura en el punto más lejano:m:h_a ; ra:distancia_mas_lejos_m:+:Distancia al centro en el punto más lejano:m:r_a ; va:velocidad_mas_lejos_m_s:+:Velocidad en el punto más lejano:m/s:v_a ; a:semieje_mayor_m:+:Semieje mayor:m:a ; T:periodo_s:+:Periodo:s ; L:momento_angular_kg_m2_s:+:Momento angular:kg·m²/s ; Em:energia_mecanica_J:-:Energía mecánica:J:E_m ; W:trabajo_del_mas_lejano_al_mas_cercano_J:+:Trabajo de la gravedad del punto más lejano al más cercano:J:W ; rhos:densidad_del_que_gira_kg_m3:+:Densidad del que gira:kg/m³:\rho_s ; rs:radio_del_que_gira_m:+:Radio del que gira:m:r_s
+rp = R + hp ; ra = R + ha ; 2*a = rp + ra ; vp**2 = G*M*(2/rp - 1/a) ; va**2 = G*M*(2/ra - 1/a) ; T**2 = 4*pi**2*a**3/(G*M) ; va*ra = vp*rp ; Em = -G*M*m/(2*a) ; L = m*rp*vp ; W = m*(vp**2 - va**2)/2 ; m = rhos*4*pi*rs**3/3
 > M=5.972e24 R=6.371e6 m=500 hp=5e5 vp=9000 | solo actúa la gravedad de un cuerpo central mucho más pesado
 # coulomb | Fuerza entre dos cargas
 F:fuerza_N:-:Fuerza (positiva si se repelen):N ; q1:carga_1_C:-:Primera carga:C:q_1 ; q2:carga_2_C:-:Segunda carga:C:q_2 ; d:distancia_m:+:Distancia:m
@@ -446,7 +448,7 @@ def _letra(texto: str) -> Letra:
 @lru_cache(maxsize=1)
 def temas() -> dict[str, Tema]:
     out = {}
-    for trozo in (_LISTA.strip() + "\n" + SITUACIONES.strip()).replace("{g}", _G).strip().split("\n# "):
+    for trozo in (_LISTA.strip() + "\n" + SITUACIONES.strip() + "\n" + EXAMEN.strip() + "\n" + ENERGIA.strip()).replace("{g}", _G).strip().split("\n# "):
         cabeza, letras, formulas, ejemplo = trozo.removeprefix("# ").strip().split("\n")
         ident, titulo = (x.strip() for x in cabeza.split("|"))
         datos, _, supone = ejemplo.removeprefix(">").partition("|")

@@ -138,10 +138,37 @@ def cuenta(tipo: str, e: dict, trace: Trace) -> dict[str, object]:
             if n <= 2000 and s != sum((p.termino(i) for i in range(1, n + 1)), Fraction(0)):
                 raise ValidationError("DISCREPANT: la fórmula de la suma no da lo mismo que sumar")
             out[f"Término {n}" + con], out[f"Suma de los {n} primeros" + con] = _corto(p.termino(n)), _corto(s)
+        if e.get("vale") not in (None, ""):
+            v = _q(e["vale"], "el valor que se busca")
+            k = _lugar(p, v)
+            out[f"El lugar de {_corto(v)}" + con] = str(k) if k else "ninguno: no es un término de esta progresión"
+            como = f"{p.a1} + (n − 1)·({p.paso}) = {v}" if tipo == "aritmetica" else f"{p.a1}·({p.paso})ⁿ⁻¹ = {v}"
+            trace.regla("progresion.lugar", como + (f", y sale n = {k}" if k else ", y no sale un n entero positivo"), why="se iguala el término general al valor y se despeja n")
         if tipo == "geometrica" and abs(p.paso) < 1:
             out["Suma de todos" + con] = str(p.a1 / (1 - p.paso))
             trace.regla("progresion.infinita", f"Suma de todos: a₁/(1 − r) = {p.a1 / (1 - p.paso)}", why="|r| < 1: los términos se hacen tan pequeños que la suma no pasa de ahí")
     return out
+
+
+def _lugar(p: Progresion, v: Fraction) -> int | None:
+    """El primer n con aₙ = v; None si no hay ninguno."""
+    if p.a1 == v:
+        return 1
+    if p.tipo == "aritmetica":
+        n = 1 + (v - p.a1) / p.paso if p.paso else Fraction(0)
+        return int(n) if n.denominator == 1 and n > 1 else None
+    if not p.a1 or p.paso == 1:
+        return None
+    if p.paso == -1:
+        return 2 if v == -p.a1 else None
+    x, crece = p.a1, abs(p.paso) > 1
+    for n in range(2, 10001):
+        x *= p.paso
+        if x == v:
+            return n
+        if abs(x) > abs(v) if crece else abs(x) < abs(v):   # ya se ha pasado
+            return None
+    return None
 
 
 def _corto(v: Fraction) -> str:

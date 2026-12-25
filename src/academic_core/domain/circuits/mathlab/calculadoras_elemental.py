@@ -107,6 +107,11 @@ def _porcentajes(peticion: C.Peticion) -> C.Resultado:
 
         out = EN.calcula(e.get("inicial"), e.get("ambiente"), trace, e.get("momento"), e.get("temperatura"), e.get("k"), e.get("tiempo"), e.get("final"))
         return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "integrando la ecuación paso a paso", ""))
+    if calculo == "precio":                                    # {"calculo": "precio", "precio": 50, "porcentajes": [10, -10], "antes": false}
+        from academic_core.domain.circuits.mathlab import precios_con_porcentajes as PP
+
+        out = PP.calcula(e.get("precio"), e.get("porcentajes"), bool(e.get("antes")), trace)
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "al deshacer la cuenta sale el dato", ""))
     if calculo == "encadenadas":
         p = EL.encadenadas(e["porcentajes"], trace)
         return _ok(peticion, trace, f"variación total {p} %", "producto de factores",
