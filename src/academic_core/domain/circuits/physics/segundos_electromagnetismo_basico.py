@@ -164,10 +164,12 @@ def rc(e, v):
 
 @segundo("forca_lorentz_particula_i_fil", "componentes del producto vectorial", 1e-9)
 def lorentz(e, v):
-    if e["mode"] != "particula":
+    if not e["mode"].startswith("particula"):
         return {}
     q = float(e["q"])
     F = [q * c for c in cruz(_v(e["v_vec"]).tolist(), _v(e["B_vec"]).tolist())]
+    if e["mode"] == "particula_con_masa":
+        F = [f + q * float(c) for f, c in zip(F, e["E_vec"], strict=True)]
     return {"F_x_N": F[0], "F_y_N": F[1], "F_z_N": F[2], "F_modul_N": norma(F)}
 
 

@@ -13,7 +13,7 @@ from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import Guess
 
 _V = r"\d+(?:[.,]\d+)?(?:/\d+)?"
-_ASKING = re.compile(r"\b(?:calcul\w*|hall\w*|determin\w*|obten\w*|encuentr\w*|cual(?:es)?|cuanto|vale|es|son|el|la|los|las|su|sus|de|del|para|que|y|e|sea|valor|constante|entonces|si|con)\b|[\s,.;:?¿!=]")
+_ASKING = re.compile(r"\b(?:calcul\w*|hall\w*|determin\w*|obten\w*|encuentr\w*|cual(?:es)?|cuanto|vale|es|son|el|la|los|las|su|sus|de|del|para|que|y|e|sea|valor|constante|entonces|si|con|tiene|una?|viene|dada|por)\b|[\s,.;:?¿!=]")
 _ASKED = r"\b(?:media|esperanza|varianza|desviacion(?: tipica| estandar)?|valor esperado|e\s*[(\[]\s*x\s*[)\]]|var\s*\(\s*x\s*\))"
 
 
@@ -42,15 +42,21 @@ def _table(t: str) -> list[Guess]:
     return [Guess("variable_aleatoria", entry | ({"suceso": event} if event else {}), "Una variable que toma unos pocos valores")]
 
 
+_CUMULATIVE = re.compile(r"\bfuncion de distribucion\b(?: acumulada)?")
+
+
 def _density(t: str) -> list[Guess]:
     m = re.search(rf"f\s*\(\s*x\s*\)\s*=\s*(?P<f>[^=;,]+?)(?:\s*,\s*|\s+)(?:(?:si|para|con|en|entre|cuando)\s+)*(?:x\s+)?(?:(?:entre|en)\s+)*(?:\[\s*(?P<a>-?{_V})\s*[,;]\s*(?P<b>-?{_V})\s*\]|(?P<c>-?{_V})\s*(?:y|a|hasta)\s*(?P<d>-?{_V})|(?P<e>-?{_V})\s*(?:<=|<|≤)\s*x\s*(?:<=|<|≤)\s*(?P<g>-?{_V}))", t)
     if not m or "densidad" not in t or re.search(r"[a-z]{3,}", re.sub(r"\b(?:sin|sen|cos|exp|sqrt)\b", "", m["f"])):
         return []
     a, b = next(((m[p], m[q]) for p, q in (("a", "b"), ("c", "d"), ("e", "g")) if m[p]))
     letters = {c for c in re.findall(r"(?<![a-z])[a-z](?![a-z])", m["f"])} - {"x", "e"}
-    if len(letters) > 1 or not _only_asks(t[:m.start()] + " " + t[m.end():], r"\b(?:una |la )?funcion(?: de densidad)?\b", r"\bdensidad(?: de probabilidad)?\b", r"\bprobabilidad\b", r"\bvariable(?: aleatoria| continua)*\b", r"\bx\b", r"\b(?:y )?(?:0|cero) (?:en )?(?:el resto|fuera|otro caso)\b", *(rf"\b{k}\b" for k in letters)):
+    if len(letters) > 1 or not _only_asks(_CUMULATIVE.sub(" ", t[:m.start()] + " " + t[m.end():]), r"\b(?:una |la )?funcion(?: de densidad)?\b", r"\bdensidad(?: de probabilidad)?\b", r"\bprobabilidad\b", r"\bvariable(?: aleatoria| continua)*\b", r"\bx\b", r"\b(?:y )?(?:0|cero) (?:en )?(?:el resto|fuera|otro caso)\b", *(rf"\b{k}\b" for k in letters)):
         return []
-    return [Guess("variable_aleatoria", {"densidad": [[m["f"].strip(), _n(a), _n(b)]]}, "Una función de densidad: el área total tiene que ser 1")]
+    entry = {"densidad": [[m["f"].strip(), _n(a), _n(b)]]}
+    if _CUMULATIVE.search(t):
+        return [Guess("variable_aleatoria", {**entry, "calculo": "F"}, "La función de distribución: el área de la densidad acumulada hasta x")]
+    return [Guess("variable_aleatoria", entry, "Una función de densidad: el área total tiene que ser 1")]
 
 
 def _linear(t: str) -> list[Guess]:

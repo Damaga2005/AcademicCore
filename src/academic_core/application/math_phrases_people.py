@@ -99,8 +99,13 @@ class _Reader:
         self.equations.append(equation)
 
 
+_KIN = re.compile(r"\b(?:un|una|el|la|su|mi) (padre|madre|hij[oa]|abuel[oa]|niet[oa]|herman[oa]|ti[oa]|sobrin[oa])\b", re.IGNORECASE)
+
+
 def people(g: dict) -> list[Guess]:
     said = re.sub(r"\s+", " ", g["all"]).strip()
+    if len({m[1].lower() for m in _KIN.finditer(said)}) == 2 and not _people(said):      # «un padre… su hijo»: los dos hacen de nombre
+        said = _KIN.sub(lambda m: m[1].capitalize(), said)
     names = _people(said)
     t = plain(said)
     if not 2 <= len(names) <= 3 or len(t) != len(said):

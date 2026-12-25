@@ -37,7 +37,7 @@ def _podium(g: dict) -> list[Guess]:
 def _numbers(g: dict) -> list[Guess]:
     t = plain(g["rest"])
     digits = list(range(10))
-    if m := re.search(r"\b(?:con|usando|utilizando)\s+(?:las\s+)?(?:cifras|digitos|numeros)\s*:?\s*(?P<list>\d(?:\s*(?:,|y|e)\s*\d)+)", t):
+    if m := re.search(r"\b(?:con|usando|utilizando)\s+(?:(?:las|los)\s+)?(?:(?:cifras|digitos|numeros)\s*:?\s*)?(?P<list>\d(?:\s*(?:,|y|e)\s*\d)+)", t):
         digits, t = [int(d) for d in re.findall(r"\d", m["list"])], t[:m.start()] + t[m.end():]
     elif m := re.search(r"\b(?:con|usando|utilizando)\s+(?:las\s+)?(?:cifras|digitos|numeros)\s+del\s+(?P<a>\d)\s+al\s+(?P<b>\d)\b", t):
         digits, t = list(range(int(m["a"]), int(m["b"]) + 1)), t[:m.start()] + t[m.end():]

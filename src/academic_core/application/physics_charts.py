@@ -10,6 +10,7 @@ import math
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.mathlab.contrato import Serie
+from academic_core.domain.circuits.physics.ecuacion_de_onda import con_un_punto
 
 _N = 241
 
@@ -108,6 +109,7 @@ def _harmonic(e: dict, v: dict) -> Chart | None:
 
 @_draws("ecuacion_de_onda")
 def _wave_from_a_point(e: dict, v: dict) -> Chart | None:
+    e = con_un_punto(e)
     lam, x0, w = v["longitud_onda_m"], e["x0_m"], v["frecuencia_angular_omega_rad_s"]
     way = -1.0 if e["sentido"] == "+x" else 1.0
     lo = lam * math.floor(x0 / lam)

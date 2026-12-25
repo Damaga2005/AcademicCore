@@ -28,6 +28,7 @@ from academic_core.domain.circuits.physics.contrato import (
     falta,
     num,
     req,
+    vector,
 )
 
 from academic_core.domain.circuits.physics.constantes import valor as _cte
@@ -37,10 +38,65 @@ M_PROTON = 1.67262192369e-27     # kg
 R_VON_KLITZING_90 = _cte("r_k90")   # Ohm (patrón convencional exacto de resistencia)
 
 
+def _carga_con_masa(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
+    """La fuerza con vectores, q(E + v × B), y lo que hace con la masa: aceleración y, si solo hay campo magnético, el giro."""
+    q, m = num(entrada, "q"), num(entrada, "m_kg")
+    if not q:
+        raise error("BAD_INPUT", "sin carga no hay fuerza: la carga tiene que ser distinta de cero")
+    if m <= 0:
+        raise error("BAD_INPUT", "la masa tiene que ser mayor que cero")
+    v, B, E = (vector(entrada, k) for k in ("v_vec", "B_vec", "E_vec"))
+    v, B, E = ([*u, 0.0, 0.0, 0.0][:3] for u in (v, B, E))
+    vB = [v[1] * B[2] - v[2] * B[1], v[2] * B[0] - v[0] * B[2], v[0] * B[1] - v[1] * B[0]]
+    mv, mB, mE = (math.hypot(*u) for u in (v, B, E))
+    vB = [0.0 if abs(c) <= 1e-14 * mv * mB else c for c in vB]
+    F = [q * (e + c) for e, c in zip(E, vB, strict=True)]
+    F = [0.0 if abs(f) <= 1e-13 * abs(q) * (mE + mv * mB) else f for f in F]
+    modulo, a = math.hypot(*F), [f / m for f in F]
+    valores: dict[str, Any] = {"F_x_N": F[0], "F_y_N": F[1], "F_z_N": F[2], "F_modul_N": modulo, "aceleracion_x_m_s2": a[0], "aceleracion_y_m_s2": a[1], "aceleracion_z_m_s2": a[2], "aceleracion_modulo_m_s2": modulo / m}
+    unidades = {**{k: "N" for k in ("F_x_N", "F_y_N", "F_z_N", "F_modul_N")}, **{k: "m/s²" for k in valores if k.startswith("aceleracion")}}
+    letras = {"q": ("q", q)} | LF.componentes("v", "v", tuple(v)) | LF.componentes("B", "B", tuple(B))
+    traza.add(kind="metodo", rule="lorentz.particula.vectorial", label="Fuerza sobre la carga", before="", after=f"|F| = {modulo:.4e} N",
+              why="Es q por el producto vectorial de la velocidad y el campo" if not mE else "A la fuerza magnética se le suma la eléctrica, q·E",
+              latex=LF.ec_vector(r"\vec{F}", r"q\,\vec{v}\times\vec{B}", [f"«q»·({p})" for p in LF.plantillas_cruz("v", "B")], letras, tuple(F), "N") if not mE else r"\vec{F} = q\,(\vec{E} + \vec{v}\times\vec{B})")
+    traza.add(kind="metodo", rule="lorentz.aceleracion", label="Aceleración", before="", after=f"|a| = {modulo / m:.4e} m/s²", why="Segunda ley de Newton",
+              latex=LF.ec("a", r"\frac{«F»}{«m»}", {"F": ("F", modulo), "m": ("m", m)}, modulo / m, "m/s²"))
+    pares = [(sum(f * u for f, u in zip(F, v, strict=True)), q * sum(e * u for e, u in zip(E, v, strict=True)), abs(q) * mv * (mE + mv * mB)),
+             (sum(f * b for f, b in zip(F, B, strict=True)), q * sum(e * b for e, b in zip(E, B, strict=True)), abs(q) * mB * (mE + mv * mB))]
+    avisos = []
+    if mv > 0.1 * _cte("c"):
+        avisos.append("va a más de la décima parte de la velocidad de la luz: la masa y el radio reales son mayores que los de esta cuenta")
+    if not mE and mv and mB:
+        recta = [-c if c else 0.0 for c in vB]
+        for eje, c in zip("xyz", recta, strict=True):
+            valores[f"campo_electrico_para_ir_recta_{eje}_V_m"], unidades[f"campo_electrico_para_ir_recta_{eje}_V_m"] = c, "V/m"
+        valores["campo_electrico_para_ir_recta_modulo_V_m"], unidades["campo_electrico_para_ir_recta_modulo_V_m"] = math.hypot(*recta), "V/m"
+        traza.add(kind="metodo", rule="lorentz.recta", label="Campo eléctrico para que siga recta", before="", after=f"|E| = {math.hypot(*recta):.4e} V/m", why="La fuerza eléctrica tiene que ser la contraria de la magnética", latex=r"\vec{E} = -\vec{v}\times\vec{B}")
+        cruzada = math.hypot(*vB) / mB                       # la parte de la velocidad perpendicular al campo
+        if cruzada:
+            radio, periodo = m * cruzada / (abs(q) * mB), 2 * math.pi * m / (abs(q) * mB)
+            valores |= {"radio_del_giro_m": radio, "periodo_s": periodo, "frecuencia_Hz": 1 / periodo}
+            unidades |= {"radio_del_giro_m": "m", "periodo_s": "s", "frecuencia_Hz": "Hz"}
+            traza.add(kind="metodo", rule="lorentz.radio", label="Radio del giro", before="", after=f"r = {radio:.4e} m", why="La fuerza magnética es la que hace girar: |q|·v⊥·B = m·v⊥²/r. Solo cuenta la parte de la velocidad perpendicular al campo",
+                      latex=LF.ec("r", r"\frac{«m»·«v»}{|«q»|·«B»}", {"m": ("m", m), "v": (r"v_\perp", cruzada), "q": ("q", q), "B": ("B", mB)}, radio, "m"))
+            traza.add(kind="metodo", rule="lorentz.periodo", label="Periodo", before="", after=f"T = {periodo:.4e} s", why="Una vuelta de longitud 2πr a la rapidez v⊥; no depende de la velocidad",
+                      latex=LF.ec("T", r"\frac{2\pi·«m»}{|«q»|·«B»}", {"m": ("m", m), "q": ("q", q), "B": ("B", mB)}, periodo, "s"))
+            pares += [(m * cruzada**2 / radio, modulo, modulo), (2 * math.pi * radio / periodo, cruzada, cruzada)]
+            a_lo_largo = abs(sum(x * y for x, y in zip(v, B, strict=True))) / mB
+            if a_lo_largo > 1e-12 * mv:
+                valores["paso_de_la_helice_m"], unidades["paso_de_la_helice_m"] = a_lo_largo * periodo, "m"
+                traza.add(kind="metodo", rule="lorentz.paso", label="Lo que avanza en cada vuelta", before="", after=f"p = {a_lo_largo * periodo:.4e} m", why="A lo largo del campo no hay fuerza: gira y avanza a la vez, una hélice", latex=r"p = v_\parallel\, T")
+    return {"valores": valores, "unidades": unidades, "avisos": avisos,
+            "sello": contraste("la fuerza magnética no trabaja", "la potencia de la fuerza es solo la del campo eléctrico, y la fuerza basta para el giro", *pares, rel=1e-9),
+            "hipotesis": (("velocidad mucho menor que la de la luz", "supuesta"), ("no se cuenta el peso", "supuesta"))}
+
+
 def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Fuerza magnética de Lorentz sobre carga libre o sobre conductor rectilíneo (Tipler §26.1)."""
     mode = str(req(entrada, "mode")).lower()
 
+    if mode == "particula_con_masa":
+        return _carga_con_masa(entrada, traza)
     if mode == "particula":
         q = num(entrada, "q")
         if "v_vec" in entrada and "B_vec" in entrada:

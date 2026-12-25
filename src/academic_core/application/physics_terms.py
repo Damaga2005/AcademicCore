@@ -125,6 +125,20 @@ ecuacion_de_onda x0_m Punto del que se sabe algo|m
 ecuacion_de_onda t0_s Instante en que se sabe|s
 ecuacion_de_onda elongacion_0_m Elongación en ese punto|m
 ecuacion_de_onda se_mueve Ese punto se mueve|
+forca_lorentz_particula_i_fil paso_de_la_helice_m Lo que avanza en cada vuelta|m
+forca_lorentz_particula_i_fil m_kg Masa|kg
+forca_lorentz_particula_i_fil E_vec Campo eléctrico|V/m
+ecuacion_de_onda ecuacion Ecuación, y =|
+ecuacion_de_onda unidad_y La elongación va en|
+ecuacion_de_onda unidad_x La posición va en|
+ecuacion_de_onda unidad_t El tiempo va en|
+ecuacion_de_onda sentido_de_la_onda Hacia dónde va|
+ecuacion_de_onda separacion_m Separación entre dos puntos|m
+ecuacion_de_onda intervalo_s Tiempo entre dos instantes|s
+ecuacion_de_onda desfase_pedido_rad Diferencia de fase dada|rad
+ecuacion_de_onda desfase_entre_dos_puntos_rad Diferencia de fase entre esos dos puntos|rad
+ecuacion_de_onda desfase_entre_dos_instantes_rad Diferencia de fase entre esos dos instantes|rad
+ecuacion_de_onda separacion_de_ese_desfase_m Distancia entre dos puntos con esa diferencia|m
 ecuacion_de_onda x_posicion_m Punto que se pide|m
 ecuacion_de_onda t_tiempo_s Instante que se pide|s
 ecuacion_de_onda elongacion_y_m Elongación en el punto pedido|m

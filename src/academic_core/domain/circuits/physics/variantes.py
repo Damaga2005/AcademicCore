@@ -241,6 +241,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
     }),
     "forca_lorentz_particula_i_fil": ("mode", {
         "particula": ("Partícula", None), "fil": ("Hilo con corriente", {"I": 5.0, "L": 0.2, "B": 0.5, "theta_deg": 90.0}),
+        "particula_con_masa": ("Partícula con su masa: fuerza, giro y aceleración", {"q": 1.602176634e-19, "m_kg": 1.67262192369e-27, "v_vec": [2.0e5, 0.0, 0.0], "B_vec": [0.0, 0.0, 0.1], "E_vec": [0.0, 0.0, 0.0]}),
     }),
     "moment_dipolar_magnetic_i_efecte_hall": ("mode", {
         "dipol_espira": ("Par sobre una espira", None),
@@ -341,6 +342,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
         "lam_v": ("Se sabe la longitud de onda y la velocidad", {"sentido": "+x", "amplitud_m": 0.02, "longitud_onda_m": 0.5, "velocidad_propagacion_m_s": 25.0, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
         "w_v": ("Se sabe la frecuencia angular y la velocidad", {"sentido": "+x", "amplitud_m": 0.02, "frecuencia_angular_omega_rad_s": 314.0, "velocidad_propagacion_m_s": 25.0, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
         "vmax": ("Se sabe la velocidad máxima de un punto, no la amplitud", {"sentido": "+x", "velocidad_transversal_maxima_m_s": 6.28, "frecuencia_hz": 50.0, "longitud_onda_m": 0.5, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "escrita": ("Se tiene la ecuación ya escrita", {"ecuacion": "0,02·sen(100πt − 4πx + π/6)", "unidad_y": "m", "unidad_x": "m", "unidad_t": "s", "x_posicion_m": 0.3, "t_tiempo_s": 0.5}),
     }),
     "calculadora_vibracions_ones_harmonica_optica": ("", {
         "lente": ("Lente", None),
@@ -415,6 +417,8 @@ OPCIONES: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
     ("calculadora_guia_ones_rectangular_i_slab", "tipo_guia"): (("rectangular_metalica", "Rectangular metálica"),),
     ("cuerpos_en_el_plano", "componente_nula"): (("x", "La horizontal (x)"), ("y", "La vertical (y)")),
     ("ecuacion_de_onda", "sentido"): (("+x", "Hacia +x"), ("-x", "Hacia −x")),
+    **{("ecuacion_de_onda", f"unidad_{c}"): (("m", "metros"), ("cm", "centímetros"), ("mm", "milímetros")) for c in "yx"},
+    ("ecuacion_de_onda", "unidad_t"): (("s", "segundos"), ("ms", "milisegundos")),
     ("ecuacion_de_onda", "se_mueve"): (("sube", "Hacia arriba"), ("baja", "Hacia abajo")),
     ("calculadora_vibracions_ones_harmonica_optica", "sentido"): (("+x", "Hacia +x"), ("-x", "Hacia −x")),
     ("integrador_edo_convergencia", "metodo"): (("rk4", "Runge-Kutta 4"), ("euler", "Euler")),

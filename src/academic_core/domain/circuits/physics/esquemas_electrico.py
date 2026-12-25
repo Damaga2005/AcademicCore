@@ -364,7 +364,7 @@ def faraday_region(entrada, v) -> Esquema:
 
 
 def lorentz_vectores(entrada, v) -> Esquema | None:
-    if entrada["mode"] != "particula":
+    if not entrada["mode"].startswith("particula"):
         return None
     vel, B = entrada["v_vec"], entrada["B_vec"]
     F = [v["F_x_N"], v["F_y_N"], v["F_z_N"]]

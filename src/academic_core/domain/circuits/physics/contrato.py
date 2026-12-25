@@ -317,6 +317,8 @@ def normalizar_entradas(entrada: dict[str, Any]) -> dict[str, Any]:
         if isinstance(v, dict) and "valor" in v:
             unidad = v["unidad"] if "unidad" in v else None
             salida[clave] = _cantidad_a_numero(v["valor"], unidad, clave)
+        elif clave == "ecuacion":                            # «0,02·sen(…)» no es 0,02 con una unidad
+            salida[clave] = v
         elif isinstance(v, str) and v.strip():
             try:
                 float(v)

@@ -14,8 +14,10 @@ from dataclasses import dataclass, field, replace
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
 from academic_core.application.physics_phrases_bodies import bodies
+from academic_core.application.physics_phrases_given_wave import given_wave
 from academic_core.application.physics_phrases_places import charges, wave
 from academic_core.application.physics_phrases_topics import RULES, SAID
+from academic_core.application.physics_phrases_vectors import moving_charge
 from academic_core.application.physics_terms import BY_TOPIC
 from academic_core.domain.circuits.physics.contrato import ValidationError
 from academic_core.domain.circuits.physics.despeje_de_formulas import despejar_formulas
@@ -315,6 +317,16 @@ _NUM = r"\d+(?:[.,]\d+)?"
 _SHARED = re.compile(rf"((?:de|con|miden|valen|son|entre)\s+)((?:{_NUM},\s+)*{_NUM})(\s+y\s+(?:de\s+)?{_NUM}\s?)([^\W\d_/·²³]+)(?![\w/·²³^])")
 
 
+_PARTS = {"mitad": 2, "tercera parte": 3, "cuarta parte": 4, "quinta parte": 5, "sexta parte": 6}
+_OF_EARTH = re.compile(rf"(gravedad[^.;?]{{0,60}}?)(?:(\d+)\s?/\s?(\d+)|la (mitad|(?:tercera|cuarta|quinta|sexta) parte)|({_NUM}) veces) (?:de )?(?:la (?:de la )?)?(?:gravedad )?(?:terrestre|(?:de la |en la )?(?:superficie de la )?[Tt]ierra)")
+
+
+def _like_earth(m: re.Match) -> str:
+    """«La gravedad es 1/6 de la terrestre»: su valor, con 9,8 m/s² en la Tierra."""
+    part = float(m[2]) / float(m[3]) if m[2] and float(m[3]) else 1 / _PARTS[m[4]] if m[4] else float(m[5].replace(",", ".")) if m[5] else 0.0
+    return m[1] + f"{9.8 * part:.6g}".replace(".", ",") + " m/s²" if part else m[0]
+
+
 def _each_with_its_unit(m: re.Match) -> str:
     """«de 10, 20 y 30 Ω»: la unidad es de los tres."""
     if m[4] in ("a", "y", "e", "o", "u") or not (one := D.amounts(f"1 {m[4]}")) or not one[0].unit:
@@ -325,6 +337,7 @@ def _each_with_its_unit(m: re.Match) -> str:
 def _listed(text: str) -> str:
     """Una tabla en una línea, «Tiempo (h): 4, 16», con la unidad en cada número: «Tiempo: 4 h y 16 h»."""
     text = re.sub(r"\b([A-Za-z])_\d{2,}[-\w]*(?=\s*=)", r"\1", text)                      # «M_222-Rn = 222 u»: el primer 222 es del nombre
+    text = _OF_EARTH.sub(_like_earth, text)
     text = _SHARED.sub(_each_with_its_unit, text)
     return _LIST.sub(lambda m: f": {m[2]} {m[1]} y {m[3]} {m[1]}", text)
 
@@ -332,7 +345,7 @@ def _listed(text: str) -> str:
 def by_topic(text: str) -> D.Reading | None:
     """La lectura con las fórmulas de un tema, o ``None`` si el enunciado no da lo que pide."""
     text = _listed(_without_constants(D.degrees(text)))
-    for place in (wave, charges, bodies):
+    for place in (given_wave, moving_charge, wave, charges, bodies):
         if (r := place(text)) is not None:
             return r
     for loose in (False, True):                             # un examen da en el mismo enunciado los datos de los dos apartados

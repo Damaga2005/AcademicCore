@@ -48,7 +48,7 @@ _COMPARE = (
     (rf"entre (?P<a>{_V})(?: \w+)? y (?P<b>{_V})", lambda m: f"{num(m['a'])}<X<{num(m['b'])}"),
     (rf"(?:mas|mayor(?:es)?|superior(?:es)?|por encima|arriba)\s+(?:de|que|del?|a)\s+(?:una? )?(?P<a>{_V})", lambda m: f"X>{num(m['a'])}"),
     (rf"(?:menos|menor(?:es)?|inferior(?:es)?|por debajo|abajo)\s+(?:de|que|del?|a)\s+(?:una? )?(?P<a>{_V})", lambda m: f"X<{num(m['a'])}"),
-    (rf"supere[n]?\s+(?:los |las |el |la )?(?P<a>{_V})", lambda m: f"X>{num(m['a'])}"),
+    (rf"super(?:en?|an?)\s+(?:los |las |el |la )?(?P<a>{_V})", lambda m: f"X>{num(m['a'])}"),
     (rf"(?:al menos|como minimo|por lo menos|minimo)\s+(?P<a>{_V})", lambda m: f"X>={num(m['a'])}"),
     (rf"(?:como mucho|como maximo|a lo sumo|maximo)\s+(?P<a>{_V})", lambda m: f"X<={num(m['a'])}"),
     (rf"(?P<a>{_V})(?: \w+)? o mas", lambda m: f"X>={num(m['a'])}"),
@@ -226,6 +226,11 @@ def _coins(t: str) -> list[Guess]:
         if side:
             asked = asked[:side.start()] + (re.match(r"\w+", side[0])[0] + " " if side["n"] else "") + "cara" + asked[side.end():]
             asked = re.sub(r"\b(?:un|algun|ningun) cara", lambda m: m[0].split()[0] + " cara", asked)
+    if what[0].startswith("moneda") and (both := re.search(rf"\b({_K}) caras? y ({_K}) cruz(?:es)?\b|\b({_K}) cruz(?:es)? y ({_K}) caras?\b".replace("cruz(?:es)?", "cru(?:z|ces)"), asked)):
+        heads, tails = (_int(both[1]), _int(both[2])) if both[1] else (_int(both[4]), _int(both[3]))
+        if heads + tails != n:
+            return []
+        asked = asked[:both.start()] + f"{heads} caras" + asked[both.end():]
     e = _event(asked, True, n) if side else None
     if e is None or re.search(r"\d", e[1]) or re.search(r"\bno\b", re.sub(r"\bno\b(?=[^.,;]*\bningun)", "", asked)):
         return []
@@ -425,6 +430,7 @@ _SUITS = {"oros": 10, "copas": 10, "espadas": 10, "bastos": 10, "corazones": 13,
 
 def _cards(t: str) -> list[Guess]:
     """«Al sacar dos cartas, que las dos sean oros»: todas iguales; sin devolver, salvo que se diga."""
+    t = re.sub(r"\b([234]) (?=cartas|naipes)", lambda m: {"2": "dos", "3": "tres", "4": "cuatro"}[m[1]] + " ", t)
     m = re.search(r"\b(?:sacar|extraer|sacan|extraen|saco|sacamos|coger|cogen|robar|elegir) (dos|tres|cuatro) (?:cartas|naipes)\b", t)
     if not m or not re.search(r"\bbaraja\b", t):
         return []

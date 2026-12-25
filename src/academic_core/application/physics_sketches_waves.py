@@ -7,6 +7,7 @@ import math
 
 from academic_core.application.physics_board import Board, Point, Sketch, draws, metres, num, polar, span
 from academic_core.domain.circuits.physics.bessel import cero_bessel
+from academic_core.domain.circuits.physics.ecuacion_de_onda import con_un_punto
 
 
 def _coil(b: Board, x0: float, x1: float, y: float, turns: int = 7, r: float = 0.35) -> None:
@@ -84,6 +85,7 @@ def _string(e: dict, v: dict) -> Sketch | None:
 @draws("ecuacion_de_onda")
 def _from_a_point(e: dict, v: dict) -> Sketch | None:
     """La foto en el instante del dato, con el punto y hacia dónde va."""
+    e = con_un_punto(e)
     b, wave = Board(free=True), v["longitud_onda_m"]
     way = -1.0 if e["sentido"] == "-x" else 1.0
     height = e["elongacion_0_m"] / v["amplitud_m"]

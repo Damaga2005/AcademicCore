@@ -42,7 +42,7 @@ def test_la_onda_cumple_lo_que_se_dijo_de_ella(sentido, va, y0, x0, t0):
 
 def test_de_cualquier_pareja_de_datos_sale_la_misma_onda():
     casi = [P.solve(OP, datos(OP, c), c) for c, _n in casos(OP)]
-    assert {next(r.text for r in s.rows if r.key == "ecuacion_de_la_onda") for s in casi[:4]} == {"y(x, t) = 0,02·sen(100π·t − 4π·x + π/6)"}
+    assert {next(r.text for r in s.rows if r.key == "ecuacion_de_la_onda") for s in [*casi[:4], casi[-1]]} == {"y(x, t) = 0,02·sen(100π·t − 4π·x + π/6)"}
     for s in casi:
         assert next(r.value for r in s.rows if r.key == "fase_inicial_rad") == pytest.approx(math.pi / 6, rel=2e-3)
 

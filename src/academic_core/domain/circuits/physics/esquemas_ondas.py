@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 
+from academic_core.domain.circuits.physics.ecuacion_de_onda import con_un_punto
 from academic_core.domain.circuits.physics.esquemas_lienzo import (
     AZUL, GRIS, MORADO, NARANJA, NEGRO, ROJO, VERDE, Ejes, Esquema, Lienzo, numero)
 
@@ -70,6 +71,7 @@ def amortiguado(entrada, v) -> Esquema | None:
 
 
 def onda_viajera(entrada, v) -> Esquema:
+    entrada = con_un_punto(entrada)
     A, lam, k = v["amplitud_m"], v["longitud_onda_m"], v["numero_onda_k_rad_m"]
     lado = -1.0 if entrada["sentido"] == "+x" else 1.0
     x0, t0 = entrada["x0_m"], entrada["t0_s"]

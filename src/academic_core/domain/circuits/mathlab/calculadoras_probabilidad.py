@@ -152,7 +152,7 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
 
         if not isinstance(e.get("datos"), dict):
             raise C.error("BAD_INPUT", "faltan los «datos»: P(A), P(B), P(A∩B)…")
-        return _ok(peticion, trace, dos_sucesos.delante(dos_sucesos.calcula(e["datos"], trace), str(e.get("pide") or "")), "cada dato que sobra se compara con el que sale de los otros", "cuenta exacta, con fracciones")
+        return _ok(peticion, trace, dos_sucesos.delante(dos_sucesos.calcula(e["datos"], trace, str(e.get("pide") or ""), bool(e.get("independientes"))), str(e.get("pide") or "")), "cada dato que sobra se compara con el que sale de los otros", "cuenta exacta, con fracciones")
     if calculo == "sucesos":
         # {"calculo": "sucesos", "datos": ["P(A) = 0,4", "P(A∩B|C) = P(A|C)·P(B|C)"], "pide": "C|A∩B; independientes A, B"}
         from academic_core.domain.circuits.mathlab import sucesos_por_atomos
@@ -165,6 +165,12 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
         # {"calculo": "suma_dados", "dados": 2, "suma": 7, "caras": 6}
         r = B.suma_dados(int(e.get("dados", 2)), int(e["suma"]), int(e.get("caras", 6)), trace)
         return _ok(peticion, trace, {"Probabilidad": str(r[0]), "Casos favorables": f"{r[1]} de {r[2]}"}, "contando las tiradas de dos maneras: sumando dado a dado y con números combinatorios", str(r[0]), aproximado=float(r[0]))
+    if calculo in ("mas_probable", "espacio_muestral"):
+        # {"calculo": "mas_probable", "dados": 3, "que": "suma", "valores": [9, 10]} · {"calculo": "espacio_muestral", "cosa": "monedas", "n": 3}
+        from academic_core.domain.circuits.mathlab import casos_favorables as K
+
+        filas = K.mas_probable(int(e.get("dados", 2)), str(e.get("que", "suma")), list(e.get("valores") or []), trace) if calculo == "mas_probable" else K.espacio_muestral(str(e.get("cosa")), int(e.get("n", 1)), trace)
+        return _finalizar(peticion, trace, filas, sello=V.Seal(V.VERIFIED, "escribiendo todos los resultados uno a uno", "suponiéndolos igual de probables"))
     if calculo in ("urna", "dados", "carta"):
         from academic_core.domain.circuits.mathlab import casos_favorables as K
 
@@ -176,7 +182,7 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
         elif calculo == "dados":
             sale, como = K.dados(int(e.get("dados", 1)), str(e.get("que", "suma")), str(e.get("signo", "=")), e.get("valor"), trace), "contando todos los resultados uno a uno"
         else:
-            sale, como = K.carta(int(e.get("baraja", 40)), [str(r) for r in e.get("rasgos") or []], str(e.get("junta") or "y"), trace), "contando todas las cartas una a una"
+            sale, como = K.carta(int(e.get("baraja", 40)), [str(r) for r in e.get("rasgos") or []], str(e.get("junta") or "y"), trace, [str(r) for r in e.get("sabiendo") or []]), "contando todas las cartas una a una"
         p = next(iter(sale.values()))
         return _ok(peticion, trace, {k: str(v) for k, v in sale.items()}, como, str(p), aproximado=float(p))
     if calculo == "inclusion_exclusion":

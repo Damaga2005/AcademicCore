@@ -206,6 +206,32 @@ def dados(cuantos: int, que: str, signo: str, valor: object, trace: Trace, caras
     return {f"P({dicho})": p, "Casos favorables": f"{len(casos)} de {posibles}"}
 
 
+def mas_probable(cuantos: int, que: str, valores: list, trace: Trace, caras: int = 6) -> dict[str, str]:
+    """¿Qué sale más, un 9 o un 10? Se cuentan los casos de cada uno."""
+    vs = list(dict.fromkeys(int(str(v)) for v in valores))
+    if not 2 <= len(vs) <= 6:
+        raise error("BAD_INPUT", "hacen falta entre dos y seis valores que comparar")
+    filas = {v: dados(cuantos, que, "=", v, trace, caras) for v in vs}
+    p = {v: next(iter(f.values())) for v, f in filas.items()}
+    mejor = [v for v in vs if p[v] == max(p.values())]
+    trace.regla("dados.compara", " ; ".join(f"{v}: {filas[v]['Casos favorables']}" for v in vs), why="todos los resultados son igual de probables: gana el que tiene más casos")
+    return {"Más probable": "los dos igual" if len(mejor) == 2 == len(vs) else "todos igual" if len(mejor) == len(vs) else " y ".join(map(str, mejor)), **{f"P({v})": f"{p[v]} ({filas[v]['Casos favorables']})" for v in vs}}
+
+
+def espacio_muestral(cosa: str, cuantos: int, trace: Trace) -> dict[str, str]:
+    """Todos los resultados de lanzar unas monedas o unos dados, escritos."""
+    lados = {"monedas": ("C", "X"), "dados": tuple("123456")}.get(cosa)
+    if lados is None or not 1 <= cuantos <= 6 or len(lados) ** cuantos > 216:
+        raise error("BAD_INPUT", "de 1 a 6 monedas, o de 1 a 3 dados")
+    todos = ["".join(t) if cosa == "monedas" else t[0] if cuantos == 1 else "(" + ", ".join(t) + ")" for t in itertools.product(lados, repeat=cuantos)]
+    if len(set(todos)) != len(lados) ** cuantos:
+        raise error("DISCREPANT", "no salen todos los resultados")
+    como = f"Cada {'moneda' if cosa == 'monedas' else 'dado'} tiene {len(lados)} resultados" + (" (C, cara; X, cruz)" if cosa == "monedas" else "")
+    trace.metodo("espacio.muestral", como, why="se escriben en orden, cambiando primero lo último, para no dejarse ninguno")
+    trace.regla("espacio.cuantos", f"{len(lados)}^{cuantos} = {len(todos)}" if cuantos > 1 else str(len(todos)), why="cada lanzamiento multiplica los casos")
+    return {"E": "{" + ", ".join(todos) + "}", "Cuántos resultados": str(len(todos)), "Probabilidad de cada uno": f"1/{len(todos)}"}
+
+
 def _producto(t: tuple[int, ...]) -> int:
     out = 1
     for v in t:
@@ -219,8 +245,8 @@ _NUMEROS = {40: ("as", "2", "3", "4", "5", "6", "7", "sota", "caballo", "rey"), 
 _GRUPOS = {"figura": {40: ("sota", "caballo", "rey"), 52: ("J", "Q", "K")}, "roja": {52: ("corazones", "diamantes")}, "negra": {52: ("picas", "tréboles")}}
 
 
-def carta(baraja: int, rasgos: list[str], junta: str, trace: Trace) -> dict[str, str | Fraction]:
-    """Una sola carta: «as», «oros», «figura», «as» o «oros», «rey» y «copas»."""
+def carta(baraja: int, rasgos: list[str], junta: str, trace: Trace, sabiendo: list[str] | None = None) -> dict[str, str | Fraction]:
+    """Una sola carta: «as», «oros», «figura», «as» o «oros», «rey» y «copas». ``sabiendo``: lo que ya se sabe de ella."""
     if baraja not in (40, 52):
         raise error("BAD_INPUT", "barajas de 40 o de 52 cartas")
     mazo = [(n, p) for p in _PALOS[baraja] for n in _NUMEROS[baraja]]
@@ -233,12 +259,26 @@ def carta(baraja: int, rasgos: list[str], junta: str, trace: Trace) -> dict[str,
             raise error("BAD_INPUT", f"en una baraja de {baraja} no hay «{r}»")
         return (lambda c: not (c[0] in nombres or c[1] in nombres)) if no else (lambda c: c[0] in nombres or c[1] in nombres)
 
+    if sabiendo:
+        ya = [tiene(r) for r in sabiendo]
+        todas, sabido = len(mazo), " y ".join(sabiendo)
+        mazo = [c for c in mazo if all(f(c) for f in ya)]
+        if not mazo:
+            raise error("BAD_INPUT", f"no hay ninguna carta que sea {sabido}")
     pruebas = [tiene(r) for r in rasgos]
     if not pruebas or len(pruebas) > 4:
         raise error("BAD_INPUT", "hace falta decir qué carta")
     une = any if junta == "o" else all
     k = sum(une(f(c) for f in pruebas) for c in mazo)
     dicho = f" {'o' if junta == 'o' else 'y'} ".join(rasgos)
+    if sabiendo:
+        de = len(mazo)
+        trace.metodo("carta.casos", f"Ya se sabe que es {sabido}: quedan {de} cartas posibles de las {todas}", why="lo que se sabe descarta las demás, y las que quedan siguen siendo igual de probables")
+        p = Fraction(k, de)
+        if Fraction(k, todas) / Fraction(de, todas) != p:
+            raise error("DISCREPANT", "las cuentas de las cartas no coinciden")
+        trace.regla("carta.condicionada", f"P({dicho} | {sabido}) = {k}/{de}" + (f" = {p}" if str(p) != f"{k}/{de}" else ""), why=f"es lo mismo que ({k}/{todas}) : ({de}/{todas})")
+        return {f"P({dicho} | {sabido})": p, "Casos favorables": f"{k} de {de}"}
     trace.metodo("carta.casos", f"Hay {baraja} cartas, todas con la misma probabilidad", why="casos favorables entre casos posibles")
     p = Fraction(k, baraja)
     if len(rasgos) == 2:
@@ -252,4 +292,4 @@ def carta(baraja: int, rasgos: list[str], junta: str, trace: Trace) -> dict[str,
     return {f"P({dicho})": p, "Casos favorables": f"{k} de {baraja}"}
 
 
-__all__ = ["SUCESOS", "carta", "dados", "urna"]
+__all__ = ["SUCESOS", "carta", "dados", "espacio_muestral", "mas_probable", "urna"]

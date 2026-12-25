@@ -13,7 +13,8 @@ _NOMBRES = {"A": "A", "B": "B", "A∩B": "AB", "B∩A": "AB", "A∪B": "U", "B�
 _TEXTO = {"A": "P(A)", "B": "P(B)", "AB": "P(A∩B)", "U": "P(A∪B)", "A|B": "P(A|B)", "B|A": "P(B|A)", "nA": "P(no A)", "nB": "P(no B)", "B|nA": "P(B|no A)", "A|nB": "P(A|no B)"}
 
 
-def calcula(datos: dict[str, object], trace: Trace) -> dict[str, str]:
+def calcula(datos: dict[str, object], trace: Trace, pide: str = "", independientes: bool = False) -> dict[str, str]:
+    """Todas las que salen de los datos. Con dos datos no salen todas: entonces solo vale si lo que se ``pide`` está entre ellas."""
     p: dict[str, Fraction] = {}
     for nombre, v in datos.items():
         clave = _NOMBRES.get(str(nombre).replace(" ", ""))
@@ -45,6 +46,12 @@ def calcula(datos: dict[str, object], trace: Trace) -> dict[str, str]:
                 pon(x, p[c] * p[y] + p[otra] * (1 - p[y]), f"P({x}|{y})·P({y}) + P({x}|no {y})·P(no {y})")
             if {otra, x, y} <= set(p) and c not in p and p[y]:
                 pon("AB", p[x] - p[otra] * (1 - p[y]), f"P({x}) − P({x}|no {y})·P(no {y})")
+            if independientes and y in p:
+                pon(c, p[x], f"P({x}), porque son independientes") if x in p else None
+            if independientes and x in p and p[x] and "AB" in p:
+                pon(y, p["AB"] / p[x], f"P(A∩B)/P({x}), porque son independientes")
+            if independientes and {"U", x} <= set(p) and p[x] < 1:
+                pon(y, (p["U"] - p[x]) / (1 - p[x]), f"(P(A∪B) − P({x}))/(1 − P({x})), porque son independientes")
             if c in p and y in p:
                 pon("AB", p[c] * p[y], f"P({c})·P({y})")
             if "AB" in p and p.get(y):
@@ -58,6 +65,9 @@ def calcula(datos: dict[str, object], trace: Trace) -> dict[str, str]:
         if {"A", "B", "U"} <= set(p):
             pon("AB", p["A"] + p["B"] - p["U"], "P(A) + P(B) − P(A∪B)")
     if not {"A", "B", "AB"} <= set(p):
+        falta = [x for x in pide.replace(" ", "").upper().replace("^", "∩").split(",") if x]
+        if falta and all(_NOMBRES.get(x) in p for x in falta):
+            return {_TEXTO[k]: str(p[k]) for k in dict.fromkeys([*(_NOMBRES[x] for x in falta), *p])}
         raise ValidationError("BAD_INPUT: con esos datos no basta: hacen falta tres, como P(A), P(B) y P(A∩B)")
     if p["AB"] > min(p["A"], p["B"]) or p["U"] > 1:
         raise ValidationError("BAD_INPUT: los datos no cuadran: que pasen los dos no puede ser más probable que uno solo")

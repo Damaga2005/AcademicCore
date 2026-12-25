@@ -417,6 +417,7 @@ _FIRST = {
     **{f"cuerpos_en_el_plano {c}": "velocidad_al_llegar_m_s trabajo_del_campo_J fuerza_modulo_N fuerza_vector_N" for c in ("cargas_camino", "masas_camino")},
     "potencial_sistema_carregues_puntuals": "campo_electrico_vector_N_C campo_electrico_modulo_N_C potencial_V",
     "ecuacion_de_onda": "ecuacion_de_la_onda fase_inicial_rad velocidad_transversal_m_s elongacion_y_m velocidad_propagacion_m_s amplitud_m longitud_onda_m",
+    "ecuacion_de_onda escrita": "longitud_onda_m periodo_s velocidad_propagacion_m_s sentido_de_la_onda",
     "calculadora_lents_primes_i_dioptres": "posicion_imagen_s_prima_m aumento_lateral tipo_imagen potencia_dioptrias_D potencia_dioptrio",
     "calculadora_snell_reflexio_total": "angulo_refraccion_deg reflexion_total_interna desviacion_minima_prisma_deg angulo_critico_deg reflectancia_R",
     "energia_solido_rodante": "v_CM velocidad_angular_omega energia_cinetica_traslacion energia_cinetica_rotacion",
@@ -428,11 +429,13 @@ _FIRST = {
 }
 
 
-def _best(found: tuple[Row, ...], op: str = "", case: str = "") -> tuple[Row, ...]:
+def _best(found: tuple[Row, ...], op: str = "", case: str = "", wanted: str = "") -> tuple[Row, ...]:
     """Hasta cuatro resultados que no eran datos, sin repetir una magnitud en otra unidad."""
     by = {r.key: r for r in found if not r.given}
     if op == BY_TOPIC:                                       # el motor pone delante lo que se pide
         return tuple(by.values())[:KPIS]
+    if asked := [by[k] for k in wanted.split(",") if k in by]:      # lo que pregunta el enunciado
+        return tuple(asked[:KPIS])
     if asked := [by[k] for k in _FIRST.get(f"{op} {case}", _FIRST.get(op, "")).split() if k in by][:KPIS]:
         return tuple(asked)
     out: list[Row] = []
@@ -478,7 +481,7 @@ def solve(op: str, entry: dict, case: str = "") -> Solved:
     if r.sello.verdict == "solo_numerico" and _FORMULA.match(str(r.sello.detail)):
         name, why = "Con la fórmula", "Sale de la fórmula, sin una segunda comprobación por otro camino"
     hyps = tuple(hypothesis(h) for h in r.hipotesis)
-    return Solved(op, case, entry, found, _best(found, op, case), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_warning(op, str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
+    return Solved(op, case, entry, found, _best(found, op, case, str(entry.get("pide") or "")), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_warning(op, str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
 
 
 def _written(formula: str) -> str:

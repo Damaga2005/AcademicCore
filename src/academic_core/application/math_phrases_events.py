@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
+from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import Guess
 from academic_core.application.math_phrases_numbers import _conditional
 
@@ -31,11 +32,15 @@ def _asked(g: dict) -> list[Guess]:
     wanted = [re.sub(r"(?i)\b(?:no|not)\s*|¬", "no ", re.sub(r"(?i)^p\s*\(|\)$", "", w)).strip() for w in re.findall(rf"(?i){_P}", g["ask"])]
     if not wanted and "independientes" in g["ask"].lower():
         wanted = ["independientes"]
-    return [replace(f, entry=f.entry | ({"pide": ", ".join(wanted)} if wanted else {})) for f in _conditional(g)]
+    before = plain(g.get("before") or "")
+    if re.search(r"\bincompatibles|\bexcluyentes|\bno (?:son )?independientes|\bdependientes", before):
+        return []
+    known = {"independientes": True} if re.search(r"\bindependientes\b", before) else {}
+    return [replace(f, entry=f.entry | known | ({"pide": ", ".join(wanted)} if wanted else {})) for f in _conditional(g)]
 
 
 RULES = (
-    (rf"(?:[^=()]{{0,140}}?(?:\b(?:con|que|si|verifican|cumplen|dad[ao]s)\s+|[:,]\s*))?{_DATA}\s*[.,:;]*\s*¿?\s*(?P<ask>{_ASK})\s*[.?]*", _asked),
+    (rf"(?P<before>[^=()]{{0,140}}?(?:\b(?:con|que|si|verifican|cumplen|dad[ao]s)\s+|[:,]\s*))?{_DATA}\s*[.,:;]*\s*¿?\s*(?P<ask>{_ASK})\s*[.?]*", _asked),
     (rf"(?P<one>.*?)\s*{_NORMAL}\s*(?P<two>.*)", _approximated),
     (r"aproxima(?:r)?\s+(?:la |una )?(?P<one>.*?)\s+(?:por|a|con|mediante)\s+(?:la |una )?(?:distribucion |ley )?normal\s*[,:]?\s*(?P<two>.*)", _approximated),
 )

@@ -11,6 +11,7 @@ from fractions import Fraction
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import Guess, letters
+from academic_core.application.math_phrases_two_unknowns import READERS
 from academic_core.application.math_phrases_words import num
 from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.errors import AcademicCoreError
@@ -341,7 +342,7 @@ def classic_problems(raw: str, clean) -> list[Guess]:
     t = re.sub(r"\s+", " ", plain(raw)).strip(" ¿?¡!.")
     if len(t) > 500 or not re.search(r"\d|duplica|dobla|triplica|mitad", t):
         return []
-    for read in (_legs, _taps, _movers, _mixtures, _shadow, _scaled, _discounts, _how_many_terms, _three_digits, _rounded, _before_the_change, _floors, _clock, _the_others, _ages, _primes_between):
+    for read in (_legs, _taps, _movers, _mixtures, _shadow, _scaled, _discounts, _how_many_terms, _three_digits, _rounded, _before_the_change, _floors, _clock, _the_others, _ages, _primes_between, *READERS):
         if found := read(t):
             return found
     return _plain_sums(t, clean) or _value_of(raw, clean)
