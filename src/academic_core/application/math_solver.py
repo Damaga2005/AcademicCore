@@ -119,6 +119,8 @@ def _formula(text: str) -> str:
     t = re.sub(r"(?<![\w/])(\d+)/1(?![\d/])", r"\1", t)
     if re.fullmatch(r"\[.*;.*\]", t):
         return matrix_tex([split(row, ",") for row in split(t[1:-1], ";")])
+    if (m := re.fullmatch(r"([A-Za-z][′']+(?:\([a-z]\))?) = ([^=<>]+)", t)) and (found := _formula(m[2])):      # F′(x) = …
+        return latex_expr.une(_side(m[1]), found, sep=" = ")
     if re.search(r"[:;?…≈∈«»\[\]′']", t) or any(not _WORDS.match(w) for w in re.findall(r"[A-Za-zÀ-ÿα-ωΑ-Ω]{2,}", t)):
         return ""
     if t.count("=") == 1 and not re.search(r"[<>]", t):
@@ -425,7 +427,7 @@ def solve(op: str, entry: object) -> Solved:
         out.zones = [(list(s.xs), list(s.ys)) for s in g.zonas]
         out.x, out.y, out.about = g.x_label, g.y_label, g.description
         out.area = op in ("integrar", "impropia") and len(out.curves) == 1
-        out.equal = op == "geometria" or op == "aplicacion_integral" and isinstance(entry, dict) and "_polar" in str(entry.get("tipo"))
+        out.equal = op == "geometria" or op == "complejo" or op == "aplicacion_integral" and isinstance(entry, dict) and "_polar" in str(entry.get("tipo"))
         out.space = curves_3d(g), [(m.name, m.nu, m.nv, list(m.puntos)) for m in g.mallas]
     out.send = sendable(r) or ""
     if not any(len(w) == 1 and w not in "ei" for w in re.findall(r"[A-Za-z]+", out.send)):

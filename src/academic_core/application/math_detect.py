@@ -11,6 +11,8 @@ from dataclasses import replace
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
+from academic_core.application.math_phrases_sets import sets
+from academic_core.application.math_phrases_discrete_tools import tools
 from academic_core.application.math_phrases_matrices import named_matrices
 from academic_core.application.math_phrases_named_geometry import named_objects
 from academic_core.application.math_phrases import asked, boundary, phrases, readable, system
@@ -343,7 +345,7 @@ def detect(text: str) -> list[Guess]:
     if found and found[0].op == "simplificar" and isinstance(found[0].entry, str) and re.search(_THOUSANDS, text):
         whole = re.sub(_THOUSANDS, lambda m: m[0].replace(".", ""), text)
         found[1:1] = [replace(g, why="El mismo problema, con el punto de los miles") for g in _detect(whole)[:1]]
-    if not found or found[0].op in ("matlab", "octave") or (ten := _in_base_ten(text)) == text:
+    if not found or found[0].op in ("matlab", "octave", "discreta", "codigos") or (ten := _in_base_ten(text)) == text:
         return found
     first = replace(found[0], why=f"{found[0].why}, con «log» como logaritmo neperiano")
     return [first, *(replace(g, why="El mismo problema, con «log» en base 10") for g in detect(ten)[:1]), *found[1:]]
@@ -398,7 +400,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
             return [Guess("simplificar", clean(mixed), "Una cuenta con números mixtos: 3 1/2 es 3 + 1/2")]
     if found := by_hand(raw) or named_matrices(raw):
         return found
-    if found := _locus(raw):
+    if found := sets(raw, clean) or tools(raw, clean) or _locus(raw):
         return found
     t = asked(clean(raw))
     if "'" in t or "′" in t or "d" in t and "/d" in t:       # «resuelve por Laplace y″ + y = 0…»: se resuelve igual

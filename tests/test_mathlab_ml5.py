@@ -27,7 +27,9 @@ def test_limites_direccionales_indicio():
 
     r = MV.limites_direccionales(mx.parse("x^2+y^2"), ["x", "y"],
                                  {"x": "0", "y": "0"})
-    # la cota en polares |f| ≤ r² prueba la existencia (ya no es solo un indicio)
+    assert r.existe is True and "continua" in r.texto()
+    # la cota en polares |f| ≤ r prueba la existencia (ya no es solo un indicio)
+    r = MV.limites_direccionales(mx.parse("x^2*y/(x^2+y^2)"), ["x", "y"], {"x": "0", "y": "0"})
     assert r.existe is True and "polares" in r.texto()
     # sin cota ni composición sigue siendo un indicio, nunca una prueba
     r2 = MV.limites_direccionales(mx.parse("x^2*y^2/(x^2*y^2+(x-y)^2)"), ["x", "y"],

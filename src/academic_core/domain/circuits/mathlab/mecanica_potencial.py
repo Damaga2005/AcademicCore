@@ -155,9 +155,13 @@ def equilibrios(d: dict, x0=-10.0, x1=10.0, trace: Trace | None = None) -> dict:
     eqs = []
     for p in pts:
         s = Upp(p)
-        est = "estable" if s > 0 else "inestable" if s < 0 else "orden superior (U″ = 0)"
-        if s == 0:
-            trace.aviso("sen.eq_plano", f"x = {p:.6g}: U″ = 0, hace falta orden superior")
+        est = "estable" if s > 0 else "inestable"
+        if abs(s) < 1e-9:                        # U″ = 0: decide el signo de U′ a cada lado, sin llegar al equilibrio de al lado
+            h = min([1e-2 * max(1.0, abs(p)), *(abs(o - p) / 4 for o in pts if o != p)])
+            izq, der = Up(p - h), Up(p + h)
+            est = ("estable" if izq < 0 < der else "inestable" if izq > 0 > der
+                   else "no es máximo ni mínimo" if izq * der > 0 else "indiferente")
+            trace.aviso("sen.eq_plano", f"x = {p:.6g}: U″ = 0 no decide; U′ vale {izq:.3g} a la izquierda y {der:.3g} a la derecha: {est}")
         eqs.append({"x": p, "U": U(p), "U2": s, "estabilidad": est})
     # segundo camino: la fuerza −U′ se anula en cada equilibrio, medida con
     # diferencias centrales de U (no con U′, que es con lo que se buscó)
@@ -290,7 +294,7 @@ def _resultado_escape(d, U, E, m, q0, vmax, w, trace, direcciones):
         "omega": w,
         "v_max": vmax,
         "T": math.inf,
-        "T_armonico": 2 * math.pi / w,
+        "T_armonico": 2 * math.pi / w if w else math.inf,
         "x_eq": q0["x"],
         "Umin": q0["U"],
     }
@@ -326,7 +330,7 @@ def oscilacion(d: dict, E, x_eq=None, trace: Trace | None = None) -> dict:
     if not E > Umin:
         raise _error("BAD_INPUT", f"E = {E} no supera el mínimo {Umin:.6g}")
     trace.hipotesis("sen.osc_energia", f"E = {E} > U_min = {Umin:.6g}", "cumple")
-    w = math.sqrt(q0["U2"] / m)
+    w = math.sqrt(q0["U2"] / m) if q0["U2"] > 1e-9 else 0.0       # en x⁴ no hay aproximación armónica
     vmax = math.sqrt(2 * (E - Umin) / m)
     # retrocesos por bisección a cada lado del mínimo
     def retroceso(xi, dx):
@@ -389,13 +393,13 @@ def oscilacion(d: dict, E, x_eq=None, trace: Trace | None = None) -> dict:
             continue
         T += 2 * L * math.sin(th) * math.cos(th) / math.sqrt(2 * (E - U(x)) / m)
     T *= 2 * (math.pi / 2) / N
-    T0 = 2 * math.pi / w
+    T0 = 2 * math.pi / w if w else math.inf
     # segundo camino: RK4 de m·x″ = −U′ y medida del periodo
     Trk = _rk4_periodo(U, Up, m, x1, T)
     if abs(Trk - T) > 1e-3 * max(1.0, T):
         raise _error("DISCREPANT", f"cuadratura {T:.6g} frente a RK4 {Trk:.6g}")
     trace.verificacion("sen.osc_rk4",
-                       f"T = {T:.6g} s = RK4; armónica T₀ = {T0:.6g} s; "
+                       f"T = {T:.6g} s = RK4; " + (f"armónica T₀ = {T0:.6g} s; " if w else "sin aproximación armónica (U″ = 0); ") +
                        f"v_max = {vmax:.6g} m/s")
     return {"omega": w, "v_max": vmax, "T": T, "T_armonico": T0,
             "x1": x1, "x2": x2, "Umin": Umin}
@@ -422,6 +426,22 @@ def _rk4_periodo(U, Up, m, x1, T_est) -> float:
     raise _error("DISCREPANT", "RK4 no llegó al otro retroceso")
 
 
+def _limpia(e) -> str:
+    """Una componente de la fuerza, con los productos por 1 y los 0 fuera."""
+    from academic_core.domain.circuits.mathlab import limites_pliega_tasas
+    from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as PM
+    from academic_core.errors import AcademicCoreError
+
+    try:
+        p = PM.as_poly(e)
+        if not PM.atoms_of(p):
+            return mvexpr_presentacion.pretty(PM.to_expr(p))
+    except AcademicCoreError:
+        pass
+    return mvexpr_presentacion.pretty(limites_pliega_tasas._limpio(e))
+
+
 def potencial_2d(U_texto: str, A, B, trace: Trace | None = None) -> dict:
     """Campo conservativo 2D: F = −gradU, trabajo A→B por dos caminos y −ΔU.
 
@@ -432,7 +452,6 @@ def potencial_2d(U_texto: str, A, B, trace: Trace | None = None) -> dict:
     from academic_core.domain.circuits.mathlab import expresiones_ast
     from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
     from academic_core.domain.circuits.mathlab import mvexpr_parser
-    from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.pot2d", "F = −gradU; W por dos caminos distintos y −ΔU",
@@ -476,7 +495,7 @@ def potencial_2d(U_texto: str, A, B, trace: Trace | None = None) -> dict:
         if abs(w - W1) > 1e-6 * max(1.0, abs(W1)):
             raise _error("DISCREPANT", f"el camino {nombre} difiere")
     trace.verificacion("sen.pot2d_caminos", f"W = {W1:.6g} J por los tres caminos")
-    return {"Fx": mvexpr_presentacion.text(Fx), "Fy": mvexpr_presentacion.text(Fy), "W": W1}
+    return {"Fx": _limpia(Fx), "Fy": _limpia(Fy), "W": W1}
 
 
 def retrato(d: dict, energias: list, x0=-10.0, x1=10.0, n=240,

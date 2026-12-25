@@ -704,7 +704,10 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, r.texto(), sello=r.sello)
     else:  # integral_contorno
         centro = e.get("centro", "0")
-        radio = float(e.get("radio", 1.0))
+        dado = e.get("radio", 1.0)
+        radio = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(dado)), {}) if isinstance(dado, str) else float(dado)
+        if radio is None:
+            raise C.error("BAD_INPUT", f"el radio «{dado}» no es un número")
         r = CP.integral_contorno(expr, var=var, centro=centro, radio=radio, trace=trace)
         return _finalizar(peticion, trace, r.integral, aproximado=r.integral_num,
                           error=r.error, sello=r.sello,

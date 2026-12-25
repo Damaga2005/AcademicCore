@@ -16,6 +16,7 @@ from academic_core.domain.circuits.mathlab.codigos_base import (
     _Q,
     _a_texto,
     _al_num,
+    _con_lo_demas,
     _error,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
@@ -33,7 +34,7 @@ def cesar(texto: str, k: int, trace: Trace | None = None) -> dict:
     if _a_texto([(c - k) % 26 for c in cif]) != _a_texto(xs):
         raise _error("DISCREPANT", "descifrar(cifrar(x)) ≠ x")
     trace.verificacion("sen.cesar_ida_vuelta", "descifrar(cifrar(x)) = x")
-    return {"cifrado": _a_texto(cif), "k": k}
+    return {"cifrado": _con_lo_demas(texto, _a_texto(cif)), "k": k}
 
 
 def afin(texto: str, a: int, b: int, trace: Trace | None = None) -> dict:
@@ -50,7 +51,7 @@ def afin(texto: str, a: int, b: int, trace: Trace | None = None) -> dict:
     if _a_texto([(inv * (c - b)) % 26 for c in cif]) != _a_texto(xs):
         raise _error("DISCREPANT", "ida y vuelta difieren")
     trace.verificacion("sen.afin_inverso", f"a·a⁻¹ ≡ 1 (a⁻¹ = {inv})")
-    return {"cifrado": _a_texto(cif), "a_inv": inv}
+    return {"cifrado": _con_lo_demas(texto, _a_texto(cif)), "a_inv": inv}
 
 
 def vigenere(texto: str, clave: str, trace: Trace | None = None) -> dict:
@@ -65,7 +66,7 @@ def vigenere(texto: str, clave: str, trace: Trace | None = None) -> dict:
     if _a_texto([(c - ks[i % len(ks)]) % 26 for i, c in enumerate(cif)]) != _a_texto(xs):
         raise _error("DISCREPANT", "ida y vuelta difieren")
     trace.verificacion("sen.vigenere_ida_vuelta", "descifrar(cifrar(x)) = x")
-    return {"cifrado": _a_texto(cif)}
+    return {"cifrado": _con_lo_demas(texto, _a_texto(cif))}
 
 
 def _mat_vec_mod(M, v, n):

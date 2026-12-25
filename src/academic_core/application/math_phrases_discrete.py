@@ -259,6 +259,7 @@ RULES = (
     (r"(?P<ask>.*?)\bprogresion (?P<kind>aritmetica|geometrica)\b\s*(?P<data>.+)", _progression),
     (r"(?P<ask>.+)\b(?:de una |de la )?progresion (?P<kind>aritmetica|geometrica)", _progression),
     (rf"{_CALC}(?:el )?(?:termino general|formula|ley|siguiente(?: termino)?|proximo termino|termino siguiente)\s+(?:de (?:la )?(?:sucesion|serie|lista)?:?\s*)?(?P<list>{_N}(?:\s*,\s*{_N}){{2,}})\s*(?:,?\s*(?:\.\.\.|…))?", _general_term),
+    (rf"(?:que|cual (?:es )?(?:el )?)\s*(?:numero|termino)?\s*(?:que )?(?:sigue|viene (?:despues|a continuacion)|falta)\s*(?:en|a|de|despues de)?\s*(?:la )?(?:sucesion|serie|lista)?\s*:?\s*(?P<list>{_N}(?:\s*,\s*{_N}){{2,}})\s*(?:,?\s*(?:\.\.\.|…|\?|_+))?", _general_term),
     (rf"(?:{_SEQ}\s+)*(?:la )?(?:de )?:?\s*(?P<f>(?P<name>[a-z])\s*(?:_|\().+)", _recurrence),
     (r"(?:de )?(?:cuantas (?:formas|maneras)|cuantos modos|formas|maneras)\s+(?:distintas )?(?:se pueden |se puede |hay )?(?:de )?(?:ordenar|colocar|sentar(?:se)?|poner en fila)\s+(?:a )?(?P<n>\w+)\s+\w+(?: en (?:una )?(?:fila|estanteria|linea))?", _count_guess("permutaciones", "Las maneras de ordenar")),
     (r"(?:de )?(?:cuantas (?:formas|maneras)|formas|maneras)\s+(?:distintas )?(?:se pueden |se puede |hay )?(?:de )?(?:elegir|escoger|seleccionar)\s+(?:a )?(?P<k>\w+)\s+(?:\w+ )?(?:de|entre)\s+(?:un (?:grupo|total) de )?(?P<n>\w+)(?: \w+)?", _count_guess("combinaciones", "Las maneras de elegir, sin que importe el orden")),

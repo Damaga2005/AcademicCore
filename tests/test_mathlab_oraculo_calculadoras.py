@@ -527,7 +527,7 @@ def test_logica_admite_seis_variables():
 def test_conjuntos():
     r = calc("discreta", {"calculo": "conjuntos", "a": [1, 2, 3], "b": [2, 3, 4],
                           "op": "interseccion"})
-    assert "[2, 3]" in str(r.exacto)
+    assert "{2, 3}" in str(r.exacto)
 
 
 def test_potencia_grande_da_el_cardinal():

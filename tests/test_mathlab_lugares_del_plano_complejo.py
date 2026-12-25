@@ -24,14 +24,14 @@ def _filas(t: str) -> dict:
 ])
 def test_circunferencias(t, centro, radio):
     f = _filas(t)
-    assert f["Lugar"] == "circunferencia" and f["Centro"] == centro and f["Radio"] == radio
+    assert f["Lugar"] == "una circunferencia" and f["Centro"] == centro and f["Radio"] == radio
 
 
 @pytest.mark.parametrize(("t", "lugar", "mas"), [
-    ("|z-1|+|z+1|=4", "elipse", ("Ecuación reducida", "x²/4 + y²/3 = 1")), ("|z-1|+|z+1|=2", "un segmento entre (-1, 0) y (1, 0)", ("Ecuación", "y = 0")), ("|z-1|+|z+1|=1", "ningún punto", None),
+    ("|z-1|+|z+1|=4", "una elipse", ("Ecuación reducida", "x²/4 + y²/3 = 1")), ("|z-1|+|z+1|=2", "un segmento entre (-1, 0) y (1, 0)", ("Ecuación", "y = 0")), ("|z-1|+|z+1|=1", "ningún punto", None),
     ("|z-1|-|z+1|=1", "una rama de hipérbola, la que rodea al foco (-1, 0)", None), ("|z+1|-|z-1|=1", "una rama de hipérbola, la que rodea al foco (1, 0)", None),
     ("|z-1|-|z+1|=2", "una semirrecta desde (-1, 0) que pasa por (-2, 0)", None), ("|z|=Re(z)", "una semirrecta desde (0, 0) que pasa por (1, 0)", None), ("|z-1|=Im(z)", "una semirrecta desde (1, 0) que pasa por (1, 1)", None),
-    ("|z-1|=|z+i|", "una recta", ("Ecuación", "x + y = 0")), ("z+conj(z)=2", "una recta", ("Ecuación", "x = 1")), ("|z|=Re(z)+1", "parábola", ("Foco", "(0, 0)")), ("Im(z^2)=1", "hipérbola", ("Asíntotas", "x = 0, y = 0")),
+    ("|z-1|=|z+i|", "una recta", ("Ecuación", "x + y = 0")), ("z+conj(z)=2", "una recta", ("Ecuación", "x = 1")), ("|z|=Re(z)+1", "una parábola", ("Foco", "(0, 0)")), ("Im(z^2)=1", "una hipérbola", ("Asíntotas", "x = 0, y = 0")),
     ("|z|=-1", "ningún punto", None), ("|z|=0", "un solo punto: z = 0", None), ("|z-1+2i|=0", "un solo punto: z = 1 - 2·i", None), ("|z|=|conj(z)|", "todo el plano: es una identidad", None),
 ])
 def test_otras_curvas_y_casos_limite(t, lugar, mas):
@@ -77,8 +77,8 @@ def test_la_version_anterior_ya_no_confunde_signos_ni_sumas():
 
 
 @pytest.mark.parametrize(("texto", "lugar"), [
-    ("|z-1|=2 en el plano complejo", "circunferencia"), ("representa en el plano complejo los números z que cumplen |z-1|+|z+1|=4", "elipse"), ("lugar geométrico de los puntos z tales que |z-2i|=Im(z)", "parábola"),
-    ("z·z̄=4", "circunferencia"), ("1<|z|<2", "una corona circular"), ("arg(z-i)=π/4", "una semirrecta que sale de (0, 1), sin ese punto"),
+    ("|z-1|=2 en el plano complejo", "una circunferencia"), ("representa en el plano complejo los números z que cumplen |z-1|+|z+1|=4", "una elipse"), ("lugar geométrico de los puntos z tales que |z-2i|=Im(z)", "una parábola"),
+    ("z·z̄=4", "una circunferencia"), ("1<|z|<2", "una corona circular"), ("arg(z-i)=π/4", "una semirrecta que sale de (0, 1), sin ese punto"),
 ])
 def test_escrito_con_palabras(texto, lugar):
     g = math_detect.detect(texto)[0]

@@ -122,10 +122,24 @@ def sindrome(H: list[list[int]], r: list[int],
         if any(sum(H[i][t] * c[t] for t in range(n)) % 2 for i in range(len(H))):
             raise _error("DISCREPANT", "la palabra corregida no tiene síndrome 0")
         trace.verificacion("sen.sindrome_uno",
-                           f"s = columna {j}: se invierte y H·c = 0")
+                           f"s = columna {j + 1}: se cambia ese bit y H·c = 0")
         return {"sindrome": s, "corrige": j, "palabra": c}
     trace.aviso("sen.sindrome_mas", "s sin columna: más de t errores, NO se corrige")
     raise _no("más errores de los corregibles: se avisa, no se inventa")
+
+
+def distancia_hamming(a, b, trace: Trace | None = None) -> list[int]:
+    """Los sitios, contando desde 1, en que dos palabras de bits son distintas."""
+    trace = trace if trace is not None else Trace()
+    a, b = str(a).strip(), str(b).strip()
+    if not a or len(a) != len(b) or set(a + b) - {"0", "1"}:
+        raise _error("BAD_INPUT", "las dos palabras tienen que ser de ceros y unos, e igual de largas")
+    trace.metodo("sen.hamming", "Se comparan los bits uno a uno", why="la distancia de Hamming es el número de sitios en que no coinciden")
+    r = [i for i, (x, y) in enumerate(zip(a, b, strict=True), 1) if x != y]
+    if (int(a, 2) ^ int(b, 2)).bit_count() != len(r):
+        raise _error("DISCREPANT", "los dos recuentos no coinciden")
+    trace.verificacion("sen.hamming_xor", f"la suma sin llevadas tiene {len(r)} unos")
+    return r
 
 
 def crc(mensaje: list[int], generador: list[int],

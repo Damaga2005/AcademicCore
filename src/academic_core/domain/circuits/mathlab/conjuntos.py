@@ -36,13 +36,17 @@ def operacion_conjuntos(a, b, op: str, trace: Trace | None = None) -> dict:
         r, esperado, ley = A & B, len(A) + len(B) - len(A | B), "|A| + |B| − |A ∪ B|"
     elif op == "diferencia":
         r, esperado, ley = A - B, len(A) - len(A & B), "|A| − |A ∩ B|"
+    elif op == "simetrica":
+        r, esperado, ley = A ^ B, len(A) + len(B) - 2 * len(A & B), "|A| + |B| − 2·|A ∩ B|"
+    elif op == "cartesiano":
+        r, esperado, ley = frozenset((x, y) for x in A for y in B), len(A) * len(B), "|A|·|B|"
     else:
-        raise _error("BAD_INPUT", "operación union, interseccion o diferencia")
+        raise _error("BAD_INPUT", "operación union, interseccion, diferencia, simetrica o cartesiano")
     # segundo camino: el cardinal por la fórmula de inclusión-exclusión
     if len(r) != esperado:
         raise _error("DISCREPANT", f"|resultado| = {len(r)} ≠ {ley} = {esperado}")
     trace.verificacion("sen.conjuntos_cardinal", f"|resultado| = {ley} = {esperado}")
-    return {"elementos": sorted(r), "cardinal": len(r)}
+    return {"elementos": sorted(r, key=lambda x: (isinstance(x, str), x) if not isinstance(x, tuple) else (False, tuple((isinstance(y, str), y) for y in x))), "cardinal": len(r)}
 
 
 def potencia_n(n: int, trace: Trace | None = None) -> dict:

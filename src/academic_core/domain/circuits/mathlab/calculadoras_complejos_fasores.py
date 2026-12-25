@@ -98,7 +98,7 @@ def _lugar(peticion: C.Peticion, condicion: str) -> C.Resultado:
     _objetivo_declarado(trace, "complejos")
     r = lugares_del_plano_complejo.resuelve(condicion, trace)
     sello = V.Seal(V.VERIFIED if r.seguro else V.NUMERIC_ONLY, "puntos en la condición de partida",
-                   f"{r.puntos} puntos puestos en la condición de partida, con sus módulos" if r.puntos else "sale de la propia ecuación")
+                   f"{r.puntos} puntos puestos en la condición de partida" if r.puntos else "sale de la propia ecuación")
     return _finalizar(peticion, trace, r.filas, aproximado=None, sello=sello, grafica=r.grafica)
 
 

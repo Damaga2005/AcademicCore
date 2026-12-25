@@ -369,10 +369,9 @@ def test_criticos_sen_de_cuadratica():
     res = ML.calcular(ML.Peticion("multivar", {"calculo": "criticos", "expr": "sin(x^2+y^2)",
                                                "vars": ["x", "y"]}))
     assert "(0, 0): mínimo" in res.exacto
-    assert "-1/2*pi + x^2 + y^2 = 0: f = 1, máximos" in res.exacto
-    assert "-3/2*pi + x^2 + y^2 = 0: f = -1, mínimos" in res.exacto
-    assert "-1/2*pi - pi*k + x^2 + y^2 = 0 (k ≥ 0)" in res.exacto
-    assert "k par: f = 1, máximos" in res.exacto
+    # la familia entera, no sus dos primeras curvas sueltas: π/2 es la de k = 0 y 3π/2 la de k = 1
+    assert "Máximos, no estrictos: f = 1 en x^2 + y^2 = 1/2*pi + pi*k con k par (k ≥ 0)" in res.exacto
+    assert "Mínimos, no estrictos: f = -1 en x^2 + y^2 = 1/2*pi + pi*k con k impar (k ≥ 0)" in res.exacto
 
 
 def test_criticos_cos_de_cuadratica_origen_exacto():

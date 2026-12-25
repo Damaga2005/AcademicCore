@@ -486,6 +486,8 @@ def resuelve(texto: str, trace: Trace) -> Lugar:
     if not si:
         return Lugar({"Lugar": "ningún punto"}, None, len(pts), seguro=False)
     filas = {("Lugar" if k == "Tipo" else k): d for k, d in con.datos.items()}
+    if con.tipo in ("circunferencia", "elipse", "parábola", "hipérbola"):
+        filas["Lugar"] = f"una {con.tipo}"
     ramas = CE.trazo(con)
     if len(si) < len(pts):
         filas["Lugar"] = _parte(con, si, pts)

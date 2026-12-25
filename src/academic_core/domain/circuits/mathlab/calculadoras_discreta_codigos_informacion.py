@@ -91,14 +91,26 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
                                   e.get("matriz", "P(x)"), trace)
         return _ok(peticion, trace, r["negacion"], "negación de cuantificadores",
                    r["negacion"])
+    if calculo == "conjuntos" and e.get("cuentas"):
+        # {"calculo": "conjuntos", "cuentas": ["A ∪ B", "A'"], "conjuntos": {"A": "{1, 2}", "B": "{2, 3}"}, "universal": "{1, 2, 3, 4}"}
+        from academic_core.domain.circuits.mathlab import expresiones_de_conjuntos
+
+        return _ok(peticion, trace, expresiones_de_conjuntos.calcula(list(e["cuentas"]), dict(e.get("conjuntos") or {}), e.get("universal"), trace), "elemento a elemento", "coincide")
     if calculo == "conjuntos":
         r = conjuntos.operacion_conjuntos(e.get("a", []), e.get("b", []),
                                   e.get("op", "union"), trace)
         return _ok(peticion, trace,
-                   f"{r['elementos']} (|·| = {r['cardinal']})",
+                   {"Resultado": ("{" + ", ".join(f"({x[0]}, {x[1]})" if isinstance(x, tuple) else str(x) for x in r["elementos"]) + "}") if r["elementos"] else "∅", "Elementos": r["cardinal"]},
                    "conjuntos por enumeración", f"cardinal {r['cardinal']}")
     if calculo == "potencia":
         r = conjuntos.potencia_n(e.get("n", 3), trace)
+        nombres = list(dict.fromkeys(e.get("elementos") or []))
+        if nombres and len(nombres) == int(e.get("n", 3)) and len(nombres) <= 6:
+            from itertools import combinations
+
+            lista = ["{" + ", ".join(map(str, c)) + "}" if c else "∅" for k in range(len(nombres) + 1) for c in combinations(nombres, k)]
+            if len(lista) == r["cardinal"]:
+                return _ok(peticion, trace, {"Cuántos": f"2^{len(nombres)} = {len(lista)}", "Subconjuntos": ", ".join(lista)}, "todos, uno a uno", f"{len(lista)} subconjuntos")
         return _ok(peticion, trace, f"2^{e.get('n', 3)} = {r['cardinal']}",
                    "conjunto potencia", f"{r['cardinal']} subconjuntos")
     if calculo == "binomio":
@@ -146,7 +158,7 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
     if calculo == "ruina":
         r = recurrencias.ruina(e.get("p", "1/2"), e.get("N", 10), trace)
         return _ok(peticion, trace,
-                   f"p = {[f'{float(v):.6g}' for v in r['p_k']]}",
+                   {f"Empezando con {k}": f"{v}" + ("" if v in (0, 1) else f" ≈ {float(v):.6g}") for k, v in enumerate(r["p_k"])} if len(r["p_k"]) <= 40 and all(len(str(v)) <= 40 for v in r["p_k"]) else f"p = {[f'{float(v):.6g}' for v in r['p_k']]}",
                    "ruina del jugador", "recurrencia comprobada")
     if calculo == "sumatorio":
         kw = {k: v for k, v in e.items() if k in ("a1", "d", "r")}
@@ -162,9 +174,13 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
     if calculo == "cambio":
         r = optimizacion_discreta.cambio_monedas(e.get("cantidad", 0), e.get("sistema", [1]),
                              trace)
+        if r["optimo_pd"] is None:
+            return _ok(peticion, trace, "Con esas monedas no se puede dar la cantidad justa", "todas las cantidades más pequeñas, una a una", "")
+        if r["voraz"] is None:
+            return _ok(peticion, trace, {"Con menos monedas": " + ".join(map(str, r["monedas"])), "Monedas": r["optimo_pd"], "Cogiendo siempre la mayor": "no se llega a la cantidad justa"}, "todas las cantidades más pequeñas, una a una", "")
         vero = "óptimo" if len(r["voraz"]) == r["optimo_pd"] else "NO óptimo"
         return _ok(peticion, trace,
-                   f"voraz {len(r['voraz'])} vs PD {r['optimo_pd']}: {vero}",
+                   {"Con menos monedas": " + ".join(map(str, r["monedas"])) or "ninguna", "Monedas": r["optimo_pd"], "Cogiendo siempre la mayor": f"{len(r['voraz'])} ({' + '.join(map(str, r['voraz'])) or 'ninguna'}): " + ("igual de bueno" if vero == "óptimo" else "no es lo mejor")},
                    "cambio voraz frente a PD", vero)
     if calculo == "tiempo_real":
         r = complejidad_asintotica.tiempo_real(e.get("tareas", []), trace)
@@ -213,7 +229,10 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace, r["cifrado"], "afín",
                    f"a⁻¹ = {r['a_inv']}")
     if calculo == "vigenere":
-        r = cifrado_clasico.vigenere(e.get("texto", "HOLA"), e.get("clave", "CLAVE"), trace)
+        clave = str(e.get("clave", "CLAVE"))
+        if e.get("descifrar"):                              # descifrar es cifrar con la clave contraria
+            clave = "".join(chr((26 - (ord(c) - 65)) % 26 + 65) for c in clave.upper() if "A" <= c <= "Z")
+        r = cifrado_clasico.vigenere(e.get("texto", "HOLA"), clave, trace)
         return _ok(peticion, trace, r["cifrado"], "Vigenère",
                    "clave repetida; ida y vuelta")
     if calculo == "hill":
@@ -240,8 +259,11 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
                    "tabla de GF(2ᵐ)", "u·u⁻¹ = 1 comprobado")
     if calculo == "poli_gfp":
         r = polinomios_gfp.poli_gfp(e.get("coefs", [1, 1, 1]), e.get("p", 2), trace)
-        return _ok(peticion, trace,
-                   "irreducible" if r["irreducible"] else "reducible",
+        escrito = {"Polinomio": polinomios_gfp.escribe(r["coefs"]), "Es": "irreducible" if r["irreducible"] else "reducible"}
+        if r["factores"] and not r["irreducible"]:
+            lider, fs = r["factores"]
+            escrito["Factores"] = ("" if lider == 1 else str(lider)) + "".join(f"({polinomios_gfp.escribe(g)})" + (str(k).translate(str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")) if k > 1 else "") for g, k in fs.items())
+        return _ok(peticion, trace, escrito,
                    "Rabin sobre GF(p)", "")
     if calculo == "codigo":
         r = codigos_correccion.codigo_lineal(e.get("G", [[1, 0, 0, 1, 1, 0, 1]]), trace)
@@ -262,12 +284,15 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
         if r["corrige"] is None:
             return _ok(peticion, trace, "s = 0: sin errores",
                        "síndrome", "s = 0")
-        return _ok(peticion, trace, f"bit {r['corrige']} invertido",
+        return _ok(peticion, trace, {"Bit equivocado": f"el {r['corrige'] + 1}.º por la izquierda", "Palabra corregida": "".join(map(str, r["palabra"])), "Síndrome": "".join(map(str, r["sindrome"]))},
                    "síndrome", f"s = {r['sindrome']}")
+    if calculo == "distancia":
+        r = codigos_correccion.distancia_hamming(e.get("a", ""), e.get("b", ""), trace)
+        return _ok(peticion, trace, {"Distancia": len(r), "Se diferencian en": ("los bits " + ", ".join(f"{i}.º" for i in r) if len(r) > 1 else f"el bit {r[0]}.º") if r else "nada"}, "contar unos en la suma sin llevadas", "coincide")
     if calculo == "crc":
         r = codigos_correccion.crc(e.get("mensaje", [1, 1, 0, 1]), e.get("generador", [1, 0, 1, 1]),
                   trace)
-        return _ok(peticion, trace, f"CRC = {r['crc']}; trama con resto 0",
+        return _ok(peticion, trace, {"CRC": str(r["crc"]), "Se envía": "".join(str(int(b) & 1) for b in [*e.get("mensaje", [1, 1, 0, 1]), *r["crc"]])},
                    "CRC por división", f"CRC = {r['crc']}")
     if calculo == "paridad":
         r = codigos_correccion.paridad(e.get("bits", [1, 0, 1]), trace)
@@ -312,7 +337,7 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace,
                    f"{len(r['grupos'])} grupos {r['grupos']}; pérdida SSE/SST = {r['perdida']}",
                    "microagregación MDAV", "≥ k por grupo; media global intacta",
-                   avisos=(r["aviso"],))
+                   avisos=(r["aviso"], "Los registros se numeran desde 0. Con sus valores, los grupos son: " + "; ".join("{" + ", ".join(str(e["registros"][i]) for i in g) + "}" for g in r["grupos"])))
     if calculo == "dp":
         r = privacidad_datos.dp_laplace(e.get("datos", [1, 2, 3]), e.get("sensibilidad", 1),
                          e.get("epsilon", 1), int(e.get("semilla", 1)), trace)

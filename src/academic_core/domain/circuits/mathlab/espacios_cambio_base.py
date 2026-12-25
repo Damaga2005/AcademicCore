@@ -21,11 +21,20 @@ from academic_core.domain.circuits.mathlab.espacios_bases import base_de, coorde
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 
+def _K_rango(B) -> int:
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+
+    return L.rango(_a_matriz(B), _K())
+
+
 def cambio_base_coords(c1, B1, B2, trace: Trace | None = None) -> list[Fraction]:
     """Coordenadas en B1 → coordenadas en B2 pasando por la canónica."""
     trace = trace if trace is not None else Trace()
     B1, B2 = _fracs(B1), _fracs(B2)
     c1 = [Fraction(str(x)) for x in c1]
+    for cual, B in (("primera", B1), ("segunda", B2)):
+        if B and all(len(b) == len(B) for b in B) and _K_rango(B) < len(B):
+            raise _error("NOT_A_BASE", f"los vectores de la {cual} base son linealmente dependientes: no forman una base")
     if not (len(B1) == len(B2) and all(len(b) == len(B1) for b in B1 + B2)
             and len(c1) == len(B1)):
         raise _error("BAD_INPUT", "bases cuadradas del mismo tamaño que las coords")
@@ -129,7 +138,7 @@ def antiimagen(M, w, trace: Trace | None = None):
     K = _K()
     sistema = L.resolver_sistema(_a_matriz(M), [K.de(x) for x in w], K, trace)
     if sistema.particular is None:
-        raise _error("NO_PREIMAGE", f"{w} no tiene anti-imagen (incompatible)")
+        raise _error("NO_PREIMAGE", f"({', '.join(map(str, w))}) no es imagen de ningún vector: el sistema es incompatible")
     p = [Fraction(x) for x in sistema.particular]
     ker, _, _ = nucleo_imagen(M, trace)
     if [sum(M[i][j] * p[j] for j in range(len(p))) for i in range(len(M))] != w:

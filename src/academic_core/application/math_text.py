@@ -16,9 +16,28 @@ def _raise(m: re.Match) -> str:
     return m[0] if "\0" in up else up
 
 
+def _exponentials(t: str) -> str:
+    """exp(−2t) → e^(−2t); con una potencia detrás, (e^x)^2, que e^x^2 se lee de otra manera."""
+    at = 0
+    while m := re.compile(r"(?<![A-Za-zÀ-ÿ])exp\(").search(t, at):
+        deep, end = 0, -1
+        for j in range(m.end() - 1, len(t)):
+            deep += (t[j] == "(") - (t[j] == ")")
+            if not deep:
+                end = j
+                break
+        at = m.start() + 1
+        if end < 0:
+            continue
+        new = "e" if t[m.end():end] == "1" else "e^" + t[m.end() - 1:end + 1]
+        t = t[:m.start()] + (f"({new})" if t[end + 1:end + 2] == "^" and new != "e" else new) + t[end + 1:]
+    return t
+
+
 def pretty(text: str) -> str:
     """El texto del motor para leer: exponentes arriba, · y π. No interpreta nada más; lo que no se puede subir se queda como estaba."""
     t = re.sub(r"∫_(-?\d+)\^", lambda m: "∫" + m[1].translate(_LOW) + "^", str(text).replace("**", "^").replace("+ -", "− "))
+    t = _exponentials(t)
     t = _POWER.sub(_raise, t)
     t = re.sub(r"(?<=[\w)\]⁰-⁹²³¹])\s?\*\s?(?=[\w(\[])", "·", t)
     for word, sign in (("pi", "π"), ("oo", "∞"), ("inf", "∞"), ("sqrt", "√"), ("theta", "θ"), ("lambda", "λ"), ("alpha", "α")):

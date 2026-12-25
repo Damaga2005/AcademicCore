@@ -719,6 +719,25 @@ def _polos(f: mx.Expr, var: str) -> list[mx.Expr]:
     return polos
 
 
+def _con_polos_en_fila(f: mx.Expr, var: str) -> bool:
+    """¿Hay algo que no sea un polinomio donde se puede anular: sen, cos, e^z − 1, tan…, o un cociente dentro de una función?"""
+    P, Q = _extrae_num_den(f, var)
+    if mx._coeficientes(Q, var) is None:
+        return True
+    return any(mx.depends(n, var) and (isinstance(n, mx.Call) and n.name not in _ENTERAS or isinstance(n, mx.Div)) for n in mx._walk(P)) and not any(isinstance(n, mx.Root) for n in mx._walk(P))
+
+
+def _residuo_en(f: mx.Expr, var: str, p: mx.Expr, en_fila: bool, trace: Trace) -> mx.Expr:
+    if not en_fila:
+        return residuo(f, var=var, polo=p, trace=trace).residuo
+    from academic_core.domain.circuits.mathlab import polos_de_cocientes, singularidad_esencial
+
+    if (r := singularidad_esencial.desarrolla(f, var, p, Trace())) is not None:
+        trace.regla("contorno.esencial", f"En {mx.text(p)} la singularidad es esencial: el residuo sale de la serie", after=str(r.residuo))
+        return mx.Num(r.residuo)
+    return polos_de_cocientes.limpia(residuo(f, var=var, polo=p, trace=trace).residuo)
+
+
 def integral_contorno(expr: mx.Expr | str, var: str = "z",
                       curva: dict | str = "circulo",
                       centro: mx.Expr | str = "0",
@@ -736,13 +755,20 @@ def integral_contorno(expr: mx.Expr | str, var: str = "z",
                  f"∮ f(z) dz = 2πi ∑ Res(f, z_k) sobre contorno |{var} - {mx.text(zc)}| = {r_val}",
                  why="Teorema de los Residuos de Cauchy para funciones meromorfas")
     zc_num = complex(mx.evaluate(zc, {}) or 0.0)
-    if polos is None:
+    con_infinitos = polos is None and _con_polos_en_fila(f, var)
+    if polos is None and not con_infinitos:
         algebraico = _contorno_algebraico(f, var, zc_num, r_val, trace)
         if algebraico is not None:
             interiores_a, exacta_a, numerica_a, error_a = algebraico
             return _cierra_contorno(f, var, zc, zc_num, r_val, interiores_a, exacta_a,
                                     numerica_a, error_a, trace)
-    candidatos = ([_a_expr(p) for p, _ in polos] if polos is not None else _polos(f, var))
+    if con_infinitos:
+        from academic_core.domain.circuits.mathlab import polos_de_cocientes
+
+        candidatos = polos_de_cocientes.polos(f, var, zc_num, r_val)
+        trace.regla("contorno.infinitos", f"Los ceros del denominador son infinitos y están en fila; dentro del círculo caen {len(candidatos)}")
+    else:
+        candidatos = [_a_expr(p) for p, _ in polos] if polos is not None else _polos(f, var)
     trace.regla("contorno.polos", "polos: " + (", ".join(mx.text(p) for p in candidatos) or "ninguno"),
                 why="ceros exactos del denominador")
     interiores: list[tuple[mx.Expr, mx.Expr]] = []
@@ -753,10 +779,10 @@ def integral_contorno(expr: mx.Expr | str, var: str = "z",
             raise _error("SINGULARITY_ON_CONTOUR",
                          f"Polo {mx.text(p_expr)} cae exactamente sobre el contorno")
         if dist < r_val:
-            res_obj = residuo(f, var=var, polo=p_expr, trace=trace)
-            interiores.append((p_expr, res_obj.residuo))
+            valor_res = _residuo_en(f, var, p_expr, con_infinitos, trace)
+            interiores.append((p_expr, valor_res))
             trace.regla("contorno.polo_interior",
-                        f"Polo interior {mx.text(p_expr)} con Res = {mx.text(res_obj.residuo)} "
+                        f"Polo interior {mx.text(p_expr)} con Res = {mx.text(valor_res)} "
                         f"(dist={dist:.3f} < {r_val})")
         else:
             trace.regla("contorno.polo_exterior",
@@ -771,6 +797,10 @@ def integral_contorno(expr: mx.Expr | str, var: str = "z",
             suma_res = mx.Add(suma_res, res_val)
         dos_pi_i = mx.Mul(mx.Mul(mx.Num(Fraction(2)), mx.Const("pi")), mx.Const("i"))
         integral_exacta = _pliega_i(mx.Mul(dos_pi_i, suma_res))
+        if con_infinitos:
+            from academic_core.domain.circuits.mathlab import polos_de_cocientes
+
+            integral_exacta = polos_de_cocientes.limpia(integral_exacta)
     integral_num = complex(mx.evaluate(integral_exacta, {}) or 0)
     return _cierra_contorno(f, var, zc, zc_num, r_val, interiores, integral_exacta,
                             integral_num, None, trace, sumar=False)

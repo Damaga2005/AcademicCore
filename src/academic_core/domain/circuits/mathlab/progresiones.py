@@ -8,6 +8,8 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import expresiones_ast as A
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
@@ -152,6 +154,76 @@ def termino_general(valores: list[object], trace: Trace) -> dict[str, object]:
     v = [_q(x, "cada término") for x in valores]
     if len(v) < 3:
         raise _malo("hacen falta al menos tres términos")
+    try:
+        return _ley(v, trace)
+    except UnsupportedError:
+        if (hecho := _por_partes(valores, v, trace) or _de_las_dos_anteriores(v, trace)) is None:
+            raise
+        return hecho
+
+
+def _de_las_dos_anteriores(v: list[Fraction], trace: Trace) -> dict[str, object] | None:
+    """aₙ = p·aₙ₋₁ + q·aₙ₋₂, como la de Fibonacci: p y q salen de cuatro términos, y tiene que haber al menos dos más que lo confirmen."""
+    if len(v) < 6:
+        return None
+    det = v[1] * v[1] - v[0] * v[2]
+    if not det:
+        return None
+    p, q = (v[2] * v[1] - v[0] * v[3]) / det, (v[1] * v[3] - v[2] * v[2]) / det
+    if not q or any(v[i] != p * v[i - 1] + q * v[i - 2] for i in range(2, len(v))):
+        return None
+
+    def con(c: Fraction, a: str) -> str:
+        return a if c == 1 else f"-{a}" if c == -1 else f"{c}·{a}"
+    ley = con(q, "aₙ₋₂") if not p else con(p, "aₙ₋₁") + (" + " if q > 0 else " - ") + con(abs(q), "aₙ₋₂")
+    trace.regla("sucesion.recurrencia", f"Cada término sale de los dos anteriores: {ley}", why="p y q se sacan de los cuatro primeros términos y se comprueban con todos los demás")
+    from academic_core.domain.circuits.mathlab import recurrencia_general
+
+    out: dict[str, object] = {"Ley": f"cada término es {ley}, desde a₁ = {v[0]} y a₂ = {v[1]}"}
+    try:
+        f, lista = recurrencia_general.formula([p, q], 0, v[:2], 1, trace)
+        if list(map(Fraction, lista[:len(v)])) == v:
+            out["Término general"] = "aₙ = " + mvexpr_presentacion.pretty(f)
+    except (UnsupportedError, ValidationError):
+        pass
+    return out | {"El siguiente": str(p * v[-1] + q * v[-2])}
+
+
+def _por_partes(valores: list[object], v: list[Fraction], trace: Trace) -> dict[str, object] | None:
+    """El signo que cambia, el numerador y el denominador, cada uno con su ley: −1/2, 2/3, −3/4… = (−1)ⁿ·n/(n + 1)."""
+    if len(v) < 4 or not all(v):
+        return None
+    signos = [1 if x > 0 else -1 for x in v]
+    alterna = all(a == -b for a, b in zip(signos, signos[1:], strict=False))
+    if not alterna and len(set(signos)) > 1:
+        return None
+    w = [abs(x) for x in v]
+    escritas = [str(x).strip().lstrip("-−").split("/") for x in valores]
+    comunes = [([Fraction(t[0]) for t in escritas], [Fraction(t[1]) if len(t) == 2 else Fraction(1) for t in escritas])] if all(len(t) <= 2 for t in escritas) and all(x.strip().isdigit() for t in escritas for x in t) else []
+    comunes.append(([Fraction(x.numerator) for x in w], [Fraction(x.denominator) for x in w]))
+    for num, den in comunes:
+        try:
+            a, b = _ley(num, Trace()), _ley(den, Trace())
+        except UnsupportedError:
+            continue
+        ea, eb = a["_"], b["_"]
+        e: A.Expr = ea if eb == A.Num(Fraction(1)) else A.Div(ea, eb)
+        siguiente = Fraction(str(a["El siguiente"])) / Fraction(str(b["El siguiente"]))
+        if not alterna and signos[0] < 0:
+            e, siguiente = A.Neg(e), -siguiente
+        if alterna:
+            e = A.Mul(A.Pow(A.Neg(A.Num(Fraction(1))), _n if signos[0] < 0 else A.Add(_n, A.Num(Fraction(1)))), e)
+            siguiente *= -signos[-1]
+        for i, x in enumerate(v, 1):                            # la ley entera, contra cada término
+            if mvexpr_valor_exacto.exact_value(mvexpr_walk.substitute(e, "n", A.Num(Fraction(i)))) != x:
+                break
+        else:
+            trace.regla("sucesion.partes", "El numerador y el denominador se miran por separado" + (", y el signo aparte" if alterna else ""), why=f"numeradores: {', '.join(map(str, num))}; denominadores: {', '.join(map(str, den))}")
+            return {"Término general": "aₙ = " + mvexpr_presentacion.pretty(e), "Tipo": "de signo alterno" if alterna else "un cociente", "El siguiente": str(siguiente)}
+    return None
+
+
+def _ley(v: list[Fraction], trace: Trace) -> dict[str, object]:
     trace.metodo("sucesion.diferencias", "Se miran las diferencias y los cocientes entre términos seguidos", why="si las diferencias son iguales, es aritmética; si lo son los cocientes, geométrica; si lo son las diferencias de las diferencias, es un polinomio de segundo grado")
     niveles = [v]
     while len(niveles[-1]) > 1 and any(x != niveles[-1][0] for x in niveles[-1]):
@@ -178,7 +250,20 @@ def termino_general(valores: list[object], trace: Trace) -> dict[str, object]:
         que, extra = "una geométrica más una constante", {}
     else:
         raise UnsupportedError("UNSUPPORTED: no es aritmética, geométrica ni un polinomio de grado bajo que quede confirmado con esos términos: prueba a dar más")
-    return {"Término general": "aₙ = " + mvexpr_presentacion.pretty(e), "Tipo": que, **extra, "El siguiente": str(siguiente)}
+    return _Ley({"Término general": "aₙ = " + mvexpr_presentacion.pretty(e), "Tipo": que, **extra, "El siguiente": str(siguiente)}, e)
+
+
+class _Ley(dict):
+    """Lo que se contesta, y en «_» la fórmula como cuenta."""
+
+    def __init__(self, d: dict[str, object], e: A.Expr) -> None:
+        super().__init__(d)
+        self.e = e
+
+    def __missing__(self, k: str) -> object:
+        if k == "_":
+            return self.e
+        raise KeyError(k)
 
 
 def _comb(n: int, k: int) -> int:

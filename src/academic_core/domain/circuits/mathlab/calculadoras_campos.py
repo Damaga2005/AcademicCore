@@ -83,6 +83,12 @@ def _grafica(series, xl, yl, desc):
     return C.Graph(series=series, x_label=xl, y_label=yl, description=desc) if series else None
 
 
+def _bonito(t: str) -> str:
+    from academic_core.domain.circuits.mathlab import mvexpr_parser, mvexpr_presentacion
+
+    return mvexpr_presentacion.pretty(mvexpr_parser.parse(t))
+
+
 @_con_discrepancia
 def _campos(peticion: C.Peticion) -> C.Resultado:
     e = _dict(peticion, "campos")
@@ -175,7 +181,7 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
                    "Maxwell por sustitución", f"c = {r['c']:.6g} m/s")
     if calculo == "corte":
         r = campos_maxwell_guia.corte_guia(e.get("a", "a"), e.get("modo", 1), trace)
-        txt = f"ω_corte = {r['omega_corte']}; f_corte = {r['f_corte']} (modo {r['modo']})"
+        txt = f"ω_corte = {_bonito(r['omega_corte'])}; f_corte = {_bonito(r['f_corte'])} (modo {r['modo']})"
         if r["omega_corte_valor"] is not None:
             txt += f"; ω_corte ≈ {r['omega_corte_valor']:.6g} rad/s"
         return _ok(peticion, trace, {"texto": txt, **r}, "dispersión de la guía",
@@ -264,6 +270,12 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
                                e.get("R1", 1), e.get("R2", 2), trace)
         elif tipo == "serie":
             r = campos_capacitancia.c_serie(e.get("caps", [1, 2]), trace)
+        elif tipo == "paralelo":
+            caps = [campos_capacitancia._f(c) for c in e.get("caps", [1, 2])]
+            if not caps or min(caps) <= 0:
+                raise C.error("BAD_INPUT", "las capacidades tienen que ser positivas")
+            trace.regla("sen.cap_paralelo", "En paralelo la tensión es la misma y las cargas se suman: C = C₁ + C₂ + …")
+            r = {"C": sum(caps)}
         elif tipo == "diel":
             r = campos_capacitancia.diel_plano(e.get("Q", "1e-9"), e.get("A", 1),
                              e.get("capas", [{"d": 1, "eps_r": 2}]), trace)
@@ -272,7 +284,7 @@ def _campos(peticion: C.Peticion) -> C.Resultado:
                        f"D = {r['D']:.4g} C/m²",
                        "plano con dieléctricos", "C por V y por serie")
         else:
-            raise C.error("BAD_INPUT", "condensador plano, esferico, cilindrico, serie o diel")
+            raise C.error("BAD_INPUT", "condensador plano, esferico, cilindrico, serie, paralelo o diel")
         return _ok(peticion, trace, f"C = {r['C']:.6g} F",
                    "condensadores", f"C = {r['C']:.6g} F")
     if calculo == "faraday":

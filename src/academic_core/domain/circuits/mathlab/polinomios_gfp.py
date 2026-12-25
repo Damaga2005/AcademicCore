@@ -14,6 +14,13 @@ from academic_core.domain.circuits.mathlab.codigos_base import _Q, _ent, _error
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 
+def escribe(c) -> str:
+    """[1, 0, 1] → x² + 1: los coeficientes van del término suelto hacia arriba."""
+    ts = [(str(a) if a != 1 or not k else "") + ("" if not k else "x" if k == 1 else "x" + str(k).translate(str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")))
+          for k, a in reversed(list(enumerate(c))) if a]
+    return " + ".join(ts) or "0"
+
+
 def poli_gfp(coefs: list, p: int, trace: Trace | None = None) -> dict:
     """Polinomio sobre GF(p): irreducibilidad (Rabin) y valores en el cuerpo."""
     trace = trace if trace is not None else Trace()
@@ -61,7 +68,7 @@ def poli_gfp(coefs: list, p: int, trace: Trace | None = None) -> dict:
 
     x = [0, 1]
     resto = divmod_(ppow(x, p ** n, c), c)[1]
-    es_x = len(resto) == 2 and resto[0] == 0 and resto[1] == 1
+    es_x = n == 1 or len(resto) == 2 and resto[0] == 0 and resto[1] == 1      # de primer grado no hay nada que partir
     divs = {d for d in range(1, n) if n % d == 0}
     ok = es_x
     for dd in divs:
@@ -86,7 +93,29 @@ def poli_gfp(coefs: list, p: int, trace: Trace | None = None) -> dict:
             ok = False
     # segundo camino: probar todos los divisores mónicos de grado ≤ n/2 si caben
     import itertools
+    factores = None
     if sum(p ** d for d in range(1, n // 2 + 1)) <= 20000:
+        queda, factores, d = list(c), {}, 1
+        while len(queda) - 1 >= 2 * d:                           # el de menor grado que divide es irreducible
+            for cola in itertools.product(range(p), repeat=d):
+                g = list(cola) + [1]
+                while len(queda) - 1 >= d and not any(divmod_(queda, g)[1]):
+                    queda = divmod_(queda, g)[0]
+                    while len(queda) > 1 and queda[-1] == 0:
+                        queda.pop()
+                    factores[tuple(g)] = factores.get(tuple(g), 0) + 1
+            d += 1
+        lider = queda[-1]
+        if len(queda) > 1:
+            g = tuple(x * Z.inverso_modular(lider, p, Trace()) % p for x in queda)
+            factores[g] = factores.get(g, 0) + 1
+        prod = [lider]
+        for g, k in factores.items():
+            for _ in range(k):
+                prod = mul(prod, list(g))
+        if prod != c or (len(factores) == 1 and sum(factores.values()) == 1) != ok:
+            raise _error("DISCREPANT", "los factores no dan el polinomio de partida")
+        factores = (lider, factores)
         hay = False
         for d in range(1, n // 2 + 1):
             for cola in itertools.product(range(p), repeat=d):
@@ -99,4 +128,4 @@ def poli_gfp(coefs: list, p: int, trace: Trace | None = None) -> dict:
             raise _error("DISCREPANT", "Rabin y la búsqueda de divisores no coinciden")
     trace.verificacion("sen.poligfp_rabin",
                        f"{'irreducible' if ok else 'reducible'} sobre GF({p})")
-    return {"irreducible": ok}
+    return {"irreducible": ok, "factores": factores, "coefs": c}

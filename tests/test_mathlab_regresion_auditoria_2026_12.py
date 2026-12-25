@@ -115,7 +115,7 @@ def test_integral_contorno(expr, radio, esperado):
 
 def test_contorno_falla_cerrado_con_denominador_no_polinomico():
     with pytest.raises(UnsupportedError):
-        _calc("integral_contorno", {"expr": "1/sin(z)", "radio": 1.0})
+        _calc("integral_contorno", {"expr": "1/(sin(z)+2)", "radio": 1.0})
 
 
 def test_residuo_calcula_el_orden_y_rechaza_uno_falso():

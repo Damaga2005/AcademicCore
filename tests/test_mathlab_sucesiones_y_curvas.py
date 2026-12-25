@@ -70,7 +70,8 @@ def test_the_general_term_gives_back_the_terms_or_says_nothing():
         with pytest.raises(AcademicCoreError):
             progresiones.termino_general(lista, Trace())
     with pytest.raises(AcademicCoreError):
-        progresiones.termino_general([1, 1, 2, 3, 5, 8], Trace())
+        progresiones.termino_general([1, 1, 2, 3, 5], Trace())          # sin términos de sobra que lo confirmen
+    assert progresiones.termino_general([1, 1, 2, 3, 5, 8], Trace())["El siguiente"] == "13"
 
 
 # -- recurrencias

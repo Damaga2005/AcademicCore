@@ -51,6 +51,7 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: limites, "
                       "direccional, jacobiana, cadena, implicita, hessiana, criticos, "
                       "taylor2, lagrange, extremos, continuidad, diferenciable")
+    avisos: tuple[str, ...] = ()
     calculo = str(e["calculo"])
     vars = [str(v) for v in e.get("vars", ["x", "y"])]
 
@@ -129,26 +130,33 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
 
             if (filas := criticos_con_letras.criticos(f_, *vars, trace)) is not None or (filas := criticos_por_escala.criticos(f_, *vars, trace)) is not None:
                 return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "con números en las letras, el método general da el mismo punto y la misma clase", ""))
+        from academic_core.domain.circuits.mathlab import criticos_por_factores
+
         infinitas = None
         try:
             pts = calculo_hessiano.puntos_criticos(f_, vars, trace)
             curvas = []
         except UnsupportedError as exc:
             if "no están aisladas" in str(exc):
-                pts, curvas = criticos_taylor_lagrange.conjunto_critico(f_, vars, trace)
+                try:
+                    pts, curvas = criticos_taylor_lagrange.conjunto_critico(f_, vars, trace)
+                except UnsupportedError:
+                    pts, curvas, infinitas = criticos_taylor_lagrange.criticos_composicion(f_, vars, trace)
             else:
                 try:
                     pts, curvas, infinitas = criticos_taylor_lagrange.criticos_composicion(f_, vars, trace)
                 except UnsupportedError:
-                    raise exc from None
+                    if len(vars) != 2 or (pts := criticos_por_factores.puntos(f_, *vars, trace)) is None:
+                        raise exc from None
+                    curvas = []
+        if pts and not infinitas and (vueltas := criticos_por_factores.periodicas(f_, vars)):
+            avisos = (f"La función se repite cada 2π en {' y en '.join(vueltas)}: estos son los puntos de una vuelta, y sumando 2π salen los demás",)
         numerico = any(isinstance(c, float) for p, _ in pts for c in p)
         texto = "; ".join([f"({', '.join(calculo_hessiano.texto_coord(c) for c in p)}): {c2}"
                            for p, c2 in pts] + [
-            f"todo el conjunto {mvexpr_presentacion.text(cu.ecuacion)} = 0: f = "
-            f"{', '.join(mvexpr_presentacion.text(v) for v in cu.valores)}, {cu.clase}" for cu in curvas]) \
-            or "sin puntos críticos"
-        if infinitas:
-            texto += "; " + infinitas
+            (f"{m[1].capitalize()}, no estrictos" if (m := re.match(r"(máximos|mínimos) \(no estrictos\)", cu.clase)) else "Puntos críticos")
+            + f": f = {', '.join(mvexpr_presentacion.text(v) for v in cu.valores)} en todos los puntos con {mvexpr_presentacion.text(cu.ecuacion)} = 0"
+            + ("" if m else f" ({cu.clase})") for cu in curvas] + ([infinitas] if infinitas else [])) or "sin puntos críticos"
     elif calculo == "taylor2":
         texto = mvexpr_presentacion.text(criticos_taylor_lagrange.taylor2(_expresion_de(e, "expr", "f"), vars,
                                    {str(k): mvexpr_parser.parse(str(v))
@@ -206,7 +214,7 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
                           avisos=("coordenadas numéricas: sin forma exacta sencilla",))
     sello = V.Seal(V.VERIFIED, "comprobado por un segundo camino",
                    "sustitución, equivalencia exacta, simetría o diferencias según el cálculo")
-    return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+    return _finalizar(peticion, trace, texto, aproximado=None, sello=sello, avisos=avisos)
 
 
 def _espacios(peticion: C.Peticion) -> C.Resultado:
