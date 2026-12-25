@@ -140,6 +140,36 @@ def test_grades(sheet):
     assert sheet.removeScheme(g["id"]) and sheet.grades == {}
 
 
+def test_other_goals_and_supposed_marks(sheet, core):
+    assert sheet.saveParts("", "E", [{"id": "", "name": "Control", "weight": "40", "count": "1", "min_grade": ""},
+                                     {"id": "", "name": "Final", "weight": "60", "count": "1", "min_grade": "4"}])
+    control, final = (p["tests"][0]["id"] for p in sheet.grades["parts"])
+    assert sheet.setScore(control, "8")                                             # 3,2 puntos seguros
+    goals = {g["name"]: (g["needed"], g["note"]) for g in sheet.grades["goals"]}     # (5 − 3,2)/0,6 = 3; (7 − 3,2)/0,6 = 6,33 → 6,4; (9 − 3,2)/0,6 = 9,67 → 9,7
+    assert [goals[n][0] for n in ("Aprobado", "Notable", "Sobresaliente", "Diez")] == ["3", "6,4", "9,7", "—"]
+    assert "ni con un 10" in goals["Diez"][1]
+    assert [r["name"] for r in sheet.grades["guess"]["rows"]] == ["Final"] and sheet.grades["guess"]["text"] == ""
+    sheet.suppose(final, "7")
+    assert sheet.grades["guess"]["text"] == "Te quedaría un 7,4: aprobarías." and sheet.grades["guess"]["good"]
+    sheet.suppose(final, "3,5")                                                     # 5,3, pero por debajo del mínimo
+    g = sheet.grades["guess"]
+    assert "5,3" in g["text"] and "nota mínima" in g["text"] and not g["good"] and g["low"] == ["Final pide al menos un 4."]
+    sheet.suppose(final, "2")
+    assert "suspenderías" in sheet.grades["guess"]["text"]
+    sheet.suppose(final, "once")
+    assert sheet.grades["guess"]["error"] and sheet.grades["guess"]["rows"][0]["mark"] == "2"
+    assert next(c for c in core.evaluation.schemes(sheet._open)[0].components if c.name == "Final").score is None   # no se guarda
+    sheet.suppose(final, "")
+    assert sheet.grades["guess"]["text"] == "" and sheet.grades["guess"]["error"] == ""
+    assert sheet.setScore(final, "6") and sheet.grades["goals"] == [] and sheet.grades["guess"]["rows"] == []
+
+
+def test_supposing_only_part_of_what_is_left(sheet):
+    assert sheet.saveParts("", "E", _parts(("Control", "40", "1"), ("Final", "60", "1")))
+    sheet.suppose(sheet.grades["parts"][0]["tests"][0]["id"], "5")
+    assert sheet.grades["guess"]["text"] == "Llevarías 2 de 4 evaluados; para el 5, un 5 de media en lo demás."
+
+
 def test_staff_and_links(sheet, core):
     person = {"id": "", "name": "Ada Lovelace", "role": "", "groups": "G1", "email": "", "office": "", "virtual": ""}
     assert not sheet.saveStaff({**person, "virtual": "mi sala"}) and sheet.staff == []
@@ -465,6 +495,20 @@ def test_a_mark_is_saved_when_leaving_the_field(screen, core):
     tabs = _named(widget, "subjectTabs")
     _click(widget, next(i for i in _items(tabs) if i.property("text") == "Resumen"))
     assert [t["score"] for t in sheet.grades["parts"][1]["tests"]] == ["8", "6", "", ""]
+
+
+@pytest.mark.parametrize("width", [390, 480, 1440])
+def test_supposed_marks_on_the_screen(screen, width):
+    widget, _nav = screen("learn/subject/grades", width, 1900)
+    sheet = widget.rootContext().contextProperty("sheet")
+    assert sheet.saveParts("", "E", _parts(("Primer control con un nombre bastante largo", "30", "1"), ("Laboratorio", "10", "4"), ("Final", "60", "1")))
+    QTest.qWait(50)
+    field = _named(widget, "guess:Final")
+    _click(widget, field)
+    field.setProperty("text", "5")
+    QTest.keyClick(widget, Qt.Key.Key_Return)
+    QTest.qWait(80)
+    assert _named(widget, "guessed").property("text").startswith("Llevarías 3 de 6") and _overflowing(_page(widget)) == []
 
 
 def test_define_the_evaluation(screen):

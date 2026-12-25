@@ -84,9 +84,13 @@ Column {
         }
         AcText { visible: (root.g.schemes ?? []).length > 1; text: "✓ la que más te favorece"; font.pixelSize: 12; color: Theme.tertiary }
         Item { Layout.fillWidth: true }
-        AcLink { objectName: "editScheme"; text: "Editar partes y pesos"; onClicked: editor.start(false) }
-        Item { implicitWidth: 6 }
-        AcLink { text: "+ Otra forma de evaluar"; onClicked: editor.start(true) }
+        Flow {
+            Layout.preferredWidth: root.wide ? edit.implicitWidth + more.implicitWidth + 16 : root.width
+            Layout.maximumWidth: root.width
+            spacing: 16
+            AcLink { id: edit; objectName: "editScheme"; text: "Editar partes y pesos"; onClicked: editor.start(false) }
+            AcLink { id: more; text: "+ Otra forma de evaluar"; onClicked: editor.start(true) }
+        }
     }
 
     GridLayout {
@@ -113,7 +117,7 @@ Column {
                         Head { Layout.preferredWidth: 50; text: "PESO" }
                         Head { visible: table.width >= 560; Layout.preferredWidth: 160; horizontalAlignment: Text.AlignLeft; text: "PROGRESO" }
                         Head { Layout.preferredWidth: 64; text: "NOTA" }
-                        Head { Layout.preferredWidth: 80; text: "APORTA" }
+                        Head { visible: table.width >= 400; Layout.preferredWidth: 80; text: "APORTA" }
                     }
                 }
                 Repeater {
@@ -137,7 +141,7 @@ Column {
                                 AcText { visible: part.modelData.block; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: part.modelData.mean; font.weight: Font.Bold }
                                 Repeater { model: part.modelData.block ? [] : part.modelData.tests; MarkField { required property var modelData; test: modelData } }
                             }
-                            AcText { Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight; text: part.modelData.points + " / " + part.modelData.max; color: Theme.secondary }
+                            AcText { visible: table.width >= 400; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight; text: part.modelData.points + " / " + part.modelData.max; color: Theme.secondary }
                         }
                         Repeater {
                             model: part.modelData.block ? part.modelData.tests : []
@@ -150,7 +154,7 @@ Column {
                                 spacing: 12
                                 AcText { Layout.fillWidth: true; text: test.modelData.name; font.pixelSize: 13; color: Theme.secondary; elide: Text.ElideRight }
                                 MarkField { test: test.modelData }
-                                Item { Layout.preferredWidth: 80 }
+                                Item { visible: table.width >= 400; Layout.preferredWidth: 80 }
                             }
                         }
                     }
@@ -196,6 +200,64 @@ Column {
                 Repeater { model: root.g.warnings ?? []; AcText { required property string modelData; width: parent.width; text: modelData; font.pixelSize: 12; color: Theme.warning_ink; wrapMode: Text.WordWrap } }
             }
         }
+    }
+
+    AcCard {
+        objectName: "goals"
+        visible: root.defined && (root.g.goals ?? []).length > 0 && !root.g.final
+        width: parent.width
+        AcCardHead { width: parent.width; title: "¿Y si quiero más nota?"; note: "de media en todo lo que queda" }
+        Flow {
+            width: parent.width
+            spacing: 10
+            Repeater {
+                model: root.g.goals ?? []
+                Rectangle {
+                    id: goal
+                    required property var modelData
+                    objectName: "goal"
+                    width: Math.min(150, (parent.width - 10) / 2); height: goalText.implicitHeight + 20
+                    radius: 10
+                    color: Theme.ground
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: modelData.name + ": " + modelData.needed + " " + modelData.note
+                    Column {
+                        id: goalText
+                        x: 12; y: 10
+                        width: parent.width - 24
+                        spacing: 3
+                        AcText { text: goal.modelData.name + (goal.modelData.mark < 10 ? " (" + goal.modelData.mark + ")" : ""); font.pixelSize: 11; color: Theme.secondary }
+                        AcText { text: goal.modelData.needed; font.pixelSize: 20; font.weight: Font.DemiBold; color: goal.modelData.reachable ? Theme.ink : Theme.tertiary }
+                        AcText { width: parent.width; text: goal.modelData.note; font.pixelSize: 11; color: Theme.secondary; wrapMode: Text.WordWrap }
+                    }
+                }
+            }
+        }
+    }
+
+    AcCard {
+        id: guess
+        objectName: "guess"
+        readonly property var v: root.g.guess ?? ({})
+        visible: root.defined && (v.rows ?? []).length > 0 && !root.g.final
+        width: parent.width
+        AcCardHead { width: parent.width; title: "¿Y si saco…?"; note: "para hacer cuentas; no se guarda" }
+        Flow {
+            width: parent.width
+            spacing: 12
+            Repeater { model: guess.v.rows ?? []; Column {
+                    id: one
+                    required property var modelData
+                    width: Math.min(120, (parent.width - 12) / 2)
+                    spacing: 4
+                    AcText { width: parent.width; text: one.modelData.name; font.pixelSize: 12; color: Theme.secondary; elide: Text.ElideRight }
+                    CommitField { objectName: "guess:" + one.modelData.name; width: parent.width; height: 34; name: "Nota supuesta de " + one.modelData.name; value: one.modelData.mark; onCommitted: text => sheet.suppose(one.modelData.id, text) }
+                }
+            }
+        }
+        AcText { visible: text !== ""; width: parent.width; text: guess.v.error ?? ""; color: Theme.error_ink; wrapMode: Text.WordWrap; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
+        AcText { objectName: "guessed"; visible: text !== ""; width: parent.width; text: guess.v.text ?? ""; font.pixelSize: 15; color: guess.v.good ? Theme.success_ink : Theme.warning_ink; wrapMode: Text.WordWrap }
+        Repeater { model: guess.v.low ?? []; AcText { required property string modelData; width: guess.width - 40; text: modelData; font.pixelSize: 12; color: Theme.warning_ink; wrapMode: Text.WordWrap } }
     }
 
     AcCard {

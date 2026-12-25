@@ -2,6 +2,7 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- Asignaturas, Notas: lo que hace falta en lo que queda para el aprobado, el notable, el sobresaliente y el diez, y «¿Y si saco…?», que hace la cuenta con notas supuestas sin guardarlas y avisa de las notas mínimas.
 - Simular y medir, barrido DC: con transistores bipolares se puede poner encima la salida del modelo de clase, con sus tramos escritos como rectas, los niveles lógicos (V_OH, V_OL, V_IL, V_IH), los márgenes de ruido y el consumo con cada nivel. Contrastado con los valores publicados de tres exámenes de la UMA (`tests/test_circuit_class_model.py`).
 - Transformar: «Modelo de clase» para circuitos con transistores bipolares y diodos (`application/circuit_class_model.py`): V_BE, V_CE,sat y β; busca el estado de cada pieza o comprueba el que se suponga, y dice qué condición falla. Motor: `tramos_bjt.prueba_estado`. La fuente mandada por corriente (F) se escribe con su signo y con el nombre de la fuente que la manda en el circuito que queda.
 - Energía y tecnología: «Elegir un cable» (`CableBench.qml`, `application/cable_sizing.py`): la sección que necesita una línea de baja tensión por caída, calentamiento y cortocircuito, con las tablas de la ITC-BT-07 y los límites del Reglamento que el motor ya tenía y no se veían en ninguna pantalla. `circuits/linea.py` gana `potencia`, `conductividad` (tabla 3 de la GUÍA-BT-ANEXO 2) y `temperatura_conductor`.
