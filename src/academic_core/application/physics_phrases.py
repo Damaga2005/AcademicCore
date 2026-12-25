@@ -74,6 +74,8 @@ def _value(a: D.Amount, v: Letra, topic: str) -> float | None:
         return None
     if a.unit == "c":                                       # «0,8c» es la velocidad en partes de c, y donde no la hay, en m/s
         return a.value if v.letra == "b" else a.value * 299792458.0 if v.unidad == "m/s" and topic != "relatividad" else None
+    if a.unit == "rpm" and v.unidad == "rad/s" and topic == "rueda_que_acelera":      # aquí las dos velocidades son del mismo giro
+        return convertir(a.value, "rpm", "rad/s")
     if (a.unit.endswith("Hz") or a.unit == "rpm") and v.unidad == "rad/s" or a.unit == "rad/s" and v.unidad == "Hz":      # misma dimensión, pero no es lo mismo
         return None
     if (a.unit, v.unidad) in _UNITS:
@@ -379,6 +381,14 @@ def _each_with_its_unit(m: re.Match) -> str:
     return m[1] + ", ".join(f"{x} {m[4]}" for x in re.split(r",\s+", m[2])) + m[3] + m[4]
 
 
+#: «de 0 a 300 rpm»: el 0 también son rpm
+_FROM_REST = re.compile(rf"(\bde 0)( (?:a|hasta) {_NUM} ?)(rpm|rad/s)\b")
+#: «para hacer hielo a 0 °C»: congelada está a 0, no es otro dato
+_ICE_AT_ZERO = re.compile(r"(\b(?:en|hacer|obtener|tener) hielo) a 0 ?°C\b")
+#: «2 h 30 min» es un solo tiempo
+_HOURS_AND = re.compile(r"\b(\d{1,2}) ?h(?:oras?)?,? (?:y )?(\d{1,2}) ?min(?:utos?)?\b")
+#: «5 x 4 x 3 m»: los tres en metros
+_BOX = re.compile(rf"\b({_NUM}) ?[x×] ?({_NUM}) ?[x×] ?({_NUM}) ?m\b(?![²³/])")
 #: «pasa de 0,2 Wb a 0 en 0,1 s»: el cero lleva la unidad del otro
 _TO_ZERO = re.compile(rf"(\bde {_NUM} ?)([^\W\d_]{{1,3}})( (?:a|hasta)) 0(?= en\b|,(?!\d)|;|\?)")
 #: «g = 9,8», sin unidad
@@ -392,6 +402,10 @@ def _listed(text: str) -> str:
     text = _OF_EARTH.sub(_like_earth, text)
     text = _MILLIONS.sub(lambda m: f"{m[1]}·10⁶ {m[2] or ''}", text)
     text = _EXOPLANET.sub("exoplaneta", re.sub(rf"exoplaneta,? (?={_EXOPLANET.pattern})", "", text))
+    text = _FROM_REST.sub(r"\1 \3\2\3", text)
+    text = _ICE_AT_ZERO.sub(r"\1", text)
+    text = _HOURS_AND.sub(lambda m: f"{int(m[1]) * 60 + int(m[2])} min", text)
+    text = _BOX.sub(r"\1 m x \2 m x \3 m", text)
     text = _TO_ZERO.sub(r"\1\2\3 0 \2", text)
     text = _BARE_G.sub(r"\1 m/s²", text)
     text = _LITERAL.sub(" ", text)

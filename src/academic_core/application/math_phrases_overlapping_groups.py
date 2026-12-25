@@ -86,6 +86,20 @@ def overlapping_groups(g: dict) -> list[Guess]:
     return [Guess("discreta", {"calculo": "recuento", "grupos": "; ".join(names), "datos": "; ".join(facts), "pide": "; ".join(dict.fromkeys(map(str, wanted)))}, "Grupos que se pisan: se cuenta cada trozo por separado")]
 
 
-RULES = ((r"(?P<all>.*\d.*\bcuant[oa]s\b.*)", overlapping_groups),)
+def in_a_hundred(g: dict) -> list[Guess]:
+    """Lo mismo dicho en tantos por ciento: se cuentan 100 personas, y lo que sale es el tanto por ciento."""
+    t = re.sub(r"\s+", " ", g["all"]).strip()
+    parts = r"\d+ ?(?:%|por ciento)"
+    if len(re.findall(r"\d+(?:[.,]\d+)?", t)) != len(re.findall(parts, t)) or re.search(r"\d[.,]\d|probabilidad|\bde l[oa]s que\b|\bde es[oa]s\b|\bde ell[oa]s\b", plain(t)):
+        return []                                           # «el 20 % de los que…» es otra cuenta
+    whom = re.search(rf"\b{_WHO}\b", plain(t))
+    said = re.sub(rf"^(?:en|de) (?:un|una|el|la|los|las) [a-zñ]+(?: de [a-zñ]+)?,? (?=el {parts})", "", t, flags=re.IGNORECASE)
+    said = re.sub(rf"(?:\bel |\bun )?(\d+) ?(?:%|por ciento)(?: de (?:los|las) (?:{_WHO}|j[oó]venes))?", r"\1", said, flags=re.IGNORECASE)
+    said, asked = re.subn(r"qu[eé] (?:porcentaje|tanto por ciento|parte)(?: de (?:los|las) [a-zñ]+)?", "cuántos", said, flags=re.IGNORECASE)
+    found = overlapping_groups({"all": f"En un grupo de 100 {whom[0] if whom else 'personas'}, {said}"}) if asked == 1 else []
+    return [Guess(x.op, x.entry, "De cada 100: lo que sale son tantos por ciento") for x in found]
+
+
+RULES = ((r"(?P<all>.*\d.*\bcuant[oa]s\b.*)", overlapping_groups), (r"(?P<all>.*\d ?(?:%|por ciento).*\bque (?:porcentaje|tanto por ciento|parte)\b.*)", in_a_hundred))
 
 __all__ = ["RULES"]

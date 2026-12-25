@@ -154,7 +154,10 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
         tipo = str(e.get("tipo", "aritmetica"))
         if tipo not in ("aritmetica", "geometrica"):
             raise C.error("BAD_INPUT", "tipo: aritmetica o geometrica")
-        return _ok(peticion, trace, progresiones.cuenta(tipo, e, trace), "la fórmula de la suma contra sumar los términos, y los datos sustituidos", "coinciden")
+        filas = progresiones.cuenta(tipo, e, trace)
+        if isinstance(filas, dict) and (pide := str(e.get("pide") or "")):          # «suma de los 10 primeros»: eso, lo primero
+            filas = dict(sorted(filas.items(), key=lambda kv: not kv[0].startswith(pide)))
+        return _ok(peticion, trace, filas, "la fórmula de la suma contra sumar los términos, y los datos sustituidos", "coinciden")
     if calculo == "termino_general":
         from academic_core.domain.circuits.mathlab import progresiones
 

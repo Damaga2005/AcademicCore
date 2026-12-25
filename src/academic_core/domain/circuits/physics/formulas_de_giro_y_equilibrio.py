@@ -26,6 +26,14 @@ p = tan(al) ; F = m*g*sin(al) ; P = F*v
 I1:momento_de_inercia_1:+:Momento de inercia al principio:kg·m²:I_1 ; w1:velocidad_angular_1_rad_s:+:Velocidad angular al principio:rad/s:\\omega_1 ; I2:momento_de_inercia_2:+:Momento de inercia al final:kg·m²:I_2 ; w2:velocidad_angular_2_rad_s:+:Velocidad angular al final:rad/s:\\omega_2 ; Lz:momento_angular:+:Momento angular:kg·m²/s:L ; E1:energia_1_J:+:Energía de rotación al principio:J:E_1 ; E2:energia_2_J:+:Energía de rotación al final:J:E_2
 Lz = I1*w1 ; Lz = I2*w2 ; E1 = I1*w1**2/2 ; E2 = I2*w2**2/2
 > I1=4 w1=2 I2=1.6 | nada de fuera lo hace girar ni lo frena: el momento angular se conserva
+# pendulo_conico | Péndulo que gira en horizontal
+L:longitud_m:+:Longitud del hilo:m:L ; al:angulo_grados:<:Ángulo con la vertical:°:\\alpha ; r:radio_m:+:Radio de la vuelta:m ; v:velocidad_m_s:+:Velocidad:m/s ; w:velocidad_angular_rad_s:+:Velocidad angular:rad/s:\\omega ; T:periodo_s:+:Tiempo de una vuelta:s ; m:masa_kg:+:Masa:kg ; Fc:tension_N:+:Tensión del hilo:N:F_t ; {g}
+r = L*sin(al) ; T = 2*pi*sqrt(L*cos(al)/g) ; w = 2*pi/T ; v = w*r ; Fc = m*g/cos(al)
+> L=1 al=30 g=9.8 | el hilo no pesa y no hay rozamiento: gira siempre a la misma altura
+# rueda_que_acelera | Algo que gira cada vez más deprisa, o más despacio
+w0:velocidad_angular_inicial_rad_s:0:Velocidad angular al principio:rad/s:\\omega_0 ; w:velocidad_angular_final_rad_s:0:Velocidad angular al final:rad/s:\\omega ; t:tiempo_s:+:Tiempo:s ; a:aceleracion_angular_rad_s2:-:Aceleración angular, negativa si frena:rad/s²:\\alpha ; n:vueltas:+:Vueltas que da::n
+w = w0 + a*t ; 2*pi*n = (w0 + w)*t/2
+> w0=0 w=31.4 t=5 | la aceleración angular no cambia
 """
 
 __all__ = ["GIRO_Y_EQUILIBRIO"]

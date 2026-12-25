@@ -23,7 +23,7 @@ m:masa_kg:+:Masa:kg ; P:peso_N:+:Peso:N ; N:normal_N:+:Fuerza normal:N ; S:super
 P = m*g ; N = P ; p = N/S
 > m=70 S=0.03 g=9.8 | en horizontal, quieto y sin que nadie más empuje
 # fuerzas_en_angulo_recto | Dos fuerzas perpendiculares
-F1:fuerza_1_N:+:Primera fuerza:N:F_1 ; F2:fuerza_2_N:+:Segunda fuerza:N:F_2 ; R:resultante_N:+:Fuerza resultante:N:R ; al:angulo_con_la_primera_rad:<:Ángulo con la primera fuerza:rad:\\alpha ; m:masa_kg:+:Masa:kg ; a:aceleracion_m_s2:+:Aceleración:m/s²
+F1:fuerza_1_N:+:Primera fuerza:N:F_1 ; F2:fuerza_2_N:+:Segunda fuerza:N:F_2 ; R:resultante_N:+:Fuerza resultante:N:R ; al:angulo_con_la_primera_grados:<:Ángulo con la primera fuerza:°:\\alpha ; m:masa_kg:+:Masa:kg ; a:aceleracion_m_s2:+:Aceleración:m/s²
 R = sqrt(F1**2 + F2**2) ; tan(al) = F2/F1 ; R = m*a
 > F1=3 F2=4 m=2 | solo actúan esas dos fuerzas
 # arco_y_flecha | Arco que lanza una flecha
@@ -34,6 +34,18 @@ F = k*x ; E = k*x**2/2 ; E = m*v**2/2
 na:nivel_de_abajo:+:Nivel de abajo::n_1 ; nb:nivel_de_arriba:+:Nivel de arriba::n_2 ; E:energia_foton_eV:+:Energía del fotón:eV ; lam:longitud_onda_m:+:Longitud de onda:m:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz
 E = 2.1798723611e-18*(1/na**2 - 1/nb**2) ; E = 6.62607015e-34*f ; lam = c/f
 > na=2 nb=3 | modelo de Bohr, con el núcleo quieto
+# empujarse | Dos que estaban quietos y se empujan
+m1:masa_1_kg:+:Masa del primero:kg:m_1 ; v1:velocidad_1_m_s:+:Velocidad con que sale el primero:m/s:v_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; v2:velocidad_2_m_s:+:Velocidad con que sale el segundo, hacia el otro lado:m/s:v_2 ; E:energia_J:+:Energía que ganan entre los dos:J:E
+m1*v1 = m2*v2 ; E = m1*v1**2/2 + m2*v2**2/2
+> m1=60 m2=80 v2=1.5 | nada de fuera los empuja ni los frena: la cantidad de movimiento sigue siendo cero
+# choque_de_iguales | Choque en línea recta de dos iguales, uno quieto
+m:masa_kg:+:Masa de cada uno:kg ; v:velocidad_antes_m_s:+:Velocidad del que llega:m/s ; w1:velocidad_1_m_s:0:Velocidad del que llegó, después:m/s:v_1 ; w2:velocidad_2_m_s:+:Velocidad del que estaba quieto, después:m/s:v_2 ; Q:energia_perdida_J:0:Energía que se pierde:J:Q
+v = w1 + w2 ; Q = m*(v**2 - w1**2 - w2**2)/2
+> v=3 w1=0 m=0.2 | nada de fuera los frena durante el choque
+# choque_en_recta | Choque en línea recta, sabiendo cómo sale uno
+m1:masa_1_kg:+:Masa del primero:kg:m_1 ; v1:velocidad_1_m_s:-:Velocidad del primero:m/s:v_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; v2:velocidad_2_m_s:-:Velocidad del segundo:m/s:v_2 ; w1:velocidad_1_despues_m_s:-:Velocidad del primero, después:m/s:v_1^{\\prime} ; w2:velocidad_2_despues_m_s:-:Velocidad del segundo, después:m/s:v_2^{\\prime} ; Q:energia_perdida_J:-:Energía que se pierde:J:Q
+m1*v1 + m2*v2 = m1*w1 + m2*w2 ; Q = m1*v1**2/2 + m2*v2**2/2 - m1*w1**2/2 - m2*w2**2/2
+> m1=0.2 v1=3 m2=0.3 v2=0 w1=0 | nada de fuera los frena durante el choque
 """
 
 __all__ = ["PERSECUCIONES_Y_EMPUJES"]

@@ -9,6 +9,10 @@ from fractions import Fraction
 _ASK = r"^\s*¿?\s*(?:(?:calcula|halla|determina|encuentra|di|obt[eé]n|aplica|usa|cu[aá]l es|cu[aá]nto vale)\s+)?"
 _AT = r"(?P<p>(?:[a-z]\s*=\s*)?[-+\w./()√π]+)"
 _VEC = r"\([^()]*\)"
+_MAT = r"\[\s*\[(?:(?!\]\s*\]).)*\]\s*\]|\[[^\[\]]*;[^\[\]]*\]"      # [[1,2],[3,4]] o [1,2; 3,4]
+_WORDED = {"una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6}
+_NAMES = {"producto": "*", "suma": "+", "resta": "-", "diferencia": "-", "multiplica": "*"}
+
 
 def _with_and(vectors: str) -> str:
     """(1, k), (k, 4) → (1, k) y (k, 4)."""
@@ -23,7 +27,71 @@ def _endless(m: re.Match) -> str | None:
     return "suma de los infinitos términos de la progresión geométrica " + ", ".join(str(x) for x in v[:4])
 
 
+def _two_matrices(m: re.Match) -> str:
+    """Dos matrices escritas a pelo: cada una con su letra, para que no se lean como las filas de una sola."""
+    how = m.groupdict().get("w")
+    return f"Calcula A{_NAMES[how.lower()] if how else (m['o'].strip() or '*').replace('·', '*').replace('×', '*').replace('x', '*')}B si A={m['a']}, B={m['b']}"
+
+
+def _in_the_expansion(m: re.Match) -> str:
+    """El coeficiente de xʳ en (a + b·x)ⁿ es C(n, r)·aⁿ⁻ʳ·bʳ (binomio de Newton)."""
+    return f"{m['n']}!/({m['r']}!*{int(m['n']) - int(m['r'])}!)*({m['a']})^({int(m['n']) - int(m['r'])})*({m['s'] if m['s'] != '+' else ''}{m['b'] or 1})^{m['r']}"
+
+
+def _list_of(m: re.Match) -> str | None:
+    """Una lista que sigue una regla sencilla: sumar siempre lo mismo o multiplicar siempre por lo mismo."""
+    v = [Fraction(x) for x in re.findall(r"-?\d+(?:/[1-9]\d*)?", m["l"])]
+    if len({b - a for a, b in zip(v, v[1:])}) == 1:
+        return "aritmética"
+    return "geométrica" if all(v) and len({b / a for a, b in zip(v, v[1:])}) == 1 else None
+
+
+def _nth(m: re.Match) -> str | None:
+    return f"progresión {kind} {m['l']} término {m['n']}" if (kind := _list_of(m)) else None
+
+
+def _trip(m: re.Match) -> str | None:
+    """De una hora a otra del mismo día."""
+    a, b, c, d = (int(m[k]) for k in "abcd")
+    return f"{c} h {d} min - {a} h {b} min" if a < 24 and c < 24 and b < 60 and d < 60 and (c, d) > (a, b) else None
+
+
+def _by_a_column(m: re.Match) -> str:
+    column = ",".join(f"[{x.strip()}]" for x in m["v"][1:-1].split(","))
+    return f"Calcula A*B si A={m['a']}, B=[{column}]"
+
+
+def _multiples(m: re.Match) -> str:
+    k, top = int(m["k"]), int(m["t"]) - (1 if m["w"] and m["w"].lower().startswith("menores que") else 0)
+    return f"suma de {k}*k desde k=1 hasta {top // k}" if 0 < k <= top else ""
+
+
+_SIDE = r"\d+(?:[.,]\d+)?"
+
 _SAME = (
+    (rf"^(?:halla |calcula )?(?:un|el|si un) tri[aá]ngulo (?:tiene|mide|de|con) (?:(?:de |por )?lados )?(?P<a>{_SIDE})(?: ?c?m)?, (?P<b>{_SIDE})(?: ?c?m)? y (?P<c>{_SIDE})(?: ?c?m)?(?: de lado)?[.,;:]? ¿?(?:cu[aá]l es|cu[aá]nto (?:vale|mide)|halla|calcula) (?:su|el) [aá]rea$", lambda m: f"área del triángulo de lados {m['a'].replace(',', '.')}, {m['b'].replace(',', '.')} y {m['c'].replace(',', '.')}"),
+    (rf"^(?:un|el|si un) tri[aá]ngulo (?:tiene|con) (?:dos )?lados (?:de )?(?P<a>{_SIDE})(?: ?c?m)? y (?P<b>{_SIDE})(?: ?c?m)? y (?:el |un )?[aá]ngulo (?:que forman |comprendido |entre ellos )?(?:es |de |mide )*(?P<w>{_SIDE}) ?(?:°|º|grados)(?: entre ellos)?[.,;:]? ¿?(?:cu[aá]l es|cu[aá]nto (?:vale|mide)|halla|calcula) (?P<q>el (?:tercer|otro) lado|(?:su|el) [aá]rea)$", lambda m: f"resuelve el triángulo a={m['a'].replace(',', '.')}, b={m['b'].replace(',', '.')}, C={m['w'].replace(',', '.')}°"),
+    (r"^(?:[^¿?\d]* )?(?:sale|empieza|parte|entra) a las (?P<a>\d{1,2}):(?P<b>\d{2})(?: h)? y (?:llega|termina|acaba|sale) a las (?P<c>\d{1,2}):(?P<d>\d{2})(?: h)?[.,;:]? ¿?cu[aá]nto (?:tiempo )?(?:tarda|dura|ha tardado|est[aá])(?: el viaje| la pel[ií]cula| la clase)?$", _trip),
+    (r"^¿?cu[aá]ntos (?P<w>segundos|minutos) (?:hay en|son|tienen) (?P<h>\d+|una|dos|tres|cuatro|cinco|seis) horas? y media$", lambda m: f"{_WORDED.get(m['h'].lower(), m['h'])} h 30 min en {m['w']}"),
+    (r"^un n[uú]mero (?:y|m[aá]s) su inverso (?:suman|es|dan?|vale) (?P<v>\d+(?:[.,/]\d+)?)[.,;:]? ¿?(?:cu[aá]l es|qu[eé] n[uú]mero es|h[aá]llalo|halla el n[uú]mero)(?: el n[uú]mero)?$", lambda m: f"x + 1/x = {m['v'].replace(',', '.')}"),
+    (r"^(?:pon|escribe|expresa|pasa) (?:en|a) notaci[oó]n cient[ií]fica (?:el n[uú]mero )?(?P<v>-?\d[\d.,]*)$", lambda m: f"{m['v']} en notación científica"),
+    (rf"{_ASK}(?:es )?(?:la funci[oó]n )?(?:par o impar|impar o par) (?:la funci[oó]n )?(?:f\(x\) ?= ?)?(?P<f>.*x.*)$", lambda m: f"simetría de {m['f']}"),
+    (rf"{_ASK}(?:el )?t[eé]rmino (?:n[uú]mero )?(?P<n>\d+) de (?:la )?(?:sucesi[oó]n|progresi[oó]n|serie|lista) (?P<l>-?\d+(?:/\d+)?(?:, ?-?\d+(?:/\d+)?){{2,}})[, .…]*$", _nth),
+    (rf"{_ASK}(?:la )?suma (?:infinita|de los infinitos t[eé]rminos|de todos los t[eé]rminos) de (?:la sucesi[oó]n )?(?P<l>\d+(?:/[1-9]\d*)?(?:, ?\d+(?:/[1-9]\d*)?){{2,}})[, .…]*$", _endless),
+    (r"^¿?(?:en )?cu[aá]nt(?:os a[nñ]os|o tiempo) (?:se |tarda en |tarda )(?P<w>duplica|triplica)(?:r|rse)? un capital (?:al|con un) (?P<r>\d+(?:[.,]\d+)?) ?%(?: de inter[eé]s)?(?: compuesto)?(?: anual)?$", lambda m: f"¿Cuánto tarda en {m['w']}rse un capital al {m['r']} % compuesto?"),
+    (rf"{_ASK}(?:el |la )?(?:(?P<w>producto|suma|resta|diferencia|multiplica) (?:de |del )?)(?:las )?(?:matrices )?(?P<a>{_MAT})\s*(?:y|por|con|menos|m[aá]s|,)\s*(?P<b>{_MAT})$", _two_matrices),
+    (rf"{_ASK}(?P<a>{_MAT})\s*(?P<o>[-+*·×x]?)\s*(?P<b>{_MAT})$", _two_matrices),
+    (rf"{_ASK}(?:el producto (?:de )?)?(?P<a>{_MAT})\s*(?:[*·×x]|por)?\s*(?P<v>\([^()]*,[^()]*\))$", _by_a_column),
+    (rf"{_ASK}(?:el )?coeficiente (?:de|del t[eé]rmino(?: en| de)?) x\^?(?P<r>\d+) (?:en|de|del) (?:(?:el )?desarrollo de )?\((?P<a>\d+)\s*(?P<s>[-+])\s*(?P<b>\d*)\*?x\)\^(?P<n>\d+)$", lambda m: _in_the_expansion(m) if int(m["r"]) <= int(m["n"]) else None),
+    (rf"{_ASK}(?:la )?suma (?:de )?(?:todos )?(?:los )?(?:n[uú]meros del (?:1|uno|0) al (?P<t0>\d+) (?:que son )?)(?:m[uú]ltiplos|divisibles) (?:de|por|entre) (?P<k>\d+)$", lambda m: f"suma de {m['k']}*k desde k=1 hasta {int(m['t0']) // int(m['k'])}" if 0 < int(m["k"]) <= int(m["t0"]) else None),
+    (rf"{_ASK}(?:la )?suma (?:de )?(?:todos )?(?:los )?m[uú]ltiplos de (?P<k>\d+) (?P<w>menores que|menores o iguales que|hasta(?: el)?|del 1 al|entre 1 y) (?P<t>\d+)$", _multiples),
+    (r"^¿?(?:cu[aá]ntos |n[uú]mero de |los )?subconjuntos (?:distintos )?(?:tiene|hay en|de) un conjunto (?:de|con) (?P<n>\d+) elementos$", lambda m: f"2^{m['n']}"),
+    (r"^(?P<l>poisson (?:de|con) (?:media|par[aá]metro) \d+(?:[.,]\d+)?),? (?:calcula |halla )?(?:la )?probabilidad de (?:que (?:haya|ocurran) )?(?:exactamente )?(?P<k>\d+)(?: sucesos| llegadas| veces)?$", lambda m: f"{m['l']}, P(X={m['k']})"),
+    (rf"{_ASK}(?:la )?probabilidad de (?:tener |obtener )?(?:exactamente )?(?P<k>\d+) (?:aciertos|[eé]xitos) en (?P<n>\d+) (?:intentos|tiradas|ensayos|pruebas|lanzamientos) con (?:p ?= ?|probabilidad (?:de (?:acierto|[eé]xito) )?)(?P<p>\d+(?:[.,/]\d+)?)$", lambda m: f"binomial n={m['n']} p={m['p'].replace(',', '.')} P(X={m['k']})"),
+    (rf"{_ASK}(?:la )?(?P<w>esperanza|media|varianza) de (?:una|la) variable (?:aleatoria )?con (?P<l>P\(\s*(?:X ?= ?)?-?[\d.]+\s*\) ?= ?[\d./]+(?:(?:, | y )P\(\s*(?:X ?= ?)?-?[\d.]+\s*\) ?= ?[\d./]+)+)$",
+     lambda m: f"{m['w']} de X con valores {', '.join(re.findall(r'P[(] *(?:X ?= ?)?(-?[0-9.]+)', m['l'], re.I))} y probabilidades {', '.join(x.rstrip('.') for x in re.findall(r'[)] ?= ?([0-9./]+)', m['l']))}"),
+    (rf"{_ASK}(?:dy/dx|y'|la derivada de y(?: respecto (?:a|de) x)?) (?:si|cuando|sabiendo que|para) (?P<f>[^¿?]*x[^¿?]*y[^¿?]*=.+)$", lambda m: f"derivada implícita de {m['f']}" if "'" not in m["f"] else None),
+    (r"^¿?(?:en qu[eé] puntos? |d[oó]nde )(?:se cortan? )?(?:la |el )?(?:recta |par[aá]bola |curva )?(?P<f>y\s*=\s*[^¿?]+?) (?:corta|cortan|toca)(?: a)?(?: la| el)?(?: recta| par[aá]bola| curva)? (?P<g>y\s*=\s*[^¿?]+)$", lambda m: f"puntos de corte de {m['f']} e {m['g']}"),
     (r"^(?P<t>[A-ZÁÉÍÓÚÑ]\w+ tiene [^¿?]+ que [^¿?]+ entre (?:los|las) dos (?:suman|tienen|juntan) \d+(?:[.,]\d+)?(?: \w+)?)$", lambda m: f"{m['t']}, ¿cuánto tiene cada uno?" if m["t"][0].isupper() else None),
     (r"^(?P<f>[^¿?]*\d[^¿?]*?),? (?:(?:de forma|con valor|valor) )?exact[oa]$", lambda m: m["f"]),
     (rf"{_ASK}(?:simplifica|reduce)(?:r)? la fracci[oó]n (?P<f>\d+\s*/\s*\d+)$", lambda m: f"simplifica {m['f']}"),

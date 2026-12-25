@@ -293,6 +293,8 @@ def _matrices(t: str, low: str) -> list[Guess]:
         return []
     fits = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, _w, why, ok in all_ if ok]
     said = [Guess(op, {"calculo": c, "matriz": M}, why) for op, c, w, why, _ok in all_ if re.search(w, low)]        # si no es cuadrada, que lo diga el motor
+    if said and said[0].entry["calculo"] == "propiedades" and len(kinds := {"invertible" if k in ("regular", "singular") else k for k in re.findall(r"antisimetrica|simetrica|ortogonal|idempotente|definida|invertible|regular|singular", low)}) == 1:
+        said[0] = Guess("lineal", {**said[0].entry, "pide": kinds.pop()}, said[0].why)
     if said and said[0].entry["calculo"] in ("norma", "condicion", "nucleo_imagen"):
         return said[:1]
     return said[:1] if said and not square else said + [g for g in ([fits[-1], *fits[:-1]] if square else fits) if g not in said][:5]
@@ -373,10 +375,24 @@ def _tidy(text: str) -> str:
 _ORDER = re.compile(r"^(?:¿\s*)?(?:calcul(?:a|e|ar|ad)|hall(?:a|e|ar|ad)|determin(?:a|e|ar)|encuentr(?:a|e)|encontrar|obt(?:[eé]n|enga|ener)|averigu(?:a|ar)|d(?:i|ime|ame)|cu[aá]l(?:es)? (?:es|son|ser[ií]a))\s+(?=\S)", re.IGNORECASE)
 
 
+def _asked_first(found: list[Guess], low: str) -> list[Guess]:
+    """De un triángulo o de una progresión salen muchas cosas: la que se pide, delante."""
+    if not found or not isinstance(e := found[0].entry, dict) or e.get("pide"):
+        return found
+    what = ""
+    if found[0].op == "triangulo" and not e.get("calculo"):
+        missing = [k for k in "abc" if k not in e]
+        what = "área" if re.search(r"\b(?:area|superficie)\b", low) and "perimetro" not in low else missing[0] if len(missing) == 1 and re.search(r"\b(?:tercer|otro) lado\b|cuanto mide el lado", low) else ""
+    elif found[0].op == "discreta" and e.get("calculo") == "progresion":
+        total, nth = re.search(r"\bsuma\b", low), re.search(r"\btermino (?:numero )?\d|\d ?º? termino\b", low)
+        what = "Suma" if total and not nth else f"Término {e.get('n')}" if nth and not total and e.get("n") else ""
+    return [replace(found[0], entry={**e, "pide": what}), *found[1:]] if what else found
+
+
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
     try:
-        found = _any_order(text) or vat(text) or backwards(text)
+        found = _asked_first(_any_order(text) or vat(text) or backwards(text), plain(text))
     except (ArithmeticError, ValueError):                     # «el 1/0 %», «2² oros», una llave sin cerrar: el dato no es un número, y no se adivina
         found = []
     if found and _PART.match(found[0].why):

@@ -32,7 +32,11 @@ def signo(a: Matriz) -> str:
     return "semidefinida positiva" if mas else "semidefinida negativa" if menos else "nula"
 
 
-def propiedades(a: Matriz) -> dict[str, str]:
+PIDE = {"simetrica": "Simétrica", "antisimetrica": "Antisimétrica", "ortogonal": "Ortogonal", "idempotente": "Idempotente (A² = A)", "invertible": "Invertible", "definida": "Forma cuadrática"}
+
+
+def propiedades(a: Matriz, pide: str = "") -> dict[str, str]:
+    """``pide``: la que se ha preguntado, que sale la primera."""
     n = len(a)
     t = [list(f) for f in zip(*a, strict=True)]
     identidad = [[Fraction(i == j) for j in range(n)] for i in range(n)]
@@ -44,7 +48,10 @@ def propiedades(a: Matriz) -> dict[str, str]:
     out = {"Simétrica": si(simetrica), "Antisimétrica": si(a == [[-x for x in f] for f in t]), "Ortogonal": si(_por(t, a) == identidad), "Idempotente (A² = A)": si(_por(a, a) == a), "Invertible": si(det != 0) + f" (determinante {det})"}
     if simetrica:
         out["Forma cuadrática"] = signo(a)
-    return out
+    elif pide == "definida":
+        out["Forma cuadrática"] = signo([[(x + y) / 2 for x, y in zip(f, g, strict=True)] for f, g in zip(a, t, strict=True)]) + ", mirando (A + Aᵀ)/2 porque A no es simétrica"
+    primera = PIDE.get(pide)
+    return {primera: out[primera], **out} if primera else out
 
 
-__all__ = ["propiedades", "signo"]
+__all__ = ["PIDE", "propiedades", "signo"]

@@ -47,7 +47,15 @@ def _triangulo(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "cada razón, medida en el ángulo", ""))
     sols = EL.triangulo(e, trace)
 
+    primero = str(e.get("pide") or "")
+
     def txt(t):
+        if primero in ("a", "b", "c"):
+            return "; ".join([f"{primero} = {t[primero]:.6g}", ", ".join(f"{k} = {t[k]:.6g}" for k in "abc" if k != primero),
+                              ", ".join(f"{k} = {t[k]:.6g}°" for k in "ABC"), f"área = {t['area']:.6g}"])
+        if primero == "área":
+            return (f"área = {t['area']:.6g}; a = {t['a']:.6g}, b = {t['b']:.6g}, c = {t['c']:.6g}; A = {t['A']:.6g}°, "
+                    f"B = {t['B']:.6g}°, C = {t['C']:.6g}°")
         return (f"a = {t['a']:.6g}, b = {t['b']:.6g}, c = {t['c']:.6g}; A = {t['A']:.6g}°, "
                 f"B = {t['B']:.6g}°, C = {t['C']:.6g}°; área = {t['area']:.6g}")
     texto = " | ".join(f"triángulo {i + 1}: {txt(t)}" for i, t in enumerate(sols)) \

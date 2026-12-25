@@ -254,10 +254,13 @@ def _propiedades(peticion: C.Peticion, e: dict) -> C.Resultado:
     A = L.matriz(e["matriz"], L.Racionales())
     if any(len(f) != len(A) for f in A):
         raise C.error("BAD_INPUT", "la matriz tiene que ser cuadrada")
+    pide = str(e.get("pide") or "")
+    if pide and pide not in propiedades_matriz.PIDE:
+        raise C.error("BAD_INPUT", f"«pide» puede ser {', '.join(propiedades_matriz.PIDE)}")
     trace = Trace()
     trace.metodo("lineal.propiedades", "Se compara la matriz con su traspuesta, su producto con ella y su cuadrado",
                  why="simétrica es Aᵀ = A; ortogonal, Aᵀ·A = I; idempotente, A² = A. Si es simétrica, los signos de sus autovalores dicen si es definida")
-    return _finalizar(peticion, trace, propiedades_matriz.propiedades(A), aproximado=None, sello=V.Seal(V.VERIFIED, "comparando elemento a elemento", "cuenta exacta, con fracciones"))
+    return _finalizar(peticion, trace, propiedades_matriz.propiedades(A, pide), aproximado=None, sello=V.Seal(V.VERIFIED, "comparando elemento a elemento", "cuenta exacta, con fracciones"))
 
 
 def _medidas(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:

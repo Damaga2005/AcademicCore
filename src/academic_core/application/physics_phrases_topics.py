@@ -11,6 +11,7 @@ from academic_core.application.physics_phrases_everyday import EVERYDAY
 from academic_core.application.physics_phrases_energy import ENERGY
 from academic_core.application.physics_phrases_turning import TURNING
 from academic_core.application.physics_phrases_chases import CHASES
+from academic_core.application.physics_phrases_home_and_trips import HOME_AND_TRIPS
 from academic_core.application.physics_phrases_exam_problems import EXAM
 from academic_core.application.physics_phrases_two_states import TWO_STATES
 
@@ -79,6 +80,7 @@ RULES: tuple[tuple[str, str, dict], ...] = (
     *ENERGY,
     *TURNING,
     *CHASES,
+    *HOME_AND_TRIPS,
     *LIGHT,
     # -- movimiento
     ("horizontal", r"(?:lanza|dispara|tira|sale|cae|rueda|suelta|deja caer|despren|rebasa).{0,100}horizontal(?:mente)?|horizontal(?:mente)?.{0,100}(?:lanza|dispara|tira|sale)|(?:avion|avioneta|bombardero).{0,120}(?:suelta|deja caer|lanza)", {
@@ -267,7 +269,7 @@ RULES: tuple[tuple[str, str, dict], ...] = (
         "asks": {"A": r"(?:que|la|su|cual es (?:la|su)) actividad(?! (?:de|es) (?:de )?\d)(?! (?:al|despues|tras|que))", "m": r"(?:que|la) (?:masa|cantidad)(?! (?:atomica|molar))|cuantos (?:gramos|miligramos)", "N": r"cuantos (?:nucleos|atomos)|(?:el )?numero de (?:nucleos|atomos)", "k": r"constante (?:de desintegracion|radiactiva)"},
         "never": r"al cabo de|despues de|dentro de|transcurrid|pasad[oa]s|tras \d|\bqueda|semana|reduzca|reduc|disminu|por kilo(?! de (?:peso|masa))|impurezas|%|relacion|cuanto tiempo|edad|energia"}),
     ("radiactividad", r"radiactiv|semivida|semidesintegracion|desintegr|carbono[- ]?14|vida media|periodo de semi", {
-        "cues": {"T": r"(?:semivida|semidesintegracion|periodo).{0,40}#", "tau": r"vida media.{0,40}#", "k": r"constante.{0,30}#", "x": r"#", "N0": r"(?:medida|lectura).{0,24}#|(?:inicial\w*|al principio|hay|muestra (?:de|contiene)|partimos de|tenemos|tiene|(?:reduc|pasa|disminuy|baj)\w* de).{0,16}#(?!.{0,3}(?:%|por ciento))|#.{0,40}inicial", "N": r"(?:queda\w*|hoy|ahora|actual\w*|(?:reduc|pasa|disminuy|baj)\w* (?:de @ )?a|solo).{0,16}#|(?:al cabo de|despues de|tras|pasados) @[^@#]{0,24}\b(?:es|son|sera|vale|mide|hay)[^@#]{0,12}#", "t": r"(?:al cabo de|despues de|tras|dentro de|en|a los|pasados|transcurridos|hace) #|#.{0,4}(?:despues|mas tarde)"},
+        "cues": {"n": r"# (?:semividas|periodos)", "T": r"(?:semivida|semidesintegracion|periodo).{0,40}#", "tau": r"vida media.{0,40}#", "k": r"constante.{0,30}#", "x": r"#", "N0": r"(?:medida|lectura).{0,24}#|(?:inicial\w*|al principio|hay|muestra (?:de|contiene)|partimos de|tenemos|tiene|(?:reduc|pasa|disminuy|baj)\w* de).{0,16}#(?!.{0,3}(?:%|por ciento))|#.{0,40}inicial", "N": r"(?:queda\w*|hoy|ahora|actual\w*|(?:reduc|pasa|disminuy|baj)\w* (?:de @ )?a|solo).{0,16}#|(?:al cabo de|despues de|tras|pasados) @[^@#]{0,24}\b(?:es|son|sera|vale|mide|hay)[^@#]{0,12}#", "t": r"(?:al cabo de|despues de|tras|dentro de|en|a los|pasados|transcurridos|hace) #|#.{0,4}(?:despues|mas tarde)"},
         "asks": {"t": r"que edad|la edad|antiguedad|(?:hace )?cuanto tiempo|cuantos (?:anos|dias)|que tiempo|cuando|el tiempo (?:necesario|que|para)(?!.{0,90}\bmitad\b)", "N": r"valor de la medida|cuant[oa]s? (?:nucleos|gramos|cantidad|masa|muestra|queda|habra|quedan|atomos)|que (?:cantidad|masa|actividad)|cuant[oa] queda|la actividad (?:al|despues|tras|que)", "xd": r"(?:fraccion|porcentaje|parte|proporcion|tanto por ciento).{0,16}(?:reduc|desintegrad|desintegr|pierd|perdid|desaparec)", "x": r"que (?:fraccion|porcentaje|parte|proporcion)(?!.{0,16}(?:reduc|desintegr|pierd|perdid|desaparec))|(?:fraccion|porcentaje|tanto por ciento) (?:que|de)", "k": r"constante (?:radiactiva|(?:de )?desintegracion)(?! (?:de|es) ?\d)", "T": r"(?:que|el|la|su) (?:periodo|semivida)(?! (?:de semidesintegracion )?(?:de|es)(?: de)? ?\d)", "tau": r"vida media(?! (?:de|es) ?\d)"}, "given": (*_REDUCED, (r"(?:siguiente|proxima) semana|semana siguiente|al cabo de una semana|una semana despues|dentro de una semana|tras una semana", "t", 604800.0, "una semana"),), "defines": {"t": r"(?:al cabo de|despues de|transcurrid[oa]s|pasad[oa]s) #"}, "never": r"\baumento\b|\baporte\w* de \d|reaccion|energia|completa"}),
     # -- fluidos
     ("prensa", r"prensa hidraulica|gato hidraulico|elevador hidraulico|embolos?", {"cues": {"S1": r"(?:pequen|menor|primer).{0,30}#|(?:son|de) # y @", "S2": r"(?:grande|mayor|segundo|otro).{0,30}#|(?:son|de) @ y #", "F1": r"(?:pequen|menor|primer|aplica|ejerce|empuj\w*).{0,30}#", "F2": r"(?:grande|mayor|levantar|segundo).{0,30}#"}, "asks": {"F2": r"que fuerza.{0,50}(?:grande|mayor|otro|segundo|obtiene|consigue|\bsale)|fuerza (?:en|sobre) el (?:grande|mayor|otro)|que fuerza (?:se )?(?:obtiene|ejerce|resulta|aparece)", "F1": r"que fuerza (?:hay que|se debe|debemos|hace falta|es necesari|se necesita)"}, "never": r"radio|diametro|\bgas\b|kg"}),

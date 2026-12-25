@@ -18,6 +18,7 @@ from academic_core.domain.circuits.physics.constantes import valor as _cte
 from academic_core.domain.circuits.physics.formulas_de_problemas_de_examen import EXAMEN
 from academic_core.domain.circuits.physics.formulas_de_energia import ENERGIA
 from academic_core.domain.circuits.physics.formulas_de_giro_y_equilibrio import GIRO_Y_EQUILIBRIO
+from academic_core.domain.circuits.physics.formulas_de_casa_y_viajes import CASA_Y_VIAJES
 from academic_core.domain.circuits.physics.formulas_de_persecuciones_y_empujes import PERSECUCIONES_Y_EMPUJES
 from academic_core.domain.circuits.physics.formulas_de_situaciones_corrientes import SITUACIONES
 from academic_core.domain.circuits.physics.unidades import partir_clave
@@ -355,8 +356,8 @@ E:energia_J:+:Energía:J ; m:masa_kg:+:Masa:kg
 E = m*c**2
 > m=0.001 |
 # radiactividad | Desintegración radiactiva
-N0:nucleos_iniciales:+:Cantidad al principio (núcleos, masa o actividad)::N_0 ; N:nucleos:+:Cantidad que queda: ; x:fraccion_que_queda:1:Fracción que queda: ; xd:fraccion_perdida:1:Fracción que ya se ha desintegrado::x_d ; t:tiempo_s:+:Tiempo:s ; T:semivida_s:+:Periodo de semidesintegración:s:T_{1/2} ; k:constante_radiactiva_1_s:+:Constante radiactiva:1/s:\\lambda ; tau:vida_media_s:+:Vida media:s:\\tau
-x = exp(-k*t) ; N = N0*x ; xd = 1 - x ; k = log(2)/T ; tau = 1/k
+N0:nucleos_iniciales:+:Cantidad al principio (núcleos, masa o actividad)::N_0 ; N:nucleos:+:Cantidad que queda: ; x:fraccion_que_queda:1:Fracción que queda: ; xd:fraccion_perdida:1:Fracción que ya se ha desintegrado::x_d ; t:tiempo_s:+:Tiempo:s ; T:semivida_s:+:Periodo de semidesintegración:s:T_{1/2} ; k:constante_radiactiva_1_s:+:Constante radiactiva:1/s:\\lambda ; tau:vida_media_s:+:Vida media:s:\\tau ; n:semividas_que_pasan:+:Semividas que han pasado::n
+x = exp(-k*t) ; N = N0*x ; xd = 1 - x ; k = log(2)/T ; tau = 1/k ; x = 2**(-n) ; t = n*T
 > x=0.25 T=1.808e11 |
 # actividad | Actividad de una muestra radiactiva
 A:actividad_Bq:+:Actividad:Bq ; N:nucleos:+:Número de núcleos: ; m:masa_kg:+:Masa del isótopo:kg ; Mm:masa_molar_g_mol:+:Masa molar:g/mol:M ; T:semivida_s:+:Periodo de semidesintegración:s:T_{1/2} ; k:constante_radiactiva_1_s:+:Constante radiactiva:1/s:\\lambda ; tau:vida_media_s:+:Vida media:s:\\tau ; V:volumen_m3:+:Volumen en el que está repartida:m³ ; a:actividad_por_volumen_Bq_m3:+:Actividad por metro cúbico:Bq/m³:a ; mp:masa_del_paciente_kg:+:Masa del cuerpo que la recibe:kg:m_p ; D:actividad_por_kilo_Bq_kg:+:Actividad por kilo de ese cuerpo:Bq/kg:a_p
@@ -450,7 +451,7 @@ def _letra(texto: str) -> Letra:
 @lru_cache(maxsize=1)
 def temas() -> dict[str, Tema]:
     out = {}
-    for trozo in (_LISTA.strip() + "\n" + SITUACIONES.strip() + "\n" + EXAMEN.strip() + "\n" + ENERGIA.strip() + "\n" + GIRO_Y_EQUILIBRIO.strip() + "\n" + PERSECUCIONES_Y_EMPUJES.strip()).replace("{g}", _G).strip().split("\n# "):
+    for trozo in (_LISTA.strip() + "\n" + SITUACIONES.strip() + "\n" + EXAMEN.strip() + "\n" + ENERGIA.strip() + "\n" + GIRO_Y_EQUILIBRIO.strip() + "\n" + PERSECUCIONES_Y_EMPUJES.strip() + "\n" + CASA_Y_VIAJES.strip()).replace("{g}", _G).strip().split("\n# "):
         cabeza, letras, formulas, ejemplo = trozo.removeprefix("# ").strip().split("\n")
         ident, titulo = (x.strip() for x in cabeza.split("|"))
         datos, _, supone = ejemplo.removeprefix(">").partition("|")
