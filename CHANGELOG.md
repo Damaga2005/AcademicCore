@@ -2,6 +2,17 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- Matemáticas, comparado con sympy y mpmath en funciones y matrices al azar (`tests/test_math_against_sympy.py`): derivadas, integrales, límites, ecuaciones,
+  inecuaciones, ecuaciones diferenciales, series y matrices coinciden siempre que la app da resultado. Lo que falló y se ha corregido, en primitivas: las sumas
+  en que cada término pide un método distinto y las de raíces de lo mismo (`1/(√x + ∛x)`, `√((1+x)/(3−x))`) se rechazaban; `x·arcsen x`, `x²/√(1−x²)` y
+  parecidas llevaban un arcotangente que da un salto en el 0; y se decía «Discrepa» de primitivas buenas si la función solo existe en un trozo pequeño.
+  `e^A` sale con decimales cuando los autovalores no tienen forma exacta.
+- Matemáticas, enunciados: el límite se puede decir en cualquier orden («límite cuando x tiende a 0 de sen(x)/x», «¿hacia qué tiende (2n+1)/(n+3)?»); leyes de
+  probabilidad por su nombre (`math_phrases_named_laws.py`: t de Student, χ², F, hipergeométrica, gamma, beta, Weibull, Rayleigh, Z…), con probabilidad,
+  cuantil o «k tal que», comprobadas con scipy (`tests/test_math_named_laws.py`). Con dos preguntas se contestan las dos: antes se callaba la segunda.
+- Matemáticas, estadística: contrastes que comparan grupos (`contraste_de_grupos.py`): dos medias (σ conocidas, varianzas iguales o Welch), datos
+  emparejados, dos varianzas, dos proporciones y ANOVA de un factor. Coinciden con scipy en 100 sorteos (`tests/test_math_comparing_groups.py`). Se piden con sus datos
+  o con una frase («¿hay diferencia entre […] y […]?»). A la vista, también, seis intervalos de confianza que el motor ya sabía y no salían en la lista.
 - Gráficas de la app: las marcas de los ejes van en números redondos (antes, el rango partido en cuatro: «161,8») y no se montan unas con otras en pantallas estrechas; en los ejes logarítmicos, por décadas.
 - Control, «Variables de estado»: tarjeta «Otras formas de escribirlo» (canónicas, modal o de Jordan, las cuatro partes de Kalman si algo no se controla o no
   se ve, y la prueba de Lyapunov), sistema muestreado con periodo a elegir, y «Al documento…», que faltaba.

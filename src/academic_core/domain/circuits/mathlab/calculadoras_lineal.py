@@ -10,6 +10,7 @@ Incluye: Operaciones registradas en el contrato: lineal, matriz, teorema_lineal.
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import calculadoras_matrices_letras
@@ -31,7 +32,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_vectores_matrices import
 )
 from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.errors import ValidationError
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 def _det_simbolico(M: list[list[mx.Expr]]) -> mx.Expr:
@@ -263,6 +264,12 @@ def _propiedades(peticion: C.Peticion, e: dict) -> C.Resultado:
     return _finalizar(peticion, trace, propiedades_matriz.propiedades(A, pide), aproximado=None, sello=V.Seal(V.VERIFIED, "comparando elemento a elemento", "cuenta exacta, con fracciones"))
 
 
+def _diez_cifras(x: Decimal) -> str:
+    m, _, k = f"{x:.9e}".partition("e") if not -5 <= x.adjusted() <= 9 else (f"{x:.10g}", "", "")
+    m = m.rstrip("0").rstrip(".") if "." in m else m
+    return (m + (f"·10^{int(k)}" if k else "")).replace(".", ",").replace("-", "−")
+
+
 def _medidas(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
     """``{"calculo": "exponencial", "matriz": [[0, 1], [-1, 0]], "t": "t"}`` (sin t, e^A), ``norma`` y ``condicion``."""
     from academic_core.domain.circuits.mathlab import exponencial_matriz
@@ -279,7 +286,15 @@ def _medidas(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
         except (ValueError, ZeroDivisionError):
             raise C.error("BAD_INPUT", f"«{t}» tiene que ser una letra o un número") from None
         trace.metodo("lineal.exponencial", "Se parte la matriz en un trozo por cada autovalor", why="en cada trozo la exponencial es la de un número, por un polinomio si el autovalor se repite")
-        filas = exponencial_matriz.exponencial(A, valor, trace)
+        try:
+            filas = exponencial_matriz.exponencial(A, valor, trace)
+        except UnsupportedError:
+            if letra:
+                raise
+            numeros = exponencial_matriz.con_decimales(A, valor.value, trace)
+            grande = max(abs(x) for f in numeros for x in f)
+            texto = "[" + "; ".join(" ".join("0" if abs(x) < grande * Decimal("1e-14") else _diez_cifras(x) for x in f) for f in numeros) + "]"
+            return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(V.NUMERIC_ONLY, "sumando la serie de dos maneras", "sin forma exacta sencilla: con diez cifras"))
         texto = "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in filas) + "]"
         return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(V.VERIFIED, "sumando la serie de la exponencial", "coincide con decimales"))
     trace.metodo(f"lineal.{calculo}", "Se mide cuánto alarga la matriz los vectores", why="hay varias maneras de medirlo y dan números distintos: hay que decir cuál se usa")

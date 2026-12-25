@@ -234,10 +234,13 @@ def comprueba(primitiva: expresiones_ast.Expr, integrando: expresiones_ast.Expr,
 
     malos, buenos = 0, 0
     letras = sorted((mvexpr_walk.variables(primitiva) | mvexpr_walk.variables(integrando)) - {x})
-    for i, p in enumerate(V.sample_values(count=24)):
+    puntos = V.sample_values(count=24)
+    for i, p in enumerate(puntos + [p * k for k in (0.1, 0.01, 25.0) for p in puntos]):
+        if i >= len(puntos) and buenos + malos >= 4:         # lo demás, solo si la función vive en un trozo pequeño o lejos del 0: √(4 − 9x²), ln(x − 20)
+            break
         # los parámetros, positivos y distintos en cada punto
         fijos = {n: 0.4 + (0.37 * (i + 1) * (j + 1)) % 1.9 for j, n in enumerate(letras)}
-        h = 1e-6 * max(1.0, abs(p))
+        h = 1e-6 * (max(1.0, abs(p)) if i < len(puntos) else abs(p))
         try:
             a = mvexpr_evaluacion_especiales.valor_real(primitiva, {**fijos, x: p + h})
             b = mvexpr_evaluacion_especiales.valor_real(primitiva, {**fijos, x: p - h})

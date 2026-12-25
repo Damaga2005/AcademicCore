@@ -23,12 +23,14 @@ from academic_core.application.math_phrases_physics import physics
 from academic_core.application.math_phrases_subspaces import subspaces
 from academic_core.application.math_phrases_chance_in_short import bayes_symbols, chance_in_short
 from academic_core.application.math_phrases_classic_problems import classic_problems
+from academic_core.application.math_phrases_comparing_groups import comparing_groups
 from academic_core.application.math_phrases_conics import conics
 from academic_core.application.math_phrases_equations_of_change import equations_of_change
 from academic_core.application.math_phrases_logic_and_graphs import logic_and_graphs
 from academic_core.application.math_phrases_statistics import statistics
 from academic_core.application.math_phrases_matrices import named_matrices
 from academic_core.application.math_phrases_named_geometry import named_objects
+from academic_core.application.math_phrases_named_laws import named_law
 from academic_core.application.math_phrases import asked, boundary, phrases, readable, system
 from academic_core.application.math_phrases_vectors import by_hand
 from academic_core.application.math_phrases_base import Guess, letters as _letters
@@ -188,7 +190,26 @@ def _integral(t: str) -> list[Guess]:
     return [Guess("primitiva", {"expr": expr, "var": var}, "Una integral sin límites")]
 
 
+def _limit_in_order(t: str) -> str:
+    """«límite cuando x tiende a 0 de sen(x)/x», «¿a qué tiende (2n+1)/n?» y parecidas, dichas como «límite de … cuando …»."""
+    t = re.sub(r"\s+", " ", t).strip(" ¿?.")
+    t = re.sub(r"\bse (?:acerca|aproxima|va acercando) a(?=l? )", "tiende a", t, flags=re.IGNORECASE)
+    t = re.sub(r"\b(?:m[aá]s|\+) ?(?:infinito|∞)", "infinito", t, flags=re.IGNORECASE)
+    t = re.sub(r"\bmenos (?:infinito|∞)", "-infinito", t, flags=re.IGNORECASE)
+    if m := re.fullmatch(r"(?:hacia|a) (?:qu[eé]|d[oó]nde|cu[aá]nto)(?: valor| n[uú]mero)? tiende (?:la (?:sucesi[oó]n|funci[oó]n|expresi[oó]n) )?(.+)", t, re.IGNORECASE):
+        return f"límite de {m[1]}"
+    if m := re.fullmatch(r"(?:(?:cu[aá]nto vale|calcula|halla|qu[eé] pasa con|qu[eé] le pasa a|el valor de|(?=[^a-z]*[a-z(][^ ]*[(^/+-])) ?)(.+? (?:cuando|si) [a-z] ?(?:→|tiende a) ?[^ ]+(?: por la (?:derecha|izquierda))?)", t, re.IGNORECASE):
+        return m[1] if re.match(r"(?:el )?l[ií]m", m[1], re.IGNORECASE) else f"límite de {m[1]}"
+    side = r"(?: por la (derecha|izquierda))?"
+    m = re.fullmatch(rf"(?:.*?\b)?l[ií]m(?:ite)?s?(?: lateral)?{side},? (?:cuando|si|para|en|con) ([a-z]) ?(?:→|->|tiende a|=|vale|es) ?([-+]?[\w./∞]+)( ?\^?[+-])?{side},? (?:del? |para )?(?:la funci[oó]n )?(.+)", t, re.IGNORECASE)
+    if not m:
+        return t
+    where = m[1] or m[5]
+    return f"límite de {m[6]} cuando {m[2]} tiende a {m[3]}{(m[4] or '').strip(' ^')}" + (f" por la {where}" if where else "")
+
+
 def _limit(t: str) -> list[Guess]:
+    t = _limit_in_order(t)
     if m := re.match(r"(l[ií]m\w*)\s+por la (derecha|izquierda)\s+(.+)$", t, re.IGNORECASE):       # el lado, detrás: es como lo lee lo que sigue
         t = f"{m[1]} {m[3]} por la {m[2]}"
     m = re.search(r"(?:lim\w*|l[ií]m\w*)\s*_?\s*\(?\s*([a-z])\s*(?:→|tiende a)\s*([-+]?[\w./∞]+)(\s*\^?\s*[+-])?\s*\)?\s*(.+)$", t, re.IGNORECASE)
@@ -395,6 +416,10 @@ def detect(text: str) -> list[Guess]:
         found = _asked_first(_any_order(text) or vat(text) or backwards(text), " ".join(plain(text).split()))
     except (ArithmeticError, ValueError):                     # «el 1/0 %», «2² oros», una llave sin cerrar: el dato no es un número, y no se adivina
         found = []
+    if (not found or found[0].op != "variable_aleatoria" or "%" in text or text.count("(") > 1) and (law := named_law(text)) and (len(law) > 1 or not found or found[0].op != "variable_aleatoria" or "%" in text):
+        found = law
+    if groups := comparing_groups(text):
+        found = groups
     if found and _PART.match(found[0].why):
         return found
     each = [(p.label, detect(p.text)) for p in parts(text)]      # cada apartado aparte: que uno no se entienda no esconde los demás
@@ -522,7 +547,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         return []
     if "∫" in t or re.search(r"\b(?:integral|integra|integrar|primitiva|antiderivada)\b", low):
         return _integral(t)
-    if re.search(r"\blim(?:ite)?\b|lim_", low):
+    if re.search(r"\blim(?:ite)?s?\b|lim_|\btiende\b|\bse (?:acerca|aproxima) a\b", low) or "→" in t:
         found = _limit(t)
         if found:
             return found

@@ -27,6 +27,7 @@ import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import contraste_de_grupos
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import probabilidad_base
@@ -342,7 +343,7 @@ def _ic_varianza(e, nivel, trace, semilla) -> Intervalo:
     sim = _cobertura(cubre, nivel, semilla) if n <= 400 else None
     I = Intervalo("la varianza σ²", float(s2), lo, hi, nivel, {"χ²_inf": qa, "χ²_sup": qb},
                   formula, cobertura=sim)
-    I.extra["desviacion"] = (math.sqrt(lo), math.sqrt(hi))
+    I.extra["desviación típica"] = (math.sqrt(lo), math.sqrt(hi))
     return I
 
 
@@ -499,7 +500,7 @@ def _ic_cociente_varianzas(e: dict, nivel: Fraction, trace: Trace) -> Intervalo:
     formula = f"[(s₁²/s₂²)/F_(1−α/2), (s₁²/s₂²)/F_(α/2)] con F = {q_sup:.6g} y {q_inf:.6g}"
     trace.regla("ic.cociente_var_res", f"{formula} = [{lo:.6g}, {hi:.6g}]")
     I = Intervalo("σ₁² / σ₂²", ratio, lo, hi, nivel, {"F_inf": q_inf, "F_sup": q_sup, "d1": d1, "d2": d2}, formula)
-    I.extra["desviacion_ratio"] = (math.sqrt(lo), math.sqrt(hi))
+    I.extra["σ₁/σ₂"] = (math.sqrt(lo), math.sqrt(hi))
     return I
 
 
@@ -617,7 +618,7 @@ def otra_medida(pide: str, datos, d) -> str:
 
 
 def contraste(e: dict, trace: Trace | None = None) -> Contraste:
-    """``e["tipo"]`` ∈ media, proporcion, varianza, bondad, independencia;
+    """``e["tipo"]`` ∈ media, proporcion, varianza, bondad, independencia, y los que comparan grupos: dif_medias, pareadas, dos_varianzas, dif_proporciones, anova;
     ``alternativa`` ∈ distinta (bilateral), mayor, menor."""
     trace = trace if trace is not None else Trace()
     alfa = probabilidad_base.fraccion(e.get("alfa", "0.05"), "α")
@@ -626,6 +627,7 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
         raise _error("BAD_INPUT", "alternativa: distinta, mayor o menor")
     tipo = str(e.get("tipo", "media")).lower()
     simbolo = {"distinta": "≠", "mayor": ">", "menor": "<"}[alt]
+    detalle: dict = {}
     if tipo == "media":
         n, media, s2 = _resumen(e, trace)
         mu0 = probabilidad_base.fraccion(e["mu0"], "μ₀")
@@ -669,6 +671,9 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
                      why="población normal: la cuasivarianza escalada es χ²")
     elif tipo in ("bondad", "independencia"):
         return _chi2_tabla(e, tipo, alfa, trace)
+    elif tipo in contraste_de_grupos.TIPOS:
+        q = contraste_de_grupos.plantea(e, tipo, alt, trace)
+        nombre, t, d, ley, alt, detalle = q.nombre, q.estadistico, q.distribucion, q.ley, q.alternativa, q.detalle
     else:
         raise _error("BAD_INPUT", f"contraste «{tipo}» no reconocido")
     p, pq = _p_valor(d, t, alt)
@@ -694,7 +699,7 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
     trace.regla("contraste.decision", f"p = {p:.6g} {'<' if rechaza else '≥'} α = {alfa}: "
                                       f"{'se rechaza' if rechaza else 'no se rechaza'} H₀",
                 why="el p-valor es la probabilidad, bajo H₀, de un estadístico tan extremo o más")
-    return Contraste(nombre, t, ley, p, crit, rechaza, alfa, alt)
+    return Contraste(nombre, t, ley, p, crit, rechaza, alfa, alt, detalle)
 
 
 def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:

@@ -141,7 +141,7 @@ def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
     F = primitivas_sustitucion.sin_constante(primitivas_sustitucion.sin_raiz_del_cuadrado(F, f, var), var)
     ok, detalle = primitivas_sustitucion.comprueba(F, f, var)
     trace.verificacion("primitiva.derivada", detalle)
-    sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT, "derivando la primitiva", detalle)
+    sello = V.Seal(V.VERIFIED if ok else V.DISCREPANT if "falla" in detalle else V.NUMERIC_ONLY, "derivando la primitiva", detalle)
     grafica = _grafica_primitiva(f, F, var) if F is not None else None
     return _finalizar(peticion, trace, F, aproximado=None, sello=sello, grafica=grafica, avisos=avisos)
 

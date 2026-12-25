@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import math
+from decimal import Decimal, localcontext
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import autovalores_exactos, mvexpr_evaluacion_especiales, mvexpr_presentacion, valores_exactos
@@ -96,7 +97,7 @@ def exponencial(a: Matriz, t: A.Expr, trace: Trace) -> list[list[A.Expr]]:
     p = autovalores_exactos.polinomio_caracteristico(a, trace)
     factores = _factores_q(p)[1]
     if any(len(f) > 3 or len(f) == 3 and m > 1 for f, m in factores):
-        raise UnsupportedError("UNSUPPORTED: algún autovalor sale de una ecuación de grado tres o más, o es complejo o irracional y se repite: sin forma exacta sencilla")
+        raise UnsupportedError("UNSUPPORTED: algún autovalor sale de una ecuación de grado tres o más, o es complejo o irracional y se repite: sin forma exacta sencilla (con t puesto en números sale con decimales)")
     entero = [Fraction(1)]
     for f, m in factores:
         for _ in range(m):
@@ -130,6 +131,39 @@ def exponencial(a: Matriz, t: A.Expr, trace: Trace) -> list[list[A.Expr]]:
     out = [[_casilla(trozos, i, j, t) for j in range(n)] for i in range(n)]
     _comprueba(a, out, t, trace)
     return out
+
+
+def con_decimales(a: Matriz, t: Fraction, trace: Trace) -> list[list[Decimal]]:
+    """e^{A·t} sin forma exacta: la serie con 60 cifras, partiendo la matriz de dos maneras; se dan diez cifras solo si las dos coinciden en quince."""
+    n = len(a)
+    if any(len(f) != n for f in a):
+        raise ValidationError("BAD_INPUT: la matriz tiene que ser cuadrada")
+    tamano = max(sum(abs(x * t) for x in f) for f in a)
+    if n > 5 or tamano > 200:
+        raise UnsupportedError("UNSUPPORTED: la exponencial con decimales se da para matrices de hasta 5×5 y con números que no pasen de 200 por fila")
+
+    def por(x: list[list[Decimal]], y: list[list[Decimal]]) -> list[list[Decimal]]:
+        return [[sum((x[i][k] * y[k][j] for k in range(n)), Decimal(0)) for j in range(n)] for i in range(n)]
+
+    def serie(s: int) -> list[list[Decimal]]:
+        b = [[Decimal((x * t).numerator) / Decimal((x * t).denominator) / 2**s for x in f] for f in a]
+        paso = out = [[Decimal(i == j) for j in range(n)] for i in range(n)]
+        for k in range(1, 60):
+            paso = [[x / k for x in f] for f in por(paso, b)]
+            out = [[x + y for x, y in zip(f, g, strict=True)] for f, g in zip(out, paso, strict=True)]
+        for _ in range(s):
+            out = por(out, out)
+        return out
+    with localcontext() as ctx:
+        ctx.prec = 60
+        s = max(0, math.ceil(math.log2(max(1.0, float(tamano)))))
+        uno, otro = serie(s + 1), serie(s + 4)
+        mayor = max(abs(x) for f in uno for x in f)
+        if any(abs(x - y) > mayor * Decimal("1e-15") for f, g in zip(uno, otro, strict=True) for x, y in zip(f, g, strict=True)):
+            raise UnsupportedError("UNSUPPORTED: la serie de la exponencial no se asienta con esta matriz")
+    trace.regla("exponencial.serie", "Algún autovalor no tiene forma exacta sencilla: se suma I + At + (At)²/2! + (At)³/3! + …", why="partiendo antes la matriz entre 2ˢ y elevando al cuadrado s veces la serie se asienta enseguida")
+    trace.verificacion("exponencial.serie.dos_veces", "partiendo la matriz entre dos números distintos sale lo mismo")
+    return uno
 
 
 def _exp(v: Fraction, t: A.Expr) -> A.Expr | None:
@@ -263,4 +297,4 @@ def condicion(a: Matriz, trace: Trace) -> dict[str, str]:
     return {"Con la norma 2": _con_decimal(exacto, v * w), "Con la norma 1": str(_norma1(a) * _norma1(b)), "Con la norma ∞": str(_norma1(t(a)) * _norma1(t(b)))}
 
 
-__all__ = ["condicion", "exponencial", "normas"]
+__all__ = ["con_decimales", "condicion", "exponencial", "normas"]

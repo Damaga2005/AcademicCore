@@ -254,6 +254,14 @@ _LEYES = ("binomial", "poisson", "geometrica", "hipergeometrica", "normal", "exp
 # ---------------------------------------------------------------------------
 
 
+def _uno_menos(ex):
+    if isinstance(ex, Fraction):
+        return 1 - ex
+    from academic_core.domain.circuits.mathlab import expresiones_ast
+
+    return expresiones_ast.Sub(expresiones_ast.Num(Fraction(1)), ex) if isinstance(ex, expresiones_ast.Expr) else None
+
+
 def _valor_que_deja(d, busca: str, letra: str, trace: Trace) -> tuple[str, float]:
     """«P(X>k)=0.05» o «P(70-k<X<70+k)=0.95»: el k que lo cumple, comprobado midiendo el área."""
     import re
@@ -278,7 +286,7 @@ def _valor_que_deja(d, busca: str, letra: str, trace: Trace) -> tuple[str, float
     elif (dentro := re.fullmatch(rf"(.*?)-{letra}<X<(.*?)\+{letra}", suceso)) and dentro[1] == dentro[2]:
         centro = probabilidad_base.fraccion(dentro[1] or "0", "el centro")
         mu = d.media_f()
-        if d.titulo().split("(")[0].strip() != "normal" or mu is None or abs(float(mu) - float(centro)) > 1e-12:
+        if d.titulo().split("(")[0].strip() not in ("normal", "t", "t de Student") or mu is None or abs(float(mu) - float(centro)) > 1e-12:
             raise C.unsupported("el intervalo tiene que estar centrado en la media de una normal")
         k = d.cuantil(float((1 + p) / 2)) - float(centro)
         trace.regla("dist.busca", f"P(X < {centro} + {letra}) = {(1 + p) / 2}", why=f"fuera queda {1 - p}, la mitad a cada lado")
@@ -337,7 +345,8 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
     aproximado = None
     sombra = None
     if e.get("suceso"):
-        A, Bc = probabilidad_intervalos.lee_suceso(str(e["suceso"]))
+        fuera = re.fullmatch(r"P\(\|X\|(>=?|≥)([^|<>=]+)\)", re.sub(r"\s", "", str(e["suceso"])))      # |X| > a: lo contrario de quedarse dentro
+        A, Bc = probabilidad_intervalos.lee_suceso(f"P(|X|{'<=' if fuera[1] == '>' else '<'}{fuera[2]})" if fuera else str(e["suceso"]))
         I = A if Bc is None else A.interseca(Bc)
         valor, ex = probabilidad_intervalos.probabilidad_intervalo(d, I)
         if Bc is not None:
@@ -352,14 +361,17 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
         trace.regla("dist.suceso", f"P({I.texto()}) = {d.formula_F or d.formula}"
                     + (f" = {probabilidad_intervalos.texto_exacto(ex)}" if ex is not None else "") + f" ≈ {valor:.10g}")
         _segundo_camino_suceso(d, I, Bc, valor, trace, peticion.semilla)
+        if fuera:
+            trace.regla("dist.fuera", f"P(|X| {fuera[1]} {fuera[2]}) = 1 − {valor:.10g} = {1 - valor:.10g}", why="quedar fuera es lo contrario de quedar dentro")
+            valor, ex = 1 - valor, None if ex is None else _uno_menos(ex)
         texto = probabilidad_intervalos.texto_exacto(ex) if ex is not None and len(probabilidad_intervalos.texto_exacto(ex)) < 90 else None
         if texto and len(texto) > 34 and re.fullmatch(r"\d+/\d+", texto):         # una fracción de veinte cifras no dice nada: con decimales, y la exacta en los pasos
             texto = None
-        if texto is None and d.tabla and Bc is None and _forma_tabla(d, I):
+        if texto is None and not fuera and d.tabla and Bc is None and _forma_tabla(d, I):
             texto = f"{_forma_tabla(d, I)} ≈ {valor:.10g}"
         exacto[e["suceso"]] = texto or f"{valor:.10g}"
         aproximado = valor
-        if not d.discreta:
+        if not d.discreta and not fuera:
             lo_s = a if I.lo is None else max(a, float(I.lo))
             hi_s = b if I.hi is None else min(b, float(I.hi))
             sombra = _serie("área sombreada", d.densidad, lo_s, hi_s, 120)

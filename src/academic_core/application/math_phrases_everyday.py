@@ -241,7 +241,7 @@ RULES = (
     (rf"(?:el )?(?P<p>{_N})\s*(?:%|por ciento)\s+del?\s+(?P<a>{_N})\s*(?:%|por ciento)", _made("{p}*{a}/10000", "Un tanto por ciento de otro; en tanto por ciento, 100 veces esto")),
     (r"(?:los )?polos\s+(?:de |del? la funcion )?(?P<f>.+)", _poles),
     (r"(?:producto|productorio)\s+(?:de )?(?P<f>.+?)\s+(?:de|desde|con|para)\s+(?:(?P<v>[a-z])\s*(?:=|de)\s*)?(?P<a>\d+)\s+(?:a|hasta)\s+(?P<b>\d+)", _product),
-    (r"(?P<f>[^=]*[a-z][^=]*?)\s+(?:factoriza(?:do|r)?|en factores)", lambda g: [Guess("factorizar", {"expr": body(g["f"]), "var": var(g["f"])}, "Una factorización")]),
+    (r"(?!descompon)(?P<f>[^=]*[a-z][^=]*?)\s+(?:factoriza(?:do|r)?|en factores)", lambda g: [Guess("factorizar", {"expr": body(g["f"]), "var": var(g["f"])}, "Una factorización")]),
     (rf"(?:la )?media ponderada\s+(?:de )?(?P<xs>{_LIST})\s*,?\s+(?:con|y)\s+(?P<how>pesos|frecuencias)\s+(?P<ws>{_LIST})", _weighted),
     (rf"(?:la )?(?:media|desviacion tipica|varianza|estadistica|mediana)\s+(?:de )?(?:los datos |los valores )?(?P<xs>{_LIST})\s*,?\s+(?:con|y)\s+(?P<how>pesos|frecuencias)\s+(?P<ws>{_LIST})", _weighted),
     (rf"(?:la )?covarianza\s+(?:de |entre )?(?:los puntos )?(?P<ps>{VEC}(?:\s*(?:,|;|y)?\s*{VEC})+)", _pairs("covarianza", "La covarianza de unos pares de datos")),

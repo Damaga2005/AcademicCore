@@ -154,6 +154,28 @@ def _exponencial_compleja(f: mx.Expr, var: str, trace: Trace, _profundidad: int)
     return F
 
 
+def _termino_a_termino(f: mx.Expr, var: str, trace: Trace, profundidad: int) -> mx.Expr | None:
+    """x²·sen x + x²·arctan x: a cada sumando le sirve un método distinto, así que se integran por separado."""
+    terminos = []
+
+    def aplana(n: mx.Expr, signo: int) -> None:
+        if isinstance(n, (mx.Add, mx.Sub)):
+            aplana(n.left, signo)
+            aplana(n.right, signo if isinstance(n, mx.Add) else -signo)
+        elif isinstance(n, mx.Neg):
+            aplana(n.arg, -signo)
+        else:
+            terminos.append((n, signo))
+    aplana(f, 1)
+    if len(terminos) < 2:
+        return None
+    total: mx.Expr | None = None
+    for n, signo in terminos:
+        F = primitiva(n, var, trace, profundidad + 1)
+        total = (F if signo > 0 else mx.Neg(F)) if total is None else (mx.Add if signo > 0 else mx.Sub)(total, F)
+    return total
+
+
 def cuadrado_desarrollado(f: mx.Expr, var: str) -> mx.Expr | None:
     """(3 + 4·sen t)² → 9 + 24·sen t + 16·sen² t, si dentro hay senos, cosenos o exponenciales; si no, None."""
     from academic_core.domain.circuits.mathlab import mvexpr_walk
@@ -238,9 +260,10 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
                         why=porque)
             trace.verificacion("integral.serie_ei.derivada", detalle)
             return F
-    from academic_core.domain.circuits.mathlab import primitiva_con_raiz_de_segundo_grado, primitiva_con_tangente
+    from academic_core.domain.circuits.mathlab import primitiva_con_raices_de_lo_mismo, primitiva_con_raiz_de_segundo_grado, primitiva_con_tangente
 
-    for nombre, estrategia in (("raiz_de_segundo_grado", primitiva_con_raiz_de_segundo_grado.primitiva), ("tangente", primitiva_con_tangente.primitiva), ("raiz_tan", _raiz_tan), ("especial", _especial),
+    a_saltos = None
+    for nombre, estrategia in (("raiz_de_segundo_grado", primitiva_con_raiz_de_segundo_grado.primitiva), ("tangente", primitiva_con_tangente.primitiva), ("raiz_tan", _raiz_tan), ("especial", _especial), ("suma", _termino_a_termino), ("raices_de_lo_mismo", primitiva_con_raices_de_lo_mismo.primitiva),
                                ("cambio", _cambio),
                                ("trigonometrica", _trigonometrica), ("partes", _partes),
                                ("exponencial_compleja", _exponencial_compleja)):
@@ -255,12 +278,21 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
         if F is not None:
             F = _limpio(F)
             if comprueba(F, f, var):
+                if _da_un_salto(F, f, var):                  # vale a cada lado del 0, pero no para cruzarlo: se busca otra
+                    a_saltos = a_saltos or (F, t)
+                    continue
                 for paso in t:
                     trace.steps.append(paso)
                 trace.regla("integral.comprobada", f"∫ {mx.text(f)} d{var} = {mx.text(F)}",
                             why="comprobada derivando: F′ = f",
                             latex=LX.integral_igual(f, var, F))
                 return F
+    if a_saltos is not None:
+        F, t = a_saltos
+        trace.steps.extend(t)
+        trace.regla("integral.comprobada", f"∫ {mx.text(f)} d{var} = {mx.text(F)}", why=f"comprobada derivando: F′ = f. Vale a cada lado de {var} = 0, pero da un salto al cruzarlo",
+                    latex=LX.integral_igual(f, var, F))
+        return F
     raise _no(f"sin primitiva de {mx.text(f)} en d{var}")
 
 
@@ -487,6 +519,56 @@ def _inversa(g: mx.Expr, var: str, U: mx.Expr) -> list[mx.Expr]:
     return out
 
 
+def _da_un_salto(F: mx.Expr, f: mx.Expr, var: str) -> bool:
+    """La primitiva de una función continua es continua. El cambio u = 1/x da a veces arctan(1/x), que salta en el 0 aunque f no lo haga."""
+    otras = {n: 0.7 + 0.31 * i for i, n in enumerate(sorted(mx.variables(f) | mx.variables(F)))}
+    try:
+        en_0 = mx.valor_real(f, {**otras, var: 0.0})
+        antes, despues = (mx.valor_real(F, {**otras, var: p}) for p in (-1e-7, 1e-7))
+    except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+        return False
+    return None not in (en_0, antes, despues) and abs(despues - antes) > 1e-4 * (1 + abs(en_0))
+
+
+def _arcsen_donde_se_puede(F: mx.Expr, var: str) -> mx.Expr:
+    """arctan(√(c − x²)/x) → −arcsen(x/√c): tienen la misma derivada, y el arcoseno no salta en el 0."""
+    from dataclasses import fields, replace
+
+    from academic_core.domain.circuits.mathlab.impropias_exactas import _coeficientes
+    from academic_core.domain.circuits.mathlab.valores_exactos import en_corto
+
+    x = mx.Sym(var)
+
+    def arcsen(arg: mx.Expr) -> mx.Expr | None:
+        if not any(isinstance(n, mx.Root) for n in _partes_de(arg)):
+            return None
+        p = _coeficientes(_limpio(mx.Mul(mx.Pow(arg, mx.Num(2)), mx.Pow(x, mx.Num(2)))), var)
+        if not p or len(p) != 3 or p[1] or p[2] != -1 or p[0] <= 0:
+            return None
+        en = mx.valor_real(arg, {var: 0.5 * float(p[0]) ** 0.5})
+        G = mx.Call("asin", (_limpio(mx.Div(x, en_corto(mx.Root(2, mx.Num(p[0]))))),))
+        return None if en is None else mx.Neg(G) if en > 0 else G
+
+    def cambia(e: mx.Expr) -> mx.Expr:
+        if isinstance(e, mx.Call) and e.name == "atan" and (G := arcsen(e.args[0])) is not None:
+            return G
+        nuevos = {}
+        for c in fields(e):
+            v = getattr(e, c.name)
+            nuevos[c.name] = cambia(v) if isinstance(v, mx.Expr) else tuple(cambia(a) if isinstance(a, mx.Expr) else a for a in v) if isinstance(v, tuple) else v
+        return replace(e, **nuevos)
+    try:
+        return cambia(F)
+    except (UnsupportedError, ValidationError, ZeroDivisionError, ValueError, TypeError):
+        return F
+
+
+def _partes_de(e: mx.Expr):
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
+
+    return mvexpr_walk._walk(e)
+
+
 def _cambio(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
     """Primero se preparan todos los cambios que dejan una integral solo en u; se
     prueban de la más corta a la más larga, cada uno con su parte del tiempo."""
@@ -525,6 +607,9 @@ def _cambio(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
         F = _limpio(_raices_positivas(mx.substitute(FU, U, g), var))
         if not comprueba(F, f, var):
             continue
+        G = _arcsen_donde_se_puede(F, var)
+        if G != F and comprueba(G, f, var):
+            F = _limpio(G)
         trace.regla("integral.cambio", f"u = {mx.text(g)}, du = {mx.text(dg)} d{var}: "
                     f"∫ {mx.text(H)} du = {mx.text(FU)}",
                     why="la expresión es H(g(x))·g′(x): se integra en u y se deshace",

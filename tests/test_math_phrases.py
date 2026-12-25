@@ -164,3 +164,17 @@ def test_more_exam_wordings(text, answer):
 @pytest.mark.parametrize("text", ["x'=x*y; y'=x", "x'=x+y+1; y'=x", "x' = y; y' = x; x(0) = 1"])
 def test_a_system_that_does_not_fit_is_not_half_read(text):
     assert all(g.op != "edo" or g.entry.get("calculo") != "sistema" for g in D.detect(text) if isinstance(g.entry, dict))
+
+
+def test_limits_said_in_any_order():
+    for text, want in {
+        "límite cuando x tiende a 0 de sin(3x)/x": ("sin(3x)/x", "x", "0", None), "calcula el límite cuando x tiende a infinito de (2x+1)/(x-3)": ("(2x+1)/(x-3)", "x", "oo", None),
+        "límite por la izquierda cuando x tiende a 1 de 1/(x-1)": ("1/(x-1)", "x", "1", "-"), "límite cuando x tiende a 1 por la derecha de 1/(x-1)": ("1/(x-1)", "x", "1", "+"),
+        "limite en x=2 de (x^2-4)/(x-2)": ("(x^2-4)/(x-2)", "x", "2", None), "límite de (x^2-1)/(x-1) cuando x se acerca a 1": ("(x^2-1)/(x-1)", "x", "1", None),
+        "¿hacia qué tiende (2n+1)/(n+3)?": ("(2n+1)/(n+3)", "n", "oo", None), "límite cuando x tiende a menos infinito de e^x": ("e^x", "x", "-oo", None),
+        "cuánto vale (x^2-1)/(x-1) cuando x se acerca a 1": ("(x^2-1)/(x-1)", "x", "1", None), "límite cuando x tiende a 0+ de ln(x)": ("ln(x)", "x", "0", "+"),
+    }.items():
+        (g, *_rest) = D.detect(text)
+        assert (g.op, g.entry["expr"], g.entry["var"], g.entry["punto"], g.entry.get("lado")) == ("limite", *want), text
+    for text in ("límite elástico de un muelle", "la temperatura tiende a 20 grados", "x→0", "límite de velocidad 120 km/h"):
+        assert not [g for g in D.detect(text) if g.op == "limite"], text

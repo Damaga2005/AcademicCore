@@ -71,6 +71,10 @@ def lee_suceso(texto: str) -> tuple[Intervalo, Intervalo | None]:
         t = t.replace(a, b)
     if t[:2].upper() == "P(" and t.endswith(")"):
         t = t[2:-1]
+    import re
+
+    if m := re.fullmatch(r"\|([A-Za-z])\|(<|≤)([^<>≤≥=|]+)", t):       # |X| < a es −a < X < a
+        t = f"{str(-fraccion(m[3], 'el extremo'))}{m[2]}{m[1]}{m[2]}{m[3]}"
     if "|" in t:
         a, b = t.split("|", 1)
         return _un_suceso(a), _un_suceso(b)

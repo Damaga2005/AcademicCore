@@ -53,7 +53,7 @@ def primitiva(f: mx.Expr, var: str, trace: Trace, _profundidad: int = 0) -> mx.E
     if not q or len(q) != 3 or not p or not k or len(k) != 1 or not any(p):
         raise no
     p = [c / k[0] for c in p]
-    if len(p) - 1 < (2 if lado > 0 else 3) or len(p) > _GRADO_MAX:         # los sencillos ya salen, y mejor escritos, por su cambio de variable
+    if len(p) - 1 < (2 if not q[1] else 1) or len(p) > _GRADO_MAX:         # x·√(x² + c) y x/√(x² + c) salen de un vistazo por su cambio de variable
         raise no
     if lado > 0:
         p = _producto(p, q)
