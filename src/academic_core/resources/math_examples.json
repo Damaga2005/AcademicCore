@@ -324,6 +324,7 @@
   ["Tres puntos", {"calculo": "tres_puntos", "A": [0, 0], "B": [4, 0], "C": [0, 3]}],
   ["Punto y recta", {"calculo": "punto_recta", "P": [1, 2], "recta": "3x + 4y = 1"}],
   ["Dos rectas", {"calculo": "dos_rectas", "recta": "y = 2x + 1", "recta2": "y = -x + 4"}],
+  ["Cuádrica", {"calculo": "cuadrica", "ecuacion": "x^2 + 2*y^2 - z^2 - 2*x = 3"}],
   ["Cónica", {"calculo": "conica", "ecuacion": "x^2/9 + y^2/4 = 1"}],
   ["Punto en polares", {"calculo": "coordenadas", "P": [1, "sqrt(3)"], "origen": "cartesianas", "sistema": "polares"}],
   ["Curva en polares", {"calculo": "coordenadas", "ecuacion": "x^2 + y^2 = 2*x", "origen": "cartesianas", "sistema": "polares"}],
@@ -726,7 +727,7 @@
   ["Desigualdad", {"calculo": "desigualdad", "f": "exp(x)", "g": "1+x", "a": 0, "b": 1}],
   ["¿Es un subespacio?", {"calculo": "subespacio", "conds": ["x+y"], "vars": ["x", "y"]}],
   ["Subespacio invariante", {"calculo": "invariante", "matriz": [[0, 1, 1], [1, 0, 1], [1, 1, 2]], "F": [[1, 1, 0], [0, 0, 1]]}],
-  ["Suma por inducción", {"calculo": "induccion", "igualdad": "n^2 = n^2", "var": "n", "base": 1, "termino": "2*n-1"}]
+  ["Suma por inducción", {"calculo": "induccion", "igualdad": "n^2", "var": "n", "base": 1, "termino": "2*n-1"}]
  ],
 "gestion_proyectos": [
   ["Ejemplo", {"calculo": "cpm", "actividades": [{"id": "A", "duracion": 2}]}]

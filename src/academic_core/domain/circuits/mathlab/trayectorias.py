@@ -153,6 +153,54 @@ def _sumandos(e: A.Expr, k: Fraction = Fraction(1)) -> list[tuple[Fraction, A.Ex
     return [(k, e)]
 
 
+def _enteros(e: A.Expr) -> A.Expr:
+    """(−1/2·x² + 1/2·y²)/(x·y) → (y² − x²)/(2·x·y): arriba y abajo, sin fracciones y empezando por lo que suma."""
+    if isinstance(e, (A.Add, A.Sub)):
+        return e
+    fs, numero = [], Fraction(1)
+    for f, k in _factores(e):
+        if isinstance(f, A.Num) and f.value:
+            numero *= f.value**k
+        else:
+            fs.append((f, k))
+    arriba, abajo = _producto([(f, k) for f, k in fs if k > 0]), _producto([(f, -k) for f, k in fs if k < 0])
+    partes = []
+    for t in (arriba, abajo):
+        if isinstance(t, A.Num):
+            partes.append((t.value, []))
+            continue
+        ks = _sumandos(t)
+        if isinstance(t, (A.Add, A.Sub)) and len(ks) != len(_terminos(t)):
+            return e                                        # con un número suelto se deja como está
+        m, d = lcm(*(k.denominator for k, _ in ks)), 0
+        d = gcd(*(int(k * m) for k, _ in ks))
+        partes.append((Fraction(d, m), sorted(((k * Fraction(m, d), u) for k, u in ks), key=lambda par: par[0] < 0)))
+    (ka, na), (kb, nb) = partes
+    if not ka or not kb:
+        return e
+    if na and all(k < 0 for k, _ in na):
+        ka, na = -ka, [(-k, u) for k, u in na]
+    if nb and all(k < 0 for k, _ in nb):
+        kb, nb = -kb, [(-k, u) for k, u in nb]
+    k = numero * ka / kb
+    if k < 0 and len(nb) > 1:
+        k, nb = -k, sorted(((-q, u) for q, u in nb), key=lambda par: par[0] < 0)
+    elif k < 0 and len(na) > 1:
+        k, na = -k, sorted(((-q, u) for q, u in na), key=lambda par: par[0] < 0)
+
+    def con(q: int, suma: A.Expr) -> A.Expr:
+        return suma if q == 1 else A.Num(Fraction(q)) if suma == A.Num(Fraction(1)) else A.Mul(A.Num(Fraction(q)), suma)
+    uno = A.Num(Fraction(1))
+    r: A.Expr = con(abs(k.numerator), _suma(na) if na else uno)
+    if nb or k.denominator != 1:
+        r = A.Div(r, con(k.denominator, _suma(nb) if nb else uno))
+    return A.Neg(r) if k < 0 else r
+
+
+def _terminos(e: A.Expr) -> list[A.Expr]:
+    return _terminos(e.left) + _terminos(e.right) if isinstance(e, (A.Add, A.Sub)) else [e]
+
+
 def _log_de(e: A.Expr) -> A.Expr | None:
     if isinstance(e, A.Call) and e.name in ("ln", "log") and len(e.args) == 1:
         u = e.args[0]
@@ -255,6 +303,13 @@ def _por_primer_orden(r: A.Expr, phi: A.Expr, x: str, y: str, K: str, polares: b
     return None if puntos is None else (re.sub(r"\bC\b", K, sol), puntos)
 
 
+def _escrita(e: A.Expr, x: str, y: str) -> str:
+    """El texto más limpio de los que valen lo mismo."""
+    mejor = _enteros(e)
+    pares = [(_vale(e, {x: a, y: b}), _vale(mejor, {x: a, y: b})) for a, b in _PUNTOS]
+    return _texto(mejor if all(u is not None and v is not None and abs(u - v) < 1e-9 * (1 + abs(u)) for u, v in pares) else e)
+
+
 def trayectorias_ortogonales(ecuacion: str, constante: str = "", coord: str = "cartesianas", var_x: str = "x", var_y: str = "y",
                              trace: Trace | None = None) -> ResultadoTrayectorias:
     trace = trace if trace is not None else Trace()
@@ -286,8 +341,9 @@ def trayectorias_ortogonales(ecuacion: str, constante: str = "", coord: str = "c
                                      V.Seal(V.VERIFIED, "una familia va en la dirección de un eje y la otra, en la del otro", ""))
     suya = _reduce(_limpio(A.Neg(A.Div(fx, fy))))
     r = _reduce(_limpio(A.Div(A.Mul(A.Pow(A.Sym(var_y), A.Num(Fraction(2))), fy), fx) if polares else A.Div(fy, fx)))
-    trace.regla("trayectorias.familia", f"La familia cumple {d} = {_texto(suya)}")
-    trace.regla("trayectorias.ortogonal", f"Las ortogonales cumplen {d} = {_texto(r)}",
+    suya_t, r_t = _escrita(suya, var_x, var_y), _escrita(r, var_x, var_y)
+    trace.regla("trayectorias.familia", f"La familia cumple {d} = {suya_t}")
+    trace.regla("trayectorias.ortogonal", f"Las ortogonales cumplen {d} = {r_t}",
                 why=f"en polares, la dirección perpendicular se tiene cambiando {d} por −{var_y}²/({d})" if polares else "la pendiente se cambia por su inversa con el signo contrario")
     hecho = None
     if (partes_r := _separa(r, var_x, var_y)) is not None:
@@ -306,16 +362,15 @@ def trayectorias_ortogonales(ecuacion: str, constante: str = "", coord: str = "c
         for psi_t, texto in _conocidas(var_x, var_y, polares, K):
             if (puntos := _cruce(phi, mvexpr_parser.parse(psi_t), var_x, var_y, polares)) is not None:
                 hecho = texto, puntos
-                trace.regla("trayectorias.integrada", f"Integrando queda {texto}")
+                trace.regla("trayectorias.integrada", f"Las curvas {texto} cumplen esa ecuación")
                 break
     if hecho is None:
         hecho = _por_primer_orden(r, phi, var_x, var_y, K, polares, trace)
     if hecho is None:
-        raise _no(f"las ortogonales cumplen {d} = {_texto(r)}, y esa ecuación no se ha sabido integrar")
+        raise _no(f"las ortogonales cumplen {d} = {r_t}, y esa ecuación no se ha sabido integrar")
     texto, puntos = hecho
-    trace.verificacion("trayectorias.angulo", f"En {len(puntos)} puntos, las dos curvas que pasan por ellos se cortan en ángulo recto")
-    return ResultadoTrayectorias(ecuacion, f"{d} = {_texto(suya)}", f"{d} = {_texto(r)}", texto, "polares" if polares else "cartesianas", puntos, trace,
-                                 V.Seal(V.VERIFIED, f"midiendo el ángulo de corte en {len(puntos)} puntos", "el producto de las pendientes es −1"))
+    return ResultadoTrayectorias(ecuacion, f"{d} = {suya_t}", f"{d} = {r_t}", texto, "polares" if polares else "cartesianas", puntos, trace,
+                                 V.Seal(V.VERIFIED, f"midiendo el ángulo de corte en {len(puntos)} puntos", "las dos curvas que pasan por cada uno se cortan en ángulo recto"))
 
 
 __all__ = ["ResultadoTrayectorias", "trayectorias_ortogonales"]

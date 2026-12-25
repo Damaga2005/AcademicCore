@@ -285,6 +285,13 @@ def _medidas(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
     return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.NUMERIC_ONLY if decimal else V.VERIFIED, "la norma 2, multiplicando muchas veces por Aᵀ·A" , "" if not decimal else "sin forma exacta sencilla: con decimales"))
 
 
+def _nombres_de(e: dict, n: int) -> list[str]:
+    nombres = e.get("incognitas")
+    if isinstance(nombres, list) and len(nombres) == n:
+        return [str(v) for v in nombres]
+    return list("xyz")[:n] if n <= 3 else [f"x{i}" for i in range(1, n + 1)]
+
+
 def _base_ortonormal(peticion: C.Peticion, e: dict) -> C.Resultado:
     """``{"calculo": "base_ortonormal", "vectores": [[1, 1, 0], [1, 0, 1]]}``: Gram y Schmidt, y cada vector dividido entre su módulo."""
     from academic_core.domain.circuits.mathlab import expresiones_ast as A
@@ -368,6 +375,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import teorema_cayley_hamilton
     from academic_core.domain.circuits.mathlab import teorema_diagonalizacion
     from academic_core.domain.circuits.mathlab import teorema_espectral
+    from academic_core.domain.circuits.mathlab import respuestas_de_teoremas
     from academic_core.domain.circuits.mathlab import teorema_gershgorin
     from academic_core.domain.circuits.mathlab import teorema_rango_nulidad
     from academic_core.domain.circuits.mathlab import teorema_rouche_capelli
@@ -650,7 +658,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
                               sello=V.Seal(V.VERIFIED, "en cada caso, con números, los rangos contados aparte coinciden y la solución cumple el sistema", ""))
         res_t = teorema_rouche_capelli.teorema_rouche_capelli(matriz, e["b"], parametros=e.get("parametros"), K=K)
         sello = _sello_teorema(trace, res_t, "clasificación y resolución Rouché-Capelli comprobada")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.rouche(res_t, _nombres_de(e, res_t.datos["incognitas"]), K), aproximado=None, sello=sello)
 
     elif calculo == "cayley_hamilton":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
@@ -658,7 +666,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «cayley_hamilton»")
         res_t = teorema_cayley_hamilton.teorema_cayley_hamilton(matriz, K=K)
         sello = _sello_teorema(trace, res_t, "anulación p(A) = 0 comprobada por Faddeev-LeVerrier")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.cayley(res_t, K), aproximado=None, sello=sello)
 
     elif calculo == "diagonalizacion":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
@@ -666,7 +674,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «diagonalizacion»")
         res_t = teorema_diagonalizacion.teorema_diagonalizacion(matriz, K=K)
         sello = _sello_teorema(trace, res_t, "condición espectral y subespacios propios comprobados")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.diagonalizacion(res_t, L.matriz(matriz, K), K), aproximado=None, sello=sello)
 
     elif calculo == "espectral":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
@@ -682,7 +690,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «rango_nulidad»")
         res_t = teorema_rango_nulidad.teorema_rango_nulidad(matriz, K=K)
         sello = _sello_teorema(trace, res_t, "igualdad de Sylvester rg(A) + null(A) = n comprobada")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.rango_nulidad(res_t, K), aproximado=None, sello=sello)
 
     elif calculo == "gershgorin":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
@@ -690,7 +698,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «gershgorin»")
         res_t = teorema_gershgorin.teorema_gershgorin(matriz)
         sello = _sello_teorema(trace, res_t, "círculos de Gershgorin y dominancia diagonal comprobados")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.gershgorin(res_t), aproximado=None, sello=sello)
 
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")

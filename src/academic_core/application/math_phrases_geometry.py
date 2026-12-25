@@ -62,6 +62,8 @@ def _two(g: dict) -> list[Guess]:
 
 
 def conic(equation: str) -> list[Guess]:
+    if re.search(r"(?<![a-zA-Z])z(?![a-zA-Z])", equation):
+        return [Guess("geometria", {"calculo": "cuadrica", "ecuacion": equation.strip()}, "Una cuádrica: qué superficie es")]
     return [Guess("geometria", {"calculo": "conica", "ecuacion": equation.strip()}, "Una cónica: qué es y sus elementos")]
 
 
@@ -83,6 +85,7 @@ RULES = (
     (r"(?P<what>(?:angulo|distancia|interseccion|corte|punto de corte|posicion(?: relativa)?|recta comun)\s*(?:de |entre )*(?:las |los )?(?:rectas|planos))\s*:?\s*(?P<r>[^=]+=[^=]+?)\s*(?:,|;|\by\b|\be\b)\s+(?P<s>[^=]+=[^=]+)", _two),
     (rf"(?P<all>(?:(?:focos?|vertices?|excentricidad|asintotas|semiejes|ejes|centro(?: y radio)?|radio|directriz|elementos|identifica|clasifica|estudia|estudio)\s*(?:,\s*|y |e )?(?:de |del |la |el |los |las )*)+(?:{_CONIC}\s*(?:de ecuacion )?)?:?\s*(?P<e>[^=]*\by\b[^=]*=[^=]+|[^=]*y\^?2[^=]*=[^=]+|[^=]+=[^=]*y[^=]*))", _conic),
     (rf"(?P<all>{_CONIC}\s*(?:de ecuacion )?:?\s*{_E})", _conic),
+    (rf"(?:(?:que |cual )?(?:tipo de )?|clasifica |identifica |estudia |di que |el tipo de )?(?:la |es la |una )?(?:cuadrica|superficie)\s*(?:es |representa |de ecuacion |dada por |tiene por ecuacion )*(?:la )?:?\s*{_E}", lambda g: [Guess("geometria", {"calculo": "cuadrica", "ecuacion": g["e"].strip(" ¿?")}, "Una cuádrica: qué superficie es")]),
 )
 
 __all__ = ["RULES", "conic"]

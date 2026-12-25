@@ -97,14 +97,13 @@ def test_cuadrica_clasifica():
         "tipo"].startswith("hiperboloide de una hoja")
     assert vectorial_cuadricas.cuadrica([[1, 0, 0], [0, 1, 0], [0, 0, 0]], [0, 0, -1], 0)[
         "tipo"] == "paraboloide elíptico"
-    assert vectorial_cuadricas.cuadrica([[4, 0, 0], [0, 1, 0], [0, 0, 0]])["tipo"].startswith(
-        "cilindro elíptico")
+    assert vectorial_cuadricas.cuadrica([[4, 0, 0], [0, 1, 0], [0, 0, 0]])["tipo"] == "una recta"          # 4x² + y² = 0: solo el eje z (antes se esperaba un cilindro)
     assert vectorial_cuadricas.cuadrica([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0, 0, 0], 0)[
-        "tipo"].startswith("cono")
+        "tipo"] == "un punto"                               # x² + y² + z² = 0: solo el origen (antes se esperaba un cono)
     r = ML.calcular(ML.Peticion(
         "vectorial", {"calculo": "cuadrica",
                       "matriz": [[4, 0, 0], [0, 1, 0], [0, 0, -1]], "c": -1}))
-    assert r.sello.verdict == "verificado" and "hiperboloide" in r.exacto
+    assert r.sello.verdict == "verificado" and r.exacto["Tipo"] == "hiperboloide de una hoja"
 
 
 def test_grafica_3d_curva_sobre_la_helice():

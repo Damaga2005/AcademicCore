@@ -12,6 +12,12 @@
 - Corregido: las trayectorias ortogonales salían de comparar trozos de texto. `4x² + y² = c` daba la respuesta de la circunferencia, `r = c·cos(3θ)` la de `r = c·cos θ`, y casi todas las demás «G(x, y, K) = 0», siempre con el sello de verificado. Ahora se despeja la constante, se integra y se mide el ángulo de corte; lo que no se sabe integrar se dice. También se piden con palabras.
 - Gram y Schmidt da los vectores como vectores, dice cuáles sobran por depender de los anteriores (antes salía un vector nulo sin explicación) y, si se pide normalizar, con raíces exactas en lugar de decimales mal colocados.
 - Pedir un cálculo que no existe en `polinomios`, `serie` o el árbol de decisión se rechaza; antes se hacía otro sin decirlo.
+- Corregido: al demostrar por inducción una suma, el lado derecho de la igualdad no se miraba y `n² = n³` salía demostrada.
+- Los teoremas de álgebra lineal dan la respuesta en el resultado: la solución del sistema, el polinomio característico y la inversa, las bases de la imagen y del núcleo, los círculos de Gershgorin.
+- «¿Es diagonalizable?» contesta para los reales y para los complejos; antes decía que no en cuanto un autovalor no era una fracción.
+- Corregido: al clasificar una cuádrica no se miraba el signo del número suelto. `x² + y² + z² + 1 = 0`, que no tiene puntos, salía «elipsoide», y un hiperboloide de dos hojas salía de una. Ahora se cuenta con fracciones y salen también los casos que se quedan en una recta, un punto, planos o nada.
+- Las cuádricas se dan escribiendo la ecuación, también con palabras: tipo, centro o vértice, eje, ecuación reducida, semiejes y radio.
+- Los datos imposibles se rechazan antes de calcular: desviaciones, masas o precios negativos, tramos de impuestos desordenados y matrices de covarianzas que no lo son. Con una de estas salía una varianza de −3 dada por verificada.
 - La TAE de un interés sale en tanto por ciento.
 - La elipse y la hipérbola por sus focos y un semieje, los vértices o la excentricidad, también giradas (`geometria`, cálculo `dos_focos`).
 - Una probabilidad que era una fracción de veinte cifras sale con decimales; la exacta queda en los pasos. En los sistemas con nombres, delante sale lo que se pregunta.

@@ -112,11 +112,11 @@ def _vectorial_calc(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
     elif calculo == "cuadrica":
         r = vectorial_cuadricas.cuadrica(dato("matriz"), e.get("b"), e.get("c", 0), trace)
-        texto = r["tipo"] + f" {r['signatura']}"
-        if r["centro"] is not None:
-            texto += "; centro = (" + ", ".join(str(v) for v in r["centro"]) + ")"
-        sello = V.Seal(V.VERIFIED, "signatura de autovalores exactos o numéricos", texto)
-        return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+        mas, menos, ceros = r["signatura"]
+        out = {"Tipo": r["tipo"], "Signos de los autovalores": f"{mas} positivos, {menos} negativos y {ceros} nulos"}
+        if r["centro"] is not None and r["tipo"] != "no tiene ningún punto real":
+            out["Punto" if r["tipo"] == "un punto" else "Centro"] = "(" + ", ".join(str(v) for v in r["centro"]) + ")"
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "contando los signos de la parte cuadrática y de la matriz ampliada, con fracciones", ""))
     elif calculo == "curvas_nivel":
         from academic_core.domain.circuits.mathlab import conicas_cuadricas
 

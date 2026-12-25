@@ -17,7 +17,7 @@ from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import _finalizar, con_discrepancia
 from academic_core.domain.circuits.mathlab.trace import VERIFICACION, Trace
 
-_CALCULOS = "dos_puntos, punto_pendiente, tres_puntos, cuatro_puntos, centro_radio, foco_directriz, dos_focos, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, punto_recta_espacio, conica, coordenadas"
+_CALCULOS = "dos_puntos, punto_pendiente, tres_puntos, cuatro_puntos, centro_radio, foco_directriz, dos_focos, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, punto_recta_espacio, conica, cuadrica, coordenadas"
 
 #: cálculo → (qué se hace, por qué)
 _METODOS = {
@@ -35,6 +35,7 @@ _METODOS = {
     "recta_plano": ("Se sustituye el punto que recorre la recta en el plano", "queda una ecuación con una sola incógnita, el parámetro t"),
     "rectas_espacio": ("Se miran los vectores directores y el que une las rectas", "su producto mixto es cero justo cuando las dos rectas caben en un mismo plano"),
     "punto_recta_espacio": ("Se busca el punto de la recta más cercano", "el vector que los une es perpendicular al vector director"),
+    "cuadrica": ("Se completan cuadrados y se cuentan los signos", "la forma de la superficie solo depende de cuántos cuadrados suman, cuántos restan y qué número queda"),
     "conica": ("Se busca el centro y se quitan los términos que sobran", "con los ejes de la propia curva la ecuación queda en su forma reducida, y ahí se leen los elementos"),
 }
 
@@ -172,6 +173,13 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
         lista = dato("objetos")
         out = geometria_encadenada.encadena(lista if isinstance(lista, list) else [o for o in str(lista).split(";") if o.strip()], str(dato("pide")), trace)
         detalle = "cada cosa construida, puesta en las condiciones que la definen"
+    elif calculo == "cuadrica":                             # {"calculo": "cuadrica", "ecuacion": "x^2 + y^2 - z^2 = 1"}
+        from academic_core.domain.circuits.mathlab import cuadricas_por_ecuacion
+
+        out = cuadricas_por_ecuacion.analiza(str(dato("ecuacion")), trace)
+        if not cuadricas_por_ecuacion.comprueba(str(dato("ecuacion")), out["Tipo"]):
+            raise C.error("DISCREPANT", "los signos no coinciden con los de los autovalores")
+        detalle = "los signos de los autovalores, hallados aparte, son los mismos"
     elif calculo in ("conica", "foco_directriz", "dos_focos"):
         if calculo == "dos_focos":                          # {"calculo": "dos_focos", "F1": [3, 0], "F2": [-3, 0], "a2": 25}: a2 es el semieje, al cuadrado
             ecuacion = G.dos_focos(pt("F1"), pt("F2"), 4 * G.punto([dato("a2"), 0], "«a2»")[0], trace)

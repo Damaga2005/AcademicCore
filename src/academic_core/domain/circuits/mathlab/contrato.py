@@ -457,6 +457,9 @@ def _calcular(peticion: Peticion) -> Resultado:
     entrada, aviso = letra_de_la_funcion.prepara(peticion.operacion, peticion.entrada)
     if entrada is not peticion.entrada:
         peticion = replace(peticion, entrada=entrada)
+    from academic_core.domain.circuits.mathlab import datos_posibles
+
+    datos_posibles.revisa(peticion.operacion, peticion.entrada)
     try:
         resultado = funcion(peticion)
         if aviso:

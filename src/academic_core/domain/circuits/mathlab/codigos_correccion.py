@@ -142,14 +142,20 @@ def distancia_hamming(a, b, trace: Trace | None = None) -> list[int]:
     return r
 
 
+def _bits(xs) -> list[int]:
+    if any(str(x) not in ("0", "1") for x in xs):
+        raise _error("BAD_INPUT", "solo hay ceros y unos")
+    return [int(x) for x in xs]
+
+
 def crc(mensaje: list[int], generador: list[int],
         trace: Trace | None = None) -> dict:
     """CRC por división polinómica mod 2; la trama completa da resto 0."""
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.crc", "añadir r ceros, dividir con XOR, resto = CRC",
                  why="la división larga con XOR es el algoritmo del CRC")
-    msg = [int(x) & 1 for x in mensaje]
-    gen = [int(x) & 1 for x in generador]
+    msg = _bits(mensaje)
+    gen = _bits(generador)
     if not gen or gen[0] != 1 or gen[-1] != 1:
         raise _error("BAD_INPUT", "generador con término independiente 1")
     r = len(gen) - 1
@@ -174,7 +180,7 @@ def crc(mensaje: list[int], generador: list[int],
 def paridad(bits: list[int], trace: Trace | None = None) -> dict:
     """Bit de paridad par: XOR de todos."""
     trace = trace if trace is not None else Trace()
-    b = [int(x) & 1 for x in bits]
+    b = _bits(bits)
     if not b:
         raise _error("BAD_INPUT", "faltan los bits")
     p = sum(b) % 2
