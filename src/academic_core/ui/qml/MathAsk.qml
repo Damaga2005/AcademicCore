@@ -8,9 +8,10 @@ AcCard {
     id: root
     readonly property var g: maths.guess
     readonly property real inside: width - 2 * Theme.card_x
-    RowLayout {
-        width: parent.width
-        spacing: 8
+    GridLayout {
+        width: root.inside
+        columns: root.inside > 480 ? 2 : 1
+        columnSpacing: 8; rowSpacing: 8
         TextArea {
             id: input
             objectName: "mathAsk"
@@ -58,7 +59,7 @@ AcCard {
             AcText { width: parent.width; wrapMode: Text.WordWrap; text: root.g.name; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.AlertMessage; Accessible.name: "Detectado: " + text }
             MathText { width: parent.width; tex: root.g.tex; show: root.g.text; visible: root.g.tex !== "" || root.g.text !== "" }
             AcText { width: parent.width; wrapMode: Text.WordWrap; text: root.g.why + "."; font.pixelSize: 12; color: Theme.secondary }
-            AcText { objectName: "mathUnread"; visible: root.g.unread !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.warning_ink; text: "No sé leer: " + root.g.unread + " Prueba a escribirlo aparte." }
+            AcText { objectName: "mathUnread"; visible: root.g.unread !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.warning_ink; text: "No sé leer: " + root.g.unread + ". Prueba a escribirlo aparte." }
             Row {
                 spacing: 8
                 AcButton { objectName: "mathAccept"; text: "Resolver"; kind: "primary"; onClicked: maths.accept() }

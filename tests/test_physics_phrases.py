@@ -130,8 +130,8 @@ def test_se_contesta_lo_que_se_pregunta(frase, tema, valor):
 @pytest.mark.parametrize("frase", [
     "Un fotón tiene una longitud de onda de 500 nm. Calcula su energía y la masa del electrón que arranca.",       # lo segundo no se sabe
     "Un péndulo de 1 m se suelta desde 10°. ¿Qué velocidad lleva abajo?",
-    "Un tren de 200 m cruza un túnel de 800 m a 72 km/h. ¿Cuánto tarda?",
-    "Un coche de 900 kg que va a 20 m/s frena por el rozamiento con coeficiente 0,5. ¿Qué distancia recorre hasta parar?",
+    "Un tren de 200 m cruza un túnel de 800 m a 72 km/h. ¿Cuánto tiempo está completamente dentro del túnel?",
+    "Un coche de 900 kg que va a 20 m/s frena por el rozamiento al subir una cuesta con coeficiente 0,5. ¿Qué distancia recorre hasta parar?",
     "El oído recibe 60 dB de una máquina. ¿Cuántos dB hay con dos máquinas iguales?",
     "Una lente forma una imagen a 60 cm de un objeto situado a 20 cm de la lente. ¿Cuál es la distancia focal?",
     "Un coche sube una cuesta de 10° a 20 m/s con el motor apagado. ¿Qué distancia recorre?",
@@ -210,7 +210,7 @@ def test_prismas(texto, primero):
     assert P.solve(r.op, r.entry, r.case).kpis[0].value == pytest.approx(primero, abs=0.01)
 
 
-@pytest.mark.parametrize("texto", ["Un prisma de ángulo 60° tiene una desviación mínima de 40°. ¿Cuál es su índice?",
+@pytest.mark.parametrize("texto", ["Un prisma de ángulo 60° sumergido en agua tiene una desviación mínima de 20°. ¿Cuál es su índice?",
                                    "Un prisma de 60° de vidrio de índice 1,5 está sumergido en agua. Un rayo incide con 40°. ¿Con qué ángulo sale?"])
 def test_prismas_que_no_son_de_este_tema(texto):
     assert by_topic(texto) is None

@@ -57,6 +57,7 @@ class Rule:
     defines: dict[str, str] = field(default_factory=dict, hash=False)   # letra → la cantidad que es ella por definición, aunque también se pida
     told: tuple[str, ...] = ()                              # letras que no se suponen nunca: solo con sus palabras al lado
     apart: str = ""                                         # cantidades que se dicen así no son de este tema
+    order: tuple[str, str] | None = None                    # dos letras que por su nombre van de menor a mayor («el pequeño» y «el grande»)
     turns: tuple[tuple[str, str], ...] = ()                 # (palabras, letra): dicho así, esa cantidad va en contra y es negativa
 
 
@@ -97,7 +98,7 @@ def _amounts(text: str) -> list[D.Amount]:
                 a, at = replace(a, unit="1/s", value=a.value / _LONG[D.fold(m[2])], text=text[k:m.end()]), m.end()
         if a.unit == "T" and (m := re.match(r"\s?·?\s?m(?:²|\^2)", text[at:])):          # un tesla por metro cuadrado es un weber
             a, at = replace(a, unit="Wb", text=text[k:at + m.end()]), at + m.end()
-        if not a.unit and re.search(r"(?:[^\W\d]{3,}-|_)$", text[:k]) and a.value == int(a.value):       # «Radón-222», «M_222»: es un nombre
+        if not a.unit and re.search(r"(?:[^\W\d]{3,}-|\b[A-Z][a-z]?-|_)$", text[:k]) and a.value == int(a.value):       # «Radón-222», «M_222»: es un nombre
             continue
         out.append(a)
     return _areas(text, out)
@@ -199,7 +200,7 @@ def _place(rule: Rule, text: str, found: list[D.Amount], asked: list[str], spare
         rest = []
     for i, fits in rest:
         free = [k for k in fits if k not in out and k not in asked and k not in rule.told]
-        if len(twins := [k for k in free if k[-1] in "12" and k not in rule.cues]) == len([k for k in free if k not in rule.cues]) and twins and len({k[:-1] for k in twins}) == 1:
+        if len(twins := [k for k in free if k[-1] in "123" and k not in rule.cues]) == len([k for k in free if k not in rule.cues]) and twins and len({k[:-1] for k in twins}) == 1:
             out[twins[0]] = (i, fits[twins[0]])              # m₁ y m₂, en el orden en que se cuentan
             if len(twins) == 2 and re.search(rf"\b(?:dos|ambas|ambos|cada un[oa]|iguales)\b.{{0,40}}{_MARK}", _marked(text, found, i)) and sum(twins[0] in f for _n, f in rest) == 1:
                 out[twins[1]] = (i, fits[twins[1]])          # «dos masas de 1000 kg»
@@ -277,6 +278,9 @@ def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
     placed = _place(rule, text, found, asked, spare if loose else None, aside) if asked and not _unanswered(rule, text) else None
     if placed is None or len(spare) - len(aside) > len(placed):          # sobra más de lo que se entiende
         return None
+    if rule.order and all(k in placed for k in rule.order) and placed[rule.order[0]][1] > placed[rule.order[1]][1]:
+        a, b = rule.order
+        placed[a], placed[b] = placed[b], placed[a]
     entry: dict[str, object] = {"tema": rule.topic, **{v.clave: None for v in topic.letras}}
     taken = []
     for k, (i, x) in sorted(placed.items(), key=lambda p: p[1][0]):
@@ -307,9 +311,21 @@ def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
 _LIST = re.compile(r"\(([^\s()\d]{1,4})\)\s*:\s*(\d[^\s;]*?)(?:,|;| y)\s+(\d\S*?)(?=[.;]?(?:\s|$))")
 
 
+_NUM = r"\d+(?:[.,]\d+)?"
+_SHARED = re.compile(rf"((?:de|con|miden|valen|son|entre)\s+)((?:{_NUM},\s+)*{_NUM})(\s+y\s+(?:de\s+)?{_NUM}\s?)([^\W\d_/·²³]+)(?![\w/·²³^])")
+
+
+def _each_with_its_unit(m: re.Match) -> str:
+    """«de 10, 20 y 30 Ω»: la unidad es de los tres."""
+    if m[4] in ("a", "y", "e", "o", "u") or not (one := D.amounts(f"1 {m[4]}")) or not one[0].unit:
+        return m[0]
+    return m[1] + ", ".join(f"{x} {m[4]}" for x in re.split(r",\s+", m[2])) + m[3] + m[4]
+
+
 def _listed(text: str) -> str:
     """Una tabla en una línea, «Tiempo (h): 4, 16», con la unidad en cada número: «Tiempo: 4 h y 16 h»."""
     text = re.sub(r"\b([A-Za-z])_\d{2,}[-\w]*(?=\s*=)", r"\1", text)                      # «M_222-Rn = 222 u»: el primer 222 es del nombre
+    text = _SHARED.sub(_each_with_its_unit, text)
     return _LIST.sub(lambda m: f": {m[2]} {m[1]} y {m[3]} {m[1]}", text)
 
 

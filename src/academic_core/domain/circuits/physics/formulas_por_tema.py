@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from academic_core.domain.circuits.physics.constantes import valor as _cte
+from academic_core.domain.circuits.physics.formulas_de_situaciones_corrientes import SITUACIONES
 from academic_core.domain.circuits.physics.unidades import partir_clave
 
 _EV, _C = _cte("e"), _cte("c")
@@ -445,7 +446,7 @@ def _letra(texto: str) -> Letra:
 @lru_cache(maxsize=1)
 def temas() -> dict[str, Tema]:
     out = {}
-    for trozo in _LISTA.replace("{g}", _G).strip().split("\n# "):
+    for trozo in (_LISTA.strip() + "\n" + SITUACIONES.strip()).replace("{g}", _G).strip().split("\n# "):
         cabeza, letras, formulas, ejemplo = trozo.removeprefix("# ").strip().split("\n")
         ident, titulo = (x.strip() for x in cabeza.split("|"))
         datos, _, supone = ejemplo.removeprefix(">").partition("|")
