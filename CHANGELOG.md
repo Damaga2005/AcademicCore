@@ -3,6 +3,10 @@
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
 - Gráficas de la app: las marcas de los ejes van en números redondos (antes, el rango partido en cuatro: «161,8») y no se montan unas con otras en pantallas estrechas; en los ejes logarítmicos, por décadas.
+- Simular y medir, circuitos con op-amps: interruptor «Con un op-amp de verdad» (741, TL081, LM358, OPA277 o tus datos). En el punto de trabajo: si la salida
+  llega a su tope, el error por offset y corrientes de entrada en el peor caso, y entre qué valores puede ir cada fuente. En frecuencia: la curva real sobre
+  la ideal y hasta dónde se parecen. Avisa si manda la realimentación positiva. «Barrido AC vacío» ya se dice en palabras.
+- Gráficas: en pantallas estrechas, los rótulos de un eje de frecuencia con muchas décadas ya no se pisan.
 - Simular y medir, Monte Carlo: cada muestra frente al valor de la pieza que se elija, con su correlación, y entre qué porcentajes puede estar de verdad lo que cumple (intervalo de Wilson).
 - Control, «Linealizar» (`control/operating_point.py`, `application/control_linearize.py`): se escriben las ecuaciones de un sistema no lineal como en clase (`θ'' = −(g/L)·sen θ + u`, también sin despejar) y un dato del punto de trabajo; salen los equilibrios, las derivadas con letras, A, B, C, D, G(s) y la comparación con el sistema de verdad. Pasa a «Variables de estado» y a «El lazo». Una sola entrada. Contrastado (parcial) con un problema resuelto de la UNQ y una práctica de la UVa.
 - Control, «De una medida» (`control/step_fit.py`, `application/control_identify.py`): se pega o se abre la tabla de un ensayo de escalón y sale la función de transferencia que mejor la sigue (primer orden, dos polos o segundo orden que oscila, con retardo o sin él), con el error de cada valor, las formas comparadas, lo que sobra, un primer ajuste de Ziegler-Nichols y el paso a «El lazo».

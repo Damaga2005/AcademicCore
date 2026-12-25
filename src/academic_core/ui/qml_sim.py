@@ -166,6 +166,9 @@ class SimBridge(DataBridge):
             for old in ("from", "to", "values"):
                 if self._kind != "par" or old == "values":
                     mine.pop(old, None)
+        if key == "amp":                                      # otro integrado: los datos del anterior no valen
+            for old in ("vos", "ib", "ios", "top", "bottom", "a0", "gbw", "ro"):
+                mine.pop(old, None)
         if key == "target":
             mine.pop("low", None)
             mine.pop("high", None)
@@ -247,6 +250,10 @@ class SimBridge(DataBridge):
         return Curva(name or c.name, tuple(zip(map(_dec, c.x), map(_dec, ys if ys is not None else c.y), strict=True)), eje=eje,
                      estilo=_STYLES[1] if eje == "der" else "continua", color=f"series{c.probe}")
 
+    @staticmethod
+    def _dashed(c: S.Curve) -> Curva:
+        return Curva(c.name, tuple(zip(map(_dec, c.x), map(_dec, c.y), strict=True)), estilo=_STYLES[1], color=f"series{c.probe}")
+
     def _overlay(self, eje_of=lambda _c: "izq") -> list[Curva]:
         return [Curva(c.name, tuple(zip(c.x, c.y, strict=True)), eje=eje_of(c), estilo="punteada", color=f"series{5 - c.probe % 6}")
                 for c in self._measured.get(self._kind, [])]
@@ -262,8 +269,8 @@ class SimBridge(DataBridge):
         if run.kind == "ac" or run.kind == "par" and d["view"] == "ac":
             cuts = d.get("cuts", [])
             lines = tuple(Cursor(_dec(f), text) for f, _db, text, _k in cuts) if len(cuts) <= 3 else ()  # más, y los rótulos se pisan
-            return (Ejes("frecuencia", "módulo (dB)", x_log=True, unidad_x="Hz", **_span([c.y for c in run.curves])),
-                    (*map(self._curve, run.curves), *self._overlay()), lines, tuple(Marcador(_dec(f), _dec(db)) for f, db, _t, _k in cuts))
+            return (Ejes("frecuencia", "módulo (dB)", x_log=True, unidad_x="Hz", **_span([c.y for c in (*run.curves, *run.model)])),
+                    (*map(self._curve, run.curves), *map(self._dashed, run.model), *self._overlay()), lines, tuple(Marcador(_dec(f), _dec(db)) for f, db, _t, _k in cuts))
         amps = {c.unit for c in run.curves} == {"A"}
         both = {c.unit for c in run.curves} == {"V", "A"}
         axes = Ejes(d["ref"] if run.kind == "dc" else "t", "corriente" if amps else "tensión", "corriente" if both else "",
@@ -272,7 +279,7 @@ class SimBridge(DataBridge):
         curves = tuple(self._curve(c, eje="der" if both and c.unit == "A" else "izq") for c in run.curves)
         cursors = (Cursor(_dec(d["now"][0]), d["now"][1]),) if run.kind == "dc" and "now" in d else \
             tuple(Cursor(_dec(self._read[k]), k.upper()) for k in "ab" if k in self._read) if run.kind == "tr" else ()
-        return axes, (*curves, *(Curva(c.name, tuple(zip(map(_dec, c.x), map(_dec, c.y), strict=True)), estilo=_STYLES[1], color=f"series{c.probe}") for c in run.model), *self._overlay()), cursors
+        return axes, (*curves, *map(self._dashed, run.model), *self._overlay()), cursors
 
     @staticmethod
     def _cloud(d: dict):

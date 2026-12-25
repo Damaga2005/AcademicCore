@@ -258,6 +258,28 @@ def test_the_screen_shows_the_point_and_changes_analysis(opened):
     assert s.figure[0].etiqueta_x == other
 
 
+def test_a_real_op_amp_on_the_screen(opened):
+    widget, _nav, _b, s = opened(example="opamp")
+    s.setKind("op")
+    _wait(s)
+    assert not _named(widget, "realTable") and _named(widget, "simReal")
+    s.set("real", "1")
+    _wait(s)
+    assert _named(widget, "realTable")[0].property("visible") and s.view["used"]["amp"] == "741" and len(s.data["real"]["limits"]) == 1
+    s.set("bottom", "-5")                                         # el ideal da −10 V
+    _wait(s)
+    assert s.data["real"]["table"]["rows"][0][2:4] == ["−5 V", "pegada abajo"]
+    s.set("amp", "TL081")
+    _wait(s)
+    assert s.view["used"]["bottom"] == "-13.5"                      # el dato a mano era del otro integrado
+    s.setKind("ac")
+    _wait(s)
+    plain = len(s.figure[1])
+    s.set("real", "1")
+    _wait(s)
+    assert len(s.figure[1]) == 2 * plain and len(_named(widget, "realNote")) == 1 and _outside(widget) == []
+
+
 def test_scope_shows_meters_and_cursor_table(opened):
     widget, _nav, _b, _s = opened(kind="tr", mode="dark")
     assert len(_named(widget, "meter")) == 2 and "de reposo" in _page(widget).findChild(QObject, "scopeTitle").property("text")

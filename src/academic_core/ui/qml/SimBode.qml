@@ -19,4 +19,5 @@ AcCard {
     AcText { visible: !!sim.phase; text: "Fase"; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.tertiary }
     AcPlot { objectName: "simPhase"; visible: !!sim.phase; width: parent.width; height: 220; figure: sim.phase }
     SimKpis { width: parent.width; rows: root.d.kpi ?? [] }
+    SimReal { width: parent.width; said: "a partir de qué frecuencia deja de seguir al ideal" }
 }

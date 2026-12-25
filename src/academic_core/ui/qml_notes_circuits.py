@@ -59,7 +59,7 @@ def _turn(b, _data) -> LabNote | None:
                    formula="\n".join(r.get("formulas", [])), checks=((True, s.checked),) if s.checked else (), remarks=tuple(s.notes))
 
 
-_SAID = {"what": "Se barre", "from": "De", "to": "A", "entry": "Entrada", "end": "Duración (s)", "start": "Empieza en", "target": "Se mide", "n": "Muestras", "law": "Reparto", "versus": "La nube, según", "tolR": "Resistencias, ± (%)",
+_SAID = {"what": "Se barre", "from": "De", "to": "A", "entry": "Entrada", "end": "Duración (s)", "start": "Empieza en", "target": "Se mide", "n": "Muestras", "law": "Reparto", "versus": "La nube, según", "amp": "Op-amp", "vos": "V_os (V)", "ib": "I_b (A)", "ios": "I_os (A)", "top": "Salida, como mucho (V)", "bottom": "Salida, como poco (V)", "a0": "A_0", "gbw": "GBW (Hz)", "ro": "R_o (Ω)", "tolR": "Resistencias, ± (%)",
          "tolC": "Condensadores, ± (%)", "tolL": "Bobinas, ± (%)", "values": "Valores", "view": "Se ve", "ppm": "Resistencias (ppm/°C)", "low": "Mínimo", "high": "Máximo", "inputs": "Entradas", "out": "Salida", "limit": "Es un 1 desde (V)", "beta": "β", "vbe": "V_BE (V)", "vce": "V_CE,sat (V)", "vd": "V_D (V)"}
 _WORDS = {"start": {"rest": "reposo", "op": "punto de trabajo", "steady": "régimen permanente"}, "law": {"uniform": "uniforme", "normal": "normal (3σ)"}, "what": {"TEMP": "temperatura"}}
 
@@ -79,6 +79,12 @@ def _simulated(run) -> tuple:
         out = [table(d["verdict"] + (f". {d['formula']}" if d["formula"] else ""), d["heads"], d["rows"])]
     elif run.kind == "mc" and d.get("share"):
         out = [table("Quién manda en la dispersión", ["Pieza", "Parte"], [[s["name"], s["text"]] for s in d["share"]])]
+    if d.get("real"):
+        real = d["real"]
+        if real["table"]:
+            out.append(table(f"Con un {real['amp']}", real["table"]["heads"], real["table"]["rows"]))
+        out.append(table("Lo que admite cada fuente", ["Fuente", "Sin que ninguno llegue a su tope"], [[x["name"], x["value"]] for x in real["limits"]]))
+        out.append(table(f"Con un {real['amp']}", ["Sonda", "", ""], [[k["name"], k["value"], k["note"]] for k in real["kpi"]]))
     if d.get("zones"):
         out.append(table("En qué zona está cada pieza", d["zones"]["heads"], d["zones"]["rows"]))
     out += [table(t["title"], t["heads"], t["rows"]) for t in (d.get("model") or {}).get("tables", [])]

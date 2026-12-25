@@ -249,6 +249,12 @@ def test_log_marks_are_decades(lo, hi, room, told):
     assert [D(t) for _p, t in _marks((D(lo), D(hi)), (0.0, float(room)), "", True, 40)] == told
 
 
+def test_many_decades_in_a_phone_keep_apart():
+    """Ocho décadas en 110 px: antes salían las nueve potencias, unas encima de otras."""
+    marks = _marks((D(1), D(10) ** 8), (0.0, 110.0), "Hz", True, 76)
+    assert len(marks) == 2 and abs(marks[1][0] - marks[0][0]) >= 76
+
+
 def test_legend_fits_under_a_short_plot(open_chart):
     model = _draw(open_chart("AcPlot", 190), "plotModel", bode()[0])
     scene = model.scene

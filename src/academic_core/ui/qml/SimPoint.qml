@@ -28,4 +28,9 @@ Column {
         }
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.tertiary; text: "V e I van del primer nodo al segundo. Una potencia negativa la entrega el elemento." }
     }
+    AcCard {
+        visible: root.d.amps ?? false
+        width: parent.width
+        SimReal { width: parent.width; said: "hasta dónde llega la salida y cuánto se equivoca" }
+    }
 }

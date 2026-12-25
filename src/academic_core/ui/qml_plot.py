@@ -47,7 +47,7 @@ def _marks(span: tuple, ends: tuple[float, float], unit: str, log: bool, each: f
     if log:
         first, last = math.ceil(lo.log10() - Decimal("1e-9")), math.floor(hi.log10() + Decimal("1e-9"))
         values = [Decimal(1).scaleb(k) for k in range(first, last + 1, max(1, math.ceil((last - first) / most)))]
-        if len(values) < 3:                                 # menos de tres décadas: también el 2 y el 5
+        if last - first < 2:                                # menos de tres décadas: también el 2 y el 5
             values = [m * Decimal(1).scaleb(k) for k in range(first - 1, last + 1) for m in (1, 2, 5)]
             values = [v for v in values if lo <= v <= hi]
             if len(values) - 1 > most:

@@ -57,6 +57,8 @@ def _say(exc: Exception) -> str:
     text = pretty(str(exc))
     if "difieren" in text or "discrepa" in text:
         return "El cálculo no sale igual con un paso más fino, así que no se enseña. Prueba con un tiempo más corto o una señal más lenta."
+    if "barrido AC vac" in text:
+        return "La entrada o la salida elegida no se mueve de cero (por ejemplo, la entrada − de un op-amp, que es una masa virtual). Elige otro nodo de entrada u otra sonda."
     if "sin cambio de signo" in text:
         return "Con ningún valor de ese intervalo se llega a lo pedido, o se llega más de una vez. Cambia el intervalo o el objetivo."
     return text
@@ -80,7 +82,7 @@ def simulate(text: str, kind: str, probes: list[str], asked: dict) -> Run:
 
 # --------------------------------------------------------------------------- punto de trabajo
 
-def _point(r: Rig, _probes: list[str], _asked: dict) -> Run:
+def _point(r: Rig, _probes: list[str], asked: dict) -> Run:
     from academic_core.domain.circuits.circuits.tabla_operacion import tabla_operacion
     t = tabla_operacion(r.after)
     # corriente que sale de cada nodo por los elementos de dos terminales; con op-amps o transistores no están todas
@@ -101,6 +103,11 @@ def _point(r: Rig, _probes: list[str], _asked: dict) -> Run:
     run.checked = "Solución exacta, con fracciones" if t.exacta else "Newton con el modelo completo de cada dispositivo"
     if r.storage:
         run.notes.append("En continua, los condensadores están abiertos y las bobinas son un cable.")
+    from academic_core.application import circuit_real_opamp as A
+    run.data["amps"] = A.fits(r)
+    if run.data["amps"] and asked.get("real"):
+        run.data["real"], used = A.point(r, asked)
+        run.used |= used
     return run
 
 
@@ -269,6 +276,13 @@ def _bode(r: Rig, probes: list[str], asked: dict) -> Run:
         run.notes.append(f"Solo excita {x.ref}; las demás fuentes de señal están a cero" + (", y las de continua fijan el punto de trabajo." if r.nonlinear else "."))
     if r.nonlinear:
         run.notes.append("Pequeña señal: cada diodo o transistor se cambia por su modelo lineal en el punto de trabajo.")
+    from academic_core.application import circuit_real_opamp as A
+    run.data["amps"] = A.fits(r)
+    if run.data["amps"] and asked.get("real"):
+        base = {"f1": lo, "f2": hi, "n": n, "fuente": rig.ref(x.ref), "entrada": entry, "cortes": True}
+        run.data["real"], used, curves = A.bode(r, asked, rig, base, [(k, p, rig.where.get(p, p[2:-1])) for k, p in outs], run.curves)
+        run.used |= used
+        run.model = [Curve(f"{p}, con {used['amp']}", xs, ys, "dB", k) for p, k, xs, ys in curves]
     return run
 
 
