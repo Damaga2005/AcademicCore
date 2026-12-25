@@ -282,7 +282,7 @@ class Frequency:
             place = min if sign == 1 else max
             on = [abs(cmath.phase(z)) / (2 * math.pi) for z, _m in _factors(roots) if abs(abs(z) - 1) < _EDGE] if len(roots) <= R.EXACT_DEGREE + 1 else []
             if on:
-                found.append(Extreme(0.0 if sign == 1 else math.inf, min(on), 1 / self.gap, Fraction(0) if sign == 1 else None))
+                found.append(Extreme(0.0 if sign == 1 else math.inf, min(on) / self.gap, 1 / self.gap, Fraction(0) if sign == 1 else None))
                 continue
             best = place(range(count + 1), key=lambda i: sizes[i])
             near = sorted(range(count + 1), key=lambda i: sign * sizes[i])[:1]

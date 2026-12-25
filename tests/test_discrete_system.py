@@ -240,3 +240,14 @@ def test_the_code_runs_the_same_filter():
     h = dict(zip(s.plots["h"][0].x, s.plots["h"][0].y, strict=True))
     count = int(max(h)) + 1
     assert count > 5 and list(signal.lfilter(where["b"], where["a"], [1.0] + [0.0] * (count - 1))) == pytest.approx([h[n] for n in range(count)], abs=1e-12)
+
+
+@pytest.mark.parametrize("text", ["y[n]=x[n]+x[n-1]", "y[n]=x[n]+x[n-4]", "y[n]=x[n]-x[n-4]", "y[n]=x[n]-y[n-4]", "y[n]=x[n]+y[n-3]", "y[n]=x[n]+x[n-2]+x[n-4]", "y[n]=x[n]+x[n-5]+0.5y[n-10]"])
+def test_the_extremes_are_where_they_say(text):
+    """Con varias muestras de retardo, el cero salía sin repartir: x[n] + x[n−4] decía F = 0,5, y ahí |H| = 2."""
+    freq = A.Frequency(W.read_system(text).h)
+    for e in freq.extremes():
+        for turn in (0, 1, -1):
+            for way in (1, -1):
+                at = abs(freq.at(way * e.F + turn * e.every))
+                assert at > 1e9 if math.isinf(e.value) else at == pytest.approx(e.value, abs=1e-6)

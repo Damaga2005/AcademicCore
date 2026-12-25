@@ -2,6 +2,9 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- Señales: «Ejercicios de señales» (`SignalsDrill.qml`, `application/signals_drill.py`, `signals_drill_forms.py`), con la hoja de Matemáticas y Física: once temas y tres dificultades, pistas, solución por pasos y aviso del despiste. Los fallos van al cuaderno de errores y se pueden generar desde «Ejercicios» de la asignatura.
+- Sistemas discretos: con retardos de varias muestras, la frecuencia donde la respuesta es 0 o infinita estaba mal (x[n] + x[n−4] decía F = 0,5; es 1/8). Corregido en `system_analysis.Frequency.extremes`.
+- Motor de Señales: el corrector `grade_exercise` daba por buena cualquier respuesta parecida a 0 si la solución era pequeña. La tolerancia es ya siempre relativa.
 - Control: apartado «Variables de estado» (`StateBench.qml`, `application/control_states.py`, `control/state_study.py`). Se escriben A, B, C y D o G(s) y se dice si es controlable y observable, la realimentación que lleva los polos a donde se pida, con o sin integral, el LQR, el observador, el desarrollo y cómo responde. En el motor, `place_poles`, `ackermann_gain` y `observer_gain` admiten ya parejas de polos complejos; solo admitían reales.
 - Física: «Corrige tu desarrollo» (`PhysCorrect.qml`, `application/physics_correct.py`). Se resuelve el problema a mano, se escribe una igualdad por línea y se dice cuál está bien, cuál no y por qué, con pistas de lo que toca, cada vez más claras.
 - Corregido en ese corrector, que venía de la ventana antigua: con los nombres y símbolos que enseña la app solo entendía 566 de 2276 resultados correctos y marcaba 84 como errores; ahora entiende más del 99 % de los que se prueban y quedan 3 o 4 mal marcados. No leía «sen», «tg» ni «cos(30)» en grados. Avisa también si el número es bueno pero la cuenta escrita da otro, y si se ha cambiado el seno por el coseno.

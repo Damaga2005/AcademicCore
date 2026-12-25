@@ -34,15 +34,15 @@ from academic_core.domain.digital import conceptos as digital_concepts
 from academic_core.domain.entities import DomainError
 from academic_core.errors import AcademicCoreError, ConfigurationError
 
-PRACTICE, LIBRARY, CIRCUITS, DIGITAL, AERO, SOLVER, MATH, PHYSICS = "practice", "library", "circuits", "digital", "aero", "solver", "math", "physics"
+PRACTICE, LIBRARY, CIRCUITS, DIGITAL, AERO, SOLVER, MATH, PHYSICS, SIGNALS = "practice", "library", "circuits", "digital", "aero", "solver", "math", "physics", "signals"
 ORIGINS = {PRACTICE: "Examen de prueba", LIBRARY: "Examen de la Biblioteca", CIRCUITS: "Ejercicio de circuitos", DIGITAL: "Ejercicio digital",
            AERO: "Ejercicio aeroespacial", SOLVER: "Circuito de Resolver", MATH: "Ejercicio de Matemáticas",
-           PHYSICS: "Ejercicio de Física"}
+           PHYSICS: "Ejercicio de Física", SIGNALS: "Ejercicio de Señales"}
 LAB_SUBJECTS = {CIRCUITS: ("subject:circuits", "Circuitos"), DIGITAL: ("subject:digital", "Diseño digital"),
                 AERO: ("subject:aerospace", "Aeroespacial"), SOLVER: ("subject:circuits", "Circuitos"), MATH: ("subject:math", "Matemáticas"),
-                PHYSICS: ("subject:physics", "Física")}
+                PHYSICS: ("subject:physics", "Física"), SIGNALS: ("subject:signals", "Señales y sistemas")}
 #: laboratorios cuyos ejercicios los pone y los corrige un módulo con las mismas funciones
-DRILLS = (MATH, PHYSICS)
+DRILLS = (MATH, PHYSICS, SIGNALS)
 BANK, ENGINE, GIVEN_KEY = "clave del banco", "motor de la app", "clave del ejercicio"
 OFFICIAL, MATE = "solución oficial", "solución de un compañero"
 NO_CONCEPT = "Sin concepto"
@@ -72,6 +72,9 @@ def drill_of(lab: str):
     if lab == PHYSICS:
         from academic_core.application import physics_drill
         return physics_drill
+    if lab == SIGNALS:
+        from academic_core.application import signals_drill
+        return signals_drill
     from academic_core.application import math_drill
     return math_drill
 
@@ -175,7 +178,7 @@ class ErrorNotebookService:
     def all(self) -> list[Mistake]:
         """El fallo más reciente antes."""
         self._again, self._rule = self.repo.tries(), self.rule
-        found = [*self._practice(), *self._library(), *self._circuits(), *self._digital(), *self._aero(), *self._solver(), *self._drills(MATH), *self._drills(PHYSICS)]
+        found = [*self._practice(), *self._library(), *self._circuits(), *self._digital(), *self._aero(), *self._solver(), *(m for lab in DRILLS for m in self._drills(lab))]
         return sorted(found, key=lambda m: -m.day.toordinal())
 
     def without_answer(self) -> int:
@@ -427,6 +430,9 @@ class ErrorNotebookService:
     def note_physics(self, drill, given: str, ok: bool, why: str) -> None:
         self._note(PHYSICS, drill, given, ok, why)
 
+    def note_signals(self, drill, given: str, ok: bool, why: str) -> None:
+        self._note(SIGNALS, drill, given, ok, why)
+
     def _note(self, lab: str, drill, given: str, ok: bool, why: str) -> None:
         X = drill_of(lab)
         kept = X.pack(drill)
@@ -468,7 +474,7 @@ class ErrorNotebookService:
         ``{"selected": [n…]}``."""
         try:
             ok, why = {PRACTICE: self._check_practice, LIBRARY: self._check_practice, CIRCUITS: self._check_circuit, DIGITAL: self._check_digital,
-                       AERO: self._check_aero, SOLVER: self._check_solver, MATH: self._check_drill, PHYSICS: self._check_drill}[m.origin](m, answer)
+                       AERO: self._check_aero, SOLVER: self._check_solver, **dict.fromkeys(DRILLS, self._check_drill)}[m.origin](m, answer)
         except (AcademicCoreError, DomainError, UnitError) as exc:
             return Checked(None, f"No se ha podido corregir: {exc}")
         if ok is not None:

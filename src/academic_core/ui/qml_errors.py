@@ -29,7 +29,7 @@ FILTERS = (("due", "Para hoy"), ("all", "Todos"), (N.OPEN, "Abiertos"), (N.REVIE
 OPEN_AT = {EN.PRACTICE: ("practice/exercises", "Abrir el ejercicio"), EN.LIBRARY: ("learn/library", "Abrir el examen"), EN.CIRCUITS: ("engineering/circuits", "Abrir Circuitos"),
            EN.DIGITAL: ("engineering/digital-logic", "Abrir Lógica digital"), EN.AERO: ("engineering/aerospace", "Abrir Aeroespacial"),
            EN.SOLVER: ("engineering/circuits", "Abrir en Resolver"), EN.MATH: ("learn/math", "Abrir en la calculadora"),
-           EN.PHYSICS: ("learn/physics", "Abrir en la calculadora")}
+           EN.PHYSICS: ("learn/physics", "Abrir en la calculadora"), EN.SIGNALS: ("engineering/signals-drill", "Abrir los ejercicios")}
 SHORT_OPTIONS = 48  # letras en total: hasta ahí las opciones caben en una fila
 
 

@@ -65,7 +65,7 @@ def _parse_numeric(val: Any) -> float:
 def _check_common_errors(exercise: SignalsExercise, parsed: Any) -> Optional[Tuple[str, str]]:
     for err in exercise.common_errors:
         if isinstance(parsed, float) and isinstance(err.wrong_value, (int, float)):
-            tol = max(1e-3, 0.03 * abs(float(err.wrong_value)))
+            tol = 0.03 * abs(float(err.wrong_value)) or 1e-9
             if abs(parsed - float(err.wrong_value)) <= tol:
                 return err.code, err.diagnosis
         elif isinstance(parsed, tuple) and isinstance(err.wrong_value, tuple) and len(parsed) == len(err.wrong_value):
@@ -151,7 +151,8 @@ def grade_exercise(exercise: SignalsExercise, student_answer: Any) -> GradingRep
     if kind == "number":
         val = _parse_numeric(student_answer)
         exp = float(exercise.expected_answer)
-        abs_tol = max(1e-6, exercise.tolerance * max(1.0, abs(exp))) if exercise.tolerance > 0 else 1e-6
+        # Relativa siempre: con un suelo de 1, una respuesta de 0,0025 aceptaba hasta el 0.
+        abs_tol = (exercise.tolerance or 1e-6) * abs(exp) or 1e-9
         if abs(val - exp) <= abs_tol:
             return GradingReport(
                 exercise_id=exercise.exercise_id, passed=True, score=1.0,

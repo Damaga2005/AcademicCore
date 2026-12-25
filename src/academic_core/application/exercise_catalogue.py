@@ -244,7 +244,7 @@ class ExerciseCatalogue:
             circuit, text = r["lab"] == EN.CIRCUITS, str(r["source"]["enunciado"])
             level = min(3, (r["level"] + 2) // 2) if circuit else r["level"]
             out.append(Exercise(
-                r["id"], subject_id, MADE, "generado", _first_line(pretty(text) if r["lab"] == EN.MATH else text), NUMBER if circuit or r["lab"] == EN.PHYSICS else TEXT,
+                r["id"], subject_id, MADE, "generado", _first_line(pretty(text) if r["lab"] == EN.MATH else text), NUMBER if circuit or r["lab"] in (EN.PHYSICS, EN.SIGNALS) else TEXT,
                 level, GOAL_MINUTES * len(r["source"]["objetivos"]) if circuit else MINUTES[TEXT],
                 concept=r["name"], source=r["source"]))
         return out
@@ -256,7 +256,7 @@ class ExerciseCatalogue:
 
     def sheet(self, e: Exercise) -> Sheet:
         return {EN.PRACTICE: self._bank_sheet, EN.LIBRARY: self._exam_sheet, EN.CIRCUITS: self._circuit_sheet,
-                EN.DIGITAL: self._digital_sheet, EN.MATH: self._drill_sheet, EN.PHYSICS: self._drill_sheet}[self.lab_of(e)](e)
+                EN.DIGITAL: self._digital_sheet, **dict.fromkeys(EN.DRILLS, self._drill_sheet)}[self.lab_of(e)](e)
 
     def _bank_sheet(self, e: Exercise) -> Sheet:
         raw = json.loads(e.source["canonical_json"])
@@ -314,7 +314,7 @@ class ExerciseCatalogue:
             return Outcome(None, NO_ANSWER, answered=False)
         try:
             return {EN.PRACTICE: self._check_bank, EN.LIBRARY: self._check_exam, EN.CIRCUITS: self._check_circuit,
-                    EN.DIGITAL: self._check_digital, EN.MATH: self._check_drill, EN.PHYSICS: self._check_drill}[self.lab_of(e)](e, answer)
+                    EN.DIGITAL: self._check_digital, **dict.fromkeys(EN.DRILLS, self._check_drill)}[self.lab_of(e)](e, answer)
         except (AcademicCoreError, DomainError, ValueError) as exc:
             return Outcome(None, f"No se ha podido corregir: {exc}", answered=False)
 
@@ -361,8 +361,8 @@ class ExerciseCatalogue:
         except ValidationError as exc:
             why = str(exc).split(": ", 1)[-1]
             return Outcome(None, why[:1].upper() + why[1:] + ".", answered=False)
-        note = self.core.error_notebook.note_math if lab == EN.MATH else self.core.error_notebook.note_physics
-        note(d, given, r.right, "" if r.right else r.text)
+        book = self.core.error_notebook
+        {EN.MATH: book.note_math, EN.PHYSICS: book.note_physics, EN.SIGNALS: book.note_signals}[lab](d, given, r.right, "" if r.right else r.text)
         return Outcome(r.right, "" if r.right else r.text, share=Decimal(int(r.right)))
 
     # -- lo que dice el alumno ---------------------------------------------------------------------

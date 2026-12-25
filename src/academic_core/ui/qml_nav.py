@@ -77,7 +77,7 @@ from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
 from .qml_math import MathBridge
 from .qml_notes import NotesBridge
-from .qml_drill import MathDrillBridge, PhysicsDrillBridge
+from .qml_drill import MathDrillBridge, PhysicsDrillBridge, SignalsDrillBridge
 from .qml_math_graph import MathGraphBridge
 from .qml_physics import PhysicsBridge
 from .qml_physics_data import PhysicsDataBridge
@@ -475,8 +475,10 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("gum", BudgetBridge(nav, widget))
     widget.rootContext().setContextProperty("smith", SmithBridge(nav, bench, widget))
     widget.rootContext().setContextProperty("kit", ToolsBridge(nav, widget))
-    widget.rootContext().setContextProperty("dsys", DiscreteBridge(nav, widget))
-    widget.rootContext().setContextProperty("conv", ConvolutionBridge(nav, widget))
+    dsys, conv = DiscreteBridge(nav, widget), ConvolutionBridge(nav, widget)
+    widget.rootContext().setContextProperty("dsys", dsys)
+    widget.rootContext().setContextProperty("conv", conv)
+    widget.rootContext().setContextProperty("signalex", SignalsDrillBridge(nav, (conv, dsys), widget))
     widget.rootContext().setContextProperty("fou", FourierBridge(nav, widget))
     widget.rootContext().setContextProperty("mux", MultiplexBridge(nav, widget))
     widget.rootContext().setContextProperty("dft", DftBridge(nav, widget))

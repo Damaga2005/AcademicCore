@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 
-from academic_core.application import circuit_simulate, circuit_transform, device_curves, filter_design, math_catalog, physics_catalog
+from academic_core.application import circuit_simulate, circuit_transform, device_curves, filter_design, math_catalog, physics_catalog, signals_drill_forms
 
 
 @dataclass(frozen=True)
@@ -61,7 +61,8 @@ def _signals() -> list[Section]:
     from .qml_comms import CommsBridge
     from .qml_samples import SamplesBridge
 
-    out = [Section(f"conv/{k}", t, "Convolución y correlación", "engineering/convolution", (("conv", "setMode", k),)) for k, t in (("corr", "Correlación"),)]
+    out = [Section(f"signalex/{k}", f"Practicar: {t}", "Ejercicios de señales", "engineering/signals-drill", (("signalex", "pickTopic", k),), "ejercicios señales sistemas") for k, t in signals_drill_forms.TOPICS]
+    out += [Section(f"conv/{k}", t, "Convolución y correlación", "engineering/convolution", (("conv", "setMode", k),)) for k, t in (("corr", "Correlación"),)]
     for tag, name, route, modes in (("mux", "Muestreo y modulación", "multiplex", qml_multiplex.MODES), ("dft", "Leer una DFT", "dft", qml_dft.MODES), ("ear", "Escuchar", "listen", qml_audio.MODES)):
         out += [Section(f"{tag}/{k}", t, name, f"engineering/{route}", ((tag, "setMode", k),)) for k, t in modes]
     for tag, bridge, route in (("comms", CommsBridge, "comms"), ("samples", SamplesBridge, "samples")):

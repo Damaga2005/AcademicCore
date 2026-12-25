@@ -75,3 +75,15 @@ def test_corrector_grades_filter_by_property_and_rejects_invalid():
     rep_unst = grade_exercise(ex, ([1.0], [1.0, -2.0]))
     assert rep_unst.passed is False
     assert "inestable" in rep_unst.feedback.lower()
+
+
+@pytest.mark.parametrize("family", [f for f, _ in EXERCISE_FAMILIES])
+def test_a_wrong_number_is_never_right(family):
+    """Con respuestas pequeñas (0,0025) la tolerancia tenía un suelo de 1 y valía hasta un 0."""
+    for level in (1, 2, 3, 4):
+        for seed in range(1, 60):
+            ex = generate_exercise(family, seed=seed, level=level)
+            if ex.answer_kind == "number":
+                good = ex.expected_answer
+                assert grade_exercise(ex, good).passed
+                assert not any(grade_exercise(ex, v).passed for v in (0, good * 1.1, good * 0.9, -good)), ex.statement
