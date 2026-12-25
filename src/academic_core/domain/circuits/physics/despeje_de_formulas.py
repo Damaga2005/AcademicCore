@@ -272,9 +272,9 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     por_clave = {v.clave: v for v in tema.letras}
     if raras := [k for k in entrada if k not in por_clave and k not in ("tema", "pide")]:
         raise error("BAD_INPUT", f"«{raras[0]}» no es un dato de «{tema.titulo}»")
-    pide = entrada.get("pide")
-    if pide is not None and pide != "" and pide not in por_clave:
-        raise error("BAD_INPUT", f"«{pide}» no es algo que se pueda hallar en «{tema.titulo}»")
+    piden = [k for k in str(entrada.get("pide") or "").split(",") if k]      # lo que se pregunta, en orden: va delante en la respuesta
+    if ajenas := [k for k in piden if k not in por_clave]:
+        raise error("BAD_INPUT", f"«{ajenas[0]}» no es algo que se pueda hallar en «{tema.titulo}»")
     dados: dict[str, float] = {}
     for clave, v in por_clave.items():
         if entrada.get(clave) is None:
@@ -296,13 +296,14 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     valores, pasos = acaban[0]
     if not pasos:
         raise error("MISSING_INPUT", "con esos datos no se puede hallar nada" if len(dados) < len(por_clave) else "están todos los datos: deja en blanco lo que quieras hallar")
-    if pide and all(por_clave[pide].letra not in v for v, _p in acaban):
-        raise error("MISSING_INPUT", f"con esos datos no se puede hallar {_en_minuscula(por_clave[pide].nombre)}: falta alguno")
+    for pide in piden:
+        if all(por_clave[pide].letra not in v for v, _p in acaban):
+            raise error("MISSING_INPUT", f"con esos datos no se puede hallar {_en_minuscula(por_clave[pide].nombre)}: falta alguno")
 
     por_letra = {v.letra: v for v in tema.letras}
     halladas = [letra for _i, letra, _e in pasos]
-    if pide and por_clave[pide].letra in halladas:
-        halladas.sort(key=lambda x: x != por_clave[pide].letra)
+    delante = [por_clave[k].letra for k in piden]
+    halladas.sort(key=lambda x: delante.index(x) if x in delante else len(delante))
     salida: dict[str, float] = {}
     unidades: dict[str, str] = {}
     for letra in halladas:
@@ -330,7 +331,7 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             v = por_letra[letra]
             formula = tema.formulas[i]
             antes = {k: x for k, x in resultado.items() if k != letra}
-            fin = rf"{_cifra(_con_unidad(resultado[letra], v))}" + (r"^\circ" if v.unidad == "°" else rf"\ \mathrm{{{_unidad_tex(v.unidad)}}}" if v.unidad else "")
+            fin = rf"{_cifra(_con_unidad(resultado[letra], v))}" + (r"^\circ" if v.unidad == "°" else r"\ ^{\circ}\mathrm{C}" if v.unidad == "°C" else rf"\ \mathrm{{{_unidad_tex(v.unidad)}}}" if v.unidad else "")
             izquierda, derecha = formula.split(" = ")
             sola = izquierda == letra
             if sola:

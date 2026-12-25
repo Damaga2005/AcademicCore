@@ -23,7 +23,6 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 
 #: una cantidad se cambia por esta marca para buscar las palabras de alrededor
 _MARK = "#"
-_AGAINST = r"\brebota|sentidos? (?:contrario|opuesto)|\bdevuelve|direccion(?:es)? contraria|frontal"
 _UMA = 1.66053906660e-27
 #: unidades que el motor no convierte
 _UNITS = {("uma", "kg"): _UMA, ("u", "kg"): _UMA, ("espiras", ""): 1.0, ("vueltas", ""): 1.0, ("J/g°C", "J/(kg·K)"): 1000.0, ("J/kg°C", "J/(kg·K)"): 1.0, ("J/(kg·°C)", "J/(kg·K)"): 1.0, ("J/(g·°C)", "J/(kg·K)"): 1000.0, ("cal/g°C", "J/(kg·K)"): 4184.0,
@@ -34,7 +33,7 @@ _UNITS = {("uma", "kg"): _UMA, ("u", "kg"): _UMA, ("espiras", ""): 1.0, ("vuelta
 _DATA = re.compile(r"\bDatos?\s*:\s*(.*)$", re.S)
 _LOW = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 _KNOWN = (("G", "G"), ("K", "K"), ("k", "K"), ("c", "c"), ("h", "hp"), ("e", "qe"), ("qe", "qe"), ("I0", "I0"), ("NA", "NA"), ("R", "Rg"), ("μ0", "mu0"), ("ε0", "eps0"), ("me", "me"))
-_MORE = re.compile(r"\s*(?:(u|uma|umas)\b|(?:1/|/)?\s*(?:1\s*/\s*)?(s|día|días|h|año|años|min)(?:⁻¹|\^-1)?\b|(?:vueltas|revoluciones) (?:por|cada|al) (?:minuto|segundo))")
+_MORE = re.compile(r"\s*(?:(u|uma|umas)\b|(?:1/|/)?\s*(?:1\s*/\s*)?(s|día|días|h|año|años|min)(?:⁻¹|\^-1)?\b|(?:vueltas|revoluciones) (?:por|cada|al) (?:minuto|segundo)|(fotones) (?:por|cada|al) segundo)")
 _LONG = {"s": 1.0, "min": 60.0, "h": 3600.0, "dia": 86400.0, "dias": 86400.0, "ano": 31557600.0, "anos": 31557600.0}
 
 
@@ -49,10 +48,15 @@ class Rule:
     asks: dict[str, str] = field(default_factory=dict, hash=False)      # letra → cómo se pregunta
     given: tuple[tuple[str, str, float, str], ...] = ()     # (palabras, letra, valor, cómo se dice)
     never: str = ""
+    turns: tuple[tuple[str, str], ...] = ()                 # (palabras, letra): dicho así, esa cantidad va en contra y es negativa
 
 
 def _value(a: D.Amount, v: Letra, topic: str) -> float | None:
     if a.unit == "%" and v.signo != "1":
+        return None
+    if a.unit in ("Bq", "g", "mg", "kg") and v.unidad == "" and topic != "radiactividad":      # solo allí «cuánto queda» puede ir en gramos
+        return None
+    if a.unit == "°" and v.unidad == "":                    # un ángulo no es un coeficiente
         return None
     if a.unit == "c":                                       # «0,8c» es la velocidad en partes de c, y donde no la hay, en m/s
         return a.value if v.letra == "b" else a.value * 299792458.0 if v.unidad == "m/s" and topic != "relatividad" else None
@@ -74,7 +78,9 @@ def _amounts(text: str) -> list[D.Amount]:
             continue
         at = k + len(a.text)
         if not a.unit and (m := _MORE.match(text, at)):
-            if not m[2] and not m[1]:                       # «6 vueltas por minuto»
+            if m[3]:
+                a, at = replace(a, unit="1/s", text=text[k:m.end()]), m.end()
+            elif not m[2] and not m[1]:                       # «6 vueltas por minuto»
                 a, at = replace(a, unit="Hz", value=a.value / (60 if "minuto" in m[0] else 1), text=text[k:m.end()]), m.end()
             elif m[1]:
                 a, at = replace(a, unit="uma", text=text[k:m.end()]), m.end()
@@ -142,7 +148,7 @@ def _question(said: str) -> str:
     parts = re.findall(r"¿[^?]*", said) + [m[0] for m in re.finditer(_ORDER + r"[^.?¿;]*", said)]
     if listed := re.search(_ORDER + r"[^.?¿;:]*:(.*)$", said):               # «Determine: a) … b) …»: todo lo que sigue
         parts.append(listed[1])
-    return re.sub(r"\b(?:para que|sabiendo|si|cuando) .*?(?=[,;]| y (?:el|la|su|que|cual) |$)", "", " | ".join(parts)) if parts else said
+    return re.sub(r"(?<!¿)\b(?:para que|sabiendo|si|cuando) .*?(?=[,;]| y (?:el|la|su|que|cual) |$)", "", " | ".join(parts)) if parts else said
 
 
 def _asked(rule: Rule, text: str) -> list[str]:
@@ -183,13 +189,10 @@ def _read(rule: Rule, text: str) -> D.Reading | None:
     entry: dict[str, object] = {"tema": rule.topic, **{v.clave: None for v in topic.letras}}
     taken = []
     for k, (i, x) in sorted(placed.items(), key=lambda p: p[1][0]):
-        if (rule.topic, k) == ("mrua", "a") and x > 0 and re.search(r"\bfren|deceler|desaceler|se (?:para|detiene)|hasta parar|detenerse|pararse", said) and not re.search(r"\bfren\w*.{0,80}\bacelera a\b", said):
-            x = -x                                          # al frenar la aceleración va en contra
+        if x > 0 and any(k == turned and re.search(words, said) for words, turned in rule.turns):
+            x = -x
         entry[by_letter[k].clave] = x
         taken.append(D.Taken(by_letter[k].clave, by_letter[k].nombre, found[i].text, x))
-    if (turned := {"impulso": "v", "choque_pegados": "v2"}.get(rule.topic)) and re.search(_AGAINST, said) and (entry[by_letter[turned].clave] or 0) > 0:
-        entry[by_letter[turned].clave] *= -1.0              # va en sentido contrario al primero
-        taken = [replace(t, value=-t.value) if t.path == by_letter[turned].clave else t for t in taken]
     for words, k, x, why in rule.given:
         if k not in placed and k not in asked and entry[by_letter[k].clave] is None and re.search(words, said):
             entry[by_letter[k].clave] = x
@@ -197,7 +200,7 @@ def _read(rule: Rule, text: str) -> D.Reading | None:
     asked = [k for k in asked if entry[by_letter[k].clave] is None]
     if not asked:
         return None
-    entry["pide"] = by_letter[asked[0]].clave
+    entry["pide"] = ",".join(by_letter[k].clave for k in asked)
     try:
         got = despejar_formulas(entry, Trace(level="resumen"))["valores"]
     except ValidationError as x:
@@ -223,7 +226,7 @@ def answers(other: D.Reading, topic: D.Reading) -> bool:
     if other.spare or other.missing and not other.back:
         return False
     try:
-        want = next((r for r in P.solve(topic.op, topic.entry, topic.case).rows if r.key == topic.entry["pide"]), None)
+        want = next((r for r in P.solve(topic.op, topic.entry, topic.case).rows if r.key == topic.entry["pide"].split(",")[0]), None)
         if want is None or not want.value:
             return False
         if other.back:                                      # 5e-3: cada una con sus constantes (g, c, h); los prefijos, porque el dato va en su unidad

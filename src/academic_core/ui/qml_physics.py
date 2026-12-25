@@ -243,6 +243,8 @@ class PhysicsBridge(_Saved):
     @staticmethod
     def _title(op: str, case: str) -> str:
         name = dict(P.casos(op)).get(case, "")
+        if op == BY_TOPIC and name:                         # el tema dice más que «fórmulas de un tema»
+            return name
         return f"{K.TITLES[op]}: {name[:1].lower() + name[1:]}" if name else K.TITLES[op]
 
     @Property("QVariant", notify=guessed)
@@ -285,7 +287,7 @@ class PhysicsBridge(_Saved):
                 if not groups or groups[-1]["path"] or groups[-1].get("parent") or groups[-1]["title"] != f["group"]:
                     groups.append({"title": f["group"], "unit": "", "path": "", "count": 0, "remove": -1, "fields": []})
                 groups[-1]["fields"].append(self._field(f) | {"remove": -1})
-        return {"op": self._op, "name": K.TITLES[self._op], "block": K.BLOCKS[K.block_of(self._op)], "case": self._case, "cases": [{"id": v, "text": n} for v, n in P.casos(self._op)], "groups": groups,
+        return {"op": self._op, "name": self._title(self._op, self._case) if self._op == BY_TOPIC else K.TITLES[self._op], "block": K.BLOCKS[K.block_of(self._op)], "case": self._case, "cases": [{"id": v, "text": n} for v, n in P.casos(self._op)], "groups": groups,
                 "sampled": any(v in ("sample", "assumed") for v in self._from.values()), "blanks": self._op == BY_TOPIC}
 
     def _field(self, f: dict) -> dict:

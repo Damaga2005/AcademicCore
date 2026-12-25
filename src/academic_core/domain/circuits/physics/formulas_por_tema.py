@@ -73,6 +73,18 @@ v0 = g*ts ; H = v0**2/(2*g) ; tv = 2*ts
 v0:velocidad_inicial_m_s:+:Velocidad de lanzamiento:m/s ; al:angulo_deg:<:Ángulo de lanzamiento:°:\\alpha ; R:alcance_m:+:Alcance:m ; H:altura_maxima_m:+:Altura máxima:m ; tv:tiempo_vuelo_s:+:Tiempo de vuelo:s:t_v ; {g}
 R = v0**2*sin(2*al)/g ; H = v0**2*sin(al)**2/(2*g) ; tv = 2*v0*sin(al)/g ; H = g*tv**2/8 ; R = v0*cos(al)*tv ; tan(al) = 4*H/R
 > v0=20 al=30 g=9.8 | sin rozamiento del aire; sale y cae a la misma altura
+# horizontal | Lanzamiento horizontal desde una altura
+v0:velocidad_lanzamiento_m_s:0:Velocidad de lanzamiento, horizontal:m/s:v_0 ; h:altura_m:+:Altura desde la que se lanza:m ; t:tiempo_s:+:Tiempo hasta el suelo:s ; d:alcance_m:0:Distancia horizontal que recorre:m ; vy:velocidad_vertical_final_m_s:+:Velocidad vertical al llegar:m/s:v_y ; v:velocidad_final_m_s:+:Velocidad al llegar:m/s ; al:angulo_deg:<:Ángulo de caída, bajo la horizontal:°:\\alpha ; {g}
+h = g*t**2/2 ; d = v0*t ; vy = g*t ; v = sqrt(v0**2 + vy**2) ; sin(al) = vy/v
+> v0=10 h=20 g=9.8 | sin rozamiento con el aire
+# encuentro | Dos que van uno hacia el otro
+v1:velocidad_1_m_s:0:Velocidad del primero:m/s:v_1 ; v2:velocidad_2_m_s:0:Velocidad del segundo, en sentido contrario:m/s:v_2 ; d:distancia_m:+:Distancia que los separa al salir:m ; t:tiempo_s:+:Tiempo hasta que se encuentran:s ; x:recorrido_1_m:0:Lo que recorre el primero:m:x_1
+d = (v1 + v2)*t ; x = v1*t
+> v1=20 v2=30 d=1000 | salen a la vez y ninguno cambia de velocidad
+# reaccion_y_frenada | Reaccionar y frenar
+v0:velocidad_inicial_m_s:+:Velocidad al ver el obstáculo:m/s:v_0 ; tr:tiempo_reaccion_s:0:Tiempo de reacción:s:t_r ; a:deceleracion_m_s2:+:Frenada, sin signo:m/s² ; dr:distancia_reaccion_m:0:Lo que recorre antes de frenar:m:d_r ; df:distancia_frenada_m:+:Lo que recorre frenando:m:d_f ; d:distancia_total_m:+:Distancia hasta parar:m
+dr = v0*tr ; v0**2 = 2*a*df ; d = dr + df
+> v0=25 tr=0.8 a=6 | antes de frenar va a la misma velocidad; frena hasta parar
 # circular | Movimiento circular uniforme
 r:radio_m:+:Radio:m ; w:velocidad_angular_rad_s:+:Velocidad angular:rad/s:\\omega ; v:velocidad_m_s:+:Velocidad:m/s ; T:periodo_s:+:Periodo:s ; f:frecuencia_Hz:+:Frecuencia:Hz ; ac:aceleracion_normal_m_s2:+:Aceleración normal:m/s²:a_n ; m:masa_kg:+:Masa:kg ; F:fuerza_centripeta_N:+:Fuerza centrípeta:N
 w = 2*pi*f ; T = 1/f ; w = 2*pi/T ; v = w*r ; ac = v**2/r ; ac = w**2*r ; F = m*ac
@@ -89,6 +101,14 @@ P = m*g
 F:fuerza_N:0:Fuerza con que se tira:N ; m:masa_kg:+:Masa:kg ; mu:coeficiente_rozamiento:0:Coeficiente de rozamiento::\\mu ; Fr:fuerza_rozamiento_N:0:Fuerza de rozamiento:N:F_r ; a:aceleracion_m_s2:-:Aceleración:m/s² ; {g}
 Fr = mu*m*g ; F - Fr = m*a
 > F=50 m=10 mu=0.2 g=9.8 | la fuerza es horizontal y el cuerpo se mueve
+# plano_inclinado | Bajar por un plano inclinado
+al:angulo_deg:<:Inclinación del plano:°:\\alpha ; mu:coeficiente_rozamiento:0:Coeficiente de rozamiento::\\mu ; m:masa_kg:+:Masa:kg ; a:aceleracion_m_s2:0:Aceleración, plano abajo:m/s² ; N:fuerza_normal_N:+:Fuerza normal:N ; Fr:fuerza_rozamiento_N:0:Fuerza de rozamiento:N:F_r ; L:longitud_m:+:Distancia que baja, desde el reposo:m ; t:tiempo_s:+:Tiempo:s ; v:velocidad_final_m_s:0:Velocidad al final:m/s ; {g}
+a = g*sin(al) - mu*g*cos(al) ; N = m*g*cos(al) ; Fr = mu*N ; L = a*t**2/2 ; v**2 = 2*a*L
+> al=30 mu=0.2 m=5 g=9.8 L=2 | el cuerpo baja deslizando y parte del reposo
+# ascensor | Ascensor: el cable o la báscula
+T:tension_N:0:Tensión del cable, o lo que marca la báscula:N ; m:masa_kg:+:Masa:kg ; a:aceleracion_m_s2:-:Aceleración, positiva hacia arriba:m/s² ; {g}
+T = m*(g + a)
+> m=800 a=1 g=9.8 | la misma fórmula da la fuerza del suelo sobre quien va dentro
 # impulso | Impulso y cantidad de movimiento
 F:fuerza_N:-:Fuerza media:N ; t:tiempo_s:+:Tiempo que actúa:s ; m:masa_kg:+:Masa:kg ; v0:velocidad_inicial_m_s:-:Velocidad inicial:m/s ; v:velocidad_final_m_s:-:Velocidad final:m/s ; J:impulso_N_s:-:Impulso:N·s
 J = F*t ; J = m*(v - v0)
@@ -97,6 +117,10 @@ J = F*t ; J = m*(v - v0)
 m1:masa_1_kg:+:Masa del primero:kg:m_1 ; v1:velocidad_1_m_s:-:Velocidad del primero:m/s:v_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; v2:velocidad_2_m_s:-:Velocidad del segundo:m/s:v_2 ; v:velocidad_final_m_s:-:Velocidad final:m/s ; dE:energia_perdida_J:0:Energía cinética perdida:J:\\Delta E
 m1*v1 + m2*v2 = (m1 + m2)*v ; dE = m1*v1**2/2 + m2*v2**2/2 - (m1 + m2)*v**2/2
 > m1=2 v1=3 m2=4 v2=0 | no actúan fuerzas de fuera durante el choque
+# choque_elastico | Choque elástico en línea recta
+m1:masa_1_kg:+:Masa del primero:kg:m_1 ; v1:velocidad_1_m_s:-:Velocidad del primero:m/s:v_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; v2:velocidad_2_m_s:-:Velocidad del segundo:m/s:v_2 ; w1:velocidad_1_despues_m_s:-:Velocidad del primero después:m/s:v_1' ; w2:velocidad_2_despues_m_s:-:Velocidad del segundo después:m/s:v_2'
+w1 = ((m1 - m2)*v1 + 2*m2*v2)/(m1 + m2) ; w2 = ((m2 - m1)*v2 + 2*m1*v1)/(m1 + m2)
+> m1=2 v1=5 m2=3 v2=0 | no se pierde energía cinética; positivo es el sentido del primero
 # trabajo | Trabajo y potencia
 W:trabajo_J:-:Trabajo:J ; F:fuerza_N:+:Fuerza:N ; d:desplazamiento_m:+:Desplazamiento:m ; al:angulo_deg:o:Ángulo entre la fuerza y el desplazamiento:°:\\alpha ; P:potencia_W:-:Potencia:W ; t:tiempo_s:+:Tiempo:s
 W = F*d*cos(al) ; P = W/t
@@ -105,6 +129,10 @@ W = F*d*cos(al) ; P = W/t
 m:masa_kg:+:Masa:kg ; v:velocidad_m_s:0:Velocidad:m/s ; h:altura_m:-:Altura:m ; Ec:energia_cinetica_J:0:Energía cinética:J:E_c ; Ep:energia_potencial_J:-:Energía potencial:J:E_p ; Em:energia_mecanica_J:-:Energía mecánica:J:E_m ; {g}
 Ec = m*v**2/2 ; Ep = m*g*h ; Em = Ec + Ep
 > m=2 v=10 h=5 g=9.8 | la altura se cuenta desde el suelo
+# energia_al_caer | Energía que se conserva al bajar
+v0:velocidad_inicial_m_s:0:Velocidad arriba:m/s:v_0 ; h:desnivel_m:+:Lo que baja en vertical:m ; v:velocidad_final_m_s:0:Velocidad abajo:m/s ; m:masa_kg:+:Masa:kg ; Ec:energia_cinetica_J:0:Energía cinética abajo:J:E_c ; Ep:energia_perdida_J:+:Energía potencial que pierde:J:\\Delta E_p ; h1:altura_inicial_m:-:Altura al principio:m:h_1 ; h2:altura_final_m:-:Altura al final:m:h_2 ; {g}
+h = h1 - h2 ; v**2 = v0**2 + 2*g*h ; Ec = m*v**2/2 ; Ep = m*g*h
+> v0=0 h=10 m=3 g=9.8 | sin rozamiento; no importa el camino
 # elevar | Potencia para subir un peso
 P:potencia_W:+:Potencia:W ; m:masa_kg:+:Masa:kg ; h:altura_m:+:Altura:m ; t:tiempo_s:+:Tiempo:s ; W:trabajo_J:+:Trabajo:J ; v:velocidad_m_s:+:Velocidad de subida:m/s ; {g}
 W = m*g*h ; P = W/t ; h = v*t ; P = m*g*v
@@ -121,6 +149,10 @@ eta = Eu/Et
 k:constante_N_m:+:Constante del muelle:N/m ; x:alargamiento_m:+:Alargamiento:m ; F:fuerza_N:+:Fuerza:N ; Ep:energia_elastica_J:+:Energía elástica:J:E_p ; m:masa_kg:+:Masa:kg ; T:periodo_s:+:Periodo:s ; f:frecuencia_Hz:+:Frecuencia:Hz ; w:pulsacion_rad_s:+:Pulsación:rad/s:\\omega
 F = k*x ; Ep = k*x**2/2 ; w = sqrt(k/m) ; w = 2*pi*f ; T = 1/f ; w = 2*pi/T
 > k=200 m=0.5 x=0.1 | el muelle sigue la ley de Hooke y no hay rozamiento
+# muelle_colgado | Peso colgado de un muelle
+k:constante_N_m:+:Constante del muelle:N/m ; m:masa_kg:+:Masa colgada:kg ; x:alargamiento_m:+:Alargamiento:m ; F:fuerza_N:+:Fuerza que hace el muelle:N ; {g}
+F = k*x ; F = m*g
+> k=100 m=0.2 g=9.8 | en reposo, colgado
 # mas | Movimiento armónico simple
 A:amplitud_m:+:Amplitud:m ; w:pulsacion_rad_s:+:Pulsación:rad/s:\\omega ; T:periodo_s:+:Periodo:s ; f:frecuencia_Hz:+:Frecuencia:Hz ; vm:velocidad_maxima_m_s:+:Velocidad máxima:m/s:v_{max} ; am:aceleracion_maxima_m_s2:+:Aceleración máxima:m/s²:a_{max} ; x:posicion_m:-:Posición:m ; v:rapidez_m_s:0:Rapidez en esa posición:m/s
 w = 2*pi*f ; T = 1/f ; w = 2*pi/T ; vm = A*w ; am = A*w**2 ; am = vm*w ; v**2 = w**2*(A**2 - x**2)
@@ -157,10 +189,22 @@ U = E*d ; F = q*E ; W = q*U ; F = m*a ; W = m*v**2/2
 C:capacidad_F:+:Capacidad:F ; Q:carga_C:+:Carga:C ; V:tension_V:+:Tensión:V ; U:energia_J:+:Energía:J ; S:area_placas_m2:+:Área de las placas:m² ; d:separacion_m:+:Separación:m ; er:permitividad_relativa:+:Permitividad relativa::\\varepsilon_r
 Q = C*V ; U = C*V**2/2 ; U = Q**2/(2*C) ; U = Q*V/2 ; C = er*eps0*S/d
 > C=1e-4 V=12 |
+# carga_rc | Condensador que se carga por una resistencia
+R:resistencia_Ohm:+:Resistencia:Ω ; C:capacidad_F:+:Capacidad:F ; tau:constante_tiempo_s:+:Constante de tiempo:s:\\tau ; V:tension_V:+:Tensión de la pila:V ; Q:carga_final_C:+:Carga al final:C:Q ; I:corriente_inicial_A:+:Corriente al empezar:A:I_0 ; t:tiempo_s:+:Tiempo desde que se conecta:s ; u:tension_en_ese_tiempo_V:0:Tensión del condensador en ese tiempo:V:v
+tau = R*C ; Q = C*V ; I = V/R ; u = V*(1 - exp(-t/tau))
+> R=10000 C=1e-4 V=12 t=1 | el condensador empieza descargado
 # ohm | Ley de Ohm, potencia y energía eléctrica
 V:tension_V:+:Tensión:V ; I:corriente_A:+:Corriente:A ; R:resistencia_Ohm:+:Resistencia:Ω ; P:potencia_W:+:Potencia:W ; t:tiempo_s:+:Tiempo:s ; E:energia_J:+:Energía:J ; Q:carga_C:+:Carga que pasa:C
 V = I*R ; P = V*I ; P = I**2*R ; P = V**2/R ; E = P*t ; Q = I*t
 > V=230 P=60 | la resistencia no cambia
+# dos_resistencias_serie | Dos resistencias en serie
+R1:resistencia_1_Ohm:+:Primera resistencia:Ω:R_1 ; R2:resistencia_2_Ohm:+:Segunda resistencia:Ω:R_2 ; R:resistencia_total_Ohm:+:Resistencia equivalente:Ω:R_{eq} ; V:tension_V:+:Tensión de la pila:V ; I:corriente_A:+:Corriente:A ; V1:tension_1_V:+:Tensión en la primera:V:V_1 ; V2:tension_2_V:+:Tensión en la segunda:V:V_2 ; P:potencia_W:+:Potencia total:W
+R = R1 + R2 ; V = I*R ; V1 = I*R1 ; V2 = I*R2 ; P = V*I
+> R1=3 R2=6 V=12 | la misma corriente pasa por las dos
+# dos_resistencias_paralelo | Dos resistencias en paralelo
+R1:resistencia_1_Ohm:+:Primera resistencia:Ω:R_1 ; R2:resistencia_2_Ohm:+:Segunda resistencia:Ω:R_2 ; R:resistencia_total_Ohm:+:Resistencia equivalente:Ω:R_{eq} ; V:tension_V:+:Tensión de la pila:V ; I:corriente_A:+:Corriente total:A ; I1:corriente_1_A:+:Corriente por la primera:A:I_1 ; I2:corriente_2_A:+:Corriente por la segunda:A:I_2 ; P:potencia_W:+:Potencia total:W
+1/R = 1/R1 + 1/R2 ; V = I*R ; V = I1*R1 ; V = I2*R2 ; P = V*I
+> R1=3 R2=6 V=12 | la misma tensión en las dos
 # hilo_resistivo | Resistencia de un hilo
 R:resistencia_Ohm:+:Resistencia:Ω ; rho:resistividad_Ohm_m:+:Resistividad:Ω·m:\\rho ; L:longitud_m:+:Longitud:m ; S:seccion_m2:+:Sección:m² ; D:diametro_m:+:Diámetro:m
 R = rho*L/S ; S = pi*D**2/4
@@ -201,6 +245,10 @@ F = B*I*L*sin(al)
 E:fem_V:+:Fuerza electromotriz, sin signo:V:|\\varepsilon| ; N:espiras:+:Número de espiras: ; dF:variacion_flujo_Wb:+:Variación del flujo:Wb:\\Delta\\Phi ; t:tiempo_s:+:Tiempo:s ; B:variacion_campo_T:+:Variación del campo:T:\\Delta B ; S:area_m2:+:Área de cada espira:m² ; R:resistencia_Ohm:+:Resistencia:Ω ; I:corriente_A:+:Corriente inducida:A
 E = N*dF/t ; dF = B*S ; I = E/R
 > N=100 B=0.4 S=0.01 t=0.1 | el campo es perpendicular a las espiras y cambia a ritmo constante
+# induccion_de_a | Flujo que cambia de un valor a otro
+N:espiras:+:Número de espiras: ; F1:flujo_inicial_Wb:-:Flujo al principio, por espira:Wb:\\Phi_1 ; F2:flujo_final_Wb:-:Flujo al final, por espira:Wb:\\Phi_2 ; B1:campo_inicial_T:-:Campo al principio:T:B_1 ; B2:campo_final_T:-:Campo al final:T:B_2 ; S:area_m2:+:Área de cada espira:m² ; t:tiempo_s:+:Tiempo que tarda:s ; E:fem_media_V:-:Fuerza electromotriz media:V:\\varepsilon ; R:resistencia_Ohm:+:Resistencia:Ω ; I:corriente_A:-:Corriente inducida:A
+F1 = B1*S ; F2 = B2*S ; E = -N*(F2 - F1)/t ; I = E/R
+> N=1 B1=0.1 B2=0.5 S=0.02 t=0.2 | campo perpendicular a las espiras; el signo menos dice que se opone al cambio
 # alternador | Bobina que gira en un campo magnético
 E:fem_maxima_V:+:Fuerza electromotriz máxima:V:\\varepsilon_{max} ; N:espiras:+:Número de espiras: ; B:campo_T:+:Campo magnético:T ; S:area_m2:+:Área:m² ; w:velocidad_angular_rad_s:+:Velocidad angular:rad/s:\\omega ; f:frecuencia_Hz:+:Frecuencia:Hz ; r:radio_m:+:Radio de la espira:m ; Ef:fem_eficaz_V:+:Fuerza electromotriz eficaz:V:\\varepsilon_{ef}
 E = N*B*S*w ; w = 2*pi*f ; S = pi*r**2 ; Ef = E/sqrt(2)
@@ -213,6 +261,22 @@ V1/V2 = N1/N2 ; V1*I1 = V2*I2 ; N1*I1 = N2*I2
 v:velocidad_onda_m_s:+:Velocidad de la onda:m/s ; lam:longitud_onda_m:+:Longitud de onda:m:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz ; T:periodo_s:+:Periodo:s ; k:numero_onda_rad_m:+:Número de onda:rad/m ; w:pulsacion_rad_s:+:Pulsación:rad/s:\\omega
 v = lam*f ; T = 1/f ; k = 2*pi/lam ; w = 2*pi*f ; v = w/k
 > v=340 f=440 | medio homogéneo
+# refraccion | Refracción de la luz
+n1:indice_1:>:Índice del primer medio::n_1 ; i:angulo_incidencia_deg:<:Ángulo de incidencia:°:i ; n2:indice_2:>:Índice del segundo medio::n_2 ; r:angulo_refraccion_deg:<:Ángulo de refracción:°:r
+n1*sin(i) = n2*sin(r)
+> n1=1 i=45 n2=1.33 | ángulos medidos desde la normal
+# angulo_limite | Ángulo límite y reflexión total
+n1:indice_1:>:Índice del medio de donde viene la luz::n_1 ; n2:indice_2:>:Índice del otro medio::n_2 ; L:angulo_limite_deg:<:Ángulo límite:°
+sin(L) = n2/n1
+> n1=1.5 n2=1 | la luz va hacia un medio de menor índice
+# lente | Lente delgada
+f:distancia_focal_m:-:Distancia focal, positiva si es convergente:m:f' ; s:distancia_objeto_m:+:Distancia del objeto a la lente:m:d_o ; si:distancia_imagen_m:-:Distancia de la imagen, positiva al otro lado:m:d_i ; M:aumento:-:Aumento, negativo si está invertida: ; y:tamano_objeto_m:+:Tamaño del objeto:m:y ; yi:tamano_imagen_m:-:Tamaño de la imagen, negativo si está invertida:m:y' ; P:potencia_dioptrias:-:Potencia de la lente:1/m
+1/f = 1/s + 1/si ; M = -si/s ; yi = M*y ; P = 1/f
+> f=0.1 s=0.3 y=0.02 | lente delgada en aire; aquí las distancias al objeto y a la imagen real son positivas
+# doppler | Efecto Doppler del sonido
+f:frecuencia_emitida_Hz:+:Frecuencia que se emite:Hz ; fo:frecuencia_oida_Hz:+:Frecuencia que se oye:Hz:f_o ; vs:velocidad_foco_m_s:-:Velocidad del que emite, positiva si se acerca:m/s:v_s ; vo:velocidad_observador_m_s:-:Velocidad del que oye, positiva si se acerca:m/s:v_o ; v:velocidad_sonido_m_s:+:Velocidad del sonido:m/s
+fo = f*(v + vo)/(v - vs)
+> f=700 vs=30 vo=0 v=340 | los dos se mueven en la línea que los une, más despacio que el sonido
 # luz_en_un_medio | Luz que entra en un medio transparente
 n:indice_refraccion:>:Índice de refracción: ; v:velocidad_m_s:+:Velocidad en el medio:m/s ; x:fraccion_de_c:1:Velocidad en el medio, en partes de c: ; lam0:longitud_onda_vacio_nm:+:Longitud de onda en el vacío:nm:\\lambda_0 ; lam:longitud_onda_medio_nm:+:Longitud de onda en el medio:nm:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz
 v = c/n ; v = x*c ; lam = lam0/n ; f = c/lam0
@@ -225,6 +289,10 @@ b = 10*log(I/I0, 10) ; I = P/(4*pi*r**2)
 E:energia_foton_eV:+:Energía del fotón:eV ; f:frecuencia_Hz:+:Frecuencia:Hz ; lam:longitud_onda_nm:+:Longitud de onda:nm:\\lambda ; p:momento_kg_m_s:+:Cantidad de movimiento:kg·m/s
 E = hp*f ; c = lam*f ; E = hp*c/lam ; p = hp/lam
 > lam=500 | en el vacío
+# haz_de_fotones | Fotones que emite una fuente de luz
+P:potencia_W:+:Potencia de la fuente:W ; lam:longitud_onda_nm:+:Longitud de onda:nm:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz ; E:energia_foton_J:+:Energía de un fotón:J ; n:fotones_por_segundo_1_s:+:Fotones por segundo:1/s
+c = lam*f ; E = hp*f ; P = n*E
+> P=5e-3 lam=633 | luz de un solo color
 # fotoelectrico | Efecto fotoeléctrico
 lam:longitud_onda_nm:+:Longitud de onda de la luz:nm:\\lambda ; f:frecuencia_Hz:+:Frecuencia de la luz:Hz ; E:energia_foton_eV:+:Energía del fotón:eV ; W:trabajo_extraccion_eV:+:Trabajo de extracción:eV ; f0:frecuencia_umbral_Hz:+:Frecuencia umbral:Hz:f_0 ; lam0:longitud_onda_umbral_nm:+:Longitud de onda umbral:nm:\\lambda_0 ; Ec:energia_cinetica_eV:0:Energía cinética máxima:eV:E_c ; V0:potencial_frenado_V:0:Potencial de frenado:V:V_0 ; v:velocidad_electron_m_s:0:Velocidad máxima de los electrones:m/s
 c = lam*f ; E = hp*f ; E = W + Ec ; W = hp*f0 ; c = lam0*f0 ; Ec = qe*V0 ; Ec = me*v**2/2
@@ -265,6 +333,10 @@ F1/S1 = F2/S2
 E:empuje_N:+:Empuje:N ; rho:densidad_liquido_kg_m3:+:Densidad del líquido:kg/m³:\\rho ; V:volumen_sumergido_m3:+:Volumen sumergido:m³ ; P:peso_N:+:Peso en el aire:N ; Pa:peso_aparente_N:-:Peso dentro del líquido:N:P_a ; {g}
 E = rho*g*V ; Pa = P - E
 > rho=1000 V=0.002 P=50 g=9.8 |
+# flotacion | Cuerpo que flota
+rho:densidad_cuerpo_kg_m3:+:Densidad del cuerpo:kg/m³:\\rho_c ; rl:densidad_liquido_kg_m3:+:Densidad del líquido:kg/m³:\\rho_l ; x:fraccion_sumergida:1:Parte que queda sumergida: ; y:fraccion_fuera:1:Parte que asoma: ; V:volumen_m3:+:Volumen del cuerpo:m³ ; Vs:volumen_sumergido_m3:+:Volumen sumergido:m³:V_s
+x = rho/rl ; y = 1 - x ; Vs = x*V
+> rho=600 rl=1000 | cuerpo macizo y en reposo
 # salida_agua | Agua que sale por un agujero (Torricelli)
 v:velocidad_m_s:+:Velocidad de salida:m/s ; h:profundidad_m:+:Profundidad del agujero:m ; {g}
 v = sqrt(2*g*h)
@@ -274,9 +346,13 @@ Q:caudal_m3_s:+:Caudal:m³/s ; S1:seccion_1_m2:+:Primera sección:m²:S_1 ; v1:v
 Q = S1*v1 ; Q = S2*v2 ; S1 = pi*D1**2/4 ; S2 = pi*D2**2/4 ; V = Q*t
 > D1=0.04 v1=2 D2=0.02 | líquido que no se comprime y tubería llena
 # calor | Calor para cambiar la temperatura
-Q:calor_J:-:Calor:J ; m:masa_kg:+:Masa:kg ; ce:calor_especifico_J_kgK:+:Calor específico:J/(kg·K):c_e ; dT:delta_T:-:Aumento de temperatura:K:\\Delta T ; T1:temperatura_inicial_C:-:Temperatura inicial:°C:T_1 ; T2:temperatura_final_C:-:Temperatura final:°C:T_2 ; P:potencia_W:+:Potencia:W ; t:tiempo_s:+:Tiempo:s
-Q = m*ce*dT ; dT = T2 - T1 ; Q = P*t
+Q:calor_J:-:Calor:J ; m:masa_kg:+:Masa:kg ; ce:calor_especifico_J_kgK:+:Calor específico:J/(kg·K):c_e ; dT:delta_T:-:Aumento de temperatura:K:\\Delta T ; T1:temperatura_inicial_C:-:Temperatura inicial:°C:T_1 ; T2:temperatura_final_C:-:Temperatura final:°C:T_2 ; P:potencia_W:+:Potencia:W ; t:tiempo_s:+:Tiempo:s ; V:volumen_m3:+:Volumen:m³ ; rho:densidad_kg_m3:+:Densidad:kg/m³:\\rho
+Q = m*ce*dT ; dT = T2 - T1 ; Q = P*t ; m = rho*V
 > m=2 ce=4180 T1=20 T2=80 | sin cambio de estado y sin pérdidas
+# mezcla | Mezcla de dos cuerpos a distinta temperatura
+m1:masa_1_kg:+:Masa del primero:kg:m_1 ; c1:calor_especifico_1_J_kgK:+:Calor específico del primero:J/(kg·K):c_1 ; T1:temperatura_1_C:-:Temperatura del primero:°C:T_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; c2:calor_especifico_2_J_kgK:+:Calor específico del segundo:J/(kg·K):c_2 ; T2:temperatura_2_C:-:Temperatura del segundo:°C:T_2 ; Tf:temperatura_equilibrio_C:-:Temperatura de equilibrio:°C:T_f ; V1:volumen_1_m3:+:Volumen del primero:m³:V_1 ; rho1:densidad_1_kg_m3:+:Densidad del primero:kg/m³:\\rho_1 ; V2:volumen_2_m3:+:Volumen del segundo:m³:V_2 ; rho2:densidad_2_kg_m3:+:Densidad del segundo:kg/m³:\\rho_2
+m1*c1*(Tf - T1) = m2*c2*(T2 - Tf) ; m1 = rho1*V1 ; m2 = rho2*V2
+> m1=2 c1=4180 T1=80 m2=3 c2=4180 T2=20 | no se pierde calor y ninguno cambia de estado
 # cambio_estado | Calor para fundir o evaporar
 Q:calor_J:+:Calor:J ; m:masa_kg:+:Masa:kg ; L:calor_latente_J_kg:+:Calor latente:J/kg
 Q = m*L

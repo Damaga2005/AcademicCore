@@ -13,6 +13,15 @@ from academic_core.application.physics_phrases import by_topic
 
 G, C, H, E, ME, MP, MT, RT = 6.6743e-11, 299792458.0, 6.62607015e-34, 1.602176634e-19, 9.1093837015e-31, 1.67262192369e-27, 5.9722e24, 6.371e6
 
+
+def _sen(grados):
+    return math.sin(math.radians(grados))
+
+
+def _cos(grados):
+    return math.cos(math.radians(grados))
+
+
 FRASES = [
     ("Un coche que va a 90 km/h frena con una aceleración de 5 m/s². ¿Qué distancia recorre hasta pararse?", "mrua", 62.5),
     ("Un coche pasa de 36 km/h a 108 km/h en 5 s. ¿Cuál es su aceleración?", "mrua", 4.0),
@@ -51,6 +60,40 @@ FRASES = [
     ("Un gas a 27 °C ocupa 3 L a 1 atm. ¿Qué volumen ocupará a 127 °C y 2 atm?", "gas_dos_estados", 0.003 * 400.15 / 300.15 / 2),
     ("Una máquina térmica trabaja entre 500 K y 300 K. Rendimiento máximo", "carnot", 0.4),
     ("Por una tubería de 4 cm de diámetro circula agua a 2 m/s. Si se estrecha a 2 cm, ¿qué velocidad lleva en la parte estrecha?", "caudal", 8.0),
+    ("Desde un acantilado de 45 m de altura se lanza horizontalmente una piedra con una velocidad de 15 m/s. ¿A qué distancia de la base cae?", "horizontal", 15 * math.sqrt(90 / 9.8)),
+    ("Una pelota rueda por una mesa de 0,8 m de altura y sale horizontalmente a 2 m/s. ¿Con qué velocidad llega al suelo?", "horizontal", math.sqrt(4 + 2 * 9.8 * 0.8)),
+    ("Un esquiador baja por una pendiente de 20° con un coeficiente de rozamiento de 0,05. ¿Qué aceleración tiene?", "plano_inclinado", 9.8 * (_sen(20) - 0.05 * _cos(20))),
+    ("Una caja desciende por una rampa de 5 m de longitud inclinada 30° sin rozamiento partiendo del reposo. ¿Con qué velocidad llega al final?", "plano_inclinado", 7.0),
+    ("Un cuerpo de 3 kg cae desde 10 m. ¿Con qué energía cinética llega al suelo?", "energia_al_caer", 294.0),
+    ("Se lanza una pelota hacia arriba a 10 m/s desde un edificio de 30 m. ¿Con qué velocidad llega al suelo?", "energia_al_caer", math.sqrt(100 + 60 * 9.8)),
+    ("Una vagoneta de montaña rusa parte del reposo desde 30 m de altura. ¿Qué velocidad lleva cuando está a 10 m del suelo?", "energia_al_caer", math.sqrt(40 * 9.8)),
+    ("Dos trenes separados 300 km van uno hacia el otro a 90 km/h y 60 km/h. ¿Cuánto tardan en encontrarse?", "encuentro", 7200.0),
+    ("Un coche va a 90 km/h y el conductor tarda 0,5 s en reaccionar antes de frenar a 6 m/s². ¿Qué distancia recorre?", "reaccion_y_frenada", 12.5 + 625 / 12),
+    ("Un ascensor de 800 kg sube con aceleración 1 m/s². ¿Qué tensión tiene el cable?", "ascensor", 8640.0),
+    ("Una persona de 70 kg está en un ascensor que baja con una aceleración de 2 m/s². ¿Qué marca la báscula?", "ascensor", 546.0),
+    ("Un ascensor de 500 kg sube frenando a 1,5 m/s². ¿Cuál es la tensión del cable?", "ascensor", 4150.0),
+    ("Un ascensor de 500 kg baja y frena a 1,5 m/s². ¿Cuál es la tensión del cable?", "ascensor", 5650.0),
+    ("Una bola de 1 kg a 4 m/s choca elásticamente contra otra de 1 kg que viene en sentido contrario a 2 m/s. ¿Qué velocidad tienen después?", "choque_elastico", -2.0),
+    ("De un muelle se cuelga un cuerpo de 500 g y se alarga 10 cm. ¿Cuál es la constante del muelle?", "muelle_colgado", 49.0),
+    ("Un corcho de densidad 240 kg/m³ flota en aceite de 900 kg/m³. ¿Qué fracción asoma?", "flotacion", 11 / 15),
+    ("Se mezclan 2 kg de agua a 80 °C con 3 kg a 20 °C. ¿Qué temperatura final?", "mezcla", 44.0),
+    ("Se echan 200 g de aluminio a 100 °C en 500 g de agua a 20 °C. ¿Cuál es la temperatura de equilibrio?", "mezcla", (0.2 * 897 * 100 + 0.5 * 4180 * 20) / (0.2 * 897 + 0.5 * 4180)),
+    ("Un trozo de metal de 100 g a 100 °C se echa en 200 g de agua a 20 °C y la temperatura de equilibrio es 24 °C. ¿Cuál es el calor específico del metal?", "mezcla", 440.0),
+    ("Dos resistencias de 3 Ω y 6 Ω en paralelo a 12 V. ¿Qué corriente circula?", "dos_resistencias_paralelo", 6.0),
+    ("Dos resistencias de 4 Ω y 12 Ω se conectan en serie a una pila de 8 V. ¿Qué intensidad circula?", "dos_resistencias_serie", 0.5),
+    ("Un condensador de 2 µF se carga con una pila de 10 V a través de 1 MΩ. ¿Qué tensión tiene el condensador al cabo de 3 s?", "carga_rc", 10 * (1 - math.exp(-1.5))),
+    ("Una espira de 200 cm² está en un campo que pasa de 0,1 T a 0,5 T en 0,2 s. ¿Qué fem se induce?", "induccion_de_a", -0.04),
+    ("La luz pasa del aire al agua (n=1,33) con un ángulo de 45°. Ángulo de refracción", "refraccion", math.degrees(math.asin(_sen(45) / 1.33))),
+    ("Un rayo pasa del agua al aire con un ángulo de incidencia de 40°. ¿Cuál es el ángulo de refracción?", "refraccion", math.degrees(math.asin(_sen(40) * 1.33))),
+    ("Un rayo de luz incide desde el aire sobre un vidrio de índice de refracción 1,5 con un ángulo de incidencia de 30°. Calcula el ángulo de refracción", "refraccion", math.degrees(math.asin(1 / 3))),
+    ("Una fibra óptica tiene un núcleo de índice 1,48 y un revestimiento de índice 1,45. ¿Cuál es el ángulo crítico?", "angulo_limite", math.degrees(math.asin(1.45 / 1.48))),
+    ("Un objeto de 2 cm está a 30 cm de una lente convergente de 10 cm de focal. ¿Dónde se forma la imagen?", "lente", 0.15),
+    ("Una lente divergente de 20 cm de distancia focal tiene un objeto a 30 cm. ¿Dónde se forma la imagen?", "lente", -0.12),
+    ("Una ambulancia se acerca a 30 m/s emitiendo a 700 Hz. ¿Qué frecuencia se oye?", "doppler", 700 * 340 / 310),
+    ("Un coche de policía se aleja a 90 km/h con una sirena de 1000 Hz. La velocidad del sonido es 343 m/s. ¿Qué frecuencia percibe un observador en reposo?", "doppler", 1000 * 343 / 368),
+    ("Un observador se aleja a 10 m/s de una campana en reposo que emite a 440 Hz. ¿Qué frecuencia oye?", "doppler", 440 * 330 / 340),
+    ("Un láser de 5 mW emite luz de 633 nm. ¿Cuántos fotones emite por segundo?", "haz_de_fotones", 5e-3 * 633e-9 / (H * C)),
+    ("¿Cuánto se tarda en calentar 1 L de agua de 20 °C a 100 °C con 2000 W?", "calor", 167.2),
 ]
 
 
@@ -59,22 +102,19 @@ def test_se_contesta_lo_que_se_pregunta(frase, tema, valor):
     r = by_topic(frase)
     assert r and r.case == tema and not r.missing and not r.spare
     s = P.solve(r.op, r.entry, r.case)
-    fila = next(x for x in s.rows if x.key == r.entry["pide"])
+    fila = next(x for x in s.rows if x.key == r.entry["pide"].split(",")[0])
     assert fila.value == pytest.approx(valor, rel=2e-5) and s.seal["id"] == "ok"
     assert (r.op, r.case) in {(x.op, x.case) for x in D.detect(frase)[:2]}      # delante, o detrás de otra que dice lo mismo
 
 
 @pytest.mark.parametrize("frase", [
-    "Se lanza horizontalmente una pelota a 10 m/s desde 20 m de altura. ¿Cuánto tarda en caer?",
-    "Se lanza una pelota hacia arriba a 10 m/s desde un edificio de 30 m. ¿Con qué velocidad llega al suelo?",
-    "Un ascensor de 800 kg sube con aceleración 1 m/s². ¿Qué tensión tiene el cable?",
-    "Dos resistencias de 3 Ω y 6 Ω en paralelo a 12 V. ¿Qué corriente circula?",
-    "Se mezclan 2 kg de agua a 80 °C con 3 kg a 20 °C. ¿Qué temperatura final?",
-    "Un coche va a 100 km/h y el conductor tarda 0,5 s en reaccionar antes de frenar a 6 m/s². ¿Qué distancia recorre?",
     "Un tren de 200 m cruza un túnel de 800 m a 72 km/h. ¿Cuánto tarda?",
     "Un coche de 900 kg que va a 20 m/s frena por el rozamiento con coeficiente 0,5. ¿Qué distancia recorre hasta parar?",
     "El oído recibe 60 dB de una máquina. ¿Cuántos dB hay con dos máquinas iguales?",
-    "Un cuerpo de 3 kg cae desde 10 m. ¿Con qué energía cinética llega al suelo?",
+    "Una lente forma una imagen a 60 cm de un objeto situado a 20 cm de la lente. ¿Cuál es la distancia focal?",
+    "Un coche sube una cuesta de 10° a 20 m/s con el motor apagado. ¿Qué distancia recorre?",
+    "¿Qué fuerza hay que hacer para subir un cuerpo de 10 kg por un plano de 30° sin rozamiento?",
+    "Una ambulancia que emite a 700 Hz se acerca a 30 m/s y luego se aleja. ¿Qué frecuencia se oye?",
     "Un coche acelera. ¿Qué distancia recorre?", "Un péndulo de 1 m", "¿Qué hay de comer?", ""])
 def test_si_no_basta_con_esas_formulas_no_se_propone(frase):
     assert by_topic(frase) is None
@@ -96,3 +136,14 @@ def test_unos_datos_imposibles_llegan_al_motor_para_que_lo_diga():
     ("de 10, 20 y 30 Ω", [(10, "Ω"), (20, "Ω"), (30, "Ω")]), ("rozamiento 0,2 y 5 kg", [(0.2, ""), (5, "kg")])])
 def test_las_cantidades(texto, valores):
     assert [(a.value, a.unit) for a in D.amounts(texto)] == [(pytest.approx(x), u) for x, u in valores]
+
+
+def test_si_se_piden_dos_cosas_van_las_dos_delante():
+    r = by_topic("Un cuerpo de 4 kg se desliza por un plano inclinado de 25° con coeficiente de rozamiento 0,1. Calcula la fuerza normal y la fuerza de rozamiento")
+    assert [k.name for k in P.solve(r.op, r.entry, r.case).kpis][:2] == ["Fuerza normal", "Fuerza de rozamiento"]
+
+
+def test_un_resultado_igual_a_un_dato_se_ve():
+    """Dos bolas iguales se cambian las velocidades: los resultados valen lo mismo que los datos y desaparecían de la respuesta."""
+    r = by_topic("Una bola de 1 kg a 4 m/s choca elásticamente contra otra de 1 kg que va a 2 m/s. ¿Qué velocidad tienen después?")
+    assert [k.value for k in P.solve(r.op, r.entry, r.case).kpis] == [2.0, 4.0]

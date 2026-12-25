@@ -2,7 +2,7 @@
 
 > **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): sin operaciones nuevas (332). Se añaden módulos de fórmulas, desarrollo y comprobaciones de sellos, enlazados a PHY-CORE-003 en `inventario.py`; las tablas de abajo no los listan uno a uno.
 
-> **Actualización 2026-12-25**: una operación nueva, `despeje_de_formulas` (64 temas; PHY-MEC-001 es solo su identificador primario), y con ella 333. No tiene casos de solución oficial: sus pruebas contrastan con cuentas escritas aparte (`tests/test_physics_formulas_por_tema.py`, `tests/test_physics_phrases.py`).
+> **Actualización 2026-12-25**: una operación nueva, `despeje_de_formulas` (83 temas; PHY-MEC-001 es solo su identificador primario), y con ella 333. Con solución oficial solo tiene los apartados de un examen de la UCM (`PHYSICS_EXAMS_UCM.md`: 7 coinciden, 2 parciales, 11 no soportados), que tocan 6 de los 83 temas; las demás pruebas contrastan con cuentas escritas aparte (`tests/test_physics_formulas_por_tema.py`, `tests/test_physics_phrases.py`).
 
 Generado el 2026-12-11 y actualizado el 2026-12-15 (§9.407) desde `src/academic_core/domain/circuits/physics/inventario.py`
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la

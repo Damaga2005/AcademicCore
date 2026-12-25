@@ -50,6 +50,12 @@ CASOS = [
     ("gas_misma_temperatura", dict(p1=1e5, V1=5, V2=2), dict(p2=2.5e5)),
     ("gas_misma_presion", dict(V1=2, T1=300, T2=450), dict(V2=3)),
     ("gas_mismo_volumen", dict(p1=2e5, T1=300, T2=330), dict(p2=2.2e5)),
+    ("horizontal", dict(v0=10, d=20, g=9.8), dict(t=2, h=19.6, vy=19.6)),
+    ("plano_inclinado", dict(al=30, a=2.9, g=9.8, m=2), dict(mu=2 / (9.8 * math.cos(math.pi / 6)), Fr=4)),
+    ("lente", dict(P=4, s=0.5, y=0.01), dict(f=0.25, si=0.5, M=-1, yi=-0.01)),
+    ("doppler", dict(f=500, fo=550, vo=0, v=340), dict(vs=340 / 11)),
+    ("induccion_de_a", dict(N=100, B1=0.3, B2=-0.3, S=0.01, t=0.2, R=5), dict(E=3, I=0.6)),
+    ("choque_elastico", dict(m1=2, v1=5, m2=3, v2=0), dict(w1=-1, w2=4)),
     ("carnot", dict(Tc=600, Tf=300, Qc=1000), dict(eta=0.5, W=500, Qf=500)),
 ]
 
