@@ -57,6 +57,14 @@ def _loop(b, v: dict) -> LabNote:
                    checks=_checks(v["checks"]), remarks=tuple(v["notes"]), pictures=(*_plot(b, v), *pictures_of(("Fase", b.second, None))))
 
 
+def _identify(b, v: dict) -> LabNote:
+    step = (("Tamaño del escalón", v["amp"]), ("Entra en (s)", v["at"]))
+    return LabNote("Modelo a partir de una medida", "Control", v["read"], data=(*((("Datos", "simulados: " + v["truth"]),) if v["truth"] else ()), *step), results=(("Modelo", _pick(v["shapes"], v["shape"])), ("Función de transferencia", v["formula"]), *tiles(v["kpi"])),
+                   tables=(*some("Las formas, comparadas", ["Forma", "Se separa", "R²", "ΔAICc"], [f["cells"] for f in v["fits"]]), *some("Con las fórmulas de clase", ["", "Fórmulas", "Este ajuste"], v["classic"]),
+                           *some("Primer ajuste del controlador (Ziegler-Nichols)", ["", "K_p", "T_i", "T_d"], v["tuning"])),
+                   remarks=tuple(v["notes"]), pictures=_plot(b, v))
+
+
 def _converter(b, v: dict) -> LabNote:
     choices = (("Convertidor", _pick(v["kinds"], v["top"])), ("Rectificador", _pick(v["rectifiers"], v["rect"])))
     return LabNote(_pick(v["kinds"], v["top"]), "Convertidores", data=(*choices, *_given(v["main"], *((v["loss"], v["switching"]) if v["lossy"] else ()))), results=tiles(v["kpi"]),
@@ -96,6 +104,6 @@ def _ready(make: Callable) -> Callable:
     return told
 
 
-SOURCES = {name: _ready(make) for name, make in (("curves", _curves), ("filters", _filters), ("loop", _loop), ("converter", _converter), ("cable", _cable), ("gum", _budget), ("smith", _smith))}
+SOURCES = {name: _ready(make) for name, make in (("curves", _curves), ("filters", _filters), ("loop", _loop), ("identify", _identify), ("converter", _converter), ("cable", _cable), ("gum", _budget), ("smith", _smith))}
 
 __all__ = ["SOURCES"]

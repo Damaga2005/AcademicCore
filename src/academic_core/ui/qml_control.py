@@ -75,9 +75,9 @@ class ControlBridge(_Saved):
             self._texts[name] = text.strip()
             self._save()
 
-    def study_plant(self, g: str) -> None:
-        """Otra pantalla deja aquí su planta, con un PI ajustado por margen de fase para empezar."""
-        self._mode, self._texts = "tf", {"g": g, "kind": "PI", "tune": "margin", "pm": "60"}
+    def study_plant(self, g: str, control: dict[str, str] | None = None) -> None:
+        """Otra pantalla deja aquí su planta y, si no dice otra cosa, un PI ajustado por margen de fase para empezar."""
+        self._mode, self._texts = "tf", {"g": g} | ({"kind": "PI", "tune": "margin", "pm": "60"} if control is None else control)
         self.go("loop")
         self._save()
 
@@ -112,8 +112,8 @@ class ControlBridge(_Saved):
 
     @Slot(str)
     def go(self, place: str) -> None:
-        """«El lazo» o «Variables de estado»."""
-        if place != self._place and place in ("loop", "states"):
+        """«El lazo», «Variables de estado» o «De una medida»."""
+        if place != self._place and place in ("loop", "states", "measured"):
             self._place = place
             self.placeChanged.emit()
 
