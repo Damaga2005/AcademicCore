@@ -444,7 +444,8 @@ Fuentes:
 - Exponencial, normas y condición de una matriz, decimales en fracción, ecuaciones en un intervalo, media con pesos y
   parábola por foco y directriz (2026-12-24): igual.
 - Función que cumple unas condiciones, límite que tiene que valer algo, puntos con una pendiente, f a partir de f′, urnas,
-  dados y cartas, leyes contadas con palabras y rectas y planos pedidos por condiciones (2026-12-25): igual.
+  dados y cartas, leyes contadas con palabras y rectas y planos pedidos por condiciones, problemas de máximos y mínimos,
+  recuentos y ecuaciones contadas (2026-12-25): igual.
 
 **Lo que no prueba:** que `sup_inf`, `grandes_numeros`, `grupos`, `diagonalizar`, `svd`,
 `convolucion`, `sustitucion_euler`, `senales`, `rango_parametrico`, `verifica_demostracion`

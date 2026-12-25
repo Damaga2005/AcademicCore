@@ -61,7 +61,8 @@
   ["Variaciones encadenadas", {"calculo": "encadenadas", "porcentajes": [20, -20]}],
   ["Regla de tres directa", {"calculo": "regla_tres", "a": 3, "b": 12, "c": 5}],
   ["Regla de tres inversa", {"calculo": "regla_tres", "a": 4, "b": 6, "c": 3, "tipo": "inversa"}],
-  ["Qué porcentaje es", {"calculo": "parte", "parte": 20, "total": 80}]
+  ["Qué porcentaje es", {"calculo": "parte", "parte": 20, "total": 80}],
+  ["Un reparto", {"calculo": "reparto", "total": 1000, "partes": [2, 3, 5], "inverso": false}]
  ],
 "impuestos": [
   ["Ejemplo", {"base": 30000, "tramos": [[12450, 19], [20200, 24], [35200, 30], [null, 37]]}]
@@ -342,7 +343,8 @@
   ["Límite en un punto", {"calculo": "limites", "expr": "x*y/(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": "0", "y": "0"}}],
   ["Continuidad", {"calculo": "continuidad", "expr": "x^2*y/(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": 0, "y": 0}, "valor": 0}],
   ["Diferenciabilidad", {"calculo": "diferenciable", "expr": "x*y/sqrt(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": 0, "y": 0}, "valor": 0}],
-  ["Taylor de orden 2", {"calculo": "taylor2", "expr": "exp(x+y)", "vars": ["x", "y"], "centro": {"x": "0", "y": "0"}}]
+  ["Taylor de orden 2", {"calculo": "taylor2", "expr": "exp(x+y)", "vars": ["x", "y"], "centro": {"x": "0", "y": "0"}}],
+  ["Problema de máximos o mínimos", {"calculo": "optimiza", "expr": "x*y", "sujeto": "2x + 2y = 20", "busca": "máximo", "nombres": {"x": "Base", "y": "Altura"}, "mide": "Área máxima"}]
  ],
 "multiple": [
   ["Integral iterada", {"calculo": "iterada", "expr": "x*y", "limites": [["y", "0", "x"], ["x", "0", "1"]]}],
@@ -476,7 +478,8 @@
   ["Dos sucesos", {"calculo": "condicionada", "datos": {"A": "3/10", "B": "1/2", "A∩B": "1/10"}}],
   ["Urna", {"calculo": "urna", "bolas": {"rojas": 3, "negras": 5}, "n": 2, "reemplazo": false, "suceso": {"tipo": "mismo"}}],
   ["Dados", {"calculo": "dados", "dados": 2, "que": "suma", "signo": ">", "valor": 9}],
-  ["Una carta", {"calculo": "carta", "baraja": 40, "rasgos": ["as", "oros"], "junta": "o"}]
+  ["Una carta", {"calculo": "carta", "baraja": 40, "rasgos": ["as", "oros"], "junta": "o"}],
+  ["Números con unas cifras", {"calculo": "numeros", "cifras": [0, 1, 2, 3], "largo": 3, "repite": false, "condicion_final": "pares"}]
  ],
 "variable_aleatoria": [
   ["Poisson", {"dist": "poisson", "parametros": {"lambda": 2}, "suceso": "P(X<=1)"}],

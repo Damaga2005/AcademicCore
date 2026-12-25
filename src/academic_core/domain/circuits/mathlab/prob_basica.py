@@ -163,6 +163,38 @@ class Conteo:
     enumerado: int | None
 
 
+def numeros(cifras: list[int], largo: int, repite: bool, condicion: str, trace: Trace | None = None) -> tuple[int, str]:
+    """(cuántos números de ``largo`` cifras salen con esas cifras, la cuenta). No pueden empezar por 0.
+
+    ``condicion``: "", "pares", "impares", "multiplos de 5"… Se cuentan por la última cifra y, aparte, escribiéndolos todos."""
+    trace = trace if trace is not None else Trace()
+    ds = sorted(set(cifras))
+    if len(ds) != len(cifras) or not ds or any(not 0 <= d <= 9 for d in ds) or not 1 <= largo <= 6:
+        raise _error("BAD_INPUT", "las cifras van del 0 al 9 sin repetir en la lista, y los números tienen de 1 a 6 cifras")
+    vale = {"": lambda u: True, "pares": lambda u: u % 2 == 0, "impares": lambda u: u % 2 == 1, "multiplos de 5": lambda u: u % 5 == 0}.get(condicion.lower().replace("ú", "u").strip())
+    if vale is None:
+        raise _error("BAD_INPUT", f"no sé contar los que son «{condicion}»: valen pares, impares y múltiplos de 5")
+    trace.convencion("numeros.cero", "un número no empieza por 0" if largo > 1 and 0 in ds else "cada cifra se elige de la lista")
+    total, sumandos = 0, []
+    for u in (d for d in ds if vale(d)):
+        if largo == 1:
+            cuantos, dicho = 1, "1"
+        else:
+            quedan = ds if repite else [d for d in ds if d != u]
+            primera = len([d for d in quedan if d != 0])
+            medio = len(ds) ** (largo - 2) if repite else math.perm(max(len(quedan) - 1, 0), largo - 2)
+            cuantos, dicho = primera * medio, f"{primera}·{medio}"
+        total += cuantos
+        sumandos.append(f"si acaba en {u}: {dicho} = {cuantos}")
+    trace.regla("numeros.final", "; ".join(sumandos) or "ninguna cifra vale al final", after=f"en total, {total}", why="se elige primero la última cifra, luego la primera, que no puede ser 0, y al final las de en medio")
+    todos = itertools.product(ds, repeat=largo) if repite else itertools.permutations(ds, largo)
+    contados = sum(1 for c in todos if (largo == 1 or c[0] != 0) and vale(c[-1]))
+    if contados != total:
+        raise _error("DISCREPANT", f"escribiéndolos todos salen {contados} y no {total}")
+    trace.verificacion("numeros.uno_a_uno", f"escribiéndolos todos: {contados}")
+    return total, "; ".join(sumandos)
+
+
 def suma_dados(dados: int, suma: int, caras: int = 6, trace: Trace | None = None):
     """(probabilidad, casos favorables, casos posibles) de que ``dados`` dados iguales sumen ``suma``."""
     trace = trace if trace is not None else Trace()
@@ -187,7 +219,7 @@ def suma_dados(dados: int, suma: int, caras: int = 6, trace: Trace | None = None
 
 def combinatoria(tipo: str, n: int, k: int | None = None, trace: Trace | None = None,
                  grupos: list[int] | None = None) -> Conteo:
-    """``tipo`` ∈ variaciones, variaciones_rep, permutaciones, permutaciones_rep,
+    """``tipo`` ∈ variaciones, variaciones_rep, permutaciones, circulares, permutaciones_rep,
     combinaciones, combinaciones_rep, ocupacion_distinguibles (k bolas distintas en n
     urnas), ocupacion_indistinguibles, sobreyecciones (todas las urnas ocupadas),
     desarreglos."""
@@ -208,6 +240,12 @@ def combinatoria(tipo: str, n: int, k: int | None = None, trace: Trace | None = 
         valor, formula = math.factorial(n), f"P({n}) = {n}!"
         enum = _enumera(lambda: itertools.permutations(range(n)), n, n)
         conv = "se ordenan los n elementos"
+    elif t == "circulares":
+        if n < 1:
+            raise _error("BAD_INPUT", "alrededor de una mesa tiene que sentarse alguien")
+        valor, formula = math.factorial(n - 1), f"PC({n}) = ({n} − 1)!"
+        enum = len({min(p[i:] + p[:i] for i in range(n)) for p in itertools.permutations(range(n))}) if n <= 7 else None
+        conv = "alrededor de una mesa: girar a todos un sitio no cambia nada, así que se fija uno y se ordenan los demás"
     elif t == "permutaciones_rep":
         g = grupos or []
         if sum(g) != n:

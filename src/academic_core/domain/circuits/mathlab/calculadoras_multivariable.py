@@ -9,6 +9,7 @@ Incluye: Operaciones registradas en el contrato: multivar, algebra, espacios.
 
 from __future__ import annotations
 
+import re
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import calculadoras_matrices_letras
@@ -61,6 +62,24 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
 
     trace = Trace()
     numerico = False
+    if calculo == "optimiza":
+        # {"calculo": "optimiza", "expr": "x*y", "sujeto": "2x + 2y = 20", "busca": "máximo", "nombres": {"x": "base"}, "mide": "Área"}
+        from academic_core.domain.circuits.mathlab import optimizacion_con_ligaduras
+
+        datos = [tuple(mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(lado)) for lado in d.split("=")) for d in str(e.get("sujeto") or "").split(";") if d.strip()]
+        busca = str(e.get("busca") or "").lower().replace("á", "a").replace("í", "i")
+        if any(len(d) != 2 for d in datos) or not busca.startswith(("max", "min")):
+            raise C.error("BAD_INPUT", "los datos se escriben como igualdades, separadas por punto y coma, y lo que se busca es «máximo» o «mínimo»")
+        f = mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(str(e.get("expr") or "")))
+        valores, optimo, decimal = optimizacion_con_ligaduras.optimiza(f, datos, busca.startswith("max"), e.get("positivas", True) is not False, trace)
+        nombres = e.get("nombres") if isinstance(e.get("nombres"), dict) else {}
+        fuera = {str(nombres.get(k) or k): v for k, v in valores.items()}
+        if len(fuera) < len(valores):
+            fuera = valores
+        largos = {k: mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(v)), {}) for k, v in fuera.items() if re.search(r"raiz|√|π|/", v)}
+        con_decimales = "con decimales, " + ", ".join(f"{k} ≈ {f'{v:.6g}'.replace('.', ',')}" for k, v in largos.items()) if largos else ""
+        fuera[str(e.get("mide") or ("Máximo" if busca.startswith("max") else "Mínimo"))] = optimo
+        return _finalizar(peticion, trace, fuera, aproximado=None if re.fullmatch(r"-?\d+", optimo) else decimal, avisos=(con_decimales,) if con_decimales else (), sello=V.Seal(V.VERIFIED, "poniendo los valores en los datos y comparando con otros muchos que los cumplen", ""))
     if calculo == "limites":
         r = limites_direccionales.limites_direccionales(_expresion_de(e, "expr", "f"), vars, _punto(), trace)
         sello = (V.Seal(V.VERIFIED, "dos caminos con distinto valor: no existe", r.texto())

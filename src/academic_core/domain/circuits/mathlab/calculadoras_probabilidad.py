@@ -138,6 +138,10 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, str(r.valor), sello=V.Seal(sello, metodo, r.formula),
                           avisos=() if r.enumerado is not None else
                           ("sin segundo camino: espacio demasiado grande para enumerar",))
+    if calculo == "numeros":
+        # {"calculo": "numeros", "cifras": [1, 2, 3, 4, 5], "largo": 3, "repite": false, "condicion_final": "pares"}
+        n, _cuenta = B.numeros([int(c) for c in e.get("cifras") or []], int(e.get("largo", 3)), bool(e.get("repite")), str(e.get("condicion_final") or ""), trace)
+        return _finalizar(peticion, trace, {"Cuántos hay": str(n)}, sello=V.Seal(V.VERIFIED, "contando por la última cifra y, aparte, escribiéndolos todos", ""))
     if calculo == "condicionada":
         # {"calculo": "condicionada", "datos": {"A": "0.3", "B": "0.5", "A∩B": "0.1"}}
         from academic_core.domain.circuits.mathlab import dos_sucesos

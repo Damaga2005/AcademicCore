@@ -15,6 +15,7 @@ from academic_core.application.math_phrases_base import AND as _AND, CURVE as _C
 from academic_core.application.math_phrases_areas import RULES as _AREAS
 from academic_core.application.math_phrases_chance import RULES as _CHANCE
 from academic_core.application.math_phrases_conditions import RULES as _CONDITIONS
+from academic_core.application.math_phrases_counting import RULES as _COUNTING
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
 from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
@@ -23,9 +24,11 @@ from academic_core.application.math_phrases_everyday import put_inside
 from academic_core.application.math_phrases_triangles import RULES as _TRIANGLES
 from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
 from academic_core.application.math_phrases_lines import RULES as _LINES
+from academic_core.application.math_phrases_measures import RULES as _MEASURES
 from academic_core.application.math_phrases_numbers import RULES as _NUMBERS
 from academic_core.application.math_phrases_unknown_letter import RULES as _LETTER
 from academic_core.application.math_phrases_vectors import RULES as _VECTORS
+from academic_core.application.math_phrases_word_equations import RULES as _WORD_EQUATIONS
 from academic_core.domain.circuits.mathlab import derive_mv, edo_datos_iniciales, mvexpr_evaluacion_especiales, mvexpr_parser, mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as poly
 from academic_core.errors import AcademicCoreError
@@ -429,7 +432,7 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_CONDITIONS, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
+    *_CONDITIONS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,
@@ -526,7 +529,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"lim(?:ite)?\w*\s*_?\s*\(?\s*\(\s*(?P<vars>[a-z]\s*,\s*[a-z])\s*\)\s*(?:→|tiende a)\s*\((?P<at>[^()]+)\)\s*\)?\s*(?:de )?(?P<f>.+)", _limit_two),
     (r"lim(?:ite)?\s+(?:de )?(?P<f>.+?),?\s+(?:cuando|si|en)\s+\(\s*(?P<vars>[a-z]\s*,\s*[a-z])\s*\)\s*(?:→|tiende a|=)\s*\((?P<at>[^()]+)\)", _limit_two),
     (r"(?P<what>media|varianza|mediana|moda|cuartiles|desviacion(?: tipica| estandar| media)?|estadisticas?)(?:\s+(?:y|e|media|varianza|mediana|moda|desviacion|tipica))*\s+(?:de |de los datos )?:?\s*(?P<f>[-\d.,; ]+)", _data),
-    *_CHANCE,
+    *_WORD_EQUATIONS, *_CHANCE,
 )]
 _ASK = re.compile(r"^(?:(?:calcula|calcular|halla|hallar|encuentra|encontrar|obten|obtener|determina|determinar|dime|cual es|cuales son|cuanto (?:es|vale)|busca|escribe|da)\s+|(?:el|la|los|las)\s+)+")
 

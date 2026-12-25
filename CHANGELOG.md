@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-25 — Matemáticas: máximos y mínimos con palabras, recuentos y problemas de ecuaciones, en la rama `ui/qml-base`
+
+- Problemas de optimización contados: rectángulos, cajas con y sin tapa, cilindros, vallas junto a un río, cuadrados cortados en las esquinas, dos números y el punto de una curva más cercano a otro (`math_phrases_measures.py`). El motor despeja, sustituye, deriva y compara con otros valores que cumplen los datos (`optimizacion_con_ligaduras.py`); si algo mejora el resultado, dice que no hay máximo o mínimo.
+- Con dos datos en vez de uno sale el sistema: «el perímetro es 20 y el área 24».
+- «¿De cuántas formas…?»: mesa redonda, comités, podios y cargos, claves, letras de una palabra y números con unas cifras, con pares, impares o múltiplos de 5 (`math_phrases_counting.py`).
+- «El triple de un número menos 5 es 16», consecutivos, edades, reglas de tres, repartos proporcionales e inversos, polinomio por varios puntos, resto de una división y subir o bajar un tanto por ciento (`math_phrases_word_equations.py`).
+- Si mezcla unidades, sobra un número o hay una palabra que cambia el problema, no propone nada. No entiende litros con medidas en centímetros ni problemas de costes.
+- Pruebas nuevas: `test_mathlab_optimizacion_y_recuentos.py` (contra una búsqueda de SciPy que no deriva y contra listas escritas aparte) y `test_mathlab_ecuaciones_con_palabras.py`. No hay ejercicio oficial de esto.
+
 ## 2026-12-25 — Matemáticas: probabilidad con palabras, funciones con condiciones y rectas y planos pedidos, en la rama `ui/qml-base`
 
 - Problemas de probabilidad contados: urnas, dados, cartas, «el 60 % aprueba, se eligen 5…», «el peso sigue una normal de media 70…», «¿qué peso supera el 10 %?» (`math_phrases_chance.py`, `casos_favorables.py`). Si sobra un número o la pregunta no es sobre lo que se da, no se propone nada.

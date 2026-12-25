@@ -67,6 +67,10 @@ def _porcentajes(peticion: C.Peticion) -> C.Resultado:
     if calculo == "parte":                                  # {"calculo": "parte", "parte": 20, "total": 80}
         p = EL.regla_de_tres(e["total"], 100, e["parte"], "directa", trace)
         return _ok(peticion, trace, f"{p} %", "la parte entre el total, por 100", "proporción conservada", aproximado=float(p))
+    if calculo == "reparto":                                # {"calculo": "reparto", "total": 1000, "partes": [2, 3, 5], "inverso": false}
+        rs = EL.reparto(e["total"], list(e["partes"]), bool(e.get("inverso")), trace)
+        return _finalizar(peticion, trace, {f"Al {p}" if len(set(map(str, e["partes"]))) == len(rs) else f"Trozo {i}": str(r) for i, (p, r) in enumerate(zip(e["partes"], rs, strict=True), 1)}, aproximado=None,
+                          sello=V.Seal(V.VERIFIED, "los trozos suman el total y guardan la proporción", ""))
     if calculo == "variacion":
         p = EL.variacion_porcentual(e["inicial"], e["final"], trace)
         return _ok(peticion, trace, f"{p} %", "variación porcentual",

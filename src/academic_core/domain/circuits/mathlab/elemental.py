@@ -160,6 +160,25 @@ def triangulo(datos: dict, trace: Trace | None = None) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+def reparto(total, partes: list, inverso: bool, trace: Trace) -> list[Fraction]:
+    """``total`` en trozos proporcionales (o inversamente proporcionales) a ``partes``."""
+    t, ps = _Q(total, "el total"), [_Q(p, "una parte") for p in partes]
+    if len(ps) < 2 or any(p <= 0 for p in ps):
+        raise _error("BAD_INPUT", "hacen falta dos o más partes, todas mayores que 0")
+    pesos = [1 / p for p in ps] if inverso else ps
+    k = t / sum(pesos)
+    if inverso:
+        trace.regla("reparto.inverso", "se reparte según los inversos: " + ", ".join(str(p) for p in pesos), why="a quien tiene el doble le toca la mitad")
+    trace.regla("reparto.unidad", f"{t}/({' + '.join(str(p) for p in pesos)}) = {k}", why="lo que toca por cada unidad")
+    trozos = [k * p for p in pesos]
+    for p, q in zip(pesos, trozos, strict=True):
+        trace.regla("reparto.trozo", f"{k}·{p} = {q}")
+    if sum(trozos) != t or any(q * (p if inverso else 1 / p) != trozos[0] * (ps[0] if inverso else 1 / ps[0]) for p, q in zip(ps, trozos, strict=True)):
+        raise _error("DISCREPANT", "los trozos no suman el total o no guardan la proporción")
+    trace.verificacion("reparto.suma", " + ".join(str(q) for q in trozos) + f" = {t}")
+    return trozos
+
+
 def regla_de_tres(a, b, c, tipo: str = "directa", trace: Trace | None = None) -> Fraction:
     """a → b como c → x. Directa: x = b·c/a; inversa: x = a·b/c."""
     trace = trace if trace is not None else Trace()
