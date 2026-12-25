@@ -81,7 +81,7 @@ Una entrega es algo pequeño que se puede usar entero. Un commit, o dos si hay a
 1. **Mira qué hay.** Busca en el motor antes de escribir: casi siempre la cuenta existe y solo falta conectarla. Mira la ruta de la maqueta y la pantalla antigua.
 2. **Decide el alcance** y apunta lo que queda fuera.
 3. **Motor**, si falta algo, con sus pruebas.
-   Tras añadir, quitar o cambiar una función pública de `domain/`, ejecuta `python tools/engine_index.py` (unos dos minutos): rehace el índice de «Más cálculos». Sin eso falla `tests/test_engine_run.py`. Una carpeta nueva de `domain/` necesita además su laboratorio en `AREAS`, en `application/engine_run.py`.
+   Tras añadir, quitar o cambiar una función pública de `domain/`, ejecuta `python tools/engine_index.py` (unos tres minutos): rehace el índice de «Más cálculos». Sin eso falla `tests/test_engine_run.py`. Una carpeta nueva de `domain/` necesita además su laboratorio en `AREAS`, en `application/engine_run.py`.
 4. **`application/`**: funciones que reciben lo escrito por el usuario y devuelven datos sencillos. Incluye textos, pasos, ejemplos y errores que digan qué arreglar. Con límites claros de tamaño.
 5. **Pruebas del servicio**, contra algo independiente: otra forma de calcularlo, todos los casos si caben, o un ejercicio publicado (§ 7).
 6. **Puente**. Clases de partida:

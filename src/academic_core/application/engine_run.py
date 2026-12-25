@@ -20,7 +20,7 @@ from academic_core.application.labs_catalog import norm
 from academic_core.errors import to_ui_error
 
 _INDEX = Path(__file__).parents[1] / "resources" / "engine_index.json"
-_ROOT = "academic_core.domain."
+_ROOT, _SERVICES = "academic_core.domain.", "academic_core.application."
 SHOWN = 80
 
 #: (pantalla, de qué son, qué módulos). Cada cálculo vive en la primera pantalla que encaja, y ninguno se queda sin una.
@@ -51,6 +51,8 @@ AREAS = (
     ("engineering/calculators", "circuitos", _IN + r"(calculadoras|calc_|circuitos_basicos|teoremas|reciprocidad)|^circuits\.calc$|^electronics"),
     ("engineering/circuits", "circuitos", r"^circuits|^execution"),
 )
+#: los servicios, por cómo empieza su nombre
+_OF_SERVICES = {"aero": "engineering/aerospace", "circuits": "engineering/circuits", "explain": "engineering/circuits", "digital": "engineering/digital-logic", "mathlab": "learn/math", "signals": "engineering/signals"}
 _PATTERNS = tuple((key, re.compile(how)) for key, _t, how in AREAS)
 KINDS = {"f": "función", "o": "objeto", "a": "acción", "p": "dato de un objeto"}
 _WORDS = {"num": "número", "int": "entero", "text": "texto", "list": "lista, separada por ;", "table": "filas separadas por ; y números por espacios", "dict": "nombre = valor; …", "fn": "función, como x^2+1", "any": "número, texto o lista",
@@ -118,6 +120,8 @@ def example(ident: str) -> dict[str, str]:
 @lru_cache(maxsize=None)
 def area_of(module: str) -> str:
     """La pantalla de un módulo; vacío si no es de ningún laboratorio."""
+    if module.startswith(_SERVICES):
+        return _OF_SERVICES.get(module.removeprefix(_SERVICES).partition("_")[0], "")
     short = module.removeprefix(_ROOT)
     return next((key for key, how in _PATTERNS if how.search(short)), "")
 
@@ -132,7 +136,7 @@ def areas() -> dict[str, dict]:
 
 
 def title_of_module(module: str) -> str:
-    parts = module.removeprefix(_ROOT).split(".")
+    parts = module.removeprefix(_ROOT).removeprefix(_SERVICES).split(".")
     return " · ".join(V.human(p) for p in parts[1 if len(parts) > 1 else 0:] if p not in ("circuits", "mathlab", "physics", "orbital"))
 
 
@@ -161,7 +165,7 @@ def first_module(area: str) -> str:
 
 
 def title(name: str) -> str:
-    return " → ".join(V.human(p) for p in name.split("."))
+    return " → ".join(V.human(p) for p in name.split(".") if not (p.endswith("Service") and "." in name))
 
 
 def _said(sentence: str) -> str:
@@ -193,7 +197,7 @@ def _titles(module: str) -> dict[str, str]:
         if text and count[text] > 1:
             text = ""
         owner, _, _act = name.rpartition(".")
-        out[name] = f"{V.human(owner)} → {text}" if text and owner else text or title(name)
+        out[name] = f"{V.human(owner)} → {text}" if text and owner and not owner.endswith("Service") else text or title(name)
     return out
 
 

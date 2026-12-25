@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import collections.abc as cabc
+import copy
 import dataclasses
 import datetime
 import enum
@@ -32,6 +33,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src")]
 OUT = ROOT / "src/academic_core/resources/engine_index.json"
 PACKAGE = "academic_core.domain"
+SERVICES = "academic_core.application"
+#: cálculo que está en la capa de servicios y que ninguna pantalla nueva usa. Fuera, los que lanzan otros programas o guardan en la base de datos.
+EXTRA = ("aero_exercises", "circuits_tutor", "circuits_tutor_cobertura", "circuits_tutor_e0", "digital_avanzado", "digital_contadores", "digital_service", "explain_render", "mathlab_bridge", "signals_service", "signals_waveform")
 
 #: lo que no sale en la pantalla, y por qué
 EXCLUDED = {"error": "avisos de error, no hacen nada", "enum": "salen como opciones de quien los pide", "abstract": "moldes sin contenido propio", "file": "leen o escriben un archivo del disco por su ruta",
@@ -123,6 +127,11 @@ def _default(p: inspect.Parameter) -> str | None:
     return "" if " at 0x" in text or "factory" in text or len(text) > 60 else text
 
 
+def _ready(cls: type) -> bool:
+    """Un servicio no lleva datos: se crea solo, y lo que hace son funciones."""
+    return cls.__module__.startswith(SERVICES) and cls.__name__.endswith("Service")
+
+
 def _parameters(fn: object, owner: type | None = None) -> list[list] | None:
     """[nombre, clase, detalle, por defecto (null: hace falta), modo]. Modo: «» normal, «/» solo por posición, «*» y «**» los que sobran."""
     try:
@@ -136,7 +145,7 @@ def _parameters(fn: object, owner: type | None = None) -> list[list] | None:
     out: list[list] = []
     for i, p in enumerate(signature.parameters.values()):
         if owner is not None and i == 0:
-            out.append([p.name, "object", _where(owner), None, "/"])
+            out.append([p.name, "trace" if _ready(owner) else "object", _where(owner), None, "/"])
             continue
         kind, detail = _kind(hints.get(p.name, p.annotation))
         if kind == "any" and p.name in _AUTO and p.annotation is inspect.Parameter.empty:
@@ -174,18 +183,17 @@ def scan() -> tuple[dict, dict]:
     root = importlib.import_module(PACKAGE)
     index: dict[str, dict] = {}
     out: dict[str, list[str]] = {k: [] for k in EXCLUDED}
-    for info in sorted(pkgutil.walk_packages(root.__path__, PACKAGE + "."), key=lambda m: m.name):
-        if info.name.endswith("__main__"):
-            continue
-        module = importlib.import_module(info.name)
-        if not area_of(info.name):
-            out["study"].append(info.name)
+    names = sorted(m.name for m in pkgutil.walk_packages(root.__path__, PACKAGE + ".") if not m.name.endswith("__main__"))
+    for full in [*names, *(f"{SERVICES}.{n}" for n in EXTRA)]:
+        module = importlib.import_module(full)
+        if not area_of(full):
+            out["study"].append(full)
             continue
         items = []
         for name, thing in sorted(vars(module).items(), key=lambda p: getattr(p[1], "__code__", None) and p[1].__code__.co_firstlineno or 0):
-            if name.startswith("_") or getattr(thing, "__module__", None) != info.name:
+            if name.startswith("_") or getattr(thing, "__module__", None) != full:
                 continue
-            where = f"{info.name}:{name}"
+            where = f"{full}:{name}"
             if inspect.isfunction(inspect.unwrap(thing) if callable(thing) and not isinstance(thing, type) else thing) and getattr(thing, "__name__", "") == name:
                 params = _parameters(thing)
                 if params is None:
@@ -203,7 +211,7 @@ def scan() -> tuple[dict, dict]:
                     continue
                 if inspect.isabstract(thing) or getattr(thing, "_is_protocol", False):
                     out["abstract"].append(where)
-                elif (params := _parameters(thing)) is not None:
+                elif not _ready(thing) and (params := _parameters(thing)) is not None:
                     doc = "" if (thing.__doc__ or "").startswith(name + "(") else _first(thing.__doc__)
                     items.append([name, "o", doc, params, _where(thing)])
                 for word, action in vars(thing).items():
@@ -216,9 +224,9 @@ def scan() -> tuple[dict, dict]:
                     if _touches_disk(params):
                         out["file"].append(f"{where}.{word}")
                         continue
-                    items.append([f"{name}.{word}", "p" if isinstance(action, property) else "a", _first(found.__doc__), params, _returns(found)])
+                    items.append([f"{name}.{word}", "p" if isinstance(action, property) else "f" if _ready(thing) else "a", _first(found.__doc__), params, _returns(found)])
         if items:
-            index[info.name] = {"about": _first(module.__doc__), "items": items}
+            index[full] = {"about": _first(module.__doc__), "items": items}
     return index, out
 
 
@@ -231,6 +239,14 @@ def _names(tree: ast.Module) -> dict[str, str]:
             out |= {a.asname or a.name: f"{n.module}.{a.name}" for a in n.names}
         elif isinstance(n, ast.Import):
             out |= {a.asname: a.name for a in n.names if a.asname}
+    for n in ast.walk(tree):                          # «svc = SignalsService()», o la fixture que lo devuelve
+        made, called = "", None
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+            made, called = n.targets[0].id, n.value
+        elif isinstance(n, ast.FunctionDef) and n.decorator_list and "fixture" in ast.unparse(n.decorator_list[0]) and n.body:
+            made, called = n.name, getattr(n.body[-1], "value", None)
+        if isinstance(called, ast.Call) and isinstance(called.func, ast.Name) and not called.args and not called.keywords and out.get(called.func.id, "").startswith(SERVICES) and called.func.id.endswith("Service"):
+            out[made] = out[called.func.id]
     return out
 
 
@@ -257,6 +273,68 @@ def _written(node: ast.AST, names: dict[str, str]) -> str | None:
     return value if isinstance(value, str) else "" if value is None else repr(value)
 
 
+class _Inline(ast.NodeTransformer):
+    """Cambia cada variable por el dato que la prueba le dio."""
+
+    def __init__(self, given: dict[str, ast.expr]) -> None:
+        self.given = given
+
+    def visit_Name(self, node: ast.Name) -> ast.AST:
+        return self.given.get(node.id, node) if isinstance(node.ctx, ast.Load) else node
+
+
+def _data(body: list[ast.stmt], names: dict[str, str]) -> dict[str, ast.expr]:
+    """Las variables a las que se da un dato, y una sola vez."""
+    times, out = {}, {}
+    for top in body:
+        for n in ast.walk(top):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+                times[n.id] = times.get(n.id, 0) + 1
+    for n in body:
+        if isinstance(n, ast.Assign) and len(n.targets) == 1:
+            pairs = [(n.targets[0], n.value)]
+            if isinstance(n.targets[0], ast.Tuple) and isinstance(n.value, ast.Tuple) and len(n.targets[0].elts) == len(n.value.elts):
+                pairs = list(zip(n.targets[0].elts, n.value.elts, strict=True))
+            out |= {t.id: v for t, v in pairs if isinstance(t, ast.Name) and times.get(t.id) == 1 and _written(v, names) is not None}
+    return out
+
+
+def _tables(fn: ast.FunctionDef) -> list[dict[str, ast.expr]]:
+    """Las primeras filas de «parametrize»."""
+    rows: list[dict[str, ast.expr]] = [{}]
+    for d in fn.decorator_list:
+        if isinstance(d, ast.Call) and ast.unparse(d.func).endswith("parametrize") and len(d.args) >= 2 and isinstance(d.args[1], (ast.List, ast.Tuple)):
+            try:
+                asked = ast.literal_eval(d.args[0])
+            except ValueError:
+                continue
+            asked = [a.strip() for a in asked.split(",") if a.strip()] if isinstance(asked, str) else list(asked)
+            found = []
+            for row in d.args[1].elts[:4]:
+                cells = [row] if len(asked) == 1 else row.elts if isinstance(row, (ast.Tuple, ast.List)) else []
+                if len(cells) == len(asked):
+                    found.append(dict(zip(asked, cells, strict=True)))
+            rows = [a | b for a in rows for b in found or [{}]][:8]
+    return rows
+
+
+def _calls(tree: ast.Module, names: dict[str, str]):
+    """Las llamadas de una prueba, cada una con sus datos ya puestos. Primero las que los traen escritos."""
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call):
+            yield n, n
+    shared = _data(tree.body, names)
+    for fn in ast.walk(tree):
+        if isinstance(fn, ast.FunctionDef):
+            own = shared | _data(fn.body, names)
+            for row in _tables(fn):
+                given = {k: v for k, v in (own | row).items() if k not in names}
+                if given:
+                    for n in ast.walk(fn):
+                        if isinstance(n, ast.Call) and any(isinstance(x, ast.Name) and x.id in given for a in [*n.args, *(k.value for k in n.keywords)] for x in ast.walk(a)):
+                            yield n, _Inline(given).visit(copy.deepcopy(n))
+
+
 def _known(names: dict[str, str]) -> dict[str, object]:
     """Los nombres de una prueba, para repetir su llamada tal cual."""
     out: dict[str, object] = {"D": Decimal, "F": Fraction, "Decimal": Decimal, "Fraction": Fraction}
@@ -264,6 +342,8 @@ def _known(names: dict[str, str]) -> dict[str, object]:
         for module, _, last in ((source, "", ""), source.rpartition(".")):
             try:
                 out[name] = getattr(importlib.import_module(module), last) if last else importlib.import_module(module)
+                if isinstance(out[name], type) and _ready(out[name]) and name != last:
+                    out[name] = out[name]()
                 break
             except (ImportError, AttributeError, ValueError):
                 continue
@@ -290,7 +370,7 @@ def examples(index: dict) -> dict[str, dict[str, str]]:
         for item in m["items"]:
             where[f"{module}.{item[0]}"] = f"{module}:{item[0]}"
     for info in list(sys.modules.values()):           # los paquetes que vuelven a exportar lo de sus módulos
-        if getattr(info, "__name__", "").startswith(PACKAGE):
+        if getattr(info, "__name__", "").startswith((PACKAGE, SERVICES)):
             for name, thing in vars(info).items():
                 key = f"{getattr(thing, '__module__', '')}.{getattr(thing, '__qualname__', '')}"
                 if key in where:
@@ -300,14 +380,14 @@ def examples(index: dict) -> dict[str, dict[str, str]]:
     for path in sorted((ROOT / "tests").glob("test_*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         names = _names(tree)
-        known = _known(names) if PACKAGE in " ".join(names.values()) else {}
+        known = _known(names) if "academic_core." in " ".join(names.values()) else {}
         refused = {id(c) for n in ast.walk(tree) if isinstance(n, ast.With) and any("raises" in ast.unparse(i.context_expr) for i in n.items) for c in ast.walk(n)}
-        for call in ast.walk(tree):
-            if not isinstance(call, ast.Call) or id(call) in refused:
+        for source, call in _calls(tree, names):
+            if id(source) in refused:
                 continue
             first, _, rest = ast.unparse(call.func).partition(".")
             key = where.get(names.get(first, "?") + ("." + rest if rest else ""))
-            if key is None or key in found or tried.get(key, 0) >= 6 or any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
+            if key is None or key in found or tried.get(key, 0) >= 8 or any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
                 continue
             params = R.entry(key, index).params
             given = dict(zip([p.name for p in params], call.args, strict=False)) | {k.arg: k.value for k in call.keywords}
