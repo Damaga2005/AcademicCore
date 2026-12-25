@@ -13,6 +13,7 @@ NOMBRES: dict[str, str] = {
     "cruce_rio_relativo": "Cruce de un río con corriente",
     "calculadora_cinematica_general_3d": "Cinemática en 1, 2 y 3 dimensiones",
     "calculadora_cinematica_mru_mrua_parabolico": "MRU, MRUA y tiro parabólico",
+    "despeje_de_formulas": "Fórmulas de un tema: hallar lo que falta",
     "calculadora_moviment_circular_mcu_mcua": "Movimiento circular (MCU y MCUA)",
     "calculadora_fisica_relativista_especial": "Relatividad especial",
     "leyes_newton": "Segunda ley de Newton",

@@ -7,6 +7,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.despeje_de_formulas import ejemplo
+
 MUESTRAS: dict[str, dict[str, Any]] = {
     "analisis_datos_discretos_1d": {
         "t": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
@@ -1370,6 +1372,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "g": 9.8,
         "t": 1.0,
     },
+    "despeje_de_formulas": {"tema": "mrua", **ejemplo("mrua")},
     "calculadora_moviment_circular_mcu_mcua": {
         "theta0_deg": 0.0,
         "modo": "mcua",

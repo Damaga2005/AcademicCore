@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from academic_core.application.physics_wording import well_said
+from academic_core.domain.circuits.physics.formulas_por_tema import TIEMPOS, signo, temas
 from academic_core.domain.circuits.physics.unidades import SUFIJOS as UNITS
 from academic_core.domain.circuits.physics.unidades import partir_clave
 
@@ -805,9 +806,22 @@ for _row in _SURE.strip().splitlines():
     SURE[_key_] = tuple(_rest.rsplit("|", 1))
 
 
+BY_TOPIC = "despeje_de_formulas"
+
+
+@lru_cache(maxsize=1)
+def _letters() -> dict[str, Term]:
+    """Las letras de las fórmulas por tema, y las de una segunda solución."""
+    out = {v.clave: Term(v.nombre, "" if signo(v) == v.nombre else signo(v), v.unidad) for t in temas().values() for v in t.letras}
+    out |= {f"{k}_{n}a": replace(t, name=f"{t.name}, otra solución") for k, t in out.items() for n in range(2, 5)}
+    return out | {f"{k}_{tail}": replace(t, unit=unit) for k, t in out.items() if t.unit == "s" for _from, tail, unit, _s in TIEMPOS}
+
+
 @lru_cache(maxsize=4096)
 def term(key: str, op: str = "", measured: str = "") -> Term:
     """``measured`` es la unidad que da el motor con el resultado: si el identificador acaba en ella, sobra."""
+    if op == BY_TOPIC and key in _letters():
+        return _letters()[key]
     if measured and key in OUT:
         return Term(OUT[key][0], "", OUT[key][1])
     found = _term(key, op, measured)
@@ -868,4 +882,4 @@ def unit_text(unit: str) -> str:
     return re.sub(r"^u(?=[A-Z])", "µ", u)
 
 
-__all__ = ["AT", "OUT", "SHORT", "SURE", "Term", "UNITS", "symbol", "term", "unit_text", "warm"]
+__all__ = ["AT", "BY_TOPIC", "OUT", "SHORT", "SURE", "Term", "UNITS", "symbol", "term", "unit_text", "warm"]

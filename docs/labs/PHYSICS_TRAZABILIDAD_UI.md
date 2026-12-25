@@ -7,16 +7,16 @@ archivo (SVG, PDF, PNG; y CSV e informe HTML en las gráficas), no mirando su as
 
 | Criterio | Cumplen |
 |---|---|
-| menú | 332 / 332 |
-| calcula | 332 / 332 |
-| magnitudes visibles | 332 / 332 |
-| con unidad | 332 / 332 |
-| hipótesis | 332 / 332 |
-| paso a paso | 332 / 332 |
-| fórmulas | 332 / 332 |
-| gráfica | 23 / 332 |
-| dibujo | 332 / 332 |
-| exporta dibujo | 332 / 332 |
+| menú | 333 / 333 |
+| calcula | 333 / 333 |
+| magnitudes visibles | 333 / 333 |
+| con unidad | 333 / 333 |
+| hipótesis | 333 / 333 |
+| paso a paso | 333 / 333 |
+| fórmulas | 333 / 333 |
+| gráfica | 23 / 333 |
+| dibujo | 333 / 333 |
+| exporta dibujo | 333 / 333 |
 | exporta gráfica | 23 / 23 |
 
 «hipótesis», «gráfica» y «dibujo» no son obligatorios en toda operación.
@@ -28,7 +28,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 
 | Área | Operaciones | Calculan | Dibujo exportado | Gráfica exportada | Caso oficial |
 |---|---|---|---|---|---|
-| 9.4.1 Cinemática | 10 | 10 / 10 | 10 / 10 | sin gráfica | 3 / 10 |
+| 9.4.1 Cinemática | 11 | 11 / 11 | 11 / 11 | sin gráfica | 3 / 11 |
 | 9.4.2 Estática | 4 | 4 / 4 | 4 / 4 | sin gráfica | 1 / 4 |
 | 9.4.3 Dinámica | 9 | 9 / 9 | 9 / 9 | sin gráfica | 4 / 9 |
 | 9.4.4 Trabajo y energía | 9 | 9 / 9 | 9 / 9 | sin gráfica | 3 / 9 |
@@ -402,3 +402,4 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | fuera | `integrador_edo_convergencia` | sí | sí | sí | sí | sí | sí | sí | sí | sí | sí | sí |
 | 9.9.5 | `simulacion_calor_1d_explicita` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.9.5 | `simulacion_calor_2d_explicita` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
+| 9.4.1 | `despeje_de_formulas` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |

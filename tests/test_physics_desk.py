@@ -95,7 +95,7 @@ def test_spread_adds_in_quadrature():
 # ---------------------------------------------------------------- enunciados
 
 @pytest.mark.parametrize("text, op", [
-    (D.EXAMPLES[0], "calculadora_cinematica_mru_mrua_parabolico"),
+    (D.EXAMPLES[0], "despeje_de_formulas"),                  # contesta sin tomar del ejemplo el instante que el enunciado no da
     (D.EXAMPLES[2], ""), (D.EXAMPLES[3], ""), (D.EXAMPLES[4], ""), (D.EXAMPLES[5], ""), (D.EXAMPLES[1], ""),
 ])
 def test_the_examples_are_read_whole(text, op):

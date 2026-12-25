@@ -1,0 +1,369 @@
+# SPDX-License-Identifier: MIT
+"""Las fórmulas de cada tema, para despejar en ellas lo que falte: ver ``despeje_de_formulas``.
+
+Cada tema es un grupo de fórmulas que comparten letras. Una letra lleva su dato («clave»), qué signo admite, cómo se llama y en qué
+unidad se da; en las fórmulas todo va en unidades del Sistema Internacional y los ángulos en radianes.
+
+Signos: «+» mayor que cero, «0» cero o más, «-» cualquiera, «1» entre cero y uno, «<» ángulo entre 0 y 90°.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from dataclasses import dataclass, replace
+from functools import lru_cache
+
+from academic_core.domain.circuits.physics.constantes import valor as _cte
+from academic_core.domain.circuits.physics.unidades import partir_clave
+
+_EV, _C = _cte("e"), _cte("c")
+#: constantes que aparecen en las fórmulas con su letra: valor, cómo se escribe y qué es
+CONSTANTES: dict[str, tuple[float, str, str]] = {
+    "G": (_cte("G"), "G", "G = 6,674·10⁻¹¹ N·m²/kg²"), "K": (1 / (4 * math.pi * _cte("eps0")), "K", "K = 8,988·10⁹ N·m²/C²"), "c": (_C, "c", "c = 2,998·10⁸ m/s"),
+    "hp": (_cte("h"), "h", "h = 6,626·10⁻³⁴ J·s"), "qe": (_EV, "e", "e = 1,602·10⁻¹⁹ C"), "NA": (_cte("N_A"), "N_A", "N_A = 6,022·10²³ mol⁻¹"), "Rg": (_cte("R"), "R", "R = 8,314 J/(mol·K)"),
+    "mu0": (_cte("mu0"), r"\mu_0", "μ₀ = 4π·10⁻⁷ T·m/A"), "eps0": (_cte("eps0"), r"\varepsilon_0", "ε₀ = 8,854·10⁻¹² F/m"), "I0": (1e-12, "I_0", "I₀ = 10⁻¹² W/m²"), "me": (_cte("m_e"), "m_e", "mₑ = 9,109·10⁻³¹ kg"),
+}
+#: unidad en que se da una letra → cuánto vale en la de las fórmulas
+ESCALA = {"°": math.pi / 180, "eV": _EV, "nm": 1e-9}
+
+#: un tiempo largo se dice también así: (a partir de cuántos segundos, cola de la clave, unidad, segundos que tiene)
+TIEMPOS = ((31557600.0, "anos", "años", 31557600.0), (172800.0, "dias", "días", 86400.0), (3600.0, "h", "h", 3600.0))
+
+
+@dataclass(frozen=True)
+class Letra:
+    letra: str
+    clave: str
+    signo: str
+    nombre: str
+    unidad: str
+    latex: str
+
+
+@dataclass(frozen=True)
+class Tema:
+    ident: str
+    titulo: str
+    letras: tuple[Letra, ...]
+    formulas: tuple[str, ...]
+    ejemplo: dict[str, float]
+    supone: str = ""
+
+
+_G = "g:gravedad_m_s2:+:Gravedad:m/s²"
+_LISTA = """
+# mru | Velocidad constante
+v:velocidad_m_s:-:Velocidad:m/s ; d:distancia_m:-:Distancia recorrida:m ; t:tiempo_s:+:Tiempo:s
+d = v*t
+> v=25 t=12 | la velocidad no cambia
+# mrua | Aceleración constante: velocidad, espacio y tiempo
+v0:velocidad_inicial_m_s:-:Velocidad inicial:m/s ; v:velocidad_final_m_s:-:Velocidad final:m/s ; a:aceleracion_m_s2:-:Aceleración:m/s² ; t:tiempo_s:+:Tiempo:s ; s:espacio_m:-:Espacio recorrido:m
+v = v0 + a*t ; s = v0*t + a*t**2/2 ; v**2 = v0**2 + 2*a*s ; s = (v0 + v)*t/2 ; s = v*t - a*t**2/2
+> v0=25 v=0 a=-5 | la aceleración no cambia
+# caida | Caída vertical, contando hacia abajo
+v0:velocidad_inicial_m_s:0:Velocidad inicial, hacia abajo:m/s ; v:velocidad_final_m_s:0:Velocidad final:m/s ; h:altura_m:+:Altura que cae:m ; t:tiempo_s:+:Tiempo:s ; {g}
+v = v0 + g*t ; h = v0*t + g*t**2/2 ; v**2 = v0**2 + 2*g*h ; h = (v0 + v)*t/2 ; h = v*t - g*t**2/2
+> v0=0 h=80 g=9.8 | sin rozamiento del aire
+# subida | Lanzamiento hacia arriba: hasta dónde y cuánto tarda
+v0:velocidad_inicial_m_s:+:Velocidad con que se lanza:m/s ; H:altura_maxima_m:+:Altura que sube:m ; ts:tiempo_subida_s:+:Tiempo en subir:s:t_s ; tv:tiempo_vuelo_s:+:Tiempo en volver al punto de partida:s:t_v ; {g}
+v0 = g*ts ; H = v0**2/(2*g) ; tv = 2*ts
+> v0=20 g=9.8 | sin rozamiento del aire y volviendo a la altura de salida
+# parabolico | Tiro parabólico que cae a la misma altura
+v0:velocidad_inicial_m_s:+:Velocidad de lanzamiento:m/s ; al:angulo_deg:<:Ángulo de lanzamiento:°:\\alpha ; R:alcance_m:+:Alcance:m ; H:altura_maxima_m:+:Altura máxima:m ; tv:tiempo_vuelo_s:+:Tiempo de vuelo:s:t_v ; {g}
+R = v0**2*sin(2*al)/g ; H = v0**2*sin(al)**2/(2*g) ; tv = 2*v0*sin(al)/g ; H = g*tv**2/8 ; R = v0*cos(al)*tv ; tan(al) = 4*H/R
+> v0=20 al=30 g=9.8 | sin rozamiento del aire; sale y cae a la misma altura
+# circular | Movimiento circular uniforme
+r:radio_m:+:Radio:m ; w:velocidad_angular_rad_s:+:Velocidad angular:rad/s:\\omega ; v:velocidad_m_s:+:Velocidad:m/s ; T:periodo_s:+:Periodo:s ; f:frecuencia_Hz:+:Frecuencia:Hz ; ac:aceleracion_normal_m_s2:+:Aceleración normal:m/s²:a_n ; m:masa_kg:+:Masa:kg ; F:fuerza_centripeta_N:+:Fuerza centrípeta:N
+w = 2*pi*f ; T = 1/f ; w = 2*pi/T ; v = w*r ; ac = v**2/r ; ac = w**2*r ; F = m*ac
+> r=0.5 f=2 m=0.2 | la velocidad angular no cambia
+# segunda_ley | Segunda ley de Newton y peso
+F:fuerza_N:-:Fuerza total:N ; m:masa_kg:+:Masa:kg ; a:aceleracion_m_s2:-:Aceleración:m/s²
+F = m*a
+> m=5 a=2 | la masa no cambia
+# peso | Peso y masa
+P:peso_N:+:Peso:N ; m:masa_kg:+:Masa:kg ; {g}
+P = m*g
+> m=70 g=9.8 |
+# rozamiento | Arrastrar un cuerpo por un suelo horizontal
+F:fuerza_N:0:Fuerza con que se tira:N ; m:masa_kg:+:Masa:kg ; mu:coeficiente_rozamiento:0:Coeficiente de rozamiento::\\mu ; Fr:fuerza_rozamiento_N:0:Fuerza de rozamiento:N:F_r ; a:aceleracion_m_s2:-:Aceleración:m/s² ; {g}
+Fr = mu*m*g ; F - Fr = m*a
+> F=50 m=10 mu=0.2 g=9.8 | la fuerza es horizontal y el cuerpo se mueve
+# impulso | Impulso y cantidad de movimiento
+F:fuerza_N:-:Fuerza media:N ; t:tiempo_s:+:Tiempo que actúa:s ; m:masa_kg:+:Masa:kg ; v0:velocidad_inicial_m_s:-:Velocidad inicial:m/s ; v:velocidad_final_m_s:-:Velocidad final:m/s ; J:impulso_N_s:-:Impulso:N·s
+J = F*t ; J = m*(v - v0)
+> m=0.4 v0=0 v=25 t=0.01 | la fuerza es la media durante el golpe
+# choque_pegados | Dos cuerpos que chocan y quedan unidos
+m1:masa_1_kg:+:Masa del primero:kg:m_1 ; v1:velocidad_1_m_s:-:Velocidad del primero:m/s:v_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; v2:velocidad_2_m_s:-:Velocidad del segundo:m/s:v_2 ; v:velocidad_final_m_s:-:Velocidad final:m/s ; dE:energia_perdida_J:0:Energía cinética perdida:J:\\Delta E
+m1*v1 + m2*v2 = (m1 + m2)*v ; dE = m1*v1**2/2 + m2*v2**2/2 - (m1 + m2)*v**2/2
+> m1=2 v1=3 m2=4 v2=0 | no actúan fuerzas de fuera durante el choque
+# trabajo | Trabajo y potencia
+W:trabajo_J:-:Trabajo:J ; F:fuerza_N:+:Fuerza:N ; d:desplazamiento_m:+:Desplazamiento:m ; al:angulo_deg:o:Ángulo entre la fuerza y el desplazamiento:°:\\alpha ; P:potencia_W:-:Potencia:W ; t:tiempo_s:+:Tiempo:s
+W = F*d*cos(al) ; P = W/t
+> F=50 d=10 al=60 t=5 | la fuerza no cambia
+# energia | Energía cinética y potencial
+m:masa_kg:+:Masa:kg ; v:velocidad_m_s:0:Velocidad:m/s ; h:altura_m:-:Altura:m ; Ec:energia_cinetica_J:0:Energía cinética:J:E_c ; Ep:energia_potencial_J:-:Energía potencial:J:E_p ; Em:energia_mecanica_J:-:Energía mecánica:J:E_m ; {g}
+Ec = m*v**2/2 ; Ep = m*g*h ; Em = Ec + Ep
+> m=2 v=10 h=5 g=9.8 | la altura se cuenta desde el suelo
+# elevar | Potencia para subir un peso
+P:potencia_W:+:Potencia:W ; m:masa_kg:+:Masa:kg ; h:altura_m:+:Altura:m ; t:tiempo_s:+:Tiempo:s ; W:trabajo_J:+:Trabajo:J ; v:velocidad_m_s:+:Velocidad de subida:m/s ; {g}
+W = m*g*h ; P = W/t ; h = v*t ; P = m*g*v
+> m=100 h=20 t=10 g=9.8 | sube a velocidad constante y sin pérdidas
+# potencia_velocidad | Potencia, fuerza y velocidad
+P:potencia_W:+:Potencia:W ; F:fuerza_N:+:Fuerza:N ; v:velocidad_m_s:+:Velocidad:m/s
+P = F*v
+> F=800 v=25 | la fuerza va en la dirección del movimiento
+# rendimiento | Rendimiento
+eta:rendimiento:1:Rendimiento::\\eta ; Eu:energia_util_J:+:Energía útil:J:E_u ; Et:energia_total_J:+:Energía total:J:E_t
+eta = Eu/Et
+> Eu=300 Et=1000 |
+# muelle | Muelle: fuerza, energía y oscilación
+k:constante_N_m:+:Constante del muelle:N/m ; x:alargamiento_m:+:Alargamiento:m ; F:fuerza_N:+:Fuerza:N ; Ep:energia_elastica_J:+:Energía elástica:J:E_p ; m:masa_kg:+:Masa:kg ; T:periodo_s:+:Periodo:s ; f:frecuencia_Hz:+:Frecuencia:Hz ; w:pulsacion_rad_s:+:Pulsación:rad/s:\\omega
+F = k*x ; Ep = k*x**2/2 ; w = sqrt(k/m) ; w = 2*pi*f ; T = 1/f ; w = 2*pi/T
+> k=200 m=0.5 x=0.1 | el muelle sigue la ley de Hooke y no hay rozamiento
+# mas | Movimiento armónico simple
+A:amplitud_m:+:Amplitud:m ; w:pulsacion_rad_s:+:Pulsación:rad/s:\\omega ; T:periodo_s:+:Periodo:s ; f:frecuencia_Hz:+:Frecuencia:Hz ; vm:velocidad_maxima_m_s:+:Velocidad máxima:m/s:v_{max} ; am:aceleracion_maxima_m_s2:+:Aceleración máxima:m/s²:a_{max} ; x:posicion_m:-:Posición:m ; v:rapidez_m_s:0:Rapidez en esa posición:m/s
+w = 2*pi*f ; T = 1/f ; w = 2*pi/T ; vm = A*w ; am = A*w**2 ; am = vm*w ; v**2 = w**2*(A**2 - x**2)
+> A=0.05 f=2 | sin rozamiento
+# pendulo | Péndulo simple
+L:longitud_m:+:Longitud:m ; T:periodo_s:+:Periodo:s ; f:frecuencia_Hz:+:Frecuencia:Hz ; {g}
+T = 2*pi*sqrt(L/g) ; T = 1/f
+> L=1 g=9.8 | oscila con ángulos pequeños
+# atraccion | Atracción entre dos masas
+F:fuerza_N:+:Fuerza:N ; m1:masa_1_kg:+:Masa del primero:kg:m_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; d:distancia_m:+:Distancia:m
+F = G*m1*m2/d**2
+> m1=1000 m2=1000 d=2 | la distancia se mide entre los centros
+# planeta | Gravedad en la superficie de un planeta
+g:gravedad_m_s2:+:Gravedad en la superficie:m/s² ; M:masa_planeta_kg:+:Masa del planeta:kg ; R:radio_planeta_m:+:Radio del planeta:m ; ve:velocidad_escape_m_s:+:Velocidad de escape:m/s:v_e ; rho:densidad_media_kg_m3:+:Densidad media:kg/m³:\\rho ; m:masa_kg:+:Masa del cuerpo:kg ; P:peso_N:+:Peso del cuerpo:N
+g = G*M/R**2 ; ve = sqrt(2*G*M/R) ; M = rho*4*pi*R**3/3 ; g = 4*pi*G*rho*R/3 ; ve = sqrt(2*g*R) ; P = m*g
+> M=6.42e23 R=3.39e6 | planeta esférico y sin girar
+# orbita | Órbita circular
+M:masa_central_kg:+:Masa del cuerpo central:kg ; r:radio_orbita_m:+:Radio de la órbita:m ; v:velocidad_orbital_m_s:+:Velocidad orbital:m/s ; T:periodo_s:+:Periodo:s ; R:radio_planeta_m:+:Radio del cuerpo central:m ; h:altura_m:+:Altura sobre la superficie:m ; m:masa_satelite_kg:+:Masa del satélite:kg ; Em:energia_mecanica_J:-:Energía mecánica:J:E_m ; g:gravedad_superficie_m_s2:+:Gravedad en la superficie:m/s² ; P:peso_satelite_N:+:Peso del satélite en la superficie:N
+v = sqrt(G*M/r) ; r = R + h ; T = 2*pi*r/v ; T**2 = 4*pi**2*r**3/(G*M) ; Em = -G*M*m/(2*r) ; g = G*M/R**2 ; P = m*g
+> M=5.972e24 R=6.371e6 h=4e5 | órbita circular alrededor de un cuerpo mucho más pesado
+# coulomb | Fuerza entre dos cargas
+F:fuerza_N:-:Fuerza (positiva si se repelen):N ; q1:carga_1_C:-:Primera carga:C:q_1 ; q2:carga_2_C:-:Segunda carga:C:q_2 ; d:distancia_m:+:Distancia:m
+F = K*q1*q2/d**2
+> q1=2e-6 q2=-3e-6 d=0.1 | cargas puntuales en el vacío
+# campo_carga | Campo y potencial de una carga
+q:carga_C:-:Carga:C ; r:distancia_m:+:Distancia:m ; E:campo_V_m:-:Campo eléctrico (positivo hacia fuera):V/m ; V:potencial_V:-:Potencial:V
+E = K*q/r**2 ; V = K*q/r ; V = E*r
+> q=2e-9 r=0.3 | carga puntual en el vacío y potencial cero en el infinito
+# campo_uniforme | Carga en un campo eléctrico uniforme
+E:campo_V_m:+:Campo eléctrico:V/m ; U:tension_V:+:Diferencia de potencial:V:\\Delta V ; d:distancia_m:+:Distancia:m ; q:carga_C:+:Carga, sin signo:C ; F:fuerza_N:+:Fuerza:N ; W:trabajo_J:+:Trabajo del campo:J ; m:masa_kg:+:Masa:kg ; a:aceleracion_m_s2:+:Aceleración:m/s² ; v:velocidad_final_m_s:+:Velocidad final, partiendo del reposo:m/s
+U = E*d ; F = q*E ; W = q*U ; F = m*a ; W = m*v**2/2
+> U=100 d=0.02 q=1.602176634e-19 m=9.1093837e-31 | campo uniforme y sin gravedad
+# condensador | Condensador: carga, tensión y energía
+C:capacidad_F:+:Capacidad:F ; Q:carga_C:+:Carga:C ; V:tension_V:+:Tensión:V ; U:energia_J:+:Energía:J ; S:area_placas_m2:+:Área de las placas:m² ; d:separacion_m:+:Separación:m ; er:permitividad_relativa:+:Permitividad relativa::\\varepsilon_r
+Q = C*V ; U = C*V**2/2 ; U = Q**2/(2*C) ; U = Q*V/2 ; C = er*eps0*S/d
+> C=1e-4 V=12 |
+# ohm | Ley de Ohm, potencia y energía eléctrica
+V:tension_V:+:Tensión:V ; I:corriente_A:+:Corriente:A ; R:resistencia_Ohm:+:Resistencia:Ω ; P:potencia_W:+:Potencia:W ; t:tiempo_s:+:Tiempo:s ; E:energia_J:+:Energía:J ; Q:carga_C:+:Carga que pasa:C
+V = I*R ; P = V*I ; P = I**2*R ; P = V**2/R ; E = P*t ; Q = I*t
+> V=230 P=60 | la resistencia no cambia
+# hilo_resistivo | Resistencia de un hilo
+R:resistencia_Ohm:+:Resistencia:Ω ; rho:resistividad_Ohm_m:+:Resistividad:Ω·m:\\rho ; L:longitud_m:+:Longitud:m ; S:seccion_m2:+:Sección:m² ; D:diametro_m:+:Diámetro:m
+R = rho*L/S ; S = pi*D**2/4
+> rho=1.7e-8 L=100 S=1.5e-6 | hilo de sección constante
+# pila | Pila con resistencia interna
+eps:fem_V:+:Fuerza electromotriz:V:\\varepsilon ; ri:resistencia_interna_Ohm:0:Resistencia interna:Ω:r ; R:resistencia_Ohm:+:Resistencia exterior:Ω ; I:corriente_A:+:Corriente:A ; V:tension_V:+:Tensión entre los bornes:V
+eps = I*(R + ri) ; V = eps - I*ri ; V = I*R
+> eps=12 ri=0.5 R=5.5 |
+# hilo_campo | Campo magnético de un hilo recto
+B:campo_T:+:Campo magnético:T ; I:corriente_A:+:Corriente:A ; d:distancia_m:+:Distancia al hilo:m
+B = mu0*I/(2*pi*d)
+> I=10 d=0.05 | hilo recto muy largo, en el vacío
+# hilos_paralelos | Fuerza entre dos hilos paralelos
+f:fuerza_por_metro_N_m:+:Fuerza por metro:N/m ; I1:corriente_1_A:+:Primera corriente:A:I_1 ; I2:corriente_2_A:+:Segunda corriente:A:I_2 ; d:distancia_m:+:Distancia:m
+f = mu0*I1*I2/(2*pi*d)
+> I1=5 I2=8 d=0.1 | hilos rectos y largos; se atraen si las corrientes van en el mismo sentido
+# solenoide | Campo dentro de una bobina
+B:campo_T:+:Campo magnético:T ; N:espiras:+:Número de espiras: ; I:corriente_A:+:Corriente:A ; L:longitud_m:+:Longitud:m
+B = mu0*N*I/L
+> N=500 I=2 L=0.25 | bobina larga, sin núcleo
+# espira | Campo en el centro de una espira circular
+B:campo_T:+:Campo magnético:T ; N:espiras:+:Número de espiras: ; I:corriente_A:+:Corriente:A ; r:radio_m:+:Radio:m
+B = mu0*N*I/(2*r)
+> N=1 I=5 r=0.1 | en el vacío
+# lorentz | Carga que se mueve en un campo magnético
+q:carga_C:+:Carga, sin signo:C ; v:velocidad_m_s:+:Velocidad:m/s ; B:campo_T:+:Campo magnético:T ; al:angulo_deg:o:Ángulo entre la velocidad y el campo:°:\\alpha ; F:fuerza_N:0:Fuerza:N ; m:masa_kg:+:Masa:kg ; a:aceleracion_m_s2:0:Aceleración:m/s²
+F = q*v*B*sin(al) ; F = m*a
+> q=1.602176634e-19 v=1e6 B=0.2 al=90 | velocidad mucho menor que la de la luz
+# giro_magnetico | Carga que gira en un campo magnético
+q:carga_C:+:Carga, sin signo:C ; m:masa_kg:+:Masa:kg ; v:velocidad_m_s:+:Velocidad:m/s ; B:campo_T:+:Campo magnético:T ; r:radio_m:+:Radio:m ; T:periodo_s:+:Periodo:s ; f:frecuencia_Hz:+:Frecuencia:Hz ; F:fuerza_N:+:Fuerza:N ; U:tension_V:+:Tensión que la acelera:V:\\Delta V ; Ec:energia_cinetica_J:+:Energía cinética:J:E_c
+r = m*v/(q*B) ; T = 2*pi*m/(q*B) ; T = 1/f ; F = q*v*B ; Ec = m*v**2/2 ; Ec = q*U
+> q=1.602176634e-19 m=1.67262192e-27 v=1e6 B=0.2 | la velocidad es perpendicular al campo y mucho menor que la de la luz
+# fuerza_hilo | Fuerza sobre un hilo en un campo magnético
+F:fuerza_N:0:Fuerza:N ; B:campo_T:+:Campo magnético:T ; I:corriente_A:+:Corriente:A ; L:longitud_m:+:Longitud:m ; al:angulo_deg:o:Ángulo entre el hilo y el campo:°:\\alpha
+F = B*I*L*sin(al)
+> B=0.5 I=4 L=0.3 al=90 | campo uniforme
+# induccion | Fuerza electromotriz inducida
+E:fem_V:+:Fuerza electromotriz, sin signo:V:|\\varepsilon| ; N:espiras:+:Número de espiras: ; dF:variacion_flujo_Wb:+:Variación del flujo:Wb:\\Delta\\Phi ; t:tiempo_s:+:Tiempo:s ; B:variacion_campo_T:+:Variación del campo:T:\\Delta B ; S:area_m2:+:Área de cada espira:m² ; R:resistencia_Ohm:+:Resistencia:Ω ; I:corriente_A:+:Corriente inducida:A
+E = N*dF/t ; dF = B*S ; I = E/R
+> N=100 B=0.4 S=0.01 t=0.1 | el campo es perpendicular a las espiras y cambia a ritmo constante
+# alternador | Bobina que gira en un campo magnético
+E:fem_maxima_V:+:Fuerza electromotriz máxima:V:\\varepsilon_{max} ; N:espiras:+:Número de espiras: ; B:campo_T:+:Campo magnético:T ; S:area_m2:+:Área:m² ; w:velocidad_angular_rad_s:+:Velocidad angular:rad/s:\\omega ; f:frecuencia_Hz:+:Frecuencia:Hz ; r:radio_m:+:Radio de la espira:m ; Ef:fem_eficaz_V:+:Fuerza electromotriz eficaz:V:\\varepsilon_{ef}
+E = N*B*S*w ; w = 2*pi*f ; S = pi*r**2 ; Ef = E/sqrt(2)
+> N=1 B=0.5 r=0.1 f=50 | gira a velocidad constante alrededor de un eje perpendicular al campo
+# transformador | Transformador ideal
+V1:tension_1_V:+:Tensión del primario:V:V_1 ; V2:tension_2_V:+:Tensión del secundario:V:V_2 ; N1:espiras_1:+:Espiras del primario::N_1 ; N2:espiras_2:+:Espiras del secundario::N_2 ; I1:corriente_1_A:+:Corriente del primario:A:I_1 ; I2:corriente_2_A:+:Corriente del secundario:A:I_2
+V1/V2 = N1/N2 ; V1*I1 = V2*I2 ; N1*I1 = N2*I2
+> V1=230 V2=12 N1=1000 I2=2 | sin pérdidas
+# onda | Velocidad, longitud de onda y frecuencia
+v:velocidad_onda_m_s:+:Velocidad de la onda:m/s ; lam:longitud_onda_m:+:Longitud de onda:m:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz ; T:periodo_s:+:Periodo:s ; k:numero_onda_rad_m:+:Número de onda:rad/m ; w:pulsacion_rad_s:+:Pulsación:rad/s:\\omega
+v = lam*f ; T = 1/f ; k = 2*pi/lam ; w = 2*pi*f ; v = w/k
+> v=340 f=440 | medio homogéneo
+# luz_en_un_medio | Luz que entra en un medio transparente
+n:indice_refraccion:>:Índice de refracción: ; v:velocidad_m_s:+:Velocidad en el medio:m/s ; x:fraccion_de_c:1:Velocidad en el medio, en partes de c: ; lam0:longitud_onda_vacio_nm:+:Longitud de onda en el vacío:nm:\\lambda_0 ; lam:longitud_onda_medio_nm:+:Longitud de onda en el medio:nm:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz
+v = c/n ; v = x*c ; lam = lam0/n ; f = c/lam0
+> n=1.33 lam0=600 | la frecuencia no cambia al pasar de un medio a otro
+# sonido | Intensidad y nivel del sonido
+I:intensidad_W_m2:+:Intensidad:W/m² ; b:nivel_dB:-:Nivel de intensidad:dB:\\beta ; P:potencia_W:+:Potencia de la fuente:W ; r:distancia_m:+:Distancia a la fuente:m
+b = 10*log(I/I0, 10) ; I = P/(4*pi*r**2)
+> P=0.5 r=15 | la fuente emite igual en todas las direcciones y nada se absorbe
+# foton | Fotón: energía, frecuencia y longitud de onda
+E:energia_foton_eV:+:Energía del fotón:eV ; f:frecuencia_Hz:+:Frecuencia:Hz ; lam:longitud_onda_nm:+:Longitud de onda:nm:\\lambda ; p:momento_kg_m_s:+:Cantidad de movimiento:kg·m/s
+E = hp*f ; c = lam*f ; E = hp*c/lam ; p = hp/lam
+> lam=500 | en el vacío
+# fotoelectrico | Efecto fotoeléctrico
+lam:longitud_onda_nm:+:Longitud de onda de la luz:nm:\\lambda ; f:frecuencia_Hz:+:Frecuencia de la luz:Hz ; E:energia_foton_eV:+:Energía del fotón:eV ; W:trabajo_extraccion_eV:+:Trabajo de extracción:eV ; f0:frecuencia_umbral_Hz:+:Frecuencia umbral:Hz:f_0 ; lam0:longitud_onda_umbral_nm:+:Longitud de onda umbral:nm:\\lambda_0 ; Ec:energia_cinetica_eV:0:Energía cinética máxima:eV:E_c ; V0:potencial_frenado_V:0:Potencial de frenado:V:V_0 ; v:velocidad_electron_m_s:0:Velocidad máxima de los electrones:m/s
+c = lam*f ; E = hp*f ; E = W + Ec ; W = hp*f0 ; c = lam0*f0 ; Ec = qe*V0 ; Ec = me*v**2/2
+> lam=400 W=2.28 | cada fotón arranca un solo electrón
+# broglie | Longitud de onda de De Broglie
+lam:longitud_onda_m:+:Longitud de onda:m:\\lambda ; m:masa_kg:+:Masa:kg ; v:velocidad_m_s:+:Velocidad:m/s ; p:momento_kg_m_s:+:Cantidad de movimiento:kg·m/s ; Ec:energia_cinetica_eV:+:Energía cinética:eV:E_c
+lam = hp/p ; p = m*v ; Ec = p**2/(2*m)
+> m=9.1093837e-31 v=1e6 | velocidad mucho menor que la de la luz
+# relatividad | Relatividad: longitud, tiempo y energía
+b:beta:1:Velocidad, en partes de c::\\beta ; v:velocidad_m_s:+:Velocidad:m/s ; ga:gamma:>:Factor de Lorentz::\\gamma ; L0:longitud_propia_m:+:Longitud en reposo:m:L_0 ; L:longitud_m:+:Longitud que se mide en movimiento:m ; t0:tiempo_propio_s:+:Tiempo en el reloj que viaja:s:t_0 ; t:tiempo_s:+:Tiempo en el reloj que se queda:s ; m:masa_kg:+:Masa en reposo:kg ; E0:energia_reposo_J:+:Energía en reposo:J:E_0 ; E:energia_total_J:+:Energía total:J ; Ec:energia_cinetica_J:+:Energía cinética:J:E_c
+v = b*c ; ga = 1/sqrt(1 - b**2) ; L = L0/ga ; t = ga*t0 ; E0 = m*c**2 ; E = ga*E0 ; Ec = E - E0
+> b=0.8 L0=100 | movimiento a velocidad constante
+# masa_energia | Masa y energía
+E:energia_J:+:Energía:J ; m:masa_kg:+:Masa:kg
+E = m*c**2
+> m=0.001 |
+# radiactividad | Desintegración radiactiva
+N0:nucleos_iniciales:+:Cantidad al principio (núcleos, masa o actividad)::N_0 ; N:nucleos:+:Cantidad que queda: ; x:fraccion_que_queda:1:Fracción que queda: ; t:tiempo_s:+:Tiempo:s ; T:semivida_s:+:Periodo de semidesintegración:s:T_{1/2} ; k:constante_radiactiva_1_s:+:Constante radiactiva:1/s:\\lambda ; tau:vida_media_s:+:Vida media:s:\\tau
+x = exp(-k*t) ; N = N0*x ; k = log(2)/T ; tau = 1/k
+> x=0.25 T=1.808e11 |
+# densidad | Densidad
+rho:densidad_kg_m3:+:Densidad:kg/m³:\\rho ; m:masa_kg:+:Masa:kg ; V:volumen_m3:+:Volumen:m³
+rho = m/V
+> m=2.7 V=0.001 |
+# presion | Presión de una fuerza sobre una superficie
+p:presion_Pa:+:Presión:Pa ; F:fuerza_N:+:Fuerza:N ; S:superficie_m2:+:Superficie:m²
+p = F/S
+> F=700 S=0.04 | la fuerza se reparte por igual
+# presion_liquido | Presión dentro de un líquido
+p:presion_liquido_Pa:+:Presión debida al líquido:Pa ; rho:densidad_kg_m3:+:Densidad del líquido:kg/m³:\\rho ; h:profundidad_m:+:Profundidad:m ; {g}
+p = rho*g*h
+> rho=1000 h=10 g=9.8 | sin contar la presión del aire
+# prensa | Prensa hidráulica
+F1:fuerza_1_N:+:Fuerza en el émbolo pequeño:N:F_1 ; S1:superficie_1_m2:+:Superficie del pequeño:m²:S_1 ; F2:fuerza_2_N:+:Fuerza en el émbolo grande:N:F_2 ; S2:superficie_2_m2:+:Superficie del grande:m²:S_2
+F1/S1 = F2/S2
+> F1=100 S1=0.001 S2=0.05 | los dos émbolos están a la misma altura
+# empuje | Empuje de Arquímedes
+E:empuje_N:+:Empuje:N ; rho:densidad_liquido_kg_m3:+:Densidad del líquido:kg/m³:\\rho ; V:volumen_sumergido_m3:+:Volumen sumergido:m³ ; P:peso_N:+:Peso en el aire:N ; Pa:peso_aparente_N:-:Peso dentro del líquido:N:P_a ; {g}
+E = rho*g*V ; Pa = P - E
+> rho=1000 V=0.002 P=50 g=9.8 |
+# salida_agua | Agua que sale por un agujero (Torricelli)
+v:velocidad_m_s:+:Velocidad de salida:m/s ; h:profundidad_m:+:Profundidad del agujero:m ; {g}
+v = sqrt(2*g*h)
+> h=5 g=9.8 | depósito ancho, agujero pequeño y sin rozamiento
+# caudal | Caudal en una tubería
+Q:caudal_m3_s:+:Caudal:m³/s ; S1:seccion_1_m2:+:Primera sección:m²:S_1 ; v1:velocidad_1_m_s:+:Velocidad en la primera:m/s:v_1 ; S2:seccion_2_m2:+:Segunda sección:m²:S_2 ; v2:velocidad_2_m_s:+:Velocidad en la segunda:m/s:v_2 ; D1:diametro_1_m:+:Primer diámetro:m:D_1 ; D2:diametro_2_m:+:Segundo diámetro:m:D_2 ; V:volumen_m3:+:Volumen que pasa:m³ ; t:tiempo_s:+:Tiempo:s
+Q = S1*v1 ; Q = S2*v2 ; S1 = pi*D1**2/4 ; S2 = pi*D2**2/4 ; V = Q*t
+> D1=0.04 v1=2 D2=0.02 | líquido que no se comprime y tubería llena
+# calor | Calor para cambiar la temperatura
+Q:calor_J:-:Calor:J ; m:masa_kg:+:Masa:kg ; ce:calor_especifico_J_kgK:+:Calor específico:J/(kg·K):c_e ; dT:delta_T:-:Aumento de temperatura:K:\\Delta T ; T1:temperatura_inicial_C:-:Temperatura inicial:°C:T_1 ; T2:temperatura_final_C:-:Temperatura final:°C:T_2 ; P:potencia_W:+:Potencia:W ; t:tiempo_s:+:Tiempo:s
+Q = m*ce*dT ; dT = T2 - T1 ; Q = P*t
+> m=2 ce=4180 T1=20 T2=80 | sin cambio de estado y sin pérdidas
+# cambio_estado | Calor para fundir o evaporar
+Q:calor_J:+:Calor:J ; m:masa_kg:+:Masa:kg ; L:calor_latente_J_kg:+:Calor latente:J/kg
+Q = m*L
+> m=0.5 L=334000 | la temperatura no cambia mientras dura el cambio de estado
+# dilatacion | Dilatación de una barra
+L0:longitud_inicial_m:+:Longitud inicial:m:L_0 ; dL:alargamiento_m:-:Alargamiento:m:\\Delta L ; L:longitud_final_m:+:Longitud final:m ; al:coeficiente_dilatacion_1_K:+:Coeficiente de dilatación:1/K:\\alpha ; dT:delta_T:-:Aumento de temperatura:K:\\Delta T ; T1:temperatura_inicial_C:-:Temperatura inicial:°C:T_1 ; T2:temperatura_final_C:-:Temperatura final:°C:T_2
+dL = al*L0*dT ; L = L0 + dL ; dT = T2 - T1
+> L0=10 al=1.2e-5 dT=40 |
+# gas | Gas ideal
+p:presion_Pa:+:Presión:Pa ; V:volumen_m3:+:Volumen:m³ ; n:moles_mol:+:Cantidad de gas:mol ; T:temperatura_K:+:Temperatura:K ; m:masa_kg:+:Masa:kg ; M:masa_molar_kg_mol:+:Masa molar:kg/mol ; N:moleculas:+:Número de moléculas:
+p*V = n*Rg*T ; m = n*M ; N = n*NA
+> p=202650 V=0.01 T=300 | gas ideal
+# gas_dos_estados | Gas que cambia de estado sin perder masa
+p1:presion_1_Pa:+:Presión inicial:Pa:p_1 ; V1:volumen_1_m3:+:Volumen inicial:m³:V_1 ; T1:temperatura_1_K:+:Temperatura inicial:K:T_1 ; p2:presion_2_Pa:+:Presión final:Pa:p_2 ; V2:volumen_2_m3:+:Volumen final:m³:V_2 ; T2:temperatura_2_K:+:Temperatura final:K:T_2
+p1*V1/T1 = p2*V2/T2
+> p1=101325 V1=0.002 T1=300 p2=202650 T2=400 | gas ideal y la misma cantidad de gas
+# gas_misma_temperatura | Gas que cambia a la misma temperatura
+p1:presion_1_Pa:+:Presión inicial:Pa:p_1 ; V1:volumen_1_m3:+:Volumen inicial:m³:V_1 ; p2:presion_2_Pa:+:Presión final:Pa:p_2 ; V2:volumen_2_m3:+:Volumen final:m³:V_2
+p1*V1 = p2*V2
+> p1=101325 V1=0.005 V2=0.002 | gas ideal, la misma cantidad de gas y la misma temperatura (ley de Boyle)
+# gas_misma_presion | Gas que cambia a la misma presión
+V1:volumen_1_m3:+:Volumen inicial:m³:V_1 ; T1:temperatura_1_K:+:Temperatura inicial:K:T_1 ; V2:volumen_2_m3:+:Volumen final:m³:V_2 ; T2:temperatura_2_K:+:Temperatura final:K:T_2
+V1/T1 = V2/T2
+> V1=0.002 T1=300 T2=450 | gas ideal, la misma cantidad de gas y la misma presión (ley de Charles)
+# gas_mismo_volumen | Gas que cambia en el mismo volumen
+p1:presion_1_Pa:+:Presión inicial:Pa:p_1 ; T1:temperatura_1_K:+:Temperatura inicial:K:T_1 ; p2:presion_2_Pa:+:Presión final:Pa:p_2 ; T2:temperatura_2_K:+:Temperatura final:K:T_2
+p1/T1 = p2/T2
+> p1=200000 T1=293.15 T2=323.15 | gas ideal, la misma cantidad de gas y el mismo volumen (ley de Gay-Lussac)
+# carnot | Máquina térmica de Carnot
+Tc:temperatura_caliente_K:+:Temperatura del foco caliente:K:T_c ; Tf:temperatura_fria_K:+:Temperatura del foco frío:K:T_f ; eta:rendimiento:1:Rendimiento máximo::\\eta ; Qc:calor_absorbido_J:+:Calor que toma:J:Q_c ; W:trabajo_J:+:Trabajo que da:J ; Qf:calor_cedido_J:+:Calor que cede:J:Q_f
+eta = 1 - Tf/Tc ; W = eta*Qc ; Qf = Qc - W
+> Tc=500 Tf=300 | máquina reversible
+"""
+
+
+def _letra(texto: str) -> Letra:
+    letra, clave, signo, nombre, unidad, *latex = (x.strip() for x in texto.split(":"))
+    base = latex[0] if latex else letra if len(letra) == 1 else f"{letra[0]}_{{{letra[1:]}}}"
+    return Letra(letra, clave, signo, nombre, unidad, base)
+
+
+@lru_cache(maxsize=1)
+def temas() -> dict[str, Tema]:
+    out = {}
+    for trozo in _LISTA.replace("{g}", _G).strip().split("\n# "):
+        cabeza, letras, formulas, ejemplo = trozo.removeprefix("# ").strip().split("\n")
+        ident, titulo = (x.strip() for x in cabeza.split("|"))
+        datos, _, supone = ejemplo.removeprefix(">").partition("|")
+        valores = {k: float(v) for k, v in (par.split("=") for par in datos.split())}
+        lista = tuple(_letra(x) for x in letras.split(" ; "))
+        por_letra = {v.letra: v.clave for v in lista}
+        out[ident] = Tema(ident, titulo, lista, tuple(f.strip() for f in formulas.split(" ; ")), {por_letra[k]: v for k, v in valores.items()}, supone.strip())
+    return _sin_repetir(out)
+
+
+def _sin_repetir(todos: dict[str, Tema]) -> dict[str, Tema]:
+    """Una clave tiene un solo nombre: si dos temas la usan para cosas distintas, la menos corriente lleva el tema en la clave."""
+    usos = Counter((v.clave, v.nombre, v.latex) for t in todos.values() for v in t.letras)
+    gana: dict[str, tuple[str, str]] = {}
+    for (clave, nombre, latex), _n in usos.most_common():
+        gana.setdefault(clave, (nombre, latex))
+
+    def propia(ident: str, v: Letra) -> Letra:
+        if gana[v.clave] == (v.nombre, v.latex):
+            return v
+        base = "_".join(partir_clave(v.clave)[0])
+        return replace(v, clave=f"{base}_en_{ident}{v.clave.removeprefix(base)}")
+    out = {}
+    for ident, t in todos.items():
+        letras = tuple(propia(ident, v) for v in t.letras)
+        nueva = {a.clave: b.clave for a, b in zip(t.letras, letras)}
+        out[ident] = replace(t, letras=letras, ejemplo={nueva[k]: x for k, x in t.ejemplo.items()})
+    return out
+
+
+_LATIN = {"\\alpha": "α", "\\beta": "β", "\\gamma": "γ", "\\eta": "η", "\\lambda": "λ", "\\mu": "μ", "\\omega": "ω", "\\rho": "ρ", "\\tau": "τ", "\\varepsilon": "ε", "\\Delta": "Δ", "\\Phi": "Φ"}
+
+
+def signo(v: Letra) -> str:
+    """La letra para leer: «v_0» es «v₀», «\\Delta T» es «ΔT»."""
+    t = v.latex
+    for a, b in _LATIN.items():
+        t = t.replace(a + " ", b).replace(a, b)
+    t = t.replace("{", "").replace("}", "").replace("_1/2", "½")
+    base, _, sub = t.partition("_")
+    abajo = dict(zip("0123456789aenprstvm", "₀₁₂₃₄₅₆₇₈₉ₐₑₙₚᵣₛₜᵥₘ"))
+    return base + ((abajo[sub] if sub in abajo else sub) if len(sub) < 2 else f" {sub}")
+
+
+__all__ = ["CONSTANTES", "ESCALA", "TIEMPOS", "Letra", "Tema", "signo", "temas"]

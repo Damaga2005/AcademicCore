@@ -26,6 +26,7 @@ from academic_core.domain.circuits.physics import esquemas_cuanticos as cuantico
 from academic_core.domain.circuits.physics import esquemas_medidas as medidas
 from academic_core.domain.circuits.physics import esquemas_circuitos as circuitos
 from academic_core.domain.circuits.physics import esquemas_fluidos as fluidos
+from academic_core.domain.circuits.physics import esquemas_formulas_por_tema as formulas_por_tema
 from academic_core.domain.circuits.physics import esquemas_materia as materia
 from academic_core.domain.circuits.physics import esquemas_mecanica as mecanica
 from academic_core.domain.circuits.physics import esquemas_movimiento as movimiento
@@ -37,6 +38,7 @@ from academic_core.domain.circuits.physics import esquemas_variacion as variacio
 from academic_core.domain.circuits.physics.esquemas_lienzo import Esquema
 
 ESQUEMAS: dict[str, Callable[[dict[str, Any], dict[str, Any]], Esquema | None]] = {
+    "despeje_de_formulas": formulas_por_tema.por_tema,
     "cuna_sin_rozamiento": mecanica.cuna,
     "rodadura_plano_inclinado": mecanica.rodadura,
     "calculadora_dinamica_newton_general": mecanica.plano_dinamica,

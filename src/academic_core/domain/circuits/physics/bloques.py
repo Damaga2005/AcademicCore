@@ -164,4 +164,5 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "regresion_experimental", "calibracion_instrumento",
         "integrador_edo_convergencia", "simulacion_calor_1d_explicita", "simulacion_calor_2d_explicita",
     )),
+    ("22 · Fórmulas por Tema", ("despeje_de_formulas",)),
 )

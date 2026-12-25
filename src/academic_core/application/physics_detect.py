@@ -95,7 +95,7 @@ calculadora_acustica_i_decibels | decibel; nivel sonoro; intensidad sonora; nive
 calculadora_doppler_acustic | doppler; ambulancia; sirena; fuente sonora acerca; oye acerca
 calculadora_ones_estacionaries_tubs:tub_obert_obert | tubo abierto; tubo armonic; flauta
 calculadora_ones_estacionaries_tubs:tub_obert_tancat | tubo cerrado; clarinete; tubo un extremo
-calculadora_ones_estacionaries_tubs:corda_tensada | cuerda tension; cuerda masa vibra; cuerda tensa
+calculadora_ones_estacionaries_tubs:corda_tensada | cuerda tension -gira; cuerda masa vibra; cuerda tensa
 calculadora_ones_estacionaries_tubs:corda_fixa_fixa | cuerda extremos fijos; cuerda armonic; cuerda guitarra; onda estacionaria cuerda
 calculadora_ona_mecanica_corda | onda cuerda tension; onda cuerda amplitud; cuerda tensa onda
 batidos_ondas | batidos; pulsaciones frecuencias
@@ -282,12 +282,50 @@ def _unit_at(text: str, at: int) -> tuple[str, int]:
     return raw, m.start(1) + len(raw)
 
 
+#: «10^6» y «10⁻⁵» a secas, sin nada delante
+_TEN = re.compile(r"\s*\^\s*\(?([-−]?\d+)\)?|([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)")
+#: «de 20 a 80 °C», «de 10, 20 y 30 Ω»: la unidad del último vale para todos
+_SHARED = re.compile(r"(?:\s*,\s*[-−]?\d+(?:[.,]\d+)?(?=\s*[,y]))*\s+(?:a|y|hasta(?: los)?)\s+(?:de |los )?[-−]?\d+(?:[.,]\d+)?(?=\s*[A-Za-zµμΩÅ°%])")
+_PURE = ("rozamiento", "indice", "coeficiente", "restitucion", "n", "emisividad", "numero")
+
+
+_PI = re.compile(r"\s*·?\s*π([²³])?(?![\w])")
+_LINK = re.compile(r"(?:^\s*|[ ·*]\s*|\s+)([A-Za-zµμΩ°]{1,4})(?:([⁻⁺]?[¹²³⁴])|\^?\(?([-−]?[1-4])\)?)?(?![\w⁻⁰¹²³⁴⁵⁶⁷⁸⁹])")
+
+
+def _chain_at(text: str, at: int) -> tuple[str, int] | None:
+    """«5,2 m s⁻²» y «6,67·10⁻¹¹ N m² kg⁻²»: unidades seguidas con exponentes. Solo si alguno es negativo; si no, «5 m a» no se distingue."""
+    up, down, here, end = [], [], at, None
+    while m := _LINK.match(text[here:]):
+        power = int((m[2] or m[3] or "1").translate(_UP))
+        if parse_unidad(m[1]) is None:
+            break
+        here += m.end()
+        (up if power > 0 else down).append(m[1] + {1: "", 2: "²", 3: "³", 4: "⁴"}[abs(power)])
+        if power < 0:
+            end = here
+            unit = "·".join(up) or "1", "·".join(down)
+    if end is None:
+        return None
+    return unit[0] + "/" + (f"({unit[1]})" if "·" in unit[1] else unit[1]), end
+
+
 def amounts(text: str) -> list[Amount]:
-    out = []
+    out: list[Amount] = []
+    done = 0
     for m in _NUMBER.finditer(text):
+        if m.start() < done:
+            continue
         power = (m[2] or "").translate(_UP) or m[3] or ""
-        value = float(m[1].translate(_UP).replace(",", ".")) * 10.0 ** int(power or 0)
-        unit, end = _unit_at(text, m.end())
+        value, at = float(m[1].translate(_UP).replace(",", ".")) * 10.0 ** int(power or 0), m.end()
+        if not power and m[1].lstrip("+-−") == "10" and (ten := _TEN.match(text, at)):
+            value, at = math.copysign(10.0 ** int((ten[1] or ten[2]).translate(_UP)), value), ten.end()
+        if pi := _PI.match(text, at):                       # «10π² cm/s²»
+            value, at = value * math.pi ** (int(pi[1].translate(_UP)) if pi[1] else 1), pi.end()
+        unit, end = _chain_at(text, at) or _unit_at(text, at)
+        done = end
+        if not unit and (more := _SHARED.match(text, at)) and not set(re.findall(r"[a-z]+", fold(text[:m.start()]))[-4:]) & set(_PURE):
+            unit = _unit_at(text, more.end())[0]
         clause = re.split(r"[.;:?¿](?=\s|$)|[?¿]", text[:m.start()])[-1]
         sign = re.search(r"([A-Za-zα-ωΑ-Ω]\w{0,3})\s*=\s*$", text[:m.start()])
         tail = re.split(r"[.;,:?]", text[end:])[0]
@@ -332,6 +370,8 @@ def _scores(text: str) -> dict[tuple[str, str], tuple[float, str]]:
     titles, count = _titles()
     said = set(_tokens(text))
     for op, ws in titles.items():
+        if op == "despeje_de_formulas":                      # esa la lee physics_phrases, que no supone datos
+            continue
         both = {w for w in ws if any(w == s or len(w) > 4 and len(s) > 4 and w[:5] == s[:5] for s in said)}
         if both:
             extra = sum(4.0 / math.sqrt(count[w]) for w in both)
@@ -545,7 +585,8 @@ def _lists(op: str, out: dict, found: list[Amount], used: set[int], text: str) -
 
 
 def detect(text: str, limit: int = 5) -> list[Reading]:
-    from academic_core.application.physics_inverse import turned      # aquí, porque ese módulo usa este
+    from academic_core.application.physics_inverse import turned      # aquí, porque esos módulos usan este
+    from academic_core.application.physics_phrases import answers, by_topic
 
     if not text.strip():
         return []
@@ -564,6 +605,8 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
         if (r.op, r.case) not in seen:
             seen.add((r.op, r.case))
             out.append(r)
+    if topic := by_topic(text):                             # va delante salvo que lo primero ya conteste lo mismo
+        out.insert(1 if out and answers(out[0], topic) else 0, topic)
     return out[:limit]
 
 

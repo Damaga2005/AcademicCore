@@ -18,7 +18,7 @@ from academic_core.application.physics_catalog import TITLES
 from academic_core.application.physics_charts import chart
 from academic_core.application.physics_sketches import sketch
 from academic_core.application.physics_wording import VALUES, well_said
-from academic_core.application.physics_terms import OUT, SURE, WORDS, Term, symbol, term, unit_text, warm
+from academic_core.application.physics_terms import BY_TOPIC, OUT, SURE, WORDS, Term, symbol, term, unit_text, warm
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.desarrollo import desarrollo
 from academic_core.domain.circuits.physics.unidades import convertir, convertir_salto
@@ -28,7 +28,7 @@ from academic_core.errors import ValidationError
 _NUMBER = r"[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)"
 _QUANTITY = re.compile(rf"\s*({_NUMBER})\s*(?:(?:[·x×*]\s*)?10\s*\^\s*\(?([-+]?\d+)\)?|[eE]([-+]?\d+)|/\s*({_NUMBER})(?=\s*$))?\s*(.*?)\s*$")
 _UP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
-_HIDDEN = ("modo", "submodo", "mode", "tipo", "tipus")
+_HIDDEN = ("pide", "modo", "submodo", "mode", "tipo", "tipus")
 _DELTA = re.compile(r"(delta|salto|incremento|gradiente|diferencia)_t(emp\w*)?(_|$)", re.IGNORECASE)
 #: Vectores complejos: una fila por componente, con su parte real y su parte imaginaria.
 _PHASOR = re.compile(r"[EHDB]\d?(_|$)|campo_(por|fijo)|corriente_superficial")
@@ -109,6 +109,8 @@ def _term(op: str, path: str, entry: dict | None = None) -> Term:
 
 
 def _kind(value: object) -> str:
+    if value is None:                                        # una casilla en blanco: el dato que se busca
+        return "num"
     if isinstance(value, bool):
         return "bool"
     if isinstance(value, (int, float)):
@@ -121,6 +123,8 @@ def _kind(value: object) -> str:
 
 
 def _text(value: object) -> str:
+    if value is None:
+        return ""
     if isinstance(value, (list, tuple)):
         return "; ".join(_text(v) for v in value)
     return shown(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else str(value)
@@ -187,6 +191,9 @@ def read(op: str, entry: dict, texts: dict[str, str]) -> dict:
         elif kind == "bool":
             new = text == "sí"
         elif kind == "num":
+            if op == BY_TOPIC and not text.strip():
+                out[path] = None
+                continue
             v = quantity(text, t.unit, name, key)
             new = int(v) if isinstance(old, int) and v == int(v) else v
         elif kind == "list":
@@ -420,6 +427,8 @@ _FIRST = {
 def _best(found: tuple[Row, ...], op: str = "") -> tuple[Row, ...]:
     """Hasta cuatro resultados que no eran datos, sin repetir una magnitud en otra unidad."""
     by = {r.key: r for r in found if not r.given}
+    if op == BY_TOPIC:                                       # el motor pone delante lo que se pide
+        return tuple(by.values())[:KPIS]
     if asked := [by[k] for k in _FIRST.get(op, "").split() if k in by][:KPIS]:
         return tuple(asked)
     out: list[Row] = []
@@ -493,7 +502,7 @@ def report(s: Solved) -> str:
 
 def movable(op: str, entry: dict, case: str = "") -> list[dict]:
     """Los datos que son un número y se pueden mover."""
-    return [f for f in fields(op, entry, case) if f["kind"] == "num"]
+    return [f for f in fields(op, entry, case) if f["kind"] == "num" and f["value"]]
 
 
 def _outputs(op: str, entry: dict) -> dict[str, float]:

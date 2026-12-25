@@ -15,6 +15,12 @@
 - Corregido: al demostrar por inducción una suma, el lado derecho de la igualdad no se miraba y `n² = n³` salía demostrada.
 - Los teoremas de álgebra lineal dan la respuesta en el resultado: la solución del sistema, el polinomio característico y la inversa, las bases de la imagen y del núcleo, los círculos de Gershgorin.
 - «¿Es diagonalizable?» contesta para los reales y para los complejos; antes decía que no en cuanto un autovalor no era una fracción.
+- Física, «Fórmulas de un tema» (`despeje_de_formulas`): se elige el tema, se escribe lo que se sabe y se deja en blanco lo demás. Son 64 temas, de cinemática a radiactividad. Despeja paso a paso, da las dos soluciones si las hay, y si los datos no casan o no tienen solución dice qué fórmula falla.
+- Física entiende muchos más enunciados corrientes (`physics_phrases*.py`): frenadas, órbitas, cargas, bombillas, gases, semividas. Lo que supone sin que lo diga el enunciado (g, el agua, «parte del reposo») sale marcado «se supone». Si sobra un dato o falta algo, esa vía no propone nada.
+- Primer examen oficial de Física resuelto desde el enunciado (UCM, mayores de 25, modelo 2025): de 20 apartados, 7 coinciden con la solución publicada, 2 a medias y 11 que aún no se saben hacer así (`docs/labs/PHYSICS_EXAMS_UCM.md`).
+- Corregido en Física: «5,2 m s⁻²», como escriben las unidades los exámenes, se leía como 5,2 metros.
+- Se leen «10^6 m/s», «10⁻⁵ W/m²», «de 20 a 80 °C» y «10, 20 y 30 Ω» con su unidad.
+- En el móvil, los botones del resultado de Física ya no tapan el título, y una operación con muchos casos los da en un desplegable.
 - Corregido en Física: con un campo muy grande, el tubo de Thomson, el selector de velocidades y otros cálculos clásicos daban velocidades mayores que la de la luz. Ahora se rechaza y se dice por qué. Las velocidades de fase, que sí pueden pasar de c, siguen igual.
 - Corregido en Física: un ciclo Diésel con la relación de corte mayor que la de compresión daba un rendimiento negativo.
 - Corregido: «probabilidad de que en 5 tiradas de un dado salgan exactamente dos seises» contestaba la de sacar un 5 en una tirada.

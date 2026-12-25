@@ -12,6 +12,8 @@ from __future__ import annotations
 from typing import Any
 
 from academic_core.domain.circuits.physics.datos_vidrios import VIDRIOS
+from academic_core.domain.circuits.physics.despeje_de_formulas import ejemplo
+from academic_core.domain.circuits.physics.formulas_por_tema import temas
 from academic_core.domain.circuits.physics.materiales import CATALOGO_MATERIALES
 from academic_core.domain.circuits.physics.muestras import MUESTRAS
 
@@ -56,6 +58,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
         "caida_libre": ("Caída libre", {"y0": 45.0, "v0": 0.0, "g": 9.8, "t": 1.0}),
         "tiro_vertical": ("Tiro vertical", {"v0": 20.0, "y0": 1.5, "g": 9.8, "t": 1.0}),
     }),
+    "despeje_de_formulas": ("tema", {"mrua": (temas()["mrua"].titulo, None), **{k: (t.titulo, ejemplo(k)) for k, t in temas().items() if k != "mrua"}}),
     "calculadora_moviment_circular_mcu_mcua": ("modo", {
         "mcua": ("Con aceleración angular (MCUA)", None),
         "mcu": ("Velocidad angular constante (MCU)", {"theta0_deg": 0.0, "radio_m": 0.5, "omega_rad_s": 4.0, "t": 3.0}),

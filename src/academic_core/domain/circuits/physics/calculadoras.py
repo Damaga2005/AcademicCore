@@ -49,6 +49,7 @@ from academic_core.domain.circuits.physics import (
     capacitat,
     cinematica,
     cinematica_elemental,
+    despeje_de_formulas,
     cobertura_clasica,
     fab_fotonica_moderna,
     cuantica_estados,
@@ -444,6 +445,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_medis_amb_perdues_general": medis_amb_perdues.calculadora_medis_amb_perdues_general,
 
     # 34. Cinemática Elemental (MRU, MRUA, Caída Libre y Tiro Parabólico)
+    "despeje_de_formulas": despeje_de_formulas.despejar_formulas,
     "calculadora_cinematica_mru_mrua_parabolico": cinematica_elemental.calculadora_cinematica_mru_mrua_parabolico,
     "calculadora_moviment_circular_mcu_mcua": cinematica_elemental.calculadora_moviment_circular_mcu_mcua,
 

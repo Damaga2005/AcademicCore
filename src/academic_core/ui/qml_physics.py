@@ -12,7 +12,7 @@ from academic_core.application import physics_catalog as K
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
 from academic_core.application.physics_charts import Chart
-from academic_core.application.physics_terms import term, unit_text
+from academic_core.application.physics_terms import BY_TOPIC, term, unit_text
 from academic_core.errors import UnsupportedError, ValidationError
 
 from .plot import Curva, Ejes, Marcador, limites_redondos
@@ -21,7 +21,7 @@ from .qml_math import _dec, pieces, window
 
 _RECENT = 6
 _START = ("calculadora_cinematica_mru_mrua_parabolico", "tiro_parabolico")
-_FROM = {"taken": "del enunciado", "sample": "del ejemplo", "yours": "", "sought": "hallado"}
+_FROM = {"taken": "del enunciado", "sample": "del ejemplo", "yours": "", "sought": "hallado", "assumed": "se supone"}
 
 
 def first_case(op: str) -> str:
@@ -93,7 +93,7 @@ class PhysicsBridge(_Saved):
 
     @staticmethod
     def _line(s: P.Solved) -> str:
-        return ", ".join(f"{f['symbol'] or f['label']} = {P.with_unit(f['value'], f['unit'])}" for f in P.fields(s.op, s.entry, s.case) if f["kind"] == "num")
+        return ", ".join(f"{f['symbol'] or f['label']} = {P.with_unit(f['value'], f['unit'])}" for f in P.fields(s.op, s.entry, s.case) if f["kind"] == "num" and f["value"] != "")
 
     def _set(self, op: str, case: str, entry: dict | None = None, origin: dict | None = None) -> None:
         self._op, self._case = op, case or first_case(op)
@@ -231,9 +231,9 @@ class PhysicsBridge(_Saved):
     def accept(self) -> None:
         if self._guesses:
             g = self._guesses[self._guess]
-            self._guesses, self._typed = [], ""
+            said, self._guesses, self._typed = self._typed, [], ""
             self.guessed.emit()
-            self._set(g.op, g.case, g.entry, {t.path: "taken" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
+            self._set(g.op, g.case, g.entry, {t.path: "taken" if t.text in said else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
 
     @Slot()
     def forget(self) -> None:
@@ -286,7 +286,7 @@ class PhysicsBridge(_Saved):
                     groups.append({"title": f["group"], "unit": "", "path": "", "count": 0, "remove": -1, "fields": []})
                 groups[-1]["fields"].append(self._field(f) | {"remove": -1})
         return {"op": self._op, "name": K.TITLES[self._op], "block": K.BLOCKS[K.block_of(self._op)], "case": self._case, "cases": [{"id": v, "text": n} for v, n in P.casos(self._op)], "groups": groups,
-                "sampled": any(v == "sample" for v in self._from.values())}
+                "sampled": any(v in ("sample", "assumed") for v in self._from.values()), "blanks": self._op == BY_TOPIC}
 
     def _field(self, f: dict) -> dict:
         return f | {"value": self._texts.get(f["path"], f["value"]), "from": self._from.get(f["path"].split(".")[0], ""), "note": _FROM.get(self._from.get(f["path"].split(".")[0], ""), "")}

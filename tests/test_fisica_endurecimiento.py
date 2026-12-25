@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Endurecimiento de cada operación, una a una: basura en cualquier dato, datos que faltan, extremos.
 
-Para las 332 operaciones (y sus formas alternativas de entrada): el ejemplo calcula, repite el mismo
+Para las 333 operaciones (y sus formas alternativas de entrada): el ejemplo calcula, repite el mismo
 resultado y no modifica la entrada; ningún dato hostil produce una excepción sin controlar ni un ``nan``
 en el resultado; ``nan``, infinito o texto en un dato numérico se rechazan.
 """

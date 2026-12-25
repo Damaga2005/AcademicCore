@@ -13,6 +13,7 @@ hodografa_trayectoria|Hodógrafa de una trayectoria
 cruce_rio_relativo|Cruzar un río con corriente
 calculadora_cinematica_general_3d|Cinemática en 3D
 calculadora_cinematica_mru_mrua_parabolico|MRU, MRUA, caída libre y tiro parabólico
+despeje_de_formulas|Fórmulas de un tema: da lo que sabes y halla lo demás
 calculadora_moviment_circular_mcu_mcua|Movimiento circular (MCU y MCUA)
 calculadora_fisica_relativista_especial|Relatividad especial: dilatación, contracción y energía
 leyes_newton|Segunda ley de Newton

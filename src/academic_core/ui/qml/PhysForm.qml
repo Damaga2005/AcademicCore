@@ -9,6 +9,7 @@ AcCard {
     readonly property var a: physics.ask
     readonly property var w: physics.written
     readonly property var v: physics.view
+    readonly property bool many: a.cases.length > 12         // tantos botones no se leen: una lista
     readonly property real inside: width - 2 * Theme.card_x
     readonly property int across: inside >= 760 ? 4 : inside >= 520 ? 3 : inside >= 330 ? 2 : 1
     Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: root.visible; onActivated: physics.solve() }
@@ -38,6 +39,8 @@ AcCard {
             leftPadding: 9
             rightPadding: tail.width + 9
             text: entry.m.value
+            placeholderText: root.a.blanks ? "por hallar" : ""
+            placeholderTextColor: Theme.tertiary
             color: entry.sampled ? Theme.secondary : Theme.ink
             selectionColor: Theme.accent_soft
             selectedTextColor: Theme.ink
@@ -89,11 +92,22 @@ AcCard {
         AcButton { objectName: "physChange"; Layout.alignment: Qt.AlignTop; text: root.inside > 480 ? "Cambiar de operación" : "Cambiar"; onClicked: physics.go("all") }
     }
     Flow {
-        visible: root.a.cases.length > 0
+        visible: root.a.cases.length > 0 && !root.many
         width: root.inside
         spacing: 6
-        Repeater { model: root.a.cases; ToggleChip { required property var modelData; objectName: "physCase:" + modelData.id; limit: root.inside; text: modelData.text; on: root.a.case === modelData.id; onClicked: physics.pickCase(modelData.id) } }
+        Repeater { model: root.many ? [] : root.a.cases; ToggleChip { required property var modelData; objectName: "physCase:" + modelData.id; limit: root.inside; text: modelData.text; on: root.a.case === modelData.id; onClicked: physics.pickCase(modelData.id) } }
     }
+    AcComboBox {
+        objectName: "physCases"
+        visible: root.many
+        width: Math.min(root.inside, 520)
+        model: root.many ? root.a.cases.map(c => c.text) : []
+        currentIndex: root.a.cases.findIndex(c => c.id === root.a.case)
+        onModelChanged: currentIndex = Qt.binding(() => root.a.cases.findIndex(c => c.id === root.a.case))
+        Accessible.name: "Tema"
+        onActivated: index => physics.pickCase(root.a.cases[index].id)
+    }
+    AcText { objectName: "physBlanks"; visible: root.a.blanks; width: root.inside; wrapMode: Text.WordWrap; text: "Pon lo que sabes y deja en blanco lo demás."; font.pixelSize: 13; color: Theme.secondary }
     Repeater {
         model: root.a.groups
         Column {
