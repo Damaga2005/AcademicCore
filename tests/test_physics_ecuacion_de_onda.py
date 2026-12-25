@@ -102,3 +102,13 @@ def test_cargas_en_el_plano(texto, campo, potencial):
     "Dos cargas de 3 nC están en los puntos (0, 0) m y (4, 0) m. Calcula el campo eléctrico en (2, 2) m y la energía potencial del sistema."])
 def test_cargas_que_preguntan_otra_cosa(texto):
     assert charges(texto) is None
+
+
+@pytest.mark.parametrize("ley, y0, va", [("2,5·cos(10πt) cm", 0.025, 0), ("2,5 sen(10πt) cm", 0.0, 1)])
+def test_la_oscilacion_de_un_punto_dada_con_su_formula(ley, y0, va):
+    r = wave(f"Una onda se propaga en el sentido positivo del eje x a 20 m/s. El punto situado en x = 0,5 m oscila según y(t) = {ley}. Calcula la velocidad y la aceleración máximas de un punto.")
+    v = {f.key: f.value for f in P.solve(r.op, r.entry, r.case).rows}
+    w = 10 * math.pi
+    assert v["velocidad_transversal_maxima_m_s"] == pytest.approx(0.025 * w) and v["aceleracion_transversal_maxima_m_s2"] == pytest.approx(0.025 * w * w)
+    fase = -w / 20 * 0.5 + v["fase_inicial_rad"]
+    assert 0.025 * math.sin(fase) == pytest.approx(y0, abs=1e-12) and (not va or math.cos(fase) > 0)

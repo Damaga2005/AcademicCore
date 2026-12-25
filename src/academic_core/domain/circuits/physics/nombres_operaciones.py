@@ -77,6 +77,7 @@ NOMBRES: dict[str, str] = {
     "transmisibilidad_vibracion": "Transmisibilidad de fuerza",
     "membrana_circular_modos": "Modos de una membrana circular",
     "membrana_rectangular_modos": "Modos de una membrana rectangular",
+    "cuerpos_en_el_plano": "Cargas o masas en el plano: fuerza y trabajo",
     "ecuacion_de_onda": "Ecuación completa de una onda",
     "calculadora_vibracions_ones_harmonica_optica": "MAS, ondas, espejos y lentes",
     "calculadora_acustica_i_decibels": "Sonido, intensidad y decibelios",

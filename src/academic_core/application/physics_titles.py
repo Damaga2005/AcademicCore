@@ -137,6 +137,7 @@ calculadora_electrostatica_continua_simetries|Ley de Gauss: esfera, cilindro y p
 calculadora_potencial_camp_3d_poisson|Del potencial V(x, y, z) al campo y la carga
 canvi_base_cilindriques_esferiques|Cambiar un vector de coordenadas
 dipol_electric_eixos|Dipolo eléctrico
+cuerpos_en_el_plano|Cargas o masas en el plano: fuerza, trabajo y equilibrio
 potencial_sistema_carregues_puntuals|Campo y potencial de varias cargas
 multipolos_cargas_puntuales|Multipolos de un grupo de cargas
 singularidades_campos_electrostaticos|Campo cerca de una carga: punto o esfera

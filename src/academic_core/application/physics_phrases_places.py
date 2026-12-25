@@ -57,13 +57,27 @@ def _how(said: str, amp: float, y: float | None) -> tuple[float, str] | None:
     return None if up == down else (y, "sube" if up else "baja")
 
 
+_LAW = re.compile(r"\by\s?\(\s?t\s?\)\s*=\s*(\d+(?:[.,]\d+)?)\s*·?\s*(cos|sen|sin)\s?\(\s*(\d+(?:[.,]\d+)?)?\s*(π)?\s*·?\s*t\s*\)\s*\(?\s?(mm|cm|dm|m)\b", re.I)
+
+
+def _unfolded(text: str) -> tuple[str, bool]:
+    """«Un punto oscila según y(t) = 2,5·cos(10πt) cm», dicho con palabras: amplitud, frecuencia angular y cómo está en t = 0."""
+    m = _LAW.search(text)
+    if not m or not (m[3] or m[4]):
+        return text, False
+    up = m[2].lower() != "cos"
+    return text[:m.start()] + f"una oscilación de amplitud {m[1]} {m[5]} y frecuencia angular {m[3] or 1}{m[4] or ''} rad/s, con elongación {'cero y subiendo' if up else 'máxima'} en el instante inicial" + text[m.end():], True
+
+
 def wave(text: str) -> D.Reading | None:
     from academic_core.application.physics_phrases import Rule, _amounts, _place, _question      # aquí, porque ese módulo usa este
 
+    text, law = _unfolded(text)
     said = re.sub(r"\s+", " ", D.fold(text))
     asked = _question(said)
-    there = bool(re.search(_WANTS_THERE, asked))
-    if not re.search(r"\bonda", said) or not (there or re.search(_WANTS, asked)) or re.search(r"estacionari|interfer|\by ?\(x ?, ?t\) ?=|\bluz\b|electromagnetic", said):
+    most = law and bool(re.search(r"(?:velocidad|aceleracion)[^.]{0,30}maxim|longitud de onda", asked))
+    there = not most and bool(re.search(_WANTS_THERE, asked))
+    if not re.search(r"\bonda", said) or not (there or most or re.search(_WANTS, asked)) or re.search(r"estacionari|interfer|\by ?\(x ?, ?t\) ?=|\bluz\b|electromagnetic", said):
         return None
     way = [w for w, how in (("+x", _RIGHT), ("-x", _LEFT)) if re.search(how, said)]
     if len(way) != 1:

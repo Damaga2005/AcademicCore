@@ -156,6 +156,7 @@ RESUELTOS = {
     ("2019-20", "A1a"): {"M": (1.07e23, "kg"), "g": (1.23, "m/s²")},
     ("2019-20", "A1b"): {"Ec": (3.58e30, "J"), "Em": (-3.58e30, "J")},
     ("2019-20", "A2b"): {"b": (71.74, "dB")},
+    ("2019-20", "A5a"): {"k": (2.64e-6, "1/s"), "m": (8.54e-12, "kg")},
     ("2019-20", "A5b"): {"t": (1.74e6, "s")},
     ("2019-20", "B1a"): {"T": (6.78e3, "s"), "v": (3.41e3, "m/s")},
     ("2019-20", "B1b"): {"Ee": (6.00e9, "J")},
@@ -169,6 +170,7 @@ RESUELTOS = {
     # la solución resta 2,49 − 1,8 ya redondeados: 0,69 eV, cuando con sus constantes sale 0,686
     ("2020-21", "A5a"): {"Ec": (0.69, "eV", 0.02), "lam0": (6.91e-7, "m")},
     ("2020-21", "A5b"): {"lb": (1.48e-9, "m")},
+    ("2020-21", "B2a"): {"N": (100.0, ""), "cuantas_como_minimo": (100, "")},
     ("2020-21", "B3a"): {"I": (2.53, "A")},
     ("2020-21", "B4a"): {"n": (1.33, "")},
     ("2022-23", "A1a"): {"Ep": (-7.89e9, "J"), "Ec": (3.95e9, "J")},
@@ -179,6 +181,8 @@ RESUELTOS = {
     ("2022-23", "A5a"): {"N": (3.90, "")},
     ("2022-23", "B1a"): {"v": (7070.0, "m/s"), "T": (7083.0, "s")},
     ("2022-23", "B2a"): {"I": (1.99e-7, "W/m²"), "P": (2.25e-5, "W")},
+    ("2022-23", "B2b"): {"r": (291.3, "m")},
+    ("2022-23", "B3a"): {"a": (2.41e10, "m/s²")},
     ("2022-23", "B5a"): {"h": (6.66e-34, "J·s")},
     ("2024-25", "1a"): {"M": (1.66e22, "kg"), "g": (0.82, "m/s²")},
     ("2024-25", "2Ba"): {"Im": (0.0236, "A")},
@@ -198,6 +202,7 @@ RESUELTOS |= {
     ("2022-23", "A2b"): {"fase_inicial_rad": (5 * math.pi / 6, "rad"), "amplitud_m": (3e-3, "m"), "frecuencia_angular_omega_rad_s": (500 * math.pi, "rad/s"), "numero_onda_k_rad_m": (8 * math.pi, "rad/m")},
     ("2022-23", "B4a"): {"r1": (27.48, "°"), "e": (math.degrees(math.asin(0.892)), "°")},       # α, y β = arcsen 0,892
     ("2022-23", "B4b"): {"im": (40.39, "°")},
+    ("2022-23", "B1b"): {"distancia_al_primero_m": (3.46e8, "m")},
     ("2024-25", "2Aa"): {"campo_electrico_vector_N_C": ((0.0, 1.73e7, 0.0), "N/C")},
 }
 #: se pregunta si el rayo sale, y la respuesta es que no
@@ -252,4 +257,4 @@ def test_lo_que_no_se_sabe_hacer_no_se_contesta(cual):
 
 def test_la_cuenta():
     assert len(NO_SALE) == 1
-    assert (len(ENUNCIADOS), len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (75, 41, 1, 32)
+    assert (len(ENUNCIADOS), len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (75, 46, 1, 27)

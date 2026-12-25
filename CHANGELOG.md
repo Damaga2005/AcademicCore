@@ -15,7 +15,7 @@
 - Corregido: al demostrar por inducción una suma, el lado derecho de la igualdad no se miraba y `n² = n³` salía demostrada.
 - Los teoremas de álgebra lineal dan la respuesta en el resultado: la solución del sistema, el polinomio característico y la inversa, las bases de la imagen y del núcleo, los círculos de Gershgorin.
 - «¿Es diagonalizable?» contesta para los reales y para los complejos; antes decía que no en cuanto un autovalor no era una fracción.
-- Física, «Fórmulas de un tema» (`despeje_de_formulas`): se elige el tema, se escribe lo que se sabe y se deja en blanco lo demás. Son 89 temas, de cinemática a radiactividad. Despeja paso a paso, da las dos soluciones si las hay, y si los datos no casan o no tienen solución dice qué fórmula falla.
+- Física, «Fórmulas de un tema» (`despeje_de_formulas`): se elige el tema, se escribe lo que se sabe y se deja en blanco lo demás. Son 95 temas, de cinemática a radiactividad. Despeja paso a paso, da las dos soluciones si las hay, y si los datos no casan o no tienen solución dice qué fórmula falla.
 - Física entiende muchos más enunciados corrientes (`physics_phrases*.py`): frenadas, órbitas, cargas, bombillas, gases, semividas. Lo que supone sin que lo diga el enunciado (g, el agua, «parte del reposo») sale marcado «se supone». Si falta algo, esa vía no propone nada; si sobra un dato que no tiene que ver con lo que se pide, contesta y dice cuál no ha usado.
 - Física lee además: lanzamientos horizontales, planos inclinados, ascensores y básculas, choques elásticos, frenar tras reaccionar, móviles que se cruzan, pesos colgados de un muelle, cuerpos que flotan, mezclas de agua o con un metal, dos resistencias en serie o en paralelo, un condensador que se carga, refracción, ángulo límite, lentes, efecto Doppler y fotones de una fuente. Los signos salen de las palabras (lente divergente, algo que se aleja, un ascensor que baja).
 - Si se piden dos cosas en Física, las dos van delante en la respuesta. Corregido: un resultado que valía lo mismo que un dato desaparecía de la respuesta.
@@ -27,6 +27,11 @@
 - Corregido en Física: «π/2 rad/s» se leía como 2 rad/s; «30º» y «20 ºC», escritos con la «º» del teclado, no se entendían; y «se supone» salía bajo datos que sí daba el enunciado.
 - Física no contesta a medias sin decirlo: si junto a lo que entiende se pide otra magnitud que no conoce, no propone nada. Corregido: los datos del final («Radio de la Tierra…») se tomaban por parte de la pregunta.
 - Un objeto justo en el foco de una lente: se dice que la imagen está en el infinito. Con dos lentes salía un número de catorce cifras por el redondeo.
+- Física, «Cargas o masas en el plano» (`cuerpos_en_el_plano`): se ponen cargas o masas en puntos y sale la fuerza sobre otra, el trabajo de llevarla, a qué velocidad llega, dónde se compensan dos, qué carga falta para que el campo tenga una sola componente y hasta dónde se aleja algo que se lanza. Con dibujo y con palabras.
+- Otros dos exámenes de acceso de Madrid: de 39 apartados, 29 coinciden con la solución publicada, 2 a medias y 8 no salen; antes de mirarlos salía bien 1. En los cuatro de antes salen 5 más. En total, con el de la UCM, 86 de 134 (`docs/labs/PHYSICS_EXAMS_EVAU_MADRID.md`).
+- Temas de Física nuevos: un campo que se apaga, varios focos de sonido y otro sitio, la actividad medida dos veces, órbitas elípticas, una lente con el objeto en dos sitios y una lámina de vidrio. El alternador escribe además Φ(t) y ε(t).
+- Corregido en Física: el lado de una espira cuadrada se tomaba por su radio, y la respuesta salía mal. Ahora se calcula el área con el lado, o con los dos lados si es rectangular.
+- Si los datos de «Fórmulas de un tema» se contradicen, dice cuáles se pueden dejar en blanco para que cuadren; unos datos de más ya redondeados ya no se toman por una contradicción.
 - Corregido en Física: «5,2 m s⁻²», como escriben las unidades los exámenes, se leía como 5,2 metros.
 - Se leen «10^6 m/s», «10⁻⁵ W/m²», «de 20 a 80 °C» y «10, 20 y 30 Ω» con su unidad.
 - En el móvil, los botones del resultado de Física ya no tapan el título, y una operación con muchos casos los da en un desplegable.

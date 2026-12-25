@@ -146,6 +146,17 @@ def potencial_cargas(entrada, v) -> Esquema | None:
                    f"{numero(v['campo_electrico_modulo_N_C'], 'N/C')}.")
 
 
+def cuerpos_en_el_plano(entrada, v) -> Esquema | None:
+    """Las cargas y el punto; con masas no hay signo que pintar y lo dibuja la app."""
+    if "cargas" not in entrada:
+        return None
+    cargas = [(c["q"], tuple(c["pos"])) for c in entrada["cargas"]]
+    if entrada["modo"] == "componente_nula":
+        cargas.append((v["carga_desconocida_C"], tuple(entrada["posicion_desconocida"])))
+    punto = v["punto_de_equilibrio_m"] if entrada["modo"] == "equilibrio_cargas" else entrada["punto"]
+    return _cargas(cargas, tuple(punto), "Cargas puntuales y punto que se estudia", f"{len(cargas)} cargas; en P el potencial es {numero(v['potencial_V'], 'V')}.")
+
+
 def multipolos(entrada, v) -> Esquema | None:
     cargas = list(zip(entrada["cargas_C"], (tuple(p) for p in entrada["posiciones_m"])))
     return _cargas(cargas, tuple(entrada["punto_campo_m"]), "Distribución de cargas y punto de campo",

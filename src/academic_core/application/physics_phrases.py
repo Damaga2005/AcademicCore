@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
+from academic_core.application.physics_phrases_bodies import bodies
 from academic_core.application.physics_phrases_places import charges, wave
 from academic_core.application.physics_phrases_topics import RULES, SAID
 from academic_core.application.physics_terms import BY_TOPIC
@@ -28,7 +29,7 @@ _UMA = 1.66053906660e-27
 #: unidades que el motor no convierte
 _UNITS = {("uma", "kg"): _UMA, ("u", "kg"): _UMA, ("espiras", ""): 1.0, ("vueltas", ""): 1.0, ("J/g°C", "J/(kg·K)"): 1000.0, ("J/kg°C", "J/(kg·K)"): 1.0, ("J/(kg·°C)", "J/(kg·K)"): 1.0, ("J/(g·°C)", "J/(kg·K)"): 1000.0, ("cal/g°C", "J/(kg·K)"): 4184.0,
           ("J/g", "J/kg"): 1000.0, ("kJ/kg", "J/kg"): 1000.0, ("cal/g", "J/kg"): 4184.0, ("g/mol", "kg/mol"): 1e-3, ("1/°C", "1/K"): 1.0, ("°C⁻¹", "1/K"): 1.0, ("K⁻¹", "1/K"): 1.0, ("rpm", "Hz"): 1 / 60, ("vueltas/min", "Hz"): 1 / 60, ("vueltas/s", "Hz"): 1.0,
-          ("uma", "g/mol"): 1.0, ("u", "g/mol"): 1.0, ("Bq", ""): 1.0, ("g", ""): 1.0, ("mg", ""): 1.0, ("kg", ""): 1.0, ("N·s", "N·s"): 1.0, ("N s", "N·s"): 1.0, ("Ω·m", "Ω·m"): 1.0, ("Ω·mm²/m", "Ω·m"): 1e-6}
+          ("uma", "g/mol"): 1.0, ("u", "g/mol"): 1.0, ("Bq", ""): 1.0, ("g", ""): 1.0, ("mg", ""): 1.0, ("kg", ""): 1.0, ("N·s", "N·s"): 1.0, ("N s", "N·s"): 1.0, ("Bq", "Bq/m³"): 1.0, ("Bq/kg", "Bq/kg"): 1.0, ("kBq/kg", "Bq/kg"): 1e3, ("MBq/kg", "Bq/kg"): 1e6, ("Ω·m", "Ω·m"): 1.0, ("Ω·mm²/m", "Ω·m"): 1e-6}
 
 
 #: la masa o el radio de un astro con nombre
@@ -94,7 +95,38 @@ def _amounts(text: str) -> list[D.Amount]:
                 a, at = replace(a, unit="uma", text=text[k:m.end()]), m.end()
             else:
                 a, at = replace(a, unit="1/s", value=a.value / _LONG[D.fold(m[2])], text=text[k:m.end()]), m.end()
+        if a.unit == "T" and (m := re.match(r"\s?·?\s?m(?:²|\^2)", text[at:])):          # un tesla por metro cuadrado es un weber
+            a, at = replace(a, unit="Wb", text=text[k:at + m.end()]), at + m.end()
+        if not a.unit and re.search(r"(?:[^\W\d]{3,}-|_)$", text[:k]) and a.value == int(a.value):       # «Radón-222», «M_222»: es un nombre
+            continue
         out.append(a)
+    return _areas(text, out)
+
+
+def _areas(text: str, found: list[D.Amount]) -> list[D.Amount]:
+    """El lado de un cuadrado y los dos de un rectángulo son una superficie: «una espira cuadrada de 10 cm de lado» no tiene un radio de 10 cm."""
+    said = D.fold(text)
+    if not re.search(r"\b(?:cuadrad[ao]s?|rectangular(?:es)?)\b", said):
+        return found
+    out: list[D.Amount] = []
+    at = 0
+    for a in found:
+        k = text.index(a.text, at)
+        end = k + len(a.text)
+        size = convertir(a.value, a.unit, "m") if a.unit else None
+        last = out[-1] if out else None
+        if last is not None and size and last.unit not in ("", "m²") and (long := convertir(last.value, last.unit, "m")) and re.fullmatch(r"\s*(?:x|×|por|y)\s*", said[at:k]) and re.search(r"rectangular", said[max(0, at - 90):at]):
+            start = text.rindex(last.text, 0, at)
+            out[-1] = replace(last, text=text[start:end], unit="m²", value=long * size)
+        elif size and re.search(r"cuadrad", said[max(0, k - 90):k]) and (tail := re.match(r"\s*de (?:lado|arista)\b", said[end:])):
+            a = replace(a, text=text[k:end + tail.end()], unit="m²", value=size * size)
+            out.append(a)
+            end = k + len(a.text)
+        elif size and re.search(r"cuadrad[^.]{0,60}\blado,? (?:de |es (?:de )?|mide |l ?= ?|a ?= ?)?$", said[:k]):
+            out.append(replace(a, unit="m²", value=size * size))
+        else:
+            out.append(a)
+        at = end
     return out
 
 
@@ -143,8 +175,14 @@ def _place(rule: Rule, text: str, found: list[D.Amount], asked: list[str], spare
         if any(k in out and out[k][1] == x and re.search(rule.cues.get(k, "$^"), near) for k, x in fits.items()):       # el mismo dato, dicho dos veces
             continue
         named = [k for k in fits if a.sign and D.fold(a.sign) in {D.fold(k), D.fold(k).replace("_", "")}]
+        if a.sign in named:                                  # «t» es el tiempo y «T» el periodo
+            named = [a.sign]
+        elif len(a.sign) == 1 and any(k in asked for k in named):       # la «M» de una masa molar no es la «m» que se pide
+            named = []
         if not named and "_" in a.sign and a.sign.split("_")[0] in ("M", "R"):          # «R_T»
             named = [k for k in fits if k == a.sign.split("_")[0] and k not in out]
+        if all(k in out for k in named):                     # esa letra ya tiene su dato: que lo diga lo de al lado
+            named = []
         said = [k for k in named or fits if k not in out and (named or k not in asked and rule.cues.get(k, _MARK) != _MARK and re.search(rule.cues[k], near))]
         if said and not re.search(r"hasta (?:los |las )?#", near) and (one := said[0][:-1] + "1") != said[0] and said[0].endswith("2") and one in fits and one not in out and one not in asked and rule.cues.get(one) == _MARK:
             said = [one]                                    # sin un estado inicial no hay final
@@ -213,6 +251,8 @@ def _without_constants(text: str) -> str:
             return True
         if len(found) == 1 and found[0].value == 1 and re.search(r"indice.*(?:aire|vacio)", D.fold(piece)):
             return True
+        if len(found) == 1 and re.search(r"^masa del electron\b", D.fold(piece).strip()):
+            return abs(found[0].value / CONSTANTES["me"][0] - 1) < 0.01
         name = found[0].sign.replace("_", "").translate(_LOW) if len(found) == 1 else ""
         return any(name == n and abs(found[0].value / CONSTANTES[k][0] - 1) < 0.01 for n, k in _KNOWN)
 
@@ -264,10 +304,19 @@ def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
     return D.Reading(BY_TOPIC, rule.topic, topic.titulo[:1].lower() + topic.titulo[1:], entry, tuple(taken), (), tuple(spare))
 
 
+_LIST = re.compile(r"\(([^\s()\d]{1,4})\)\s*:\s*(\d[^\s;]*?)(?:,|;| y)\s+(\d\S*?)(?=[.;]?(?:\s|$))")
+
+
+def _listed(text: str) -> str:
+    """Una tabla en una línea, «Tiempo (h): 4, 16», con la unidad en cada número: «Tiempo: 4 h y 16 h»."""
+    text = re.sub(r"\b([A-Za-z])_\d{2,}[-\w]*(?=\s*=)", r"\1", text)                      # «M_222-Rn = 222 u»: el primer 222 es del nombre
+    return _LIST.sub(lambda m: f": {m[2]} {m[1]} y {m[3]} {m[1]}", text)
+
+
 def by_topic(text: str) -> D.Reading | None:
     """La lectura con las fórmulas de un tema, o ``None`` si el enunciado no da lo que pide."""
-    text = _without_constants(D.degrees(text))
-    for place in (wave, charges):
+    text = _listed(_without_constants(D.degrees(text)))
+    for place in (wave, charges, bodies):
         if (r := place(text)) is not None:
             return r
     for loose in (False, True):                             # un examen da en el mismo enunciado los datos de los dos apartados

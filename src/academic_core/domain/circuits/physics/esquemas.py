@@ -67,6 +67,7 @@ ESQUEMAS: dict[str, Callable[[dict[str, Any], dict[str, Any]], Esquema | None]] 
     "proceso_termodinamico": termo.proceso,
     "conduccion_termica_fourier": termo.pared,
     "potencial_sistema_carregues_puntuals": termo.potencial_cargas,
+    "cuerpos_en_el_plano": termo.cuerpos_en_el_plano,
     "multipolos_cargas_puntuales": termo.multipolos,
     "niveles_atomicos_hidrogenoides": termo.hidrogenoide,
     "calculadora_schrodinger_pou_i_tunel": termo.pozo_infinito,

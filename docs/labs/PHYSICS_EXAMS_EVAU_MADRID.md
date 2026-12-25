@@ -1,29 +1,32 @@
-# Física: cuatro exámenes de acceso de Madrid por la lectura de enunciados
+# Física: seis exámenes de acceso de Madrid por la lectura de enunciados
 
 Universidades Públicas de la Comunidad de Madrid, prueba de acceso, Física, con soluciones publicadas por la UCM (consultados el
 2026-12-25): [2019-20](https://www.ucm.es/file/fisica-2), [2020-21](https://www.ucm.es/file/fisica-5),
-[2022-23](https://www.ucm.es/file/fisica-12) y [2024-25](https://www.ucm.es/file/fisica-18).
+[2022-23](https://www.ucm.es/file/fisica-12), [2024-25](https://www.ucm.es/file/fisica-18), y otro de cada uno de esos dos cursos,
+[2022-23 bis](https://www.ucm.es/file/fisica-9) y [2024-25 bis](https://www.ucm.es/file/fisica-19).
 
-Prueba: `tests/test_physics_validacion_oficial_evau_madrid.py`. Se copia el enunciado tal cual y lo resuelve la app (`physics_phrases` →
-`despeje_de_formulas`, `ecuacion_de_onda` y `potencial_sistema_carregues_puntuals`). Tolerancia del 1 % (soluciones a tres cifras y constantes redondeadas); en 2020-21 A5a, del 2 % para la energía
+Pruebas: `tests/test_physics_validacion_oficial_evau_madrid.py` y, los dos últimos, `tests/test_physics_validacion_oficial_evau_madrid_23_25.py`. Se copia el enunciado tal cual y lo resuelve la app (`physics_phrases` →
+`despeje_de_formulas`, `ecuacion_de_onda`, `potencial_sistema_carregues_puntuals` y `cuerpos_en_el_plano`). Tolerancia del 1 % (soluciones a tres cifras y constantes redondeadas); en 2020-21 A5a y 2022-23 bis A5a, del 2 % para la energía
 cinética, porque la solución resta dos números ya redondeados.
 
 ## Cuántos leía antes de tocar nada y cuántos lee ahora
 
 | Curso | Apartados | Primera pasada | Ahora: coinciden | Parciales | No coinciden | No soportados |
 |---|---|---|---|---|---|---|
-| 2019-20 | 20 | 0 | 15 | 1 | 0 | 4 |
-| 2020-21 | 20 | 0 bien, **1 mal** | 9 | 0 | 0 | 11 |
-| 2022-23 | 20 | 1 bien, **3 mal** | 11 | 0 | 0 | 9 |
+| 2019-20 | 20 | 0 | 16 | 1 | 0 | 3 |
+| 2020-21 | 20 | 0 bien, **1 mal** | 10 | 0 | 0 | 10 |
+| 2022-23 | 20 | 1 bien, **3 mal** | 14 | 0 | 0 | 6 |
 | 2024-25 | 15 | 0 | 7 | 0 | 0 | 8 |
-| Total | 75 | 1 bien, 4 mal | 42 | 1 | 0 | 32 |
+| 2022-23 bis | 20 | 1 bien, y en 2 se decía «no hay solución» sin ser verdad | 15 | 2 | 0 | 3 |
+| 2024-25 bis | 19 | 0 bien, **1 mal** | 14 | 0 | 0 | 5 |
+| Total | 114 | 2 bien, 5 mal, 2 falsos «no hay solución» | 76 | 3 | 0 | 35 |
 
-La primera pasada de cada examen se hizo con la app ya ampliada con los exámenes anteriores a él (los dos últimos, a la vez; sus enunciados
-ya se habían leído al ampliarla con el segundo, aunque no se usaron). **Es el número
+La primera pasada de cada examen se hizo con la app ya ampliada con los exámenes anteriores a él (2022-23 y 2024-25, a la vez; sus enunciados
+ya se habían leído al ampliarla con el segundo, aunque no se usaron; los dos «bis», también a la vez y sin leerlos antes). **Es el número
 que dice cómo iría un examen nuevo: casi nada.** La columna «ahora» no lo dice, porque las reglas se ampliaron mirando estos enunciados.
 
-Las cuatro respuestas equivocadas venían de leer una cantidad como otra cosa (la distancia a la pantalla como distancia a la lente; el radio
-de una trayectoria como longitud de onda) o de contestar algo que no se preguntaba. Ahora se contesta bien, y si junto a lo que se entiende se
+Las cinco respuestas equivocadas venían de leer una cantidad como otra cosa (la distancia a la pantalla como distancia a la lente; el radio
+de una trayectoria como longitud de onda; el lado de una espira cuadrada como su radio) o de contestar algo que no se preguntaba. Ahora se contesta bien, y si junto a lo que se entiende se
 pide algo que la regla no conoce, no se contesta.
 
 ## Los que coinciden
@@ -72,17 +75,63 @@ pide algo que la regla no conoce, no se contesta.
 | 2022-23 | B4a | ángulos α y β | 27,48°; arcsen 0,892 | 27,48°; 63,17° |
 | 2022-23 | B4b | ángulo a partir del cual sale | 40,39° | 40,35° |
 | 2024-25 | 2Aa | campo | 1,73·10⁷ N/C hacia +y | 1,728·10⁷ N/C hacia +y |
+| 2019-20 | A5a | constante radiactiva; masa del isótopo | 2,64·10⁻⁶ 1/s; 8,54·10⁻¹² kg | 2,639·10⁻⁶ 1/s; 8,537·10⁻¹² kg |
+| 2020-21 | B2a | número de fuentes iguales; cuántas hacen falta para llegar a ese nivel | 100; 100 | 100; 100 |
+| 2022-23 | B1b | distancia al primero | 3,46·10⁸ m | 3,456·10⁸ m |
+| 2022-23 | B2b | distancia de todas al otro sitio | 291,3 m | 291,5 m |
+| 2022-23 | B3a | aceleración | 2,41·10¹⁰ m/s² | 2,412·10¹⁰ m/s² |
 | 2019-20 | A2a (parcial) | longitud de onda | 0,487 m | 0,4871 m |
 
 En 2022-23 B4 el ángulo del prisma (60º) solo está en el dibujo: se ha escrito en el enunciado copiado, y es el único dato añadido.
 En el parcial falta decir si la onda es longitudinal o transversal.
 
+### Los dos exámenes «bis»
+
+| Curso | Apartado | Se pide | Respuesta oficial | Respuesta de la app |
+|---|---|---|---|---|
+| 2022-23 | A1a | altura sobre la superficie | 5,01·10⁵ m | 5,025·10⁵ m |
+| 2022-23 | A1b | masa del satélite | 6186 kg | 6183 kg |
+| 2022-23 | A2a | longitud de onda; fase inicial | 4 m; π/4 con el coseno, que es 3π/4 con el seno | 4 m; 2,356 rad |
+| 2022-23 | A2b | velocidad máxima de un punto; aceleración máxima de un punto | 0,79 m/s; 24,67 m/s² | 0,7854 m/s; 24,67 m/s² |
+| 2022-23 | A3a | lado, si la espira es cuadrada; flujo por espira según el tiempo | 0,2 m; 1,6·10⁻²·cos(4πt) Wb | 0,2 m; Φ(t) = 0,016·cos(4π·t) Wb |
+| 2022-23 | A3b | fuerza electromotriz según el tiempo; fuerza electromotriz en ese tiempo | 0,2·sen(4πt) V; 0 V | ε(t) = 0,2011·sen(4π·t) V; 0 V |
+| 2022-23 | A5a | energía cinética máxima | 0,47 eV | 0,4783 eV |
+| 2022-23 | A5b | frecuencia de la luz | 1,37·10¹⁵ Hz | 1,365·10¹⁵ Hz |
+| 2022-23 | B1a | campo gravitatorio en el punto | (0,0002; 0,000267; 0) m/s² | (0,000200229; 0,000266972; 0) m/s² |
+| 2022-23 | B1b | distancia máxima | 0,16 m | 0,1599 m |
+| 2022-23 | B2a | potencia de cada una | 0,0126 W | 0,01257 W |
+| 2022-23 | B2b | distancia de todas al otro sitio | 4 m | 4,014 m |
+| 2022-23 | B3a | trabajo que hace el campo | 0,00975 J | 0,009736 J |
+| 2022-23 | B5a | constante radiactiva; actividad | 2,1·10⁻⁶ 1/s; 5,69·10¹² Bq | 2,1·10⁻⁶ 1/s; 5,697·10¹² Bq |
+| 2022-23 | B5b | masa del isótopo | 1,05·10⁻¹⁵ kg | 1,053·10⁻¹⁵ kg |
+| 2024-25 | 1a | periodo de semidesintegración; actividad al principio | 1,497·10⁴ s; 7,05·10¹³ Bq | 1,497·10⁴ s; 7,05·10¹³ Bq |
+| 2024-25 | 1b | masa del isótopo al principio | 2,5·10⁻⁷ kg | 2,501·10⁻⁷ kg |
+| 2024-25 | 2Ba | campo gravitatorio en el punto | (−2,8·10⁻¹⁰; 0; 0) m/s² | (−2,80321·10⁻¹⁰; 0; 0) m/s² |
+| 2024-25 | 2Bb | punto donde se compensan | (2; 0; 0) m | (2; 0; 0) m |
+| 2024-25 | 2Bc | trabajo que hace el campo | −1·10⁻¹¹ J | −1,001·10⁻¹¹ J |
+| 2024-25 | 3Aa | carga que falta | −3,95·10⁻⁶ C | −3,953·10⁻⁶ C |
+| 2024-25 | 3Ba | flujo a través de toda la bobina; fuerza electromotriz en ese tiempo; corriente en ese tiempo | 0,00677 Wb; 6,77 V; 0,34 A | 0,006767 Wb; 6,767 V; 0,3383 A |
+| 2024-25 | 3Bb | velocidad angular, si se pone a girar con el campo que queda | 40,17 rad/s | 40,17 rad/s |
+| 2024-25 | 4Aa | potencia de la fuente | 0,00283 W | 0,002827 W |
+| 2024-25 | 4Ab | potencia que llega a esa superficie | 2·10⁻¹⁴ W | 2·10⁻¹⁴ W |
+| 2024-25 | 4Ac | número de fuentes iguales; cuántas caben enteras sin pasar de ese nivel | 3,5; 3 | 3,514; 3 |
+| 2024-25 | 4Ba | longitud de onda en el medio del que viene; longitud de onda en la lámina | 322,2 nm; 276,5 nm | 322 nm; 276,3 nm |
+| 2024-25 | 4Bb | espesor de la lámina; tiempo que tarda en cruzarla | 0,0302 m; 1,88·10⁻¹⁰ s | 0,03025 m; 1,875·10⁻¹⁰ s |
+| 2024-25 | 4Bc | ángulo de incidencia desde el que ya no sale | 48,75 ° | 48,75 ° |
+| 2022-23 | A4a (parcial) | distancia focal, positiva si es convergente | 0,09 m | 0,09 m |
+| 2022-23 | A4b (parcial) | aumento en el segundo sitio | −1 | −1 |
+
+En los dos parciales la solución dibuja además la marcha de los rayos, y la app no la dibuja.
+
 ## Los que no sabe hacer desde el enunciado
 
-- 2019-20: A5a, B3a, B5a, B5b.
-- 2020-21: A3a, A3b, A4b, B1a, B1b, B2a, B2b, B3b, B4b, B5a, B5b.
-- 2022-23: A3a, A3b, A4b, A5b, B1b, B2b, B3a, B3b, B5b.
+- 2019-20: B3a, B5a, B5b.
+- 2020-21: A3a, A3b, A4b, B1a, B1b, B2b, B3b, B4b, B5a, B5b.
+- 2022-23: A3a, A3b, A4b, A5b, B3b, B5b.
 - 2024-25: 1b, 2Ab, 3Ab, 3Ba, 3Bb, 3Bc, 4Ba, 4Bb.
+- 2022-23 bis: B3b, B4a, B4b.
+- 2024-25 bis: 3Ab, 3Ac, y los tres de 2A. En 2A el periodo que da el enunciado (3,43 h) no es el que tiene esa órbita con los otros datos
+  (unas 6,07 h); la solución no lo usa. La app dice que los datos se contradicen y cuáles, pero no contesta: cuentan como no resueltos.
 
 Son sobre todo cargas colocadas en una figura o con letras, dos focos o dos órbitas que se comparan,
 dibujos, demostraciones y datos que solo están en la figura. Que coincidan los de arriba no valida otros enunciados.

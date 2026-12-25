@@ -25,6 +25,7 @@ from academic_core.application import (  # noqa: F401 - al importarlos apuntan s
 )
 from academic_core.application.physics_board import DRAW, ROLES, Board, Item, Point, Sketch, draws, num, polar, sub
 from academic_core.application.physics_fields import field_line
+from academic_core.application.physics_sketches_gravity import masses
 from academic_core.domain.circuits.physics.calculadoras import calcular
 
 
@@ -445,16 +446,21 @@ def _snell(e: dict, v: dict) -> Sketch | None:
 
 @draws("potencial_sistema_carregues_puntuals")
 def _charges(e: dict, v: dict) -> Sketch | None:
-    places = [(*c["pos"], 0.0, 0.0)[:3] for c in e["cargas"]] + [(*e["punto"], 0.0, 0.0)[:3]]
+    return _plane(e["cargas"], e["punto"], v["campo_electrico_vector_N_C"], v["campo_electrico_modulo_N_C"])
+
+
+def _plane(loads: list, spot: list, field: list, strong: float, back: list | None = None, title: str = "Cargas, sus líneas de campo y el campo en el punto P") -> Sketch | None:
+    """Cargas y lo que pasa en P; ``back`` es de dónde sale lo que se lleva hasta P."""
+    places = [(*c["pos"], 0.0, 0.0)[:3] for c in loads] + [(*spot, 0.0, 0.0)[:3]] + ([(*back, 0.0, 0.0)[:3]] if back else [])
     flat = next((k for k in (2, 1, 0) if len({p[k] for p in places}) == 1), None)
     if flat is None or len(places) > 13:                     # no están en un plano paralelo a los ejes
         return None
     i, j = (k for k in range(3) if k != flat)
-    charges = [(c["q"], p[i], p[j]) for c, p in zip(e["cargas"], places, strict=False) if c["q"]]
+    charges = [(c["q"], p[i], p[j]) for c, p in zip(loads, places, strict=False) if c["q"]]
     if not charges:
         return None
-    at = places[-1][i], places[-1][j]
-    seen = [(x, y) for _q, x, y in charges] + [at]
+    at = places[len(loads)][i], places[len(loads)][j]
+    seen = [(x, y) for _q, x, y in charges] + [at] + ([(places[-1][i], places[-1][j])] if back else [])
     size = max(max(p[k] for p in seen) - min(p[k] for p in seen) for k in (0, 1)) or 1.0
     b = Board()
     top = max(abs(q) for q, _x, _y in charges)
@@ -474,8 +480,10 @@ def _charges(e: dict, v: dict) -> Sketch | None:
         b.circle((x, y), size / 28, "plus" if q > 0 else "minus")
         b.text((x, y), "+" if q > 0 else "−", role="body")
         b.said.append(f"carga de {num(q)} C en ({num(x)}; {num(y)}) m")
-    E = v["campo_electrico_vector_N_C"]
-    here, strong = (E[i], E[j]), v["campo_electrico_modulo_N_C"]
+    here = field[i], field[j]
+    if back:
+        b.arrow(seen[-1], at, "speed", "", dash=True)
+        b.dot(seen[-1], "ray", "sale")
     b.dot(at, "force", "P")
     if strong and math.hypot(*here) > 1e-9 * strong:
         k = 0.45 * size / math.hypot(*here)
@@ -484,7 +492,25 @@ def _charges(e: dict, v: dict) -> Sketch | None:
         b.notes.append("En P el campo es cero")
     axes = "xyz"
     b.notes.append(f"Visto en el plano {axes[i]}{axes[j]}. Las líneas marcan la dirección del campo; donde se juntan, es más fuerte")
-    return b.done("Cargas, sus líneas de campo y el campo en el punto P")
+    return b.done(title)
+
+
+@draws("cuerpos_en_el_plano")
+def _bodies(e: dict, v: dict) -> Sketch | None:
+    how, zero = e["modo"], [0.0, 0.0, 0.0]
+    if how in ("cargas", "cargas_camino"):
+        return _plane(e["cargas"], e["punto"], v["campo_electrico_vector_N_C"], v["campo_electrico_modulo_N_C"], e["punto_inicial"] if how == "cargas_camino" else None)
+    if how == "equilibrio_cargas":
+        return _plane(e["cargas"], v["punto_de_equilibrio_m"], zero, 0.0, None, "Dos cargas y el punto donde se anula su campo")
+    if how == "componente_nula":
+        return _plane([*e["cargas"], {"q": v["carga_desconocida_C"], "pos": e["posicion_desconocida"]}], e["punto"], v["campo_electrico_vector_N_C"], v["campo_electrico_modulo_N_C"])
+    if how == "alejarse":
+        mass, out = e["masas"][0]["pos"], v["distancia_maxima_m"] / v["distancia_al_salir_m"]
+        end = [m + out * (p - m) for m, p in zip(mass, e["punto"], strict=True)]
+        return masses(e["masas"], end, zero, 0.0, e["punto"], "Una masa y hasta dónde se aleja lo que sale de su lado", "más lejos")
+    if how == "equilibrio_masas":
+        return masses(e["masas"], v["punto_de_equilibrio_m"], zero, 0.0, None, "Dos masas y el punto donde se compensan")
+    return masses(e["masas"], e["punto"], v["gravedad_vector_m_s2"], v["gravedad_modulo_m_s2"], e["punto_inicial"] if how == "masas_camino" else None)
 
 
 @draws("moviment_carrega_camp_magnetic")

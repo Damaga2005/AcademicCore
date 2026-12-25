@@ -130,13 +130,13 @@ def ecuacion_de_onda(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     valores: dict[str, Any] = {"ecuacion_de_la_onda": linea(False), "fase_inicial_rad": fase}
     unidades = {"fase_inicial_rad": "rad"}
     for clave, valor, unidad in (("amplitud_m", A, "m"), ("frecuencia_hz", f or w / (2 * math.pi), "Hz"), ("periodo_s", T or 2 * math.pi / w, "s"), ("frecuencia_angular_omega_rad_s", w, "rad/s"), ("numero_onda_k_rad_m", k, "rad/m"),
-                                 ("longitud_onda_m", lam or 2 * math.pi / k, "m"), ("velocidad_propagacion_m_s", v or w / k, "m/s"), ("velocidad_transversal_maxima_m_s", rapidez or w * A, "m/s")):
+                                 ("longitud_onda_m", lam or 2 * math.pi / k, "m"), ("velocidad_propagacion_m_s", v or w / k, "m/s"), ("velocidad_transversal_maxima_m_s", rapidez or w * A, "m/s"), ("aceleracion_transversal_maxima_m_s2", w * w * A, "m/s²")):
         valores[clave], unidades[clave] = valor, unidad
     # segunda cuenta: la curva ya escrita, mirada en el punto dado y derivada con diferencias
     paso = 1e-4 / w
     pendiente = (y(x0, t0 + paso) - y(x0, t0 - paso)) / (2 * paso)
     esperada = math.copysign(w * math.sqrt(max(A * A - y0 * y0, 0.0)), 1 if va == _SUBE else -1)
-    pares = [(y(x0, t0), y0, A), (pendiente, esperada, w * A), (y(x0 - lado * w / k * 0.37 / w, t0 + 0.37 / w), y0, A)]       # la forma avanza con la velocidad de la onda
+    pares = [(y(x0, t0), y0, A), (pendiente, esperada, w * A), ((y(x0, t0 + paso) - 2 * y(x0, t0) + y(x0, t0 - paso)) / paso**2 * 1e-3, -w * w * y0 * 1e-3, w * w * A), (y(x0 - lado * w / k * 0.37 / w, t0 + 0.37 / w), y0, A)]       # la forma avanza con la velocidad de la onda
     if _hay(entrada, "x_posicion_m") or _hay(entrada, "t_tiempo_s"):
         x, t = num(entrada, "x_posicion_m"), num(entrada, "t_tiempo_s")
         seno, coseno = (0.0 if abs(z) < 1e-12 else z for z in (math.sin(w * t + lado * k * x + fase), math.cos(w * t + lado * k * x + fase)))      # sin π no da 0 justo con decimales

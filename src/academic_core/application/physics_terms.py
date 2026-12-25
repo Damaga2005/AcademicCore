@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from academic_core.application.physics_wording import well_said
+from academic_core.domain.circuits.physics.formulas_expresiones import EXPRESIONES
 from academic_core.domain.circuits.physics.formulas_por_tema import TIEMPOS, signo, temas
 from academic_core.domain.circuits.physics.unidades import SUFIJOS as UNITS
 from academic_core.domain.circuits.physics.unidades import partir_clave
@@ -97,6 +98,28 @@ radiacion_stefan_boltzmann T_H Temperatura del cuerpo caliente|°C
 conveccion_termica T_H Temperatura de la superficie|°C
 conveccion_termica T_0 Temperatura del fluido|°C
 calculadora_ona_mecanica_corda amplitud_A_m Amplitud|m
+cuerpos_en_el_plano masas Masas|
+cuerpos_en_el_plano punto_inicial Punto de salida|m
+cuerpos_en_el_plano masa_prueba_kg Masa de lo que se mueve|kg
+cuerpos_en_el_plano carga_prueba_C Carga que se pone en el punto|C
+cuerpos_en_el_plano velocidad_inicial_m_s Rapidez al salir|m/s
+cuerpos_en_el_plano posicion_desconocida Dónde está la carga que falta|m
+cuerpos_en_el_plano componente_nula Componente del campo que vale cero|
+cuerpos_en_el_plano campo_electrico_vector_N_C Campo eléctrico en el punto|N/C
+cuerpos_en_el_plano gravedad_vector_m_s2 Campo gravitatorio en el punto|m/s²
+cuerpos_en_el_plano gravedad_modulo_m_s2 Módulo del campo gravitatorio|m/s²
+cuerpos_en_el_plano fuerza_vector_N Fuerza sobre lo que se pone|N
+cuerpos_en_el_plano fuerza_modulo_N Módulo de la fuerza|N
+cuerpos_en_el_plano energia_potencial_J Energía potencial en el punto|J
+cuerpos_en_el_plano trabajo_del_campo_J Trabajo que hace el campo|J
+cuerpos_en_el_plano velocidad_al_llegar_m_s Rapidez al llegar|m/s
+cuerpos_en_el_plano punto_de_equilibrio_m Punto donde se compensan|m
+cuerpos_en_el_plano distancia_al_primero_m Distancia al primero|m
+cuerpos_en_el_plano distancia_al_segundo_m Distancia al segundo|m
+cuerpos_en_el_plano carga_desconocida_C Carga que falta|C
+cuerpos_en_el_plano distancia_maxima_m Distancia máxima|m
+cuerpos_en_el_plano distancia_al_salir_m Distancia al salir|m
+cuerpos_en_el_plano velocidad_para_no_volver_m_s Rapidez para no volver|m/s
 ecuacion_de_onda ecuacion_de_la_onda Ecuación de la onda|
 ecuacion_de_onda x0_m Punto del que se sabe algo|m
 ecuacion_de_onda t0_s Instante en que se sabe|s
@@ -108,6 +131,7 @@ ecuacion_de_onda elongacion_y_m Elongación en el punto pedido|m
 ecuacion_de_onda velocidad_transversal_m_s Velocidad del punto pedido|m/s
 ecuacion_de_onda aceleracion_transversal_m_s2 Aceleración del punto pedido|m/s²
 ecuacion_de_onda velocidad_transversal_maxima_m_s Velocidad máxima de un punto|m/s
+ecuacion_de_onda aceleracion_transversal_maxima_m_s2 Aceleración máxima de un punto|m/s²
 membrana_circular_modos densidad_superficial_kg_m2 Densidad superficial|kg/m²
 membrana_rectangular_modos densidad_superficial_kg_m2 Densidad superficial|kg/m²
 momento_inercia_geometrias a Lado a|m
@@ -825,6 +849,7 @@ def _letters() -> dict[str, Term]:
     """Las letras de las fórmulas por tema, y las de una segunda solución."""
     out = {v.clave: Term(v.nombre, "" if signo(v) == v.nombre else signo(v), v.unidad) for t in temas().values() for v in t.letras}
     out |= {f"{k}_{n}a": replace(t, name=f"{t.name}, otra solución") for k, t in out.items() for n in range(2, 5)}
+    out |= {clave: Term(nombre, "", unidad) for suyas in EXPRESIONES.values() for clave, nombre, unidad, _u, _f in suyas}
     return out | {f"{k}_{tail}": replace(t, unit=unit) for k, t in out.items() if t.unit == "s" for _from, tail, unit, _s in TIEMPOS}
 
 

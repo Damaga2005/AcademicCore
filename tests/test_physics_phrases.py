@@ -102,6 +102,18 @@ FRASES = [
     ("Un observador se aleja a 10 m/s de una campana en reposo que emite a 440 Hz. ¿Qué frecuencia oye?", "doppler", 440 * 330 / 340),
     ("Un láser de 5 mW emite luz de 633 nm. ¿Cuántos fotones emite por segundo?", "haz_de_fotones", 5e-3 * 633e-9 / (H * C)),
     ("¿Cuánto se tarda en calentar 1 L de agua de 20 °C a 100 °C con 2000 W?", "calor", 167.2),
+    # el lado de una espira cuadrada no es su radio
+    ("Una espira cuadrada de 10 cm de lado gira a 50 Hz en un campo magnético de 0,2 T. ¿Cuál es la fuerza electromotriz máxima?", "alternador", 0.2 * 0.01 * 100 * math.pi),
+    ("Una espira rectangular de 10 cm por 20 cm gira a 50 Hz en un campo magnético de 0,2 T. ¿Cuál es la fuerza electromotriz máxima?", "alternador", 0.2 * 0.02 * 100 * math.pi),
+    ("Un conductor cuadrado de 2 mm de lado y 10 m de largo tiene una resistividad de 1,7·10⁻⁸ Ω·m. ¿Qué resistencia tiene?", "hilo_resistivo", 0.0425),
+    ("A 10 m de un altavoz el nivel es de 80 dB. ¿Qué nivel hay a 100 m?", "sonidos_iguales", 60),
+    ("El nivel de una sirena a 5 m es de 90 dB. ¿A qué distancia baja a 60 dB?", "sonidos_iguales", 5 * 10**1.5),
+    ("La actividad de una muestra es de 8000 Bq a las 2 h y de 2000 Bq a las 6 h. ¿Cuál es su periodo de semidesintegración?", "actividad_dos_medidas", 7200),
+    ("Un satélite describe una órbita elíptica. En el perigeo está a 7000 km del centro de la Tierra y lleva 9 km/s. ¿Qué velocidad lleva en el apogeo?", "orbita_eliptica", 2 * 6.6743e-11 * 5.9722e24 / (7e6 * 9000) - 9000),
+    ("Una lente da de un objeto situado a 20 cm de la lente una imagen a 30 cm. Después el objeto se acerca hasta 15 cm de la lente. ¿Dónde está la imagen ahora?", "lente_dos_posiciones", 0.6),
+    ("Un rayo pasa del aire a una lámina de vidrio de índice 1,5 y 4 cm de espesor con un ángulo de incidencia de 45°. ¿Cuánto tarda en atravesarla?", "lamina", 0.04 * 1.5 / math.sqrt(1 - 0.5 / 2.25) / 299792458),
+    ("Un tímpano de 0,5 cm² de superficie recibe un sonido de 60 dB. ¿Qué potencia recibe?", "sonido", 5e-11),
+    ("A un paciente de 60 kg se le ponen 2 MBq/kg de un isótopo con un periodo de semidesintegración de 6 h. ¿Qué actividad recibe?", "actividad", 1.2e8),
 ]
 
 

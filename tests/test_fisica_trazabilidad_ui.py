@@ -1,4 +1,4 @@
-"""Unidades completadas por nombre y recorrido de las 334 operaciones por el panel real."""
+"""Unidades completadas por nombre y recorrido de las 335 operaciones por el panel real."""
 
 import importlib.util
 import pathlib
@@ -32,7 +32,7 @@ def test_las_333_operaciones_abren_calculan_y_muestran_en_el_panel(qtbot, parte)
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     filas = modulo.recorrer(parte, PARTES)
-    assert len(filas) == len(range(parte, 334, PARTES))  # las partes suman las 334
+    assert len(filas) == len(range(parte, 335, PARTES))  # las partes suman las 335
     for criterio in ("menú", "calcula", "magnitudes visibles", "paso a paso", "fórmulas"):
         assert not [f["operacion"] for f in filas if not f[criterio]], criterio
 

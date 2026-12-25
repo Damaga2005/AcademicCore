@@ -100,6 +100,7 @@ calculadora_ones_estacionaries_tubs:corda_fixa_fixa | cuerda extremos fijos; cue
 ecuacion_de_onda | ecuacion onda elongacion fase; expresion onda elongacion; ecuacion onda instante
 calculadora_ona_mecanica_corda | onda cuerda tension; onda cuerda amplitud; cuerda tensa onda
 batidos_ondas | batidos; pulsaciones frecuencias
+cuerpos_en_el_plano | cargas trabajo campo; cargas fuerza total; masas punto equilibrio; masas campo gravitatorio punto
 potencial_sistema_carregues_puntuals | dos cargas; cargas puntuales; tres cargas
 calculadora_electrostatica_continua_simetries:esferica | esfera cargada; esfera densidad carga; gauss esfera
 potencial_distribucions_continues_canoniques:anell | anillo cargado; anillo carga
@@ -395,7 +396,7 @@ def _scores(text: str) -> dict[tuple[str, str], tuple[float, str]]:
     titles, count = _titles()
     said = set(_tokens(text))
     for op, ws in titles.items():
-        if op in ("despeje_de_formulas", "ecuacion_de_onda"):  # esas las lee physics_phrases, que no supone datos
+        if op in ("despeje_de_formulas", "ecuacion_de_onda", "cuerpos_en_el_plano"):  # esas las lee physics_phrases, que no supone datos
             continue
         both = {w for w in ws if any(w == s or len(w) > 4 and len(s) > 4 and w[:5] == s[:5] for s in said)}
         if both:

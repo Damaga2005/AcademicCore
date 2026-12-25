@@ -25,6 +25,9 @@ def halla(tema, **datos):
 
 CASOS = [
     ("lente", dict(D=0.9, s=0.6), dict(f=0.2, M=-0.5)),
+    ("campo_que_se_apaga", dict(N=100, B0=0.3, S=2e-3, tau=2, t=4), dict(e=100 * 0.3 * 2e-3 / 2 * math.exp(-2))),
+    ("sonidos_iguales", dict(b1=80, r1=5, r=5, b=90), dict(N=10)),
+    ("orbita_eliptica", dict(rp=7e6, ra=9e6, M=5.9722e24), dict(a=8e6, T=2 * math.pi * math.sqrt(8e6**3 / (G * 5.9722e24)))),
     ("lente", dict(D=4, M=-3), dict(s=1, si=3, f=0.75)),
     ("dos_lentes", dict(f1=0.1, f2=0.05, L=0.3, s1=0.2, y=0.01), dict(i1=0.2, s2=0.1, i2=0.1, y1=-0.01, y2=0.01, M=1)),
     ("campo_alterno", dict(N=10, B=0.2, S=0.01, f=50, R=4), dict(E=2 * math.pi, Im=math.pi / 2)),
@@ -135,3 +138,19 @@ def test_lo_que_se_pide_sale_primero():
 def test_una_imagen_en_el_infinito_se_dice(tema, datos):
     with pytest.raises(ValidationError, match="infinito"):
         halla(tema, **datos)
+
+
+def test_si_los_datos_se_contradicen_se_dice_cual_sobra():
+    with pytest.raises(ValidationError, match="Los datos se contradicen: sale si se deja en blanco .*«periodo»"):
+        halla("alternador", N=1, B=0.2, S=0.01, w=60, T=0.5)
+
+
+def test_el_flujo_y_la_fuerza_electromotriz_segun_el_tiempo():
+    letras = {v.letra: v.clave for v in temas()["alternador"].letras}
+    s = P.solve(OP, {"tema": "alternador", **dict.fromkeys(letras.values()), letras["N"]: 10, letras["B"]: 0.2, letras["S"]: 0.01, letras["f"]: 50}, "alternador")
+    texto = {r.key: r.text for r in s.rows}
+    assert texto["flujo_segun_el_tiempo"] == "Φ(t) = 0,002·cos(100π·t) Wb" and texto["fem_segun_el_tiempo"].startswith("ε(t) = 6,283·sen(100π·t) V")
+
+
+def test_un_cero_sale_como_cero():
+    assert halla("alternador", N=1, B=0.2, S=0.04, f=2, t=1)["e"] == 0

@@ -17,6 +17,7 @@ from typing import Any
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.physics.contraste import contraste
 from academic_core.domain.circuits.physics.contrato import error, num
+from academic_core.domain.circuits.physics.formulas_expresiones import expresiones
 from academic_core.domain.circuits.physics.formulas_por_tema import CONSTANTES, ESCALA, TIEMPOS, Letra, Tema, signo, temas
 
 _CASA, _EXACTO = 2e-3, 1e-9
@@ -89,6 +90,24 @@ def _calcula(ident: str, funcion: Any, valores: dict[str, float]) -> float | Non
     if isinstance(x, complex):
         return None
     return None if _es_infinito(ident, funcion, valores, float(x)) else float(x)
+
+
+def _es_cero(ident: str, paso: tuple[int, str, Any], valores: dict[str, float]) -> bool:
+    """Un número minúsculo que cambia del todo al mover un dato en la última cifra es un cero que el redondeo no ha dejado ver: sen(4π) da −5·10⁻¹⁶."""
+    i, letra, expr = paso
+    x = valores[letra]
+    funcion = next((f for e, f in _despejada(ident, i, letra) if e == expr), None)
+    if not x or funcion is None or abs(x) >= 1e-9 * max(abs(v) for v in valores.values()):
+        return False
+    letras, _e = _simbolos(ident)
+    for k, v in valores.items():
+        try:
+            y = funcion(*(_numero(n, {**valores, k: v * (1 + 1e-13)}) for n in sorted(letras)))
+        except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+            continue
+        if not isinstance(y, complex) and abs(y - x) > 0.5 * abs(x):
+            return True
+    return False
 
 
 def _es_infinito(ident: str, funcion: Any, valores: dict[str, float], x: float) -> bool:
@@ -316,8 +335,11 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
                 raise error("BAD_INPUT", f"los datos no casan entre sí: no se cumple {_dicha(tema, i)}. Deja en blanco el que quieras hallar")
     choques: list[tuple[int, str]] = []
     acaban = _seguir(tema, dados, (), _CASA if sobran else _EXACTO, choques)
+    if not acaban and not sobran:                           # dos datos que dicen lo mismo, redondeados: casan aunque no hasta la última cifra
+        acaban = _seguir(tema, dados, (), _CASA, [])
     if not acaban:
-        raise error("DOMAIN", "con esos datos no hay solución: " + (min(choques, key=lambda c: c[0])[1] if choques else "no casan entre sí"))
+        porque = min(choques, key=lambda c: c[0])[1] if choques else "no casan entre sí"
+        raise error("DOMAIN", f"con esos datos no hay solución: {porque}{_sin_cual(tema, dados)}")
     valores, pasos = acaban[0]
     if not pasos:
         raise error("MISSING_INPUT", "con esos datos no se puede hallar nada" if len(dados) < len(por_clave) else "están todos los datos: deja en blanco lo que quieras hallar")
@@ -329,19 +351,24 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     halladas = [letra for _i, letra, _e in pasos]
     delante = [por_clave[k].letra for k in piden]
     halladas.sort(key=lambda x: delante.index(x) if x in delante else len(delante))
-    salida: dict[str, float] = {}
+    salida: dict[str, Any] = {}
     unidades: dict[str, str] = {}
     for letra in halladas:
         v = por_letra[letra]
         vistos: list[float] = []
-        for resultado, _p in acaban:
+        for resultado, suyos in acaban:
             if letra in resultado and not any(math.isclose(resultado[letra], y, rel_tol=1e-9) for y in vistos):
-                vistos.append(resultado[letra])
+                vistos.append(0.0 if any(p[1] == letra and _es_cero(ident, p, resultado) for p in suyos) else resultado[letra])
         for n, x in enumerate(vistos):
             clave = v.clave + (f"_{n + 1}a" if n else "")
             salida[clave], unidades[clave] = _con_unidad(x, v), v.unidad
             if v.unidad == "s" and (largo := next((t for t in TIEMPOS if x >= t[0]), None)):
                 salida[f"{clave}_{largo[1]}"], unidades[f"{clave}_{largo[1]}"] = x / largo[3], largo[2]
+    if ident != "sonidos_iguales" or "N" not in dados:       # si ya se dice cuántas son, no hay que contarlas
+        extra = expresiones(ident, valores)
+        unidades |= {clave: unidad for clave, (unidad, _x) in extra.items()}
+        pedido = {k: x for k, x in salida.items() if any(k.startswith(p) for p in piden)}
+        salida = pedido | {clave: x for clave, (_u, x) in extra.items()} | salida
     peor = 0.0
     cuentas = []
     for resultado, _p in acaban:
@@ -356,7 +383,7 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             v = por_letra[letra]
             formula = tema.formulas[i]
             antes = {k: x for k, x in resultado.items() if k != letra}
-            fin = rf"{_cifra(_con_unidad(resultado[letra], v))}" + (r"^\circ" if v.unidad == "°" else r"\ ^{\circ}\mathrm{C}" if v.unidad == "°C" else rf"\ \mathrm{{{_unidad_tex(v.unidad)}}}" if v.unidad else "")
+            fin = rf"{_cifra(0.0 if _es_cero(ident, (i, letra, expr), resultado) else _con_unidad(resultado[letra], v))}" + (r"^\circ" if v.unidad == "°" else r"\ ^{\circ}\mathrm{C}" if v.unidad == "°C" else rf"\ \mathrm{{{_unidad_tex(v.unidad)}}}" if v.unidad else "")
             izquierda, derecha = formula.split(" = ")
             sola = izquierda == letra
             if sola:
@@ -373,6 +400,22 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     return {"valores": salida, "unidades": unidades, "avisos": avisos,
             "sello": contraste("sustitución en todas las fórmulas del tema", f"{len(cuentas)} {'comprobación' if len(cuentas) == 1 else 'comprobaciones'} con los valores hallados; se cumplen con un error menor de {_tope(peor)}", *cuentas, rel=2 * _CASA),
             "hipotesis": ((tema.supone, "supuesta"),) if tema.supone else ()}
+
+
+def _sin_cual(tema: Tema, dados: dict[str, float]) -> str:
+    """Si quitando un dato todo cuadra, es que se contradicen: se dice cuáles, porque el error suele estar en uno de ellos."""
+    if len(dados) < 3:
+        return ""
+    completa = len(tema.letras)
+    sobra = []
+    for v in tema.letras:
+        if v.letra in dados:
+            sin = _seguir(tema, {k: x for k, x in dados.items() if k != v.letra}, (), _EXACTO, [])
+            if sin and v.letra in sin[0][0] and len(sin[0][0]) <= completa:
+                sobra.append(f"«{_en_minuscula(v.nombre)}»")
+    if not 1 < len(sobra) <= 5:
+        return ""
+    return f". Los datos se contradicen: sale si se deja en blanco {', '.join(sobra[:-1])} o {sobra[-1]}"
 
 
 def _tope(x: float) -> str:

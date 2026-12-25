@@ -7,16 +7,16 @@ archivo (SVG, PDF, PNG; y CSV e informe HTML en las gráficas), no mirando su as
 
 | Criterio | Cumplen |
 |---|---|
-| menú | 334 / 334 |
-| calcula | 334 / 334 |
-| magnitudes visibles | 334 / 334 |
-| con unidad | 334 / 334 |
-| hipótesis | 334 / 334 |
-| paso a paso | 334 / 334 |
-| fórmulas | 334 / 334 |
-| gráfica | 23 / 334 |
-| dibujo | 334 / 334 |
-| exporta dibujo | 334 / 334 |
+| menú | 335 / 335 |
+| calcula | 335 / 335 |
+| magnitudes visibles | 335 / 335 |
+| con unidad | 335 / 335 |
+| hipótesis | 335 / 335 |
+| paso a paso | 335 / 335 |
+| fórmulas | 335 / 335 |
+| gráfica | 23 / 335 |
+| dibujo | 335 / 335 |
+| exporta dibujo | 335 / 335 |
 | exporta gráfica | 23 / 23 |
 
 «hipótesis», «gráfica» y «dibujo» no son obligatorios en toda operación.
@@ -38,7 +38,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.6.1 Hidrostática | 3 | 3 / 3 | 3 / 3 | 1 / 1 | 2 / 3 |
 | 9.6.2 Hidrodinámica | 4 | 4 / 4 | 4 / 4 | sin gráfica | 1 / 4 |
 | 9.6.3 Elasticidad | 6 | 6 / 6 | 6 / 6 | sin gráfica | 1 / 6 |
-| 9.7.1 Electrostática | 14 | 14 / 14 | 14 / 14 | 2 / 2 | 7 / 14 |
+| 9.7.1 Electrostática | 15 | 15 / 15 | 15 / 15 | 2 / 2 | 7 / 15 |
 | 9.7.2 Gauss y conductores | 7 | 7 / 7 | 7 / 7 | 5 / 5 | 2 / 7 |
 | 9.7.3 Capacidad | 6 | 6 / 6 | 6 / 6 | sin gráfica | 3 / 6 |
 | 9.7.4 Corriente continua | 9 | 9 / 9 | 9 / 9 | sin gráfica | 6 / 9 |
@@ -203,6 +203,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.7.1 | `canvi_base_cilindriques_esferiques` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `dipol_electric_eixos` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `potencial_sistema_carregues_puntuals` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
+| 9.7.1 | `cuerpos_en_el_plano` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `multipolos_cargas_puntuales` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `singularidades_campos_electrostaticos` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `energia_electrostica_sistema_puntual` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |

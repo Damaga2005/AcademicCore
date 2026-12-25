@@ -54,6 +54,7 @@ from academic_core.domain.circuits.physics import (
     cobertura_clasica,
     fab_fotonica_moderna,
     cuantica_estados,
+    cuerpos_en_el_plano,
     materiales_respuesta,
     mecanica_avanzada,
     niveles_moleculares,
@@ -448,6 +449,7 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     # 34. Cinemática Elemental (MRU, MRUA, Caída Libre y Tiro Parabólico)
     "despeje_de_formulas": despeje_de_formulas.despejar_formulas,
     "ecuacion_de_onda": ecuacion_de_onda.ecuacion_de_onda,
+    "cuerpos_en_el_plano": cuerpos_en_el_plano.cuerpos_en_el_plano,
     "calculadora_cinematica_mru_mrua_parabolico": cinematica_elemental.calculadora_cinematica_mru_mrua_parabolico,
     "calculadora_moviment_circular_mcu_mcua": cinematica_elemental.calculadora_moviment_circular_mcu_mcua,
 

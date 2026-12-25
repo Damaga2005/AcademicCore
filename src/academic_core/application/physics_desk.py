@@ -413,6 +413,8 @@ _FIRST = {
     "calculadora_sistemes_particules_colisions_general": "v1_final_m_s v2_final_m_s energia_disipada_choque_J velocidad_cm_m_s masa_total_kg posicion_cm_m",
     "cruce_rio_relativo": "menor_tiempo.tiempo_segundos menor_tiempo.desviacion_aguas_abajo_metros cruce_enfrente.angulo_aguas_arriba_grados cruce_enfrente.tiempo_segundos",
     "calculadora_vibracions_ones_harmonica_optica": "distancia_imagen_s_prime_m aumento_lateral_m naturaleza_imagen orientacion_imagen periodo_s frecuencia_hz velocidad_propagacion_m_s elongacion_x_m elongacion_y_m velocidad_m_s velocidad_transversal_m_s",
+    "cuerpos_en_el_plano": "carga_desconocida_C distancia_maxima_m punto_de_equilibrio_m velocidad_al_llegar_m_s fuerza_modulo_N fuerza_vector_N trabajo_del_campo_J campo_electrico_vector_N_C gravedad_vector_m_s2 campo_electrico_modulo_N_C gravedad_modulo_m_s2",
+    **{f"cuerpos_en_el_plano {c}": "velocidad_al_llegar_m_s trabajo_del_campo_J fuerza_modulo_N fuerza_vector_N" for c in ("cargas_camino", "masas_camino")},
     "potencial_sistema_carregues_puntuals": "campo_electrico_vector_N_C campo_electrico_modulo_N_C potencial_V",
     "ecuacion_de_onda": "ecuacion_de_la_onda fase_inicial_rad velocidad_transversal_m_s elongacion_y_m velocidad_propagacion_m_s amplitud_m longitud_onda_m",
     "calculadora_lents_primes_i_dioptres": "posicion_imagen_s_prima_m aumento_lateral tipo_imagen potencia_dioptrias_D potencia_dioptrio",
@@ -426,12 +428,12 @@ _FIRST = {
 }
 
 
-def _best(found: tuple[Row, ...], op: str = "") -> tuple[Row, ...]:
+def _best(found: tuple[Row, ...], op: str = "", case: str = "") -> tuple[Row, ...]:
     """Hasta cuatro resultados que no eran datos, sin repetir una magnitud en otra unidad."""
     by = {r.key: r for r in found if not r.given}
     if op == BY_TOPIC:                                       # el motor pone delante lo que se pide
         return tuple(by.values())[:KPIS]
-    if asked := [by[k] for k in _FIRST.get(op, "").split() if k in by][:KPIS]:
+    if asked := [by[k] for k in _FIRST.get(f"{op} {case}", _FIRST.get(op, "")).split() if k in by][:KPIS]:
         return tuple(asked)
     out: list[Row] = []
     for r in found:
@@ -476,7 +478,7 @@ def solve(op: str, entry: dict, case: str = "") -> Solved:
     if r.sello.verdict == "solo_numerico" and _FORMULA.match(str(r.sello.detail)):
         name, why = "Con la fórmula", "Sale de la fórmula, sin una segunda comprobación por otro camino"
     hyps = tuple(hypothesis(h) for h in r.hipotesis)
-    return Solved(op, case, entry, found, _best(found, op), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_warning(op, str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
+    return Solved(op, case, entry, found, _best(found, op, case), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_warning(op, str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
 
 
 def _written(formula: str) -> str:
