@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: MIT
 """Leyes de probabilidad dichas por su nombre, en cualquier orden, contra scipy.stats."""
 
+import math
+import random
+
 import pytest
 
 from academic_core.application import math_detect, math_solver
@@ -36,6 +39,16 @@ ASKED = {
     "P(|Z|>1,96)": lambda: 2 * st.norm.sf(1.96),
     "k tal que P(Z<k)=0,9": lambda: st.norm.ppf(0.9),
     "P(Z<z)=0,975": lambda: st.norm.ppf(0.975),
+    "lognormal con mu=1 y sigma=0,5, P(X>4)": lambda: st.lognorm.sf(4, 0.5, scale=math.e),
+    "X sigue una lognormal(1, 0,5). P(X<3)": lambda: st.lognorm.cdf(3, 0.5, scale=math.e),
+    "lognormal de media 10 y desviación típica 4, P(X>15)": lambda: st.lognorm.sf(15, math.sqrt(math.log(1.16)), scale=10 / math.sqrt(1.16)),
+    "ln X sigue una normal de media 2 y varianza 0,25, P(X<8)": lambda: st.lognorm.cdf(8, 0.5, scale=math.exp(2)),
+    "el logaritmo de X es normal de media 2 y desviación típica 0,5. Calcula P(X>10)": lambda: st.lognorm.sf(10, 0.5, scale=math.exp(2)),
+    "percentil 95 de una lognormal con μ=0 y σ=1": lambda: st.lognorm.ppf(0.95, 1),
+    "pareto con alfa=3 y xm=1000, P(X>2000)": lambda: 0.125,
+    "k tal que P(X>k)=0,1 si X es de Pareto con α=2 y mínimo 5": lambda: 5 * math.sqrt(10),
+    "triangular con mínimo 2, moda 5 y máximo 10. P(X<4)": lambda: st.triang.cdf(4, 3 / 8, 2, 8),
+    "triangular de mínimo 0, máximo 10 y valor más probable 3, P(X>=7)": lambda: st.triang.sf(7, 0.3, 0, 10),
 }
 
 
@@ -58,3 +71,36 @@ def test_two_questions_are_two_answers():
     "P(X>3) sabiendo que X<5 con X exponencial de media 5", "normal de media 10 y varianza 4 de la que se toman muestras de 25, P(X>11)", "transformada de laplace de t", "x=t y=f", "gamma 2 3 P(X<5)"])
 def test_if_something_is_left_over_it_is_not_read(text):
     assert named_law(text) == []
+
+
+def test_the_three_new_laws_against_scipy_at_random():
+    r = random.Random(20261225)
+    for _ in range(90):
+        kind = r.choice(["lognormal", "pareto", "triangular"])
+        if kind == "lognormal":
+            m, s = round(r.uniform(-2, 4), 2), round(r.uniform(0.1, 1.8), 2)
+            pars, law = {"mu": m, "sigma": s}, st.lognorm(s, scale=math.exp(m))
+        elif kind == "pareto":
+            a, x = round(r.uniform(0.5, 6), 2), round(r.uniform(0.5, 50), 2)
+            pars, law = {"alfa": a, "xm": x}, st.pareto(a, scale=x)
+        else:
+            a, c, b = sorted(round(r.uniform(-5, 20), 2) for _ in range(3))
+            pars, law = {"a": a, "c": c, "b": b}, st.triang((c - a) / (b - a), a, b - a)
+        x1, x2 = sorted(float(f"{law.ppf(r.uniform(0.03, 0.97)):.4g}") for _ in range(2))
+        s = math_solver.solve("variable_aleatoria", {"dist": kind, "parametros": {k: str(v) for k, v in pars.items()}, "suceso": f"P({x1}<X<{x2})"})
+        assert float(s.approx.replace("−", "-").replace(",", ".")) == pytest.approx(law.cdf(x2) - law.cdf(x1), abs=1e-7), (kind, pars, x1, x2)
+
+
+def test_the_right_tail_is_written_as_what_is_left():
+    """El paso decía «P(4 < X) = F(x) = …», que es la cola izquierda; el número estaba bien."""
+    (g, *_others) = math_detect.detect("exponencial de media 5, P(X>7)")
+    (said,) = [p["title"] for p in math_solver.solve(g.op, g.entry).steps if p["rule"] == "dist.suceso"]
+    assert said.startswith("P(X > 7) = 1 − F(7) = ")
+
+
+@pytest.mark.parametrize("text, start", [("binomial n=10 p=0,3 P(X>=4)", "P(X ≥ 4) = 1 − F(3) = "), ("poisson de media 3, P(2<=X<5)", "P(2 ≤ X < 5) = F(4) − F(1) = "),
+                                         ("geométrica con p=0,2 P(X>3)", "P(X > 3) = 1 − F(3) = 64/125")])
+def test_with_whole_numbers_the_ends_are_the_right_ones(text, start):
+    (g, *_others) = math_detect.detect(text)
+    (said,) = [p["title"] for p in math_solver.solve(g.op, g.entry).steps if p["rule"] == "dist.suceso"]
+    assert said.startswith(start)

@@ -34,11 +34,14 @@ LAWS: tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...] = (
     ("beta", "beta", r"(?i:beta)", (("a", r"a|(?i:alfa|α)"), ("b", r"b|(?i:β)"))),
     ("weibull", "de Weibull", r"(?i:weibull)", (("k", r"(?i:forma)|k"), ("lambda", r"(?i:escala|lambda|λ)"))),
     ("rayleigh", "de Rayleigh", r"(?i:rayleigh)", (("sigma", r"(?i:sigma|σ|parametro|escala)"),)),
+    ("lognormal", "lognormal", r"(?i:log[- ]?normal|logaritmico[- ]normal|logaritmo(?: neperiano| natural)? de x (?:es|sigue|tiene|se distribuye(?: como| segun)?) (?:una )?(?:ley |distribucion )?normal|ln\s?\(?x\)? (?:es|sigue|tiene) (?:una )?(?:ley |distribucion )?normal)", (("mu", r"(?i:mu|μ)"), ("sigma", r"(?i:sigma|σ)"))),
+    ("pareto", "de Pareto", r"(?i:pareto)", (("alfa", r"(?i:alfa|alpha|α|a|forma|indice)"), ("xm", r"(?i:x_?m(?:in)?|xₘ|minimo|valor minimo|escala|k)"))),
+    ("triangular", "triangular", r"(?i:triangular)", (("a", r"a|(?i:minimo)"), ("c", r"c|(?i:moda|mas probable|valor mas probable)"), ("b", r"b|(?i:maximo)"))),
     ("normal", "normal", r"(?i:normal|gaussiana)", (("mu", r"(?i:media|mu|μ)"), ("sigma", r"(?i:desviacion(?: tipica| estandar)?|sigma|σ)"))),
 )
 
 #: otra manera de dar el mismo dato
-_OTHER = {"exponencial": {"lambda": ("media", r"(?i:media|esperanza)")}, "gamma": {"lambda": ("escala", r"(?i:escala|theta|θ)")}, "normal": {"sigma": ("varianza", r"(?i:varianza|σ\s?(?:\^\s?2|²)|sigma\s?(?:\^\s?2|²))")}}
+_OTHER = {"exponencial": {"lambda": ("media", r"(?i:media|esperanza)")}, "gamma": {"lambda": ("escala", r"(?i:escala|theta|θ)")}, "lognormal": {"sigma": ("sigma2", r"(?i:(?:σ|sigma)\s?(?:\^\s?2|²))")}, "normal": {"sigma": ("varianza", r"(?i:varianza|σ\s?(?:\^\s?2|²)|sigma\s?(?:\^\s?2|²))")}}
 
 _FILLER = {"x", "y", "z", "t", "f", "e", "que", "sigue", "una", "un", "distribucion", "ley", "variable", "aleatoria", "va", "de", "del", "la", "el", "lo", "con", "tiene", "calcula", "calcular", "halla", "hallar", "encuentra", "determina", "obten", "di", "cual",
            "es", "sea", "si", "para", "en", "cuanto", "vale", "valor", "parametro", "parametros", "probabilidad", "tal", "queda", "entre", "a", "se", "sabe", "distribuye", "como", "segun", "siendo", "cuando", "k", "c", "por", "su", "dada", "donde", "~", "∼", "estandar",
@@ -116,6 +119,14 @@ def named_law(text: str) -> list[Guess]:
     return out if len(events) <= 8 else []
 
 
+def _of_x_or_of_its_log(rest: str, inside: bool) -> str:
+    """En la lognormal, «media 2» puede ser la de X o la de su logaritmo: si se dice que es la del logaritmo, es μ; si no, es la de X."""
+    log = r"(?i:\s*(?:del? |en )(?:su |el )?(?:logaritmo|ln|log)(?: (?:de )?x)?)"
+    for words, name in ((r"(?i:media|esperanza)", "mu"), (r"(?i:desviacion(?: tipica| estandar)?)", "sigma"), (r"(?i:varianza)", "sigma²")):
+        rest = re.sub(rf"\b{words}{log if not inside else ''}(?=\s|=|:)", name, rest)
+    return rest
+
+
 def _one_law(t: str) -> list[Guess]:
     if (read := _event(t)) is None:
         return []
@@ -134,6 +145,8 @@ def _one_law(t: str) -> list[Guess]:
         (dist, said, _pattern, keys), m = found
         pars = {}
         rest = rest[:m.start()] + " " + rest[m.end():]
+        if dist == "lognormal":
+            rest = _of_x_or_of_its_log(rest, inside="log" in m[0].lower() and "de x" in m[0].lower() or m[0].lower().startswith("ln"))
         if dist == "normal" and re.search(r"(?i)\b(?:estandar|tipificada|reducida)\b(?!\s*(?:de|=)?\s*\d)", rest) and not re.search(r"\d", rest):
             pars, keys = {"mu": "0", "sigma": "1"}, ()
     for key, words in keys:
@@ -145,12 +158,18 @@ def _one_law(t: str) -> list[Guess]:
             if m:
                 pars[name] = _value(m["v"])
                 rest = rest[:m.start()] + " " + rest[m.end():]
+    if dist == "lognormal" and not pars:                     # la media y la desviación de X
+        for name, words in (("media_x", r"media|esperanza"), ("desviacion_x", r"desviacion(?: tipica| estandar)?"), ("varianza_x", r"varianza")):
+            if m := re.search(rf"(?i)\b(?:{words})\s*(?:=|:|(?:de|es|igual a)(?=\s))?\s*(?P<v>{_N})(?![\w])", rest):
+                pars[name] = _value(m["v"])
+                rest = rest[:m.start()] + " " + rest[m.end():]
+        said += ", con la media y la desviación de X" if pars else ""
     if not pars and keys:                                    # t(8), F(3, 10), entre 2 y 8
         listed = re.sub(r"[()\[\]]", " ", rest)
         alone = re.findall(rf"(?<![\w.,]){_N}(?![\w])", re.sub(r"[,;]\s+", " ", listed))
         if len(alone) == 1 and len(keys) == 2 and re.fullmatch(r"\d+,\d+", alone[0]):
             alone = alone[0].split(",")
-        if len(alone) == len(keys) and dist not in ("gamma", "weibull", "hipergeometrica"):
+        if len(alone) == len(keys) and dist not in ("gamma", "weibull", "hipergeometrica", "triangular", "pareto"):
             pars = {k: _value(v) for (k, _w), v in zip(keys, alone, strict=True)}
             rest = re.sub(r"\d+(?:[.,]\d+)*(?:\s*/\s*\d+)?(?:\s*%)?", " ", listed)
             rest = re.sub(rf"(?<!\w){_GL}(?!\w)", " ", rest)
@@ -159,7 +178,7 @@ def _one_law(t: str) -> list[Guess]:
     left = [w for w in re.findall(r"\d+|[^\W\d_]+", rest.lower()) if w not in _FILLER]
     if left or re.search(r"[<>=]", rest.replace("k =", " ")):
         return []
-    why = f"Una ley {said}" if said[:1] not in "tFχ" else f"Una {said}"
+    why = f"Una ley {said}" if not said.startswith(("t de", "F de", "χ")) else f"Una {said}"
     return [Guess("variable_aleatoria", {"dist": dist, "parametros": pars, **asked}, why)]
 
 

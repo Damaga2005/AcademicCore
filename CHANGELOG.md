@@ -26,6 +26,9 @@
   desde el punto de trabajo, la continua y el Thévenin se negaban; ahora se calculan. La ventana de tiempo se propone también cuando la continua no tiene
   solución única (condensadores en serie, bobinas en malla). Una cuadrada en un circuito que oscila tardaba más de un minuto y acababa sin respuesta: se
   proponen otra frecuencia y dos periodos. Una bobina en los bornes de una fuente se explica. Los casos sin R y muy rígidos aún tardan decenas de segundos.
+- Matemáticas, probabilidad: tres leyes más en el motor, lognormal, de Pareto y triangular (`leyes_lognormal_pareto_triangular.py`), que coinciden con scipy en
+  700 sorteos (90 quedan en `tests/test_math_named_laws.py`). La lognormal se puede dar con μ y σ de ln X o con la media y la desviación de X. En todas las
+  leyes, el paso de la cola derecha decía «P(4 < X) = F(x)»: ahora dice «P(X > 4) = 1 − F(4)». El número estaba bien.
 - Matemáticas, estadística: contrastes que comparan grupos (`contraste_de_grupos.py`): dos medias (σ conocidas, varianzas iguales o Welch), datos
   emparejados, dos varianzas, dos proporciones y ANOVA de un factor. Coinciden con scipy en 100 sorteos (`tests/test_math_comparing_groups.py`). Se piden con sus datos
   o con una frase («¿hay diferencia entre […] y […]?»). A la vista, también, seis intervalos de confianza que el motor ya sabía y no salían en la lista.

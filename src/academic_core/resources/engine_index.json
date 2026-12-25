@@ -4793,6 +4793,10 @@
   ["frase","f","",[["que","text","",null,""],["vectores","list","",null,""],["letra","text","",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""],["modulo","any","","",""],["nombre","text","","",""]],""],
   ["alineados","f","Tres puntos (o más) están en la misma recta si los vectores que salen del primero son proporcionales.",[["puntos","list","",null,""],["letra","text","",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],""],
   ["objetos","f","Dos rectas del plano o dos planos del espacio, por su ecuación.",[["que","text","",null,""],["ecuaciones","list","str",null,""],["letra","text","",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],""]]},
+"academic_core.domain.circuits.mathlab.leyes_lognormal_pareto_triangular":{"about":"Tres leyes continuas más: lognormal, de Pareto y triangular.","items":[
+  ["lognormal","f","",[["params","dict","",null,""]],"academic_core.domain.circuits.mathlab.probabilidad_distribuciones:Distribucion"],
+  ["pareto","f","",[["params","dict","",null,""]],"academic_core.domain.circuits.mathlab.probabilidad_distribuciones:Distribucion"],
+  ["triangular","f","",[["params","dict","",null,""]],"academic_core.domain.circuits.mathlab.probabilidad_distribuciones:Distribucion"]]},
 "academic_core.domain.circuits.mathlab.limite_con_letras":{"about":"Límites en un punto cuando sobran letras: (x² − a²)/(x − a) en x = a, ((x + h)² − x²)/h en h = 0.","items":[
   ["Hallado","o","",[["texto","text","",null,""],["expr","object","academic_core.domain.circuits.mathlab.expresiones_ast:Expr",null,""],["condiciones","list","str",null,""],["exacto","bool","",null,""]],"academic_core.domain.circuits.mathlab.limite_con_letras:Hallado"],
   ["limite","f","",[["f","object","academic_core.domain.circuits.mathlab.expresiones_ast:Expr",null,""],["x","text","",null,""],["punto","object","academic_core.domain.circuits.mathlab.expresiones_ast:Expr",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],"academic_core.domain.circuits.mathlab.limite_con_letras:Hallado"],

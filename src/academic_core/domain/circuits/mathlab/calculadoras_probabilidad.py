@@ -88,7 +88,7 @@ def _grafica(series, xl, yl, desc):
 def _ventana(d: probabilidad_distribuciones.Distribucion) -> tuple[float, float]:
     lo, hi = d.soporte
     a = lo if math.isfinite(lo) else d.cuantil(0.0005)
-    b = hi if math.isfinite(hi) else d.cuantil(0.9995)
+    b = hi if math.isfinite(hi) else d.cuantil(d.extra.get("hasta", 0.9995))
     if d.discreta:
         b = min(b, a + 80)
     return a, b
@@ -329,8 +329,9 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
     mu, var = d.media_f(), d.varianza_f()
     num = probabilidad_intervalos.momentos_numericos(d)
     if mu is not None and var is not None:
-        if abs(float(mu) - num[0]) > 1e-6 * max(1, abs(num[0])) or \
-                abs(float(var) - num[1]) > 1e-6 * max(1, abs(num[1])):
+        muf, varf = probabilidad_intervalos.valor_de(mu), probabilidad_intervalos.valor_de(var)
+        if abs(muf - num[0]) > 1e-6 * max(1, abs(num[0])) or \
+                abs(varf - num[1]) > 1e-6 * max(1, abs(num[1])):
             raise C.error("DISCREPANT", f"momentos {mu}, {var} frente a {num}")
         trace.regla("dist.momentos", f"E[X] = {_t(mu)}, Var X = {_t(var)}")
         trace.verificacion("dist.momentos_num", f"sumando/integrando la "
@@ -358,8 +359,9 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
             trace.regla("dist.condicionada", f"P({A.texto()} | {Bc.texto()}) = "
                                              f"P({I.texto()})/P({Bc.texto()})",
                         why="definición de probabilidad condicionada")
-        trace.regla("dist.suceso", f"P({I.texto()}) = {d.formula_F or d.formula}"
-                    + (f" = {probabilidad_intervalos.texto_exacto(ex)}" if ex is not None else "") + f" ≈ {valor:.10g}")
+        cuenta, con = _con_la_F(d, I)
+        trace.regla("dist.suceso", f"P({I.texto()}) = {cuenta}"
+                    + (f" = {probabilidad_intervalos.texto_exacto(ex)}" if ex is not None else "") + f" ≈ {valor:.10g}" + con)
         _segundo_camino_suceso(d, I, Bc, valor, trace, peticion.semilla)
         if fuera:
             trace.regla("dist.fuera", f"P(|X| {fuera[1]} {fuera[2]}) = 1 − {valor:.10g} = {1 - valor:.10g}", why="quedar fuera es lo contrario de quedar dentro")
@@ -412,6 +414,22 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
                aproximado=aproximado, grafica=grafica)
 
 
+def _con_la_F(d, I) -> tuple[str, str]:
+    """La probabilidad del intervalo escrita con F (por la derecha, 1 − F(a); entre dos valores, F(b) − F(a)) y cuál es esa F."""
+    if not d.formula_F or (I.lo is None and I.hi is None):
+        return d.formula_F or d.formula, ""
+    if d.discreta:
+        if I.lo is not None and I.lo == I.hi:                # un solo valor: su probabilidad, sin restar
+            return d.formula, ""
+        bajo = None if I.lo is None else math.ceil(I.lo) - 1 if I.lo_cerrado else math.floor(I.lo)
+        alto = None if I.hi is None else math.floor(I.hi) if I.hi_cerrado else math.ceil(I.hi) - 1
+        I = probabilidad_intervalos.Intervalo(None if bajo is None or bajo < d.soporte[0] else Fraction(bajo), False, None if alto is None else Fraction(alto), True)
+        if I.lo is None and I.hi is None:
+            return "1", ""
+    a, b = ("" if x is None else f"F({_t(x)})" for x in (I.lo, I.hi))
+    return b if not a else f"1 − {a}" if not b else f"{b} − {a}", f", con {d.formula_F}"
+
+
 def _t(v) -> str:
     if isinstance(v, Fraction):
         return str(v)
@@ -436,6 +454,10 @@ def _cociente(a, b):
 
 
 def _forma_tabla(d: probabilidad_distribuciones.Distribucion, I: probabilidad_intervalos.Intervalo) -> str:
+    if d.nombre == "lognormal":
+        z = d.extra["en_tabla"]
+        arriba = f"Φ({z(float(I.hi)):.6g})" if I.hi is not None else "1"
+        return f"{arriba} − Φ({z(float(I.lo)):.6g})" if I.lo is not None and float(I.lo) > 0 else arriba
     if d.nombre != "normal":
         return ""
     mu, s = float(d.parametros["μ"]), math.sqrt(float(d.parametros["σ²"]))
