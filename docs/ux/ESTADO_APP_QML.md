@@ -226,6 +226,7 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 | `logickit` | `qml_logic_calcs.py` | `logic_calcs` | `test_qml_logic_calcs.py`, `test_logic_calcs.py` |
 | `physdata` | `qml_physics_data.py` | `physics_data`, `physics_desk`, `point_table` | `test_qml_physics_data.py`, `test_physics_data.py`, `test_physics_desk.py` |
 | `physplay` | `qml_physics_play.py` | `physics_desk` | `test_qml_physics.py`, `test_physics_desk.py` |
+| `physfix` («Corrige tu desarrollo») | `qml_physics_correct.py` | `physics_correct` (corrigen `correccion_escrita` y `correccion_guiada`) | `test_physics_correct.py`, `test_qml_physics.py`, `test_fisica_correccion_*.py` |
 | `engine` | `qml_engine.py` | `engine_run`, `engine_values` | `test_qml_engine.py`, `test_engine_run.py` |
 | `samples` | `qml_samples.py` | `noise_spectrum_study`, `pulse_detection_study`, `quantization_study`, `rate_change_study`, `window_study` | `test_qml_studies.py` |
 | `settings` | `qml_settings.py` | `app_settings`, `circuits_archivos`, `components`, `disk_space`, `forms`, `restore` | `test_qml_settings.py`, `test_app_settings.py`, `test_disk_space.py`, `test_restore.py` |

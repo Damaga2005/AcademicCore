@@ -20,6 +20,7 @@ from test_qml_subjects import _click, _overflowing, _page, core, screen  # noqa:
 from academic_core.application import physics_desk as P  # noqa: E402
 from academic_core.ui import qml_nav  # noqa: E402
 from academic_core.ui.qml_physics import PhysicsBridge, axis, scaled  # noqa: E402
+from academic_core.ui.qml_physics_correct import PhysicsCorrectBridge  # noqa: E402
 from academic_core.ui.qml_physics_play import PhysicsPlayBridge  # noqa: E402
 
 RANGE = "alcance_maximo_x_max_m"
@@ -196,6 +197,32 @@ def test_another_problem_forgets_the_play(pair):
     assert play.view["path"] == "cargas.0.q" and not play.view["error"]
 
 
+def test_correcting_by_hand(pair, qapp):
+    desk, _play = pair
+    fix = PhysicsCorrectBridge(desk.nav, desk)
+    fix.check()                                             # sin nada escrito no hace nada
+    assert not fix.busy and not fix.view["ready"]
+    fix.hint()
+    _wait(fix)
+    assert fix.view["hint"].startswith("Calcula ") and not fix.view["lines"]
+    fix.fill()
+    assert "Altura máxima = " in fix.text
+    fix.write("Altura máxima = 3 m")
+    fix.fill()
+    assert fix.text == "Altura máxima = 3 m"                # no pisa lo escrito
+    fix.check()
+    _wait(fix)
+    assert [x["kind"] for x in fix.view["lines"]] == ["bad"] and fix.view["verdict"]["text"] == "Mal"
+    again = PhysicsCorrectBridge(desk.nav, desk)            # se guarda con su problema
+    assert again.text == fix.text
+    desk.solve()                                            # mismos datos u otros: lo escrito sigue, la corrección no
+    _wait(desk)
+    assert fix.text == "Altura máxima = 3 m" and not fix.view["ready"]
+    desk.choose("ciclo_carnot")
+    _wait(desk)
+    assert fix.text == ""
+
+
 # ---------------------------------------------------------------- la pantalla
 
 def test_from_the_statement_to_the_report(opened):
@@ -230,6 +257,26 @@ def test_the_catalogue_opens_what_you_search(opened):
     QTest.keyClick(widget, Qt.Key_Return)
     _wait(physics)
     assert physics.view["place"] == "desk" and "carnot" in physics.ask["name"].lower()
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_correcting_on_screen(opened, width):
+    widget, _nav, _physics = opened(width, 1500)
+    fix = widget.rootContext().contextProperty("physfix")
+    card = _named(widget, "physCorrect")
+    card.setProperty("open", True)
+    _named(widget, "physWork").setProperty("text", "v0y = 20·sen(45) = 14,14 m/s\nAltura máxima = 14,14²/9,8 = 20,4 m\nno sé seguir")
+    assert _named(widget, "physCheck").property("enabled")
+    fix.check()
+    _wait(fix)
+    fix.hint()
+    _wait(fix)
+    fix.hint()
+    _wait(fix)
+    QTest.qWait(50)
+    assert [x["kind"] for x in fix.view["lines"]] == ["ok", "bad", "unread"]
+    assert _named(widget, "physTip").property("text").startswith("Calcula ")
+    assert _overflowing(_page(widget)) == []
 
 
 @pytest.mark.parametrize("width", [560, 1440])

@@ -32,8 +32,8 @@ class PasoGuiado:
     def pista(self, nivel: int) -> str:
         """1: qué calcular. 2: con qué fórmula. 3: cuánto da."""
         texto = f"Calcula {self.nombre}."
-        if nivel >= 2 and self.formula:
-            texto += f" Usa {self.nombre} = {self.formula}."
+        if nivel >= 2:
+            texto += f" Usa {self.nombre} = {self.formula}." if self.formula else " No sale de una sola fórmula."
         if nivel >= 3:
             texto += f" Da {self.valor:.5g}".replace(".", ",") + (f" {self.unidad}" if self.unidad else "") + "."
         return texto
@@ -61,8 +61,16 @@ def _formula(expresion: str) -> str:
     except ValueError:
         pass
     expresion = expresion.replace("math.log(", "ln(").replace("math.", "")
+    if re.search(r"[\[\]{}=]|\bfor\b|\bif\b", expresion) or set(re.findall(r"([A-Za-z_]\w*)\(", expresion)) - _FUNCIONES:
+        return ""                                        # instrucciones del programa, no una fórmula
     return re.sub(r"[A-Za-z_]\w*", lambda m: m[0] if m[0] in _FUNCIONES else simbolos.texto(m[0]),
                   expresion).replace("**", "^").replace("*", "·")
+
+
+def _se_llaman_igual(paso: str, resultado: str) -> bool:
+    """Que dos números coincidan no basta: «v0x» y la posición tras un segundo pueden valer lo mismo."""
+    palabras = [p for p in paso.lower().split("_") if len(p) >= 4]
+    return paso == "x" or any(p in resultado.lower() for p in palabras)
 
 
 def guiar(operacion: str, entrada: dict[str, Any], texto: str = "",
@@ -73,6 +81,7 @@ def guiar(operacion: str, entrada: dict[str, Any], texto: str = "",
     pedidos = {n for n, _, _ in escrita._por_presentar(referencia, resultado)}
     pedidos |= {c for _, c, _ in escrita._por_presentar(referencia, resultado)}
     pasos: dict[str, dict[str, Any]] = {}
+    dicho: dict[str, str] = {}
     igual_que: dict[str, str] = {}  # resultado que repite el valor de un paso → ese paso
     for p in referencia:
         nombre = p["nombre"].split("#")[0]
@@ -83,6 +92,8 @@ def guiar(operacion: str, entrada: dict[str, Any], texto: str = "",
                            if "suelto" not in q and math.isclose(q["valor"], p["valor"], rel_tol=1e-9)), None)
             if gemelo is not None:
                 igual_que[nombre] = gemelo
+                if simbolos.propios(nombre) and not simbolos.propios(gemelo) and _se_llaman_igual(gemelo, nombre):
+                    dicho[gemelo] = simbolos.texto(nombre)      # el paso es ese resultado: con el nombre que se enseña
                 continue
         pasos[nombre] = p  # en los bucles vale la última vuelta
     correccion = escrita.corregir_texto(operacion, entrada, texto, tolerancia_relativa) if texto.strip() else None
@@ -95,7 +106,7 @@ def guiar(operacion: str, entrada: dict[str, Any], texto: str = "",
         n, linea = dichos[nombre] if nombre in dichos else (None, None)
         unidad = p["unidad"] if "suelto" in p and p["unidad"] else \
             unidades.unidad_de(nombre, p["valor"], resultado.valores, resultado.unidades)
-        salida.append(PasoGuiado(i, simbolos.texto(nombre), _ESTADO[linea.marca] if linea else PENDIENTE, n,
+        salida.append(PasoGuiado(i, dicho[nombre] if nombre in dicho else simbolos.texto(nombre), _ESTADO[linea.marca] if linea else PENDIENTE, n,
                                  _formula(p["expresion"]), float(p["valor"]),
                                  "" if unidad in (None, "1", "adimensional") else unidad,
                                  linea.comentario if linea else ""))

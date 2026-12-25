@@ -7899,6 +7899,7 @@
   ["LineaLeida","o","",[["original","text","",null,""],["nombre","text","",null,""],["expresiones","list","str",null,""],["valor","num","float",null,""],["unidad","text","",null,""]],"academic_core.domain.circuits.physics.correccion_lectura:LineaLeida"],
   ["normalizar_nombre","f","η carnot, eta_carnot y etacarnot son el mismo nombre.",[["nombre","text","",null,""]],""],
   ["piezas","f","Trocea una expresión; None si tiene algo que no es matemáticas.",[["expresion","text","",null,""]],""],
+  ["en_grados","f","Las mismas piezas con la calculadora en grados: «cos(30)» es el coseno de 30°. None si no cambia nada.",[["partes","list","str",null,""]],""],
   ["a_python","f","Las piezas como expresión de Python, con los productos implícitos puestos.",[["partes","list","str",null,""],["variables","dict","",null,""]],""],
   ["leer_linea","f","None si la línea no es una igualdad que se pueda leer.",[["linea","text","",null,""]],"academic_core.domain.circuits.physics.correccion_lectura:LineaLeida"]]},
 "academic_core.domain.circuits.physics.correccion_prosa":{"about":"Saca las igualdades que van dentro de una frase: «como es un gas ideal, QH = … J» o «η vale 0,5».","items":[
@@ -9375,11 +9376,15 @@
 "academic_core.domain.circuits.physics.simbolos_nombres":{"about":"Nombres del código escritos como símbolos de física: en LaTeX y en texto.","items":[
   ["unidad_de_clave","f","(\"altura_canal_m\") -> (\"altura_canal\", \"m\"); sin sufijo reconocible, unidad vacía.",[["clave","text","",null,""]],""],
   ["latex","f","",[["nombre","text","",null,""],["indice","text","","",""],["abreviar","bool","","True",""]],""],
-  ["texto","f","",[["nombre","text","",null,""],["abreviar","bool","","True",""]],""],
   ["bonito","f","Texto del motor con exponentes, productos y subíndices en su sitio.",[["frase","text","",null,""]],""],
   ["es_constante","f","¿Es una constante del código (R_GAS, K_COULOMB…) y no una magnitud del problema?",[["nombre","text","",null,""]],""],
+  ["unidad_propia","f","La unidad que se enseña; None si no se ha dicho.",[["nombre","text","",null,""]],""],
+  ["hay_propios","f","",[],""],
+  ["propios","f","",[["nombre","text","",null,""]],""],
+  ["texto","f","",[["nombre","text","",null,""],["abreviar","bool","","True",""]],""],
   ["sin_choques","f","Nombres que, abreviados, darían el mismo símbolo que otro: esos no se abrevian.",[["nombres","list","str",null,""]],""],
-  ["unidad_latex","f","",[["unidad","text","",null,""]],""]]},
+  ["unidad_latex","f","",[["unidad","text","",null,""]],""],
+  ["con_nombres","f","Mientras dura, esos nombres se escriben (texto) y se leen (propios) como dice quien llama, con sus unidades.",[["nombres","dict","",null,""],["unidades","dict","","",""]],""]]},
 "academic_core.domain.circuits.physics.simulacion":{"about":"PHYSICS_LAB: simulacion numerica declarada (oleada 4, §9.14).","items":[
   ["integrador_edo_convergencia","f","Integra una EDO clasica con Euler o RK4 y mide el orden observado (PHY-CMP-001).",[["entrada","dict","",null,""],["traza","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],""],
   ["simulacion_calor_1d_explicita","f","Calor 1D explicito FTCS en una barra con extremos Dirichlet constantes (PHY-CMP-002).",[["entrada","dict","",null,""],["traza","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],""],

@@ -366,6 +366,8 @@ def _named(op: str, path: str, unit: str) -> Term:
 
 def _plainly_named(op: str, path: str, unit: str) -> Term:
     parts = path.split(".")
+    if len(parts) == 3 and parts[1].isdigit() and (known := SURE.get(f"{parts[0]}.*.{parts[2]}")):       # una casilla de una tabla
+        return Term(f"{known[0]} ({int(parts[1]) + 1})", "", known[1])
     if known := SURE.get(f"{op}.{path}") or SURE.get(path) or SURE.get(parts[-1]):
         return Term(known[0], "", known[1])
     t = Term(OUT[parts[-1]][0], "", unit_text(unit) or OUT[parts[-1]][1]) if parts[-1] in OUT else term(parts[-1], op, unit)

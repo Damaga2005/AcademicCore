@@ -12,7 +12,7 @@ PageFlick {
     readonly property bool desk: place === "desk"
     onPlaceChanged: contentY = 0
     Component.onCompleted: physics.start()
-    Component.onDestruction: { physics.leave(); physplay.open(false) }
+    Component.onDestruction: { physics.leave(); physplay.open(false); physfix.open(false) }
     Connections { target: nav; function onAsked(route, what) { if (route === "learn/physics") physics.do(what) } }
     Column {
         width: root.room
@@ -28,6 +28,7 @@ PageFlick {
     PhysForm { visible: root.desk; width: root.room }
     PhysResult { visible: root.desk && physics.view.ready; width: root.room }
     PhysPlay { visible: root.desk && physics.view.ready && physplay.view.ready; width: root.room }
+    PhysCorrect { visible: root.desk && physics.view.ready; width: root.room }
     PhysRecent { visible: root.desk && physics.recent.length > 0; width: root.room }
     MoreTools { visible: root.place === "more"; fixed: visible; onSummoned: physics.go("more"); width: root.room; area: "learn/physics" }
 }

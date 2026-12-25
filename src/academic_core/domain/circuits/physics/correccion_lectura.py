@@ -47,7 +47,13 @@ def normalizar_nombre(nombre: str) -> str:
     return re.sub(r"[\s_{}\\]", "", s.translate(_BAJOS))
 
 
+#: como se escriben aquí en una libreta
+_EN_LIBRETA = {"sen": "sin", "tg": "tan", "tag": "tan", "arcsen": "asin", "arcsin": "asin", "arccos": "acos", "arctg": "atan", "arctan": "atan", "raiz": "sqrt", "raíz": "sqrt"}
+_LLAMADA = re.compile(r"(?<![^\W_])(" + "|".join(sorted(_EN_LIBRETA, key=len, reverse=True)) + r")(?=\s*\(|\s+[\dα-ωΑ-Ω]|[α-ωΑ-Ω])")
+
+
 def _limpiar(texto: str) -> str:
+    texto = _LLAMADA.sub(lambda m: _EN_LIBRETA[m[1]] + " ", texto)
     for escrito, leido in _ALTOS.items():
         texto = texto.replace(escrito, leido)
     texto = texto.translate(_BAJOS) if "=" not in texto else texto
@@ -62,6 +68,9 @@ def _limpiar(texto: str) -> str:
 def piezas(expresion: str) -> list[str] | None:
     """Trocea una expresión; ``None`` si tiene algo que no es matemáticas."""
     texto = "".join(_GRIEGAS[c] + " " if c in _GRIEGAS else c for c in _limpiar(expresion)).translate(_BAJOS)
+    if "°" in texto:                                     # dentro de un seno son grados; fuera, solo la unidad
+        en_seno = re.search(r"\b(?:sin|cos|tan)\b", texto)
+        texto = re.sub(r"(\d+(?:\.\d+)?)\s*°", r"(\1*pi/180)" if en_seno else r"\1", texto)
     salida, i = [], 0
     while i < len(texto.rstrip()):
         m = _PIEZA.match(texto, i)
@@ -74,6 +83,32 @@ def piezas(expresion: str) -> list[str] | None:
 
 def _es_nombre(pieza: str) -> bool:
     return pieza[0].isalpha() or pieza[0] == "_"
+
+
+def en_grados(partes: list[str]) -> list[str] | None:
+    """Las mismas piezas con la calculadora en grados: «cos(30)» es el coseno de 30°. ``None`` si no cambia nada."""
+    salida: list[str] = []
+    cierran: list[int] = []
+    i = hondo = 0
+    while i < len(partes):
+        pieza = partes[i]
+        salida.append(pieza)
+        if pieza == "(":
+            hondo += 1
+        elif pieza == ")":
+            if cierran and cierran[-1] == hondo:
+                cierran.pop()
+                salida[-1:] = [")", "*", "pi", "/", "180", ")"]
+            hondo -= 1
+        elif pieza in ("sin", "cos", "tan") and i + 1 < len(partes):
+            if partes[i + 1] != "(":
+                salida += ["(", partes[i + 1], "*", "pi", "/", "180", ")"]
+                i += 1
+            elif partes[i + 2:i + 3] != ["radians"] and "pi" not in partes[i:]:
+                salida.append("(")
+                cierran.append(hondo + 1)
+        i += 1
+    return None if salida == partes else salida
 
 
 def a_python(partes: list[str], variables: dict[str, str]) -> str:

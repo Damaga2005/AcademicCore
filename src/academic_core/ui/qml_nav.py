@@ -81,6 +81,7 @@ from .qml_drill import MathDrillBridge, PhysicsDrillBridge
 from .qml_math_graph import MathGraphBridge
 from .qml_physics import PhysicsBridge
 from .qml_physics_data import PhysicsDataBridge
+from .qml_physics_correct import PhysicsCorrectBridge
 from .qml_physics_play import PhysicsPlayBridge
 from .qml_samples import SamplesBridge
 from .qml_settings import SettingsBridge
@@ -526,6 +527,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("logickit", LogicCalcsBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("physdata", PhysicsDataBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("physplay", PhysicsPlayBridge(nav, physics, widget))
+    widget.rootContext().setContextProperty("physfix", PhysicsCorrectBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("engine", EngineBridge(nav, widget))
     widget.rootContext().setContextProperty("samples", SamplesBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),

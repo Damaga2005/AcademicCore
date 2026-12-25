@@ -132,6 +132,12 @@ def test_entender_mas_formas_no_es_perdonar_mas(escrito):
     assert _corrige(escrito).lineas[0].marca == C.MAL
 
 
+@pytest.mark.parametrize("escrito", ["98·sen(30) = 49", "98·sen 30 = 49", "98·sin(30°) = 49", "98·sen(π/6) = 49", "10·tg(45) = 10", "2·arctg(1) = 1,5708", "3·cos(2) = −1,2484"])
+def test_seno_en_español_y_calculadora_en_grados_o_radianes(escrito):
+    linea, = _corrige("mia = " + escrito).lineas
+    assert linea.marca == C.CUENTA, linea
+
+
 def test_dos_igualdades_en_un_renglon():
     assert [li.marca for li in _corrige("eta = 0,5; QC = -1728,9 J").lineas] == [C.BIEN, C.BIEN]
 

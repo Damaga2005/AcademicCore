@@ -20,7 +20,7 @@ from academic_core.domain.circuits.physics.unidades import partir_clave
 #: Símbolos sueltos: «nombre|unidad». Vale en todas las operaciones salvo que ``_AT`` diga otra cosa.
 _SHORT = """
 R Radio|m;m Masa|kg;c Velocidad de la luz|m/s;n Índice de refracción|;L Longitud|m;g Gravedad|m/s²;I Corriente|A;a Coeficiente|;t Tiempo|s;v Velocidad|m/s;r Distancia|m;M Masa|kg;l Longitud|m;v0 Velocidad inicial|m/s;R1 Radio interior|m;R2 Radio exterior|m;R3 Radio exterior de la corteza|m
-T Temperatura|K;B Campo magnético|T;n1 Índice del medio 1|;n2 Índice del medio 2|;n0 Índice del medio exterior|;frecuencia Frecuencia|Hz;h Altura|m;b Coeficiente|;q Carga|C;N Número de espiras|;k Constante elástica|N/m;mu Coeficiente de rozamiento|;omega Velocidad angular|rad/s;m1 Masa 1|kg;m2 Masa 2|kg
+T Temperatura|K;temperatura_k Temperatura|K;B Campo magnético|T;n1 Índice del medio 1|;n2 Índice del medio 2|;n0 Índice del medio exterior|;frecuencia Frecuencia|Hz;h Altura|m;b Coeficiente|;q Carga|C;N Número de espiras|;k Constante elástica|N/m;mu Coeficiente de rozamiento|;omega Velocidad angular|rad/s;m1 Masa 1|kg;m2 Masa 2|kg
 A Área|m²;area Área|m²;mu_r Permeabilidad relativa|;epsilon_r Permitividad relativa|;eps_r Permitividad relativa|;eps_r1 Permitividad relativa 1|;eps_r2 Permitividad relativa 2|;x0 Posición inicial|m;y0 Altura inicial|m;T_C Temperatura|°C;Q Carga|C;fem Fuerza electromotriz|V;E0 Amplitud del campo eléctrico|V/m;H0 Amplitud del campo magnético|A/m;B0 Amplitud del campo magnético|T
 x Posición|m;F Fuerza|N;E Campo eléctrico|V/m;d Distancia|m;grados_libertad Grados de libertad|;V1 Volumen inicial|m³;V2 Volumen final|m³;gamma Coeficiente adiabático|;z Posición en el eje|m;N1 Espiras de la bobina 1|;N2 Espiras de la bobina 2|;k_vec Vector de onda|rad/m;potencia_media Potencia media|W/m²;Z Número atómico|;v1i Velocidad inicial 1|m/s;v2i Velocidad inicial 2|m/s
 e Coeficiente de restitución|;S Superficie|m²;conductividad Conductividad térmica|W/(m·K);emisividad Emisividad|;V Volumen|m³;U0 Energía del pozo|J;punto Punto|m;distancia Distancia|m;V0 Tensión inicial|V;kappa Constante dieléctrica|;radi Radio|m;r_int Resistencia interna|Ω;E1 Campo eléctrico 1|V/m;E2 Campo eléctrico 2|V/m;I1 Corriente 1|A;I2 Corriente 2|A
@@ -848,6 +848,12 @@ numero_por_m3 Vacantes por metro cúbico|1/m³
 energia_nivel_menos_J Energía del nivel de abajo|J
 energia_nivel_mas_J Energía del nivel de arriba|J
 prediccion_en_x Valor de la recta en ese x|
+tabla_modos_corte.*.m Medias ondas a lo ancho, m|
+tabla_modos_corte.*.n Medias ondas a lo alto, n|
+tabla_modos_corte.*.fc_hz Frecuencia de corte|Hz
+tabla_modos_corte.*.fc_GHz Frecuencia de corte|GHz
+calculadora_medis_amb_perdues_general.n_tilde.re Índice de refracción complejo: parte real|
+calculadora_medis_amb_perdues_general.n_tilde.im Índice de refracción complejo: parte imaginaria|
 """
 SURE: dict[str, tuple[str, str]] = {}
 for _row in _SURE.strip().splitlines():
