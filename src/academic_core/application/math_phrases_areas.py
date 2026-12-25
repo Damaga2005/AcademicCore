@@ -14,7 +14,7 @@ _END = r"[^\s,=]+(?:\s*[-+*/]\s*[^\s,=]+)*?"
 #: las palabras que solo sitúan: «del recinto delimitado por la gráfica de la función»
 _FILLER = r"(?:(?:de|del|la|el|las|los|un|una|entre|bajo|por|que|hay|encierran?|recinto|region|superficie|plano|plana|finita|acotad[oa]|delimitad[oa]|limitad[oa]|encerrad[oa]|comprendid[oa]|determinad[oa]|formad[oa]|graficas?|curvas?|funcion(?:es)?|parabolas?|rectas?)\s+)*"
 _LIMITS = (
-    rf"\s*,?\s*(?:entre|desde|de|para x (?:entre|de|desde)|en (?:el )?(?:intervalo )?)\s*(?:los puntos )?(?:{_LINE})?[\[(]?(?P<a>{_END})\s*(?:,|\by\b|\be\b|\bhasta\b|\ba\b)\s*(?:{_LINE})?(?P<b>{_END})[\])]?\s*$",
+    rf"\s*,?\s*(?:entre|desde|(?<!graficas )(?<!curvas )(?<!funciones )(?<!parabolas )(?<!rectas )de|para x (?:entre|de|desde)|en (?:el )?(?:intervalo )?)\s*(?:los puntos )?(?:{_LINE})?[\[(]?(?P<a>{_END})\s*(?:,|\by\b|\be\b|\bhasta\b|\ba\b)\s*(?:{_LINE})?(?P<b>{_END})[\])]?\s*$",
     rf"\s*(?:,|\by\b|\be\b)?\s*(?:,\s*)?(?:y\s+)?(?:por\s+)?{_LINE}(?P<a>{_END})\s*(?:,|\by\b|\be\b)\s*(?:{_LINE})(?P<b>{_END})\s*$",
 )
 

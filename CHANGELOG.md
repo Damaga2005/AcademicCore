@@ -2,6 +2,9 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- Se puede pegar un ejercicio entero con sus apartados a), b), c). En Física antes se mezclaban o se contestaba a uno solo; ahora salen los apartados y se resuelven uno a uno, cada uno con los datos comunes. En Matemáticas, si uno no se entiende ya no se esconden los demás, y se dice cuál falta (`statement_parts.py`).
+- Corregido: «Sea f(x) = x². Calcula la integral de f entre 0 y 1» integraba la letra f y daba 1/2; ahora da 1/3. Y «calcula la inversa de A», con A escrita antes, solo decía que tiene inversa; ahora la da, como el rango, los autovalores, la traspuesta o diagonalizarla.
+- Más áreas de examen: «encerrada con el eje OX», «por su gráfica», «las gráficas de f y g». Corregido: un área entre dos cortes con raíces escribía de más un tramo de anchura cero.
 - Los problemas de siempre, escritos como en clase: gallinas y conejos, dos grifos, trenes que se cruzan o se alcanzan, mezclas, la sombra de un árbol, un radio que se duplica, rebajas seguidas, cuántos términos hay que sumar y números de tres cifras. Si sobra un dato, no se propone nada.
 - Más problemas de clase: el precio antes de la rebaja, pisos con sótanos, sumar y restar horas, chicos y chicas en tanto por ciento, edades de padre e hijo, un móvil con aceleración, primos entre dos números.
 - Redondear y truncar a unos decimales o a unas cifras significativas (`evaluar`, cálculo `redondeo`). Logaritmos en otra base entre números: log₂(32).

@@ -37,13 +37,20 @@ AcCard {
         AcButton { id: find; objectName: "physDetect"; Layout.alignment: Qt.AlignTop; text: "Leer el enunciado"; onClicked: physics.detect(input.text) }
     }
     Flow {
-        visible: !root.g.found
+        visible: !root.g.found && root.g.parts.length === 0
         width: root.inside
         spacing: 6
         AcText { text: "Por ejemplo"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
         Repeater { model: root.g.examples; ToggleChip { required property string modelData; required property int index; objectName: "physTry:" + index; limit: root.inside; text: modelData; onClicked: { input.text = modelData; physics.detect(modelData) } } }
     }
-    WarnNote { objectName: "physMissed"; visible: root.g.missed; width: root.inside; text: "No reconozco el problema. Di qué cuerpo o aparato es y qué le pasa, o elige la operación debajo." }
+    Column {
+        visible: root.g.parts.length > 0
+        width: root.inside
+        spacing: 6
+        AcText { text: "Trae " + root.g.parts.length + " apartados. Se resuelven de uno en uno:"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary }
+        Repeater { model: root.g.parts; ToggleChip { required property var modelData; objectName: "physPart:" + modelData.i; limit: root.inside; on: modelData.on; text: (modelData.done ? "✓ " : "") + modelData.label + ") " + modelData.text; Accessible.name: "Apartado " + modelData.label + (modelData.done ? ", resuelto: " : ": ") + modelData.text; onClicked: physics.part(modelData.i) } }
+    }
+    WarnNote { objectName: "physMissed"; visible: root.g.missed; width: root.inside; text: root.g.parts.length > 0 ? "Este apartado no lo sé leer. Prueba a contarlo tú con sus datos, o elige la operación debajo." : "No reconozco el problema. Di qué cuerpo o aparato es y qué le pasa, o elige la operación debajo." }
     Rectangle {
         objectName: "physGuess"
         visible: root.g.found

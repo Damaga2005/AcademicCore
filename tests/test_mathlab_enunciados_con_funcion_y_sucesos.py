@@ -44,11 +44,13 @@ def test_la_funcion_se_define_y_luego_se_pregunta(texto, etiqueta, sale):
     assert sale in _sale(texto)[0][etiqueta]
 
 
-def test_varias_preguntas_dan_varias_propuestas_o_ninguna():
+def test_varias_preguntas_dan_varias_propuestas_y_se_dice_la_que_no_se_entiende():
     base = "Sea f(x)=x³-3x. a) Halle el dominio. b) Calcule sus extremos relativos. c) "
     bien = math_detect.detect(base + "Obtenga las asíntotas")
     assert [g.why[:10] for g in bien] == ["Apartado a", "Apartado b", "Apartado c"]
-    assert math_detect.detect(base + "Explique qué le pasa a un ganadero") == []
+    raro = base + "Explique qué le pasa a un ganadero"
+    dos = math_detect.detect(raro)
+    assert [g.why[:10] for g in dos] == ["Apartado a", "Apartado b"] and math_detect.unread(raro, dos) == ("c",)
 
 
 def test_dos_preguntas_en_la_misma_frase_no_pierden_ninguna():

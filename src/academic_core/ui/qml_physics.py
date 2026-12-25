@@ -13,6 +13,7 @@ from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
 from academic_core.application.physics_charts import Chart
 from academic_core.application.physics_terms import BY_TOPIC, term, unit_text
+from academic_core.application.statement_parts import Part, parts
 from academic_core.errors import UnsupportedError, ValidationError
 
 from .plot import Curva, Ejes, Marcador, limites_redondos
@@ -63,6 +64,8 @@ class PhysicsBridge(_Saved):
         self._recent: list[dict] = []
         self._guesses: list[D.Reading] = []
         self._guess, self._typed = 0, ""
+        self._parts: tuple[Part, ...] = ()                  # los apartados, si el enunciado los trae
+        self._part, self._parts_done = 0, set()
         self._place, self._search, self._tab = "desk", "", "steps"
         super().__init__(nav, parent)
 
@@ -217,8 +220,14 @@ class PhysicsBridge(_Saved):
     # -- el enunciado
     @Slot(str)
     def detect(self, text: str) -> None:
-        self._typed, self._guess = text, 0
-        self._guesses = D.detect(text)
+        self._typed, self._parts, self._parts_done = text, parts(text), set()
+        self.part(0)
+
+    @Slot(int)
+    def part(self, i: int) -> None:
+        """Lee un apartado; sin apartados, el enunciado entero."""
+        self._part, self._guess = max(0, min(i, len(self._parts) - 1)), 0
+        self._guesses = D.detect(self._parts[self._part].text if self._parts else self._typed)
         self.guessed.emit()
 
     @Slot(int)
@@ -231,13 +240,17 @@ class PhysicsBridge(_Saved):
     def accept(self) -> None:
         if self._guesses:
             g = self._guesses[self._guess]
-            said, self._guesses, self._typed = self._typed, [], ""
+            said, self._guesses = self._typed, []
+            if self._parts:                                 # el enunciado se queda, para seguir con los otros
+                self._parts_done.add(self._part)
+            else:
+                self._typed = ""
             self.guessed.emit()
             self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
 
     @Slot()
     def forget(self) -> None:
-        self._guesses, self._typed = [], ""
+        self._guesses, self._typed, self._parts = [], "", ()
         self.guessed.emit()
 
     @staticmethod
@@ -250,7 +263,8 @@ class PhysicsBridge(_Saved):
     @Property("QVariant", notify=guessed)
     def guess(self) -> dict:
         g = self._guesses[self._guess] if self._guesses else None
-        out = {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "examples": list(D.EXAMPLES), "name": "", "why": "", "taken": [], "missing": [], "spare": "", "others": [], "answer": "", "since": "", "leans": ""}
+        out = {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g and self._part not in self._parts_done,
+               "parts": [{"i": i, "label": p.label, "text": p.asks, "on": i == self._part, "done": i in self._parts_done} for i, p in enumerate(self._parts)], "examples": list(D.EXAMPLES), "name": "", "why": "", "taken": [], "missing": [], "spare": "", "others": [], "answer": "", "since": "", "leans": ""}
         if g:
             rows = {f["path"]: f for f in P.fields(g.op, g.entry, g.case)}
 

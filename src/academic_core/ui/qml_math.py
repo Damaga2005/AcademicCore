@@ -97,6 +97,7 @@ class MathBridge(_Saved):
         self._level, self._at, self._discover, self._whole = "paso", 0, False, False
         self._recent: list[dict] = []
         self._guess, self._guesses, self._typed = 0, [], ""
+        self._unread: tuple[str, ...] = ()                  # apartados del enunciado que no se entienden
         self._fill: list[int] = []
         self._shade: list[int] = []
         self._told: tuple[object, str, str] | None = None    # de qué enunciado viene lo que se calcula, y cómo se ha leído
@@ -256,6 +257,7 @@ class MathBridge(_Saved):
     def detect(self, text: str) -> None:
         self._typed, self._guess = text, 0
         self._guesses = D.detect(text)
+        self._unread = D.unread(text, self._guesses)
         self.guessed.emit()
 
     @Slot(int)
@@ -285,7 +287,7 @@ class MathBridge(_Saved):
     def guess(self) -> dict:
         g = self._guesses[self._guess] if self._guesses else None
         return {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "name": self._title(g.op, g.entry) if g else "", "why": g.why if g else "", "tex": E.statement(g.op, g.entry) if g else "", "text": pretty(E.write(g.entry) if isinstance(g.entry, str) else "") if g else "",
-                "parts": bool(g) and g.why.startswith("Apartado "), "others": [{"i": i, "text": o.why if o.why.startswith("Apartado ") else self._title(o.op, o.entry)} for i, o in enumerate(self._guesses) if i != self._guess], "examples": list(D.EXAMPLES)}
+                "unread": ", ".join(f"{k})" for k in self._unread) if g else "", "parts": bool(g) and g.why.startswith("Apartado "), "others": [{"i": i, "text": o.why if o.why.startswith("Apartado ") else self._title(o.op, o.entry)} for i, o in enumerate(self._guesses) if i != self._guess], "examples": list(D.EXAMPLES)}
 
     @staticmethod
     def _title(op: str, entry: object) -> str:

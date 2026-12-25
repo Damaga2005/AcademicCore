@@ -314,3 +314,23 @@ def test_a_question_about_a_datum_shows_the_answer_and_where_it_comes_from(pair)
     assert notes["longitud_pendulo_L_m"] == "hallado" and notes["t_s"] == "del ejemplo"
     desk.detect("Un proyectil se lanza a 72 km/h con un ángulo de 30°")
     assert desk.guess["answer"] == ""
+
+
+def test_a_whole_exercise_is_solved_part_by_part(pair):
+    desk, _play = pair
+    desk.detect("Un coche que va a 90 km/h frena con una aceleración de 5 m/s². Calcule:\n a) La distancia que recorre hasta pararse.\n b) El tiempo que tarda en pararse.\n c) ¿De qué color es?")
+    g = desk.guess
+    assert [(p["label"], p["on"], p["done"]) for p in g["parts"]] == [("a", True, False), ("b", False, False), ("c", False, False)] and g["found"]
+    desk.accept()
+    _wait(desk)
+    assert desk.view["kpis"][0]["value"].startswith("62,5")
+    g = desk.guess
+    assert g["parts"][0]["done"] and not g["found"] and not g["missed"] and g["typed"]       # el enunciado se queda
+    desk.part(1)
+    desk.accept()
+    _wait(desk)
+    assert desk.view["kpis"][0]["value"].startswith("5 s")
+    desk.forget()
+    assert not desk.guess["parts"] and not desk.guess["typed"]
+    desk.detect("Un péndulo tiene un periodo de 2 s. ¿Qué longitud tiene?")
+    assert not desk.guess["parts"] and desk.guess["found"]

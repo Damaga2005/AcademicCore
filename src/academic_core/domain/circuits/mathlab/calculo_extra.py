@@ -674,7 +674,8 @@ def area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a: ex
     trace = trace if trace is not None else Trace()
     h = limites_pliega_tasas._limpio(expresiones_ast.Sub(f, g))
     xa, xb = _v(a), _v(b)
-    cortes = [r for r in RZ.ceros(h, var, (xa, xb)).raices if xa < r.x < xb]
+    junto = 1e-9 * max(1.0, abs(xa), abs(xb))               # un extremo que ya es un corte no abre un tramo de anchura cero
+    cortes = [r for r in RZ.ceros(h, var, (xa, xb)).raices if xa + junto < r.x < xb - junto]
     bordes = [a] + [r.valor if r.exacta else expresiones_ast.Num(Fraction(r.x)) for r in cortes] + [b]
     total: expresiones_ast.Expr = expresiones_ast.Num(Fraction(0))
     exacto, aprox, partes = True, 0.0, []

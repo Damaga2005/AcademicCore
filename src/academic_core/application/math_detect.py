@@ -30,7 +30,9 @@ from academic_core.application.math_phrases_vectors import by_hand
 from academic_core.application.math_phrases_base import Guess, letters as _letters
 from academic_core.application.math_phrases_geometry import conic
 from academic_core.application.math_phrases_systems import ode_system
+from academic_core.application.math_phrases_named_matrix import written_out
 from academic_core.application.math_phrases_statement import at_a_point, rewritten
+from academic_core.application.statement_parts import parts
 from academic_core.domain.circuits.mathlab import edo_datos_iniciales, mvexpr_parser, mvexpr_walk
 from academic_core.errors import AcademicCoreError
 
@@ -369,9 +371,23 @@ _ORDER = re.compile(r"^(?:¿\s*)?(?:calcul(?:a|e|ar|ad)|hall(?:a|e|ar|ad)|determ
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
     try:
-        return _any_order(text)
+        found = _any_order(text)
     except (ArithmeticError, ValueError):                     # «el 1/0 %», «2² oros», una llave sin cerrar: el dato no es un número, y no se adivina
-        return []
+        found = []
+    if found and _PART.match(found[0].why):
+        return found
+    each = [(p.label, detect(p.text)) for p in parts(text)]      # cada apartado aparte: que uno no se entienda no esconde los demás
+    return [replace(g[0], why=f"Apartado {label}: {g[0].why[:1].lower()}{g[0].why[1:]}") for label, g in each if g] or ([] if each else found)
+
+
+_PART = re.compile(r"Apartado (\w): ")
+
+
+def unread(text: str, found: list[Guess]) -> tuple[str, ...]:
+    """Los apartados del enunciado que no se han entendido, por su letra."""
+    said = [m[1] for g in found if (m := _PART.match(g.why))]
+    every = [p.label for p in parts(text)]
+    return tuple(k for k in every if k not in said) if said and len(said) < len(every) else ()
 
 
 def _any_order(text: str) -> list[Guess]:
@@ -384,8 +400,23 @@ def _any_order(text: str) -> list[Guess]:
     return next((out for t in dict.fromkeys((bare, f"calcula {rest}", f"halla {rest}")) if (out := _read(t))), [])
 
 
+def _functions_named(text: str) -> str:
+    """Con «f(x) = …» dicho antes, «la integral de f», «las gráficas de f y g» o «su gráfica» son las de f(x), no las de una letra f."""
+    known = {m[1]: m[2] for m in re.finditer(r"\b([fgh])\s?\(\s?([a-z])\s?\)\s*=", text)}
+    for f, x in known.items():
+        text = re.sub(rf"\b((?:de|por|entre)(?: las?)?(?: funci[oó]n(?:es)?)?|y|con) {f}\b(?!['′]|\s?[(=∘º]|\s?o\s?[fgh]\b|\s+de\s+[fgh]\b)", rf"\1 {f}({x})", text)
+    if len(known) == 1:
+        f, x = next(iter(known.items()))
+        text = re.sub(r"\bpor su gr[aá]fica\b", f"por la gráfica de {f}({x})", text)
+        text = re.sub(r"\b[aá]rea (?:que )?(encierra|encerrada) (con|y) (?=el eje\b)", f"área encerrada por {f}({x}) y ", text)
+    return re.sub(r"\b([aá]rea [^.;]{0,30}(?:encerrad|limitad|delimitad)[ao] [^.;]{0,60}?) con (?=el eje\b)", r"\1 y ", text)
+
+
 def _read(text: str) -> list[Guess]:
     text = _tidy(text)
+    text = _functions_named(text)
+    if (whole := written_out(text)) and (found := _read(whole)):
+        return found
     found = [g for g in _detect(text) if g.op in ("matlab", "octave") or readable(g.entry.replace(";", " ") if g.op == "resolver_inequidad" and isinstance(g.entry, str) else g.entry)]
     if (not found or re.search(r"\b[a-z]\s*\(\s*[a-z]\s*\)\s*=", text) and re.search(r"(?<![a-z])[fgh]\([a-z]\)", str(found[0].entry))) and (told := _statement(text)):
         return told
