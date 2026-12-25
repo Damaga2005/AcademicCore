@@ -13,6 +13,7 @@
 - Poner números en orden (fracciones, raíces, π), diciendo cuándo dos son iguales (`orden_de_numeros.py`); un triángulo dice de qué tipo es, y «¿es rectángulo?» se entiende.
 - «Solo números positivos» en un sistema: cuando son medidas, la solución negativa no se enseña. Más formas de contar sombras, alturas, vallas, cajas y la edad de un padre y un hijo.
 - Corregido: `50·(1/√3)` se quedaba como `50·1/√3`; ahora `50/3·√3`.
+- En pantalla, el resultado de un problema escrito con palabras conserva el enunciado y cómo se ha leído («1 hora = 3600 segundos»); antes, al aceptarlo, quedaba un número suelto. También en «Lo último». Si se cambian los datos, desaparece.
 - Pruebas nuevas: `test_mathlab_problemas_de_curso.py`, `test_mathlab_unidades_cartas_y_edades.py` y `test_mathlab_orden_triangulos_y_medidas.py`, con las cuentas hechas a mano. No hay ejercicio oficial de esto.
 
 ## 2026-12-25 — Matemáticas: programación lineal, sucesos y enunciados completos de un examen, en la rama `ui/qml-base`

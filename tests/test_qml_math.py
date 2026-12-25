@@ -408,3 +408,45 @@ def test_a_limit_at_a_letter_is_not_marked_as_at_infinity():
     for point, chip in (("a", 0), ("0", 0), ("oo", 1), ("-oo", 1)):
         m._model = {"expr": "1/(x-7)", "var": "x", "punto": point}
         assert m._variant() == chip
+
+
+def test_the_question_and_how_it_was_read_stay_with_the_answer(own_state):  # noqa: F811
+    """«20» a secas no dice de qué: se queda el enunciado y la cuenta que se ha hecho, hasta que cambien los datos."""
+    b = _bridge()
+    b.detect("¿Cuántos segundos son 2 horas y 15 minutos?")
+    b.accept()
+    _wait(b)
+    v = b.view
+    assert v["rows"][0]["text"] == "8100"
+    assert v["asked"] == "¿Cuántos segundos son 2 horas y 15 minutos?" and "1 hora = 3600 segundos" in v["read"]
+    assert b._recent[0]["q"] == v["asked"]
+
+    b.choose("derivar")                                       # otra cosa: ya no es de ese enunciado
+    _wait(b)
+    assert (b.view["asked"], b.view["read"]) == ("", "")
+    b.again(next(i for i, r in enumerate(b._recent) if r.get("q")))
+    _wait(b)
+    assert b.view["asked"].startswith("¿Cuántos segundos")
+    b.typed(b.ask["fields"][0]["key"], "5*3600")
+    b.solve()
+    _wait(b)
+    assert b.view["rows"][0]["text"] == "18000" and b.view["asked"] == ""
+
+
+def test_a_bare_formula_does_not_repeat_itself(own_state):  # noqa: F811
+    b = _bridge()
+    b.detect("x^2 - 4 = 0")
+    b.accept()
+    _wait(b)
+    assert b.view["rows"] and b.view["asked"] == ""
+
+
+def test_the_question_is_on_the_screen(opened):
+    for w, h in ((1440, 900), (390, 844)):
+        widget, _nav, maths = opened(w, h)
+        maths.detect("¿Cuántos segundos son 2 horas y 15 minutos?")
+        maths.accept()
+        _wait(maths)
+        QTest.qWait(80)
+        assert _named(widget, "mathAsked").property("visible") and _named(widget, "mathRead").property("visible")
+        assert _overflowing(_page(widget)) == []

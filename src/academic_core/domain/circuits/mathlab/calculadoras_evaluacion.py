@@ -72,8 +72,8 @@ def _evaluar(peticion: C.Peticion) -> C.Resultado:
     if exacto is not None:
         trace.metodo(
             "evaluar.exacto",
-            "la expresión es un racional cerrado: se evalúa exacta",
-            why="no queda ninguna variable libre, así que no hay aproximación que hacer",
+            "solo hay números: se hace la cuenta con fracciones, sin redondear",
+            why="sumar, restar, multiplicar y dividir fracciones da otra fracción: no hace falta aproximar",
             before=mvexpr_presentacion.text(expr), after=str(exacto),
         )
         return _finalizar(peticion, trace, exacto,
@@ -118,7 +118,7 @@ def _evaluar(peticion: C.Peticion) -> C.Resultado:
         raise C.error("UNDEFINED", "la expresión no está definida con esos valores")
     trace.metodo(
         "evaluar.numerico",
-        "la expresión no es un racional cerrado: se evalúa numéricamente",
+        "el valor no es una fracción: se da con decimales",
         why=("queda al menos una función o constante transcendental, que no tiene "
              "representación racional exacta; se da el valor numérico y se dice"),
         before=mvexpr_presentacion.text(expr),

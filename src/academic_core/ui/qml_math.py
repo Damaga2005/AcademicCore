@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import math
 from decimal import Decimal
 
@@ -26,6 +27,7 @@ SEND = (("derivar", "Derivar", lambda t, v: {"expr": t, "var": v}), ("primitiva"
 #: Las claves que dicen qué cuenta de la operación es.
 _KIND = ("calculo", "teorema", "metodo", "tipo", "dist", "objetivo")
 _RECENT = 6
+_LONG = 600                                             # letras del enunciado que se guardan
 _START = "derivar"
 
 
@@ -96,6 +98,7 @@ class MathBridge(_Saved):
         self._recent: list[dict] = []
         self._guess, self._guesses, self._typed = 0, [], ""
         self._fill: list[int] = []
+        self._told: tuple[object, str, str] | None = None    # de qué enunciado viene lo que se calcula, y cómo se ha leído
         self._place, self._search = "desk", ""
         super().__init__(nav, parent)
 
@@ -118,7 +121,7 @@ class MathBridge(_Saved):
     def _put(self, found: M.Solved) -> None:
         self._found, self._at = found, 0
         text = self._line()
-        new = {"op": self._op, "entry": self._entry, "text": text, "result": "; ".join((f"{r['label']}: " if r["label"] else "") + r["text"] for r in found.rows[:2])}
+        new = {"op": self._op, "entry": self._entry, "text": text, "result": "; ".join((f"{r['label']}: " if r["label"] else "") + r["text"] for r in found.rows[:2])} | ({"q": told[0], "why": told[1]} if (told := self._story()) else {})
         self._recent = [new, *(r for r in self._recent if r["op"] != new["op"] or r["entry"] != new["entry"])][:_RECENT]
         self._save()
         self.walked.emit()
@@ -134,7 +137,12 @@ class MathBridge(_Saved):
             return self._entry
         return ", ".join(f"{E.label(k, v, self._op)}: {E.write(v)}" for k, v in self._entry.items() if k not in ("calculo", "teorema") and not (k == "tipo" and "_" in str(v)))
 
-    def _set(self, op: str, entry: object, solve: bool = True) -> None:
+    def _story(self) -> tuple[str, str] | None:
+        """El enunciado y cómo se ha leído, mientras los datos sigan siendo los suyos."""
+        return self._told[1:] if self._told and self._told[0] == self._entry else None
+
+    def _set(self, op: str, entry: object, solve: bool = True, told: tuple[str, str] | None = None) -> None:
+        self._told = None
         self._op, self._model, self._texts, self._as_text, self._raw = op, entry, {}, False, ""
         self._found, self._message, self._place = None, "", "desk"
         self.asked.emit()
@@ -143,6 +151,7 @@ class MathBridge(_Saved):
         self.walked.emit()
         if solve:
             self.solve()
+            self._told = (self._entry, *told) if told and not self._message else None
 
     @Slot()
     def start(self) -> None:
@@ -238,7 +247,8 @@ class MathBridge(_Saved):
     @Slot(int)
     def again(self, i: int) -> None:
         if 0 <= i < len(self._recent):
-            self._set(self._recent[i]["op"], self._recent[i]["entry"])
+            r = self._recent[i]
+            self._set(r["op"], r["entry"], told=(str(r["q"]), str(r.get("why", ""))) if r.get("q") else None)
 
     # -- detectar
     @Slot(str)
@@ -256,13 +266,14 @@ class MathBridge(_Saved):
     @Slot()
     def accept(self) -> None:
         if self._guesses:
-            g = self._guesses.pop(self._guess)
+            g, said = self._guesses.pop(self._guess), re.sub(r"\s+", " ", self._typed).strip()
             if self._guesses and g.why.startswith("Apartado "):      # un enunciado con varias preguntas: queda el siguiente
                 self._guess = min(self._guess, len(self._guesses) - 1)
             else:
                 self._guesses, self._typed, self._guess = [], "", 0
             self.guessed.emit()
-            self._set(g.op, g.entry)
+            words = len(re.findall(r"[^\W\d_]{3,}", said)) >= 4      # una fórmula suelta ya se ve en su campo
+            self._set(g.op, g.entry, told=(said if len(said) <= _LONG else said[:_LONG].rsplit(" ", 1)[0] + "…", g.why) if words else None)
 
     @Slot()
     def forget(self) -> None:
@@ -317,13 +328,13 @@ class MathBridge(_Saved):
         out = {"place": self._place, "ready": s is not None, "error": self._message, "working": self.busy}
         if s is not None:
             v = self._variable()
-            out |= {"rows": [r | {"label": M.said(r["label"]), "show": pretty(M.said(r["text"]))} for r in s.rows], "approx": s.approx, "seal": s.seal, "hypotheses": [h | {"text": pretty(h["text"])} for h in s.hypotheses], "notes": [pretty(n) for n in s.notes], "conventions": s.conventions, "about": M.said(s.about),
+            out |= {"rows": [r | {"label": M.said(r["label"]), "show": pretty(M.said(r["text"]))} for r in s.rows], "approx": "" if any(r["text"] == s.approx for r in s.rows) else s.approx, "asked": pretty(told[0]) if (told := self._story()) else "", "read": pretty(told[1]) if told else "", "seal": s.seal, "hypotheses": [h | {"text": pretty(h["text"])} for h in s.hypotheses], "notes": [pretty(n) for n in s.notes], "conventions": s.conventions, "about": M.said(s.about),
                     "plot": bool(s.curves), "space": bool(s.space[0] or s.space[1]), "send": [{"id": op, "text": t.replace(" en ", f" en {v} = ") if " en " in t else t} for op, t, _f in SEND if op != self._op] if s.send else []}
         return out
 
     @Property("QVariant", notify=changed)
     def recent(self) -> list:
-        return [{"i": i, "name": self._title(r["op"], r["entry"]), "text": pretty(r["text"]), "result": pretty(r["result"])} for i, r in enumerate(self._recent)][1 if self._found else 0:]
+        return [{"i": i, "name": self._title(r["op"], r["entry"]), "text": pretty(r.get("q") or r["text"]), "result": pretty(r["result"])} for i, r in enumerate(self._recent)][1 if self._found else 0:]
 
     def _variable(self) -> str:
         send = self._found.send if self._found else ""

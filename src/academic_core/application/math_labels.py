@@ -19,7 +19,7 @@ WORDS = {
 }
 #: lo que solo se llama así en una operación
 OF = {
-    ("evaluar", "numero"): "Número", ("estadistica", "pesos"): "Peso de cada dato", ("estadistica", "frecuencias"): "Veces que sale cada dato", ("porcentajes", "parte"): "La parte", ("porcentajes", "total"): "El total",
+    ("evaluar", "numero"): "Número", ("evaluar", "numeros"): "Números", ("estadistica", "pesos"): "Peso de cada dato", ("estadistica", "frecuencias"): "Veces que sale cada dato", ("porcentajes", "parte"): "La parte", ("porcentajes", "total"): "El total",
     ("resolver", "desde"): "Entre", ("resolver", "hasta"): "Y", ("vectores", "coeficientes"): "Número delante de cada vector", ("geometria", "D"): "Punto D", ("geometria", "O"): "Centro", ("geometria", "radio"): "Radio", ("geometria", "foco"): "Foco", ("geometria", "directriz"): "Directriz",
     ("lineal", "t"): "Número o letra que multiplica a A",
     ("vectorial", "r"): "Curva, por componentes", ("vectorial", "t0"): "En el punto", ("geometria", "m"): "Pendiente",

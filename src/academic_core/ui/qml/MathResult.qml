@@ -10,6 +10,7 @@ AcCard {
     readonly property bool one: (root.v.rows ?? []).length === 1
     objectName: "mathResult"
     AcCardHead { width: root.inside; title: "Resultado" }
+    AcText { objectName: "mathAsked"; visible: text !== ""; width: root.inside; wrapMode: Text.WordWrap; text: root.v.asked ?? ""; font.pixelSize: 13; color: Theme.secondary }
     Column {
         width: root.inside
         spacing: root.one ? 0 : 10
@@ -26,6 +27,7 @@ AcCard {
                 MathText { Layout.fillWidth: true; Layout.columnSpan: row.modelData.label === "" ? row.columns : 1; tex: row.modelData.tex; show: row.modelData.show; size: root.one ? 26 : 19; strong: root.one }
             }
         }
+        AcText { objectName: "mathRead"; visible: (root.v.read ?? "") !== ""; width: parent.width; topPadding: 6; wrapMode: Text.WordWrap; text: (root.v.read ?? "") + "."; font.pixelSize: 13; color: Theme.secondary }
         AcText { visible: (root.v.approx ?? "") !== ""; width: parent.width; topPadding: 6; wrapMode: Text.WrapAnywhere; text: "≈ " + root.v.approx; font.pixelSize: 15; color: Theme.secondary }
     }
     Column {
