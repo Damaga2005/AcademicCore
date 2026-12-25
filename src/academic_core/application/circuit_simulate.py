@@ -24,6 +24,7 @@ KINDS = (("op", "Punto de trabajo"), ("dc", "Barrido DC"), ("ac", "Frecuencia (B
          ("par", "Paramétrico"), ("gate", "Tabla de verdad"))
 STEPS = 400
 MAX_STEPS = 40_000
+RINGS = 20                               # oscilaciones que caben en la ventana que se propone: con más no se ven y el cálculo pierde el compás
 HARMONICS = 10
 
 
@@ -57,6 +58,18 @@ def _say(exc: Exception) -> str:
     text = pretty(str(exc))
     if "difieren" in text or "discrepa" in text:
         return "El cálculo no sale igual con un paso más fino, así que no se enseña. Prueba con un tiempo más corto o una señal más lenta."
+    if "Jacobian" in text or "initial DC solve" in text:
+        return ("El circuito no tiene un arranque definido: hay un bucle de fuentes y condensadores, o un nudo al que solo llegan bobinas y fuentes de corriente. "
+                "Pon en serie la resistencia que tendría de verdad, aunque sea pequeña.")
+    if "sin camino KCL" in text:
+        return ("Hay un bucle hecho solo de fuentes de tensión, y de bobinas, que en continua son un cable: o las tensiones se contradicen o la corriente no queda "
+                "determinada. Pon en serie la resistencia que tendría de verdad.")
+    if found := re.search(r"En el circuito: E-[A-Z-]+ en [^:]+: (.+)", text, re.S):
+        return "El circuito no tiene una solución única: " + found[1]
+    if found := re.search(r"node\(s\) with no path to the reference node '0': \[(.+?)\]", text):
+        return f"No hay ningún camino hasta la masa (nudo 0) desde: {found[1].replace(chr(39), '')}. Une esa parte a la masa."
+    if "decimal_log10 domain" in text:
+        return "Esa sonda no se mueve de cero con la entrada elegida, así que no hay curva en dB. Elige otra sonda u otra entrada."
     if "barrido AC vac" in text:
         return "La entrada o la salida elegida no se mueve de cero (por ejemplo, la entrada − de un op-amp, que es una masa virtual). Elige otro nodo de entrada u otra sonda."
     if "sin cambio de signo" in text:
@@ -291,9 +304,15 @@ def _bode(r: Rig, probes: list[str], asked: dict) -> Run:
 def _times(circuit) -> tuple[float, float]:
     from academic_core.domain.circuits.circuits.modos_naturales import duracion
     try:
-        return duracion(circuit)
+        slow, swing = duracion(circuit)
     except Exception:  # noqa: BLE001 — solo sirve para proponer una ventana
         return 0.0, 0.0
+    # con un diodo o un transistor cortado en el punto de trabajo, el condensador se descarga por su fuga: meses. Eso no es lo que se quiere ver
+    if any(c.type.upper() in "DQMJ" for c in circuit.components):
+        total = {k: sum(float(c.value.to_base()) for c in circuit.components if c.type.upper() == k) for k in "RC"}
+        if total["R"] and total["C"] and slow > 100 * total["R"] * total["C"]:
+            slow = total["R"] * total["C"]
+    return slow, swing
 
 
 def _initial(r: Rig, rig: G.Loaded, start: str) -> dict:
@@ -333,6 +352,8 @@ def _setup(r: Rig, probes: list[str], asked: dict) -> tuple:
         end = 5 / min(freqs)
     else:
         end = Decimal(repr(G.round_nice(5 * max(slow, swing)) if not slow else 5 * slow)) if slow or swing else Decimal("0.001")
+        if swing and end > RINGS * Decimal(repr(swing)):
+            end = Decimal(repr(G.round_nice(RINGS * swing)))
     if asked.get("end"):
         end = positive(asked["end"], "el tiempo")
     return waves, tails, freqs, start, end, slow, swing
@@ -367,11 +388,13 @@ def _seed(circuit) -> dict | None:
     return {c.ref.upper(): volts.get(c.pins["1"], Decimal(0)) - volts.get(c.pins["2"], Decimal(0)) for c in circuit.components if c.type.upper() == "C"}
 
 
-def _integrate(rig: G.Loaded, probes: list[str], end: Decimal, start: str, ic: dict, top: Decimal | None, period: Decimal | None):
+def _integrate(rig: G.Loaded, probes: list[str], end: Decimal, start: str, ic: dict, top: Decimal | None, period: Decimal | None, swing: float = 0.0):
     """El transitorio con todas las sondas; si al partir el paso no sale lo mismo, se afina y se repite."""
     from academic_core.domain.circuits.circuits.ondas_spice import con_ondas
     where = list(dict.fromkeys(rig.where[p] for p in probes))
     steps = STEPS if not top else min(MAX_STEPS // 16, max(STEPS, int(end * top * 80)))
+    if swing and period is None:                             # el trapecio se retrasa en cada oscilación: para perder 10⁻³ hacen falta ~150·n^1,5 pasos
+        steps = min(MAX_STEPS // 4, max(steps, int(40 * (float(end) / swing) ** 1.5)))
     params = {"tstop": end, "mira": where[:1], "sondas": where, "tolerancia": "pico"}
     if period is not None:
         # sin C ni L no hay estado que buscar: un periodo cualquiera ya es el régimen permanente
@@ -385,10 +408,9 @@ def _integrate(rig: G.Loaded, probes: list[str], end: Decimal, start: str, ic: d
     else:
         params |= {"inicio": "op" if start == "op" else "reposo", "ic": {k: str(v) for k, v in ic.items()}}
     last = None
-    for finer, method in ((1, "TR"), (4, "TR"), (16, "TR"), (16, "BE")):
-        if steps * finer > MAX_STEPS:
-            break
-        h = params["tstop"] / (steps * finer)
+    tries = [(min(steps * finer, MAX_STEPS), "TR") for finer in (1, 4, 16)]
+    for count, method in dict.fromkeys([*tries, (tries[-1][0], "BE")]):
+        h = params["tstop"] / count
         try:
             return G.execute(con_ondas(rig.circuit, params["tstop"], h), "TRAN", params | {"h": h, "metodo": method})
         except ValueError as exc:
@@ -411,7 +433,7 @@ def _scope(r: Rig, probes: list[str], asked: dict) -> Run:
     period = 1 / min(freqs) if start == "steady" else None
     if period is not None and any((f * period) % 1 for f in freqs):
         raise RigError("las señales no tienen un periodo común: el régimen permanente no se repite")
-    res = _integrate(rig, probes, end, start, ic, max(freqs, default=None), period)
+    res = _integrate(rig, probes, end, start, ic, max(freqs, default=None), period, swing)
     ts = [p[0] for p in res.puntos]
     run = Run("tr", used={"end": written(end), "start": start}, checked="Repetido con la mitad de paso: sale lo mismo")
     if period is not None:                                   # dos periodos, para ver que se repite
@@ -430,7 +452,8 @@ def _scope(r: Rig, probes: list[str], asked: dict) -> Run:
     if slow:
         run.notes.append(f"Constante de tiempo más lenta ≈ {magnitud(slow, 's')}" + (" en torno al punto de trabajo." if r.nonlinear else "."))
     if swing:
-        run.notes.append(f"Oscila por su cuenta con un periodo de unos {magnitud(swing, 's')}.")
+        run.notes.append(f"Oscila por su cuenta con un periodo de unos {magnitud(swing, 's')}."
+                         + (f" Se enseñan las primeras oscilaciones: tarda unos {magnitud(5 * slow, 's')} en calmarse." if slow and end < Decimal(repr(4 * slow)) and not asked.get("end") else ""))
     if not r.storage:
         run.notes.append("Sin condensadores ni bobinas: la respuesta es instantánea.")
     elif start == "rest" and not ic:
@@ -438,6 +461,12 @@ def _scope(r: Rig, probes: list[str], asked: dict) -> Run:
     elif start == "op":
         run.notes.append("En t = 0 los condensadores y las bobinas están como los dejó el circuito de antes." if r.before is not None
                          else "En t = 0 el circuito ya está en su punto de trabajo.")
+    back = {rig.ref(x.ref).upper(): x for x in r.lines if x.kind in "CL"}
+    for ref, (_was, now) in sorted((res.medidas.get("saltos") or {}).items()):
+        if ref in back:
+            x = back[ref]
+            run.notes.append(f"{x.ref} pasa de golpe a {magnitud(now, 'V')} en t = 0: no hay ninguna resistencia que lo frene, y la corriente de ese instante es un pico que no se dibuja." if x.kind == "C" else
+                             f"{x.ref} pasa de golpe a {magnitud(now, 'A')} en t = 0: está en serie con otra bobina o con una fuente de corriente, y ese pico de tensión no se dibuja.")
     if ic and any("IC=" in x.tail.upper() for x in r.lines):
         run.notes.append("Se respetan los valores iniciales escritos con IC=.")
     return run

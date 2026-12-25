@@ -379,6 +379,8 @@
   ["margen_modulo","f","Distancia mínima de critico a las poligonales curvas (cada una una secuencia de (re, im)) y, con d_min, si cumple d ≥ d_min. None si ninguna curva tiene puntos.",[["curvas","any","",null,""],["d_min","any","","",""],["critico","any","","(-1, 0)",""]],"academic_core.domain.circuits.circuits.anotaciones_vistas:MargenModulo"],
   ["roe_de","f","(1 + |Γ|)/(1 − |Γ|); None si |Γ| ≥ 1.",[["gamma_mod","any","",null,""]],""],
   ["comprueba_roe","f","|Γ| máximo de gammas (la carga y su trayectoria) y, con roe_max (≥ 1), si cumple ROE ≤ roe_max. None sin puntos.",[["gammas","any","",null,""],["roe_max","any","","",""]],"academic_core.domain.circuits.circuits.anotaciones_vistas:ResultadoROE"]]},
+"academic_core.domain.circuits.circuits.arranque_coherente":{"about":"Estado de los condensadores y las bobinas justo después de un salto (t = 0⁺).","items":[
+  ["arranque","f","(lo que hay que imponer, los saltos): saltos da, de cada pieza que cambia de golpe, su valor de antes y de después.",[["circuito","object","academic_core.domain.circuits.circuit:Circuit",null,""],["estado","dict","",null,""],["fuentes","dict","",null,""]],""]]},
 "academic_core.domain.circuits.circuits.asintotas":{"about":"CI-7 (ola 12): las asintotas del Bode, desde el circuito.","items":[
   ["Asintota","o","Una asintota de la magnitud: su pendiente en dB/decada y su arranque ✓.",[["pendiente","int","",null,""],["intercepto","num","Decimal",null,""],["w_inicio","num","Decimal","0",""]],"academic_core.domain.circuits.circuits.asintotas:Asintota"],
   ["ResultadoAsintotas","o","Las asintotas de la magnitud de un circuito ✓.",[["asintotas","list","","()",""],["esquinas","list","","()",""],["ganancia_db","num","Decimal","0",""],["detalle","text","","",""],["status","text","","SOLVED",""]],"academic_core.domain.circuits.circuits.asintotas:ResultadoAsintotas"],
@@ -15680,7 +15682,7 @@
   "academic_core.domain.circuits.physics.segundos_vapor_if97:region2":{"p_MPa": "0.0035", "T_K": "300.0"},
   "academic_core.domain.circuits.physics.simbolos_nombres:bonito":{"frase": "m1=2 kg, m2=3 kg; 9.8 m/s2"},
   "academic_core.domain.circuits.physics.simbolos_nombres:latex":{"nombre": "d2r_dt2"},
-  "academic_core.domain.circuits.physics.simbolos_nombres:sin_choques":{"nombres": "{'TH', 'T_H'}"},
+  "academic_core.domain.circuits.physics.simbolos_nombres:sin_choques":{"nombres": "{'T_H', 'TH'}"},
   "academic_core.domain.circuits.physics.simbolos_nombres:unidad_de_clave":{"clave": "calor_latente_J_kg"},
   "academic_core.domain.circuits.physics.unidades:a_si":{"valor": "212", "unidad": "°F"},
   "academic_core.domain.circuits.physics.unidades:convertir":{"valor": "36.0", "unidad_origen": "km/h", "unidad_destino": "m/s"},

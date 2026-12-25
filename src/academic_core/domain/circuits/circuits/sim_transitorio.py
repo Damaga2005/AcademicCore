@@ -52,6 +52,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.arranque_coherente import arranque
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.pasos import Traza
@@ -274,7 +275,18 @@ def _fuentes_del_trozo(circuito: Circuit, a: Decimal, b: Decimal) -> Circuit:
     return out
 
 
-def _con_ic(circuito: Circuit, ics: dict, nombre: str) -> Circuit:
+def _fuentes_en(circuito: Circuit, t: Decimal) -> dict:
+    """El valor de cada fuente V e I en el instante ``t``."""
+    from decimal import Context
+
+    from academic_core.domain.circuits.mna.transient import _validate_wave, _wave_value
+    ctx = Context(prec=50)
+    return {c.ref.upper(): _wave_value(_validate_wave(c), c.value.to_base(), t, ctx)
+            for c in circuito.components if c.type.upper() in ("V", "I")}
+
+
+def _con_ic(circuito: Circuit, ics: dict, nombre: str, libres=()) -> Circuit:
+    """Con la ic de `ics` en cada pieza; las de `libres` se quedan sin ninguna."""
     from academic_core.domain.circuits.units import Quantity, parse_unit
     gemelo = Circuit(nombre)
     for c in circuito.components:
@@ -285,6 +297,9 @@ def _con_ic(circuito: Circuit, ics: dict, nombre: str) -> Circuit:
                 c.ref, c.type, c.value, dict(c.pins),
                 {**(c.parameters or {}), "ic": Quantity(Decimal(ics[ref]), unidad)},
                 dict(c.metadata or {})))
+        elif ref in libres:
+            gemelo.add(Component(c.ref, c.type, c.value, dict(c.pins),
+                                 {k: v for k, v in (c.parameters or {}).items() if k != "ic"}, dict(c.metadata or {})))
         else:
             gemelo.add(c)
     return gemelo
@@ -626,6 +641,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         (c.type.upper() == "Q" and bool({"Cje", "Cjc", "Tf", "Tr"} & set(c.parameters or {})))
         or (c.type.upper() == "D" and bool({"Tt", "Cjo"} & set(c.parameters or {})))
         for c in circuito.components)
+    saltos: dict = {}
     for k, (a, b) in enumerate(zip(limites, limites[1:])):
         if desde is not None and k < desde:
             continue
@@ -639,10 +655,17 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
                               "dyn_qj": getattr(continuacion, "dyn_qj", {}),
                               "dyn_qp": getattr(continuacion, "dyn_qp", {}),
                               "x": continuacion.x} or None
+        trozo = _fuentes_del_trozo(circuito, a, b)
+        impuesto = ics
+        if ics:
+            # condensadores en bucle con fuentes (o bobinas en serie): qué se impone y qué salta
+            impuesto, de_golpe = arranque(trozo, ics, _fuentes_en(trozo, a))
+            if k == 0:
+                saltos = de_golpe
         if motor == "rapido":
-            res = _tramo_rapido(_fuentes_del_trozo(circuito, a, b), ics, metodo, h, a, b)
+            res = _tramo_rapido(trozo, impuesto, metodo, h, a, b)
         else:
-            tramo = _con_ic(_fuentes_del_trozo(circuito, a, b), ics, f"{circuito.name}@{a}")
+            tramo = _con_ic(trozo, impuesto, f"{circuito.name}@{a}", set(ics) - set(impuesto))
             if branin is not None:
                 tramo = branin.tramo(tramo, a, b)
             res = solve_transient(tramo, _config(metodo, b - a, h, adaptativo, reltol,
@@ -688,7 +711,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         nudos, corrientes = _Perezoso(nudos), _Perezoso(corrientes)
     return {"tiempos": tiempos, "nudos": nudos, "corrientes": corrientes,
             "limites": limites, "metodo": metodo, "h": h, "adaptativo": adaptativo,
-            "motor": motor, "estado_final": dict(ics), "celdas": n_celdas, "desde": desde}
+            "motor": motor, "estado_final": dict(ics), "celdas": n_celdas, "desde": desde, "saltos": saltos}
 
 
 def _historia_ic(ref: str, v) -> tuple:
@@ -1361,6 +1384,10 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
                 despues=f"peor diferencia = {peor:.3g} × tolerancia",
                 motivo="el refinamiento confirma la convergencia")
     extra = {"quiebros": q, "trozos": len(r1["limites"]) - 1, "motor": motor}
+    if r1["saltos"]:
+        extra["saltos"] = r1["saltos"]
+        traza.anade("ASSUME", "TRAN", f"cambian de golpe en t = 0: {', '.join(sorted(r1['saltos']))}",
+                    motivo="condensadores en bucle con fuentes o bobinas en serie: se conserva la carga o el flujo de cada grupo")
     if r1["celdas"]:
         extra["celdas_lineas"] = r1["celdas"]
     if pss is not None:

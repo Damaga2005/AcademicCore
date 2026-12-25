@@ -5,6 +5,10 @@
 - Gráficas de la app: las marcas de los ejes van en números redondos (antes, el rango partido en cuatro: «161,8») y no se montan unas con otras en pantallas estrechas; en los ejes logarítmicos, por décadas.
 - Control, «Variables de estado»: tarjeta «Otras formas de escribirlo» (canónicas, modal o de Jordan, las cuatro partes de Kalman si algo no se controla o no
   se ve, y la prueba de Lyapunov), sistema muestreado con periodo a elegir, y «Al documento…», que faltaba.
+- Simular y medir, comparado con un cálculo nodal aparte en numpy en redes lineales al azar (`tests/test_circuits_against_numpy.py`): punto de trabajo, Bode y
+  transitorio coinciden siempre que la app da resultado. Lo que se negaba a calcular y ya hace: arrancar con condensadores en paralelo, en bucle con una fuente
+  o bobinas en serie (`arranque_coherente.py`: reparte la carga o el flujo y lo cuenta), circuitos que oscilan mucho antes de calmarse, y un diodo que acaba
+  cortado (proponía una ventana de meses). Los bucles de fuentes, los nudos al aire y las sondas en cero se explican en español.
 - Motor de control, comparado con numpy y scipy en 60 lazos al azar (`tests/test_control_against_numpy.py`). Errores corregidos: los polos repetidos salían
   como un corro de números complejos y tumbaban la discretización por polos y ceros y los puntos de ruptura; salían rupturas en polos cancelados y en polos
   dobles; `5/s²` daba cientos de cruces; sobreimpulso 0 % si la salida se asienta en negativo; con varios cruces, el margen de fase era el del primero y no
