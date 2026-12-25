@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
+
+- Se entienden problemas de curso de un solo dibujo: dos trenes que se acercan, un coche que alcanza a otro, el precio antes de una rebaja, precio sin IVA, la nota que falta para una media, las cifras de un número, dimensiones de un rectángulo, un depósito que se vacía, gallinas y conejos aunque se pregunte solo por unas, y de Celsius a Fahrenheit (`math_phrases_school.py`). Si el de detrás no alcanza nunca al de delante, o las palabras cambian el problema, no se propone nada.
+- Corregido: «25 °C» se leía como un ángulo de 25 grados. Una escalera más corta que la distancia a la pared daba una raíz de un número negativo.
+- La derivada segunda, tercera… se puede pedir en un punto («calcula f″(2)»): antes salía la fórmula sin el valor. Con «la posición es s(t) = …» se entienden la velocidad y la aceleración, y con dos funciones, f∘g, g(f(x)) y (g∘f)(2).
+- Cociente y resto de dos números enteros. Corregido: «resto de 100 entre 7» contestaba 0, porque dividía como si fueran polinomios; «los 10 primeros naturales pares» sumaba los naturales.
+- Lo que se duplica cada tanto, o crece un tanto por ciento al año, con los tiempos en unidades distintas.
+- En una ley de probabilidad, lo que se pregunta sale en la primera línea, y después la media y la varianza.
+- Prueba nueva: `test_mathlab_problemas_de_curso.py`, con las cuentas hechas a mano. No hay ejercicio oficial de esto.
+
 ## 2026-12-25 — Matemáticas: programación lineal, sucesos y enunciados completos de un examen, en la rama `ui/qml-base`
 
 - Programación lineal con dos incógnitas: región, vértices exactos, máximo y mínimo, soluciones enteras y dibujo (`programacion_lineal.py`). El óptimo se demuestra escribiéndolo como suma de restricciones. Avisa si la región es vacía o no tiene fin, si el óptimo es un segmento entero o si no se alcanza. Con tres incógnitas, no.

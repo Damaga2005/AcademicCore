@@ -642,6 +642,7 @@
   ["Teorema chino del resto", {"calculo": "chino", "restos": [2, 3, 2], "modulos": [3, 5, 7]}],
   ["Potencia", {"calculo": "potencia", "a": 3, "e": 200, "n": 13}],
   ["Congruencia lineal", {"calculo": "congruencia", "a": 3, "b": 4, "n": 7}],
+  ["Cociente y resto", {"calculo": "division", "a": 100, "b": 7}],
   ["Función φ de Euler", {"calculo": "phi", "n": 36}],
   ["Orden", {"calculo": "orden", "a": 3, "n": 7}],
   ["Raíz primitiva", {"calculo": "raiz_primitiva", "n": 7}],

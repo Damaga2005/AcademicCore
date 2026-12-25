@@ -366,6 +366,8 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
             trace.verificacion("dist.cuantil_cuadratura", f"F({q:.8g}) = {Fq:.10f} por "
                                                           "cuadratura de la densidad")
         aproximado = q if aproximado is None else aproximado
+    pedido = [k for k in exacto if k == e.get("suceso") or k.startswith("x_")]
+    exacto = {k: exacto[k] for k in pedido} | exacto          # lo que se pregunta, lo primero
     series = [_serie("P(X = k)" if d.discreta else "f(x)", d.densidad, a, b,
                      int(b - a) if d.discreta else 240),
               _serie("F(x)", d.F, a, b, 240)]

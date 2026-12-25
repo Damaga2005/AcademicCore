@@ -95,6 +95,10 @@ def _isolate(g: dict) -> list[Guess]:
 
 def _first_numbers(g: dict) -> list[Guess]:
     what = {"par": "2*k", "imp": "2*k-1", "cua": "k^2", "cub": "k^3"}.get(plain(g.get("what") or "")[:3], "k")
+    if (more := plain(g.get("more") or "")) in ("pares", "impares"):
+        if what != "k":                                      # «cuadrados pares»: no son ni unos ni otros
+            return []
+        what = "2*k" if more == "pares" else "2*k-1"
     end = g["n"] if g["n"] == "n" else number(g["n"])
     return [Guess("serie", {"calculo": "suma_finita", "termino": what, "desde": 1, "hasta": end, "var": "k"}, "Una suma con un número de términos")]
 
@@ -113,7 +117,13 @@ def _taylor(g: dict) -> list[Guess]:
     return [Guess("taylor", {"expr": f, "var": var(f), "centro": g.get("c") or "0", "orden": n}, f"El desarrollo en serie alrededor de {g.get('c') or 0}, hasta orden {n}")] if n <= 20 else []
 
 
+def whole_division(g: dict) -> list[Guess]:
+    return [Guess("modular", {"calculo": "division", "a": int(g["a"]), "b": int(g["b"])}, "Cociente y resto de dividir dos números enteros")]
+
+
 def _remainder(g: dict) -> list[Guess]:
+    if re.fullmatch(r"-?\d+", a := g["f"].strip()) and re.fullmatch(r"-?\d+", b := g["g"].strip(" .?")):      # dos números: división entera, no de polinomios
+        return whole_division({"a": a, "b": b})
     return [Guess("polinomios", {"calculo": "dividir", "p": body(g["f"]), "q": body(g["g"])}, "El resto de dividir dos polinomios")]
 
 
@@ -331,14 +341,15 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:despeja(?:r)?|aisla(?:r)?)\s+(?:la )?(?P<v>[a-z])\s+(?:de|en)\s+(?:la (?:ecuacion|formula) )?(?P<f>[^=]+=[^=]+)", _isolate),
     (r"(?:resuelve|resolver|soluciona)\s+(?P<f>[^=]+=[^=]+?)\s+(?:para|respecto (?:a|de)|en funcion de|en|con incognita)\s+(?:la )?(?P<v>[a-z])", _isolate),
     (r"(?:de |en )?(?P<f>[^=]+=[^=]+?)\s*,?\s+(?:despeja(?:r|ndo)?|aisla(?:r|ndo)?)\s+(?:la )?(?P<v>[a-z])", _isolate),
-    (r"suma\s+(?:de )?(?:los |las )?(?:primeros |primeras )?(?P<n>n|\d+)\s+(?:primeros |primeras )?(?:numeros |enteros )?(?P<what>pares|impares|naturales|enteros|cuadrados|cubos|numeros)(?: pares| impares| naturales)?", _first_numbers),
-    (r"suma\s+(?:de )?(?:los |las )?(?:primeros |primeras )?(?P<n>n|\d+)\s+(?:primeros |primeras )?(?:numeros )(?P<what>pares|impares|naturales|enteros|cuadrados)?", _first_numbers),
+    (r"(?:suma\s+(?:de )?|(?:¿\s*)?cuanto (?:suman|vale la suma de|es la suma de)\s+)(?:los |las )?(?:primeros |primeras )?(?P<n>n|\d+)\s+(?:primeros |primeras )?(?:numeros |enteros )?(?P<what>pares|impares|naturales|enteros|cuadrados|cubos|numeros)(?: (?P<more>pares|impares|naturales))?(?: positivos)?", _first_numbers),
+    (r"(?:suma\s+(?:de )?|(?:¿\s*)?cuanto (?:suman|vale la suma de|es la suma de)\s+)(?:los |las )?(?:primeros |primeras )?(?P<n>n|\d+)\s+(?:primeros |primeras )?(?:numeros )(?P<what>pares|impares|naturales|enteros|cuadrados)?", _first_numbers),
     (r"(?:suma de (?:la |una )?)?(?:serie|progresion) geometrica\s+(?:infinita )?(?:de |con )?(?:primer termino (?P<a>[^ ]+) y )?razon\s+(?P<r>[^ ]+)", _geometric),
     (r"(?:resuelve |raices (?:complejas )?de |soluciones (?:complejas )?de )?(?P<f>(?=[^a-y]*z)[^a-y<>]+=[^a-y<>]+)", _complex_equation),
     (r"(?:raices|soluciones) complejas\s+(?:de |del )?(?:la ecuacion |el polinomio |polinomio )?(?P<f>[^<>]+)", _complex_equation),
     (r"(?:resuelve |soluciones de |raices de )?(?P<f>[^<>]+?)\s+en (?:los (?:numeros )?complejos|c|ℂ)", _complex_equation),
     (r"(?:(?:la )?serie |(?:el )?polinomio |(?:el )?desarrollo )?(?:de )?(?:taylor|maclaurin)\s+(?:de )?(?P<f>[^=]+?)\s+(?:en (?:x\s*=\s*)?(?P<c>N)\s+)?hasta\s+(?:(?:el )?(?:orden|grado)\s+|x\s*\^\s*)(?P<n>\d+)", _taylor),
     (r"(?:desarrollo en serie|desarrolla en serie|serie de potencias|desarrollo)\s+(?:de potencias )?(?:de |del )?(?!sum\b|∑|Σ)(?P<f>[^=]+)", _taylor),
+    (r"(?:divide |division (?:entera )?(?:de )?|dividir |(?:el )?(?:cociente|resto)(?: y (?:el )?(?:cociente|resto))? (?:de |al |de la division (?:entera )?(?:de )?)(?:dividir )?)(?P<a>-?\d+) (?:entre|por) (?P<b>-?\d+)(?: con (?:cociente y )?resto| (?:y )?(?:da|di|halla) (?:el )?cociente y (?:el )?resto)?", whole_division),
     (r"resto\s+(?:de |al |de la division de )?(?:dividir )?(?P<f>[^ ].*[a-z].*?)\s+(?:entre|por)\s+(?P<g>.+)", _remainder),
     (r"(?:halla |calcula |encuentra |determina )?(?:el |los |para que )?(?:valor(?:es)? )?(?:de )?(?P<m>[a-z])\s+(?:para que|tal que|tales que|si)\s+(?:la ecuacion )?(?P<f>[^=]+=[^=]+?)\s+(?:tenga|tiene|tengan)\s+(?:una |dos |un )?(?:sola |unica )?(?:solucion(?:es)?|raiz|raices)(?:\s+(?:doble|unica|reales?|distintas|reales distintas|iguales|reales e iguales))*", _double_root),
     (r"(?:discute|estudia)(?: segun)?(?: los valores de| el valor de)?\s+(?P<m>[a-z])\s+(?:la ecuacion|las soluciones de|el numero de soluciones de)\s+(?P<f>[^=]+=[^=]+)", _double_root),

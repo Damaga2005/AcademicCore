@@ -23,9 +23,9 @@ _SIGNOS = {">": lambda a, b: a > b, "<": lambda a, b: a < b, ">=": lambda a, b: 
 MAX_ORDEN = 4
 
 
-def _medida(f: A.Expr, x: str, c: float, env: dict[str, float], orden: int) -> float | None:
+def _medida(f: A.Expr, x: str, c: float, env: dict[str, float], orden: int, paso: float = 1.0) -> float | None:
     """La derivada de orden n por diferencias centradas."""
-    h = {1: 1e-5, 2: 1e-3, 3: 4e-3, 4: 1e-2}[orden] * max(1.0, abs(c))
+    h = {1: 1e-5, 2: 1e-3, 3: 4e-3, 4: 1e-2}[orden] * max(1.0, abs(c)) * paso
     coef = {1: ((1, .5), (-1, -.5)), 2: ((1, 1), (0, -2), (-1, 1)), 3: ((2, .5), (1, -1), (-1, 1), (-2, -.5)), 4: ((2, 1), (1, -4), (0, 6), (-1, -4), (-2, 1))}[orden]
     vals = [(_valor(f, {**env, x: c + k * h}), w) for k, w in coef]
     return None if any(v is None for v, _w in vals) else sum(v * w for v, w in vals) / h ** orden

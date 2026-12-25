@@ -106,6 +106,8 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
             if sello.verdict == V.DISCREPANT:
                 break
         _objetivo_declarado(trace, "derivar")
+        if not isinstance(variables, (list, tuple)) and entrada.get("punto") is not None:
+            return _finalizar(peticion, trace, _de_orden_en_un_punto(expr, actual, str(variables), len(lista), str(entrada["punto"]), trace), aproximado=None, sello=sello)
         return _finalizar(peticion, trace, actual, aproximado=mx.evaluate(actual), sello=sello)
     derivada = D.differentiate(expr, variables, trace)
     sello = D.verify_derivative(expr, derivada, variables)
@@ -156,6 +158,36 @@ def _en_un_punto_con_letras(f: mx.Expr, df: mx.Expr, var: str, punto: str, trace
     if mx.exact_value(m) == 0:
         return {**fuera, "Recta normal": f"{var} = {donde}"}
     return {**fuera, "Recta normal": recta(presentable(limpio(mx.Neg(mx.Div(mx.ONE, m)))))}
+
+
+def _de_orden_en_un_punto(f: mx.Expr, dn: mx.Expr, var: str, orden: int, punto: str, trace: Trace) -> dict:
+    """f″(2): la derivada de ese orden y lo que vale ahí; medida además con números hasta el orden 4."""
+    from academic_core.domain.circuits.mathlab import derivada_en_un_punto as DP
+    from academic_core.domain.circuits.mathlab import mvexpr_walk
+    from academic_core.domain.circuits.mathlab.cuasipolinomios import limpio
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
+    from academic_core.domain.circuits.mathlab.multiple_integrando import _limpio
+
+    a = mx.parse(punto)
+    if var in mx.variables(a):
+        raise C.error("BAD_INPUT", f"el punto no puede llevar la variable {var}")
+    donde, raya = mx.pretty(a), "'" * orden if orden < 4 else f"⁽{str(orden).translate(str.maketrans('0123456789', '⁰¹²³⁴⁵⁶⁷⁸⁹'))}⁾"
+    exacta = mvexpr_walk.substitute(dn, var, a)
+    if mx.variables(exacta) or mx.variables(f) - {var}:
+        vale = presentable(limpio(exacta))
+    else:
+        x = mx.valor_real(a, {})
+        if x is None or mx.valor_real(f, {var: x}) is None:
+            raise C.error("BAD_INPUT", f"en {var} = {donde} la función no existe")
+        v = mx.valor_real(dn, {var: x})
+        if v is None:
+            raise C.unsupported(f"en {var} = {donde} la derivada no existe o es infinita")
+        medida, fina = (DP._medida(f, var, x, {}, orden, k) if orden <= DP.MAX_ORDEN else None for k in (1.0, 0.5))
+        if medida is not None and fina is not None and abs(medida - fina) < 1e-3 * max(1.0, abs(fina)) and abs(fina - v) > 1e-2 * max(1.0, abs(v)):      # si las dos medidas no se parecen, no dicen nada
+            raise C.error("DISCREPANT", f"la derivada en el punto da {v}, y medida con diferencias, {medida}")
+        vale = _limpio(exacta)
+    trace.regla("derivar.en_un_punto", f"Se pone {var} = {donde} en la derivada", after=f"f{raya}({donde}) = {mx.pretty(vale)}", why="la derivada en el punto es el valor de la derivada ahí")
+    return {f"f{raya}({donde})": mx.pretty(vale), f"f{raya}({var})": mx.pretty(dn)}
 
 
 def _en_un_punto(f: mx.Expr, df: mx.Expr, var: str, punto: str, trace: Trace) -> dict:
@@ -810,7 +842,7 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
     e = peticion.entrada
     if not isinstance(e, dict) or "calculo" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: euclides, "
-                      "inverso, potencia, congruencia, chino, phi, orden, raiz_primitiva, cuerpo, base, divisores, primos")
+                      "inverso, potencia, congruencia, chino, phi, orden, raiz_primitiva, cuerpo, base, divisores, primos, division")
     trace = Trace()
     calculo = str(e["calculo"])
     try:
@@ -857,6 +889,14 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
             valor = getattr(divisores_primos, calculo)(e["n"], trace)
             texto = ({f"Divisores de {e['n']}": ", ".join(map(str, valor)), "Cuántos": str(len(valor)), "Suman": str(sum(valor))} if calculo == "divisores"
                      else {f"Primos hasta {e['n']}": ", ".join(map(str, valor)), "Cuántos": str(len(valor))})
+        elif calculo == "division":
+            a, b = int(str(e["a"])), int(str(e["b"]))
+            if b == 0:
+                raise C.error("BAD_INPUT", "no se puede dividir entre 0")
+            resto = a % abs(b)                                  # el resto va siempre de 0 a |b| − 1
+            q = (a - resto) // b
+            trace.regla("enteros.division", f"{a} = {b if b > 0 else f'({b})'}·{q if q >= 0 else f'({q})'} + {resto}", why=f"el resto va de 0 a {abs(b) - 1}")
+            texto = {"Cociente": str(q), "Resto": str(resto)}
         elif calculo == "cuerpo":
             valor = Z.es_cuerpo(e["n"], trace)
             texto = f"ℤ_{e['n']} {'es' if valor else 'no es'} un cuerpo"

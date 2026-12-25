@@ -69,6 +69,7 @@ def clean(text: str) -> str:
     t = re.sub(r"\blog_?2\s*\(", "log(2, ", t)
     t = re.sub(r"(\b(?:sen|sin|cos|tan|tg)\s*\(?\s*\d+(?:[.,]\d+)?)\s*grados\b", r"\1°", t, flags=re.IGNORECASE)
     t = re.sub(r"(?<![\w.,])\d{1,3}(?:\.\d{3})+(?=,\d)|(?<![\w.,])\d{1,3}(?:\.\d{3}){2,}(?![\w.,])", lambda m: m[0].replace(".", ""), t)      # 1.234,5 y 1.000.000
+    t = re.sub(r"(?:°|º)\s*([CF])\b", lambda m: " celsius" if m[1] == "C" else " fahrenheit", t)      # 25 °C no es un ángulo
     t = re.sub(r"(\d+(?:\.\d+)?|\b[a-z])\s*°", r"(\1*pi/180)", t)
     t = re.sub(r"(?<=\d),(?=\d)", ".", t) if not re.search(r"[\[(;]", t) and not re.search(r"\d, *\d+, *\d", t) else t
     t = re.sub(r"(?<![^\W\d_])i\s*(?=π)|(?<=π)\s*(?=i(?![^\W\d_]))", lambda m: "i*" if m[0] else "*", t)      # e^(iπ/3)

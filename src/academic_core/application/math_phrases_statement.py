@@ -11,11 +11,14 @@ import re
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import Guess, body, letters
+from academic_core.application.math_phrases_everyday import put_inside
 
 _HEAD = r"(?:(?:sean?|dad[oa]s?|considera|considere|consideramos|se considera|tenemos|si|para|con|definimos|se define|estudia|estudie)\s+)?(?:la |las |una )?(?:siguientes? )?(?:funci(?:on|ones) )?(?:de (?:costes?|beneficios?|ingresos?) )?(?:real(?:es)? )?(?:de variable real )?(?:definidas? (?:por|como|en r por) )?:?\s*"
+_MOVES = (r"(?:(?:un|una|el|la) (?:movil|cuerpo|objeto|particula|coche|tren) (?:recorre|se mueve (?:segun|con)(?: la (?:ley|ecuacion|funcion))?)|(?:la |el )?(?:posicion|espacio(?: recorrido)?|distancia(?: recorrida)?|trayectoria)"
+          r"(?: (?:de|por) (?:un|una|el|la) (?:movil|cuerpo|objeto|particula|coche|tren))?(?: (?:en metros|a los t segundos|en el instante t))* (?:es|viene dad[oa] por|esta dad[oa] por))\s+")
 _VERB = (r"(?:calcul(?:a|e|ar|en|ad)|hall(?:a|e|ar|en|ad)|determin(?:a|e|ar|en|ad)|obten(?:er|ga|gan)?|encuentr(?:a|e|en)|encontrar|estudi(?:a|e|ar|en|ad)|di|diga|dime|escrib(?:a|e|ir)|busc(?:a|que|ar)|indi(?:ca|que|car)|"
          r"averigu(?:a|e|ar)|deduzca|deduce|cual(?:es)? (?:es|son)|cuanto vale|represent(?:a|e|ar)|se pide(?: calcular| hallar)?|pide)")
-_STARTS = re.compile(rf"(?:[¿(]\s*)?(?:[a-e]\)\s*)?(?:¿\s*)?(?:{_VERB}\b|para que\b|en que\b|donde\b|tiene\b|es\b|cuant[oa]s\b)")
+_STARTS = re.compile(rf"(?:[¿(]\s*)?(?:[a-e]\)\s*)?(?:¿\s*)?(?:{_VERB}\b|para que\b|en que\b|donde\b|tiene\b|es\b|cuant[oa]s\b|que (?:velocidad|aceleracion)\b)")
 _LETTER_IS = r"\s*,?\s*(?:donde|siendo|con|y)\s+[a-zα-ω](?:\s*(?:,|y|e)\s*[a-zα-ω])*\s+(?:es|son|un|una|numeros?|parametros?)\b[^.;?¿]*"
 
 
@@ -46,7 +49,7 @@ def _questions(q: str) -> list[str]:
     return parts
 
 
-_ASKED = (r"(?:derivada|integral|primitiva|dominio|asintotas?|extremos|maximos|minimos|area|limite|monotonia|curvatura|recta tangente|puntos? de inflexion|recorrido|simetria|puntos de corte|cortes|"
+_ASKED = (r"(?:velocidad|aceleracion|derivada|integral|primitiva|dominio|asintotas?|extremos|maximos|minimos|area|limite|monotonia|curvatura|recta tangente|puntos? de inflexion|recorrido|simetria|puntos de corte|cortes|"
           r"intervalos? de (?:crecimiento|concavidad))")
 
 
@@ -58,7 +61,11 @@ def _listed(q: str) -> list[str]:
         if (re.search(rf"\b{_ASKED}\b", left) or re.search(r"[a-z]['′]+\s*\([a-z]\)$", left)) and not (m["w"].startswith("minim") and re.search(r"maximos?$", left)):
             out.append(q[start:m.start()])
             start = m.end()
-    return [*out, q[start:]]
+    out.append(q[start:])
+    tail = re.search(r"\s(?:en|a los|cuando)\s.*$", out[-1])
+    if tail and all(re.search(r"velocidad|aceleracion", plain(p)) for p in out):       # «la velocidad y la aceleración en t = 3»: las dos en t = 3
+        out = [p if re.search(r"\s(?:en|a los|cuando)\s", p) else p + tail[0] for p in out]
+    return out
 
 
 def _halves(q: str, name: str, x: str) -> list[str]:
@@ -79,6 +86,9 @@ def _put(question: str, name: str, x: str, f: str) -> str:
         q = low
     if m := re.match(rf"(?:{_VERB})\s+(?:razonadamente\s+|justificadamente\s+|analiticamente\s+|tambien\s+)?", low):
         q = q[m.end():]
+    if name in "sxehrd" and x == "t" and (m := re.fullmatch(r"(?:que |la |su )?(?P<k>velocidad|aceleracion)(?: instantanea)?(?: (?:tiene|lleva|del? (?:movil|cuerpo|objeto|particula|coche|la particula)))*(?: (?:en|a los|para|cuando) (?:el instante )?(?:t ?= ?)?(?P<v>[\d.,/]+)(?: ?(?:s|segundos))?)?", low := re.sub(r"^(?:cual es )", "", plain(q)))):
+        marks = "'" if m["k"] == "velocidad" else "''"       # la posición, derivada una o dos veces
+        return f"{f} \0 {x} \0 {name}{marks}({(m['v'] or x).replace(',', '.')})"
     if m := re.match(rf"es (?:{name}\s*(?:\(\s*{x}\s*\))? )?(continua|derivable)(?P<where> en .+)?$", low):
         return f"{'continuidad' if m[1] == 'continua' else 'derivabilidad'} de {f}{m['where'] or ''}"
     if m := re.match(r"(?:para )?(?:cuant[oa]s [a-z]+|que (?:cantidad|numero|produccion)[a-z ]*?|que valor de [a-z]) (?:hacen?|dan?|minimizan?|maximizan?|se obtiene)\s*(?:que )?(?P<k>[a-z ]*)$", low):
@@ -108,19 +118,33 @@ def _put(question: str, name: str, x: str, f: str) -> str:
 _BOTH = re.compile(rf"(?:{_VERB} )?(?:el )?area (?:del? (?:la )?(?:recinto|region) )?(?:plan[oa] )?(?:(?:limitad|encerrad|comprendid|acotad)[oa] )?(?:por|entre|de|que encierran) (?:las (?:graficas|curvas) de )?(?:ambas|las dos|ellas)(?: (?:graficas|curvas|funciones|lineas))?")
 
 
+def _composed(q: str, known: dict[str, str], x: str) -> str:
+    """«f(g(x))», «(g∘f)(2)», «f∘g»: una dentro de la otra, y su valor si se da un número."""
+    a, b = known
+    t = re.sub(rf"^(?:{_VERB}\s+)?(?:el valor de |la (?:funcion )?(?:composicion|compuesta) (?:de )?)?", "", plain(q).strip(" .?¿")).replace(" ", "")
+    m = re.fullmatch(rf"\(?(?P<o>[{a}{b}])[∘ºo°](?P<i>[{a}{b}])\)?(?:\((?P<v>[^()]+)\))?|(?P<o2>[{a}{b}])\((?P<i2>[{a}{b}])\((?P<v2>[^()]+)\)\)", t)
+    if not m:
+        return ""
+    outer, inner, at = m["o"] or m["o2"], m["i"] or m["i2"], m["v"] or m["v2"] or x
+    if outer == inner:
+        return ""
+    whole = put_inside(body(known[outer]), body(known[inner]), x)
+    return f"simplifica {whole}" if at == x else f"valor de {whole} en {x} = {at}"
+
+
 def rewritten(text: str) -> list[str]:
     """Las preguntas del enunciado, cada una con la fórmula dentro; ninguna si no es de esta forma."""
     t = re.sub(r"\s+", " ", text).strip()
     low = plain(t)
     if len(low) != len(t):
         t = low
-    m = re.match(rf"{_HEAD}(?P<n>[a-zA-Z])\s*\(\s*(?P<x>[a-z])\s*\)\s*=\s*", low)
+    m = re.match(rf"(?:{_MOVES}|{_HEAD})(?P<n>[a-zA-Z])\s*\(\s*(?P<x>[a-z])\s*\)\s*=\s*", low)
     if not m:
         return []
     end = _after_formula(low, m.end())
     if end is None:
         return []
-    known = {m["n"]: t[m.end():end].strip()}
+    known = {m["n"]: re.sub(r"\s+(?:metros|kilometros|euros|unidades)$", "", t[m.end():end].strip())}
     while more := re.search(rf"\s*(?:,|\sy)\s+(?:la (?:funcion|recta|curva) )?(?P<n>[a-z])\s*\(\s*{m['x']}\s*\)\s*=\s*", plain(whole := known[list(known)[-1]])):      # «f(x) = x² y g(x) = 2x»
         if more["n"] in known or more["n"] == m["x"]:
             return []
@@ -138,11 +162,16 @@ def rewritten(text: str) -> list[str]:
     if d := re.match(_LETTER_IS, plain(rest)):
         rest = rest[d.end():]
     asks = _questions(rest.strip(" .,;:"))
+    if len(known) == 2:                                      # «f∘g y g∘f»
+        asks = [p for q in asks for p in (re.split(r"\s*,\s*|\s+y\s+", q) if re.search(r"[∘º°]|\w\(\w\(", q) else [q])]
     if len(known) > 1:
         out = []
         for q in asks:
             if len(known) == 2 and _BOTH.fullmatch(plain(q).strip(" .?¿")):
                 out.append("área entre " + " y ".join(known.values()))
+                continue
+            if len(known) == 2 and (said := _composed(q, known, m["x"])):
+                out.append(said)
                 continue
             for n, f in known.items():
                 q, hits = re.subn(rf"(?<![\w'′]){n}\s*\(\s*{m['x']}\s*\)", lambda _m, f=f: f, q)
@@ -173,7 +202,7 @@ def at_a_point(q: str) -> list[Guess]:
     before, after = low[:m.start()].strip(" ,"), low[m.end():].strip(" .?,")
     base: dict[str, object] = {"expr": body(f), "var": x, "punto": point} | ({"orden": order} if order > 1 else {})
     if re.fullmatch(r"(?:el |la )?(?:valor de |derivada )?", before + " " if before else "") and not after:
-        return [Guess("derivar", base, "La derivada en un punto")] if order == 1 and letters(body(f)) == [x] else []
+        return [Guess("derivar", base, "La derivada en un punto" if order == 1 else f"La derivada {order}.ª en un punto")] if x in letters(body(f)) else []
     asks = re.fullmatch(r"(?:(?:para|con|en) )?(?:que |los |el |todos los )?(?:valor(?:es)?|numeros?)(?: reales?)?(?: del parametro| de)? (?P<k>[a-zα-ω])(?: (?:para|con|en|de) (?:los |el )?(?:que|cuales|cual)| hace[n]? que| tal(?:es)? que)?(?: (?:es|sea|se cumple(?: que)?|se tiene(?: que)?|vale))?", before)
     said = re.sub(r"^(?:(?:es|sea|vale|valga) )", "", after)
     rule = _SIGN.get(said) or (re.sub(r"\s+", " ", said) if re.fullmatch(rf"{_REL}\s*[^=<>≤≥]+", said) else f"= {said}" if re.fullmatch(r"-?[\d./]+", said) else "")

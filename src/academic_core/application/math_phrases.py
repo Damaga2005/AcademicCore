@@ -31,13 +31,14 @@ from academic_core.application.math_phrases_many_events import RULES as _MANY_EV
 from academic_core.application.math_phrases_points import RULES as _POINTS
 from academic_core.application.math_phrases_people import RULES as _PEOPLE
 from academic_core.application.math_phrases_production import RULES as _PRODUCTION
+from academic_core.application.math_phrases_school import RULES as _SCHOOL
 from academic_core.application.math_phrases_programming import RULES as _PROGRAMMING
 from academic_core.application.math_phrases_told_problems import RULES as _TOLD
 from academic_core.application.math_phrases_triangles import RULES as _TRIANGLES
 from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
 from academic_core.application.math_phrases_lines import RULES as _LINES
 from academic_core.application.math_phrases_measures import RULES as _MEASURES
-from academic_core.application.math_phrases_numbers import RULES as _NUMBERS
+from academic_core.application.math_phrases_numbers import RULES as _NUMBERS, whole_division
 from academic_core.application.math_phrases_unknown_letter import RULES as _LETTER
 from academic_core.application.math_phrases_vectors import RULES as _VECTORS
 from academic_core.application.math_phrases_word_equations import RULES as _WORD_EQUATIONS
@@ -446,7 +447,7 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_COMPLEX, *_PROGRAMMING, *_PRODUCTION, *_PEOPLE, *_MANY_EVENTS, *_SO_THAT, *_POINTS, *_TOLD, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
+    *_COMPLEX, *_PROGRAMMING, *_PRODUCTION, *_PEOPLE, *_SCHOOL, *_MANY_EVENTS, *_SO_THAT, *_POINTS, *_TOLD, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,
@@ -521,7 +522,8 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"residuo\s*(?:de )?(?P<f>.+?),?\s+en\s+(?:[a-z]\s*=\s*)?(?P<a>\S+)", _residue),
     (r"inverso\s*(?:modular )?(?:de )?(?P<a>\d+)\s*,?\s*\(?(?:modulo|mod)\s*(?P<n>\d+)\)?", _modular("inverso", "Un inverso modular")),
     (r"(?P<a>\d+)\s*\^\s*\(?(?P<e>\d+)\)?\s*\(?(?:modulo|mod)\s*(?P<n>\d+)\)?", _modular("potencia", "Una potencia modular")),
-    (r"(?:resto (?:de )?)?(?P<a>\d+)\s*\(?(?:modulo|mod|entre)\s*(?P<n>\d+)\)?", _modular("potencia", "Un resto")),
+    (r"(?P<a>\d+)\s+entre\s+(?P<b>\d+)", whole_division),
+    (r"(?:resto (?:de )?)?(?P<a>\d+)\s*\(?(?:modulo|mod)\s*(?P<n>\d+)\)?", _modular("potencia", "Un resto")),
     (r"(?:phi|φ|indicatriz|funcion de euler)\s*(?:de )?\(?(?P<n>\d+)\)?", _modular("phi", "La función φ de Euler")),
     (r"(?:el )?(?P<p>\d+(?:\.\d+)?)\s*(?:%|por ciento)\s*(?:de|del)\s+(?P<f>[\d.*/+() -]+)", _percent),
     (r"(?:expande|expandir|desarrolla|desarrollar|multiplica|efectua)\s+(?P<f>[^=]+)", _expand),
