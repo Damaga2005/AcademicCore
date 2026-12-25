@@ -23,6 +23,7 @@ Incluye: Definiciones públicas: Descriptiva, descriptiva, Intervalo, intervalo,
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
@@ -599,6 +600,16 @@ def otra_medida(pide: str, datos, d) -> str:
         return f"raíz {len(x)}.ª de {p} ≈ {v:.10g}" if len(str(p)) < 30 else f"≈ {v:.10g}"
     if pide == "rango":
         return str(max(x) - min(x))
+    if m := re.fullmatch(r"percentil (\d+(?:\.\d+)?)", pide):    # interpolando, como Q1 y Q3; y, si no coincide, el dato que ocupa el lugar p·n/100
+        p = Fraction(m[1])
+        if not 0 < p < 100:
+            raise _error("BAD_INPUT", "el percentil va de 0 a 100, sin llegar a ninguno de los dos")
+        y, k = sorted(x), p * len(x) / 100
+        contando = (y[int(k) - 1] + y[int(k)]) / 2 if k.denominator == 1 else y[int(k)]
+        h = p * (len(x) - 1) / 100
+        i = int(h)
+        entre = y[i] + (h - i) * (y[min(i + 1, len(y) - 1)] - y[i])
+        return str(entre) + ("" if entre == contando else f" interpolando; {contando} si se cuentan los datos sin interpolar")
     if pide == "rango intercuartílico":
         return str(d.q3 - d.q1)
     return ""

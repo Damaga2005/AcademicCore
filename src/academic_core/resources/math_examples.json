@@ -67,7 +67,8 @@
   ["Qué porcentaje es", {"calculo": "parte", "parte": 20, "total": 80}],
   ["Un reparto", {"calculo": "reparto", "total": 1000, "partes": [2, 3, 5], "inverso": false}],
   ["Lo que se duplica", {"calculo": "crecimiento", "inicial": 1000, "factor": 2, "cada": 3, "tiempo": 12}],
-  ["Cuánto tarda en llegar", {"calculo": "crecimiento", "inicial": 1000, "factor": 2, "cada": 3, "final": 10000}]
+  ["Cuánto tarda en llegar", {"calculo": "crecimiento", "inicial": 1000, "factor": 2, "cada": 3, "final": 10000}],
+  ["Enfriamiento de Newton", {"calculo": "enfriamiento", "inicial": 90, "ambiente": 20, "momento": 10, "temperatura": 60, "tiempo": 20}]
  ],
 "impuestos": [
   ["Ejemplo", {"base": 30000, "tramos": [[12450, 19], [20200, 24], [35200, 30], [null, 37]]}]
@@ -427,7 +428,8 @@
   ["Euler y Cauchy", {"calculo": "euler_cauchy", "ecuacion": "t^2*y''-2*t*y'+2*y=0"}],
   ["Wronskiano", {"calculo": "wronskiano", "funciones": ["exp(t)", "exp(2*t)"]}],
   ["Iteraciones de Picard", {"calculo": "picard", "F": "y", "t0": "0", "y0": "1", "iteraciones": 3}],
-  ["Ecuación integral de Volterra", {"calculo": "volterra", "f": "1", "k": "1"}]
+  ["Ecuación integral de Volterra", {"calculo": "volterra", "f": "1", "k": "1"}],
+  ["Sistema con x e y", {"calculo": "sistema", "A": [[1, 2], [2, 1]], "letras": ["x", "y"]}]
  ],
 "laplace": [
   ["Transformada", "t*u(t-1)"],
@@ -645,7 +647,11 @@
   ["Progresión aritmética", {"calculo": "progresion", "tipo": "aritmetica", "a1": 2, "d": 3, "n": 10}],
   ["Progresión geométrica por dos términos", {"calculo": "progresion", "tipo": "geometrica", "lugar": 2, "termino": 6, "lugar2": 5, "termino2": 162, "n": 8}],
   ["Término general", {"calculo": "termino_general", "terminos": [2, 5, 10, 17, 26]}],
-  ["Fórmula de una recurrencia", {"calculo": "recurrencia_general", "coeficientes": [1, 1], "constante": 0, "iniciales": [0, 1], "desde": 0}]
+  ["Fórmula de una recurrencia", {"calculo": "recurrencia_general", "coeficientes": [1, 1], "constante": 0, "iniciales": [0, 1], "desde": 0}],
+  ["Forma normal", {"calculo": "forma_normal", "formula": "p -> (q y r)", "forma": "conjuntiva"}],
+  ["Negar una fórmula", {"calculo": "negacion", "formula": "p -> q"}],
+  ["Negar «para todo x existe y»", {"calculo": "cuantificador", "cuantificadores": [["∀", "x"], ["∃", "y"]], "matriz": "x < y"}],
+  ["¿Es de equivalencia?", {"calculo": "relacion", "parejas": [[1, 1], [2, 2], [3, 3], [1, 2], [2, 1]], "conjunto": [1, 2, 3]}]
  ],
 "modular": [
   ["Inverso", {"calculo": "inverso", "a": 3, "n": 11}],
@@ -661,7 +667,8 @@
   ["Cambio de base", {"calculo": "base", "n": 255, "desde": 10, "base": 2}],
   ["Divisores", {"calculo": "divisores", "n": 36}],
   ["Primos hasta", {"calculo": "primos", "n": 30}],
-  ["Ecuación con enteros", {"calculo": "diofantica", "a": 2, "b": 3, "c": 7}]
+  ["Ecuación con enteros", {"calculo": "diofantica", "a": 2, "b": 3, "c": 7}],
+  ["Cuentas en binario", {"calculo": "cuenta", "a": "1011", "signo": "+", "b": "110", "base": 2}]
  ],
 "codigos": [
   ["Cifrado César", {"calculo": "cesar", "texto": "HOLA", "k": 3}],
@@ -691,7 +698,8 @@
   ["Divergencia", {"calculo": "divergencia", "p": ["1/2", "1/2"], "q": ["1/4", "3/4"]}],
   ["Desigualdad de Kraft", {"calculo": "kraft", "longitudes": [2, 2, 2, 2]}],
   ["Capacidad de un canal", {"calculo": "capacidad", "tipo": "BSC", "param": "0.1"}],
-  ["Coste de una clave", {"calculo": "clave", "bits": 128, "tasa": "1e9"}]
+  ["Coste de una clave", {"calculo": "clave", "bits": 128, "tasa": "1e9"}],
+  ["Capacidad con ruido (Shannon)", {"calculo": "capacidad", "tipo": "hartley", "param": ["3000", "30"]}]
  ],
 "huffman": [
   ["Ejemplo", {"probabilidades": {"a": "1/2", "b": "1/4", "c": "1/4"}}]
@@ -702,7 +710,11 @@
   ["Camino más corto (Dijkstra)", {"calculo": "dijkstra", "origen": "A", "aristas": [["A", "B", 4], ["A", "C", 2], ["C", "B", 1], ["B", "D", 5]]}],
   ["Árbol mínimo (Kruskal)", {"calculo": "kruskal", "aristas": [["A", "B", 4], ["A", "C", 2], ["C", "B", 1], ["B", "D", 5]]}],
   ["Orden topológico", {"calculo": "topologico", "dirigido": true, "aristas": [["a", "b"], ["b", "c"], ["a", "c"]]}],
-  ["Componentes", {"calculo": "componentes", "aristas": [["a", "b"], ["c", "d"]]}]
+  ["Componentes", {"calculo": "componentes", "aristas": [["a", "b"], ["c", "d"]]}],
+  ["Camino de un punto a otro", {"calculo": "dijkstra", "origen": "A", "destino": "D", "aristas": [["A", "B", 1], ["B", "C", 2], ["C", "D", 3], ["A", "D", 10]]}],
+  ["¿Es euleriano?", {"calculo": "euler", "aristas": [["a", "b"], ["b", "c"], ["c", "a"]]}],
+  ["¿Es bipartito?", {"calculo": "bipartito", "aristas": [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"]]}],
+  ["Grados", {"calculo": "grados", "aristas": [["a", "b"], ["b", "c"], ["c", "a"], ["c", "d"]]}]
  ],
 "demuestra": [
   ["Punto fijo", {"calculo": "punto_fijo", "expr": "x/2"}],

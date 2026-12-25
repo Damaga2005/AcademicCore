@@ -269,7 +269,7 @@ def said(text: str) -> str:
     if not t:
         return ""
     t = t[:-1] if t.endswith(".") and not t.endswith("..") else t
-    return t[0].upper() + t[1:] if re.match(r"(?:[a-zà-ÿ]{3,}|se|el|la|lo|al|un|en|no|es|si)[ ,:]", t) and not re.match(r"(?:sin|sen|cos|tan|exp|det|lim|ln) ", t) else t
+    return t[0].upper() + t[1:] if re.match(r"(?:[a-zà-ÿ]{3,}|se|el|la|lo|al|un|en|no|ni|es|si|sí)[ ,:]|sí$", t) and not re.match(r"(?:sin|sen|cos|tan|exp|det|lim|ln) ", t) else t
 
 
 #: Cómo cuenta el motor una ecuación por dentro. Sobra cuando está el camino escrito como en clase.

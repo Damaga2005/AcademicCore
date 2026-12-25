@@ -80,7 +80,7 @@ def _confidence(g: dict) -> list[Guess]:
 
 def _die(g: dict) -> list[Guess]:
     faces = int(g["c"]) if g.get("c") else 6
-    return [Guess("variable_aleatoria", {"dist": "uniforme_discreta", "parametros": {"a": 1, "b": faces}, "suceso": f"P(X={faces})"}, f"La media y la varianza de un dado de {faces} caras")]
+    return [Guess("variable_aleatoria", {"dist": "uniforme_discreta", "parametros": {"a": 1, "b": faces}}, f"La media y la varianza de un dado de {faces} caras")]
 
 
 def _poles(g: dict) -> list[Guess]:

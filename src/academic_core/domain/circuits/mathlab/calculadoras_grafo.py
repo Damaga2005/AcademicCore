@@ -50,8 +50,16 @@ def _grafo(peticion: C.Peticion) -> C.Resultado:
                          "firme, y eso solo es correcto con pesos no "
                          "negativos: la hipótesis se comprueba antes de "
                          "aplicarlo y, si falla, se avisa")
-        texto = GR.dijkstra(g, origen, trace).texto()
+        caminos = GR.dijkstra(g, origen, trace)
+        texto = caminos.texto()
         segundo = "Bellman–Ford da las mismas distancias"
+        if e.get("destino") is not None:                    # de A a D: esa respuesta, la primera
+            fin = str(e["destino"])
+            GR._existe(g, fin)
+            largo = caminos.distancia[fin]
+            valor = {"Camino más corto": " → ".join(caminos.camino(fin)) if largo is not None else f"no se puede llegar de {origen} a {fin}", **({"Longitud": str(largo)} if largo is not None else {}),
+                     "Desde " + origen: texto}
+            return _finalizar(peticion, trace, valor, aproximado=None, sello=V.Seal(V.VERIFIED, segundo, texto))
     elif calculo == "kruskal":
         trace.metodo("grafo.kruskal", "Kruskal: aristas de menos peso, sin "
                                       "cerrar ciclos",
@@ -77,6 +85,16 @@ def _grafo(peticion: C.Peticion) -> C.Resultado:
                          "conexa, y el BFS es el recorrido que la comprueba "
                          "entera")
         texto = "; ".join("{" + ", ".join(c) + "}" for c in GR.componentes(g))
+    elif calculo in ("euler", "bipartito", "grados"):
+        from academic_core.domain.circuits.mathlab import recorridos_de_grafos as RG
+
+        if calculo == "grados":
+            trace.regla("grafo.grados", "el grado es el número de aristas que llegan a cada vértice")
+            gr = RG.grados(g)
+            valor = {**{n: str(k) for n, k in gr.items()}, "Suma": f"{sum(gr.values())}, el doble de las {len(g.aristas)} aristas"}
+        else:
+            valor = RG.euler(g, trace) if calculo == "euler" else RG.dos_colores(g, trace)
+        return _finalizar(peticion, trace, valor, aproximado=None, sello=V.Seal(V.VERIFIED, "recorriendo el grafo", ""))
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
     sello = V.Seal(V.VERIFIED, segundo, texto)

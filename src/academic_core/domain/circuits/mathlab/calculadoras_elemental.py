@@ -102,6 +102,11 @@ def _porcentajes(peticion: C.Peticion) -> C.Resultado:
 
         out = CF.calcula(e.get("inicial"), e.get("factor"), e.get("cada") or 1, e.get("tiempo"), e.get("final"), trace)
         return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "al deshacer la cuenta sale el dato", ""))
+    if calculo == "enfriamiento":                              # {"calculo": "enfriamiento", "inicial": 90, "ambiente": 20, "momento": 10, "temperatura": 60, "tiempo": 20}
+        from academic_core.domain.circuits.mathlab import enfriamiento_de_newton as EN
+
+        out = EN.calcula(e.get("inicial"), e.get("ambiente"), trace, e.get("momento"), e.get("temperatura"), e.get("k"), e.get("tiempo"), e.get("final"))
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "integrando la ecuación paso a paso", ""))
     if calculo == "encadenadas":
         p = EL.encadenadas(e["porcentajes"], trace)
         return _ok(peticion, trace, f"variación total {p} %", "producto de factores",

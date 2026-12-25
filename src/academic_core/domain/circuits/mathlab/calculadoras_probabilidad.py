@@ -844,7 +844,7 @@ def _regresion(peticion: C.Peticion) -> C.Resultado:
               "residuos": [str(v) for v in r.residuos],
               "covarianza (n)": str(r.sxy / len(xs)), "covarianza (n − 1)": str(r.sxy / (len(xs) - 1))}
     if e.get("pide"):                                       # lo que se ha pedido, lo primero
-        exacto = dict(sorted(exacto.items(), key=lambda kv: not kv[0].startswith(str(e["pide"]))))
+        exacto = dict(sorted(exacto.items(), key=lambda kv: (kv[0] != str(e["pide"]), not kv[0].startswith(str(e["pide"])))))
     return _ok(peticion, trace, exacto, "Xᵀe = 0 y Σe² = Syy(1 − r²) exactos", r.texto(),
                grafica=grafica)
 

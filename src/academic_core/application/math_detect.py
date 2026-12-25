@@ -16,6 +16,8 @@ from academic_core.application.math_phrases_discrete_tools import tools
 from academic_core.application.math_phrases_money import money
 from academic_core.application.math_phrases_physics import physics
 from academic_core.application.math_phrases_subspaces import subspaces
+from academic_core.application.math_phrases_equations_of_change import equations_of_change
+from academic_core.application.math_phrases_logic_and_graphs import logic_and_graphs
 from academic_core.application.math_phrases_statistics import statistics
 from academic_core.application.math_phrases_matrices import named_matrices
 from academic_core.application.math_phrases_named_geometry import named_objects
@@ -183,8 +185,10 @@ def _limit(t: str) -> list[Guess]:
         var, point, side, expr = m[1], m[2], m[3], m[4]
     else:
         m = re.search(r"(?:lim\w*|l[ií]m\w*)\s+(?:de |del )?(.+?)[\s,]+(?:cuando|si|en|para|con)\s+(?:([a-z])\s*(?:→|tiende a|=)\s*)?([-+]?[\w./∞]+)(\s*\^?\s*[+-])?(\s+por la (?:derecha|izquierda))?\s*$", t, re.IGNORECASE)
-        if not m:
-            return []
+        if not m:                                            # lim (1+1/n)^n: una sucesión, n → ∞
+            m = re.fullmatch(r"\s*l[ií]m(?:ite)?\s+(?:de )?(.+)", t, re.IGNORECASE)
+            expr = _expression(m[1]) if m else ""
+            return [Guess("limite", {"expr": expr, "var": "n", "punto": "oo"}, "El límite de una sucesión")] if m and _letters(expr) == ["n"] else []
         expr, var, point, side = m[1], m[2], m[3], m[4] or ({"derecha": "+", "izquierda": "-"}[m[5].split()[-1].lower()] if m[5] else None)
     expr = _expression(expr)
     entry = {"expr": expr, "var": var or _variable(expr), "punto": _bound(point)}
@@ -287,7 +291,7 @@ def _worded(t: str, low: str) -> list[Guess]:
     """Las que se piden por su nombre: «taylor de e^x», «factoriza x²−1»."""
     out = []
     names = r"(?:polinomio de |serie de |desarrollo de |transformada de |la |el )*"
-    after = re.compile(rf"^{names}(?P<w>\w+)(?: z)?\s*(?:de |del |en |a )?(?P<rest>.+)$", re.IGNORECASE)
+    after = re.compile(rf"^{names}(?P<w>\w+)(?: z(?= de | del ))?\s*(?:de |del |en |a )?(?P<rest>.+)$", re.IGNORECASE)
     m = after.match(t)
     if not m:
         return out
@@ -433,8 +437,9 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         return found
     if re.fullmatch(r"\s*[^\W\d_]\s*=\s*[\[({]\s*-?\d+(?:\s*,\s*-?\d+)+\s*[\])}]\s*", raw):      # A = [2,3]: un dato suelto, no 2,3 con decimales
         return []
-    if found := sets(raw, clean) or tools(raw, clean) or statistics(raw, clean) or money(raw, clean) or physics(raw, clean) or subspaces(raw, clean) or _locus(raw):
+    if found := sets(raw, clean) or tools(raw, clean) or logic_and_graphs(raw, clean) or statistics(raw, clean) or money(raw, clean) or equations_of_change(raw, clean) or physics(raw, clean) or subspaces(raw, clean) or _locus(raw):
         return found
+    raw = re.sub(r"^\s*(?:resuelve |resolver |soluciona |integra )?(?:la )?(?:ecuaci[oó]n (?:diferencial )?(?:exacta|homog[eé]nea|lineal|separable|de variables separadas)|(?:un |el )?factor integrante (?:de|para))\s*:?\s*(?=.*(?:\bd[a-z]\b|['′]))", "", raw, flags=re.IGNORECASE)
     t = asked(clean(raw))
     if "'" in t or "′" in t or "d" in t and "/d" in t:       # «resuelve por Laplace y″ + y = 0…»: se resuelve igual
         head = re.match(r"(?:resuelve |resolver |soluciona )?(?:(?:por|con|mediante|usando|aplicando) (?:la )?(?:transformada de )?(?:laplace|separacion de variables|variables separables|factor integrante|variacion de (?:parametros|constantes)))\s*,?\s*(?:la )?(?:ecuacion(?: diferencial)?|edo)?\s*:?\s*", plain(t))

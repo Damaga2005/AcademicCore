@@ -244,6 +244,13 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "sistema":
         r = edo_sistemas.sistema(dato("A", "matriz"), e.get("x0"), e.get("f"), t, trace)
         texto = r.texto()
+        if e.get("letras") and not e.get("f"):              # {"calculo": "sistema", "A": [[1, 2], [2, 1]], "letras": ["x", "y"]}: cada incógnita por su nombre
+            from academic_core.domain.circuits.mathlab import solucion_general_de_un_sistema
+
+            letras = [str(v) for v in e["letras"]]
+            cada = {f"{v}({t})": s for v, s in zip(letras, r.solucion, strict=True)} if r.solucion is not None else solucion_general_de_un_sistema.escribe(e["A"], r.exponencial, letras, t, trace)
+            matriz = texto.split("]", 1)[0].removeprefix("e^(At) = ") + "]"
+            texto = cada | ({"Tipo": r.fases} if r.fases else {}) | {"Autovalores": r.autovalores, "e^(At)": matriz}
         if r.n == 2:
             import math as _m
 
@@ -303,7 +310,7 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
         if nombre != "y":
             edo_pasos.renombra(trace, nombre)
         texto = letra_de_la_funcion.cambia(texto, "y", nombre).replace(f"{nombre}(t) =", f"{nombre}({t}) =").replace("(t ≥ 0)", f"({t} ≥ 0)")
-    r = _ml8_cierre(peticion, trace, texto.replace("+ -", "- "), grafica=grafica)
+    r = _ml8_cierre(peticion, trace, texto.replace("+ -", "- ") if isinstance(texto, str) else texto, grafica=grafica)
     return dataclasses.replace(r, avisos=(*r.avisos, *_no_nulos(texto, t))) if calculo in ("general", "pvi", "primer_orden") else r
 
 
@@ -521,8 +528,9 @@ def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
 
         senal = str(dato("x", "f", "expr"))
         if "var" not in e:                                  # «e^(−x²)»: sin t, la variable es la x, no un número fijo
-            letras = set(re.findall(r"(?<![a-zA-Z])[a-z](?![a-zA-Z(])", senal))
-            t = next((v for v in "xyz" if v in letras), t) if t not in letras else t
+            letras = set(re.findall(r"(?<![a-zA-Z])[a-z](?![a-zA-Z(])", senal)) - {"e", "i", "j"}
+            if t not in letras:
+                t = next((v for v in "xyz" if v in letras), min(letras) if len(letras) == 1 and min(letras) in "suvwrpq" else t)
         tabla = _espectro_de_tabla(senal, t)
         try:
             r = FO.transformada(senal, t, trace)

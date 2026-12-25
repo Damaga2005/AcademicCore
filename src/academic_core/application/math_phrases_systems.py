@@ -16,7 +16,7 @@ _START = re.compile(r"([a-z])\s*\(\s*0\s*\)\s*=\s*([-+]?[\d./]+)")
 
 def ode_system(text: str) -> list[Guess]:
     """Nada si alguna parte no se entiende, si no es lineal, si lleva un término sin incógnita o si faltan datos iniciales."""
-    text = re.sub(r"^\s*(?:resuelve|resolver|solucion\w* de|solución de)\s+(?:el sistema\s*:?\s*)?", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^\s*(?:(?:resuelve|resolver|solucion\w* de|solución de)\s+)?(?:(?:el )?sistema\s*(?:de (?:ecuaciones diferenciales|edos?))?\s*:?\s*)?", "", text, flags=re.IGNORECASE)
     parts = [p.strip() for p in re.split(r"[;\n]|,(?![^()]*\))|\s(?:con|y)\s+(?=[a-z]\s*(?:'|′|\(\s*0))", text) if p.strip()]
     rows, start = {}, {}
     for part in parts:
@@ -41,7 +41,7 @@ def ode_system(text: str) -> list[Guess]:
         if any(len(mono) != 1 or mono[0][1] != 1 for mono, c in poly.items() if c):
             return []
         matrix.append([str(poly.get(((v, 1),), 0)) for v in names])
-    entry = {"calculo": "sistema", "A": matrix} | ({"x0": [start[v] for v in names]} if start else {})
+    entry = {"calculo": "sistema", "A": matrix, "letras": names} | ({"x0": [start[v] for v in names]} if start else {})
     return [Guess("edo", entry, f"Un sistema lineal de ecuaciones diferenciales, con las incógnitas en el orden {', '.join(names)}")]
 
 

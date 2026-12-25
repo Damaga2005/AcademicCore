@@ -109,6 +109,8 @@ def _geometric(g: dict) -> list[Guess]:
 
 def _complex_equation(g: dict) -> list[Guess]:
     f = body(g["f"])
+    if re.search(r"\^\s*(?:\([^()]*z|-?\d*\s*\*?\s*z)", f) and not re.search(r"(?<![a-z])i(?![a-z])", f):      # 2^(z+1) = 16: una ecuación con números reales y la letra z
+        return [Guess("resolver", f if "=" in f else f"{f} = 0", "Una ecuación")]
     return [Guess("complejo", {"calculo": "ecuacion", "ecuacion": f if "=" in f else f"{f} = 0"}, "Todas las soluciones, también las complejas")]
 
 
@@ -366,6 +368,7 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:suma\s+(?:de )?|(?:¿\s*)?cuanto (?:suman|vale la suma de|es la suma de)\s+)(?:los |las )?(?:primeros |primeras )?(?P<n>n|\d+)\s+(?:primeros |primeras )?(?:numeros )(?P<what>pares|impares|naturales|enteros|cuadrados)?", _first_numbers),
     (r"(?:suma de (?:la |una )?)?(?:serie|progresion) geometrica\s+(?:infinita )?(?:de |con )?(?:primer termino (?P<a>[^ ]+) y )?razon\s+(?P<r>[^ ]+)", _geometric),
     (r"(?:resuelve |raices (?:complejas )?de |soluciones (?:complejas )?de )?(?P<f>(?=[^a-y]*z)[^a-y<>]+=[^a-y<>]+)", _complex_equation),
+    (r"(?:logaritmo(?: (?:neperiano|natural|principal))?|log|ln)\s+(?:principal )?(?:de |del numero )?(?P<f>[^=<>]+?)\s+(?:complejo|en (?:los )?complejos|en c)", lambda g: [Guess("complejo", f"ln({body(g['f'])})", "El logaritmo principal de un número complejo")]),
     (r"(?:raices|soluciones) complejas\s+(?:de |del )?(?:la ecuacion |el polinomio |polinomio )?(?P<f>[^<>]+)", _complex_equation),
     (r"(?:resuelve |soluciones de |raices de )?(?P<f>[^<>]+?)\s+en (?:los (?:numeros )?complejos|c|ℂ)", _complex_equation),
     (r"(?:(?:la )?serie |(?:el )?polinomio |(?:el )?desarrollo )?(?:de )?(?:taylor|maclaurin)\s+(?:de )?(?P<f>[^=]+?)\s+(?:en (?:x\s*=\s*)?(?P<c>N)\s+)?hasta\s+(?:(?:el )?(?:orden|grado)\s+|x\s*\^\s*)(?P<n>\d+)", _taylor),

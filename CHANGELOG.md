@@ -2,6 +2,13 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- La ley de enfriamiento de Newton contada con palabras: la temperatura en un momento o cuánto se tarda en llegar a una (`enfriamiento_de_newton.py`). Poblaciones y precios que cambian un tanto por ciento cada año.
+- Los sistemas x′ = x + 2y, y′ = 2x + y dan primero cada incógnita, x(t) = C₁·e^(3t) + C₂·e^(−t), y luego la matriz (`solucion_general_de_un_sistema.py`). Se entienden «ecuación exacta…», «factor integrante de…», «teorema de Green con P = −y, Q = x en el círculo unidad» y «lim (1+1/n)^n».
+- Pedir a los números complejos un cálculo que no existe devolvía el mismo número como si fuera la respuesta; ahora se rechaza. La negación de «para todo x existe y…» se comprueba caso a caso, y varios datos de grafos y lógica tenían en pantalla el nombre de otro.
+- Lógica: si dos fórmulas son equivalentes, su forma normal conjuntiva o disyuntiva, y negar una fórmula o una frase como «para todo x existe y tal que x<y» (`formas_normales_logica.py`). Relaciones dadas por sus parejas: qué propiedades cumplen, con la pareja que falla, y sus clases (`relaciones_binarias.py`).
+- Grafos escritos como «AB=1, BC=2»: camino más corto de un punto a otro, árbol mínimo, grados, si es euleriano (con el recorrido) o bipartito (`recorridos_de_grafos.py`). Cuentas en binario, octal o hexadecimal cifra a cifra (`cuentas_en_otra_base.py`).
+- Por escrito se entienden también la entropía, la capacidad de un canal, la última cifra de una potencia, el teorema chino, la correlación, los percentiles de unos datos, la bondad de ajuste y «al menos un 6 en 4 tiradas» (`math_phrases_logic_and_graphs.py`).
+- Con otra letra (t, z, s, u) sale lo mismo que con x: «factoriza z²−1» perdía la z, 2^(z+1) = 16 se rechazaba, la transformada de Fourier fallaba con s o u, y las asíntotas y las discontinuidades decían siempre «x = …» (`tests/test_math_phrases_otra_letra.py`).
 - «¿Es continua |x| en 0?», «¿es derivable…?»: contesta en ese punto y dice por qué (`continuidad_en_un_punto.py`). Aproximar √4,1 o ln 1,05 con la diferencial, con el error de verdad y su cota (`aproximacion_diferencial.py`). «Calcular», «determina», «obtén» o «¿cuál es…?» piden lo mismo que «calcula».
 - Un recuento demasiado grande para escribirlo entero (34650, 13983816) se comprueba añadiendo los elementos de uno en uno; antes salía como «valor aproximado» siendo exacto.
 - **Corregido, y era grave:** la transformada de Fourier de e^(−x²) trataba la x como un número fijo y daba por comprobado un resultado falso; con t salía bien. Las reglas del trapecio y de Simpson fallaban con el intervalo entre corchetes.

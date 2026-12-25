@@ -86,6 +86,26 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace,
                    "equivalentes" if r["equivalentes"] else "NO equivalentes",
                    "equivalencia por tablas", "")
+    if calculo in ("forma_normal", "negacion"):
+        # {"calculo": "forma_normal", "formula": "p -> (q y r)", "forma": "conjuntiva"} · {"calculo": "negacion", "formula": "p -> q"}
+        from academic_core.domain.circuits.mathlab import formas_normales_logica as FN
+
+        f = str(e.get("formula") or "")
+        valor = {"Negación": FN.negar(f, trace)} if calculo == "negacion" else FN.forma_normal(f, str(e.get("forma", "conjuntiva")), trace)
+        return _ok(peticion, trace, valor, "misma tabla de verdad, caso a caso", "")
+    if calculo == "cuantificador" and e.get("cuantificadores"):
+        # {"calculo": "cuantificador", "cuantificadores": [["∀", "x"], ["∃", "y"]], "matriz": "x < y"}
+        from academic_core.domain.circuits.mathlab import formas_normales_logica as FN
+
+        return _ok(peticion, trace, FN.niega_cuantificadores(list(e["cuantificadores"]), str(e.get("matriz") or ""), trace), "cada comparación verdadera o falsa, caso a caso", "")
+    if calculo == "relacion":
+        # {"calculo": "relacion", "parejas": [[1, 1], [2, 2], [1, 2], [2, 1]], "conjunto": [1, 2]}
+        from academic_core.domain.circuits.mathlab import relaciones_binarias
+
+        valor = relaciones_binarias.estudia(list(e.get("parejas") or []), e.get("conjunto"), trace)
+        if e.get("pide") in valor:                          # «¿es transitiva?»: eso, lo primero
+            valor = {e["pide"]: valor[e["pide"]]} | valor
+        return _ok(peticion, trace, valor, "pareja a pareja y con la tabla de ceros y unos", "")
     if calculo == "cuantificador":
         r = logica_proposicional.negar_cuantificador(e.get("cuant", "forall"), e.get("var", "x"),
                                   e.get("matriz", "P(x)"), trace)
@@ -380,7 +400,7 @@ def _informacion(peticion: C.Peticion) -> C.Resultado:
                    "desigualdad de Kraft", f"K = {float(r['K']):.6g}")
     if calculo == "capacidad":
         r = N.capacidad(e.get("tipo", "BSC"), e.get("param", "0.1"), trace)
-        return _ok(peticion, trace, f"C = {r['C']:.6g}",
+        return _ok(peticion, trace, f"C = {r['C']:.6g}" + (" bits/s" if e.get("tipo") == "hartley" else ""),
                    "capacidad de canal", f"C = {r['C']:.6g}")
     if calculo == "huffman_check":
         from academic_core.domain.circuits.mathlab import grafos as G

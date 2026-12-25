@@ -77,6 +77,7 @@ def _recurrence(g: dict) -> list[Guess]:
     from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 
     text, name = re.sub(r"\s+", "", g["f"]), g["name"]
+    text = re.sub(rf"(?<=[,;yecn]){re.escape(name)}(\d+)(?==)", rf"{name}_\1", text)         # «a0 = 0» es a₀
     index = rf"(?<![^\W\d_]){re.escape(name)}(?:_?\{{([^{{}}]+)\}}|_?\(([^()]+)\)|_(\w+))"
     parts = [p for p in re.split(r",|;|(?<=[\d)}])(?:y|e|con)(?=[a-zA-Z][_({])", text) if p]
     law, starts = None, {}
@@ -269,7 +270,7 @@ RULES = (
     (r"(?:probabilidad de )?(?:sacar|obtener|que salgan)\s+(?P<k>\w+)\s+(?P<what>\w+)\s+(?:de|en|con)\s+una baraja(?: (?:espanola|(?P<fifty>francesa|inglesa)))?(?: de (?P<deck>\d+)(?: cartas)?)?(?:\s+(?:al (?:sacar|coger)|sacando|cogiendo|en|con)\s+(?P<n>\w+)\s+(?:cartas|extracciones))?", _cards),
     (r"(?P<f>[^=<>]+=\s*-?\d+)\s*,?\s*(?:en|con|,)\s*(?:los |numeros |soluciones )*(?:enteros|enteras|z|ℤ)", _diophantine),
     (r"(?:ecuacion diofantica|soluciones enteras (?:de|para)|resuelve en (?:los )?enteros)\s+(?P<f>[^=<>]+=\s*-?\d+)", _diophantine),
-    (r"(?:resuelve |sistema de congruencias |congruencias? )*(?P<f>\d*\s*\*?\s*[a-z]\s*(?:≡|=|es congruente con)\s*-?\d+\s*,?\s*\(?\s*mod.*)", _congruences),
+    (r"(?:resuelve |sistema de congruencias |congruencias? |(?:el )?teorema chino del? restos? |(?:con|para|de|a|:) )*(?P<f>\d*\s*\*?\s*[a-z]\s*(?:≡|=|es congruente con)\s*-?\d+\s*,?\s*\(?\s*mod.*)", _congruences),
     (r"(?:convierte |pasa )?(?:el (?:numero )?)?(?P<n>(?:0[bx])?[0-9a-f]+)\s+(?:a|en)\s+decimal", _to_decimal),
     (r"(?P<a>-\s*\d+)\s*\(?(?:modulo|mod)\s*(?P<n>\d+)\)?", lambda g: [Guess("modular", {"calculo": "potencia", "a": int(g["a"].replace(" ", "")), "e": 1, "n": int(g["n"])}, "Un resto")]),
     (r"(?:la )?(?:funcion )?(?:phi|φ|indicatriz)?\s*(?:de )?euler\s*(?:phi )?(?:de )?\(?(?P<n>\d+)\)?", lambda g: [Guess("modular", {"calculo": "phi", "n": int(g["n"])}, "La función φ de Euler")]),

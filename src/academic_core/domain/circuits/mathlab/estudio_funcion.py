@@ -239,7 +239,7 @@ def estudiar(e: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
                 continue
             if lim.valor in ("+∞", "−∞") and en_periodo(punto.x):
                 vistos.add(round(punto.x, 9))
-                est.asintotas.append(f"vertical x = {_texto_punto(punto)} "
+                est.asintotas.append(f"vertical {var} = {_texto_punto(punto)} "
                                      f"(por la {'derecha' if lado == '+' else 'izquierda'} "
                                      f"→ {lim.valor})")
     # horizontal / oblique (una periódica no constante no tiene: oscila sin límite; una recta tampoco: es ella misma)

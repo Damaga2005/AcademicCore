@@ -888,6 +888,11 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
         elif calculo == "chino":
             r = Z.teorema_chino(e["restos"], e["modulos"], trace)
             valor, texto = r.resto, r.texto()
+        elif calculo == "cuenta":
+            # {"calculo": "cuenta", "a": "1011", "signo": "+", "b": "110", "base": 2}
+            from academic_core.domain.circuits.mathlab import cuentas_en_otra_base
+
+            texto = cuentas_en_otra_base.cuenta(str(e["a"]), str(e["signo"]), str(e["b"]), int(e.get("base", 2)), trace)
         elif calculo == "diofantica":
             from academic_core.domain.circuits.mathlab import diofantica
 

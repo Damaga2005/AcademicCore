@@ -21,6 +21,9 @@ WORDS = {
 OF = {
     ("evaluar", "numero"): "Número", ("evaluar", "numeros"): "Números", ("estadistica", "pesos"): "Peso de cada dato", ("estadistica", "frecuencias"): "Veces que sale cada dato", ("porcentajes", "parte"): "La parte", ("porcentajes", "total"): "El total",
     ("resolver", "desde"): "Entre", ("resolver", "hasta"): "Y", ("vectores", "coeficientes"): "Número delante de cada vector", ("geometria", "D"): "Punto D", ("geometria", "O"): "Centro", ("geometria", "radio"): "Radio", ("geometria", "foco"): "Foco", ("geometria", "directriz"): "Directriz",
+    ("discreta", "cuantificadores"): "Para todo (∀) y existe (∃), en orden", ("discreta", "matriz"): "Lo que se afirma", ("discreta", "parejas"): "Parejas", ("discreta", "conjunto"): "Conjunto", ("discreta", "forma"): "Forma normal", ("discreta", "sistema"): "Monedas que hay",
+    ("grafo", "origen"): "Desde el punto", ("grafo", "destino"): "Hasta el punto", ("modular", "signo"): "Cuenta", ("aproximar", "con"): "Aproximar con", ("vae", "x_rec"): "Reconstrucción", ("ml_avanzado", "x_rec"): "Reconstrucción",
+    ("porcentajes", "inicial"): "Al principio", ("porcentajes", "ambiente"): "Temperatura del ambiente", ("porcentajes", "momento"): "En el momento", ("porcentajes", "temperatura"): "Está a", ("porcentajes", "tiempo"): "Tiempo por el que se pregunta", ("edo", "letras"): "Nombre de cada incógnita",
     ("lineal", "t"): "Número o letra que multiplica a A",
     ("vectorial", "r"): "Curva, por componentes", ("vectorial", "t0"): "En el punto", ("geometria", "m"): "Pendiente",
     ("discreta", "a1"): "Primer término", ("discreta", "d"): "Diferencia", ("discreta", "razon"): "Razón", ("discreta", "lugar"): "Lugar del término dado", ("discreta", "termino"): "Término dado", ("discreta", "lugar2"): "Lugar del otro término", ("discreta", "termino2"): "El otro término",

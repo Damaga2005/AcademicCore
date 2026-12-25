@@ -106,6 +106,8 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import numeros_complejos_base
 
     entrada = peticion.entrada
+    if isinstance(entrada, dict) and entrada.get("calculo") not in (None, "", "ecuacion", "lugar_geometrico", "raices", "operar"):
+        raise C.error("BAD_INPUT", f"cálculo desconocido «{entrada['calculo']}»: los complejos se operan escribiendo la cuenta, por ejemplo ln(-1)")
     if isinstance(entrada, dict) and entrada.get("calculo") == "ecuacion":
         return _ecuacion_compleja(peticion, entrada)
     if isinstance(entrada, dict) and (entrada.get("calculo") == "lugar_geometrico" or entrada.get("ecuacion") or "=" in str(entrada.get("expr", "")) or "=" in str(entrada.get("z", ""))):
