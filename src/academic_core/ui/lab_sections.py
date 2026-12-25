@@ -76,6 +76,7 @@ def _circuits() -> list[Section]:
     out += [Section(f"curves/{k}", t, "Dispositivos", "engineering/devices", (("curves", "setMode", k),)) for k, t in device_curves.MODES]
     out += [Section("control/states", "Variables de estado", "Control", "engineering/control", (("loop", "go", "states"),), "colocar polos, observador, lqr, controlabilidad, observabilidad, espacio de estados")]
     out += [Section("control/measured", "Modelo a partir de una medida", "Control", "engineering/control", (("loop", "go", "measured"),), "identificar sistema respuesta escalón constante de tiempo retardo curva de reacción ziegler-nichols función de transferencia csv")]
+    out += [Section("control/around", "Linealizar", "Control", "engineering/control", (("loop", "go", "around"),), "sistema no lineal punto de trabajo equilibrio jacobiano taylor péndulo depósito pequeña señal modelo lineal")]
     out += [Section("power/cable", "Elegir un cable", "Energía y tecnología", "engineering/power", (("cable", "go", "cable"),), "sección conductor caída de tensión rebt baja tensión línea eléctrica cobre aluminio cortocircuito intensidad admisible")]
     return out + [Section(f"filters/{k}", t, "Analógico y filtros", "engineering/analog", (("filters", "setMode", k),), "filtro sallen-key") for k, t in filter_design.MODES]
 

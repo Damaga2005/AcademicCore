@@ -65,6 +65,12 @@ def _identify(b, v: dict) -> LabNote:
                    remarks=tuple(v["notes"]), pictures=_plot(b, v))
 
 
+def _linearize(b, v: dict) -> LabNote:
+    known = (("Punto de trabajo", v["point"]),) if v["point"] else ()
+    return LabNote("Linealización", "Control", data=(("El sistema", v["text"].replace("\n", "; ")), *known, ("El salto", v["usual"])), results=(("Equilibrio", _pick(v["rests"], v["pick"])), *tiles(v["kpi"])),
+                   steps=tuple(Step(s["title"], said=(s["text"],) if s["text"] else (), tex=tuple(s["lines"])) for s in v["steps"]), checks=_checks(v["checks"]), remarks=tuple(v["notes"]), pictures=_plot(b, v))
+
+
 def _converter(b, v: dict) -> LabNote:
     choices = (("Convertidor", _pick(v["kinds"], v["top"])), ("Rectificador", _pick(v["rectifiers"], v["rect"])))
     return LabNote(_pick(v["kinds"], v["top"]), "Convertidores", data=(*choices, *_given(v["main"], *((v["loss"], v["switching"]) if v["lossy"] else ()))), results=tiles(v["kpi"]),
@@ -104,6 +110,6 @@ def _ready(make: Callable) -> Callable:
     return told
 
 
-SOURCES = {name: _ready(make) for name, make in (("curves", _curves), ("filters", _filters), ("loop", _loop), ("identify", _identify), ("converter", _converter), ("cable", _cable), ("gum", _budget), ("smith", _smith))}
+SOURCES = {name: _ready(make) for name, make in (("curves", _curves), ("filters", _filters), ("loop", _loop), ("identify", _identify), ("linearize", _linearize), ("converter", _converter), ("cable", _cable), ("gum", _budget), ("smith", _smith))}
 
 __all__ = ["SOURCES"]

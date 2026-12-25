@@ -179,6 +179,7 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 | `signalex` (Ejercicios de señales) | `qml_drill.py` | `signals_drill`, `signals_drill_forms` | `test_qml_signals_drill.py`, `test_signals_drill.py` |
 | `statelab` (Control, «Variables de estado») | `qml_states.py` | `control_states` (motor: `control/state_study.py`) | `test_qml_states.py`, `test_control_states.py` |
 | `loop` | `qml_control.py` | `control_loop` | `test_qml_control.py`, `test_control_loop.py` |
+| `linearize` (Control, «Linealizar») | `qml_linearize.py` | `control_linearize` (motor: `control/operating_point.py`) | `test_qml_linearize.py`, `test_control_linearize.py` |
 | `identify` (Control, «De una medida») | `qml_identify.py` | `control_identify` (motor: `control/step_fit.py`, `control/identification.py`) | `test_qml_identify.py`, `test_control_identify.py` |
 | `converter` | `qml_converter.py` | `converter_bench` | `test_qml_converter.py`, `test_converter_bench.py` |
 | `gum` | `qml_budget.py` | `uncertainty_budget` | `test_qml_budget.py`, `test_uncertainty_budget.py` |

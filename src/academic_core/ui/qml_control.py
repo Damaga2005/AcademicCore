@@ -112,8 +112,8 @@ class ControlBridge(_Saved):
 
     @Slot(str)
     def go(self, place: str) -> None:
-        """«El lazo», «Variables de estado» o «De una medida»."""
-        if place != self._place and place in ("loop", "states", "measured"):
+        """«El lazo», «Variables de estado», «De una medida» o «Linealizar»."""
+        if place != self._place and place in ("loop", "states", "measured", "around"):
             self._place = place
             self.placeChanged.emit()
 

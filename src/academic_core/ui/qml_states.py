@@ -68,6 +68,11 @@ class StatesBridge(_Saved):
             self._texts[name] = text.strip()
             self._save()
 
+    def study(self, matrices: dict[str, str]) -> None:
+        """Otra pantalla deja aquí A, B, C y D."""
+        self._mode, self._texts = "abcd", dict(matrices) | {"way": "none"}
+        self._save()
+
     @Slot(str)
     def example(self, name: str) -> None:
         for key, _title, mode, texts in C.EXAMPLES:
