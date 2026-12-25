@@ -21,7 +21,9 @@
 "polinomios": [
   ["Dividir", {"calculo": "dividir", "p": "x^3+2*x+1", "q": "x-1"}],
   ["Máximo común divisor", {"calculo": "mcd", "p": "x^3-1", "q": "x^2-1"}],
-  ["Segundo grado con una letra", {"calculo": "discriminante", "ecuacion": "x^2+m*x+4=0", "var": "x", "letra": "m"}]
+  ["Segundo grado con una letra", {"calculo": "discriminante", "ecuacion": "x^2+m*x+4=0", "var": "x", "letra": "m"}],
+  ["Mínimo común múltiplo", {"calculo": "mcm", "p": "x^2-1", "q": "x^2-2*x+1"}],
+  ["Suma y producto de las raíces", {"calculo": "raices_coeficientes", "p": "x^3-6*x^2+11*x-6"}]
  ],
 "resolver": [
   ["Lineal", "2*x-4=0"],
@@ -186,7 +188,8 @@
   ["¿Continua y derivable?", {"trozos": "x+1 si x<1; x^2+1 si x>=1"}]
  ],
 "aproximar": [
-  ["Ejemplo", {"expr": "sqrt(2)"}]
+  ["Ejemplo", {"expr": "sqrt(2)"}],
+  ["Con la diferencial", {"expr": "sqrt(4.1)", "con": "diferencial"}]
  ],
 "serie": [
   ["Convergencia", {"calculo": "convergencia", "termino": "1/n^2"}],
@@ -200,7 +203,8 @@
 "diferenciabilidad": [
   ["En un punto", {"calculo": "punto", "expr": "x^2*y/(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": 0, "y": 0}, "valor": 0}],
   ["En todo su dominio", {"calculo": "global", "expr": "abs(x)"}],
-  ["Derivadas parciales", {"calculo": "parcial", "expr": "x^2*y^3", "orden": ["x", "y"]}]
+  ["Derivadas parciales", {"calculo": "parcial", "expr": "x^2*y^3", "orden": ["x", "y"]}],
+  ["¿Continua y derivable en un punto?", {"calculo": "en_punto", "expr": "abs(x-2)", "en": "2"}]
  ],
 "compleja": [
   ["Residuo", {"calculo": "residuo", "expr": "1/(z^2+1)", "polo": "i"}]
@@ -296,7 +300,10 @@
   ["Valores singulares", {"calculo": "singulares", "matriz": [[3, 0], [0, 4]]}],
   ["Rango con un parámetro", {"calculo": "parametro", "matriz": [["a", 1], [1, 1]], "parametro": "a"}],
   ["¿Es un producto escalar?", {"calculo": "producto_escalar", "gram": [["1", "a"], ["a", "4"]], "parametro": "a"}],
-  ["Gram y Schmidt con otro producto", {"calculo": "gram_schmidt_producto", "vectores": [[1, 0], [0, 1]], "gram": [[2, 1], [1, 2]]}]
+  ["Gram y Schmidt con otro producto", {"calculo": "gram_schmidt_producto", "vectores": [[1, 0], [0, 1]], "gram": [[2, 1], [1, 2]]}],
+  ["Subespacio por sus generadores", {"calculo": "subespacio", "generadores": [[1, 0, 1], [0, 1, 1], [1, 1, 2]]}],
+  ["Matriz de cambio de base", {"calculo": "matriz_de_paso", "B1": [[1, 1], [1, -1]], "B2": [[1, 0], [0, 1]]}],
+  ["Aplicación lineal por su fórmula", {"calculo": "aplicacion_formula", "formula": ["x+y", "2*x+2*y"], "vars": ["x", "y"]}]
  ],
 "complejo": [
   ["Operar", "(1+i)^2"],
@@ -765,7 +772,9 @@
   ["Opción por Montecarlo", {"calculo": "montecarlo", "S0": 100, "K": 100, "r": "0.05", "sigma": "0.2", "T": 1, "N": 2000}],
   ["Cartera de Markowitz", {"calculo": "markowitz", "mu": ["0.10", "0.20"], "Sigma": [[0.04, 0.01], [0.01, 0.09]]}],
   ["Frontera eficiente", {"calculo": "frontera", "mu": ["0.10", "0.20"], "Sigma": [[0.04, 0.01], [0.01, 0.09]], "puntos": 9}],
-  ["Sharpe y VaR", {"calculo": "sharpe_var", "mu": 0.1, "var": 0.04, "rf": 0.02, "alpha": "0.05"}]
+  ["Sharpe y VaR", {"calculo": "sharpe_var", "mu": 0.1, "var": 0.04, "rf": 0.02, "alpha": "0.05"}],
+  ["TAE de un nominal", {"calculo": "tae", "r": "0.06", "m": 12}],
+  ["Hipoteca (cuota mensual)", {"calculo": "anualidad", "A": 150000, "r": "0.03", "n": 30, "m": 12}]
  ],
 "ml_avanzado": [
   ["Ejemplo", {"calculo": "vae", "mu": [0.0], "logvar": [0.0], "x": [1.0], "x_rec": [1.0]}]

@@ -150,7 +150,7 @@ def _numericos_calc(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "lu":
         L, U, perm, x = numericos_lambert_lu.lu(dato("matriz"), e.get("b"), trace)
         texto = ("L = [" + "; ".join(", ".join(map(str, f)) for f in L) + "], U = [" +
-                 "; ".join(", ".join(map(str, f)) for f in U) + f"], P = {perm}")
+                 "; ".join(", ".join(map(str, f)) for f in U) + "], P = [" + "; ".join(", ".join(str(int(j == p)) for j in range(len(perm))) for p in perm) + "]")
         if x is not None:
             texto += ", x = (" + ", ".join(map(str, x)) + ")"
     elif calculo in ("jacobi", "gauss_seidel"):

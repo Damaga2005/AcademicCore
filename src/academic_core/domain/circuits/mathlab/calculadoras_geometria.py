@@ -78,6 +78,10 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
         detalle = "un tercio del área de la base por la altura da el mismo volumen"
     elif calculo == "tres_puntos":
         out = G.tres_puntos(pt("A"), pt("B"), pt("C"), trace)
+        if "Área del triángulo" in out:
+            from academic_core.domain.circuits.mathlab import geometria_del_triangulo
+
+            out |= geometria_del_triangulo.elementos(pt("A"), pt("B"), pt("C"), trace)
         detalle = "los tres puntos cumplen la ecuación"
     elif calculo in ("punto_recta", "punto_plano"):
         p, clave = pt("P"), calculo.removeprefix("punto_")
@@ -181,7 +185,10 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
             avisos.append("los ejes están girados un ángulo sin valor exacto sencillo: los focos, los vértices y los semiejes van con decimales")
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»; cálculos: {_CALCULOS}")
-    if (primero := str(e.get("pide") or "")) and calculo in ("dos_puntos", "tres_puntos"):
+    if isinstance(e.get("pide"), (list, tuple)) or e.get("pide") and calculo in ("punto_recta", "punto_plano"):      # varias cosas, por su nombre o por un trozo
+        pides = [str(p) for p in (e["pide"] if isinstance(e["pide"], (list, tuple)) else [e["pide"]])]
+        out = {k: v for k, v in sorted(out.items(), key=lambda kv: next((i for i, p in enumerate(pides) if p.lower() in kv[0].lower()), len(pides)) if kv[0] else -1)}
+    elif (primero := str(e.get("pide") or "")) and calculo in ("dos_puntos", "tres_puntos"):
         if primero == "¿Alineados?":
             out = {"¿Están alineados?": "Sí" if "" in out else "No"} | {k: v for k, v in out.items() if k}
         elif primero in out:

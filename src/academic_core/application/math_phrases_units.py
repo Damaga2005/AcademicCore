@@ -104,7 +104,7 @@ def _weekday(g: dict) -> list[Guess]:
     return [Guess("modular", {"calculo": "division", "a": int(g["n"]), "b": 7}, f"Los días de la semana se repiten cada 7: el resto son los días que hay que contar desde el {g['d']}")]
 
 
-_U = r"[a-zµ²³0-9^/ ]*?[a-z²³][23]?"
+_U = r"[a-zµ²³0-9^/ ]*?[a-z²³](?:\^?[23])?"
 RULES = (
     (rf"(?:pasa(?:r)? |convierte |convertir |expresa |cuanto (?:es|son) )?(?P<q>{_N} ?{_U}(?:(?:,| y)? {_N} ?{_U})*) (?:a|en) (?P<to>{_U})\??", _change),
     (rf"cuant[oa]s (?P<to>{_U}) (?:son|hay en|es|tienen|equivalen a|dura[n]?) (?P<q>{_N} ?{_U}(?:(?:,| y)? {_N} ?{_U})*)\??", _change),

@@ -14,7 +14,7 @@ _NAME = r"(?:[a-z]\s*=?\s*)?"
 _TWO = rf"(?P<ps>{_NAME}{VEC}{_JOIN}{_NAME}{VEC})"
 _THREE = rf"(?P<ps>{_NAME}{VEC}{_JOIN}{_NAME}{VEC}{_JOIN}{_NAME}{VEC})"
 _TWO_ROWS = {"mediatriz": "Mediatriz", "punto medio": "Punto medio", "pendiente": "Pendiente", "distancia": "Distancia", "longitud": "Distancia", "recta": "Recta", "vector": "Vector AB"}
-_THREE_ROWS = {"baricentro": "Baricentro", "circuncentro": "Circuncentro", "ortocentro": "Ortocentro", "area": "Área del triángulo", "perimetro": "Perímetro", "lados": "Lados", "circunferencia": "Circunferencia por los tres", "radio": "Radio", "plano": "Plano"}
+_THREE_ROWS = {"baricentro": "Baricentro", "circuncentro": "Circuncentro", "ortocentro": "Ortocentro", "incentro": "Incentro", "circunferencia inscrita": "Radio de la inscrita", "medianas": "Medianas", "rectas de las alturas": "Rectas de las alturas", "altura": "Alturas", "area": "Área del triángulo", "perimetro": "Perímetro", "lados": "Lados", "circunferencia": "Circunferencia por los tres", "radio": "Radio", "plano": "Plano"}
 
 
 def _points(g: dict) -> list[list[object]]:
@@ -164,7 +164,7 @@ _LINK = r"(?:del segmento |que une |de la recta |de |del |entre |los puntos |el 
 _TRI = r"(?:de |del |que pasa |por |los puntos |triangulo |con |sus |vertices |en |de vertices |cuyos vertices son |formado |circunscrita |al |a |determinado |tres |que forman )*"
 RULES = (
     (rf"{_ASK}(?:la |el |las |los )?(?:ecuacion(?:es)? de |coordenadas de)?(?:la |l |el )?(?P<w>mediatriz|punto medio|pendiente|distancia|longitud|recta|vector)\s+{_LINK}{_TWO}", _two),
-    (rf"{_ASK}(?:la |el |los )?(?:ecuacion de(?:l)? |coordenadas del )?(?:la |el )?(?P<w>baricentro|circuncentro|ortocentro|area|perimetro|lados|circunferencia|radio|plano)\s+{_TRI}{_THREE}", _three),
+    (rf"{_ASK}(?:la |el |los )?(?:ecuacion de(?:l)? |coordenadas del )?(?:la |el )?(?P<w>baricentro|circuncentro|ortocentro|incentro|(?:radio de la )?circunferencia inscrita(?: en el)?|medianas|rectas de las alturas|alturas?|area|perimetro|lados|circunferencia|radio|plano)\s+{_TRI}{_THREE}(?:\s+desde (?:el (?:vertice|punto) )?(?P<from>[abc]|{VEC}))?", _three),
     (rf"{_ASK}(?:estan alineados )?(?:los puntos |los tres puntos )?{_THREE}\s*(?:estan|son|esten)?\s*(?:alineados|colineales|en la misma recta)?", _aligned),
     (rf"(?:(?:halla|calcula|encuentra|determina|para que valores? de)\s+)?(?:el valor de |los valores de )?(?P<k>[a-z])\s*,?\s*(?:para que|tal que|estan)?\s+(?:los )?(?:puntos )?{_THREE}\s*(?:esten|estan|sean)\s+(?:alineados|colineales|en la misma recta)", _aligned),
     (rf"(?:si |sabiendo que |dado que |se sabe que )?(?:el |la )?(?P<r>{_RATIO})\s*(?:de )?(?P<x>{_ANGLE})\s*(?:=|es|vale)\s*(?P<v>[^\s,;]+?)\s*(?P<where>(?:,|;|\s(?:y|con|siendo|donde)\s)[^¿]*?(?:cuadrante|agudo|obtuso|<[^,;]*))?\s*[,;.]?\s*(?:¿\s*)?(?:halla|calcula|determina|encuentra|cual es|cuanto (?:vale|valen|es))\s+(?P<ask>.+)", _ratios),

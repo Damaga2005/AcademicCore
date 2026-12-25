@@ -20,7 +20,7 @@ def _approximated(g: dict) -> list[Guess]:
     """El mismo suceso de una binomial o una Poisson, por la normal y al lado del valor exacto."""
     from academic_core.application.math_phrases import asked, phrases
 
-    rest = f"{g.get('one') or ''} {g.get('two') or ''}".strip(" ,.:")
+    rest = re.sub(r"(?i)^aproxima(?:r)?\s+(?:la |una )?", "", f"{g.get('one') or ''} {g.get('two') or ''}".strip(" ,.:"))
     found = phrases(asked(rest)) if rest else []
     return [replace(f, op="aproximacion_normal", why="La aproximación por la normal, al lado del valor exacto") for f in found
             if f.op == "variable_aleatoria" and f.entry.get("dist") in ("binomial", "poisson") and f.entry.get("suceso")]
@@ -37,6 +37,7 @@ def _asked(g: dict) -> list[Guess]:
 RULES = (
     (rf"(?:[^=()]{{0,140}}?(?:\b(?:con|que|si|verifican|cumplen|dad[ao]s)\s+|[:,]\s*))?{_DATA}\s*[.,:;]*\s*¿?\s*(?P<ask>{_ASK})\s*[.?]*", _asked),
     (rf"(?P<one>.*?)\s*{_NORMAL}\s*(?P<two>.*)", _approximated),
+    (r"aproxima(?:r)?\s+(?:la |una )?(?P<one>.*?)\s+(?:por|a|con|mediante)\s+(?:la |una )?(?:distribucion |ley )?normal\s*[,:]?\s*(?P<two>.*)", _approximated),
 )
 
 __all__ = ["RULES"]

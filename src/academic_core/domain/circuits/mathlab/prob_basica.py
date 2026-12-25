@@ -161,6 +161,7 @@ class Conteo:
     formula: str
     valor: int
     enumerado: int | None
+    recurrente: int | None = None                           # contado de otra forma, cuando son demasiados para escribirlos
 
 
 def numeros(cifras: list[int], largo: int, repite: bool, condicion: str, trace: Trace | None = None) -> tuple[int, str]:
@@ -288,6 +289,7 @@ def combinatoria(tipo: str, n: int, k: int | None = None, trace: Trace | None = 
         conv = "permutaciones sin ningún punto fijo"
     else:
         raise _error("BAD_INPUT", f"tipo de recuento «{tipo}» no reconocido")
+    otro = _paso_a_paso(t, n, k, grupos or []) if enum is None else None
     trace.convencion("combinatoria.modelo", conv)
     trace.regla("combinatoria.formula", f"{formula} = {valor}",
                 why="se elige la fórmula por las dos preguntas del modelo: ¿importa el orden? "
@@ -296,10 +298,66 @@ def combinatoria(tipo: str, n: int, k: int | None = None, trace: Trace | None = 
         if enum != valor:
             raise _error("DISCREPANT", f"la enumeración da {enum} y la fórmula {valor}")
         trace.verificacion("combinatoria.enumeracion", f"enumeración directa: {enum} casos")
+    elif otro is not None:
+        if otro != valor:
+            raise _error("DISCREPANT", f"sumando elemento a elemento salen {otro} y con la fórmula {valor}")
+        trace.verificacion("combinatoria.recurrencia", f"añadiendo los elementos de uno en uno, solo con sumas, salen {otro}")
     else:
         trace.aviso("combinatoria.sin_enumeracion", "espacio demasiado grande para "
                                                     "enumerarlo: solo la fórmula")
-    return Conteo(t, formula, valor, enum)
+    return Conteo(t, formula, valor, enum, otro)
+
+
+def _pascal(n: int, k: int) -> int:
+    """C(n, k) solo con sumas: el último elemento está o no está."""
+    fila = [1] + [0] * k
+    for _ in range(n):
+        for j in range(k, 0, -1):
+            fila[j] += fila[j - 1]
+    return fila[k]
+
+
+def _paso_a_paso(tipo: str, n: int, k: int | None, grupos: list[int]) -> int | None:
+    """El mismo recuento por recurrencia, sin factoriales: qué pasa con el último elemento."""
+    m = n if k is None else k
+    if max(n, 1) * max(m, 1) > 200000:
+        return None
+    if tipo in ("variaciones", "permutaciones", "circulares"):
+        fila = [1] + [0] * m                                 # V(n, j) = V(n − 1, j) + j·V(n − 1, j − 1)
+        for _ in range(n):
+            for j in range(m, 0, -1):
+                fila[j] += j * fila[j - 1]
+        return fila[m] // n if tipo == "circulares" else fila[m]
+    if tipo == "combinaciones":
+        return _pascal(n, m)
+    if tipo in ("combinaciones_rep", "ocupacion_indistinguibles"):
+        fila = [1] + [0] * m
+        for _ in range(n):
+            for j in range(1, m + 1):
+                fila[j] += fila[j - 1]
+        return fila[m]
+    if tipo in ("variaciones_rep", "ocupacion_distinguibles"):
+        total = 1
+        for _ in range(m):
+            total = sum(total for _ in range(n))
+        return total
+    if tipo == "permutaciones_rep":
+        total, sitios = 1, n
+        for g in grupos:                                     # primero los sitios del primer grupo, luego los del segundo…
+            total *= _pascal(sitios, g)
+            sitios -= g
+        return total
+    if tipo == "sobreyecciones":
+        fila = [1] + [0] * n                                 # s(b, u) = u·(s(b − 1, u) + s(b − 1, u − 1))
+        for _ in range(m):
+            fila = [0] + [u * (fila[u] + fila[u - 1]) for u in range(1, n + 1)]
+        return fila[n]
+    if tipo == "desarreglos":
+        a, b = 1, 0
+        for i in range(2, n + 1):
+            a, b = b, (i - 1) * (a + b)
+        return a if n == 0 else b
+    return None
 
 
 def _enumera(gen, n, k) -> int | None:

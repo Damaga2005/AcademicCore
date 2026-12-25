@@ -254,10 +254,21 @@ def punto_pendiente(p: Punto, m: object, trace: Trace) -> dict[str, str]:
     return out | ({"Corte con el eje X": escrito((p[0] - p[1] / k, Fraction(0)))} if k else {})
 
 
+def _esfera(o: Punto, r2: Fraction, trace: Trace) -> dict[str, str]:
+    c = escalar(o, o) - r2
+    general = suma([(Fraction(1), "x²"), (Fraction(1), "y²"), (Fraction(1), "z²"), *((-2 * a, x) for a, x in zip(o, XYZ, strict=True)), (c, "")]) + " = 0"
+    r = raiz(r2)
+    trace.regla("geometria.esfera_medidas", "Superficie 4·π·r² y volumen 4/3·π·r³")
+
+    def con_pi(x: Raiz) -> str:
+        return ("" if x.texto() == "1" else x.texto() + "·") + f"π ≈ {x.valor() * math.pi:.10g}"
+    return {"Esfera": circunferencia(o, r2), "Desarrollada": general, "Radio": con_decimal(r), "Superficie": con_pi(Raiz(4 * r2)), "Volumen": con_pi(r.por(4 * r2 / 3))}
+
+
 def centro_radio(o: Punto, radio: object, trace: Trace) -> dict[str, str]:
-    """Circunferencia por su centro y su radio, o por su centro y un punto suyo."""
-    if len(o) != 2:
-        raise _mal("el centro lleva dos coordenadas")
+    """Circunferencia por su centro y su radio, o por su centro y un punto suyo; con tres coordenadas, la esfera."""
+    if len(o) not in (2, 3) or isinstance(radio, tuple) and len(radio) != len(o):
+        raise _mal("el centro lleva dos coordenadas, o tres si es una esfera, y el punto las mismas")
     if isinstance(radio, tuple):
         r2 = escalar(menos(radio, o), menos(radio, o))
         trace.regla("geometria.radio", f"El radio es la distancia del centro a {escrito(radio)}: {raiz(r2).texto()}")
@@ -272,6 +283,8 @@ def centro_radio(o: Punto, radio: object, trace: Trace) -> dict[str, str]:
     if r2 <= 0:
         raise _mal("el radio tiene que ser mayor que 0")
     trace.regla("geometria.circunferencia", "Todos los puntos (x, y) que están a esa distancia del centro", after=circunferencia(o, r2))
+    if len(o) == 3:
+        return _esfera(o, r2, trace)
     a, b = o
     c = a * a + b * b - r2
     general = suma([(Fraction(1), "x²"), (Fraction(1), "y²"), (-2 * a, "x"), (-2 * b, "y"), (c, "")]) + " = 0"

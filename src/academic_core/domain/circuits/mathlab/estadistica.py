@@ -571,6 +571,39 @@ def _p_valor(d: probabilidad_distribuciones.Distribucion, t: float, alternativa:
     return 2 * min(F, 1 - F), 2 * min(Fq, 1 - Fq)
 
 
+
+def otra_medida(pide: str, datos, d) -> str:
+    """Las que solo se dan si se piden: coeficiente de variación, medias geométrica y armónica, rango."""
+    from academic_core.domain.circuits.mathlab import expresiones_ast, mvexpr_presentacion, valores_exactos
+
+    x = [probabilidad_base.fraccion(v) for v in datos]
+
+    def escrito(e, v: float) -> str:
+        e = valores_exactos.exactos(e)
+        return str(e.value) if isinstance(e, expresiones_ast.Num) else f"{mvexpr_presentacion.pretty(e)} ≈ {v:.10g}"
+    if pide.startswith("coeficiente"):
+        if not d.media:
+            raise _error("BAD_INPUT", "con media 0 el coeficiente de variación no existe")
+        cv = math.sqrt(d.var_n) / abs(d.media)
+        return escrito(expresiones_ast.Root(2, expresiones_ast.Num(d.var_n / d.media**2)), cv) + f": un {100 * cv:.4g} % (con la desviación de n)"
+    if pide in ("media geométrica", "media armónica"):
+        if min(x) <= 0:
+            raise _error("BAD_INPUT", f"la {pide} es para datos positivos")
+        if pide == "media armónica":
+            return str(len(x) / sum(1 / v for v in x))
+        p = math.prod(x)
+        r = tuple(round(v ** (1 / len(x))) if v < 10**300 else 0 for v in (p.numerator, p.denominator))
+        if r[1] and r[0] ** len(x) == p.numerator and r[1] ** len(x) == p.denominator:
+            return str(Fraction(*r))
+        v = math.exp(sum(math.log(v) for v in x) / len(x))
+        return f"raíz {len(x)}.ª de {p} ≈ {v:.10g}" if len(str(p)) < 30 else f"≈ {v:.10g}"
+    if pide == "rango":
+        return str(max(x) - min(x))
+    if pide == "rango intercuartílico":
+        return str(d.q3 - d.q1)
+    return ""
+
+
 def contraste(e: dict, trace: Trace | None = None) -> Contraste:
     """``e["tipo"]`` ∈ media, proporcion, varianza, bondad, independencia;
     ``alternativa`` ∈ distinta (bilateral), mayor, menor."""
@@ -877,7 +910,7 @@ def estimadores(familia: str, xs, trace: Trace | None = None, params: dict | Non
         mv = {"λ": lam_mv}
         logL = lambda l: n * math.log(l / 2) - l * float(suma_abs)
         rango = (float(lam_mv) / 4, float(lam_mv) * 3)
-        why = f"Laplace: E[(X−μ)²] = 2/λ² da λ̃ = √(2/m₂); ∂logL/∂λ = n/λ − Σ|xᵢ−μ| = 0 da λ̂ = n/Σ|xᵢ−μ|"
+        why = "Laplace: E[(X−μ)²] = 2/λ² da λ̃ = √(2/m₂); ∂logL/∂λ = n/λ − Σ|xᵢ−μ| = 0 da λ̂ = n/Σ|xᵢ−μ|"
     elif fam == "densidad":
         return _estimadores_densidad(params, datos, trace)
     else:

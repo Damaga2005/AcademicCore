@@ -33,6 +33,7 @@ from academic_core.application.math_phrases_people import RULES as _PEOPLE
 from academic_core.application.math_phrases_production import RULES as _PRODUCTION
 from academic_core.application.math_phrases_school import RULES as _SCHOOL
 from academic_core.application.math_phrases_units import RULES as _UNITS
+from academic_core.application.math_phrases_circles_polygons import RULES as _CIRCLES
 from academic_core.application.math_phrases_programming import RULES as _PROGRAMMING
 from academic_core.application.math_phrases_told_problems import RULES as _TOLD
 from academic_core.application.math_phrases_triangles import RULES as _TRIANGLES
@@ -125,7 +126,7 @@ def _gcd(g: dict) -> list[Guess]:
     parts = [p for p in re.split(r"\s*(?:,|;|\be\b|\by\b)\s*", g["rest"].strip().removeprefix("(").removesuffix(")")) if p]
     if len(parts) < 2:
         return []
-    least = g["what"].startswith(("mcm", "min"))
+    least = plain(g["what"]).startswith(("mcm", "min"))
     if all(_int(p) is not None for p in parts):
         if len(parts) == 2 and not least:
             return [Guess("modular", {"calculo": "euclides", "a": int(parts[0]), "b": int(parts[1])}, "Un máximo común divisor")]
@@ -133,7 +134,7 @@ def _gcd(g: dict) -> list[Guess]:
         for p in reversed(parts[:-1]):
             nested = f"{name}({p}, {nested})"
         return [Guess("simplificar", nested, "Un mínimo común múltiplo" if least else "Un máximo común divisor")]
-    return [] if least or len(parts) != 2 else [Guess("polinomios", {"calculo": "mcd", "p": parts[0], "q": parts[1]}, "El máximo común divisor de dos polinomios")]
+    return [] if len(parts) != 2 else [Guess("polinomios", {"calculo": "mcm" if least else "mcd", "p": parts[0], "q": parts[1]}, f"El {'mínimo común múltiplo' if least else 'máximo común divisor'} de dos polinomios")]
 
 
 def _two_vectors(which: str, why: str):
@@ -161,7 +162,8 @@ def _sum(g: dict) -> list[Guess]:
 
 def _tangent(g: dict) -> list[Guess]:
     f = _body(g["f"])
-    return [Guess("derivar", {"expr": f, "var": g.get("var") or _var(f), "punto": g["a"]}, "La recta tangente en un punto")]
+    normal = g.get("w") and plain(g["w"]) == "normal"
+    return [Guess("derivar", {"expr": f, "var": g.get("var") or _var(f), "punto": g["a"]} | ({"pide": "Recta normal"} if normal else {}), f"La recta {'normal' if normal else 'tangente'} en un punto")]
 
 
 def _area(g: dict) -> list[Guess]:
@@ -455,7 +457,7 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_COMPLEX, *_PROGRAMMING, *_PRODUCTION, *_PEOPLE, *_SCHOOL, *_UNITS, *_MANY_EVENTS, *_SO_THAT, *_POINTS, *_TOLD, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
+    *_COMPLEX, *_PROGRAMMING, *_PRODUCTION, *_PEOPLE, *_SCHOOL, *_CIRCLES, *_UNITS, *_MANY_EVENTS, *_SO_THAT, *_POINTS, *_TOLD, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,
@@ -497,8 +499,9 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"factorial\s*(?:de )?\(?(?P<n>\w+)\)?", lambda g: [Guess("simplificar", f"{g['n']}!", "Un factorial")]),
     (r"∑\s*_?\s*\(?\s*(?P<var>[a-z])\s*=\s*(?P<a>-?\w+)\s*\)?\s*\^\s*(?P<b>\([^()]+\)|[+-]?[\w∞]+)\s*(?P<f>.+)", _sum),
     (r"(?P<what>suma|sumatorio|serie|convergencia)\s+(?:de |del )?(?:la (?:serie|suma)\s+(?:de |del )?)?(?P<f>.+?),?\s+(?:desde|de|para|con)\s+(?P<var>[a-z])\s*=\s*(?P<a>-?\w+)\s+(?:hasta|a)\s+(?:[a-z]\s*=\s*)?(?P<b>[+-]?[\w∞]+)", _sum),
+    (r"(?P<what>suma|sumatorio|serie|convergencia)\s+(?:de |del )?(?:la (?:serie|suma)\s+(?:de |del )?)?(?P<f>[^=]*\bn\b[^=]*?),?\s+(?:desde|con|a partir de|empezando en)\s+(?P<var>n)\s*(?:=|desde)\s*(?P<a>-?\d+)", _sum),
     (r"(?P<what>suma|sumatorio|serie|convergencia)\s+(?:de |del )?(?:la (?:serie|suma)\s+(?:de |del )?)?(?!taylor|maclaurin|fourier|potencias)(?:sum |∑ ?|Σ ?)?(?P<f>.*\bn\b.*?)(?:,?\s+(?:desde|de)\s+(?P<a>-?\d+)\s+(?:hasta|a)\s+(?P<b>[+-]?[\w∞]+))?", _sum),
-    (rf"(?:ecuacion de la )?(?:recta )?(?:tangente|normal)\s+(?:a |de |en )?{_CURVE}(?P<f>.+?),?\s+(?:en|por|para)\s+(?:el punto )?(?:(?:de abscisa )?(?P<var>[a-z])\s*=\s*)?(?P<a>[^\s,()]+)", _tangent),
+    (rf"(?:ecuacion de la )?(?:recta )?(?P<w>tangente|normal)\s+(?:a |de |en )?{_CURVE}(?P<f>.+?),?\s+(?:en|por|para)\s+(?:el punto )?(?:(?:de abscisa )?(?P<var>[a-z])\s*=\s*)?(?P<a>[^\s,()]+)", _tangent),
     (rf"area\s+(?:entre|encerrada (?:por|entre)|comprendida entre)\s+(?:las curvas )?(?P<f>.+?)\s+(?:y|e)\s+(?!hasta)(?P<g>.+?){_FROM}", _area),
     (r"area\s+(?:de la region )?(?:entre|encerrada (?:por|entre)|comprendida entre|limitada por)\s+(?:las curvas |las funciones )?(?P<f>.+?)\s+(?:y|e)\s+(?=(?:y\s*=|[^=]*$))(?P<g>.+)", _between),
     (rf"longitud\s+(?:de |del )?(?:arco\s+(?:de |del )?)?{_CURVE}(?P<f>.+?){_FROM}", _length),

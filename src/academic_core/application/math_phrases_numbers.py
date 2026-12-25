@@ -121,10 +121,25 @@ def whole_division(g: dict) -> list[Guess]:
     return [Guess("modular", {"calculo": "division", "a": int(g["a"]), "b": int(g["b"])}, "Cociente y resto de dividir dos números enteros")]
 
 
+def _vieta(g: dict) -> list[Guess]:
+    f = body(g["f"])
+    left, _, right = f.partition("=")
+    return [Guess("polinomios", {"calculo": "raices_coeficientes", "p": f"({left})-({right})" if right.strip() not in ("", "0") else left.strip()}, "La suma y el producto de las raíces, sin calcularlas")]
+
+
 def _remainder(g: dict) -> list[Guess]:
     if re.fullmatch(r"-?\d+", a := g["f"].strip()) and re.fullmatch(r"-?\d+", b := g["g"].strip(" .?")):      # dos números: división entera, no de polinomios
         return whole_division({"a": a, "b": b})
     return [Guess("polinomios", {"calculo": "dividir", "p": body(g["f"]), "q": body(g["g"])}, "El resto de dividir dos polinomios")]
+
+
+def _smooth(g: dict) -> list[Guess]:
+    f = body(g["f"])
+    if len(letters(f)) > 1:
+        return []
+    if g.get("a"):
+        return [Guess("diferenciabilidad", {"calculo": "en_punto", "expr": f, "var": var(f), "en": g["a"]}, "Si es continua y derivable en ese punto")]
+    return [Guess("diferenciabilidad", {"calculo": "global", "expr": f, "var": var(f)}, "Dónde es continua y derivable una función")]
 
 
 def _dice(g: dict) -> list[Guess]:
@@ -202,6 +217,7 @@ def _primes(g: dict) -> list[Guess]:
 
 def _conditional(g: dict) -> list[Guess]:
     """P(A|B) con los datos que se den: P(A), P(B), P(A∩B), P(B|A)."""
+    g = g | {"data": re.sub(r"\b([AB])\s*(?:\^\s*\{?[cC]\}?|ᶜ|'|′)", r"no \1", g["data"], flags=re.IGNORECASE)}      # Aᶜ, A′: el contrario
     data = {re.sub(r"\s", "", re.sub(r"\b(?:no|not)\s*|¬", "NO", m[1])).replace("^", "∩").replace("n", "∩").upper().replace("∩O", "NO").replace("NONO", "NO"): _value(m[2]) for m in re.finditer(r"p\s*\(([^()]*)\)\s*=\s*([-+\d.,/]*\d)", plain(g["data"]))}
     left = re.sub(r"p\s*\([^()]*\)\s*=\s*[-+\d.,/]*\d|\by\b|[,;\s]", "", plain(g["data"]))
     return [Guess("probabilidad", {"calculo": "condicionada", "datos": data}, "Las probabilidades de dos sucesos")] if data and not left else []
@@ -327,6 +343,7 @@ _LAWS = (
 _TOSS = r"(?P<k>\w+)\s+(?P<what>caras?|cruz|cruces|seises|unos|cincos|cuatros|treses|doses)\s+(?:en|al lanzar|lanzando|tirando)\s+(?P<n>\w+)\s+(?:lanzamientos?|tiradas?|monedas?|dados?|veces)(?: de (?:una moneda|un dado))?"
 _FROM = r"\s*,?\s+(?:desde|en|con|empezando en|a partir de|partiendo de)\s+(?:[a-z]_?0?\s*=\s*)?(?P<a>N)"
 _IN = r"\s*,?\s+(?:en|entre|de|desde)\s+\[?\s*(?P<a>N)\s*(?:,|y|a|hasta)\s*(?P<b>N)\s*\]?"
+_IN_ANY = _IN.replace("N)", r"[^ ,\]]+)")                       # los extremos pueden no ser números
 RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     *((_P + _CON + law, build) for law, build in _LAWS),
     (r"(?:calcula |halla )?(?:la )?probabilidad\s+(?:de )?(?:que )?(?:(?P<pr>p\s*\([^()]*\))|(?P<ev>[^()~∼,]*[<>=≤≥][^()~∼,]*?))(?P<rest>\s*,?\s*(?:con|si|donde|para|siendo|,)\s.*(?:~|∼|\bnormal|\bbinomial|\bpoisson|\bexponencial|\buniforme).*)", _said_twice),
@@ -339,7 +356,7 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (rf"(?:metodo de )?newton(?:[- ](?:y )?raphson)?\s*(?:de |para |a |en )?(?P<f>.+?){_FROM}", _newton),
     (rf"(?:metodo de (?:la )?)?biseccion\s*(?:de |para |a )?(?P<f>.+?){_IN}", _bisection),
     (rf"(?:metodo de la )?secante\s*(?:de |para |a )?(?P<f>.+?){_IN}", _secant),
-    (rf"(?:aproxima )?(?:por |con )?(?:la )?(?:regla (?:del? )?|metodo (?:del? )?)?(?P<w>trapecios?|simpson)\s*(?:de |para |a )?(?:la integral de )?(?P<f>.+?){_IN.replace('N)', '[^ ,]+)')}\s*,?\s*(?:con|y|en)?\s*(?:n\s*=\s*)?(?P<n>\d+)\s*(?:intervalos|subintervalos|tramos|partes|trapecios)?", _rule),
+    (rf"(?:aproxima )?(?:por |con )?(?:la )?(?:regla (?:del? )?|metodo (?:del? )?)?(?P<w>trapecios?|simpson)\s*(?:de |para |a )?(?:la integral de )?(?P<f>.+?){_IN_ANY}\s*,?\s*(?:con|y|en)?\s*(?:n\s*=\s*)?(?P<n>\d+)\s*(?:intervalos|subintervalos|tramos|partes|trapecios)?", _rule),
     (rf"(?:interpola(?:r|cion)?|polinomio (?:interpolador |de interpolacion |de lagrange )?(?:que pasa )?|interpolacion de lagrange)\s*(?:de |del? |por |en |para )*(?:los puntos )?:?\s*(?P<ps>{VEC}(?:\s*(?:,|;|y)?\s*{VEC})+)", _interpolate),
     (r"(?:regla de tres:?\s*)?(?:si )?(?P<a>N)\s+(?:es a|son|cuestan|equivalen? a|corresponden? a)\s+(?P<b>N)\s*,?\s*(?:como\s+|y\s+|entonces\s+)?(?P<c>N)\s+(?:es a|son|cuestan|equivalen? a|corresponden? a)\s*(?:x|\?|cuanto|cuantos)?", _three),
     (r"(?:despeja(?:r)?|aisla(?:r)?)\s+(?:la )?(?P<v>[a-z])\s+(?:de|en)\s+(?:la (?:ecuacion|formula) )?(?P<f>[^=]+=[^=]+)", _isolate),
@@ -354,6 +371,7 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:(?:la )?serie |(?:el )?polinomio |(?:el )?desarrollo )?(?:de )?(?:taylor|maclaurin)\s+(?:de )?(?P<f>[^=]+?)\s+(?:en (?:x\s*=\s*)?(?P<c>N)\s+)?hasta\s+(?:(?:el )?(?:orden|grado)\s+|x\s*\^\s*)(?P<n>\d+)", _taylor),
     (r"(?:desarrollo en serie|desarrolla en serie|serie de potencias|desarrollo)\s+(?:de potencias )?(?:de |del )?(?!sum\b|∑|Σ)(?P<f>[^=]+)", _taylor),
     (r"(?:divide |division (?:entera )?(?:de )?|dividir |(?:el )?(?:cociente|resto)(?: y (?:el )?(?:cociente|resto))? (?:de |al |de la division (?:entera )?(?:de )?)(?:dividir )?)(?P<a>-?\d+) (?:entre|por) (?P<b>-?\d+)(?: con (?:cociente y )?resto| (?:y )?(?:da|di|halla) (?:el )?cociente y (?:el )?resto)?", whole_division),
+    (r"(?:(?:las )?(?:relaciones|formulas)\s+(?:de )?(?:cardano|vieta|cardano[- ]vieta|entre (?:las )?raices y (?:los )?coeficientes)|(?:la )?suma y (?:el )?producto de (?:las )?(?:raices|soluciones)|(?:la )?(?:suma|producto) de (?:las )?(?:raices|soluciones))\s*(?:de |del |para |en )*(?:la ecuacion |el polinomio |polinomio )?(?P<f>.+)", _vieta),
     (r"resto\s+(?:de |al |de la division de )?(?:dividir )?(?P<f>[^ ].*[a-z].*?)\s+(?:entre|por)\s+(?P<g>.+)", _remainder),
     (rf"(?:halla |calcula |encuentra |determina )?(?:el |los |para que )?(?:valor(?:es)? )?(?:de )?(?P<m>[a-z])\s+(?:para que|tal que|tales que)\s+(?:la ecuacion |el polinomio )?(?P<f>[^=]+(?:=[^=]+?)?)\s+(?:no )?(?:tenga|tiene|tengan)\s+{_ROOTS}", _double_root),
     (rf"(?:para )?(?:que|cuales|cual)\s+valor(?:es)?\s+(?:de|del parametro)\s+(?P<m>[a-z])\s+(?:la ecuacion |el polinomio )?(?P<f>[^=]+(?:=[^=]+?)?)\s+(?:no )?tiene\s+{_ROOTS}", _double_root),
@@ -364,7 +382,8 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:halla |calcula |encuentra |determina )?(?:el |los )?(?:valor(?:es)? )?(?:de )?(?P<k>[a-z](?:\s*(?:,|y|e)\s*[a-z])*)\s+(?:para que|tal que|tales que)\s+(?P<f>.+?)\s+(?:sea|es)\s+(?P<what>continua|derivable|continua y derivable)(?: en .*)?", _by_pieces),
     (r"(?:estudia |calcula |di |analiza )?(?:la )?(?:continuidad(?: y (?:la )?derivabilidad)?|derivabilidad)\s+(?:de |del? la funcion )?(?P<f>.+\s(?:si|para|cuando|if)\s.+)", _by_pieces),
     (r"(?P<f>.+\s(?:si|para|cuando|if)\s.+)", _by_pieces),
-    (r"(?:estudia |calcula |analiza )?(?:la )?(?:continuidad(?: y (?:la )?derivabilidad)?|derivabilidad|discontinuidades)\s+(?:de |del? la funcion )?(?P<f>[^<>]+?)(?:\s+en\s+(?:x\s*=\s*)?N)?", lambda g: [Guess("diferenciabilidad", {"calculo": "global", "expr": body(g["f"]), "var": var(body(g["f"]))}, "Dónde es continua y derivable una función")]),
+    (r"(?:estudia |calcula |analiza )?(?:la )?(?:continuidad(?: y (?:la )?derivabilidad)?|derivabilidad|discontinuidades)\s+(?:de |del? la funcion )?(?P<f>[^<>]+?)(?:\s+en\s+(?:el punto )?(?:x\s*=\s*)?(?P<a>N))?", _smooth),
+    (r"(?:di |estudia |comprueba |averigua )?(?:si )?(?:es )(?:continua|derivable|continua (?:y|o) derivable)\s+(?:la funcion )?(?P<f>[^<>]+?)\s+en\s+(?:el punto )?(?:x\s*=\s*)?(?P<a>N)", _smooth),
     (r"(?:la )?(?:regla de la cadena|derivada por la regla de la cadena)\s+(?:de |para |en |a |con )?(?P<f>.+)", lambda g: [Guess("derivar", {"expr": body(g["f"]), "var": var(body(g["f"]))}, "Una derivada")]),
     (r"(?:optimiza|maximiza|minimiza|optimizar|maximizar|minimizar)\s+(?:la funcion )?(?P<f>[^=<>]+)", lambda g: [Guess("estudio", {"expr": body(g["f"]), "pide": "extremos"}, "Los máximos y mínimos de una función")] if len(letters(body(g["f"]))) == 1 else []),
     (r"(?:la )?convolucion\s+(?:de |entre )?(?P<f>.+?)\s+(?:y|con|\*)\s+(?P<g>.+)", lambda g: [Guess("edo", {"calculo": "convolucion", "f": body(g["f"]), "g": body(g["g"])}, "La convolución de dos señales, desde t = 0")]),

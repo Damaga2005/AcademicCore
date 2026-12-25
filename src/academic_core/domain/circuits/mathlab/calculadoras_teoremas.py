@@ -310,6 +310,15 @@ def _diferenciabilidad(peticion: C.Peticion) -> C.Resultado:
                 trace.regla("dif.conclusion", m)
             sello = _sello_estudio_punto(DF, f, r, trace)
             return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+        if calculo == "en_punto":
+            from academic_core.domain.circuits.mathlab import continuidad_en_un_punto
+
+            var, donde = str(e.get("var") or "x"), str(e.get("en") if e.get("en") is not None else "")
+            if not donde:
+                raise C.error("BAD_INPUT", "falta «en»: el punto que se estudia")
+            filas, r, de_acuerdo = continuidad_en_un_punto.estudia(f, var, donde, trace)
+            sello = _sello_estudio_punto(DF, f, r, trace) if de_acuerdo else V.Seal(V.DISCREPANT, "el estudio del punto y el de toda la recta no dicen lo mismo", "")
+            return _finalizar(peticion, trace, filas, aproximado=None, sello=sello)
         if calculo == "global":
             var = str(e.get("var") or "x")
             r = DF.estudio_global_1v(f, var, trace)
@@ -325,7 +334,7 @@ def _diferenciabilidad(peticion: C.Peticion) -> C.Resultado:
     except ValidationError as exc:
         raise C.error("BAD_INPUT", str(exc).replace("BAD_INPUT: ", "")) from exc
     raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»; cálculos: parcial, "
-                               "orden_k, punto, global")
+                               "orden_k, punto, en_punto, global")
 
 
 def _sello_estudio_punto(DF, f, r, trace: Trace) -> V.Seal:

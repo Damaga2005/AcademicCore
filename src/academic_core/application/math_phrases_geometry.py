@@ -31,7 +31,23 @@ def _is_plane(text: str) -> bool:
     return bool(re.search(r"(?<![^\W\d_])z(?![^\W\d_])", text))
 
 
+_ASKED = (("distancia", "Distancia"), ("proyeccion", "Proyección"), ("simetrico", "Simétrico"), ("perpendicular", "erpendicular por el punto"), ("paralel", "aralel"))
+_OF_CONIC = (("foco", "Foco"), ("vertice", "Vértice"), ("excentricidad", "Excentricidad"), ("asintota", "Asíntota"), ("directriz", "Directriz"), ("semieje", "Semiejes"), ("centro", "Centro"), ("radio", "Radio"))
+
+
+def _wanted(text: str, rows) -> list[str]:
+    from academic_core.application.math_catalog import plain
+
+    t = plain(text)
+    return [row for at, row in sorted((t.find(w), row) for w, row in rows) if at >= 0]
+
+
 def _point_and(g: dict) -> list[Guess]:
+    """Con lo que se pide delante."""
+    return [Guess(x.op, x.entry | {"pide": w}, x.why) if (w := _wanted(g["all"].replace(g["p"], "").replace(g["e"], ""), _ASKED)[:1]) else x for x in _point_object(g)]
+
+
+def _point_object(g: dict) -> list[Guess]:
     p, e = _point(g["p"]), g["e"].strip()
     if len(p) == 2 and not _is_plane(e):
         return [Guess("geometria", {"calculo": "punto_recta", "P": p, "recta": e}, "Un punto y una recta: distancia, proyección, paralela y perpendicular")]
@@ -53,19 +69,20 @@ def _conic(g: dict) -> list[Guess]:
     m = re.fullmatch(r"\s*y\s*=\s*(?P<f>[^=y]+)", g["e"])
     if m and "x" in letters(m["f"]) and (set(letters(m["f"])) - {"x"} or re.search(r"[³-⁹√|]|\^\s*[^\s2]|\w{2,}\(|/[^/]*x", m["f"])):       # y = x² − a, y = x³ − 2: una curva, no una cónica
         return [Guess("estudio", {"expr": m["f"].strip(), "var": "x"}, "El estudio de una función")]
-    return conic(g["e"])
+    wanted = _wanted(g["all"].replace(g["e"], ""), _OF_CONIC) if g.get("all") else []
+    return [Guess(x.op, x.entry | ({"pide": wanted} if wanted else {}), x.why) for x in conic(g["e"])]
 
 
 _E = r"(?P<e>[^=]+=(?:(?!\bque\b|\bpor\b)[^=])+)"
 RULES = (
     (rf"(?:ecuacion de la |halla la )?(?:recta|pendiente|mediatriz|punto medio|segmento)\s*(?:que pasa |que une |de la recta que pasa |del segmento |de |entre )*(?:por |entre |de )?(?:los puntos )?(?P<ps>{_P}\s*(?:,|y|e|a)?\s*{_P})", _points("dos_puntos", "Dos puntos: su recta, la distancia, el punto medio y la mediatriz")),
     (rf"(?:ecuacion del? |halla (?:el |la )?|area del? )?(?:plano|triangulo|circunferencia|circuncentro|baricentro|puntos)\s*(?:que pasa |determinado |de vertices |formado |con vertices |de )*(?:por |en )?(?:los puntos )?(?P<ps>{_P}\s*(?:,|y|e)?\s*{_P}\s*(?:,|y|e)?\s*{_P})", _of_three),
-    (rf"(?:(?:la )?ecuacion de (?:la )?)?recta que pas[ae] por\s+(?:el )?(?:punto )?(?:[a-z]\s*=?\s*)?(?P<p>{_P})\s*(?:,|y)?\s*(?:que )?(?:es |sea )?(?:paralela|perpendicular)\s+al?\s+(?:la )?(?:recta )?{_E}", _point_and),
-    (rf"(?:distancia|proyeccion|(?:punto )?simetrico|perpendicular|paralela|plano paralelo|recta paralela|recta perpendicular)\s*(?:de |del |desde |ortogonal )*(?:el )?(?:punto )?(?P<p>{_P})\s*(?:al? |sobre |respecto (?:al?|del?) |y |hasta )?(?:la |el )?(?:recta |plano )?{_E}", _point_and),
-    (rf"(?:distancia|paralela|perpendicular|recta paralela|recta perpendicular|plano paralelo)\s*(?:entre |al? )*(?:la |el )?(?:recta |plano )?{_E}\s+(?:y (?:el |del )?(?:punto )?|que (?:pasa|pase) por (?:el punto )?|por (?:el punto )?)(?P<p>{_P})", _point_and),
+    (rf"(?P<all>(?:(?:la )?ecuacion de (?:la )?)?recta que pas[ae] por\s+(?:el )?(?:punto )?(?:[a-z]\s*=?\s*)?(?P<p>{_P})\s*(?:,|y)?\s*(?:que )?(?:es |sea )?(?:paralela|perpendicular)\s+al?\s+(?:la )?(?:recta )?{_E})", _point_and),
+    (rf"(?P<all>(?:distancia|proyeccion|(?:punto )?simetrico|perpendicular|paralela|plano paralelo|recta paralela|recta perpendicular)\s*(?:de |del |desde |ortogonal )*(?:el )?(?:punto )?(?P<p>{_P})\s*(?:al? |sobre |respecto (?:al?|del?) |y |hasta )?(?:la |el )?(?:recta |plano )?{_E})", _point_and),
+    (rf"(?P<all>(?:distancia|paralela|perpendicular|recta paralela|recta perpendicular|plano paralelo)\s*(?:entre |al? )*(?:la |el )?(?:recta |plano )?{_E}\s+(?:y (?:el |del )?(?:punto )?|que (?:pasa|pase) por (?:el punto )?|por (?:el punto )?)(?P<p>{_P}))", _point_and),
     (r"(?P<what>(?:angulo|distancia|interseccion|corte|punto de corte|posicion(?: relativa)?|recta comun)\s*(?:de |entre )*(?:las |los )?(?:rectas|planos))\s*:?\s*(?P<r>[^=]+=[^=]+?)\s*(?:,|;|\by\b|\be\b)\s+(?P<s>[^=]+=[^=]+)", _two),
-    (rf"(?:(?:focos?|vertices?|excentricidad|asintotas|semiejes|ejes|centro(?: y radio)?|radio|directriz|elementos|identifica|clasifica|estudia|estudio)\s*(?:de |del |la |el )*)+(?:{_CONIC}\s*(?:de ecuacion )?)?:?\s*(?P<e>[^=]*\by\b[^=]*=[^=]+|[^=]*y\^?2[^=]*=[^=]+|[^=]+=[^=]*y[^=]*)", _conic),
-    (rf"{_CONIC}\s*(?:de ecuacion )?:?\s*{_E}", _conic),
+    (rf"(?P<all>(?:(?:focos?|vertices?|excentricidad|asintotas|semiejes|ejes|centro(?: y radio)?|radio|directriz|elementos|identifica|clasifica|estudia|estudio)\s*(?:,\s*|y |e )?(?:de |del |la |el |los |las )*)+(?:{_CONIC}\s*(?:de ecuacion )?)?:?\s*(?P<e>[^=]*\by\b[^=]*=[^=]+|[^=]*y\^?2[^=]*=[^=]+|[^=]+=[^=]*y[^=]*))", _conic),
+    (rf"(?P<all>{_CONIC}\s*(?:de ecuacion )?:?\s*{_E})", _conic),
 )
 
 __all__ = ["RULES", "conic"]

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import expresiones_ast as A
@@ -90,6 +91,39 @@ def mcd(p: A.Expr, q: A.Expr, trace: Trace) -> tuple[A.Expr, bool]:
             _c, r, _n, exacta = divide(e, g, v, Trace())
             bien = bien and exacta and r == _CERO
     return g, bien
+
+
+def mcm(p: A.Expr, q: A.Expr, trace: Trace) -> tuple[A.Expr, bool]:
+    """Todos los factores de los dos, con el mayor exponente; el segundo valor dice si los dos lo dividen y si mcm·mcd es p·q salvo un número."""
+    a, b = _poli(p), _poli(q)
+    if P.is_zero(a) or P.is_zero(b):
+        raise error("BAD_INPUT", "uno de los dos es 0")
+    letras = sorted(P.all_vars(a) | P.all_vars(b))
+    fa, fb = _parte(a, letras)[1], _parte(b, letras)[1]
+    todos = {f: max(fa.get(f, 0), fb.get(f, 0)) for f in (*fa, *fb)}
+    trace.regla("polinomios.factores", "Los factores, con el mayor exponente: " + "·".join(f"({mvexpr_presentacion.pretty(f)})" + (f"^{k}" if k > 1 else "") for f, k in todos.items()))
+    g: A.Expr | None = None
+    producto = {(): Fraction(1)}
+    for f, k in todos.items():
+        trozo = f if k == 1 else A.Pow(f, A.Num(Fraction(k)))
+        g = trozo if g is None else A.Mul(g, trozo)
+        for _ in range(k):
+            producto = P.mul(producto, P.as_poly(f))
+    bien = True
+    entero = P.ordenado(producto)
+    for e in (p, q):
+        if vs := sorted(mvexpr_walk.variables(e)):
+            _c, r, _n, exacta = divide(entero, e, vs[0], Trace())
+            bien = bien and exacta and r == _CERO
+    comun = P.as_poly(mcd(p, q, Trace())[0])
+    uno, otro = P.mul(producto, comun), P.mul(a, b)
+    bien = bien and set(uno) == set(otro) and len({otro[m] / uno[m] for m in uno}) == 1
+    enteros = [v for e in (a, b) for v in e.values()]
+    if all(v.denominator == 1 for v in enteros):             # 2x y 3x² → 6x²: también el de los números
+        n = math.lcm(*(math.gcd(*(int(v) for v in e.values())) for e in (a, b)))
+        if g is None or n > 1:
+            g = A.Num(Fraction(n)) if g is None else A.Mul(A.Num(Fraction(n)), g)
+    return g if g is not None else A.Num(Fraction(1)), bien
 
 
 def completa_cuadrado(e: A.Expr, var: str, trace: Trace) -> tuple[A.Expr, list[str]]:

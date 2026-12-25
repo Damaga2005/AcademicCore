@@ -152,7 +152,8 @@ def _inside(g: dict) -> list[Guess]:
 
 def _circle(g: dict) -> list[Guess]:
     entry = {"calculo": "centro_radio", "O": vector(g["o"])}
-    return [Guess("geometria", entry | ({"P": vector(g["p"])} if g.get("p") else {"radio": _value(g["r"])}), "La circunferencia, por su centro" + (" y un punto" if g.get("p") else " y su radio"))]
+    what = "La esfera" if len(entry["O"]) == 3 else "La circunferencia"
+    return [Guess("geometria", entry | ({"P": vector(g["p"])} if g.get("p") else {"radio": _value(g["r"])}), f"{what}, por su centro" + (" y un punto" if g.get("p") else " y su radio"))]
 
 
 def _parabola(g: dict) -> list[Guess]:
@@ -228,10 +229,11 @@ RULES = (
     (rf"volumen del? (?:un |una )?(?:prisma|ortoedro|paralelepipedo|caja)\s+(?:de |con )(?:lados |aristas )?(?P<b>{_L})\s*(?:x|por|,)\s*(?P<c>{_L})\s*(?:x|por|,|y)\s*(?P<h>{_L})", _made("{b}*{c}*{h}", "El volumen, largo por ancho por alto")),
     (rf"volumen de (?:una )?piramide\s+(?:de |con )(?:area de la )?base\s+(?P<b>{_L})\s*(?:y|,)\s*(?:de )?altura\s+(?P<h>{_L})", _made("{b}*{h}/3", "El volumen de una pirámide: área de la base por altura entre 3")),
     (r"(?P<f>[^=<>]+=[^=<>]+?)\s*,?\s+(?:entre|en|con x entre|para x entre|en el intervalo)\s+[\[(]?\s*(?P<a>[^,\[\] ]+)(?:\s*,\s*|\s+(?:y|a)\s+)(?P<b>[^,\[\] ]+?)\s*[\])]?(?P<deg>\s*grados)?", _solve_between),
+    (r"(?:el )?limite (?:de )?(?P<f>[^=]*(?<![a-z])n(?![a-z])[^=]*)", lambda g: _sequence_limit(g) if set(letters(body(g["f"]))) == {"n"} and not re.search(r"cuando|tiend|→|->", g["f"]) else []),
     (r"(?:el )?limite de (?:la )?sucesion\s+(?:de )?(?P<f>.+)", _sequence_limit),
     (rf"si\s+(?P<v>[a-z])\s*=\s*(?P<a>{_N})\s*,?\s*(?:cuanto (?:vale|es)|calcula|halla|cual es)\s+(?P<f>.+)", _value_at),
     (r"(?:la )?integral impropia\s+(?:de )?(?P<f>.+?)\s+(?:de|desde|entre)\s+(?P<a>\S+|menos infinito)\s+(?:a|hasta|y|e)\s+(?P<b>\S+|mas infinito)", _improper),
-    (r"(?:halla |calcula )?(?:(?P<o1>[fg])\s*\(\s*(?P<i1>[fg])\s*\(\s*(?P<at>x|-?\d+(?:[./]\d+)?)\s*\)\s*\)|\(?\s*(?P<o2>[fg])\s*[∘°]\s*(?P<i2>[fg])\s*\)?(?:\s*\(\s*(?P<at2>x|-?\d+(?:[./]\d+)?)\s*\))?)\s*,?\s+(?:con|si|siendo|donde)\s+f\(x\)\s*=\s*(?P<f>[^=]+?)\s*(?:\s(?:y|e)\s|,)\s*g\(x\)\s*=\s*(?P<g>[^=]+)", _composed),
+    (r"(?:halla |calcula )?(?:(?:la )?(?:composicion|funcion compuesta|compuesta)\s+(?:de )?)?(?:(?P<o1>[fg])\s*\(\s*(?P<i1>[fg])\s*\(\s*(?P<at>x|-?\d+(?:[./]\d+)?)\s*\)\s*\)|\(?\s*(?P<o2>[fg])\s*[∘°]\s*(?P<i2>[fg])\s*\)?(?:\s*\(\s*(?P<at2>x|-?\d+(?:[./]\d+)?)\s*\))?)\s*,?\s+(?:con|si|siendo|donde)\s+f\(x\)\s*=\s*(?P<f>[^=]+?)\s*(?:\s(?:y|e)\s|,)\s*g\(x\)\s*=\s*(?P<g>[^=]+)", _composed),
     (r"(?:composicion|componer|compuesta)\s+(?:de )?f(?:\(x\))?\s*=\s*(?P<f>[^=]+?)\s+(?:y|con|,)\s+g(?:\(x\))?\s*=\s*(?P<g>[^=]+)", lambda g: [Guess("simplificar", put_inside(a, b), why) for a, b, why in ((g["f"], g["g"], "f después de g: la x de f se cambia por g"), (g["g"], g["f"], "También, g después de f"))]),
     (r"(?:probabilidad de )?(?:sacar|obtener|que salga)\s+(?:un |una |el )?(?P<c>[1-6]|par|impar|cara|cruz|as)(?:\s+(?:al (?:lanzar|tirar)|en|con|lanzando|tirando)\s+(?:un |una )?(?:dado|moneda))?", _once),
     (r"(?P<n>dos|tres|cuatro|cinco|seis|\d)\s+dados\s+(?:que )?(?:suman|sumen|suma|sumar)\s+(?P<s>\d+)", lambda g: [Guess("probabilidad", {"calculo": "suma_dados", "dados": {"dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6}.get(plain(g["n"])) or int(g["n"]), "suma": int(g["s"])}, "La suma de varios dados")]),
@@ -249,10 +251,12 @@ RULES = (
     (r"(?:el )?intervalo de confianza\s+(?:para la media|de la media|para la proporcion|de la proporcion)?\s*,?\s*(?:con |de |si )?(?P<data>.+)", _confidence),
     (r"(?:la )?(?:esperanza|varianza|media|valor esperado|desviacion tipica)\s+(?:de |al |del resultado de )?(?:lanzar |tirar )?(?:un |del )?dado(?: de (?P<c>\d+) caras)?", _die),
     (r"(?:demuestra|demostrar|prueba|probar)?\s*(?:por )?induccion\s*(?:que |para |de |:)?\s*(?P<f>[^=]+=[^=]+)", _induction),
+    (r"(?:(?:la )?integral (?:de )?|integra )(?P<f>[^=]+?)\s+(?:por|con|usando|mediante) (?:el metodo de )?(?:partes|sustitucion|cambio de variable|fracciones simples|fracciones parciales)", _inside),
+    (r"(?:aproxima |calcula |estima |halla )?(?:(?:el )?valor (?:aproximado )?de )?(?P<f>.+?)\s+(?:con|usando|mediante|por|por medio de) (?:la |el )?(?:diferencial(?:es)?|aproximacion lineal|linealizacion|recta tangente)", lambda g: [Guess("aproximar", {"expr": body(g["f"]), "con": "diferencial"}, "Una aproximación con la recta tangente en un punto cercano")] if not letters(body(g["f"])) else []),
     (r"(?:integra(?:l)?|resuelve)\s+(?:por (?:partes|sustitucion|cambio de variable|fracciones simples|fracciones parciales))\s*(?:de |:|la integral de )?\s*(?P<f>.+)", _inside),
     (r"(?:la )?derivada (?:logaritmica|por derivacion logaritmica)\s+(?:de )?(?P<f>.+)", lambda g: [Guess("derivar", {"expr": body(g["f"]), "var": "x"}, "La derivada, que se saca tomando logaritmos"), Guess("derivar", {"expr": f"ln({body(g['f'])})", "var": "x"}, "La derivada del logaritmo, f′/f")]),
-    (rf"(?:la )?(?:ecuacion de la )?circunferencia\s+(?:de |con )?centro\s+(?:en )?(?:el punto )?(?P<o>{VEC})\s*(?:y|,|con)?\s*(?:de )?radio\s*(?:=\s*)?(?P<r>[^ ]+)", _circle),
-    (rf"(?:la )?(?:ecuacion de la )?circunferencia\s+(?:de |con )?centro\s+(?:en )?(?:el punto )?(?P<o>{VEC})\s*(?:y |, )?(?:que )?(?:pasa|pasando) por\s+(?:el punto )?(?P<p>{VEC})", _circle),
+    (rf"(?:la )?(?:ecuacion de la )?(?:circunferencia|esfera|superficie esferica)\s+(?:de |con )?centro\s+(?:en )?(?:el punto )?(?P<o>{VEC})\s*(?:y|,|con)?\s*(?:de )?radio\s*(?:=\s*)?(?P<r>[^ ]+)", _circle),
+    (rf"(?:la )?(?:ecuacion de la )?(?:circunferencia|esfera|superficie esferica)\s+(?:de |con )?centro\s+(?:en )?(?:el punto )?(?P<o>{VEC})\s*(?:y |, )?(?:que )?(?:pasa|pasando) por\s+(?:el punto )?(?P<p>{VEC})", _circle),
     (rf"(?:la )?(?:ecuacion de la )?parabola\s+(?:de |con )?foco\s+(?:en )?(?P<o>{VEC})\s*(?:y|,)?\s*(?:de |con )?directriz\s*(?:la recta )?(?P<d>[^=]+=[^=]+)", _parabola),
 )
 

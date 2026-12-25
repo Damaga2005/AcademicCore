@@ -593,7 +593,11 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", res.mensaje or "cramer no aplicable")
         for p in res.pasos:
             trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        texto = "[" + ", ".join(K.texto(x) for x in res.resultado) + "]"
+        nombres = e.get("incognitas")
+        if isinstance(nombres, list) and len(nombres) == len(res.resultado):
+            texto = "; ".join(f"{v} = {K.texto(x)}" for v, x in zip(nombres, res.resultado, strict=True))
+        else:
+            texto = "[" + ", ".join(K.texto(x) for x in res.resultado) + "]"
 
     elif calculo == "gram_schmidt":
         vectores = e.get("vectores") if "vectores" in e else e.get("matriz") if "matriz" in e else e.get("A")

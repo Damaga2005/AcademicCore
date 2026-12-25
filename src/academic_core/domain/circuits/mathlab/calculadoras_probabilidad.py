@@ -133,10 +133,10 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
         k = e.get("k")
         r = B.combinatoria(str(e["tipo"]), int(e["n"]), None if k is None else int(k), trace,
                            grupos=e.get("grupos"))
-        metodo = "fórmula y enumeración directa" if r.enumerado is not None else "fórmula"
-        sello = V.VERIFIED if r.enumerado is not None else V.NUMERIC_ONLY
+        metodo = "fórmula y enumeración directa" if r.enumerado is not None else "fórmula, y contando los elementos de uno en uno" if r.recurrente is not None else "fórmula"
+        sello = V.VERIFIED if r.enumerado is not None or r.recurrente is not None else V.NUMERIC_ONLY
         return _finalizar(peticion, trace, str(r.valor), sello=V.Seal(sello, metodo, r.formula),
-                          avisos=() if r.enumerado is not None else
+                          avisos=() if sello == V.VERIFIED else
                           ("sin segundo camino: espacio demasiado grande para enumerar",))
     if calculo == "numeros":
         # {"calculo": "numeros", "cifras": [1, 2, 3, 4, 5], "largo": 3, "repite": false, "condicion_final": "pares"}
@@ -257,6 +257,8 @@ def _valor_que_deja(d, busca: str, letra: str, trace: Trace) -> tuple[str, float
     if not 0 < p < 1:
         raise C.error("BAD_INPUT", "la probabilidad tiene que estar entre 0 y 1, sin llegar")
     suceso = m[1].replace("<=", "<").replace(">=", ">")          # en una ley continua un punto no pesa nada
+    if suceso in (f"|X|<{letra}", f"-{letra}<X<{letra}"):     # lo mismo a los dos lados del 0
+        suceso = f"-{letra}<X<+{letra}"
     if (lado := re.fullmatch(rf"X([<>]){letra}|{letra}([<>])X", suceso)):
         izquierda = lado[1] == "<" or lado[2] == ">"
         nivel = p if izquierda else 1 - p
@@ -289,6 +291,11 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
     e = _dict(peticion, "variable_aleatoria")
     if "densidad" in e:
         return _densidad(peticion, e)
+    if "valores" in e:                                      # {"valores": [1, 2, 3], "probabilidades": ["0.2", "k", "0.3"], "suceso": "P(X>=2)"}
+        from academic_core.domain.circuits.mathlab import variable_discreta
+
+        trace = Trace()
+        return _ok(peticion, trace, variable_discreta.calcula(list(e["valores"]), list(e.get("probabilidades") or []), str(e.get("suceso") or ""), trace), "las probabilidades suman 1 y la varianza sale igual por las dos fórmulas", "cuenta exacta")
     trace = Trace()
     _dist = str(e["dist"])
     trace.metodo("variable_aleatoria.ley",
@@ -686,6 +693,8 @@ def _aproximacion_normal(peticion: C.Peticion) -> C.Resultado:
               "normal (con corrección)": f"{r.aproximada:.10g}",
               "normal (sin corrección)": f"{r.sin_correccion:.10g}",
               "error de la aproximación": f"{abs(r.aproximada - r.exacta):.3g}"}
+    if r.exacta_txt and 12 < len(r.exacta_txt) < 90:
+        exacto = {"exacta": exacto["exacta"], "exacta, en decimales": f"{float(r.exacta):.10g}"} | exacto
     return _ok(peticion, trace, exacto, "valor exacto al lado de la aproximación", r.texto(),
                aproximado=r.aproximada)
 
@@ -735,8 +744,11 @@ def _estadistica(peticion: C.Peticion) -> C.Resultado:
     if d.var_n1:
         exacto["desviación típica (n − 1)"] = f"{mvexpr_presentacion.pretty(raiz(d.var_n1))} ≈ {math.sqrt(d.var_n1):.10g}"
     if isinstance(e, dict) and e.get("pide"):               # lo que se ha pedido, lo primero
-        pide = str(e["pide"]).lower()
-        exacto = dict(sorted(exacto.items(), key=lambda kv: not kv[0].startswith(pide)))
+        pides = [str(p).lower() for p in (e["pide"] if isinstance(e["pide"], (list, tuple)) else [e["pide"]])]
+        for pide in pides:
+            if extra := E.otra_medida(pide, datos, d):
+                exacto["coeficiente de variación" if pide.startswith("coeficiente") else pide] = extra
+        exacto = dict(sorted(exacto.items(), key=lambda kv: next((i for i, p in enumerate(pides) if re.match(re.escape(p) + r"(?![a-zñáéíóú])", kv[0].lower())), len(pides))))
     xs, ys = [], []
     for lo, hi, c in d.histograma:
         xs += [lo, lo, hi, hi]

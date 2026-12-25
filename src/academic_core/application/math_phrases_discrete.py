@@ -205,8 +205,8 @@ _ALIAS = {"λ": "lambda", "media": "mu", "μ": "mu", "σ": "sigma", "desviacion"
 
 def _law(g: dict) -> list[Guess]:
     """«binomial n=10 p=0.5 P(X=5)», «esperanza de una exponencial de lambda 2»."""
-    law, names = _LAWS[g["law"].lower()]
-    data = g["data"]
+    law, names = _LAWS[g["law"].lower().replace("é", "e")]
+    data = re.sub(r"\[([^\[\]]*)\]", r"(\1)", g["data"])      # uniforme en [2, 8]
     event = re.search(r"[pP]\s*\(([^()]*[a-zA-Z][^()]*)\)", data)
     if event:
         data = data.replace(event[0], " ")
@@ -263,7 +263,7 @@ RULES = (
     (rf"(?:{_SEQ}\s+)*(?:la )?(?:de )?:?\s*(?P<f>(?P<name>[a-z])\s*(?:_|\().+)", _recurrence),
     (r"(?:de )?(?:cuantas (?:formas|maneras)|cuantos modos|formas|maneras)\s+(?:distintas )?(?:se pueden |se puede |hay )?(?:de )?(?:ordenar|colocar|sentar(?:se)?|poner en fila)\s+(?:a )?(?P<n>\w+)\s+\w+(?: en (?:una )?(?:fila|estanteria|linea))?", _count_guess("permutaciones", "Las maneras de ordenar")),
     (r"(?:de )?(?:cuantas (?:formas|maneras)|formas|maneras)\s+(?:distintas )?(?:se pueden |se puede |hay )?(?:de )?(?:elegir|escoger|seleccionar)\s+(?:a )?(?P<k>\w+)\s+(?:\w+ )?(?:de|entre)\s+(?:un (?:grupo|total) de )?(?P<n>\w+)(?: \w+)?", _count_guess("combinaciones", "Las maneras de elegir, sin que importe el orden")),
-    (r"(?:cuantas palabras se (?:pueden )?(?:forman?|formar) con (?:las letras de )?|permutaciones con repeticion (?:de |con )(?:las letras (?:de )?)?|anagramas de )(?P<w>[a-zñ]+)", _anagrams),
+    (r"(?:cuantas palabras se (?:pueden )?(?:forman?|formar) con (?:las letras de )?|permutaciones con repeticion (?:de |con )(?:las letras (?:de )?)?|(?:anagramas|permutaciones) de (?:la palabra |las letras (?:de )?(?:la palabra )?)?)(?P<w>[a-zñ]{2,})", _anagrams),
     (r"(?:combinatoria|numero combinatorio|coeficiente binomial)\s+(?:de )?(?P<n>\d+)\s*(?:sobre|,|y)\s*(?P<k>\d+)", lambda g: [Guess("simplificar", f"binomial({g['n']}, {g['k']})", "Un número combinatorio")]),
     (r"(?:de|en) una baraja(?: (?:espanola|(?P<fifty>francesa|inglesa)))?(?: de (?P<deck>\d+)(?: cartas)?)? (?:se )?(?:sacan|extraen|cogen|sacamos|cogemos) (?P<k>\w+)(?: cartas)?(?: (?:sin (?:devolverlas|devolucion|reposicion|reemplazamiento)|a la vez))?\s*[.,;]?\s*(?:¿\s*)?(?:(?:halla|calcula|cual es) )?(?:la )?probabilidad de que (?:las (?P<all>\w+)|ambas|todas) sean (?P<what>\w+)", lambda g: _cards(g) if not g.get("all") or _count(g["all"]) == _count(g["k"]) else []),
     (r"(?:probabilidad de )?(?:sacar|obtener|que salgan)\s+(?P<k>\w+)\s+(?P<what>\w+)\s+(?:de|en|con)\s+una baraja(?: (?:espanola|(?P<fifty>francesa|inglesa)))?(?: de (?P<deck>\d+)(?: cartas)?)?(?:\s+(?:al (?:sacar|coger)|sacando|cogiendo|en|con)\s+(?P<n>\w+)\s+(?:cartas|extracciones))?", _cards),

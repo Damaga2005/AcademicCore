@@ -259,6 +259,19 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", f"falta la lista '{clave}'")
         return v
 
+    if calculo in ("subespacio", "matriz_de_paso", "aplicacion_formula"):
+        from academic_core.domain.circuits.mathlab import espacios_por_su_definicion as ED
+
+        if calculo == "subespacio":
+            return _finalizar(peticion, trace, ED.subespacio(_vecs("generadores"), trace), aproximado=None, sello=V.Seal(V.VERIFIED, "los generadores cumplen las ecuaciones y salen de la base", ""))
+        if calculo == "matriz_de_paso":
+            m, detalle = ED.matriz_de_paso(_vecs("B1"), _vecs("B2"), trace)
+            return _finalizar(peticion, trace, ED._m(m), aproximado=None, sello=V.Seal(V.VERIFIED, detalle, ""))
+        f = e.get("formula")
+        out = ED.aplicacion([str(x) for x in f] if isinstance(f, list) else [x for x in str(f or "").split(";") if x.strip()], [str(v) for v in _vecs("vars")], trace)
+        pide = [p for p in e.get("pide") or [] if p in out]
+        out = {p: out[p] for p in pide} | out
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "el núcleo se anula, y su dimensión más la de la imagen da la del espacio de partida", ""))
     if calculo == "suma_interseccion" and str(e.get("cuerpo", "Q")).upper() not in ("Q", "R"):
         # sobre ℂ (o un cuerpo finito): {"cuerpo": "C", "F": [["1", "i"]], ...}
         r = espacios_gram_polinomios.suma_interseccion_en(_vecs("F"), _vecs("G"), str(e["cuerpo"]), trace)

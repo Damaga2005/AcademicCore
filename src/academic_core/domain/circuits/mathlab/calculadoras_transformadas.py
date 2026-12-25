@@ -520,6 +520,9 @@ def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
         import math as _m
 
         senal = str(dato("x", "f", "expr"))
+        if "var" not in e:                                  # «e^(−x²)»: sin t, la variable es la x, no un número fijo
+            letras = set(re.findall(r"(?<![a-zA-Z])[a-z](?![a-zA-Z(])", senal))
+            t = next((v for v in "xyz" if v in letras), t) if t not in letras else t
         tabla = _espectro_de_tabla(senal, t)
         try:
             r = FO.transformada(senal, t, trace)

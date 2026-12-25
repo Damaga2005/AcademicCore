@@ -152,7 +152,7 @@ def _sheet(g: dict) -> list[Guess]:
 
 def _nearest(g: dict) -> list[Guess]:
     f, a, b = body(g["f"]), body(g.get("a") or "0"), body(g.get("b") or "0")
-    far = g["w"].startswith(("lej", "mas lej", "alej", "mas alej"))
+    far = plain(g["w"]).startswith(("lej", "mas lej", "alej", "mas alej"))
     entry = {"calculo": "optimiza", "expr": f"sqrt((x - ({a}))^2 + (y - ({b}))^2)", "sujeto": f"y = {f}", "busca": "máximo" if far else "mínimo", "positivas": False, "nombres": {"x": "x", "y": "y"}, "mide": "Distancia máxima" if far else "Distancia mínima"}
     return [Guess("multivar", entry, "El punto de la curva que está más cerca: se hace mínima la distancia")]
 

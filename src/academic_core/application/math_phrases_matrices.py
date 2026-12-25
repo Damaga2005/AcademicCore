@@ -80,6 +80,9 @@ def named_matrices(text: str) -> list[Guess]:
     if m := re.fullmatch(r"(?:e\s*\^\s*\(?|exp\s*\()\s*([A-Z])?\s*\*?\s*(t)?\s*\*?\s*([A-Z])?\s*\)?", formula):
         rows = re.search(rf"{m[1] or m[3]}\s*=\s*\[([^\]]*)\]", matrices) if bool(m[1]) != bool(m[3]) else None
         return [Guess("lineal", {"calculo": "exponencial", "matriz": [[c.strip() for c in r.split(",")] for r in rows[1].split(";")], "t": m[2] or "1"}, "La exponencial de una matriz")] if rows else []
+    if (m := re.fullmatch(r"([A-Z])\s*\^\s*\(?([knm])\)?", formula)) and not letters:      # Aⁿ, con el exponente en letra
+        rows = re.search(rf"{m[1]}\s*=\s*\[([^\]]*)\]", matrices)
+        return [Guess("lineal", {"calculo": "potencia", "matriz": [[int(c) if re.fullmatch(r"-?\d+", c.strip()) else c.strip() for c in r.split(",")] for r in rows[1].split(";")], "k": m[2]}, "La potencia de una matriz con el exponente en letra")] if rows else []
     return [Guess("lineal", {"calculo": "cuenta", "expr": formula, "matrices": matrices}, "Una cuenta con matrices")]
 
 

@@ -115,7 +115,10 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
     derivada = _iguales_fuera(en_clase(_presentable(derivada, trace, profunda=True), str(variables)))
     grafica = _grafica_derivada(expr, derivada, variables)
     if isinstance(entrada, dict) and entrada.get("punto") is not None and set(names) <= {variables} and not _con_letras(str(entrada["punto"])):
-        return _finalizar(peticion, trace, _en_un_punto(expr, derivada, str(variables), str(entrada["punto"]), trace), aproximado=None, sello=sello, grafica=grafica)
+        filas = _en_un_punto(expr, derivada, str(variables), str(entrada["punto"]), trace)
+        if (pide := str(entrada.get("pide") or "")) in filas:
+            filas = {pide: filas[pide]} | filas
+        return _finalizar(peticion, trace, filas, aproximado=None, sello=sello, grafica=grafica)
     if isinstance(entrada, dict) and entrada.get("punto") is not None:
         return _finalizar(peticion, trace, _en_un_punto_con_letras(expr, derivada, str(variables), str(entrada["punto"]), trace), aproximado=None, sello=sello)
     return _finalizar(peticion, trace, derivada, aproximado=mx.evaluate(derivada),

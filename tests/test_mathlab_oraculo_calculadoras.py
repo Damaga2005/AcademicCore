@@ -2262,10 +2262,11 @@ def test_lu_pa_igual_a_lu_y_solucion(A, b):
     from fractions import Fraction
     t = str(calc("numericos", {"calculo": "lu", "matriz": A, "b": b}).exacto)
     L, U = _fr_matriz(t, "L"), _fr_matriz(t, "U")
-    perm = [int(x) for x in re.search(r"P = \[([^\]]*)\]", t).group(1).split(",")]
+    P = _fr_matriz(t, "P")                                    # la matriz de permutación, no la lista de filas
     n = len(A)
     LU = [[sum(L[i][k] * U[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
-    assert LU == [[Fraction(v) for v in A[p]] for p in perm], t
+    assert sorted(P, reverse=True) == [[Fraction(int(i == j)) for j in range(n)] for i in range(n)], t
+    assert LU == [[sum(P[i][k] * A[k][j] for k in range(n)) for j in range(n)] for i in range(n)], t
     assert all(L[i][i] == 1 and all(L[i][j] == 0 for j in range(i + 1, n)) for i in range(n))
     assert all(U[i][j] == 0 for i in range(n) for j in range(i))
     for v in np.linalg.solve(np.array(A, float), np.array(b, float)):

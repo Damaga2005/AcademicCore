@@ -13,6 +13,10 @@ from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
 from academic_core.application.math_phrases_sets import sets
 from academic_core.application.math_phrases_discrete_tools import tools
+from academic_core.application.math_phrases_money import money
+from academic_core.application.math_phrases_physics import physics
+from academic_core.application.math_phrases_subspaces import subspaces
+from academic_core.application.math_phrases_statistics import statistics
 from academic_core.application.math_phrases_matrices import named_matrices
 from academic_core.application.math_phrases_named_geometry import named_objects
 from academic_core.application.math_phrases import asked, boundary, phrases, readable, system
@@ -65,6 +69,7 @@ def from_latex(text: str) -> str:
 def clean(text: str) -> str:
     t = from_latex(text.strip()).replace("−", "-").replace("·", "*").replace("×", "*").replace("≤", "<=").replace("≥", ">=").replace("->", "→").replace("’", "'").replace("′", "'").replace("″", "''")
     t = re.sub(r"(?<![a-z])((?:sen|sin|cos|tan|tg|sec|csc|cosec|cotg?))\s*²\s*(?:\(([a-z])\)|([a-z])(?![\w²³^(]))", lambda m: f"{m[1]}({m[2] or m[3]})^2", t)
+    t = re.sub(r"(?<![\d,.])(\d+[.,]\d+)\.\.\.$", r"\1…", t) if not re.search(r"\d\s*,\s|;", t) else t      # 1,2333… al final: los puntos dicen que sigue
     t = re.sub(r"^int\s+(?=\S.*\bd\s?[a-z]\b)", "∫ ", t)                                   # «int x^2 dx from 0 to 3»
     t = re.sub(r"^L\s*\{(.+)\}$", r"transformada de laplace de \1", t)
     t = re.sub(r"(?<![\w'])([xszn])\s*\((?=[^()]*\1)", r"\1*(", t)                              # s(s+1) es s·(s+1); y(0) y f(x) se quedan
@@ -73,7 +78,7 @@ def clean(text: str) -> str:
     t = re.sub(r"(?<![\w.,])\d{1,3}(?:\.\d{3})+(?=,\d)|(?<![\w.,])\d{1,3}(?:\.\d{3}){2,}(?![\w.,])", lambda m: m[0].replace(".", ""), t)      # 1.234,5 y 1.000.000
     t = re.sub(r"(?:°|º)\s*([CF])\b", lambda m: " celsius" if m[1] == "C" else " fahrenheit", t)      # 25 °C no es un ángulo
     t = re.sub(r"(\d+(?:\.\d+)?|\b[a-z])\s*°", r"(\1*pi/180)", t)
-    t = re.sub(r"(?<=\d),(?=\d)", ".", t) if not re.search(r"[\[(;]", t) and not re.search(r"\d, *\d+, *\d", t) else t
+    t = re.sub(r"(?<=\d),(?=\d)", ".", t) if not re.search(r"[\[({;]", t) and not re.search(r"\d, *\d+, *\d", t) else t
     t = re.sub(r"(?<![^\W\d_])i\s*(?=π)|(?<=π)\s*(?=i(?![^\W\d_]))", lambda m: "i*" if m[0] else "*", t)      # e^(iπ/3)
     return re.sub(r"\s+", " ", t).strip(" .¿?¡:").removesuffix(" !")
 
@@ -337,8 +342,34 @@ def _in_base_ten(text: str) -> str:
 _THOUSANDS = r"(?<![\w.,])[1-9]\d{0,2}\.\d{3}(?![\w.,])"
 
 
+def _tidy(text: str) -> str:
+    """Una frase empieza en mayúscula y a veces lleva dos espacios: ninguna de las dos cosas cambia lo que pide."""
+    t = text.strip()
+    if "\n" in t or re.search(r"[«\"“']\w|\ben (?:ascii|morse|c[eé]sar|binario)\b", t, re.I):      # un programa, o un mensaje que hay que respetar letra a letra
+        return text
+    t = re.sub(r"[ \t\u00a0]{2,}", " ", t)
+    t = re.sub(r"^(?i:(calcul|hall|determin)ar|(encontr)ar|obtener|obtenga)(?= )", lambda m: "obten" if m[2] is None and m[1] is None else "encuentra" if m[2] else m[1].lower() + "a", t)      # «calcular» pide lo mismo que «calcula»
+    if re.match(r"[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+y\s+[A-ZÁÉÍÓÚÑ]|,\s+[A-ZÁÉÍÓÚÑ]|\s+(?:le |se |me |nos )?(?:tiene|tenia|tenía|tendra|tendrá|ha|gasta|gasto|gastó|compra|compro|compró|pesa|mide|gana|pinta|hace|tarda|cobra|lleva|vende|reparte|recorre|sale|va|es|quiere|paga|ahorra|corre|puede|da)\b)", t):
+        return t                                             # «Ana tiene…», «Juan y Luis…»: es un nombre, y dice quién es quién
+    return t[0].lower() + t[1:] if re.match(r"[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{2,}", t) else t
+
+
+_ORDER = re.compile(r"^(?:¿\s*)?(?:calcul(?:a|e|ar|ad)|hall(?:a|e|ar|ad)|determin(?:a|e|ar)|encuentr(?:a|e)|encontrar|obt(?:[eé]n|enga|ener)|averigu(?:a|ar)|d(?:i|ime|ame)|cu[aá]l(?:es)? (?:es|son|ser[ií]a))\s+(?=\S)", re.IGNORECASE)
+
+
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
+    if (found := _read(text)) or not (m := _ORDER.match(text.strip())):
+        return found
+    rest = text.strip()[m.end():]                            # «determina», «obtén» o «¿cuál es…?» piden lo mismo que «calcula»
+    bare = re.sub(r"^(?:el|la|los|las)\s+", "", rest, flags=re.IGNORECASE)
+    if "¿" in m[0]:
+        rest, bare = (re.sub(r"\?\s*$", "", t) for t in (rest, bare))
+    return next((out for t in dict.fromkeys((bare, f"calcula {rest}", f"halla {rest}")) if (out := _read(t))), [])
+
+
+def _read(text: str) -> list[Guess]:
+    text = _tidy(text)
     found = [g for g in _detect(text) if g.op in ("matlab", "octave") or readable(g.entry.replace(";", " ") if g.op == "resolver_inequidad" and isinstance(g.entry, str) else g.entry)]
     if (not found or re.search(r"\b[a-z]\s*\(\s*[a-z]\s*\)\s*=", text) and re.search(r"(?<![a-z])[fgh]\([a-z]\)", str(found[0].entry))) and (told := _statement(text)):
         return told
@@ -400,7 +431,9 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
             return [Guess("simplificar", clean(mixed), "Una cuenta con números mixtos: 3 1/2 es 3 + 1/2")]
     if found := by_hand(raw) or named_matrices(raw):
         return found
-    if found := sets(raw, clean) or tools(raw, clean) or _locus(raw):
+    if re.fullmatch(r"\s*[^\W\d_]\s*=\s*[\[({]\s*-?\d+(?:\s*,\s*-?\d+)+\s*[\])}]\s*", raw):      # A = [2,3]: un dato suelto, no 2,3 con decimales
+        return []
+    if found := sets(raw, clean) or tools(raw, clean) or statistics(raw, clean) or money(raw, clean) or physics(raw, clean) or subspaces(raw, clean) or _locus(raw):
         return found
     t = asked(clean(raw))
     if "'" in t or "′" in t or "d" in t and "/d" in t:       # «resuelve por Laplace y″ + y = 0…»: se resuelve igual
@@ -451,6 +484,8 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         return [Guess("resolver_inequidad", t, "Una desigualdad"), Guess("cotas", {"expr": t}, "También, demostrarla con números")][:1 if re.search(r"\b[a-z]\b", t) else 2]
     if t.count("=") == 1:
         left, right = (s.strip() for s in t.split("="))
+        if re.fullmatch(r"[a-zA-Z]\s*\(.*,.*\)", left) and re.fullmatch(r"\(.*,.*\)", right):      # f(x, y) = (x², y): un campo o una aplicación, sin decir qué se pide
+            return []
         if re.fullmatch(r"y|f\(\w\)", left):
             return [Guess("estudio", {"expr": right, "var": _variable(right)}, "Una función"), Guess("derivar", {"expr": right, "var": _variable(right)}, "También, su derivada")]
         both = f"{left}-({right})"

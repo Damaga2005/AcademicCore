@@ -12,6 +12,7 @@ Incluye: Operaciones registradas en el contrato: finanzas.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import finanzas as F
@@ -63,7 +64,7 @@ def _finanzas(peticion: C.Peticion) -> C.Resultado:
     if calculo == "interes":
         r = F.interes(e.get("C0", 1000), e.get("r", "0.05"), e.get("t", 10),
                       e.get("modo", "compuesto"), e.get("m", 1), trace)
-        return _ok(peticion, trace, f"C = {_dinero(r['C'])}; TAE = {r['TAE']:.6g}",
+        return _ok(peticion, trace, f"C = {_dinero(r['C'])}; TAE = {r['TAE']:.6g}; Intereses = {r['C'] - float(Fraction(str(e.get('C0', 1000)))):.2f}",
                    "interés", f"TAE = {r['TAE']:.6g}")
     if calculo == "tiempo":
         r = F.despejar_tiempo(e.get("C0", 1000), e.get("C", 2000),
@@ -71,19 +72,24 @@ def _finanzas(peticion: C.Peticion) -> C.Resultado:
                               e.get("m", 1), trace)
         return _ok(peticion, trace, f"t = {r['t']:.6g}",
                    "despeje con ln", f"t = {r['t']:.6g}")
+    if calculo == "tae":
+        r = F.interes(1, e.get("r", "0.05"), 1, "compuesto", e.get("m", 12), trace)
+        return _ok(peticion, trace, f"TAE = {r['TAE'] * 100:.6g} %", "un año de capitalización", f"1 € se hace {r['C']:.10g} € en un año")
     if calculo == "van":
         r = F.van(e.get("flujos", []), e.get("r", "0.05"), trace)
         return _ok(peticion, trace, f"VAN = {_dinero(r['VAN'])}",
                    "VAN por línea temporal", f"VAN = {_dinero(r['VAN'])}")
     if calculo == "tir":
         r = F.tir(e.get("flujos", []), trace)
-        return _ok(peticion, trace, f"TIR = {r['TIR']:.6g}",
+        return _ok(peticion, trace, f"TIR = {r['TIR']:.6g}; En tanto por ciento = {r['TIR'] * 100:.6g} %",
                    "TIR por bisección", "VAN(TIR) = 0")
     if calculo == "anualidad":
-        r = F.anualidad(e.get("A", 10000), e.get("r", "0.05"),
-                        e.get("n", 10), trace)
+        m = int(e.get("m") or 1)                             # con m pagos al año, r es el nominal anual y n los años
+        if m < 1:
+            raise C.error("BAD_INPUT", "los pagos al año tienen que ser 1 o más")
+        r = F.anualidad(e.get("A", 10000), str(Fraction(str(e.get("r", "0.05"))) / m), str(Fraction(str(e.get("n", 10))) * m), trace)
         return _ok(peticion, trace,
-                   f"cuota = {_dinero(r['cuota'])}; intereses = {_dinero(r['intereses'])}",
+                   f"cuota = {r['cuota']:.2f}; intereses = {r['intereses']:.2f}; Total pagado = {r['total']:.2f}",
                    "amortización", f"total {_dinero(r['total'])}")
     if calculo == "bono":
         r = F.bono(e.get("flujos", []), e.get("y", "0.05"), trace)

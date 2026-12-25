@@ -1002,6 +1002,12 @@ def _aproximar(peticion: C.Peticion) -> C.Resultado:
     entrada = peticion.entrada
     if isinstance(entrada, dict):
         expr = _expresion_de(entrada, "expr", "expresion")
+        if str(entrada.get("con") or "") == "diferencial":   # {"expr": "sqrt(4.1)", "con": "diferencial"}
+            from academic_core.domain.circuits.mathlab import aproximacion_diferencial
+
+            trace = Trace()
+            filas, cabe = aproximacion_diferencial.aproxima(expr, trace)
+            return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED if cabe else V.DISCREPANT, "el error de verdad cabe en la cota |f″|·h²/2", ""))
         valores = entrada.get("valores") or {}
         var = str(entrada.get("var") or "x")
     else:

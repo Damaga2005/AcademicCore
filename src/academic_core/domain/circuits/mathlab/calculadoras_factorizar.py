@@ -267,11 +267,29 @@ def _dividir_polinomios(peticion: C.Peticion) -> C.Resultado:
         out, disc, coefs = segundo_grado_letra.discute(str(e["ecuacion"]), str(e.get("var") or "x"), letra, trace)
         bien = segundo_grado_letra.comprueba(disc, coefs, letra)
         return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "b² − 4ac con números en cinco valores de la letra", ""))
+    if isinstance(e, dict) and e.get("calculo") == "raices_coeficientes":      # {"calculo": "raices_coeficientes", "p": "x^2-5*x+6"}
+        from academic_core.domain.circuits.mathlab import relaciones_entre_raices
+
+        x = _expr(str(e.get("p") or ""))
+        var = str(e.get("var") or next(iter(sorted(mvexpr_walk.variables(x))), "x"))
+        cs = RZ._polinomio_de(x, var)
+        if cs is None:
+            raise C.error("BAD_INPUT", f"tiene que ser un polinomio en {var} con números")
+        trace = Trace()
+        out, bien = relaciones_entre_raices.calcula(RZ._recorta([Fraction(v) for v in cs]), trace)
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED if bien else V.NUMERIC_ONLY, "las raíces, calculadas aparte con decimales, dan lo mismo" if bien else "sin comprobar con las raíces", ""))
     if not isinstance(e, dict) or "p" not in e or "q" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': 'dividir'|'mcd', 'p': ..., 'q': ...}")
     var = str(e.get("var") or "x")
     p, q = _expr(str(e["p"])), _expr(str(e["q"]))
     letras = mvexpr_walk.variables(p) | mvexpr_walk.variables(q)
+    if str(e.get("calculo")) == "mcm":
+        from academic_core.domain.circuits.mathlab import polinomios_con_letras as PL
+
+        trace = Trace()
+        trace.metodo("polinomios.mcm", "se parten los dos en factores y se toman todos", why="el mínimo común múltiplo lleva cada factor con el mayor exponente que tenga en uno de los dos")
+        g, bien = PL.mcm(p, q, trace)
+        return _finalizar(peticion, trace, f"mcm = {mvexpr_presentacion.pretty(g)}", aproximado=None, sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "los dos lo dividen sin resto, y mcm·mcd es su producto", ""))
     if len(letras) > 1:
         return _con_letras_polinomios(peticion, p, q, str(e.get("calculo", "dividir")), var if var in mvexpr_walk.variables(q) else sorted(mvexpr_walk.variables(q) or letras)[0])
     if len(letras) == 1 and var not in letras:
