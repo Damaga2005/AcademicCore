@@ -62,8 +62,24 @@ def calcula(datos: dict[str, object], trace: Trace) -> dict[str, str]:
     if p["AB"] > min(p["A"], p["B"]) or p["U"] > 1:
         raise ValidationError("BAD_INPUT: los datos no cuadran: que pasen los dos no puede ser más probable que uno solo")
     out = {_TEXTO[k]: str(p[k]) for k in ("A|B", "B|A", "AB", "U", "A", "B") if k in p}
+    for x, y in (("A", "B"), ("B", "A")):                    # las del suceso contrario, que también se preguntan
+        if p[y]:
+            out[f"P(no {x}|{y})"] = str(1 - p["AB"] / p[y])
+        if p[y] < 1:
+            out[f"P({x}|no {y})"] = str((p[x] - p["AB"]) / (1 - p[y]))
+    out["P(no A∩no B)"] = str(1 - p["U"])
     igual = p["AB"] == p["A"] * p["B"]
     return out | {"¿Independientes?": f"{'sí' if igual else 'no'}: P(A)·P(B) = {p['A'] * p['B']}" + ("" if igual else f", y P(A∩B) = {p['AB']}")}
 
 
-__all__ = ["calcula"]
+def delante(filas: dict[str, str], pide: str) -> dict[str, str]:
+    """Las mismas filas, con lo que se pregunta delante: «no A|B, B»."""
+    def sin(t: str) -> str:
+        return t.replace(" ", "").replace("^", "∩").lower()
+
+    quiere = [sin(p) for p in pide.split(",") if p.strip()]
+    claves = [k for q in quiere for k in filas if sin(k) in (f"p({q})", f"¿{q}?")]
+    return {k: filas[k] for k in dict.fromkeys([*claves, *filas])}
+
+
+__all__ = ["calcula", "delante"]

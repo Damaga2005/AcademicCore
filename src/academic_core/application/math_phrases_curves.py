@@ -10,7 +10,7 @@ from academic_core.application.math_phrases_base import AND, CURVE, VEC, Guess, 
 
 #: lo que se pide → por dónde empiezan sus filas en el estudio
 _ASKED = (("extremos", ("maxim", "minim", "extremos", "optimiza")), ("recorrido", ("rango", "recorrido", "imagen")), ("dominio", ("dominio",)), ("asíntotas", ("asintota",)), ("puntos de inflexión|cóncava", ("inflexion", "punto de inflexion", "puntos de inflexion")),
-          ("cóncava|puntos de inflexión", ("concavidad", "convexidad", "curvatura")), ("crece|decrece", ("monotonia", "crecimiento", "intervalos de")), ("cortes", ("corte", "punto de corte", "puntos de corte")), ("simetría", ("simetria",)))
+          ("cóncava|puntos de inflexión", ("concavidad", "convexidad", "curvatura")), ("crece|decrece", ("monotonia", "crecimiento", "intervalos de")), ("cortes", ("corte", "punto de corte", "puntos de corte")), ("simetría", ("simetria", "paridad")))
 
 
 def _part(g: dict) -> list[Guess]:
@@ -18,7 +18,7 @@ def _part(g: dict) -> list[Guess]:
     asks = [key for key, starts in _ASKED if what.startswith(starts)]
     if what == "dominio y recorrido":
         asks = ["dominio|recorrido"]
-    if not asks or len(letters(f)) > 1 or "=" in f:
+    if not asks or "=" in f or len(letters(f)) > 1 and not ("x" in letters(f) and all(v.isupper() or v in "abcdkmnpqrw" for v in letters(f) if v != "x")):
         return []
     return [Guess("estudio", {"expr": f, "var": var(f), "pide": asks[0]}, "Lo que se pide de una función, y el resto de su estudio")]
 
@@ -123,7 +123,7 @@ RULES = (
     (rf"{_CALC}curvatura\s+(?:de |del )?(?:la curva |la helice )?(?:r\s*(?:\(t\))?\s*=\s*)?(?P<r>{VEC})(?:{_AT})?", _curvature),
     (rf"{_CALC}(?:radio de |centro de )?curvatura\s+(?:de |del )?{CURVE}(?P<f>[^=]*?(?:y\s*=\s*)?[^=]+?){_AT}", _curvature),
     (rf"{_CALC}(?:centro de (?:masas?|gravedad)|centroide|baricentro)\s+(?:de |del )?(?:la region |el area |la placa )?(?:entre |bajo )?{CURVE}(?P<f>.+?)(?:\s+(?:y|e)\s+(?P<g>[^\[\]]*[a-z][^\[\]]*?))?{_FROM}", _centroid),
-    (rf"{_CALC}(?P<what>rango|recorrido|imagen|dominio(?: y recorrido)?|asintotas?|(?:puntos? de )?inflexion|concavidad|convexidad|curvatura|monotonia|crecimiento|intervalos de \w+(?: y \w+)?|(?:puntos? de )?cortes?(?: con los ejes)?|simetria)\s+(?:de |del )?{CURVE}(?P<f>[^\[\]]+)", _part),
+    (rf"{_CALC}(?P<what>rango|recorrido|imagen|dominio(?: y recorrido)?|asintotas?|(?:puntos? de )?inflexion|concavidad|convexidad|curvatura|monotonia|crecimiento|intervalos de \w+(?: y \w+)?|(?:puntos? de )?cortes?(?: con los ejes)?|simetria|paridad)\s+(?:de |del )?{CURVE}(?P<f>[^\[\]]+)", _part),
     (rf"{_CALC}trabajo\s+(?:de |realizado por |que hace )?(?:la fuerza |el campo |el campo de fuerzas )?(?:[fF]\s*=\s*)?(?P<F>{VEC})\s*,?\s+(?:de|desde|al ir de|entre)\s+(?P<a>{VEC})\s*(?:a|hasta|y)\s*(?P<b>{VEC})", _work),
     (rf"{_CALC}(?:integral de linea|circulacion|trabajo)\s+(?:de |del campo )?(?:[fF]\s*=\s*)?(?P<F>{VEC})\s+(?:por|en|a lo largo de|sobre|alrededor de)\s+(?:la )?circunferencia\s*(?:unidad|unitaria|(?:de )?radio\s+(?P<r>[^\s]+))", _around),
     (rf"(?:ecuacion (?:de )?)?(?:la )?recta\s+(?:que pasa )?(?:por )(?:el punto )?(?P<p>{VEC})\s*,?\s+(?:y )?(?:con |de |tiene )?pendiente\s*(?:=|de|es)?\s*(?P<m>[^\s]+)", _slope),

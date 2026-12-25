@@ -11,9 +11,10 @@ from dataclasses import replace
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
+from academic_core.application.math_phrases_matrices import named_matrices
 from academic_core.application.math_phrases import asked, boundary, phrases, readable, system
 from academic_core.application.math_phrases_vectors import by_hand
-from academic_core.application.math_phrases_base import Guess
+from academic_core.application.math_phrases_base import Guess, letters as _letters
 from academic_core.application.math_phrases_geometry import conic
 from academic_core.application.math_phrases_systems import ode_system
 from academic_core.domain.circuits.mathlab import edo_datos_iniciales, mvexpr_parser, mvexpr_walk
@@ -176,11 +177,25 @@ _AROUND = {"calcula", "calcular", "halla", "hallar", "encuentra", "determina", "
            "numero", "columnas", "espacio", "columna", "polinomio", "forma", "canonica", "factorizacion", "descomposicion", "descompon", "valor", "valores", "vector", "vectores", "propio", "propios", "tipo", "positiva", "negativa", "anti", "semi", "the", "of", "matrix", "find", "is"}
 
 
+def _rank_with_letters(M: list[list], around: str) -> list[Guess]:
+    """«rango de […] según a», «¿para qué valores de a tiene inversa […]?»: con una sola letra."""
+    inside = {v for row in M for c in row if isinstance(c, str) for v in _letters(c)}
+    asks = re.search(r"\brango\b", around) or re.search(r"(?:que|los|distintos) valor(?:es)? de|segun", around) and re.search(r"invers|invertible|singular|regular", around)
+    if len(inside) != 1 or not asks:
+        return []
+    out = Guess("espacios", {"calculo": "rango_parametrico", "matriz": M, "parametro": inside.pop()}, "El rango, según el valor de la letra")
+    if "invers" in around or "invertible" in around or "regular" in around or "singular" in around:
+        return [Guess(out.op, out.entry, f"Tiene inversa cuando el rango es {len(M)}")]
+    return [out]
+
+
 def _matrices(t: str, low: str) -> list[Guess]:
     M = _matrix_of(t)
     if not M:
         return []
     square = len(M) == len(M[0])
+    if (rank := _rank_with_letters(M, _MATRIX.sub(" ", low))):
+        return rank
     found = list(_MATRIX.finditer(t))
     if len(found) == 1 and (k := re.fullmatch(r"(?:calcula )?(-|[-+]?[\d./]+|\([^()\[\]]+\)|[a-z])\s*\*?\s*", t[:found[0].start()])) and not t[found[0].end():].strip():      # 2·[1 2; 3 4]
         return [Guess("matriz", {"calculo": "escalar", "matriz": M, "k": "-1" if k[1] == "-" else k[1]}, "Un número por una matriz")]
@@ -316,7 +331,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         mixed = re.sub(r"(?<![\d/.])(\d+) +(\d+) */ *(\d+)", r"(\1+\2/\3)", m[0])
         if mixed != m[0]:
             return [Guess("simplificar", clean(mixed), "Una cuenta con números mixtos: 3 1/2 es 3 + 1/2")]
-    if found := by_hand(raw):
+    if found := by_hand(raw) or named_matrices(raw):
         return found
     t = asked(clean(raw))
     if "'" in t or "′" in t or "d" in t and "/d" in t:       # «resuelve por Laplace y″ + y = 0…»: se resuelve igual
@@ -369,7 +384,9 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         both = f"{left}-({right})"
         if re.search(r"(?<![a-z])x(?![a-z])|\dx", both) and re.search(r"(?<![a-z])y(?![a-z])|xy|\dy", both) and re.search(r"[xy]\)?\s*\^\s*2|[xy]²|x\s*\*?\s*y", both) and not re.search(r"\^\s*[3-9(]|[a-z]{3,}", both):
             return [*conic(t), Guess("multivar", {"calculo": "implicita", "expr": both, "x": "x", "y": "y"}, "También, dy/dx por derivación implícita")]
-        return [Guess("resolver", t, "Una ecuación"), Guess("igualdad", {"a": left, "b": right}, "También, comprobar si es una identidad")]
+        seen = _letters(t)
+        by_s = len(seen) > 1 and "s" in seen and not set(seen) & set("xyzt")      # L·s² + R·s + 1/C = 0: se busca la s
+        return [Guess("resolver", {"ecuacion": t, "var": "s"} if by_s else t, "Una ecuación"), Guess("igualdad", {"a": left, "b": right}, "También, comprobar si es una identidad")]
     if re.fullmatch(r"\s*\[?\s*\(?[-+\d][^=<>]*!\)?\s*", t) or re.search(r"\d", t) and not re.search(r"[A-Za-z]", re.sub(r"\b(?:sqrt|raiz|exp|ln|log|log10|sin|sen|cos|tan|tg|pi|e|binomial|abs|mcd|mcm|gcd|lcm|sinh|cosh|tanh|asin|acos|atan|arcsen|arccos|arctan|cot|sec|csc|gamma)\b", "", t)):
         return [Guess("simplificar", t, "Una cuenta"), Guess("aproximar", {"expr": t}, "También, su valor decimal")]
     if (re.search(r"(?<![a-z])[a-z](?![a-z])", low) or re.fullmatch(r"[a-z]{2}(?:\W.*)?", low)) and not re.search(r"[a-z]{3,} [a-z]{3,}", low):

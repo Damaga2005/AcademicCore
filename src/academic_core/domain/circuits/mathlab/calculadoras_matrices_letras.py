@@ -5,11 +5,13 @@ from __future__ import annotations
 
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast, mvexpr_presentacion, mvexpr_walk
+from academic_core.domain.circuits.mathlab import expresion_matricial as EM
 from academic_core.domain.circuits.mathlab import matrices_con_letras as ML
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import _finalizar
 from academic_core.domain.circuits.mathlab.trace import Trace
 
+CON_NOMBRE = ("cuenta", "ecuacion", "para_que")
 CALCULOS = ("multiplicar", "producto", "potencia", "autovalores", "autovectores", "diagonalizar")
 
 
@@ -19,6 +21,34 @@ def calcula(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado | None:
     if calculo not in CALCULOS or una is None or not (ML.con_letras(una) or otra is not None and ML.con_letras(otra)):
         return None
     return _cuentas(peticion, calculo, ML.lee(una), otra, e.get("k", e.get("n"))) if calculo in CALCULOS[:3] else _valores(peticion, calculo, ML.lee(una))
+
+
+def con_nombre(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
+    """2A − B·Aᵗ, «AX + X = B» y «¿para qué a es A·Aᵗ diagonal?», con A, B… dichas en «matrices»."""
+    trace, matrices, expr = Trace(), EM.lee_matrices(e.get("matrices", "")), str(e.get("expr") or e.get("ecuacion") or "")
+    if not expr.strip():
+        raise C.error("BAD_INPUT", "falta la cuenta, por ejemplo «2A - B*A^t»")
+    if calculo == "cuenta":
+        trace.metodo("matrices.nombre", "Se cambia cada letra mayúscula por su matriz", "AB no es lo mismo que BA: se respeta el orden")
+        v, donde = EM.calcula(expr, matrices, trace)
+        bien = EM.comprueba(expr, matrices, v)
+        return _finalizar(peticion, trace, EM.texto(v), aproximado=None, avisos=tuple(donde), sello=V.Seal(V.VERIFIED, "la misma cuenta con decimales, hecha aparte, da lo mismo", "") if bien else V.Seal(V.NUMERIC_ONLY, "cuenta exacta sin comprobar por otro camino", ""))
+    if calculo == "ecuacion":
+        trace.metodo("matrices.ecuacion", "Las casillas de X son las incógnitas de un sistema", "vale también cuando no se puede despejar con una inversa")
+        x, libres, donde = EM.despeja(expr, matrices, trace)
+        if x is None:
+            return _finalizar(peticion, trace, "No hay ninguna matriz X que lo cumpla", aproximado=None, avisos=tuple(donde), sello=V.Seal(V.VERIFIED, "el sistema de las casillas es incompatible", ""))
+        avisos = tuple(donde) + ((f"{', '.join(libres)} puede{'n' if len(libres) > 1 else ''} valer cualquier número",) if libres else ())
+        return _finalizar(peticion, trace, {"X": ML.texto(x)}, aproximado=None, avisos=avisos, sello=V.Seal(V.VERIFIED, "puesta en la ecuación, los dos lados dan la misma matriz", ""))
+    letra, propiedad = str(e.get("letra") or "a"), str(e.get("propiedad") or "")
+    if not any(mvexpr_walk.variables(x) for m in matrices.values() for f in m for x in f):
+        trace.metodo("matrices.cumple", "Se hace la cuenta y se mira si lo cumple", "sin letras, la respuesta es sí o no")
+        return _finalizar(peticion, trace, EM.cumple(expr, propiedad, matrices, trace), aproximado=None, sello=V.Seal(V.VERIFIED, "casilla a casilla, en exacto", ""))
+    trace.metodo("matrices.para_que", f"Se iguala casilla a casilla y se buscan los valores de {letra} que valen en todas", "dos matrices son iguales si lo son todas sus casillas")
+    vals, menos = EM.valores(expr, propiedad, matrices, letra, trace)
+    pone = [mvexpr_presentacion.pretty(x) for x in vals or ()]
+    sale = f"Cualquier valor de {letra}" if vals is None else f"Ningún valor de {letra}" if not vals else " y ".join(f"{letra} ≠ {x}" for x in pone) if menos else " o ".join(f"{letra} = {x}" for x in pone)
+    return _finalizar(peticion, trace, sale, aproximado=None, sello=V.Seal(V.VERIFIED, "cada valor, puesto en las matrices, lo cumple" if vals else "se han mirado todas las casillas", ""))
 
 
 def _cuentas(peticion: C.Peticion, calculo: str, a: ML.Matriz, otra, exponente) -> C.Resultado:

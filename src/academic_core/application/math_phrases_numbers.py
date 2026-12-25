@@ -221,7 +221,12 @@ def pieces(text: str) -> list[list[str]]:
 
 
 def _by_pieces(g: dict) -> list[Guess]:
-    parts = pieces(body(g["f"]))
+    f, asks = g["f"], ""
+    if m := re.search(r"\s*[.,;:]?\s*(?:¿|\b(?:es|sea|estudia|di|calcula|halla|determina|derivada|derivable|continuidad|derivabilidad|para que|cuanto|valor(?:es)?)\b)[^<>=≤≥]*(?:x\s*=\s*[^=,;<>]+)?$", plain(f)):       # «…, es continua», «…, halla a y b para que sea continua»
+        f, asks = f[:m.start()], plain(f)[m.start():]
+        k = re.search(r"\b([a-z](?:\s*(?:,|y|e)\s*[a-z])*)\s+para que\b", asks)
+        g = g | {"what": g.get("what") or asks} | ({"k": k[1]} if k else {})
+    parts = pieces(body(f))
     if not parts:
         return []
     x = (letters(re.sub(r"[^a-z]", " ", " ".join(c for _f, c in parts if c != "resto").lower())) or ["x"])[0]

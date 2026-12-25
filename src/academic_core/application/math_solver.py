@@ -64,6 +64,8 @@ def _tidy(text: str) -> str:
     """Lo que el motor escribe como programa y no como cuenta: a + -b, diccionarios, 0.30000000000000004, 1.0."""
     text = re.sub(r"\{[^{}]*:[^{}]*\}", _flat, text)
     text = re.sub(r"\+ -(?=[\w(])", "- ", text)
+    text = re.sub(r"(?<!\w)exp\(1\)", "e", text)
+    text = re.sub(r"(?<!\w)exp\((-?\d+)\)", lambda m: f"e^({m[1]})" if m[1][0] == "-" else f"e^{m[1]}", text)
     text = re.sub(r"(?<![\w.])\d+\.\d{13,16}(?![\w.])", lambda m: f"{float(m[0]):.10g}" if len(m[0].replace(".", "").lstrip("0")) <= 17 else m[0], text)
     text = re.sub(r"(?<![\w.])(\d+)\.0(?![\w.])", r"\1", text)
     text = re.sub(r"(?<![\w.,)²])-0(?![\w.,])", "0", text)
@@ -235,7 +237,7 @@ def _rows(exact: object, expr: object, asked: dict) -> list[dict]:
     if exact is None:
         return []
     if isinstance(exact, dict):                             # sin repetir lo que ya se había escrito
-        return [_row(v, _name(str(k))) for k, v in exact.items() if k not in asked or str(asked[k]) != str(v)][:_MOST]
+        return [_row(v, _tidy(_name(str(k)))) for k, v in exact.items() if k not in asked or str(asked[k]) != str(v)][:_MOST]
     if isinstance(exact, (list, tuple)):
         return [_row(v) for v in exact][:_MOST]
     if m := re.match(r"(.*)\bno existe: (y = 0: .+)$", str(exact), re.S):      # un límite doble: lo que sale por cada camino

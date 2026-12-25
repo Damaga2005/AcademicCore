@@ -135,7 +135,7 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
 
         if not isinstance(e.get("datos"), dict):
             raise C.error("BAD_INPUT", "faltan los «datos»: P(A), P(B), P(A∩B)…")
-        return _ok(peticion, trace, dos_sucesos.calcula(e["datos"], trace), "cada dato que sobra se compara con el que sale de los otros", "cuenta exacta, con fracciones")
+        return _ok(peticion, trace, dos_sucesos.delante(dos_sucesos.calcula(e["datos"], trace), str(e.get("pide") or "")), "cada dato que sobra se compara con el que sale de los otros", "cuenta exacta, con fracciones")
     if calculo == "suma_dados":
         # {"calculo": "suma_dados", "dados": 2, "suma": 7, "caras": 6}
         r = B.suma_dados(int(e.get("dados", 2)), int(e["suma"]), int(e.get("caras", 6)), trace)

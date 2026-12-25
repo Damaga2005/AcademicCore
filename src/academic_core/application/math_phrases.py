@@ -12,13 +12,17 @@ import re
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
 from academic_core.application.math_phrases_base import AND as _AND, CURVE as _CURVE, VEC as _VEC, Guess, body as _body, coordinates as _coordinates, counter as _counter, letters as _letters, number as _int, readable, var as _var, vector as _vector
+from academic_core.application.math_phrases_areas import RULES as _AREAS
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
 from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
+from academic_core.application.math_phrases_events import RULES as _EVENTS
 from academic_core.application.math_phrases_everyday import put_inside
 from academic_core.application.math_phrases_triangles import RULES as _TRIANGLES
 from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
+from academic_core.application.math_phrases_lines import RULES as _LINES
 from academic_core.application.math_phrases_numbers import RULES as _NUMBERS
+from academic_core.application.math_phrases_unknown_letter import RULES as _LETTER
 from academic_core.application.math_phrases_vectors import RULES as _VECTORS
 from academic_core.domain.circuits.mathlab import derive_mv, edo_datos_iniciales, mvexpr_evaluacion_especiales, mvexpr_parser, mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as poly
@@ -26,8 +30,28 @@ from academic_core.errors import AcademicCoreError
 
 
 # -- sistemas
+_VERBS = r"(?:resuelve|resolver|soluciona|solucionar|discute|discutir|estudia|clasifica|clasificar|analiza|halla (?:la )?soluci[oó]n (?:de|del)|calcula|di si es compatible)"
+
+
+def _discussed(text: str) -> tuple[str, list[str], bool]:
+    """Sin «discute…», «según los valores de a» ni «¿para qué valores de k es compatible?»: (sistema, parámetros, si hay que discutirlo)."""
+    params: list[str] = []
+
+    def which(m: re.Match) -> str:
+        params.extend(v for v in m.groups() if v)
+        return " "
+
+    letter = r"([a-zλμα])\b(?:\s*(?:,|y)\s*([a-z])\b(?!\s*[=+*/-]))?"
+    t = re.sub(rf"[,;]?\s*(?:seg[uú]n|en funci[oó]n)\s+(?:(?:los|el)\s+)?(?:(?:distintos |diferentes )?valor(?:es)?\s+)?(?:que tome\s+)?(?:del?\s+)?(?:(?:los |el )?par[aá]metros?\s+(?:real(?:es)?\s+)?)?{letter}\s*[,:]?", which, text, flags=re.IGNORECASE)
+    t = re.sub(rf"^\W*(?:para|con)\s+qu[eé]\s+valor(?:es)?\s+(?:de |del )(?:par[aá]metro (?:real )?)?{letter}\s*,?", which, t, flags=re.IGNORECASE)
+    t = re.sub(r"\s*,?\s*(?:es|sea) (?:in)?compatible(?: (?:in)?determinado)?\s*\??$|\s*,?\s*tiene (?:infinitas |una (?:unica |única )?)?soluci[oó]n(?:es)?(?: [uú]nica)?\s*\??$", "", t, flags=re.IGNORECASE)
+    asked_for = bool(params or re.search(r"\b(?:discut|clasific|compatib)", t, re.IGNORECASE))
+    return re.sub(rf"^\W*{_VERBS}\s*:?\s+(?=[^=]*=)", "", t.strip(), flags=re.IGNORECASE), params, asked_for
+
+
 def system(text: str) -> list[Guess]:
     """«x + y = 3; x − y = 1», también con comas o una por línea."""
+    text, params, discuss = _discussed(text)
     t = re.sub(r"^.*?\bsistema\b(?:\s+de ecuaciones)?(?:\s+lineal(?:es)?)?\s*:?\s*", "", text, flags=re.IGNORECASE).strip(" {}")
     parts = [p.strip() for p in re.split(r"[;\n]|,(?![^(]*\))|(?<=[\w)]) (?:y|e) (?=[^=\s][^=]*=)", t) if p.strip()]
     if len(parts) < 2 or any(len(re.findall(r"(?<![<>])=", p)) != 1 or re.search(r"[<>'\[]", p) for p in parts) or not all(readable(p) for p in parts):
@@ -42,6 +66,10 @@ def system(text: str) -> list[Guess]:
     letters = sorted({v for r in rows for v in poly.real_variables(r)} | {v for r in rows for u in poly.atoms_of(r) for v in _letters(poly.atom_text(u))}, key=lambda w: ("xyzwtuv".find(w) if w in "xyzwtuv" else 99, w))
     if len(letters) < 2 or any(not re.fullmatch(r"[^\W\d_](?:_?\w)?", u) for u in letters):
         return []
+    if params and set(params) < set(letters) or discuss and len(letters) > len(rows) and len([v for v in letters if v in "xyzw"]) > 1:
+        unknowns = [v for v in letters if v not in params] if params else [v for v in letters if v in "xyzw"]
+        if by := _by_matrix(rows, unknowns):
+            return [Guess("lineal", by[1].entry | {"incognitas": unknowns}, "La discusión de un sistema, caso a caso"), by[0]]
     nonlinear = any(len(mono) > 1 or mono and (mono[0][1] != 1 or poly.is_atom(mono[0][0])) for r in rows for mono in r)
     if len(letters) > len(rows) and (usual := [v for v in letters if v in "xyzw"]) and 1 < len(usual) < len(letters) and (by := _by_matrix(rows, usual)):
         return by                                            # «x + a·y = 1; x − y = 2»: la a es un parámetro
@@ -399,7 +427,7 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_EVERYDAY, *_TRIANGLES,
+    *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,
@@ -424,7 +452,8 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"raices\s+(?P<n>cuadradas|cubicas|cuartas|quintas|sextas|\d+)(?:-?esimas)?\s+(?:de |del )(?:numero complejo )?(?P<f>.+)", _complex_root),
     (r"(?:argumento|fase|angulo)\s+(?:de |del )?(?:numero |complejo )*(?P<f>[^=]*(?<![a-z])i(?![a-z])[^=]*)", lambda g: [Guess("complejo", {"z": _body(g["f"]), "forma": "argumento"}, "El argumento de un número complejo")]),
     (r"conjugado\s+(?:de |del )?(?P<f>[^=]+)", lambda g: [Guess("complejo", {"z": _body(g["f"]), "forma": "conjugado"}, "El conjugado de un número complejo")]),
-    (r"modulo\s+(?:de |del )?(?:numero |complejo )*(?P<f>[^=(]*(?<![a-z])i(?![a-z])[^=]*)", lambda g: [Guess("complejo", f"abs({_body(g['f'])})", "El módulo de un número complejo")]),
+    (r"(?:modulo y (?:el )?argumento|argumento y (?:el )?modulo)\s+(?:de |del )?(?:numero |complejo )*(?P<f>[^=]*(?<![a-z])i(?![a-z])[^=]*)", lambda g: [Guess("complejo", {"z": _body(g["f"]), "forma": "polar"}, "En forma polar: el número de delante es el módulo, y el ángulo, el argumento"), Guess("complejo", {"z": _body(g["f"]), "forma": "argumento"}, "Solo el argumento")]),
+    (r"modulo\s+(?:de |del )?(?:numero |complejo )*(?P<f>[^=,|;\[]*(?<![a-z])i(?![a-z])[^=,|;]*)", lambda g: [Guess("simplificar", f"|{_body(g['f'])}|", "El módulo de un número complejo")]),
     (r"(?:es (?:una )?(?:funcion )?(?:par|impar)|es (?:par|impar) o (?:par|impar)|simetria de|continuidad de|es continua)\s+(?:la funcion )?(?P<f>[^=]+)", _study),
     (r"(?P<what>mcd|mcm|maximo comun divisor|minimo comun multiplo)\s*(?:de |entre )?\s*(?P<rest>.+)", _gcd),
     (rf"producto (?:vectorial|cruz)\s*(?:de |entre )?(?P<u>{_VEC}){_AND}(?P<v>{_VEC})", _two_vectors("vectorial", "Un producto vectorial")),

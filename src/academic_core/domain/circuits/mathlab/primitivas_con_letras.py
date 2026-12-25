@@ -7,7 +7,7 @@ from fractions import Fraction
 from math import gcd, isqrt, lcm
 
 from academic_core.domain.circuits.mathlab import expresiones_ast as A
-from academic_core.domain.circuits.mathlab import limite_con_letras, mvexpr_presentacion, mvexpr_walk
+from academic_core.domain.circuits.mathlab import limite_con_letras, mvexpr_presentacion, mvexpr_walk, racionales_con_letras
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab.desigualdad_con_letras import _cambia
 from academic_core.domain.circuits.mathlab.fracciones_con_letras import _lee, _NoEs, _parte, reducida
@@ -366,8 +366,8 @@ def primitiva(f: A.Expr, x: str, trace: Trace) -> tuple[A.Expr, tuple[str, ...]]
         r = _cuadratica(g.radicand, x, "raiz")
     else:
         r = _potencia(g, x)
-    if r is None and (r := _racional(f, x)) is not None:
-        trace.metodo("primitiva.simples", "Se parte en fracciones simples, con las letras como números fijos", why="cada una es de la forma c/(x + a), y su primitiva es c·ln|x + a|")
+    if r is None and (r := _racional(f, x) or racionales_con_letras.integra(f, x)) is not None:
+        trace.metodo("primitiva.simples", "Se parte en fracciones simples, con las letras como números fijos", why="las de c/(x + a) dan logaritmos, las de grado 2 dan además un arco tangente, y las repetidas, una fracción")
         trace.regla("primitiva.tabla.resultado", f"∫ {mvexpr_presentacion.pretty(f)} d{x} = {mvexpr_presentacion.pretty(r[0])}")
         return r[0], tuple(r[1])
     if r is None:

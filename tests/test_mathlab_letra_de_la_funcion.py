@@ -114,8 +114,10 @@ def test_con_valores_iniciales(ecuacion, iniciales, solucion):
 def test_el_amortiguado_con_letras_sale_por_casos_porque_depende_del_signo():
     s = M.solve("edo", "m*x'' + c*x' + k*x = 0")
     assert len(s.rows) == 3 and s.seal["id"] == "ok" and all(r["text"].startswith("x = ") for r in s.rows)
-    with pytest.raises(AcademicCoreError):                                          # con datos iniciales todavía no
-        M.solve("edo", {"calculo": "pvi", "ecuacion": "m*x'' + c*x' + k*x = 0", "iniciales": "x(0)=1, x'(0)=0"})
+    con_datos = M.solve("edo", {"calculo": "pvi", "ecuacion": "m*x'' + c*x' + k*x = 0", "iniciales": "x(0)=1, x'(0)=0"})
+    assert [r["label"] for r in con_datos.rows] == ["Si 4·k·m - c² > 0", "Si 4·k·m - c² = 0", "Si c² - 4·k·m > 0"] and con_datos.seal["id"] == "ok"
+    # el caso crítico, a mano: m = 1, c = 2, k = 1 da e^(−t)·(1 + t)
+    assert con_datos.rows[1]["text"] == "x = e^(-c/(2·m)·t)·(c·t + 2·m)/(2·m)"
 
 
 @pytest.mark.parametrize("f", ["x^4*cos(x)", "3-x^4*cos(x)", "x^6*cos(3*x)", "x^4*sin(x)+1", "x^2*exp(x)*sin(x)", "x*exp(x)*cos(x)", "x^8*exp(-x)"])

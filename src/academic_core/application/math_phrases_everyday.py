@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 
 from academic_core.application.math_catalog import plain
-from academic_core.application.math_phrases_base import VEC, Guess, body, var, vector
+from academic_core.application.math_phrases_base import VEC, Guess, body, letters, var, vector
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales, mvexpr_parser
 from academic_core.errors import AcademicCoreError
 
@@ -89,9 +89,12 @@ def _poles(g: dict) -> list[Guess]:
     m = re.fullmatch(r"(.+?)/\((.+)\)", f)
     if not m or re.search(r"[-+](?![^()]*\))", m[1]) or m[2].count("(") != m[2].count(")"):
         return []
-    v = var(m[2])
+    seen = letters(m[2])
+    v = next((c for c in "szp" if c in seen), var(m[2]))
     if re.search(rf"(?<![a-z]){v}(?![a-z])", m[1]):
         return []                                           # podría anularse arriba también
+    if len(seen) > 1:                                        # 1/(s² + 2as + b²): las demás letras son números
+        return [Guess("resolver", {"ecuacion": f"{m[2]} = 0", "var": v}, "Los polos: donde se anula el denominador, porque el numerador es un número")]
     return [Guess("complejo", {"calculo": "ecuacion", "ecuacion": f"{m[2]} = 0"}, "Los polos: donde se anula el denominador, porque el numerador es un número")]
 
 

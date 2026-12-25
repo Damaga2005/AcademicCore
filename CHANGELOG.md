@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-25 — Matemáticas: exámenes de la PAU de Madrid, matrices con nombre y estudio con letras, en la rama `ui/qml-base`
+
+- Tres exámenes modelo de la PAU de Matemáticas II (UAH, UAM y UCM, curso 2025-2026) contra sus soluciones publicadas: 41 apartados, 24 resueltos y coinciden, 12 parciales y 5 no resueltos. Qué falta en cada uno, en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md` §6. Los que siguen salen de lo que fallaba al pasarlos.
+- Corregido: «área entre f y el eje x» leía «el eje x» como el producto e·i·e·x y daba casi 0. Se leen además «eje de abscisas», «y las rectas x = 3 y x = 6» y «desde… hasta…» (`math_phrases_areas.py`).
+- Corregido: Rouché y Capelli con letras ponía el sello de verificado sin clasificar los valores críticos. Ahora discute el sistema caso a caso, con la solución de cada uno, también con dos letras (`discusion_sistemas.py`). Si la letra del enunciado es λ, la de la solución es μ.
+- Matrices con nombre: «A = […], B = […]. Resuelve AX + X = B», `2A − 3Bᵗ`, `|(2C)^100|`, «¿para qué a es A·Aᵗ diagonal?», «¿es A invertible?» (`expresion_matricial.py`). La ecuación se resuelve aunque no se pueda despejar con una inversa; X no puede ir al cuadrado ni invertida.
+- Rectas del espacio en paramétricas, continua, como dos planos o por dos puntos: posición, distancia, ángulo con su coseno, corte con un plano y un punto con una recta (`rectas_del_espacio.py`).
+- «Halla a para que…» una integral valga algo o una recta sea tangente a una curva (`valores_de_una_letra.py`).
+- P(A), P(A∪B) y P(B|A) en una frase: contesta delante lo que se pide, también P(no A|B). Aproximación de una binomial o una Poisson por la normal, con palabras. Funciones a trozos con la pregunta detrás.
+- El estudio de una función con letras da ya simetría, cortes, asíntotas, crecimiento, curvatura e inflexión, con las letras positivas (`tramos_con_letras.py`). Si algo depende de cuál letra es mayor, se dice.
+- Integrales de fracciones con letras por fracciones simples (`racionales_con_letras.py`), y el oscilador forzado, la resonancia y los datos iniciales con letras (`edo_forzada_con_letras.py`).
+- Se escribe `e` y `e²` donde antes ponía `exp(1)` y `exp(2)`.
+- Pruebas nuevas: `test_mathlab_validacion_oficial_pau_madrid.py`, `test_mathlab_matrices_con_nombre.py`, `test_mathlab_discusion_de_sistemas.py`, `test_mathlab_estudio_completo_con_letras.py` y `test_mathlab_oscilador_y_racionales_con_letras.py`, contra SymPy, SciPy y las soluciones oficiales. Se cambiaron pruebas que fijaban huecos ya cerrados (dominio de `ln(x−a)/x`, datos iniciales con letras) o la escritura `exp(2)`. Pasada en Linux sobre 221 ficheros de pruebas de matemáticas: 11.976 bien y 7 fallos, los 7 por escribir `e` donde la prueba esperaba `exp(1)`; corregidos y repetidos esos ficheros.
+
 ## 2026-12-24 — Matemáticas: integrales, Fourier y Laplace con letras, en la rama `ui/qml-base`
 
 - Transformada de Fourier con letras y en ω, por la tabla (`fourier_con_letras.py`): `e^(−at)·u(t)` da `1/(a + iω)`; también `e^(−a|t|)`, la campana, un pulso entre dos escalones, y constantes, senos y cosenos con impulsos. Con números se da además de la que ya salía en f. Un escalón suelto, `u(t)`, sigue sin salir.

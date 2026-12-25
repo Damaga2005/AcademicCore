@@ -2,7 +2,7 @@
 
 Los extremos salen de f′ = 0, factor a factor, y se clasifican probando la función a los dos lados con números positivos en las
 letras. Si el tipo cambia de unos números a otros no se contesta. El dominio, solo cuando hay una raíz, un logaritmo o un
-denominador; con varias condiciones a la vez, no.
+denominador. Lo demás (crecimiento, curvatura, asíntotas, cortes) está en ``tramos_con_letras``.
 """
 
 from __future__ import annotations
@@ -56,15 +56,26 @@ def _factores(e: A.Expr, x: str) -> list[A.Expr]:
 
 def _en(f: A.Expr, x: str, a: A.Expr) -> A.Expr:
     """f(a), con las cuentas hechas también dentro de e^… y ln …"""
+    def exp(k: A.Expr) -> A.Expr:
+        menos = isinstance(k, A.Neg)
+        u = k.arg if menos else k
+        if isinstance(u, A.Call) and u.name == "ln":        # e^(ln b) = b
+            return A.Div(A.Num(Fraction(1)), u.args[0]) if menos else u.args[0]
+        return limpio(A.Pow(A.Const("e"), k))
+
     def dentro(n: A.Expr) -> A.Expr:
         if isinstance(n, (A.Add, A.Sub, A.Mul, A.Div)):
             return type(n)(dentro(n.left), dentro(n.right))
         if isinstance(n, A.Neg):
             return A.Neg(dentro(n.arg))
         if isinstance(n, A.Pow):
-            return limpio(A.Pow(dentro(n.base), reducida(limpio(n.exponent))))
+            k = reducida(limpio(n.exponent))
+            if isinstance(n.base, A.Const) and n.base.name == "e":
+                return exp(k)
+            return limpio(A.Pow(dentro(n.base), k))
         if isinstance(n, A.Call):
-            return limpio(A.Call(n.name, tuple(reducida(limpio(dentro(u))) for u in n.args)))
+            args = tuple(reducida(limpio(dentro(u))) for u in n.args)
+            return exp(args[0]) if n.name == "exp" else limpio(A.Call(n.name, args))
         return n
 
     return presentable(limpio(dentro(mvexpr_walk.substitute(f, x, a))))
@@ -114,6 +125,8 @@ def extremos(f: A.Expr, x: str, trace: Trace) -> tuple[list[str], list[str]]:
         menos = isinstance(a, A.Neg)
         return [f"en ({_p(xv)}, {yv}): {'máximo' if menos else 'mínimo'} si {_p(a.arg if menos else a)} > 0 y {'mínimo' if menos else 'máximo'} si {_p(a.arg if menos else a)} < 0"], []
     for a in puntos:
+        if all((v := _valor(a, env)) is None or _valor(f, {**env, x: v}) is None for env in (_numeros(letras, i) for i in range(12))):
+            continue                                        # no es real, o ahí la función no existe
         tipo = _tipo(f, x, a, letras)
         if tipo is None:
             raise UnsupportedError(f"en {x} = {_p(a)} el tipo depende de los números que lleven las letras: dales un valor")
@@ -181,27 +194,63 @@ def dominio(f: A.Expr, x: str, trace: Trace) -> list[str]:
 
 
 def estudia(f: A.Expr, x: str, pide: str, trace: Trace) -> tuple[dict[str, str], list[str]]:
-    """Lo que se sepa decir: extremos y dominio; si no sale lo que se ha pedido, se dice por qué."""
+    """Lo que se sepa decir, con lo pedido delante; si lo pedido no sale, se dice por qué. ``pide`` lleva los comienzos de las filas separados por «|»."""
+    from academic_core.domain.circuits.mathlab import tramos_con_letras as T
+
+    letras = sorted(mvexpr_walk.variables(f) - {x})
+    positivas = f"Se toma{'n' if len(letras) > 1 else ''} {', '.join(letras)} > 0"
+
+    def el_dominio():
+        try:
+            general = "; ".join(dominio(f, x, trace))
+            try:
+                if not general.startswith("ℝ") and T.dominio(f, x, trace) == "ℝ":
+                    return {"Dominio": f"ℝ con {', '.join(letras)} > 0; en general, {general}"}, []
+            except UnsupportedError:
+                pass
+            return {"Dominio": general}, []
+        except UnsupportedError:                            # varias condiciones a la vez: con las letras positivas
+            return {"Dominio": T.dominio(f, x, trace)}, [positivas]
+
+    def los_extremos():
+        textos, condiciones = extremos(f, x, trace)
+        return {"Extremos relativos": "; ".join(textos)}, condiciones
+
+    partes = (
+        (("dominio",), el_dominio),
+        (("simetría",), lambda: ({"Simetría": T.simetria(f, x)}, [])),
+        (("cortes",), lambda: ({"Cortes": T.cortes(f, x, trace)}, [positivas])),
+        (("asíntotas",), lambda: ({"Asíntotas": T.asintotas(f, x, trace)}, [positivas])),
+        (("crece", "decrece"), lambda: (T.crecimiento(f, x, trace), [positivas])),
+        (("extremos",), los_extremos),
+        (("cóncava", "puntos de inflexión"), lambda: (T.curvatura(f, x, trace), [positivas])),
+    )
+    quiere = tuple(q for q in pide.split("|") if q)
     fuera: dict[str, str] = {}
     avisos: list[str] = []
+    faltan: list[str] = []
     fallo: AcademicCoreError | None = None
-    for que, hace in (("Extremos relativos", lambda: extremos(f, x, trace)), ("Dominio", lambda: (dominio(f, x, trace), []))):
+    for nombres, hace in partes:
         antes = len(trace.steps)
         try:
-            textos, condiciones = hace()
+            filas, condiciones = hace()
         except AcademicCoreError as exc:
-            if que.lower().startswith(pide or "dominio"):
+            if set(nombres) & set(quiere):
                 raise
-            fallo = exc
+            fallo = fallo or exc
+            faltan.append({"crece": "el crecimiento", "cóncava": "la curvatura", "dominio": "el dominio"}.get(nombres[0], f"l{'a' if nombres[0] == 'asíntotas' else 'o'}s {nombres[0]}"))
             del trace.steps[antes:]
             continue
-        fuera[que] = "; ".join(textos)
+        fuera |= filas
         avisos += condiciones
-    if not fuera and fallo is not None:
+    if quiere and not any(k.lower().startswith(quiere) for k in fuera):
+        raise UnsupportedError(f"con letras no sé dar {' ni '.join(quiere)}: dales un número")
+    if set(fuera) <= {"Simetría"} and fallo is not None:
         raise fallo
-    if pide != "extremos" and "Dominio" in fuera:
-        fuera = {"Dominio": fuera.pop("Dominio"), **fuera}
-    avisos.append("Con letras solo salen el dominio y los extremos: para crecimiento, curvatura o asíntotas, dales un número")
+    if quiere:
+        fuera = dict(sorted(fuera.items(), key=lambda t: not t[0].lower().startswith(quiere)))
+    if faltan:
+        avisos.append(f"Con esas letras no ha salido: {', '.join(faltan)}")
     return fuera, list(dict.fromkeys(avisos))
 
 

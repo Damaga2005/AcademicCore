@@ -369,6 +369,8 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
                                    "cálculos: rango, determinante, inversa, nucleo, sistema")
     if calculo in ("cholesky", "potencia") and (calculo == "cholesky" or re.fullmatch(r"[a-zA-Z]", str(e.get("k", e.get("n", ""))).strip())):
         return _con_formula(peticion, e, calculo)
+    if calculo in calculadoras_matrices_letras.CON_NOMBRE:
+        return calculadoras_matrices_letras.con_nombre(peticion, e, calculo)
     if (r := calculadoras_matrices_letras.calcula(peticion, e, calculo)) is not None:
         return r
     if calculo == "propiedades":
@@ -618,6 +620,14 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «rouche_capelli»")
         if "b" not in e:
             raise C.error("BAD_INPUT", "falta el dato 'b' para «rouche_capelli»")
+        if any(mx.variables(mx.parse(str(v))) for f in (*matriz, e["b"]) if isinstance(f, (list, tuple)) for v in f):
+            from academic_core.domain.circuits.mathlab import discusion_sistemas
+
+            trace.metodo("discusion.rouche", "Se resuelve con las letras puestas y se busca dónde cambia el rango", why="Rouché-Frobenius: hay solución si A y la ampliada tienen el mismo rango, y es única si además es el número de incógnitas")
+            trace.hipotesis("discusion.reales", "Las letras son números reales", "cada valor que cambia un rango se mira aparte")
+            casos, nombres = discusion_sistemas.discute(matriz, e["b"], e.get("incognitas"), trace)
+            return _finalizar(peticion, trace, {c.cuando(): c.dice(nombres) for c in casos}, aproximado=None, avisos=tuple(f"{', '.join(libres)} puede{'n' if len(libres) > 1 else ''} valer cualquier número" for libres in [max((c.libres for c in casos), key=len)] if libres),
+                              sello=V.Seal(V.VERIFIED, "en cada caso, con números, los rangos contados aparte coinciden y la solución cumple el sistema", ""))
         res_t = teorema_rouche_capelli.teorema_rouche_capelli(matriz, e["b"], parametros=e.get("parametros"), K=K)
         sello = _sello_teorema(trace, res_t, "clasificación y resolución Rouché-Capelli comprobada")
         return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)

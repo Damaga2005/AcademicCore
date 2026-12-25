@@ -235,7 +235,7 @@ def test_a_letter_times_a_bracket_with_itself_inside():
 @pytest.mark.parametrize(("frase", "fila", "valor"), [
     ("ecuación de la recta que pasa por (1,2) con pendiente 3", "Recta", "y = 3·x - 1"),
     ("volumen del tetraedro (0,0,0),(1,0,0),(0,1,0),(0,0,1)", "Volumen", "1/6"),
-    ("parte real de e^(1+i)", "Parte real", "cos(1)·exp(1)"),
+    ("parte real de e^(1+i)", "Parte real", "cos(1)·e"),
 ])
 def test_other_things_asked_in_words(frase, fila, valor):
     assert _filas(frase)[fila] == valor

@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: MIT
+"""Matrices con nombre, como en un examen: «A = […], B = […]. Halla X tal que AX + X = B», «|(2C)^100|», «¿para qué a es A·Aᵗ diagonal?»."""
+
+from __future__ import annotations
+
+import re
+
+from academic_core.application.math_catalog import plain
+from academic_core.application.math_phrases_base import Guess
+
+_NAMED = re.compile(r"([A-Z])\s*=\s*(\[\s*\[.*?\]\s*\]|\[[^\[\]]*\]|\\begin\{[bpv]?matrix\}.*?\\end\{[bpv]?matrix\})", re.DOTALL)
+#: palabras que acompañan a las matrices o a la petición sin cambiarla
+_AROUND = (r"\b(?:dad[oa]s?|sean?|siendo|donde|con|si|consider(?:a|amos|ese)|las?|los|el|del?|matri(?:z|ces)|calcul(?:a|ar)|hall(?:a|ar)|obten(?:er)?|determina(?:r)?|encuentra|efectua|haz|resuelve|resolver|resuelva|despeja(?:r)?|ecuacion(?:es)?|matricial(?:es)?|"
+           r"valor(?:es)?|para|que|cual(?:es)?|se|cumpla|cumple|verifica|verifique|satisfac[ea]|satisfaga|tal(?:es)?|una?|sea|es|son|parametro|real(?:es)?|numero|y|identidad|tenga|tiene|sabiendo|siguiente|igualdad)\b")
+_KINDS = ((r"\bdiagonal\b", "diagonal"), (r"\bantisimetrica\b", "antisimetrica"), (r"\bsimetrica\b", "simetrica"), (r"\bno\s+(?:\w+\s+)?(?:invers(?:a|ible)|invertible|regular)\b|\bsingular\b", "singular"),
+          (r"\binvers(?:a|ible)\b|\binvertible\b|\bregular\b", "invertible"), (r"\bortogonal\b", "ortogonal"), (r"\bnula\b", "nula"))
+_FORMULA = r"[-+*/·×()|\[\]\sA-Zλμ\dᵗᵀ²³⁻¹^'′.−=a-z]+"
+
+
+def _rows(text: str) -> str:
+    """La matriz como «[1, 2; 3, 4]», venga con corchetes dobles, espacios o en LaTeX."""
+    if text.startswith("\\"):
+        inside = re.sub(r"\\(?:begin|end)\{\w+\}", "", text)
+        rows = [f.split("&") for f in re.split(r"\\\\", inside) if f.strip()]
+    elif re.match(r"\[\s*\[", text):
+        rows = [r.split(",") for r in re.findall(r"\[([^\[\]]+)\]", text[1:])]
+    else:
+        rows = [r.split(",") if "," in r else r.split() for r in re.split(r"[;\n]", text[1:-1]) if r.strip()]
+    return "[" + "; ".join(", ".join(c.strip() for c in r) for r in rows) + "]"
+
+
+def named_matrices(text: str) -> list[Guess]:
+    named = list(_NAMED.finditer(text))
+    if not named:
+        return []
+    matrices = "; ".join(f"{m[1]} = {_rows(m[2])}" for m in named)
+    names = {m[1] for m in named}
+    rest = _NAMED.sub(" ", text)
+    low = plain(rest)
+    if len(low) != len(rest):
+        rest = low = plain(rest)
+    kind = ""
+    for pattern, name in _KINDS:
+        if m := re.search(pattern, low):
+            kind, rest, low = name, rest[:m.start()] + " " + rest[m.end():], low[:m.start()] + " " + low[m.end():]
+            break
+    wanted = re.search(r"valor(?:es)? (?:reales )?(?:del parametro (?:real )?)?(?:de |del )?([a-zλμ])\b(?=\s+(?:para|tal|que|se|la|es|tiene|hace)|\s*,)|(?:halla|calcula|determina|encuentra)\s+([a-zλμ])\s+(?:para|tal|de)|para (?:que|cuales)\s+([a-zλμ])\s", low)
+    letter = next((v for v in wanted.groups() if v), "") if wanted else ""
+    if wanted:
+        i = next(k for k in (1, 2, 3) if wanted[k])
+        rest, low = rest[:wanted.start(i)] + " " + rest[wanted.end(i):], low[:wanted.start(i)] + " " + low[wanted.end(i):]
+    det = bool(re.search(r"\bdeterminante\b", low))
+    for m in reversed(list(re.finditer(_AROUND + (r"|\bdeterminante\b" if det else ""), low))):
+        if re.fullmatch(r"X", rest[m.start():m.end()]):
+            continue
+        rest = rest[:m.start()] + " " * (m.end() - m.start()) + rest[m.end():]
+    formula = re.sub(r"\s+", " ", re.sub(r"[¿?,;:]|\.(?!\d)", " ", rest)).strip()
+    formula = re.sub(r"^X (?=.*=)|(?<=\S) X$(?<!. X)", "", formula)
+    if not formula or not re.fullmatch(_FORMULA, formula) or re.search(r"[a-z]{2,}", re.sub(r"\bdet\b|\btr\b", "", formula)) or set(re.findall(r"[A-Z]", formula)) - names - {"X", "I", "T"}:
+        return []
+    if "X" in formula and "X" not in names:
+        return [Guess("lineal", {"calculo": "ecuacion", "ecuacion": formula, "matrices": matrices}, "Una ecuación con matrices")] if formula.count("=") == 1 else []
+    letters = sorted(set(re.findall(r"(?<![a-z])[a-zλμ](?![a-z])", re.sub(r"[A-Z]\s*=|\bsqrt\b", "", matrices))))
+    letter = letter or (letters[0] if len(letters) == 1 else "")
+    if letter and (kind or "=" in formula):
+        return [Guess("lineal", {"calculo": "para_que", "expr": formula, "propiedad": kind, "letra": letter, "matrices": matrices} if kind else {"calculo": "para_que", "expr": formula, "letra": letter, "matrices": matrices},
+                      f"Los valores de {letter} que lo cumplen")]
+    if (kind or "=" in formula) and not letters:
+        return [Guess("lineal", {"calculo": "para_que", "expr": formula, **({"propiedad": kind} if kind else {}), "matrices": matrices}, "Si lo cumple o no")]
+    if kind or "=" in formula:
+        return []
+    if det:
+        formula = f"det({formula})"
+    return [Guess("lineal", {"calculo": "cuenta", "expr": formula, "matrices": matrices}, "Una cuenta con matrices")]
+
+
+__all__ = ["named_matrices"]

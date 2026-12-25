@@ -9,6 +9,7 @@ Incluye: Operaciones registradas en el contrato: derivar, gradiente, simplificar
 
 from __future__ import annotations
 
+import re
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -56,6 +57,12 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
                 "indica con «var» de qué variable es la derivada",
             )
         variables = names[0]
+    if isinstance(entrada, dict) and entrada.get("tangente"):
+        from academic_core.domain.circuits.mathlab import valores_de_una_letra
+
+        letra = str(entrada.get("letra") or next((v for v in names if v != variables), "b"))
+        sale = valores_de_una_letra.tangente(expr, _expresion_de(re.sub(r"^\s*y\s*=", "", str(entrada["tangente"])), "expr"), str(variables), letra, trace)
+        return _finalizar(peticion, trace, {f"{letra} = {v}": f"se tocan en ({x}, {y})" for v, x, y in sale} or f"Ningún valor de {letra}", aproximado=None, sello=V.Seal(V.VERIFIED, "valor y pendiente en cada punto" if sale else "el sistema no tiene solución", ""))
     if isinstance(entrada, dict) and str(entrada.get("orden") or "").strip() in ("n", "N", "m", "k"):
         return _de_orden_n(peticion, expr, str(variables))
     if isinstance(variables, (list, tuple)) or (isinstance(entrada, dict) and entrada.get("orden")):

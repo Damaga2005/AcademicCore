@@ -122,6 +122,13 @@ def _primitiva_metodo_op(peticion: C.Peticion) -> C.Resultado:
         try:
             F = _primitiva_por_metodo(f, var, metodo, trace)
             tabla = F, primitivas_con_letras.divisores(F, var)
+            if metodo == "auto" and mvexpr_walk.variables(f) - {var}:
+                from academic_core.domain.circuits.mathlab import racionales_con_letras
+
+                otra = racionales_con_letras.integra(f, var)
+                if otra is not None and len(mvexpr_presentacion.pretty(otra[0])) < len(mvexpr_presentacion.pretty(F)):
+                    trace.regla("primitiva.simples", "Escrita en fracciones simples", after=mvexpr_presentacion.pretty(otra[0]), why="es la misma, salvo una constante, y más corta")
+                    tabla = otra[0], tuple(otra[1])
         except UnsupportedError:
             tabla = primitivas_con_letras.primitiva(f, var, trace) if metodo == "auto" else None
             if tabla is None:
@@ -203,6 +210,12 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
     f = _expresion_de(e, "f", "expr")
     var = str(e.get("var") or "x")
     trace = Trace()
+    if tipo == "valor_de_la_letra":
+        from academic_core.domain.circuits.mathlab import valores_de_una_letra
+
+        letra = str(e.get("letra") or "a")
+        sale = valores_de_una_letra.integral(f, var, _expr(str(e["a"])), _expr(str(e["b"])), _expr(str(e["valor"])), letra, trace)
+        return _finalizar(peticion, trace, [f"{letra} = {t}" for t, _v in sale] or f"Ningún valor de {letra}", aproximado=sale[0][1] if len(sale) == 1 else None, sello=V.Seal(V.VERIFIED, "la integral medida con cada valor" if sale else "la ecuación de la letra no tiene solución", ""))
     if tipo in ("valor_medio", "valor_eficaz"):
         if (r := _valor_medio(peticion, f, var, _expr(str(e["a"])), _expr(str(e["b"])), tipo == "valor_eficaz")) is not None:
             return r

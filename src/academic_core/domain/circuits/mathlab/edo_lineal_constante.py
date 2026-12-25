@@ -296,19 +296,25 @@ def _con_letras(ec: Ecuacion, trace: Trace) -> General | None:
         env = {v: 0.17 + (semilla * (i + 2) * 0.7548) % 3 for i, v in enumerate(letras)}
         v = mvexpr_evaluacion_especiales.valor_real(A.Div(c, a), env)
         signos.add(0 if v is None or v == 0 else 1 if v > 0 else -1)
-    if signos not in ({1}, {-1}) or mvexpr_walk.depends(ec.f, ec.t):
+    if signos not in ({1}, {-1}) :
         raise _no(f"con {', '.join(letras)} sin valor no hay una sola solución general: dales un número")
     r = _raiz_positiva(Q.limpio(A.Div(c, a) if signos == {1} else A.Neg(A.Div(c, a))))
     cero, uno = A.Num(Fraction(0)), A.Num(Fraction(1))
     modos = [Q.Termino(uno, 0, cero, "cos", r), Q.Termino(uno, 0, cero, "sin", r)] if signos == {1} else \
         [Q.Termino(uno, 0, r, "1", cero), Q.Termino(uno, 0, Q.limpio(A.Neg(r)), "1", cero)]
-    yp = cero if Q.es_cero(ec.f) else Q.limpio(A.Div(ec.f, c))
+    yp, donde = cero if Q.es_cero(ec.f) else Q.limpio(A.Div(ec.f, c)), []
+    if mvexpr_walk.depends(ec.f, ec.t):
+        from academic_core.domain.circuits.mathlab import edo_forzada_con_letras
+
+        yp, donde = edo_forzada_con_letras.particular_o_no(a, b, c, ec.f, ec.t)
+        letras = sorted({*letras, *(v for v in mvexpr_walk.variables(ec.f) - {ec.t} if any(re.search(rf"(?<![^\W\d_]){v}(?![^\W\d_])", d) for d in donde))})
+        trace.regla("edo.particular", f"Solución particular: {mvexpr_presentacion.text(yp)}", why="se prueba una función de la misma forma que el segundo miembro y se igualan los coeficientes")
     y = A.Add(Q.a_expr([Q.Termino(A.Num(Fraction(2 + i)), m.n, m.alfa, m.tipo, m.beta) for i, m in enumerate(modos)], ec.t), yp)
     raiz = mvexpr_presentacion.text(r)
     trace.regla("edo.caracteristico", f"{mvexpr_presentacion.text(a)}·λ² + ({mvexpr_presentacion.text(c)}) = 0 ⇒ λ = ±{raiz}" + ("·i" if signos == {1} else ""),
                 why="con las letras positivas, λ² " + ("es negativo: senos y cosenos" if signos == {1} else "es positivo: dos exponenciales"))
     _verifica_simbolica(ec, y, trace)
-    return General(modos, yp, "característico con letras", t=ec.t, prueba=" (" + ", ".join(f"{v} > 0" for v in letras) + ")")
+    return General(modos, yp, "característico con letras", t=ec.t, prueba=" (" + ", ".join(f"{v} > 0" for v in letras) + "".join(f", {d}" for d in donde) + ")")
 
 
 def pvi_con_letras(ec: Ecuacion, iniciales: list, trace: Trace) -> str:
@@ -318,16 +324,30 @@ def pvi_con_letras(ec: Ecuacion, iniciales: list, trace: Trace) -> str:
     if g is None or len(iniciales) != 2:
         raise _no("con constantes sin valor hacen falta y(0) e y′(0) de una ecuación de segundo orden: dales un número")
     if not g.homogenea:
-        raise _no("con letras y rozamiento sale una solución distinta en cada caso: con datos iniciales, dales un número")
+        from academic_core.domain.circuits.mathlab import oscilador_con_letras
+
+        return oscilador_con_letras.con_datos(ec, g, *(mvexpr_parser.parse(str(v)) for v in iniciales), trace)
     y0, v0 = (mvexpr_parser.parse(str(v)) for v in iniciales)
-    y0 = Q.limpio(A.Sub(y0, g.particular))
+    if mvexpr_walk.depends(g.particular, ec.t):
+        from academic_core.domain.circuits.mathlab.edo_forzada_con_letras import en_cero
+
+        v0 = A.Sub(v0, en_cero(_d(g.particular, ec.t), ec.t))
+        y0 = A.Sub(y0, en_cero(g.particular, ec.t))
+        from academic_core.domain.circuits.mathlab.fracciones_con_letras import reducida
+
+        y0, v0 = reducida(y0), reducida(v0)
+    else:
+        y0 = Q.limpio(A.Sub(y0, g.particular))
     m = g.homogenea[0]
-    if m.tipo == "cos":
+    if m.tipo == "cos" and v0 == A.Num(Fraction(0)):
+        cs = [y0, v0]
+    elif m.tipo == "cos":
         cs = [y0, Q.limpio(A.Div(v0, m.beta))]
     else:
         cs = [Q.limpio(A.Div(op(y0, A.Div(v0, m.alfa)), A.Num(Fraction(2)))) for op in (A.Add, A.Sub)]
-    y = A.Add(Q.a_expr([Q.Termino(c, x.n, x.alfa, x.tipo, x.beta) for c, x in zip(cs, g.homogenea)], ec.t), g.particular)
-    y = _bonito(y)
+    con_algo = [Q.Termino(c, x.n, x.alfa, x.tipo, x.beta) for c, x in zip(cs, g.homogenea) if mvexpr_walk.variables(c) or not Q.es_cero(c)]
+    y = A.Add(Q.a_expr(con_algo, ec.t), g.particular) if con_algo else g.particular
+    y = Q.limpio(y) if mvexpr_walk.depends(g.particular, ec.t) else _bonito(y)
     trace.regla("edo.iniciales", f"C1 = {mvexpr_presentacion.text(cs[0])}, C2 = {mvexpr_presentacion.text(cs[1])}", why="y(0) e y′(0) fijan las dos constantes")
     _verifica_simbolica(ec, y, trace)
     return f"y(t) = {mvexpr_presentacion.text(y)}{g.prueba}"

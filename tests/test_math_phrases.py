@@ -116,7 +116,7 @@ def test_a_conic_is_drawn_with_the_same_scale_on_both_axes():
     ("derivada n-ésima de e^(2x)", "Derivada de orden n: 2^n·exp(2·x)"), ("int x^2 dx from 0 to 3", "9"), ("calcula la integral de 1/(1+x^2) entre 0 e infinito", "converge y vale pi/2"), ("límite por la derecha de 1/x en 0", "+∞"),
     ("despeja t en v = v0 + a*t", "t = (v - v0)/a"), ("resuelve log2(x) + log2(x-2) = 3", "x = 4"), ("z^2 + 1 = 0", "z = i"), ("x^2+1=0 en los complejos", "x = -i"), ("L{t^2}", "2/s³"), ("desarrollo en serie de sen(x)", "x - 1/6·x³ + 1/120·x⁵"),
     # probabilidad
-    ("P(X<=2) si X es Poisson de media 3", "P(X<=2): 17/2*exp(-3)"), ("P(X>70) con X normal de media 65 y desviación 5", "P(X>70): 1 − Φ(1) ≈ 0,1586552539"), ("P(X<2) con X normal de media 1 y varianza 4", "P(X<2): Φ(0,5) ≈ 0,6914624613"),
+    ("P(X<=2) si X es Poisson de media 3", "P(X<=2): 17/2*e^(-3)"), ("P(X>70) con X normal de media 65 y desviación 5", "P(X>70): 1 − Φ(1) ≈ 0,1586552539"), ("P(X<2) con X normal de media 1 y varianza 4", "P(X<2): Φ(0,5) ≈ 0,6914624613"),
     ("P(Z < 1.96)", "P(X<1.96): Φ(1,96) ≈ 0,9750021049"), ("X ~ N(0,1), P(X>1)", "P(X>1): 1 − Φ(1) ≈ 0,1586552539"), ("probabilidad de sacar 3 caras en 5 lanzamientos", "P(X=3): 5/16"), ("C(10,3)", "120"),
     # métodos numéricos y cuentas
     ("interpola (0,1), (1,3), (2,7)", "P(x) = x^2 + x + 1"), ("regla de tres 3 es a 5 como 6 es a x", "x = 10"), ("suma de los 100 primeros números", "5050"), ("suma de los primeros n números impares", "n²"), ("serie geométrica de razón 1/2", "2"),
@@ -141,7 +141,7 @@ def test_the_trapezoid_rule_bounds_its_error_when_the_second_derivative_is_const
     assert "error ≤ 0,0104" in M.solve(g.op, g.entry).rows[0]["text"]
 
 
-@pytest.mark.parametrize(("text", "natural", "ten"), [("log(100)", "ln(100)", "2"), ("log 100", "ln(100)", "2"), ("log(x)=2", "x = exp(2)", "x = 100"), ("log(2,8)", "3", None), ("ln(x)=2", "x = exp(2)", None)])
+@pytest.mark.parametrize(("text", "natural", "ten"), [("log(100)", "ln(100)", "2"), ("log 100", "ln(100)", "2"), ("log(x)=2", "x = e^2", "x = 100"), ("log(2,8)", "3", None), ("ln(x)=2", "x = e^2", None)])
 def test_log_without_a_base_offers_both_readings(text, natural, ten):
     found = D.detect(text)
     assert M.solve(found[0].op, found[0].entry).rows[0]["text"] == natural

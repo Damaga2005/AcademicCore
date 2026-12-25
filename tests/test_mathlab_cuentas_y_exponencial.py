@@ -237,6 +237,6 @@ def test_a_name_with_its_value_is_one_letter():
     assert solve("evaluar", {"expr": "Vcc^2/R", "valores": {"Vcc": 3, "R": 2}}).rows[0]["text"] == "9/2"
 
 
-@pytest.mark.parametrize(("frase", "sale"), [("5%", "1/20"), ("50% de 80%", "2/5"), ("e^(iπ/3)", "1/2 + 1/2·√3·i"), ("ln(x^2)=2", "x = -exp(1)")])
+@pytest.mark.parametrize(("frase", "sale"), [("5%", "1/20"), ("50% de 80%", "2/5"), ("e^(iπ/3)", "1/2 + 1/2·√3·i"), ("ln(x^2)=2", "x = -e")])
 def test_more_everyday_questions(frase, sale):
     assert _todas(frase)[0].startswith(sale)

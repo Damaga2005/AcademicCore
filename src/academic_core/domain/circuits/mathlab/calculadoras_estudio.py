@@ -157,10 +157,10 @@ def _estudio(peticion: C.Peticion) -> C.Resultado:
     var = str(e.get("var") or "x") if isinstance(e, dict) else "x"
     trace = Trace()
     pedido = str(e.get("pide") or "").lower() if isinstance(e, dict) else ""
-    if mvexpr_walk.variables(f) - {var} and var in mvexpr_walk.variables(f) and pedido in ("", "dominio", "extremos"):
+    if mvexpr_walk.variables(f) - {var} and var in mvexpr_walk.variables(f):
         from academic_core.domain.circuits.mathlab import estudio_con_letras
 
-        trace.metodo("estudio.letras", "Se busca dónde vale 0 la derivada y qué hace falta para que la función exista", why="las demás letras se tratan como números fijos")
+        trace.metodo("estudio.letras", "Se busca dónde pueden cambiar las cosas (derivadas igual a 0 y bordes del dominio) y se mira el signo en cada tramo", why="las demás letras se tratan como números fijos")
         fuera, condiciones = estudio_con_letras.estudia(f, var, pedido, trace)
         return _finalizar(peticion, trace, fuera, aproximado=None, avisos=tuple(c[0].upper() + c[1:] for c in condiciones), sello=V.Seal(
             V.VERIFIED, "probando la función a los dos lados y dentro y fuera del dominio, con números en las letras", ""))

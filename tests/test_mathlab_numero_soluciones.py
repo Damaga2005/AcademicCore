@@ -18,7 +18,7 @@ def _count(text: str, **ends):
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("x^3-10^6", "1 solución: 100"), ("ln(x)-10", "1 solución: exp(10)"), ("sqrt(x)-20", "1 solución: 400"), ("1/(x-300)-1", "1 solución: 301"),
+    ("x^3-10^6", "1 solución: 100"), ("ln(x)-10", "1 solución: e^10"), ("sqrt(x)-20", "1 solución: 400"), ("1/(x-300)-1", "1 solución: 301"),
     ("abs(x-100)-pi", "2 soluciones: -π + 100, π + 100"), ("x*ln(x)-1000", "1 solución: 1000/W(1000) ≈ 190,4906"), ("(x-100)^2", "1 solución: 100"),
     ("atan(x)-x/1000", "3 soluciones: ≈-1570,159449; 0, ≈1570,159449"), ("exp(x)+x^2", "0 soluciones: —"), ("exp(-x)", "0 soluciones: —"),
 ])
@@ -34,7 +34,7 @@ def test_with_sines_it_is_not_all():
 
 @pytest.mark.parametrize("f, a, b, expected", [
     ("abs(x-pi)", "0", "100", "mínimo absoluto 0 en x = π"),                                     # ponía |0|
-    ("x*exp(-x/pi)", "0", "100", "máximo absoluto exp(-1)·π en x = π"),                          # ponía 2602466630930143/2251799813685248
+    ("x*exp(-x/pi)", "0", "100", "máximo absoluto e^(-1)·π en x = π"),                          # ponía 2602466630930143/2251799813685248
 ])
 def test_exact_extremes(f, a, b, expected):
     s = math_solver.solve("extremos_absolutos", {"f": f, "a": a, "b": b, "var": "x"})
@@ -71,4 +71,4 @@ def test_no_curvature_out_of_rounding():
 
 def test_study_with_pi():
     rows = _study("x*exp(-x/pi)")
-    assert "Extremos relativos: máximo relativo en (π, exp(-1)·π)" in rows and "Crece en: (−∞, π)" in rows
+    assert "Extremos relativos: máximo relativo en (π, e^(-1)·π)" in rows and "Crece en: (−∞, π)" in rows

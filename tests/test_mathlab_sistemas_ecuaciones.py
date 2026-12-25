@@ -89,7 +89,7 @@ def test_curves_through_a_known_point_always_give_that_point() -> None:
 
 
 @pytest.mark.parametrize(("text", "answer"), [
-    ("1<x+2<5", "(-1, 3)"), ("1<=x<=1", "{1}"), ("1 > x > -3", "(-3, 1)"), ("-1<=x^2-1<3", "(-2, 2)"), ("x^2>4; x<10", "(−∞, -2) ∪ (2, 10)"), ("x^2>=1; x<=1", "(−∞, -1] ∪ {1}"), ("x>1; x<0", "∅"), ("0<ln(x)<=1", "(1, exp(1)]"),
+    ("1<x+2<5", "(-1, 3)"), ("1<=x<=1", "{1}"), ("1 > x > -3", "(-3, 1)"), ("-1<=x^2-1<3", "(-2, 2)"), ("x^2>4; x<10", "(−∞, -2) ∪ (2, 10)"), ("x^2>=1; x<=1", "(−∞, -1] ∪ {1}"), ("x>1; x<0", "∅"), ("0<ln(x)<=1", "(1, e]"),
 ])
 def test_inequalities_at_the_same_time(text: str, answer: str) -> None:
     s = M.solve("resolver_inequidad", text)

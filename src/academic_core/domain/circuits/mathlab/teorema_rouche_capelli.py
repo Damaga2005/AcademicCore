@@ -174,8 +174,11 @@ def teorema_rouche_capelli(
             tesis = (
                 f"Discusión de Rouché-Capelli para {param_nom}: si {caso_general['condicion']}, "
                 f"el sistema es {caso_general['tipo']}. Para valores críticos "
-                f"{criticos}, los casos particulares se clasifican individualmente."
+                f"{', '.join(map(str, criticos)) or 'ninguno'}, los casos particulares están en los pasos."
             )
+            if m != n:                                      # sin determinante no se ha mirado dónde cambia el rango
+                return ResultadoTeorema(teorema="Rouché-Capelli", hipotesis=(*hipotesis, HipotesisTeorema("Sistema cuadrado", False, f"{m} ecuaciones y {n} incógnitas: la discusión general está en «discusion_sistemas»")),
+                                                tesis="Aquí solo se discuten sistemas con tantas ecuaciones como incógnitas", pasos=(), datos={"tipo": "no_aplicable", "parametro": param_nom, "incognitas": n}, sello="no_aplicable")
 
             return ResultadoTeorema(
                 teorema="Rouché-Capelli",

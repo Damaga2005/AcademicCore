@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 
 from academic_core.application.math_entry import split
-from academic_core.application.math_phrases_base import Guess
+from academic_core.application.math_phrases_base import Guess, letters
 
 _P = r"\(\s*[^()]+?,[^()]+?\)"
 _CONIC = r"(?:conica|elipse|hiperbola|parabola|circunferencia|circulo)"
@@ -50,6 +50,9 @@ def conic(equation: str) -> list[Guess]:
 
 
 def _conic(g: dict) -> list[Guess]:
+    m = re.fullmatch(r"\s*y\s*=\s*(?P<f>[^=y]+)", g["e"])
+    if m and "x" in letters(m["f"]) and (set(letters(m["f"])) - {"x"} or re.search(r"[³-⁹√|]|\^\s*[^\s2]|\w{2,}\(|/[^/]*x", m["f"])):       # y = x² − a, y = x³ − 2: una curva, no una cónica
+        return [Guess("estudio", {"expr": m["f"].strip(), "var": "x"}, "El estudio de una función")]
     return conic(g["e"])
 
 

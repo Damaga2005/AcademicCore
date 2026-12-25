@@ -168,12 +168,13 @@ def test_el_vertice_depende_del_signo_de_a():
 def test_el_dominio_con_letras(texto, sale):
     r = resuelve(texto)
     assert f"{r.rows[0]['label']}: {r.rows[0]['text']}" == sale
-    assert any("asíntotas" in n for n in r.notes)               # lo que no se contesta, se dice
+    assert any(f["label"] == "Asíntotas" and f["text"] for f in r.rows) or any("asíntotas" in n for n in r.notes)       # salen, o se dice que no
 
 
-def test_varias_condiciones_a_la_vez_se_rechazan():
-    with pytest.raises(AcademicCoreError):
-        resuelve("dominio de ln(x-a)/x")
+def test_varias_condiciones_a_la_vez():
+    assert filas("dominio de ln(x-a)/x")[0] == "Dominio: (a, +∞)"          # con a > 0, que es lo que se dice en la nota
+    with pytest.raises(AcademicCoreError, match="cuál va antes"):       # aquí depende de si a < b
+        resuelve("dominio de sqrt(x-a)/(x-b)")
 
 
 def test_dos_variables_siguen_siendo_dos():

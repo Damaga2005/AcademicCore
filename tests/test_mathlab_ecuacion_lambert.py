@@ -28,7 +28,7 @@ def test_all_of_them_and_proved(equation, expected):
 def test_the_steps():
     s = math_solver.solve("resolver", {"ecuacion": "e^x+x=3"})
     assert [step["title"] for step in s.steps][:3] == ["Se lleva a y·e^y = z", "Cuántas hay", "Se deshace el cambio"]
-    assert s.rows[0]["text"] == "x = -W(exp(3)) + 3 ≈ 0,792059968431"                    # la W no está en la calculadora: hace falta el decimal
+    assert s.rows[0]["text"] == "x = -W(e^3) + 3 ≈ 0,792059968431"                    # la W no está en la calculadora: hace falta el decimal
 
 
 def test_both_branches_are_written():

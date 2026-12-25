@@ -188,6 +188,13 @@ def _sin_repetir(f: Uno) -> list[Uno]:
             probados += 1
             if probados > MAX_GRUPOS:
                 raise _limite("hay demasiados grupos de factores que probar")
+            # ese producto, si vale, divide a f[-1]·f: su término independiente también, y mirar solo ese es mucho más rápido
+            c0 = f[-1] % p
+            for i in grupo:
+                c0 = c0 * trozos[i][0] % p
+            c0 = c0 - p if c0 > p // 2 else c0
+            if f[-1] * f[0] % c0 if c0 else f[0]:
+                continue
             g: Uno = [f[-1] % p]
             for i in grupo:
                 g = _por(g, trozos[i], p)

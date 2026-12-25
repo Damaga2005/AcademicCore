@@ -24,7 +24,7 @@ _WORDS = {w.lower() for w in mvexpr_parser._SPELLING_TO_NAME} | {
 _GLUED = re.compile(r"([a-z]{0,2}?)(?:cosec|cotg|sec|csc|cot|arcsen|arcsin|arccos|arctan|arctg|sqrt|sen|sin|cos|tan|exp|log|tg|ln)([a-z]|pi|π)?")
 _MANY = re.compile(r"(?:[a-z]{0,2}?(?:cosec|cotg|sec|csc|cot|sen|sin|cos|tan|exp|log|tg|ln)[a-z]){2,3}")
 #: palabras cortas que nadie escribe como un producto de letras
-_SHORT = {"de", "del", "el", "la", "las", "lo", "los", "en", "con", "que", "es", "si", "un", "una", "al", "por", "para", "su", "son", "sus", "se", "da", "mas", "hasta", "and", "of", "the", "to", "for"}
+_SHORT = {"eje", "de", "del", "el", "la", "las", "lo", "los", "en", "con", "que", "es", "si", "un", "una", "al", "por", "para", "su", "son", "sus", "se", "da", "mas", "hasta", "and", "of", "the", "to", "for"}
 _MATH_KEYS = {"expr", "recta", "recta2", "plano", "plano2", "z", "coef", "ecuaciones", "integrando", "f", "g", "F", "ecuacion", "inequacion", "termino", "desde", "hasta", "a", "b", "p", "q", "V", "campo", "x", "X", "polo", "punto", "centro", "u", "v", "w", "ligadura", "valores", "iniciales", "limites", "ca", "cb"}
 
 

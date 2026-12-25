@@ -209,6 +209,11 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
             if not en_cero:
                 raise C.unsupported("con constantes sin valor, los valores iniciales tienen que estar en 0")
             texto = edo_lineal_constante.pvi_con_letras(ec, ini, trace)
+            if "(t) =" not in texto:                        # con rozamiento, por casos
+                positivas = sorted({v for c in ec.coefs if c is not None for v in mvexpr_walk.variables(c)})
+                return _finalizar(peticion, trace, letra_de_la_funcion.cambia(texto, "y", nombre), aproximado=None,
+                                  avisos=(f"Se toma{'n positivas' if len(positivas) > 1 else ' positiva'} {', '.join(positivas)}",),
+                                  sello=V.Seal(V.VERIFIED, "puesta en la ecuación y en los dos datos con números en las letras", ""))
         elif ec.orden == 1 and (not ec.constantes() or _con_parametros(ec, t)):
             texto = _primero(dato, e, t, punto, ini, trace)
         else:

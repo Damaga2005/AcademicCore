@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from academic_core.domain.circuits.mathlab import conicas_elementos, contrato as C
 from academic_core.domain.circuits.mathlab import geometria_analitica as G
+from academic_core.domain.circuits.mathlab import rectas_del_espacio as R
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import _finalizar, con_discrepancia
 from academic_core.domain.circuits.mathlab.trace import VERIFICACION, Trace
 
-_CALCULOS = "dos_puntos, punto_pendiente, tres_puntos, cuatro_puntos, centro_radio, foco_directriz, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, conica"
+_CALCULOS = "dos_puntos, punto_pendiente, tres_puntos, cuatro_puntos, centro_radio, foco_directriz, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, punto_recta_espacio, conica"
 
 #: cálculo → (qué se hace, por qué)
 _METODOS = {
@@ -29,6 +30,7 @@ _METODOS = {
     "dos_planos": ("Se comparan los vectores normales", "si son proporcionales, los planos son paralelos o el mismo; si no, se cortan en una recta"),
     "recta_plano": ("Se sustituye el punto que recorre la recta en el plano", "queda una ecuación con una sola incógnita, el parámetro t"),
     "rectas_espacio": ("Se miran los vectores directores y el que une las rectas", "su producto mixto es cero justo cuando las dos rectas caben en un mismo plano"),
+    "punto_recta_espacio": ("Se busca el punto de la recta más cercano", "el vector que los une es perpendicular al vector director"),
     "conica": ("Se busca el centro y se quitan los términos que sobran", "con los ejes de la propia curva la ecuación queda en su forma reducida, y ahí se leen los elementos"),
 }
 
@@ -36,7 +38,8 @@ _METODOS = {
 @con_discrepancia
 def _geometria(peticion: C.Peticion) -> C.Resultado:
     """``{"calculo": "dos_puntos", "A": [1, 2], "B": [3, 6]}``, ``tres_puntos`` (A, B, C), ``punto_recta`` y ``punto_plano`` (P y la ecuación),
-    ``dos_rectas`` y ``dos_planos`` (dos ecuaciones), ``recta_plano`` (P, v y la ecuación), ``rectas_espacio`` (P, u, Q, v) y ``conica`` (ecuación)."""
+    ``dos_rectas`` y ``dos_planos`` (dos ecuaciones), ``recta_plano`` (P, v y la ecuación), ``rectas_espacio`` (P, u, Q, v, o las dos rectas escritas),
+    ``punto_recta_espacio`` (P y la recta) y ``conica`` (ecuación)."""
     e = peticion.entrada
     if not isinstance(e, dict):
         raise C.error("BAD_INPUT", f"se espera {{'calculo': ...}}; cálculos: {_CALCULOS}")
@@ -79,11 +82,17 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
         out = G.dos_objetos(G.ecuacion(str(dato(r)), n), G.ecuacion(str(dato(s)), n), trace)
         detalle = "el corte cumple las dos ecuaciones"
     elif calculo == "recta_plano":
-        out = G.recta_y_plano(pt("P"), pt("v"), G.ecuacion(str(dato("plano")), 3), trace)
+        out = G.recta_y_plano(*(R.lee(str(e["recta"])) if e.get("recta") else (pt("P"), pt("v"))), G.ecuacion(str(dato("plano")), 3), trace)
         detalle = "el corte cumple la ecuación"
     elif calculo == "rectas_espacio":
-        out = G.dos_rectas(pt("P"), pt("u"), pt("Q"), pt("v"), trace)
+        r, s = (R.lee(str(dato("recta"))), R.lee(str(dato("recta2")))) if e.get("recta") else ((pt("P"), pt("u")), (pt("Q"), pt("v")))
+        if e.get("recta"):
+            trace.regla("geometria.directores", f"Un punto y el vector de cada recta: {G.parametricas(*r)}; y {G.parametricas(*s)}")
+        out = G.dos_rectas(*r, *s, trace)
         detalle = "los puntos más cercanos están a esa distancia, en perpendicular"
+    elif calculo == "punto_recta_espacio":
+        out = R.punto_y_recta(pt("P"), *R.lee(str(dato("recta"))), trace)
+        detalle = "la distancia sale igual por dos caminos"
     elif calculo in ("conica", "foco_directriz"):
         ecuacion = str(dato("ecuacion")) if calculo == "conica" else G.foco_directriz(pt("foco"), G.ecuacion(str(dato("directriz")), 2), trace)
         con = conicas_elementos.analiza(ecuacion, trace)

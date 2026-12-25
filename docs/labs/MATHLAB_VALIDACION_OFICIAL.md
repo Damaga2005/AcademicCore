@@ -449,3 +449,49 @@ Fuentes:
 `cotas`, `campos/corte`, `distribucion` o `limite` sean correctas en general. Los 56 casos
 resueltos validan solo esos 56 ejercicios (AGENTS.md,
 reglas 1-2 y 11).
+
+## 6. PAU de Matemáticas II, universidades públicas de Madrid, curso 2025-2026 (2026-12-25)
+
+Tres exámenes modelo, cada uno con el documento «MATEMÁTICAS II–SOLUCIONES (Documento de trabajo orientativo)» en el mismo PDF. Los
+PDF se leyeron para copiar enunciado y respuesta y **no** se guardan en el repositorio. Los pasa
+`tests/test_mathlab_validacion_oficial_pau_madrid.py` por «Detectar» y la calculadora, que es lo que usa la pantalla.
+
+41 apartados en alcance: 24 resueltos por el motor y coinciden, 12 parciales, 5 no resueltos, 0 discrepancias.
+
+| Examen | Apartados | Resueltos | Parciales | No resueltos |
+|---|---:|---:|---:|---:|
+| UAH, modelo orientativo PAU 2026 | 15 | 9 | 3 | 3 |
+| UAM, matematicas-ii-rep1 | 12 | 6 | 5 | 1 |
+| UCM, matemáticas-ii-25 | 14 | 9 | 4 | 1 |
+
+Fuentes:
+- UAH: <https://precomunicacion.uah.es/export/sites/uah/es/admision-y-ayudas/.galleries/Coordinacion-EvAU/Modelo-PAU-Matematicas-II-2026.pdf>
+- UAM: <https://www.uam.es/uam/media/doc/1607052241528/matematicas-ii-rep1.pdf>
+- UCM: <https://www.ucm.es/file/matemÁticas-ii-25>
+
+Un parcial compara la cifra oficial, pero la prueba ha hecho algún paso, y por eso no cuenta como resuelto. Lo que falta en cada uno:
+
+- UAH 1b1 (no resuelto): la recta del plano de vuelo que va al punto más cercano a C: pide encadenar una proyección y una recta.
+- UAH 1b2 (no resuelto): el ángulo con un punto que hay que construir antes, a mitad de la distancia.
+- UAH 3b (parcial): p sale de restar a 1 el apartado a), y el 60 % de 100 bolsas lo cuenta la prueba.
+- UAH 5.1a (parcial): que las hipótesis de Bolzano piden continuidad lo pone la prueba, y falta mirar el signo en los extremos.
+- UAH 5.1b (no resuelto): demostrar que la raíz es única en una función a trozos.
+- UAH 5.2b (parcial): da la derivada, 1, pero no escribe la recta tangente y = x.
+- UAM 1a (parcial): el 15 % y el 25 % de los que llegan tarde los resta la prueba.
+- UAM 1b (parcial): el 15 % y el 95 % de puntuales los resta la prueba.
+- UAM 2 (parcial): plantear qué se integra y qué se hace máximo lo pone la prueba; el área roja, 37/16, es una resta que no se hace.
+- UAM 4.1b (no resuelto): construir una tercera recta que forme un triángulo rectángulo con las otras dos.
+- UAM 4.2a (parcial): que el lado del cubo es esa distancia lo pone la prueba, y falta el volumen, 8/27.
+- UAM 4.2b (parcial): que otro vértice es la proyección lo pone la prueba.
+- UCM 1 (parcial): las ecuaciones las escribe la prueba a partir del problema con palabras.
+- UCM 3b1 (parcial): que la distancia entre las dos paralelas es la de C a s lo pone la prueba.
+- UCM 4.2a (parcial): «a lo sumo uno lo hace mal» lo pasa la prueba a «al menos nueve lo hacen bien».
+- UCM 4.2b (parcial): que más de 180 es no llegar al 10 % de errores lo cuenta la prueba.
+- UCM 5.1b (no resuelto): justificar que hay una tangente paralela para cualquier b.
+
+En la 4.1 de la UCM el PDF escribe el suceso contrario con una raya encima, que se pierde al copiar el texto; se comprobó mirando la
+página. Tolerancias: texto exacto si la respuesta lo es; media unidad de la última cifra impresa si es decimal; en la 4.2 b) de la UCM,
+1e-4, porque el propio documento da por buenas 0,0019 y 0,002.
+
+No se pudieron obtener el modelo de la UPM ni otros dos de la UAM (la descarga falló), y los de Salamanca de 2024 y 2025 traen
+criterios de corrección, no soluciones. Esto valida esos 24 apartados, no la asignatura entera.

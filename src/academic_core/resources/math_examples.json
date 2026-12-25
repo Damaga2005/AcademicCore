@@ -241,7 +241,10 @@
   ["Cholesky", {"calculo": "cholesky", "matriz": [[4, 2], [2, 3]]}],
   ["Normas", {"calculo": "norma", "matriz": [[1, 2], [3, 4]]}],
   ["Número de condición", {"calculo": "condicion", "matriz": [[1, 2], [3, 4]]}],
-  ["Exponencial de una matriz", {"calculo": "exponencial", "matriz": [[0, 1], [-1, 0]], "t": "t"}]
+  ["Exponencial de una matriz", {"calculo": "exponencial", "matriz": [[0, 1], [-1, 0]], "t": "t"}],
+  ["Cuenta con matrices", {"calculo": "cuenta", "expr": "2A - B*A^t", "matrices": "A = [1, 2; 3, 4]; B = [0, 1; 1, 0]"}],
+  ["Ecuación matricial", {"calculo": "ecuacion", "ecuacion": "AX + X = B", "matrices": "A = [1, 2; 0, 1]; B = [2, 4; 6, 8]"}],
+  ["Valores de una letra", {"calculo": "para_que", "expr": "A*A^t", "propiedad": "diagonal", "letra": "a", "matrices": "A = [2a, -2; a, 1]"}]
  ],
 "matriz": [
   ["Producto", {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[1, 0], [0, 1]]}],
@@ -303,6 +306,8 @@
   ["Dos planos", {"calculo": "dos_planos", "plano": "x + y + z = 1", "plano2": "x - y = 2"}],
   ["Recta y plano", {"calculo": "recta_plano", "P": [0, 0, 0], "v": [1, 1, 2], "plano": "x + y + z = 8"}],
   ["Dos rectas en el espacio", {"calculo": "rectas_espacio", "P": [0, 0, 0], "u": [1, 0, 0], "Q": [0, 1, 1], "v": [0, 1, 0]}],
+  ["Dos rectas escritas", {"calculo": "rectas_espacio", "recta": "(1 + t, 1, 0)", "recta2": "x - 2y + 3z = 3, x - y = 0"}],
+  ["Punto y recta en el espacio", {"calculo": "punto_recta_espacio", "P": [1, 0, 0], "recta": "(1, 2, -5), (2, 4, -11)"}],
   ["Recta por un punto con pendiente", {"calculo": "punto_pendiente", "P": [1, 2], "m": 3}],
   ["Volumen de un tetraedro", {"calculo": "cuatro_puntos", "A": [0, 0, 0], "B": [1, 0, 0], "C": [0, 1, 0], "D": [0, 0, 1]}],
   ["Circunferencia por centro y radio", {"calculo": "centro_radio", "O": [1, 2], "radio": 3}],

@@ -468,11 +468,12 @@ def dos_rectas(p: Punto, u: Punto, q: Punto, v: Punto, trace: Trace) -> dict[str
     if escalar(hueco, u) or escalar(hueco, v) or escalar(hueco, hueco) != mixto * mixto / escalar(n, n):
         raise discrepa("los puntos más cercanos no cuadran")
     angulo = _angulo(uv * uv / (uu * vv), trace, "los dos vectores directores")
+    coseno = {} if not angulo.startswith("≈") else {"Coseno del ángulo": con_decimal(raiz(uv * uv / (uu * vv)))}
     if not mixto:
         trace.verificacion("geometria.corte", f"{escrito(cerca_p)} está en las dos")
-        return {"Posición": "se cortan", "Punto de corte": escrito(cerca_p), "Ángulo": angulo}
+        return {"Posición": "se cortan", "Punto de corte": escrito(cerca_p), "Ángulo": angulo} | coseno
     trace.verificacion("geometria.cruce", f"Los dos puntos más cercanos, {escrito(cerca_p)} y {escrito(cerca_q)}, están a esa distancia y el segmento es perpendicular a las dos")
-    return {"Posición": "se cruzan sin cortarse", "Distancia": con_decimal(raiz(mixto * mixto / escalar(n, n))), "Puntos más cercanos": f"{escrito(cerca_p)} y {escrito(cerca_q)}", "Perpendicular común": parametricas(cerca_p, entera(n)), "Ángulo": angulo}
+    return {"Posición": "se cruzan sin cortarse", "Distancia": con_decimal(raiz(mixto * mixto / escalar(n, n))), "Puntos más cercanos": f"{escrito(cerca_p)} y {escrito(cerca_q)}", "Perpendicular común": parametricas(cerca_p, entera(n)), "Ángulo": angulo} | coseno
 
 
 __all__ = ["Lineal", "Raiz", "circunferencia", "con_decimal", "dos_objetos", "discrepa", "dos_puntos", "dos_rectas", "ecuacion", "escrito", "explicita", "lineal", "polinomio", "punto", "punto_y_objeto", "raiz", "recta_y_plano", "suma", "tres_puntos"]

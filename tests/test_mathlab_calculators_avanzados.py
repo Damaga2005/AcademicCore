@@ -282,7 +282,9 @@ def test_calc_teorema_rouche_capelli_parametrico():
         "parametros": ["k"],
     })
     res = C.calcular(p)
-    assert "rouché-capelli" in str(res.exacto).lower() and "críticos" in str(res.exacto).lower()
+    # det = (k + 2)(k − 1)²: un caso general y los dos valores que cambian el rango
+    assert list(res.exacto) == ["Si k ≠ -2 y k ≠ 1", "Si k = -2", "Si k = 1"]
+    assert [v.split(" (")[0] for v in res.exacto.values()] == ["compatible determinado", "incompatible", "compatible indeterminado"]
     assert len(res.hipotesis) > 0
 
 

@@ -61,7 +61,7 @@ def _por(a: A.Expr, b: A.Expr) -> A.Expr:
 
 def producto(a: Matriz, b: Matriz) -> Matriz:
     if len(a[0]) != len(b):
-        raise error("BAD_INPUT", f"no se pueden multiplicar: la primera tiene {len(a[0])} columnas y la segunda {len(b)} filas")
+        raise error("BAD_INPUT", f"no se pueden multiplicar en ese orden: la primera tiene {len(a[0])} columna{'s' if len(a[0]) > 1 else ''} y la segunda, {len(b)} fila{'s' if len(b) > 1 else ''}")
     return [[_suma([t for k in range(len(b)) if (t := _por(f[k], b[k][j])) != _CERO]) for j in range(len(b[0]))] for f in a]
 
 
