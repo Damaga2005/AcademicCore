@@ -30,7 +30,7 @@ def _v(text: str) -> str:
 
 
 def _count(template: str, why: str):
-    return lambda g: [Guess("evaluar", template.format(**{k: _v(plain(v)) for k, v in g.items() if v}), why)]
+    return lambda g: [Guess("simplificar" if "pi" in template and "/180" not in template else "evaluar", template.format(**{k: _v(plain(v)) for k, v in g.items() if v}), why)]
 
 
 def _names(equations: list[str], x: str, y: str, why: str, whole: bool = False) -> list[Guess]:
@@ -135,6 +135,43 @@ def _tall(g: dict) -> list[Guess]:
     return [Guess("evaluar", f"{_v(g['s'])}*{_v(g['h'])}/{_v(g['r'])}", "A la misma hora, altura entre sombra da lo mismo en los dos")]
 
 
+_LEN = {"km": "km", "kilometros": "km", "m": "m", "metros": "m"}
+_LAP = {"h": "h", "hora": "h", "horas": "h", "min": "min", "minuto": "min", "minutos": "min", "s": "s", "segundo": "s", "segundos": "s"}
+
+
+def _lasts(g: dict) -> str:
+    return _v(plain(g["t"])) if not g.get("half") else f"({_v(plain(g['t']))} + 1/2)"
+
+
+def _speed(g: dict) -> list[Guess]:
+    unit = f"{_LEN[plain(g['ud'])]}/{_LAP[plain(g['ut'])]}"
+    return [Guess("evaluar", f"{_v(g['d'])}/{_lasts(g)}", f"Distancia entre tiempo; el resultado, en {unit}")]
+
+
+def _how_long(g: dict) -> list[Guess]:
+    ud, uv, ut = _LEN[plain(g["ud"])], *plain(g["uv"]).split("/")
+    return [Guess("evaluar", f"{_v(g['d'])}/{_v(g['v'])}", f"Distancia entre velocidad; el resultado, en {ut}")] if ud == uv else []
+
+
+def _how_far(g: dict) -> list[Guess]:
+    ud, ut = plain(g["uv"]).split("/")
+    return [Guess("evaluar", f"{_v(g['v'])}*{_lasts(g)}", f"Velocidad por tiempo; el resultado, en {ud}")] if _LAP[plain(g["ut"])] == ut else []
+
+
+def _tiles(g: dict) -> list[Guess]:
+    """Solo si las baldosas caben justas: si hay que cortar, depende de cómo se corten."""
+    a, b, c = (Fraction(_v(g[k])) for k in "abc")
+    na, nb = a * 100 / c, b * 100 / c
+    if na.denominator != 1 or nb.denominator != 1:
+        return []
+    return [Guess("evaluar", f"({_v(g['a'])}*100/{_v(g['c'])})*({_v(g['b'])}*100/{_v(g['c'])})", "Las que caben a lo largo por las que caben a lo ancho, con todo en cm")]
+
+
+def _litres(g: dict) -> list[Guess]:
+    k = {"cm": "/1000", "dm": "", "m": "*1000"}[g["u"]]
+    return [Guess("simplificar", f"pi*{_v(g['r'])}^2*{_v(g['h'])}{k}", "Área de la base por altura; un litro es un decímetro cúbico, 1000 cm³")]
+
+
 def _limbs(g: dict) -> list[Guess]:
     from academic_core.application.math_phrases_counted_things import counted
 
@@ -174,6 +211,16 @@ RULES = (
      lambda g: _tall(g) if len({g.get(k) for k in ("u", "u2", "u3")}) == 1 else []),
     (rf"(?:la )?altura de (?:un|una) (?:edificio|torre|arbol|poste|antena|faro|muro) (?:si|cuando) su sombra mide (?P<d>{_N}) ?(?:m|metros) y (?:el angulo de elevacion del sol|el angulo del sol|la elevacion del sol|el sol) (?:es|esta|esta a|mide)(?: de)? (?P<k>{_N}) ?(?:°|º|grados)", _count("{d}*tan({k}*pi/180)", "La altura es el cateto de enfrente: sombra por la tangente del ángulo")),
     (rf"(?:el )?area de un triangulo (?:es|mide|vale)(?: de)? (?P<v>{_N}) ?(?:cm²?|m²?)? y (?:la |su )?(?P<one>base|altura) (?:mide|es) (?:(?:el |la )?(?P<k>doble|triple|cuadruple|mitad) (?:de |que )(?:la |su )?|(?P<n>{_N}) ?(?:cm |m |unidades )?(?P<s>mas|menos|mayor|menor) que (?:la |su )?)(?P<two>base|altura)[.,;]?(?: ¿?(?:halla|calcula|cuanto miden|determina) (?:la |su )?(?:base y (?:la |su )?altura|altura y (?:la |su )?base|ambas))?\??", lambda g: _rectangle(g | {"what": "triangulo"})),
+    (rf"(?:un[a]? |el |la )?{_THING} (?:recorre|hace|ha recorrido|avanza) (?P<d>{_N}) ?(?P<ud>km|m|metros|kilometros) en (?P<t>{_K}) ?(?P<ut>horas?|h|minutos?|min|segundos?|s)(?P<half> y media)?[.,;]? ¿?(?:a que velocidad (?:media )?(?:va|circula)|(?:que|cual es su) velocidad(?: media)?(?: (?:lleva|tiene))?)\??", _speed),
+    (rf"(?:un[a]? |el |la )?{_THING} tarda (?P<t>{_K}) ?(?P<ut>horas?|h|minutos?|min|segundos?|s)(?P<half> y media)? en recorrer (?P<d>{_N}) ?(?P<ud>km|m|metros|kilometros)[.,;]? ¿?(?:a que velocidad (?:media )?(?:va|circula)|(?:que|cual es su) velocidad(?: media)?(?: (?:lleva|tiene))?)\??", _speed),
+    (rf"cuanto (?:tiempo )?tarda en recorrer (?P<d>{_N}) ?(?P<ud>km|m|metros|kilometros) (?:un|una|el|la) {_THING} (?:que va )?a (?P<v>{_N}) ?(?P<uv>km/h|m/s)\??", _how_long),
+    (rf"(?:un[a]? |el |la )?{_THING} (?:va|circula|viaja) a (?P<v>{_N}) ?(?P<uv>km/h|m/s)[.,;]? ¿?(?:cuanto (?:tiempo )?tarda en recorrer) (?P<d>{_N}) ?(?P<ud>km|m|metros|kilometros)\??", _how_long),
+    (rf"(?:un[a]? |el |la )?{_THING} (?:va|circula|viaja) a (?P<v>{_N}) ?(?P<uv>km/h|m/s)[.,;]? ¿?(?:que distancia|cuantos (?:km|kilometros|metros)|cuanto) recorre en (?P<t>{_K}) ?(?P<ut>horas?|h|minutos?|min|segundos?|s)(?P<half> y media)?\??", _how_far),
+    (rf"(?:un[a]? |el |la )?{_THING} (?:gasta|consume) (?P<a>{_N}) ?(?:l|litros)(?: de [a-z]+)? (?:cada|a los|en|por cada) (?P<b>{_N}) ?km[.,;]? ¿?(?:cuant[oa]s? (?:litros )?(?:gasta|consume|gastara|consumira|necesita)) (?:en|para)(?: recorrer)? (?P<c>{_N}) ?km\??", _count("{a}*{c}/{b}", "Lo que gasta por kilómetro, por los kilómetros; en litros")),
+    (rf"(?P<n>{_K}) [a-zñ]+ se reparten (?P<m>{_N}) (?:€|[a-zñ]+) (?:en|a) partes iguales[.,;]? ¿?(?:cuant[oa]s?(?: [a-zñ]+)? (?:recibe|le toca|toca|tocan|corresponde|le tocan) (?:a )?cada (?:uno|una))\??", _count("{m}/{n}", "El total entre los que son")),
+    (rf"(?:el )?radio de (?:una circunferencia|un circulo) (?:de |cuya |con |que (?:tiene|mide) )(?:(?P<w>longitud|perimetro|area|superficie) )(?:mide |es |de )?(?P<v>{_N}) ?(?:cm²?|m²?)?", lambda g: _count("sqrt({v}/pi)", "De π·r² = área")(g) if plain(g["w"]) in ("area", "superficie") else _count("{v}/(2*pi)", "De 2π·r = longitud")(g)),
+    (rf"una (?:habitacion|sala|cocina|terraza) (?:rectangular )?de (?P<a>{_N}) ?(?:m|metros) (?:por|x|de largo (?:y|por)) (?P<b>{_N}) ?(?:m|metros)(?: de ancho)? (?:se (?:cubre|va a cubrir|quiere cubrir|embaldosa)) con (?:baldosas|losetas|azulejos)(?: cuadrad[oa]s)? de (?P<c>{_N}) ?(?:cm|centimetros) de lado[.,;]? ¿?cuant[oa]s (?:baldosas|losetas|azulejos)? ?(?:hacen falta|se necesitan|necesita|son necesari[oa]s)\??", _tiles),
+    (rf"(?:el )?volumen en litros de(?:l| un) (?:cilindro|bote|deposito cilindrico|lata) de radio (?P<r>{_N}) ?(?P<u>cm|dm|m) y (?:de )?altura (?P<h>{_N}) ?(?P=u)", _litres),
     (rf"un numero es (?P<d>{_N}) (?:unidades )?(?P<s>mayor|menor|mas grande|mas pequeno) que otro,? y (?:suman|su suma es|la suma (?:de los dos |de ambos )?es|entre los dos suman) (?P<t>{_N})[.,;]?(?: ¿?(?:cuales son|halla(?:los)?|que numeros son|calculalos)(?: (?:los|esos|dichos) numeros)?\??)?",
      lambda g: _names([f"x = y {'+' if plain(g['s']) in ('mayor', 'mas grande') else '-'} {_v(g['d'])}", f"x + y = {_v(g['t'])}"], "El primero", "El otro", "Una ecuación por cada dato")),
     (rf"en (?:una?|la|el) [a-zñ]+ (?:de|con|hay) (?P<t>\d+) (?:alumn[oa]s|personas|estudiantes|soci[oa]s|animales|jugador[ea]s|trabajador[ea]s|vecin[oa]s)(?: en total)?,? (?:y )?(?:hay )?(?:(?:el |la )?(?P<k>doble|triple|cuadruple|mitad|{_K} veces mas|{_K} veces) (?:de )?|(?P<n>{_K}) )(?P<a>[a-zñ]+)(?: (?P<s>mas|menos))? que (?:de )?(?P<b>[a-zñ]+)[.,;]? ¿?cuant[oa]s (?P<ask>[a-zñ]+(?: y (?:cuant[oa]s )?[a-zñ]+)?) hay\??",

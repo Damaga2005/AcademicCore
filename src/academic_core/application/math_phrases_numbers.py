@@ -207,10 +207,14 @@ def _conditional(g: dict) -> list[Guess]:
     return [Guess("probabilidad", {"calculo": "condicionada", "datos": data}, "Las probabilidades de dos sucesos")] if data and not left else []
 
 
+_ROOTS = r"(?:(?:una|dos|ninguna|alguna|un|sus) )?(?:sola |unica |unicas )?(?:solucion(?:es)?|raiz|raices)(?:\s+(?:doble|unica|real(?:es)?|distintas|reales distintas|diferentes|iguales|reales e iguales))*"
+
+
 def _double_root(g: dict) -> list[Guess]:
     f, m = body(g["f"]), g["m"]
+    f = f if "=" in f else f"{f} = 0"
     rest = [v for v in letters(f) if v != m]
-    return [Guess("polinomios", {"calculo": "discriminante", "ecuacion": f, "var": rest[0], "letra": m}, "Qué valores de una letra dan una solución doble, dos o ninguna")] if len(rest) == 1 and m in letters(f) else []
+    return [Guess("polinomios", {"calculo": "discriminante", "ecuacion": f, "var": rest[0], "letra": m}, "Qué valores de una letra dan una solución doble, dos o ninguna")] if len(rest) == 1 and m in letters(f) and re.search(rf"{rest[0]}\s*(?:\^\s*2|²)", f) else []
 
 
 _WHERE = r"(?:si|para|cuando|if|,|;|en)"
@@ -351,6 +355,10 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"(?:desarrollo en serie|desarrolla en serie|serie de potencias|desarrollo)\s+(?:de potencias )?(?:de |del )?(?!sum\b|∑|Σ)(?P<f>[^=]+)", _taylor),
     (r"(?:divide |division (?:entera )?(?:de )?|dividir |(?:el )?(?:cociente|resto)(?: y (?:el )?(?:cociente|resto))? (?:de |al |de la division (?:entera )?(?:de )?)(?:dividir )?)(?P<a>-?\d+) (?:entre|por) (?P<b>-?\d+)(?: con (?:cociente y )?resto| (?:y )?(?:da|di|halla) (?:el )?cociente y (?:el )?resto)?", whole_division),
     (r"resto\s+(?:de |al |de la division de )?(?:dividir )?(?P<f>[^ ].*[a-z].*?)\s+(?:entre|por)\s+(?P<g>.+)", _remainder),
+    (rf"(?:halla |calcula |encuentra |determina )?(?:el |los |para que )?(?:valor(?:es)? )?(?:de )?(?P<m>[a-z])\s+(?:para que|tal que|tales que)\s+(?:la ecuacion |el polinomio )?(?P<f>[^=]+(?:=[^=]+?)?)\s+(?:no )?(?:tenga|tiene|tengan)\s+{_ROOTS}", _double_root),
+    (rf"(?:para )?(?:que|cuales|cual)\s+valor(?:es)?\s+(?:de|del parametro)\s+(?P<m>[a-z])\s+(?:la ecuacion |el polinomio )?(?P<f>[^=]+(?:=[^=]+?)?)\s+(?:no )?tiene\s+{_ROOTS}", _double_root),
+    (rf"(?:para )?(?:que|cuales|cual)\s+valor(?:es)?\s+(?:de|del parametro)\s+(?P<m>[a-z])\s+(?:no )?tiene\s+{_ROOTS}\s+(?:la ecuacion |el polinomio )?(?P<f>[^=]+(?:=[^=]+)?)", _double_root),
+    (r"(?:discute|estudia)\s+(?:las soluciones de |el numero de soluciones de )?(?:la ecuacion )?(?P<f>[^=;,\[\]]+=[^=;,\[\]]+?)\s+(?:segun|en funcion de)\s+(?:los valores (?:de|del parametro) |el (?:valor de|parametro) )?(?P<m>[a-z])", _double_root),
     (r"(?:halla |calcula |encuentra |determina )?(?:el |los |para que )?(?:valor(?:es)? )?(?:de )?(?P<m>[a-z])\s+(?:para que|tal que|tales que|si)\s+(?:la ecuacion )?(?P<f>[^=]+=[^=]+?)\s+(?:tenga|tiene|tengan)\s+(?:una |dos |un )?(?:sola |unica )?(?:solucion(?:es)?|raiz|raices)(?:\s+(?:doble|unica|reales?|distintas|reales distintas|iguales|reales e iguales))*", _double_root),
     (r"(?:discute|estudia)(?: segun)?(?: los valores de| el valor de)?\s+(?P<m>[a-z])\s+(?:la ecuacion|las soluciones de|el numero de soluciones de)\s+(?P<f>[^=]+=[^=]+)", _double_root),
     (r"(?:halla |calcula |encuentra |determina )?(?:el |los )?(?:valor(?:es)? )?(?:de )?(?P<k>[a-z](?:\s*(?:,|y|e)\s*[a-z])*)\s+(?:para que|tal que|tales que)\s+(?P<f>.+?)\s+(?:sea|es)\s+(?P<what>continua|derivable|continua y derivable)(?: en .*)?", _by_pieces),
