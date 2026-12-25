@@ -12,7 +12,7 @@ import pytest
 from academic_core.application import control_identify as C
 from academic_core.application import control_loop
 from academic_core.domain.circuits.control import identification as I
-from academic_core.domain.circuits.control import step_fit as F
+from academic_core.domain.circuits.control_models import step_fit as F
 from academic_core.domain.circuits.control.errors import ControlError
 
 T = [i * 0.2 for i in range(101)]

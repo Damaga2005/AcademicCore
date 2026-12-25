@@ -448,6 +448,50 @@ def durand_kerner_roots(poly: Polynomial) -> RootResult:
     )
 
 
+def _by_multiplicity(poly: Polynomial) -> list:
+    """``[h1, h2, ...]``: ``h_k`` holds exactly the k-fold roots (exact gcd with the derivative)."""
+    from academic_core.domain.circuits.control.ratio import _gcd, _quotient
+
+    left = tuple(Fraction(c) for c in poly.coeffs)
+    at_least: list = []
+    while len(left) > 1:
+        slope = tuple(c * (len(left) - 1 - i) for i, c in enumerate(left[:-1]))
+        again = _gcd(left, slope)
+        at_least.append(_quotient(left, again))
+        left = again
+    at_least.append((Fraction(1),))
+    return [_quotient(f, g) for f, g in zip(at_least, at_least[1:], strict=False)]
+
+
+def roots_with_multiplicity(poly: Polynomial) -> RootResult:
+    """:func:`durand_kerner_roots`, with repeated roots split off exactly beforehand.
+
+    Durand-Kerner returns an m-fold root as a small ring of different complex
+    numbers; here its copies come out identical, so a double real pole stays
+    real and a double complex pair stays paired.
+    """
+    parts = _by_multiplicity(poly) if poly.degree > 1 else []
+    if len(parts) < 2:
+        return durand_kerner_roots(poly)
+    ctx = make_context()
+    found: list = []
+    iterations = 0
+    for times, part in enumerate(parts, start=1):
+        if len(part) < 2:
+            continue
+        one = durand_kerner_roots(Polynomial(coeffs=tuple(
+            ctx.divide(Decimal(c.numerator), Decimal(c.denominator)) for c in part)))
+        if one.status != ControlStatus.COMPLETED:
+            return one
+        iterations += one.iterations
+        for root in one.roots:
+            found.extend([root] * times)
+    found.sort(key=lambda z: (str(z.re), str(z.im)))
+    return RootResult(roots=tuple(found), status=ControlStatus.COMPLETED, iterations=iterations,
+                      backward_errors=tuple(_poly_eval_complex(poly.coeffs, z).modulus() for z in found),
+                      max_step="0", diagnostic="repeated roots split exactly")
+
+
 @dataclass(frozen=True)
 class RootValidation:
     n_roots: int

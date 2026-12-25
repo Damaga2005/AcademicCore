@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Control, «De una medida»: la tabla de un ensayo de escalón y el modelo que mejor la sigue. Los ajustes son de ``control.step_fit``."""
+"""Control, «De una medida»: la tabla de un ensayo de escalón y el modelo que mejor la sigue. Los ajustes son de ``control_models.step_fit``."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from academic_core.application.physics_data import line, said
 from academic_core.application.physics_desk import shown, with_unit
 from academic_core.application.point_table import Table, number, parse
 from academic_core.domain.circuits.control import identification as I
-from academic_core.domain.circuits.control import step_fit as F
+from academic_core.domain.circuits.control_models import step_fit as F
 from academic_core.domain.circuits.control.errors import ControlError
 from academic_core.errors import ValidationError
 

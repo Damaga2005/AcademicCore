@@ -5,6 +5,11 @@
 - Gráficas de la app: las marcas de los ejes van en números redondos (antes, el rango partido en cuatro: «161,8») y no se montan unas con otras en pantallas estrechas; en los ejes logarítmicos, por décadas.
 - Control, «Variables de estado»: tarjeta «Otras formas de escribirlo» (canónicas, modal o de Jordan, las cuatro partes de Kalman si algo no se controla o no
   se ve, y la prueba de Lyapunov), sistema muestreado con periodo a elegir, y «Al documento…», que faltaba.
+- Motor de control, comparado con numpy y scipy en 60 lazos al azar (`tests/test_control_against_numpy.py`). Errores corregidos: los polos repetidos salían
+  como un corro de números complejos y tumbaban la discretización por polos y ceros y los puntos de ruptura; salían rupturas en polos cancelados y en polos
+  dobles; `5/s²` daba cientos de cruces; sobreimpulso 0 % si la salida se asienta en negativo; con varios cruces, el margen de fase era el del primero y no
+  el más justo, y el de retardo igual.
+- `operating_point.py` y `step_fit.py` pasan a `control_models/`: usan coma flotante y `control/` no la admite.
 - Motor de control, dos errores corregidos: la descomposición de Kalman (y `hidden_modes`) fallaba o daba otro polinomio si los subespacios no estaban
   alineados con los ejes; la forma modal salía mal si a una pareja de polos complejos le seguía otro polo.
 - Simular y medir, circuitos con op-amps: interruptor «Con un op-amp de verdad» (741, TL081, LM358, OPA277 o tus datos). En el punto de trabajo: si la salida
@@ -12,8 +17,8 @@
   la ideal y hasta dónde se parecen. Avisa si manda la realimentación positiva. «Barrido AC vacío» ya se dice en palabras.
 - Gráficas: en pantallas estrechas, los rótulos de un eje de frecuencia con muchas décadas ya no se pisan.
 - Simular y medir, Monte Carlo: cada muestra frente al valor de la pieza que se elija, con su correlación, y entre qué porcentajes puede estar de verdad lo que cumple (intervalo de Wilson).
-- Control, «Linealizar» (`control/operating_point.py`, `application/control_linearize.py`): se escriben las ecuaciones de un sistema no lineal como en clase (`θ'' = −(g/L)·sen θ + u`, también sin despejar) y un dato del punto de trabajo; salen los equilibrios, las derivadas con letras, A, B, C, D, G(s) y la comparación con el sistema de verdad. Pasa a «Variables de estado» y a «El lazo». Una sola entrada. Contrastado (parcial) con un problema resuelto de la UNQ y una práctica de la UVa.
-- Control, «De una medida» (`control/step_fit.py`, `application/control_identify.py`): se pega o se abre la tabla de un ensayo de escalón y sale la función de transferencia que mejor la sigue (primer orden, dos polos o segundo orden que oscila, con retardo o sin él), con el error de cada valor, las formas comparadas, lo que sobra, un primer ajuste de Ziegler-Nichols y el paso a «El lazo».
+- Control, «Linealizar» (`control_models/operating_point.py`, `application/control_linearize.py`): se escriben las ecuaciones de un sistema no lineal como en clase (`θ'' = −(g/L)·sen θ + u`, también sin despejar) y un dato del punto de trabajo; salen los equilibrios, las derivadas con letras, A, B, C, D, G(s) y la comparación con el sistema de verdad. Pasa a «Variables de estado» y a «El lazo». Una sola entrada. Contrastado (parcial) con un problema resuelto de la UNQ y una práctica de la UVa.
+- Control, «De una medida» (`control_models/step_fit.py`, `application/control_identify.py`): se pega o se abre la tabla de un ensayo de escalón y sale la función de transferencia que mejor la sigue (primer orden, dos polos o segundo orden que oscila, con retardo o sin él), con el error de cada valor, las formas comparadas, lo que sobra, un primer ajuste de Ziegler-Nichols y el paso a «El lazo».
 - Motor de Control: `first_order_fit` daba mal la constante de tiempo y el retardo cuando había retardo y no se decía el valor final (con datos exactos de τ = 3 y L = 1 daba 4,86 y 0,03): contaba como subida lo de antes del retardo. Corregido.
 - Física: «quedan 1000 núcleos tras 2 semividas, ¿cuántos había?» tomaba los 1000 como iniciales, y un globo con su tela daba su propio peso como lo que levanta. Corregido, con dos temas nuevos: globo con tela y cesta, y presión total dentro de un líquido (contando el aire).
 - Simular y medir, barrido en continua: «En qué zona está cada pieza» (`circuits/estados_barrido.py`): entre qué valores de la entrada está cada diodo y transistor cortado, en óhmica, en saturación, etc. Coincide con el intervalo del examen oficial UMA-03.

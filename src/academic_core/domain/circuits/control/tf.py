@@ -16,7 +16,7 @@ from academic_core.domain.circuits.control.errors import ControlError, ControlSt
 from academic_core.domain.circuits.control.poly import (
     MAX_POLY_DEGREE,
     Polynomial,
-    durand_kerner_roots,
+    roots_with_multiplicity,
     make_polynomial,
 )
 from academic_core.domain.circuits.math import DecimalComplex, make_context
@@ -239,8 +239,8 @@ def tf_to_zpk(h: TransferFunctionTF) -> ZPK:
         raise ControlError(ControlStatus.INVALID, "zero transfer has no ZPK form")
     ctx = make_context()
     gain = ctx.divide(h.num.leading, h.den.leading)
-    zres = durand_kerner_roots(h.num) if h.num.degree > 0 else None
-    pres = durand_kerner_roots(h.den)
+    zres = roots_with_multiplicity(h.num) if h.num.degree > 0 else None
+    pres = roots_with_multiplicity(h.den)
     if pres.status != ControlStatus.COMPLETED:
         raise ControlError(pres.status, "pole core did not converge")
     if zres is not None and zres.status != ControlStatus.COMPLETED:

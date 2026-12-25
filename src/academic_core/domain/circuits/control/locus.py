@@ -10,10 +10,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
+from fractions import Fraction
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.control.poly import (
+    Polynomial,
     durand_kerner_roots,
+    roots_with_multiplicity,
 )
 from academic_core.domain.circuits.control.tf import (
     TransferFunctionTF,
@@ -231,49 +234,61 @@ class BreakawayReport:
 def _breakaway_core(loop: TransferFunctionTF) -> tuple:
     """Shared dK/ds core: real candidates as (s, K, valid).
 
-    ``K(s) = -D(s)/N(s)`` and the candidates are the real roots of
-    ``D'(s)N(s) - D(s)N'(s) = 0``. The third field is the breakaway
-    acceptance gate (``K > 0`` and real-axis membership through the
-    angle condition), so the same roots can be shown valid or rejected
-    by the step narrative without recomputing anything.
+    ``K(s) = -D(s)/N(s)`` and the candidates are the distinct real roots of
+    ``D'(s)N(s) - D(s)N'(s) = 0``, once the common factors of ``N`` and ``D``
+    are cancelled (a cancelled pole does not move with ``K``). The third field
+    is the acceptance gate: a real point belongs to the locus exactly when
+    its ``K`` is positive. Multiple poles are also roots of that polynomial,
+    with ``K = 0``: they are listed as rejected; multiple zeros (``K``
+    infinite) are not listed.
     """
-    d = loop.den
-    n = loop.num
-    if n.degree == 0 and d.degree <= 1:
-        return (), "no interior breakaway possible"
-    e_poly = d.derivative().multiply(n).add(d.multiply(n.derivative()).scale(Decimal(-1)))
-    if all(c == 0 for c in e_poly.coeffs):
+    from academic_core.domain.circuits.control.ratio import _gcd, _quotient, add, mul
+
+    n = tuple(Fraction(c) for c in loop.num.coeffs)
+    d = tuple(Fraction(c) for c in loop.den.coeffs)
+    common = _gcd(d, n)
+    if len(common) > 1:
+        n, d = _quotient(n, common), _quotient(d, common)
+    if len(d) == 1 and len(n) == 1:
         return (), "degenerate dK/ds"
-    res = durand_kerner_roots(e_poly)
-    if res.status != ControlStatus.COMPLETED:
-        return (), "candidate core non-converged"
+    if len(n) == 1 and len(d) == 2:
+        return (), "no interior breakaway possible"
+
+    def slope(p: tuple) -> tuple:
+        return tuple(c * (len(p) - 1 - i) for i, c in enumerate(p[:-1])) or (Fraction(0),)
+
+    e_poly = add(mul(slope(d), n), mul((Fraction(-1),), d, slope(n)))
+    if not any(e_poly):
+        return (), "degenerate dK/ds"
     ctx = make_context()
-    out: list = []
-    for cand in res.roots:
-        if cand.im.copy_abs() > REAL_AXIS_TOL:
-            continue
-        s_real = ctx.plus(cand.re)
-        s_point = DecimalComplex(s_real, Decimal(0))
-        try:
-            nval = n.evaluate_decimal(s_real)
-            dval = d.evaluate_decimal(s_real)
-        except ControlError:
-            continue
+
+    def real_roots(p: tuple):
+        """Distinct real roots, or None when the root core does not converge."""
+        if len(p) < 2:
+            return []
+        res = roots_with_multiplicity(Polynomial(coeffs=tuple(
+            ctx.divide(Decimal(c.numerator), Decimal(c.denominator)) for c in p)))
+        if res.status != ControlStatus.COMPLETED:
+            return None
+        return sorted({ctx.plus(z.re) for z in res.roots if z.im.copy_abs() <= REAL_AXIS_TOL})
+
+    double_poles = _gcd(d, slope(d)) if len(d) > 2 else (Fraction(1),)
+    double_zeros = _gcd(n, slope(n)) if len(n) > 2 else (Fraction(1),)
+    inside = real_roots(_quotient(_quotient(e_poly, double_poles), double_zeros))
+    stuck = real_roots(double_poles)
+    if inside is None or stuck is None:
+        return (), "candidate core non-converged"
+    out: list = [(s, Decimal(0), False) for s in stuck]
+    num, den = loop.num, loop.den
+    if len(common) > 1:
+        num, den = (Polynomial(coeffs=tuple(ctx.divide(Decimal(c.numerator), Decimal(c.denominator)) for c in p)) for p in (n, d))
+    for s_real in inside:
+        nval = num.evaluate_decimal(s_real)
         if nval == 0:
             continue
-        kval = ctx.divide(ctx.minus(dval), nval)
-        check = angle_condition(loop, s_point)
-        # Real-axis membership: angle must be an odd multiple of 180. A
-        # DK residue can shift it slightly, so a strict band is allowed.
-        on_locus = check.ok
-        if not on_locus:
-            try:
-                on_locus = Decimal(check.residual_deg) <= Decimal("1e-6")
-            except Exception:
-                on_locus = False
-        valid = (kval > 0) and on_locus
-        out.append((s_real, kval, valid))
-    return tuple(out), "ok"
+        kval = ctx.divide(ctx.minus(den.evaluate_decimal(s_real)), nval)
+        out.append((s_real, kval, kval > 0))
+    return tuple(sorted(out, key=lambda item: item[0])), "ok"
 
 
 def breakaway_points(loop: TransferFunctionTF) -> BreakawayReport:

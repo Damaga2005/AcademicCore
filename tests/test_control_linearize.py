@@ -20,7 +20,7 @@ import pytest
 
 from academic_core.application import control_linearize as C
 from academic_core.domain.circuits.control import nonlinear as N
-from academic_core.domain.circuits.control import operating_point as P
+from academic_core.domain.circuits.control_models import operating_point as P
 from academic_core.domain.circuits.symbolic.expr import parse
 
 

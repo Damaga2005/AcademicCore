@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Control, «Linealizar»: las ecuaciones de un sistema como se escriben en clase, su punto de trabajo y su modelo lineal.
 
-Aquí se lee lo escrito y se cuenta lo que sale; los equilibrios, las derivadas y las curvas son de ``control.operating_point``."""
+Aquí se lee lo escrito y se cuenta lo que sale; los equilibrios, las derivadas y las curvas son de ``control_models.operating_point``."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from academic_core.application.circuit_rig import RigError
 from academic_core.application.control_loop import Line
 from academic_core.application.control_states import _kpi, _mat, _part, _poles_text, _poly, _ratio, _stability
 from academic_core.application.math_graph import fmt, formula_tex
-from academic_core.domain.circuits.control import operating_point as P
+from academic_core.domain.circuits.control_models import operating_point as P
 from academic_core.domain.circuits.control import state_study as T
 from academic_core.domain.circuits.control.errors import ControlError
 from academic_core.domain.circuits.symbolic import expr as X

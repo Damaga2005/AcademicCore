@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 
 from academic_core.domain.circuits.control.errors import ControlError, ControlStatus
 from academic_core.domain.circuits.control.poly import durand_kerner_roots
@@ -242,9 +243,26 @@ def gain_crossovers(loop: TransferFunctionTF, observer=None, *,
     return tuple(out)
 
 
+def _real_on_the_axis(loop: TransferFunctionTF) -> bool:
+    """``N(s) D(-s)`` even, exactly: then ``L(jw)`` has no imaginary part."""
+    from academic_core.domain.circuits.control.ratio import mul
+
+    n = tuple(Fraction(c) for c in loop.num.coeffs)
+    d = tuple(Fraction(c) for c in loop.den.coeffs)
+    mirrored = tuple(-c if (len(d) - 1 - i) % 2 else c for i, c in enumerate(d))
+    product = mul(n, mirrored)
+    return not any(c for i, c in enumerate(product) if (len(product) - 1 - i) % 2)
+
+
 def phase_crossovers(loop: TransferFunctionTF, observer=None, *,
                      omega_min=None, omega_max=None) -> tuple:
-    """Refined phase crossovers Im(L) = 0 with Re < 0, with brackets."""
+    """Refined phase crossovers Im(L) = 0 with Re < 0, with brackets.
+
+    When ``L(jw)`` is real at every frequency (``5/s^2``) the phase never
+    crosses -180 degrees, it stays on it: there is no crossover to report.
+    """
+    if _real_on_the_axis(loop):
+        return ()
     freqs = _scan_frequencies(omega_min, omega_max)
     out: list = []
     prev_w = freqs[0]
@@ -336,8 +354,14 @@ def margins(loop: TransferFunctionTF, observer=None, *, omega_min=None,
     gc_bracket: tuple = ()
     detail_parts: list = []
     if gc:
-        # Primary gain crossover: first (lowest-frequency) crossing.
-        lo, hi, refined = gc[0]
+        # Critical gain crossover: the one whose phase is nearest to -180.
+        def _distance(item: tuple) -> Decimal:
+            try:
+                return ctx.add(Decimal(180), _phase_for_margins(_eval_jw(loop, item[2]))).copy_abs()
+            except ControlError:
+                return Decimal(360)
+
+        lo, hi, refined = min(gc, key=_distance)
         gc_bracket = (str(lo), str(hi))
         wgc = str(refined)
         try:
@@ -349,7 +373,14 @@ def margins(loop: TransferFunctionTF, observer=None, *, omega_min=None,
             # Delay margin T_dm = PM_rad / w_gc.
             pi = decimal_pi(ctx)
             pm_rad = ctx.divide(ctx.multiply(pm_val, pi), Decimal(180))
-            tdm = str(ctx.divide(pm_rad, refined))
+            delay = ctx.divide(pm_rad, refined)
+            if delay > 0:  # with several crossings, the first one a delay takes to -180
+                for _lo, _hi, w in gc:
+                    room = ctx.add(Decimal(180), _phase_for_margins(_eval_jw(loop, w)))
+                    if room <= 0:
+                        room = ctx.add(room, Decimal(360))
+                    delay = min(delay, ctx.divide(ctx.divide(ctx.multiply(room, pi), Decimal(180)), w))
+            tdm = str(delay)
             detail_parts.append("pm from direct evaluation + bisection")
         except ControlError as exc:
             pm_status = exc.status.value if isinstance(exc.status, ControlStatus) else "INVALID"
