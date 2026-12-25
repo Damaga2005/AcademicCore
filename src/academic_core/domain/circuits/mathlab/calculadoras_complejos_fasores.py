@@ -91,8 +91,18 @@ def _complejo_con_letras(peticion: C.Peticion, entrada: object, texto: str, form
     return _finalizar(peticion, trace, sale, aproximado=None, sello=sello, avisos=tuple(dict.fromkeys(avisos)))
 
 
+def _lugar(peticion: C.Peticion, condicion: str) -> C.Resultado:
+    from academic_core.domain.circuits.mathlab import lugares_del_plano_complejo
+
+    trace = Trace()
+    _objetivo_declarado(trace, "complejos")
+    r = lugares_del_plano_complejo.resuelve(condicion, trace)
+    sello = V.Seal(V.VERIFIED if r.seguro else V.NUMERIC_ONLY, "puntos en la condición de partida",
+                   f"{r.puntos} puntos puestos en la condición de partida, con sus módulos" if r.puntos else "sale de la propia ecuación")
+    return _finalizar(peticion, trace, r.filas, aproximado=None, sello=sello, grafica=r.grafica)
+
+
 def _complejo(peticion: C.Peticion) -> C.Resultado:
-    from academic_core.domain.circuits.mathlab import complejos_lugares
     from academic_core.domain.circuits.mathlab import numeros_complejos_base
 
     entrada = peticion.entrada
@@ -100,21 +110,9 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
         return _ecuacion_compleja(peticion, entrada)
     if isinstance(entrada, dict) and (entrada.get("calculo") == "lugar_geometrico" or entrada.get("ecuacion") or "=" in str(entrada.get("expr", "")) or "=" in str(entrada.get("z", ""))):
         ecuacion = str(entrada.get("ecuacion") or entrada.get("expr") or entrada.get("z") or "")
-        trace = Trace()
-        _objetivo_declarado(trace, "complejos")
-        res_lg = complejos_lugares.resolver_lugar_geometrico(ecuacion, trace)
-        sello = V.Seal(V.VERIFIED if res_lg.verificacion_dual else V.NUMERIC_ONLY,
-                       res_lg.sello, res_lg.descripcion)
-        return _finalizar(peticion, trace, f"{res_lg.descripcion}: {res_lg.ecuacion_cartesiana}",
-                          aproximado=None, sello=sello, grafica=res_lg.grafica)
+        return _lugar(peticion, ecuacion)
     if isinstance(entrada, str) and "=" in entrada:
-        trace = Trace()
-        _objetivo_declarado(trace, "complejos")
-        res_lg = complejos_lugares.resolver_lugar_geometrico(entrada, trace)
-        sello = V.Seal(V.VERIFIED if res_lg.verificacion_dual else V.NUMERIC_ONLY,
-                       res_lg.sello, res_lg.descripcion)
-        return _finalizar(peticion, trace, f"{res_lg.descripcion}: {res_lg.ecuacion_cartesiana}",
-                          aproximado=None, sello=sello, grafica=res_lg.grafica)
+        return _lugar(peticion, entrada)
 
     if isinstance(entrada, dict):
         texto_z = str(entrada.get("z") or entrada.get("complejo") or entrada.get("expr") or "")

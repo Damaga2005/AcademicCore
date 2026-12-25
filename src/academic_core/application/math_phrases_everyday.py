@@ -163,6 +163,16 @@ def _made(template: str, why: str):
     return lambda g: [Guess("simplificar", template.format(**{k: f"({body(v)})" for k, v in g.items()}), why)]
 
 
+def _composed(g: dict) -> list[Guess]:
+    """f(g(x)), g(f(2)), f∘g…, con f y g dadas."""
+    dadas = {"f": g["f"], "g": g["g"]}
+    fuera, dentro = (g["o1"], g["i1"]) if g.get("o1") else (g["o2"], g["i2"])
+    hecha = put_inside(dadas[fuera], dadas[dentro])
+    en = g.get("at") or g.get("at2") or "x"
+    porque = f"{fuera} después de {dentro}: la x de {fuera} se cambia por {dentro}(x)"
+    return [Guess("simplificar", hecha, porque)] if en == "x" else [Guess("simplificar", put_inside(hecha, en), porque + f", y al final x = {en}")]
+
+
 def _solve_between(g: dict) -> list[Guess]:
     f = body(re.sub(r"^(?:resuelve|soluciones de|resolver)\s+(?:la ecuaci[oó]n )?", "", g["f"], flags=re.IGNORECASE))
     if g.get("deg") or "º" in g["a"] + g["b"] or "°" in g["a"] + g["b"]:
@@ -208,6 +218,7 @@ RULES = (
     (rf"perimetro del? (?:un )?cuadrado\s+(?:de |con )lado\s+(?P<b>{_L})", _made("4*{b}", "El perímetro de un cuadrado, cuatro veces el lado")),
     (rf"diagonal del? (?:un )?cuadrado\s+(?:de |con )lado\s+(?P<b>{_L})", _made("{b}*sqrt(2)", "La diagonal de un cuadrado, por Pitágoras")),
     (rf"area del? (?:un )?triangulo equilatero\s+(?:de |con )lado\s+(?P<b>{_L})", _made("sqrt(3)/4*{b}^2", "El área de un triángulo equilátero")),
+    (rf"(?:por (?:el )?)?(?:teorema de )?pitagoras\s*:?\s*(?:con |para |de )?(?:los )?catetos\s+(?:de )?(?P<b>{_L})\s*(?:y|,|e)\s*(?P<c>{_L})", _made("sqrt({b}^2+{c}^2)", "La hipotenusa, por Pitágoras")),
     (rf"(?:la )?hipotenusa\s+(?:de |del |con )*(?:un )?(?:triangulo(?: rectangulo)?\s+)?(?:de |con )?(?:catetos\s+)?(?P<b>{_L})\s*(?:y|,|e)\s*(?P<c>{_L})", _made("sqrt({b}^2+{c}^2)", "La hipotenusa, por Pitágoras")),
     (rf"(?:el )?(?:otro )?cateto\s+(?:de |del |con )*(?:un )?(?:triangulo(?: rectangulo)?\s+)?(?:de |con )?hipotenusa\s+(?P<c>{_L})\s*(?:y|,)\s*(?:de )?(?:(?:otro )?cateto\s+)?(?P<b>{_L})", _made("sqrt({c}^2-{b}^2)", "Un cateto, por Pitágoras")),
     (rf"volumen del? (?:un )?cilindro\s+(?:de |con )radio\s+(?P<r>{_L})\s*(?:y|,)\s*(?:de )?altura\s+(?P<h>{_L})", _made("pi*{r}^2*{h}", "El volumen de un cilindro, π·r²·h")),
@@ -220,6 +231,7 @@ RULES = (
     (r"(?:el )?limite de (?:la )?sucesion\s+(?:de )?(?P<f>.+)", _sequence_limit),
     (rf"si\s+(?P<v>[a-z])\s*=\s*(?P<a>{_N})\s*,?\s*(?:cuanto (?:vale|es)|calcula|halla|cual es)\s+(?P<f>.+)", _value_at),
     (r"(?:la )?integral impropia\s+(?:de )?(?P<f>.+?)\s+(?:de|desde|entre)\s+(?P<a>\S+|menos infinito)\s+(?:a|hasta|y|e)\s+(?P<b>\S+|mas infinito)", _improper),
+    (r"(?:halla |calcula )?(?:(?P<o1>[fg])\s*\(\s*(?P<i1>[fg])\s*\(\s*(?P<at>x|-?\d+(?:[./]\d+)?)\s*\)\s*\)|\(?\s*(?P<o2>[fg])\s*[∘°]\s*(?P<i2>[fg])\s*\)?(?:\s*\(\s*(?P<at2>x|-?\d+(?:[./]\d+)?)\s*\))?)\s*,?\s+(?:con|si|siendo|donde)\s+f\(x\)\s*=\s*(?P<f>[^=]+?)\s*(?:\s(?:y|e)\s|,)\s*g\(x\)\s*=\s*(?P<g>[^=]+)", _composed),
     (r"(?:composicion|componer|compuesta)\s+(?:de )?f(?:\(x\))?\s*=\s*(?P<f>[^=]+?)\s+(?:y|con|,)\s+g(?:\(x\))?\s*=\s*(?P<g>[^=]+)", lambda g: [Guess("simplificar", put_inside(a, b), why) for a, b, why in ((g["f"], g["g"], "f después de g: la x de f se cambia por g"), (g["g"], g["f"], "También, g después de f"))]),
     (r"(?:probabilidad de )?(?:sacar|obtener|que salga)\s+(?:un |una |el )?(?P<c>[1-6]|par|impar|cara|cruz|as)(?:\s+(?:al (?:lanzar|tirar)|en|con|lanzando|tirando)\s+(?:un |una )?(?:dado|moneda))?", _once),
     (r"(?P<n>dos|tres|cuatro|cinco|seis|\d)\s+dados\s+(?:que )?(?:suman|sumen|suma|sumar)\s+(?P<s>\d+)", lambda g: [Guess("probabilidad", {"calculo": "suma_dados", "dados": {"dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6}.get(plain(g["n"])) or int(g["n"]), "suma": int(g["s"])}, "La suma de varios dados")]),

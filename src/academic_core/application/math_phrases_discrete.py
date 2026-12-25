@@ -237,11 +237,11 @@ def _law(g: dict) -> list[Guess]:
 
 
 def _percentile(g: dict) -> list[Guess]:
-    p = float(g["p"].replace(",", "."))
+    p = float(g["p"].replace(",", ".")) if g.get("p") else 100 * float(g["q"].replace(",", "."))
     if not 0 < p < 100:
         return []
     mu, sigma = (_q(g.get(k) or v) for k, v in (("mu", "0"), ("sigma", "1")))
-    return [Guess("variable_aleatoria", {"dist": "normal", "parametros": {"mu": mu, "sigma": sigma}, "cuantil": f"{p / 100:.10g}"}, f"El valor que deja por debajo el {g['p']} %")]
+    return [Guess("variable_aleatoria", {"dist": "normal", "parametros": {"mu": mu, "sigma": sigma}, "cuantil": f"{p / 100:.10g}"}, f"El valor que deja por debajo el {f'{p:.10g}'.replace('.', ',')} %" + (". El segundo número se toma como la desviación típica, no la varianza" if g.get("n") else ""))]
 
 
 def _logic(g: dict) -> list[Guess]:
@@ -275,6 +275,7 @@ RULES = (
     (r"(?:es )?(?P<n>\d+)\s+(?:es )?(?:un )?(?:numero )?primo", lambda g: [Guess("factorizar", {"expr": g["n"]}, "Los factores primos de un número")]),
     (r"(?:la )?tabla de verdad\s+(?:de )?(?P<f>.+)", _logic),
     (r"(?:(?:la )?(?:esperanza|media|varianza|desviacion tipica|distribucion|variable|ley|probabilidad)\s+(?:de )?(?:una |la )?(?:variable |distribucion |ley )?)?(?P<law>binomial|poisson|exponencial|geometrica|uniforme|normal)\s*(?:de |con |en )?(?P<data>.*\d.*)", _law),
+    (r"(?:halla |calcula )?(?:el )?(?:percentil\s+(?P<p>\d+(?:[.,]\d+)?)|cuantil\s+(?P<q>0?[.,]\d+))\s+(?:de )?(?:la |una )?(?:x\s*(?:~|→|es)\s*)?(?P<n>n)\s*\(\s*(?P<mu>-?\d+(?:\.\d+)?)\s*[,;]\s*(?P<sigma>\d+(?:\.\d+)?)\s*\)", _percentile),
     (r"(?:el )?percentil\s+(?P<p>\d+(?:[.,]\d+)?)\s+(?:de )?(?:la |una )?(?:distribucion )?normal(?: estandar| tipificada)?(?:\s*(?:de |con )?(?:n?\(?|media )\s*(?P<mu>-?\d+(?:\.\d+)?)\s*(?:,|y|y desviacion(?: tipica)?)\s*(?P<sigma>\d+(?:\.\d+)?)\)?)?", _percentile),
     (r"(?:la )?funcion generatriz\s+(?:de )?(?P<f>[^=]+)", lambda g: [Guess("taylor", {"expr": body(g["f"]), "punto": 0, "orden": 8}, "Los primeros coeficientes de una función generatriz")]),
 )

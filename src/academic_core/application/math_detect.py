@@ -361,6 +361,28 @@ def _statement(text: str) -> list[Guess]:
     return out
 
 
+_LOCUS_ASK = (r"^(?:(?:representa|dibuja|halla|describe|determina|calcula|identifica|encuentra|cual es|que (?:lugar|figura|curva) (?:es|representa))\s+)?(?:graficamente\s+)?"
+              r"(?:en el plano complejo,?\s+)?(?:(?:el\s+)?lugar(?:es)?\s+geometricos?\s*|(?:la\s+)?(?:region|curva)\s+|(?:el\s+)?conjunto\s+)?"
+              r"(?:(?:de\s+)?(?:los\s+)?(?:puntos|numeros|complejos)(?:\s+complejos)?(?:\s+z)?\s+)?(?:en el plano complejo,?\s+)?"
+              r"(?:que\s+(?:cumplen|verifican|satisfacen)|tales?\s+que|definid[oa]s?\s+por|dad[oa]s?\s+por|de|con|:)?\s*:?\s*")
+
+
+def _locus(raw: str) -> list[Guess]:
+    """|z − 1| = 2, Re(z) > 1, arg(z) = π/4…: los puntos del plano complejo que lo cumplen."""
+    if "z" not in raw or not re.search(r"[=<>≤≥]", raw) or not re.search(r"\||\b(?:re|im|arg|conj|abs)\w*\s*\(|z[̄̅]|z̄", raw, re.IGNORECASE):
+        return []
+    raw = re.sub(r"z[\u0304\u0305]", "conj(z)", raw)
+    low = plain(raw)
+    if len(low) != len(raw):
+        return []
+    head = re.match(_LOCUS_ASK, low)
+    tail = re.search(r"\s*,?\s*(?:en el plano(?: complejo)?|,?\s*(?:siendo|con)\s+z\s+(?:un\s+)?(?:numero\s+)?complejo)?\s*[.?]?\s*$", low)
+    t = raw[head.end() if head else 0:tail.start() if tail else None].strip()
+    from academic_core.domain.circuits.mathlab.lugares_del_plano_complejo import es_condicion
+
+    return [Guess("complejo", {"calculo": "lugar_geometrico", "ecuacion": t}, "Los puntos del plano complejo que lo cumplen")] if t and es_condicion(t) else []
+
+
 def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de escribirlo
     raw = text.strip()
     if not raw:
@@ -375,6 +397,8 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         if mixed != m[0]:
             return [Guess("simplificar", clean(mixed), "Una cuenta con números mixtos: 3 1/2 es 3 + 1/2")]
     if found := by_hand(raw) or named_matrices(raw):
+        return found
+    if found := _locus(raw):
         return found
     t = asked(clean(raw))
     if "'" in t or "′" in t or "d" in t and "/d" in t:       # «resuelve por Laplace y″ + y = 0…»: se resuelve igual

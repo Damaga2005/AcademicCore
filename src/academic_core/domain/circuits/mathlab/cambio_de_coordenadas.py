@@ -184,8 +184,6 @@ def _opuesta(e: mx.Expr) -> mx.Expr:
 
 
 def a_polares(ecuacion: str, trace: Trace) -> str:
-    from academic_core.domain.circuits.mathlab import trig_motor_reglas
-
     izq, der = _miembros(ecuacion)
     p = _polinomio(mx.Sub(izq, der), {"x", "y"})
     por_grado: dict[int, dict[int, Fraction]] = {}

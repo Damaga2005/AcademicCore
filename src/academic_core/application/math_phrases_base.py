@@ -31,6 +31,8 @@ _MATH_KEYS = {"expr", "recta", "recta2", "plano", "plano2", "plano3", "z", "coef
 def readable(value: object, joined: bool = False) -> bool:
     """Si todo lo escrito son fórmulas: ninguna palabra que el motor leería como un producto de letras."""
     if isinstance(value, dict):
+        if value.get("calculo") == "lugar_geometrico":        # ya se ha leído entera, con su propia gramática (conj, arg, Re…)
+            return True
         return all(readable(v, k == "ecuaciones") for k, v in value.items() if k in _MATH_KEYS)
     if isinstance(value, (list, tuple)):
         return all(readable(v) for v in value)
