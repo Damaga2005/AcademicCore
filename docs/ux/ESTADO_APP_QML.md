@@ -175,6 +175,7 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 | `lab` | `qml_lab.py` | `circuit_breadboard`, `circuit_examples`, `circuit_instruments`, `circuit_notebook`, `circuit_rig`, `circuit_scene`, `circuit_sketch` | `test_qml_lab.py`, `test_circuit_breadboard.py`, `test_circuit_instruments.py`, `test_circuit_notebook.py`, `test_circuit_sketch.py` |
 | `curves` | `qml_devices.py` | `circuit_tools`, `device_curves` | `test_qml_devices.py`, `test_circuit_tools.py`, `test_device_curves.py` |
 | `filters` | `qml_filters.py` | `filter_design` | `test_qml_filters.py`, `test_filter_design.py` |
+| `cable` (Energía › Elegir un cable) | `qml_cable.py` | `cable_sizing` | `test_qml_cable.py`, `test_cable_sizing.py` |
 | `signalex` (Ejercicios de señales) | `qml_drill.py` | `signals_drill`, `signals_drill_forms` | `test_qml_signals_drill.py`, `test_signals_drill.py` |
 | `statelab` (Control, «Variables de estado») | `qml_states.py` | `control_states` (motor: `control/state_study.py`) | `test_qml_states.py`, `test_control_states.py` |
 | `loop` | `qml_control.py` | `control_loop` | `test_qml_control.py`, `test_control_loop.py` |

@@ -206,6 +206,8 @@ def test_opening_one_of_another_subject(core, drill):  # noqa: F811
 
 
 def test_generate_and_remove(core, drill):  # noqa: F811
+    state_store.set_subject_tools(SID, ["aerospace"])
+    drill.refresh()
     assert drill.makers == []  # la asignatura no tiene esas herramientas
     state_store.set_subject_tools(SID, ["solve"])
     drill.refresh()
@@ -425,6 +427,8 @@ def test_generate_dialog(screen, core):  # noqa: F811
     widget, nav = screen("practice/exercises")
     b = _ctx(widget, "drill")
     b.setSubject(SID)
+    state_store.set_subject_tools(SID, ["aerospace"])
+    b.refresh()
     _click(widget, _named(widget, "make"))
     QTest.qWait(250)
     dialog = _popup(widget, "maker")

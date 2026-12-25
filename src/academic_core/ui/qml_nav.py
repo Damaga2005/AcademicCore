@@ -19,6 +19,7 @@ from .qml_coverage import CoverageBridge
 from .qml_cmos import CmosBridge
 from .qml_comms import CommsBridge
 from .qml_control import ControlBridge
+from .qml_cable import CableBridge
 from .qml_converter import ConverterBridge
 from .qml_engine import EngineBridge
 from .qml_devices import CurvesBridge, ToolsBridge
@@ -471,6 +472,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     loop = ControlBridge(nav, widget)
     widget.rootContext().setContextProperty("loop", loop)
     widget.rootContext().setContextProperty("statelab", StatesBridge(nav, widget))
+    widget.rootContext().setContextProperty("cable", CableBridge(nav, widget))
     widget.rootContext().setContextProperty("converter", ConverterBridge(nav, loop, widget))
     widget.rootContext().setContextProperty("gum", BudgetBridge(nav, widget))
     widget.rootContext().setContextProperty("smith", SmithBridge(nav, bench, widget))

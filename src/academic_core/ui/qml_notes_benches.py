@@ -65,6 +65,12 @@ def _converter(b, v: dict) -> LabNote:
                    checks=((True, v["checked"]),) if v["checked"] else (), remarks=(*v["notes"], *([v["why"]] if v["why"] else [])), pictures=_plot(b, v))
 
 
+def _cable(b, v: dict) -> LabNote:
+    return LabNote("Sección de un cable", "Energía y tecnología", data=_given(v["main"], v["picks"], v["own"], v["fixes"], [f for f in v["fault"] if v["fault"][0]["value"]], v["line"]), results=tiles(v["kpi"]),
+                   tables=(*some("Lo que pide cada condición", ["", "Sección"], tiles(v["asked"])), *some("Las secciones de al lado", ["Sección", "Caída", "Admite", ""], v["rows"])),
+                   steps=tuple(Step(s["title"], mono=(s["text"],)) for s in v["steps"]), checks=((True, v["checked"]),) if v["checked"] else (), remarks=(v["why"], *v["notes"]), pictures=_plot(b, v))
+
+
 def _budget(b, v: dict) -> LabNote:
     rows = [(f"{r['title']}: {f['symbol'].lower()}" + (f" ({f['unit']})" if f["unit"] else ""), next((o["text"] for o in f["options"] if o["id"] == f["value"]), f["value"]))
             for r in v["rows"] for f in (*r["first"][2:], *r["rest"]) if f["value"] and (f["value"] != f["usual"] or f in r["first"])]
@@ -90,6 +96,6 @@ def _ready(make: Callable) -> Callable:
     return told
 
 
-SOURCES = {name: _ready(make) for name, make in (("curves", _curves), ("filters", _filters), ("loop", _loop), ("converter", _converter), ("gum", _budget), ("smith", _smith))}
+SOURCES = {name: _ready(make) for name, make in (("curves", _curves), ("filters", _filters), ("loop", _loop), ("converter", _converter), ("cable", _cable), ("gum", _budget), ("smith", _smith))}
 
 __all__ = ["SOURCES"]

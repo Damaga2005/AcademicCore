@@ -20,7 +20,7 @@ from test_qml_subjects import (  # noqa: E402, F401 - fixtures
     SID, _click, _fill, _items, _named, _overflowing, _page, _top, core, screen,
 )
 
-from academic_core.application import math_drill, physics_drill  # noqa: E402
+from academic_core.application import math_drill, physics_drill, signals_drill  # noqa: E402
 from academic_core.domain import library as L  # noqa: E402
 from academic_core.domain import question_bank as QB  # noqa: E402
 from academic_core.ui import qml_nav, routes  # noqa: E402
@@ -57,6 +57,7 @@ def _fill_book(core):
     core.error_notebook.note_solver("V1 a 0 10\nR1 a b 1k\nR2 b 0 3k", "V(b)", "-7,5 V", 7.5, "V", False, "Signo al revés.")
     core.error_notebook.note_math(math_drill.make("integrales", "dificil", 3), "x^99", False, "Al derivar lo que has escrito no sale la función.")
     core.error_notebook.note_physics(physics_drill.make("cinematica", "facil", 1), "3 km", False, "Ese no es el valor.")
+    core.error_notebook.note_signals(signals_drill.make("muestreo", "facil", 1), "7 kHz", False, "Ese no es el valor.")
     bank = QB.Bank(bank_id="bank:largo", title=LONG[:90], content_version=1, questions=(QB.Question(
         question_id="question:largo:q:00001", statement=LONG * 3, qtype="multiple_choice", owner_slug="largo",
         answer_spec={"options": [LONG, LONG + "otra", "c"], "correct": [0, 1]}),))
@@ -221,7 +222,7 @@ def test_nothing_overflows(screen, core, width, theme):
     _fill_book(core)
     widget, _nav = screen("errors", width, **theme)
     rows = len([i for i in _items(_page(widget)) if i.objectName() == "errorRow"])
-    assert rows == 18
+    assert rows == 19
     for n in range(rows):
         row = [i for i in _items(_page(widget)) if i.objectName() == "errorRow"][n]
         row.clicked.emit()

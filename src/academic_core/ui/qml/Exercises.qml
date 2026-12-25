@@ -127,7 +127,7 @@ PageFlick {
         error: drill.formError
         save: () => !some || drill.generate(kind, level + 1, topic)
         onAboutToShow: { drill.clearFormError(); kind = 0; level = 0; topic = drill.topicChosen }
-        AcText { objectName: "noMaker"; visible: !maker.some; width: parent.width; text: "La app sabe generar ejercicios de circuitos y de lógica digital, y " + drill.subjectName + " no tiene asignada ninguna de esas herramientas. Puedes asignarlas en Laboratorios."; color: Theme.secondary; wrapMode: Text.WordWrap }
+        AcText { objectName: "noMaker"; visible: !maker.some; width: parent.width; text: "La app sabe generar ejercicios de circuitos, lógica digital, señales, Matemáticas y Física, y " + drill.subjectName + " no tiene asignada ninguna de esas herramientas. Puedes asignarlas en Laboratorios."; color: Theme.secondary; wrapMode: Text.WordWrap }
         OptionBox { objectName: "makerKind"; visible: maker.some; width: parent.width; label: "De qué"; options: drill.makers; value: maker.kind; onChosen: id => { maker.kind = id; maker.level = Math.min(maker.level, drill.makers[id].levels - 1) } }
         Column {
             visible: maker.some

@@ -9,7 +9,6 @@ pytest.importorskip("PySide6")
 
 from PySide6.QtTest import QTest  # noqa: E402
 from test_qml_bench import own_state  # noqa: E402, F401 - fixture automática
-from test_qml_math import _named  # noqa: E402
 from test_qml_sim import _wait  # noqa: E402
 from test_qml_subjects import _click, _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
 

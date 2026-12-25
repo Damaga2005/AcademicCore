@@ -2,6 +2,7 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- Energía y tecnología: «Elegir un cable» (`CableBench.qml`, `application/cable_sizing.py`): la sección que necesita una línea de baja tensión por caída, calentamiento y cortocircuito, con las tablas de la ITC-BT-07 y los límites del Reglamento que el motor ya tenía y no se veían en ninguna pantalla. `circuits/linea.py` gana `potencia`, `conductividad` (tabla 3 de la GUÍA-BT-ANEXO 2) y `temperatura_conductor`.
 - Señales: «Ejercicios de señales» (`SignalsDrill.qml`, `application/signals_drill.py`, `signals_drill_forms.py`), con la hoja de Matemáticas y Física: once temas y tres dificultades, pistas, solución por pasos y aviso del despiste. Los fallos van al cuaderno de errores y se pueden generar desde «Ejercicios» de la asignatura.
 - Sistemas discretos: con retardos de varias muestras, la frecuencia donde la respuesta es 0 o infinita estaba mal (x[n] + x[n−4] decía F = 0,5; es 1/8). Corregido en `system_analysis.Frequency.extremes`.
 - Motor de Señales: el corrector `grade_exercise` daba por buena cualquier respuesta parecida a 0 si la solución era pequeña. La tolerancia es ya siempre relativa.

@@ -20,9 +20,8 @@ Antes el capítulo 15 solo podía modelar la línea como una red resistiva a man
   de la aproximación (con cargas de impedancia constante, no de potencia constante).
 
 **Fuera**: las tablas del REBT (ITC-BT-06, 07, 19: intensidades admisibles, factores
-de corrección, caídas máximas) y los valores de γ por material y temperatura no se
-incluyen: son datos normativos que no se escriben de memoria; γ y e_max los da
-quien llama.
+de corrección, caídas máximas) no están en este módulo: están en `rebt.py`. γ y e_max
+los da quien llama; `conductividad` da la γ de la guía técnica del reglamento.
 
 Desde el 2026-11-09 también los **criterios térmico y de cortocircuito**, con los
 datos normativos puestos por quien llama (como γ):
@@ -275,6 +274,44 @@ def intensidad(sistema, tension_v, potencia_w, cos_phi) -> Decimal:
         return +i
 
 
+def potencia(sistema, tension_v, intensidad_a, cos_phi) -> Decimal:
+    """La inversa de `intensidad`: P = U·I·cos φ monofásica, √3·U·I·cos φ trifásica (U de línea)."""
+    sistema = _sistema(sistema)
+    u, i, c = _f(tension_v, "U"), _f(intensidad_a, "I"), _f(cos_phi, "cos φ")
+    if c > 1:
+        raise EntradaInvalida("cos φ ≤ 1")
+    with con_precision():
+        p = u * i * c
+        p = Decimal(p.numerator) / Decimal(p.denominator)
+        return +(p * Decimal(3).sqrt() if sistema == "trifasica" else p)
+
+
+#: Guía técnica de aplicación del REBT, GUÍA-BT-ANEXO 2 (edición sep. 2003, revisión 1),
+#: tabla 3: γ en m/(Ω·mm²) por material y temperatura del conductor (ºC). Transcrita el
+#: 2026-12-25 de una copia del documento (plcmadrid.es, no la del Ministerio).
+CONDUCTIVIDADES = {"CU": {20: 56, 70: 48, 90: 44}, "AL": {20: 35, 70: 30, 90: 28}}
+
+
+def conductividad(material: str, temperatura_c: int) -> Fraction:
+    """γ de la tabla 3 de la GUÍA-BT-ANEXO 2. Solo a 20, 70 y 90 ºC: no se interpola."""
+    m = {"COBRE": "CU", "ALUMINIO": "AL"}.get(str(material).strip().upper(), str(material).strip().upper())
+    if m not in CONDUCTIVIDADES:
+        raise EntradaInvalida(f"material {material!r}: cobre o aluminio")
+    if temperatura_c not in CONDUCTIVIDADES[m]:
+        raise EntradaInvalida(f"la tabla da la conductividad a 20, 70 y 90 ºC, no a {temperatura_c}")
+    return Fraction(CONDUCTIVIDADES[m][temperatura_c])
+
+
+def temperatura_conductor(ambiente_c, maxima_c, intensidad_a, admisible_a) -> Fraction:
+    """La temperatura a la que se queda el conductor, T = T₀ + (T_máx − T₀)·(I/I_z)²: el
+    calentamiento va con el cuadrado de la corriente (GUÍA-BT-ANEXO 2, fórmula 17). ``admisible_a``
+    es la de la tabla ya corregida para ese ambiente."""
+    t0, tm = _f(ambiente_c, "T₀", positivo=False), _f(maxima_c, "T_máx", positivo=False)
+    if tm <= t0:
+        raise EntradaInvalida(f"T_máx = {tm} ºC tiene que ser mayor que la del ambiente, {t0} ºC")
+    return t0 + (tm - t0) * (_f(intensidad_a, "I", cero=True) / _f(admisible_a, "I_z")) ** 2
+
+
 def _primera_normalizada(s_calc: Decimal):
     for sn in SECCIONES_IEC:
         if Decimal(sn.numerator) / Decimal(sn.denominator) >= s_calc:
@@ -338,4 +375,5 @@ def seccion_minima(**criterios) -> SeccionMinima:
 
 __all__ = ["SECCIONES_IEC", "Carga", "Caida", "Seccion", "CaidaCircuito", "SeccionMinima",
            "resistencia", "caida_momentos", "seccion_por_caida", "caida_circuito", "intensidad",
-           "seccion_por_cortocircuito", "seccion_por_intensidad", "perdidas", "seccion_minima"]
+           "seccion_por_cortocircuito", "seccion_por_intensidad", "perdidas", "seccion_minima",
+           "CONDUCTIVIDADES", "conductividad", "potencia", "temperatura_conductor"]

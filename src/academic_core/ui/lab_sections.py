@@ -75,6 +75,7 @@ def _circuits() -> list[Section]:
     out += [Section(f"turn/{k}", t[0], "Transformar", "engineering/transform", (("turn", "setMode", k),), t[1]) for k, t in circuit_transform.MODES.items()]
     out += [Section(f"curves/{k}", t, "Dispositivos", "engineering/devices", (("curves", "setMode", k),)) for k, t in device_curves.MODES]
     out += [Section("control/states", "Variables de estado", "Control", "engineering/control", (("loop", "go", "states"),), "colocar polos, observador, lqr, controlabilidad, observabilidad, espacio de estados")]
+    out += [Section("power/cable", "Elegir un cable", "Energía y tecnología", "engineering/power", (("cable", "go", "cable"),), "sección conductor caída de tensión rebt baja tensión línea eléctrica cobre aluminio cortocircuito intensidad admisible")]
     return out + [Section(f"filters/{k}", t, "Analógico y filtros", "engineering/analog", (("filters", "setMode", k),), "filtro sallen-key") for k, t in filter_design.MODES]
 
 
