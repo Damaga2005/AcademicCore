@@ -58,6 +58,14 @@ S = pi*D**2/4 ; Q = S*v ; q = 60000*Q
 a:masa_en_tierras:+:Su masa entre la de la Tierra::a ; b:radio_en_tierras:+:Su radio entre el de la Tierra::b ; gT:gravedad_tierra_m_s2:+:Gravedad en la Tierra:m/s²:g_T ; gp:gravedad_planeta_m_s2:+:Gravedad en el planeta:m/s²:g_p ; n:cuantas_veces:+:Cuántas veces la de la Tierra::n
 n = a/b**2 ; gp = n*gT
 > a=2 b=1 gT=9.8 | planetas redondos: g = G·M/R²
+# globo_con_cesta | Globo con tela y cesta
+V:volumen_m3:+:Volumen del globo:m³ ; rho:densidad_aire_kg_m3:+:Densidad del aire de fuera:kg/m³:\\rho ; rg:densidad_gas_kg_m3:+:Densidad de lo que lleva dentro:kg/m³:\\rho_g ; mt:masa_del_globo_kg:+:Masa del globo vacío, con lo que lleva colgado:kg:m_t ; m:masa_que_levanta_kg:-:Lo que puede levantar además:kg ; F:fuerza_N:-:Fuerza hacia arriba que le sobra:N ; a:aceleracion_m_s2:-:Aceleración con la que sale:m/s² ; {g}
+m = (rho - rg)*V - mt ; F = m*g ; a = F/(mt + rg*V)
+> V=500 rho=1.2 rg=0.9 mt=100 g=9.8 | el aire de alrededor tiene la misma densidad en todo el globo
+# presion_absoluta_liquido | Presión total dentro de un líquido
+pt:presion_absoluta_Pa:+:Presión total:Pa:p_t ; p0:presion_del_aire_Pa:+:Presión del aire en la superficie:Pa:p_0 ; p:presion_liquido_Pa:+:Presión debida al líquido:Pa ; rho:densidad_kg_m3:+:Densidad del líquido:kg/m³:\\rho ; h:profundidad_m:+:Profundidad:m ; {g}
+p = rho*g*h ; pt = p0 + p
+> p0=101325 rho=1000 h=10 g=9.8 | el líquido no se comprime
 """
 
 __all__ = ["CASA_Y_VIAJES"]

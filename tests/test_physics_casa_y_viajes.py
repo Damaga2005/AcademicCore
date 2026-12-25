@@ -80,6 +80,13 @@ def _number(text: str) -> float:
     ("Un planeta tiene el doble de masa que la Tierra y el mismo radio. ¿Cuánto vale la gravedad?", "gravedad_comparada", "Gravedad en el planeta", 19.6),
     ("Un planeta tiene la mitad de masa que la Tierra y la mitad de radio. ¿Cuánto vale la gravedad en su superficie?", "gravedad_comparada", "Gravedad en el planeta", 19.6),
     ("¿Qué velocidad de escape tiene la Luna?", "planeta", "Velocidad de escape", math.sqrt(2 * 6.6743e-11 * 7.346e22 / 1.7374e6)),
+    ("Quedan 1000 núcleos tras 2 semividas. ¿Cuántos núcleos había al principio?", "radiactividad", "Cantidad al principio (núcleos, masa o actividad)", 4000),      # tomaba los 1000 como iniciales
+    ("De una muestra quedan 50 g después de 3 semividas. ¿Cuántos gramos tenía al principio?", "radiactividad", "Cantidad al principio (núcleos, masa o actividad)", 400),
+    ("¿A qué profundidad bajo el agua la presión absoluta es de 3 atm?", "presion_absoluta_liquido", "Profundidad", 2 * 101325 / 9800),
+    ("¿Cuál es la presión absoluta a 30 m de profundidad en el mar?", "presion_absoluta_liquido", "Presión total", 101325 + 1025 * g * 30),
+    ("Un buzo está a 20 m en agua dulce. La presión atmosférica es de 100 kPa. ¿Qué presión total soporta?", "presion_absoluta_liquido", "Presión total", 296000),
+    ("Un globo de helio de 5 m3 tiene una masa de 1 kg sin contar el gas. ¿Qué peso puede levantar?", "globo_con_cesta", "Lo que puede levantar además", 5 * (1.2 - 0.17) - 1),      # daba 9,8 N, lo que pesa el globo
+    ("Un globo aerostático de 800 m3 lleva aire caliente de densidad 0,95 kg/m3. La cesta y la tela tienen una masa de 150 kg. ¿Con qué aceleración sube?", "globo_con_cesta", "Aceleración con la que sale", 50 * g / (150 + 760)),
 ])
 def test_leido_y_resuelto(text, topic, name, value):
     case, rows = _read(text)
@@ -92,6 +99,9 @@ def test_leido_y_resuelto(text, topic, name, value):
     "Un cuerpo de 3 kg cuelga de dos cuerdas a 30°. ¿Qué tensión tiene cada una?",               # ¿con el techo o con la vertical?
     "Un cuerpo de 3 kg cuelga de dos cuerdas a 30° y 60°. ¿Qué tensión tiene cada una?",
     "Un coche consume 6 litros cada 100 km. ¿Cuánto gasta?",
+    "¿A qué profundidad la presión es de 3 atm?",                                                # ¿en qué líquido?, ¿con el aire o sin él?
+    "¿A qué profundidad en mercurio la presión absoluta es 3 atm?",
+    "Un globo lleno de helio pesa 2 kg. ¿Qué carga puede levantar?",                              # falta el volumen
     "Dos trenes salen de dos ciudades separadas 300 km. ¿Cuándo se cruzan?",
     "Una habitación de 5 x 4 m, ¿cuánto pesa el aire que contiene?",
 ])
@@ -99,6 +109,6 @@ def test_si_falta_algo_no_se_contesta(text):
     assert Q.by_topic(text) is None
 
 
-@pytest.mark.parametrize("topic", ["ir_y_volver", "gasolina", "aire_de_una_habitacion", "calorias", "central_hidroelectrica", "dos_cuerdas", "atravesar_y_frenar", "iman_de_corriente", "resistencia_que_calienta", "flota_o_se_hunde", "fuente_que_emite", "pendulo_conico", "rueda_que_acelera", "empujarse", "choque_de_iguales", "choque_en_recta", "globo_que_levanta", "manguera", "gravedad_comparada"])
+@pytest.mark.parametrize("topic", ["globo_con_cesta", "presion_absoluta_liquido", "ir_y_volver", "gasolina", "aire_de_una_habitacion", "calorias", "central_hidroelectrica", "dos_cuerdas", "atravesar_y_frenar", "iman_de_corriente", "resistencia_que_calienta", "flota_o_se_hunde", "fuente_que_emite", "pendulo_conico", "rueda_que_acelera", "empujarse", "choque_de_iguales", "choque_en_recta", "globo_que_levanta", "manguera", "gravedad_comparada"])
 def test_los_ejemplos_se_resuelven(topic):
     assert P.solve("despeje_de_formulas", P.datos("despeje_de_formulas", topic), topic).seal["id"] == "ok"

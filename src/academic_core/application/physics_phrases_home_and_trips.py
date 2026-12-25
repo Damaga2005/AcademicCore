@@ -90,6 +90,17 @@ HOME_AND_TRIPS: tuple[tuple[str, str, dict], ...] = (
     ("globo_que_levanta", r"(?=.*\bglobo)(?=.*(?:densidad|kg/m))(?=.*(?:levantar|elevar|sostener|carga|fuerza ascen))", {
         "cues": {"V": r"#", "rho": r"(?:aire (?:de fuera|exterior|frio|de alrededor|ambiente)|atmosfera)[^@#]{0,20}#", "rg": r"(?:aire caliente|helio|hidrogeno|dentro|interior|\bgas\b)[^@#]{0,24}#", "mg": r"$^", "me": r"$^", "F": r"$^", "m": r"$^"}, "asks": {"m": r"(?:que|cuanta) (?:masa|carga)|cuantos kilos|cuanto (?:peso )?puede", "F": r"que fuerza|la fuerza"},
         "given": ((r"^(?!.*(?:de fuera|exterior|aire frio|de alrededor|ambiente|atmosfera))", "rho", 1.2, "la densidad del aire a 20 °C (unos 1,2 kg/m³)"), _G), "never": r"°|\d ?k\b|presion|cesta|tela|barquilla|\d ?kg\b(?! ?/)|\d ?g\b|aceler"}),
+    ("globo_con_cesta", r"(?=.*\bglobo)(?=.*\b(?:helio|hidrogeno|aire caliente|densidad)\b)(?=.*\d ?(?:kg|g)\b(?! ?/))(?=.*(?:levant|elev|sostener|carga|fuerza ascen|aceler|cuelga|sub))", {
+        "cues": {"V": r"#", "rho": r"(?:aire (?:de fuera|exterior|frio|de alrededor|ambiente)|atmosfera|densidad del aire)[^@#]{0,20}#", "rg": r"(?:aire caliente|helio|hidrogeno|dentro|interior|\bgas\b)[^@#]{0,24}#", "mt": r"#", "m": r"$^", "F": r"$^", "a": r"$^"},
+        "asks": {"m": r"(?:que|cuanta) (?:masa|carga|peso)|cuantos kilos|cuanto (?:peso )?puede", "F": r"que fuerza|la fuerza", "a": r"aceleracion"},
+        "given": ((r"^(?!.*(?:de fuera|exterior|aire frio|de alrededor|ambiente|atmosfera|densidad del aire))", "rho", 1.2, "la densidad del aire a 20 °C (unos 1,2 kg/m³)"),
+                  (r"\bhelio\b(?!.*densidad del helio)", "rg", 0.17, "la densidad del helio a 20 °C (unos 0,17 kg/m³)"), (r"\bhidrogeno\b(?!.*densidad del hidrogeno)", "rg", 0.084, "la densidad del hidrógeno a 20 °C (unos 0,084 kg/m³)"), _G),
+        "never": r"°|\d ?k\b|presion|cuerda|tension|masa (?:del|de) (?:helio|hidrogeno|gas|aire)|(?:kg|g) de (?:helio|hidrogeno|gas|aire)"}),
+    ("presion_absoluta_liquido", r"(?=.*presion (?:total|absoluta))(?=.*(?:profundidad|fondo|buzo|submarino|bajo el agua))(?=.*(?:\bagua\b|\bmar\b|\blago\b|piscina|embalse|pantano|densidad|buzo|submarino))", {
+        "cues": {"pt": r"presion (?:total|absoluta)[^@#]{0,30}#", "p0": r"(?:presion (?:atmosferica|del aire|en la superficie)|atmosfera)[^@#]{0,20}#", "p": r"$^", "h": r"#", "rho": r"#"}, "asks": {"pt": r"presion (?:total|absoluta)(?! (?:de|es) ?(?:de )?\d)", "h": r"que profundidad"},
+        "given": ((r"^(?!.*(?:presion atmosferica|en la superficie))", "p0", 101325.0, "la presión normal del aire (101 325 Pa)"), (r"\bmar\b|agua salada", "rho", 1025.0, "la densidad del agua de mar (unos 1025 kg/m³)"),
+                  (r"^(?!.*(?:\bmar\b|agua salada|aceite|mercurio|alcohol|gasolina|glicerina)).*(?:\bagua\b|\blago\b|piscina|embalse|pantano)", "rho", 1000.0, "la densidad del agua"), _G),
+        "never": r"fuerza|compuerta|tuberia|velocidad|vapor|\bluna\b|marte|burbuja|volumen"}),
     ("manguera", r"(?=.*(?:manguera|tuberia|grifo|\btubo\b))(?=.*\blitros por minuto\b)", {
         "cues": {"D": r"diametro[^@#]{0,10}#|#[^@#]{0,8}de diametro", "S": r"seccion[^@#]{0,10}#|#[^@#]{0,8}de seccion", "v": r"#", "Q": r"$^", "q": r"$^"}, "asks": {"q": r"litros por minuto"}, "never": r"presion|altura|estrech|radio"}),
     ("gravedad_comparada", r"(?=.*\bplaneta)(?=.*(?:doble|triple|cuadruple|mitad|tercera parte|cuarta parte|veces|mism[oa]))(?=.*\bmasa)(?=.*\bradio)(?=.*\btierra)(?=.*gravedad)", {
