@@ -15,6 +15,14 @@
 - Corregido: al demostrar por inducción una suma, el lado derecho de la igualdad no se miraba y `n² = n³` salía demostrada.
 - Los teoremas de álgebra lineal dan la respuesta en el resultado: la solución del sistema, el polinomio característico y la inversa, las bases de la imagen y del núcleo, los círculos de Gershgorin.
 - «¿Es diagonalizable?» contesta para los reales y para los complejos; antes decía que no en cuanto un autovalor no era una fracción.
+- Corregido en Física: con un campo muy grande, el tubo de Thomson, el selector de velocidades y otros cálculos clásicos daban velocidades mayores que la de la luz. Ahora se rechaza y se dice por qué. Las velocidades de fase, que sí pueden pasar de c, siguen igual.
+- Corregido en Física: un ciclo Diésel con la relación de corte mayor que la de compresión daba un rendimiento negativo.
+- Corregido: «probabilidad de que en 5 tiradas de un dado salgan exactamente dos seises» contestaba la de sacar un 5 en una tirada.
+- Corregido: el contraste χ² descartaba recuentos sin decirlo si no había tantas probabilidades como recuentos, y aceptaba recuentos y probabilidades negativos. Ahora avisa si se esperan menos de 5 casos en alguna casilla.
+- Corregido: la esperanza condicionada con el intervalo del revés se daba por verificada sin haberla comprobado en ningún punto. Otras cuatro comprobaciones que se saltan los puntos sin valor exigen ahora al menos uno.
+- Colas de espera exactas, con uno o varios puestos y con sitio limitado: clientes y tiempos medios, probabilidad de esperar y de cada número de clientes. Antes solo había una cola de un puesto, sin sello de verificada.
+- Grupos que se solapan («de 30 alumnos, 18 estudian inglés, 15 francés y 8 los dos»): dos o tres grupos, cada trozo por separado; si faltan datos o se contradicen, lo dice.
+- Se entienden más enunciados de probabilidad: tablas P(X=0)=…, densidades con una letra, medias, varianzas y correlación a partir de otras, χ² de una tabla, binomial por la normal, procesos de Poisson, cadenas de Márkov, la nota que falta, medias que cambian, juegos y monedas trucadas.
 - Corregido: al clasificar una cuádrica no se miraba el signo del número suelto. `x² + y² + z² + 1 = 0`, que no tiene puntos, salía «elipsoide», y un hiperboloide de dos hojas salía de una. Ahora se cuenta con fracciones y salen también los casos que se quedan en una recta, un punto, planos o nada.
 - Las cuádricas se dan escribiendo la ecuación, también con palabras: tipo, centro o vértice, eje, ecuación reducida, semiejes y radio.
 - Los datos imposibles se rechazan antes de calcular: desviaciones, masas o precios negativos, tramos de impuestos desordenados y matrices de covarianzas que no lo son. Con una de estas salía una varianza de −3 dada por verificada.

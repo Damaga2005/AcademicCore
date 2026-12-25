@@ -167,9 +167,10 @@ def _cards(g: dict) -> list[Guess]:
     if k is None or have is None or deck not in (40, 52):
         return []
     good = have[deck == 52]
+    sign = "=" if not g.get("least") else "<=" if g["least"].lower().endswith(("mucho", "sumo")) else ">="
     if not good or deck == 52 and g["what"].lower() in ("oros", "copas", "espadas", "bastos"):
         return []
-    return [Guess("variable_aleatoria", {"dist": "hipergeometrica", "parametros": {"N": deck, "K": good, "n": drawn or k}, "suceso": f"P(X={k})"}, "Sacar cartas sin devolverlas")]
+    return [Guess("variable_aleatoria", {"dist": "hipergeometrica", "parametros": {"N": deck, "K": good, "n": drawn or k}, "suceso": f"P(X{sign}{k})"}, "Sacar cartas sin devolverlas")]
 
 
 # -- enteros
@@ -268,6 +269,7 @@ RULES = (
     (r"(?:combinatoria|numero combinatorio|coeficiente binomial)\s+(?:de )?(?P<n>\d+)\s*(?:sobre|,|y)\s*(?P<k>\d+)", lambda g: [Guess("simplificar", f"binomial({g['n']}, {g['k']})", "Un número combinatorio")]),
     (r"(?:de|en) una baraja(?: (?:espanola|(?P<fifty>francesa|inglesa)))?(?: de (?P<deck>\d+)(?: cartas)?)? (?:se )?(?:sacan|extraen|cogen|sacamos|cogemos) (?P<k>\w+)(?: cartas)?(?: (?:sin (?:devolverlas|devolucion|reposicion|reemplazamiento)|a la vez))?\s*[.,;]?\s*(?:¿\s*)?(?:(?:halla|calcula|cual es) )?(?:la )?probabilidad de que (?:las (?P<all>\w+)|ambas|todas) sean (?P<what>\w+)", lambda g: _cards(g) if not g.get("all") or _count(g["all"]) == _count(g["k"]) else []),
     (r"(?:probabilidad de )?(?:sacar|obtener|que salgan)\s+(?P<k>\w+)\s+(?P<what>\w+)\s+(?:de|en|con)\s+una baraja(?: (?:espanola|(?P<fifty>francesa|inglesa)))?(?: de (?P<deck>\d+)(?: cartas)?)?(?:\s+(?:al (?:sacar|coger)|sacando|cogiendo|en|con)\s+(?P<n>\w+)\s+(?:cartas|extracciones))?", _cards),
+    (r"(?:probabilidad de )?(?:sacar|obtener|que salga|que haya)\s+(?P<least>al menos|como minimo|por lo menos|como mucho|a lo sumo)\s+(?P<k>\w+)\s+(?P<what>\w+)\s+(?:en|al sacar|sacando|al coger|entre)\s+(?P<n>\w+)\s+cartas\s+(?:de|en)\s+una baraja(?: (?:espanola|(?P<fifty>francesa|inglesa)))?(?: de (?P<deck>\d+)(?: cartas)?)?", _cards),
     (r"(?P<f>[^=<>]+=\s*-?\d+)\s*,?\s*(?:en|con|,)\s*(?:los |numeros |soluciones )*(?:enteros|enteras|z|ℤ)", _diophantine),
     (r"(?:ecuacion diofantica|soluciones enteras (?:de|para)|resuelve en (?:los )?enteros)\s+(?P<f>[^=<>]+=\s*-?\d+)", _diophantine),
     (r"(?:resuelve |sistema de congruencias |congruencias? |(?:el )?teorema chino del? restos? |(?:con|para|de|a|:) )*(?P<f>\d*\s*\*?\s*[a-z]\s*(?:≡|=|es congruente con)\s*-?\d+\s*,?\s*\(?\s*mod.*)", _congruences),

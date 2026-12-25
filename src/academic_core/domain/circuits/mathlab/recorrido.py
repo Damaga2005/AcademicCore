@@ -97,6 +97,7 @@ def _une(partes: list[tuple[Punta, Punta]]) -> list[tuple[Punta, Punta]]:
 def _dentro(est, partes) -> bool:
     """Con muchos valores de la función: ninguno se sale."""
     xs = [k / 7 for k in range(-140, 141)] + [math.copysign(10 ** (k / 8), s) for k in range(-32, 33) for s in (1, -1)]
+    mirados = 0
     for x in xs:
         if not est.dominio.contiene(x):
             continue
@@ -106,7 +107,8 @@ def _dentro(est, partes) -> bool:
         t = 1e-7 * max(1.0, abs(y))
         if not any(a[0] - t <= y <= b[0] + t for a, b in partes):
             return False
-    return True
+        mirados += 1
+    return mirados > 0
 
 
 __all__ = ["recorrido"]

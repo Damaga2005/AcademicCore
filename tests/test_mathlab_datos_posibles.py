@@ -61,3 +61,10 @@ def test_lo_que_si_tiene_sentido_sigue_pasando():
     DP.covarianza([[1, 1], [1, 1]], "cov")
     DP.covarianza([["s", 0], [0, "s"]], "cov")
     DP.revisa("contraste", {"tipo": "media", "s": "sigma"})
+
+
+@pytest.mark.parametrize("densidad, desde, hasta", [("x+y", "0", "-1"), ("x-y", "0", "1"), ("2", "1", "y")])
+def test_esperanza_condicional_con_una_densidad_que_no_lo_es(densidad, desde, hasta):
+    """Con el intervalo del revés no se comprobaba nada y salía «E[X|Y=1/2] = -1/12/0» verificado."""
+    with pytest.raises(AcademicCoreError, match="BAD_INPUT"):
+        solve("probabilidad", {"calculo": "esperanza_condicional", "densidad": densidad, "desde": desde, "hasta": hasta, "y": "1/2"})

@@ -137,6 +137,12 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
         r = binomio.binomio_termino(e.get("n", 5), e.get("k", 2), trace)
         return _ok(peticion, trace, f"C = {r['C']}", "binomio exacto",
                    f"C = {r['C']}")
+    if calculo == "recuento":
+        # {"calculo": "recuento", "grupos": "inglés; francés", "datos": "total = 30; inglés = 18; francés = 15; inglés y francés = 8", "pide": "ninguno"}
+        from academic_core.domain.circuits.mathlab import grupos_solapados
+
+        grupos, datos, pide = ([str(x) for x in v] if isinstance(v, (list, tuple)) else [x.strip() for x in str(v or "").split(";") if x.strip()] for v in (e.get("grupos"), e.get("datos"), e.get("pide")))
+        return _ok(peticion, trace, grupos_solapados.calcula(grupos, datos, pide, trace), "cada dato se vuelve a sumar con los trozos hallados")
     if calculo == "vandermonde":
         r = binomio.vandermonde(e.get("r", 3), e.get("s", 4), e.get("n", 2), trace)
         return _ok(peticion, trace, f"Σ = {r['suma']}", "Vandermonde sumando",

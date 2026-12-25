@@ -169,6 +169,7 @@ def _comprueba_angulos(partes: tuple[A.Expr, A.Expr], casos: list[tuple[str | No
 
     letras = sorted(set().union(*(mvexpr_walk.variables(p) for p in partes)))
     angulos = [mvexpr_parser.parse(t.replace("·", "*").replace("π", "pi")) for c, t in casos if c is not None]
+    mirados = 0
     for i in range(24):
         env = {v: ((37 * (i + 2) * (j + 3)) % 41 - 20.5) / 7 for j, v in enumerate(letras)}
         x, y = (E.valor_real(p, env) for p in partes)
@@ -176,6 +177,9 @@ def _comprueba_angulos(partes: tuple[A.Expr, A.Expr], casos: list[tuple[str | No
             continue
         if not any(v is not None and abs(v - math.atan2(y, x)) < 1e-9 for v in (E.valor_real(t, env) for t in angulos)):
             raise UnsupportedError("el argumento con letras no ha pasado la comprobación")
+        mirados += 1
+    if not mirados:
+        raise UnsupportedError("el argumento con letras no se ha podido comprobar")
 
 
 def _signo(e: A.Expr) -> int | None:

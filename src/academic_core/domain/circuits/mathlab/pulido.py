@@ -220,7 +220,7 @@ MUESTRAS: dict[str, object] = {
                     "dimensiones": {"P": "W", "V": "V", "R": "Ω"}},
     "comprobar_gradiente": {"f": "x*y"},
     "markov": {"P": [["1/2", "1/2"], ["1/3", "2/3"]], "simular": 500},
-    "cola_mm1": {"lambda": 1, "mu": 2, "clientes": 200},
+    "cola_mm1": {"lambda": 1, "mu": 2},
     "grafo": {"calculo": "bfs", "aristas": [["a", "b"], ["b", "c"]]},
     "huffman": {"probabilidades": {"a": "1/2", "b": "1/4", "c": "1/4"}},
     "convencion": {"tipo": "db", "razon": 2, "convencion": "20log10"},

@@ -116,8 +116,19 @@ def _share(text: str) -> Fraction:
     return Fraction(num(text)) / 100
 
 
+def _one_by_one(t: str) -> str:
+    """«A hace el 60 % de las piezas con un 2 % de defectos y B el 40 % con un 5 %» → «A y B el 60% y el 40%, son defectuosas el 2% y el 5%»."""
+    each = rf"(?:(?:la|una|otra|el|un|otro) )?(?:(?:maquina|fabrica|planta|linea|proveedor|taller|empresa|cadena) )?(?P<w>[a-e]) (?:(?:hace|produce|fabrica|elabora|monta|suministra) )?(?:el |un )?(?P<p>{_PC})(?: de (?:las |la |los )?(?:[a-zñ]+))?,? (?:con|y tiene) (?:un |el )?(?P<q>{_PC})(?: (?:de )?(?P<bad>defectos|defectuosas|fallos|piezas defectuosas|de ellas defectuosas))?"
+    found = list(re.finditer(each, t))
+    if len(found) < 2 or not any(m["bad"] for m in found) or any(re.sub(r"[\s,;y]", "", t[a.end():b.start()]) for a, b in zip(found, found[1:], strict=False)):
+        return t
+    join = lambda k, the="": ", ".join(m[k] for m in found[:-1]) + f" y {the}" + found[-1][k]  # noqa: E731
+    return f"{t[:found[0].start()]} las maquinas {join('w')} hacen el {join('p', 'el ')} de las piezas y son defectuosas el {join('q', 'el ')}{t[found[-1].end():]}"
+
+
 def machines(t: str) -> list[Guess]:
     """«Dos máquinas A y B hacen el 60 % y el 40 % de las piezas; son defectuosas el 2 % y el 5 %»."""
+    t = _one_by_one(t)
     pcs = list(re.finditer(_PC, t))
     values = [_share(m[1]) for m in pcs]
     if len(values) not in (4, 6, 8) or len(re.findall(r"\d+(?:[.,]\d+)?", t)) != len(values) or re.search(r"\bresto\b", t):

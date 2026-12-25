@@ -97,7 +97,7 @@ from academic_core.domain.circuits.physics import (
     transferencia_calor,
     vibracions_ones_optica,
 )
-from academic_core.domain.circuits.physics.entradas_fisicas import rechazar_no_fisicos
+from academic_core.domain.circuits.physics.entradas_fisicas import rechazar_mas_rapido_que_la_luz, rechazar_no_fisicos
 from academic_core.domain.circuits.physics.unidades_declaradas import completar
 from academic_core.domain.circuits.physics.contrato import (
     PeticionFisica,
@@ -604,7 +604,9 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
 
     entrada_si = normalizar_entradas(peticion_obj.entrada)
     rechazar_no_fisicos(entrada_si, op)
+    rechazar_mas_rapido_que_la_luz(entrada_si, op)
     res = _ejecutar(op, fn, entrada_si, traza)
+    rechazar_mas_rapido_que_la_luz(res.get("valores", {}), op)
     # el tipo de solución dice cómo se resolvió, no si hubo segundo camino: sale del sello original
     veredicto_original = str(res["sello"].verdict).lower() if res.get("sello") is not None else ""
     if res.get("sello") is not None:

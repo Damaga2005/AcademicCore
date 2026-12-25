@@ -650,6 +650,7 @@ def intrinseca(r, t: str = "t", t0=None, trace: Trace | None = None) -> Intrinse
 
 
 def _comprueba_intrinseca(v, a, a_t, a_n, t, trace) -> None:
+    mirados = 0
     for k in range(5):
         env = {t: 0.3 + 0.41 * k}
         try:
@@ -659,4 +660,7 @@ def _comprueba_intrinseca(v, a, a_t, a_n, t, trace) -> None:
             continue
         if abs(at * at + an * an - am2) > 1e-8 * max(1.0, am2):
             raise _error("INTERNAL", "a_t² + a_n² ≠ |a|²")
-    trace.verificacion("cin.pitagoras", "a_t² + a_n² = |a|² en 5 instantes")
+        mirados += 1
+    if not mirados:
+        raise _error("UNSUPPORTED", "la aceleración no se ha podido comprobar en ningún instante")
+    trace.verificacion("cin.pitagoras", f"a_t² + a_n² = |a|² en {mirados} instante{'s' * (mirados > 1)}")

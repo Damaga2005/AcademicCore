@@ -217,7 +217,8 @@ def _coins(t: str) -> list[Guess]:
     if not times or not (split := _question(t)):
         return []
     n = _int(times["a"] or times["b"] or times["c"])
-    asked = split[1].replace(re.sub(r"^una? (?:moneda|dado)", "", times[0]).strip(), " ")
+    asked = split[1] if split[1].strip() not in ("", "que") else re.sub(r"^.*?" + re.escape(times[0]), "", t)                         # «probabilidad de que al tirar un dado 4 veces salga…»
+    asked = asked.replace(re.sub(r"^una? (?:moneda|dado)", "", times[0]).strip(), " ")
     if what[0].startswith("moneda"):
         p, side = "1/2", re.search(r"\b(?:caras?|cruz|cruces)\b", asked)
     else:
@@ -226,7 +227,7 @@ def _coins(t: str) -> list[Guess]:
             asked = asked[:side.start()] + (re.match(r"\w+", side[0])[0] + " " if side["n"] else "") + "cara" + asked[side.end():]
             asked = re.sub(r"\b(?:un|algun|ningun) cara", lambda m: m[0].split()[0] + " cara", asked)
     e = _event(asked, True, n) if side else None
-    if e is None or re.search(r"\d", e[1]) or re.search(r"\bno\b", asked):
+    if e is None or re.search(r"\d", e[1]) or re.search(r"\bno\b", re.sub(r"\bno\b(?=[^.,;]*\bningun)", "", asked)):
         return []
     return _law_guess("binomial", {"n": n, "p": p}, e[0], "Tiradas independientes: una binomial" + (", con la moneda equilibrada" if p == "1/2" else ", con el dado equilibrado"))
 
@@ -364,6 +365,8 @@ def _dice(t: str) -> list[Guess]:
     q = re.sub(rf"\b(?:en|con) {re.escape(m[0])}", " ", q)
     base = {"calculo": "dados", "dados": n}
     why = "Casos favorables entre casos posibles, con los dados distinguidos"
+    if n == 1 and re.search(r"\b(?:tiradas|lanzamientos|seguidas|consecutiv\w+)\b", t):      # un dado varias veces no es una tirada
+        return []
     if n > 1 and re.search(r"\b(?:mismo (?:numero|resultado|valor)|(?:numeros|resultados|valores|puntuaciones) iguales|dobles?|iguales)\b", q) and not re.search(r"\d", q):
         return [Guess("probabilidad", {**base, "que": "iguales"}, why)]
     if n > 1 and re.search(r"\b(?:(?:numeros|resultados|valores|puntuaciones) (?:distint|diferent)[oa]s|todos (?:distintos|diferentes))\b", q) and not re.search(r"\d", q):
@@ -372,6 +375,9 @@ def _dice(t: str) -> list[Guess]:
     if what is None or n == 1 and re.search(r"\b(?:producto|diferencia)\b", q):
         return []
     rest = re.sub(r"\bel (?:mayor|menor)\b", " ", q) if what in ("mayor", "menor") else q
+    if k := re.search(r"\b(\d+)(?: o (?:de |sea |sume )?(\d+))\b(?! (?:mas|menos))", rest):          # «7 o 11»
+        others = rest[:k.start()] + rest[k.end():]
+        return [Guess("probabilidad", {**base, "que": what, "signo": "uno_de", "valor": [int(k[1]), int(k[2])]}, why)] if not re.search(r"\d|\b(?:mas|menos|mayor|menor|par|impar|primo|o|multiplo|entre)\b", others) else []
     if k := re.search(r"\bmultiplos? de (\d+|dos|tres|cuatro|cinco|seis)\b", rest):
         return [Guess("probabilidad", {**base, "que": what, "signo": "multiplo", "valor": _int(k[1])}, why)] if len(re.findall(r"\d", rest)) <= k[1].isdigit() else []
     e = _event(rest, False)

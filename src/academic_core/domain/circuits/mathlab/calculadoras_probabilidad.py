@@ -829,7 +829,7 @@ def _contraste(peticion: C.Peticion) -> C.Resultado:
     exacto.update(c.detalle)
     return _ok(peticion, trace, exacto, "p-valor por la función especial y por cuadratura; "
                "región crítica coherente", c.texto(), aproximado=c.p_valor,
-               avisos=("los contrastes no aparecen en los exámenes leídos (§15.3)",))
+               avisos=(f"Hay {c.pocas} casilla{'s' * (c.pocas > 1)} con menos de 5 casos esperados: con tan pocos, el contraste χ² no es de fiar",) if c.pocas else ())
 
 
 @_con_discrepancia

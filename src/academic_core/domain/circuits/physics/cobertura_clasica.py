@@ -379,6 +379,8 @@ def ciclos_termicos_avanzados(entrada: dict[str, Any], traza: Trace) -> dict[str
         r_gas = num(entrada, "R_J_kgK")
         if t1 <= 0 or r_comp <= 1.0 or alfa < 1.0 or r_gas <= 0:
             raise error("BAD_INPUT", "T1_K/R > 0, relacion_compresion > 1 y relacion_corte >= 1 requeridos")
+        if alfa >= r_comp:
+            raise error("BAD_INPUT", "la relación de corte tiene que ser menor que la de compresión: el gas no puede acabar de quemarse con más volumen del que hay en el cilindro")
         cp = gamma * r_gas / (gamma - 1.0)
         cv = r_gas / (gamma - 1.0)
         t2 = t1 * r_comp ** (gamma - 1.0)

@@ -870,11 +870,14 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
     # segundo camino numérico en un y interior
     fx = mvexpr_parser.parse(f)
     ys = [y_valor] if y_valor is not None else ["1/2", "1/3"]
+    mirados = 0
     for yv in ys:
         yf = float(Fraction(str(yv)))
         a = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(desde)), {"y": yf})
         b = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(hasta)), {"y": yf})
         if a is None or b is None or not b > a:
+            if y_valor is not None:
+                raise _error("BAD_INPUT", f"con y = {yv}, x no puede ir de {desde} a {hasta}")
             continue
         n = 2000
         h = (b - a) / n
@@ -882,6 +885,8 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
             return 1 if k in (0, n) else (4 if k % 2 else 2)
         pts = [a + k * h for k in range(n + 1)]
         vf = [mvexpr_evaluacion_especiales.valor_real(fx, {"x": x, "y": yf}) or 0.0 for x in pts]
+        if min(vf) < 0:
+            raise _error("BAD_INPUT", f"no es una densidad: con y = {yv} toma valores negativos")
         I0 = sum(w(k) * vf[k] for k in range(n + 1))
         I1 = sum(w(k) * pts[k] * vf[k] for k in range(n + 1))
         if I0 > 0:
@@ -889,6 +894,9 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
             if ev is None or abs(ev - I1 / I0) > 1e-6 * max(1.0, abs(ev)):
                 raise _error("INTERNAL", "E[X|Y] no coincide con la cuadratura")
             trace.verificacion("condicional.numerico", f"y = {yv}: cuadratura {I1 / I0:.8g}")
+            mirados += 1
+    if not mirados:
+        raise _error("UNSUPPORTED", "la esperanza condicionada no se ha podido comprobar en ningún y")
     valor = None
     if y_valor is not None:
         valor = mvexpr_presentacion.text(multiple_integrando._limpio(mvexpr_walk.substitute(E, "y", multiple_base.leer(str(y_valor)))))

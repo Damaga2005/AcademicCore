@@ -9,6 +9,7 @@ temperaturas sin escala declarada (pueden venir en °C), incrementos, radios de 
 
 from __future__ import annotations
 
+import re
 from typing import Any, Iterator
 
 from academic_core.domain.circuits.physics.contrato import error
@@ -160,3 +161,26 @@ def rechazar_no_fisicos(entrada: dict[str, Any], operacion: str) -> None:
         if estatico in entrada and cinetico in entrada:
             if any(c > e for e, c in zip(_numeros(entrada[estatico]), _numeros(entrada[cinetico]))):
                 raise error("DOMAIN", f"«{cinetico}» no puede superar a «{estatico}» (μ cinético ≤ μ estático).")
+
+
+# -- más deprisa que la luz ------------------------------------------------------------------------------------------------
+_C = 299792458.0
+#: velocidades de algo material; las de fase, de una onda o angulares pueden pasar de c o no se miden en m/s
+_ES_VELOCIDAD = re.compile(r"(?:v\d?|v0|v_\w+|v\d_\w+|velocidad\w*|velocitat\w*|velocidades\w*|rapidez\w*)$")
+_NO_MATERIAL = re.compile(r"luz|llum|fase|grupo|prop|onda|sonido|areolar|angular|barrera|fraccion|desfase|_ev$|_V$|_[km]m_s$|_K$")
+#: ahí la letra v es otra cosa (un número cuántico, una tensión, un vector sin unidades) o la velocidad es la de una onda
+_OTRA_COSA = _claves("energia_densitat_i_forca_condensador integrador_edo_convergencia calculadora_camps_curvilinis_i_vectors descomposicio_vectorial_i_projeccio "
+                     "incidencia_normal_dielectric_reflexio_transmissio calculadora_schrodinger_pou_i_tunel")
+
+
+def rechazar_mas_rapido_que_la_luz(valores: dict[str, Any], operacion: str) -> None:
+    """Las fórmulas clásicas dan velocidades sin tope: por encima de c el resultado no puede ser."""
+    if operacion in _OTRA_COSA or operacion.startswith("niveles_moleculares"):
+        return
+    for clave, valor in valores.items():
+        electron = operacion == "banda_parabolica_dos" and clave == "velocidad_grupo_m_s"      # la del electrón en el cristal
+        if not electron and (not _ES_VELOCIDAD.match(clave) or _NO_MATERIAL.search(clave)):
+            continue
+        for x in _numeros(valor):
+            if _C * (1 + 1e-9) < abs(x) < float("inf"):      # infinito: «no hay velocidad máxima», en un peralte
+                raise error("DOMAIN", f"sale o se da una velocidad de {x:.3g} m/s, mayor que la de la luz: la fórmula clásica no vale ahí, hace falta relatividad.")

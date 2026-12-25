@@ -13,6 +13,7 @@ from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
 from academic_core.application.math_phrases_base import AND as _AND, CURVE as _CURVE, VEC as _VEC, Guess, body as _body, coordinates as _coordinates, counter as _counter, letters as _letters, number as _int, readable, var as _var, vector as _vector
 from academic_core.application.math_phrases_areas import RULES as _AREAS
+from academic_core.application.math_phrases_averages import RULES as _AVERAGES
 from academic_core.application.math_phrases_chance import RULES as _CHANCE
 from academic_core.application.math_phrases_complex import RULES as _COMPLEX
 from academic_core.application.math_phrases_conditions import RULES as _CONDITIONS
@@ -20,6 +21,7 @@ from academic_core.application.math_phrases_counted_things import RULES as _THIN
 from academic_core.application.math_phrases_counting import RULES as _COUNTING
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
+from academic_core.application.math_phrases_distributions import RULES as _DISTRIBUTIONS
 from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
 from academic_core.application.math_phrases_estimates import RULES as _ESTIMATES
 from academic_core.application.math_phrases_events import RULES as _EVENTS
@@ -29,8 +31,10 @@ from academic_core.application.math_phrases_letter_so_that import RULES as _SO_T
 from academic_core.application.math_phrases_many_events import LATE as _LATE_EVENTS
 from academic_core.application.math_phrases_many_events import RULES as _MANY_EVENTS
 from academic_core.application.math_phrases_points import RULES as _POINTS
+from academic_core.application.math_phrases_overlapping_groups import RULES as _OVERLAPPING
 from academic_core.application.math_phrases_people import RULES as _PEOPLE
 from academic_core.application.math_phrases_production import RULES as _PRODUCTION
+from academic_core.application.math_phrases_random_processes import RULES as _PROCESSES
 from academic_core.application.math_phrases_school import RULES as _SCHOOL
 from academic_core.application.math_phrases_units import RULES as _UNITS
 from academic_core.application.math_phrases_circles_polygons import RULES as _CIRCLES
@@ -457,7 +461,7 @@ _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|loc
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_COMPLEX, *_PROGRAMMING, *_PRODUCTION, *_PEOPLE, *_SCHOOL, *_CIRCLES, *_UNITS, *_MANY_EVENTS, *_SO_THAT, *_POINTS, *_TOLD, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
+    *_DISTRIBUTIONS, *_OVERLAPPING, *_PROCESSES, *_AVERAGES, *_COMPLEX, *_PROGRAMMING, *_PRODUCTION, *_PEOPLE, *_SCHOOL, *_CIRCLES, *_UNITS, *_MANY_EVENTS, *_SO_THAT, *_POINTS, *_TOLD, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,
@@ -557,7 +561,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"(?:descompon(?:er)?|descomposicion|factoriza(?:cion)?|factorizar|factores primos)\s+(?:en factores primos )?(?:de |del )?(?:numero )?(?P<n>-?\d+)(?: en factores(?: primos)?)?", lambda g: [Guess("factorizar", {"expr": g["n"]}, "Los factores primos de un número")]),
     (r"lim(?:ite)?\w*\s*_?\s*\(?\s*\(\s*(?P<vars>[a-z]\s*,\s*[a-z])\s*\)\s*(?:→|tiende a)\s*\((?P<at>[^()]+)\)\s*\)?\s*(?:de )?(?P<f>.+)", _limit_two),
     (r"lim(?:ite)?\s+(?:de )?(?P<f>.+?),?\s+(?:cuando|si|en)\s+\(\s*(?P<vars>[a-z]\s*,\s*[a-z])\s*\)\s*(?:→|tiende a|=)\s*\((?P<at>[^()]+)\)", _limit_two),
-    (r"(?P<what>media|varianza|mediana|moda|cuartiles|desviacion(?: tipica| estandar| media)?|estadisticas?)(?:\s+(?:y|e|media|varianza|mediana|moda|desviacion|tipica))*\s+(?:de |de los datos )?:?\s*(?P<f>[-\d.,; ]+)", _data),
+    (r"(?P<what>media|varianza|mediana|moda|cuartiles|desviacion(?: tipica| estandar| media)?|estadisticas?)(?:\s+(?:y|e|media|varianza|mediana|moda|desviacion|tipica))*\s+(?:de |de los datos )?:?\s*(?P<f>[-\d.,; ]+(?: (?:y|e) -?\d+(?:[.,]\d+)?)?)", _data),
     *_WORD_EQUATIONS, *_CHANCE,
     *_ESTIMATES, *_LATE_EVENTS, *_FIGURES,
 )]

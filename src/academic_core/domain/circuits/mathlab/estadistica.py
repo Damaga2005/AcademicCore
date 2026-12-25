@@ -554,6 +554,7 @@ class Contraste:
     alfa: Fraction
     alternativa: str
     detalle: dict = field(default_factory=dict)
+    pocas: int = 0                              # casillas con menos de 5 esperados
 
     def texto(self) -> str:
         decision = "se rechaza H₀" if self.rechaza else "no se rechaza H₀"
@@ -702,6 +703,10 @@ def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
         n = sum(obs, Fraction(0))
         if e.get("probabilidades") is not None:
             ps = [probabilidad_base.fraccion(v, "p") for v in e["probabilidades"]]
+            if len(ps) != len(obs):
+                raise _error("BAD_INPUT", f"hay {len(obs)} recuentos y {len(ps)} probabilidades: tiene que haber las mismas")
+            if min(ps, default=0) <= 0:
+                raise _error("BAD_INPUT", "cada probabilidad tiene que ser mayor que 0")
             if sum(ps, Fraction(0)) != 1:
                 raise _error("BAD_INPUT", "las probabilidades no suman 1")
             esp = [n * p for p in ps]
@@ -709,13 +714,21 @@ def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
             esp = [n / len(obs)] * len(obs)
         estimados = int(e.get("parametros_estimados", 0))
         gl = len(obs) - 1 - estimados
-        celdas = list(zip(obs, esp))
+        if min(obs, default=0) < 0 or not n:
+            raise _error("BAD_INPUT", "los recuentos no pueden ser negativos ni ser todos 0")
+        celdas = list(zip(obs, esp, strict=True))
         nombre = "bondad de ajuste χ²"
     else:
         tabla = [[probabilidad_base.fraccion(v, "frecuencia") for v in fila] for fila in e["tabla"]]
+        if len({len(f) for f in tabla}) != 1:
+            raise _error("BAD_INPUT", "todas las filas de la tabla tienen que tener las mismas columnas")
+        if min((v for f in tabla for v in f), default=0) < 0:
+            raise _error("BAD_INPUT", "los recuentos no pueden ser negativos")
         filas = [sum(f, Fraction(0)) for f in tabla]
         cols = [sum((f[j] for f in tabla), Fraction(0)) for j in range(len(tabla[0]))]
         n = sum(filas, Fraction(0))
+        if 0 in filas or 0 in cols:
+            raise _error("BAD_INPUT", "hay una fila o una columna sin ningún caso: se quita de la tabla")
         celdas = [(tabla[i][j], filas[i] * cols[j] / n) for i in range(len(tabla))
                   for j in range(len(cols))]
         gl = (len(tabla) - 1) * (len(cols) - 1)
@@ -739,7 +752,7 @@ def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
     if (float(estad) > crit) != rechaza:
         raise _error("DISCREPANT", "la región crítica y el p-valor no coinciden")
     return Contraste(nombre, float(estad), f"χ² con {gl} g.l.", p, (crit,), rechaza, alfa,
-                     "mayor", {"esperadas": [str(E) for _, E in celdas], "exacto": str(estad)})
+                     "mayor", {"esperadas": [str(E) for _, E in celdas], "exacto": str(estad)}, len(pocas))
 
 
 # ---------------------------------------------------------------------------

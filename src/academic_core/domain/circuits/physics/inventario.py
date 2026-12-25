@@ -1125,7 +1125,7 @@ _SIMBOLOS_PRESENTACION_Y_SELLOS = {
     "unidades_declaradas": "sin_unidad unidad_por_nombre completar",
     "modos_inversos": "vuelo_vertical paso_por_altura fusion_por_conduccion deriva_desde_material autoinduccion_desde_fem empuje_por_intensidad longitud_onda_desde_franja rendija_desde_minimo numero_cuantico_caja_1d",
     "validacion_openstax": "EJEMPLOS SIN_RESOLVER",
-    "entradas_fisicas": "rechazar_no_fisicos no_admite_signo",
+    "entradas_fisicas": "rechazar_no_fisicos no_admite_signo rechazar_mas_rapido_que_la_luz",
     "areas": "area_de_operacion",
     "segundo_camino": "segundo otro_modo leer cuadra discrepancias aplicar integral derivada raiz rk4 norma cruz",
     "segundos_campos_em": "propagacion plana medio flujo fasor airy desplazamiento propulsion intensidad triada lamina_k pulso pulso_haz sensores calentamiento hertz",

@@ -551,7 +551,9 @@
  ],
 "contraste": [
   ["Una media", {"tipo": "media", "n": 25, "media": 52, "s": 5, "mu0": 50}],
-  ["Una proporción", {"tipo": "proporcion", "n": 100, "exitos": 60, "p0": "0.5"}]
+  ["Una proporción", {"tipo": "proporcion", "n": 100, "exitos": 60, "p0": "0.5"}],
+    ["χ² de independencia", {"tipo": "independencia", "tabla": [[10, 20], [30, 40]]}],
+    ["χ² de ajuste", {"tipo": "bondad", "observadas": [18, 22, 20], "probabilidades": ["1/3", "1/3", "1/3"]}]
  ],
 "regresion": [
   ["Ejemplo", {"x": [1, 2, 3], "y": [2, 4, 5]}]
@@ -589,7 +591,10 @@
   ["Ejemplo", {"dist": "binomial", "parametros": {"n": 5, "p": "1/2"}, "suceso": "P(X=2)"}]
  ],
 "cola_mm1": [
-  ["Ejemplo", {"lambda": 1, "mu": 2, "clientes": 200}]
+  ["Un puesto", {"lambda": 1, "mu": 2}],
+  ["Varios puestos", {"lambda": 3, "mu": 2, "puestos": 2, "suceso": "P(N>2)"}],
+  ["Con sitio limitado", {"lambda": 3, "mu": 2, "puestos": 1, "sitio": 4}],
+  ["Al lado de una simulación", {"lambda": 1, "mu": 2, "clientes": 200}]
  ],
 "grandes_numeros": [
   ["Media de una muestra", {"ley": "bernoulli", "p": "1/2", "n": 20, "eps": "1/5", "muestras": 2000}],
@@ -638,6 +643,7 @@
   ["¿Son equivalentes?", {"calculo": "equivalencia", "f": "p -> q", "g": "no p o q"}],
   ["Negar un cuantificador", {"calculo": "cuantificador", "cuant": "forall", "var": "x", "matriz": "P(x)"}],
   ["Conjuntos", {"calculo": "conjuntos", "a": [1, 2, 3], "b": [3, 4], "op": "union"}],
+  ["Grupos que se solapan", {"calculo": "recuento", "grupos": "inglés; francés", "datos": "total = 30; inglés = 18; francés = 15; inglés y francés = 8", "pide": "ninguno"}],
   ["Conjunto potencia", {"calculo": "potencia", "n": 3}],
   ["Término del binomio", {"calculo": "binomio", "n": 5, "k": 2}],
   ["Vandermonde", {"calculo": "vandermonde", "r": 3, "s": 4, "n": 2}],

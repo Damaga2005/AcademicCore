@@ -171,7 +171,7 @@ ESPERADOS: dict[str, Esperado] = {
     "dimensional": _txt("homogénea"),
     "comprobar_gradiente": _txt("'x': 'y'", "'y': 'x'"),
     "markov": _txt("π = (2/5, 3/5)", fuente="π₀/2 = π₁/3"),
-    "cola_mm1": _txt("L = ρ/(1−ρ) = 1", "W = 1/(μ−λ) = 1"),
+    "cola_mm1": _txt("Clientes en el sistema (L)': '1'", "Tiempo en el sistema (W)': '1'"),
     "grafo": _txt("a → b → c"),
     "huffman": _txt("L = 3/2"),
     "convencion": _txt("6.0206 dB", fuente="20·log10(2)"),

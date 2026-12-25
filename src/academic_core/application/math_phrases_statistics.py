@@ -154,6 +154,8 @@ def statistics(raw: str, clean) -> list[Guess]:
     low = plain(t)
     if len(low) != len(t) or len(t) > 600:
         return []
+    t = re.sub(r"\[((?:[^\[\];]+;)+[^\[\];]+)\]", lambda m: "[" + ", ".join(f"[{r.strip()}]" for r in m[1].split(";")) + "]" if all(len(_numbers(r)) > 1 for r in m[1].split(";")) else m[0], t)      # [a b; c d]
+    low = plain(t)
     for pattern, build in _RULES:
         if m := pattern.fullmatch(low):
             pieces = {k: t[m.start(k):m.end(k)].strip() for k, v in m.groupdict().items() if v is not None}

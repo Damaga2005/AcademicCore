@@ -152,6 +152,13 @@ def _birthdays(t: str) -> list[Guess]:
     return [Guess("probabilidad", {"calculo": "coincidencias", "n": n, "dias": 365}, "Uno menos la probabilidad de que sean todos distintos, con 365 días igual de probables")]
 
 
+def _birthdays_half(t: str) -> list[Guess]:
+    """«¿cuántas personas hacen falta para que coincidan dos cumpleaños con más del 50 %?»: lo dice el mismo cálculo."""
+    if not re.search(r"\bcuantas personas\b", t) or "cumpl" not in t or not re.search(r"mismo dia|coincid|compart|repet", t) or not re.search(r"\b50 ?(?:%|por ciento)|\bla mitad\b", t) or len(re.findall(r"\d+", t)) > 1 or re.search(r"\b(?:tres|cuatro|que yo|conmigo|no)\b", t):
+        return []
+    return [Guess("probabilidad", {"calculo": "coincidencias", "n": 23, "dias": 365}, "Con 23 personas ya se pasa de la mitad; se ve en la última línea, con 365 días igual de probables")]
+
+
 def _committees(t: str) -> list[Guess]:
     if not re.search(r"\bcuant[oa]s? (?:comites?|comisiones|grupos|equipos|parejas|trios)\b", t) or re.search(r"cargo|president|orden|hombre|mujer|chic[oa]s|distint[oa]s? (?:de|funcion)|al menos|como mucho|partid", t):
         return []
@@ -170,7 +177,7 @@ def chance_in_short(raw: str, clean) -> list[Guess]:  # noqa: ARG001 - la misma 
     t = re.sub(r"\s+", " ", plain(raw).replace("¿", " ")).strip(" ?.!")
     if len(t) > 500:
         return []
-    for read in (_defective, _arrivals, _medical_short, _birthdays, _committees):
+    for read in (_defective, _arrivals, _medical_short, _birthdays, _birthdays_half, _committees):
         if found := read(t):
             return found
     return []

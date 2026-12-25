@@ -186,6 +186,9 @@ def dados(cuantos: int, que: str, signo: str, valor: object, trace: Trace, caras
         m = int(valor) if signo == "multiplo" else 0
         prueba = {"par": lambda v: v % 2 == 0, "impar": lambda v: v % 2 == 1, "primo": lambda v: v > 1 and all(v % d for d in range(2, int(v**0.5) + 1)), "multiplo": lambda v: m > 0 and v % m == 0}[signo]
         vale, dicho = (lambda t: prueba(reduce[que](t))), f"{nombre[que]} {'es múltiplo de ' + str(m) if signo == 'multiplo' else 'es ' + signo}"
+    elif que in reduce and signo == "uno_de" and isinstance(valor, (list, tuple)) and valor:
+        vs = sorted({int(str(v)) for v in valor})
+        vale, dicho = (lambda t: reduce[que](t) in vs), f"{nombre[que]} = {' o '.join(map(str, vs))}"
     elif que in reduce and signo in _COMPARA:
         v = int(str(valor))
         vale, dicho = (lambda t: _COMPARA[signo](reduce[que](t), v)), f"{nombre[que]} {signo.replace('<=', '≤').replace('>=', '≥')} {v}"
