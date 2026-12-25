@@ -2,9 +2,13 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- Gráficas de la app: las marcas de los ejes van en números redondos (antes, el rango partido en cuatro: «161,8») y no se montan unas con otras en pantallas estrechas; en los ejes logarítmicos, por décadas.
 - Control, «De una medida» (`control/step_fit.py`, `application/control_identify.py`): se pega o se abre la tabla de un ensayo de escalón y sale la función de transferencia que mejor la sigue (primer orden, dos polos o segundo orden que oscila, con retardo o sin él), con el error de cada valor, las formas comparadas, lo que sobra, un primer ajuste de Ziegler-Nichols y el paso a «El lazo».
 - Motor de Control: `first_order_fit` daba mal la constante de tiempo y el retardo cuando había retardo y no se decía el valor final (con datos exactos de τ = 3 y L = 1 daba 4,86 y 0,03): contaba como subida lo de antes del retardo. Corregido.
 - Física: «quedan 1000 núcleos tras 2 semividas, ¿cuántos había?» tomaba los 1000 como iniciales, y un globo con su tela daba su propio peso como lo que levanta. Corregido, con dos temas nuevos: globo con tela y cesta, y presión total dentro de un líquido (contando el aire).
+- Simular y medir, barrido en continua: «En qué zona está cada pieza» (`circuits/estados_barrido.py`): entre qué valores de la entrada está cada diodo y transistor cortado, en óhmica, en saturación, etc. Coincide con el intervalo del examen oficial UMA-03.
+- Motor: el barrido en continua de una puerta CMOS fallaba entero si un punto caía donde los dos transistores ideales saturan a la vez. Ahora ese punto se reintenta de otras dos maneras y, si no tiene solución única, se salta y se dice.
+- Simular y medir: en una puerta se miran de entrada su entrada y su salida, no la alimentación; el redondeo ya no sale como «100 pV»; las tablas que siguen hacia el lado llevan una rayita que lo indica.
 - Simular y medir: «Tabla de verdad» en circuitos con diodos y transistores (`application/circuit_gate.py`): resuelve cada combinación de entradas, dice qué puerta es y su expresión mínima, y qué tensión sale con un 0 y con un 1. Tres circuitos típicos nuevos: AND de diodos, inversor con transistor y NAND CMOS.
 - Transformar: un circuito solo con transistores MOS y continua no tenía ningún modo que ofrecer; ahora se resuelve en «Continua».
 - Pantallas de 390 px: calendario, biblioteca, ejercicios, plan del día, proyectos, asignaturas, cuaderno de errores, informes y barridos se salían por la derecha. Los selectores (`AcSegmented`, `room`) se encogen al ancho que hay.

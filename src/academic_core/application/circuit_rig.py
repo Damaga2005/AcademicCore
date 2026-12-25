@@ -125,6 +125,11 @@ class Rig:
         return p[2:-1] in (self.nodes if p.startswith("V(") else self.meters if p.startswith("I(") else ())
 
 
+#: nombres de nudo que dicen lo que son
+SUPPLY = re.compile(r"(v?cc|v?dd|vee|vss|vbb|vpp|v\+|v-|alim)\w*", re.I)
+OUTPUT = re.compile(r"v?(o|out|y|z|f|q|s|sal|salida)", re.I)
+
+
 def rig(text: str) -> Rig:
     after, before, names, _lines, extra = prepare(text)
     lines = K.read(after)[0]
@@ -139,6 +144,12 @@ def rig(text: str) -> Rig:
         raise RigError(pretty(str(exc))) from exc
     r.entry = found["entrada"] if found["entrada"] in r.nodes else r.nodes[0]
     r.exit = found["salida"] if found["salida"] in r.nodes else r.nodes[-1]
+    if any(x.kind in "DQMJ" for x in lines):                    # con transistores, la primera fuente suele ser la alimentación
+        if SUPPLY.fullmatch(r.entry):
+            fed = [n for x in r.sources for n in x.nodes if not K.is_ground(n) and any(map(K.is_ground, x.nodes))]
+            r.entry = next((n for n in fed if not SUPPLY.fullmatch(n)), r.entry)
+        if not OUTPUT.fullmatch(r.exit):
+            r.exit = next((n for n in r.nodes if OUTPUT.fullmatch(n) and n != r.entry), r.exit)
     return r
 
 

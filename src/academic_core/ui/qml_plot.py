@@ -9,6 +9,7 @@ hace de controlador sin mostrarse nunca, para no duplicar esa lógica.
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from decimal import Decimal
 
@@ -16,7 +17,7 @@ from PySide6.QtCore import Property, QEvent, QObject, QPointF, Qt, Signal, Slot
 from PySide6.QtGui import QCursor, QKeyEvent, QMouseEvent
 from PySide6.QtQml import qmlRegisterType
 
-from academic_core.domain.circuits.circuits.prefijos_si import con_prefijo
+from academic_core.domain.circuits.circuits.prefijos_si import con_prefijo, escala_eje
 
 from .plot import COLORES, ModeloDatos, PlotWidget, columnas_de_polilinea
 from .regional import numero
@@ -24,8 +25,47 @@ from .regional import numero
 _ROW = 18  # alto de una fila de leyenda
 _PAD = 16  # margen extra a la izquierda: las marcas llevan unidad («-999,9 mV»)
 
+_APART = 46  # separación mínima entre las marcas de abajo; con unidad, algo más
+
 _KEYS = (Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus, Qt.Key.Key_Up,
          Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_0)
+
+
+def _nice(raw: Decimal) -> Decimal:
+    """El menor 1, 2, 2,5 o 5 por una potencia de diez que no baja de ``raw``."""
+    ten = Decimal(1).scaleb(raw.adjusted())
+    return next(m * ten for m in (Decimal(1), Decimal(2), Decimal("2.5"), Decimal(5), Decimal(10)) if m * ten >= raw)
+
+
+def _marks(span: tuple, ends: tuple[float, float], unit: str, log: bool, each: float) -> tuple:
+    """Las marcas de un eje en números redondos, a no menos de ``each`` píxeles: ``((píxel, texto), ...)``. Vacías si no salen dos."""
+    lo, hi = (Decimal(str(v)) for v in span)
+    a, b = ends
+    most = max(1, int(abs(b - a) // each))
+    if hi <= lo or log and lo <= 0:
+        return ()
+    if log:
+        first, last = math.ceil(lo.log10() - Decimal("1e-9")), math.floor(hi.log10() + Decimal("1e-9"))
+        values = [Decimal(1).scaleb(k) for k in range(first, last + 1, max(1, math.ceil((last - first) / most)))]
+        if len(values) < 3:                                 # menos de tres décadas: también el 2 y el 5
+            values = [m * Decimal(1).scaleb(k) for k in range(first - 1, last + 1) for m in (1, 2, 5)]
+            values = [v for v in values if lo <= v <= hi]
+            if len(values) - 1 > most:
+                values = [v for v in values if v == Decimal(1).scaleb(v.adjusted())]
+        wide = (hi / lo).ln()
+        out = [(a + float((v / lo).ln() / wide) * (b - a), str(v)) for v in values]
+    else:
+        factor = escala_eje(lo, hi, unit)[0] if unit else Decimal(1)
+        lo, hi = lo / factor, hi / factor
+        for parts in range(most, most + 4):                 # con sitio para poco, que al menos salgan dos
+            step = _nice((hi - lo) / parts)
+            first, last = math.ceil(lo / step - Decimal("1e-6")), math.floor(hi / step + Decimal("1e-6"))
+            if last > first:
+                break
+        out = [(a + float((k * step - lo) / (hi - lo)) * (b - a), str(k * step)) for k in range(first, last + 1)]
+        if len(out) > 2 and abs(out[1][0] - out[0][0]) < each - 1e-6:      # no hay sitio: las dos más separadas
+            out = [out[0], out[-1]]
+    return tuple((min(max(p, min(a, b)), max(a, b)), t) for p, t in out) if len(out) > 1 else ()
 
 
 def _ticks(ticks, label: str, unit: str, log: bool, name: str):
@@ -214,11 +254,11 @@ class PlotModel(QObject):
         zero_x = x0 - lo_x / ((hi_x - lo_x) or 1.0) * (x1 - x0) if equal and lo_x < 0 < hi_x else -1
         zero_y = zero if equal and lo < 0 < hi else -1
         ejes = plot.ejes
-        ticks_x, label_x = _ticks(trace.marcas_x, trace.rotulo_x, ejes.unidad_x, ejes.x_log,
+        ticks_x, label_x = _ticks(_marks(trace.eje_x, (x0, x1), ejes.unidad_x, ejes.x_log, _APART + (30 if ejes.unidad_x else 0)) or trace.marcas_x, trace.rotulo_x, ejes.unidad_x, ejes.x_log,
                                   ejes.etiqueta_x)
-        ticks_l, label_l = _ticks(trace.marcas_izq, trace.rotulo_izq, ejes.unidad_izq, ejes.y_log,
+        ticks_l, label_l = _ticks(_marks(trace.eje_izq, (y1, y0), ejes.unidad_izq, ejes.y_log, 34) or trace.marcas_izq, trace.rotulo_izq, ejes.unidad_izq, ejes.y_log,
                                   ejes.etiqueta_izq)
-        ticks_r, label_r = _ticks(trace.marcas_der, trace.rotulo_der, ejes.unidad_der,
+        ticks_r, label_r = _ticks(_marks(trace.eje_der, (y1, y0), ejes.unidad_der, ejes.y_der_log, 34) or trace.marcas_der, trace.rotulo_der, ejes.unidad_der,
                                   ejes.y_der_log, ejes.etiqueta_der)
         entries, _rows = _legend(plot.curvas, self._size[0] - _PAD)
 

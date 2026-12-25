@@ -988,6 +988,9 @@
   ["Estabilidad.estable","p","",[["self","object","academic_core.domain.circuits.circuits.estabilidad:Estabilidad",null,"/"]],""],
   ["Estabilidad.rango_k_texto","p","",[["self","object","academic_core.domain.circuits.circuits.estabilidad:Estabilidad",null,"/"]],""],
   ["solve_estabilidad","f","El lazo `T(s)` del §10.8: Routh, márgenes, LGR y escalón.",[["k","any","",null,""],["polos","any","",null,""],["ceros","any","","()",""],["omega_min","any","","",""],["omega_max","any","","",""],["traza","trace","academic_core.domain.circuits.circuits.pasos:Traza","",""]],"academic_core.domain.circuits.circuits.estabilidad:Estabilidad"]]},
+"academic_core.domain.circuits.circuits.estados_barrido":{"about":"En qué zona está cada diodo y cada transistor según lo que vale una fuente.","items":[
+  ["EstadosBarrido","o","",[["fuente","text","",null,""],["tramos","list","",null,""],["muestras","int","",null,""],["tolerancia","num","Fraction",null,""],["puntos_sin_resolver","list","","()",""]],"academic_core.domain.circuits.circuits.estados_barrido:EstadosBarrido"],
+  ["estados_en_barrido","f","Los tramos de fuente en [desde, hasta] y el estado de cada pieza en cada uno. MOS: cutoff, triode, saturation.",[["circuito","any","",null,""],["modelos","dict","",null,""],["fuente","text","",null,""],["desde","any","",null,""],["hasta","any","",null,""],["muestras","int","","61",""],["tolerancia","any","","",""]],"academic_core.domain.circuits.circuits.estados_barrido:EstadosBarrido"]]},
 "academic_core.domain.circuits.circuits.etapas":{"about":"Etapas amplificadoras en pequeña señal (CI-CCE-23/24/25, CI-AC-08/09/10/11).","items":[
   ["calc_ec_re_parcial","f","G_V = −β(R_C∥R_L)/(r_π+(β+1)R_E1) y R_in = R_A∥R_B∥[r_π+(β+1)R_E1].",[["beta","text","",null,""],["icq","text","",null,""],["rc","text","",null,""],["rl","text","",null,""],["re1","text","",null,""],["ra","text","","inf",""],["rb","text","","inf",""],["rs","text","","0 ohm",""],["vt","text","","",""]],""],
   ["calc_potenciometro_emisor","f","Despeja x de G_V(x) = G con R_E1 = x·R_E (ecuación lineal en x).",[["beta","text","",null,""],["icq","text","",null,""],["rc","text","",null,""],["rl","text","",null,""],["re_total","text","",null,""],["gv_objetivo","text","",null,""],["vt","text","","",""],["puntos","int","","11",""]],""],
@@ -15665,7 +15668,7 @@
   "academic_core.domain.circuits.physics.segundos_vapor_if97:region2":{"p_MPa": "0.0035", "T_K": "300.0"},
   "academic_core.domain.circuits.physics.simbolos_nombres:bonito":{"frase": "m1=2 kg, m2=3 kg; 9.8 m/s2"},
   "academic_core.domain.circuits.physics.simbolos_nombres:latex":{"nombre": "d2r_dt2"},
-  "academic_core.domain.circuits.physics.simbolos_nombres:sin_choques":{"nombres": "{'T_H', 'TH'}"},
+  "academic_core.domain.circuits.physics.simbolos_nombres:sin_choques":{"nombres": "{'TH', 'T_H'}"},
   "academic_core.domain.circuits.physics.simbolos_nombres:unidad_de_clave":{"clave": "calor_latente_J_kg"},
   "academic_core.domain.circuits.physics.unidades:a_si":{"valor": "212", "unidad": "°F"},
   "academic_core.domain.circuits.physics.unidades:convertir":{"valor": "36.0", "unidad_origen": "km/h", "unidad_destino": "m/s"},

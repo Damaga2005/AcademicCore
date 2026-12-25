@@ -124,6 +124,9 @@ def kinds(text: str) -> list[tuple[str, str]]:
 
 # --------------------------------------------------------------------------- barrido en continua
 
+NOISE = Decimal("1e-9")                                            # respecto a lo más alto de la curva: por debajo es el redondeo del motor
+
+
 def _sweep(r: Rig, probes: list[str], asked: dict) -> Run:
     choices = [x.ref for x in r.sources] + [x.ref for x in r.parts if x.kind == "R"]
     if not choices:
@@ -151,6 +154,8 @@ def _sweep(r: Rig, probes: list[str], asked: dict) -> Run:
             step = (max(lo, hi) - min(lo, hi)) / (n - 1)
             a, b = max(min(lo, hi), now - step), min(max(lo, hi), now + step)
             slope = (at(c, b) - at(c, a)) / (b - a)
+            floor = max(abs(Decimal(v)) for v in c.y) * NOISE
+            here, slope = here if abs(here) > floor else Decimal(0), slope if abs(slope) * (max(lo, hi) - min(lo, hi)) > floor else Decimal(0)
             same_kind = c.unit == unit
             per = f"{_plain(slope)} {'' if same_kind else c.unit + '/' + unit}".strip()
             rows.append({"name": c.name, "probe": c.probe, "value": magnitud(here, c.unit), "note": f"pendiente {per}"})
@@ -159,6 +164,14 @@ def _sweep(r: Rig, probes: list[str], asked: dict) -> Run:
         run.notes.append("Cada punto es un estado final: condensadores abiertos y bobinas en cortocircuito.")
     from academic_core.application import circuit_class_model as M
     run.data["classy"] = x.kind == "V" and M.fits(r.lines)
+    run.data["zoned"] = x.kind == "V" and any(y.kind in "DQM" for y in r.lines) and all(y.kind not in "JS" for y in r.lines)
+    if run.data["zoned"] and asked.get("zones"):
+        run.used["zones"] = asked["zones"]
+        try:
+            run.data["zones"] = M.zones(r, ref, min(lo, hi), max(lo, hi), unit, asked)
+            run.used |= run.data["zones"]["asked"]
+        except RigError as exc:
+            run.notes.append(str(exc))
     if run.data["classy"] and asked.get("model"):
         run.used["model"] = asked["model"]
         try:
@@ -182,13 +195,15 @@ def _dc_curves(r: Rig, probes: list[str], ref: str, lo: Decimal, hi: Decimal, n:
     a, b = (lo, hi) if s > 0 else (-hi, -lo)
     step = (b - a) / (n - 1)
     where = list(dict.fromkeys(rig.where[p] for p in probes))
-    res = G.execute(rig.circuit, "DC", {"barre": rig.ref(r.line(ref).ref), "desde": a, "hasta": b, "paso": step, "mira": where})
+    res = G.execute(rig.circuit, "DC", {"barre": rig.ref(r.line(ref).ref), "desde": a, "hasta": b, "paso": step, "mira": where, "huecos": True})
     xs = [s * p[0] for p in res.puntos]
     out = []
     for k, p in enumerate(probes):
         ys = list(res.medidas["curvas"][rig.where[p]])
         out.append(Curve(p, xs if s > 0 else xs[::-1], ys if s > 0 else ys[::-1], _unit(p), k))
-    return out, "Los dos extremos se han vuelto a resolver por otro camino y coinciden"
+    missing = n - len(xs)
+    said = "Los dos extremos se han vuelto a resolver por otro camino y coinciden"
+    return out, said + (f". En {missing} de los {n} valores el circuito ideal no tiene una solución única: ahí la curva une los de al lado" if missing > 0 else "")
 
 
 # --------------------------------------------------------------------------- frecuencia

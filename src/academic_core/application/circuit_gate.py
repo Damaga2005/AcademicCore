@@ -16,9 +16,7 @@ from academic_core.application import circuit_sketch as K
 from academic_core.application.circuit_rig import Rig, RigError
 
 MOST = 5                                                                    # entradas
-_SUPPLY = re.compile(r"(v?cc|v?dd|vee|vss|vbb|vpp|v\+|v-|alim)\w*", re.I)
 _INPUT = re.compile(r"v?(in|i|a|b|c|d|x|e)\d*", re.I)
-_OUT = re.compile(r"v?(o|out|y|z|f|q|s|sal|salida)", re.I)
 _NAMES = {"BUFFER": "Un seguidor: la salida copia la entrada", "NOT": "Un inversor (NOT)", "AND": "Una puerta AND", "OR": "Una puerta OR",
           "NAND": "Una puerta NAND", "NOR": "Una puerta NOR", "XOR": "Una puerta XOR", "XNOR": "Una puerta XNOR"}
 
@@ -35,7 +33,7 @@ def _node(x: K.Line) -> str:
 def _split(r: Rig) -> tuple[list[K.Line], list[K.Line]]:
     """``(alimentaciones, entradas)``: por el nombre del nudo o de la fuente; si nada lo dice, alimenta la de más tensión que no tenga nombre de entrada."""
     there = _grounded(r)
-    feeds = [x for x in there if _SUPPLY.fullmatch(_node(x)) or _SUPPLY.fullmatch(x.ref)]
+    feeds = [x for x in there if G.SUPPLY.fullmatch(_node(x)) or G.SUPPLY.fullmatch(x.ref)]
     rest = [x for x in there if not _INPUT.fullmatch(_node(x))]
     if not feeds and rest and len(there) > 1:
         feeds = [max(rest, key=lambda x: abs(r.value(x) or 0))]
@@ -85,7 +83,7 @@ def table(r: Rig, probes: list[str], asked: dict) -> dict:
     tied = {_node(x) for x in _grounded(r)}
     outs = [n for n in r.nodes if n not in tied]
     shown = [p[2:-1] for p in probes if p.startswith("V(") and p[2:-1] in outs]
-    named = next((n for n in outs if _OUT.fullmatch(n)), None)
+    named = next((n for n in outs if G.OUTPUT.fullmatch(n)), None)
     out = asked.get("out") if asked.get("out") in outs else named if named else shown[-1] if shown else r.exit if r.exit in outs else (outs or [""])[-1]
     if not out:
         raise RigError("No queda ningún nudo que pueda ser la salida")

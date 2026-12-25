@@ -544,7 +544,9 @@ def _dc_puntos_rapidos(circuito: Circuit, params: dict, grid, curvas: dict | Non
     """Barrido DC en flotante por punto, con arranque en caliente entre puntos.
 
     Mismo contrato de reanudación que el exacto (`recorre` con huella): cada
-    punto es independiente y se puede cortar y reanudar. Los extremos los
+    punto es independiente y se puede cortar y reanudar. Con ``huecos`` en los
+    parámetros, un punto de en medio que no tiene solución única se salta (la
+    lista sale más corta) en vez de tirar el barrido entero. Los extremos los
     contrasta después `_extremos_contra_op` como en la ruta exacta."""
     from academic_core.domain.circuits.mna import rapido as R
     from academic_core.domain.circuits.mna.analysis import (
@@ -559,20 +561,35 @@ def _dc_puntos_rapidos(circuito: Circuit, params: dict, grid, curvas: dict | Non
     def en_k(k):
         twin = _con_valor(circuito, params["barre"], valores[k])
         sis = R.ensambla(twin)
+        for x0 in dict.fromkeys((previo["x"] and tuple(previo["x"]), None)):   # desde el punto anterior y, si no, en frío
+            try:
+                x = R.op(sis, x0=x0 and list(x0))
+            except R.SingularRapido as exc:
+                fallo = exc
+                continue
+            previo["x"] = x
+            return tuple(Decimal(repr(sis.tension(x, net))) for net in mira)
+        # justo donde dos transistores ideales en saturación se pelean por un nudo, el jacobiano es casi singular:
+        # el OP con rescates (gmin, fuentes) llega a veces
+        from academic_core.domain.circuits.circuits.sim_op import op_no_lineal
+        from academic_core.domain.circuits.mna.analysis import dc_equivalent
         try:
-            x = R.op(sis, x0=previo["x"])
-        except R.SingularRapido as exc:
-            raise InvarianteRota(f"barrido DC rápido en {params['barre']} = "
-                                 f"{valores[k]}: {exc}") from None
-        previo["x"] = x
-        return tuple(Decimal(repr(sis.tension(x, net))) for net in mira)
+            v = op_no_lineal(dc_equivalent(twin), {}, Traza())[0].tensiones
+            return tuple(v.get(net, Decimal(0)) for net in mira)
+        except (ValueError, ArithmeticError):
+            pass
+        if params.get("huecos") and 0 < k < len(valores) - 1:
+            return None
+        raise InvarianteRota(f"barrido DC rápido en {params['barre']} = "
+                             f"{valores[k]}: {fallo}") from None
 
     hechos = recorre("DC", (circuit_digest(circuito), "rapido", params["barre"],
-                            repr(valores), tuple(mira)),
+                            repr(valores), tuple(mira), bool(params.get("huecos"))),
                      len(valores), en_k, "DC rápido: punto")
+    salen = [k for k, h in enumerate(hechos) if h is not None]
     if curvas is not None:
-        curvas.update({n: [h[i] for h in hechos] for i, n in enumerate(mira)})
-    return [(valores[k], hechos[k][0]) for k in range(len(valores))]
+        curvas.update({n: [hechos[k][i] for k in salen] for i, n in enumerate(mira)})
+    return [(valores[k], hechos[k][0]) for k in salen]
 
 
 def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:

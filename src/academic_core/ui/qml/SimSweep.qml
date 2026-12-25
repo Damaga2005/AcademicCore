@@ -22,6 +22,27 @@ AcCard {
         AcSwitch { objectName: "simModel"; anchors.verticalCenter: parent.verticalCenter; text: "Comparar con el modelo de clase"; on: !!root.d.model; onClicked: sim.set("model", root.d.model ? "" : "1") }
         AcText { width: parent.width - 44; wrapMode: Text.WordWrap; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.secondary; text: "Comparar con el modelo de clase (V_BE = 0,7 V y β): la salida por tramos y los niveles lógicos" }
     }
+    Row {
+        visible: root.d.zoned ?? false
+        width: parent.width
+        spacing: 8
+        AcSwitch { objectName: "simZones"; anchors.verticalCenter: parent.verticalCenter; text: "En qué zona está cada pieza"; on: !!root.d.zones; onClicked: sim.set("zones", root.d.zones ? "" : "1") }
+        AcText { width: parent.width - 44; wrapMode: Text.WordWrap; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.secondary; text: "En qué zona está cada diodo y transistor según lo que vale la fuente" }
+    }
+    Column {
+        visible: !!root.d.zones
+        width: parent.width
+        spacing: 8
+        Flow {
+            visible: !root.d.model
+            width: parent.width
+            spacing: 12
+            Repeater { model: root.d.zones?.fields ?? []; SimInput { required property var modelData; label: modelData.name; unit: modelData.unit; key: modelData.id; value: sim.view.used[modelData.id] ?? sim.view.asked[modelData.id] ?? ""; onCommitted: text => sim.set(key, text) } }
+        }
+        AcText { visible: text !== "" && !root.d.model; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: root.d.zones?.beta ?? "" }
+        SimGrid { objectName: "zoneTable"; width: parent.width; least: 84; heads: root.d.zones?.heads ?? []; rows: root.d.zones?.rows ?? []; shares: heads.map((h, i) => i ? 10 : 16) }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: root.d.zones?.note ?? "" }
+    }
     Column {
         visible: !!root.d.model
         width: parent.width

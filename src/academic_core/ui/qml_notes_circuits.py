@@ -79,6 +79,8 @@ def _simulated(run) -> tuple:
         out = [table(d["verdict"] + (f". {d['formula']}" if d["formula"] else ""), d["heads"], d["rows"])]
     elif run.kind == "mc" and d.get("share"):
         out = [table("Quién manda en la dispersión", ["Pieza", "Parte"], [[s["name"], s["text"]] for s in d["share"]])]
+    if d.get("zones"):
+        out.append(table("En qué zona está cada pieza", d["zones"]["heads"], d["zones"]["rows"]))
     out += [table(t["title"], t["heads"], t["rows"]) for t in (d.get("model") or {}).get("tables", [])]
     return tuple(t for t in out if t.rows)
 

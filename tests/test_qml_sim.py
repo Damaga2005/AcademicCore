@@ -215,6 +215,22 @@ def test_the_class_model_goes_over_the_sweep(opened, width):
     assert not s._run.model and not _named(widget, "sim:beta")
 
 
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_zones_on_the_screen(opened, width):
+    widget, _nav, b, s = opened(width, 900, "nand", "dc")
+    s.set("what", "VA")
+    _wait(s)
+    if width > 800:                                        # en estrecho queda más abajo de lo que se ve
+        _click(widget, _named(widget, "simZones")[0])
+    else:
+        s.set("zones", "1")
+    _wait(s)
+    QTest.qWait(80)
+    assert len(_named(widget, "simRow")) == 4 and s.data["zones"]["heads"] == ["VA", "M1", "M2", "M3", "M4"]
+    assert _outside(widget) == []
+    assert "zona" in str(__import__("academic_core.ui.qml_notes_circuits", fromlist=["SOURCES"]).SOURCES["sim"](s, []).tables)
+
+
 def test_the_truth_table_on_the_screen(opened):
     widget, _nav, b, s = opened(example="nand", kind="gate")
     assert _named(widget, "gateName")[0].property("text") == "Una puerta NAND" and len(_named(widget, "simRow")) == 4

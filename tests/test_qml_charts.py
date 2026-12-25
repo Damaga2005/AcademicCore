@@ -21,6 +21,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 
 from academic_core.ui import qml_base  # noqa: E402
 from academic_core.ui.plot import Curva, Cursor, Ejes, Flecha  # noqa: E402
+from academic_core.ui.qml_plot import _marks  # noqa: E402
 
 
 def _d(v):
@@ -221,11 +222,31 @@ def test_ticks_use_decimal_comma_and_units(open_chart, spanish):
     model = _draw(open_chart("AcPlot"), "plotModel", waveform()[0])
     scene = model.scene
     assert all(text.endswith(" mV") for _p, text in scene["ticksLeft"])
-    assert scene["labelLeft"] == "" and any("," in text for _p, text in scene["ticksLeft"])
+    assert scene["labelLeft"] == "" and not any("," in text for _p, text in scene["ticksLeft"])      # marcas redondas: sin decimales que sobren
+    halves = _draw(open_chart("AcPlot"), "plotModel", (Ejes(y_min=0, y_max=D("0.93")), waveform()[0][1])).scene
+    assert any("," in text for _p, text in halves["ticksLeft"])
     assert "x = 500 ms" in model.readout and "," in model.readout and model.readout.endswith(" mV")
     figure = (Ejes(x_log=True, etiqueta_x="f", unidad_x="Hz"), bode()[0][1])
     model = _draw(open_chart("AcPlot"), "plotModel", figure)
     assert [t for _p, t in model.scene["ticksX"]] == ["10 Hz", "100 Hz", "1 kHz", "10 kHz", "100 kHz"]
+
+
+@pytest.mark.parametrize(("lo", "hi"), [("0", "3600"), ("-1.5078", "2.4"), ("10.06", "212.3"), ("-3e-6", "4.7e-6"), ("99.9", "100.1"), ("0", "1"), ("-5", "-1")])
+@pytest.mark.parametrize("room", [60, 120, 300, 700])
+def test_linear_marks_are_round_and_apart(lo, hi, room):
+    marks = _marks((D(lo), D(hi)), (50.0, 50.0 + room), "", False, 40)
+    values = [D(t) for _p, t in marks]
+    step = values[1] - values[0]
+    assert len(marks) == 2 or step.normalize().as_tuple().digits in ((1,), (2,), (2, 5), (5,)) and all(v % step == 0 for v in values)
+    assert all(D(lo) <= v <= D(hi) for v in values)
+    for (p, t), v in zip(marks, values, strict=True):                       # cada marca, donde está su valor
+        assert p == pytest.approx(50 + room * float((v - D(lo)) / (D(hi) - D(lo))))
+    assert len(marks) == 2 or marks[1][0] - marks[0][0] >= 40 - 1e-6
+
+
+@pytest.mark.parametrize(("lo", "hi", "room", "told"), [("10", "1e5", 500, [10, 100, 1000, 10000, 100000]), ("3", "4e4", 500, [10, 100, 1000, 10000]), ("1", "1e9", 200, [1, 100, 10**4, 10**6, 10**8]), ("20", "300", 500, [20, 50, 100, 200]), ("2.1", "4.8", 500, [])])
+def test_log_marks_are_decades(lo, hi, room, told):
+    assert [D(t) for _p, t in _marks((D(lo), D(hi)), (0.0, float(room)), "", True, 40)] == told
 
 
 def test_legend_fits_under_a_short_plot(open_chart):

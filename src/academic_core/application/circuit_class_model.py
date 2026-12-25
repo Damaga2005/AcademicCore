@@ -215,6 +215,38 @@ def fits(lines: list[K.Line]) -> bool:
     return any(x.kind == "Q" for x in lines) and not any(x.kind in "MJ" for x in lines)
 
 
+_ZONES = {**NAMES, "cutoff": "cortado", "triode": "óhmica", "saturation": "saturación"}
+
+
+def zones(r: G.Rig, ref: str, lo, hi, unit: str, written: dict) -> dict:
+    """``{heads, rows, note, fields, asked, beta}``: en qué zona está cada diodo y transistor según lo que vale la fuente ``ref``."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.estados_barrido import estados_en_barrido
+    from academic_core.domain.circuits.circuits.tramos import ModeloInconsistente
+    lines = still(r)
+    if all(x.ref != ref for x in lines):
+        raise RigError(f"{ref} solo está unida por un condensador: en continua no manda en nada")
+    rig = G.load(r, [], text=K.write(lines, r.extra))
+    back = {v.upper(): k for k, v in rig.renamed.items()}
+    models, betas, asked = models_of(rig.circuit, lambda engine: back.get(engine.upper(), engine), written)
+    s = rig.signs[ref]                                                     # una fuente dibujada al revés va cambiada de signo en el motor
+    a, b = (lo, hi) if s > 0 else (-hi, -lo)
+    try:
+        got = estados_en_barrido(rig.circuit, models, rig.ref(ref), Fraction(a), Fraction(b))
+    except (EntradaInvalida, ModeloInconsistente) as exc:
+        raise RigError("Con estos modelos no se puede decir en qué zona está cada pieza") from exc
+    pieces = [(x, y, e) if s > 0 else (-y, -x, e) for x, y, e in (got.tramos if s > 0 else got.tramos[::-1])]
+    refs = [x.ref for x in lines if x.kind in "DQM"]
+    names = {x: back.get(x.upper(), x) for _a, _b, e in pieces for x in e}
+
+    def edge(v: Fraction) -> str:
+        return amount(Fraction(f"{float(v):.4g}") if abs(v) > Fraction(hi - lo) / 10 ** 5 else Fraction(0), unit)
+    rows = [[f"{edge(x)} a {edge(y)}", *({names[k]: _ZONES[v] for k, v in e.items()}.get(ref_, "—") for ref_ in refs)] for x, y, e in pieces]
+    seen = [x for x in fields(r.lines) if any(m.kind == "Q" for m in r.lines) or x["id"] == "vd"] if models else []
+    return {"heads": [ref, *refs], "rows": rows, "fields": seen, "asked": asked if models else {}, "beta": of_whom(betas, asked) if betas else "",
+            "note": f"Resuelto en {got.muestras} valores de {ref}, y cada cambio buscado entre dos de ellos: una zona muy estrecha puede no salir."}
+
+
 def sweep(r: G.Rig, ref: str, probes: list[str], lo, hi, written: dict) -> dict:
     """La característica por tramos de cada tensión en ``probes`` frente a la fuente ``ref``: sus tramos y, si es un inversor, sus niveles."""
     from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
