@@ -484,3 +484,18 @@ página. Tolerancias: texto exacto si la respuesta lo es; media unidad de la úl
 
 No se pudieron obtener el modelo de la UPM ni otros dos de la UAM (la descarga falló), y los de Salamanca de 2024 y 2025 traen
 criterios de corrección, no soluciones. Esto valida esos 38 apartados, no la asignatura entera.
+
+## 7. PAU de Matemáticas Aplicadas a las Ciencias Sociales II, UAM, curso 2025-2026 (2026-12-25)
+
+Un examen modelo con sus soluciones en el mismo PDF: <https://www.uam.es/uam/media/doc/1606874150652/maccss-ii-rep3.pdf>. Tampoco se
+guarda en el repositorio. Lo pasa `tests/test_mathlab_validacion_oficial_pau_madrid_ccss.py` por «Detectar» y la calculadora.
+
+17 apartados en alcance: 17 resueltos y coinciden, 0 parciales, 0 no resueltos, 0 discrepancias. No todos salían antes: el motor y la lectura
+de enunciados se ampliaron mirando este examen, así que acertarlo no dice cómo le iría a otro que no se haya visto.
+
+- Las fórmulas en dos pisos y las matrices se escriben en una línea, y la raya de suceso contrario, como «no C».
+- En la 2.1 a) y b) la respuesta lleva λ: se compara con la fórmula oficial en cuatro valores de λ y de x (1e-9). El motor avisa de «λ ≠ 0».
+- En la 2.2 c) y d) el motor da las dos asíntotas juntas, cada una con su lado.
+- En la 3.2 a) se comprueban los vértices y que hay dibujo, no el dibujo contra el de la solución.
+
+Los modelos de la UCM y el de Galicia que se encontraron traen criterios de corrección, no soluciones.

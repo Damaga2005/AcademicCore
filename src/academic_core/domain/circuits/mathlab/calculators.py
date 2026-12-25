@@ -90,6 +90,9 @@ from academic_core.domain.circuits.mathlab import (
     calculadoras_operadores_numericos as _calculadoras_operadores_numericos,
 )
 from academic_core.domain.circuits.mathlab import (
+    calculadoras_programacion_lineal as _calculadoras_programacion_lineal,
+)
+from academic_core.domain.circuits.mathlab import (
     calculadoras_quintica as _calculadoras_quintica,
 )
 from academic_core.domain.circuits.mathlab import (
@@ -118,7 +121,7 @@ from academic_core.domain.circuits.mathlab import (
     calculadoras_vectorial as _calculadoras_vectorial,
 )
 
-_SUBMODULOS = (_calculadoras_base, _calculadoras_derivadas, _calculadoras_lineal, _calculadoras_multivariable, _calculadoras_gamma_distribuciones, _calculadoras_dimensional, _calculadoras_markov, _calculadoras_grafo, _calculadoras_convencion, _calculadoras_limites, _calculadoras_estudio, _calculadoras_series, _calculadoras_teoremas, _calculadoras_metodos_numericos, _calculadoras_ecuaciones, _calculadoras_complejos_fasores, _calculadoras_evaluacion, _calculadoras_integrales, _calculadoras_quintica, _calculadoras_rn, _calculadoras_vectorial, _calculadoras_operadores_numericos, _calculadoras_transformadas, _calculadoras_edp, _calculadoras_especiales, _calculadoras_redes_gestion, _calculadoras_aprendizaje_profundo, _calculadoras_ieee754, _calculadoras_matlab, _calculadoras_robotica, _calculadoras_cristalografia_fiabilidad, _calculadoras_hilbert, _calculadoras_trayectorias, _calculadoras_vectores_matrices, _calculadoras_factorizar)
+_SUBMODULOS = (_calculadoras_base, _calculadoras_derivadas, _calculadoras_lineal, _calculadoras_multivariable, _calculadoras_gamma_distribuciones, _calculadoras_dimensional, _calculadoras_markov, _calculadoras_grafo, _calculadoras_convencion, _calculadoras_limites, _calculadoras_estudio, _calculadoras_series, _calculadoras_teoremas, _calculadoras_metodos_numericos, _calculadoras_ecuaciones, _calculadoras_complejos_fasores, _calculadoras_evaluacion, _calculadoras_integrales, _calculadoras_quintica, _calculadoras_rn, _calculadoras_vectorial, _calculadoras_operadores_numericos, _calculadoras_transformadas, _calculadoras_edp, _calculadoras_especiales, _calculadoras_redes_gestion, _calculadoras_aprendizaje_profundo, _calculadoras_ieee754, _calculadoras_matlab, _calculadoras_robotica, _calculadoras_cristalografia_fiabilidad, _calculadoras_hilbert, _calculadoras_trayectorias, _calculadoras_vectores_matrices, _calculadoras_factorizar, _calculadoras_programacion_lineal)
 
 for _modulo in _SUBMODULOS:
     globals().update(

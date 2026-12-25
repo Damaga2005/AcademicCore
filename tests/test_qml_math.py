@@ -172,6 +172,31 @@ def test_detecting_choosing_another_and_solving(qapp):
     assert b.ask["op"] == "integrar"
 
 
+def test_an_exam_statement_with_several_questions_is_done_one_by_one(qapp):
+    b = _bridge()
+    b.detect("Sea f(x)=x³-3x. a) Halle el dominio. b) Calcule la derivada de f(x). c) Obtenga las asíntotas")
+    assert b.guess["parts"] and [o["text"][:10] for o in b.guess["others"]] == ["Apartado b", "Apartado c"]
+    b.accept()
+    _wait(b)
+    assert b.ask["op"] == "estudio" and b.guess["why"].startswith("Apartado b")
+    b.accept()
+    _wait(b)
+    assert b.ask["op"] == "derivar" and b.guess["why"].startswith("Apartado c") and b.guess["others"] == []
+    b.accept()
+    _wait(b)
+    assert b.ask["op"] == "estudio" and not b.guess["found"]
+
+
+def test_linear_programming_shows_the_function_and_room_around_the_vertices(qapp):
+    b = _bridge()
+    b.detect("maximiza 3x+2y con x+y<=4, x>=0, y>=0")
+    b.accept()
+    _wait(b)
+    assert {"objetivo", "restricciones", "pide"} <= {f["key"] for f in b.ask["fields"]}
+    axes, curves, _ = b.plot
+    assert axes.x_min < 0 and axes.x_max > 4 and axes.y_min < 0 and axes.y_max > 4 and len(curves[1].puntos) + len(curves) >= 4
+
+
 def test_the_result_goes_on_to_another_operation(qapp):
     b = _bridge()
     b.choose("derivar")

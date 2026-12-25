@@ -676,7 +676,12 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
             return _finalizar(peticion, trace, "sin solución en los números reales", aproximado=None, avisos=("Salvo si alguna letra vale 0", f"En los complejos: {'; '.join(despejada[0])}"),
                               sello=V.Seal(V.VERIFIED, "con números positivos y negativos en las letras nunca sale un número real", ""))
         if despejada is None:
-            from academic_core.domain.circuits.mathlab import cambio_de_variable_con_letras
+            from academic_core.domain.circuits.mathlab import cambio_de_variable_con_letras, radical_con_letras
+
+            if (radical := radical_con_letras.resuelve(expresion, var, _despeja, trace)) is not None:
+                filas, avisos, veces = radical
+                return _finalizar(peticion, trace, filas if "" not in filas or len(filas) > 1 else [filas[""]], aproximado=None, avisos=avisos,
+                                  sello=V.Seal(V.VERIFIED, "puesta en la ecuación con números en las letras, y buscando otras sin elevar al cuadrado", f"{veces} comprobaciones"))
 
             if (cambio := cambio_de_variable_con_letras.resuelve(expresion, var, _despeja, trace)) is not None:
                 despejada = ([f"{var} = {mvexpr_presentacion.pretty(s)}" for s in cambio[0]], V.Seal(V.VERIFIED, "cada solución, puesta en la ecuación con números en las letras", f"{cambio[2]} comprobaciones"), tuple(dict.fromkeys(cambio[1])))

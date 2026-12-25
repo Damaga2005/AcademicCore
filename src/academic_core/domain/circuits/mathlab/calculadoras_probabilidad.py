@@ -149,6 +149,14 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
         if not isinstance(e.get("datos"), dict):
             raise C.error("BAD_INPUT", "faltan los «datos»: P(A), P(B), P(A∩B)…")
         return _ok(peticion, trace, dos_sucesos.delante(dos_sucesos.calcula(e["datos"], trace), str(e.get("pide") or "")), "cada dato que sobra se compara con el que sale de los otros", "cuenta exacta, con fracciones")
+    if calculo == "sucesos":
+        # {"calculo": "sucesos", "datos": ["P(A) = 0,4", "P(A∩B|C) = P(A|C)·P(B|C)"], "pide": "C|A∩B; independientes A, B"}
+        from academic_core.domain.circuits.mathlab import sucesos_por_atomos
+
+        datos, pide = (([str(x) for x in v] if isinstance(v, (list, tuple)) else [x.strip() for x in str(v or "").split(";") if x.strip()]) for v in (e.get("datos"), e.get("pide")))
+        if not datos or not pide:
+            raise C.error("BAD_INPUT", "hacen falta los datos y lo que se pide, separados por «;»")
+        return _ok(peticion, trace, sucesos_por_atomos.resuelve(datos, pide, trace), "los datos como ecuaciones sobre los casos que no se pisan; hay un reparto posible que las cumple todas")
     if calculo == "suma_dados":
         # {"calculo": "suma_dados", "dados": 2, "suma": 7, "caras": 6}
         r = B.suma_dados(int(e.get("dados", 2)), int(e["suma"]), int(e.get("caras", 6)), trace)
@@ -771,6 +779,8 @@ def _intervalo_confianza(peticion: C.Peticion) -> C.Resultado:
     for k, v in I.cuantiles.items():
         exacto[k] = f"{v:.10g}" if isinstance(v, float) else str(v)
     exacto.update({k: (list(v) if isinstance(v, tuple) else v) for k, v in I.extra.items()})
+    if str(e.get("parametro", "")).startswith("tamano_"):       # no es un intervalo: es cuánta gente hace falta
+        exacto = {"Tamaño de la muestra": f"{int(I.estimacion)}"} | {k: v for k, v in exacto.items() if k not in ("intervalo", "estimación")}
     if I.cobertura is not None:
         trace.verificacion("ic.cobertura", f"cobertura del método en {I.cobertura.muestras} "
                                            f"muestras simuladas: {I.cobertura.texto()} (nominal "

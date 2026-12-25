@@ -189,7 +189,11 @@ def estudia(tramos: list[Tramo], var: str, trace: Trace) -> list[Union]:
             if z is not None and _v(t.desde, -math.inf) < z < _v(t.hasta, math.inf) and round(z, 12) not in vistos:
                 vistos.add(round(z, 12))
                 c = p.x if isinstance(p.x, A.Expr) else A.Num(Fraction(p.x))
-                puntos.append((c, t.f, t.f, t.f))
+                hay = [mvexpr_evaluacion_especiales.valor_real(t.f, {var: z + h}) is not None for h in (-1e-7 * max(1.0, abs(z)), 1e-7 * max(1.0, abs(z)), 0.0)]
+                if hay[0] and hay[1]:
+                    puntos.append((c, t.f, t.f, t.f))
+                else:                                        # ln(x) en 0: por un lado no hay función
+                    puntos.append((c, *(t.f if q else None for q in hay)))
     puntos = [p for p in puntos if p[3] is not None or p[1] is not None and p[2] is not None]      # el borde de fuera del dominio no cuenta
     puntos.sort(key=lambda p: _v(p[0], 0))
     return [_mira(*p, var, trace) for p in puntos]

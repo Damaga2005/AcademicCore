@@ -423,7 +423,7 @@ def solve(op: str, entry: object) -> Solved:
         out.curves = [(s.name, list(s.xs), list(s.ys), tuple(s.discontinuities)) for s in g.series if len(s.xs)]
         out.x, out.y, out.about = g.x_label, g.y_label, g.description
         out.area = op in ("integrar", "impropia") and len(out.curves) == 1
-        out.equal = op == "geometria"
+        out.equal = op == "geometria" or op == "aplicacion_integral" and isinstance(entry, dict) and "_polar" in str(entry.get("tipo"))
         out.space = curves_3d(g), [(m.name, m.nu, m.nv, list(m.puntos)) for m in g.mallas]
     out.send = sendable(r) or ""
     if not any(len(w) == 1 and w not in "ei" for w in re.findall(r"[A-Za-z]+", out.send)):

@@ -190,8 +190,8 @@ def ceros_exactos_en_la_rejilla(expresion: mx.Expr, var: str,
                 valor = pliega_constante(mx.substitute(expresion, var, punto.expr()))
             except Exception:  # noqa: BLE001 - no proof, no claim
                 continue
-            # el segundo sabe que √3·√3 = 3, pero al simplificar pierde los agujeros: 1/tan(x)·sin(x) no existe en π/2
-            if _es_cero_exacto(valor) or EG._es_cero_exacto(valor) and existe(punto):
+            # al simplificar se pierden los agujeros: 1/tan(x)·sin(x) no existe en π/2, y el segundo además sabe que √3·√3 = 3
+            if _es_cero_exacto(valor) and not en_un_agujero(expresion, var, r) or EG._es_cero_exacto(valor) and existe(punto):
                 salida.append(punto)
             break
     return salida

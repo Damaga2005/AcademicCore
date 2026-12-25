@@ -57,6 +57,13 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
                 "indica con «var» de qué variable es la derivada",
             )
         variables = names[0]
+    if isinstance(entrada, dict) and entrada.get("condicion"):
+        from academic_core.domain.circuits.mathlab import derivada_en_un_punto
+
+        letra = str(entrada.get("letra") or next((v for v in names if v != variables), ""))
+        orden = int(str(entrada.get("orden") or 1)) if str(entrada.get("orden") or 1).isdigit() else 0
+        vale, filas = derivada_en_un_punto.para_que(expr, str(variables), _expresion_de(str(entrada.get("punto", "0")), "expr"), orden, str(entrada["condicion"]), letra, trace)
+        return _finalizar(peticion, trace, filas | {f"f{'′' * orden}({entrada.get('punto', '0')})": mx.pretty(vale)}, aproximado=None, sello=V.Seal(V.VERIFIED, "la derivada medida con números en la letra", ""))
     if isinstance(entrada, dict) and entrada.get("tangente"):
         from academic_core.domain.circuits.mathlab import valores_de_una_letra
 
@@ -248,7 +255,10 @@ def _gradiente(peticion: C.Peticion) -> C.Resultado:
     grad = {k: en_clase(_presentable(v, trace), k) for k, v in grad.items()}
     punto = peticion.entrada.get("punto") if isinstance(peticion.entrada, dict) else None
     if punto:
-        return _finalizar(peticion, trace, _gradiente_en(expr, grad, punto, trace), sello=peor)
+        filas = _gradiente_en(expr, grad, punto, trace)
+        if isinstance(peticion.entrada, dict) and (pide := str(peticion.entrada.get("pide") or "")) in filas:      # lo que se pide, lo primero
+            filas = {pide: filas[pide]} | filas
+        return _finalizar(peticion, trace, filas, sello=peor)
     return _finalizar(peticion, trace, grad, sello=peor)
 
 
@@ -807,6 +817,10 @@ def _modular(peticion: C.Peticion) -> C.Resultado:
         if calculo == "euclides":
             r = Z.euclides_extendido(e["a"], e["b"], trace)
             valor, texto = r.d, r.texto()
+            if e.get("mcm"):                                    # mcd · mcm = a · b
+                m = abs(int(e["a"]) * int(e["b"])) // r.d
+                trace.regla("enteros.mcm", f"mcd · mcm = {e['a']}·{e['b']}", after=f"mcm = {e['a']}·{e['b']}/{r.d} = {m}")
+                texto += f"; mcm({e['a']}, {e['b']}) = {m}"
         elif calculo == "inverso":
             valor = Z.inverso_modular(e["a"], e["n"], trace)
             texto = f"{e['a']}⁻¹ ≡ {valor} (mod {e['n']})"

@@ -224,10 +224,39 @@ def con_pendiente_y_letras(f: A.Expr, x: str, pendiente: A.Expr, trace: Trace) -
     return filas | {f"¿Hay siempre, para cualquier valor de {cual}?": "Sí" if not avisos else f"No: {'; '.join(avisos)}"}, avisos
 
 
+def _con_constante(derivada: A.Expr, x: str, p: A.Expr, v: A.Expr, letras: list[str], trace: Trace) -> A.Expr:
+    """La primitiva que pasa por (p, v) cuando la función lleva letras: a la que salga se le suma v − F(p)."""
+    trace.metodo("primitiva.con_datos", "Se integra y se suma una constante; el dato dice cuánto vale", why="todas las funciones con la misma derivada se diferencian en una constante")
+    r = C.calcular(C.Peticion("primitiva", {"expr": _t(derivada), "var": x}))
+    if r.exacto_expr is None or r.sello.verdict != V.VERIFIED:
+        raise UnsupportedError("la primitiva no sale con una fórmula")
+    trace.regla("primitiva.integra", f"F({x}) = {_p(r.exacto_expr)} + C")
+    s = C.calcular(C.Peticion("simplificar", _t(A.Sub(v, mvexpr_walk.substitute(r.exacto_expr, x, p)))))
+    if s.exacto_expr is None:
+        raise UnsupportedError("no sale lo que vale la constante")
+    trace.regla("primitiva.dato", f"F({_p(p)}) = {_p(v)}, así que C = {_p(s.exacto_expr)}")
+    f = A.Add(r.exacto_expr, s.exacto_expr)
+    df, bien = derive_mv.differentiate(f, x), 0
+    for i in range(8):
+        en = {k: 0.6 + 0.35 * i + 0.8 * j for j, k in enumerate(letras)}
+        par = [(_valor(f, en | {x: _valor(p, en)}), _valor(v, en)), (_valor(df, en | {x: 0.4 + 0.2 * i}), _valor(derivada, en | {x: 0.4 + 0.2 * i}))]
+        if any(a is None or b is None for a, b in par):
+            continue
+        if any(abs(a - b) > 1e-7 * max(1.0, abs(b)) for a, b in par):
+            raise UnsupportedError("la función que sale no cumple los datos")
+        bien += 1
+    if bien < 4:
+        raise UnsupportedError("no se ha podido comprobar con números en las letras")
+    return f
+
+
 def desde_la_derivada(derivada: A.Expr, x: str, orden: int, datos: list[tuple[int, A.Expr, A.Expr]], trace: Trace) -> A.Expr:
     """f a partir de f′ (o f″, f‴) y de tantos datos «f⁽ᵏ⁾(x₀) = y₀» como veces hay que integrar."""
-    if mvexpr_walk.variables(derivada) - {x} or any(mvexpr_walk.variables(p) | mvexpr_walk.variables(v) for _k, p, v in datos):
+    letras_sueltas = mvexpr_walk.variables(derivada).union(*(mvexpr_walk.variables(p) | mvexpr_walk.variables(v) for _k, p, v in datos)) - {x}
+    if any(x in mvexpr_walk.variables(p) | mvexpr_walk.variables(v) for _k, p, v in datos) or letras_sueltas and orden != 1:
         raise C.error("BAD_INPUT", f"solo puede aparecer {x}, y los datos con números")
+    if letras_sueltas and len(datos) == 1 and datos[0][0] == 0:
+        return _con_constante(derivada, x, datos[0][1], datos[0][2], sorted(letras_sueltas), trace)
     if len(datos) != orden or any(not 0 <= k < orden for k, _p0, _v0 in datos):
         raise C.error("BAD_INPUT", f"hay que integrar {orden} {'vez' if orden == 1 else 'veces'}: {'hace falta 1 dato' if orden == 1 else f'hacen falta {orden} datos'} de f" + (" o de sus derivadas anteriores" if orden > 1 else ""))
     trace.metodo("primitiva.con_datos", "Se integra, se suma una constante cada vez y los datos dicen cuánto vale", why="todas las funciones con la misma derivada se diferencian en una constante")

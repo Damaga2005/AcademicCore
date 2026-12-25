@@ -95,9 +95,22 @@ def _con(suma: A.Expr, d: A.Expr, x: str, cortes: list[A.Expr], area: A.Expr, qu
     return out
 
 
+def otro_extremo(f: A.Expr, g: A.Expr, x: str, recta: str, trace: Trace) -> dict[str, str]:
+    """Con una sola recta vertical, el recinto se cierra donde se cortan las curvas; tiene que haber un único corte fuera de la recta."""
+    v = _valor(mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(recta)), {})
+    if v is None:
+        raise C.error("BAD_INPUT", "di entre qué valores va")
+    cortes = [(q, w) for q in _cortes(cuasipolinomios.limpio(A.Sub(f, g)), x) if (w := _valor(q, {})) is not None and abs(w - v) > 1e-9]
+    if len(cortes) != 1:
+        raise C.error("BAD_INPUT", f"con {x} = {recta} y {len(cortes)} cortes no se sabe qué recinto es: di entre qué valores va")
+    q, w = cortes[0]
+    trace.regla("area.corte", f"Las curvas se cortan en {x} = {_p(q)}: ahí se cierra el recinto")
+    return {"a": _t(q), "b": recta} if w < v else {"a": recta, "b": _t(q)}
+
+
 def _cerca(a: A.Expr, b: A.Expr, en: dict[str, float]) -> bool:
     v, w = _valor(a, en), _valor(b, en)
     return v is None and w is None or v is not None and w is not None and abs(v - w) < 1e-8 * (1 + abs(v))
 
 
-__all__ = ["halla"]
+__all__ = ["halla", "otro_extremo"]

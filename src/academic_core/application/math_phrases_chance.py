@@ -13,6 +13,7 @@ from fractions import Fraction
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import Guess
 from academic_core.application.math_phrases_samples import packs, rightly
+from academic_core.application.math_phrases_several_groups import several_groups
 from academic_core.application.math_phrases_tree import machines, two_groups
 from academic_core.application.math_phrases_words import ASK, content, num, stem
 
@@ -85,6 +86,7 @@ def _law_guess(dist: str, pars: dict, event: str, why: str) -> list[Guess]:
 
 # -- normal y exponencial
 def _continuous(t: str) -> list[Guess]:
+    t = re.sub(r"\b(?:aprueba[ns]?|se aprueba|aprobar) con (?:un |una nota de )?(\d+(?:[.,]\d+)?)\b", r"mas de \1", t)      # en una continua, «5 o más» y «más de 5» son lo mismo
     is_normal = "normal" in t or re.search(r"\bn\s*\(\s*[-\d]", t)
     if not is_normal and "exponencial" not in t or "aproxima" in t:
         return []
@@ -108,6 +110,8 @@ def _continuous(t: str) -> list[Guess]:
             pars, used = {"lambda": f"1/({num(m[1])})" if "/" in m[1] or "," in m[1] or "." in m[1] else f"1/{m[1]}"}, 1
         elif m := re.search(rf"\b(?:parametro|lambda|tasa|λ)\s*(?:de |es |igual a |= ?)*({_V})", data):
             pars, used = {"lambda": num(m[1])}, 1
+        elif m := re.search(r"\b(?:tiempo|duracion|vida|espera)(?: util| de [a-z]+)* medi[oa](?: de [a-z ]+?)?(?: es| =)? ?(?:de )?(\d+)\b", data):      # «el tiempo medio de espera es 5 minutos»
+            pars, used = {"lambda": f"1/{m[1]}"}, 1
         why = "Una exponencial, con λ = 1 entre la media"
     if not pars or len(re.findall(_V, data)) != used:
         return _level(whole) if is_normal else []
@@ -409,7 +413,7 @@ def _card(t: str) -> list[Guess]:
 
 
 # -- Bayes con palabras
-_READERS = (rightly, packs, _urn, _card, _dice, _coins, machines, two_groups, _continuous, _poisson, _binomial)
+_READERS = (rightly, packs, _urn, _card, _dice, _coins, machines, two_groups, several_groups, _continuous, _poisson, _binomial)
 
 
 _EACH = {"veinte": 20, "cien": 100, "mil": 1000}

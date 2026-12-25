@@ -23,6 +23,7 @@ def pretty(text: str) -> str:
     t = re.sub(r"(?<=[\w)\]⁰-⁹²³¹])\s?\*\s?(?=[\w(\[])", "·", t)
     for word, sign in (("pi", "π"), ("oo", "∞"), ("inf", "∞"), ("sqrt", "√"), ("theta", "θ"), ("lambda", "λ"), ("alpha", "α")):
         t = re.sub(rf"(?<![A-Za-zÀ-ÿ]){word}(?![A-Za-zÀ-ÿ])", sign, t)
+    t = re.sub(r"(?<![A-Za-zÀ-ÿ])raiz\(((?:[^(),]|\([^()]*\))+), ([34])\)", lambda m: {"3": "∛", "4": "∜"}[m[2]] + (m[1] if re.fullmatch(r"\d+|[a-zπ]", m[1]) else f"({m[1]})"), t)
     return t.replace("<=", "≤").replace(">=", "≥")
 
 

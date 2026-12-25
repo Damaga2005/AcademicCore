@@ -10,7 +10,7 @@ from academic_core.application.math_phrases_base import Guess
 
 _NAMED = re.compile(r"([A-Z])\s*=\s*(\[\s*\[.*?\]\s*\]|\[[^\[\]]*\]|\\begin\{[bpv]?matrix\}.*?\\end\{[bpv]?matrix\})", re.DOTALL)
 #: palabras que acompañan a las matrices o a la petición sin cambiarla
-_AROUND = (r"\b(?:dad[oa]s?|sean?|siendo|donde|con|si|consider(?:a|amos|ese)|las?|los|el|del?|matri(?:z|ces)|calcul(?:a|ar)|hall(?:a|ar)|obten(?:er)?|determina(?:r)?|encuentra|efectua|haz|resuelve|resolver|resuelva|despeja(?:r)?|ecuacion(?:es)?|matricial(?:es)?|"
+_AROUND = (r"\b(?:dad[oa]s?|sean?|siendo|donde|con|si|consider(?:a|amos|ese|e|en)|en|siguientes|las?|los|el|del?|matri(?:z|ces)|calcul(?:a|ar|e|en)|hall(?:a|ar|e|en)|obten(?:er|ga|gan)?|determin(?:a|ar|e|en)|encuentr(?:a|e|en)|efectua|haz|resuelve|resolver|resuelva|despeja(?:r)?|ecuacion(?:es)?|matricial(?:es)?|"
            r"valor(?:es)?|para|que|cual(?:es)?|se|cumpla|cumple|verifica|verifique|satisfac[ea]|satisfaga|tal(?:es)?|una?|sea|es|son|parametro|real(?:es)?|numero|y|identidad|tenga|tiene|sabiendo|siguiente|igualdad)\b")
 _KINDS = ((r"\bdiagonal\b", "diagonal"), (r"\bantisimetrica\b", "antisimetrica"), (r"\bsimetrica\b", "simetrica"), (r"\bno\s+(?:\w+\s+)?(?:invers(?:a|ible)|invertible|regular)\b|\bsingular\b", "singular"),
           (r"\binvers(?:a|ible)\b|\binvertible\b|\bregular\b", "invertible"), (r"\bortogonal\b", "ortogonal"), (r"\bnula\b", "nula"))
@@ -36,6 +36,10 @@ def named_matrices(text: str) -> list[Guess]:
     matrices = "; ".join(f"{m[1]} = {_rows(m[2])}" for m in named)
     names = {m[1] for m in named}
     rest = _NAMED.sub(" ", text)
+    for m in re.finditer(r"\b(?:siendo|donde|con|y|sea)\s+(?P<n>[A-HJ-SU-WYZ])\s*=\s*(?P<f>(?=[^\s=,.;]*[A-Z])[-+*/·()\dA-Zᵗᵀ²³⁻¹^'′\s]+?)\s*(?=[,.;?]|$|\s[a-zñ]{2,})", rest):      # «siendo C = 2(A⁻¹)ᵗ»: se pone en su sitio
+        if m["n"] not in names and set(re.findall(r"[A-Z]", re.sub(r"\^\(?T\)?", "", m["f"]))) <= names | {"I"} and m["n"] not in m["f"]:
+            out = rest[:m.start()] + " " + rest[m.end():]
+            return named_matrices(re.sub(rf"(?<![A-Za-z]){m['n']}(?![a-z])", f"({m['f'].strip()})", out) + " " + " ".join(q[0] for q in named)) if re.search(rf"(?<![A-Za-z]){m['n']}(?![a-z])", out) else []
     low = plain(rest)
     if len(low) != len(rest):
         rest = low = plain(rest)
@@ -69,7 +73,7 @@ def named_matrices(text: str) -> list[Guess]:
         return [Guess("lineal", {"calculo": "para_que", "expr": formula, **({"propiedad": kind} if kind else {}), "matrices": matrices}, "Si lo cumple o no")]
     if kind or "=" in formula:
         return []
-    if det:
+    if det and not re.fullmatch(r"\|[^|]*\||det\(.*\)", formula):
         formula = f"det({formula})"
     return [Guess("lineal", {"calculo": "cuenta", "expr": formula, "matrices": matrices}, "Una cuenta con matrices")]
 

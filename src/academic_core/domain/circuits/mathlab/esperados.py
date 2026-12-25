@@ -147,6 +147,7 @@ ESPERADOS: dict[str, Esperado] = {
     "lineal": _txt("det = -2"),
     "matriz": _txt("[1, 2; 3, 4]", fuente="A·I = A"),
     "teorema_lineal": _txt("p(A) = 0"),
+    "programacion_lineal": _txt("12, en x = 4, y = 0", "0, en x = 0, y = 0", fuente="f(0,0) = 0, f(4,0) = 12, f(3,1) = 11, f(0,2) = 4"),
     "diferenciabilidad": _txt("diferenciable: no",
                               fuente="derivada direccional en (1,1)/√2 = 1/(2√2) ≠ ∇f·u = 0"),
     "racional": _txt("s + 1"),

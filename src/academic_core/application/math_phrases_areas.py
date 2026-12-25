@@ -25,8 +25,13 @@ def _area(g: dict) -> list[Guess]:
     for pattern in _LIMITS:
         if m := re.search(pattern, plain(text)):
             ends = text[m.start("a"):m.end("a")], text[m.start("b"):m.end("b")]
+            if ends[1][-1:] in ("]", ")") and ends[1].count(")") + ends[1].count("]") > ends[1].count("(") + ends[1].count("["):      # «[0, 3]»: el corchete no es del 3
+                ends = ends[0], ends[1][:-1]
             text = text[:m.start()]
             break
+    one = None
+    if ends is None and (m := re.search(rf"\s*(?:,|\by\b|\be\b)\s*(?:por )?{_LINE}(?P<b>{_END})\s*$", plain(text))):
+        one, text = text[m.start("b"):m.end("b")], text[:m.start()]
     pieces = []
     for piece in re.split(r"\s*,\s*(?:(?:y|e)\s+)?|\s+(?:y|e)\s+(?!=)(?=\S)", text):
         low = plain(piece)
@@ -38,8 +43,13 @@ def _area(g: dict) -> list[Guess]:
             return []
         pieces.append(body(piece))
     curves = [p for p in pieces if p != "0"]
-    if not 1 <= len(curves) <= 2 or len(pieces) > 2 or any("=" in c or not readable(c) or set(letters(c)) - {"x", *"abkmn"} for c in curves):
+    if not 1 <= len(curves) <= 2 or len(pieces) > 2 or any("=" in c or not readable(c) or set(letters(c)) - {"x", *"abkmnλμαβ"} for c in curves):
         return []
+    if one:
+        if len(pieces) != 2 or set("".join(letters("".join(curves)))) - {"x"}:
+            return []
+        f, h = pieces if pieces[0] != "0" else pieces[::-1]
+        return [Guess("aplicacion_integral", {"tipo": "area", "f": f, "g": h, "b": one}, "El área entre una curva y el eje, del corte a la recta" if h == "0" else "El área entre dos curvas, del corte a la recta")]
     if len(pieces) == 1 and not ends:                       # una curva sola no encierra nada
         return []
     entry: dict[str, object] = {"tipo": "area", "f": pieces[0], "g": pieces[1] if len(pieces) == 2 else "0"}
@@ -51,6 +61,25 @@ def _area(g: dict) -> list[Guess]:
     return [Guess("aplicacion_integral", entry, f"{why}, entre los puntos donde se cortan")]
 
 
-RULES = ((r"(?:calcula |halla |encuentra |determina )?(?:el )?area\s+(?P<t>.+)", _area),)
+def _polar(g: dict) -> list[Guess]:
+    """«área de la cardioide r = 1 + cos θ», «r² = 4·cos 2θ», entre dos ángulos o la curva entera."""
+    f = re.sub(r"(?<![\w])([a-z])(?=\()", r"\1*", body(g["f"]))      # «a(1 + cos θ)»: aquí a no es una función
+    x = next((v for v in ("θ", "φ", "t", "x") if v in letters(f)), "")
+    if not x and letters(f) or not x and not g.get("a"):
+        return []
+    if g.get("long"):
+        if g.get("sq"):
+            return []
+        return [Guess("aplicacion_integral", {"tipo": "longitud_polar", "f": f, "var": x or "θ"} | ({"a": body(g["a"]), "b": body(g["b"])} if g.get("a") else {}), "Lo que mide una curva en polares")]
+    entry = {"tipo": "area_polar_cuadrado" if g.get("sq") else "area_polar", "f": f, "var": x or "θ"}
+    if g.get("a"):
+        entry |= {"a": body(g["a"]), "b": body(g["b"])}
+    return [Guess("aplicacion_integral", entry, "El área que encierra una curva en polares: la mitad de la integral de r²")]
+
+
+_POLAR = r"(?:(?:la |el |una? )?(?:curva|cardioide|rosa(?: de \w+ petalos)?|lemniscata|limacon|caracol|circunferencia|espiral|region|grafica|recinto)(?: polar| en polares| limitad[ao] por| de ecuacion)? (?:de |en polares )?)"
+RULES = (
+    (rf"(?:(?:el )?area (?:encerrada |limitada |interior |que encierra |dentro )?|(?:la )?(?P<long>longitud|perimetro) )(?:por |a |de |del )?(?:arco de )?{_POLAR}*r(?P<sq> ?(?:²|\^2))?(?: ?\([θφtx]\))? ?= ?(?P<f>.+?)(?:,? (?:en|entre|desde|de|para) (?:[θφt] ?= ?)?(?P<a>[^\s,]+) (?:y|a|hasta) (?:[θφt] ?= ?)?(?P<b>[^\s,]+))?(?: en (?:coordenadas )?polares)?", _polar),
+(r"(?:calcula |halla |encuentra |determina )?(?:el )?area\s+(?P<t>.+)", _area),)
 
 __all__ = ["RULES"]

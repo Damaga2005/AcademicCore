@@ -218,6 +218,8 @@ def presentable(e: A.Expr) -> A.Expr:
         d = P.ordenado(P.scale(p, -1), ascendente=True)
         if not P.atoms_of(p) and not mvexpr_presentacion.text(d).startswith("-") and len(mvexpr_presentacion.text(d)) <= len(mvexpr_presentacion.text(e.arg.right)):
             return A.Div(e.arg.left, d)
+        if not P.atoms_of(p) and mvexpr_presentacion.text(e.arg.right).startswith("-") and not mvexpr_presentacion.text(sube := P.ordenado(p, ascendente=True)).startswith("-"):
+            return A.Neg(A.Div(e.arg.left, sube))            # −a/(−a² + 1) es −a/(1 − a²)
     return e
 
 

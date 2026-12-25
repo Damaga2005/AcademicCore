@@ -105,10 +105,22 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
             avisos.append(f"válido donde det = {mx.pretty(det)} ≠ 0")
 
         def sobre_det(x: mx.Expr) -> mx.Expr:               # b/(bc − ad) se dice −b/(ad − bc): todas con el determinante debajo
-            if not isinstance(x, mx.Div) or not mx.variables(det):
+            signo, q = (-1, x.arg) if isinstance(x, mx.Neg) else (1, x)
+            if not isinstance(q, mx.Div) or not mx.variables(det):
                 return x
             try:
-                return mx.Neg(mx.Div(x.left, det)) if not P.add(P.as_poly(x.right), P.as_poly(det), 1) else x
+                arriba = q.left
+                if isinstance(arriba, mx.Neg):
+                    signo, arriba = -signo, arriba.arg
+                abajo, d = P.as_poly(q.right), P.as_poly(det)
+                if not P.add(abajo, d, 1):
+                    signo = -signo
+                elif P.add(abajo, d, -1):
+                    return x
+                debajo = det
+                if mx.pretty(det).startswith("-") and not mx.pretty(sube := P.ordenado(d, ascendente=True)).startswith("-"):
+                    debajo = sube                            # 1 − a² y no −a² + 1
+                return mx.Div(arriba, debajo) if signo > 0 else mx.Neg(mx.Div(arriba, debajo))
             except Exception:  # noqa: BLE001
                 return x
         if calculo == "inversa":

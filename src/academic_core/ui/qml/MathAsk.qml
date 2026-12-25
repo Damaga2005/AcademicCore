@@ -67,7 +67,7 @@ AcCard {
                 visible: root.g.others.length > 0
                 width: parent.width
                 spacing: 6
-                AcText { text: "No, es otra:"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+                AcText { text: root.g.parts ? "Los demás apartados:" : "No, es otra:"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
                 Repeater { model: root.g.others; ToggleChip { required property var modelData; objectName: "mathOther:" + modelData.i; limit: said.width; text: modelData.text; onClicked: maths.other(modelData.i) } }
             }
         }

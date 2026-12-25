@@ -172,7 +172,8 @@
   ["Área entre los cortes", {"tipo": "area", "f": "x^3", "g": "x"}],
   ["Valor medio", {"tipo": "valor_medio", "f": "x^2", "a": "0", "b": "3"}],
   ["Valor eficaz", {"tipo": "valor_eficaz", "f": "A*sin(w*t)", "a": "0", "b": "2*pi/w", "var": "t"}],
-  ["Centro de masas", {"tipo": "centroide", "f": "x^2", "g": "0", "a": "0", "b": "1"}]
+  ["Centro de masas", {"tipo": "centroide", "f": "x^2", "g": "0", "a": "0", "b": "1"}],
+  ["En polares", {"tipo": "area_polar", "f": "1+2*cos(t)", "var": "t"}]
  ],
 "extremos_absolutos": [
   ["Ejemplo", {"expr": "x^2", "a": "-1", "b": "2"}]
@@ -475,8 +476,14 @@
 "trayectorias_ortogonales": [
   ["Ejemplo", {"ecuacion": "x^2 + y^2 = 2*c*x"}]
  ],
+"programacion_lineal": [
+  ["Máximo y mínimo", {"objetivo": "3*x+2*y", "restricciones": "x+y<=4; x+3*y<=6; x>=0; y>=0"}],
+  ["Solo la región", {"restricciones": "x<=6; 3*y-2*x<=10; 3*y>=2-2*x; x<=10-y; y>=x-6"}],
+  ["Con números enteros", {"objetivo": "5*x+4*y", "restricciones": "6*x+4*y<=24; x+2*y<=6; x,y>=0", "pide": "maximo", "enteros": true}]
+ ],
 "probabilidad": [
   ["Bayes", {"calculo": "bayes", "previas": {"A": "1/2", "B": "1/2"}, "verosimilitudes": {"A": "1/10", "B": "1/5"}}],
+  ["Varios sucesos", {"calculo": "sucesos", "datos": "P(C) = 0,5; P(A|C) = 0,6; P(A|no C) = 0,2", "pide": "A; C|A"}],
   ["Binomial", {"calculo": "binomial", "n": 10, "p": "1/2", "k": 3}],
   ["Permutaciones", {"calculo": "combinatoria", "tipo": "permutaciones", "n": 5}],
   ["Combinaciones", {"calculo": "combinatoria", "tipo": "combinaciones", "n": 5, "k": 2}],

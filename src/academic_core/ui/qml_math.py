@@ -256,8 +256,11 @@ class MathBridge(_Saved):
     @Slot()
     def accept(self) -> None:
         if self._guesses:
-            g = self._guesses[self._guess]
-            self._guesses, self._typed = [], ""
+            g = self._guesses.pop(self._guess)
+            if self._guesses and g.why.startswith("Apartado "):      # un enunciado con varias preguntas: queda el siguiente
+                self._guess = min(self._guess, len(self._guesses) - 1)
+            else:
+                self._guesses, self._typed, self._guess = [], "", 0
             self.guessed.emit()
             self._set(g.op, g.entry)
 
@@ -270,7 +273,7 @@ class MathBridge(_Saved):
     def guess(self) -> dict:
         g = self._guesses[self._guess] if self._guesses else None
         return {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "name": self._title(g.op, g.entry) if g else "", "why": g.why if g else "", "tex": E.statement(g.op, g.entry) if g else "", "text": pretty(E.write(g.entry) if isinstance(g.entry, str) else "") if g else "",
-                "others": [{"i": i, "text": self._title(o.op, o.entry)} for i, o in enumerate(self._guesses) if i != self._guess], "examples": list(D.EXAMPLES)}
+                "parts": bool(g) and g.why.startswith("Apartado "), "others": [{"i": i, "text": o.why if o.why.startswith("Apartado ") else self._title(o.op, o.entry)} for i, o in enumerate(self._guesses) if i != self._guess], "examples": list(D.EXAMPLES)}
 
     @staticmethod
     def _title(op: str, entry: object) -> str:
@@ -295,7 +298,7 @@ class MathBridge(_Saved):
     def ask(self) -> dict:
         i = K.block_of(self._op)
         rows = [e for _n, e in K.examples(self._op) if isinstance(e, dict) and e.get("calculo") == self._model.get("calculo")] if isinstance(self._model, dict) else []
-        fixed = {k for k in _KIND if len(K.examples(self._op)) > 1 and (k in ("calculo", "teorema") or len({str(e.get(k)) for e in rows}) > 1)}
+        fixed = {k for k in _KIND if len(K.examples(self._op)) > 1 and not (k == "objetivo" and self._op == "programacion_lineal") and (k in ("calculo", "teorema") or len({str(e.get(k)) for e in rows}) > 1)}
         return {"op": self._op, "name": K.name(self._op), "block": K.BLOCKS[i][0], "asText": self._as_text, "raw": self._raw, "variant": self._variant(), "variants": [n for n, _e in K.examples(self._op)] if len(K.examples(self._op)) > 1 else [],
                 "fields": [f for f in E.fields(self._model, self._texts, self._op) if f["key"] not in fixed]}
 
@@ -398,7 +401,11 @@ class MathBridge(_Saved):
         lo, hi = window(s.curves)
         xs = [x for _n, c, _y, _d in s.curves for x in c]
         low, high = limites_redondos([_dec(lo), _dec(hi)])
-        axes = Ejes(s.x or "x", s.y, x_min=_dec(min(xs)), x_max=_dec(max(xs) if max(xs) > min(xs) else min(xs) + 1), y_min=low, y_max=high)
+        left, right = min(xs), max(xs) if max(xs) > min(xs) else min(xs) + 1
+        if self._op == "programacion_lineal":                 # los vértices caen en el borde: sin margen salen cortados
+            gap, tall = 0.06 * (right - left), 0.06 * (hi - lo or 1)
+            left, right, (low, high) = left - gap, right + gap, limites_redondos([_dec(lo - tall), _dec(hi + tall)])
+        axes = Ejes(s.x or "x", s.y, x_min=_dec(left), x_max=_dec(right), y_min=low, y_max=high)
         out = []
         for i, (name, cx, cy, cuts) in enumerate(s.curves):
             for k, run in enumerate(pieces(cx, cy, set(cuts), float(low), float(high))):

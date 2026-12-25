@@ -195,6 +195,7 @@ MUESTRAS: dict[str, object] = {
     "lineal": {"calculo": "determinante", "matriz": [[1, 2], [3, 4]]},
     "matriz": {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[1, 0], [0, 1]]},
     "teorema_lineal": {"teorema": "cayley_hamilton", "matriz": [[1, 2], [3, 4]]},
+    "programacion_lineal": {"objetivo": "3*x+2*y", "restricciones": "x+y<=4; x+3*y<=6; x>=0; y>=0"},
     "diferenciabilidad": {"calculo": "punto", "expr": "x^2*y/(x^2+y^2)", "vars": ["x", "y"],
                           "punto": {"x": 0, "y": 0}, "valor": 0},
     "racional": {"expr": "(s^2-1)/(s-1)", "var": "s"},

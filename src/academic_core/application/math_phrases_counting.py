@@ -58,7 +58,21 @@ def _numbers(g: dict) -> list[Guess]:
     return [Guess("probabilidad", entry, "Contar números: cifras distintas" if apart else "Contar números: las cifras se pueden repetir")] if entry["largo"] <= 6 else []
 
 
+def _codes(g: dict) -> list[Guess]:
+    """Claves de cifras y letras: cada sitio se rellena por separado. Cuántas letras hay lo dice el enunciado (¿26?, ¿27?)."""
+    apart = re.search(r"\bsin (?:repet\w+|que se repitan)\b|\b(?:distint|diferent)[oae]s\b", plain(g["all"]))
+    k, m = _int(g["k"]), _int(g["m"]) if g.get("m") else 0
+    of = _int(g["of"]) if g.get("of") else 0
+    left = re.sub(r"\b(?:sin (?:repet\w+|que se repitan)|(?:cifras|letras)? ?(?:distint|diferent)[oae]s|si (?:no )?se pueden repetir|pudiendo(?:se)? repetir|(?:las )?(?:cifras|letras)|hay|existen|se|pueden|podemos|formar|hacer|y|e|pueden repetirse)\b|[¿?.,]", " ", plain(g["rest"])).strip()
+    if left or m and not of or k > 12 or m > 12 or apart and (k > 10 or m > of) or re.search(r"no se pueden repetir", plain(g["all"])):
+        return []
+    made = [*([str(10 - i) for i in range(k)] + [str(of - i) for i in range(m)])] if apart else [f"10^{k}", *([f"{of}^{m}"] if m else [])]
+    return [Guess("evaluar", "*".join(made), "Se multiplican las posibilidades de cada sitio: " + ("sin repetir" if apart else "las cifras y las letras se pueden repetir"))]
+
+
 RULES = (
+    (rf"(?P<all>(?:¿\s*)?(?:calcula |halla |di )?(?:cuant[oa]s )(?:claves|contrasenas|codigos|matriculas|placas)(?: distint[oa]s| diferentes)? (?:hay |existen |se pueden (?:formar|hacer) )?(?:de|con|que (?:tengan|tienen)) (?P<k>{_K}) (?:cifras|digitos|numeros)(?: distintas?| diferentes)?"
+     rf"(?:,? (?:y|seguid[oa]s de) (?P<m>{_K}) letras(?: distintas| diferentes)?,?(?: (?:elegidas |escogidas )?(?:de|entre)(?: las?| un alfabeto de| un total de)? (?P<of>\d+)(?: letras)?(?: posibles)?)?)?(?P<rest>.*))", _codes),
     (rf"{_WAYS} (?:sentar(?:se)?|colocar(?:se)?|ordenar)\s+(?:a )?(?P<n>{_K})\s+\w+\s+(?:en|alrededor de|en torno a)\s+(?:una )?mesa (?:redonda|circular)\??", _count("circulares", "Alrededor de una mesa redonda")),
     (rf"permutaciones circulares (?:de )?(?P<n>{_K})(?: elementos)?", _count("circulares", "Alrededor de una mesa redonda")),
     (rf"{_WAYS} (?:elegir(?:se)?|escoger|seleccionar|formar|hacer)\s+(?:un |una )?(?:comite|comision|grupo|equipo|delegacion|pareja)s?\s+(?:de )?(?P<k>{_K})\s*\w*\s+(?:de|entre|con|de entre)\s+(?:un (?:grupo|total) de )?(?P<n>{_K})(?: \w+)?\??", _count("combinaciones", "Las maneras de elegir, sin que importe el orden")),

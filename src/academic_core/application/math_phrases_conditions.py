@@ -104,7 +104,7 @@ def _from_derivative(g: dict) -> list[Guess]:
 
 def _through(g: dict) -> list[Guess]:
     f = body(g["f"])
-    return [Guess("primitiva", {"expr": f, "var": var(f), "datos": f"F({g['a'].strip()}) = {g['b'].strip()}"}, "La primitiva que pasa por un punto")] if len(letters(f)) <= 1 else []
+    return [Guess("primitiva", {"expr": f, "var": "x" if "x" in letters(f) else var(f), "datos": f"F({g['a'].strip()}) = {g['b'].strip()}"}, "La primitiva que pasa por un punto")] if len(letters(f)) <= 1 or "x" in letters(f) else []
 
 
 def _only_root(g: dict) -> list[Guess]:
@@ -123,6 +123,8 @@ _SLOPES = (r"horizontal", r"pendiente\s+(?:igual a\s+)?(?P<m>[^\s=]+)", r"(?P<ho
 _POINT_FIRST = r"(?:(?:halla|calcula|encuentra|determina|di|cuales son)\s+)?(?:los |en (?:que|cuales) |el )?puntos?\s+(?:en (?:los |el )?(?:que|cual|cuales)|donde)?\s*(?:la )?(?:recta )?tangente a (?:la )?(?:curva |grafica (?:de )?|funcion |parabola )*(?P<f>(?:[a-z]\([a-z]\)\s*=|y\s*=)?\s*[^=]+?)\s+(?:es|sea|tiene|tenga)\s+"
 _ALWAYS = r"(?:sea |dada |si )?(?:la )?(?:funcion |curva )?(?P<f>[a-z]\s*\(\s*x\s*\)\s*=\s*[^=.;¿?]+?)\s*[.;,]\s*(?:¿\s*)?(?:es (?:cierto|verdad) que |justifica (?:que |si )|comprueba (?:que |si ))?para (?:cualquier|todo) (?:valor de )?(?P<k>[a-z]) (?:existe|hay|se puede encontrar) (?:alguna |una )?(?:recta )?tangente a la (?:grafica|curva)(?: de)?(?: la)?(?: funcion)?(?: [a-z]\s*\(\s*x\s*\))? (?:que (?:sea|es) )?(?P<how>paralela|perpendicular) a (?:la )?(?:recta )?(?P<line>y\s*=\s*[^=?]+?)\s*\??(?:\s*\.?\s*(?:justifi\w+|razon\w+)(?: (?:la|tu|su) respuesta)?)?\.?"
 _DER = r"(?P<n>[a-z])(?P<p>['′]{1,3}|″)\(\s*(?P<v>[a-z])\s*\)\s*=\s*(?P<f>[^=]+?)"
+_SUCH = r"(?:que (?:cumpl[ae]|verifi(?:ca|que)|satisfa(?:ce|ga))(?: que)?|tal que|con|sabiendo que|si)"
+_AT_POINT = r"[a-z]\s*\(\s*(?P<a>[^()=]+)\s*\)\s*=\s*(?P<b>[^\s=]+)"
 RULES = (
     (rf"{_HEADS}{_F}\s*,?\s+{_START}(?P<c>.+)", _with_conditions),
     (rf"(?:sea |si |dada )?{_F}\s*[,;.]\s*(?:(?:halla|calcula|encuentra|determina)\s+)?(?:los |el )?(?:valor(?:es)? )?(?:de )?(?P<k>[a-z](?:\s*(?:,|y|e)\s*[a-z])*)\s+(?:para que|si|sabiendo que|tal(?:es)? que)\s+(?P<c>.+)", _with_conditions),
@@ -135,6 +137,8 @@ RULES = (
     (rf"{_DER}\s*(?:,|;|\sy\s)\s*(?P<d>.+)", _from_derivative),
     (r"(?:(?:halla|calcula|encuentra|determina)\s+)?(?:la |una )?(?:primitiva|integral)\s+(?:de )?(?P<f>[^=]*?(?:[a-z]\([a-z]\)\s*=\s*)?[^=]+?)\s*,?\s+(?:cuya grafica |que |tal que )+(?:pas[ae] por)\s+(?:el )?(?:punto )?\(\s*(?P<a>[^(),;]+)\s*[,;]\s*(?P<b>[^(),;]+)\s*\)", _through),
     (r"(?:(?:halla|calcula|encuentra|determina)\s+)?(?:la |una )?(?:primitiva)\s+(?:de )?(?P<f>[^=]+?)\s*,?\s+(?:que )(?:valga|vale|se anula|se anule)\s*(?P<b>[^\s]+)?\s+(?:en|para|cuando)\s+(?:x\s*=\s*)?(?P<a>[^\s]+)", lambda g: _through({**g, "b": g.get("b") or "0"})),
+    (rf"(?:[a-z]\(\s*[a-z]\s*\)\s*,\s*)?(?:la |una )?primitiva\s+(?:[a-z]\(\s*[a-z]\s*\)\s*)?(?:de )?(?P<f>[^=]+?)\s*,?\s+{_SUCH}\s+{_AT_POINT}", _through),
+    (rf"(?:la |una )?primitiva\s+(?:[a-z]\(\s*[a-z]\s*\)\s*)?{_SUCH}\s+{_AT_POINT}\s+de\s+(?P<f>[^=]+)", _through),
     (r"(?:demuestra|prueba|comprueba|justifica|razona|ver|demostrar)\s+que\s+(?:la )?(?:ecuacion |funcion |polinomio )?(?P<f>[^<>]+?)\s+(?:tiene|posee|se anula en|corta al eje x en)\s+(?:exactamente |solo |solamente )?(?:una|un)\s+(?:sola |unica |unico |solo )?(?:solucion|raiz|punto)(?: (?:real|unica|unico))*", _only_root),
     (r"(?:cuantas (?:soluciones|raices)(?: reales)? (?:tiene|hay en)|(?:el )?numero de (?:soluciones|raices)(?: reales)? (?:de|que tiene))\s+(?:la )?(?:ecuacion |funcion |polinomio )?(?P<f>[^<>]+=[^<>=]+?)", _only_root),
 )

@@ -375,10 +375,14 @@ def puntos_criticos(f: mx.Expr, vars: list[str],
     try:
         sols = S.resolver(grad, list(vars), trace)
     except UnsupportedError as exc:
-        if "no es polinómico" not in str(exc) or not any(
-                isinstance(n, mx.Call) and n.name in ("sin", "cos") for n in _nodos_mv(f)):
+        if "no es polinómico" not in str(exc):
             raise
-        return _criticos_trigonometricos(f, list(vars), grad, trace)
+        if (fracciones := [_fraccion(g) for g in grad]) and all(q is not None for q in fracciones):
+            sols = _sin_denominadores(fracciones, list(vars), trace)
+        elif any(isinstance(n, mx.Call) and n.name in ("sin", "cos") for n in _nodos_mv(f)):
+            return _criticos_trigonometricos(f, list(vars), grad, trace)
+        else:
+            raise
     if not sols:
         trace.regla("mv.criticos", "∇f = 0 no tiene solución real: sin puntos críticos")
         return []
@@ -391,6 +395,54 @@ def puntos_criticos(f: mx.Expr, vars: list[str],
     return out
 
 
+def _fraccion(e: mx.Expr) -> tuple[dict, dict] | None:
+    """(arriba, abajo), dos polinomios, de una expresión con divisiones; None si hay algo más que cuentas."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as Pm
+
+    if isinstance(e, mx.Num):
+        return Pm.const(e.value), Pm.const(1)
+    if isinstance(e, mx.Sym):
+        return Pm.variable(e.name), Pm.const(1)
+    if isinstance(e, mx.Neg):
+        return None if (q := _fraccion(e.arg)) is None else (Pm.scale(q[0], -1), q[1])
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        a, b = _fraccion(e.left), _fraccion(e.right)
+        if a is None or b is None:
+            return None
+        if isinstance(e, mx.Mul):
+            return Pm.mul(a[0], b[0]), Pm.mul(a[1], b[1])
+        if isinstance(e, mx.Div):
+            return None if Pm.is_zero(b[0]) else (Pm.mul(a[0], b[1]), Pm.mul(a[1], b[0]))
+        if a[1] == b[1]:
+            return Pm.add(a[0], b[0], 1 if isinstance(e, mx.Add) else -1), a[1]
+        return Pm.add(Pm.mul(a[0], b[1]), Pm.mul(b[0], a[1]), 1 if isinstance(e, mx.Add) else -1), Pm.mul(a[1], b[1])
+    if isinstance(e, mx.Pow) and isinstance(e.exponent, mx.Num) and Fraction(e.exponent.value).denominator == 1 and abs(e.exponent.value) <= 8:
+        n, q = int(e.exponent.value), _fraccion(e.base)
+        if q is None or n < 0 and Pm.is_zero(q[0]):
+            return None
+        arriba, abajo = (q if n >= 0 else q[::-1])
+        a, b = Pm.const(1), Pm.const(1)
+        for _ in range(abs(n)):
+            a, b = Pm.mul(a, arriba), Pm.mul(b, abajo)
+        return a, b
+    return None
+
+
+def _sin_denominadores(fracciones: list, vars: list[str], trace: Trace) -> list[dict]:
+    """El gradiente es 0 donde lo es cada numerador y no lo es ningún denominador."""
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales as ev
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as Pm
+    from academic_core.domain.circuits.mathlab import sistemas as S
+
+    arriba = [Pm.to_expr(n) for n, _d in fracciones]
+    abajo = [Pm.to_expr(d) for _n, d in fracciones]
+    trace.regla("mv.denominadores", "Se quitan los denominadores: " + "; ".join(f"{mx.text(n)} = 0" for n in arriba), why="una fracción es 0 cuando lo es lo de arriba y lo de abajo no")
+    out = []
+    for s in S.resolver(arriba, vars, trace):
+        en = {v: float(ev.valor_real(c, {}) if isinstance(c := _coord(q), mx.Expr) else c) for v, q in s.items()}
+        if all(abs(ev.valor_real(d, en) or 0.0) > 1e-9 for d in abajo):
+            out.append(s)
+    return out
 
 
 def _lineal_entera(e: mx.Expr, vars: list[str]) -> dict[str, int] | None:

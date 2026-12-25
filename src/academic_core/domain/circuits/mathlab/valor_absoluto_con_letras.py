@@ -49,8 +49,12 @@ def resuelve(f: A.Expr, x: str, trace: Trace) -> tuple[dict[str, str], list[A.Ex
         dentro = P.as_poly(barra.args[0])
     except AcademicCoreError:
         return None
-    if any(P.mono_exp(m, x) for m in fuera) or (kr := _coef(fuera, _W)) is None or (mn := _coef(dentro, x)) is None:
+    if (kr := _coef(fuera, _W)) is None:
         return None
+    if any(P.mono_exp(m, x) for m in fuera) or (mn := _coef(dentro, x)) is None:
+        from academic_core.domain.circuits.mathlab import valor_absoluto_con_x_fuera
+
+        return valor_absoluto_con_x_fuera.resuelve(barra, *kr, f, x, trace)
     (k, r), (m, n) = kr, mn
     menos_r = P.scale(r, -1)
     q = _entre(menos_r, k)

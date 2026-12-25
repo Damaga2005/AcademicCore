@@ -21,11 +21,18 @@ from academic_core.application.math_phrases_counting import RULES as _COUNTING
 from academic_core.application.math_phrases_curves import RULES as _CURVES
 from academic_core.application.math_phrases_discrete import RULES as _DISCRETE
 from academic_core.application.math_phrases_everyday import RULES as _EVERYDAY
+from academic_core.application.math_phrases_estimates import RULES as _ESTIMATES
 from academic_core.application.math_phrases_events import RULES as _EVENTS
 from academic_core.application.math_phrases_everyday import put_inside
 from academic_core.application.math_phrases_figures import RULES as _FIGURES
 from academic_core.application.math_phrases_letter_so_that import RULES as _SO_THAT
+from academic_core.application.math_phrases_many_events import LATE as _LATE_EVENTS
+from academic_core.application.math_phrases_many_events import RULES as _MANY_EVENTS
 from academic_core.application.math_phrases_points import RULES as _POINTS
+from academic_core.application.math_phrases_people import RULES as _PEOPLE
+from academic_core.application.math_phrases_production import RULES as _PRODUCTION
+from academic_core.application.math_phrases_programming import RULES as _PROGRAMMING
+from academic_core.application.math_phrases_told_problems import RULES as _TOLD
 from academic_core.application.math_phrases_triangles import RULES as _TRIANGLES
 from academic_core.application.math_phrases_geometry import RULES as _GEOMETRY
 from academic_core.application.math_phrases_lines import RULES as _LINES
@@ -362,7 +369,7 @@ def _gradient_at(g: dict) -> list[Guess]:
     at.pop("z", None) if "z" not in names else None
     if len(names) < len(_letters(f)):                        # con datos en letras, sin el plano tangente
         return [Guess("gradiente", {"expr": f, "vars": names}, "Un gradiente")]
-    return [Guess("gradiente", {"expr": f, "punto": at}, "El gradiente en un punto" + (", con su plano tangente" if len(at) == 2 else ""))]
+    return [Guess("gradiente", {"expr": f, "punto": at} | ({"pide": "Plano tangente"} if len(at) == 2 and plain(g.get("what") or "").startswith("plano") else {}), "El gradiente en un punto" + (", con su plano tangente" if len(at) == 2 else ""))]
 
 
 def _form(which: str, why: str):
@@ -434,12 +441,12 @@ def _series(g: dict) -> list[Guess]:
 
 
 _X = r"(?:[a-z]\s*=\s*)?"
-_FROM = rf"(?:,?\s*(?:de|desde|entre|en)\s+(?:(?P<xv>[a-z])\s*=\s*)?[\[(]?(?P<a>[^\s,\[\]]+)\s*(?:a|hasta|y|e|,)\s*{_X}(?P<b>[^\s,\[\]]+?)[\])]?)"
+_FROM = rf"(?:,?\s*(?:de|desde|entre|en(?: el intervalo)?)\s+(?:(?P<xv>[a-z])\s*=\s*)?[\[(]?(?P<a>[^\s,\[\]]+)\s*(?:a|hasta|y|e|,)\s*{_X}(?P<b>[^\s,\[\]]+?)[\])]?)"
 _NAMED = r"(?:maximos?|minimos?|extremos?)(?:\s+(?:y|o|absolutos?|relativos?|locales|maximos?|minimos?))*"
 _SIGMA = r"(?:sum|∑|Σ|la suma|suma)"
 _EACH = r"(?:de |del |para |entre )*"
 _RULES = [(re.compile(p), b) for p, b in (
-    *_COMPLEX, *_SO_THAT, *_POINTS, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
+    *_COMPLEX, *_PROGRAMMING, *_PRODUCTION, *_PEOPLE, *_MANY_EVENTS, *_SO_THAT, *_POINTS, *_TOLD, *_CONDITIONS, *_THINGS, *_MEASURES, *_COUNTING, *_LETTER, *_AREAS, *_LINES, *_EVENTS, *_EVERYDAY, *_TRIANGLES,
     *_CURVES,
     *_DISCRETE,
     *_GEOMETRY,
@@ -447,7 +454,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     *_NUMBERS,
     (rf"(?:{_NAMED}|puntos criticos|extremos condicionados|maximiza(?:r)?|minimiza(?:r)?|optimiza(?:r)?|(?:multiplicadores de )?lagrange)\s+(?:de |del |para )?{_CURVE}(?P<f>.+?),?\s+(?:con la (?:condicion|restriccion|ligadura)(?: de)?(?: que)?|sujet[oa]s? a(?: que)?|con|si|restringid[oa] a|tal que)\s+(?P<tie>[^=<>]+=[^=<>]+)", _bound_extrema),
     (rf"derivada direccional\s+(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})\s*,?\s*(?:en la direccion|segun|en direccion|hacia|con direccion|direccion)\s*(?:de |del |el )*(?:vector )?(?P<way>{_VEC})", _directional),
-    (rf"(?:gradiente|plano tangente)\s+(?:de |a |al |del )?(?:la )?(?:superficie |grafica )?(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})", _gradient_at),
+    (rf"(?P<what>gradiente|plano tangente)\s+(?:de |a |al |del )?(?:la )?(?:superficie |grafica )?(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})", _gradient_at),
     (r"(?:descompon(?:er)?|descomposicion|escribe|separa)?\s*(?:de )?(?:en )?(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)\s*(?:de |:)?\s*(?P<f>.+)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
     (r"(?:descompon(?:er)?|escribe|separa)\s+(?P<f>.+?)\s+(?:en |como )(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
     (r"(?:suma|resta|opera|calcula|junta)\s+(?:las fracciones\s+)?(?P<f>[^=,;∫]*/[^=,;∫]*)", lambda g: [Guess("simplificar", _body(g["f"]), "Una cuenta con fracciones")] if readable(g["f"]) and not re.search(r"\b(?:de|del|a|hasta|entre) ", g["f"]) and len(_letters(g["f"])) > 1 else []),
@@ -537,7 +544,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"lim(?:ite)?\s+(?:de )?(?P<f>.+?),?\s+(?:cuando|si|en)\s+\(\s*(?P<vars>[a-z]\s*,\s*[a-z])\s*\)\s*(?:→|tiende a|=)\s*\((?P<at>[^()]+)\)", _limit_two),
     (r"(?P<what>media|varianza|mediana|moda|cuartiles|desviacion(?: tipica| estandar| media)?|estadisticas?)(?:\s+(?:y|e|media|varianza|mediana|moda|desviacion|tipica))*\s+(?:de |de los datos )?:?\s*(?P<f>[-\d.,; ]+)", _data),
     *_WORD_EQUATIONS, *_CHANCE,
-    *_FIGURES,
+    *_ESTIMATES, *_LATE_EVENTS, *_FIGURES,
 )]
 _ASK = re.compile(r"^(?:(?:calcula|calcular|halla|hallar|encuentra|encontrar|obten|obtener|determina|determinar|dime|cual es|cuales son|cuanto (?:es|vale)|busca|escribe|da)\s+|(?:el|la|los|las)\s+)+")
 

@@ -156,7 +156,8 @@ def _desde_la_derivada(peticion: C.Peticion, f: expresiones_ast.Expr, var: str, 
             raise C.error("BAD_INPUT", f"no se entiende el dato «{d}»: vale «f(0) = 2» o «f'(1) = 3»")
         leidos.append((len(m[1]), _expr(m[2]), _expr(m[3])))
     F = valores_de_una_letra.desde_la_derivada(f, var, int(e_orden) if str(e_orden := peticion.entrada.get("orden") or 1).isdigit() else 1, leidos, trace)
-    return _finalizar(peticion, trace, {f"f({var})": mvexpr_presentacion.pretty(F)}, aproximado=None, sello=V.Seal(V.VERIFIED, "derivando la función y poniendo los datos", ""), grafica=_grafica_primitiva(f, F, var) if str(e_orden) == "1" else None)
+    casos = C.calcular(C.Peticion("primitiva", {"expr": mvexpr_presentacion.text(f), "var": var})).avisos if mvexpr_walk.variables(f) - {var} else ()      # «si λ ≠ 0»
+    return _finalizar(peticion, trace, {f"f({var})": mvexpr_presentacion.pretty(F)}, aproximado=None, avisos=casos, sello=V.Seal(V.VERIFIED, "derivando la función y poniendo los datos", ""), grafica=_grafica_primitiva(f, F, var) if str(e_orden) == "1" else None)
 
 
 def _grafica_area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a, b, n_puntos: int = 120) -> C.Graph | None:
@@ -239,11 +240,28 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
         letra = str(e.get("letra") or "a")
         sale = area_con_letra.halla(f, _expr(str(e.get("g") or "0")), var, _expr(str(e["valor"])), letra, trace, positiva=bool(e.get("positiva")))
         return _finalizar(peticion, trace, [f"{letra} = {t}" for t, _v in sale] or f"Ningún valor de {letra}", aproximado=sale[0][1] if len(sale) == 1 else None, sello=V.Seal(V.VERIFIED, "el área medida con cada valor" if sale else "la ecuación no tiene solución", ""))
+    if tipo == "longitud_polar":
+        from academic_core.domain.circuits.mathlab import area_en_polares
+
+        a_, b_ = (None if e.get(k) in (None, "") else _expr(str(e[k])) for k in ("a", "b"))
+        largo, v, avisos = area_en_polares.longitud(f, var, a_, b_, trace)
+        sello = V.Seal(V.VERIFIED, "sumando trocitos de curva", "") if largo is not None else V.Seal(V.NUMERIC_ONLY, "Simpson con 2880 trozos", "sin forma exacta")
+        return _finalizar(peticion, trace, {"Longitud": mvexpr_presentacion.pretty(largo) if largo is not None else f"≈ {v:.8g}".replace(".", ",")}, aproximado=v, avisos=avisos, sello=sello, grafica=area_en_polares.dibujo(f, var, a_, b_, False))
+    if tipo in ("area_polar", "area_polar_cuadrado"):           # {"tipo": "area_polar", "f": "1+cos(t)", "var": "t"}: r, o r² en el segundo
+        from academic_core.domain.circuits.mathlab import area_en_polares
+
+        a_, b_ = (None if e.get(k) in (None, "") else _expr(str(e[k])) for k in ("a", "b"))
+        area, v, avisos = area_en_polares.calcula(f, var, a_, b_, tipo.endswith("cuadrado"), trace)
+        return _finalizar(peticion, trace, {"Área": mvexpr_presentacion.pretty(area)}, aproximado=v, avisos=avisos, sello=V.Seal(V.VERIFIED, "midiendo hasta dónde llega la curva en cada dirección", ""), grafica=area_en_polares.dibujo(f, var, a_, b_, tipo.endswith("cuadrado")))
     if tipo in ("valor_medio", "valor_eficaz"):
         if (r := _valor_medio(peticion, f, var, _expr(str(e["a"])), _expr(str(e["b"])), tipo == "valor_eficaz")) is not None:
             return r
         if tipo == "valor_eficaz":
             raise C.unsupported("la integral del cuadrado de esa función no me sale exacta")
+    if tipo == "area" and (e.get("a") in (None, "")) != (e.get("b") in (None, "")):      # «y = ln x, y = 0 y x = e»: el otro extremo es el corte
+        from academic_core.domain.circuits.mathlab import area_con_letra
+
+        e = e | area_con_letra.otro_extremo(f, _expr(str(e.get("g") or "0")), var, str(e.get("a") or e.get("b")), trace)
     if tipo in ("area", "volumen", "longitud"):
         g_, (a_, b_) = _expr(str(e.get("g") or "0")), (None if e.get(k) in (None, "") else _expr(str(e[k])) for k in ("a", "b"))
         if set().union(*(mvexpr_walk.variables(v) for v in (f, g_, a_, b_) if v is not None)) - {var}:

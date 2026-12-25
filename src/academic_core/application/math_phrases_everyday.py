@@ -165,6 +165,9 @@ def _made(template: str, why: str):
 
 def _solve_between(g: dict) -> list[Guess]:
     f = body(re.sub(r"^(?:resuelve|soluciones de|resolver)\s+(?:la ecuaci[oó]n )?", "", g["f"], flags=re.IGNORECASE))
+    if g.get("deg") or "º" in g["a"] + g["b"] or "°" in g["a"] + g["b"]:
+        a, b = (re.sub(r"[º°]", "", g[k]) for k in "ab")
+        return [Guess("resolver", {"ecuacion": f, "var": var(f), "desde": f"{a}*pi/180", "hasta": f"{b}*pi/180"}, "Las soluciones entre esos grados; salen en radianes, y π son 180 grados")] if re.fullmatch(_N, a) and re.fullmatch(_N, b) else []
     return [Guess("resolver", {"ecuacion": f, "var": var(f), "desde": g["a"], "hasta": g["b"]}, "Las soluciones de una ecuación en un intervalo")]
 
 
@@ -213,7 +216,7 @@ RULES = (
     (rf"volumen del? (?:un )?cubo\s+(?:de |con )(?:lado|arista)\s+(?P<b>{_L})", _made("{b}^3", "El volumen de un cubo, el lado al cubo")),
     (rf"volumen del? (?:un )?(?:prisma|ortoedro|paralelepipedo|caja)\s+(?:de |con )(?:lados |aristas )?(?P<b>{_L})\s*(?:x|por|,)\s*(?P<c>{_L})\s*(?:x|por|,|y)\s*(?P<h>{_L})", _made("{b}*{c}*{h}", "El volumen, largo por ancho por alto")),
     (rf"volumen de (?:una )?piramide\s+(?:de |con )(?:area de la )?base\s+(?P<b>{_L})\s*(?:y|,)\s*(?:de )?altura\s+(?P<h>{_L})", _made("{b}*{h}/3", "El volumen de una pirámide: área de la base por altura entre 3")),
-    (r"(?P<f>[^=<>]+=[^=<>]+?)\s*,?\s+(?:entre|en|con x entre|para x entre|en el intervalo)\s+[\[(]?\s*(?P<a>[^,\[\] ]+)\s*(?:y|,|a)\s*(?P<b>[^,\[\] ]+?)\s*[\])]?", _solve_between),
+    (r"(?P<f>[^=<>]+=[^=<>]+?)\s*,?\s+(?:entre|en|con x entre|para x entre|en el intervalo)\s+[\[(]?\s*(?P<a>[^,\[\] ]+)\s*(?:y|,|a)\s*(?P<b>[^,\[\] ]+?)\s*[\])]?(?P<deg>\s*grados)?", _solve_between),
     (r"(?:el )?limite de (?:la )?sucesion\s+(?:de )?(?P<f>.+)", _sequence_limit),
     (rf"si\s+(?P<v>[a-z])\s*=\s*(?P<a>{_N})\s*,?\s*(?:cuanto (?:vale|es)|calcula|halla|cual es)\s+(?P<f>.+)", _value_at),
     (r"(?:la )?integral impropia\s+(?:de )?(?P<f>.+?)\s+(?:de|desde|entre)\s+(?P<a>\S+|menos infinito)\s+(?:a|hasta|y|e)\s+(?P<b>\S+|mas infinito)", _improper),

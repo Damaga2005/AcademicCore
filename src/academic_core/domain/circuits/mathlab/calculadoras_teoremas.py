@@ -175,6 +175,15 @@ def _por_tramos(peticion: C.Peticion, e: dict, var: str, parametros: list[str]) 
                 out[f"En {punto(u)}"] = f"por la izquierda {u.antes}, por la derecha {u.despues}, f = {u.valor}" + (f"; pendientes {u.derivadas[0]} y {u.derivadas[1]}" if u.derivadas[0] else "")
     if e.get("tangente_en") not in (None, "") and not parametros:
         out = {**_tangente_por_tramos(tramos, us, var, mvexpr_parser.parse(str(e["tangente_en"])), trace), **out}
+    if (pide := str(e.get("pide") or "")) and not parametros:
+        from academic_core.domain.circuits.mathlab import dominio_y_asintotas_a_trozos as DA
+
+        antes: dict[str, str] = {}
+        if "dominio" in pide:
+            antes["Dominio"] = DA.dominio(tramos, var, trace)
+        if "asintotas" in pide:
+            antes["Asíntotas"] = DA.asintotas(tramos, us, var, trace)
+        out = {**antes, **out}
     decimales = False
     if e.get("ceros") or e.get("bolzano"):
         from academic_core.domain.circuits.mathlab import ceros_a_trozos as CT

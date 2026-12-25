@@ -224,6 +224,9 @@ def _by_pieces(g: dict) -> list[Guess]:
     f, asks = g["f"], ""
     if m := re.match(r"\s*(?:las? |los? )?(?:raiz|raices|ceros?|puntos? de corte con el eje x)\s+de\s+(?:la funcion\s+)?", plain(f)):
         g, f = g | {"what": "raices"}, f[m.end():]
+    if m := re.match(r"\s*(?:(?:calcula|halla|determina|estudia|di|obten)\s+)?(?:el |las? |los )?(?P<w>dominio|asintotas?|continuidad|derivabilidad)(?: y (?:(?:el |las? )?)(?P<w2>dominio|asintotas?|continuidad|derivabilidad))?\s+(?:de |del? la funcion )", plain(f)):
+        g, f = g | {"what": f"{g.get('what') or ''} {m['w']} {m['w2'] or ''}"}, f[m.end():]
+    f = re.sub(r"^\s*(?:(?:sea|si|dada|dado|consider[ae]|para|con|se considera|tenemos)\s+)?(?:la )?(?:siguiente )?(?:funci[oó]n )?(?:real )?(?:de variable real )?(?:definida (?:por|como) )?:?\s*(?=[a-zA-Z]\s*\(\s*[a-z]\s*\)\s*=)", "", f, flags=re.IGNORECASE)
     f = re.sub(r"^\s*(?:sea |dada |considera )?(?:la )?funci[oó]n\s*:?\s*(?=[a-zA-Z]\s*\()", "", f, flags=re.IGNORECASE) if plain(f).startswith(("sea ", "dada ", "considera ", "funcion", "la funcion")) else f
     whole = re.search(r"\.\s+(?=(?:¿|(?:se pide|determin|calcul|hall|estudi|justifi|comprueb|comprob|di)\w*\b))", plain(f))
     if m := whole or re.search(r"\s*[.,;:]?\s*(?:¿|\b(?:es|sea|estudia|di|calcula|halla|determina|comprueba|cumple|verifica|se (?:cumple|verifica)|puede usarse|se puede (?:usar|aplicar)|donde|en que punto|prueba|demuestra|justifica|derivada|derivable|continuidad|derivabilidad|para que|cuanto|valor(?:es)?|(?:la )?(?:ecuacion de la )?recta tangente)\b)[^<>=≤≥]*(?:x\s*=\s*[^=,;<>]+)?$", plain(f)):       # «…, es continua», «…, halla a y b para que sea continua»
@@ -238,7 +241,7 @@ def _by_pieces(g: dict) -> list[Guess]:
     named = [w for w in re.findall(r"\b[a-z]\b", g.get("k") or "") if w != "y" or x != "x"]
     others = [v for v in letters(" , ".join(f for f, _c in parts)) if v != x]
     unknown = named or others
-    if any(v not in unknown for v in others):
+    if any(v not in unknown for v in others) or any(re.search(r"[a-zñ]{2,} [a-zñ]{2,}|\b(?:de|del|la|el|los|las)\b", plain(f)) for f, _c in parts):      # queda una palabra: no es una fórmula
         return []
     smooth = "derivable" in plain(g.get("what") or "")
     line = re.search(r"tangente\b.*?\b(?:en|para)\s+(?:el punto )?(?:de abscisa )?(?:[a-z]\s*=\s*)?(-?[\w/.]+)\s*[.?]?\s*$", asks)
@@ -259,6 +262,9 @@ def _by_pieces(g: dict) -> list[Guess]:
     if more:
         return [Guess("a_trozos", {"trozos": "; ".join(f"{f} en otro caso" if c == "resto" else f"{f} si {c}" for f, c in parts).replace("≤", "<=").replace("≥", ">="), "var": x, **({"parametros": unknown, "derivable": smooth} if unknown else {}), **more}, "Una función a trozos: dónde vale 0" if "bolzano" not in more else "El teorema de Bolzano en una función a trozos")]
     written = "; ".join(f"{f} en otro caso" if c == "resto" else f"{f} si {c}" for f, c in parts).replace("≤", "<=").replace("≥", ">=")
+    wanted = [k for k, p in (("dominio", r"\bdominio\b"), ("asintotas", r"\basintotas?\b")) if re.search(p, what)]
+    if wanted and not unknown:
+        return [Guess("a_trozos", {"trozos": written, "var": x, "pide": ", ".join(wanted)}, "Una función a trozos: " + " y ".join({"dominio": "su dominio", "asintotas": "sus asíntotas"}[k] for k in wanted))]
     return [Guess("a_trozos", {"trozos": written, "var": x, **({"parametros": unknown, "derivable": smooth} if unknown else {}), **({"tangente_en": line[1]} if line else {})}, "Una función a trozos: si es continua y derivable" if not unknown else "Los valores que hacen " + ("derivable" if smooth else "continua") + " una función a trozos")]
 
 

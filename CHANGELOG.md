@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-25 — Matemáticas: programación lineal, sucesos y enunciados completos de un examen, en la rama `ui/qml-base`
+
+- Programación lineal con dos incógnitas: región, vértices exactos, máximo y mínimo, soluciones enteras y dibujo (`programacion_lineal.py`). El óptimo se demuestra escribiéndolo como suma de restricciones. Avisa si la región es vacía o no tiene fin, si el óptimo es un segmento entero o si no se alcanza. Con tres incógnitas, no.
+- También contada: «una fábrica produce dos tipos de mesas, cada una necesita…», con el resultado por su nombre y en números enteros si se cuentan cosas (`math_phrases_production.py`). Entiende condiciones entre los dos productos («al menos el doble de sillas que de mesas»). Si aparece una que no se lee o sobra un número, no se propone nada.
+- «Sea f(x) = …. a) Halle… b) Calcule…»: se lee el enunciado y se resuelve cada apartado, uno tras otro (`math_phrases_statement.py`). Si una pregunta no se entiende, no se propone nada.
+- De dos a cuatro sucesos con los datos que haya, también condicionados o independientes entre sí (`sucesos_por_atomos.py`). Si faltan datos o se contradicen, se dice.
+- Probabilidad total y Bayes con tres grupos o más contados frase a frase. Intervalos y tamaños de muestra desde el texto de una encuesta.
+- Funciones a trozos: dominio y asíntotas (`dominio_y_asintotas_a_trozos.py`).
+- Área en polares: cardioides, rosas, lemniscatas, curvas con lazo y espirales, con su dibujo (`area_en_polares.py`). Mira hasta dónde llega la curva en cada dirección, para no contar dos veces lo que se recorre dos veces. Si pasa por el origen en un ángulo que no es una fracción de π, o la letra cambia la forma, dice que no.
+- Longitud de una curva en polares. Exacta en circunferencias, cardioides y espirales; si no, el número aproximado, y se dice.
+- `√(x + a) = x` y otras raíces con letras a los dos lados, con la condición de cada solución (`radical_con_letras.py`).
+- «Juan tiene 5 cromos más que Ana y entre los dos tienen 25», también con edades y tres personas (`math_phrases_people.py`). Claves y matrículas de cifras y letras, si se dice cuántas letras hay. «Eleva al cubo la matriz…».
+- Para qué valores de una letra es f′(a) positiva, negativa o un número dado (`derivada_en_un_punto.py`), y la primitiva que pasa por un punto cuando f lleva letras.
+- Matrices: «siendo C = 2(A⁻¹)ᵗ» se pone en su sitio.
+- Corregido: en dos preguntas seguidas («calcule P(B) y diga si son independientes») se contestaba solo la primera, sin avisar.
+- Corregido: `sen(−2/3·π)` y otros ángulos negativos se quedaban sin calcular, también dentro de una integral.
+- Corregido: el tamaño de la muestra no salía como resultado; «|A²B|» se calculaba dos veces como determinante; en «el intervalo [0, 3]» se colaba el corchete; estudiar `√x` a trozos fallaba en el borde del dominio.
+- PAU de Matemáticas Aplicadas a las CCSS II (UAM, modelo de 2025-2026): 17 apartados de 17 coinciden con la solución oficial (`test_mathlab_validacion_oficial_pau_madrid_ccss.py`). Es un solo examen.
+- Pruebas nuevas: `test_mathlab_programacion_lineal.py`, contra una malla de fuerza bruta, `test_mathlab_produccion_contada.py`, probando todas las cantidades, `test_mathlab_polares_personas_y_claves.py`, contando cuadros, `test_mathlab_radicales_y_longitud_polar.py`, buscando sin elevar al cuadrado y con una poligonal, y `test_mathlab_enunciados_con_funcion_y_sucesos.py`, contra repartos al azar conocidos y cuentas a mano, además de `test_mathlab_problemas_contados.py` y `test_mathlab_barras_y_criticos_por_escala.py`.
+
 ## 2026-12-25 — Matemáticas: problemas de examen con el enunciado entero, en la rama `ui/qml-base`
 
 - Sistemas en los que se cuentan cosas con nombre: puntos de un partido, entradas de cine, monedas, gallinas y conejos, aciertos y fallos (`math_phrases_counted_things.py`). La respuesta sale con su nombre. Si se cuenta con algo que el enunciado no dice (4 patas por conejo, ninguna pregunta en blanco) o no salen números enteros, se avisa junto al resultado.

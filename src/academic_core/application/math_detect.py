@@ -18,6 +18,7 @@ from academic_core.application.math_phrases_vectors import by_hand
 from academic_core.application.math_phrases_base import Guess, letters as _letters
 from academic_core.application.math_phrases_geometry import conic
 from academic_core.application.math_phrases_systems import ode_system
+from academic_core.application.math_phrases_statement import at_a_point, rewritten
 from academic_core.domain.circuits.mathlab import edo_datos_iniciales, mvexpr_parser, mvexpr_walk
 from academic_core.errors import AcademicCoreError
 
@@ -227,6 +228,9 @@ def _matrices(t: str, low: str) -> list[Guess]:
         if k in "Tt" and k != "":
             return [Guess("matriz", {"calculo": "transpuesta", "matriz": M}, "La traspuesta de una matriz")]
         return [Guess("lineal", {"calculo": "inversa", "matriz": M} if k == "-1" else {"calculo": "potencia", "matriz": M, "k": int(k) if k.startswith("-") else k}, "La inversa de una matriz" if k == "-1" else "La potencia de una matriz")]
+    if square and (said := re.fullmatch(r"(?:calcula |halla )?(?:la |eleva |el |potencia )*(?:(?:al |a la |a |elevada (?:al |a la |a ))?(?P<k>cuadrado|cubo|segunda|tercera|cuarta|quinta|sexta|septima|octava|novena|decima|\d+)(?: potencia)?(?: de)?(?: la)? ?)?(?:matriz )?·(?: ?(?:elevada )?(?:al |a la |a )(?P<k2>cuadrado|cubo|segunda|tercera|cuarta|quinta|sexta|septima|octava|novena|decima|\d+))?", plain(t[:found[0].start()] + "·" + t[found[0].end():]).strip())) and bool(said["k"]) != bool(said["k2"]):
+        k = said["k"] or said["k2"]
+        return [Guess("lineal", {"calculo": "potencia", "matriz": M, "n": int(k) if k.isdigit() else {"cuadrado": 2, "segunda": 2, "cubo": 3, "tercera": 3, "cuarta": 4, "quinta": 5, "sexta": 6, "septima": 7, "octava": 8, "novena": 9, "decima": 10}[k]}, "La potencia de una matriz")]
     if nth := re.search(r"potencia\s+(?:de orden )?([a-z]|\d+)(?:-esima|esima)?\s+de", low):
         return [Guess("lineal", {"calculo": "potencia", "matriz": M, "k": int(nth[1]) if nth[1].isdigit() else nth[1]}, "La potencia de una matriz")]
     all_ = [("lineal", "espectral", r"espectral", "La descomposición espectral", square), ("algebra", "caracteristico", r"caracteristic", "El polinomio característico", square), ("algebra", "autovectores", r"autovect|vectores propios", "Los autovectores de una matriz", square), ("lineal", "autovalores", r"autoval|valores propios|eig", "Los autovalores de una matriz", square), ("lineal", "inversa", r"inversa|\binv\b|\^\(?-1", "La inversa de una matriz", square), ("lineal", "rango", r"\brango|\brank", "El rango de una matriz", True), ("algebra", "diagonalizar", r"diagonaliz", "Diagonalizar una matriz", square),
@@ -310,6 +314,8 @@ _THOUSANDS = r"(?<![\w.,])[1-9]\d{0,2}\.\d{3}(?![\w.,])"
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
     found = [g for g in _detect(text) if g.op in ("matlab", "octave") or readable(g.entry.replace(";", " ") if g.op == "resolver_inequidad" and isinstance(g.entry, str) else g.entry)]
+    if (not found or re.search(r"\b[a-z]\s*\(\s*[a-z]\s*\)\s*=", text) and re.search(r"(?<![a-z])[fgh]\([a-z]\)", str(found[0].entry))) and (told := _statement(text)):
+        return told
     if found and found[0].op == "simplificar" and isinstance(found[0].entry, str) and re.search(_THOUSANDS, text):
         whole = re.sub(_THOUSANDS, lambda m: m[0].replace(".", ""), text)
         found[1:1] = [replace(g, why="El mismo problema, con el punto de los miles") for g in _detect(whole)[:1]]
@@ -317,6 +323,18 @@ def detect(text: str) -> list[Guess]:
         return found
     first = replace(found[0], why=f"{found[0].why}, con «log» como logaritmo neperiano")
     return [first, *(replace(g, why="El mismo problema, con «log» en base 10") for g in detect(ten)[:1]), *found[1:]]
+
+
+def _statement(text: str) -> list[Guess]:
+    """«Sea f(x) = …. Halle…»: cada pregunta, leída como una frase corta; si alguna no se entiende, ninguna."""
+    out = []
+    asks = rewritten(text)
+    for q in asks:
+        found = at_a_point(q) or detect(q) if "\0" not in q else at_a_point(q)
+        if not found:
+            return []
+        out.append(replace(found[0], why=f"{found[0].why}" if len(asks) == 1 else f"Apartado {'abcdefghij'[len(out) % 10]}: {found[0].why[:1].lower()}{found[0].why[1:]}"))
+    return out
 
 
 def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de escribirlo
