@@ -39,6 +39,7 @@ class ControlBridge(_Saved):
     def __init__(self, nav, parent=None) -> None:
         self._mode, self._texts, self._plot = C.MODES[0][0], {}, "gain"
         self._found = C.Study()
+        self._place = "loop"
         super().__init__(nav, parent)
 
     def _load(self, d: dict) -> None:
@@ -77,6 +78,7 @@ class ControlBridge(_Saved):
     def study_plant(self, g: str) -> None:
         """Otra pantalla deja aquí su planta, con un PI ajustado por margen de fase para empezar."""
         self._mode, self._texts = "tf", {"g": g, "kind": "PI", "tune": "margin", "pm": "60"}
+        self.go("loop")
         self._save()
 
     @Slot(str)
@@ -105,6 +107,19 @@ class ControlBridge(_Saved):
     def copyRecursion(self) -> None:  # noqa: N802
         if self._found.digital.get("recursion"):
             QGuiApplication.clipboard().setText(self._found.digital["recursion"])
+
+    placeChanged = Signal()
+
+    @Slot(str)
+    def go(self, place: str) -> None:
+        """«El lazo» o «Variables de estado»."""
+        if place != self._place and place in ("loop", "states"):
+            self._place = place
+            self.placeChanged.emit()
+
+    @Property(str, notify=placeChanged)
+    def place(self) -> str:
+        return self._place
 
     @Property("QVariant", constant=True)
     def modes(self) -> list[dict]:

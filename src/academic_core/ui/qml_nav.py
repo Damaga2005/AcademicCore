@@ -88,6 +88,7 @@ from .qml_settings import SettingsBridge
 from .qml_lab import LabBridge
 from .qml_sim import SimBridge
 from .qml_smith import SmithBridge
+from .qml_states import StatesBridge
 from .qml_transform import TransformBridge
 from .qml_subjects import CourseBridge, PlanBridge
 
@@ -469,6 +470,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("filters", FiltersBridge(nav, bench, widget))
     loop = ControlBridge(nav, widget)
     widget.rootContext().setContextProperty("loop", loop)
+    widget.rootContext().setContextProperty("statelab", StatesBridge(nav, widget))
     widget.rootContext().setContextProperty("converter", ConverterBridge(nav, loop, widget))
     widget.rootContext().setContextProperty("gum", BudgetBridge(nav, widget))
     widget.rootContext().setContextProperty("smith", SmithBridge(nav, bench, widget))

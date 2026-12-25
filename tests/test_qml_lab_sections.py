@@ -19,7 +19,7 @@ from academic_core.ui.lab_sections import sections  # noqa: E402
 
 ALL = sections()
 #: Dónde se lee lo que está puesto en cada puente, según el método con el que se pide.
-_NOW = {("logic", "go"): lambda b: b.place, ("logicregisters", "show"): lambda b: b.part, ("logicmemory", "go"): lambda b: b.ask["part"], ("logiccache", "go"): lambda b: b.ask["part"],
+_NOW = {("loop", "go"): lambda b: b.place, ("logic", "go"): lambda b: b.place, ("logicregisters", "show"): lambda b: b.part, ("logicmemory", "go"): lambda b: b.ask["part"], ("logiccache", "go"): lambda b: b.ask["part"],
         ("logicstates", "way"): lambda b: b.ask["way"], ("logicstates", "section"): lambda b: b.ask["section"], ("logicpower", "show"): lambda b: b.on, ("logiccross", "show"): lambda b: b.on,
         ("logicphases", "show"): lambda b: b.on, ("logicripple", "show"): lambda b: b.on, ("sim", "setKind"): lambda b: b.view["kind"], ("maths", "show"): lambda b: b._place, ("physics", "go"): lambda b: b._place,
         ("maths", "choose"): lambda b: b._op, ("physics", "choose"): lambda b: b._op, ("comms", "choose"): lambda b: b._mode, ("samples", "choose"): lambda b: b._mode}

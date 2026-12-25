@@ -561,7 +561,7 @@ Diferencias a propósito:
 
 Lo que falta:
 
-- Las secciones de Control, Medida, Alta frecuencia y Energía, que son una sola página. Las de los demás laboratorios sí se encuentran.
+- Las secciones de Medida, Alta frecuencia y Energía, que son una sola página. Las de los demás laboratorios sí se encuentran.
 - Un circuito abre la pestaña Circuitos de su proyecto. Los circuitos sin proyecto no salen.
 - Dentro de los documentos se busca la frase tal cual para dar la página; los PDF escaneados no llevan texto. Los documentos que no son de ninguna asignatura y las notas personales no salen: no tienen pantalla en QML.
 - Con otro diálogo abierto, Ctrl+K no hace nada.
@@ -806,7 +806,8 @@ Del motor, arreglado al conectarlo; **vale también para la app de widgets**: Ro
 
 Lo que falta:
 
-- **Espacio de estados, Kalman, identificación, no lineales y diseño digital directo**: están en la página de Control de los widgets, no aquí.
+- **Variables de estado** (2026-12-25): apartado propio (`StateBench.qml`), con una entrada, una salida y hasta 6 estados: controlabilidad, observabilidad, polos que no se mueven o no se ven, colocación de polos (también complejos), acción integral, LQR con Q diagonal, observador y respuesta. No hace sistemas discretos ni con varias entradas o salidas, ni filtro de Kalman. Comprobado con sistemas generados y numpy; **no hay exámenes oficiales resueltos** (regla 11 pendiente).
+- **Kalman, identificación, no lineales y diseño digital directo**: están en la página de Control de los widgets, no aquí.
 - El lazo no admite un retardo puro; solo se da cuánto aguanta.
 - No se trae H(s) desde Resolver, ni se dibujan asíntotas y puntos de ruptura del lugar.
 - El mando no se satura y no cuenta el tiempo de cálculo del micro.

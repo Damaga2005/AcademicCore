@@ -4612,3 +4612,14 @@ Casos OS99–OS103: ejemplos 2:9.5 y 2:9.6 (resistencia), 1:14.1 (fuerza sobre u
 Para que el motor resolviera cada enunciado sin cálculos previos del test se admiten tres formas de entrada nuevas: el hilo por su diámetro o la resistencia a la temperatura de referencia (`R0_Ohm`), la molécula diatómica por sus dos masas y distancia, y la presa vertical por la profundidad del agua. La sustitución desde `R0_Ohm` sale «solo numérico». Tolerancias: las del redondeo impreso (2 % en 2:9.5, que da la resistencia con dos cifras).
 
 Comprobado en local: 5.316 pruebas pasan, 1 omitida, 2 `xfail`; la puerta pasa. Sin CI ni Windows.
+
+# 9.436 El corrector entiende los nombres que se enseñan (2026-12-25)
+
+- `simbolos_nombres.con_nombres` deja a quien enseña el problema decir cómo llama a cada magnitud y en qué unidad la da. Con ello
+  `correccion_escrita` y `correccion_guiada` leen y escriben esos nombres. Sin ese bloque, nada cambia salvo lo que sigue.
+- `correccion_lectura` entiende «sen», «tg», «arctg», «raíz» y grados: «cos(30)» se prueba en radianes y en grados y vale el que explica
+  el número escrito.
+- Se avisa si el número es bueno pero la cuenta escrita da otro, y si se ha cambiado el seno por el coseno.
+- Medido sobre los ejemplos de las operaciones, escribiendo cada resultado como lo enseña la app: antes, 563 bien, 84 falsos errores
+  y 1626 sin entender; ahora, más del 99 % bien (`tests/test_physics_correct.py`). Es una medida de lectura, no de que corrija bien
+  cualquier error de un alumno.
