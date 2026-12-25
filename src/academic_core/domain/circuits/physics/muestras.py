@@ -1372,6 +1372,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "g": 9.8,
         "t": 1.0,
     },
+    "ecuacion_de_onda": {"sentido": "+x", "amplitud_m": 0.02, "frecuencia_hz": 50.0, "longitud_onda_m": 0.5, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012},
     "despeje_de_formulas": {"tema": "mrua", **ejemplo("mrua")},
     "calculadora_moviment_circular_mcu_mcua": {
         "theta0_deg": 0.0,

@@ -97,6 +97,7 @@ calculadora_ones_estacionaries_tubs:tub_obert_obert | tubo abierto; tubo armonic
 calculadora_ones_estacionaries_tubs:tub_obert_tancat | tubo cerrado; clarinete; tubo un extremo
 calculadora_ones_estacionaries_tubs:corda_tensada | cuerda tension -gira; cuerda masa vibra; cuerda tensa
 calculadora_ones_estacionaries_tubs:corda_fixa_fixa | cuerda extremos fijos; cuerda armonic; cuerda guitarra; onda estacionaria cuerda
+ecuacion_de_onda | ecuacion onda elongacion fase; expresion onda elongacion; ecuacion onda instante
 calculadora_ona_mecanica_corda | onda cuerda tension; onda cuerda amplitud; cuerda tensa onda
 batidos_ondas | batidos; pulsaciones frecuencias
 potencial_sistema_carregues_puntuals | dos cargas; cargas puntuales; tres cargas
@@ -228,6 +229,7 @@ class Taken:
     label: str
     text: str
     value: float
+    read: bool = False                                      # lo dice el enunciado, aunque no con ese texto seguido
 
 
 @dataclass(frozen=True)
@@ -257,6 +259,21 @@ class Reading:
 _NUMBER = re.compile(r"(?<![\w.,])([-−+]?\d+(?:[.,]\d+)?)(?:\s*(?:[·x×*]\s*10\s*\^?\s*([-−]?\d+|[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|[eE]([-+]?\d+)))?")
 _UP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺−", "0123456789-+-")
 _UNIT = re.compile(r"\s*([A-Za-zµμΩÅ°%][A-Za-záéíóúñµμΩÅ°%/·²³⁴⁻¹^0-9]*(?:/?\([^)]{1,14}\))?)")
+
+
+_ORDINAL = re.compile(r"(\d+(?:[.,]\d+)?)(\s?)º(?=(\s?[Cc]\b)?)")
+
+
+def degrees(text: str) -> str:
+    """Los grados escritos con la «º» del teclado («30º», «20 ºC») con su signo, «°». Lo demás («el 2º objeto») se deja como está."""
+    def sign(m: re.Match) -> str:
+        before = fold(text[max(0, m.start() - 70):m.start()]).rsplit(". ", 1)[-1]
+        turn = (m[3] or len(m[1]) > 1 or re.search(r"angul|inclin|incid|forma|\bgir|fase|refract|refrac|elevacion|peralte|pendiente|latitud|temperatura|desvi", before)
+                and re.search(r"(?:\b(?:de|a|en|es|son|mide|vale|forma|unos|y|hasta)|[=,(])\s*$", before))
+        return f"{m[1]}{m[2]}°" if turn else m[0]
+
+    text = _ORDINAL.sub(sign, text) if "º" in text else text
+    return re.sub(r"(?<=\d)(\s?)°\s+C\b", r"\1°C", text)                   # «30 ° C» es una temperatura, no un ángulo
 
 
 def _unit_at(text: str, at: int) -> tuple[str, int]:
@@ -289,7 +306,10 @@ _SHARED = re.compile(r"(?:\s*,\s*[-−]?\d+(?:[.,]\d+)?(?=\s*[,y]))*\s+(?:a|y|ha
 _PURE = ("rozamiento", "indice", "coeficiente", "restitucion", "n", "emisividad", "numero")
 
 
-_PI = re.compile(r"\s*·?\s*π([²³])?(?![\w])")
+_PI = re.compile(r"\s*·?\s*(?:π|pi\b)([²³])?(?![\w])(?:\s*/\s*(\d+)(?![\d.,]*\d))?")
+_AFTER_PI = re.compile(r"\s*[·x×*]\s*10(?:\^\s*\(?([-−]?\d+)\)?|([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+))")
+#: «π/2 rad/s» y «π rad»: un π sin número delante
+_BARE_PI = re.compile(r"(?<![\w·*π²³])(?<![·*] )(?:π|pi\b)(?![\w²³])(?:\s*/\s*(\d+)(?![\d.,]*\d))?")
 _LINK = re.compile(r"(?:^\s*|[ ·*]\s*|\s+)([A-Za-zµμΩ°]{1,4})(?:([⁻⁺]?[¹²³⁴])|\^?\(?([-−]?[1-4])\)?)?(?![\w⁻⁰¹²³⁴⁵⁶⁷⁸⁹])")
 
 
@@ -313,15 +333,20 @@ def _chain_at(text: str, at: int) -> tuple[str, int] | None:
 def amounts(text: str) -> list[Amount]:
     out: list[Amount] = []
     done = 0
-    for m in _NUMBER.finditer(text):
+    for m in sorted((*_NUMBER.finditer(text), *_BARE_PI.finditer(text)), key=lambda m: m.start()):
         if m.start() < done:
             continue
-        power = (m[2] or "").translate(_UP) or m[3] or ""
-        value, at = float(m[1].translate(_UP).replace(",", ".")) * 10.0 ** int(power or 0), m.end()
-        if not power and m[1].lstrip("+-−") == "10" and (ten := _TEN.match(text, at)):
+        bare = m.re is _BARE_PI
+        if bare and not (_chain_at(text, m.end()) or _unit_at(text, m.end()))[0]:       # «π·r²» no es una cantidad
+            continue
+        power = "" if bare else (m[2] or "").translate(_UP) or m[3] or ""
+        value, at = (math.pi / float(m[1] or 1), m.end()) if bare else (float(m[1].translate(_UP).replace(",", ".")) * 10.0 ** int(power or 0), m.end())
+        if not bare and not power and m[1].lstrip("+-−") == "10" and (ten := _TEN.match(text, at)):
             value, at = math.copysign(10.0 ** int((ten[1] or ten[2]).translate(_UP)), value), ten.end()
-        if pi := _PI.match(text, at):                       # «10π² cm/s²»
-            value, at = value * math.pi ** (int(pi[1].translate(_UP)) if pi[1] else 1), pi.end()
+        if not bare and (pi := _PI.match(text, at)):        # «10π² cm/s²», «3π/2 rad»
+            value, at = value * math.pi ** (int(pi[1].translate(_UP)) if pi[1] else 1) / float(pi[2] or 1), pi.end()
+            if ten := _AFTER_PI.match(text, at):            # «4π·10⁻⁷ N A⁻²»
+                value, at = value * 10.0 ** int((ten[1] or ten[2]).translate(_UP)), ten.end()
         unit, end = _chain_at(text, at) or _unit_at(text, at)
         done = end
         if not unit and (more := _SHARED.match(text, at)) and not set(re.findall(r"[a-z]+", fold(text[:m.start()]))[-4:]) & set(_PURE):
@@ -370,7 +395,7 @@ def _scores(text: str) -> dict[tuple[str, str], tuple[float, str]]:
     titles, count = _titles()
     said = set(_tokens(text))
     for op, ws in titles.items():
-        if op == "despeje_de_formulas":                      # esa la lee physics_phrases, que no supone datos
+        if op in ("despeje_de_formulas", "ecuacion_de_onda"):  # esas las lee physics_phrases, que no supone datos
             continue
         both = {w for w in ws if any(w == s or len(w) > 4 and len(s) > 4 and w[:5] == s[:5] for s in said)}
         if both:
@@ -497,7 +522,7 @@ def fill(op: str, case: str, text: str, unknown: str = "", apart: int = -1) -> t
     warm = [(i, a) for i, a in enumerate(found) if a.unit in ("°C", "K", "°F")]
     if "delta_T" in out and len(warm) == 2:                 # dos temperaturas y el dato es su diferencia
         out["delta_T"] = abs(convertir(warm[0][1].value, warm[0][1].unit, "K") - convertir(warm[1][1].value, warm[1][1].unit, "K"))
-        rows = [r for r in rows if r.path != "delta_T"] + [Taken("delta_T", term("delta_T", op).name, f"{warm[0][1].text} y {warm[1][1].text}", out["delta_T"])]
+        rows = [r for r in rows if r.path != "delta_T"] + [Taken("delta_T", term("delta_T", op).name, f"{warm[0][1].text} y {warm[1][1].text}", out["delta_T"], True)]
         used.update(i for i, _a in warm)
     given = {r.path for r in rows}
     missing = tuple(k for k in entry if k not in given and k != chosen and not isinstance(entry[k], (str, bool)))
@@ -559,14 +584,14 @@ def _lists(op: str, out: dict, found: list[Amount], used: set[int], text: str) -
             if len(fit) >= 2:
                 out[k] = [x for _i, x in fit]
                 used.update(i for i, _x in fit)
-                rows.append(Taken(k, term(k, op).name, "; ".join(found[i].text for i, _x in fit), float(len(fit))))
+                rows.append(Taken(k, term(k, op).name, "; ".join(found[i].text for i, _x in fit), float(len(fit)), True))
     if op == "trabajo_y_potencia" and isinstance(out.get("F"), list):
         left = {u: next(((i, x) for i, a in enumerate(found) if i not in used and a.unit and (x := convertir(a.value, a.unit, u)) is not None), None) for u in ("N", "m", "rad")}
         if left["N"] and left["m"]:
             turn = left["rad"][1] if left["rad"] else 0.0
             out.update(F=[left["N"][1] * math.cos(turn), left["N"][1] * math.sin(turn), 0.0], r_inicial=[0.0] * 3, r_final=[left["m"][1], 0.0, 0.0])
             used.update(p[0] for p in left.values() if p)
-            rows.append(Taken("F", "Fuerza, con su ángulo", " y ".join(found[p[0]].text for p in (left["N"], left["rad"]) if p), left["N"][1]))
+            rows.append(Taken("F", "Fuerza, con su ángulo", " y ".join(found[p[0]].text for p in (left["N"], left["rad"]) if p), left["N"][1], True))
             rows.append(Taken("r_final", "Desplazamiento, sobre el eje x", found[left["m"][0]].text, left["m"][1]))
             rows.append(Taken("r_inicial", "Punto de partida", "el origen", 0.0))
     charges = [(i, convertir(a.value, a.unit, "C")) for i, a in enumerate(found) if i not in used and a.unit]
@@ -577,7 +602,7 @@ def _lists(op: str, out: dict, found: list[Amount], used: set[int], text: str) -
             dim = len(out["cargas"][0]["pos"])
             out["cargas"] = [{**out["cargas"][0], "q": q, "pos": [n * gap[1], *[0.0] * (dim - 1)]} for n, (_i, q) in enumerate(charges)]
             used.update([gap[0], *(i for i, _q in charges)])
-            rows.append(Taken("cargas", "Cargas, en fila sobre el eje x", "; ".join(found[i].text for i in [*(i for i, _q in charges), gap[0]]), float(len(charges))))
+            rows.append(Taken("cargas", "Cargas, en fila sobre el eje x", "; ".join(found[i].text for i in [*(i for i, _q in charges), gap[0]]), float(len(charges)), True))
             if "punto" in out and re.search(r"punto medio|centro|mitad", fold(text)):
                 out["punto"] = [(len(charges) - 1) * gap[1] / 2, *[0.0] * (dim - 1)]
                 rows.append(Taken("punto", "Punto", "el punto medio", out["punto"][0]))
@@ -590,6 +615,7 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
 
     if not text.strip():
         return []
+    text = degrees(text)
     scored = []
     for (op, case), (score, why) in _scores(text).items():
         case = case or (casos(op)[0][0] if casos(op) else "")

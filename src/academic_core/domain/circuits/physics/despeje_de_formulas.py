@@ -36,10 +36,12 @@ def _admite(v: Letra, x: float) -> bool:
         return x >= 1
     if v.signo == "<":
         return 0 < x < math.pi / 2
+    if v.signo == "n":
+        return 0 <= x <= math.pi / 2
     return 0 <= x <= math.pi + 1e-12 if v.signo == "o" else True
 
 
-_DICE = {"+": "tiene que ser mayor que cero", "0": "no puede ser negativo", "1": "tiene que estar entre 0 y 1", ">": "tiene que ser 1 o más", "<": "tiene que estar entre 0° y 90°", "o": "tiene que estar entre 0° y 180°"}
+_DICE = {"+": "tiene que ser mayor que cero", "0": "no puede ser negativo", "1": "tiene que estar entre 0 y 1", ">": "tiene que ser 1 o más", "<": "tiene que estar entre 0° y 90°", "n": "tiene que estar entre 0° y 90°", "o": "tiene que estar entre 0° y 180°"}
 
 
 @lru_cache(maxsize=None)
@@ -47,7 +49,7 @@ def _simbolos(ident: str) -> tuple[dict[str, Any], tuple[Any, ...]]:
     """Las letras del tema y sus fórmulas, para despejar."""
     import sympy as sp
 
-    supuesto = {"+": {"positive": True}, "<": {"positive": True}, "0": {"nonnegative": True}, "1": {"nonnegative": True}, "o": {"nonnegative": True}, ">": {"positive": True}, "-": {"real": True}}
+    supuesto = {"+": {"positive": True}, "<": {"positive": True}, "0": {"nonnegative": True}, "1": {"nonnegative": True}, "n": {"nonnegative": True}, "o": {"nonnegative": True}, ">": {"positive": True}, "-": {"real": True}}
     tema = temas()[ident]
     letras = {v.letra: sp.Symbol(v.letra, **supuesto[v.signo]) for v in tema.letras}
     letras |= {k: sp.Symbol(k, positive=True) for k in CONSTANTES if k not in letras}
@@ -235,6 +237,7 @@ def _seguir(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float,
             continue
         letra = next(iter(faltan))
         salen: list[tuple[float, Any]] = []
+        fuera: list = []
         formas = [(expr, _calcula(tema.ident, funcion, valores)) for expr, funcion in _despejada(tema.ident, i, letra)]
         if all(x is None for _e, x in formas):
             formas = _con_numeros(tema.ident, i, letra, valores)
@@ -243,15 +246,19 @@ def _seguir(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float,
                 x = 0.0
             if x is not None and not _admite(por_letra[letra], x):
                 v = por_letra[letra]
-                choques.append((len(pasos), f"al usar {_dicha(tema, i)}, {_en_minuscula(v.nombre)} saldría {_legible(_con_unidad(x, v))} {v.unidad}".rstrip() + f" y {_DICE[v.signo]}"))
+                fuera.append((len(pasos), f"al usar {_dicha(tema, i)}, {_en_minuscula(v.nombre)} saldría {_legible(_con_unidad(x, v))} {v.unidad}".rstrip() + f" y {_DICE[v.signo]}"))
             elif x is not None and not any(math.isclose(x, y, rel_tol=1e-9) for y, _e in salen):
                 salen.append((x, expr))
+        if not salen:                                       # si otra forma sí vale, la que no vale no explica nada
+            choques += fuera
         out = []
         for x, expr in sorted(salen, key=lambda p: p[0])[:_MAX_RAMAS]:
             out += _seguir(tema, {**valores, letra: x}, (*pasos, (i, letra, expr)), holgura, choques)
         if salen or not _siempre(tema.ident, i, letra, valores):
             if not salen:
-                lejos = "la imagen se forma en el infinito, porque el objeto está justo en el foco y los rayos salen paralelos: " if por_letra[letra].clave.startswith("distancia_imagen") else ""
+                clave = por_letra[letra].clave
+                lejos = ("la imagen se forma en el infinito, porque el objeto está justo en el foco y los rayos salen paralelos: " if clave.startswith("distancia_imagen")
+                         else "el rayo no sale por la segunda cara, se refleja entero hacia dentro (reflexión total): " if clave == "angulo_salida_deg" else "")
                 choques.append((len(pasos), f"{lejos}ningún valor de {_en_minuscula(por_letra[letra].nombre)} cumple {_dicha(tema, i)}"))
             return out[:_MAX_RAMAS]
         # con estos datos esa fórmula se cumple valga lo que valga la letra: puede que otra sí la dé

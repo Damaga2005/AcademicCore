@@ -97,6 +97,17 @@ radiacion_stefan_boltzmann T_H Temperatura del cuerpo caliente|°C
 conveccion_termica T_H Temperatura de la superficie|°C
 conveccion_termica T_0 Temperatura del fluido|°C
 calculadora_ona_mecanica_corda amplitud_A_m Amplitud|m
+ecuacion_de_onda ecuacion_de_la_onda Ecuación de la onda|
+ecuacion_de_onda x0_m Punto del que se sabe algo|m
+ecuacion_de_onda t0_s Instante en que se sabe|s
+ecuacion_de_onda elongacion_0_m Elongación en ese punto|m
+ecuacion_de_onda se_mueve Ese punto se mueve|
+ecuacion_de_onda x_posicion_m Punto que se pide|m
+ecuacion_de_onda t_tiempo_s Instante que se pide|s
+ecuacion_de_onda elongacion_y_m Elongación en el punto pedido|m
+ecuacion_de_onda velocidad_transversal_m_s Velocidad del punto pedido|m/s
+ecuacion_de_onda aceleracion_transversal_m_s2 Aceleración del punto pedido|m/s²
+ecuacion_de_onda velocidad_transversal_maxima_m_s Velocidad máxima de un punto|m/s
 membrana_circular_modos densidad_superficial_kg_m2 Densidad superficial|kg/m²
 membrana_rectangular_modos densidad_superficial_kg_m2 Densidad superficial|kg/m²
 momento_inercia_geometrias a Lado a|m

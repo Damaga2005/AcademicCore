@@ -12,7 +12,7 @@ Fuente: Universidades Públicas de la Comunidad de Madrid, prueba de acceso, mat
 La prueba solo copia el enunciado común y el apartado, y compara con la solución publicada. Tolerancia del 1 %: las soluciones redondean a
 tres cifras y usan constantes redondeadas (G = 6,67·10⁻¹¹, h = 6,63·10⁻³⁴, c = 3·10⁸). Donde la solución redondea antes de acabar se dice la
 tolerancia de ese dato y por qué. Los apartados con figura cuyos datos no están en el texto se copian sin añadir nada: cuentan como no
-soportados.
+soportados. La excepción es 2022-23 B4: del dibujo se ha escrito, y se dice, el ángulo del prisma (60º), que es lo que la solución usa.
 
 Las reglas de lectura se han ampliado mirando estos cuatro exámenes: que coincidan no dice cuántos enunciados nuevos se leerían. La cuenta
 de la primera pasada, antes de ampliarlas, está en ``docs/labs/PHYSICS_EXAMS_EVAU_MADRID.md``.
@@ -20,12 +20,15 @@ de la primera pasada, antes de ampliarlas, está en ``docs/labs/PHYSICS_EXAMS_EV
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from academic_core.application import physics_desk as P
 from academic_core.application.physics_phrases import by_topic
 from academic_core.domain.circuits.physics.formulas_por_tema import temas
 from academic_core.domain.circuits.physics.unidades import convertir
+from academic_core.errors import ValidationError
 
 _G = "Dato: Constante de Gravitación Universal, G = 6,67·10⁻¹¹ N m² kg⁻²."
 CURSO_2019_20 = {
@@ -113,7 +116,7 @@ CURSO_2022_23 = {
     "B3": ("Un ion de He⁺ se sitúa inicialmente en reposo dentro de una región del espacio donde existe un campo eléctrico homogéneo de 10³ V m⁻¹ que está dirigido a lo largo del eje +x. {} Datos: Masa atómica del ion de He⁺, M_He = 4 u; Número de Avogadro, N_A = 6,02·10²³ mol⁻¹; Valor absoluto de la carga del electrón, e = 1,6·10⁻¹⁹ C.",
            "Calcule la aceleración que experimenta el ion en el instante inicial.",
            "Determine la fuerza total sobre el ion si a los 20 µs de ser depositado se aplica un campo magnético homogéneo de 0,6 T a lo largo del eje +y."),
-    "B4": ("Un rayo de luz incide sobre la cara izquierda del prisma de la figura, el cual está construido con un material cuyo índice de refracción vale 1,66. {} Dato: Índice de refracción del aire, n = 1.",
+    "B4": ("Un rayo de luz incide sobre la cara izquierda del prisma de la figura, el cual está construido con un material cuyo índice de refracción vale 1,66 (en la figura, el ángulo superior del prisma es de 60º). {} Dato: Índice de refracción del aire, n = 1.",
            "Determine los ángulos α y β de la trayectoria que sigue el rayo de luz que entra en el prisma desde el aire con un ángulo de incidencia de 50º.",
            "Calcule el ángulo límite con el que deberá incidir desde el aire el rayo de luz para que este no emerja del prisma."),
     "B5": ("Para estudiar el efecto fotoeléctrico se registra la intensidad de corriente entre un cierto metal emisor de fotoelectrones y una placa en función del potencial eléctrico aplicado entre ambos, mientras se ilumina el metal fotoemisor con un cierto haz de luz. La gráfica adjunta muestra los datos para luz de 379 nm y 544 nm, donde se observan potenciales de frenado de 2,5 V y de 1,5 V, respectivamente. {} Datos: Velocidad de la luz en el vacío, c = 3·10⁸ m s⁻¹; Valor absoluto de la carga del electrón, e = 1,6·10⁻¹⁹ C.",
@@ -184,6 +187,21 @@ RESUELTOS = {
     ("2024-25", "4Aa"): {"E": (4.78, "eV")},
     ("2024-25", "4Ab"): {"P": (1.99e-4, "W"), "Et": (0.358, "J")},
 }
+#: las que no van por las fórmulas de un tema: aquí el dato se busca por su clave; un vector, por sus componentes
+RESUELTOS |= {
+    ("2019-20", "A3a"): {"potencial_V": (0.0, "V"), "campo_electrico_vector_N_C": ((5.62e4, 0.0, 0.0), "N/C")},
+    ("2019-20", "A3b"): {"potencial_V": (0.0, "V"), "campo_electrico_vector_N_C": ((2.88e4, 0.0, 0.0), "N/C")},
+    ("2019-20", "A4a"): {"e": (48.6, "°"), "t": (1.44e-10, "s")},
+    ("2019-20", "B2b"): {"fase_inicial_rad": (-3.09, "rad"), "amplitud_m": (0.0159, "m"), "frecuencia_angular_omega_rad_s": (6283.0, "rad/s"), "numero_onda_k_rad_m": (4.19, "rad/m")},
+    ("2020-21", "A2a"): {"fase_inicial_rad": (-math.pi / 2, "rad"), "amplitud_m": (0.02, "m"), "frecuencia_angular_omega_rad_s": (math.pi / 2, "rad/s"), "numero_onda_k_rad_m": (math.pi / 4, "rad/m")},
+    ("2020-21", "A2b"): {"velocidad_transversal_m_s": (0.022, "m/s")},
+    ("2022-23", "A2b"): {"fase_inicial_rad": (5 * math.pi / 6, "rad"), "amplitud_m": (3e-3, "m"), "frecuencia_angular_omega_rad_s": (500 * math.pi, "rad/s"), "numero_onda_k_rad_m": (8 * math.pi, "rad/m")},
+    ("2022-23", "B4a"): {"r1": (27.48, "°"), "e": (math.degrees(math.asin(0.892)), "°")},       # α, y β = arcsen 0,892
+    ("2022-23", "B4b"): {"im": (40.39, "°")},
+    ("2024-25", "2Aa"): {"campo_electrico_vector_N_C": ((0.0, 1.73e7, 0.0), "N/C")},
+}
+#: se pregunta si el rayo sale, y la respuesta es que no
+NO_SALE = [("2019-20", "A4b")]
 #: da la longitud de onda, pero no dice si la onda es longitudinal o transversal, que también se pregunta
 PARCIALES = {("2019-20", "A2a"): {"lam": (0.487, "m")}}
 
@@ -193,7 +211,13 @@ def _enunciados() -> dict[tuple[str, str], str]:
 
 
 ENUNCIADOS = _enunciados()
-NO_SOPORTADOS = [k for k in ENUNCIADOS if k not in RESUELTOS and k not in PARCIALES]
+NO_SOPORTADOS = [k for k in ENUNCIADOS if k not in RESUELTOS and k not in PARCIALES and k not in NO_SALE]
+
+
+def _potencia(x: str) -> float:
+    """«1,72796·10⁷» como número."""
+    base, exp = x.split("·10")
+    return float(base.replace("−", "-").replace(",", ".")) * 10.0 ** int(exp.translate(str.maketrans("⁻⁰¹²³⁴⁵⁶⁷⁸⁹", "-0123456789")))
 
 
 @pytest.mark.parametrize("cual", [*RESUELTOS, *PARCIALES], ids=" ".join)
@@ -202,9 +226,22 @@ def test_la_respuesta_oficial(cual):
     assert r is not None
     filas = {f.key: f for f in P.solve(r.op, r.entry, r.case).rows}
     for letra, (valor, unidad, *otra) in (RESUELTOS | PARCIALES)[cual].items():
-        f = filas[next(v.clave for v in temas()[r.case].letras if v.letra == letra)]
+        f = filas[letra if letra in filas else next(v.clave for v in temas()[r.case].letras if v.letra == letra)]
+        if isinstance(valor, tuple):
+            componentes = [float(x.replace("−", "-").replace(",", ".")) if "·" not in x else _potencia(x) for x in f.text.strip("()").split("; ")]
+            assert componentes == pytest.approx(list(valor), rel=0.01, abs=1e-6 * max(valor)), (cual, letra)
+            assert f.unit == unidad
+            continue
         sale = f.value if f.unit == unidad else convertir(f.value, f.unit, unidad)
         assert sale == pytest.approx(valor, rel=otra[0] if otra else 0.01), (cual, letra)
+
+
+@pytest.mark.parametrize("cual", NO_SALE, ids=" ".join)
+def test_la_respuesta_oficial_es_que_el_rayo_no_sale(cual):
+    r = by_topic(ENUNCIADOS[cual])
+    assert r is not None
+    with pytest.raises(ValidationError, match="el rayo no sale por la segunda cara, se refleja entero hacia dentro"):
+        P.solve(r.op, r.entry, r.case)
 
 
 @pytest.mark.parametrize("cual", NO_SOPORTADOS, ids=" ".join)
@@ -214,4 +251,5 @@ def test_lo_que_no_se_sabe_hacer_no_se_contesta(cual):
 
 
 def test_la_cuenta():
-    assert (len(ENUNCIADOS), len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (75, 31, 1, 43)
+    assert len(NO_SALE) == 1
+    assert (len(ENUNCIADOS), len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (75, 41, 1, 32)

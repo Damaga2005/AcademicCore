@@ -167,3 +167,44 @@ def test_un_dato_que_no_es_del_tema_se_deja_y_se_dice():
 def test_los_datos_del_final_no_son_la_pregunta():
     r = by_topic("Un satélite de 150 kg está en una órbita a 1200 km de altura sobre la Tierra. Determine: La energía cinética. Datos: Masa de la Tierra, M_T = 5,97·10²⁴ kg; Radio de la Tierra, R_T = 6,37·10⁶ m.")
     assert r.entry["pide"] == "energia_cinetica_J" and 6.37e6 in [t.value for t in r.taken]
+
+
+@pytest.mark.parametrize("texto, valores", [
+    ("una pulsación de π/2 rad s⁻¹", [(1.5707963, "rad/s")]), ("ω = 3π/2 rad/s", [(4.712389, "rad/s")]), ("k = π m⁻¹", [(3.1415927, "1/m")]), ("4 pi rad/s", [(12.566371, "rad/s")]),
+    ("μ₀ = 4π·10⁻⁷ N A⁻²", [(1.2566371e-6, "N/A²")]), ("A = π·r² con r = 2 m", [(2.0, "m")])])
+def test_los_numeros_con_pi(texto, valores):
+    """«π/2 rad/s» se leía como 2 rad/s."""
+    assert [(a.value, a.unit) for a in D.amounts(texto)] == [(pytest.approx(x), u) for x, u in valores]
+
+
+@pytest.mark.parametrize("texto, sale", [
+    ("un plano inclinado 30º", "un plano inclinado 30°"), ("agua a 20 ºC", "agua a 20 °C"), ("está a 30 º C", "está a 30 °C"), ("un ángulo de 5º", "un ángulo de 5°"),
+    ("el 2º objeto de 3 kg", "el 2º objeto de 3 kg"), ("en el 3º segundo", "en el 3º segundo")])
+def test_los_grados_escritos_con_la_letra_volada(texto, sale):
+    assert D.degrees(texto) == sale
+
+
+def test_un_solenoide_de_tantos_centimetros():
+    r = by_topic("Un solenoide de 20 cm tiene 400 vueltas. ¿Qué intensidad hace falta para tener un campo de 5 mT?")
+    assert P.solve(r.op, r.entry, r.case).kpis[0].value == pytest.approx(5e-3 * 0.2 / (4e-7 * 3.14159265 * 400), rel=1e-6)
+
+
+@pytest.mark.parametrize("texto, primero", [
+    ("Un rayo de luz incide con un ángulo de 50º sobre una cara de un prisma de vidrio de índice 1,66 y ángulo 60º. Calcula el ángulo con que sale por la otra cara.", 63.17),
+    ("Un prisma de 45° tiene un índice de refracción de 1,5. Un rayo entra desde el aire con un ángulo de incidencia de 30°. ¿Con qué ángulo emerge?", 40.27),
+    ("Un prisma de 60° e índice 1,66 está en el aire. ¿Con qué ángulo debe incidir el rayo para que no salga por la otra cara?", 40.35)])
+def test_prismas(texto, primero):
+    r = by_topic(texto)
+    assert P.solve(r.op, r.entry, r.case).kpis[0].value == pytest.approx(primero, abs=0.01)
+
+
+@pytest.mark.parametrize("texto", ["Un prisma de ángulo 60° tiene una desviación mínima de 40°. ¿Cuál es su índice?",
+                                   "Un prisma de 60° de vidrio de índice 1,5 está sumergido en agua. Un rayo incide con 40°. ¿Con qué ángulo sale?"])
+def test_prismas_que_no_son_de_este_tema(texto):
+    assert by_topic(texto) is None
+
+
+def test_si_el_rayo_no_sale_del_prisma_se_dice():
+    r = by_topic("Un rayo incide perpendicularmente a la cara de un prisma de índice 2,5 cuyo ángulo es de 30°. ¿Con qué ángulo sale?")
+    with pytest.raises(ValueError, match="no sale por la segunda cara, se refleja entero"):
+        P.solve(r.op, r.entry, r.case)

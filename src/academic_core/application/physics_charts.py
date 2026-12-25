@@ -106,6 +106,15 @@ def _harmonic(e: dict, v: dict) -> Chart | None:
     return None
 
 
+@_draws("ecuacion_de_onda")
+def _wave_from_a_point(e: dict, v: dict) -> Chart | None:
+    lam, x0, w = v["longitud_onda_m"], e["x0_m"], v["frecuencia_angular_omega_rad_s"]
+    way = -1.0 if e["sentido"] == "+x" else 1.0
+    lo = lam * math.floor(x0 / lam)
+    fn = lambda x: v["amplitud_m"] * math.sin(w * e["t0_s"] + way * v["numero_onda_k_rad_m"] * x + v["fase_inicial_rad"])  # noqa: E731
+    return Chart((_curve("Onda", fn, _run(lo, lo + 2 * lam, 401)),), "x (m)", "y (m)", "La forma de la onda en el instante del dato: dos longitudes de onda.", ((x0, e["elongacion_0_m"], "dato"),))
+
+
 @_draws("oscilador_amortiguado")
 def _damped(e: dict, v: dict) -> Chart | None:
     w0, g = v["frecuencia_propia_omega0"], e["b"] / (2 * e["m"])

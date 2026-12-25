@@ -324,6 +324,14 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
         "corda_fixa_fixa": ("Cuerda fija por los dos extremos", None),
         "corda_tensada": ("Cuerda fija, con su tensión y su masa", {"longitud_L_m": 0.65, "tension_N": 70.0, "masa_cuerda_kg": 0.0025, "armonico_n": 1}),
     }),
+    "ecuacion_de_onda": ("", {
+        "f_lam": ("Se sabe la frecuencia y la longitud de onda", None),
+        "T_lam": ("Se sabe el periodo y la longitud de onda", {"sentido": "+x", "amplitud_m": 0.02, "periodo_s": 0.02, "longitud_onda_m": 0.5, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "f_v": ("Se sabe la frecuencia y la velocidad", {"sentido": "+x", "amplitud_m": 0.02, "frecuencia_hz": 50.0, "velocidad_propagacion_m_s": 25.0, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "lam_v": ("Se sabe la longitud de onda y la velocidad", {"sentido": "+x", "amplitud_m": 0.02, "longitud_onda_m": 0.5, "velocidad_propagacion_m_s": 25.0, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "w_v": ("Se sabe la frecuencia angular y la velocidad", {"sentido": "+x", "amplitud_m": 0.02, "frecuencia_angular_omega_rad_s": 314.0, "velocidad_propagacion_m_s": 25.0, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "vmax": ("Se sabe la velocidad máxima de un punto, no la amplitud", {"sentido": "+x", "velocidad_transversal_maxima_m_s": 6.28, "frecuencia_hz": 50.0, "longitud_onda_m": 0.5, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+    }),
     "calculadora_vibracions_ones_harmonica_optica": ("", {
         "lente": ("Lente", None),
         "espejo": ("Espejo", {"modo": "optica_geometrica", "submodo": "espejo", "radio_curvatura_R_m": -0.4, "s_objeto_m": -0.6, "y_objeto_m": 0.05}),
@@ -395,6 +403,8 @@ OPCIONES: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
     ("densitat_volum_no_uniforme_esfera_cilindre", "geometria"): (("esfera", "Esfera"),),
     ("calculadora_termodinamica_processos_cicles_general", "tipo_gas"): (("monoatomico", "Monoatómico"), ("diatomico", "Diatómico")),
     ("calculadora_guia_ones_rectangular_i_slab", "tipo_guia"): (("rectangular_metalica", "Rectangular metálica"),),
+    ("ecuacion_de_onda", "sentido"): (("+x", "Hacia +x"), ("-x", "Hacia −x")),
+    ("ecuacion_de_onda", "se_mueve"): (("sube", "Hacia arriba"), ("baja", "Hacia abajo")),
     ("calculadora_vibracions_ones_harmonica_optica", "sentido"): (("+x", "Hacia +x"), ("-x", "Hacia −x")),
     ("integrador_edo_convergencia", "metodo"): (("rk4", "Runge-Kutta 4"), ("euler", "Euler")),
     ("cristalografia_reticular", "estructura"): (("fcc", "Cúbica centrada en las caras"), ("bcc", "Cúbica centrada en el cuerpo"), ("sc", "Cúbica simple"), ("diamante", "Diamante")),

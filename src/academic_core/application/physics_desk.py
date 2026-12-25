@@ -413,6 +413,8 @@ _FIRST = {
     "calculadora_sistemes_particules_colisions_general": "v1_final_m_s v2_final_m_s energia_disipada_choque_J velocidad_cm_m_s masa_total_kg posicion_cm_m",
     "cruce_rio_relativo": "menor_tiempo.tiempo_segundos menor_tiempo.desviacion_aguas_abajo_metros cruce_enfrente.angulo_aguas_arriba_grados cruce_enfrente.tiempo_segundos",
     "calculadora_vibracions_ones_harmonica_optica": "distancia_imagen_s_prime_m aumento_lateral_m naturaleza_imagen orientacion_imagen periodo_s frecuencia_hz velocidad_propagacion_m_s elongacion_x_m elongacion_y_m velocidad_m_s velocidad_transversal_m_s",
+    "potencial_sistema_carregues_puntuals": "campo_electrico_vector_N_C campo_electrico_modulo_N_C potencial_V",
+    "ecuacion_de_onda": "ecuacion_de_la_onda fase_inicial_rad velocidad_transversal_m_s elongacion_y_m velocidad_propagacion_m_s amplitud_m longitud_onda_m",
     "calculadora_lents_primes_i_dioptres": "posicion_imagen_s_prima_m aumento_lateral tipo_imagen potencia_dioptrias_D potencia_dioptrio",
     "calculadora_snell_reflexio_total": "angulo_refraccion_deg reflexion_total_interna desviacion_minima_prisma_deg angulo_critico_deg reflectancia_R",
     "energia_solido_rodante": "v_CM velocidad_angular_omega energia_cinetica_traslacion energia_cinetica_rotacion",

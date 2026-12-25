@@ -273,6 +273,14 @@ n1*sin(i) = n2*sin(r)
 n1:indice_1:>:Índice del medio de donde viene la luz::n_1 ; n2:indice_2:>:Índice del otro medio::n_2 ; L:angulo_limite_deg:<:Ángulo límite:° ; h:profundidad_foco_m:+:Profundidad del foco de luz:m ; R:radio_circulo_m:+:Radio del círculo por donde sale la luz:m
 sin(L) = n2/n1 ; R = h*tan(L)
 > n1=1.5 n2=1 | la luz va hacia un medio de menor índice
+# prisma | Rayo que cruza un prisma
+n:indice_prisma:>:Índice del prisma: ; n0:indice_exterior:>:Índice de lo que hay fuera::n_0 ; A:angulo_prisma_deg:<:Ángulo del vértice del prisma:° ; i:angulo_entrada_deg:n:Ángulo con que entra:° ; r1:angulo_refraccion_1_deg:n:Ángulo dentro, tras la primera cara:°:r_1 ; r2:angulo_incidencia_2_deg:n:Ángulo con que llega a la segunda cara:°:r_2 ; e:angulo_salida_deg:n:Ángulo con que sale:° ; de:desviacion_deg:-:Lo que se desvía en total:°:\\delta ; x:distancia_al_vertice_m:+:Distancia del vértice al punto de entrada:m ; s:recorrido_dentro_m:+:Recorrido dentro del prisma:m ; t:tiempo_dentro_s:+:Tiempo que tarda en cruzarlo:s
+n0*sin(i) = n*sin(r1) ; A = r1 + r2 ; n*sin(r2) = n0*sin(e) ; de = i + e - A ; s = x*sin(A)/cos(r2) ; t = n*s/c
+> n=1.5 n0=1 A=60 i=50 | ángulos medidos desde la normal de cada cara; el rayo va en el plano perpendicular a la arista
+# prisma_limite | Con qué ángulo entrar en un prisma para que la luz no salga
+n:indice_prisma:>:Índice del prisma: ; n0:indice_exterior:>:Índice de lo que hay fuera::n_0 ; A:angulo_prisma_deg:<:Ángulo del vértice del prisma:° ; L:angulo_limite_deg:<:Ángulo límite en la segunda cara:° ; r1:angulo_refraccion_1_deg:n:Ángulo dentro, tras la primera cara:°:r_1 ; im:angulo_incidencia_minimo_deg:n:Ángulo de entrada a partir del cual sale:°:i_{min}
+sin(L) = n0/n ; A = r1 + L ; n0*sin(im) = n*sin(r1)
+> n=1.66 n0=1 A=60 | con un ángulo de entrada menor, la luz se refleja entera en la segunda cara
 # lente | Lente delgada
 D:distancia_objeto_pantalla_m:-:Distancia del objeto a la imagen o a la pantalla:m ; f:distancia_focal_m:-:Distancia focal, positiva si es convergente:m:f' ; s:distancia_objeto_m:+:Distancia del objeto a la lente:m:d_o ; si:distancia_imagen_m:-:Distancia de la imagen, positiva al otro lado:m:d_i ; M:aumento:-:Aumento, negativo si está invertida: ; y:tamano_objeto_m:+:Tamaño del objeto:m:y ; yi:tamano_imagen_m:-:Tamaño de la imagen, negativo si está invertida:m:y' ; P:potencia_dioptrias:-:Potencia de la lente:1/m
 1/f = 1/s + 1/si ; M = -si/s ; yi = M*y ; P = 1/f ; s = f*(1 - 1/M) ; si = f*(1 - M) ; D = s + si ; D = s*(1 - M)
@@ -444,7 +452,7 @@ def _sin_repetir(todos: dict[str, Tema]) -> dict[str, Tema]:
     return out
 
 
-_LATIN = {"\\alpha": "α", "\\beta": "β", "\\gamma": "γ", "\\eta": "η", "\\lambda": "λ", "\\mu": "μ", "\\omega": "ω", "\\rho": "ρ", "\\tau": "τ", "\\varepsilon": "ε", "\\Delta": "Δ", "\\Phi": "Φ"}
+_LATIN = {"\\delta": "δ", "\\alpha": "α", "\\beta": "β", "\\gamma": "γ", "\\eta": "η", "\\lambda": "λ", "\\mu": "μ", "\\omega": "ω", "\\rho": "ρ", "\\tau": "τ", "\\varepsilon": "ε", "\\Delta": "Δ", "\\Phi": "Φ"}
 
 
 def signo(v: Letra) -> str:

@@ -73,6 +73,7 @@ ESQUEMAS: dict[str, Callable[[dict[str, Any], dict[str, Any]], Esquema | None]] 
     "oscilador_armonico_simple": ondas.oscilador,
     "oscilador_amortiguado": ondas.amortiguado,
     "calculadora_ones_estacionaries_tubs": ondas.tubo,
+    "ecuacion_de_onda": ondas.onda_viajera,
     "calculadora_doppler_acustic": ondas.doppler,
     "calculadora_interferencia_young_films": ondas.young,
     "calculadora_difraccio_fraunhofer_i_xarxes": ondas.red,

@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
+from academic_core.application.physics_phrases_places import charges, wave
 from academic_core.application.physics_phrases_topics import RULES, SAID
 from academic_core.application.physics_terms import BY_TOPIC
 from academic_core.domain.circuits.physics.contrato import ValidationError
@@ -243,7 +244,7 @@ def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
             x = -x
         entry[by_letter[k].clave] = x
         half = by_letter[k].nombre.startswith("Radio") and abs(2 * x / (_value(found[i], by_letter[k], rule.topic) or x) - 1) < 1e-9
-        taken.append(D.Taken(by_letter[k].clave, by_letter[k].nombre, f"la mitad de {found[i].text}" if half else found[i].text, x))
+        taken.append(D.Taken(by_letter[k].clave, by_letter[k].nombre, f"la mitad de {found[i].text}" if half else found[i].text, x, True))
     for words, k, x, why in rule.given:
         if k not in placed and k not in asked and entry[by_letter[k].clave] is None and re.search(words, said):
             entry[by_letter[k].clave] = x
@@ -265,7 +266,10 @@ def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
 
 def by_topic(text: str) -> D.Reading | None:
     """La lectura con las fórmulas de un tema, o ``None`` si el enunciado no da lo que pide."""
-    text = _without_constants(text)
+    text = _without_constants(D.degrees(text))
+    for place in (wave, charges):
+        if (r := place(text)) is not None:
+            return r
     for loose in (False, True):                             # un examen da en el mismo enunciado los datos de los dos apartados
         for row in RULES:
             if (r := _read(Rule(*row[:2], **row[2]), text, loose)) is not None:

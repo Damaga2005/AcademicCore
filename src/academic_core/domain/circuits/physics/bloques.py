@@ -44,7 +44,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "oscilador_forzado_estacionario",
         "osciladores_acoplados_modos_normales", "aislamiento_vibraciones_transmisibilidad",
         "transmisibilidad_vibracion", "membrana_circular_modos", "membrana_rectangular_modos",
-        "calculadora_vibracions_ones_harmonica_optica",
+        "calculadora_vibracions_ones_harmonica_optica", "ecuacion_de_onda",
     )),
     ("07 · Acústica y Efecto Doppler", (
         "calculadora_acustica_i_decibels", "calculadora_doppler_acustic",

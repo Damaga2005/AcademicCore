@@ -84,6 +84,7 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "transmisibilidad_vibracion": (r"T_r=\sqrt{\frac{1+(2\zeta r)^2}{(1-r^2)^2+(2\zeta r)^2}}", r"r=f/f_n"),
     "membrana_circular_modos": (r"f_{mn}=\frac{\alpha_{mn}c}{2\pi a}", r"c=\sqrt{T/\sigma}"),
     "membrana_rectangular_modos": (r"f_{mn}=\frac c2\sqrt{\left(\frac m{L_x}\right)^2+\left(\frac n{L_y}\right)^2}", r"c=\sqrt{T/\sigma}"),
+    "ecuacion_de_onda": (r"y=A\sin(\omega t\mp kx+\varphi)", r"\omega=2\pi f=\frac{2\pi}{T}", r"k=\frac{2\pi}{\lambda}", r"v=\frac{\omega}{k}"),
     "calculadora_vibracions_ones_harmonica_optica": (r"x=A\cos(\omega t+\varphi_0)", r"v=-A\omega\sin(\omega t+\varphi_0)", r"\omega=\sqrt{k/m}"),
     # 07 · Acústica
     "calculadora_acustica_i_decibels": (r"v=\sqrt{\gamma RT/M}", r"I=\frac{p_{rms}^2}{\rho v}", r"L=10\log_{10}\frac{I}{I_0}"),

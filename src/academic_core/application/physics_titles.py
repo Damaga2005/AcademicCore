@@ -69,6 +69,7 @@ cilindro_deslizamiento_a_rodadura|De deslizar a rodar
 oscilador_armonico_simple|Movimiento armónico simple
 oscilador_amortiguado|Oscilador amortiguado
 calculadora_ona_mecanica_corda|Onda en una cuerda
+ecuacion_de_onda|Ecuación de una onda, con su fase
 calculadora_ones_estacionaries_tubs|Ondas estacionarias en cuerdas y tubos
 ondas_dispersion_viga|Ondas de flexión en una viga
 oscilador_forzado_estacionario|Oscilador forzado y resonancia

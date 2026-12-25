@@ -7,16 +7,16 @@ archivo (SVG, PDF, PNG; y CSV e informe HTML en las gráficas), no mirando su as
 
 | Criterio | Cumplen |
 |---|---|
-| menú | 333 / 333 |
-| calcula | 333 / 333 |
-| magnitudes visibles | 333 / 333 |
-| con unidad | 333 / 333 |
-| hipótesis | 333 / 333 |
-| paso a paso | 333 / 333 |
-| fórmulas | 333 / 333 |
-| gráfica | 23 / 333 |
-| dibujo | 333 / 333 |
-| exporta dibujo | 333 / 333 |
+| menú | 334 / 334 |
+| calcula | 334 / 334 |
+| magnitudes visibles | 334 / 334 |
+| con unidad | 334 / 334 |
+| hipótesis | 334 / 334 |
+| paso a paso | 334 / 334 |
+| fórmulas | 334 / 334 |
+| gráfica | 23 / 334 |
+| dibujo | 334 / 334 |
+| exporta dibujo | 334 / 334 |
 | exporta gráfica | 23 / 23 |
 
 «hipótesis», «gráfica» y «dibujo» no son obligatorios en toda operación.
@@ -47,7 +47,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.7.7 Maxwell y potenciales | 7 | 7 / 7 | 7 / 7 | sin gráfica | 1 / 7 |
 | 9.7.8 Ondas electromagnéticas | 34 | 34 / 34 | 34 / 34 | sin gráfica | 8 / 34 |
 | 9.7.9 Radiación | 3 | 3 / 3 | 3 / 3 | sin gráfica | 1 / 3 |
-| 9.8.1 Oscilaciones | 7 | 7 / 7 | 7 / 7 | 1 / 1 | 2 / 7 |
+| 9.8.1 Oscilaciones | 8 | 8 / 8 | 8 / 8 | 1 / 1 | 2 / 8 |
 | 9.8.2 Ondas mecánicas | 5 | 5 / 5 | 5 / 5 | 1 / 1 | 2 / 5 |
 | 9.8.3 Acústica | 5 | 5 / 5 | 5 / 5 | sin gráfica | 3 / 5 |
 | 9.9.1 Fundamentos de termodinámica | 6 | 6 / 6 | 6 / 6 | sin gráfica | 3 / 6 |
@@ -143,6 +143,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.8.2 | `membrana_circular_modos` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.2 | `membrana_rectangular_modos` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.1 | `calculadora_vibracions_ones_harmonica_optica` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
+| 9.8.1 | `ecuacion_de_onda` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.3 | `calculadora_acustica_i_decibels` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.3 | `calculadora_doppler_acustic` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.3 | `acustica_potencia_directividad` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |

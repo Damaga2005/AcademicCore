@@ -233,7 +233,7 @@ class PhysicsBridge(_Saved):
             g = self._guesses[self._guess]
             said, self._guesses, self._typed = self._typed, [], ""
             self.guessed.emit()
-            self._set(g.op, g.case, g.entry, {t.path: "taken" if t.text in said else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
+            self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
 
     @Slot()
     def forget(self) -> None:
