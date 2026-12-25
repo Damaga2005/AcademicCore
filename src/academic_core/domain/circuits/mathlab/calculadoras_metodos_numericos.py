@@ -9,6 +9,7 @@ Incluye: Operaciones registradas en el contrato: primitiva, metodo_numerico, apl
 
 from __future__ import annotations
 
+import math
 import re
 from fractions import Fraction
 
@@ -160,6 +161,15 @@ def _desde_la_derivada(peticion: C.Peticion, f: expresiones_ast.Expr, var: str, 
     return _finalizar(peticion, trace, {f"f({var})": mvexpr_presentacion.pretty(F)}, aproximado=None, avisos=casos, sello=V.Seal(V.VERIFIED, "derivando la función y poniendo los datos", ""), grafica=_grafica_primitiva(f, F, var) if str(e_orden) == "1" else None)
 
 
+def _recinto(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a: float, b: float, n: int) -> tuple[C.Serie, ...]:
+    """El contorno de lo que queda entre las dos curvas, de extremo a extremo; con un hueco dentro, nada."""
+    xs = [a + (b - a) * k / n for k in range(n + 1)]
+    ida, vuelta = ([mvexpr_evaluacion_especiales.valor_real(h, {var: x}) for x in xs] for h in (f, g))
+    if any(v is None or not math.isfinite(v) for v in ida + vuelta):
+        return ()
+    return (C.Serie("Área", (*xs, *reversed(xs)), (*map(float, ida), *map(float, reversed(vuelta)))),)
+
+
 def _grafica_area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a, b, n_puntos: int = 120) -> C.Graph | None:
     try:
         xa, xb = float(mvexpr_evaluacion_especiales.valor_real(a, {})), float(mvexpr_evaluacion_especiales.valor_real(b, {}))
@@ -180,6 +190,7 @@ def _grafica_area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: s
                 C.Serie(f"f({var}) = {mvexpr_presentacion.pretty(f)}", tuple(xs), tuple(ys_f)),
                 C.Serie(f"g({var}) = {mvexpr_presentacion.pretty(g)}", tuple(xs), tuple(ys_g)),
             ),
+            zonas=_recinto(f, g, var, x_min, x_max, n_puntos),
             x_label=var,
             y_label="y",
             description=f"Área entre {mvexpr_presentacion.pretty(f)} y {mvexpr_presentacion.pretty(g)} en el intervalo [{mvexpr_presentacion.text(a)}, {mvexpr_presentacion.text(b)}]",
@@ -252,7 +263,7 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
 
         a_, b_ = (None if e.get(k) in (None, "") else _expr(str(e[k])) for k in ("a", "b"))
         area, v, avisos = area_en_polares.calcula(f, var, a_, b_, tipo.endswith("cuadrado"), trace)
-        return _finalizar(peticion, trace, {"Área": mvexpr_presentacion.pretty(area)}, aproximado=v, avisos=avisos, sello=V.Seal(V.VERIFIED, "midiendo hasta dónde llega la curva en cada dirección", ""), grafica=area_en_polares.dibujo(f, var, a_, b_, tipo.endswith("cuadrado")))
+        return _finalizar(peticion, trace, {"Área": mvexpr_presentacion.pretty(area)}, aproximado=v, avisos=avisos, sello=V.Seal(V.VERIFIED, "midiendo hasta dónde llega la curva en cada dirección", ""), grafica=area_en_polares.dibujo(f, var, a_, b_, tipo.endswith("cuadrado"), True))
     if tipo in ("valor_medio", "valor_eficaz"):
         if (r := _valor_medio(peticion, f, var, _expr(str(e["a"])), _expr(str(e["b"])), tipo == "valor_eficaz")) is not None:
             return r
@@ -271,7 +282,7 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
                 raise C.error("BAD_INPUT", "di entre qué valores va")
             texto, sello, avisos = aplicacion_con_letras.calcula(tipo, f, g_, var, a_, b_, str(e.get("eje", "x")), trace)
             return _finalizar(peticion, trace, texto, aproximado=None, sello=sello, avisos=avisos)
-    if tipo == "area" and e.get("a") in (None, "") and e.get("b") in (None, ""):
+    if tipo in ("area", "centroide") and e.get("a") in (None, "") and e.get("b") in (None, ""):
         a, b = _cortes(f, _expr(str(e.get("g", "0"))), var, trace)
     else:
         a, b = _real_exacto(e["a"], "el extremo a"), _real_exacto(e["b"], "el extremo b")
@@ -294,6 +305,10 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
     elif tipo == "centroide":
         g = _expr(str(e.get("g") or "0"))
         _una_variable(g, var, "g")
+        x_a, x_b = (float(mvexpr_evaluacion_especiales.valor_real(k, {})) for k in (a, b))
+        en_medio = [mvexpr_evaluacion_especiales.valor_real(h, {var: x_a + 0.4142 * (x_b - x_a)}) for h in (f, g)]
+        if None not in en_medio and en_medio[0] < en_medio[1]:           # da igual cuál se escriba primero: la placa es la misma
+            f, g = g, f
         area, x, y = CX.centroide(f, g, var, a, b, trace)
         bien = all(v.exacto is None or abs(float(mvexpr_evaluacion_especiales.valor_real(v.exacto, {})) - v.aproximado) < 1e-7 * max(1.0, abs(v.aproximado)) for v in (area, x, y))
         exactas = all(v.exacto is not None for v in (area, x, y))
@@ -303,8 +318,12 @@ def _aplicacion_integral(peticion: C.Peticion) -> C.Resultado:
         r = CX.valor_medio(f, var, a, b, trace)
     elif tipo == "longitud":
         r = CX.longitud_arco(f, var, a, b, trace)
+    elif tipo == "superficie":
+        from academic_core.domain.circuits.mathlab import superficie_de_revolucion
+
+        r = superficie_de_revolucion.area(f, var, a, b, str(e.get("eje", "x")), trace)
     else:
-        raise C.error("BAD_INPUT", "tipo = area | volumen | longitud | valor_medio | valor_eficaz | centroide")
+        raise C.error("BAD_INPUT", "tipo = area | volumen | longitud | superficie | valor_medio | valor_eficaz | centroide")
     if r.exacto is None:
         sello = V.Seal(V.NUMERIC_ONLY, "Simpson con 4000 subintervalos", r.texto())
     else:

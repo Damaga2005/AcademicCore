@@ -163,10 +163,15 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
             no_reg: list = []
             pts = criticos_taylor_lagrange.lagrange(f_, gs, vars, trace, no_regulares=no_reg)
             numerico = any(isinstance(c, float) for p, _ in pts for c in p)
+            from academic_core.domain.circuits.mathlab import extremos_condicionados
+
+            lista = gs if isinstance(gs, list) else [gs]
+            acotada = len(vars) in (2, 3) and len(lista) == 1 and criticos_taylor_lagrange._es_acotada(lista[0], vars)
+            que = extremos_condicionados.nombres(f_, lista, vars, pts, acotada, trace) if pts else []
             texto = "; ".join(f"({', '.join(calculo_hessiano.texto_coord(c) for c in p)}): "
-                              f"f = {calculo_hessiano.texto_coord(v)}"
+                              f"f = {calculo_hessiano.texto_coord(v)}" + (f", {q}" if q else "")
                               + (" [∇g = 0: punto no regular]" if p in no_reg else "")
-                              for p, v in pts) or "sin candidatos"
+                              for (p, v), q in zip(pts, que, strict=True)) or "sin candidatos"
         except UnsupportedError as exc:
             if "f es constante" not in str(exc):
                 raise

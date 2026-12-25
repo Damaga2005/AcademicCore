@@ -35,6 +35,7 @@ class Solved:
     x: str = ""
     y: str = ""
     area: bool = False
+    zones: list[tuple[list[float], list[float]]] = field(default_factory=list)     # recintos que se colorean
     equal: bool = False                                     # la misma escala en los dos ejes: una circunferencia se ve redonda
     about: str = ""                                         # la gráfica en palabras
     space: tuple[list, list] = field(default_factory=lambda: ([], []))
@@ -421,6 +422,7 @@ def solve(op: str, entry: object) -> Solved:
     g = r.grafica
     if g:
         out.curves = [(s.name, list(s.xs), list(s.ys), tuple(s.discontinuities)) for s in g.series if len(s.xs)]
+        out.zones = [(list(s.xs), list(s.ys)) for s in g.zonas]
         out.x, out.y, out.about = g.x_label, g.y_label, g.description
         out.area = op in ("integrar", "impropia") and len(out.curves) == 1
         out.equal = op == "geometria" or op == "aplicacion_integral" and isinstance(entry, dict) and "_polar" in str(entry.get("tipo"))

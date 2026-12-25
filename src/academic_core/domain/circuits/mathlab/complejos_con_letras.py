@@ -40,6 +40,27 @@ def _modulo(z: Par) -> A.Expr:
     return z[0] if z == (_0, _0) else limpio(A.Root(2, _cuadrado(z)))
 
 
+def _modulo_escrito(z: Par) -> str:
+    """√(2·a²) es √2·|a|."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    try:
+        p = {m: c for m, c in P.as_poly(_cuadrado(z)).items() if c}
+    except AcademicCoreError:
+        p = {}
+    if len(p) == 1:
+        ((m, c),) = p.items()
+        if m and c > 0 and all(k % 2 == 0 for _v, k in m):
+            dentro: A.Expr = _1
+            for v, k in m:
+                dentro = A.Mul(dentro, A.Pow(A.Sym(v), A.Num(Fraction(k, 2))))
+            fuera = _p(limpio(A.Root(2, A.Num(Fraction(c)))))
+            dentro = limpio(dentro)
+            t = _p(dentro) if all(k % 4 == 0 for _v, k in m) else f"|{_p(dentro)}|"
+            return t if fuera == "1" else f"{fuera}·{t}"
+    return _p(_bonita(_modulo(z)))
+
+
 def partes(e: A.Expr) -> Par:
     """(parte real, parte imaginaria), con las letras como números reales."""
     if isinstance(e, A.Const) and e.name == "i":
@@ -155,9 +176,13 @@ def calcula(e: A.Expr, forma: str, trace: Trace) -> tuple[object, list[str], int
             raise UnsupportedError("la cuenta con letras no ha pasado la comprobación")
         bien += 1
     if forma in ("polar", "argumento", "exponencial"):
-        raise UnsupportedError("el argumento depende del cuadrante, y con letras no se sabe cuál es: dales un número")
+        from academic_core.domain.circuits.mathlab.raices_de_un_complejo import argumento_con_letras
+
+        filas, avisos = argumento_con_letras(z)
+        trace.regla("complejo.cuadrante", "El argumento se mira por cuadrantes: arctan(b/a) solo da el ángulo si la parte real es positiva", why="si es negativa hay que sumar o restar π")
+        return ({} if forma == "argumento" else {"Módulo": _modulo_escrito(z)}) | filas, avisos + _abajo(z), bien
     if forma == "modulo":
-        return _p(_bonita(_modulo(z))), _abajo(z), bien
+        return _modulo_escrito(z), _abajo(z), bien
     if forma == "conjugado":
         return escrito((z[0], _r(A.Neg(z[1])))), _abajo(z), bien
     if forma == "partes":

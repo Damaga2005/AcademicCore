@@ -183,8 +183,8 @@ def test_the_centre_of_a_plate():
     assert list(_filas("centro de masas de y=x^2 en [0,1]").values())[:3] == ["3/4", "3/10", "1/3"]
     f = solve("aplicacion_integral", {"tipo": "centroide", "f": "sqrt(4-x^2)", "a": "-2", "b": "2"}).rows
     assert [r["text"] for r in f[:2]] == ["0", "8/(3·π)"]
-    with pytest.raises(AcademicCoreError):                 # la de abajo por encima
-        solve("aplicacion_integral", {"tipo": "centroide", "f": "x^2", "g": "x", "a": "0", "b": "1"})
+    al_reves, bien = (solve("aplicacion_integral", {"tipo": "centroide", "f": f, "g": g, "a": "0", "b": "1"}).rows for f, g in (("x^2", "x"), ("x", "x^2")))
+    assert [r["text"] for r in al_reves] == [r["text"] for r in bien] == ["1/2", "2/5", "1/6"]      # da igual cuál se escriba primero
 
 
 @pytest.mark.parametrize(("f", "recorrido"), [

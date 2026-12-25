@@ -73,7 +73,7 @@ def test_every_example_of_the_box_works() -> None:
 
 @pytest.mark.parametrize(("text", "answer"), [
     # con una condición, en un punto o en una dirección
-    ("máximos y mínimos de x^2+y^2 con x+y=1", "(1/2, 1/2): f = 1/2"), ("maximiza x*y sujeto a x+y=10", "(5, 5): f = 25"), ("derivada direccional de x^2*y en (1,2) en la dirección (3,4)", "16/5"),
+    ("máximos y mínimos de x^2+y^2 con x+y=1", "(1/2, 1/2): f = 1/2, mínimo relativo"), ("maximiza x*y sujeto a x+y=10", "(5, 5): f = 25, máximo relativo"), ("derivada direccional de x^2*y en (1,2) en la dirección (3,4)", "16/5"),
     ("gradiente de x^2*y en (1,2)", "Gradiente en el punto: (4, 1)"), ("plano tangente a z=x^2+y^2 en (1,1)", "Plano tangente: z = 2·x + 2·y - 2"), ("plano tangente a z=x^2+y^2 en (1,1,2)", "Plano tangente: z = 2·x + 2·y - 2"),
     # otra forma de lo mismo
     ("fracciones simples de 1/(x^2-1)", "-1/(2·(x + 1)) + 1/(2·(x - 1))"), ("descompón (x+1)/(x^2-4) en fracciones simples", "1/(4·(x + 2)) + 3/(4·(x - 2))"), ("completar cuadrados x^2+6x+5", "(x + 3)² - 4"),
@@ -113,7 +113,7 @@ def test_a_conic_is_drawn_with_the_same_scale_on_both_axes():
 
 
 @pytest.mark.parametrize(("text", "answer"), [
-    ("derivada n-ésima de e^(2x)", "Derivada de orden n: 2^n·exp(2·x)"), ("int x^2 dx from 0 to 3", "9"), ("calcula la integral de 1/(1+x^2) entre 0 e infinito", "converge y vale pi/2"), ("límite por la derecha de 1/x en 0", "+∞"),
+    ("derivada n-ésima de e^(2x)", "Derivada de orden n: 2^n·exp(2·x)"), ("int x^2 dx from 0 to 3", "9"), ("calcula la integral de 1/(1+x^2) entre 0 e infinito", "converge y vale 1/2·π"), ("límite por la derecha de 1/x en 0", "+∞"),
     ("despeja t en v = v0 + a*t", "t = (v - v0)/a"), ("resuelve log2(x) + log2(x-2) = 3", "x = 4"), ("z^2 + 1 = 0", "z = i"), ("x^2+1=0 en los complejos", "x = -i"), ("L{t^2}", "2/s³"), ("desarrollo en serie de sen(x)", "x - 1/6·x³ + 1/120·x⁵"),
     # probabilidad
     ("P(X<=2) si X es Poisson de media 3", "P(X<=2): 17/2*e^(-3)"), ("P(X>70) con X normal de media 65 y desviación 5", "P(X>70): 1 − Φ(1) ≈ 0,1586552539"), ("P(X<2) con X normal de media 1 y varianza 4", "P(X<2): Φ(0,5) ≈ 0,6914624613"),

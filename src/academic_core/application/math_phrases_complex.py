@@ -57,6 +57,13 @@ def _two(g: dict) -> list[Guess]:
     return [Guess("complejo", {"z": f, "para_que": "igual a", "valor": w}, "Parte real con parte real, imaginaria con imaginaria")]
 
 
+def _angle(g: dict) -> list[Guess]:
+    f = _formula(g["f"])
+    if not f or not set(re.findall(r"(?<![a-z])[a-z](?![a-z])", plain(f))) - {"i", "e"}:       # con números ya se lee en otra parte
+        return []
+    return [Guess("complejo", {"z": f, "forma": "polar" if g.get("m") else "argumento"}, "El argumento de un número complejo con letras")]
+
+
 def _modulus(g: dict) -> list[Guess]:
     f = _formula(g["f"])
     return [Guess("complejo", {"z": f, "forma": "modulo"}, "El módulo de un número complejo con letras")] if f and set(re.findall(r"(?<![a-z])[a-z](?![a-z])", plain(f))) - {"i", "e"} else []
@@ -72,6 +79,9 @@ RULES = (
     (rf"(?:{_HALLA}\s+)?{_VALOR}{_V}{_PARA}(?P<f>[^=]+)=(?P<w>[^=]+)", _condicion("igual")),
     (rf"(?:{_HALLA}\s+)?(?:(?:los )?(?:numeros|valores) (?:reales )?(?:de )?)?(?P<u>[a-hj-z]) (?:e|y) {_V}{_PARA}(?:se cumpla (?:que )?)?(?P<f>[^=]+)=(?P<w>[^=]+)", _two),
     (r"(?:hall(?:a|ar)|calcul(?:a|ar)|simplifica(?:r)?)?\s*(?:el )?(?:modulo (?:de |del )(?:numero )?(?:complejo )?(?P<f>[^|=]+))", _modulus),
+    (r"(?:hall(?:a|ar)|calcul(?:a|ar))?\s*(?:el )?(?P<m>modulo y (?:el )?)?(?:argumento) (?:de |del )(?:numero )?(?:complejo )?(?P<f>[^|=]+)", _angle),
+    (r"(?:pasa |convierte |escribe )?(?P<f>[^|=]+?) (?:a|en) (?P<m>forma polar|polar(?:es)?)", _angle),
+    (r"(?P<m>forma polar) (?:de |del )(?:numero )?(?:complejo )?(?P<f>[^|=]+)", _angle),
     (r"(?:hall(?:a|ar)|calcul(?:a|ar)|simplifica(?:r)?)?\s*(?:\|(?P<f>[^|=]+)\|)", _modulus),
 )
 

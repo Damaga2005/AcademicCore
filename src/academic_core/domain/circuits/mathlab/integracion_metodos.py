@@ -238,7 +238,9 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
                         why=porque)
             trace.verificacion("integral.serie_ei.derivada", detalle)
             return F
-    for nombre, estrategia in (("raiz_tan", _raiz_tan), ("especial", _especial),
+    from academic_core.domain.circuits.mathlab import primitiva_con_tangente
+
+    for nombre, estrategia in (("tangente", primitiva_con_tangente.primitiva), ("raiz_tan", _raiz_tan), ("especial", _especial),
                                ("cambio", _cambio),
                                ("trigonometrica", _trigonometrica), ("partes", _partes),
                                ("exponencial_compleja", _exponencial_compleja)):

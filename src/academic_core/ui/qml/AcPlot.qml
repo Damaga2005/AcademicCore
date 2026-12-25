@@ -100,7 +100,7 @@ Item {
                 c.fillStyle = color
                 c.lineWidth = curve.width
                 var dash = curve.style === "discontinua" ? [8, 4] : curve.style === "punteada" ? [2, 4] : null
-                curve.lines.forEach(function(points) { if (points.length > 1) polyline(c, points, dash) })
+                curve.lines.forEach(function(points) { if (points.length > 1 && !curve.bare) polyline(c, points, dash) })
                 if (curve.fill) curve.lines.forEach(function(points) {
                     c.beginPath(); c.moveTo(points[0][0], points[0][1])
                     points.forEach(function(p) { c.lineTo(p[0], p[1]) })

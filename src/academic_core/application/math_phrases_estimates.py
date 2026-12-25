@@ -15,7 +15,7 @@ _N = r"\d+(?:[.,]\d+)?"
 _PC = r"\s*(?P<pc>%|por ciento)?"
 _IS = r"\s*(?:(?:de|del|es|sea|fue|ha sido|igual|a|al|resulta|obtenida|conocida|vale)\s+(?:un |el )?|= ?|, ?)*"
 _NAMED = {
-    "nivel": (rf"\b(?:nivel de )?confianza{_IS}(?P<v>{_N}){_PC}", rf"\b(?:al |del |el |un )*(?P<v>{_N}){_PC} de (?:nivel de )?confianza"),
+    "nivel": (rf"\b(?:nivel de )?confianza{_IS}(?P<v>{_N}){_PC}", rf"\b(?:al |del |el |un )*(?P<v>{_N}){_PC} de (?:nivel de )?confianza", r"\bal (?P<v>(?:8|9)\d(?:[.,]\d+)?)\s*(?P<pc>%|por ciento)"),
     "alfa": (rf"\b(?:nivel de )?significacion{_IS}(?P<v>{_N}){_PC}",),
     "error": (rf"\berror\b(?:(?!confianza|desviacion|sigma|varianza)[^\d;?¿])*?(?P<v>{_N}){_PC}",),
     "sigma": (rf"(?:\bdesviacion(?: tipica| estandar)?(?: poblacional| de la poblacion| conocida)*|\bsigma\b|σ){_IS}(?P<v>{_N})",),

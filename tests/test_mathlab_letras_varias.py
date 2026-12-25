@@ -13,7 +13,6 @@ import pytest
 from academic_core.application import math_detect, math_solver
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales as E
 from academic_core.domain.circuits.mathlab import mvexpr_parser as P
-from academic_core.errors import AcademicCoreError
 
 
 def solve(text: str):
@@ -99,9 +98,10 @@ def test_complex_statements_that_do_not_hold_together(text):
     assert math_detect.detect(text) == []
 
 
-def test_argument_with_letters_is_refused():
-    with pytest.raises(AcademicCoreError, match="cuadrante"):
-        math_solver.solve("complejo", {"z": "a+b*i", "forma": "argumento"})
+def test_argument_with_letters_goes_by_quadrants():
+    """Se rechazaba; ahora se da por casos, y arctan(b/a) a secas solo donde vale."""
+    rows = {r["label"]: r["text"] for r in math_solver.solve("complejo", {"z": "a+b*i", "forma": "argumento"}).rows}
+    assert rows["Argumento si a > 0"] == "arctan(b/a)" and rows["Argumento si a < 0 y b < 0"] == "arctan(b/a) - π" and "Argumento" not in rows
 
 
 @pytest.mark.parametrize("text, expected", [

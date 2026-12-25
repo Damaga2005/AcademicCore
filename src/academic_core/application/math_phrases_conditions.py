@@ -132,6 +132,7 @@ RULES = (
     (rf"{_HEAD}{_LIM}{_TO}\s+(?:de )?(?P<f>.+?)\s*,?\s*{_IS}\s*(?P<w>[^=]+)", _limit),
     *((rf"{_DOS}{_CUR}{_THAT}{s}", _slope) for s in _SLOPES),
     *((rf"{_POINT_FIRST}{s}", _slope) for s in _SLOPES),
+    *((rf"(?:ecuacion(?:es)? de )?(?:la |las )?rectas? tangentes? {_CUR.replace('(?:de |en )?', '(?:a |de )', 1)}\s*,?\s+(?:(?:que (?:es|sea|sean|son|tienen?|tenga)|con|de)\s+)?{s.replace('horizontal', 'horizontal(?:es)?').replace('paralela|perpendicular)', 'paralela|perpendicular)s?')}", _slope) for s in _SLOPES),
     (_ALWAYS, lambda g: _slope(g) if g["k"] in letters(body(g["f"])) else []),
     (rf"(?:(?:halla|calcula|encuentra|determina)\s+)?(?:la )?(?:funcion )?(?:[a-z](?:\(\s*[a-z]\s*\))?\s*)?,?\s*(?:si|sabiendo que|tal que|que cumple(?: que)?|con|que verifica)\s+{_DER}\s*(?:,|;|\sy\s|\sque\s)\s*(?P<d>.+)", _from_derivative),
     (rf"{_DER}\s*(?:,|;|\sy\s)\s*(?P<d>.+)", _from_derivative),

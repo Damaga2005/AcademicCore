@@ -13,6 +13,7 @@ from fractions import Fraction
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import Guess
 from academic_core.application.math_phrases_samples import packs, rightly
+from academic_core.application.math_phrases_medical_tests import medical_test
 from academic_core.application.math_phrases_several_groups import several_groups
 from academic_core.application.math_phrases_tree import machines, two_groups
 from academic_core.application.math_phrases_words import ASK, content, num, stem
@@ -438,7 +439,7 @@ def _cards(t: str) -> list[Guess]:
 
 
 # -- Bayes con palabras
-_READERS = (rightly, packs, _urn, _card, _cards, _dice, _coins, machines, two_groups, several_groups, _continuous, _poisson, _binomial)
+_READERS = (rightly, packs, _urn, _card, _cards, _dice, _coins, machines, two_groups, several_groups, medical_test, _continuous, _poisson, _binomial)
 
 
 _EACH = {"veinte": 20, "cien": 100, "mil": 1000}

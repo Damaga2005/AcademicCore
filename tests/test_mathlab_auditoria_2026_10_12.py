@@ -50,9 +50,11 @@ def test_integral_impropia_en_texto(texto, esperado):
 
 def test_impropia_sin_primitiva_da_numero_con_error():
     r = calc("integrar", "int(x/(exp(x)-1), x, 0, oo)")
-    assert abs(r.aproximado - math.pi ** 2 / 6) < 1e-9 and r.error_acotado is not None
+    assert abs(r.aproximado - math.pi ** 2 / 6) < 1e-9 and r.exacto == "converge y vale 1/6·π²"      # antes, solo el número con su error
     r = calc("integrar", "int(cos(x)/(1+x^2), x, 0, oo)")
     assert abs(r.aproximado - math.pi / (2 * math.e)) < 1e-8
+    r = calc("integrar", "int(x^2/(exp(x)-1), x, 0, oo)")                                                     # 2·ζ(3): esta sigue sin valor exacto
+    assert abs(r.aproximado - 2.4041138063191885) < 1e-9 and r.error_acotado is not None
 
 
 def test_integral_de_escalones_exacta():

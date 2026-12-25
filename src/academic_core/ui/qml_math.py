@@ -98,6 +98,7 @@ class MathBridge(_Saved):
         self._recent: list[dict] = []
         self._guess, self._guesses, self._typed = 0, [], ""
         self._fill: list[int] = []
+        self._shade: list[int] = []
         self._told: tuple[object, str, str] | None = None    # de qué enunciado viene lo que se calcula, y cómo se ha leído
         self._place, self._search = "desk", ""
         super().__init__(nav, parent)
@@ -415,15 +416,18 @@ class MathBridge(_Saved):
         left, right = min(xs), max(xs) if max(xs) > min(xs) else min(xs) + 1
         if self._op == "programacion_lineal":                 # los vértices caen en el borde: sin margen salen cortados
             gap, tall = 0.06 * (right - left), 0.06 * (hi - lo or 1)
-            left, right, (low, high) = left - gap, right + gap, limites_redondos([_dec(lo - tall), _dec(hi + tall)])
+            (left, right), (low, high) = map(float, limites_redondos([_dec(left - gap), _dec(right + gap)])), limites_redondos([_dec(lo - tall), _dec(hi + tall)])
         axes = Ejes(s.x or "x", s.y, x_min=_dec(left), x_max=_dec(right), y_min=low, y_max=high)
         out = []
         for i, (name, cx, cy, cuts) in enumerate(s.curves):
             for k, run in enumerate(pieces(cx, cy, set(cuts), float(low), float(high))):
                 out.append(Curva(name if not k else "", tuple((_dec(a), _dec(b)) for a, b in run), estilo="continua" if len(run) > 1 else "puntos", color=f"series{i % 6}"))
+        self._fill, self._shade = [], []
+        for zx, zy in s.zones:
+            self._shade.append(len(out))
+            out.append(Curva("", tuple((_dec(a), _dec(min(max(b, float(low)), float(high)))) for a, b in zip(zx, zy, strict=True)), color="series0"))
         if s.area:
             zero = min(max(0.0, float(low)), float(high))
-            self._fill = []
             for run in pieces(*s.curves[0][1:3], set(s.curves[0][3]), float(low), float(high)):
                 self._fill.append(len(out))
                 out.append(Curva("", tuple((_dec(a), _dec(b)) for a, b in [(run[0][0], zero), *run, (run[-1][0], zero)]), color="series0"))
@@ -432,7 +436,7 @@ class MathBridge(_Saved):
     @Property("QVariant", notify=figured)
     def marks(self) -> dict:
         plot, s = self.plot, self._found
-        return ({"fill": self._fill} if s.area else {}) | ({"equal": True} if s.equal else {}) if plot else {}
+        return ({"fill": self._fill} if self._fill else {}) | ({"shade": self._shade} if self._shade else {}) | ({"equal": True} if s.equal else {}) if plot else {}
 
     @Property("QVariant", notify=figured)
     def space(self):

@@ -289,6 +289,34 @@ def test_the_area_is_filled(qapp):
     assert area.nombre == "" and area.puntos[0][1] == area.puntos[-1][1] == 0
 
 
+def _shoelace(points) -> float:
+    return abs(sum(float(a[0]) * float(b[1]) - float(b[0]) * float(a[1]) for a, b in zip(points, points[1:] + points[:1], strict=True))) / 2
+
+
+@pytest.mark.parametrize(("text", "area"), [
+    ("maximiza 3x+2y sujeto a x+y<=4; x<=3; x>=0; y>=0", 7.5),       # 8 menos el triángulo de lado 1
+    ("área entre x^2 y 2x", 4 / 3),
+    ("área de r = 1+cos(θ)", 1.5 * math.pi),
+])
+def test_the_region_is_shaded(qapp, text, area):
+    b = _bridge()
+    b.detect(text)
+    b.accept()
+    _wait(b)
+    figure = b.plot[1]
+    (i,) = b.marks["shade"]
+    assert "fill" not in b.marks and figure[i].nombre == ""          # sin nombre no sale en la leyenda
+    assert _shoelace(figure[i].puntos) == pytest.approx(area, rel=1e-3)
+
+
+def test_no_region_is_invented(qapp):
+    b = _bridge()
+    b.detect("derivada de x^5")
+    b.accept()
+    _wait(b)
+    assert "shade" not in b.marks
+
+
 # ---------------------------------------------------------------- pantalla
 
 def test_from_the_keyboard(opened):

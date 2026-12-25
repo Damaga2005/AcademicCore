@@ -107,6 +107,7 @@ class PlotModel(QObject):
     def _set_options(self, options) -> None:
         """``{"equal": True, "marks": {i: "stem"|"cross"|"circle"}, "fill": [i]}``.
 
+        ``shade``: como ``fill``, sin dibujar el contorno.
         ``"axes": False`` quita escalas y rejilla (órbitas).
         ``texts``: rótulos ``(x, y, texto)`` del fondo, como los valores de una carta de Smith.
         ``equal``: una unidad mide lo mismo en x y en y (Nyquist, polos y ceros, Smith,
@@ -191,7 +192,8 @@ class PlotModel(QObject):
                      "lines": [], "points": [], "columns": []}
             entry["mark"] = self._options.get("marks", {}).get(i, "") or self._options.get(
                 "marks", {}).get(str(i), "")
-            entry["fill"] = i in self._options.get("fill", [])
+            entry["fill"] = i in self._options.get("fill", []) or i in self._options.get("shade", [])
+            entry["bare"] = i in self._options.get("shade", [])
             if curve.estilo == "puntos":
                 entry["points"] = [list(p) for (p,) in parts]
             elif i in plot._piramides and curve.estilo == "continua":

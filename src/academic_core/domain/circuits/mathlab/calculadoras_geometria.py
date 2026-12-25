@@ -17,7 +17,7 @@ from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import _finalizar, con_discrepancia
 from academic_core.domain.circuits.mathlab.trace import VERIFICACION, Trace
 
-_CALCULOS = "dos_puntos, punto_pendiente, tres_puntos, cuatro_puntos, centro_radio, foco_directriz, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, punto_recta_espacio, conica"
+_CALCULOS = "dos_puntos, punto_pendiente, tres_puntos, cuatro_puntos, centro_radio, foco_directriz, punto_recta, punto_plano, dos_rectas, dos_planos, recta_plano, rectas_espacio, punto_recta_espacio, conica, coordenadas"
 
 #: cálculo → (qué se hace, por qué)
 _METODOS = {
@@ -126,6 +126,21 @@ def _geometria(peticion: C.Peticion) -> C.Resultado:
         out, avisos = letra_en_vectores.objetos(str(dato("que")), dadas if isinstance(dadas, list) else [q.strip() for q in str(dadas).split(";") if q.strip()], str(dato("letra")), trace)
         avisos = list(avisos)
         detalle = "cada valor, puesto en las ecuaciones y medido"
+    elif calculo == "coordenadas":
+        # {"calculo": "coordenadas", "P": [1, "sqrt(3)"], "origen": "cartesianas", "sistema": "polares"}, o con "ecuacion" en vez de P
+        from academic_core.domain.circuits.mathlab import cambio_de_coordenadas
+
+        de, a = str(e.get("origen") or "cartesianas"), str(e.get("sistema") or "polares")
+        if e.get("ecuacion"):
+            if {de, a} != {"cartesianas", "polares"}:
+                raise C.error("BAD_INPUT", "una ecuación se pasa de cartesianas a polares o al revés")
+            ec = str(e["ecuacion"])
+            sale = cambio_de_coordenadas.a_polares(ec, trace) if a == "polares" else cambio_de_coordenadas.a_cartesianas(ec, trace)
+            bien = cambio_de_coordenadas.comprueba(ec, sale) if a == "polares" else cambio_de_coordenadas.comprueba(sale, ec)
+            return _finalizar(peticion, trace, {f"En {a}": sale}, sello=V.Seal(V.VERIFIED if bien else V.NUMERIC_ONLY if bien is None else V.DISCREPANT, "puntos de una, puestos en la otra", ""))
+        p = dato("P")
+        out = cambio_de_coordenadas.punto(p if isinstance(p, list) else [c for c in str(p).strip("()[] ").split(",")], de, a, trace)
+        detalle = "el módulo y el ángulo, con el cuadrante de los signos"
     elif calculo == "tres_planos":
         from academic_core.domain.circuits.mathlab import tres_planos
 

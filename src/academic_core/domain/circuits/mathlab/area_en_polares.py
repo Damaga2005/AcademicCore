@@ -253,7 +253,7 @@ def _media_vuelta(rapidez) -> tuple[int, Fraction] | None:
     return None
 
 
-def dibujo(f: A.Expr, var: str, a: A.Expr | None, b: A.Expr | None, cuadrado: bool) -> C.Graph | None:
+def dibujo(f: A.Expr, var: str, a: A.Expr | None, b: A.Expr | None, cuadrado: bool, rellena: bool = False) -> C.Graph | None:
     """La curva en x, y; con letras no hay dibujo."""
     if mvexpr_walk.variables(f) - {var}:
         return None
@@ -272,7 +272,11 @@ def dibujo(f: A.Expr, var: str, a: A.Expr | None, b: A.Expr | None, cuadrado: bo
         r = math.sqrt(r) if cuadrado else r
         xs.append(r * math.cos(t))
         ys.append(r * math.sin(t))
-    return C.Graph((C.Serie("Curva", tuple(xs), tuple(ys), tuple(cortes)),), "x", "y", "la curva en el plano, con el origen en (0, 0)") if len(xs) > 2 else None
+    if len(xs) < 3:
+        return None
+    bordes = [0, *cortes, len(xs)]                             # cada trozo barre desde el origen
+    zonas = tuple(C.Serie("Área", (0.0, *xs[i:j], 0.0), (0.0, *ys[i:j], 0.0)) for i, j in zip(bordes, bordes[1:], strict=False) if j - i > 1) if rellena else ()
+    return C.Graph((C.Serie("Curva", tuple(xs), tuple(ys), tuple(cortes)),), "x", "y", "la curva en el plano, con el origen en (0, 0)", zonas=zonas)
 
 
 __all__ = ["calcula", "dibujo", "longitud"]

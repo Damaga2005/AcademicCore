@@ -172,6 +172,11 @@ def _length(g: dict) -> list[Guess]:
     return [Guess("aplicacion_integral", {"tipo": "longitud", "f": _body(g["f"]), "a": g["a"], "b": g["b"]}, "Una longitud de arco")]
 
 
+def _surface(g: dict) -> list[Guess]:
+    axis = plain(g.get("axis") or "x")
+    return [Guess("aplicacion_integral", {"tipo": "superficie", "f": _body(g["f"]), "a": g["a"], "b": g["b"], "eje": axis}, f"El área de una superficie de revolución, alrededor del eje {axis}")]
+
+
 def _volume(g: dict) -> list[Guess]:
     return [Guess("aplicacion_integral", {"tipo": "volumen", "f": _body(g["f"]), "a": g["a"], "b": g["b"], "eje": plain(g.get("axis") or "x")}, f"Un volumen de revolución, alrededor del eje {plain(g.get('axis') or 'x')}")]
 
@@ -312,6 +317,8 @@ def _logarithm(g: dict) -> list[Guess]:
 def _root(g: dict) -> list[Guess]:
     n = {"cuadrada": "2", "cubica": "3", "cuarta": "4", "quinta": "5", "sexta": "6"}.get(plain(g["n"]), g["n"])
     f = _body(g["f"])
+    if re.search(r"(?<![A-Za-z])i(?![A-Za-z])", f) and not re.search(r"(?<![A-Za-z])[xyzt](?![A-Za-z])", f) or n in ("2", "4", "6") and re.fullmatch(r"\(?\s*-\s*[\d.]+\s*\)?", f):
+        return [Guess("complejo", {"calculo": "raices", "expr": f, "n": int(n)}, "Las raíces de un número complejo")]
     return [Guess("simplificar", f"sqrt({f})" if n == "2" else f"raiz({f}, {n})", "Una raíz")]
 
 
@@ -496,6 +503,8 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"area\s+(?:de la region )?(?:entre|encerrada (?:por|entre)|comprendida entre|limitada por)\s+(?:las curvas |las funciones )?(?P<f>.+?)\s+(?:y|e)\s+(?=(?:y\s*=|[^=]*$))(?P<g>.+)", _between),
     (rf"longitud\s+(?:de |del )?(?:arco\s+(?:de |del )?)?{_CURVE}(?P<f>.+?){_FROM}", _length),
     (rf"volumen\s+(?:de revolucion\s+)?(?:de |al girar )?{_CURVE}(?P<f>.+?)\s*,?\s*(?:alrededor|en torno|respecto)\s+(?:del?|al?)\s*(?:eje\s+)?(?:o)?(?P<axis>[xy]){_FROM}", _volume),
+    (rf"(?:area (?:de (?:la )?)?)?superficie\s+(?:de revolucion\s+)?(?:lateral )?(?:de |que (?:genera|engendra|da) (?:al girar )?|al girar |engendrada (?:por|al girar) )?{_CURVE}(?P<f>.+?)\s*,?\s*(?:(?:al girar )?alrededor|en torno|respecto)\s+(?:del?|al?)\s*(?:eje\s+)?(?:o)?(?P<axis>[xy]){_FROM}", _surface),
+    (rf"(?:area (?:de (?:la )?)?)?superficie\s+(?:de revolucion\s+)?(?:lateral )?(?:de |que (?:genera|engendra|da) (?:al girar )?|al girar |engendrada (?:por|al girar) )?{_CURVE}(?P<f>.+?){_FROM}(?:,?\s*(?:al girar )?(?:alrededor del|en torno al|respecto al)?\s*eje\s+(?:o)?(?P<axis>[xy]))?", _surface),
     (rf"volumen\s+(?:de revolucion\s+)?(?:de |al girar )?{_CURVE}(?P<f>.+?){_FROM}(?:,?\s*(?:alrededor del|en torno al|respecto al)?\s*eje\s+(?:o)?(?P<axis>[xy]))?", _volume),
     (rf"{_NAMED}\s+(?:de |del )?{_CURVE}(?P<f>.+?){_FROM}", _extrema),
     (rf"(?:{_NAMED}|puntos criticos)\s+(?:de |del )?{_CURVE}(?P<f>.+)", _extrema),
@@ -532,7 +541,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"integral(?: triple)?\s*(?:de )?(?P<f>.+?)(?:\s+d[a-z]\s?d[a-z]\s?d[a-z])?,?\s+(?:con |para |donde |en )?(?P<lims>(?:[a-z]\s+(?:de|desde|entre)\s+\S+\s+(?:a|hasta|y)\s+[^\s,;]+\s*(?:[,;]|\be\b|\by\b)?\s*(?:con )?){3})", _triple),
     (r"integral(?: doble)?\s*(?:de )?(?P<f>.+?)(?:\s+d[a-z]\s?d[a-z])?,?\s+(?:con |para |donde |en )?(?P<v1>[a-z])\s+(?:de|desde|entre)\s+(?P<a1>\S+)\s+(?:a|hasta|y)\s+(?P<b1>[^\s,]+?)\s*(?:,|\be\b|\by\b)\s*(?:con )?(?P<v2>[a-z])\s+(?:de|desde|entre)\s+(?P<a2>\S+)\s+(?:a|hasta|y)\s+(?P<b2>\S+)", _double),
     (r"∫\s*_\s*(?P<a2>\([^()]*\)|-?\w+)\s*\^\s*(?P<b2>\([^()]*\)|\w+)\s*∫\s*_\s*(?P<a1>\([^()]*\)|-?\w+)\s*\^\s*(?P<b1>\([^()]*\)|\w+)\s*(?P<f>.+?)\s*\*?\s*d\s*(?P<v1>[a-z])\s*d\s*(?P<v2>[a-z])", _double),
-    (r"p\s*\((?P<event>[^()]*[a-z][^()]*)\)\s*,?\s*(?:con|si|donde|para|siendo|y)?\s*(?P<var>[a-z])\s*(?:~|∼|sigue una|es)\s*(?P<law>[a-z]+)\s*\((?P<pars>[^()]+)\)", _chance),
+    (r"p\s*\((?P<event>[^()]*[a-z][^()]*)\)\s*,?\s*(?:con|si|donde|para|siendo|y)?\s*(?P<var>[a-z])\s*(?:~|∼|sigue una|es|\s)\s*(?P<law>[a-z]+)\s*\((?P<pars>[^()]+)\)", _chance),
     (r"(?:raices|ceros|soluciones)\s+(?:de |del )?(?:la ecuacion )?(?P<f>.+)", _roots),
     (r"log(?:aritmo)?\s+(?:en )?base\s+(?P<b>\w+)\s+(?:de )?(?P<f>.+)", _logarithm),
     (r"log(?:aritmo)?\s+(?:de )?(?P<f>.+?)\s+en base\s+(?P<b>\w+)", _logarithm),

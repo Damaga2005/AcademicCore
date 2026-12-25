@@ -182,6 +182,7 @@ class Graph:
     description: str = ""  # required: accessibility, §6
     series3d: tuple[Serie3D, ...] = ()
     mallas: tuple[Malla3D, ...] = ()
+    zonas: tuple[Serie, ...] = ()  # recintos que se colorean: cada uno, su contorno
 
     def describe(self) -> str:
         head = self.description or "gráfica"

@@ -112,7 +112,7 @@ def _derivar(peticion: C.Peticion) -> C.Resultado:
     derivada = D.differentiate(expr, variables, trace)
     sello = D.verify_derivative(expr, derivada, variables)
     _objetivo_declarado(trace, "derivar")
-    derivada = en_clase(_presentable(derivada, trace, profunda=True), str(variables))
+    derivada = _iguales_fuera(en_clase(_presentable(derivada, trace, profunda=True), str(variables)))
     grafica = _grafica_derivada(expr, derivada, variables)
     if isinstance(entrada, dict) and entrada.get("punto") is not None and set(names) <= {variables} and not _con_letras(str(entrada["punto"])):
         return _finalizar(peticion, trace, _en_un_punto(expr, derivada, str(variables), str(entrada["punto"]), trace), aproximado=None, sello=sello, grafica=grafica)
@@ -539,6 +539,21 @@ def _inversas(e: mx.Expr, condiciones: list[str]) -> mx.Expr:
     if isinstance(e, mx.Neg):
         return mx.Neg(_inversas(e.arg, condiciones))
     return e
+
+
+def _iguales_fuera(e: mx.Expr) -> mx.Expr:
+    """x/x es 1 si en la fórmula hay un ln(x): entonces x ya es positivo y no se pierde ninguna condición."""
+    logaritmos = {n.args[0] for n in mx._walk(e) if isinstance(n, mx.Call) and n.name == "ln"}
+
+    def rec(n: mx.Expr) -> mx.Expr:
+        if isinstance(n, mx.Div) and n.left == n.right and n.left in logaritmos:
+            return mx.ONE
+        if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+            return type(n)(rec(n.left), rec(n.right))
+        if isinstance(n, mx.Pow):
+            return mx.Pow(rec(n.base), rec(n.exponent))
+        return mx.Neg(rec(n.arg)) if isinstance(n, mx.Neg) else n
+    return rec(e) if logaritmos else e
 
 
 def _simplificacion_extra(original: mx.Expr, actual: mx.Expr, trace: Trace

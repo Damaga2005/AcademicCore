@@ -102,4 +102,4 @@ def test_ecuaciones_en_grados(texto, n):
 
 
 def test_las_raices_cubicas_se_leen():
-    assert (pretty("raiz(2, 3)"), pretty("2*raiz(x+1, 3)"), pretty("raiz(2, 5)"), pretty("raiz(5, 4)")) == ("∛2", "2·∛(x+1)", "raiz(2, 5)", "∜5")
+    assert (pretty("raiz(2, 3)"), pretty("2*raiz(x+1, 3)"), pretty("raiz(2, 5)"), pretty("raiz(5, 4)")) == ("∛2", "2·∛(x+1)", "⁵√2", "∜5")

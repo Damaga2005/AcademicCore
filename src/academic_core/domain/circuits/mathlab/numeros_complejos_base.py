@@ -264,6 +264,8 @@ class Complejo:
             return mx.pretty(self.real)
         negativo = _es_negativo(self.imag)
         magnitud = _normaliza(mx.Neg(self.imag)) if negativo else self.imag
+        if negativo and mx.pretty(magnitud).startswith("-"):    # sen(6π/5) ya es negativo: «+ sen(6π/5)·i», no «− (−sen(6π/5))·i»
+            negativo, magnitud = False, self.imag
         parte_i = unidad(magnitud)
         if _es_cero(self.real):
             return ("-" if negativo else "") + parte_i
@@ -445,13 +447,26 @@ def de_moivre(modulo, angulo, n: int) -> tuple[Complejo, ...]:
     if n <= 0:
         raise sin_refuso(f"«{n}» no es un número de raíces: tiene que ser positivo")
     valor = mx.exact_value(modulo)
+    grado = n
+    for d in range(n, 1, -1):                    # ⁴√25 = √5
+        if n % d == 0 and valor and (r := _potencia_exacta(Fraction(valor), d)) is not None:
+            modulo, valor, grado = mx.Num(r), r, n // d
+            break
+    if grado == 1:
+        grado, modulo = 2, mx.Num(Fraction(valor) ** 2)
     raiz = (mx.Num(Fraction(1)) if valor == 1 else
-            mx.Root(n, modulo))          # the unit root has a modulus of one
+            mx.Root(grado, modulo))          # the unit root has a modulus of one
     raices = tuple(Complejo(
         _normaliza(mx.Mul(raiz, mx.Call("cos", (desplazado,)))),
         _normaliza(mx.Mul(raiz, mx.Call("sin", (desplazado,)))))
         for desplazado in (_ramas(angulo, n)))
     return tuple(Complejo(_fuerte(r.real), _fuerte(r.imag)) for r in raices)
+
+
+def _potencia_exacta(v: Fraction, d: int) -> Fraction | None:
+    """r con r^d = v, si es racional."""
+    r = Fraction(round(v.numerator ** (1 / d)), round(v.denominator ** (1 / d))) if 0 < v < 10 ** 300 else None
+    return r if r is not None and r ** d == v else None
 
 
 def _ramas(angulo: mx.Expr, n: int) -> list[mx.Expr]:
@@ -487,6 +502,11 @@ def potencia_principal(z: Complejo, exponente) -> Complejo:
     + i·sen(…)). Antes faltaba el factor |z|^w: √(−4) daba i en lugar de 2i."""
     w = exponente if isinstance(exponente, Complejo) else Complejo.de_expresion(
         exponente if isinstance(exponente, mx.Expr) else mx.Num(Fraction(exponente)))
+    if _es_cero(w.imag) and (q := mx.exact_value(w.real)) is not None and Fraction(q).denominator > 1 and abs(Fraction(q).numerator) <= 12:
+        from academic_core.domain.circuits.mathlab import raices_de_un_complejo
+
+        if (sale := raices_de_un_complejo.exactas(z, Fraction(q).denominator)) is not None:
+            return sale[0] ** Fraction(q).numerator
     lg = log_multi(z)
     ln_r, theta = lg.modulo, lg.angulo
     mod = mx.Call("exp", (mx.Sub(mx.Mul(w.real, ln_r), mx.Mul(w.imag, theta)),))

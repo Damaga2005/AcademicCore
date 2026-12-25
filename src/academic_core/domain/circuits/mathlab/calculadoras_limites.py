@@ -21,7 +21,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _saca_signo,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import AcademicCoreError, UnsupportedError, ValidationError
 
 _STIRLING_RESTO: list = []
 
@@ -537,6 +537,12 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
     if r.valor.startswith("no existe"):
         sello = V.Seal(V.VERIFIED, "límites laterales distintos u oscilación",
                        r.texto())
+    elif mx.variables(expr) - {var}:
+        sello, aviso_letras = _con_numeros_en_las_letras(expr, var, punto, lados, r)
+        abajo = sorted({mx.pretty(n.right) for n in (mx._walk(r.expr) if r.expr is not None else ()) if isinstance(n, mx.Div) and mx.variables(n.right)})
+        aviso_dominio = ". ".join(t for t in (aviso_dominio, *(f"Si {d} ≠ 0" for d in abajo), aviso_letras) if t)
+        if r.expr is not None and r.valor not in ("+∞", "−∞"):
+            r = limites_motor.Limite(mx.pretty(r.expr), r.expr, r.laterales, r.indeterminacion)
     else:
         veredictos = [limites_motor.comprobacion_numerica(expr, var, punto, s, r) for s in lados]
         # un lado fuera del dominio real (acos x en 1 por la derecha) no se puede
@@ -559,4 +565,65 @@ def _calc_limite(peticion: C.Peticion) -> C.Resultado:
                       avisos=(aviso_dominio,) if aviso_dominio else ())
 
 
-C.registrar("limite", _calc_limite)
+def _con_numeros_en_las_letras(expr, var: str, punto: str, lados: list[int], r) -> tuple[V.Seal, str]:
+    """Con varias letras el límite se mide poniendo números en ellas, con todas las combinaciones de signos."""
+    import itertools
+
+    from academic_core.domain.circuits.mathlab import limites_motor
+
+    letras = sorted(mx.variables(expr) - {var})
+    if len(letras) > 4:
+        return V.Seal(V.NUMERIC_ONLY, "sin comprobar con números", "demasiadas letras"), ""
+    bien, mal, nada = [], [], 0
+    for signos in itertools.product((1, -1), repeat=len(letras)):
+        g, valor = expr, r.expr
+        for i, (v, s) in enumerate(zip(letras, signos, strict=True)):
+            k = mx.Num(Fraction(s * (3 + 2 * i), 2 + i))
+            g, valor = mx.substitute(g, v, k), None if valor is None else mx.substitute(valor, v, k)
+        try:
+            veredictos = [limites_motor.comprobacion_numerica(g, var, punto, s, limites_motor.Limite(r.valor if r.valor in ("+∞", "−∞", "0") else "", valor)) for s in lados]
+        except (AcademicCoreError, ArithmeticError, ValueError):
+            nada += 1
+            continue
+        veredictos = [v for v in veredictos if v[1] != "no se puede evaluar cerca del punto"]
+        if not veredictos or any(ok is None for ok, _ in veredictos):
+            nada += 1
+        else:
+            (bien if all(ok for ok, _ in veredictos) else mal).append(signos)
+    como = "evaluación numérica acercándose al punto, con números en las letras"
+    if mal and not bien:
+        return V.Seal(V.DISCREPANT, como, ""), ""
+    if mal:
+        casos = "; ".join(", ".join(f"{v} {'>' if s > 0 else '<'} 0" for v, s in zip(letras, c, strict=True)) for c in mal)
+        return V.Seal(V.NUMERIC_ONLY, como, "no vale con cualquier signo"), f"El límite es otro con {casos}"
+    if not bien:
+        return V.Seal(V.NUMERIC_ONLY, como, "no se ha podido evaluar"), ""
+    return V.Seal(V.VERIFIED, como, f"{len(bien)} combinaciones de signos"), "" if not nada else "Con algunos signos de las letras no se ha podido comprobar"
+
+
+def _limite(peticion: C.Peticion) -> C.Resultado:
+    """El límite, y si las letras no dejan decidirlo, según el signo de cada una."""
+    try:
+        return _calc_limite(peticion)
+    except UnsupportedError:
+        e = peticion.entrada
+        if not isinstance(e, dict) or e.get("parametro") or e.get("vale") not in (None, "") or "!" in str(e.get("expr") or e.get("f") or "!"):
+            raise
+        from academic_core.domain.circuits.mathlab import limites_por_signos
+
+        f = _expresion_de(e, "expr", "f")
+        libres = sorted(mx.variables(f))
+        var = str(e.get("var") or next((v for v in ("x", "t", "n", "z", "y") if v in libres), "x"))
+        casos = limites_por_signos.casos(f, var, str(e["punto"]).replace(" ", ""), str(e.get("lado") or "")) if set(libres) - {var} else None
+        if not casos:
+            raise
+        trace = Trace()
+        trace.metodo("limite.signos", "Según el signo de las letras", why="el término que manda lleva una letra delante, y de su signo depende hacia dónde se va")
+        for c, v in casos.items():
+            trace.regla("limite.signos.caso", f"{c}: {v}" if c else v, why="calculado con números de ese signo, de varios tamaños")
+        return _finalizar(peticion, trace, {f"Si {c}" if c else "Límite": v for c, v in casos.items()}, aproximado=None,
+                          sello=V.Seal(V.NUMERIC_ONLY, "calculado con números de cada signo en las letras", "no es una demostración"),
+                          avisos=("Con las letras distintas de 0",))
+
+
+C.registrar("limite", _limite)

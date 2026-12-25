@@ -41,7 +41,8 @@ def _grafica(r: PL.Region) -> C.Graph:
     puntos = tuple((float(p[0]), float(p[1])) for p in r.vertices)
     return C.Graph((C.Serie("Región" if not r.rayos else "Región (sigue)", xs, ys),
                     C.Serie("Vértices", tuple(p[0] for p in puntos), tuple(p[1] for p in puntos), tuple(range(1, len(puntos))))), *r.nombres,
-                   "la región que cumple todas las restricciones, con sus vértices" + (" (sigue más allá del dibujo)" if r.rayos else ""))
+                   "la región que cumple todas las restricciones, con sus vértices" + (" (sigue más allá del dibujo)" if r.rayos else ""),
+                   zonas=(C.Serie("Región", xs, ys),) if len(set(contorno)) > 2 else ())
 
 
 def _programacion(peticion: C.Peticion) -> C.Resultado:

@@ -30,6 +30,8 @@ def _rows(text: str) -> str:
 
 
 def named_matrices(text: str) -> list[Guess]:
+    if m := re.fullmatch(r"\s*(?:(?i:resuelve|halla|calcula) (?:X (?:en |si )?)?)?(?:(\[[^=]+\])\s*[*·]?\s*X|X\s*[*·]?\s*(\[[^=]+\]))\s*=\s*(\[[^=]+\])\s*\.?\s*", text):       # [2 1; 1 3]·X = [3; 5]
+        text = f"{'A*X' if m[1] else 'X*A'} = B, A = {m[1] or m[2]}, B = {m[3]}"
     named = list(_NAMED.finditer(text))
     if not named:
         return []
@@ -75,6 +77,9 @@ def named_matrices(text: str) -> list[Guess]:
         return []
     if det and not re.fullmatch(r"\|[^|]*\||det\(.*\)", formula):
         formula = f"det({formula})"
+    if m := re.fullmatch(r"(?:e\s*\^\s*\(?|exp\s*\()\s*([A-Z])?\s*\*?\s*(t)?\s*\*?\s*([A-Z])?\s*\)?", formula):
+        rows = re.search(rf"{m[1] or m[3]}\s*=\s*\[([^\]]*)\]", matrices) if bool(m[1]) != bool(m[3]) else None
+        return [Guess("lineal", {"calculo": "exponencial", "matriz": [[c.strip() for c in r.split(",")] for r in rows[1].split(";")], "t": m[2] or "1"}, "La exponencial de una matriz")] if rows else []
     return [Guess("lineal", {"calculo": "cuenta", "expr": formula, "matrices": matrices}, "Una cuenta con matrices")]
 
 

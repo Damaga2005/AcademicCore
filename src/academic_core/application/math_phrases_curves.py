@@ -43,6 +43,13 @@ def _centroid(g: dict) -> list[Guess]:
     return [Guess("aplicacion_integral", entry, "El centro de una placa, entre la curva y el eje" if not g.get("g") else "El centro de una placa entre dos curvas")]
 
 
+def _centroid_between(g: dict) -> list[Guess]:
+    f, h = body(g["f"]), body(g["g"])
+    if "=" in f + h or not (letters(f) or letters(h)) or set(letters(f)) | set(letters(h)) != {"x"}:
+        return []
+    return [Guess("aplicacion_integral", {"tipo": "centroide", "f": f, "g": h}, "El centro de la placa que encierran dos curvas, de corte a corte")]
+
+
 def _work(g: dict) -> list[Guess]:
     """El trabajo por el segmento que une los dos puntos (y así se dice)."""
     field, a, b = ([str(c) for c in vector(g[k])] for k in ("F", "a", "b"))
@@ -123,6 +130,7 @@ RULES = (
     (rf"{_CALC}curvatura\s+(?:de |del )?(?:la curva |la helice )?(?:r\s*(?:\(t\))?\s*=\s*)?(?P<r>{VEC})(?:{_AT})?", _curvature),
     (rf"{_CALC}(?:radio de |centro de )?curvatura\s+(?:de |del )?{CURVE}(?P<f>[^=]*?(?:y\s*=\s*)?[^=]+?){_AT}", _curvature),
     (rf"{_CALC}(?:centro de (?:masas?|gravedad)|centroide|baricentro)\s+(?:de |del )?(?:la region |el area |la placa )?(?:entre |bajo )?{CURVE}(?P<f>.+?)(?:\s+(?:y|e)\s+(?P<g>[^\[\]]*[a-z][^\[\]]*?))?{_FROM}", _centroid),
+    (rf"{_CALC}(?:centro de (?:masas?|gravedad)|centroide|baricentro)\s+(?:de |del )?(?:la region |el area |la placa |el recinto )?(?:que encierran |encerrad[ao] (?:entre|por) |limitad[ao] (?:entre|por) |entre )(?:las curvas )?{CURVE}(?:y\s*=\s*)?(?P<f>[^=]+?)\s+(?:y|e)\s+{CURVE}(?:y\s*=\s*)?(?P<g>[^=]+)", _centroid_between),
     (rf"{_CALC}(?P<what>rango|recorrido|imagen|dominio(?: y recorrido)?|asintotas?(?: (?:oblicuas?|verticales|vertical|horizontales|horizontal))?|(?:puntos? de )?inflexion|concavidad|convexidad|curvatura|monotonia|crecimiento|intervalos de \w+(?: y \w+)?|(?:puntos? de )?cortes?(?: con los ejes)?|simetria|paridad)\s+(?:de |del )?{CURVE}(?P<f>[^\[\]]+)", _part),
     (rf"{_CALC}trabajo\s+(?:de |realizado por |que hace )?(?:la fuerza |el campo |el campo de fuerzas )?(?:[fF]\s*=\s*)?(?P<F>{VEC})\s*,?\s+(?:de|desde|al ir de|entre)\s+(?P<a>{VEC})\s*(?:a|hasta|y)\s*(?P<b>{VEC})", _work),
     (rf"{_CALC}(?:integral de linea|circulacion|trabajo)\s+(?:de |del campo )?(?:[fF]\s*=\s*)?(?P<F>{VEC})\s+(?:por|en|a lo largo de|sobre|alrededor de)\s+(?:la )?circunferencia\s*(?:unidad|unitaria|(?:de )?radio\s+(?P<r>[^\s]+))", _around),

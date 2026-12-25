@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import re
 
+from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import VEC, Guess, body, letters, vector
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.errors import AcademicCoreError
 
 _LIST = rf"(?P<vs>{VEC}(?:\s*(?:,|;|y|e)?\s*{VEC})+)"
 _BOX = r"\[\s*[^\[\],]+,\s*[^\[\],]+\]"
@@ -56,6 +59,29 @@ def _gram_schmidt(g: dict) -> list[Guess]:
 def _orthonormal(g: dict) -> list[Guess]:
     vs = _vectors(g)
     return [Guess("lineal", {"calculo": "base_ortonormal", "vectores": vs}, "Una base ortonormal: Gram y Schmidt, y se divide entre los módulos")] if vs else []
+
+
+def _between(g: dict) -> list[Guess]:
+    """0 ≤ x ≤ 1, 0 ≤ y ≤ x: de dentro afuera, primero la letra que no sale en los límites de las demás."""
+    left = []
+    for part in re.split(r"\s*(?:[,;]|\by\b(?=\s*[^\s<>≤≥]+\s*(?:<=?|≤)\s*[xyz]\s*(?:<=?|≤)))\s*", g["r"].strip(" .{}()")):
+        m = re.fullmatch(r"([^<>≤≥=]+?)\s*(?:<=|≤|<)\s*([xyz])\s*(?:<=|≤|<)\s*([^<>≤≥=]+)", part.strip())
+        if not m:
+            return []
+        left.append([m[2], m[1].strip(), m[3].strip()])
+    names, inside = [v[0] for v in left], []
+    if len(left) not in (2, 3) or len(set(names)) != len(names):
+        return []
+    f = body(re.sub(r"(?:\s*\*?\s*d\s?[xyz])+\s*$", "", g["f"]))
+    if set(letters(f)) & set("xyz") - set(names):
+        return []
+    while left:
+        free = next((v for v in reversed(left) if not any(v[0] in letters(f"{w[1]}+{w[2]}") for w in left)), None)
+        if free is None:
+            return []
+        inside.append(free)
+        left.remove(free)
+    return [Guess("multiple", {"calculo": "iterada", "expr": f, "limites": inside}, f"Una integral {'doble' if len(inside) == 2 else 'triple'}, de dentro afuera")]
 
 
 def _box(g: dict) -> list[Guess]:
@@ -109,6 +135,47 @@ def _segment(g: dict) -> list[Guess]:
     return [Guess("vectorial", {"calculo": "circulacion", "campo": f, "curva": {"r": r, "t": "t", "a": 0, "b": 1}}, "Una integral de línea, por el segmento que une los dos puntos")]
 
 
+def _along(g: dict) -> list[Guess]:
+    """La integral de línea por y = g(x), entre dos puntos que tienen que estar en la curva."""
+    f, a, b, h = vector(g["f"]), vector(g["a"]), vector(g["b"]), body(g["c"])
+    if not len(f) == len(a) == len(b) == 2 or "=" in h or set(letters(h)) - {"x"}:
+        return []
+    try:
+        curve = mx.parse(h)
+        for x, y in (a, b):
+            on = mx.valor_real(curve, {"x": mx.valor_real(mx.parse(str(x)), {})})
+            if on is None or abs(on - mx.valor_real(mx.parse(str(y)), {})) > 1e-9:
+                return []
+        r = ["t", mx.text(mx.substitute(curve, "x", mx.Sym("t")))]
+    except (AcademicCoreError, TypeError):
+        return []
+    return [Guess("vectorial", {"calculo": "circulacion", "campo": f, "curva": {"r": r, "t": "t", "a": a[0], "b": b[0]}}, "Una integral de línea por la curva, con x como parámetro")]
+
+
+_SYSTEMS = {"polar": "polares", "cilindric": "cilindricas", "esferic": "esfericas", "cartesian": "cartesianas", "rectangular": "cartesianas"}
+
+
+def _coordinates(g: dict) -> list[Guess]:
+    """«pasa (1, 1) a polares», «r = 2cos(t) en cartesianas»."""
+    to = next(v for k, v in _SYSTEMS.items() if plain(g["to"]).startswith(k))
+    said = next((v for k, v in _SYSTEMS.items() if g.get("of") and plain(g["of"]).startswith(k)), "")
+    if g.get("p"):
+        p = vector(g["p"])
+        if len(p) not in (2, 3) or said == to or any(letters(str(c)) for c in p):
+            return []
+        if to == "cartesianas" and not said and len(p) == 3:                 # (2, π/4, 1): ¿cilíndricas o esféricas?
+            return [Guess("geometria", {"calculo": "coordenadas", "P": p, "origen": s, "sistema": to}, f"Un punto, de {n} a cartesianas") for s, n in (("cilindricas", "cilíndricas"), ("esfericas", "esféricas, con θ en el plano XY y φ desde el eje Z"))]
+        of = said or ("polares" if to == "cartesianas" else "cartesianas")
+        return [Guess("geometria", {"calculo": "coordenadas", "P": p, "origen": of, "sistema": to}, "Un punto, en otras coordenadas")]
+    f = g["f"].strip(" :,.")
+    if f.count("=") != 1 or to not in ("polares", "cartesianas"):
+        return []
+    names = set(re.findall(r"(?<![a-zA-Zθ])[a-zθ](?![a-zA-Z(])|theta", re.sub(r"\bpi\b", "", f)))
+    if to == "polares" and not names <= {"x", "y"} or to == "cartesianas" and names & {"x", "y"}:
+        return []
+    return [Guess("geometria", {"calculo": "coordenadas", "ecuacion": f, "origen": "cartesianas" if to == "polares" else "polares", "sistema": to}, f"Una curva, en {to}")]
+
+
 def _jacobian(g: dict) -> list[Guess]:
     fs = vector(g["f"])
     names = letters("+".join(str(f) for f in fs), "rxyzuvwt")
@@ -120,12 +187,23 @@ def _partial(g: dict) -> list[Guess]:
 
 
 _SEG = r"(?:entre|desde|de)\s+(?:el punto )?(?P<a>{V})\s*(?:y|a|hasta)\s*(?:el punto )?(?P<b>{V})".replace("{V}", VEC)
+_SYS = r"(?:coordenadas )?(?:polares|cilindricas|esfericas|cartesianas|rectangulares)"
+_TO = _SYS.replace("(?:polares", "(?P<to>polares")
+_OF = _SYS.replace("(?:polares", "(?P<of>polares")
 RULES = (
+    (rf"(?:integral de linea|trabajo|circulacion)\s+(?:de |del )?(?:campo |la fuerza )?(?:[fF]\s*=\s*)?(?P<f>{VEC})\s*,?\s+(?:por|a lo largo de|sobre|en|siguiendo)\s+(?:la )?(?:curva |parabola |recta )?y\s*=\s*(?P<c>[^=]+?)\s*,?\s+{_SEG}", _along),
+    (rf"(?:la )?ecuacion (?:en )?(?P<to>polar|cartesiana)(?:es|s)?\s+(?:de )(?:la )?(?:curva |circunferencia |recta |conica |parabola |elipse |hiperbola )?(?P<f>[^=]+=[^=]+)", _coordinates),
+    (rf"(?:las )?{_TO}\s+(?:de |del )(?:el )?(?:punto )?(?P<p>{VEC})(?:\s+en {_OF})?", _coordinates),
+    (rf"(?:pasa(?:r)?|cambia(?:r)?|escribe|convierte|expresa|transforma)?\s*(?:el )?(?:punto )?(?P<p>{VEC})\s*(?:(?:de|en) {_OF}\s+)?(?:a|en)\s+{_TO}", _coordinates),
+    (rf"(?:pasa(?:r)?|cambia(?:r)?|escribe|convierte|expresa|transforma)\s*(?:de {_OF} )?(?:a|en)\s+{_TO}\s*:?\s*(?:el )?(?:punto )?(?P<p>{VEC})", _coordinates),
+    (rf"(?:pasa(?:r)?|cambia(?:r)?|escribe|convierte|expresa|transforma)?\s*(?:a|en)\s+{_TO}\s*:?\s*(?:la )?(?:curva |ecuacion |circunferencia |recta )?(?P<f>[^=]+=[^=]+)", _coordinates),
+    (rf"(?:pasa(?:r)?|cambia(?:r)?|escribe|convierte|expresa|transforma|ecuacion(?: polar| cartesiana)? de)?\s*(?:la )?(?:curva |ecuacion |circunferencia |recta )?(?P<f>[^=]+=[^=]+?)\s+(?:a|en)\s+{_TO}", _coordinates),
     (rf"(?:son |estudia si son |comprueba si son )?(?:linealmente )?(?:in)?dependientes\s*(?:los vectores )?:?\s*{_LIST}", _independent),
     (rf"(?:son |estudia si )?(?:los vectores )?{_LIST}\s*(?:son )?(?:linealmente )?(?:in)?dependientes", _independent),
     (rf"(?:(?:in)?dependencia lineal)\s*(?:de |entre )?(?:los vectores )?{_LIST}", _independent),
     (rf"(?:base ortonormal|ortonormaliza(?:r)?)\s*(?:de |a |con |para |a partir de |del? )*(?:los vectores |la base )?:?\s*{_LIST}", _orthonormal),
     (rf"(?:base ortogonal|gram[- ]?schmidt|ortogonaliza(?:r)?)\s*(?:de |a |con |para |a partir de |del? )*(?:los vectores |la base )?:?\s*{_LIST}", _gram_schmidt),
+    (r"(?:integral (?:doble|triple)?\s*(?:de |del )?|∫∫∫?\s*)(?P<f>[^<>≤≥]+?),?\s+(?:en|sobre|con|para|donde|siendo)\s+(?:el (?:recinto|conjunto)|la region)?\s*(?:d\s*[=:]\s*)?(?P<r>\{?[^<>≤≥]+(?:<|≤).+)", _between),
     (rf"(?:integral (?:doble|triple)\s*(?:de |del )?|∫∫∫?\s*)(?P<f>.+?),?\s+(?:en|sobre)\s+(?:el rectangulo |el recinto |la caja )?(?P<box>{_BOX}(?:\s*[x×*]\s*{_BOX})+)", _box),
     (rf"(?:integral doble\s*(?:de |del )?|∫∫\s*)(?P<f>.+?),?\s+(?:en|sobre)\s+el triangulo\s+(?:de vertices |con vertices (?:en )?)?(?P<ps>{VEC}(?:\s*(?:,|;|y)?\s*{VEC}){{2}})", _triangle),
     (r"(?:integral triple\s*(?:de |del )?|∫∫∫\s*)(?P<f>.+?),?\s+(?:en|sobre)\s+(?:la esfera|la bola)\s+(?:de |con )?radio\s+(?P<r>[^ ]+)", _over_ball),

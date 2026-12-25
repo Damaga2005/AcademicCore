@@ -146,7 +146,9 @@ def comprueba(f: A.Expr, x: str, punto: A.Expr | str, hallado: str | A.Expr, let
                 quiere = {"+∞": 1, "-∞": -1}.get(hallado) if not hallado.startswith("no existe") else (1 if ("derecha +∞" in hallado) == (i == 0) else -1)
                 if quiere is None:
                     return None
-                if any(v * quiere <= 0 for v in vs[-2:]) or abs(vs[-1]) < 2 * abs(vs[-2]):
+                if any(v * quiere <= 0 for v in vs[-2:]) or abs(vs[-1]) <= abs(vs[-2]):
+                    return False
+                if abs(vs[-1]) < 2 * abs(vs[-2]) and abs(vs[-1]) - abs(vs[-2]) < 0.99 * (abs(vs[-2]) - abs(vs[-3])):       # x^0,3 crece despacio, pero cada vez más; hacia una asíntota, cada vez menos
                     return False
             else:
                 L = _valor(hallado, env)

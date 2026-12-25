@@ -44,7 +44,7 @@ def test_area_en_polares_contra_contar_cuadros(f, g, cuadrado, sale):
     assert float((r.approx or sale).replace(",", ".").replace("≈", "")) == pytest.approx(_contando_cuadros(g, cuadrado), rel=1e-2)
 
 
-@pytest.mark.parametrize(("f", "dice"), [("t", "no se cierra"), ("a+b*cos(t)", "cambia la forma"), ("1+3*cos(t)", "fracción de π"), ("1/(2+cos(t))", "no me sale exacta")])
+@pytest.mark.parametrize(("f", "dice"), [("t", "no se cierra"), ("a+b*cos(t)", "cambia la forma"), ("1+3*cos(t)", "fracción de π"), ("1/(1+t^2+cos(t))", "")])
 def test_area_en_polares_que_no_se_da(f, dice):
     with pytest.raises(Exception, match=dice):
         math_solver.solve("aplicacion_integral", {"tipo": "area_polar", "f": f, "var": "t"})

@@ -60,7 +60,7 @@ def _pairs(which: str, why: str):
 def _confidence(g: dict) -> list[Guess]:
     text, found = plain(g["data"]), {}
     for key, name in (("media", r"(?:media(?: muestral)?|x̄)"), ("s", r"(?:cuasi)?desviacion(?: tipica)?(?: muestral| de la muestra)|\bs\b"), ("sigma", r"desviacion(?: tipica| estandar)?(?: poblacional| de la poblacion| conocida)?|σ|sigma"),
-                      ("n", r"n|muestra(?: de)?(?: tamano)?|tamano"), ("exitos", r"exitos|favorables"), ("nivel", r"(?:nivel de )?confianza|nivel(?: de confianza)?|al")):
+                      ("n", r"n|muestra(?: de)?(?: tamano)?|tamano"), ("exitos", r"exitos|favorables"), ("nivel", r"(?:nivel de )?confianza|nivel(?: de confianza)?|al|^(?=\s*\d+(?:[.,]\d+)?\s*%)")):
         m = re.search(rf"(?:\b|(?=σ))(?:{name})\s*(?:de |del |es |=)*\s*({_N})\s*(%|por ciento)?", text)
         if m:
             found[key] = str(float(m[1].replace(",", ".")) / 100) if m[2] else _value(m[1])
@@ -216,7 +216,7 @@ RULES = (
     (rf"volumen del? (?:un )?cubo\s+(?:de |con )(?:lado|arista)\s+(?P<b>{_L})", _made("{b}^3", "El volumen de un cubo, el lado al cubo")),
     (rf"volumen del? (?:un |una )?(?:prisma|ortoedro|paralelepipedo|caja)\s+(?:de |con )(?:lados |aristas )?(?P<b>{_L})\s*(?:x|por|,)\s*(?P<c>{_L})\s*(?:x|por|,|y)\s*(?P<h>{_L})", _made("{b}*{c}*{h}", "El volumen, largo por ancho por alto")),
     (rf"volumen de (?:una )?piramide\s+(?:de |con )(?:area de la )?base\s+(?P<b>{_L})\s*(?:y|,)\s*(?:de )?altura\s+(?P<h>{_L})", _made("{b}*{h}/3", "El volumen de una pirámide: área de la base por altura entre 3")),
-    (r"(?P<f>[^=<>]+=[^=<>]+?)\s*,?\s+(?:entre|en|con x entre|para x entre|en el intervalo)\s+[\[(]?\s*(?P<a>[^,\[\] ]+)\s*(?:y|,|a)\s*(?P<b>[^,\[\] ]+?)\s*[\])]?(?P<deg>\s*grados)?", _solve_between),
+    (r"(?P<f>[^=<>]+=[^=<>]+?)\s*,?\s+(?:entre|en|con x entre|para x entre|en el intervalo)\s+[\[(]?\s*(?P<a>[^,\[\] ]+)(?:\s*,\s*|\s+(?:y|a)\s+)(?P<b>[^,\[\] ]+?)\s*[\])]?(?P<deg>\s*grados)?", _solve_between),
     (r"(?:el )?limite de (?:la )?sucesion\s+(?:de )?(?P<f>.+)", _sequence_limit),
     (rf"si\s+(?P<v>[a-z])\s*=\s*(?P<a>{_N})\s*,?\s*(?:cuanto (?:vale|es)|calcula|halla|cual es)\s+(?P<f>.+)", _value_at),
     (r"(?:la )?integral impropia\s+(?:de )?(?P<f>.+?)\s+(?:de|desde|entre)\s+(?P<a>\S+|menos infinito)\s+(?:a|hasta|y|e)\s+(?P<b>\S+|mas infinito)", _improper),

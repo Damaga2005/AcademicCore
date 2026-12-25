@@ -30,12 +30,22 @@ from academic_core.errors import UnsupportedError
 
 def _ecuacion_compleja(peticion: C.Peticion, entrada: dict) -> C.Resultado:
     """``{"calculo": "ecuacion", "ecuacion": "z^4 = -1"}``: todas las soluciones de un polinomio, reales y complejas."""
-    from academic_core.domain.circuits.mathlab import mvexpr_parser, raices, raices_complejas
+    from academic_core.domain.circuits.mathlab import raices, raices_complejas
 
     texto = str(entrada.get("ecuacion") or "")
     izquierda, _, derecha = texto.partition("=")
-    e = expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha or "0"))
+    from academic_core.domain.circuits.mathlab import complejos_con_letras
+
+    e = expresiones_ast.Sub(complejos_con_letras.lee(izquierda), complejos_con_letras.lee(derecha or "0"))
     letras = sorted(mvexpr_walk.variables(e))
+    if len(letras) == 1 and "i" in mvexpr_walk.constants(e):
+        from academic_core.domain.circuits.mathlab import raices_de_un_complejo
+
+        trace = Trace()
+        trace.metodo("complejo.ecuacion", "Una ecuación con números complejos", why="se resuelve como con los reales, y todo número tiene sus n raíces n-ésimas")
+        sale = raices_de_un_complejo.ecuacion(e, letras[0], trace)
+        return _finalizar(peticion, trace, [f"{letras[0]} = {z.texto()}" for z in sale] if len(sale) > 1 else f"{letras[0]} = {sale[0].texto()}", aproximado=None,
+                          sello=V.Seal(V.VERIFIED, "cada solución se ha puesto en la ecuación", ""))
     p = raices._polinomio_de(e, letras[0]) if len(letras) == 1 else None
     if p is None or len(p) < 2:
         raise C.error("BAD_INPUT", "hace falta una ecuación de polinomios con una sola letra y números reales racionales")
@@ -65,7 +75,11 @@ def _complejo_con_letras(peticion: C.Peticion, entrada: object, texto: str, form
     if not mvexpr_walk.variables(z) and not pide:
         return None
     if n is not None:
-        raise C.unsupported("no sé sacar las raíces de un complejo con letras: dales un número")
+        from academic_core.domain.circuits.mathlab import raices_de_un_complejo
+
+        textos, avisos, bien = raices_de_un_complejo.con_letras(complejos_con_letras.partes(z), int(n), trace)
+        return _finalizar(peticion, trace, textos, aproximado=None, avisos=tuple(avisos),
+                          sello=V.Seal(V.VERIFIED, "cada raíz, elevada otra vez con números en las letras", f"{bien} comprobaciones"))
     if pide:
         pide = {"real": "real", "imag": "imaginario", "de m": "modulo", "modu": "modulo", "módu": "modulo", "igua": "igual"}.get(pide.strip().lower()[:4], pide)
         if pide not in ("real", "imaginario", "modulo", "igual"):
@@ -137,7 +151,11 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
         exacto += f" ≈ {re_:.10g} {'−' if im_ < 0 else '+'} {abs(im_):.10g}·i"
     hipotesis: list[str] = []
     if n is not None:
-        raices = numeros_complejos_base.de_moivre(numero.modulo(), numero.argumento(), int(n))
+        from academic_core.domain.circuits.mathlab import raices_de_un_complejo
+
+        if numeros_complejos_base._es_cero(numero.modulo()):
+            return _finalizar(peticion, trace, "0", aproximado=None, avisos=("La única raíz de 0 es 0",), sello=V.Seal(V.VERIFIED, "0 elevado a cualquier número positivo es 0", ""))
+        raices = raices_de_un_complejo.exactas(numero, int(n)) or numeros_complejos_base.de_moivre(numero.modulo(), numero.argumento(), int(n))
         exacto = [r.texto() for r in raices]
         hipotesis.append(
             f"se piden las {int(n)} raíces y son todas distintas: una potencia "

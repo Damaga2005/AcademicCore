@@ -34,7 +34,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.symbolic import integrate as _e01_integrate
 from academic_core.domain.circuits.symbolic import steps as _e01_steps
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import AcademicCoreError, UnsupportedError, ValidationError
 
 
 _A_CAMINO_GENERAL = object()
@@ -593,6 +593,8 @@ def _integral_definida(integrando: mx.Expr, var: str, bounds, trace: Trace,
     low, high = bounds
     if (rechazo := _fuera_del_dominio(integrando, var, low, high, trace)) is not None:
         return rechazo
+    if (periodo := _con_angulo_medio(integrando, var, low, high, trace, peticion)) is not None:
+        return periodo
     # camino general primero: primitiva (E0.1 ampliado: partes, cambio, especiales,
     # |u| a trozos) + Barrow simbólico, contrastado con cuadratura independiente
     # traza aparte: los pasos del camino general solo entran si ese camino decide
@@ -714,6 +716,43 @@ def _integral_definida(integrando: mx.Expr, var: str, bounds, trace: Trace,
             return (mx.num(racional) if racional is not None else exacto,
                     complex(valor_num), sello, grafica, None)
     return None, complex(valor_num), sello, grafica, error
+
+
+def _con_angulo_medio(integrando: mx.Expr, var: str, low: mx.Expr, high: mx.Expr, trace: Trace, peticion: C.Peticion):
+    """∫₀^{2π} dx/(2 + cos x): la primitiva lleva tan(x/2) y en π hay que tomar el límite; None si no es el caso."""
+    from academic_core.domain.circuits.mathlab import integral_con_angulo_medio
+
+    if not any(isinstance(n, mx.Call) and n.name in ("sin", "cos", "tan", "sec", "csc", "cot") for n in mx._walk(integrando)):
+        return None
+    a, b = mx.valor_real(low, {}), mx.valor_real(high, {})
+    if a is None or b is None or b - a < 1e-9 or _singularidad_en(integrando, var, a, b, Trace()) is not None:
+        return None
+    intento = Trace()
+    try:
+        F, sello = _primitiva(integrando, var, intento, peticion)
+    except (UnsupportedError, ValidationError):                         # demasiado grande para comprobarla: que siga por donde iba
+        return None
+    if F is None:
+        from academic_core.domain.circuits.mathlab import primitiva_con_tangente
+        from academic_core.domain.circuits.mathlab.integracion_base import comprueba
+
+        try:
+            F = primitiva_con_tangente.primitiva(integrando, var, intento)
+        except (UnsupportedError, ValidationError, ArithmeticError, ValueError):
+            return None
+        if not comprueba(F, integrando, var):
+            return None
+    elif sello.verdict == V.DISCREPANT:
+        return None
+    if not any(isinstance(n, mx.Call) and n.name == "tan" for n in mx._walk(F)):
+        return None
+    sale = integral_con_angulo_medio.valor(integrando, F, var, low, high, intento)
+    if sale is None:
+        return None
+    trace.extend(intento)
+    exacto, v = sale
+    return (exacto, complex(v), V.Seal(V.VERIFIED, "límites de la primitiva por los dos lados y cuadratura independiente", f"{mx.text(exacto)} ≈ {v:.12g}"),
+            _grafica_area(integrando, var, low, high, v, 0.0), None)
 
 
 def _diferencia_exacta(primitiva: mx.Expr, var: str, a: mx.Expr, b: mx.Expr,
@@ -1418,6 +1457,29 @@ def _calc_impropia(peticion: C.Peticion) -> C.Resultado:
     trace.metodo("impropia.comparacion", "criterio de comparación en el límite",
                  why="el término principal cerca de cada punto impropio decide: e^(qw), w^p "
                      "y las integrales de Bertrand son las referencias")
+    # cos x/(1 + x²), sen x/x, x³/(eˣ − 1): valor exacto por residuos o por series, contrastado con la cuadratura
+    from academic_core.domain.circuits.mathlab import impropias_exactas
+
+    intento = Trace()
+    exacta = impropias_exactas.valor(f, var, a, b, intento)
+    if exacta is not None:
+        numero = None
+        try:
+            if impropia_convergencia_valor.convergencia(f, var, a, b, trace, con_valor=False).converge:
+                numero = impropia_numerica.valor_numerico(f, var, a, b)
+        except UnsupportedError:                                       # sen²x/x², (1 − cos x)/x²: el criterio de comparación no basta, y converge por oscilar
+            periodo = impropias_exactas.periodo(f, var)
+            numero = impropias_exactas.por_periodos(f, var, a.strip() == "0", periodo) if periodo else None
+        except (AcademicCoreError, ArithmeticError, ValueError):
+            pass
+        v = mx.valor_real(exacta, {}) if numero is not None else None
+        if v is not None and numero[1] <= 1e-6 and abs(v - numero[0]) <= 1e-7 * max(1.0, abs(v)):
+            trace.steps.extend(intento.steps)
+            detalle = f"cuadratura {numero[0]:.10g} frente a {float(v):.10g}"
+            trace.verificacion("impropia.cuadratura", detalle)
+            return _finalizar(peticion, trace, f"converge y vale {mx.pretty(exacta)}", aproximado=float(v),
+                              sello=V.Seal(V.VERIFIED, "valor exacto contrastado con una cuadratura independiente", detalle))
+        trace = Trace()
     r = impropia_convergencia_valor.convergencia(f, var, a, b, trace)
     if r.valor is None:
         texto = r.texto()
@@ -1449,7 +1511,19 @@ def _calc_impropia(peticion: C.Peticion) -> C.Resultado:
         sello = V.Seal(V.VERIFIED, "Barrow con límites exactos y cuadratura tanh-sinh", detalle)
     else:
         sello = V.Seal(V.DISCREPANT, "cuadratura tanh-sinh", detalle)
-    return _finalizar(peticion, trace, r.texto(), aproximado=mx.evaluate(r.valor), sello=sello)
+    return _finalizar(peticion, trace, _vale_en_corto(r), aproximado=mx.evaluate(r.valor), sello=sello)
+
+
+def _vale_en_corto(r) -> str:
+    """«converge y vale …» con el número recogido, si recogido vale lo mismo."""
+    from academic_core.domain.circuits.mathlab import integral_con_angulo_medio
+
+    try:
+        corto = integral_con_angulo_medio._corto(r.valor)
+        iguales = abs(float(mx.valor_real(corto, {})) - float(mx.valor_real(r.valor, {}))) <= 1e-12 * max(1.0, abs(float(mx.valor_real(corto, {}))))
+    except (AcademicCoreError, ArithmeticError, ValueError, TypeError):
+        return r.texto()
+    return f"converge y vale {mx.pretty(corto)}" if iguales else r.texto()
 
 
 C.registrar("integrar", _integrar)
