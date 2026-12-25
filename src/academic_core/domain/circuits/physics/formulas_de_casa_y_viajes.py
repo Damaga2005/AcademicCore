@@ -46,6 +46,18 @@ V = a**3 ; rho = m/V ; d = rho/rl
 P:potencia_W:+:Potencia que emite:W ; r:distancia_m:+:Distancia:m ; I:intensidad_W_m2:+:Intensidad que llega:W/m²
 I = P/(4*pi*r**2)
 > P=60 r=5 | nada absorbe ni refleja por el camino
+# globo_que_levanta | Globo que flota en el aire
+V:volumen_m3:+:Volumen del globo:m³ ; rho:densidad_aire_kg_m3:+:Densidad del aire de fuera:kg/m³:\\rho ; rg:densidad_gas_kg_m3:+:Densidad de lo que lleva dentro:kg/m³:\\rho_g ; mg:masa_gas_kg:+:Masa de lo que lleva dentro:kg:m_g ; me:masa_de_aire_que_aparta_kg:+:Masa de aire que aparta:kg:m_e ; m:masa_que_levanta_kg:+:Lo que puede levantar, con la tela y la cesta:kg ; F:fuerza_N:+:Fuerza hacia arriba que le sobra:N ; {g}
+me = rho*V ; mg = rg*V ; m = me - mg ; F = m*g
+> V=500 rho=1.2 rg=0.9 g=9.8 | el aire de alrededor tiene la misma densidad en todo el globo
+# manguera | Lo que sale por un tubo
+D:diametro_m:+:Diámetro:m ; S:seccion_m2:+:Sección:m² ; v:velocidad_m_s:+:Velocidad del agua:m/s ; Q:caudal_m3_s:+:Caudal:m³/s ; q:litros_por_minuto:+:Litros por minuto::q
+S = pi*D**2/4 ; Q = S*v ; q = 60000*Q
+> D=0.02 v=3 | el agua llena el tubo y va igual de deprisa en toda la sección
+# gravedad_comparada | Gravedad de un planeta comparado con la Tierra
+a:masa_en_tierras:+:Su masa entre la de la Tierra::a ; b:radio_en_tierras:+:Su radio entre el de la Tierra::b ; gT:gravedad_tierra_m_s2:+:Gravedad en la Tierra:m/s²:g_T ; gp:gravedad_planeta_m_s2:+:Gravedad en el planeta:m/s²:g_p ; n:cuantas_veces:+:Cuántas veces la de la Tierra::n
+n = a/b**2 ; gp = n*gT
+> a=2 b=1 gT=9.8 | planetas redondos: g = G·M/R²
 """
 
 __all__ = ["CASA_Y_VIAJES"]

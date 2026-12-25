@@ -41,9 +41,9 @@ m1*v1 = m2*v2 ; E = m1*v1**2/2 + m2*v2**2/2
 # choque_de_iguales | Choque en línea recta de dos iguales, uno quieto
 m:masa_kg:+:Masa de cada uno:kg ; v:velocidad_antes_m_s:+:Velocidad del que llega:m/s ; w1:velocidad_1_m_s:0:Velocidad del que llegó, después:m/s:v_1 ; w2:velocidad_2_m_s:+:Velocidad del que estaba quieto, después:m/s:v_2 ; Q:energia_perdida_J:0:Energía que se pierde:J:Q
 v = w1 + w2 ; Q = m*(v**2 - w1**2 - w2**2)/2
-> v=3 w1=0 m=0.2 | nada de fuera los frena durante el choque
+> v=3 w1=1 m=0.2 | nada de fuera los frena durante el choque
 # choque_en_recta | Choque en línea recta, sabiendo cómo sale uno
-m1:masa_1_kg:+:Masa del primero:kg:m_1 ; v1:velocidad_1_m_s:-:Velocidad del primero:m/s:v_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; v2:velocidad_2_m_s:-:Velocidad del segundo:m/s:v_2 ; w1:velocidad_1_despues_m_s:-:Velocidad del primero, después:m/s:v_1^{\\prime} ; w2:velocidad_2_despues_m_s:-:Velocidad del segundo, después:m/s:v_2^{\\prime} ; Q:energia_perdida_J:-:Energía que se pierde:J:Q
+m1:masa_1_kg:+:Masa del primero:kg:m_1 ; v1:velocidad_1_m_s:-:Velocidad del primero:m/s:v_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; v2:velocidad_2_m_s:-:Velocidad del segundo:m/s:v_2 ; w1:velocidad_1_despues_m_s:-:Velocidad del primero, después:m/s:v_{1f} ; w2:velocidad_2_despues_m_s:-:Velocidad del segundo, después:m/s:v_{2f} ; Q:energia_perdida_J:-:Energía que se pierde:J:Q
 m1*v1 + m2*v2 = m1*w1 + m2*w2 ; Q = m1*v1**2/2 + m2*v2**2/2 - m1*w1**2/2 - m2*w2**2/2
 > m1=0.2 v1=3 m2=0.3 v2=0 w1=0 | nada de fuera los frena durante el choque
 """

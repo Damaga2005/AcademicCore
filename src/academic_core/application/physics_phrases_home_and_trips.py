@@ -5,6 +5,12 @@ from __future__ import annotations
 
 _G = (r"^(?!.*(?:\bluna\b|\bmarte\b))", "g", 9.8, "la gravedad en la Tierra")
 
+_GT = (r"^(?!.*gravedad[^.?]{0,30}\d)", "gT", 9.8, "la gravedad en la Tierra")
+#: «el doble de masa que la Tierra y la mitad de radio»
+_TIMES = tuple(row for word, x, say in (("doble", 2.0, "el doble"), ("triple", 3.0, "el triple"), ("cuadruple", 4.0, "cuatro veces"), ("mitad", 0.5, "la mitad"), ("cuarta parte", 0.25, "la cuarta parte"), ("mism[oa]", 1.0, "igual"))
+               for row in ((rf"\b{word} (?:de )?(?:la )?masa\b|\bmasa (?:es |que es )?(?:de |el |la )*{word}\b", "a", x, f"{say} que la de la Tierra"),
+                           (rf"\b{word} (?:de |del )?(?:el )?radio\b|\bradio (?:es |que es )?(?:de |el |la )*{word}\b", "b", x, f"{say} que el de la Tierra")))
+
 HOME_AND_TRIPS: tuple[tuple[str, str, dict], ...] = (
     ("ir_y_volver", r"(?=.*\bvuelve)(?=.*velocidad media)", {
         "cues": {"d": r"#", "v1": r"^(?!.*vuelve.*#).*#", "v2": r"vuelve[^@#]{0,24}#", "t": r"$^", "vm": r"$^", "t1": r"$^", "t2": r"$^"}, "asks": {"vm": r"velocidad media", "t": r"tiempo total|cuanto (?:tiempo )?tarda"},
@@ -81,6 +87,15 @@ HOME_AND_TRIPS: tuple[tuple[str, str, dict], ...] = (
         "cues": {"p1": r"#", "T1": r"^[^@#]*(?:@[^@#]*)?#", "T2": r"(?:\ba|hasta|si|de) #", "p2": r"$^"}, "order": ("T1", "T2"), "asks": {"p2": r"(?:que|la) presion"}, "never": r"manometr|volumen (?:aumenta|cambia|crece)|litros?\b|moles|\bmasa|fuerza"}),
     ("atraccion", r"\b(?:la )?tierra y la luna\b(?!.*\d)", {
         "cues": {}, "asks": {"F": r"fuerza"}, "given": ((r"", "m1", 5.972e24, "la masa de la Tierra (5,972·10²⁴ kg)"), (r"", "m2", 7.342e22, "la masa de la Luna (7,342·10²² kg)"), (r"", "d", 3.844e8, "la distancia media entre las dos (384 400 km)"))}),
+    ("globo_que_levanta", r"(?=.*\bglobo)(?=.*(?:densidad|kg/m))(?=.*(?:levantar|elevar|sostener|carga|fuerza ascen))", {
+        "cues": {"V": r"#", "rho": r"(?:aire (?:de fuera|exterior|frio|de alrededor|ambiente)|atmosfera)[^@#]{0,20}#", "rg": r"(?:aire caliente|helio|hidrogeno|dentro|interior|\bgas\b)[^@#]{0,24}#", "mg": r"$^", "me": r"$^", "F": r"$^", "m": r"$^"}, "asks": {"m": r"(?:que|cuanta) (?:masa|carga)|cuantos kilos|cuanto (?:peso )?puede", "F": r"que fuerza|la fuerza"},
+        "given": ((r"^(?!.*(?:de fuera|exterior|aire frio|de alrededor|ambiente|atmosfera))", "rho", 1.2, "la densidad del aire a 20 °C (unos 1,2 kg/m³)"), _G), "never": r"°|\d ?k\b|presion|cesta|tela|barquilla|\d ?kg\b(?! ?/)|\d ?g\b|aceler"}),
+    ("manguera", r"(?=.*(?:manguera|tuberia|grifo|\btubo\b))(?=.*\blitros por minuto\b)", {
+        "cues": {"D": r"diametro[^@#]{0,10}#|#[^@#]{0,8}de diametro", "S": r"seccion[^@#]{0,10}#|#[^@#]{0,8}de seccion", "v": r"#", "Q": r"$^", "q": r"$^"}, "asks": {"q": r"litros por minuto"}, "never": r"presion|altura|estrech|radio"}),
+    ("gravedad_comparada", r"(?=.*\bplaneta)(?=.*(?:doble|triple|cuadruple|mitad|tercera parte|cuarta parte|veces|mism[oa]))(?=.*\bmasa)(?=.*\bradio)(?=.*\btierra)(?=.*gravedad)", {
+        "cues": {"a": r"$^", "b": r"$^", "n": r"$^", "gT": r"gravedad[^@#]{0,30}#", "gp": r"$^"}, "asks": {"gp": r"gravedad"}, "given": (*_TIMES, _GT), "never": r"veces|densidad|satelite|escape|peso|pesa\b|periodo|altura|\bdos planetas"}),
+    ("planeta", r"velocidad de escape[^.]{0,16}\bla luna\b(?!.*\d)", {
+        "cues": {}, "asks": {"ve": r"velocidad de escape"}, "given": ((r"", "M", 7.346e22, "la masa de la Luna"), (r"", "R", 1.7374e6, "el radio de la Luna"))}),
     ("carga_rc", r"(?=.*condensador)(?=.*descarg)(?=.*constante de tiempo)", {"cues": {"R": r"#", "C": r"#", "V": r"#", "tau": r"$^", "u": r"$^", "I": r"$^", "Q": r"$^", "t": r"$^"}, "asks": {"tau": r"constante de tiempo"}, "never": r"serie|paralelo|dos "}),
 )
 

@@ -71,6 +71,15 @@ def _number(text: str) -> float:
     ("Un patinador de 60 kg empuja a otro de 80 kg que sale a 1,5 m/s. ¿Con qué velocidad retrocede?", "empujarse", "Velocidad con que sale el primero", 2),
     ("Un cañón de 1000 kg dispara un proyectil de 5 kg a 400 m/s. ¿Con qué velocidad retrocede?", "empujarse", "Velocidad con que sale el primero", 2),
     ("Una fuente emite 60 W. ¿Qué intensidad llega a 5 m?", "fuente_que_emite", "Intensidad que llega", 60 / (100 * math.pi)),
+    ("Un globo aerostático de 500 m³ con aire caliente de 0,9 kg/m³. ¿Qué masa puede levantar?", "globo_que_levanta", "Lo que puede levantar, con la tela y la cesta", 150),        # daba 450, la masa del aire caliente
+    ("Por una manguera de 2 cm de diámetro sale agua a 3 m/s. ¿Cuántos litros por minuto salen?", "manguera", "Litros por minuto", 18 * math.pi),
+    ("Un transformador pasa de 230 V a 12 V. Si el primario tiene 1000 espiras, ¿cuántas tiene el secundario?", "transformador", "Espiras del secundario", 12000 / 230),
+    ("Un gas a 300 K se calienta hasta 450 K a presión constante. Si ocupaba 2 litros, ¿cuánto ocupa?", "gas_misma_presion", "Volumen final", 0.003),
+    ("¿Qué energía se obtiene al convertir 1 g de masa?", "masa_energia", "Energía", 1e-3 * 299792458 ** 2),
+    ("Una muestra tiene 800 Bq y a las 6 horas 100 Bq. ¿Cuál es su semivida?", "actividad_dos_medidas", "Periodo de semidesintegración", 7200),        # tres mitades en 6 h
+    ("Un planeta tiene el doble de masa que la Tierra y el mismo radio. ¿Cuánto vale la gravedad?", "gravedad_comparada", "Gravedad en el planeta", 19.6),
+    ("Un planeta tiene la mitad de masa que la Tierra y la mitad de radio. ¿Cuánto vale la gravedad en su superficie?", "gravedad_comparada", "Gravedad en el planeta", 19.6),
+    ("¿Qué velocidad de escape tiene la Luna?", "planeta", "Velocidad de escape", math.sqrt(2 * 6.6743e-11 * 7.346e22 / 1.7374e6)),
 ])
 def test_leido_y_resuelto(text, topic, name, value):
     case, rows = _read(text)
@@ -79,6 +88,7 @@ def test_leido_y_resuelto(text, topic, name, value):
 
 
 @pytest.mark.parametrize("text", [
+    "Un planeta tiene el triple de masa que la Tierra. ¿Cuánto vale la gravedad?",              # falta el radio
     "Un cuerpo de 3 kg cuelga de dos cuerdas a 30°. ¿Qué tensión tiene cada una?",               # ¿con el techo o con la vertical?
     "Un cuerpo de 3 kg cuelga de dos cuerdas a 30° y 60°. ¿Qué tensión tiene cada una?",
     "Un coche consume 6 litros cada 100 km. ¿Cuánto gasta?",
@@ -89,6 +99,6 @@ def test_si_falta_algo_no_se_contesta(text):
     assert Q.by_topic(text) is None
 
 
-@pytest.mark.parametrize("topic", ["ir_y_volver", "gasolina", "aire_de_una_habitacion", "calorias", "central_hidroelectrica", "dos_cuerdas", "atravesar_y_frenar", "iman_de_corriente", "resistencia_que_calienta", "flota_o_se_hunde", "fuente_que_emite", "pendulo_conico", "rueda_que_acelera", "empujarse", "choque_de_iguales", "choque_en_recta"])
+@pytest.mark.parametrize("topic", ["ir_y_volver", "gasolina", "aire_de_una_habitacion", "calorias", "central_hidroelectrica", "dos_cuerdas", "atravesar_y_frenar", "iman_de_corriente", "resistencia_que_calienta", "flota_o_se_hunde", "fuente_que_emite", "pendulo_conico", "rueda_que_acelera", "empujarse", "choque_de_iguales", "choque_en_recta", "globo_que_levanta", "manguera", "gravedad_comparada"])
 def test_los_ejemplos_se_resuelven(topic):
     assert P.solve("despeje_de_formulas", P.datos("despeje_de_formulas", topic), topic).seal["id"] == "ok"
