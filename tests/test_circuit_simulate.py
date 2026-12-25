@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 import pytest
 
@@ -250,3 +251,21 @@ def test_temperature_reaches_the_resistors():
     still = S.simulate(text.replace(" TC=0.0039", "").replace(" TC1=-1m TC2=2u", ""), "par", ["V(b)"], {"what": "TEMP", "values": "27; 87", "view": "op"})
     assert any("se quedan igual" in n for n in still.notes)
     assert S.simulate(text, "par", ["V(b)"], {"what": "TEMP", "ppm": "abc"}).error
+
+
+def test_the_cloud_follows_the_piece():
+    """Divisor con solo R1 y R2: r² reparte la variación igual que las sensibilidades, a un 5 % con 2000 muestras."""
+    text = "V1 a 0 10\nR1 a b 1k\nR2 b 0 3k"
+    r = run(text, "mc", ["V(b)"], n="2000", tolR="1", low="7.48", high="7.52")
+    c = r.data["cloud"]
+    assert c["ref"] == r.data["share"][0]["name"] and len(c["dots"]) <= 800 and r.used["versus"] == c["ref"]
+    for ref in ("R1", "R2"):
+        one = run(text, "mc", ["V(b)"], n="2000", tolR="1", versus=ref).data["cloud"]
+        assert one["ref"] == ref and "50 %" in one["text"] or abs(float(re.search(r"explica un ([\d,]+)", one["text"])[1].replace(",", ".")) - 50) < 5
+        slope = (one["line"][1][1] - one["line"][0][1]) / (one["line"][1][0] - one["line"][0][0])
+        assert slope == pytest.approx({"R1": -10 * 3e3 / 4e3 ** 2, "R2": 10 * 1e3 / 4e3 ** 2}[ref], rel=0.05)      # las derivadas de V·R2/(R1+R2)
+    kept = next(k for k in r.data["kpi"] if k["name"] == "Cumplen")
+    share = float(kept["value"].split()[0].replace(",", "."))
+    lo, hi = (float(v.replace(",", ".")) for v in re.search(r"entre el ([\d,]+) y el ([\d,]+) %", kept["note"]).groups())
+    assert lo < share < hi and hi - lo < 5
+    assert "cloud" not in run("V1 a 0 10\nR1 a 0 1k", "mc", ["V(a)"], n="30").data

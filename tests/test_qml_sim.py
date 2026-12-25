@@ -120,7 +120,7 @@ def test_every_analysis_paints_something(sim):
         sim.setKind(kind)
         _wait(sim)
         assert sim.view["ready"] and sim.view["error"] == "" and sim.data["kind"] == kind, kind
-        assert (sim.figure is not None) == (kind in ("dc", "ac", "tr", "par")), kind
+        assert (sim.figure is not None) == (kind in ("dc", "ac", "tr", "par", "mc")), kind
     assert sim.phase is None
 
 
@@ -250,6 +250,12 @@ def test_the_screen_shows_the_point_and_changes_analysis(opened):
     s.setKind("mc")
     _wait(s)
     assert _named(widget, "simBar") and _named(widget, "share") and not _named(widget, "simCheck")
+    first = s.data["cloud"]["ref"]
+    assert s.figure[0].etiqueta_x == first and _named(widget, "cloudText")
+    other = next(c for c in s.data["cloud"]["choices"] if c != first)
+    s.set("versus", other)
+    _wait(s)
+    assert s.figure[0].etiqueta_x == other
 
 
 def test_scope_shows_meters_and_cursor_table(opened):

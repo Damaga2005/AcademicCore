@@ -59,7 +59,7 @@ def _turn(b, _data) -> LabNote | None:
                    formula="\n".join(r.get("formulas", [])), checks=((True, s.checked),) if s.checked else (), remarks=tuple(s.notes))
 
 
-_SAID = {"what": "Se barre", "from": "De", "to": "A", "entry": "Entrada", "end": "Duración (s)", "start": "Empieza en", "target": "Se mide", "n": "Muestras", "law": "Reparto", "tolR": "Resistencias, ± (%)",
+_SAID = {"what": "Se barre", "from": "De", "to": "A", "entry": "Entrada", "end": "Duración (s)", "start": "Empieza en", "target": "Se mide", "n": "Muestras", "law": "Reparto", "versus": "La nube, según", "tolR": "Resistencias, ± (%)",
          "tolC": "Condensadores, ± (%)", "tolL": "Bobinas, ± (%)", "values": "Valores", "view": "Se ve", "ppm": "Resistencias (ppm/°C)", "low": "Mínimo", "high": "Máximo", "inputs": "Entradas", "out": "Salida", "limit": "Es un 1 desde (V)", "beta": "β", "vbe": "V_BE (V)", "vce": "V_CE,sat (V)", "vd": "V_D (V)"}
 _WORDS = {"start": {"rest": "reposo", "op": "punto de trabajo", "steady": "régimen permanente"}, "law": {"uniform": "uniforme", "normal": "normal (3σ)"}, "what": {"TEMP": "temperatura"}}
 

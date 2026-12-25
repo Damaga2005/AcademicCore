@@ -584,9 +584,8 @@ def _monte_carlo(r: Rig, probes: list[str], asked: dict) -> Run:
         params["limites"] = (number(low, "mínimo admisible") if low else -far, number(high, "máximo admisible") if high else far)
         if params["limites"][0] >= params["limites"][1]:
             raise RigError("el mínimo admisible tiene que ser menor que el máximo")
-    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
     try:
-        m = corre(rig.circuit, Analisis("MC", params)).medidas
+        m = _sampled(rig.circuit, params)
     except ValueError as exc:
         raise _missing(exc, target) from exc
 
@@ -610,8 +609,13 @@ def _monte_carlo(r: Rig, probes: list[str], asked: dict) -> Run:
                 {"name": "Peor caso", "value": f"{show(_worst(m)[0])} … {show(_worst(m)[1])}", "note": "todas las piezas en su límite"}],
         "share": [{"name": back[k], "part": float(v / whole), "text": f"{_short(v / whole * 100)} %"} for k, v in sorted(share.items(), key=lambda q: -q[1])] if whole else []}
     if "limites" in params:
+        from academic_core.domain.circuits.circuits.histograma_mc import wilson
+        few, many = wilson(round(m["rendimiento"] * n), n)               # con otra semilla saldría otro número: se dice entre cuáles
         run.data["kpi"].append({"name": "Cumplen", "value": f"{_plain(m['rendimiento'] * 100)} %",
-                                "note": f"C_pk = {_short(m['cpk'])}" if low and high and "cpk" in m else "de las muestras"})
+                                "note": f"en la fábrica, entre el {_plain(few * 100, 3)} y el {_plain(many * 100, 3)} % (95 % de confianza)" + (f"; C_pk = {_short(m['cpk'])}" if low and high and "cpk" in m else "")})
+    if whole:
+        run.data["cloud"] = _cloud(spread, back, m["salidas"], n, seed, asked.get("versus", ""), run.data["share"][0]["name"], lambda ref: G.UNITS[r.line(ref).kind])
+        run.used["versus"] = run.data["cloud"]["ref"]
     run.data["raw"] = m["histograma"]
     low_, high_ = _worst(m)
     slack = Decimal("1e-6") * max(abs(low_), abs(high_))
@@ -622,6 +626,37 @@ def _monte_carlo(r: Rig, probes: list[str], asked: dict) -> Run:
     run.notes.append("Tolerancia uniforme: cualquier valor dentro del margen vale igual." if law == "uniform"
                      else "Tolerancia normal: el margen son 3σ y no se sale de él.")
     return run
+
+
+MOST_DOTS = 800
+_LAST: list = []                                                            # la última tirada: cambiar de pieza en la nube no la repite
+
+
+def _sampled(circuit, params: dict) -> dict:
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+    key = (circuit.to_netlist(), repr(params))
+    if _LAST and _LAST[0][0] == key:
+        return _LAST[0][1]
+    m = corre(circuit, Analisis("MC", params)).medidas
+    _LAST[:] = [(key, m)]
+    return m
+
+
+def _cloud(spread: dict, back: dict, ys: list, n: int, seed: int, wanted: str, first: str, unit) -> dict:
+    """Cada muestra, frente al valor que le tocó a una pieza; de salida, la que más manda."""
+    from academic_core.domain.circuits.circuits.dispersion_mc import dispersion
+    from academic_core.domain.circuits.circuits.sim_mc import plan
+    names = sorted(back.values())
+    ref = wanted if wanted in names else first
+    mine = next(k for k, v in back.items() if v == ref)
+    d = dispersion([row[mine] for row in plan(spread, n, seed)], ys)
+    every = -(-n // MOST_DOTS)
+    out = {"ref": ref, "choices": names, "unit": unit(ref), "dots": [(float(x), float(y)) for x, y in d.puntos[::every]], "line": [(float(x), float(y)) for x, y in d.recta], "text": ""}
+    if d.r is not None:
+        part = d.r2 * 100
+        out["text"] = (f"Correlación r = {_plain(d.r, 2)}. " + ("Casi todo lo que cambia lo pone " + ref if part >= 90 else f"{ref} explica un {_plain(part, 2)} % de lo que cambia; lo demás, las otras piezas"
+                       if part >= 2 else f"Lo que valga {ref} casi no se nota") + ".")
+    return out
 
 
 def _worst(m: dict) -> tuple:

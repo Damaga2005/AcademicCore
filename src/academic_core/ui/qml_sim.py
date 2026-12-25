@@ -254,6 +254,8 @@ class SimBridge(DataBridge):
     @Property("QVariant", notify=figured)
     def figure(self):
         run = self._run
+        if run.kind == "mc" and not run.error and run.data.get("cloud"):
+            return self._cloud(run.data)
         if run.error or not run.curves:
             return None
         d = run.data
@@ -271,6 +273,19 @@ class SimBridge(DataBridge):
         cursors = (Cursor(_dec(d["now"][0]), d["now"][1]),) if run.kind == "dc" and "now" in d else \
             tuple(Cursor(_dec(self._read[k]), k.upper()) for k in "ab" if k in self._read) if run.kind == "tr" else ()
         return axes, (*curves, *(Curva(c.name, tuple(zip(map(_dec, c.x), map(_dec, c.y), strict=True)), estilo=_STYLES[1], color=f"series{c.probe}") for c in run.model), *self._overlay()), cursors
+
+    @staticmethod
+    def _cloud(d: dict):
+        """Las muestras frente al valor de una pieza, su recta y los límites que se admiten."""
+        c, unit = d["cloud"], d["unit"]
+        xs, ys = [x for x, _y in c["dots"]], [y for _x, y in c["dots"]]
+        dots = tuple((_dec(x), _dec(y)) for x, y in c["dots"])
+        ends = (min(xs), max(xs))
+        edges = tuple(Curva("límite", tuple((_dec(x), _dec(v)) for x in ends), estilo="discontinua", color="tertiary") for v in d["limits"])
+        seen = [*ys, *d["limits"]]
+        air = (max(seen) - min(seen)) * 0.05
+        return (Ejes(c["ref"], next(t["text"] for t in d["targets"] if t["id"] == d["target"]), unidad_x=c["unit"], unidad_izq=unit if unit != "dB" else "", x_min=_dec(ends[0]), x_max=_dec(ends[1]), y_min=_dec(min(seen) - air), y_max=_dec(max(seen) + air)),
+                (Curva("Cada muestra", dots, estilo="puntos", color="series0"), *([Curva("Recta que mejor pasa", tuple((_dec(x), _dec(y)) for x, y in c["line"]), color="series1")] if c["line"] else []), *edges), ())
 
     @Property("QVariant", notify=figured)
     def phase(self):
