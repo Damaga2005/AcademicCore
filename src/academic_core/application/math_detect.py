@@ -11,6 +11,7 @@ from dataclasses import replace
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
+from academic_core.application.math_phrases_rates import rates
 from academic_core.application.math_phrases_same_thing import same_thing
 from academic_core.application.math_phrases_sets import sets
 from academic_core.application.math_phrases_discrete_tools import tools
@@ -477,9 +478,11 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
         mixed = re.sub(r"(?<![\d/.])(\d+) +(\d+) */ *(\d+)", r"(\1+\2/\3)", m[0])
         if mixed != m[0]:
             return [Guess("simplificar", clean(mixed), "Una cuenta con números mixtos: 3 1/2 es 3 + 1/2")]
+    if re.search(r"^[^=]*\d ?\+ ?(?:\.{2,}|…)?\s*[?.]*$", raw) and not same_thing(raw):      # 1 + 1/2 + 1/3 + …: no se sabe qué sigue
+        return []
     if (other := same_thing(raw)) and (found := _detect(other)):
         return found
-    if found := by_hand(raw) or named_matrices(raw):
+    if found := by_hand(raw) or named_matrices(raw) or rates(raw):
         return found
     if re.fullmatch(r"\s*[^\W\d_]\s*=\s*[\[({]\s*-?\d+(?:\s*,\s*-?\d+)+\s*[\])}]\s*", raw):      # A = [2,3]: un dato suelto, no 2,3 con decimales
         return []

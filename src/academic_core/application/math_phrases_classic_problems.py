@@ -341,7 +341,7 @@ def _rounded(t: str) -> list[Guess]:
 
 def classic_problems(raw: str, clean) -> list[Guess]:
     t = re.sub(r"\s+", " ", plain(raw)).strip(" ¿?¡!.")
-    if len(t) > 500 or not re.search(r"\d|duplica|dobla|triplica|mitad", t):
+    if len(t) > 500 or not re.search(r"\d|duplica|dobla|triplica|mitad|\bhasta (?:que|sacar|obtener|conseguir)\b", t):
         return []
     for read in (_legs, _taps, _movers, _mixtures, _shadow, _scaled, _discounts, _how_many_terms, _three_digits, _rounded, _before_the_change, _floors, _clock, _the_others, _ages, _primes_between, *READERS):
         if found := read(t):

@@ -2,6 +2,9 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- Matemáticas resuelve cantidades que cambian a la vez (`ritmos_relacionados.py`, dentro de Derivar): un globo o una bola de nieve, la escalera que resbala, un depósito cónico o cilíndrico que se llena, la sombra de una farola, un cubo, un cuadrado y un círculo. Pasa litros y centímetros a la misma unidad. Si no se dice si crece o mengua, en qué momento o la forma del depósito, no se lo inventa.
+- Matemáticas entiende cuántos múltiplos hay entre dos números, que algo pase (o no) varios días seguidos, tirar una moneda o un dado hasta que sale, «1 + 1/2 + 1/4 + …», «Σ … hasta infinito», «vector perpendicular a dos», «dónde es creciente», «en qué intervalos es cóncava» y una matriz escrita entre paréntesis.
+- Corregido: la parte entera de un número no se calculaba y se escribía «⌊(37/10)», sin cerrar; ahora ⌊3,7⌋ da 3, igual que el techo y el signo. «Intervalos de concavidad» contestaba con dónde crece. «1 + 1/2 + 1/3 + …» enseñaba un error; ahora dice que no lo entiende.
 - Matemáticas entiende probabilidad de primeras lecciones: una clase con chicos y chicas, una carta de la que ya se sabe algo («rey sabiendo que es figura»), el espacio muestral de monedas y dados, qué suma de dados es más probable, la ruleta, palabras con las letras de otra, cuántas veces se espera un resultado, hijos, tests al azar y cajas con piezas estropeadas (`math_phrases_simple_chance.py`).
 - Matemáticas entiende «dos números suman 35 y se diferencian en 7», rectángulos por su perímetro, «un padre… su hijo», una media a la que se añade un dato y un capital a interés compuesto (`math_phrases_two_unknowns.py`). Si no se dice si el interés es simple o compuesto, no se elige.
 - Motor: con P(A) y P(B|A) ya sale P(A∩B), y «si A y B son independientes» cuenta como dato; antes las dos se rechazaban por falta de datos.

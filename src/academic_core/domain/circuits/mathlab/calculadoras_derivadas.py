@@ -41,6 +41,12 @@ def _de_orden_n(peticion: C.Peticion, expr: mx.Expr, var: str) -> C.Resultado:
 
 @con_discrepancia
 def _derivar(peticion: C.Peticion) -> C.Resultado:
+    if isinstance(peticion.entrada, dict) and peticion.entrada.get("calculo") == "ritmos":
+        from academic_core.domain.circuits.mathlab import ritmos_relacionados
+
+        trace = Trace()
+        filas = ritmos_relacionados.calcula(peticion.entrada, trace)
+        return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "moviendo la letra un poco, sin derivar", ""))
     expr = _expresion_de(peticion.entrada, "expr", "expresion", "f")
     entrada = peticion.entrada
     variables = entrada.get("var") if isinstance(entrada, dict) else None

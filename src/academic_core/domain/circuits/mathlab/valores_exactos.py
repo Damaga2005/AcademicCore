@@ -6,6 +6,7 @@ Solo toca trozos sin letras. Cada cambio se comprueba después comparando con la
 
 from __future__ import annotations
 
+import math
 from fractions import Fraction
 from math import isqrt
 
@@ -177,6 +178,23 @@ def _hojas(e: A.Expr) -> list[A.Expr]:
     return [e] if not hijos else [x for h in hijos for x in _hojas(h)]
 
 
+def _entero_de(nombre: str, u: A.Expr) -> Fraction | None:
+    """⌊u⌋, ⌈u⌉ o el signo de un número: en exacto si es una fracción; si no, solo cuando su valor queda lejos de un entero."""
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales, mvexpr_valor_exacto
+
+    if (q := mvexpr_valor_exacto.exact_value(u)) is None:
+        try:
+            v = mvexpr_evaluacion_especiales.evaluate(u)
+        except (ArithmeticError, ValueError):
+            return None
+        if v is None or abs(v.imag) > 1e-12 * (1 + abs(v)) or abs(v.real) > 1e9 or abs(v.real - round(v.real)) < 1e-6:
+            return None
+        q = Fraction(v.real)
+    if nombre == "sign":
+        return Fraction((q > 0) - (q < 0))
+    return Fraction(math.floor(q) if nombre == "floor" else math.ceil(q))
+
+
 def exactos(e: A.Expr) -> A.Expr:
     """La misma expresión con esos números ya hechos."""
     if isinstance(e, (A.Add, A.Sub, A.Mul, A.Div, A.Neg)) and (juntos := logaritmos_juntos.junta(e)) != e:
@@ -210,6 +228,8 @@ def exactos(e: A.Expr) -> A.Expr:
         if not mvexpr_walk.variables(u):
             if e.name == "abs" and (m := _modulo(u)) is not None:
                 return m
+            if e.name in ("floor", "ceil", "sign") and (q := _entero_de(e.name, u)) is not None:
+                return _n(q)
             if e.name == "log10" and (v := _numero(u)) is not None and v > 0 and (k := _logaritmo_de_diez(v)) is not None:
                 return _n(k)
             if e.name in ("sin", "cos", "tan") and (k := trig_base._coef_de_pi(u)) is not None and (v := _angulo(e.name, k)) is not None:

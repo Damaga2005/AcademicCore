@@ -10,7 +10,7 @@ from academic_core.application.math_phrases_base import AND, CURVE, VEC, Guess, 
 
 #: lo que se pide → por dónde empiezan sus filas en el estudio
 _ASKED = (("extremos", ("maxim", "minim", "extremos", "optimiza")), ("recorrido", ("rango", "recorrido", "imagen")), ("dominio", ("dominio",)), ("asíntotas", ("asintota",)), ("puntos de inflexión|cóncava", ("inflexion", "punto de inflexion", "puntos de inflexion")),
-          ("cóncava|puntos de inflexión", ("concavidad", "convexidad", "curvatura")), ("crece|decrece", ("monotonia", "crecimiento", "intervalos de")), ("cortes", ("corte", "punto de corte", "puntos de corte")), ("simetría", ("simetria", "paridad")))
+          ("cóncava|puntos de inflexión", ("concavidad", "convexidad", "curvatura", "intervalos de concav", "intervalos de convex", "intervalos de curv")), ("crece|decrece", ("monotonia", "crecimiento", "intervalos de")), ("cortes", ("corte", "punto de corte", "puntos de corte")), ("simetría", ("simetria", "paridad")))
 
 
 def _part(g: dict) -> list[Guess]:

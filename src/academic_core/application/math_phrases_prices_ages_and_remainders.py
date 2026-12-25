@@ -10,6 +10,7 @@ from fractions import Fraction
 
 from academic_core.application.math_catalog import plain
 from academic_core.application.math_phrases_base import Guess, letters
+from academic_core.application.math_phrases_multiples_and_repeats import READERS as REPEATS
 
 _N = r"\d+(?:[.,]\d+)?"
 _EUR = r"(?:€|euros?)"
@@ -73,7 +74,7 @@ def _price_twice(t: str) -> list[Guess]:
 def _two_prices(t: str) -> list[Guess]:
     """«Costaba 80 € y ahora cuesta 60 €. ¿Qué descuento tiene?»"""
     m = re.search(rf"\b(?:costaba|valia|(?:pasa(?:do)?|baja(?:do)?|sub(?:e|ido)) de)\b (?:a )?({_N}) ?{_EUR}?[^\d]*?\b(?:ahora|a|cuesta|vale)\b[^\d]*?({_N}) ?{_EUR}", t)
-    if not m or len(re.findall(_N, t)) != 2 or not re.search(rf"(?:que|cual|calcula|halla)[^.]*(?:descuento|rebaja|subida|tanto por ciento|porcentaje)", t[m.end():]):
+    if not m or len(re.findall(_N, t)) != 2 or not re.search(r"(?:que|cual|calcula|halla)[^.]*(?:descuento|rebaja|subida|tanto por ciento|porcentaje)", t[m.end():]):
         return []
     a, b = (float(_f(x)) for x in m.groups())
     return [Guess("porcentajes", {"calculo": "variacion", "inicial": a, "final": b}, "Lo que cambia entre lo que costaba al principio")] if a > 0 else []
@@ -165,10 +166,10 @@ READERS = (_price, _price_twice, _two_prices, _every_year, _together_again, _two
 
 
 def short_problems(raw: str, clean) -> list[Guess]:
-    t = re.sub(r"\s+", " ", plain(raw)).strip(" ?¡!.")
-    if len(t) > 300 or not re.search(r"\d", t):
+    t = re.sub(r"\s+", " ", plain(raw)).strip(" ?¡!.").lstrip("¿ ")
+    if len(t) > 300 or not re.search(r"\d|\bhasta (?:que|sacar|obtener|conseguir)\b", t):
         return []
-    for read in READERS:
+    for read in (*READERS, *REPEATS):
         if found := read(t):
             return found
     return remainders(raw, clean)

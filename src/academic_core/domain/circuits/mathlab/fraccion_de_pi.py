@@ -39,4 +39,16 @@ def sin_pisos(e: A.Expr) -> A.Expr:
     return A.Neg(sin_signo) if q < 0 else sin_signo
 
 
-__all__ = ["sin_pisos"]
+def una_vez(e: A.Expr) -> A.Expr:
+    """200·π/(25·π) → 8; 3·π·2 → 6·π. Con π una sola vez, arriba o abajo; lo que no es fracción por potencia de π se deja como está."""
+    m = _monomio(e)
+    if m is None or m[0] and m[1] < 0:
+        return sin_pisos(e)
+    q, k = m
+    if not q or not k:
+        return A.Num(q)
+    potencia: A.Expr = A.Const("pi") if k == 1 else A.Pow(A.Const("pi"), A.Num(Fraction(k)))
+    return potencia if q == 1 else A.Neg(potencia) if q == -1 else A.Mul(A.Num(q), potencia)
+
+
+__all__ = ["sin_pisos", "una_vez"]
