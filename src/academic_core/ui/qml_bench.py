@@ -829,6 +829,44 @@ class BenchBridge(DataBridge):
         self._reset()
         self._edit(go)
 
+    @Slot(str)
+    def loadPhoto(self, text: str) -> None:  # noqa: N802
+        path, _filter = QFileDialog.getOpenFileName(None, "Foto del esquema", "", "Imágenes (*.png *.jpg *.jpeg *.bmp *.tif *.tiff);;Todos (*)")
+        if path:
+            self.loadPhotoFile(path, text)
+
+    @Slot(str, str)
+    def loadPhotoFile(self, path: str, text: str = "") -> None:  # noqa: N802
+        """Lee la foto del esquema, rellena las conexiones y, si hay enunciado, interpreta y resuelve."""
+        from academic_core.application import circuit_photo as P
+
+        try:
+            data = Path(path).read_bytes()
+            res = P.resolver_foto_y_enunciado(data, text)
+        except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
+            self._statement = {"text": text, "wiring": self._statement.get("wiring", ""), "read": [], "netlist": "", "error": D.pretty(str(exc)), "elsewhere": {}}
+            self.changed.emit()
+            return
+        self._second.forget()
+        wiring_photo = res.esquema.netlist
+        self._statement = {
+            "text": text,
+            "wiring": wiring_photo,
+            "read": [*res.lectura, *res.avisos],
+            "netlist": res.netlist,
+            "error": "",
+            "elsewhere": {},
+        }
+
+        def go() -> None:
+            lines, extra, problems = K.read(res.netlist)
+            if problems:
+                raise ValueError("; ".join(problems))
+            self.text, self.sketch, self.asks = res.netlist, draw(lines, extra), list(res.preguntas)
+            self._example, self._saved = "", ("", "")
+        self._reset()
+        self._edit(go)
+
     # -- ficheros -------------------------------------------------------------------------------
     @Slot()
     def bring(self) -> None:

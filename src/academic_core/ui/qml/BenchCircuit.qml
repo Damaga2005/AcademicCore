@@ -125,7 +125,12 @@ AcCard {
         NoteBox { id: statement; objectName: "statementText"; width: parent.width; label: "Enunciado"; lines: 4; value: words.s.text }
         AcText { text: "Conexiones, solo si hay figura: una línea por elemento; el valor puede venir del enunciado. Si el texto ya dice qué está en serie y qué en paralelo, déjalas vacías"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.tertiary }
         CodeArea { id: wiring; objectName: "statementWiring"; width: parent.width; lines: 5; name: "Conexiones"; value: words.s.wiring }
-        AcButton { objectName: "interpret"; kind: "primary"; text: "Interpretar y resolver"; onClicked: bench.interpret(statement.text, wiring.text) }
+        Flow {
+            width: parent.width
+            spacing: 8
+            AcButton { objectName: "interpret"; kind: "primary"; text: "Interpretar y resolver"; onClicked: bench.interpret(statement.text, wiring.text) }
+            AcButton { objectName: "loadPhoto"; text: "Foto del esquema…"; onClicked: bench.loadPhoto(statement.text) }
+        }
         Note { objectName: "statementError"; visible: words.s.error !== "" && !words.s.elsewhere.go; tone: "error"; text: "⚠ " + words.s.error }
         Note { objectName: "statementSecond"; visible: bench.second.view.text !== ""; tone: bench.second.view.warn ? "warning" : "info"; text: [bench.second.view.text, ...bench.second.view.taken].join("\n") }
         AcButton { objectName: "statementSecondOpen"; visible: bench.second.view.state === "read"; kind: "primary"; text: "Abrir la calculadora ›"; onClicked: bench.second.open() }

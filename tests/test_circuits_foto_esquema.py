@@ -207,6 +207,56 @@ def test_circuits_photo_three_terminal_bjt(qapp):
     assert any("patillaje" in a for a in esquema.avisos)
 
 
+def _render_figura_sin_valores_png() -> bytes:
+    """Figura de examen típica: solo referencias (V1, R1, R2, GND), sin valores en el dibujo."""
+    img = QImage(900, 620, QImage.Format.Format_ARGB32)
+    img.fill(QColor("white"))
+    p = QPainter(img)
+    p.setPen(QPen(QColor("black"), 4))
+    font = QFont("Arial")
+    font.setPixelSize(28)
+    p.setFont(font)
+
+    p.drawLine(180, 220, 180, 110)
+    p.drawLine(180, 110, 340, 110)
+    p.drawLine(480, 110, 640, 110)
+    p.drawLine(640, 110, 640, 220)
+    p.drawLine(180, 340, 180, 490)
+    p.drawLine(180, 490, 640, 490)
+    p.drawLine(640, 490, 640, 360)
+
+    p.drawEllipse(120, 220, 120, 120)
+    p.drawRect(340, 82, 140, 56)
+    p.drawRect(612, 220, 56, 140)
+
+    p.drawText(35, 290, "V1")
+    p.drawText(390, 62, "R1")
+    p.drawText(690, 295, "R2")
+    p.drawText(390, 535, "GND")
+
+    p.end()
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.save(buf, "PNG")
+    return bytes(buf.data())
+
+
+def test_foto_sin_valores_mas_enunciado_resuelve_exacto(qapp, tmp_path):
+    """Caso real de examen: figura solo con V1/R1/R2 + enunciado con valores y pregunta → solución exacta."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    from academic_core.application import circuit_photo
+
+    png = _render_figura_sin_valores_png()
+    enunciado = "En el circuito de la figura, V1 = 12 V, R1 = 2 kΩ y R2 = 4 kΩ. Calcula la corriente por R2 y la tensión en R2."
+    res = circuit_photo.resolver_foto_y_enunciado(png, enunciado)
+    volts = sorted(abs(v) for k, v in res.hechos.table.tensiones.items() if k != "0")
+    assert volts == [Fraction(8, 1), Fraction(12, 1)], (res.netlist, res.hechos.table.tensiones)
+    r2_row = next(e for e in res.hechos.table.elementos if e.ref == "R2")
+    assert abs(r2_row.i) == Fraction(1, 500)  # 12 V / 6 kΩ = 2 mA
+    assert res.respuestas and all(not a.error for a in res.respuestas)
+
+
 def test_circuits_photo_schematic_fails_closed_on_blank_image(qapp):
     if vision.tesseract() is None:
         pytest.skip("tesseract no disponible")

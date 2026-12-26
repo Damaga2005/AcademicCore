@@ -188,6 +188,10 @@ def _emparejar_etiquetas(palabras: list[V.PalabraOCR]) -> tuple[list[tuple[str, 
             default_mod = {"Q": "NPN", "M": "NMOS", "D": "D"}[kind]
             pares.append((ref, default_mod, w.caja, int(w.confianza)))
             usadas.add(i)
+        else:
+            # Componentes etiquetados solo por referencia ("R1", "V1"...) cuyos valores vienen en el enunciado
+            pares.append((ref, "", w.caja, int(w.confianza)))
+            usadas.add(i)
     return pares, gnds
 
 
@@ -462,7 +466,7 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
     for ref, val, ns, body, conf in sorted(bruto_comp, key=lambda item: (0 if item[0].startswith(("V", "I")) else 1, item[0])):
         sn = tuple(nombres[n] for n in ns)
         componentes.append(ComponenteFoto(ref=ref, valor=val, nodos=sn, caja=body, confianza=conf))
-        lineas_spice.append(f"{ref} {' '.join(sn)} {val}")
+        lineas_spice.append(f"{ref} {' '.join(sn)} {val}".rstrip())
 
     es_valido = len(componentes) == len(asignados) and len(componentes) >= 2
     return EsquemaFoto(
