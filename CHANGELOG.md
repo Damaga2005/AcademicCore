@@ -48,6 +48,9 @@
   resistencia interna, RC/RL/RLC, alterna, LED con caída fija, inversor y no inversor. Antes, doce frases corrientes de prueba daban las doce error. Si sobra un número,
   falta una pieza, hay dos fuentes o la unión tiene dos lecturas, no se lee y se dice por qué. Las conexiones del ejemplo ya no se aplican a otro enunciado.
   Comprobado con frases hechas a mano y 60 redes al azar con cuenta aparte (`tests/test_circuit_told.py`); no con exámenes oficiales.
+- Física, respuestas falsas corregidas: una red mixta salía como toda en paralelo («4 Ω en serie con el paralelo de 6 Ω y 12 Ω» a 24 V daba 12 A y son 3 A); nombrar otra vez
+  una resistencia («la de 20 Ω») añadía otra; un condensador que se descarga se calculaba cargándose; la tensión o la corriente de una sola pieza se tomaba por la de la
+  fuente. Ahora la unión se comprueba (`physics_networks.py`) y lo que es un circuito se ofrece abrir en Circuitos (`tests/test_physics_networks.py`, a mano).
 - Circuitos, en alterna, también comparado con ngspice: la capacidad de un bipolar con `VAF` o `IKF` salía hasta 4 veces la buena; `XTF` ya se admite; el motor
   rápido no contaba los solapes ni las uniones del MOS; y con dos dispositivos en paralelo se podían cruzar sus datos.
 - Circuitos, lectura de SPICE: se perdían `VJE`, `MJE`, `VJC` y `MJC` del bipolar; `CBD` y `CBS` de un MOS de nivel 2 se tomaban por metro cuadrado;

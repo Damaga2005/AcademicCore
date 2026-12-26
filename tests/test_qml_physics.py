@@ -236,6 +236,20 @@ def test_from_the_statement_to_the_report(opened):
     assert QGuiApplication.clipboard().text() == P.report(physics.found)
 
 
+def test_a_network_is_opened_in_circuits(opened):
+    widget, nav, physics = opened(h=1600)
+    physics.detect("Una resistencia de 4 Ω está en serie con el paralelo de 6 Ω y 12 Ω, todo conectado a 24 V. Halla la corriente total.")
+    _pause(100)
+    assert not _all(widget, "physGuess") and not _all(widget, "physMissed")
+    bench = widget.rootContext().contextProperty("bench")
+    _click(widget, _named(widget, "physToCircuits"))
+    for _ in range(100):                                    # el cálculo empieza al abrirse la pantalla
+        _pause(50)
+        if bench.answers:
+            break
+    assert nav.current == "engineering/circuits" and bench.answers[0]["text"].startswith("3 A")
+
+
 def test_enter_solves_and_keeps_the_field(opened):
     widget, _nav, physics = opened(h=1200)
     field = _named(widget, "phys:v0")

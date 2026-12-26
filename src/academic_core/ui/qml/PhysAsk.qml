@@ -50,7 +50,15 @@ AcCard {
         AcText { text: "Trae " + root.g.parts.length + " apartados. Se resuelven de uno en uno:"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary }
         Repeater { model: root.g.parts; ToggleChip { required property var modelData; objectName: "physPart:" + modelData.i; limit: root.inside; on: modelData.on; text: (modelData.done ? "✓ " : "") + modelData.label + ") " + modelData.text; Accessible.name: "Apartado " + modelData.label + (modelData.done ? ", resuelto: " : ": ") + modelData.text; onClicked: physics.part(modelData.i) } }
     }
-    WarnNote { objectName: "physMissed"; visible: root.g.missed; width: root.inside; text: root.g.parts.length > 0 ? "Este apartado no lo sé leer. Prueba a contarlo tú con sus datos, o elige la operación debajo." : "No reconozco el problema. Di qué cuerpo o aparato es y qué le pasa, o elige la operación debajo." }
+    WarnNote { objectName: "physMissed"; visible: root.g.missed && !root.g.circuit; width: root.inside; text: root.g.parts.length > 0 ? "Este apartado no lo sé leer. Prueba a contarlo tú con sus datos, o elige la operación debajo." : "No reconozco el problema. Di qué cuerpo o aparato es y qué le pasa, o elige la operación debajo." }
+    Flow {
+        objectName: "physCircuit"
+        visible: root.g.circuit
+        width: root.inside
+        spacing: 10
+        AcText { width: Math.min(implicitWidth, parent.width); wrapMode: Text.WordWrap; topPadding: 4; font.pixelSize: 13; text: root.g.found ? "También se puede dibujar y medir:" : "Es un circuito: lo resuelve «Circuitos», con su dibujo y sus pasos." }
+        AcButton { objectName: "physToCircuits"; small: root.g.found; kind: root.g.found ? "normal" : "primary"; text: "Abrir en Circuitos ›"; onClicked: { bench.interpret(root.g.typed, ""); nav.go("engineering/circuits") } }
+    }
     Rectangle {
         objectName: "physGuess"
         visible: root.g.found

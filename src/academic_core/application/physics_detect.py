@@ -637,6 +637,8 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
         scored.append((score + 3.0 * len(taken) - 2.0 * len(spare) - 0.4 * len(missing), Reading(op, case, why, entry, taken, missing, spare)))
     scored.sort(key=lambda p: -p[0])
     for i, (score, r) in enumerate(scored[:limit]):         # ¿pregunta por un dato en vez de por un resultado?
+        if r.case == "descarrega" and re.search(r"\bcargad[oa]\b", fold(text)):       # «cargado a 10 V» es el dato, no el resultado
+            continue
         if back := turned(r.op, r.case, text, r.why):
             scored[i] = (score + 3.0 * (len(back.taken) + 2 - len(r.taken)) - 2.0 * (len(back.spare) - len(r.spare)), back)
     if any(a.unit for a in amounts(text)):                  # donde no cabe ningún dato del enunciado se contestaría solo con el ejemplo
@@ -651,7 +653,10 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
             out.append(r)
     if topic := by_topic(text):                             # va delante salvo que lo primero ya conteste lo mismo
         out.insert(1 if out and answers(out[0], topic) else 0, topic)
-    return out[:limit]
+    if re.search(r"\bse descarg", fold(text)):              # un condensador que se vacía no se está cargando
+        out = [r for r in out if r.case != "carrega"]
+    from academic_core.application.physics_networks import only_what_it_is
+    return only_what_it_is(text, out)[:limit]
 
 
 __all__ = ["Amount", "Back", "EXAMPLES", "Reading", "Taken", "amounts", "detect", "fill", "fold"]

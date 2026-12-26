@@ -11,6 +11,7 @@ from PySide6.QtGui import QGuiApplication
 from academic_core.application import physics_catalog as K
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
+from academic_core.application.physics_networks import is_circuit
 from academic_core.application.physics_asked_unit import asked_unit, in_unit
 from academic_core.application.physics_charts import Chart
 from academic_core.application.physics_terms import BY_TOPIC, term, unit_text
@@ -65,6 +66,7 @@ class PhysicsBridge(_Saved):
         self._recent: list[dict] = []
         self._guesses: list[D.Reading] = []
         self._guess, self._typed = 0, ""
+        self._wired = False
         self._unit = self._next_unit = ""                   # en la que se pide la respuesta, si se dice
         self._parts: tuple[Part, ...] = ()                  # los apartados, si el enunciado los trae
         self._part, self._parts_done = 0, set()
@@ -231,6 +233,7 @@ class PhysicsBridge(_Saved):
         """Lee un apartado; sin apartados, el enunciado entero."""
         self._part, self._guess = max(0, min(i, len(self._parts) - 1)), 0
         self._guesses = D.detect(self._parts[self._part].text if self._parts else self._typed)
+        self._wired = is_circuit(self._typed) if not self._parts else False
         self.guessed.emit()
 
     @Slot(int)
@@ -268,7 +271,7 @@ class PhysicsBridge(_Saved):
     def guess(self) -> dict:
         g = self._guesses[self._guess] if self._guesses else None
         out = {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g and self._part not in self._parts_done,
-               "parts": [{"i": i, "label": p.label, "text": p.asks, "on": i == self._part, "done": i in self._parts_done} for i, p in enumerate(self._parts)], "examples": list(D.EXAMPLES), "name": "", "why": "", "taken": [], "missing": [], "spare": "", "others": [], "answer": "", "since": "", "leans": ""}
+               "parts": [{"i": i, "label": p.label, "text": p.asks, "on": i == self._part, "done": i in self._parts_done} for i, p in enumerate(self._parts)], "examples": list(D.EXAMPLES), "name": "", "why": "", "taken": [], "missing": [], "spare": "", "others": [], "answer": "", "since": "", "leans": "", "circuit": self._wired and bool(self._typed.strip())}
         if g:
             rows = {f["path"]: f for f in P.fields(g.op, g.entry, g.case)}
 

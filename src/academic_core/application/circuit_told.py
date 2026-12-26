@@ -18,7 +18,7 @@ _WORDS = {"kiloohmios": "kΩ", "kilohmios": "kΩ", "megaohmios": "MΩ", "ohmios"
           "milisegundos": "ms", "microsegundos": "µs", "segundos": "s", "segundo": "s"}
 _AMOUNT = re.compile(rf"(?<![\w.,])({_N})\s?(G|M|k|K|m|µ|u|n|p)?(Ω|F|H(?!z)|Hz|V|A|W|s)(?![\wΩ])")
 _COUNT = {"dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6}
-_MANY = re.compile(r"\b(dos|tres|cuatro|cinco|seis|[2-9]|1\d) (?:resistencias?|resistores|condensadores|bobinas)\b(?: \w+){0,3}? (?:de|con) $")
+_MANY = re.compile(r"\b(dos|tres|cuatro|cinco|seis|[2-9]|1\d) (?:resistencias?|resistores|condensadores|bobinas|bombillas|lamparas)\b(?: \w+){0,3}? (?:de|con) $")
 _REF = r"[rcl]\d*|r[filsgx]"                                       # R1, C, RL, Rf…
 _KIND = {"Ω": "R", "F": "C", "H": "L"}
 _SOURCE = r"\b(?:pilas?|bateria|fuente|generador|alimentacion|alimentad[oa]s?|alimenta(?:mos|n)?|conect\w+|enchuf\w+|tension|voltaje|señal|entrada|recibe|aplica\w*|someten?|red)\b"
@@ -26,7 +26,11 @@ _ASKING = re.compile(r"\b(?:que|cual|cuales|cuanto|cuanta|cuantos|calcul\w+|hall
 
 
 class NotTold(ValueError):
-    """Se ve de qué circuito habla, pero falta o sobra algo: el mensaje lo dice."""
+    """Se ve de qué circuito habla, pero falta o sobra algo: el mensaje lo dice. ``sure``: lo que cuenta no es una red sencilla, lo lea quien lo lea."""
+
+    def __init__(self, why: str, sure: bool = False) -> None:
+        super().__init__(why)
+        self.sure = sure
 
 
 @dataclass
@@ -93,7 +97,7 @@ def _read_parts(said: str) -> tuple[_Told, str]:
     told, f, out, last = _Told(), _fold(said), [], 0
     free = {"R": 1, "C": 1, "L": 1, "D": 1}
     named = {m[1].upper() for m in re.finditer(rf"\b({_REF})\b", f)}
-    kind_before = ""
+    kind_before, about = "", ""                                   # ``about``: «por la de 100 Ω…», una pieza ya nombrada
 
     def name(kind: str) -> str:
         while f"{kind}{free[kind]}" in named:
@@ -117,9 +121,9 @@ def _read_parts(said: str) -> tuple[_Told, str]:
         elif unit == "V" and re.search(r"\bcargad[oa]s? (?:\w+ ){0,2}(?:a|con) $", gap):
             told.charge = value
         elif unit in "VA":
-            here = re.search(rf"\b(?:en|por|de|a) (?:(?:{_REF})\b|(?:el|la|una|esa|esta|cada) (?:resistencia|condensador|bobina|de)\b)[^‹]*$", gap)
+            here = about or re.search(rf"\b(?:en|por|de|a) (?:(?:{_REF})\b|(?:el|la|una|esa|esta|cada) (?:resistencia|condensador|bobina|de)\b)[^‹]*$", gap)
             if here and re.search(r"\b(?:tension|voltaje|caida|corriente|intensidad|hay|cae|circula|pasa)\b", gap) and not re.search(r"\b(?:pila|bateria|fuente|generador|aliment|conect)", gap):
-                raise NotTold(f"los {words} son de una pieza, no de la fuente: escribe las conexiones")
+                raise NotTold(f"los {words} son de una pieza, no de la fuente: escribe las conexiones", sure=True)
             if unit == "A" and re.search(r"\b(?:circula|pasa|atraviesa|recorre)\w*\b", gap):
                 told.through = True
             near = told.through or re.search(r"\bentre (?:sus|los) (?:extremos|bornes) (?:\w+ ){0,5}$", gap) or re.search(_SOURCE, gap) or \
@@ -136,6 +140,10 @@ def _read_parts(said: str) -> tuple[_Told, str]:
             if kind == "R" and re.search(r"(?:resistencia|r) interna[^,;]{0,12}$", gap):
                 told.inner = Part("Ri", value, f"la interna, {words}")
             else:
+                again = [p for p in told.parts if p.value == value and p.ref[0] == kind]
+                if again and re.search(r"\b(?:por|en) (?:la|el)(?: (?:resistencia|condensador|bobina))? de $", gap):
+                    about = words
+                    continue
                 given = re.search(rf"\b({_REF}) ?(?:=|:|de|\(|vale|es de) ?$", gap)
                 many = _MANY.search(before)
                 # «dos resistencias de 100 Ω y 200 Ω» son dos y se nombran las dos; «tres de 30 Ω» son tres iguales
@@ -157,11 +165,11 @@ def _read_parts(said: str) -> tuple[_Told, str]:
         raise NotTold("hay más de una fuente: escribe las conexiones")
     if left := re.search(r"(?<![\w‹.,])\d+(?:[.,]\d+)?(?![\w›])", re.sub(r"\b\d+(?= (?:resistencias?|resistores|condensadores|bobinas|piezas|componentes)\b)", "", marked)):
         raise NotTold(f"no sé qué hacer con el {left[0]}")
-    for many in re.finditer(r"\b(dos|tres|cuatro|cinco|seis|[2-9]|1\d) (resistencias|resistores|condensadores|bobinas)\b", _fold(marked)):
-        kind = {"r": "R", "c": "C", "b": "L"}[many[2][0]]
+    for many in re.finditer(r"\b(dos|tres|cuatro|cinco|seis|[2-9]|1\d) (resistencias|resistores|condensadores|bobinas|bombillas|lamparas)\b", _fold(marked)):
+        kind = {"c": "C", "bob": "L"}.get(many[2][:3] if many[2][0] == "b" else many[2][0], "R")
         n, there = _COUNT.get(many[1]) or int(many[1]), sum(p.ref[0] == kind for p in told.parts) + (kind == "R" and told.inner is not None)
         if there < n:
-            raise NotTold(f"se habla de {many[1]} {many[2]} y solo veo el valor de {there}")
+            raise NotTold(f"se habla de {many[1]} {many[2]} y solo veo el valor de {there}", sure=True)
     return told, marked
 
 
@@ -280,7 +288,7 @@ class _Reader:
                             left = [_join(t, left)]
                             continue
                     if same:                                      # «A en serie con B y en paralelo con C»: ¿C con A, o con A y B?
-                        raise NotTold(f"«y en {t} con» se puede entender de dos maneras: di «y este conjunto en {t} con…» o escribe las conexiones")
+                        raise NotTold(f"«y en {t} con» se puede entender de dos maneras: di «y este conjunto en {t} con…» o escribe las conexiones", sure=True)
                     right = self.some()
                     if self.see() in (_SER, _PAR) and self.see(1) != "con" and len(right) > 1 and self.see() != t:
                         right = [_join(self.see(), right)]         # «A en serie con B y C en paralelo»
@@ -464,6 +472,8 @@ def read(statement: str) -> dict | None:
         return _discharge(told, asked)
     if amp := _amp(told, said, asked):
         return amp
+    if not told.source and not told.inner and (all(p.ref[0] != "R" for p in told.parts) or len(told.parts) == 1):
+        raise NotTold("no veo la fuente: di a qué tensión se conecta")
     tokens = _tokens(told, marked)
     joined = [t for t in tokens if t in (_SER, _PAR)]
     f = _fold(said)
@@ -499,7 +509,7 @@ def read(statement: str) -> dict | None:
     if isinstance(node, tuple) and node[0] == _SER and sum(isinstance(x, int) and told.parts[x].ref[0] == "C" for x in node[1]) > 1 and not told.freq:
         raise NotTold("en continua, el reparto entre condensadores en serie depende de su carga anterior, y aquí no se calcula: está en Física")
     if told.through and not (isinstance(node, int) or node[0] == _SER or re.search(r"\btotal\b", f)):
-        raise NotTold(f"no sé si los {told.source[2]} son la corriente total o la de una rama")
+        raise NotTold(f"no sé si los {told.source[2]} son la corriente total o la de una rama", sure=True)
     names = iter("bcdefghjklmpqrstuvwxyz")
     top = "a"
     _place(node, top, "0", told.parts, lambda: next(names))
