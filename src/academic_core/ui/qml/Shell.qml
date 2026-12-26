@@ -6,21 +6,26 @@ import QtQuick.Controls.Basic
 Rectangle {
     id: shell
     default property alias content: page.data
+    property bool sectionsOpen: true
+    property bool drawerOpen: false
+    readonly property bool narrow: width < 900
+    onNarrowChanged: if (!narrow) drawerOpen = false
     color: Theme.ground
 
     Shortcut { sequence: "Ctrl+K"; onActivated: nav.searchRequested() }
     Shortcut { sequence: "Ctrl+,"; onActivated: nav.go("settings") }
     Shortcut { sequences: [StandardKey.Back]; onActivated: nav.back() }
     Shortcut { sequences: [StandardKey.Forward]; onActivated: nav.forward() }
+    Shortcut { sequence: "Escape"; enabled: shell.drawerOpen; onActivated: shell.drawerOpen = false }
 
     AcToast { id: toast; objectName: "toast" }
     Finder {}
-    Connections { target: nav; function onMessage(text) { toast.show(text) } }
+    Connections { target: nav; function onMessage(text) { toast.show(text) } function onChanged() { shell.drawerOpen = false } }
 
     component RailItem: AbstractButton {
         id: item
         required property var modelData
-        width: 66
+        width: rail.width - 6
         topPadding: 8; bottomPadding: 7
         text: modelData.label
         Accessible.name: modelData.label
@@ -49,8 +54,9 @@ Rectangle {
 
     Rectangle {
         id: rail
-        width: 72
+        width: shell.width < 520 ? 60 : 72
         height: parent.height
+        z: 30
         color: Theme.card
         Column {
             y: 14
@@ -75,18 +81,34 @@ Rectangle {
     }
 
     Rectangle {
-        id: sub
+        id: drawerScrim
+        visible: shell.narrow && shell.drawerOpen && nav.sections.length > 0
         anchors.left: rail.right
-        // en ventana estrecha se oculta: las migas siguen diciendo dónde se está
-        visible: nav.sections.length > 0 && shell.width >= 900
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        z: 19
+        color: Theme.ink
+        opacity: 0.22
+        MouseArea { anchors.fill: parent; onClicked: shell.drawerOpen = false }
+    }
+
+    Rectangle {
+        id: sub
+        readonly property bool docked: !shell.narrow && shell.sectionsOpen && nav.sections.length > 0
+        anchors.left: rail.right
+        visible: nav.sections.length > 0 && (docked || (shell.narrow && shell.drawerOpen))
         width: visible ? 224 : 0
         height: parent.height
+        z: docked ? 1 : 20
         color: Theme.card_header
         Flickable {
             anchors.fill: parent
             clip: true
             contentHeight: sectionList.implicitHeight + 44
             boundsBehavior: Flickable.StopAtBounds
+            maximumFlickVelocity: 2600
+            flickDeceleration: 3200
             ScrollBar.vertical: ScrollBar {}
             Column {
                 id: sectionList
@@ -116,7 +138,7 @@ Rectangle {
                             padding: 7
                             leftPadding: 10
                             text: entry.modelData.label
-                            onClicked: nav.go(entry.modelData.id)
+                            onClicked: { shell.drawerOpen = false; nav.go(entry.modelData.id) }
                             Keys.onReturnPressed: clicked()
                             contentItem: Row {
                                 spacing: 7
@@ -146,13 +168,14 @@ Rectangle {
     }
 
     Item {
-        anchors.left: sub.right
+        anchors.left: sub.docked ? sub.right : rail.right
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.margins: 20
-        anchors.leftMargin: 32
-        anchors.rightMargin: 32
+        anchors.topMargin: shell.width < 600 ? 12 : 20
+        anchors.bottomMargin: shell.width < 600 ? 12 : 20
+        anchors.leftMargin: shell.width >= 900 ? 32 : (shell.width >= 600 ? 20 : 12)
+        anchors.rightMargin: shell.width >= 900 ? 32 : (shell.width >= 600 ? 20 : 12)
 
         Item {
             id: top
@@ -161,6 +184,18 @@ Rectangle {
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
+                AcButton {
+                    objectName: "toggleSections"
+                    visible: nav.sections.length > 0
+                    text: "☰"
+                    kind: "ghost"
+                    small: true
+                    Accessible.name: "Secciones"
+                    onClicked: {
+                        if (shell.narrow) shell.drawerOpen = !shell.drawerOpen
+                        else shell.sectionsOpen = !shell.sectionsOpen
+                    }
+                }
                 AcButton { objectName: "back"; text: "‹"; kind: "ghost"; small: true; enabled: nav.canBack; Accessible.name: "Atrás"; onClicked: nav.back() }
                 AcButton { objectName: "forward"; text: "›"; kind: "ghost"; small: true; enabled: nav.canForward; Accessible.name: "Adelante"; onClicked: nav.forward() }
                 Row {   // enteras o nada: a medias quedaban debajo del buscador, y el título de la pantalla ya dice dónde se está
@@ -201,13 +236,14 @@ Rectangle {
                 spacing: 10
                 AcButton {
                     objectName: "search"
-                    width: shell.width >= 1100 ? 320 : 170
+                    width: shell.width >= 1100 ? 320 : (shell.width >= 600 ? 190 : 120)
                     Accessible.name: "Buscar"
                     onClicked: nav.searchRequested()
                     contentItem: Item {
                         implicitHeight: 17
                         AcText { anchors.verticalCenter: parent.verticalCenter; text: shell.width >= 1100 ? "Buscar o ejecutar un comando…" : "Buscar…"; font.pixelSize: 13; color: Theme.tertiary }
                         Rectangle {
+                            visible: shell.width >= 600
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             width: keys.width + 12; height: 16; radius: 5
                             color: Theme.ground
@@ -269,14 +305,61 @@ Rectangle {
                 now: nav.current
                 onChosen: id => nav.go(id)
             }
-            Loader {
+            Item {
+                id: screenHost
                 objectName: "screen"
                 anchors.top: labTabs.visible ? labTabs.bottom : heading.bottom
                 anchors.topMargin: labTabs.visible ? 12 : (page.ownHeading ? 0 : nav.current === "labs" ? 14 : 12)
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: page.bleeds ? -20 : 0  // se desplaza hasta el borde, como la maqueta
+                anchors.bottomMargin: page.bleeds ? (shell.width < 600 ? -12 : -20) : 0  // se desplaza hasta el borde, como la maqueta
                 width: parent.width
-                source: page.screen
+                // caché LRU de pantallas recientes con ListModel: append no recrea los Loaders existentes
+                ListModel { id: screenCache }
+                readonly property int maxCached: 12
+                property Item item: null
+                function indexOfSource(src) {
+                    for (var i = 0; i < screenCache.count; ++i)
+                        if (screenCache.get(i).src === src) return i
+                    return -1
+                }
+                function ensure(src) {
+                    if (!src) { item = null; return }
+                    if (indexOfSource(src) === -1) {
+                        if (screenCache.count >= maxCached) {
+                            for (var i = 0; i < screenCache.count; ++i) {
+                                if (screenCache.get(i).src !== page.screen) { screenCache.remove(i); break }
+                            }
+                        }
+                        screenCache.append({ src: src })
+                    }
+                    syncActive()
+                }
+                function syncActive() {
+                    var active = null
+                    for (var i = 0; i < screenRepeater.count; ++i) {
+                        var loader = screenRepeater.itemAt(i)
+                        if (loader && loader.sourceName === page.screen) {
+                            active = loader.item
+                            break
+                        }
+                    }
+                    item = active
+                }
+                Component.onCompleted: ensure(page.screen)
+                Connections { target: page; function onScreenChanged() { screenHost.ensure(page.screen) } }
+                Repeater {
+                    id: screenRepeater
+                    model: screenCache
+                    Loader {
+                        required property string src
+                        readonly property string sourceName: src
+                        anchors.fill: parent
+                        visible: sourceName === page.screen
+                        enabled: visible
+                        source: sourceName
+                        onItemChanged: if (sourceName === page.screen) screenHost.item = item
+                    }
+                }
             }
         }
     }

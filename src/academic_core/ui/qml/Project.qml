@@ -6,7 +6,7 @@ import QtQuick.Layouts
 
 PageFlick {
     id: root
-    readonly property string tab: nav.current.split("/")[1]
+    readonly property string tab: nav.current.startsWith("projects/") ? (nav.current.split("/")[1] ?? "") : ""
     readonly property int tabIndex: board.tabs.findIndex(t => t.id === tab)
     readonly property var info: board.info
     onTabChanged: contentY = 0

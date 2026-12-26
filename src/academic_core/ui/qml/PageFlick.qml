@@ -11,6 +11,8 @@ Flickable {
     contentWidth: width
     contentHeight: page.implicitHeight + 40
     boundsBehavior: Flickable.StopAtBounds
+    maximumFlickVelocity: 2600
+    flickDeceleration: 3200
     ScrollBar.vertical: ScrollBar {}
     readonly property Item focused: Window.activeFocusItem
     onFocusedChanged: {

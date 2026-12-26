@@ -181,3 +181,44 @@ def test_labs_sidebar_groups_signals_circuits_electronics(qapp):
     nav.go("engineering/digital-logic")
     assert [s["label"] for s in nav.sections if s["active"]] == ["Lógica digital"]
     assert nav.labTabs == []
+
+
+def test_screen_cache_and_responsive_sections_toggle(shell):
+    widget, nav, messages = shell
+    root = widget.rootObject()
+    screen_host = next(i for i in _items(root) if i.objectName() == "screen")
+    toggle = next(i for i in _items(root) if i.objectName() == "toggleSections")
+
+    nav.go("labs")
+    QTest.qWait(30)
+    labs_item = screen_host.property("item")
+    assert labs_item is not None
+    assert toggle.isVisible()
+
+    # Al volver a una pantalla ya visitada se reutiliza la instancia cacheada
+    nav.go("home")
+    QTest.qWait(20)
+    nav.go("labs")
+    QTest.qWait(20)
+    assert screen_host.property("item") is labs_item
+
+    # En ventana ancha el botón pliega y despliega la columna de secciones
+    assert root.property("sectionsOpen") is True
+    toggle.clicked.emit()
+    QTest.qWait(20)
+    assert root.property("sectionsOpen") is False
+    toggle.clicked.emit()
+    QTest.qWait(20)
+    assert root.property("sectionsOpen") is True
+
+    # En ventana estrecha el botón abre el cajón superpuesto y navegar lo cierra
+    widget.resize(650, 700)
+    QTest.qWait(30)
+    assert root.property("drawerOpen") is False
+    toggle.clicked.emit()
+    QTest.qWait(20)
+    assert root.property("drawerOpen") is True
+    nav.go("learn/math")
+    QTest.qWait(20)
+    problems = [m for m in messages if ".qml" in m or "svg" in m.lower()]
+    assert not problems, problems[:5]
