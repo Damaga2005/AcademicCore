@@ -1216,6 +1216,12 @@ Actualización 2026-12-22: estado, evidencia por función y pendientes en [`SIGN
 >
 > Totales de puerta: **131 OFICIAL de 215 ítems** (87 + 44), **65 pendientes** (51 + 14) y **19 NA** (13 + 6); el único HUECO (PH-15, A-06) está excluido con motivo pero la puerta lo cuenta como pendiente. Los tests focalizados de inventario, matriz y procedencia se ejecutaron en esta revisión (ver `CHANGELOG.md`); la suite completa y la CI de GitHub no se ejecutaron.
 
+### Trazabilidad normativa integral (§9.30–§9.36)
+
+- [Matriz integral de trazabilidad AerospaceLab](AEROSPACE_TRACEABILITY_MATRIX.md): 35 requisitos maestros §9.30 y 19 requisitos adicionales §9.34, cada uno con las dimensiones de especificación, motor, UI, visualización, verificación y evidencia; controles separados TR-PLN, TR-MIS, TR-VIS, TR-DOC y TR-ACC.
+- [Matriz machine-readable](AEROSPACE_SPEC_MATRIX.json): 35 requisitos de reconciliación §9.30 más un bloque independiente de 19 requisitos §9.34 generado desde el spec y enriquecido con sus relaciones/estado documental. Los estados de certificación A-01…A-07 no se alteran por esta ampliación.
+- Los estados de las 35 filas maestras siguen siendo los de [AEROSPACE_SPEC_RECONCILIACION.md](AEROSPACE_SPEC_RECONCILIACION.md). Los 19 IDs adicionales no heredan automáticamente dichos estados.
+
 ## A-01 Mecánica orbital
 **Estado: parcial con límite (2026-12-16; histórico: ESPECIFICADO/PARCIAL).**
 
