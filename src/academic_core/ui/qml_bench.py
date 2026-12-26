@@ -237,12 +237,14 @@ class BenchBridge(DataBridge):
     @Slot(str)
     def do(self, what: str) -> None:
         """Lo que piden la paleta, un proyecto o un enlace: ``blank``, ``example|rc``, ``open|proyecto|circuito`` o
-        ``netlist|pedido|texto`` (un fallo del cuaderno)."""
+        ``netlist|pedido|texto`` (un fallo del cuaderno); o ``say|enunciado``, desde el buscador."""
         kind, _bar, rest = what.partition("|")
         if kind == "blank":
             self.blank()
         elif kind == "example" and rest in X.TITLES:
             self.example(rest)
+        elif kind == "say":
+            self.interpret(rest, "")
         elif kind == "open":
             project, _bar, name = rest.partition("|")
             self.openSaved(project, name)

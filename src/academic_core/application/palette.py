@@ -17,10 +17,10 @@ from academic_core.application.projects import STATES
 from academic_core.application.subject_overview import short_day
 from academic_core.domain.library import EXAMS
 
-RECENT, ACTION, PLACE, SUBJECT, EXAM, PROJECT, MISTAKE, CIRCUIT, DATE, PERSON, CALCULATOR, ENGINE, DOCUMENT = (
-    "recent", "action", "place", "subject", "exam", "project", "mistake", "circuit", "date", "person", "calculator", "engine", "document")
+RECENT, SOLVE, ACTION, PLACE, SUBJECT, EXAM, PROJECT, MISTAKE, CIRCUIT, DATE, PERSON, CALCULATOR, ENGINE, DOCUMENT = (
+    "recent", "solve", "action", "place", "subject", "exam", "project", "mistake", "circuit", "date", "person", "calculator", "engine", "document")
 #: grupos, en su orden
-GROUPS = {RECENT: "Recientes", ACTION: "Acciones", PLACE: "Ir a", SUBJECT: "Asignaturas", EXAM: "Exámenes de la Biblioteca",
+GROUPS = {RECENT: "Recientes", SOLVE: "Resolver", ACTION: "Acciones", PLACE: "Ir a", SUBJECT: "Asignaturas", EXAM: "Exámenes de la Biblioteca",
           PROJECT: "Proyectos", MISTAKE: "Cuaderno de errores", CIRCUIT: "Circuitos", DATE: "Calendario",
           PERSON: "Profesores y enlaces", CALCULATOR: "Calculadoras", ENGINE: "Más cálculos", DOCUMENT: "Documentos"}
 PER_GROUP = 6

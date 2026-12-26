@@ -11,6 +11,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from academic_core.application import palette as P
 from academic_core.application.app_settings import AppSettings
 from academic_core.application.circuit_examples import TITLES as CIRCUITS
+from academic_core.application.statement_where import where
 
 from . import lab_sections, routes, state_store
 from .qml_bridge import Bridge
@@ -66,6 +67,8 @@ class PaletteBridge(Bridge):
         self._items: list[P.Entry] = []
         self._calculators: list[P.Entry] = []
         self._rows: list[tuple[str, P.Entry]] = []
+        self._reader = Bridge(self)                         # lee el enunciado aparte: escribir no se para
+        self._read: tuple[str, list[P.Entry]] = ("", [])    # lo escrito que ya se ha leído, y dónde se resuelve
 
     @Property(bool, notify=changed)
     def isOpen(self) -> bool:
@@ -116,6 +119,21 @@ class PaletteBridge(Bridge):
             self._query = text
             self._find()
 
+    def _ask_where(self) -> None:
+        """Mira si lo escrito es un problema; si mientras se escribe más, se lee otra vez lo último."""
+        said = self._query
+        if said.strip() and said != self._read[0]:
+            self._reader.run(lambda found: self._heard(said, found), where, said)
+
+    def _heard(self, said: str, found: list[P.Entry]) -> None:
+        self._read = said, found
+        if not self._open:
+            return
+        if said != self._query:
+            self._ask_where()
+        elif found:
+            self._find()
+
     def _recents(self) -> list[str]:
         if self.core is None or not AppSettings(self.core.personal).get("recents"):
             return []
@@ -126,7 +144,9 @@ class PaletteBridge(Bridge):
         if not self._query.strip():
             self._rows = P.start(items, self._recents())
         else:
-            found = P.find(items, self._query)
+            named = P.find(items, self._query)
+            solve = self._read[1] if self._read[0] == self._query else []
+            found = [*named, *solve] if named else [*solve]                 # lo que se llama así, delante
             if self._calculators and len(self._query.strip()) > 2:       # el índice ya está leído
                 found += P.in_the_engine(self._query)
             if self.core is not None and len(self._query.strip()) > 1:
@@ -135,15 +155,18 @@ class PaletteBridge(Bridge):
                 except Exception as exc:  # frontera con la interfaz
                     self._show(exc)
             self._rows = [(e.group, e) for e in found]
+            self._ask_where()
         self.changed.emit()
 
     @Property("QVariantList", notify=changed)
     def rows(self) -> list[dict]:
-        def rich(text: str) -> str:
+        def rich(text: str, group: str) -> str:
+            if group == P.SOLVE:                            # no está ahí por cómo se llama: marcar letras sueltas confunde
+                return escape(text)
             return "".join(f"<b>{escape(part)}</b>" if on else escape(part) for part, on in P.spans(text, self._query))
         out, before = [], ""
         for group, e in self._rows:
-            out.append({"head": P.GROUPS[group] if group != before else "", "title": rich(e.title), "note": rich(e.note),
+            out.append({"head": P.GROUPS[group] if group != before else "", "title": rich(e.title, group), "note": rich(e.note, group),
                         "plain": f"{e.title}, {e.note}, {e.kind}", "kind": e.kind})
             before = group
         return out
@@ -158,7 +181,7 @@ class PaletteBridge(Bridge):
         if not 0 <= index < len(self._rows):
             return
         entry = self._rows[index][1]
-        if self.core is not None and AppSettings(self.core.personal).get("recents"):
+        if self.core is not None and AppSettings(self.core.personal).get("recents") and entry.group != P.SOLVE:
             # sin la página: así se reconoce la próxima vez
             ref = "|".join(entry.go.split("|")[:2]) if entry.go.startswith("library:") else entry.go
             state_store.push_search_recent(entry.group, ref, entry.title)

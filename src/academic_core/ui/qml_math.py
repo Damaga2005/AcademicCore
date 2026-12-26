@@ -226,7 +226,11 @@ class MathBridge(_Saved):
 
     @Slot(str)
     def do(self, what: str) -> None:
-        """Un enlace: la operación y su entrada, en JSON (un fallo del cuaderno)."""
+        """Un enlace: la operación y su entrada, en JSON (un fallo del cuaderno); o ``say|enunciado``, desde el buscador."""
+        if what.startswith("say|"):
+            self.detect(what[4:])
+            self.accept()
+            return
         op, entry = json.loads(what)
         if op in K.NAMES:
             self.take(op, entry)

@@ -188,7 +188,12 @@ class PhysicsBridge(_Saved):
 
     @Slot(str)
     def do(self, what: str) -> None:
-        """Un enlace: la operación, el caso y la entrada, en JSON."""
+        """Un enlace: la operación, el caso y la entrada, en JSON; o ``say|enunciado``, desde el buscador."""
+        if what.startswith("say|"):
+            self.detect(what[4:])
+            if self._guesses and not self._guesses[0].missing and not self._guesses[0].spare:
+                self.accept()
+            return
         op, case, entry = json.loads(what)
         if op in K.TITLES and self._knows(op, case):
             self.take(op, case, entry)

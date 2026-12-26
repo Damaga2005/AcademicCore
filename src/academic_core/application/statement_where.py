@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MIT
+"""Dónde se resuelve un enunciado escrito en el buscador general: en Física, en Matemáticas o en Circuitos.
+
+Solo cuenta lo que se ha leído entero: si faltan datos o sobran, no se ofrece, porque al abrirlo no saldría la respuesta.
+"""
+
+from __future__ import annotations
+
+import re
+
+from academic_core.application.palette import SOLVE, Entry
+
+NOTE = "Resolver lo que has escrito · "
+
+
+def _physics(text: str) -> Entry | None:
+    from academic_core.application import physics_catalog as K
+    from academic_core.application import physics_desk as P
+    from academic_core.application.physics_detect import detect
+    r = next(iter(detect(text)), None)
+    if r is None or r.missing or r.spare:
+        return None
+    case = dict(P.casos(r.op)).get(r.case, "")
+    name = K.TITLES[r.op]
+    title = case if r.op == "despeje_de_formulas" and case else f"{name}: {case[:1].lower() + case[1:]}" if case else name
+    return Entry(SOLVE, title, NOTE + "Física", f"do:learn/physics|say|{text}", "enunciado")
+
+
+def _maths(text: str) -> Entry | None:
+    from academic_core.application.math_detect import detect
+    g = next(iter(detect(text)), None)
+    return Entry(SOLVE, g.why, NOTE + "Matemáticas", f"do:learn/math|say|{text}", "enunciado") if g else None
+
+
+def _circuits(text: str) -> Entry | None:
+    from academic_core.application.physics_networks import is_circuit
+    return Entry(SOLVE, "Un circuito, con su dibujo y sus pasos", NOTE + "Circuitos", f"do:engineering/circuits|say|{text}", "enunciado") if is_circuit(text) else None
+
+
+def where(text: str) -> list[Entry]:
+    """Las pantallas que saben resolver ``text``; ninguna si no trae ni un número ni una cuenta."""
+    text = " ".join(text.split())
+    if len(text) < 3 or not re.search(r"\d|[=^+*/∫√]", text):
+        return []
+    return [e for look in (_physics, _maths, _circuits) if (e := look(text))]
+
+
+__all__ = ["where"]

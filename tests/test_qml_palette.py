@@ -274,3 +274,76 @@ def test_geometry_matches_the_mockup(screen):  # noqa: F811
     rows = [i for i in _items(_top(widget)) if i.objectName() == "paletteRow"]
     assert _box(rows[0])[0] == pytest.approx(406, abs=3) and _box(rows[0])[2] == pytest.approx(628, abs=3)
     assert _box(rows[0])[3] == pytest.approx(48, abs=4)
+
+
+# -- un enunciado escrito en el buscador ---------------------------------------------------------------
+NETWORK = "Una resistencia de 4 Ω está en serie con el paralelo de 6 Ω y 12 Ω, todo conectado a 24 V. Halla la corriente total."
+
+
+def _heard(finder, text):
+    finder.toggle()
+    finder.search(text)
+    for _ in range(3000):                                   # la primera vez carga Física entera
+        QTest.qWait(10)
+        if finder._read[0] == " ".join(text.split()) or finder._read[0] == text:
+            break
+    return [(e.title, e.note.rpartition(" · ")[2]) for g, e in finder._rows if g == P.SOLVE]
+
+
+@pytest.mark.parametrize("text, places", [
+    ("Un coche acelera de 0 a 100 km/h en 8 s. ¿Qué aceleración lleva?", ["Física"]),
+    ("deriva x^2 sin(x)", ["Matemáticas"]),
+    ("Dos resistencias de 3 Ω y 6 Ω en paralelo a 12 V. ¿Qué corriente circula?", ["Física", "Circuitos"]),
+    (NETWORK, ["Circuitos"]),
+    ("tema 3", []), ("examen 2023", []), ("ley de ohm", []), ("ajustes", []),
+])
+def test_a_statement_says_where_it_is_solved(finder, text, places):
+    assert [where for _t, where in _heard(finder, text)] == places
+
+
+def test_few_rows_are_not_cut(screen):  # noqa: F811
+    widget, _nav = screen("home")
+    finder = widget.rootContext().contextProperty("finder")
+    _heard(finder, NETWORK)
+    QTest.qWait(50)
+    view = widget.rootObject().findChild(QObject, "paletteList")
+    assert view.property("count") == 1 and view.property("height") >= view.property("contentHeight") + 12
+    assert "<b>" not in finder.rows[0]["title"] + finder.rows[0]["note"]
+
+
+def test_what_is_called_like_that_goes_first(finder):
+    finder._calculators = [P.Entry(P.CALCULATOR, "Línea 3/2", "Calculadora", "calculator:x", "calculadora")]
+    _heard(finder, "3/2")
+    groups = [g for g, _e in finder._rows]
+    assert groups[0] == P.CALCULATOR and P.SOLVE in groups
+
+
+def test_only_the_last_thing_written_is_read(finder):
+    finder.toggle()
+    for text in ("2+", "2+2", NETWORK):
+        finder.search(text)
+    QThreadPool.globalInstance().waitForDone(20000)
+    for _ in range(200):
+        QTest.qWait(10)
+        if finder._read[0] == NETWORK:
+            break
+    assert [e.go for g, e in finder._rows if g == P.SOLVE] == [f"do:engineering/circuits|say|{NETWORK}"]
+
+
+@pytest.mark.parametrize("text, page, bridge, good", [
+    ("Se deja caer una piedra desde 45 m. ¿Cuánto tarda en llegar al suelo?", "learn/physics", "physics", lambda b: b.found and "caída" in b.ask["name"].lower()),
+    ("deriva x^2 sin(x)", "learn/math", "maths", lambda b: b._op == "derivar" and "x^2 sin(x)" in str(b._entry)),
+    (NETWORK, "engineering/circuits", "bench", lambda b: b.answers and b.answers[0]["text"].startswith("3 A")),
+])
+def test_it_opens_there_already_solved(screen, text, page, bridge, good):  # noqa: F811
+    widget, nav = screen("home")
+    context = widget.rootContext()
+    finder = context.contextProperty("finder")
+    _heard(finder, text)
+    finder.choose(next(i for i, (g, _e) in enumerate(finder._rows) if g == P.SOLVE))
+    b = context.contextProperty(bridge)
+    for _ in range(400):
+        QTest.qWait(20)
+        if good(b):
+            break
+    assert nav.current == page and good(b)
