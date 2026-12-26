@@ -146,3 +146,15 @@ def test_it_fits(opened, w, panel, mode):
     _named(widget, panel + "Checks")[0].setProperty("open", True)
     QTest.qWait(80)
     assert _overflowing(_page(widget)) == []
+
+
+def test_apsk16_and_evm_mer_in_comms():
+    from academic_core.application import digital_link_study as D
+    res = D.study("apsk16", "45000000", "0,2", "10", "0,0001", "")
+    assert res.error == ""
+    assert any(t["name"] == "EVM / MER" and "MER" in t["note"] for t in res.kpi)
+    assert any("EVM medido coincide" in c["text"] and c["ok"] for c in res.checks)
+    assert any("16-APSK" in s["text"] for s in res.steps)
+    assert any(r[0] == "16-APSK" for r in res.table)
+    bad_res = D.study("no_existe", "45000000", "0,2", "10", "0,0001", "")
+    assert "modulación" in bad_res.error.lower()

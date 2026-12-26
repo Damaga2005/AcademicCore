@@ -146,6 +146,35 @@ def test_fits(board, w, mode):
         QTest.qWait(400)
         b.place(b.view["ports"][0]["name"], "zz")
         QTest.qWait(150)
-        slides = [i.property("text") for n in ("logicScreen", "drawTruth", "drawStates", "drawSteps") for box in _all(widget, n) for i in _items(box)]
+        slides = [i.property("text") for n in ("logicScreen", "drawTruth", "drawStates", "drawSteps", "boardMode") for box in _all(widget, n) for i in _items(box)]
         assert [x for x in _overflowing(_page(widget)) if x[1] is not None and x[1] not in slides] == [], example
         b.again()
+
+
+def test_practice_2_calc_and_practice_3_game(board):
+    widget, _draw, b = board()
+    # Práctica 2: CalculadoraDE2 (7 * 6 = 42)
+    b.setMode("calc")
+    QTest.qWait(80)
+    assert b.view["mode"] == "calc" and b.view["ready"]
+    for key in ("*", "7", "6", "#"):
+        b.pressKey(key)
+    QTest.qWait(80)
+    assert b.view["calc"]["result"] == 42 and b.view["calc"]["showing"]
+    assert b.view["digits"][-2]["reads"] == "4" and b.view["digits"][-1]["reads"] == "2"
+    assert [c["level"] for c in b.view["groups"]["LEDR"][-4:]] == [1, 1, 1, 1]
+    assert [c["level"] for c in b.view["groups"]["LEDG"][-4:]] == [0, 0, 0, 0]
+
+    # Práctica 3: JuegoDE2 (inválido, menor/mayor, acierto y reinicio)
+    b.setMode("game")
+    QTest.qWait(80)
+    b.tryGuess("abc")
+    assert b.view["game"]["error"] != ""
+    b.tryGuess("150")
+    assert b.view["game"]["error"] != ""
+    secret = b._game.secreto
+    b.tryGuess(str(secret))
+    assert b.view["game"]["error"] == "" and b.view["game"]["hint"] == "ACERTADO"
+    assert [c["level"] for c in b.view["groups"]["LEDG"][-8:]] == [0, 0, 1, 1, 1, 1, 0, 0]
+    b.resetGame()
+    assert b.view["game"]["hint"] == "INICIO"

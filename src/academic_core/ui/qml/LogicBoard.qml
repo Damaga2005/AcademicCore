@@ -23,6 +23,15 @@ AcCard {
         AcButton { objectName: "boardShow"; small: true; text: root.v.on ? "Quitarla" : "Enchufarlo"; onClicked: logicboard.show(!root.v.on) }
     }
     Words { visible: !root.v.on; text: "Las entradas van a interruptores y pulsadores, y las salidas a luces y cifras. Al acabar, te llevas los pines para Quartus." }
+    PickStrip {
+        visible: root.v.on
+        width: root.inside
+        bar.objectName: "boardMode"
+        bar.small: true
+        rows: [{ id: "circuit", text: "Tu circuito" }, { id: "calc", text: "Práctica 2 · Calculadora" }, { id: "game", text: "Práctica 3 · Juego" }]
+        now: root.v.mode ?? "circuit"
+        onChosen: id => logicboard.setMode(id)
+    }
     Words { visible: root.v.on && !root.v.ready; text: "Pon alguna entrada o salida en el dibujo." }
     Column {
         visible: root.v.ready
@@ -117,35 +126,78 @@ AcCard {
                 }
             }
         }
-        Words { visible: text !== ""; color: Theme.warning_ink; text: root.v.clocked ?? "" }
-        Words { font.pixelSize: 12; text: "Un pulsador da 1 suelto y 0 pulsado: un biestable de flanco de subida cambia al soltarlo. Un segmento se enciende con 0." }
-        Rectangle { width: root.inside; height: 1; color: Theme.hairline }
-        AcText { width: root.inside; font.pixelSize: 13; font.weight: Font.DemiBold; text: "Dónde va cada señal" }
-        Flow {
+        Words { visible: (root.v.mode ?? "circuit") === "circuit" && text !== ""; color: Theme.warning_ink; text: root.v.clocked ?? "" }
+        Words { visible: (root.v.mode ?? "circuit") === "circuit"; font.pixelSize: 12; text: "Un pulsador da 1 suelto y 0 pulsado: un biestable de flanco de subida cambia al soltarlo. Un segmento se enciende con 0." }
+        Column {
+            visible: (root.v.mode ?? "circuit") === "calc"
             width: root.inside
-            spacing: 14
-            Repeater {
-                model: root.v.ports.length
-                Column {
-                    id: port
-                    required property int index
-                    readonly property var p: root.v.ports[index] ?? ({ name: "", about: "", place: "", wrong: "" })
-                    width: root.inside < 420 ? root.inside : 150
-                    spacing: 4
-                    AcText { width: parent.width; elide: Text.ElideRight; font.pixelSize: 12; color: Theme.secondary; text: port.p.name + " · " + port.p.about }
-                    CommitField { objectName: "boardPlace:" + port.p.name; width: parent.width; name: "Pin de " + port.p.name; value: port.p.place; onCommitted: text => logicboard.place(port.p.name, text) }
-                    AcText { objectName: "boardWrong:" + port.p.name; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.error_ink; text: port.p.wrong }
+            spacing: 10
+            Words { text: "Práctica 2 (calc): pulsa «*» para empezar/borrar, dos dígitos (0–9) y «#» para multiplicar. Verdes: acepta datos · Rojos: mostrando resultado." }
+            AcText { objectName: "boardCalcStatus"; width: root.inside; wrapMode: Text.WordWrap; font.pixelSize: 13; font.weight: Font.DemiBold; text: "Estado: " + (root.v.calc?.state ?? "ESPERA") + " · A = " + (root.v.calc?.a ?? 0) + ", B = " + (root.v.calc?.b ?? 0) + ((root.v.calc?.showing ?? false) ? " · Resultado = " + (root.v.calc?.result ?? 0) : "") }
+            Flow {
+                width: root.inside
+                spacing: 6
+                Repeater {
+                    model: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
+                    AcButton {
+                        required property string modelData
+                        objectName: "boardCalcKey:" + modelData
+                        small: true
+                        width: 44
+                        kind: modelData === "#" ? "primary" : "normal"
+                        text: modelData
+                        onClicked: logicboard.pressKey(modelData)
+                    }
                 }
             }
         }
-        Words { font.pixelSize: 12; text: "Por ejemplo: SW3, SW7-4 para cuatro bits con el más alto en SW7, KEY0, CLOCK_50, LEDR2, HEX0 para siete bits (el 0 es el segmento a) o HEX0[3]." }
-        Flow {
+        Column {
+            visible: (root.v.mode ?? "circuit") === "game"
             width: root.inside
-            spacing: 8
-            AcButton { objectName: "boardCopy"; small: true; enabled: root.v.wrong === 0; text: "Copiar los pines para Quartus"; width: Math.min(implicitWidth, root.inside); onClicked: logicboard.copy() }
-            AcButton { objectName: "boardExport"; small: true; enabled: root.v.wrong === 0; text: "Guardarlos (.qsf)"; onClicked: logicboard.export() }
-            AcButton { objectName: "boardAgain"; visible: root.v.mine ?? false; small: true; text: "Repartir otra vez"; onClicked: logicboard.again() }
-            AcButton { objectName: "boardSeven"; small: true; text: "Ejemplo con una cifra"; onClicked: logicboard.seven() }
+            spacing: 10
+            Words { text: "Práctica 3 (jocDE2): adivina el número secreto (0–99). LEDG 7..4: demasiado bajo · LEDG 5..2: acertado · LEDG 3..0: demasiado alto." }
+            RowLayout {
+                width: Math.min(root.inside, 360)
+                spacing: 8
+                CommitField { id: guessField; objectName: "boardGameInput"; Layout.fillWidth: true; name: "Número entre 0 y 99"; placeholderText: "0..99"; onCommitted: text => logicboard.tryGuess(text) }
+                AcButton { objectName: "boardGameTry"; small: true; kind: "primary"; text: "Probar"; onClicked: logicboard.tryGuess(guessField.text) }
+                AcButton { objectName: "boardGameReset"; small: true; text: "Nuevo"; onClicked: { guessField.text = ""; logicboard.resetGame() } }
+            }
+            AcText { objectName: "boardGameHint"; width: root.inside; font.pixelSize: 13; font.weight: Font.DemiBold; text: "Indicación: " + (root.v.game?.hint ?? "INICIO") }
+            WarnNote { visible: (root.v.game?.error ?? "") !== ""; width: root.inside; text: root.v.game?.error ?? "" }
+        }
+        Column {
+            visible: (root.v.mode ?? "circuit") === "circuit"
+            width: root.inside
+            spacing: 12
+            Rectangle { width: root.inside; height: 1; color: Theme.hairline }
+            AcText { width: root.inside; font.pixelSize: 13; font.weight: Font.DemiBold; text: "Dónde va cada señal" }
+            Flow {
+                width: root.inside
+                spacing: 14
+                Repeater {
+                    model: root.v.ports.length
+                    Column {
+                        id: port
+                        required property int index
+                        readonly property var p: root.v.ports[index] ?? ({ name: "", about: "", place: "", wrong: "" })
+                        width: root.inside < 420 ? root.inside : 150
+                        spacing: 4
+                        AcText { width: parent.width; elide: Text.ElideRight; font.pixelSize: 12; color: Theme.secondary; text: port.p.name + " · " + port.p.about }
+                        CommitField { objectName: "boardPlace:" + port.p.name; width: parent.width; name: "Pin de " + port.p.name; value: port.p.place; onCommitted: text => logicboard.place(port.p.name, text) }
+                        AcText { objectName: "boardWrong:" + port.p.name; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.error_ink; text: port.p.wrong }
+                    }
+                }
+            }
+            Words { font.pixelSize: 12; text: "Por ejemplo: SW3, SW7-4 para cuatro bits con el más alto en SW7, KEY0, CLOCK_50, LEDR2, HEX0 para siete bits (el 0 es el segmento a) o HEX0[3]." }
+            Flow {
+                width: root.inside
+                spacing: 8
+                AcButton { objectName: "boardCopy"; small: true; enabled: root.v.wrong === 0; text: "Copiar los pines para Quartus"; width: Math.min(implicitWidth, root.inside); onClicked: logicboard.copy() }
+                AcButton { objectName: "boardExport"; small: true; enabled: root.v.wrong === 0; text: "Guardarlos (.qsf)"; onClicked: logicboard.export() }
+                AcButton { objectName: "boardAgain"; visible: root.v.mine ?? false; small: true; text: "Repartir otra vez"; onClicked: logicboard.again() }
+                AcButton { objectName: "boardSeven"; small: true; text: "Ejemplo con una cifra"; onClicked: logicboard.seven() }
+            }
         }
     }
 }

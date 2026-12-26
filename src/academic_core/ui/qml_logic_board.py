@@ -12,7 +12,8 @@ from PySide6.QtWidgets import QFileDialog
 from academic_core.application import logic_board as L
 from academic_core.application.digital_design import OUTPUT
 from academic_core.application.logic_states import failure
-from academic_core.errors import AcademicCoreError
+from academic_core.domain.digital import placa_de2 as DE2
+from academic_core.errors import AcademicCoreError, ValidationError
 
 from .save_file import save
 from . import state_store
@@ -27,6 +28,11 @@ class LogicBoardBridge(QObject):
         super().__init__(parent)
         self.drawing = drawing
         self._on, self._mine, self._seen = False, {}, None
+        self._mode = "circuit"
+        self._calc = DE2.CalculadoraDE2()
+        self._game = DE2.JuegoDE2()
+        self._game_state = DE2.EstadoPlacaDE2(ledg=0)
+        self._game_error = ""
         self._ports: tuple[L.Port, ...] = ()
         self._places: dict[str, str] = {}
         self._plugged = L.plug((), {})
@@ -109,6 +115,40 @@ class LogicBoardBridge(QObject):
     def seven(self) -> None:
         self.drawing.take(L.seven())
 
+    # -- prácticas DE2 integradas (Práctica 2 y Práctica 3)
+    @Slot(str)
+    def setMode(self, mode: str) -> None:  # noqa: N802
+        if mode in ("circuit", "calc", "game") and mode != self._mode:
+            self._mode = mode
+            self._game_error = ""
+            self.changed.emit()
+
+    @Slot(str)
+    def pressKey(self, key: str) -> None:  # noqa: N802
+        try:
+            self._calc.pulsar(key)
+        except ValidationError as exc:
+            self.drawing.said.emit(failure(exc))
+            return
+        self.changed.emit()
+
+    @Slot(str)
+    def tryGuess(self, text: str) -> None:  # noqa: N802
+        raw = text.strip()
+        try:
+            n = int(raw)
+            self._game_state = self._game.probar(n)
+            self._game_error = ""
+        except (ValueError, ValidationError):
+            self._game_error = "Escribe un número entero entre 0 y 99."
+        self.changed.emit()
+
+    @Slot()
+    def resetGame(self) -> None:  # noqa: N802
+        self._game_state = self._game.reiniciar()
+        self._game_error = ""
+        self.changed.emit()
+
     # -- a Quartus
     def _text(self) -> str:
         try:
@@ -142,12 +182,40 @@ class LogicBoardBridge(QObject):
                 return
             self.drawing.said.emit("Pines guardados")
 
+    def _practice_view(self, state: DE2.EstadoPlacaDE2) -> dict:
+        def led_row(bits: int, size: int, used_count: int) -> list[dict]:
+            return [{"n": i, "used": i < used_count, "level": (bits >> i) & 1, "who": ""} for i in reversed(range(size))]
+        groups = {
+            "SW": [{"n": i, "used": False, "level": 0, "who": ""} for i in reversed(range(L.SIZES["SW"]))],
+            "KEY": [{"n": i, "used": False, "level": 1, "who": ""} for i in reversed(range(L.SIZES["KEY"]))],
+            "LEDR": led_row(state.ledr, L.SIZES["LEDR"], 4 if self._mode == "calc" else 0),
+            "LEDG": led_row(state.ledg, L.SIZES["LEDG"], 4 if self._mode == "calc" else 8),
+        }
+        digits = []
+        for k in reversed(range(8)):
+            pat = state.hex_displays[k]
+            bits = [(pat >> i) & 1 for i in range(7)]
+            used = k in (0, 1)
+            digits.append({"n": k, "used": used, "lit": [b == 0 for b in bits], "reads": L.digit(bits) if used else ""})
+        return {
+            "on": True, "ready": True, "mode": self._mode, "ports": [], "groups": groups, "digits": digits, "wrong": 0,
+            "mine": False, "clocked": "",
+            "calc": {"state": self._calc.estado, "a": self._calc.reg_a, "b": self._calc.reg_b, "result": self._calc.resultado, "showing": self._calc.mostrando_resultado},
+            "game": {"hint": self._game.indicacion, "guess": self._game.intento, "error": self._game_error},
+        }
+
     # -- lo que se ve
     @Property("QVariant", notify=changed)
     def view(self) -> dict:
+        if not self._on:
+            return {"on": False, "ready": False, "mode": self._mode, "ports": [], "groups": {}, "digits": [], "wrong": 0}
+        if self._mode == "calc":
+            return self._practice_view(self._calc.estado_placa())
+        if self._mode == "game":
+            return self._practice_view(self._game_state)
         b = self.drawing.board
         if self._seen is None:
-            return {"on": self._on, "ready": False, "ports": [], "groups": {}, "digits": [], "wrong": 0}
+            return {"on": self._on, "ready": False, "mode": self._mode, "ports": [], "groups": {}, "digits": [], "wrong": 0}
         values: dict[str, int | None] = {}
         for p in self._ports:
             v = b.live_value(b.design.source_of(p.name, 0) or "") if p.out and b.design.elements.get(p.name, {}).get("type") == OUTPUT else b.live_inputs.get(p.name, 0)
@@ -162,7 +230,7 @@ class LogicBoardBridge(QObject):
         groups = {g: [cell(g, i) for i in reversed(range(L.SIZES[g]))] for g in ("SW", "KEY", "LEDR", "LEDG")}
         digits = [{"n": k, "used": any(f"HEX{k}[{i}]" in x.pins for i in range(7)), "lit": [v == 0 for v in levels[f"HEX{k}"]], "reads": L.digit(levels[f"HEX{k}"])} for k in reversed(range(8))]
         clocked = [p.name for p in x.ports if any(n == p.name and pin.startswith("CLOCK") for pin, (n, _b) in x.pins.items())]
-        return {"on": True, "ready": bool(x.ports), "ports": [{"name": p.name, "about": ("salida" if p.out else "reloj o borrado" if p.clock else "entrada") + (f", {p.width} bits" if p.width > 1 else ""), "place": self._places.get(p.name, ""), "wrong": x.wrong.get(p.name, "")} for p in x.ports], "groups": groups, "digits": digits, "wrong": len(x.wrong),
+        return {"on": True, "ready": bool(x.ports), "mode": "circuit", "ports": [{"name": p.name, "about": ("salida" if p.out else "reloj o borrado" if p.clock else "entrada") + (f", {p.width} bits" if p.width > 1 else ""), "place": self._places.get(p.name, ""), "wrong": x.wrong.get(p.name, "")} for p in x.ports], "groups": groups, "digits": digits, "wrong": len(x.wrong),
                 "mine": bool(self._mine), "clocked": f"{', '.join(clocked)}: con el reloj de la placa cambia 50 millones de veces por segundo, y aquí no se mueve." if clocked else ""}
 
 

@@ -8,16 +8,49 @@ import math
 import numpy as np
 
 from academic_core.application.study_report import Figure, Line, Study, bad, check, db, guarded, need, num, row, si, signed, tile
+from academic_core.domain.signals.advanced_constellations import generate_apsk16_points
+from academic_core.domain.signals.channel_impairments import calculate_evm_mer
 from academic_core.domain.signals.eye_pattern import eye, raised_cosine
 from academic_core.domain.signals.gray_ber import points, psk_ber, qam_ber
 
 FIELDS = ("mod", "rb", "alpha", "ebn0", "target", "band")
-EXAMPLES = (("qpsk", "QPSK por satélite", "qpsk", "30000000", "0,35", "8,4", "0,00001", ""), ("qam", "64-QAM en 8 MHz", "qam64", "38000000", "0,15", "15", "0,0001", "8000000"), ("bpsk", "BPSK con mucho ruido", "bpsk", "1000", "0,5", "3", "0,001", "2000"), ("fill", "Llenar un canal", "qam16", "9600", "", "", "0,00001", "1000; 4000"))
+EXAMPLES = (
+    ("qpsk", "QPSK por satélite", "qpsk", "30000000", "0,35", "8,4", "0,00001", ""),
+    ("qam", "64-QAM en 8 MHz", "qam64", "38000000", "0,15", "15", "0,0001", "8000000"),
+    ("apsk", "16-APSK DVB-S2", "apsk16", "45000000", "0,2", "9", "0,0001", ""),
+    ("bpsk", "BPSK con mucho ruido", "bpsk", "1000", "0,5", "3", "0,001", "2000"),
+    ("fill", "Llenar un canal", "qam16", "9600", "", "", "0,00001", "1000; 4000"),
+)
 #: id, nombre, familia y número de símbolos.
-KINDS = (("bpsk", "BPSK", "psk", 2), ("qpsk", "QPSK", "psk", 4), ("psk8", "8-PSK", "psk", 8), ("psk16", "16-PSK", "psk", 16), ("qam16", "16-QAM", "qam", 16), ("qam64", "64-QAM", "qam", 64), ("qam256", "256-QAM", "qam", 256))
+KINDS = (("bpsk", "BPSK", "psk", 2), ("qpsk", "QPSK", "psk", 4), ("psk8", "8-PSK", "psk", 8), ("psk16", "16-PSK", "psk", 16), ("qam16", "16-QAM", "qam", 16), ("qam64", "64-QAM", "qam", 64), ("qam256", "256-QAM", "qam", 256), ("apsk16", "16-APSK", "apsk", 16))
+
+
+def _constellation(family: str, M: int) -> tuple[np.ndarray, np.ndarray]:
+    if family == "apsk":
+        pts = generate_apsk16_points()
+        return np.array([complex(p.i, p.q) for p in pts]), np.array([int(p.gray_bits, 2) for p in pts])
+    return points(family, M)
+
+
+def _apsk_ber(ratio: float) -> float:
+    """Cota de unión por pares sobre la constelación 16-APSK DVB-S2 (sin forma cerrada simple)."""
+    c, labels = _constellation("apsk", 16)
+    k = 4
+    n0 = 1.0 / (k * ratio)
+    total = 0.0
+    for i in range(len(c)):
+        for j in range(len(c)):
+            if i == j:
+                continue
+            hd = int(labels[i] ^ labels[j]).bit_count()
+            d = abs(c[i] - c[j])
+            total += hd * 0.5 * math.erfc(d / (2.0 * math.sqrt(n0)))
+    return min(0.5, total / (len(c) * k))
 
 
 def ber(family: str, M: int, ratio: float) -> float:
+    if family == "apsk":
+        return _apsk_ber(ratio)
     if family == "psk" and M <= 4:
         return 0.5 * math.erfc(math.sqrt(ratio))
     return psk_ber(M, ratio) if family == "psk" else qam_ber(M, ratio)
@@ -42,7 +75,7 @@ def shannon(eta: float) -> float:
 def simulate(family: str, M: int, ratio: float, symbols: int, seed: int = 9) -> tuple[np.ndarray, np.ndarray, int]:
     """Lo recibido, lo enviado y los bits que fallan."""
     rng = np.random.default_rng(seed)
-    c, labels = points(family, M)
+    c, labels = _constellation(family, M)
     k = int(math.log2(M))
     sent = rng.integers(0, M, symbols)
     got = c[sent] + (rng.standard_normal(symbols) + 1j * rng.standard_normal(symbols)) * math.sqrt(1 / (2 * k * ratio))
@@ -97,14 +130,14 @@ def study(mod: str, rb: str, alpha: str, ebn0: str, target: str, band: str) -> S
             out.now = i
     out.kpi = [tile("Símbolos por segundo", si(rs, "Bd"), f"{k} bit{'s' * (k > 1)} cada uno"), tile("Banda ocupada", si(width, "Hz"), f"{num(eta)} bit/s por Hz"), tile("Eb/N0 necesaria", db(asks), f"para una BER de {num(goal)}")]
     out.steps = [row("Símbolos", f"log₂ {M} = {k} → Rs = Rb/{k} = {si(rs, 'Bd')}"), row("Banda", f"Coseno alzado: B = (1 + α)·Rs = {num(1 + a)} · {si(rs, 'Bd')} = {si(width, 'Hz')}. La menor posible sin interferencia entre símbolos es Rs = {si(rs, 'Hz')}"),
-                 row("Fórmula de la BER", {"bpsk": "BER = Q(√(2·Eb/N0))", "qpsk": "BER = Q(√(2·Eb/N0)), la misma que BPSK: cada eje lleva un bit"}.get(mod, "Se suma la probabilidad de caer en cada región por los bits que cambian con etiquetas Gray. La fórmula de los apuntes, BER ≈ SER/log₂M, solo vale con pocos errores"))]
+                 row("Fórmula de la BER", {"bpsk": "BER = Q(√(2·Eb/N0))", "qpsk": "BER = Q(√(2·Eb/N0)), la misma que BPSK: cada eje lleva un bit", "apsk16": "16-APSK (anillos 4+12, γ = 2,6, DVB-S2) no tiene forma cerrada simple: se estima por cota de unión por pares y se contrasta con Monte Carlo"}.get(mod, "Se suma la probabilidad de caer en cada región por los bits que cambian con etiquetas Gray. La fórmula de los apuntes, BER ≈ SER/log₂M, solo vale con pocos errores"))]
     out.steps.append(row("Límite de Shannon", f"Con {num(eta)} bit/s por Hz, la menor Eb/N0 es (2^η − 1)/η = {db(shannon(eta))}: esta modulación, sin código corrector, pide {db(asks - shannon(eta))} más"))
     if not alpha.strip():
         full = room * k / rate - 1
         out.steps.insert(1, row("Caída que llena la banda", f"B = (1 + α)·Rs → α = {num(room)}/{num(rs)} − 1 = {num(full)}" + (": no cabe ni con α = 0" if full < 0 else ". Más de 1 no puede ser: se toma α = 1 y sobra banda" if full > 1 else "")))
     if centre is not None:
         out.kpi.append(tile("Portadora", si(centre, "Hz"), "en el centro de la banda"))
-    c, _labels = points(family, M)
+    c, _labels = _constellation(family, M)
     distance = float(np.min(np.abs(c[0] - c[1:])))
     out.steps.append(row("Distancia entre símbolos", f"d = {num(distance)}·√Es = {num(distance * math.sqrt(k))}·√Eb"))
     if room is not None:
@@ -140,7 +173,11 @@ def study(mod: str, rb: str, alpha: str, ebn0: str, target: str, band: str) -> S
         out.figures.append(Figure("Diagrama de ojo", [Line("", "trace", seen.t.tolist(), trace.tolist()) for trace in seen.traces[:50]], "símbolos", "", note="50 trazas de un eje, con ruido, a la salida del filtro adaptado. Los niveles están a distancia 2.", span=(-1, 1), limits=(-tall, tall)))
         out.steps.append(row("Ojo", f"Sin ruido se abre del todo en el centro y mide {num(round(clean.width, 2))} símbolos de ancho" + (f", y con este ruido, en 120 símbolos, queda abierto un {num(round(100 * seen.opening))} %" if seen.opening > 0 else ", y con este ruido se cierra")))
     else:
-        out.notes.append("El ojo no se dibuja en 8-PSK y 16-PSK: sus niveles no están a la misma distancia.")
+        out.notes.append("El ojo no se dibuja en 8-PSK, 16-PSK ni 16-APSK: sus niveles no están a la misma distancia.")
+    evm_n = min(4000, len(got))
+    evm = calculate_evm_mer([(float(z.real), float(z.imag)) for z in c[sent[:evm_n]]], [(float(z.real), float(z.imag)) for z in got[:evm_n]])
+    evm_theory = 100.0 * 10 ** (-es / 20)
+    out.kpi.append(tile("EVM / MER", f"{num(round(evm.evm_rms_pct, 2))} %", f"MER {db(evm.mer_db)} · EVM {db(evm.evm_db)}"))
     want = ber(family, M, ratio)
     if have is not None:
         out.kpi.append(tile("Con tu Eb/N0", _ber(want), f"BER; {'sobran' if have >= asks else 'faltan'} {db(abs(have - asks))}"))
@@ -149,7 +186,8 @@ def study(mod: str, rb: str, alpha: str, ebn0: str, target: str, band: str) -> S
             out.notes.append(f"No llega a la BER que pides: faltan {db(asks - have)}.")
         if have < shannon(eta):
             out.notes.append("Está por debajo del límite de Shannon: con esta banda y esta velocidad no hay código que lo arregle.")
-    out.steps.append(row("Error del vector", f"EVM = 1/√(Es/N0) = {num(round(100 * 10 ** (-es / 20), 2))} %, si todo el error es ruido"))
+    out.steps.append(row("Error del vector (EVM y MER)", f"Teórico con solo ruido AWGN: EVM = 1/√(Es/N0) = {num(round(evm_theory, 2))} %. Medido sobre {evm_n} símbolos: EVM = {num(round(evm.evm_rms_pct, 2))} % ({db(evm.evm_db)}), MER = {db(evm.mer_db)}"))
+    out.checks.append(check(abs(evm.evm_rms_pct - evm_theory) < max(1.5, 0.08 * evm_theory), "El EVM medido coincide con 1/√(Es/N0)", f"{num(round(evm.evm_rms_pct, 2))} % frente a {num(round(evm_theory, 2))} %"))
     bits = 200000 * k
     if want * bits >= 20:
         spread = math.sqrt(want * bits * k)                                 # los errores van a grupos de hasta k
