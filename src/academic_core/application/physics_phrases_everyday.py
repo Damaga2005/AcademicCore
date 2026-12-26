@@ -113,7 +113,7 @@ EVERYDAY: tuple[tuple[str, str, dict], ...] = (
         "never": r"\bcae|deja caer|lanza|suelta|sube|trabajo|energia|velocidad|orbita|satelite|profundidad|potencia|tiempo|tarda|\bmasa de la tierra|luna|marte|jupiter|venus|planeta"}),
     ("densidad_por_el_empuje", r"(?=.*\bdensidad)(?=.*(?:pesa|peso))(?=.*(?:agua|liquido|aceite|alcohol))(?=.*\baire\b)", {
         "cues": {"P": r"(?:en el aire|fuera)[^@#]{0,20}#|#[^@#]{0,14}(?:en el aire|fuera)|pesa #", "Pa": r"(?:en (?:el )?agua|dentro|sumergido|en (?:el|un) liquido|aparente)[^@#]{0,24}#|#[^@#]{0,30}(?:en (?:el )?agua|dentro|sumergido|en (?:el|un) liquido)", "rl": r"densidad (?:del|de) (?:agua|liquido|aceite|alcohol)[^@#]{0,20}#"}, "told": ("rl",),
-        "asks": {"rho": r"(?:que|la|su|cual es (?:la|su)) densidad(?! del? (?:agua|liquido|aceite))", "V": r"(?:que|el|su) volumen", "E": r"(?:que|el) empuje"},
+        "asks": {"rho": r"(?:que|la|su|cual es (?:la|su)|volumen y) densidad(?! del? (?:agua|liquido|aceite))", "V": r"(?:que|el|su) volumen", "E": r"(?:que|el) empuje"},
         "given": ((r"\ben (?:el )?agua\b(?! de mar| salada)", "rl", 1000.0, "la densidad del agua"), (r"agua (?:de mar|salada)", "rl", 1025.0, "la densidad del agua de mar (unos 1025 kg/m³)"), _EARTH), "never": r"flota|hueco|dos liquidos|corona|aleacion|mezcla|que liquido"}),
     ("pilas_en_serie", r"\b(?:dos|tres|cuatro|cinco|seis|\d+) (?:pilas|baterias)\b.{0,100}(?:serie)|serie.{0,40}\b(?:pilas|baterias)\b", {
         "cues": {"n": r"# (?:pilas|baterias)", "e1": r"(?:pilas|baterias|cada una)[^@#]{0,30}#", "r1": r"resistencia interna[^@#]{0,20}#|#[^@#]{0,6}de resistencia interna", "R": r"(?:resistencia|bombilla|resistor)(?! interna)[^@#]{0,20}#"},

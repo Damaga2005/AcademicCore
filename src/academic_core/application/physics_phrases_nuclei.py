@@ -19,7 +19,7 @@ _UP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉",
 _ELECTRON_U = 5.48579909065e-4
 _ASKS = (("energia_enlace_por_nucleon_MeV", r"enlace[^.?]{0,20} por (?:cada )?nucleon"), ("defecto_masa_u", r"defecto (?:de masa|masico)"), ("energia_enlace_total_MeV", r"energia (?:total )?de enlace(?!(?: media)? por (?:cada )?nucleon)|energia de ligadura|se (?:libera|desprende)[^.?]{0,40}(?:form|un)"))
 #: las masas de los sueltos, que se dan aparte y no son la del núcleo
-_LOOSE = re.compile(r"(?:\bm\s?_?\s?\(?[pne]\)?|masas? del? (?:proton|neutron|electron)(?:es)?)\s*(?:=|es|de|:)*\s*\d+(?:[.,]\d+)?(?:\s?·\s?10\S+)?\s*(?:u|uma|kg)?\b")
+_LOOSE = re.compile(r"(?:(?<=[,;y(] )(?:el |del? )?(?:proton|neutron|electron)(?:es)?|\bm\s?_?\s?\(?[pne]\)?|masas? del? (?:proton|neutron|electron)(?:es)?)\s*(?:=|es|de|:)*\s*\d+(?:[.,]\d+)?(?:\s?·\s?10\S+)?\s*(?:u|uma|kg)?\b")
 
 
 def _which(text: str) -> set[tuple[int, int]]:

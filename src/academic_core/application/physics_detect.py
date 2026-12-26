@@ -267,6 +267,9 @@ _UNIT = re.compile(r"\s*([A-Za-zµμΩÅ°%][A-Za-záéíóúñµμΩÅ°%/·²�
 _ORDINAL = re.compile(r"(\d+(?:[.,]\d+)?)(\s?)º(?=(\s?[Cc]\b)?)")
 
 
+_HEAT = re.compile(r"\b(?:temperatura|calor|calent\w+|enfri\w+|calient\w+|hielo|hierv\w+|hervir|dilata\w*)\b")
+
+
 def degrees(text: str) -> str:
     """Los grados escritos con la «º» del teclado («30º», «20 ºC») con su signo, «°». Lo demás («el 2º objeto») se deja como está."""
     def sign(m: re.Match) -> str:
@@ -276,6 +279,8 @@ def degrees(text: str) -> str:
         return f"{m[1]}{m[2]}°" if turn else m[0]
 
     text = _ORDINAL.sub(sign, text) if "º" in text else text
+    if re.search(r"\d\s?grados\b", text) and _HEAT.search(fold(text)) and not re.search(r"angul|inclin|incid|refract|\bplano\b|\bgir|horizontal|vertical|latitud", fold(text)):      # «agua de 20 a 100 grados»: hablando de calor, son °C
+        text = re.sub(r"(?<=\d)\s?grados\b(?:\s+(?:cent[ií]grados|celsius)\b)?", " °C", text, flags=re.IGNORECASE)
     return re.sub(r"(?<=\d)(\s?)°\s+C\b", r"\1°C", text)                   # «30 ° C» es una temperatura, no un ángulo
 
 

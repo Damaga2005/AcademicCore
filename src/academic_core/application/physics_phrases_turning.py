@@ -14,7 +14,7 @@ TURNING: tuple[tuple[str, str, dict], ...] = (
         "cues": {"m1": r"^[^@#]*#", "d1": r"^[^@#]*@[^@#]*#", "m2": r"^[^@#]*@[^@#]*@[^@#]*#", "d2": r"^[^@#]*@[^@#]*@[^@#]*@[^@#]*#", "F1": r"^[^@#]*#", "F2": r"^[^@#]*@[^@#]*@[^@#]*#"},
         "asks": {"d2": r"(?:a que distancia|donde|a cuanto|a cuantos metros)", "m2": r"(?:que|cual es la|la) masa|cuanto (?:pesa|debe pesar)", "F2": r"que fuerza"},
         "given": (_G,), "never": r"tres|otros dos|pesa la tabla|tabla (?:de|pesa)|barra (?:de|pesa)|extremo|longitud|largo|potencia y resistencia"}),
-    ("energia_de_giro", r"energia (?:cinetica )?de (?:rotacion|giro)|energia (?:cinetica )?rotacional|momento angular de (?:un|una) (?:disco|cilindro|esfera|bola|aro|rueda)|momento de inercia de (?:un|una) (?:disco|cilindro|esfera|bola|aro)", {
+    ("energia_de_giro", r"energia (?:cinetica )?de (?:rotacion|giro)|energia (?:cinetica )?rotacional|momento angular de (?:un|una) (?:disco|cilindro|esfera|bola|aro|rueda)|momento de inercia de (?:un|una) (?:disco|cilindro|esfera|bola|aro)|^(?!.*(?:plano|rampa|rueda|suelo|baja|desliz|resbal|m/s|km/h)).*\b(?:disco|cilindro|esfera|bola|aro)\b.*\bgira\b.*energia cinetica", {
         "cues": {"m": r"#", "r": r"radio[^@#]{0,10}#|#[^@#]{0,8}de radio", "w": r"#", "f": r"#", "T": r"#", "I": r"(?:inercia)[^@#]{0,14}#", "k": r"$^", "E": r"$^", "Lz": r"$^"},
         "asks": {"E": r"energia", "I": r"momento de inercia(?! (?:de|es) ?\d)", "Lz": r"momento angular"},
         "given": ((r"\b(?:disco|cilindro)\b(?!.*\b(?:hueco|hueca)\b)", "k", 0.5, "un disco o un cilindro macizo: k = 1/2"), (r"\b(?:esfera|bola)\b(?!.*\b(?:hueca|hueco|cascara)\b)", "k", 0.4, "una esfera maciza: k = 2/5"), (r"\b(?:aro|anillo)\b", "k", 1.0, "un aro: k = 1")),
@@ -26,6 +26,9 @@ TURNING: tuple[tuple[str, str, dict], ...] = (
         "cues": {"m": r"#", "p": r"#", "al": r"#", "v": r"#", "P": r"(?:potencia|desarrolla)[^@#]{0,14}#", "F": r"$^", "t": r"$^", "h": r"$^"},
         "asks": {"P": r"(?:que|cuanta|la|cual es la) potencia", "v": r"(?:que|a que|con que) velocidad", "F": r"que fuerza"}, "given": (_G,),
         "never": r"rozamiento|resistencia|aire|aceler|rendimiento|coeficiente|sin motor|parte|lanza|hasta (?:donde|que)|altura|desnivel|energia|trabajo"}),
+    ("curva_con_peralte", r"(?=.*peralt)(?=.*\bcurva)", {
+        "cues": {"R": r"#", "v": r"#", "al": r"#"}, "asks": {"al": r"(?:que|el|su|cual es el) (?:angulo|peralte|inclinacion)|cuanto (?:hay que|debe) peralt|que inclinacion", "v": r"(?:que|a que|la|con que) velocidad(?! (?:de|es) ?\d)", "R": r"(?:que|el) radio"},
+        "given": (_G,), "never": r"(?<!sin )rozamiento(?! (?:despreciable|nulo))|coeficiente|minima|derrap|masa|fuerza|normal"}),
     ("giro_que_se_cierra", r"(?=.*(?:patinador|bailarin|plataforma|taburete|silla giratoria|estrella))(?=.*(?:momento de inercia|inercia))(?=.*(?:gira|giro))", {
         "cues": {"I1": r"(?:pasa |de |inercia )[^@#]{0,24}#(?=[^@#]{0,30}(?:a|hasta|y) @)|^(?!.*(?:pasa|cambia|reduce) de)[^|]*inercia[^@#]{0,14}#", "I2": r"@[^@#]{0,10} (?:a|hasta) #|(?:reduce|baja|pasa)[^@#]{0,14} a #", "w1": r"#", "w2": r"$^", "Lz": r"$^"},
         "asks": {"w2": r"(?:que|con que|a que|cual es la) velocidad", "E2": r"energia[^.|?]{0,24}final"}, "never": r"freno|motor|rozamiento|se sube|cae|disco de|persona de"}),

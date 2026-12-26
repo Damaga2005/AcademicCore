@@ -25,7 +25,7 @@ _ASKS = (
     ("numero_onda_k_rad_m", r"numero de ondas?"),
     ("velocidad_transversal_maxima_m_s", r"velocidad(?:es)? (?:transversal(?:es)? )?(?:de (?:oscilacion|vibracion) )?maxima|maxima velocidad|velocidad maxima|valor(?:es)? maximos? de la velocidad"),
     ("aceleracion_transversal_maxima_m_s2", r"aceleracion(?:es)? (?:transversal(?:es)? )?(?:de (?:oscilacion|vibracion) )?maxima|maxima aceleracion|(?:velocidad|velocidades) y (?:la )?aceleracion(?:es)? maximas?"),
-    ("velocidad_propagacion_m_s", r"velocidad de (?:propagacion|fase|la onda)|velocidad (?:con (?:la )?que|a la que) se propaga|velocidad de avance|(?:cual es|calcula|halla|determina) su velocidad\s*[?.]?\s*$|a que velocidad (?:va|viaja|avanza)"),
+    ("velocidad_propagacion_m_s", r"velocidad de (?:propagacion|fase|la onda)|velocidad (?:con (?:la )?que|a la que) se propaga|velocidad de avance|(?:cual es|calcula|halla|determina) su velocidad\s*[?.]?\s*$|a que velocidad (?:va|viaja|avanza)|(?<=[ea,] y la )velocidad\s*[?.]?\s*$|(?<=, la )velocidad\s*[?.]?\s*$|(?<=[ea] y su )velocidad\s*[?.]?\s*$"),
     ("sentido_de_la_onda", r"\bsentido\b|\bdireccion\b|hacia donde"), ("amplitud_m", r"\bamplitud"), ("fase_inicial_rad", r"fase inicial|desfase inicial"),
     ("desfase_entre_dos_puntos_rad", r"(?:diferencia de fase|desfase)[^.?]{0,60}(?:puntos|separad)"), ("desfase_entre_dos_instantes_rad", r"(?:diferencia de fase|desfase)[^.?]{0,60}(?:instantes|intervalo|tiempo)"),
     ("separacion_de_ese_desfase_m", r"distancia[^.?]{0,60}(?:puntos|desfas|diferencia de fase)"),

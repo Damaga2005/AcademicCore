@@ -35,6 +35,9 @@
 - Matemáticas, frases que no se leían: diámetro de cilindros y conos, «un cilindro de 100 cm³…», «IVA de 200 €», razón y suma de una lista, media de n valores de
   una normal, a qué interés o en cuántos años, partes sumadas («3/4 de 60 más la mitad de 30»), la hipotenusa sin decir «triángulo», porcentajes de una clase y
   «¿es primo?» (`tests/test_math_phrases_forms_and_leftovers.py`, resultados hechos a mano).
+- Física: «un transformador de 1000 y 50 espiras a 230 V» contestaba 230 V con un problema de condensadores (son 11,5 V); una lectura al revés que devuelve el
+  mismo dato que se le da ya no se enseña. Curva con peralte sin rozamiento, energía de un disco que gira, vueltas por minuto de una rueda, resistencia
+  equivalente sin tensión, foco que emite en todas direcciones, «grados» como °C cuando se habla de calor (`tests/test_physics_phrases_short_forms.py`, a mano).
 - Circuitos, en alterna, también comparado con ngspice: la capacidad de un bipolar con `VAF` o `IKF` salía hasta 4 veces la buena; `XTF` ya se admite; el motor
   rápido no contaba los solapes ni las uniones del MOS; y con dos dispositivos en paralelo se podían cruzar sus datos.
 - Circuitos, lectura de SPICE: se perdían `VJE`, `MJE`, `VJC` y `MJC` del bipolar; `CBD` y `CBS` de un MOS de nivel 2 se tomaban por metro cuadrado;

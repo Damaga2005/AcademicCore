@@ -61,7 +61,7 @@ HOME_AND_TRIPS: tuple[tuple[str, str, dict], ...] = (
     ("flota_o_se_hunde", r"(?:¿|\b)(?:flota|flotara|se hunde|se hundira|flota o se hunde)\b[^.|]{0,30}(?:[?|]|$)", {
         "cues": {"m": r"#", "V": r"#", "a": r"(?:cubo|lado|arista)[^@#]{0,14}#|#[^@#]{0,8}de (?:lado|arista)", "rho": r"densidad[^@#]{0,14}#(?!.*liquido)", "rl": r"(?:liquido|aceite|agua)[^@#]{0,20}densidad[^@#]{0,8}#", "d": r"$^"}, "asks": {"d": r"\bflota|\bhund"},
         "given": ((r"\bagua\b(?! de mar| salada)(?!.{0,20}densidad)", "rl", 1000.0, "la densidad del agua"), (r"agua de mar|agua salada|\bmar\b", "rl", 1025.0, "la densidad del agua de mar (unos 1025 kg/m³)")), "never": r"hueco|dentro lleva|cuerda|encima|esfera|cilindro|que (?:parte|fraccion)|por que|barco|persona"}),
-    ("fuente_que_emite", r"(?=.*(?:emite|irradia|radia))(?=.*intensidad)(?=.*\bfuente|.*\bbombilla|.*\bfoco puntual|.*\baltavoz)", {
+    ("fuente_que_emite", r"(?=.*(?:emite|irradia|radia))(?=.*intensidad)(?=.*\bfuente|.*\bbombilla|.*\bfoco puntual|.*\baltavoz|.*\btodas (?:las )?direcciones)", {
         "cues": {"P": r"#", "r": r"#", "I": r"#"}, "asks": {"I": r"(?:que|la) intensidad"}, "never": r"\bdb\b|decibel|nivel|foton|nm\b|hz\b|sonor|sonido|superficie|rendimiento|%|laser|haz\b|corriente|electron"}),
     ("pendulo_conico", r"pendulo conico", {
         "cues": {"L": r"#", "al": r"^(?!.*horizontal).*#", "r": r"radio[^@#]{0,12}#|#[^@#]{0,6}de radio", "m": r"#", "v": r"#", "T": r"(?:periodo|vuelta)[^@#]{0,14}#", "w": r"#", "Fc": r"$^"}, "asks": {"T": r"periodo|cuanto tarda", "v": r"velocidad(?! angular)", "w": r"velocidad angular", "Fc": r"\btension", "al": r"que angulo|\bel angulo", "r": r"(?:que|el) radio"}, "given": (_G,)}),

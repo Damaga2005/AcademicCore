@@ -22,6 +22,10 @@ d*Ec = E*dc
 m:masa_kg:+:Masa:kg ; p:pendiente:1:Pendiente, lo que sube entre lo que avanza en horizontal::p ; al:inclinacion_de_la_cuesta_deg:<:Inclinación de la cuesta:°:\\alpha ; v:velocidad_m_s:+:Velocidad:m/s ; F:fuerza_motor_N:+:Fuerza que hace falta:N ; P:potencia_W:+:Potencia:W ; {g}
 p = tan(al) ; F = m*g*sin(al) ; P = F*v
 > m=1000 p=0.1 v=20 g=9.8 | sin rozamiento ni aire: solo se cuenta el peso, así que un motor de verdad necesita más
+# curva_con_peralte | Curva con peralte, sin rozamiento
+R:radio_m:+:Radio de la curva:m ; v:velocidad_m_s:+:Velocidad:m/s ; al:angulo_de_peralte_deg:<:Ángulo del peralte:°:\\alpha ; {g}
+tan(al) = v**2/(R*g)
+> R=100 v=20 g=9.8 | sin rozamiento: solo la inclinación del suelo lleva el coche hacia dentro
 # giro_que_se_cierra | Lo que gira y se encoge o se estira
 I1:momento_de_inercia_1:+:Momento de inercia al principio:kg·m²:I_1 ; w1:velocidad_angular_1_rad_s:+:Velocidad angular al principio:rad/s:\\omega_1 ; I2:momento_de_inercia_2:+:Momento de inercia al final:kg·m²:I_2 ; w2:velocidad_angular_2_rad_s:+:Velocidad angular al final:rad/s:\\omega_2 ; Lz:momento_angular:+:Momento angular:kg·m²/s:L ; E1:energia_1_J:+:Energía de rotación al principio:J:E_1 ; E2:energia_2_J:+:Energía de rotación al final:J:E_2
 Lz = I1*w1 ; Lz = I2*w2 ; E1 = I1*w1**2/2 ; E2 = I2*w2**2/2

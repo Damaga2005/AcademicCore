@@ -165,7 +165,7 @@ def _place(rule: Rule, text: str, found: list[D.Amount], asked: list[str], spare
         fits = {v.letra: x for v in letters if (x := _value(a, v, rule.topic)) is not None and (a.unit or v.unidad == "")}
         near = _marked(text, found, i)
         foreign = False
-        if re.search(r"(?:diametro.{0,12}#|#.{0,6}de diametro)", near) and not any("iámetro" in v.nombre for v in letters):
+        if re.search(r"(?:diametro.{0,12}#|#.{0,6}de diametro)", near) and not any("iámetro" in v.nombre for v in letters) and (a.unit not in ("m/s", "km/h", "cm/s", "rad/s", "rpm", "Hz")):      # «70 cm de diámetro va a 5 m/s»
             fits = {v.letra: fits[v.letra] / 2 for v in letters if v.letra in fits and v.nombre.startswith("Radio")}
         if a.sign in ("x", "y", "z", "t") and a.sign not in fits or rule.apart and re.search(rule.apart, near):       # un punto o un instante de otro apartado
             fits, foreign = {}, True
@@ -450,6 +450,8 @@ def _listed(text: str) -> str:
         text = _IN_TURNS.sub(lambda m: _turning(m[3], m[1], m[2], often), _TURNS_IN.sub(lambda m: _turning(m[1], m[2], m[3], often), text))
     if "kg·m²" in text:
         text = _INERTIA_TOO.sub(r"\1 kg·m²", text)
+    if "transformador" in D.fold(text):
+        text = re.sub(r"\bde (\d+) y (\d+) (espiras|vueltas)\b", r"con \1 \3 en el primario y \2 \3 en el secundario", text)
     text = _FROM_REST.sub(r"\1 \3\2\3", text)
     text = _ICE_AT_ZERO.sub(r"\1", text)
     text = _HOURS_AND.sub(lambda m: f"{int(m[1]) * 60 + int(m[2])} min", text)
