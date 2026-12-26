@@ -36,6 +36,12 @@ def told(text: str) -> tuple[dict, list[float]]:
     ("Una resistencia de 2 Ω en serie con una de 6 Ω y otra de 3 Ω en paralelo, a 12 V. ¿Intensidad total?", [3]),
     ("Una bobina de 10 mH y una resistencia de 50 Ω en serie se conectan a 230 V y 50 Hz. ¿Qué intensidad circula?", [230 / abs(50 + 3.141592653589793j)]),
     ("Un condensador de 100 nF y una resistencia de 10 kΩ en serie se conectan a 10 V. ¿Qué tensión tiene el condensador a los 2 ms?", [10 * (1 - 2.718281828459045 ** -2)]),
+    ("Un condensador de 470 µF cargado a 10 V se descarga a través de una resistencia de 1 kΩ. ¿Qué tensión tiene a los 0,47 s?", [10 / 2.718281828459045]),
+    ("Una resistencia de 100 Ω en serie con una bobina de 1 H se conecta a 24 V. ¿Qué intensidad hay a los 10 ms?", [0.24 * (1 - 1 / 2.718281828459045)]),
+    ("Dos resistencias de 100 Ω y 220 Ω en serie. Por ellas circula una corriente de 20 mA. ¿Qué tensión tiene la fuente?", [6.4]),
+    ("Calcula la intensidad que circula por una resistencia de 50 Ω si entre sus extremos hay 10 V", [0.2]),
+    ("Dos resistencias, R1 = 4 Ω y R2 = 12 Ω, están conectadas en paralelo a una batería de 24 V. Calcula: a) la resistencia equivalente; "
+     "b) la intensidad en cada resistencia; c) la potencia de R1.", [3, 6, 2, 144]),
     ("Una fuente de corriente de 2 mA alimenta dos resistencias de 1 kΩ y 3 kΩ en paralelo. ¿Qué tensión tienen?", [1.5]),
 ])
 def test_solved(text, values):
@@ -46,6 +52,7 @@ def test_solved(text, values):
     ("Halla la resistencia equivalente de tres resistencias de 6 Ω, 12 Ω y 4 Ω en paralelo", "Rth = 2 Ω"),
     ("Calcula la resistencia equivalente de 10 Ω en serie con el paralelo de 20 Ω y 20 Ω", "Rth = 20 Ω"),
     ("Un condensador de 10 µF se carga a través de una resistencia de 1 kΩ con una fuente de 5 V. ¿Cuánto vale la constante de tiempo?", "t/10 ms"),
+    ("Un filtro RC paso alto con C = 100 nF y R = 1 kΩ. ¿Frecuencia de corte?", "inferior = 1,592 kHz"),
     ("En un circuito RC con R = 1 kΩ y C = 1 µF, ¿cuál es la frecuencia de corte?", "159,2 Hz"),
 ])
 def test_said(text, said):
@@ -64,11 +71,22 @@ def test_said(text, said):
     ("Una resistencia de 10 Ω consume 40 W. ¿Qué corriente pasa?", "40 W"),
     ("Un LED con caída de 3 V se conecta a 2 V con una resistencia de 330 Ω. ¿Qué corriente circula?", "no conduce"),
     ("Dos condensadores de 2 µF y 3 µF en serie con una pila de 10 V. ¿Qué tensión hay en cada condensador?", "carga anterior"),
+    ("Dos resistencias R1 = 10 Ω y R2 = 20 Ω en serie. La tensión en R2 es de 5 V. ¿Qué corriente circula?", "son de una pieza"),
+    ("Dos resistencias de 100 Ω y 220 Ω en paralelo. Por ellas circula una corriente de 20 mA. ¿Qué tensión tiene la fuente?", "corriente total o la de una rama"),
+    ("Una resistencia de 50 Ω y una bobina de 0,1 H en serie, conectadas a una tensión alterna de valor máximo 325 V y 50 Hz. ¿Intensidad?", "valores de pico"),
+    ("Una pila de 12 V, una resistencia de 6 Ω y un interruptor en serie. Se cierra el interruptor. ¿Corriente?", "interruptor"),
+    ("Un condensador de 470 µF se descarga a través de una resistencia de 1 kΩ. ¿Qué tensión tiene a los 0,5 s?", "para una descarga"),
     ("Dos resistencias de 4 Ω y 6 Ω en serie. ¿Qué corriente circula?", "no veo la fuente"),
 ])
 def test_what_is_not_clear_is_not_read(text, why):
     with pytest.raises(ValueError, match=why):
         D.from_statement(text, "")
+
+
+def test_a_first_instant_is_not_answered_with_the_final_value():
+    """Al conectar pasan 9 mA; en continua, 0 A. Se dice que no se sabe pedir y se enseña la carga."""
+    found = D.from_statement("Una pila de 9 V está conectada a una resistencia de 1 kΩ en serie con un condensador de 100 µF. ¿Qué corriente circula al conectar?", "")
+    assert found["asks"] == ["x(C1)"] and any("no lo sé pedir" in x for x in found["read"])
 
 
 def _tree(rnd, values):

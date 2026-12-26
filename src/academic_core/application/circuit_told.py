@@ -43,6 +43,8 @@ class _Told:
     source: tuple[str, str, str] | None = None                    # tipo (V o I), valor, cómo se dice
     inner: Part | None = None                                     # la resistencia interna
     freq: str = ""
+    charge: str = ""                                              # la tensión a la que ya está cargado el condensador
+    through: bool = False                                         # la corriente dada es la que circula, no la de una fuente
     at: str = ""                                                  # el instante por el que se pregunta
 
 
@@ -76,7 +78,7 @@ def _sentences(text: str) -> tuple[str, str]:
             continue
         f = _fold(piece)
         cut = _ASKING.search(f)
-        if "¿" in piece or (cut and cut.start() < 4):
+        if "¿" in piece or (cut and cut.start() < 4) or (asked and re.match(r"\s*(?:\w\)|y )", f)):
             asked.append(piece)
         elif cut and re.match(r"(?:calcul|hall|determin|obten|encuentr|averigu)", cut[0]):          # «…en serie, calcula la corriente»
             said.append(piece[:cut.start()])
@@ -112,8 +114,17 @@ def _read_parts(said: str) -> tuple[_Told, str]:
                 raise NotTold(f"no sé qué hacer con los {words} del {led[1]}")
             told.parts.append(Part(name("D").replace("D", "VD"), value, f"{led[1]} con {words}"))
             out.append(f" ‹{len(told.parts) - 1}› ")
+        elif unit == "V" and re.search(r"\bcargad[oa]s? (?:\w+ ){0,2}(?:a|con) $", gap):
+            told.charge = value
         elif unit in "VA":
-            near = re.search(_SOURCE, gap) or (unit == "V" and re.search(r"\b(?:a|con|v\w{0,3} ?=|v\w{0,3} de) $", gap)) or (kind_before in ("Hz", "") and re.search(_SOURCE, before))
+            here = re.search(rf"\b(?:en|por|de|a) (?:(?:{_REF})\b|(?:el|la|una|esa|esta|cada) (?:resistencia|condensador|bobina|de)\b)[^‹]*$", gap)
+            if here and re.search(r"\b(?:tension|voltaje|caida|corriente|intensidad|hay|cae|circula|pasa)\b", gap) and not re.search(r"\b(?:pila|bateria|fuente|generador|aliment|conect)", gap):
+                raise NotTold(f"los {words} son de una pieza, no de la fuente: escribe las conexiones")
+            if unit == "A" and re.search(r"\b(?:circula|pasa|atraviesa|recorre)\w*\b", gap):
+                told.through = True
+            near = told.through or re.search(r"\bentre (?:sus|los) (?:extremos|bornes) (?:\w+ ){0,5}$", gap) or re.search(_SOURCE, gap) or \
+                (unit == "V" and re.search(r"\b(?:a|con|v\w{0,3} ?=|v\w{0,3} de) $", gap)) or \
+                (kind_before in ("Hz", "") and re.search(_SOURCE, before))
             if not near:
                 raise NotTold(f"no sé de qué son los {words}")
             if told.source:
@@ -291,6 +302,18 @@ class _Reader:
         return left
 
 
+def _discharge(told: _Told, asked: str) -> dict:
+    """Un condensador ya cargado que se vacía en una resistencia: sin fuente."""
+    if sorted(p.ref[0] for p in told.parts) != ["C", "R"] or told.source or told.inner or told.freq or not told.charge:
+        raise NotTold("para una descarga hacen falta el condensador, la tensión a la que está cargado y una resistencia, y nada más")
+    for p in told.parts:
+        p.nodes = ("a", "0")
+    asks, notes = _asks(asked, told, (_PAR, [0, 1]), "a", False)
+    cap = next(p for p in told.parts if p.ref[0] == "C")
+    return {"text": "\n".join(f"{p.ref} a 0 {p.value}" + (f" IC={told.charge}" if p is cap else "") for p in told.parts), "asks": asks or [f"x({cap.ref})"],
+            "read": [f"{cap.ref} = {cap.text}, cargado a {told.charge.replace('.', ',')} V, se descarga en la resistencia de {next(p for p in told.parts if p is not cap).text}", *notes]}
+
+
 def _amp(told: _Told, said: str, asked: str) -> dict | None:
     """Inversor y no inversor: los dos montajes que se nombran sin decir las conexiones."""
     f = _fold(said + " " + asked)
@@ -367,8 +390,14 @@ def _asks(asked: str, told: _Told, node, top: str, whole: bool) -> tuple[list[st
         f, who = _fold(c), _targets(c, told)
         said = [k for k, words in (("I", r"corriente|intensidad|amperi"), ("P", r"potencia|vatios|consum|disip"), ("V", r"tension|voltaje|caida|salida|voltios")) if re.search(words, f)]
         verb = said[0] if said else verb if who else ""            # «la corriente por R1 y por R2»: la segunda hereda
-        if told.at and any(p.ref[0] == "C" for p in parts) and re.search(r"tension|voltaje", f):
-            out += [f"x({p.ref},{told.at}){''}" for p in parts if p.ref[0] == "C"]
+        store = [p for p in parts if p.ref[0] in "CL"]
+        early = re.search(r"\binicial|al principio|al conectar|instante|al cerrar|\bmaxim[oa]|\bde pico\b", f)
+        if early or (store and (told.at or told.charge) and verb):
+            mine = [p for p in store if p.ref[0] == {"V": "C", "I": "L"}.get(verb)]
+            if mine and not early:                                # la tensión de un C o la corriente de una L en el tiempo
+                out += [f"x({p.ref},{told.at})" if told.at else f"x({p.ref})" for p in mine]
+            else:
+                notes.append(f"Esto no lo sé pedir aquí: «{c.strip(' ¿.')}»")
         elif re.search(r"resistencia (?:equivalente|total)|impedancia", f):
             if src is None and not told.freq:
                 out.append(f"Thevenin({top},0)")
@@ -394,7 +423,7 @@ def _asks(asked: str, told: _Told, node, top: str, whole: bool) -> tuple[list[st
         elif verb == "V":
             if who:
                 out += [f"{across(p)}{tail}" for p in who]
-            elif top and (re.search(r"\bbornes\b", f) or (isinstance(node, tuple) and node[0] == _PAR)):
+            elif top and (re.search(r"\bbornes\b|\b(?:de|tiene|da) (?:la|una) (?:fuente|pila|bateria)\b|\bla (?:fuente|pila|bateria)\b", f) or (isinstance(node, tuple) and node[0] == _PAR)):
                 out.append(f"V({top}){tail}")
             elif re.search(r"salida|carga\b", f) and series and isinstance(series[-1], int):
                 out.append(f"{across(parts[series[-1]])}{tail}")
@@ -426,15 +455,27 @@ def read(statement: str) -> dict | None:
             told.freq = m[0].replace(",", ".")
         elif m[3] not in _KIND or not any(p.value == _spice(m[1], m[2]) for p in told.parts):
             raise NotTold(f"no sé de qué son los {m[0]}")
+    calm = _fold(said)
+    if re.search(r"\bde pico\b|\bpico a pico\b|\bvalor maximo\b|\bamplitud\b|\btension maxima\b", calm):
+        raise NotTold("los valores de pico no se leen aquí: escribe el eficaz")
+    if re.search(r"\binterruptor|\bse (?:cierra|abre)\b", calm):
+        raise NotTold("un interruptor cambia el circuito: escribe las conexiones")
+    if told.charge or re.search(r"\bdescarg", calm):
+        return _discharge(told, asked)
     if amp := _amp(told, said, asked):
         return amp
     tokens = _tokens(told, marked)
     joined = [t for t in tokens if t in (_SER, _PAR)]
     f = _fold(said)
-    if not joined and len(told.parts) == 2 and (re.search(r"a traves de|\b(?:led|diodo)\b|\bcircuito (?:rc|rl)\b", f)):
+    if not joined and len(told.parts) == 2 and (re.search(r"a traves de|\b(?:led|diodo)\b|\b(?:circuito|filtro)[^.,;]{0,12} (?:rc|rl)\b", f)):
         node, how = (_SER, [0, 1]), "uno detrás de otro"
         if told.parts[0].ref[0] in "CL" or told.parts[0].ref.startswith("VD"):
             node = (_SER, [1, 0])
+        kinds = {told.parts[k].ref[0]: k for k in (0, 1)}
+        if re.search(r"paso ?alto", f) and set(kinds) in ({"R", "C"}, {"R", "L"}):
+            node = (_SER, [kinds["C"], kinds["R"]] if "C" in kinds else [kinds["R"], kinds["L"]])
+        elif re.search(r"paso ?bajo", f) and "L" in kinds and "R" in kinds:
+            node = (_SER, [kinds["L"], kinds["R"]])
     elif len(told.parts) == 1:
         node, how = 0, ""
     elif not joined:
@@ -457,6 +498,8 @@ def read(statement: str) -> dict | None:
         raise NotTold("alguna pieza sale dos veces o no se dice dónde va")
     if isinstance(node, tuple) and node[0] == _SER and sum(isinstance(x, int) and told.parts[x].ref[0] == "C" for x in node[1]) > 1 and not told.freq:
         raise NotTold("en continua, el reparto entre condensadores en serie depende de su carga anterior, y aquí no se calcula: está en Física")
+    if told.through and not (isinstance(node, int) or node[0] == _SER or re.search(r"\btotal\b", f)):
+        raise NotTold(f"no sé si los {told.source[2]} son la corriente total o la de una rama")
     names = iter("bcdefghjklmpqrstuvwxyz")
     top = "a"
     _place(node, top, "0", told.parts, lambda: next(names))
@@ -489,6 +532,9 @@ def read(statement: str) -> dict | None:
         read_.insert(0, "Se pone una fuente de 1 V de alterna: la respuesta en frecuencia no depende de su valor")
     if not told.source and any(not a.startswith("Thevenin") for a in asks):
         raise NotTold("no veo la fuente: di a qué tensión se conecta")
+    if not asks and told.source and not told.freq and (store := [p.ref for p in told.parts if p.ref[0] in "CL"]):
+        asks = [f"x({ref})" for ref in store]                    # la corriente final, 0 A, pasaría por la respuesta a otra pregunta
+        notes.append("Se enseña cómo cambia con el tiempo; lo demás se pide abajo")
     if not asks:
         asks = [f"Thevenin({top},0)"] if not told.source else [f"I({told.parts[0].ref})" + (f"@{told.freq.replace(' ', '')}" if told.freq else "")]
         notes.append("Se empieza por una corriente; lo demás se pide abajo" if told.source else "Se empieza por la resistencia equivalente")
