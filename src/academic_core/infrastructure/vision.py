@@ -199,6 +199,25 @@ def tesseract() -> str | None:
     return None
 
 
+def tessdata_dir() -> str | None:
+    """Directorio tessdata local del usuario si contiene ``spa.traineddata`` y ``eng.traineddata``."""
+    propio = os.environ.get("ACADEMICCORE_TESSDATA")
+    if propio and os.path.isdir(propio):
+        return propio
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA")
+        if base:
+            cand = os.path.join(base, "AcademicCore", "tessdata")
+            if os.path.isfile(os.path.join(cand, "spa.traineddata")) and os.path.isfile(os.path.join(cand, "eng.traineddata")):
+                return cand
+    return None
+
+
+def _tess_base_args(ruta_tess: str) -> list[str]:
+    td = tessdata_dir()
+    return [ruta_tess, "--tessdata-dir", td] if td else [ruta_tess]
+
+
 def texto_documento(
     datos: bytes,
     *,
@@ -258,7 +277,7 @@ def texto_documento(
         ultimo = None
         for lang in idiomas:
             for extra in (["--oem", "3", "--psm", "6"], []):
-                cmd = [ruta_tess, tmp, "stdout", *extra] + (["-l", lang] if lang else [])
+                cmd = [*_tess_base_args(ruta_tess), tmp, "stdout", *extra] + (["-l", lang] if lang else [])
                 ultimo = subprocess.run(
                     cmd,
                     capture_output=True,
@@ -301,7 +320,7 @@ def disponibilidad() -> dict:
                      "«eng») o fija su ruta en ACADEMICCORE_TESSERACT")
     else:
         try:
-            p = subprocess.run([t, "--list-langs"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+            p = subprocess.run([*_tess_base_args(t), "--list-langs"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                timeout=15, check=False)
             idiomas = sorted(x.strip() for x in p.stdout.splitlines()[1:] if x.strip())
         except (OSError, subprocess.TimeoutExpired):
