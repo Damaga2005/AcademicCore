@@ -107,6 +107,34 @@ class FourierBridge(_Saved):
         self.figured.emit()
 
     @Slot()
+    def pasteSignal(self) -> None:  # noqa: N802
+        """Pega una captura del portapapeles con una expresión de señal y la carga en Fourier."""
+        import re
+
+        from academic_core.application import statement_ocr as O
+        from academic_core.application.statement_signals import pulse
+
+        from .qml_clipboard import clipboard_image_png
+
+        data = clipboard_image_png()
+        if not data:
+            self._message = "No hay ninguna imagen en el portapapeles (captura con Win+Shift+S)."
+            self.changed.emit()
+            return
+        try:
+            res = O.leer_enunciado_imagen(data, dominio="senales")
+        except Exception as exc:  # noqa: BLE001
+            self._message = str(exc)
+            self.changed.emit()
+            return
+        txt = " ".join(res.texto.split())
+        sig = pulse(txt)
+        if sig is None:
+            m = re.search(r"x\s*\(\s*t\s*\)\s*=\s*([^\n.;]+)", txt, re.I)
+            sig = m[1].strip() if m else txt
+        self.put("signal", sig)
+
+    @Slot()
     def loadFromAbove(self) -> None:  # noqa: N802
         import math
         import re

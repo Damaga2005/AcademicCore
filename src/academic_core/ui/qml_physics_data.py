@@ -103,6 +103,47 @@ class PhysicsDataBridge(_Saved):
         self._ask = X.Ask(text)
         self._columns(0, min(1, max(0, len(table.columns) - 1)))
 
+    @Slot()
+    def fromPhoto(self) -> None:  # noqa: N802
+        path, _f = QFileDialog.getOpenFileName(None, "Tabla de medidas desde foto", "", "Imágenes (*.png *.jpg *.jpeg *.bmp *.tif *.tiff);;Todos (*)")
+        if path:
+            self.fromPhotoFile(path)
+
+    @Slot(str)
+    def fromPhotoFile(self, path: str) -> None:  # noqa: N802
+        from pathlib import Path
+
+        from academic_core.application import table_ocr as T
+
+        try:
+            res = T.leer_tabla_imagen(Path(path).read_bytes())
+        except Exception as exc:  # noqa: BLE001
+            self._message = str(exc)
+            self.changed.emit()
+            return
+        self._truth = ""
+        self.write(res.csv_texto)
+
+    @Slot()
+    def fromClipboard(self) -> None:  # noqa: N802
+        from academic_core.application import table_ocr as T
+
+        from .qml_clipboard import clipboard_image_png
+
+        data = clipboard_image_png()
+        if not data:
+            self._message = "No hay ninguna imagen en el portapapeles (captura con Win+Shift+S)."
+            self.changed.emit()
+            return
+        try:
+            res = T.leer_tabla_imagen(data)
+        except Exception as exc:  # noqa: BLE001
+            self._message = str(exc)
+            self.changed.emit()
+            return
+        self._truth = ""
+        self.write(res.csv_texto)
+
     def _columns(self, x: int, y: int) -> None:
         """Otras columnas: si la tabla trae la de sus errores, se usa."""
         of = [X.error_column(self._table, i) if i < len(self._table.columns) else -1 for i in (x, y)]

@@ -17,6 +17,7 @@ PageFlick {
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Con periodo, lo escrito es la base x_b(t) y se repite cada T: coeficientes a_k, espectro, potencia y autocorrelación. Sin periodo, la señal sola: X(f) y energía." }
     }
     WaveInput { width: root.room }
+    AcButton { objectName: "fourierPasteSignal"; kind: "ghost"; small: true; text: "Pegar captura de señal (OCR)"; onClicked: fou.pasteSignal() }
     WaveSpectrum { visible: fou.view.ready; width: root.room }
     WavePower { visible: fou.view.ready; width: root.room }
     FoldCard {

@@ -69,6 +69,7 @@ class PaletteBridge(Bridge):
         self._rows: list[tuple[str, P.Entry]] = []
         self._reader = Bridge(self)                         # lee el enunciado aparte: escribir no se para
         self._read: tuple[str, list[P.Entry]] = ("", [])    # lo escrito que ya se ha leído, y dónde se resuelve
+        self._ocr_note = ""
 
     @Property(bool, notify=changed)
     def isOpen(self) -> bool:
@@ -113,10 +114,15 @@ class PaletteBridge(Bridge):
     def query(self) -> str:
         return self._query
 
+    @Property(str, notify=changed)
+    def ocrNote(self) -> str:  # noqa: N802
+        return self._ocr_note
+
     @Slot(str)
     def search(self, text: str) -> None:
         if text != self._query and self._open:
             self._query = text
+            self._ocr_note = ""
             self._find()
 
     @Slot()
@@ -146,9 +152,17 @@ class PaletteBridge(Bridge):
             self._show(exc)
             return
         line = " ".join(res.texto.split())[:200]
+        self._ocr_note = self._format_ocr_note(res)
         self._query = line
         self._read = (line, list(res.entradas))
         self._find()
+
+    @staticmethod
+    def _format_ocr_note(res) -> str:
+        if res.confianza_media < 85.0 or res.palabras_baja_confianza:
+            extra = f" · revisa: {', '.join(res.palabras_baja_confianza[:5])}" if res.palabras_baja_confianza else ""
+            return f"OCR ({res.confianza_media:.0f} %, {res.estrategia}){extra}"
+        return ""
 
     @Slot()
     def fromClipboard(self) -> None:  # noqa: N802
@@ -167,6 +181,7 @@ class PaletteBridge(Bridge):
             self._show(exc)
             return
         line = " ".join(res.texto.split())[:200]
+        self._ocr_note = self._format_ocr_note(res)
         self._query = line
         self._read = (line, list(res.entradas))
         self._find()

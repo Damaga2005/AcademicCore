@@ -70,6 +70,29 @@ class LogicPhotoBridge(Bridge):
         if path:
             self.open(path)
 
+    @Slot()
+    def pasteClipboard(self) -> None:  # noqa: N802
+        """Pega una captura del portapapeles (Win+Shift+S) directamente en el lector de foto digital."""
+        from .qml_clipboard import clipboard_image_png
+
+        raw = clipboard_image_png()
+        if not raw:
+            self._tell("bad", "No hay ninguna imagen en el portapapeles (captura con Win+Shift+S).")
+            return
+        img = QImage.fromData(QByteArray(raw), "PNG")
+        if img.isNull():
+            self._tell("bad", "No se pudo leer la imagen del portapapeles.")
+            return
+        self._load_image(img, raw)
+
+    def _load_image(self, img: QImage, raw: bytes) -> None:
+        self._image, self._data, self._raw = img, raw, raw
+        self._past, self._tool, self._marks = [], "", []
+        self._read, self._text, self._grid, self._means = None, "", [], None
+        self._wrong, self._out, self._asked, self._verdict = "", "", "", None
+        self._tell("info", "Captura pegada desde el portapapeles. Pulsa «Leer» para reconocerla.")
+        self.changed.emit()
+
     @Slot(str)
     def open(self, path: str) -> None:
         file = QUrl(path).toLocalFile() if path.startswith("file:") else path

@@ -51,7 +51,9 @@ GridLayout {
                 width: given.inside
                 spacing: 8
                 AcButton { objectName: "dataImport"; text: "Importar CSV"; onClicked: physdata.browse() }
-                AcButton { objectName: "dataPhoto"; kind: "ghost"; text: "Leerlas de una foto"; onClicked: { mathgraph.show("photo"); maths.show("graph"); nav.go("learn/math") } }
+                AcButton { objectName: "dataTablePhoto"; text: "Tabla desde foto…"; onClicked: physdata.fromPhoto() }
+                AcButton { objectName: "dataTableClip"; kind: "ghost"; text: "Pegar tabla"; onClicked: physdata.fromClipboard() }
+                AcButton { objectName: "dataPhoto"; kind: "ghost"; text: "Desde gráfica"; onClicked: { mathgraph.show("photo"); maths.show("graph"); nav.go("learn/math") } }
             }
             Words { objectName: "dataRead"; width: given.inside; visible: root.v.read !== ""; font.pixelSize: 12; text: root.v.read + "." }
             Words { objectName: "dataTruth"; width: given.inside; visible: root.v.truth !== ""; font.pixelSize: 12; color: Theme.warning_ink; text: "Datos simulados, no medidos: " + root.v.truth + "." }

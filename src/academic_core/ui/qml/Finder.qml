@@ -69,6 +69,7 @@ Popup {
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.hairline }
         }
         AcText { objectName: "paletteError"; visible: finder.errorMessage !== ""; width: parent.width; leftPadding: 16; rightPadding: 16; topPadding: 10; text: finder.errorMessage; font.pixelSize: 13; color: Theme.error_ink; wrapMode: Text.WordWrap }
+        AcText { objectName: "paletteOcrNote"; visible: (finder.ocrNote ?? "") !== ""; width: parent.width; leftPadding: 16; rightPadding: 16; topPadding: 8; text: "⚠ " + (finder.ocrNote ?? ""); font.pixelSize: 12; color: Theme.warning_ink; wrapMode: Text.WordWrap }
         ListView {
             id: list
             objectName: "paletteList"

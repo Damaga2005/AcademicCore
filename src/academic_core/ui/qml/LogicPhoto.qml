@@ -43,6 +43,7 @@ Column {
                 }
                 background: Rectangle { radius: 12; color: drop.containsDrag || zone.hovered ? Theme.accent_soft : Theme.card; border.width: zone.visualFocus || drop.containsDrag ? 2 : 1; border.color: zone.visualFocus || drop.containsDrag || zone.hovered ? Theme.accent : Theme.border_control }
             }
+            AcButton { objectName: "logicPhotoClip"; visible: !root.has; kind: "ghost"; text: "Pegar captura (portapapeles)"; onClicked: logicphoto.pasteClipboard() }
             Item {
                 id: sheet
                 objectName: "logicPhotoSheet"
