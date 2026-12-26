@@ -24,6 +24,14 @@ ApplicationWindow {
             AcSpectrogram { width: 560; height: 220 }
             AcPlot { width: 560; height: 240; Accessible.name: "Gráfica de ejemplo" }
             AcCard {
+                width: 560; title: "Carpetas"
+                Row {
+                    spacing: 16
+                    AcFolderCard { text: "Señales y Sistemas"; note: "3 archivos"; sheets: [{title: "Tema 1. Fourier", kind: "PDF", tone: "pdf"}, {title: "Pizarra", kind: "JPG", tone: "image"}, {title: "Resumen", kind: "DOCX", tone: "text"}] }
+                    AcFolderCard { text: "Cálculo"; note: "Sin archivos" }
+                }
+            }
+            AcCard {
                 width: 440; title: "Botones y selección"
                 Row {
                     spacing: 8

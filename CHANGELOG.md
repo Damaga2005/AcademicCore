@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26 — Carpeta animada, en prueba, en la rama `ui/qml-base`
+
+- Pieza nueva `AcFolderCard.qml`: carpeta de 220 × 160 con hasta cuatro miniaturas que se abren en abanico con el ratón o el foco. Las miniaturas salen de la primera
+  página del PDF o de la foto (`ui/qml_covers.py`); si no hay, una portada con el nombre y el tipo. **Todavía no está en ninguna pantalla de la app**: se ve con
+  `python tools/qml_folder_preview.py` (0, 1 y 4 archivos; admite archivos propios) y en la galería.
+
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
 - El buscador entiende preguntas corrientes de Lógica digital («pasa 0x3F a binario», «−5 en complemento a dos con 8 bits», «¿cuántos chips de 16K × 4…?», «diseña un

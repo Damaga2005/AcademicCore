@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: MIT
+"""AcFolderCard en su pantalla de prueba (0, 1 y 4 archivos): el abanico, sin animaciones, los colores que llevan texto, y las miniaturas."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPoint, QPointF, Qt, qInstallMessageHandler  # noqa: E402
+from PySide6.QtGui import QImage, QPainter, QPdfWriter  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from test_theme_contrast import ratio  # noqa: E402
+
+from academic_core.ui import qml_base, theme  # noqa: E402
+from academic_core.ui.qml_covers import SIZE, cover  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import qml_folder_preview as P  # noqa: E402
+
+OPEN = [-8, -2.67, 2.67, 8]
+
+
+@pytest.fixture
+def preview(qapp):
+    messages, made = [], []
+    previous = qInstallMessageHandler(lambda _t, _c, m: messages.append(m))
+
+    def build(mode="light", contrast="normal"):
+        widget = P.build(mode, [], contrast)
+        widget.show()
+        QTest.qWait(60)
+        made.append(widget)
+        return widget, P.cards(widget)
+    yield build
+    problems = [m for m in messages if ".qml" in m]
+    for widget in made:
+        widget.close()
+    qInstallMessageHandler(previous)
+    assert not problems, problems[:5]
+
+
+def _walk(item):
+    for child in item.childItems():
+        yield child
+        yield from _walk(child)
+
+
+def _sheets(card):
+    return [i for i in _walk(card) if i.objectName() == "folderSheet"]
+
+
+def _turns(card):
+    return [round(i.rotation(), 2) for i in _sheets(card)]
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+@pytest.mark.parametrize("contrast", ["normal", "high"])
+def test_none_one_and_four(preview, mode, contrast):
+    _widget, cards = preview(mode, contrast)
+    assert [len(_sheets(c)) for c in cards] == [0, 1, 4]
+    assert {(c.width(), c.height() - c.property("head")) for c in cards} == {(220, 160)}
+    assert next(i for i in _walk(cards[0]) if i.objectName() == "folderEmpty").isVisible()
+
+
+def test_the_mouse_opens_the_fan_and_leaving_closes_it(preview):
+    widget, cards = preview()
+    P.point(widget, QPoint(4, 4))
+    QTest.qWait(300)
+    card = cards[2]
+    assert _turns(card) == [0, 0, 0, 0] and all(i.y() > 0 for i in _sheets(card))
+    P.point(widget, card.mapToScene(QPointF(110, 150)).toPoint())
+    QTest.qWait(400)
+    assert _turns(card) == OPEN and all(i.y() < 0 for i in _sheets(card)) and _turns(cards[1]) == [0]
+    P.point(widget, QPoint(4, 4))
+    QTest.qWait(400)
+    assert _turns(card) == [0, 0, 0, 0]
+
+
+@pytest.mark.parametrize("opened", [False, True])
+def test_no_sheet_comes_out_below(preview, opened):
+    _widget, cards = preview()
+    if opened:
+        cards[2].forceActiveFocus(Qt.TabFocusReason)
+        QTest.qWait(400)
+    for i in _sheets(cards[2]):
+        assert max(i.mapToItem(cards[2], QPointF(x, i.height())).y() for x in (0, i.width())) < cards[2].height()
+
+
+def test_with_the_keyboard_and_without_motion(preview):
+    widget, cards = preview()
+    qml_base.apply_theme("light", animated=False)
+    heard = []
+    cards[2].clicked.connect(lambda: heard.append(1))
+    cards[2].forceActiveFocus(Qt.TabFocusReason)
+    assert _turns(cards[2]) == OPEN                                   # al momento
+    widget.activateWindow()
+    QTest.keyClick(widget, Qt.Key_Return)
+    QTest.keyClick(widget, Qt.Key_Space)
+    assert heard == [1, 1]
+    qml_base.apply_theme("light")
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+@pytest.mark.parametrize("contrast", ["normal", "high"])
+def test_every_text_can_be_read(mode, contrast):
+    t = theme.tokens_qml(mode, contrast)
+    pairs = [(t.ink, t.card), (t.secondary, t.card)] + [(getattr(t, f"{s}_bg"), getattr(t, f"{s}_ink")) for s in ("error", "success", "info", "idle")]
+    assert min(ratio(a, b) for a, b in pairs) >= 4.5
+
+
+def _page(draw) -> bytes:
+    data = QByteArray()
+    buffer = QBuffer(data)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    pdf = QPdfWriter(buffer)
+    p = QPainter(pdf)
+    draw(p)
+    p.end()
+    buffer.close()
+    return bytes(data)
+
+
+def test_a_real_page_a_blank_one_and_a_damaged_one(qapp):
+    good = cover(P.sample_pdf("Tema", ["uno"], "#2B4C9B"), "a.PDF")
+    assert good.image.size() == SIZE and len(good.colors) == 3
+    assert good.image.pixelColor(0, 0).alpha() == 0 and good.image.pixelColor(SIZE.width() // 2, 20).blue() > 100      # esquina redonda; la banda azul
+    for raw, name in ((_page(lambda p: None), "blanco.pdf"), (b"%PDF-1.4 roto", "roto.pdf"), (b"", "vacio.png"), (b"hola", "a.txt")):
+        assert cover(raw, name).image.isNull(), name                    # y entonces se pinta una portada con su nombre
+
+
+def test_a_tall_or_tiny_picture_fills_the_sheet(qapp):
+    for w, h in ((40, 900), (900, 40), (3, 3)):
+        image = QImage(w, h, QImage.Format.Format_RGB32)
+        for x in range(w):
+            for y in range(h):
+                image.setPixel(x, y, 0xFF2040 if (x + y) % 2 else 0x20FF40)
+        data = QByteArray()
+        buffer = QBuffer(data)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        image.save(buffer, "PNG")
+        made = cover(bytes(data), "a.png")
+        assert made.image.isNull() or made.image.size() == SIZE
