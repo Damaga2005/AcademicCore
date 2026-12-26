@@ -78,8 +78,13 @@ from PySide6.QtWidgets import QApplication
 from academic_core.ui import startup
 startup.mark_seen(QSettings(startup.ORG, startup.APP))
 def leave(*_):
-    print("|".join(sorted(f"{type(w).__name__}:{w.windowTitle()}" for w in QApplication.topLevelWidgets() if w.isVisible())))
+    from PySide6.QtGui import QGuiApplication
+    shown = [f"{type(w).__name__}:{w.windowTitle()}" for w in QApplication.topLevelWidgets() if w.isVisible()]
+    shown += [f"{type(w).__name__}:{w.title()}" for w in QGuiApplication.topLevelWindows() if w.isVisible() and not hasattr(w, "windowTitle") or (w.isVisible() and type(w).__name__ == "ShellView")]
+    print("|".join(sorted(set(shown))))
     QApplication.closeAllWindows()
+    for w in QGuiApplication.topLevelWindows():
+        w.close()
     return 0
 QApplication.exec = leave
 from academic_core.app import main
@@ -87,7 +92,7 @@ sys.exit(main(sys.argv[1:]))
 """
 
 
-@pytest.mark.parametrize("options, shown", [(["--qml"], "QQuickWidget:Inicio — AcademicCore"), ([], "AcademicMainWindow:")])
+@pytest.mark.parametrize("options, shown", [(["--qml"], "ShellView:Inicio — AcademicCore"), ([], "AcademicMainWindow:")])
 def test_the_program_opens_the_one_asked_for(tmp_path, options, shown):
     env = {**os.environ, "ACORE_DATA_DIR": str(tmp_path / "db"), "HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "cfg"),
            "TMPDIR": str(tmp_path), "PYTHONIOENCODING": "utf-8", "QT_QPA_PLATFORM": "offscreen"}

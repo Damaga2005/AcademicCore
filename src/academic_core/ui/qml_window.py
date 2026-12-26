@@ -39,7 +39,7 @@ def open_window(core):
     except ImportError as exc:
         raise WindowError(f"Falta un componente: {exc.name or exc}") from exc
     nav = qml_nav.Nav(core=core)
-    window = qml_nav.create_shell(nav, mode="saved")
+    window = qml_nav.create_view(nav, mode="saved")
     if window.errors():
         reasons = "\n".join(e.toString() for e in window.errors()[:3])
         window.deleteLater()

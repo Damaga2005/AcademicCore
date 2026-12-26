@@ -102,14 +102,19 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     profile.mark("main_window")
     instance.activated.connect(lambda: windows.bring_to_front(win))
+    from PySide6.QtWidgets import QWidget
+    parent_widget = win if isinstance(win, QWidget) else None
     if is_first_run(QSettings(ORG, APP)):
-        FirstRunDialog(QSettings(ORG, APP), win).exec()
+        FirstRunDialog(QSettings(ORG, APP), parent_widget).exec()
         profile.mark("first_run")
     win.show()
-    splash.finish(win)
+    if parent_widget is not None:
+        splash.finish(parent_widget)
+    else:
+        splash.close()
     if restored:
         from PySide6.QtWidgets import QMessageBox
-        QMessageBox.information(win, "AcademicCore", f"Copia recuperada. Lo que había está en la carpeta «{restored}», dentro de la carpeta de datos.")
+        QMessageBox.information(parent_widget, "AcademicCore", f"Copia recuperada. Lo que había está en la carpeta «{restored}», dentro de la carpeta de datos.")
     profile.mark("ventana_visible")
     profile.report()
     code = app.exec()

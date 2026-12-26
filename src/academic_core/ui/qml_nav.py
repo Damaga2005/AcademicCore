@@ -4,7 +4,8 @@
 from __future__ import annotations
 
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QByteArray, QObject, QUrl, Signal, Slot
+from PySide6.QtQuick import QQuickView
 from PySide6.QtQuickWidgets import QQuickWidget
 
 from academic_core.application import engine_run, home
@@ -467,13 +468,40 @@ class Nav(QObject):
             self.changed.emit()
 
 
-def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
-                 vision: str = "normal") -> QQuickWidget:
-    """El marco montado en un QQuickWidget, como irán las pantallas durante la migración.
+class ShellView(QQuickView):
+    """Ventana QML nativa (renderizado Direct3D/RHI directo, sin doble pintado de QQuickWidget)."""
 
-    Con ``mode="saved"``, el aspecto elegido en Ajustes."""
-    widget = QQuickWidget()
-    widget.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
+    def windowTitle(self) -> str:  # noqa: N802 — compatibilidad con QWidget
+        return self.title()
+
+    def setWindowTitle(self, text: str) -> None:  # noqa: N802
+        self.setTitle(text)
+
+    def windowIcon(self):  # noqa: N802
+        return self.icon()
+
+    def setWindowIcon(self, icon) -> None:  # noqa: N802
+        self.setIcon(icon)
+
+    def saveGeometry(self) -> QByteArray:  # noqa: N802
+        import json
+        g = self.geometry()
+        return QByteArray(json.dumps([g.x(), g.y(), g.width(), g.height()]).encode("utf-8"))
+
+    def restoreGeometry(self, raw) -> bool:  # noqa: N802
+        import json
+        try:
+            data = bytes(raw) if isinstance(raw, QByteArray) else raw
+            x, y, w, h = json.loads(data.decode("utf-8"))
+            self.setGeometry(int(x), int(y), int(w), int(h))
+            return True
+        except Exception:
+            return False
+
+
+def _wire_shell(widget, nav: Nav, mode: str = "light", contrast: str = "normal",
+                vision: str = "normal") -> None:
+    """Registra tema, puentes y proveedores de imágenes en un QQuickWidget o QQuickView."""
     qml_base.install(widget.engine(), mode, contrast, vision)
     nav.setParent(widget)
     widget.rootContext().setContextProperty("nav", nav)
@@ -590,4 +618,21 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("notes", NotesBridge(nav, desk, {name: context(name) for name in NotesBridge.SOURCES}, widget))
     widget.rootContext().setContextProperty("films", FilmsBridge(nav, {name: context(name) for name in FILMS}, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))
+
+
+def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
+                 vision: str = "normal") -> QQuickWidget:
+    """El marco montado en un QQuickWidget (usado por las pruebas y durante la migración)."""
+    widget = QQuickWidget()
+    widget.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
+    _wire_shell(widget, nav, mode, contrast, vision)
     return widget
+
+
+def create_view(nav: Nav, mode: str = "light", contrast: str = "normal",
+                vision: str = "normal") -> ShellView:
+    """El marco montado en una ventana QML nativa (QQuickView) para máximo rendimiento en escritorio."""
+    view = ShellView()
+    view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+    _wire_shell(view, nav, mode, contrast, vision)
+    return view

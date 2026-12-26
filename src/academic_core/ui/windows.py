@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QSize, Signal
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
@@ -42,10 +42,10 @@ def fit_to_screen(win, width: int = 1250, height: int = 780, min_w: int = 900, m
     screen = win.screen() or QGuiApplication.primaryScreen()
     area = screen.availableGeometry() if screen is not None else None
     if area is None:
-        win.setMinimumSize(min_w, min_h)
+        win.setMinimumSize(QSize(min_w, min_h))
         win.resize(width, height)
         return
-    win.setMinimumSize(min(min_w, area.width()), min(min_h, area.height()))
+    win.setMinimumSize(QSize(min(min_w, area.width()), min(min_h, area.height())))
     win.resize(min(width, area.width()), min(height, area.height()))
 
 
@@ -91,8 +91,16 @@ class SingleInstance(QObject):
 
 def bring_to_front(win) -> None:
     """Restore from minimized and raise; the Windows foreground rules may only flash the taskbar."""
-    if win.isMinimized():
-        win.showNormal()
+    if hasattr(win, "isMinimized"):
+        if win.isMinimized():
+            win.showNormal()
+    elif hasattr(win, "windowStates"):
+        from PySide6.QtCore import Qt
+        if win.windowStates() & Qt.WindowState.WindowMinimized:
+            win.showNormal()
     win.show()
     win.raise_()
-    win.activateWindow()
+    if hasattr(win, "activateWindow"):
+        win.activateWindow()
+    elif hasattr(win, "requestActivate"):
+        win.requestActivate()
