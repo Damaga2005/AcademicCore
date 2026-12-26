@@ -55,6 +55,10 @@
   que se ha leído entero, y lo que se llama como lo escrito va delante (`tests/test_qml_palette.py`). También una función lógica (`F = A·B + A'·C`, `Σm(1,3,5)`),
   un sistema `y[n] = …` o `H(z) = …`, una convolución o correlación, una DFT, una transformada de Fourier y `G(s) = …`, cada una en su laboratorio (`statement_labs.py`).
 - Matemáticas y Física, cuando no entienden lo escrito porque es de otro laboratorio, dicen cuál es y lo abren allí.
+- Física: «2 horas y media» se leía como 2 horas, «1:30 h» como 30 horas, y al volumen de una esfera se contestaba con su capacidad eléctrica; corregido
+  (`whole_amounts`, `tests/test_statement_whole_amounts.py`). Se encontró comparando lo que contestan Física y Matemáticas a los mismos enunciados.
+- Matemáticas: cajas y litros, hipotenusa contada, horas de salida y llegada, y millas, pies, pulgadas, nudos, libras, atm, mmHg, bar, kWh, CV y kelvin
+  (`tests/test_math_phrases_boxes_and_timetables.py`, a mano).
 - Circuitos contados con palabras: ramas en paralelo («la primera tiene 4 Ω y 8 Ω en serie y la segunda 12 Ω»), pilas iguales en serie «la corriente total es de 4 A», «dos de ellas en paralelo
   y la tercera en serie» y «en paralelo con R2 se conecta una carga». Dos lecturas falsas corregidas: una reactancia o impedancia en ohmios se tomaba por resistencia, y la
   penúltima frase salía como las tres en paralelo.

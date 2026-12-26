@@ -14,7 +14,7 @@ from functools import lru_cache
 
 from academic_core.application.physics_terms import term
 from academic_core.application.physics_titles import TITLES
-from academic_core.application.statement_text import bare_statement
+from academic_core.application.statement_text import bare_statement, whole_amounts
 from academic_core.domain.circuits.physics.unidades import convertir, convertir_salto, parse_unidad
 from academic_core.domain.circuits.physics.variantes import VARIANTES, casos, datos
 
@@ -629,7 +629,7 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
 
     if not text.strip():
         return []
-    text = degrees(bare_statement(re.sub(r"\s+", " ", text)))
+    text = degrees(whole_amounts(bare_statement(re.sub(r"\s+", " ", text))))
     scored = []
     for (op, case), (score, why) in _scores(text).items():
         case = case or (casos(op)[0][0] if casos(op) else "")
@@ -653,6 +653,8 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
             out.append(r)
     if topic := by_topic(text):                             # va delante salvo que lo primero ya conteste lo mismo
         out.insert(1 if out and answers(out[0], topic) else 0, topic)
+    if not re.search(r"capacidad|condensador|carga|potencial|electri|faradi|tension|\bv\b", fold(text)):       # «volumen de una esfera de 3 cm» no pide su capacidad eléctrica
+        out = [r for r in out if r.op != "capacitat_geometries_fonamentals"]
     if re.search(r"\bse descarg", fold(text)):              # un condensador que se vacía no se está cargando
         out = [r for r in out if r.case != "carrega"]
     from academic_core.application.physics_networks import only_what_it_is

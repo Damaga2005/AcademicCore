@@ -12,6 +12,7 @@ from academic_core.application import physics_catalog as K
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
 from academic_core.application.physics_networks import is_circuit
+from academic_core.application.statement_text import whole_amounts
 from academic_core.application.statement_where import elsewhere
 from academic_core.application.physics_asked_unit import asked_unit, in_unit
 from academic_core.application.physics_charts import Chart
@@ -260,7 +261,7 @@ class PhysicsBridge(_Saved):
                 self._typed = ""
             self.guessed.emit()
             self._next_unit = asked_unit(self._parts[self._part].text if self._parts else said)
-            self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
+            self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said or t.text in whole_amounts(said) else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
 
     @Slot()
     def forget(self) -> None:

@@ -347,7 +347,7 @@ _MELTING = re.compile(r"(\bhielo\b[^.°@]{0,30}?),? a 0 ?°C\b", re.IGNORECASE)
 #: «0,6 g por metro» es 0,6 g/m
 _PER_METRE = re.compile(rf"\b({_NUM} ?(?:g|kg|N|Ω|V)) por metro\b(?! cuadrado| cúbico| cubico)")
 #: «medio litro», «media hora»: no «un punto medio»
-_HALF = re.compile(r"\bmedi[oa] (litro|kilo|kilogramo|metro|kilómetro|kilometro|minuto|segundo|hora|tonelada|mol)\b", re.IGNORECASE)
+_HALF = re.compile(r"\bmedi[oa] (litro|kilo|kilogramo|metro|kilómetro|kilometro|minuto|segundo|hora|día|tonelada|mol)\b", re.IGNORECASE)
 #: «3 pisos de 3 m» son 9 m, y «50 personas de 70 kg», 3500 kg
 _FLOORS = re.compile(rf"\b(\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez) (pisos|plantas|escalones|pelda[nñ]os|personas|cajas|sacos|ladrillos|pasajeros)((?: [a-zñáéíóú]+)?) de ({_NUM}) (cm|m|kg|g|metros|kilos|gramos)\b(?: cada un[oa])?", re.IGNORECASE)
 #: «contra otra igual»: la masa es la misma

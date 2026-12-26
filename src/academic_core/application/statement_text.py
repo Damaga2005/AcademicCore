@@ -72,4 +72,35 @@ def decimal_commas(text: str) -> str:
     return (_LISTED if chances else _LIST).sub(lambda m: re.sub(r"(?<=\d),(?=\d)", ".", m[0]), text)
 
 
-__all__ = ["bare_statement", "decimal_commas"]
+_SMALL = {"un": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10}
+_COUNTED = r"(?<![\w.,])(?:(?P<n>\d+|" + "|".join(_SMALL) + r") )?"
+_AND_HALF = re.compile(rf"(?i){_COUNTED}(?P<u>horas?|h|minutos?|min|segundos?|días?|dias?|años?|kilos?|kilogramos?|litros?|metros?|kilómetros?|kilometros?|toneladas?|vueltas?) y (?P<p>medi[oa]|(?:un )?cuarto|tres cuartos)\b(?! de\b)")
+_QUARTERS = re.compile(r"(?i)\b(?P<k>un|tres) cuartos? de (?P<u>hora|litro|kilo)\b")
+_CLOCK = re.compile(r"(?i)(?<!\blas )(?<!\bla )(?<![\d:.,])(\d{1,2}):([0-5]\d)(?::([0-5]\d))? ?(h(?:oras?)?|min(?:utos?)?)\b")
+_MINUTES = r"min(?:utos?)?"
+_SECONDS = r"s(?:egundos?|eg)?"
+_PIECES = re.compile(rf"(?i)(?<![\w.,])(?:(\d{{1,3}}) ?h(?:oras?)? (?:y )?)?(\d{{1,3}}) ?{_MINUTES} (?:y )?(\d{{1,2}}) ?{_SECONDS}\b(?!/)|(?<![\w.,])(\d{{1,3}}) ?h(?:oras?)? (?:y )?(\d{{1,2}}) ?{_MINUTES}\b(?!/)")
+
+
+def whole_amounts(text: str) -> str:
+    """Una cantidad dicha en trozos, en uno solo: «2 horas y media» → «2,5 horas», «3 min 26 s» → «206 s», «1:30 h» → «90 min»."""
+    def half(m: re.Match) -> str:
+        n = _SMALL.get((m["n"] or "un").lower()) or int(m["n"])
+        part = 0.5 if m["p"].lower().startswith("medi") else 0.75 if m["p"].lower().startswith("tres") else 0.25
+        return f"{n + part:g}".replace(".", ",") + f" {m['u']}"
+
+    def clock(m: re.Match) -> str:
+        a, b, c = int(m[1]), int(m[2]), m[3]
+        if m[4].lower().startswith("h"):
+            return f"{a * 3600 + b * 60 + int(c)} s" if c else f"{a * 60 + b} min"
+        return m[0] if c else f"{a * 60 + b} s"
+
+    def pieces(m: re.Match) -> str:
+        if m[4]:
+            return f"{int(m[4]) * 60 + int(m[5])} min" if int(m[5]) < 60 else m[0]
+        return f"{int(m[1] or 0) * 3600 + int(m[2]) * 60 + int(m[3])} s" if int(m[3]) < 60 else m[0]
+    text = _QUARTERS.sub(lambda m: (f"{15 if m['k'].lower() == 'un' else 45} min" if m["u"].lower() == "hora" else f"{0.25 if m['k'].lower() == 'un' else 0.75} {m['u']}".replace(".", ",")), text)
+    return _PIECES.sub(pieces, _CLOCK.sub(clock, _AND_HALF.sub(half, text)))
+
+
+__all__ = ["bare_statement", "decimal_commas", "whole_amounts"]

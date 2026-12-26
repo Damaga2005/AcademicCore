@@ -31,6 +31,16 @@ def _table() -> dict[str, tuple[Fraction, dict[str, int]]]:
     for p, word in (("m", "mili"), ("u", "micro"), ("n", "nano")):
         out[f"{p}s"] = out[f"{word}segundo"] = (_PREFIX[p][0], {"T": 1})
     out["micra"] = out["um"]
+    exact = Fraction
+    out |= dict.fromkeys(("pulgada", "in"), (exact("0.0254"), {"L": 1})) | {"pie": (exact("0.3048"), {"L": 1}), "yarda": (exact("0.9144"), {"L": 1}), "milla": (exact("1609.344"), {"L": 1}),
+                                                                             "milla nautica": (Fraction(1852), {"L": 1}), "nudo": (Fraction(1852, 3600), {"L": 1, "T": -1}), "libra": (exact("453.59237"), {"M": 1}), "onza": (exact("28.349523125"), {"M": 1})}
+    # en gramos, metros y segundos: un newton son 1000 g·m/s². «MPa» y «mPa» aquí se escriben igual, y no se adivina cuál es
+    force, press, energy, power = {"M": 1, "L": 1, "T": -2}, {"M": 1, "L": -1, "T": -2}, {"M": 1, "L": 2, "T": -2}, {"M": 1, "L": 2, "T": -3}
+    for names, k, dim in ((("newton", "n"), 1, force), (("kilonewton", "kn"), 1000, force), (("dina",), exact("0.00001"), force), (("pa", "pascal", "pascale"), 1, press), (("hpa", "hectopascal", "mbar", "milibar"), 100, press),
+                          (("kpa", "kilopascal", "kilopascale"), 1000, press), (("bar", "bare"), 100000, press), (("atm", "atmosfera"), 101325, press), (("mmhg", "torr"), Fraction(101325, 760), press),
+                          (("j", "julio"), 1, energy), (("kj", "kilojulio"), 1000, energy), (("wh", "vatio hora"), 3600, energy), (("kwh", "kilovatio hora"), 3600000, energy),
+                          (("w", "vatio"), 1, power), (("kw", "kilovatio"), 1000, power), (("cv", "caballo", "caballo de vapor"), exact("735.49875"), power)):
+        out |= dict.fromkeys(names, (Fraction(k) * 1000, dim))
     for names, s in ((("s", "segundo"), 1), (("min", "minuto"), 60), (("h", "hora"), 3600), (("dia",), 86400), (("semana",), 604800)):
         out |= dict.fromkeys(names, (Fraction(s), {"T": 1}))
         out |= dict.fromkeys((f"{names[0]}2", f"{names[-1]} cuadrado"), (Fraction(s) ** 2, {"T": 2}))
@@ -67,7 +77,7 @@ def _by(k: Fraction) -> str:
 def _change(g: dict) -> list[Guess]:
     """Una o varias cantidades de lo mismo, sumadas en la unidad que se pide."""
     to = _unit(g["to"])
-    pieces = [m for m in re.split(r"\s*(?:,|\sy)?\s+(?=\d)", g["q"].strip()) if m]
+    pieces = [m for m in re.split(r"\s*(?:,|\sy)?\s+(?=\d)", re.sub(r"^una? ", "1 ", g["q"].strip())) if m]
     if to is None or not pieces:
         return []
     terms, rates = [], []
@@ -111,8 +121,8 @@ def _weekday(g: dict) -> list[Guess]:
 
 _U = r"[a-zµμ²³0-9^/ ]*?[a-z²³](?:\^?[23])?"
 RULES = (
-    (rf"(?:pasa(?:r)? |convierte |convertir |expresa |cuanto (?:es|son) )?(?P<q>{_N} ?{_U}(?:(?:,| y)? {_N} ?{_U})*) (?:a|en) (?P<to>{_U})\??", _change),
-    (rf"cuant[oa]s (?P<to>{_U}) (?:son|hay en|es|tienen|equivalen a|dura[n]?) (?P<q>{_N} ?{_U}(?:(?:,| y)? {_N} ?{_U})*)\??", _change),
+    (rf"(?:pasa(?:r)? |convierte |convertir |expresa |cuanto (?:es|son) |cuantos? (?:es|son) )?(?P<q>(?:{_N} ?|una? ){_U}(?:(?:,| y)? {_N} ?{_U})*) (?:a|en) (?P<to>{_U})\??", _change),
+    (rf"cuant[oa]s (?P<to>{_U}) (?:son|hay en|es|tienen|equivalen a|dura[n]?) (?P<q>(?:{_N} ?|una? ){_U}(?:(?:,| y)? {_N} ?{_U})*)\??", _change),
     (rf"(?:en un (?:mapa|plano) (?:a|de) |a )?escala (?:de )?1 ?: ?(?P<s>\d[\d. ]*)[.,;]?,? (?:si (?:dos \w+ (?:estan|distan) )?a? ?)?(?P<n>{_N}) ?(?P<u>[a-z]+)(?: (?:en|del|sobre) el (?:mapa|plano))?[.,;]? ¿?(?:cuant[oa]s (?P<to>[a-z]+) son(?: en la realidad)?)\??", _scale),
     (r"(?:que |el )?angulo (?:que )?(?:forman |hay |entre |hay entre )(?:las )?(?:agujas|manecillas)(?: del? (?:un )?reloj)? a las? (?P<h>\d{1,2})(?::(?P<m>\d{2})| en punto)?\??", _clock),
     (rf"(?:si )?(?:hoy es (?P<d>{_DAYS}),? ¿?que dia (?:de la semana )?(?:sera|es) dentro de (?P<n>\d+) dias)\??", _weekday),
