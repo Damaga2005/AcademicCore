@@ -67,6 +67,7 @@ a = Analysis(
     # collect_submodules: textos_digital, math_lab y aero_panel importan por nombre.
     hiddenimports=["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets",
                    "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickControls2",
+                   "PySide6.QtQuickWidgets", "numpy",
                    *collect_submodules("academic_core"), *pdfium_hidden],
     hookspath=[],
     hooksconfig={},
@@ -77,12 +78,32 @@ a = Analysis(
               "kiwisolver", "greenlet"],
     noarchive=False,
 )
+_QML_ESTILOS_NO_USADOS = (
+    "PySide6/qml/QtQuick/Controls/FluentWinUI3/",
+    "PySide6/qml/QtQuick/Controls/Fusion/",
+    "PySide6/qml/QtQuick/Controls/Imagine/",
+    "PySide6/qml/QtQuick/Controls/Material/",
+    "PySide6/qml/QtQuick/Controls/Universal/",
+    "PySide6/qml/QtQuick/Controls/Windows/",
+    "PySide6/qml/QtQuick/Controls/iOS/",
+    "PySide6/qml/QtQuick/Controls/macOS/",
+)
+_QML_RAICES_USADAS = (
+    "PySide6/qml/QtQml/",
+    "PySide6/qml/QtQuick/",
+)
+
+
 def _sobra(destino):
-    """Ficheros de Qt/OpenCV que una app de widgets en es/en no usa."""
+    """Ficheros de Qt/OpenCV que la app (QML + respaldo Widgets, es/en) no usa."""
     d = destino.replace("\\", "/")
     if "/translations/" in d:
         return not re.search(r"(_es|_en)\.qm$|/(es|en-US)\.pak$", d)
-    return ("PySide6/qml/" in d or "opencv_videoio_ffmpeg" in d
+    if "PySide6/qml/" in d:
+        if any(s in d for s in _QML_ESTILOS_NO_USADOS):
+            return True
+        return not any(r in d for r in _QML_RAICES_USADAS)
+    return ("opencv_videoio_ffmpeg" in d
             or (d.startswith("PySide6/resources/") and (".debug." in d or "devtools" in d)))
 
 

@@ -6,7 +6,7 @@ Foto del **2026-12-26**, integrada en `main` (`cf6eef78` tras reaplicar `71ef316
 
 ## 1. Lo primero que hay que saber
 
-1. **La app nueva se abre con `python -m academic_core --qml`** (`ui/qml_window.py`, en `ShellView(QQuickView)` nativa con Direct3D 11). Sin la opción se abre la ventana antigua (Qt Widgets), que sigue siendo la normal hasta cerrar la Fase 1. Ya se ha abierto y probado en Windows real (`test_qml_shell.py`, `test_qml_labs.py` y `test_qml_window.py` en verde en local; falta la pasada completa de los 89 ficheros `test_qml_*.py` en Windows).
+1. **La app nueva es ahora el arranque por defecto (`python -m academic_core`)** (`ui/qml_window.py`, en `ShellView(QQuickView)` nativa con Direct3D 11). La ventana antigua (Qt Widgets) sigue disponible como respaldo con `--widgets` (y `--qml` sigue aceptándose). Ya se ha probado en Windows real; falta aún pasar los 89 ficheros `test_qml_*.py` al completo sin errores y compilar el instalador NSIS en Windows.
 2. **El motor es el de siempre.** Las pantallas usan el motor y la base de datos reales. Los números de la maqueta (`docs/ux/maqueta/proto.html`) son de ejemplo y no se han copiado.
 3. **La CI no ha corrido todavía.** Los flujos de GitHub están bloqueados por facturación de la cuenta y los últimos commits llevan `[skip ci]`. Todo lo probado se ha probado en local.
 4. **Ya está fusionada en `main`** (2026-12-26: reaplicación `9910df34` + merge `cf6eef78` + `1c07b6dc` + mejoras de navegación/rendimiento `4d829a3f`, `ab8abbfe`, `fdfb5d72`).

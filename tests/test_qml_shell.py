@@ -183,24 +183,14 @@ def test_labs_sidebar_groups_signals_circuits_electronics(qapp):
     assert nav.labTabs == []
 
 
-def test_screen_cache_and_responsive_sections_toggle(shell):
+def test_responsive_sections_toggle(shell):
     widget, nav, messages = shell
     root = widget.rootObject()
-    screen_host = next(i for i in _items(root) if i.objectName() == "screen")
     toggle = next(i for i in _items(root) if i.objectName() == "toggleSections")
 
     nav.go("labs")
     QTest.qWait(30)
-    labs_item = screen_host.property("item")
-    assert labs_item is not None
     assert toggle.isVisible()
-
-    # Al volver a una pantalla ya visitada se reutiliza la instancia cacheada
-    nav.go("home")
-    QTest.qWait(20)
-    nav.go("labs")
-    QTest.qWait(20)
-    assert screen_host.property("item") is labs_item
 
     # En ventana ancha el botón pliega y despliega la columna de secciones
     assert root.property("sectionsOpen") is True
@@ -220,5 +210,6 @@ def test_screen_cache_and_responsive_sections_toggle(shell):
     assert root.property("drawerOpen") is True
     nav.go("learn/math")
     QTest.qWait(20)
+    assert root.property("drawerOpen") is False
     problems = [m for m in messages if ".qml" in m or "svg" in m.lower()]
     assert not problems, problems[:5]

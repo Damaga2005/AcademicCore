@@ -305,61 +305,14 @@ Rectangle {
                 now: nav.current
                 onChosen: id => nav.go(id)
             }
-            Item {
-                id: screenHost
+            Loader {
                 objectName: "screen"
                 anchors.top: labTabs.visible ? labTabs.bottom : heading.bottom
                 anchors.topMargin: labTabs.visible ? 12 : (page.ownHeading ? 0 : nav.current === "labs" ? 14 : 12)
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: page.bleeds ? (shell.width < 600 ? -12 : -20) : 0  // se desplaza hasta el borde, como la maqueta
                 width: parent.width
-                // caché LRU de pantallas recientes con ListModel: append no recrea los Loaders existentes
-                ListModel { id: screenCache }
-                readonly property int maxCached: 12
-                property Item item: null
-                function indexOfSource(src) {
-                    for (var i = 0; i < screenCache.count; ++i)
-                        if (screenCache.get(i).src === src) return i
-                    return -1
-                }
-                function ensure(src) {
-                    if (!src) { item = null; return }
-                    if (indexOfSource(src) === -1) {
-                        if (screenCache.count >= maxCached) {
-                            for (var i = 0; i < screenCache.count; ++i) {
-                                if (screenCache.get(i).src !== page.screen) { screenCache.remove(i); break }
-                            }
-                        }
-                        screenCache.append({ src: src })
-                    }
-                    syncActive()
-                }
-                function syncActive() {
-                    var active = null
-                    for (var i = 0; i < screenRepeater.count; ++i) {
-                        var loader = screenRepeater.itemAt(i)
-                        if (loader && loader.sourceName === page.screen) {
-                            active = loader.item
-                            break
-                        }
-                    }
-                    item = active
-                }
-                Component.onCompleted: ensure(page.screen)
-                Connections { target: page; function onScreenChanged() { screenHost.ensure(page.screen) } }
-                Repeater {
-                    id: screenRepeater
-                    model: screenCache
-                    Loader {
-                        required property string src
-                        readonly property string sourceName: src
-                        anchors.fill: parent
-                        visible: sourceName === page.screen
-                        enabled: visible
-                        source: sourceName
-                        onItemChanged: if (sourceName === page.screen) screenHost.item = item
-                    }
-                }
+                source: page.screen
             }
         }
     }

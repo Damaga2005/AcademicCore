@@ -92,7 +92,11 @@ sys.exit(main(sys.argv[1:]))
 """
 
 
-@pytest.mark.parametrize("options, shown", [(["--qml"], "ShellView:Inicio — AcademicCore"), ([], "AcademicMainWindow:")])
+@pytest.mark.parametrize("options, shown", [
+    ([], "ShellView:Inicio — AcademicCore"),
+    (["--qml"], "ShellView:Inicio — AcademicCore"),
+    (["--widgets"], "AcademicMainWindow:"),
+])
 def test_the_program_opens_the_one_asked_for(tmp_path, options, shown):
     env = {**os.environ, "ACORE_DATA_DIR": str(tmp_path / "db"), "HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "cfg"),
            "TMPDIR": str(tmp_path), "PYTHONIOENCODING": "utf-8", "QT_QPA_PLATFORM": "offscreen"}

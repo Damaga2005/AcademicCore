@@ -15,7 +15,7 @@ from academic_core.config import Settings
 
 
 def _open_window(core, new: bool):
-    """La ventana de siempre o, con ``--qml``, la interfaz nueva. ``None`` si la nueva no se puede abrir (ya avisado)."""
+    """La interfaz nueva (por defecto) o, con ``--widgets``, la ventana de siempre. ``None`` si la nueva no se puede abrir (ya avisado)."""
     if not new:
         from academic_core.ui.main_window import AcademicMainWindow
         return AcademicMainWindow(core)
@@ -28,7 +28,7 @@ def _open_window(core, new: bool):
         from academic_core import logging_config
         logging_config.get_logger("academic_core.app").error("la interfaz nueva no se abre: %s", exc)
         QMessageBox.critical(None, "AcademicCore", "No se ha podido abrir la interfaz nueva.\n\n"
-                             f"{exc}\n\nÁbrelo sin «--qml» para usar la ventana de siempre.")
+                             f"{exc}\n\nÁbrelo con «--widgets» para usar la ventana de siempre.")
         return None
 
 
@@ -95,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     core = AcademicApp(settings)
     profile.mark("facade")
-    win = _open_window(core, "--qml" in argv)
+    win = _open_window(core, "--widgets" not in argv)
     if win is None:
         splash.close()
         instance.release()

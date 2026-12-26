@@ -60,3 +60,22 @@ def test_version_propagates_to_windows_version_info():
     assert f"'{__version__}'" in text
     assert (root / "academicore.spec").is_file()
     assert (root / "academicore.ico").is_file()
+
+
+def test_windows_spec_keeps_qml_runtime_and_numpy():
+    import re
+    spec_path = pathlib.Path(__file__).resolve().parents[1] / "packaging" / "windows" / "academicore.spec"
+    text = spec_path.read_text(encoding="utf-8")
+    assert '"numpy"' in text
+    assert '"PySide6.QtQuickWidgets"' in text
+    ns = {"re": re}
+    start = text.index("_QML_ESTILOS_NO_USADOS =")
+    end = text.index("a.datas =", start)
+    exec(text[start:end], ns)
+    sobra = ns["_sobra"]
+    assert not sobra("PySide6/qml/QtQml/qmldir")
+    assert not sobra("PySide6/qml/QtQuick/Controls/Basic/qtquickcontrols2basicstyleplugin.dll")
+    assert not sobra("PySide6/qml/QtQuick/Layouts/qquicklayoutsplugin.dll")
+    assert not sobra("PySide6/qml/QtQuick/Shapes/qmlshapesplugin.dll")
+    assert sobra("PySide6/qml/QtQuick/Controls/Material/qtquickcontrols2materialstyleplugin.dll")
+    assert sobra("PySide6/qml/Qt3D/Core/qmldir")
