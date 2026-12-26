@@ -964,7 +964,7 @@ _PREFIJOS = {"": 1, "p": "1e-12", "n": "1e-9", "u": "1e-6", "µ": "1e-6", "m": "
 def _tiempo(txt: str):
     """«1m», «1 ms», «2.5u», «0.001» → segundos (Fraction)."""
     from fractions import Fraction
-    m = re.fullmatch(r"\s*([0-9]*\.?[0-9]+(?:[eE][+-]?\d+)?)\s*([pnuµmk]?)\s*s?\s*", str(txt))
+    m = re.fullmatch(r"\s*([0-9]*\.?[0-9]+(?:[eE][+-]?\d+)?)\s*([pnuµmk]?)\s*s?\s*", str(txt).replace("\u03bc", "\u00b5"))
     if not m:
         raise EntradaInvalida(f"instante {txt!r}: escribe por ejemplo 1m, 1 ms o 0.001")
     return Fraction(m.group(1)) * Fraction(str(_PREFIJOS[m.group(2)]))

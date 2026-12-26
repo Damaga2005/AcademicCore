@@ -50,7 +50,7 @@ _SIZES = {"WN": "wn", "LN": "ln", "WP": "wp", "LP": "lp"}
 
 def number(text: str, what: str, *, zero: bool = False) -> Fraction:
     try:
-        v = Fraction(_number(re.sub(r"\s*(F/)?[µu]m²?\s*\Z", "", str(text)), what))
+        v = Fraction(_number(re.sub(r"\s*(F/)?[µμu]m²?\s*\Z", "", str(text)), what))
     except RigError as exc:
         raise ValidationError(str(exc)) from None
     if v < 0 or v == 0 and not zero:

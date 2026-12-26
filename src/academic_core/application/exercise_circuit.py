@@ -44,7 +44,7 @@ def _biased(text: str, refs: tuple, nets: tuple) -> Sketch:
 
 def _spice(value: str) -> str:
     """``2.2 Mohm`` → ``2.2meg``; vacío si no es de las unidades que lleva una netlist."""
-    m = _VALUE.fullmatch(value)
+    m = _VALUE.fullmatch(value.replace("\u03bc", "\u00b5"))
     return m[1] + _PREFIX.get(m[2] or "", m[2] or "") if m else ""
 
 

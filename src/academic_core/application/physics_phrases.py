@@ -211,7 +211,7 @@ def _place(rule: Rule, text: str, found: list[D.Amount], asked: list[str], spare
         free = [k for k in fits if k not in out and k not in asked and k not in rule.told]
         if len(twins := [k for k in free if k[-1] in "123" and k not in rule.cues]) == len([k for k in free if k not in rule.cues]) and twins and len({k[:-1] for k in twins}) == 1:
             out[twins[0]] = (i, fits[twins[0]])              # m₁ y m₂, en el orden en que se cuentan
-            if len(twins) == 2 and re.search(rf"\b(?:dos|ambas|ambos|cada un[oa]|iguales)\b.{{0,40}}{_MARK}", _marked(text, found, i)) and sum(twins[0] in f for _n, f in rest) == 1:
+            if len(twins) == 2 and re.search(rf"\b(?:dos|ambas|ambos|cada un[oa]|iguales)\b[^.:;]{{0,40}}{_MARK}", _marked(text, found, i)) and not any(k == twins[1] and re.search(p, D.fold(text)) for p, k, *_ in rule.given) and sum(twins[0] in f for _n, f in rest) == 1:
                 out[twins[1]] = (i, fits[twins[1]])          # «dos masas de 1000 kg»
             continue
         plain = [k for k in free if k not in rule.cues]     # las que llevan palabras propias no se suponen
@@ -429,6 +429,10 @@ def _turning(turns: str, time: str, unit: str, asks_frequency: bool) -> str:
     return f"gira a {each:.12g} vueltas por segundo".replace(".", ",")
 
 
+#: «un suelo con μ = 0,3»: sin unidad y menor que 2, es el del rozamiento (la masa por metro y la permeabilidad llevan unidad)
+_MU = re.compile(r"(?:(?<!coeficiente de rozamiento )(?<!rozamiento ))(?<![\w·*/])[\u03bc\u00b5](?:_?[cde]|ₖ|ₑ)?\s?=\s?([01](?:[.,]\d+)?)(?![\d.,]*\s?(?:[·*x×]|kg|g/|T|H|N|m\b|%|e-))")
+
+
 def _listed(text: str) -> str:
     """Una tabla en una línea, «Tiempo (h): 4, 16», con la unidad en cada número: «Tiempo: 4 h y 16 h»."""
     text = re.sub(r"\b([A-Za-z])_\d{2,}[-\w]*(?=\s*=)", r"\1", text)                      # «M_222-Rn = 222 u»: el primer 222 es del nombre
@@ -440,6 +444,7 @@ def _listed(text: str) -> str:
         text = me.sub(it, text)
     text = re.sub(rf"({_NUM}) ?(?:rev/s|rps|r\.p\.s\.?)(?!\w|²|\^)", r"\1 vueltas por segundo", text)
     text = re.sub(rf"\bde 0 (a|hasta) ({_NUM}) vueltas por segundo", r"de 0 vueltas por segundo \1 \2 vueltas por segundo", text)
+    text = _MU.sub(r"coeficiente de rozamiento \1", text)
     if not re.search(_NOT_STEADY, D.fold(text)):
         often = "frecuencia" in D.fold(text)
         text = _IN_TURNS.sub(lambda m: _turning(m[3], m[1], m[2], often), _TURNS_IN.sub(lambda m: _turning(m[1], m[2], m[3], often), text))

@@ -60,7 +60,7 @@ _PREF = {"k": Decimal("1e3"), "m": Decimal("1e-3"), "u": Decimal("1e-6"), "µ": 
 
 def _kfac(txt, que: str) -> Decimal:
     """Transconductancia en A/V²: número plano, con prefijo SI opcional («0.5m») y/o «A/V2»."""
-    t = re.sub(r"A/V(²|\^?2)", "", str(txt)).replace(" ", "")
+    t = re.sub(r"A/V(²|\^?2)", "", str(txt)).replace(" ", "").replace("\u03bc", "\u00b5")
     f = Decimal(1)
     if t and t[-1] in _PREF:
         f, t = _PREF[t[-1]], t[:-1]

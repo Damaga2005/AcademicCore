@@ -181,7 +181,7 @@ def calc_hall(i: str, b: str, t: str, vh: str, rho: str | None = None, w: str | 
     calc = CALC["CI-CALC-hall"]
     I = _q(i, "A", "I")
     B = _leer(b, "induccion", "B")
-    Th = _leer(t, "longitud", "t") if re.search(r"[a-zA-Zµ]", str(t)) else _q(t, "m", "t")
+    Th = _leer(t, "longitud", "t") if re.search(r"[a-zA-Zµμ]", str(t)) else _q(t, "m", "t")
     VH = _q(vh, "V", "VH")
     if I == 0 or B == 0 or Th <= 0:
         raise EntradaInvalida("I ≠ 0, B ≠ 0 y espesor t > 0")
@@ -215,7 +215,7 @@ def calc_hall(i: str, b: str, t: str, vh: str, rho: str | None = None, w: str | 
         ok = _cerca(vh_rec, VH)
         det = "V_H reconstruida desde la densidad coincide"
         if w is not None:
-            W = _leer(w, "longitud", "w") if re.search(r"[a-zA-Zµ]", str(w)) else _q(w, "m", "w")
+            W = _leer(w, "longitud", "w") if re.search(r"[a-zA-Zµμ]", str(w)) else _q(w, "m", "w")
             if W <= 0:
                 raise EntradaInvalida("w > 0")
             v_d = I / (Q_C * dens * W * Th)               # velocidad de arrastre
@@ -269,7 +269,7 @@ def calc_difusion_minoritarios(d: str, tau: str, delta0: str, x: list, modo: str
     D_ = _leer(d, "difusividad", "D")
     Tau = _q(tau, "s", "τ")
     D0 = _leer(delta0, "concentracion", "Δn(0)")
-    xs = [_leer(v, "longitud", "x") if re.search(r"[a-zA-Zµ]", str(v)) else _q(v, "m", "x") for v in x]
+    xs = [_leer(v, "longitud", "x") if re.search(r"[a-zA-Zµμ]", str(v)) else _q(v, "m", "x") for v in x]
     md = modo.strip().lower()
     if md not in ("largo", "corto"):
         raise EntradaInvalida("modo: largo o corto")

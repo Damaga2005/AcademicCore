@@ -24,6 +24,7 @@ from academic_core.application.math_phrases_physics import physics
 from academic_core.application.math_phrases_subspaces import subspaces
 from academic_core.application.math_phrases_chance_in_short import bayes_symbols, chance_in_short
 from academic_core.application.math_phrases_classic_problems import classic_problems
+from academic_core.application.math_phrases_class_problems import class_problems
 from academic_core.application.math_phrases_comparing_groups import comparing_groups
 from academic_core.application.math_phrases_daily_measures import daily_measures
 from academic_core.application.math_phrases_draws_and_tests import draws_and_tests
@@ -417,7 +418,7 @@ def _asked_first(found: list[Guess], low: str) -> list[Guess]:
         missing = [k for k in "abc" if k not in e]
         what = "área" if re.search(r"\b(?:area|superficie)\b", low) and "perimetro" not in low else missing[0] if len(missing) == 1 and re.search(r"\b(?:tercer|otro) lado\b|cuanto mide el lado", low) else ""
     elif found[0].op == "discreta" and e.get("calculo") == "progresion":
-        total, nth = re.search(r"\bsuma\b", low), re.search(r"\btermino (?:numero )?\d|\d ?º? termino\b", low)
+        total, nth = re.search(r"\bsuma\b", low), re.search(r"\btermino (?:numero )?\d|\d ?º? termino\b|\ba_?\{?\d+\}?(?! ?=|\d)", low)
         what = "Suma" if total and not nth else f"Término {e.get('n')}" if nth and not total and e.get("n") else ""
     return [replace(found[0], entry={**e, "pide": what}), *found[1:]] if what else found
 
@@ -457,7 +458,7 @@ def _detect_all(text: str) -> list[Guess]:
     elif pairs := two_variables(text):
         found = pairs
     elif not found:
-        found = grouped_data(text) or draws_and_tests(text) or savings_and_loans(text) or told_first(text) or two_prices(text) or daily_measures(text)
+        found = grouped_data(text) or draws_and_tests(text) or savings_and_loans(text) or told_first(text) or two_prices(text) or daily_measures(text) or class_problems(text)
     if found and _PART.match(found[0].why):
         return found
     each = [(p.label, detect(p.text)) for p in parts(text)]      # cada apartado aparte: que uno no se entienda no esconde los demás

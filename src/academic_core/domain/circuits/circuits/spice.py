@@ -104,7 +104,7 @@ def _valor_spice(texto: str, unidad: str) -> Quantity:
     si mide otra cosa, se rechaza. La K de kelvin no pinta nada aquí.
     """
     import re
-    t = texto.strip().replace("Ω", "ohm").replace("Ω", "ohm")
+    t = texto.strip().replace("Ω", "ohm").replace("Ω", "ohm").replace("\u03bc", "u").replace("\u00b5", "u")
     m = re.fullmatch(r"([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)"
                      r"([A-Za-zµ0-9]*)", t)
     if not m:
@@ -189,6 +189,7 @@ def parse_spice(texto: str, nombre: str = "spice") -> tuple[Circuit, InformeSpic
         raise EntradaInvalida(
             f"netlist de más de {MAX_BYTES // (1024 * 1024)} MB: rechazado (§19.2)")
     inf = InformeSpice()
+    texto = texto.replace("\u03bc", "\u00b5")                # la «μ» griega vale por la de micro
     lineas = [l for l in texto.replace("\r\n", "\n").splitlines()]
     # continuaciones con +
     juntas = []

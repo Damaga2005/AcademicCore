@@ -68,6 +68,8 @@ def _split_functions(t: str) -> list[str]:
 
 def _growth(g: dict) -> list[Guess]:
     fs = [g["clean"](re.sub(r"\s*\b(?:log|ln|lg)\s*n\b", "*log(n)", body(f)).lstrip("*")) for f in _split_functions(g["fs"].strip(" .?"))]
+    if not any("n" in f.replace("ln", "").replace("sen", "").replace("sin", "").replace("tan", "") for f in fs):      # «ordena de menor a mayor 1/2, 2/3, 3/5»: son números, y crecer no crece ninguno
+        return []
     return [Guess("discreta", {"calculo": "complejidad", "funciones": fs}, "Cuál crece más deprisa")] if len(fs) > 1 and all(re.search(r"n|\d", f) and not re.search(r"[a-mo-z]{4,}", f.replace("sqrt", "").replace("factorial", "")) for f in fs) else []
 
 

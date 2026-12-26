@@ -15710,7 +15710,7 @@
   "academic_core.domain.circuits.physics.segundos_vapor_if97:region2":{"p_MPa": "0.0035", "T_K": "300.0"},
   "academic_core.domain.circuits.physics.simbolos_nombres:bonito":{"frase": "m1=2 kg, m2=3 kg; 9.8 m/s2"},
   "academic_core.domain.circuits.physics.simbolos_nombres:latex":{"nombre": "d2r_dt2"},
-  "academic_core.domain.circuits.physics.simbolos_nombres:sin_choques":{"nombres": "{'T_H', 'TH'}"},
+  "academic_core.domain.circuits.physics.simbolos_nombres:sin_choques":{"nombres": "{'TH', 'T_H'}"},
   "academic_core.domain.circuits.physics.simbolos_nombres:unidad_de_clave":{"clave": "calor_latente_J_kg"},
   "academic_core.domain.circuits.physics.unidades:a_si":{"valor": "212", "unidad": "°F"},
   "academic_core.domain.circuits.physics.unidades:convertir":{"valor": "36.0", "unidad_origen": "km/h", "unidad_destino": "m/s"},

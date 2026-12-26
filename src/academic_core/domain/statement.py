@@ -42,7 +42,7 @@ _KINDS = tuple((kind, _rx(pattern)) for kind, pattern in (
     ("pregunta", r"\?|justifiq|raoneu|razone|expliq|explique|comenteu|comente|compar|per que|por que")))
 _MONTHS = ("gener|febrer|marc|abril|maig|juny|juliol|agost|setembre|octubre|novembre|desembre|enero|febrero|marzo|"
            "mayo|junio|julio|agosto|septiembre|noviembre|diciembre")
-_UNIT = re.compile(r"^\d+(?:[.,]\d+)*\s*(?:[kMmµunp]?(?:Ω|ohm|V|A|Hz|F|H|W|s|dB)\b|%|°)")
+_UNIT = re.compile(r"^\d+(?:[.,]\d+)*\s*(?:[kMmµμunp]?(?:Ω|ohm|V|A|Hz|F|H|W|s|dB)\b|%|°)")
 _HEAD = _rx(r"^(?:apartat|apartado|exercici|ejercicio|pregunta|q[uü]esti[oó]|cuesti[oó]n|part|parte|tasca|tarea)"
             r"\s+([0-9]+|[A-Z])\b[.:)\-–]?\s*(.*)$", re.I)
 _NUMBER = _rx(r"^(\d{1,2}(?:\.\d{1,2}){0,2})[.)]?\s+(\D.*)$")

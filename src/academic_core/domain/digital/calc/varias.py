@@ -518,7 +518,7 @@ _PREF = {"": Fraction(1), "k": Fraction(10**3), "m": Fraction(1, 10**3), "u": Fr
 
 def magnitud(texto, unidad: str) -> Fraction:
     """«250MHz» → 250·10^6; «4 ns» → 4·10^-9 (unidad ``Hz`` o ``s``)."""
-    s = str(texto).strip().replace(" ", "")
+    s = str(texto).strip().replace(" ", "").replace("\u03bc", "\u00b5")
     m = re.fullmatch(r"([-+0-9.,/eE]+)([kmuµnpMGT]?)(" + unidad + r")?", s)
     if not m:
         raise error(_m("varias.e.magnitud", texto=_campo(texto), unidad=unidad))

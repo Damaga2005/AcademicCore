@@ -58,11 +58,11 @@ _ESPECIALES: dict[str, tuple[tuple[int, ...], float]] = {
     "k": (_TEMP, 1.0),
     "°c": (_TEMP, 1.0),
     "in": (_LENGTH, 0.0254), "ft": (_LENGTH, 0.3048), "yd": (_LENGTH, 0.9144),
-    "mi": (_LENGTH, 1609.344), "au": (_LENGTH, 149597870700.0),
+    "mi": (_LENGTH, 1609.344), "au": (_LENGTH, 149597870700.0), "ua": (_LENGTH, 149597870700.0),
     "ly": (_LENGTH, 9460730472580800.0), "angstrom": (_LENGTH, 1e-10), "å": (_LENGTH, 1e-10),
     "lb": (_MASS, 453.59237), "oz": (_MASS, 28.349523125),
     "da": (_MASS, 1.66053906660e-24),  # Da dalton (exacto via 12C: valor CODATA redondeado)
-    "d": (_TIME, 86400.0), "día": (_TIME, 86400.0), "días": (_TIME, 86400.0), "dia": (_TIME, 86400.0), "dias": (_TIME, 86400.0),
+    "d": (_TIME, 86400.0), "día": (_TIME, 86400.0), "días": (_TIME, 86400.0), "dia": (_TIME, 86400.0), "dias": (_TIME, 86400.0), "año": (_TIME, 31557600.0), "años": (_TIME, 31557600.0),
     "hora": (_TIME, 3600.0), "horas": (_TIME, 3600.0), "minuto": (_TIME, 60.0), "minutos": (_TIME, 60.0),
     "np": (_ADIM, 1.0), "barn": (_AREA, 1e-28),
     "cd": (_LUM, 1.0), "lm": (_LUM, 1.0), "lx": (_LUX, 1.0),
@@ -84,7 +84,7 @@ _PREFIJOS = {"k": 1e3, "M": 1e6, "m": 1e-3, "c": 0.01, "n": 1e-9, "µ": 1e-6, "u
              "h": 1e2, "d": 1e-1, "a": 1e-18, "z": 1e-21, "y": 1e-24, "r": 1e-27, "q": 1e-30,
              "P": 1e15, "E": 1e18, "Z": 1e21, "Y": 1e24, "R": 1e27, "Q": 1e30}
 _EXPONENTES = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻−", "0123456789--")
-_TROZO = re.compile(r"[A-Za-zµμΩω%°åÅáíé]+(?:\^?-?\d+)?|[/*·() ]|\b1\b")
+_TROZO = re.compile(r"[A-Za-zµμΩω%°åÅáíéñ]+(?:\^?-?\d+)?|[/*·() ]|\b1\b")
 _BASES_MAGNITUD = ("kg", "m", "s", "A", "K", "mol", "cd")
 
 
@@ -113,6 +113,8 @@ _ADMITE = {
 def _info_token(token: str) -> tuple[tuple[int, ...], float] | None:
     if token == "h":  # hora escolar; el motor reserva h/H para el henry
         return _TIME, 3600.0
+    if token in ("UA", "AU"):  # unidad astronómica; con el prefijo en mayúscula salía «microamperio»
+        return _ESPECIALES["ua"]
     if token == "T":  # tesla (la t minuscula es tonelada, abajo)
         return _TESLA, 1.0
     if token == "t":  # tonelada (el motor no la registra)
@@ -146,7 +148,7 @@ def parse_unidad(unidad: str) -> tuple[tuple[int, ...], float] | None:
     """(dimension, factor a SI) de una cadena de unidad, o None si no se reconoce."""
     if not unidad:
         return None
-    texto = unidad.strip().replace("**", "^").translate(_EXPONENTES).replace("Ω", "Ω")
+    texto = unidad.strip().replace("**", "^").translate(_EXPONENTES).replace("Ω", "Ω").replace("\u03bc", "\u00b5")
     texto = re.sub(r"°(?![CcFf])", "deg", re.sub(r"\s*([/*·()])\s*", r"\1", texto))
     partes = re.findall(_TROZO, texto)
     if not partes or re.sub(_TROZO, "", texto):             # queda algo que no es una unidad

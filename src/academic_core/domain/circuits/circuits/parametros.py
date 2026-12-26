@@ -54,7 +54,7 @@ _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 def limpia(expr: str) -> str:
     """La expresión sin sus llaves o comillas de SPICE (`{a*b}` → `a*b`)."""
-    t = str(expr or "").strip()
+    t = str(expr or "").strip().replace("\u03bc", "\u00b5")
     if len(t) >= 2 and t[0] in "{'" and t[-1] in "}'":
         t = t[1:-1].strip()
     if not t:

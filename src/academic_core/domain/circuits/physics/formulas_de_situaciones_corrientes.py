@@ -100,7 +100,7 @@ n:numero_de_vueltas:+:Número de vueltas::n ; T:periodo_s:+:Lo que tarda en una 
 t = n*T ; f = 1/T
 > T=5400 t=86400 | siempre al mismo ritmo
 # flujo_magnetico | Flujo a través de una espira
-F:flujo_Wb:0:Flujo:Wb:\\Phi ; N:espiras:+:Número de espiras: ; B:campo_T:+:Campo magnético:T ; S:area_m2:+:Área:m² ; l:lado_m:+:Lado, si es cuadrada:m:l ; r:radio_m:+:Radio, si es circular:m ; th:angulo_deg:<:Ángulo entre el campo y la normal:°:\\theta
+F:flujo_Wb:0:Flujo:Wb:\\Phi ; N:espiras:+:Número de espiras: ; B:campo_T:+:Campo magnético:T ; S:area_m2:+:Área:m² ; l:lado_m:+:Lado, si es cuadrada:m:l ; r:radio_m:+:Radio, si es circular:m ; th:angulo_deg:n:Ángulo entre el campo y la normal:°:\\theta
 F = N*B*S*cos(th) ; S = l**2 ; S = pi*r**2
 > N=1 B=0.5 l=0.1 th=60 | el campo es el mismo en toda la espira
 # carga_que_pasa | Carga y electrones que pasan por un cable

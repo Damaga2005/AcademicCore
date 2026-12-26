@@ -123,7 +123,7 @@ def lee(texto: str) -> Respuesta:
         raise RespuestaIlegible("respuesta vacía")
     if len(t) > _MAX_LONGITUD:
         raise RespuestaIlegible("respuesta demasiado larga")
-    t = t.replace("−", "-").replace(" ", " ").translate(_SUPER)
+    t = t.replace("\u03bc", "\u00b5").replace("−", "-").replace(" ", " ").translate(_SUPER)
     if "," in t:
         if "." in t or t.count(",") > 1:
             raise RespuestaIlegible(

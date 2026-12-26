@@ -34,6 +34,10 @@ F = k*x ; E = k*x**2/2 ; E = m*v**2/2
 na:nivel_de_abajo:+:Nivel de abajo::n_1 ; nb:nivel_de_arriba:+:Nivel de arriba::n_2 ; E:energia_foton_eV:+:Energía del fotón:eV ; lam:longitud_onda_m:+:Longitud de onda:m:\\lambda ; f:frecuencia_Hz:+:Frecuencia:Hz
 E = 2.1798723611e-18*(1/na**2 - 1/nb**2) ; E = 6.62607015e-34*f ; lam = c/f
 > na=2 nb=3 | modelo de Bohr, con el núcleo quieto
+# alcanzar_al_que_salio_antes | Alcanzar al que salió antes
+v1:velocidad_del_primero_m_s:+:Velocidad del que salió antes:m/s:v_1 ; v2:velocidad_del_segundo_m_s:+:Velocidad del que sale después:m/s:v_2 ; t0:retraso_s:+:Lo que tarda en salir el segundo:s:t_0 ; d:ventaja_m:+:Ventaja que lleva el primero:m:d ; t2:tiempo_desde_que_sale_el_segundo_s:+:Tiempo en alcanzarlo, desde que sale el segundo:s:t_2 ; t1:tiempo_desde_que_sale_el_primero_s:+:Tiempo desde que salió el primero:s:t_1 ; x:distancia_al_punto_de_salida_m:+:A qué distancia de la salida lo alcanza:m:x
+d = v1*t0 ; d = (v2 - v1)*t2 ; t1 = t2 + t0 ; x = v2*t2
+> v1=10 v2=15 t0=5 | los dos salen del mismo sitio, en el mismo sentido y a velocidad constante
 # empujarse | Dos que estaban quietos y se empujan
 m1:masa_1_kg:+:Masa del primero:kg:m_1 ; v1:velocidad_1_m_s:+:Velocidad con que sale el primero:m/s:v_1 ; m2:masa_2_kg:+:Masa del segundo:kg:m_2 ; v2:velocidad_2_m_s:+:Velocidad con que sale el segundo, hacia el otro lado:m/s:v_2 ; E:energia_J:+:Energía que ganan entre los dos:J:E
 m1*v1 = m2*v2 ; E = m1*v1**2/2 + m2*v2**2/2

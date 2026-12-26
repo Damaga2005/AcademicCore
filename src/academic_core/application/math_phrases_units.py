@@ -14,7 +14,8 @@ from academic_core.application.math_phrases_base import Guess
 from academic_core.application.math_phrases_words import num
 
 _N = r"\d+(?:[.,]\d+)?"
-_PREFIX = {"k": (1000, "kilo"), "h": (100, "hecto"), "da": (10, "deca"), "": (1, ""), "d": (Fraction(1, 10), "deci"), "c": (Fraction(1, 100), "centi"), "m": (Fraction(1, 1000), "mili")}
+_PREFIX = {"k": (1000, "kilo"), "h": (100, "hecto"), "da": (10, "deca"), "": (1, ""), "d": (Fraction(1, 10), "deci"), "c": (Fraction(1, 100), "centi"), "m": (Fraction(1, 1000), "mili"),
+           "u": (Fraction(1, 10**6), "micro"), "n": (Fraction(1, 10**9), "nano")}
 
 
 def _table() -> dict[str, tuple[Fraction, dict[str, int]]]:
@@ -27,6 +28,9 @@ def _table() -> dict[str, tuple[Fraction, dict[str, int]]]:
         out[f"{p}m2"] = out[f"{word}metro cuadrado"] = (Fraction(k) ** 2, {"L": 2})
         out[f"{p}m3"] = out[f"{word}metro cubico"] = (Fraction(k) ** 3, {"L": 3})
     out |= {"kilo": out["kg"], "tonelada": (Fraction(10**6), {"M": 1}), "t": (Fraction(10**6), {"M": 1}), "ha": (Fraction(10**4), {"L": 2}), "hectarea": (Fraction(10**4), {"L": 2})}
+    for p, word in (("m", "mili"), ("u", "micro"), ("n", "nano")):
+        out[f"{p}s"] = out[f"{word}segundo"] = (_PREFIX[p][0], {"T": 1})
+    out["micra"] = out["um"]
     for names, s in ((("s", "segundo"), 1), (("min", "minuto"), 60), (("h", "hora"), 3600), (("dia",), 86400), (("semana",), 604800)):
         out |= dict.fromkeys(names, (Fraction(s), {"T": 1}))
         out |= dict.fromkeys((f"{names[0]}2", f"{names[-1]} cuadrado"), (Fraction(s) ** 2, {"T": 2}))
@@ -37,7 +41,7 @@ _UNITS = _table()
 
 
 def _unit(text: str) -> tuple[Fraction, dict[str, int]] | None:
-    t = re.sub(r"\s+", " ", plain(text).replace("²", "2").replace("³", "3").replace("^", "")).strip(" .")
+    t = re.sub(r"\s+", " ", re.sub("[\u00b5\u03bc]", "u", plain(text)).replace("²", "2").replace("³", "3").replace("^", "")).strip(" .")
     parts = re.split(r"\s*/\s*| por ", t)
     if len(parts) > 2:
         return None
@@ -105,7 +109,7 @@ def _weekday(g: dict) -> list[Guess]:
     return [Guess("modular", {"calculo": "division", "a": int(g["n"]), "b": 7}, f"Los días de la semana se repiten cada 7: el resto son los días que hay que contar desde el {g['d']}")]
 
 
-_U = r"[a-zµ²³0-9^/ ]*?[a-z²³](?:\^?[23])?"
+_U = r"[a-zµμ²³0-9^/ ]*?[a-z²³](?:\^?[23])?"
 RULES = (
     (rf"(?:pasa(?:r)? |convierte |convertir |expresa |cuanto (?:es|son) )?(?P<q>{_N} ?{_U}(?:(?:,| y)? {_N} ?{_U})*) (?:a|en) (?P<to>{_U})\??", _change),
     (rf"cuant[oa]s (?P<to>{_U}) (?:son|hay en|es|tienen|equivalen a|dura[n]?) (?P<q>{_N} ?{_U}(?:(?:,| y)? {_N} ?{_U})*)\??", _change),

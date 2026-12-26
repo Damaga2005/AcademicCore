@@ -53,7 +53,7 @@ _TOKEN = re.compile(
 def _numero(tok: str) -> Decimal:
     mi = re.fullmatch(r"(\d+)([A-Za-zµ]+)(\d+)", tok)
     if mi and mi.group(2).upper() != "E":  # infijo 4k7 / 2M2 / 47R5 (E sola = exponente: 1e16)
-        letras = mi.group(2).upper().replace("µ", "U")
+        letras = mi.group(2).replace("\u00b5", "u").upper()
         factor = Decimal(1) if letras == "R" else next(
             (f for s, f in _SUF if s == letras and s != "MIL"), None)
         if factor is None:
@@ -63,7 +63,7 @@ def _numero(tok: str) -> Decimal:
     if not m:
         raise EntradaInvalida(f"número SPICE malo en la expresión: {tok!r}")
     base = Decimal(m.group(1))
-    cola = m.group(2).upper().replace("µ", "U")
+    cola = m.group(2).replace("\u00b5", "u").upper()
     if not cola:
         return base
     for suf, factor in _SUF:
@@ -74,7 +74,7 @@ def _numero(tok: str) -> Decimal:
 
 def _tokens(texto: str) -> list[tuple[str, str]]:
     out, pos = [], 0
-    texto = texto.strip()
+    texto = texto.strip().replace("\u03bc", "\u00b5")
     while pos < len(texto):
         m = _TOKEN.match(texto, pos)
         if not m or m.end() == pos:

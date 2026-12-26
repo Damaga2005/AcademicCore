@@ -49,7 +49,7 @@ def _progression(g: dict) -> list[Guess]:
             return []
         e |= {"a1": _q(str(v[0])), "d" if kind == "aritmetica" else "razon": _q(str(steps.pop()))}
     alone = re.sub(r"primer termino\s*(?:=|de|es|igual a)?\s*\S+", " ", re.sub(_A, " ", data))
-    if m := next((m for p in (r"(\d+)\s+primeros", r"primeros\s+(\d+)", r"termino\s+(?:numero\s+)?(\d+)", r"(?<!_)\bn\s*=\s*(\d+)", r"(?<![=\d.])\s(\d+)\s*(?:º|o)?\s+termino") if (m := re.search(p, alone))), None):
+    if m := next((m for p in (r"(\d+)\s+primeros", r"primeros\s+(\d+)", r"termino\s+(?:numero\s+)?(\d+)", r"(?<!_)\bn\s*=\s*(\d+)", r"(?<![=\d.])\s(\d+)\s*(?:º|o)?\s+termino", r"\ba\s*_?\s*\{?\s*(\d{1,4})(?![\d,.]*\d)(?!\s*[=y])") if (m := re.search(p, alone))), None):
         e["n"] = int(m[1])
     if m := re.search(rf"\b(?:que|cual) (?:termino|lugar|posicion)\b[^\d]*?\b(?:vale|es|ocupa)\b[^\d]*?({_N})(?![\w=])", alone):      # «¿qué término vale 486?»
         e["vale"] = _q(m[1])

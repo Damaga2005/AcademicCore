@@ -129,9 +129,15 @@ def _vieta(g: dict) -> list[Guess]:
     return [Guess("polinomios", {"calculo": "raices_coeficientes", "p": f"({left})-({right})" if right.strip() not in ("", "0") else left.strip()}, "La suma y el producto de las raíces, sin calcularlas")]
 
 
+def power_remainder(base: int, exponent: int, by: int) -> list[Guess]:
+    return [Guess("modular", {"calculo": "potencia", "a": base, "e": exponent, "n": by}, "El resto de una potencia")]
+
+
 def _remainder(g: dict) -> list[Guess]:
-    if re.fullmatch(r"-?\d+", a := g["f"].strip()) and re.fullmatch(r"-?\d+", b := g["g"].strip(" .?")):      # dos números: división entera, no de polinomios
-        return whole_division({"a": a, "b": b})
+    if re.fullmatch(r"-?\d+", a := re.sub(r"^\s*(?:de |al )?(?:dividir )?", "", g["f"]).strip()) and re.fullmatch(r"-?\d+", g["g"].strip(" .?")):      # dos números: división entera, no de polinomios
+        return whole_division({"a": a, "b": g["g"].strip(" .?")})
+    if (m := re.fullmatch(r"\(?(\d+)\)? ?\^ ?\(?(\d+)\)?", a)) and re.fullmatch(r"[1-9]\d*", b := g["g"].strip(" .?")):                    # «resto de 7^2023 entre 10»
+        return power_remainder(int(m[1]), int(m[2]), int(b))
     return [Guess("polinomios", {"calculo": "dividir", "p": body(g["f"]), "q": body(g["g"])}, "El resto de dividir dos polinomios")]
 
 
@@ -266,6 +272,8 @@ def _by_pieces(g: dict) -> list[Guess]:
         k = re.search(r"\b([a-z](?:\s*(?:,|y|e)\s*[a-z])*)\s+para que\b", asks)
         k = re.search(r"\bvalor(?:es)? de ([a-z](?:\s*(?:,|y|e)\s*[a-z])*)\s+para que\b", asks) or k
         g = g | {"what": g.get("what") or asks} | ({"k": k[1]} if k else {})
+    if k := re.search(r"\s+(?:seg[uú]n (?:los valores del? |el valor de )?(?:par[aá]metro )?|en funci[oó]n de(?:l par[aá]metro)? )([a-z])\s*$", f):      # «… si x >= 2 según a»
+        f, g = f[:k.start()], g | {"k": k[1]}
     parts = pieces(body(f))
     if not parts:
         return []
