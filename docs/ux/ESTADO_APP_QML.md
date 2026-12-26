@@ -2,16 +2,16 @@
 
 Qué hay hecho, qué falta y en qué punto está la rama. Para saber **cómo** se trabaja, lee [`COMO_SE_TRABAJA_QML.md`](COMO_SE_TRABAJA_QML.md).
 
-Foto del **2026-12-26**, rama `ui/qml-base`. **La lista de pendientes está parada a petición del usuario**; después solo se ha hecho lo que ha pedido: las carpetas animadas de la Biblioteca. Para continuar, § 5. Los recuentos salen del código, no de la memoria; si el código ha cambiado, manda el código.
+Foto del **2026-12-26**, integrada en `main` (`cf6eef78` tras reaplicar `71ef3165` en `9910df34`). Incluye además la agrupación de Laboratorios (`4d829a3f`), caché de pantallas y barra de secciones plegable/responsive (`ab8abbfe`), y ventana QML nativa `ShellView(QQuickView)` (`fdfb5d72`). Los recuentos salen del código, no de la memoria; si el código ha cambiado, manda el código.
 
 ## 1. Lo primero que hay que saber
 
-1. **La app nueva se abre con `python -m academic_core --qml`** (`ui/qml_window.py`). Sin la opción se abre la ventana antigua (Qt Widgets), que sigue siendo la normal. No se ha probado en Windows.
+1. **La app nueva se abre con `python -m academic_core --qml`** (`ui/qml_window.py`, en `ShellView(QQuickView)` nativa con Direct3D 11). Sin la opción se abre la ventana antigua (Qt Widgets), que sigue siendo la normal hasta cerrar la Fase 1. Ya se ha abierto y probado en Windows real (`test_qml_shell.py`, `test_qml_labs.py` y `test_qml_window.py` en verde en local; falta la pasada completa de los 89 ficheros `test_qml_*.py` en Windows).
 2. **El motor es el de siempre.** Las pantallas usan el motor y la base de datos reales. Los números de la maqueta (`docs/ux/maqueta/proto.html`) son de ejemplo y no se han copiado.
-3. **La CI no ha corrido en esta rama.** Los flujos de GitHub solo se lanzan con cambios en `main`, con una PR hacia `main` o a mano. Lo probado se ha probado en local.
-4. **`main` (`731d46a`) ya está dentro de la rama** desde el 2026-12-23. La rama se llevó a `main` el 2026-12-24 (`504bbc3`) y **se deshizo a petición del usuario** (`71ef316`). No se vuelve a llevar sin que lo pida (§ 6).
+3. **La CI no ha corrido todavía.** Los flujos de GitHub están bloqueados por facturación de la cuenta y los últimos commits llevan `[skip ci]`. Todo lo probado se ha probado en local.
+4. **Ya está fusionada en `main`** (2026-12-26: reaplicación `9910df34` + merge `cf6eef78` + `1c07b6dc` + mejoras de navegación/rendimiento `4d829a3f`, `ab8abbfe`, `fdfb5d72`).
 5. **Nada de esto está certificado.** «Hecho» quiere decir: escrito, con pruebas propias que pasan y mirado en pantalla. No quiere decir igual que la maqueta en cada píxel ni correcto en todos los casos.
-6. **Necesita `numpy`**, declarado como dependencia desde el 2026-12-24 por decisión del usuario (cambia la del 2026-11-25). 28 módulos no se importan sin él, entre ellos `ui/qml_nav`; la ventana antigua sí arranca. La lista cerrada está en `test_circuits_ci16_dependencias.py`. El instalador no se ha construido con él.
+6. **Necesita `numpy`**, declarado como dependencia desde el 2026-12-24 por decisión del usuario (cambia la del 2026-11-25). 28 módulos no se importan sin él, entre ellos `ui/qml_nav`; la ventana antigua sí arranca. La lista cerrada está en `test_circuits_ci16_dependencias.py`. El instalador no se ha construido todavía con él ni con `PySide6/qml/`.
 
 ## 2. Tamaño
 
