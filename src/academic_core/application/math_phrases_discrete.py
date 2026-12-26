@@ -261,6 +261,7 @@ _CALC = r"(?:calcula |halla |encuentra |determina |di )?"
 _SEQ = r"(?:la )?(?:sucesion|recurrencia|relacion de recurrencia|ecuacion en diferencias|formula (?:general )?de|formula cerrada de|resuelve)"
 RULES = (
     (rf"(?:(?:halla|calcula|cuanto (?:vale|es|suma))\s+)?(?:la )?suma(?: de)? (?:los )?(?:(?P<n>\d+) primeros|primeros (?P<m>\d+)) terminos (?:de |del? )(?:la |una )?(?:progresion|sucesion|lista)?\s*:?\s*(?P<list>{_N}(?:\s*,\s*{_N}){{2,}}[\s,.…]*)", lambda g: _sum_of_list(g | {"n": g.get("n") or g["m"]})),
+    (rf"(?:halla |calcula |cual es |di )?(?:la )?(?:razon|diferencia) y (?:la )?suma (?:de|de los) (?P<n>\d+)(?: primeros)? terminos (?:de |del? )(?:la |una )?(?:progresion|sucesion|lista)?\s*:?\s*(?P<list>{_N}(?:\s*,\s*{_N}){{2,}}[\s,.…]*)", _sum_of_list),
     (r"(?P<ask>.*?)\bprogresion (?P<kind>aritmetica|geometrica)\b\s*(?P<data>.+)", _progression),
     (r"(?P<ask>.+)\b(?:de una |de la )?progresion (?P<kind>aritmetica|geometrica)", _progression),
     (rf"{_CALC}(?:el )?(?:termino general|formula|ley|siguiente(?: termino)?|proximo termino|termino siguiente)\s+(?:de (?:la )?(?:sucesion|serie|lista)?:?\s*)?(?P<list>{_N}(?:\s*,\s*{_N}){{2,}})\s*(?:,?\s*(?:\.\.\.|…))?", _general_term),

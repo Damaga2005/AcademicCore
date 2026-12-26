@@ -20,7 +20,7 @@ _NAMED = {
     "error": (rf"\berror\b(?:(?!confianza|desviacion|sigma|varianza)[^\d;?¿])*?(?P<v>{_N}){_PC}",),
     "sigma": (rf"(?:\bdesviacion(?: tipica| estandar)?(?: poblacional| de la poblacion| conocida)*|\bsigma\b|σ){_IS}(?P<v>{_N})",),
     "varianza": (rf"\bvarianza(?: poblacional| de la poblacion| conocida)*{_IS}(?P<v>{_N})",),
-    "n": (r"\bmuestra (?:aleatoria |simple )*(?:de )?(?:tamano )?(?:n ?= ?)?(?P<v>\d+)\b(?!\s*%)", rf"\btamano(?: muestral)?{_IS}(?P<v>\d+)\b(?!\s*%)", r"\bn ?= ?(?P<v>\d+)\b"),
+    "n": (r"\bmuestra (?:aleatoria |simple )*(?:de )?(?:tamano )?(?:n ?= ?)?(?P<v>\d+)\b(?!\s*%)", rf"\btamano(?: muestral)?{_IS}(?P<v>\d+)\b(?!\s*%)", r"\bn ?= ?(?P<v>\d+)\b", r"\b(?P<v>\d+) (?:datos|observaciones|medidas|mediciones|individuos|personas|alumnos|alumnas|piezas|pacientes|clientes)\b"),
     "media": (rf"\b(?:media(?: muestral| de la muestra| aritmetica)?|promedio){_IS}(?P<v>{_N})",),
     "p": (rf"\bproporcion(?: muestral| estimada| previa)*{_IS}(?:p ?= ?)?(?P<v>{_N}){_PC}",),
 }
@@ -85,6 +85,10 @@ def _interval(g: dict) -> list[Guess]:
         return []
     own = re.search(r"desviacion[a-z ]*(?:muestral|de la muestra)|cuasidesviacion", t)
     said = "" if "nivel" in d else "; al 95 %, porque no se dice otra confianza"
+    if not own and re.search(r"\b(?:datos|observaciones|medidas|mediciones) (?:con|de|cuya|que tienen)\b", t) and not re.search(r"poblacion|conocida|\bsigma\b|σ|normal|varianza", t):      # la desviación de unos datos es la de la muestra
+        base = {"parametro": "media", "n": d["n"], "media": d["media"], "nivel": d.get("nivel", "0.95")}
+        return [Guess("intervalo_confianza", base | {"s": d["sigma"]}, "El intervalo de confianza de una media, con la desviación de esos datos: usa la t de Student" + said),
+                Guess("intervalo_confianza", base | {"sigma": d["sigma"]}, "Lo mismo, si la desviación es la de toda la población (o por aproximación, con muchos datos): usa la normal" + said)]
     return [Guess("intervalo_confianza", {"parametro": "media", "n": d["n"], "media": d["media"], "s" if own else "sigma": d["sigma"], "nivel": d.get("nivel", "0.95")}, ("El intervalo de confianza de una media, con la desviación de la muestra: usa la t de Student" if own else "El intervalo de confianza de una media, con la desviación de la población: usa la normal") + said)]
 
 

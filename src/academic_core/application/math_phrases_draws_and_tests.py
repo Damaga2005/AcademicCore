@@ -186,6 +186,9 @@ def _sample_mean(t: str) -> list[Guess]:
     """«N(170, 8), muestra de 16: probabilidad de que la media muestral pase de 172»."""
     law = re.search(rf"\bn ?\( ?({_V}) ?[;,] ?({_V}) ?\)|\bnormal (?:de )?media ({_V}) (?:y|,|con) (?:de )?desviacion(?: tipica| estandar)? ({_V})", t)
     n = re.search(r"\bmuestras? (?:aleatoria (?:simple )?)?de (?:tamano )?(\d+)\b|\btamano (\d+)\b", t)
+    if not n:                                                # «la media de 9 valores», «se toman 9 valores»
+        what = r"(?:valores|datos|observaciones|medidas|piezas|personas|individuos|ejemplares|elementos)"
+        n = re.search(rf"(?<=\bmedia) de (\d+) {what}\b()|\b(?:se (?:toman|eligen|escogen|miden)|tomamos|elegimos) (\d+) {what}(?: al azar)?\b", t)
     split = _question(t)
     if not law or not n or not split or not re.search(r"\b(?:la|su) media\b|\bmedia (?:muestral|de la muestra)\b", split[1]):
         return []
@@ -196,7 +199,7 @@ def _sample_mean(t: str) -> list[Guess]:
     got = _event(asked, False)
     if got is None or _left(got[1]) or _left((_question(rest) or ("0", ""))[0]) or re.search(r"\bno\b", asked):
         return []
-    size, sigma = n[1] or n[2], num(law[2] or law[4])
+    size, sigma = next(x for x in n.groups() if x), num(law[2] or law[4])
     return _law_guess("normal", {"mu": num(law[1] or law[3]), "sigma": f"({sigma})/sqrt({size})"}, got[0], f"La media de {size} valores también es normal, con la desviación entre √{size}")
 
 

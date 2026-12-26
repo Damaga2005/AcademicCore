@@ -138,7 +138,19 @@ def _polar(raw: str) -> list[Guess]:
         return []
     from academic_core.application import math_detect
 
+    if "exp" in m["to"].lower():
+        return _exponential(f"{m['z'].strip()} {m['to']}")
     return math_detect._read(f"escribe {m['z'].strip()} {re.sub('^a ', 'en ', m['to'].lower())}")
+
+
+def _exponential(raw: str) -> list[Guess]:
+    """«1 + i en forma exponencial», «forma exponencial de 1 + i»."""
+    from academic_core.application.math_phrases_base import readable
+
+    number = r"(?:el n[uú]mero (?:complejo )?|el complejo )?(?P<{0}>[^=]*(?<![^\W\d_])i(?![^\W\d_])[^=]*?)"
+    m = re.fullmatch(rf"\s*(?:(?:pasa|escribe|pon|expresa|convierte)\s+)?{number.format('z')}\s+(?:a|en)\s+(?:su )?forma exponencial|\s*(?:(?:halla|calcula|escribe|cu[aá]l es)\s+)?(?:la )?forma exponencial del? {number.format('w')}", raw.strip(" .?¿"), re.IGNORECASE)
+    z = m and (m["z"] or m["w"])
+    return [Guess("complejo", {"z": z.strip(), "forma": "exponencial"}, "Un número complejo en forma exponencial, r·e^(iθ)")] if z and readable(z) else []
 
 
 def _rectangle(t: str) -> list[Guess]:
@@ -231,7 +243,7 @@ def _taylor(raw: str) -> list[Guess]:
 def told_first(text: str) -> list[Guess]:
     if found := _which_k(text) or _taylor(text):
         return found
-    if found := _polar(text):
+    if found := _exponential(text) or _polar(text):
         return found
     t = re.sub(r"\s+", " ", plain(text)).strip(" .?!¿")
     t = re.sub(r"\? *", ". ", t)

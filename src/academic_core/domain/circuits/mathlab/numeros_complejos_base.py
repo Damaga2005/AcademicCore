@@ -357,6 +357,20 @@ def _fuerte(e: mx.Expr) -> mx.Expr:
         return _normaliza(e)
 
 
+def modulo_corto(e: mx.Expr) -> mx.Expr:
+    """El módulo simplificado, con lo que sale de la raíz ya fuera: √8 → 2·√2."""
+    e = _fuerte(e)
+    if not (isinstance(e, mx.Root) and e.degree == 2 and isinstance(e.radicand, mx.Num) and e.radicand.value.denominator == 1):
+        return e
+    dentro, fuera = e.radicand.value.numerator, 1
+    d = 2
+    while d * d <= dentro and d < 10_000:
+        while dentro % (d * d) == 0:
+            dentro, fuera = dentro // (d * d), fuera * d
+        d += 1
+    return e if fuera == 1 else mx.Mul(mx.Num(fuera), mx.Root(2, mx.Num(dentro)))
+
+
 def _normaliza(e: mx.Expr) -> mx.Expr:
     """Fold the arithmetic exactly, then the trigonometry.
 
@@ -398,8 +412,12 @@ class Polar:
     angulo: mx.Expr
 
     def texto(self) -> str:
-        m, a = mx.pretty(_fuerte(self.modulo)), mx.pretty(_fuerte(self.angulo))
+        m, a = mx.pretty(modulo_corto(self.modulo)), mx.pretty(_fuerte(self.angulo))
         return f"{m}·(cos({a}) + i·sen({a}))"
+
+    def exponencial(self) -> str:
+        """Como :meth:`texto`, con la escritura e^(iθ)."""
+        return f"{mx.pretty(modulo_corto(self.modulo))}·e^(i·({mx.pretty(_fuerte(self.angulo))}))"
 
     def como_exponencial(self) -> str:
         return (f"{mx.text(self.modulo)}·e^(i·{mx.text(self.angulo)})")

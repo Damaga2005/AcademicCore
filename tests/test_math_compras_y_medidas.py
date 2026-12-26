@@ -61,7 +61,7 @@ def test_daily_problems(text, said):
     "¿Cuántas baldosas de 30 cm de lado hacen falta para cubrir un suelo de 4 m por 3 m?", "Compro 3 camisetas a 12 € y 2 pantalones a 25 € con un 10% de descuento. ¿Cuánto pago?",
     "Con notas 7 (peso 40%) y 5 (peso 60%), ¿qué nota necesito en el tercer examen?", "Un triángulo tiene lados 1, 2 y 7. Halla sus ángulos",
     "¿Cuántas contraseñas hay con 4 cifras y 2 letras distintas?", "Un cilindro tiene 3 cm de radio y su altura es el doble. Halla su volumen", "Volumen de media esfera de 3 cm de radio",
-    "Un cilindro de 100 cm³ de volumen y 10 cm de altura. ¿Qué diámetro tiene?", "He gastado 2/5 de mi dinero y luego 1/3 del resto y me quedan 30 €. ¿Cuánto tenía?",
+    "He gastado 2/5 de mi dinero y luego 1/3 del resto y me quedan 30 €. ¿Cuánto tenía?",
     "En una clase de 30 hay 18 chicas. Si elijo dos alumnos al azar, ¿qué probabilidad hay de que una sea chica?",
 ])
 def test_what_changes_the_sum_is_left(text):

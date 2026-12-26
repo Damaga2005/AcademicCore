@@ -30,6 +30,11 @@
   reposo» supone descargadas también las uniones, como `uic` en SPICE. Al transistor sin capacidades se le pone una despreciable. La ventana propuesta enseña
   varios periodos, y los flancos cortos llevan puntos suficientes para que se vean sus picos. Al comparar las dos corridas, un salto puede caer medio paso antes o
   después. Contra ngspice 42: astable, anillo de tres inversores y Colpitts; monoestable, biestable y Schmitt solo se ha visto que salen y tienen sentido.
+- Matemáticas, complejos: `√3i` se leía como √(3i), que es otro número; la forma exponencial, el módulo y cualquier forma desconocida devolvían el número tal
+  cual, sin decirlo; y √8 sale ya como 2·√2. Con «ln» y «log» en la misma cuenta, «log» es el decimal.
+- Matemáticas, frases que no se leían: diámetro de cilindros y conos, «un cilindro de 100 cm³…», «IVA de 200 €», razón y suma de una lista, media de n valores de
+  una normal, a qué interés o en cuántos años, partes sumadas («3/4 de 60 más la mitad de 30»), la hipotenusa sin decir «triángulo», porcentajes de una clase y
+  «¿es primo?» (`tests/test_math_phrases_forms_and_leftovers.py`, resultados hechos a mano).
 - Circuitos, en alterna, también comparado con ngspice: la capacidad de un bipolar con `VAF` o `IKF` salía hasta 4 veces la buena; `XTF` ya se admite; el motor
   rápido no contaba los solapes ni las uniones del MOS; y con dos dispositivos en paralelo se podían cruzar sus datos.
 - Circuitos, lectura de SPICE: se perdían `VJE`, `MJE`, `VJC` y `MJC` del bipolar; `CBD` y `CBS` de un MOS de nivel 2 se tomaban por metro cuadrado;

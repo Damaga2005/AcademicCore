@@ -19,7 +19,7 @@ _AMOUNT = r"\b(?:cuanto iva|cuanto (?:es|supone|se paga|pago|pagas|corresponde)(
 
 def vat(raw: str) -> list[Guess] | None:
     """None si no va de esto; [] si va de esto, pero no se sabe si el precio que se da lleva ya el IVA."""
-    t = re.sub(r"\s+", " ", plain(raw)).strip(" .?!")
+    t = re.sub(r"\s+", " ", plain(raw)).strip(" .?!¿")
     if len(t) > 300 or not re.search(r"\biva\b", t):
         return None
     prices, taxes = list(_PRICE.finditer(t)), list(_TAX.finditer(t))
@@ -31,6 +31,8 @@ def vat(raw: str) -> list[Guess] | None:
     on = [Guess("porcentajes", entry | {"antes": False}, f"El precio que se da no lleva IVA: se multiplica por 1 + {tax}/100; la diferencia es el IVA")]
     if re.match(r"(?:quita|quitar|descuenta|resta|elimina)\w* (?:el )?iva\b", t):
         return off
+    if re.match(r"(?:el )?iva (?:de|para) [^.;?]*$", t) and not re.search(_WITH, t):
+        return on
     if re.match(r"(?:anade|anadir|suma|sumar|aplica|aplicar|pon|calcula) (?:el )?iva\b", t):
         return on
     m = re.match(r"(?:calcula |halla |cual es )?(?:el )?precio (?P<w>sin|con|antes del?) (?:el )?iva\b", t)
@@ -52,6 +54,8 @@ def vat(raw: str) -> list[Guess] | None:
     free, full = bool(re.search(_WITHOUT, told)), bool(re.search(_WITH, told))
     if re.search(_WITHOUT, asked):
         return [] if free and told is not t else off
+    if re.match(r"(?:cual es|cuanto (?:es|vale)|halla|calcula)?(?: ?el)? ?iva (?:que corresponde a|de(?:l| un| una)?) (?!\d+ ?(?:%|por))", asked) and told is t:
+        return off if full else on
     if re.search(_AMOUNT, asked):
         return off if full and not free else on if (free or re.search(_ADDED, told)) and not full else None
     return None

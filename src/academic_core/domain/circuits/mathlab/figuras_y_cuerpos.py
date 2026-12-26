@@ -39,8 +39,8 @@ FIGURAS: dict[str, Figura] = {
     "círculo": Figura({"r": "radio"}, {"diámetro": "2*r", "longitud": "2*pi*r", "área": "pi*r^2"}),
     "cubo": Figura({"a": "arista"}, {"diagonal de una cara": "a*sqrt(2)", "diagonal": "a*sqrt(3)", "área": "6*a^2", "volumen": "a^3"}),
     "esfera": Figura({"r": "radio"}, {"diámetro": "2*r", "área": "4*pi*r^2", "volumen": "4*pi*r^3/3"}),
-    "cilindro": Figura({"r": "radio", "h": "altura"}, {"área lateral": "2*pi*r*h", "área": "2*pi*r^2 + 2*pi*r*h", "volumen": "pi*r^2*h"}),
-    "cono": Figura({"r": "radio", "h": "altura"}, {"generatriz": "sqrt(r^2 + h^2)", "área lateral": "pi*r*sqrt(r^2 + h^2)", "área": "pi*r^2 + pi*r*sqrt(r^2 + h^2)", "volumen": "pi*r^2*h/3"}),
+    "cilindro": Figura({"r": "radio", "h": "altura"}, {"diámetro": "2*r", "área lateral": "2*pi*r*h", "área": "2*pi*r^2 + 2*pi*r*h", "volumen": "pi*r^2*h"}),
+    "cono": Figura({"r": "radio", "h": "altura"}, {"diámetro": "2*r", "generatriz": "sqrt(r^2 + h^2)", "área lateral": "pi*r*sqrt(r^2 + h^2)", "área": "pi*r^2 + pi*r*sqrt(r^2 + h^2)", "volumen": "pi*r^2*h/3"}),
     "pirámide de base cuadrada": Figura({"a": "lado de la base", "h": "altura"}, {"altura de una cara": "sqrt(h^2 + a^2/4)", "área lateral": "2*a*sqrt(h^2 + a^2/4)", "área": "a^2 + 2*a*sqrt(h^2 + a^2/4)", "volumen": "a^2*h/3"}),
     "prisma de base cuadrada": Figura({"a": "lado de la base", "h": "altura"}, {"diagonal": "sqrt(2*a^2 + h^2)", "área lateral": "4*a*h", "área": "2*a^2 + 4*a*h", "volumen": "a^2*h"}),
 }
@@ -58,12 +58,30 @@ def _simple(e: A.Expr) -> A.Expr:
     r = C.calcular(C.Peticion("simplificar", pres.text(e)))
     v, w = _vale(e, {}), None if r.exacto_expr is None else _vale(r.exacto_expr, {})
     if v is None or w is None or abs(v - w) > 1e-9 * (1 + abs(v)):
+        return _sin_fraccion_abajo(e)
+    return _sin_fraccion_abajo(r.exacto_expr)
+
+
+def _numero(e: A.Expr) -> A.Num | None:
+    """`e` si es un número, también escrito como división (1/10)."""
+    if isinstance(e, A.Num):
         return e
-    e = r.exacto_expr
-    if isinstance(e, A.Div) and isinstance(e.left, A.Num) and isinstance(e.right, A.Mul) and isinstance(e.right.left, A.Num):      # 100/(4·π) = 25/π
-        k = e.left.value / e.right.left.value
-        abajo = e.right.right if k.denominator == 1 else A.Mul(A.Num(k.denominator), e.right.right)
-        return A.Div(A.Num(k.numerator), abajo)
+    if isinstance(e, A.Div) and isinstance(e.left, A.Num) and isinstance(e.right, A.Num) and e.right.value:
+        return A.Num(e.left.value / e.right.value)
+    return None
+
+
+def _sin_fraccion_abajo(e: A.Expr) -> A.Expr:
+    if isinstance(e, A.Call):
+        return A.Call(e.name, tuple(_sin_fraccion_abajo(a) for a in e.args))
+    if isinstance(e, A.Root):                                 # √(1/(1/10·π)) = √(10/π)
+        return A.Root(e.degree, _sin_fraccion_abajo(e.radicand))
+    if isinstance(e, (A.Mul, A.Add)):
+        return type(e)(_sin_fraccion_abajo(e.left), _sin_fraccion_abajo(e.right))
+    if isinstance(e, A.Div) and isinstance(e.left, A.Num) and isinstance(e.right, A.Mul) and (abajo := _numero(e.right.left)):      # 100/(4·π) = 25/π
+        k = e.left.value / abajo.value
+        resto = e.right.right if k.denominator == 1 else A.Mul(A.Num(k.denominator), e.right.right)
+        return A.Div(A.Num(k.numerator), resto)
     return e
 
 

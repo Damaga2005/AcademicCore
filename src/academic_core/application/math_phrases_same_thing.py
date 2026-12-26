@@ -130,9 +130,56 @@ _SAME = (
 )
 
 
+_PART = {"mitad": "1/2", "tercera parte": "1/3", "tercio": "1/3", "cuarta parte": "1/4", "quinta parte": "1/5", "sexta parte": "1/6", "d[eé]cima parte": "1/10", "doble": "2", "triple": "3", "cu[aá]druple": "4"}
+_OF = rf"(?:(?:los |las )?(?P<{{0}}>\d+/\d+)|(?:la |el |un )?(?P<{{1}}>{'|'.join(_PART)})) del? (?P<{{2}}>\d+(?:[.,]\d+)?)"
+
+
+def _parts_added(t: str) -> str | None:
+    """«3/4 de 60 más la mitad de 30»: cada «parte de tanto» es un producto; solo si no queda nada más."""
+    m = re.fullmatch(rf"(?:(?:calcula|halla|cu[aá]nto (?:es|son|vale|suman))\s+)?{_OF.format('a', 'b', 'c')}(?:\s*(?P<s>\+|-|−|m[aá]s|menos|y)\s*{_OF.format('d', 'e', 'f')})?", t, re.IGNORECASE)
+    if not m or m["a"] and not m["s"]:                       # «3/4 de 60», sola, ya se lee
+        return None
+
+    def one(share: str | None, word: str | None, n: str) -> str:
+        if not share:
+            share = next(v for k, v in _PART.items() if re.fullmatch(k, word or "", re.IGNORECASE))
+        return f"({share})*{n.replace(',', '.')}"
+    first = one(m["a"], m["b"], m["c"])
+    return first if not m["s"] else f"{first} {'-' if m['s'].lower() in ('-', '−', 'menos') else '+'} {one(m['d'], m['e'], m['f'])}"
+
+
+def _right_triangle(t: str) -> str | None:
+    """«La hipotenusa mide 13 y un cateto 5. ¿Cuánto mide el otro?»: con hipotenusa, el triángulo es rectángulo aunque no se diga."""
+    if re.search(r"tri[aá]ngulo", t, re.IGNORECASE):
+        return None
+    n = r"(\d+(?:[.,]\d+)?)(?: ?(cm|dm|mm|km|m)\b)?"
+    if m := re.fullmatch(rf"(?:si )?la hipotenusa (?:mide|es|vale) {n},? (?:y|e) (?:un|uno de los|el) catetos? (?:mide |es |vale )?{n}[.,;]? ?¿?(?:cu[aá]nto (?:mide|vale)|halla|calcula) (?:el )?(?:otro|otro cateto|cateto que falta)", t, re.IGNORECASE):
+        return f"triángulo rectángulo de hipotenusa {m[1]} {m[2] or ''} y cateto {m[3]} {m[4] or ''}, halla el otro cateto"
+    if m := re.fullmatch(rf"(?:si )?los catetos (?:miden|son|valen) {n} (?:y|e) {n}[.,;]? ?¿?(?:cu[aá]nto (?:mide|vale)|halla|calcula) la hipotenusa", t, re.IGNORECASE):
+        return f"triángulo rectángulo de catetos {m[1]} {m[2] or ''} y {m[3]} {m[4] or ''}, halla la hipotenusa"
+    return None
+
+
+def _share_of_a_class(t: str) -> str | None:
+    """«En una clase de 30 alumnos, 18 son chicas. ¿Qué porcentaje son chicos?»: la parte que se pide, o lo que falta hasta el total."""
+    pair = {"chicas": "chicos", "ni[nñ]as": "ni[nñ]os", "mujeres": "hombres", "alumnas": "alumnos"}
+    m = re.fullmatch(r"(?:en|de) (?:una clase|un grupo|un curso|una empresa|un equipo|un total)?(?: ?(?:de|con) )?(?P<n>\d+) (?:alumnos|estudiantes|personas|empleados|trabajadores|jugadores|ni[nñ]os),? (?:hay )?(?P<k>\d+) (?:son )?(?P<w>[a-zñ]+)[.,;]? ¿?qu[eé] (?:porcentaje|tanto por ciento)(?: del total)? (?:son|hay de|representan)(?: las| los)? (?P<q>[a-zñ]+)", t, re.IGNORECASE)
+    if not m or int(m["k"]) > int(m["n"]):
+        return None
+    if m["w"] == m["q"]:
+        return f"¿Qué porcentaje son {m['k']} de {m['n']}?"
+    if any({bool(re.fullmatch(a, m["w"])), bool(re.fullmatch(b, m["q"]))} == {True} or re.fullmatch(b, m["w"]) and re.fullmatch(a, m["q"]) for a, b in pair.items()):
+        return f"¿Qué porcentaje son {int(m['n']) - int(m['k'])} de {m['n']}?"
+    return None
+
+
 def same_thing(raw: str) -> str:
     """La frase dicha de la otra manera, o «» si no es ninguna de estas."""
     t = re.sub(r"\s+", " ", raw).strip(" .?¿")
+    if out := _parts_added(t) or _right_triangle(t) or _share_of_a_class(t):
+        return out
+    if m := re.fullmatch(r"(?:(?:comprueba|averigua|di|mira) si )?(?:el n[uú]mero )?(\d+) es (?:un n[uú]mero )?primo(?: o (?:no|compuesto))?|es primo el n[uú]mero (\d+)", t, re.IGNORECASE):
+        return out if (out := f"¿es {m[1] or m[2]} primo?") != raw else ""
     for pattern, build in _SAME:
         if (m := re.match(pattern, t, re.IGNORECASE)) and (out := build(m)):
             return out if out != t else ""

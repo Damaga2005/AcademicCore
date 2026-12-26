@@ -463,6 +463,8 @@ def normaliza_entrada(texto: str) -> str:
                 if not m:
                     raise invalid("PARSE_ERROR", f"«{simbolo}» sin radicando")
                 arg, cola = m.group(0), resto[m.end():]
+                if re.fullmatch(r"[0-9.]+i", arg):       # √3i es √3·i: la unidad imaginaria no va dentro, como pi en √2π
+                    arg, cola = arg[:-1], "*i" + cola
             pref = f"sqrt({arg})" if indice is None else f"raiz({arg}, {indice})"
             texto = texto[:k] + pref + cola
     # n! → factorial(n): número, nombre o paréntesis seguido de «!» (no «!=»)

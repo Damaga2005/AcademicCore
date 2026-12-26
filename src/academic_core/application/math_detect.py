@@ -373,6 +373,19 @@ def _inlined(code: str) -> str:
     return value if known else code
 
 
+def _whole(t: str) -> bool:
+    """Una cuenta de números que da un entero: su valor decimal no dice nada nuevo."""
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales, mvexpr_parser
+
+    if not re.fullmatch(r"[\d\s+*/().-]{1,80}", t):
+        return False
+    try:
+        value = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(t), {})
+    except Exception:  # noqa: BLE001 — si no se puede calcular aquí, se ofrece igual
+        return False
+    return value is not None and abs(value) < 1e12 and float(value).is_integer()
+
+
 def _in_base_ten(text: str) -> str:
     """«log» sin base pasa a base 10: en los libros es unas veces el neperiano y otras el decimal."""
     t = re.sub(r"\blog\s+(\d+(?:\.\d+)?|[a-z])(?![\w(])", r"log(\1)", text)
@@ -520,6 +533,8 @@ def _read(text: str) -> list[Guess]:
     if not found or found[0].op in ("matlab", "octave", "discreta", "codigos") or (ten := _in_base_ten(text)) == text:
         return found
     first = replace(found[0], why=f"{found[0].why}, con «log» como logaritmo neperiano")
+    if re.search(r"\bln\s*\(?|\blog_?e\b", text) and (other := detect(ten)):      # si ya escribe «ln» para el neperiano, su «log» es otro
+        return [replace(other[0], why=f"{other[0].why}, con «log» en base 10, porque el neperiano va escrito aparte como «ln»"), first, *found[1:]]
     return [first, *(replace(g, why="El mismo problema, con «log» en base 10") for g in detect(ten)[:1]), *found[1:]]
 
 
@@ -645,7 +660,7 @@ def _detect(text: str) -> list[Guess]:  # noqa: C901 - una regla por forma de es
     if re.fullmatch(r"\s*\[?\s*\(?[-+\d][^=<>]*!\)?\s*", t) or re.search(r"\d", t) and not re.search(r"[A-Za-z]", re.sub(r"\b(?:sqrt|raiz|exp|ln|log|log10|sin|sen|cos|tan|tg|pi|e|binomial|abs|mcd|mcm|gcd|lcm|sinh|cosh|tanh|asin|acos|atan|arcsen|arccos|arctan|cot|sec|csc|gamma)\b", "", t)):
         if re.fullmatch(r"(?:√|sqrt|raiz)\s*\(?\s*-\s*[\d.]+\s*\)?", t):                  # √(−4) no es un número real, y es 2i
             return [Guess("complejo", t, "La raíz de un número negativo: un número complejo")]
-        return [Guess("simplificar", t, "Una cuenta"), Guess("aproximar", {"expr": t}, "También, su valor decimal")]
+        return [Guess("simplificar", t, "Una cuenta"), *([] if _whole(t) else [Guess("aproximar", {"expr": t}, "También, su valor decimal")])]
     if (re.search(r"(?<![a-z])[a-z](?![a-z])", low) or re.fullmatch(r"[a-z]{2}(?:\W.*)?", low)) and not re.search(r"[a-z]{3,} [a-z]{3,}", low):
         if re.search(r"(?<![a-z])i(?![a-z])", low) and not re.search(r"\b[xyzt]\b", low):
             return [Guess("complejo", t, "Un número complejo")]

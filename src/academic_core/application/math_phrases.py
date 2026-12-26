@@ -622,7 +622,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"raiz\s+(?P<n>cuadrada|cubica|cuarta|quinta|sexta)\s+(?:de )?(?P<f>.+)", _root),
     (r"(?:demuestra|demostrar|prueba|comprueba|verifica|comprobar)\s+(?:la identidad|que|si|la igualdad)?\s*:?\s*(?P<f>[^=<>]+)=(?P<g>[^=<>]+)", _identity),
     (r"(?P<f>[^=<>≡]+)≡(?P<g>[^=<>≡]+)", _identity),
-    (r"(?:convierte|pasa|forma)?\s*(?:polar de\s+(?P<g>.+)|(?P<f>.+?)\s+a (?:forma )?(?:polar|exponencial))", lambda g: [Guess("complejo", {"expr": g.get("f") or g.get("g"), "forma": "polar"}, "Un número complejo en forma polar")]),
+    (r"(?:convierte|pasa|forma)?\s*(?:polar de\s+(?P<g>.+)|(?P<f>.+?)\s+a (?:forma )?polar)", lambda g: [Guess("complejo", {"expr": g.get("f") or g.get("g"), "forma": "polar"}, "Un número complejo en forma polar")]),
     (r"modulo\s+(?:de )?(?P<f>[^|]*\di?\b.*\bi\b.*|[^|]*\di)", _complex("|{}|")),
     (r"(?:el )?(?P<f>\d+)\s+es primo|(?:es primo(?: el)?|primo)\s+(?P<n>\d+)", lambda g: [Guess("factorizar", {"expr": g.get("n") or g["f"]}, "Los factores primos de un número")]),
     (r"(?:descompon(?:er)?|descomposicion|factoriza(?:cion)?|factorizar|factores primos)\s+(?:en factores primos )?(?:de |del )?(?:numero )?(?P<n>-?\d+)(?: en factores(?: primos)?)?", lambda g: [Guess("factorizar", {"expr": g["n"]}, "Los factores primos de un número")]),

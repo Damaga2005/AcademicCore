@@ -70,7 +70,11 @@ def _flat(g: dict) -> list[Guess]:
 
 
 def _figures(g: dict) -> list[Guess]:
-    tidy = _tidy(re.sub(r"\s+", " ", plain(g["all"])).strip())
+    said = re.sub(r"\s+", " ", plain(g["all"])).strip()
+    if not re.search(r"\b(?:volumen|capacidad|area|superficie)\b", said):      # «un cilindro de 100 cm³»: los cm³ ya dicen que es el volumen
+        said = re.sub(rf"\b(?:de |con )({_V}) ?(mm|cm|dm|m|km)(?:³|3| ?\^3| cubicos)(?![\w])", r"de volumen \1 \2", said, count=1)
+        said = re.sub(rf"\b(?:de |con )({_V}) ?(mm|cm|dm|m|km)(?:²|2| ?\^2| cuadrados)(?![\w])", r"de area \1 \2", said, count=1)
+    tidy = _tidy(said)
     if tidy is None:
         return []
     t, unit = tidy
@@ -102,8 +106,8 @@ def _figures(g: dict) -> list[Guess]:
     for word in words:
         if m := re.search(rf"\b{re.escape(word)}\b", t):
             if word == "diametro" and names[word] == "radio":
-                return []                                     # se pide el diámetro y la figura solo dice el radio
-            if names[word] not in asked:
+                asked.append("diámetro")
+            elif names[word] not in asked:
                 asked.append(names[word])
             t = f"{t[:m.start()]} , {t[m.end():]}"
     if re.search(r"\d|π|\bpi\b", t) or _NOTHING.sub(" ", t).strip() or set(asked) & set(data) or len(data) != len(FIGURAS[figure].basicas):

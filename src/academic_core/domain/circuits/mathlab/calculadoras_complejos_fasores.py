@@ -163,9 +163,11 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
         hipotesis.append(
             "cada raíz se ha elevado a n de vuelta al número original, que es la "
             "propiedad que la define")
-    elif forma == "polar":
+    elif forma in ("polar", "exponencial"):
+        if numeros_complejos_base._es_cero(numero.modulo()):
+            raise C.error("BAD_INPUT", "el cero no tiene argumento, así que no tiene forma polar")
         polar = numeros_complejos_base.a_polar(numero)
-        exacto = polar.texto()
+        exacto = polar.exponencial() if forma == "exponencial" else polar.texto()
         hipotesis.append(
             "el argumento es el principal, en (-pi, pi]: arg(-1-0i) = pi y no "
             "-pi, y la otra elección desplaza la fase una vuelta entera")
@@ -179,6 +181,12 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
     elif forma == "partes":
         exacto = {"Parte real": mvexpr_presentacion.pretty(numeros_complejos_base._fuerte(numero.real)), "Parte imaginaria": mvexpr_presentacion.pretty(numeros_complejos_base._fuerte(numero.imag))}
         hipotesis.append("la parte imaginaria es el número que acompaña a i, sin la i")
+    elif forma == "modulo":
+        modulo = numeros_complejos_base.modulo_corto(numero.modulo())
+        exacto = mvexpr_presentacion.pretty(modulo)
+        if not isinstance(modulo, expresiones_ast.Num):
+            exacto += f" ≈ {float(mvexpr_evaluacion_especiales.valor_real(modulo, {})):.10g}"
+        hipotesis.append("el módulo es la distancia al 0: √(a² + b²)")
     elif forma == "conjugado":
         exacto = numeros_complejos_base.Complejo(numero.real, numeros_complejos_base._fuerte(expresiones_ast.Neg(numero.imag))).texto()
         hipotesis.append("el conjugado cambia el signo de la parte imaginaria")
@@ -191,6 +199,8 @@ def _complejo(peticion: C.Peticion) -> C.Resultado:
         hipotesis.append(
             f"logaritmo en la rama k = {rama}; la rama 0 es la principal y las "
             "demás difieren en vueltas enteras")
+    elif forma != "rectangular":
+        raise C.error("BAD_INPUT", f"forma desconocida «{forma}»; las que hay: rectangular, polar, exponencial, modulo, argumento, partes, conjugado y log")
 
     sello = V.Seal(V.VERIFIED, "identidad de Euler comprobada numéricamente",
                    "e^(i*x) = cos x + i·sen x en 8 ángulos de control")
