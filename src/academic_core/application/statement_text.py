@@ -51,4 +51,16 @@ def bare_statement(raw: str) -> str:
     return " ".join(sentences)
 
 
-__all__ = ["bare_statement"]
+_D = r"(?<![\w.,])[-−]?\d+(?:[.,]\d+)?(?![\d]|[.,]\d)"
+_LIST = re.compile(rf"{_D}(?:(?:\s*;\s*|,\s+|\s+(?:y|e)\s+){_D})+")
+_SUMMARIES = re.compile(r"\b(?:medias?|promedio|medianas?|modas?|varianzas?|cuasivarianzas?|desviaci[oó]n(?:es)?|cuartil(?:es)?|percentil(?:es)?|rangos?|coeficiente de variaci[oó]n|datos)\b", re.IGNORECASE)
+
+
+def decimal_commas(text: str) -> str:
+    """«media de 12,5; 13; 14,5»: en una lista separada con «;», «, » o «y», la coma pegada entre dos cifras es la de los decimales."""
+    if not _SUMMARIES.search(text):
+        return text
+    return _LIST.sub(lambda m: re.sub(r"(?<=\d),(?=\d)", ".", m[0]), text)
+
+
+__all__ = ["bare_statement", "decimal_commas"]

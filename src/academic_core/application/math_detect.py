@@ -27,6 +27,7 @@ from academic_core.application.math_phrases_classic_problems import classic_prob
 from academic_core.application.math_phrases_comparing_groups import comparing_groups
 from academic_core.application.math_phrases_draws_and_tests import draws_and_tests
 from academic_core.application.math_phrases_grouped_data import grouped_data
+from academic_core.application.math_phrases_told_first import several_things_of_f, told_first
 from academic_core.application.math_phrases_two_variables import two_variables
 from academic_core.application.math_phrases_conics import conics
 from academic_core.application.math_phrases_equations_of_change import equations_of_change
@@ -43,7 +44,7 @@ from academic_core.application.math_phrases_systems import ode_system
 from academic_core.application.math_phrases_named_matrix import written_out
 from academic_core.application.math_phrases_statement import at_a_point, rewritten
 from academic_core.application.statement_parts import parts
-from academic_core.application.statement_text import bare_statement
+from academic_core.application.statement_text import bare_statement, decimal_commas
 from academic_core.domain.circuits.mathlab import edo_datos_iniciales, mvexpr_parser, mvexpr_walk
 from academic_core.errors import AcademicCoreError
 
@@ -440,7 +441,7 @@ def detect(text: str) -> list[Guess]:
 
 def _detect_all(text: str) -> list[Guess]:
     if not _LETTER_BY_LETTER.search(text):
-        text = bare_statement(text)
+        text = decimal_commas(bare_statement(text))
     try:
         found = _asked_first(_with_vat(text) or backwards(text), " ".join(plain(text).split()))
     except (ArithmeticError, ValueError):                     # «el 1/0 %», «2² oros», una llave sin cerrar: el dato no es un número, y no se adivina
@@ -449,10 +450,12 @@ def _detect_all(text: str) -> list[Guess]:
         found = law
     if groups := comparing_groups(text):
         found = groups
-    if pairs := two_variables(text):
+    if several := several_things_of_f(text):
+        found = several
+    elif pairs := two_variables(text):
         found = pairs
     elif not found:
-        found = grouped_data(text) or draws_and_tests(text) or savings_and_loans(text)
+        found = grouped_data(text) or draws_and_tests(text) or savings_and_loans(text) or told_first(text)
     if found and _PART.match(found[0].why):
         return found
     each = [(p.label, detect(p.text)) for p in parts(text)]      # cada apartado aparte: que uno no se entienda no esconde los demás
