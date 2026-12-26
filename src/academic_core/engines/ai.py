@@ -67,6 +67,20 @@ class OllamaBackend(ModelBackend):
             return json.loads(r.read().decode("utf-8")).get("response", "")
 
 
+    def choose(self, system: str, message: str, schema: dict, timeout: float = 120.0) -> dict:
+        """Una elección dentro de ``schema`` (``/api/chat`` con salida JSON acotada), sin razonamiento y siempre la misma para la misma pregunta."""
+        import json
+        import urllib.request
+        body = {"model": self.model, "stream": False, "think": False, "format": schema, "options": {"temperature": 0, "seed": 1, "num_predict": 300, "num_ctx": 8192},
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": message}]}
+        req = urllib.request.Request(self.host + "/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            got = json.loads(json.loads(r.read().decode("utf-8"))["message"]["content"])
+        if not isinstance(got, dict):
+            raise ValueError("el modelo no ha devuelto un objeto")
+        return got
+
+
 class AIRouter:
     """Routes to local Ollama or cloud providers. Evidence-gated."""
 

@@ -32,6 +32,13 @@ def _read(text: str) -> tuple[str, dict[str, float]]:
 @pytest.mark.parametrize(("text", "topic", "name", "value"), [
     ("Un coche va a 100 km/h y otro a 80 km/h, 500 m por delante. ¿Cuánto tarda en alcanzarlo?", "alcanzar", "Tiempo en alcanzarlo", 90),
     ("Una nave de 1000 kg se separa en dos de 400 y 600 kg. Si la primera sale a 30 m/s, ¿a qué velocidad va la otra?", "separarse", "Velocidad de la segunda parte", -20),
+    ("Un globo sube a 3 m/s y suelta un saco cuando está a 50 m. ¿Cuánto tarda el saco en llegar al suelo?", "lanzado_desde_una_altura", "Tiempo en llegar al suelo", (3 + (9 + 2 * 9.8 * 50) ** 0.5) / 9.8),
+    ("Desde un helicóptero que asciende a 5 m/s se deja caer un paquete cuando se encuentra a 100 m de altura. ¿Con qué velocidad llega al suelo?", "lanzado_desde_una_altura", "Velocidad al llegar al suelo", (25 + 2 * 9.8 * 100) ** 0.5),
+    ("Una canica rueda por el suelo a 2 m/s y se para sola en 4 m. ¿Con qué aceleración ha frenado?", "mrua", "Aceleración", -0.5),
+    ("Un autobús va a 54 km/h; el conductor pisa el freno y pierde 3 m/s cada segundo. ¿Cuánto tarda en quedarse quieto?", "mrua", "Tiempo", 5),
+    ("Un coche parado gana 2 m/s cada segundo. ¿Qué velocidad lleva a los 5 s?", "mrua", "Velocidad final", 10),
+    ("¿Cuánto tiempo tarda una moto en alcanzar 30 m/s si acelera a 2 m/s² desde parado?", "mrua", "Tiempo", 15),
+    ("Un transformador recibe 220 V en 1000 vueltas y tiene 50 vueltas a la salida. ¿Qué tensión da?", "transformador", "Tensión del secundario", 11),
     ("Un cohete expulsa 100 kg/s de gases a 3000 m/s. ¿Qué empuje tiene?", "cohete", "Empuje", 300000),
     ("Un coche de 800 kg pasa de 10 a 20 m/s. ¿Qué trabajo hace el motor?", "trabajo_que_cambia_la_velocidad", "Trabajo de todas las fuerzas", 120000),
     ("Un tren pasa de 20 m/s a 30 m/s en 200 m. ¿Cuánto tarda?", "mrua", "Tiempo", 8),

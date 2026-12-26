@@ -9,7 +9,7 @@ PageFlick {
     readonly property bool wide: width >= 860
     readonly property var v: settings.values
     readonly property var look: settings.look
-    readonly property var blocks: [looks, profile, reports, projects, review, search, keys, data_, parts, about]
+    readonly property var blocks: [looks, profile, reports, projects, review, statements, search, keys, data_, parts, about]
 
     Component.onCompleted: settings.load()
 
@@ -69,7 +69,7 @@ PageFlick {
             width: 200
             spacing: 2
             Repeater {
-                model: ["Apariencia", "Perfil", "Informes", "Proyectos", "Repaso", "Búsqueda", "Atajos", "Datos", "Componentes", "Acerca de"]
+                model: ["Apariencia", "Perfil", "Informes", "Proyectos", "Repaso", "Enunciados", "Búsqueda", "Atajos", "Datos", "Componentes", "Acerca de"]
                 AbstractButton {
                     id: jump
                     required property int index
@@ -209,6 +209,12 @@ PageFlick {
                 TextRow { key: "gaps"; title: "Días entre repasos"; size: 120; note: "Cuaderno de errores · tras el primer acierto, el segundo…, separados por comas; si faltan, se repite el último" }
                 TextRow { key: "practice_gaps"; title: "Días hasta repetir un ejercicio"; size: 120; note: "Practicar · si te ha costado, si bien y si fácil" }
                 FlagRow { key: "notify"; title: "Avisar en Inicio cuando toque repasar" }
+            }
+
+            SettingsBlock {
+                id: statements
+                title: "Enunciados"
+                FlagRow { key: "ai_read"; title: "Segunda lectura con la IA de este equipo"; note: "En Física y en Circuitos lee los enunciados que la app no entiende; en Física, además, comprueba los que sí. Hace falta tener Ollama con el modelo qwen3:4b. Nada sale del equipo. Sin tarjeta gráfica tarda y ocupa el procesador" }
             }
 
             SettingsBlock {

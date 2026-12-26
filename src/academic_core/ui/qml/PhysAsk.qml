@@ -50,7 +50,8 @@ AcCard {
         AcText { text: "Trae " + root.g.parts.length + " apartados. Se resuelven de uno en uno:"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary }
         Repeater { model: root.g.parts; ToggleChip { required property var modelData; objectName: "physPart:" + modelData.i; limit: root.inside; on: modelData.on; text: (modelData.done ? "✓ " : "") + modelData.label + ") " + modelData.text; Accessible.name: "Apartado " + modelData.label + (modelData.done ? ", resuelto: " : ": ") + modelData.text; onClicked: physics.part(modelData.i) } }
     }
-    WarnNote { objectName: "physMissed"; visible: root.g.missed && !root.g.circuit && !root.g.elsewhere.go; width: root.inside; text: root.g.parts.length > 0 ? "Este apartado no lo sé leer. Prueba a contarlo tú con sus datos, o elige la operación debajo." : "No reconozco el problema. Di qué cuerpo o aparato es y qué le pasa, o elige la operación debajo." }
+    WarnNote { objectName: "physMissed"; visible: root.g.missed && !root.g.circuit && !root.g.elsewhere.go && physics.second.view.state !== "reading"; width: root.inside; text: root.g.parts.length > 0 ? "Este apartado no lo sé leer. Prueba a contarlo tú con sus datos, o elige la operación debajo." : "No reconozco el problema. Di qué cuerpo o aparato es y qué le pasa, o elige la operación debajo." }
+    SecondNote { width: root.inside }
     ElsewhereNote { objectName: "physElsewhere"; width: root.inside; place: root.g.elsewhere }
     Flow {
         objectName: "physCircuit"

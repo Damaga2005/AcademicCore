@@ -11,7 +11,7 @@ import re
 from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog
 
@@ -28,6 +28,7 @@ from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
 from .save_file import save
 from . import state_store, theme
 from .plot import Cursor, Curva, Ejes
+from .qml_second_reading import ToolReader
 from .qml_subjects import DataBridge
 
 DRAFT_KEY = "circuits/draft"
@@ -75,6 +76,8 @@ class BenchBridge(DataBridge):
     def __init__(self, nav, parent=None) -> None:
         super().__init__(nav.core, parent)
         self.nav = nav
+        self._second = ToolReader(nav.core, self)
+        self._second.opened.connect(nav.go)
         self.text, self.sketch, self.problem = "", None, ""
         self.asks: list[str] = []
         self._undo: list[tuple] = []
@@ -95,6 +98,10 @@ class BenchBridge(DataBridge):
         style = state_store.schematic_style()
         self._style = style if style in ("iec", "ansi") else "ansi"
         self._begin()
+
+    @Property(QObject, constant=True)
+    def second(self) -> ToolReader:
+        return self._second
 
     # -- estado ---------------------------------------------------------------------------------
     def _begin(self) -> None:
@@ -803,9 +810,14 @@ class BenchBridge(DataBridge):
         try:
             found = D.from_statement(text, wiring)
         except Exception as exc:  # noqa: BLE001 — frontera: se enseña lo que no se ha entendido
-            self._statement |= {"error": D.pretty(str(exc)), "elsewhere": elsewhere(text, "Circuitos")}
+            self._statement |= {"error": D.pretty(str(exc)), "elsewhere": (place := elsewhere(text, "Circuitos"))}
+            if place or wiring.strip():
+                self._second.forget()
+            else:
+                self._second.ask(text)
             self.changed.emit()
             return
+        self._second.forget()
         self._statement |= {"read": found["read"], "netlist": found["text"]}
 
         def go() -> None:

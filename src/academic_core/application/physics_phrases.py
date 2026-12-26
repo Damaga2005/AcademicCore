@@ -465,11 +465,16 @@ def _turning(turns: str, time: str, unit: str, asks_frequency: bool) -> str:
 _MU = re.compile(r"(?:(?<!coeficiente de rozamiento )(?<!rozamiento ))(?<![\w·*/])[\u03bc\u00b5](?:_?[cde]|ₖ|ₑ)?\s?=\s?([01](?:[.,]\d+)?)(?![\d.,]*\s?(?:[·*x×]|kg|g/|T|H|N|m\b|%|e-))")
 
 
+#: «pierde 3 m/s cada segundo»: 3 m/s²
+_EACH_SECOND = re.compile(rf"\b({_NUM}) ?m/s (?:por|cada|en cada) segundo\b")
+
+
 def _listed(text: str) -> str:
     """Una tabla en una línea, «Tiempo (h): 4, 16», con la unidad en cada número: «Tiempo: 4 h y 16 h»."""
     text = re.sub(r"\b([A-Za-z])_\d{2,}[-\w]*(?=\s*=)", r"\1", text)                      # «M_222-Rn = 222 u»: el primer 222 es del nombre
     text = grown(_FADES.sub(_fading, text))
     text = _OF_EARTH.sub(_like_earth, text)
+    text = _EACH_SECOND.sub(r"\1 m/s²", text)
     text = _MILLIONS.sub(lambda m: f"{m[1]}·10⁶ {m[2] or ''}", text)
     text = _EXOPLANET.sub("exoplaneta", re.sub(rf"exoplaneta,? (?={_EXOPLANET.pattern})", "", text))
     for me, it in _SAID_BY_ME:
@@ -507,9 +512,25 @@ def _listed(text: str) -> str:
     return _LIST.sub(lambda m: f": {m[2]} {m[1]} y {m[3]} {m[1]}", text)
 
 
+def tidied(text: str) -> str:
+    """El enunciado con lo que se dice en palabras puesto con su número y su unidad: «da 4 vueltas cada segundo», «tarda 2 h 30 min»."""
+    return _listed(_without_constants(D.degrees(text)))
+
+
+def assumed(topic: str, text: str) -> dict[str, tuple[float, str]]:
+    """Clave → (valor, cómo se dice) de lo que un tema da por sabido con lo que dice el enunciado: la gravedad de la Tierra, la velocidad de la luz."""
+    said, by_letter, out = D.fold(text), {v.letra: v.clave for v in temas()[topic].letras}, {}
+    for name, _said, more in RULES:
+        if name == topic:
+            for words, k, x, why in more.get("given", ()):
+                if k in by_letter and re.search(words, said):
+                    out.setdefault(by_letter[k], {})[x] = why
+    return {key: next(iter(found.items())) for key, found in out.items() if len(found) == 1}
+
+
 def by_topic(text: str) -> D.Reading | None:
     """La lectura con las fórmulas de un tema, o ``None`` si el enunciado no da lo que pide."""
-    text = _listed(_without_constants(D.degrees(text)))
+    text = tidied(text)
     for place in (given_wave, moving_charge, nucleus, levels, wave, charges, bodies):
         if (r := place(text)) is not None:
             return r
@@ -537,4 +558,4 @@ def answers(other: D.Reading, topic: D.Reading) -> bool:
     return any(x is not None and abs(x / want.value - 1) <= 5e-3 for x in values)
 
 
-__all__ = ["Rule", "answers", "by_topic"]
+__all__ = ["Rule", "answers", "assumed", "by_topic", "tidied"]

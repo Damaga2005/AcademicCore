@@ -251,7 +251,7 @@ def test_the_index_goes_to_each_block(screen):  # noqa: F811
     widget, _nav = screen("settings")
     page = _page(widget)
     jumps = [i for i in _items(page) if i.objectName() == "jump"]
-    assert len(jumps) == 10
+    assert len(jumps) == 11
     seen = []
     for jump in jumps:
         _click(widget, jump)

@@ -2,6 +2,11 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- Segunda lectura de los enunciados con la IA de este equipo (Ollama con `qwen3:4b`; si no está, nada cambia). En Física lee los que la app no entiende y comprueba
+  por su cuenta los que sí; en Circuitos, los que no entiende, y abre la calculadora rellena. El modelo solo elige de listas cerradas: ni calcula ni escribe
+  números. Lee dos veces y, si no coincide consigo mismo, calla. Lo medido y sus límites, en `docs/ux/LECTURA_CON_IA.md`. Se apaga en Ajustes › Enunciados.
+- Física, respuestas equivocadas corregidas: lo que se suelta desde un globo que sube se contestaba como si bajara a velocidad constante, y una canica que «rueda por
+  el suelo» se tomaba por un movimiento circular. También se leen «pierde 3 m/s cada segundo», «desde parado» y las vueltas «a la salida» de un transformador.
 - Enunciados que abren una calculadora ya rellena (`application/statement_tools.py`): LED y su resistencia, zéner, transistor con resistencia de base, divisor,
   estrella y triángulo, 555, código de colores, regulador lineal, trifásica, valor eficaz, constante de tiempo, valor comercial, rectificador, resonancia y carga
   de máxima potencia. Se ofrecen en el buscador, en Física, en Matemáticas y en Circuitos («esto lo resuelve…»); si sobra o falta una cantidad, no. Son unas 40

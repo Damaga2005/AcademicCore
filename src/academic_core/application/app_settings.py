@@ -147,6 +147,7 @@ SETTINGS = {
     "practice_gaps": Setting("practice.gaps", list(P.GAPS.values()), _days(len(P.GAPS)),
                              "Días hasta repetir un ejercicio", "review"),
     "recents": Setting("search.recents", True, _flag, "Recordar búsquedas recientes", "search"),
+    "ai_read": Setting("statements.ai_read", True, _flag, "Segunda lectura con la IA de este equipo", "statements"),
     "search_projects": Setting("search.projects", True, _flag, "Buscar en proyectos y sus archivos", "search"),
 }
 

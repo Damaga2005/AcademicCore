@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from academic_core.application import physics_catalog as K
@@ -23,6 +23,7 @@ from academic_core.errors import UnsupportedError, ValidationError
 from .plot import Curva, Ejes, Marcador, limites_redondos
 from .qml_devices import _Saved
 from .qml_math import _dec, pieces, window
+from .qml_second_reading import SecondReading
 
 _RECENT = 6
 _START = ("calculadora_cinematica_mru_mrua_parabolico", "tiro_parabolico")
@@ -74,6 +75,9 @@ class PhysicsBridge(_Saved):
         self._part, self._parts_done = 0, set()
         self._place, self._search, self._tab = "desk", "", "steps"
         super().__init__(nav, parent)
+        self._second = SecondReading(nav.core, self)
+        self._second.proposed.connect(self._proposed)
+        self._second.chosen.connect(self._chosen)
 
     # -- lo que se guarda
     def _load(self, d: dict) -> None:
@@ -104,12 +108,14 @@ class PhysicsBridge(_Saved):
     def _line(s: P.Solved) -> str:
         return ", ".join(f"{f['symbol'] or f['label']} = {P.with_unit(f['value'], f['unit'])}" for f in P.fields(s.op, s.entry, s.case) if f["kind"] == "num" and f["value"] != "")
 
-    def _set(self, op: str, case: str, entry: dict | None = None, origin: dict | None = None) -> None:
+    def _set(self, op: str, case: str, entry: dict | None = None, origin: dict | None = None, reading: bool = False) -> None:
         self._op, self._case = op, case or first_case(op)
         self._entry = P.datos(self._op, self._case) if entry is None else entry
         self._texts, self._from, self._unit = {}, origin or {}, self._next_unit
         self._next_unit = ""
         self._found, self._message, self._place = None, "", "desk"
+        if not reading:                                     # otro problema: lo que dijera la IA era del anterior
+            self._second.forget()
         self.asked.emit()
         self.wrote.emit()
         self.figured.emit()
@@ -243,6 +249,27 @@ class PhysicsBridge(_Saved):
         self._wired = is_circuit(self._typed) if not self._parts else False
         self._other_lab = elsewhere(self._typed, "Física") if self._typed.strip() and not self._guesses and not self._wired and not self._parts else {}
         self.guessed.emit()
+        first = self._guesses[0] if self._guesses else None
+        if first and (first.missing and not first.back or first.spare) or self._wired or self._other_lab or not self._typed.strip():
+            self._second.forget()                           # no hay nada que comparar, o es de otro laboratorio
+        else:
+            self._second.ask(self._parts[self._part].text if self._parts else self._typed, first)
+
+    @Property(QObject, constant=True)
+    def second(self) -> SecondReading:
+        return self._second
+
+    @Slot(object)
+    def _proposed(self, reading: D.Reading) -> None:
+        if not self._guesses:
+            self._guesses, self._guess = [reading], 0
+            self.guessed.emit()
+
+    @Slot(object)
+    def _chosen(self, reading: D.Reading) -> None:
+        self._typed = self._typed or self._second.text
+        self._guesses, self._guess = [reading, *self._guesses], 0
+        self.guessed.emit()
 
     @Slot(int)
     def other(self, i: int) -> None:
@@ -261,10 +288,11 @@ class PhysicsBridge(_Saved):
                 self._typed = ""
             self.guessed.emit()
             self._next_unit = asked_unit(self._parts[self._part].text if self._parts else said)
-            self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said or t.text in whole_amounts(said) else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
+            self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said or t.text in whole_amounts(said) else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}), reading=True)
 
     @Slot()
     def forget(self) -> None:
+        self._second.forget()
         self._guesses, self._typed, self._parts = [], "", ()
         self.guessed.emit()
 

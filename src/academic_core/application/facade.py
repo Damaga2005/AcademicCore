@@ -87,6 +87,10 @@ class AcademicApp:
         if settings.ai.provider == "ollama" and settings.ai.vision_model:
             from academic_core.infrastructure.llm import OllamaProvider
             vision = OllamaProvider(settings.ai.ollama_host, settings.ai.vision_model)
+        self.statement_reader = None                        # la segunda lectura de los enunciados (application.statement_ai)
+        if settings.ai.provider == "ollama":
+            from academic_core.infrastructure.llm import LocalReader
+            self.statement_reader = LocalReader(settings.ai.ollama_host, settings.ai.model)
         self.circuit_tutor = CircuitTutorService(CircuitTutorRepository(self.db), proveedor_vision=vision)
         self.assessment_repo = AssessmentRepository(self.db)
         self.assessment = AssessmentService(repo=self.assessment_repo)

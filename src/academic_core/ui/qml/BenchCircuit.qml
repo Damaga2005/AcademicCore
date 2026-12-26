@@ -127,6 +127,8 @@ AcCard {
         CodeArea { id: wiring; objectName: "statementWiring"; width: parent.width; lines: 5; name: "Conexiones"; value: words.s.wiring }
         AcButton { objectName: "interpret"; kind: "primary"; text: "Interpretar y resolver"; onClicked: bench.interpret(statement.text, wiring.text) }
         Note { objectName: "statementError"; visible: words.s.error !== "" && !words.s.elsewhere.go; tone: "error"; text: "⚠ " + words.s.error }
+        Note { objectName: "statementSecond"; visible: bench.second.view.text !== ""; tone: bench.second.view.warn ? "warning" : "info"; text: [bench.second.view.text, ...bench.second.view.taken].join("\n") }
+        AcButton { objectName: "statementSecondOpen"; visible: bench.second.view.state === "read"; kind: "primary"; text: "Abrir la calculadora ›"; onClicked: bench.second.open() }
         ElsewhereNote { objectName: "statementElsewhere"; width: parent.width; place: words.s.elsewhere }
         Column {
             visible: words.s.read.length > 0
