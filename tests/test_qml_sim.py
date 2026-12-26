@@ -116,11 +116,11 @@ def test_probes_stop_at_five_and_never_at_none(sim):
 
 
 def test_every_analysis_paints_something(sim):
-    for kind in KINDS:
+    for kind in [k for k in KINDS if k != "gate"]:             # la tabla de verdad, en su prueba: este circuito no conmuta
         sim.setKind(kind)
         _wait(sim)
         assert sim.view["ready"] and sim.view["error"] == "" and sim.data["kind"] == kind, kind
-        assert (sim.figure is not None) == (kind in ("dc", "ac", "tr", "par")), kind
+        assert (sim.figure is not None) == (kind in ("dc", "ac", "tr", "par", "mc")), kind
     assert sim.phase is None
 
 
@@ -191,10 +191,54 @@ def test_files_go_out_and_lab_data_goes_on_top(sim, tmp_path, monkeypatch):
 
 # -- pantalla -------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("kind", KINDS)
-@pytest.mark.parametrize("width", [1440, 1100, 800, 480])
+@pytest.mark.parametrize("width", [1440, 1100, 800, 480, 390])
 def test_nothing_overflows(opened, kind, width):
-    widget, _nav, _b, s = opened(width, 900, "bjt", kind)
+    widget, _nav, _b, s = opened(width, 900, "nand" if kind == "gate" else "bjt", kind)
     assert s.view["error"] == "" and _outside(widget) == []
+
+
+@pytest.mark.parametrize("width", [1440, 480, 390])
+def test_the_class_model_goes_over_the_sweep(opened, width):
+    widget, _nav, b, s = opened(width, 900, "divisor", "dc")
+    assert not _named(widget, "simModel")
+    b.setText("V1 vcc 0 5\nV2 vi 0 1\nR1 vi b 100k\nR3 vcc c 10k\nQ1 c b 0 QP\n.model QP NPN(Bf=100)")
+    _wait(b, s)
+    s.set("what", "V2")
+    s.set("to", "5")
+    _wait(s)
+    assert len(s.figure[1]) == len(s._run.curves) and _named(widget, "simModel") and not _named(widget, "sim:beta")
+    s.set("model", "1")
+    _wait(s)
+    assert s.view["error"] == "" and any("modelo de clase" in c.nombre for c in s.figure[1]) and _named(widget, "sim:beta") and _outside(widget) == []
+    s.set("model", "")
+    _wait(s)
+    assert not s._run.model and not _named(widget, "sim:beta")
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_zones_on_the_screen(opened, width):
+    widget, _nav, b, s = opened(width, 900, "nand", "dc")
+    s.set("what", "VA")
+    _wait(s)
+    if width > 800:                                        # en estrecho queda más abajo de lo que se ve
+        _click(widget, _named(widget, "simZones")[0])
+    else:
+        s.set("zones", "1")
+    _wait(s)
+    QTest.qWait(80)
+    assert len(_named(widget, "simRow")) == 4 and s.data["zones"]["heads"] == ["VA", "M1", "M2", "M3", "M4"]
+    assert _outside(widget) == []
+    assert "zona" in str(__import__("academic_core.ui.qml_notes_circuits", fromlist=["SOURCES"]).SOURCES["sim"](s, []).tables)
+
+
+def test_the_truth_table_on_the_screen(opened):
+    widget, _nav, b, s = opened(example="nand", kind="gate")
+    assert _named(widget, "gateName")[0].property("text") == "Una puerta NAND" and len(_named(widget, "simRow")) == 4
+    assert "gate" in [k["id"] for k in s.kinds]
+    s.setKind("op")
+    b.example("divisor")
+    _wait(b, s)
+    assert "gate" not in [k["id"] for k in s.kinds]
 
 
 def test_the_screen_shows_the_point_and_changes_analysis(opened):
@@ -206,6 +250,34 @@ def test_the_screen_shows_the_point_and_changes_analysis(opened):
     s.setKind("mc")
     _wait(s)
     assert _named(widget, "simBar") and _named(widget, "share") and not _named(widget, "simCheck")
+    first = s.data["cloud"]["ref"]
+    assert s.figure[0].etiqueta_x == first and _named(widget, "cloudText")
+    other = next(c for c in s.data["cloud"]["choices"] if c != first)
+    s.set("versus", other)
+    _wait(s)
+    assert s.figure[0].etiqueta_x == other
+
+
+def test_a_real_op_amp_on_the_screen(opened):
+    widget, _nav, _b, s = opened(example="opamp")
+    s.setKind("op")
+    _wait(s)
+    assert not _named(widget, "realTable") and _named(widget, "simReal")
+    s.set("real", "1")
+    _wait(s)
+    assert _named(widget, "realTable")[0].property("visible") and s.view["used"]["amp"] == "741" and len(s.data["real"]["limits"]) == 1
+    s.set("bottom", "-5")                                         # el ideal da −10 V
+    _wait(s)
+    assert s.data["real"]["table"]["rows"][0][2:4] == ["−5 V", "pegada abajo"]
+    s.set("amp", "TL081")
+    _wait(s)
+    assert s.view["used"]["bottom"] == "-13.5"                      # el dato a mano era del otro integrado
+    s.setKind("ac")
+    _wait(s)
+    plain = len(s.figure[1])
+    s.set("real", "1")
+    _wait(s)
+    assert len(s.figure[1]) == 2 * plain and len(_named(widget, "realNote")) == 1 and _outside(widget) == []
 
 
 def test_scope_shows_meters_and_cursor_table(opened):

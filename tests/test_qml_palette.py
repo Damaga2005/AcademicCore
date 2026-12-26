@@ -9,7 +9,8 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QObject, Qt, QThreadPool  # noqa: E402
+from PySide6.QtCore import QObject, QPointF, Qt, QThreadPool  # noqa: E402
+from PySide6.QtQuick import QQuickItem  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from test_library import filled, folder  # noqa: E402, F401 - fixtures
 from test_qml_subjects import (  # noqa: E402, F401 - fixtures
@@ -130,7 +131,7 @@ def test_calculators_arrive_later(qapp, core, monkeypatch):  # noqa: F811
     bridge.search("divisor cargado")
     QThreadPool.globalInstance().waitForDone(20000)
     QTest.qWait(50)
-    assert _titles(bridge) == ["Divisor cargado"]
+    assert _titles(bridge)[0] == "Divisor cargado"      # detrás, lo del motor que se parece
     bridge.choose(0)
     assert bridge.nav.current == "engineering/calculators"
     bridge.choose(5)  # ya cerrada
@@ -252,7 +253,7 @@ def test_a_document_opens_by_its_page_and_a_mistake_by_itself(screen, core, fill
     assert context("shelf")._open == (SID, f.resource_id) and context("shelf")._page == int(hit.go.split("|")[2])
 
 
-@pytest.mark.parametrize("width", [1440, 800, 480])
+@pytest.mark.parametrize("width", [1440, 800, 480, 390])
 @pytest.mark.parametrize("look", [{}, {"mode": "dark"}, {"contrast": "high"}])
 def test_nothing_overflows(screen, core, width, look):  # noqa: F811
     core.projects.create("Un_título_larguísimo_sin_espacios_" * 6, SID)
@@ -274,3 +275,166 @@ def test_geometry_matches_the_mockup(screen):  # noqa: F811
     rows = [i for i in _items(_top(widget)) if i.objectName() == "paletteRow"]
     assert _box(rows[0])[0] == pytest.approx(406, abs=3) and _box(rows[0])[2] == pytest.approx(628, abs=3)
     assert _box(rows[0])[3] == pytest.approx(48, abs=4)
+
+
+# -- un enunciado escrito en el buscador ---------------------------------------------------------------
+NETWORK = "Una resistencia de 4 Ω está en serie con el paralelo de 6 Ω y 12 Ω, todo conectado a 24 V. Halla la corriente total."
+
+
+def _heard(finder, text):
+    finder.toggle()
+    finder.search(text)
+    for _ in range(3000):                                   # la primera vez carga Física entera
+        QTest.qWait(10)
+        if finder._read[0] == " ".join(text.split()) or finder._read[0] == text:
+            break
+    return [(e.title, e.note.rpartition(" · ")[2]) for g, e in finder._rows if g == P.SOLVE]
+
+
+@pytest.mark.parametrize("text, places", [
+    ("Un coche acelera de 0 a 100 km/h en 8 s. ¿Qué aceleración lleva?", ["Física"]),
+    ("deriva x^2 sin(x)", ["Matemáticas"]),
+    ("Dos resistencias de 3 Ω y 6 Ω en paralelo a 12 V. ¿Qué corriente circula?", ["Física", "Circuitos"]),
+    (NETWORK, ["Circuitos"]),
+    ("tema 3", []), ("examen 2023", []), ("ley de ohm", []), ("ajustes", []),
+])
+def test_a_statement_says_where_it_is_solved(finder, text, places):
+    assert [where for _t, where in _heard(finder, text)] == places
+
+
+def test_few_rows_are_not_cut(screen):  # noqa: F811
+    widget, _nav = screen("home")
+    finder = widget.rootContext().contextProperty("finder")
+    _heard(finder, NETWORK)
+    QTest.qWait(50)
+    view = widget.rootObject().findChild(QObject, "paletteList")
+    assert view.property("count") == 1 and view.property("height") >= view.property("contentHeight") + 12
+    assert "<b>" not in finder.rows[0]["title"] + finder.rows[0]["note"]
+
+
+def test_what_is_called_like_that_goes_first(finder):
+    finder._calculators = [P.Entry(P.CALCULATOR, "Línea 3/2", "Calculadora", "calculator:x", "calculadora")]
+    _heard(finder, "3/2")
+    groups = [g for g, _e in finder._rows]
+    assert groups[0] == P.CALCULATOR and P.SOLVE in groups
+
+
+def test_only_the_last_thing_written_is_read(finder):
+    finder.toggle()
+    for text in ("2+", "2+2", NETWORK):
+        finder.search(text)
+    QThreadPool.globalInstance().waitForDone(20000)
+    for _ in range(200):
+        QTest.qWait(10)
+        if finder._read[0] == NETWORK:
+            break
+    assert [e.go for g, e in finder._rows if g == P.SOLVE] == [f"do:engineering/circuits|say|{NETWORK}"]
+
+
+@pytest.mark.parametrize("text, page, bridge, good", [
+    ("Se deja caer una piedra desde 45 m. ¿Cuánto tarda en llegar al suelo?", "learn/physics", "physics", lambda b: b.found and "caída" in b.ask["name"].lower()),
+    ("deriva x^2 sin(x)", "learn/math", "maths", lambda b: b._op == "derivar" and "x^2 sin(x)" in str(b._entry)),
+    (NETWORK, "engineering/circuits", "bench", lambda b: b.answers and b.answers[0]["text"].startswith("3 A")),
+])
+def test_it_opens_there_already_solved(screen, text, page, bridge, good):  # noqa: F811
+    widget, nav = screen("home")
+    context = widget.rootContext()
+    finder = context.contextProperty("finder")
+    _heard(finder, text)
+    finder.choose(next(i for i, (g, _e) in enumerate(finder._rows) if g == P.SOLVE))
+    b = context.contextProperty(bridge)
+    for _ in range(400):
+        QTest.qWait(20)
+        if good(b):
+            break
+    assert nav.current == page and good(b)
+
+
+@pytest.mark.parametrize("text, page, good", [
+    ("F = A·B + A'·C", "engineering/digital-logic", lambda c: c("logic")._place == "table" and c("logictable")._found and c("logictable")._table.outs == (("F", "01010011"),)),
+    ("simplifica Σm(1,3,5)", "engineering/digital-logic", lambda c: c("logictable")._found and c("logictable")._table.outs[0][1] == "01010100"),
+    ("y[n] = 0.5 y[n-1] + x[n]", "engineering/signals", lambda c: c("dsys")._texts["system"] == "y[n] = 0.5 y[n-1] + x[n]" and not c("dsys")._found.error),
+    ("convolución de {1,2,3} y {1,1}", "engineering/convolution", lambda c: [c("conv")._texts[k] for k in ("mode", "kind", "first", "second")] == ["conv", "n", "{1,2,3}", "{1,1}"]),
+    ("convolución de Π(t) y 2Π(t/3)", "engineering/convolution", lambda c: [c("conv")._texts[k] for k in ("mode", "kind", "first", "second")] == ["conv", "t", "Π(t)", "2Π(t/3)"]),
+    ("DFT de 8 puntos de {1,2,3,4}", "engineering/dft", lambda c: c("dft")._mode == "make" and [c("dft")._texts["make"][k] for k in ("text", "L", "N")] == ["{1,2,3,4}", "4", "8"]),
+    ("transformada de Fourier de rect(t)", "engineering/fourier", lambda c: c("fou")._texts["signal"] == "rect(t)" and c("fou")._texts["period"] == ""),
+    ("Un LED de 2 V y 20 mA se alimenta con 5 V. ¿Qué resistencia hace falta?", "engineering/devices", lambda c: c("kit").tool == "led-serie" and any(v["value"] == "150 Ω" for v in c("kit").result["values"])),
+    ("Pasa a estrella un triángulo de 30, 60 y 90 Ω", "engineering/calculators", lambda c: c("kit").tool == "delta-y" and [v["value"] for v in c("kit").result["values"]][:3] == ["15 Ω", "10 Ω", "30 Ω"]),
+    ("Escribe -5 en complemento a dos con 8 bits", "engineering/digital-logic", lambda c: c("logic")._place == "calcs" and c("logickit")._tool == "codificar" and c("logickit").result["headline"] == "1111 1011"),
+    ("Diseña un contador módulo 10", "engineering/digital-logic", lambda c: c("logic")._place == "states" and c("logicstates")._way == "counter" and len(c("logicstates")._machine.estados) == 10),
+    ("Detecta 1001 con una máquina de Mealy sin solapamiento", "engineering/digital-logic", lambda c: c("logicstates")._way == "detector" and c("logicstates")._det == {"pattern": "1001", "overlap": False, "kind": "mealy"}),
+    ("Una señal de 7 kHz se muestrea a 10 kHz, ¿qué alias aparece?", "engineering/multiplex", lambda c: c("mux")._mode == "tones" and any("3 kHz" in cell for row in c("mux")._found.table for cell in row)),
+    ("¿A qué frecuencia hay que muestrear una señal de 3,4 kHz?", "engineering/multiplex", lambda c: c("mux")._mode == "band" and any("6,8 kHz" in k["value"] for k in c("mux")._found.kpi)),
+    ("Tasa de bits de audio a 44,1 kHz, 16 bits y 2 canales", "engineering/multiplex", lambda c: c("mux")._mode == "turns" and any(k["value"].startswith("1411,2 kbit/s") for k in c("mux")._found.kpi)),
+    ("FM con desviación de 75 kHz y moduladora de 15 kHz, ¿ancho de banda por Carson?", "engineering/comms", lambda c: any(k["value"] == "180 kHz" for k in c("comms")._found.kpi)),
+    ("Diseña un filtro paso bajo Butterworth de orden 4 a 1 kHz", "engineering/analog", lambda c: any(k["name"] == "Corte a −3 dB" and k["value"] == "1 kHz" for k in c("filters")._found.kpi) and any(k["value"] == "4" for k in c("filters")._found.kpi)),
+    ("Relación señal ruido de un cuantificador de 12 bits", "engineering/analog", lambda c: c("kit").tool == "adc" and any(v["value"].startswith("74") for v in c("kit").result["values"])),
+    ("G(s) = 10/(s(s+2))", "engineering/control", lambda c: c("loop")._mode == "tf" and c("loop")._texts == {"g": "10/(s(s+2))", "kind": "none"}),
+])
+def test_it_goes_to_its_own_laboratory(screen, text, page, good):  # noqa: F811
+    widget, nav = screen("home")
+    context = widget.rootContext().contextProperty
+    finder = context("finder")
+    _heard(finder, text)
+    assert finder._rows[0][0] == P.SOLVE
+    finder.choose(0)
+    for _ in range(300):
+        QTest.qWait(20)
+        if good(context):
+            break
+    assert nav.current == page and good(context)
+
+
+@pytest.mark.parametrize("text", ["S = v·t", "x' = 2", "f(x) = x^2", "45 en binario"])
+def test_mathematics_keeps_what_is_its_own(finder, text):
+    assert [where for _t, where in _heard(finder, text)] == ["Matemáticas"]
+
+
+def test_an_unknown_order_does_nothing(screen):  # noqa: F811
+    _widget, nav = screen("home")
+    nav.go('tell:otra|["x"]')
+    assert nav.current == "home"
+
+
+@pytest.mark.parametrize("bridge, page, text, note, lab, there", [
+    ("maths", "learn/math", "Una lente de 20 cm de focal y un objeto a 30 cm. ¿Dónde se forma la imagen?", "mathElsewhere", "Física", "learn/physics"),
+    ("maths", "learn/math", NETWORK, "mathElsewhere", "Circuitos", "engineering/circuits"),
+    ("physics", "learn/physics", "deriva x^2 sin(x)", "physElsewhere", "Matemáticas", "learn/math"),
+    ("physics", "learn/physics", "G(s) = 10/(s(s+2))", "physElsewhere", "Control", "engineering/control"),
+])
+def test_a_laboratory_says_whose_it_is(screen, bridge, page, text, note, lab, there):  # noqa: F811
+    widget, nav = screen("home", 1440, 1400)
+    nav.go(page)
+    b = widget.rootContext().contextProperty(bridge)
+    b.detect(text)
+    QTest.qWait(80)
+    assert not b.guess["found"] and b.guess["elsewhere"]["lab"] == lab
+    seen = widget.rootObject().findChild(QObject, note)
+    assert seen.property("visible") and seen.property("height") > 0
+    _click(widget, next(i for i in seen.childItems() if i.objectName() == "elsewhereOpen"))
+    assert nav.current == there
+
+
+def test_circuits_says_whose_it_is(screen):  # noqa: F811
+    widget, nav = screen("home", 1440, 800)
+    nav.go("engineering/circuits")
+    b = widget.rootContext().contextProperty("bench")
+    b.interpret("Un LED de 2 V y 20 mA se alimenta con 5 V. ¿Qué resistencia hace falta?", "")
+    assert b.statement["error"] and b.statement["elsewhere"]["lab"] == "Calculadoras"
+    nav.go(b.statement["elsewhere"]["go"])
+    assert nav.current == "engineering/devices" and widget.rootContext().contextProperty("kit").tool == "led-serie"
+    form = None
+    for _ in range(100):                                          # y la página baja hasta ella: arriba hay un banco entero
+        QTest.qWait(40)
+        form = form or widget.rootObject().findChild(QQuickItem, "tool")
+        if form is not None and 0 <= form.mapToScene(QPointF(0, 0)).y() < 400:
+            break
+    assert 0 <= form.mapToScene(QPointF(0, 0)).y() < 400
+
+
+def test_what_nobody_knows_is_still_said(screen):  # noqa: F811
+    widget, nav = screen("home", 1440, 1400)
+    nav.go("learn/physics")
+    b = widget.rootContext().contextProperty("physics")
+    b.detect("Un pato verde de 3 patas")
+    assert b.guess["missed"] and b.guess["elsewhere"] == {}

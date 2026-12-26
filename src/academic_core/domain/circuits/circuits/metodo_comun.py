@@ -121,15 +121,26 @@ def fmt_frac(x: Fraction, unidad: str = "") -> str:
         s = str(x.numerator)
     else:
         # str(x) es lo que da f"{x}" sin pasar por el analizador de formatos (§8.15)
-        s = str(x) + f"≈{Decimal(x.numerator) / Decimal(x.denominator):.6g}"
+        corta, cerca = fraccion_corta(x), f"{Decimal(x.numerator) / Decimal(x.denominator):.6g}"
+        s = cerca if corta == cerca else f"{corta}≈{cerca}"
     return f"{s} {unidad}".rstrip()
 
 
 MAX_SISTEMA_ESCRITO = 12
 
 
+CIFRAS_DE_FRACCION = 6
+
+
+def fraccion_corta(x: Fraction) -> str:
+    """``22/3`` tal cual; una fracción que nadie escribiría (``9187…/1116…``), en decimal con 6 cifras."""
+    if x.denominator == 1 or max(len(str(abs(x.numerator))), len(str(x.denominator))) <= CIFRAS_DE_FRACCION:
+        return str(x)
+    return f"{Decimal(x.numerator) / Decimal(x.denominator):.6g}"
+
+
 def _coef(x: Fraction) -> str:
-    return str(abs(x))
+    return fraccion_corta(abs(x))
 
 
 def ecuacion_de_fila(fila, incognitas: list, rhs: Fraction) -> str:
@@ -172,5 +183,5 @@ def paso_sistema(traza, metodo: str, regla: str, incognitas: list, a: list, b: l
 
 
 __all__ = ["REFERENCIAS", "DOS_PINES", "LINEALES", "halla_ref", "a_fraccion",
-           "ramas", "SolucionDC", "resuelve_sistema", "fmt_frac", "ecuacion_de_fila",
+           "ramas", "SolucionDC", "resuelve_sistema", "fmt_frac", "fraccion_corta", "ecuacion_de_fila",
            "paso_sistema", "MAX_SISTEMA_ESCRITO"]

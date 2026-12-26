@@ -80,7 +80,8 @@ PageFlick {
                     width: parent.width
                     columns: width >= 560 ? 2 : 1
                     AcText { objectName: "stepTitle"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 17; font.weight: Font.DemiBold; text: "Paso " + root.v.at + " de " + root.v.last + " · " + root.s.title; Accessible.role: Accessible.Heading; Accessible.name: text }
-                    Row {
+                    Flow {
+                        Layout.fillWidth: parent.columns === 1; Layout.preferredWidth: parent.columns === 1 ? -1 : 290
                         spacing: 6
                         AcButton { objectName: "prev"; small: true; text: "‹ Anterior"; enabled: root.v.at > 0; onClicked: { root.halt(); turn.go(-1) } }
                         AcButton { objectName: "play"; small: true; text: playing.running ? "Parar" : "Reproducir"; enabled: root.v.last > 0; onClicked: { if (playing.running) { playing.stop(); return } if (root.v.at >= root.v.last) turn.jump(0); playing.start() } }
@@ -184,20 +185,23 @@ PageFlick {
                     }
                 }
                 Row {
+                    width: parent.width
                     visible: root.v.questions > 0
                     spacing: 8
                     AcSwitch { objectName: "quizSwitch"; anchors.verticalCenter: parent.verticalCenter; text: "Preguntarme antes de cada cambio"; on: root.v.quiz; onClicked: turn.setQuiz(!root.v.quiz) }
-                    AcText { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.secondary; text: "Preguntarme antes de cada cambio" }
+                    AcText { width: parent.width - 44; wrapMode: Text.WordWrap; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.secondary; text: "Preguntarme antes de cada cambio" }
                 }
                 Words { objectName: "score"; visible: root.v.answered > 0; font.pixelSize: 12; text: "Aciertos: " + root.v.good + " de " + root.v.answered + " contestadas" }
                 Flow {
                     width: parent.width
                     spacing: 6
                     AcButton { objectName: "restart"; visible: root.v.answered > 0; small: true; text: "Repetir"; onClicked: { root.halt(); turn.restart() } }
+                    NoteButton { visible: root.v.ready && root.v.error === ""; source: "turn" }
                     AcButton { objectName: "saveStep"; visible: turn.drawing.drawn; small: true; text: "Guardar este paso (SVG)"; onClicked: turn.export("step") }
                     AcButton { objectName: "saveAll"; visible: turn.drawing.drawn; small: true; text: "Guardar todos"; onClicked: turn.export("all") }
                 }
             }
         }
     }
+    MoreTools { width: root.room; area: "engineering/transform" }
 }

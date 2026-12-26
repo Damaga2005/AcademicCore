@@ -51,11 +51,35 @@ class Punto:
         return f"{self.tipo} en ({_texto_punto(self.x)}, {yt})"
 
 
+def _llamadas_limpias(v: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    """Sin letras: |0| es 0 y e^(−π/π), e⁻¹. Se ordena lo de dentro de cada función."""
+    from academic_core.domain.circuits.mathlab import ecuacion_general
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    if isinstance(v, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
+        return type(v)(_llamadas_limpias(v.left), _llamadas_limpias(v.right))
+    if isinstance(v, expresiones_ast.Neg):
+        return expresiones_ast.Neg(_llamadas_limpias(v.arg))
+    if not isinstance(v, expresiones_ast.Call) or len(v.args) != 1:
+        return v
+    try:
+        dentro = _limpio(P.to_expr(P.as_poly(v.args[0])))
+        q = Fraction(float(mvexpr_evaluacion_especiales.valor_real(dentro, {}))).limit_denominator(1000)
+        if mvexpr_valor_exacto.exact_value(dentro) is None and ecuacion_general._es_cero_exacto(expresiones_ast.Sub(dentro, expresiones_ast.Num(q))):
+            dentro = expresiones_ast.Num(q)
+    except Exception:  # noqa: BLE001 - se deja como estaba
+        return v
+    if v.name in ("abs", "valor_abs") and (x := mvexpr_valor_exacto.exact_value(dentro)) is not None:
+        return expresiones_ast.Num(abs(Fraction(x)))
+    return expresiones_ast.Call(v.name, (dentro,)) if len(mvexpr_presentacion.text(dentro)) < len(mvexpr_presentacion.text(v.args[0])) else v
+
+
 def _f_en(e: expresiones_ast.Expr, var: str, r: RZ.Raiz) -> expresiones_ast.Expr:
     if r.exacta:
         from academic_core.domain.circuits.mathlab import multiple_integrando
 
         v = _limpio(mvexpr_walk.substitute(e, var, r.valor))
+        v = _llamadas_limpias(v)
         try:
             w = multiple_integrando._limpio(v)
             return w if len(mvexpr_presentacion.text(w)) <= len(mvexpr_presentacion.text(v)) else v
@@ -126,6 +150,12 @@ def _simetria(e: expresiones_ast.Expr, var: str, dom: Dominio) -> str:
     return "ni par ni impar"
 
 
+def _es_recta(e: expresiones_ast.Expr, var: str) -> bool:
+    from academic_core.domain.circuits.mathlab import derive_mv as DM
+
+    return var not in mvexpr_walk.variables(_limpio(DM.differentiate(e, var)))
+
+
 def estudiar(e: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None) -> Estudio:
     from academic_core.domain.circuits.mathlab import derive_mv as DM
     from academic_core.domain.circuits.mathlab import limites_motor
@@ -175,15 +205,18 @@ def estudiar(e: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
         rb = tramo.b if (tramo.b is not None and b <= T + 1e-12) else RZ.Raiz(Texpr, T)
         return Tramo(ra, rb, tramo.cerrado_a and ra is tramo.a, tramo.cerrado_b and rb is tramo.b)
     if T is not None:
-        piezas = [recorta(t) for t in dom.tramos]
-        est.dominio_texto = (" ∪ ".join(p.texto() for p in piezas if p is not None)
-                             + f" y sus traslados k·{mvexpr_presentacion.pretty(Texpr)}")
+        piezas = [p for p in map(recorta, dom.tramos) if p is not None]
+        if len(dom.tramos) == 1 and dom.tramos[0].a is None and dom.tramos[0].b is None and not dom.puntos_aislados:
+            est.dominio_texto = "ℝ"
+        else:                                               # el 0 es del dominio aunque el periodo se corte ahí
+            piezas = [Tramo(p.a, p.b, p.cerrado_a or p.a.x == 0.0 and dom.contiene(0.0), p.cerrado_b) for p in piezas]
+            est.dominio_texto = " ∪ ".join(p.texto() for p in piezas) + f" y sus traslados k·{mvexpr_presentacion.pretty(Texpr)}"
         if periodo_cubierto:
             est.completo = True
             est.avisos = []
     # intercepts
     if dom.contiene(0.0):
-        est.cortes.append(f"eje Y en (0, {mvexpr_presentacion.pretty(_limpio(mvexpr_walk.substitute(e, var, expresiones_ast.Num(Fraction(0)))))})")
+        est.cortes.append(f"eje Y en (0, {mvexpr_presentacion.pretty(_f_en(e, var, RZ.Raiz(expresiones_ast.Num(Fraction(0)), 0.0)))})")
     ceros = _ceros_exactos(e, var)
     for r in ceros.raices:
         if dom.contiene(r.x) and en_periodo(r.x):
@@ -206,11 +239,11 @@ def estudiar(e: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
                 continue
             if lim.valor in ("+∞", "−∞") and en_periodo(punto.x):
                 vistos.add(round(punto.x, 9))
-                est.asintotas.append(f"vertical x = {_texto_punto(punto)} "
+                est.asintotas.append(f"vertical {var} = {_texto_punto(punto)} "
                                      f"(por la {'derecha' if lado == '+' else 'izquierda'} "
                                      f"→ {lim.valor})")
-    # horizontal / oblique (una periódica no constante no tiene: oscila sin límite)
-    for inf, nombre in (() if T is not None else (("oo", "+∞"), ("-oo", "−∞"))):
+    # horizontal / oblique (una periódica no constante no tiene: oscila sin límite; una recta tampoco: es ella misma)
+    for inf, nombre in (() if T is not None or _es_recta(e, var) else (("oo", "+∞"), ("-oo", "−∞"))):
         extremo = dom.tramos[-1].b if inf == "oo" else dom.tramos[0].a if dom.tramos else 0
         if not dom.tramos or extremo is not None:
             continue

@@ -99,7 +99,7 @@ def test_0203_diseno_reproduce_el_punto_pedido():
     # oficial: R_E = 1,2 kΩ y R = 64 kΩ con I_E ≈ I_C (β ≫ 1) e I_BQ = I_CQ/β = 25 µA.
     # Con β = 200 el motor (I_E = (β+1)·I_B) queda a menos del 0,5 % de (5 mA, 4 V).
     s = resuelve(_p0203())
-    assert s.ic("Q1") == pytest.approx(5 * m, rel=F(5, 1000)) and s.vce("Q1") == pytest.approx(4, rel=F(5, 1000))
+    assert s.ic("Q1") == pytest.approx(5 * m, rel=float(F(5, 1000))) and s.vce("Q1") == pytest.approx(4, rel=float(F(5, 1000)))
 
 
 def test_0203_pequena_senal_y_resistencias():
@@ -175,7 +175,7 @@ def test_0405_margenes_aproximacion_ie_igual_ic_oraculo():
 def test_0405_f_rediseno_cumple_el_punto_pedido():
     # oficial: con R2 = 100 kΩ, R3 = 294,4 kΩ y R4 = 4983 Ω → (V_CEQ, I_CQ) = (5 V, 2 mA)
     s = resuelve(_p0405(r2=100 * k, r3=F("294.4") * k, r4=4983))
-    assert s.vce("Q1") == pytest.approx(5, abs=F(1, 100)) and s.ic("Q1") == pytest.approx(2 * m, rel=F(2, 1000))
+    assert s.vce("Q1") == pytest.approx(5, abs=float(F(1, 100))) and s.ic("Q1") == pytest.approx(2 * m, rel=float(F(2, 1000)))
 
 
 # ---------------------------------------------------------------------------
@@ -493,7 +493,7 @@ def test_mos_p4():
     # R_G2 = 100 kΩ para V_GSQ = 4 V; I_DQ = 40 mA; R_D = 250 Ω; g_m = 40 mA/V; −8 y −4
     from academic_core.domain.circuits.circuits.calc_dispositivos import calc_mos_ps
     n = _mos_newton(24, 500 * k, 100 * k, 250, None, F(1, 100), 2)
-    assert n["VGS"] == pytest.approx(4, abs=F(1, 10 ** 9))
+    assert n["VGS"] == pytest.approx(4, abs=float(F(1, 10 ** 9)))
     _cerca(n["ID"], 40 * m)
     _cerca(n["VDS"], 14)
     gm = F(calc_mos_ps(f"{dec(n['ID'])} A", "0.01", "2 V").valor["gm"])

@@ -12,6 +12,8 @@ from __future__ import annotations
 from typing import Any
 
 from academic_core.domain.circuits.physics.datos_vidrios import VIDRIOS
+from academic_core.domain.circuits.physics.despeje_de_formulas import ejemplo
+from academic_core.domain.circuits.physics.formulas_por_tema import temas
 from academic_core.domain.circuits.physics.materiales import CATALOGO_MATERIALES
 from academic_core.domain.circuits.physics.muestras import MUESTRAS
 
@@ -56,6 +58,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
         "caida_libre": ("Caída libre", {"y0": 45.0, "v0": 0.0, "g": 9.8, "t": 1.0}),
         "tiro_vertical": ("Tiro vertical", {"v0": 20.0, "y0": 1.5, "g": 9.8, "t": 1.0}),
     }),
+    "despeje_de_formulas": ("tema", {"mrua": (temas()["mrua"].titulo, None), **{k: (t.titulo, ejemplo(k)) for k, t in temas().items() if k != "mrua"}}),
     "calculadora_moviment_circular_mcu_mcua": ("modo", {
         "mcua": ("Con aceleración angular (MCUA)", None),
         "mcu": ("Velocidad angular constante (MCU)", {"theta0_deg": 0.0, "radio_m": 0.5, "omega_rad_s": 4.0, "t": 3.0}),
@@ -138,7 +141,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
                                                             "UA_WK": 5000.0, "T_caliente_in_K": 350.0, "T_frio_in_K": 300.0}),
     }),
     "pendulo_vertical_huygens": ("modo", {
-        "suelta_con_angulo": ("Se suelta desde un ángulo", None), "vuelta_completa": ("Que dé la vuelta entera", None),
+        "suelta_con_angulo": ("Se suelta desde un ángulo", None), "vuelta_completa": ("Que dé la vuelta entera", {"g": 9.81, "m": 1.0, "R": 1.0}),
     }),
     "precesion_y_rotacion_libre": ("modo", {
         "libre": ("Sólido libre", None),
@@ -238,6 +241,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
     }),
     "forca_lorentz_particula_i_fil": ("mode", {
         "particula": ("Partícula", None), "fil": ("Hilo con corriente", {"I": 5.0, "L": 0.2, "B": 0.5, "theta_deg": 90.0}),
+        "particula_con_masa": ("Partícula con su masa: fuerza, giro y aceleración", {"q": 1.602176634e-19, "m_kg": 1.67262192369e-27, "v_vec": [2.0e5, 0.0, 0.0], "B_vec": [0.0, 0.0, 0.1], "E_vec": [0.0, 0.0, 0.0]}),
     }),
     "moment_dipolar_magnetic_i_efecte_hall": ("mode", {
         "dipol_espira": ("Par sobre una espira", None),
@@ -304,7 +308,7 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
         "onda_electromagnetica_plana": ("Onda plana", {"B0": 1.0e-6, "omega": 6.28e7, "eps_r": 1.0, "mu_r": 1.0}),
     }),
     "calculadora_incidencia_oblicua_i_conductors": ("tipo_medio_2", {
-        "dielectrico": ("Sobre un dieléctrico", None), "conductor_perfecte": ("Sobre un conductor perfecto", None),
+        "dielectrico": ("Sobre un dieléctrico", None), "conductor_perfecte": ("Sobre un conductor perfecto", {k: v for k, v in MUESTRAS["calculadora_incidencia_oblicua_i_conductors"].items() if k not in ("n2", "tipo_medio_2")}),
     }),
     "calculadora_guia_ones_rectangular_i_slab": ("modo_operacion", {
         "TE10": ("Modo TE₁₀", None), "TE20": ("Modo TE₂₀", None), "TE01": ("Modo TE₀₁", None), "TE11": ("Modo TE₁₁", None), "TM11": ("Modo TM₁₁", None),
@@ -313,13 +317,32 @@ VARIANTES: dict[str, tuple[str, dict[str, tuple[str, Datos | None]]]] = {
         "general": ("Onda que entra en el medio", None),
         "muro_estratificado_d": ("Atravesar un muro", {"c": 3.0e8, "frecuencia_hz": 1.0e9, "epsilon_r": 4.0, "tan_delta": 0.05,
                                                       "conductividad_S_m": 0.01, "E0_incidente_V_m": 10.0, "grosor_muro_m": 0.2}),
-        "inversion_diferencia_db": ("Conductividad desde dos grosores", {"c": 3.0e8, "mu_r": 1.0, "frecuencia_hz": 1.0e9, "grosor_grueso_m": 2.0e-5, "grosor_fino_m": 1.0e-5,
+        "inversion_diferencia_db": ("Conductividad desde dos grosores", {"mu_r": 1.0, "frecuencia_hz": 1.0e9, "grosor_grueso_m": 2.0e-5, "grosor_fino_m": 1.0e-5,
                                                                          "delta_atenuacion_dB": 20.0, "longitud_electrodos_m": 0.01, "ancho_electrodos_m": 0.01}),
     }),
     "calculadora_ones_estacionaries_tubs": ("sistema", {
         "tub_obert_obert": ("Tubo abierto por los dos lados", None), "tub_obert_tancat": ("Tubo cerrado por un lado", None),
         "corda_fixa_fixa": ("Cuerda fija por los dos extremos", None),
         "corda_tensada": ("Cuerda fija, con su tensión y su masa", {"longitud_L_m": 0.65, "tension_N": 70.0, "masa_cuerda_kg": 0.0025, "armonico_n": 1}),
+    }),
+    "cuerpos_en_el_plano": ("modo", {
+        "cargas": ("Cargas: campo, fuerza y trabajo desde muy lejos", None),
+        "cargas_camino": ("Cargas: llevar otra de un punto a otro", {"cargas": [{"q": -3.0e-6, "pos": [-2.0, 0.0, 0.0]}, {"q": 2.0e-6, "pos": [3.0, 0.0, 0.0]}], "punto": [0.0, 0.0, 0.0], "punto_inicial": [0.0, 4.0, 0.0], "carga_prueba_C": 4.0e-6, "masa_prueba_kg": 1.0e-3, "velocidad_inicial_m_s": 0.0}),
+        "masas": ("Masas: campo, fuerza y trabajo desde muy lejos", {"masas": [{"m_kg": 5.0, "pos": [0.0, 0.0, 0.0]}, {"m_kg": 20.0, "pos": [6.0, 0.0, 0.0]}], "punto": [1.0, 0.0, 0.0], "masa_prueba_kg": 0.1}),
+        "masas_camino": ("Masas: llevar otra de un punto a otro", {"masas": [{"m_kg": 5.0, "pos": [0.0, 0.0, 0.0]}, {"m_kg": 20.0, "pos": [6.0, 0.0, 0.0]}], "punto": [2.0, 0.0, 0.0], "punto_inicial": [1.0, 0.0, 0.0], "masa_prueba_kg": 0.1}),
+        "equilibrio_cargas": ("Dónde se anula el campo de dos cargas", {"cargas": [{"q": -3.0e-6, "pos": [-2.0, 0.0, 0.0]}, {"q": 2.0e-6, "pos": [3.0, 0.0, 0.0]}]}),
+        "equilibrio_masas": ("Dónde se compensan dos masas", {"masas": [{"m_kg": 5.0, "pos": [0.0, 0.0, 0.0]}, {"m_kg": 20.0, "pos": [6.0, 0.0, 0.0]}]}),
+        "componente_nula": ("Qué carga deja el campo con una sola componente", {"cargas": [{"q": 1.0e-6, "pos": [-2.0, 0.0, 0.0]}], "posicion_desconocida": [4.0, 0.0, 0.0], "punto": [0.0, 2.0, 0.0], "componente_nula": "y"}),
+        "alejarse": ("Hasta dónde se aleja algo de una masa", {"masas": [{"m_kg": 5.0e4, "pos": [0.06, 0.08, 0.0]}], "punto": [0.0, 0.0, 0.0], "velocidad_inicial_m_s": 5.0e-3}),
+    }),
+    "ecuacion_de_onda": ("", {
+        "f_lam": ("Se sabe la frecuencia y la longitud de onda", None),
+        "T_lam": ("Se sabe el periodo y la longitud de onda", {"sentido": "+x", "amplitud_m": 0.02, "periodo_s": 0.02, "longitud_onda_m": 0.5, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "f_v": ("Se sabe la frecuencia y la velocidad", {"sentido": "+x", "amplitud_m": 0.02, "frecuencia_hz": 50.0, "velocidad_propagacion_m_s": 25.0, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "lam_v": ("Se sabe la longitud de onda y la velocidad", {"sentido": "+x", "amplitud_m": 0.02, "longitud_onda_m": 0.5, "velocidad_propagacion_m_s": 25.0, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "w_v": ("Se sabe la frecuencia angular y la velocidad", {"sentido": "+x", "amplitud_m": 0.02, "frecuencia_angular_omega_rad_s": 314.0, "velocidad_propagacion_m_s": 25.0, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "vmax": ("Se sabe la velocidad máxima de un punto, no la amplitud", {"sentido": "+x", "velocidad_transversal_maxima_m_s": 6.28, "frecuencia_hz": 50.0, "longitud_onda_m": 0.5, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012}),
+        "escrita": ("Se tiene la ecuación ya escrita", {"ecuacion": "0,02·sen(100πt − 4πx + π/6)", "unidad_y": "m", "unidad_x": "m", "unidad_t": "s", "x_posicion_m": 0.3, "t_tiempo_s": 0.5}),
     }),
     "calculadora_vibracions_ones_harmonica_optica": ("", {
         "lente": ("Lente", None),
@@ -392,6 +415,11 @@ OPCIONES: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
     ("densitat_volum_no_uniforme_esfera_cilindre", "geometria"): (("esfera", "Esfera"),),
     ("calculadora_termodinamica_processos_cicles_general", "tipo_gas"): (("monoatomico", "Monoatómico"), ("diatomico", "Diatómico")),
     ("calculadora_guia_ones_rectangular_i_slab", "tipo_guia"): (("rectangular_metalica", "Rectangular metálica"),),
+    ("cuerpos_en_el_plano", "componente_nula"): (("x", "La horizontal (x)"), ("y", "La vertical (y)")),
+    ("ecuacion_de_onda", "sentido"): (("+x", "Hacia +x"), ("-x", "Hacia −x")),
+    **{("ecuacion_de_onda", f"unidad_{c}"): (("m", "metros"), ("cm", "centímetros"), ("mm", "milímetros")) for c in "yx"},
+    ("ecuacion_de_onda", "unidad_t"): (("s", "segundos"), ("ms", "milisegundos")),
+    ("ecuacion_de_onda", "se_mueve"): (("sube", "Hacia arriba"), ("baja", "Hacia abajo")),
     ("calculadora_vibracions_ones_harmonica_optica", "sentido"): (("+x", "Hacia +x"), ("-x", "Hacia −x")),
     ("integrador_edo_convergencia", "metodo"): (("rk4", "Runge-Kutta 4"), ("euler", "Euler")),
     ("cristalografia_reticular", "estructura"): (("fcc", "Cúbica centrada en las caras"), ("bcc", "Cúbica centrada en el cuerpo"), ("sc", "Cúbica simple"), ("diamante", "Diamante")),

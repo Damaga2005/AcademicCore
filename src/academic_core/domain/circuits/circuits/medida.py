@@ -21,7 +21,7 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from academic_core.domain.circuits.circuits.calc_dispositivos import K_B, Q_C, _num, _q
+from academic_core.domain.circuits.circuits.calc_dispositivos import K_B, Q_C, _entero, _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
 from academic_core.domain.circuits.circuits.canonicos import gauss
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
@@ -85,7 +85,7 @@ def calc_ajuste_lineal(x: list, y: list, espec: str | None = None, minimo_puntos
     if len(set(xs)) < 2:
         raise EntradaInvalida("todos los x son iguales: no hay recta")
     esp = _num(espec, "espec") if espec is not None else None
-    mp = int(_num(minimo_puntos, "minimo_puntos"))
+    mp = _entero(minimo_puntos, "minimo_puntos")
     if esp is not None and esp <= 0:
         raise EntradaInvalida("espec debe ser > 0")
     tr = Traza()
@@ -272,7 +272,7 @@ def calc_rtd(r0: str = "100 ohm", t: str | None = None, r: str | None = None, hi
     """``R(T)`` o ``T(R)`` del RTD y el error por la resistencia de los cables."""
     calc = CALC["CI-CALC-rtd"]
     R0 = _q(r0, "ohm", "R0")
-    h = int(_num(hilos, "hilos"))
+    h = _entero(hilos, "hilos", 2, 4)
     Rc = _q(rcable, "ohm", "Rcable")
     if R0 <= 0 or Rc < 0 or h not in (2, 3, 4):
         raise EntradaInvalida("R0 > 0, Rcable ≥ 0 y hilos ∈ {2, 3, 4}")
@@ -474,7 +474,7 @@ def calc_ruido(ew: str | None = None, e1f: str | None = None, f1: str = "0.1 Hz"
     calc = CALC["CI-CALC-ruido"]
     F1, F2 = _q(f1, "Hz", "f1"), _q(f2, "Hz", "f2")
     T = _num(t.replace("K", "").strip(), "T")
-    n = int(_num(orden, "orden"))
+    n = _entero(orden, "orden", 1, 100)
     if F1 <= 0 or F2 <= F1 or T <= 0 or n < 1:
         raise EntradaInvalida("0 < f1 < f2, T > 0 y orden ≥ 1")
     tr = Traza()
@@ -778,7 +778,7 @@ def calc_lazo_4_20(i: str | None = None, p: str | None = None, p_min: str = "0",
         V = I * Rs
         lsb = None
         if n_bits is not None:
-            nb = int(_num(n_bits, "N"))
+            nb = _entero(n_bits, "N", 1, 64)
             if nb < 1:
                 raise EntradaInvalida("N ≥ 1")
             lsb = span / (2 ** nb - 1)

@@ -191,3 +191,26 @@ def test_the_other_blocks_are_drawn(logic):
     logic.flip(0, 0)
     _wait(logic)
     assert logic.view["blocks"] and logic.blocks == {}       # con 6 entradas, solo el texto
+
+
+def test_a_block_opens_in_the_drawing(screen):  # noqa: F811
+    widget, nav = screen("home", 1440, 2600)
+    b, d, where = (widget.rootContext().contextProperty(n) for n in ("logictable", "logicdraw", "logic"))
+    b.write("Y = A'·B + A·C")
+    nav.go(ROUTE)
+    _wait(b)
+    for kind, part in (("mux", "MUX"), ("decodificador", "DEC"), ("rom", "ROM")):
+        where.go("table")
+        d.block(kind)
+        QTest.qWait(50)
+        assert where.place == "draw" and part in {e.get("componente") for e in d.board.design.elements.values()}
+        spots = [(e["x"], e["y"]) for e in d.board.design.elements.values()]
+        assert len(set(spots)) == len(spots)                # colocado, no todo encima
+    assert not _overflowing(_page(widget))
+    b.size(6)
+    b.fill("0")
+    b.flip(0, 0)
+    _wait(b)
+    assert {x["id"]: x["opens"] for x in b.view["blocks"] if x["id"] in ("mux", "decodificador")} == {"mux": True, "decodificador": False}
+    d.block("decodificador")
+    assert "llega a 5" in d.ask["said"] and d.ask["bad"]

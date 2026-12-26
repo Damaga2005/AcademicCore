@@ -1,6 +1,6 @@
 # Laboratorios: especificaciones de diseño
 
-> **App nueva (QML), 2026-12-23.** Los seis laboratorios tienen pantallas nuevas en la rama `ui/qml-base`: [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). No cambia los estados de esta tabla.
+> **App nueva (QML), 2026-12-26.** Los seis laboratorios tienen pantallas nuevas en la rama `ui/qml-base`: [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md), con lo hecho, a medias y pendiente en su § 5. No cambia los estados de esta tabla.
 
 > **Revisión documental: 2026-10-18.** Los estados de esta tabla distinguen implementación de certificación. No se ha ejecutado CI en esta revisión; los recuentos históricos deben contrastarse con una ejecución actual antes de declararse vigentes. Se excluye expresamente `CIRCUITS_LAB.md` de esta actualización.
 >

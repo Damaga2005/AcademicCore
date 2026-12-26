@@ -292,6 +292,8 @@ def criticos_composicion(f: mx.Expr, vars: list[str], trace: Trace | None = None
         if not ceros.completo:
             familia = _familia_niveles(w, phi, d2, W, vars, ceros, aislados_w, trace) or \
                 "… (infinitos niveles críticos: φ′ es periódica)"
+            if "con k par" in familia:
+                curvas = []                                      # ya están todas en la familia
         return pts, curvas, familia
     raise _no("f no es composición φ(w) con w polinómica")
 
@@ -399,10 +401,9 @@ def _familia_niveles(w, phi, d2, W, vars, ceros, aislados_w, trace) -> str | Non
             valor(2) != valor(0) or valor(3) != valor(1):
         return None
     k = mx.Sym("k")
-    ec = mx.text(MI._limpio(mx.Sub(w, mx.Add(a, mx.Mul(k, dd)))))
-    texto = (f"familia completa: todo el conjunto {ec} = 0 ({rango}) es crítico; "
-             f"k par: f = {valor(0)}, {cp}; k impar: f = {valor(1)}, {ci} "
-             "(exacto: signo de φ″ en cada nivel)")
+    donde = f"{mx.text(MI._limpio(w))} = {mx.text(MI._limpio(mx.Add(a, mx.Mul(k, dd))))}"
+    texto = "; ".join(f"{c.replace(' (no estrictos)', ', no estrictos').capitalize()}: f = {v} en {donde} con k {p} ({rango})"
+                      for c, p, v in ((cp, "par", valor(0)), (ci, "impar", valor(1))))
     trace.regla("mv.composicion_familia", texto,
                 why="los ceros de φ′ forman una progresión aritmética y φ″ alterna con k")
     return texto

@@ -4,10 +4,11 @@
 from __future__ import annotations
 
 import json
+import re
 import math
 from decimal import Decimal
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from academic_core.application import math_catalog as K
@@ -15,10 +16,12 @@ from academic_core.application import math_detect as D
 from academic_core.application import math_entry as E
 from academic_core.application import math_solver as M
 from academic_core.application.math_text import pretty
+from academic_core.application.statement_where import elsewhere
 from academic_core.errors import ValidationError
 
 from .plot import Curva, Ejes, limites_redondos
 from .qml_devices import _Saved
+from .qml_second_reading import EquationReader
 
 #: A dónde se manda un resultado: operación, cómo se dice y la entrada.
 SEND = (("derivar", "Derivar", lambda t, v: {"expr": t, "var": v}), ("primitiva", "Integrar", lambda t, v: {"expr": t, "var": v}), ("limite", "Límite en 0", lambda t, v: {"expr": t, "var": v, "punto": "0"}), ("simplificar", "Simplificar", lambda t, v: t), ("factorizar", "Factorizar", lambda t, v: {"expr": t, "var": v}),
@@ -26,6 +29,7 @@ SEND = (("derivar", "Derivar", lambda t, v: {"expr": t, "var": v}), ("primitiva"
 #: Las claves que dicen qué cuenta de la operación es.
 _KIND = ("calculo", "teorema", "metodo", "tipo", "dist", "objetivo")
 _RECENT = 6
+_LONG = 600                                             # letras del enunciado que se guardan
 _START = "derivar"
 
 
@@ -95,9 +99,16 @@ class MathBridge(_Saved):
         self._level, self._at, self._discover, self._whole = "paso", 0, False, False
         self._recent: list[dict] = []
         self._guess, self._guesses, self._typed = 0, [], ""
+        self._other_lab: dict = {}                          # quién lo resuelve, si aquí no se entiende
+        self._unread: tuple[str, ...] = ()                  # apartados del enunciado que no se entienden
         self._fill: list[int] = []
+        self._shade: list[int] = []
+        self._told: tuple[object, str, str] | None = None    # de qué enunciado viene lo que se calcula, y cómo se ha leído
         self._place, self._search = "desk", ""
         super().__init__(nav, parent)
+        self._second = EquationReader(nav.core, self)
+        self._second.proposed.connect(self._proposed)
+        self._second.chosen.connect(self._chosen)
 
     # -- lo que se guarda
     def _load(self, d: dict) -> None:
@@ -110,7 +121,7 @@ class MathBridge(_Saved):
 
     # -- pedir
     def _wanted(self) -> object:
-        return E.raw(self._raw) if self._as_text else E.build(self._model, self._texts)
+        return E.raw(self._raw) if self._as_text else E.build(self._model, self._texts, self._op)
 
     def _job(self) -> tuple:
         return (self._op, json.dumps(self._entry, ensure_ascii=False, sort_keys=True)), M.solve, self._op, self._entry
@@ -118,18 +129,30 @@ class MathBridge(_Saved):
     def _put(self, found: M.Solved) -> None:
         self._found, self._at = found, 0
         text = self._line()
-        new = {"op": self._op, "entry": self._entry, "text": text, "result": "; ".join((f"{r['label']}: " if r["label"] else "") + r["text"] for r in found.rows[:2])}
+        new = {"op": self._op, "entry": self._entry, "text": text, "result": "; ".join((f"{r['label']}: " if r["label"] else "") + r["text"] for r in found.rows[:2])} | ({"q": told[0], "why": told[1]} if (told := self._story()) else {})
         self._recent = [new, *(r for r in self._recent if r["op"] != new["op"] or r["entry"] != new["entry"])][:_RECENT]
         self._save()
         self.walked.emit()
+
+    @property
+    def title(self) -> str:
+        """Qué se ha pedido, en un renglón: para lo que se guarda fuera."""
+        return pretty(f"{self._title(self._op, self._entry)}: {self._line()}")
 
     def _line(self) -> str:
         """La entrada en un renglón."""
         if isinstance(self._entry, str):
             return self._entry
-        return ", ".join(f"{E.LABELS.get(k, k)}: {E.write(v)}" for k, v in self._entry.items() if k not in ("calculo", "teorema"))
+        return ", ".join(f"{E.label(k, v, self._op)}: {E.write(v)}" for k, v in self._entry.items() if k not in ("calculo", "teorema") and not (k == "tipo" and "_" in str(v)))
 
-    def _set(self, op: str, entry: object, solve: bool = True) -> None:
+    def _story(self) -> tuple[str, str] | None:
+        """El enunciado y cómo se ha leído, mientras los datos sigan siendo los suyos."""
+        return self._told[1:] if self._told and self._told[0] == self._entry else None
+
+    def _set(self, op: str, entry: object, solve: bool = True, told: tuple[str, str] | None = None) -> None:
+        self._told = None
+        if told is None:                                    # otro problema: lo que dijera la IA era del anterior
+            self._second.forget()
         self._op, self._model, self._texts, self._as_text, self._raw = op, entry, {}, False, ""
         self._found, self._message, self._place = None, "", "desk"
         self.asked.emit()
@@ -138,6 +161,7 @@ class MathBridge(_Saved):
         self.walked.emit()
         if solve:
             self.solve()
+            self._told = (self._entry, *told) if told and not self._message else None
 
     @Slot()
     def start(self) -> None:
@@ -210,7 +234,11 @@ class MathBridge(_Saved):
 
     @Slot(str)
     def do(self, what: str) -> None:
-        """Un enlace: la operación y su entrada, en JSON (un fallo del cuaderno)."""
+        """Un enlace: la operación y su entrada, en JSON (un fallo del cuaderno); o ``say|enunciado``, desde el buscador."""
+        if what.startswith("say|"):
+            self.detect(what[4:])
+            self.accept()
+            return
         op, entry = json.loads(what)
         if op in K.NAMES:
             self.take(op, entry)
@@ -233,14 +261,36 @@ class MathBridge(_Saved):
     @Slot(int)
     def again(self, i: int) -> None:
         if 0 <= i < len(self._recent):
-            self._set(self._recent[i]["op"], self._recent[i]["entry"])
+            r = self._recent[i]
+            self._second.forget()
+            self._set(r["op"], r["entry"], told=(str(r["q"]), str(r.get("why", ""))) if r.get("q") else None)
 
     # -- detectar
     @Slot(str)
     def detect(self, text: str) -> None:
         self._typed, self._guess = text, 0
         self._guesses = D.detect(text)
+        self._unread = D.unread(text, self._guesses)
+        self._other_lab = elsewhere(text, "Matemáticas") if text.strip() and not self._guesses else {}
         self.guessed.emit()
+        g = self._guesses[0] if self._guesses else None
+        if g is None and not self._other_lab or len(self._guesses) == 1 and g.op == "resolver":
+            self._second.ask(text, (g.op, g.entry) if g else None)
+        else:                                               # no es de plantear una ecuación, o es de otro laboratorio
+            self._second.forget()
+
+    @Property(QObject, constant=True)
+    def second(self) -> EquationReader:
+        return self._second
+
+    def _proposed(self, got) -> None:
+        """La ecuación de la IA, para un enunciado que no se entendía: se enseña como las demás propuestas, sin resolverla sola."""
+        self._typed, self._guess, self._unread = self._second.text, 0, ()
+        self._guesses = [D.Guess("resolver", got.entry, f"Leído por la IA de este equipo: {got.why}")]
+        self.guessed.emit()
+
+    def _chosen(self, got) -> None:
+        self._proposed(got)
 
     @Slot(int)
     def other(self, i: int) -> None:
@@ -251,21 +301,26 @@ class MathBridge(_Saved):
     @Slot()
     def accept(self) -> None:
         if self._guesses:
-            g = self._guesses[self._guess]
-            self._guesses, self._typed = [], ""
+            g, said = self._guesses.pop(self._guess), re.sub(r"\s+", " ", self._typed).strip()
+            if self._guesses and g.why.startswith("Apartado "):      # un enunciado con varias preguntas: queda el siguiente
+                self._guess = min(self._guess, len(self._guesses) - 1)
+            else:
+                self._guesses, self._typed, self._guess = [], "", 0
             self.guessed.emit()
-            self._set(g.op, g.entry)
+            words = len(re.findall(r"[^\W\d_]{3,}", said)) >= 4      # una fórmula suelta ya se ve en su campo
+            self._set(g.op, g.entry, told=(said if len(said) <= _LONG else said[:_LONG].rsplit(" ", 1)[0] + "…", g.why) if words else None)
 
     @Slot()
     def forget(self) -> None:
         self._guesses, self._typed = [], ""
+        self._second.forget()
         self.guessed.emit()
 
     @Property("QVariant", notify=guessed)
     def guess(self) -> dict:
         g = self._guesses[self._guess] if self._guesses else None
-        return {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "name": self._title(g.op, g.entry) if g else "", "why": g.why if g else "", "tex": E.statement(g.op, g.entry) if g else "", "text": pretty(E.write(g.entry) if isinstance(g.entry, str) else "") if g else "",
-                "others": [{"i": i, "text": self._title(o.op, o.entry)} for i, o in enumerate(self._guesses) if i != self._guess], "examples": list(D.EXAMPLES)}
+        return {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "elsewhere": self._other_lab if self._typed.strip() and not g else {}, "name": self._title(g.op, g.entry) if g else "", "why": g.why if g else "", "tex": E.statement(g.op, g.entry) if g else "", "text": pretty(E.write(g.entry) if isinstance(g.entry, str) else "") if g else "",
+                "unread": ", ".join(f"{k})" for k in self._unread) if g else "", "parts": bool(g) and g.why.startswith("Apartado "), "others": [{"i": i, "text": o.why if o.why.startswith("Apartado ") else self._title(o.op, o.entry)} for i, o in enumerate(self._guesses) if i != self._guess], "examples": list(D.EXAMPLES)}
 
     @staticmethod
     def _title(op: str, entry: object) -> str:
@@ -281,15 +336,18 @@ class MathBridge(_Saved):
         if self._model in rows and not self._texts:
             return rows.index(self._model)
         kind = [str(self._model[k]) for k in _KIND if k in self._model] if isinstance(self._model, dict) else []
-        return next((i for i, e in enumerate(rows) if kind and isinstance(e, dict) and kind == [str(e[k]) for k in _KIND if k in e]), -1)
+        same = [i for i, e in enumerate(rows) if kind and isinstance(e, dict) and kind == [str(e[k]) for k in _KIND if k in e]]
+        if len(same) > 1:                                       # la misma cuenta con otros datos: el tiempo o la cantidad final
+            return max(same, key=lambda i: len(set(rows[i]) & set(self._model)) - len(set(rows[i]) - set(self._model)))
+        return next((i for i, e in enumerate(rows) if kind and isinstance(e, dict) and kind == [str(e[k]) for k in _KIND if k in e]), next((i for i, e in enumerate(rows) if not kind and isinstance(e, dict) and isinstance(self._model, dict) and len(rows) > 1 and set(e) | {"var"} == set(self._model) | {"var"} and (str(e.get("punto")) == "oo") == (str(self._model.get("punto")).lstrip("+-") == "oo")), -1))
 
     @Property("QVariant", notify=asked)
     def ask(self) -> dict:
         i = K.block_of(self._op)
         rows = [e for _n, e in K.examples(self._op) if isinstance(e, dict) and e.get("calculo") == self._model.get("calculo")] if isinstance(self._model, dict) else []
-        fixed = {k for k in _KIND if len(K.examples(self._op)) > 1 and (k in ("calculo", "teorema") or len({str(e.get(k)) for e in rows}) > 1)}
+        fixed = {k for k in _KIND if len(K.examples(self._op)) > 1 and not (k == "objetivo" and self._op == "programacion_lineal") and (k in ("calculo", "teorema") or len({str(e.get(k)) for e in rows}) > 1)}
         return {"op": self._op, "name": K.name(self._op), "block": K.BLOCKS[i][0], "asText": self._as_text, "raw": self._raw, "variant": self._variant(), "variants": [n for n, _e in K.examples(self._op)] if len(K.examples(self._op)) > 1 else [],
-                "fields": [f for f in E.fields(self._model, self._texts) if f["key"] not in fixed]}
+                "fields": [f for f in E.fields(self._model, self._texts, self._op) if f["key"] not in fixed]}
 
     @Property("QVariant", notify=wrote)
     def written(self) -> dict:
@@ -306,13 +364,13 @@ class MathBridge(_Saved):
         out = {"place": self._place, "ready": s is not None, "error": self._message, "working": self.busy}
         if s is not None:
             v = self._variable()
-            out |= {"rows": [r | {"label": M.said(r["label"]), "show": pretty(M.said(r["text"]))} for r in s.rows], "approx": s.approx, "seal": s.seal, "hypotheses": [h | {"text": pretty(h["text"])} for h in s.hypotheses], "notes": s.notes, "conventions": s.conventions, "about": M.said(s.about),
+            out |= {"rows": [r | {"label": M.said(r["label"]), "show": pretty(M.said(r["text"]))} for r in s.rows], "approx": "" if any(r["text"] == s.approx for r in s.rows) else s.approx, "asked": pretty(told[0]) if (told := self._story()) else "", "read": pretty(told[1]) if told else "", "seal": s.seal, "hypotheses": [h | {"text": pretty(h["text"])} for h in s.hypotheses], "notes": [pretty(n) for n in s.notes], "conventions": s.conventions, "about": M.said(s.about),
                     "plot": bool(s.curves), "space": bool(s.space[0] or s.space[1]), "send": [{"id": op, "text": t.replace(" en ", f" en {v} = ") if " en " in t else t} for op, t, _f in SEND if op != self._op] if s.send else []}
         return out
 
     @Property("QVariant", notify=changed)
     def recent(self) -> list:
-        return [{"i": i, "name": self._title(r["op"], r["entry"]), "text": pretty(r["text"]), "result": pretty(r["result"])} for i, r in enumerate(self._recent)][1 if self._found else 0:]
+        return [{"i": i, "name": self._title(r["op"], r["entry"]), "text": pretty(r.get("q") or r["text"]), "result": pretty(r["result"])} for i, r in enumerate(self._recent)][1 if self._found else 0:]
 
     def _variable(self) -> str:
         send = self._found.send if self._found else ""
@@ -390,14 +448,21 @@ class MathBridge(_Saved):
         lo, hi = window(s.curves)
         xs = [x for _n, c, _y, _d in s.curves for x in c]
         low, high = limites_redondos([_dec(lo), _dec(hi)])
-        axes = Ejes(s.x or "x", s.y, x_min=_dec(min(xs)), x_max=_dec(max(xs) if max(xs) > min(xs) else min(xs) + 1), y_min=low, y_max=high)
+        left, right = min(xs), max(xs) if max(xs) > min(xs) else min(xs) + 1
+        if self._op == "programacion_lineal":                 # los vértices caen en el borde: sin margen salen cortados
+            gap, tall = 0.06 * (right - left), 0.06 * (hi - lo or 1)
+            (left, right), (low, high) = map(float, limites_redondos([_dec(left - gap), _dec(right + gap)])), limites_redondos([_dec(lo - tall), _dec(hi + tall)])
+        axes = Ejes(s.x or "x", s.y, x_min=_dec(left), x_max=_dec(right), y_min=low, y_max=high)
         out = []
         for i, (name, cx, cy, cuts) in enumerate(s.curves):
             for k, run in enumerate(pieces(cx, cy, set(cuts), float(low), float(high))):
                 out.append(Curva(name if not k else "", tuple((_dec(a), _dec(b)) for a, b in run), estilo="continua" if len(run) > 1 else "puntos", color=f"series{i % 6}"))
+        self._fill, self._shade = [], []
+        for zx, zy in s.zones:
+            self._shade.append(len(out))
+            out.append(Curva("", tuple((_dec(a), _dec(min(max(b, float(low)), float(high)))) for a, b in zip(zx, zy, strict=True)), color="series0"))
         if s.area:
             zero = min(max(0.0, float(low)), float(high))
-            self._fill = []
             for run in pieces(*s.curves[0][1:3], set(s.curves[0][3]), float(low), float(high)):
                 self._fill.append(len(out))
                 out.append(Curva("", tuple((_dec(a), _dec(b)) for a, b in [(run[0][0], zero), *run, (run[-1][0], zero)]), color="series0"))
@@ -405,7 +470,8 @@ class MathBridge(_Saved):
 
     @Property("QVariant", notify=figured)
     def marks(self) -> dict:
-        return {"fill": self._fill} if self.plot and self._found.area else {}
+        plot, s = self.plot, self._found
+        return ({"fill": self._fill} if self._fill else {}) | ({"shade": self._shade} if self._shade else {}) | ({"equal": True} if s.equal else {}) if plot else {}
 
     @Property("QVariant", notify=figured)
     def space(self):
@@ -414,7 +480,7 @@ class MathBridge(_Saved):
     # -- el catálogo
     @Slot(str)
     def show(self, place: str) -> None:
-        self._place = place if place in ("desk", "all", "drill", "graph") else "desk"
+        self._place = place if place in ("desk", "all", "drill", "graph", "more") else "desk"
         self._search = ""
         self.listed.emit()
         self.changed.emit()

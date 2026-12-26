@@ -28,10 +28,12 @@ Incluye: Definiciones públicas: Vectores, vectores, AplicacionLineal, aplicacio
 
 from __future__ import annotations
 
+import re
 import math
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import acotacion_de_conjuntos
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_parser
@@ -314,7 +316,12 @@ def _ligaduras(conjunto) -> list[Ligadura]:
         conjunto = [conjunto]
     if not isinstance(conjunto, (list, tuple)) or not conjunto:
         raise _error("BAD_INPUT", "el conjunto es una lista de desigualdades")
-    return [_ligadura(c) for c in conjunto]
+    sueltas: list[str] = []
+    for c in conjunto:                                      # 0 < x ≤ 1 son dos: 0 < x y x ≤ 1
+        t = str(c).replace("≤", "<=").replace("≥", ">=").replace("==", "=")
+        trozos = re.split(r"(<=|>=|<|>|=)", t)
+        sueltas.extend([str(c)] if len(trozos) <= 3 or not all(x.strip() for x in trozos) else ["".join(trozos[i:i + 3]) for i in range(0, len(trozos) - 2, 2)])
+    return [_ligadura(c) for c in sueltas]
 
 
 def _continua_en_todo(g: expresiones_ast.Expr) -> bool:
@@ -437,6 +444,7 @@ class Clasificacion:
     cerrado: bool | None
     acotado: bool | None
     razones: tuple[str, ...] = field(default_factory=tuple)
+    vacio: bool = False
 
     @property
     def compacto(self) -> bool | None:
@@ -449,7 +457,7 @@ class Clasificacion:
     def texto(self) -> str:
         def s(x, si, no):
             return si if x else no if x is False else f"{si}: no decidido"
-        return (f"{s(self.abierto, 'abierto', 'no abierto')}; "
+        return ("conjunto vacío; " if self.vacio else "") + (f"{s(self.abierto, 'abierto', 'no abierto')}; "
                 f"{s(self.cerrado, 'cerrado', 'no cerrado')}; "
                 f"{s(self.acotado, 'acotado', 'no acotado')}; "
                 f"{s(self.compacto, 'compacto', 'no compacto')}")
@@ -598,12 +606,31 @@ def conjunto(conjunto, vars: list[str] | None = None,
                                "desigualdades (signo del coeficiente principal de "
                                "gᵢ(t·d)): no acotado")
                 break
+    leidas = acotacion_de_conjuntos.lee([(l.g, l.op) for l in ls], vars)
+    vacio = False
+    if leidas is not None:
+        si, vacio, por = acotacion_de_conjuntos.acotado(leidas, vars)
+        if vacio:
+            razones = [f"{por}. El conjunto vacío es abierto, cerrado y acotado"]
+            for r in razones:
+                trace.regla("rn.conjunto", r)
+            return Clasificacion(True, True, True, tuple(razones), vacio=True)
+        if acotado is None and si is not None:
+            acotado = si
+            razones.append(por)
+        for entrar in (True, False):
+            if (cerrado if entrar else abierto) is None and (por := acotacion_de_conjuntos.borde(leidas, vars, entrar)):
+                razones.append(por + (": no es cerrado" if entrar else ": no es abierto"))
+                cerrado, abierto = (False, abierto) if entrar else (cerrado, False)
     if acotado is None:
         razones.append("acotación no decidida: ninguna ligadura coerciva cuadrática ni "
                        "dirección de escape en ±eᵢ y diagonales")
     # ℝⁿ es conexo: sus únicos abiertos-y-cerrados son ∅ y ℝⁿ
     dentro = _algun_punto(ls, vars, True)
     fuera = _algun_punto(ls, vars, False)
+    if leidas is not None:
+        dentro, fuera = (dado if dado is not None else (None if (x := acotacion_de_conjuntos.punto(leidas, vars, si_)) is None else dict(zip(vars, x)))
+                         for dado, si_ in ((dentro, True), (fuera, False)))
     if dentro is not None and fuera is not None:
         testigos = f"{_txt_punto(dentro)} ∈ A y {_txt_punto(fuera)} ∉ A"
         if abierto and cerrado is None:

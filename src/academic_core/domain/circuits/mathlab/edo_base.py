@@ -21,7 +21,7 @@ from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
 from academic_core.domain.circuits.mathlab import mvexpr_walk
-from academic_core.errors import UnsupportedError, ValidationError
+from academic_core.errors import AcademicCoreError, UnsupportedError, ValidationError
 
 limpio = Q.limpio
 MAX_ORDEN = 8
@@ -84,6 +84,8 @@ def leer(texto: str, t: str = "t", y: str = "y") -> Ecuacion:
     def sustituye(s: str) -> str:
         s = s.replace("**", "^").replace("’", "'").replace("′", "'").replace("″", "''")
         s = re.sub(rf"\b{y}\s*\(\s*{t}\s*\)", y, s)
+        s = re.sub(rf"(?<![A-Za-z_])([A-Za-z]){y}(?=\s*\()", rf"\1*{y}", s)            # ry(1 − y/K)
+        s = re.sub(rf"(?<![A-Za-z_]){y}\s*\((?!\s*[-+\d.]+\s*\))", f"{y}*(", s)
         # «3y'»: entre la cifra y la y no hay frontera \b; basta con que no la preceda
         # una letra (auditoría 2026-10-12: «y'' − 3y' + 2y = 0» no se leía)
         for k in range(MAX_ORDEN, 0, -1):
@@ -314,6 +316,18 @@ def _eq0(e: expresiones_ast.Expr) -> bool:
         return False
 
 
+def _prim_con_letras(e, v):
+    """1/(r·y·(1 − y/K)): fracciones simples o tabla, con las letras como números fijos."""
+    from academic_core.domain.circuits.mathlab import primitivas_con_letras
+    from academic_core.domain.circuits.mathlab.trace import Trace
+
+    try:
+        r = primitivas_con_letras.primitiva(e, v, Trace())
+    except AcademicCoreError:
+        return None
+    return None if r is None else r[0]
+
+
 def _prim(e, v):
     from academic_core.domain.circuits.mathlab import integracion_metodos
     from academic_core.domain.circuits.mathlab import multiple as MI
@@ -322,6 +336,8 @@ def _prim(e, v):
         e_in = _simplifica_raiz_exp(MI._limpio(e))
         return MI._limpio(integracion_metodos.primitiva(e_in, v))
     except Exception as exc:  # noqa: BLE001
+        if mvexpr_walk.variables(e) - {v} and mvexpr_walk.depends(e, v) and (con_letras := _prim_con_letras(e, v)) is not None:
+            return con_letras
         raise _no(f"sin primitiva exacta de {mvexpr_presentacion.text(e)} en d{v} ({exc})") from None
 
 
@@ -354,7 +370,25 @@ def _bonito(e):
             candidatas.append(MI._limpio(f(r)))
         except Exception:  # noqa: BLE001
             pass
-    return min(candidatas, key=lambda c: len(mvexpr_presentacion.text(c)))
+    return _sin_exp_0(min(candidatas, key=lambda c: len(mvexpr_presentacion.text(c))))
+
+
+def _sin_exp_0(e):
+    """e⁰ = 1, que al multiplicar e^(−x²) por e^(x²) se quedaba escrito."""
+    if "exp(0" not in mvexpr_presentacion.text(e):
+        return e
+
+    def quita(n):
+        if isinstance(n, expresiones_ast.Call):
+            return expresiones_ast.Num(Fraction(1)) if n.name == "exp" and Q.es_cero(n.args[0]) else expresiones_ast.Call(n.name, tuple(map(quita, n.args)))
+        if isinstance(n, expresiones_ast.Neg):
+            return expresiones_ast.Neg(quita(n.arg))
+        if isinstance(n, expresiones_ast.Pow):
+            return expresiones_ast.Pow(quita(n.base), quita(n.exponent))
+        if isinstance(n, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
+            return type(n)(quita(n.left), quita(n.right))
+        return n
+    return limpio(quita(e))
 
 
 _LLAMADA_EN_0 = {"exp": 1, "cos": 1, "cosh": 1, "sin": 0, "sinh": 0, "tan": 0, "tanh": 0,

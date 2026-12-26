@@ -600,8 +600,8 @@ def calc_adc(n: str | None = None, vfs: str = "5 V",
     N = None
     if n is not None:
         N = Fraction(_base(_mag(n, "1", "N")))
-        if N.denominator != 1 or N <= 0:
-            raise EntradaInvalida("N entero ≥ 1")
+        if N.denominator != 1 or not 1 <= N <= 64:
+            raise EntradaInvalida("N entero ≥ 1 y ≤ 64")
         N = int(N)
         Vfs = _q(vfs, "V", "Vfs")
         if Vfs <= 0:

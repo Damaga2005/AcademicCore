@@ -227,6 +227,11 @@ def test_a_reactive_end_of_line(load, value, final):
     for t, v in r.tables[0]["points"]:
         decay = math.exp(-(t - 1e-8) / tau)
         assert v == pytest.approx(2 * v1 * (1 - decay if load == "C" else decay), abs=1e-9)
+    early = [(t, v) for t, v in r.tables[1]["points"] if 1.05e-8 < t < 2.95e-8]       # la de todos los rebotes, antes del primero
+    assert len(early) > 5
+    for t, v in early:
+        decay = math.exp(-(t - 1e-8) / tau)
+        assert v == pytest.approx(2 * v1 * (1 - decay if load == "C" else decay), abs=0.02)
 
 
 def test_a_wave_along_z_is_tem():

@@ -13,6 +13,7 @@ AcCard {
     component Label: AcText { font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.tertiary }
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary }
     GridLayout {
+        id: top
         width: parent.width
         columns: width >= 520 ? 2 : 1
         Column {
@@ -22,12 +23,14 @@ AcCard {
             AcText { objectName: "toolTitle"; width: parent.width; wrapMode: Text.WordWrap; text: root.v.title; font.pixelSize: 17; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
             Words { visible: text !== ""; text: root.v.about }
         }
-        Row {
+        GridLayout {
             Layout.alignment: Qt.AlignTop
-            spacing: 6
+            columns: top.columns === 1 ? 1 : 2
+            columnSpacing: 6; rowSpacing: 6
             AcButton { objectName: "toolScreen"; visible: root.v.screen !== ""; small: true; text: "Ir a «" + root.v.screen + "»"; onClicked: nav.go("calculator:" + root.v.tool) }
             AcButton { objectName: "toolExample"; visible: root.v.touched; small: true; text: "↺ Ejemplo"; onClicked: root.source.example() }
             AcButton { objectName: "toolCopy"; small: true; text: "Copiar"; enabled: root.good; onClicked: root.source.copy() }
+            NoteButton { source: root.source === logickit ? "logickit" : root.source === engine ? "engine" : "kit"; enabled: root.good }
         }
     }
     Flow {
@@ -88,7 +91,9 @@ AcCard {
                 width: root.width - 2 * Theme.card_x
                 spacing: 4
                 Label { text: table.modelData.title + (table.modelData.note ? " · " + table.modelData.note : "") }
-                SimGrid { width: parent.width; heads: table.modelData.heads; rows: table.modelData.rows; shares: heads.map((h, i) => Math.max(8, h.length, ...rows.map(r => r[i].length))); least: Math.max(70, 7 * shares.reduce((a, b) => a + b, 0) / heads.length) }
+                readonly property bool prose: modelData.heads.length > 2 && modelData.rows.some(r => r.some(c => c.length > 44))
+                SimProse { objectName: "toolProse"; visible: table.prose; width: parent.width; heads: table.modelData.heads; rows: table.prose ? table.modelData.rows : [] }
+                SimGrid { visible: !table.prose; width: parent.width; heads: table.modelData.heads; rows: table.modelData.rows; shares: heads.map((h, i) => Math.max(8, h.length, ...rows.map(r => r[i].length))); least: Math.max(70, 7 * shares.reduce((a, b) => a + b, 0) / heads.length) }
             }
         }
         Words { objectName: "toolMissing"; visible: root.r.missing !== ""; text: "Sin valor con estos datos: " + root.r.missing + "." }
@@ -105,7 +110,7 @@ AcCard {
             visible: (root.v.actions ?? []).length > 0
             width: parent.width
             spacing: 8
-            Repeater { model: root.v.actions ?? []; AcButton { required property string modelData; required property int index; objectName: "toolNext"; small: true; text: modelData + " →"; onClicked: root.source.act(index) } }
+            Repeater { model: root.v.actions ?? []; AcButton { required property string modelData; required property int index; objectName: "toolNext"; width: Math.min(implicitWidth, parent.width); small: true; text: modelData + " →"; onClicked: root.source.act(index) } }
         }
         Label { visible: root.r.steps.length > 0; text: "Cómo se calcula" }
         Repeater {

@@ -71,7 +71,7 @@ def en_decadas(a: Fraction, e: Fraction, t: Fraction) -> bool:
 
 
 def lee_frecuencia(txt: str, unidad: str) -> Fraction:
-    m = _UNI_F.match(txt.strip())
+    m = _UNI_F.match(txt.strip().replace("\u03bc", "\u00b5"))
     cuerpo, pref, uni = m.groups() if m else (txt, None, None)
     if uni is not None and uni.lower() != ("hz" if unidad == "Hz" else "rad/s"):
         raise RespuestaIlegible(f"las frecuencias van en {unidad}, no en {uni}")

@@ -7,7 +7,6 @@ qué paso se va, lo que se ha contestado y lo que se ha elegido. Se calcula en o
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from PySide6.QtCore import Property, Signal, Slot
 from PySide6.QtWidgets import QFileDialog
@@ -20,6 +19,7 @@ from academic_core.application.circuit_autolayout import draw
 from academic_core.application.circuit_scene import G as STEP
 from academic_core.application.circuit_scene import scene, svg, svg_sheet
 
+from .save_file import save
 from . import state_store, theme
 from .qml_sim import _shape
 from .qml_subjects import DataBridge
@@ -52,7 +52,7 @@ class TransformBridge(DataBridge):
         self._story, self._known = T.Story(""), {}
         self._open = self._stale = False
         self._at, self._told = 0, {}
-        self._message = ""
+        self._message, self._wanted = "", False              # si el modo lo ha pedido alguien, se le dice cuando no vale
         self._last: tuple = ()
         self._begin()
         bench.changed.connect(self._follow)
@@ -117,9 +117,12 @@ class TransformBridge(DataBridge):
     def _put(self, found: tuple) -> None:
         self._modes, story = found
         if self._mode != story.mode:                          # el modo guardado no vale para este circuito
+            if self._wanted and story.mode in T.MODES:
+                self._message = f"Este circuito no se puede ver en «{T.MODES[self._mode][0]}». Se enseña «{T.MODES[story.mode][0]}»."
             self._mode = story.mode
             self._last = self._key()
             self._keep()
+        self._wanted = False
         self._story = story
         self._at = min(self._at, max(0, len(story.steps) - 1))
         self.changed.emit()
@@ -137,6 +140,7 @@ class TransformBridge(DataBridge):
     def setMode(self, mode: str) -> None:  # noqa: N802 — nombres vistos desde QML
         if mode in T.MODES and mode != self._mode:
             self._mode, self._message, self._at, self._told = mode, "", 0, {}
+            self._wanted = True
             self._again()
 
     @Slot(str)
@@ -314,7 +318,7 @@ class TransformBridge(DataBridge):
         path, _filter = QFileDialog.getSaveFileName(None, "Guardar el dibujo", "transformar.svg" if kind == "all" else f"transformar-paso-{self._at}.svg", "SVG (*.svg)")
         if path:
             try:
-                Path(path).write_text(self.content(kind), encoding="utf-8")
+                save(path, self.content(kind))
                 self._message = "Guardado"
             except OSError as exc:
                 self._message = f"No se ha podido guardar: {exc.strerror or exc}"

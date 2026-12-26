@@ -11,6 +11,7 @@ Incluye: Definiciones públicas: Caracteristicas.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -59,23 +60,37 @@ class Caracteristicas:
     #: those unlisted zeros, approximately, inside ``intervalo_de_ceros``
     ceros_aproximados: tuple[float, ...] = ()
     intervalo_de_ceros: tuple[float, float] | None = None
+    #: si ``periodo`` va en unidades de π: el de sen(x) sí, el de sen(πx) no
+    en_pi: bool = True
+
+    def _largo(self, periodo: Fraction) -> str:
+        if not self.en_pi:
+            return str(periodo)
+        return "pi" if periodo == 1 else f"{periodo}·pi"
+
+    def _y_se_repiten(self) -> str:
+        if self.periodo is not None:
+            return f"   (y se repiten cada {self._largo(self.periodo)})"
+        cada = self.dominio.ademas[1].periodo if self.dominio.ademas else self.dominio.periodo
+        if cada is None:
+            return ""
+        return f"   (y más, cada {self._largo(cada)}" + (", donde la función exista)" if self.dominio.ademas else ")")
 
     def texto(self) -> str:
         lineas = [f"y = {mx.pretty(self.expresion)}"]
         if self.periodo is not None:
-            unit = "pi" if self.periodo == 1 else f"{self.periodo}·pi"
-            lineas.append(f"  periodo: {unit}"
-                          f"   frecuencia: {self.frecuencia:.6g}")
+            veces = float(self.periodo) * (math.pi if self.en_pi else 1.0)
+            lineas.append(f"  periodo: {self._largo(self.periodo)}"
+                          f"   frecuencia: {1 / veces:.6g}")
         if self.amplitud is not None:
             exacto = "exacta" if self.es_sinusoidal else "estimada"
             lineas.append(f"  amplitud: {self.amplitud:.6g} ({exacto})")
         elif self.periodo is not None:
-            lineas.append("  amplitud: no declarada — el recorrido no está acotado")
+            acotada = not any(a.startswith("x =") for a in self.asintotas)
+            lineas.append("  amplitud: no declarada — " + ("la función no existe en todo el periodo" if acotada else "el recorrido no está acotado"))
         if self.fase is not None:
             lineas.append(f"  fase: {mx.text(self.fase)}")
-        repite = ("   (y se repiten cada " + (
-            "pi" if self.periodo == 1 else f"{self.periodo}·pi") + ")"
-            if self.periodo is not None else "")
+        repite = self._y_se_repiten() if self.periodo is not None else ""
         if self.ceros:
             lineas.append("  ceros: " + ", ".join(p.texto() for p in self.ceros)
                           + repite)
@@ -91,11 +106,11 @@ class Caracteristicas:
         if self.discontinuidades:
             lineas.append("  discontinuidades: "
                           + ", ".join(p.texto() for p in self.discontinuidades)
-                          + repite)
+                          + self._y_se_repiten())
         for punto, valor in self.huecos:
             lineas.append(f"  hueco removible en {punto.texto()}: "
                           f"el límite es {valor:.6g}")
         for asintota in self.asintotas:
             vertical = asintota.startswith("x =")
-            lineas.append(f"  asintota {asintota}" + (repite if vertical else ""))
+            lineas.append(f"  asintota {asintota}" + (self._y_se_repiten() if vertical and not self.dominio.ademas else ""))
         return "\n".join(lineas)

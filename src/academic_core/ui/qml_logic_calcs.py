@@ -23,13 +23,13 @@ _KEY = "digital/place"
 _LOOK = {"main": ("series0", "continua"), "ref": ("series1", "discontinua")}
 
 
-_SHORT = {"table": "Tabla", "cmos": "CMOS", "photo": "Foto", "calcs": "Cálculos"}  # con poco ancho
+_SHORT = {"table": "Tabla", "cmos": "CMOS", "photo": "Foto", "calcs": "Cálculos", "more": "Más"}  # con poco ancho
 
 
 class LogicPlaceBridge(QObject):
     changed = Signal()
 
-    PLACES = (("table", "Tabla de verdad → circuito"), ("draw", "Logigrama"), ("waves", "Cronogramas"), ("states", "Estados"), ("times", "Tiempos"), ("async", "Asíncronos"), ("cmos", "Transistores"), ("photo", "Desde una foto"), ("calcs", "Calculadoras"))
+    PLACES = (("table", "Tabla de verdad → circuito"), ("draw", "Logigrama"), ("waves", "Cronogramas"), ("states", "Estados"), ("times", "Tiempos"), ("async", "Asíncronos"), ("cmos", "Transistores"), ("photo", "Desde una foto"), ("calcs", "Calculadoras"), ("more", "Más cálculos"))
 
     def __init__(self, nav, parent=None) -> None:
         super().__init__(parent)
@@ -105,6 +105,13 @@ class LogicCalcsBridge(_Saved):
     def pick(self, tool: str) -> None:
         if tool in L.CALCS and tool != self._tool:
             self._tool = tool
+            self._choose()
+
+    @Slot(str, str)
+    def fill(self, tool: str, texts: str) -> None:
+        """Una calculadora ya rellena, desde un enunciado: ``texts`` va en JSON."""
+        if tool in L.CALCS:
+            self._tool, self._texts[tool] = tool, {str(k): str(v) for k, v in json.loads(texts).items()}
             self._choose()
 
     @Slot(str, str)

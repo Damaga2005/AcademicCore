@@ -319,7 +319,7 @@ class LogicTableBridge(_Saved):
         return out | {"name": s.name, "known": s.known, "idle": ("No hace falta " + s.idle[0] if len(s.idle) == 1 else "No hacen falta " + ", ".join(s.idle[:-1]) + " ni " + s.idle[-1]) + ": la salida se puede hacer sin mirarla" + ("s." if len(s.idle) > 1 else ".") if s.idle else "",
                       "constant": s.constant, "sigma": f"{s.name} = {s.sigma}", "pi": f"{s.name} = {s.pi}", "short": short, "seal": f.seal, "sure": f.sure, "answers": len(f.answers), "more": f.many, "steps": f.steps,
                       "groups": [{"term": g.term, "cells": ", ".join(map(str, g.cells)), "why": g.why, "essential": g.essential} for g in a.groups], "chart": s.maps | {"values": list(values)} if s.maps else {}, "outlines": T.outline(s.table.names, a.groups) if not s.constant else [],
-                      "glitches": [asdict(g) | {"rows": list(g.rows)} for g in f.glitches[i][:4]], "manyGlitches": len(f.glitches[i]), "cures": [g.term for g in cures], "blocks": [{"id": k, "text": n, "body": b} for k, n, b in s.blocks],
+                      "glitches": [asdict(g) | {"rows": list(g.rows)} for g in f.glitches[i][:4]], "manyGlitches": len(f.glitches[i]), "cures": [g.term for g in cures], "blocks": [{"id": k, "text": n, "body": b, "opens": not s.constant and K.opens(k, len(s.table.names))} for k, n, b in s.blocks],
                       "algebra": [{"law": x, "what": y, "after": f"{s.name} = {z}"} for x, y, z in s.algebra], "algebraNote": s.algebra_note, "algebraFrom": f"{s.name} = {s.table.texts[s.out]}" if s.algebra else "", "shared": s.shared, "about": R.STYLE[self._style][5]}
 
     def _net(self) -> R.Net | None:
@@ -349,6 +349,13 @@ class LogicTableBridge(_Saved):
                  {"name": "Transistores CMOS", "value": str(whole), "note": "en una puerta compleja" if complex_ else ""}] if net.gates else []
         values = net.values(self._row) if 0 <= self._row < 1 << len(net.names) else {}
         return {"items": list(d.items), "width": d.width, "height": d.height, "error": "", "facts": facts, "values": values}
+
+    def block(self, kind: str):
+        """El circuito de un bloque, para el logigrama."""
+        s = self._found
+        if s is None or s.constant:
+            raise ValidationError("Todavía no hay un circuito que abrir.")
+        return K.design(kind, s.name, s.table.names, s.table.outs[s.out][1])
 
     @Property("QVariant", notify=figured)
     def blocks(self) -> dict:

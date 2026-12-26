@@ -7,6 +7,7 @@ import math
 
 from academic_core.application.physics_board import Board, Point, Sketch, draws, metres, num, polar, span
 from academic_core.domain.circuits.physics.bessel import cero_bessel
+from academic_core.domain.circuits.physics.ecuacion_de_onda import con_un_punto
 
 
 def _coil(b: Board, x0: float, x1: float, y: float, turns: int = 7, r: float = 0.35) -> None:
@@ -79,6 +80,25 @@ def _string(e: dict, v: dict) -> Sketch | None:
     b = Board(free=True)
     _travel(b, e["amplitud_A_m"], v["longitud_onda_m"], v["velocidad_fase_m_s"], -math.pi / 2)
     return b.done("Onda que viaja por una cuerda")
+
+
+@draws("ecuacion_de_onda")
+def _from_a_point(e: dict, v: dict) -> Sketch | None:
+    """La foto en el instante del dato, con el punto y hacia dónde va."""
+    e = con_un_punto(e)
+    b, wave = Board(free=True), v["longitud_onda_m"]
+    way = -1.0 if e["sentido"] == "-x" else 1.0
+    height = e["elongacion_0_m"] / v["amplitud_m"]
+    up = 1.0 if e["se_mueve"] == "sube" else -1.0
+    turn = 2 * math.pi * e["x0_m"] / wave
+    phase = math.atan2(way * up * math.sqrt(max(1 - height**2, 0.0)), height) - turn
+    _travel(b, v["amplitud_m"], wave, v["velocidad_propagacion_m_s"], phase, way)
+    x = 5 * (e["x0_m"] / wave % 1.0)
+    b.dot((x, height), "weight")
+    if abs(height) < 1 - 1e-9:
+        b.arrow((x, height), (x, height + 0.7 * up), "force", "")
+    b.notes.append(f"Es una foto en t = {num(e['t0_s'])} s; el punto rojo es el de x = {metres(e['x0_m'])}, que en ese momento {e['se_mueve'] if abs(height) < 1 - 1e-9 else 'está en un extremo'}" + (" (quitando vueltas enteras)" if e["x0_m"] >= wave or e["x0_m"] < 0 else ""))
+    return b.done("Onda en el instante del dato")
 
 
 def vibration(e: dict, v: dict) -> Sketch | None:

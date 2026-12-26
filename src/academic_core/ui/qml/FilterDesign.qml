@@ -18,4 +18,5 @@ PageFlick {
     FilterSpec { width: root.room }
     FilterCompare { visible: spec.view.compare.length > 0; width: root.room }
     FilterResult { visible: spec.view.ready; width: root.room }
+    MoreTools { width: root.room; area: "engineering/filter-design" }
 }

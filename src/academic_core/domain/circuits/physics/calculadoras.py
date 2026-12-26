@@ -16,6 +16,7 @@ from academic_core.errors import AcademicCoreError
 from academic_core.domain.circuits.physics import comprobaciones as _sellos
 from academic_core.domain.circuits.physics import segundo_camino as _segundo
 from academic_core.domain.circuits.physics import (  # noqa: F401  (registran sus segundos caminos)
+    segundos_calor_giro,
     segundos_campos_em,
     segundos_campos_geometrias,
     segundos_cinematica_fuerzas,
@@ -33,6 +34,7 @@ from academic_core.domain.circuits.physics import (  # noqa: F401  (registran su
     segundos_oscilaciones_medidas,
     segundos_optica_mecanica,
     segundos_otros_modos,
+    segundos_pulsos_condensadores,
     segundos_solido_energia,
     segundos_termo,
     segundos_termo_balances,
@@ -47,9 +49,12 @@ from academic_core.domain.circuits.physics import (
     capacitat,
     cinematica,
     cinematica_elemental,
+    despeje_de_formulas,
+    ecuacion_de_onda,
     cobertura_clasica,
     fab_fotonica_moderna,
     cuantica_estados,
+    cuerpos_en_el_plano,
     materiales_respuesta,
     mecanica_avanzada,
     niveles_moleculares,
@@ -95,7 +100,7 @@ from academic_core.domain.circuits.physics import (
     transferencia_calor,
     vibracions_ones_optica,
 )
-from academic_core.domain.circuits.physics.entradas_fisicas import rechazar_no_fisicos
+from academic_core.domain.circuits.physics.entradas_fisicas import rechazar_mas_rapido_que_la_luz, rechazar_no_fisicos
 from academic_core.domain.circuits.physics.unidades_declaradas import completar
 from academic_core.domain.circuits.physics.contrato import (
     PeticionFisica,
@@ -442,6 +447,9 @@ OPERACIONES: dict[str, Callable[[dict[str, Any], Trace], dict[str, Any]]] = {
     "calculadora_medis_amb_perdues_general": medis_amb_perdues.calculadora_medis_amb_perdues_general,
 
     # 34. Cinemática Elemental (MRU, MRUA, Caída Libre y Tiro Parabólico)
+    "despeje_de_formulas": despeje_de_formulas.despejar_formulas,
+    "ecuacion_de_onda": ecuacion_de_onda.ecuacion_de_onda,
+    "cuerpos_en_el_plano": cuerpos_en_el_plano.cuerpos_en_el_plano,
     "calculadora_cinematica_mru_mrua_parabolico": cinematica_elemental.calculadora_cinematica_mru_mrua_parabolico,
     "calculadora_moviment_circular_mcu_mcua": cinematica_elemental.calculadora_moviment_circular_mcu_mcua,
 
@@ -602,7 +610,10 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
 
     entrada_si = normalizar_entradas(peticion_obj.entrada)
     rechazar_no_fisicos(entrada_si, op)
+    clasicas = "velocidades" in peticion_obj.convenciones and peticion_obj.convenciones["velocidades"] == "clasicas"
+    sin_relatividad = rechazar_mas_rapido_que_la_luz(entrada_si, op, clasicas)
     res = _ejecutar(op, fn, entrada_si, traza)
+    sin_relatividad = rechazar_mas_rapido_que_la_luz(res.get("valores", {}), op, clasicas) or sin_relatividad
     # el tipo de solución dice cómo se resolvió, no si hubo segundo camino: sale del sello original
     veredicto_original = str(res["sello"].verdict).lower() if res.get("sello") is not None else ""
     if res.get("sello") is not None:
@@ -611,7 +622,7 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
 
     # contrato: pares (hipótesis, estado); algunas operaciones devuelven solo el texto
     hipotesis = tuple((h, "supuesta") if isinstance(h, str) else h for h in res.get("hipotesis", ()))
-    avisos = tuple(res.get("avisos", ()))
+    avisos = tuple(res.get("avisos", ())) + sin_relatividad
     if peticion_obj.modelo is not None:
         comprobaciones = {n: e == "cumplida" for n, e in hipotesis}
         validadas, avisos_modelo = peticion_obj.modelo.validar(comprobaciones)

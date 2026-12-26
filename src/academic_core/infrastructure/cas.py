@@ -45,6 +45,16 @@ class FileBlobStore:
         h = _check_hash(content_hash)
         return self.root / h[0:2] / h[2:4] / h
 
+    @staticmethod
+    def _again(final: Path, tmp: Path) -> None:
+        """Already stored: marked as fresh, so that cleaning up never takes a blob that is being used again
+        (``application/disk_space.py`` leaves the recent ones alone)."""
+        tmp.unlink(missing_ok=True)
+        try:
+            os.utime(final)
+        except OSError:
+            pass
+
     def put_bytes(self, data: bytes) -> str:
         return self.put_stream([data])
 
@@ -63,7 +73,7 @@ class FileBlobStore:
         final = self._path(h)
         final.parent.mkdir(parents=True, exist_ok=True)
         if final.exists():
-            tmp.unlink(missing_ok=True)  # dedup: identical bytes, one blob
+            self._again(final, tmp)  # dedup: identical bytes, one blob
         else:
             os.replace(tmp, final)  # atomic publish
         return h
@@ -98,7 +108,7 @@ class FileBlobStore:
         final = self._path(h)
         final.parent.mkdir(parents=True, exist_ok=True)
         if final.exists():
-            tmp.unlink(missing_ok=True)
+            self._again(final, tmp)
         else:
             os.replace(tmp, final)
         return h, size

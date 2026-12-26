@@ -9,6 +9,7 @@ from itertools import product
 import pytest
 
 from academic_core.application import logic_blocks as K
+from academic_core.application import logic_drawing as D
 from academic_core.errors import ValidationError
 
 NAMES = "ABCDE"
@@ -80,3 +81,42 @@ def test_the_drawing_gives_the_table(kind):
 def test_what_is_not_drawn(kind, names, values, says):
     with pytest.raises(ValidationError, match=says):
         K.picture(kind, "F", tuple(names), values)
+
+
+@pytest.mark.parametrize("kind", K.KINDS)
+def test_the_circuit_gives_the_table(kind):
+    """El circuito del logigrama, simulado fila a fila con el motor de señales"""
+    r = random.Random(23)
+    cases = [v for k, v in enumerate(_cases()) if k % 97 == 0] + ["01" + "".join(r.choices("01X", k=62)) for _ in range(2)]
+    for values in cases:
+        n = len(values).bit_length() - 1
+        names = tuple("ABCDEG"[:n])
+        if not K.opens(kind, n):
+            with pytest.raises(ValidationError, match="llega a 5"):
+                K.design(kind, "F", names, values)
+            continue
+        d = K.design(kind, "F", names, values)
+        facts = D.look(d)
+        got = [o for _i, o in facts.rows]
+        assert facts.inputs == names and len(got) == 1 << n
+        assert all(v in ("X", g) for v, g in zip(values, got, strict=True)), values
+        assert {e["componente"] for e in d.elements.values() if e["type"] == "MSI"} == {{"mux": "MUX", "decodificador": "DEC", "rom": "ROM"}[kind]}
+
+
+def test_an_input_called_like_the_output():
+    """Una entrada que se llama como la salida no se pierde."""
+    d = K.design("mux", "A", ("A", "x1", "B_2"), "01101001")
+    assert [o for _i, o in D.look(d).rows] == list("01101001") and D.look(d).outs == ("Y",)
+
+
+def test_a_block_is_one_load():
+    """Cada entrada de un decodificador de 4 va a una patilla: salía «fan-out 9», que son las puertas de dentro."""
+    values = "0000111100010001"
+    d = K.design("decodificador", "Y", tuple("ABCD"), values)
+    assert not d.drc()
+    for k in range(9):                                      # nueve inversores sí son demasiada carga
+        n, o = d.add_gate("NOT"), f"Z{k}"
+        d.elements[o] = {"type": "OUTPUT", "x": 0, "y": 0}
+        d.connect("A", n, 0)
+        d.connect(n, o, 0)
+    assert [(h.elemento, str(h.mensaje)) for h in d.drc()] == [("A", "fan-out 10 mayor que 8")]

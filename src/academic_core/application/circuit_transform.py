@@ -32,6 +32,7 @@ MODES = {
     "thevenin": ("Thévenin y Norton", "Todo lo que hay detrás de dos bornes, visto como una fuente y una resistencia"),
     "dos_puertos": ("Dos puertos", "La red vista desde fuera: cuatro números entre la entrada y la salida"),
     "diodo_tramos": ("Diodo por tramos", "Se supone el estado de cada diodo, se resuelve y se comprueba si la suposición se cumple"),
+    "bjt_clase": ("Modelo de clase", "Con V_BE = 0,7 V y β: se supone cómo está cada transistor, se resuelve y se comprueba"),
 }
 #: lo que se contesta en «Antes de verlo»
 ANSWERS = {"open": "Se queda abierto", "short": "Se convierte en un cable", "source": "Se cambia por una fuente",
@@ -88,7 +89,9 @@ def modes(r: Rig) -> list[dict]:
     only_diodes = any(x.kind == "D" for x in r.lines) and not any(x.kind in "QMJ" for x in r.lines)
     on = {"continua": r.storage, "transitorio": r.storage, "pequena_senal": r.nonlinear and alive, "media_banda": alive and (r.storage or r.nonlinear),
           "fasores": not r.nonlinear or alive, "laplace_simbolico": r.storage and not r.nonlinear, "thevenin": not r.nonlinear,
-          "dos_puertos": len(r.nodes) > 1 and (not r.nonlinear or alive), "diodo_tramos": only_diodes}
+          "dos_puertos": len(r.nodes) > 1 and (not r.nonlinear or alive), "diodo_tramos": only_diodes,
+          "bjt_clase": any(x.kind == "Q" for x in r.lines) and not any(x.kind in "MJ" for x in r.lines)}
+    on["continua"] = on["continua"] or not any(on.values())          # un circuito de MOS en continua: al menos, resuelto
     return [{"id": k, "text": MODES[k][0]} for k in MODES if on[k]]
 
 
@@ -175,6 +178,9 @@ class _Teller:
                       "ninguna fuente tiene alterna: escribe, por ejemplo, «AC 1» en la de entrada"),
                      ("(ganancia 0)", "y la salida vale 0"), ("la banda ha colapsado", "no queda circuito a media banda")):
             text = text.replace(a, b)
+        if loose := re.search(r"terminal '([^']*)' is not a net of circuit", text):
+            return (f"sin la fuente que alimenta el puerto, a {_gnd(loose[1])} no llega ninguna pieza: el puerto queda al aire por ese lado. "
+                    "Elige otros bornes")
         return pretty(text)
 
     def value(self, circuit, engine: str) -> Decimal:
@@ -314,6 +320,9 @@ class _Teller:
                 x.tail = same.tail
             elif x.kind == "G" and value is not None:        # el motor la guarda con el signo contrario
                 x.nodes, x.tail = x.nodes[::-1], " ".join([*x.tail.split()[:2], G.written(value.to_base(), 8)])
+            elif x.kind == "F" and value is not None:        # también con el signo contrario; la fuente que la manda aquí se llama de otra forma
+                gain = value.to_base()
+                x.nodes, x.tail = x.nodes[::-1] if gain > 0 else x.nodes, f"{self.ref(x.tail.split()[0])} {G.written(abs(gain), 8)}"
             elif x.kind in "RCLVI" and value is not None:
                 x.tail = G.written(value.to_base(), 8)
                 x.nodes = x.nodes[::-1] if x.kind == "I" and same is None and value.value < 0 else x.nodes
@@ -386,7 +395,7 @@ def _dc(t: _Teller) -> None:
             c = t.r.value(x)
             energy = magnitud(_dec(c) * (v if x.kind == "C" else i) ** 2 / 2, "J") if c is not None else "—"
             rows.append([x.ref, magnitud(v, "V"), magnitud(i, "A"), energy])
-    t.story.result = {"tables": [{"title": "Cómo queda cada C y cada L", "heads": ["", "Tensión", "Corriente", "Energía"], "rows": rows}]}
+    t.story.result = {"tables": [{"title": "Cómo queda cada C y cada L", "heads": ["", "Tensión", "Corriente", "Energía"], "rows": rows}]} if rows else {}
     t.story.checked = "Las tensiones salen del punto de trabajo del motor, no del dibujo"
 
 
@@ -605,7 +614,11 @@ def _thevenin(t: _Teller) -> None:
                   "En continua, por un condensador ya cargado no pasa corriente.", ref=x.ref, was=_KIND[x.kind], becomes="un cable" if short else "abierto",
                   rule="TR-DC-2" if short else "TR-DC-1", sub={"kind": "short" if short else "open", "value": "cable" if short else "abierto"}, quiz="short" if short else "open")
     if r.storage:                                            # el equivalente en continua es el de la red sin C y con cada L hecha un cable
-        still = [K.Line(f"V_{x.ref}", "V", x.nodes, "0") if x.kind == "L" else x for x in r.lines if x.kind != "C"]
+        from academic_core.domain.circuits.circuits.bobinas_en_continua import corto_en_continua, reparte
+        if why := corto_en_continua(t.rig.circuit):
+            raise RigError(t._said(why))
+        spare = {t.ref(x.ref) for x, _way in reparte(t.rig.circuit)[1]}      # en paralelo con otra bobina: un cable basta
+        still = [K.Line(f"V_{x.ref}", "V", x.nodes, "0") if x.kind == "L" else x for x in r.lines if x.kind != "C" and x.ref not in spare]
         r = G.rig(K.write(still, r.extra))
         r.names = {**t.r.names, **{f"V_{x.ref}": x.ref for x in t.r.lines if x.kind == "L"}}
         t.rig = G.load(r, [])
@@ -835,8 +848,13 @@ def _judge(r: Rig, states: dict) -> tuple[list[dict], list[K.Line], dict]:
     return out, lines, _no_ground(run.data["volts"])
 
 
+def _class_model(t: _Teller) -> None:
+    from academic_core.application.circuit_class_model import tell
+    tell(t)
+
+
 _MAKE = {"continua": _story(_dc), "transitorio": _story(_instant), "pequena_senal": _story(_small), "media_banda": _story(_band),
          "fasores": _story(_phasors), "laplace_simbolico": _story(_laplace), "thevenin": _story(_thevenin), "dos_puertos": _story(_two_port),
-         "diodo_tramos": _story(_diodes)}
+         "diodo_tramos": _story(_diodes), "bjt_clase": _story(_class_model)}
 
 __all__ = ["ANSWERS", "MODES", "STATES", "TWO_PORT", "Step", "Story", "first_mode", "modes", "polar", "transform"]

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from itertools import pairwise
 
+from academic_core.application import wave_vcd
 from academic_core.application.logic_netlist import Net, Node, read
 from academic_core.domain.circuits.circuits.entradas_logicas import EntradaInvalida, importa_logico_csv
 from academic_core.domain.digital.digital2.analisis import cambios_efectivos
@@ -225,7 +226,9 @@ def unit_of(text: str) -> str:
 
 
 def capture(text: str, unit: str = "") -> Found:
-    """Un CSV «t, D0, D1, …» de un analizador lógico."""
+    """Un CSV «t, D0, D1, …» de un analizador lógico, o un VCD, que ya dice su unidad."""
+    if wave_vcd.is_vcd(text):
+        return _dump(text)
     unit = unit or unit_of(text)
     if len(text) > MAX_CSV:
         raise ValidationError("El fichero es demasiado grande: hasta 400 kB.")
@@ -252,6 +255,16 @@ def capture(text: str, unit: str = "") -> Found:
     end = max(t.runs[-1][1] for t in tracks.values())
     notes = (f"El fichero empieza en {say_time(zero * scale)}: aquí es el 0.",) if zero else ()
     return Found(tracks, end, notes=notes, buses=groups(tracks))
+
+
+def _dump(text: str) -> Found:
+    d = wave_vcd.read(text, MAX_TRACKS)
+    tracks = {n: Track(n, "seen", r) for n, r in d.runs.items()}
+    notes = (*((f"El fichero empieza en {say_time(d.zero)}: aquí es el 0.",) if d.zero else ()),
+             *((f"No se enseñan las que no son digitales: {', '.join(d.skipped[:6])}{'…' if len(d.skipped) > 6 else ''}.",) if d.skipped else ()),
+             *((f"Se ven las {MAX_TRACKS} primeras señales; hay {len(d.extra)} más.",) if d.extra else ()),
+             *(("Una señal sin definir (x) o suelta (z) sale como X.",) if any(v == "X" for r in d.runs.values() for _a, _b, v in r) else ()))
+    return Found(tracks, max(r[-1][1] for r in d.runs.values()), notes=notes, buses=groups(tracks))
 
 
 UNITS = {"s": Decimal(10**9), "ms": Decimal(10**6), "µs": Decimal(1000), "ns": Decimal(1)}

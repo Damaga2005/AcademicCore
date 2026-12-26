@@ -271,6 +271,22 @@ def to_expr(p: Polynomial) -> mx.Expr:
     return total
 
 
+def ordenado(p: Polynomial, *, ascendente: bool = False) -> mx.Expr:
+    """:func:`to_expr` con los términos por grado: x³ + 3x² + 3x + 1 (o al revés, como un desarrollo de Taylor)."""
+    letras = sorted(all_vars(p))
+    clave = lambda m: (mono_degree(m), tuple(mono_exp(m, v) for v in letras))  # noqa: E731
+    total: mx.Expr | None = None
+    for m in sorted((m for m, c in p.items() if c), key=clave, reverse=not ascendente):
+        t = to_expr({m: p[m]})
+        if total is None:
+            total = t
+        elif p[m] < 0:
+            total = mx.Sub(total, to_expr({m: -p[m]}))
+        else:
+            total = mx.Add(total, t)
+    return total if total is not None else mx.ZERO
+
+
 def _con_signo(coeficiente: Fraction, producto: mx.Expr) -> mx.Expr:
     """``-1·y`` as ``-y``: a negative coefficient carried inside the product is
     invisible to every pattern that reads terms by sign.
@@ -284,6 +300,8 @@ def _con_signo(coeficiente: Fraction, producto: mx.Expr) -> mx.Expr:
         return producto
     if coeficiente == -1:
         return mx.Neg(producto)
+    if producto == mx.ONE:                    # el término independiente es «2», no «2·1»
+        return mx.Num(coeficiente) if coeficiente > 0 else mx.Neg(mx.Num(-coeficiente))
     if coeficiente < 0:
         return mx.Neg(mx.Mul(mx.Num(-coeficiente), producto))
     return mx.Mul(mx.Num(coeficiente), producto)

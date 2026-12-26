@@ -46,7 +46,7 @@
 | 16 calculadora | 63 | — | 65 |
 | 19 tests unitarios | 128 | — | 0 |
 | 20 tests de propiedades/generativos | 90 | — | 38 |
-| 21 integración | 68 | — | 60 |
+| 21 integración | 75 | — | 53 |
 | 22 documentación | 124 | — | 4 |
 | 23 CI | 0 | — | 128 |
 
@@ -65,7 +65,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | supermallas | Fraction | módulo | sí | tubería | no | sí | sí | no | sí | no | ENLAZADO_CON_LIMITE |
 | MNA | Fraction | sí | sí | sí | no | sí | no | no | sí | no | ENLAZADO |
 | fuentes dependientes | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
-| transformación de fuentes | Fraction | sí | sí | módulo | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
+| transformación de fuentes | Fraction | sí | sí | módulo | sí | sí | no | sí | sí | no | ENLAZADO_CON_LIMITE |
 | Millman | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO |
 | reciprocidad | Fraction | sí | sí | sí | sí | sí | no | sí | sí | no | ENLAZADO |
 | Tellegen | Decimal | módulo | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |
@@ -75,12 +75,12 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 
 | Viñeta | 11 | 12 | 13 | 14 | 16 | 19 | 20 | 21 | 22 | 23 | 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Thévenin | no | sí | sí | módulo | no | sí | no | no | sí | no | ENLAZADO |
-| Norton | no | sí | sí | módulo | no | sí | no | no | sí | no | ENLAZADO |
+| Thévenin | no | sí | sí | módulo | no | sí | no | sí | sí | no | ENLAZADO |
+| Norton | no | sí | sí | módulo | no | sí | no | sí | sí | no | ENLAZADO |
 | fuente de prueba | Fraction | sí | sí | sí | no | sí | sí | no | sí | no | ENLAZADO |
 | máxima transferencia | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO |
 | equivalentes con dependientes | Fraction | sí | sí | sí | no | sí | sí | no | sí | no | ENLAZADO |
-| reducción | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO |
+| reducción | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | verificación independiente | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |
 
 ## C-03 DC y potencia
@@ -120,7 +120,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | conmutación | Fraction | sí | sí | sí | no | sí | sí | sí | sí | no | ENLAZADO |
 | eventos | Fraction | sí | sí | sí | no | sí | sí | no | sí | no | ENLAZADO |
 | continuidad | Fraction | sí | sí | sí | no | sí | sí | no | sí | no | ENLAZADO |
-| estabilidad | Fraction | sí | módulo | no | no | sí | no | no | sí | no | ENLAZADO |
+| estabilidad | Fraction | sí | módulo | no | no | sí | no | sí | sí | no | ENLAZADO |
 | energía | Fraction | sí | sí | no | no | sí | no | no | no | no | ENLAZADO |
 
 ## C-06 Laplace y funciones de transferencia
@@ -173,7 +173,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | rectificación | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
 | BJT | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | MOSFET | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
-| JFET | Fraction | sí | sí | sí | sí | sí | sí | no | sí | no | ENLAZADO |
+| JFET | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | regiones | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | polarización | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
 | punto Q | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO |
@@ -228,7 +228,7 @@ Puntos NO_REVISADO en todas las viñetas: 4, 5, 6, 7, 8, 9, 10, 15, 17, 18 (10 d
 | eficiencia | Fraction | sí | sí | sí | sí | sí | no | sí | sí | no | ENLAZADO_CON_LIMITE |
 | térmica | Fraction | sí | sí | sí | sí | sí | sí | sí | sí | no | ENLAZADO_CON_LIMITE |
 | disipación | Fraction | sí | sí | sí | sí | sí | no | no | sí | no | ENLAZADO_CON_LIMITE |
-| cables | Fraction | sí | no | no | no | sí | no | no | sí | no | PARCIAL |
+| cables | Fraction | sí | no | no | no | sí | no | sí | sí | no | PARCIAL |
 | transformadores | Fraction | sí | sí | sí | sí | sí | no | sí | sí | no | ENLAZADO_CON_LIMITE |
 | magnetismo | Fraction | sí | sí | sí | sí | sí | no | sí | sí | no | ENLAZADO_CON_LIMITE |
 

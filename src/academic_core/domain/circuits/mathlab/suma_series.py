@@ -99,6 +99,61 @@ def _catalogo(T: "Termino", n0: int, trace: Trace) -> mx.Expr | None:
     return None
 
 
+def _recta(e: mx.Expr, var: str) -> tuple[Fraction, Fraction] | None:
+    """``k, c`` si ``e`` es k·n + c con números."""
+    if isinstance(e, mx.Num):
+        return (Fraction(0), e.value) if isinstance(e.value, Fraction) else None
+    if e == mx.Sym(var):
+        return Fraction(1), Fraction(0)
+    if isinstance(e, mx.Neg):
+        a = _recta(e.arg, var)
+        return a and (-a[0], -a[1])
+    if not isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return None
+    a, b = _recta(e.left, var), _recta(e.right, var)
+    if a is None or b is None:
+        return None
+    if isinstance(e, mx.Add):
+        return a[0] + b[0], a[1] + b[1]
+    if isinstance(e, mx.Sub):
+        return a[0] - b[0], a[1] - b[1]
+    if isinstance(e, mx.Mul) and not (a[0] and b[0]):
+        return a[0] * b[1] + b[0] * a[1], a[1] * b[1]
+    return (a[0] / b[1], a[1] / b[1]) if isinstance(e, mx.Div) and not b[0] and b[1] else None
+
+
+def en_una_base(e: mx.Expr, var: str) -> mx.Expr:
+    """(1/3)^(2n + 1) es 1/3·(1/9)ⁿ, y ((−1/3)ⁿ)² es (1/9)ⁿ: escrito así se ve la razón. Con n entera vale también con la base negativa."""
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return type(e)(en_una_base(e.left, var), en_una_base(e.right, var))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(en_una_base(e.arg, var))
+    if not isinstance(e, mx.Pow):
+        return e
+    base, up = e.base, e.exponent
+    while isinstance(base, mx.Pow) and isinstance(up, mx.Num):
+        base, up = base.base, mx.Mul(base.exponent, up)
+    b, line = mx.exact_value(base), _recta(up, var)
+    if not isinstance(b, Fraction) or b == 0 or line is None:
+        return e
+    k, c = line
+    if k.denominator != 1 or c.denominator != 1 or not 2 <= abs(k) <= 64 or abs(c) > 64:
+        return e
+    power = mx.Pow(mx.Num(b ** int(k)), mx.Sym(var))
+    return power if c == 0 else mx.Mul(mx.Num(b ** int(c)), power)
+
+
+def con_una_razon(e: mx.Expr, var: str) -> mx.Expr:
+    """8ⁿ/9ⁿ es (8/9)ⁿ. Si hay menos de dos potencias, se queda como está."""
+    e = en_una_base(e, var)
+    many = [p for p in _todos(e) if isinstance(p, mx.Pow) and p.exponent == mx.Sym(var) and isinstance(mx.exact_value(p.base), Fraction)]
+    if len(many) < 2 or not isinstance(e, (mx.Mul, mx.Div, mx.Neg)):
+        return e
+    r, resto = _sin_potencias(e, var)
+    left = [p for p in _todos(resto) if isinstance(p, mx.Pow) and p.exponent == mx.Sym(var)]
+    return e if left or abs(r) == 1 else LM._limpio(mx.Mul(resto, mx.Pow(mx.Num(r), mx.Sym(var))))
+
+
 def suma(T: Termino, n0: int = 1, trace: Trace | None = None) -> mx.Expr:
     trace = trace if trace is not None else Trace()
     if T.factoriales:
@@ -141,7 +196,8 @@ def suma(T: Termino, n0: int = 1, trace: Trace | None = None) -> mx.Expr:
 
 
 
-def _telescopica(a: mx.Expr, var: str, n0: int, trace: Trace) -> mx.Expr:
+def _en_simples(a: mx.Expr, var: str, n0: int) -> list[tuple[Fraction, Fraction]]:
+    """a(n) = Σ Aᵢ/(n − xᵢ), si se cancela al sumar: [(Aᵢ, xᵢ)]."""
     from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
     from academic_core.domain.circuits.mathlab import raices as RZ
 
@@ -173,6 +229,29 @@ def _telescopica(a: mx.Expr, var: str, n0: int, trace: Trace) -> mx.Expr:
         raise _no("las raíces no difieren en enteros: no telescopa")
     if any(n0 - x <= 0 for _, x in sumandos):
         raise _no("un término anula el denominador dentro del rango de la suma")
+    return sumandos
+
+
+def telescopica_hasta(a: mx.Expr, var: str, n0: int, hasta: mx.Expr, trace: Trace) -> mx.Expr:
+    """Σ_{n=n0}^{N} a(n) = un número − lo que queda sin cancelar al final."""
+    sumandos = _en_simples(a, var, n0)
+    c = max(x for _, x in sumandos)
+    fijo, cola = Fraction(0), {}
+    for coef, x in sumandos:
+        for j in range(int(c - x)):
+            fijo += -coef / (n0 + j - c)
+            cola[j + 1 - c] = cola.get(j + 1 - c, Fraction(0)) + coef
+    suma: mx.Expr = _num(fijo)
+    for d, coef in sorted(cola.items()):
+        if coef:
+            suma = mx.Sub(suma, mx.Div(_num(-coef), mx.Add(hasta, _num(d))))
+    trace.regla("suma.fracciones", "El término se parte: " + " + ".join(f"{mx.pretty(_num(A)) if A > 0 else f'({mx.pretty(_num(A))})'}/{f'({var} {chr(45) if x > 0 else chr(43)} {abs(x)})' if x else var}" for A, x in sorted(sumandos, key=lambda s: -s[1])), why="en fracciones simples se ve qué se cancela")
+    trace.regla("suma.telescopica", f"Quedan los primeros, {fijo}, y los últimos: {mx.pretty(suma)}", why="cada resta se cancela con la suma de un término posterior")
+    return suma
+
+
+def _telescopica(a: mx.Expr, var: str, n0: int, trace: Trace) -> mx.Expr:
+    sumandos = _en_simples(a, var, n0)
     trace.regla("suma.fracciones", "aₙ = " + " + ".join(f"({A})/(n − ({x}))" for A, x in sumandos),
                 why="fracciones simples sobre las raíces del denominador")
     b = min(n0 - x for _, x in sumandos)
@@ -399,16 +478,6 @@ def _reindexada(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
     return None
 
 
-def _base_geometrica(T: Termino) -> Fraction | None:
-    """b si aₙ lleva un factor bⁿ con b racional (2ⁿ/n! → 2)."""
-    for nodo in _todos(T.expr):
-        if isinstance(nodo, mx.Pow) and nodo.exponent == mx.Sym(T.var):
-            b = mx.exact_value(nodo.base)
-            if isinstance(b, Fraction) and b not in (0, 1, -1):
-                return b
-    return None
-
-
 def _todos(e):
     yield e
     for h in ("left", "right", "arg", "base", "exponent"):
@@ -418,25 +487,6 @@ def _todos(e):
     for a in getattr(e, "args", ()) or ():
         if isinstance(a, mx.Expr):
             yield from _todos(a)
-
-
-def _quita_factor_geometrico(e: mx.Expr, base: Fraction, var: str) -> mx.Expr:
-    """Elimina el factor base^n de la expresión reemplazándolo por 1."""
-    if isinstance(e, mx.Pow) and e.exponent == mx.Sym(var):
-        b = mx.exact_value(e.base)
-        if b == base:
-            return mx.Num(Fraction(1))
-    if isinstance(e, mx.Mul):
-        return mx.Mul(_quita_factor_geometrico(e.left, base, var), _quita_factor_geometrico(e.right, base, var))
-    if isinstance(e, mx.Div):
-        return mx.Div(_quita_factor_geometrico(e.left, base, var), _quita_factor_geometrico(e.right, base, var))
-    if isinstance(e, mx.Add):
-        return mx.Add(_quita_factor_geometrico(e.left, base, var), _quita_factor_geometrico(e.right, base, var))
-    if isinstance(e, mx.Sub):
-        return mx.Sub(_quita_factor_geometrico(e.left, base, var), _quita_factor_geometrico(e.right, base, var))
-    if isinstance(e, mx.Neg):
-        return mx.Neg(_quita_factor_geometrico(e.arg, base, var))
-    return e
 
 
 def _como_potencias_en_1(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
@@ -450,66 +500,87 @@ def _como_potencias_en_1(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
     except (UnsupportedError, ValidationError):
         return None
     n = mx.Sym(T.var)
-    base_b = _base_geometrica(T)
-    puntos = [Fraction(1)]
-    if base_b is not None:
-        puntos.extend([base_b, Fraction(1, base_b)])
-        if -base_b != base_b:
-            puntos.extend([-base_b, -Fraction(1, base_b)])
-
-    # Si hay cociente límite racional no nulo con |r| < 1
-    try:
-        lim = LM.limite(cociente(T), T.var, "oo")
-        r_lim = mx.exact_value(lim.expr) if lim.expr is not None else None
-        if isinstance(r_lim, Fraction) and r_lim != 0 and abs(r_lim) < 1 and r_lim not in puntos:
-            puntos.append(r_lim)
-            if -r_lim not in puntos:
-                puntos.append(-r_lim)
-    except Exception:
-        pass
-
-    intentos = []
-    for punto in puntos:
-        for p_exp in (
-            n,
-            mx.Mul(mx.Num(Fraction(2)), n),
-            mx.Add(mx.Mul(mx.Num(Fraction(2)), n), mx.Num(Fraction(1))),
-        ):
-            intentos.append((mx.Pow(mx.Sym(x), p_exp), punto))
-
-    f = v = punto_exito = None
-    for potencia, punto in intentos:
-        if punto == 1:
-            expr = T.expr
-        elif punto.numerator == 1:
-            expr = LM._limpio(_quita_factor_geometrico(T.expr, Fraction(1, punto), T.var))
-        elif punto.denominator == 1:
-            expr = LM._limpio(_quita_factor_geometrico(T.expr, punto, T.var))
-        else:
-            expr = LM._limpio(mx.Div(T.expr, mx.Pow(mx.Num(punto), n)))
-        Tx = Termino(mx.Mul(expr, potencia), T.factoriales, T.var)
+    dos_n = mx.Mul(mx.Num(Fraction(2)), n)
+    uno = mx.Num(Fraction(1))
+    impar = mx.Add(dos_n, uno)
+    # (término sin su potencia, exponente de x, punto, por cuánto se multiplica f(punto)): cada uno vale aₙ en ese punto
+    intentos = [(T.expr, p, uno, uno, n0) for p in (n, dos_n, impar)]
+    r, resto = _sin_potencias(T.expr, T.var)
+    if abs(r) != 1:
+        intentos.append((resto, n, mx.Num(r), uno, n0))
+        raiz = _raiz(abs(r))
+        nucleo = resto if r > 0 else mx.Mul(mx.Pow(mx.Num(Fraction(-1)), n), resto)
+        intentos += [(nucleo, dos_n, raiz, uno, n0), (nucleo, impar, raiz, mx.Div(uno, raiz), n0)]
+        # con m = n + k: Σ rⁿ/(n + 1) = (1/r)·Σ rᵐ/m
+        intentos += [(mx.substitute(resto, T.var, mx.Sub(n, mx.Num(Fraction(k)))), n, mx.Num(r), mx.Num(r ** -k), n0 + k) for k in (1, 2, 3) if not T.factoriales]
+    for expr, potencia, punto, factor, desde in intentos:
         t = Trace()
         try:
-            f = suma_potencias(Tx, x, n0, t)
-            v = LM._limpio(mx.substitute(f, x, mx.Num(punto)))
+            f = suma_potencias(Termino(mx.Mul(LM._limpio(expr), mx.Pow(mx.Sym(x), potencia)), T.factoriales, T.var), x, desde, t)
+            v = LM._limpio(mx.Mul(factor, mx.substitute(f, x, punto)))
         except (UnsupportedError, ValidationError, ArithmeticError, ValueError, TypeError):
-            f = v = None
             continue
-        if mx.valor_real(v, {}) is not None:
-            punto_exito = punto
+        valor = mx.valor_real(v, {})
+        if valor is None or not _cuadra(T, n0, float(valor)):
+            continue
+        trace.steps.extend(t.steps)
+        por = "" if factor == uno else f", por {mx.pretty(factor)}"
+        trace.regla("suma.abel", f"Σ de potencias = {mx.text(f)}; en x = {mx.pretty(punto)}{por}: Σ aₙ = {mx.pretty(v)}",
+                    why=f"la serie numérica es la de potencias evaluada en x = {mx.pretty(punto)} dentro de su intervalo de convergencia")
+        return v
+    return None
+
+
+def _sin_potencias(e: mx.Expr, var: str) -> tuple[Fraction, mx.Expr]:
+    """``r, c`` con e = c·rⁿ: los factores (número)ⁿ, juntos."""
+    if isinstance(e, mx.Pow) and e.exponent == mx.Sym(var):
+        b = mx.exact_value(e.base)
+        if isinstance(b, Fraction) and b:
+            return b, mx.Num(Fraction(1))
+    if isinstance(e, mx.Neg):
+        r, c = _sin_potencias(e.arg, var)
+        return r, mx.Neg(c)
+    if isinstance(e, (mx.Mul, mx.Div)):
+        (a, c), (b, d) = _sin_potencias(e.left, var), _sin_potencias(e.right, var)
+        return (a * b if isinstance(e, mx.Mul) else a / b), type(e)(c, d)
+    return Fraction(1), e
+
+
+def _raiz(q: Fraction) -> mx.Expr:
+    a, b = math.isqrt(q.numerator), math.isqrt(q.denominator)
+    return mx.Num(Fraction(a, b)) if (a * a, b * b) == (q.numerator, q.denominator) else mx.Pow(mx.Num(q), mx.Num(Fraction(1, 2)))
+
+
+def _cuadra(T: Termino, n0: int, v: float, N: int = 2000) -> bool:
+    """La suma de los primeros términos da eso. Si no se hacen pequeños deprisa no se puede decir, y no se niega."""
+    total, a = 0.0, None
+    for k in range(n0, n0 + N):
+        a = T.valor(k)
+        if a is None:                                    # un factorial que ya no cabe: el término es despreciable
             break
-        f = v = None
-    if v is None:
+        total += a
+        if k > n0 + 20 and abs(a) < 1e-16 * max(1.0, abs(total)):
+            break
+    else:
+        return a is None or abs(total - v) <= 3 * N * abs(a) + 1e-9
+    return abs(total - v) <= 1e-9 * max(1.0, abs(v))
+
+
+def _cada_una(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
+    """Σ(aₙ ± bₙ) = Σaₙ ± Σbₙ, si las dos convergen y las dos tienen forma cerrada."""
+    e = T.expr
+    if not isinstance(e, (mx.Add, mx.Sub)):
         return None
+    t = Trace()
+    a, b = (suma(Termino(con_una_razon(x, T.var), T.factoriales, T.var), n0, t) for x in (e.left, e.right))
+    v = LM._limpio(type(e)(a, b))
     trace.steps.extend(t.steps)
-    trace.regla("suma.abel", f"Σ aₙ·xⁿ = {mx.text(f)}; en x = {punto_exito}: Σ aₙ = {mx.pretty(v)}",
-                why=f"la serie numérica es la de potencias evaluada en x = {punto_exito} dentro de su intervalo de convergencia")
+    trace.regla("suma.lineal", f"{mx.text(a)} {'+' if isinstance(e, mx.Add) else '−'} {mx.text(b)} = {mx.text(v)}", why="las dos series convergen: se suma cada una por su lado")
     return v
 
 
-
 def suma_ampliada(T: Termino, n0: int, trace: Trace) -> mx.Expr | None:
-    for via in (_polinomio_por_geometrica, _reindexada, _como_potencias_en_1):
+    for via in (_cada_una, _polinomio_por_geometrica, _reindexada, _como_potencias_en_1):
         try:
             v = via(T, n0, trace)
         except (UnsupportedError, ValidationError, ArithmeticError, ValueError, TypeError):

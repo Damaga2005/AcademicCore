@@ -172,6 +172,31 @@ def test_detecting_choosing_another_and_solving(qapp):
     assert b.ask["op"] == "integrar"
 
 
+def test_an_exam_statement_with_several_questions_is_done_one_by_one(qapp):
+    b = _bridge()
+    b.detect("Sea f(x)=x³-3x. a) Halle el dominio. b) Calcule la derivada de f(x). c) Obtenga las asíntotas")
+    assert b.guess["parts"] and [o["text"][:10] for o in b.guess["others"]] == ["Apartado b", "Apartado c"]
+    b.accept()
+    _wait(b)
+    assert b.ask["op"] == "estudio" and b.guess["why"].startswith("Apartado b")
+    b.accept()
+    _wait(b)
+    assert b.ask["op"] == "derivar" and b.guess["why"].startswith("Apartado c") and b.guess["others"] == []
+    b.accept()
+    _wait(b)
+    assert b.ask["op"] == "estudio" and not b.guess["found"]
+
+
+def test_linear_programming_shows_the_function_and_room_around_the_vertices(qapp):
+    b = _bridge()
+    b.detect("maximiza 3x+2y con x+y<=4, x>=0, y>=0")
+    b.accept()
+    _wait(b)
+    assert {"objetivo", "restricciones", "pide"} <= {f["key"] for f in b.ask["fields"]}
+    axes, curves, _ = b.plot
+    assert axes.x_min < 0 and axes.x_max > 4 and axes.y_min < 0 and axes.y_max > 4 and len(curves[1].puntos) + len(curves) >= 4
+
+
 def test_the_result_goes_on_to_another_operation(qapp):
     b = _bridge()
     b.choose("derivar")
@@ -264,6 +289,34 @@ def test_the_area_is_filled(qapp):
     assert area.nombre == "" and area.puntos[0][1] == area.puntos[-1][1] == 0
 
 
+def _shoelace(points) -> float:
+    return abs(sum(float(a[0]) * float(b[1]) - float(b[0]) * float(a[1]) for a, b in zip(points, points[1:] + points[:1], strict=True))) / 2
+
+
+@pytest.mark.parametrize(("text", "area"), [
+    ("maximiza 3x+2y sujeto a x+y<=4; x<=3; x>=0; y>=0", 7.5),       # 8 menos el triángulo de lado 1
+    ("área entre x^2 y 2x", 4 / 3),
+    ("área de r = 1+cos(θ)", 1.5 * math.pi),
+])
+def test_the_region_is_shaded(qapp, text, area):
+    b = _bridge()
+    b.detect(text)
+    b.accept()
+    _wait(b)
+    figure = b.plot[1]
+    (i,) = b.marks["shade"]
+    assert "fill" not in b.marks and figure[i].nombre == ""          # sin nombre no sale en la leyenda
+    assert _shoelace(figure[i].puntos) == pytest.approx(area, rel=1e-3)
+
+
+def test_no_region_is_invented(qapp):
+    b = _bridge()
+    b.detect("derivada de x^5")
+    b.accept()
+    _wait(b)
+    assert "shade" not in b.marks
+
+
 # ---------------------------------------------------------------- pantalla
 
 def test_from_the_keyboard(opened):
@@ -343,3 +396,85 @@ def test_nothing_overflows(opened, w, op):
 def test_other_themes(opened, theme):
     _widget, _nav, maths = opened(**theme)
     assert maths.view["ready"]
+
+
+def test_a_table_too_wide_is_made_smaller(qapp):
+    from academic_core.ui.qml_formula import Formula
+    f = Formula()
+    f.setProperty("pixelSize", 18)
+    f.setProperty("source", r"\begin{matrix} & 1 & -6 & 11 & -6 & 120 \\ 1 & & 1 & -5 & 6 & 0 \\ & 1 & -5 & 6 & 0 & 120 \end{matrix}")
+    full = f.implicitWidth()
+    f.setProperty("room", full * 0.8)
+    assert f.implicitWidth() <= full * 0.8 + 1
+    f.setProperty("room", full * 2)
+    assert f.implicitWidth() == full
+    f.setProperty("room", 20)                               # hasta donde aún se lee
+    assert f.implicitWidth() > full * 0.5
+
+
+def test_a_wide_matrix_and_a_long_title_on_a_narrow_screen(opened):
+    """A 390 px el título pisaba «Cambiar» y la matriz se salía de la tarjeta: ahora el botón va debajo y la matriz se arrastra."""
+    widget, _nav, maths = opened(390, 1600)
+    maths.detect("e^([1 -5; 1 -1]*t)")
+    maths.accept()
+    maths.solve()
+    _wait(maths)
+    QTest.qWait(300)
+    title, button = _named(widget, "mathTitle"), _named(widget, "mathChange")
+    a, b = (i.mapRectToScene(i.boundingRect()) for i in (title, button))
+    assert title.property("contentWidth") <= title.width() + 0.5 and not a.intersects(b)
+    slides = [s for s in _all(widget, "mathSlide") if s.isVisible()]
+    wide = [s for s in slides if s.property("contentWidth") > s.width() + 1]
+    assert wide and all(s.property("interactive") and s.clip() for s in wide)
+
+
+def test_a_limit_at_a_letter_is_not_marked_as_at_infinity():
+    from academic_core.ui.qml_math import MathBridge
+
+    m = MathBridge.__new__(MathBridge)
+    m._op, m._texts = "limite", {}
+    for point, chip in (("a", 0), ("0", 0), ("oo", 1), ("-oo", 1)):
+        m._model = {"expr": "1/(x-7)", "var": "x", "punto": point}
+        assert m._variant() == chip
+
+
+def test_the_question_and_how_it_was_read_stay_with_the_answer(own_state):  # noqa: F811
+    """«20» a secas no dice de qué: se queda el enunciado y la cuenta que se ha hecho, hasta que cambien los datos."""
+    b = _bridge()
+    b.detect("¿Cuántos segundos son 2 horas y 15 minutos?")
+    b.accept()
+    _wait(b)
+    v = b.view
+    assert v["rows"][0]["text"] == "8100"
+    assert v["asked"] == "¿Cuántos segundos son 2 horas y 15 minutos?" and "1 hora = 3600 segundos" in v["read"]
+    assert b._recent[0]["q"] == v["asked"]
+
+    b.choose("derivar")                                       # otra cosa: ya no es de ese enunciado
+    _wait(b)
+    assert (b.view["asked"], b.view["read"]) == ("", "")
+    b.again(next(i for i, r in enumerate(b._recent) if r.get("q")))
+    _wait(b)
+    assert b.view["asked"].startswith("¿Cuántos segundos")
+    b.typed(b.ask["fields"][0]["key"], "5*3600")
+    b.solve()
+    _wait(b)
+    assert b.view["rows"][0]["text"] == "18000" and b.view["asked"] == ""
+
+
+def test_a_bare_formula_does_not_repeat_itself(own_state):  # noqa: F811
+    b = _bridge()
+    b.detect("x^2 - 4 = 0")
+    b.accept()
+    _wait(b)
+    assert b.view["rows"] and b.view["asked"] == ""
+
+
+def test_the_question_is_on_the_screen(opened):
+    for w, h in ((1440, 900), (390, 844)):
+        widget, _nav, maths = opened(w, h)
+        maths.detect("¿Cuántos segundos son 2 horas y 15 minutos?")
+        maths.accept()
+        _wait(maths)
+        QTest.qWait(80)
+        assert _named(widget, "mathAsked").property("visible") and _named(widget, "mathRead").property("visible")
+        assert _overflowing(_page(widget)) == []

@@ -125,6 +125,75 @@ def tiempo_real(tareas: list, trace: Trace | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _logaritmo(e, var: str):
+    """ln f con los productos y las potencias abiertos; ln(u!) por Stirling, que falla menos que cualquier cosa que aquí importe (tiende a 0)."""
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+
+    if isinstance(e, mx.Mul):
+        return mx.Add(_logaritmo(e.left, var), _logaritmo(e.right, var))
+    if isinstance(e, mx.Div):
+        return mx.Sub(_logaritmo(e.left, var), _logaritmo(e.right, var))
+    if isinstance(e, mx.Pow) and (mx.depends(e.base, var) or (mx.exact_value(e.base) or 0) > 0):
+        return mx.Mul(e.exponent, _logaritmo(e.base, var))
+    if isinstance(e, mx.Call) and e.name == "exp":
+        return e.args[0]
+    if isinstance(e, mx.Call) and e.name == "factorial":
+        u = e.args[0]
+        media = mx.Div(mx.Call("ln", (mx.Mul(mx.Mul(mx.Num(2), mx.Const("pi")), u),)), mx.Num(2))
+        return mx.Add(mx.Sub(mx.Mul(u, mx.Call("ln", (u,))), u), media)
+    return mx.Call("ln", (e,))
+
+
+def _por_logaritmos(f: str, g: str, var: str, trace: Trace) -> dict | None:
+    """Con factoriales, exponenciales o potencias enormes se compara ln f − ln g: si va a −∞, f/g → 0; si va a +∞, f/g → ∞."""
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales as EV
+    from academic_core.domain.circuits.mathlab import mvexpr_parser
+    from academic_core.errors import AcademicCoreError
+
+    a, b = mvexpr_parser.parse(f), mvexpr_parser.parse(g)
+
+    def rapida(e) -> bool:
+        return any(isinstance(n, mx.Call) and n.name in ("factorial", "exp") and mx.depends(n, var) or
+                   isinstance(n, mx.Pow) and (mx.depends(n.exponent, var) or (mx.exact_value(n.exponent) or 0) > 12) for n in mx._walk(e))
+    if not rapida(a) and not rapida(b):
+        return None
+    la, lb = _logaritmo(a, var), _logaritmo(b, var)
+    try:
+        valores = [EV.valor_real(la, {var: x}) - EV.valor_real(lb, {var: x}) for x in (1e8, 1e10, 1e12)]
+        razon = [EV.valor_real(la, {var: x}) / EV.valor_real(lb, {var: x}) for x in (1e8, 1e12)]
+    except (AcademicCoreError, ArithmeticError, TypeError, ValueError):
+        return None
+    from academic_core.domain.circuits.mathlab import contrato as C
+
+    def limite(e: str) -> str:
+        try:
+            return str(C.calcular(C.Peticion("limite", {"expr": e, "var": var, "punto": "oo"})).exacto)
+        except AcademicCoreError:
+            return ""
+    L = limite(f"({mx.text(la)}) - ({mx.text(lb)})")
+    if L not in ("+∞", "−∞", "-∞"):                             # si no sale restando: con ln g → ∞ y ln f/ln g → r ≠ 1 basta
+        r = limite(f"({mx.text(la)})/({mx.text(lb)})")
+        if limite(mx.text(lb)) != "+∞" or limite(mx.text(la)) != "+∞":
+            return None
+        if r == "+∞":
+            L = "+∞"
+        else:
+            try:
+                q = mx.valor_real(mvexpr_parser.parse(r), {})
+            except (AcademicCoreError, ValueError):
+                return None
+            if q is None or abs(q - 1) < 1e-9:
+                return None
+            L = "+∞" if q > 1 else "−∞"
+    sube = L == "+∞"
+    if (valores[-1] > valores[0]) != sube or not all(map(math.isfinite, razon)):
+        return None
+    clase, rel = ("ω", f"{f} ∈ ω({g}) ⊂ Ω({g}): crece estrictamente más rápido") if sube else ("o", f"{f} ∈ o({g}) ⊂ O({g}): crece estrictamente más despacio")
+    trace.regla("complejidad.logaritmos", f"ln({f}) − ln({g}) → {L}", why="se comparan los logaritmos, porque las cantidades son demasiado grandes; si la resta va a −∞, el cociente va a 0")
+    return {"limite": "+∞" if sube else "0", "clase": clase, "relacion": rel}
+
+
 def compara_crecimiento(f: str, g: str, var: str = "n", trace: Trace | None = None) -> dict:
     """Relación asintótica de f frente a g por L = lim_{n→∞} f/g.
 
@@ -137,6 +206,8 @@ def compara_crecimiento(f: str, g: str, var: str = "n", trace: Trace | None = No
     from academic_core.domain.circuits.mathlab import mvexpr_parser
 
     trace = trace if trace is not None else Trace()
+    if (r := _por_logaritmos(f, g, var, trace)) is not None:
+        return r
     cociente = f"({f})/({g})"
     L = str(C.calcular(C.Peticion("limite", {"expr": cociente, "var": var,
                                               "punto": "oo"})).exacto)

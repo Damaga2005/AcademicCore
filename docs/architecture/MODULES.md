@@ -17,7 +17,7 @@
 | documents/validate+templates+search | `documents/*.py` | ast | Qt, network |
 | application/authoring | `application/authoring.py` | blobs, records, indexer, stores | Qt |
 | ui/authoring | `ui/authoring.py` | application facade, domain | infrastructure, sqlite3 |
-| ui/qml bridges | `ui/qml_*.py` | application, PySide6 | (Aerospace bridges still call the domain directly, AE-11) |
+| ui/qml bridges | `ui/qml_*.py` | application, domain types, PySide6 | infrastructure, sqlite3, calculations |
 | ui/qml screens | `ui/qml/*.qml` | bridges registered in `ui/qml_nav.py` | calculations, literal colours |
 
 Note: domain→documents.ast is a value-object dependency (stdlib-only nodes),

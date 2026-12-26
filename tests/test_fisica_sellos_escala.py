@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import cmath
+
 import pytest
 
 from academic_core.application import physics_desk as P
@@ -54,3 +56,28 @@ def test_el_muro_de_una_pasada_no_se_da_por_verificado():
     r = P._run(PERDIDAS, P.datos(PERDIDAS, "muro_estratificado_d"))
     assert abs(r.valores["suma_balance_potencias"] - 1) > 0.01
     assert r.sello.verdict == "solo_numerico"
+
+
+@pytest.mark.parametrize("cambios", [{}, {"grosor_muro_m": 0.05}, {"epsilon_r": 9.0, "tan_delta": 0.0, "conductividad_S_m": 0.0}])
+def test_el_muro_con_rebotes_cumple_la_ecuacion_de_ondas(cambios):
+    """Referencia: E″ = −(ñ·k₀)²·E integrada hacia atrás desde la cara de salida, donde solo sale una onda."""
+    e = dict(P.datos(PERDIDAS, "muro_estratificado_d"), **cambios)
+    v = P._run(PERDIDAS, e).valores
+    k0 = 2 * cmath.pi * e["frecuencia_hz"] / e["c"]
+    n2 = complex(v["n_r"], -v["n_i"]) ** 2
+    E, D, h = 1.0 + 0j, -1j * k0, -e["grosor_muro_m"] / 4000
+    for _ in range(4000):
+        g = lambda a, b: (b, -n2 * k0 ** 2 * a)  # noqa: E731
+        a1, b1 = g(E, D)
+        a2, b2 = g(E + h / 2 * a1, D + h / 2 * b1)
+        a3, b3 = g(E + h / 2 * a2, D + h / 2 * b2)
+        a4, b4 = g(E + h * a3, D + h * b3)
+        E, D = E + h / 6 * (a1 + 2 * a2 + 2 * a3 + a4), D + h / 6 * (b1 + 2 * b2 + 2 * b3 + b4)
+    ida, vuelta = (E + 1j * D / k0) / 2, (E - 1j * D / k0) / 2
+    R, T = abs(vuelta / ida) ** 2, 1 / abs(ida) ** 2
+    assert v["ratio_reflejada_con_rebotes"] == pytest.approx(R, abs=1e-7)
+    assert v["ratio_transmitida_con_rebotes"] == pytest.approx(T, abs=1e-7)
+    assert v["ratio_absorbida_con_rebotes"] == pytest.approx(1 - R - T, abs=1e-7)
+    assert v["amplitud_transmitida_con_rebotes_V_m"] == pytest.approx(e["E0_incidente_V_m"] / abs(ida), rel=1e-7)
+    if not v["n_i"]:
+        assert v["ratio_absorbida_con_rebotes"] == pytest.approx(0, abs=1e-12)

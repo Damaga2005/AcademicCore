@@ -125,6 +125,8 @@ def exacto(valor, que: str = "el valor") -> Fraction | Decimal:
         return valor
     if isinstance(valor, int):
         return Fraction(valor)
+    if valor is None:
+        raise EntradaInvalida(f"Falta {que}")
     texto = str(valor).strip().replace(",", ".")
     try:
         return Fraction(texto)
@@ -198,6 +200,8 @@ def magnitud(valor, unidad: str, que: str = "la magnitud",
     if isinstance(valor, Quantity):
         q = valor
     else:
+        if valor is None:
+            raise EntradaInvalida(f"Falta {que}")
         crudo = str(valor)
         if len(crudo) > MAX_TEXTO_MAGNITUD:
             # CI-16 D11: «9» × 100 000 tardaba más de un minuto en leerse

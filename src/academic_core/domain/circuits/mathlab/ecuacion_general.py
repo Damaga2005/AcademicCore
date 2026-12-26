@@ -56,7 +56,10 @@ class Solucion:
         if isinstance(self.exacta, expresiones_ast.RealRoot):
             # exacta, pero no dice cuánto vale a simple vista: se acompaña del decimal
             return f"{mvexpr_presentacion.text(self.exacta)} ≈ {self.valor:.12g}"
-        return mvexpr_presentacion.text(self.exacta)
+        texto = mvexpr_presentacion.text(self.exacta)
+        if any(isinstance(n, expresiones_ast.Call) and n.name in ("W", "Wm1") for n in mvexpr_walk._walk(self.exacta)):
+            return f"{texto} ≈ {self.valor:.12g}"             # la W tampoco está en la calculadora
+        return texto
 
 
 @dataclass(frozen=True)
@@ -69,7 +72,9 @@ class Resultado:
         if not self.soluciones:
             base = "sin soluciones reales"
         else:
-            base = ", ".join(f"{var} = {s.texto()}" for s in self.soluciones)
+            base = ", ".join(f"{var} {s.texto()}" if s.exacta is None else f"{var} = {s.texto()}" for s in self.soluciones[:24])
+            if len(self.soluciones) > 24:
+                base += f"… y {len(self.soluciones) - 24} más"
         if not self.completo:
             base += f" (todas las de [−{VENTANA:g}, {VENTANA:g}])"
         return base
@@ -99,7 +104,24 @@ def _dominio_ok(f: expresiones_ast.Expr, var: str, x: float) -> bool:
         v = mvexpr_evaluacion_especiales.valor_real(f, {var: x})
     except (ValueError, ZeroDivisionError, OverflowError):
         return False
-    return v is not None and abs(v) < 1e-7 * max(1.0, _escala(f, var, x))
+    return v is not None and (abs(v) < 1e-7 * max(1.0, _escala(f, var, x)) or _cruza(f, var, x, abs(v)))
+
+
+def _cruza(f, var, x: float, residuo: float) -> bool:
+    """f cambia de signo en x y ahí es más pequeña que alrededor (en una asíntota es más grande).
+
+    Con ``sinh(x − 3)·cos(x)`` en −48,69, el último decimal de x ya mueve f en millones: el residuo solo no dice nada."""
+    def valor(d):
+        try:
+            return mvexpr_evaluacion_especiales.valor_real(f, {var: x + d})
+        except (ValueError, ZeroDivisionError, OverflowError):
+            return None
+    for lejos in (1e-9, 1e-7, 1e-5):
+        d = lejos * max(1.0, abs(x))
+        p, q = valor(-d), valor(d)
+        if p is not None and q is not None and p * q < 0 and residuo < 1e-3 * min(abs(p), abs(q)):
+            return True
+    return False
 
 
 def _escala(f, var, x) -> float:
@@ -702,7 +724,7 @@ def exactifica(f: expresiones_ast.Expr, var: str, x: float) -> expresiones_ast.E
                 break
     except Exception:  # noqa: BLE001
         return None
-    if y == x or abs(y - x) > 1e-6 * max(1.0, abs(x)):
+    if y == x or not abs(y - x) <= 1e-6 * max(1.0, abs(x)):  # también si Newton se ha ido a infinito (NaN)
         return None
     return _exactifica_en(f, var, y)
 
@@ -730,7 +752,7 @@ def _exactifica_en(f: expresiones_ast.Expr, var: str, x: float) -> expresiones_a
     qp = Fraction(x / math.pi).limit_denominator(48)
     if abs(float(qp) * math.pi - x) < 1e-10 and qp != 0:
         cands.append(_limpio(expresiones_ast.Mul(RZ._num(qp), expresiones_ast.Const("pi"))))
-    if x != 0:
+    if x != 0 and x < 20:                                    # más allá, eˣ no es un número de aquí; y a partir de 709 no cabe
         ql = Fraction(math.exp(x)).limit_denominator(1000)
         if ql > 0 and abs(math.log(float(ql)) - x) < 1e-10:
             cands.append(expresiones_ast.Call("ln", (RZ._num(ql),)))
@@ -761,7 +783,7 @@ def _exactifica_en(f: expresiones_ast.Expr, var: str, x: float) -> expresiones_a
 
 def resolver(f: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None) -> Resultado:
     """Todas las soluciones reales de f(x) = 0."""
-    from academic_core.domain.circuits.mathlab import numericos_raices
+    from academic_core.domain.circuits.mathlab import ecuacion_coeficientes, ecuacion_lambert, ecuacion_radical, numericos_raices
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     trace = trace if trace is not None else Trace()
@@ -770,13 +792,13 @@ def resolver(f: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
         raise _no(f"más de una incógnita ({', '.join(sorted(otras))}); fija su valor")
     if var not in mvexpr_walk.variables(f):
         if _es_cero_exacto(f):
-            raise _no("identidad 0 = 0: toda x del dominio es solución")
+            raise _no(f"los dos lados son iguales: se cumple siempre que tenga sentido, valga lo que valga {var}")
         trace.regla("ecuacion.constante", "la incógnita no aparece y no es 0 = 0")
         return Resultado((), True, "sin incógnita")
-    for nombre, metodo in (("binomio", _por_binomio), ("cardano", _por_cardano),
+    for nombre, metodo in (("coeficientes", ecuacion_coeficientes.resolver), ("radical", ecuacion_radical.resolver), ("binomio", _por_binomio), ("cardano", _por_cardano),
                            ("bases_distintas", _por_bases_distintas),
                            ("exponencial", _por_exponencial), ("logaritmo", _por_logaritmo),
-                           ("radicales", _por_radicales), ("lambert", _por_lambert)):
+                           ("radicales", _por_radicales), ("lambert", _por_lambert), ("lambertw", ecuacion_lambert.resolver)):
         try:
             r = metodo(f, var, trace)
         except (UnsupportedError, ValidationError, ArithmeticError, ValueError, TypeError):
@@ -786,8 +808,9 @@ def resolver(f: expresiones_ast.Expr, var: str = "x", trace: Trace | None = None
     try:
         c = RZ.ceros(f, var, (-VENTANA, VENTANA))
         sols, trasladadas = _exactas_por_periodo(f, var, c.raices)
-        r = Resultado(sols, c.completo, "Sturm / casos de raíces")
-        trace.regla("ecuacion.ceros", f"{mvexpr_presentacion.text(f)} = 0: {c.texto()}",
+        r = Resultado(sols, c.completo, "búsqueda de raíces reales")
+        izquierda = f.left if isinstance(f, expresiones_ast.Sub) and mvexpr_presentacion.text(f.right) == "0" else f
+        trace.regla("ecuacion.ceros", f"{mvexpr_presentacion.text(izquierda)} = 0: {c.texto()}",
                     why="raíces reales por casos exactos (polinomios, racionales, valor "
                         "absoluto, radicales) y, si no, por aislamiento numérico")
         _explica_raices_reales(c.raices, trace)
@@ -879,8 +902,30 @@ def _exactas_por_periodo(f, var, raices):
     return tuple(sols), trasladadas
 
 
+def _no_existe(f, var, s: Solucion) -> bool:
+    try:
+        e = mvexpr_walk.substitute(f, var, s.exacta) if s.exacta is not None else f
+        return mvexpr_evaluacion_especiales.valor_real(e, {var: s.valor}) is None and \
+            mvexpr_evaluacion_especiales.evaluate(f, {var: s.valor}) is None
+    except ZeroDivisionError:
+        return True
+    except Exception:  # noqa: BLE001 - lo decide la comprobación
+        return False
+
+
 def _comprueba(f, var, r: Resultado, trace: Trace, trasladadas=frozenset()) -> Resultado:
+    from academic_core.domain.circuits.mathlab import graficas_ceros
+
     limpias = []
+    trigonometrica = any(f"{n}(" in mvexpr_presentacion.text(f) for n in ("tan", "cot", "sec", "csc", "sin", "cos"))
+    fuera = [i for i, s in enumerate(r.soluciones) if _no_existe(f, var, s)
+             or trigonometrica and graficas_ceros.en_un_agujero(f, var, s.valor)]     # sin(x)/tan(x) = 1 daba x ≈ −1,7·10⁻⁸
+    if fuera:                                                # x⁻² − x − x⁻² = x: al simplificar entra x = 0, donde no hay ecuación
+        trace.aviso("ecuacion.dominio", "se quitan las que no están en el dominio de la ecuación: "
+                    + ", ".join(f"{var} = {r.soluciones[i].texto()}".replace("= ≈", "≈") for i in fuera[:12]))
+        nuevos = [i for i in range(len(r.soluciones)) if i not in fuera]
+        trasladadas = frozenset(k for k, i in enumerate(nuevos) if i in trasladadas)
+        r = Resultado(tuple(r.soluciones[i] for i in nuevos), r.completo, r.metodo)
     for s in r.soluciones:
         ex = s.exacta
         if ex is not None:
@@ -893,6 +938,7 @@ def _comprueba(f, var, r: Resultado, trace: Trace, trasladadas=frozenset()) -> R
                     ex = corta
         limpias.append(Solucion(ex, s.valor))
     r = Resultado(tuple(limpias), r.completo, r.metodo)
+    dudosas: list[int] = []                                  # numéricas que los decimales no dejan comprobar
     for i, s in enumerate(r.soluciones):
         if i in trasladadas:
             # x₀ + k·T con x₀ ya comprobado y T periodo exacto: basta el valor numérico
@@ -902,10 +948,18 @@ def _comprueba(f, var, r: Resultado, trace: Trace, trasladadas=frozenset()) -> R
             continue
         if s.exacta is not None and not _es_cero_exacto(mvexpr_walk.substitute(f, var, s.exacta)):
             v = mvexpr_evaluacion_especiales.valor_real(mvexpr_walk.substitute(f, var, s.exacta), {})
-            if v is None or abs(v) > 1e-9:
+            if v is None or abs(v) > max(1e-9, 1e-12 * _escala(f, var, s.valor)):     # con números de 10¹⁸, 10⁻⁹ no cabe en un decimal
                 raise _error("INTERNAL", f"{mvexpr_presentacion.text(s.exacta)} no cumple la ecuación")
         if not _dominio_ok(f, var, s.valor):
+            if s.exacta is None and not r.completo:
+                dudosas.append(i)
+                continue
             raise _error("INTERNAL", f"x ≈ {s.valor:.10g} no anula la ecuación")
-    trace.verificacion("ecuacion.sustitucion", "cada solución sustituida en la ecuación "
-                       "original (exacta si tiene forma cerrada)")
+    if dudosas:
+        trace.aviso("ecuacion.dudosas", "la función cambia ahí tan deprisa que con decimales no se puede comprobar, y no se dan por buenas: "
+                    + ", ".join(f"{var} {r.soluciones[i].texto()}" for i in dudosas[:12]))
+        r = Resultado(tuple(s for i, s in enumerate(r.soluciones) if i not in dudosas), r.completo, r.metodo)
+    if r.soluciones:
+        trace.verificacion("ecuacion.sustitucion", "cada solución sustituida en la ecuación "
+                           "original (exacta si tiene forma cerrada)")
     return r

@@ -57,7 +57,7 @@ PageFlick {
         Row {
             spacing: 10
             AcText { anchors.verticalCenter: parent.verticalCenter; text: "Tengo"; font.pixelSize: 13; color: Theme.tertiary }
-            AcSegmented { objectName: "time"; controlled: true; model: dayplan.times; currentIndex: dayplan.timeIndex; onPicked: index => dayplan.setTime(index) }
+            AcSegmented { objectName: "time"; room: root.width - 52; controlled: true; model: dayplan.times; currentIndex: dayplan.timeIndex; onPicked: index => dayplan.setTime(index) }
         }
     }
     Item { width: 1; height: 16 }

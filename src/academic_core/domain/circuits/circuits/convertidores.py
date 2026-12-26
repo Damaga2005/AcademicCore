@@ -320,6 +320,8 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d:
     ESR = _q(esr, "ohm", "ESR")
     if min(Vg, F, L, C, R) <= 0 or min(RL, Ron, VF, ESR) < 0:
         raise EntradaInvalida("Vg, f, L, C, R > 0 y parásitos ≥ 0")
+    if VF >= Vg:
+        raise EntradaInvalida("la caída del diodo VF tiene que ser menor que Vg")
     cuarto = top in ("cuk", "sepic")
     if cuarto:
         if l2 is None or c1 is None:

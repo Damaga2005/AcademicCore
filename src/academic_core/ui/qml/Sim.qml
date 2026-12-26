@@ -56,12 +56,13 @@ PageFlick {
                 clip: true
                 interactive: contentWidth > width
                 flickableDirection: Flickable.HorizontalFlick
-                AcSegmented { id: tabs; objectName: "simTabs"; controlled: true; model: sim.kinds.map(k => k.text); currentIndex: sim.kinds.findIndex(k => k.id === root.v.kind); onCurrentIndexChanged: strip.reveal(); onPicked: index => sim.setKind(sim.kinds[index].id) }
+                AcSegmented { id: tabs; objectName: "simTabs"; room: strip.width >= 700 ? strip.width : 0; controlled: true; model: sim.kinds.map(k => k.text); currentIndex: sim.kinds.findIndex(k => k.id === root.v.kind); onCurrentIndexChanged: strip.reveal(); onPicked: index => sim.setKind(sim.kinds[index].id) }
             }
             Flow {
                 width: parent.width
                 spacing: 8
                 AcButton { objectName: "export"; small: true; text: "Guardar datos (CSV)"; enabled: root.v.ready && !sim.busy && root.v.error === ""; onClicked: sim.export() }
+                NoteButton { visible: root.v.ready && !sim.busy && root.v.error === ""; source: "sim" }
                 AcButton { objectName: "bring"; visible: root.v.canMeasure; small: true; text: "Añadir medidas del laboratorio"; onClicked: sim.bring() }
                 AcButton { objectName: "dropMeasured"; visible: root.v.measured.length > 0; small: true; text: "Quitar medidas"; onClicked: sim.dropMeasured() }
                 AcButton { objectName: "usual"; visible: root.v.touched; small: true; text: "Valores propuestos"; onClicked: sim.usual() }
@@ -76,7 +77,7 @@ PageFlick {
                 width: parent.width
                 active: root.v.ready
                 opacity: sim.busy ? 0.6 : 1
-                source: ({"op": "SimPoint.qml", "dc": "SimSweep.qml", "ac": "SimBode.qml", "tr": "SimScope.qml", "mc": "SimSpread.qml", "par": "SimFamily.qml"})[root.v.kind]
+                source: ({"op": "SimPoint.qml", "dc": "SimSweep.qml", "ac": "SimBode.qml", "tr": "SimScope.qml", "mc": "SimSpread.qml", "par": "SimFamily.qml", "gate": "SimGate.qml"})[root.v.kind]
             }
             Column {
                 visible: root.v.error === ""
@@ -87,4 +88,5 @@ PageFlick {
             }
         }
     }
+    MoreTools { width: root.room; area: "engineering/analysis" }
 }

@@ -174,7 +174,7 @@ def calc_convencion_rms_pico(
         pico = rms * kc
         pp = pico * kpp
         medio = pico / km
-        ff = kc / km if km != 0 else Decimal(0)
+        ff = km / kc          # eficaz / media rectificada: 1,11 en el seno
         val_out = _desde_rms(rms, dest, kc, km, kpp, r_val, unidad)
 
         tr.anade(
@@ -208,9 +208,12 @@ def calc_convencion_rms_pico(
             if to != td:
                 fase_out = -fase_out
             # Normalizar a (-180, 180]
-            while fase_out > Decimal(180):
+            if abs(fase_out) > Decimal("1e12"):
+                raise EntradaInvalida("fase_deg está fuera de rango")
+            fase_out %= Decimal(360)
+            if fase_out > Decimal(180):
                 fase_out -= Decimal(360)
-            while fase_out <= Decimal(-180):
+            elif fase_out <= Decimal(-180):
                 fase_out += Decimal(360)
             tr.anade(
                 "fase", f"Convertir fase {f_in}° ({ro}, {to}) → ({rd}, {td})",

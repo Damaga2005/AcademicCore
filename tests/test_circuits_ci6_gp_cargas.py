@@ -86,14 +86,18 @@ def test_tran_bjt_cargas_contra_ngspice():
 
 
 def test_tran_bjt_cargas_rapido_contra_exacto():
+    """Desde 2026-12-26 el rápido adapta el paso por dentro. En los flancos de 1 ns, el exacto con pasos de 10 ns se
+    separa del rápido hasta 8 mV; con 2,5 ns, 1,3 mV, y con 1 ns, 0,33 mV (medido). El rápido da lo mismo con todos."""
     c = _ec_cargas()
-    rap = corre(c, Analisis("TRAN", {"mira": "c", "tstop": "20e-6", "h": "10e-9",
-                                     "motor": "rapido"}))
-    ex = corre(c, Analisis("TRAN", {"mira": "c", "tstop": "20e-6", "h": "10e-9",
-                                    "motor": "exacto"}))
+    rap, ex = (corre(c, Analisis("TRAN", {"mira": "c", "tstop": "6.2e-6", "h": "2.5e-9", "motor": motor}))
+               for motor in ("rapido", "exacto"))
     assert len(rap.puntos) == len(ex.puntos)
     peor = max(abs(float(a[1]) - float(b[1])) for a, b in zip(rap.puntos, ex.puntos))
-    assert peor <= 1e-3, f"difieren hasta {peor} V"
+    assert peor <= 2e-3, f"difieren hasta {peor} V"
+    grueso = corre(c, Analisis("TRAN", {"mira": "c", "tstop": "6.2e-6", "h": "10e-9", "motor": "rapido"}))
+    fino = {round(float(t), 12): float(v) for t, v in rap.puntos}
+    assert max(abs(float(v) - fino[round(float(t), 12)]) for t, v in grueso.puntos) <= 1e-4
+
 
 def test_ac_bjt_cargas_rapido_contra_exacto():
     c = _ec_cargas()
@@ -225,20 +229,18 @@ def test_xtf_cargas_contra_ngspice():
             assert abs(mio - suyo) <= D("2e-3") * abs(suyo), (vb, vc, mio, suyo)
 
 
-def test_xtf_ac_no_modelada():
-    from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
-
+def test_xtf_ac_los_dos_motores_igual():
+    """Hasta 2026-12-26 se rehusaba; contra ngspice, en `test_circuits_uniones_ngspice.py`."""
     c = Circuit("xtfac")
     c.add(Component("V1", "V", q("5 V"), {"+": "cc", "-": "0"}))
     c.add(Component("V2", "V", q("0.8 V"), {"+": "b", "-": "0"}))
     c.add(Component("R3", "R", q("1 kohm"), {"1": "cc", "2": "c"}))
     p = _params_xtf()
     c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": "0"}, p))
-    for motor in ("exacto", "rapido"):
-        with pytest.raises(InvarianteRota, match="XTF"):
-            corre(c, Analisis("AC", {"f1": "1e3", "f2": "1e6", "n": 4,
-                                     "fuente": "V2", "entrada": "b",
-                                     "salida": "c", "motor": motor}))
+    curvas = [[float(v) for _f, v in corre(c, Analisis("AC", {
+        "f1": "1e3", "f2": "1e9", "n": 4, "fuente": "V2", "entrada": "b", "salida": "c", "motor": motor})).puntos]
+        for motor in ("exacto", "rapido")]
+    assert curvas[0] == pytest.approx(curvas[1], abs=1e-6)
 
 
 def test_importa_xtf():

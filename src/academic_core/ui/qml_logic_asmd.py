@@ -220,7 +220,11 @@ class LogicAsmdBridge(QObject):
 
     @Property("QVariant", notify=figured)
     def charts(self) -> list:
-        return ASM.picture(self._machine) if self._machine is not None and self._section == "control" else []
+        return self.control() if self._section == "control" else []
+
+    def control(self) -> list[dict]:
+        """La carta ASM del control, se esté viendo o no."""
+        return ASM.picture(self._machine) if self._machine is not None else []
 
     @Property("QVariant", notify=changed)
     def hand(self) -> dict:

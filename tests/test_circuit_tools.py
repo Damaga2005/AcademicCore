@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import inspect
+import re
 from decimal import Decimal
 from fractions import Fraction
 
@@ -160,3 +161,50 @@ def test_a_circuit_written_in_a_field():
     assert T.run("polos-inferiores", given | {"circuito": "R1 a"}).error
     more = T.run("polos-inferiores", given | {"circuito": given["circuito"].replace("1u", "10u")})
     assert more.values and more.values != T.run("polos-inferiores", given).values
+
+
+@pytest.mark.parametrize(("area", "tool"), ALL)
+def test_no_field_breaks_a_calculator(area, tool):
+    """Con cualquier dato raro hay resultado o aviso, nunca una caída; lo que sale tiene nombre, y el aviso no usa los del código."""
+    example = _texts(area, tool)
+    for f in (f for f in T.form(area, tool) if f["kind"] == "text"):
+        for odd in ("hola", "-3", "0", "1e30", "1e-30", "1e400") + (() if example.get(f["name"]) else ("1", "0.001")):
+            r = T.run(tool, example | {f["name"]: odd})
+            assert not re.search(r"\b(decimal_sqrt|param\d|delta_\w+)\b", r.error), (f["name"], odd, r.error)
+            if not r.error:
+                bare = [v["key"] for v in r.values if v["name"] == v["key"] and not T._key(T.RESULTS, tool, v["key"])]
+                assert not bare, (f["name"], odd, bare)
+
+
+def test_the_warning_calls_the_datum_as_its_field():
+    for tool, name, odd, symbol in (("pll-sintesis", "delta_f_rampa", "1k", "Rampa de f"), ("regiones-fet", "vdd", "hola", "Vdd")):
+        area = next(a for a in T.AREAS if tool in T.AREAS[a].examples)
+        assert symbol.lower() in T.run(tool, _texts(area, tool, **{name: odd})).error.lower().replace("v_dd", "vdd")
+    assert "potencia de diez" in T.run("divisor", T.example("calculators", "divisor") | {"vin": "1e400"}).error
+
+
+def test_an_fet_asks_for_its_own_data():
+    assert T.run("regiones-fet", _texts("devices", "regiones-fet", vth="")).error == "Falta V_th"
+    assert T.run("regiones-fet", _texts("devices", "regiones-fet", tipo="JFET")).error == "Falta I_DSS"
+
+
+def test_the_traceability_chain_is_read_from_its_field():
+    texts = _texts("measurement", "trazabilidad-metrologica")
+    r = T.run("trazabilidad-metrologica", texts | {"cadena": "Patrón : A : 0.001; Patrón : B : 0.002"})
+    shares = [row[0] for t in r.tables for row in t["rows"]]
+    assert "Patrón [B]" in shares and "Patrón" in shares                     # dos del mismo nivel no se pisan
+    assert next(v["value"] for v in T.run("trazabilidad-metrologica", texts).values if v["key"] == "y") == "10,0027 ± 0,0053 V"
+    assert "eslabón" in T.run("trazabilidad-metrologica", texts | {"cadena": "Patrón : A"}).error
+    late = T.run("trazabilidad-metrologica", texts | {"fecha_medida": "2027-01-15"})
+    assert next(v["value"] for v in late.values if v["key"] == "vigente") == "no" and any(v["key"] == "alertas" for v in late.values)
+
+
+def test_reciprocity_and_theorems_read_a_circuit():
+    r = {v["key"]: v["value"] for v in T.run("reciprocidad", _texts("calculators", "reciprocidad")).values}
+    assert r["Z21"] == r["Z12"] == "888,9 Ω"                                  # 2k·4k/(2k + 3k + 4k)
+    fed = _texts("calculators", "reciprocidad", circuito="R1 a 0 1k\nG1 b 0 a 0 1m\nR2 b 0 1k\nR3 a b 1k")
+    assert next(v["value"] for v in T.run("reciprocidad", fed).values if v["key"] == "reciproca") == "no"
+    assert "nodos" in T.run("reciprocidad", _texts("calculators", "reciprocidad", puerto_a="a")).error
+    diode = T.run("teoremas", _texts("calculators", "teoremas", circuito="V1 in 0 5\nR1 in a 1k\nD1 a 0 DX\n.model DX D(Is=1e-14)"))
+    assert next(v["value"] for v in diode.values if v["key"] == "lineal") == "no"
+    assert dict((r[0], r[1]) for r in diode.tables[0]["rows"])["Superposición"] == "no"

@@ -55,6 +55,7 @@ Column {
             Small { width: tests.inside; text: root.v.least ?? "" }
             Small { visible: (root.v.flips ?? []).length > 0; width: tests.inside; text: "Cada biestable cuenta como una entrada más, y lo que va a guardar (" + (root.v.flips ?? []).map(q => q + "+").join(", ") + "), como una salida más. Se ponen y se leen con la cadena de scan." }
             Words { objectName: "faultHidden"; width: tests.inside; text: root.v.hidden ?? "" }
+            NoteButton { source: "logicfaults" }
         }
     }
     GridLayout {

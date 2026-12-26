@@ -1013,8 +1013,11 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
 
     if tipo in ("espira_giratoria_solenoide", "solenoide_espira_giratoria", "solenoide_bobina"):
         # Solenoide con espira interior giratoria (Final UPC 2021, 2022, 2024)
-        l_sol = num(entrada, "L", "longitud_solenoide_m")
-        if "N1" in entrada and l_sol > 0:
+        # la longitud solo cuenta si las espiras vienen contadas y no por metro
+        if "N1" in entrada:
+            l_sol = num(entrada, "L", "longitud_solenoide_m")
+            if l_sol <= 0:
+                raise error("BAD_INPUT", "la longitud del solenoide debe ser > 0")
             n_sol = float(entrada["N1"]) / l_sol
         else:
             n_sol = num(entrada, "n_espiras_por_metro")
@@ -1033,7 +1036,7 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
         else:
             raise falta("alpha_deg", "tiempo_s")
 
-        if l_sol <= 0 or n_sol <= 0 or A_esp <= 0 or N_esp <= 0 or I_sol <= 0:
+        if n_sol <= 0 or A_esp <= 0 or N_esp <= 0 or I_sol <= 0:
             raise error("BAD_INPUT", "Parámetros geométricos y corrientes deben ser > 0")
 
         # Campo en el solenoide: B(t) = mu0 n I(t)
@@ -1389,6 +1392,8 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
                       "mu": _MU}, c_medio, "m/s"),
                 LF.dato("E_{0}", e0, "V/m") if "E0" in entrada else
                 LF.ec("E_{0}", "«c»·«B»", {"c": ("c", c_medio), "B": ("B_{0}", b0)}, e0, "V/m"),
+                LF.ec("k", r"\frac{«w»}{«c»}", {"w": (r"\omega", omega), "c": ("c", c_medio)}, omega / c_medio, "rad/m"),
+                LF.ec(r"\lambda", r"\frac{2·\pi·«c»}{«w»}", {"w": (r"\omega", omega), "c": ("c", c_medio)}, 2.0 * math.pi * c_medio / omega, "m"),
                 LF.ec(r"\eta", r"\sqrt{\frac{«mr»·«mu»}{«er»·«e0»}}", {"er": (r"\varepsilon_{r}", eps_r), "e0": _E0, "mr": (r"\mu_{r}", mu_r),
                       "mu": _MU}, eta, r"\Omega"),
                 LF.ec(r"S_{\max}", r"\frac{«E»·«B»}{«mr»·«mu»}", {"E": ("E_{0}", e0), "B": ("B_{0}", b0), "mr": (r"\mu_{r}", mu_r), "mu": _MU},
@@ -1405,6 +1410,9 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
                 "velocidad_luz_m_s": c_medio,
                 "amplitud_E0_V_m": e0,
                 "amplitud_B0_T": b0,
+                "frecuencia_Hz": omega / (2.0 * math.pi),
+                "numero_onda_k_rad_m": omega / c_medio,
+                "longitud_onda_m": 2.0 * math.pi * c_medio / omega,
                 "factor_E0_vs_B0": factor_relacio,
                 "vector_poynting_maxim_W_m2": s_max,
                 "vector_poynting_mitja_W_m2": s_prom,
@@ -1416,6 +1424,9 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
                 "velocidad_luz_m_s": "m/s",
                 "amplitud_E0_V_m": "V/m",
                 "amplitud_B0_T": "T",
+                "frecuencia_Hz": "Hz",
+                "numero_onda_k_rad_m": "rad/m",
+                "longitud_onda_m": "m",
                 "factor_E0_vs_B0": "m/s",
                 "vector_poynting_maxim_W_m2": "W/m^2",
                 "vector_poynting_mitja_W_m2": "W/m^2",

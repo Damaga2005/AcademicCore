@@ -19,6 +19,14 @@ Flickable {
     clip: true
     interactive: broad > width
     flickableDirection: Flickable.HorizontalFlick
+    Rectangle {  // que se vea que sigue hacia el lado
+        visible: root.interactive
+        z: 1
+        x: root.contentX + root.width * root.contentX / root.contentWidth
+        y: root.height - 2
+        width: root.width * root.width / root.contentWidth; height: 2; radius: 1
+        color: root.faint
+    }
     component Cell: AcText { Layout.fillWidth: true; font.pixelSize: 12; elide: Text.ElideRight }
     Column {
         id: body

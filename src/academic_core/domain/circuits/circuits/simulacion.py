@@ -412,6 +412,9 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
         if conmutados:
             raise EntradaInvalida(f"{analisis.tipo}: {', '.join(conmutados)} son interruptores "
                                   "controlados por tiempo; solo se simulan en TRAN (§8.13)")
+    # «V1 a 0 AC 1» vale 0 en continua; el 1 está en `ac_mag`, que es de donde lo toma la alterna
+    from academic_core.domain.circuits.circuits.resolutor import _continua_de_fuentes
+    circuito = _continua_de_fuentes(circuito)
     from academic_core.domain.circuits.circuits.lineas import en_continua, tiene_lineas
     lineas = tiene_lineas(circuito)
     if lineas and _en_continua(analisis):
@@ -544,7 +547,9 @@ def _dc_puntos_rapidos(circuito: Circuit, params: dict, grid, curvas: dict | Non
     """Barrido DC en flotante por punto, con arranque en caliente entre puntos.
 
     Mismo contrato de reanudación que el exacto (`recorre` con huella): cada
-    punto es independiente y se puede cortar y reanudar. Los extremos los
+    punto es independiente y se puede cortar y reanudar. Con ``huecos`` en los
+    parámetros, un punto de en medio que no tiene solución única se salta (la
+    lista sale más corta) en vez de tirar el barrido entero. Los extremos los
     contrasta después `_extremos_contra_op` como en la ruta exacta."""
     from academic_core.domain.circuits.mna import rapido as R
     from academic_core.domain.circuits.mna.analysis import (
@@ -559,20 +564,35 @@ def _dc_puntos_rapidos(circuito: Circuit, params: dict, grid, curvas: dict | Non
     def en_k(k):
         twin = _con_valor(circuito, params["barre"], valores[k])
         sis = R.ensambla(twin)
+        for x0 in dict.fromkeys((previo["x"] and tuple(previo["x"]), None)):   # desde el punto anterior y, si no, en frío
+            try:
+                x = R.op(sis, x0=x0 and list(x0))
+            except R.SingularRapido as exc:
+                fallo = exc
+                continue
+            previo["x"] = x
+            return tuple(Decimal(repr(sis.tension(x, net))) for net in mira)
+        # justo donde dos transistores ideales en saturación se pelean por un nudo, el jacobiano es casi singular:
+        # el OP con rescates (gmin, fuentes) llega a veces
+        from academic_core.domain.circuits.circuits.sim_op import op_no_lineal
+        from academic_core.domain.circuits.mna.analysis import dc_equivalent
         try:
-            x = R.op(sis, x0=previo["x"])
-        except R.SingularRapido as exc:
-            raise InvarianteRota(f"barrido DC rápido en {params['barre']} = "
-                                 f"{valores[k]}: {exc}") from None
-        previo["x"] = x
-        return tuple(Decimal(repr(sis.tension(x, net))) for net in mira)
+            v = op_no_lineal(dc_equivalent(twin), {}, Traza())[0].tensiones
+            return tuple(v.get(net, Decimal(0)) for net in mira)
+        except (ValueError, ArithmeticError):
+            pass
+        if params.get("huecos") and 0 < k < len(valores) - 1:
+            return None
+        raise InvarianteRota(f"barrido DC rápido en {params['barre']} = "
+                             f"{valores[k]}: {fallo}") from None
 
     hechos = recorre("DC", (circuit_digest(circuito), "rapido", params["barre"],
-                            repr(valores), tuple(mira)),
+                            repr(valores), tuple(mira), bool(params.get("huecos"))),
                      len(valores), en_k, "DC rápido: punto")
+    salen = [k for k, h in enumerate(hechos) if h is not None]
     if curvas is not None:
-        curvas.update({n: [h[i] for h in hechos] for i, n in enumerate(mira)})
-    return [(valores[k], hechos[k][0]) for k in range(len(valores))]
+        curvas.update({n: [hechos[k][i] for k in salen] for i, n in enumerate(mira)})
+    return [(valores[k], hechos[k][0]) for k in salen]
 
 
 def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
@@ -723,14 +743,6 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from academic_core.domain.circuits.circuits.sim_transitorio import elige_motor
     motor, motivo = elige_motor(circuito, params.get("motor", "auto"))
     traza.anade("ASSUME", "AC", f"motor {motor}", motivo=motivo)
-    if motor == "rapido" and any(
-            c.type.upper() == "Q"
-            and (c.parameters or {}).get("Xtf") is not None
-            for c in circuito.components):
-        traza.anade("ASSUME", "AC", "motor exacto (pequeña señal)",
-                    motivo="XTF: el término cruzado dQbe/dVbc no está en la AC "
-                           "rápida; la exacta lo declara no soportado")
-        return _ac_pequena_senal(circuito, params, freqs, traza)
     if motor == "rapido":
         return _ac_rapido(circuito, params, freqs, traza)
     if {c.type.upper() for c in circuito.components} & {"D", "Q", "M", "J"}:
@@ -882,17 +894,7 @@ def _bloques_decimales(circuito, sis, x_op):
 
     bloques = []
     for d in sis.dispositivos:
-        # el componente de cada dispositivo: mismo tipo y mismos pines indexados
-        comp = None
-        for c in circuito.components:
-            if c.type.upper() != d.tipo:
-                continue
-            pins = []
-            orden = {"D": ("A", "K"), "Q": ("C", "B", "E"),
-                     "M": ("D", "G", "S", "B"), "J": ("D", "G", "S")}[d.tipo]
-            if tuple(sis.nudos.get(c.pins[k]) for k in orden) == d.idx:
-                comp = c
-                break
+        comp = next((c for c in circuito.components if c.ref == d.ref), None)
         if comp is None:
             return None
         if d.tipo == "D":

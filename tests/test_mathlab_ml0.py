@@ -94,12 +94,14 @@ def test_un_nombre_de_letras_se_descompone_y_uno_indexado_no():
     """``2xy`` is ``2·x·y``; ``x1`` and ``t_0`` are single variables.
 
     The rule is the one a student expects: a run of plain letters is a product,
-    a name with a digit or an underscore is one variable.
+    a name with a digit or an underscore is one variable. Several indexed names
+    in a row are a product since 2026-12-24: ``x1y1`` read as one letter gave
+    ∂(x1y1)/∂x1 = 0 and d(v0t)/dt = 0, both sealed as verified.
     """
     assert mx.variables(mx.parse("2xy")) == {"x", "y"}
     assert mx.variables(mx.parse("x1")) == {"x1"}
     assert mx.variables(mx.parse("t_0")) == {"t_0"}
-    assert mx.variables(mx.parse("x2y3")) == {"x2y3"}
+    assert mx.variables(mx.parse("x2y3")) == {"x2", "y3"}
     # the reserved names always win over the split
     assert mx.variables(mx.parse("pi")) == set()
     assert mx.variables(mx.parse("2sin(x)")) == {"x"}

@@ -110,6 +110,8 @@ def _aprende(peticion: C.Peticion) -> C.Resultado:
                    f"μ = {[f'{v:.6g}' for v in r['mus']]}; BIC = {r['BIC']:.6g}",
                    "EM gaussiano 1D", f"log L = {r['logL']:.6g}")
     if calculo == "arbol":
+        if str(e.get("modo", "entropia")) not in ("entropia", "gini"):
+            raise C.error("BAD_INPUT", f"modo desconocido «{e['modo']}»: entropia o gini")
         r = clustering_arboles_pca.arbol(e.get("x", []), e.get("y", []), e.get("modo", "entropia"),
                     trace)
         return _ok(peticion, trace,

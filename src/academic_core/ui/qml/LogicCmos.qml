@@ -62,6 +62,7 @@ Column {
         SimKpis { objectName: "cmosFacts"; width: board.inside; rows: root.v.facts ?? [] }
         AcSegmented { objectName: "cmosSection"; visible: root.width >= 720; small: true; controlled: true; model: root.a.sections; currentIndex: root.a.section; onPicked: i => cmos.section(["see", "delay", "power", "size", "waves", "hand"][i]) }
         SimPick { visible: root.width < 720; key: "cmosSection"; label: "Ver"; field: 200; rows: root.a.sections.map((t, i) => ({ id: ["see", "delay", "power", "size", "waves", "hand"][i], text: t })); current: root.a.now; onPicked: id => cmos.section(id) }
+        NoteButton { visible: root.v.ready && root.a.error === "" && root.a.now !== "hand"; source: "cmos" }
         Flow { visible: root.a.now === "see"; width: board.inside; spacing: 8; Repeater { model: root.a.now === "see" ? root.v.inputs ?? [] : []; Bit { required property var modelData; objectName: "cmosBit:" + modelData.id; pin: modelData; onClicked: cmos.flip(modelData.id) } } }
         Column {
             visible: root.a.now === "delay" || root.a.now === "power"
@@ -107,6 +108,7 @@ Column {
                 AcComboBox { id: gate; objectName: "cmosGate"; width: 110; model: hand.h.gates; Accessible.name: "Señal de la puerta" }
                 AcButton { objectName: "cmosAdd:s"; small: true; text: hand.h.drawn ? "+ en serie" : "Poner el primero"; onClicked: cmos.add(hand.h.drawn ? "s" : "g", gate.currentText) }
                 AcButton { objectName: "cmosAdd:p"; visible: hand.h.drawn; small: true; text: "+ en paralelo"; onClicked: cmos.add("p", gate.currentText) }
+                AcButton { objectName: "cmosNext"; visible: hand.h.drawn; small: true; text: "Elegir el siguiente"; onClicked: cmos.following() }
                 AcButton { objectName: "cmosAdd:g"; visible: hand.h.picked; small: true; text: "Cambiar su señal"; onClicked: cmos.add("g", gate.currentText) }
                 AcButton { objectName: "cmosAdd:x"; visible: hand.h.drawn; small: true; text: hand.h.picked ? "Quitar el elegido" : "Quitar todo"; onClicked: cmos.add("x", "") }
                 AcButton { objectName: "cmosJudge"; small: true; kind: "primary"; enabled: hand.h.drawn; text: "Comprobar"; onClicked: cmos.judge() }
@@ -172,7 +174,7 @@ Column {
             width: board.inside
             spacing: 8
             Repeater { model: root.a.now === "see" ? (root.v.facts ?? []).slice(0, -1) : []; AcButton { required property var modelData; objectName: "cmosToTable:" + modelData.name; visible: !modelData.value.includes(" si "); small: true; text: "Estudiar la función de " + modelData.name; onClicked: cmos.toTable(modelData.name) } }
-            AcButton { objectName: "cmosInverter"; visible: root.a.now === "see"; small: true; text: "El inversor por dentro: curva y márgenes de ruido"; onClicked: cmos.toInverter() }
+            AcButton { objectName: "cmosInverter"; visible: root.a.now === "see"; small: true; text: board.inside < 340 ? "El inversor por dentro" : "El inversor por dentro: curva y márgenes de ruido"; onClicked: cmos.toInverter() }
         }
     }
 }

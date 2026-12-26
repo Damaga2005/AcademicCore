@@ -43,7 +43,7 @@ from .modulation import FDMChannel, check_fdm_spectral_overlap
 from .sampling import ReconstructorKind, evaluate_sampling_nyquist
 from .spectral_read import solve_inverse_spectrum
 from .template import FilterTemplate, FilterType
-from .windows import WindowKind, analyze_window
+from .windows import WindowKind, analyze_window, get_window_samples
 
 CATALOG_C1_C25: Tuple[Tuple[str, str], ...] = (
     ("C1", "Frecuencias: f ↔ F ↔ ω ↔ k"),
@@ -366,7 +366,12 @@ def calc_c7_windowed_peak_amplitude(
         WindowKind.BLACKMAN: 1.10,
         WindowKind.FLATTOP: 0.01,
     }
-    scalloping_loss_db = scalloping_map.get(window_kind, 1.50)
+    if window_kind in scalloping_map:
+        scalloping_loss_db = scalloping_map[window_kind]
+    else:                                               # depends on beta: read half a bin away from the peak
+        w = get_window_samples(kind=window_kind, L=L, symmetric=symmetric)
+        half = abs(sum(v * cmath.exp(-1j * math.pi * n / L) for n, v in enumerate(w)))
+        scalloping_loss_db = -20.0 * math.log10(half / sum(w))
     scalloping_linear = 10.0 ** (-scalloping_loss_db / 20.0)
     worst_peak = peak_bilateral * scalloping_linear
     steps = (

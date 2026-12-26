@@ -122,7 +122,7 @@ def test_un_paso_sin_latex_se_serializa_igual_que_en_1_1():
     nuevo, viejo = TR.Trace(), v11.Trace()
     for tr in (nuevo, viejo):
         tr.regla("derivada.producto", "regla del producto", before="a", after="b")
-        tr.metodo("m", "método", why="porque sí")
+        tr.metodo("m", "método", why="porque sí", detail="paso")      # el nivel por defecto de un método ya no es el de 1.1 (POR_TIPO)
     cuerpo_nuevo = nuevo.to_text().split("\n", 1)[1]
     cuerpo_viejo = viejo.to_text().split("\n", 1)[1]
     assert cuerpo_nuevo == cuerpo_viejo
@@ -224,6 +224,7 @@ def test_desde_symbolic_coincide_con_el_mapeo_que_ya_usa_mathlab():
 
 
 def test_desde_paso_circuito_real():
+    from academic_core.domain.circuits.circuits.latex_pasos import paso_a_latex
     from academic_core.domain.circuits.circuits.pasos import Hipotesis, Traza
 
     tz = Traza()
@@ -234,19 +235,20 @@ def test_desde_paso_circuito_real():
     tz.anade("SOLVE", "nodal", "kcl", antes="G v = i", despues="v = 3 V")
     comunes = [PC.desde_paso_circuito(p, i) for i, p in enumerate(tz.pasos)]
     for p, c in zip(tz.pasos, comunes):
-        _sin_perdida(p, c)
+        _sin_perdida(p, c, latex=paso_a_latex(p))
     assert comunes[0].kind == TR.HIPOTESIS and comunes[1].kind == TR.REGLA
     assert any("Id > 0" in x for x in comunes[0].conditions)
 
 
 def test_desde_paso_tutor_real():
+    from academic_core.domain.circuits.circuits.latex_pasos import paso_a_latex
     from academic_core.domain.circuits.tutor.explicable import PasoE
 
     p = PasoE(3, "SOLVE", "nodal", "kcl", antes="a", despues="b", sustitucion="s",
               motivo="m", motivo_no="no", hipotesis=(("Id > 0", "CONFIRMADA"),),
               comprobacion="ok", unidades="A")
     c = PC.desde_paso_tutor(p)
-    _sin_perdida(p, c)
+    _sin_perdida(p, c, latex=paso_a_latex(p))
     assert c.index == 3
     assert "hipótesis: Id > 0 [CONFIRMADA]" in c.conditions
 

@@ -24,9 +24,15 @@ Flickable {
         for (var k in fields) out[k] = fields[k].text
         return out
     }
-    function compute() { bridge.compute(values()) }
-    function fill(name) {
-        var x = bridge.example(name)
+    // los datos con su nombre, para llevarlos a un documento: los de lo que ha salido, no los que se estén escribiendo
+    property string source
+    property var given: () => Object.values(fields).map(f => [f.label, f.text])
+    property var asked: []
+    property var told: []
+    Connections { target: root.bridge; function onChanged() { root.told = root.asked } }
+    function compute() { var rows = given().filter(r => r[1] !== ""); if (bridge.compute(values())) asked = rows }
+    function fill(name) { put(bridge.example(name)) }
+    function put(x) {
         for (var k in x) if (fields[k]) fields[k].text = x[k]
     }
     function load(name) { fill(name); compute() }
@@ -51,6 +57,7 @@ Flickable {
                 width: parent.width
                 spacing: 8
                 AcButton { objectName: "compute"; kind: "primary"; text: root.bridge.busy ? "Calculando…" : "Calcular"; enabled: !root.bridge.busy; onClicked: root.compute() }
+                NoteButton { visible: root.source !== ""; source: root.source; given: () => root.told; enabled: !root.bridge.busy && (root.result.cards ?? []).length > 0 }
                 Repeater { model: root.bridge.examples; AcButton { required property string modelData; small: true; text: modelData; onClicked: root.load(modelData) } }
             }
             AcText {
@@ -69,8 +76,8 @@ Flickable {
                 AcCard {
                     required property var modelData
                     width: root.wide ? (column.width - 36) / 4 : (column.width - 12) / 2
-                    AcText { text: modelData.label.toUpperCase(); font.pixelSize: 11; color: Theme.tertiary }
-                    AcText { text: modelData.value + " " + modelData.unit; font.pixelSize: 20; font.weight: Font.DemiBold }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.label.toUpperCase(); font.pixelSize: 11; color: Theme.tertiary }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.value + " " + modelData.unit; font.pixelSize: 20; font.weight: Font.DemiBold }
                     AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.note; font.pixelSize: 12; color: Theme.secondary }
                 }
             }
@@ -82,12 +89,7 @@ Flickable {
             title: "Resultados"
             Repeater {
                 model: root.result.rows ?? []
-                Item {
-                    required property var modelData
-                    width: parent.width; height: 24
-                    AcText { text: modelData[0] }
-                    AcText { anchors.right: parent.right; text: modelData[1]; font.weight: Font.DemiBold }
-                }
+                FactRow { required property var modelData; fact: modelData }
             }
         }
         AcCard {
@@ -100,8 +102,9 @@ Flickable {
                     required property var modelData
                     required property int index
                     width: parent.width
-                    AcText { text: (index + 1) + ". " + modelData.title; font.weight: Font.DemiBold }
-                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.text; color: Theme.secondary }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: (index + 1) + ". " + modelData.title; font.weight: Font.DemiBold }
+                    MonoText { objectName: "stepFormula"; visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; text: modelData.formula ?? "" }
+                    AcText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.text; color: modelData.ok === undefined ? Theme.secondary : modelData.ok ? Theme.success_ink : Theme.error_ink }
                 }
             }
         }

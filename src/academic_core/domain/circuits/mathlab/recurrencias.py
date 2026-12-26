@@ -193,6 +193,9 @@ def _forma_f(f_desc: str):
     t = str(f_desc).replace(" ", "").replace("·", "*").lower()
     atajos = {"1": "n^0", "n": "n^1", "nlogn": "n^1*log(n)", "n2": "n^2", "n3": "n^3",
               "n^2logn": "n^2*log(n)", "logn": "n^0*log(n)"}
+    t = re.sub(r"\bln\b|log(?:2|_2)(?=\()", "log", t)
+    t = re.sub(r"log\(n\)\*(n(?:\^[0-9/.]+)?)$", r"\1*log(n)", t)
+    t = re.sub(r"sqrt\(n\)|√n", "n^1/2", t).replace("(1/2)", "1/2")
     t = atajos.get(t, t)
     t = re.sub(r"^n(?=\*|$)", "n^1", t)
     m = re.fullmatch(r"n\^([0-9]+(?:/[0-9]+|\.[0-9]+)?)(?:\*?log\(?n\)?(?:\^([0-9]+))?)?", t)

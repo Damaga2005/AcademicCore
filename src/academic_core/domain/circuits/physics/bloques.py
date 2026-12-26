@@ -44,7 +44,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "oscilador_forzado_estacionario",
         "osciladores_acoplados_modos_normales", "aislamiento_vibraciones_transmisibilidad",
         "transmisibilidad_vibracion", "membrana_circular_modos", "membrana_rectangular_modos",
-        "calculadora_vibracions_ones_harmonica_optica",
+        "calculadora_vibracions_ones_harmonica_optica", "ecuacion_de_onda",
     )),
     ("07 · Acústica y Efecto Doppler", (
         "calculadora_acustica_i_decibels", "calculadora_doppler_acustic",
@@ -78,7 +78,7 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("10 · Electrostática y Potencial", (
         "calculadora_electrostatica_continua_simetries", "calculadora_potencial_camp_3d_poisson", "canvi_base_cilindriques_esferiques",
-        "dipol_electric_eixos", "potencial_sistema_carregues_puntuals", "multipolos_cargas_puntuales", "singularidades_campos_electrostaticos", "energia_electrostica_sistema_puntual",
+        "dipol_electric_eixos", "potencial_sistema_carregues_puntuals", "cuerpos_en_el_plano", "multipolos_cargas_puntuales", "singularidades_campos_electrostaticos", "energia_electrostica_sistema_puntual",
         "potencial_distribucions_continues_canoniques", "calculadora_distribucio_lineal_general", "calculadora_electromagnetisme_canonico_pau",
     )),
     ("11 · Conductores, Capacidad y Dieléctricos", (
@@ -164,4 +164,5 @@ BLOQUES_FISICA: tuple[tuple[str, tuple[str, ...]], ...] = (
         "regresion_experimental", "calibracion_instrumento",
         "integrador_edo_convergencia", "simulacion_calor_1d_explicita", "simulacion_calor_2d_explicita",
     )),
+    ("22 · Fórmulas por Tema", ("despeje_de_formulas",)),
 )

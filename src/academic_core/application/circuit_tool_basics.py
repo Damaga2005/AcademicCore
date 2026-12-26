@@ -8,8 +8,9 @@ from __future__ import annotations
 GROUPS = (
     ("Resistencias y divisores", ("ohm-potencia", "serie-paralelo", "delta-y", "divisor", "divisor-diseno", "wheatstone", "puente-galgas")),
     ("Equivalentes", ("th-norton", "fuente-equivalente", "thevenin-carga", "millman", "elemento-superfluo")),
+    ("Teoremas", ("teoremas", "reciprocidad")),
     ("Bobinas y condensadores", ("lc-geo",)),
-    ("Corriente alterna", ("impedancia", "fasores", "potencia-ac", "resonancia", "valor-eficaz")),
+    ("Corriente alterna", ("impedancia", "fasores", "potencia-ac", "resonancia", "valor-eficaz", "convencion-rms-pico")),
     ("Transitorios", ("rc-tau", "rlc", "rlc-2", "zir-zsr")),
     ("Respuesta a una señal", ("excitacion-general", "fourier-filtro")),
 )
@@ -39,6 +40,9 @@ EXAMPLES: dict[str, dict[str, str]] = {
     "zir-zsr": dict(r="20", l="10m", c="10u", v0="10", vc0="3", il0="50m", t="6 ms"),
     "excitacion-general": dict(num="1", den="0.001; 1", excitacion="escalon : 5 : 0; escalon : -5 : 0.003", tiempos="0.008"),
     "fourier-filtro": dict(forma="cuadrada", amplitud="5", periodo="1 ms", num="1", den="0.0001; 1"),
+    "convencion-rms-pico": dict(valor="230", origen="rms", destino="pico", forma="senoidal", unidad="V", r_ref="50", fase_deg="30", referencia_origen="cos", referencia_destino="sin", tiempo_origen="e+jwt", tiempo_destino="e+jwt"),
+    "teoremas": dict(circuito="V1 in 0 12\nR1 in a 1k\nR2 a 0 2k\nR3 a b 1k\nR4 b 0 3k\nI1 0 b 2m", regimen="dc", pide_potencia="False", periodica="False"),
+    "reciprocidad": dict(circuito="R1 a c 1k\nR2 c 0 2k\nR3 c b 3k\nR4 b 0 4k", puerto_a="a 0", puerto_b="b 0", modo="corriente_tension", excitacion="0.001"),
 }
 
 VARIANTS: dict[str, dict[str, dict[str, str]]] = {
@@ -52,6 +56,7 @@ VARIANTS: dict[str, dict[str, dict[str, str]]] = {
     "rlc": {"conexion=paralelo": dict(r="100")},
     "rlc-2": {"serie=False": dict(r="100")},
     "valor-eficaz": {"forma=pwm": dict(vp="12", duty="0.25"), "forma=cuadrada": dict(vp="5"), "forma=triangular": dict(vp="5")},
+    "convencion-rms-pico": {"origen=dbv": dict(valor="10"), "origen=dbu": dict(valor="10"), "origen=dbm": dict(valor="10"), "forma=pulsos": dict(duty="0.25")},
 }
 
 TITLES = {
@@ -60,6 +65,9 @@ TITLES = {
     "elemento-superfluo": "Resistencia que no cambia la carga", "lc-geo": "C, L y M por su geometría", "impedancia": "Impedancia a una frecuencia", "fasores": "Operar con fasores", "potencia-ac": "Potencia y corrección del factor", "resonancia": "Resonancia: Q y ancho de banda",
     "valor-eficaz": "Valor eficaz de una onda", "rc-tau": "RC y RL: τ y tiempos", "rlc": "RLC: amortiguamiento y raíces", "rlc-2": "RLC: respuesta al escalón", "zir-zsr": "RLC con estado inicial", "excitacion-general": "Respuesta a escalones, rampas y pulsos",
     "fourier-filtro": "Onda periódica por un filtro",
+    "convencion-rms-pico": "Eficaz, pico, pico a pico y dB",
+    "teoremas": "Qué teoremas valen en un circuito",
+    "reciprocidad": "Reciprocidad entre dos puertos",
 }
 
 FIELDS: dict[str, tuple[str, ...]] = {
@@ -77,7 +85,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "L1": ("L_1", "H", ""), "L2": ("L_2", "H", ""), "er": ("ε_r", "", "del dieléctrico"), "ur": ("μ_r", "", "del núcleo"),
     "elementos": ("Elementos", "", "R=…; L=…; C=…"), "f": ("f", "Hz", ""),
     "op": ("Operación", "", "", "suma:A + B", "resta:A − B", "producto:A · B", "cociente:A / B"), "a_mag": ("|A|", "", ""), "a_fase": ("Fase de A", "=°", ""), "b_mag": ("|B|", "", ""), "b_fase": ("Fase de B", "=°", ""),
-    "vrms": ("V", "V", "eficaz"), "irms": ("I", "A", "eficaz"), "phi": ("φ", "=°", "lo que V adelanta a I"), "potencia-ac.f": ("f", "Hz", "para corregir"), "fp_obj": ("fp buscado", "", "para hallar C"),
+    "vrms": ("V", "V", "eficaz"), "irms": ("I", "A", "eficaz"), "phi": ("φ", "=°", "lo que V adelanta a I"), "potencia-ac.f": ("f", "Hz", "para corregir"), "fp_obj": ("fp buscado", "", "para hallar C"), "potencia-ac.p": ("P", "W", "activa; o la corriente"), "potencia-ac.fp": ("fp", "", "en retardo; o el ángulo"),
     "topo": ("Circuito", "", "", "serie:En serie", "paralelo:En paralelo"), "l": ("L", "H", ""), "c": ("C", "F", ""),
     "forma": ("Forma", "", "", "seno:Senoide", "cuadrada:Cuadrada ±", "triangular:Triangular", "pwm:Pulsos de 0 a V_p"), "vp": ("V_p", "V", "de pico"), "duty": ("D", "", "ciclo de trabajo, para los pulsos"),
     "rc-tau.r": ("R", "Ω", ""), "rc-tau.c": ("C", "F", ""), "rc-tau.l": ("L", "H", "en lugar de C"), "rc-tau.t": ("t", "s", "para saber cuánto vale"), "objetivo": ("Valor final", "", "V en C, o A en L"), "inicial": ("Valor inicial", "", "vacío: 0"), "hasta": ("Llegar a", "", "para saber cuándo"),
@@ -86,13 +94,26 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "num": ("Numerador", "", "de H(s), de mayor a menor grado", "list"), "den": ("Denominador", "", "de H(s): «0.001; 1» es 0,001·s + 1", "list"),
     "excitacion": ("Entrada", "", "suma de «escalon : A : t0», «rampa : m : t0», «exp : A : a : t0» y «pulso : A : t0 : t1»", "rows"), "tiempos": ("t", "=s", "uno solo: la curva hasta ahí", "list"),
     "fourier-filtro.forma": ("Forma", "", "", "cuadrada:Cuadrada ±A", "triangular:Triangular de 0 a A"), "amplitud": ("A", "V", ""), "periodo": ("T", "s", "periodo"), "potencia_min": ("Potencia", "", "que se quiere recoger, de 0 a 1"), "max_armonicos": ("Hasta el armónico", "", "", "int"),
+    "convencion-rms-pico.valor": ("Valor", "", ""),
+    "convencion-rms-pico.origen": ("Es", "", "", "rms:Eficaz", "pico:De pico", "pico_a_pico:Pico a pico", "medio_rectificado:Media rectificada", "dbv:dBV", "dbu:dBu", "dbm:dBm"),
+    "convencion-rms-pico.destino": ("Lo quiero en", "", "", "rms:Eficaz", "pico:De pico", "pico_a_pico:Pico a pico", "medio_rectificado:Media rectificada", "dbv:dBV", "dbu:dBu", "dbm:dBm"),
+    "convencion-rms-pico.forma": ("Forma", "", "", "senoidal:Senoide", "cuadrada:Cuadrada ±", "triangular:Triangular", "pulsos:Pulsos de 0 a V_p"),
+    "convencion-rms-pico.unidad": ("Unidad", "", "", "V:V", "A:A"), "convencion-rms-pico.duty": ("D", "", "ciclo de trabajo, para los pulsos"),
+    "convencion-rms-pico.r_ref": ("R", "=Ω", "para los dBm"), "convencion-rms-pico.fase_deg": ("Fase", "=°", ""),
+    "convencion-rms-pico.referencia_origen": ("Respecto al", "", "", "cos:Coseno", "sin:Seno"), "convencion-rms-pico.referencia_destino": ("La quiero respecto al", "", "", "cos:Coseno", "sin:Seno"),
+    "convencion-rms-pico.tiempo_origen": ("Fasores con", "", "", "e+jwt:e^(jωt)", "e-jwt:e^(−jωt)"), "convencion-rms-pico.tiempo_destino": ("Y los quiero con", "", "", "e+jwt:e^(jωt)", "e-jwt:e^(−jωt)"),
+    "teoremas.circuito": ("Circuito", "", "una pieza por línea", "netlist"), "teoremas.regimen": ("Régimen", "", "", "dc:Continua", "transitorio:Transitorio", "sinusoidal:Senoidal"),
+    "teoremas.pide_potencia": ("Se pide una potencia", "", "", "bool"), "teoremas.periodica": ("La entrada es periódica", "", "", "bool"),
+    "reciprocidad.circuito": ("Circuito", "", "una pieza por línea", "netlist"), "reciprocidad.puerto_a": ("Puerto A", "", "sus dos nodos: «a 0»"),
+    "reciprocidad.puerto_b": ("Puerto B", "", "sus dos nodos"), "reciprocidad.modo": ("Se aplica", "", "", "corriente_tension:Corriente, y se mide V", "tension_corriente:Tensión, y se mide I"),
+    "reciprocidad.excitacion": ("Valor", "", "en A o en V"),
 }
 
 RESULTS: dict[str, tuple[str, str, str]] = {
     "V": ("V", "V", ""), "I": ("I", "A", ""), "R": ("R", "Ω", ""), "P": ("P", "W", ""), "Req": ("Equivalente", "Ω", ""), "Leq": ("Equivalente", "H", ""), "Ceq": ("Equivalente", "F", ""),
     "Rab": ("R_ab", "Ω", ""), "Rbc": ("R_bc", "Ω", ""), "Rca": ("R_ca", "Ω", ""), "Ra": ("R_a", "Ω", "del centro al nodo a"), "Rb": ("R_b", "Ω", ""), "Rc": ("R_c", "Ω", ""),
     "Vout": ("V_out", "V", ""), "error": ("Baja por la carga", "%", ""), "RL_min_1": ("R_L para bajar un 1 %", "Ω", "99 veces R_1 ‖ R_2"), "candidatos": ("Parejas", "", "la más cercana, primero"), "R1": ("R_1", "Ω", ""), "R2": ("R_2", "Ω", ""), "error_rel": ("Error", "%", ""),
-    "equilibrio": ("¿Equilibrado?", "", "R_1·R_4 = R_2·R_3"), "Vdiag": ("V_B − V_C", "V", "entre los puntos medios"),
+    "equilibrio": ("¿Equilibrado?", "", "R_1·R_4 = R_2·R_3"), "R4_equilibrio": ("R_4 de equilibrio", "Ω", "R_2·R_3/R_1"), "potencia-ac.I": ("I", "A", "eficaz"), "Vdiag": ("V_B − V_C", "V", "entre los puntos medios"),
     "Vo": ("V_o", "V", ""), "Vo_lineal": ("V_o, aproximada", "V", "proporcional a ε"), "no_linealidad": ("No linealidad", "%", ""), "sensibilidad": ("dV_o/dε", "V", "por unidad de ε"), "Vo_sin_deformacion": ("V_o con ε = 0", "V", "por los hilos"), "deformacion_aparente": ("ε aparente", "", "lo que parecen los hilos"),
     "Vth": ("V_th", "V", ""), "Rth": ("R_th", "Ω", ""), "In": ("I_N", "A", ""), "Rn": ("R_N", "Ω", ""), "th-norton.V": ("V en R_L", "V", ""), "th-norton.I": ("I en R_L", "A", ""),
     "thevenin-carga.V": ("V en la carga", "V", ""), "thevenin-carga.I": ("I en la carga", "A", ""), "thevenin-carga.P": ("P en la carga", "W", ""), "Pmax": ("P máxima", "W", "con R_L = R_th"), "rendimiento": ("Rendimiento", "%", "P en la carga / P total"), "Vm": ("V_m", "V", "del nodo común"),
@@ -107,11 +128,22 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "ZIR": ("Entrada nula", "V", "lo que hace el estado inicial"), "ZSR": ("Estado nulo", "V", "lo que hace el escalón"), "total": ("v_C(t)", "V", "la suma"), "amortiguamiento": ("Régimen", "", ""), "curva": ("v_C(t)", "", ""),
     "y": ("y(t)", "", ""), "estable": ("¿Estable?", "", ""), "K": ("Armónico necesario", "", "hasta él se recoge esa potencia"), "potencia_total": ("Potencia media", "=V²", "V eficaz al cuadrado"), "dc_in": ("Media a la entrada", "V", ""), "dc_out": ("Media a la salida", "V", ""), "fourier-filtro.w0": ("ω_0", "rad/s", ""),
     "armonicos": ("Armónicos", "", "los primeros"), "muestras": ("Un periodo", "", ""),
+    "convencion-rms-pico.convertido": ("Resultado", "", ""), "convencion-rms-pico.rms": ("Eficaz", "", ""), "convencion-rms-pico.pico": ("De pico", "", ""),
+    "convencion-rms-pico.pico_a_pico": ("Pico a pico", "", ""), "convencion-rms-pico.medio_rectificado": ("Media rectificada", "", ""),
+    "convencion-rms-pico.factor_cresta": ("Factor de cresta", "", "pico / eficaz"), "convencion-rms-pico.factor_forma": ("Factor de forma", "", "eficaz / media"),
+    "convencion-rms-pico.fase_destino_deg": ("Fase convertida", "°", ""),
+    "teoremas.lineal": ("¿Es lineal?", "", ""), "teoremas.fuentes": ("Fuentes independientes", "", ""), "teoremas.dependientes": ("Fuentes dependientes", "", ""),
+    "teoremas.reactivos": ("Bobinas y condensadores", "", ""), "teoremas.no_lineales": ("No lineales", "", ""), "teoremas.teoremas": ("Teoremas y métodos", "", ""),
+    "reciprocidad.reciproca": ("¿Es recíproca?", "", ""), "reciprocidad.Z21": ("Z_21", "Ω", "V en B entre I en A"), "reciprocidad.Z12": ("Z_12", "Ω", "V en A entre I en B"),
+    "reciprocidad.Y21": ("Y_21", "S", "I en B entre V en A"), "reciprocidad.Y12": ("Y_12", "S", "I en A entre V en B"), "reciprocidad.V_b": ("V en B", "V", "al excitar A"),
+    "reciprocidad.V_a": ("V en A", "V", "al excitar B"), "reciprocidad.I_b": ("I en B", "A", "al excitar A"), "reciprocidad.I_a": ("I en A", "A", "al excitar B"),
+    "reciprocidad.tiene_dependientes": ("¿Hay fuentes dependientes?", "", ""),
 }
 
 TABLES: dict[str, tuple[tuple[str, str], ...]] = {
     "zir-zsr.curva": (("t", "s"), ("v_C", "V")), "excitacion-general.y": (("t", "s"), ("y", "")),
     "fourier-filtro.armonicos": (("n", ""), ("f", "Hz"), ("Entrada", "V"), ("|H|", ""), ("∠H", "°"), ("Salida", "V"), ("Potencia recogida", "%")), "fourier-filtro.muestras": (("t", "s"), ("Entrada", "V"), ("Salida", "V")),
+    "teoremas.teoremas": (("Método", ""), ("¿Vale?", ""), ("Por qué", ""), ("No vale si", "")),
 }
 
 REPEATED: set[str] = set()

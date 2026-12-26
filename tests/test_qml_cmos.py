@@ -149,6 +149,11 @@ def test_completing_a_network(gate):
     assert gate.view["hand"]["text"] == "(A + B)·C"
     gate.judge()
     assert gate.view["hand"]["good"]
+    seen = []                                               # sin ratón: de uno en uno, y tras el último ninguno
+    for _ in range(4):
+        gate.following()
+        seen.append(gate._spot.get("path"))
+    assert seen == ["0.0", "0.1", "1", None]
     gate.tap("F", "p", "0.1", "B")
     assert gate.view["hand"]["picked"]
     gate.add("x", "")

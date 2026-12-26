@@ -48,6 +48,9 @@ a = Analysis(
         # Ejemplos del laboratorio de Matemáticas (application/math_catalog.py)
         (str(SRC / "academic_core" / "resources" / "math_examples.json"),
          "academic_core/resources"),
+        # Índice de «Más cálculos» (application/engine_run.py)
+        (str(SRC / "academic_core" / "resources" / "engine_index.json"),
+         "academic_core/resources"),
         # Spec visual-shell §5: iconos Lucide (ui/icons.py)
         (str(SRC / "academic_core" / "resources" / "icons"),
          "academic_core/resources/icons"),

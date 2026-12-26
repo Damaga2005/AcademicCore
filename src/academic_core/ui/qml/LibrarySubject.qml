@@ -35,7 +35,7 @@ Column {
         width: parent.width
         spacing: 10
         readonly property var kinds: [["", "Todos"], ["final", "Finales"], ["parcial", "Parciales"], ["reav", "Reevaluación"]]
-        AcSegmented { objectName: "examKinds"; small: true; controlled: true; model: filters.kinds.map(k => k[1]); currentIndex: filters.kinds.findIndex(k => k[0] === shelf.filters.exam); onPicked: index => shelf.setFilter("exam", filters.kinds[index][0]) }
+        AcSegmented { objectName: "examKinds"; small: true; room: filters.width; controlled: true; model: filters.kinds.map(k => k[1]); currentIndex: filters.kinds.findIndex(k => k[0] === shelf.filters.exam); onPicked: index => shelf.setFilter("exam", filters.kinds[index][0]) }
         OptionBox { objectName: "examYear"; width: 160; name: "Curso"; options: [{id: "", name: "Todos los cursos"}].concat(shelf.filters.years.map(y => ({id: y, name: y}))); value: shelf.filters.year; onChosen: id => shelf.setFilter("year", id) }
         AcSegmented { visible: shelf.filters.terms; small: true; controlled: true; model: ["Ambos", "Otoño", "Primavera"]; currentIndex: ["", "T", "P"].indexOf(shelf.filters.term); onPicked: index => shelf.setFilter("term", ["", "T", "P"][index]) }
         AcCheckBox { objectName: "currentOnly"; height: 32; text: "Solo formato actual"; checked: shelf.filters.current; onClicked: { shelf.setFilter("current", checked); checked = Qt.binding(() => shelf.filters.current) } }

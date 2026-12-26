@@ -9,8 +9,10 @@ Incluye: Operaciones registradas en el contrato: multivar, algebra, espacios.
 
 from __future__ import annotations
 
+import re
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import calculadoras_matrices_letras
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
@@ -26,6 +28,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     pliega_constante,
 )
 from academic_core.domain.circuits.mathlab.calculadoras_factorizar import _factorizar
+from academic_core.domain.circuits.mathlab.calculadoras_operadores_numericos import _en_un_punto
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -49,6 +52,7 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., ...}; cálculos: limites, "
                       "direccional, jacobiana, cadena, implicita, hessiana, criticos, "
                       "taylor2, lagrange, extremos, continuidad, diferenciable")
+    avisos: tuple[str, ...] = ()
     calculo = str(e["calculo"])
     vars = [str(v) for v in e.get("vars", ["x", "y"])]
 
@@ -60,6 +64,24 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
 
     trace = Trace()
     numerico = False
+    if calculo == "optimiza":
+        # {"calculo": "optimiza", "expr": "x*y", "sujeto": "2x + 2y = 20", "busca": "máximo", "nombres": {"x": "base"}, "mide": "Área"}
+        from academic_core.domain.circuits.mathlab import optimizacion_con_ligaduras
+
+        datos = [tuple(mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(lado)) for lado in d.split("=")) for d in str(e.get("sujeto") or "").split(";") if d.strip()]
+        busca = str(e.get("busca") or "").lower().replace("á", "a").replace("í", "i")
+        if any(len(d) != 2 for d in datos) or not busca.startswith(("max", "min")):
+            raise C.error("BAD_INPUT", "los datos se escriben como igualdades, separadas por punto y coma, y lo que se busca es «máximo» o «mínimo»")
+        f = mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(str(e.get("expr") or "")))
+        valores, optimo, decimal = optimizacion_con_ligaduras.optimiza(f, datos, busca.startswith("max"), e.get("positivas", True) is not False, trace)
+        nombres = e.get("nombres") if isinstance(e.get("nombres"), dict) else {}
+        fuera = {str(nombres.get(k) or k): v for k, v in valores.items()}
+        if len(fuera) < len(valores):
+            fuera = valores
+        largos = {k: mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(v)), {}) for k, v in fuera.items() if re.search(r"raiz|√|π|/", v)}
+        con_decimales = "con decimales, " + ", ".join(f"{k} ≈ {f'{v:.6g}'.replace('.', ',')}" for k, v in largos.items()) if largos else ""
+        fuera[str(e.get("mide") or ("Máximo" if busca.startswith("max") else "Mínimo"))] = optimo
+        return _finalizar(peticion, trace, fuera, aproximado=None if re.fullmatch(r"-?\d+", optimo) else decimal, avisos=(con_decimales,) if con_decimales else (), sello=V.Seal(V.VERIFIED, "poniendo los valores en los datos y comparando con otros muchos que los cumplen", ""))
     if calculo == "limites":
         r = limites_direccionales.limites_direccionales(_expresion_de(e, "expr", "f"), vars, _punto(), trace)
         sello = (V.Seal(V.VERIFIED, "dos caminos con distinto valor: no existe", r.texto())
@@ -79,10 +101,19 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta la lista 'fs' para «jacobiana»")
         J = calculo_hessiano.jacobiana(fs, vars, trace)
         texto = "[" + "; ".join(", ".join(mvexpr_presentacion.text(h) for h in fila) for fila in J) + "]"
+        if e.get("punto") is not None:
+            en = _en_un_punto([h for fila in J for h in fila], e["punto"], vars, trace)
+            de = len(J[0])
+            return _finalizar(peticion, trace, {"En el punto": "[" + "; ".join(", ".join(en[i:i + de]) for i in range(0, len(en), de)) + "]", "Jacobiana": texto}, aproximado=None, sello=V.Seal(V.VERIFIED, "derivadas exactas", texto))
     elif calculo == "cadena":
         sust = {str(k): mvexpr_parser.parse(str(v)) for k, v in dict(e.get("sust", {})).items()}
         texto = mvexpr_presentacion.text(calculo_hessiano.cadena(_expresion_de(e, "expr", "f"), sust, str(e.get("t", "t")),
                                   trace))
+    elif calculo == "tangente_implicita":                   # {"calculo": "tangente_implicita", "expr": "x^2+y^2-25", "punto": [3, 4]}
+        from academic_core.domain.circuits.mathlab import tangente_implicita
+
+        filas = tangente_implicita.rectas(_expresion_de(e, "expr", "f"), str(e.get("x", "x")), str(e.get("y", "y")), e.get("punto"), trace)
+        return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "avanzando un poco por la recta", "la curva y la recta se separan como el cuadrado de lo avanzado"))
     elif calculo == "implicita":
         texto = mvexpr_presentacion.text(calculo_hessiano.implicita(_expresion_de(e, "expr", "f"), str(e.get("x", "x")),
                                      str(e.get("y", "y")), trace))
@@ -90,8 +121,12 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
         H, clase = calculo_hessiano.hessiana(_expresion_de(e, "expr", "f"), vars,
                                dict(e["punto"]) if e.get("punto") else None, trace,
                                simbolica=True)
-        texto = ("[" + "; ".join(", ".join(mvexpr_presentacion.pretty(h) for h in fila) for fila in H) + "]"
-                 + f" → {clase}")
+        texto = "[" + "; ".join(", ".join(mvexpr_presentacion.pretty(h) for h in fila) for fila in H) + "]"
+        if e.get("punto"):
+            en = _en_un_punto([h for fila in H for h in fila], e["punto"], vars, trace)
+            de = len(H)
+            return _finalizar(peticion, trace, {"En el punto": "[" + "; ".join(", ".join(en[i:i + de]) for i in range(0, len(en), de)) + "]", "Hessiana": texto, "Si el punto es crítico": clase}, aproximado=None, sello=V.Seal(V.VERIFIED, "derivadas exactas", texto))
+        texto += f" → {clase}"
     elif calculo == "criticos":
         f_ = _expresion_de(e, "expr", "f")
         if not any(mvexpr_walk.depends(pliega_constante(f_) if not mvexpr_walk.variables(f_) - set(vars)
@@ -99,26 +134,40 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", f"f = {mvexpr_presentacion.text(f_)} no depende de {', '.join(vars)}: "
                                        "es constante y todo punto es crítico (ni máximo ni "
                                        "mínimo estrictos)")
+        if len(vars) == 2 and mvexpr_walk.variables(f_) - set(vars):
+            from academic_core.domain.circuits.mathlab import criticos_con_letras, criticos_por_escala
+
+            if (filas := criticos_con_letras.criticos(f_, *vars, trace)) is not None or (filas := criticos_por_escala.criticos(f_, *vars, trace)) is not None:
+                return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "con números en las letras, el método general da el mismo punto y la misma clase", ""))
+        from academic_core.domain.circuits.mathlab import criticos_por_factores
+
         infinitas = None
         try:
             pts = calculo_hessiano.puntos_criticos(f_, vars, trace)
             curvas = []
         except UnsupportedError as exc:
+            if sobran := sorted(mvexpr_walk.variables(f_) - set(vars)):
+                raise C.unsupported(f"{C.NO_EXACT}: además de {', '.join(vars)} aparece {', '.join(sobran)}, y con letras sin valor aquí no se sabe qué puntos salen") from None
             if "no están aisladas" in str(exc):
-                pts, curvas = criticos_taylor_lagrange.conjunto_critico(f_, vars, trace)
+                try:
+                    pts, curvas = criticos_taylor_lagrange.conjunto_critico(f_, vars, trace)
+                except UnsupportedError:
+                    pts, curvas, infinitas = criticos_taylor_lagrange.criticos_composicion(f_, vars, trace)
             else:
                 try:
                     pts, curvas, infinitas = criticos_taylor_lagrange.criticos_composicion(f_, vars, trace)
                 except UnsupportedError:
-                    raise exc from None
+                    if len(vars) != 2 or (pts := criticos_por_factores.puntos(f_, *vars, trace)) is None:
+                        raise exc from None
+                    curvas = []
+        if pts and not infinitas and (vueltas := criticos_por_factores.periodicas(f_, vars)):
+            avisos = (f"La función se repite cada 2π en {' y en '.join(vueltas)}: estos son los puntos de una vuelta, y sumando 2π salen los demás",)
         numerico = any(isinstance(c, float) for p, _ in pts for c in p)
         texto = "; ".join([f"({', '.join(calculo_hessiano.texto_coord(c) for c in p)}): {c2}"
                            for p, c2 in pts] + [
-            f"todo el conjunto {mvexpr_presentacion.text(cu.ecuacion)} = 0: f = "
-            f"{', '.join(mvexpr_presentacion.text(v) for v in cu.valores)}, {cu.clase}" for cu in curvas]) \
-            or "sin puntos críticos"
-        if infinitas:
-            texto += "; " + infinitas
+            (f"{m[1].capitalize()}, no estrictos" if (m := re.match(r"(máximos|mínimos) \(no estrictos\)", cu.clase)) else "Puntos críticos")
+            + f": f = {', '.join(mvexpr_presentacion.text(v) for v in cu.valores)} en todos los puntos con {mvexpr_presentacion.text(cu.ecuacion)} = 0"
+            + ("" if m else f" ({cu.clase})") for cu in curvas] + ([infinitas] if infinitas else [])) or "sin puntos críticos"
     elif calculo == "taylor2":
         texto = mvexpr_presentacion.text(criticos_taylor_lagrange.taylor2(_expresion_de(e, "expr", "f"), vars,
                                    {str(k): mvexpr_parser.parse(str(v))
@@ -133,10 +182,15 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
             no_reg: list = []
             pts = criticos_taylor_lagrange.lagrange(f_, gs, vars, trace, no_regulares=no_reg)
             numerico = any(isinstance(c, float) for p, _ in pts for c in p)
+            from academic_core.domain.circuits.mathlab import extremos_condicionados
+
+            lista = gs if isinstance(gs, list) else [gs]
+            acotada = len(vars) in (2, 3) and len(lista) == 1 and criticos_taylor_lagrange._es_acotada(lista[0], vars)
+            que = extremos_condicionados.nombres(f_, lista, vars, pts, acotada, trace) if pts else []
             texto = "; ".join(f"({', '.join(calculo_hessiano.texto_coord(c) for c in p)}): "
-                              f"f = {calculo_hessiano.texto_coord(v)}"
+                              f"f = {calculo_hessiano.texto_coord(v)}" + (f", {q}" if q else "")
                               + (" [∇g = 0: punto no regular]" if p in no_reg else "")
-                              for p, v in pts) or "sin candidatos"
+                              for (p, v), q in zip(pts, que, strict=True)) or "sin candidatos"
         except UnsupportedError as exc:
             if "f es constante" not in str(exc):
                 raise
@@ -171,7 +225,7 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
                           avisos=("coordenadas numéricas: sin forma exacta sencilla",))
     sello = V.Seal(V.VERIFIED, "comprobado por un segundo camino",
                    "sustitución, equivalencia exacta, simetría o diferencias según el cálculo")
-    return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
+    return _finalizar(peticion, trace, texto, aproximado=None, sello=sello, avisos=avisos)
 
 
 def _espacios(peticion: C.Peticion) -> C.Resultado:
@@ -216,6 +270,19 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", f"falta la lista '{clave}'")
         return v
 
+    if calculo in ("subespacio", "matriz_de_paso", "aplicacion_formula"):
+        from academic_core.domain.circuits.mathlab import espacios_por_su_definicion as ED
+
+        if calculo == "subespacio":
+            return _finalizar(peticion, trace, ED.subespacio(_vecs("generadores"), trace), aproximado=None, sello=V.Seal(V.VERIFIED, "los generadores cumplen las ecuaciones y salen de la base", ""))
+        if calculo == "matriz_de_paso":
+            m, detalle = ED.matriz_de_paso(_vecs("B1"), _vecs("B2"), trace)
+            return _finalizar(peticion, trace, ED._m(m), aproximado=None, sello=V.Seal(V.VERIFIED, detalle, ""))
+        f = e.get("formula")
+        out = ED.aplicacion([str(x) for x in f] if isinstance(f, list) else [x for x in str(f or "").split(";") if x.strip()], [str(v) for v in _vecs("vars")], trace)
+        pide = [p for p in e.get("pide") or [] if p in out]
+        out = {p: out[p] for p in pide} | out
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "el núcleo se anula, y su dimensión más la de la imagen da la del espacio de partida", ""))
     if calculo == "suma_interseccion" and str(e.get("cuerpo", "Q")).upper() not in ("Q", "R"):
         # sobre ℂ (o un cuerpo finito): {"cuerpo": "C", "F": [["1", "i"]], ...}
         r = espacios_gram_polinomios.suma_interseccion_en(_vecs("F"), _vecs("G"), str(e["cuerpo"]), trace)
@@ -330,11 +397,47 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, texto, aproximado=None, sello=sello)
 
 
+def _autovectores(A, trace) -> dict[str, str]:
+    """Cada autovalor con los vectores que lo cumplen, con enteros cuando se puede."""
+    from math import gcd, lcm
+
+    from academic_core.domain.circuits.mathlab import autovalores_exactos, diagonalizacion
+    from academic_core.errors import UnsupportedError, ValidationError
+
+    def bonito(v) -> str:
+        if all(isinstance(x, (int, Fraction)) for x in v):
+            m = lcm(*(Fraction(x).denominator for x in v))
+            enteros = [int(Fraction(x) * m) for x in v]
+            g = gcd(*enteros) or 1
+            g = -g if next((x for x in enteros if x), 1) < 0 else g
+            return "(" + ", ".join(str(x // g) for x in enteros) + ")"
+        return "(" + ", ".join(autovalores_exactos.texto_autovalor(x) for x in v) + ")"
+    grupos: dict[str, list[str]] = {}
+    if any(isinstance(v, tuple) for v in autovalores_exactos.autovalores(A, Trace())):      # hay alguno complejo
+        from academic_core.domain.circuits.mathlab import autovectores_cuadraticos
+
+        grupos = autovectores_cuadraticos.vectores(A, trace)
+        if sum(map(len, grupos.values())) < len(A):
+            trace.aviso("algebra.defectiva", "Hay menos vectores propios independientes que filas: la matriz no se puede diagonalizar")
+        return {f"λ = {v}": ", ".join(vs) for v, vs in grupos.items()}
+    try:
+        P, valores = diagonalizacion.diagonalizar(A, trace)
+        for j, v in enumerate(valores):
+            grupos.setdefault(autovalores_exactos.texto_autovalor(v), []).append(bonito([P[i][j] for i in range(len(P))]))
+    except (UnsupportedError, ValidationError) as exc:
+        if "DEFECTIVE" not in str(exc) and "diagonaliz" not in str(exc):
+            raise
+        for v in dict.fromkeys(autovalores_exactos.autovalores(A, trace)):
+            grupos[autovalores_exactos.texto_autovalor(v)] = [bonito(w) for w in autovalores_exactos.autovectores(A, v, trace)]
+        trace.aviso("algebra.defectiva", "Hay menos vectores propios independientes que filas: la matriz no se puede diagonalizar")
+    return {f"λ = {v}": ", ".join(vs) for v, vs in grupos.items()}
+
+
 def _algebra(peticion: C.Peticion) -> C.Resultado:
     """ML-3: autovalores, diagonalización, Gram-Schmidt, Cramer, mínimos
     cuadrados y pseudoinversa — todo exacto sobre ℚ.
 
-    ``{"calculo": "autovalores"|"diagonalizar"|"gram_schmidt"|"cramer"|
+    ``{"calculo": "caracteristico"|"autovalores"|"autovectores"|"diagonalizar"|"gram_schmidt"|"cramer"|
     "minimos"|"pseudoinversa"|"proyector"|"simetria"|"analizar_proyector"|"nilpotente"|"svd",
     "matriz": [[...]], "b": [...]}``. Para «proyector» y «simetria», cada fila de
     ``matriz`` es un generador del subespacio W.
@@ -370,6 +473,8 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
             return f"{autovalores_exactos.texto_autovalor(v)} ≈ {mvexpr_evaluacion_especiales.valor_real(v, {}):.10g}"
         return autovalores_exactos.texto_autovalor(v)
 
+    if (r := calculadoras_matrices_letras.calcula(peticion, e, str(e["calculo"]))) is not None:
+        return r
     A = [[_ent(v, "la matriz") for v in fila] for fila in e["matriz"]]
     trace = Trace()
     calculo = str(e["calculo"])
@@ -381,7 +486,10 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
                      "singulares) sale de ahí; factorizar exactamente el "
                      "polinomio es lo que evita resolver el problema en coma "
                      "flotante y perder la raíz grande")
-    if calculo == "autovalores":
+    if calculo == "caracteristico":
+        coefs = autovalores_exactos.polinomio_caracteristico(A, trace)
+        texto = f"p(λ) = {autovalores_exactos._texto_poli(coefs)}"
+    elif calculo == "autovalores":
         try:
             vals = autovalores_exactos.autovalores(A, trace)
         except UnsupportedError:
@@ -395,6 +503,8 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
             return _finalizar(peticion, trace, texto, aproximado=None, sello=sello,
                               avisos=("sin forma exacta: valores numéricos",))
         texto = "λ = " + ", ".join(_txt(v) for v in vals)
+    elif calculo == "autovectores":
+        texto = _autovectores(A, trace)
     elif calculo == "diagonalizar":
         try:
             P, D = diagonalizacion.diagonalizar(A, trace)

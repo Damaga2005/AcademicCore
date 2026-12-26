@@ -9,10 +9,10 @@ from __future__ import annotations
 GROUPS = (
     ("Amplificador operacional", ("opamp", "opamp-real", "opamp-caracteristica", "integrador", "derivador", "instrumentacion", "howland", "ota-cfa", "schmitt", "rectificador-precision", "log-antilog")),
     ("Etapas y realimentación", ("conversion-amplificador", "realimentacion", "cascode", "par-diferencial", "espejo", "etapa-potencia", "polos-inferiores")),
-    ("Filtros: diseñar", ("filtro-rc", "orden-filtro", "sallen-key", "diseno-mfb-pasabanda", "diseno-tow-thomas", "diseno-notch", "diseno-notch-activo", "diseno-fliege", "antialias")),
-    ("Filtros: analizar", ("sallen-key-relacion", "mfb-pasabanda", "biquad-estado", "notch", "twin-t", "fliege")),
-    ("Osciladores y PLL", ("oscilador", "pll")),
-    ("Conversión A/D y D/A", ("adc", "dac", "inl-dnl", "interruptor-sh")),
+    ("Filtros: diseñar", ("filtro-rc", "orden-filtro", "sallen-key", "diseno-mfb-pasabanda", "diseno-tow-thomas", "diseno-notch", "diseno-notch-activo", "diseno-fliege", "antialias", "serie-e-optimo-global")),
+    ("Filtros: analizar", ("sallen-key-relacion", "mfb-pasabanda", "biquad-estado", "notch", "twin-t", "fliege", "maximo-algebraico-filtro", "sc-no-ideal")),
+    ("Osciladores y PLL", ("oscilador", "pll", "pll-sintesis")),
+    ("Conversión A/D y D/A", ("adc", "dac", "inl-dnl", "interruptor-sh", "diseno-adc-dac")),
     ("Referencias, reguladores y ruido", ("bandgap", "bandgap-curvatura", "regulador", "figura-ruido")),
 )
 
@@ -66,6 +66,11 @@ EXAMPLES: dict[str, dict[str, str]] = {
     "bandgap-curvatura": dict(ic="10 uA", is0="1e-15 A", t0="300", alfa="1"),
     "regulador": dict(tipo="zener", vin="12", io="10 mA", vin2="14", io2="20 mA", vz="5.1", rz="10", r="220"),
     "figura-ruido": dict(en="4", in_="1", rs="1k", etapas="2 : 100; 10 : 10; 5 : 1"),
+    "serie-e-optimo-global": dict(f0_obj="1k", serie="E24", r_min="1k", r_max="100k", c_min="1n", c_max="100n"),
+    "maximo-algebraico-filtro": dict(num="1", den="1e-8; 2e-5; 1", f_min="10", f_max="100k"),
+    "sc-no-ideal": dict(c="1p", f_clk="1M", r_on="50k", t="300", vn_max="50u", error_max="0.001"),
+    "pll-sintesis": dict(filtro="pi", kd="0.4", ko="1e6", n_div="100", r_div="10", f_ref="10M", wn_obj="6283", zeta_obj="0.707", c1="100n", delta_f_step="1k", delta_f_rampa="1e5"),
+    "diseno-adc-dac": dict(resolucion_obj="1m", vref="3.3", f_muestreo="100k", ciclos_muestreo="2"),
 }
 
 #: Lo que cambia del ejemplo al elegir otra opción, para que siga habiendo datos con sentido: ``campo=opción``. Un texto vacío quita el dato.
@@ -78,6 +83,7 @@ VARIANTS: dict[str, dict[str, dict[str, str]]] = {
     "filtro-rc": {"tipo=pb-rl": dict(c="", l="10m"), "tipo=pa-rl": dict(c="", l="10m")},
     "oscilador": {"tipo=wien": dict(r="16k", r1="", r2=""), "tipo=555-monoestable": dict(r1="10k", r2="")},
     "regulador": {"tipo=serie": dict(vin="12", vin2="15", io="100 mA", io2="500 mA", vz="", rz="", r="", vref="1.25", r1="3k", r2="1k")},
+    "pll-sintesis": {"filtro=atraso_adelanto": dict(ko="1e5", n_div="10", wn_obj="", zeta_obj="", c1="", tau1="1m", tau2="0.05m")},
 }
 
 TITLES = {
@@ -87,6 +93,11 @@ TITLES = {
     "fliege": "Notch Fliege: f_0, Q y profundidad", "bandgap": "Referencia de banda prohibida: K, V_ref y deriva", "bandgap-curvatura": "Bandgap con la curvatura de V_BE compensada",
     "interruptor-sh": "Interruptor analógico y muestreo y retención", "biquad-estado": "Biquad Tow-Thomas: ω_0, Q y sensibilidad", "sallen-key": "Sallen-Key paso bajo desde f_c y Q",
     "opamp": "Op-amp ideal: cinco montajes", "orden-filtro": "Orden Butterworth mínimo", "filtro-rc": "Filtro pasivo RC o RL de primer orden", "oscilador": "Oscilador de Wien y temporizador 555",
+    "serie-e-optimo-global": "El mejor RC normalizado para una f_0",
+    "maximo-algebraico-filtro": "Máximo exacto de |H| en una banda",
+    "sc-no-ideal": "Condensador conmutado real: R_on y kT/C",
+    "pll-sintesis": "PLL sintetizador: filtro, banda y captura",
+    "diseno-adc-dac": "Elegir los bits de un convertidor",
 }
 
 FIELDS: dict[str, tuple[str, ...]] = {
@@ -164,9 +175,28 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "regulador.kf": ("k_f", "", "solo serie, paso directo de V_I"), "regulador.tol": ("Tolerancia", "", "de V_Z o V_ref: 0.01 es un 1 %"),
     "figura-ruido.en": ("e_n", "nV/√Hz", "ruido de tensión"), "figura-ruido.in_": ("i_n", "pA/√Hz", "ruido de corriente"), "figura-ruido.rs": ("R_s", "Ω", "de la fuente"), "figura-ruido.t": ("T", "=K", "de la fuente"),
     "figura-ruido.etapas": ("Cascada", "", "F : G de cada etapa, en veces", "pairs"), "figura-ruido.t0": ("T_0", "=K", "normalizada"),
+    "serie-e-optimo-global.f0_obj": ("f_0", "Hz", "la buscada"), "serie-e-optimo-global.serie": ("Serie", "", "", "E6:E6", "E12:E12", "E24:E24"),
+    "serie-e-optimo-global.r_min": ("R desde", "Ω", ""), "serie-e-optimo-global.r_max": ("R hasta", "Ω", ""), "serie-e-optimo-global.c_min": ("C desde", "F", ""),
+    "serie-e-optimo-global.c_max": ("C hasta", "F", ""),
+    "maximo-algebraico-filtro.num": ("Numerador", "", "de H(s), de mayor a menor grado", "list"), "maximo-algebraico-filtro.den": ("Denominador", "", "de H(s): «0.001; 1» es 0,001·s + 1", "list"),
+    "maximo-algebraico-filtro.f_min": ("Desde", "Hz", ""), "maximo-algebraico-filtro.f_max": ("Hasta", "Hz", ""),
+    "sc-no-ideal.c": ("C", "F", ""), "sc-no-ideal.f_clk": ("f_clk", "Hz", ""), "sc-no-ideal.r_on": ("R_on", "Ω", "del interruptor"), "sc-no-ideal.t": ("T", "K", ""),
+    "sc-no-ideal.vn_max": ("Ruido admitido", "V", "eficaz, para hallar C"), "sc-no-ideal.error_max": ("Error admitido", "", "por uno, para hallar R_on"),
+    "pll-sintesis.kd": ("K_d", "=V/rad", "del detector"), "pll-sintesis.ko": ("K_o", "=rad/s/V", "del VCO"), "pll-sintesis.n_div": ("N", "", "divisor de la salida"),
+    "pll-sintesis.r_div": ("R", "", "divisor de la referencia"), "pll-sintesis.f_ref": ("f_ref", "Hz", ""), "pll-sintesis.f_mix": ("f_mezcla", "Hz", "si hay mezclador"),
+    "pll-sintesis.filtro": ("Filtro", "", "", "pi:PI, activo", "atraso_adelanto:Atraso-adelanto, pasivo"), "pll-sintesis.tau1": ("τ_1", "s", "del filtro: τ_1 y τ_2, o ω_n y ζ"),
+    "pll-sintesis.tau2": ("τ_2", "s", ""), "pll-sintesis.wn_obj": ("ω_n", "=rad/s", "la buscada"), "pll-sintesis.zeta_obj": ("ζ", "", "el buscado"),
+    "pll-sintesis.c1": ("C_1", "F", "para hallar R_1 y R_2"), "pll-sintesis.delta_f_step": ("Salto de f", "Hz", "a la entrada del detector"),
+    "pll-sintesis.delta_f_rampa": ("Rampa de f", "=Hz/s", "a la entrada del detector"),
+    "diseno-adc-dac.resolucion_obj": ("Resolución", "V", "la buscada"), "diseno-adc-dac.vref": ("V_ref", "V", "fondo de escala"),
+    "diseno-adc-dac.sqnr_obj": ("SQNR buscada", "=dB", "o además de la resolución"), "diseno-adc-dac.n_bits": ("N", "", "si ya está elegido"),
+    "diseno-adc-dac.f_muestreo": ("f_s", "Hz", "para el reloj de un SAR"), "diseno-adc-dac.ciclos_muestreo": ("Ciclos de muestreo", "", "del SAR"),
 }
 
 RESULTS: dict[str, tuple[str, str, str]] = {
+    "integrador.tramos": ("Por qué estados pasa", "", "lineal, a la pendiente máxima (slew) o en el carril"), "retardo_gbw": ("Retraso por el GBW", "s", "en llegar a la saturación"), "slew_inicial": ("¿Lo frena el SR al empezar?", "", ""),
+    "f_max_slew": ("f máxima por slew", "Hz", "con esa V_a"), "f_oscilacion": ("f de la oscilación", "Hz", "al responder"), "pendiente_max_norm": ("Pendiente máxima", "=1/s", "de la respuesta de altura 1"), "pendiente_max_salida": ("Pendiente máxima de V_O", "=V/s", ""),
+    "regimen_alcanzado": ("¿Se asienta antes de acabar la rampa?", "", ""), "slew_limitado": ("¿Lo frena el SR?", "", ""), "sobreoscilacion": ("Sobreoscilación", "%", ""), "t_pico": ("t del pico", "s", ""), "t_slew": ("t con el SR", "s", "lo que tarda en llegar"),
     "f_cl": ("Ancho de banda", "Hz", "en lazo cerrado"), "fmax_sr": ("f_máx por slew", "Hz", "con ese pico"), "Verr": ("Error en la salida", "V", "offset y corriente de entrada"),
     "Af": ("A_f", "", "con realimentación"), "BWf": ("BW_f", "Hz", ""), "Rinf": ("R_in,f", "Ω", ""), "Routf": ("R_out,f", "Ω", ""), "des": ("1 + Aβ", "", "desensibilidad"),
     "fc": ("f_c", "Hz", "corte"), "Hmag": ("|H|", "", "en f"), "Hfase_deg": ("∠H", "°", "en f"), "sallen-key.R": ("R", "Ω", "las dos iguales"), "sallen-key.K": ("K", "", "ganancia: 3 − 1/Q"), "fc_rec": ("f_c recalculada", "Hz", "con esos valores"),
@@ -226,13 +256,31 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "atenuacion_fs_fB": ("Atenuación en f_s − f_B", "dB", "lo que se plegaría en f_B"), "f_alias_banda": ("f_s − f_B", "Hz", ""), "f_alias": ("El tono aparece en", "Hz", ""), "aliasa": ("Se pliega", "", ""),
     "ganancia_Ron": ("Ganancia con R_on", "", ""), "error_Ron": ("Error por R_on", "%", ""), "Ron_max_para_LSB": ("R_on máxima", "Ω", "para ½ LSB"), "droop": ("Caída", "V/s", "por la fuga"), "tau_adquisicion": ("τ de adquisición", "s", ""),
     "t_adquisicion": ("t de adquisición", "s", "hasta ½ LSB"), "error_hold": ("Caída en la retención", "V", ""), "dV_inyeccion": ("Salto al abrir", "V", "por la carga inyectada"), "feedthrough": ("Se cuela", "%", "de la señal"), "feedthrough_dB": ("Se cuela", "dB", ""),
+    "serie-e-optimo-global.serie": ("Serie", "", ""), "serie-e-optimo-global.r_opt": ("R", "Ω", ""), "serie-e-optimo-global.c_opt": ("C", "F", ""),
+    "serie-e-optimo-global.f0_real": ("f_0 que sale", "Hz", ""), "serie-e-optimo-global.error_rel": ("Error", "%", ""), "serie-e-optimo-global.rc_objetivo": ("R·C buscado", "s", ""),
+    "serie-e-optimo-global.combinaciones_evaluadas": ("Parejas probadas", "", "todas las del margen"),
+    "maximo-algebraico-filtro.max_ganancia": ("|H| máxima", "", ""), "maximo-algebraico-filtro.f_max_ganancia": ("En", "Hz", ""),
+    "maximo-algebraico-filtro.max_slew_factor": ("ω·|H| máximo", "=1/s", "por V_p, la pendiente que se pide al operacional"), "maximo-algebraico-filtro.f_max_slew": ("En", "Hz", ""),
+    "maximo-algebraico-filtro.n_puntos_criticos_amp": ("Máximos y mínimos de |H|", "", "dentro de la banda"), "maximo-algebraico-filtro.n_puntos_criticos_slew": ("Los de ω·|H|", "", ""),
+    "sc-no-ideal.r_eq_ideal": ("R equivalente ideal", "Ω", "1/(f·C)"), "sc-no-ideal.r_eq_real": ("R equivalente", "Ω", "con ese R_on"), "sc-no-ideal.tau_on": ("τ", "s", "R_on·C"),
+    "sc-no-ideal.constantes_tiempo_por_fase": ("τ por fase", "", "cuántas caben en medio periodo"), "sc-no-ideal.error_establecimiento": ("Error al cargar", "%", ""),
+    "sc-no-ideal.vn_rms_1fase": ("Ruido, una fase", "V", "√(kT/C)"), "sc-no-ideal.vn_rms_2fases": ("Ruido, dos fases", "V", "√(2kT/C)"),
+    "sc-no-ideal.c_min_ruido": ("C mínima", "F", "por ruido, con dos fases"), "sc-no-ideal.r_on_max": ("R_on máxima", "Ω", "por el error"),
+    "pll-sintesis.Kv": ("K_v", "=1/s", "K_d·K_o/N"), "pll-sintesis.f_out": ("f de salida", "Hz", ""), "pll-sintesis.espaciado_canal": ("Paso entre canales", "Hz", "f_ref/R"),
+    "pll-sintesis.wn": ("ω_n", "rad/s", ""), "pll-sintesis.fn": ("f_n", "Hz", ""), "pll-sintesis.zeta": ("ζ", "", ""), "pll-sintesis.bw_3db": ("Ancho de banda", "Hz", "−3 dB"),
+    "pll-sintesis.tau1": ("τ_1", "s", ""), "pll-sintesis.tau2": ("τ_2", "s", ""), "pll-sintesis.r1": ("R_1", "Ω", ""), "pll-sintesis.r2": ("R_2", "Ω", ""),
+    "pll-sintesis.error_fase_escalon_f": ("Error de fase tras un salto", "=rad", ""), "pll-sintesis.error_fase_rampa_f": ("Error de fase con la rampa", "=rad", ""),
+    "pll-sintesis.rango_enganche": ("Enganche rápido", "rad/s", "≈ 2ζω_n, a la entrada del detector"), "pll-sintesis.t_captura": ("Tiempo de captura", "s", "estimado"),
+    "diseno-adc-dac.n_bits": ("Bits", "", ""), "diseno-adc-dac.vref": ("V_ref", "V", ""), "diseno-adc-dac.lsb_real": ("1 LSB", "V", ""), "diseno-adc-dac.sqnr_real_db": ("SQNR ideal", "dB", ""),
+    "diseno-adc-dac.f_clk_sar": ("Reloj del SAR", "Hz", ""), "diseno-adc-dac.t_conversion": ("Tiempo por muestra", "s", ""), "diseno-adc-dac.ciclos_por_muestra": ("Ciclos por muestra", "", ""),
 }
 
 TABLES: dict[str, tuple[tuple[str, str], ...]] = {
+    "integrador.tramos": (("Estado", ""), ("Desde", "s"), ("Hasta", "s")),
     "rectificador-precision.curva": (("v_I", "V"), ("v_O", "V")), "rectificador-precision.regiones": (("Cuándo", ""), ("Salida", "")), "bandgap-curvatura.curva_sin": (("T", "K"), ("V_ref", "V")), "bandgap-curvatura.curva_con": (("T", "K"), ("V_ref", "V")), "dac.pesos": (("Bit", ""), ("Peso", "")), "inl-dnl.INL": (("Código", ""), ("INL", "")),
     "inl-dnl.DNL": (("Paso", ""), ("DNL", "")), "notch.ceros_eje": (("Cero", ""), ("ω", "rad/s")), "inl-dnl.codigos_perdidos": (("Perdido", ""), ("Código", "")), "inl-dnl.no_monotonos": (("Baja", ""), ("Código", "")),
 }
 
-REPEATED = {f"{t}.{n}" for t in EXAMPLES for n in ("num", "den", "analisis", "mna")} | {f"{t}.{n}" for t, n in (("sallen-key", "tipo"), ("conversion-amplificador", "tipo"), ("schmitt", "tipo"), ("rectificador-precision", "tipo"), ("etapa-potencia", "clase"), ("pll", "detector"))}
+REPEATED = {f"{t}.{n}" for t in EXAMPLES for n in ("num", "den", "analisis", "mna")} | {f"{t}.{n}" for t, n in (("sallen-key", "tipo"), ("conversion-amplificador", "tipo"), ("schmitt", "tipo"), ("rectificador-precision", "tipo"), ("etapa-potencia", "clase"), ("pll", "detector"))} | {"serie-e-optimo-global.serie", "serie-e-optimo-global.optimo_global_certificado", "maximo-algebraico-filtro.certificado_sturm", "pll-sintesis.filtro", "pll-sintesis.bw_3db_rad"}
 
 __all__ = ["EXAMPLES", "FIELDS", "GROUPS", "REPEATED", "RESULTS", "TABLES", "TITLES", "VARIANTS"]

@@ -13,7 +13,7 @@ def condensador_placas(entrada, v) -> Esquema | None:
     if "tipo" in entrada and entrada["tipo"] != "plaques_paraleles":
         return None
     area = entrada["area"] if "area" in entrada else entrada["area_m2"]
-    d = entrada["d"] if "d" in entrada else entrada["d_m"] if "d_m" in entrada else entrada["d0"]
+    d = entrada["d"] if "d" in entrada else entrada["d_m"] if "d_m" in entrada else v["d_m"] if "d_m" in v else entrada["d0"]
     lienzo = Lienzo()
     lienzo.linea(140, 140, 500, 140, ROJO, 8, nombre="placa +")
     lienzo.linea(140, 290, 500, 290, AZUL, 8, nombre="placa -")
@@ -364,7 +364,7 @@ def faraday_region(entrada, v) -> Esquema:
 
 
 def lorentz_vectores(entrada, v) -> Esquema | None:
-    if entrada["mode"] != "particula":
+    if not entrada["mode"].startswith("particula"):
         return None
     vel, B = entrada["v_vec"], entrada["B_vec"]
     F = [v["F_x_N"], v["F_y_N"], v["F_z_N"]]

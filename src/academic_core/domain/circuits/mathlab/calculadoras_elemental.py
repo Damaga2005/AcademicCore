@@ -39,17 +39,47 @@ def _triangulo(peticion: C.Peticion) -> C.Resultado:
     """``{"a": 5, "b": 7, "C": 60}`` (lados a, b, c; ángulos A, B, C en grados)."""
     e = _dict(peticion, "triangulo")
     trace = Trace()
+    if e.get("calculo") == "razones":                          # {"calculo": "razones", "dato": "sen x", "vale": "3/5", "cuadrante": 2, "pide": "cos x, tan x"}
+        from academic_core.domain.circuits.mathlab import razones_trigonometricas as RT
+
+        pide = [q.strip() for q in str(e.get("pide") or "").split(",") if q.strip()]
+        out = RT.razones(str(e.get("dato") or ""), e.get("vale"), e.get("cuadrante"), pide, trace)
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "cada razón, medida en el ángulo", ""))
     sols = EL.triangulo(e, trace)
 
+    primero = str(e.get("pide") or "")
+
     def txt(t):
+        if primero in ("a", "b", "c"):
+            return "; ".join([f"{primero} = {t[primero]:.6g}", ", ".join(f"{k} = {t[k]:.6g}" for k in "abc" if k != primero),
+                              ", ".join(f"{k} = {t[k]:.6g}°" for k in "ABC"), f"área = {t['area']:.6g}"])
+        if primero == "área":
+            return (f"área = {t['area']:.6g}; a = {t['a']:.6g}, b = {t['b']:.6g}, c = {t['c']:.6g}; A = {t['A']:.6g}°, "
+                    f"B = {t['B']:.6g}°, C = {t['C']:.6g}°")
         return (f"a = {t['a']:.6g}, b = {t['b']:.6g}, c = {t['c']:.6g}; A = {t['A']:.6g}°, "
                 f"B = {t['B']:.6g}°, C = {t['C']:.6g}°; área = {t['area']:.6g}")
     texto = " | ".join(f"triángulo {i + 1}: {txt(t)}" for i, t in enumerate(sols)) \
         if len(sols) > 1 else txt(sols[0])
-    avisos = ("caso ambiguo: dos triángulos cumplen los datos",) if len(sols) > 1 else ()
+    avisos = ("caso ambiguo: dos triángulos cumplen los datos",) if len(sols) > 1 else (f"Es un triángulo {_clase(sols[0], e)}",)
     return _ok(peticion, trace, texto, "teoremas del seno y del coseno",
                "suma de ángulos, seno, coseno y Herón comprobados",
                aproximado=sols[0]["area"], avisos=avisos)
+
+
+def _clase(t: dict, dados: dict) -> str:
+    """«rectángulo y escaleno»: con los tres lados dados se mira en exacto; si no, por los ángulos medidos."""
+    from fractions import Fraction
+
+    try:
+        lados = sorted(Fraction(str(dados[k])) for k in "abc")
+        falta = lados[0] ** 2 + lados[1] ** 2 - lados[2] ** 2
+        iguales = 4 - len(set(lados))
+    except (KeyError, ValueError, ZeroDivisionError):
+        lados = sorted(t[k] for k in "abc")
+        falta = 90 - max(t[k] for k in "ABC")
+        falta = 0 if abs(falta) < 1e-9 else falta
+        iguales = 3 if lados[2] - lados[0] < 1e-9 * lados[2] else 2 if min(lados[1] - lados[0], lados[2] - lados[1]) < 1e-9 * lados[2] else 1
+    return ("rectángulo" if falta == 0 else "acutángulo" if falta > 0 else "obtusángulo") + {1: " y escaleno", 2: " e isósceles", 3: " y equilátero"}[iguales]
 
 
 @con_discrepancia
@@ -64,10 +94,32 @@ def _porcentajes(peticion: C.Peticion) -> C.Resultado:
         x = EL.regla_de_tres(e["a"], e["b"], e["c"], str(e.get("tipo", "directa")), trace)
         return _ok(peticion, trace, f"x = {x}", f"regla de tres {e.get('tipo', 'directa')}",
                    "proporción conservada", aproximado=float(x))
+    if calculo == "parte":                                  # {"calculo": "parte", "parte": 20, "total": 80}
+        p = EL.regla_de_tres(e["total"], 100, e["parte"], "directa", trace)
+        return _ok(peticion, trace, f"{p} %", "la parte entre el total, por 100", "proporción conservada", aproximado=float(p))
+    if calculo == "reparto":                                # {"calculo": "reparto", "total": 1000, "partes": [2, 3, 5], "inverso": false}
+        rs = EL.reparto(e["total"], list(e["partes"]), bool(e.get("inverso")), trace)
+        return _finalizar(peticion, trace, {f"Al {p}" if len(set(map(str, e["partes"]))) == len(rs) else f"Trozo {i}": str(r) for i, (p, r) in enumerate(zip(e["partes"], rs, strict=True), 1)}, aproximado=None,
+                          sello=V.Seal(V.VERIFIED, "los trozos suman el total y guardan la proporción", ""))
     if calculo == "variacion":
         p = EL.variacion_porcentual(e["inicial"], e["final"], trace)
         return _ok(peticion, trace, f"{p} %", "variación porcentual",
                    "reconstruye el valor final", aproximado=float(p))
+    if calculo == "crecimiento":                               # {"calculo": "crecimiento", "inicial": 1000, "factor": 2, "cada": 3, "tiempo": 12}
+        from academic_core.domain.circuits.mathlab import crecimiento_por_factor as CF
+
+        out = CF.calcula(e.get("inicial"), e.get("factor"), e.get("cada") or 1, e.get("tiempo"), e.get("final"), trace)
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "al deshacer la cuenta sale el dato", ""))
+    if calculo == "enfriamiento":                              # {"calculo": "enfriamiento", "inicial": 90, "ambiente": 20, "momento": 10, "temperatura": 60, "tiempo": 20}
+        from academic_core.domain.circuits.mathlab import enfriamiento_de_newton as EN
+
+        out = EN.calcula(e.get("inicial"), e.get("ambiente"), trace, e.get("momento"), e.get("temperatura"), e.get("k"), e.get("tiempo"), e.get("final"))
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "integrando la ecuación paso a paso", ""))
+    if calculo == "precio":                                    # {"calculo": "precio", "precio": 50, "porcentajes": [10, -10], "antes": false}
+        from academic_core.domain.circuits.mathlab import precios_con_porcentajes as PP
+
+        out = PP.calcula(e.get("precio"), e.get("porcentajes"), bool(e.get("antes")), trace, str(e.get("que") or "precio"))
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "al deshacer la cuenta sale el dato", ""))
     if calculo == "encadenadas":
         p = EL.encadenadas(e["porcentajes"], trace)
         return _ok(peticion, trace, f"variación total {p} %", "producto de factores",

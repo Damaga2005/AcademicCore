@@ -96,12 +96,13 @@ def tabla_operacion(circuito) -> TablaOperacion:
         q = R._punto_trabajo(c, R.Resolucion(), [])
         return _tabla(c, q["tensiones"], q["corrientes"], q["dispositivos"], dict(q["regiones"]), False,
                       nombres)
+    from academic_core.domain.circuits.circuits.bobinas_en_continua import corrientes_de_bobinas
     from academic_core.domain.circuits.circuits.solver import resolver_dc
-    c_dc, bobinas = R._equivalente_continua(c)
+    c_dc, bobinas = R._equivalente_continua(R._con_permanente(c))
     s = resolver_dc(c_dc).solucion
     corr = dict(s.corrientes)
-    for l_ref, v_ref in bobinas.items():
-        corr[l_ref] = corr[v_ref]
+    if bobinas:
+        corr.update(corrientes_de_bobinas(c, bobinas, corr))
     return _tabla(c, s.tensiones, corr, {}, {}, True, nombres)
 
 

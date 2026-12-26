@@ -18,10 +18,12 @@ PageFlick {
         columns: root.width >= 560 ? 2 : 1
         rowSpacing: 10
         AcText { Layout.fillWidth: true; text: "Ejercicios"; font.pixelSize: 26; font.weight: Font.Bold; Accessible.role: Accessible.Heading; Accessible.name: text }
-        Row {
+        Flow {
+            Layout.preferredWidth: make.visible ? make.width + 8 + start.width : start.width
+            Layout.maximumWidth: root.width
             spacing: 8
-            AcButton { objectName: "make"; visible: drill.subject !== ""; text: "Generar ejercicio"; onClicked: maker.open() }
-            AcButton { objectName: "start"; text: "▶ Empezar con estos"; kind: "primary"; enabled: drill.canStart; onClicked: drill.start() }
+            AcButton { id: make; objectName: "make"; visible: drill.subject !== ""; text: "Generar ejercicio"; onClicked: maker.open() }
+            AcButton { id: start; objectName: "start"; text: "▶ Empezar con estos"; kind: "primary"; enabled: drill.canStart; onClicked: drill.start() }
         }
     }
     Item { width: 1; height: 16 }
@@ -127,7 +129,7 @@ PageFlick {
         error: drill.formError
         save: () => !some || drill.generate(kind, level + 1, topic)
         onAboutToShow: { drill.clearFormError(); kind = 0; level = 0; topic = drill.topicChosen }
-        AcText { objectName: "noMaker"; visible: !maker.some; width: parent.width; text: "La app sabe generar ejercicios de circuitos y de lógica digital, y " + drill.subjectName + " no tiene asignada ninguna de esas herramientas. Puedes asignarlas en Laboratorios."; color: Theme.secondary; wrapMode: Text.WordWrap }
+        AcText { objectName: "noMaker"; visible: !maker.some; width: parent.width; text: "La app sabe generar ejercicios de circuitos, lógica digital, señales, Matemáticas y Física, y " + drill.subjectName + " no tiene asignada ninguna de esas herramientas. Puedes asignarlas en Laboratorios."; color: Theme.secondary; wrapMode: Text.WordWrap }
         OptionBox { objectName: "makerKind"; visible: maker.some; width: parent.width; label: "De qué"; options: drill.makers; value: maker.kind; onChosen: id => { maker.kind = id; maker.level = Math.min(maker.level, drill.makers[id].levels - 1) } }
         Column {
             visible: maker.some

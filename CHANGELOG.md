@@ -1,5 +1,964 @@
 # Changelog
 
+## 2026-12-26 — Biblioteca: carpetas animadas, en la rama `ui/qml-base`
+
+- Pieza nueva `AcFolderCard.qml`: carpeta de 220 × 160 con hasta cuatro miniaturas que se abren en abanico con el ratón o el foco. Las miniaturas salen de la primera
+  página del PDF o de la foto (`ui/qml_covers.py`); si no hay, una portada con el nombre y el tipo. En la Biblioteca, cada asignatura que se
+  cursa es una carpeta; las miniaturas se hacen de una en una, sin esperar por ellas. El recuento por tipo (exámenes, apuntes…) ya no sale en la portada, solo el total.
+  Soltar archivos o carpetas del ordenador encima de una la abre, y al soltar los guarda ahí con un visto. Se guarda sin preguntar solo lo que se reconoce por el nombre;
+  lo dudoso (no se sabe qué es, o parece de otra asignatura) abre la revisión de siempre, y lo repetido se avisa y no suma.
+  Cada carpeta toma el color de sus primeros archivos y lo mantiene al añadir más y al volver a abrir la app.
+  Prueba suelta: `python tools/qml_folder_preview.py` (0, 1 y 4 archivos; admite archivos propios).
+
+## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
+
+- El buscador entiende preguntas corrientes de Lógica digital («pasa 0x3F a binario», «−5 en complemento a dos con 8 bits», «¿cuántos chips de 16K × 4…?», «diseña un
+  contador módulo 10», «detecta 1001 con una máquina de Mealy») y de muestreo («una señal de 7 kHz se muestrea a 10 kHz, ¿qué alias aparece?»), y abre la calculadora
+  o la pantalla ya rellena. De 50 frases escritas antes de empezar, 13 llevaban a algún sitio y ahora unas 40. Si no está claro de qué es un número, no se ofrece.
+- Señales, desde el buscador y con palabras: el espectro de un pulso, los bits por segundo de un audio, la banda de una AM o una FM, un Butterworth por su orden y su
+  corte, la autocorrelación, y «y[n] = …, ¿es estable?». También la energía o la potencia de una señal y la convolución circular. Sin
+  leer todavía: serie de Fourier de una onda dicha con palabras, capacidad de Shannon, FIR por número de coeficientes.
+- Motor, series numéricas, respuestas equivocadas corregidas: Σ (1/4)ⁿ/(2n+1) daba arctan(−1/4) y es ln 3; Σ (−1/4)ⁿ/(2n+1) y Σ 1/(4ⁿ(2n+1)) también salían mal. Se casaba
+  el término con una serie conocida sin ajustar el punto y sin comprobarlo; ahora se compara siempre con la suma de los términos. Además, (1/3)^(2n) y 8ⁿ/9ⁿ se escriben como una
+  sola potencia (9/8 en vez de `1/(1 − exp(2·ln(1/3)))`), y la suma de dos series se hace por partes si las dos tienen forma exacta.
+- Documentación puesta al día: hecho, a medias y pendiente por laboratorio, en `docs/ux/ESTADO_APP_QML.md`, § 5.
+- El periodo de una secuencia: «sen(3πn/4)» decía 8/3, que es el de la función; ahora dice además que con n entera se repite cada 8 muestras, y «cos(3n)», que no es
+  periódica.
+- Matemáticas, respuesta equivocada corregida: en «20 l de aceite de 4 € con otros 10 l y sale a 5 €, ¿a cuánto está el segundo?» el 5 se tomaba por el precio del
+  segundo. También con concentraciones, que antes no se leían.
+- La segunda lectura con IA, también en Matemáticas: plantea la ecuación de los problemas que las reglas no entienden («suman 30 y Ana tiene 4 más que Juan») y
+  comprueba las que sí. Aquí el modelo escribe la ecuación, así que se revisa antes de resolverla: ningún número que no esté en el enunciado, ningún dato sin usar, y
+  dos planteamientos distintos que tienen que dar lo mismo.
+- Segunda lectura de los enunciados con la IA de este equipo (Ollama con `qwen3:4b`; si no está, nada cambia). En Física lee los que la app no entiende y comprueba
+  por su cuenta los que sí; en Circuitos, los que no entiende, y abre la calculadora rellena. El modelo solo elige de listas cerradas: ni calcula ni escribe
+  números. Lee dos veces y, si no coincide consigo mismo, calla. Lo medido y sus límites, en `docs/ux/LECTURA_CON_IA.md`. Se apaga en Ajustes › Enunciados.
+- Física, respuestas equivocadas corregidas: lo que se suelta desde un globo que sube se contestaba como si bajara a velocidad constante, y una canica que «rueda por
+  el suelo» se tomaba por un movimiento circular. También se leen «pierde 3 m/s cada segundo», «desde parado» y las vueltas «a la salida» de un transformador.
+- Enunciados que abren una calculadora ya rellena (`application/statement_tools.py`): LED y su resistencia, zéner, transistor con resistencia de base, divisor,
+  estrella y triángulo, 555, código de colores, regulador lineal, trifásica, valor eficaz, constante de tiempo, valor comercial, rectificador, resonancia y carga
+  de máxima potencia. Se ofrecen en el buscador, en Física, en Matemáticas y en Circuitos («esto lo resuelve…»); si sobra o falta una cantidad, no. Son unas 40
+  frases comprobadas a mano (`tests/test_statement_tools.py`), sin exámenes oficiales. También transformador con carga, R4 de un puente en equilibrio, ganancia
+  de un operacional, motor por su potencia y factor de potencia, condensador para corregirlo, reactancia, filtro, ADC, decibelios, PWM, Schmitt y térmica. El zéner admite no llevar carga, y un dato que falta se dice por su nombre.
+- Calculadoras: el transformador da también las dos corrientes; el puente de Wheatstone, la R4 que lo equilibra; la resonancia se calcula sin R; la potencia en
+  alterna admite P en vez de I y el factor de potencia en vez del ángulo; el transistor admite una fuente propia para la base; y los dBm, dBV… se escriben con
+  su unidad (salían como «dB»).
+- Circuitos contados con palabras: bombillas, planchas, faros o estufas dados por su potencia, por su resistencia V²/P (`tests/test_circuit_told_appliances.py`).
+  Si no se sabe para qué tensión son, se rechaza. «¿Qué carga recibe la máxima potencia?» se contestaba con la corriente de la resistencia dada: ahora no.
+- Al abrir una calculadora desde el buscador, la página se quedaba arriba y no se veía: ahora baja hasta ella (`Reacher.qml`).
+- Matemáticas, comparado con sympy y mpmath en funciones y matrices al azar (`tests/test_math_against_sympy.py`): derivadas, integrales, límites, ecuaciones,
+  inecuaciones, ecuaciones diferenciales, series y matrices coinciden siempre que la app da resultado. Lo que falló y se ha corregido, en primitivas: las sumas
+  en que cada término pide un método distinto y las de raíces de lo mismo (`1/(√x + ∛x)`, `√((1+x)/(3−x))`) se rechazaban; `x·arcsen x`, `x²/√(1−x²)` y
+  parecidas llevaban un arcotangente que da un salto en el 0; y se decía «Discrepa» de primitivas buenas si la función solo existe en un trozo pequeño.
+  `e^A` sale con decimales cuando los autovalores no tienen forma exacta.
+- Matemáticas, enunciados: el límite se puede decir en cualquier orden («límite cuando x tiende a 0 de sen(x)/x», «¿hacia qué tiende (2n+1)/(n+3)?»); leyes de
+  probabilidad por su nombre (`math_phrases_named_laws.py`: t de Student, χ², F, hipergeométrica, gamma, beta, Weibull, Rayleigh, Z…), con probabilidad,
+  cuantil o «k tal que», comprobadas con scipy (`tests/test_math_named_laws.py`). Con dos preguntas se contestan las dos: antes se callaba la segunda.
+- Matemáticas, dos variables (`dos_variables.py`, `math_phrases_two_variables.py`): las dos rectas de regresión, estimar x o y con aviso si se sale de los datos,
+  tablas con frecuencias, a partir de medias, desviaciones y r, o a partir de las dos rectas; y ajustes de parábola, exponencial, potencial y logarítmica.
+  Se piden con palabras. Comparado con scipy y numpy en datos al azar (`tests/test_math_two_variables.py`); no se ha pasado ningún examen oficial.
+- Física: el rechazo de velocidades mayores que la de la luz impedía un problema del MIT resuelto a propósito sin relatividad; con
+  `convenciones={"velocidades": "clasicas"}` la cuenta se hace y se avisa.
+- Matemáticas, tablas y muestras (`datos_agrupados.py`, `math_phrases_grouped_data.py`): media, mediana, moda, cuartiles y percentiles de datos en intervalos, con su
+  histograma; tipificar y comparar notas; sumar o multiplicar todos los datos; estimadores, encuestas y tablas «xi, fi» dichas con palabras. «Desviación media» daba
+  la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
+- Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
+  se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
+- Circuitos, transitorio con pulsos y dispositivos que guardan carga (diodos con `TT`/`CJO`, bipolares, MOS, JFET): casi siempre se rechazaba, y en algún caso
+  salía mal sin avisar (un diodo que tarda en cortar, un JFET con más de 1 V de error). `mna/rapido_uniones.py` lo integra de otra forma: conserva la carga en cada
+  esquina de la fuente y elige por dentro pasos tan pequeños como haga falta. La simulación lo usa sola. Comparado con ngspice 42 en más de 200 circuitos al azar
+  de unas pocas formas (diodos, dos bipolares, inversores MOS, dos JFET, rectificador, elevador, emisor común); valores guardados en
+  `tests/test_circuits_uniones_ngspice.py`. El motor exacto sigue rechazando la mayoría de los de diodos, bipolares y MOS.
+- Circuitos, osciladores y circuitos que conmutan solos: el astable de dos transistores no se simulaba (acababa en un mensaje en inglés, o se dibujaban 30 µs de
+  un periodo de 0,7 ms). El integrador se quedaba en el equilibrio inestable con pasos largos; ahora detecta que hay un modo que crece y acorta el paso. «Desde
+  reposo» supone descargadas también las uniones, como `uic` en SPICE. Al transistor sin capacidades se le pone una despreciable. La ventana propuesta enseña
+  varios periodos, y los flancos cortos llevan puntos suficientes para que se vean sus picos. Al comparar las dos corridas, un salto puede caer medio paso antes o
+  después. Contra ngspice 42: astable, anillo de tres inversores y Colpitts; monoestable, biestable y Schmitt solo se ha visto que salen y tienen sentido.
+- Matemáticas, complejos: `√3i` se leía como √(3i), que es otro número; la forma exponencial, el módulo y cualquier forma desconocida devolvían el número tal
+  cual, sin decirlo; y √8 sale ya como 2·√2. Con «ln» y «log» en la misma cuenta, «log» es el decimal.
+- Matemáticas, frases que no se leían: diámetro de cilindros y conos, «un cilindro de 100 cm³…», «IVA de 200 €», razón y suma de una lista, media de n valores de
+  una normal, a qué interés o en cuántos años, partes sumadas («3/4 de 60 más la mitad de 30»), la hipotenusa sin decir «triángulo», porcentajes de una clase y
+  «¿es primo?» (`tests/test_math_phrases_forms_and_leftovers.py`, resultados hechos a mano).
+- Física: «un transformador de 1000 y 50 espiras a 230 V» contestaba 230 V con un problema de condensadores (son 11,5 V); una lectura al revés que devuelve el
+  mismo dato que se le da ya no se enseña. Curva con peralte sin rozamiento, energía de un disco que gira, vueltas por minuto de una rueda, resistencia
+  equivalente sin tensión, foco que emite en todas direcciones, «grados» como °C cuando se habla de calor (`tests/test_physics_phrases_short_forms.py`, a mano).
+- Circuitos, «Simular y medir»: transitorio con op-amps de verdad (`circuit_opamp_swing.py`): topes, velocidad máxima, ancho de banda y offset de la hoja, editables.
+  Entra solo cuando con el ideal no hay solución: un Schmitt daba una recta de ±20 V y un astable o un Wien, 0 V, sin avisar. Tres ejemplos dibujados (Schmitt, astable,
+  Wien). «Resolver» y los demás análisis avisan de que ahí los números del ideal no se verían. A un oscilador se le miden frecuencia, ciclo útil y armónicos.
+  Corregido: el punto de trabajo fallaba con un op-amp o una fuente dependiente y una fuente `SIN(…)`/`PULSE(…)`. Si el paso no basta se prueba uno más corto antes de
+  pasar al motor exacto (un Wien, de 55 a 9 s). Contrastado con el mismo macromodelo en ngspice 42 en circuitos al azar de diez formas; eso comprueba la integración,
+  no que el macromodelo sea un integrado concreto. No entran la corriente de entrada, el límite de corriente de salida ni la salida lenta de saturación.
+- Circuitos, «Desde el enunciado»: se leen circuitos contados con palabras, sin escribir conexiones (`circuit_told.py`): serie, paralelo y sus mezclas, divisores,
+  resistencia interna, RC/RL/RLC, alterna, LED con caída fija, inversor y no inversor. Antes, doce frases corrientes de prueba daban las doce error. Si sobra un número,
+  falta una pieza, hay dos fuentes o la unión tiene dos lecturas, no se lee y se dice por qué. Las conexiones del ejemplo ya no se aplican a otro enunciado.
+  Comprobado con frases hechas a mano y 60 redes al azar con cuenta aparte (`tests/test_circuit_told.py`); no con exámenes oficiales.
+- Física, respuestas falsas corregidas: una red mixta salía como toda en paralelo («4 Ω en serie con el paralelo de 6 Ω y 12 Ω» a 24 V daba 12 A y son 3 A); nombrar otra vez
+  una resistencia («la de 20 Ω») añadía otra; un condensador que se descarga se calculaba cargándose; la tensión o la corriente de una sola pieza se tomaba por la de la
+  fuente. Ahora la unión se comprueba (`physics_networks.py`) y lo que es un circuito se ofrece abrir en Circuitos (`tests/test_physics_networks.py`, a mano).
+- Buscador general (Ctrl K): un problema o una cuenta escritos ahí se reconocen y se abren ya resueltos en Física, Matemáticas o Circuitos (`statement_where.py`). Solo sale lo
+  que se ha leído entero, y lo que se llama como lo escrito va delante (`tests/test_qml_palette.py`). También una función lógica (`F = A·B + A'·C`, `Σm(1,3,5)`),
+  un sistema `y[n] = …` o `H(z) = …`, una convolución o correlación, una DFT, una transformada de Fourier y `G(s) = …`, cada una en su laboratorio (`statement_labs.py`).
+- Matemáticas y Física, cuando no entienden lo escrito porque es de otro laboratorio, dicen cuál es y lo abren allí.
+- Física: «2 horas y media» se leía como 2 horas, «1:30 h» como 30 horas, y al volumen de una esfera se contestaba con su capacidad eléctrica; corregido
+  (`whole_amounts`, `tests/test_statement_whole_amounts.py`). Se encontró comparando lo que contestan Física y Matemáticas a los mismos enunciados.
+- Matemáticas: cajas y litros, hipotenusa contada, horas de salida y llegada, y millas, pies, pulgadas, nudos, libras, atm, mmHg, bar, kWh, CV y kelvin
+  (`tests/test_math_phrases_boxes_and_timetables.py`, a mano).
+- Física, dos respuestas falsas: a «la Luna da una vuelta a 384 000 km» le faltaba el 2π, y «20 oscilaciones en 10 segundos» daba 0,1 Hz en vez de 2. Un satélite
+  con altura y periodo dados decía que los datos se contradecían (chocaban con la masa supuesta de la Tierra).
+- Física entiende además: la presión que hace un peso sobre varios apoyos (tema nuevo `presion_de_un_peso`), el gasto al mes de un aparato, millas náuticas, nudos y
+  pulgadas, preguntas de una palabra («¿Potencia?»), señales de radio, y otras (`tests/test_physics_everyday_measures.py`, 28 casos a mano; sin exámenes oficiales).
+  Un tramo con dos velocidades y dos masas que hay que sumar siguen sin leerse.
+- Matemáticas, preguntas que hacían caer al lector («las agujas del reloj a las 3», «combinaciones con repetición de 5 en grupos de 3» y otras cuatro formas): corregidas.
+  `tests/test_math_phrases_never_fall.py` inventa frases con la forma de cada una de las 524 reglas y comprueba que ninguna revienta; no prueba que la respuesta sea buena.
+- Matemáticas entiende notas medias y ponderadas, la nota que falta, velocidad media de dos tramos, repartos, recetas, mapas, sombras, «al menos un día de tres»,
+  dónde se cortan dos rectas, para qué valores se cumple una desigualdad, una razón trigonométrica a partir de otra y cuentas dichas con «más» o «entre»
+  (`math_phrases_marks_and_shares.py`, `math_phrases_cuts_and_ratios.py`, `math_phrases_proportions.py`; comprobado a mano).
+- Circuitos contados con palabras: ramas en paralelo («la primera tiene 4 Ω y 8 Ω en serie y la segunda 12 Ω»), pilas iguales en serie «la corriente total es de 4 A», «dos de ellas en paralelo
+  y la tercera en serie» y «en paralelo con R2 se conecta una carga». Dos lecturas falsas corregidas: una reactancia o impedancia en ohmios se tomaba por resistencia, y la
+  penúltima frase salía como las tres en paralelo.
+- Circuitos, en alterna, también comparado con ngspice: la capacidad de un bipolar con `VAF` o `IKF` salía hasta 4 veces la buena; `XTF` ya se admite; el motor
+  rápido no contaba los solapes ni las uniones del MOS; y con dos dispositivos en paralelo se podían cruzar sus datos.
+- Circuitos, lectura de SPICE: se perdían `VJE`, `MJE`, `VJC` y `MJC` del bipolar; `CBD` y `CBS` de un MOS de nivel 2 se tomaban por metro cuadrado;
+  `AC 1 SIN(…)` leía «SIN(0» como fase; una fuente solo con `AC 1` metía 1 V de continua en el punto de trabajo (en SPICE, 0) y una solo con `SIN(2 …)` o
+  `PULSE(3 …)`, 0 en vez de lo que vale al empezar. Al exportar un MOS se escriben sus capacidades de modo que se lean igual.
+- Circuitos, fallos del motor corregidos: (1) la sensibilidad de un MOS de nivel 2, o de uno con drenador y fuente cambiados, salía mal sin avisar, a veces con el signo al revés; (2) la de un diodo con `ISR` en inversa se dejaba un término; (3) la simulación rápida del diodo se dejaba ese mismo término; (4) el MOS de nivel 2 con `NFS` se paraba con un error muy por debajo del umbral.
+- Circuitos: la sensibilidad de continua ya admite Gummel-Poon, EKV y los JFET que salen de un modelo SPICE; antes se rechazaban. Comprobado volviendo a resolver el circuito con el valor un poco movido (`tests/test_circuits_sensibilidad_transistores.py`).
+- Las dos «μ»: la letra griega y el signo de micro son caracteres distintos y casi ningún lector del motor aceptaba los dos. Ahora valen igual en unidades de física, componentes de circuitos, SPICE, KiCad, digital y corrector. Corregido de paso: en las expresiones de SPICE, `10µ` valía 10 en vez de 0,00001.
+- Física, respuestas equivocadas corregidas: un choque con el otro coche en reposo o de frente usaba la misma velocidad para los dos, y un suelo «con μ = 0,3» se resolvía sin rozamiento. El flujo por una espira admite ya el campo perpendicular (0°), y «UA» se lee como unidad astronómica (se tomaba por microamperio).
+- Física, preguntas cortas: energía que equivale a una masa, tiempo en la nave y en la Tierra (en años), bala que atraviesa una tabla, calor de un hornillo, planeta a tantas UA, barco que flota, alcanzar al que salió antes (tema nuevo), vientres de una cuerda. Comprobado con cuentas hechas a mano, no con exámenes oficiales (`tests/test_physics_preguntas_cortas.py`, `tests/test_las_dos_mus.py`).
+- Matemáticas: «ordena de menor a mayor 1/2, 2/3, 3/5» contestaba que los tres eran equivalentes (los tomaba por funciones que crecen); ahora los ordena. «Halla a20» da ese término. Se leen problemas cortos de clase que antes no: un porcentaje de otro, última cifra de una potencia, bolsas iguales, hora a la que vuelven a coincidir, valla de área máxima, pelota que rebota, sectores y arcos, ortoedros. Comprobado con cuentas hechas a mano (`tests/test_math_problemas_de_clase.py`).
+- Matemáticas: corregida una familia de respuestas equivocadas: en «volumen de una esfera de 3 cm de radio» (y cilindros, conos, cubos, pirámides, hexágonos, circunferencias) el 3 se tomaba como volumen.
+  `raiz(x)` sin índice ya es la raíz cuadrada (daba error). Se leen además compras y cambio, entradas de dos precios, la parte de un total, baldosas, litros de una piscina, mapas a escala, la nota que
+  falta, matrículas, horas y minutos y «desarrolla… en serie de Taylor» (`math_phrases_two_prices.py`, `math_phrases_daily_measures.py`). Comprobado solo con cuentas a mano, sin examen oficial.
+- Física: la respuesta sale en la unidad que se pide («¿… en km/h?», «¿cuántos litros…?»), con la del desarrollo debajo (`physics_asked_unit.py`). Corregido el conversor de unidades: 1 rev/s se convertía en
+  1 rad/s y 60 rpm en 6,28 Hz; un hercio y un radián por segundo ya no se convierten entre sí. Corregidas además «50 personas de 70000 g» (se contaba una), «300 vueltas completas en 1 minuto» y el prisma metido en
+  agua, que se resolvía como si tuviera una sola cara.
+- Física: corregidas tres respuestas equivocadas. Una tubería que «se estrecha a 2 cm» daba la velocidad del otro lado; «300 vueltas en 1 minuto» se tomaba como una sola vuelta; y una lente
+  divergente sin la palabra «focal» se resolvía como convergente si se daba el tamaño del objeto. Doce temas nuevos (202): lupa, dos condensadores, tirar con la cuerda inclinada, primer principio, hielo que acaba en
+  agua, franjas de dos rendijas, tubos abiertos y cerrados, mover una carga, átomos de un elemento y peso de un volumen. La prensa admite radios y diámetros, el frigorífico la potencia, y se entiende hablar en primera
+  persona («lanzo», «dejo caer», «tiro de»). Comprobado con cuentas hechas aparte (`tests/test_physics_frenos_lupas_y_calor.py`), sin examen oficial.
+- Matemáticas: la coma decimal se entiende también en listas de probabilidades («B(10, 0,3)», «P(1)=0,2, P(2)=0,5»). Corregida la media (y mediana, moda, varianza, cuartiles) de unos datos con decimales a la española: «media de 12,5; 13; 14,5; 12» se hacía con 12, 5, 13, 14, 5 y 12.
+  Nuevo lector de problemas que dan primero los datos y luego preguntan (`math_phrases_told_first.py`): resumir unas notas, combinar ropa o menús, quitar o añadir un dato a una media, edades, vaciar un depósito,
+  células que se dividen, y «dado f(x)…, halla el vértice y los cortes».
+- Matemáticas: corregido un disparate, «derivada segunda de x⁴ en x = 2» daba un producto de letras (las de la palabra «segunda»). Ahora se calcula, y en general una palabra que no se entiende dentro de
+  una fórmula hace que no se conteste. Divergencia, rotacional, laplaciano, hessiana, jacobiana y derivadas parciales, también con su valor en un punto.
+- Matemáticas, ahorros y préstamos en cualquier orden (`math_phrases_savings_and_loans.py`): cuánto se obtiene, cuánto hay que poner, a qué interés, cuándo se duplica y la cuota de un préstamo. Si no se
+  dice si el interés es simple o compuesto, no se contesta. Además, «f(x,y) = …» ya se entiende en los puntos críticos (antes daba error), y «descompón x²−4 en factores».
+- Matemáticas, sorteos y contrastes contados con palabras (`math_phrases_draws_and_tests.py`): elegir varios de un grupo de dos clases, varias cartas de una baraja, varios que aciertan cada uno con su
+  probabilidad, si una moneda o un dado están trucados, si la media ha cambiado, la nota del 10 % mejor, la media de una muestra, la función de distribución de una densidad y una tabla de contingencia.
+  Corregido: «se sacan 5 cartas de una baraja francesa, ¿al menos un as?» se leía como una sola carta y daba 0; y «rey» no existía en la baraja de 52.
+- Física, muestra radiactiva con las dos masas en unidades distintas («de 800 g a 0,1 kg»): se comparaban los números sin mirar la unidad.
+- Matemáticas y Física: el enunciado se limpia antes de leerlo (`statement_text.py`). Con «Ejercicio 3.» o «(2 puntos)», dos espacios seguidos, sin «¿?» o con la pregunta
+  antes que los datos, algunos problemas daban otro resultado, porque el 3 o el 2 se tomaban por datos («semivida 8 días, ¿qué porcentaje queda a los 24?» sin «¿?»: 5 % en vez de 12,5 %).
+  Comprobado cambiando así los enunciados de las propias pruebas: en Física, de 56 respuestas distintas a 2 (`tests/test_statement_text.py` guarda una muestra).
+- Circuitos, Resolver, comparado con un nodal propio (numpy) y con la exponencial de la matriz de estado (scipy) en circuitos sorteados
+  (`tests/test_circuit_desk_against_own_nodal.py`, `tests/test_circuit_requests.py`). Los valores que daba eran buenos; fallaba esto:
+  - `IC=5m` se leía como 5 metros: la bobina arrancaba con 5 A en vez de 5 mA. Ahora es un número de SPICE; también se admite coma y espacios en la ficha de la pieza.
+  - Dos bobinas en paralelo (o en malla) dejaban sin respuesta todo lo de continua. La corriente se reparte ahora por conservación del flujo
+    (`bobinas_en_continua.py`) y coincide con el límite del transitorio.
+  - Un condensador o una bobina que no ven ninguna resistencia daban un error interno («Fraction(1, 0)», «τ = 0»): ahora se contesta la recta o la constante, con su gráfica,
+    y se avisa si el circuito obliga a un salto en t = 0.
+  - Dos bobinas dibujadas desde la masa («L1 0 2») hacían fallar la comprobación de la reducción.
+  - Fórmulas buenas con constantes de tiempo muy separadas se rechazaban por el error del cálculo de contraste; ahora ese cálculo se afina. El umbral (0,1 %) no cambia.
+  - «Serie-paralelo» se ofrecía aunque las resistencias no cerraran camino; `H(1,1)` y similares, también; y las continuas con la fuente en cortocircuito por una bobina.
+  - Los pedidos a medias dicen qué falta con un ejemplo del propio circuito (`revision_pedido.py`) en vez de «list index out of range» o «SINGULAR». Valen
+    `V(gnd)`, `V(2)@50`, `Zin(V1)@1kHz` y mayúsculas distintas. Fracciones de veinte cifras se escriben en decimal, y el transitorio con diodos sale como fórmula.
+- Circuitos, Simular y Transformar, con los mismos casos (`tests/test_circuit_inductor_loops.py`, soluciones de libro): con bobinas en paralelo el transitorio
+  desde el punto de trabajo, la continua y el Thévenin se negaban; ahora se calculan. La ventana de tiempo se propone también cuando la continua no tiene
+  solución única (condensadores en serie, bobinas en malla). Una cuadrada en un circuito que oscila tardaba más de un minuto y acababa sin respuesta: se
+  proponen otra frecuencia y dos periodos. Una bobina en los bornes de una fuente se explica. Los casos sin R y muy rígidos aún tardan decenas de segundos.
+- Matemáticas, probabilidad: tres leyes más en el motor, lognormal, de Pareto y triangular (`leyes_lognormal_pareto_triangular.py`), que coinciden con scipy en
+  700 sorteos (90 quedan en `tests/test_math_named_laws.py`). La lognormal se puede dar con μ y σ de ln X o con la media y la desviación de X. En todas las
+  leyes, el paso de la cola derecha decía «P(4 < X) = F(x)»: ahora dice «P(X > 4) = 1 − F(4)». El número estaba bien.
+- Matemáticas, estadística: contrastes que comparan grupos (`contraste_de_grupos.py`): dos medias (σ conocidas, varianzas iguales o Welch), datos
+  emparejados, dos varianzas, dos proporciones y ANOVA de un factor. Coinciden con scipy en 100 sorteos (`tests/test_math_comparing_groups.py`). Se piden con sus datos
+  o con una frase («¿hay diferencia entre […] y […]?»). A la vista, también, seis intervalos de confianza que el motor ya sabía y no salían en la lista.
+- Gráficas de la app: las marcas de los ejes van en números redondos (antes, el rango partido en cuatro: «161,8») y no se montan unas con otras en pantallas estrechas; en los ejes logarítmicos, por décadas.
+- Control, «Variables de estado»: tarjeta «Otras formas de escribirlo» (canónicas, modal o de Jordan, las cuatro partes de Kalman si algo no se controla o no
+  se ve, y la prueba de Lyapunov), sistema muestreado con periodo a elegir, y «Al documento…», que faltaba.
+- Simular y medir, comparado con un cálculo nodal aparte en numpy en redes lineales al azar (`tests/test_circuits_against_numpy.py`): punto de trabajo, Bode y
+  transitorio coinciden siempre que la app da resultado. Lo que se negaba a calcular y ya hace: arrancar con condensadores en paralelo, en bucle con una fuente
+  o bobinas en serie (`arranque_coherente.py`: reparte la carga o el flujo y lo cuenta), circuitos que oscilan mucho antes de calmarse, y un diodo que acaba
+  cortado (proponía una ventana de meses). Los bucles de fuentes, los nudos al aire y las sondas en cero se explican en español.
+- Motor de control, comparado con numpy y scipy en 60 lazos al azar (`tests/test_control_against_numpy.py`). Errores corregidos: los polos repetidos salían
+  como un corro de números complejos y tumbaban la discretización por polos y ceros y los puntos de ruptura; salían rupturas en polos cancelados y en polos
+  dobles; `5/s²` daba cientos de cruces; sobreimpulso 0 % si la salida se asienta en negativo; con varios cruces, el margen de fase era el del primero y no
+  el más justo, y el de retardo igual.
+- `operating_point.py` y `step_fit.py` pasan a `control_models/`: usan coma flotante y `control/` no la admite.
+- Motor de control, dos errores corregidos: la descomposición de Kalman (y `hidden_modes`) fallaba o daba otro polinomio si los subespacios no estaban
+  alineados con los ejes; la forma modal salía mal si a una pareja de polos complejos le seguía otro polo.
+- Simular y medir, circuitos con op-amps: interruptor «Con un op-amp de verdad» (741, TL081, LM358, OPA277 o tus datos). En el punto de trabajo: si la salida
+  llega a su tope, el error por offset y corrientes de entrada en el peor caso, y entre qué valores puede ir cada fuente. En frecuencia: la curva real sobre
+  la ideal y hasta dónde se parecen. Avisa si manda la realimentación positiva. «Barrido AC vacío» ya se dice en palabras.
+- Gráficas: en pantallas estrechas, los rótulos de un eje de frecuencia con muchas décadas ya no se pisan.
+- Simular y medir, Monte Carlo: cada muestra frente al valor de la pieza que se elija, con su correlación, y entre qué porcentajes puede estar de verdad lo que cumple (intervalo de Wilson).
+- Control, «Linealizar» (`control_models/operating_point.py`, `application/control_linearize.py`): se escriben las ecuaciones de un sistema no lineal como en clase (`θ'' = −(g/L)·sen θ + u`, también sin despejar) y un dato del punto de trabajo; salen los equilibrios, las derivadas con letras, A, B, C, D, G(s) y la comparación con el sistema de verdad. Pasa a «Variables de estado» y a «El lazo». Una sola entrada. Contrastado (parcial) con un problema resuelto de la UNQ y una práctica de la UVa.
+- Control, «De una medida» (`control_models/step_fit.py`, `application/control_identify.py`): se pega o se abre la tabla de un ensayo de escalón y sale la función de transferencia que mejor la sigue (primer orden, dos polos o segundo orden que oscila, con retardo o sin él), con el error de cada valor, las formas comparadas, lo que sobra, un primer ajuste de Ziegler-Nichols y el paso a «El lazo».
+- Motor de Control: `first_order_fit` daba mal la constante de tiempo y el retardo cuando había retardo y no se decía el valor final (con datos exactos de τ = 3 y L = 1 daba 4,86 y 0,03): contaba como subida lo de antes del retardo. Corregido.
+- Física: «quedan 1000 núcleos tras 2 semividas, ¿cuántos había?» tomaba los 1000 como iniciales, y un globo con su tela daba su propio peso como lo que levanta. Corregido, con dos temas nuevos: globo con tela y cesta, y presión total dentro de un líquido (contando el aire).
+- Simular y medir, barrido en continua: «En qué zona está cada pieza» (`circuits/estados_barrido.py`): entre qué valores de la entrada está cada diodo y transistor cortado, en óhmica, en saturación, etc. Coincide con el intervalo del examen oficial UMA-03.
+- Motor: el barrido en continua de una puerta CMOS fallaba entero si un punto caía donde los dos transistores ideales saturan a la vez. Ahora ese punto se reintenta de otras dos maneras y, si no tiene solución única, se salta y se dice.
+- Simular y medir: en una puerta se miran de entrada su entrada y su salida, no la alimentación; el redondeo ya no sale como «100 pV»; las tablas que siguen hacia el lado llevan una rayita que lo indica.
+- Simular y medir: «Tabla de verdad» en circuitos con diodos y transistores (`application/circuit_gate.py`): resuelve cada combinación de entradas, dice qué puerta es y su expresión mínima, y qué tensión sale con un 0 y con un 1. Tres circuitos típicos nuevos: AND de diodos, inversor con transistor y NAND CMOS.
+- Transformar: un circuito solo con transistores MOS y continua no tenía ningún modo que ofrecer; ahora se resuelve en «Continua».
+- Pantallas de 390 px: calendario, biblioteca, ejercicios, plan del día, proyectos, asignaturas, cuaderno de errores, informes y barridos se salían por la derecha. Los selectores (`AcSegmented`, `room`) se encogen al ancho que hay.
+- Asignaturas, Notas: lo que hace falta en lo que queda para el aprobado, el notable, el sobresaliente y el diez, y «¿Y si saco…?», que hace la cuenta con notas supuestas sin guardarlas y avisa de las notas mínimas.
+- Simular y medir, barrido DC: con transistores bipolares se puede poner encima la salida del modelo de clase, con sus tramos escritos como rectas, los niveles lógicos (V_OH, V_OL, V_IL, V_IH), los márgenes de ruido, el consumo con cada nivel y, si se pide, a cuántas puertas iguales puede alimentar. Contrastado con los valores publicados de tres exámenes de la UMA (`tests/test_circuit_class_model.py`).
+- Transformar: «Modelo de clase» para circuitos con transistores bipolares y diodos (`application/circuit_class_model.py`): V_BE, V_CE,sat y β; busca el estado de cada pieza o comprueba el que se suponga, y dice qué condición falla. Motor: `tramos_bjt.prueba_estado`. La fuente mandada por corriente (F) se escribe con su signo y con el nombre de la fuente que la manda en el circuito que queda.
+- Energía y tecnología: «Elegir un cable» (`CableBench.qml`, `application/cable_sizing.py`): la sección que necesita una línea de baja tensión por caída, calentamiento y cortocircuito, con las tablas de la ITC-BT-07 y los límites del Reglamento que el motor ya tenía y no se veían en ninguna pantalla. `circuits/linea.py` gana `potencia`, `conductividad` (tabla 3 de la GUÍA-BT-ANEXO 2) y `temperatura_conductor`.
+- Señales: «Ejercicios de señales» (`SignalsDrill.qml`, `application/signals_drill.py`, `signals_drill_forms.py`), con la hoja de Matemáticas y Física: once temas y tres dificultades, pistas, solución por pasos y aviso del despiste. Los fallos van al cuaderno de errores y se pueden generar desde «Ejercicios» de la asignatura.
+- Sistemas discretos: con retardos de varias muestras, la frecuencia donde la respuesta es 0 o infinita estaba mal (x[n] + x[n−4] decía F = 0,5; es 1/8). Corregido en `system_analysis.Frequency.extremes`.
+- Motor de Señales: el corrector `grade_exercise` daba por buena cualquier respuesta parecida a 0 si la solución era pequeña. La tolerancia es ya siempre relativa.
+- Control: apartado «Variables de estado» (`StateBench.qml`, `application/control_states.py`, `control/state_study.py`). Se escriben A, B, C y D o G(s) y se dice si es controlable y observable, la realimentación que lleva los polos a donde se pida, con o sin integral, el LQR, el observador, el desarrollo y cómo responde. En el motor, `place_poles`, `ackermann_gain` y `observer_gain` admiten ya parejas de polos complejos; solo admitían reales.
+- Física: «Corrige tu desarrollo» (`PhysCorrect.qml`, `application/physics_correct.py`). Se resuelve el problema a mano, se escribe una igualdad por línea y se dice cuál está bien, cuál no y por qué, con pistas de lo que toca, cada vez más claras.
+- Corregido en ese corrector, que venía de la ventana antigua: con los nombres y símbolos que enseña la app solo entendía 566 de 2276 resultados correctos y marcaba 84 como errores; ahora entiende más del 99 % de los que se prueban y quedan 3 o 4 mal marcados. No leía «sen», «tg» ni «cos(30)» en grados. Avisa también si el número es bueno pero la cuenta escrita da otro, y si se ha cambiado el seno por el coseno.
+- Todo el motor está en la app, cada cálculo en su laboratorio, en «Más cálculos» (`MoreTools.qml`, `application/engine_run.py`): 12 343 funciones, objetos y acciones públicas, también las que no tenían pantalla, y el cálculo de la capa de servicios que solo usaba la ventana antigua (el de señales, contadores digitales, el tutor de circuitos, ejercicios aeroespaciales, la nota final de CCE y AC). En Matemáticas, Física, Lógica digital y Aeroespacial es un apartado más; en las otras 20 pantallas de laboratorio está al pie, plegado. El formulario se hace solo con lo que pide la función. Lo que devuelve una (un circuito, una función de transferencia…) se guarda y se usa en otra, aunque sea de otro laboratorio. Se busca también con Ctrl K. Es lo que contesta el motor, sin otra comprobación, y así lo pone; 2 881 traen un ejemplo hecho y las demás esperan los datos.
+- Física, 3 temas más: el globo que levanta peso, los litros por minuto que salen de un tubo y la gravedad de un planeta comparado con la Tierra. A «un globo de 500 m³ con aire caliente de 0,9 kg/m³, ¿qué masa puede levantar?» se contestaba 450 kg, la masa del aire de dentro; son 150.
+- Matemáticas: en un triángulo o una progresión, lo que se pregunta (el área, el tercer lado, la suma, el término 20) sale lo primero. Se entienden también cuánto se tarda entre dos horas, «2 horas y media» en segundos, un número y su inverso, si una función es par o impar y en cuántos años se duplica un capital.
+- Física, 8 temas más: la resistencia que calienta agua, si algo flota o se hunde, la intensidad que llega de una fuente, el péndulo cónico, la rueda que acelera o frena, dos que se empujan (o un arma que retrocede) y los choques en los que se sabe cómo sale uno. También cuántos núcleos quedan tras varias semividas y la fuerza entre la Tierra y la Luna.
+- Física: «un disco gira a 1200 rpm y se para en 20 s, ¿cuántas vueltas da?» daba 400, como si no frenara; son 200.
+- Matemáticas: `[[1,2],[3,4]]*[[0,1],[1,0]]` (y su suma y su resta) se leía como una sola matriz de cuatro filas y daba su rango; ahora hace la cuenta. «Poisson de media 4, probabilidad de 2» ya da esa probabilidad. Se entienden también el coeficiente de una potencia en un desarrollo, los subconjuntos, la suma de múltiplos, los aciertos en varios intentos, los porcentajes de dos grupos que se pisan, «dy/dx si…» y dónde se cortan dos curvas. Si se pregunta si una matriz es ortogonal, invertible o definida positiva, eso sale lo primero.
+- Física, 8 temas más: ir a una velocidad y volver a otra, lo que gasta un coche en gasolina, el aire de una habitación, calorías y julios, central hidroeléctrica, algo que cuelga de dos cuerdas, la bala que atraviesa una tabla y la energía de una bobina. También «2 h 30 min» como un solo tiempo, la distancia de un rayo por el trueno, la energía de una placa solar en un mes y el muelle que se estira.
+- Corregido: al simplificar con letras positivas, como (x^a)^b o ln(ab) − ln(b), el resultado era correcto pero salía marcado como «Discrepa». Se había roto en esta misma rama.
+- Matemáticas, más formas de preguntar: «¿a qué distancia está el punto… de la recta/del plano…?», «¿dónde es continua…?», «¿qué números son divisores de 36?», «expresa 75° en radianes», «dos ases seguidos», escalas de mapas, litros que caben en una piscina y para qué valores de k un sistema tiene infinitas soluciones.
+- Corregido: en los problemas de edades, si se preguntaba por alguien de quien no se ha dicho la edad («la edad del abuelo»), se contestaba con la del padre. Vuelve a no contestar.
+- Corregido en Física: el agua que pasa de una tubería de 4 cm a otra de 2 cm. Con «si iba a 2 m/s, ¿a qué velocidad va ahora?» contestaba 0,5 m/s; son 8 m/s.
+- En Física ya no se propone una calculadora en la que no cabe ningún dato del enunciado: se enseñaba resuelta entera con los datos del ejemplo.
+- Física, 8 temas más: alcanzar al que va delante, un cuerpo que se parte en dos, el empuje de un cohete, el trabajo que cambia la velocidad, algo apoyado en una mesa, dos fuerzas perpendiculares, el arco y la flecha y la luz de un salto en el hidrógeno. Y se entienden más frases de clase: la bala que se queda en el bloque, el muelle que se alarga con un peso, el peso a 400 km de altura, la masa de la Tierra a partir de g, el flujo que pasa «de 0,2 Wb a 0», la prensa hidráulica, «10 iguales» en decibelios, el columpio y la actividad medida dos veces.
+- Corregido en Física, cuatro respuestas equivocadas: el tiempo que pasa en una nave a 0,8c cuando los 10 años se miden en la Tierra (daba 16,7; son 6); la potencia para subir una cuesta del 10 %, que se calculaba como subir en vertical (196 kW; son 19,5 kW, sin rozamiento); la onda de una cuerda de guitarra, que tomaba su longitud como la longitud de onda (daba la mitad); y «cuánta masa da 1 kWh», que repetía el dato. El iceberg se cuenta ya en agua de mar.
+- Física, 12 temas más: momento de una fuerza, balancín, energía de lo que gira, patinador que cierra los brazos, subir una cuesta, autonomía de una batería, el eco, lo que guarda y dura una batería en mAh, caer a velocidad constante, dioptrías, gafas para ver de lejos y moléculas de una masa. También la velocidad de escape de la Luna y de Marte, «choca contra otra igual» y lo que tarda la luz del Sol.
+- Corregido: «un producto cuesta 121 € con IVA del 21 %, ¿cuánto cuesta sin IVA?» sumaba el IVA otra vez (146,41 €); ahora da 100 €. Se mira primero qué precio se da y cuál se pide (`math_phrases_vat.py`).
+- Matemáticas entiende porcentajes hacia atrás («rebajados un 20 % cuestan 40 €, ¿cuánto costaban?»), el total del que se sabe una parte, chicos y chicas en tantos por ciento, los ángulos de un polígono, el tercer ángulo de un triángulo, a qué hora alcanza un tren a otro, «¿son paralelas las rectas…?» y dos coches que se separan en ángulo recto.
+- Matemáticas resuelve cantidades que cambian a la vez (`ritmos_relacionados.py`, dentro de Derivar): un globo o una bola de nieve, la escalera que resbala, un depósito cónico o cilíndrico que se llena, la sombra de una farola, un cubo, un cuadrado y un círculo. Pasa litros y centímetros a la misma unidad. Si no se dice si crece o mengua, en qué momento o la forma del depósito, no se lo inventa.
+- Matemáticas entiende cuántos múltiplos hay entre dos números, que algo pase (o no) varios días seguidos, tirar una moneda o un dado hasta que sale, «1 + 1/2 + 1/4 + …», «Σ … hasta infinito», «vector perpendicular a dos», «dónde es creciente», «en qué intervalos es cóncava» y una matriz escrita entre paréntesis.
+- Corregido: la parte entera de un número no se calculaba y se escribía «⌊(37/10)», sin cerrar; ahora ⌊3,7⌋ da 3, igual que el techo y el signo. «Intervalos de concavidad» contestaba con dónde crece. «1 + 1/2 + 1/3 + …» enseñaba un error; ahora dice que no lo entiende.
+- Matemáticas entiende probabilidad de primeras lecciones: una clase con chicos y chicas, una carta de la que ya se sabe algo («rey sabiendo que es figura»), el espacio muestral de monedas y dados, qué suma de dados es más probable, la ruleta, palabras con las letras de otra, cuántas veces se espera un resultado, hijos, tests al azar y cajas con piezas estropeadas (`math_phrases_simple_chance.py`).
+- Matemáticas entiende «dos números suman 35 y se diferencian en 7», rectángulos por su perímetro, «un padre… su hijo», una media a la que se añade un dato y un capital a interés compuesto (`math_phrases_two_unknowns.py`). Si no se dice si el interés es simple o compuesto, no se elige.
+- Motor: con P(A) y P(B|A) ya sale P(A∩B), y «si A y B son independientes» cuenta como dato; antes las dos se rechazaban por falta de datos.
+- Física lee la ecuación de una onda ya escrita, «y(x,t) = 0,02·sen(4πt − 2πx)», con seno o coseno, factor 2π fuera, unidades dentro («x/28 cm») o dichas después («x e y en cm»), y saca amplitud, periodo, longitud de onda, velocidades, sentido y diferencias de fase (`leer_onda.py`). También se puede escribir en su casilla. Una estacionaria o una suma de ondas se rechaza diciéndolo.
+- Física lee vectores, «v = 2·10⁵ i m/s, B = 0,1 k T», y «en el sentido positivo del eje X»: da la fuerza con sus componentes, la aceleración, el radio, el periodo, lo que avanza la hélice y el campo eléctrico para que la carga siga recta.
+- Física: dónde poner una lente entre un objeto y una pantalla (las dos soluciones; antes tomaba la distancia a la pantalla como distancia a la lente), la aceleración en una órbita, «se reduce a la quinta parte» y «1/6 de la gravedad terrestre».
+- Física, 16 temas de situaciones corrientes (`formulas_de_situaciones_corrientes.py`): lo que gasta un aparato y lo que cuesta, un tren en un túnel, una pelota que bota, empujar o lanzar cuesta arriba, frenar por el rozamiento, un motor con rendimiento, cruzar un río, tres resistencias o varias iguales, varios condensadores iguales, el prisma en desviación mínima y la prensa que levanta un peso. Se leen contados con palabras.
+- En Física, en «de 10, 20 y 30 Ω» la unidad vale para los tres; «I-131» y «U-235» son nombres y no datos; y se leen fundir hielo a 0 °C, la masa de la Tierra con la vuelta de la Luna y la masa perdida en una fisión.
+- Se puede pegar un ejercicio entero con sus apartados a), b), c). En Física antes se mezclaban o se contestaba a uno solo; ahora salen los apartados y se resuelven uno a uno, cada uno con los datos comunes. En Matemáticas, si uno no se entiende ya no se esconden los demás, y se dice cuál falta (`statement_parts.py`).
+- Corregido: «Sea f(x) = x². Calcula la integral de f entre 0 y 1» integraba la letra f y daba 1/2; ahora da 1/3. Y «calcula la inversa de A», con A escrita antes, solo decía que tiene inversa; ahora la da, como el rango, los autovalores, la traspuesta o diagonalizarla.
+- Más áreas de examen: «encerrada con el eje OX», «por su gráfica», «las gráficas de f y g». Corregido: un área entre dos cortes con raíces escribía de más un tramo de anchura cero.
+- Los problemas de siempre, escritos como en clase: gallinas y conejos, dos grifos, trenes que se cruzan o se alcanzan, mezclas, la sombra de un árbol, un radio que se duplica, rebajas seguidas, cuántos términos hay que sumar y números de tres cifras. Si sobra un dato, no se propone nada.
+- Más problemas de clase: el precio antes de la rebaja, pisos con sótanos, sumar y restar horas, chicos y chicas en tanto por ciento, edades de padre e hijo, un móvil con aceleración, primos entre dos números.
+- Redondear y truncar a unos decimales o a unas cifras significativas (`evaluar`, cálculo `redondeo`). Logaritmos en otra base entre números: log₂(32).
+- Probabilidad en corto: piezas defectuosas en una caja, llegadas por hora (suponiendo una Poisson, y se dice), una prueba médica con los tres porcentajes en cualquier orden, Bayes con símbolos, cumpleaños que coinciden (`coincidencias.py`) y comités.
+- El plano de fases de un sistema se dibuja cerca del origen, hacia delante y hacia atrás en el tiempo: antes una curva que se iba a miles lo dejaba en una raya.
+- «Valor de la derivada de…», «pendiente de la recta tangente a…», «polinomio de Maclaurin de grado 4 de…» y «regla de L’Hôpital para…» se leen como sus otras formas (`math_phrases_same_thing.py`).
+- Un dato que no es un número («el 1/0 %», un grifo que tarda 0 horas) ya no da error al leer el problema: no se propone nada. √0 en los complejos es 0, el logaritmo de 0 se rechaza diciendo por qué, y una letra de más en los puntos críticos, también.
+- Corregido: las trayectorias ortogonales salían de comparar trozos de texto. `4x² + y² = c` daba la respuesta de la circunferencia, `r = c·cos(3θ)` la de `r = c·cos θ`, y casi todas las demás «G(x, y, K) = 0», siempre con el sello de verificado. Ahora se despeja la constante, se integra y se mide el ángulo de corte; lo que no se sabe integrar se dice. También se piden con palabras.
+- Gram y Schmidt da los vectores como vectores, dice cuáles sobran por depender de los anteriores (antes salía un vector nulo sin explicación) y, si se pide normalizar, con raíces exactas en lugar de decimales mal colocados.
+- Pedir un cálculo que no existe en `polinomios`, `serie` o el árbol de decisión se rechaza; antes se hacía otro sin decirlo.
+- Corregido: al demostrar por inducción una suma, el lado derecho de la igualdad no se miraba y `n² = n³` salía demostrada.
+- Los teoremas de álgebra lineal dan la respuesta en el resultado: la solución del sistema, el polinomio característico y la inversa, las bases de la imagen y del núcleo, los círculos de Gershgorin.
+- «¿Es diagonalizable?» contesta para los reales y para los complejos; antes decía que no en cuanto un autovalor no era una fracción.
+- Matemáticas: una fracción de polinomios se simplifica del todo, (x² − 4)/(x² − 4x + 4) = (x + 2)/(x − 2), y varias se juntan en una; antes salía igual que se escribía. Los pasos enseñan los factores que se van, y se dice dónde vale si se pierde algún punto.
+- Matemáticas entiende: comités con hombres y mujeres, las palabras que salen de unas letras, una carta que «no sea figura», valores que «aparecen» unas veces, la proporción de una encuesta, un triángulo con sus letras, «¿qué término vale 486?» y más formas de pedir un volumen de revolución.
+- Matemáticas entiende: rebajas, subidas e IVA (el precio de después o el de antes, con decimales y no en fracciones), lo que pierde valor cada año, cuándo vuelven a coincidir dos cosas, un número de dos cifras que se invierte, dentro de cuántos años una edad será el doble de otra, y la letra que hace que un polinomio sea divisible o deje un resto.
+- Física, 20 temas nuevos: máquinas térmicas, frigoríficos y bombas de calor, bombas de agua, bajar sin rozamiento, un muelle que lanza, un péndulo que se suelta, un gas que se expande sin cambiar de temperatura, agua que se congela, hielo en agua, pilas en serie, poleas, una carga en un campo, la fuerza del agua, espejos, lanzar desde una altura, el peso en otro planeta, barcos, el pozo que se oye y las cuerdas de guitarra.
+- Física: corregido, un enunciado con un espejo cóncavo se resolvía como si fuera convexo (una imagen real a 60 cm salía virtual a 12 cm). El motor estaba bien; se le daba el radio con el signo cambiado.
+- Física: corregido, «absorbe 1000 J y cede 600 J» daba 0,6 de rendimiento en vez de 0,4.
+- Física entiende «3 pisos de 3 m», «50 personas de 70 kg por minuto», «medio litro», «toneladas» y «0,6 g por metro». Si unos datos no tienen solución, dice también qué se estaba suponiendo.
+- De los 114 apartados de los seis exámenes de Madrid coinciden ahora 88 (antes 76), 3 van a medias y 23 no salen; con el de la UCM, 98 de 134. Son los mismos enunciados con que se han ampliado las reglas: no dice cómo iría un examen nuevo.
+- Dieciocho temas de Física nuevos: un campo que crece con el tiempo, el fotón de un salto entre niveles, la luz que no sale del agua, la energía de una muestra radiactiva, impurezas que sirven para fechar, un sonido oído en vertical y en oblicuo, una espira dentro de un solenoide, alejarse de un sonido, dos planetas de dos estrellas, tomar una curva sin derrapar, de hielo a vapor, varios altavoces, cargas iguales, vueltas, flujo magnético, carga que pasa, gravedad con la altura y densidad por el empuje.
+- Física lee la energía de enlace de un núcleo por su nombre o su símbolo; si se da la masa del átomo, quita los electrones.
+- Corregido en Física: un campo «0,3 e^(−0,5t) T» se tomaba como fijo y el flujo salía mal; «radio 100» se tomaba por un isótopo; «se deja de oír» con varios focos daba la distancia de uno solo. Un dato al que se le ha puesto signo por lo que dice el texto («baja acelerando») se enseña ya con su signo.
+- Física, «Fórmulas de un tema» (`despeje_de_formulas`): se elige el tema, se escribe lo que se sabe y se deja en blanco lo demás. Son 190 temas, de cinemática a radiactividad. Despeja paso a paso, da las dos soluciones si las hay, y si los datos no casan o no tienen solución dice qué fórmula falla.
+- Física entiende muchos más enunciados corrientes (`physics_phrases*.py`): frenadas, órbitas, cargas, bombillas, gases, semividas. Lo que supone sin que lo diga el enunciado (g, el agua, «parte del reposo») sale marcado «se supone». Si falta algo, esa vía no propone nada; si sobra un dato que no tiene que ver con lo que se pide, contesta y dice cuál no ha usado.
+- Física lee además: lanzamientos horizontales, planos inclinados, ascensores y básculas, choques elásticos, frenar tras reaccionar, móviles que se cruzan, pesos colgados de un muelle, cuerpos que flotan, mezclas de agua o con un metal, dos resistencias en serie o en paralelo, un condensador que se carga, refracción, ángulo límite, lentes, efecto Doppler y fotones de una fuente. Los signos salen de las palabras (lente divergente, algo que se aleja, un ascensor que baja).
+- Si se piden dos cosas en Física, las dos van delante en la respuesta. Corregido: un resultado que valía lo mismo que un dato desaparecía de la respuesta.
+- Primer examen oficial de Física resuelto desde el enunciado (UCM, mayores de 25, modelo 2025): de 20 apartados, 10 coinciden con la solución publicada, 2 a medias y 8 que aún no se saben hacer así (`docs/labs/PHYSICS_EXAMS_UCM.md`).
+- Cuatro exámenes de acceso de Madrid (2019-20, 2020-21, 2022-23 y 2024-25) desde el enunciado: de 75 apartados, 42 coinciden con la solución publicada, 1 a medias y 32 que aún no se saben hacer así. Antes de ampliar las reglas con ellos se leía bien 1 y salían mal 4 (`docs/labs/PHYSICS_EXAMS_EVAU_MADRID.md`).
+- Temas de Física nuevos: dos lentes seguidas, un campo que oscila en una bobina quieta, la constante de Planck con dos luces y la actividad de una muestra. Otros crecen: energía para poner en órbita o para escapar, distancia del objeto a la pantalla, corriente máxima de un alternador, flujo de una bobina.
+- Física, «Ecuación de una onda, con su fase» (`ecuacion_de_onda`): con dos datos de la onda y cómo está un punto en un instante, escribe y(x, t). También se pide con palabras. Si con lo que se dice caben dos ondas distintas, no elige una.
+- Física lee cargas puestas en puntos del plano y da el campo con su dirección y el potencial. Temas nuevos: el rayo que cruza un prisma y con qué ángulo entrar para que no salga.
+- Corregido en Física: «π/2 rad/s» se leía como 2 rad/s; «30º» y «20 ºC», escritos con la «º» del teclado, no se entendían; y «se supone» salía bajo datos que sí daba el enunciado.
+- Física no contesta a medias sin decirlo: si junto a lo que entiende se pide otra magnitud que no conoce, no propone nada. Corregido: los datos del final («Radio de la Tierra…») se tomaban por parte de la pregunta.
+- Un objeto justo en el foco de una lente: se dice que la imagen está en el infinito. Con dos lentes salía un número de catorce cifras por el redondeo.
+- Física, «Cargas o masas en el plano» (`cuerpos_en_el_plano`): se ponen cargas o masas en puntos y sale la fuerza sobre otra, el trabajo de llevarla, a qué velocidad llega, dónde se compensan dos, qué carga falta para que el campo tenga una sola componente y hasta dónde se aleja algo que se lanza. Con dibujo y con palabras.
+- Otros dos exámenes de acceso de Madrid: de 39 apartados, 29 coinciden con la solución publicada, 2 a medias y 8 no salen; antes de mirarlos salía bien 1. En los cuatro de antes salen 5 más. En total, con el de la UCM, 86 de 134 entonces (`docs/labs/PHYSICS_EXAMS_EVAU_MADRID.md`).
+- Temas de Física nuevos: un campo que se apaga, varios focos de sonido y otro sitio, la actividad medida dos veces, órbitas elípticas, una lente con el objeto en dos sitios y una lámina de vidrio. El alternador escribe además Φ(t) y ε(t).
+- Corregido en Física: el lado de una espira cuadrada se tomaba por su radio, y la respuesta salía mal. Ahora se calcula el área con el lado, o con los dos lados si es rectangular.
+- Si los datos de «Fórmulas de un tema» se contradicen, dice cuáles se pueden dejar en blanco para que cuadren; unos datos de más ya redondeados ya no se toman por una contradicción.
+- Corregido en Física: «5,2 m s⁻²», como escriben las unidades los exámenes, se leía como 5,2 metros.
+- Se leen «10^6 m/s», «10⁻⁵ W/m²», «de 20 a 80 °C» y «10, 20 y 30 Ω» con su unidad.
+- En el móvil, los botones del resultado de Física ya no tapan el título, y una operación con muchos casos los da en un desplegable.
+- Corregido en Física: con un campo muy grande, el tubo de Thomson, el selector de velocidades y otros cálculos clásicos daban velocidades mayores que la de la luz. Ahora se rechaza y se dice por qué. Las velocidades de fase, que sí pueden pasar de c, siguen igual.
+- Corregido en Física: un ciclo Diésel con la relación de corte mayor que la de compresión daba un rendimiento negativo.
+- Corregido: «probabilidad de que en 5 tiradas de un dado salgan exactamente dos seises» contestaba la de sacar un 5 en una tirada.
+- Corregido: el contraste χ² descartaba recuentos sin decirlo si no había tantas probabilidades como recuentos, y aceptaba recuentos y probabilidades negativos. Ahora avisa si se esperan menos de 5 casos en alguna casilla.
+- Corregido: la esperanza condicionada con el intervalo del revés se daba por verificada sin haberla comprobado en ningún punto. Otras cuatro comprobaciones que se saltan los puntos sin valor exigen ahora al menos uno.
+- Colas de espera exactas, con uno o varios puestos y con sitio limitado: clientes y tiempos medios, probabilidad de esperar y de cada número de clientes. Antes solo había una cola de un puesto, sin sello de verificada.
+- Grupos que se solapan («de 30 alumnos, 18 estudian inglés, 15 francés y 8 los dos»): dos o tres grupos, cada trozo por separado; si faltan datos o se contradicen, lo dice.
+- Se entienden más enunciados de probabilidad: tablas P(X=0)=…, densidades con una letra, medias, varianzas y correlación a partir de otras, χ² de una tabla, binomial por la normal, procesos de Poisson, cadenas de Márkov, la nota que falta, medias que cambian, juegos y monedas trucadas.
+- Corregido: al clasificar una cuádrica no se miraba el signo del número suelto. `x² + y² + z² + 1 = 0`, que no tiene puntos, salía «elipsoide», y un hiperboloide de dos hojas salía de una. Ahora se cuenta con fracciones y salen también los casos que se quedan en una recta, un punto, planos o nada.
+- Las cuádricas se dan escribiendo la ecuación, también con palabras: tipo, centro o vértice, eje, ecuación reducida, semiejes y radio.
+- Los datos imposibles se rechazan antes de calcular: desviaciones, masas o precios negativos, tramos de impuestos desordenados y matrices de covarianzas que no lo son. Con una de estas salía una varianza de −3 dada por verificada.
+- La TAE de un interés sale en tanto por ciento.
+- La elipse y la hipérbola por sus focos y un semieje, los vértices o la excentricidad, también giradas (`geometria`, cálculo `dos_focos`).
+- Una probabilidad que era una fracción de veinte cifras sale con decimales; la exacta queda en los pasos. En los sistemas con nombres, delante sale lo que se pregunta.
+- La ley de enfriamiento de Newton contada con palabras: la temperatura en un momento o cuánto se tarda en llegar a una (`enfriamiento_de_newton.py`). Poblaciones y precios que cambian un tanto por ciento cada año.
+- Los sistemas x′ = x + 2y, y′ = 2x + y dan primero cada incógnita, x(t) = C₁·e^(3t) + C₂·e^(−t), y luego la matriz (`solucion_general_de_un_sistema.py`). Se entienden «ecuación exacta…», «factor integrante de…», «teorema de Green con P = −y, Q = x en el círculo unidad» y «lim (1+1/n)^n».
+- Pedir a los números complejos un cálculo que no existe devolvía el mismo número como si fuera la respuesta; ahora se rechaza. La negación de «para todo x existe y…» se comprueba caso a caso, y varios datos de grafos y lógica tenían en pantalla el nombre de otro.
+- Lógica: si dos fórmulas son equivalentes, su forma normal conjuntiva o disyuntiva, y negar una fórmula o una frase como «para todo x existe y tal que x<y» (`formas_normales_logica.py`). Relaciones dadas por sus parejas: qué propiedades cumplen, con la pareja que falla, y sus clases (`relaciones_binarias.py`).
+- Grafos escritos como «AB=1, BC=2»: camino más corto de un punto a otro, árbol mínimo, grados, si es euleriano (con el recorrido) o bipartito (`recorridos_de_grafos.py`). Cuentas en binario, octal o hexadecimal cifra a cifra (`cuentas_en_otra_base.py`).
+- Por escrito se entienden también la entropía, la capacidad de un canal, la última cifra de una potencia, el teorema chino, la correlación, los percentiles de unos datos, la bondad de ajuste y «al menos un 6 en 4 tiradas» (`math_phrases_logic_and_graphs.py`).
+- Con otra letra (t, z, s, u) sale lo mismo que con x: «factoriza z²−1» perdía la z, 2^(z+1) = 16 se rechazaba, la transformada de Fourier fallaba con s o u, y las asíntotas y las discontinuidades decían siempre «x = …» (`tests/test_math_phrases_otra_letra.py`).
+- «¿Es continua |x| en 0?», «¿es derivable…?»: contesta en ese punto y dice por qué (`continuidad_en_un_punto.py`). Aproximar √4,1 o ln 1,05 con la diferencial, con el error de verdad y su cota (`aproximacion_diferencial.py`). «Calcular», «determina», «obtén» o «¿cuál es…?» piden lo mismo que «calcula».
+- Un recuento demasiado grande para escribirlo entero (34650, 13983816) se comprueba añadiendo los elementos de uno en uno; antes salía como «valor aproximado» siendo exacto.
+- **Corregido, y era grave:** la transformada de Fourier de e^(−x²) trataba la x como un número fijo y daba por comprobado un resultado falso; con t salía bien. Las reglas del trapecio y de Simpson fallaban con el intervalo entre corchetes.
+- Dinero escrito como frase (`math_phrases_money.py`): VAN, TIR, TAE de un nominal, cuota de una hipoteca o un préstamo con pagos mensuales, e interés durante unos meses. Física de una fórmula (`math_phrases_physics.py`): energía, fuerza, caída libre, péndulo, densidad…, con g = 9,8 m/s² dicho; si falta un dato o sobra una palabra, no contesta.
+- Álgebra lineal con palabras (`math_phrases_subspaces.py`, `espacios_por_su_definicion.py`): «resuelve por Cramer…», dimensión, base y ecuaciones de un subespacio, matriz de cambio de base, núcleo e imagen de f(x, y) = (…), Aⁿ con el exponente en letra. En la factorización LU, P sale como matriz: antes era una lista de filas que se leía como si fuera la matriz.
+- Mínimo común múltiplo de polinomios, suma y producto de las raíces sin calcularlas (`relaciones_entre_raices.py`), arcos, sectores, ángulos y diagonales de polígonos.
+- **Corregido, y era grave:** «mínimo común múltiplo», escrito con tilde, contestaba el máximo común divisor. «Combinaciones de…», con mayúscula, contaba variaciones; «Tres números consecutivos…» hacía fallar la lectura; dos espacios seguidos cambiaban o impedían la lectura. `test_math_phrases_como_se_escriban.py` lo vigila en todas las frases de las pruebas.
+- Estadística escrita como frase (`math_phrases_statistics.py`): varias medidas a la vez, coeficiente de variación, medias geométrica y armónica, «valor crítico z para 95 %», contrastes de una media, tablas de recuentos, densidades con una k por hallar y cadenas de Markov. Una variable dada por su tabla da media, varianza, desviación, F(x) y la probabilidad que falte (`variable_discreta.py`).
+- Triángulos: incentro, circunferencia inscrita, alturas y medianas (`geometria_del_triangulo.py`; el incentro es exacto solo si los tres lados llevan la misma raíz, y si no va con ≈). Esfera por su centro y su radio o un punto. En cónicas y en punto y recta, lo que se pregunta sale en la primera línea.
+- **Corregido:** «media geométrica de 2, 8» hacía fallar la lectura; `U = [2,3]` se leía como U = 2,3; «mediana» enseñaba delante la media; en Bayes no se entendía `P(B|A^c)`.
+- Matemática discreta escrita como frase (`math_phrases_discrete_tools.py`): cuentas con conjuntos («A = {1,2,3}, B = {3,4}: A ∪ B, A \\ B, A′ ∩ B′», comprobadas elemento a elemento en `expresiones_de_conjuntos.py`; sin paréntesis no se mezclan operaciones), partes de un conjunto, `T(n) = 2T(n/2) + n log n`, «ordena por crecimiento», factorizar en ℤₚ, cifrados de César y Vigenère (también descifrar), RSA, Diffie-Hellman, CRC, distancia de Hamming, Huffman y cambio de monedas.
+- Término general de fracciones, de signo alterno (`-1, 1/2, -1/3…`) y de leyes como la de Fibonacci, siempre con términos de sobra que lo confirmen. Se comparan costes con `n!`, `nⁿ` y `n¹⁰⁰`. Los polinomios módulo p salen con sus factores.
+- **Corregido** en los códigos: el bit equivocado se contaba desde 0 y no se decía (el séptimo salía como «bit 6»); los polinomios de primer grado módulo p daban error; el cambio exigía tener monedas de 1; «generadores de ℤ₁₂» daba solo el 1. Las permutaciones se escriben en ciclos y numeradas desde 1, y se admite `(1 2 3)(4 5)` como dato. «RSA con p = 61…» se leía como el producto A·R·S.
+- Límites de dos variables probados por equivalentes (`sen(xy)/x → 2` en (0, 2)), por continuidad, por «acotado por algo que tiende a 0» y con `r²·|ln r|`; antes quedaban en «indicio». Se prueban también los caminos `y = ±x + x²` y `y = ±x + x³`, con los que `xy/(x+y)` se ve que no tiene límite.
+- Puntos críticos de funciones que mezclan senos, exponenciales o logaritmos con potencias (`x·sen y`, `cos x + y²`, `x·eʸ − x`), partiendo cada derivada en factores (`criticos_por_factores.py`). Si algún caso no se resuelve entero y con valores exactos, se rechaza. **Corregido:** con `sen x·sen y` se daban los puntos de una vuelta sin decir que se repiten cada 2π; las rectas enteras de puntos críticos de `sen(x+y)` se rechazaban.
+- Potencial de `(−y, x)/(x²+y²)`: sale el arcotangente, avisando de que solo vale donde no se puede rodear el origen. **Corregido:** el cambio de base aceptaba como base vectores dependientes.
+- «¿Es compacto el conjunto x²+y² ≤ 1, y ≥ 0?», «¿es abierto {(x,y) : xy < 1}?»: abierto, cerrado, acotado, compacto o vacío, con la razón de cada cosa (`acotacion_de_conjuntos.py`). Antes `xy = 1`, `|x|+|y| ≤ 1` o un triángulo quedaban en «no decidido». Solo polinomios y valores absolutos de una variable; quedan sin decidir, por ejemplo, si `xy = 1, x > 0` es cerrado, si `xy = 1, 1 ≤ x ≤ 3` está acotado y todo lo que lleve logaritmos o cocientes.
+- Integrales de contorno con senos, cosenos, tangentes y exponenciales en el denominador (`tan z` en |z| = 2: −4πi), con los polos exactos (`polos_de_cocientes.py`). Se siguen rechazando `1/(sen z + 2)`, `z/(1 − cos z)`, `ln z` y singularidades esenciales mezcladas con otros polos.
+- **Corregido** al repasar los ejemplos de física: el equilibrio con U″ = 0 se clasifica por el signo de la fuerza a cada lado, la oscilación en un pozo de cuarto grado da su periodo, los condensadores en paralelo se suman y los vectores de Jones admiten «i» y «1+i».
+- En pantalla, `exp(-2t)` se lee `e^(-2t)` también en los resultados que van como texto.
+- Se entienden problemas de curso de un solo dibujo: dos trenes que se acercan, un coche que alcanza a otro, el precio antes de una rebaja, precio sin IVA, la nota que falta para una media, las cifras de un número, dimensiones de un rectángulo, un depósito que se vacía, gallinas y conejos aunque se pregunte solo por unas, y de Celsius a Fahrenheit (`math_phrases_school.py`). Si el de detrás no alcanza nunca al de delante, o las palabras cambian el problema, no se propone nada.
+- Corregido: «25 °C» se leía como un ángulo de 25 grados. Una escalera más corta que la distancia a la pared daba una raíz de un número negativo.
+- La derivada segunda, tercera… se puede pedir en un punto («calcula f″(2)»): antes salía la fórmula sin el valor. Con «la posición es s(t) = …» se entienden la velocidad y la aceleración, y con dos funciones, f∘g, g(f(x)) y (g∘f)(2).
+- Cociente y resto de dos números enteros. Corregido: «resto de 100 entre 7» contestaba 0, porque dividía como si fueran polinomios; «los 10 primeros naturales pares» sumaba los naturales.
+- Lo que se duplica cada tanto, o crece un tanto por ciento al año, con los tiempos en unidades distintas.
+- Cambios de unidades («72 km/h a m/s», «2 horas y 15 minutos a segundos»), escalas de mapa y ángulo de las agujas del reloj (`math_phrases_units.py`). Si las dos unidades no miden lo mismo, no se propone nada; el mes y el año no están, porque no duran siempre igual.
+- Varias cartas iguales de una baraja, con y sin devolución; el área de un pétalo de una rosa polar; edades con «dentro de 10 años será el doble».
+- En una ley de probabilidad, lo que se pregunta sale en la primera línea, y después la media y la varianza.
+- Poner números en orden (fracciones, raíces, π), diciendo cuándo dos son iguales (`orden_de_numeros.py`); un triángulo dice de qué tipo es, y «¿es rectángulo?» se entiende.
+- «Solo números positivos» en un sistema: cuando son medidas, la solución negativa no se enseña. Más formas de contar sombras, alturas, vallas, cajas y la edad de un padre y un hijo.
+- Corregido: `50·(1/√3)` se quedaba como `50·1/√3`; ahora `50/3·√3`.
+- Velocidad, distancia y tiempo, consumos, repartos iguales, baldosas que caben justas, el radio desde la longitud o el área, y más formas de preguntar para qué valores de k una ecuación de segundo grado tiene dos soluciones, una o ninguna. Si las unidades no casan, no se propone nada.
+- La gráfica colorea la región de la programación lineal, el área entre dos curvas y la que encierra una curva en polares; con un hueco dentro del intervalo no se colorea nada.
+- Raíces de complejos sin cosenos de arcotangentes cuando se puede (`√(3+4i) = 2+i`, `∛(2+11i) = 2+i`, `√(1+2i)` con radicales); raíces con letras de un producto (`∛(8a³i)`), y argumento con letras caso por caso. `√(-4)` escrito suelto se quedaba en `√(-4)`: ahora da `2i`. Las raíces de `a+bi` con las dos letras sueltas se siguen rechazando.
+- Los puntos de Lagrange dicen qué son: máximo o mínimo (absoluto si la restricción es acotada; si no, relativo), o ninguno de los dos; cuando la segunda derivada no lo decide, no se dice nada.
+- **Corregido:** `(1+a/x)^(bx)` y otros límites con varias letras, y la derivada de `x^x^x`, salían bien pero con el aviso «Discrepa». `x²y'' − 2y = 0`, con el cuadrado escrito arriba, se leía como una cónica.
+- Integrales dobles y triples con el recinto en desigualdades («0≤x≤1, 0≤y≤x»), y raíces mejor escritas en pantalla (`√2`, `⁵√5`).
+- **Corregido (daba mal con sello «Verificado»):** en los lugares geométricos del plano complejo, `|z−1−2i| = 3` ponía el centro en (1, −2) en vez de (1, 2), y `|z−1|+|z+1| = 4`, que es una elipse, salía como circunferencia de radio 4.
+- Lugares geométricos del plano complejo, rehechos: `|z−1| = 2|z+1|`, elipses e hipérbolas por sumas y diferencias de módulos (con la rama, el segmento o la semirrecta que de verdad cumple), `|z| = Re(z)+1`, `z·z̄ = 4`, `arg(z−i) = π/4`, desigualdades y coronas `1 < |z| < 2`. Cada curva se comprueba poniendo puntos suyos en la condición de partida. Con tres módulos, o si vale solo un trozo sin nombre, se rechaza.
+- Se entiende «f(g(2)) con f(x)=…, g(x)=…», «(f∘g)(x)…», «percentil 95 de N(100,15)» (avisando de que 15 se toma como la desviación típica), «diagonales de un decágono», «teorema de Pitágoras: catetos 3 y 4» y «regla de tres: …».
+- Área de superficies de revolución (`y=√(4−x²)` alrededor del eje X entre −2 y 2: 16π), alrededor de los dos ejes, con valor exacto cuando la primitiva sale y contrastada con Simpson.
+- `∫ P(x)·√(ax²+bx+c) dx` y `∫ P(x)/√(ax²+bx+c) dx` por coeficientes indeterminados, sin búsqueda: antes tardaban varios segundos y con el ordenador ocupado podían quedarse en «sin primitiva».
+- Cambio de coordenadas: puntos entre cartesianas, polares, cilíndricas y esféricas, y curvas de cartesianas a polares y al revés (`x²+y²=2x` ⇄ `r = 2·cos θ`), comprobadas con puntos. Con el ángulo suelto (`r = θ`) o funciones que no sean seno, coseno o tangente se rechaza.
+- `[2 1;1 3]·X=[3;5]`, «para qué a es invertible […]» e integral de línea por `y=x²` entre dos puntos (si no están en la curva no se propone). **Corregido:** «x²+y²=4 en polares» se leía como «entre pol y res».
+- Límites con varias letras según el signo de cada una (`lím a·x+b`: +∞ si a > 0, −∞ si a < 0), calculados con números y dichos como tales. **Corregido:** `lím xᵃ` salía con el sello «Discrepa» siendo correcto.
+- Bayes con el test de una enfermedad (sensibilidad, especificidad, falsos positivos y negativos); `P(X<=2) con X binomial(10,0.3)`, «intervalo de confianza 95% media 50…» y «tamaño de muestra… al 95%», escritos así.
+- Integrales impropias con su valor exacto, contrastado con una cuadratura: por residuos (`∫₀^∞ cos x/(1+x²) = π/(2e)`, `sen²x/x²`, `(1−cos x)/x²`, `sen³x/x³`), `x³/(eˣ−1) = π⁴/15`, de Frullani (`(e⁻ˣ−e⁻²ˣ)/x = ln 2`), `e^(−x²)·cos(bx)`, `e^(−ax)·sen(bx)/x` y `ln x/(x²+q²)`. Antes salían en decimales o se rechazaban. Los resultados se dan recogidos (`2√3π/9`, no `atan(1/3*sqrt(3))*sqrt(3)/3 + …`).
+- `∫_0^inf …`, `d²/dx² …`, `log2(x)` y «recta tangente a y=x² paralela a y=4x+1», escritos así. La derivada de un logaritmo en otra base sale verificada (por cambio de base) en vez de «solo numérico».
+- **Corregido:** `∫ dx/(x·ln x)`, con la diferencial en el numerador, leía la `d` como una letra y daba otra cosa con el sello de verificado; ahora sale `ln|ln x|`, y también `∫ x dx/(x²+1)` y `∫₁^∞ dx/x²`. `∫₀^π dx/(2+cos x)` se daba con un `tan(π/2)` dentro, que no existe: ahora `√3π/3`.
+- Integrales de senos y cosenos sobre un periodo, o que pasan por π, con su valor exacto (`∫₀^{2π} dx/(2+cos x) = 2√3π/3`), tomando límites por los dos lados; y primitivas con `t = tan x` (`1/(1+sen²x)`).
+- Ecuaciones con números complejos (`z³ = −8i`, `z²+(1−i)z−i = 0`): de grado 1, 2 y `a·zⁿ = b`; las demás se rechazan. Antes decía «sin solución».
+- `e^A` y `e^(tA)` con la matriz dicha aparte, base del núcleo o de la imagen, y el centro de la placa que encierran dos curvas sin decir los extremos.
+- En pantalla, el resultado de un problema escrito con palabras conserva el enunciado y cómo se ha leído («1 hora = 3600 segundos»); antes, al aceptarlo, quedaba un número suelto. También en «Lo último». Si se cambian los datos, desaparece.
+- Pruebas nuevas: `test_mathlab_problemas_de_curso.py`, `test_mathlab_unidades_cartas_y_edades.py`, `test_mathlab_orden_triangulos_y_medidas.py` y `test_mathlab_velocidades_y_parametros.py`, con las cuentas hechas a mano. No hay ejercicio oficial de esto.
+
+## 2026-12-25 — Matemáticas: programación lineal, sucesos y enunciados completos de un examen, en la rama `ui/qml-base`
+
+- Programación lineal con dos incógnitas: región, vértices exactos, máximo y mínimo, soluciones enteras y dibujo (`programacion_lineal.py`). El óptimo se demuestra escribiéndolo como suma de restricciones. Avisa si la región es vacía o no tiene fin, si el óptimo es un segmento entero o si no se alcanza. Con tres incógnitas, no.
+- También contada: «una fábrica produce dos tipos de mesas, cada una necesita…», con el resultado por su nombre y en números enteros si se cuentan cosas (`math_phrases_production.py`). Entiende condiciones entre los dos productos («al menos el doble de sillas que de mesas»). Si aparece una que no se lee o sobra un número, no se propone nada.
+- «Sea f(x) = …. a) Halle… b) Calcule…»: se lee el enunciado y se resuelve cada apartado, uno tras otro (`math_phrases_statement.py`). Si una pregunta no se entiende, no se propone nada.
+- De dos a cuatro sucesos con los datos que haya, también condicionados o independientes entre sí (`sucesos_por_atomos.py`). Si faltan datos o se contradicen, se dice.
+- Probabilidad total y Bayes con tres grupos o más contados frase a frase. Intervalos y tamaños de muestra desde el texto de una encuesta.
+- Funciones a trozos: dominio y asíntotas (`dominio_y_asintotas_a_trozos.py`).
+- Área en polares: cardioides, rosas, lemniscatas, curvas con lazo y espirales, con su dibujo (`area_en_polares.py`). Mira hasta dónde llega la curva en cada dirección, para no contar dos veces lo que se recorre dos veces. Si pasa por el origen en un ángulo que no es una fracción de π, o la letra cambia la forma, dice que no.
+- Longitud de una curva en polares. Exacta en circunferencias, cardioides y espirales; si no, el número aproximado, y se dice.
+- `√(x + a) = x` y otras raíces con letras a los dos lados, con la condición de cada solución (`radical_con_letras.py`).
+- «Juan tiene 5 cromos más que Ana y entre los dos tienen 25», también con edades y tres personas (`math_phrases_people.py`). Claves y matrículas de cifras y letras, si se dice cuántas letras hay. «Eleva al cubo la matriz…».
+- Para qué valores de una letra es f′(a) positiva, negativa o un número dado (`derivada_en_un_punto.py`), y la primitiva que pasa por un punto cuando f lleva letras.
+- Matrices: «siendo C = 2(A⁻¹)ᵗ» se pone en su sitio.
+- Corregido: en dos preguntas seguidas («calcule P(B) y diga si son independientes») se contestaba solo la primera, sin avisar.
+- Corregido: `sen(−2/3·π)` y otros ángulos negativos se quedaban sin calcular, también dentro de una integral.
+- Corregido: el tamaño de la muestra no salía como resultado; «|A²B|» se calculaba dos veces como determinante; en «el intervalo [0, 3]» se colaba el corchete; estudiar `√x` a trozos fallaba en el borde del dominio.
+- PAU de Matemáticas Aplicadas a las CCSS II (UAM, modelo de 2025-2026): 17 apartados de 17 coinciden con la solución oficial (`test_mathlab_validacion_oficial_pau_madrid_ccss.py`). Es un solo examen.
+- Pruebas nuevas: `test_mathlab_programacion_lineal.py`, contra una malla de fuerza bruta, `test_mathlab_produccion_contada.py`, probando todas las cantidades, `test_mathlab_polares_personas_y_claves.py`, contando cuadros, `test_mathlab_radicales_y_longitud_polar.py`, buscando sin elevar al cuadrado y con una poligonal, y `test_mathlab_enunciados_con_funcion_y_sucesos.py`, contra repartos al azar conocidos y cuentas a mano, además de `test_mathlab_problemas_contados.py` y `test_mathlab_barras_y_criticos_por_escala.py`.
+
+## 2026-12-25 — Matemáticas: problemas de examen con el enunciado entero, en la rama `ui/qml-base`
+
+- Sistemas en los que se cuentan cosas con nombre: puntos de un partido, entradas de cine, monedas, gallinas y conejos, aciertos y fallos (`math_phrases_counted_things.py`). La respuesta sale con su nombre. Si se cuenta con algo que el enunciado no dice (4 patas por conejo, ninguna pregunta en blanco) o no salen números enteros, se avisa junto al resultado.
+- Muestras de gente que hace algo bien o mal, y condiciones como «si el porcentaje es superior o igual al 10 %, el barrio es penalizado»; bolsas o cajas con algo dentro, una o muchas (`math_phrases_samples.py`).
+- Probabilidad total y Bayes cuando cada grupo se describe con una frase: «viven en la misma localidad» y «acuden desde fuera de la localidad».
+- PAU de Madrid: 38 apartados de 41 resueltos con su enunciado y 3 parciales. Pasan a resueltos UAM 1 a y 1 b, UCM 1, 4.2 a, 4.2 b y 5.1 b, y UAH 3 b, 5.1 a y 5.1 b. El 3 a de la UAH ya contaba como resuelto, pero la prueba lo traducía a una binomial: ahora pasa el enunciado.
+- Si falta o sobra un dato, o un número no se sabe a qué se refiere, no se propone nada.
+- Corregido: «distancia del punto (a, 0, 0) al plano…» tomaba el punto por una recta y contestaba otra cosa con el sello de verificado.
+- Letras en las coordenadas: distancia de (a, b) a una recta o un plano, proyección, recta por (0, a) y (b, 0) (`geometria_con_letras.py`). Puntos críticos de funciones de segundo grado en x, y con letras, con la clase según su signo (`criticos_con_letras.py`). Ecuaciones `a·|x| = b` y `|ax + b| = c` (`valor_absoluto_con_letras.py`).
+- Se entienden «halla a si a + 2 = 5», «una de cada veinte» y «por un radar pasan 200 coches».
+- Funciones a trozos: dónde valen 0 y cuántas veces, en toda la recta o en un intervalo, y si cumplen el teorema de Bolzano, con los valores en los extremos (`ceros_a_trozos.py`). Si alguna ecuación tiene infinitas soluciones, se pide un intervalo. La pendiente de eˣ en 0 ya sale 1 y no «ln(e)».
+- Tangentes paralelas a una recta cuando la función lleva una letra: el punto, la tangente y si la hay para cualquier valor de la letra.
+- Figuras y cuerpos: con los datos justos salen todas sus medidas, exactas y con decimales («un cono tiene 5 cm de radio y 13 cm de generatriz, calcula su volumen»). Catorce figuras en `figuras_y_cuerpos.py`. Si faltan o sobran datos, se mezclan unidades o hay dos figuras posibles, no se elige.
+- El valor de una letra para que unos vectores, rectas o planos sean perpendiculares, paralelos, coincidentes, dependientes o midan algo (`letra_en_vectores.py`). Posición de tres planos: punto, recta común, prisma, paralelos (`tres_planos.py`).
+- El mayor rectángulo con un vértice en el origen y el opuesto en una curva, o apoyado en el eje x bajo una curva simétrica; suma de los n primeros términos de una lista; distancia del origen a una recta o a un plano; «halla m para que el sistema no tenga solución».
+- El rango de una matriz con una letra se dice por casos («Si k = 2: rango 1. En los demás casos: rango 2»).
+- Dos o tres puntos: sale lo primero lo que se pide (mediatriz, baricentro, ortocentro, área, perímetro), «¿están alineados?» y la letra que los alinea (`math_phrases_points.py`).
+- Todas las razones de un ángulo desde una y su cuadrante, también del ángulo doble. Sin cuadrante se dan los dos casos (`razones_trigonometricas.py`).
+- La letra que hace que dos curvas encierren un área, con dos o tres cortes; cada valor se comprueba midiendo el área (`area_con_letra.py`). Con un cuarto corte, o si los cortes no salen con la letra dentro, se dice que no.
+- Cantidades que se duplican o triplican cada cierto tiempo, y años que tarda en doblarse un capital (`crecimiento_por_factor.py`).
+- Se entienden la velocidad media, «un extremo en x = 1 y otro en x = 3», «¿cuántas soluciones tiene…?», «sube un 10 % y luego baja un 10 %» y «expresa en radianes 135 grados». `1/(π/2)` se simplifica a `2/π` (`fraccion_de_pi.py`).
+- Pruebas nuevas: `test_mathlab_puntos_razones_y_crecimiento.py`, contra SymPy y decimales, `test_mathlab_figuras_letras_y_planos.py`, `test_mathlab_muestras_y_cosas_contadas.py`, contra SciPy, fracciones a mano y búsqueda entre enteros, y `test_mathlab_geometria_y_criticos_con_letras.py` y `test_mathlab_ceros_a_trozos_y_tangentes.py`, contra SymPy. Las letras no tienen ejercicio oficial.
+
+## 2026-12-25 — Matemáticas: geometría con nombres, complejos con letras y más respuestas con letras, en la rama `ui/qml-base`
+
+- Puntos, rectas y planos con nombre, usados unos en otros: «sea t la recta paralela a s que pasa por C(1, 0, 0). Halla la distancia entre s y t» (`geometria_encadenada.py`, `math_phrases_named_geometry.py`). También un cubo con una cara en un plano y un vértice dado, y la recta que cierra un triángulo rectángulo con otras dos. En la PAU pasan a resueltos, con su enunciado, UCM 3 b1 y UAM 4.1 b, 4.2 a y 4.2 b, y UAH 1 b1 y 1 b2 pasan de no resueltos a parciales: 29 resueltos de 41, 10 parciales y 2 no resueltos.
+- Corregido: «tau», «omega» o «lambda» escritos con su nombre se leían como un producto de letras (t·a·u) y el resultado, falso, podía llevar el sello de verificado. Ahora son una sola letra. «xi» y «nu» se quedan como estaban, porque pueden ser x·i y n·u.
+- Complejos con letras reales: operar, módulo, conjugado, partes, «halla a para que (2+ai)/(1−i) sea real», imaginario puro o de módulo 5, y «(x+yi)² = 3+4i» (`complejos_con_letras.py`). El argumento con letras no se da: depende del cuadrante.
+- Ecuaciones con letras por cambio de variable: `e^x + a·e^(−x) = 2b`, `cosh x = a`, `x⁴ + a·x² + b = 0`, `4^x − 2^x = a` (`cambio_de_variable_con_letras.py`). «Reales si…» sale sin el número que sobra y no aparece cuando se cumple siempre.
+- Recorrido con letras (`recorrido_con_letras.py`), y extremos de `sen(ax)`, `√(a² − x²)`, `x·√(a² − x²)` y `x·ln(x/a)`.
+- Potencias con la letra en el exponente juntas y con factor común: la derivada de `xⁿ·ln x` es `xⁿ⁻¹·(n·ln x + 1)` (`exponentes_con_letras.py`). Polinomio por exponencial, seno o coseno con letras, sin arrastrar términos (`primitivas_exponencial_por_polinomio.py`).
+- Ecuaciones diferenciales de primer orden con letras escritas en corto, y con el aviso de lo que no puede ser 0 («Si a − b ≠ 0»), que antes faltaba.
+- Pruebas nuevas: `test_mathlab_geometria_encadenada.py` (contra la geometría de SymPy) y `test_mathlab_letras_varias.py` (casos al azar, búsqueda de cambios de signo y derivada numérica). La prueba que exigía rechazar «recorrido de x²+a» comprueba ahora su valor. De esto solo tiene ejercicio oficial la geometría. Pasada en Linux: 12.292 bien y 31 mal, todas por leer «pi» como p·i en los complejos; corregido, los ficheros que fallaban y los nuevos pasan enteros (2.114). La suite completa no se ha pasado y la CI no se ha visto.
+
+## 2026-12-25 — Matemáticas: máximos y mínimos con palabras, recuentos y problemas de ecuaciones, en la rama `ui/qml-base`
+
+- Problemas de optimización contados: rectángulos, cajas con y sin tapa, cilindros, vallas junto a un río, cuadrados cortados en las esquinas, dos números y el punto de una curva más cercano a otro (`math_phrases_measures.py`). El motor despeja, sustituye, deriva y compara con otros valores que cumplen los datos (`optimizacion_con_ligaduras.py`); si algo mejora el resultado, dice que no hay máximo o mínimo.
+- Con dos datos en vez de uno sale el sistema: «el perímetro es 20 y el área 24».
+- «¿De cuántas formas…?»: mesa redonda, comités, podios y cargos, claves, letras de una palabra y números con unas cifras, con pares, impares o múltiplos de 5 (`math_phrases_counting.py`).
+- «El triple de un número menos 5 es 16», consecutivos, edades, reglas de tres, repartos proporcionales e inversos, polinomio por varios puntos, resto de una división y subir o bajar un tanto por ciento (`math_phrases_word_equations.py`).
+- Si mezcla unidades, sobra un número o hay una palabra que cambia el problema, no propone nada. No entiende litros con medidas en centímetros ni problemas de costes.
+- Pruebas nuevas: `test_mathlab_optimizacion_y_recuentos.py` (contra una búsqueda de SciPy que no deriva y contra listas escritas aparte) y `test_mathlab_ecuaciones_con_palabras.py`. No hay ejercicio oficial de esto.
+
+## 2026-12-25 — Matemáticas: probabilidad con palabras, funciones con condiciones y rectas y planos pedidos, en la rama `ui/qml-base`
+
+- Problemas de probabilidad contados: urnas, dados, cartas, «el 60 % aprueba, se eligen 5…», «el peso sigue una normal de media 70…», «¿qué peso supera el 10 %?» (`math_phrases_chance.py`, `casos_favorables.py`). Si sobra un número o la pregunta no es sobre lo que se da, no se propone nada.
+- Probabilidad total y Bayes con palabras (`math_phrases_tree.py`): contesta delante justo lo que se pide, sea P(E), P(grupo | E), P(E | grupo) o las dos cosas a la vez, y también el caso contrario. Se lee el problema del test que da positivo en enfermos y sanos.
+- «Halla a, b para que la función pase por…, tenga un máximo en…, la tangente en… sea…» (`funcion_con_condiciones.py`). Si el extremo sale del otro tipo, se descarta y se dice.
+- «Halla k para que el límite valga…», puntos con una pendiente dada, tangentes paralelas o perpendiculares a una recta, y f a partir de f′ y un dato (`valores_de_una_letra.py`).
+- Rectas y planos que cumplen condiciones: pasar por puntos, contener una recta, ser paralelos o perpendiculares, cortar a otra (`rectas_y_planos_pedidos.py`). Si falta un dato o no se pueden cumplir todas, se dice.
+- Recta tangente en un punto de una función a trozos, también donde se juntan dos tramos. Con esto, el apartado 5.2 b) de la UAH pasa de parcial a resuelto: 25 de 41, 11 parciales y 5 no resueltos.
+- Corregido: `√(x²) − x` y `|x|` en el infinito no tenían límite.
+- Corregido: un límite con letras llevaba el sello de verificado aunque uno de sus casos dijera «no lo sé».
+- Corregido: la baraja francesa se contaba con 40 cartas; son 52.
+- Las listas de ecuaciones se escriben separadas por punto y coma, no con corchetes y comillas. En los pasos de Bayes, `(3/25)/(6/25)` en vez de `3/25/6/25`.
+- Pruebas nuevas: `test_mathlab_probabilidad_con_palabras.py`, `test_mathlab_funcion_con_condiciones.py` y `test_mathlab_rectas_y_planos_pedidos.py`, contra SciPy, cuentas a mano y casos al azar. No hay ejercicio oficial para casi nada de esto: solo el apartado citado de la UAH.
+
+## 2026-12-25 — Matemáticas: exámenes de la PAU de Madrid, matrices con nombre y estudio con letras, en la rama `ui/qml-base`
+
+- Tres exámenes modelo de la PAU de Matemáticas II (UAH, UAM y UCM, curso 2025-2026) contra sus soluciones publicadas: 41 apartados, 24 resueltos y coinciden, 12 parciales y 5 no resueltos. Qué falta en cada uno, en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md` §6. Los que siguen salen de lo que fallaba al pasarlos.
+- Corregido: «área entre f y el eje x» leía «el eje x» como el producto e·i·e·x y daba casi 0. Se leen además «eje de abscisas», «y las rectas x = 3 y x = 6» y «desde… hasta…» (`math_phrases_areas.py`).
+- Corregido: Rouché y Capelli con letras ponía el sello de verificado sin clasificar los valores críticos. Ahora discute el sistema caso a caso, con la solución de cada uno, también con dos letras (`discusion_sistemas.py`). Si la letra del enunciado es λ, la de la solución es μ.
+- Matrices con nombre: «A = […], B = […]. Resuelve AX + X = B», `2A − 3Bᵗ`, `|(2C)^100|`, «¿para qué a es A·Aᵗ diagonal?», «¿es A invertible?» (`expresion_matricial.py`). La ecuación se resuelve aunque no se pueda despejar con una inversa; X no puede ir al cuadrado ni invertida.
+- Rectas del espacio en paramétricas, continua, como dos planos o por dos puntos: posición, distancia, ángulo con su coseno, corte con un plano y un punto con una recta (`rectas_del_espacio.py`).
+- «Halla a para que…» una integral valga algo o una recta sea tangente a una curva (`valores_de_una_letra.py`).
+- P(A), P(A∪B) y P(B|A) en una frase: contesta delante lo que se pide, también P(no A|B). Aproximación de una binomial o una Poisson por la normal, con palabras. Funciones a trozos con la pregunta detrás.
+- El estudio de una función con letras da ya simetría, cortes, asíntotas, crecimiento, curvatura e inflexión, con las letras positivas (`tramos_con_letras.py`). Si algo depende de cuál letra es mayor, se dice.
+- Integrales de fracciones con letras por fracciones simples (`racionales_con_letras.py`), y el oscilador forzado, la resonancia y los datos iniciales con letras (`edo_forzada_con_letras.py`).
+- Se escribe `e` y `e²` donde antes ponía `exp(1)` y `exp(2)`.
+- Pruebas nuevas: `test_mathlab_validacion_oficial_pau_madrid.py`, `test_mathlab_matrices_con_nombre.py`, `test_mathlab_discusion_de_sistemas.py`, `test_mathlab_estudio_completo_con_letras.py` y `test_mathlab_oscilador_y_racionales_con_letras.py`, contra SymPy, SciPy y las soluciones oficiales. Se cambiaron pruebas que fijaban huecos ya cerrados (dominio de `ln(x−a)/x`, datos iniciales con letras) o la escritura `exp(2)`. Pasada en Linux sobre 221 ficheros de pruebas de matemáticas: 11.976 bien y 7 fallos, los 7 por escribir `e` donde la prueba esperaba `exp(1)`; corregidos y repetidos esos ficheros.
+
+## 2026-12-24 — Matemáticas: integrales, Fourier y Laplace con letras, en la rama `ui/qml-base`
+
+- Transformada de Fourier con letras y en ω, por la tabla (`fourier_con_letras.py`): `e^(−at)·u(t)` da `1/(a + iω)`; también `e^(−a|t|)`, la campana, un pulso entre dos escalones, y constantes, senos y cosenos con impulsos. Con números se da además de la que ya salía en f. Un escalón suelto, `u(t)`, sigue sin salir.
+- Corregido: la transformada en f se escribía a veces con dos menos seguidos (`--1*(…)`).
+- Inversa de Laplace con letras y un factor de grado 2 repetido dos veces: `1/(s² + a²)²`. Repetido tres veces se rechaza.
+- `∫sen(ax)·cos(bx)` y las parecidas se pasan de producto a suma; antes salía una fórmula correcta pero ilegible, con sumandos que se anulaban. Nuevas: `∫x²·e^(−ax²)` y hasta x¹⁰, y `∫1/(x² + a²)^(3/2)`, también hasta el infinito.
+- Corregido: en «integral de 0 a R de r/(r²+z²)^(3/2)» se integraba respecto a z. Si el límite de arriba es una mayúscula y su minúscula está en la fórmula, esa es la variable.
+- La inversa de una matriz con letras lleva el determinante debajo en todas las casillas. La de un giro (`cos t`, `sen t`) sale ya como verificada.
+- Se leen `a|t|`, `A(u(t) − u(t − T))`, «probabilidad de que X<=3 con X~B(10, 0.3)», «número complejo (1+i)^10» e «integral triple de … con x de…, y de…, z de…».
+- Corregido: en `y' = C·y` la constante de integración salía con la misma letra C del enunciado (`y = C·e^(C·t)`). Ahora toma otra (`edo_letras_propias.py`).
+- Corregido: «máximo de x(L − x)» tomaba L como otra variable y contestaba «punto de silla en (0, 0)»; ahora, máximo en (L/2, L²/4).
+- Corregido: la composición con `f(x) = ax + b` dejaba la x de dentro sin cambiar.
+- Corregido: despejar g de `T = 2π√(L/g)` daba el valor bueno marcado como erróneo. Ahora sale verificado, con la condición T ≥ 0.
+- Corregido: `−(a·b)` se partía en dos factores con dos menos, que se anulaban, dentro de integrales impropias, Laplace y ecuaciones diferenciales.
+- Despejar con letras va factor a factor: `(x−a)(x−b)=0` da a y b, y también salen `x³ = a²x`, `a/x + b/x = c`, `xⁿ = a` (la solución positiva) y `aˣ = b`.
+- La ecuación logística `y' = r·y·(1 − y/K)`, con o sin dato inicial, y la caída con rozamiento `v' = g − k·v²`, con letras. Integrales de fracciones simples con letras.
+- Corregido: en `y' = ax + by`, con la x pegada a su letra, la x se tomaba como un número fijo y se integraba respecto a t.
+- Se leen ecuaciones diferenciales con la función en mayúscula o pegada a su coeficiente: `T' = −k(T − 20)`, `dN/dt = −kN`, `LI' + RI = V`, `P' = rP(1 − P/K)`.
+- Series de Fourier con letras, también en `[−L, L]` (`fourier_serie_con_letras.py`); antes una de ellas rompía. Sin Parseval ni valor en un punto.
+- Recta tangente y normal con letras; antes contestaba solo la derivada.
+- Dominio y extremos con letras (`estudio_con_letras.py`), y áreas, volúmenes de revolución y longitudes de arco (`aplicacion_con_letras.py`). Se toman positivas las letras y se dice. No salen el crecimiento, la curvatura ni las asíntotas, ni un dominio con varias condiciones, ni el área si las curvas se cruzan dentro del intervalo.
+- Pruebas: `test_mathlab_integrales_y_transformadas_con_letras.py`, `test_mathlab_ecuaciones_y_estudio_con_letras.py` y `test_mathlab_areas_y_volumenes_con_letras.py`, contra SciPy y NumPy. Pasada en Linux sobre 215 ficheros de pruebas de matemáticas: 11.631 bien y 3 fallos, dos de ellos pruebas que exigían que no se contestara algo que ahora sale. Corregidos los tres, se repitieron solo los 37 ficheros de ecuaciones diferenciales y los afectados: 3.470 bien. No se ha pasado la suite entera ni Windows. Sin ejercicios oficiales.
+
+## 2026-12-24 — Matemáticas: derivadas escritas como en clase y desigualdades con letras, en la rama `ui/qml-base`
+
+- Las derivadas salen en una sola fracción, con el denominador factorizado y sin sumandos que se anulan (`derivada_presentada.py`): `1/(2x+3)` da `−2/(2x + 3)²` y `ln(x + √(x²+1))` da `1/√(x² + 1)`. El valor es el mismo que antes; cambia cómo se escribe.
+- Desigualdades con letras, con una respuesta por caso (`desigualdad_con_letras.py`): `ax + b > 0`, `x² < a`, `x² + bx + c ≤ 0`, `|x − a| < b`, `1 < x + a < 5`. También `|x − a| = b`. Antes pedían números. Siguen sin salir las que llevan una letra en el x² (`ax² > 1`) y las que no son de grado 1 o 2.
+- `a(b + c)`, `k(x + 1)` y `x(a + b)` se leen como productos; antes daban «a no es una función conocida». `p(x + 1)`, `c(t + 1)` o `f(a + b)` siguen sin adivinarse.
+- En el gradiente, la hessiana y los puntos críticos de `ax² + by²`, las variables son x e y; antes derivaba también respecto a a y b. «Detectar» entiende además «derivadas parciales de…» e «inecuación…».
+- Sumas que se cancelan, hasta n: `Σ 1/(k(k+1)) = n/(n + 1)`. Solo si las raíces del denominador son simples y racionales; `Σ 1/k` se rechaza.
+- Pruebas: `test_mathlab_desigualdades_con_letras.py`, con 40 desigualdades y 60 derivadas al azar comparadas con cuentas numéricas aparte, y las sumas término a término. Pasados además 266 ficheros de pruebas de Matemáticas y Circuitos relacionados: quedaron 2 fallos, uno por escribir el mismo producto en otro orden y otro porque `a·x > 1` ya no se rechaza (cambiadas esas dos pruebas). Sin ejercicios oficiales.
+
+## 2026-12-24 — Practicar: el circuito de cada ejercicio, dibujado, en la rama `ui/qml-base`
+
+- Corregido: los ejercicios de diodos decían «en el circuito…» sin enseñarlo, y los de amplificador operacional no decían si invierte o no. No se podían resolver. Ahora el circuito sale dibujado y el montaje va también en palabras.
+- El dibujo sale en 9 de los 16 tipos generados, en el ejercicio, en los simulacros y en el cuaderno de errores (`application/exercise_circuit.py`, `ui/exercise_figure.py`).
+- «Abrir el circuito en Resolver» lo lleva montado. Lo que se pide solo va puesto si el ejercicio ya está resuelto o se ha mirado la solución. Se puede deshacer si había otro circuito a medias.
+- Otros 6 tipos abren su herramienta (potencia, alta frecuencia, control o medida) y no Resolver. El de pequeña señal sigue abriendo Resolver sin circuito: el modelo es parte de lo que se pregunta.
+- Con diodos y BJT, Resolver usa curvas reales y no los 0,7 V fijos, así que no coincide del todo; se avisa. Tampoco satura el amplificador; también se avisa.
+- Al revisar un simulacro ya guardado no sale el dibujo, solo el texto. La ventana antigua sigue sin dibujo.
+- Pruebas: `test_exercise_circuit.py` resuelve cada circuito con el motor y lo compara con la clave en 12 ejercicios por tipo.
+
+## 2026-12-24 — Matemáticas: matrices, sumas y osciladores con letras; valor eficaz, en la rama `ui/qml-base`
+
+- Matrices con letras (`matrices_con_letras.py`): producto, potencia, autovalores y autovectores. `[a b; b a]` da `a + b` y `a − b`; antes pedía números. Autovalores hasta 4×4, si el polinomio característico se parte en factores de grado 1 o 2; autovectores, si salen sin raíces.
+- `m·x″ + b·x′ + k·x = F` con letras da los tres casos, cada uno con su condición (`oscilador_con_letras.py`). Con datos iniciales todavía pide números.
+- Sumas con letras (`suma_con_letras.py`): `Σ rᵏ`, `Σ a·rⁿ = a/(1 − r)` si |r| < 1, `Σ (a + b·k)`.
+- Corregido: «serie de potencias x^n/n!» empieza en n = 1 y no lo decía. Ahora lo dice, y «suma de … de 0 a infinito» empieza en 0.
+- División, máximo común divisor y completar el cuadrado con letras (`polinomios_con_letras.py`).
+- Valor eficaz, y valor medio con letras (`valor_medio.py`): `A·sen(ωt)` da `A/√2`. El valor medio se escribe como un número y no como `1/(1/2·π)`.
+- Las primitivas con un cuadrado de senos, cosenos o exponenciales lo desarrollan antes: `(3 + 4·sen t)²` daba una fórmula correcta pero ilegible, con `tan(t/2)`, y su integral entre 0 y 2π no salía exacta. Se quita la constante suelta que quedaba en algunas.
+- Los sistemas con letras se comprueban ahora poniendo la solución en el sistema; antes solo se comprobaba el determinante. Sus soluciones y las de las ecuaciones salen sin empezar por un menos (`b² − 4·a·c`).
+- «Detectar» entiende además `ax+by=e; cx+dy=f`, «resuelve … para b» y «suma a/b + c/d».
+- Pruebas: `test_mathlab_matrices_y_sumas_con_letras.py`, con 60 matrices al azar contra NumPy, sumas término a término y el oscilador contra integrar la ecuación paso a paso. Pasadas además las pruebas de Matemáticas y Circuitos relacionadas: quedaron 5 fallos, 3 por escribir igual valor de otra forma, 1 porque el oscilador con letras ya no se rechaza (cambiadas esas 4 pruebas) y 1 porque una recta empezaba por el término suelto (corregido en el motor). Sin ejercicios oficiales.
+
+## 2026-12-24 — Matemáticas: cuentas con letras (factorizar, primitivas, límites e integrales), en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: el límite de `(x²−a²)/(x−a)` cuando x → a daba «(a²−a²)/(a−a)». Ahora da 2a. También salen las derivadas por la definición (`((x+h)²−x²)/h` → 2x), que contestaban «un valor finito que depende de x» (`limite_con_letras.py`). Los límites con parámetro de antes se repasan además dando números a la letra.
+- Corregido: en `1/(ax+b)`, «Detectar» integraba respecto a b, porque no veía la x pegada a la a. La respuesta era correcta para b, pero no era la pregunta. También corregido: `secx`, `cscx` y `cotx` se leían como productos de letras.
+- «Factorizar» con varias letras: `a²−b²`, `xy²−x`, `a³+b³+c³−3abc`; y con una letra encuentra también factores de grado 3 o más sin raíces (`factorizacion_enteros.py`). Prueba todos los grupos de factores posibles; si son demasiados, lo dice. Solo con coeficientes racionales.
+- Primitivas de tabla con letras (`primitivas_con_letras.py`): `xⁿ`, `(ax+b)ⁿ`, `1/(x²±a²)`, `1/√(x²±a²)`, `√(a²−x²)`, `e^(ax)·cos(bx)` y la campana de Gauss con erf. Cada una dice su condición (`a > 0`, `n + 1 ≠ 0`), y las demás dicen por qué letra se divide.
+- Integrales definidas con letras, también hasta el infinito (`impropia_con_letras.py`): `∫₀^∞ e^(−ax) dx = 1/a` si a > 0, `∫₀^L sen²(πx/L) dx = L/2`. Suponen las letras positivas y lo avisan. Las que divergen o dependen del signo se rechazan, sin decir cuál de las dos cosas pasa.
+- «Simplificar» junta fracciones con varias letras (`fracciones_con_letras.py`): `1/(1/R1+1/R2)` da `R1·R2/(R1+R2)`, y antes se quedaba igual. También `aᵐ·aⁿ`, `(xᵃ)ᵇ` y `ln(ab) − ln b`, con la condición de que las letras sean positivas.
+- Taylor con letras (`taylor_con_letras.py`): `(1+x)ⁿ`, `e^(ax)`, `1/(a+x)`, o con el centro en `a`, hasta orden 8. Antes pedía un número para cada letra.
+- Inversa de Laplace con letras (`laplace_inversa_con_letras.py`): `1/(s+a)`, `ω/(s²+ω²)`, `V/(s(Ls+R))`, `ω²/(s²+2ζωs+ω²)` y con retardo `e^(−as)`. No llega a denominadores de grado 3 que no se partan ni a los de grado 2 repetidos: lo dice.
+- Corregido: un límite en `a` marcaba el ejemplo «En el infinito» en pantalla.
+- Las ecuaciones de física escritas pegadas se leen: `my''+ky=0`, `Li'+Ri=V`, `Lq''+q/C=0`.
+- «Detectar» entiende además `ab(a+b)`, `xy^2 cuando x=1 y=3` y `f = ma despeja a`.
+- Pruebas: `test_mathlab_factorizacion_y_letras.py`, `test_mathlab_limite_con_letras.py` y `test_mathlab_integrales_con_letras.py`: 150 productos al azar vueltos a partir, 24 primitivas contra Simpson y 14 integrales contra una cuadratura escrita aparte. `test_mathlab_fracciones_con_letras.py`, con fracciones al azar contra `fractions.Fraction`. `test_mathlab_taylor_y_laplace_con_letras.py`, contra los coeficientes de la tabla y contra otra cuadratura. Batería de Matemáticas en Linux: 13.144 pasan, 22 saltadas, 9 fallos esperados y 2 fallos. Los dos se han puesto al día y pasan: uno comparaba «t + -1/2» con «t − 1/2», y el otro pedía que se rechazara la suma de una normal y una uniforme, que ahora sale con erf y se compara con Φ(z) − Φ(z − 1). Lo de Taylor y Laplace es posterior a esa batería: se han pasado aparte todos los archivos de prueba que usan esas dos operaciones y ninguno falla. Sin ejercicios oficiales.
+
+## 2026-12-24 — Matemáticas: recta tangente a una curva como `x² + y² = 25`, en la rama `ui/qml-base`
+
+- Tangente, normal y pendiente en un punto de una curva escrita como igualdad (`tangente_implicita.py`), también si la tangente es vertical. Si el punto no está en la curva, o si el gradiente es 0 ahí (la curva puede cruzarse), lo dice y no contesta.
+- «Detectar» entiende «recta tangente a la circunferencia x²+y²=2 en el punto (1,-1)» y «recta tangente a f(x)=ln(x) en (1,0)». Está también en los ejemplos.
+- Corregido: «Detectar» no veía la letra de `x²` si el exponente iba en pequeño.
+- Pruebas: `tests/test_mathlab_tangente_implicita.py`, con 40 cónicas contra la pendiente entre dos puntos muy cercanos de la curva. Pasan 3.361 pruebas de los 36 archivos relacionados (8 saltadas), en Linux. Sin ejercicios oficiales.
+
+## 2026-12-24 — Matemáticas: lo que se escribe pegado (`xy²`, `2πr`, `xe^x`, `senx`, `v0t`), en la rama `ui/qml-base`
+
+- Corregido, y era grave porque salía con el sello «Verificado»: el lector de fórmulas leía `xy^2` como `(x·y)²`, `πr^2` como `(p·i·r)²`, `xe^x` como `(x·e)^x`, `cosx` como `c·o·s·x` y `v0t` como una sola letra. La derivada de `xy²` respecto a y daba `2x²y`. Afectaba a cualquier operación donde se escribiera sin el punto de multiplicar; con `x*y^2` o `x·y²` iba bien.
+- Ahora el exponente es de la última letra, `π` y `e` pegadas a otras letras son los números, y las funciones se separan (`xcosx`, `sen2x`, `sen²x`, `senxcosx`, `xln(x)`), en `funciones_pegadas.py`. Lo que tiene dos lecturas (`senx^2`, `cosxy`, `log2x`) se rechaza y pide el paréntesis. Las letras griegas se aceptan tal cual (`ω`, `θ`, `φ`).
+- Corregido: `y″ + y = xsenx` daba una fórmula que mezclaba t y x, con sello. `tan(π/2)`, `ln(0)` y `1/sen(π)` no existen y ahora se dice (`sin_valor.py`); la primera daba 1,6·10¹⁶. «Evaluar» con `Vcc = 3` no ponía el dato en `Vcc²`.
+- Las soluciones con logaritmos se acaban de operar (`logaritmos_juntos.py`): `2^(x+1) = 8` da 2 y no `(ln 8 − ln 2)/ln 2`.
+- Cambia una regla que había a propósito: `x2y3` ya no es una sola letra, sino x₂·y₃. Con la regla antigua, la derivada de `x1y1` respecto a `x1` daba 0. La prueba que la fijaba (`tests/test_mathlab_ml0.py`) se ha cambiado; `x1`, `t_0` y `v_max` siguen siendo una letra.
+- Los números de un producto salen juntos (`factores_juntos.py`): la derivada de `(2x+1)^5` es `10·(2x+1)⁴` y no `5·(2x+1)⁴·2`, y `√6·√10` es `2·√15`. Los logaritmos en otra base se escriben `log_3(x)`.
+- Las discontinuidades de `tan x` salen en una línea, `π/2 + π·k`, y no una por una. Sigue con el aviso de lista posiblemente incompleta.
+- `1.234,5` y `1.000.000` se leen con punto de millar. `1.000` puede ser uno o mil: contesta con el uno y ofrece lo otro.
+- «Detectar» entiende además triángulos con tres datos, vértice, pendiente, intersección de dos curvas, perpendiculares y paralelos (`math_phrases_triangles.py`), polos con numerador constante, números mixtos (`3 1/2 + 1`), `5%`, «taylor de … hasta x³» y «P(X > 2) si X es normal» (con media 0 y desviación 1, y lo avisa).
+- Pruebas: `tests/test_mathlab_escritura_pegada.py` (más de cuarenta escrituras y 72 productos de letras, dando números a cada letra) y `tests/test_math_phrases_triangles.py`. Batería de Matemáticas en Linux sobre la versión final: 13.020 pasan, 22 saltadas, 9 fallos esperados y ningún fallo. No prueba que no quede otra escritura mal leída: solo están comprobadas las de esas pruebas.
+
+## 2026-12-24 — Matemáticas: vectores escritos a mano, exponencial de una matriz, decimales, IVA e intervalos, en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: `y' = 2xy` se resolvía como si la variable fuera t (`e^(2tx)` en vez de `e^(x²)`), y `y″ − xy = 0` daba una fórmula falsa; ahora esta se rechaza. Solo pasaba con la x y la y pegadas. `y' = y(1 − y)` ya se lee.
+- Corregido, también con el sello: `(1,2)·(3,4)` daba 4,08 y `2(1,2) − (3,4)` daba −1, porque leía la coma como decimal. Ahora son vectores: 11 y (−1, 0). Si los números pueden ser decimales, se ofrece esa lectura al lado.
+- Corregido: «mínimos cuadrados [A] x = [b]» contestaba que el sistema no tiene solución. «Simplificar» dejaba `3/6` y `4x/6` sin reducir.
+- Exponencial de una matriz, con número o con letra, y normas y número de condición (`exponencial_matriz.py`). Los autovalores tienen que salir de ecuaciones de grado uno o dos, y los irracionales o complejos no pueden repetirse; hasta 5×5.
+- Las recurrencias con raíces complejas salen con senos y cosenos: `aₙ = aₙ₋₁ − aₙ₋₂` da `(2√3/3)·sen(nπ/3)`.
+- Un decimal en fracción, también periódico (`0,1(6)`, `0.1666...`), y en notación científica (`decimales_escritura.py`).
+- Una ecuación entre dos números: `cos x = 1/2 entre 0 y 2π` da `π/3` y `5π/3`. Si alguna solución solo sale con decimales, lo dice y no contesta.
+- Media con pesos o con frecuencias, covarianza, circunferencia por centro y radio, parábola por foco y directriz, y Bayes a partir de P(B|A) y P(B|no A).
+- «Detectar» entiende además cuentas de cada día (`math_phrases_everyday.py`): IVA (si no se dice, el 21 %, y lo avisa), descuentos, qué porcentaje es, áreas y volúmenes, Pitágoras, dados, intervalos de confianza, límite de una sucesión, sumas por inducción, `A − 2I`, y «por partes», «por Laplace» o «por separación de variables» delante de un problema (se resuelve con el método que elija la app, no con el pedido).
+- En pantalla estrecha, el título de la operación ya no pisa «Cambiar», y una matriz que no cabe se arrastra de lado en vez de salirse de la tarjeta (`MathText.qml`, también en Ejercicios, Física y «Desde una gráfica»).
+- Pruebas: `tests/test_mathlab_cuentas_y_exponencial.py`, con 120 exponenciales y 60 normas contra NumPy, 60 recurrencias contra sumar término a término y 200 decimales contra la división. Batería de Matemáticas en Linux: 12.398 pasan, 22 saltadas, 4 fallos esperados y 4 fallos por la redacción anterior de la inducción, cuyas comparaciones se han puesto al día sin cambiar el veredicto. Sin ejercicios oficiales de estas operaciones.
+
+## 2026-12-24 — Matemáticas: progresiones, recurrencias, curvatura, recorrido y singularidades esenciales, en la rama `ui/qml-base`
+
+- Corregido: la longitud de media circunferencia, `√(4 − x²)` entre −2 y 2, daba 53,34 en vez de 2π, con el sello de «solo con decimales»; el área de esa misma curva salía como «no coincide» estando bien. Donde la curva acaba en vertical se integra ahora de otra manera (`calculo_extra.py`), y `ln(cos x)` da su longitud exacta.
+- Corregido: el valor con decimales de `ln(−1)` era −πi; es +πi. Lo mismo con cualquier número negativo escrito con su signo.
+- Corregido: `2x(x + 1)` daba «x no es una función». Una letra delante de un paréntesis que la lleva dentro es un producto; `f(x + 1)` sigue sin adivinarse. También se leen `xy' = y` y `x²y″ + xy' = 0`.
+- Corregido: el estudio de `(x² − 1)/(x − 1)` daba error; el dominio de `sen x` salía sin el 0; y los extremos de `sen x + cos x` salían con decimales en vez de en π/4.
+- El estudio de una función da su recorrido (`recorrido.py`), cuando se puede asegurar, y pone delante lo que se ha pedido: asíntotas, inflexión, extremos, monotonía…
+- Progresiones aritméticas y geométricas con los datos que haya, y el término general de una lista de números (`progresiones.py`), avisando de que con unos pocos términos caben otras leyes. Fórmula de una recurrencia lineal con coeficientes fijos (`recurrencia_general.py`): Fibonacci sale con √5. No llega a las que tienen raíces complejas: lo dice.
+- `2x + 3y = 7` con números enteros (`diofantica.py`), curvatura, torsión y centro de curvatura (`curvatura.py`), centro de masas de una placa entre dos curvas, recta por un punto con su pendiente, volumen de un tetraedro, parte real e imaginaria.
+- Residuo y serie de Laurent de `z²·e^(1/z)` y parecidas (`singularidad_esencial.py`): una potencia o cociente de z por una exponencial, un seno o un coseno de `c/zᵏ`. La serie de Laurent se escribe `−1/z − 1 − z`, sin `^1` ni `1·`.
+- La tabla de verdad enseña la tabla; antes solo decía cuántas filas eran verdaderas. Los datos estadísticos dan también la desviación típica.
+- «Detectar» entiende todo lo anterior y además: congruencias, binario y hexadecimal a decimal, ordenar y elegir, letras repetidas, cartas de una baraja, percentiles de la normal, leyes con sus datos en cualquier orden, trabajo por un segmento, circulación por una circunferencia, wronskiano, Taylor en dos variables e integrales en un círculo (`math_phrases_discrete.py`, `math_phrases_curves.py`).
+- Pruebas: `tests/test_mathlab_sucesiones_y_curvas.py`, con 150 ecuaciones de enteros contra probar todos los valores, recurrencias al azar contra sumar término a término y curvaturas contra la circunferencia por tres puntos. En `tests/test_math_solver.py`, «media de 2, 4, 4, 5» esperaba un 4 que era el número de datos: ahora la primera fila es la media, 15/4. En `esperados.py` y `test_mathlab_oraculo_calculadoras.py` cambia cómo se escriben la serie de Laurent y la tabla de verdad, no su valor. Las de Matemáticas y las de los cursos 6.xxx que la usan: 12.307 pasan, 22 saltadas, 4 fallos previstos y 6 fallos, todos por comparar con la escritura anterior de esas dos operaciones; ajustadas las referencias, sus archivos pasan. En Linux. Sin ejercicios oficiales de estas operaciones.
+
+## 2026-12-24 — Matemáticas: funciones a trozos, qué es una matriz, racionalizar y campos con nombre, en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: «es ortogonal [0 1; 1 0]», «descomposición LU de […]» y `[1 1; 0 1]^n` contestaban el determinante. Si alrededor de una matriz queda algo sin entender, ahora no se contesta. Pedir el determinante o la inversa de una matriz que no es cuadrada dice por qué no se puede, en vez de dar otra cosa.
+- Corregido: «racionaliza» no racionalizaba. Ahora quita las raíces de abajo (`numeros_con_raices.py`): `1/(√3 − 1) = (√3 + 1)/2`, también con tres raíces distintas y con letras si basta un conjugado.
+- Funciones a trozos con los tramos que haga falta (`funcion_a_trozos.py`): dónde es continua, qué clase de salto tiene, dónde es derivable, y las letras para que lo sea. Se escribe `x+1 si x<1; x^2+1 si x>=1`.
+- Matrices: si es simétrica, ortogonal, idempotente, invertible y definida positiva o negativa (`propiedades_matriz.py`); `Aⁿ` con n una letra y Cholesky con raíces (`matriz_potencia_cholesky.py`); QR y descomposición espectral con raíces en vez de decimales, y esta última da ya P y D (`matriz_ortogonal_exacta.py`). `Aⁿ` y la espectral, solo si los autovalores son fracciones.
+- Segundo grado con una letra: para qué valores hay una solución doble, dos o ninguna (`segundo_grado_letra.py`). Probabilidades de dos sucesos a partir de las que se den, avisando si no cuadran (`dos_sucesos.py`). Divisores y primos (`divisores_primos.py`). Valor medio de una función. Una suma sin fórmula cerrada pero con fin (`1 + 1/4 + … + 1/100`) se suma con fracciones.
+- `2¹⁰` da 1024; `sen x·cos x = 1/4` da `π/12` y `5π/12` en vez de un arcocoseno de raíces; el Taylor de `eˣ` en 1 ya no lleva `ln(e)`, y el error en un punto se dice; `6x² + 9x = 3x(2x + 3)`; `1/(s(s + 1))` se lee.
+- Los campos de la calculadora enseñaban nombres internos («cov_xy», «mu0»): ahora van con palabras o con su símbolo (`application/math_labels.py`).
+- «Detectar» entiende además: Rolle, valor medio y Bolzano, continuidad, optimizar, convolución, cambio de base, error de Taylor, sumas «from 1 to n», área y volumen de círculo y esfera, triángulo por sus lados y raíces escritas con palabras.
+- Pruebas: `tests/test_mathlab_matrices_y_trozos.py`, con potencias de matrices multiplicadas de verdad, 60 formas cuadráticas contra NumPy y 80 inversos con raíces al azar. Sin ejercicios oficiales de estas operaciones. Las de Matemáticas y las de los cursos 6.xxx que la usan, sobre este bloque: 12.234 pasan, 22 saltadas, 4 fallos previstos y 1 fallo (la descomposición espectral había dejado de decir que lo era), ya arreglado, en Linux.
+
+## 2026-12-24 — Matemáticas: autovectores complejos, triángulos y esferas, sistemas de ecuaciones diferenciales escritos y dados, en la rama `ui/qml-base`
+
+- Autovectores de matrices con autovalores complejos (`autovectores_cuadraticos.py`): `[0 −1; 1 0]` da `λ = i: (i, 1)`. Cada autovalor tiene que salir de una ecuación de grado uno o dos; con uno de grado tres sin forma sencilla se rechaza.
+- Integral doble en un triángulo por sus vértices (`integral_triangulo.py`). Una esfera se puede dar solo con su desigualdad, `x² + y² + z² < 4`, sin decir entre qué z: vale para integrales triples, flujo y teorema de Gauss.
+- Probabilidad de que varios dados sumen algo, contada de dos maneras.
+- «Simplificar» opera los complejos: `(3 + 4i)/(1 − 2i) = −1 + 2i`; antes lo dejaba igual. `1/i` daba error.
+- Primitivas: `x²·arctg x` y `x²·arcsen x` salían con `√(x²)` donde va `x`.
+- Finanzas: una cantidad de más de 10.000 perdía los céntimos (`1,2963e+06`).
+- En series, `n^(-1/2)` se escribía `n-1/2`.
+- «Detectar» entiende sistemas de ecuaciones diferenciales lineales (`x' = x + y; y' = 4x + y`, con o sin datos en 0; `math_phrases_systems.py`), integrales en un triángulo, un círculo o una esfera, flujo por una esfera, suma de dados, combinaciones y variaciones «de 3 en 3», e interés simple y compuesto. Los sistemas con un término sin incógnita (`x' = x + y + 1`) no los entiende.
+- Pruebas: `tests/test_mathlab_problemas_de_examen.py`, con 120 matrices y 40 triángulos al azar comprobados por otro camino, y `tests/test_math_phrases.py`. Pasan las pruebas de Matemáticas que tocan estas operaciones: 4.797 y 8 saltadas, en Linux. Sin ejercicios oficiales de estas formas nuevas.
+
+## 2026-12-24 — Matemáticas: valores exactos, soluciones complejas, derivada de orden n y problemas de examen, en la rama `ui/qml-base`
+
+- Corregido, y era del bloque anterior, ya subido: «Derivada de la inversa» sin el dato `y0` calculaba otra cosa en vez de avisar de que faltaba. La fórmula de la función inversa se pide ahora de forma expresa (`"calculo": "funcion"`).
+- Corregido: «Detectar» contestaba el determinante a `2*[1 2; 3 4]`. También resta matrices.
+- «Simplificar» da `√50 = 5√2`, `√(3 + 2√2) = 1 + √2`, `|3 + 4i| = 5`, `log₁₀ 1000 = 3` y el seno, coseno y tangente de los múltiplos de 15°, 18° y 22,5° (`valores_exactos.py`).
+- Todas las soluciones de una ecuación de una incógnita con coeficientes racionales, también las complejas (`raices_complejas.py`): `z⁴ = −1`. Si una ecuación no tiene solución real, se dice cuáles son las complejas. Las que no tienen forma exacta salen con decimales y con «≈».
+- La derivada de orden n como fórmula (`derivada_enesima.py`): `(1/(1 − x))⁽ⁿ⁾ = n!/(1 − x)ⁿ⁺¹`. Llega a exponenciales, senos, cosenos y logaritmos de `a·x + b`, a un polinomio por una de ellas (no por un logaritmo) y a cocientes que se parten en factores de grado uno. No a `tg x`, `√x`, `sen² x` ni `1/(x² + 1)`: lo dice. Se comprueba con números en seis órdenes seguidos, no para todo n.
+- Independencia lineal, con la relación que hay entre los vectores, y base ortonormal con sus raíces exactas.
+- «log» sin base se toma como neperiano; ahora se dice y se ofrece al lado el mismo problema en base 10.
+- «Detectar» entiende probabilidades de una normal, Poisson, exponencial o uniforme contadas con palabras, monedas y dados, despejar una letra, Newton, bisección, secante, trapecio, Simpson e interpolación, integrales dobles y triples en un rectángulo, integral de línea por un segmento, potencial, jacobiano, regla de tres, grados y radianes, y sumas de los primeros números (`math_phrases_numbers.py`, `math_phrases_vectors.py`).
+- La regla del trapecio acota ya su error cuando la segunda derivada es constante (`x²`).
+- Pruebas: `tests/test_mathlab_valores_exactos.py`, con 60 raíces y 80 polinomios al azar montados desde sus soluciones, y `tests/test_math_phrases.py`. No hay ejercicios oficiales de estas operaciones. Sobre el bloque anterior, todas las de Matemáticas y las de los cursos 6.xxx que la usan: 11.734 pasan, 22 saltadas, 4 fallos previstos y los 2 de «Derivada de la inversa», ya arreglados. Sobre este bloque: 11.968 pasan, 22 saltadas y 4 fallos previstos, sin ninguno más, en Linux.
+
+## 2026-12-24 — Matemáticas: rectas, planos y cónicas, fracciones simples, función inversa y más frases, en la rama `ui/qml-base`
+
+- Nueva operación «Rectas, planos y cónicas» (`geometria_analitica.py`, `conicas_elementos.py`): recta por dos puntos, triángulo y circunferencia o plano por tres, distancia, proyección y simétrico de un punto respecto a una recta o un plano, posición de dos rectas o dos planos, recta y plano, rectas que se cruzan, y los elementos de una cónica por su ecuación (centro, semiejes, focos, vértices, excentricidad, directriz, asíntotas), con su dibujo a la misma escala en los dos ejes. Con los ejes girados un ángulo sin valor sencillo, los focos y los semiejes van con decimales, y se dice.
+- «Transformar» parte en fracciones simples y completa el cuadrado (`fracciones_simples.py`). La inversa de una función sale como fórmula, con el tramo donde vale (`funcion_inversa.py`); si la x aparece varias veces y no se puede juntar (`x³ + x`, `x·eˣ`), lo dice.
+- Autovectores de una matriz; cambio de base, de 2 a 36; argumento y conjugado de un complejo; `e^(iπ)` da −1 exacto (antes, `−1 + 1,2·10⁻¹⁶ i`); área entre dos curvas sin decir los límites; gradiente en un punto, con el plano tangente; y ecuaciones escritas `(x² + y²)dx + 2xy dy = 0`.
+- Corregido: la serie de Fourier de una función de x daba un error interno si no se decía la variable, y el gradiente no hacía caso del punto.
+- «Detectar» entiende también Lagrange («maximiza x·y sujeto a x + y = 10»), derivada direccional, plano tangente, radio y criterios de convergencia, raíces de un complejo, regresión de puntos, composición, racionalizar y las frases de geometría (`math_phrases_geometry.py`). `x² + y² = 9` se toma por una cónica.
+- Pruebas: `tests/test_mathlab_geometria_analitica.py`, con rectas, planos y 60 cónicas al azar montadas desde su centro, sus semiejes y su giro; `tests/test_mathlab_otras_formas.py`, con fracciones, cuadrados, bases y autovectores al azar; y `tests/test_math_phrases.py`. No hay ejercicios oficiales de estas operaciones: queda apuntado en `MATHLAB_VALIDACION_OFICIAL.md`. Sin cubrir: autovectores con autovalores complejos o de grado 3, y derivada de orden n.
+
+## 2026-12-24 — Matemáticas: el problema con palabras, sistemas de ecuaciones y recta tangente, en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: en «Detectar», una palabra sin entender se leía como un producto de letras. «Dominio de ln(x − 1)» daba `d·o·m·i·n…`, «∫ de 0 a π de sen²x dx» daba 0 y `[1 2; 3 4]*[0 1; 1 0]`, el determinante de la primera matriz. Ahora, lo que no se entiende no se resuelve.
+- «Detectar» entiende unas 60 formas de pedir las cosas (`math_phrases.py`): recta tangente, extremos, dominio, área, volumen, mcd y mcm, vectores, gradiente y rotacional, probabilidades con su ley, sumas, transformadas inversas, módulo, porcentajes, grados (`sen 30°`), producto y potencia de matrices, `A·x = b` y datos en dos puntos.
+- Sistemas de ecuaciones escritos con sus letras, lineales o no: `x² + y² = 25; x + y = 7`. Cada solución se comprueba en todas las ecuaciones (`sistemas_ecuaciones.py`). Con un parámetro (`x + a·y = 1; x − y = 2`) dice cuándo vale. No resuelve sistemas con senos o cosenos: lo dice.
+- Desigualdades a la vez: `1 < x + 2 < 5` y `x² > 4; x < 10` (`inequaciones_varias.py`). Las periódicas en cadena se rechazan.
+- «Derivar» en un punto da la derivada ahí, la recta tangente y la normal. El campo «Punto» ya existía y no se le hacía caso.
+- «Factorizar» parte un número en primos; «Expandir» multiplica paréntesis, no solo senos; polinomio característico de una matriz; Taylor sale de menor a mayor grado; y se puede estudiar una recta, que daba error.
+- Las letras griegas (λ, ω, φ) se ven en las fórmulas. Al elegir un ejemplo y cambiar los datos, su botón sigue marcado.
+- Pruebas: `tests/test_math_phrases.py` y `tests/test_mathlab_sistemas_ecuaciones.py`. Aparte, 1.000 sistemas al azar con una solución conocida: en unos 890 sale, en unos 60 se rechaza el sistema o tiene infinitas soluciones y en ninguno se ha visto un resultado mal; el resto no eran sistemas válidos o no los supo leer el comprobador. Pasan esas dos y las de la pantalla de Matemáticas, en Linux; y, sobre el mismo código, 228 archivos de pruebas de Matemáticas y de los cursos que la usan: 11.350 pasan, 22 saltadas y 4 fallos previstos.
+
+## 2026-12-24 — Matemáticas: los valores iniciales, como se escriben a mano y en cualquier punto, en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: con los datos en un punto que no era 0 (`y′ = 2y`, `y(1) = 1`), la solución salía como si lo fuera; solo una nota decía que el dato no se había usado. Ahora vale cualquier punto (`edo_datos_iniciales.py`).
+- Se puede escribir todo seguido: «`y″ + 4y = 0 con y(0)=1 e y′(0)=2`». También en el campo de valores iniciales, y con `y″(x) + y(x) = 0`. Si falta un dato, sobra o están en puntos distintos, dice cuál.
+- `y″ + y = 1/cos t`, `tan t` o `eᵗ/t` con valores iniciales se resuelven por variación de parámetros, y se da el intervalo donde vale la solución. Antes contestaba que «no tiene transformada conocida». Euler y Cauchy admite valores iniciales en x > 0.
+- Primer orden: `y′ = eʸ`, `y′ = y² − 1` y parecidas salen ya despejadas; el intervalo no pasa por donde la ecuación no existe (`y′ = (y² − 1)/x`); y `y′ = cos² y` da `π/2 + kπ` como soluciones constantes, no seis sueltas. `y′ = x·e^(2y)` se rechazaba a sí misma.
+- Los pasos de las ecuaciones diferenciales van en fórmulas, con el nombre de tu función y tu variable: tipo, factor integrante, ecuación característica, forma de prueba, wronskiano, `Y(s)` y sus fracciones simples (`edo_pasos.py`). Cómo sale `F(s)` queda en «Detallado».
+- Los resultados con intervalo, con «t ≥ 0» o por tramos se ven también como fórmula, y el enunciado enseña los valores iniciales.
+- Pruebas: `tests/test_mathlab_edo_datos_iniciales.py` contrasta trece problemas con un Runge–Kutta escrito aparte. Otros 180 de primer orden al azar: 127 bien, 0 mal, 52 rechazados y 1 que tarda más de 12 s. No cubierto: valores iniciales en x < 0 en Euler y Cauchy, y raíces características sin forma exacta con los datos fuera de 0.
+
+## 2026-12-24 — Matemáticas: la variable puede ser cualquier letra, dominios con varios periodos y ecuaciones diferenciales con letras, en la rama `ui/qml-base`
+
+- Corregido, y salía con el sello «Verificado»: `t² > 4` contestaba «∅», `Σ 1/k²`, «diverge», y Laplace de `e^(−2x)`, `e^(−2x)/s`, porque la variable tenía que llamarse x, n o t. Ahora, si no se dice, se toma la letra que haya (`letra_de_la_funcion.py`). Si hay que cambiarla por otra, se avisa.
+- Con una letra sin valor donde hacen falta números (`a·x > 1`, las raíces de `a·x² − 1`, `a·sen x` en características), lo dice. Antes contestaba «∅», «ninguna raíz» o «amplitud 1 (exacta)».
+- Corregido el dominio de las funciones con senos, cosenos y tangentes de periodos distintos (`dominio_expresion.py`): de 120 al azar salían mal 71; ahora, ninguno en tres tandas de 120. Si una condición se repite y otra no (`√x/sen x`), se dan las dos. `1/sen(πx)` se rechaza: no sabe escribirlo.
+- Corregidas las inecuaciones periódicas con periodos distintos: `sen(x/3)/cos(x/2) ≤ 0` solo daba el principio del patrón.
+- Características: `sen(πx)` tiene ya periodo 2, `ln(sen x)` no sale como «Discrepa», y `√sen x` no se da por no acotada.
+- Ecuaciones diferenciales: se pueden escribir con `dy/dx` o `d²y/dt²`; la solución lleva el nombre de la función y su variable (`v(t)`, `y(x)`); y admiten constantes con letra: `y″ = −g`, `v′ = g − k·v`, `L·i′ + R·i = V`, `m·x″ + k·x = 0`. Con rozamiento y letras (`m·x″ + c·x′ + k·x = 0`) no, porque depende de sus valores.
+- Primer orden con valor inicial: el intervalo de `y′ = 1 + y²` es ya (−π/2, π/2); se toma la rama negativa de la raíz cuando el dato la pide; se enseñan las soluciones constantes y se avisa si por el punto pasa más de una; `y·y″ = y′²` y otras de segundo orden que bajan a primero se resuelven; Clairaut da su envolvente sin parámetro. Si falta una integral, dice cuál. Contrastado con un cálculo numérico aparte en 180 problemas al azar: 137 bien, 0 mal, 42 rechazados y 1 que tarda más de 12 s (`y′ = e^(−x)·y + cos x`), sin investigar.
+- Reparadas cinco pruebas que ya fallaban antes: el vocabulario en español, los pasos en LaTeX y las de fórmulas del 6.622. En estas últimas se ajustó cómo se lee la respuesta, no el valor oficial.
+- Integrales: `x⁶·cos(3x)`, `3 − x⁴·cos x` o `x²·eˣ·sen x` contestaban «No se puede calcular».
+- Pruebas: `tests/test_mathlab_letra_de_la_funcion.py` y `tests/test_mathlab_dominio_expresion.py`, que compara dominios e inecuaciones al azar con una evaluación aparte, y `tests/test_mathlab_edo_primer_orden_pvi.py`. Todas las de Matemáticas, las de los cursos 6.xxx que la usan y la de arquitectura: 8.617 pasan, 9 saltadas y 14 fallos previstos, en Linux.
+
+## 2026-12-24 — Matemáticas y lógica: ecuaciones que son un producto con un seno, en la rama `ui/qml-base`
+
+- `sen(x)/x = 0` daba una lista de 30 valores, de −15π a 15π, y ahora `x = πk, k ≠ 0`. Lo mismo con cualquier producto o cociente de senos, cosenos o tangentes con polinomios, raíces, exponenciales y logaritmos: `ln(x)·cos(x) = 0` da `x = 1` y `x = π/2 + πk, k ≥ 0` (`ecuacion_producto.py`). Los pasos dicen qué valores se quitan y por qué. Si algo no se puede asegurar, sale la lista de antes, con su aviso.
+- Corregido: `tg x·(1 + sen x)·|x| = 0` y `sen 2x·x/tg x = 0` daban soluciones donde la tangente no existe.
+- Corregido: la búsqueda numérica que comprueba integrales y ecuaciones tomaba por reales puntos donde `ln x` o `√x` no existen, si la parte imaginaria era diminuta (`eˣ·ln x` en −20).
+- Las que dividen entre un seno o un coseno, o llevan tangentes, secantes… mezcladas (`1/cos x = 2`, `tg x = sen x`) cuentan también el camino: se multiplica por lo que divide y al final se quita donde vale 0.
+- Corregido: `cos x/tg x = 0` daba `π/2 + πk` como «Verificado», y ahí no existe la tangente. Ahora dice que no hay solución.
+- Corregido: `x² = 100πx` perdía la solución 100π, que cae fuera de −50 a 50. Los polinomios y cocientes con π, e, raíces o logaritmos en los coeficientes salen exactos y con sus pasos (`ecuacion_coeficientes.py`): `x² − 2πx + 1 = 0` da `π ± √(π² − 1)`. Llega a los de grado 1 y 2, a los que lo son en una potencia de x y a sus productos.
+- Corregido, y salían con el sello «Verificado»: `|x − 100| < π` contestaba vacío, `(x − π)/(x − 100π) < 0` contestaba `(π, +∞)`, y el dominio de `1/(x + π)` excluía π en vez de −π. Las inecuaciones se comprueban ahora también lejos del 0 y junto a cada borde.
+- Corregido, y también salía «Verificado»: `√(πx) = 2`, `√(x + π) = x` y otras con una raíz y π, e o radicales contestaban «sin solución», porque ese número se perdía al quitar la raíz. Ahora salen exactas y con pasos, con las que sobran al elevar (`ecuacion_radical.py`): una sola raíz, cuadrada o cúbica, y lo que quede de grado 1 o 2.
+- Corregido en «Soluciones reales»: `x³ = 10⁶` contestaba «0 soluciones», verificado, porque solo miraba entre −50 y 50. Ahora la cuenta sale del signo de f en los dos extremos de cada tramo donde solo sube o solo baja, con límites si hace falta (`estudio_numero_soluciones.py`); si un signo no se puede decidir, avisa.
+- Máximo y mínimo: ya no pone `2602466630930143/2251799813685248` por un valor aproximado, ni `|0|`; reconoce los puntos exactos (π).
+- Nuevo: `eˣ + x = 3`, `2ˣ = x²`, `ln x = x − 2`, `x·ln x = 3` y parecidas salen exactas, con todas sus soluciones y con pasos, con la función W de Lambert y el decimal al lado (`ecuacion_lambert.py`). Cuántas hay se demuestra comparando con −1/e; `eˣ = 2x` dice «sin solución» y es seguro. No llega a `eˣ + x² = 3` ni a `ln(x + 1) = x − 1/2`.
+- Lo que no tiene solución exacta se busca también lejos (`raices_lejanas.py`): `x·ln x = 1000` contestaba «sin solución» y es 190,49. Más allá de −50 a 50 solo se ven los cambios de signo, y se dice; con senos no se busca.
+- Diseño de filtros: el mínimax no convergía con bandas muy estrechas (quitar 50 Hz con L = 61, 201, 243 o 401), porque esa banda se quedaba sin puntos de partida. En 280 diseños al azar convergen 267 (antes, 204). Abrir la pantalla pasa de 4,8 s de cálculo a 0,5 s.
+- La app usa un solo hilo para los sistemas de ecuaciones: con el equipo ocupado, uno de 100 ecuaciones tardaba 466 ms en vez de 0,2 ms, y el diseño de filtros llegaba a pararse por tiempo.
+- Por qué diverge una integral: escribe el punto exacto (√2, π − 1) y no con decimales.
+- Carta ASM: ya se lleva al documento, en las hojas que haga falta y también escrita, y al guardar el paso a paso sale la carta del estado de cada ciclo con el camino que sigue. En «Control y datos» va la del control.
+- Caché: se le puede poner al lado una caché víctima de 1 a 16 líneas. Se ve qué guarda en cada acceso, cuántos fallos evita y cuánto baja el tiempo medio. Coincide con los 17 accesos del ejercicio M3.2.B del MIT (`DIGITAL_DL14_DL23_MATRIX.md`).
+- Logigrama: el aviso de demasiada carga cuenta un bloque de la biblioteca como una sola carga, no todas sus puertas de dentro. Un decodificador de 4 entradas avisaba siempre.
+- Pruebas: `tests/test_mathlab_ecuacion_coeficientes.py`, `test_mathlab_ecuacion_lambert.py`, `test_mathlab_ecuacion_radical.py`, `test_mathlab_numero_soluciones.py`, `test_mathlab_raices_lejanas.py`, `test_minimax_narrow_bands.py`, `test_one_blas_thread.py`, `test_mathlab_pasos_ecuaciones.py`, `test_asm_sheet.py`, `test_logic_cache.py`, `tests/test_mathlab_ecuacion_producto.py`, que decide aparte, con funciones de Python, qué puntos valen; y `tests/test_logic_blocks.py`. Con dos senos cuyos periodos no se repiten a la vez (`sen(πx)/sen(x)`) no llega.
+
+## 2026-12-24 — Lógica digital y transformadas: los bloques se abren en el logigrama y los denominadores con letras salen en factores, en la rama `ui/qml-base`
+
+- En «Tabla de verdad → circuito», debajo del multiplexor, el decodificador o la memoria hay «Abrir en el logigrama»: lleva el bloque con sus entradas ya unidas, y las puertas que falten. Antes de abrirse se compara con la tabla, fila a fila (`application/logic_blocks.py`). El decodificador llega a 5 entradas y el multiplexor a 6.
+- Laplace y Z sacan factor también con varias letras: `aⁿ + bⁿ` da `(2z² − (a + b)z)/((z − a)·(z − b))`. Cada raíz se comprueba dividiendo; las que sean una suma de letras pueden quedarse sin sacar (`cociente_ordenado.py`).
+- Pruebas: `test_logic_blocks.py`, `test_qml_logic_table.py`, `test_mathlab_cociente_ordenado.py`.
+
+## 2026-12-24 — Matemáticas: los pasos de las ecuaciones que no son polinomios, en la rama `ui/qml-base`
+
+- Las ecuaciones con fracciones, valores absolutos, raíces, exponenciales, logaritmos y senos, cosenos o tangentes cuentan el camino como en clase (`pasos_ecuacion.py`, `pasos_trigonometrica.py`): los valores prohibidos, el cambio de incógnita, elevar y comprobar, sacar factor común, los ángulos… Antes decían «ceros: …» o enseñaban nombres internos. El camino solo se enseña si llega a las mismas soluciones que la respuesta; si no, sale lo de antes.
+- Las familias se dibujan como fórmula y se escriben juntas: `x = πk` en vez de `0 + 2πk` y `π + 2πk`.
+
+Fallos del motor que salieron al escribirlos, corregidos:
+
+- `sen x + sen 2x = 0` perdía casi todas las soluciones de `π + 2πk` (daba solo `x = π`) con el sello «Verificado», y el resto con arcotangentes.
+- `3·sen x + 4·cos x = 5` daba la misma familia dos veces. `cos²x − 2cos x + 1 = 0` añadía «soluciones» falsas como 0,0001. `sen x / tg x = 1` daba x ≈ −1,7·10⁻⁸, donde la ecuación no existe.
+- `√3·sen x + cos x = 1`, `sen(x/2) = cos x` y otras daban decimales donde hay valor exacto (2π/3, 3π, arctan 2). `cos x = 2` dice que no tiene solución, sin el aviso de haber mirado solo entre −50 y 50.
+- `ln²x` o `ln x − ln 2x` con x negativa se tomaban por reales, porque las partes imaginarias se cancelan. Así, el dominio de `ln²x` incluía los negativos, y la integral de `ln x − ln 2x` o de `√x·√x` entre −2 y −1 salía «Verificada». Ahora se dice que ahí no hay función.
+- Pruebas: `tests/test_mathlab_pasos_ecuaciones.py`, con ecuaciones al azar sustituidas y contrastadas con los cambios de signo. No llegan las que mezclan tipos (`eˣ + x = 3`) ni `1/cos x = 2`. En cinco casos de `tests/test_mathlab_ecuaciones_completas.py`, uno de `…_sonido.py` y uno de `…_soluciones_numericas.py` cambia cómo se escriben las soluciones, no cuáles son.
+
+## 2026-12-24 — Física: más resultados comprobados por un segundo camino, en la rama `ui/qml-base`
+
+- Unos 20 ejemplos que decían «Solo numérico» se comprueban ahora por otro camino, integrando o buscando la solución: la órbita de dos cuerpos, la rodadura de cada forma, el peón, los procesos politrópicos, Brayton y Stirling, el intercambiador en paralelo, el condensador con la pila puesta, los pulsos sech, la onda plana, las barras en serie y en paralelo, las dos láminas por decibelios… Están en `segundos_calor_giro.py` y `segundos_pulsos_condensadores.py`; cada uno coincide con el motor y nota un error del 1 %.
+- Quedan 23 sin comprobar, apuntados con su porqué en `tests/test_fisica_otros_modos.py`: casi todos son definiciones, una resta de datos o una lectura de tabla. La pantalla ya no los llama «aproximación numérica», que no lo son: dice «Con la fórmula».
+- Pulsos sech y sech²: la anchura usaba 2,62 y 1,76 redondeados; la potencia de pico salía un 0,5 % y un 0,2 % fuera. Ahora es la exacta.
+- Muro con pérdidas: la cuenta de una sola pasada (la de los problemas oficiales) reparte un 95,6 % de la potencia en el ejemplo. Se avisa, y al lado va el reparto exacto con todos los rebotes.
+- Intercambiador de flujo cruzado: junto a la fórmula ajustada, la efectividad exacta.
+
+## 2026-12-24 — Física: datos que sobraban y nombres que se entienden, en la rama `ui/qml-base`
+
+Se ha movido cada dato numérico de cada caso de cada operación para ver cuáles no cambian nada. Salieron estos:
+
+- Condensador con dieléctrico: pedía la separación de las placas además de la capacidad y el área, que ya la fijan, y la ignoraba. El formulario ya no la pide; si llega y no cuadra (más de un 2 %), se avisa.
+- Onda plana: pedía ω y no hacía nada con ella. Ahora da la frecuencia, el número de onda y la longitud de onda. Pulso electromagnético: da su longitud en el espacio, y ya no enseña «alcance de radar 0 m» ni «calentamiento 0 K» si nadie los pide.
+- Espira en un solenoide, incidencia sobre un conductor perfecto, péndulo que da la vuelta y conductividad por dos grosores: ya no piden un dato que no cuenta.
+- Quedan algunos a propósito, porque que no cuenten es lo que se aprende (la masa o el radio al rodar por un plano).
+
+Nombres (`physics_wording.py`): unos 500 resultados y datos salían con el identificador a medio traducir («Factor E₀ vs B₀», «Batería connectada», «Velocidade 1», «Vector de Poynting media»). Ahora se dicen en castellano. El calor y el trabajo del ciclo Otto llevaban culombios o nada: van en julios. Un resultado infinito se avisa por su nombre. En el condensador, «Campo sin dieléctrico» era el campo de las cargas libres solas, que con la pila conectada no es el que había antes: se llama así.
+
+Pruebas: `tests/test_physics_desk.py`.
+
+## 2026-12-24 — Matemáticas: datos que se ignoraban y resultados mal escritos, en la rama `ui/qml-base`
+
+Corregido en el motor. Estos casos daban la respuesta de otro problema, y con el sello «Verificado»:
+
+- Densidad conjunta f(x, y): no se usaba la densidad escrita y salía siempre la uniforme. Ahora se integra de verdad (`va_densidad_conjunta.py`) sobre un triángulo, un rectángulo, un círculo o unos límites propios, con su constante, momentos, marginales e independencia. Se rechaza la que es negativa en algún punto o no se puede normalizar.
+- Integral de línea y de superficie de una función: se ignoraba la función, y salían la longitud y el área.
+- Señal telegráfica: se ignoraba τ. Movimiento browniano: σ². Media móvil: los coeficientes. Sumas de Riemann: el tipo pedido (salían las cuatro).
+- Ecuación de Lagrange: el signo de la familia que se enseñaba estaba al revés; la solución era correcta.
+
+Y para que no vuelva a pasar en silencio: si un dato de los que se escriben no lo lee el motor, el resultado lo dice («Este dato no se ha usado: …»). Solo mira el primer nivel de datos, no los que van dentro de otro.
+
+Presentación:
+
+- Una integral que diverge dice «diverge» y, aparte, por qué, en la variable del enunciado («en 0⁺ se comporta como 1/|x|…»); antes salía en una sola frase con una variable `w` sin explicar. Si el integrando no existe en parte del intervalo, se dice, en vez de dejar el resultado vacío.
+- Nombres con tilde y completos, `x − x²` en vez de `x + -x^2`, matrices sin dieciséis decimales, los límites dobles camino a camino, y −x/y en vez de −2x/(2y).
+- El motor no se importa ya con `numpy` por culpa de «Guardar ▾»: vuelve a pasar `test_circuits_ci16_dependencias`, que fallaba desde que se añadió.
+- Pruebas: `tests/test_math_solver.py`. Una recorre todos los ejemplos y falla si alguno lleva un dato que no se usa. En `esperados.py` cambia cómo se escribe la solución de Laplace (`sen(πx)` por `sen(1πx/1.0)`), no su valor.
+
+## 2026-12-24 — Matemáticas: el camino de las de grado 4 que no se parten, en la rama `ui/qml-base`
+
+- `x⁴ + 2x³ − 3x² + x − 5 = 0` cuenta ya el método de Ferrari: quitar el término de grado 3, la ecuación en m que deja un cuadrado perfecto a cada lado, y las dos de segundo grado. La m se da exacta si es racional y, si no, con seis cifras; la solución exacta sigue en el resultado.
+- La coma de los decimales se dibujaba con un hueco detrás en algunas fórmulas.
+- Pruebas: `tests/test_mathlab_pasos_grado_alto.py`, con cientos de ecuaciones al azar y las raíces de NumPy como patrón.
+
+## 2026-12-24 — Los diálogos sin ratón y los pasos de Matemáticas fuera de la app, en la rama `ui/qml-base`
+
+- El calendario para elegir una fecha se abre en la fecha escrita, no siempre en el mes de hoy, y se maneja con flechas, Av Pág, Re Pág e Intro. El menú de filtros de Asignaturas y «Más piezas» del logigrama se recorren ya con el teclado al abrirse.
+- En una ventana estrecha, los diálogos de confirmar, la tira «Entrega, Tarea…» y algunas etiquetas se salían de su sitio.
+- Los pasos de Matemáticas se guardan como GIF, vídeo, PDF o imágenes («Guardar ▾», `ui/step_pages.py`). Si se van descubriendo, solo salen los ya vistos.
+- Pruebas: `tests/test_qml_accessibility.py` abre también los diálogos de cada pantalla (el foco entra, el tabulador no se escapa, Esc los cierra, todo tiene nombre, caben a 390 px) y repite la revisión con una asignatura y un proyecto llenos. Los diálogos se abren sin datos, y sigue sin probarse un lector de pantalla de verdad.
+
+## 2026-12-24 — Matemáticas: ecuaciones a las que les faltaban soluciones, en la rama `ui/qml-base`
+
+- Varias ecuaciones con senos y tangentes perdían familias enteras y aun así salían como «Verificado»: `x·sen(x) = 0`, `x·tg(x) = 0`, `sen(−2x) = 1`. También `sen(πx) = 0` y `cos(2πx) = ½` se dan ahora enteras y exactas.
+- «Verificado» solo decía que lo escrito cumple la ecuación, no que estuviera todo. Ahora se busca además si falta alguna entre −10 y 10; si falta, se pasa a la lista numérica. Es una búsqueda, no una demostración.
+- La búsqueda numérica se saltaba soluciones pegadas a una asíntota o al borde del dominio. Las encuentra y la nota dice que ha mirado entre −50 y 50 y que puede escaparse alguna. Si hay cientos, enseña las 100 más cercanas a 0.
+- Una inecuación que oscila sin fin, como `x·sen(x) > 0`, acababa en un intervalo hasta infinito que era falso. Ahora se enseñan los tramos cercanos a 0, con puntos suspensivos.
+- Una EDO de orden 3 con raíces sin forma sencilla se rechazaba; ahora se resuelve con decimales, y se dice.
+- A los autovalores complejos de una cúbica les faltaban unos paréntesis, y tal como estaban escritos eran otro número.
+- Pruebas: `tests/test_mathlab_ecuaciones_completas.py` compara con los cambios de signo de una malla de NumPy (120 ecuaciones al azar y los casos de arriba); `tests/test_mathlab_raices_feas.py`, con SciPy y NumPy. No son problemas oficiales. Una prueba de `test_mathlab_ecuaciones_sonido.py` usaba como ejemplo sin respuesta una ecuación que ahora se resuelve: usa otra, y la antigua comprueba la respuesta entera.
+
+## 2026-12-24 — La app sin ratón, en la rama `ui/qml-base`
+
+- El esquema de Circuitos se dibuja entero con el teclado: flechas para señalar (con Mayús, de cinco en cinco), Intro o espacio para pulsar, y las letras de siempre para cada pieza.
+- En el diagrama de estados, espacio elige un estado y las flechas lo mueven. En CMOS, «Elegir el siguiente» recorre los transistores de la red que se está completando.
+- Los buscadores de las calculadoras no tenían nombre para el lector de pantalla.
+- Prueba nueva, `tests/test_qml_accessibility.py`: recorre todas las pantallas y secciones de los laboratorios y falla si hay un control sin nombre o algo que solo se pulse con el ratón (con siete dibujos exceptuados, cada uno con lo que hace lo mismo desde el teclado). No abre los diálogos ni prueba un lector de pantalla de verdad.
+
+## 2026-12-24 — Matemáticas: el camino de las ecuaciones de grado 3 o más, en la rama `ui/qml-base`
+
+- Antes solo se decía el resultado. Ahora salen los pasos: factor común, raíces posibles, la tabla de Ruffini, los factores, el cambio `t = x²` (o `x³`…) y, si no hay raíces racionales, Cardano o la forma con cosenos (`pasos_grado_alto.py`). Los de Ferrari se añadieron después.
+- Arreglado: una cúbica con coeficientes grandes, como `x³ − 1000003x² + 7x − 1000000007 = 0`, no acababa nunca; ahora tarda unos 2 s.
+- Arreglado: `x² − 2000000x + 3 = 0` se rechazaba con un error interno, porque la solución pequeña salía de restar dos números casi iguales.
+- Una tabla más ancha que la pantalla se encoge, hasta donde aún se lee.
+- Pruebas: `tests/test_mathlab_pasos_grado_alto.py` compara cientos de polinomios al azar con las raíces de NumPy; `tests/test_mathlab_ecuaciones.py`, los números grandes con 60 cifras. No son problemas oficiales. En seis comparaciones de pruebas de circuitos la tolerancia pasa de fracción a decimal, con el mismo valor: pytest 9.2 no admite fracciones ahí.
+
+## 2026-12-24 — Laplace y Z: el denominador, en factores, en la rama `ui/qml-base`
+
+- `z² − 5z + 6` sale ya como `(z − 2)·(z − 3)`, y `z² − (a + 1)·z + a` como `(z − 1)·(z − a)`. Las raíces que no son racionales se quedan sin partir, igual que `s² − 4`, y con más de una letra solo se sacan 1, −1 y las potencias.
+- Se buscan raíces racionales con coeficientes de hasta 10⁸; más allá, el denominador sale desarrollado.
+- Pruebas: `tests/test_mathlab_cociente_ordenado.py` multiplica 300 denominadores de factores conocidos y comprueba que vuelven.
+
+## 2026-12-24 — Lógica digital: más pantallas al documento y paso a paso en Asíncronos (NX-6), en la rama `ui/qml-base`
+
+- «Al documento…» en «Averías», «Dos cables que se tocan», «Cuánto tarda» y «Desde una foto». Con una avería escondida lleva lo medido, pero no cuál era si no se ha pedido.
+- «Guardar ▾» en los contadores de rizado, cuenta a cuenta, y en los circuitos con lazos, con el recorrido que se haya hecho.
+- Arreglado: en «Desde una foto», comparar con la función del enunciado escrita como «F = A·B» daba error, y una lista como Σm(1,3) se leía con dos variables aunque el circuito tuviera tres, así que podía dar «no es la misma» siéndolo. El logigrama no admitía listas ni «F(A,B,C) = …». Los dos aceptan ya todas esas formas (`application/asked_function.py`).
+- Pruebas: `tests/test_qml_notes_faults.py`, `tests/test_qml_films.py`, `tests/test_asked_function.py`. Son casos propios, no exámenes; solo en Linux.
+
+## 2026-12-24 — Al guardar un fichero desde cualquier pantalla, entero o nada, en la rama `ui/qml-base`
+
+- Trece módulos de pantallas (Audio, Circuitos, Calendario, Documentos, Cuaderno de errores, Laboratorio, Biblioteca, Placa, Logigrama, Cronogramas, Multiplexación, Simular y Transformar) escribían directamente encima: con el disco lleno se perdía el fichero que hubiera. Ahora se escribe aparte y se cambia al final (`ui/save_file.py`).
+- En Windows, los textos exportados llevan ahora saltos de línea `\n`; antes, `\r\n`. El calendario `.ics` sigue con los que pide su norma.
+- Pruebas: `tests/test_save_file.py`, que también vigila que ninguna pantalla QML vuelva a escribir encima. Solo en Linux.
+
+## 2026-12-24 — Biblioteca: importar muchos archivos sin que se corte (UI-5), en la rama `ui/qml-base`
+
+- Leer o guardar muchos PDF a la vez se cortaba a los 60 s, con un aviso que hablaba de circuitos. Ya no hay tope: dice por qué archivo va y se puede parar. Lo que ya ha entrado se queda, y lo demás sigue en la lista.
+- Si se cerraba la ventana mientras leía, se volvía a abrir sola al terminar. Ya no.
+- Soltar más archivos mientras está leyendo se ignoraba sin decir nada; ahora lo dice.
+- Un .zip roto se avisa al proponerlo, no al guardarlo. (`test_library` fallaba en esto desde que se trajo `main`, que admite .zip.)
+- Pruebas: `tests/test_qml_library.py` y `tests/test_library.py`, en Linux.
+
+## 2026-12-24 — Recuperar una copia de seguridad desde Ajustes (UI-17), en la rama `ui/qml-base`
+
+- «Recuperar…» comprueba el .zip, dice de cuándo es y qué trae, y pregunta. El cambio se hace al volver a abrir la app, antes de tocar la base de datos.
+- Lo que había no se borra: queda en `antes-de-recuperar-<fecha>`, dentro de la carpeta de datos, y «Volver a lo de antes» lo pone otra vez.
+- Si el cambio se corta a medias, al abrir de nuevo termina. Las copias de una versión más nueva se rechazan.
+- Arreglado: una copia que tardaba más de 60 s se cortaba y podía dejar inservible la que hubiera con ese nombre. Ya no tiene tope, y solo sustituye a la anterior cuando está entera y comprobada.
+- Arreglado: con un archivo muy repetitivo en un proyecto (un CSV lleno de ceros), la copia se rechazaba a sí misma.
+- Los fallos de copia, recuperación y limpieza salen en su fila; antes, arriba del todo, fuera de la vista.
+- No se puede recuperar si los archivos están en otra carpeta (`cas_dir`).
+- Pruebas: `tests/test_restore.py` corta el cambio en cada paso; `tests/test_qml_settings.py`, la pantalla; y una vez a mano, con la app entera. Todo en Linux: en Windows no se ha probado.
+
+## 2026-12-24 — Ajustes: liberar lo que ya no usa nada (UI-17), en la rama `ui/qml-base`
+
+- Al quitar un archivo de un proyecto, su contenido se quedaba para siempre en la carpeta de datos. En «Datos», «Buscar lo que sobra» dice cuántos hay y cuánto ocupan, y «Borrarlos…» pregunta antes.
+- Un contenido solo sobra si su huella no aparece en ningún sitio: toda la base de datos, los demás ficheros de la carpeta (copias y borradores) y dentro de los contenidos que sí se usan, como las imágenes de un documento. Lo de las últimas 24 horas no se toca, y si algo no se puede leer no se borra nada (`application/disk_space.py`).
+- Los documentos que se quitan siguen guardados con sus versiones, así que no liberan espacio.
+- Ajustes a 390 px: «Tema», «Colores de las series» y «Tipos que acepta el banco» se salían de la tarjeta.
+- Pruebas: `tests/test_disk_space.py` y dos en `tests/test_qml_settings.py`. No probado con carpetas de varios gigas ni en Windows.
+
+## 2026-12-24 — Cronogramas: abrir VCD y leer UART, SPI e I²C (UI-11), en la rama `ui/qml-base`
+
+- «Abrir una captura» admite también VCD (hasta 32 señales y 2 MB). Los buses se reparten en sus bits y lo que no se abre se dice.
+- «Leer un bus serie»: se elige qué señal es cada cable (o se adivina por el nombre) y lo leído sale en una fila más del cronograma y en una tabla. Al pulsar una fila, el cronograma va a ese dato.
+- Dice los fallos de paridad y de parada, los cortes, los datos a medias, si nadie contesta en I²C y si el modo de SPI parece otro. La velocidad de una UART se puede dejar vacía y se estima.
+- Cinco ejemplos y cuatro tipos de ejercicio; mientras no se acierta, la lectura no se enseña ni se lleva a un documento.
+- Límites: la estimación falla si en toda la captura no hay un bit suelto; no se vigilan los tiempos de la norma de I²C; no hay CAN, 1-Wire ni SPI de varios hilos.
+- Pruebas: tramas escritas a mano bit a bit, las 256 de cada paridad con el otro codificador de UART del motor, y cientos al azar. No son problemas oficiales ni capturas de un analizador real. Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — Todo «Estados» de Lógica digital, paso a paso, a GIF, vídeo, PDF o imágenes (NX-6), en la rama `ui/qml-base`
+
+- «Guardar ▾» en Registros, Memorias (RAM y cola), Control y datos, Varias máquinas a la vez, Procesador, Segmentación, Caché, De virtual a real, Qué página se quita, Recorrer la tabla e Interrupciones. Cada paso trae la explicación de la pantalla, lo que hay guardado y la tabla o el dibujo hasta ese momento.
+- Se guardan 120 pasos como mucho; si hay más, el aviso dice cuántos han quedado fuera.
+- El dibujo sale siempre en claro. Lo hacen `ui/qml_films.py` (qué se pinta) y `ui/step_tables.py` (tablas, casillas, etapas y marcos).
+- Con más de 32 casillas de caché no se dibujan: queda la tabla de accesos.
+- Pruebas: `tests/test_qml_films.py` compara el texto de cada paso con el que enseña la pantalla, y mira que la segmentación solo dibuje lo que ya ha pasado. Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — Ctrl+K llega a las secciones de dentro de los laboratorios (NX-1), en la rama `ui/qml-base`
+
+- Se encuentran y se abren las secciones de Lógica digital (caché, segmentación, entre dos relojes…), Señales, Simular, Transformar, Dispositivos y Filtros, y también cada operación de Matemáticas y de Física. Valen otras palabras: «metaestabilidad», «pipeline», «lru».
+- La lista está en `ui/lab_sections.py` y sale de las mismas que enseñan las pantallas. Cualquier enlace puede usar `nav.go("part:logic/times/cross")`.
+- Transformar: si se pide un modo que no vale para el circuito de ahora, lo dice; antes enseñaba otro sin avisar.
+- Inicio a 390 px: la etiqueta del curso ya no se sale de la tarjeta.
+- No están las secciones de Control, Medida, Alta frecuencia ni Energía: esas pantallas son una sola página.
+- Pruebas: `tests/test_qml_lab_sections.py` abre todas las secciones y tres operaciones, y mira qué queda puesto.
+
+## 2026-12-24 — Laplace y Z escritas como en los libros, y con parámetros, en la rama `ui/qml-base`
+
+- El resultado sale en potencias decrecientes, con coeficientes enteros y sin desarrollar las potencias: `3/(s² + 9)` y no `1/(1/3·s² + 3)`; `2/(s + 1)³`; `s/(s² + 1) + 1/s²`. Lo hace `mathlab/cociente_ordenado.py`, y la comprobación numérica del motor se hace ya sobre lo que se enseña.
+- Z admite parámetros: `aⁿ` da `z/(z − a)` con |z| > |a|. Antes salía «el segundo camino no coincide». Al comprobarlo, a los parámetros se les da un valor concreto.
+- El resultado dice la región de convergencia; antes solo estaba en los pasos.
+- Arreglado: «zqrt(3)» por «sqrt(3)» en Z; «cos(a·0)» sin resolver en `sin(a·t)`; la región de `1 − e^(−a·t)` olvidaba el polo en 0; `1/2/s²` se leía mal.
+- Rápido otra vez: las inversas con una raíz real de grado 5 (`1/(s⁵ − 5·s³ + 4·s − 1)`) tardaban más de 7 minutos y ahora unos 6 s. El motor guardaba cada raíz calculada donde ya nadie la buscaba, desde que se partieron los ficheros.
+- Arreglado en todo el motor de Matemáticas: resultados con «2·1» sin multiplicar, como `−z + 2·1`.
+- También: `−(−8)` vuelve a dar 8, una expresión demasiado honda se rechaza con su motivo aunque no lleve senos, y al trasladar y estirar una gráfica se escribe `2·sin(2·(x − 1))`, donde se ve cada cambio. Las dos primeras tenían pruebas que fallaban desde antes.
+- Límite: el denominador solo se factoriza si es una potencia o lleva la variable delante.
+- Pruebas: `tests/test_mathlab_cociente_ordenado.py` (20 transformadas y 120 cocientes al azar evaluados aparte). No son problemas oficiales.
+
+## 2026-12-24 — Las ondas sobre el logigrama y la convolución, a GIF, vídeo, PDF o imágenes (NX-6), en la rama `ui/qml-base`
+
+- «Guardar ▾» junto a «Reproducir»: animación GIF, vídeo MP4 (si está `ffmpeg`), PDF vectorial con un paso por página o una imagen PNG por paso. Cada paso trae el dibujo con sus valores, las ondas con el tramo marcado y qué señales cambian; dura lo que en pantalla.
+- La animación guarda de cada paso solo lo que cambia, y los colores planos salen exactos.
+- El dibujo del logigrama que se guarda como PNG o se lleva a un documento sale siempre en claro y sin los puntos de aviso; antes, con la app en oscuro, salía oscuro.
+- Las imágenes no pisan una serie anterior: se avisa y se pide otro nombre.
+- También en Convolución y correlación: una señal pasando por encima de la otra, su producto y el resultado dibujándose, con los ejes quietos. En n, un paso por muestra (96 como mucho); en t, 41.
+- También en Máquinas de estados, «Simular»: cada ciclo, con la flecha que se sigue en el diagrama y el ciclo marcado en el cronograma.
+- Arreglado en todas las gráficas: una marca del eje en el cero podía salir como «-0.000000000000000025».
+- Arreglado en Convolución a 390 px: el deslizador se salía de la tarjeta.
+- Medido aquí con un contador de 3 biestables: 64 tramos, unos 5 s el GIF y 8 s el vídeo, con la app parada mientras tanto. El tope son 256 pasos, sin medir.
+- Pruebas: `tests/test_step_film.py` (el GIF, leído por Qt, se compara píxel a píxel con cada paso; el vídeo, con `ffprobe`) y `tests/test_qml_logic_playback.py` y `tests/test_qml_convolution.py`. Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — «Al documento…» en el Laboratorio virtual, estados, tiempos, caché y segmentación (NX-6), en la rama `ui/qml-base`
+
+- Laboratorio virtual: el montaje, el registro de medidas (con «la mía» y las notas), el circuito con las puntas y la pantalla del osciloscopio, dibujada sobre blanco. El documento dice que son medidas simuladas. Si hay una avería escondida, dice que la hay y no cuál.
+- Máquinas de estados: tabla, diagrama, estados que sobran, códigos, ecuaciones y, desde «Simular», el cronograma. Tiempos con un solo reloj: registros, caminos, el circuito desplegado y el camino elegido en el tiempo.
+- Caché, direcciones virtuales y sustitución de páginas: los datos y todos los accesos. Segmentación: el programa etapa a etapa y por qué espera cada instrucción; si no cabe en la hoja, lo dice en vez de cortarlo.
+- Un botón al que no se le deja su ancho acaba en puntos suspensivos en vez de salirse. En «Tiempos» ya no se corta nada a 390 px.
+- También el resto de «Estados»: registros, memorias (RAM, cola y mapa), control y datos, varias máquinas a la vez, procesador, interrupciones (con el dibujo de quién tiene el procesador) y recorrer la tabla de páginas. Las tablas de más de 64 filas se cortan y se dice.
+- Y el resto de Lógica digital: logigrama (dibujo, tabla y avisos), cronogramas, tiempos de una memoria, latches, entre dos relojes, consumo, asíncronos, contadores de rizado y transistores. Al dibujar un cronograma a mano se lleva lo dibujado y su corrección, no la respuesta; en «Completar una red» no hay botón, porque está la solución.
+- Arreglado en los documentos: detrás de una tabla con la última casilla vacía, el título salía pegado y podía quedarse solo al pie de la hoja.
+- Arreglado con poco ancho: «Tramos» en Cronogramas y «El inversor por dentro» en Transistores se salían de su tarjeta.
+- Límites: no se lleva la carta ASM ni las sumas de «Practicar». El logigrama se lleva sin los valores de la prueba en marcha.
+- Pruebas: `tests/test_qml_notes.py` (48 sitios a 1440 y 390 px y todos los ejemplos de Lógica digital). Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — «Al documento…» en Circuitos y Electrónica, y páginas que ya no pierden contenido (NX-6), en la rama `ui/qml-base`
+
+- El botón está también en Resolver, Simular y medir, Dispositivos, Analógico y filtros, Control, Energía (convertidores), Medida e incertidumbre y Alta frecuencia (Smith). En Resolver, con «Primero lo intento yo», no enseña las respuestas tapadas. De los bancos con varias gráficas lleva la elegida.
+- Arreglado en «Documentos» (vista y PDF): cuando un título pasaba de página, lo de detrás no se recolocaba; podían faltar las últimas hojas, salir una en blanco o una tabla pisada. Una cabecera de tabla ya no se repite sin filas y la leyenda va con su imagen.
+- Con la ventana a 390 px, en Resolver, Simular y medir, Dispositivos y Medida ya no se cortan pestañas, selectores ni el título.
+- Límites: falta en el Laboratorio virtual y en las demás partes de Lógica digital. Un documento de unas 150 páginas con muchas tablas tarda unos 2,5 s en paginarse.
+- Pruebas: `tests/test_qml_notes.py` (27 sitios a 1440 y 390 px; cada modo o ejemplo de los bancos; los seis análisis en tres circuitos) y `tests/test_qml_documents.py` (diez documentos al azar). Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — Teoría, simulación y medida, solas en el informe (NX-6), en la rama `ui/qml-base`
+
+- En una sección del informe, «+ Teoría y medida…» añade una tabla con lo anotado en el Laboratorio virtual, con una sesión suya guardada entre los archivos del proyecto o con lo último de «Simular y medir» (punto de trabajo, transitorio y Bode). Se eligen las filas. «Traer más datos…» la pone al día sin borrar lo escrito.
+- La diferencia se calcula sola al escribir la medida, aunque esté en otro prefijo (`3900 mV` frente a `4 V`). «Medida» solo trae lo que el alumno apuntó como suyo.
+- Arreglado: si algo fallaba mientras se pintaba una página (informe, documento, circuito o gráfica), el programa podía cerrarse de golpe.
+- Límites: los barridos y las familias de curvas no dan filas; en dB, en grados o frente a cero no hay diferencia; no rellena las tablas leídas del enunciado.
+- Pruebas: `tests/test_compare_table.py` y `tests/test_qml_reports.py`. Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — «Al documento…»: lo de cada laboratorio, a un documento propio (NX-6, en parte), en la rama `ui/qml-base`
+
+- Botón nuevo en Aeroespacial, Señales y Sistemas (todas las pantallas menos «Escuchar»), «Transformar» (con el circuito de antes y el de después), la tabla de verdad (con su mapa y su circuito), las calculadoras de Circuitos y de Lógica digital, Matemáticas y Física. Añade datos, resultado, pasos, comprobaciones y gráficas al final de un documento, nuevo o ya empezado, que se exporta a PDF, Word, LaTeX, Markdown o HTML. Si el documento está abierto, lo escrito sin guardar se conserva.
+- Las gráficas salen siempre en claro. Los datos son los del resultado que se ve, no los que se estén escribiendo. Unas medidas de ejemplo se marcan como simuladas.
+- «Documentos»: una imagen con solo el ancho salía estirada en las páginas y el PDF; un título ya no se queda solo al pie de una página, ni se corta un renglón largo de código.
+- Marco: en ventanas estrechas las migas quedaban debajo del buscador; ahora salen enteras o no salen. El título de tres pantallas de Señales ya parte en dos líneas, y a 390 px ya no se cortan los botones de «Transformar» ni de la tabla de verdad.
+- Límites: falta en los bancos de Circuitos y las demás partes de Lógica digital. La gráfica no guarda el zoom ni los cursores de la pantalla.
+- Pruebas: `tests/test_qml_notes.py` (los 19 sitios a 1440 y 390 px, cada modo y ejemplo de Señales y de «Transformar», y un documento con todo en cuatro formatos) y `tests/test_qml_documents.py`. Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — Balance de enlace: nubes, centelleo y la lluvia de cada sitio con los mapas de la UIT (AE-13), en la rama `ui/qml-base`
+
+- «La atmósfera» tiene dos formas de dar el clima: escrito, como hasta ahora, o con los mapas de la UIT. Con los mapas basta la posición, y salen gases, nubes, lluvia y centelleo combinados por P.618 § 2.5. La antena de tierra que promedia el centelleo es la del propio tramo.
+- Los mapas no vienen con la app: se bajan de itu.int al pulsar el botón (unos 820 MB; quedan 195 en disco), con avance, «Parar» y sin bloquear la pantalla. Se comprueba la huella de cada uno; si se corta, sigue por el conjunto donde iba. Calcular nunca descarga.
+- Arreglado: cambiar la polarización recalculaba con la anterior; una descarga cortada se tomaba por un fichero cambiado; cerrar la ventana con un cálculo en marcha dejaba un error en la consola.
+- Límites: 4-55 GHz, elevación de 5° o más, disponibilidad del 95 al 99,999 %, año medio. La altura de la estación se escribe. El ruido de la lluvia con cielo despejado cuenta también el centelleo, que no calienta: sale algo alto.
+- Pruebas: `tests/test_aero_maps_service.py` (cuatro filas oficiales de «Att_Tot» con los mapas reales, a 1E-7; sin los mapas se saltan) y `tests/test_qml_orbit.py`. Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — «Documentos» en la app nueva y tres arreglos del Markdown, en la rama `ui/qml-base`
+
+- «Documentos» (Biblioteca), la única ruta del menú que faltaba: apuntes y memorias en Markdown con las páginas del PDF al lado. Lo escrito se guarda solo en un borrador; una versión, al pedirla, y las viejas se recuperan. Plantillas, asignatura, imágenes, traer `.md`, `.docx`, `.odt`, `.html`… y exportar a PDF (sin navegador), Word, LaTeX, Markdown y HTML. Se abre también desde Inicio y Ctrl+K.
+- Los bloques que no se tocan se conservan enteros: una tabla con celdas unidas no se pierde al escribir en otro párrafo.
+- Motor de documentos: el título de una sección salía dos veces en Markdown, HTML, LaTeX, Word e índice; las sublistas se aplanaban al leer Markdown; `V_in y V_out` se leía como cursiva. Lo ya importado no cambia hasta que se vuelva a leer.
+- Límites: un título puede quedar solo al pie de una página; las fórmulas del PDF son imágenes de 384 puntos por pulgada y no se pueden copiar como texto; una orden de LaTeX que la app no sabe dibujar sale como se escribió. «Quitar» saca el documento de la lista, pero su contenido sigue en la carpeta de datos.
+- Pruebas: `tests/test_document_desk.py` (incluye 480 cambios al azar contra la lectura del texto entero) y `tests/test_qml_documents.py`; con todas las `test_qml_*` y las de documentos: 1846 pasan. Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — Balance de enlace: pasos del motor y ruido de la lluvia (AE-10, AE-13), en la rama `ui/qml-base`
+
+- El paso a paso sale de la traza que graba el motor: ocho pasos con su fórmula y sus números, y las antenas de plato. Al final, C/N₀ por G/T; si no cuadrase, lo dice. «Extremo a extremo» enseña los dos tramos y la suma de ruidos; antes, una línea.
+- Receptor en tierra: si la Tsys dada es con cielo despejado, «Sin lluvia» le suma lo que calienta la lluvia (P.618 § 3), tras los cables. Solo en la bajada.
+- Pruebas: `tests/test_qml_orbit.py` (cada cuenta escrita suma lo que dice; ruido contra una cuenta aparte; 1440 y 390 px), más las de la traza, propagación y arquitectura. Linux; sin suite completa, CI ni Windows.
+
+## 2026-12-24 — Señales: ventana de Kaiser con su fórmula exacta, en la rama `ui/qml-base`
+
+- `windows.analyze_window` daba el lóbulo secundario y el primer nulo de Kaiser con una aproximación: con β = 5, −42,4 dB donde son −36,7, y un lóbulo principal un 38 % más ancho. Ahora salen de su transformada en forma cerrada (L grande). Cambia el nivel, el primer nulo y la separación mínima entre dos tonos con esa ventana.
+- La pérdida entre muestras del espectro (C7) con Kaiser era siempre 1,50 dB; ahora se lee de la ventana. `window_reference` admite β.
+- La prueba que había comparaba con la misma aproximación del motor; ahora compara con la FFT de la ventana de SciPy para cinco β (L = 1025; 0,05 dB y 0,3 %).
+- Pruebas: los ficheros de Señales que usan ventanas y arquitectura, en Linux; sin la suite completa ni CI.
+
+## 2026-12-24 — Las 243 calculadoras de Circuitos, y fallos del motor que salieron al revisarlas, en la rama `ui/qml-base`
+
+- Las 20 que faltaban en la app nueva ya están: SOA, regiones y curva de un FET, PLL sintetizador, condensador conmutado real, máximo exacto de |H|, RC normalizado, bits de un convertidor, calibración, trazabilidad, dispersión en microstrip y guía, Ćuk/SEPIC con pérdidas, flyback con red RCD, compensador tipo II/III, flujo en push-pull, saturación suave, eficaz/pico/dB, teoremas y reciprocidad (`circuit_tool_adapters_design.py`).
+- **Resultados que estaban mal en el motor:** ancho de banda del PLL con filtro de atraso-adelanto (511,5 Hz donde son 454,7), factor de forma invertido, corriente máxima en las esquinas del SOA. El push-pull dice ahora en qué ciclo satura contando la excursión. La cadena de trazabilidad perdía un eslabón si dos tenían el mismo nivel. El SPWM con `m_max = 1` se daba por no comprobado.
+- **Datos que tiraban la calculadora o no acababan:** cero en prefijos, R_s negativa en el zéner, tiempo de recuperación en el integrador, tiempo sin longitud en el pulso de una línea, potencias de diez enormes, y números de bits, armónicos o rebotes como 1e30. Un «número de veces» con decimales se truncaba en silencio; ahora se rechaza (`_entero`).
+- Los avisos llaman a cada dato como en su campo, no como en el código. 19 resultados que solo salían con datos opcionales no tenían nombre.
+- Las tablas de frases se leen enteras (`SimProse.qml`); a 390 px los botones de la tarjeta ya no se salen.
+- Pruebas: `tests/test_circuits_calculadoras_revisadas.py` (nueva) y `tests/test_circuit_tools.py`, que mete seis datos raros en cada campo de texto de las 243. Además, los ficheros de Circuitos que usan los módulos tocados, arquitectura y nueve de pantalla. Linux (`offscreen`); sin la suite completa, CI ni Windows. Las 20 se han contrastado con cuentas aparte o con la comprobación del propio motor, no con exámenes resueltos (regla 11).
+
+## 2026-12-24 — Aeroespacial: lluvia, gases y servicio de aplicación (AE-11, AE-13), en la rama `ui/qml-base`
+
+- «Balance de enlace» calcula la lluvia (P.618, P.838, P.839), los gases (P.676) y el ruido de cielo (P.618 § 3) a la frecuencia de cada tramo, y los pone en el balance con un botón. R0,01 se escribe: el mapa no viene con la app. Sin nubes ni centelleo.
+- Motor: `satcom/sky_noise.py`, nuevo.
+- Las cuatro pantallas ya no llaman al motor desde el puente: lo hace `application/aero_{orbits,maneuvers,coverage,link}.py`.
+- A 390 px, Aeroespacial se salía de la pantalla y el diagrama de niveles pisaba sus números. Nuevos `SlideBar.qml` (selector que se desliza) y `FactRow.qml` (nombre y valor); los títulos de tarjeta bajan de línea en toda la app.
+- Las pruebas de pantalla fallaban a veces porque guardaban referencias viejas de una a otra (`tests/conftest.py`, `_class` en `test_qml_subjects.py`).
+- Pruebas: `tests/test_aero_propagation_service.py` (5 ejemplos de validación de la UIT para Londres desde latitud y longitud; ec. 69 en coma flotante; bordes) y `tests/test_qml_orbit.py` (las cuatro pestañas a 1440 y 390). Todas las `tests/test_qml_*.py`. Linux (`offscreen`); sin la suite completa, CI ni Windows.
+
+## 2026-12-24 — La app nueva se abre con el programa e informes legibles (NX-3, NX-4), en la rama `ui/qml-base`
+
+- `python -m academic_core --qml` abre la interfaz nueva como ventana: recuerda el tamaño, guarda al cerrar lo que un informe tenga a medias y, si no puede abrirse, dice por qué. Sin la opción se abre la de siempre.
+- Informe de práctica: la netlist es SPICE de verdad (antes, líneas internas `*@ …` y valores como `0.0000001F`, que SPICE lee como femtofaradios). El último paso da sus números en vez de «datos del modo»; gm e IC0, con cuatro cifras; una fuente `AC 1` ya no se llama «fuente DC» en Laplace.
+- El `.tex` del informe compila con cualquier carácter que se escriba. Antes, `∠`, `₀` o `⁻` paraban pdflatex. Lo que no tiene equivalente sale con su código, no se pierde.
+- Fasores con la frecuencia escrita «1k»: los nodos quedaban sin resolver.
+- Pruebas: `tests/test_qml_window.py` (abre las rutas de la barra lateral, y el programa entero con y sin `--qml`) y `tests/test_circuits_informe_legible.py` (ida y vuelta de la netlist, cuentas a mano, pdflatex real), más las de Circuitos que usan pasos o informes. Linux (`offscreen`), por ficheros; sin la suite completa, CI ni Windows.
+
 ## 2026-12-23 — `main` fusionado dentro de `ui/qml-base`
 
 - `main` (`731d46a`) entra en la rama. 68 ficheros en conflicto, resueltos uno a uno; el criterio está en `docs/ux/ESTADO_APP_QML.md`, § 6.

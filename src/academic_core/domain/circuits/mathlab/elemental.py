@@ -160,6 +160,25 @@ def triangulo(datos: dict, trace: Trace | None = None) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+def reparto(total, partes: list, inverso: bool, trace: Trace) -> list[Fraction]:
+    """``total`` en trozos proporcionales (o inversamente proporcionales) a ``partes``."""
+    t, ps = _Q(total, "el total"), [_Q(p, "una parte") for p in partes]
+    if len(ps) < 2 or any(p <= 0 for p in ps):
+        raise _error("BAD_INPUT", "hacen falta dos o más partes, todas mayores que 0")
+    pesos = [1 / p for p in ps] if inverso else ps
+    k = t / sum(pesos)
+    if inverso:
+        trace.regla("reparto.inverso", "se reparte según los inversos: " + ", ".join(str(p) for p in pesos), why="a quien tiene el doble le toca la mitad")
+    trace.regla("reparto.unidad", f"{t}/({' + '.join(str(p) for p in pesos)}) = {k}", why="lo que toca por cada unidad")
+    trozos = [k * p for p in pesos]
+    for p, q in zip(pesos, trozos, strict=True):
+        trace.regla("reparto.trozo", f"{k}·{p} = {q}")
+    if sum(trozos) != t or any(q * (p if inverso else 1 / p) != trozos[0] * (ps[0] if inverso else 1 / ps[0]) for p, q in zip(ps, trozos, strict=True)):
+        raise _error("DISCREPANT", "los trozos no suman el total o no guardan la proporción")
+    trace.verificacion("reparto.suma", " + ".join(str(q) for q in trozos) + f" = {t}")
+    return trozos
+
+
 def regla_de_tres(a, b, c, tipo: str = "directa", trace: Trace | None = None) -> Fraction:
     """a → b como c → x. Directa: x = b·c/a; inversa: x = a·b/c."""
     trace = trace if trace is not None else Trace()
@@ -288,6 +307,14 @@ def impuestos(base, tramos: list, trace: Trace | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _veces(e: expresiones_ast.Expr, var: str) -> int:
+    """Cuántas veces sale ``var``."""
+    if isinstance(e, expresiones_ast.Sym):
+        return int(e.name == var)
+    hijos = e.args if isinstance(e, expresiones_ast.Call) else [getattr(e, c, None) for c in ("left", "right", "base", "exponent", "arg", "radicand")]
+    return sum(_veces(h, var) for h in hijos if isinstance(h, expresiones_ast.Expr))
+
+
 def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
                            trace: Trace | None = None) -> dict:
     """g(x) = a·f(b·(x − c)) + d, explicando cada paso sobre la gráfica de f.
@@ -307,7 +334,9 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
         raise _error("BAD_INPUT", "a y b no pueden ser 0 (la gráfica se aplastaría)")
     fx = multiple_base.leer(str(f))
     X = expresiones_ast.Sym(var)
-    interior = expresiones_ast.Mul(expresiones_ast.Num(abs(b)), expresiones_ast.Sub(X, expresiones_ast.Num(c) if c >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-c))))
+    interior = expresiones_ast.Sub(X, expresiones_ast.Num(c)) if c > 0 else expresiones_ast.Add(X, expresiones_ast.Num(-c)) if c else X
+    if abs(b) != 1:
+        interior = expresiones_ast.Mul(expresiones_ast.Num(abs(b)), interior)
     if b < 0:
         interior = expresiones_ast.Neg(interior)
     g = mvexpr_walk.substitute(fx, var, interior)
@@ -316,7 +345,8 @@ def transformacion_grafica(f: str, a=1, b=1, c=0, d=0, var: str = "x",
         g = expresiones_ast.Neg(g)
     if d:
         g = expresiones_ast.Add(g, expresiones_ast.Num(d)) if d > 0 else expresiones_ast.Sub(g, expresiones_ast.Num(-d))
-    g = multiple_integrando._limpio(g)
+    if _veces(fx, var) > 1:                   # con la x una sola vez se deja como a·f(b·(x − c)) + d, que es donde se ve cada cambio
+        g = multiple_integrando._limpio(g)
     pasos = []
     if c:
         pasos.append(f"desplazar {abs(c)} hacia la {'derecha' if c > 0 else 'izquierda'} (x → x − {c})")

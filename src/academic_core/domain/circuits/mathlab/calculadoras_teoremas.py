@@ -9,8 +9,12 @@ Incluye: Operaciones registradas en el contrato: tfc, inversa, a_trozos, teorema
 
 from __future__ import annotations
 
+import dataclasses
+import re
+
 from academic_core.domain.circuits.mathlab import precondiciones_barrow as K
 from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
@@ -24,6 +28,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _real_exacto,
     _sello_teorema,
     _una_variable,
+    con_discrepancia,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import ValidationError
@@ -55,12 +60,15 @@ def _tfc(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, f"F′({x}) = {mvexpr_presentacion.text(d)}", aproximado=None, sello=sello)
 
 
+@con_discrepancia
 def _inversa(peticion: C.Peticion) -> C.Resultado:
     """ML-2: (f⁻¹)′(y₀) — ``{"expr": "x^3+x", "y0": "2"}``."""
     from academic_core.domain.circuits.mathlab import calculo_extra as CX
 
-    e = peticion.entrada
+    e = _diccionario(peticion.entrada, "inversa")
     f = _expresion_de(e, "expr", "f")
+    if e.get("calculo") == "funcion":
+        return _funcion_inversa(peticion, f, e)
     var = str(e.get("var") or "x")
     trace = Trace()
     trace.metodo("inversa.derivada",
@@ -75,6 +83,134 @@ def _inversa(peticion: C.Peticion) -> C.Resultado:
     return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
 
 
+def _funcion_inversa(peticion: C.Peticion, f, e: dict) -> C.Resultado:
+    """``{"calculo": "funcion", "expr": "2*x+3"}``: la fórmula de f⁻¹. Hay que pedirla: sin «calculo» y sin «y0» es que falta el dato."""
+    from academic_core.domain.circuits.mathlab import fracciones_simples, funcion_inversa
+    from academic_core.domain.circuits.mathlab.calculadoras_base import _presentable
+
+    var, trace = fracciones_simples.variable(f, e.get("var")), Trace()
+    inv = funcion_inversa.despeja(f, var, trace)
+    inv.expr = _presentable(inv.expr, Trace(), profunda=True)
+    n = funcion_inversa.comprueba(f, inv, var)
+    if not n:
+        sello = V.Seal(V.NUMERIC_ONLY, "sin puntos donde comprobarla", "")
+    else:
+        sello = V.Seal(V.VERIFIED, "f(f⁻¹(x)) = x", f"en {n} valores de la función")
+    out = {f"f⁻¹({var})": inv.expr}
+    if inv.tramos:
+        out["Vale en el tramo"] = "; ".join(inv.tramos)
+    if inv.donde:
+        out["Se puede usar con"] = "; ".join(f"{mvexpr_presentacion.pretty(_presentable(e, Trace(), profunda=True))} {que}" for e, que in inv.donde)
+    avisos = ("la función da el mismo valor en dos puntos: en todo su dominio no tiene inversa, así que se ha tomado un tramo",) if inv.tramos else ()
+    return _finalizar(peticion, trace, out, aproximado=None, sello=sello, avisos=avisos)
+
+
+def _tangente_por_tramos(tramos, uniones, var: str, c, trace: Trace) -> dict[str, str]:
+    """La recta tangente en x = c: donde se juntan dos tramos, con la pendiente que coincide por los dos lados."""
+    from academic_core.domain.circuits.mathlab.valores_de_una_letra import por_potencias
+
+    valor = mvexpr_evaluacion_especiales.valor_real
+    x0, etiqueta = valor(c, {}), f"Recta tangente en {var} = {mvexpr_presentacion.pretty(c)}"
+    if x0 is None:
+        raise C.error("BAD_INPUT", "el punto de la tangente tiene que ser un número")
+    junta = next((u for u in uniones if abs(valor(u.punto, {}) - x0) < 1e-12), None)
+    if junta is not None:
+        if not junta.derivable:
+            return {etiqueta: "no hay: ahí no es derivable" if junta.derivable is False or not junta.continua else "no se ha podido decidir"}
+        m, y0 = (mvexpr_parser.parse(mvexpr_parser.normaliza_entrada(t)) for t in (junta.derivadas[0], junta.valor))
+    else:
+        dentro = next((t for t in tramos if (t.desde is None or valor(t.desde, {}) < x0) and (t.hasta is None or x0 < valor(t.hasta, {}))), None)
+        if dentro is None or valor(dentro.f, {var: x0}) is None:
+            return {etiqueta: "no hay: ahí no está definida"}
+        r = C.calcular(C.Peticion("derivar", {"expr": mvexpr_presentacion.text(dentro.f), "var": var, "punto": mvexpr_presentacion.text(c)}))
+        return {etiqueta: str(r.exacto["Recta tangente"])}
+    recta = por_potencias(expresiones_ast.Add(expresiones_ast.Mul(m, expresiones_ast.Sub(expresiones_ast.Sym(var), c)), y0), var)
+    trace.regla("trozos.tangente", f"y = {mvexpr_presentacion.pretty(y0)} + {mvexpr_presentacion.pretty(m)}·({var} − {mvexpr_presentacion.pretty(c)})", after=f"y = {mvexpr_presentacion.pretty(recta)}", why="pasa por el punto y lleva la pendiente que coincide por los dos lados")
+    return {etiqueta: f"y = {mvexpr_presentacion.pretty(recta)}"}
+
+
+def _por_tramos(peticion: C.Peticion, e: dict, var: str, parametros: list[str]) -> C.Resultado:
+    """``{"trozos": [["x+1", "x<1"], ["a*x^2", "x>=1"]], "parametros": ["a"], "derivable": false}``."""
+    from academic_core.domain.circuits.mathlab import funcion_a_trozos as FT
+
+    trace = Trace()
+    trace.metodo("a_trozos.uniones", "Se mira cada punto donde cambia la fórmula, y los puntos donde se rompe una de ellas",
+                 why="dentro de cada tramo la función es la de su fórmula; lo que hay que comprobar es que los tramos casen")
+    tramos = FT.lee(e.get("trozos") or [[e["izquierda"], f"{var}<{e['punto']}"], [e["derecha"], f"{var}>={e['punto']}"]], var, parametros)
+    out: dict[str, str] = {}
+    avisos: list[str] = []
+    if parametros:
+        s = FT.halla(FT.condiciones(tramos, var, bool(e.get("derivable")), trace), parametros, trace)
+        que = "Continua y derivable con" if e.get("derivable") else "Continua con"
+        if s is None:
+            out[que.removesuffix(" con")] = "con cualquier valor de " + " y ".join(parametros)
+            return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "las condiciones se cumplen solas", "las diferencias valen 0"))
+        out[que] = s.frase or " o ".join(s.lineas())
+        if s.frase or not s.parejas:
+            sello = V.Seal(V.VERIFIED, "sistema de condiciones", "resuelto exactamente") if s.exacto and s.completo else V.Seal(V.NUMERIC_ONLY, "sistema de condiciones", "resuelto con decimales")
+            return _finalizar(peticion, trace, out, aproximado=None, sello=sello, avisos=s.avisos)
+        avisos += s.avisos
+        casos = [(", ".join(f"{k} = {mvexpr_presentacion.pretty(v)}" for k, v in zip(s.incognitas, p, strict=True)), FT.pon(tramos, dict(zip(s.incognitas, p, strict=True)))) for p in s.parejas]
+        if len(s.incognitas) < len(parametros):
+            avisos.append("vale cualquier valor de " + " y ".join(p for p in parametros if p not in s.incognitas))
+            return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED if s.exacto and s.comprobado else V.NUMERIC_ONLY, "sustituyendo en las condiciones", ""), avisos=tuple(avisos))
+    else:
+        casos = [("", tramos)]
+    bien, dudas = True, False
+    for nombre, ts in casos:
+        us = FT.estudia(ts, var, trace)
+        bien = bien and all(FT.comprueba(u, ts, var) for u in us)
+        if parametros:                                      # con esos valores tiene que salir lo pedido
+            bien = bien and all(u.continua and (u.derivable is not False or not e.get("derivable")) for u in us if any(u.punto == t.hasta for t in ts))
+        dudas = dudas or any(u.derivable is None and u.continua and "no está definida" not in (u.antes, u.despues) for u in us)
+        con = f" con {nombre}" if len(casos) > 1 else ""
+        mal = [u for u in us if not u.continua]
+        punto = lambda u: f"{var} = {mvexpr_presentacion.pretty(u.punto)}"  # noqa: E731
+        if not parametros or mal:
+            out["Continua" + con] = "en todo su dominio" if not mal else "salvo en " + ", ".join(f"{punto(u)} ({'discontinuidad evitable' if u.clase == 'evitable' else u.clase})" for u in mal)
+        picos = [u for u in us if u.continua and u.derivable is False]
+        out["Derivable" + con] = "en todo su dominio" if not mal and not picos else "salvo en " + ", ".join(punto(u) for u in us if not u.continua or u.derivable is False)
+        if not parametros:
+            for u in us:
+                out[f"En {punto(u)}"] = f"por la izquierda {u.antes}, por la derecha {u.despues}, f = {u.valor}" + (f"; pendientes {u.derivadas[0]} y {u.derivadas[1]}" if u.derivadas[0] else "")
+    if e.get("tangente_en") not in (None, "") and not parametros:
+        out = {**_tangente_por_tramos(tramos, us, var, mvexpr_parser.parse(str(e["tangente_en"])), trace), **out}
+    if (pide := str(e.get("pide") or "")) and not parametros:
+        from academic_core.domain.circuits.mathlab import dominio_y_asintotas_a_trozos as DA
+
+        antes: dict[str, str] = {}
+        if "dominio" in pide:
+            antes["Dominio"] = DA.dominio(tramos, var, trace)
+        if "asintotas" in pide:
+            antes["Asíntotas"] = DA.asintotas(tramos, us, var, trace)
+        out = {**antes, **out}
+    decimales = False
+    if e.get("ceros") or e.get("bolzano"):
+        from academic_core.domain.circuits.mathlab import ceros_a_trozos as CT
+
+        if len(casos) != 1:
+            raise C.unsupported("hay más de un valor para las letras: prueba cada uno por separado")
+        ts = casos[0][1]
+        entre = lambda k: [mvexpr_parser.parse(p) for p in re.split(r"\s*[,;]\s*", str(e[k]).strip(" ()[]"))]  # noqa: E731
+        if any(e.get(k) and len(entre(k)) != 2 for k in ("bolzano", "entre")):
+            raise C.error("BAD_INPUT", "el intervalo necesita dos números, por ejemplo 0, 2*pi")
+        delante: dict[str, str] = {}
+        if e.get("bolzano"):
+            delante |= CT.bolzano(ts, us, var, *entre("bolzano"), trace)
+        if e.get("ceros"):
+            zona = CT.recorta(ts, *entre("entre"), not str(e["entre"]).strip().startswith("("), not str(e["entre"]).strip().endswith(")")) if e.get("entre") else ts
+            raices, exactas = CT.ceros(zona, var, trace)
+            decimales = not exactas
+            delante["Dónde vale 0"] = "; ".join(f"{var} = {s}" for _v, s in raices) or "en ningún punto"
+            if raices and exactas:
+                delante["Cuántas veces"] = "una sola" if len(raices) == 1 else str(len(raices))
+        out = {**{k: v for k, v in out.items() if parametros and k in ("Continua con", "Continua y derivable con")}, **delante, **out}
+    if dudas:
+        avisos.append("en algún punto no se ha podido decidir si es derivable")
+    sello = V.Seal(V.DISCREPANT if not bien else V.NUMERIC_ONLY if dudas or decimales else V.VERIFIED, "límites por los dos lados y valores cercanos con decimales", "coinciden" if bien else "los valores cercanos no cuadran")
+    return _finalizar(peticion, trace, out, aproximado=None, sello=sello, avisos=tuple(avisos))
+
+
 def _a_trozos(peticion: C.Peticion) -> C.Resultado:
     """ML-2: ``{"izquierda": "a*x+b", "derecha": "x^2", "punto": "1",
     "parametros": ["a", "b"], "derivable": true}`` (izquierda para x < punto)."""
@@ -82,7 +218,9 @@ def _a_trozos(peticion: C.Peticion) -> C.Resultado:
 
     e = _diccionario(peticion.entrada, "a_trozos")
     var = str(e.get("var") or "x")
-    parametros = [str(p) for p in e.get("parametros", [])]
+    parametros = [str(p) for p in e.get("parametros") or []]
+    if e.get("trozos") or not parametros and all(e.get(k) not in (None, "") for k in ("izquierda", "derecha", "punto")):
+        return _por_tramos(peticion, e, var, parametros)
     nombres = set(parametros) | {var}
     izq = mvexpr_parser.parse(str(e["izquierda"]), nombres=nombres)
     der = mvexpr_parser.parse(str(e["derecha"]), nombres=nombres)
@@ -172,6 +310,15 @@ def _diferenciabilidad(peticion: C.Peticion) -> C.Resultado:
                 trace.regla("dif.conclusion", m)
             sello = _sello_estudio_punto(DF, f, r, trace)
             return _finalizar(peticion, trace, r.texto(), aproximado=None, sello=sello)
+        if calculo == "en_punto":
+            from academic_core.domain.circuits.mathlab import continuidad_en_un_punto
+
+            var, donde = str(e.get("var") or "x"), str(e.get("en") if e.get("en") is not None else "")
+            if not donde:
+                raise C.error("BAD_INPUT", "falta «en»: el punto que se estudia")
+            filas, r, de_acuerdo = continuidad_en_un_punto.estudia(f, var, donde, trace)
+            sello = _sello_estudio_punto(DF, f, r, trace) if de_acuerdo else V.Seal(V.DISCREPANT, "el estudio del punto y el de toda la recta no dicen lo mismo", "")
+            return _finalizar(peticion, trace, filas, aproximado=None, sello=sello)
         if calculo == "global":
             var = str(e.get("var") or "x")
             r = DF.estudio_global_1v(f, var, trace)
@@ -187,7 +334,7 @@ def _diferenciabilidad(peticion: C.Peticion) -> C.Resultado:
     except ValidationError as exc:
         raise C.error("BAD_INPUT", str(exc).replace("BAD_INPUT: ", "")) from exc
     raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»; cálculos: parcial, "
-                               "orden_k, punto, global")
+                               "orden_k, punto, en_punto, global")
 
 
 def _sello_estudio_punto(DF, f, r, trace: Trace) -> V.Seal:
@@ -444,6 +591,11 @@ def _riemann(peticion: C.Peticion) -> C.Resultado:
                                    f"{malos[0]:.10g}, dentro de [{lo_:.10g}, {hi_:.10g}]: no es "
                                    "integrable Riemann ahí y las sumas no tienen sentido")
     r = CX.riemann(f, var, a, b, int(e.get("n", 10)))
+    if e.get("tipo"):                                       # la suma que se pide, y no las cuatro
+        pedida = next((k for k in r.sumas if str(e["tipo"]).lower()[:5] in k.lower()), None)
+        if pedida is None:
+            raise C.error("BAD_INPUT", f"tipo «{e['tipo']}»: se admiten {', '.join(r.sumas)}")
+        r = dataclasses.replace(r, sumas={pedida: r.sumas[pedida]})
     trace = Trace()
     trace.metodo("riemann.sumar",
                  "sumas de Riemann: rectángulos de base (b − a)/n tomados "

@@ -505,11 +505,17 @@ def _verifica(expr: mx.Expr, forma: FormaNormal, var: str) -> None:
     nombres = sorted(mx.variables(expr) | {var})
     # the domain's own seeded sampler: no random generator in the domain layer
     puntos = V.sampled_points(nombres, count=12)
+    mirados = 0
     for punto in puntos[:6]:
         a = mx.valor_real(expr, punto)
         b = mx.valor_real(forma.expresion(), punto)
-        if a is not None and b is not None and abs(a - b) > 1e-8 * max(1.0, abs(a)):
+        if a is None or b is None:
+            continue
+        mirados += 1
+        if abs(a - b) > 1e-8 * max(1.0, abs(a)):
             raise _sin_regla("la forma normal no coincide con la original (error interno)")
+    if not mirados:
+        raise _sin_regla("la forma normal no se ha podido comprobar en ningún punto")
     for raices, poly in ((forma.ceros, forma.numerador), (forma.polos, forma.denominador)):
         for i, r in enumerate(raices):
             punto = {n: abs(v) + 0.3 for n, v in puntos[6 + i % 6].items() if n != var}

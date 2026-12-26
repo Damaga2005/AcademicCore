@@ -30,13 +30,15 @@ AcCard {
         onAccepted: maths.solve()
         background: Rectangle { radius: 8; color: Theme.card; border.width: input.activeFocus ? 2 : 1; border.color: input.activeFocus ? Theme.accent : Theme.border_control }
     }
-    RowLayout {
+    GridLayout {
+        objectName: "mathHead"
         width: root.inside
-        spacing: 10
+        columns: root.inside < 320 ? 1 : 2                  // en estrecho, el botón va debajo del título
+        columnSpacing: 10; rowSpacing: 8
         Column {
             Layout.fillWidth: true
             spacing: 2
-            AcText { width: parent.width; wrapMode: Text.WordWrap; text: root.a.name; font.pixelSize: 18; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
+            AcText { objectName: "mathTitle"; width: parent.width; wrapMode: Text.WordWrap; text: root.a.name; font.pixelSize: 18; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
             AcText { width: parent.width; elide: Text.ElideRight; text: root.a.block; font.pixelSize: 12; color: Theme.secondary }
         }
         AcButton { objectName: "mathChange"; Layout.alignment: Qt.AlignTop; text: root.inside > 480 ? "Cambiar de operación" : "Cambiar"; onClicked: maths.show("all") }

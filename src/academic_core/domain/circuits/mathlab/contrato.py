@@ -48,7 +48,7 @@ Incluye: Definiciones públicas: error, unsupported, ConvencionConjunto, Serie, 
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from typing import Callable
 
@@ -182,6 +182,7 @@ class Graph:
     description: str = ""  # required: accessibility, §6
     series3d: tuple[Serie3D, ...] = ()
     mallas: tuple[Malla3D, ...] = ()
+    zonas: tuple[Serie, ...] = ()  # recintos que se colorean: cada uno, su contorno
 
     def describe(self) -> str:
         head = self.description or "gráfica"
@@ -451,8 +452,18 @@ def _calcular(peticion: Peticion) -> Resultado:
             f"operación «{peticion.operacion}» no registrada "
             f"(disponibles: {', '.join(operaciones()) or 'ninguna'})"
         )
+    from academic_core.domain.circuits.mathlab import letra_de_la_funcion
+
+    entrada, aviso = letra_de_la_funcion.prepara(peticion.operacion, peticion.entrada)
+    if entrada is not peticion.entrada:
+        peticion = replace(peticion, entrada=entrada)
+    from academic_core.domain.circuits.mathlab import datos_posibles
+
+    datos_posibles.revisa(peticion.operacion, peticion.entrada)
     try:
         resultado = funcion(peticion)
+        if aviso:
+            resultado = replace(resultado, avisos=(*resultado.avisos, aviso))
     except KeyError as exc:
         # una clave que falta en la petición es un error de la petición, no del motor
         if isinstance(peticion.entrada, dict) and exc.args and \

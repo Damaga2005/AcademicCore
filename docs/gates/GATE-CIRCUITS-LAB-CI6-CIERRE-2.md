@@ -179,7 +179,9 @@ rama `gp-cargas` (commits encadenados sobre este gate):
   En transitorio completo el error frente a ngspice es el de
   truncación de conmutación (0,045-0,11 V con/sin XTF: el control sin
   XTF da el mismo orden). **AC con XTF: no soportada declarada** en
-  ambos caminos (INVALID con diagnóstico en la exacta; el rápido cae
+  ambos caminos (desde 2026-12-26 sí se calcula, contra ngspice 42 en
+  `tests/test_circuits_uniones_ngspice.py`; lo que sigue es de su fecha)
+  (INVALID con diagnóstico en la exacta; el rápido cae
   a ella): el término cruzado no tiene sello de dos terminales en la
   pequeña señal actual. PTF (exceso de fase) sigue rehusado en AC.
 

@@ -240,6 +240,13 @@ def test_statement(bench):
     assert bench.statement["error"]
 
 
+def test_the_wiring_of_the_example_is_not_the_one_of_another_statement(bench):
+    bench.interpret("Una pila de 9 V alimenta dos resistencias de 100 Ω y 200 Ω en serie. Calcula la intensidad.", qml_bench.STATEMENT[1])
+    _wait(bench)
+    assert bench.statement["wiring"] == "" and not bench.statement["error"] and bench.answers[0]["text"].startswith("30 mA")
+    assert bench.sketch.part("R2") is not None and bench.statement["read"][-1].startswith("Unión: R1 + R2")
+
+
 def test_files(bench, monkeypatch, tmp_path):
     source = tmp_path / "filtro.cir"
     source.write_text("Filtro\nV1 in 0 AC 1\nR1 in out 1k\nC1 out 0 1u\n.end\n", encoding="utf-8")
@@ -282,7 +289,7 @@ def test_without_data_the_screen_still_solves(qapp):
 
 
 # -- pantalla --------------------------------------------------------------------------------------
-@pytest.mark.parametrize(("w", "h", "theme"), [(1440, 900, {}), (1100, 800, {"mode": "dark"}), (800, 900, {}), (480, 800, {"contrast": "high"})])
+@pytest.mark.parametrize(("w", "h", "theme"), [(1440, 900, {}), (1100, 800, {"mode": "dark"}), (800, 900, {}), (480, 800, {"contrast": "high"}), (390, 800, {})])
 def test_fits_with_every_card_open(opened, w, h, theme):
     widget, _nav, b = opened(w, h, **theme)
     for key in ("puente", "bjt", "rc"):
@@ -380,7 +387,7 @@ def test_opened_from_the_palette_and_a_project(opened):
     _wait(b)
     assert b.circuit["empty"]
     assert {f"do:{ROUTE}|blank"} <= {a[2] for a in __import__("academic_core.ui.qml_palette", fromlist=["ACTIONS"]).ACTIONS}
-    assert len(X.TITLES) == 11
+    assert len(X.TITLES) == 17
 
 
 def test_a_failed_check_goes_to_the_error_notebook(bench):
@@ -419,3 +426,42 @@ def test_continue_says_which_circuit(bench):
     assert bench.asks[0] in said and state_store.work_of("engineering/lab") == said and state_store.work_of("engineering/signals") == ""
     bench.blank()
     assert state_store.work_of("engineering/circuits") == ""
+
+
+def test_drawing_without_a_mouse(opened):
+    """Todo lo que se hace con clics, solo con teclas: elegir una pieza, poner otra y tirar un cable."""
+    widget, _nav, b = opened()
+    canvas, sheet = _named(widget, "canvas"), _named(widget, "sheet")
+    sheet.forceActiveFocus()
+
+    def go(x, y):
+        if not canvas.property("keyed"):
+            QTest.keyClick(widget, Qt.Key.Key_Right)        # la primera señala el centro
+        at = canvas.property("cell")
+        for n, less, more in ((x - at.x(), Qt.Key.Key_Left, Qt.Key.Key_Right), (y - at.y(), Qt.Key.Key_Up, Qt.Key.Key_Down)):
+            for _ in range(int(abs(n))):
+                QTest.keyClick(widget, more if n > 0 else less)
+        assert (canvas.property("cell").x(), canvas.property("cell").y()) == (x, y)
+
+    go(16, 3)
+    assert "R3" in canvas.property("under")["tip"]
+    QTest.keyClick(widget, Qt.Key.Key_Return)
+    assert b.here["ref"] == "R3"
+    QTest.keyClick(widget, Qt.Key.Key_Up)                   # elegida, las flechas la mueven
+    assert b.sketch.part("R3").pins["1"] == (12, 2)
+    QTest.keyClick(widget, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    QTest.keyClick(widget, Qt.Key.Key_Escape)
+    QTest.keyClick(widget, Qt.Key.Key_C)
+    go(14, 6)
+    QTest.keyClick(widget, Qt.Key.Key_Return)
+    QTest.keyClick(widget, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
+    QTest.keyClick(widget, Qt.Key.Key_Space)
+    assert b.sketch.part("C1").pins == {"1": (14, 6), "2": (19, 6)}
+    for _ in range(400):                                    # ampliado, lo señalado no se sale de la vista ni del dibujo
+        QTest.keyClick(widget, Qt.Key.Key_Right)
+    canvas.zoomBy(3)
+    QTest.keyClick(widget, Qt.Key.Key_Down)
+    at = _on_sheet(widget, b, canvas.property("cell").x(), canvas.property("cell").y())
+    left = canvas.mapToScene(QPointF(0, 0))
+    assert left.x() <= at.x() <= left.x() + canvas.width() and left.y() <= at.y() <= left.y() + canvas.height()
+    _wait(b)

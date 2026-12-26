@@ -271,3 +271,89 @@ def test_exercises(kind):
                 T.judge(bad, t)
     if kind == "table":
         assert T.judge(f"{int(t.answer) >> 10}K", t)[0]
+
+
+def test_a_victim_keeps_every_write():
+    """Con datos de verdad y víctima: se lee lo último escrito, ninguna línea está dos veces y el tráfico es el que se cuenta."""
+    r = random.Random(12)
+    saved = 0
+    for policy, write, allocate, ways, victim in product(("lru", "fifo"), ("back", "through"), (True, False), (1, 2), (1, 2, 4)):
+        c = C.Cache(64, 8, ways, policy, write, allocate, 8, victim=victim)
+        asked = _mixed(r, 200, 256)
+        run = C.run(c, asked)
+        memory, truth = [0] * 256, [0] * 256
+        main: dict[int, list] = {}                          # línea → datos
+        spare: dict[int, list] = {}
+        fetched = returned = through = 0
+        for k, ((w, a), t) in enumerate(zip(asked, run.turns, strict=True), 1):
+            block = a // 8
+            assert t.hit == (block in main) and t.saved == (block in spare)
+            if t.saved:
+                line = spare.pop(block)
+            elif not t.hit and t.way >= 0:
+                line = memory[block * 8:block * 8 + 8]
+                fetched += 1
+            if not t.hit and t.way >= 0:
+                if t.out is not None:
+                    old = t.out * c.sets + t.index
+                    spare[old] = main.pop(old)
+                if t.gone is not None:
+                    left = spare.pop(t.gone)
+                    if t.back:
+                        memory[t.gone * 8:t.gone * 8 + 8] = left
+                        returned += 1
+                    else:
+                        assert left == memory[t.gone * 8:t.gone * 8 + 8]
+                main[block] = line
+            if w:
+                truth[a] = k
+                if t.way >= 0:
+                    main[block][a % 8] = k
+                if write == "through" or t.way < 0:
+                    memory[a] = k
+                    through += 1
+            else:
+                assert main[block][a % 8] == truth[a]
+            assert [v.block for v in t.held] == list(spare) and len(spare) <= victim and not set(spare) & set(main)
+            assert {s.tag * c.sets + t.index for s in t.after if s} == {b for b in main if b % c.sets == t.index}
+        assert (fetched, returned, through) == (run.fetched, run.returned, run.through)
+        assert run.hits + run.saved + run.far == 200
+        saved += run.saved
+    assert saved > 200
+
+
+def test_a_victim_never_adds_trips():
+    """Con LRU, la caché de delante hace lo mismo con víctima que sin ella: solo cambian los fallos que van a la memoria."""
+    r = random.Random(13)
+    for _ in range(40):
+        asked = _mixed(r, 120, 512)
+        rows = C.rescued(C.Cache(64, 8, r.choice((1, 2)), bits=9), asked)
+        assert [d.victim for d, _x in rows] == list(C.VICTIMS)
+        assert len({tuple(t.hit for t in x.turns) for _d, x in rows}) == 1
+        far = [x.far for _d, x in rows]
+        assert far[0] == rows[0][1].misses and far == sorted(far, reverse=True)
+    x = C.run(C.Cache(64, 16, 1, bits=8, victim=1), C.read("0x00, 0x40, 0x00, 0x40"))
+    assert (x.hits, x.saved, x.far) == (0, 2, 2) and C.average(x, Decimal(1), Decimal(20), Decimal(2)) == 1 + Decimal(2 * 20 + 2 * 2) / 4
+    assert C.storage(C.Cache(64, 16, 1, bits=8, victim=1)) == (640, 4 * (128 + 2 + 2) + (128 + 4 + 2))
+    with pytest.raises(ValidationError):
+        C.check(C.Cache(victim=3))
+
+
+#: MIT 6.5900 (antes 6.823), «Problem Set 3», M3.2.B, otoño de 2023, con su solución: 128 bytes directa y víctima de 32, FIFO, líneas de 16.
+#: dirección, lo que cambia en la caché (línea, etiqueta e índice como los escriben), ¿acierta?, lo que cambia en la víctima, ¿acierta?
+MIT_VICTIM = """00 L0=0 N - N|80 L0=8 N 0=0 N|04 L0=0 N 0=8 Y|A0 L2=A N - N|10 L1=1 N - N|C0 L4=C N - N|18 - Y - N|20 L2=2 N 1=A N|8C L0=8 N 0=0 Y|28 - Y - N|AC L2=A N 1=2 Y
+38 L3=3 N - N|C4 - Y - N|3C - Y - N|48 L4=4 N 0=C N|0C L0=0 N 1=8 N|24 L2=2 N 0=A N"""
+
+
+def test_mit_victim_cache():
+    rows = [x.split() for x in MIT_VICTIM.replace("\n", "|").split("|")]
+    run = C.run(C.Cache(128, 16, 1, bits=8, victim=2), C.read(", ".join("0x" + r[0] for r in rows)))
+    ways: list[int | None] = [None, None]
+    for (where, line, hit, victim, rescued), t in zip(rows, run.turns, strict=True):
+        assert t.hit == (hit == "Y") and t.saved == (rescued == "Y"), where
+        if line != "-":
+            assert t.index == int(line[1]) and t.after[0].tag * 8 + t.index == int(line[3], 16), where
+        if victim != "-":
+            ways[int(victim[0])] = int(victim[2], 16)
+        assert {v.block for v in t.held} == {v for v in ways if v is not None}, where
+    assert (run.hits, run.saved, run.far) == (4, 3, 10)

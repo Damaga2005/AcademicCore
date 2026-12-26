@@ -53,6 +53,7 @@ Column {
             }
             AcText { width: parent.width; text: item.entry.text ?? ""; textFormat: Text.PlainText; font.pixelSize: 15; lineHeight: 1.35; wrapMode: Text.Wrap }
             Flow { visible: (item.entry.data ?? []).length > 0; width: parent.width; spacing: 6; Repeater { model: item.entry.data ?? []; AcTag { required property string modelData; text: modelData } } }
+            Loader { objectName: "figure"; visible: active; active: item.entry?.box?.items !== undefined; width: parent.width; sourceComponent: SimSheet { box: item.entry?.box; most: 320 } }
             AnswerFields {
                 width: parent.width
                 form: item.entry

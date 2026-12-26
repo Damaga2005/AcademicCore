@@ -87,6 +87,7 @@ AcCard {
             model: [["cover", "Portada"], ["toc", "Índice"], ["toc2", "Subapartados en el índice"], ["box_on", "Recuadro «qué es firme y qué falta»"]]
             AcCheckBox {
                 required property var modelData
+                width: Math.min(implicitWidth, parent.width)
                 objectName: "option_" + modelData[0]
                 visible: modelData[0] !== "box_on" || report.style.cover === "lliurament"
                 text: modelData[1]

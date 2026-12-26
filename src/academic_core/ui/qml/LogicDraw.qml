@@ -87,6 +87,8 @@ Column {
                     width: Math.min(560, board.inside)
                     height: Math.min(420, all.implicitHeight + 24)
                     padding: 12
+                    focus: true
+                    onOpened: all.nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
                     background: Rectangle { radius: 12; color: Theme.popover; border.color: Theme.hairline }
                     contentItem: Flickable {
                         contentHeight: all.implicitHeight
@@ -211,6 +213,7 @@ Column {
             AcButton { objectName: "drawTidy"; visible: !root.a.live; small: true; text: "Ordenar el dibujo"; enabled: !root.a.empty; onClicked: logicdraw.act("tidy") }
             AcButton { objectName: "drawWave"; visible: root.v.ready && root.v.problem === "" && root.v.kind !== "bus"; small: true; text: "Ver su cronograma"; onClicked: logicdraw.toWaves() }
             AcButton { objectName: "drawTable"; visible: root.v.toTable; small: true; text: "Estudiar su tabla y simplificarlo"; onClicked: logicdraw.toTable() }
+            NoteButton { visible: root.v.ready && !root.a.empty; source: "logicdraw" }
             AcCheckBox { objectName: "drawNames"; text: "Nombres de las puertas"; checked: root.a.names; onToggled: logicdraw.showNames(checked) }
         }
     }

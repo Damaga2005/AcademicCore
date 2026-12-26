@@ -33,9 +33,11 @@ import math
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 
 #: grid used to bracket the zeros of a dangerous subexpression
 MALLA = 4000
+MAX_PELIGROS = 400
 
 
 def _valor(e: mx.Expr, var: str, x: float) -> float | None:
@@ -45,7 +47,7 @@ def _valor(e: mx.Expr, var: str, x: float) -> float | None:
         return None
     if v is None or not math.isfinite(v.real) or abs(v.imag) > 1e-9 * max(1.0, abs(v.real)):
         return None
-    return v.real
+    return v.real if mvexpr_evaluacion_especiales._en_los_reales(e, {var: x}) else None      # e^x·ln x en −20 es casi real, y no existe
 
 
 def peligros(e: mx.Expr, var: str) -> list[mx.Expr]:
@@ -96,12 +98,13 @@ def _hijos(n: mx.Expr):
         yield from n.args
 
 
-def ceros(g: mx.Expr, var: str, a: float, b: float) -> list[float]:
+def ceros(g: mx.Expr, var: str, a: float, b: float, juntos: bool = False) -> list[float]:
     """The zeros of ``g`` on ``[a, b]``, from a fine grid, refined.
 
     A zero is found where ``g`` changes sign, where it stops being evaluable (the
     edge of a domain), or where ``|g|`` has a local minimum that refines to 0 — the
     last one catches double roots such as ``(x - 1)^2``, which do not change sign.
+    Con ``juntos`` no se quita ninguno por estar cerca de otro.
     """
     if b <= a:
         return []
@@ -138,7 +141,7 @@ def ceros(g: mx.Expr, var: str, a: float, b: float) -> list[float]:
             x, v = _minimo(g, var, xs[i - 1], xs[i + 1])
             if v is not None and abs(v) <= 1e-9 * escala:
                 encontrados.append(x)
-    return _unicos(sorted(encontrados), h)
+    return sorted(encontrados) if juntos else _unicos(sorted(encontrados), h)
 
 
 def _biseccion(g, var, lo, hi):
@@ -200,7 +203,7 @@ def ceros_numericos(f: mx.Expr, var: str, a: float, b: float) -> list[float]:
     """
     escala = 1.0
     salida = []
-    for c in ceros(f, var, a, b):
+    for c in sorted(ceros(f, var, a, b, juntos=True) + _junto_a_los_peligros(f, var, a, b)):
         if not (a <= c < b):
             continue
         v = _valor(f, var, c)
@@ -208,9 +211,33 @@ def ceros_numericos(f: mx.Expr, var: str, a: float, b: float) -> list[float]:
             continue
         cerca = [_valor(f, var, c + d) for d in (-1e-4, 1e-4)]
         escala = max([1.0] + [abs(y) for y in cerca if y is not None])
-        if abs(v) <= 1e-9 * escala:
+        if abs(v) <= 1e-9 * escala and (not salida or abs(c - salida[-1]) > 1e-6 * max(1.0, abs(c))):
             salida.append(c)
     return salida
+
+
+def _junto_a_los_peligros(f: mx.Expr, var: str, a: float, b: float) -> list[float]:
+    """Los cambios de signo pegados a una asíntota o al borde del dominio, donde la malla no llega.
+
+    ``tan(3x) + eˣ⁻³ = 2`` tiene una solución a dos centésimas de cada asíntota, y ``ln(x+1) − x³ − …`` una a cuatro milésimas
+    de ``x = −1``: caen en la misma celda que el salto y no se veían. Se mira a distancias cada vez más cortas de cada punto."""
+    h = (b - a) / MALLA
+    puntos = sorted({round(c, 12) for g in peligros(f, var) for c in ceros(g, var, a - 2 * h, b + 2 * h)}, key=abs)[:MAX_PELIGROS]
+    salida = []
+    for c in puntos:
+        for lado in (-1, 1):
+            antes = None
+            d = 3 * h
+            while d > 1e-10 * max(1.0, abs(c)):
+                x = c + lado * d
+                y = _valor(f, var, x)
+                if y == 0:
+                    salida.append(x)
+                elif antes is not None and y is not None and antes[1] * y < 0:
+                    salida.append(_biseccion(f, var, *sorted((antes[0], x))))
+                antes = None if y is None or y == 0 else (x, y)
+                d *= 0.6
+    return [x for x in salida if a <= x < b]
 
 
 @dataclass(frozen=True)
@@ -290,17 +317,31 @@ def sin_ceros_en(f: mx.Expr, var: str, a: float, b: float) -> bool:
 
 
 def no_cubiertos(raices: list[float], valores: list[tuple[float, float]],
-                 tolerancia: float = 1e-6) -> list[float]:
-    """The roots not of the form ``base + k·paso`` for any ``(base, paso)`` given."""
+                 tolerancia: float = 1e-6, f: mx.Expr | None = None, var: str = "x") -> list[float]:
+    """The roots not of the form ``base + k·paso`` for any ``(base, paso)`` given.
+
+    With ``f``, a root next to a given one is also covered when ``f`` is lost in
+    rounding all the way between them: (1 − cos x)² is 5·10⁻¹⁷ at x = 10⁻⁴, and
+    the scan reported that as another solution beside x = 0.
+    """
+    def llano(r: float, cerca: float) -> bool:
+        if f is None or not 0 < abs(r - cerca) < 1e-2:
+            return False
+        def y(x: float) -> float:
+            v = mx.valor_real(f, {var: x})
+            return math.inf if v is None else abs(v)
+        escala = max([1.0] + [v for v in (y(cerca + 0.3), y(cerca - 0.7)) if v < math.inf])
+        return all(y(r + (cerca - r) * t) < 1e-14 * escala for t in (0.0, 0.2, 0.4, 0.6, 0.8))
+
     faltan = []
     for r in raices:
         cubierta = False
         for base, paso in valores:
             if paso:
-                k = (r - base) / paso
-                cubierta = abs(k - round(k)) * abs(paso) < tolerancia
+                cerca = base + round((r - base) / paso) * paso
             else:
-                cubierta = abs(r - base) < tolerancia
+                cerca = base
+            cubierta = abs(r - cerca) < tolerancia or llano(r, cerca)
             if cubierta:
                 break
         if not cubierta:

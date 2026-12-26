@@ -107,6 +107,16 @@ def _num(txt: str, que: str) -> Decimal:
         return _num(m.group(1), que) * _qdec(factor)
 
 
+def _entero(txt: str, que: str, minimo: int = 1, maximo: int = 1_000_000) -> int:
+    """Un número de veces, de bits, de armónico…: entero y con tope.
+
+    ``int(_num(…))`` calculaba con 2 cuando se escribía 2,7, y un 1e30 dejaba el bucle corriendo para siempre."""
+    v = _num(txt, que)
+    if v != v.to_integral_value() or not minimo <= v <= maximo:
+        raise EntradaInvalida(f"{que} tiene que ser un entero entre {minimo} y {maximo}")
+    return int(v)
+
+
 # ---------------------------------------------------------------------------
 # Semiconductor intrínseco y dopado (acción de masas + neutralidad)
 # ---------------------------------------------------------------------------
@@ -614,28 +624,28 @@ registra(Calculadora(
     "DE"))
 
 
-def calc_zener(vz: str, vi: str, rs: str, rl: str,
+def calc_zener(vz: str, vi: str, rs: str, rl: str = "",
                izmin: str = "1 mA", izmax: str = "100 mA", rz: str = "0 ohm"):
-    """Iz, Pz y regulaciones de línea (V/V) y de carga (Ω) del regulador con zéner.
+    """Iz, Pz y regulaciones de línea (V/V) y de carga (Ω) del regulador con zéner. Sin ``rl``, sin nada conectado a la salida.
 
     Hasta 2026-12-23 las regulaciones salían de un divisor Rs–RL que ignoraba el zéner."""
     calc = CALC["CI-CALC-zener"]
     Vz = _q(vz, "V", "Vz")
     Vi = _q(vi, "V", "Vi")
     Rs = _q(rs, "ohm", "Rs")
-    RL = _q(rl, "ohm", "RL")
+    RL = _q(rl, "ohm", "RL") if rl else None
     Izmn = _q(izmin, "A", "Izmin")
     Izmx = _q(izmax, "A", "Izmax")
     Rz = _q(rz, "ohm", "rz")
     if Rz < 0:
         raise EntradaInvalida("rz ≥ 0")
-    if min(Vz, Rs, RL) <= 0 or Vi <= Vz or Izmn < 0 or Izmx <= Izmn:
+    if min(Vz, Rs, *(() if RL is None else (RL,))) <= 0 or Vi <= Vz or Izmn < 0 or Izmx <= Izmn:
         raise EntradaInvalida(
             "Vi > Vz > 0, Rs y RL > 0, 0 ≤ Izmin < Izmax")
     tr = Traza()
     with con_precision():
         itot = (Vi - Vz) / Rs
-        il = Vz / RL
+        il = Decimal(0) if RL is None else Vz / RL
         iz = itot - il
         pz = Vz * iz
         reg_lin = Rz / (Rs + Rz)
@@ -662,7 +672,7 @@ def calc_zener(vz: str, vi: str, rs: str, rl: str,
     return _res(calc, "KCL en el cátodo",
                 {"Iz": iz, "Pz": pz, "reg_linea": reg_lin,
                  "reg_carga": reg_car, "en_rango": en_rango},
-                f"Vz={vz}, Vi={vi}, Rs={rs}, RL={rl}", tr,
+                f"Vz={vz}, Vi={vi}, Rs={rs}, RL={rl or 'sin carga'}", tr,
                 ok and en_rango,
                 "KCL y cotas cuadran" if ok and en_rango
                 else ("KCL cuadra pero FUERA DE RANGO" if ok

@@ -6,10 +6,10 @@ Se lee como ``circuit_tool_analog``. En las unidades, «=» delante quiere decir
 from __future__ import annotations
 
 GROUPS = (
-    ("Convertidores DC-DC", ("dcdc", "gvd", "estres-indirecto", "aislado", "forward-reset", "buck-entrada-armonico", "carga-potencia-constante")),
+    ("Convertidores DC-DC", ("dcdc", "gvd", "estres-indirecto", "aislado", "forward-reset", "buck-entrada-armonico", "carga-potencia-constante", "cuk-sepic-real", "aislado-no-ideal", "compensador-dcdc")),
     ("Rectificadores e inversores", ("rectificador-linea", "rectificador-3f", "spwm", "armonico-pulsos", "potencia-armonicos")),
     ("Red, transformador y regulador", ("trifasica", "trafo", "trafo-nucleo", "regulador-lineal")),
-    ("Magnéticos", ("inductor", "nucleo", "perdidas-magneticos")),
+    ("Magnéticos", ("inductor", "nucleo", "perdidas-magneticos", "balance-flujo", "saturacion-suave")),
     ("Pérdidas, calor y fiabilidad", ("perdidas-semiconductor", "vias-termicas", "fiabilidad")),
     ("Interferencias (EMC)", ("emc-db", "filtro-emi", "filtro-modo-comun", "acoplamiento")),
     ("Baterías y pilas", ("bateria", "bateria-thevenin", "nernst", "pila-concentracion")),
@@ -46,6 +46,11 @@ EXAMPLES: dict[str, dict[str, str]] = {
     "bateria-thevenin": dict(q="2.5", r0="30 mohm", r1="20 mohm", c1="1000", perfil="2.5 : 600; 0 : 300; 5 : 60", soc0="1", voc_lleno="4.1", voc_vacio="3.3"),
     "nernst": dict(e0_catodo="0.337", e0_anodo="-0.763", n="2", productos="0.1 : 1", reactivos="1 : 1"),
     "pila-concentracion": dict(c_anodo="0.1", c_catodo="0.5", n="2"),
+    "cuk-sepic-real": dict(topologia="cuk", vg="12", d="0.6", r_carga="10", l1="200u", l2="200u", fs="100k", rl1="50m", rl2="50m", ron="30m", vf="0.5"),
+    "aislado-no-ideal": dict(vo="12", io="2", ipk="3", l_lk="5u", fs="100k", n_rel="5", v_clamp="150", r_pri_eq="0.3", i_pri_rms="0.5", vf_sec="0.7"),
+    "compensador-dcdc": dict(tipo="tipo2", fc="10k", fase_planta_deg="-90", ganancia_planta_db="-10", margen_fase_obj_deg="60", r1="10k", duty_cmc="0.6", pendiente_subida_m1="2e5", pendiente_bajada_m2="3e5", rampa_mc="1.5e5"),
+    "balance-flujo": dict(vin="24", d1="0.40", d2="0.39", f="50k", n="10", ae="1", bsat="0.3", ciclos="40", desbalance="1"),
+    "saturacion-suave": dict(b_sat="0.35", h0="100", h="80", l0="100u", i_sat="5", i_dc="4"),
 }
 
 VARIANTS: dict[str, dict[str, dict[str, str]]] = {
@@ -53,6 +58,7 @@ VARIANTS: dict[str, dict[str, dict[str, str]]] = {
     "aislado": {"topologia=forward": dict(lm="", l="47 uH", n3="2"), **{f"topologia={x}": dict(lm="", l="47 uH") for x in ("pushpull", "medio_puente", "puente")}},
     "rectificador-linea": {"fases=3": dict(v="400")},
     "fiabilidad": {"unidad=1/h": dict(lambdas="fuente : 1e-7; disco1 : 5e-7; disco2 : 5e-7")},
+    "compensador-dcdc": {"tipo=tipo3": dict(fase_planta_deg="-150")},
 }
 
 TITLES = {
@@ -62,6 +68,11 @@ TITLES = {
     "inductor": "Diseñar una bobina", "nucleo": "Analizar un núcleo", "perdidas-magneticos": "Pérdidas de núcleo y cobre", "perdidas-semiconductor": "Pérdidas de MOSFET y diodo", "vias-termicas": "Vías térmicas", "fiabilidad": "Fiabilidad y MTBF",
     "emc-db": "Decibelios y blindaje", "filtro-emi": "Filtro LC y condensadores reales", "filtro-modo-comun": "Choque de modo común", "acoplamiento": "Acoplo entre cables", "bateria": "Autonomía y Peukert", "bateria-thevenin": "Batería con R_0 y R_1‖C_1", "nernst": "Ecuación de Nernst",
     "pila-concentracion": "Pila de concentración",
+    "cuk-sepic-real": "Ćuk y SEPIC con pérdidas",
+    "aislado-no-ideal": "Flyback o forward: dispersión y red RCD",
+    "compensador-dcdc": "Compensador de tipo II o III (factor K)",
+    "balance-flujo": "Push-pull: el flujo que se va acumulando",
+    "saturacion-suave": "Núcleo que satura poco a poco",
 }
 
 _THREE = ("buck:Buck", "boost:Boost", "buckboost:Buck-boost")
@@ -93,7 +104,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "qg": ("Q_g", "C", "de puerta"), "vgs": ("V_GS", "V", "de excitación"), "coss": ("C_oss", "F", ""), "rd": ("R_D", "Ω", "del diodo"), "iavg_diodo": ("I media del diodo", "A", "vacío: la del ciclo"), "irms_diodo": ("I eficaz del diodo", "A", "vacío: la del ciclo"), "qrr": ("Q_rr", "C", "de recuperación"), "vr": ("V_R", "V", "inversa del diodo"),
     "vias-termicas.espesor": ("Grosor", "m", "de la placa"), "area": ("Área", "m²", "bajo el componente"), "rho_placa": ("ρ de la placa", "=°C·m/W", "térmica"), "d_via": ("Ø del taladro", "m", ""), "chapado": ("Chapado", "m", "grosor del cobre"), "rho_cobre": ("ρ del cobre", "=°C·m/W", "térmica"), "r_objetivo": ("R buscada", "=K/W", ""),
     "estructura": ("Sistema", "", "«,» en serie, «|» en paralelo"), "lambdas": ("Pieza : λ", "", "tasa de fallo", "map"), "fiabilidad.t": ("t", "=h", "de servicio"), "ea": ("E_a", "=eV", "de activación, para el ensayo"), "tu": ("T de uso", "=K", ""), "ts": ("T de ensayo", "=K", ""), "unidad": ("λ en", "", "", "FIT:FIT (fallos en 10⁹ h)", "1/h:Fallos por hora"),
-    "niveles": ("Niveles", "=dBµV", "separados por ;", "list"), "fases": ("Red", "", "", "1:Monofásica", "3:Trifásica"), "emc-db.fases": ("Fases", "=°", "de cada uno, si son coherentes", "list"), "limite": ("Límite", "=dBµV", "de la norma"), "emc-db.f": ("f", "Hz", "para el blindaje"), "emc-db.t": ("Grosor", "m", "de la lámina"), "sigma": ("σ", "=S/m", ""),
+    "niveles": ("Niveles", "=dBµV", "separados por ;", "list"), "emc-db.fases": ("Fases", "=°", "de cada uno, si son coherentes", "list"), "limite": ("Límite", "=dBµV", "de la norma"), "emc-db.f": ("f", "Hz", "para el blindaje"), "emc-db.t": ("Grosor", "m", "de la lámina"), "sigma": ("σ", "=S/m", ""),
     "rs": ("R_s", "Ω", "del generador"), "filtro-emi.rl": ("R_L", "Ω", "de la carga"), "condensadores": ("C : ESR : ESL", "", "condensadores en paralelo", "rows"), "f_barrido": ("f de la tabla", "Hz", "separadas por ;", "list"),
     "filtro-modo-comun.l": ("L", "H", "de cada devanado"), "filtro-modo-comun.k": ("k", "", "acoplo entre los dos"), "cy": ("C_Y", "F", "de cada línea a tierra"), "cx": ("C_X", "F", "entre líneas"), "rw": ("R_w", "Ω", "de cada devanado"), "filtro-modo-comun.rl": ("R_L", "Ω", "de la carga"),
     "acoplamiento.v": ("V", "V", "del que molesta"), "cm": ("C mutua", "F", "entre los dos"), "cg": ("C a masa", "F", "de la víctima"), "acoplamiento.r": ("R", "Ω", "de la víctima a masa"), "m": ("M", "H", "inductancia mutua"), "acoplamiento.i": ("I", "A", "del que molesta"), "areas": ("Áreas del trenzado", "", "relativas, vuelta a vuelta", "list"), "la": ("L_A", "H", "por área unidad"),
@@ -102,10 +113,28 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "r0": ("R_0", "Ω", ""), "r1": ("R_1", "Ω", ""), "c1": ("C_1", "F", ""), "bateria-thevenin.perfil": ("I : segundos", "", "tramos", "pairs"), "e0": ("E°", "V", ""), "bateria-thevenin.e0": ("E°", "V", "para V_oc por Nernst"), "bateria-thevenin.n": ("n", "", "electrones"), "t": ("T", "=K", ""), "celdas": ("Celdas", "", "en serie"), "v_rc0": ("V_1 inicial", "V", ""),
     "nernst.n": ("n", "", "electrones"), "nernst.q": ("Q", "", "cociente de reacción, o las actividades"), "productos": ("Productos", "", "actividad : coeficiente", "pairs"), "reactivos": ("Reactivos", "", "actividad : coeficiente", "pairs"), "e0_catodo": ("E° del cátodo", "V", "de reducción"), "e0_anodo": ("E° del ánodo", "V", "de reducción"),
     "c_anodo": ("c del ánodo", "=mol/L", ""), "c_catodo": ("c del cátodo", "=mol/L", ""), "pila-concentracion.n": ("n", "", "electrones"), "v_anodo": ("Volumen del ánodo", "=L", "vacío: iguales, de 1 L"), "v_catodo": ("Volumen del cátodo", "=L", ""),
+    "cuk-sepic-real.topologia": ("Convertidor", "", "", "cuk:Ćuk", "sepic:SEPIC"), "cuk-sepic-real.vg": ("V_g", "V", "entrada"), "cuk-sepic-real.d": ("D", "", "ciclo de trabajo"),
+    "cuk-sepic-real.r_carga": ("R", "Ω", "carga"), "cuk-sepic-real.l1": ("L_1", "H", ""), "cuk-sepic-real.l2": ("L_2", "H", ""), "cuk-sepic-real.fs": ("f_s", "Hz", ""),
+    "cuk-sepic-real.rl1": ("R_L1", "Ω", "de L_1"), "cuk-sepic-real.rl2": ("R_L2", "Ω", "de L_2"), "cuk-sepic-real.ron": ("R_on", "Ω", "del interruptor"),
+    "cuk-sepic-real.vf": ("V_F", "V", "del diodo"),
+    "aislado-no-ideal.vo": ("V_o", "V", "salida"), "aislado-no-ideal.io": ("I_o", "A", ""), "aislado-no-ideal.ipk": ("I de pico", "A", "del primario"),
+    "aislado-no-ideal.l_lk": ("L_lk", "H", "de dispersión"), "aislado-no-ideal.fs": ("f_s", "Hz", ""), "aislado-no-ideal.n_rel": ("n", "", "N_p/N_s"),
+    "aislado-no-ideal.v_clamp": ("V_clamp", "V", "de la red RCD; más que n·V_o"), "aislado-no-ideal.r_pri_eq": ("R del primario", "Ω", "con el interruptor"),
+    "aislado-no-ideal.i_pri_rms": ("I eficaz", "A", "del primario"), "aislado-no-ideal.vf_sec": ("V_F", "V", "del diodo"),
+    "compensador-dcdc.fc": ("f_c", "Hz", "de cruce"), "compensador-dcdc.fase_planta_deg": ("Fase de la planta", "=°", "en f_c"),
+    "compensador-dcdc.ganancia_planta_db": ("Ganancia de la planta", "=dB", "en f_c"), "compensador-dcdc.margen_fase_obj_deg": ("Margen de fase", "=°", "el buscado"),
+    "compensador-dcdc.tipo": ("Tipo", "", "", "tipo2:II", "tipo3:III"), "compensador-dcdc.r1": ("R_1", "Ω", "de entrada"), "compensador-dcdc.duty_cmc": ("D", "", "si es control por corriente"),
+    "compensador-dcdc.pendiente_subida_m1": ("m_1", "=A/s", "subida de la corriente"), "compensador-dcdc.pendiente_bajada_m2": ("m_2", "=A/s", "bajada de la corriente"),
+    "compensador-dcdc.rampa_mc": ("m_c", "=A/s", "rampa que se suma"),
+    "balance-flujo.vin": ("V_in", "V", ""), "balance-flujo.d1": ("D_1", "", "de un interruptor"), "balance-flujo.d2": ("D_2", "", "del otro"), "balance-flujo.f": ("f", "Hz", ""),
+    "balance-flujo.n": ("N", "", "espiras de medio primario"), "balance-flujo.ae": ("A_e", "cm²", "del núcleo"), "balance-flujo.bsat": ("B_sat", "=T", ""),
+    "balance-flujo.ciclos": ("Ciclos", "", "que se simulan"), "balance-flujo.desbalance": ("Desbalance", "", "tensión del segundo semiciclo entre la del primero"),
+    "saturacion-suave.b_sat": ("B_sat", "=T", ""), "saturacion-suave.h0": ("H_0", "=A/m", "donde B es la mitad de B_sat"), "saturacion-suave.h": ("H", "=A/m", ""),
+    "saturacion-suave.l0": ("L_0", "H", "sin corriente"), "saturacion-suave.i_sat": ("I_sat", "A", "donde L baja a la cuarta parte"), "saturacion-suave.i_dc": ("I", "A", "de continua"),
 }
 
 RESULTS: dict[str, tuple[str, str, str]] = {
-    "D": ("D", "", "ciclo de trabajo"), "M": ("M", "", "V_o/V_g"), "Vo": ("V_o", "V", "en valor absoluto en los inversores"), "Io": ("I_o", "A", ""), "IL": ("⟨i_L⟩", "A", ""), "dIL": ("Δi_L", "A", "pico a pico"), "dVC": ("Δv_C", "V", "pico a pico"), "K": ("K", "", "2L/(R·T)"), "Kcrit": ("K límite", "", "por debajo, discontinua"),
+    "D": ("D", "", "ciclo de trabajo"), "M": ("M", "", "V_o/V_g"), "Vo": ("V_o", "V", "en valor absoluto en los inversores"), "Io": ("I_o", "A", ""), "IL": ("⟨i_L⟩", "A", ""), "dIL": ("Δi_L", "A", "pico a pico"), "dVC": ("Δv_C", "V", "pico a pico, por la carga que mueve"), "K_L2": ("K de L_2", "", "2·L_2/(R·T)"), "Kcrit_L2": ("K límite de L_2", "", ""), "modo_L1": ("Conducción de L_1", "", "CCM continua, DCM discontinua"), "modo_L2": ("Conducción de L_2", "", "CCM continua, DCM discontinua"), "N_min": ("N mínimo", "", "espiras"), "Bm_con_N_min": ("B_m con esas espiras", "T", ""), "dVC_esr": ("Δv por la ESR", "V", "pico a pico"), "dVC_total": ("Δv_o", "V", "la suma: cota alta, los dos picos no coinciden"), "K": ("K", "", "2L/(R·T)"), "Kcrit": ("K límite", "", "por debajo, discontinua"),
     "modo": ("Conducción", "", "CCM continua, DCM discontinua"), "D2": ("D_2", "", "parte del ciclo en que baja i_L"), "M_sim": ("M, simulada", "", "régimen periódico exacto"), "dIL_sim": ("Δi_L, simulado", "A", ""), "dVC_sim": ("Δv_C, simulado", "V", ""), "eta_formula": ("η", "%", "por la fórmula"), "eta_sim": ("η, simulado", "%", ""),
     "rizado_rel": ("Δi_L/2⟨i_L⟩", "", "más de 1: discontinua"), "m1": ("m_1", "=A/s", "al subir i_L"), "m2": ("m_2", "=A/s", "al bajar"), "Mc_min": ("Rampa mínima", "=A/s", "control por pico; solo si D > 0,5"), "L_min": ("L mínima", "H", "para ese rizado"), "C_min": ("C mínimo", "F", "para ese rizado"),
     "IC_rms_triangular": ("I eficaz de C", "A", "salida"), "IL_max": ("i_L máxima", "A", ""), "IL_min": ("i_L mínima", "A", ""), "IL2": ("⟨i_L2⟩", "A", ""), "dIL2": ("Δi_L2", "A", ""), "dVC1": ("Δv_C1", "V", ""), "VC1": ("V_C1", "V", ""),
@@ -120,7 +149,7 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "Vo1": ("V_o1", "V", "fundamental, de pico"), "spwm.THD": ("THD", "%", "con los armónicos hasta ese m"), "THD_exacta": ("THD completa", "%", "con todos"), "THD_filtrada": ("THD tras el filtro", "%", ""), "fc": ("f_c", "Hz", "del filtro"), "Vrms_total": ("V eficaz", "V", "con armónicos"), "fundamental_filtrada": ("V_o1 tras el filtro", "V", "de pico"),
     "spwm.armonicos": ("Armónicos", "", "los mayores"), "media": ("Media", "A", ""), "amplitud_n": ("Armónico", "A", "de pico"), "rms_n": ("Armónico, eficaz", "A", ""),
     "Q1": ("Q_1", "=var", "de la fundamental"), "S": ("S", "=VA", "aparente"), "potencia-armonicos.D": ("Distorsión", "=VA", "√(S² − P² − Q_1²)"), "THD_I": ("THD de I", "%", ""), "Irms": ("I eficaz", "A", ""), "I1": ("I_1", "A", "eficaz"), "fase1_grados": ("φ_1", "°", "retraso"), "C": ("C", "F", "para el fp buscado"), "PF_corregido": ("Factor de potencia corregido", "", ""), "Irms_corregida": ("I eficaz corregida", "A", ""),
-    "Vfase": ("V de fase", "V", ""), "Ifase": ("I de fase", "A", ""), "trifasica.Q": ("Q", "=var", ""), "V2": ("V_2", "V", ""), "Zvista": ("Z vista", "Ω", "desde el primario"),
+    "Vfase": ("V de fase", "V", ""), "Ifase": ("I de fase", "A", ""), "trifasica.Q": ("Q", "=var", ""), "V2": ("V_2", "V", ""), "trafo.I2": ("I_2", "A", "en el secundario"), "trafo.I1": ("I_1", "A", "en el primario"), "trafo.P": ("P", "W", "la que pasa"), "Zvista": ("Z vista", "Ω", "desde el primario"),
     "k_forma": ("Factor de forma", "", "V = k·f·N·A_e·B_m"), "error_4_44": ("Error de usar 4,44", "%", ""), "Vrms": ("V eficaz", "V", "que admite"), "N": ("N", "", "espiras"), "N_exacto": ("N sin redondear", "", ""), "N_entero": ("N", "", "espiras"), "B_real": ("B con esas espiras", "T", ""), "Lm_nucleo": ("L_m por el núcleo", "H", "A_L·N²"), "k_acoplo": ("k", "", "acoplo"), "Lm": ("L_m por los ensayos", "H", "magnetizante"), "Llk": ("L_lk", "H", "de dispersión"),
     "Pd": ("P disipada", "W", ""), "Pin": ("P de entrada", "W", ""), "Po": ("P de salida", "W", ""), "eta": ("η", "%", ""), "eta_ideal": ("η sin I_q", "%", "V_o/V_in"), "Tj": ("T_j", "°C", ""), "Io_max_termica": ("I_o máxima", "A", "por temperatura"), "dropout_ok": ("¿Le queda margen?", "", "V_in − V_o ≥ dropout"),
     "inductor.N": ("N", "", "espiras"), "N_ideal": ("N mínimo", "", "para no saturar"), "Bmax_diseno": ("B de diseño", "T", ""), "B_con_N": ("B con ese N", "T", "a la I de pico"), "lg": ("l_g", "m", "entrehierro"), "lg_aprox": ("l_g sin contar el núcleo", "m", ""), "energia": ("Energía", "J", "½·L·I²"), "AL": ("A_L", "H", "por vuelta²"), "R_total": ("ℛ total", "=1/H", ""), "R_nucleo": ("ℛ del núcleo", "=1/H", ""),
@@ -133,19 +162,34 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "R_placa": ("R de la placa", "K/W", "sin vías"), "R_via": ("R de una vía", "K/W", ""), "n_sin_placa_exacto": ("Vías, sin contar la placa", "", "sin redondear"), "n_sin_placa": ("Vías, sin contar la placa", "", ""), "n_con_placa_exacto": ("Vías, con la placa", "", "sin redondear"), "n_con_placa": ("Vías, con la placa", "", ""),
     "R": ("R(t)", "%", "probabilidad de seguir funcionando"), "MTBF": ("MTBF", "=h", ""), "lambda_equiv": ("λ del conjunto", "=1/h", ""), "AF": ("Aceleración", "", "horas de uso por hora de ensayo"),
     "suma_nocoherente": ("Suma", "dBµV", "sin relación de fase"), "suma_coherente": ("Suma coherente", "dBµV", "con esas fases"), "margen": ("Margen", "dB", "hasta el límite"), "dBuV_menos_dBm": ("dBµV − dBm", "dB", "en 50 Ω"), "A": ("A", "dB", "absorción"), "emc-db.R": ("R", "dB", "reflexión"), "B": ("B", "dB", "rebotes dentro"), "SE": ("SE", "dB", "A + R + B"), "SE_exacta": ("SE exacta", "dB", "por la transmisión de la lámina"),
-    "pendiente_dB_dec": ("Pendiente", "dB/déc", ""), "IL": ("⟨i_L⟩", "A", ""), "filtro-emi.IL": ("Pérdida de inserción", "dB", "a esa f"), "filtro-emi.fc": ("f_c", "Hz", "1/(2π√LC)"), "f_autoresonancia": ("Autorresonancias", "", "cada condensador"), "f_antiresonancia": ("Antirresonancia", "Hz", "entre los dos la Z sube"), "Zpico": ("Z ahí", "Ω", ""), "Z_barrido": ("|Z| del conjunto", "", ""),
+    "pendiente_dB_dec": ("Pendiente", "dB/déc", ""), "filtro-emi.IL": ("Pérdida de inserción", "dB", "a esa f"), "filtro-emi.fc": ("f_c", "Hz", "1/(2π√LC)"), "f_autoresonancia": ("Autorresonancias", "", "cada condensador"), "f_antiresonancia": ("Antirresonancia", "Hz", "entre los dos la Z sube"), "Zpico": ("Z ahí", "Ω", ""), "Z_barrido": ("|Z| del conjunto", "", ""),
     "L_cm": ("L de modo común", "H", "L(1 + k)"), "L_dm": ("L diferencial", "H", "L(1 − k), por devanado"), "L_dm_total": ("L diferencial total", "H", ""), "L_dispersion": ("L de dispersión", "H", ""), "L_magnetizante": ("L magnetizante", "H", ""), "C_cm": ("C de modo común", "F", ""), "C_dm": ("C diferencial", "F", ""), "fc_cm": ("f_c de modo común", "Hz", ""), "fc_dm": ("f_c diferencial", "Hz", ""), "IL_cm": ("Pérdida, modo común", "dB", "a esa f"), "IL_dm": ("Pérdida, diferencial", "dB", "a esa f"),
-    "Vn_cap": ("Ruido capacitivo", "V", ""), "fase_cap_grados": ("Fase", "°", "del ruido capacitivo"), "Vn_cap_baja_frecuencia": ("Capacitivo, fórmula corta", "V", "ω·R·C·V"), "corte_paso_alto_Hz": ("Frontera", "Hz", "por encima deja de crecer con f"), "Vn_ind": ("Ruido inductivo", "V", "ω·M·I"), "residuo_trenzado": ("Residuo del trenzado", "%", "de lo que habría sin trenzar"), "areas_netas": ("Área neta", "", ""), "M": ("M", "", "V_o/V_g"),
+    "Vn_cap": ("Ruido capacitivo", "V", ""), "fase_cap_grados": ("Fase", "°", "del ruido capacitivo"), "Vn_cap_baja_frecuencia": ("Capacitivo, fórmula corta", "V", "ω·R·C·V"), "corte_paso_alto_Hz": ("Frontera", "Hz", "por encima deja de crecer con f"), "Vn_ind": ("Ruido inductivo", "V", "ω·M·I"), "residuo_trenzado": ("Residuo del trenzado", "%", "de lo que habría sin trenzar"), "areas_netas": ("Área neta", "", ""),
     "bateria.k": ("k", "", "de Peukert"), "Cp": ("C_p", "", "I^k·t"), "t": ("Hasta vaciarla", "=h", ""), "autonomia": ("Autonomía", "=h", "hasta la DoD"), "capacidad_efectiva_Ah": ("Capacidad a esa I", "=Ah", ""), "SOC_final": ("SOC final", "%", ""), "carga_extraida_Ah": ("Carga sacada", "=Ah", ""), "Vterminal": ("V en bornes", "V", "al final"),
     "V_RC_final": ("V_1 final", "V", "en R_1‖C_1"), "Vterminal_final": ("V final", "V", "en bornes"), "Vterminal_min": ("V mínima", "V", "en bornes"), "tau": ("τ", "s", "R_1·C_1"), "tramos": ("Tramos", "", ""), "dt": ("Dura", "s", ""), "SOC": ("SOC", "%", "al acabar"), "V_RC": ("V_1", "V", ""), "V_inicio": ("V al empezar", "V", ""), "V_fin": ("V al acabar", "V", ""),
     "E": ("E", "V", "de la celda"), "E0_celda": ("E° de la celda", "V", ""), "nernst.Q": ("Q", "", "cociente de reacción"), "RT_nF": ("RT/nF", "V", ""), "pendiente_decada": ("Por década de Q", "V", ""), "dG": ("ΔG", "=J/mol", ""), "dG0": ("ΔG°", "=J/mol", ""), "nernst.K": ("K", "", "de equilibrio"),
     "E_inicial": ("E inicial", "V", ""), "E_equilibrio": ("E final", "V", "en el equilibrio"), "c_equilibrio": ("c final", "=mol/L", "en las dos"), "avance_mol": ("Avance", "=mol", ""), "carga_C": ("Carga que da", "=C", ""),
+    "cuk-sepic-real.modo": ("Modo", "", "continuo (CCM) o discontinuo (DCM)"), "cuk-sepic-real.k_e": ("K_e", "", "2·L_e/(R·T_s)"),
+    "cuk-sepic-real.k_crit": ("K crítico", "", "(1 − D)²: por debajo, DCM"), "cuk-sepic-real.m": ("|V_o|/V_g", "", ""), "cuk-sepic-real.vo": ("V_o", "V", ""), "cuk-sepic-real.eta": ("η", "%", ""),
+    "cuk-sepic-real.p_out": ("P de salida", "W", ""), "cuk-sepic-real.p_in": ("P de entrada", "W", ""), "cuk-sepic-real.p_perd": ("Pérdidas", "W", ""),
+    "aislado-no-ideal.e_lk": ("Energía de dispersión", "J", "por ciclo"), "aislado-no-ideal.p_clamp": ("P en la red", "W", ""), "aislado-no-ideal.r_clamp": ("R de la red", "Ω", ""),
+    "aislado-no-ideal.p_out": ("P de salida", "W", ""), "aislado-no-ideal.p_cond": ("P de conducción", "W", ""), "aislado-no-ideal.p_in": ("P de entrada", "W", ""),
+    "aislado-no-ideal.eta": ("η", "%", ""),
+    "compensador-dcdc.phi_boost_deg": ("Fase que añade", "°", ""), "compensador-dcdc.k_factor": ("K", "", ""), "compensador-dcdc.f_z": ("Cero", "Hz", ""), "compensador-dcdc.f_p": ("Polo", "Hz", ""),
+    "compensador-dcdc.r1": ("R_1", "Ω", ""), "compensador-dcdc.r2": ("R_2", "Ω", ""), "compensador-dcdc.r3": ("R_3", "Ω", ""), "compensador-dcdc.c1": ("C_1", "F", ""),
+    "compensador-dcdc.c2": ("C_2", "F", ""), "compensador-dcdc.c3": ("C_3", "F", ""), "compensador-dcdc.cmc_estable": ("¿Estable por corriente?", "", "sin oscilación subarmónica"),
+    "compensador-dcdc.rampa_min_a_s": ("Rampa mínima", "=A/s", ""),
+    "balance-flujo.dB_ciclo": ("Deriva por ciclo", "T", ""), "balance-flujo.dB_swing": ("Excursión", "T", "de un semiciclo"), "balance-flujo.deriva_total": ("Deriva al final", "T", ""),
+    "balance-flujo.Bmax_sim": ("|B| máximo", "T", ""), "balance-flujo.ciclos_a_bsat": ("B_sat / deriva", "", "ciclos, sin contar la excursión"), "balance-flujo.satura": ("¿Satura?", "", ""),
+    "balance-flujo.ciclo_satura": ("Satura en el ciclo", "", ""),
+    "saturacion-suave.b": ("B", "T", ""), "saturacion-suave.mu_diff": ("μ incremental", "=H/m", "dB/dH"), "saturacion-suave.mu_sec": ("B/H", "=H/m", ""),
+    "saturacion-suave.l_inc": ("L con esa I", "H", "L_0/(1 + I/I_sat)²"), "saturacion-suave.i_caida_30pct": ("I con L un 30 % menor", "A", ""),
 }
 
 TABLES: dict[str, tuple[tuple[str, str], ...]] = {
     "spwm.armonicos": (("n", ""), ("De pico", "V"), ("Respecto a V_o1", "%")), "filtro-emi.f_autoresonancia": (("Condensador", ""), ("f", "Hz")), "filtro-emi.Z_barrido": (("f", "Hz"), ("|Z|", "Ω")),
 }
 
-REPEATED = {"perdidas-magneticos.delta_um_a_1MHz", "perdidas-magneticos.capas", "emc-db.delta_um"}
+REPEATED = {"perdidas-magneticos.delta_um_a_1MHz", "perdidas-magneticos.capas", "emc-db.delta_um", "cuk-sepic-real.topologia", "cuk-sepic-real.vo_mag", "compensador-dcdc.tipo"}
 
 __all__ = ["EXAMPLES", "FIELDS", "GROUPS", "REPEATED", "RESULTS", "TABLES", "TITLES", "VARIANTS"]

@@ -12,7 +12,39 @@ from PySide6.QtWidgets import QApplication
 from academic_core import startup_profile as profile
 from academic_core.application import AcademicApp
 from academic_core.config import Settings
-from academic_core.ui.main_window import AcademicMainWindow
+
+
+def _open_window(core, new: bool):
+    """La ventana de siempre o, con ``--qml``, la interfaz nueva. ``None`` si la nueva no se puede abrir (ya avisado)."""
+    if not new:
+        from academic_core.ui.main_window import AcademicMainWindow
+        return AcademicMainWindow(core)
+    from academic_core.ui.qml_window import WindowError, open_window
+    try:
+        return open_window(core)
+    except WindowError as exc:
+        from PySide6.QtWidgets import QMessageBox
+
+        from academic_core import logging_config
+        logging_config.get_logger("academic_core.app").error("la interfaz nueva no se abre: %s", exc)
+        QMessageBox.critical(None, "AcademicCore", "No se ha podido abrir la interfaz nueva.\n\n"
+                             f"{exc}\n\nÁbrelo sin «--qml» para usar la ventana de siempre.")
+        return None
+
+
+def _restore(data) -> str | None:
+    """Hace la recuperación que quedó pedida en Ajustes. ``None`` si no se ha podido (ya avisado): con la mitad de los datos no se abre."""
+    from academic_core.application.restore import Restore
+    try:
+        return Restore(data).apply()
+    except OSError as exc:
+        from PySide6.QtWidgets import QMessageBox
+
+        from academic_core import logging_config
+        logging_config.get_logger("academic_core.app").error("no se puede recuperar la copia: %s", exc)
+        QMessageBox.critical(None, "AcademicCore", "No se ha podido terminar de recuperar la copia de seguridad.\n\n"
+                             "No se ha borrado nada. Cierra los programas que tengan abierta la carpeta de datos y vuelve a abrir AcademicCore.")
+        return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -56,9 +88,18 @@ def main(argv: list[str] | None = None) -> int:
     app.processEvents()
     profile.mark("splash")
     settings.ensure_dirs()
+    restored = _restore(settings.storage.location)          # antes de abrir la base de datos
+    if restored is None:
+        splash.close()
+        instance.release()
+        return 1
     core = AcademicApp(settings)
     profile.mark("facade")
-    win = AcademicMainWindow(core)
+    win = _open_window(core, "--qml" in argv)
+    if win is None:
+        splash.close()
+        instance.release()
+        return 1
     profile.mark("main_window")
     instance.activated.connect(lambda: windows.bring_to_front(win))
     if is_first_run(QSettings(ORG, APP)):
@@ -66,6 +107,9 @@ def main(argv: list[str] | None = None) -> int:
         profile.mark("first_run")
     win.show()
     splash.finish(win)
+    if restored:
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.information(win, "AcademicCore", f"Copia recuperada. Lo que había está en la carpeta «{restored}», dentro de la carpeta de datos.")
     profile.mark("ventana_visible")
     profile.report()
     code = app.exec()

@@ -132,6 +132,8 @@ def texto_autovalor(v) -> str:
         neg = (im < 0) if isinstance(im, Fraction) else isinstance(im, mx.Neg)
         mag = (-im if isinstance(im, Fraction) else im.arg) if neg else im
         mag_t = "" if mag == 1 else t(mag) + "·"
+        if not isinstance(mag, Fraction) and isinstance(mag, (mx.Add, mx.Sub, mx.Neg)):
+            mag_t = f"({t(mag)})·"                         # −½·∛a·√3 + ½·∛b·√3, todo por i: sin paréntesis se lee otro número
         pre = "" if re == 0 else f"{t(re)} "
         return f"{pre}{'−' if neg else ('+' if pre else '')}{' ' if pre else ''}{mag_t}i"
     return t(v)

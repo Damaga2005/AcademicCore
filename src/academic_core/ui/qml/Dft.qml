@@ -17,4 +17,5 @@ PageFlick {
     }
     DftInput { width: root.room }
     DftResult { visible: dft.view.ready; width: root.room }
+    MoreTools { width: root.room; area: "engineering/dft" }
 }

@@ -5,23 +5,29 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from academic_core.application import physics_catalog as K
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
+from academic_core.application.physics_networks import is_circuit
+from academic_core.application.statement_text import whole_amounts
+from academic_core.application.statement_where import elsewhere
+from academic_core.application.physics_asked_unit import asked_unit, in_unit
 from academic_core.application.physics_charts import Chart
-from academic_core.application.physics_terms import term, unit_text
+from academic_core.application.physics_terms import BY_TOPIC, term, unit_text
+from academic_core.application.statement_parts import Part, parts
 from academic_core.errors import UnsupportedError, ValidationError
 
 from .plot import Curva, Ejes, Marcador, limites_redondos
 from .qml_devices import _Saved
 from .qml_math import _dec, pieces, window
+from .qml_second_reading import SecondReading
 
 _RECENT = 6
 _START = ("calculadora_cinematica_mru_mrua_parabolico", "tiro_parabolico")
-_FROM = {"taken": "del enunciado", "sample": "del ejemplo", "yours": "", "sought": "hallado"}
+_FROM = {"taken": "del enunciado", "sample": "del ejemplo", "yours": "", "sought": "hallado", "assumed": "se supone"}
 
 
 def first_case(op: str) -> str:
@@ -63,8 +69,15 @@ class PhysicsBridge(_Saved):
         self._recent: list[dict] = []
         self._guesses: list[D.Reading] = []
         self._guess, self._typed = 0, ""
+        self._wired, self._other_lab = False, {}
+        self._unit = self._next_unit = ""                   # en la que se pide la respuesta, si se dice
+        self._parts: tuple[Part, ...] = ()                  # los apartados, si el enunciado los trae
+        self._part, self._parts_done = 0, set()
         self._place, self._search, self._tab = "desk", "", "steps"
         super().__init__(nav, parent)
+        self._second = SecondReading(nav.core, self)
+        self._second.proposed.connect(self._proposed)
+        self._second.chosen.connect(self._chosen)
 
     # -- lo que se guarda
     def _load(self, d: dict) -> None:
@@ -86,20 +99,23 @@ class PhysicsBridge(_Saved):
 
     def _put(self, found: P.Solved) -> None:
         self._found = found
-        new = {"op": found.op, "case": found.case, "entry": found.entry, "text": self._line(found), "result": "; ".join(f"{r.name} {P.with_unit(r.text, r.unit)}" for r in found.kpis[:2])}
+        new = {"op": found.op, "case": found.case, "entry": found.entry, "text": self._line(found), "result": "; ".join(f"{r.name} {in_unit(r, self._unit) or P.with_unit(r.text, r.unit)}" for r in found.kpis[:2])}
         self._recent = [new, *(r for r in self._recent if (r["op"], r["case"], r["entry"]) != (new["op"], new["case"], new["entry"]))][:_RECENT]
         self._save()
         self.solved.emit()
 
     @staticmethod
     def _line(s: P.Solved) -> str:
-        return ", ".join(f"{f['symbol'] or f['label']} = {P.with_unit(f['value'], f['unit'])}" for f in P.fields(s.op, s.entry, s.case) if f["kind"] == "num")
+        return ", ".join(f"{f['symbol'] or f['label']} = {P.with_unit(f['value'], f['unit'])}" for f in P.fields(s.op, s.entry, s.case) if f["kind"] == "num" and f["value"] != "")
 
-    def _set(self, op: str, case: str, entry: dict | None = None, origin: dict | None = None) -> None:
+    def _set(self, op: str, case: str, entry: dict | None = None, origin: dict | None = None, reading: bool = False) -> None:
         self._op, self._case = op, case or first_case(op)
         self._entry = P.datos(self._op, self._case) if entry is None else entry
-        self._texts, self._from = {}, origin or {}
+        self._texts, self._from, self._unit = {}, origin or {}, self._next_unit
+        self._next_unit = ""
         self._found, self._message, self._place = None, "", "desk"
+        if not reading:                                     # otro problema: lo que dijera la IA era del anterior
+            self._second.forget()
         self.asked.emit()
         self.wrote.emit()
         self.figured.emit()
@@ -180,7 +196,12 @@ class PhysicsBridge(_Saved):
 
     @Slot(str)
     def do(self, what: str) -> None:
-        """Un enlace: la operación, el caso y la entrada, en JSON."""
+        """Un enlace: la operación, el caso y la entrada, en JSON; o ``say|enunciado``, desde el buscador."""
+        if what.startswith("say|"):
+            self.detect(what[4:])
+            if self._guesses and not self._guesses[0].missing and not self._guesses[0].spare:
+                self.accept()
+            return
         op, case, entry = json.loads(what)
         if op in K.TITLES and self._knows(op, case):
             self.take(op, case, entry)
@@ -217,8 +238,37 @@ class PhysicsBridge(_Saved):
     # -- el enunciado
     @Slot(str)
     def detect(self, text: str) -> None:
-        self._typed, self._guess = text, 0
-        self._guesses = D.detect(text)
+        self._typed, self._parts, self._parts_done = text, parts(text), set()
+        self.part(0)
+
+    @Slot(int)
+    def part(self, i: int) -> None:
+        """Lee un apartado; sin apartados, el enunciado entero."""
+        self._part, self._guess = max(0, min(i, len(self._parts) - 1)), 0
+        self._guesses = D.detect(self._parts[self._part].text if self._parts else self._typed)
+        self._wired = is_circuit(self._typed) if not self._parts else False
+        self._other_lab = elsewhere(self._typed, "Física") if self._typed.strip() and not self._guesses and not self._wired and not self._parts else {}
+        self.guessed.emit()
+        first = self._guesses[0] if self._guesses else None
+        if first and (first.missing and not first.back or first.spare) or self._wired or self._other_lab or not self._typed.strip():
+            self._second.forget()                           # no hay nada que comparar, o es de otro laboratorio
+        else:
+            self._second.ask(self._parts[self._part].text if self._parts else self._typed, first)
+
+    @Property(QObject, constant=True)
+    def second(self) -> SecondReading:
+        return self._second
+
+    @Slot(object)
+    def _proposed(self, reading: D.Reading) -> None:
+        if not self._guesses:
+            self._guesses, self._guess = [reading], 0
+            self.guessed.emit()
+
+    @Slot(object)
+    def _chosen(self, reading: D.Reading) -> None:
+        self._typed = self._typed or self._second.text
+        self._guesses, self._guess = [reading, *self._guesses], 0
         self.guessed.emit()
 
     @Slot(int)
@@ -231,24 +281,33 @@ class PhysicsBridge(_Saved):
     def accept(self) -> None:
         if self._guesses:
             g = self._guesses[self._guess]
-            self._guesses, self._typed = [], ""
+            said, self._guesses = self._typed, []
+            if self._parts:                                 # el enunciado se queda, para seguir con los otros
+                self._parts_done.add(self._part)
+            else:
+                self._typed = ""
             self.guessed.emit()
-            self._set(g.op, g.case, g.entry, {t.path: "taken" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
+            self._next_unit = asked_unit(self._parts[self._part].text if self._parts else said)
+            self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said or t.text in whole_amounts(said) else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}), reading=True)
 
     @Slot()
     def forget(self) -> None:
-        self._guesses, self._typed = [], ""
+        self._second.forget()
+        self._guesses, self._typed, self._parts = [], "", ()
         self.guessed.emit()
 
     @staticmethod
     def _title(op: str, case: str) -> str:
         name = dict(P.casos(op)).get(case, "")
+        if op == BY_TOPIC and name:                         # el tema dice más que «fórmulas de un tema»
+            return name
         return f"{K.TITLES[op]}: {name[:1].lower() + name[1:]}" if name else K.TITLES[op]
 
     @Property("QVariant", notify=guessed)
     def guess(self) -> dict:
         g = self._guesses[self._guess] if self._guesses else None
-        out = {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "examples": list(D.EXAMPLES), "name": "", "why": "", "taken": [], "missing": [], "spare": "", "others": [], "answer": "", "since": "", "leans": ""}
+        out = {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g and self._part not in self._parts_done,
+               "parts": [{"i": i, "label": p.label, "text": p.asks, "on": i == self._part, "done": i in self._parts_done} for i, p in enumerate(self._parts)], "examples": list(D.EXAMPLES), "name": "", "why": "", "taken": [], "missing": [], "spare": "", "others": [], "answer": "", "since": "", "leans": "", "elsewhere": self._other_lab if self._typed.strip() and not g else {}, "circuit": self._wired and bool(self._typed.strip())}
         if g:
             rows = {f["path"]: f for f in P.fields(g.op, g.entry, g.case)}
 
@@ -285,8 +344,8 @@ class PhysicsBridge(_Saved):
                 if not groups or groups[-1]["path"] or groups[-1].get("parent") or groups[-1]["title"] != f["group"]:
                     groups.append({"title": f["group"], "unit": "", "path": "", "count": 0, "remove": -1, "fields": []})
                 groups[-1]["fields"].append(self._field(f) | {"remove": -1})
-        return {"op": self._op, "name": K.TITLES[self._op], "block": K.BLOCKS[K.block_of(self._op)], "case": self._case, "cases": [{"id": v, "text": n} for v, n in P.casos(self._op)], "groups": groups,
-                "sampled": any(v == "sample" for v in self._from.values())}
+        return {"op": self._op, "name": self._title(self._op, self._case) if self._op == BY_TOPIC else K.TITLES[self._op], "block": K.BLOCKS[K.block_of(self._op)], "case": self._case, "cases": [{"id": v, "text": n} for v, n in P.casos(self._op)], "groups": groups,
+                "sampled": any(v in ("sample", "assumed") for v in self._from.values()), "blanks": self._op == BY_TOPIC}
 
     def _field(self, f: dict) -> dict:
         return f | {"value": self._texts.get(f["path"], f["value"]), "from": self._from.get(f["path"].split(".")[0], ""), "note": _FROM.get(self._from.get(f["path"].split(".")[0], ""), "")}
@@ -311,7 +370,7 @@ class PhysicsBridge(_Saved):
         out = {"place": self._place, "ready": s is not None, "error": self._message, "working": self.busy, "tab": self._tab}
         if s is not None:
             tabs = [("steps", "Desarrollo"), ("all", "Magnitudes"), ("assume", "Hipótesis"), *([("plot", "Gráfica")] if s.graph else []), ("report", "Informe")]
-            out |= {"kpis": [{"name": r.name + (f" {r.symbol}" if r.symbol else ""), "value": P.with_unit(r.text, r.unit), "note": ""} for r in s.kpis], "main": [self._row(r) for r in s.rows if not r.given and r.value is None][:4] if len(s.kpis) < 2 else [],
+            out |= {"kpis": [{"name": r.name + (f" {r.symbol}" if r.symbol else ""), "value": in_unit(r, self._unit) or P.with_unit(r.text, r.unit), "note": P.with_unit(r.text, r.unit) if in_unit(r, self._unit) else ""} for r in s.kpis], "main": [self._row(r) for r in s.rows if not r.given and r.value is None][:4] if len(s.kpis) < 2 else [],
                     "rows": [self._row(r) for r in s.rows], "seal": s.seal, "warnings": list(s.warnings), "doubts": [h["text"] + (f": {h['said']}" if h["said"] else "") for h in s.hypotheses if h["level"] == "bad"], "hypotheses": list(s.hypotheses), "steps": list(s.steps), "report": P.report(s)}
             out["tab"] = self._tab if self._tab in dict(tabs) else "steps"
         return out | {"tabs": [{"id": i, "text": t} for i, t in tabs]}
@@ -367,7 +426,7 @@ class PhysicsBridge(_Saved):
     # -- el catálogo
     @Slot(str)
     def go(self, place: str) -> None:
-        self._place = place if place in ("desk", "all", "data", "drill") else "desk"
+        self._place = place if place in ("desk", "all", "data", "drill", "more") else "desk"
         self._search = ""
         self.listed.emit()
         self.changed.emit()

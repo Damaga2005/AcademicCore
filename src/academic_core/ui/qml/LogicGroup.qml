@@ -73,6 +73,7 @@ Column {
                 PickTable { id: table; objectName: "groupCycles"; width: parent.width; heads: root.v.heads ?? []; shares: heads.map((h, i) => i === 0 ? 6 : i <= heads.length - 1 - (root.v.signals ?? 0) ? 10 : 6); least: 52; rows: root.v.rows ?? []; now: root.v.row ?? -1; onChosen: i => logicgroup.look(i) }
             }
             Words { objectName: "groupEnd"; width: play.inside; color: Theme.ink; text: root.v.end ?? "" }
+            TakeAway { visible: root.v.ready && root.a.wrong === ""; source: "logicgroup"; width: parent.width }
         }
     }
     AcCard {

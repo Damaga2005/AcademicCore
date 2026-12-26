@@ -7,6 +7,7 @@ import math
 import re
 from typing import Any
 
+from academic_core.domain.circuits.physics import simbolos_nombres as simbolos
 from academic_core.domain.circuits.physics import unidades
 
 _EXPONENTES = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
@@ -30,6 +31,9 @@ def leer(unidad: str) -> tuple[tuple[int, ...], float] | None:
 
 def unidad_de(nombre: str, valor: float, valores: dict[str, Any], declaradas: dict[str, str]) -> str:
     """La unidad del resultado que corresponde a un paso; «» si no se sabe."""
+    enseñada = simbolos.unidad_propia(nombre)
+    if enseñada is not None:
+        return enseñada
     iguales = [k for k, v in valores.items() if k in declaradas and isinstance(v, (int, float))
                and not isinstance(v, bool) and math.isclose(v, valor, rel_tol=1e-9)]
     for clave in sorted(iguales, key=lambda k: k != nombre):

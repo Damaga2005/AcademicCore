@@ -219,7 +219,7 @@ def test_producto_con_a_nulo_no_sale_exacto():
 def test_cociente_coincide_con_errores_relativos():
     r = _calc(ERR, VARIANTES[ERR][1])
     assert r.valores["incertidumbre_absoluta"] == pytest.approx((0.1 / 10 + 0.2 / 4) * 2.5, rel=1e-12)
-    assert r.sello.verdict == "solo_numerico"
+    assert r.sello.verdict == "verificado"
 
 
 def test_suma_nula_sin_error_relativo():

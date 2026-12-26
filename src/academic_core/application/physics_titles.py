@@ -13,6 +13,7 @@ hodografa_trayectoria|Hodógrafa de una trayectoria
 cruce_rio_relativo|Cruzar un río con corriente
 calculadora_cinematica_general_3d|Cinemática en 3D
 calculadora_cinematica_mru_mrua_parabolico|MRU, MRUA, caída libre y tiro parabólico
+despeje_de_formulas|Fórmulas de un tema: da lo que sabes y halla lo demás
 calculadora_moviment_circular_mcu_mcua|Movimiento circular (MCU y MCUA)
 calculadora_fisica_relativista_especial|Relatividad especial: dilatación, contracción y energía
 leyes_newton|Segunda ley de Newton
@@ -68,6 +69,7 @@ cilindro_deslizamiento_a_rodadura|De deslizar a rodar
 oscilador_armonico_simple|Movimiento armónico simple
 oscilador_amortiguado|Oscilador amortiguado
 calculadora_ona_mecanica_corda|Onda en una cuerda
+ecuacion_de_onda|Ecuación de una onda, con su fase
 calculadora_ones_estacionaries_tubs|Ondas estacionarias en cuerdas y tubos
 ondas_dispersion_viga|Ondas de flexión en una viga
 oscilador_forzado_estacionario|Oscilador forzado y resonancia
@@ -135,6 +137,7 @@ calculadora_electrostatica_continua_simetries|Ley de Gauss: esfera, cilindro y p
 calculadora_potencial_camp_3d_poisson|Del potencial V(x, y, z) al campo y la carga
 canvi_base_cilindriques_esferiques|Cambiar un vector de coordenadas
 dipol_electric_eixos|Dipolo eléctrico
+cuerpos_en_el_plano|Cargas o masas en el plano: fuerza, trabajo y equilibrio
 potencial_sistema_carregues_puntuals|Campo y potencial de varias cargas
 multipolos_cargas_puntuales|Multipolos de un grupo de cargas
 singularidades_campos_electrostaticos|Campo cerca de una carga: punto o esfera

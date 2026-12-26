@@ -50,9 +50,11 @@ def test_integral_impropia_en_texto(texto, esperado):
 
 def test_impropia_sin_primitiva_da_numero_con_error():
     r = calc("integrar", "int(x/(exp(x)-1), x, 0, oo)")
-    assert abs(r.aproximado - math.pi ** 2 / 6) < 1e-9 and r.error_acotado is not None
+    assert abs(r.aproximado - math.pi ** 2 / 6) < 1e-9 and r.exacto == "converge y vale 1/6·π²"      # antes, solo el número con su error
     r = calc("integrar", "int(cos(x)/(1+x^2), x, 0, oo)")
     assert abs(r.aproximado - math.pi / (2 * math.e)) < 1e-8
+    r = calc("integrar", "int(x^2/(exp(x)-1), x, 0, oo)")                                                     # 2·ζ(3): esta sigue sin valor exacto
+    assert abs(r.aproximado - 2.4041138063191885) < 1e-9 and r.error_acotado is not None
 
 
 def test_integral_de_escalones_exacta():
@@ -89,7 +91,7 @@ def test_despejar_con_parametros():
     assert r.sello.verdict == "verificado" and len(r.exacto) == 2
     assert all("√" in s for s in r.exacto)            # antes: «(−b − 1)/(2a)»
     r = calc("resolver", {"ecuacion": "y=exp(2x)+1"})
-    assert r.exacto == ["x = 1/2·ln(y - 1)"]
+    assert r.exacto == ["x = ln(y - 1)/2"]
 
 
 def test_bonito_no_pierde_el_factor_de_menos_uno():
@@ -255,7 +257,7 @@ def test_limites_auditoria(expr, punto, lado, esperado):
              limites=C.Limites(timeout_segundos=40))
     assert r.sello.verdict == "verificado", (expr, r.exacto, r.sello)
     if esperado is None:                 # paramétrico: (aˣ − 1)/x
-        assert r.exacto == "a ≠ 1: ln(a); a = 1: 0"
+        assert r.exacto == "ln(a)"       # antes «a ≠ 1: ln(a); a = 1: 0»: lo mismo, porque ln(1) = 0
     elif isinstance(esperado, str):
         assert r.exacto == esperado
     else:

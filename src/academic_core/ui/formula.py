@@ -19,7 +19,7 @@ from academic_core.application.formula_symbols import BIG, BIN, CAPITAL, FENCE, 
 
 FAMILIES = ["Cambria", "STIX Two Text", "Latin Modern Roman", "Times New Roman", "Georgia", "DejaVu Serif"]
 _SPACE = {",": 0.17, ":": 0.22, ";": 0.28, " ": 0.25, "!": -0.1, "quad": 1.0, "qquad": 2.0}
-_TOKEN = re.compile(r"\\[A-Za-z]+|\\.|\d+(?:[.,]\d+)?|\s+|.", re.DOTALL)
+_TOKEN = re.compile(r"\\[A-Za-z]+|\\.|\d+(?:(?:[.,]|\{,\})\d+)?|\s+|.", re.DOTALL)
 _MOST = 4000                                                # caracteres: lo que cabe en un paso del motor
 
 
@@ -389,7 +389,7 @@ class _Reader:
             raise ValueError("fórmula sin acabar")
         if not t.startswith("\\"):
             if t[0].isdigit():
-                return _text(t.replace(".", ","), px)
+                return _text(t.replace("{,}", ",").replace(".", ","), px)
             if t in "+-−*/":
                 return _text({"-": "−", "*": "·"}.get(t, t), px, kind="ord" if t == "/" else "bin")
             if t in "=<>≤≥≈→∈≠":
@@ -520,7 +520,7 @@ _EXP = re.compile(r"\\exp\\left\(((?:(?!\\left|\\right|\\frac)[^()]){1,30})\\rig
 
 def layout(source: str, px: float, room: float = 0.0) -> Layout:
     """La fórmula colocada. Si no cabe en ``room`` se parte antes de un «=» o un signo de sumar; ``ValueError`` si no se entiende."""
-    items = _Reader(_EXP.sub(r"\\mathrm{e}^{\1}", source)).row(px, "")
+    items = _Reader(_EXP.sub(lambda m: r"\mathrm{e}" if m[1].strip() == "1" else rf"\mathrm{{e}}^{{{m[1]}}}", source)).row(px, "")
     if not items:
         raise ValueError("fórmula vacía")
     while items[0].kind == "space" and len(items) > 1:

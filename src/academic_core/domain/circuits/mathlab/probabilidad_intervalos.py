@@ -38,6 +38,8 @@ class Intervalo:
     def texto(self, v: str = "X") -> str:
         if self.lo is not None and self.hi is not None and self.lo == self.hi:
             return f"{v} = {_fmt(self.lo)}"
+        if self.lo is not None and self.hi is None:
+            return f"{v} {'≥' if self.lo_cerrado else '>'} {_fmt(self.lo)}"
         partes = []
         if self.lo is not None:
             partes.append(f"{_fmt(self.lo)} {'≤' if self.lo_cerrado else '<'} ")
@@ -71,6 +73,10 @@ def lee_suceso(texto: str) -> tuple[Intervalo, Intervalo | None]:
         t = t.replace(a, b)
     if t[:2].upper() == "P(" and t.endswith(")"):
         t = t[2:-1]
+    import re
+
+    if m := re.fullmatch(r"\|([A-Za-z])\|(<|≤)([^<>≤≥=|]+)", t):       # |X| < a es −a < X < a
+        t = f"{str(-fraccion(m[3], 'el extremo'))}{m[2]}{m[1]}{m[2]}{m[3]}"
     if "|" in t:
         a, b = t.split("|", 1)
         return _un_suceso(a), _un_suceso(b)
@@ -198,7 +204,8 @@ def F_por_cuadratura(d: Distribucion, x: float) -> float:
     if x >= hi:
         return 1.0
     if math.isfinite(lo):
-        return tanh_sinh(d.densidad, lo, x)
+        cortes = [lo, *(c for c in d.extra.get("quiebros", ()) if lo < c < x), x]      # donde la densidad tiene un pico, se parte
+        return sum(tanh_sinh(d.densidad, a, b) for a, b in zip(cortes, cortes[1:]))
     # simétricas respecto de su centro (normal, t, Laplace): ½ ± ∫ desde el centro
     centro = float(d.parametros.get("μ", 0)) if d.nombre in ("normal", "Laplace") else 0.0
     if x >= centro:
@@ -229,6 +236,16 @@ def momentos_numericos(d: Distribucion) -> tuple[float, float] | None:
         m = s1 / s0
         return m, s2 / s0 - m * m
     lo, hi = d.soporte
+    if "en_logaritmo" in d.extra:                            # colas largas: x = e^y, desde el centro hacia los dos lados
+        c, ancho, log_f = d.extra["en_logaritmo"]
+        abajo = lo <= 0                                      # con un mínimo positivo no hay nada a la izquierda del centro
+        m, m2 = (ancho * (integral_a_infinito(lambda t, k=k: math.exp((k + 1) * (c + ancho * t) + log_f(c + ancho * t)), 0)
+                          + (integral_a_infinito(lambda t, k=k: math.exp((k + 1) * (c - ancho * t) + log_f(c - ancho * t)), 0) if abajo else 0.0)) for k in (1, 2))
+        return m, m2 - m * m
+    if d.extra.get("quiebros"):
+        cortes = [lo, *(c for c in d.extra["quiebros"] if lo < c < hi), hi]
+        m, m2 = (sum(tanh_sinh(lambda x, k=k: x ** k * d.densidad(x), a, b) for a, b in zip(cortes, cortes[1:])) for k in (1, 2))
+        return m, m2 - m * m
     if math.isfinite(lo) and math.isfinite(hi):
         m = tanh_sinh(lambda x: x * d.densidad(x), lo, hi)
         m2 = tanh_sinh(lambda x: x * x * d.densidad(x), lo, hi)

@@ -11,7 +11,7 @@ import re
 from decimal import Decimal
 from pathlib import Path
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog
 
@@ -22,10 +22,13 @@ from academic_core.application import circuit_sketch as K
 from academic_core.application.circuit_autolayout import draw
 from academic_core.application.circuit_scene import G, scene, svg
 from academic_core.application.circuit_values import fields, kind_name, new_tail, set_model
+from academic_core.application.statement_where import elsewhere
 from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
 
+from .save_file import save
 from . import state_store, theme
 from .plot import Cursor, Curva, Ejes
+from .qml_second_reading import ToolReader
 from .qml_subjects import DataBridge
 
 DRAFT_KEY = "circuits/draft"
@@ -38,13 +41,13 @@ MORE = (("QP", "Transistor PNP"), ("M", "MOSFET de canal N"), ("MP", "MOSFET de 
         ("H", "Fuente de tensión controlada por corriente (H)"), ("F", "Fuente de corriente controlada por corriente (F)"))
 _SKETCH_TOOL = {"GS": "G"}              # «G» en la barra es la masa; en la netlist, la fuente controlada
 HELP = {"sel": "Pulsa un nodo o un componente para calcular en ese punto; Mayús + clic en un segundo nodo para medir entre dos. "
-               "Arrastra una pieza para moverla.",
+               "Arrastra una pieza para moverla. Con el teclado: flechas para señalar e Intro para pulsar.",
         "W": "Cable: clic en el inicio y clic en el final (hace la esquina solo).",
         "X": "Borrar: pulsa un componente, un tramo de cable, una masa o un nombre.",
         "G": "Masa: pulsa el punto que es el nodo 0.", "N": "Escribe el nombre y pulsa el cable o el pin del nodo.",
         "Q": "Pulsa donde va la base.", "QP": "Pulsa donde va la base.", "M": "Pulsa donde va la puerta.",
         "MP": "Pulsa donde va la puerta.", "OA": "Pulsa donde va la entrada −.",
-        "": "Componente: clic en un extremo y clic en el otro (horizontal o vertical). Esc para soltar la herramienta."}
+        "": "Componente: clic en un extremo y clic en el otro (horizontal o vertical). Con el teclado: flechas e Intro. Esc para soltar la herramienta."}
 STATEMENT = ("En el circuito de la figura, V1 = 12 V, R1 = 2 kΩ, R2 = 4 kΩ y R3 = 1 kΩ. Calcula la corriente por R3 y la tensión V_b.",
              "V1 a 0\nR1 a b\nR2 b 0\nR3 b 0")
 EXPORTS = (("spice", "Netlist SPICE (.cir)", "cir"), ("svg", "Dibujo (.svg)", "svg"), ("latex", "LaTeX, CircuiTikZ (.tex)", "tex"),
@@ -73,6 +76,8 @@ class BenchBridge(DataBridge):
     def __init__(self, nav, parent=None) -> None:
         super().__init__(nav.core, parent)
         self.nav = nav
+        self._second = ToolReader(nav.core, self)
+        self._second.opened.connect(nav.go)
         self.text, self.sketch, self.problem = "", None, ""
         self.asks: list[str] = []
         self._undo: list[tuple] = []
@@ -89,10 +94,14 @@ class BenchBridge(DataBridge):
         self._tries: dict[str, dict] = {}
         self._at = 0
         self._comparison, self._spread, self._percent = [], {}, "5"
-        self._statement = {"text": STATEMENT[0], "wiring": STATEMENT[1], "read": [], "netlist": "", "error": ""}
+        self._statement = {"text": STATEMENT[0], "wiring": STATEMENT[1], "read": [], "netlist": "", "error": "", "elsewhere": {}}
         style = state_store.schematic_style()
         self._style = style if style in ("iec", "ansi") else "ansi"
         self._begin()
+
+    @Property(QObject, constant=True)
+    def second(self) -> ToolReader:
+        return self._second
 
     # -- estado ---------------------------------------------------------------------------------
     def _begin(self) -> None:
@@ -236,12 +245,14 @@ class BenchBridge(DataBridge):
     @Slot(str)
     def do(self, what: str) -> None:
         """Lo que piden la paleta, un proyecto o un enlace: ``blank``, ``example|rc``, ``open|proyecto|circuito`` o
-        ``netlist|pedido|texto`` (un fallo del cuaderno)."""
+        ``netlist|pedido|texto`` (un fallo del cuaderno); o ``say|enunciado``, desde el buscador."""
         kind, _bar, rest = what.partition("|")
         if kind == "blank":
             self.blank()
         elif kind == "example" and rest in X.TITLES:
             self.example(rest)
+        elif kind == "say":
+            self.interpret(rest, "")
         elif kind == "open":
             project, _bar, name = rest.partition("|")
             self.openSaved(project, name)
@@ -250,7 +261,7 @@ class BenchBridge(DataBridge):
             self._reset()
 
             def go() -> None:
-                self.text, self.sketch, self.asks, self._example, self._saved = text, F.sketch_of(text), [ask] if ask else [], "", ("", "")
+                self.text, self.sketch, self.asks, self._example, self._saved = text, F.sketch_of(text), D.split(ask), "", ("", "")
             self._edit(go)
 
     # -- lo que se ve ---------------------------------------------------------------------------
@@ -793,13 +804,20 @@ class BenchBridge(DataBridge):
 
     @Slot(str, str)
     def interpret(self, text: str, wiring: str) -> None:
-        self._statement = {"text": text, "wiring": wiring, "read": [], "netlist": "", "error": ""}
+        if wiring.strip() == STATEMENT[1] and text.strip() != STATEMENT[0]:       # las conexiones del ejemplo no son las de otro enunciado
+            wiring = ""
+        self._statement = {"text": text, "wiring": wiring, "read": [], "netlist": "", "error": "", "elsewhere": {}}
         try:
             found = D.from_statement(text, wiring)
         except Exception as exc:  # noqa: BLE001 — frontera: se enseña lo que no se ha entendido
-            self._statement["error"] = D.pretty(str(exc))
+            self._statement |= {"error": D.pretty(str(exc)), "elsewhere": (place := elsewhere(text, "Circuitos"))}
+            if place or wiring.strip():
+                self._second.forget()
+            else:
+                self._second.ask(text)
             self.changed.emit()
             return
+        self._second.forget()
         self._statement |= {"read": found["read"], "netlist": found["text"]}
 
         def go() -> None:
@@ -870,7 +888,7 @@ class BenchBridge(DataBridge):
             return
         path, _filter = QFileDialog.getSaveFileName(None, title, f"{self._saved[1] or 'circuito'}.{end}")
         if path:
-            self._try(lambda: Path(path).write_text(text, encoding="utf-8"), "Exportado")
+            self._try(lambda: save(path, text), "Exportado")
 
     @Slot()
     def copyText(self) -> None:  # noqa: N802

@@ -30,18 +30,21 @@ def proceso_wiener(e: dict, trace: Trace | None = None, semilla: int = 20261007)
     trace = trace if trace is not None else Trace()
     consulta = str(e.get("consulta", "momentos")).lower()
     trace.hipotesis("wiener.definicion", "W(0) = 0, trayectorias continuas e incrementos independientes "
-                                         "estacionarios gaussianos W(t) − W(s) ~ N(0, t − s)", "se asume")
+                                         "estacionarios gaussianos W(t) − W(s) ~ N(0, σ²·(t − s))", "se asume")
     if consulta in ("momentos", "covarianza", "autocorrelacion"):
         t1 = float(P.fraccion(e.get("t1", e.get("t", 1)), "t1"))
         t2 = float(P.fraccion(e.get("t2", t1), "t2"))
         if t1 < 0 or t2 < 0:
             raise _error("BAD_INPUT", "los instantes temporales deben ser ≥ 0")
-        cov = min(t1, t2)
-        var1, var2 = t1, t2
-        rho = math.sqrt(cov / max(t1, t2)) if max(t1, t2) > 0 else 1.0
-        trace.metodo("wiener.covarianza", f"C_W({t1}, {t2}) = mín({t1}, {t2}) = {cov:.6g}",
+        s2 = float(P.fraccion(e.get("sigma2", 1), "σ²"))
+        if s2 <= 0:
+            raise _error("BAD_INPUT", "σ² > 0")
+        cov = s2 * min(t1, t2)
+        var1, var2 = s2 * t1, s2 * t2
+        rho = math.sqrt(min(t1, t2) / max(t1, t2)) if max(t1, t2) > 0 else 1.0
+        trace.metodo("wiener.covarianza", f"C_W({t1}, {t2}) = " + ("" if s2 == 1 else f"{s2:.6g}·") + f"mín({t1}, {t2}) = {cov:.6g}",
                      why="por incrementos independientes: Cov(W(t₁), W(t₂)) = Var(W(mín(t₁, t₂)))")
-        trace.regla("wiener.correlacion", f"ρ_W({t1}, {t2}) = mín/√(t₁t₂) = √({cov}/{max(t1, t2)}) = {rho:.6g}")
+        trace.regla("wiener.correlacion", f"ρ_W({t1}, {t2}) = mín/√(t₁t₂) = √({min(t1, t2)}/{max(t1, t2)}) = {rho:.6g}")
         # segundo camino: simulación sembrada discretizada de Wiener
         g = Generador(semilla)
         n_sim = 8000
@@ -49,12 +52,12 @@ def proceso_wiener(e: dict, trace: Trace | None = None, semilla: int = 20261007)
         tM = max(t1, t2)
         s_cov = 0.0
         for _ in range(n_sim):
-            w_min = math.sqrt(tm) * P.normal_std(g) if tm > 0 else 0.0
-            inc = math.sqrt(tM - tm) * P.normal_std(g) if tM > tm else 0.0
+            w_min = math.sqrt(s2 * tm) * P.normal_std(g) if tm > 0 else 0.0
+            inc = math.sqrt(s2 * (tM - tm)) * P.normal_std(g) if tM > tm else 0.0
             w_max = w_min + inc
             s_cov += w_min * w_max
         cov_sim = s_cov / n_sim
-        if abs(cov_sim - cov) > 0.15 * max(1.0, cov):
+        if abs(cov_sim - cov) > 0.15 * s2 * max(1.0, cov / s2):
             raise _error("DISCREPANT", f"simulación C_W ≈ {cov_sim:.4g} frente a analítico {cov:.4g}")
         trace.verificacion("wiener.simulacion", f"simulación sembrada ({n_sim} trayectorias): C_W ≈ {cov_sim:.5g}")
         return {"media": 0.0, "cov": cov, "R": cov, "rho": rho, "var1": var1, "var2": var2, "cov_sim": cov_sim}
@@ -103,9 +106,9 @@ def proceso_telegrafo(e: dict, trace: Trace | None = None, semilla: int = 202610
 
     trace = trace if trace is not None else Trace()
     lam = float(P._positivo(e.get("lambda", e.get("λ")), "λ"))
-    tipo = str(e.get("tipo", "aleatorio")).lower()
+    tipo = str(e.get("variante", e.get("tipo", "aleatorio"))).lower()
     t1 = float(P.fraccion(e.get("t1", e.get("t", 1)), "t1"))
-    t2 = float(P.fraccion(e.get("t2", t1), "t2"))
+    t2 = float(P.fraccion(e["t2"], "t2")) if e.get("t2") is not None else t1 + abs(float(P.fraccion(e.get("tau", 0), "τ")))
     dt = abs(t1 - t2)
     trace.hipotesis("telegrafo.poisson", f"conmutaciones gobernadas por un proceso de Poisson a tasa λ = {lam}",
                     "se asume")
@@ -170,7 +173,7 @@ def media_movil_discreta(e: dict, trace: Trace | None = None) -> dict:
     Y_n = Σ_{k=0}^M a_k X_{n-k}, con X_n ruido blanco (E[X] = 0, R_X(k) = σ² δ(k)).
     """
     trace = trace if trace is not None else Trace()
-    coefs = [float(P.fraccion(c, "coeficiente")) for c in e.get("coeficientes", ["1/2", "1/2"])]
+    coefs = [float(P.fraccion(c, "coeficiente")) for c in e.get("coeficientes", e.get("h", ["1/2", "1/2"]))]
     sigma2 = float(P.fraccion(e.get("sigma2", e.get("var_x", 1)), "σ²"))
     M = len(coefs) - 1
     # Autocorrelación R_Y(k) = σ² Σ_i a_i a_{i+k}

@@ -10,6 +10,7 @@ import math
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.mathlab.contrato import Serie
+from academic_core.domain.circuits.physics.ecuacion_de_onda import con_un_punto
 
 _N = 241
 
@@ -104,6 +105,16 @@ def _harmonic(e: dict, v: dict) -> Chart | None:
         lo = lam * math.floor(x0 / lam)
         return Chart((_curve("Onda", lambda x: A * wave(way * k * x + ph), _run(lo, lo + 2 * lam, 401)),), "x (m)", "y (m)", "La forma de la onda en el instante pedido: dos longitudes de onda.", ((x0, y0, "en x"),))
     return None
+
+
+@_draws("ecuacion_de_onda")
+def _wave_from_a_point(e: dict, v: dict) -> Chart | None:
+    e = con_un_punto(e)
+    lam, x0, w = v["longitud_onda_m"], e["x0_m"], v["frecuencia_angular_omega_rad_s"]
+    way = -1.0 if e["sentido"] == "+x" else 1.0
+    lo = lam * math.floor(x0 / lam)
+    fn = lambda x: v["amplitud_m"] * math.sin(w * e["t0_s"] + way * v["numero_onda_k_rad_m"] * x + v["fase_inicial_rad"])  # noqa: E731
+    return Chart((_curve("Onda", fn, _run(lo, lo + 2 * lam, 401)),), "x (m)", "y (m)", "La forma de la onda en el instante del dato: dos longitudes de onda.", ((x0, e["elongacion_0_m"], "dato"),))
 
 
 @_draws("oscilador_amortiguado")

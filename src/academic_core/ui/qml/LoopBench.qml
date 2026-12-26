@@ -70,6 +70,7 @@ AcCard {
             WarnNote { objectName: "loopError"; visible: root.v.error !== ""; text: root.v.error }
             AcText { objectName: "loopWait"; visible: !root.v.ready && root.v.error === ""; text: "Estudiando el lazo…"; font.pixelSize: 13; color: Theme.secondary }
             Repeater { model: root.v.formulas; MonoText { required property var modelData; objectName: "loopFormula"; width: parent.width; wrapMode: Text.Wrap; text: modelData.name + " = " + modelData.text } }
+            NoteButton { visible: root.v.ready && root.v.error === ""; source: "loop" }
             SimKpis { objectName: "loopKpis"; visible: root.v.ready; width: parent.width; rows: root.v.kpi }
             Repeater { model: root.v.notes; WarnNote { required property string modelData; objectName: "loopNote"; text: modelData } }
             PickStrip { visible: root.v.ready; bar.small: true; bar.objectName: "loopPlots"; rows: root.v.plots; now: root.v.plot; onChosen: id => loop.show(id) }

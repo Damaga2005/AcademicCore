@@ -71,7 +71,7 @@ Popup {
             objectName: "paletteList"
             x: 6
             width: parent.width - 12
-            height: Math.min(contentHeight, root.parent ? root.parent.height * 0.58 : 500)
+            height: Math.min(contentHeight + topMargin + bottomMargin, root.parent ? root.parent.height * 0.58 : 500)
             visible: count > 0
             topMargin: 6; bottomMargin: 6
             clip: true

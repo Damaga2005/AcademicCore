@@ -171,15 +171,21 @@ def verifica(c: Caracteristicas, var: str = "x") -> V.Seal:
     read like one. And the samples it skips are counted, because a check that
     quietly tested nothing has not verified anything either.
     """
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
+
     fallos: list[str] = []
     probados = 0
     saltados = 0
     expresion = c.expresion
 
     if c.periodo is not None:
-        periodo = _coordenada(D.Punto(c.periodo, es_pi=True))
+        periodo = _coordenada(D.Punto(c.periodo, es_pi=c.en_pi))
         for x in _rejilla(-4 * periodo, 4 * periodo, MUESTRAS_DE_VERIFICACION):
             a, b = _valor(expresion, var, x), _valor(expresion, var, x + periodo)
+            cerca = _valor(expresion, var, x + 1e-9 * periodo)
+            if a is not None and (cerca is None or abs(cerca - a) > 1e-6 * max(1.0, abs(a))):
+                saltados += 1
+                continue                                      # junto a un salto o un pozo (ln(sen x) en 8π) el redondeo de x decide el valor
             # Samples next to a pole are skipped: there the function is enormous
             # and its value one period later is enormous by a different amount,
             # so «no coinciden» says nothing about the period. Counting them
@@ -190,12 +196,14 @@ def verifica(c: Caracteristicas, var: str = "x") -> V.Seal:
             probados += 1
             if abs(a - b) > 1e-6 * max(1.0, abs(a)):
                 fallos.append(
-                    f"el periodo declarado {c.periodo}·π no lo es: en {x:.6g} "
+                    f"el periodo declarado {c.periodo}{'·π' if c.en_pi else ''} no lo es: en {x:.6g} "
                     f"la función vale {a:.9g} y un periodo después {b:.9g}")
                 break
 
     for cero in c.ceros:
         probados += 1
+        if EG._es_cero_exacto(mx.substitute(expresion, var, cero.expr())):       # √(sen π) da 10⁻⁸ con decimales
+            continue
         valor = _valor(expresion, var, _coordenada(cero))
         if valor is None:
             # Undefined where a zero was declared. For 0 of sin(x)/x that is the

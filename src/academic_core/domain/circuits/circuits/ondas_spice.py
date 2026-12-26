@@ -60,6 +60,17 @@ def onda(texto: str, unidad: str, tstop: Decimal, paso: Decimal, signo: int = 1)
     return {"type": "pwl", "points": tuple((n[k], q(n[k + 1])) for k in range(0, len(n), 2))}
 
 
+def en_cero(texto: str) -> Decimal:
+    """Lo que vale la onda en t = 0: la continua de una fuente que solo lleva la onda, como en ngspice."""
+    from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sin, make_context
+    d = onda(texto, "V", Decimal(1), Decimal(1))
+    if d["type"] == "dsine" and d["phase"]:
+        ctx = make_context()
+        return ctx.add(d["vo"].value, ctx.multiply(d["va"].value, decimal_sin(ctx.divide(
+            ctx.multiply(d["phase"], decimal_pi(ctx)), Decimal(180)), ctx)))
+    return d["points"][0][1].value if d["type"] == "pwl" else d[{"pulse": "v1", "exp": "v1"}.get(d["type"], "vo")].value
+
+
 def con_ondas(circuito: Circuit, tstop, paso=None) -> Circuit:
     """Copia del circuito con cada forma de onda escrita lista para ``corre("TRAN")``."""
     tstop = Decimal(str(tstop))
@@ -95,4 +106,4 @@ def sin_ondas(circuito: Circuit) -> Circuit:
     return out
 
 
-__all__ = ["con_ondas", "onda", "sin_ondas"]
+__all__ = ["con_ondas", "en_cero", "onda", "sin_ondas"]

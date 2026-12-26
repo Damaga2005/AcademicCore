@@ -40,6 +40,7 @@ AcCard {
         ToggleChip { objectName: "mathWhole"; text: "Todos seguidos"; on: root.s.whole; topPadding: 4; bottomPadding: 4; onClicked: { play.stop(); maths.whole(!root.s.whole) } }
         ToggleChip { objectName: "mathDiscover"; text: "Ir descubriendo"; on: root.s.discover; topPadding: 4; bottomPadding: 4; onClicked: { play.stop(); maths.discover(!root.s.discover) } }
         AcButton { id: copy; property bool done: false; objectName: "mathCopySteps"; small: true; text: done ? "Copiados" : "Copiar los pasos"; onClicked: { done = maths.copySteps(); wait.restart() } Timer { id: wait; interval: 1600; onTriggered: copy.done = false } }
+        FilmButton { key: "film:maths"; source: "maths"; bridge: films }
     }
     Column {
         visible: root.s.whole

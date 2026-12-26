@@ -35,11 +35,13 @@ PageFlick {
             AcText { Layout.fillWidth: true; text: "Proyectos"; font.pixelSize: 26; font.weight: Font.Bold; Accessible.role: Accessible.Heading; Accessible.name: text }
             AcText { Layout.fillWidth: true; Layout.maximumWidth: 720; text: "Lo que haces en los laboratorios, junto: circuitos con su historial de versiones, sesiones de medida, cuadernos del tutor, ejercicios corregidos e informes."; color: Theme.secondary; wrapMode: Text.WordWrap }
         }
-        Row {
+        Flow {
+            Layout.preferredWidth: toReports.width + 8 + toNew.width
+            Layout.maximumWidth: root.width
             Layout.alignment: root.wide ? Qt.AlignRight | Qt.AlignBottom : Qt.AlignLeft
             spacing: 8
-            AcButton { objectName: "reports"; text: "Informes y exportación"; onClicked: nav.go("reports") }
-            AcButton { objectName: "newProject"; text: "+ Nuevo proyecto"; kind: "primary"; enabled: board.subjects.length > 0; onClicked: root.start() }
+            AcButton { id: toReports; objectName: "reports"; text: "Informes y exportación"; onClicked: nav.go("reports") }
+            AcButton { id: toNew; objectName: "newProject"; text: "+ Nuevo proyecto"; kind: "primary"; enabled: board.subjects.length > 0; onClicked: root.start() }
         }
     }
     Item { width: 1; height: 18 }
@@ -95,7 +97,7 @@ PageFlick {
     }
     Item { visible: board.total > 0; width: 1; height: 18 }
 
-    AcSegmented { objectName: "stateFilter"; visible: board.total > 0; controlled: true; small: root.width < 460; model: ["Todos", "En curso", "Planificados", "Calificados"]; currentIndex: board.filter; onPicked: index => board.setFilter(index) }
+    AcSegmented { objectName: "stateFilter"; room: root.width; visible: board.total > 0; controlled: true; small: root.width < 460; model: ["Todos", "En curso", "Planificados", "Calificados"]; currentIndex: board.filter; onPicked: index => board.setFilter(index) }
     Item { visible: board.total > 0; width: 1; height: 14 }
 
     AcCard {

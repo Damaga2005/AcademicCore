@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 
+from academic_core.domain.circuits.physics.ecuacion_de_onda import con_un_punto
 from academic_core.domain.circuits.physics.esquemas_lienzo import (
     AZUL, GRIS, MORADO, NARANJA, NEGRO, ROJO, VERDE, Ejes, Esquema, Lienzo, numero)
 
@@ -67,6 +68,29 @@ def amortiguado(entrada, v) -> Esquema | None:
     lienzo.texto(600, 390, f"t (s), hasta {numero(fin)}", GRIS, 12, "end")
     return lienzo.esquema("Oscilador amortiguado", f"Régimen {v['regimen']} con constante de tiempo "
                           f"{numero(tau, 's')}.", "Se suelta desde el reposo en x = 1 (amplitud relativa).")
+
+
+def onda_viajera(entrada, v) -> Esquema:
+    entrada = con_un_punto(entrada)
+    A, lam, k = v["amplitud_m"], v["longitud_onda_m"], v["numero_onda_k_rad_m"]
+    lado = -1.0 if entrada["sentido"] == "+x" else 1.0
+    x0, t0 = entrada["x0_m"], entrada["t0_s"]
+    inicio = lam * math.floor(x0 / lam)
+    fase = v["frecuencia_angular_omega_rad_s"] * t0 + v["fase_inicial_rad"]
+    lienzo, ejes = Lienzo(), Ejes(inicio, inicio + 2 * lam, -1.4 * A, 1.4 * A, (60, 60, 600, 360))
+    lienzo.linea(ejes.x(inicio), ejes.y(0), ejes.x(inicio + 2 * lam), ejes.y(0), GRIS)
+    lienzo.curva([ejes.p(x, A * math.sin(fase + lado * k * x)) for x in (inicio + 2 * lam * i / 200 for i in range(201))], AZUL, nombre="y(x)")
+    lienzo.linea(ejes.x(inicio), ejes.y(A), ejes.x(inicio + 2 * lam), ejes.y(A), ROJO, 1, True, nombre="+A")
+    lienzo.texto(ejes.x(inicio + 2 * lam), ejes.y(A) - 5, f"A = {numero(A, 'm')}", ROJO, ancla="end")
+    desde, hasta = (inicio + 0.5 * lam, inicio + lam) if lado < 0 else (inicio + lam, inicio + 0.5 * lam)
+    lienzo.flecha(ejes.x(desde), 40, ejes.x(hasta), 40, VERDE, nombre="sentido")
+    lienzo.texto(ejes.x(inicio + 1.05 * lam), 45, f"v = {numero(v['velocidad_propagacion_m_s'], 'm/s')}", VERDE)
+    lienzo.flecha(ejes.x(inicio), ejes.y(-1.2 * A), ejes.x(inicio + lam), ejes.y(-1.2 * A), MORADO, nombre="longitud de onda")
+    lienzo.texto(ejes.x(inicio + 0.5 * lam), ejes.y(-1.2 * A) - 6, f"λ = {numero(lam, 'm')}", MORADO, ancla="middle")
+    px, py = ejes.p(x0, entrada["elongacion_0_m"])
+    punta = -28 if entrada["se_mueve"] == "sube" else 28
+    lienzo.flecha(px, py, px, py + punta, NARANJA, nombre="el punto se mueve")
+    return lienzo.esquema("Onda viajera", f"Onda de {numero(A, 'm')} de amplitud y {numero(lam, 'm')} de longitud de onda.", "Es una foto en el instante del dato; la flecha naranja es hacia dónde va el punto dado.")
 
 
 def tubo(entrada, v) -> Esquema | None:

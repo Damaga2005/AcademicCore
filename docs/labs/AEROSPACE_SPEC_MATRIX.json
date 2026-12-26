@@ -155,10 +155,10 @@
   ],
   "provenance": [
     {
-      "bytes": 168582,
+      "bytes": 169156,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_LAB.md",
-      "sha256": "8da731c176944ba7602ffe63f6fd4a391956ee6ba09f094addb08916fb464b33",
+      "sha256": "8526bfca8fa6043cb5e7e478294eb09ac465ee32c9b353d87f2dc3c76caf4393",
       "source_id": "spec-maestra"
     },
     {
@@ -169,17 +169,17 @@
       "source_id": "reconciliacion"
     },
     {
-      "bytes": 260213,
+      "bytes": 260728,
       "kind": "spec",
       "path": "docs/labs/AEROSPACE_ESTADO_Y_LIMITACIONES.md",
-      "sha256": "1011f9a4267183c34ac5e5a7e755496997281be848d4ea91207a265797f8da19",
+      "sha256": "d2d4f90a27e7f85b236966a2eae78519d4ec95e2c28bdcebe433190f40ff2901",
       "source_id": "estado-limitaciones"
     },
     {
-      "bytes": 150357,
+      "bytes": 150529,
       "kind": "spec",
       "path": "docs/labs/COVERAGE_CATALOG.md",
-      "sha256": "df4dddc4354f6814c8f557d9c4424bbfa3c514b71c64a56f47a48f143e853641",
+      "sha256": "a74b014e8f4052612249f72d78c5178d7220c47d29a404cc2a51766d94bcf915",
       "source_id": "catalogo-cobertura"
     },
     {

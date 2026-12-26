@@ -15,6 +15,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
 from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab.cociente_ordenado import cociente, entera, suma
 from academic_core.domain.circuits.mathlab.laplace_base import (
     Fraccion,
     S,
@@ -24,7 +25,6 @@ from academic_core.domain.circuits.mathlab.laplace_base import (
     _hojas,
     _no,
     _p_expr,
-    _p_mul,
     _p_suma,
     _poli_txt,
     _q_a_expr,
@@ -48,15 +48,46 @@ class Directa:
 
     def expr(self) -> mx.Expr:
         total = None
+        grupos: dict[tuple[str, str], list] = {}            # las de igual retardo y denominador, en una sola
         for f in self.fracciones:
-            e = f.expr()
-            total = e if total is None else mx.Add(total, e)
+            clave = mx.text(f.retardo), " ".join(str(c) if isinstance(c, Fraction) else mx.text(c) for c in f.den)
+            if clave in grupos:
+                grupos[clave][1] = _p_suma(grupos[clave][1], f.num)
+            else:
+                grupos[clave] = [f.retardo, f.num, f.den]
+        juntas: dict[str, list] = {}                         # con ½ sueltos se juntan: 2/(s² − 4) y no ½/(s − 2) − ½/(s + 2)
+        for a, num, den in grupos.values():
+            juntas.setdefault(mx.text(a), []).append((a, num, den))
+        fracciones = []
+        for g in juntas.values():
+            sueltos = any(c.denominator != 1 for _a, num, den in g if all(isinstance(d, Fraction) for d in den)
+                          and (par := entera(num, den, False)) for c in _como_q(par[0]) or ())
+            if len(g) > 1 and sueltos and all(isinstance(d, Fraction) for _a, _n, den in g for d in den):
+                g = [(g[0][0], *suma([(num, den) for _a, num, den in g]))]
+            fracciones += g
+        fracciones = [f for f in fracciones if not isinstance(cociente(f[1], f[2], S), mx.Neg)] + [
+            f for f in fracciones if isinstance(cociente(f[1], f[2], S), mx.Neg)]            # 1/s − 1/(s + a), sin un menos delante
+        for a, num, den in fracciones:
+            e = cociente(num, den, S)
+            if e == mx.Num(Fraction(0)):
+                continue
+            if not Q.es_cero(a):
+                exp = mx.Call("exp", (limpio(mx.Neg(mx.Mul(a, mx.Sym(S)))),))
+                menos, e = isinstance(e, mx.Neg), e.arg if isinstance(e, mx.Neg) else e
+                n, d = (e.left, e.right) if isinstance(e, mx.Div) else (e, None)
+                e = exp if n == mx.Num(Fraction(1)) else mx.Mul(exp, n)
+                e = e if d is None else mx.Div(e, d)
+                e = mx.Neg(e) if menos else e
+            if total is None:
+                total = e
+            else:
+                total = mx.Sub(total, e.arg) if isinstance(e, mx.Neg) else mx.Add(total, e)
         for a, e in self.especiales:
             term = e
             if not Q.es_cero(a):
                 term = mx.Mul(mx.Call("exp", (limpio(mx.Neg(mx.Mul(a, mx.Sym(S)))),)), term)
             total = term if total is None else mx.Add(total, term)
-        total_e = limpio(total) if total is not None else mx.Num(Fraction(0))
+        total_e = total if total is not None else mx.Num(Fraction(0))
         if self.periodo is not None:
             den_per = mx.Sub(mx.Num(Fraction(1)), mx.Call("exp", (limpio(mx.Neg(mx.Mul(self.periodo, mx.Sym(S)))),)))
             return limpio(mx.Div(total_e, den_per))
@@ -64,7 +95,6 @@ class Directa:
 
     def agrupada_texto(self) -> list[tuple[mx.Expr, str]]:
         """[(a, «N(s)/D(s)»)] sumando las fracciones de cada retardo sobre ℚ[s]."""
-        from academic_core.domain.circuits.mathlab import algebra_lineal as AL
 
         grupos: dict[str, list] = {}
         for f in self.fracciones:
@@ -75,42 +105,15 @@ class Directa:
                 out.append((a, mx.text(_racional(mx.Add(*[f.expr() for f in fs]))
                                        if len(fs) == 2 else self._suma_expr(fs))))
                 continue
-            D = [Fraction(1)]
-            for f in fs:
-                g = AL._p_gcd(D, f.den)
-                D = AL._p_recorta(AL._p_divmod(AL._p_mul(D, f.den), g)[0])
-            N = [mx.Num(Fraction(0))]
-            for f in fs:
-                factor = AL._p_recorta(AL._p_divmod(D, f.den)[0])
-                N = _p_suma(N, _p_mul(f.num, [mx.Num(c) if c >= 0 else mx.Neg(mx.Num(-c))
-                                               for c in factor]))
-            Nq = _como_q(N)
-            if Nq is not None:
-                if all(c == 0 for c in Nq):
-                    continue
-                g = AL._p_gcd(Nq, D)
-                if len(g) > 1:
-                    Nq = AL._p_recorta(AL._p_divmod(Nq, g)[0])
-                    D = AL._p_recorta(AL._p_divmod(D, g)[0])
-                N = [Q.num(c) for c in Nq]
-            # coeficientes enteros en el denominador y líder positivo
-            escala_ = Fraction(math.lcm(*[c.denominator for c in D]))
-            lider = D[-1] * escala_
-            if lider < 0:
-                escala_ = -escala_
-            D = [c * escala_ for c in D]
-            N = [limpio(mx.Mul(c, Q.num(escala_))) for c in N]
-            g_int = math.gcd(*[int(c) for c in D if c]) if all(c.denominator == 1 for c in D) else 1
-            Nq2 = _como_q(N)
-            if Nq2 is not None and all(c.denominator == 1 for c in Nq2):
-                g_int = math.gcd(g_int, *[int(c) for c in Nq2 if c]) if any(Nq2) else g_int
-            if g_int > 1:
-                D = [c / g_int for c in D]
-                N = [limpio(mx.Div(c, mx.Num(Fraction(g_int)))) for c in N]
+            N, D = suma([(f.num, f.den) for f in fs])
+            par = entera(N, D)
+            if par is None:
+                continue
+            N, D = par
             nt, dt = _poli_txt(N), _poli_txt([Q.num(c) for c in D])
             if " " in nt.strip("-"):
                 nt = f"({nt})"
-            if " " in dt:
+            if " " in dt or "·" in dt:
                 dt = f"({dt})"
             out.append((a, nt if dt == "1" else f"{nt}/{dt}"))
         return out
@@ -141,6 +144,8 @@ class Directa:
         for a, r in self.agrupada_texto():
             if Q.es_cero(a):
                 partes.append(r)
+            elif r.startswith("-") and " " not in r:
+                partes.append(f"-{_exp_retardo(a)}·{r[1:]}")
             else:
                 partes.append(f"{_exp_retardo(a)}·{r if r.startswith('(') or ' ' not in r else '(' + r + ')'}")
         for a, e in self.especiales:
@@ -149,7 +154,7 @@ class Directa:
                 partes.append(et)
             else:
                 partes.append(f"{_exp_retardo(a)}·({et})")
-        cuerpo = " + ".join(partes) or "0"
+        cuerpo = " + ".join(partes).replace("+ -e^", "- e^") or "0"
         if self.periodo is not None:
             cuerpo = f"({cuerpo}) / (1 - {_exp_retardo(self.periodo)})"
         return f"F(s) = {cuerpo}; región de convergencia: {self.abscisa_txt}"
@@ -533,7 +538,11 @@ def transformada(texto: str, t: str = "t", trace: Trace | None = None, periodo: 
     elif abscisa is None and not alfas_simb:
         txt = "toda s (señal de soporte acotado)"
     elif alfas_simb:
-        txt = f"Re s > Re({mx.text(alfas_simb[0])})" if len(alfas_simb) == 1 else "Re s > máx Re α"
+        partes = list(dict.fromkeys(mx.text(al) for al in alfas_simb))
+        partes = [f"Re({p})" for p in partes]
+        if abscisa is not None:                             # e^(−at) + 1 pide las dos cosas
+            partes.insert(0, str(Fraction(abscisa).limit_denominator(10 ** 6)))
+        txt = f"Re s > {partes[0]}" if len(partes) == 1 else f"Re s > máx({', '.join(partes)})"
     else:
         al = Fraction(abscisa).limit_denominator(10 ** 6)
         txt = f"Re s > {al if abs(float(al) - abscisa) < 1e-12 else f'{abscisa:.10g}'}"

@@ -56,6 +56,16 @@ def _similar(transform, a_canonica, a):
 # --------------------------------------------------------------------------
 
 class TestCanonicalForms:
+    @pytest.mark.parametrize("p", [(1, 5, 11, 15), (1, 6, 26, 46, 65), (1, 6, 16, 26, 15)])
+    def test_modal_with_complex_pairs_before_other_poles(self, p):
+        """(s²+2s+5) con (s+3), con (s²+4s+13) y con (s+1)(s+3): los cuadros se pisaban."""
+        n = len(p) - 1
+        a = tuple(tuple(D(1) if j == i + 1 else D(0) for j in range(n)) for i in range(n - 1)) + (tuple(D(-p[n - j]) for j in range(n)),)
+        res = CA.modal_canonical_form(_ss(a, ((D(0),),) * (n - 1) + ((D(1),),), ((D(1),) + (D(0),) * (n - 1),)))
+        assert res.transform and sum(res.a[i][i] for i in range(n)) == D(-p[1])
+        vuelta = CA.rebuild(res)[0]
+        assert all(abs(x - y) < D("1e-40") for f, g in zip(vuelta, a) for x, y in zip(f, g))
+
     def test_controllable_form_is_similar(self):
         a = ((D(0), D(1)), (D(-2), D(-3)))
         res = CA.controllable_canonical_form(_ss(a, ((D(0),), (D(1),)), ((D(1), D(0)),)))

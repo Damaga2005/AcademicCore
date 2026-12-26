@@ -127,7 +127,7 @@ def bayes(previas: dict, verosimilitudes: dict, evidencia: str | None = None,
     post = tuple(c / total for c in conj)
     for h, c, q in zip(nombres, conj, post):
         trace.regla("bayes.posterior", f"P({h} | {evidencia}) = P({h} ∩ {evidencia})/P("
-                                       f"{evidencia}) = {c}/{total} = {q}",
+                                       f"{evidencia}) = {c if c.denominator == 1 else f'({c})'}/{total if total.denominator == 1 else f'({total})'} = {q}",
                     why="teorema de Bayes: la probabilidad condicionada es la fracción de B "
                         "que corresponde a cada hipótesis")
     # segundo camino: por el complementario y la normalización
@@ -161,11 +161,66 @@ class Conteo:
     formula: str
     valor: int
     enumerado: int | None
+    recurrente: int | None = None                           # contado de otra forma, cuando son demasiados para escribirlos
+
+
+def numeros(cifras: list[int], largo: int, repite: bool, condicion: str, trace: Trace | None = None) -> tuple[int, str]:
+    """(cuántos números de ``largo`` cifras salen con esas cifras, la cuenta). No pueden empezar por 0.
+
+    ``condicion``: "", "pares", "impares", "multiplos de 5"… Se cuentan por la última cifra y, aparte, escribiéndolos todos."""
+    trace = trace if trace is not None else Trace()
+    ds = sorted(set(cifras))
+    if len(ds) != len(cifras) or not ds or any(not 0 <= d <= 9 for d in ds) or not 1 <= largo <= 6:
+        raise _error("BAD_INPUT", "las cifras van del 0 al 9 sin repetir en la lista, y los números tienen de 1 a 6 cifras")
+    vale = {"": lambda u: True, "pares": lambda u: u % 2 == 0, "impares": lambda u: u % 2 == 1, "multiplos de 5": lambda u: u % 5 == 0}.get(condicion.lower().replace("ú", "u").strip())
+    if vale is None:
+        raise _error("BAD_INPUT", f"no sé contar los que son «{condicion}»: valen pares, impares y múltiplos de 5")
+    trace.convencion("numeros.cero", "un número no empieza por 0" if largo > 1 and 0 in ds else "cada cifra se elige de la lista")
+    total, sumandos = 0, []
+    for u in (d for d in ds if vale(d)):
+        if largo == 1:
+            cuantos, dicho = 1, "1"
+        else:
+            quedan = ds if repite else [d for d in ds if d != u]
+            primera = len([d for d in quedan if d != 0])
+            medio = len(ds) ** (largo - 2) if repite else math.perm(max(len(quedan) - 1, 0), largo - 2)
+            cuantos, dicho = primera * medio, f"{primera}·{medio}"
+        total += cuantos
+        sumandos.append(f"si acaba en {u}: {dicho} = {cuantos}")
+    trace.regla("numeros.final", "; ".join(sumandos) or "ninguna cifra vale al final", after=f"en total, {total}", why="se elige primero la última cifra, luego la primera, que no puede ser 0, y al final las de en medio")
+    todos = itertools.product(ds, repeat=largo) if repite else itertools.permutations(ds, largo)
+    contados = sum(1 for c in todos if (largo == 1 or c[0] != 0) and vale(c[-1]))
+    if contados != total:
+        raise _error("DISCREPANT", f"escribiéndolos todos salen {contados} y no {total}")
+    trace.verificacion("numeros.uno_a_uno", f"escribiéndolos todos: {contados}")
+    return total, "; ".join(sumandos)
+
+
+def suma_dados(dados: int, suma: int, caras: int = 6, trace: Trace | None = None):
+    """(probabilidad, casos favorables, casos posibles) de que ``dados`` dados iguales sumen ``suma``."""
+    trace = trace if trace is not None else Trace()
+    if not 1 <= dados <= 60 or not 2 <= caras <= 100:
+        raise _error("BAD_INPUT", "entre 1 y 60 dados, de 2 a 100 caras")
+    cuenta = {0: 1}
+    for _ in range(dados):
+        nueva: dict[int, int] = {}
+        for s, n in cuenta.items():
+            for c in range(1, caras + 1):
+                nueva[s + c] = nueva.get(s + c, 0) + n
+        cuenta = nueva
+    favorables, posibles = cuenta.get(suma, 0), caras**dados
+    # otro camino: inclusión y exclusión sobre los dados que se pasan de caras
+    otra = sum((-1) ** j * math.comb(dados, j) * math.comb(suma - caras * j - 1, dados - 1) for j in range(dados + 1) if suma - caras * j >= dados)
+    if otra != favorables:
+        raise _error("DISCREPANT", f"dado a dado salen {favorables} casos y con números combinatorios {otra}")
+    trace.metodo("prob.suma_dados", "Se cuentan las tiradas que dan esa suma, dado a dado", why="todas las tiradas son igual de probables: la probabilidad es casos favorables entre casos posibles")
+    trace.regla("prob.casos", f"Casos posibles: {caras}^{dados} = {posibles}. Casos con suma {suma}: {favorables}")
+    return Fraction(favorables, posibles), favorables, posibles
 
 
 def combinatoria(tipo: str, n: int, k: int | None = None, trace: Trace | None = None,
                  grupos: list[int] | None = None) -> Conteo:
-    """``tipo`` ∈ variaciones, variaciones_rep, permutaciones, permutaciones_rep,
+    """``tipo`` ∈ variaciones, variaciones_rep, permutaciones, circulares, permutaciones_rep,
     combinaciones, combinaciones_rep, ocupacion_distinguibles (k bolas distintas en n
     urnas), ocupacion_indistinguibles, sobreyecciones (todas las urnas ocupadas),
     desarreglos."""
@@ -186,6 +241,12 @@ def combinatoria(tipo: str, n: int, k: int | None = None, trace: Trace | None = 
         valor, formula = math.factorial(n), f"P({n}) = {n}!"
         enum = _enumera(lambda: itertools.permutations(range(n)), n, n)
         conv = "se ordenan los n elementos"
+    elif t == "circulares":
+        if n < 1:
+            raise _error("BAD_INPUT", "alrededor de una mesa tiene que sentarse alguien")
+        valor, formula = math.factorial(n - 1), f"PC({n}) = ({n} − 1)!"
+        enum = len({min(p[i:] + p[:i] for i in range(n)) for p in itertools.permutations(range(n))}) if n <= 7 else None
+        conv = "alrededor de una mesa: girar a todos un sitio no cambia nada, así que se fija uno y se ordenan los demás"
     elif t == "permutaciones_rep":
         g = grupos or []
         if sum(g) != n:
@@ -228,6 +289,7 @@ def combinatoria(tipo: str, n: int, k: int | None = None, trace: Trace | None = 
         conv = "permutaciones sin ningún punto fijo"
     else:
         raise _error("BAD_INPUT", f"tipo de recuento «{tipo}» no reconocido")
+    otro = _paso_a_paso(t, n, k, grupos or []) if enum is None else None
     trace.convencion("combinatoria.modelo", conv)
     trace.regla("combinatoria.formula", f"{formula} = {valor}",
                 why="se elige la fórmula por las dos preguntas del modelo: ¿importa el orden? "
@@ -236,10 +298,66 @@ def combinatoria(tipo: str, n: int, k: int | None = None, trace: Trace | None = 
         if enum != valor:
             raise _error("DISCREPANT", f"la enumeración da {enum} y la fórmula {valor}")
         trace.verificacion("combinatoria.enumeracion", f"enumeración directa: {enum} casos")
+    elif otro is not None:
+        if otro != valor:
+            raise _error("DISCREPANT", f"sumando elemento a elemento salen {otro} y con la fórmula {valor}")
+        trace.verificacion("combinatoria.recurrencia", f"añadiendo los elementos de uno en uno, solo con sumas, salen {otro}")
     else:
         trace.aviso("combinatoria.sin_enumeracion", "espacio demasiado grande para "
                                                     "enumerarlo: solo la fórmula")
-    return Conteo(t, formula, valor, enum)
+    return Conteo(t, formula, valor, enum, otro)
+
+
+def _pascal(n: int, k: int) -> int:
+    """C(n, k) solo con sumas: el último elemento está o no está."""
+    fila = [1] + [0] * k
+    for _ in range(n):
+        for j in range(k, 0, -1):
+            fila[j] += fila[j - 1]
+    return fila[k]
+
+
+def _paso_a_paso(tipo: str, n: int, k: int | None, grupos: list[int]) -> int | None:
+    """El mismo recuento por recurrencia, sin factoriales: qué pasa con el último elemento."""
+    m = n if k is None else k
+    if max(n, 1) * max(m, 1) > 200000:
+        return None
+    if tipo in ("variaciones", "permutaciones", "circulares"):
+        fila = [1] + [0] * m                                 # V(n, j) = V(n − 1, j) + j·V(n − 1, j − 1)
+        for _ in range(n):
+            for j in range(m, 0, -1):
+                fila[j] += j * fila[j - 1]
+        return fila[m] // n if tipo == "circulares" else fila[m]
+    if tipo == "combinaciones":
+        return _pascal(n, m)
+    if tipo in ("combinaciones_rep", "ocupacion_indistinguibles"):
+        fila = [1] + [0] * m
+        for _ in range(n):
+            for j in range(1, m + 1):
+                fila[j] += fila[j - 1]
+        return fila[m]
+    if tipo in ("variaciones_rep", "ocupacion_distinguibles"):
+        total = 1
+        for _ in range(m):
+            total = sum(total for _ in range(n))
+        return total
+    if tipo == "permutaciones_rep":
+        total, sitios = 1, n
+        for g in grupos:                                     # primero los sitios del primer grupo, luego los del segundo…
+            total *= _pascal(sitios, g)
+            sitios -= g
+        return total
+    if tipo == "sobreyecciones":
+        fila = [1] + [0] * n                                 # s(b, u) = u·(s(b − 1, u) + s(b − 1, u − 1))
+        for _ in range(m):
+            fila = [0] + [u * (fila[u] + fila[u - 1]) for u in range(1, n + 1)]
+        return fila[n]
+    if tipo == "desarreglos":
+        a, b = 1, 0
+        for i in range(2, n + 1):
+            a, b = b, (i - 1) * (a + b)
+        return a if n == 0 else b
+    return None
 
 
 def _enumera(gen, n, k) -> int | None:
@@ -752,11 +870,14 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
     # segundo camino numérico en un y interior
     fx = mvexpr_parser.parse(f)
     ys = [y_valor] if y_valor is not None else ["1/2", "1/3"]
+    mirados = 0
     for yv in ys:
         yf = float(Fraction(str(yv)))
         a = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(desde)), {"y": yf})
         b = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(hasta)), {"y": yf})
         if a is None or b is None or not b > a:
+            if y_valor is not None:
+                raise _error("BAD_INPUT", f"con y = {yv}, x no puede ir de {desde} a {hasta}")
             continue
         n = 2000
         h = (b - a) / n
@@ -764,6 +885,8 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
             return 1 if k in (0, n) else (4 if k % 2 else 2)
         pts = [a + k * h for k in range(n + 1)]
         vf = [mvexpr_evaluacion_especiales.valor_real(fx, {"x": x, "y": yf}) or 0.0 for x in pts]
+        if min(vf) < 0:
+            raise _error("BAD_INPUT", f"no es una densidad: con y = {yv} toma valores negativos")
         I0 = sum(w(k) * vf[k] for k in range(n + 1))
         I1 = sum(w(k) * pts[k] * vf[k] for k in range(n + 1))
         if I0 > 0:
@@ -771,6 +894,9 @@ def esperanza_condicional(densidad: str, desde: str, hasta: str, y_valor=None,
             if ev is None or abs(ev - I1 / I0) > 1e-6 * max(1.0, abs(ev)):
                 raise _error("INTERNAL", "E[X|Y] no coincide con la cuadratura")
             trace.verificacion("condicional.numerico", f"y = {yv}: cuadratura {I1 / I0:.8g}")
+            mirados += 1
+    if not mirados:
+        raise _error("UNSUPPORTED", "la esperanza condicionada no se ha podido comprobar en ningún y")
     valor = None
     if y_valor is not None:
         valor = mvexpr_presentacion.text(multiple_integrando._limpio(mvexpr_walk.substitute(E, "y", multiple_base.leer(str(y_valor)))))

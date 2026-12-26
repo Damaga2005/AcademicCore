@@ -30,7 +30,7 @@ from academic_core.errors import AdapterError, ValidationError
 from academic_core.resources.adapters import UnsupportedType, adapter_for, detect_kind
 
 
-def _check_zip(data: bytes) -> None:
+def check_zip(data: bytes) -> None:
     try:
         safe_open_zip(data, kind="zip", max_files=MAX_ARCHIVE_FILES).close()
     except (ValidationError, AdapterError) as exc:
@@ -91,7 +91,7 @@ class IngestionService:
         head = p.open("rb").read(8)
         kind = detect_kind(p.name, head)  # may raise UnsupportedType: no rows yet
         if kind == "zip":
-            _check_zip(p.read_bytes())  # hostile or broken archive: nothing persisted
+            check_zip(p.read_bytes())  # hostile or broken archive: nothing persisted
         content_hash, size = self.blobs.put_file(p, self.max_bytes)
         return self._commit(kind=kind, filename=p.name, source=str(p),
                             origin="file", subject_id=subject_id,
@@ -109,7 +109,7 @@ class IngestionService:
             raise TooLarge(f"{filename} exceeds {self.max_bytes} bytes")
         kind = detect_kind(name, data[:8])
         if kind == "zip":
-            _check_zip(data)
+            check_zip(data)
         content_hash = self.blobs.put_bytes(data)
         return self._commit(kind=kind, filename=name, source=filename,
                             origin=origin, subject_id=subject_id,

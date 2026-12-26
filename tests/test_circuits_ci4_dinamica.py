@@ -134,7 +134,6 @@ def test_jfet_cgs_cgd():
 
 
 @pytest.mark.parametrize("tarjeta,motivo", [
-    ("NPN(IS=1e-15 TF=1n XTF=2)", "XTF"),
     ("NPN(IS=1e-15 CJC=1p XCJC=0.5 RB=100)", "XCJC"),
 ])
 def test_lo_que_no_se_modela_no_se_importa_y_se_dice(tarjeta, motivo):
@@ -143,6 +142,14 @@ def test_lo_que_no_se_modela_no_se_importa_y_se_dice(tarjeta, motivo):
     q1 = next(x for x in c.components if x.ref == "Q1")
     assert "dinamica" not in q1.metadata
     assert any("parte dinámica no importada" in a and motivo in a for a in inf.avisos)
+
+
+def test_xtf_se_importa():
+    """Desde 2026-12-26 entra también en alterna (contra ngspice: `test_circuits_uniones_ngspice.py`)."""
+    c, inf = SP.parse_spice("q\nVB b 0 DC 0.65 AC 1\nVC c 0 DC 5\nQ1 c b 0 QN\n.model QN NPN(IS=1e-15 TF=1n XTF=2)\n.end\n")
+    q1 = next(x for x in c.components if x.ref == "Q1")
+    assert q1.parameters["Xtf"].value == 2
+    assert not any("no importada" in a for a in inf.avisos)
 
 
 def test_mos_con_tox_importa_meyer_y_dinamica():

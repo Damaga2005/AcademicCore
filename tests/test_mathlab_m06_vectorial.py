@@ -148,8 +148,8 @@ def test_potencial_de_campo_singular_es_local_y_se_dice():
 
 
 def test_vortice_rot_cero_no_se_declara_conservativo():
-    with pytest.raises(UnsupportedError, match="singular"):
-        vectorial_potencial.potencial(VORTICE)
+    r = _calc("vectorial", {"calculo": "potencial", "campo": VORTICE})      # hay arcotangente, pero solo en trozos sin agujero
+    assert "LOCAL" in r.exacto and any("simplemente conexas" in a for a in r.avisos)
 
 
 def test_potencial_global_sin_singularidades():
@@ -469,7 +469,9 @@ def test_clasificacion_de_conjuntos(conjunto, esperado):
 
 
 def test_conjunto_mixto_no_inventa():
-    c = RN.conjunto(["x^2+y^2<=1", "y>0"])
+    c = RN.conjunto(["x^2+y^2<=1", "y>0"])                      # (1/2, 0) no está y se llega a él; (0, 1) está y se sale por arriba
+    assert c.abierto is False and c.cerrado is False and c.acotado is True and c.compacto is False
+    c = RN.conjunto(["ln(x)<=y", "y>0"])
     assert c.abierto is None and c.cerrado is None and c.compacto is None
 
 
@@ -484,7 +486,7 @@ def test_sucesiones_en_rn(comp, converge):
 
 
 def test_calculadora_rn_marca_lo_no_decidido():
-    r = _calc("rn", {"calculo": "conjunto", "conjunto": ["x^2+y^2<=1", "y>0"]})
+    r = _calc("rn", {"calculo": "conjunto", "conjunto": ["ln(x)<=y", "y>0"]})
     assert r.sello.verdict == V.NUMERIC_ONLY and "no decidido" in r.exacto
     r = _calc("rn", {"calculo": "conjunto", "conjunto": ["x^2+y^2<=1"]})
     assert r.sello.verdict == V.VERIFIED and "compacto" in r.exacto

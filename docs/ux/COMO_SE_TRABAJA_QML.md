@@ -21,7 +21,7 @@ Para el agente que continúe. Explica cómo está montada, cómo se hace una pan
 
 ## 3. Ver la app nueva
 
-`python -m academic_core` abre la antigua. Guarda esto fuera del repositorio, por ejemplo como `abre_qml.py`:
+`python -m academic_core --qml` la abre como programa (sin la opción, la antigua). Para ir a una ruta concreta o sacar una imagen, guarda esto fuera del repositorio, por ejemplo como `abre_qml.py`:
 
 ```python
 import sys
@@ -65,7 +65,7 @@ ui/qml_X.py    el puente: guarda lo escrito, llama a application, da a QML propi
 ui/qml/X.qml   pinta y avisa de lo que se pulsa. Ninguna cuenta
 ```
 
-- `tests/test_architecture.py` vigila parte de esto. Aeroespacial es la excepción pendiente: sus puentes llaman al dominio (AE-11).
+- `tests/test_architecture.py` vigila parte de esto.
 - **Si falta una cuenta, va al motor**, no al puente ni a QML.
 - **Un fallo del motor se arregla en el motor**, con una prueba que falle antes. Nunca se tapa en la pantalla ni se cambia el valor esperado.
 - Los colores salen de `Theme` (`ui/theme.py`). Ningún color escrito en QML.
@@ -81,6 +81,7 @@ Una entrega es algo pequeño que se puede usar entero. Un commit, o dos si hay a
 1. **Mira qué hay.** Busca en el motor antes de escribir: casi siempre la cuenta existe y solo falta conectarla. Mira la ruta de la maqueta y la pantalla antigua.
 2. **Decide el alcance** y apunta lo que queda fuera.
 3. **Motor**, si falta algo, con sus pruebas.
+   Tras añadir, quitar o cambiar una función pública de `domain/`, ejecuta `python tools/engine_index.py` (unos tres minutos): rehace el índice de «Más cálculos». Sin eso falla `tests/test_engine_run.py`. Una carpeta nueva de `domain/` necesita además su laboratorio en `AREAS`, en `application/engine_run.py`.
 4. **`application/`**: funciones que reciben lo escrito por el usuario y devuelven datos sencillos. Incluye textos, pasos, ejemplos y errores que digan qué arreglar. Con límites claros de tamaño.
 5. **Pruebas del servicio**, contra algo independiente: otra forma de calcularlo, todos los casos si caben, o un ejercicio publicado (§ 7).
 6. **Puente**. Clases de partida:
@@ -101,13 +102,15 @@ Ejemplos que se cargan con un clic · lo escrito se conserva al volver · result
 
 ## 6. QML: piezas y trampas
 
-Piezas que se reutilizan: `PageFlick` y `SplitPage` (página), `AcCard`, `FoldCard` (tarjeta plegable), `CommitField` (campo que avisa al terminar), `AcButton`, `ToggleChip`, `SimPick` (elegir una de varias; mejor que `AcSegmented` en tarjetas estrechas), `SimKpis` (cifras; cada una con `name`, `value` y `note`), `WarnNote`, `NoteBox`, `StepList`, `MonoText`, `AcPlot`. `Gallery.qml` enseña las `Ac*`.
+Piezas que se reutilizan: `PageFlick` y `SplitPage` (página), `AcCard`, `FoldCard` (tarjeta plegable), `CommitField` (campo que avisa al terminar), `AcButton`, `ToggleChip`, `SimPick` (elegir una de varias; mejor que `AcSegmented` en tarjetas estrechas), `SimKpis` (cifras; cada una con `name`, `value` y `note`), `WarnNote`, `NoteBox`, `StepList`, `MonoText`, `AcPlot`, `AcFolderCard` (carpeta con miniaturas, a la que se le pueden soltar archivos). `Gallery.qml` enseña las `Ac*`.
 
 Trampas que ya han costado tiempo:
 
 - **Cualquier aviso de QML hace fallar la prueba.** Los datos pueden llegar vacíos: `puente.view?.rows ?? []`.
 - **Los puentes tienen que funcionar con `core` a `None`**: muchas pruebas montan el marco sin base de datos.
-- Una lista que cambia de tamaño se pinta con `model: lista.length` y, dentro, `readonly property var it: lista[index] ?? ({})`.
+- Una lista que cambia de tamaño se pinta con `model: lista.length` y, dentro, `readonly property var it: lista[index] ?? ({})`. Con `model: lista`, cada cambio rehace las piezas y corta sus animaciones.
+- Para «ratón encima» en una pieza animada usa un `HoverHandler`, no `hovered`: en las pruebas sin pantalla `hovered` no cambia. Las animaciones duran 0 si `Theme.motion_slow` es 0.
+- Miniaturas de archivos: `ui/qml_covers.py`. `python tools/qml_folder_preview.py` enseña la carpeta suelta; con `--shots carpeta` saca las capturas.
 - No llames `data` a una propiedad, ni `top` a la de un `Item`: ya existen.
 - Un fichero nuevo solo se llama `Ac…` si es una pieza general y sale en `Gallery.qml`.
 - En `_Saved`, cada puente declara **sus** señales `changed` y `figured`. Declararlas también en la clase base hace que Qt se caiga.

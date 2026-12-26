@@ -75,8 +75,15 @@ def _nombres_de(interno: str) -> set[str]:
             lectura.normalizar_nombre(simbolos.texto(interno, abreviar=False))}
 
 
+def _propios(interno: str) -> set[str]:
+    return {lectura.normalizar_nombre(p) for p in simbolos.propios(interno)}
+
+
 def _buscar_nombre(escrito: str, candidatos: list[str]) -> list[str]:
-    """Candidatos que se escriben así; si ninguno, sin mayúsculas o por su primera palabra."""
+    """Candidatos que se escriben así; si ninguno, sin mayúsculas o por su primera palabra. Manda cómo se enseña el problema."""
+    enseñados = [c for c in candidatos if escrito in _propios(c)]
+    if enseñados:
+        return enseñados
     for criterio in (lambda c: escrito in _nombres_de(c),
                      lambda c: escrito.lower() in {x.lower() for x in _nombres_de(c)},
                      lambda c: escrito == lectura.normalizar_nombre(c.split("_")[0])):
@@ -110,9 +117,12 @@ def _senalar(original: str, trozos: tuple[str, ...]) -> tuple[int, int] | None:
     return i + 1, fin
 
 
-def _valor_escrito(expresion: str, variables: dict[str, str], valores: dict[str, float]) -> float | None:
+def _valor_escrito(expresion: str, variables: dict[str, str], valores: dict[str, float],
+                   grados: bool = False) -> float | None:
     """El valor de lo que escribió el alumno; ``None`` si no se entiende."""
     partes = lectura.piezas(expresion)
+    if grados and partes:
+        partes = lectura.en_grados(partes)
     if not partes:
         return None
     try:
@@ -167,6 +177,18 @@ class _Contexto:
             if limpia != expresion:
                 return self.evaluar_texto(limpia, con_propios)
         return valor
+
+    def la_cuenta(self, expresion: str, alumno: float) -> float | None:
+        """Lo que da lo escrito, con la calculadora en radianes o en grados, según cuál explique su número."""
+        en_radianes = self.evaluar_texto(expresion)
+        partes = lectura.piezas(expresion)
+        if en_radianes is None or not partes or _cuadra(en_radianes, alumno, REDONDEO):
+            return en_radianes
+        variables, valores = self.variables(partes, True)
+        en_grados = _valor_escrito(expresion, variables, valores, grados=True)
+        # «cos(30)»: con números así de grandes nadie piensa en radianes, aunque la cuenta tampoco salga
+        de_grados = re.search(r"(?:sin|cos|tan)\s*\(?\s*(?:\d{2,}|[7-9])(?:\.\d+)?\s*\)", expresion)
+        return en_grados if en_grados is not None and (de_grados or _cuadra(en_grados, alumno, REDONDEO)) else en_radianes
 
     def confirmador(self, expresion: str, ambito: dict[str, Any]):
         """¿Una fórmula dada es la que escribió? Se comparan cambiando los datos que él nombra."""
@@ -234,6 +256,17 @@ def _sustitucion(ctx: _Contexto, leida: lectura.LineaLeida, alumno: float,
     return None
 
 
+def _con_la_otra_razon(ctx: _Contexto, expresion: str, alumno: float) -> list[float]:
+    """La misma cuenta con el seno donde había un coseno y al revés; solo si la suya está bien hecha."""
+    suya = ctx.la_cuenta(expresion, alumno)
+    cambiada = re.sub(r"\b(sin|cos)\b", lambda m: "cos" if m[1] == "sin" else "sin", expresion)
+    partes = lectura.piezas(cambiada)
+    if suya is None or cambiada == expresion or not partes or not _cuadra(suya, alumno, REDONDEO):
+        return []
+    variables, valores = ctx.variables(partes, True)
+    return [v for g in (False, True) if (v := _valor_escrito(cambiada, variables, valores, grados=g)) is not None]
+
+
 def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, alumno: float,
               tol: float) -> LineaCorregida:
     """Una línea cuyo número no coincide: por qué."""
@@ -250,7 +283,7 @@ def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, a
                               f"Con los valores correctos: {_numero(esperado)}.")
     propio = correcta = None
     for expresion in leida.expresiones:
-        propio = ctx.evaluar_texto(expresion)
+        propio = ctx.la_cuenta(expresion, alumno)
         if propio is not None:
             correcta = ctx.evaluar_texto(expresion, con_propios=False)
             break
@@ -293,6 +326,9 @@ def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, a
         if pareja:
             return LineaCorregida(leida.original, MAL, f"Hay dos errores. 1) {pareja[0].que} 2) {pareja[1].que} "
                                   f"{correcto}{formula}", _senalar(leida.original, ()))
+    if leida.expresiones and any(_cuadra(x, esperado, REDONDEO) for x in _con_la_otra_razon(ctx, leida.expresiones[-1], alumno)):
+        return LineaCorregida(leida.original, MAL, f"Has cambiado el seno por el coseno, o al revés. {correcto}{formula}",
+                              _senalar(leida.original, ()))
     otra = next((p["nombre"].split("#")[0] for p in ctx.referencia
                  if p["nombre"].split("#")[0] != paso["nombre"].split("#")[0] and p["valor"] not in (0.0, 1.0)
                  and _cuadra(alumno, p["valor"], 1e-4)), None)
@@ -304,6 +340,19 @@ def _explicar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, a
                           f"{formula}", _senalar(leida.original, ()))
 
 
+def _no_sale_de_ahi(ctx: _Contexto, leida: lectura.LineaLeida) -> str:
+    """El número es bueno, pero la cuenta escrita justo antes da otro: se avisa."""
+    if leida.valor is None or not leida.expresiones or leida.unidad.startswith(("°", "%")):
+        return ""
+    suyo = ctx.la_cuenta(leida.expresiones[-1], leida.valor)
+    if suyo is None or leida.valor == 0.0 or _cuadra(suyo, leida.valor, 0.05):
+        return ""
+    razon = abs(suyo / leida.valor)
+    if razon == 0.0 or any(_cuadra(razon * f / 10.0 ** round(math.log10(razon * f)), 1.0, 0.01) for f in (1.0, 3.6, 1 / 3.6)):
+        return ""                                       # un prefijo o un cambio de unidades sin escribir
+    return f"El número es correcto, pero lo que has escrito da {_numero(suyo)}: repasa la cuenta."
+
+
 def _juzgar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, alumno: float, tol: float,
             pedidos: list[float]) -> LineaCorregida:
     """Compara un número, ya en la unidad del motor, con el del paso."""
@@ -311,7 +360,7 @@ def _juzgar(ctx: _Contexto, paso: dict[str, Any], leida: lectura.LineaLeida, alu
     if _cuadra(alumno, -paso["valor"], tol) and any(_cuadra(alumno, v, tol) for v in pedidos):
         return LineaCorregida(leida.original, BIEN, "")
     if _cuadra(alumno, paso["valor"], tol):
-        return LineaCorregida(leida.original, BIEN, "")
+        return LineaCorregida(leida.original, BIEN, _no_sale_de_ahi(ctx, leida))
     if _cuadra(alumno, paso["valor"], REDONDEO):
         return LineaCorregida(leida.original, BIEN, f"Bien, con algo de redondeo: exacto {_numero(paso['valor'])}.")
     return _explicar(ctx, paso, leida, alumno, tol)
@@ -333,6 +382,35 @@ def _dato(ctx: _Contexto, leida: lectura.LineaLeida, alumno: float, tol: float) 
     pista = f" El número coincide con {simbolos.texto(parecido)}: ¿es eso?" if parecido else ""
     return LineaCorregida(leida.original, SIN_EVALUAR,
                           "No sé a qué magnitud de este problema corresponde." + pista)
+
+
+def _con_nombre_llano(componente: str, candidatos: list[str]) -> str:
+    """«x₂/x₁ en el modo 1 = 2» no empieza por algo que se pueda leer: se cambia por el nombre del motor."""
+    izquierda, igual, resto = componente.partition("=")
+    if not igual or not simbolos.hay_propios():
+        return componente
+    escrito = lectura.normalizar_nombre(formato.canonica(izquierda.strip()))
+    crudo = lectura.normalizar_nombre(izquierda.strip())
+    hallados = [c for c in candidatos if {escrito, crudo} & _propios(c)] or [
+        c for c in candidatos if {escrito.lower(), crudo.lower()} & {p.lower() for p in _propios(c)}]
+    for unidad in sorted({simbolos.unidad_propia(c) or "" for c in hallados} - {""}, key=len, reverse=True):
+        if re.search(r"\d[⁻⁰¹²³⁴⁵⁶⁷⁸⁹)]*\s*" + re.escape(unidad) + r"\s*$", resto):   # tal como se enseña («1/m», «(J·s)²»): nada que convertir
+            resto = " " + resto.rstrip()[:-len(unidad)].rstrip()
+            if not re.fullmatch(r"[^\W\d]\w*'?", escrito):  # «Distancia de la imagen s′», en cm y en m: la de esa unidad
+                hallados = [c for c in hallados if simbolos.unidad_propia(c) == unidad][-1:]
+            break
+    return f"{hallados[-1] if len(hallados) == 1 else izquierda}={resto}"
+
+
+def _encaja(ctx: _Contexto, nombre: str, pasos: list[dict[str, Any]], leida: lectura.LineaLeida, alumno: float,
+            resultado) -> bool:
+    """¿Es ese número, en su unidad, el de esta magnitud?"""
+    for p in pasos:
+        convertido = unidades.convertir(alumno, leida.unidad, unidades.unidad_de(
+            nombre, p["valor"], resultado.valores, resultado.unidades), nombre)
+        if convertido is not None and _cuadra(convertido, p["valor"], REDONDEO):
+            return True
+    return False
 
 
 def _desplegar(escritas: list[str], por_nombre: dict[str, Any]) -> list[tuple[str, str]]:
@@ -357,7 +435,7 @@ def _cuenta_propia(ctx: _Contexto, leida: lectura.LineaLeida, alumno: float) -> 
         partes = lectura.piezas(expresion)
         if not partes or not any(x in "+-*/^(" or x in ("sqrt", "ln", "log", "exp") for x in partes[1:]):
             continue
-        suyo = ctx.evaluar_texto(expresion)
+        suyo = ctx.la_cuenta(expresion, alumno)
         if suyo is None:
             continue
         if _cuadra(suyo, alumno, REDONDEO):
@@ -417,6 +495,7 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
     conocidos = [*por_nombre, *ctx.internos]
     pendientes: list[tuple[str, str]] = []
     for escrita, componente in _desplegar(escritas, por_nombre):
+        componente = _con_nombre_llano(componente, list(dict.fromkeys([*por_nombre, *ctx.internos])))
         juicio = hipotesis.juzgar(componente, operacion, dict(resultado.entrada))
         if juicio is not None:
             veredicto, comentario, trozo = juicio
@@ -442,12 +521,24 @@ def corregir_texto(operacion: str, entrada: dict[str, Any], texto: str,
         if alumno is None:
             lineas.append(LineaCorregida(leida.original, SIN_EVALUAR, "No entiendo lo escrito: no la evalúo."))
             continue
+        if escrita.strip() != leida.original and simbolos.hay_propios():
+            leida = replace(leida, original=escrita.strip())
         candidatos = _buscar_nombre(leida.nombre, list(por_nombre))
+        if candidatos and not any(leida.nombre in _propios(c) for c in candidatos) and any(leida.nombre in _propios(c) for c in ctx.internos):
+            candidatos = []                             # «m» es el dato que se enseña así, no la «M» del resultado
         if not candidatos:
             es_dato = _buscar_nombre(leida.nombre, list(ctx.internos))
             propia = None if es_dato else _cuenta_propia(ctx, leida, alumno)
             lineas.append(propia or _dato(ctx, leida, alumno, tol))
             continue
+        if simbolos.hay_propios():
+            # la misma letra para dos cosas («h», la altura de la que cae y la que alcanza): la que cuadre
+            candidatos = [c for c in candidatos if _encaja(ctx, c, por_nombre[c], leida, alumno, resultado)] or candidatos
+            if not any(_encaja(ctx, c, por_nombre[c], leida, alumno, resultado) for c in candidatos):
+                copiado = _dato(ctx, leida, alumno, tol)
+                if copiado.marca == BIEN:
+                    lineas.append(copiado)
+                    continue
         # el motor puede calcular lo mismo en varios pasos: vale cualquiera, se explica el último
         pasos = [p for c in candidatos for p in por_nombre[c]]
         pasos = [p for p in pasos if p["valor"] != 0.0 or alumno == 0.0] or pasos  # un 0 opcional
@@ -495,7 +586,7 @@ def _por_presentar(referencia: list[dict[str, Any]], resultado) -> list[tuple[st
         iguales = [p["nombre"].split("#")[0] for p in referencia
                    if not p["comprueba"] and "suelto" not in p and _cuadra(p["valor"], valor, 1e-9)]
         libres = [n for n in iguales if n not in usados]
-        nombre = clave if clave in libres or not libres else libres[0]
+        nombre = clave if clave in libres or not libres or simbolos.propios(clave) else libres[0]
         usados.add(nombre)
         salida.append((nombre, clave, valor))
     return salida

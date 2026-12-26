@@ -12,6 +12,8 @@ from academic_core.application.academic_io import AcademicIO
 from academic_core.application.assessment import AssessmentService
 from academic_core.application.authoring import AuthoringService
 from academic_core.application.backup import BackupService
+from academic_core.application.disk_space import DiskSpace
+from academic_core.application.restore import Restore
 from academic_core.application.documents import DocumentService
 from academic_core.application.circuits import CircuitsService
 from academic_core.application.ingest import IngestionService
@@ -60,6 +62,8 @@ class AcademicApp:
         self.documents = DocumentService(self.blobs, self.records, self.db, indexer=self.fts)
         self.ingest.derived_text = self.documents.derived_text
         self.backup = BackupService(self.db.path)
+        self.restore = Restore(data, cas_root)
+        self.disk = DiskSpace(self.db.path, data, cas_root)
         self.io = AcademicIO(self)
         self.lock = AppLock()
         self.authoring_store = AuthoringStore(self.db)
@@ -83,6 +87,10 @@ class AcademicApp:
         if settings.ai.provider == "ollama" and settings.ai.vision_model:
             from academic_core.infrastructure.llm import OllamaProvider
             vision = OllamaProvider(settings.ai.ollama_host, settings.ai.vision_model)
+        self.statement_reader = None                        # la segunda lectura de los enunciados (application.statement_ai)
+        if settings.ai.provider == "ollama":
+            from academic_core.infrastructure.llm import LocalReader
+            self.statement_reader = LocalReader(settings.ai.ollama_host, settings.ai.model)
         self.circuit_tutor = CircuitTutorService(CircuitTutorRepository(self.db), proveedor_vision=vision)
         self.assessment_repo = AssessmentRepository(self.db)
         self.assessment = AssessmentService(repo=self.assessment_repo)

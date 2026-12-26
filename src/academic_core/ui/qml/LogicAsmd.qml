@@ -96,6 +96,7 @@ Column {
                 PickTable { id: table; objectName: "asmdCycles"; width: parent.width; heads: root.v.heads ?? []; shares: heads.map((h, i) => i === 0 ? 6 : 10); least: 62; rows: root.v.rows ?? []; now: root.v.row ?? -1; onChosen: i => logicasmd.look(i) }
             }
             Words { objectName: "asmdEnd"; width: play.inside; color: root.v.rests ? Theme.ink : Theme.warning_ink; text: root.v.end ?? "" }
+            TakeAway { visible: root.v.ready && root.a.wrong === ""; source: "logicasmd"; width: parent.width }
         }
     }
     AcCard {

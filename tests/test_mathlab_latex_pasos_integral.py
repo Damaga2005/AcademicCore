@@ -66,6 +66,7 @@ PRIMITIVAS = [
 
 FORMULA = ("e01.", "integral.metodo", "integral.por_derivacion", "integral.cambio",
            "integral.partes", "integral.comprobada", "integral.especial",
+           "integral.raices_de_lo_mismo",
            "integral.simpson", "impropia.primitiva", "impropia.valor", "multiple.barrow",
            "multiple.primitiva", "multiple.trozos_abs", "fracciones.descomposicion",
            "fracciones.factorizacion", "fracciones.primitiva", "fracciones.division",

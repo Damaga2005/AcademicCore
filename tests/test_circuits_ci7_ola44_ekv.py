@@ -240,11 +240,23 @@ def test_hipotesis_de_region_y_dispositivos():
             assert vov / D("1.3") < v["d"] < vov
 
 
-def test_sensibilidad_del_parametro_falla_cerrada():
-    from academic_core.domain.circuits.mna.analysis import ParamAddress
+def test_sensibilidad_del_parametro():
+    """Hasta 2026-12-26 se rechazaba; ahora sale de la propia ley del EKV. Lo esperado, volviendo a resolver."""
+    from academic_core.domain.circuits.mna.analysis import OBS_NODE_VOLTAGE, ObservableSpec, ParamAddress
+    from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
     from academic_core.domain.circuits.mna.sensitivity import SensitivityConfig, solve_dc_sensitivity
-    r = solve_dc_sensitivity(_circuito(), SensitivityConfig((ParamAddress("M1", "Kp"),)))
-    assert r.status.name == "UNSUPPORTED" and any("EKV" in d for d in r.diagnostics)
+
+    def vd(factor):
+        c = _circuito()
+        m = next(x for x in c.components if x.ref == "M1")
+        m.parameters["Kp"] = Quantity(m.parameters["Kp"].value * factor, m.parameters["Kp"].unit)
+        return next(n.voltage.to_base() for n in solve_nonlinear_dc(c).node_voltages if n.node == "d"), m.parameters["Kp"].to_base()
+
+    r = solve_dc_sensitivity(_circuito(), SensitivityConfig((ParamAddress("M1", "Kp"),), (ObservableSpec(OBS_NODE_VOLTAGE, "d"),)))
+    assert r.status.name == "COMPLETED"
+    (arriba, kp1), (abajo, kp0) = vd(1 + D("1e-7")), vd(1 - D("1e-7"))
+    sale = next(iter(next(iter(r.observables.values()))["sensitivities"].values()))["derivative"]
+    assert abs(sale / ((arriba - abajo) / (kp1 - kp0)) - 1) < D("1e-6")
     # la de un parámetro que no es del MOSFET sí se calcula (la jacobiana es la del EKV)
     r = solve_dc_sensitivity(_circuito(), SensitivityConfig((ParamAddress("R1", "value"),)))
     assert r.status.name == "COMPLETED"

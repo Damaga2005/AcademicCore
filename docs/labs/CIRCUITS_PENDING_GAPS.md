@@ -57,7 +57,7 @@ Quedan límites documentados:
 - Resolver/explicitar límites de Early, activa inversa, MOS de vaciamiento, JFET, regiones, recombinación/generación y modelos térmicos; no confundir un modelo SPICE compatible en un subconjunto con un modelo semiconductor universal.
 - Las anchuras metalúrgicas de Gummel y contactos con S finita carecen de validación oficial; la unicidad del inverso por Newton no está demostrada.
 - El cálculo de intervalos de regiones MOS por muestreo/bisección no es exhaustivo; el reparto de corriente exacto está limitado a cuatro lazos.
-- Las sensibilidades rechazan parámetros/modelos para los que no hay derivadas demostradas.
+- Las sensibilidades de continua de lo que no tiene derivada escrita (Gummel-Poon, EKV, nivel 2, puertas de JFET) salen de la propia ley del dispositivo (2026-12-26, `tests/test_circuits_sensibilidad_transistores.py`); se rechazan las resistencias serie como parámetro del transistor y la de base modulada (`RBM`, `IRB`).
 - Completar los dos ítems sin enlace y la dimensión «límites» del inventario.
 
 ### CIR-GAP-07 — C-10 analógico (PARCIAL)

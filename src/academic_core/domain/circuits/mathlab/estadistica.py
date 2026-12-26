@@ -23,9 +23,11 @@ Incluye: Definiciones públicas: Descriptiva, descriptiva, Intervalo, intervalo,
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import contraste_de_grupos
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import probabilidad_base
@@ -341,7 +343,7 @@ def _ic_varianza(e, nivel, trace, semilla) -> Intervalo:
     sim = _cobertura(cubre, nivel, semilla) if n <= 400 else None
     I = Intervalo("la varianza σ²", float(s2), lo, hi, nivel, {"χ²_inf": qa, "χ²_sup": qb},
                   formula, cobertura=sim)
-    I.extra["desviacion"] = (math.sqrt(lo), math.sqrt(hi))
+    I.extra["desviación típica"] = (math.sqrt(lo), math.sqrt(hi))
     return I
 
 
@@ -498,7 +500,7 @@ def _ic_cociente_varianzas(e: dict, nivel: Fraction, trace: Trace) -> Intervalo:
     formula = f"[(s₁²/s₂²)/F_(1−α/2), (s₁²/s₂²)/F_(α/2)] con F = {q_sup:.6g} y {q_inf:.6g}"
     trace.regla("ic.cociente_var_res", f"{formula} = [{lo:.6g}, {hi:.6g}]")
     I = Intervalo("σ₁² / σ₂²", ratio, lo, hi, nivel, {"F_inf": q_inf, "F_sup": q_sup, "d1": d1, "d2": d2}, formula)
-    I.extra["desviacion_ratio"] = (math.sqrt(lo), math.sqrt(hi))
+    I.extra["σ₁/σ₂"] = (math.sqrt(lo), math.sqrt(hi))
     return I
 
 
@@ -553,6 +555,7 @@ class Contraste:
     alfa: Fraction
     alternativa: str
     detalle: dict = field(default_factory=dict)
+    pocas: int = 0                              # casillas con menos de 5 esperados
 
     def texto(self) -> str:
         decision = "se rechaza H₀" if self.rechaza else "no se rechaza H₀"
@@ -571,8 +574,53 @@ def _p_valor(d: probabilidad_distribuciones.Distribucion, t: float, alternativa:
     return 2 * min(F, 1 - F), 2 * min(Fq, 1 - Fq)
 
 
+
+def otra_medida(pide: str, datos, d) -> str:
+    """Las que solo se dan si se piden: coeficiente de variación, medias geométrica y armónica, rango."""
+    from academic_core.domain.circuits.mathlab import expresiones_ast, mvexpr_presentacion, valores_exactos
+
+    x = [probabilidad_base.fraccion(v) for v in datos]
+
+    def escrito(e, v: float) -> str:
+        e = valores_exactos.exactos(e)
+        return str(e.value) if isinstance(e, expresiones_ast.Num) else f"{mvexpr_presentacion.pretty(e)} ≈ {v:.10g}"
+    if pide.startswith("coeficiente"):
+        if not d.media:
+            raise _error("BAD_INPUT", "con media 0 el coeficiente de variación no existe")
+        cv = math.sqrt(d.var_n) / abs(d.media)
+        return escrito(expresiones_ast.Root(2, expresiones_ast.Num(d.var_n / d.media**2)), cv) + f": un {100 * cv:.4g} % (con la desviación de n)"
+    if pide in ("media geométrica", "media armónica"):
+        if min(x) <= 0:
+            raise _error("BAD_INPUT", f"la {pide} es para datos positivos")
+        if pide == "media armónica":
+            return str(len(x) / sum(1 / v for v in x))
+        p = math.prod(x)
+        r = tuple(round(v ** (1 / len(x))) if v < 10**300 else 0 for v in (p.numerator, p.denominator))
+        if r[1] and r[0] ** len(x) == p.numerator and r[1] ** len(x) == p.denominator:
+            return str(Fraction(*r))
+        v = math.exp(sum(math.log(v) for v in x) / len(x))
+        return f"raíz {len(x)}.ª de {p} ≈ {v:.10g}" if len(str(p)) < 30 else f"≈ {v:.10g}"
+    if pide == "rango":
+        return str(max(x) - min(x))
+    if m := re.fullmatch(r"percentil (\d+(?:\.\d+)?)", pide):    # interpolando, como Q1 y Q3; y, si no coincide, el dato que ocupa el lugar p·n/100
+        p = Fraction(m[1])
+        if not 0 < p < 100:
+            raise _error("BAD_INPUT", "el percentil va de 0 a 100, sin llegar a ninguno de los dos")
+        y, k = sorted(x), p * len(x) / 100
+        contando = (y[int(k) - 1] + y[int(k)]) / 2 if k.denominator == 1 else y[int(k)]
+        h = p * (len(x) - 1) / 100
+        i = int(h)
+        entre = y[i] + (h - i) * (y[min(i + 1, len(y) - 1)] - y[i])
+        return str(entre) + ("" if entre == contando else f" interpolando; {contando} si se cuentan los datos sin interpolar")
+    if pide == "desviación media":
+        return str(sum((abs(v - d.media) for v in x), Fraction(0)) / len(x))
+    if pide == "rango intercuartílico":
+        return str(d.q3 - d.q1)
+    return ""
+
+
 def contraste(e: dict, trace: Trace | None = None) -> Contraste:
-    """``e["tipo"]`` ∈ media, proporcion, varianza, bondad, independencia;
+    """``e["tipo"]`` ∈ media, proporcion, varianza, bondad, independencia, y los que comparan grupos: dif_medias, pareadas, dos_varianzas, dif_proporciones, anova;
     ``alternativa`` ∈ distinta (bilateral), mayor, menor."""
     trace = trace if trace is not None else Trace()
     alfa = probabilidad_base.fraccion(e.get("alfa", "0.05"), "α")
@@ -581,6 +629,7 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
         raise _error("BAD_INPUT", "alternativa: distinta, mayor o menor")
     tipo = str(e.get("tipo", "media")).lower()
     simbolo = {"distinta": "≠", "mayor": ">", "menor": "<"}[alt]
+    detalle: dict = {}
     if tipo == "media":
         n, media, s2 = _resumen(e, trace)
         mu0 = probabilidad_base.fraccion(e["mu0"], "μ₀")
@@ -624,6 +673,9 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
                      why="población normal: la cuasivarianza escalada es χ²")
     elif tipo in ("bondad", "independencia"):
         return _chi2_tabla(e, tipo, alfa, trace)
+    elif tipo in contraste_de_grupos.TIPOS:
+        q = contraste_de_grupos.plantea(e, tipo, alt, trace)
+        nombre, t, d, ley, alt, detalle = q.nombre, q.estadistico, q.distribucion, q.ley, q.alternativa, q.detalle
     else:
         raise _error("BAD_INPUT", f"contraste «{tipo}» no reconocido")
     p, pq = _p_valor(d, t, alt)
@@ -649,7 +701,7 @@ def contraste(e: dict, trace: Trace | None = None) -> Contraste:
     trace.regla("contraste.decision", f"p = {p:.6g} {'<' if rechaza else '≥'} α = {alfa}: "
                                       f"{'se rechaza' if rechaza else 'no se rechaza'} H₀",
                 why="el p-valor es la probabilidad, bajo H₀, de un estadístico tan extremo o más")
-    return Contraste(nombre, t, ley, p, crit, rechaza, alfa, alt)
+    return Contraste(nombre, t, ley, p, crit, rechaza, alfa, alt, detalle)
 
 
 def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
@@ -658,6 +710,10 @@ def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
         n = sum(obs, Fraction(0))
         if e.get("probabilidades") is not None:
             ps = [probabilidad_base.fraccion(v, "p") for v in e["probabilidades"]]
+            if len(ps) != len(obs):
+                raise _error("BAD_INPUT", f"hay {len(obs)} recuentos y {len(ps)} probabilidades: tiene que haber las mismas")
+            if min(ps, default=0) <= 0:
+                raise _error("BAD_INPUT", "cada probabilidad tiene que ser mayor que 0")
             if sum(ps, Fraction(0)) != 1:
                 raise _error("BAD_INPUT", "las probabilidades no suman 1")
             esp = [n * p for p in ps]
@@ -665,13 +721,21 @@ def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
             esp = [n / len(obs)] * len(obs)
         estimados = int(e.get("parametros_estimados", 0))
         gl = len(obs) - 1 - estimados
-        celdas = list(zip(obs, esp))
+        if min(obs, default=0) < 0 or not n:
+            raise _error("BAD_INPUT", "los recuentos no pueden ser negativos ni ser todos 0")
+        celdas = list(zip(obs, esp, strict=True))
         nombre = "bondad de ajuste χ²"
     else:
         tabla = [[probabilidad_base.fraccion(v, "frecuencia") for v in fila] for fila in e["tabla"]]
+        if len({len(f) for f in tabla}) != 1:
+            raise _error("BAD_INPUT", "todas las filas de la tabla tienen que tener las mismas columnas")
+        if min((v for f in tabla for v in f), default=0) < 0:
+            raise _error("BAD_INPUT", "los recuentos no pueden ser negativos")
         filas = [sum(f, Fraction(0)) for f in tabla]
         cols = [sum((f[j] for f in tabla), Fraction(0)) for j in range(len(tabla[0]))]
         n = sum(filas, Fraction(0))
+        if 0 in filas or 0 in cols:
+            raise _error("BAD_INPUT", "hay una fila o una columna sin ningún caso: se quita de la tabla")
         celdas = [(tabla[i][j], filas[i] * cols[j] / n) for i in range(len(tabla))
                   for j in range(len(cols))]
         gl = (len(tabla) - 1) * (len(cols) - 1)
@@ -695,7 +759,7 @@ def _chi2_tabla(e, tipo, alfa, trace) -> Contraste:
     if (float(estad) > crit) != rechaza:
         raise _error("DISCREPANT", "la región crítica y el p-valor no coinciden")
     return Contraste(nombre, float(estad), f"χ² con {gl} g.l.", p, (crit,), rechaza, alfa,
-                     "mayor", {"esperadas": [str(E) for _, E in celdas], "exacto": str(estad)})
+                     "mayor", {"esperadas": [str(E) for _, E in celdas], "exacto": str(estad)}, len(pocas))
 
 
 # ---------------------------------------------------------------------------
@@ -877,7 +941,7 @@ def estimadores(familia: str, xs, trace: Trace | None = None, params: dict | Non
         mv = {"λ": lam_mv}
         logL = lambda l: n * math.log(l / 2) - l * float(suma_abs)
         rango = (float(lam_mv) / 4, float(lam_mv) * 3)
-        why = f"Laplace: E[(X−μ)²] = 2/λ² da λ̃ = √(2/m₂); ∂logL/∂λ = n/λ − Σ|xᵢ−μ| = 0 da λ̂ = n/Σ|xᵢ−μ|"
+        why = "Laplace: E[(X−μ)²] = 2/λ² da λ̃ = √(2/m₂); ∂logL/∂λ = n/λ − Σ|xᵢ−μ| = 0 da λ̂ = n/Σ|xᵢ−μ|"
     elif fam == "densidad":
         return _estimadores_densidad(params, datos, trace)
     else:

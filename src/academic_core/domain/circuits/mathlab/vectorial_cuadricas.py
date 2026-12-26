@@ -22,9 +22,8 @@ from academic_core.domain.circuits.mathlab.vectorial_superficies import (
 def cuadrica(A, b=None, c=0, trace: Trace | None = None) -> dict:
     """Clasifica xᵀAx + bᵀx + c = 0 (A simétrica 3×3) por sus autovalores.
 
-    Centro (si det ≠ 0), signatura y tipo: elipsoide, hiperboloides,
-    cono, paraboloides, cilindros o planos. Los signos salen de los
-    autovalores exactos cuando los hay (ℚ/ℚ(√r)) y numéricos si no.
+    Centro (si det ≠ 0), signatura y tipo, contados con fracciones
+    (``cuadricas_por_ecuacion``); los autovalores exactos quedan en los pasos.
     """
     from academic_core.domain.circuits.mathlab import autovalores_exactos
 
@@ -52,57 +51,14 @@ def cuadrica(A, b=None, c=0, trace: Trace | None = None) -> dict:
         # exactos en la traza y los verifique contra el polinomio característico
         autovalores_exactos.autovalores(M, trace)
     except Exception:  # noqa: BLE001
-        pass                    # sin forma exacta; abajo van los numéricos
-    zs = autovalores_exactos.autovalores_numericos([[float(x) for x in fila] for fila in M])
-    pos = sum(1 for z in zs if z.real > 1e-9 * max(1.0, max(abs(w.real) for w in zs)))
-    neg = sum(1 for z in zs if z.real < -1e-9 * max(1.0, max(abs(w.real) for w in zs)))
+        pass                    # sin forma exacta; el tipo no los necesita
+    from academic_core.domain.circuits.mathlab import cuadricas_por_ecuacion as CE
+
+    if len(bv) != 3:
+        raise _error("BAD_INPUT", "b lleva tres números")
+    pos, neg = CE.signos(M)
     cer = 3 - pos - neg
-    def _det3(X):
-        return (X[0][0] * (X[1][1] * X[2][2] - X[1][2] * X[2][1])
-                - X[0][1] * (X[1][0] * X[2][2] - X[1][2] * X[2][0])
-                + X[0][2] * (X[1][0] * X[2][1] - X[1][1] * X[2][0]))
-    det = _det3(M)
-    centro = None
-    if det != 0:
-        centro = []
-        for j in range(3):
-            X = [list(f) for f in M]
-            for i in range(3):
-                X[i][j] = -bv[i] / 2
-            centro.append(_det3(X) / det)
-    if cer == 0:
-        tipo = ("elipsoide" if (pos == 3 or neg == 3) else
-                "hiperboloide de una hoja" if sorted((pos, neg)) == [1, 2] else
-                "hiperboloide de dos hojas")
-    elif cer == 1:
-        # paraboloide o cilindro: manda el término lineal en la dirección
-        # del núcleo (núcleo = fila₁ × fila₂ si el rango es 2)
-        nul = None
-        for (a1, a2) in (((M[0], M[1])), ((M[0], M[2])), ((M[1], M[2]))):
-            cx = a1[1] * a2[2] - a1[2] * a2[1]
-            cy = a1[2] * a2[0] - a1[0] * a2[2]
-            cz = a1[0] * a2[1] - a1[1] * a2[0]
-            if cx != 0 or cy != 0 or cz != 0:
-                nul = (cx, cy, cz)
-                break
-        lin = (sum(bv[i] * nul[i] for i in range(3)) != 0) if nul else True
-        if pos == 2 or neg == 2:
-            tipo = ("paraboloide elíptico" if lin else "cilindro elíptico")
-        elif (pos, neg) == (1, 1):
-            tipo = ("paraboloide hiperbólico" if lin else "cilindro hiperbólico")
-        else:
-            tipo = "cilindro/haz degenerado"
-    elif cer == 2:
-        tipo = "cilindro parabólico o planos paralelos"
-    else:
-        tipo = "plano o vacío"
-    # cono frente a elipsoide: el término independiente en el centro decide
-    if cer == 0 and centro is not None:
-        carry = sum(M[i][j] * centro[i] * centro[j]
-                    for i in range(3) for j in range(3))
-        resto = carry + sum(bv[i] * centro[i] for i in range(3)) + cc
-        if resto == 0:
-            tipo = "cono elíptico (vértice en el centro)"
+    centro, tipo = CE._centro(M, bv), CE.tipo(M, bv, cc)
     trace.verificacion("vect.cuadrica_signatura",
                        f"signatura ({pos}, {neg}, {cer}): {tipo}")
     return {"tipo": tipo, "signatura": (pos, neg, cer), "centro": centro}
@@ -225,6 +181,25 @@ def _radio(g: mx.Expr, z: str, a, b, trace: Trace) -> mx.Expr:
     return multiple_integrando._limpio(mx.Pow(g, mx.num(Fraction(1, 2))))
 
 
+def _donde_hay_radio(g: mx.Expr, trace: Trace) -> tuple[list, list]:
+    """Sin cotas de z, un sólido cerrado como x² + y² + z² ≤ 4 va de donde el radio empieza a donde acaba: las dos raíces de g(z) = 4 − z²."""
+    from fractions import Fraction
+
+    from academic_core.domain.circuits.mathlab.euler import _raiz_racional
+
+    c = mx._coeficientes(g, "z")
+    if c is None or len(c) != 3 or c[2] >= 0:
+        return [], []
+    a, b, c0 = Fraction(c[2]), Fraction(c[1]), Fraction(c[0])
+    disc = b * b - 4 * a * c0
+    r = _raiz_racional(disc)
+    if disc <= 0 or r is None:
+        return [], []
+    lo, hi = sorted(((-b - r) / (2 * a), (-b + r) / (2 * a)))
+    trace.regla("vect.revolucion_cerrada", f"x² + y² ≤ {mx.text(g)} solo tiene puntos con {lo} ≤ z ≤ {hi}")
+    return [lo], [hi]
+
+
 def region_revolucion(desigualdades, trace: Trace | None = None) -> dict:
     """Sólido {a ≤ z ≤ b, g_inf(z) ≤ x² + y² ≤ g_sup(z)} leído de sus desigualdades.
 
@@ -275,6 +250,8 @@ def region_revolucion(desigualdades, trace: Trace | None = None) -> dict:
             raise _no(f"«{mx.text(h)} ≤ 0» no depende de x, y solo a través de x² + y²")
         g = multiple_integrando._limpio(mx.Div(mx.Neg(h0), mx.num(k)))
         (g_sup if k > 0 else g_inf).append(g)
+    if not z_lo and not z_hi and len(g_sup) == 1 and not g_inf:
+        z_lo, z_hi = _donde_hay_radio(g_sup[0], trace)
     if len(z_lo) != 1 or len(z_hi) != 1 or len(g_sup) != 1 or len(g_inf) > 1:
         raise _no("se necesita exactamente a ≤ z ≤ b, una cota superior de x² + y² y, como "
                   "mucho, una inferior")

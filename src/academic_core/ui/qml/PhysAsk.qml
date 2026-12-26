@@ -37,13 +37,30 @@ AcCard {
         AcButton { id: find; objectName: "physDetect"; Layout.alignment: Qt.AlignTop; text: "Leer el enunciado"; onClicked: physics.detect(input.text) }
     }
     Flow {
-        visible: !root.g.found
+        visible: !root.g.found && root.g.parts.length === 0
         width: root.inside
         spacing: 6
         AcText { text: "Por ejemplo"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
         Repeater { model: root.g.examples; ToggleChip { required property string modelData; required property int index; objectName: "physTry:" + index; limit: root.inside; text: modelData; onClicked: { input.text = modelData; physics.detect(modelData) } } }
     }
-    WarnNote { objectName: "physMissed"; visible: root.g.missed; width: root.inside; text: "No reconozco el problema. Di qué cuerpo o aparato es y qué le pasa, o elige la operación debajo." }
+    Column {
+        visible: root.g.parts.length > 0
+        width: root.inside
+        spacing: 6
+        AcText { text: "Trae " + root.g.parts.length + " apartados. Se resuelven de uno en uno:"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary }
+        Repeater { model: root.g.parts; ToggleChip { required property var modelData; objectName: "physPart:" + modelData.i; limit: root.inside; on: modelData.on; text: (modelData.done ? "✓ " : "") + modelData.label + ") " + modelData.text; Accessible.name: "Apartado " + modelData.label + (modelData.done ? ", resuelto: " : ": ") + modelData.text; onClicked: physics.part(modelData.i) } }
+    }
+    WarnNote { objectName: "physMissed"; visible: root.g.missed && !root.g.circuit && !root.g.elsewhere.go && physics.second.view.state !== "reading"; width: root.inside; text: root.g.parts.length > 0 ? "Este apartado no lo sé leer. Prueba a contarlo tú con sus datos, o elige la operación debajo." : "No reconozco el problema. Di qué cuerpo o aparato es y qué le pasa, o elige la operación debajo." }
+    SecondNote { width: root.inside; second: physics.second }
+    ElsewhereNote { objectName: "physElsewhere"; width: root.inside; place: root.g.elsewhere }
+    Flow {
+        objectName: "physCircuit"
+        visible: root.g.circuit
+        width: root.inside
+        spacing: 10
+        AcText { width: Math.min(implicitWidth, parent.width); wrapMode: Text.WordWrap; topPadding: 4; font.pixelSize: 13; text: root.g.found ? "También se puede dibujar y medir:" : "Es un circuito: lo resuelve «Circuitos», con su dibujo y sus pasos." }
+        AcButton { objectName: "physToCircuits"; small: root.g.found; kind: root.g.found ? "normal" : "primary"; text: "Abrir en Circuitos ›"; onClicked: { bench.interpret(root.g.typed, ""); nav.go("engineering/circuits") } }
+    }
     Rectangle {
         objectName: "physGuess"
         visible: root.g.found

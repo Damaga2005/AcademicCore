@@ -122,10 +122,30 @@ def sindrome(H: list[list[int]], r: list[int],
         if any(sum(H[i][t] * c[t] for t in range(n)) % 2 for i in range(len(H))):
             raise _error("DISCREPANT", "la palabra corregida no tiene síndrome 0")
         trace.verificacion("sen.sindrome_uno",
-                           f"s = columna {j}: se invierte y H·c = 0")
+                           f"s = columna {j + 1}: se cambia ese bit y H·c = 0")
         return {"sindrome": s, "corrige": j, "palabra": c}
     trace.aviso("sen.sindrome_mas", "s sin columna: más de t errores, NO se corrige")
     raise _no("más errores de los corregibles: se avisa, no se inventa")
+
+
+def distancia_hamming(a, b, trace: Trace | None = None) -> list[int]:
+    """Los sitios, contando desde 1, en que dos palabras de bits son distintas."""
+    trace = trace if trace is not None else Trace()
+    a, b = str(a).strip(), str(b).strip()
+    if not a or len(a) != len(b) or set(a + b) - {"0", "1"}:
+        raise _error("BAD_INPUT", "las dos palabras tienen que ser de ceros y unos, e igual de largas")
+    trace.metodo("sen.hamming", "Se comparan los bits uno a uno", why="la distancia de Hamming es el número de sitios en que no coinciden")
+    r = [i for i, (x, y) in enumerate(zip(a, b, strict=True), 1) if x != y]
+    if (int(a, 2) ^ int(b, 2)).bit_count() != len(r):
+        raise _error("DISCREPANT", "los dos recuentos no coinciden")
+    trace.verificacion("sen.hamming_xor", f"la suma sin llevadas tiene {len(r)} unos")
+    return r
+
+
+def _bits(xs) -> list[int]:
+    if any(str(x) not in ("0", "1") for x in xs):
+        raise _error("BAD_INPUT", "solo hay ceros y unos")
+    return [int(x) for x in xs]
 
 
 def crc(mensaje: list[int], generador: list[int],
@@ -134,8 +154,8 @@ def crc(mensaje: list[int], generador: list[int],
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.crc", "añadir r ceros, dividir con XOR, resto = CRC",
                  why="la división larga con XOR es el algoritmo del CRC")
-    msg = [int(x) & 1 for x in mensaje]
-    gen = [int(x) & 1 for x in generador]
+    msg = _bits(mensaje)
+    gen = _bits(generador)
     if not gen or gen[0] != 1 or gen[-1] != 1:
         raise _error("BAD_INPUT", "generador con término independiente 1")
     r = len(gen) - 1
@@ -160,7 +180,7 @@ def crc(mensaje: list[int], generador: list[int],
 def paridad(bits: list[int], trace: Trace | None = None) -> dict:
     """Bit de paridad par: XOR de todos."""
     trace = trace if trace is not None else Trace()
-    b = [int(x) & 1 for x in bits]
+    b = _bits(bits)
     if not b:
         raise _error("BAD_INPUT", "faltan los bits")
     p = sum(b) % 2

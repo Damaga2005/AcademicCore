@@ -7,6 +7,8 @@ headings, code, links, footnotes-as-links. Declares only what tests prove.
 
 from __future__ import annotations
 
+from academic_core.documents.ast import section_title
+
 _LATEX_ESCAPES = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%",
                   "$": r"\$", "#": r"\#", "_": r"\_", "{": r"\{",
                   "}": r"\}", "~": r"\textasciitilde{}",
@@ -90,7 +92,8 @@ def _block(n) -> str:
         cap = f"\n% caption: {escape(a['caption'])}" if a.get("caption") else ""
         return f"\\begin{{tabular}}{{{spec}}}\n" + "\n".join(rows) + f"\n\\end{{tabular}}{cap}"
     if k == "section":
-        title = f"\\subsection*{{{escape(a.get('title', ''))}}}\n" if a.get("title") else ""
+        own = section_title(n)
+        title = f"\\subsection*{{{escape(own)}}}\n" if own else ""
         return title + "\n\n".join(_block(c) for c in n.children)
     return "\n\n".join(_block(c) for c in n.children)
 

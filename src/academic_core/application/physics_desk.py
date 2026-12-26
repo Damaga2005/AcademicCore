@@ -17,7 +17,8 @@ from academic_core.application.math_text import pretty
 from academic_core.application.physics_catalog import TITLES
 from academic_core.application.physics_charts import chart
 from academic_core.application.physics_sketches import sketch
-from academic_core.application.physics_terms import OUT, SURE, WORDS, Term, symbol, term, unit_text, warm
+from academic_core.application.physics_wording import VALUES, well_said
+from academic_core.application.physics_terms import BY_TOPIC, OUT, SURE, WORDS, Term, symbol, term, unit_text, warm
 from academic_core.domain.circuits.physics.calculadoras import calcular
 from academic_core.domain.circuits.physics.desarrollo import desarrollo
 from academic_core.domain.circuits.physics.unidades import convertir, convertir_salto
@@ -27,8 +28,10 @@ from academic_core.errors import ValidationError
 _NUMBER = r"[-+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)"
 _QUANTITY = re.compile(rf"\s*({_NUMBER})\s*(?:(?:[·x×*]\s*)?10\s*\^\s*\(?([-+]?\d+)\)?|[eE]([-+]?\d+)|/\s*({_NUMBER})(?=\s*$))?\s*(.*?)\s*$")
 _UP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
-_HIDDEN = ("modo", "submodo", "mode", "tipo", "tipus")
+_HIDDEN = ("pide", "modo", "submodo", "mode", "tipo", "tipus")
 _DELTA = re.compile(r"(delta|salto|incremento|gradiente|diferencia)_t(emp\w*)?(_|$)", re.IGNORECASE)
+#: Vectores complejos: una fila por componente, con su parte real y su parte imaginaria.
+_PHASOR = re.compile(r"[EHDB]\d?(_|$)|campo_(por|fijo)|corriente_superficial")
 KPIS = 4
 
 
@@ -100,10 +103,14 @@ def _term(op: str, path: str, entry: dict | None = None) -> Term:
     if up and last in ("re", "im"):                          # un dato complejo: qué parte es, de qué, y en la unidad del dato
         whole = _term(op, ".".join(up), entry)
         return replace(whole, name=f"{whole.name}, parte {'real' if last == 're' else 'imaginaria'}")
+    if up and up[-1].startswith("coeficientes") and re.fullmatch(r"(?:[xyz]\d?)+|c", last):       # los de un polinomio: «x2» es el que va con x²
+        return Term("Término constante" if last == "c" else "Coeficiente de " + re.sub(r"\d", lambda m: "⁰¹²³⁴⁵⁶⁷⁸⁹"[int(m[0])], last))
     return warm(term(_key(path), op), entry or {})
 
 
 def _kind(value: object) -> str:
+    if value is None:                                        # una casilla en blanco: el dato que se busca
+        return "num"
     if isinstance(value, bool):
         return "bool"
     if isinstance(value, (int, float)):
@@ -116,6 +123,8 @@ def _kind(value: object) -> str:
 
 
 def _text(value: object) -> str:
+    if value is None:
+        return ""
     if isinstance(value, (list, tuple)):
         return "; ".join(_text(v) for v in value)
     return shown(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else str(value)
@@ -128,7 +137,7 @@ def _lower(name: str) -> str:
 def _one(name: str) -> str:
     """«Fuerzas conocidas» → «Fuerza conocida», para numerarlas."""
     head = re.match(r"[^(]*?(?= de | que |\s*\(|$)", name)[0]
-    single = " ".join(re.sub(r"ones$", "ón", w) if w.endswith("ones") else re.sub(r"les$", "l", w) if w.endswith("les") else w[:-1] if w.endswith("s") else w for w in head.split())
+    single = " ".join(re.sub(r"ones$", "ón", w) if w.endswith("ones") else re.sub(r"les$", "l", w) if w.endswith("les") else re.sub(r"des$", "d", w) if w.endswith("dades") else w[:-1] if w.endswith("s") else w for w in head.split())
     return single + re.sub(r"^ que (entra|sale)n", r" que \1", name[len(head):])
 
 
@@ -150,12 +159,14 @@ def fields(op: str, entry: dict, case: str = "") -> list[dict]:
                 walk(f"{path}.{k}", v, t.name)
         elif kind == "rows":
             out.append(row | {"value": str(len(value))})
+            phasor = _PHASOR.match(key) and len(value) == 3 and all(isinstance(x, (list, tuple)) and len(x) == 2 for x in value)
             for i, item in enumerate(value):
                 if isinstance(item, dict):
                     for k, v in item.items():
                         walk(f"{path}.{i}.{k}", v, f"{_one(t.name)} {i + 1}")
                 else:
-                    out.append(row | {"path": f"{path}.{i}", "kind": "list", "label": f"{_one(t.name)} {i + 1}", "group": t.name, "value": _text(item)})
+                    label = f"{t.name}, en {'xyz'[i]}: parte real; imaginaria" if phasor else f"{_one(t.name)} {i + 1}"
+                    out.append(row | {"path": f"{path}.{i}", "kind": "list", "label": label, "group": t.name, "value": _text(item)})
         elif kind == "bool":
             out.append(row | {"on": value, "value": "sí" if value else "no"})
         else:
@@ -180,6 +191,9 @@ def read(op: str, entry: dict, texts: dict[str, str]) -> dict:
         elif kind == "bool":
             new = text == "sí"
         elif kind == "num":
+            if op == BY_TOPIC and not text.strip():
+                out[path] = None
+                continue
             v = quantity(text, t.unit, name, key)
             new = int(v) if isinstance(old, int) and v == int(v) else v
         elif kind == "list":
@@ -247,6 +261,8 @@ class Solved:
 
 _SEALS = {"verificado": ("ok", "Comprobado", "El resultado se ha comprobado por otro camino"), "solo_numerico": ("warn", "Solo numérico", "Es una aproximación numérica, sin una comprobación exacta"),
           "no_verificado": ("warn", "Sin comprobar", "No se ha podido comprobar por otro camino"), "discrepa": ("bad", "No cuadra", "Los dos caminos no dan lo mismo: o los datos no encajan entre sí, o el resultado no es de fiar")}
+#: Lo que dice el motor cuando ha usado la fórmula y no hay otro camino: no es una aproximación.
+_FORMULA = re.compile("la comprobación reescribe el mismo cálculo|sin segundo camino")
 _STATES = {"cumplida": ("ok", ""), "valida": ("ok", ""), "verificada": ("ok", "comprobada"), "verificado": ("ok", "comprobado"), "asumida": ("warn", "se da por supuesta"), "asumido": ("warn", "se da por supuesto"), "aproximacion": ("warn", "es una aproximación"),
            "aproximacion_al_limite": ("warn", "está al límite de lo válido"), "usar_formulas_exactas": ("warn", "aquí harían falta las fórmulas exactas"), "verificada_V_CM_cero": ("ok", "comprobada: el centro de masas no se mueve"), "refutada_W_no_nulo": ("bad", "no se cumple: el trabajo no es cero"),
            "violacion": ("bad", "no se cumple"), "no_cumplida": ("bad", "no se cumple")}
@@ -329,7 +345,8 @@ def _say(v: object) -> str:
     if isinstance(v, (list, tuple)):
         few = [_say(x) for x in v[:12]]
         return "(" + "; ".join(few) + (f"; … {len(v)} valores" if len(v) > 12 else "") + ")"
-    return _words(v) if re.fullmatch(r"\w+", str(v)) else _line(str(v))
+    said = _words(v) if re.fullmatch(r"\w+", str(v)) else _line(str(v))
+    return VALUES.get(said, said)
 
 
 def _numbers(entry: object) -> list[float]:
@@ -341,7 +358,16 @@ def _numbers(entry: object) -> list[float]:
 
 
 def _named(op: str, path: str, unit: str) -> Term:
+    t = _plainly_named(op, path, unit)
+    if not unit and re.search(r"_J\.(?:\w+\.)?(?:Q|W|dU|delta_U)$", path):       # la unidad va en el nombre del grupo: «procesos_J.….Q»
+        t = replace(t, unit="J")
+    return replace(t, name=well_said(t.name, rules=False))
+
+
+def _plainly_named(op: str, path: str, unit: str) -> Term:
     parts = path.split(".")
+    if len(parts) == 3 and parts[1].isdigit() and (known := SURE.get(f"{parts[0]}.*.{parts[2]}")):       # una casilla de una tabla
+        return Term(f"{known[0]} ({int(parts[1]) + 1})", "", known[1])
     if known := SURE.get(f"{op}.{path}") or SURE.get(path) or SURE.get(parts[-1]):
         return Term(known[0], "", known[1])
     t = Term(OUT[parts[-1]][0], "", unit_text(unit) or OUT[parts[-1]][1]) if parts[-1] in OUT else term(parts[-1], op, unit)
@@ -361,7 +387,7 @@ def rows(op: str, entry: dict, values: dict, units: dict) -> tuple[Row, ...]:
             continue
         t = _named(op, path, unit)
         plain = isinstance(v, (int, float)) and not isinstance(v, bool)
-        given = plain and any(float(entry[k]) == float(v) and (k == path or k.split("_")[0] == path.split("_")[0] or i.name == t.name) for k, i in inputs.items())
+        given = plain and entry.get(path, 0) is not None and any(float(entry[k]) == float(v) and (k == path or k.split("_")[0] == path.split("_")[0] or i.name == t.name) for k, i in inputs.items())
         row = Row(path, t.name, t.symbol, t.unit, _say(v), float(v) if plain and math.isfinite(v) else None, given)
         twin = next((i for i, o in enumerate(out) if (o.name, o.unit, o.text) == (row.name, row.unit, row.text) and (o.symbol == row.symbol or not (o.symbol and row.symbol))), None)
         if twin is None:
@@ -389,6 +415,11 @@ _FIRST = {
     "calculadora_sistemes_particules_colisions_general": "v1_final_m_s v2_final_m_s energia_disipada_choque_J velocidad_cm_m_s masa_total_kg posicion_cm_m",
     "cruce_rio_relativo": "menor_tiempo.tiempo_segundos menor_tiempo.desviacion_aguas_abajo_metros cruce_enfrente.angulo_aguas_arriba_grados cruce_enfrente.tiempo_segundos",
     "calculadora_vibracions_ones_harmonica_optica": "distancia_imagen_s_prime_m aumento_lateral_m naturaleza_imagen orientacion_imagen periodo_s frecuencia_hz velocidad_propagacion_m_s elongacion_x_m elongacion_y_m velocidad_m_s velocidad_transversal_m_s",
+    "cuerpos_en_el_plano": "carga_desconocida_C distancia_maxima_m punto_de_equilibrio_m velocidad_al_llegar_m_s fuerza_modulo_N fuerza_vector_N trabajo_del_campo_J campo_electrico_vector_N_C gravedad_vector_m_s2 campo_electrico_modulo_N_C gravedad_modulo_m_s2",
+    **{f"cuerpos_en_el_plano {c}": "velocidad_al_llegar_m_s trabajo_del_campo_J fuerza_modulo_N fuerza_vector_N" for c in ("cargas_camino", "masas_camino")},
+    "potencial_sistema_carregues_puntuals": "campo_electrico_vector_N_C campo_electrico_modulo_N_C potencial_V",
+    "ecuacion_de_onda": "ecuacion_de_la_onda fase_inicial_rad velocidad_transversal_m_s elongacion_y_m velocidad_propagacion_m_s amplitud_m longitud_onda_m",
+    "ecuacion_de_onda escrita": "longitud_onda_m periodo_s velocidad_propagacion_m_s sentido_de_la_onda",
     "calculadora_lents_primes_i_dioptres": "posicion_imagen_s_prima_m aumento_lateral tipo_imagen potencia_dioptrias_D potencia_dioptrio",
     "calculadora_snell_reflexio_total": "angulo_refraccion_deg reflexion_total_interna desviacion_minima_prisma_deg angulo_critico_deg reflectancia_R",
     "energia_solido_rodante": "v_CM velocidad_angular_omega energia_cinetica_traslacion energia_cinetica_rotacion",
@@ -400,10 +431,14 @@ _FIRST = {
 }
 
 
-def _best(found: tuple[Row, ...], op: str = "") -> tuple[Row, ...]:
+def _best(found: tuple[Row, ...], op: str = "", case: str = "", wanted: str = "") -> tuple[Row, ...]:
     """Hasta cuatro resultados que no eran datos, sin repetir una magnitud en otra unidad."""
     by = {r.key: r for r in found if not r.given}
-    if asked := [by[k] for k in _FIRST.get(op, "").split() if k in by][:KPIS]:
+    if op == BY_TOPIC:                                       # el motor pone delante lo que se pide
+        return tuple(by.values())[:KPIS]
+    if asked := [by[k] for k in wanted.split(",") if k in by]:      # lo que pregunta el enunciado
+        return tuple(asked[:KPIS])
+    if asked := [by[k] for k in _FIRST.get(f"{op} {case}", _FIRST.get(op, "")).split() if k in by][:KPIS]:
         return tuple(asked)
     out: list[Row] = []
     for r in found:
@@ -430,12 +465,25 @@ def _worked(op: str, entry: dict, r) -> tuple[dict, ...]:
     return tuple(s | {"after": ""} for s in found) + tuple({"title": t, "before": "", "after": "", "why": "", "lines": lines, "conditions": ""} for t, lines in more)
 
 
+def _warning(op: str, text: str) -> str:
+    """Los avisos del motor nombran los resultados por su clave: aquí, por su nombre."""
+    if not (m := re.match(r"(resultado infinito en|no definido con estos datos \(se omite\):) ([\w., ]+?)(?:: .*)?$", text)):
+        return _line(text)
+    names = ", ".join(f"«{_named(op, k, '').name}»" for k in m[2].split(", "))
+    many = ", " in m[2]
+    if m[1].startswith("no"):
+        return f"{names}: {'no tienen' if many else 'no tiene'} valor con estos datos"
+    return f"{names}: {'salen infinitos' if many else 'sale infinito'}. Es un caso límite, o hay un dato que no puede ser"
+
+
 def solve(op: str, entry: dict, case: str = "") -> Solved:
     r = _run(op, entry)
     found = rows(op, entry, r.valores, r.unidades)
     level, name, why = _SEALS.get(r.sello.verdict, ("warn", _words(r.sello.verdict), "El motor no lo da por comprobado"))
+    if r.sello.verdict == "solo_numerico" and _FORMULA.match(str(r.sello.detail)):
+        name, why = "Con la fórmula", "Sale de la fórmula, sin una segunda comprobación por otro camino"
     hyps = tuple(hypothesis(h) for h in r.hipotesis)
-    return Solved(op, case, entry, found, _best(found, op), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_line(str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
+    return Solved(op, case, entry, found, _best(found, op, case, str(entry.get("pide") or "")), {"id": level, "name": name, "why": why, "method": _words(str(r.sello.method).replace(".", ": ")), "detail": _line(r.sello.detail)}, hyps, tuple(_warning(op, str(a)) for a in r.avisos), _worked(op, entry, r), r.grafica or chart(op, entry, r.valores), sketch(op, entry, r.valores))
 
 
 def _written(formula: str) -> str:
@@ -463,7 +511,7 @@ def report(s: Solved) -> str:
 
 def movable(op: str, entry: dict, case: str = "") -> list[dict]:
     """Los datos que son un número y se pueden mover."""
-    return [f for f in fields(op, entry, case) if f["kind"] == "num"]
+    return [f for f in fields(op, entry, case) if f["kind"] == "num" and f["value"]]
 
 
 def _outputs(op: str, entry: dict) -> dict[str, float]:

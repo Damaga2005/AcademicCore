@@ -77,7 +77,8 @@ def _fisica(peticion: C.Peticion) -> C.Resultado:
         r = mecanica_potencial.oscilacion(pot, e.get("E", 1), e.get("x_eq"), trace)
         return _ok(peticion, trace,
                    f"ω = {r['omega']:.6g} rad/s; v_max = {r['v_max']:.6g} m/s; "
-                   f"T = {r['T']:.6g} s (armónica {r['T_armonico']:.6g} s)",
+                   f"T = {r['T']:.6g} s (armónica {r['T_armonico']:.6g} s)" if r["omega"] else
+                   f"v_max = {r['v_max']:.6g} m/s; T = {r['T']:.6g} s (depende de la energía: no es armónica)",
                    "oscilación desde U(x)", f"T por cuadratura = RK4 = {r['T']:.6g} s")
     if calculo == "potencial_2d":
         r = mecanica_potencial.potencial_2d(e.get("U", "x*y^2"), e.get("A", [0, 0]),

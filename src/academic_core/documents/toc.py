@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from academic_core.documents.ast import section_title
+
 
 def slugify(text: str, existing: dict[str, int] | None = None) -> str:
     """GitHub-style slug: NFKD strip accents, lower, drop punctuation, spaces→hyphens.
@@ -43,8 +45,8 @@ def toc_entries(doc) -> list[tuple[int, str, str]]:
             title = text_of(n)
             if title:
                 out.append((n.attrs.get("level", 1), title, slugify(title, seen)))
-        elif n.kind == "section" and n.attrs.get("title"):
-            out.append((2, n.attrs["title"], slugify(n.attrs["title"], seen)))
+        elif n.kind == "section" and section_title(n):
+            out.append((2, section_title(n), slugify(section_title(n), seen)))
         for c in n.children:
             walk(c)
 

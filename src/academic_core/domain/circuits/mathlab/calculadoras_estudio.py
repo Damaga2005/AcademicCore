@@ -17,6 +17,7 @@ from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _expr,
@@ -149,12 +150,29 @@ def _grafica_estudio(f: expresiones_ast.Expr, var: str, est, n_puntos: int = 240
 
 def _estudio(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T7): the complete study of f — ``{"expr": "x*exp(-x)", "var": "x"}``."""
-    from academic_core.domain.circuits.mathlab import estudio_funcion
+    from academic_core.domain.circuits.mathlab import estudio_funcion, recorrido
 
     e = peticion.entrada
     f = _expresion_de(e, "expr", "f")
     var = str(e.get("var") or "x") if isinstance(e, dict) else "x"
     trace = Trace()
+    pedido = str(e.get("pide") or "").lower() if isinstance(e, dict) else ""
+    if isinstance(e, dict) and e.get("condiciones"):
+        from academic_core.domain.circuits.mathlab import funcion_con_condiciones
+
+        buenas, notas = funcion_con_condiciones.halla(f, var, str(e["condiciones"]), trace)
+        fuera = {}
+        for i, (valores, funcion) in enumerate(buenas, 1):
+            marca = f" ({i})" if len(buenas) > 1 else ""
+            fuera |= {k + marca: v for k, v in valores.items()} | {f"f({var})" + marca: funcion}
+        return _finalizar(peticion, trace, fuera or "Ningún valor de las letras cumple todo", aproximado=None, avisos=tuple(n[0].upper() + n[1:] for n in notas), sello=V.Seal(V.VERIFIED, "poniendo los valores y mirando cada condición otra vez", ""))
+    if mvexpr_walk.variables(f) - {var} and var in mvexpr_walk.variables(f):
+        from academic_core.domain.circuits.mathlab import estudio_con_letras
+
+        trace.metodo("estudio.letras", "Se busca dónde pueden cambiar las cosas (derivadas igual a 0 y bordes del dominio) y se mira el signo en cada tramo", why="las demás letras se tratan como números fijos")
+        fuera, condiciones = estudio_con_letras.estudia(f, var, pedido, trace)
+        return _finalizar(peticion, trace, fuera, aproximado=None, avisos=tuple(c[0].upper() + c[1:] for c in condiciones), sello=V.Seal(
+            V.VERIFIED, "probando la función a los dos lados y dentro y fuera del dominio, con números en las letras", ""))
     trace.metodo("estudio.completo", "dominio, simetría, cortes, asíntotas, f′ y f″ con tabla "
                  "de signos", why="es el orden del estudio de funciones del curso; cada "
                  "tramo se decide con un punto porque todos los ceros y bordes están hallados")
@@ -165,7 +183,19 @@ def _estudio(peticion: C.Peticion) -> C.Resultado:
     if not est.completo:
         sello = V.Seal(V.NUMERIC_ONLY, sello.method, sello.detail)
     grafica = _grafica_estudio(f, var, est)
-    return _finalizar(peticion, trace, est.texto(), aproximado=None, sello=sello,
+    lineas = est.texto().split("\n")
+    try:
+        ancho = recorrido.recorrido(est)
+    except Exception:  # noqa: BLE001 - un límite que no sale: no se dice
+        ancho = ""
+    if ancho:
+        lineas.append(f"recorrido: {ancho}")
+    if isinstance(e, dict) and e.get("pide"):               # lo que se ha pedido, lo primero
+        pide = tuple(str(e["pide"]).lower().split("|"))
+        if pide == ("recorrido",) and not ancho:
+            avisos += ("el recorrido no se puede asegurar con lo que se sabe de esta función",)
+        lineas.sort(key=lambda t: not t.startswith(pide))
+    return _finalizar(peticion, trace, "\n".join(lineas), aproximado=None, sello=sello,
                       avisos=avisos, grafica=grafica)
 
 

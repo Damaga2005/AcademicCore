@@ -3,16 +3,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtQuickWidgets import QQuickWidget
 
-from academic_core.application import home
+from academic_core.application import engine_run, home
 from academic_core.application.circuit_tools import AREAS
 from academic_core.application.projects import CLOSED
 
-from . import qml_base, routes, state_store
+from . import lab_sections, qml_base, routes, state_store
 from .qml_audio import AudioBridge
 from .qml_budget import BudgetBridge
 from .qml_bench import BenchBridge
@@ -20,11 +19,17 @@ from .qml_coverage import CoverageBridge
 from .qml_cmos import CmosBridge
 from .qml_comms import CommsBridge
 from .qml_control import ControlBridge
+from .qml_identify import IdentifyBridge
+from .qml_linearize import LinearizeBridge
+from .qml_cable import CableBridge
 from .qml_converter import ConverterBridge
+from .qml_engine import EngineBridge
 from .qml_devices import CurvesBridge, ToolsBridge
 from .qml_dft import DftBridge
 from .qml_discrete import DiscreteBridge
 from .qml_filter_design import FilterDesignBridge
+from .qml_films import SOURCES as FILMS
+from .qml_films import FilmsBridge
 from .qml_filters import FiltersBridge
 from .qml_convolution import ConvolutionBridge
 from .qml_fourier import FourierBridge
@@ -38,6 +43,7 @@ from .qml_calendar import CalendarBridge
 from .qml_errors import ErrorsBridge
 from .qml_home import HomeBridge
 from .qml_orbit import OrbitBridge
+from .qml_documents import DocumentPictures, DocumentsBridge
 from .qml_logic_asmd import LogicAsmdBridge
 from .qml_logic_concurrent import LogicGroupBridge
 from .qml_logic_cache import LogicCacheBridge
@@ -58,6 +64,7 @@ from .qml_logic_memory_timing import LogicMemoryTimeBridge
 from .qml_logic_memory import LogicMemoryBridge
 from .qml_logic_phases import LogicPhasesBridge
 from .qml_logic_photo import LogicPhotoBridge
+from .qml_logic_serial import LogicSerialBridge
 from .qml_logic_states import LogicStatesBridge
 from .qml_logic_timing import LogicTimingBridge
 from .qml_logic_table import LogicTableBridge
@@ -72,16 +79,19 @@ from .qml_palette import PaletteBridge
 from .qml_projects import Pictures, ProjectsBridge
 from .qml_reports import ReportPictures, ReportsBridge
 from .qml_math import MathBridge
-from .qml_drill import MathDrillBridge, PhysicsDrillBridge
+from .qml_notes import NotesBridge
+from .qml_drill import MathDrillBridge, PhysicsDrillBridge, SignalsDrillBridge
 from .qml_math_graph import MathGraphBridge
 from .qml_physics import PhysicsBridge
 from .qml_physics_data import PhysicsDataBridge
+from .qml_physics_correct import PhysicsCorrectBridge
 from .qml_physics_play import PhysicsPlayBridge
 from .qml_samples import SamplesBridge
 from .qml_settings import SettingsBridge
 from .qml_lab import LabBridge
 from .qml_sim import SimBridge
 from .qml_smith import SmithBridge
+from .qml_states import StatesBridge
 from .qml_transform import TransformBridge
 from .qml_subjects import CourseBridge, PlanBridge
 
@@ -103,9 +113,12 @@ class Nav(QObject):
     changed = Signal()
     sectionsChanged = Signal()
     searchRequested = Signal()
+    tellRequested = Signal(str)
+    partRequested = Signal(str)  # una sección de dentro de un laboratorio (lab_sections)
     message = Signal(str)
     fileRequested = Signal(int, int)  # abrir un archivo del proyecto por una página
     libraryFileRequested = Signal(str, int)  # abrir un archivo de la Biblioteca por una página (0: donde se dejó)
+    engineAsked = Signal(str, str)  # pantalla y función del motor que abrir en sus «Más cálculos»
     asked = Signal(str, str)  # algo que hacer en la pantalla que se acaba de abrir
     mistakeRequested = Signal(str)
     mockRequested = Signal(int)  # empezar un simulacro de esos minutos con el examen abierto
@@ -301,6 +314,12 @@ class Nav(QObject):
             self.go(route_id)
             self.asked.emit(route_id, what)
             return
+        if key.startswith("tell:"):  # un enunciado escrito en el buscador
+            self.tellRequested.emit(key[len("tell:"):])
+            return
+        if key.startswith("part:"):
+            self.partRequested.emit(key[len("part:"):])
+            return
         if key.startswith("day:"):
             self.go("calendar")
             self.asked.emit("calendar", key[len("day:"):])
@@ -308,6 +327,12 @@ class Nav(QObject):
         if key.startswith("mistake:"):
             self.go("errors")
             self.mistakeRequested.emit(key[len("mistake:"):])
+            return
+        if key.startswith("engine:"):  # una función del motor, en la pantalla de su laboratorio
+            tool = key[len("engine:"):]
+            if area := engine_run.area_of(tool.partition(":")[0]):
+                self.go(area)
+                self.engineAsked.emit(area, tool)
             return
         if key.startswith("calculator:"):  # las de una pantalla ya hecha se abren en ella
             tool = key[len("calculator:"):].removeprefix("CI-CALC-")
@@ -437,8 +462,12 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     report = ReportsBridge(nav, widget)
     widget.engine().addImageProvider("report", ReportPictures(report))
     widget.rootContext().setContextProperty("report", report)
+    desk = DocumentsBridge(nav, widget)
+    widget.engine().addImageProvider("desk", DocumentPictures(desk))
+    widget.rootContext().setContextProperty("desk", desk)
     shelf = LibraryBridge(nav, widget)
     widget.engine().addImageProvider("library", LibraryPictures(shelf))
+    widget.engine().addImageProvider("covers", shelf.covers)
     widget.rootContext().setContextProperty("shelf", shelf)
     bench = BenchBridge(nav, widget)
     widget.rootContext().setContextProperty("bench", bench)
@@ -449,12 +478,19 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("filters", FiltersBridge(nav, bench, widget))
     loop = ControlBridge(nav, widget)
     widget.rootContext().setContextProperty("loop", loop)
+    widget.rootContext().setContextProperty("identify", IdentifyBridge(nav, loop, widget))
+    states = StatesBridge(nav, widget)
+    widget.rootContext().setContextProperty("statelab", states)
+    widget.rootContext().setContextProperty("linearize", LinearizeBridge(nav, loop, states, widget))
+    widget.rootContext().setContextProperty("cable", CableBridge(nav, widget))
     widget.rootContext().setContextProperty("converter", ConverterBridge(nav, loop, widget))
     widget.rootContext().setContextProperty("gum", BudgetBridge(nav, widget))
     widget.rootContext().setContextProperty("smith", SmithBridge(nav, bench, widget))
     widget.rootContext().setContextProperty("kit", ToolsBridge(nav, widget))
-    widget.rootContext().setContextProperty("dsys", DiscreteBridge(nav, widget))
-    widget.rootContext().setContextProperty("conv", ConvolutionBridge(nav, widget))
+    dsys, conv = DiscreteBridge(nav, widget), ConvolutionBridge(nav, widget)
+    widget.rootContext().setContextProperty("dsys", dsys)
+    widget.rootContext().setContextProperty("conv", conv)
+    widget.rootContext().setContextProperty("signalex", SignalsDrillBridge(nav, (conv, dsys), widget))
     widget.rootContext().setContextProperty("fou", FourierBridge(nav, widget))
     widget.rootContext().setContextProperty("mux", MultiplexBridge(nav, widget))
     widget.rootContext().setContextProperty("dft", DftBridge(nav, widget))
@@ -472,6 +508,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("logictable", truth)
     widget.rootContext().setContextProperty("logic", place)
     widget.rootContext().setContextProperty("logicwaves", waves := LogicWavesBridge(nav, place, truth, widget))
+    widget.rootContext().setContextProperty("logicserial", LogicSerialBridge(nav, waves, widget))
     widget.rootContext().setContextProperty("logicdraw", drawing := LogicDrawBridge(nav, place, truth, waves, widget))
     widget.rootContext().setContextProperty("logicplay", player := LogicPlaybackBridge(place, drawing, waves, widget))
     widget.rootContext().setContextProperty("logicfaults", faults := LogicFaultsBridge(nav, truth, drawing, widget))
@@ -506,6 +543,8 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("logickit", LogicCalcsBridge(nav, place, truth, widget))
     widget.rootContext().setContextProperty("physdata", PhysicsDataBridge(nav, physics, widget))
     widget.rootContext().setContextProperty("physplay", PhysicsPlayBridge(nav, physics, widget))
+    widget.rootContext().setContextProperty("physfix", PhysicsCorrectBridge(nav, physics, widget))
+    widget.rootContext().setContextProperty("engine", EngineBridge(nav, widget))
     widget.rootContext().setContextProperty("samples", SamplesBridge(nav, widget))
     for name, bridge in (("drill", ExercisesBridge), ("trials", MocksBridge), ("dayplan", DailyPlanBridge),
                          ("mastery", MasteryBridge)):
@@ -514,5 +553,11 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     finder = PaletteBridge(nav, widget)
     widget.rootContext().setContextProperty("finder", finder)
     nav.searchRequested.connect(finder.toggle)
+    context = widget.rootContext().contextProperty
+    nav.tellRequested.connect(lambda what: lab_sections.tell(what, nav.go, context))
+    nav.partRequested.connect(lambda key: lab_sections.visit(key, nav.go, context))
+    report.lab, report.sim = context("lab"), context("sim")
+    widget.rootContext().setContextProperty("notes", NotesBridge(nav, desk, {name: context(name) for name in NotesBridge.SOURCES}, widget))
+    widget.rootContext().setContextProperty("films", FilmsBridge(nav, {name: context(name) for name in FILMS}, widget))
     widget.setSource(QUrl.fromLocalFile(str(qml_base.QML_DIR / "Shell.qml")))
     return widget

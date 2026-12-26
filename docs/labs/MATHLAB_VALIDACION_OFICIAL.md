@@ -136,6 +136,7 @@ del repositorio.
   `parametrize`. Ambas cifras se corrigen en esta revisión.
 - **Actualización del 2026-12-07:** `sup_inf`, `grandes_numeros`, `grupos`, autovectores irracionales, SVD y convolución de densidades tienen ya ejercicios oficiales (MIT, Dartmouth) en la §5. `sustitucion_euler` solo tiene el caso a = 1; el general, con a simbólico, no está soportado. Las tres viñetas siguientes se conservan como registro histórico: lo que sigue abierto está en la lista de la §5.
 - **Operaciones nuevas sin ejercicio oficial (2026-11-19):** `cotas` y `sup_inf` (ML-24) no tienen problemas con solución oficial trazable en el repositorio. Se registran como **gap de regla 11 declarado**, no como evidencia: sus 16 tests propios validan lemmas y casos nombrados contra oráculos locales, no contra fuentes oficiales.
+- **Operación `geometria` sin ejercicio oficial (2026-12-24):** rectas, planos y cónicas, y con ella `transformar` a fracciones simples o completando el cuadrado, `inversa` como fórmula, `algebra` autovectores y `modular` cambio de base, no tienen todavía un problema con solución oficial trazable. Es un **gap de la regla 11**. Lo que hay son casos al azar comprobados con cuentas aparte (`tests/test_mathlab_geometria_analitica.py`, `tests/test_mathlab_otras_formas.py`).
 - **Operaciones nuevas sin ejercicio oficial (ML-25, 2026-11-19):** `sustitucion_euler` y `grandes_numeros` tampoco tienen problemas con solución oficial trazable. Se registran como **gap de regla 11 declarado**: los 19 tests propios validan casos nombrados contra oráculos locales (derivación de la primitiva, enumeración binomial independiente y cota de Chebyshev), no contra fuentes oficiales. `grandes_numeros` usa la simulación solo como tercer camino, con semilla y potencia estadística declaradas; no prueba la ley fuerte. Las ampliaciones ML-26/ML-27 añaden las tres formas de Euler sobre torres y cinco leyes iid con cinco cotas; los 57 tests propios siguen siendo evidencia local con oráculos propios, no solución oficial. Poisson se entrega con sello `solo_numerico` y aviso explícito. ML-28/29 añaden los tests de grupos finitos (21) y del verificador de certificados (22), con oráculos propios (fuerza bruta, `pow`, verificación interna); sigue sin haber soluciones oficiales trazables. Las demostraciones citadas no se cuentan como verificadas: el camino heredado `teorema`+`demostracion` se degradó a `solo_numerico`, igual que `verifica_demostracion`. ML-30 añade los oráculos de los tres rechazos corregidos (√2/4 oficial, ida y vuelta de coordenadas, identidad `ln(exp(g))=g`); no hay soluciones oficiales para las reglas nuevas del verificador.
 - **Resto de capacidades nuevas (ML-31…ML-35): sin ejercicio oficial trazable.** Autovectores irracionales, rango paramétrico, guía evanescente, resultado de escape, Puiseux en puntos finitos, convolución de distribuciones, colas exponenciales y las 15 reglas del verificador usaban oráculos locales (actualización en la §5: rango paramétrico, colas exponenciales y `induccion_suma` ya tienen ejercicio oficial) (identidades exactas, fuerzas brutas, valores a mano). Se registran como **gap de regla 11 declarado**, no como evidencia. Dos hallazgos concretos de la búsqueda: (a) los dos ejercicios oficiales de rango paramétrico (`a²−2 → ±√2` y `a²+1 → ±j` en `tests/test_mathlab_algebra_certificacion_upc.py`) eran **no soportados** por `rango_parametrico`; desde el 2026-12-07 los resuelve y cuentan en la §5 (en la §2 cuentan por la operación distinta `EV.discusion_parametro`); (b) los únicos ejercicios oficiales de guía de ondas viven en PhysicsLab (`tests/test_physics_examenes_finales_eafo.py`) y usan otro motor y otro tipo de respuesta, así que se **excluyen con motivo**, no se presentan como evidencia de MathLab. Los U/V de la SVD tampoco tienen respuesta oficial impresa: solo σ y rango entraron en la §2.
 - **CI remoto no ejecutado** para esta revisión; la ejecución de 286 tests es local.
@@ -433,9 +434,68 @@ Fuentes:
   ejercicio; semirrecta (Cantelli) sí (6.042 S02).
 - RealRoot de grado ≥ 5, Lagrange/d'Alembert y Puiseux fraccionario (ML-36).
 - `ln` de sumas dominantes y `sqrt(S²)` (ML-37).
+- Valores exactos de raíces y ángulos, soluciones complejas, derivada de orden n, independencia y base
+  ortonormal (2026-12-24): sin ejercicio oficial; solo pruebas propias y al azar.
+- Autovectores complejos, integral en un triángulo y suma de dados (2026-12-24): igual.
+- Funciones a trozos, propiedades de matrices, `Aⁿ`, Cholesky, QR y espectral con raíces, racionalizar,
+  segundo grado con una letra, dos sucesos, divisores y primos (2026-12-24): igual.
+- Progresiones, término general, recurrencias, ecuaciones con enteros, curvatura, centro de una placa, recorrido
+  y singularidades esenciales (2026-12-24): igual.
+- Exponencial, normas y condición de una matriz, decimales en fracción, ecuaciones en un intervalo, media con pesos y
+  parábola por foco y directriz (2026-12-24): igual.
+- Función que cumple unas condiciones, límite que tiene que valer algo, puntos con una pendiente, f a partir de f′, urnas,
+  dados y cartas, leyes contadas con palabras y rectas y planos pedidos por condiciones, problemas de máximos y mínimos,
+  recuentos y ecuaciones contadas (2026-12-25): igual.
 
 **Lo que no prueba:** que `sup_inf`, `grandes_numeros`, `grupos`, `diagonalizar`, `svd`,
 `convolucion`, `sustitucion_euler`, `senales`, `rango_parametrico`, `verifica_demostracion`
 `cotas`, `campos/corte`, `distribucion` o `limite` sean correctas en general. Los 56 casos
 resueltos validan solo esos 56 ejercicios (AGENTS.md,
 reglas 1-2 y 11).
+
+## 6. PAU de Matemáticas II, universidades públicas de Madrid, curso 2025-2026 (2026-12-25)
+
+Tres exámenes modelo, cada uno con el documento «MATEMÁTICAS II–SOLUCIONES (Documento de trabajo orientativo)» en el mismo PDF. Los
+PDF se leyeron para copiar enunciado y respuesta y **no** se guardan en el repositorio. Los pasa
+`tests/test_mathlab_validacion_oficial_pau_madrid.py` por «Detectar» y la calculadora, que es lo que usa la pantalla.
+
+41 apartados en alcance: 38 resueltos por el motor y coinciden, 3 parciales, 0 no resueltos, 0 discrepancias.
+
+| Examen | Apartados | Resueltos | Parciales | No resueltos |
+|---|---:|---:|---:|---:|
+| UAH, modelo orientativo PAU 2026 | 15 | 13 | 2 | 0 |
+| UAM, matematicas-ii-rep1 | 12 | 11 | 1 | 0 |
+| UCM, matemáticas-ii-25 | 14 | 14 | 0 | 0 |
+
+Fuentes:
+- UAH: <https://precomunicacion.uah.es/export/sites/uah/es/admision-y-ayudas/.galleries/Coordinacion-EvAU/Modelo-PAU-Matematicas-II-2026.pdf>
+- UAM: <https://www.uam.es/uam/media/doc/1607052241528/matematicas-ii-rep1.pdf>
+- UCM: <https://www.ucm.es/file/matemÁticas-ii-25>
+
+Un parcial compara la cifra oficial, pero la prueba ha hecho algún paso, y por eso no cuenta como resuelto. Lo que falta en cada uno:
+
+- UAH 1b1 (parcial): que el plano de vuelo es el paralelo a π por A lo pone la prueba.
+- UAH 1b2 (parcial): que A′, a la mitad de la distancia, es el punto medio de A y su proyección lo pone la prueba.
+- UAM 2 (parcial): plantear qué se integra y qué se hace máximo lo pone la prueba; el área roja, 37/16, es una resta que no se hace.
+
+En la 4.1 de la UCM el PDF escribe el suceso contrario con una raya encima, que se pierde al copiar el texto; se comprobó mirando la
+página. Tolerancias: texto exacto si la respuesta lo es; media unidad de la última cifra impresa si es decimal; en la 4.2 b) de la UCM,
+1e-4, porque el propio documento da por buenas 0,0019 y 0,002.
+
+No se pudieron obtener el modelo de la UPM ni otros dos de la UAM (la descarga falló), y los de Salamanca de 2024 y 2025 traen
+criterios de corrección, no soluciones. Esto valida esos 38 apartados, no la asignatura entera.
+
+## 7. PAU de Matemáticas Aplicadas a las Ciencias Sociales II, UAM, curso 2025-2026 (2026-12-25)
+
+Un examen modelo con sus soluciones en el mismo PDF: <https://www.uam.es/uam/media/doc/1606874150652/maccss-ii-rep3.pdf>. Tampoco se
+guarda en el repositorio. Lo pasa `tests/test_mathlab_validacion_oficial_pau_madrid_ccss.py` por «Detectar» y la calculadora.
+
+17 apartados en alcance: 17 resueltos y coinciden, 0 parciales, 0 no resueltos, 0 discrepancias. No todos salían antes: el motor y la lectura
+de enunciados se ampliaron mirando este examen, así que acertarlo no dice cómo le iría a otro que no se haya visto.
+
+- Las fórmulas en dos pisos y las matrices se escriben en una línea, y la raya de suceso contrario, como «no C».
+- En la 2.1 a) y b) la respuesta lleva λ: se compara con la fórmula oficial en cuatro valores de λ y de x (1e-9). El motor avisa de «λ ≠ 0».
+- En la 2.2 c) y d) el motor da las dos asíntotas juntas, cada una con su lado.
+- En la 3.2 a) se comprueban los vértices y que hay dibujo, no el dibujo contra el de la solución.
+
+Los modelos de la UCM y el de Galicia que se encontraron traen criterios de corrección, no soluciones.

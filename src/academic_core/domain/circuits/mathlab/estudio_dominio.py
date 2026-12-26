@@ -47,6 +47,9 @@ class Dominio:
         partes = [t.texto() for t in self.tramos]
         partes += ["{" + _texto_punto(p) + "}" for p in self.puntos_aislados]
         texto = " ∪ ".join(partes)
+        if len(texto) > 2500:                               # tan(3x + 1): noventa y seis trozos no caben en un paso
+            cerca = sorted(range(len(self.tramos)), key=lambda i: abs(self.tramos[i].medio()))[:12]
+            texto = f"… ∪ {' ∪ '.join(self.tramos[i].texto() for i in sorted(cerca))} ∪ …"
         return "ℝ" if texto == "(−∞, +∞)" else texto
 
     def contiene(self, x: float) -> bool:
@@ -113,7 +116,35 @@ class TramoSigno:
     signo: int
 
 
+def _con_pi(g: expresiones_ast.Expr, var: str, c: RZ.Ceros) -> RZ.Ceros:
+    """0,7853981634 es π/4: se dice solo si al sustituirlo g sale 0 exacto."""
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    if not _con_trig(g) or len(c.raices) > 200:
+        return c
+
+    def una(r: RZ.Raiz) -> RZ.Raiz:
+        if r.exacta:
+            return r
+        k = Fraction(r.x / math.pi).limit_denominator(24)
+        if not k or abs(float(k) * math.pi - r.x) > 1e-9 * max(1.0, abs(r.x)):
+            return r
+        x = expresiones_ast.Mul(expresiones_ast.Num(abs(k)), expresiones_ast.Const("pi"))
+        x = expresiones_ast.Neg(x) if k < 0 else x
+        v = valores_exactos.en_corto(mvexpr_walk.substitute(g, var, x))
+        return RZ.Raiz(x, float(k) * math.pi, r.multiplicidad, True) if isinstance(v, expresiones_ast.Num) and v.value == 0 else r
+    return RZ.Ceros(tuple(una(r) for r in c.raices), c.completo, c.avisos)
+
+
+def _con_trig(g: expresiones_ast.Expr) -> bool:
+    return any(f"{n}(" in mvexpr_presentacion.text(g) for n in ("sin", "cos", "tan"))
+
+
 def _ceros_exactos(g: expresiones_ast.Expr, var: str, rolle: bool = True):
+    return _con_pi(g, var, _ceros_sin_pi(g, var, rolle))
+
+
+def _ceros_sin_pi(g: expresiones_ast.Expr, var: str, rolle: bool = True):
     """Ceros de g: primero el resolvedor general (exacto y completo con
     exponenciales, logaritmos, radicales y Lambert); si no da la lista completa y
     exacta, la búsqueda de siempre."""
@@ -398,8 +429,8 @@ def _ceros_por_rolle(g: expresiones_ast.Expr, var: str):
     differentiable on all of ℝ, e.g. atan(x) − x/2."""
     from academic_core.domain.circuits.mathlab import limites_motor
 
-    if any(mvexpr_walk.depends(h, var) for h in _fronteras(g)):
-        return None
+    if any(mvexpr_walk.depends(h, var) for h in _fronteras(g)) or RZ._troceables(g, var):
+        return None                              # |x − 100| − π tiene un pico: su derivada cambia de signo sin anularse
     try:
         dg = _limpio(DM_differentiate(g, var))
         cd = RZ.ceros(dg, var)
@@ -408,6 +439,16 @@ def _ceros_por_rolle(g: expresiones_ast.Expr, var: str):
     except Exception:  # noqa: BLE001
         return None
     if not cd.completo or any(_valor(dg, var, r.x) is None for r in cd.raices):
+        return None
+    picos: list[RZ.Raiz] = []                    # ∛x: la derivada no existe en 0, y ahí también puede dar la vuelta
+    try:
+        for h in _fronteras(dg):
+            if mvexpr_walk.depends(h, var):
+                ch = RZ.ceros(h, var)
+                if not ch.completo:
+                    return None
+                picos.extend(r for r in ch.raices if _valor(dg, var, r.x) is None)
+    except Exception:  # noqa: BLE001
         return None
 
     def extremo(signo):
@@ -422,13 +463,13 @@ def _ceros_por_rolle(g: expresiones_ast.Expr, var: str):
         except Exception:  # noqa: BLE001
             return None
 
-    puntos = sorted(cd.raices, key=lambda r: r.x)
+    puntos = sorted(_sin_repetir([*cd.raices, *picos]), key=lambda r: r.x)
     xs = [None] + [r.x for r in puntos] + [None]
     raices: list[RZ.Raiz] = []
     for r in puntos:
         v = _valor(g, var, r.x)
         if v is not None and abs(v) < 1e-13:
-            raices.append(RZ.Raiz(r.valor, r.x, 2, r.exacta))
+            raices.append(RZ.Raiz(r.valor, r.x, 1 if r in picos else 2, r.exacta))
     for a, b in zip(xs, xs[1:]):
         ga = extremo(-1) if a is None else _valor(g, var, a)
         gb = extremo(1) if b is None else _valor(g, var, b)
@@ -498,9 +539,31 @@ def _singulares(g: expresiones_ast.Expr, var: str, dom: Dominio) -> list[RZ.Raiz
     return salida
 
 
+def _vale_cero(g: expresiones_ast.Expr) -> bool:
+    from academic_core.domain.circuits.mathlab import ecuacion_general
+
+    return ecuacion_general._es_cero_exacto(g)
+
+
+def _nula(g: expresiones_ast.Expr, var: str) -> bool:
+    """Un cociente de polinomios cuyo numerador se va del todo: la segunda derivada de (x² − 1)/(x − 1)."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+
+    try:
+        n = P.to_expr(P.as_ratio(g, var).numerator)
+    except Exception:  # noqa: BLE001 - no es un cociente de polinomios
+        return False
+    return isinstance(n, expresiones_ast.Num) and n.value == 0
+
+
 def _tabla(g: expresiones_ast.Expr, var: str, dom: Dominio) -> tuple[list[TramoSigno], list[RZ.Raiz], bool,
                                                          list[str]]:
     """Sign of g on the pieces of the domain cut at the zeros of g."""
+    if var not in mvexpr_walk.variables(g):                  # la derivada de una recta: el mismo signo en todas partes
+        v = 0.0 if _vale_cero(g) else _valor(g, var, 0.0) or 0.0
+        return [TramoSigno(t, (v > 0) - (v < 0)) for t in dom.tramos], [], True, []
+    if (RZ._troceables(g, var) or _nula(g, var)) and _vale_cero(g):             # la segunda derivada de |x − π|: sus signos serían ruido de redondeo
+        return [TramoSigno(t, 0) for t in dom.tramos], [], True, []
     ceros = _ceros_exactos(g, var)
     corte, completo, avisos = _une_raices([ceros])
     singulares = _singulares(g, var, dom)

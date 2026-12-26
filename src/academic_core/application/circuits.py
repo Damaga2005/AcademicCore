@@ -300,7 +300,7 @@ def _extras_filtro(campos: dict, respuesta: str, _opcional, _numero) -> dict:
     def magnitud(clave):
         valor = ((campos.get(clave) or "").strip().replace("Ω", "ohm")
                  .replace("Ohm", "ohm"))
-        bajo = valor.lower().replace("µ", "u").replace(" ", "")
+        bajo = valor.lower().replace("µ", "u").replace("\u03bc", "u").replace(" ", "")
         if bajo.endswith("v/us"):
             return Decimal((bajo[:-4] or "1").replace(",", ".")) * Decimal(1_000_000)
         if bajo.endswith("v/s"):
@@ -2372,7 +2372,7 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
             # El parser no conoce V/us; el slew-rate sí es una magnitud
             # física y se convierte aquí, sin dejar que la UI escriba un
             # número en unidades que el dominio no entiende.
-            bajo = texto.lower().replace("µ", "u").replace(" ", "")
+            bajo = texto.lower().replace("µ", "u").replace("\u03bc", "u").replace(" ", "")
             if bajo.endswith("v/us"):
                 factor = bajo[:-4] or "1"
                 try:

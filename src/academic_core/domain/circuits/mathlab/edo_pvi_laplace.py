@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+from academic_core.domain.circuits.mathlab import edo_pasos
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import laplace_base
 from academic_core.domain.circuits.mathlab import laplace_directa
 from academic_core.domain.circuits.mathlab import laplace_inversa_parcial
@@ -33,7 +35,9 @@ from academic_core.domain.circuits.mathlab.edo_base import (
     _texto_poli,
     limpio,
 )
+from academic_core.domain.circuits.mathlab.edo_pasos import paso
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import ValidationError
 
 
 @dataclass
@@ -46,7 +50,7 @@ class PVI:
     def texto(self) -> str:
         cuerpo = self.inversa.texto().replace("f(t) =", "y(t) =")
         if len(self.piezas_tramos) > 1:
-            trozos = "; ".join(f"{mvexpr_presentacion.text(e)} si {a} ≤ t < {b}"
+            trozos = "; ".join(f"{laplace_base.decimales(mvexpr_presentacion.text(e)) if self.inversa.aproximada else mvexpr_presentacion.text(e)} si {a} ≤ t < {b}"
                                for a, b, e in self.piezas_tramos)
             cuerpo += f"; a trozos: {trozos}"
         return cuerpo
@@ -70,11 +74,23 @@ def pvi_laplace(ec: Ecuacion, iniciales: list, trace: Trace | None = None) -> PV
         for j in range(k):
             pot = k - 1 - j
             I[pot] = limpio(expresiones_ast.Add(I[pot], expresiones_ast.Mul(Q.num(p[k]), y0[j])))
-    trace.regla("edo.laplace", f"L: ({_texto_poli(p, 's')})·Y(s) − [{laplace_base._poli_txt(I)}] = F(s)",
-                why="L{y⁽ᵏ⁾} = sᵏY(s) − s^(k−1)y(0) − … − y⁽ᵏ⁻¹⁾(0)")
+    libre = all(Q.es_cero(c) for c in I)
+    Ie = laplace_base._p_expr(I)
+    suelto = not isinstance(Ie, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Neg)) and not mvexpr_presentacion.text(Ie).startswith("-")
+    izq, der = r"\left(", r"\right)"
+    hay_f = not Q.es_cero(ec.f)
+    derecha = "F(s)" if hay_f else "0"
+    paso(trace, "edo.laplace", "Se transforma la ecuación con sus valores iniciales", rf"\left(<p>\right)Y(s) = {derecha}" if libre else rf"\left(<p>\right)Y(s) - {'<I>' if suelto else izq + '<I>' + der} = {derecha}",
+         f"({_texto_poli(p, 's')})·Y(s)" + ("" if libre else f" − {laplace_base._poli_txt(I) if suelto else '(' + laplace_base._poli_txt(I) + ')'}") + f" = {derecha}", p=edo_pasos.polinomio(p, "s"), I=Ie,
+         why="L{y⁽ᵏ⁾} = sᵏ·Y(s) − s^(k−1)·y(0) − … − y⁽ᵏ⁻¹⁾(0): derivar pasa a ser multiplicar por s, y los valores iniciales entran solos")
     fracs: list[laplace_base.Fraccion] = []
     if not Q.es_cero(ec.f):
-        F = laplace_directa.transformada(ec.f_texto, ec.t, trace)
+        dentro = Trace()
+        F = laplace_directa.transformada(ec.f_texto, ec.t, dentro)
+        for x in dentro.steps:                              # cómo sale F(s), solo para quien pide el detalle
+            if x.rule != "laplace.resultado":
+                trace.add(x.kind, x.rule, x.label, before=x.before, after=x.after, why=x.why, detail="detallado", latex=x.latex)
+        paso(trace, "edo.F", "Transformada del segundo miembro", "F(s) = <F>", F=F.expr())
         for fr in F.fracciones:
             if not isinstance(fr.den[0], Fraction):
                 raise _no("segundo miembro con exponentes o frecuencias no racionales")
@@ -84,24 +100,34 @@ def pvi_laplace(ec: Ecuacion, iniciales: list, trace: Trace | None = None) -> PV
         senal = None
     if any(not Q.es_cero(c) for c in I):
         fracs.append(laplace_base.Fraccion(expresiones_ast.Num(Fraction(0)), I, list(p)))
-    trace.regla("edo.Y", "Y(s) = [F(s) + I(s)]/p(s)",
-                why="se despeja la transformada de la solución")
-    inv = inversa_fracciones(fracs, ec.t, trace)
-    tramos = _por_tramos(inv, ec.t)
-    r = PVI(inv, ec.t, tramos, "")
+    paso(trace, "edo.Y", "Se despeja la transformada de la solución", "Y(s) = <Y>", Y=laplace_directa.Directa(fracs, None, "", None).expr())
+    try:
+        return _resuelto(ec, p, y0, senal, inversa_fracciones(fracs, ec.t, trace), trace)
+    except ValidationError as exc:
+        if not str(exc).startswith("EXPRESSION_LIMIT"):
+            raise
+    # y‴ − y′ + 2y = 0: las raíces por Cardano llenan páginas. La solución se da con decimales, y se dice.
+    trace.aviso("edo.larga", "con las raíces exactas de la cúbica la solución ocupa páginas: se escribe con decimales")
+    return _resuelto(ec, p, y0, senal, inversa_fracciones(fracs, ec.t, trace, numerica=True), trace)
+
+
+def _resuelto(ec, p, y0, senal, inv, trace) -> PVI:
+    r = PVI(inv, ec.t, _por_tramos(inv, ec.t), "")
     _verifica_pvi(ec, p, y0, inv, senal, trace)
-    trace.regla("edo.solucion", r.texto())
+    if len(r.piezas_tramos) > 1:
+        trace.regla("edo.solucion", "Escrita por tramos", after="; ".join(f"{mvexpr_presentacion.text(e)} si {a} ≤ {ec.t} < {b}" for a, b, e in r.piezas_tramos), latex=_tramos_tex(r.piezas_tramos, ec.t) if not inv.aproximada else "")
     return r
 
 
-def inversa_fracciones(fracs: list, t: str, trace: Trace):
+def inversa_fracciones(fracs: list, t: str, trace: Trace, numerica: bool = False):
     grupos: dict[str, list] = {}
     aproximada = False
     definiciones: list = []
     for fr in fracs:
         grupos.setdefault(mvexpr_presentacion.text(fr.retardo), [fr.retardo, [], []])
         g = grupos[mvexpr_presentacion.text(fr.retardo)]
-        cuasi, simb, defs, entera, aprox = laplace_inversa_parcial.inversa_racional(fr.num, fr.den)
+        cuasi, simb, defs, entera, aprox = (laplace_inversa_parcial.inversa_con_decimales if numerica
+                                             else laplace_inversa_parcial.inversa_racional)(fr.num, fr.den)
         g[1] = Q.suma(g[1], cuasi)
         aproximada = aproximada or aprox
         for d in defs:
@@ -126,9 +152,53 @@ def inversa_fracciones(fracs: list, t: str, trace: Trace):
     if aproximada:
         trace.aviso("edo.numerica", "un factor irreducible sin raíces reales exactas: residuos "
                     "en raíces numéricas (coeficientes decimales)")
-    trace.regla("edo.inversa", inv.texto().replace("f(t)", "y(t)"),
-                why="fracciones simples de cada término e^(−as)·R(s) y la tabla inversa")
+    if not aproximada and not definiciones:
+        juntas: dict = {}                                   # el seno y el coseno de la misma frecuencia, en una sola fracción
+        for a, cuasi, _ in piezas:
+            for x in map(laplace_base.transformada_termino, cuasi):
+                clave = mvexpr_presentacion.text(a), " ".join(map(str, x.den))
+                juntas[clave] = laplace_base.Fraccion(a, laplace_base._p_suma(juntas[clave].num, x.num) if clave in juntas else x.num, x.den)
+        partes = [laplace_directa.Directa([x], None, "", None).expr() for x in juntas.values()]
+        if len(partes) > 1:
+            suma = partes[0]
+            for x in partes[1:]:
+                suma = expresiones_ast.Sub(suma, x.arg) if isinstance(x, expresiones_ast.Neg) else expresiones_ast.Add(suma, x)
+            if 0 < len(LX.latex_o_vacio(suma)) < 700:
+                paso(trace, "edo.simples", "Se parte en fracciones de la tabla", "Y(s) = <Y>", Y=suma)
+    escrita = inv.texto().replace("f(t)", "y(t)")
+    trace.regla("edo.inversa", "Se vuelve al tiempo con la tabla", after=escrita, latex=_inversa_tex(piezas, t) if not aproximada else "",
+                why="cada retraso e^(−as) es un escalón: lo que sigue empieza en t = a" if any(not Q.es_cero(a) for a, _, _ in piezas) else "")
     return inv
+
+
+def _tramos_tex(tramos: list, t: str) -> str:
+    filas = [(LX.latex_o_vacio(e), LX.de_texto(a), "" if b == "+∞" else LX.de_texto(b)) for a, b, e in tramos]
+    if any(not e or not a for e, a, _ in filas):
+        return ""
+    return f"y({t}) = " + r"\begin{cases}" + r" \\ ".join(rf"{e} & {a} \le {t}" + (f" < {b}" if b else "") for e, a, b in filas) + r"\end{cases}"
+
+
+def _inversa_tex(piezas: list, t: str) -> str:
+    """y(t) = … con u(t − a) delante de lo que empieza en a."""
+    out = ""
+    for a, cuasi, impulsos in piezas:
+        if impulsos:
+            return ""
+        if not cuasi:
+            continue
+        cero = Q.es_cero(a)
+        tiempo = expresiones_ast.Sym(t) if cero else expresiones_ast.Sub(expresiones_ast.Sym(t), a)
+        cuerpo = LX.latex_o_vacio(mvexpr_walk.substitute(Q.a_expr(cuasi, t), t, tiempo))
+        if not cuerpo:
+            return ""
+        trozo = cuerpo if cero else rf"u\left({LX.latex_o_vacio(tiempo)}\right)\left({cuerpo}\right)"
+        out += (" + " if out else "") + trozo
+    return f"y({t}) = {out or '0'}"
+
+
+def _numero(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    v = None if mvexpr_valor_exacto.exact_value(e) is not None and len(mvexpr_presentacion.text(e)) < 12 else mvexpr_evaluacion_especiales.valor_real(e, {})
+    return e if v is None else expresiones_ast.Num(Fraction(v))
 
 
 def _por_tramos(inv, t: str) -> list:
@@ -144,6 +214,8 @@ def _por_tramos(inv, t: str) -> list:
         hasta = "+∞" if i + 1 == len(cortes) else mvexpr_presentacion.text(textos.get(cortes[i + 1],
                                                                      expresiones_ast.Num(Fraction(0))))
         desde = mvexpr_presentacion.text(textos.get(c, expresiones_ast.Num(Fraction(0))))
+        if inv.aproximada:                                  # los números, ya hechos: no e^0,06·cos(0,71) por fracciones de 17 cifras
+            activo = [Q.Termino(_numero(x.coef), x.n, x.alfa, x.tipo, x.beta) for x in activo]
         out.append((desde, hasta, Q.a_expr(activo, t)))
     return out
 
@@ -201,10 +273,7 @@ def _verifica_pvi(ec, p, y0, inv, senal, trace) -> None:
         if not Q.es_cero(dif0) and not (v0 is not None and abs(v0) < 1e-10):
             raise _error("DISCREPANT", f"y^({j})(0) = {mvexpr_presentacion.text(v)} ≠ {mvexpr_presentacion.text(esperado)}")
         d = Q.deriva(d)
-    trace.verificacion("edo.pvi", f"en cada uno de los {len(cortes)} tramos Σaₖy⁽ᵏ⁾ = f "
-                       "exactamente y las condiciones iniciales se cumplen",
-                       why="sustitución exacta tramo a tramo (los escalones y las deltas solo "
-                           "cambian de tramo)")
+    trace.verificacion("edo.pvi", "Se comprueba: cumple la ecuación" + (f" en cada uno de sus {len(cortes)} tramos" if len(cortes) > 1 else "") + " y los valores iniciales")
     # saltos en las deltas: y⁽ⁿ⁻¹⁾(t₀⁺) − y⁽ⁿ⁻¹⁾(t₀⁻) = A/aₙ
     if senal is not None:
         for imp in senal.impulsos:
@@ -220,5 +289,5 @@ def _verifica_pvi(ec, p, y0, inv, senal, trace) -> None:
             if va is None or vd is None or abs((vd - va) - esperado) > 1e-9:
                 raise _error("DISCREPANT", f"el salto en t = {imp.posicion} no es el de la delta")
         if any(imp.posicion.x > 0 for imp in senal.impulsos):
-            trace.verificacion("edo.saltos", "en cada delta A·δ(t − t₀), y⁽ⁿ⁻¹⁾ salta A/aₙ",
-                               why="integrar la ecuación a través de t₀")
+            trace.verificacion("edo.saltos", "Se comprueba: en cada impulso, la derivada más alta que no es un impulso salta lo que debe",
+                               why="se integra la ecuación a través del impulso: el salto es su área entre el primer coeficiente")

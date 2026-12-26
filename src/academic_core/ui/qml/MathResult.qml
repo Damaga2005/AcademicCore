@@ -10,6 +10,7 @@ AcCard {
     readonly property bool one: (root.v.rows ?? []).length === 1
     objectName: "mathResult"
     AcCardHead { width: root.inside; title: "Resultado" }
+    AcText { objectName: "mathAsked"; visible: text !== ""; width: root.inside; wrapMode: Text.WordWrap; text: root.v.asked ?? ""; font.pixelSize: 13; color: Theme.secondary }
     Column {
         width: root.inside
         spacing: root.one ? 0 : 10
@@ -26,6 +27,7 @@ AcCard {
                 MathText { Layout.fillWidth: true; Layout.columnSpan: row.modelData.label === "" ? row.columns : 1; tex: row.modelData.tex; show: row.modelData.show; size: root.one ? 26 : 19; strong: root.one }
             }
         }
+        AcText { objectName: "mathRead"; visible: (root.v.read ?? "") !== ""; width: parent.width; topPadding: 6; wrapMode: Text.WordWrap; text: (root.v.read ?? "") + "."; font.pixelSize: 13; color: Theme.secondary }
         AcText { visible: (root.v.approx ?? "") !== ""; width: parent.width; topPadding: 6; wrapMode: Text.WrapAnywhere; text: "≈ " + root.v.approx; font.pixelSize: 15; color: Theme.secondary }
     }
     Column {
@@ -49,6 +51,7 @@ AcCard {
         width: root.inside
         spacing: 6
         AcButton { id: copy; property bool done: false; objectName: "mathCopy"; small: true; text: done ? "Copiado" : "Copiar"; onClicked: { done = maths.copy(); wait.restart() } Timer { id: wait; interval: 1600; onTriggered: copy.done = false } }
+        NoteButton { source: "maths" }
         AcText { visible: (root.v.send ?? []).length > 0; text: "Seguir con él:"; height: 26; leftPadding: 6; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
         Repeater { model: root.v.send ?? []; ToggleChip { required property var modelData; objectName: "mathSend:" + modelData.id; text: modelData.text; topPadding: 4; bottomPadding: 4; onClicked: maths.send(modelData.id) } }
     }

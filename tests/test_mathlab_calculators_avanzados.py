@@ -205,7 +205,7 @@ def test_calc_gram_schmidt():
     assert res.ok
     assert res.sello.verdict == V.VERIFIED
     # v1 = [1, 1], v2 = [1, 0] - 1/2 [1, 1] = [1/2, -1/2]
-    assert res.exacto == "[1, 1; 1/2, -1/2]"
+    assert res.exacto == {"Base ortogonal": "(1, 1), (1/2, -1/2)"}
     assert len(res.traza.steps) > 0
 
 
@@ -217,7 +217,15 @@ def test_calc_gram_schmidt_vectores_key():
     res = C.calcular(p)
     assert res.ok
     assert res.sello.verdict == V.VERIFIED
-    assert res.exacto == "[1, 0, 0; 0, 1, 0; 0, 0, 1]"
+    assert res.exacto == {"Base ortogonal": "(1, 0, 0), (0, 1, 0), (0, 0, 1)"}
+
+
+def test_calc_gram_schmidt_dependientes_y_normalizar():
+    e = {"calculo": "gram_schmidt", "vectores": [[1, 1], [2, 2], [1, 0]]}
+    r = C.calcular(C.peticion("lineal", e)).exacto
+    assert r["Base ortogonal"] == "(1, 1), (1/2, -1/2)" and r["No entran, porque dependen de los anteriores"] == "v2"
+    r = C.calcular(C.peticion("lineal", e | {"normalizar": True})).exacto
+    assert r["Base ortonormal"] == "(√2/2, √2/2), (√2/2, -√2/2)"
 
 
 def test_calc_qr():
@@ -282,7 +290,9 @@ def test_calc_teorema_rouche_capelli_parametrico():
         "parametros": ["k"],
     })
     res = C.calcular(p)
-    assert "rouché-capelli" in str(res.exacto).lower() and "críticos" in str(res.exacto).lower()
+    # det = (k + 2)(k − 1)²: un caso general y los dos valores que cambian el rango
+    assert list(res.exacto) == ["Si k ≠ -2 y k ≠ 1", "Si k = -2", "Si k = 1"]
+    assert [v.split(" (")[0] for v in res.exacto.values()] == ["compatible determinado", "incompatible", "compatible indeterminado"]
     assert len(res.hipotesis) > 0
 
 

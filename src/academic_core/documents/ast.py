@@ -107,6 +107,19 @@ def section(title: str, children=()) -> Node:
     return _n("section", children, title=title)
 
 
+def section_title(node: Node) -> str:
+    """The title a section still has to show: none when its first block is a heading saying the same."""
+    title = node.attrs.get("title", "")
+    first = node.children[0] if node.children else None
+    said = "".join(_plain(c) for c in first.children) if first is not None and first.kind == "heading" else None
+    return "" if said is not None and said.strip() == title.strip() else title
+
+
+def _plain(node: Node) -> str:
+    return (node.attrs.get("value") or node.attrs.get("code") or node.attrs.get("source") or "") + "".join(
+        _plain(c) for c in node.children)
+
+
 def heading(level: int, children=()) -> Node:
     if level not in (1, 2, 3, 4, 5, 6):
         raise AstError("heading level 1..6")

@@ -24,6 +24,10 @@ from academic_core.domain.circuits.mathlab.matrices_avanzadas_base import (
 )
 
 
+def _sub(n: int) -> str:
+    return str(n).translate(str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉"))
+
+
 def gram_schmidt(vectores: Any, normalizar: bool = False, K: Any = None) -> ResultadoMatricial:
     """Aplica el proceso de ortogonalización de Gram-Schmidt a un conjunto de vectores."""
     try:
@@ -63,7 +67,7 @@ def gram_schmidt(vectores: Any, normalizar: bool = False, K: Any = None) -> Resu
                 titulo="Inicio de Gram-Schmidt",
                 antes=f"{k_vectores} vectores en dimensión {dim}",
                 despues="Construcción recursiva de base ortogonal",
-                justificacion="u_1 = v_1; u_i = v_i - Σ (⟨v_i, u_j⟩ / ⟨u_j, u_j⟩) · u_j",
+                justificacion="u₁ = v₁, y a cada vector vᵢ se le resta (⟨vᵢ, uⱼ⟩ / ⟨uⱼ, uⱼ⟩)·uⱼ por cada uⱼ anterior",
                 regla="gram_schmidt.inicio",
             )
         )
@@ -76,9 +80,9 @@ def gram_schmidt(vectores: Any, normalizar: bool = False, K: Any = None) -> Resu
                 pasos.append(
                     PasoMatricial(
                         titulo="Primer vector ortogonal",
-                        antes="v_1",
-                        despues=f"u_1 = [{', '.join(cuerpo_obj.texto(x) for x in u_i)}]",
-                        justificacion="El primer vector ortogonal coincide con el primer vector de la base original: u_1 = v_1",
+                        antes="El primero se queda como está",
+                        despues=f"u₁ = ({', '.join(cuerpo_obj.texto(x) for x in u_i)})",
+                        justificacion="no hay ninguno antes al que quitarle nada",
                         regla="gram_schmidt.primer_vector",
                     )
                 )
@@ -93,15 +97,15 @@ def gram_schmidt(vectores: Any, normalizar: bool = False, K: Any = None) -> Resu
                         for idx in range(dim):
                             u_i[idx] = cuerpo_obj.resta(u_i[idx], cuerpo_obj.mul(coef, U[j][idx]))
                         detalles_proyeccion.append(
-                            f"proj_u{j + 1}(v{i + 1}) con coeficiente {cuerpo_obj.texto(coef)}"
+                            f"la de u{_sub(j + 1)}, con coeficiente {cuerpo_obj.texto(coef)}"
                         )
                 U.append(u_i)
                 pasos.append(
                     PasoMatricial(
                         titulo=f"Ortogonalización del vector u_{i + 1}",
-                        antes=f"v_{i + 1} = [{', '.join(cuerpo_obj.texto(x) for x in V[i])}]",
-                        despues=f"u_{i + 1} = [{', '.join(cuerpo_obj.texto(x) for x in u_i)}]",
-                        justificacion="Sustracción de las proyecciones ortogonales sobre los vectores precedentes: "
+                        antes=f"v{_sub(i + 1)} = ({', '.join(cuerpo_obj.texto(x) for x in V[i])})",
+                        despues=f"u{_sub(i + 1)} = ({', '.join(cuerpo_obj.texto(x) for x in u_i)})",
+                        justificacion="se le quitan sus proyecciones sobre los anteriores: "
                         + ", ".join(detalles_proyeccion),
                         regla="gram_schmidt.proyeccion",
                     )
@@ -127,7 +131,7 @@ def gram_schmidt(vectores: Any, normalizar: bool = False, K: Any = None) -> Resu
             pasos.append(
                 PasoMatricial(
                     titulo="Verificación de ortogonalidad mutua",
-                    antes="⟨u_i, u_j⟩ para todo i ≠ j",
+                    antes="El producto escalar de cada dos vectores distintos",
                     despues="0",
                     justificacion="Comprobación de que todos los pares de vectores calculados son mutuamente perpendiculares",
                     regla="gram_schmidt.verificacion",

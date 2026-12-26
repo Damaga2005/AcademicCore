@@ -8,9 +8,10 @@ AcCard {
     id: root
     readonly property var g: maths.guess
     readonly property real inside: width - 2 * Theme.card_x
-    RowLayout {
-        width: parent.width
-        spacing: 8
+    GridLayout {
+        width: root.inside
+        columns: root.inside > 480 ? 2 : 1
+        columnSpacing: 8; rowSpacing: 8
         TextArea {
             id: input
             objectName: "mathAsk"
@@ -42,7 +43,9 @@ AcCard {
         AcText { text: "Por ejemplo"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
         Repeater { model: root.g.examples; ToggleChip { required property string modelData; required property int index; objectName: "mathTry:" + index; limit: root.inside; text: modelData; onClicked: { input.text = modelData; maths.detect(modelData) } } }
     }
-    WarnNote { objectName: "mathMissed"; visible: root.g.missed; width: root.inside; text: "No reconozco el problema. Prueba con la fórmula sola, o elige la operación debajo." }
+    WarnNote { objectName: "mathMissed"; visible: root.g.missed && !root.g.elsewhere.go && !maths.second.view.waiting; width: root.inside; text: "No reconozco el problema. Prueba con la fórmula sola, o elige la operación debajo." }
+    ElsewhereNote { objectName: "mathElsewhere"; width: root.inside; place: root.g.elsewhere }
+    SecondNote { width: root.inside; second: maths.second }
     Rectangle {
         objectName: "mathGuess"
         visible: root.g.found
@@ -58,6 +61,7 @@ AcCard {
             AcText { width: parent.width; wrapMode: Text.WordWrap; text: root.g.name; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.AlertMessage; Accessible.name: "Detectado: " + text }
             MathText { width: parent.width; tex: root.g.tex; show: root.g.text; visible: root.g.tex !== "" || root.g.text !== "" }
             AcText { width: parent.width; wrapMode: Text.WordWrap; text: root.g.why + "."; font.pixelSize: 12; color: Theme.secondary }
+            AcText { objectName: "mathUnread"; visible: root.g.unread !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.warning_ink; text: "No sé leer: " + root.g.unread + ". Prueba a escribirlo aparte." }
             Row {
                 spacing: 8
                 AcButton { objectName: "mathAccept"; text: "Resolver"; kind: "primary"; onClicked: maths.accept() }
@@ -67,7 +71,7 @@ AcCard {
                 visible: root.g.others.length > 0
                 width: parent.width
                 spacing: 6
-                AcText { text: "No, es otra:"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+                AcText { text: root.g.parts ? "Los demás apartados:" : "No, es otra:"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
                 Repeater { model: root.g.others; ToggleChip { required property var modelData; objectName: "mathOther:" + modelData.i; limit: said.width; text: modelData.text; onClicked: maths.other(modelData.i) } }
             }
         }

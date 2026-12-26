@@ -6,9 +6,9 @@ La maqueta HTML del rediseño define todo lo que tiene que tener la app; la app 
 2. **Pantallas** (ids UI-): la decisión de hacer la interfaz en QML, la base QML que hay que construir y cada pantalla de la maqueta frente a la app, con su estado.
 3. **Puntos apuntados al rediseñar las pantallas** (ids SS-, DG-, MA-, FI-, CI-, AE-, NX-): lo que necesitan las pantallas nuevas de la maqueta HTML (`docs/ux/maqueta/proto.html`), comparadas con el código real. El estado de cada punto está en su tabla y en su ficha.
 
-Escrito el 2026-12-07 · estados revisados el 2026-12-23 en la rama `ui/qml-base` · Maqueta: `docs/ux/maqueta/proto.html`.
+Escrito el 2026-12-07 · estados revisados el 2026-12-26 en la rama `ui/qml-base` · Maqueta: `docs/ux/maqueta/proto.html`.
 
-Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md) (qué hay hecho) y [`COMO_SE_TRABAJA_QML.md`](../ux/COMO_SE_TRABAJA_QML.md) (cómo se hace). La parte 1 (panorama por laboratorio) es la foto del 2026-12-07 y no se ha rehecho.
+Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md) (qué hay hecho) y [`COMO_SE_TRABAJA_QML.md`](../ux/COMO_SE_TRABAJA_QML.md) (cómo se hace). El resumen de lo hecho, lo que va a medias y lo que queda, por laboratorio, está en su § 5. La parte 1 (panorama por laboratorio) es la foto del 2026-12-07 y no se ha rehecho.
 
 ## Cómo trabajar esta lista
 
@@ -21,7 +21,7 @@ Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO
 
 ## Resumen de los puntos de la parte 3
 
-La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-23: 64 hechos o cerrados, 17 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-10, AE-13, AE-14, NX-1, NX-2, NX-5, NX-9, NX-11, NX-12) y 8 pendientes (DG-12, CI-1, CI-15, CI-13, AE-11, NX-3, NX-4, NX-6). «Hecho» es con sus pruebas propias, no certificado.
+La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-26 (sin cambios desde el 24: lo hecho después no estaba en esta lista): 69 hechos o cerrados, 16 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-14, NX-1, NX-2, NX-5, NX-6, NX-9, NX-11, NX-12) y 4 pendientes (DG-12, CI-1, CI-15, CI-13). «Hecho» es con sus pruebas propias, no certificado.
 
 | Laboratorio | Puntos | Fallos | Falta | Conectar | Validar | Fuera |
 |---|---|---|---|---|---|---|
@@ -216,14 +216,14 @@ Tokens de la maqueta (de su CSS) que la base QML tiene que reproducir: fondo `#F
 | Id | Punto de la base QML | Qué hay que hacer | Estado |
 |---|---|---|---|
 | UI-20 | Base y componentes | Tokens anteriores en un singleton QML (claro/oscuro); componentes de la maqueta: tarjeta, pastilla, botón (normal, principal, pequeño, deshabilitado), selector segmentado, pestañas, campo, desplegable, casilla, tabla, barra de progreso, aviso (toast), visor a pantalla completa, menú, diálogo de confirmación | Hecho: tokens (8 variantes: claro/oscuro, alto contraste, daltonismo) y componentes en `ui/qml/` + `ui/qml_base.py`, Inter incluida (OFL); galería `ui/qml/Gallery.qml`; `tests/test_qml_base.py` (carga sin avisos, variantes, teclado, Esc, contraste AA, fuente). Comparado a ojo con los mismos componentes dibujados con el CSS de la maqueta (claro). Diferencias justificadas por AA: gris terciario, borde de campo, verde de «correcto» y texto de la pastilla de acento. La usan todas las pantallas QML |
-| UI-21 | Estructura y navegación | Barra lateral, barra superior (buscador, curso), migas, historial atrás/adelante; reutilizar `ui/routes.py` (datos puros) como única tabla de rutas, ampliada con las rutas de UI-1 | Hecho el marco: `ui/qml/Shell.qml` + `ui/qml_nav.py` (barra lateral, secciones, migas, atrás/adelante, Alt+flechas, Ctrl+K con la paleta de `ui/search.py`, curso y asignatura desde los datos) sobre `routes.RAIL`; `tests/test_qml_shell.py`. Todas las rutas del menú tienen pantalla QML menos `learn/documents`, que enseña el título y un aviso. Secciones de Laboratorios agrupadas y nombradas como la maqueta, con las rutas de Electrónica. La app que abre `python -m academic_core` todavía no usa el marco. La búsqueda es la de UI-18 |
+| UI-21 | Estructura y navegación | Barra lateral, barra superior (buscador, curso), migas, historial atrás/adelante; reutilizar `ui/routes.py` (datos puros) como única tabla de rutas, ampliada con las rutas de UI-1 | Hecho el marco: `ui/qml/Shell.qml` + `ui/qml_nav.py` (barra lateral, secciones, migas, atrás/adelante, Alt+flechas, Ctrl+K con la paleta de `ui/search.py`, curso y asignatura desde los datos) sobre `routes.RAIL`; `tests/test_qml_shell.py`. Todas las rutas del menú tienen pantalla QML desde el 2026-12-24. Secciones de Laboratorios agrupadas y nombradas como la maqueta, con las rutas de Electrónica. La app que abre `python -m academic_core` todavía no usa el marco. La búsqueda es la de UI-18 |
 | UI-22 | Puente Python ↔ QML | Un objeto puente por servicio, con propiedades y señales; listas como modelos (`QAbstractListModel`); tareas largas en hilos sin bloquear la pantalla; errores al estilo de `ui/errors.py` | Hecho: base en `ui/qml_bridge.py` (hilo, ocupado, cancelar, errores de `errors.to_ui_error`, `ListModel`) y primer puente `SubjectsBridge`; `tests/test_qml_bridge.py`. Pantallas «formulario → motor» sobre `ui/qml_screen.py` + `qml/ScreenForm.qml` (las de Aeroespacial, UI-13). A 2026-12-23 hay 72 puentes, uno o más por pantalla; la lista está en `docs/ux/ESTADO_APP_QML.md`, § 7. Los de Aeroespacial llaman al dominio sin servicio de aplicación (AE-11) |
 | UI-23 | Gráficas en QML | Todas las de la maqueta (forma de onda con cursores, Bode, Nyquist, lugar de raíces, órbitas, cronogramas, espectros, 3D) con Qt Graphs o dibujadas con `Shape`/`Canvas`; mismas funciones que `ui/plot.py` (cursores, medidas, zoom) | Hecho, dibujado con `Canvas`: forma de onda con cursores, Bode, Nyquist, lugar de raíces y órbitas (`AcPlot`), cronogramas (`AcTiming`), espectros (tallos en `AcPlot` y `AcSpectrogram`) y 3D (`AcScene3D`); zoom, pan, lectura, exportar y tabla de datos (T) en `AcPlot`; `tests/test_qml_charts.py`, `tests/test_qml_plot.py`. La geometría sale de `layout_plot`, `layout_waveform` y `PlotView3D.geometria`, compartidas con la app de widgets. Esquemas y diagramas de puertas o estados no son gráficas (UI-24 y pantallas). Probadas en ventana real (Windows, Direct3D 11) y comparadas a ojo con la maqueta: rejilla, ejes, órbita y cronograma ajustados. Como en la maqueta: leyenda bajo la gráfica (con la muestra del trazo), coma decimal de la región y unidad en cada marca si el eje la declara, y entradas y salidas del cronograma en dos colores con su rótulo (la pantalla indica cuáles son las entradas, `inputs`). La comparación por capturas se hace con cada pantalla; las usa Aeroespacial (UI-13) |
 | UI-24 | Editor de esquemas en QML | El editor de Circuitos (dibujar, mover, cables, nombres de nodo, pulsar un nodo o componente) en QML | Hecho dentro de «Resolver» (`BenchCanvas.qml`, `ui/qml_bench.py`; `tests/test_qml_bench.py`): dibujar, mover, girar, cables, nombres, deshacer y pulsar para medir. Los cables no se arrastran sueltos y no se ha medido con circuitos grandes |
 | UI-25 | Informes a PDF | Decidir cómo se genera el PDF paginado del informe sin navegador (p. ej. `QPdfWriter`/`QPainter` con la maquetación hecha en el dominio) y que la vista previa QML y el PDF salgan iguales; comprobarlo con las pruebas de PDF de la maqueta (índice, números de página, cortes) | Hecho con `QPdfWriter`/`QPainter`: la vista previa y el PDF salen de las mismas páginas (`ui/report_pages.py`, UI-15; `tests/test_qml_reports.py`). No se han pasado las pruebas de PDF de la maqueta |
 | UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos), UI-15 (el informe), UI-16, UI-5 (la portada y una asignatura), UI-2, UI-6, UI-17 y UI-18 (con `--buscar`) |
-| UI-27 | Accesibilidad y teclado | Orden de foco, atajos (Ctrl+K, Esc, flechas), nombres accesibles, contraste en claro y oscuro, escalado de Windows (100 %–200 %) | Parcial: Ctrl+K, Esc, flechas, foco y nombres accesibles puestos en cada pantalla, y contraste comprobado en los colores base. Falta una revisión de conjunto, el lector de pantalla y el escalado de Windows |
-| UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Parcial: el `.spec` incluye los módulos de Qt Quick, los QML y la letra. No se ha construido ni ejecutado el instalador, ni medido nada |
+| UI-27 | Accesibilidad y teclado | Orden de foco, atajos (Ctrl+K, Esc, flechas), nombres accesibles, contraste en claro y oscuro, escalado de Windows (100 %–200 %) | Parcial: Ctrl+K, Esc, flechas, foco y nombres accesibles puestos en cada pantalla, y contraste comprobado en los colores base. `tests/test_qml_accessibility.py` recorre todas las pantallas y secciones: cada control con nombre y al alcance del tabulador. También los diálogos, abiertos sin datos. Falta probar con un lector de pantalla de verdad y el escalado de Windows |
+| UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Parcial: el `.spec` incluye los módulos de Qt Quick, los QML y la letra. No se ha construido ni ejecutado el instalador, ni medido nada. Antes de construirlo hay que mirar `_sobra()`: quita lo de `PySide6/qml/`, que la app nueva parece necesitar (sin comprobar) |
 
 Cómo se ha medido (2026-12-07): las 204 rutas de la maqueta, agrupadas en pantallas, frente a las 19 rutas de `src/academic_core/ui/routes.py` y los paneles que abre `ui/main_window.py`. Se ha comprobado que la pantalla existe y qué pestañas tiene; **el contenido no se ha comparado elemento a elemento**: «existe» no quiere decir «igual que la maqueta». Antes de trabajar una pantalla, compara su contenido con la maqueta y anota aquí las diferencias.
 
@@ -235,7 +235,7 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-2 | Inicio (`home`, `home/import`) | App de widgets: `ui/dashboard.py`. QML: `ui/qml/Home.qml`, `ui/qml_home.py`, `application/home.py`; `tests/test_home.py`, `tests/test_qml_home.py` | Parcial | Leer el calendario académico de la escuela (`home/import`) y seguir en un circuito concreto (ver «UI-2: comparación con la maqueta») | NX-10 |
 | UI-3 | Calendario: semana con clases, días A/B, festivos, no lectivos, clases anuladas, entregas y tareas; mes; importar (`calendar`, `calendar/jan`, `calendar/import`) | QML: `Calendar*.qml`, `ClassForm.qml`, `EventForm.qml` + `ui/qml_calendar.py` sobre `application/calendar_view.py`, `application/school_calendar.py`, `application/calendar.py` y `domain/school_calendar.py`; `tests/test_qml_calendar.py`, `tests/test_school_calendar.py`. App de widgets: solo «Planificación» por asignatura | Parcial | Ver «UI-3: comparación con la maqueta» | NX-12 |
 | UI-4 | Asignaturas: lista con filtros y ficha (resumen, actividades, notas, planificación, guía docente) (`subjects`, `subjects/a·b·c`, `subjects/sst/…`) | App de widgets: `ui/subject_views.py` (Resumen, Actividades, Notas, Planificación). QML: `Subjects.qml` y `Subject*.qml` + `ui/qml_subjects.py` sobre `application/subject_overview.py`; `tests/test_qml_subjects.py`, `tests/test_subject_overview.py`, `tests/test_activity_ids.py` | Parcial | Ver «UI-4: comparación con la maqueta» | — |
-| UI-5 | Biblioteca: por asignatura del plan GREELEC (≈55), por curso, favoritos; exámenes con cada apartado enlazado al laboratorio (`library`, `library/<código>`, `library/c1…c4`, `library/saved`); documentos (`documents`) | `ui/qml/Library*.qml`, `ui/qml_library.py`, `application/library.py`; «Documentos» sigue siendo el panel de autoría | Parcial | «Anotar» sobre el PDF, abrir el laboratorio con los datos del apartado, los exámenes ya resueltos con el motor (ver «UI-5: comparación con la maqueta») | SS-, DG- (exámenes en Biblioteca), CI-13 |
+| UI-5 | Biblioteca: por asignatura del plan GREELEC (≈55), por curso, favoritos; exámenes con cada apartado enlazado al laboratorio (`library`, `library/<código>`, `library/c1…c4`, `library/saved`); documentos (`documents`) | `ui/qml/Library*.qml`, `ui/qml_library.py`, `application/library.py`; «Documentos»: `ui/qml/Document*.qml`, `ui/qml_documents.py`, `ui/document_pages.py`, `application/document_desk.py` | Parcial | «Anotar» sobre el PDF, abrir el laboratorio con los datos del apartado, los exámenes ya resueltos con el motor (ver «UI-5: comparación con la maqueta») | SS-, DG- (exámenes en Biblioteca), CI-13 |
 | UI-6 | Practicar: ejercicios y hacer un ejercicio, exámenes (sesiones), plan para hoy, dominio (`exercises`, `exercises/do`, `sessions`, `plan`, `mastery`) | App de widgets: `ui/exercises.py`, `ui/practice.py`. QML: `Exercises.qml`, `ExerciseSolve.qml`, `Mock*.qml`, `DailyPlan.qml`, `Mastery.qml` + `ui/qml_exercises.py`, `ui/qml_mocks.py`, `ui/qml_mastery.py` sobre `application/exercise_catalogue.py`, `mock_exams.py`, `topic_mastery.py`, `daily_plan.py` y `domain/practice.py` (migración 042); `tests/test_practice_rules.py`, `tests/test_exercise_catalogue.py`, `tests/test_qml_practice.py` | Parcial | Generar ejercicios de más materias, los de Aeroespacial y los que se contestan dibujando (ver «UI-6: comparación con la maqueta») | — |
 | UI-7 | Laboratorios: portada con todos los laboratorios (`eng`) | App de widgets: no hay portada; el área abre Circuitos. QML: `ui/qml/Labs.qml` + `ui/qml_labs.py` sobre `application/labs_catalog.py` (búsqueda, seguir donde lo dejaste, tus asignaturas, los 15 laboratorios y herramientas); `tests/test_qml_labs.py` | Parcial | Ver «UI-7: comparación con la maqueta» | NX-1 |
 | UI-8 | Matemáticas: 13 bloques por tema, todas las operaciones, ejercicios generados, desde una gráfica (`math`, `math/b0…b12`, `math/all`, `math/ex`, `math/graf`) | App de widgets: `ui/math_lab.py`. QML: `Maths.qml`, `Math*.qml` y `Graph*.qml` + `ui/qml_math.py`, `ui/qml_drill.py`, `ui/qml_math_graph.py` y `ui/formula.py` sobre `application/math_catalog.py`, `math_entry.py`, `math_detect.py`, `math_solver.py`, `math_drill.py`, `math_graph.py`, `plot_reading.py` y `point_table.py`; `tests/test_math_*.py`, `tests/test_qml_math*.py` | Parcial | Los ejercicios de `math/ex` no cuentan en «Dominio» (sí los de Practicar) (ver «UI-8: comparación con la maqueta») | |
@@ -243,12 +243,12 @@ Estados: **Falta** (no hay pantalla), **Parcial** (hay pantalla pero falta parte
 | UI-10 | Señales y sistemas: sistemas discretos, señales y Fourier, convolución, muestreo/modulación/FDM, leer una DFT, escuchar, más del motor (`signals`, `signals/…`) | App de widgets: `ui/signals_lab.py`, 12 pestañas numeradas. QML: `Signals.qml`, `System*.qml` y `StepList.qml` + `ui/qml_discrete.py` sobre `application/discrete_system.py`; `Fourier.qml` y `Wave*.qml` + `ui/qml_fourier.py` sobre `application/fourier_study.py`; `Convolution.qml` y `Overlap*.qml` + `ui/qml_convolution.py` sobre `application/convolution_study.py`; `Multiplex.qml` y `Channel*.qml` + `ui/qml_multiplex.py` sobre `application/multiplex_study.py` y `application/sampling_study.py`; `Dft*.qml` + `ui/qml_dft.py` sobre `application/dft_study.py`; `Listen*.qml` y `SoundPicture.qml` + `ui/qml_audio.py` sobre `application/audio_study.py`; `FilterDesign.qml`, `FilterSpec.qml`, `FilterCompare.qml` y `FilterResult.qml` + `ui/qml_filter_design.py` sobre `application/filter_study.py`; `Comms.qml` y `Samples.qml`, las dos con `Study{Page,Form,Result}.qml` y `PickTable.qml` + `ui/qml_study.py`, `ui/qml_comms.py` y `ui/qml_samples.py`, sobre `application/{digital_link,analog_modulation,line_code,noise_cascade}_study.py` y `application/{quantization,rate_change,window,noise_spectrum,pulse_detection}_study.py`; `tests/test_discrete_system.py`, `tests/test_fourier_study.py`, `tests/test_convolution_study.py`, `tests/test_qml_discrete.py`, `tests/test_qml_fourier.py`, `tests/test_qml_convolution.py`, `tests/test_multiplex_study.py`, `tests/test_qml_multiplex.py`, `tests/test_dft_study.py`, `tests/test_qml_dft.py`, `tests/test_audio_study.py`, `tests/test_qml_audio.py`, `tests/test_filter_spec.py`, `tests/test_qml_filter_design.py` | Parcial | «Sistemas discretos», «Señales y Fourier», «Convolución y correlación», «Muestreo, modulación y FDM», «Leer una DFT» y «Escuchar» hechas; de «Más del motor», «Diseñar un filtro». Ver «UI-10: comparación con la maqueta» | SS- |
 | UI-11 | Lógica digital: logigrama, cronogramas, tabla de verdad → circuito, desde una foto, calculadoras, transistores CMOS (`digital`, `digital/…`) | `ui/digital_editor.py`, `ui/logic_analyzer.py` (Captura, Editor); en QML, `ui/qml/Logic.qml` | En curso | En QML, todos los apartados. Quedan pendientes sueltos: ver «Lógica digital en QML» | DG- |
 | UI-12 | Circuitos: circuito, simular y medir, calculadoras, transformar, dispositivos, analógico y filtros, control, medida e incertidumbre, alta frecuencia, energía; análisis; laboratorio virtual (`circuits`, `circuits/…`, `analysis`, `lab`) | `ui/circuits.py` y diálogos (`resolver.py`, `metrology.py`, `bode.py`…), `ui/simulation.py`, `ui/virtual_lab.py` | Parcial | «Resolver», «Simular y medir», «Transformar», «Laboratorio virtual», «Dispositivos», «Analógico y filtros», «Control», «Medida e incertidumbre», «Alta frecuencia», «Energía y tecnología» y «Calculadoras» están en QML (`ui/qml/Calculators.qml`, `application/circuit_tools.py`, `application/circuit_tool_basics.py`, `ui/qml/Power.qml`, `ui/qml/ConverterBench.qml`, `ui/qml_converter.py`, `application/converter_bench.py`, `ui/qml/Rf.qml`, `ui/qml/SmithBench.qml`, `ui/qml_smith.py`, `application/smith_bench.py`, `ui/qml/Measurement.qml`, `ui/qml/BudgetBench.qml`, `ui/qml_budget.py`, `application/uncertainty_budget.py`, `ui/qml/Control.qml`, `ui/qml/Loop*.qml`, `ui/qml_control.py`, `application/control_loop.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml`, `ui/qml_filters.py`, `application/filter_design.py`, `ui/qml/Bench*.qml`, `ui/qml/Sim*.qml`, `ui/qml/Turn*.qml`, `ui/qml/Lab*.qml`, `ui/qml/Device*.qml`, `ui/qml/Tool*.qml`, `ui/qml_devices.py`, `ui/qml_bench.py`, `ui/qml_sim.py`, `ui/qml_transform.py`, `ui/qml_lab.py`, `application/circuit_*.py`; ver «UI-12: comparación con la maqueta»). Faltan las demás pantallas: las pestañas de la maqueta; lo que falta del motor está en CI- | CI- |
-| UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | Lluvia y gases calculados (AE-13) y servicio de aplicación (AE-11); no comparado píxel a píxel con la maqueta | AE- |
+| UI-13 | Aeroespacial: órbitas, maniobras y lanzamiento, cobertura y visibilidad, balance de enlace (`aerospace`, `aerospace/…`) | `ui/aerospace.py` (app de widgets): solo órbitas. QML: las cuatro subpantallas (`Aero.qml` y `qml_orbit/maneuver/coverage/link.py` sobre el motor, con Ω y ω, bielíptica, antenas de plato, cascada de Friis, enlace ascendente, descendente y transparente; `tests/test_qml_orbit.py`) | Parcial | Nubes y centelleo (AE-13); no comparado píxel a píxel con la maqueta | AE- |
 | UI-14 | Proyectos: lista por estado; ficha con resumen, circuitos, adjuntos, tareas (lista y kanban), checklist, banco de archivos con vista previa y etiquetas, editar (`projects`, `projects/<id>/…`) | QML: `Project*.qml` + `ui/qml_projects.py` sobre `application/projects.py`, `domain/projects.py` e `infrastructure/project_store.py` (migración 038); `tests/test_qml_projects.py`, `tests/test_projects.py`. App de widgets: sin pantalla de proyectos | Parcial | Ver «UI-14: comparación con la maqueta» | NX-2, NX-8, NX-9, NX-11, NX-12 |
 | UI-15 | Informes y exportación: informe de práctica con diseños (4 + en blanco + propios), personalizar diseño, secciones, vista previa paginada, «Lo que piden», «Preparar la sesión»; paso a paso; netlist y materiales (`reports`) | QML: `Report*.qml` + `ui/qml_reports.py` y `ui/report_pages.py` (páginas A4) sobre `application/reports.py`, `application/report_html.py`, `domain/reports.py`, `domain/report_document.py` y `domain/statement.py` (migración 039); `tests/test_reports.py`, `tests/test_qml_reports.py`. App de widgets: `ui/informe_pdf.py`, `ui/outputs.py`, `ui/exporta_pasos.py` | Parcial | Ver «UI-15: comparación con la maqueta» | NX-7, NX-11, NX-12 |
 | UI-16 | Cuaderno de errores (`errors`) | `ui/qml/Error*.qml`, `ui/qml_errors.py`, `application/error_notebook.py` | Parcial | Tipos de error más finos (ver «UI-16: comparación con la maqueta») | NX-5, NX-10 |
-| UI-17 | Ajustes (`settings`) | App de widgets: pestaña de ajustes en `ui/main_window.py`. QML: `ui/qml/Settings*.qml`, `ui/qml_settings.py`, `application/app_settings.py`; `tests/test_app_settings.py`, `tests/test_qml_settings.py` | Parcial | Recuperar una copia de seguridad desde la pantalla (ver «UI-17: comparación con la maqueta») | NX-10 |
-| UI-18 | Buscar (Ctrl+K) | App de widgets: `ui/search.py`. QML: `ui/qml/Finder.qml`, `ui/qml_palette.py`, `application/palette.py`; `tests/test_palette.py`, `tests/test_qml_palette.py` | Parcial | Ir a una sección de dentro de un laboratorio o a una calculadora concreta (ver «UI-18: comparación con la maqueta») | NX-1 |
+| UI-17 | Ajustes (`settings`) | App de widgets: pestaña de ajustes en `ui/main_window.py`. QML: `ui/qml/Settings*.qml`, `ui/qml_settings.py`, `application/app_settings.py`, `application/disk_space.py` (liberar lo que no se usa); `tests/test_app_settings.py`, `tests/test_qml_settings.py`; `application/restore.py`, `tests/test_restore.py` | Hecho | Probar la recuperación en Windows (ver «UI-17: comparación con la maqueta») | NX-10 |
+| UI-18 | Buscar (Ctrl+K) | App de widgets: `ui/search.py`. QML: `ui/qml/Finder.qml`, `ui/qml_palette.py`, `application/palette.py`; `ui/lab_sections.py`; `tests/test_palette.py`, `tests/test_qml_palette.py`, `tests/test_qml_lab_sections.py` | Hecho | Nada conocido (ver «UI-18: comparación con la maqueta») | NX-1 |
 | UI-19 | Rutas antiguas de asignatura (`subject/summary…`) y `documents` sin título | — | No se construyen | Son restos de la maqueta; las sustituye UI-4 | — |
 
 Resumen de UI-1 a UI-19 (2026-12-23): 18 pantallas o grupos tienen pantalla QML, todas con algo pendiente, y 1 no se construye. Ninguna se da por terminada: falta la comparación completa con la maqueta y la prueba en Windows.
@@ -259,7 +259,7 @@ Comparada a ojo con `python tools/ui_compara.py labs eng` a 1440×900 y 800×900
 
 Diferencias a propósito:
 
-- **Cifras:** salen del motor al abrir la pantalla. Hoy son 128 operaciones de Matemáticas en 12 temas (hay 131 registradas; `ejercicio`, `convencion` y `pulido` no son de ningún tema), 332 de Física en 21 dominios y 223 calculadoras. La maqueta dice 131, 198 en 22 y 210. No se repite «cada una con un ejemplo real», que no está comprobado para las 223.
+- **Cifras:** salen del motor al abrir la pantalla. Hoy son 128 operaciones de Matemáticas en 12 temas (hay 131 registradas; `ejercicio`, `convencion` y `pulido` no son de ningún tema), 332 de Física en 21 dominios y 243 calculadoras. La maqueta dice 131, 198 en 22 y 210. No se repite «cada una con un ejemplo real», que no está comprobado para todas las operaciones.
 - **Búsqueda:** además del nombre y la descripción mira los nombres de las operaciones y calculadoras, y dice cuáles coinciden. En la maqueta «integral», que es su propio ejemplo, no encuentra nada. Los nombres de operación son los identificadores del motor (sin acentos).
 - **«asignar»:** en la maqueta no hace nada; aquí abre un diálogo y guarda la elección en este equipo (`state_store.subject_tools`), con «cambiar» después.
 - **Rejilla:** columnas iguales, y 3, 2 o 1 según el ancho (la maqueta se sale de la ventana a 800 px). Si no caben el nombre de la herramienta y su laboratorio, se ve el nombre.
@@ -416,6 +416,14 @@ Lo que falta:
 - Inicio avisa de los errores que tocan hoy (UI-2). La búsqueda (UI-18) encuentra cada fallo por su enunciado, tipo y concepto.
 - La exportación académica no incluye el cuaderno; la copia de seguridad sí.
 
+#### UI-5: carpetas de la Biblioteca (2026-12-26)
+
+Pedido por el usuario; se aparta de la maqueta en la portada de la Biblioteca.
+
+- **Hecho:** cada asignatura que se cursa es una carpeta (`AcFolderCard.qml`) con hasta cuatro miniaturas en abanico (`ui/qml_covers.py`): favoritos, luego apuntes, luego el resto. Se le sueltan archivos o carpetas: lo que se reconoce por el nombre se guarda al momento, lo dudoso abre la revisión y lo repetido no suma. Mantiene el color que tomó con sus primeros archivos (`state_store.folder_dyes`).
+- **Límites:** la portada ya no da el recuento por tipo, solo el total; el color no se elige a mano; de archivos de más de 20 MB, o con la primera página casi en blanco, sale una portada con el nombre; «Toda la carrera» sigue con tarjetas.
+- **Pruebas:** `tests/test_qml_folder_card.py` y `tests/test_qml_library.py`. **Sin probar:** arrastrar desde el Explorador de Windows y con PDF reales del usuario.
+
 #### UI-5: comparación con la maqueta (2026-12-22)
 
 Comparado a ojo con la maqueta a 1440×900 (portada, una asignatura, «Preparar examen» e importar) y mirado en la app a 800 y 480 px y en oscuro. A 1440, 1100, 800 y 480 px, en claro, oscuro y alto contraste, se comprueba que nada se sale por los lados, con textos largos. El visor no se ha comparado captura con captura. Todo en Linux sin pantalla, no en Windows.
@@ -524,7 +532,8 @@ Qué cambia cada ajuste:
 - Proyectos: la plantilla de entrega (la misma que se edita en Checklist), tablero o lista, y el tamaño y los tipos que acepta el banco de archivos. Los archivos que ya estaban se quedan.
 - Repaso: la regla del cuaderno de errores y los días de Practicar. Como las fechas salen siempre del historial, cambiar la regla mueve también lo que estaba a medias. Los números de fábrica no están validados con alumnos.
 - Búsqueda: si recuerda lo último abierto desde ella y si encuentra proyectos, circuitos y archivos de proyecto (UI-18).
-- Copia de seguridad: la que ya sabía hacer el motor, base de datos y archivos en un .zip que se comprueba al terminar.
+- Copia de seguridad: la que ya sabía hacer el motor, base de datos y archivos en un .zip que se comprueba al terminar. «Recuperar…» la comprueba, dice qué trae y hace el cambio al volver a abrir la app; lo que había queda en `antes-de-recuperar-<fecha>`, dentro de la carpeta de datos, y se puede volver (`application/restore.py`). Una copia de una versión más nueva se rechaza. No está en la maqueta.
+- Espacio en disco: busca y borra los contenidos que ya no usa nada (`application/disk_space.py`). No está en la maqueta.
 - Componentes: se buscan al entrar, una vez por sesión.
 
 Diferencias a propósito:
@@ -560,8 +569,7 @@ Diferencias a propósito:
 
 Lo que falta:
 
-- Elegir una calculadora lleva a la sección Calculadoras, sin abrir esa en concreto.
-- Las secciones de dentro de los laboratorios, salvo las cuatro de Aeroespacial.
+- Las secciones de Medida, Alta frecuencia y Energía, que son una sola página. Las de los demás laboratorios sí se encuentran.
 - Un circuito abre la pestaña Circuitos de su proyecto. Los circuitos sin proyecto no salen.
 - Dentro de los documentos se busca la frase tal cual para dar la página; los PDF escaneados no llevan texto. Los documentos que no son de ninguna asignatura y las notas personales no salen: no tienen pantalla en QML.
 - Con otro diálogo abierto, Ctrl+K no hace nada.
@@ -608,6 +616,11 @@ Lo que falta:
 - Los cables no se pueden arrastrar sueltos: se borran y se ponen otra vez.
 - No se ha medido con circuitos grandes.
 
+##### Circuitos contados con palabras
+
+`application/circuit_told.py` (`tests/test_circuit_told.py`) lee en «Desde el enunciado» redes serie-paralelo con una fuente, sin escribir conexiones. No lee: figuras, dos
+fuentes, «y todo en serie con una de 4 Ω», dos parejas de grupos, la corriente de una rama para hallar la fuente, bombillas dadas por su potencia, transistores, ni condensadores en serie en continua. Sin exámenes oficiales.
+
 ##### Simular y medir
 
 Mide el circuito que esté abierto en «Resolver»; no guarda otro. Comparado a ojo con `tools/ui_compara.py engineering/analysis circuits/sim` (solo se abre en Punto de trabajo; los otros cinco análisis se han mirado en la app a 1440, y algunos a 1100 en oscuro, 800 y 480 en alto contraste). Que nada se sale de la página se comprueba a 1440, 1100, 800 y 480 px con los seis análisis de un circuito (`tests/test_qml_sim.py`). Todo en Linux sin pantalla, no en Windows.
@@ -622,6 +635,7 @@ Más allá de la maqueta:
 
 - **Sondas de corriente** en cualquier pieza, y generador de señales por fuente (continua, senoidal, cuadrada, triangular o la escrita en la netlist) sin cambiar el circuito de Resolver.
 - **Osciloscopio:** empezar en reposo, en el punto de trabajo o en régimen permanente; cursores A y B; pico a pico, eficaz, frecuencia, subida, sobreimpulso; armónicos y THD; X-Y.
+- **Op-amps de verdad en el transitorio** (`application/circuit_opamp_swing.py`, `tests/test_circuit_opamp_swing.py`): topes, velocidad máxima, ancho de banda y offset. Entra solo si con el ideal no hay solución (Schmitt, astable, Wien, comparador). Contrastado con el mismo macromodelo en ngspice 42 y con cuentas a mano; no con un integrado medido.
 - **Bode** de tensiones y corrientes (estas, partidas por la tensión de entrada) con fase, cortes a −3 dB, ancho de banda y Q; se elige el nodo de entrada.
 - **Monte Carlo** de una tensión o de una frecuencia de corte: tolerancia por tipo de pieza, reparto uniforme o normal, cuántos cumplen unos límites, peor caso y qué pieza manda.
 - **Paramétrico** de una pieza o de la temperatura, y «¿qué valor necesito?», que propone el valor E24 y E96 más cercano con su resultado y lo pone en el circuito.
@@ -641,6 +655,7 @@ Qué comprueba cada análisis se dice debajo: el punto lineal y sus extremos por
 Lo que falta:
 
 - El ruido no se enseña (el motor no lo hace con transistores).
+- El op-amp de verdad del transitorio no tiene corriente de entrada, límite de corriente de salida ni salida lenta de saturación. En régimen permanente solo se ha probado en tres circuitos.
 - El peor caso de Monte Carlo prueba esquinas de la tolerancia. Si alguna muestra lo pasa, se avisa; si ninguna lo pasa, no demuestra que sea el peor.
 - La temperatura cambia las resistencias solo en el paramétrico, con unos ppm/°C comunes o `TC=` en la netlist; en los demás análisis y en Resolver, `TC=` no hace nada.
 - Un RLC con polos muy separados tarda unos 7 s en el transitorio. No se ha medido con circuitos grandes.
@@ -722,7 +737,7 @@ Lo que falta:
 
 ##### Dispositivos
 
-Arriba, un banco de curvas con su punto de trabajo; abajo, las 87 calculadoras de semiconductores, diodos y transistores del motor. Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale de la página se comprueba a 1440, 1024, 800 y 640 px con tres curvas y cuatro calculadoras (`tests/test_qml_devices.py`). Todo en Linux sin pantalla, no en Windows.
+Arriba, un banco de curvas con su punto de trabajo; abajo, las 90 calculadoras de semiconductores, diodos y transistores del motor. Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale de la página se comprueba a 1440, 1024, 800 y 640 px con tres curvas y cuatro calculadoras (`tests/test_qml_devices.py`). Todo en Linux sin pantalla, no en Windows.
 
 | Qué | Dónde | Pruebas |
 |---|---|---|
@@ -755,13 +770,13 @@ Lo que falta:
 
 ##### Analógico y filtros
 
-Arriba, un diseñador de filtros; abajo, las 43 calculadoras analógicas del motor (op-amp, etapas, filtros, osciladores y PLL, A/D y D/A, referencias, reguladores y ruido). Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale se comprueba a 1440, 1024, 800 y 640 px con el filtro del ejemplo y cuatro calculadoras. En Linux sin pantalla, no en Windows.
+Arriba, un diseñador de filtros; abajo, las 48 calculadoras analógicas del motor (op-amp, etapas, filtros, osciladores y PLL, A/D y D/A, referencias, reguladores y ruido). Se ha mirado en la app a 1440 y 800 px, en claro y en oscuro; que nada se sale se comprueba a 1440, 1024, 800 y 640 px con el filtro del ejemplo y cuatro calculadoras. En Linux sin pantalla, no en Windows.
 
 | Qué | Dónde | Pruebas |
 |---|---|---|
 | Respuesta del filtro montado, bandas, cortes, escalón y tirada de unidades | `domain/circuits/circuits/filtros_respuesta.py` | `tests/test_filter_design.py`: orden contra SciPy en cuatro aproximaciones y cuatro respuestas, y curva contra SciPy en Chebyshev I; op-amp real contra la resolución punto a punto; tirada contra el Monte Carlo del motor con la misma semilla |
 | Diseñador: lo pedido, piezas, si cumple, comparación y netlist | `application/filter_design.py` | la misma: la netlist, leída de nuevo y resuelta, da la respuesta del diseño en ocho casos |
-| Las 43 calculadoras | `application/circuit_tool_analog.py`, `circuit_tool_adapters.py` | `tests/test_circuit_tools.py`: el ejemplo de cada una y otro por cada opción de cada selector, también en Dispositivos |
+| Las 48 calculadoras | `application/circuit_tool_analog.py`, `circuit_tool_adapters.py` | `tests/test_circuit_tools.py`: el ejemplo de cada una y otro por cada opción de cada selector, también en Dispositivos |
 | Puente y pantalla | `ui/qml_filters.py`, `ui/qml/Analog.qml`, `ui/qml/FilterBench.qml` | `tests/test_qml_filters.py` |
 
 Más allá de la maqueta, que solo tiene paso bajo Butterworth y Chebyshev con el orden puesto a mano:
@@ -806,7 +821,8 @@ Del motor, arreglado al conectarlo; **vale también para la app de widgets**: Ro
 
 Lo que falta:
 
-- **Espacio de estados, Kalman, identificación, no lineales y diseño digital directo**: están en la página de Control de los widgets, no aquí.
+- **Variables de estado** (2026-12-25): apartado propio (`StateBench.qml`), con una entrada, una salida y hasta 6 estados: controlabilidad, observabilidad, polos que no se mueven o no se ven, colocación de polos (también complejos), acción integral, LQR con Q diagonal, observador y respuesta. No hace sistemas discretos ni con varias entradas o salidas, ni filtro de Kalman. Comprobado con sistemas generados y numpy; **no hay exámenes oficiales resueltos** (regla 11 pendiente).
+- **Kalman, identificación, no lineales y diseño digital directo**: están en la página de Control de los widgets, no aquí.
 - El lazo no admite un retardo puro; solo se da cuánto aguanta.
 - No se trae H(s) desde Resolver, ni se dibujan asíntotas y puntos de ruptura del lugar.
 - El mando no se satura y no cuenta el tiempo de cálculo del micro.
@@ -818,7 +834,7 @@ Lo que falta:
 | Qué | Dónde | Pruebas |
 |---|---|---|
 | Presupuesto (GUM) y sorteo de comprobación | `application/uncertainty_budget.py`, sobre `gum.py` y `metrology/o7_montecarlo.py` | `tests/test_uncertainty_budget.py`: los ejemplos publicados GUM H.2 y EA-4/02 S9; V/I contra la cuenta a mano; el sorteo de 4 ejemplos contra 400 000 sorteos de NumPy; sensibilidades contra derivadas a mano; 14 entradas que se rechazan |
-| Las 22 calculadoras de medida y unidades | `application/circuit_tool_measurement.py`, `circuit_tool_adapters.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
+| Las 24 calculadoras de medida y unidades | `application/circuit_tool_measurement.py`, `circuit_tool_adapters.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
 | Puente y pantalla | `ui/qml_budget.py`, `ui/qml/Measurement.qml`, `BudgetBench.qml`, `InputFlow.qml` | `tests/test_qml_budget.py` |
 
 Más allá de la maqueta, que tiene una u por magnitud:
@@ -854,7 +870,7 @@ Lo que falta:
 |---|---|---|
 | Redes de adaptación, línea y banda | `domain/circuits/rf/matching_network.py`, sobre `rf/matching.py` | `tests/test_smith_bench.py`: cada red de 21 cargas y 4 familias, a cuatro frecuencias, contra una cuenta aparte con complejos de Python; los bordes de la banda; tres diseños del libro de Pozar citados de memoria (contraste, no validación oficial) |
 | La carta y el estudio | `application/smith_bench.py` | Lo mismo: la línea con pérdidas contra la cuenta aparte, la rejilla de la carta, las cuatro formas de dar la carga, 18 entradas que se rechazan, y el circuito que va a Resolver, resuelto nodo a nodo |
-| Las 17 calculadoras de RF | `application/circuit_tool_rf.py`, `circuit_tool_adapters_rf.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
+| Las 19 calculadoras de RF | `application/circuit_tool_rf.py`, `circuit_tool_adapters_rf.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
 | Puente y pantalla | `ui/qml_smith.py`, `ui/qml/Rf.qml`, `SmithBench.qml` | `tests/test_qml_smith.py` |
 
 Más allá de la maqueta:
@@ -886,7 +902,7 @@ Lo que falta:
 |---|---|---|
 | Ondas, esfuerzos, pérdidas y pequeña señal del convertidor | `domain/circuits/circuits/convertidor_regimen.py`, sobre `convertidores.py` | `tests/test_converter_bench.py`: un ciclo de buck, boost y buck-boost, en continua y discontinua, contra una simulación aparte (Runge-Kutta en coma flotante con las mallas escritas a mano); la planta del buck contra su divisor de impedancias; el cero del semiplano derecho y la ganancia máxima del boost contra las fórmulas de los libros; el balance de energía en cada estudio |
 | El estudio | `application/converter_bench.py` | Lo mismo: los valores propuestos cumplen el rizado pedido, las tres formas de dar la carga, 19 entradas que se rechazan, y la planta que recibe «Control» |
-| Las 30 calculadoras de energía | `application/circuit_tool_power.py`, `circuit_tool_adapters_power.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
+| Las 35 calculadoras de energía | `application/circuit_tool_power.py`, `circuit_tool_adapters_power.py` | `tests/test_circuit_tools.py`: cada una con su ejemplo, comprobada por el motor; datos absurdos rechazados. Es la comprobación propia de cada calculadora, no un oráculo aparte |
 | Puente y pantalla | `ui/qml_converter.py`, `ui/qml/Power.qml`, `ConverterBench.qml` | `tests/test_qml_converter.py` |
 
 Más allá de la maqueta, que calcula tres topologías ideales:
@@ -916,8 +932,8 @@ Lo que falta:
 
 | Qué | Dónde | Pruebas |
 |---|---|---|
-| Las 24 que no estaban en ninguna pantalla: continua, alterna, transitorios y señales | `application/circuit_tool_basics.py`, `circuit_tool_adapters_basics.py` | `tests/test_basic_tools.py`: contra cuentas hechas aparte (complejos de Python, búsqueda completa de parejas de la serie E, simulación paso a paso, exponenciales). `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, y datos absurdos rechazados |
-| La pantalla con las 223 | `ui/qml/Calculators.qml`, `ui/qml_devices.py` (`ToolsBridge`), `application/circuit_tools.py` (`everywhere`, `shelves`) | `tests/test_qml_calculators.py`; una prueba compara la lista con el registro del motor: no falta ninguna |
+| Las 27 que no están en otra pantalla: continua, alterna, transitorios y señales | `application/circuit_tool_basics.py`, `circuit_tool_adapters_basics.py` | `tests/test_basic_tools.py`: contra cuentas hechas aparte (complejos de Python, búsqueda completa de parejas de la serie E, simulación paso a paso, exponenciales). `tests/test_circuit_tools.py`: cada una con su ejemplo y cada opción, y datos absurdos rechazados |
+| La pantalla con las 243 | `ui/qml/Calculators.qml`, `ui/qml_devices.py` (`ToolsBridge`), `application/circuit_tools.py` (`everywhere`, `shelves`) | `tests/test_qml_calculators.py`; una prueba compara la lista con el registro del motor: no falta ninguna |
 | Integrar un circuito lineal para comprobar | `domain/circuits/circuits/integracion_lineal.py` | Contra soluciones conocidas, también con constantes de tiempo muy separadas |
 
 Más allá de la maqueta, que enseña el resultado guardado de un ejemplo de cada una:
@@ -934,6 +950,7 @@ Del motor, arreglado al conectarlo; **vale también para la app de widgets y cam
 - Se daban por comprobados sin comparar nada: serie y paralelo, divisor, puentes, Millman, τ y las geometrías. Ahora se compara, y una prueba cambia el resultado para ver que lo nota.
 - «RLC con estado inicial» decía que difería a tiempos largos: el integrador explotaba.
 - El error de «Elegir un divisor» era el de la proporción; ahora es el de V_out sobre lo pedido.
+- El 2026-12-24, al añadir las 20 que trajo `main` (`circuit_tool_adapters_design.py`): ancho de banda del PLL de atraso-adelanto, factor de forma y esquinas del SOA estaban mal; y había datos que tiraban la calculadora o la dejaban sin acabar (`tests/test_circuits_calculadoras_revisadas.py`).
 - El valor final por Laplace no salía nunca si había un polo en el origen. Era un fallo de esta rama, de cuando se corrigió el criterio de Routh en «Control».
 
 Lo que falta:
@@ -1279,7 +1296,7 @@ Falta o no está comprobado:
 
 - Los ejemplos no recorren todas las cuentas que admite cada operación; el motor tiene más palabras clave de `calculo` que ejemplos.
 - Las ecuaciones de grado tres o más y otras operaciones siguen con pasos cortos.
-- Laplace y Z no simplifican el resultado: `1/(1/3·s² + 3)` en vez de `3/(s² + 9)`.
+- Hecho (2026-12-24): Laplace y Z escriben el resultado ordenado, `3/(s² + 9)` o `2/(s + 1)³` (`cociente_ordenado.py`), y Z admite parámetros. Los denominadores salen en factores si las raíces son racionales o, con letras, monomios como `a`, `−2·b`, `a·b` o `e^(−a)`: `z² − (a + b)·z + a·b` es `(z − a)·(z − b)`.
 - Que un ejemplo salga «Verificado» es la comprobación interna del motor, no un problema oficial resuelto; esos están en los `test_mathlab_*`.
 
 ## Puntos apuntados al rediseñar las pantallas
@@ -1852,10 +1869,10 @@ Pantallas del rediseño:
 | AE-7 | Falta | Otros cuerpos centrales | hecho |
 | AE-8 | Falta | Convenciones seleccionables | en parte |
 | AE-9 | Falta | Balance con plato, NF y cascada | hecho |
-| AE-10 | Falta | Pasos del balance de enlace (traza E0) | en parte |
-| AE-11 | Existe · falta conectarlo | Servicio de aplicación aeroespacial | pendiente |
+| AE-10 | Falta | Pasos del balance de enlace (traza E0) | hecho |
+| AE-11 | Existe · falta conectarlo | Servicio de aplicación aeroespacial | hecho |
 | AE-12 | Existe · falta conectarlo | Unificar los tres balances de enlace | resuelto (2026-12-20) |
-| AE-13 | Fuera del alcance de esta fase | Lluvia, gases y ruido de cielo según la UIT | en parte |
+| AE-13 | Fuera del alcance de esta fase | Lluvia, gases y ruido de cielo según la UIT | hecho |
 | AE-14 | Validar | Validar con problemas resueltos oficiales | en parte |
 
 #### AE-1 · C/N₀ y G/T no restan L_rx
@@ -1926,14 +1943,14 @@ Pantallas del rediseño:
 - **Tipo:** Falta
 - **Qué hay que hacer:** explain_satcom con los pasos que muestra la pantalla: PIRE, pérdida en espacio libre con λ, G/T, C/N₀, Eb/N₀ y margen, cada uno con la fórmula y los números, y una comprobación independiente (p. ej. C − N₀ = C/N₀).
 - **Evidencia / dónde:** AEROSPACE_LAB.md L13; solo existe la traza de órbitas (domain/execution/orbital.py).
-- **Estado:** en parte: la traza está en `domain/execution/linkbudget.py` (`tests/test_aero_e0_enlace.py`). La pantalla escribe sus propios pasos y no la usa.
+- **Estado:** hecho el 2026-12-24: la pantalla saca sus pasos de la traza (`application/aero_link_steps.py`), con fórmula, números y la comprobación por G/T; también en extremo a extremo. La traza está en `domain/execution/linkbudget.py` (`tests/test_aero_e0_enlace.py`).
 
 #### AE-11 · Servicio de aplicación aeroespacial
 
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** La UI no debe calcular: crear un servicio (como los de los otros laboratorios) que reciba la entrada de cada pantalla y devuelva el resultado del motor con sus pasos. Hoy AcademicApp no expone nada de orbital ni de satcom y satcom no tiene ningún consumidor fuera de sus tests.
 - **Evidencia / dónde:** AEROSPACE_LAB.md §2.5, L28.
-- **Estado:** pendiente. Las pantallas QML llaman al dominio desde el puente (`ui/qml_orbit.py`, `qml_maneuver.py`, `qml_coverage.py`, `qml_link.py`).
+- **Estado:** hecho el 2026-12-24: `application/aero_orbits.py`, `aero_maneuvers.py`, `aero_coverage.py`, `aero_link.py` y `aero_propagation.py`. Una prueba de `tests/test_qml_orbit.py` falla si un puente vuelve a llamar al dominio. La app de widgets (`ui/aerospace.py`) sigue como estaba.
 
 #### AE-12 · Unificar los tres balances de enlace
 
@@ -1956,7 +1973,7 @@ Pantallas del rediseño:
 - **Tipo:** Fuera del alcance de esta fase
 - **Qué hay que hacer:** Hoy la lluvia y los gases se escriben a mano en dB. Calcularlos (P.838/P.618/P.676) y la temperatura de cielo con lluvia es de la siguiente fase; la pantalla no los necesita para funcionar.
 - **Evidencia / dónde:** AEROSPACE_LAB.md L14-L17.
-- **Estado:** en parte: el motor tiene módulos de lluvia, gases y ruido de la UIT en `satcom/` (`docs/labs/AEROSPACE_VALIDACION_OFICIAL_ITU.md`). En la pantalla se siguen escribiendo en dB.
+- **Estado:** hecho el 2026-12-24. Con el clima escrito, lluvia y gases (`application/aero_propagation.py`). Con los mapas de la UIT, además nubes, centelleo y el R0,01 del sitio, todo junto por P.618 § 2.5 (`application/aero_maps.py`); los mapas (unos 820 MB, 195 en disco) se descargan de itu.int al pedirlo y se comprueba su huella. Límites con mapas: 4-55 GHz, elevación de 5° o más, disponibilidad del 95 al 99,999 %, año medio y no mes a mes; la altura de la estación se escribe. El ruido que añade la lluvia se suma a Tsys si se dice que la dada es con cielo despejado.
 
 #### AE-14 · Validar con problemas resueltos oficiales
 
@@ -1979,12 +1996,12 @@ Pantallas del rediseño:
 
 | Id | Tipo | Punto | Estado |
 |---|---|---|---|
-| NX-1 | Existe · falta conectarlo | Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra | parcial: hecho en QML salvo las secciones de dentro de los laboratorios |
+| NX-1 | Existe · falta conectarlo | Buscar (Ctrl+K): indexar todo lo que la maqueta encuentra | hecho en QML |
 | NX-2 | Falta | Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos | parcial: vista única hecha; «Guardar en el proyecto» no |
-| NX-3 | Fallo del motor | Informe de práctica: textos ilegibles en Netlist y Pasos de transformación | pendiente |
-| NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | pendiente |
+| NX-3 | Fallo del motor | Informe de práctica: textos ilegibles en Netlist y Pasos de transformación | hecho 2026-12-24 |
+| NX-4 | Validar | Informe en LaTeX: ¿compila con ∠, ₀ y ⁻? | hecho 2026-12-24 |
 | NX-5 | Falta | Cuaderno de errores: juntar los fallos corregidos de toda la app | parcial |
-| NX-6 | Existe · falta conectarlo | Informes y exportación fuera de Circuitos; medidas y simulación en el informe | pendiente |
+| NX-6 | Existe · falta conectarlo | Informes y exportación fuera de Circuitos; medidas y simulación en el informe | en parte 2026-12-24 |
 | NX-7 | Falta | Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas | hecho en QML |
 | NX-8 | Falta | Proyecto personalizable: tareas, checklist de entrega, miembros, portada, color y pestañas | hecho en QML |
 | NX-9 | Falta | Banco de archivos del proyecto con vista previa y etiquetas | parcial: banco hecho; sin colores de código ni «usar en el informe» |
@@ -1997,7 +2014,7 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** La paleta de la maqueta encuentra secciones de todos los laboratorios, asignaturas, exámenes de la Biblioteca, proyectos y sus circuitos, el cuaderno de errores, los 11 circuitos típicos, las 210 calculadoras y acciones. UnifiedSearchService.search solo busca asignaturas, profesores, tareas, hitos, notas, enlaces y documentos (texto completo). La etiqueta «proyecto» existe en KIND_LABEL, pero ningún proyecto entra en los resultados; «entrega» tampoco. El «Ir a» sale de la tabla de rutas (20 rutas): no llega a las subpestañas de los laboratorios. Hace falta un indexador por fuente en la capa de aplicación (proyectos, circuitos, calculadoras por id y título, apartados de examen, errores), rutas de las subpestañas y la lista de comandos (§6.6). Debe seguir siendo un solo buscador, sin acentos ni mayúsculas, y con un mínimo de 2 caracteres.
 - **Evidencia / dónde:** application/search.py:91 (UnifiedSearchService.search) · ui/search.py KIND_LABEL · ui/routes.py:34-53
-- **Estado:** parcial. Hecho en QML (UI-18): `application/palette.py`, `ui/qml_palette.py`. Los circuitos típicos también salen. Faltan las secciones de dentro de los laboratorios.
+- **Estado:** hecho en QML (UI-18): `application/palette.py`, `ui/qml_palette.py`. Los circuitos típicos también salen, y las secciones de dentro de los laboratorios y las operaciones de Matemáticas y Física (`ui/lab_sections.py`, `tests/test_qml_lab_sections.py`).
 
 #### NX-2 · Proyectos: una vista que junte el proyecto de asignatura y el de Circuitos
 
@@ -2011,14 +2028,14 @@ Pantallas del rediseño:
 - **Tipo:** Fallo del motor
 - **Qué hay que hacer:** Salida real de salidas.informe_practica + render_informe con los circuitos de la maqueta. (a) La sección Netlist es el formato interno, con una línea «*@ V1 {"m":{},"p":{"ac_mag":{"$q":[…]}}}» que un lector no entiende; mejor el netlist de genera_spice_informe o quitar las líneas *@. (b) El último paso dice solo «datos del modo» (Laplace, pequeña señal) o «estado final verificado por el motor» (Thévenin), sin contenido. (c) En diodo por tramos sale la representación de Python: «sin estado supuesto: ['D1'] (ON, OFF o Vγ)». (d) En pequeña señal gm sale con unos 50 dígitos: «gm = 0.046928343518104693903161497367249801521447272244308 S». (e) Componentes, Netlist y Pasos usan los nombres internos R9200, V9200, G9102… (misma causa que CI-20). (f) En Laplace, la fuente «AC 1» se describe como «fuente DC → V1/s» (relacionado con CI-4).
 - **Evidencia / dónde:** repro: c = resolutor._circuito(net)[0] · doc = salidas.informe_practica(c, pasos=[p.descripcion for p in dibujo.pasos(c, modo)[1:]]) · salidas.render_informe(doc, "md"), con las netlists rcpa (laplace_simbolico), bjt (pequena_senal), diodo (diodo_tramos) y wheat (thevenin, polo_a=b, polo_b=c) del anexo
-- **Estado:** pendiente. Repetido el 2026-12-23: con `V1 in 0 AC 1`, la netlist del informe sigue sacando una línea `*@ V1 {…}`; sin parte alterna, no.
+- **Estado:** hecho 2026-12-24 (`tests/test_circuits_informe_legible.py`): (a) `salidas.netlist_de_informe`, SPICE con sus avisos dentro; (b), (c), (d) y (f) en `dibujo.py`; (e) ya lo cubría CI-20 para las pantallas, y el informe sigue usando los nombres del circuito guardado.
 
 #### NX-4 · Informe en LaTeX: ¿compila con ∠, ₀ y ⁻?
 
 - **Tipo:** Validar
 - **Qué hay que hacer:** El motor escribe «∠» en los resultados de fasores y «V₀/s» o «v(0⁻)» en los pasos de Laplace. El preámbulo del .tex declara ✔, ≈, Ω, µ… pero no U+2220 (∠), U+2080 (₀) ni U+207B (⁻). Con inputenc, pdflatex aborta con los caracteres que no conoce. No está comprobado: pdflatex no estaba instalado en el entorno donde se vio. El test actual solo compila los símbolos de _UNICODE_LATEX. Añadir un test que compile el informe de un circuito con resultado fasorial y pasos de Laplace y, si falla, declarar los símbolos que falten.
 - **Evidencia / dónde:** tests/test_circuits_ci15_informe_ui.py:763 (solo símbolos declarados) · salidas._UNICODE_LATEX · informe del circuito rcpa con V(out)@1kHz y modo laplace_simbolico
-- **Estado:** pendiente. `∠` sigue sin estar en `salidas._UNICODE_LATEX` (2026-12-23).
+- **Estado:** hecho 2026-12-24: no compilaba. `salidas._declara_unicode` declara ahora todo lo que traiga el texto; probado con pdflatex (TeX Live) con fasores, Laplace, pequeña señal y caracteres raros.
 
 #### NX-5 · Cuaderno de errores: juntar los fallos corregidos de toda la app
 
@@ -2033,7 +2050,7 @@ Pantallas del rediseño:
 - **Tipo:** Existe · falta conectarlo
 - **Qué hay que hacer:** El informe de práctica (informe_practica), el paso a paso exportado (SVG, PDF, GIF, MP4) y el netlist con la lista de materiales solo existen para Circuitos. Señales, Lógica digital y Aeroespacial no tienen informe ni exportación de pasos. Además, en «Comparación teoría–simulación–medida» las columnas se pasan a mano: la de simulación debería salir de la última ejecución de Simular y medir, y la de medida de las sesiones del banco f8n-lab/1 adjuntas al proyecto.
 - **Evidencia / dónde:** domain/circuits/circuits/salidas.py:166 (informe_practica: medidas = cuádruplas) · ui/exporta_pasos.py · ui/informe_pdf.py
-- **Estado:** pendiente
+- **Estado:** en parte (2026-12-24). «Al documento…» lleva datos, resultado, pasos, comprobaciones y gráficas a uno de los documentos del usuario, nuevo o ya empezado, y de ahí a PDF, Word, LaTeX, Markdown o HTML. Está en Aeroespacial (las cuatro partes), Señales y Sistemas (todas las pantallas menos «Escuchar»), Resolver, Simular y medir, «Transformar», el Laboratorio virtual, los seis bancos de Electrónica, las calculadoras de Circuitos, Lógica digital (salvo la carta ASM), Matemáticas y Física (calculadora y datos medidos). `application/lab_note.py`, `ui/qml_notes.py`, `ui/qml_notes_signals.py`, `ui/qml_notes_circuits.py`, `ui/qml_notes_benches.py`, `ui/qml_notes_lab.py`, `ui/qml_notes_machines.py`, `ui/qml_notes_processors.py`, `ui/qml_notes_recall.py`, `ui/qml_notes_clocks.py`, `ui/qml_notes_gates.py`, `ui/qml_notes_faults.py`, `ui/item_picture.py`, `ui/qml_notes_logic.py`, `ui/plot_picture.py`, `NoteButton.qml`; `tests/test_qml_notes.py`. Las ondas sobre el logigrama, la convolución y todo lo que va por pasos en «Estados» (`ui/qml_films.py`) se guardan paso a paso como GIF, MP4 (con `ffmpeg`), PDF o PNG (`ui/step_film.py`, `ui/qml_logic_playback.py`; `tests/test_step_film.py`). Falta: lo mismo en las demás pantallas con pasos. La comparación teoría–simulación–medida ya se rellena sola desde el Laboratorio virtual, una sesión suya del proyecto o «Simular y medir» (`application/compare_table.py`, `ReportCompare.qml`; `tests/test_compare_table.py`); no rellena las tablas leídas del enunciado.
 
 #### NX-7 · Informes con diseño (plantillas): portada, índice paginado, cabecera, pie, numeración y leyendas
 
@@ -2221,7 +2238,7 @@ Hecho — **Tabla de verdad → circuito** (`application/logic_table.py`, `logic
 - El circuito de dos niveles en seis formas, en símbolos americanos o europeos, con los valores de una fila en color, puertas, transistores CMOS, pulsos falsos y cómo quitarlos. Se comprueba contra la tabla antes de dibujarlo.
 - A mano: tabla, mintérminos, grupos en el mapa y expresión, con corrección de cada parte.
 
-Límites: los pulsos falsos son los de una sola entrada que cambia; el mapa a mano solo agrupa unos; los ejercicios son inventados. «Abrir en el logigrama» lleva la forma mínima. El multiplexor, el decodificador y la memoria se dibujan de 2 a 5 entradas (`application/logic_blocks.py`), con los valores de la fila elegida y una sola salida; con más entradas, y «Más niveles», solo texto. Esos bloques no se abren en el logigrama: se abre la forma mínima.
+Límites: los pulsos falsos son los de una sola entrada que cambia; el mapa a mano solo agrupa unos; los ejercicios son inventados. «Abrir en el logigrama» lleva la forma mínima o el bloque elegido (2026-12-24): multiplexor hasta 6 entradas, decodificador y memoria hasta 5, comprobado contra la tabla antes de abrirse. El multiplexor, el decodificador y la memoria se dibujan de 2 a 5 entradas (`application/logic_blocks.py`), con los valores de la fila elegida y una sola salida; con más entradas, y «Más niveles», solo texto. Esos bloques no se abren en el logigrama: se abre la forma mínima.
 
 Hecho — **Calculadoras** (`application/logic_calcs.py`, `logic_calcs_hardware.py`, `logic_sheets.py`; `ui/qml_logic_calcs.py`; `LogicCalcs.qml`, `LogicSheet.qml` y las piezas `Tool*.qml` de circuitos):
 
@@ -2464,7 +2481,16 @@ Hecho — **Cronogramas** (`application/logic_netlist.py`, `logic_waves.py`; `ui
 - El circuito se escribe, una señal por línea: puertas y biestables D, T, JK, SR y latch, con flanco de subida o de bajada, borrado y puesta a 1. Las entradas se dibujan por tramos (de 8 a 64) con el ratón o el teclado y las salidas las calcula el motor con retardos (`digital2`).
 - Buses que se forman solos (Q0, Q1… → Q[1:0]) en cuatro bases, dos marcas con lo que vale todo en ellas, acercar, medidas de cada señal, pulsos falsos, setup y hold, estados por los que pasa y valores de paso.
 - «Dibujarlas yo»: se corrige el valor asentado de cada tramo y se dice por qué los cuatro primeros fallos de cada señal.
-- Se abre un CSV de un analizador lógico (hasta 32 señales y 400 kB) y se guarda en CSV y VCD. De lo visto se pasa a la tabla de verdad; lo que no se ha visto queda libre. Desde la tabla de verdad se ve el cronograma.
+- Se abre un CSV de un analizador lógico (hasta 32 señales y 400 kB) o un VCD (hasta 32 señales y 2 MB) y se guarda en CSV y VCD. De lo visto se pasa a la tabla de verdad; lo que no se ha visto queda libre. Desde la tabla de verdad se ve el cronograma.
+- «Leer un bus serie» (`domain/digital/lineas_serie.py`, `application/serial_bus.py`, `wave_vcd.py`; `ui/qml_logic_serial.py`, `LogicSerial.qml`): UART (de 5 a 9 bits, paridad, 1 o 2 paradas, invertida, velocidad puesta o estimada), SPI (4 modos, de 4 a 32 bits, con o sin selección) e I²C (7 y 10 bits, inicio repetido, ACK y NACK). Lo leído sale en una fila más del cronograma y en una tabla; dice los fallos de paridad y de parada, los cortes, las palabras a medias y si el modo parece otro. Cuatro tipos de ejercicio y «Al documento». No está en la maqueta.
 - Diferencia con la maqueta: allí el circuito es el del logigrama; aquí se escribe.
 
-Límites: un solo retardo para todas las puertas y otro para todos los biestables; el setup y el hold se vigilan, pero no cambian lo simulado (solo sale X si el dato y su flanco coinciden); no se vigila la recuperación de las asíncronas; no se abren VCD ni se decodifican UART, SPI o I²C. No se han pasado cronogramas de examen con solución oficial (regla 11).
+Límites: un solo retardo para todas las puertas y otro para todos los biestables; el setup y el hold se vigilan, pero no cambian lo simulado (solo sale X si el dato y su flanco coinciden); no se vigila la recuperación de las asíncronas; de un VCD no se abren los valores reales ni más de 32 señales; en los buses serie no hay SPI de 2 o 4 hilos de datos, ni CAN, 1-Wire o LIN, ni se vigilan los tiempos que pide la norma de I²C; la velocidad de una UART se estima con el pulso más corto y falla si nunca hay un bit suelto. Probado con ondas hechas aquí, no con capturas de un analizador de verdad. No se han pasado cronogramas de examen con solución oficial (regla 11).
+
+Hecho — **Sensibilidad de continua con cualquier transistor** (2026-12-26; `domain/circuits/mna/sensitivity.py`, `tests/test_circuits_sensibilidad_transistores.py`): Gummel-Poon, EKV, MOS de nivel 2, JFET con uniones de puerta o de Sydney, y drenador y fuente cambiados. Comprobado volviendo a resolver el circuito, que usa el mismo modelo del transistor. Siguen fuera la resistencia de base que cambia con la corriente (`RBM`, `IRB`) y las resistencias serie `RB`, `RC`, `RE`, `RD`, `RS` como parámetro del transistor.
+
+Pendiente — En alterna, el MOS de nivel 2 usa la gm, gds y gmb aproximadas de ngspice: comparadas con la derivada de su propia corriente se separan hasta un 37 % en gds en algún punto medido. Se mantiene para dar lo mismo que ngspice.
+
+Hecho — **Transitorio con carga en las uniones** (2026-12-26; `domain/circuits/mna/rapido_uniones.py`, `tests/test_circuits_uniones_ngspice.py`): TR-BDF2 con paso interno por error estimado, cargas conservadas en los quiebros, segunda corrida con la quinta parte de la tolerancia. Contrastado con ngspice 42 (método Gear) en las formas de circuito que dice el CHANGELOG, no en general.
+
+Pendiente — De esto mismo: el exceso de fase (`PTF`) sigue por el integrador de antes; el motor exacto (Decimal) aún rechaza la mayoría de estos circuitos con diodos, bipolares o MOS; el instante de un cruce se saca por interpolación recta dentro del paso; y en régimen permanente la carga de las uniones no forma parte del estado que se busca, se recoloca al empezar el periodo.

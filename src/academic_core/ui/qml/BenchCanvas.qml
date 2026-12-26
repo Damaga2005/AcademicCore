@@ -9,6 +9,8 @@ Rectangle {
     property var box: bench.drawing
     property bool dragging: false
     property var under: ({"tip": "", "line": []})
+    property bool keyed: false              // se está señalando con las flechas
+    property point cell: Qt.point(0, 0)     // dónde, en pasos de rejilla
     readonly property var now: bench.drawing
     readonly property bool drawing: bench.circuit.tool !== "sel"
     onNowChanged: { if (!dragging) box = now; over.requestPaint() }
@@ -18,6 +20,16 @@ Rectangle {
     color: Theme.card
     border.width: keys.activeFocus ? 2 : 1
     border.color: keys.activeFocus ? Theme.accent : Theme.hairline
+    function step(dx, dy) {
+        const G = now.step
+        if (!keyed) { cell = Qt.point(Math.round((box.x + box.w / 2) / G), Math.round((box.y + box.h / 2) / G)); keyed = true }
+        else cell = Qt.point(Math.max(Math.ceil(page.gx(0)), Math.min(Math.floor(page.gx(page.width)), cell.x + dx)), Math.max(Math.ceil(page.gy(0)), Math.min(Math.floor(page.gy(page.height)), cell.y + dy)))
+        look()
+        const x = page.ox + cell.x * G * page.k, y = page.oy + cell.y * G * page.k      // ampliado, que no se salga de la vista
+        view.contentX = Math.max(0, Math.min(view.contentWidth - view.width, Math.max(x + 40 - view.width, Math.min(x - 40, view.contentX))))
+        view.contentY = Math.max(0, Math.min(view.contentHeight - view.height, Math.max(y + 40 - view.height, Math.min(y - 40, view.contentY))))
+    }
+    function look() { under = bench.hover(cell.x, cell.y); over.requestPaint() }
     function zoomBy(k) { zoom = Math.max(1, Math.min(6, zoom * k)) }
 
     Item {
@@ -27,11 +39,19 @@ Rectangle {
         activeFocusOnTab: true
         Accessible.role: Accessible.Graphic
         Accessible.name: "Esquema del circuito"
-        Accessible.description: bench.circuit.text + ". Las mismas piezas están en la pestaña Netlist y en la tabla de valores."
+        Accessible.description: bench.circuit.text + ". Las mismas piezas están en la pestaña Netlist y en la tabla de valores." + (root.keyed ? " Señalas la columna " + root.cell.x + ", fila " + root.cell.y + (root.under.tip ? ": " + root.under.tip : "") + "." : " Con las flechas señalas un punto y con Intro lo pulsas.")
+        onActiveFocusChanged: if (!activeFocus) { root.keyed = false; over.requestPaint() }
         Keys.onPressed: e => {
             var ctrl = e.modifiers & Qt.ControlModifier
             var name = ({[Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Escape]: "esc",
                          [Qt.Key_Delete]: "del", [Qt.Key_Backspace]: "del"})[e.key] ?? ""
+            const far = e.modifiers & Qt.ShiftModifier ? 5 : 1
+            const way = ({[Qt.Key_Left]: [-far, 0], [Qt.Key_Right]: [far, 0], [Qt.Key_Up]: [0, -far], [Qt.Key_Down]: [0, far]})[e.key]
+            if (!ctrl && way && (root.drawing || !bench.here.ref)) { root.step(way[0], way[1]); e.accepted = true; return }      // con una pieza elegida, las flechas la mueven
+            if (root.keyed && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) {
+                bench.click(root.cell.x, root.cell.y, (e.modifiers & Qt.ShiftModifier) !== 0)
+                root.look(); e.accepted = true; return
+            }
             if (ctrl && e.key === Qt.Key_Z) { if (e.modifiers & Qt.ShiftModifier) bench.redo(); else bench.undo(); e.accepted = true; return }
             if (ctrl && e.key === Qt.Key_Y) { bench.redo(); e.accepted = true; return }
             if (ctrl) name = ({[Qt.Key_R]: "turn", [Qt.Key_D]: "copy"})[e.key] ?? ""
@@ -68,7 +88,7 @@ Rectangle {
                 onPaint: {
                     var c = getContext("2d"), G = root.now.step
                     c.reset()
-                    if (!root.drawing || !mouse.containsMouse || !root.under.at) return
+                    if (!root.keyed && (!root.drawing || !mouse.containsMouse || !root.under.at)) return
                     c.translate(page.ox, page.oy)
                     c.scale(page.k, page.k)
                     c.strokeStyle = Theme.accent; c.fillStyle = Theme.accent; c.lineWidth = 2
@@ -77,7 +97,9 @@ Rectangle {
                         root.under.line.forEach(function(p, i) { if (i) c.lineTo(p[0] * G, p[1] * G); else c.moveTo(p[0] * G, p[1] * G) })
                         c.stroke()
                     }
-                    c.beginPath(); c.arc(root.under.at[0] * G, root.under.at[1] * G, 4, 0, 2 * Math.PI); c.fill()
+                    const at = root.keyed ? [root.cell.x, root.cell.y] : root.under.at
+                    c.beginPath(); c.arc(at[0] * G, at[1] * G, root.drawing ? 4 : 7, 0, 2 * Math.PI)
+                    if (root.drawing) c.fill(); else c.stroke()
                 }
             }
             MouseArea {
@@ -86,13 +108,14 @@ Rectangle {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: root.drawing ? Qt.CrossCursor : root.under.tip ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onPressed: e => { keys.forceActiveFocus(Qt.MouseFocusReason); root.dragging = bench.press(page.gx(e.x), page.gy(e.y)) }
+                onPressed: e => { root.keyed = false; keys.forceActiveFocus(Qt.MouseFocusReason); root.dragging = bench.press(page.gx(e.x), page.gy(e.y)) }
                 onPositionChanged: e => {
                     if (pressed && root.dragging) { bench.drag(page.gx(e.x), page.gy(e.y)); return }
+                    root.keyed = false
                     root.under = bench.hover(page.gx(e.x), page.gy(e.y))
                     over.requestPaint()
                 }
-                onExited: { root.under = {"tip": "", "line": []}; over.requestPaint() }
+                onExited: if (!root.keyed) { root.under = {"tip": "", "line": []}; over.requestPaint() }
                 onReleased: e => {
                     var moved = bench.drop()
                     root.dragging = false
@@ -106,8 +129,8 @@ Rectangle {
     }
     Rectangle {
         objectName: "tip"
-        visible: mouse.containsMouse && root.under.tip !== "" && !mouse.pressed
-        readonly property point at: visible ? mouse.mapToItem(root, mouse.mouseX, mouse.mouseY) : Qt.point(0, 0)
+        visible: (root.keyed || mouse.containsMouse) && root.under.tip !== "" && !mouse.pressed
+        readonly property point at: !visible ? Qt.point(0, 0) : root.keyed ? Qt.point(8 - view.contentX + page.ox + root.cell.x * root.now.step * page.k, 8 - view.contentY + page.oy + root.cell.y * root.now.step * page.k) : mouse.mapToItem(root, mouse.mouseX, mouse.mouseY)
         x: Math.max(4, Math.min(root.width - width - 4, at.x + 14)); y: at.y + 14 + height > root.height ? at.y - height - 8 : at.y + 14
         width: tipText.implicitWidth + 18; height: tipText.implicitHeight + 10
         radius: 7

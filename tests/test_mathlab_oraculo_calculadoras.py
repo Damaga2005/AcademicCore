@@ -514,7 +514,7 @@ def _H(ps):
 
 
 def test_logica_y_equivalencia():
-    assert "3/4" in str(calc("discreta", {"calculo": "logica", "formula": "p -> q"}).exacto)
+    assert "3 de 4 casos" in str(calc("discreta", {"calculo": "logica", "formula": "p -> q"}).exacto)
     assert "NO" not in str(calc("discreta", {"calculo": "equivalencia"}).exacto)
     r = calc("discreta", {"calculo": "equivalencia", "f": "p -> q", "g": "q -> p"})
     assert "NO" in str(r.exacto)
@@ -527,7 +527,7 @@ def test_logica_admite_seis_variables():
 def test_conjuntos():
     r = calc("discreta", {"calculo": "conjuntos", "a": [1, 2, 3], "b": [2, 3, 4],
                           "op": "interseccion"})
-    assert "[2, 3]" in str(r.exacto)
+    assert "{2, 3}" in str(r.exacto)
 
 
 def test_potencia_grande_da_el_cardinal():
@@ -2262,10 +2262,11 @@ def test_lu_pa_igual_a_lu_y_solucion(A, b):
     from fractions import Fraction
     t = str(calc("numericos", {"calculo": "lu", "matriz": A, "b": b}).exacto)
     L, U = _fr_matriz(t, "L"), _fr_matriz(t, "U")
-    perm = [int(x) for x in re.search(r"P = \[([^\]]*)\]", t).group(1).split(",")]
+    P = _fr_matriz(t, "P")                                    # la matriz de permutación, no la lista de filas
     n = len(A)
     LU = [[sum(L[i][k] * U[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
-    assert LU == [[Fraction(v) for v in A[p]] for p in perm], t
+    assert sorted(P, reverse=True) == [[Fraction(int(i == j)) for j in range(n)] for i in range(n)], t
+    assert LU == [[sum(P[i][k] * A[k][j] for k in range(n)) for j in range(n)] for i in range(n)], t
     assert all(L[i][i] == 1 and all(L[i][j] == 0 for j in range(i + 1, n)) for i in range(n))
     assert all(U[i][j] == 0 for i in range(n) for j in range(i))
     for v in np.linalg.solve(np.array(A, float), np.array(b, float)):
@@ -2620,7 +2621,7 @@ def test_induccion_contra_la_suma_directa(igualdad, termino, veredicto):
     a = sp.sympify(termino.replace("^", "**"))
     cierta = all(sum(a.subs(n, k) for k in range(1, N + 1)) == cerrada.subs(n, N) for N in range(1, 30))
     assert cierta == (veredicto == "probada")
-    assert texto.startswith(veredicto), texto
+    assert texto.startswith({"probada": "Demostrada: ", "falsa": "Falsa: "}[veredicto]), texto
 
 
 @pytest.mark.parametrize("A, F, es", [([[0, 1], [1, 0]], [[1, 0]], False), ([[0, 1], [1, 0]], [[1, 1]], True),
@@ -2701,7 +2702,6 @@ def _oraculo(ex) -> bool:
             sols = sp.solve([sp.diff(f - lam * g, v) for v in vs] + [g], [*vs, lam], dict=True)
             return any(all(_mismo_valor(sol[v], lee(q)) for v, q in zip(vs, fila)) for sol in sols for fila in ex.solucion)
     if op == "edo":
-        y = sp.Function("y")
         izq, der = e["ecuacion"].split("=")
         orden = 2 if "y\'\'" in izq else 1
         sol = lee(ex.solucion)

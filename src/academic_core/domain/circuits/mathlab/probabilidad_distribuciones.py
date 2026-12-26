@@ -115,6 +115,8 @@ class Distribucion:
             while self.F(k) < p - 1e-15 and k < limite:
                 k += 1
             return float(k)
+        if "cuantil" in self.extra:                          # con fórmula cerrada: se comprueba después midiendo el área
+            return self.extra["cuantil"](p)
         lo = self.soporte[0] if math.isfinite(self.soporte[0]) else -10.0
         hi = self.soporte[1] if math.isfinite(self.soporte[1]) else 10.0
         if self.nombre == "normal":
@@ -178,7 +180,11 @@ ALIAS = {
     "student": "t", "t_student": "t", "chi2": "chi2", "chi-cuadrado": "chi2",
     "ji2": "chi2", "f": "f", "fisher": "f", "beta": "beta", "weibull": "weibull",
     "rayleigh": "rayleigh", "rice": "rice", "laplace": "laplace",
+    "lognormal": "lognormal", "log-normal": "lognormal", "pareto": "pareto", "triangular": "triangular",
 }
+
+#: las que viven en ``leyes_lognormal_pareto_triangular``
+_OTRO_MODULO = ("lognormal", "pareto", "triangular")
 
 
 def distribucion(nombre: str, params: dict, trace: Trace | None = None) -> Distribucion:
@@ -189,7 +195,11 @@ def distribucion(nombre: str, params: dict, trace: Trace | None = None) -> Distr
     if clave is None:
         raise _no(f"distribución «{nombre}» no reconocida (disponibles: "
                   f"{', '.join(sorted(set(ALIAS.values())))})")
-    d = globals()["_d_" + clave](params)
+    if clave in _OTRO_MODULO:
+        from academic_core.domain.circuits.mathlab import leyes_lognormal_pareto_triangular as mas
+        d = getattr(mas, clave)(params)
+    else:
+        d = globals()["_d_" + clave](params)
     for c in d.convenciones:
         trace.convencion(f"dist.{clave}.convencion", c)
     for h in d.hipotesis:
@@ -319,8 +329,8 @@ def _d_geometrica(params) -> Distribucion:
         lambda: (1 - p) / p ** 2, muestra, pmf_e, F_e, convenciones=conv,
         hipotesis=("ensayos de Bernoulli independientes; falta de memoria: "
                    "P(X > s + t | X > s) = P(X > t)",), coste=float(1 / p),
-        formula=f"P(X = k) = p·(1 − p)^(k − {desde})",
-        formula_F=f"P(X ≤ k) = 1 − (1 − p)^(k − {desde} + 1)")
+        formula="P(X = k) = p·(1 − p)^(k − 1)" if desde == 1 else "P(X = k) = p·(1 − p)^k",
+        formula_F="F(k) = 1 − (1 − p)^k" if desde == 1 else "F(k) = 1 − (1 − p)^(k + 1)")
 
 
 def _d_binomial_negativa(params) -> Distribucion:

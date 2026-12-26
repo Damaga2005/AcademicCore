@@ -269,7 +269,10 @@ def verifica_grupo(red: Reduccion, traza=None) -> None:
     if not red.reducido:
         return
     hojas = {r.upper() for r in g.hojas()}
-    nudo = {g.b: "0"}
+    # si el grupo se dibujó desde la masa («L1 0 2»), la masa del banco es esa punta, no la otra:
+    # con las dos a 0 no quedaba nada que resolver
+    masa, vivo = (g.a, g.b) if g.a.strip().upper() in ("0", "GND") else (g.b, g.a)
+    nudo = {masa: "0"}
     banco = Circuit(f"{red.original.name}-grupo")
     for c in red.original.components:
         if c.ref.upper() in hojas:
@@ -280,7 +283,7 @@ def verifica_grupo(red: Reduccion, traza=None) -> None:
     while f"I{k}" in usados:
         k += 1
     banco.add(Component(f"I{k}", "I", Quantity(Decimal(1), parse_unit("A")),
-                        {"+": "0", "-": g.a}))
+                        {"+": "0", "-": vivo}))
     peor = Decimal(0)
     with con_precision():
         dos_pi = 2 * decimal_pi(make_context())
@@ -291,9 +294,9 @@ def verifica_grupo(red: Reduccion, traza=None) -> None:
                 raise InvarianteRota(
                     f"la reducción {g.texto()} no se puede contrastar: el AC del "
                     f"grupo original no resuelve ({sol.status})")
-            v = sol.voltage_of(g.a)
+            v = sol.voltage_of(vivo)
             if v is None:
-                raise InvarianteRota(f"el AC no da la tensión de {g.a}")
+                raise InvarianteRota(f"el AC no da la tensión de {vivo}")
             re, im = Decimal(v.re), Decimal(v.im)
             z_num = (re * re + im * im).sqrt()
             w = dos_pi * Decimal(f)

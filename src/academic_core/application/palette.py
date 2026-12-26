@@ -17,14 +17,15 @@ from academic_core.application.projects import STATES
 from academic_core.application.subject_overview import short_day
 from academic_core.domain.library import EXAMS
 
-RECENT, ACTION, PLACE, SUBJECT, EXAM, PROJECT, MISTAKE, CIRCUIT, DATE, PERSON, CALCULATOR, DOCUMENT = (
-    "recent", "action", "place", "subject", "exam", "project", "mistake", "circuit", "date", "person", "calculator", "document")
+RECENT, SOLVE, ACTION, PLACE, SUBJECT, EXAM, PROJECT, MISTAKE, CIRCUIT, DATE, PERSON, CALCULATOR, ENGINE, DOCUMENT = (
+    "recent", "solve", "action", "place", "subject", "exam", "project", "mistake", "circuit", "date", "person", "calculator", "engine", "document")
 #: grupos, en su orden
-GROUPS = {RECENT: "Recientes", ACTION: "Acciones", PLACE: "Ir a", SUBJECT: "Asignaturas", EXAM: "Exámenes de la Biblioteca",
+GROUPS = {RECENT: "Recientes", SOLVE: "Resolver", ACTION: "Acciones", PLACE: "Ir a", SUBJECT: "Asignaturas", EXAM: "Exámenes de la Biblioteca",
           PROJECT: "Proyectos", MISTAKE: "Cuaderno de errores", CIRCUIT: "Circuitos", DATE: "Calendario",
-          PERSON: "Profesores y enlaces", CALCULATOR: "Calculadoras", DOCUMENT: "Documentos"}
+          PERSON: "Profesores y enlaces", CALCULATOR: "Calculadoras", ENGINE: "Más cálculos", DOCUMENT: "Documentos"}
 PER_GROUP = 6
 PER_GROUP_OF = {CALCULATOR: 8}
+ENGINE_SHOWN = 4
 RECENT_SHOWN = 5
 AREA = "Área"  # las de la barra lateral: salen sin escribir nada
 
@@ -139,6 +140,12 @@ def digital_calculators() -> list[Entry]:
     return [Entry(CALCULATOR, str(c.titulo), f"Calculadora · Lógica digital · {group_of(k)}", f"digital:{k}", "calculadora", k) for k, c in CALCS.items()]
 
 
+def in_the_engine(query: str) -> list[Entry]:
+    """Las funciones del motor que mejor encajan, tengan o no pantalla propia."""
+    from academic_core.application import engine_run as E
+    return [Entry(ENGINE, t["title"], f"{E.areas()[E.area_of(t['id'].partition(':')[0])]['text']} · {g['title']}", f"engine:{t['id']}", "cálculo") for g in E.search(query)[0] for t in g["tools"]][:ENGINE_SHOWN]
+
+
 def inside_documents(core, query: str, limit: int = PER_GROUP) -> list[Entry]:
     """Donde aparece ``query`` dentro de los documentos, con su página si se sabe."""
     files = {}
@@ -146,9 +153,13 @@ def inside_documents(core, query: str, limit: int = PER_GROUP) -> list[Entry]:
         files[f.resource_id] = (f, False)
         if f.meta.solution:
             files[f.meta.solution] = (f, True)
-    subjects = subject_names(core)
+    subjects, written = subject_names(core), set(core.authoring_store.authored_ids())
     out = []
     for hit in core.unified_search.documents(query, limit * 3):
+        if hit.ref in written:
+            out.append(Entry(DOCUMENT, hit.title or "Sin título", f"Documentos — {' '.join(hit.snippet.split())}",
+                             f"do:learn/documents|{hit.ref}", "dentro"))
+            continue
         if hit.ref not in files:
             continue  # sin asignatura: aún no hay pantalla que lo abra
         f, solution = files[hit.ref]

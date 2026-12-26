@@ -176,6 +176,10 @@ def aplicable(circuito: Circuit, perfil) -> tuple[bool, str]:
         return (False, "no reduce a una sola rama por serie-paralelo "
                        "(varias fuentes, otros elementos o topología no "
                        "reducible); va por NODAL o MNA")
+    fuente, fusiones = plan
+    if fusiones and {fusiones[-1].x, fusiones[-1].y} != {fuente.pins["+"], fuente.pins["-"]}:
+        return (False, "las resistencias no cierran ningún camino entre los dos bornes de la fuente "
+                       "(por ella no circula corriente): no hay equivalente que calcular")
     return (True, "una fuente y red serie-paralelo: cero ecuaciones")
 
 

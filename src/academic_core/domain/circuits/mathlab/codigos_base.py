@@ -55,7 +55,17 @@ def _letra(c: str) -> int:
 
 
 def _al_num(texto: str) -> list[int]:
-    return [_letra(c) for c in texto if not c.isspace()]
+    return [_letra(c) for c in texto if not _signo(c)]
+
+
+def _con_lo_demas(texto: str, cifrado: str) -> str:
+    """El cifrado, con los espacios y los signos del texto en su sitio."""
+    letras = iter(cifrado)
+    return "".join(c if _signo(c) else next(letras) for c in texto)
+
+
+def _signo(c: str) -> bool:
+    return not c.isalpha()
 
 
 def _a_texto(xs: list[int]) -> str:

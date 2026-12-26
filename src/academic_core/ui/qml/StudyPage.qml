@@ -19,4 +19,5 @@ PageFlick {
     }
     StudyForm { panel: root.panel; tag: root.tag; width: root.room }
     StudyResult { panel: root.panel; tag: root.tag; visible: root.panel.view.ready; width: root.room }
+    MoreTools { width: root.room; area: "engineering/" + root.tag }
 }

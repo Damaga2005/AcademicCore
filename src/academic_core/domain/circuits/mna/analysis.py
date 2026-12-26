@@ -185,6 +185,7 @@ PARAM_REGISTRY: dict[str, dict[str, tuple[tuple, str]]] = {
           "Cgso": (CAP_PER_WIDTH_DIM, _NONNEG), "Cgdo": (CAP_PER_WIDTH_DIM, _NONNEG),
           "Cgbo": (CAP_PER_WIDTH_DIM, _NONNEG),
           "Cbd": (CAP_PER_AREA_DIM, _NONNEG), "Cbs": (CAP_PER_AREA_DIM, _NONNEG),
+          "Cjbd": (CAPACITANCE, _NONNEG), "Cjbs": (CAPACITANCE, _NONNEG),
           "Ad": (AREA_DIM, _NONNEG), "As": (AREA_DIM, _NONNEG),
           "Pb": (VOLTAGE, _POS), "Mj": (DIMENSIONLESS, _NONNEG),
           "Fc": (DIMENSIONLESS, _FINITE),

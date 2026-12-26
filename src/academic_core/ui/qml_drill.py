@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""El puente de los ejercicios de Matemáticas y de Física: el que toca, las pistas, la corrección, la solución y cómo va cada tema."""
+"""El puente de los ejercicios de Matemáticas, de Física y de Señales: el que toca, las pistas, la corrección, la solución y cómo va cada tema."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import Property, Signal, Slot
 
-from academic_core.application import math_drill, physics_drill
+from academic_core.application import math_drill, physics_drill, signals_drill
 from academic_core.application.math_entry import tex
 from academic_core.application.math_text import pretty
 from academic_core.errors import ValidationError
@@ -21,10 +21,11 @@ def _cap(text: str) -> str:
 
 
 class DrillBridge(_Saved):
-    """``X`` es quien pone y corrige: ``math_drill`` o ``physics_drill``, con las mismas funciones."""
+    """``X`` es quien pone y corrige: ``math_drill``, ``physics_drill`` o ``signals_drill``, con las mismas funciones."""
 
     X = math_drill
     FIRST = "media"
+    OPEN = "Abrir en la calculadora"
     changed = Signal()
     figured = Signal()                                      # la usa ``_Saved``
     wrote = Signal()                                        # la vista previa de lo que se escribe
@@ -204,7 +205,7 @@ class DrillBridge(_Saved):
     def view(self) -> dict:
         d = self._found
         done, tried = self._tally.get(self._topic, (0, 0))
-        out = {"topic": self._topic, "level": self._level, "levels": [{"id": i, "text": n} for i, n in self.X.LEVELS], "topics": [{"id": t, "text": n, "note": "{} de {}".format(*self._tally[t]) if t in self._tally else ""} for t, n in self.X.TOPICS],
+        out = {"topic": self._topic, "level": self._level, "openText": self.OPEN, "levels": [{"id": i, "text": n} for i, n in self.X.LEVELS], "topics": [{"id": t, "text": n, "note": "{} de {}".format(*self._tally[t]) if t in self._tally else ""} for t, n in self.X.TOPICS],
                "ready": d is not None, "working": self.busy, "error": self._message, "again": self._again_at is not None, "missed": len([m for m in self._missed if m != [self._topic, self._level, self._seed()]]), "score": f"{done} de {tried} resueltos en este tema" if tried else ""}
         if d is not None:
             out |= {"ask": pretty(d.ask), "tex": d.tex, "write": d.write, "subject": d.subject, "seed": d.seed, "hints": [_cap(pretty(h)) for h in d.hints[: self._hints]], "left": len(d.hints) - self._hints, "right": bool(self._mark and self._mark.right),
@@ -244,4 +245,32 @@ class PhysicsDrillBridge(DrillBridge):
         self._lab.take(drill.op, drill.case, drill.entry)
 
 
-__all__ = ["DrillBridge", "MathDrillBridge", "PhysicsDrillBridge"]
+class SignalsDrillBridge(DrillBridge):
+    """Lo que se pueda ver entero se abre en «Convolución y correlación» o en «Sistemas discretos», que son ``lab``."""
+
+    X = signals_drill
+    FIRST = "facil"
+    OPEN = "Ver sus gráficas"
+    KEY = "engineering/signals/drill"
+
+    def _understood(self, text: str) -> dict:
+        return {"read": f"= {signals_drill.shown(self._found, text)}"}
+
+    def _note(self, *said) -> None:
+        self.core.error_notebook.note_signals(*said)
+
+    def _take(self, drill) -> None:
+        conv, system = self._lab
+        screen, what = drill.entry
+        if screen == "system":
+            system.put("system", what)
+            self.nav.go("engineering/signals")
+        else:
+            conv.setKind("n")
+            conv.setMode(screen)
+            conv.put("first", what["first"])
+            conv.put("second", what["second"])
+            self.nav.go("engineering/convolution")
+
+
+__all__ = ["DrillBridge", "MathDrillBridge", "PhysicsDrillBridge", "SignalsDrillBridge"]

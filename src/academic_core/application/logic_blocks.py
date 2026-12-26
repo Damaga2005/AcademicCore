@@ -8,13 +8,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from academic_core.application.digital_design import INPUT, OUTPUT, DigitalDesign, default_stim
 from academic_core.domain.digital.boolean import to_text
 from academic_core.domain.digital.boolean.techmap import a_decodificador, a_multiplexor, a_rom
-from academic_core.domain.digital.boolean.expr import evaluate
+from academic_core.domain.digital.boolean.expr import VAR_RE, And, BoolExpr, Const, Not, Var, evaluate
 from academic_core.errors import ValidationError
 
 KINDS = ("mux", "decodificador", "rom")
 MAX_INPUTS = 5                                              # más patas no se leen
+WIDEST = 8                                                  # entradas de una puerta del logigrama
 _PIN, _LANE = 20, 8
 
 
@@ -165,4 +167,101 @@ def picture(kind: str, name: str, names, values: str) -> Picture:
     return made
 
 
-__all__ = ["KINDS", "MAX_INPUTS", "Picture", "picture"]
+def _joined(d: DigitalDesign, kind: str, signals: list[str]) -> str:
+    """Una puerta con todas las señales; con más de ocho, antes van por grupos."""
+    while len(signals) > WIDEST:
+        first = {"NOR": "OR", "NAND": "AND"}.get(kind, kind)
+        size = -(-len(signals) // -(-len(signals) // WIDEST))
+        parts = [signals[k:k + size] for k in range(0, len(signals), size)]
+        signals = [_joined(d, first, p) if len(p) > 1 else p[0] for p in parts]
+    gate = d.add_gate(kind)
+    d.elements[gate]["n"] = len(signals)
+    for k, s in enumerate(signals):
+        d.connect(s, gate, k)
+    return gate
+
+
+def _gates(d: DigitalDesign, e: BoolExpr, made: dict[BoolExpr, str]) -> str:
+    """La señal de ``e``, con las puertas que hagan falta; lo que ya esté hecho se aprovecha."""
+    if e not in made:
+        if isinstance(e, Const):
+            made[e] = d.add_const(e.value)
+        elif isinstance(e, Not):
+            below, made[e] = _gates(d, e.arg, made), d.add_gate("NOT")
+            d.connect(below, made[e], 0)
+        else:
+            made[e] = _joined(d, "AND" if isinstance(e, And) else "OR", [_gates(d, a, made) for a in e.args])
+    return made[e]
+
+
+def opens(kind: str, inputs: int) -> bool:
+    """Si se puede abrir en el logigrama: el decodificador de la biblioteca acaba en 5 entradas."""
+    return kind in KINDS and 2 <= inputs <= (MAX_INPUTS if kind == "decodificador" else 6)
+
+
+def design(kind: str, name: str, names, values: str) -> DigitalDesign:
+    """Lo mismo que ``picture``, como circuito para el logigrama: el bloque, lo que lo une y las puertas de sus entradas."""
+    if kind not in KINDS:
+        raise ValidationError("Ese bloque no se dibuja.")
+    if not {"0", "1"} <= set(values):
+        raise ValidationError("La función es constante: no necesita ningún bloque.")
+    if not opens(kind, len(names)):
+        raise ValidationError(f"El decodificador del logigrama llega a {MAX_INPUTS} entradas.")
+    names = tuple(names)
+    ones, free = ([k for k, v in enumerate(values) if v == x] for x in "1X")
+    d = DigitalDesign(name)
+    for k, v in enumerate(names):
+        d.elements[v] = {"type": INPUT, "x": 0, "y": 4 * k, **default_stim(len(names) - 1 - k), "initial": "LOW"}
+    made: dict[BoolExpr, str] = {Var(v): v for v in names}
+
+    def bus(signals: list[str]) -> str:
+        """Las señales, de la de menos peso a la de más, en un cable."""
+        if len(signals) == 1:
+            return signals[0]
+        join = d.add_join(len(signals))
+        for k, s in enumerate(signals):
+            d.connect(s, join, k)
+        return join
+    if kind == "mux":
+        m = a_multiplexor(names, ones, free)
+        data = bus([_gates(d, e.dato, made) for e in m.entradas])
+        pick = bus(list(reversed(m.seleccion)))
+        block = d.add_msi("MUX", {"k": len(m.seleccion)})
+        d.connect(data, block, 0)
+        d.connect(pick, block, 1)
+        end = f"{block}.0"
+    elif kind == "rom":
+        block = d.add_msi("ROM", {"a": len(names), "w": 1, "contenido": [int(w) for w in a_rom(names, [(name, ones, free)]).palabras]})
+        d.connect(bus(list(reversed(names))), block, 0)
+        end = f"{block}.0"
+    else:
+        m = a_decodificador(names, ones, free)
+        block = d.add_msi("DEC", {"k": len(names), "habilitacion": False})
+        d.connect(bus(list(reversed(names))), block, 0)
+        split = d.add_split(1 << len(names))
+        d.connect(f"{block}.0", split, 0)
+        used = sorted(m.salidas)
+        if len(used) == 1:
+            end = f"{split}.{used[0]}"
+            if m.puerta == "NOR":
+                gate = d.add_gate("NOT")
+                d.connect(end, gate, 0)
+                end = gate
+        else:
+            end = _joined(d, m.puerta, [f"{split}.{i}" for i in used])
+    out = name if name not in d.elements and VAR_RE.fullmatch(name) else "Y"
+    while out in d.elements:
+        out += "1"
+    d.elements[out] = {"type": OUTPUT, "x": 0, "y": 0}
+    d.connect(end, out, 0)
+    found = d.funcion()
+    table = found.tabla()
+    place = {i: len(found.variables) - 1 - k for k, (i, _v) in enumerate(found.variables)}
+    for row, v in enumerate(values):
+        at = sum((row >> len(names) - 1 - k & 1) << place[x] for k, x in enumerate(names))
+        if v != "X" and table.ones[0] >> at & 1 != int(v):
+            raise ValidationError(f"El circuito no da la tabla en la fila {row}. No se abre.")
+    return d
+
+
+__all__ = ["KINDS", "MAX_INPUTS", "Picture", "design", "opens", "picture"]

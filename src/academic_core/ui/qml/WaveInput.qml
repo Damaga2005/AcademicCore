@@ -46,6 +46,7 @@ Column {
         Words { text: "Se entienden Π(t) (pulso de anchura 1), Λ(t) (triángulo de −1 a 1), u(t), δ(t), sinc(t) = sen(πt)/(πt), cos, sen, e^(−2t), |t|, potencias, T y π. Los números van en la unidad elegida." }
         WarnNote { objectName: "fouError"; visible: root.v.error !== ""; width: parent.width; text: root.v.error }
         AcText { visible: !root.v.ready && root.v.error === ""; text: "Calculando…"; font.pixelSize: 13; color: Theme.secondary }
+        NoteButton { visible: root.v.ready && root.v.error === ""; source: "fou" }
         SimKpis { objectName: "fouKpis"; visible: root.v.ready; width: parent.width; rows: root.v.kpi; opacity: fou.busy ? 0.6 : 1 }
         Repeater { model: root.v.ready ? root.v.notes : []; WarnNote { required property string modelData; objectName: "fouNote"; width: card.width - 2 * Theme.card_x; text: modelData } }
     }

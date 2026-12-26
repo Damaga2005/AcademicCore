@@ -737,12 +737,30 @@ class EstudioGlobal:
     no_derivable: tuple[PuntoEspecial, ...]
     completo: bool
     avisos: tuple[str, ...] = ()
+    paso: expresiones_ast.Expr | None = None                # si f se repite, lo que hay entre dos vueltas
+    var: str = "x"
+
+    def _repetidos(self, ps) -> list[str] | None:
+        """x = π/2 + π·k en vez de los treinta que caen en la ventana; solo si f se repite y cada familia tiene más de tres."""
+        p = _real(self.paso) if self.paso is not None else None
+        if p is None or len(ps) < 4:
+            return None
+        grupos: dict[tuple, list] = {}
+        for q in ps:
+            grupos.setdefault((round(_real(q.x) % p, 6) % round(p, 6), q.tipo), []).append(q)
+        if any(len(g) < 3 for g in grupos.values()):
+            return None
+        paso = mvexpr_presentacion.pretty(self.paso)
+        base = [(min(g, key=lambda q: (_real(q.x) < -1e-9, abs(_real(q.x)))), t) for (_r, t), g in grupos.items()]
+        return [f"{self.var} = {paso}·k, k ∈ ℤ ({t})" if abs(_real(b.x)) < 1e-9 else f"{self.var} = {_texto(b.x)} + {paso}·k, k ∈ ℤ ({t})" for b, t in sorted(base, key=lambda z: _real(z[0].x))]
 
     def texto(self) -> str:
         def lista(ps):
-            return "; ".join(f"x = {_texto(p.x)} ({p.tipo})" for p in ps) or "ninguno"
+            if (r := self._repetidos(ps)) is not None:
+                return "; ".join(r)
+            return "; ".join(f"{self.var} = {_texto(p.x)} ({p.tipo})" for p in ps) or "ninguno"
 
-        t = (f"discontinuidades: {lista(self.discontinuidades)}; "
+        t = (f"discontinuidades: {lista(self.discontinuidades).replace('ninguno', 'ninguna')}; "
              f"no derivable en: {lista(self.no_derivable)}")
         return t + ("" if self.completo else " (lista posiblemente incompleta)")
 
@@ -814,7 +832,7 @@ def estudio_global_1v(f: expresiones_ast.Expr, var: str = "x", trace: Trace | No
             else:
                 tipo = "esencial"
             disc.append(PuntoEspecial(c, tipo, detalle))
-            trace.regla("dif.discontinuidad", f"x = {_texto(c)}: {tipo}", why=detalle)
+            trace.regla("dif.discontinuidad", f"{var} = {_texto(c)}: {tipo}", why=detalle)
             continue
         e = estudio_punto(f, [var], {var: c}, trace=Trace(), direcciones=False)
         if len(lados) == 1:
@@ -823,7 +841,7 @@ def estudio_global_1v(f: expresiones_ast.Expr, var: str = "x", trace: Trace | No
                 tipo = ("tangente vertical (borde del dominio)" if "∞" in p.texto
                         else "derivada lateral no existe (borde del dominio)")
                 nod.append(PuntoEspecial(c, tipo, f"derivada lateral: {p.texto}"))
-                trace.regla("dif.no_derivable", f"x = {_texto(c)}: {tipo}")
+                trace.regla("dif.no_derivable", f"{var} = {_texto(c)}: {tipo}")
             continue
         if e.diferenciable is False:
             iz, de = e.laterales.get(var, (None, None))
@@ -835,7 +853,28 @@ def estudio_global_1v(f: expresiones_ast.Expr, var: str = "x", trace: Trace | No
                 tipo = "derivada no existe"
             nod.append(PuntoEspecial(c, tipo, f"f′(a⁻) {iz.texto if iz else '—'}; "
                                               f"f′(a⁺) {de.texto if de else '—'}"))
-            trace.regla("dif.no_derivable", f"x = {_texto(c)}: {tipo}")
+            trace.regla("dif.no_derivable", f"{var} = {_texto(c)}: {tipo}")
         elif e.diferenciable is None:
             nod.append(PuntoEspecial(c, "no decidido", "; ".join(e.motivos)))
-    return EstudioGlobal(tuple(disc), tuple(nod), completo, tuple(avisos))
+    return EstudioGlobal(tuple(disc), tuple(nod), completo, tuple(avisos), _vuelta(f, var), var)
+
+
+def _vuelta(f: expresiones_ast.Expr, var: str) -> expresiones_ast.Expr | None:
+    """π/2, π o 2π, si f(x + eso) = f(x) en doce puntos cualesquiera y f lleva alguna función trigonométrica de x."""
+    from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
+
+    if not any(isinstance(n, expresiones_ast.Call) and n.name in ("sin", "cos", "tan") for n in mvexpr_walk._walk(f)):
+        return None
+    pi = expresiones_ast.Const("pi")
+    for paso in (expresiones_ast.Div(pi, expresiones_ast.Num(Fraction(2))), pi, expresiones_ast.Mul(expresiones_ast.Num(Fraction(2)), pi)):
+        p, iguales = _real(paso), 0
+        for k in range(24):
+            x = -7.31 + 0.6173 * k
+            a, b = (mvexpr_evaluacion_especiales.valor_real(f, {var: t}) for t in (x, x + p))
+            if (a is None) != (b is None) or a is not None and abs(a - b) > 1e-8 * max(1.0, abs(a)):
+                break
+            iguales += a is not None
+        else:
+            if iguales >= 8:
+                return paso
+    return None

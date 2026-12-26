@@ -6,7 +6,7 @@ Se lee como ``circuit_tool_analog``."""
 from __future__ import annotations
 
 GROUPS = (
-    ("Incertidumbre y estadística", ("tolerancias", "cifras", "veracidad", "aberrantes", "ajuste-lineal", "ajuste-linealizado")),
+    ("Incertidumbre y estadística", ("tolerancias", "cifras", "veracidad", "aberrantes", "ajuste-lineal", "ajuste-linealizado", "calibracion-patron", "trazabilidad-metrologica")),
     ("Sensores", ("rtd", "ntc", "termopar-ucf", "sensor-retardo", "lazo-4-20")),
     ("Instrumentos y señales", ("intrusismo", "senal-osciloscopio", "sonda")),
     ("Ruido e interferencias", ("ruido", "interferencia")),
@@ -36,6 +36,8 @@ EXAMPLES: dict[str, dict[str, str]] = {
     "neper": dict(valor="1"),
     "prefijos": dict(valor="0.0000047", unidad="F"),
     "dimensional": dict(ecuacion="V = I*R", valores="V=12 V; I=3 A; R=4 ohm"),
+    "calibracion-patron": dict(lecturas="10.012; 10.015; 10.011; 10.014; 10.013", valor_patron="10", u_expandida_patron="0.004", k_patron="2", resolucion="0.001", deriva="0.001", emp="0.03"),
+    "trazabilidad-metrologica": dict(instrumento="Multímetro", cadena="Patrón nacional : A1 : 0.0001; Laboratorio : B2 : 0.001 : : 2027-06-30; Instrumento : C3 : 0.002 : 50 : 2026-12-31", lecturas="10.012; 10.015; 10.011", unidad="V", correccion_cal="-0.01", resolucion="0.001", tolerancia="0.03", fecha_medida="2026-12-01"),
 }
 
 VARIANTS: dict[str, dict[str, dict[str, str]]] = {
@@ -50,6 +52,8 @@ TITLES = {
     "veracidad": "Veracidad y fidelidad: sesgo, σ, RMSE", "ntc": "NTC: β, Steinhart–Hart y linealización", "termopar-ucf": "Termopar con compensación de unión fría", "intrusismo": "Error por conectar el instrumento",
     "sonda": "Sonda, ancho de banda y tiempo de subida", "ruido": "Ruido térmico, de disparo y 1/f", "interferencia": "Interferencias: CMRR, PSRR y acoplamiento", "serie-e": "Valor normalizado de una serie E",
     "db": "Decibelios, dBm, dBV… y suma de niveles", "prefijos": "Notación de ingeniería", "senal-osciloscopio": "Señal periódica en el osciloscopio",
+    "calibracion-patron": "Calibrar con un patrón",
+    "trazabilidad-metrologica": "Trazabilidad: del patrón al resultado",
 }
 
 FIELDS: dict[str, tuple[str, ...]] = {
@@ -76,9 +80,19 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "db.modo": ("Qué", "", "", "amplitud:Razón de tensiones", "potencia:Razón de potencias", "dbm:dBm (1 mW)", "dbw:dBW (1 W)", "dbv:dBV (1 V)", "dbu:dBu (0,775 V)", "dbuv:dBµV (1 µV)", "suma:Sumar potencias"),
     "db.valor": ("Valor", "", "al sumar: 10 mW + 5 mW"), "db.direccion": ("Sentido", "", "", "a_db:A dB", "de_db:Desde dB"), "neper.valor": ("Valor", "", ""), "neper.direccion": ("Sentido", "", "", "a_db:Np → dB", "a_np:dB → Np"),
     "prefijos.valor": ("Valor", "", ""), "ecuacion": ("Fórmula", "", "V = I*R"), "valores": ("Valores", "", "uno por letra, con su unidad"),
+    "calibracion-patron.lecturas": ("Lecturas", "", "del instrumento, separadas por punto y coma", "list"), "calibracion-patron.valor_patron": ("Valor del patrón", "", "de su certificado"),
+    "calibracion-patron.u_expandida_patron": ("U del patrón", "", "expandida"), "calibracion-patron.k_patron": ("k del patrón", "", "de su certificado"),
+    "calibracion-patron.nu_patron": ("ν del patrón", "", "grados de libertad"), "calibracion-patron.resolucion": ("Resolución", "", "del instrumento"),
+    "calibracion-patron.deriva": ("Deriva", "", "± del patrón desde su certificado"), "calibracion-patron.emp": ("Error admitido", "", "máximo, para decir si cumple"),
+    "trazabilidad-metrologica.instrumento": ("Instrumento", "", ""),
+    "trazabilidad-metrologica.cadena": ("Cadena", "", "«nivel : certificado : u», y si acaso «: ν : válido hasta», separados por punto y coma", "rows"),
+    "trazabilidad-metrologica.lecturas": ("Lecturas", "", "separadas por punto y coma", "list"), "trazabilidad-metrologica.unidad": ("Unidad", "", "V, °C, mm…"),
+    "trazabilidad-metrologica.correccion_cal": ("Corrección", "", "del certificado del instrumento"), "trazabilidad-metrologica.resolucion": ("Resolución", "", ""),
+    "trazabilidad-metrologica.tolerancia": ("Tolerancia", "", "de lo que se mide"), "trazabilidad-metrologica.fecha_medida": ("Fecha", "", "AAAA-MM-DD, para ver si los certificados valen"),
 }
 
 RESULTS: dict[str, tuple[str, str, str]] = {
+    "aberrantes.nota": ("Ojo", "", ""),
     "tolerancias.nominal": ("Nominal", "Ω", ""), "min": ("Mínimo", "Ω", "peor caso"), "max": ("Máximo", "Ω", "peor caso"), "u_std": ("u", "Ω", "RSS, reparto rectangular"), "u_rel": ("u relativa", "%", ""),
     "redondeo": ("Redondeado", "", ""),
     "sesgo": ("Sesgo", "", "media − referencia"), "s": ("s", "", "desviación de la muestra"), "sigma_poblacional": ("σ", "", "de la población"), "MAE": ("MAE", "", "error absoluto medio"), "RMSE": ("RMSE", "", "exactitud"), "RMSE_corregido": ("RMSE sin sesgo", "", "si se corrige"), "media": ("Media", "", ""),
@@ -98,11 +112,27 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "sigma_blanco": ("Blanco", "V", "eficaz, de f_1 a f_2"), "sigma_1f": ("1/f", "V", "eficaz"), "sigma_total": ("Total", "V", "blanco y 1/f"), "e_termico": ("e térmico", "V/√Hz", "de R"), "sigma_termico": ("Térmico", "V", "eficaz"), "i_shot": ("i de disparo", "A/√Hz", ""), "sigma_shot": ("Disparo", "A", "eficaz"), "ENBW": ("Ancho de banda de ruido", "Hz", ""), "ENBW_sobre_fc": ("ENBW/f_c", "", ""),
     "cmrr_lineal": ("CMRR", "", "como razón"), "error_cm_entrada": ("Error por modo común", "V", "a la entrada"), "error_cm_salida": ("Error por modo común", "V", "a la salida"), "error_ps": ("Error por la alimentación", "V", "a la salida"), "Z_aislamiento": ("Z de aislamiento", "Ω", ""), "Vpico": ("V acoplada", "V", "pico, aproximada"), "Vpico_exacta": ("V acoplada exacta", "V", "pico"), "wRC": ("ωRC", "", "aproximación buena si ≪ 1"),
     "valor_ohm": ("Valor", "Ω", ""), "colores.tolerancia": ("Tolerancia", "", ""), "tempco": ("Temperatura", "", ""), "bandas": ("Bandas", "", "valor y multiplicador"), "valor_bandas_ohm": ("Lo que marcan", "Ω", ""), "error_rel": ("Error", "%", ""), "serie-e.nominal": ("Normalizado", "", "el más cercano"), "por_defecto": ("Por debajo", "", ""), "por_exceso": ("Por encima", "", ""),
-    "nivel": ("Nivel", "dB", ""), "razon": ("Razón", "", ""), "potencia": ("Potencia", "W", ""), "tension": ("Tensión", "V", ""), "dBm": ("Suma", "dBm", ""), "en_db": ("Resultado", "dB", ""), "en_np": ("Resultado", "Np", ""),
+    "nivel": ("Nivel", "dB", ""), "nivel_dbm": ("Nivel", "=dBm", "sobre 1 mW"), "nivel_dbw": ("Nivel", "=dBW", "sobre 1 W"), "nivel_dbv": ("Nivel", "=dBV", "sobre 1 V"), "nivel_dbu": ("Nivel", "=dBu", "sobre 0,775 V"), "nivel_dbuv": ("Nivel", "=dBµV", "sobre 1 µV"), "razon": ("Razón", "", ""), "potencia": ("Potencia", "W", ""), "tension": ("Tensión", "V", ""), "dBm": ("Suma", "dBm", ""), "en_db": ("Resultado", "dB", ""), "en_np": ("Resultado", "Np", ""),
     "texto": ("Se escribe", "", ""), "dimension": ("Magnitud", "", ""), "dimensional.valor": ("La fórmula da", "", ""), "coincide": ("¿Coincide con el dado?", "", ""),
+    "calibracion-patron.media": ("Media", "", ""), "calibracion-patron.s": ("s", "", "desviación de las lecturas"), "calibracion-patron.error_sistematico": ("Error", "", "media − patrón"),
+    "calibracion-patron.correccion": ("Corrección", "", "la que hay que sumar"), "calibracion-patron.u_a": ("u por repetir", "", "s/√n"), "calibracion-patron.u_patron": ("u del patrón", "", ""),
+    "calibracion-patron.u_resolucion": ("u de resolución", "", ""), "calibracion-patron.u_deriva": ("u de la deriva", "", ""), "calibracion-patron.u_c": ("u combinada", "", ""),
+    "calibracion-patron.nu_eff": ("ν efectivos", "", ""), "calibracion-patron.k": ("k", "", "al 95 %"), "calibracion-patron.u_expandida": ("U", "", "k·u"),
+    "calibracion-patron.e_n": ("E_n", "", "|error| / √(U² + U_pat²)"), "calibracion-patron.conforme": ("¿Cumple?", "", "|error| + U ≤ el admitido"),
+    "calibracion-patron.presupuesto": ("De dónde sale la incertidumbre", "", ""),
+    "trazabilidad-metrologica.y": ("Resultado", "", "corregido, con U al 95 %"), "trazabilidad-metrologica.media_bruta": ("Media", "", "sin corregir"),
+    "trazabilidad-metrologica.u_cadena": ("u de la cadena", "", ""), "trazabilidad-metrologica.u_dato": ("u de la medida", "", ""), "trazabilidad-metrologica.u_a": ("u por repetir", "", "s/√n"),
+    "trazabilidad-metrologica.u_resolucion": ("u de resolución", "", ""), "trazabilidad-metrologica.u_c": ("u combinada", "", ""), "trazabilidad-metrologica.nu_eff": ("ν efectivos", "", ""),
+    "trazabilidad-metrologica.k": ("k", "", "al 95 %"), "trazabilidad-metrologica.u_expandida": ("U", "", "k·u"), "trazabilidad-metrologica.tur": ("Tolerancia / U", "", "cuanto mayor, mejor"),
+    "trazabilidad-metrologica.vigente": ("¿Certificados en vigor?", "", ""), "trazabilidad-metrologica.alertas": ("Caducados", "", ""),
+    "trazabilidad-metrologica.presupuesto": ("De dónde sale la incertidumbre", "", ""),
 }
 
-TABLES: dict[str, tuple[tuple[str, str], ...]] = {"ajuste-lineal.residuos": (("@x", ""), ("Residuo", "")), "colores.bandas": (("Banda", ""), ("Color", ""))}
+TABLES: dict[str, tuple[tuple[str, str], ...]] = {
+    "ajuste-lineal.residuos": (("@x", ""), ("Residuo", "")), "colores.bandas": (("Banda", ""), ("Color", "")),
+    "calibracion-patron.presupuesto": (("Parte", ""), ("De u_c²", "=%")),
+    "trazabilidad-metrologica.presupuesto": (("Parte", ""), ("De u_c²", "=%")),
+}
 
 REPEATED = {"ajuste-linealizado.modelo", "ntc.R0", "ntc.T0"}
 

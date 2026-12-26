@@ -113,6 +113,8 @@ def turned(op: str, case: str, text: str, why: str = "") -> D.Reading | None:
             good = [x for x in found if x > 0] or list(found)
             if not good:
                 continue
+            if missing and abs(good[0] - target) <= 1e-9 * abs(target):      # devuelve el mismo dato que se le da: no ha entendido la pregunta
+                continue
             entry = {**entry, unknown: good[0]}
             rows = {r.key: r for r in P.solve(op, entry, case).rows}
             leans = _leans(op, entry, tuple(k for k in missing if k != unknown), result)

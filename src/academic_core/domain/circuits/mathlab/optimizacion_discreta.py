@@ -17,7 +17,7 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 
 def cerrar_sumatorio(tipo: str, n, trace: Trace | None = None, **kw) -> dict:
     """Cerradas exactas + dominante. Aritmética y cuadrados de 1 a n;
-    geométrica de 0 a n (n+1 términos)."""
+    geométrica de 0 a n (n+1 términos), o los n primeros si se da a1."""
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.sumatorio", "fórmula cerrada exacta según la progresión",
                  why="contar lleva al sumatorio y cerrarlo da el dominante "
@@ -32,11 +32,16 @@ def cerrar_sumatorio(tipo: str, n, trace: Trace | None = None, **kw) -> dict:
         dom = "Θ(n²)" if d != 0 else "Θ(n)"
     elif tipo == "geometrica":
         r = _Q(kw.get("r", 2))
-        if r == 1:
+        if kw.get("a1") is not None:                        # con primer término, los n primeros: a₁ + a₁r + … + a₁rⁿ⁻¹
+            a1 = _Q(kw["a1"])
+            tot = n * a1 if r == 1 else a1 * (r**n - 1) / (r - 1)
+            num = sum(a1 * r**k for k in range(n))
+        elif r == 1:
             tot = Fraction(n + 1)
         else:
             tot = (r ** (n + 1) - 1) / (r - 1)
-        num = sum(r ** k for k in range(n + 1))
+        if kw.get("a1") is None:
+            num = sum(r ** k for k in range(n + 1))
         dom = f"Θ({r}ⁿ)" if r != 1 else "Θ(n)"
     elif tipo == "cuadrados":
         tot = Fraction(n) * (n + 1) * (2 * n + 1) / 6
@@ -93,8 +98,8 @@ def cambio_monedas(cantidad: int, sistema: list,
                      "euro: la PD decide (§4.8)")
     C = int(_Q(cantidad))
     S = sorted((int(_Q(m)) for m in sistema), reverse=True)
-    if not (C >= 0 and S and S[-1] == 1):
-        raise _error("BAD_INPUT", "cantidad ≥ 0 y sistema con moneda 1")
+    if not (C >= 0 and S and S[-1] >= 1):
+        raise _error("BAD_INPUT", "cantidad ≥ 0 y monedas de valor positivo")
     vor, resto = [], C
     for m in S:
         while resto >= m:
@@ -103,10 +108,21 @@ def cambio_monedas(cantidad: int, sistema: list,
     INF = 10 ** 18
     dp = [0] + [INF] * C
     for c in range(1, C + 1):
-        dp[c] = min(dp[c - m] + 1 for m in S if m <= c)
+        dp[c] = min((dp[c - m] + 1 for m in S if m <= c), default=INF)
     trace.hipotesis("sen.cambio_sistema", "sistema declarado: "
                     + ", ".join(str(m) for m in sorted(S)),
                     "óptimo solo si es canónico (euro: sí)")
+    if dp[C] >= INF:
+        trace.verificacion("sen.cambio_imposible", f"ninguna combinación de esas monedas suma {C}")
+        return {"voraz": None, "optimo_pd": None, "monedas": None}
+    monedas, c = [], C                                          # cuáles son: se deshace el camino
+    while c:
+        m = next(m for m in S if m <= c and dp[c - m] == dp[c] - 1)
+        monedas.append(m)
+        c -= m
+    if resto:
+        trace.aviso("sen.cambio_voraz_atascada", f"cogiendo siempre la mayor quedan {resto} sin devolver")
+        return {"voraz": None, "optimo_pd": dp[C], "monedas": monedas}
     # segundo camino: la voraz suma la cantidad y la PD nunca usa más monedas
     if sum(vor) != C or dp[C] > len(vor):
         raise _error("DISCREPANT", "la voraz no suma la cantidad o la PD empeora")
@@ -115,4 +131,4 @@ def cambio_monedas(cantidad: int, sistema: list,
                     f"sistema no canónico: la voraz usa {len(vor)} monedas y el óptimo {dp[C]}")
     trace.verificacion("sen.cambio_pd",
                        f"voraz {len(vor)} monedas; PD {dp[C]} monedas")
-    return {"voraz": vor, "optimo_pd": dp[C]}
+    return {"voraz": vor, "optimo_pd": dp[C], "monedas": monedas}

@@ -111,6 +111,8 @@ def ceros(e: mx.Expr, var: str = "x") -> list[mx.Expr] | None:
             juntos = _une(juntos, _ceros_del_factor(factor, sus_ceros,
                                                    per_producto, var))
         return _donde_existe(juntos, original, var)
+    if isinstance(e, mx.Root):                              # √g = 0 donde g = 0
+        return ceros(e.radicand, var)
     if isinstance(e, mx.Pow):
         n = mx.exact_integer(e.exponent)
         if n is not None and n > 1:
@@ -145,13 +147,16 @@ def ceros(e: mx.Expr, var: str = "x") -> list[mx.Expr] | None:
         # — and there «no hay soluciones» is the truth.
         return None if _cambia_de_signo(e, var) else []
     vistos: list[mx.Expr] = []
+    periodo = D.periodo_minimo(e, var)
+    periodica = periodo is not None
     for familia in resolucion.familias:
         if not familia.en_x:
             # The solutions are in the substitution variable, not in x. Reading
             # their base as a value of x is how «5·sen(x + pi/3)» published a
             # zero at 0, where the expression is 4.33 and the real zero is 2pi/3.
             continue
-        base = _dentro_del_periodo(familia.base)
+        # una solución suelta no se dobla: el cero de x − 7π es 7π, y no π
+        base = None if familia.es_punto_unico and not periodica else _dentro_del_periodo(familia.base, periodo or 2)
         if base is not None and all(mx.text(base) != mx.text(v) for v in vistos):
             vistos.append(base)
         elif not mx.depends(familia.base, var):
@@ -167,7 +172,38 @@ def ceros(e: mx.Expr, var: str = "x") -> list[mx.Expr] | None:
         # expression — an unresolved root of a quartic, say. Saying «no zeros» here
         # would be the exact same false answer as «no solutions», one level down.
         return None
-    return vistos
+    return None if periodo is not None and _falta_un_cero(e, var, vistos, periodo) else vistos
+
+
+def _falta_un_cero(e: mx.Expr, var: str, vistos: list[mx.Expr], periodo: Fraction) -> bool:
+    """Si la función cambia de signo, pasando por 0, donde la lista no dice nada: ``sen x + sen(x/2) = 1`` solo da una familia exacta."""
+    largo = float(periodo) * math.pi
+    sitios = [v % largo for z in vistos if (v := mx.valor_real(z, {})) is not None]
+    n = 96 * (len(_llamadas(e)) + 1)
+
+    def f(x: float) -> float | None:
+        try:
+            return mx.valor_real(e, {var: x})
+        except (ValueError, ZeroDivisionError, OverflowError):
+            return None
+
+    xs = [largo * (i + 0.3719) / n for i in range(n + 1)]
+    ys = [f(x) for x in xs]
+    for a, b, ya, yb in zip(xs, xs[1:], ys, ys[1:], strict=False):
+        if ya is None or yb is None or ya * yb >= 0:
+            continue
+        if any(min(abs(c - s) for c in (a, b, (a + b) / 2) for s in (z, z + largo, z - largo)) <= (b - a) / 2 + 1e-9 for z in sitios):
+            continue
+        tope = max(abs(ya), abs(yb))
+        for _ in range(50):
+            m = (a + b) / 2
+            ym = f(m)
+            if ym is None:
+                break
+            a, b, ya = (m, b, ym) if ya * ym > 0 else (a, m, ya)
+        if ym is not None and abs(ym) < 1e-6 * tope:         # en un polo también cambia de signo, pero sin pasar por 0
+            return True
+    return False
 
 
 def puntos_inexistentes(e: mx.Expr, var: str = "x") -> tuple[D.Punto, ...]:
@@ -347,8 +383,8 @@ def _llamadas(e: mx.Expr) -> list[mx.Call]:
     return salida
 
 
-def singularidades(e: mx.Expr, var: str = "x") -> list[mx.Expr] | None:
-    """Where ``e`` does not exist, apart from its quotients.
+def singularidades(e: mx.Expr, var: str = "x", periodo: Fraction | None = None) -> list[mx.Expr] | None:
+    """Where ``e`` does not exist, apart from its quotients, along a whole ``periodo`` if one is given.
 
     T-13 asks for «ceros, singularidades y denominadores», and the third one is
     not the whole story: ``tan(x)`` has a pole at ``pi/2`` with no denominator
@@ -364,10 +400,11 @@ def singularidades(e: mx.Expr, var: str = "x") -> list[mx.Expr] | None:
                        "sec": "cos", "csc": "sin"}.get(llamada.name)
         if denominador is None:
             continue
-        ceros_del = ceros(_fn(denominador, llamada.args[0]), var)
+        funcion = _fn(denominador, llamada.args[0])
+        ceros_del = ceros(funcion, var)
         if ceros_del is None:
             return None
-        salida = _une(salida, ceros_del)
+        salida = _une(salida, _ceros_del_factor(funcion, ceros_del, periodo, var))
     return salida
 
 
@@ -389,7 +426,8 @@ def _ceros_del_factor(factor: mx.Expr, ceros: list[mx.Expr],
         return ceros
     vueltas = int(per_producto / propio) - 1
     base = {c for c in (_coeficiente_pi(v) for v in ceros) if c is not None}
-    extra = [mx.Mul(mx.Num(c + k * propio), mx.PI)
+    sueltos = [mx.Add(v, mx.Mul(mx.Num(k * propio), mx.PI)) for v in ceros if _coeficiente_pi(v) is None for k in range(1, vueltas + 1)]      # arcsen(1/3) también da vueltas
+    extra = sueltos + [mx.Mul(mx.Num(c + k * propio), mx.PI)
              for c in sorted(base) for k in range(1, vueltas + 1)]
     return _une(ceros, extra)
 
@@ -512,9 +550,9 @@ def resolver_inequidad(texto_inequidad: str, var: str = "x") -> Solucion:
                 f"no se saben los ceros de «{mx.text(denominador)}», que es un "
                 "denominador: sin ellos no se sabe dónde deja de existir la "
                 "expresión (§5.4)")
-        singulares = _une(singulares, ceros_d)
+        singulares = _une(singulares, _ceros_del_factor(denominador, ceros_d, periodo, var))
     # and the poles the functions bring with them, which have no denominator at all
-    de_funciones = singularidades(f, var)
+    de_funciones = singularidades(f, var, periodo)
     if de_funciones is None:
         raise sin_refuso(
             "no se sabe dónde están los polos de las funciones que aparecen "
@@ -744,114 +782,10 @@ SIN_RESTRICCION = frozenset({"sin", "cos", "tan", "cot", "sec", "csc",
 
 
 def dominio(e: mx.Expr, var: str = "x") -> D.Conjunto:
-    """Where ``e`` exists, as an exact set of intervals (T-13).
+    """Donde existe ``e``: ver :mod:`dominio_expresion`."""
+    from academic_core.domain.circuits.mathlab import dominio_expresion
 
-    Three things have to be taken out, and taking out only one of them is the
-    usual mistake:
-
-    1. the zeros of its denominators;
-    2. the poles the functions bring with them — ``tan(x)`` has one at ``pi/2``
-       with no denominator anywhere in the expression;
-    3. what each function needs of its argument — ``ln(u)`` needs ``u > 0``,
-       ``asin(u)`` needs ``|u| <= 1``, ``atanh(u)`` needs ``|u| < 1`` and ``acosh(u)``
-       needs ``u >= 1``.
-
-    The third group is resolved with the very same sign chart that solves an
-    inequality, which is not an economy: the condition ``u > 0`` *is* an inequality,
-    and answering it with a different method would be answering it twice.
-    """
-    if not mx.depends(e, var):
-        return D.Conjunto() if mx.evaluate(e) is None else D.REALES
-    # TRIED AND REVERTED: normalising the reciprocals here, so that `csc(x)` and
-    # `1/sin(x)` take the same branch, broke ten tests in three files. It is the
-    # right idea and the wrong place — the poles branch and the denominators
-    # branch need to AGREE, not one of them to disappear. The inconsistency is
-    # real (`csc(x)` publishes fewer holes than `1/sin(x)` for one function) and
-    # it stays declared rather than half-fixed.
-    resultado = D.REALES
-    # El periodo del DOMINIO, que es el periodo de la expresion: si
-    # `f(x + p) = f(x)` entonces `f` existe en `x + p` exactamente cuando
-    # existe en `x`. Se declara para que `contiene` doble y `texto` lo diga,
-    # porque los huecos de mas abajo son los de UN periodo, y quitarlos de
-    # toda la recta solo es correcto si se le dice a la recta que se repite.
-    dominio_periodo = D.periodo_minimo(e, var)
-    if dominio_periodo is None and D.periodo(e) is not None:
-        # 2·sen x·cos x/sen 2x vale 1 donde existe: sin periodo mínimo como función,
-        # pero sus huecos (kπ/2) sí se repiten. Sin declararlo, el texto publicaba
-        # los de un periodo como si fueran todos (auditoría 2026-10-12): se toma el
-        # periodo de los denominadores
-        from math import gcd
-
-        for den in D.denominadores(e):
-            per = D.periodo_minimo(den, var) if mx.depends(den, var) else None
-            if per:
-                dominio_periodo = per if dominio_periodo is None else Fraction(
-                    dominio_periodo.numerator * per.numerator
-                    // gcd(dominio_periodo.numerator, per.numerator),
-                    gcd(dominio_periodo.denominator, per.denominator))
-        if dominio_periodo is None:
-            dominio_periodo = D.periodo(e)
-
-
-    for denominador in D.denominadores(e):
-        ceros_del = ceros(denominador, var)
-        if ceros_del is not None:
-            puntos = [p for p in (_a_punto(c) for c in ceros_del) if p is not None]
-        else:
-            # «1/(x^2 - 1)» is a denominator with no pi in it, so it is a finite
-            # set of ordinary points and not a chart of multiples of pi
-            puntos = ceros_en_puntos(denominador, var) or []
-        if ceros_del is None and puntos == []:
-            raise sin_refuso(
-                f"no se saben los ceros de «{mx.text(denominador)}», que es "
-                "denominador: sin ellos no se sabe dónde deja de existir la "
-                "expresión (§5.4)")
-        if puntos:
-            # `ceros` returns ONE period, and the period's own end is the same
-            # point as its start — the rule the sign chart already follows. Here
-            # that omission leaked: the denominator `tg(x)` reports its zero at 0
-            # and not at `pi`, so `sen(x)/tg(x)` kept `pi` in its domain and
-            # published it as a zero where the expression is `0/0`. The domain
-            # reports over all of R with a finite list of holes, so the holes
-            # have to include the turn the period closes on.
-            per = D.periodo_minimo(denominador, var)
-            if per:
-                extra = [D.punto_pi(per) for c in puntos
-                         if c.coeficiente == 0 or c.coeficiente % per == 0]
-                puntos = puntos + [q for q in extra
-                                   if all(q.coeficiente != r.coeficiente
-                                          for r in puntos)]
-            resultado = D.quita_puntos(resultado, tuple(puntos))
-            if resultado.vacio:
-                return D.Conjunto(resultado.intervalos, dominio_periodo)
-
-    for llamada in _llamadas(e):
-        nombre, argumentos = llamada.name, llamada.args
-        if not argumentos:
-            continue
-        if nombre in ("tan", "sec"):
-            resultado = _sin_polos(resultado, _fn("cos", argumentos[0]), var)
-        elif nombre in ("cot", "csc"):
-            resultado = _sin_polos(resultado, _fn("sin", argumentos[0]), var)
-        for operador, cota in RESTRICCIONES.get(nombre, ()):
-            if nombre == "log" and operador == ">" and cota == 1:
-                continue          # the second argument is the base, not an input
-            resultado = _con_condicion(resultado, argumentos[0], operador, cota,
-                                       var)
-        if resultado.vacio:
-            return D.Conjunto(resultado.intervalos, dominio_periodo)
-    return D.Conjunto(resultado.intervalos, dominio_periodo)
-
-
-def _sin_polos(conjunto: D.Conjunto, funcion: mx.Expr, var: str) -> D.Conjunto:
-    """The set with the zeros of ``funcion`` taken out."""
-    ceros_del = ceros(funcion, var)
-    if ceros_del is None:
-        raise sin_refuso(
-            f"no se sabe dónde se anula «{mx.text(funcion)}», así que el dominio "
-            "no se puede acotar (§5.4)")
-    puntos = [p for p in (_a_punto(c) for c in ceros_del) if p is not None]
-    return D.quita_puntos(conjunto, tuple(puntos)) if puntos else conjunto
+    return dominio_expresion.dominio(e, var)
 
 
 def _con_condicion(conjunto: D.Conjunto, argumento: mx.Expr, operador: str,

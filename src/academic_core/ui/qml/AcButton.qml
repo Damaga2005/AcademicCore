@@ -6,6 +6,7 @@ Button {
     id: root
     property string kind: "normal"  // normal | primary | ghost
     property bool small: false
+    property int cut: Text.ElideRight      // si no se le deja su ancho, puntos suspensivos y no texto por fuera
     leftPadding: small ? 9 : 14
     rightPadding: leftPadding
     topPadding: small ? 4 : 8
@@ -21,6 +22,7 @@ Button {
         color: root.kind === "primary" ? Theme.accent_ink : root.kind === "ghost" ? Theme.secondary : Theme.ink
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
+        elide: root.cut
     }
     background: Rectangle {
         radius: 10

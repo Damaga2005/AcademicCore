@@ -74,7 +74,7 @@ def calc_prefijos(valor: str, unidad: str):
         raise EntradaInvalida("sin dimensión no hay prefijo que poner")
     t = Traza()
     with con_precision():
-        base = q.to_base()
+        base, e3 = q.to_base(), 0
         if base == 0:
             texto = f"0 {q.unit.symbol}"
         else:

@@ -78,6 +78,13 @@ def _exp(ritmo: float) -> str:
     return f"e^({numero(ritmo)}·t)"
 
 
+def _modos(t) -> list:
+    """``[((Re c, Im c), (Re p, Im p), m)]`` de un sumando c·t^m·e^(pt), venga de fracciones exactas o de Aberth."""
+    if hasattr(t, "modos_complejos"):
+        return [((float(cr), float(ci)), (float(pr), float(pi)), m) for (cr, ci), (pr, pi), m in t.modos_complejos()]
+    return [((float(c.re), float(c.im)), (float(p.re), float(p.im)), m) for c, p, m in zip(t.residuos, t.polos, t.potencias)]
+
+
 def formula_temporal(tramo, unidad: str) -> str:
     """El x(t) de un ``TramoResuelto``, t medido desde el inicio del tramo; ``""`` si no se sabe."""
     if tramo.tau is not None and tramo.xinf is not None:
@@ -87,12 +94,20 @@ def formula_temporal(tramo, unidad: str) -> str:
             partes.append(_con_signo(dif, f"{magnitud(abs(dif), unidad)}·{_exp(-1 / float(tramo.tau))}"))
         return _suma(partes) if partes else f"0 {unidad}"
     try:
-        modos = [((float(cr), float(ci)), (float(pr), float(pi)), m) for t in tramo.terminos
-                 for (cr, ci), (pr, pi), m in t.modos_complejos()]
-    except AttributeError:                       # numéricos (Aberth): polos y residuos
-        r = tramo.terminos[0]
-        modos = [((float(c.re), float(c.im)), (float(p.re), float(p.im)), m)
-                 for c, p, m in zip(r.residuos, r.polos, r.potencias)]
+        modos = []
+        for t in tramo.terminos:
+            resp = getattr(t, "resp", None)      # con diodos: la respuesta del tramo, con su propio origen de tiempo
+            if resp is None:
+                modos += _modos(t)
+                continue
+            if t.t_ini != resp.t0:
+                return ""                        # empezó antes que el tramo: la fórmula sería de otro reloj
+            for x in resp.terminos:
+                modos += _modos(x)
+            for w, re_, im in resp.senos:        # Re[P·e^(jωt)] con t absoluto → desde el inicio del tramo
+                giro = float(w) * float(t.t_ini)
+                p = complex(float(re_), float(im)) * complex(math.cos(giro), math.sin(giro))
+                modos.append(((p.real, p.imag), (0.0, float(w)), 0))
     except Exception:  # noqa: BLE001 — sin modos sueltos queda la fórmula del motor
         return ""
     escala = max((math.hypot(*c) for c, _p, _m in modos), default=0.0)

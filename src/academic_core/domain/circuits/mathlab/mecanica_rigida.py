@@ -168,6 +168,7 @@ def inercia(figura: str, m, d, trace: Trace | None = None) -> dict:
     m, d = _f(m), _f(d)
     if not (m > 0 and d > 0):
         raise _error("BAD_INPUT", "m, d > 0")
+    figura = {"varilla": "varilla_cm", "varilla por el extremo": "varilla_extremo", "varilla por el centro": "varilla_cm", "cilindro": "disco", "anillo": "aro", "cascarón": "cascaron"}.get(figura, figura)
     coef = {"varilla_cm": 1 / 12, "varilla_extremo": 1 / 3, "disco": 1 / 2,
             "aro": 1.0, "esfera": 2 / 5, "cascaron": 2 / 3}.get(figura)
     if coef is None:

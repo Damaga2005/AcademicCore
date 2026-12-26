@@ -411,6 +411,8 @@ def _marcas(escala: _Escala, cantidad: int = 5, factor=None) -> tuple:
             valor = escala.minimo * (escala.maximo / escala.minimo) ** t
         else:
             valor = escala.minimo + (escala.maximo - escala.minimo) * t
+            if abs(valor) < (escala.maximo - escala.minimo) * Decimal("1e-12"):    # −2,4 + 9,599999999999999/4: es el cero, no −2,5e-17
+                valor = Decimal(0)
         pix = escala.inicio + float(t) * (escala.fin - escala.inicio)
         texto = (marca(valor, factor) if factor is not None and not escala.log
                  else _etiqueta(valor, escala.log))
@@ -1379,8 +1381,10 @@ class PlotWidget(QWidget):
         generador.setOutputDevice(buffer)
         generador.setSize(self.size())
         pintor = QPainter(generador)
-        self.render(pintor, QPoint(0, 0))
-        pintor.end()
+        try:
+            self.render(pintor, QPoint(0, 0))
+        finally:
+            pintor.end()
         return bytes(buffer.data())
 
     def a_pdf(self) -> bytes:
@@ -1397,8 +1401,10 @@ class PlotWidget(QWidget):
             QPageLayout.Orientation.Portrait, QMarginsF(0, 0, 0, 0)))
         escritor.setTitle(self.accessibleName() or "Gráfica")
         pintor = QPainter(escritor)
-        self.render(pintor, QPoint(0, 0))
-        pintor.end()
+        try:
+            self.render(pintor, QPoint(0, 0))
+        finally:
+            pintor.end()
         return bytes(buffer.data())
 
     def a_pgfplots(self) -> str:

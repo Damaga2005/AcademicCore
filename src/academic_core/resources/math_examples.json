@@ -2,41 +2,57 @@
 "simplificar": [
   ["Identidad", "sin(x)^2+cos(x)^2"],
   ["Fracción", "(x^2-1)/(x-1)"],
-  ["Con raíces", "sqrt(8)+sqrt(2)"]
+  ["Con raíces", "sqrt(8)+sqrt(2)"],
+  ["Un ángulo de 75°", "sin(5*pi/12)"]
  ],
 "evaluar": [
-  ["Ejemplo", {"expr": "x^2", "valores": {"x": 3}}]
+  ["Ejemplo", {"expr": "x^2", "valores": {"x": 3}}],
+  ["Decimal en fracción", {"calculo": "fraccion", "numero": "0.1(6)"}],
+  ["Notación científica", {"calculo": "cientifica", "numero": "0.00045"}],
+  ["Poner en orden", {"calculo": "ordenar", "numeros": ["1/2", "2/3", "3/5"]}],
+  ["Redondear", {"calculo": "redondeo", "numero": "3.14159", "decimales": 2}]
  ],
 "racional": [
   ["Ejemplo", {"expr": "(s^2-1)/(s-1)", "var": "s"}]
  ],
 "factorizar": [
-  ["Ejemplo", {"expr": "x^4-1", "cuerpo": "Q"}]
+  ["Un polinomio", {"expr": "x^4-1", "cuerpo": "Q"}],
+  ["Un número en primos", {"expr": "360"}]
  ],
 "polinomios": [
   ["Dividir", {"calculo": "dividir", "p": "x^3+2*x+1", "q": "x-1"}],
-  ["Máximo común divisor", {"calculo": "mcd", "p": "x^3-1", "q": "x^2-1"}]
+  ["Máximo común divisor", {"calculo": "mcd", "p": "x^3-1", "q": "x^2-1"}],
+  ["Segundo grado con una letra", {"calculo": "discriminante", "ecuacion": "x^2+m*x+4=0", "var": "x", "letra": "m"}],
+  ["Mínimo común múltiplo", {"calculo": "mcm", "p": "x^2-1", "q": "x^2-2*x+1"}],
+  ["Suma y producto de las raíces", {"calculo": "raices_coeficientes", "p": "x^3-6*x^2+11*x-6"}]
  ],
 "resolver": [
   ["Lineal", "2*x-4=0"],
   ["De segundo grado", "x^2-3*x+2 = 0"],
   ["Trigonométrica", "sin(x) = 1/2"],
-  ["Exponencial", "2^x = 8"]
+  ["Exponencial", "2^x = 8"],
+  ["Sistema de ecuaciones", {"ecuaciones": "x^2 + y^2 = 25; x + y = 7"}],
+  ["En un intervalo", {"ecuacion": "cos(x) = 1/2", "desde": "0", "hasta": "2*pi"}]
  ],
 "resolver_inequidad": [
   ["Trigonométrica", "sin(x) > 1/2"],
-  ["Racional", "(x-1)/(x+2) >= 0"]
+  ["Racional", "(x-1)/(x+2) >= 0"],
+  ["Varias a la vez", "1 < x + 2 < 5"]
  ],
 "igualdad": [
   ["Ejemplo", {"a": "(x^2-1)/(x-1)", "b": "x+1"}]
  ],
 "transformar": [
   ["Expandir", {"expr": "sin(x+y)", "objetivo": "expandir"}],
+  ["Multiplicar paréntesis", {"expr": "(x+1)^3", "objetivo": "expandir"}],
   ["De producto a suma", {"expr": "sin(x)*cos(3*x)", "objetivo": "producto_a_suma"}],
   ["De suma a producto", {"expr": "sin(x)+sin(3*x)", "objetivo": "suma_a_producto"}],
   ["Bajar potencias", {"expr": "sin(x)^2*cos(x)^2", "objetivo": "potencias"}],
   ["En exponenciales", {"expr": "cos(x)", "objetivo": "exponencial"}],
-  ["Sustitución universal", {"expr": "sin(x)/(1+cos(x))", "objetivo": "sustitucion_universal"}]
+  ["Sustitución universal", {"expr": "sin(x)/(1+cos(x))", "objetivo": "sustitucion_universal"}],
+  ["Fracciones simples", {"expr": "(x+1)/(x^2-4)", "objetivo": "fracciones_simples"}],
+  ["Completar el cuadrado", {"expr": "x^2+6*x+5", "objetivo": "completar_cuadrado"}],
+  ["Racionalizar", {"expr": "1/(sqrt(3)-1)", "objetivo": "racionalizar"}]
  ],
 "dimensional": [
   ["Ejemplo", {"ecuacion": "P = V^2/R", "dimensiones": {"P": "W", "V": "V", "R": "Ω"}}]
@@ -48,7 +64,12 @@
   ["Variación", {"calculo": "variacion", "inicial": 80, "final": 100}],
   ["Variaciones encadenadas", {"calculo": "encadenadas", "porcentajes": [20, -20]}],
   ["Regla de tres directa", {"calculo": "regla_tres", "a": 3, "b": 12, "c": 5}],
-  ["Regla de tres inversa", {"calculo": "regla_tres", "a": 4, "b": 6, "c": 3, "tipo": "inversa"}]
+  ["Regla de tres inversa", {"calculo": "regla_tres", "a": 4, "b": 6, "c": 3, "tipo": "inversa"}],
+  ["Qué porcentaje es", {"calculo": "parte", "parte": 20, "total": 80}],
+  ["Un reparto", {"calculo": "reparto", "total": 1000, "partes": [2, 3, 5], "inverso": false}],
+  ["Lo que se duplica", {"calculo": "crecimiento", "inicial": 1000, "factor": 2, "cada": 3, "tiempo": 12}],
+  ["Cuánto tarda en llegar", {"calculo": "crecimiento", "inicial": 1000, "factor": 2, "cada": 3, "final": 10000}],
+  ["Enfriamiento de Newton", {"calculo": "enfriamiento", "inicial": 90, "ambiente": 20, "momento": 10, "temperatura": 60, "tiempo": 20}]
  ],
 "impuestos": [
   ["Ejemplo", {"base": 30000, "tramos": [[12450, 19], [20200, 24], [35200, 30], [null, 37]]}]
@@ -80,7 +101,8 @@
   ["Ejemplo", "x^2-1"]
  ],
 "estudio": [
-  ["Ejemplo", {"expr": "x^3-3*x"}]
+  ["Ejemplo", {"expr": "x^3-3*x"}],
+  ["Función con condiciones", {"expr": "x^3+a*x^2+b*x", "var": "x", "condiciones": "extremo en 1; pasa por (1, 2)"}]
  ],
 "soluciones": [
   ["Ejemplo", {"expr": "x^3+x-1"}]
@@ -91,16 +113,22 @@
 "triangulo": [
   ["Dos lados y el ángulo", {"a": 5, "b": 7, "C": 60}],
   ["Tres lados", {"a": 3, "b": 4, "c": 5}],
-  ["Dos ángulos y un lado", {"A": 40, "B": 60, "c": 10}]
+  ["Dos ángulos y un lado", {"A": 40, "B": 60, "c": 10}],
+  ["Las razones desde una", {"calculo": "razones", "dato": "sen x", "vale": "3/5", "cuadrante": 2, "pide": "cos x, tan x"}]
  ],
 "derivar": [
-  ["Ejemplo", "x^3+2*x"]
+  ["Una función", "x^3+2*x"],
+  ["En un punto, con la recta tangente", {"expr": "x^3", "var": "x", "punto": "2"}],
+  ["La derivada de orden n", {"expr": "1/(1-x)", "var": "x", "orden": "n"}],
+  ["Puntos con una pendiente", {"expr": "x^3-3x", "var": "x", "pendiente": "0"}],
+  ["Dos cantidades que cambian a la vez", {"calculo": "ritmos", "var": "r", "magnitudes": {"V": "4/3*pi*r^3"}, "sabe": "V", "ritmo": "100", "ahora": {"r": "5"}, "pide": "r", "nombre": "el radio", "unidad": "cm/s"}]
  ],
 "limite": [
   ["En un punto", {"expr": "sin(x)/x", "punto": "0"}],
   ["En el infinito", {"expr": "(2*x^2+x)/(x^2+1)", "var": "x", "punto": "oo"}],
   ["Por la derecha", {"expr": "ln(x)*x", "var": "x", "punto": "0", "lado": "+"}],
-  ["Con un parámetro", {"expr": "(a*x^2+x)/(x^2+1)", "punto": "oo", "parametro": "a"}]
+  ["Con un parámetro", {"expr": "(a*x^2+x)/(x^2+1)", "punto": "oo", "parametro": "a"}],
+  ["Que valga un número", {"expr": "(e^(k*x)-1)/x", "var": "x", "punto": "0", "vale": "3", "letra": "k"}]
  ],
 "taylor": [
   ["Ejemplo", {"expr": "exp(x)", "centro": "0", "orden": 3, "x0": "1/2"}]
@@ -113,7 +141,8 @@
   ["Automática", {"expr": "(x+3)/(x^2-3*x+2)"}],
   ["Por partes", {"expr": "x^2*cos(x)", "metodo": "partes"}],
   ["Por sustitución", {"expr": "2*x*cos(x^2)", "metodo": "sustitucion"}],
-  ["Por fracciones simples", {"expr": "(x+3)/(x^2-3*x+2)", "metodo": "fracciones_simples"}]
+  ["Por fracciones simples", {"expr": "(x+3)/(x^2-3*x+2)", "metodo": "fracciones_simples"}],
+  ["Desde f′ y un dato", {"expr": "3x^2+1", "var": "x", "datos": "f(0) = 2"}]
  ],
 "riemann": [
   ["Las cuatro sumas", {"expr": "x^2", "a": "0", "b": "1", "n": 10}],
@@ -126,7 +155,8 @@
   ["Ejemplo", {"f": "exp(-t^2)", "desde": "0", "hasta": "x^2"}]
  ],
 "inversa": [
-  ["Ejemplo", {"expr": "x^3+x", "y0": "2"}]
+  ["Ejemplo", {"expr": "x^3+x", "y0": "2"}],
+  ["La función inversa", {"calculo": "funcion", "expr": "(2*x+1)/(x-3)"}]
  ],
 "teorema": [
   ["Rolle", {"teorema": "rolle", "expr": "x^2-4*x", "a": "0", "b": "4"}],
@@ -143,16 +173,26 @@
 "aplicacion_integral": [
   ["Área entre curvas", {"tipo": "area", "f": "x^2", "g": "x", "a": "0", "b": "2"}],
   ["Volumen de revolución", {"tipo": "volumen", "f": "x^2", "a": "0", "b": "1", "eje": "y"}],
-  ["Longitud de arco", {"tipo": "longitud", "f": "x^(3/2)", "a": "0", "b": "4"}]
+  ["Una letra que da un área", {"tipo": "area_con_letra", "f": "a*x^2", "g": "x", "valor": "6", "letra": "a"}],
+  ["Longitud de arco", {"tipo": "longitud", "f": "x^(3/2)", "a": "0", "b": "4"}],
+  ["Superficie de revolución", {"tipo": "superficie", "f": "sqrt(4-x^2)", "a": "-2", "b": "2", "eje": "x"}],
+  ["Área entre los cortes", {"tipo": "area", "f": "x^3", "g": "x"}],
+  ["Valor medio", {"tipo": "valor_medio", "f": "x^2", "a": "0", "b": "3"}],
+  ["Valor eficaz", {"tipo": "valor_eficaz", "f": "A*sin(w*t)", "a": "0", "b": "2*pi/w", "var": "t"}],
+  ["Centro de masas", {"tipo": "centroide", "f": "x^2", "g": "0", "a": "0", "b": "1"}],
+  ["En polares", {"tipo": "area_polar", "f": "1+2*cos(t)", "var": "t"}]
  ],
 "extremos_absolutos": [
   ["Ejemplo", {"expr": "x^2", "a": "-1", "b": "2"}]
  ],
 "a_trozos": [
-  ["Ejemplo", {"izquierda": "a*x+b", "derecha": "x^2", "punto": "1", "parametros": ["a", "b"], "derivable": true}]
+  ["Ejemplo", {"izquierda": "a*x+b", "derecha": "x^2", "punto": "1", "parametros": ["a", "b"], "derivable": true}],
+  ["Varios tramos", {"trozos": "x+a si x<0; b*x+1 si 0<=x<2; x^2 si x>=2", "parametros": ["a", "b"]}],
+  ["¿Continua y derivable?", {"trozos": "x+1 si x<1; x^2+1 si x>=1"}]
  ],
 "aproximar": [
-  ["Ejemplo", {"expr": "sqrt(2)"}]
+  ["Ejemplo", {"expr": "sqrt(2)"}],
+  ["Con la diferencial", {"expr": "sqrt(4.1)", "con": "diferencial"}]
  ],
 "serie": [
   ["Convergencia", {"calculo": "convergencia", "termino": "1/n^2"}],
@@ -166,7 +206,8 @@
 "diferenciabilidad": [
   ["En un punto", {"calculo": "punto", "expr": "x^2*y/(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": 0, "y": 0}, "valor": 0}],
   ["En todo su dominio", {"calculo": "global", "expr": "abs(x)"}],
-  ["Derivadas parciales", {"calculo": "parcial", "expr": "x^2*y^3", "orden": ["x", "y"]}]
+  ["Derivadas parciales", {"calculo": "parcial", "expr": "x^2*y^3", "orden": ["x", "y"]}],
+  ["¿Continua y derivable en un punto?", {"calculo": "en_punto", "expr": "abs(x-2)", "en": "2"}]
  ],
 "compleja": [
   ["Residuo", {"calculo": "residuo", "expr": "1/(z^2+1)", "polo": "i"}]
@@ -185,6 +226,7 @@
  ],
 "algebra": [
   ["Autovalores", {"calculo": "autovalores", "matriz": [[2, 1], [1, 2]]}],
+  ["Polinomio característico", {"calculo": "caracteristico", "matriz": [[2, 1], [1, 2]]}],
   ["Diagonalizar", {"calculo": "diagonalizar", "matriz": [[2, 1], [1, 2]]}],
   ["Valores singulares (SVD)", {"calculo": "svd", "matriz": [[1, 1, -1], [1, 1, 1], [-1, 1, 1], [0, 0, 0]]}],
   ["Proyector sobre las columnas", {"calculo": "proyector", "matriz": [[1, 2], [2, 4]]}],
@@ -193,7 +235,8 @@
   ["Simetría", {"calculo": "simetria", "matriz": [[1, 0, 0], [0, 1, 0]]}],
   ["Forma de Jordan", {"calculo": "jordan", "matriz": [[2, 1], [0, 2]]}],
   ["Mínimos cuadrados", {"calculo": "minimos", "matriz": [[1, 1], [1, 2], [1, 3]], "b": [1, 2, 2]}],
-  ["Pseudoinversa", {"calculo": "pseudoinversa", "matriz": [[1, 2], [2, 4]]}]
+  ["Pseudoinversa", {"calculo": "pseudoinversa", "matriz": [[1, 2], [2, 4]]}],
+  ["Autovectores", {"calculo": "autovectores", "matriz": [[4, 1], [2, 3]]}]
  ],
 "lineal": [
   ["Determinante", {"calculo": "determinante", "matriz": [[1, 2], [3, 4]]}],
@@ -209,7 +252,18 @@
   ["Pseudoinversa", {"calculo": "pseudoinversa", "matriz": [[1, 2], [2, 4]]}],
   ["Producto", {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[2, 0], [1, 2]]}],
   ["Potencia", {"calculo": "potencia", "matriz": [[1, 1], [1, 0]], "n": 10}],
-  ["Gram y Schmidt", {"calculo": "gram_schmidt", "vectores": [[1, 0, 0], [1, 1, 0], [1, 1, 1]]}]
+  ["Gram y Schmidt", {"calculo": "gram_schmidt", "vectores": [[1, 0, 0], [1, 1, 0], [1, 1, 1]]}],
+  ["¿Son independientes?", {"calculo": "independencia", "vectores": [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}],
+  ["Base ortonormal", {"calculo": "base_ortonormal", "vectores": [[1, 1, 0], [1, 0, 1]]}],
+  ["¿Simétrica, ortogonal, definida…?", {"calculo": "propiedades", "matriz": [[2, -1], [-1, 2]]}],
+  ["Potencia n", {"calculo": "potencia", "matriz": [[2, 1], [0, 1]], "k": "n"}],
+  ["Cholesky", {"calculo": "cholesky", "matriz": [[4, 2], [2, 3]]}],
+  ["Normas", {"calculo": "norma", "matriz": [[1, 2], [3, 4]]}],
+  ["Número de condición", {"calculo": "condicion", "matriz": [[1, 2], [3, 4]]}],
+  ["Exponencial de una matriz", {"calculo": "exponencial", "matriz": [[0, 1], [-1, 0]], "t": "t"}],
+  ["Cuenta con matrices", {"calculo": "cuenta", "expr": "2A - B*A^t", "matrices": "A = [1, 2; 3, 4]; B = [0, 1; 1, 0]"}],
+  ["Ecuación matricial", {"calculo": "ecuacion", "ecuacion": "AX + X = B", "matrices": "A = [1, 2; 0, 1]; B = [2, 4; 6, 8]"}],
+  ["Valores de una letra", {"calculo": "para_que", "expr": "A*A^t", "propiedad": "diagonal", "letra": "a", "matrices": "A = [2a, -2; a, 1]"}]
  ],
 "matriz": [
   ["Producto", {"calculo": "multiplicar", "matriz": [[1, 2], [3, 4]], "B": [[1, 0], [0, 1]]}],
@@ -220,7 +274,9 @@
   ["Adjunta", {"calculo": "adjunta", "matriz": [[1, 2], [3, 4]]}],
   ["Inversa por adjuntos", {"calculo": "inversa_adjunta", "matriz": [[1, 2], [3, 4]]}],
   ["Gram y Schmidt", {"calculo": "gram_schmidt", "matriz": [[1, 1], [1, 0]]}],
-  ["Factorización QR", {"calculo": "qr", "matriz": [[1, 1], [1, 0]]}]
+  ["Factorización QR", {"calculo": "qr", "matriz": [[1, 1], [1, 0]]}],
+  ["Resta", {"calculo": "resta", "matriz": [[1, 2], [3, 4]], "b": [[1, 0], [0, 1]]}],
+  ["Un número por una matriz", {"calculo": "escalar", "matriz": [[1, 2], [3, 4]], "k": "2"}]
  ],
 "teorema_lineal": [
   ["Cayley y Hamilton", {"teorema": "cayley_hamilton", "matriz": [[1, 2], [3, 4]]}],
@@ -247,12 +303,49 @@
   ["Valores singulares", {"calculo": "singulares", "matriz": [[3, 0], [0, 4]]}],
   ["Rango con un parámetro", {"calculo": "parametro", "matriz": [["a", 1], [1, 1]], "parametro": "a"}],
   ["¿Es un producto escalar?", {"calculo": "producto_escalar", "gram": [["1", "a"], ["a", "4"]], "parametro": "a"}],
-  ["Gram y Schmidt con otro producto", {"calculo": "gram_schmidt_producto", "vectores": [[1, 0], [0, 1]], "gram": [[2, 1], [1, 2]]}]
+  ["Gram y Schmidt con otro producto", {"calculo": "gram_schmidt_producto", "vectores": [[1, 0], [0, 1]], "gram": [[2, 1], [1, 2]]}],
+  ["Subespacio por sus generadores", {"calculo": "subespacio", "generadores": [[1, 0, 1], [0, 1, 1], [1, 1, 2]]}],
+  ["Matriz de cambio de base", {"calculo": "matriz_de_paso", "B1": [[1, 1], [1, -1]], "B2": [[1, 0], [0, 1]]}],
+  ["Aplicación lineal por su fórmula", {"calculo": "aplicacion_formula", "formula": ["x+y", "2*x+2*y"], "vars": ["x", "y"]}]
  ],
 "complejo": [
   ["Operar", "(1+i)^2"],
   ["Raíces de un número", "sqrt(-1)"],
-  ["Lugar geométrico", {"calculo": "lugar_geometrico", "ecuacion": "|z - (1 + 2i)| = 3"}]
+  ["Lugar geométrico", {"calculo": "lugar_geometrico", "ecuacion": "|z - (1 + 2i)| = 3"}],
+  ["Argumento", {"z": "-1+i", "forma": "argumento"}],
+  ["Exponencial", "e^(i*pi)"],
+  ["Todas las soluciones", {"calculo": "ecuacion", "ecuacion": "z^4 = -1"}],
+  ["Parte real e imaginaria", {"z": "e^(1+i)", "forma": "partes"}],
+  ["Con letras", "(a+b*i)*(a-b*i)"],
+  ["¿Qué letra lo hace real?", {"z": "(2+a*i)/(1-i)", "para_que": "real", "letra": "a"}]
+ ],
+"geometria": [
+  ["Recta por dos puntos", {"calculo": "dos_puntos", "A": [1, 2], "B": [3, 6]}],
+  ["Objetos con nombre", {"calculo": "cadena", "objetos": ["A = (1, 0, 2)", "C = (0, -3, 1)", "π = x + y + 2z + 1 = 0", "α = plano_paralelo(A, π)"], "pide": "recta(A, proyeccion(C, α))"}],
+  ["Tres puntos", {"calculo": "tres_puntos", "A": [0, 0], "B": [4, 0], "C": [0, 3]}],
+  ["Punto y recta", {"calculo": "punto_recta", "P": [1, 2], "recta": "3x + 4y = 1"}],
+  ["Dos rectas", {"calculo": "dos_rectas", "recta": "y = 2x + 1", "recta2": "y = -x + 4"}],
+  ["Cuádrica", {"calculo": "cuadrica", "ecuacion": "x^2 + 2*y^2 - z^2 - 2*x = 3"}],
+  ["Cónica", {"calculo": "conica", "ecuacion": "x^2/9 + y^2/4 = 1"}],
+  ["Punto en polares", {"calculo": "coordenadas", "P": [1, "sqrt(3)"], "origen": "cartesianas", "sistema": "polares"}],
+  ["Curva en polares", {"calculo": "coordenadas", "ecuacion": "x^2 + y^2 = 2*x", "origen": "cartesianas", "sistema": "polares"}],
+  ["Plano por tres puntos", {"calculo": "tres_puntos", "A": [1, 0, 0], "B": [0, 2, 0], "C": [0, 0, 3]}],
+  ["Punto y plano", {"calculo": "punto_plano", "P": [1, 2, 3], "plano": "x + 2y - z = 3"}],
+  ["Dos planos", {"calculo": "dos_planos", "plano": "x + y + z = 1", "plano2": "x - y = 2"}],
+  ["Tres planos", {"calculo": "tres_planos", "plano": "x + y + z = 1", "plano2": "x - y + z = 2", "plano3": "2x + 2z = 5"}],
+  ["Medidas de una figura", {"calculo": "figura", "figura": "rectángulo", "datos": "perímetro = 20; base = 4", "pide": "área"}],
+  ["Valor de una letra", {"calculo": "letra", "que": "perpendiculares", "ecuaciones": "y = k*x + 1; y = 2x - 3", "letra": "k"}],
+  ["Recta y plano", {"calculo": "recta_plano", "P": [0, 0, 0], "v": [1, 1, 2], "plano": "x + y + z = 8"}],
+  ["Dos rectas en el espacio", {"calculo": "rectas_espacio", "P": [0, 0, 0], "u": [1, 0, 0], "Q": [0, 1, 1], "v": [0, 1, 0]}],
+  ["Dos rectas escritas", {"calculo": "rectas_espacio", "recta": "(1 + t, 1, 0)", "recta2": "x - 2y + 3z = 3, x - y = 0"}],
+  ["Punto y recta en el espacio", {"calculo": "punto_recta_espacio", "P": [1, 0, 0], "recta": "(1, 2, -5), (2, 4, -11)"}],
+  ["Recta por un punto con pendiente", {"calculo": "punto_pendiente", "P": [1, 2], "m": 3}],
+  ["Volumen de un tetraedro", {"calculo": "cuatro_puntos", "A": [0, 0, 0], "B": [1, 0, 0], "C": [0, 1, 0], "D": [0, 0, 1]}],
+  ["Circunferencia por centro y radio", {"calculo": "centro_radio", "O": [1, 2], "radio": 3}],
+  ["Parábola por foco y directriz", {"calculo": "foco_directriz", "foco": [0, 1], "directriz": "y = -1"}],
+  ["Plano con condiciones", {"calculo": "construye", "que": "plano", "contiene": ["(1 + t, 1, 0)"], "paralelo": ["(t, t, 1)"]}],
+  ["Recta con condiciones", {"calculo": "construye", "que": "recta", "pasa": [[1, 2, 3]], "perpendicular": ["x + y + z = 1"]}],
+  ["Elipse por sus focos", {"calculo": "dos_focos", "F1": [3, 0], "F2": [-3, 0], "a2": 25}]
  ],
 "rn": [
   ["¿Abierto, cerrado, acotado?", {"calculo": "conjunto", "conjunto": ["x^2+y^2<=1", "y>=0"]}],
@@ -261,7 +354,8 @@
   ["Límite de una sucesión", {"calculo": "sucesion", "componentes": ["1/n", "n/(n+1)"]}]
  ],
 "gradiente": [
-  ["Ejemplo", {"expr": "x^2*y"}]
+  ["Ejemplo", {"expr": "x^2*y"}],
+  ["En un punto, con el plano tangente", {"expr": "x^2+y^2", "punto": {"x": 1, "y": 1}}]
  ],
 "multivar": [
   ["Puntos críticos", {"calculo": "criticos", "expr": "x^2+x*y+y^2", "vars": ["x", "y"]}],
@@ -272,17 +366,20 @@
   ["Jacobiana", {"calculo": "jacobiana", "fs": ["x^2+y", "x*y"], "vars": ["x", "y"]}],
   ["Regla de la cadena", {"calculo": "cadena", "expr": "x^2*y", "sust": {"x": "t^2", "y": "t"}, "t": "t"}],
   ["Derivación implícita", {"calculo": "implicita", "expr": "x^2+y^2-1", "x": "x", "y": "y"}],
+  ["Tangente a una curva", {"calculo": "tangente_implicita", "expr": "x^2+y^2-25", "x": "x", "y": "y", "punto": [3, 4]}],
   ["Límite en un punto", {"calculo": "limites", "expr": "x*y/(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": "0", "y": "0"}}],
   ["Continuidad", {"calculo": "continuidad", "expr": "x^2*y/(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": 0, "y": 0}, "valor": 0}],
   ["Diferenciabilidad", {"calculo": "diferenciable", "expr": "x*y/sqrt(x^2+y^2)", "vars": ["x", "y"], "punto": {"x": 0, "y": 0}, "valor": 0}],
-  ["Taylor de orden 2", {"calculo": "taylor2", "expr": "exp(x+y)", "vars": ["x", "y"], "centro": {"x": "0", "y": "0"}}]
+  ["Taylor de orden 2", {"calculo": "taylor2", "expr": "exp(x+y)", "vars": ["x", "y"], "centro": {"x": "0", "y": "0"}}],
+  ["Problema de máximos o mínimos", {"calculo": "optimiza", "expr": "x*y", "sujeto": "2x + 2y = 20", "busca": "máximo", "nombres": {"x": "Base", "y": "Altura"}, "mide": "Área máxima"}]
  ],
 "multiple": [
   ["Integral iterada", {"calculo": "iterada", "expr": "x*y", "limites": [["y", "0", "x"], ["x", "0", "1"]]}],
   ["En polares", {"calculo": "coordenadas", "sistema": "polares", "expr": "1", "limites": [["r", 0, 1], ["t", 0, "2*pi"]]}],
   ["Cambiar el orden", {"calculo": "cambio_orden", "expr": "sin(y^2)", "x": "x", "a": 0, "b": 1, "y": "y", "g1": "x", "g2": "1"}],
   ["Masa y centro de masas", {"calculo": "centro_masas", "expr": "x+y", "limites": [["y", "0", "1"], ["x", "0", "1"]]}],
-  ["Regla de Leibniz", {"calculo": "leibniz", "expr": "exp(-x*t)", "x": "x", "t": "t", "a": "0", "b": "1", "t0": "1"}]
+  ["Regla de Leibniz", {"calculo": "leibniz", "expr": "exp(-x*t)", "x": "x", "t": "t", "a": "0", "b": "1", "t0": "1"}],
+  ["En un triángulo", {"calculo": "triangulo", "expr": "x*y", "vertices": [[0, 0], [1, 0], [1, 1]]}]
  ],
 "vectorial": [
   ["Función potencial", {"calculo": "potencial", "campo": ["2*x*y", "x^2"]}],
@@ -299,7 +396,8 @@
   ["Curvas de nivel", {"calculo": "curvas_nivel", "f": "x^2+y^2+2*x-4*y"}],
   ["Cuádrica", {"calculo": "cuadrica", "matriz": [[4, 0, 0], [0, 1, 0], [0, 0, -1]], "c": -1}],
   ["Rotacional", {"calculo": "rotacional", "campo": ["-y", "x", "0"]}],
-  ["Divergencia", {"calculo": "divergencia", "campo": ["x^2", "y^2", "z^2"]}]
+  ["Divergencia", {"calculo": "divergencia", "campo": ["x^2", "y^2", "z^2"]}],
+  ["Curvatura", {"calculo": "curvatura", "r": ["t", "t^2"], "var": "t", "t0": "1"}]
  ],
 "vectores": [
   ["Producto vectorial", {"calculo": "vectorial", "u": [1, 2, 3], "v": [0, 1, 1]}],
@@ -310,7 +408,9 @@
   ["Proyección", {"calculo": "proyeccion", "u": [2, 1], "v": [1, 0]}],
   ["Producto mixto", {"calculo": "mixto", "u": [1, 0, 0], "v": [0, 1, 0], "w": [0, 0, 1]}],
   ["Área del paralelogramo", {"calculo": "area_paralelogramo", "u": [1, 2, 0], "v": [3, 1, 0]}],
-  ["Distancia", {"calculo": "distancia", "u": [1, 2], "v": [4, 6]}]
+  ["Distancia", {"calculo": "distancia", "u": [1, 2], "v": [4, 6]}],
+  ["Suma con números delante", {"calculo": "combinacion", "coeficientes": [2, -1], "vectores": [[1, 2], [3, 4]]}],
+  ["Valor de una letra", {"calculo": "letra", "que": "perpendiculares", "vectores": [[1, "k", 2], [3, 1, -1]], "letra": "k"}]
  ],
 "operadores": [
   ["Laplaciano", {"calculo": "laplaciano", "V": "1/r", "sistema": "esfericas"}],
@@ -332,7 +432,8 @@
   ["Euler y Cauchy", {"calculo": "euler_cauchy", "ecuacion": "t^2*y''-2*t*y'+2*y=0"}],
   ["Wronskiano", {"calculo": "wronskiano", "funciones": ["exp(t)", "exp(2*t)"]}],
   ["Iteraciones de Picard", {"calculo": "picard", "F": "y", "t0": "0", "y0": "1", "iteraciones": 3}],
-  ["Ecuación integral de Volterra", {"calculo": "volterra", "f": "1", "k": "1"}]
+  ["Ecuación integral de Volterra", {"calculo": "volterra", "f": "1", "k": "1"}],
+  ["Sistema con x e y", {"calculo": "sistema", "A": [[1, 2], [2, 1]], "letras": ["x", "y"]}]
  ],
 "laplace": [
   ["Transformada", "t*u(t-1)"],
@@ -387,13 +488,20 @@
   ["Aproximar con polinomios", {"f": "exp(x)", "a": 0, "b": 1, "grado": 2}]
  ],
 "trayectorias": [
-  ["Curvas ortogonales", {"ecuacion": "x^2 + y^2 = 2*c*x"}]
+  ["Curvas ortogonales", {"ecuacion": "x^2 + y^2 = 2*c*x"}],
+  ["En polares", {"ecuacion": "r = c*(1 + cos(theta))"}]
  ],
 "trayectorias_ortogonales": [
   ["Ejemplo", {"ecuacion": "x^2 + y^2 = 2*c*x"}]
  ],
+"programacion_lineal": [
+  ["Máximo y mínimo", {"objetivo": "3*x+2*y", "restricciones": "x+y<=4; x+3*y<=6; x>=0; y>=0"}],
+  ["Solo la región", {"restricciones": "x<=6; 3*y-2*x<=10; 3*y>=2-2*x; x<=10-y; y>=x-6"}],
+  ["Con números enteros", {"objetivo": "5*x+4*y", "restricciones": "6*x+4*y<=24; x+2*y<=6; x,y>=0", "pide": "maximo", "enteros": true}]
+ ],
 "probabilidad": [
   ["Bayes", {"calculo": "bayes", "previas": {"A": "1/2", "B": "1/2"}, "verosimilitudes": {"A": "1/10", "B": "1/5"}}],
+  ["Varios sucesos", {"calculo": "sucesos", "datos": "P(C) = 0,5; P(A|C) = 0,6; P(A|no C) = 0,2", "pide": "A; C|A"}],
   ["Binomial", {"calculo": "binomial", "n": 10, "p": "1/2", "k": 3}],
   ["Permutaciones", {"calculo": "combinatoria", "tipo": "permutaciones", "n": 5}],
   ["Combinaciones", {"calculo": "combinatoria", "tipo": "combinaciones", "n": 5, "k": 2}],
@@ -401,7 +509,14 @@
   ["Función generatriz", {"calculo": "generatriz", "ley": "geometrica", "parametros": {"p": "1/4", "desde": 0}}],
   ["El primero en llegar", {"calculo": "competicion_exponencial", "tasas": [1, 2, 3]}],
   ["Decisión de Bayes", {"calculo": "decision_bayes", "modelo": "exponencial", "lambda_a": 1, "lambda_b": 3, "pA": "1/2", "pB": "1/2"}],
-  ["Estimación lineal (LMMSE)", {"calculo": "lmmse", "media_x": 1, "media_y": [0, 2], "cov_xy": [1, 1], "cov_yy": [[2, 1], [1, 2]], "var_x": 2}]
+  ["Estimación lineal (LMMSE)", {"calculo": "lmmse", "media_x": 1, "media_y": [0, 2], "cov_xy": [1, 1], "cov_yy": [[2, 1], [1, 2]], "var_x": 2}],
+  ["Suma de varios dados", {"calculo": "suma_dados", "dados": 2, "suma": 7}],
+  ["Dos sucesos", {"calculo": "condicionada", "datos": {"A": "3/10", "B": "1/2", "A∩B": "1/10"}}],
+  ["Urna", {"calculo": "urna", "bolas": {"rojas": 3, "negras": 5}, "n": 2, "reemplazo": false, "suceso": {"tipo": "mismo"}}],
+  ["Dados", {"calculo": "dados", "dados": 2, "que": "suma", "signo": ">", "valor": 9}],
+  ["Una carta", {"calculo": "carta", "baraja": 40, "rasgos": ["as", "oros"], "junta": "o"}],
+  ["Números con unas cifras", {"calculo": "numeros", "cifras": [0, 1, 2, 3], "largo": 3, "repite": false, "condicion_final": "pares"}],
+  ["Cumpleaños que coinciden", {"calculo": "coincidencias", "n": 23, "dias": 365}]
  ],
 "variable_aleatoria": [
   ["Poisson", {"dist": "poisson", "parametros": {"lambda": 2}, "suceso": "P(X<=1)"}],
@@ -411,7 +526,8 @@
   ["Uniforme", {"dist": "uniforme", "parametros": {"a": 0, "b": 4}, "suceso": "P(X<=1)"}],
   ["Geométrica", {"dist": "geometrica", "parametros": {"p": "1/6"}, "suceso": "P(X>3)"}],
   ["Hipergeométrica", {"dist": "hipergeometrica", "parametros": {"N": 20, "K": 7, "n": 5}, "suceso": "P(X=2)"}],
-  ["Suma de dos variables", {"densidad": [["1", "0", "1"]], "calculo": "convolucion", "densidad2": [["2*x", "0", "1"]]}]
+  ["Suma de dos variables", {"densidad": [["1", "0", "1"]], "calculo": "convolucion", "densidad2": [["2*x", "0", "1"]]}],
+  ["El valor con una probabilidad", {"dist": "normal", "parametros": {"mu": 70, "sigma": 10}, "busca": "P(X>k)=0.05", "letra": "k"}]
  ],
 "vector_aleatorio": [
   ["Tabla conjunta", {"calculo": "tabla", "x": [0, 1], "y": [0, 1], "p": [["1/4", "1/4"], ["1/8", "3/8"]]}],
@@ -426,15 +542,32 @@
   ["Binomial por la normal", {"dist": "binomial", "parametros": {"n": 50, "p": "1/2"}, "suceso": "P(X<=27)"}]
  ],
 "estadistica": [
-  ["Ejemplo", {"datos": [2, 4, 4, 5, 7]}]
+  ["Ejemplo", {"datos": [2, 4, 4, 5, 7]}],
+  ["Con pesos", {"datos": [5, 7, 9], "pesos": [1, 2, 3]}],
+  ["Con frecuencias", {"datos": [1, 2, 3], "frecuencias": [4, 5, 6]}]
  ],
 "intervalo_confianza": [
   ["Una media", {"parametro": "media", "n": 20, "media": "10.2", "s": "1.5"}],
-  ["Una proporción", {"parametro": "proporcion", "n": 100, "exitos": 20, "nivel": "0.95"}]
+  ["Una proporción", {"parametro": "proporcion", "n": 100, "exitos": 20, "nivel": "0.95"}],
+  ["Una varianza", {"parametro": "varianza", "n": 20, "media": 50, "s": 6, "nivel": "0.95"}],
+  ["Dos medias", {"parametro": "dif_medias", "grupo1": {"n": 10, "media": "5", "s": "1"}, "grupo2": {"n": 12, "media": "6", "s": "1.2"}, "varianzas_iguales": true, "nivel": "0.95"}],
+  ["Dos proporciones", {"parametro": "dif_proporciones", "grupo1": {"n": 100, "exitos": 45}, "grupo2": {"n": 120, "exitos": 60}, "nivel": "0.95"}],
+  ["Cociente de dos varianzas", {"parametro": "cociente_varianzas", "grupo1": {"n": 10, "s2": "4.4"}, "grupo2": {"n": 13, "s2": "1.5"}, "nivel": "0.95"}],
+  ["Cuántos hacen falta, para una media", {"parametro": "tamano_media", "sigma": "5", "error": "1", "nivel": "0.95"}],
+  ["Cuántos hacen falta, para una proporción", {"parametro": "tamano_proporcion", "error": "0.03", "nivel": "0.95"}]
  ],
 "contraste": [
   ["Una media", {"tipo": "media", "n": 25, "media": 52, "s": 5, "mu0": 50}],
-  ["Una proporción", {"tipo": "proporcion", "n": 100, "exitos": 60, "p0": "0.5"}]
+  ["Una proporción", {"tipo": "proporcion", "n": 100, "exitos": 60, "p0": "0.5"}],
+    ["χ² de independencia", {"tipo": "independencia", "tabla": [[10, 20], [30, 40]]}],
+    ["χ² de ajuste", {"tipo": "bondad", "observadas": [18, 22, 20], "probabilidades": ["1/3", "1/3", "1/3"]}],
+  ["Una varianza", {"tipo": "varianza", "n": 20, "media": 50, "s": 6, "sigma2_0": 25}],
+  ["Dos medias, con los datos", {"tipo": "dif_medias", "grupo1": {"datos": ["5.1", "4.9", "5.6", "5.3"]}, "grupo2": {"datos": ["6.0", "5.8", "6.3", "5.7"]}, "varianzas_iguales": true, "alternativa": "distinta"}],
+  ["Dos medias, con los resúmenes (Welch)", {"tipo": "dif_medias", "grupo1": {"n": 10, "media": "5", "s": "1"}, "grupo2": {"n": 12, "media": "6", "s": "1.8"}, "varianzas_iguales": false, "alternativa": "distinta"}],
+  ["Antes y después (datos emparejados)", {"tipo": "pareadas", "antes": [120, 130, 125, 140], "despues": [115, 128, 120, 133], "alternativa": "distinta"}],
+  ["Dos varianzas", {"tipo": "dos_varianzas", "grupo1": {"n": 10, "s": "2.1"}, "grupo2": {"n": 13, "s": "1.2"}, "alternativa": "distinta"}],
+  ["Dos proporciones", {"tipo": "dif_proporciones", "grupo1": {"n": 100, "exitos": 45}, "grupo2": {"n": 120, "exitos": 60}, "alternativa": "distinta"}],
+  ["Varias medias (ANOVA)", {"tipo": "anova", "grupos": [[5, 6, 7], [8, 9, 7], [4, 5, 5]]}]
  ],
 "regresion": [
   ["Ejemplo", {"x": [1, 2, 3], "y": [2, 4, 5]}]
@@ -472,7 +605,10 @@
   ["Ejemplo", {"dist": "binomial", "parametros": {"n": 5, "p": "1/2"}, "suceso": "P(X=2)"}]
  ],
 "cola_mm1": [
-  ["Ejemplo", {"lambda": 1, "mu": 2, "clientes": 200}]
+  ["Un puesto", {"lambda": 1, "mu": 2}],
+  ["Varios puestos", {"lambda": 3, "mu": 2, "puestos": 2, "suceso": "P(N>2)"}],
+  ["Con sitio limitado", {"lambda": 3, "mu": 2, "puestos": 1, "sitio": 4}],
+  ["Al lado de una simulación", {"lambda": 1, "mu": 2, "clientes": 200}]
  ],
 "grandes_numeros": [
   ["Media de una muestra", {"ley": "bernoulli", "p": "1/2", "n": 20, "eps": "1/5", "muestras": 2000}],
@@ -521,6 +657,7 @@
   ["¿Son equivalentes?", {"calculo": "equivalencia", "f": "p -> q", "g": "no p o q"}],
   ["Negar un cuantificador", {"calculo": "cuantificador", "cuant": "forall", "var": "x", "matriz": "P(x)"}],
   ["Conjuntos", {"calculo": "conjuntos", "a": [1, 2, 3], "b": [3, 4], "op": "union"}],
+  ["Grupos que se solapan", {"calculo": "recuento", "grupos": "inglés; francés", "datos": "total = 30; inglés = 18; francés = 15; inglés y francés = 8", "pide": "ninguno"}],
   ["Conjunto potencia", {"calculo": "potencia", "n": 3}],
   ["Término del binomio", {"calculo": "binomio", "n": 5, "k": 2}],
   ["Vandermonde", {"calculo": "vandermonde", "r": 3, "s": 4, "n": 2}],
@@ -531,7 +668,15 @@
   ["Ruina del jugador", {"calculo": "ruina", "p": "1/2", "N": 10}],
   ["Sumatorio cerrado", {"calculo": "sumatorio", "tipo": "aritmetica", "n": 10, "a1": 1, "d": 2}],
   ["Mochila", {"calculo": "mochila", "pesos": [1, 3, 4, 5], "valores": [1, 4, 5, 7], "cap": 7}],
-  ["Cambio de monedas", {"calculo": "cambio", "cantidad": 63, "sistema": [1, 5, 10, 25]}]
+  ["Cambio de monedas", {"calculo": "cambio", "cantidad": 63, "sistema": [1, 5, 10, 25]}],
+  ["Progresión aritmética", {"calculo": "progresion", "tipo": "aritmetica", "a1": 2, "d": 3, "n": 10}],
+  ["Progresión geométrica por dos términos", {"calculo": "progresion", "tipo": "geometrica", "lugar": 2, "termino": 6, "lugar2": 5, "termino2": 162, "n": 8}],
+  ["Término general", {"calculo": "termino_general", "terminos": [2, 5, 10, 17, 26]}],
+  ["Fórmula de una recurrencia", {"calculo": "recurrencia_general", "coeficientes": [1, 1], "constante": 0, "iniciales": [0, 1], "desde": 0}],
+  ["Forma normal", {"calculo": "forma_normal", "formula": "p -> (q y r)", "forma": "conjuntiva"}],
+  ["Negar una fórmula", {"calculo": "negacion", "formula": "p -> q"}],
+  ["Negar «para todo x existe y»", {"calculo": "cuantificador", "cuantificadores": [["∀", "x"], ["∃", "y"]], "matriz": "x < y"}],
+  ["¿Es de equivalencia?", {"calculo": "relacion", "parejas": [[1, 1], [2, 2], [3, 3], [1, 2], [2, 1]], "conjunto": [1, 2, 3]}]
  ],
 "modular": [
   ["Inverso", {"calculo": "inverso", "a": 3, "n": 11}],
@@ -539,10 +684,16 @@
   ["Teorema chino del resto", {"calculo": "chino", "restos": [2, 3, 2], "modulos": [3, 5, 7]}],
   ["Potencia", {"calculo": "potencia", "a": 3, "e": 200, "n": 13}],
   ["Congruencia lineal", {"calculo": "congruencia", "a": 3, "b": 4, "n": 7}],
+  ["Cociente y resto", {"calculo": "division", "a": 100, "b": 7}],
   ["Función φ de Euler", {"calculo": "phi", "n": 36}],
   ["Orden", {"calculo": "orden", "a": 3, "n": 7}],
   ["Raíz primitiva", {"calculo": "raiz_primitiva", "n": 7}],
-  ["¿Es un cuerpo?", {"calculo": "cuerpo", "n": 7}]
+  ["¿Es un cuerpo?", {"calculo": "cuerpo", "n": 7}],
+  ["Cambio de base", {"calculo": "base", "n": 255, "desde": 10, "base": 2}],
+  ["Divisores", {"calculo": "divisores", "n": 36}],
+  ["Primos hasta", {"calculo": "primos", "n": 30}],
+  ["Ecuación con enteros", {"calculo": "diofantica", "a": 2, "b": 3, "c": 7}],
+  ["Cuentas en binario", {"calculo": "cuenta", "a": "1011", "signo": "+", "b": "110", "base": 2}]
  ],
 "codigos": [
   ["Cifrado César", {"calculo": "cesar", "texto": "HOLA", "k": 3}],
@@ -572,7 +723,8 @@
   ["Divergencia", {"calculo": "divergencia", "p": ["1/2", "1/2"], "q": ["1/4", "3/4"]}],
   ["Desigualdad de Kraft", {"calculo": "kraft", "longitudes": [2, 2, 2, 2]}],
   ["Capacidad de un canal", {"calculo": "capacidad", "tipo": "BSC", "param": "0.1"}],
-  ["Coste de una clave", {"calculo": "clave", "bits": 128, "tasa": "1e9"}]
+  ["Coste de una clave", {"calculo": "clave", "bits": 128, "tasa": "1e9"}],
+  ["Capacidad con ruido (Shannon)", {"calculo": "capacidad", "tipo": "hartley", "param": ["3000", "30"]}]
  ],
 "huffman": [
   ["Ejemplo", {"probabilidades": {"a": "1/2", "b": "1/4", "c": "1/4"}}]
@@ -583,14 +735,19 @@
   ["Camino más corto (Dijkstra)", {"calculo": "dijkstra", "origen": "A", "aristas": [["A", "B", 4], ["A", "C", 2], ["C", "B", 1], ["B", "D", 5]]}],
   ["Árbol mínimo (Kruskal)", {"calculo": "kruskal", "aristas": [["A", "B", 4], ["A", "C", 2], ["C", "B", 1], ["B", "D", 5]]}],
   ["Orden topológico", {"calculo": "topologico", "dirigido": true, "aristas": [["a", "b"], ["b", "c"], ["a", "c"]]}],
-  ["Componentes", {"calculo": "componentes", "aristas": [["a", "b"], ["c", "d"]]}]
+  ["Componentes", {"calculo": "componentes", "aristas": [["a", "b"], ["c", "d"]]}],
+  ["Camino de un punto a otro", {"calculo": "dijkstra", "origen": "A", "destino": "D", "aristas": [["A", "B", 1], ["B", "C", 2], ["C", "D", 3], ["A", "D", 10]]}],
+  ["¿Es euleriano?", {"calculo": "euler", "aristas": [["a", "b"], ["b", "c"], ["c", "a"]]}],
+  ["¿Es bipartito?", {"calculo": "bipartito", "aristas": [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"]]}],
+  ["Grados", {"calculo": "grados", "aristas": [["a", "b"], ["b", "c"], ["c", "a"], ["c", "d"]]}]
  ],
 "demuestra": [
   ["Punto fijo", {"calculo": "punto_fijo", "expr": "x/2"}],
   ["Inducción", {"calculo": "induccion", "igualdad": "n*(n+1)/2 = n*(n+1)/2", "var": "n", "base": 1, "termino": "n"}],
   ["Desigualdad", {"calculo": "desigualdad", "f": "exp(x)", "g": "1+x", "a": 0, "b": 1}],
   ["¿Es un subespacio?", {"calculo": "subespacio", "conds": ["x+y"], "vars": ["x", "y"]}],
-  ["Subespacio invariante", {"calculo": "invariante", "matriz": [[0, 1, 1], [1, 0, 1], [1, 1, 2]], "F": [[1, 1, 0], [0, 0, 1]]}]
+  ["Subespacio invariante", {"calculo": "invariante", "matriz": [[0, 1, 1], [1, 0, 1], [1, 1, 2]], "F": [[1, 1, 0], [0, 0, 1]]}],
+  ["Suma por inducción", {"calculo": "induccion", "igualdad": "n^2", "var": "n", "base": 1, "termino": "2*n-1"}]
  ],
 "gestion_proyectos": [
   ["Ejemplo", {"calculo": "cpm", "actividades": [{"id": "A", "duracion": 2}]}]
@@ -652,7 +809,9 @@
   ["Opción por Montecarlo", {"calculo": "montecarlo", "S0": 100, "K": 100, "r": "0.05", "sigma": "0.2", "T": 1, "N": 2000}],
   ["Cartera de Markowitz", {"calculo": "markowitz", "mu": ["0.10", "0.20"], "Sigma": [[0.04, 0.01], [0.01, 0.09]]}],
   ["Frontera eficiente", {"calculo": "frontera", "mu": ["0.10", "0.20"], "Sigma": [[0.04, 0.01], [0.01, 0.09]], "puntos": 9}],
-  ["Sharpe y VaR", {"calculo": "sharpe_var", "mu": 0.1, "var": 0.04, "rf": 0.02, "alpha": "0.05"}]
+  ["Sharpe y VaR", {"calculo": "sharpe_var", "mu": 0.1, "var": 0.04, "rf": 0.02, "alpha": "0.05"}],
+  ["TAE de un nominal", {"calculo": "tae", "r": "0.06", "m": 12}],
+  ["Hipoteca (cuota mensual)", {"calculo": "anualidad", "A": 150000, "r": "0.03", "n": 30, "m": 12}]
  ],
 "ml_avanzado": [
   ["Ejemplo", {"calculo": "vae", "mu": [0.0], "logvar": [0.0], "x": [1.0], "x_rec": [1.0]}]

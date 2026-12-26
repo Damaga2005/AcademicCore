@@ -16,7 +16,6 @@ import math
 import pytest
 
 from _ml_eval import calc, ev, evr
-from academic_core.domain.circuits.circuits import magneticos as MG
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 CATALOGO = {k: ("formula/sistema impreso", "PARCIAL: la prueba escribe la formula, el sistema o la EDO de la solucion") for k in (
@@ -103,7 +102,7 @@ def test_a10_pico_del_filtro_y_umbral_de_q_parcial():
         assert evr(f"1+{q0}^2") == pytest.approx(1 + q0 ** 2)                                  # |Hi(j w0)|^2 = 1 + Q0^2
     def pico(q0):
         r = calc("extremos_absolutos", {"expr": f"(w^2+{q0}^2)/(({q0}-{q0}*w^2)^2+w^2)", "var": "w", "a": "0", "b": "10"}, ("verificado",))
-        return float(ev(r.exacto.split("máximo absoluto ")[1].split(" en x")[0]).real) if "≈" in r.exacto else mx.valor_real(mx.parse(r.exacto.split("máximo absoluto ")[1].split(" en x")[0].replace("·", "*")), {})
+        return float(ev(r.exacto.split("máximo absoluto ")[1].split(" en w")[0]).real) if "≈" in r.exacto else mx.valor_real(mx.parse(r.exacto.split("máximo absoluto ")[1].split(" en w")[0].replace("·", "*")), {})
     assert evr("sqrt(4/3)") == pytest.approx(2 / math.sqrt(3), rel=1e-9)
     assert pico(0.5) == pytest.approx(4 / 3, rel=1e-9)                                         # Q0 = 1/2: |H|max = 2/sqrt3 = 1,155 (1,25 dB), no 1
     assert pico(0.92) < 2.0 < pico(0.93)                                                       # |H|max < sqrt2 justo cuando Q0 < 0,92 (impreso)

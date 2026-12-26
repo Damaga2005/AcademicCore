@@ -1,6 +1,6 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Circuitos Electrónicos (CIRCUITS_LAB)
 
-> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-23), punto UI-12:** once pantallas, de Resolver a Calculadoras. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); el estado general, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). Que haya pantalla no certifica nada de este laboratorio.
+> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-26), punto UI-12:** once pantallas, de Resolver a Calculadoras. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); lo hecho, a medias y pendiente, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md), § 5. Que haya pantalla no certifica nada de este laboratorio.
 
 > **Estado (revisado el 2026-12-16 contra §21.2.2, `COVERAGE_CATALOG.md` §4 y los gates; sin ejecutar suite ni CI en esta revisión):**
 > CI-0 completa (6/6), CI-1 hecha, CI-2 cerrada, CI-3 cerrada, CI-5 cerrada (`.param` reexportado el 2026-11-03),

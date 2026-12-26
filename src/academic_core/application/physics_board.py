@@ -96,6 +96,8 @@ def num(v: float) -> str:
 
 def metres(m: float) -> str:
     """Una longitud en la unidad que se lee mejor."""
+    if not m:
+        return "0 m"
     for size, unit in ((1e3, "km"), (1.0, "m"), (1e-2, "cm"), (1e-3, "mm"), (1e-6, "µm")):
         if abs(m) >= size:
             return f"{num(m / size)} {unit}"

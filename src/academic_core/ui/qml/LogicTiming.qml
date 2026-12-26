@@ -71,7 +71,7 @@ Column {
             Layout.fillWidth: true; Layout.preferredWidth: 6; Layout.alignment: Qt.AlignTop
             readonly property real inside: width - 2 * Theme.card_x
             Head { width: from.inside; text: "El circuito" }
-            Flow { width: from.inside; spacing: 6; Repeater { model: root.a.examples; AcButton { required property string modelData; required property int index; objectName: "timingTry:" + index; small: true; kind: index === root.a.example ? "primary" : "normal"; text: modelData; onClicked: logictimes.example(index) } } }
+            Flow { width: from.inside; spacing: 6; Repeater { model: root.a.examples; AcButton { required property string modelData; required property int index; objectName: "timingTry:" + index; small: true; width: Math.min(implicitWidth, from.inside); kind: index === root.a.example ? "primary" : "normal"; text: modelData; onClicked: logictimes.example(index) } } }
             Flow {
                 width: from.inside
                 spacing: 8
@@ -82,7 +82,7 @@ Column {
             WarnNote { objectName: "timingWrong"; visible: root.a.wrong !== ""; width: from.inside; text: root.a.wrong }
             Rectangle { width: from.inside; height: 1; color: Theme.hairline }
             Parts { visible: !root.a.raw; width: from.inside; part: "regs"; label: "Registros"; add: "+ Registro"; heads: ["Nombre", "Le llega", "t_cq mín.", "t_cq máx.", "Setup", "Hold", "Desfase"]; rows: root.a.regs; second: 84 }
-            AcCheckBox { objectName: "timingAlike"; visible: !root.a.raw; text: "Todos los registros con los mismos tiempos"; checked: root.a.alike; onClicked: logictimes.alike(checked) }
+            AcCheckBox { objectName: "timingAlike"; visible: !root.a.raw; width: Math.min(implicitWidth, from.inside); text: from.inside < 360 ? "Todos con los mismos" : "Todos los registros con los mismos tiempos"; checked: root.a.alike; onClicked: logictimes.alike(checked) }
             Parts { visible: !root.a.raw; width: from.inside; part: "logic"; label: "Lógica"; add: "+ Bloque"; heads: ["Nombre", "Le llega", "Mín.", "Máx."]; hints: ["Nombre", "Le llega", "retardo mínimo", "retardo máximo"]; rows: root.a.logic }
             Parts { visible: !root.a.raw; width: from.inside; part: "outs"; label: "Salidas"; add: "+ Salida"; heads: ["Nombre", "Sale de"]; rows: root.a.outs }
             Words { visible: !root.a.raw; width: from.inside; font.pixelSize: 12; text: (root.a.inputs !== "" ? "Entradas: " + root.a.inputs + ". " : "") + "En «Le llega», los nombres separados por espacios. Uno que no sea una pieza es una entrada. El desfase es lo que se retrasa el reloj de ese registro." }
@@ -134,17 +134,18 @@ Column {
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
         SimKpis { objectName: "timingFacts"; width: board.inside; rows: root.v.facts ?? [] }
+        NoteButton { source: "logictimes" }
         WarnNote { objectName: "timingLate"; visible: (root.v.late ?? "") !== ""; width: board.inside; text: root.v.late ?? "" }
         WarnNote { objectName: "timingBroken"; visible: (root.v.broken ?? "") !== ""; width: board.inside; text: root.v.broken ?? "" }
         AcButton { objectName: "timingRepair"; visible: (root.v.broken ?? "") !== ""; small: true; kind: "primary"; text: "Poner los retardos que faltan"; onClicked: logictimes.repair() }
         Words { objectName: "timingFixed"; visible: text !== ""; width: board.inside; color: Theme.success_ink; text: root.v.fixed ?? "" }
-        AcSegmented { objectName: "timingSection"; small: true; controlled: true; model: root.a.sections.map(s => s.text); currentIndex: root.a.sections.findIndex(s => s.id === root.a.section); onPicked: i => logictimes.section(root.a.sections[i].id) }
+        PickStrip { width: board.inside; bar.objectName: "timingSection"; bar.small: true; rows: root.a.sections; now: root.a.section; onChosen: id => logictimes.section(id) }
         Column {
             visible: root.a.section === "paths"
             width: board.inside
             spacing: 12
             Words { visible: root.v.none ?? false; text: "Ningún registro alimenta a otro: no hay camino que limite el reloj." }
-            AcSegmented { objectName: "timingWhat"; visible: !(root.v.none ?? false); small: true; controlled: true; model: ["Setup: llega a tiempo", "Hold: no llega antes"]; currentIndex: root.a.what === "hold" ? 1 : 0; onPicked: i => logictimes.watch(["setup", "hold"][i]) }
+            AcSegmented { objectName: "timingWhat"; visible: !(root.v.none ?? false); small: true; controlled: true; model: board.inside < 300 ? ["Setup", "Hold"] : ["Setup: llega a tiempo", "Hold: no llega antes"]; currentIndex: root.a.what === "hold" ? 1 : 0; onPicked: i => logictimes.watch(["setup", "hold"][i]) }
             PickTable { objectName: "timingPaths"; visible: rows.length > 0; width: parent.width; heads: root.v.heads ?? []; shares: [12, 16, 10, 8]; least: 84; rows: root.v.rows ?? []; now: root.v.row ?? -1; onChosen: i => logictimes.pick(i) }
             MonoText { objectName: "timingSteps"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: root.v.good ? Theme.ink : Theme.error_ink; text: root.v.steps ?? "" }
             EdgeItem {

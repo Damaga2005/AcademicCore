@@ -49,6 +49,7 @@ GridLayout {
                 background: Rectangle { radius: 10; color: line.modelData.on ? Theme.accent_soft : line.hovered ? Theme.ground : Theme.card; border.width: line.visualFocus ? 2 : 1; border.color: line.modelData.on || line.visualFocus ? Theme.accent : Theme.hairline }
             }
         }
+        NoteButton { visible: bench.answers.some(x => !x.hidden && x.error === ""); source: "bench" }
         Small { visible: bench.answers.some(x => x.checked); color: Theme.tertiary; text: "«Comprobado»: el motor lo ha calculado por dos caminos y cuadran KCL, KVL y potencias." }
     }
     Column {
@@ -67,10 +68,10 @@ GridLayout {
             Rectangle {
                 visible: root.a.notes.length > 0
                 width: parent.width
-                height: notes.implicitHeight + 14
+                height: remarks.implicitHeight + 14
                 radius: 8
                 color: Theme.warning_bg
-                Column { id: notes; x: 10; y: 7; width: parent.width - 20; spacing: 4; Repeater { model: root.a.notes; Small { required property string modelData; objectName: "answerNote"; color: Theme.warning_ink; text: "ⓘ " + modelData } } }
+                Column { id: remarks; x: 10; y: 7; width: parent.width - 20; spacing: 4; Repeater { model: root.a.notes; Small { required property string modelData; objectName: "answerNote"; color: Theme.warning_ink; text: "ⓘ " + modelData } } }
             }
             AcText { objectName: "answerError"; visible: root.a.error !== ""; width: parent.width; wrapMode: Text.WordWrap; text: "⚠ " + root.a.error; color: Theme.error_ink; font.pixelSize: 13 }
             Column {

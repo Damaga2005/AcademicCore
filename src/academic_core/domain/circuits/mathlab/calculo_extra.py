@@ -526,8 +526,11 @@ def cuadratura(f, var, a: expresiones_ast.Expr, b: expresiones_ast.Expr, n: int,
     for _ in range(k):
         deriv = _d(deriv, var)
     try:
-        r = estudio_extremos_soluciones.extremos_absolutos(deriv, var, a, b)
-        M = max(abs(_v(r.maximo[0])), abs(_v(r.minimo[0])))
+        if var in mvexpr_walk.variables(deriv):
+            r = estudio_extremos_soluciones.extremos_absolutos(deriv, var, a, b)
+            M = max(abs(_v(r.maximo[0])), abs(_v(r.minimo[0])))
+        else:                                               # x²: la segunda derivada es siempre 2
+            M = abs(_v(deriv))
         cota = (xb - xa) * h ** orden * M / fac
         nota = f"cota a priori (b − a)·h^{orden}·M/{fac} con M = máx |f^({k})| = {M:.6g}"
     except Exception:  # noqa: BLE001
@@ -586,7 +589,7 @@ class Aplicacion:
 
     def texto(self) -> str:
         valor = (f"{mvexpr_presentacion.text(self.exacto)} ≈ {self.aproximado:.10g}" if self.exacto is not None
-                 else f"≈ {self.aproximado:.10g} (sin primitiva elemental)")
+                 else f"≈ {self.aproximado:.10g} (sin una primitiva que se haya encontrado)")
         return f"{self.tipo}: {self.planteamiento} = {valor}"
 
 
@@ -603,7 +606,7 @@ def _definida(f: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: exp
             v = _v(f, {var: x + paso if x <= (xa + xb) / 2 else x - paso})
         return v or 0.0
 
-    numerico = _simpson(seguro, xa, xb, 4000)
+    numerico = _numerica(f, var, seguro, xa, xb)
     try:
         r = ML.calcular(ML.Peticion("integrar", {"integrando": f, "var": var,
                                                  "desde": mvexpr_presentacion.text(a), "hasta": mvexpr_presentacion.text(b)}))
@@ -624,6 +627,45 @@ def _definida(f: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: exp
     return None, numerico
 
 
+def _numerica(f: expresiones_ast.Expr, var: str, seguro, xa: float, xb: float) -> float:
+    """Simpson, salvo si la doble exponencial se pone de acuerdo consigo misma: con una tangente vertical en un borde (√(4 − x²), el arco de media circunferencia) Simpson se equivoca de lejos."""
+    from academic_core.domain.circuits.mathlab import probabilidad_especiales
+
+    simpson = _simpson(seguro, xa, xb, 4000)
+    try:
+        u, v = (probabilidad_especiales.tanh_sinh(lambda x: _v(f, {var: x}) or 0.0, xa, xb, n) for n in (6, 7))
+    except (OverflowError, ValueError, ZeroDivisionError):
+        return simpson
+    return v if math.isfinite(v) and abs(u - v) < 1e-7 * max(1.0, abs(v)) and abs(u - v) < abs(simpson - v) else simpson
+
+
+def _sin_raiz(d: expresiones_ast.Expr, var: str, xa: float, xb: float) -> expresiones_ast.Expr | None:
+    """√(1 + (p/q)²) = √(p² + q²)/|q|, cuando p² + q² se queda en un número: tan x, x/√(4 − x²)…"""
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    A_, dos = expresiones_ast, expresiones_ast.Num(Fraction(2))
+    while isinstance(d, A_.Neg):
+        d = d.arg
+    if not isinstance(d, A_.Div):
+        return None
+    p, q = d.left, d.right
+    suma: A_.Expr = A_.Add(A_.Pow(p, dos), A_.Pow(q, dos))
+    suma = valores_exactos.en_corto(suma)
+    if mvexpr_walk.variables(suma):
+        return None
+    signos = {(_v(q, {var: xa + (xb - xa) * k / 41}) or 0) > 0 for k in range(1, 41)}
+    if len(signos) != 1:
+        return None
+    e = limites_pliega_tasas._limpio(A_.Div(A_.Root(2, suma), q if signos == {True} else A_.Neg(q)))
+    entero = A_.Root(2, A_.Add(A_.Num(Fraction(1)), A_.Pow(d, dos)))
+    for k in range(1, 12):
+        x = xa + (xb - xa) * k / 12
+        u, v = _v(e, {var: x}), _v(entero, {var: x})
+        if u is None or v is None or abs(u - v) > 1e-9 * max(1.0, abs(v)):
+            return None
+    return e
+
+
 def area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr,
                trace: Trace | None = None) -> Aplicacion:
     """∫ₐᵇ |f − g|: cut at the crossings, each piece with its sign."""
@@ -632,7 +674,8 @@ def area_entre(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a: ex
     trace = trace if trace is not None else Trace()
     h = limites_pliega_tasas._limpio(expresiones_ast.Sub(f, g))
     xa, xb = _v(a), _v(b)
-    cortes = [r for r in RZ.ceros(h, var, (xa, xb)).raices if xa < r.x < xb]
+    junto = 1e-9 * max(1.0, abs(xa), abs(xb))               # un extremo que ya es un corte no abre un tramo de anchura cero
+    cortes = [r for r in RZ.ceros(h, var, (xa, xb)).raices if xa + junto < r.x < xb - junto]
     bordes = [a] + [r.valor if r.exacta else expresiones_ast.Num(Fraction(r.x)) for r in cortes] + [b]
     total: expresiones_ast.Expr = expresiones_ast.Num(Fraction(0))
     exacto, aprox, partes = True, 0.0, []
@@ -670,6 +713,48 @@ def volumen_revolucion(f: expresiones_ast.Expr, var: str, a: expresiones_ast.Exp
     return Aplicacion("volumen", plan, e, n)
 
 
+def valor_medio(f: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr,
+                trace: Trace | None = None) -> Aplicacion:
+    """La altura del rectángulo que tiene la misma área que f entre a y b."""
+    trace = trace if trace is not None else Trace()
+    largo = limites_pliega_tasas._limpio(expresiones_ast.Sub(b, a))
+    if not (_v(largo) or 0) > 0:
+        raise _error("BAD_INPUT", "hace falta a < b")
+    plan = f"1/{mvexpr_presentacion.text(largo) if isinstance(largo, expresiones_ast.Num) and largo.value.denominator == 1 else f'({mvexpr_presentacion.text(largo)})'}·∫_{mvexpr_presentacion.text(a)}^{mvexpr_presentacion.text(b)} ({mvexpr_presentacion.text(f)}) d{var}"
+    trace.regla("valor_medio.formula", plan, why="la integral entre la longitud del intervalo: la altura del rectángulo con la misma área")
+    e, n = _definida(limites_pliega_tasas._limpio(expresiones_ast.Div(f, largo)), var, a, b)
+    return Aplicacion("valor medio", plan, e, n)
+
+
+def centroide(f: expresiones_ast.Expr, g: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr,
+              trace: Trace) -> tuple[Aplicacion, Aplicacion, Aplicacion]:
+    """(área, x̄, ȳ) de la placa entre g y f, con f por encima de g."""
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    A_, M = expresiones_ast, limites_pliega_tasas._limpio
+    xa, xb = _v(a), _v(b)
+    if xa is None or xb is None or xa >= xb:
+        raise _error("BAD_INPUT", "hace falta a < b")
+    for k in range(1, 200):
+        x = xa + (xb - xa) * k / 200
+        u, v = _v(f, {var: x}), _v(g, {var: x})
+        if u is None or v is None or u < v - 1e-9:
+            raise _error("BAD_INPUT", "la curva f tiene que quedar por encima de la otra en todo el intervalo")
+    h = M(A_.Sub(f, g))
+    piezas = [h, M(A_.Mul(A_.Sym(var), h)), M(A_.Div(A_.Sub(A_.Pow(f, A_.Num(Fraction(2))), A_.Pow(g, A_.Num(Fraction(2)))), A_.Num(Fraction(2))))]
+    (area, na), (mx, nx), (my, ny) = (_definida(p, var, a, b) for p in piezas)
+    if na <= 0:
+        raise _error("BAD_INPUT", "el área es 0")
+    limites = f"∫_{mvexpr_presentacion.text(a)}^{mvexpr_presentacion.text(b)}"
+    for nombre, p in zip(("Área", "Momento en x", "Momento en y"), piezas, strict=True):
+        trace.regla("centroide.integral", f"{nombre} = {limites} {mvexpr_presentacion.pretty(p)} d{var}", why="el centro es la media de las posiciones, contando cada trozo por su área" if nombre != "Área" else "la suma de las franjas verticales")
+
+    def media(m, n, que: str) -> Aplicacion:
+        e = None if m is None or area is None else valores_exactos.en_corto(M(A_.Div(m, area)))
+        return Aplicacion(que, "", e, n / na)
+    return Aplicacion("área", "", area, na), media(mx, nx, "x"), media(my, ny, "y")
+
+
 def longitud_arco(f: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b: expresiones_ast.Expr,
                   trace: Trace | None = None) -> Aplicacion:
     trace = trace if trace is not None else Trace()
@@ -677,5 +762,9 @@ def longitud_arco(f: expresiones_ast.Expr, var: str, a: expresiones_ast.Expr, b:
     integrando = limites_pliega_tasas._limpio(expresiones_ast.Root(2, expresiones_ast.Add(expresiones_ast.Num(Fraction(1)), expresiones_ast.Pow(d, expresiones_ast.Num(Fraction(2))))))
     plan = f"∫_{mvexpr_presentacion.text(a)}^{mvexpr_presentacion.text(b)} √(1 + ({mvexpr_presentacion.text(d)})²) d{var}"
     trace.regla("arco.formula", plan, why="L = ∫ √(1 + f′²): longitud de la poligonal en el límite")
+    xa, xb = _v(a), _v(b)
+    if xa is not None and xb is not None and (corto := _sin_raiz(d, var, xa, xb)) is not None:
+        integrando = corto
+        trace.regla("arco.sin_raiz", f"√(1 + f′²) = {mvexpr_presentacion.pretty(corto)}", why="1 + (p/q)² = (p² + q²)/q², y arriba queda un número")
     e, n = _definida(integrando, var, a, b)
     return Aplicacion("longitud de arco", plan, e, n)

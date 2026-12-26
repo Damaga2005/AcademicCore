@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import pytest
+
 from academic_core.domain.circuits.circuit import Component
 from academic_core.domain.circuits.circuits import calculadoras as C
 from academic_core.domain.circuits.circuits.etapas import calc_bjt_modelos
@@ -141,3 +143,27 @@ def test_calculadoras_nuevas_registradas_y_buscables():
     assert any(c.id == "CI-CALC-limites-soa" for c in C.busca("SOA"))
     assert any(c.id == "CI-CALC-regiones-fet" for c in C.busca("JFET"))
     assert any(c.id == "CI-CALC-trazabilidad-metrologica" for c in C.busca("trazabilidad"))
+
+
+@pytest.mark.parametrize("filtro, kd, ko, n, t1, t2", [
+    ("atraso_adelanto", "0.4", "1e5", "10", "1 ms", "0.05 ms"), ("atraso_adelanto", "1", "2e4", "1", "2 ms", "0.5 ms"),
+    ("pi", "0.4", "1e6", "100", "0.1 ms", "0.2 ms")])
+def test_pll_ancho_de_banda_por_el_lazo_abierto(filtro, kd, ko, n, t1, t2):
+    """El atraso-adelanto salía con el numerador del PI: 511,5 Hz donde son 454,7."""
+    import math
+
+    from academic_core.domain.circuits.circuits.pll_sintesis import calc_pll_sintesis
+    r = calc_pll_sintesis(kd=kd, ko=ko, n_div=n, filtro=filtro, tau1=t1, tau2=t2)
+    kv = float(kd) * float(ko) / float(n)
+    a, b = (float(x.split()[0]) * 1e-3 for x in (t1, t2))
+
+    def h(w):
+        s = 1j * w
+        g = kv * (1 + b * s) / (s * s * a if filtro == "pi" else s * (1 + (a + b) * s))
+        return abs(g / (1 + g)) ** 2
+
+    lo, hi = 1.0, 1e7
+    for _ in range(200):
+        mid = math.sqrt(lo * hi)
+        lo, hi = (mid, hi) if h(mid) > 0.5 else (lo, mid)
+    assert float(r.valor["bw_3db_rad"]) == pytest.approx(lo, rel=1e-9) and r.sello.veredicto == "verificado"

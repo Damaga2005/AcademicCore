@@ -9,10 +9,16 @@ Incluye: Operaciones registradas en el contrato: lineal, matriz, teorema_lineal.
 
 from __future__ import annotations
 
+import re
+from decimal import Decimal
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import calculadoras_matrices_letras
 from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import matrices_con_letras as ML
+from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _con_letras,
@@ -24,7 +30,9 @@ from academic_core.domain.circuits.mathlab.calculadoras_multivariable import _al
 from academic_core.domain.circuits.mathlab.calculadoras_vectores_matrices import (
     _matrices_ops,
 )
+from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import UnsupportedError, ValidationError
 
 
 def _det_simbolico(M: list[list[mx.Expr]]) -> mx.Expr:
@@ -94,9 +102,32 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
                 menor = [fila[:j] + fila[j + 1:] for k, fila in enumerate(M) if k != i]
                 c = _det_simbolico(menor) if menor else mx.Num(Fraction(1))
                 adj[j][i] = c if (i + j) % 2 == 0 else mx.Neg(c)
-        avisos.append(f"válido donde det = {mx.pretty(det)} ≠ 0")
+        if mx.variables(det):
+            avisos.append(f"válido donde det = {mx.pretty(det)} ≠ 0")
+
+        def sobre_det(x: mx.Expr) -> mx.Expr:               # b/(bc − ad) se dice −b/(ad − bc): todas con el determinante debajo
+            signo, q = (-1, x.arg) if isinstance(x, mx.Neg) else (1, x)
+            if not isinstance(q, mx.Div) or not mx.variables(det):
+                return x
+            try:
+                arriba = q.left
+                if isinstance(arriba, mx.Neg):
+                    signo, arriba = -signo, arriba.arg
+                abajo, d = P.as_poly(q.right), P.as_poly(det)
+                if not P.add(abajo, d, 1):
+                    signo = -signo
+                elif P.add(abajo, d, -1):
+                    return x
+                debajo = det
+                if mx.pretty(det).startswith("-") and not mx.pretty(sube := P.ordenado(d, ascendente=True)).startswith("-"):
+                    debajo = sube                            # 1 − a² y no −a² + 1
+                return mx.Div(arriba, debajo) if signo > 0 else mx.Neg(mx.Div(arriba, debajo))
+            except Exception:  # noqa: BLE001
+                return x
         if calculo == "inversa":
-            inv = [[normal(mx.Div(adj[i][j], det)) for j in range(n)] for i in range(n)]
+            inv = [[sobre_det(presentable(normal(mx.Div(adj[i][j], det)))) for j in range(n)] for i in range(n)]
+            if not ML.comprueba_producto([M, inv], [[mx.Num(Fraction(int(i == j))) for j in range(n)] for i in range(n)]):
+                return _finalizar(peticion, trace, "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in inv) + "]", aproximado=None, sello=V.Seal(V.DISCREPANT, "A·A⁻¹ con números en las letras", ""))
             texto = "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in inv) + "]"
         else:
             b = [_expr(str(v)) for v in e.get("b") or []]
@@ -107,9 +138,13 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
                 suma: mx.Expr = mx.Num(Fraction(0))
                 for k in range(n):
                     suma = mx.Add(suma, mx.Mul(adj[i][k], b[k]))
-                xs.append(normal(mx.Div(suma, det)))
+                xs.append(presentable(normal(mx.Div(suma, det))))
+            if not ML.comprueba_producto([M, [[x] for x in xs]], [[x] for x in b]):
+                return _finalizar(peticion, trace, "x = (" + ", ".join(mx.pretty(x) for x in xs) + ")", aproximado=None, sello=V.Seal(V.DISCREPANT, "poniendo la solución en el sistema, con números en las letras", ""))
+            trace.verificacion("lineal.en_el_sistema", "la solución, puesta en el sistema con números en las letras, lo cumple")
             texto = "x = (" + ", ".join(mx.pretty(x) for x in xs) + ")"
-        trace.aviso("lineal.condicion", avisos[0])
+        if avisos:
+            trace.aviso("lineal.condicion", avisos[0])
     else:
         raise C.error("BAD_INPUT", "con parámetros: determinante, inversa o sistema")
     # segundo camino: valores racionales al azar y eliminación exacta en ℚ
@@ -146,6 +181,8 @@ def _lineal_simbolico(peticion: C.Peticion, e: dict) -> C.Resultado:
     sello = V.Seal(V.VERIFIED if comprobados >= 5 else V.NUMERIC_ONLY,
                    "eliminación exacta en ℚ en valores racionales de los parámetros",
                    f"{comprobados} sustituciones coinciden exactamente")
+    if comprobados < 5 and calculo != "determinante":       # con senos y cosenos no hay racionales, pero el producto ya se ha comprobado arriba
+        sello = V.Seal(V.VERIFIED, "A·A⁻¹ = I con números en las letras" if calculo == "inversa" else "la solución, puesta en el sistema con números en las letras", "")
     return _finalizar(peticion, trace, texto, aproximado=None, sello=sello,
                       avisos=tuple(avisos))
 
@@ -166,6 +203,173 @@ def _todo_racional(datos) -> bool:
         except (ValueError, ZeroDivisionError):
             return False
     return False
+
+
+def _con_formula(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
+    """``{"calculo": "potencia", "matriz": …, "k": "n"}`` y ``{"calculo": "cholesky", "matriz": …}``."""
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+    from academic_core.domain.circuits.mathlab import matriz_potencia_cholesky
+
+    if not e.get("matriz"):
+        raise C.error("BAD_INPUT", "falta la «matriz»")
+    A = L.matriz(e["matriz"], L.Racionales())
+    if any(len(f) != len(A) for f in A):
+        raise C.error("BAD_INPUT", "la matriz tiene que ser cuadrada")
+    trace = Trace()
+
+    def escrita(M) -> str:
+        return "[" + "; ".join(", ".join(mvexpr_presentacion.pretty(x) for x in f) for f in M) + "]"
+    if calculo == "cholesky":
+        trace.metodo("lineal.cholesky", "Se busca una matriz triangular L con L·Lᵀ = A, columna a columna", why="una matriz simétrica y definida positiva tiene una, y solo una con la diagonal positiva")
+        return _finalizar(peticion, trace, {"L": escrita(matriz_potencia_cholesky.cholesky(A, trace))}, aproximado=None, sello=V.Seal(V.VERIFIED, "L·Lᵀ = A", "cuenta exacta, con raíces"))
+    letra = str(e.get("k", e.get("n"))).strip()
+    trace.metodo("lineal.potencia_n", "Los autovalores dicen qué forma tiene cada casilla", why="si A = P·D·P⁻¹, entonces Aⁿ = P·Dⁿ·P⁻¹, y en Dⁿ solo hay potencias de los autovalores")
+    M, desde = matriz_potencia_cholesky.enesima(A, trace, letra)
+    return _finalizar(peticion, trace, {f"A^{letra}": escrita(M)}, aproximado=None, sello=V.Seal(V.VERIFIED, "contra las primeras potencias, multiplicadas", "coinciden todas las casillas"),
+                      avisos=(f"vale desde {letra} = {desde}",) if desde else ())
+
+
+def _con_raices(e: dict, calculo: str, trace: Trace) -> dict[str, str] | None:
+    """Q·R y P·D·Pᵀ sin decimales; None si la matriz lleva algo que no son fracciones o no se puede así."""
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+    from academic_core.domain.circuits.mathlab import matriz_ortogonal_exacta
+    from academic_core.errors import UnsupportedError
+
+    M = next((e[k] for k in ("matriz", "A", "matriz_a") if e.get(k)), None)
+    paso = Trace(trace.level)
+    try:
+        hecho = getattr(matriz_ortogonal_exacta, calculo)(L.matriz(M, L.Racionales()), paso)
+    except (ValidationError, UnsupportedError, TypeError, ValueError):
+        return None
+    trace.extend(paso)
+    return hecho
+
+
+def _propiedades(peticion: C.Peticion, e: dict) -> C.Resultado:
+    """``{"calculo": "propiedades", "matriz": [[0, 1], [1, 0]]}``: si es simétrica, ortogonal, definida positiva…"""
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+    from academic_core.domain.circuits.mathlab import propiedades_matriz
+
+    if not e.get("matriz"):
+        raise C.error("BAD_INPUT", "falta la «matriz»")
+    A = L.matriz(e["matriz"], L.Racionales())
+    if any(len(f) != len(A) for f in A):
+        raise C.error("BAD_INPUT", "la matriz tiene que ser cuadrada")
+    pide = str(e.get("pide") or "")
+    if pide and pide not in propiedades_matriz.PIDE:
+        raise C.error("BAD_INPUT", f"«pide» puede ser {', '.join(propiedades_matriz.PIDE)}")
+    trace = Trace()
+    trace.metodo("lineal.propiedades", "Se compara la matriz con su traspuesta, su producto con ella y su cuadrado",
+                 why="simétrica es Aᵀ = A; ortogonal, Aᵀ·A = I; idempotente, A² = A. Si es simétrica, los signos de sus autovalores dicen si es definida")
+    return _finalizar(peticion, trace, propiedades_matriz.propiedades(A, pide), aproximado=None, sello=V.Seal(V.VERIFIED, "comparando elemento a elemento", "cuenta exacta, con fracciones"))
+
+
+def _diez_cifras(x: Decimal) -> str:
+    m, _, k = f"{x:.9e}".partition("e") if not -5 <= x.adjusted() <= 9 else (f"{x:.10g}", "", "")
+    m = m.rstrip("0").rstrip(".") if "." in m else m
+    return (m + (f"·10^{int(k)}" if k else "")).replace(".", ",").replace("-", "−")
+
+
+def _medidas(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
+    """``{"calculo": "exponencial", "matriz": [[0, 1], [-1, 0]], "t": "t"}`` (sin t, e^A), ``norma`` y ``condicion``."""
+    from academic_core.domain.circuits.mathlab import exponencial_matriz
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+
+    if not e.get("matriz"):
+        raise C.error("BAD_INPUT", "falta la «matriz»")
+    A, trace = L.matriz(e["matriz"], L.Racionales()), Trace()
+    if calculo == "exponencial":
+        t = str(e.get("t") or "1").strip()
+        letra = bool(re.fullmatch(r"[A-Za-z]", t)) and t not in "ei"
+        try:
+            valor = expresiones_ast.Sym(t) if letra else expresiones_ast.Num(Fraction(t.replace(",", ".")))
+        except (ValueError, ZeroDivisionError):
+            raise C.error("BAD_INPUT", f"«{t}» tiene que ser una letra o un número") from None
+        trace.metodo("lineal.exponencial", "Se parte la matriz en un trozo por cada autovalor", why="en cada trozo la exponencial es la de un número, por un polinomio si el autovalor se repite")
+        try:
+            filas = exponencial_matriz.exponencial(A, valor, trace)
+        except UnsupportedError:
+            if letra:
+                raise
+            numeros = exponencial_matriz.con_decimales(A, valor.value, trace)
+            grande = max(abs(x) for f in numeros for x in f)
+            texto = "[" + "; ".join(" ".join("0" if abs(x) < grande * Decimal("1e-14") else _diez_cifras(x) for x in f) for f in numeros) + "]"
+            return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(V.NUMERIC_ONLY, "sumando la serie de dos maneras", "sin forma exacta sencilla: con diez cifras"))
+        texto = "[" + "; ".join(", ".join(mx.pretty(x) for x in f) for f in filas) + "]"
+        return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(V.VERIFIED, "sumando la serie de la exponencial", "coincide con decimales"))
+    trace.metodo(f"lineal.{calculo}", "Se mide cuánto alarga la matriz los vectores", why="hay varias maneras de medirlo y dan números distintos: hay que decir cuál se usa")
+    out = getattr(exponencial_matriz, "normas" if calculo == "norma" else "condicion")(A, trace)
+    decimal = any(v.startswith("≈") for v in out.values())
+    return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.NUMERIC_ONLY if decimal else V.VERIFIED, "la norma 2, multiplicando muchas veces por Aᵀ·A" , "" if not decimal else "sin forma exacta sencilla: con decimales"))
+
+
+def _nombres_de(e: dict, n: int) -> list[str]:
+    nombres = e.get("incognitas")
+    if isinstance(nombres, list) and len(nombres) == n:
+        return [str(v) for v in nombres]
+    return list("xyz")[:n] if n <= 3 else [f"x{i}" for i in range(1, n + 1)]
+
+
+def _base_ortonormal(peticion: C.Peticion, e: dict) -> C.Resultado:
+    """``{"calculo": "base_ortonormal", "vectores": [[1, 1, 0], [1, 0, 1]]}``: Gram y Schmidt, y cada vector dividido entre su módulo."""
+    from academic_core.domain.circuits.mathlab import expresiones_ast as A
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    vectores = e.get("vectores") or e.get("matriz")
+    if not vectores:
+        raise C.error("BAD_INPUT", "faltan los «vectores»")
+    trace, hechos = Trace(), []
+    trace.metodo("lineal.base_ortonormal", "A cada vector se le quita su proyección sobre los anteriores y al final se divide entre su módulo",
+                 why="lo que queda al quitar la proyección es perpendicular a todos los de antes")
+
+    def por(u, v):
+        return sum((x * y for x, y in zip(u, v, strict=True)), Fraction(0))
+
+    def escrito(v):
+        return "(" + ", ".join(str(x) for x in v) + ")"
+    for i, v in enumerate(L.matriz(vectores, L.Racionales())):
+        w = list(v)
+        for h in hechos:
+            k = por(v, h) / por(h, h)
+            w = [x - k * y for x, y in zip(w, h, strict=True)]
+        if not any(w):
+            trace.regla("lineal.sobra", f"v{i + 1} = {escrito(v)} sale de los anteriores: no añade ninguno")
+            continue
+        trace.regla("lineal.quita", f"v{i + 1} = {escrito(v)}: queda {escrito(w)}, de módulo² {por(w, w)}")
+        hechos.append(w)
+    if not hechos:
+        raise C.error("BAD_INPUT", "todos los vectores son cero")
+    if any(por(u, v) for i, u in enumerate(hechos) for v in hechos[:i]):
+        raise ValidationError("DISCREPANT: los vectores no salen perpendiculares")
+    unitarios = ["(" + ", ".join(mx.pretty(valores_exactos.exactos(A.Root(2, A.Num(x * x / por(w, w)))) if x >= 0 else valores_exactos.exactos(A.Neg(A.Root(2, A.Num(x * x / por(w, w))))))
+                                 for x in w) + ")" for w in hechos]
+    out = {"Base ortonormal": ", ".join(unitarios), "Sin dividir": ", ".join(escrito(w) for w in hechos)}
+    return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "los productos escalares entre ellos son 0", "cuenta exacta, con fracciones"))
+
+
+def _independencia(peticion: C.Peticion, e: dict) -> C.Resultado:
+    """``{"calculo": "independencia", "vectores": [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}``: si lo son y, si no, qué combinación da cero."""
+    from academic_core.domain.circuits.mathlab import lineal_sobre_cuerpo as L
+
+    vectores = e.get("vectores") or e.get("matriz")
+    if not vectores:
+        raise C.error("BAD_INPUT", "faltan los «vectores»")
+    K, trace = L.Racionales(), Trace()
+    A = L.matriz(vectores, K)
+    trace.metodo("lineal.independencia", "Se ponen los vectores como filas y se calcula el rango",
+                 why="el rango cuenta cuántos vectores hay que no salen de los demás: si es igual al número de vectores, son independientes")
+    rango, n = L.rango(A, K, trace), len(A)
+    base = L.nucleo([list(c) for c in zip(*A, strict=True)], K, trace) if rango < n else []
+    out = {"Respuesta": "linealmente independientes" if rango == n else "linealmente dependientes", "Rango": f"{rango} de {n} vectores"}
+    if base:
+        combinacion = base[0]
+        if any(sum(c * f[j] for c, f in zip(combinacion, A, strict=True)) for j in range(len(A[0]))):
+            raise ValidationError("DISCREPANT: la combinación no da el vector cero")
+        nombres = [(c, f"v{'₀₁₂₃₄₅₆₇₈₉'[i + 1] if i < 9 else i + 1}") for i, c in enumerate(combinacion) if c]
+        out["Relación"] = " ".join((("- " if c < 0 else "+ ") if i else "-" if c < 0 else "") + (f"{abs(c)}·" if abs(c) != 1 else "") + v for i, (c, v) in enumerate(nombres)) + " = 0"
+    sello = V.Seal(V.VERIFIED, "la combinación da el vector cero" if base else "rango exacto, con fracciones", "")
+    return _finalizar(peticion, trace, out, aproximado=None, sello=sello)
 
 
 def _lineal(peticion: C.Peticion) -> C.Resultado:
@@ -189,6 +393,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import teorema_cayley_hamilton
     from academic_core.domain.circuits.mathlab import teorema_diagonalizacion
     from academic_core.domain.circuits.mathlab import teorema_espectral
+    from academic_core.domain.circuits.mathlab import respuestas_de_teoremas
     from academic_core.domain.circuits.mathlab import teorema_gershgorin
     from academic_core.domain.circuits.mathlab import teorema_rango_nulidad
     from academic_core.domain.circuits.mathlab import teorema_rouche_capelli
@@ -200,7 +405,21 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
     if not calculo:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'matriz': ..., 'cuerpo': ...}; "
                                    "cálculos: rango, determinante, inversa, nucleo, sistema")
-    if calculo in ("suma", "traspuesta"):
+    if calculo in ("cholesky", "potencia") and (calculo == "cholesky" or re.fullmatch(r"[a-zA-Z]", str(e.get("k", e.get("n", ""))).strip())):
+        return _con_formula(peticion, e, calculo)
+    if calculo in calculadoras_matrices_letras.CON_NOMBRE:
+        return calculadoras_matrices_letras.con_nombre(peticion, e, calculo)
+    if (r := calculadoras_matrices_letras.calcula(peticion, e, calculo)) is not None:
+        return r
+    if calculo == "propiedades":
+        return _propiedades(peticion, e)
+    if calculo in ("norma", "condicion", "exponencial"):
+        return _medidas(peticion, e, calculo)
+    if calculo == "base_ortonormal":
+        return _base_ortonormal(peticion, e)
+    if calculo == "independencia":
+        return _independencia(peticion, e)
+    if calculo in ("suma", "resta", "escalar", "traspuesta"):
         return _matrices_ops(peticion, e, calculo)
     if calculo in ("autovalores", "jordan", "pseudoinversa", "minimos", "proyector",
                    "simetria", "analizar_proyector", "nilpotente", "svd") and "matriz" in e:
@@ -400,19 +619,33 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", res.mensaje or "cramer no aplicable")
         for p in res.pasos:
             trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        texto = "[" + ", ".join(K.texto(x) for x in res.resultado) + "]"
+        nombres = e.get("incognitas")
+        if isinstance(nombres, list) and len(nombres) == len(res.resultado):
+            texto = "; ".join(f"{v} = {K.texto(x)}" for v, x in zip(nombres, res.resultado, strict=True))
+        else:
+            texto = "[" + ", ".join(K.texto(x) for x in res.resultado) + "]"
 
     elif calculo == "gram_schmidt":
         vectores = e.get("vectores") if "vectores" in e else e.get("matriz") if "matriz" in e else e.get("A")
         if vectores is None:
             raise C.error("BAD_INPUT", "falta 'vectores' (o 'matriz') para «gram_schmidt»")
-        normalizar = bool(e.get("normalizar", False))
-        res = gram_schmidt_matrices.gram_schmidt(vectores, normalizar=normalizar, K=K)
+        if str(e.get("normalizar") or "no").strip().lower() not in ("no", "false", "0"):
+            return _base_ortonormal(peticion, e | {"vectores": vectores})
+        res = gram_schmidt_matrices.gram_schmidt(vectores, K=K)
         if res.resultado is None:
             raise C.error("BAD_INPUT", res.mensaje or "gram_schmidt inválido")
         for p in res.pasos:
             trace.regla(p.regla or p.titulo, p.antes or p.titulo, after=p.despues, why=p.justificacion)
-        texto = L.texto_matriz(res.resultado, K)
+        nulos = [all(K.es_cero(x) for x in u) for u in res.resultado]
+        texto = {"Base ortogonal": ", ".join(f"({', '.join(K.texto(x) for x in u)})" for u, nulo in zip(res.resultado, nulos, strict=True) if not nulo) or "ninguno: son todos nulos"}
+        if any(nulos):
+            texto["No entran, porque dependen de los anteriores"] = ", ".join(f"v{i}" for i, nulo in enumerate(nulos, 1) if nulo)
+
+    elif calculo in ("qr", "espectral") and (hecho := _con_raices(e, calculo, trace)):
+        partes = ", ".join(f"{k} = {v}" for k, v in hecho.items())
+        if calculo == "espectral":
+            trace.hipotesis("lineal.simetrica", "A es simétrica y real", "se cumple: A = Aᵀ")
+        return _finalizar(peticion, trace, partes if calculo == "qr" else f"Descomposición espectral: A = P·D·Pᵀ, con {partes}", aproximado=None, sello=V.Seal(V.VERIFIED, "Q·R = A" if calculo == "qr" else "P·D·Pᵀ = A y Pᵀ·P = I", "cuenta exacta, con raíces"))
 
     elif calculo == "qr":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
@@ -433,9 +666,17 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «rouche_capelli»")
         if "b" not in e:
             raise C.error("BAD_INPUT", "falta el dato 'b' para «rouche_capelli»")
+        if any(mx.variables(mx.parse(str(v))) for f in (*matriz, e["b"]) if isinstance(f, (list, tuple)) for v in f):
+            from academic_core.domain.circuits.mathlab import discusion_sistemas
+
+            trace.metodo("discusion.rouche", "Se resuelve con las letras puestas y se busca dónde cambia el rango", why="Rouché-Frobenius: hay solución si A y la ampliada tienen el mismo rango, y es única si además es el número de incógnitas")
+            trace.hipotesis("discusion.reales", "Las letras son números reales", "cada valor que cambia un rango se mira aparte")
+            casos, nombres = discusion_sistemas.discute(matriz, e["b"], e.get("incognitas"), trace)
+            return _finalizar(peticion, trace, {c.cuando(): c.dice(nombres) for c in casos}, aproximado=None, avisos=tuple(f"{', '.join(libres)} puede{'n' if len(libres) > 1 else ''} valer cualquier número" for libres in [max((c.libres for c in casos), key=len)] if libres),
+                              sello=V.Seal(V.VERIFIED, "en cada caso, con números, los rangos contados aparte coinciden y la solución cumple el sistema", ""))
         res_t = teorema_rouche_capelli.teorema_rouche_capelli(matriz, e["b"], parametros=e.get("parametros"), K=K)
         sello = _sello_teorema(trace, res_t, "clasificación y resolución Rouché-Capelli comprobada")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.rouche(res_t, _nombres_de(e, res_t.datos["incognitas"]), K), aproximado=None, sello=sello)
 
     elif calculo == "cayley_hamilton":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
@@ -443,7 +684,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «cayley_hamilton»")
         res_t = teorema_cayley_hamilton.teorema_cayley_hamilton(matriz, K=K)
         sello = _sello_teorema(trace, res_t, "anulación p(A) = 0 comprobada por Faddeev-LeVerrier")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.cayley(res_t, K), aproximado=None, sello=sello)
 
     elif calculo == "diagonalizacion":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
@@ -451,7 +692,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «diagonalizacion»")
         res_t = teorema_diagonalizacion.teorema_diagonalizacion(matriz, K=K)
         sello = _sello_teorema(trace, res_t, "condición espectral y subespacios propios comprobados")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.diagonalizacion(res_t, L.matriz(matriz, K), K), aproximado=None, sello=sello)
 
     elif calculo == "espectral":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
@@ -467,7 +708,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «rango_nulidad»")
         res_t = teorema_rango_nulidad.teorema_rango_nulidad(matriz, K=K)
         sello = _sello_teorema(trace, res_t, "igualdad de Sylvester rg(A) + null(A) = n comprobada")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.rango_nulidad(res_t, K), aproximado=None, sello=sello)
 
     elif calculo == "gershgorin":
         matriz = e.get("matriz") if "matriz" in e else e.get("A") if "A" in e else e.get("matriz_a")
@@ -475,7 +716,7 @@ def _lineal(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta 'matriz' para «gershgorin»")
         res_t = teorema_gershgorin.teorema_gershgorin(matriz)
         sello = _sello_teorema(trace, res_t, "círculos de Gershgorin y dominancia diagonal comprobados")
-        return _finalizar(peticion, trace, res_t.tesis, aproximado=None, sello=sello)
+        return _finalizar(peticion, trace, respuestas_de_teoremas.gershgorin(res_t), aproximado=None, sello=sello)
 
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")

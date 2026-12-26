@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 from decimal import Decimal
-from pathlib import Path
 
 from PySide6.QtCore import Property, Signal, Slot
 from PySide6.QtGui import QGuiApplication
@@ -15,6 +14,7 @@ from academic_core.application import listen
 from academic_core.application import multiplex_study as M
 from academic_core.application import sampling_study as S
 
+from .save_file import save
 from .plot import Curva, Ejes, limites_redondos
 from .qml_devices import _Saved
 from .sound import Player
@@ -180,7 +180,7 @@ class MultiplexBridge(_Saved):
         path, _filter = QFileDialog.getSaveFileName(None, "Guardar el sonido", f"{'original' if which == 'before' else 'muestreada'}.wav", "Sonido (*.wav)")
         if path:
             try:
-                Path(path).write_bytes(wav)
+                save(path, wav)
                 self._heard = ""
             except OSError as e:
                 self._heard = f"No se ha podido guardar: {e.strerror}."

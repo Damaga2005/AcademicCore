@@ -146,21 +146,29 @@ def estacionaria(P, trace: Trace | None = None) -> tuple[Fraction, ...] | None:
     return pi
 
 
-def distribucion_tras(P, inicial: int, pasos: int) -> tuple[Fraction, ...]:
+def distribucion_tras(P, inicial, pasos: int) -> tuple[Fraction, ...]:
+    """``inicial``: el número del estado (desde 0) o la probabilidad de empezar en cada uno."""
     M = _matriz_estocastica(P)
     n = len(M)
-    p = [Fraction(1 if i == inicial else 0) for i in range(n)]
+    if not 0 <= pasos <= 1000:
+        raise _error("BAD_INPUT", "de 0 a 1000 pasos")
+    if isinstance(inicial, (list, tuple)):
+        p = [Fraction(str(v).replace(",", ".")) for v in inicial]
+        if len(p) != n or min(p) < 0 or sum(p) != 1:
+            raise _error("BAD_INPUT", f"el reparto inicial son {n} probabilidades que suman 1")
+    else:
+        p = [Fraction(1 if i == inicial else 0) for i in range(n)]
     for _ in range(pasos):
         p = [sum(p[i] * M[i][j] for i in range(n)) for j in range(n)]
     return tuple(p)
 
 
-def markov(P, *, inicial: int = 0, pasos: int | None = None, simular: int = 0,
+def markov(P, *, inicial=0, pasos: int | None = None, simular: int = 0,
            semilla: int = 1, trace: Trace | None = None) -> Markov:
     trace = trace if trace is not None else Trace()
     M = _matriz_estocastica(P)
     n = len(M)
-    if not 0 <= inicial < n:
+    if not isinstance(inicial, (list, tuple)) and not 0 <= inicial < n:
         raise _error("BAD_INPUT", f"estado inicial {inicial} fuera de 0..{n - 1}")
     if simular > MAX_PASOS:
         raise _error("EXPRESSION_LIMIT", f"más de {MAX_PASOS} pasos de simulación")
@@ -175,7 +183,7 @@ def markov(P, *, inicial: int = 0, pasos: int | None = None, simular: int = 0,
         g = Generador(semilla)
         lotes = 50
         por_lote = max(1, simular // lotes)
-        estado, visitas = inicial, [0] * n
+        estado, visitas = inicial if isinstance(inicial, int) else max(range(n), key=lambda i: float(Fraction(str(inicial[i]).replace(",", ".")))), [0] * n
         medias: list[list[float]] = []
         for k in range(lotes * por_lote):
             estado = g.eleccion(M[estado])

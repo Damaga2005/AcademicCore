@@ -414,12 +414,20 @@ def test_un_potente_no_negativo_no_aporta_factores_nuevos():
 def test_un_factor_que_no_se_sabe_hace_negarse_el_producto_entero():
     """A partial answer to `A·B = 0` is a wrong answer, so the whole thing refuses.
 
-    `sen(x)·(x^5 - x^7 + 1) = 0` has one factor the engine cannot solve. Publishing
+    `sen(x)·(e^x - x - 2) = 0` has one factor with no exact solutions here. Publishing
     only the solutions of ``sen(x) = 0`` would look like a complete answer to a
     question that was not fully answered, and §5.4 asks for the refusal instead.
     """
-    r = ecuaciones_casos.resolver("sin(x)*(x^5 - x^7 + 1) = 0")
+    r = ecuaciones_casos.resolver("sin(x)*(exp(x) - x - 2) = 0")
     assert not r.familias or r.refusos, (r.familias, r.refusos)
+
+
+def test_un_factor_de_grado_siete_no_borra_las_familias_del_seno():
+    """`sen(x)·(x^5 - x^7 + 1) = 0` se responde entera desde que la raíz real de grado 7 es exacta.
+
+    En 12π el factor vale miles de millones y el último decimal de x deja un residuo de 6·10⁻⁷: no es motivo para quitar la familia."""
+    r = ecuaciones_casos.resolver("sin(x)*(x^5 - x^7 + 1) = 0")
+    assert [f.texto("x").split(",")[0] for f in r.familias] == ["x = 2·π·k", "x = π + 2·π·k", "x = raíz₁(x⁷ - x⁵ - 1)"] and not r.espurias
 
 
 def test_el_paso_dice_que_un_producto_se_anula_si_alguno_de_sus_factores():

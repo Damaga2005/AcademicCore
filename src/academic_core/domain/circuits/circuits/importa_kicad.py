@@ -207,7 +207,7 @@ _UNIDAD = {"R": "ohm", "C": "F", "L": "H", "V": "V", "I": "A"}
 def valor_kicad(texto: str, tipo: str) -> str:
     """«10k», «4k7», «100n», «2.2uF», «1R5», «dc 5», «5V» → texto que entiende
     ``parse_quantity`` («10 kohm», «4.7 kohm», …)."""
-    t = str(texto).strip().replace(",", ".").replace("Ω", "").replace("ohm", "")
+    t = str(texto).strip().replace("\u03bc", "\u00b5").replace(",", ".").replace("Ω", "").replace("ohm", "")
     t = re.sub(r"(?i)^dc\s+", "", t)
     unidad = _UNIDAD[tipo]
     t = re.sub(rf"(?i){re.escape(unidad)}$", "", t) if unidad != "ohm" else t

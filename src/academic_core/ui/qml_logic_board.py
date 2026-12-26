@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from PySide6.QtCore import QObject, Property, Signal, Slot
 from PySide6.QtGui import QGuiApplication
@@ -15,6 +14,7 @@ from academic_core.application.digital_design import OUTPUT
 from academic_core.application.logic_states import failure
 from academic_core.errors import AcademicCoreError
 
+from .save_file import save
 from . import state_store
 
 KEY = "digital/board"
@@ -136,7 +136,7 @@ class LogicBoardBridge(QObject):
         text = self._text()
         if text:
             try:
-                Path(path).write_text(text, encoding="utf-8")
+                save(path, text)
             except OSError:
                 self.drawing.said.emit("No se ha podido guardar ahí")
                 return

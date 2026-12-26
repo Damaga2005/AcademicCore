@@ -43,7 +43,18 @@ def _valor(e: expresiones_ast.Expr, var: str, x: float) -> float | None:
 def _texto_punto(r: RZ.Raiz | None, lado: str = "") -> str:
     if r is None:
         return "−∞" if lado == "izq" else "+∞"
-    return mvexpr_presentacion.pretty(r.valor) if r.exacta else f"≈{r.x:.10g}"
+    if not r.exacta:
+        return f"≈{r.x:.10g}"
+    texto = mvexpr_presentacion.pretty(r.valor)
+    return f"{texto} ≈ {r.x:.7g}" if "W(" in texto or "Wm1(" in texto else texto      # la W no está en la calculadora
+
+
+def _texto_valor(y: expresiones_ast.Expr) -> str:
+    """El valor de f en un punto; si se calculó con decimales, con ≈ y no como la fracción de dieciséis cifras que lo guarda."""
+    abajo = Fraction(y.value).denominator if isinstance(y, expresiones_ast.Num) else 1
+    if abajo > 10**9 and not abajo & (abajo - 1):            # un decimal guardado en binario: 1/10¹² es exacto y se queda como está
+        return f"≈{float(y.value):.10g}"
+    return mvexpr_presentacion.pretty(y)
 
 
 # ---------------------------------------------------------------------------

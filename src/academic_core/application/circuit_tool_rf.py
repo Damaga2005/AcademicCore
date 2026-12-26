@@ -7,10 +7,10 @@ que el número complejo se escribe con módulo y fase."""
 from __future__ import annotations
 
 GROUPS = (
-    ("Líneas de transmisión", ("rebotes", "pulso-linea", "linea-inversa", "microstrip")),
+    ("Líneas de transmisión", ("rebotes", "pulso-linea", "linea-inversa", "microstrip", "microstrip-dispersion")),
     ("Adaptación", ("doble-stub", "multiseccion")),
     ("Amplificador, oscilador y receptor", ("amplificador-rf", "ruido-rf", "nolineal-rf", "oscilador-rf", "vco-lc")),
-    ("Guías y ondas", ("guia-onda", "propagacion-medio", "onda-plana", "frontera-dielectrica", "frecuencia-profundidad", "plasma")),
+    ("Guías y ondas", ("guia-onda", "propagacion-medio", "onda-plana", "frontera-dielectrica", "frecuencia-profundidad", "plasma", "guia-dispersion")),
 )
 
 EXAMPLES: dict[str, dict[str, str]] = {
@@ -31,6 +31,8 @@ EXAMPLES: dict[str, dict[str, str]] = {
     "frontera-dielectrica": dict(eps1_r="2.25", eps2_r="1"),
     "frecuencia-profundidad": dict(sigma="5.8e7", delta="1 um"),
     "plasma": dict(ne="1e12", f="5 MHz"),
+    "microstrip-dispersion": dict(z0_dc="50", eps_r="4.4", eps_eff0="3.33", h="1.6 mm", f="5G"),
+    "guia-dispersion": dict(a="22.86 mm", b="10.16 mm", f="10G", sigma="5.8e7", eps_r="1"),
 }
 
 VARIANTS: dict[str, dict[str, dict[str, str]]] = {
@@ -43,6 +45,8 @@ TITLES = {
     "doble-stub": "Doble stub", "multiseccion": "Varias secciones de λ/4", "amplificador-rf": "Amplificador: estabilidad y G_máx", "ruido-rf": "Ruido de un receptor", "nolineal-rf": "IIP₃, P1dB y SFDR de una cadena",
     "oscilador-rf": "Oscilador: arranque y ruido de fase", "vco-lc": "VCO LC de par cruzado", "guia-onda": "Guía rectangular y cavidad", "propagacion-medio": "Onda en un medio con pérdidas", "onda-plana": "Onda plana desde su exponente",
     "frontera-dielectrica": "Entre dos dieléctricos: reflexión y Brewster", "frecuencia-profundidad": "Frecuencia para una profundidad de penetración", "plasma": "Plasma: frecuencia y penetración",
+    "microstrip-dispersion": "Microstrip a frecuencias altas",
+    "guia-dispersion": "Guía rectangular: velocidades y pérdidas",
 }
 
 FIELDS: dict[str, tuple[str, ...]] = {
@@ -65,10 +69,14 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "eps1_r": ("ε_r1", "", "de donde viene"), "eps2_r": ("ε_r2", "", "a donde pasa"), "mu1_r": ("μ_r1", "", ""), "mu2_r": ("μ_r2", "", ""),
     "frecuencia-profundidad.sigma": ("σ", "=S/m", ""), "delta": ("δ", "m", "profundidad de penetración"), "eps0": ("ε_0", "=F/m", "si el curso usa otra"), "mu0": ("μ_0", "=H/m", "si el curso usa otra"),
     "ne": ("n_e", "=1/m³", "electrones"), "me": ("m_e", "=kg", "si el curso usa otra"), "plasma.q": ("q", "=C", "si el curso usa otra"),
+    "microstrip-dispersion.z0_dc": ("Z_0", "Ω", "a baja frecuencia"), "microstrip-dispersion.eps_r": ("ε_r", "", "del sustrato"), "microstrip-dispersion.eps_eff0": ("ε_ef", "", "a baja frecuencia"),
+    "microstrip-dispersion.h": ("h", "m", "grosor del sustrato"), "microstrip-dispersion.f": ("f", "Hz", ""),
+    "guia-dispersion.a": ("a", "m", "lado ancho"), "guia-dispersion.b": ("b", "m", "lado estrecho"), "guia-dispersion.f": ("f", "Hz", ""),
+    "guia-dispersion.sigma": ("σ", "=S/m", "de las paredes; cobre: 5.8e7"), "guia-dispersion.eps_r": ("ε_r", "", "del relleno"),
 }
 
 RESULTS: dict[str, tuple[str, str, str]] = {
-    "V1": ("V_1", "V", "la onda que sale"), "Gamma_g": ("Γ_g", "", "en el generador"), "Gamma_L": ("Γ_L", "", "en la carga"), "VL_inf": ("V_L(∞)", "V", "cuando se calma"), "tau_carga": ("τ", "s", "de la carga con Z_0"), "escalones": ("Escalones", "", "cada valor dura hasta el siguiente del mismo extremo"), "onda": ("V en la carga", "", "de T a 3T, antes de que vuelva el rebote del generador"),
+    "V1": ("V_1", "V", "la onda que sale"), "Gamma_g": ("Γ_g", "", "en el generador"), "Gamma_L": ("Γ_L", "", "en la carga"), "VL_inf": ("V_L(∞)", "V", "cuando se calma"), "tau_carga": ("τ", "s", "de la carga con Z_0"), "escalones": ("Escalones", "", "cada valor dura hasta el siguiente del mismo extremo"), "VL_multi_rebote": ("V en la carga, con todos los rebotes", "", "desde que sale el escalón"), "onda": ("V en la carga", "", "de T a 3T, antes de que vuelva el rebote del generador"),
     "vp": ("v_p", "=m/s", "velocidad"), "l_min": ("ℓ mínima", "m", "para que el eco no pise el pulso"), "RL": ("R_L", "Ω", ""), "Rg": ("R_g", "Ω", ""), "er": ("ε_r", "", ""), "pulso-linea.er": ("ε_r medida", "", ""),
     "alpha": ("α", "Np/m", ""), "alpha_dB_m": ("α", "dB/m", ""), "ramas": ("Vueltas posibles", "", "la fase se mide sin saber cuántas vueltas enteras lleva"), "linea-inversa.k": ("k", "", "elegida"), "k_minima": ("k mínima", "", "con ε_r ≥ 1"), "beta": ("β", "rad/m", ""), "lambda_g": ("λ_g", "m", "en la línea"), "admisible": ("¿ε_r ≥ 1?", "", ""),
     "GammaL": ("Γ_L", "∠", ""), "ZL": ("Z_L", "Ω", ""), "Zin": ("Z_in", "Ω", "a la entrada"), "Gin": ("Γ_in", "∠", "a la entrada"), "Vin": ("V_in", "∠V", ""), "Zg": ("Z_g", "Ω", "del generador"), "Vp0": ("V⁺(0)", "∠V", ""),
@@ -90,10 +98,15 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "n1": ("n_1", "", "índice"), "n2": ("n_2", "", "índice"), "r": ("r", "", "de campo, incidencia normal"), "frontera-dielectrica.R": ("R", "%", "potencia reflejada"), "frontera-dielectrica.T": ("T", "%", "potencia que pasa"), "brewster_grados": ("Ángulo de Brewster", "°", "desde el medio 1"),
     "w": ("ω", "rad/s", ""), "frecuencia-profundidad.f": ("f", "Hz", ""), "w_buen_conductor": ("ω, buen conductor", "rad/s", "la fórmula corta"), "f_buen_conductor": ("f, buen conductor", "Hz", "δ = √(2/ωμσ)"), "delta_min": ("δ mínima", "m", "que admite el medio"),
     "wp": ("ω_p", "rad/s", ""), "fp": ("f_p", "Hz", "de plasma"), "plasma.delta": ("δ", "m", "por debajo de f_p no se propaga"), "plasma.k": ("k", "rad/m", "por encima de f_p"),
+    "microstrip-dispersion.f_p": ("f_p", "Hz", "Z_0/(2μ_0·h)"), "microstrip-dispersion.G": ("G", "", "0,6 + 0,009·Z_0"), "microstrip-dispersion.eps_eff_f": ("ε_ef a esa f", "", ""),
+    "microstrip-dispersion.z0_f": ("Z_0 a esa f", "Ω", "estimada"), "microstrip-dispersion.v_p": ("Velocidad de fase", "=m/s", ""), "microstrip-dispersion.lambda_g": ("λ en la línea", "m", ""),
+    "guia-dispersion.f_c": ("f_c", "Hz", "del TE10"), "guia-dispersion.v_p": ("Velocidad de fase", "=m/s", ""), "guia-dispersion.v_g": ("Velocidad de grupo", "=m/s", "la de la energía"),
+    "guia-dispersion.beta": ("β", "rad/m", ""), "guia-dispersion.lambda_g": ("λ_g", "m", ""), "guia-dispersion.rs": ("R_s", "Ω", "de las paredes"),
+    "guia-dispersion.alpha_c_np_m": ("α", "Np/m", "por las paredes"), "guia-dispersion.alpha_c_db_m": ("α", "dB/m", "por las paredes"),
 }
 
 TABLES: dict[str, tuple[tuple[str, str], ...]] = {
-    "rebotes.escalones": (("Desde", "s"), ("Extremo", ""), ("Tensión", "V")), "rebotes.onda": (("t", "s"), ("V", "V")), "multiseccion.impedancias": (("Sección", ""), ("Z", "Ω")),
+    "rebotes.escalones": (("Desde", "s"), ("Extremo", ""), ("Tensión", "V")), "rebotes.onda": (("t", "s"), ("V", "V")), "rebotes.VL_multi_rebote": (("t", "s"), ("V", "V")), "multiseccion.impedancias": (("Sección", ""), ("Z", "Ω")),
     "guia-onda.modos": (("f_c", "Hz"), ("Modo", ""), ("A esta f", "")), "amplificador-rf.redes": (("Puerto", ""), ("Primero", ""), ("Después", "")), "oscilador-rf.Leeson": (("Δf", "Hz"), ("Ruido", "dBc/Hz")),
 }
 

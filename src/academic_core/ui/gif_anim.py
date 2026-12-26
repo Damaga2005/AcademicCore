@@ -149,8 +149,11 @@ def _subbloques(datos: bytes) -> bytes:
 
 def codifica(ancho: int, alto: int, paleta: Sequence[tuple[int, int, int]],
              fotogramas: Sequence[bytes], duraciones_ms: Sequence[int],
-             bucle: int = 0) -> bytes:
+             bucle: int = 0, zonas: Sequence[tuple[int, int, int, int]] | None = None) -> bytes:
     """Un GIF89a animado con los fotogramas ya indexados en ``paleta``.
+
+    Con ``zonas`` (x, y, ancho, alto por fotograma), cada uno trae solo ese trozo y lo
+    demás se queda como estaba en el anterior; el primero ha de ser entero.
 
     ``duraciones_ms`` se redondea a centésimas (mínimo 2 cs: los navegadores
     tratan 0 y 1 cs como «lo más rápido posible»). ``bucle = 0`` repite sin fin.
@@ -163,9 +166,11 @@ def codifica(ancho: int, alto: int, paleta: Sequence[tuple[int, int, int]],
         raise ValueError("una duración por fotograma")
     if not 1 <= len(paleta) <= 256:
         raise ValueError("la paleta tiene de 1 a 256 colores")
-    n = ancho * alto
-    for f in fotogramas:
-        if len(f) != n:
+    zonas = zonas or [(0, 0, ancho, alto)] * len(fotogramas)
+    if len(zonas) != len(fotogramas) or zonas[0] != (0, 0, ancho, alto) or any(x < 0 or y < 0 or w < 1 or h < 1 or x + w > ancho or y + h > alto for x, y, w, h in zonas):
+        raise ValueError("una zona por fotograma, dentro de la imagen, y la primera entera")
+    for f, (_x, _y, w, h) in zip(fotogramas, zonas):
+        if len(f) != w * h:
             raise ValueError("cada fotograma tiene ancho·alto índices")
         if f and max(f) >= len(paleta):
             raise ValueError("índice de color fuera de la paleta")
@@ -181,10 +186,10 @@ def codifica(ancho: int, alto: int, paleta: Sequence[tuple[int, int, int]],
     out += struct.pack("<HHBBB", ancho, alto, 0x80 | 0x70 | (bits - 1), 0, 0)
     out += tabla
     out += b"\x21\xFF\x0BNETSCAPE2.0\x03\x01" + struct.pack("<H", bucle) + b"\x00"
-    for f, ms in zip(fotogramas, duraciones_ms):
+    for f, ms, zona in zip(fotogramas, duraciones_ms, zonas):
         cs = max(2, round(int(ms) / 10))
         out += b"\x21\xF9\x04\x04" + struct.pack("<H", min(cs, 0xFFFF)) + b"\x00\x00"
-        out += b"\x2C" + struct.pack("<HHHHB", 0, 0, ancho, alto, 0)
+        out += b"\x2C" + struct.pack("<HHHHB", *zona, 0)
         out.append(min_bits)
         out += _subbloques(_lzw(f, min_bits))
     out += b"\x3B"

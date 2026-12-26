@@ -292,6 +292,8 @@ def induccion(igualdad: str, var: str = "n", base=0, termino: str | None = None,
                  "identidad de diferencias en forma normal",
                  why="si S(k+1)−S(k) coincide a ambos lados, el paso es una "
                      "identidad y la inducción cierra")
+    if termino is not None and "=" not in str(igualdad):
+        igualdad = f"{igualdad} = 0"                        # con término basta la fórmula cerrada
     if "=" not in str(igualdad):
         raise _error("BAD_INPUT", "igualdad de la forma L = R")
     L0, R0 = (s.strip() for s in str(igualdad).split("=", 1))
@@ -305,6 +307,8 @@ def induccion(igualdad: str, var: str = "n", base=0, termino: str | None = None,
             A = mvexpr_parser.parse(str(termino))
         except Exception as exc:  # noqa: BLE001
             raise _error("BAD_INPUT", f"no se lee el término: {exc}") from None
+        if _cero_exacto(R) is not True and _cero_exacto(expresiones_ast.Sub(L, R)) is not True:
+            raise _error("BAD_INPUT", f"con un término solo hay una fórmula para la suma, y aquí hay dos distintas: {L0} y {R0}")
         if n0 != int(n0) or n0 < 0 or n0 > 10000:
             raise _error("BAD_INPUT", "base entera ≥ 0 y ≤ 10000 para sumar")
         s = expresiones_ast.Num(Fraction(0))

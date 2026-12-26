@@ -45,12 +45,8 @@ def _shown(kit) -> list[str]:
     return [t["id"] for g in kit.catalog["groups"] for t in g["tools"]]
 
 
-# Las que trajo main el 2026-12-23 y aún no tienen ejemplo ni nombres en la app nueva: hueco apuntado en
-# docs/ux/ESTADO_APP_QML.md, § 5. Al añadir una se quita de aquí; si el motor gana otra, la prueba falla.
-PENDING = {"aislado-no-ideal", "balance-flujo", "calibracion-patron", "caracteristica-fet", "compensador-dcdc", "convencion-rms-pico",
-           "cuk-sepic-real", "diseno-adc-dac", "guia-dispersion", "limites-soa", "maximo-algebraico-filtro", "microstrip-dispersion",
-           "pll-sintesis", "reciprocidad", "regiones-fet", "saturacion-suave", "sc-no-ideal", "serie-e-optimo-global", "teoremas",
-           "trazabilidad-metrologica"}
+# Las del motor que aún no tienen ejemplo ni nombres en la app nueva; si gana otra, la prueba falla.
+PENDING: set[str] = set()
 
 
 def test_it_has_them_all(qapp, core):  # noqa: F811

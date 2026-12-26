@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from academic_core.documents.ast import section_title
+
 _INLINE = {"text", "emphasis", "strong", "link", "inline_code", "image", "equation"}
 
 
@@ -74,7 +76,8 @@ def _block(n) -> str:
         return "\n".join(rows) + cap
     if k == "section":
         inner = "\n\n".join(_block(c) for c in n.children)
-        return f"## {a.get('title', '')}\n\n{inner}" if a.get("title") else inner
+        title = section_title(n)
+        return f"## {title}\n\n{inner}" if title else inner
     return "\n\n".join(_block(c) for c in n.children)
 
 

@@ -54,7 +54,7 @@ AcCard {
     Flow {
         width: parent.width
         spacing: 16
-        OptionBox { objectName: "method"; visible: root.q.canMethod && root.q.methods.length > 2; width: 250; name: "Método"; options: root.q.methods.map(m => ({id: m.id, name: m.text})); value: root.q.method; onChosen: id => bench.setMethod(id) }
+        OptionBox { objectName: "method"; visible: root.q.canMethod && root.q.methods.length > 2; width: Math.min(250, parent.width); name: "Método"; options: root.q.methods.map(m => ({id: m.id, name: m.text})); value: root.q.method; onChosen: id => bench.setMethod(id) }
         AcCheckBox { objectName: "letters"; visible: root.q.canLetters || root.q.letters; text: "Con letras (R1, C1…)"; checked: root.q.letters; onClicked: bench.setLetters(checked) }
         AcCheckBox { objectName: "tryFirst"; text: "Primero lo intento yo"; checked: root.q.first; onClicked: bench.setFirst(checked) }
         AcCheckBox { objectName: "stepped"; text: "Pasos de uno en uno"; checked: root.q.stepped; onClicked: bench.setStepped(checked) }

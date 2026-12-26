@@ -8,6 +8,9 @@ mismo símbolo, ambos conservan su nombre completo (con subíndices) para no con
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 
 GRIEGAS = {
@@ -212,12 +215,51 @@ def latex(nombre: str, indice: str = "", abreviar: bool = True) -> str:
     return rf"\frac{{1}}{{{cuerpo}}}" if inverso else cuerpo
 
 
-@lru_cache(maxsize=4096)
+#: nombre del motor → cómo lo llama quien enseña el problema, y otras formas de escribirlo
+_PROPIOS: ContextVar[Mapping[str, tuple[str, ...]]] = ContextVar("nombres_propios", default={})
+
+
+#: nombre del motor → la unidad que se enseña con su valor
+_SUS_UNIDADES: ContextVar[Mapping[str, str]] = ContextVar("unidades_propias", default={})
+
+
+@contextmanager
+def con_nombres(nombres: Mapping[str, tuple[str, ...]], unidades: Mapping[str, str] | None = None) -> Iterator[None]:
+    """Mientras dura, esos nombres se escriben (``texto``) y se leen (``propios``) como dice quien llama, con sus unidades."""
+    puesto, suyas = _PROPIOS.set(nombres), _SUS_UNIDADES.set(unidades or {})
+    try:
+        yield
+    finally:
+        _PROPIOS.reset(puesto)
+        _SUS_UNIDADES.reset(suyas)
+
+
+def unidad_propia(nombre: str) -> str | None:
+    """La unidad que se enseña; ``None`` si no se ha dicho."""
+    unidades = _SUS_UNIDADES.get()
+    return unidades[nombre] if nombre in unidades else None
+
+
+def hay_propios() -> bool:
+    return bool(_PROPIOS.get())
+
+
+def propios(nombre: str) -> tuple[str, ...]:
+    nombres = _PROPIOS.get()
+    return nombres[nombre] if nombre in nombres else ()
+
+
 def texto(nombre: str, abreviar: bool = True) -> str:
+    suyos = propios(nombre)
+    return suyos[0] if suyos else _texto(nombre, abreviar)
+
+
+@lru_cache(maxsize=4096)
+def _texto(nombre: str, abreviar: bool = True) -> str:
     derivada = _derivada(nombre)
     if derivada:
         base, orden = derivada
-        return texto(base, abreviar) + ("\u0308" if orden == 2 else "\u0307")
+        return _texto(base, abreviar) + ("\u0308" if orden == 2 else "\u0307")
     cabeza, subs, prima = _partes(nombre, abreviar)
     salida, sueltos = cabeza + prima, []
     for s in subs:

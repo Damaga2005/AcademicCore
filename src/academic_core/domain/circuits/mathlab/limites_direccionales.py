@@ -10,6 +10,7 @@ Incluye: Definiciones públicas: Direccionales, limites_direccionales, derivada_
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -47,7 +48,7 @@ class Direccionales:
         comun = self.caminos[0][1]
         return (f"límite {comun} en todos los caminos probados "
                 f"({len(self.caminos)}): indicio, no prueba de existencia; "
-                "un camino no probado podría dar otro valor (§5.4)")
+                "un camino no probado podría dar otro valor")
 
 
 _CAMINOS = [("y = 0", "recta"), ("x = 0", "recta"),
@@ -55,7 +56,9 @@ _CAMINOS = [("y = 0", "recta"), ("x = 0", "recta"),
             ("y = 2*x", "recta"), ("y = x/2", "recta"),
             ("y = x^2", "parábola"), ("y = -x^2", "parábola"),
             ("x = y^2", "parábola"), ("x = -y^2", "parábola"),
-            ("y = x^3", "cúbica"), ("x = y^3", "cúbica")]
+            ("y = x^3", "cúbica"), ("x = y^3", "cúbica"),
+            ("y = -x + x^2", "parábola"), ("y = x + x^2", "parábola"),
+            ("y = -x + x^3", "cúbica"), ("y = x + x^3", "cúbica")]
 
 
 def limites_direccionales(f: mx.Expr, vars: list[str], punto: dict,
@@ -97,7 +100,7 @@ def limites_direccionales(f: mx.Expr, vars: list[str], punto: dict,
     prueba = None
     if resultados:
         try:
-            prueba = _prueba_existencia(F, ux, uy, resultados[0][1], trace)
+            prueba = _prueba_existencia(F, ux, uy, resultados[0][1], trace, (_a_num(punto[x]), _a_num(punto[y])))
         except Exception:  # noqa: BLE001 - sin prueba: queda como indicio
             prueba = None
     if prueba is not None:
@@ -105,7 +108,97 @@ def limites_direccionales(f: mx.Expr, vars: list[str], punto: dict,
     return Direccionales(None, tuple(resultados))
 
 
-def _prueba_existencia(F, ux, uy, valor_txt: str, trace) -> str | None:
+#: cómo se llama cada función en lo que se lee
+NOMBRES = {"sin": "sen", "cos": "cos", "tan": "tg", "asin": "arcsen", "atan": "arctg", "sinh": "senh", "tanh": "tgh", "asinh": "argsenh", "atanh": "argtgh"}
+
+
+def _factores(e: mx.Expr) -> list[mx.Expr]:
+    return [*_factores(e.left), *_factores(e.right)] if isinstance(e, mx.Mul) else [e]
+
+
+def _continua(e: mx.Expr, vars) -> bool:
+    """¿Continua en el origen? Cuenta de funciones continuas, con cada denominador distinto de 0 y cada raíz o logaritmo de algo positivo allí."""
+    def en_cero(g: mx.Expr) -> float | None:
+        for v in vars:
+            g = mx.substitute(g, v, mx.Num(0))
+        try:
+            return mx.valor_real(g, {})
+        except Exception:  # noqa: BLE001
+            return None
+
+    if isinstance(e, (mx.Num, mx.Sym)):
+        return True
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul)):
+        return _continua(e.left, vars) and _continua(e.right, vars)
+    if isinstance(e, mx.Neg):
+        return _continua(e.arg, vars)
+    if isinstance(e, mx.Div):
+        v = en_cero(e.right)
+        return v is not None and abs(v) > 1e-9 and _continua(e.left, vars) and _continua(e.right, vars)
+    if isinstance(e, mx.Pow) and (k := mx.exact_value(e.exponent)) is not None and k.denominator == 1:
+        v = en_cero(e.base)
+        return _continua(e.base, vars) and (k > 0 or v is not None and abs(v) > 1e-9)
+    if isinstance(e, mx.Root):
+        v = en_cero(e.radicand)
+        return v is not None and v > 1e-9 and _continua(e.radicand, vars)
+    if isinstance(e, mx.Call) and len(e.args) == 1:
+        v = en_cero(e.args[0])
+        return _continua(e.args[0], vars) and (e.name in ("sin", "cos", "exp", "atan", "sinh", "cosh", "tanh", "abs") or e.name in ("ln", "sqrt") and v is not None and v > 1e-9)
+    return False
+
+
+def _polinomio(e: mx.Expr, vars) -> bool:
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as Pm
+
+    try:
+        return all(n in vars for m in Pm.as_poly(e) for n, _ in m)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _por_equivalentes(e: mx.Expr, vars, cambios: list[tuple[str, mx.Expr]]) -> mx.Expr:
+    """Los factores sen u, tg u, eᵘ − 1, ln(1 + u), 1 − cos u… con u polinomio y u → 0, cambiados por u (o u²/2)."""
+    if isinstance(e, (mx.Mul, mx.Div)):
+        return type(e)(_por_equivalentes(e.left, vars, cambios), _por_equivalentes(e.right, vars, cambios))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_por_equivalentes(e.arg, vars, cambios))
+    if isinstance(e, mx.Pow) and isinstance(e.exponent, mx.Num):
+        return mx.Pow(_por_equivalentes(e.base, vars, cambios), e.exponent)
+
+    def nulo(u: mx.Expr) -> bool:
+        if not _polinomio(u, vars) or not any(mx.depends(u, v) for v in vars):
+            return False
+        for v in vars:
+            u = mx.substitute(u, v, mx.Num(0))
+        return mx.exact_value(u) == 0
+
+    u, por, forma = None, None, ""
+    if isinstance(e, mx.Call) and len(e.args) == 1:
+        if e.name in ("sin", "tan", "asin", "atan", "sinh", "tanh", "asinh", "atanh"):
+            u = por = e.args[0]
+            forma = f"{NOMBRES[e.name]}(U) ~ U"
+        elif e.name in ("ln", "log"):
+            u = por = mx.Sub(e.args[0], mx.Num(1)) if e.name == "ln" else None
+            forma = "ln(1 + u) ~ u con u = U"
+    elif isinstance(e, (mx.Sub, mx.Add)):
+        signo, a, b = 1, e.left, e.right
+        if isinstance(e, mx.Add):
+            a, b = (b, a) if mx.exact_value(a) in (1, -1) else (a, b)
+        if isinstance(a, mx.Num) and isinstance(e, mx.Sub):
+            signo, a, b = -1, b, a
+        unidad = mx.exact_value(b) if isinstance(e, mx.Sub) else -(mx.exact_value(b) or 0)
+        if unidad == 1 and isinstance(a, mx.Call) and a.name in ("exp", "cos", "cosh"):
+            u = a.args[0]
+            por = u if a.name == "exp" else mx.Div(mx.Pow(u, mx.Num(2)), mx.Num(-2 if a.name == "cos" else 2))
+            por = mx.Neg(por) if signo < 0 else por
+            forma = {"exp": "e^u − 1 ~ u", "cos": "1 − cos u ~ u²/2", "cosh": "cosh u − 1 ~ u²/2"}[a.name] + " con u = U"
+    if u is None or por is None or not nulo(u):
+        return e
+    cambios.append((forma, u))
+    return por
+
+
+def _prueba_existencia(F, ux, uy, valor_txt: str, trace, centro=(mx.Num(0), mx.Num(0))) -> str | None:
     """Existencia del límite en (0, 0) de F(u_x, u_y) = L, probada:
     1) composición: F = g(w) con una sola subexpresión w(u) → 0, y lím g = L en 1V;
     2) acotación en polares: |F − L| ≤ h(r) con h(r) → 0 (|cos t|, |sen t| ≤ 1)."""
@@ -118,6 +211,44 @@ def _prueba_existencia(F, ux, uy, valor_txt: str, trace) -> str | None:
     L = MI.leer(valor_txt)
     if mx.valor_real(L, {}) is None:
         return None
+    def dice(e: mx.Expr) -> str:
+        """La cuenta con las variables de partida, no con las trasladadas al origen."""
+        for u, c in zip((ux, uy), centro, strict=True):
+            e = mx.substitute(e, u, mx.Sym(u[2:]) if mx.exact_value(c) == 0 else mx.Sub(mx.Sym(u[2:]), c))
+        return mx.text(MI._limpio(e))
+
+    # 0) continua en el punto, o algo acotado por algo que tiende a 0
+    if _continua(F, (ux, uy)):
+        texto = "la función es continua en el punto, así que el límite es su valor"
+        trace.verificacion("mv.limite_continua", texto)
+        return texto
+    factores = _factores(F)
+    if mx.valor_real(L, {}) == 0 and len(factores) > 1:
+        acotados = [g for g in factores if isinstance(g, mx.Call) and g.name in ("sin", "cos", "atan", "tanh")]
+        otros = [g for g in factores if not any(g is h for h in acotados)]
+        if acotados and otros:
+            G0 = otros[0]
+            for g in otros[1:]:
+                G0 = mx.Mul(G0, g)
+            en_el_punto = mx.valor_real(mx.substitute(mx.substitute(G0, ux, mx.Num(0)), uy, mx.Num(0)), {}) if _continua(G0, (ux, uy)) else None
+            if en_el_punto == 0 or en_el_punto is None and _prueba_existencia(G0, ux, uy, "0", Trace(), centro):
+                texto = f"{dice(G0)} → 0 y el otro factor ({', '.join(sorted({NOMBRES[g.name] for g in acotados}))}) está acotado: el producto tiende a 0"
+                trace.verificacion("mv.limite_acotado", texto)
+                return texto
+    # sen u = u·(sen u/u), y sen u/u → 1 cuando u → 0
+    cambios: list[tuple[str, mx.Expr]] = []
+    G0 = _por_equivalentes(F, (ux, uy), cambios)
+    if cambios:
+        G0 = MI._limpio(MI._racional(MI._limpio(G0)))
+        dicho = " y ".join(dict.fromkeys(forma.replace("U", dice(u)) for forma, u in cambios))
+        if not mx.depends(G0, ux) and not mx.depends(G0, uy) or _polinomio(G0, (ux, uy)):
+            texto = f"{dicho}, y al cambiarlo queda {dice(G0)}, que es continua"
+        else:
+            resto = _prueba_existencia(G0, ux, uy, valor_txt, Trace(), centro)
+            texto = resto and f"{dicho}, y al cambiarlo queda {dice(G0)}: {resto}"
+        if texto:
+            trace.verificacion("mv.limite_equivalentes", texto, why="un factor con límite 1 no cambia el límite")
+            return texto
     # 1) composición
     for w in _subexpresiones(F, {ux, uy}):
         g = _reemplaza(F, w, mx.Sym("w__"))
@@ -243,6 +374,7 @@ def _cota_polar(G, ux, uy, valor_txt, trace) -> str | None:
     cota: mx.Expr = mx.Num(0)
     for m, c in p.items():
         k = 0
+        log: mx.Expr = mx.Num(1)
         for nombre, e in m:
             if nombre == "r__":
                 k = e
@@ -250,9 +382,11 @@ def _cota_polar(G, ux, uy, valor_txt, trace) -> str | None:
                                          Pm.es_llamada(nombre, "sin")) and \
                     Pm.atom_text(nombre)[4:-1] == "t__":
                 continue
+            elif Pm.is_atom(nombre) and Pm.es_llamada(nombre, "ln") and "t__" not in Pm.atom_text(nombre) and e == 1:
+                log = mx.Call("abs", (mx.parse(Pm.atom_text(nombre)),))      # r^k·|ln r| → 0
             else:
                 return None
-        cota = mx.Add(cota, mx.Mul(mx.Num(abs(c)), mx.Pow(r_, mx.Num(k))))
+        cota = mx.Add(cota, mx.Mul(mx.Mul(mx.Num(abs(c)), mx.Pow(r_, mx.Num(k))), log))
     h = MI._limpio(mx.Div(cota, mx.Call("abs", (den,))))
     lr = LM.limite(h, "r__", "0", "+")
     if lr.expr is None or mx.exact_value(lr.expr) != 0:
@@ -325,6 +459,8 @@ def _camino(F: mx.Expr, ux: str, uy: str, nombre: str) -> mx.Expr:
         return mx.substitute(F, uy, mx.Pow(X, mx.Num(Fraction(3))))
     if nombre == "x = y^3":
         return mx.substitute(F, ux, mx.Pow(Y, mx.Num(Fraction(3))))
+    if m := re.fullmatch(r"y = (-?)x \+ x\^([23])", nombre):
+        return mx.substitute(F, uy, mx.Add(mx.Neg(X) if m[1] else X, mx.Pow(X, mx.Num(Fraction(int(m[2]))))))
     raise _error("BAD_INPUT", f"camino desconocido «{nombre}»")
 
 

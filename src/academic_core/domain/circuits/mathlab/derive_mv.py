@@ -298,10 +298,10 @@ def _walk_all(e: mx.Expr):
         yield from _walk_all(e.expr)
 
 
-def gradient(expr: mx.Expr, trace: Trace | None = None) -> dict[str, mx.Expr]:
-    """Partial derivative of ``expr`` in every free variable."""
+def gradient(expr: mx.Expr, trace: Trace | None = None, names: list[str] | None = None) -> dict[str, mx.Expr]:
+    """Partial derivative of ``expr`` in every free variable, or only in ``names``."""
     trace = trace if trace is not None else Trace()
-    names = sorted(mx.variables(expr))
+    names = sorted(names or mx.variables(expr))
     out: dict[str, mx.Expr] = {}
     for name in names:
         out[name] = differentiate(expr, name, trace)
@@ -361,7 +361,13 @@ def verify_derivative(f: mx.Expr, derivative: mx.Expr, var: str) -> V.Seal:
             continue
         tested += 1
         scale = max(1.0, abs(analytic))
-        worst = max(worst, abs(numeric - analytic.real) / scale)
+        error = abs(numeric - analytic.real) / scale
+        if error > 1e-5:
+            # x^(x^x) crece tan deprisa que la diferencia finita no llega: con el paso a la mitad y extrapolando se ve si es ella la que falla
+            medio = finite_difference(f, var, env, float(DIFF_STEP) / 2)
+            if medio is not None:
+                error = min(error, abs((4 * medio - numeric) / 3 - analytic.real) / scale)
+        worst = max(worst, error)
     if tested == 0:
         return V.Seal(V.NUMERIC_ONLY, "sin puntos evaluables",
                       "no se pudo comparar la derivada numéricamente")
@@ -392,13 +398,35 @@ def _segundo_camino(f, derivative, var, names) -> str:
                 return None
             g = ln_de(f)
             if g is None:
-                return ""
+                natural = _en_neperianos(f)
+                if natural == f:
+                    return ""
+                ok = V.check_equivalence(_en_neperianos(derivative), derivada_directa(natural, var))[0]
+                return "cambio de base log_b u = ln u/ln b" if ok else ""
             otra = mx.Mul(f, derivada_directa(g, var))
             nombre = "derivación logarítmica f·(g·ln f)′"
         ok = V.check_equivalence(derivative, otra)[0]
     except Exception:  # noqa: BLE001
         return ""
     return nombre if ok else ""
+
+
+def _en_neperianos(e: mx.Expr) -> mx.Expr:
+    """log₁₀ u y log_b u, escritos como ln u/ln b."""
+    if isinstance(e, mx.Call):
+        args = tuple(_en_neperianos(a) for a in e.args)
+        if e.name == "log10" and len(args) == 1:
+            return mx.Div(mx.Call("ln", args), mx.Call("ln", (mx.Num(Fraction(10)),)))
+        if e.name == "log" and len(args) == 2:
+            return mx.Div(mx.Call("ln", (args[1],)), mx.Call("ln", (args[0],)))
+        return mx.Call(e.name, args)
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return type(e)(_en_neperianos(e.left), _en_neperianos(e.right))
+    if isinstance(e, mx.Pow):
+        return mx.Pow(_en_neperianos(e.base), _en_neperianos(e.exponent))
+    if isinstance(e, mx.Neg):
+        return mx.Neg(_en_neperianos(e.arg))
+    return mx.Root(e.degree, _en_neperianos(e.radicand)) if isinstance(e, mx.Root) else e
 
 
 def _e01_derivative_of(f: mx.Expr, var: str) -> mx.Expr:

@@ -15,6 +15,7 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "cruce_rio_relativo": (r"t_{min}=\frac{d}{v_b}", r"\sin\varphi=\frac{v_r}{v_b}", r"t_{perp}=\frac{d}{\sqrt{v_b^2-v_r^2}}"),
     "calculadora_cinematica_general_3d": (r"\vec r(t)=\vec r_0+\vec v_0t+\tfrac12\vec a t^2", r"\vec v(t)=\vec v_0+\vec a t"),
     "calculadora_cinematica_mru_mrua_parabolico": (r"x=x_0+v_{0x}t", r"y=y_0+v_{0y}t-\tfrac12gt^2", r"v=v_0+at", r"v_0=\frac{gT}{2}\quad\text{(vuelo vertical de duración }T)", r"\Delta y=v_0\sin\theta\,t-\tfrac12 gt^2",),
+    "despeje_de_formulas": (r"v=v_0+at", r"s=v_0t+\tfrac12at^2", r"F=ma", r"V=IR", r"pV=nRT", r"E=hf"),
     "calculadora_moviment_circular_mcu_mcua": (r"\theta=\theta_0+\omega_0t+\tfrac12\alpha t^2", r"v=\omega R", r"a_c=\omega^2R"),
     "calculadora_fisica_relativista_especial": (r"\gamma=\frac{1}{\sqrt{1-\beta^2}}", r"\Delta t=\gamma\,\Delta\tau", r"L=\frac{L_0}{\gamma}", r"E=\gamma m_0c^2"),
     # 02 · Dinámica
@@ -83,6 +84,8 @@ FORMULAS: dict[str, tuple[str, ...]] = {
     "transmisibilidad_vibracion": (r"T_r=\sqrt{\frac{1+(2\zeta r)^2}{(1-r^2)^2+(2\zeta r)^2}}", r"r=f/f_n"),
     "membrana_circular_modos": (r"f_{mn}=\frac{\alpha_{mn}c}{2\pi a}", r"c=\sqrt{T/\sigma}"),
     "membrana_rectangular_modos": (r"f_{mn}=\frac c2\sqrt{\left(\frac m{L_x}\right)^2+\left(\frac n{L_y}\right)^2}", r"c=\sqrt{T/\sigma}"),
+    "cuerpos_en_el_plano": (r"\vec F=q\,\vec E=m\,\vec g", r"W=q\,(V_{salida}-V_{llegada})", r"\vec E=\sum k\frac{q_i}{r_i^2}\hat r_i", r"\vec g=-\sum G\frac{m_i}{r_i^2}\hat r_i"),
+    "ecuacion_de_onda": (r"y=A\sin(\omega t\mp kx+\varphi)", r"\omega=2\pi f=\frac{2\pi}{T}", r"k=\frac{2\pi}{\lambda}", r"v=\frac{\omega}{k}"),
     "calculadora_vibracions_ones_harmonica_optica": (r"x=A\cos(\omega t+\varphi_0)", r"v=-A\omega\sin(\omega t+\varphi_0)", r"\omega=\sqrt{k/m}"),
     # 07 · Acústica
     "calculadora_acustica_i_decibels": (r"v=\sqrt{\gamma RT/M}", r"I=\frac{p_{rms}^2}{\rho v}", r"L=10\log_{10}\frac{I}{I_0}"),

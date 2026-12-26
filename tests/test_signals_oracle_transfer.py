@@ -44,8 +44,9 @@ def test_difference_equation_poles_zeros_and_stability():
     assert list(g.zeros()) == [0j, 0j]
     assert h.is_stable and not Z([1.0], [1.0, -1.0]).is_stable and Z([1.0], [1.0, -0.99999]).is_stable
     plot = h.pole_zero_plot_data(circle_points=8)
-    assert plot.unit_circle == pytest.approx([(math.cos(k * math.pi / 4), math.sin(k * math.pi / 4))
-                                              for k in range(9)])
+    assert len(plot.unit_circle) == 9
+    for k, point in enumerate(plot.unit_circle):             # approx no admite listas de parejas desde pytest 9
+        assert point == pytest.approx((math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)))
     assert plot.is_stable and len(plot.poles) == 3
 
 

@@ -98,6 +98,7 @@ Rectangle {
                 model: [["p", "+ Texto"], ["h2", "+ Subapartado"], ["li", "+ Lista"], ["fig", "+ Figura"], ["code", "+ Código"], ["tbl", "+ Tabla"]]
                 AcButton { required property var modelData; objectName: "addPart_" + modelData[0]; small: true; text: modelData[1]; onClicked: report.addPart(root.item.id, modelData[0]) }
             }
+            ReportCompare { objectName: "addCompare"; section: root.item.id ?? "" }
         }
         Hint { visible: root.item.kind === "cus"; text: "Las figuras y el código salen de los archivos del proyecto. En el texto, **negrita**; deja una línea en blanco entre párrafos."; textFormat: Text.PlainText }
 

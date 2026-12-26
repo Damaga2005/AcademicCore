@@ -22,8 +22,10 @@ from academic_core.domain.digital import descripcion
 from academic_core.domain.digital.esquema import MSI
 from academic_core.errors import AcademicCoreError, ValidationError
 
+from .save_file import save
 from . import digital_geometria as G
 from . import textos_digital as TX
+from . import theme
 from .digital_orden import ordenar
 from .digital_svg import esquema_svg
 from .qml_devices import _Saved
@@ -625,6 +627,18 @@ class LogicDrawBridge(_Saved):
         self._example = -1
         self._after()
 
+    @Slot(str)
+    def block(self, kind: str) -> None:
+        """La función de la tabla, con un multiplexor, un decodificador o una memoria."""
+        try:
+            design = self.table.block(kind)
+            ordenar(design)
+        except ValidationError as exc:
+            self._refuse(exc)
+        else:
+            self.take(design)
+        self.place.go("draw")
+
     # -- calcar una foto
     def trace(self, image: QImage) -> None:
         """La foto, de fondo en un dibujo nuevo."""
@@ -717,11 +731,11 @@ class LogicDrawBridge(_Saved):
             if kind == "png":
                 box = QBuffer()
                 box.open(QBuffer.OpenModeFlag.WriteOnly)
-                self._picture().save(box, "PNG")
-                Path(path).write_bytes(incrustar_png(bytes(box.data()), b.design))      # con el circuito dentro: «Desde una foto» lo recupera
+                self.picture().save(box, "PNG")
+                save(path, incrustar_png(bytes(box.data()), b.design))      # con el circuito dentro: «Desde una foto» lo recupera
             else:
                 text = b.design.to_json() if kind == "json" else incrustar_svg(esquema_svg(b.design, estilo=b.style_id), b.design) if kind == "svg" else diseno_a_blif(b.design)
-                Path(path).write_text(text, encoding="utf-8")
+                save(path, text)
         except OSError:
             self._refuse(ValidationError("No se ha podido guardar ahí."))
             return
@@ -730,23 +744,40 @@ class LogicDrawBridge(_Saved):
             return
         self.said.emit("Logigrama guardado")
 
-    def _picture(self) -> QImage:
-        """El dibujo entero, sin rejilla ni lo elegido, a doble resolución."""
-        b = Board()
+    def paper(self, most: float = 6000) -> Board:
+        """Una copia del dibujo entero, en claro, sin rejilla ni nada elegido, con el tamaño que pide; ``most``, el ancho que no se pasa."""
+        b = _Paper()
         b.set_design(DigitalDesign.from_json(self._board.design.to_json()))
         b.style_id, b.names, b.show_grid, b.show_minimap = self._board.style_id, self._board.names, False, False
         boxes = [G.caja(e) for e in b.design.elements.values()] or [G.Bounds(0, 0, 10, 10)]
-        k = min(20.0, 6000 / max(1.0, max(c.x1 for c in boxes) - min(c.x0 for c in boxes) + 6))
-        w, h = (int(k * (max(getattr(c, a + "1") for c in boxes) - min(getattr(c, a + "0") for c in boxes) + 6)) for a in "xy")
-        b.resize(w, h)
+        k = min(20.0, most / max(1.0, max(c.x1 for c in boxes) - min(c.x0 for c in boxes) + 6))
+        b.resize(*(int(k * (max(getattr(c, a + "1") for c in boxes) - min(getattr(c, a + "0") for c in boxes) + 6)) for a in "xy"))
         b.fit()
-        image = QImage(2 * w, 2 * h, QImage.Format.Format_RGB32)
+        return b
+
+    def picture(self, most: float = 6000) -> QImage:
+        """``paper`` en una imagen, a doble resolución."""
+        b = self.paper(most)
+        image = QImage(2 * b.width(), 2 * b.height(), QImage.Format.Format_RGB32)
         painter = QPainter(image)
-        painter.scale(2, 2)
-        b.pintar(painter)
-        painter.end()
+        try:
+            painter.scale(2, 2)
+            b.pintar(painter)
+        finally:
+            painter.end()
         b.deleteLater()
         return image
+
+
+class _Paper(Board):
+    """El dibujo para un papel: claro aunque la app esté en oscuro, y sin los puntos de aviso de la revisión."""
+
+    def pintar(self, p: QPainter) -> None:
+        self._findings = ()
+        super().pintar(p)
+
+    def tokens(self):
+        return theme.LIGHT
 
 
 def _help(kind: str):

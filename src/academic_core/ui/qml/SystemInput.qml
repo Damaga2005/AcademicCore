@@ -43,6 +43,7 @@ AcCard {
         opacity: dsys.busy ? 0.6 : 1
         AcText { objectName: "sysForm"; width: parent.width; text: "Entendido como: " + root.v.form.toLowerCase(); font.pixelSize: 12; color: Theme.secondary; wrapMode: Text.WordWrap }
         Repeater { model: root.v.formulas; MonoText { required property var modelData; objectName: "sysFormula"; width: parent.width; wrapMode: Text.Wrap; text: modelData.text; Accessible.name: modelData.name + ": " + text } }
+        NoteButton { visible: root.v.ready && root.v.error === ""; source: "dsys" }
         SimKpis { objectName: "sysKpis"; width: parent.width; rows: root.v.kpi }
         Repeater { model: root.v.notes; WarnNote { required property string modelData; objectName: "sysNote"; width: parent.width; text: modelData } }
     }

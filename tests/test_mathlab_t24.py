@@ -47,7 +47,7 @@ def test_cada_familia_tiene_su_propia_operacion():
     ("sin(x) = 1/2", "1/6·π"),
     ("cos(x) = 1/2", "1/3·π"),
     ("tan(x) = 1", "1/4·π"),
-    ("sec(x) = 1", "0"),
+    ("sec(x) = 1", "x = 2·π·k"),
     ("csc(x) = 1", "1/2·π"),
     ("cot(x) = 1", "1/4·π"),
 ])
@@ -61,7 +61,7 @@ def test_resolver_verifica_sustituyendo_miembros_y_lo_dice():
     resultado = pedir("resolver", "sin(x)^2 - 1/2 = 0")
     assert resultado.sello.verdict == V.VERIFIED
     assert "sustitución" in resultado.sello.method
-    assert "familias" in resultado.sello.detail
+    assert "cumple" in resultado.sello.detail
 
 
 def test_resolver_inequidad_verifica_muestreando_el_conjunto():

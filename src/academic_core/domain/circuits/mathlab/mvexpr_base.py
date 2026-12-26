@@ -78,7 +78,7 @@ _FUNCTIONS: dict[str, tuple[tuple[str, ...], int | None]] = {
     # ML-8: escalón y delta (la delta no tiene valor numérico: ninguna comprobación
     # puede evaluarla por descuido)
     "heaviside": (("heaviside", "escalon", "Heaviside"), 1),
-    "delta": (("delta", "dirac"), 1),
+    "delta": (("delta", "dirac", "δ"), 1),
 }
 
 #: two-argument root written ``raiz(x, n)`` / ``root(x, n)`` -> n-th root of x

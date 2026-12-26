@@ -69,6 +69,28 @@ def _vectores(peticion: C.Peticion) -> C.Resultado:
                       "cálculos: escalar, vectorial, norma, unitario, angulo, proyeccion, "
                       "mixto, distancia, area_paralelogramo, area_triangulo")
     calc = str(e["calculo"])
+    if calc == "combinacion":                                # {"calculo": "combinacion", "coeficientes": [2, -1], "vectores": [[1, 2], [3, 4]]}
+        vs, ks = e.get("vectores") or [], e.get("coeficientes") or []
+        if not vs or len(vs) != len(ks) or len({len(v) for v in vs}) != 1:
+            raise C.error("BAD_INPUT", "hacen falta vectores con las mismas componentes y un número por cada uno")
+        trace = Trace()
+        trace.metodo("vectores.combinacion", "Se multiplica cada vector por su número y se suman componente a componente", why="con vectores en coordenadas, sumar es sumar cada coordenada por su lado")
+        k_, v_ = [_expr(str(k)) for k in ks], [_vec_de(v, "vectores") for v in vs]
+        w = []
+        for i in range(len(v_[0])):
+            s = expresiones_ast.Mul(k_[0], v_[0][i])
+            for k, v in zip(k_[1:], v_[1:], strict=True):
+                s = expresiones_ast.Add(s, expresiones_ast.Mul(k, v[i]))
+            w.append(_limpia(s))
+        return _finalizar(peticion, trace, _vtxt(w), aproximado=None, sello=V.Seal(V.VERIFIED, "componente a componente", "cuenta exacta"))
+    if calc == "letra":                                      # {"calculo": "letra", "que": "perpendiculares", "vectores": [[1, "k"], [3, 1]], "letra": "k"}
+        from academic_core.domain.circuits.mathlab import letra_en_vectores
+
+        vs, trace = e.get("vectores") or [], Trace()
+        if not isinstance(vs, list) or not all(isinstance(v, (list, tuple)) for v in vs):
+            raise C.error("BAD_INPUT", "hacen falta los vectores, uno por línea")
+        filas = letra_en_vectores.frase(str(e.get("que") or ""), [list(v) for v in vs], str(e.get("letra") or ""), trace, e.get("vale") or None)
+        return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "cada valor, puesto en los vectores y medido", ""))
     u = _vec_de(e.get("u") or e.get("a"), "u")
     v = _vec_de(e.get("v") or e.get("b"), "v") if (e.get("v") or e.get("b")) else None
     trace = Trace()
@@ -165,6 +187,14 @@ def _matrices_ops(peticion: C.Peticion, e: dict, calculo: str) -> C.Resultado:
         ok = all(mvexpr_presentacion.text(_limpia(expresiones_ast.Sub(x, y))) == "0"
                  for f1, f2 in zip(T(R), mul(T(B), T(A))) for x, y in zip(f1, f2))
         detalle = "(AB)ᵀ = BᵀAᵀ"
+    elif calculo == "resta":
+        B = mat(e.get("b"), "b")
+        if len(A) != len(B) or len(A[0]) != len(B[0]):
+            raise C.error("BAD_INPUT", "las dos matrices tienen que tener el mismo tamaño")
+        R, ok = [[_limpia(expresiones_ast.Sub(x, y)) for x, y in zip(f, g)] for f, g in zip(A, B)], True
+    elif calculo == "escalar":
+        k = _expr(str(e.get("k", e.get("n", 1))))
+        R, ok = [[_limpia(expresiones_ast.Mul(k, x)) for x in f] for f in A], True
     elif calculo == "suma":
         B = mat(e.get("b"), "b")
         if len(A) != len(B) or len(A[0]) != len(B[0]):

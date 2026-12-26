@@ -551,7 +551,8 @@ def _modal_racional(a: list, b: list, c: list, d: list, n: int) -> CanonicalForm
                            "repeated eigenvalues need the Jordan chain: declared")
     columnas = []
     a_modal = [[Fraction(0) for _ in range(n)] for _ in range(n)]
-    for indice, (tipo, lam) in enumerate(bloques):
+    for tipo, lam in bloques:
+        indice = len(columnas)              # una pareja compleja ocupa dos: no vale el número de bloque
         if tipo == "real":
             vector = _vector_propio(a, lam)
             columnas.append([v[0] for v in vector])

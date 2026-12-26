@@ -358,6 +358,8 @@ class CourseBridge(DataBridge):
         self._data: dict = {}
         self._activities: list[so.Activity] = []
         self._filter, self._scheme = 0, ""
+        self._guess: dict[str, Decimal] = {}          # notas supuestas: no se guardan
+        self._guess_error = ""
         self._monday = self._this_monday()
         self._open = ""
         self._own_tools: list[str] = []
@@ -371,6 +373,7 @@ class CourseBridge(DataBridge):
     def _sync(self) -> None:
         if self.nav.subjectId != self._open:
             self._open, self._scheme, self._filter = self.nav.subjectId, "", 0
+            self._guess, self._guess_error = {}, ""
             self._monday = self._this_monday()
             self.refresh()
 
@@ -626,6 +629,7 @@ class CourseBridge(DataBridge):
             "pending": so.num(at.pending), "mean": so.num(at.mean), "started": at.evaluated > 0,
             "percent": so.num(at.evaluated * 10), "needed": figure, "neededNote": note,
             "left": ", ".join(pending), "warnings": warnings,
+            "goals": so.goals(g["scheme"]) if at.pending else [], "guess": self._guessed(g),
             "obtainedShare": float(at.obtained / 10), "lostShare": float(at.lost / 10),
             "parts": [{"id": p["id"], "name": p["name"] + (f" ({len(p['members'])})" if p["block"] else ""),
                        "plain": p["name"], "weight": so.num(p["weight"]), "count": len(p["members"]),
@@ -637,6 +641,27 @@ class CourseBridge(DataBridge):
                        "tests": [{"id": m.stable_id, "name": m.name,
                                   "score": "" if m.score is None else so.num(m.score)}
                                  for m in p["members"]]} for p in g["parts"]]}
+
+    def _guessed(self, g: dict) -> dict:
+        """«¿Y si saco…?»: las pruebas sin nota, lo supuesto en cada una y lo que saldría. No se guarda."""
+        left = [m for p in g["parts"] for m in p["members"] if m.score is None]
+        got = so.suppose(g["scheme"], self._guess) or {"text": "", "low": [], "good": False}
+        return {"rows": [{"id": m.stable_id, "name": m.name, "mark": so.num(self._guess[m.stable_id]) if m.stable_id in self._guess else ""} for m in left],
+                "error": self._guess_error, **got}
+
+    @Slot(str, str)
+    def suppose(self, component_id: str, text: str) -> None:
+        """Una nota supuesta; vacía la quita."""
+        self._guess_error = ""
+        try:
+            got = forms.number(text, "nota", 0, 10, optional=True)
+        except ValueError as exc:
+            self._guess_error = str(exc)
+        else:
+            self._guess.pop(component_id, None)
+            if got is not None:
+                self._guess[component_id] = Decimal(str(got))
+        self.refresh()
 
     @Property("QVariantMap", notify=changed)
     def grades(self) -> dict:

@@ -27,7 +27,7 @@ def _markov(peticion: C.Peticion) -> C.Resultado:
     if not isinstance(e, dict) or "P" not in e:
         raise C.error("BAD_INPUT", "se espera {'P': matriz de transición, ...}")
     trace = Trace()
-    r = EV.markov(e["P"], inicial=int(e.get("inicial", 0)),
+    r = EV.markov(e["P"], inicial=e["inicial"] if isinstance(e.get("inicial"), (list, tuple)) else int(e.get("inicial", 0)),
                   pasos=None if e.get("pasos") is None else int(e["pasos"]),
                   simular=int(e.get("simular", 0)), semilla=peticion.semilla, trace=trace)
     if r.pasos_simulados and r.estacionaria is not None and not r.coincide:
@@ -40,13 +40,20 @@ def _markov(peticion: C.Peticion) -> C.Resultado:
 
 
 def _cola_mm1(peticion: C.Peticion) -> C.Resultado:
-    """ML-12: M/M/1 — the formulas, and a seeded discrete-event simulation beside them."""
+    """ML-12: M/M/c y M/M/c/K exactas; con ``clientes``, además, M/M/1 al lado de una simulación sembrada."""
     from academic_core.domain.circuits.mathlab import eventos as EV
 
     e = peticion.entrada
     if not isinstance(e, dict) or "lambda" not in e or "mu" not in e:
-        raise C.error("BAD_INPUT", "se espera {'lambda': ..., 'mu': ..., 'clientes': ...}")
+        raise C.error("BAD_INPUT", "se espera {'lambda': ..., 'mu': ..., 'puestos': ..., 'sitio': ..., 'suceso': 'P(N>2)'}")
     trace = Trace()
+    if not e.get("clientes"):
+        from academic_core.domain.circuits.mathlab import colas
+
+        exacto = colas.calcula(e["lambda"], e["mu"], e.get("puestos"), e.get("sitio"), str(e.get("suceso") or ""), trace)
+        return _finalizar(peticion, trace, exacto, aproximado=None, sello=V.Seal(V.VERIFIED, "las ecuaciones de equilibrio de cada estado, y sumando n·pₙ"))
+    if e.get("puestos") not in (None, "", 1, "1") or e.get("sitio") not in (None, ""):
+        raise C.unsupported("la simulación solo sabe con un puesto y sin límite de sitio; sin «clientes» se calcula exacto")
     r = EV.cola_mm1(float(e["lambda"]), float(e["mu"]), int(e.get("clientes", 20000)),
                     peticion.semilla, trace)
     aviso = ("la simulación es una muestra: su diferencia con la teoría baja como "

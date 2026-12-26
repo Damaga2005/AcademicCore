@@ -16,7 +16,7 @@ from academic_core.domain.circuits.circuits import (
     metodo_mallas, metodo_millman, metodo_mna, metodo_nodal,
     metodo_reduccion, metodo_superposicion, metodo_thevenin,
 )
-from academic_core.domain.circuits.circuits.metodo_comun import SolucionDC
+from academic_core.domain.circuits.circuits.metodo_comun import SolucionDC, fraccion_corta
 from academic_core.domain.circuits.circuits.pasos import (
     Hipotesis, Sello, Traza,
 )
@@ -189,7 +189,7 @@ def _resolver_dc(circuito: Circuit, objetivo: str, puerto, metodo) -> InformeDC:
         equiv = {}
     traza.anade("RESULT", eleccion.metodo, "solución completa",
                 despues="; ".join(
-                    f"V({k})={v}" for k, v in sorted(sol.tensiones.items())
+                    f"V({k})={fraccion_corta(v)}" for k, v in sorted(sol.tensiones.items())
                     if k != perfil.ref),
                 motivo="todas las incógnitas determinadas")
     sello = verifica(circuito, perfil, sol, eleccion.metodo, traza)

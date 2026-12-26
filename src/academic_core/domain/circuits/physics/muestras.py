@@ -7,6 +7,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.despeje_de_formulas import ejemplo
+
 MUESTRAS: dict[str, dict[str, Any]] = {
     "analisis_datos_discretos_1d": {
         "t": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],
@@ -503,7 +505,6 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "C0_pF": 88.5,
         "V0": 12.0,
         "area_m2": 0.01,
-        "d_m": 0.001,
         "kappa": 2.0,
     },
     "indicador_capacitiu_combustible": {
@@ -1126,7 +1127,6 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "corriente_I_A": 2.0,
     },
     "calculadora_induccio_i_acoblament_general": {
-        "L": 1.0,
         "tipo": "espira_giratoria_solenoide",
         "n_espiras_por_metro": 1000.0,
         "I_solenoide_A": 2.0,
@@ -1372,6 +1372,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "g": 9.8,
         "t": 1.0,
     },
+    "cuerpos_en_el_plano": {"modo": "cargas", "cargas": [{"q": -3.0e-6, "pos": [-2.0, 0.0, 0.0]}, {"q": 2.0e-6, "pos": [3.0, 0.0, 0.0]}], "punto": [0.0, 4.0, 0.0], "carga_prueba_C": 4.0e-6},
+    "ecuacion_de_onda": {"sentido": "+x", "amplitud_m": 0.02, "frecuencia_hz": 50.0, "longitud_onda_m": 0.5, "x0_m": 0.0, "t0_s": 0.0, "elongacion_0_m": 0.01, "se_mueve": "sube", "x_posicion_m": 0.3, "t_tiempo_s": 0.012},
+    "despeje_de_formulas": {"tema": "mrua", **ejemplo("mrua")},
     "calculadora_moviment_circular_mcu_mcua": {
         "theta0_deg": 0.0,
         "modo": "mcua",

@@ -168,6 +168,11 @@ class BJTParams:
         return self.Rbm is not None
 
     @property
+    def carga_de_base(self) -> bool:
+        """True when 1/qb differs from 1 (Vaf, Var, Ikf, Ikr): ngspice divides Tf's charge by it."""
+        return any(v is not None for v in (self.Vaf, self.Var, self.Ikf, self.Ikr))
+
+    @property
     def con_cargas(self) -> bool:
         """True when the model carries junction charges (depletion and/or diffusion)."""
         return any(x is not None for x in (self.Cje, self.Cjc, self.Tf, self.Tr))
@@ -640,7 +645,9 @@ def bjt_charges(vc, vb, ve, p: BJTParams, ctx):
     Depletion charges of both junctions plus diffusion charges. With
     `Xtf` given (and Vf > 0) the forward diffusion charge carries ngspice's
     XTF/VTF/ITF bias dependence (bjtload.c line652: argtf/arg2/arg3 with
-    ovtf = 1/(1.44·Vtf), including the 1/qb factor), and `Cross` is
+    ovtf = 1/(1.44·Vtf)). The 1/qb factor of the same code applies with or
+    without Xtf (until 2026-12-26 it was only applied with it: with Tf and Ikf
+    the capacitance came out up to 4 times ngspice's), and `Cross` is
     dQbe/dV_R (the transcapacitance term of the same code, geqcb).
     Only meaningful when `p.con_cargas`."""
     zero = Decimal(0)
@@ -659,12 +666,12 @@ def bjt_charges(vc, vb, ve, p: BJTParams, ctx):
                     if p.Cjc is not None else (zero, zero))
         cross = zero
         if p.Tf is not None:
-            if p.Xtf is not None and vf > 0:
+            if (p.Xtf is not None or p.carga_de_base) and vf > 0:
                 w, dw_f, dw_r = _inverse_qb(vf, vr, if_val, ir_val, gf, gr, p, ctx)
                 ovtf = (ctx.divide(Decimal(1),
                                    ctx.multiply(Decimal("1.44"), p.Vtf))
                         if p.Vtf is not None else zero)
-                argtf = p.Xtf
+                argtf = p.Xtf if p.Xtf is not None else zero
                 if ovtf != 0:
                     argtf = ctx.multiply(argtf, ctx.exp(ctx.multiply(vr, ovtf)))
                 arg2 = argtf

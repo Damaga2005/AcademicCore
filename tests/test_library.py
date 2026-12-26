@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import zipfile
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -127,8 +128,17 @@ def test_propose_says_what_each_file_is_and_saves_nothing(core, folder):
     assert dict(zip([p.name for p in found], lib.status(found))) == {
         "Calcul_problemes_tema2.pdf": NEW, "IMG_2031.jpg": PENDING, "SiS_final_gen2025.pdf": NEW,
         "SiS_final_gen2025_sol.pdf": PAIRED, "cosas.zip": PENDING}
-    assert next(p for p in found if p.name == "cosas.zip").error == "tipo de archivo no admitido"
+    assert next(p for p in found if p.name == "cosas.zip").error == ".zip dañado o no seguro"
     assert lib.files() == [] and core.records.all_ids() == []
+
+
+def test_zip_files(core, tmp_path):
+    """Los admite el motor: uno bueno se propone, y lo que no se admite se dice."""
+    with zipfile.ZipFile(tmp_path / "Calcul_practica3.zip", "w") as z:
+        z.writestr("memoria.txt", "Pràctica 3")
+    (tmp_path / "programa.exe").write_bytes(b"MZ")
+    good, bad = core.library.propose([tmp_path / "Calcul_practica3.zip", tmp_path / "programa.exe"])
+    assert good.error == "" and good.guess.subject_id and bad.error == "tipo de archivo no admitido"
 
 
 def test_take(core, filled, folder):

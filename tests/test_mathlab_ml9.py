@@ -376,9 +376,9 @@ def test_paseo_pm1_contra_la_enumeracion_de_caminos():
 
 
 @pytest.mark.parametrize("X,variables,media,R_tau,estacionario", [
-    ("cos(w*t+x)", {"x": {"tipo": "uniforme", "a": "0", "b": "2*pi"}}, "0", "cos(w*τ)/2", True),
+    ("cos(w*t+x)", {"x": {"tipo": "uniforme", "a": "0", "b": "2*pi"}}, "0", "1/2*cos(w*τ)", True),
     ("A*cos(2*t+x)", {"A": {"tipo": "discreta", "valores": [1, -1], "p": ["1/2", "1/2"]},
-                      "x": {"tipo": "uniforme", "a": "0", "b": "2*pi"}}, "0", "cos(2*τ)/2", True),
+                      "x": {"tipo": "uniforme", "a": "0", "b": "2*pi"}}, "0", "1/2*cos(2*τ)", True),
     ("A*cos(t)+B*sin(t)", {"A": {"tipo": "normal", "var": 2}, "B": {"tipo": "normal", "var": 2}},
      "0", "2*cos(τ)", True),
     ("cos(w*t+x)", {"x": {"tipo": "uniforme", "a": "0", "b": "pi"}}, "-2*sin(t*w)/pi", None, False),

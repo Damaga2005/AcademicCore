@@ -327,7 +327,7 @@ def test_r13_p1_fasorial():
     _redondeo(_grados(fi), "-74.2")
     _redondeo(F(vl), "1.1")
     _redondeo(_grados(fvl), "16")
-    assert F(i) != pytest.approx(F(1, 18), abs=F(1, 2000))           # DISCREPANCIAS R13-P1: oficial 1/18
+    assert F(i) != pytest.approx(F(1, 18), abs=float(F(1, 2000)))           # DISCREPANCIAS R13-P1: oficial 1/18
 
 
 def test_r13_p2_vc_de_s_y_el_error_dimensional():

@@ -45,6 +45,7 @@ AcCard {
         }
         Words { visible: (root.v.more ?? 0) > 0; font.pixelSize: 12; text: "Y " + (root.v.more ?? 0) + " más: elige un cable para verlas." }
         Words { objectName: "bridgeWhy"; visible: text !== ""; color: Theme.ink; font.pixelSize: 14; text: root.v.why ?? "" }
+        NoteButton { source: "logicbridges" }
         Words { font.pixelSize: 12; text: "Se prueban todas las parejas, sin saber cuáles van de verdad una al lado de otra. Si un cable depende del otro se cierra un lazo; si entonces oscila o depende de lo de antes, no se cuenta como descubierto." }
     }
 }

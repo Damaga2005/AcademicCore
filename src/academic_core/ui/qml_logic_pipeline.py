@@ -162,9 +162,14 @@ class LogicPipelineBridge(QObject):
         return {"text": self._text, "wrong": self._wrong, "examples": [n for n, _t in P.EXAMPLES], "example": next((i for i, (_n, t) in enumerate(P.EXAMPLES) if t == self._text), -1),
                 "forward": m.forward, "same": m.same, "late": m.late, "where": m.where, "wheres": pick(P.WHERE), "guess": m.guess, "guesses": pick(P.GUESS)}
 
-    def _said(self) -> list[str]:
+    def reasons(self) -> list[tuple[str, list[str]]]:
+        """Lo que se dice de cada fila dibujada, para llevarlo todo junto."""
+        p = self._program
+        return [(p.code[(self._run.lost[i] if lost else self._run.rows[i]).at].text, self._said(k)) for k, (_f, lost, i) in enumerate(self._film[:MAX_ROWS])]
+
+    def _said(self, row: int) -> list[str]:
         r, p = self._run, self._program
-        _f, lost, i = self._film[self._row]
+        _f, lost, i = self._film[row]
         if lost:
             x = r.lost[i]
             return [f"Se busca de más: {p.code[r.rows[x.after].at].text} manda a otro sitio. Se anula en el ciclo {x.last}."]
@@ -193,7 +198,7 @@ class LogicPipelineBridge(QObject):
         needs = P.depends(p)
         regs = {k: v for k, v in sorted(r.regs.items()) if v or any(c.to == k for c in p.code)}
         out = {"ready": True, "row": self._row, "rows": rows, "cycles": max((x["from"] + len(x["cells"]) - 1 for x in rows), default=0), "few": f"Se dibujan las {MAX_ROWS} primeras de {len(self._film)}." if len(self._film) > MAX_ROWS else "",
-               "title": rows[self._row]["text"], "said": self._said(),
+               "title": rows[self._row]["text"], "said": self._said(self._row),
                "facts": [{"name": "Ciclos", "value": str(r.cycles), "note": f"{n} instrucciones"}, {"name": "CPI", "value": _num(r.cpi, 2), "note": "ciclos por instrucción"}, {"name": "Esperas por datos", "value": str(r.data), "note": "ciclos"}, {"name": "Perdidos por saltos", "value": str(r.control), "note": "ciclos"}],
                "lap": f"Cada vuelta del bucle cuesta {_cycles(lap[0])} para {lap[1]} instrucciones: CPI {_num(Decimal(lap[0]) / lap[1], 2)}." if lap else "",
                "others": [[name, str(x.cycles), _num(x.cpi, 2)] for name, _m, x in self._others], "other": next((i for i, (_n, m, _x) in enumerate(self._others) if m == self._machine), -1),

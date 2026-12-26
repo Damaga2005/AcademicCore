@@ -11,13 +11,16 @@ import re
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
+from academic_core.application.physics_wording import well_said
+from academic_core.domain.circuits.physics.formulas_expresiones import EXPRESIONES
+from academic_core.domain.circuits.physics.formulas_por_tema import TIEMPOS, signo, temas
 from academic_core.domain.circuits.physics.unidades import SUFIJOS as UNITS
 from academic_core.domain.circuits.physics.unidades import partir_clave
 
 #: Símbolos sueltos: «nombre|unidad». Vale en todas las operaciones salvo que ``_AT`` diga otra cosa.
 _SHORT = """
 R Radio|m;m Masa|kg;c Velocidad de la luz|m/s;n Índice de refracción|;L Longitud|m;g Gravedad|m/s²;I Corriente|A;a Coeficiente|;t Tiempo|s;v Velocidad|m/s;r Distancia|m;M Masa|kg;l Longitud|m;v0 Velocidad inicial|m/s;R1 Radio interior|m;R2 Radio exterior|m;R3 Radio exterior de la corteza|m
-T Temperatura|K;B Campo magnético|T;n1 Índice del medio 1|;n2 Índice del medio 2|;n0 Índice del medio exterior|;frecuencia Frecuencia|Hz;h Altura|m;b Coeficiente|;q Carga|C;N Número de espiras|;k Constante elástica|N/m;mu Coeficiente de rozamiento|;omega Velocidad angular|rad/s;m1 Masa 1|kg;m2 Masa 2|kg
+T Temperatura|K;temperatura_k Temperatura|K;B Campo magnético|T;n1 Índice del medio 1|;n2 Índice del medio 2|;n0 Índice del medio exterior|;frecuencia Frecuencia|Hz;h Altura|m;b Coeficiente|;q Carga|C;N Número de espiras|;k Constante elástica|N/m;mu Coeficiente de rozamiento|;omega Velocidad angular|rad/s;m1 Masa 1|kg;m2 Masa 2|kg
 A Área|m²;area Área|m²;mu_r Permeabilidad relativa|;epsilon_r Permitividad relativa|;eps_r Permitividad relativa|;eps_r1 Permitividad relativa 1|;eps_r2 Permitividad relativa 2|;x0 Posición inicial|m;y0 Altura inicial|m;T_C Temperatura|°C;Q Carga|C;fem Fuerza electromotriz|V;E0 Amplitud del campo eléctrico|V/m;H0 Amplitud del campo magnético|A/m;B0 Amplitud del campo magnético|T
 x Posición|m;F Fuerza|N;E Campo eléctrico|V/m;d Distancia|m;grados_libertad Grados de libertad|;V1 Volumen inicial|m³;V2 Volumen final|m³;gamma Coeficiente adiabático|;z Posición en el eje|m;N1 Espiras de la bobina 1|;N2 Espiras de la bobina 2|;k_vec Vector de onda|rad/m;potencia_media Potencia media|W/m²;Z Número atómico|;v1i Velocidad inicial 1|m/s;v2i Velocidad inicial 2|m/s
 e Coeficiente de restitución|;S Superficie|m²;conductividad Conductividad térmica|W/(m·K);emisividad Emisividad|;V Volumen|m³;U0 Energía del pozo|J;punto Punto|m;distancia Distancia|m;V0 Tensión inicial|V;kappa Constante dieléctrica|;radi Radio|m;r_int Resistencia interna|Ω;E1 Campo eléctrico 1|V/m;E2 Campo eléctrico 2|V/m;I1 Corriente 1|A;I2 Corriente 2|A
@@ -51,6 +54,18 @@ for _line in _SHORT.strip().splitlines():
 
 #: El mismo símbolo, otra cosa: «operación clave nombre|unidad».
 _AT = """
+calculadora_medis_amb_perdues_general n_r Parte real del índice n′|
+calculadora_medis_amb_perdues_general n_i Parte imaginaria del índice n″|
+calculadora_medis_amb_perdues_general ratio_reflejada_con_rebotes Parte que se refleja, con rebotes|
+calculadora_medis_amb_perdues_general ratio_transmitida_con_rebotes Parte que pasa, con rebotes|
+calculadora_medis_amb_perdues_general ratio_absorbida_con_rebotes Parte que se absorbe, con rebotes|
+calculadora_medis_amb_perdues_general suma_balance_potencias Suma de las tres partes, en una pasada|
+aleta_e_intercambiador_cruzado efectividad Efectividad, con la fórmula ajustada|
+aleta_e_intercambiador_cruzado efectividad_exacta Efectividad, con la serie exacta|
+inversio_parametres_ona_plana_i_potencia campo_por_a Campo que multiplica a la incógnita a|
+inversio_parametres_ona_plana_i_potencia direccion_por_c Dirección que multiplica a la incógnita c|
+ona_plana_condicions_contorn_fase_i_polaritzacio campo_por_A Campo que multiplica a la incógnita A|
+calculadora_moviment_circular_mcu_mcua theta0_deg Ángulo inicial|°
 analisis_datos_discretos_1d t Tiempos|s
 analisis_datos_discretos_1d x Posiciones|m
 integrar_aceleracion_1d alpha Ritmo α de a = α·t (o aceleración constante)|m/s³
@@ -83,6 +98,54 @@ radiacion_stefan_boltzmann T_H Temperatura del cuerpo caliente|°C
 conveccion_termica T_H Temperatura de la superficie|°C
 conveccion_termica T_0 Temperatura del fluido|°C
 calculadora_ona_mecanica_corda amplitud_A_m Amplitud|m
+cuerpos_en_el_plano masas Masas|
+cuerpos_en_el_plano punto_inicial Punto de salida|m
+cuerpos_en_el_plano masa_prueba_kg Masa de lo que se mueve|kg
+cuerpos_en_el_plano carga_prueba_C Carga que se pone en el punto|C
+cuerpos_en_el_plano velocidad_inicial_m_s Rapidez al salir|m/s
+cuerpos_en_el_plano posicion_desconocida Dónde está la carga que falta|m
+cuerpos_en_el_plano componente_nula Componente del campo que vale cero|
+cuerpos_en_el_plano campo_electrico_vector_N_C Campo eléctrico en el punto|N/C
+cuerpos_en_el_plano gravedad_vector_m_s2 Campo gravitatorio en el punto|m/s²
+cuerpos_en_el_plano gravedad_modulo_m_s2 Módulo del campo gravitatorio|m/s²
+cuerpos_en_el_plano fuerza_vector_N Fuerza sobre lo que se pone|N
+cuerpos_en_el_plano fuerza_modulo_N Módulo de la fuerza|N
+cuerpos_en_el_plano energia_potencial_J Energía potencial en el punto|J
+cuerpos_en_el_plano trabajo_del_campo_J Trabajo que hace el campo|J
+cuerpos_en_el_plano velocidad_al_llegar_m_s Rapidez al llegar|m/s
+cuerpos_en_el_plano punto_de_equilibrio_m Punto donde se compensan|m
+cuerpos_en_el_plano distancia_al_primero_m Distancia al primero|m
+cuerpos_en_el_plano distancia_al_segundo_m Distancia al segundo|m
+cuerpos_en_el_plano carga_desconocida_C Carga que falta|C
+cuerpos_en_el_plano distancia_maxima_m Distancia máxima|m
+cuerpos_en_el_plano distancia_al_salir_m Distancia al salir|m
+cuerpos_en_el_plano velocidad_para_no_volver_m_s Rapidez para no volver|m/s
+ecuacion_de_onda ecuacion_de_la_onda Ecuación de la onda|
+ecuacion_de_onda x0_m Punto del que se sabe algo|m
+ecuacion_de_onda t0_s Instante en que se sabe|s
+ecuacion_de_onda elongacion_0_m Elongación en ese punto|m
+ecuacion_de_onda se_mueve Ese punto se mueve|
+forca_lorentz_particula_i_fil paso_de_la_helice_m Lo que avanza en cada vuelta|m
+forca_lorentz_particula_i_fil m_kg Masa|kg
+forca_lorentz_particula_i_fil E_vec Campo eléctrico|V/m
+ecuacion_de_onda ecuacion Ecuación, y =|
+ecuacion_de_onda unidad_y La elongación va en|
+ecuacion_de_onda unidad_x La posición va en|
+ecuacion_de_onda unidad_t El tiempo va en|
+ecuacion_de_onda sentido_de_la_onda Hacia dónde va|
+ecuacion_de_onda separacion_m Separación entre dos puntos|m
+ecuacion_de_onda intervalo_s Tiempo entre dos instantes|s
+ecuacion_de_onda desfase_pedido_rad Diferencia de fase dada|rad
+ecuacion_de_onda desfase_entre_dos_puntos_rad Diferencia de fase entre esos dos puntos|rad
+ecuacion_de_onda desfase_entre_dos_instantes_rad Diferencia de fase entre esos dos instantes|rad
+ecuacion_de_onda separacion_de_ese_desfase_m Distancia entre dos puntos con esa diferencia|m
+ecuacion_de_onda x_posicion_m Punto que se pide|m
+ecuacion_de_onda t_tiempo_s Instante que se pide|s
+ecuacion_de_onda elongacion_y_m Elongación en el punto pedido|m
+ecuacion_de_onda velocidad_transversal_m_s Velocidad del punto pedido|m/s
+ecuacion_de_onda aceleracion_transversal_m_s2 Aceleración del punto pedido|m/s²
+ecuacion_de_onda velocidad_transversal_maxima_m_s Velocidad máxima de un punto|m/s
+ecuacion_de_onda aceleracion_transversal_maxima_m_s2 Aceleración máxima de un punto|m/s²
 membrana_circular_modos densidad_superficial_kg_m2 Densidad superficial|kg/m²
 membrana_rectangular_modos densidad_superficial_kg_m2 Densidad superficial|kg/m²
 momento_inercia_geometrias a Lado a|m
@@ -705,7 +768,16 @@ sigma_b_R1_C_m2 Carga ligada por m² en la cara de dentro|C/m²
 sigma_b_R2_C_m2 Carga ligada por m² en la cara de fuera|C/m²
 V1_nou_terra_V Potencial V₁ con la nueva toma de tierra|V
 V2_nou_terra_V Potencial V₂ con la nueva toma de tierra|V
-condensador_amb_dielectric_polaritzacio.E0_V_m Campo sin dieléctrico E₀|V/m
+condensador_amb_dielectric_polaritzacio.E0_V_m Campo de las cargas libres solas E₀|V/m
+condensador_amb_dielectric_polaritzacio.E0_kV_m Campo de las cargas libres solas E₀|kV/m
+condensador_amb_dielectric_polaritzacio.E_d_V_m Campo eléctrico|V/m
+condensador_amb_dielectric_polaritzacio.E_d_kV_m Campo eléctrico|kV/m
+condensador_amb_dielectric_polaritzacio.d_m Separación entre las placas|m
+condensador_amb_dielectric_polaritzacio.d_mm Separación entre las placas|mm
+cuna_sin_rozamiento.alpha_rad Ángulo del plano|rad
+escalfament_termic_pols_electromagnetic.H0_A_mm Campo H₀|A/mm
+escalfament_termic_pols_electromagnetic.E0_kV_m Campo eléctrico E₀|kV/m
+calculadora_moviment_circular_mcu_mcua.alpha_rad_s2 Aceleración angular|rad/s²
 transitori_circuit_rc_carrega_descarrega.V_C_V Tensión del condensador|V
 transitori_circuit_rc_carrega_descarrega.V_R_V Tensión de la resistencia|V
 transitori_circuit_rl_i_superconductivitat.V_L_V Tensión de la bobina|V
@@ -776,6 +848,12 @@ numero_por_m3 Vacantes por metro cúbico|1/m³
 energia_nivel_menos_J Energía del nivel de abajo|J
 energia_nivel_mas_J Energía del nivel de arriba|J
 prediccion_en_x Valor de la recta en ese x|
+tabla_modos_corte.*.m Medias ondas a lo ancho, m|
+tabla_modos_corte.*.n Medias ondas a lo alto, n|
+tabla_modos_corte.*.fc_hz Frecuencia de corte|Hz
+tabla_modos_corte.*.fc_GHz Frecuencia de corte|GHz
+calculadora_medis_amb_perdues_general.n_tilde.re Índice de refracción complejo: parte real|
+calculadora_medis_amb_perdues_general.n_tilde.im Índice de refracción complejo: parte imaginaria|
 """
 SURE: dict[str, tuple[str, str]] = {}
 for _row in _SURE.strip().splitlines():
@@ -783,13 +861,28 @@ for _row in _SURE.strip().splitlines():
     SURE[_key_] = tuple(_rest.rsplit("|", 1))
 
 
+BY_TOPIC = "despeje_de_formulas"
+
+
+@lru_cache(maxsize=1)
+def _letters() -> dict[str, Term]:
+    """Las letras de las fórmulas por tema, y las de una segunda solución."""
+    out = {v.clave: Term(v.nombre, "" if signo(v) == v.nombre else signo(v), v.unidad) for t in temas().values() for v in t.letras}
+    out |= {f"{k}_{n}a": replace(t, name=f"{t.name}, otra solución") for k, t in out.items() for n in range(2, 5)}
+    out |= {clave: Term(nombre, "", unidad) for suyas in EXPRESIONES.values() for clave, nombre, unidad, _u, _f in suyas}
+    return out | {f"{k}_{tail}": replace(t, unit=unit) for k, t in out.items() if t.unit == "s" for _from, tail, unit, _s in TIEMPOS}
+
+
 @lru_cache(maxsize=4096)
 def term(key: str, op: str = "", measured: str = "") -> Term:
     """``measured`` es la unidad que da el motor con el resultado: si el identificador acaba en ella, sobra."""
+    if op == BY_TOPIC and key in _letters():
+        return _letters()[key]
     if measured and key in OUT:
         return Term(OUT[key][0], "", OUT[key][1])
     found = _term(key, op, measured)
-    return Term(found.name, "", found.unit) if found.symbol and found.symbol in found.name.split() else found
+    found = replace(found, name=well_said(found.name, rules=(op, key) not in AT and key not in SHORT and key not in ANY))
+    return Term(found.name, "", found.unit) if found.symbol and found.symbol in re.split(r"[ /]", found.name) else found
 
 
 def _term(key: str, op: str, measured: str) -> Term:
@@ -845,4 +938,4 @@ def unit_text(unit: str) -> str:
     return re.sub(r"^u(?=[A-Z])", "µ", u)
 
 
-__all__ = ["AT", "OUT", "SHORT", "SURE", "Term", "UNITS", "symbol", "term", "unit_text", "warm"]
+__all__ = ["AT", "BY_TOPIC", "OUT", "SHORT", "SURE", "Term", "UNITS", "symbol", "term", "unit_text", "warm"]

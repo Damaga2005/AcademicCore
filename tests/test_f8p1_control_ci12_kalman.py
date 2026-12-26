@@ -84,6 +84,38 @@ class TestKalmanSubspaces:
         assert sum(dims.values()) == 2
 
 
+    def test_bases_that_are_not_lined_up(self):
+        # Antes: «the Kalman basis is not complete». Todo se ve y solo x1 se controla.
+        res = KM.kalman_decomposition(_ss(((D(1), D(1)), (D(0), D(-2))),
+                                          ((D(1),), (D(0),)),
+                                          ((D(1), D(1)),)))
+        assert res.dimensions() == {"co": 1, "cu": 0, "uo": 1, "uu": 0}
+
+    def test_the_four_parts_mixed_by_a_change_of_basis(self):
+        """diag(−1, −2, −3, −4) con las cuatro partes, mezclado con una T entera: deben volver las mismas."""
+        modos, bs, cs = (-1, -2, -3, -4), (1, 1, 0, 0), (1, 0, 1, 0)       # co, cu, uo, uu
+        t = ((1, 1, 0, 2), (0, 1, 1, 0), (0, 0, 1, 1), (0, 0, 0, 1))
+        inversa = ((1, -1, 1, -3), (0, 1, -1, 1), (0, 0, 1, -1), (0, 0, 0, 1))
+        assert all(sum(t[i][k] * inversa[k][j] for k in range(4)) == (i == j) for i in range(4) for j in range(4))
+        a = tuple(tuple(D(sum(t[i][k] * modos[k] * inversa[k][j] for k in range(4))) for j in range(4)) for i in range(4))
+        b = tuple((D(sum(t[i][k] * bs[k] for k in range(4))),) for i in range(4))
+        c = (tuple(D(sum(cs[k] * inversa[k][j] for k in range(4))) for j in range(4)),)
+        ss = _ss(a, b, c)
+        res = KM.kalman_decomposition(ss)
+        assert res.dimensions() == {"co": 1, "cu": 1, "uo": 1, "uu": 1}
+        assert [res.a[i][i] for i in range(4)] == [D(v) for v in modos]
+        assert res.b[2] == res.b[3] == (D(0),) and res.c[0][1] == res.c[0][3] == D(0)
+        # ceros de la forma: lo controlable no sale de sí, y lo que no se ve tampoco
+        assert all(res.a[i][j] == 0 for i, j in ((1 + 1, 0), (3, 0), (2, 1), (3, 1), (0, 1), (0, 3), (2, 3)))
+        ocultos = KM.hidden_modes(ss)
+        assert ocultos.polynomial == (D(1), D(6), D(8)) and ocultos.detectable       # (s + 2)(s + 4)
+
+    def test_hidden_mode_in_a_corner(self):
+        # Antes se recortaba A a sus primeras filas: aquí daba s − 5 en vez de s + 3.
+        ocultos = KM.hidden_modes(_ss(((D(5), D(0)), (D(0), D(-3))), ((D(1),), (D(1),)), ((D(1), D(0)),)))
+        assert ocultos.polynomial == (D(1), D(3)) and ocultos.detectable and ocultos.dimension == 1
+
+
 # --------------------------------------------------------------------------
 # CI-CT-11: el sistema transformado
 # --------------------------------------------------------------------------

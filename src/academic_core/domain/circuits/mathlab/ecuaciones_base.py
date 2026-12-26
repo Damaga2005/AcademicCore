@@ -61,8 +61,9 @@ class Familia:
     def texto(self, var: str) -> str:
         if self.es_punto_unico:
             return f"{var} = {mx.pretty(self.base)}"
-        paso = "" if mx.text(self.paso) == "1" else f" + {mx.pretty(self.paso)}·k"
-        return f"{var} = {mx.pretty(self.base)}{paso},  k ∈ ℤ"
+        paso = "k" if mx.text(self.paso) == "1" else f"{mx.pretty(self.paso)}·k"
+        base = "" if mx.valor_real(self.base, {}) == 0 else f"{mx.pretty(self.base)} + "
+        return f"{var} = {base}{paso},  k ∈ ℤ"
 
     def miembro(self, k: int, var: str) -> mx.Expr:
         return mx.Add(self.base, mx.Mul(mx.Num(Fraction(k)), self.paso))
@@ -252,6 +253,10 @@ def _inversa(funcion: str, valor) -> tuple[mx.Expr, bool, str]:
         k_negativo = _indice_notable(funcion, mx.Neg(expresion))
         if k_negativo is not None:
             return mx.Neg(D.punto_pi(k_negativo).expr()), True, ""
+    from academic_core.domain.circuits.mathlab import valores_exactos
+
+    if mx.exact_value(expresion) is None and (arco := valores_exactos.arco(funcion, expresion)) is not None:
+        return arco, True, ""
     if mx.exact_value(expresion) is not None:
         nota = (f"{funcion}({mx.text(expresion)}) no es un ángulo notable: se deja "
                 "como expresión exacta y no como decimal (§5.4)")
@@ -325,7 +330,7 @@ def _numericas(f: mx.Expr, familias, var: str):
             raices.append(r)
     if len(raices) > 1 and abs(raices[0] + longitud - raices[-1]) < 1e-9 * longitud:
         raices.pop()
-    faltan = K.no_cubiertos(raices, valores)
+    faltan = K.no_cubiertos(raices, valores, f=f, var=var)
     # a missing root that is exactly k·pi/q is proved by substitution and goes
     # out as an EXACT family: x = pi is no «3.14159265359»
     from academic_core.domain.circuits.mathlab import graficas_ceros
@@ -335,7 +340,7 @@ def _numericas(f: mx.Expr, familias, var: str):
                       D.punto_pi(periodo).expr(),
                       "valor exacto hallado por barrido y comprobado sustituyendo")
               for p in exactas.values()]
-    faltan = [r for r in faltan if round(r, 9) not in exactas]
+    faltan = [r for r in faltan if all(abs(r - v) > 1e-6 for v in exactas) and not graficas_ceros.en_un_agujero(f, var, r)]
     aproximadas = [K.raiz_certificada(f, var, r) for r in faltan]
     sin_reales = (not familias and not raices
                   and K.sin_ceros_en(f, var, 0.0, longitud))
@@ -410,7 +415,7 @@ def _afine(e: mx.Expr, var: str) -> tuple[Fraction | None, mx.Expr]:
         if escalar is not None:
             a += signo * escalar
         elif mx.variables(termino):
-            return None, mx.ZERO                 # sin(x), x^2, x/(x+1)
+            return _afine_por_partes(e, var)     # «-2·x», «2·(x+1)»…; sin(x), x^2, x/(x+1) siguen siendo None
         else:
             constantes.append(termino if signo > 0 else mx.Neg(termino))
     if not constantes:
@@ -420,6 +425,47 @@ def _afine(e: mx.Expr, var: str) -> tuple[Fraction | None, mx.Expr]:
     else:
         b = mx.Add(*constantes)
     return (a if a != 0 else None), b
+
+
+def _afine_por_partes(e: mx.Expr, var: str) -> tuple[Fraction | None, mx.Expr]:
+    """``a·var + b`` cuando está escrito con signos, paréntesis o cocientes: ``-2*x - 1``, ``2*(x + 1)``, ``-x/3 + 1``.
+
+    Sin esto ``sin(-2*x)`` no se dejaba invertir, y ``x·sin(-2*x - 1) = 0`` perdía todas las soluciones del seno."""
+
+    def leer(n: mx.Expr) -> tuple[Fraction, list[tuple[Fraction, mx.Expr]]] | None:
+        if n == mx.Sym(var):
+            return Fraction(1), []
+        if var not in mx.variables(n):
+            return Fraction(0), [(Fraction(1), n)]
+        if isinstance(n, mx.Neg):
+            dentro, por = leer(n.arg), Fraction(-1)
+        elif isinstance(n, (mx.Add, mx.Sub)):
+            p, q, s = leer(n.left), leer(n.right), 1 if isinstance(n, mx.Add) else -1
+            return None if p is None or q is None else (p[0] + s * q[0], p[1] + [(s * k, t) for k, t in q[1]])
+        elif isinstance(n, mx.Mul) and mx.exact_value(n.left) is not None:
+            dentro, por = leer(n.right), Fraction(mx.exact_value(n.left))
+        elif isinstance(n, mx.Mul) and mx.exact_value(n.right) is not None:
+            dentro, por = leer(n.left), Fraction(mx.exact_value(n.right))
+        elif isinstance(n, mx.Div) and mx.exact_value(n.right):
+            dentro, por = leer(n.left), 1 / Fraction(mx.exact_value(n.right))
+        else:
+            return None
+        return None if dentro is None else (por * dentro[0], [(por * k, t) for k, t in dentro[1]])
+
+    leido = leer(e)
+    if leido is None or leido[0] == 0:
+        return None, mx.ZERO
+    b, suma = mx.ZERO, Fraction(0)
+    for k, t in leido[1]:
+        valor = mx.exact_value(t)
+        if valor is not None:
+            suma += k * valor
+            continue
+        trozo = t if k == 1 else mx.Neg(t) if k == -1 else _divide_por_constante(t, 1 / k)
+        b = trozo if b == mx.ZERO else mx.Add(b, trozo)
+    if suma:
+        b = mx.Num(suma) if b == mx.ZERO else mx.Add(b, mx.Num(suma)) if suma > 0 else mx.Sub(b, mx.Num(-suma))
+    return leido[0], b
 
 
 def _como_expresion(c) -> mx.Expr:
@@ -570,12 +616,80 @@ def _invertir(u: mx.Expr, base: mx.Expr, paso: mx.Expr, var: str
     """
     a, b = _afine(u, var)
     if a is None or a == 0:
-        return None
+        return _invertir_con_letras(u, base, paso, var)
+    if b != mx.ZERO:
+        lleno, corrido = _en_pi(base), _en_pi(b)
+        if lleno and corrido:                                # «pi/2 − 1», y no «1/2·(pi − 2)» ni «−1·(pi/3 − 2)»
+            return (_de_pi((lleno[0] - corrido[0]) / a, (lleno[1] - corrido[1]) / a), _simplifica_paso(_divide_por_constante(paso, abs(a))), "")
+    if a < 0:                                                # x = (b − base)/|a|, y el paso en positivo: es el mismo conjunto
+        a, base, b = -a, mx.Neg(base) if b == mx.ZERO else mx.Sub(b, base), mx.ZERO
     nuevo_base = _simplifica_base(mx.Sub(base, b) if b != mx.ZERO else base)
     if a != 1:
         nuevo_base = _divide_por_constante(nuevo_base, a)
     nuevo_paso = paso if a == 1 else _divide_por_constante(paso, a)
     return _simplifica_base(nuevo_base), _simplifica_paso(nuevo_paso), ""
+
+
+def _en_pi(e: mx.Expr) -> tuple[Fraction, Fraction] | None:
+    """``(q, r)`` si ``e`` es exactamente ``q·pi + r``, con ``q`` y ``r`` racionales."""
+    if e == mx.PI:
+        return Fraction(1), Fraction(0)
+    valor = mx.exact_value(e)
+    if valor is not None:
+        return Fraction(0), Fraction(valor)
+    if isinstance(e, mx.Neg):
+        p = _en_pi(e.arg)
+        return p and (-p[0], -p[1])
+    if isinstance(e, (mx.Add, mx.Sub)):
+        p, q, s = _en_pi(e.left), _en_pi(e.right), 1 if isinstance(e, mx.Add) else -1
+        return p and q and (p[0] + s * q[0], p[1] + s * q[1])
+    if isinstance(e, mx.Mul):
+        p, q = _en_pi(e.left), _en_pi(e.right)
+        if not p or not q or (p[0] and q[0]):
+            return None
+        return p[0] * q[1] + q[0] * p[1], p[1] * q[1]
+    if isinstance(e, mx.Div):
+        p, q = _en_pi(e.left), _en_pi(e.right)
+        return (p[0] / q[1], p[1] / q[1]) if p and q and not q[0] and q[1] else None
+    return None
+
+
+def _de_pi(q: Fraction, r: Fraction) -> mx.Expr:
+    """``q·pi + r`` como se escribe a mano: el positivo delante."""
+    if q == 0:
+        return mx.Num(r)
+    angulo = mx.PI if abs(q) == 1 else _medio_pi(abs(q))
+    if r == 0:
+        return angulo if q > 0 else mx.Neg(angulo)
+    if q < 0 < r:
+        return mx.Sub(mx.Num(r), angulo)
+    if q > 0:
+        return mx.Add(angulo, mx.Num(r)) if r > 0 else mx.Sub(angulo, mx.Num(-r))
+    return mx.Sub(mx.Neg(angulo), mx.Num(-r))
+
+
+def _invertir_con_letras(u: mx.Expr, base: mx.Expr, paso: mx.Expr, var: str) -> tuple[mx.Expr, mx.Expr, str] | None:
+    """``u = m·x + c`` con ``m`` constante pero no racional: ``sin(pi*x) = 0`` da ``x = k``, y ``sin(sqrt(2)*x) = 0``, múltiplos de ``pi/√2``."""
+    from academic_core.domain.circuits.mathlab import cuasipolinomios
+
+    lineal = cuasipolinomios._lineal(u, var)
+    if lineal is None or mx.variables(lineal[0]) or mx.variables(lineal[1]):
+        return None
+    m, c = lineal
+    valor = mx.valor_real(m, {})
+    if valor is None or abs(valor) < 1e-12:
+        return None
+    mp, bp, cp, pp = _en_pi(m), _en_pi(base), _en_pi(c), _en_pi(paso)
+    if mp and bp and cp and pp and mp[1] == 0 and (bp[1] == cp[1] == pp[1] == 0):
+        return mx.Num((bp[0] - cp[0]) / mp[0]), mx.Num(abs(pp[0] / mp[0])), ""       # pi/pi se va: x = 1/2 + k
+    if bp and cp:
+        base, c = _de_pi(bp[0] - cp[0], bp[1] - cp[1]), mx.ZERO
+    signo = 1 if valor > 0 else -1
+    limpia = cuasipolinomios.limpio
+    try:
+        return (limpia(mx.Div(mx.Sub(base, c), m)), limpia(mx.Div(mx.Mul(mx.Num(Fraction(signo)), paso), m)), "")
+    except Exception:  # noqa: BLE001 - sin forma limpia no se escribe en x
+        return None
 
 
 def _simplifica_paso(paso: mx.Expr) -> mx.Expr:

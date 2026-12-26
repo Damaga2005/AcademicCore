@@ -14,6 +14,7 @@ import functools
 import re
 from dataclasses import dataclass
 from fractions import Fraction
+from academic_core.domain.circuits.mathlab import funciones_pegadas
 from academic_core.domain.circuits.mathlab.mvexpr_base import (I, MAX_CALL_ARGS, MAX_DEPTH, MAX_ROOT_DEGREE, MAX_SOURCE, PI, _FUNCTIONS, _RESERVED, _SPELLING_TO_NAME)
 from academic_core.domain.circuits.mathlab.expresiones_ast import (Add, Call, Const, Derivative, Div, Expr, Integral, Limit, Mul, Neg, Num, Pow, RealRoot, Root, RootSum, Sub, Sum, Sym, invalid)
 from academic_core.domain.circuits.mathlab.mvexpr_valor_exacto import (_exact_root, exact_integer, exact_value)
@@ -49,10 +50,14 @@ def raiz(degree: int, radicando: Expr) -> Expr:
 _TOKEN = re.compile(
     r"\s*(?:"
     r"(?P<num>[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+(?![A-Za-z_]))?)"
-    r"|(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
+    r"|(?P<name>[A-Za-z_][A-Za-z0-9_]*|[α-ωΔΘΛΞΣΦΨΩ][0-9]*)"
     r"|(?P<op>\*\*|\^|[-+*/()=,])"
     r")"
 )
+
+
+#: letras que se usan para datos, no para funciones: «p(x+1)», «c(t+1)» o «f(a+b)» no se adivinan
+_DATOS = frozenset("abdkmABDKLMRVωc")
 
 
 @dataclass(frozen=True)
@@ -195,7 +200,11 @@ class _Parser:
         return self.power(depth)
 
     def power(self, depth: int) -> Expr:
+        inicio = self.peek()
         base = self.primary(depth)
+        if self.at_op("^", "**") and inicio is not None and inicio.kind == "name" and isinstance(base, Mul):
+            self.take()                                     # xy^2 es x·y², no (x·y)²: el exponente es de la última letra
+            return Mul(base.left, _make_pow(base.right, self.unary(depth + 1)))
         if self.at_op("^", "**"):
             self.take()
             exponent = self.unary(depth + 1)  # right-associative
@@ -229,7 +238,7 @@ class _Parser:
             return Const("gamma")
         if name in _SPELLING_TO_NAME:
             return self._call(_SPELLING_TO_NAME[name], self._args(tok, depth), depth)
-        if self.at_op("("):
+        if self.at_op("(") and not self._letra_por_parentesis(name):
             raise invalid(
                 "PARSE_ERROR",
                 f"«{name}» no es una función conocida (posición {tok.pos + 1}; "
@@ -237,8 +246,26 @@ class _Parser:
             )
         if len(name) > 32:
             raise invalid("PARSE_ERROR", f"nombre de variable demasiado largo en la posición {tok.pos + 1}")
+        if name in _GRIEGAS and name not in self.nombres:   # tau es τ, y no t·a·u
+            return Sym(_GRIEGAS[name])
         producto = None if name in self.nombres else _split_letters(name)
         return producto if producto is not None else Sym(name)
+
+    def _letra_por_parentesis(self, name: str) -> bool:
+        """``x(x+1)``, ``2n(n-1)``: la misma letra dentro, con una cuenta, es un producto; ``f(x)`` o ``x(t+1)`` no se adivinan."""
+        nivel, dentro = 0, []
+        for t in self.tokens[self.pos:]:
+            nivel += {"(": 1, ")": -1}.get(t.value, 0) if t.kind == "op" else 0
+            dentro.append(t)
+            if not nivel:
+                break
+        if any(t.kind == "op" and t.value in "+-" for t in dentro) and not any(t.value == "," for t in dentro):
+            letras = {c for t in dentro if t.kind == "name" and t.value not in _SPELLING_TO_NAME for c in ("y" if re.fullmatch(r"Y\d+__", t.value) else t.value) if c.isalpha()}       # Y0__ es la y de una ecuación diferencial
+            if letras and (name in _DATOS and letras <= _DATOS | {"x", "y"} or name in ("x", "y") and letras <= _DATOS or name in ("A", "K") and letras <= _DATOS | {"x", "y", "t", "T", "ω"}):       # a(b+c), k(x+1), x(a+b)
+                return True
+        if len(name) > 3 or not name.isalpha() or name in self.nombres:      # ab(a+b) también; con más letras parece una palabra
+            return False
+        return any(t.kind == "name" and any(c in t.value for c in name) and t.value not in _SPELLING_TO_NAME for t in dentro) and any(t.kind == "op" and t.value not in "()," for t in dentro) and not any(t.value == "," for t in dentro)
 
     def _args(self, tok: _Token, depth: int) -> list[Expr]:
         if not self.at_op("("):
@@ -280,8 +307,10 @@ class _Parser:
 
     def _call(self, name: str, args: list[Expr], depth: int) -> Expr:
         if name == "root":
+            if len(args) == 1:
+                return Root(2, args[0])                       # raiz(x), sin índice, es la cuadrada
             if len(args) != 2:
-                raise invalid("PARSE_ERROR", "raiz(x, n) necesita exactamente 2 argumentos")
+                raise invalid("PARSE_ERROR", "raiz(x, n) necesita 1 o 2 argumentos")
             degree = exact_integer(args[1])
             if degree is None or not 1 <= degree <= MAX_ROOT_DEGREE:
                 raise invalid(
@@ -319,8 +348,12 @@ def _number(literal: str) -> Num:
     return Num(Fraction(literal.replace(",", ".")))
 
 
+#: las que se escriben con su nombre; xi y nu no están: pueden ser x·i y n·u
+_GRIEGAS = {"alpha": "α", "alfa": "α", "beta": "β", "delta": "δ", "epsilon": "ε", "eta": "η", "theta": "θ", "kappa": "κ", "lambda": "λ", "mu": "μ", "rho": "ρ", "sigma": "σ", "tau": "τ", "phi": "φ", "psi": "ψ", "omega": "ω"}
+
+
 def _split_letters(name: str) -> Expr | None:
-    """``xy`` -> ``x*y``; ``x1`` and ``t_0`` stay whole.
+    """``xy`` -> ``x*y``; ``x1`` and ``t_0`` stay whole (``x1y1`` y ``v0t`` ya llegan separados por ``funciones_pegadas``).
 
     Splitting applies only to a run of plain letters longer than one. A digit or
     an underscore marks an indexed variable (``x1``, ``t_0``), which must not be
@@ -329,10 +362,14 @@ def _split_letters(name: str) -> Expr | None:
     """
     if len(name) < 2 or not name.isalpha() or not name.isascii():
         return None
-    node: Expr = Sym(name[0])
-    for letra in name[1:]:
-        node = Mul(node, Sym(letra))
+    partes = [_CONSTANTES.get(p) or Sym(p) for p in re.findall("pi|[A-Za-z]", name)]     # 2pir es 2·π·r; xe^x es x·e^x
+    node: Expr = partes[0]
+    for p in partes[1:]:
+        node = Mul(node, p)
     return node
+
+
+_CONSTANTES = {"pi": PI, "e": Const("e"), "i": Const("i"), "j": I}
 
 
 
@@ -384,7 +421,7 @@ STATEMENTS = ("integral", "int", "limite", "limit", "suma", "sum", "derivada", "
 
 _SUPER = {"⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6",
           "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-"}
-_SIMBOLOS = {"π": "pi", "γ": "gamma", "·": "*", "⋅": "*", "×": "*", "÷": "/", "−": "-", "–": "-",
+_SIMBOLOS = {"π": " pi ", "γ": "gamma", "·": "*", "⋅": "*", "×": "*", "÷": "/", "−": "-", "–": "-",
              "∞": "oo", "\u00a0": " ", "ℯ": "e"}
 
 
@@ -395,6 +432,7 @@ def normaliza_entrada(texto: str) -> str:
     for a, b in _SIMBOLOS.items():
         texto = texto.replace(a, b)
     texto = texto.replace("[", "(").replace("]", ")").replace("{", "(").replace("}", ")")
+    texto = re.sub(r"(?<![A-Za-z])log_?\(?([0-9]+|[a-z])\)?\s*\((?=[^()]*(?:\([^()]*\)[^()]*)*\))", lambda m: f"log({m[1]}, " if "_" in m[0] else m[0], texto)      # log_3(x)
     # superíndices
     out, i = [], 0
     while i < len(texto):
@@ -425,6 +463,8 @@ def normaliza_entrada(texto: str) -> str:
                 if not m:
                     raise invalid("PARSE_ERROR", f"«{simbolo}» sin radicando")
                 arg, cola = m.group(0), resto[m.end():]
+                if re.fullmatch(r"[0-9.]+i", arg):       # √3i es √3·i: la unidad imaginaria no va dentro, como pi en √2π
+                    arg, cola = arg[:-1], "*i" + cola
             pref = f"sqrt({arg})" if indice is None else f"raiz({arg}, {indice})"
             texto = texto[:k] + pref + cola
     # n! → factorial(n): número, nombre o paréntesis seguido de «!» (no «!=»)
@@ -455,7 +495,10 @@ def normaliza_entrada(texto: str) -> str:
             previo = "".join(out).rstrip()
             abre = not previo or previo[-1] in "+-*/^(,=" or not pila
             if abre:
-                funcion = bool(re.search(r"(?<![A-Za-z])(ln|log|exp|sqrt|sen|sin|cos)$", previo))      # ln|x| es ln(|x|)
+                funcion = bool(re.search(r"(ln|log|exp|sqrt|sen|sin|cos|tan|tg)$", previo))      # ln|x| es ln(|x|)
+                letras = re.search(r"[A-Za-z]+$", previo)                       # a|t| es a·|t|; en ln|x| no
+                if letras and not any(letras[0].endswith(f) for f in _SPELLING_TO_NAME):
+                    out.append("*")
                 out.append("(abs(" if funcion else "abs(")
                 pila.append(funcion)
             else:
@@ -481,7 +524,8 @@ def _parse_cacheada(source: str, reserved: frozenset[str], nombres: frozenset[st
         raise invalid("EXPRESSION_LIMIT", f"expresión de más de {MAX_SOURCE} caracteres")
     keep = reserved
     source = normaliza_entrada(source)
-    parser = _Parser(_tokenize(source), _RESERVED - keep, frozenset(nombres or ()))
+    tokens = funciones_pegadas.separa(_tokenize(source), nombres | keep, lambda v, p: _Token("op", v, p), lambda v, p: _Token("num", v, p))
+    parser = _Parser(tokens, _RESERVED - keep, frozenset(nombres or ()))
     node = parser.expression(0)
     if parser.pos != len(parser.tokens):
         tok = parser.peek()

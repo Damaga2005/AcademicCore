@@ -17,15 +17,7 @@ AcCard {
     }
     Component.onCompleted: curves.start()
     Component.onDestruction: curves.leave()
-    Flickable {
-        width: parent.width
-        height: tabs.implicitHeight
-        contentWidth: tabs.implicitWidth
-        clip: true
-        interactive: contentWidth > width
-        flickableDirection: Flickable.HorizontalFlick
-        AcSegmented { id: tabs; objectName: "deviceModes"; controlled: true; model: curves.modes.map(m => m.text); currentIndex: curves.modes.findIndex(m => m.id === root.v.mode); onPicked: index => curves.setMode(curves.modes[index].id) }
-    }
+    PickStrip { bar.objectName: "deviceModes"; rows: curves.modes; now: root.v.mode; onChosen: id => curves.setMode(id) }
     GridLayout {
         width: parent.width
         readonly property bool wide: width >= 760
@@ -69,6 +61,7 @@ AcCard {
             AcText { objectName: "curveWait"; visible: !root.v.ready && root.v.error === ""; text: "Calculando las curvas…"; font.pixelSize: 13; color: Theme.secondary }
             AcPlot { objectName: "devicePlot"; visible: !!curves.figure; width: parent.width; height: 330; figure: curves.figure }
             Repeater { model: root.v.notes; Note { required property string modelData; objectName: "curveNote"; text: modelData } }
+            NoteButton { visible: root.v.ready && root.v.error === ""; source: "curves" }
             SimKpis { visible: root.v.ready; width: parent.width; rows: root.v.kpi }
             AcTag { objectName: "curveSeal"; visible: root.v.ready; limit: parent.width; tone: root.v.checks !== "" ? "ok" : "warn"; text: root.v.checks !== "" ? "✓ Comprobado · " + root.v.checks : "Sin comprobar: el punto Q y la curva no coinciden" }
         }

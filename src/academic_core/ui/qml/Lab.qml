@@ -42,6 +42,7 @@ PageFlick {
             AcButton { objectName: "repeat"; text: "Repetir la última"; enabled: lab.notebook.count > 0; onClicked: lab.repeat() }
             AcButton { objectName: "saveSession"; text: "Guardar sesión"; onClicked: lab.save() }
             AcButton { objectName: "openSession"; text: "Abrir…"; onClicked: lab.open() }
+            NoteButton { source: "lab"; small: false; enabled: root.v.error === "" && (lab.notebook.count > 0 || lab.meter.ready && !lab.meter.error) }
             AcButton { objectName: "back"; text: "‹ Resolver"; onClicked: nav.go("engineering/circuits") }
         }
     }
@@ -98,4 +99,5 @@ PageFlick {
             Loader { width: parent.width; active: !root.wide; visible: active; sourceComponent: LabNotes {} }
         }
     }
+    MoreTools { width: root.room; area: "engineering/lab" }
 }

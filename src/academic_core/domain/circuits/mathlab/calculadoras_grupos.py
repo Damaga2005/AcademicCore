@@ -21,6 +21,9 @@ Incluye: Operaciones registradas en el contrato: grupos.
 """
 from __future__ import annotations
 
+import math
+import re
+
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import grupos as G
 from academic_core.domain.circuits.mathlab import verify as V
@@ -70,8 +73,62 @@ def _construir_grupo(tipo: str, e: dict) -> G.Grupo:
     raise C.error("BAD_INPUT", f"tipo desconocido «{tipo}»; los tipos son: {', '.join(_TIPOS)}")
 
 
+def _de_permutaciones(grupo: G.Grupo) -> int:
+    """Cuántas cosas mueve, si el grupo es de permutaciones; si no, 0."""
+    return len(grupo.neutro) if isinstance(grupo.neutro, tuple) and tuple(grupo.neutro) == tuple(range(len(grupo.neutro))) and len(grupo.neutro) > 1 else 0
+
+
+def _lee_permutacion(crudo: object, n: int) -> object:
+    """«(1 2 3)(4 5)» o la lista de imágenes, contando desde 1 o desde 0; por dentro siempre desde 0."""
+    if isinstance(crudo, str):
+        t = crudo.strip()
+        if t in ("e", "id", "()"):
+            return list(range(n))
+        if not re.fullmatch(r"(?:\(\s*\d+(?:[\s,]+\d+)*\s*\)\s*)+", t):
+            return crudo
+        imagen = list(range(n))
+        for c in reversed([[int(x) - 1 for x in re.findall(r"\d+", b)] for b in re.findall(r"\(([^()]*)\)", t)]):     # de derecha a izquierda, como las funciones
+            if len(set(c)) != len(c) or not all(0 <= x < n for x in c):
+                raise C.error("BAD_INPUT", f"en los ciclos van números distintos del 1 al {n}")
+            paso = {a: b for a, b in zip(c, c[1:] + c[:1], strict=True)}
+            imagen = [paso.get(x, x) for x in imagen]
+        return imagen
+    if isinstance(crudo, (list, tuple)) and sorted(map(str, crudo)) == sorted(str(k) for k in range(1, n + 1)):
+        return [int(x) - 1 for x in crudo]
+    return crudo
+
+
+def _en_ciclos(p: tuple[int, ...]) -> str:
+    """(1 2 3)(4 5): numerando desde 1; la que no mueve nada es e."""
+    cs = [c for c in G.ciclos(p) if len(c) > 1]
+    return "".join("(" + " ".join(str(i + 1) for i in c) + ")" for c in cs) or "e"
+
+
+def _escrito(grupo: G.Grupo, exacto: dict[str, object]) -> dict[str, object]:
+    """Las permutaciones, en ciclos y numerando desde 1, como se escriben en clase."""
+    n = _de_permutaciones(grupo)
+    if not n and not isinstance(grupo.neutro, tuple):
+        return exacto
+    if not n:                                               # un producto: los elementos son parejas
+        k0 = len(grupo.neutro)
+
+        def pareja(v: object) -> object:
+            if isinstance(v, list) and len(v) == k0 and all(type(x) is int for x in v):
+                return "(" + ", ".join(map(str, v)) + ")"
+            return [pareja(x) for x in v] if isinstance(v, list) else v
+        return {k: pareja(v) for k, v in exacto.items()}
+
+    def cambia(v: object) -> object:
+        if isinstance(v, list) and len(v) == n and all(type(x) is int for x in v) and sorted(v) == list(range(n)):
+            return _en_ciclos(tuple(v))
+        return [cambia(x) for x in v] if isinstance(v, list) else v
+    return {k: v if k == "ciclos" else cambia(v) for k, v in exacto.items()}
+
+
 def _elemento(grupo: G.Grupo, crudo: object, que: str = "elemento") -> object:
     """Normaliza un elemento de la petición y comprueba que pertenece al grupo."""
+    if n := _de_permutaciones(grupo):
+        crudo = _lee_permutacion(crudo, n)
     if isinstance(crudo, (str, bytes)):
         raise C.error("BAD_INPUT", f"{que} mal escrito: se esperaba un elemento del grupo")
     if isinstance(crudo, (list, tuple)):
@@ -201,6 +258,12 @@ def _grupos(peticion: C.Peticion) -> C.Resultado:
         exacto["generadores"] = [_legible(g) for g in gens]
         traza.regla("grupos.generadores", f"conjunto generador: {gens!r}",
                     after=f"el cierre de {len(gens)} elementos recubre los {G.orden(grupo)}")
+        if todos := [g for g in G.elementos(grupo) if G.orden_elemento(grupo, g) == G.orden(grupo)]:      # cíclico: valen los que tienen el orden del grupo
+            if len(todos) != sum(math.gcd(k, G.orden(grupo)) == 1 for k in range(1, G.orden(grupo) + 1)):
+                raise C.error("DISCREPANT", "los generadores de un grupo cíclico de orden n tienen que ser φ(n)")
+            exacto["generadores"] = [_legible(g) for g in todos]
+        else:
+            exacto = {("juntos_generan" if k == "generadores" else k): v for k, v in exacto.items()}
         sub = G.subgenerado(grupo, gens)
         if G.orden(sub) != G.orden(grupo):
             raise C.error("DISCREPANT", "el conjunto generador no recubre el grupo")
@@ -272,14 +335,14 @@ def _grupos(peticion: C.Peticion) -> C.Resultado:
         descomposicion = G.ciclos(g)
         s = G.signo(g)
         exacto["elemento"] = _legible(g)
-        exacto["ciclos"] = [[int(i) for i in c] for c in descomposicion]
+        exacto["ciclos"] = _en_ciclos(g)
         exacto["signo"] = s
         traza.regla("grupos.ciclos", f"ciclos de {g!r}: {descomposicion!r}",
                     after=f"signo = {s:+d} (comprobado también por inversiones)")
         regla = "cayley"
 
     return _finalizar(
-        peticion, traza, exacto,
+        peticion, traza, _escrito(grupo, exacto),
         sello=V.Seal(V.VERIFIED, "grupo finito verificado",
                      f"regla de {regla}; {verificado}"),
     )

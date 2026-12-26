@@ -49,6 +49,8 @@ OPCIONALES = {
     ("calculadora_poynting_i_medis_general", "E0"): "si falta, E0 = c_medio·B0 (relación de la onda plana)",
     ("ona_electromagnetica_propagacio_arbitraria", "E0"): "delega en el anterior: E0 = c_medio·B0",
     ("experiment_thomson_relacio_qm", "delta_y"): "sin Δy medido se predice Δy con la q y m dadas (otro cálculo)",
+    ("condensador_amb_dielectric_polaritzacio", "d_m"): "la fijan C₀ y el área; si viene y no cuadra, se avisa",
+    ("calculadora_induccio_i_acoblament_general", "L"): "con espiras por metro la longitud del solenoide no cuenta",
 }
 #: claves alternativas: si la entrada trae las dos, quitar una no debe fallar
 ALTERNATIVAS = {

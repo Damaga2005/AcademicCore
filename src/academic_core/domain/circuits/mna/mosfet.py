@@ -73,6 +73,7 @@ from decimal import Decimal, InvalidOperation, Overflow
 from academic_core.domain.circuits.circuit import Component
 from academic_core.domain.circuits.mna.errors import InvalidCircuitError
 from academic_core.domain.circuits.units import (
+    CAPACITANCE,
     CURRENT,
     DIMENSIONLESS,
     VOLTAGE,
@@ -110,6 +111,10 @@ PARAM_CGDO = "Cgdo"
 PARAM_CGBO = "Cgbo"
 PARAM_CBD = "Cbd"
 PARAM_CBS = "Cbs"
+# the same junctions as a total zero-bias capacitance (F), which is what CBD/CBS mean in a
+# SPICE card (CJ is the per-area one); Level 1 and Level 2
+PARAM_CJBD = "Cjbd"
+PARAM_CJBS = "Cjbs"
 PARAM_AD = "Ad"
 PARAM_AS = "As"
 PARAM_PB = "Pb"
@@ -163,7 +168,9 @@ L2_OPTIONAL = frozenset({PARAM_UEXP, PARAM_UCRIT, PARAM_VMAX, PARAM_DELTA,
                          PARAM_CGSO, PARAM_CGDO, PARAM_CGBO, PARAM_CBD,
                          PARAM_CBS, PARAM_AD, PARAM_AS, PARAM_PB, PARAM_MJ,
                          PARAM_FC, PARAM_ISBD, PARAM_ISBS, PARAM_VT,
-                         PARAM_NFS})
+                         PARAM_NFS, PARAM_CJBD, PARAM_CJBS})
+#: optional overlap capacitances of Level 1 (per metre of W or L, so they need W and Le)
+_OVERLAPS = frozenset({PARAM_CGSO, PARAM_CGDO, PARAM_CGBO})
 
 
 @dataclass(frozen=True)
@@ -209,6 +216,20 @@ class MOSParams:
     Isbs: Decimal = Decimal(0)
     Vtsub: Decimal = VT_SUB_DEFAULT
     Nfs: Decimal = Decimal(0)        # m^-2 fast surface states (0 = off)
+    # total zero-bias junction capacitances (F): CBD/CBS of a SPICE card, or Cbd·Ad and Cbs·As
+    Cjbd: Decimal = Decimal(0)
+    Cjbs: Decimal = Decimal(0)
+
+    @property
+    def solapes_o_uniones(self) -> bool:
+        """True when it has overlap or junction capacitances of its own."""
+        return any(v > 0 for v in (self.Cgso, self.Cgdo, self.Cgbo, self.Cjbd, self.Cjbs))
+
+    @property
+    def con_cargas(self) -> bool:
+        """True when it stores charge (transient and AC): Level 2 always, Level 1 with Tox or with
+        overlap or junction capacitances; EKV never (static, declared)."""
+        return self.model == MODEL_L2 or (self.model == "L1" and (self.Tox > 0 or self.solapes_o_uniones))
 
 
 def _sign(polarity: str) -> Decimal:
@@ -238,18 +259,19 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
         if isinstance(_mv, str) and _mv.upper() == MODEL_L2:
             return _extract_l2(comp, params)
         return _extract_ekv(comp, params)
-    _opt_l1 = {PARAM_TOX, PARAM_W, PARAM_LE, PARAM_ISBD, PARAM_ISBS,
-               PARAM_VT} & set(params)
+    _opt_l1 = (_OVERLAPS | {PARAM_TOX, PARAM_W, PARAM_LE, PARAM_ISBD, PARAM_ISBS, PARAM_VT,
+                            PARAM_CJBD, PARAM_CJBS, PARAM_PB, PARAM_MJ, PARAM_FC}) & set(params)
     if set(params) - _opt_l1 != REQUIRED_PARAMS or not REQUIRED_PARAMS <= set(params):
         raise InvalidCircuitError(
             f"{comp.ref}: MOSFET needs exactly parameters "
             f"{sorted(REQUIRED_PARAMS)} (plus optional Tox/W/Le for Meyer "
-            f"charges), got {sorted(params)}")
-    if {PARAM_TOX, PARAM_W, PARAM_LE} & _opt_l1 and \
-            _opt_l1 & {PARAM_TOX, PARAM_W, PARAM_LE} != {PARAM_TOX, PARAM_W, PARAM_LE}:
+            f"charges, Cgso/Cgdo/Cgbo and Cjbd/Cjbs), got {sorted(params)}")
+    _size = _opt_l1 & {PARAM_W, PARAM_LE}
+    _per_size = _opt_l1 & (_OVERLAPS | {PARAM_TOX})
+    if bool(_size) != bool(_per_size) or len(_size) == 1:
         raise InvalidCircuitError(
-            f"{comp.ref}: MOSFET Tox/W/Le (Meyer charges) go together, "
-            f"got {sorted(_opt_l1)}")
+            f"{comp.ref}: MOSFET Tox/W/Le (Meyer charges) go together, and so do "
+            f"Cgso/Cgdo/Cgbo with W/Le; got {sorted(_opt_l1)}")
 
     raw_pol = params[PARAM_POLARITY]
     if not isinstance(raw_pol, str) or raw_pol.upper() not in ("NMOS", "PMOS"):
@@ -307,7 +329,10 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
                 f"got {type(_raw).__name__}")
         from academic_core.domain.circuits.units import LENGTH as _LENGTH
         _dim_k = {PARAM_ISBD: CURRENT, PARAM_ISBS: CURRENT,
-                  PARAM_VT: VOLTAGE}.get(_k, _LENGTH)
+                  PARAM_VT: VOLTAGE, PARAM_CGSO: CAP_PER_WIDTH_DIM,
+                  PARAM_CGDO: CAP_PER_WIDTH_DIM, PARAM_CGBO: CAP_PER_WIDTH_DIM,
+                  PARAM_CJBD: CAPACITANCE, PARAM_CJBS: CAPACITANCE, PARAM_PB: VOLTAGE,
+                  PARAM_MJ: DIMENSIONLESS, PARAM_FC: DIMENSIONLESS}.get(_k, _LENGTH)
         if _raw.dimension != _dim_k:
             raise InvalidCircuitError(
                 f"{comp.ref}: MOSFET parameter {_k!r} has wrong dimension "
@@ -317,6 +342,8 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
             raise InvalidCircuitError(
                 f"{comp.ref}: MOSFET parameter {_k!r} must be finite and > 0")
         _tox_wl[_k] = _v
+    if _tox_wl.get(PARAM_FC, Decimal(0)) >= 1:
+        raise InvalidCircuitError(f"{comp.ref}: MOSFET parameter 'Fc' must be < 1")
     return MOSParams(
         polarity=polarity,
         Kp=base[PARAM_KP],
@@ -330,6 +357,8 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
         Isbd=_tox_wl.get(PARAM_ISBD, Decimal(0)),
         Isbs=_tox_wl.get(PARAM_ISBS, Decimal(0)),
         Vtsub=_tox_wl.get(PARAM_VT, VT_SUB_DEFAULT),
+        **{k: _tox_wl[k] for k in (PARAM_CGSO, PARAM_CGDO, PARAM_CGBO, PARAM_CJBD, PARAM_CJBS,
+                                   PARAM_PB, PARAM_MJ, PARAM_FC) if k in _tox_wl},
     )
 
 
@@ -365,7 +394,7 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
             PARAM_AS: AREA_DIM, PARAM_PB: VOLTAGE, PARAM_MJ: DIMENSIONLESS,
             PARAM_FC: DIMENSIONLESS, PARAM_ISBD: CURRENT,
             PARAM_ISBS: CURRENT, PARAM_VT: VOLTAGE,
-            PARAM_NFS: NFS_DIM}
+            PARAM_NFS: NFS_DIM, PARAM_CJBD: CAPACITANCE, PARAM_CJBS: CAPACITANCE}
     base: dict[str, Decimal] = {}
     for key, dim in dims.items():
         if key not in params:
@@ -406,6 +435,11 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
         raise InvalidCircuitError("L2 parameter 'Vt' must be > 0")
     if PARAM_U0 in base and base[PARAM_U0] <= 0:
         raise InvalidCircuitError(f"{comp.ref}: L2 parameter 'U0' must be > 0")
+    for _area, _tot in ((PARAM_CBD, PARAM_CJBD), (PARAM_CBS, PARAM_CJBS)):
+        if _area in base and _tot in base:
+            raise InvalidCircuitError(f"{comp.ref}: give {_area!r} (per area) or {_tot!r} (total), not both")
+        if base.get(_tot, Decimal(0)) < 0:
+            raise InvalidCircuitError(f"{comp.ref}: L2 parameter {_tot!r} must be >= 0")
     # ngspice: U0 por defecto 600 cm^2/(V s) aunque KP venga dado (mos2temp.c)
     u0 = base.get(PARAM_U0, Decimal(600))
     return MOSParams(
@@ -434,7 +468,9 @@ def _extract_l2(comp: Component, params: dict) -> MOSParams:
         Isbd=base.get(PARAM_ISBD, Decimal(0)),
         Isbs=base.get(PARAM_ISBS, Decimal(0)),
         Vtsub=base.get(PARAM_VT, VT_SUB_DEFAULT),
-        Nfs=base.get(PARAM_NFS, Decimal(0)))
+        Nfs=base.get(PARAM_NFS, Decimal(0)),
+        Cjbd=base.get(PARAM_CJBD, base.get(PARAM_CBD, Decimal(0)) * base.get(PARAM_AD, Decimal(0))),
+        Cjbs=base.get(PARAM_CJBS, base.get(PARAM_CBS, Decimal(0)) * base.get(PARAM_AS, Decimal(0))))
 
 
 def _extract_ekv(comp: Component, params: dict) -> MOSParams:

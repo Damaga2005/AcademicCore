@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from decimal import Decimal
 
-from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calc_dispositivos import _entero, _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import (
     CALC, Calculadora, _res, registra,
 )
@@ -62,7 +62,7 @@ def calc_diseno_adc_dac(
     vref_val = _q(vref, "V", "vref") if vref is not None else None
     sqnr_val = _num(sqnr_obj, "sqnr_obj") if sqnr_obj is not None else None
     fs_val = _q(f_muestreo, "Hz", "f_muestreo") if f_muestreo is not None else None
-    ks = int(_num(ciclos_muestreo, "ciclos_muestreo"))
+    ks = _entero(ciclos_muestreo, "ciclos_muestreo", 0)
 
     if res_obj is not None and res_obj <= 0:
         raise EntradaInvalida("resolucion_obj debe ser > 0")
@@ -103,6 +103,8 @@ def calc_diseno_adc_dac(
                 )
             if sqnr_val is not None:
                 n_cont = (sqnr_val - Decimal("1.76")) / Decimal("6.02")
+                if n_cont > 64:
+                    raise EntradaInvalida("sqnr_obj pide más de 64 bits")
                 n_req_sqnr = max(1, math.ceil(float(n_cont)))
                 # Ajuste exacto en Decimal por si float redondeó en frontera
                 while Decimal("6.02") * n_req_sqnr + Decimal("1.76") < sqnr_val:

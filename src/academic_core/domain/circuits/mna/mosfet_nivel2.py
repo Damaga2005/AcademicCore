@@ -209,6 +209,7 @@ def _mos2(vd, vg, vs, vb, p, ctx):
     if p.Nfs != 0:
         vgsx = von if von > lvgs else lvgs  # C: MAX(lvgs, von) con NFS
     gammad = ctx.divide(gamasd, eta)
+    _clamped = False
     if gammad > 0:
         gammd2 = ctx.multiply(gammad, gammad)
         argv = ctx.add(ctx.divide(ctx.subtract(vgsx, vbin), eta), phi_min_vbs)
@@ -625,8 +626,8 @@ def mos2_junction_charges(vbd_n, vbs_n, p, ctx):
         return depletion_charge(v, ctot, p.Pb, p.Mj, p.Fc, ctx)
 
     try:
-        return (_una(vbd_n, ctx.multiply(p.Cbd, p.Ad)),
-                _una(vbs_n, ctx.multiply(p.Cbs, p.As)))
+        return (_una(vbd_n, p.Cjbd),
+                _una(vbs_n, p.Cjbs))
     except (Overflow, InvalidOperation, ZeroDivisionError):
         return None
 
@@ -645,7 +646,9 @@ def mos1_meyer_caps(vd, vg, vs, vb, p, ctx):
 
     von1 con la expansion linealizada de mos1load.c (sarg distinto del de
     MOS2), vdsat1 = max(vgst, 0); Cox total = 3.9*eps0/Tox * W * Le.
-    Requiere Tox > 0 (sin TOX, ngspice anula el factor de oxido)."""
+    Sin Tox, cero: ngspice anula el factor de oxido y solo quedan los solapes."""
+    if p.Tox <= 0:
+        return (_ZERO, _ZERO, _ZERO)
     try:
         s = _sign(p.polarity)
         vds0 = ctx.multiply(s, ctx.subtract(vd, vs))
@@ -654,7 +657,7 @@ def mos1_meyer_caps(vd, vg, vs, vb, p, ctx):
             if inv is None:
                 return None
             return (inv[1], inv[0], inv[2])
-        if p.Tox <= 0 or p.W <= 0 or p.Le <= 0 or p.Phi <= 0:
+        if p.W <= 0 or p.Le <= 0 or p.Phi <= 0:
             return None
         lvgs = ctx.multiply(s, ctx.subtract(vg, vs))
         lvbs = ctx.multiply(s, ctx.subtract(vb, vs))

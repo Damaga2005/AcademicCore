@@ -171,6 +171,19 @@ def _desde_factores(coef: Fraction, factores: list[mx.Expr]) -> mx.Expr:
     return mx.Neg(mx.Mul(mx.Num(-coef), out))
 
 
+def _cociente(e: mx.Expr) -> Fraction | None:
+    """El valor de un número escrito con signo o como fracción."""
+    if isinstance(e, mx.Num):
+        return e.value
+    if isinstance(e, mx.Neg):
+        v = _cociente(e.arg)
+        return None if v is None else -v
+    if isinstance(e, mx.Div):
+        a, b = _cociente(e.left), _cociente(e.right)
+        return a / b if a is not None and b else None
+    return None
+
+
 def _coef_de_pi(termino: mx.Expr) -> Fraction | None:
     """How many times ``pi`` this summand is, or ``None`` when it is not one.
 
@@ -187,7 +200,14 @@ def _coef_de_pi(termino: mx.Expr) -> Fraction | None:
         return None
     if isinstance(termino, mx.Mul):
         coeficiente, factores = _factores(termino)
-        return coeficiente if factores == [mx.Const("pi")] else None
+        if factores == [mx.Const("pi")]:
+            return coeficiente
+        # «(-2)/3·π»: el número viene como cociente o con el signo dentro
+        for numero, resto in ((termino.left, termino.right), (termino.right, termino.left)):
+            q = _cociente(numero)
+            if q is not None and (k := _coef_de_pi(resto)) is not None:
+                return q * k
+        return None
     if isinstance(termino, mx.Div):
         arriba = _coef_de_pi(termino.left)
         if arriba is not None and isinstance(termino.right, mx.Num):

@@ -10,6 +10,7 @@ Column {
     readonly property var v: logicplay.view
     spacing: 10
     Component.onDestruction: logicplay.stop()
+    Connections { target: logicplay; function onSaid(text) { nav.message(text) } }
     component Words: AcText { width: root.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
 
     Flow {
@@ -20,8 +21,10 @@ Column {
         AcButton { objectName: "playRun"; small: true; kind: "primary"; text: root.v.moving ? "Parar" : "Reproducir"; onClicked: logicplay.play() }
         AcButton { objectName: "playNext"; small: true; text: "›"; Accessible.name: "Paso siguiente"; enabled: root.v.at < root.v.last; onClicked: logicplay.step(1) }
         AcSegmented { objectName: "playPace"; small: true; controlled: true; model: root.v.paces ?? []; currentIndex: root.v.pace ?? 1; onPicked: i => logicplay.pace(i) }
+        FilmButton { key: "playSave"; bridge: logicplay }
         AcButton { objectName: "playClose"; small: true; text: "Quitar las ondas"; onClicked: logicplay.close() }
     }
+    WarnNote { objectName: "playFailed"; visible: text !== ""; width: root.width; text: root.v.wrong ?? "" }
     Words { objectName: "playWhere"; text: root.v.on ? root.v.title + ": " + root.v.where : "" }
     WaveItem {
         id: wave

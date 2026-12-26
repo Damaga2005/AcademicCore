@@ -75,6 +75,46 @@ class Bezout:
         return f"mcd({self.a}, {self.b}) = {self.d} = {self.a}·({self.s}) + {self.b}·({self.t})"
 
 
+CIFRAS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def de_base(texto: object, base: int, trace: Trace | None = None) -> int:
+    """El número que se escribe así en ``base``: cada cifra por su potencia."""
+    trace = trace if trace is not None else Trace()
+    t = str(texto).strip().upper().replace(" ", "").replace("_", "")
+    menos, t = t.startswith("-"), t.lstrip("+-")
+    if not 2 <= base <= 36:
+        raise ValidationError("BAD_INPUT: la base tiene que ir de 2 a 36")
+    if not t or any(c not in CIFRAS[:base] for c in t):
+        raise ValidationError(f"BAD_INPUT: «{texto}» no es un número en base {base}: sus cifras van de 0 a {CIFRAS[base - 1]}")
+    n = 0
+    for c in t:
+        n = n * base + CIFRAS.index(c)
+    if base != 10 and len(t) <= 16:
+        trace.regla("base.potencias", "Cada cifra por la potencia de su sitio: " + " + ".join(f"{CIFRAS.index(c)}·{base}^{len(t) - 1 - i}" for i, c in enumerate(t) if c != "0") + f" = {n}")
+    return -n if menos else n
+
+
+def a_base(n: int, base: int, trace: Trace | None = None) -> str:
+    """``n`` escrito en ``base``, dividiendo una y otra vez."""
+    trace = trace if trace is not None else Trace()
+    if not 2 <= base <= 36:
+        raise ValidationError("BAD_INPUT: la base tiene que ir de 2 a 36")
+    resto, cifras, cuentas = abs(n), "", []
+    while resto:
+        q, r = divmod(resto, base)
+        cuentas.append(f"{resto} = {base}·{q} + {r}" + (f" ({CIFRAS[r]})" if r > 9 else ""))
+        cifras, resto = CIFRAS[r] + cifras, q
+    if base != 10 and len(cuentas) <= 24:
+        for c in cuentas:
+            trace.regla("base.division", c)
+        trace.regla("base.lee", "Los restos, leídos del último al primero, son las cifras")
+    cifras = cifras or "0"
+    if int(cifras, base) != abs(n):
+        raise ValidationError("DISCREPANT: el número escrito en esa base no vale lo mismo")
+    return ("-" if n < 0 else "") + cifras
+
+
 def euclides_extendido(a: object, b: object, trace: Trace | None = None) -> Bezout:
     """Extended Euclid with every quotient and the running coefficients."""
     trace = trace if trace is not None else Trace()

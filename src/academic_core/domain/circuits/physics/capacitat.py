@@ -499,9 +499,11 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
     c0 = num(entrada, "C0_pF")      # pF (Exemple 24.1)
     v0 = num(entrada, "V0")         # V
     area = num(entrada, "area_m2")  # 10x10 cm
-    d = num(entrada, "d_m")        # 1 mm
+    # opcional: la separación ya la fijan C₀ y el área (d = ε₀·A/C₀); si viene y no cuadra, se avisa
+    d = num(entrada, "d_m") if entrada.get("d_m") is not None else None
+    avisos: tuple[str, ...] = ()
     kappa = num(entrada, "kappa")    # constante dieléctrica
-    if c0 <= 0 or v0 <= 0 or kappa < 1.0 or area <= 0 or d <= 0:
+    if v0 <= 0 or kappa < 1.0 or area <= 0 or c0 <= 0 or (d is not None and d <= 0):
         raise error("BAD_INPUT", "Parámetros físicos positivos y kappa >= 1 requeridos")
     aislado = "desconnect" in regimen or "desconect" in regimen or "aislat" in regimen or "aislado" in regimen
     if not aislado and not ("connect" in regimen or "conect" in regimen):
@@ -518,13 +520,11 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
         c_final = c_final_val * 1.0e12
         c0 = c_final / kappa
         d = (EPSILON_0 * kappa * area) / c_final_val
-    elif "C0_pF" in entrada:
-        c0 = float(entrada["C0_pF"])
-        d = EPSILON_0 * area / (c0 * 1.0e-12)
-        c_final = kappa * c0
     else:
-        d = num(entrada, "d_m")
-        c0 = (EPSILON_0 * area / d) * 1.0e12
+        geometrica = EPSILON_0 * area / (c0 * 1.0e-12)
+        if d is not None and abs(geometrica - d) > 0.02 * d:   # los enunciados redondean a dos o tres cifras
+            avisos = (f"con esa capacidad y ese área las placas están a {geometrica * 1e3:.4g} mm, no a {d * 1e3:.4g} mm: el campo sale con la separación calculada",)
+        d = geometrica
         c_final = kappa * c0
 
     q0 = c0 * 1.0e-12 * v0  # C
@@ -606,6 +606,7 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
             ("dielectrico_lineal_isotropo_homogeneo", "cumplida"),
             ("ausencia_de_fuga_ohmnica", "cumplida"),
         ),
+        "avisos": avisos,
     }
 
 

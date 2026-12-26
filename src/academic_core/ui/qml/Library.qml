@@ -32,17 +32,13 @@ PageFlick {
     }
     component Tile: AbstractButton {
         id: tile
-        property int series: -1
         objectName: "tile"
         Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.fillHeight: true
         leftPadding: 18; rightPadding: 18; topPadding: 15; bottomPadding: 15
         Accessible.name: text
         Keys.onReturnPressed: clicked()
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        background: CardBack {
-            hot: tile.hovered; focused: tile.visualFocus
-            Rectangle { visible: tile.series >= 0; x: 12; width: parent.width - 24; height: 3; radius: 1.5; color: Theme.series[Math.max(0, tile.series)] }
-        }
+        background: CardBack { hot: tile.hovered; focused: tile.visualFocus }
     }
 
     GridLayout {
@@ -79,29 +75,27 @@ PageFlick {
             AcText { width: parent.width; text: shelf.errorMessage !== "" ? shelf.errorMessage : "La Biblioteca guarda los archivos por asignatura. Añade antes una en Asignaturas."; color: Theme.secondary; wrapMode: Text.WordWrap }
             AcButton { text: "Ir a Asignaturas"; onClicked: nav.go("learn/subjects") }
         }
-        Part { visible: shelf.studying.length > 0; text: "Cursando"; note: shelf.studying.length + (shelf.studying.length === 1 ? " asignatura" : " asignaturas") }
-        GridLayout {
+        Part { visible: shelf.studying.length > 0; text: "Cursando"; note: shelf.studying.length + (shelf.studying.length === 1 ? " asignatura" : " asignaturas") + ". Suelta archivos en una carpeta para guardarlos." }
+        Flow {
             width: parent.width
-            columns: root.width >= 1000 ? 4 : root.width >= 620 ? 2 : 1
-            columnSpacing: 12; rowSpacing: 12
+            spacing: 28; leftPadding: 14; rightPadding: 14            // lo que sobresale el abanico
             Repeater {
-                model: shelf.studying
-                Tile {
+                model: shelf.studying.length              // por posición: al guardar no se rehacen, y se ve el visto
+                AcFolderCard {
                     id: mine
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: shelf.studying[index] ?? ({id: "", name: "", note: ""})
                     objectName: "studying"
-                    series: modelData.series
-                    text: modelData.name + ", " + modelData.counts.map(c => c.n + " " + c.name).join(", ")
+                    z: open ? 1 : 0
+                    text: modelData.name
+                    note: modelData.note
+                    sheets: shelf.sheets[modelData.id] ?? []
+                    dye: shelf.dyes[modelData.id]
+                    takesFiles: !shelf.busy
+                    taking: shelf.busy && shelf.dropTarget === modelData.id
+                    onFilesDropped: urls => shelf.dropInto(modelData.id, urls)
                     onClicked: nav.go("library:" + modelData.id)
-                    contentItem: ColumnLayout {
-                        spacing: 10
-                        AcText { Layout.fillWidth: true; Layout.minimumHeight: 38; text: mine.modelData.name; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: 2; rowSpacing: 4; columnSpacing: 10
-                            Repeater { model: mine.modelData.counts; AcText { required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; textFormat: Text.StyledText; text: "<b>" + modelData.n + "</b> " + modelData.name; font.pixelSize: 12; color: Theme.secondary; elide: Text.ElideRight } }
-                        }
-                    }
+                    Connections { target: shelf; function onReceived(id) { if (id === mine.modelData.id) mine.confirm() } }
                 }
             }
         }

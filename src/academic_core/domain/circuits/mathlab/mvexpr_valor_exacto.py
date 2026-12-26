@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from fractions import Fraction
+from functools import lru_cache
 from academic_core.domain.circuits.mathlab.expresiones_ast import (Add, Call, Const, Derivative, Div, Expr, Integral, Limit, Mul, Neg, Num, Pow, RealRoot, Root, RootSum, Sub, Sum, Sym, no_rule)
 
 
@@ -201,8 +202,13 @@ def _raices_rootsum(e: "RootSum") -> list[complex]:
     return AL.raices_complejas([c / coefs[-1] for c in coefs])
 
 
+@lru_cache(maxsize=1024)
 def _raiz_real(e: "RealRoot") -> float:
-    """The value: the real roots of the exact polynomial, ascending, the k-th."""
+    """The value: the real roots of the exact polynomial, ascending, the k-th.
+
+    Memoized: the node is immutable, isolating the root again costs a Sturm run, and
+    a curve through an answer with five of these roots asks for them thousands of times.
+    """
     from academic_core.domain.circuits.mathlab import raices as RZ
 
     coefs = _coeficientes(e.poli, e.var)

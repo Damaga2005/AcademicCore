@@ -29,6 +29,44 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
 
+def _suma_uno_a_uno(peticion: C.Peticion, termino, k: str, a: int, N: int) -> C.Resultado:
+    """1 + 1/4 + … + 1/100: sin fórmula cerrada, pero con fin; se suma con fracciones, y si no son fracciones, con decimales."""
+    import math as _m
+
+    trace = Trace()
+    trace.metodo("suma.directa", "Se suman los términos uno a uno", why="no hay una fórmula cerrada para este término, pero son un número finito")
+    exactos, valores = [], []
+    for i in range(a, N + 1):
+        t = mvexpr_walk.substitute(termino, k, expresiones_ast.Num(Fraction(i)))
+        valor = mvexpr_evaluacion_especiales.valor_real(t, {})
+        if valor is None or mvexpr_walk.variables(t):
+            raise C.error("BAD_INPUT", f"el término no tiene valor en {k} = {i}")
+        valores.append(valor)
+        exactos.append(mvexpr_valor_exacto.exact_value(t))
+    for i in range(min(3, len(valores))):
+        trace.regla("suma.termino", f"{k} = {a + i}: {exactos[i] if exactos[i] is not None else format(valores[i], '.10g')}")
+    aprox = _m.fsum(valores)
+    if all(isinstance(x, Fraction) for x in exactos):
+        total = sum(exactos, Fraction(0))
+        if max(len(str(total.numerator)), len(str(total.denominator))) <= 25:
+            bien = abs(float(total) - aprox) <= 1e-9 * max(1.0, abs(aprox))
+            return _finalizar(peticion, trace, expresiones_ast.Num(total), aproximado=aprox, sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "la misma suma con decimales", f"{aprox:.10g}"))
+    return _finalizar(peticion, trace, f"≈ {aprox:.12g}", aproximado=aprox, sello=V.Seal(V.NUMERIC_ONLY, "suma con decimales", f"{N - a + 1} términos"))
+
+
+def _suma_letras(peticion: C.Peticion, termino, k: str, a: int, N) -> C.Resultado:
+    """Σ rᵏ = (rⁿ⁺¹ − 1)/(r − 1); ``N`` None es infinito."""
+    from academic_core.domain.circuits.mathlab import suma_con_letras as SL
+
+    trace = Trace()
+    trace.metodo("suma.letras", "las demás letras son números fijos", why="el índice es lo único que cambia de un término a otro")
+    r, condiciones = SL.suma(termino, k, a, N, trace)
+    bien = SL.comprueba(termino, k, a, N, r)
+    trace.verificacion("suma.a_mano", "sumando uno a uno, con números en las letras, sale lo mismo" if bien else "sumando uno a uno no sale lo mismo")
+    return _finalizar(peticion, trace, r, aproximado=None, avisos=tuple(condiciones),
+                      sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "sumando uno a uno con números en las letras", ""))
+
+
 def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
     """Σ_{k=a}^{N} P(k)·rᵏ en forma cerrada (Σk² = N(N+1)(2N+1)/6, Σk·2ᵏ…).
 
@@ -48,6 +86,8 @@ def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
     if not isinstance(av, Fraction) or av.denominator != 1:
         raise C.error("BAD_INPUT", "el índice inicial tiene que ser un entero")
     N = _expr(str(e.get("hasta", "n")))
+    if mvexpr_walk.variables(termino) - {k}:
+        return _suma_letras(peticion, termino, k, int(av), N)
     trace = Trace()
     trace.metodo("suma.antidiferencia", "antidiferencia: F(k + 1) − F(k) = término",
                  why="es el análogo discreto de la primitiva: con ella la suma es "
@@ -62,6 +102,11 @@ def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
     Pk = multiple_integrando._limpio(expresiones_ast.Div(termino, expresiones_ast.Pow(expresiones_ast.Num(r), expresiones_ast.Sym(k)))) if r != 1 else termino
     coefs = RZ._polinomio_de(Pk, k)
     if coefs is None:
+        fin = mvexpr_valor_exacto.exact_value(N)
+        if isinstance(fin, Fraction) and fin.denominator == 1 and 0 <= fin - av <= 1000:
+            return _suma_uno_a_uno(peticion, termino, k, int(av), int(fin))
+        if (cancela := _suma_que_se_cancela(peticion, termino, k, int(av), N)) is not None:
+            return cancela
         raise C.unsupported(f"{C.NO_EXACT}: solo términos polinomio·rᵏ (con r racional)")
     coefs = RZ._recorta([Fraction(c) for c in coefs]) or [Fraction(0)]
     d = len(coefs) - 1
@@ -134,6 +179,47 @@ def _suma_finita(peticion: C.Peticion, e: dict) -> C.Resultado:
                    f"{bien} valores de N coinciden")
     return _finalizar(peticion, trace, f"Σ_{{{k}={av}}}^{{{mvexpr_presentacion.text(N)}}} {mvexpr_presentacion.text(termino)} = "
                       f"{mvexpr_presentacion.pretty(suma)}", aproximado=None, sello=sello, expr=suma)
+
+
+def _suma_que_se_cancela(peticion: C.Peticion, termino, k: str, a: int, N) -> C.Resultado | None:
+    """Σ 1/(k(k + 1)) hasta n = n/(n + 1); None si los términos no se cancelan."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
+    from academic_core.domain.circuits.mathlab import suma_series
+    from academic_core.domain.circuits.mathlab.fracciones_con_letras import presentable
+    from academic_core.errors import AcademicCoreError
+
+    letras = mvexpr_walk.variables(N)
+    trace = Trace()
+    trace.metodo("suma.telescopica", "fracciones simples: al sumar, casi todo se cancela", why="cada término es una resta de dos vecinos")
+    try:
+        suma = suma_series.telescopica_hasta(termino, k, a, N, trace)
+    except AcademicCoreError:
+        return None
+    if len(letras) != 1:
+        return None
+    razon = P.as_ratio(suma, next(iter(letras)))
+    if razon is None:
+        return None
+    arriba, abajo = (_factoriza_texto(e, next(iter(letras))) or e for e in (P.to_expr(razon.numerator), P.to_expr(razon.denominator)))
+    if isinstance(arriba, expresiones_ast.Div):
+        arriba, abajo = arriba.left, expresiones_ast.Mul(arriba.right, abajo)
+    junta = presentable(expresiones_ast.Div(arriba, abajo))
+    n, bien, directa, hecho = next(iter(letras)), 0, Fraction(0), a - 1
+    for prueba in range(a, a + 8):                          # segundo camino: sumar de verdad
+        x = expresiones_ast.Num(Fraction(prueba))
+        fin = mvexpr_valor_exacto.exact_value(mvexpr_walk.substitute(N, n, x))
+        if not isinstance(fin, Fraction) or fin.denominator != 1 or fin < a:
+            continue
+        for j in range(hecho + 1, int(fin) + 1) if fin >= hecho else ():
+            directa += Fraction(mvexpr_valor_exacto.exact_value(mvexpr_walk.substitute(termino, k, expresiones_ast.Num(Fraction(j)))))
+        hecho = int(fin)
+        if mvexpr_valor_exacto.exact_value(mvexpr_walk.substitute(junta, n, x)) != directa:
+            return _finalizar(peticion, trace, mvexpr_presentacion.pretty(junta), aproximado=None, sello=V.Seal(V.DISCREPANT, "suma directa", f"{n} = {prueba}"))
+        bien += 1
+    if not bien:
+        return None
+    return _finalizar(peticion, trace, f"Σ_{{{k}={a}}}^{{{mvexpr_presentacion.text(N)}}} {mvexpr_presentacion.text(termino)} = {mvexpr_presentacion.pretty(junta)}", aproximado=None,
+                      sello=V.Seal(V.VERIFIED, "suma directa para los primeros", f"{bien} valores de {n} coinciden"), expr=junta)
 
 
 def LM_limite_cociente(T) -> Fraction | None:
@@ -212,8 +298,19 @@ def _serie(peticion: C.Peticion) -> C.Resultado:
     e = peticion.entrada
     if not isinstance(e, dict) or "termino" not in e:
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'termino': ...}")
+    if str(e.get("calculo") or "convergencia") not in ("convergencia", "potencias", "suma", "suma_potencias", "suma_finita"):
+        raise C.error("BAD_INPUT", f"cálculo desconocido «{e['calculo']}»; cálculos: convergencia, potencias, suma, suma_potencias, suma_finita")
     if str(e.get("calculo")) == "suma_finita" or e.get("hasta") is not None:
         return _suma_finita(peticion, e)
+    if str(e.get("calculo")) == "suma":
+        k = str(e.get("var") or "n")
+        termino = _expr(str(e["termino"])) if "!" not in str(e["termino"]) else None
+        if termino is not None and k in mvexpr_walk.variables(termino) and mvexpr_walk.variables(termino) - {k}:
+            try:
+                return _suma_letras(peticion, termino, k, int(e.get("n0", 1)), None)
+            except UnsupportedError as exc:
+                if "polinomios del índice" not in str(exc):         # xⁿ/n!, sen(nx)/n: por las series conocidas
+                    raise
     T = convergencia_base.leer(str(e["termino"]), str(e.get("var") or "n"))
     n0 = int(e.get("n0", 1))
     calculo = str(e.get("calculo", "convergencia"))
@@ -236,6 +333,10 @@ def _serie(peticion: C.Peticion) -> C.Resultado:
         sello = V.Seal(V.VERIFIED if decididos else V.NUMERIC_ONLY,
                        "radio por el cociente; extremos como series numéricas", texto)
     elif calculo == "suma":
+        junto = suma_series.con_una_razon(T.expr, T.var)
+        if junto != T.expr:
+            trace.cambio("suma.una_base", "todas las potencias de n, con exponente n", why="a^(k·n + c) es a^c·(a^k)ⁿ", before=mvexpr_presentacion.text(T.expr), after=mvexpr_presentacion.text(junto))
+            T = convergencia_base.Termino(junto, T.factoriales, T.var)
         try:
             valor = suma_series.suma(T, n0, trace)
         except UnsupportedError:
@@ -319,6 +420,22 @@ def _grafica_taylor(f: expresiones_ast.Expr, P: expresiones_ast.Expr, var: str, 
         return None
 
 
+def _cambia(e, regla):
+    """``regla`` aplicada a cada trozo, de dentro afuera."""
+    from dataclasses import fields, replace
+
+    nuevos = {}
+    for c in fields(e):
+        v = getattr(e, c.name)
+        nuevos[c.name] = _cambia(v, regla) if isinstance(v, expresiones_ast.Expr) else tuple(_cambia(x, regla) if isinstance(x, expresiones_ast.Expr) else x for x in v) if isinstance(v, tuple) else v
+    return regla(replace(e, **nuevos))
+
+
+def _e_como_exp(e):
+    """e^x y exp(x) son lo mismo; con el segundo, las derivadas no llevan ln(e)."""
+    return _cambia(e, lambda t: expresiones_ast.Call("exp", (t.exponent,)) if isinstance(t, expresiones_ast.Pow) and t.base == expresiones_ast.Const("e") and mvexpr_walk.variables(t.exponent) else t)
+
+
 def _taylor(peticion: C.Peticion) -> C.Resultado:
     """ML-2 (T6): ``{"expr": "exp(x)", "centro": "0", "orden": 3, "x0": "1/2"}`` or
     ``{"expr", "centro", "x0", "tolerancia": 1e-6}`` for the least order."""
@@ -332,9 +449,12 @@ def _taylor(peticion: C.Peticion) -> C.Resultado:
     # «punto» y «a» también nombran el centro: antes se ignoraban en silencio y el
     # desarrollo salía en 0 (ln x «en 1» fallaba con «ln(0)», auditoría 2026-10-12)
     centro = next((e[k] for k in ("centro", "punto", "a") if e.get(k) is not None), "0")
+    if e.get("x0") is None and e.get("tolerancia") is None and not e.get("intervalo") and len(mvexpr_walk.variables(f) | mvexpr_walk.variables(_expr(str(centro))) | {var}) > 1:
+        return _taylor_letras(peticion, f, var, _expr(str(centro)), int(e.get("orden", 3)))
     a = _real_exacto(centro, "el centro")
     x0 = _real_exacto(e["x0"], "el punto x0") if e.get("x0") is not None else None
     _una_variable(f, var)
+    f = _e_como_exp(f)
     trace = Trace()
     trace.metodo("taylor.desarrollo",
                  "desarrollo de Taylor hasta el orden pedido, con el resto de "
@@ -367,7 +487,35 @@ def _taylor(peticion: C.Peticion) -> C.Resultado:
     else:
         sello = V.Seal(V.VERIFIED, "coeficientes exactos; M por Weierstrass", "")
     grafica = _grafica_taylor(f, r.P, var, a, x0)
-    return _finalizar(peticion, trace, r.texto(var), aproximado=None, sello=sello, expr=r.P, grafica=grafica)
+    avisos = () if x0 is None or r.valor is None else (f"en {var} = {mvexpr_presentacion.pretty(x0)} el polinomio vale {mvexpr_evaluacion_especiales.valor_real(r.valor, {}):.10g} y se separa de la función en {real:.3g}; el resto de Lagrange asegura que no pasa de {cota:.3g}",)
+    return _finalizar(peticion, trace, r.texto(var), aproximado=None, sello=sello, expr=r.P, grafica=grafica, avisos=avisos)
+
+
+def _taylor_letras(peticion: C.Peticion, f, var: str, a, n: int) -> C.Resultado:
+    """(1 + x)ⁿ = 1 + n·x + n·(n − 1)/2·x² + …"""
+    from academic_core.domain.circuits.mathlab import taylor_con_letras as TC
+
+    if var in mvexpr_walk.variables(a):
+        raise C.error("BAD_INPUT", f"el centro no puede llevar la variable {var}")
+    trace = Trace()
+    trace.metodo("taylor.letras", "se opera con las series cortadas en el orden pedido", why="las demás letras son números fijos: los coeficientes salen como cuentas con ellas")
+    P, coeficientes, condiciones = TC.polinomio(f, var, a, n)
+    for k, c in enumerate(coeficientes):
+        trace.regla("taylor.coeficiente", f"coeficiente de grado {k}: {mvexpr_presentacion.pretty(c)}")
+    bien = TC.comprueba(f, P, var, a, n)
+    trace.verificacion("taylor.letras_error", f"con números en las letras, al acercarse la mitad al centro el error baja como corresponde al orden {n}" if bien else "el error no baja como debería")
+    donde = var if mvexpr_valor_exacto.exact_value(a) == 0 else f"({var} - {mvexpr_presentacion.text(a)})"
+    resto = f"R_{n}({var}) = f^({n + 1})(ξ)/{n + 1}!·{donde}^{n + 1}, ξ entre {mvexpr_presentacion.text(a)} y {var}"
+    return _finalizar(peticion, trace, f"P_{n}({var}) = {mvexpr_presentacion.pretty(P)}; {resto}", aproximado=None, expr=P, avisos=tuple(condiciones),
+                      sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "cómo baja el error al acercarse al centro", "con valores en las letras"))
+
+
+def _por_grado(P, var):
+    """1 + x + x²/2 + …, de menor a mayor, si los coeficientes son números."""
+    from academic_core.domain.circuits.mathlab import polinomios_multivariables as PM
+
+    p = PM.as_poly(P)
+    return PM.ordenado(p, ascendente=True) if PM.all_vars(p) == {var} else P
 
 
 def _taylor_polinomio(f, var, a, n, trace):
@@ -378,11 +526,11 @@ def _taylor_polinomio(f, var, a, n, trace):
     from academic_core.domain.circuits.mathlab import taylor_lagrange as TL
 
     crudo = TL.polinomio(f, var, a, n)
-    P = multiple_integrando._limpio(crudo)
+    P = _por_grado(multiple_integrando._limpio(crudo), var)
     # en potencias de (x − a), como se escribe un polinomio de Taylor: _limpio lo
     # expandía en potencias de x cuando el centro era racional ≠ 0
     if mvexpr_valor_exacto.exact_value(a) != 0:
-        P = crudo
+        P = _cambia(crudo, lambda t: expresiones_ast.Const("e") if isinstance(t, expresiones_ast.Call) and t.name == "exp" and mvexpr_valor_exacto.exact_value(t.args[0]) == 1 else t)
     trace.regla("taylor.polinomio", f"P_{n}({var}) = {mvexpr_presentacion.text(P)}",
                 why="coeficientes f⁽ᵏ⁾(a)/k! exactos")
     h = expresiones_ast.Sym(var) if mvexpr_valor_exacto.exact_value(a) == 0 else expresiones_ast.Sub(expresiones_ast.Sym(var), a)

@@ -250,7 +250,7 @@ def _charge_force(e: dict, v: dict) -> Sketch | None:
 
 @draws("forca_lorentz_particula_i_fil")
 def _wire_force(e: dict, v: dict) -> Sketch | None:
-    if e["mode"] == "particula":
+    if e["mode"] == "particula" or e["mode"] == "particula_con_masa" and not any(e["E_vec"]):
         return _charge_force(e, v)
     if e["mode"] != "fil" or min(abs(e["I"]), abs(e["B"]), e["L"]) <= 0 or not 0 < e["theta_deg"] < 180:
         return None

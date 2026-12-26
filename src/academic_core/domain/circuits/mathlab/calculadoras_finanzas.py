@@ -12,6 +12,7 @@ Incluye: Operaciones registradas en el contrato: finanzas.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import finanzas as F
@@ -50,6 +51,11 @@ def _grafica(series, xl, yl, desc):
 
 
 @_con_discrepancia
+def _dinero(x: float) -> str:
+    """Seis cifras se comen los céntimos de una cantidad grande y escriben «1e+06»."""
+    return f"{x:.6g}" if abs(x) < 1e4 else f"{x:.2f}"
+
+
 def _finanzas(peticion: C.Peticion) -> C.Resultado:
     e = _dict(peticion, "finanzas")
     calculo = str(e.get("calculo", "interes"))
@@ -58,42 +64,47 @@ def _finanzas(peticion: C.Peticion) -> C.Resultado:
     if calculo == "interes":
         r = F.interes(e.get("C0", 1000), e.get("r", "0.05"), e.get("t", 10),
                       e.get("modo", "compuesto"), e.get("m", 1), trace)
-        return _ok(peticion, trace, f"C = {r['C']:.6g}; TAE = {r['TAE']:.6g}",
-                   "interés", f"TAE = {r['TAE']:.6g}")
+        return _ok(peticion, trace, f"C = {_dinero(r['C'])}; TAE = {r['TAE'] * 100:.6g} %; Intereses = {r['C'] - float(Fraction(str(e.get('C0', 1000)))):.2f}",
+                   "interés", f"TAE = {r['TAE'] * 100:.6g} %")
     if calculo == "tiempo":
         r = F.despejar_tiempo(e.get("C0", 1000), e.get("C", 2000),
                               e.get("r", "0.05"), e.get("modo", "compuesto"),
                               e.get("m", 1), trace)
         return _ok(peticion, trace, f"t = {r['t']:.6g}",
                    "despeje con ln", f"t = {r['t']:.6g}")
+    if calculo == "tae":
+        r = F.interes(1, e.get("r", "0.05"), 1, "compuesto", e.get("m", 12), trace)
+        return _ok(peticion, trace, f"TAE = {r['TAE'] * 100:.6g} %", "un año de capitalización", f"1 € se hace {r['C']:.10g} € en un año")
     if calculo == "van":
         r = F.van(e.get("flujos", []), e.get("r", "0.05"), trace)
-        return _ok(peticion, trace, f"VAN = {r['VAN']:.6g}",
-                   "VAN por línea temporal", f"VAN = {r['VAN']:.6g}")
+        return _ok(peticion, trace, f"VAN = {_dinero(r['VAN'])}",
+                   "VAN por línea temporal", f"VAN = {_dinero(r['VAN'])}")
     if calculo == "tir":
         r = F.tir(e.get("flujos", []), trace)
-        return _ok(peticion, trace, f"TIR = {r['TIR']:.6g}",
+        return _ok(peticion, trace, f"TIR = {r['TIR']:.6g}; En tanto por ciento = {r['TIR'] * 100:.6g} %",
                    "TIR por bisección", "VAN(TIR) = 0")
     if calculo == "anualidad":
-        r = F.anualidad(e.get("A", 10000), e.get("r", "0.05"),
-                        e.get("n", 10), trace)
+        m = int(e.get("m") or 1)                             # con m pagos al año, r es el nominal anual y n los años
+        if m < 1:
+            raise C.error("BAD_INPUT", "los pagos al año tienen que ser 1 o más")
+        r = F.anualidad(e.get("A", 10000), str(Fraction(str(e.get("r", "0.05"))) / m), str(Fraction(str(e.get("n", 10))) * m), trace)
         return _ok(peticion, trace,
-                   f"cuota = {r['cuota']:.6g}; intereses = {r['intereses']:.6g}",
-                   "amortización", f"total {r['total']:.6g}")
+                   f"cuota = {r['cuota']:.2f}; intereses = {r['intereses']:.2f}; Total pagado = {r['total']:.2f}",
+                   "amortización", f"total {_dinero(r['total'])}")
     if calculo == "bono":
         r = F.bono(e.get("flujos", []), e.get("y", "0.05"), trace)
         return _ok(peticion, trace,
-                   f"P = {r['P']:.6g}; D = {r['duracion']:.6g}",
+                   f"P = {_dinero(r['P'])}; D = {r['duracion']:.6g}",
                    "bono", f"D = {r['duracion']:.6g}")
     if calculo == "futuro":
         r = F.futuro(e.get("S0", 100), e.get("r", "0.05"), e.get("T", 1),
                      trace)
-        return _ok(peticion, trace, f"F = {r['F']:.6g}",
-                   "futuro por arbitraje", f"F = S₀·e^rT = {r['F']:.6g}")
+        return _ok(peticion, trace, f"F = {_dinero(r['F'])}",
+                   "futuro por arbitraje", f"F = S₀·e^rT = {_dinero(r['F'])}")
     if calculo == "payoff":
         r = F.payoff(e.get("S", 100), e.get("K", 100), e.get("tipo", "call"),
                      trace)
-        return _ok(peticion, trace, f"payoff = {r['payoff']:.6g}",
+        return _ok(peticion, trace, f"payoff = {_dinero(r['payoff'])}",
                    "payoff europeo", "")
     if calculo == "crr":
         r = F.crr(e.get("S0", 100), e.get("K", 100), e.get("r", "0.05"),

@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import math
+import re
+from decimal import Decimal
 
 import pytest
 
@@ -250,3 +252,44 @@ def test_temperature_reaches_the_resistors():
     still = S.simulate(text.replace(" TC=0.0039", "").replace(" TC1=-1m TC2=2u", ""), "par", ["V(b)"], {"what": "TEMP", "values": "27; 87", "view": "op"})
     assert any("se quedan igual" in n for n in still.notes)
     assert S.simulate(text, "par", ["V(b)"], {"what": "TEMP", "ppm": "abc"}).error
+
+
+def test_the_cloud_follows_the_piece():
+    """Divisor con solo R1 y R2: r² reparte la variación igual que las sensibilidades, a un 5 % con 2000 muestras."""
+    text = "V1 a 0 10\nR1 a b 1k\nR2 b 0 3k"
+    r = run(text, "mc", ["V(b)"], n="2000", tolR="1", low="7.48", high="7.52")
+    c = r.data["cloud"]
+    assert c["ref"] == r.data["share"][0]["name"] and len(c["dots"]) <= 800 and r.used["versus"] == c["ref"]
+    for ref in ("R1", "R2"):
+        one = run(text, "mc", ["V(b)"], n="2000", tolR="1", versus=ref).data["cloud"]
+        assert one["ref"] == ref and "50 %" in one["text"] or abs(float(re.search(r"explica un ([\d,]+)", one["text"])[1].replace(",", ".")) - 50) < 5
+        slope = (one["line"][1][1] - one["line"][0][1]) / (one["line"][1][0] - one["line"][0][0])
+        assert slope == pytest.approx({"R1": -10 * 3e3 / 4e3 ** 2, "R2": 10 * 1e3 / 4e3 ** 2}[ref], rel=0.05)      # las derivadas de V·R2/(R1+R2)
+    kept = next(k for k in r.data["kpi"] if k["name"] == "Cumplen")
+    share = float(kept["value"].split()[0].replace(",", "."))
+    lo, hi = (float(v.replace(",", ".")) for v in re.search(r"entre el ([\d,]+) y el ([\d,]+) %", kept["note"]).groups())
+    assert lo < share < hi and hi - lo < 5
+    assert "cloud" not in run("V1 a 0 10\nR1 a 0 1k", "mc", ["V(a)"], n="30").data
+
+
+def test_astable_and_ring_oscillator_show_several_periods_without_choosing_the_time():
+    """Antes el astable se dibujaba 30 µs (su periodo es de 0,7 ms) o acababa en un mensaje en inglés; el anillo, 70 ps."""
+    def rises(text, probe):
+        run = S.simulate(text, "tr", [probe], {})
+        assert not run.error, run.error
+        ys = [float(y) for y in run.curves[0].y]
+        half = (max(ys) + min(ys)) / 2
+        return sum(a < half <= b for a, b in zip(ys, ys[1:]))
+    pair = ("V1 vcc 0 5\nR1 vcc c1 1k\nR2 vcc c2 1k\nR3 vcc b1 47k\nR4 vcc b2 47k\nC1 c1 b2 10n\nC2 c2 b1 11n\nQ1 c1 b1 0 X\nQ2 c2 b2 0 X\n"
+            ".model X NPN(IS=1e-14 BF=100)")
+    ring = "V1 vcc 0 5\n" + "\n".join(f"M{2 * i + 1} n{(i + 1) % 3} n{i} 0 0 N W=4u L=1u\nM{2 * i + 2} n{(i + 1) % 3} n{i} vcc vcc P W=10u L=1u\n"
+                                      f"C{i + 1} n{i} 0 20f" + (" IC=5" if i == 0 else "") for i in range(3)) + \
+        "\n.model N NMOS(VTO=.7 KP=1e-4 TOX=20n)\n.model P PMOS(VTO=-.8 KP=4e-5 TOX=20n)"
+    assert rises(pair, "V(c1)") >= 4 and rises(ring, "V(n0)") >= 4
+
+
+def test_short_edges_keep_their_peaks():
+    """El pico por la capacidad puerta-drenador dura menos que un paso de la ventana: se perdía y salía 5,0 V de máximo."""
+    run = S.simulate("V1 vcc 0 5\nV2 g 0 PULSE(0 5 1n .1n .1n 5n 10n)\nM1 d g 0 0 N W=4u L=1u\nM2 d g vcc vcc P W=10u L=1u\nC1 d 0 50f\n"
+                     ".model N NMOS(VTO=.7 KP=1e-4 TOX=20n CGDO=300p)\n.model P PMOS(VTO=-.8 KP=4e-5 TOX=20n CGDO=300p)", "tr", ["V(d)"], {})
+    assert max(run.curves[0].y) > Decimal("5.2") and min(run.curves[0].y) < Decimal("-0.1")       # ngspice 42: 5,2507 y −0,1458

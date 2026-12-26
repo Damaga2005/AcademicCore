@@ -81,6 +81,8 @@ PageFlick {
                 Layout.fillWidth: true
                 AcText { objectName: "statement"; width: parent.width; text: root.sheet.text ?? ""; textFormat: Text.PlainText; font.pixelSize: 15; lineHeight: 1.35; wrapMode: Text.Wrap }
                 Flow { visible: (root.sheet.data ?? []).length > 0; width: parent.width; spacing: 6; Repeater { model: root.sheet.data ?? []; AcTag { required property string modelData; text: modelData } } }
+                Loader { objectName: "figure"; visible: active; active: drill.figure.box !== undefined; width: parent.width; sourceComponent: SimSheet { box: drill.figure.box; most: 320 } }
+                Small { objectName: "figureNote"; visible: text !== ""; width: parent.width; text: drill.figure.note ?? "" }
                 AnswerFields {
                     width: parent.width
                     form: drill.form

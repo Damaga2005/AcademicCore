@@ -6,7 +6,7 @@ import QtQuick.Layouts
 
 RowLayout {
     id: root
-    required property var ex                                // el puente: ``mathex`` o ``physex``
+    required property var ex                                // el puente: ``mathex``, ``physex`` o ``signalex``
     readonly property var v: ex.view
     readonly property bool wide: width >= 760
     spacing: 20
@@ -156,7 +156,7 @@ RowLayout {
                     Line { visible: text !== ""; x: 18; width: parent.width - 18; text: step.modelData.why; color: Theme.secondary }
                 }
             }
-            AcButton { objectName: "drillOpen"; visible: !!root.v.canOpen; text: "Abrir en la calculadora"; onClicked: root.ex.open() }
+            AcButton { objectName: "drillOpen"; visible: !!root.v.canOpen; text: root.v.openText; onClicked: root.ex.open() }
         }
     }
 }

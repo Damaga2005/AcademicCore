@@ -125,6 +125,11 @@ class Rig:
         return p[2:-1] in (self.nodes if p.startswith("V(") else self.meters if p.startswith("I(") else ())
 
 
+#: nombres de nudo que dicen lo que son
+SUPPLY = re.compile(r"(v?cc|v?dd|vee|vss|vbb|vpp|v\+|v-|alim)\w*", re.I)
+OUTPUT = re.compile(r"v?(o|out|y|z|f|q|s|sal|salida)", re.I)
+
+
 def rig(text: str) -> Rig:
     after, before, names, _lines, extra = prepare(text)
     lines = K.read(after)[0]
@@ -139,6 +144,12 @@ def rig(text: str) -> Rig:
         raise RigError(pretty(str(exc))) from exc
     r.entry = found["entrada"] if found["entrada"] in r.nodes else r.nodes[0]
     r.exit = found["salida"] if found["salida"] in r.nodes else r.nodes[-1]
+    if any(x.kind in "DQMJ" for x in lines):                    # con transistores, la primera fuente suele ser la alimentación
+        if SUPPLY.fullmatch(r.entry):
+            fed = [n for x in r.sources for n in x.nodes if not K.is_ground(n) and any(map(K.is_ground, x.nodes))]
+            r.entry = next((n for n in fed if not SUPPLY.fullmatch(n)), r.entry)
+        if not OUTPUT.fullmatch(r.exit):
+            r.exit = next((n for n in r.nodes if OUTPUT.fullmatch(n) and n != r.entry), r.exit)
     return r
 
 
@@ -260,8 +271,14 @@ def load(r: Rig, probes: list[str], tails: dict[str, str] | None = None, text: s
     return found
 
 
-def execute(circuit, kind: str, params: dict):
-    """``corre`` con el motor rápido y, si no puede con el circuito, con el exacto."""
+def coarse(exc: Exception) -> bool:
+    """¿Es de los errores que se arreglan con un paso más corto?"""
+    return "difieren" in str(exc) or "oscilación" in str(exc)
+
+
+def execute(circuit, kind: str, params: dict, finer_first: bool = False):
+    """``corre`` con el motor rápido y, si no puede con el circuito, con el exacto. ``finer_first``: si lo que falla es el paso, se dice
+    en vez de pasar al exacto, que con ese mismo paso tarda cien veces más y suele fallar igual."""
     from academic_core.domain.circuits.circuits.sim_control import SimulacionCancelada, SimulacionTiempoAgotado
     from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
     from academic_core.domain.circuits.mna.rapido import NoSoportado, SingularRapido
@@ -269,9 +286,11 @@ def execute(circuit, kind: str, params: dict):
         return corre(circuit, Analisis(kind, {**params, "motor": "rapido"}))
     except (SimulacionCancelada, SimulacionTiempoAgotado):
         raise
-    except (NoSoportado, SingularRapido, ValueError, ArithmeticError):
+    except (NoSoportado, SingularRapido, ValueError, ArithmeticError) as exc:
+        if finer_first and coarse(exc):
+            raise
         return corre(circuit, Analisis(kind, {**params, "motor": "exacto"}))
 
 
-__all__ = ["MAX_PROBES", "SHAPES", "UNITS", "Loaded", "Rig", "RigError", "Wave", "default_probes", "execute", "load", "mega_notes", "number",
+__all__ = ["MAX_PROBES", "SHAPES", "UNITS", "Loaded", "Rig", "RigError", "Wave", "coarse", "default_probes", "execute", "load", "mega_notes", "number",
            "positive", "rig", "round_nice", "shape_of", "wave_of", "written"]

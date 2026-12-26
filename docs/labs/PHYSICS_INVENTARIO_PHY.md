@@ -2,26 +2,31 @@
 
 > **Actualización 2026-12-22** (detalle en `PHYSICS_LAB.md` §9.409): sin operaciones nuevas (332). Se añaden módulos de fórmulas, desarrollo y comprobaciones de sellos, enlazados a PHY-CORE-003 en `inventario.py`; las tablas de abajo no los listan uno a uno.
 
+> **Actualización 2026-12-25**: tres operaciones nuevas, `ecuacion_de_onda` (PHY-WAV-001), `cuerpos_en_el_plano` (PHY-ELC-001; cargas o masas, 8 formas de entrada) y `despeje_de_formulas` (190 temas; PHY-MEC-001 es solo su identificador primario), y con ellas 335. Con solución oficial solo tienen los apartados de un examen de la UCM (`PHYSICS_EXAMS_UCM.md`: 10 coinciden, 2 parciales, 8 no soportados) y de seis de acceso de Madrid (`PHYSICS_EXAMS_EVAU_MADRID.md`: 88 coinciden, 3 parciales, 23 no soportados), y los de Madrid tocan 33 de los 129 temas (ninguno de los 25 de `formulas_de_situaciones_corrientes.py`, contrastados solo con cuentas a mano en `tests/test_physics_situaciones_corrientes.py` y `tests/test_physics_situaciones_de_varios_bloques.py`; de los 9 de `formulas_de_problemas_de_examen.py`, todos menos `alejarse_del_sonido`); las demás pruebas contrastan con cuentas escritas aparte (`tests/test_physics_formulas_por_tema.py`, `tests/test_physics_phrases.py`).
+
 Generado el 2026-12-11 y actualizado el 2026-12-15 (§9.407) desde `src/academic_core/domain/circuits/physics/inventario.py`
 (`MAPA_PHY`, `SIMBOLOS_PHY`, `UI_PHY`, `GATES_PHY`), en cumplimiento de la
 oleada 1 / reconciliación inmediata (§9.24, §9.37 paso 1, §9.45.1). Puertas
 automáticas en `tests/test_fisica_nucleo_comun.py`: el mapa de operaciones cubre
-exactamente el registro `OPERACIONES` (332), todo símbolo público no-operación
+exactamente el registro `OPERACIONES` (335), todo símbolo público no-operación
 contrastado por AST está enlazado, y todo fichero citado (símbolo/UI/gate) existe.
 
 **Lectura honesta del estado:** `EXISTENTE-CÓDIGO` significa que la operación está
 registrada y contrastada con su muestra canónica (`audita_laboratorio_fisica()`
-332/332). No implica validación contra soluciones oficiales (regla 11 de
+335/335). No implica validación contra soluciones oficiales (regla 11 de
 `AGENTS.md`) ni cobertura completa del requisito PHY asignado. Los símbolos de la
 sección B son los públicos no-operación (las propias operaciones están en A); las
 funciones privadas y los helpers internos de cada motor quedan fuera del inventario.
 
 Actualización §9.407 (2026-12-15): la tabla A tiene 332 filas y las 332 claves de MAPA_PHY están presentes en ella (verificado contra inventario.py); la sección B conserva los símbolos del núcleo común de la reconciliación inicial y no vuelca fila a fila los símbolos de datos añadidos desde §9.196, cuyo inventario vigente es SIMBOLOS_PHY en inventario.py.
 
-## A. Operaciones registradas (332)
+## A. Operaciones registradas (335)
 
 | Operación | Módulo | PHY-ID primario | Estado |
 |---|---|---|---|
+| `cuerpos_en_el_plano` | `cuerpos_en_el_plano.py` | PHY-ELC-001 | EXISTENTE-CÓDIGO |
+| `despeje_de_formulas` | `despeje_de_formulas.py` | PHY-MEC-001 | EXISTENTE-CÓDIGO |
+| `ecuacion_de_onda` | `ecuacion_de_onda.py` | PHY-WAV-001 | EXISTENTE-CÓDIGO |
 | `calculadora_acustica_i_decibels` | `acustica_ones.py` | PHY-ACU-001 | EXISTENTE-CÓDIGO |
 | `calculadora_doppler_acustic` | `acustica_ones.py` | PHY-ACU-001 | EXISTENTE-CÓDIGO |
 | `calculadora_ona_mecanica_corda` | `acustica_ones.py` | PHY-WAV-002 | EXISTENTE-CÓDIGO |

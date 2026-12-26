@@ -75,7 +75,7 @@ def test_una_raiz_en_el_inicio_del_periodo_no_se_escapa_y_sale_exacta():
     son exactas y se prueban sustituyendo (2026-10-06)."""
     r = ecuaciones_casos.resolver("tan(3*x-pi/4)+sin(x) = -1")
     textos = [f.texto("x") for f in r.familias]
-    assert any(t.startswith("x = 0 ") for t in textos), textos
+    assert any(t.startswith("x = 2·π·k,") for t in textos), textos
     assert any(t.startswith("x = π ") for t in textos), textos
     assert all(abs(a.valor) > 1e-6 and abs(a.valor - math.pi) > 1e-6 for a in r.aproximadas)
 

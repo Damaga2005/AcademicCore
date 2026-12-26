@@ -53,7 +53,18 @@ def _grafica(series, xl, yl, desc):
 def _cplx(v) -> complex:
     if isinstance(v, (list, tuple)) and len(v) == 2:
         return complex(float(v[0]), float(v[1]))
+    if isinstance(v, str):                                   # «i», «1−2i», «1/√2»
+        from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales, numeros_complejos_base
+
+        z = numeros_complejos_base.Complejo.de_texto(v)
+        return complex(*(float(mvexpr_evaluacion_especiales.valor_real(p, {})) for p in (z.real, z.imag)))
     return complex(v)
+
+
+def _jones(v, que: str) -> tuple[complex, complex]:
+    if not isinstance(v, (list, tuple)) or len(v) != 2:
+        raise C.error("BAD_INPUT", f"{que} son dos componentes [Ex, Ey]")
+    return _cplx(v[0]), _cplx(v[1])
 
 
 @_con_discrepancia
@@ -155,7 +166,7 @@ def _polarizacion(peticion: C.Peticion) -> C.Resultado:
             ys.append(Ay * math.cos(t - d))
         g = _grafica([_serie("elipse", xs, ys)], "Ex", "Ey",
                      f"elipse de polarización: {r['tipo']}")
-        psi_txt = "—" if r["psi"] is None else f"{r['psi'] * 180 / math.pi:.3g}°"
+        psi_txt = "—" if r["psi"] is None else f"{round(r['psi'] * 180 / math.pi, 9) % 180:.3g}°"
         ar_txt = "∞" if r["AR"] == float("inf") else f"{r['AR']:.6g}"
         return _ok(peticion, trace,
                    f"{r['tipo']}; AR = {ar_txt}; ψ = {psi_txt}; mano {r['mano']}",
@@ -188,7 +199,7 @@ def _polarizacion(peticion: C.Peticion) -> C.Resultado:
                    f"φ₂ = {r['phi2'] * 180 / math.pi:.3g}°; AR = {r['AR']:.5g}",
                    "diseño λ/4 + λ/2", f"AR = {r['AR']:.5g}")
     if calculo == "plf":
-        v = P.plf(e.get("e1", [1, 0]), e.get("e2", [1, 0]), trace)
+        v = P.plf(_jones(e.get("e1", [1, 0]), "e1"), _jones(e.get("e2", [1, 0]), "e2"), trace)
         return _ok(peticion, trace, f"PLF = {v:.6g}", "desajuste de polarización",
                    f"PLF = |ê₁·ê₂*|² = {v:.6g}")
     if calculo == "fresnel":

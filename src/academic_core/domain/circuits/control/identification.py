@@ -138,6 +138,27 @@ def _initial_value(t: tuple, v: tuple, step_time: Decimal) -> Decimal:
     return choice
 
 
+def _arranque(t: tuple, v: tuple, step: Decimal, t_i: Decimal) -> int:
+    """Índice de la primera muestra que ya sube de verdad.
+
+    Antes del retardo la salida sigue en ``T_i``: esas muestras no cumplen
+    ``y_{k+1} = a + b·y_k`` ni la recta del logaritmo. Meterlas en el ajuste
+    daba, con datos exactos de ``τ = 3`` y ``L = 1``, ``τ = 4,86`` y
+    ``L = 0,03``. Se empieza tras la última que no llega al 10 % de la subida
+    vista en la cola; en un primer orden, empezar más tarde no sesga nada.
+    """
+    rise = _final_value(v) - t_i
+    first = next((k for k, x in enumerate(t) if x > step), len(t))
+    quiet = [k for k in range(first, len(v)) if abs(v[k] - t_i) * 10 < abs(rise)]
+    return max([first, *(k + 1 for k in quiet)])
+
+
+def _uniforme(t: tuple) -> bool:
+    """¿Van las muestras al mismo paso (al 1 %)? La recta ``y_{k+1}(y_k)`` lo exige."""
+    gaps = [b - a for a, b in zip(t, t[1:])]
+    return bool(gaps) and (max(gaps) - min(gaps)) * 100 <= max(gaps)
+
+
 def _frac_of(value: Decimal) -> Fraction:
     return Fraction(value)
 
@@ -248,15 +269,18 @@ def first_order_fit(times: Sequence[object], values: Sequence[object],
         raise ControlError(ControlStatus.INVALID, "step_time must lie inside the samples")
     t_i = _initial_value(t, v, step)
     declarado = final_value is not None
+    arranque = _arranque(t, v, step, t_i)
+    if len(t) - arranque < 3:
+        arranque = next((k for k, x in enumerate(t) if x > step), 0)
     if declarado:
         t_f = _req_decimal(final_value, "final_value")
     else:
         # Estimador lineal sobre toda la curva; la media de la cola es el
         # repliegue (está sesgada por el hueco que falta por converger).
-        estimado = _final_value_por_modelo(v)
+        estimado = _final_value_por_modelo(v[arranque:]) if _uniforme(t[arranque:]) else None
         t_f = estimado if estimado is not None else _final_value(v)
 
-    ajuste = _ajuste_log(t, v, step, t_i, t_f)
+    ajuste = _ajuste_log(t[arranque:], v[arranque:], step, t_i, t_f)
     if ajuste is None:
         if t_f == t_i:
             raise ControlError(ControlStatus.UNSUPPORTED, "response has no rise")

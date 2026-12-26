@@ -78,7 +78,10 @@ def _demuestra(peticion: C.Peticion) -> C.Resultado:
     if calculo == "induccion":
         r = D.induccion(e.get("igualdad", "n = n"), var, e.get("base", 0),
                         e.get("termino"), trace)
-        return _ok(peticion, trace, r["veredicto"],
+        n0 = e.get("base", 0)
+        dicho = {"probada": f"Demostrada: se cumple para todo {var} ≥ {n0}", "falsa_en_base": f"Falsa: ya falla en {var} = {n0}",
+                 "falsa_en_paso": f"Falsa: en {var} = {n0} se cumple, pero el paso de {var} a {var} + 1 no"}
+        return _ok(peticion, trace, dicho.get(r["veredicto"], r["veredicto"]),
                    "inducción", f"veredicto: {r['veredicto']}")
     raise C.error("BAD_INPUT", f"cálculo desconocido: {calculo}")
 

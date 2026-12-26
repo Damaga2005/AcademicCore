@@ -206,6 +206,8 @@ def test_opening_one_of_another_subject(core, drill):  # noqa: F811
 
 
 def test_generate_and_remove(core, drill):  # noqa: F811
+    state_store.set_subject_tools(SID, ["aerospace"])
+    drill.refresh()
     assert drill.makers == []  # la asignatura no tiene esas herramientas
     state_store.set_subject_tools(SID, ["solve"])
     drill.refresh()
@@ -213,7 +215,7 @@ def test_generate_and_remove(core, drill):  # noqa: F811
     assert not drill.generate(0, 9, "") and drill.formError
     assert drill.generate(0, 1, topics(core)[0].id)
     s = drill.sheet
-    assert s["made"] and s["topic"] == 1 and s["toolRoute"] == "engineering/circuits" and drill.form["fields"] and drill.hints == []
+    assert s["made"] and s["topic"] == 1 and s["toolRoute"].startswith("do:engineering/circuits|netlist||") and drill.form["fields"] and drill.hints == []
     drill.hint()
     assert len(drill.hints) == min(1, s["hints"])
     right = {x["id"]: x["esperado"].removesuffix(" 1") for x in core.circuit_exercises.corrige(drill._now().source, {})["por_paso"]}
@@ -425,6 +427,8 @@ def test_generate_dialog(screen, core):  # noqa: F811
     widget, nav = screen("practice/exercises")
     b = _ctx(widget, "drill")
     b.setSubject(SID)
+    state_store.set_subject_tools(SID, ["aerospace"])
+    b.refresh()
     _click(widget, _named(widget, "make"))
     QTest.qWait(250)
     dialog = _popup(widget, "maker")
@@ -528,7 +532,7 @@ def _long(core, filled):  # noqa: F811
 
 
 @pytest.mark.parametrize("theme", [{}, {"mode": "dark", "contrast": "high"}], ids=["light", "contrast"])
-@pytest.mark.parametrize("width", [1440, 1100, 800, 480])
+@pytest.mark.parametrize("width", [1440, 1100, 800, 480, 390])
 def test_nothing_overflows(screen, core, filled, width, theme):  # noqa: F811
     _long(core, filled)
     widget, nav = screen("practice/exercises", width, **theme)

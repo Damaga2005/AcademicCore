@@ -19,6 +19,7 @@ Incluye: Operaciones registradas en el contrato: probabilidad, variable_aleatori
 from __future__ import annotations
 
 import math
+import re
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -87,7 +88,7 @@ def _grafica(series, xl, yl, desc):
 def _ventana(d: probabilidad_distribuciones.Distribucion) -> tuple[float, float]:
     lo, hi = d.soporte
     a = lo if math.isfinite(lo) else d.cuantil(0.0005)
-    b = hi if math.isfinite(hi) else d.cuantil(0.9995)
+    b = hi if math.isfinite(hi) else d.cuantil(d.extra.get("hasta", 0.9995))
     if d.discreta:
         b = min(b, a + 80)
     return a, b
@@ -118,17 +119,72 @@ def _probabilidad(peticion: C.Peticion) -> C.Resultado:
             f"{n['padre']} → {n['etiqueta']} ({n['p']})" for n in arbol if n["padre"]))
         exacto = {"P(" + r.evidencia + ")": str(r.total),
                   **{f"P({h} | {r.evidencia})": str(q) for h, q in zip(r.hipotesis, r.posteriores)}}
+        valor, pide = r.total, re.sub(r"\s+", "", str(e.get("pide") or ""))
+        if pide:                                             # lo que se pregunta, delante
+            todo = {**{k: Fraction(v) for k, v in exacto.items()}, **{f"P({r.evidencia} | {h})": q for h, q in zip(r.hipotesis, r.verosimilitudes)},
+                    **{f"P({h} ∩ {r.evidencia})": q for h, q in zip(r.hipotesis, r.conjuntas)}}
+            cual = next((k for k in todo if re.sub(r"\s+", "", k) == pide), None)
+            if cual is None:
+                raise C.error("BAD_INPUT", f"no sé qué es «{e['pide']}»: se puede pedir " + ", ".join(todo))
+            valor, exacto = todo[cual], {cual: str(todo[cual])} | {k: v for k, v in exacto.items() if k != cual}
         return _ok(peticion, trace, exacto, "probabilidad total exacta, complementario y "
-                   "simulación sembrada del árbol", r.texto(), aproximado=float(r.total))
+                   "simulación sembrada del árbol", r.texto(), aproximado=float(valor))
+    if calculo == "coincidencias":                             # {"calculo": "coincidencias", "n": 23, "dias": 365}
+        from academic_core.domain.circuits.mathlab import coincidencias
+
+        return _finalizar(peticion, trace, coincidencias.calcula(e.get("n"), e.get("dias"), trace), sello=V.Seal(V.VERIFIED, "contando las listas posibles", "suponiendo todos los días igual de probables"))
     if calculo == "combinatoria":
         k = e.get("k")
         r = B.combinatoria(str(e["tipo"]), int(e["n"]), None if k is None else int(k), trace,
                            grupos=e.get("grupos"))
-        metodo = "fórmula y enumeración directa" if r.enumerado is not None else "fórmula"
-        sello = V.VERIFIED if r.enumerado is not None else V.NUMERIC_ONLY
+        metodo = "fórmula y enumeración directa" if r.enumerado is not None else "fórmula, y contando los elementos de uno en uno" if r.recurrente is not None else "fórmula"
+        sello = V.VERIFIED if r.enumerado is not None or r.recurrente is not None else V.NUMERIC_ONLY
         return _finalizar(peticion, trace, str(r.valor), sello=V.Seal(sello, metodo, r.formula),
-                          avisos=() if r.enumerado is not None else
+                          avisos=() if sello == V.VERIFIED else
                           ("sin segundo camino: espacio demasiado grande para enumerar",))
+    if calculo == "numeros":
+        # {"calculo": "numeros", "cifras": [1, 2, 3, 4, 5], "largo": 3, "repite": false, "condicion_final": "pares"}
+        n, _cuenta = B.numeros([int(c) for c in e.get("cifras") or []], int(e.get("largo", 3)), bool(e.get("repite")), str(e.get("condicion_final") or ""), trace)
+        return _finalizar(peticion, trace, {"Cuántos hay": str(n)}, sello=V.Seal(V.VERIFIED, "contando por la última cifra y, aparte, escribiéndolos todos", ""))
+    if calculo == "condicionada":
+        # {"calculo": "condicionada", "datos": {"A": "0.3", "B": "0.5", "A∩B": "0.1"}}
+        from academic_core.domain.circuits.mathlab import dos_sucesos
+
+        if not isinstance(e.get("datos"), dict):
+            raise C.error("BAD_INPUT", "faltan los «datos»: P(A), P(B), P(A∩B)…")
+        return _ok(peticion, trace, dos_sucesos.delante(dos_sucesos.calcula(e["datos"], trace, str(e.get("pide") or ""), bool(e.get("independientes"))), str(e.get("pide") or "")), "cada dato que sobra se compara con el que sale de los otros", "cuenta exacta, con fracciones")
+    if calculo == "sucesos":
+        # {"calculo": "sucesos", "datos": ["P(A) = 0,4", "P(A∩B|C) = P(A|C)·P(B|C)"], "pide": "C|A∩B; independientes A, B"}
+        from academic_core.domain.circuits.mathlab import sucesos_por_atomos
+
+        datos, pide = (([str(x) for x in v] if isinstance(v, (list, tuple)) else [x.strip() for x in str(v or "").split(";") if x.strip()]) for v in (e.get("datos"), e.get("pide")))
+        if not datos or not pide:
+            raise C.error("BAD_INPUT", "hacen falta los datos y lo que se pide, separados por «;»")
+        return _ok(peticion, trace, sucesos_por_atomos.resuelve(datos, pide, trace), "los datos como ecuaciones sobre los casos que no se pisan; hay un reparto posible que las cumple todas")
+    if calculo == "suma_dados":
+        # {"calculo": "suma_dados", "dados": 2, "suma": 7, "caras": 6}
+        r = B.suma_dados(int(e.get("dados", 2)), int(e["suma"]), int(e.get("caras", 6)), trace)
+        return _ok(peticion, trace, {"Probabilidad": str(r[0]), "Casos favorables": f"{r[1]} de {r[2]}"}, "contando las tiradas de dos maneras: sumando dado a dado y con números combinatorios", str(r[0]), aproximado=float(r[0]))
+    if calculo in ("mas_probable", "espacio_muestral"):
+        # {"calculo": "mas_probable", "dados": 3, "que": "suma", "valores": [9, 10]} · {"calculo": "espacio_muestral", "cosa": "monedas", "n": 3}
+        from academic_core.domain.circuits.mathlab import casos_favorables as K
+
+        filas = K.mas_probable(int(e.get("dados", 2)), str(e.get("que", "suma")), list(e.get("valores") or []), trace) if calculo == "mas_probable" else K.espacio_muestral(str(e.get("cosa")), int(e.get("n", 1)), trace)
+        return _finalizar(peticion, trace, filas, sello=V.Seal(V.VERIFIED, "escribiendo todos los resultados uno a uno", "suponiéndolos igual de probables"))
+    if calculo in ("urna", "dados", "carta"):
+        from academic_core.domain.circuits.mathlab import casos_favorables as K
+
+        if calculo == "urna":
+            # {"calculo": "urna", "bolas": {"rojas": 3, "negras": 5}, "n": 2, "reemplazo": false, "suceso": {"tipo": "mismo"}}
+            if not isinstance(e.get("bolas"), dict) or not isinstance(e.get("suceso"), dict):
+                raise C.error("BAD_INPUT", "faltan las «bolas» de cada color o el «suceso»")
+            sale, como = K.urna(e["bolas"], int(e.get("n", 1)), bool(e.get("reemplazo")), e["suceso"], trace, e.get("sabiendo")), "contando los casos y, aparte, bola a bola como en un árbol"
+        elif calculo == "dados":
+            sale, como = K.dados(int(e.get("dados", 1)), str(e.get("que", "suma")), str(e.get("signo", "=")), e.get("valor"), trace), "contando todos los resultados uno a uno"
+        else:
+            sale, como = K.carta(int(e.get("baraja", 40)), [str(r) for r in e.get("rasgos") or []], str(e.get("junta") or "y"), trace, [str(r) for r in e.get("sabiendo") or []]), "contando todas las cartas una a una"
+        p = next(iter(sale.values()))
+        return _ok(peticion, trace, {k: str(v) for k, v in sale.items()}, como, str(p), aproximado=float(p))
     if calculo == "inclusion_exclusion":
         r = B.inclusion_exclusion(e["datos"], trace)
         exacto = {"P(unión)": str(r["union"]), "P(ninguno)": str(r["ninguno"]),
@@ -198,6 +254,52 @@ _LEYES = ("binomial", "poisson", "geometrica", "hipergeometrica", "normal", "exp
 # ---------------------------------------------------------------------------
 
 
+def _uno_menos(ex):
+    if isinstance(ex, Fraction):
+        return 1 - ex
+    from academic_core.domain.circuits.mathlab import expresiones_ast
+
+    return expresiones_ast.Sub(expresiones_ast.Num(Fraction(1)), ex) if isinstance(ex, expresiones_ast.Expr) else None
+
+
+def _valor_que_deja(d, busca: str, letra: str, trace: Trace) -> tuple[str, float]:
+    """«P(X>k)=0.05» o «P(70-k<X<70+k)=0.95»: el k que lo cumple, comprobado midiendo el área."""
+    import re
+
+    if d.discreta:
+        raise C.unsupported("buscar el valor solo vale con leyes continuas")
+    m = re.fullmatch(r"P\((.+)\)=(.+)", busca.replace(" ", "").replace("≤", "<=").replace("≥", ">="))
+    if not m:
+        raise C.error("BAD_INPUT", "se espera «P(X<k)=0.9», «P(X>k)=0.05» o «P(70-k<X<70+k)=0.95»")
+    p = probabilidad_base.fraccion(m[2], "la probabilidad")
+    if not 0 < p < 1:
+        raise C.error("BAD_INPUT", "la probabilidad tiene que estar entre 0 y 1, sin llegar")
+    suceso = m[1].replace("<=", "<").replace(">=", ">")          # en una ley continua un punto no pesa nada
+    if suceso in (f"|X|<{letra}", f"-{letra}<X<{letra}"):     # lo mismo a los dos lados del 0
+        suceso = f"-{letra}<X<+{letra}"
+    if (lado := re.fullmatch(rf"X([<>]){letra}|{letra}([<>])X", suceso)):
+        izquierda = lado[1] == "<" or lado[2] == ">"
+        nivel = p if izquierda else 1 - p
+        k = d.cuantil(float(nivel))
+        trace.regla("dist.busca", f"P(X < {letra}) = {nivel}" + ("" if izquierda else f", porque a la derecha queda {p}"), why="el valor que deja esa probabilidad por debajo")
+        a, b = (None, k) if izquierda else (k, None)
+    elif (dentro := re.fullmatch(rf"(.*?)-{letra}<X<(.*?)\+{letra}", suceso)) and dentro[1] == dentro[2]:
+        centro = probabilidad_base.fraccion(dentro[1] or "0", "el centro")
+        mu = d.media_f()
+        if d.titulo().split("(")[0].strip() not in ("normal", "t", "t de Student") or mu is None or abs(float(mu) - float(centro)) > 1e-12:
+            raise C.unsupported("el intervalo tiene que estar centrado en la media de una normal")
+        k = d.cuantil(float((1 + p) / 2)) - float(centro)
+        trace.regla("dist.busca", f"P(X < {centro} + {letra}) = {(1 + p) / 2}", why=f"fuera queda {1 - p}, la mitad a cada lado")
+        a, b = float(centro) - k, float(centro) + k
+    else:
+        raise C.error("BAD_INPUT", f"no se entiende el suceso «{m[1]}» con la letra {letra}")
+    F = [0.0 if a is None else probabilidad_intervalos.F_por_cuadratura(d, a), 1.0 if b is None else probabilidad_intervalos.F_por_cuadratura(d, b)]
+    if abs(F[1] - F[0] - float(p)) > 1e-7:
+        raise C.error("DISCREPANT", f"con {letra} = {k:.10g} el área da {F[1] - F[0]:.8g} y no {float(p):.8g}")
+    trace.verificacion("dist.busca_area", f"con {letra} = {k:.8g} el área medida es {F[1] - F[0]:.10f}")
+    return letra, k
+
+
 @_con_discrepancia
 def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
     """``{"dist": "binomial", "parametros": {"n": 10, "p": "0.3"}, "suceso": "P(X<=3)"}``
@@ -207,6 +309,11 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
     e = _dict(peticion, "variable_aleatoria")
     if "densidad" in e:
         return _densidad(peticion, e)
+    if "valores" in e:                                      # {"valores": [1, 2, 3], "probabilidades": ["0.2", "k", "0.3"], "suceso": "P(X>=2)"}
+        from academic_core.domain.circuits.mathlab import variable_discreta
+
+        trace = Trace()
+        return _ok(peticion, trace, variable_discreta.calcula(list(e["valores"]), list(e.get("probabilidades") or []), str(e.get("suceso") or ""), trace), "las probabilidades suman 1 y la varianza sale igual por las dos fórmulas", "cuenta exacta")
     trace = Trace()
     _dist = str(e["dist"])
     trace.metodo("variable_aleatoria.ley",
@@ -222,8 +329,9 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
     mu, var = d.media_f(), d.varianza_f()
     num = probabilidad_intervalos.momentos_numericos(d)
     if mu is not None and var is not None:
-        if abs(float(mu) - num[0]) > 1e-6 * max(1, abs(num[0])) or \
-                abs(float(var) - num[1]) > 1e-6 * max(1, abs(num[1])):
+        muf, varf = probabilidad_intervalos.valor_de(mu), probabilidad_intervalos.valor_de(var)
+        if abs(muf - num[0]) > 1e-6 * max(1, abs(num[0])) or \
+                abs(varf - num[1]) > 1e-6 * max(1, abs(num[1])):
             raise C.error("DISCREPANT", f"momentos {mu}, {var} frente a {num}")
         trace.regla("dist.momentos", f"E[X] = {_t(mu)}, Var X = {_t(var)}")
         trace.verificacion("dist.momentos_num", f"sumando/integrando la "
@@ -238,7 +346,8 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
     aproximado = None
     sombra = None
     if e.get("suceso"):
-        A, Bc = probabilidad_intervalos.lee_suceso(str(e["suceso"]))
+        fuera = re.fullmatch(r"P\(\|X\|(>=?|≥)([^|<>=]+)\)", re.sub(r"\s", "", str(e["suceso"])))      # |X| > a: lo contrario de quedarse dentro
+        A, Bc = probabilidad_intervalos.lee_suceso(f"P(|X|{'<=' if fuera[1] == '>' else '<'}{fuera[2]})" if fuera else str(e["suceso"]))
         I = A if Bc is None else A.interseca(Bc)
         valor, ex = probabilidad_intervalos.probabilidad_intervalo(d, I)
         if Bc is not None:
@@ -250,18 +359,28 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
             trace.regla("dist.condicionada", f"P({A.texto()} | {Bc.texto()}) = "
                                              f"P({I.texto()})/P({Bc.texto()})",
                         why="definición de probabilidad condicionada")
-        trace.regla("dist.suceso", f"P({I.texto()}) = {d.formula_F or d.formula}"
-                    + (f" = {probabilidad_intervalos.texto_exacto(ex)}" if ex is not None else "") + f" ≈ {valor:.10g}")
+        cuenta, con = _con_la_F(d, I)
+        trace.regla("dist.suceso", f"P({I.texto()}) = {cuenta}"
+                    + (f" = {probabilidad_intervalos.texto_exacto(ex)}" if ex is not None else "") + f" ≈ {valor:.10g}" + con)
         _segundo_camino_suceso(d, I, Bc, valor, trace, peticion.semilla)
+        if fuera:
+            trace.regla("dist.fuera", f"P(|X| {fuera[1]} {fuera[2]}) = 1 − {valor:.10g} = {1 - valor:.10g}", why="quedar fuera es lo contrario de quedar dentro")
+            valor, ex = 1 - valor, None if ex is None else _uno_menos(ex)
         texto = probabilidad_intervalos.texto_exacto(ex) if ex is not None and len(probabilidad_intervalos.texto_exacto(ex)) < 90 else None
-        if texto is None and d.tabla and Bc is None and _forma_tabla(d, I):
+        if texto and len(texto) > 34 and re.fullmatch(r"\d+/\d+", texto):         # una fracción de veinte cifras no dice nada: con decimales, y la exacta en los pasos
+            texto = None
+        if texto is None and not fuera and d.tabla and Bc is None and _forma_tabla(d, I):
             texto = f"{_forma_tabla(d, I)} ≈ {valor:.10g}"
         exacto[e["suceso"]] = texto or f"{valor:.10g}"
         aproximado = valor
-        if not d.discreta:
+        if not d.discreta and not fuera:
             lo_s = a if I.lo is None else max(a, float(I.lo))
             hi_s = b if I.hi is None else min(b, float(I.hi))
             sombra = _serie("área sombreada", d.densidad, lo_s, hi_s, 120)
+    if e.get("busca"):
+        letra, k = _valor_que_deja(d, str(e["busca"]), str(e.get("letra") or "k"), trace)
+        exacto = {letra: f"{k:.10g}", **exacto}
+        aproximado = k
     if e.get("cuantil") is not None:
         p = probabilidad_base.fraccion(e["cuantil"], "p")
         q = d.cuantil(float(p))
@@ -280,6 +399,8 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
             trace.verificacion("dist.cuantil_cuadratura", f"F({q:.8g}) = {Fq:.10f} por "
                                                           "cuadratura de la densidad")
         aproximado = q if aproximado is None else aproximado
+    pedido = [k for k in exacto if k == e.get("suceso") or k.startswith("x_")]
+    exacto = {k: exacto[k] for k in pedido} | exacto          # lo que se pregunta, lo primero
     series = [_serie("P(X = k)" if d.discreta else "f(x)", d.densidad, a, b,
                      int(b - a) if d.discreta else 240),
               _serie("F(x)", d.F, a, b, 240)]
@@ -291,6 +412,22 @@ def _variable_aleatoria(peticion: C.Peticion) -> C.Resultado:
     return _ok(peticion, trace, exacto, "F cerrada frente a la cuadratura de la densidad (o la "
                "suma término a término) y simulación sembrada constructiva", d.titulo(),
                aproximado=aproximado, grafica=grafica)
+
+
+def _con_la_F(d, I) -> tuple[str, str]:
+    """La probabilidad del intervalo escrita con F (por la derecha, 1 − F(a); entre dos valores, F(b) − F(a)) y cuál es esa F."""
+    if not d.formula_F or (I.lo is None and I.hi is None):
+        return d.formula_F or d.formula, ""
+    if d.discreta:
+        if I.lo is not None and I.lo == I.hi:                # un solo valor: su probabilidad, sin restar
+            return d.formula, ""
+        bajo = None if I.lo is None else math.ceil(I.lo) - 1 if I.lo_cerrado else math.floor(I.lo)
+        alto = None if I.hi is None else math.floor(I.hi) if I.hi_cerrado else math.ceil(I.hi) - 1
+        I = probabilidad_intervalos.Intervalo(None if bajo is None or bajo < d.soporte[0] else Fraction(bajo), False, None if alto is None else Fraction(alto), True)
+        if I.lo is None and I.hi is None:
+            return "1", ""
+    a, b = ("" if x is None else f"F({_t(x)})" for x in (I.lo, I.hi))
+    return b if not a else f"1 − {a}" if not b else f"{b} − {a}", f", con {d.formula_F}"
 
 
 def _t(v) -> str:
@@ -317,6 +454,10 @@ def _cociente(a, b):
 
 
 def _forma_tabla(d: probabilidad_distribuciones.Distribucion, I: probabilidad_intervalos.Intervalo) -> str:
+    if d.nombre == "lognormal":
+        z = d.extra["en_tabla"]
+        arriba = f"Φ({z(float(I.hi)):.6g})" if I.hi is not None else "1"
+        return f"{arriba} − Φ({z(float(I.lo)):.6g})" if I.lo is not None and float(I.lo) > 0 else arriba
     if d.nombre != "normal":
         return ""
     mu, s = float(d.parametros["μ"]), math.sqrt(float(d.parametros["σ²"]))
@@ -547,6 +688,13 @@ def _vector_aleatorio(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace, exacto, "suma sobre el símplex discreto y covarianza analítica (exactas)", "")
     if calculo in ("continuo_2d", "geometrico_2d"):
         from academic_core.domain.circuits.mathlab import va_bidimensional
+        if e.get("densidad") or e.get("limites") or "rect" in str(e.get("region", "")).lower():
+            from academic_core.domain.circuits.mathlab.va_densidad_conjunta import densidad_conjunta
+            r = densidad_conjunta({"densidad": "1"} | e, trace)
+            exacto = {k: v if isinstance(v, (str, bool, float)) else mvexpr_presentacion.text(v) for k, v in r.items()}
+            decimales = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in exacto.items()}
+            sello = _numerico if any(isinstance(v, float) for v in exacto.values()) else _ok
+            return sello(peticion, trace, decimales, "integrales dobles contrastadas con su cuadratura", "")
         r = va_bidimensional.vector_continuo_2d(e, trace)
         exacto = {k: f"{v:.10g}" if isinstance(v, float) else str(v) for k, v in r.items()}
         return _ok(peticion, trace, exacto, "integración simbólica y cuadratura 2D adaptativa independiente", "")
@@ -591,6 +739,8 @@ def _aproximacion_normal(peticion: C.Peticion) -> C.Resultado:
               "normal (con corrección)": f"{r.aproximada:.10g}",
               "normal (sin corrección)": f"{r.sin_correccion:.10g}",
               "error de la aproximación": f"{abs(r.aproximada - r.exacta):.3g}"}
+    if r.exacta_txt and 12 < len(r.exacta_txt) < 90:
+        exacto = {"exacta": exacto["exacta"], "exacta, en decimales": f"{float(r.exacta):.10g}"} | exacto
     return _ok(peticion, trace, exacto, "valor exacto al lado de la aproximación", r.texto(),
                aproximado=r.aproximada)
 
@@ -602,10 +752,13 @@ def _aproximacion_normal(peticion: C.Peticion) -> C.Resultado:
 
 @_con_discrepancia
 def _estadistica(peticion: C.Peticion) -> C.Resultado:
-    """``{"datos": [2, 4, 4, 5, ...]}`` (o el texto con los datos)."""
+    """``{"datos": [2, 4, 4, 5, ...]}`` (o el texto con los datos); y ``clases``, ``cambio`` y ``tipificar``: ver ``datos_agrupados``."""
     from academic_core.domain.circuits.mathlab import estadistica as E
+    from academic_core.domain.circuits.mathlab import valores_exactos
 
     e = peticion.entrada
+    if isinstance(e, dict) and (que := next((k for k in ("clases", "cambio", "tipificar") if e.get(k)), "")):
+        return _agrupada_o_a_escala(peticion, e, que)
     datos = e.get("datos") if isinstance(e, dict) else e
     if not isinstance(datos, (list, tuple)):
         raise C.error("BAD_INPUT",
@@ -620,12 +773,30 @@ def _estadistica(peticion: C.Peticion) -> C.Resultado:
                      "varianza aparece con divisor n y con n − 1 porque dan "
                      "valores distintos, y cada una es la correcta según el "
                      "uso que se vaya a hacer")
+    if isinstance(e, dict) and e.get("pesos"):              # {"datos": [5, 7, 9], "pesos": [1, 2, 3]}
+        return _ponderada(peticion, datos, e["pesos"])
+    if isinstance(e, dict) and e.get("frecuencias"):        # cada dato, tantas veces como diga su frecuencia
+        veces = [probabilidad_base.fraccion(v) for v in e["frecuencias"]]
+        if len(veces) != len(datos) or any(v < 0 or v.denominator != 1 for v in veces) or not 0 < sum(veces) <= 100000:
+            raise C.error("BAD_INPUT", "hace falta una frecuencia por dato: un número entero de veces, y no más de 100.000 en total")
+        datos = [x for x, v in zip(datos, veces, strict=True) for _ in range(int(v))]
+        trace.regla("estadistica.frecuencias", f"Cada dato se repite las veces que dice su frecuencia: {len(datos)} datos en total")
     d = E.descriptiva(datos, trace)
     exacto = {"n": d.n, "media": str(d.media), "mediana": str(d.mediana),
               "moda": [str(m) for m in d.modas], "Q1": str(d.q1), "Q3": str(d.q3),
               "varianza (n)": str(d.var_n),
               "cuasivarianza (n − 1)": None if d.var_n1 is None else str(d.var_n1),
               "atípicos": [str(a) for a in d.atipicos]}
+    raiz = lambda v: valores_exactos.exactos(expresiones_ast.Root(2, expresiones_ast.Num(Fraction(v))))  # noqa: E731
+    exacto["desviación típica (n)"] = f"{mvexpr_presentacion.pretty(raiz(d.var_n))} ≈ {math.sqrt(d.var_n):.10g}" if d.var_n else "0"
+    if d.var_n1:
+        exacto["desviación típica (n − 1)"] = f"{mvexpr_presentacion.pretty(raiz(d.var_n1))} ≈ {math.sqrt(d.var_n1):.10g}"
+    if isinstance(e, dict) and e.get("pide"):               # lo que se ha pedido, lo primero
+        pides = [str(p).lower() for p in (e["pide"] if isinstance(e["pide"], (list, tuple)) else [e["pide"]])]
+        for pide in pides:
+            if extra := E.otra_medida(pide, datos, d):
+                exacto["coeficiente de variación" if pide.startswith("coeficiente") else pide] = extra
+        exacto = dict(sorted(exacto.items(), key=lambda kv: next((i for i, p in enumerate(pides) if re.match(re.escape(p) + r"(?![a-zñáéíóú])", kv[0].lower())), len(pides))))
     xs, ys = [], []
     for lo, hi, c in d.histograma:
         xs += [lo, lo, hi, hi]
@@ -639,6 +810,35 @@ def _estadistica(peticion: C.Peticion) -> C.Resultado:
                                   f"{d.q1}–{d.q3}, mediana {d.mediana}")
     return _ok(peticion, trace, exacto, "Σ(x − x̄)² = Σx² − n·x̄² y recuento de la mediana "
                "(exactos)", d.texto(), grafica=grafica)
+
+
+def _agrupada_o_a_escala(peticion: C.Peticion, e: dict, que: str) -> C.Resultado:
+    from academic_core.domain.circuits.mathlab import datos_agrupados as DA
+
+    trace = Trace()
+    if que != "clases":
+        return _ok(peticion, trace, (DA.cambio_de_escala if que == "cambio" else DA.tipificar)(e, trace), "cuenta exacta, con fracciones")
+    exacto = DA.agrupados(e, trace)
+    clases = [[float(probabilidad_base.fraccion(v)) for v in c] for c in e["clases"]]
+    alto = [float(probabilidad_base.fraccion(v)) / (b - a) for v, (a, b) in zip(e["frecuencias"], clases, strict=True)]
+    k = clases[0][1] - clases[0][0] if len({round(b - a, 9) for a, b in clases}) == 1 else 1.0
+    xs, ys = [v for a, b in clases for v in (a, a, b, b)], [v for h in alto for v in (0.0, h * k, h * k, 0.0)]
+    grafica = _grafica([C.Serie("histograma", tuple(xs), tuple(ys))], "x", "frecuencia" if k != 1.0 else "frecuencia por unidad de anchura", "histograma de los datos agrupados")
+    return _ok(peticion, trace, exacto, "la varianza, por sus dos fórmulas", grafica=grafica)
+
+
+def _ponderada(peticion: C.Peticion, datos, pesos) -> C.Resultado:
+    x, w = [probabilidad_base.fraccion(v) for v in datos], [probabilidad_base.fraccion(v) for v in pesos]
+    if len(x) != len(w) or any(v < 0 for v in w) or not sum(w):
+        raise C.error("BAD_INPUT", "hace falta un peso por dato, ninguno negativo y no todos 0")
+    trace = Trace()
+    trace.metodo("estadistica.ponderada", "Se multiplica cada dato por su peso, se suma y se divide entre la suma de los pesos", why="un dato con el doble de peso cuenta como si estuviera dos veces")
+    arriba, abajo = sum((a * b for a, b in zip(x, w, strict=True)), Fraction(0)), sum(w, Fraction(0))
+    media = arriba / abajo
+    trace.regla("estadistica.ponderada", f"({' + '.join(f'{a}·{b}' for a, b in zip(x, w, strict=True))})/({' + '.join(map(str, w))}) = {arriba}/{abajo} = {media}")
+    if sum(((a - media) * b for a, b in zip(x, w, strict=True)), Fraction(0)):
+        raise C.error("DISCREPANT", "las diferencias con la media no se compensan")
+    return _ok(peticion, trace, {"Media ponderada": str(media), "Sin pesos": str(sum(x, Fraction(0)) / len(x))}, "las diferencias con la media, cada una por su peso, suman 0", "cuenta exacta, con fracciones", aproximado=float(media))
 
 
 @_con_discrepancia
@@ -656,6 +856,8 @@ def _intervalo_confianza(peticion: C.Peticion) -> C.Resultado:
     for k, v in I.cuantiles.items():
         exacto[k] = f"{v:.10g}" if isinstance(v, float) else str(v)
     exacto.update({k: (list(v) if isinstance(v, tuple) else v) for k, v in I.extra.items()})
+    if str(e.get("parametro", "")).startswith("tamano_"):       # no es un intervalo: es cuánta gente hace falta
+        exacto = {"Tamaño de la muestra": f"{int(I.estimacion)}"} | {k: v for k, v in exacto.items() if k not in ("intervalo", "estimación")}
     if I.cobertura is not None:
         trace.verificacion("ic.cobertura", f"cobertura del método en {I.cobertura.muestras} "
                                            f"muestras simuladas: {I.cobertura.texto()} (nominal "
@@ -684,16 +886,18 @@ def _contraste(peticion: C.Peticion) -> C.Resultado:
     exacto.update(c.detalle)
     return _ok(peticion, trace, exacto, "p-valor por la función especial y por cuadratura; "
                "región crítica coherente", c.texto(), aproximado=c.p_valor,
-               avisos=("los contrastes no aparecen en los exámenes leídos (§15.3)",))
+               avisos=(f"Hay {c.pocas} casilla{'s' * (c.pocas > 1)} con menos de 5 casos esperados: con tan pocos, el contraste χ² no es de fiar",) if c.pocas else ())
 
 
 @_con_discrepancia
 def _regresion(peticion: C.Peticion) -> C.Resultado:
-    """``{"x": [...], "y": [...]}``."""
+    """``{"x": [...], "y": [...]}``; con ``"desde"`` (datos, resumen o rectas), las dos rectas, estimaciones y otras curvas: ver ``dos_variables``."""
     from academic_core.domain.circuits.mathlab import estadistica as E
 
     e = _dict(peticion, "regresion")
     trace = Trace()
+    if e.get("desde"):
+        return _dos_variables(peticion, e, trace)
     r = E.regresion(e["x"], e["y"], trace)
     xs = [float(probabilidad_base.fraccion(v)) for v in e["x"]]
     ys = [float(probabilidad_base.fraccion(v)) for v in e["y"]]
@@ -702,9 +906,31 @@ def _regresion(peticion: C.Peticion) -> C.Resultado:
                               _serie("recta", lambda x: a + b * x, min(xs), max(xs), 2)),
                       x_label="x", y_label="y", description=f"nube de puntos y {r.texto()}")
     exacto = {"a": str(r.a), "b": str(r.b), "r²": str(r.r2), "r": f"{r.r():.10g}",
-              "residuos": [str(v) for v in r.residuos]}
+              "residuos": [str(v) for v in r.residuos],
+              "covarianza (n)": str(r.sxy / len(xs)), "covarianza (n − 1)": str(r.sxy / (len(xs) - 1))}
+    if e.get("pide"):                                       # lo que se ha pedido, lo primero
+        exacto = dict(sorted(exacto.items(), key=lambda kv: (kv[0] != str(e["pide"]), not kv[0].startswith(str(e["pide"])))))
     return _ok(peticion, trace, exacto, "Xᵀe = 0 y Σe² = Syy(1 − r²) exactos", r.texto(),
                grafica=grafica)
+
+
+def _dos_variables(peticion: C.Peticion, e: dict, trace: Trace) -> C.Resultado:
+    from academic_core.domain.circuits.mathlab import dos_variables as DV
+
+    d = DV.dos_variables(e, trace)
+    xs, ys = [p[0] for p in d.puntos], [p[1] for p in d.puntos]
+    en_x = float(probabilidad_base.fraccion(e["en_x"])) if e.get("en_x") is not None else None
+    lejos = [v for v in (*xs, en_x, d.centro[0] if d.centro else None) if v is not None]
+    a, b = (min(lejos), max(lejos)) if lejos else (0.0, 1.0)
+    if b - a < 1e-9:                                         # solo el punto de las medias: una ventana a su alrededor
+        ancho = max(1.0, abs(a) / 2)
+        a, b = a - ancho, b + ancho
+    series = [C.Serie("datos", tuple(xs), tuple(ys))] if xs else []
+    if d.curva is not None:
+        series.append(_serie("Y sobre X" if d.otra else "ajuste", d.curva, a, b, 2 if str(e.get("modelo") or "recta") == "recta" else 160))
+    if d.otra is not None:
+        series.append(_serie("X sobre Y", d.otra, a, b, 2))
+    return _ok(peticion, trace, d.exacto, d.como, "", aproximado=d.aproximado, grafica=_grafica(series, "x", "y", "los datos y lo que se ajusta a ellos"))
 
 
 @_con_discrepancia
@@ -722,8 +948,8 @@ def _estimador(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace, exacto, "comparación analítica formal de tasas asintóticas de ECM",
                    res["justificacion"])
     r = E.estimadores(str(e["familia"]), e["datos"], trace, e)
-    exacto = {**{f"momentos {k}": _t(v) for k, v in r.momentos.items()},
-              **{f"MV {k}": _t(v) for k, v in r.mv.items()}}
+    momentos, mv = {f"momentos {k}": _t(v) for k, v in r.momentos.items()}, {f"MV {k}": _t(v) for k, v in r.mv.items()}
+    exacto = mv | momentos if e.get("primero") == "mv" else momentos | mv
     lo, hi = r.rango
     grafica = _grafica([_serie("log L", r.logL, lo, hi)], next(iter(r.mv)), "log L",
                        "log-verosimilitud; su máximo es el estimador MV")

@@ -8,7 +8,7 @@ Solo lee y ordena; las notas las calcula ``domain/evaluation.py`` y la media y e
 from __future__ import annotations
 
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from fractions import Fraction
@@ -382,6 +382,45 @@ def needed_text(at: EV.Standing) -> tuple[str, str]:
     if at.required > 10:
         return "—", f"no se llega al {goal} ni con un 10"
     return num(at.required, 1, ROUND_CEILING), "de media en lo pendiente"
+
+
+GOALS = (("Aprobado", 5), ("Notable", 7), ("Sobresaliente", 9), ("Diez", 10))
+
+
+def goals(scheme) -> list[dict]:
+    """Lo que hace falta en lo que queda para cada nota."""
+    out = []
+    for name, mark in GOALS:
+        figure, note = needed_text(EV.standing(scheme, Decimal(mark)))
+        out.append({"name": name, "mark": mark, "needed": figure, "note": note, "reachable": figure != "—"})
+    return out
+
+
+def suppose(scheme, marks: dict[str, Decimal]) -> dict | None:
+    """¿Y si en lo que queda saco…? Con las notas supuestas ``{prueba: nota}``, sin guardar nada."""
+    here = {c.stable_id for c in scheme.all_components() if c.score is None}
+    marks = {k: v for k, v in marks.items() if k in here}
+    if not marks:
+        return None
+
+    def with_mark(c):
+        return replace(c, score=marks.get(c.stable_id, c.score))
+    tried = replace(scheme, components=[with_mark(c) for c in scheme.components],
+                    blocks=[replace(b, components=[with_mark(c) for c in b.components]) for b in scheme.blocks])
+    at = EV.standing(tried)
+    low = [f"{c.name} pide al menos un {num(c.min_grade)}" for c in tried.all_components() if c.below_minimum()]
+    if at.pending == 0:
+        enough = Decimal(num(at.obtained).replace(",", ".")) >= at.target       # con dos decimales, como la nota final
+        passed = enough and not low
+        text = f"Te quedaría un {num(at.obtained)}: " + (
+            "aprobarías" if passed else "suspenderías" if not enough
+            else "no aprobarías, por la nota mínima")
+    else:
+        figure, note = needed_text(at)
+        text = f"Llevarías {num(at.obtained)} de {num(at.evaluated)} evaluados; " + (
+            f"para el 5, un {figure} de media en lo demás" if note.startswith("de media") else note)
+        passed = figure != "—" and not low
+    return {"text": text + ".", "low": [x + "." for x in low], "good": passed}
 
 
 # -- semana --------------------------------------------------------------------------------

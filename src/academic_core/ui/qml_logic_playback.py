@@ -4,22 +4,28 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
+from PySide6.QtGui import QPainter
 
 from academic_core.application import logic_playback as L
 from academic_core.errors import AcademicCoreError
+
+from . import step_film
+from .item_picture import made
+from .qml_wave_item import WaveItem
 
 PACES = (("slow", "Despacio", 1500), ("normal", "Normal", 700), ("fast", "Deprisa", 250))
 
 
 class LogicPlaybackBridge(QObject):
     changed = Signal()
+    said = Signal(str)
 
     def __init__(self, place, draw, waves, parent=None) -> None:
         super().__init__(parent)
         self.place, self.draw, self.waves = place, draw, waves
         self._play: L.Play | None = None
         self._at, self._off, self._moving, self._title = 0, False, False, ""
-        self._pace = "normal"
+        self._pace, self._wrong = "normal", ""
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._next)
         draw.board.changed.connect(self.close)              # otro dibujo: estas ondas ya no son suyas
@@ -53,7 +59,7 @@ class LogicPlaybackBridge(QObject):
         self._begin(L.drawn(self.draw.board.design, bits), title)
 
     def _begin(self, play: L.Play, title: str) -> None:
-        self._title = title
+        self._title, self._wrong = title, ""
         self.draw.live(True)
         self._play = play
         self.place.go("draw")
@@ -116,6 +122,48 @@ class LogicPlaybackBridge(QObject):
             self._timer.stop()
             self.changed.emit()
 
+    # -- llevárselo
+    def film(self) -> step_film.Film:
+        """Cada paso, como se ve aquí: el dibujo con sus valores, las ondas con el tramo marcado y lo que ha cambiado."""
+        p, wide = self._play, 920
+        board, plot = self.draw.paper(wide), self.view["plot"]
+        board.live = True
+        wave = made(WaveItem, plot, wide, names=110.0)
+        lines = {name: p.line(eid) for name, eid, _kind in p.rows}
+
+        def scheme(painter: QPainter, k: int) -> None:
+            board.live_inputs, board._live_values = dict(p.steps[k]), dict(p.values[k])
+            board.pintar(painter)
+
+        def waves(painter: QPainter, k: int) -> None:
+            wave.picked = {"r0": 0, "r1": len(plot["rows"]) - 1, "c0": k, "c1": k, "row": -1, "slot": -1}
+            wave.paint(painter)
+
+        def said(k: int) -> tuple[str, str]:
+            new = [f"{name}: {line[k - 1]} → {line[k]}" for name, line in lines.items() if k and line[k] != line[k - 1]]
+            return self._where(k), "Así empieza." if not k else "Cambia " + ",  ".join(new) if new else "No cambia nada."
+        pace = next(ms for key, _t, ms in PACES if key == self._pace)
+        return step_film.stacked([(board.width(), board.height(), min(1.0, 460 / board.height()), scheme), (wide, wave.height(), 1.0, waves)], said, (pace,) * len(p.steps), self._title)
+
+    @Slot(str)
+    def export(self, kind: str) -> None:
+        if self._play is not None and (path := step_film.ask("ondas", kind)):
+            self.saveTo(path, kind)
+
+    @Slot(str, str)
+    def saveTo(self, path: str, kind: str) -> None:  # noqa: N802
+        self.stop()
+        if self._play is None:
+            return
+        said, self._wrong = step_film.save_as(self.film, path, kind)
+        if said:
+            self.said.emit(said)
+        self.changed.emit()
+
+    def _where(self, k: int) -> str:
+        p, n = self._play, len(self._play.steps)
+        return f"tramo {k + 1} de {n}" if p.when[k].startswith("Tramo") else f"{p.when[k]}, paso {k + 1} de {n}"
+
     def _touched(self, *_state) -> None:
         if self._play is not None and not self._moving:     # el usuario ha tocado una entrada
             self._timer.stop()
@@ -141,7 +189,7 @@ class LogicPlaybackBridge(QObject):
                 bad += [(k, name) for k in wrong]
                 unsure |= set(p.unsure(name))
         out = {"on": True, "title": self._title, "at": self._at, "last": n - 1, "moving": self._timer.isActive(), "pace": next(i for i, x in enumerate(PACES) if x[0] == self._pace), "paces": [t for _k, t, _ms in PACES],
-               "where": "Has cambiado una entrada a mano. Muévete por las ondas para volver a ellas." if self._off else f"tramo {self._at + 1} de {n}" if p.when[self._at].startswith("Tramo") else f"{p.when[self._at]}, paso {self._at + 1} de {n}",
+               "where": "Has cambiado una entrada a mano. Muévete por las ondas para volver a ellas." if self._off else self._where(self._at), "wrong": self._wrong,
                "plot": {"rows": rows, "start": 0, "end": n, "total": n, "step": 1, "lines": list(range(n + 1)), "ticks": [[k + 0.5, str(k + 1)] for k in range(0, n, max(1, n // 16))]},
                "picked": {"r0": 0, "r1": len(rows) - 1, "c0": -1 if self._off else self._at, "c1": self._at, "row": -1, "slot": -1}, "said": "", "good": True, "first": -1, "left": "", "unsure": ""}
         if p.measured:

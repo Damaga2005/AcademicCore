@@ -9,6 +9,7 @@ Incluye: Operaciones registradas en el contrato: edo, laplace, fourier, transfor
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from fractions import Fraction
 
@@ -21,10 +22,12 @@ from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _diccionario,
+    _expr,
     _finalizar,
     con_discrepancia,
 )
 from academic_core.domain.circuits.mathlab.trace import Trace
+from academic_core.errors import AcademicCoreError, UnsupportedError, ValidationError
 
 
 def _ml8_dato(e: dict, calculo: str):
@@ -93,11 +96,45 @@ def _limpio_cociente(a: expresiones_ast.Expr, t: str, k: int) -> expresiones_ast
     return multiple_integrando._limpio(expresiones_ast.Div(a, expresiones_ast.Pow(expresiones_ast.Sym(t), expresiones_ast.Num(Fraction(k))))) if k else multiple_integrando._limpio(a)
 
 
+def _letras_de_la_ecuacion(texto: str) -> set[str]:
+    """También las que van pegadas: en «ax + by» hay una x."""
+    fuera: set[str] = set()
+    for lado in re.sub(r"(?<=[A-Za-z])\s*['′’]+(?:\s*\([a-z]\))?", "", texto).split("="):
+        try:
+            fuera |= mvexpr_walk.variables(mvexpr_parser.parse(lado))
+        except AcademicCoreError:
+            return set()
+    return fuera
+
+
+def _edo_con_sus_letras(peticion: C.Peticion) -> C.Resultado:
+    """y′ = C·y: la C del enunciado no es la constante de integración."""
+    from academic_core.domain.circuits.mathlab import edo_letras_propias
+
+    e = peticion.entrada
+    if isinstance(e, str):
+        e = {"calculo": "general", "ecuacion": e}
+    if not isinstance(e, dict) or str(e.get("calculo", "general")) not in ("general", "pvi", "primer_orden"):
+        return _edo_calc(peticion)
+    e, vuelta = edo_letras_propias.aparta(e)
+    if not vuelta:
+        return _edo_calc(peticion)
+    try:
+        return edo_letras_propias.devuelve(_edo_calc(dataclasses.replace(peticion, entrada=e)), vuelta)
+    except AcademicCoreError as exc:                        # el mensaje, también con sus letras
+        exc.message = edo_letras_propias._cambia(exc.message, vuelta)
+        exc.args = (exc.message,)
+        raise
+
+
 def _edo_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: EDO. ``{"calculo": "general"|"pvi"|"primer_orden"|"sistema"|"oscilador"|
     "impulsional"|"convolucion"|"volterra"|"integro"|"picard"|"wronskiano"|"reduccion"|
     "euler_cauchy", "ecuacion": "y'' + 3y' + 2y = u(t-1)", ...}``."""
     from academic_core.domain.circuits.mathlab import edo_base
+    from academic_core.domain.circuits.mathlab import edo_datos_iniciales
+    from academic_core.domain.circuits.mathlab import edo_pasos
+    from academic_core.domain.circuits.mathlab import letra_de_la_funcion
     from academic_core.domain.circuits.mathlab import edo_lineal_constante
     from academic_core.domain.circuits.mathlab import edo_metodos_generales
     from academic_core.domain.circuits.mathlab import edo_oscilador_convolucion
@@ -110,43 +147,48 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
         e = {"calculo": "general", "ecuacion": e}
     if not isinstance(e, dict):
         raise C.error("BAD_INPUT", "se espera {'calculo': ..., 'ecuacion': ...}")
+    if isinstance(e.get("ecuacion"), str):                  # «xy» son dos letras: sin separarlas, y' = 2xy se resolvía en t y daba e^(2tx)
+        e = {**e, "ecuacion": letra_de_la_funcion.separa(e["ecuacion"], str(e.get("funcion", "y")))}
+    nombre = str(e.get("funcion", "y"))
+    if nombre != "y" and isinstance(e.get("ecuacion"), str) and letra_de_la_funcion.cambia(e["ecuacion"], "y", "") == e["ecuacion"]:
+        # la i de L·i′ + R·i = V es la función, no √−1: por dentro se llama y, y al contestar se le devuelve su nombre
+        e = {**{k: e[k] for k in e}, "ecuacion": letra_de_la_funcion.cambia(e["ecuacion"], nombre, "y"), "funcion": "y"}
     calculo = str(e.get("calculo", "general"))
     dato = _ml8_dato(e, calculo)
     t = str(e.get("var", "t"))
     ecu_txt = str(e.get("ecuacion") or "")
     if "var" not in e and re.search(r"(?<![A-Za-z_])x(?![A-Za-z_])", ecu_txt) and \
-            not re.search(r"(?<![A-Za-z_])t(?![A-Za-z_])", ecu_txt):
+            not re.search(r"(?<![A-Za-z_])t(?![A-Za-z_])", ecu_txt) or "var" not in e and _letras_de_la_ecuacion(ecu_txt) & {"x", "t"} == {"x"}:
         t = "x"          # y'' + y = sin(x): la independiente es x (auditoría 2026-10-13)
     if calculo == "general" and ecu_txt:
         try:
             ec0 = edo_base.leer(ecu_txt, t, str(e.get("funcion", "y")))
             # aₖ = cₖ·tᵏ: Cauchy–Euler, que el característico de coeficientes constantes
             # rechazaba («coeficiente x no racional»)
-            if not ec0.constantes() and ec0.orden >= 2 and all(
+            if ec0.lineal and not ec0.constantes() and ec0.orden >= 2 and all(
                     not mvexpr_walk.depends(_limpio_cociente(ec0.coefs[k], t, k), t)
                     for k in range(ec0.orden + 1) if ec0.coefs[k] is not None):
                 calculo = "euler_cauchy"
         except Exception:  # noqa: BLE001 - el camino general dirá lo que pasa
             pass
     trace = Trace()
-    trace.metodo(f"edo.{calculo}",
-                 "el método que corresponde al tipo de ecuación, con su "
-                 "ecuación característica o su linealidad",
-                 why="la solución de una lineal homogénea se construye con "
-                     "las raíces de su característico, y en la no homogénea "
-                     "se añade un término particular: elegir mal ese término "
-                     "es lo que hace que la solución no verifique la "
-                     "ecuación, así que se nombra el método y se comprueba "
-                     "sustituyendo")
+    trace.metodo(f"edo.{calculo}", "Se mira de qué tipo es la ecuación",
+                 why="el tipo decide el método: en primer orden, separar variables, un factor integrante o un cambio; con coeficientes "
+                     "constantes, la ecuación característica o Laplace, y una solución particular si hay segundo miembro")
     grafica = None
     if calculo == "general":
         ec = edo_base.leer(str(dato("ecuacion")), t, str(e.get("funcion", "y")))
-        if ec.orden == 1 and not ec.constantes():
-            texto = edo_primer_orden.primer_orden(str(dato("ecuacion")), t, str(e.get("funcion", "y")),
-                                    None, trace).solucion
+        if ec.orden == 1 and (not ec.constantes() or _con_parametros(ec, t)):
+            r = edo_primer_orden.primer_orden(str(dato("ecuacion")), t, str(e.get("funcion", "y")), None, trace)
+            texto = r.solucion + _sueltas(r)
+        elif ec.orden == 2 and not ec.constantes():
+            texto = edo_metodos_generales.orden_dos_reducible(str(dato("ecuacion")), t, str(e.get("funcion", "y")), None, trace).solucion
         else:
             g = edo_lineal_constante.general(ec, trace)
             texto = g.texto()
+            if letras := getattr(g, "letras", ()):          # por casos
+                return _finalizar(peticion, trace, letra_de_la_funcion.cambia(texto, "y", nombre), aproximado=None, avisos=(f"Se toman positivas {', '.join(letras)}" if len(letras) > 1 else f"Si {letras[0]} > 0",),
+                                  sello=V.Seal(V.VERIFIED, "puesta en la ecuación con números en las letras", ""))
             if g.aproximada:
                 return _finalizar(peticion, trace, texto, aproximado=None, sello=V.Seal(
                     V.NUMERIC_ONLY, "raíces numéricas del característico",
@@ -154,13 +196,38 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
                     avisos=("raíces sin forma exacta sencilla: coeficientes numéricos",))
     elif calculo == "pvi":
         ec = edo_base.leer(str(dato("ecuacion")), t, str(e.get("funcion", "y")))
-        ini = list(dato("iniciales", "condiciones"))
-        if ec.orden == 1 and not ec.constantes():
-            t0 = e.get("t0", "0")
-            texto = edo_primer_orden.primer_orden(str(dato("ecuacion")), t, str(e.get("funcion", "y")),
-                                    (t0, ini[0]), trace).solucion
+        punto, ini = edo_datos_iniciales.lee(dato("iniciales", "condiciones"), e.get("t0"))
+        en_cero = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(punto), {}) == 0
+        r = None
+        if ec.lineal and ec.orden != len(ini):
+            raise C.error("BAD_INPUT", f"la ecuación es de orden {ec.orden}: hacen falta {ec.orden} valores iniciales y hay {len(ini)}")
+        if edo_primer_orden.es_euler_cauchy(ec):
+            texto = edo_datos_iniciales.pvi(ec, ini, punto, trace)
+        elif ec.orden == 2 and not ec.constantes() and len(ini) == 2:
+            texto = edo_metodos_generales.orden_dos_reducible(str(dato("ecuacion")), t, str(e.get("funcion", "y")), (punto, *ini), trace).solucion
+        elif ec.orden != 1 and any(mvexpr_walk.variables(c) for c in ec.coefs if c is not None) and ec.constantes():
+            if not en_cero:
+                raise C.unsupported("con constantes sin valor, los valores iniciales tienen que estar en 0")
+            texto = edo_lineal_constante.pvi_con_letras(ec, ini, trace)
+            if "(t) =" not in texto:                        # con rozamiento, por casos
+                positivas = sorted({v for c in ec.coefs if c is not None for v in mvexpr_walk.variables(c)})
+                return _finalizar(peticion, trace, letra_de_la_funcion.cambia(texto, "y", nombre), aproximado=None,
+                                  avisos=(f"Se toma{'n positivas' if len(positivas) > 1 else ' positiva'} {', '.join(positivas)}",),
+                                  sello=V.Seal(V.VERIFIED, "puesta en la ecuación y en los dos datos con números en las letras", ""))
+        elif ec.orden == 1 and (not ec.constantes() or _con_parametros(ec, t)):
+            texto = _primero(dato, e, t, punto, ini, trace)
         else:
-            r = edo_pvi_laplace.pvi_laplace(ec, ini, trace)
+            antes = len(trace.steps)
+            if en_cero:
+                try:
+                    r = edo_pvi_laplace.pvi_laplace(ec, ini, trace)
+                except UnsupportedError:
+                    if re.search(r"\b(?:u|dirac|delta|escalon|heaviside)\s*\(|δ", ec.f_texto):
+                        raise
+                    del trace.steps[antes:]                 # 1/cos(t) no tiene transformada: se va por la solución general
+            if r is None:
+                texto = _primero(dato, e, t, punto, ini, trace) if ec.orden == 1 else edo_datos_iniciales.pvi(ec, ini, punto, trace)
+        if r is not None:
             texto = r.texto()
             T = _ml8_horizonte(r.inversa)
             grafica = _ml8_grafica([_ml8_serie("y(t)", lambda x: _ml8_valor_inversa(r.inversa, x),
@@ -177,23 +244,23 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "sistema":
         r = edo_sistemas.sistema(dato("A", "matriz"), e.get("x0"), e.get("f"), t, trace)
         texto = r.texto()
-        if r.n == 2:
-            import math as _m
+        if e.get("letras") and not e.get("f"):              # {"calculo": "sistema", "A": [[1, 2], [2, 1]], "letras": ["x", "y"]}: cada incógnita por su nombre
+            from academic_core.domain.circuits.mathlab import solucion_general_de_un_sistema
 
+            letras = [str(v) for v in e["letras"]]
+            cada = {f"{v}({t})": s for v, s in zip(letras, r.solucion, strict=True)} if r.solucion is not None else solucion_general_de_un_sistema.escribe(e["A"], r.exponencial, letras, t, trace)
+            matriz = texto.split("]", 1)[0].removeprefix("e^(At) = ") + "]"
+            texto = cada | ({"Tipo": r.fases} if r.fases else {}) | {"Autovalores": r.autovalores, "e^(At)": matriz}
+        if r.n == 2:
             from academic_core.domain.circuits.mathlab import cuasipolinomios as Q
+            from academic_core.domain.circuits.mathlab import retrato_de_fases
 
             Phi = [[Q.a_expr(c, t) for c in fila] for fila in r.exponencial]
-            series = []
-            for k in range(8):
-                x0 = (_m.cos(k * _m.pi / 4), _m.sin(k * _m.pi / 4))
-
-                def traza_xy(tv, comp, x0=x0):
-                    return sum(float(mvexpr_evaluacion_especiales.valor_real(Phi[comp][j], {t: tv})) * x0[j] for j in range(2))
-                pts = [(traza_xy(tv / 40, 0), traza_xy(tv / 40, 1)) for tv in range(121)]
-                pts = [(a, b) for a, b in pts if abs(a) < 1e6 and abs(b) < 1e6]
-                series.append(C.Serie(f"trayectoria {k + 1}", tuple(a for a, _ in pts),
-                                      tuple(b for _, b in pts)))
-            grafica = _ml8_grafica(series, "x₁", "x₂", f"plano de fases: {r.fases}")
+            curvas = retrato_de_fases.curvas(lambda tv: [[float(mvexpr_evaluacion_especiales.valor_real(c, {t: tv})) for c in fila] for fila in Phi],
+                                             max(abs(float(mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(v)), {}))) for fila in dato("A", "matriz") for v in fila))
+            series = [C.Serie(f"trayectoria {k + 1}", tuple(a for a, _ in c), tuple(b for _, b in c)) for k, c in enumerate(curvas)]
+            ejes = [str(v) for v in e["letras"]] if e.get("letras") else ["x₁", "x₂"]
+            grafica = _ml8_grafica(series, *ejes, f"plano de fases: {r.fases}")
     elif calculo == "oscilador":
         r = edo_oscilador_convolucion.oscilador(dato("m"), dato("b"), dato("k"), e.get("F"), e.get("x0"),
                          e.get("v0"), t, trace)
@@ -232,7 +299,92 @@ def _edo_calc(peticion: C.Peticion) -> C.Resultado:
         texto = edo_primer_orden.euler_cauchy(str(dato("ecuacion")), t, trace)
     else:
         raise C.error("BAD_INPUT", f"cálculo desconocido «{calculo}»")
-    return _ml8_cierre(peticion, trace, texto.replace("+ -", "- "), grafica=grafica)
+    if calculo in ("general", "pvi", "primer_orden", "euler_cauchy"):       # la función y la variable, con su letra: v(t), no y(t)
+        if nombre != "y":
+            edo_pasos.renombra(trace, nombre)
+        texto = letra_de_la_funcion.cambia(texto, "y", nombre).replace(f"{nombre}(t) =", f"{nombre}({t}) =").replace("(t ≥ 0)", f"({t} ≥ 0)")
+    r = _ml8_cierre(peticion, trace, texto.replace("+ -", "- ") if isinstance(texto, str) else texto, grafica=grafica)
+    return dataclasses.replace(r, avisos=(*r.avisos, *_no_nulos(texto, t))) if calculo in ("general", "pvi", "primer_orden") else r
+
+
+def _no_nulos(texto: str, t: str) -> list[str]:
+    """«Si a − b ≠ 0»: las letras del enunciado que la solución deja debajo de una fracción."""
+    from academic_core.domain.circuits.mathlab.calculadoras_ecuaciones import _no_nulo
+
+    fuera: list[str] = []
+    for trozo in re.split(r"[;,]", texto):
+        try:
+            e = mvexpr_parser.parse(trozo.split(" = ", 1)[1])
+        except (AcademicCoreError, ValueError, IndexError):
+            continue
+        for n in mvexpr_walk._walk(e):
+            if isinstance(n, expresiones_ast.Div) and (v := mvexpr_walk.variables(n.right)) and not v & {t, "C", "K", "C1", "C2", "y"} and not any(isinstance(q, expresiones_ast.Call) for q in mvexpr_walk._walk(n.right)):
+                aviso = _no_nulo(n.right.base if isinstance(n.right, expresiones_ast.Pow) else n.right)
+                fuera.append(aviso[0].upper() + aviso[1:])
+    return list(dict.fromkeys(fuera))
+
+
+def _primero(dato, e: dict, t: str, punto: str, ini: list, trace: Trace) -> str:
+    from academic_core.domain.circuits.mathlab import edo_primer_orden
+
+    r = edo_primer_orden.primer_orden(str(dato("ecuacion")), t, str(e.get("funcion", "y")), (punto, ini[0]), trace)
+    return r.solucion + "".join(f"; {p}" for p in r.pasos if "única solución" in p)
+
+
+def _sueltas(r) -> str:
+    """Las soluciones que no salen de ningún valor de C: y = 0 en y′ = x·y²."""
+    fuera = []
+    for paso in r.pasos:
+        if not re.search(r"soluci(?:ones constantes|ón singular)|también es solución", paso):
+            continue
+        if r.explicita is not None and paso.startswith("soluciones constantes: "):
+            # y = K·e^t ya da y = 0 con K = 0
+            cte = "C" if "C" in mvexpr_walk.variables(r.explicita) else "K"
+            con_cero = _limpia(mvexpr_walk.substitute(r.explicita, cte, mvexpr_parser.parse("0")))
+            quedan = [v for v in paso.removeprefix("soluciones constantes: ").split(", ") if v != f"y = {con_cero}"]
+            if not quedan:
+                continue
+            paso = "soluciones constantes: " + ", ".join(quedan)
+        fuera.append(paso)
+    return "".join(f"; {p}" for p in fuera)
+
+
+def _limpia(e) -> str:
+    from academic_core.domain.circuits.mathlab.edo_base import _bonito
+
+    try:
+        return mvexpr_presentacion.text(_bonito(e))
+    except Exception:  # noqa: BLE001 - 0/0 al poner C = 0
+        return ""
+
+
+def _con_parametros(ec, t: str) -> bool:
+    """¿Hay constantes sin valor? y′ = k·y: sus raíces no son números, pero de primer orden sale por el factor integrante."""
+    from academic_core.domain.circuits.mathlab.edo_base import _simbolo
+
+    return bool(mvexpr_walk.variables(ec.E) - {t, _simbolo(0), _simbolo(1)})
+
+
+def _inversa_con_letras(peticion: C.Peticion, F, t: str) -> C.Resultado:
+    """1/(s + a) → e^(−a·t); ω/(s² + ω²) → sen(ω·t)."""
+    from academic_core.domain.circuits.mathlab import laplace_inversa_con_letras as LL
+
+    trace = Trace()
+    trace.metodo("laplace.inversa", "fracciones simples con las letras como números fijos", why="cada fracción simple es una de la tabla")
+    tarde = LL.retardo(F, "s")
+    F, T = tarde if tarde else (F, None)
+    f, condiciones = LL.inversa(F, "s", t, trace)
+    bien = LL.comprueba(F, f, "s", t)
+    trace.verificacion("laplace.area", "la integral de f(t)·e^(-s·t), medida con números en las letras, vuelve a dar F(s)" if bien else "la integral de f(t)·e^(-s·t) no da F(s)")
+    if T is not None:
+        pasado = expresiones_ast.Sub(expresiones_ast.Sym(t), T)
+        escalon = expresiones_ast.Call("u", (pasado,))
+        f = escalon if f == expresiones_ast.Num(Fraction(1)) else expresiones_ast.Mul(mvexpr_walk.substitute(f, t, pasado), escalon)
+        trace.regla("laplace.retardo", f"e^(-{mvexpr_presentacion.pretty(T)}·s) retrasa la señal: se cambia {t} por {mvexpr_presentacion.pretty(pasado)} y antes vale 0")
+        if mvexpr_walk.variables(T):
+            condiciones.append(f"Si {mvexpr_presentacion.pretty(T)} ≥ 0")
+    return _finalizar(peticion, trace, f"f(t) = {mvexpr_presentacion.pretty(f)}", aproximado=None, expr=f, avisos=(*condiciones, f"Para {t} ≥ 0"),
+                      sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "midiendo la transformada con valores en las letras", ""))
 
 
 def _laplace_calc(peticion: C.Peticion) -> C.Resultado:
@@ -267,6 +419,9 @@ def _laplace_calc(peticion: C.Peticion) -> C.Resultado:
                                            max(cortes + [0.0]) + 6.0, 300)],
                                t, "f", "la señal en el tiempo (t ≥ 0)")
     elif calculo == "inversa":
+        F = _expr(str(dato("F", "expr")))
+        if len(mvexpr_walk.variables(F) | {"s"}) > 1 and "s" in mvexpr_walk.variables(F):
+            return _inversa_con_letras(peticion, F, t)
         r = laplace_inversa.inversa(str(dato("F", "expr")), "s", t, trace)
         texto = r.texto()
         grafica = _ml8_grafica([_ml8_serie("f(t)", lambda x: _ml8_valor_inversa(r, x), 0.0,
@@ -284,10 +439,27 @@ def _laplace_calc(peticion: C.Peticion) -> C.Resultado:
     return _ml8_cierre(peticion, trace, texto.replace("+ -", "- "), grafica=grafica, expr=expr)
 
 
+def _espectro_de_tabla(senal: str, t: str) -> tuple[Trace, str, tuple[str, ...]] | None:
+    """(pasos, «X(ω) = …», condiciones) si la señal está en la tabla y las cuentas con números lo confirman."""
+    from academic_core.domain.circuits.mathlab import fourier_con_letras as FL
+
+    trace = Trace()
+    trace.metodo("fourier.tabla", "Por la tabla, con las letras como números fijos", why="cada sumando es una señal conocida")
+    try:
+        X = FL.espectro(senal, t, trace)
+        if not FL.comprueba(X, t):
+            return None
+    except (UnsupportedError, ValidationError, ValueError, KeyError, OverflowError, ZeroDivisionError):
+        return None
+    return trace, FL.texto(X.expr), tuple(X.condiciones)
+
+
 def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
     """ML-8: ``{"calculo": "serie", "tramos": [["t", "-pi", "pi"]]}``, ``"evaluar"`` (con
     "t0") o ``{"calculo": "transformada", "x": "e^(-2|t|)"}`` (frecuencia ordinaria f)."""
     from academic_core.domain.circuits.mathlab import fourier as FO
+    from academic_core.domain.circuits.mathlab import fourier_con_letras
+    from academic_core.domain.circuits.mathlab import fourier_serie_con_letras
 
     e = _diccionario(peticion.entrada, "fourier")
     calculo = str(e.get("calculo", "serie"))
@@ -310,6 +482,16 @@ def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
         import math as _m
 
         tramos = dato("tramos")
+        if "var" not in e:                                  # «x en [−π, π]»: la variable es la que haya
+            letras = {w for f in tramos for w in mvexpr_walk.variables(mvexpr_parser.parse(str(f[0])))}
+            t = letras.pop() if len(letras) == 1 and min(letras) in "xtsuzyθ" else t if t in letras or not letras else "x" if "x" in letras else t
+        if fourier_serie_con_letras.tiene_letras(tramos, t):
+            if calculo == "evaluar":
+                raise C.unsupported("para el valor de la serie en un punto hacen falta números en todas las letras")
+            s = fourier_serie_con_letras.serie(tramos, t, trace)
+            bien = fourier_serie_con_letras.comprueba(tramos, s)
+            return _finalizar(peticion, trace, s.texto(), aproximado=None, avisos=tuple(f"Se toma {v} > 0" for v in s.positivas),
+                              sello=V.Seal(V.VERIFIED if bien else V.DISCREPANT, "repitiendo la serie entera con números en las letras", ""))
         s = FO.serie(tramos, t, trace)
         texto = s.texto()
         piezas = FO._lee_tramos(tramos, t)
@@ -337,8 +519,21 @@ def _fourier_calc(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "transformada":
         import math as _m
 
-        r = FO.transformada(str(dato("x", "f", "expr")), t, trace)
-        texto = r.texto()
+        senal = str(dato("x", "f", "expr"))
+        if "var" not in e:                                  # «e^(−x²)»: sin t, la variable es la x, no un número fijo
+            letras = set(re.findall(r"(?<![a-zA-Z])[a-z](?![a-zA-Z(])", senal)) - {"e", "i", "j"}
+            if t not in letras:
+                t = next((v for v in "xyz" if v in letras), min(letras) if len(letras) == 1 and min(letras) in "suvwrpq" else t)
+        tabla = _espectro_de_tabla(senal, t)
+        try:
+            r = FO.transformada(senal, t, trace)
+        except (UnsupportedError, ValidationError):
+            if tabla is None:
+                fourier_con_letras.espectro(senal, t, Trace())              # si la tabla sabe por qué no, lo dice ella
+                raise
+            return _finalizar(peticion, tabla[0], tabla[1], aproximado=None, expr=None, avisos=tabla[2],
+                              sello=V.Seal(V.VERIFIED, "midiendo la integral con números; los impulsos, deshaciéndolos", ""))
+        texto = r.texto() + (f"; {tabla[1]}" if tabla else "")
 
         def modulo(f):
             re_, im_ = mvexpr_evaluacion_especiales.valor_real(r.re, {"f": f}), mvexpr_evaluacion_especiales.valor_real(r.im, {"f": f})
@@ -388,7 +583,7 @@ def _z_calc(peticion: C.Peticion) -> C.Resultado:
         return C.Serie(nombre, xs, tuple(ys))
     if calculo == "directa":
         rz = TZ.transformada(str(dato("x", "expr")), n, trace)
-        texto, expr_z = rz.texto(), rz.X
+        texto, expr_z = rz.texto(), rz.expr()
         xe = __import__("academic_core.domain.circuits.mathlab.laplace",
                         fromlist=["x"])._expande(mvexpr_parser.parse(TZ.prepara(str(dato("x", "expr")))))
         grafica = _ml8_grafica([secuencia("x[n]", lambda k: TZ._valor_x(xe, n, k))], n, "x",
@@ -486,6 +681,20 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
     expr = e.get("expr", e.get("f", "1/(z^2+1)"))
     var = str(e.get("var", "z"))
 
+    if calc_tipo in ("laurent", "serie_laurent") or calc_tipo in ("residuo", "compleja") and "polo" in e and e.get("orden") is None:
+        from academic_core.domain.circuits.mathlab import singularidad_esencial
+
+        f_, z0_ = CP._a_expr(expr), CP._a_expr(e.get("polo" if "polo" in e else "centro") or "0")
+        propia = Trace()
+        if (r := singularidad_esencial.desarrolla(f_, var, z0_, propia)) is not None:
+            trace.metodo("laurent.esencial", "La serie de la función, con el cociente puesto dentro", why="cerca del punto la función no se parece a ninguna potencia: hacen falta infinitas, y se sacan de una serie conocida")
+            trace.extend(propia)
+            centro_ = complex(mvexpr_evaluacion_especiales.evaluate(z0_, {}))
+            bien = all(abs((CP._coef_cauchy(f_, var, centro_, k, 1.0) or 0j) - float(r.coefs.get(k, 0) if k != -1 else r.residuo)) < 1e-7 * max(1.0, abs(float(r.coefs.get(k, 1)))) for k in {*r.coefs, -1})
+            sello = V.Seal(V.VERIFIED if bien else V.DISCREPANT, "integral de Cauchy con decimales en un círculo de radio 1", f"{len(r.coefs)} coeficientes")
+            if calc_tipo in ("laurent", "serie_laurent"):
+                return _finalizar(peticion, trace, {"Serie": r.texto(), "Residuo": str(r.residuo), "Singularidad": "esencial: infinitas potencias negativas"}, sello=sello)
+            return _finalizar(peticion, trace, expresiones_ast.Num(r.residuo), aproximado=float(r.residuo), sello=sello, avisos=("es una singularidad esencial, no un polo",))
     if calc_tipo in ("residuo", "compleja") and "polo" in e:
         polo = e.get("polo", "0")
         orden = int(e["orden"]) if e.get("orden") is not None else None
@@ -493,20 +702,23 @@ def _compleja_calc(peticion: C.Peticion) -> C.Resultado:
         return _finalizar(peticion, trace, r.residuo, aproximado=r.residuo_num, sello=r.sello)
     elif calc_tipo in ("laurent", "serie_laurent"):
         centro = e.get("centro", "0")
-        neg = int(e.get("orden_neg", 2))
+        neg = int(e["orden_neg"]) if e.get("orden_neg") not in (None, "") else None
         pos = int(e.get("orden_pos", 3))
         r = CP.serie_laurent(expr, var=var, centro=centro, orden_neg=neg, orden_pos=pos, trace=trace)
         return _finalizar(peticion, trace, r.texto(), sello=r.sello)
     else:  # integral_contorno
         centro = e.get("centro", "0")
-        radio = float(e.get("radio", 1.0))
+        dado = e.get("radio", 1.0)
+        radio = mvexpr_evaluacion_especiales.valor_real(mvexpr_parser.parse(str(dado)), {}) if isinstance(dado, str) else float(dado)
+        if radio is None:
+            raise C.error("BAD_INPUT", f"el radio «{dado}» no es un número")
         r = CP.integral_contorno(expr, var=var, centro=centro, radio=radio, trace=trace)
         return _finalizar(peticion, trace, r.integral, aproximado=r.integral_num,
                           error=r.error, sello=r.sello,
                           avisos=(C.NO_EXACT,) if r.integral is None else ())
 
 
-C.registrar("edo", con_discrepancia(_edo_calc))
+C.registrar("edo", con_discrepancia(_edo_con_sus_letras))
 C.registrar("laplace", con_discrepancia(_laplace_calc))
 C.registrar("fourier", con_discrepancia(_fourier_calc))
 C.registrar("transformada_z", con_discrepancia(_z_calc))

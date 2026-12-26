@@ -243,7 +243,7 @@ def test_geometry_matches_the_mockup(screen):
     assert sizes["Control"] == pytest.approx((352, 89), abs=3)
 
 
-@pytest.mark.parametrize("width", [1440, 800, 480])
+@pytest.mark.parametrize("width", [1440, 800, 480, 390])
 @pytest.mark.parametrize("theme", [{}, {"mode": "dark"}, {"contrast": "high"},
                                    {"vision": "daltonismo"}])
 def test_nothing_overflows(screen, width, theme):

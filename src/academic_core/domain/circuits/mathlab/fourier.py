@@ -580,6 +580,32 @@ class TransformadaF:
         return t
 
 
+def _menos_fuera(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    """−(−1·a/b) es a/b, y a − (−1/b), a + 1/b: salía «--1*(…)»."""
+    signo, m = _signo_delante(e)
+    if isinstance(m, (expresiones_ast.Add, expresiones_ast.Sub)):
+        a = _menos_fuera(m.left)
+        s, b = _signo_delante(m.right)
+        s = s if isinstance(m, expresiones_ast.Add) else -s
+        b = _menos_fuera(b)
+        m = (expresiones_ast.Add if s > 0 else expresiones_ast.Sub)(a, b)
+    return expresiones_ast.Neg(m) if signo < 0 else m
+
+
+def _signo_delante(e: expresiones_ast.Expr) -> tuple[int, expresiones_ast.Expr]:
+    if isinstance(e, expresiones_ast.Neg):
+        s, m = _signo_delante(e.arg)
+        return -s, m
+    if isinstance(e, expresiones_ast.Num) and e.value < 0:
+        return -1, expresiones_ast.Num(-e.value)
+    if isinstance(e, (expresiones_ast.Mul, expresiones_ast.Div)):
+        s, m = _signo_delante(e.left)
+        if isinstance(e, expresiones_ast.Mul) and m == expresiones_ast.Num(Fraction(1)):
+            return s, e.right
+        return s, type(e)(m, e.right)
+    return 1, e
+
+
 def transformada(texto: str, t: str = "t", trace: Trace | None = None) -> TransformadaF:
     from academic_core.domain.circuits.mathlab import laplace_directa
 
@@ -628,8 +654,8 @@ def transformada(texto: str, t: str = "t", trace: Trace | None = None) -> Transf
             trace.regla("fourier.delta_derivada", f"δ{'′' * k}(t − t₀) → (i2πf)^{k}·e^(−i2πft₀)",
                         why="propiedad de derivación: F{x′} = i2πf·X(f)")
     zero = expresiones_ast.Num(Fraction(0))
-    r = TransformadaF(_bonito(_suma(re_parts)) if re_parts else zero,
-                      _bonito(_suma(im_parts)) if im_parts else zero,
+    r = TransformadaF(_menos_fuera(_bonito(_suma(re_parts))) if re_parts else zero,
+                      _menos_fuera(_bonito(_suma(im_parts))) if im_parts else zero,
                       _bonito(_suma(energia)) if energia and not D.impulsos else None)
     trace.regla("fourier.transformada", r.texto(),
                 why="X(f) = ∫x(t)cos(2πft)dt − i∫x(t)sen(2πft)dt, exacto por tramos")

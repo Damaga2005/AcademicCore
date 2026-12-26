@@ -500,6 +500,7 @@ def analiza(texto: str) -> Borrador:
     avisos: list = []
     vistos: dict = {}
     leidos: set = set()
+    texto = texto.replace("\u03bc", "\u00b5")                # las dos «mu» del teclado son la misma
     for m in _DATO.finditer(texto):
         nombre, qty = m.group(1), m.group(2)
         if _es_palabra(nombre):

@@ -26,7 +26,7 @@ from tests.fisica_latex_comun import corpus, oraculo, reglas_de_fuente
 from tests.test_mathlab_latex_expr import katex_errores
 
 FICHEROS = ("camp_magnetic.py", "fonts_camp_magnetic.py", "induccio_magnetica.py")
-N_REGLAS = 43
+N_REGLAS = 48
 
 OPERACIONES = tuple(op for op, fn in C.OPERACIONES.items()
                     if fn.__module__.rsplit(".", 1)[-1] in {f[:-3] for f in FICHEROS})
@@ -36,6 +36,8 @@ EXTRA: list[tuple[str, dict]] = [
     ("forca_lorentz_particula_i_fil", {"mode": "particula", "q": -1.6e-19, "v": 2e6, "B": 0.05, "theta_deg": 60.0}),
     ("forca_lorentz_particula_i_fil", {"mode": "fil", "I": 3.0, "L_vec": [0.2, 0.0, 0.1], "B_vec": [0.0, 0.05, 0.02]}),
     ("forca_lorentz_particula_i_fil", {"mode": "fil", "I": 3.0, "L": 0.003, "B": 0.02, "theta_deg": 30.0}),
+    ("forca_lorentz_particula_i_fil", {"mode": "particula_con_masa", "q": -1.6e-19, "m_kg": 9.1e-31, "v_vec": [3e5, 1e5, 4e5], "B_vec": [0.0, 0.0, 0.02], "E_vec": [0.0, 300.0, 100.0]}),
+    ("forca_lorentz_particula_i_fil", {"mode": "particula_con_masa", "q": -1.6e-19, "m_kg": 9.1e-31, "v_vec": [3e5, 1e5, 4e5], "B_vec": [0.0, 0.0, 0.02], "E_vec": [0.0, 0.0, 0.0]}),
     ("moviment_carrega_camp_magnetic", {"B": 0.4, "v": 8.05e6, "theta_deg": 60.0, "m": 1.67262192369e-27, "q": 1.602176634e-19}),
     ("experiment_thomson_relacio_qm", {"E": 3000.0, "B": 1.4e-4, "x1": 0.04, "x2": 0.30, "delta_y": 0.012}),
     ("moment_dipolar_magnetic_i_efecte_hall", {"mode": "efecte_hall", "VH": 2e-6, "I": 2.5, "B": 1.25, "gruix_t": 0.001, "amplada_w": 0.015, "q": 1.602176634e-19}),

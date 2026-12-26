@@ -7,16 +7,16 @@ archivo (SVG, PDF, PNG; y CSV e informe HTML en las gráficas), no mirando su as
 
 | Criterio | Cumplen |
 |---|---|
-| menú | 332 / 332 |
-| calcula | 332 / 332 |
-| magnitudes visibles | 332 / 332 |
-| con unidad | 332 / 332 |
-| hipótesis | 332 / 332 |
-| paso a paso | 332 / 332 |
-| fórmulas | 332 / 332 |
-| gráfica | 23 / 332 |
-| dibujo | 332 / 332 |
-| exporta dibujo | 332 / 332 |
+| menú | 335 / 335 |
+| calcula | 335 / 335 |
+| magnitudes visibles | 335 / 335 |
+| con unidad | 335 / 335 |
+| hipótesis | 335 / 335 |
+| paso a paso | 335 / 335 |
+| fórmulas | 335 / 335 |
+| gráfica | 23 / 335 |
+| dibujo | 335 / 335 |
+| exporta dibujo | 335 / 335 |
 | exporta gráfica | 23 / 23 |
 
 «hipótesis», «gráfica» y «dibujo» no son obligatorios en toda operación.
@@ -28,7 +28,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 
 | Área | Operaciones | Calculan | Dibujo exportado | Gráfica exportada | Caso oficial |
 |---|---|---|---|---|---|
-| 9.4.1 Cinemática | 10 | 10 / 10 | 10 / 10 | sin gráfica | 3 / 10 |
+| 9.4.1 Cinemática | 11 | 11 / 11 | 11 / 11 | sin gráfica | 3 / 11 |
 | 9.4.2 Estática | 4 | 4 / 4 | 4 / 4 | sin gráfica | 1 / 4 |
 | 9.4.3 Dinámica | 9 | 9 / 9 | 9 / 9 | sin gráfica | 4 / 9 |
 | 9.4.4 Trabajo y energía | 9 | 9 / 9 | 9 / 9 | sin gráfica | 3 / 9 |
@@ -38,7 +38,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.6.1 Hidrostática | 3 | 3 / 3 | 3 / 3 | 1 / 1 | 2 / 3 |
 | 9.6.2 Hidrodinámica | 4 | 4 / 4 | 4 / 4 | sin gráfica | 1 / 4 |
 | 9.6.3 Elasticidad | 6 | 6 / 6 | 6 / 6 | sin gráfica | 1 / 6 |
-| 9.7.1 Electrostática | 14 | 14 / 14 | 14 / 14 | 2 / 2 | 7 / 14 |
+| 9.7.1 Electrostática | 15 | 15 / 15 | 15 / 15 | 2 / 2 | 7 / 15 |
 | 9.7.2 Gauss y conductores | 7 | 7 / 7 | 7 / 7 | 5 / 5 | 2 / 7 |
 | 9.7.3 Capacidad | 6 | 6 / 6 | 6 / 6 | sin gráfica | 3 / 6 |
 | 9.7.4 Corriente continua | 9 | 9 / 9 | 9 / 9 | sin gráfica | 6 / 9 |
@@ -47,7 +47,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.7.7 Maxwell y potenciales | 7 | 7 / 7 | 7 / 7 | sin gráfica | 1 / 7 |
 | 9.7.8 Ondas electromagnéticas | 34 | 34 / 34 | 34 / 34 | sin gráfica | 8 / 34 |
 | 9.7.9 Radiación | 3 | 3 / 3 | 3 / 3 | sin gráfica | 1 / 3 |
-| 9.8.1 Oscilaciones | 7 | 7 / 7 | 7 / 7 | 1 / 1 | 2 / 7 |
+| 9.8.1 Oscilaciones | 8 | 8 / 8 | 8 / 8 | 1 / 1 | 2 / 8 |
 | 9.8.2 Ondas mecánicas | 5 | 5 / 5 | 5 / 5 | 1 / 1 | 2 / 5 |
 | 9.8.3 Acústica | 5 | 5 / 5 | 5 / 5 | sin gráfica | 3 / 5 |
 | 9.9.1 Fundamentos de termodinámica | 6 | 6 / 6 | 6 / 6 | sin gráfica | 3 / 6 |
@@ -143,6 +143,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.8.2 | `membrana_circular_modos` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.2 | `membrana_rectangular_modos` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.1 | `calculadora_vibracions_ones_harmonica_optica` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
+| 9.8.1 | `ecuacion_de_onda` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.3 | `calculadora_acustica_i_decibels` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.3 | `calculadora_doppler_acustic` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.8.3 | `acustica_potencia_directividad` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
@@ -202,6 +203,7 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | 9.7.1 | `canvi_base_cilindriques_esferiques` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `dipol_electric_eixos` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `potencial_sistema_carregues_puntuals` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
+| 9.7.1 | `cuerpos_en_el_plano` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `multipolos_cargas_puntuales` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `singularidades_campos_electrostaticos` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.7.1 | `energia_electrostica_sistema_puntual` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
@@ -402,3 +404,4 @@ catálogo de validación. Que una fila esté completa no dice que el área lo es
 | fuera | `integrador_edo_convergencia` | sí | sí | sí | sí | sí | sí | sí | sí | sí | sí | sí |
 | 9.9.5 | `simulacion_calor_1d_explicita` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
 | 9.9.5 | `simulacion_calor_2d_explicita` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |
+| 9.4.1 | `despeje_de_formulas` | sí | sí | sí | sí | sí | sí | sí | no | sí | sí | no |

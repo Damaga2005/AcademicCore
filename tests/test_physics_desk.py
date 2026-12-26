@@ -7,6 +7,7 @@ Los valores esperados salen de la fórmula cerrada escrita aquí, no del motor. 
 from __future__ import annotations
 
 import math
+import re
 
 import pytest
 
@@ -14,7 +15,7 @@ from academic_core.application import physics_catalog as K
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
 from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular
-from academic_core.domain.circuits.physics.variantes import OPCIONES
+from academic_core.domain.circuits.physics.variantes import OPCIONES, casos, datos
 from academic_core.errors import UnsupportedError, ValidationError
 
 SHOT = ("calculadora_cinematica_mru_mrua_parabolico", "tiro_parabolico")
@@ -94,7 +95,7 @@ def test_spread_adds_in_quadrature():
 # ---------------------------------------------------------------- enunciados
 
 @pytest.mark.parametrize("text, op", [
-    (D.EXAMPLES[0], "calculadora_cinematica_mru_mrua_parabolico"),
+    (D.EXAMPLES[0], "despeje_de_formulas"),                  # contesta sin tomar del ejemplo el instante que el enunciado no da
     (D.EXAMPLES[2], ""), (D.EXAMPLES[3], ""), (D.EXAMPLES[4], ""), (D.EXAMPLES[5], ""), (D.EXAMPLES[1], ""),
 ])
 def test_the_examples_are_read_whole(text, op):
@@ -217,3 +218,47 @@ def test_every_result_can_be_told_apart():
         seen = [(r.name, r.symbol, r.unit) for r in P.solve(op, P.datos(op, case), case).rows]
         assert len(seen) == len(set(seen)), (op, case, sorted(x for x in seen if seen.count(x) > 1))
         assert not [n for n, _s, _u in seen if n.split()[-1] in ("en", "de", "del", "por", "con", "menos", "re", "im") or "_" in n], op
+
+
+def _shown_names():
+    for op in P.TITLES:
+        for case in [c for c, _ in casos(op)] or [""]:
+            s = P.solve(op, datos(op, case), case)
+            yield op, [(f["label"], f["value"]) for f in P.fields(op, s.entry, case)] + [(r.name, r.text) for r in s.rows], s
+
+
+def test_names_and_values_are_said_in_spanish():
+    """Ni catalán, ni inglés, ni el identificador a medio traducir, en ningún caso de ninguna operación."""
+    foreign = re.compile(r"\b(per|costat|camp|corrent|desconnectada|connectada|aillada|paraleles|Anell|Disc|Pla|Linia|Escorca|Bound|energia|fluxo|vareta|mediatriu|saturacio|quants|helix|repulsio|proper|dret|esquerre|modul[oe]?|imag|vs|elocidade|masico|ciclotron|nucleos)\b|_|(?<!:) módulo$")
+    bad = {(op, name) for op, names, _s in _shown_names() for name, _v in names if foreign.search(name)}
+    bad |= {(op, value) for op, _n, s in _shown_names() for value in (r.text for r in s.rows if r.value is None) if re.search(r"\b(desconnectada|connectada|Anell|Disc|Pla|Linia|Escorca|Bound|aillada|Fision|Eliptica)\b", value)}
+    assert not bad
+
+
+def test_saying_a_name_well_twice_changes_nothing():
+    from academic_core.application.physics_wording import WHOLE, well_said
+    assert not [n for n in WHOLE.values() if well_said(n) != n]
+    assert [well_said(n) for n in ("Velocidad módulo", "Momento cinético módulo", "Aceleración exacto", "Vector de Poynting media", "Rendimiento porcentaje", "Campo magnético centro", "Masa del proyectil")] == \
+        ["Módulo de la velocidad", "Módulo del momento cinético", "Aceleración exacta", "Vector de Poynting medio", "Rendimiento", "Campo magnético en el centro", "Masa del proyectil"]
+
+
+def test_infinite_results_are_named_and_not_blamed():
+    case = "conductor_perfecte"
+    assert P.solve("calculadora_incidencia_oblicua_i_conductors", datos("calculadora_incidencia_oblicua_i_conductors", case), case).warnings == ("«ROE»: sale infinito. Es un caso límite, o hay un dato que no puede ser",)
+
+
+def test_the_plates_of_a_capacitor_are_asked_once():
+    """La capacidad y el área ya dicen la separación: el formulario no la pide, y si llega y no cuadra se avisa."""
+    op = "condensador_amb_dielectric_polaritzacio"
+    entry = datos(op, "bateria_connectada")
+    assert "d_m" not in entry and not P.solve(op, entry).warnings
+    assert not P.solve(op, entry | {"d_m": 0.001}).warnings
+    assert "a 1 mm, no a 2 mm" in P.solve(op, entry | {"d_m": 0.002}).warnings[0]
+
+
+def test_a_plane_wave_says_its_wavelength_and_a_pulse_its_length():
+    wave = P._run("calculadora_poynting_i_medis_general", datos("calculadora_poynting_i_medis_general", "onda_electromagnetica_plana") | {"omega": 2 * math.pi * 1e8, "eps_r": 4.0}).valores
+    assert (wave["frecuencia_Hz"], wave["longitud_onda_m"], wave["numero_onda_k_rad_m"]) == pytest.approx((1e8, 299792458 / 1e8 / 2, 2 * math.pi / (299792458 / 1e8 / 2)), rel=1e-8)
+    pulse = P._run("calculadora_polsos_electromagnetics", datos("calculadora_polsos_electromagnetics") | {"n": 1.5}).valores
+    assert pulse["longitud_pulso_m"] == pytest.approx(3e8 / 1.5 * 1e-8)
+    assert not {"alcance_maximo_radar_m", "incremento_termico_K"} & set(pulse)       # nadie ha preguntado por el radar ni por el calor

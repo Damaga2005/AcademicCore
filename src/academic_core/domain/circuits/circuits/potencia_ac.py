@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calc_dispositivos import _entero, _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
 from academic_core.domain.circuits.circuits.etapas import _cerca
@@ -324,8 +324,8 @@ def calc_spwm(topologia: str, vdc: str, ma: str, mf: str, f1: str = "50 Hz", l: 
     top = topologia.strip().lower()
     if top not in ("medio_puente", "puente_bipolar", "puente_unipolar"):
         raise EntradaInvalida("topología: medio_puente, puente_bipolar o puente_unipolar")
-    Vdc, Ma, Mf, F1 = _q(vdc, "V", "Vdc"), _num(ma, "ma"), int(_num(mf, "mf")), _q(f1, "Hz", "f1")
-    MM = int(_num(m_max, "m_max"))
+    Vdc, Ma, Mf, F1 = _q(vdc, "V", "Vdc"), _num(ma, "ma"), _entero(mf, "mf", 9, 9999), _q(f1, "Hz", "f1")
+    MM = _entero(m_max, "m_max", 1, 50)
     if Vdc <= 0 or F1 <= 0 or not (0 < Ma <= 1) or Mf < 9 or MM < 1:
         raise EntradaInvalida("Vdc, f1 > 0, 0 < m_a ≤ 1 (zona lineal), m_f ≥ 9 entero y m_max ≥ 1")
     if l is not None and c is not None:
@@ -357,7 +357,8 @@ def calc_spwm(topologia: str, vdc: str, ma: str, mf: str, f1: str = "50 Hz", l: 
         hs = sorted({h for m in range(0, MM + 1) for nn in range(-(4 * 2), 4 * 2 + 1)
                      for h in [m * Mf + nn] if 1 <= h <= MM * Mf + 8})
         arm = {}
-        for h in hs:
+        calculados = set(hs)
+        for h in sorted(calculados):
             val = amp_h(h)
             if val > Decimal("1e-12") * Vdc:
                 arm[h] = val
@@ -402,11 +403,12 @@ def calc_spwm(topologia: str, vdc: str, ma: str, mf: str, f1: str = "50 Hz", l: 
             for m, n_ in ((1, 0), (1, 2), (1, -2), (2, 1), (2, -1)):
                 teor = abs(4 * V0 / (m * pi) * _bessel(abs(n_), m * pi * Ma / 2) * decimal_sin((m + n_) * pi / 2))
                 comp.append((m * Mf + n_, arm.get(m * Mf + n_, D0), teor))
+        comp = [c for c in comp if c[0] in calculados]          # con m_max = 1 no están los de 2·m_f
         peor = D0
         for h, got, teor in comp:
             peor = max(peor, abs(got - teor))
         ok = ok and peor <= Decimal("1e-9") * Vdc
-        det += f"; {len(comp)} armónicos de portadora/bandas laterales coinciden con Bessel (desviación máx. {peor:.3e} V)"
+        det += f"; {len(comp)} armónicos de portadora/bandas laterales {'coinciden con' if ok else 'DIFIEREN de'} Bessel (desviación máx. {peor:.3e} V)"
     return _res(calc, "serie doble de Fourier de SPWM",
                 {"topologia": top, "Vo1": V1, "Vo1_teorica": vo1_teor, "armonicos": arm, "THD": thd,
                  "THD_exacta": thd_exacta, "THD_filtrada": thd_filtrada, "fc": fc, "atenuacion": att, "Vrms_total": None if vrms2 is None else decimal_sqrt(vrms2),

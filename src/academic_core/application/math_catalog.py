@@ -29,9 +29,9 @@ BLOQUES: tuple[tuple[str, tuple[str, ...]], ...] = (
                      "tfc", "inversa", "teorema", "aplicacion_integral", "extremos_absolutos",
                      "a_trozos", "aproximar", "serie", "gamma", "diferenciabilidad",
                      "compleja", "residuo", "laurent", "integral_contorno", "sustitucion_euler")),
-    ("3 · Álgebra lineal", ("algebra", "lineal", "matriz", "teorema_lineal", "espacios",
+    ("3 · Álgebra lineal", ("algebra", "lineal", "matriz", "teorema_lineal", "espacios", "programacion_lineal",
                             "complejo")),
-    ("4 · Vectorial", ("rn", "gradiente", "multivar", "multiple", "vectorial", "vectores", "operadores",
+    ("4 · Vectorial", ("geometria", "rn", "gradiente", "multivar", "multiple", "vectorial", "vectores", "operadores",
                        "comprobar_gradiente")),
     ("5 · EDO y transformadas", ("edo", "laplace", "fourier", "transformada_z", "contorno",
                                  "distribucion", "edp", "especiales", "legendre", "armonicos", "bessel",
@@ -60,13 +60,13 @@ NAMES = {
     "derivar": "Derivar", "limite": "Límite", "taylor": "Polinomio de Taylor", "integrar": "Integral definida", "primitiva": "Primitiva", "riemann": "Sumas de Riemann", "impropia": "Integral impropia", "tfc": "Teorema fundamental del cálculo",
     "inversa": "Derivada de la inversa", "teorema": "Teoremas de cálculo", "aplicacion_integral": "Áreas, volúmenes y longitudes", "extremos_absolutos": "Máximo y mínimo absolutos", "a_trozos": "Funciones a trozos", "aproximar": "Valor aproximado", "serie": "Series",
     "gamma": "Función gamma", "diferenciabilidad": "Diferenciabilidad", "compleja": "Variable compleja", "residuo": "Residuo", "laurent": "Serie de Laurent", "integral_contorno": "Integral de contorno", "sustitucion_euler": "Sustitución de Euler",
-    "algebra": "Autovalores y descomposiciones", "lineal": "Determinantes y sistemas", "matriz": "Operaciones con matrices", "teorema_lineal": "Teoremas de álgebra lineal", "espacios": "Espacios vectoriales", "complejo": "Números complejos",
-    "rn": "Conjuntos y vectores de ℝⁿ", "gradiente": "Gradiente", "multivar": "Funciones de varias variables", "multiple": "Integral múltiple", "vectorial": "Cálculo vectorial", "vectores": "Producto escalar y vectorial", "operadores": "Rotacional, divergencia y laplaciano",
+    "algebra": "Autovalores y descomposiciones", "lineal": "Determinantes y sistemas", "matriz": "Operaciones con matrices", "teorema_lineal": "Teoremas de álgebra lineal", "programacion_lineal": "Programación lineal", "espacios": "Espacios vectoriales", "complejo": "Números complejos",
+    "geometria": "Rectas, planos y cónicas", "rn": "Conjuntos y vectores de ℝⁿ", "gradiente": "Gradiente", "multivar": "Funciones de varias variables", "multiple": "Integral múltiple", "vectorial": "Cálculo vectorial", "vectores": "Producto escalar y vectorial", "operadores": "Rotacional, divergencia y laplaciano",
     "comprobar_gradiente": "Comprobar un gradiente", "edo": "Ecuación diferencial", "laplace": "Transformada de Laplace", "fourier": "Fourier", "transformada_z": "Transformada Z", "contorno": "Problema de contorno", "distribucion": "Deltas y escalones",
     "edp": "Ecuación en derivadas parciales", "especiales": "Funciones especiales", "legendre": "Polinomios de Legendre", "armonicos": "Armónicos esféricos", "bessel": "Función de Bessel", "hilbert": "Aproximación en L²", "proyeccion_l2": "Proyección en L²",
     "trayectorias": "Familias de curvas", "trayectorias_ortogonales": "Trayectorias ortogonales", "probabilidad": "Probabilidad", "variable_aleatoria": "Variable aleatoria", "vector_aleatorio": "Vector aleatorio", "aproximacion_normal": "Aproximación por la normal",
     "estadistica": "Estadística descriptiva", "intervalo_confianza": "Intervalo de confianza", "contraste": "Contraste de hipótesis", "regresion": "Recta de regresión", "estimador": "Estimadores", "proceso": "Procesos estocásticos", "tabla_estadistica": "Tablas estadísticas",
-    "comunicaciones": "Acceso al medio (ALOHA)", "montecarlo": "Montecarlo", "cola_mm1": "Cola M/M/1", "grandes_numeros": "Ley de los grandes números", "metodo_numerico": "Newton, bisección, Simpson…", "numericos": "Cálculo numérico", "ieee754": "Número en IEEE 754",
+    "comunicaciones": "Acceso al medio (ALOHA)", "montecarlo": "Montecarlo", "cola_mm1": "Colas de espera", "grandes_numeros": "Ley de los grandes números", "metodo_numerico": "Newton, bisección, Simpson…", "numericos": "Cálculo numérico", "ieee754": "Número en IEEE 754",
     "ieee754_operacion": "Operación en IEEE 754", "matlab": "Código MATLAB", "octave": "Código Octave", "discreta": "Lógica y complejidad", "modular": "Aritmética modular", "codigos": "Códigos y cifrado", "informacion": "Teoría de la información", "huffman": "Código de Huffman",
     "grafo": "Grafos", "demuestra": "Demostrar", "gestion_proyectos": "Gestión de proyectos", "cpm": "Camino crítico (CPM)", "pert": "PERT", "evm": "Valor ganado (EVM)", "markov": "Cadena de Markov", "refuerzo": "Aprendizaje por refuerzo", "aprende": "Descenso de gradiente y redes",
     "finanzas": "Finanzas", "ml_avanzado": "Modelos generativos", "autograd": "Derivación automática", "vae": "Pérdida de un VAE", "gan": "Pérdida de una GAN", "atencion": "Atención", "senales": "Señales", "deteccion": "Detección y estimación", "fasor": "Fasor",
@@ -75,6 +75,7 @@ NAMES = {
 }
 #: Palabras con las que también se busca una operación.
 _ALSO = {
+    "geometria": "geometria analitica punto recta plano distancia circunferencia elipse hiperbola parabola conica foco triangulo pendiente mediatriz",
     "derivar": "derivada diferenciar", "integrar": "integral area barrow", "primitiva": "integral indefinida antiderivada", "limite": "limites lhopital", "lineal": "determinante inversa rango cramer rouche sistema ecuaciones gauss", "algebra": "vectores propios svd diagonalizar",
     "matriz": "traspuesta traza qr adjunta potencia", "edo": "diferencial homogenea", "laplace": "transformada", "transformada_z": "transformada", "fourier": "transformada serie", "taylor": "maclaurin serie", "serie": "convergencia suma radio", "probabilidad": "bayes",
     "variable_aleatoria": "poisson normal binomial exponencial distribucion", "estadistica": "media varianza mediana desviacion", "regresion": "minimos cuadrados correlacion ajuste", "complejo": "modulo argumento polar", "resolver": "raices soluciones", "modular": "mcd euclides chino primo",
@@ -96,6 +97,11 @@ def shown() -> tuple[str, ...]:
 
 def name(op: str) -> str:
     return NAMES.get(op, op.replace("_", " ").capitalize())
+
+
+def also(op: str) -> str:
+    """Otras palabras con las que se busca."""
+    return _ALSO.get(op, "")
 
 
 def block_of(op: str) -> int:
@@ -134,4 +140,4 @@ def search(text: str) -> list[tuple[int, str]]:
     return sorted(out, key=lambda f: not all(w in plain(name(f[1])) for w in words))
 
 
-__all__ = ["BLOCKS", "BLOQUES", "NAMES", "block_of", "examples", "name", "operations", "plain", "sample", "search", "shown"]
+__all__ = ["BLOCKS", "BLOQUES", "NAMES", "also", "block_of", "examples", "name", "operations", "plain", "sample", "search", "shown"]

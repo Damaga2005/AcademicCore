@@ -9,6 +9,8 @@ Incluye: Operaciones registradas en el contrato: trayectorias_ortogonales, traye
 
 from __future__ import annotations
 
+import re
+
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _diccionario,
@@ -23,8 +25,8 @@ def _trayectorias_calc(peticion: C.Peticion) -> C.Resultado:
     e = _diccionario(peticion.entrada, "trayectorias") if isinstance(peticion.entrada, dict) \
         else {"ecuacion": peticion.entrada}
     ec = str(e.get("ecuacion", e.get("familia", e.get("expr", "x^2 + y^2 = 2*c*x"))))
-    c_const = str(e.get("c", e.get("constante", "c")))
-    coord = str(e.get("coord", e.get("tipo", "cartesianas")))
+    c_const = str(e.get("c", e.get("constante", "")))
+    coord = str(e.get("coord", e.get("tipo", "polares" if re.match(r"\s*r\b", ec) and "x" not in ec.replace("exp", "") else "cartesianas")))
     vx = str(e.get("x", e.get("var_x", "x")))
     vy = str(e.get("y", e.get("var_y", "y")))
     trace = Trace()

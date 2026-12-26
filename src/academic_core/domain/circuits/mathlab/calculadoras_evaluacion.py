@@ -9,6 +9,8 @@ Incluye: Operaciones registradas en el contrato: evaluar, igualdad.
 
 from __future__ import annotations
 
+import re
+
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
@@ -18,6 +20,7 @@ from academic_core.domain.circuits.mathlab import mvexpr_parser
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
 from academic_core.domain.circuits.mathlab import mvexpr_walk
+from academic_core.domain.circuits.mathlab import sin_valor as sin_valor_
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.calculadoras_base import (
     _expr,
@@ -30,10 +33,56 @@ from academic_core.domain.circuits.mathlab.trace import Trace
 
 def _evaluar(peticion: C.Peticion) -> C.Resultado:
     entrada = peticion.entrada
+    if isinstance(entrada, dict) and entrada.get("calculo") in ("fraccion", "cientifica"):
+        # {"calculo": "fraccion", "numero": "0.1(6)"}
+        from academic_core.domain.circuits.mathlab import decimales_escritura
+
+        trace = Trace()
+        fraccion = entrada["calculo"] == "fraccion"
+        trace.metodo(f"decimal.{entrada['calculo']}", "Se escribe el mismo número de otra manera", why="un decimal que acaba o que se repite siempre es una fracción" if fraccion else "así se ve de un golpe el tamaño: el exponente dice cuántas cifras tiene")
+        out = getattr(decimales_escritura, entrada["calculo"])(entrada.get("numero"), trace)
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "deshaciendo el cambio", "cuenta exacta, con fracciones"))
+    if isinstance(entrada, dict) and entrada.get("calculo") == "redondeo":
+        # {"calculo": "redondeo", "numero": "3.14159", "decimales": 2}, o "significativas": 3, o "truncar": true
+        from academic_core.domain.circuits.mathlab import decimales_escritura
+
+        trace = Trace()
+        trace.metodo("decimal.redondeo", "Se mira solo la parte que se quita", why="si es la mitad o más, el número de arriba queda más cerca")
+        out = decimales_escritura.redondeo(entrada.get("numero"), trace, entrada.get("decimales"), entrada.get("significativas"), bool(entrada.get("truncar")))
+        return _finalizar(peticion, trace, out, aproximado=None, sello=V.Seal(V.VERIFIED, "midiendo lo que se pierde", "cuenta exacta, con fracciones"))
+    if isinstance(entrada, dict) and entrada.get("calculo") == "tiempo":
+        # {"calculo": "tiempo", "segundos": [9900, 5400]}: se suman y se escriben en horas, minutos y segundos
+        partes = entrada.get("segundos")
+        if not isinstance(partes, (list, tuple)) or not partes or any(not re.fullmatch(r"-?\d{1,12}", str(v)) for v in partes):
+            raise C.error("BAD_INPUT", "los tiempos van en segundos enteros")
+        total = sum(int(str(v)) for v in partes)
+        if total < 0:
+            raise C.error("BAD_INPUT", "el tiempo que se quita es mayor")
+        trace = Trace()
+        trace.metodo("tiempo.sesenta", "Se pasa todo a segundos, se suma y se deshace", why="cada 60 segundos son un minuto y cada 60 minutos, una hora")
+        h, m, s = total // 3600, total % 3600 // 60, total % 60
+        if (h * 60 + m) * 60 + s != total:
+            raise C.error("DISCREPANT", "al deshacer no sale lo mismo")
+        trace.regla("tiempo.total", f"En total, {total} segundos")
+        texto = " ".join(p for p in (f"{h} h" if h else "", f"{m} min" if m else "", f"{s} s" if s else "") if p) or "0 s"
+        return _finalizar(peticion, trace, {"Tiempo": texto} | ({"En minutos": str(total // 60)} if total % 60 == 0 and h else {}), aproximado=None, sello=V.Seal(V.VERIFIED, "volviendo a pasar a segundos", ""))
+    if isinstance(entrada, dict) and entrada.get("calculo") == "ordenar":
+        from academic_core.domain.circuits.mathlab import orden_de_numeros
+
+        trace = Trace()
+        trace.metodo("orden", "Se comparan de dos en dos", why="las fracciones se comparan en exacto; las raíces y π, por su valor")
+        return _finalizar(peticion, trace, orden_de_numeros.ordena(entrada.get("numeros"), bool(entrada.get("mayor_primero")), trace), aproximado=None, sello=V.Seal(V.VERIFIED, "comparados de dos en dos", "en exacto si son fracciones"))
     if isinstance(entrada, dict):
-        expr, env = _expr(entrada.get("expr")), dict(entrada.get("valores") or {})
+        env = dict(entrada.get("valores") or {})
+        largos = {n for n in env if isinstance(n, str) and len(n) > 1 and n.isidentifier()}      # Vcc = 3: Vcc es una letra, no V·c·c
+        expr = mvexpr_parser.parse(entrada["expr"], nombres=largos) if largos and isinstance(entrada.get("expr"), str) else _expr(entrada.get("expr"))
     else:
         expr, env = _expr(entrada), {}
+    puesta = expr
+    for nombre, valor in env.items():
+        if isinstance(valor, str):
+            puesta = mvexpr_walk.substitute(puesta, nombre, _expr(valor))
+    sin_valor_.comprueba(puesta)
     for nombre, valor in list(env.items()):
         # «x = "1/2"» se pasaba tal cual y la evaluación devolvía un resultado vacío
         if isinstance(valor, str):
@@ -49,8 +98,8 @@ def _evaluar(peticion: C.Peticion) -> C.Resultado:
     if exacto is not None:
         trace.metodo(
             "evaluar.exacto",
-            "la expresión es un racional cerrado: se evalúa exacta",
-            why="no queda ninguna variable libre, así que no hay aproximación que hacer",
+            "solo hay números: se hace la cuenta con fracciones, sin redondear",
+            why="sumar, restar, multiplicar y dividir fracciones da otra fracción: no hace falta aproximar",
             before=mvexpr_presentacion.text(expr), after=str(exacto),
         )
         return _finalizar(peticion, trace, exacto,
@@ -95,7 +144,7 @@ def _evaluar(peticion: C.Peticion) -> C.Resultado:
         raise C.error("UNDEFINED", "la expresión no está definida con esos valores")
     trace.metodo(
         "evaluar.numerico",
-        "la expresión no es un racional cerrado: se evalúa numéricamente",
+        "el valor no es una fracción: se da con decimales",
         why=("queda al menos una función o constante transcendental, que no tiene "
              "representación racional exacta; se da el valor numérico y se dice"),
         before=mvexpr_presentacion.text(expr),

@@ -106,6 +106,10 @@ Poli = dict[Exp, Fraction]
 
 
 def _a_exp(p: P.Polynomial, orden: list[str]) -> Poli:
+    # lo que no esté en ``orden`` se perdería sin avisar: √(π·x) = 2 se quedaba en √x = 2/0 y se contestaba «sin solución»
+    otras = sorted({P.atom_text(v) if P.is_atom(v) else v for m in p for v, _ in m if v not in orden})
+    if otras:
+        raise _no(f"{', '.join(otras)} no es ninguna de las incógnitas")
     out: Poli = {}
     for m, c in p.items():
         e = tuple(P.mono_exp(m, v) for v in orden)

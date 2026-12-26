@@ -9,6 +9,7 @@ Incluye: Definiciones públicas: primitiva.
 
 from __future__ import annotations
 
+import math
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import latex_expr as LX
@@ -18,6 +19,7 @@ from academic_core.domain.circuits.mathlab import mvexpr_presentacion
 from academic_core.domain.circuits.mathlab import mvexpr_symbolic
 from academic_core.domain.circuits.mathlab import mvexpr_valor_exacto
 from academic_core.domain.circuits.mathlab import mvexpr_walk
+from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab.multiple_base import _no
 from academic_core.domain.circuits.mathlab.multiple_integrando import _canon, _limpio
 from academic_core.domain.circuits.mathlab.trace import Trace
@@ -71,6 +73,8 @@ def primitiva(f: expresiones_ast.Expr, var: str, trace: Trace) -> expresiones_as
         except Exception:  # noqa: BLE001
             F = None
     if F is None:
+        F = _arcotangente_con_letra(f, var)
+    if F is None:
         raise _no(f"sin primitiva exacta de {mvexpr_presentacion.text(f)} en d{var}")
     try:
         bien = _deriva_bien(DM.differentiate(F, var), f, var)
@@ -83,6 +87,29 @@ def primitiva(f: expresiones_ast.Expr, var: str, trace: Trace) -> expresiones_as
                 why="las demás variables son constantes en esta integración (Fubini)" if mvexpr_walk.variables(f) - {var} else "",
                 latex=LX.integral_igual(f, var, F))
     return F
+
+
+def _arcotangente_con_letra(f: expresiones_ast.Expr, var: str) -> expresiones_ast.Expr | None:
+    """∫ k/(a·v² + a·m²) dv = k/(a·m)·arctg(v/m), con k y m monomios de las otras variables: x/(x² + y²) en dy."""
+    if not isinstance(f, expresiones_ast.Div):
+        return None
+    try:
+        num, den = P.as_poly(f.left), P.as_poly(f.right)
+    except Exception:  # noqa: BLE001
+        return None
+    v2 = ((var, 2),)
+    if len(den) != 2 or v2 not in den or len(num) != 1 or P.mono_exp(next(iter(num)), var):
+        return None
+    otro = next(m for m in den if m != v2)
+    q = den[otro] / den[v2]
+    if any(P.is_atom(n) or n == var or e % 2 for n, e in otro) or q <= 0:
+        return None
+    r = Fraction(math.isqrt(q.numerator), math.isqrt(q.denominator))
+    if r * r != q:
+        return None
+    m = P.to_expr({tuple((n, e // 2) for n, e in otro): r})
+    fuera = _limpio(expresiones_ast.Div(P.to_expr({k: c / den[v2] for k, c in num.items()}), m))
+    return _limpio(expresiones_ast.Mul(fuera, expresiones_ast.Call("atan", (expresiones_ast.Div(expresiones_ast.Sym(var), m),))))
 
 
 def _linealiza_trig(e: expresiones_ast.Expr) -> expresiones_ast.Expr:

@@ -219,6 +219,17 @@ class CmosBridge(_Saved):
         elif self._section == "see":
             self.flip(gate)
 
+    @Slot()
+    def following(self) -> None:
+        """Elige el transistor que sigue; tras el último, ninguno."""
+        tree = self._hand.get("tree") if self._hand else None
+        if self._section != "hand" or tree is None:
+            return
+        paths = _leaves(tree)
+        at = paths.index(self._spot["path"]) + 1 if self._spot.get("path") in paths else 0
+        self._spot = {"node": self._hand["node"], "net": self._hand["net"], "path": paths[at]} if at < len(paths) else {}
+        self.changed.emit()
+
     # -- conmutar
     @Slot(str)
     def flip(self, name: str) -> None:
@@ -542,6 +553,10 @@ def _runs(bits: str) -> list:
         else:
             out.append([float(k), float(k + 1), b])
     return out
+
+
+def _leaves(r: R.Red, path: str = "") -> list[str]:
+    return [path] if r[0] == "g" else [x for i, p in enumerate(r[1]) for x in _leaves(p, f"{path}.{i}" if path else str(i))]
 
 
 def _change(r: R.Red, path: tuple[int, ...], how: str, gate: str) -> R.Red | None:

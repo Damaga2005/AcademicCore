@@ -69,6 +69,7 @@ AcCard {
             PickStrip { visible: root.v.ready; bar.small: true; bar.objectName: "smithPlots"; rows: root.v.plots; now: root.v.plot; onChosen: id => smith.show(id) }
             AcPlot { objectName: "smithPlot"; visible: !!smith.figure; width: parent.width; height: root.v.plot === "smith" ? Math.min(560, width + 60) : 340; figure: smith.figure; options: smith.options }
             Words { visible: root.v.ready; text: root.v.about }
+            NoteButton { visible: root.v.ready && root.v.error === ""; source: "smith" }
             SimKpis { objectName: "smithKpis"; visible: root.v.ready; width: parent.width; most: 4; rows: root.v.kpi }
             Repeater { model: root.v.notes; WarnNote { required property string modelData; objectName: "smithNote"; text: modelData } }
         }

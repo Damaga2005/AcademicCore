@@ -104,6 +104,14 @@ class ItuGrid:
             self._rows[i] = row
         return row
 
+    def keep_near(self, latitude_deg: object, rows: int = 6) -> ItuGrid:
+        """Suelta el texto de las filas lejos de esa latitud (un mapa ocupa varios MB). Pedir después una de ellas falla."""
+        at = int((_dec(latitude_deg, "latitud") - self.lat_first) / self.lat_step)
+        keep = range(at - rows, at + rows + 1)
+        self._lines = [line if i in keep else "" for i, line in enumerate(self._lines)]
+        self._rows = {i: row for i, row in self._rows.items() if i in keep}
+        return self
+
     def node(self, i: int, j: int) -> Decimal:
         return self._row(i)[j]
 

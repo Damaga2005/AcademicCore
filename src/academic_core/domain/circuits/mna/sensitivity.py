@@ -6,8 +6,11 @@ M4 at a converged Newton point ``x*`` (certified J via ``NewtonState``):
 
 ``dF/dp`` is closed-form: linear-element stamp derivatives (shared with
 M4-AC through :class:`_LinDeriv`) plus per-device analytic tables
-(diode kinds, Ebers-Moll BJT, MOSFET L1, JFET). Finite differences are NOT
-used here (they exist only in the test-suite as a validation oracle).
+(diode kinds, Ebers-Moll BJT, MOSFET L1, square-law JFET). Finite differences of
+the *solver* are NOT used here (they exist only in the test-suite as a validation
+oracle). For the devices those tables do not cover, ``dF/dp`` is a quotient of the
+device law itself at working precision (:func:`_model_partial`); the result says so
+in ``provenance["device_law_quotients"]``.
 A singular ``J`` is reported as ``SINGULAR_JACOBIAN`` - never pseudo-inverted.
 
 M4-AC on the F8-J/D3 complex system ``A X = b`` (linear elements only):
@@ -29,7 +32,7 @@ choice; the branch used is a property of the model, not smoothed.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation, Overflow
+from decimal import Context, Decimal, InvalidOperation, Overflow, localcontext
 from enum import Enum
 
 from academic_core.domain.circuits.mna.dependent import transformer_leg
@@ -37,7 +40,7 @@ from academic_core.domain.circuits.ac.errors import ACFrequencyError
 from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
 from academic_core.domain.circuits.ac.problem import build_ac_problem
 from academic_core.domain.circuits.ac.topology import reference_net
-from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 from academic_core.domain.circuits.math.linsolve import (
     ComplexLinearProblem,
@@ -66,11 +69,14 @@ from academic_core.domain.circuits.mna.analysis import (
 from academic_core.domain.circuits.mna.bjt import (
     bjt_injection_currents,
     bjt_jacobian,
+    bjt_terminal_currents,
+    extract_bjt_params,
 )
 from academic_core.domain.circuits.mna.diode import (
     DiodeVariantParams,
     KIND_PHOTO,
     KIND_ZENER,
+    _recombination,
     shockley_conductance,
     variant_conductance,
 )
@@ -78,17 +84,19 @@ from academic_core.domain.circuits.mna.errors import (
     InvalidCircuitError,
     UnsupportedElementError,
 )
-from academic_core.domain.circuits.mna.jfet import jfet_jacobian
+from academic_core.domain.circuits.mna.jfet import extract_jfet_params, jfet_jacobian, jfet_terminal_currents
 from academic_core.domain.circuits.mna.mosfet import (
     REGION_CUTOFF,
+    extract_mosfet_params,
     mos_jacobian,
     mos_operating_point,
+    mos_terminal_currents,
 )
 from academic_core.domain.circuits.mna.nonlinear import (
     NewtonState,
     NonlinearStatus,
 )
-from academic_core.domain.circuits.units import CURRENT, VOLTAGE
+from academic_core.domain.circuits.units import CURRENT, VOLTAGE, Quantity
 
 
 class SensitivityStatus(Enum):
@@ -106,6 +114,10 @@ def dim_sub(a: tuple, b: tuple) -> tuple:
 
 class _Undefined(Exception):
     """A derivative is mathematically undefined/non-finite at this point."""
+
+
+class _NotDerived(_Undefined):
+    """The analytic table does not cover this field or model: :func:`_model_partial` does."""
 
 
 def _dz() -> DecimalComplex:
@@ -308,6 +320,30 @@ def _exp(ctx, v: Decimal) -> Decimal:
     return r
 
 
+def _recombination_partial(field_: str, vd: Decimal, p, ctx) -> tuple[Decimal, Decimal]:
+    """``(Irec, dIrec/dp)`` at fixed ``vd`` of the ISR term (:func:`diode._recombination`)."""
+    Vt, direc = p.Vt, Decimal(0)
+    ar = ctx.divide(vd, ctx.multiply(p.Nr, Vt))
+    er = _exp(ctx, ar)
+    u = ctx.subtract(Decimal(1), ctx.divide(vd, p.Vj))
+    w = ctx.add(ctx.multiply(u, u), Decimal("0.005"))
+    fac = ctx.power(w, ctx.divide(p.M, Decimal(2)))
+    base = ctx.multiply(p.Isr, ctx.subtract(er, Decimal(1)))
+    irec = ctx.multiply(base, fac)
+    if field_ == "Isr":
+        direc = ctx.multiply(ctx.subtract(er, Decimal(1)), fac)
+    elif field_ in ("Nr", "Vt"):
+        direc = ctx.minus(ctx.divide(ctx.multiply(ctx.multiply(
+            ctx.multiply(p.Isr, er), ar), fac), p.Nr if field_ == "Nr" else Vt))
+    elif field_ == "Vj":
+        # d fac/dVj = M*u*V*fac/(Vj^2*w)
+        direc = ctx.divide(ctx.multiply(ctx.multiply(ctx.multiply(p.M, u), vd),
+                                        irec), ctx.multiply(ctx.multiply(p.Vj, p.Vj), w))
+    elif field_ == "M":
+        direc = ctx.divide(ctx.multiply(irec, ctx.ln(w)), Decimal(2))
+    return irec, direc
+
+
 def _shockley_partial(field_: str, vd: Decimal, p, ctx) -> Decimal:
     """``dI/dp`` (``vd`` fixed) of :func:`diode.shockley_current`, every branch it takes.
 
@@ -326,15 +362,23 @@ def _shockley_partial(field_: str, vd: Decimal, p, ctx) -> Decimal:
     z = Decimal(0)
     nvt3 = ctx.multiply(Decimal(3), ctx.multiply(n, Vt))
     if p.RevTail is not None and vd < ctx.minus(nvt3):
-        # I = -Is*(1 + a^3), a = 3*n*Vt/(e*V): no knee and no recombination here
+        # I = -Is*(1 + a^3) + Irec(-3*n*Vt), a = 3*n*Vt/(e*V): no knee here
         a = ctx.divide(nvt3, ctx.multiply(vd, _exp(ctx, Decimal(1))))
         a3 = ctx.multiply(ctx.multiply(a, a), a)
         if field_ == "Is":
             return ctx.minus(ctx.add(Decimal(1), a3))
+        d = z
         if field_ in ("n", "Vt"):
-            return ctx.minus(ctx.divide(ctx.multiply(ctx.multiply(Decimal(3), Is), a3),
-                                        n if field_ == "n" else Vt))
-        return z
+            d = ctx.minus(ctx.divide(ctx.multiply(ctx.multiply(Decimal(3), Is), a3),
+                                     n if field_ == "n" else Vt))
+        if p.Isr is not None:
+            # the recombination stays frozen at V3 = -3*n*Vt, and V3 itself moves with n and Vt
+            v3 = ctx.minus(nvt3)
+            d = ctx.add(d, _recombination_partial(field_, v3, p, ctx)[1])
+            if field_ in ("n", "Vt"):
+                d = ctx.add(d, ctx.multiply(_recombination(v3, p, ctx)[1],
+                                            ctx.multiply(Decimal(-3), Vt if field_ == "n" else n)))
+        return d
     a = ctx.divide(vd, ctx.multiply(n, Vt))
     ea = _exp(ctx, a)
     dib = z
@@ -347,24 +391,7 @@ def _shockley_partial(field_: str, vd: Decimal, p, ctx) -> Decimal:
         return dib
     irec = direc = z
     if p.Isr is not None and vd >= ctx.minus(nvt3):
-        ar = ctx.divide(vd, ctx.multiply(p.Nr, Vt))
-        er = _exp(ctx, ar)
-        u = ctx.subtract(Decimal(1), ctx.divide(vd, p.Vj))
-        w = ctx.add(ctx.multiply(u, u), Decimal("0.005"))
-        fac = ctx.power(w, ctx.divide(p.M, Decimal(2)))
-        base = ctx.multiply(p.Isr, ctx.subtract(er, Decimal(1)))
-        irec = ctx.multiply(base, fac)
-        if field_ == "Isr":
-            direc = ctx.multiply(ctx.subtract(er, Decimal(1)), fac)
-        elif field_ in ("Nr", "Vt"):
-            direc = ctx.minus(ctx.divide(ctx.multiply(ctx.multiply(
-                ctx.multiply(p.Isr, er), ar), fac), p.Nr if field_ == "Nr" else Vt))
-        elif field_ == "Vj":
-            # d fac/dVj = M*u*V*fac/(Vj^2*w)
-            direc = ctx.divide(ctx.multiply(ctx.multiply(ctx.multiply(p.M, u), vd),
-                                            irec), ctx.multiply(ctx.multiply(p.Vj, p.Vj), w))
-        elif field_ == "M":
-            direc = ctx.divide(ctx.multiply(irec, ctx.ln(w)), Decimal(2))
+        irec, direc = _recombination_partial(field_, vd, p, ctx)
     ib = ctx.add(ctx.multiply(Is, ctx.subtract(ea, Decimal(1))), irec)
     dx = ctx.add(dib, direc)
     if p.Ikf is None or ib <= 0:
@@ -435,7 +462,7 @@ def _bjt_partial(field_: str, vc, vb, ve, p, ctx) -> tuple:
     if p.gummel_poon:
         # the partials below are those of plain Ebers-Moll; with Gummel-Poon
         # parameters (Vaf, Ikf, Ise…) they would be wrong: refused (fail closed)
-        raise _Undefined("BJT with Gummel-Poon parameters: sensitivity partials not derived")
+        raise _NotDerived("BJT with Gummel-Poon parameters: sensitivity partials not derived")
     s = Decimal(1) if p.polarity == "NPN" else Decimal(-1)
     if_v, ir_v = bjt_injection_currents(vc, vb, ve, p, ctx)
     if not (if_v.is_finite() and ir_v.is_finite()):
@@ -468,7 +495,7 @@ def _bjt_partial(field_: str, vc, vb, ve, p, ctx) -> tuple:
     elif field_ == "Br":
         dbr = Decimal(1)
     else:
-        raise _Undefined(f"no dI/d{field_} for BJT")
+        raise _NotDerived(f"no dI/d{field_} for BJT")
     bf2 = ctx.multiply(p.Bf, p.Bf)
     br2 = ctx.multiply(p.Br, p.Br)
     dkf = ctx.minus(ctx.divide(dbf, bf2))
@@ -490,10 +517,14 @@ def _mos_partial(field_: str, vd, vg, vs, vb, p, ctx) -> tuple:
         raise _Undefined("MOS operating point non-finite")
     if p.model == "EKV":
         # CI-7 ola 44: the partials below are Level 1's; EKV fails closed
-        raise _Undefined("no parameter sensitivity for the EKV MOSFET model")
+        raise _NotDerived("no parameter sensitivity for the EKV MOSFET model")
+    if p.model != "L1":
+        raise _NotDerived("the partials below are those of the Level 1 MOSFET")
+    if ctx.multiply(Decimal(1) if p.polarity == "NMOS" else Decimal(-1), ctx.subtract(vd, vs)) < 0:
+        raise _NotDerived("the partials below take VDS >= 0 (drain and source swapped otherwise)")
     region, idm, gm_m, _gds, _gmb, _vth, vov = op
     zero4 = (Decimal(0),) * 4
-    if region == REGION_CUTOFF:
+    if region == REGION_CUTOFF and field_ in ("Kp", "Vto", "Lambda", "Gamma", "Phi"):
         return zero4
     s = Decimal(1) if p.polarity == "NMOS" else Decimal(-1)
     vds = ctx.multiply(s, ctx.subtract(vd, vs))
@@ -529,7 +560,7 @@ def _mos_partial(field_: str, vd, vg, vs, vb, p, ctx) -> tuple:
                                                     ctx.sqrt(p.Phi)))))
         d = ctx.minus(ctx.multiply(gm_m, dvth))
     else:
-        raise _Undefined(f"no dI/d{field_} for MOSFET")
+        raise _NotDerived(f"no dI/d{field_} for MOSFET")
     dd = ctx.multiply(s, d)
     return (dd, Decimal(0), ctx.minus(dd), Decimal(0))
 
@@ -538,11 +569,13 @@ def _jfet_partial(field_: str, vd, vg, vs, p, ctx) -> tuple:
     if p.B is not None or p.Is is not None:
         # partials below are the square law's channel only; with the Sydney B/Pb or
         # the gate junctions (Is, N, Vt) they would be wrong or incomplete
-        raise _Undefined("JFET with B/Pb or gate junctions: sensitivity partials not derived")
+        raise _NotDerived("JFET with B/Pb or gate junctions: sensitivity partials not derived")
     s = Decimal(1) if p.polarity == "NCHAN" else Decimal(-1)
     vgs = ctx.multiply(s, ctx.subtract(vg, vs))
     vds = ctx.multiply(s, ctx.subtract(vd, vs))
     zero3 = (Decimal(0),) * 3
+    if vds < 0:
+        raise _NotDerived("the partials below take VDS >= 0 (drain and source swapped otherwise)")
     if vgs <= ctx.minus(p.Vp):
         return zero3
     a = ctx.add(Decimal(1), ctx.divide(vgs, p.Vp))
@@ -570,12 +603,85 @@ def _jfet_partial(field_: str, vd, vg, vs, p, ctx) -> tuple:
             dcore = ctx.multiply(ctx.multiply(Decimal(2), a), da)
         d = ctx.multiply(ctx.multiply(p.Idss, grow), dcore)
     else:
-        raise _Undefined(f"no dI/d{field_} for JFET")
+        raise _NotDerived(f"no dI/d{field_} for JFET")
     dd = ctx.multiply(s, d)
     return (dd, Decimal(0), ctx.minus(dd))
 
 
-def _device_terminals(comp, state: NewtonState):
+_EXTRACT = {"Q": lambda c: extract_bjt_params(c, allow_rbb=True), "M": extract_mosfet_params, "J": extract_jfet_params}
+_CURRENTS = {"Q": bjt_terminal_currents, "M": mos_terminal_currents, "J": jfet_terminal_currents}
+#: relative step of the quotients: with 60 digits, truncation ~1e-30 and rounding ~1e-40
+_STEP = Decimal("1e-15")
+_SERIES = ("Rb", "Rbm", "Irb", "Rc", "Re", "Rd", "Rs")      # live in a separate resistor, not in the device law
+
+
+def _model_partial(comp, field_: str, vv: tuple, ctx) -> tuple:
+    """``dI/dp`` at fixed terminal voltages, from the certified device law itself.
+
+    For what the analytic tables do not cover (2026-12-26): Gummel-Poon BJT, Level 2 and
+    EKV MOSFET, JFET with gate junctions or B/Pb, and drain-source swapped operation. The
+    component's own parameter is moved by ``p*(1 +- 1e-15)`` and re-extracted, so whatever
+    is derived from it (Kp from Tox, U0...) moves too; at working precision the central
+    quotient is good to about 30 digits away from a region boundary.
+    """
+    t = comp.type.upper()
+    q = comp.parameters.get(field_)
+    if field_ in _SERIES or not isinstance(q, Quantity):
+        raise _Undefined(f"no dI/d{field_} for {comp.ref}")
+
+    def at(value):
+        moved = Component(ref=comp.ref, type=comp.type, value=comp.value, pins=dict(comp.pins),
+                          parameters={**comp.parameters, field_: Quantity(value, q.unit)}, metadata=dict(comp.metadata))
+        return moved.parameters[field_].to_base(), _CURRENTS[t](*vv, _EXTRACT[t](moved), ctx)
+
+    with localcontext(Context(prec=60)):
+        if q.value == 0:
+            (p1, up), (p0, dn) = at(_STEP), at(q.value)
+        else:
+            (p1, up), (p0, dn) = at(q.value * (1 + _STEP)), at(q.value * (1 - _STEP))
+        out = tuple(ctx.divide(ctx.subtract(a, b), ctx.subtract(p1, p0)) for a, b in zip(up, dn, strict=True))
+    if not all(v.is_finite() for v in out):
+        raise _Undefined("device currents non-finite")
+    return out
+
+
+def _device_jacobian(t: str, vv: tuple, p, ctx):
+    """``dI/dV`` of a Q/M/J. Level 2 takes it from its own currents: the certified Jacobian
+    copies ngspice's approximate gm, gds and gmb, which serve Newton but not a derivative."""
+    if t != "M" or p.model != "L2":
+        return {"Q": bjt_jacobian, "M": mos_jacobian, "J": jfet_jacobian}[t](*vv, p, ctx)
+    cols = []
+    for k in range(len(vv)):
+        up, dn = (mos_terminal_currents(*(ctx.add(v, h) if i == k else v for i, v in enumerate(vv)), p, ctx)
+                  for h in (_STEP, ctx.minus(_STEP)))
+        cols.append([ctx.divide(ctx.subtract(a, b), ctx.multiply(Decimal(2), _STEP)) for a, b in zip(up, dn, strict=True)])
+    rows = tuple(zip(*cols, strict=True))
+    return rows if all(v.is_finite() for r in rows for v in r) else None
+
+
+def _exact_jacobian(state: NewtonState, ctx):
+    """The certified Jacobian, with the Level 2 stamps replaced (see :func:`_device_jacobian`)."""
+    jac = state.system.jacobian(state.x)
+    if jac is None:
+        return None
+    jac = [list(r) for r in jac]
+    for u, p in state.system.mos_models.items():
+        if p.model != "L2":
+            continue
+        comp = _by_ref(state.problem.circuit, u)
+        nodes = [state.problem.node_index.get(comp.pins[k]) for k in _LEGS["M"]]
+        vv = tuple(Decimal(0) if i is None else state.x[i] for i in nodes)
+        own, used = _device_jacobian("M", vv, p, ctx), mos_jacobian(*vv, p, ctx)
+        if own is None or used is None:
+            return None
+        for a, i in enumerate(nodes):
+            for b, j in enumerate(nodes):
+                if i is not None and j is not None:
+                    jac[i][j] = ctx.add(jac[i][j], ctx.subtract(own[a][b], used[a][b]))
+    return jac
+
+
+def _device_terminals(comp, state: NewtonState, quotients: list | None = None):
     """``(node indices, partial-fn(field) -> per-terminal dI)`` for D/Q/M/J."""
     ctx = make_context()
     sysm = state.system
@@ -584,6 +690,16 @@ def _device_terminals(comp, state: NewtonState):
     def v(net):
         idx = state.problem.node_index.get(net)
         return Decimal(0) if idx is None else state.x[idx]
+
+    def known(table, vv, p):
+        def fn(f):
+            try:
+                return table(f, *vv, p, ctx)
+            except _NotDerived:
+                if quotients is not None:
+                    quotients.append(f"{comp.ref}.{f}")
+                return _model_partial(comp, f, vv, ctx)
+        return fn
 
     ni = state.problem.node_index.get
     t = comp.type.upper()
@@ -600,16 +716,16 @@ def _device_terminals(comp, state: NewtonState):
         p = sysm.bjt_models[u]
         nodes = tuple(ni(comp.pins[k]) for k in ("C", "B", "E"))
         vv = tuple(v(comp.pins[k]) for k in ("C", "B", "E"))
-        return nodes, lambda f: _bjt_partial(f, *vv, p, ctx)
+        return nodes, known(_bjt_partial, vv, p)
     if t == "M":
         p = sysm.mos_models[u]
         nodes = tuple(ni(comp.pins[k]) for k in ("D", "G", "S", "B"))
         vv = tuple(v(comp.pins[k]) for k in ("D", "G", "S", "B"))
-        return nodes, lambda f: _mos_partial(f, *vv, p, ctx)
+        return nodes, known(_mos_partial, vv, p)
     p = sysm.jfet_models[u]
     nodes = tuple(ni(comp.pins[k]) for k in ("D", "G", "S"))
     vv = tuple(v(comp.pins[k]) for k in ("D", "G", "S"))
-    return nodes, lambda f: _jfet_partial(f, *vv, p, ctx)
+    return nodes, known(_jfet_partial, vv, p)
 
 
 # ---------------------------------------------------------------------------
@@ -680,8 +796,7 @@ def _obs_grad(spec: ObservableSpec, state: NewtonState):
         term = 0
     else:
         vv = tuple(vnet(c.pins[k]) for k in _LEGS[t])
-        jac = {"Q": bjt_jacobian, "M": mos_jacobian,
-               "J": jfet_jacobian}[t](*vv, sysm_model(sysm, t, u), ctx)
+        jac = _device_jacobian(t, vv, sysm_model(sysm, t, u), ctx)
         if jac is None:
             raise _Undefined("device Jacobian non-finite")
         term = _LEGS[t].index(leg)
@@ -834,7 +949,7 @@ def solve_dc_sensitivity(circuit: Circuit, config: SensitivityConfig,
     pb = state.problem
     n = pb.size
     x = state.x
-    jac = state.system.jacobian(x)
+    jac = _exact_jacobian(state, ctx)
     if jac is None:
         return _sens_fail(SensitivityStatus.UNSUPPORTED,
                           "Jacobian non-finite at the converged point",
@@ -854,6 +969,7 @@ def solve_dc_sensitivity(circuit: Circuit, config: SensitivityConfig,
                                     tuple(tuple(r) for r in jac))
     state_out: dict = {}
     dx_of: dict = {}
+    quotients: list = []
     try:
         for a in params:
             rp = resolve_param(circuit, a)
@@ -865,7 +981,7 @@ def solve_dc_sensitivity(circuit: Circuit, config: SensitivityConfig,
                 dF[i] = ctx.subtract(dF[i], v.re)
             comp = rp.component
             if comp.type.upper() in ("D", "Q", "M", "J"):
-                nodes, fn = _device_terminals(_by_ref(dc, comp.ref), state)
+                nodes, fn = _device_terminals(_by_ref(dc, comp.ref), state, quotients)
                 part = fn(a.field)
                 for node_i, dI in zip(nodes, part):
                     if node_i is not None:
@@ -920,6 +1036,7 @@ def solve_dc_sensitivity(circuit: Circuit, config: SensitivityConfig,
                 "solver_digest"),
             "n_linear_solves": len(params),
             "algorithm": "J dx/dp = -dF/dp (analytic dF/dp, HP linsolve)",
+            **({"device_law_quotients": quotients} if quotients else {}),
             "finite_differences_in_production": False}
     nominal = {a.key: resolve_param(circuit, a).nominal for a in params}
     body = _plain({"prov": prov, "state": state_out, "obs": obs_out,

@@ -130,7 +130,7 @@ def test_own_documents(core):
     rid = core.authoring.create_from_template(core.authoring.template_names()[0])
     core.authoring_store.touch(rid)
     (work,) = H.latest(core, [], TODAY)
-    assert (work.kind, work.key) == ("document", "learn/documents") and work.title
+    assert (work.kind, work.key) == ("document", f"do:learn/documents|{rid}") and work.title
 
 
 def test_opened_projects_are_bounded_and_survive_damage(core):

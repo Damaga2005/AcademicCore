@@ -189,6 +189,7 @@ Column {
             AcButton { objectName: "logicPhotoToStates"; visible: root.v.kind === "diagrama_estados" && root.v.draws; kind: "primary"; text: "Estudiarla en Estados"; onClicked: logicphoto.toStates() }
             AcButton { objectName: "logicPhotoToDraw"; visible: root.v.draws; kind: root.v.table || root.v.kind === "diagrama_estados" ? "normal" : "primary"; text: "Abrir en el logigrama"; onClicked: logicphoto.toDraw() }
             AcButton { objectName: "logicPhotoToWaves"; visible: root.v.waves; kind: "primary"; text: "Abrir en Cronogramas"; onClicked: logicphoto.toWaves() }
+            NoteButton { source: "logicphoto" }
         }
         Column {
             visible: root.v.compares

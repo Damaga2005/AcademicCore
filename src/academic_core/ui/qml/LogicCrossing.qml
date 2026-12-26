@@ -47,6 +47,7 @@ Column {
         readonly property real inside: width - 2 * Theme.card_x
         Head { width: film.inside; text: "Lo que ve cada uno" }
         AcText { objectName: "crossSaid"; width: film.inside; wrapMode: Text.WordWrap; font.pixelSize: 14; color: root.v.good ? Theme.success_ink : Theme.warning_ink; text: root.v.said ?? "" }
+        NoteButton { visible: root.v.ready && root.a.wrong === ""; source: "logiccross" }
         WaveItem {
             objectName: "crossWaves"
             visible: (plot?.rows?.length ?? 0) > 0

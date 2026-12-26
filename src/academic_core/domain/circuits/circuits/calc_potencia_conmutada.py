@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calc_dispositivos import _entero, _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
 from academic_core.domain.circuits.circuits.etapas import _cerca
@@ -229,7 +229,7 @@ def calc_armonico_pulsos(a: str, d: str, n: str = "1"):
     """Amplitud de pico (y rms) del armónico ``n`` de un tren de pulsos de amplitud ``a`` y ciclo ``d``."""
     calc = CALC["CI-CALC-armonico-pulsos"]
     A, Dd = _num(a, "A"), _num(d, "D")
-    k = int(_num(n, "n"))
+    k = _entero(n, "n")
     if not (0 <= Dd <= 1) or k < 1:
         raise EntradaInvalida("0 ≤ D ≤ 1 y n ≥ 1 entero")
     tr = Traza()
@@ -265,7 +265,7 @@ def calc_buck_entrada_armonico(v1_min: str, v1_max: str, v2: str, po_min: str, p
     a, b = _q(v1_min, "V", "V1_min"), _q(v1_max, "V", "V1_max")
     V2 = _q(v2, "V", "V2")
     pa, pb = _q(po_min, "W", "Po_min"), _q(po_max, "W", "Po_max")
-    k = int(_num(n, "n"))
+    k = _entero(n, "n")
     if not (0 < V2 <= a <= b) or not (0 < pa <= pb) or k < 1:
         raise EntradaInvalida("0 < V₂ ≤ V₁_min ≤ V₁_max, 0 < P_o,min ≤ P_o,max y n ≥ 1")
     tr = Traza()

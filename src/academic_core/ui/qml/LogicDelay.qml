@@ -45,5 +45,6 @@ AcCard {
         Words { visible: root.v.rows.length > 0; font.pixelSize: 12; text: "Pulsa una salida para marcar su camino más largo en el dibujo." }
         Repeater { model: root.v.notes; Words { required property string modelData; objectName: "delayNote"; color: Theme.ink; text: modelData } }
         Repeater { model: root.v.steps; MonoText { required property string modelData; objectName: "delayStep"; width: root.inside; wrapMode: Text.WordWrap; font.pixelSize: 13; text: modelData } }
+        NoteButton { visible: root.v.rows.length > 0; source: "logicdelay" }
     }
 }

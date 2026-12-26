@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import stat
 import tempfile
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
@@ -91,8 +92,20 @@ class BackupService:
 
     # -- F4.1 portable archive ---------------------------------------------
     def export_zip(self, dest: str | Path, cas_root: str | Path | None = None) -> ArchiveReport:
+        """Written aside and verified before it takes its name: a copy cut half-way
+        (time limit, full disk) never replaces a good one."""
         dest = Path(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_name(dest.name + ".part")
+        try:
+            report = self._write_zip(part, cas_root)
+            self.verify_zip(part)
+            os.replace(part, dest)
+        finally:
+            part.unlink(missing_ok=True)
+        return replace(report, path=str(dest))
+
+    def _write_zip(self, dest: Path, cas_root: str | Path | None) -> ArchiveReport:
         with tempfile.TemporaryDirectory() as tmp:
             snap = Path(tmp) / "academic.db"
             online_backup(self.db_path, snap)
@@ -105,11 +118,19 @@ class BackupService:
                         blobs.append((f"cas/{p.relative_to(root).as_posix()}", p))
             manifest = {"schema": ARCHIVE_SCHEMA, "db": "academic.db", "db_sha256": db_sha,
                         "blobs": {name: p.name for name, p in blobs}}
-            with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-                zf.writestr("manifest.json", json.dumps(manifest, sort_keys=True, indent=2))
-                zf.write(snap, "academic.db")
-                for name, p in blobs:
-                    zf.write(p, name)
+            files = [("academic.db", snap), *blobs]
+            plain: set[str] = set()                     # stored as they are
+            while True:
+                with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                    zf.writestr("manifest.json", json.dumps(manifest, sort_keys=True, indent=2))
+                    for name, p in files:
+                        zf.write(p, name, zipfile.ZIP_STORED if name in plain else None)
+                    # A very repetitive file (a CSV of zeros) compresses beyond MAX_RATIO and
+                    # verify_zip would take our own archive for a zip bomb.
+                    tight = {i.filename for i in zf.infolist() if i.compress_size and i.file_size / i.compress_size > MAX_RATIO}
+                if not tight:
+                    break
+                plain |= tight
         return ArchiveReport(str(dest), _sha256(dest), 2 + len(blobs), db_sha, len(blobs))
 
     @staticmethod

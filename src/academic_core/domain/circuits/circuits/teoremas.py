@@ -30,7 +30,7 @@ registra(Calculadora(
     ID_CALC, "metodos", "Teoremas aplicables a un circuito",
     (("circuito", "txt"), ("regimen", "txt")),
     ("perfil", "aplican", "condicionales", "no_aplican"),
-    "perfil de §4.2 y tabla de métodos de §4.4",
+    "cada método con su motivo y con lo que lo invalida",
     "circuitos de CI-1", "superposición comprobada con el MNA de producción", "CCE"))
 
 _ELEMENTOS = {

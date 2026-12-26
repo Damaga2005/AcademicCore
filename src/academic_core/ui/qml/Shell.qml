@@ -163,32 +163,40 @@ Rectangle {
                 spacing: 6
                 AcButton { objectName: "back"; text: "‹"; kind: "ghost"; small: true; enabled: nav.canBack; Accessible.name: "Atrás"; onClicked: nav.back() }
                 AcButton { objectName: "forward"; text: "›"; kind: "ghost"; small: true; enabled: nav.canForward; Accessible.name: "Adelante"; onClicked: nav.forward() }
-                Repeater {
-                    model: nav.crumbs
-                    Row {
-                        id: crumb
-                        required property var modelData
-                        required property int index
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
-                        AcText { visible: crumb.index > 0; text: "/"; color: Theme.tertiary; font.pixelSize: 13 }
-                        AbstractButton {
-                            id: link
-                            text: crumb.modelData.text
-                            enabled: crumb.modelData.id !== ""
-                            onClicked: nav.go(crumb.modelData.id)
-                            Keys.onReturnPressed: clicked()
-                            contentItem: AcText {
-                                text: link.text
-                                color: Theme.tertiary
-                                font.pixelSize: 13
-                                font.underline: link.visualFocus || (link.enabled && link.hovered)
+                Row {   // enteras o nada: a medias quedaban debajo del buscador, y el título de la pantalla ya dice dónde se está
+                    objectName: "crumbs"
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+                    opacity: x + implicitWidth + 12 <= tools.x ? 1 : 0
+                    enabled: opacity > 0
+                    Repeater {
+                        model: nav.crumbs
+                        Row {
+                            id: crumb
+                            required property var modelData
+                            required property int index
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+                            AcText { visible: crumb.index > 0; text: "/"; color: Theme.tertiary; font.pixelSize: 13 }
+                            AbstractButton {
+                                id: link
+                                text: crumb.modelData.text
+                                enabled: crumb.modelData.id !== ""
+                                onClicked: nav.go(crumb.modelData.id)
+                                Keys.onReturnPressed: clicked()
+                                contentItem: AcText {
+                                    text: link.text
+                                    color: Theme.tertiary
+                                    font.pixelSize: 13
+                                    font.underline: link.visualFocus || (link.enabled && link.hovered)
+                                }
                             }
                         }
                     }
                 }
             }
             Row {
+                id: tools
                 anchors.right: parent.right
                 spacing: 10
                 AcButton {
@@ -231,11 +239,11 @@ Rectangle {
                 AcText { id: name; text: nav.title; font.pixelSize: 26; font.weight: Font.DemiBold }
             }
             // pantallas ya pasadas a QML, por ruta; las demás solo tienen título
-            readonly property string screen: ({"home": "Home.qml", "engineering/aerospace": "Aero.qml", "labs": "Labs.qml", "learn/subjects": "Subjects.qml", "calendar": "Calendar.qml", "projects": "Projects.qml", "reports": "Reports.qml", "errors": "Errors.qml", "learn/library": "Library.qml", "settings": "Settings.qml", "engineering/circuits": "Bench.qml", "engineering/analysis": "Sim.qml", "engineering/transform": "Turn.qml", "engineering/lab": "Lab.qml", "engineering/devices": "Devices.qml", "engineering/analog": "Analog.qml", "engineering/control": "Control.qml", "engineering/measurement": "Measurement.qml", "engineering/rf": "Rf.qml", "engineering/power": "Power.qml", "engineering/calculators": "Calculators.qml", "engineering/signals": "Signals.qml", "engineering/fourier": "Fourier.qml", "engineering/convolution": "Convolution.qml", "engineering/multiplex": "Multiplex.qml", "engineering/dft": "Dft.qml", "engineering/listen": "Listen.qml", "engineering/filter-design": "FilterDesign.qml", "engineering/comms": "Comms.qml", "engineering/samples": "Samples.qml", "learn/math": "Maths.qml", "learn/physics": "Physics.qml", "engineering/digital-logic": "Logic.qml",
+            readonly property string screen: ({"home": "Home.qml", "engineering/aerospace": "Aero.qml", "labs": "Labs.qml", "learn/subjects": "Subjects.qml", "calendar": "Calendar.qml", "projects": "Projects.qml", "reports": "Reports.qml", "errors": "Errors.qml", "learn/library": "Library.qml", "learn/documents": "Documents.qml", "settings": "Settings.qml", "engineering/circuits": "Bench.qml", "engineering/analysis": "Sim.qml", "engineering/transform": "Turn.qml", "engineering/lab": "Lab.qml", "engineering/devices": "Devices.qml", "engineering/analog": "Analog.qml", "engineering/control": "Control.qml", "engineering/measurement": "Measurement.qml", "engineering/rf": "Rf.qml", "engineering/power": "Power.qml", "engineering/calculators": "Calculators.qml", "engineering/signals": "Signals.qml", "engineering/fourier": "Fourier.qml", "engineering/convolution": "Convolution.qml", "engineering/multiplex": "Multiplex.qml", "engineering/dft": "Dft.qml", "engineering/listen": "Listen.qml", "engineering/filter-design": "FilterDesign.qml", "engineering/comms": "Comms.qml", "engineering/samples": "Samples.qml", "engineering/signals-drill": "SignalsDrill.qml", "learn/math": "Maths.qml", "learn/physics": "Physics.qml", "engineering/digital-logic": "Logic.qml",
                                               "practice/exercises": "Exercises.qml", "practice/exercise": "ExerciseSolve.qml", "practice/sessions": "Mocks.qml", "practice/plan": "DailyPlan.qml", "learn/mastery": "Mastery.qml"})[nav.current]
                                               ?? (nav.current.startsWith("learn/subject/") ? "Subject.qml" : nav.current.startsWith("projects/") ? "Project.qml" : nav.current.startsWith("library/") ? "Library.qml" : "")
             // estas llevan el título y sus botones dentro, y se desplazan hasta el borde
-            readonly property bool ownHeading: screen.startsWith("Subject") || screen.startsWith("Project") || ["Calendar.qml", "Reports.qml", "Errors.qml", "Library.qml", "Home.qml", "Settings.qml", "Bench.qml", "Sim.qml", "Turn.qml", "Lab.qml", "Devices.qml", "Analog.qml", "Control.qml", "Measurement.qml", "Rf.qml", "Power.qml", "Calculators.qml", "Signals.qml", "Fourier.qml", "Convolution.qml", "Multiplex.qml", "Dft.qml", "Listen.qml", "FilterDesign.qml", "Comms.qml", "Samples.qml", "Maths.qml", "Physics.qml", "Logic.qml"].includes(screen)
+            readonly property bool ownHeading: screen.startsWith("Subject") || screen.startsWith("Project") || ["Calendar.qml", "Reports.qml", "Errors.qml", "Library.qml", "Documents.qml", "Home.qml", "Settings.qml", "Bench.qml", "Sim.qml", "Turn.qml", "Lab.qml", "Devices.qml", "Analog.qml", "Control.qml", "Measurement.qml", "Rf.qml", "Power.qml", "Calculators.qml", "Signals.qml", "Fourier.qml", "Convolution.qml", "Multiplex.qml", "Dft.qml", "Listen.qml", "FilterDesign.qml", "Comms.qml", "Samples.qml", "SignalsDrill.qml", "Maths.qml", "Physics.qml", "Logic.qml"].includes(screen)
                                                 || nav.current.startsWith("practice/") || nav.current === "learn/mastery"
             readonly property bool bleeds: ownHeading || nav.current === "labs"
             AcText {

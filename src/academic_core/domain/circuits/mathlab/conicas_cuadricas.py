@@ -119,7 +119,8 @@ def clasificar_conica(
             tipo = "parabola"
             ecuacion_red = "Y^2 = 2*p*X con p^2 = -I₃ / I₁^3"
         else:
-            tipo = "rectas_paralelas"
+            K3 = I1 * F - (D * D + E * E)                   # decide si son dos, una doble o ninguna
+            tipo = "rectas_paralelas" if K3 < 0 else "recta_doble" if K3 == 0 else "vacia"
             ecuacion_red = "rectas paralelas o coincidentes"
 
     return ConicaResultado(
@@ -151,6 +152,14 @@ class CuadricaResultado:
     direcciones_principales: list[list[Fraction]]
     ecuacion_reducida: str
     sello: str = "verificado"
+
+
+def _degenerada(A44, G, H, I, J) -> str:
+    from academic_core.domain.circuits.mathlab import cuadricas_por_ecuacion
+
+    que = cuadricas_por_ecuacion.tipo(A44, [2 * G, 2 * H, 2 * I], J)
+    return {"cilindro elíptico": "cilindro_eliptico", "cilindro hiperbólico": "cilindro_hiperbolico", "una recta": "recta", "dos planos que se cortan": "planos_secantes",
+            "dos planos paralelos": "planos_paralelos", "un plano doble": "plano_doble", "no tiene ningún punto real": "vacia"}[que]
 
 
 def clasificar_cuadrica(
@@ -337,10 +346,7 @@ def clasificar_cuadrica(
                 tipo = "paraboloide_hiperbolico"
             ecuacion_red = f"{texto_autovalor(l1)}*X^2 + {texto_autovalor(l2)}*Y^2 + 2*p*Z = 0 con p² = -I₄ / I₂"
         else:
-            if I2 > 0:
-                tipo = "cilindro_eliptico"
-            else:
-                tipo = "cilindro_hiperbolico"
+            tipo = _degenerada(A44, G, H, I, J)
             ecuacion_red = f"{texto_autovalor(l1)}*X^2 + {texto_autovalor(l2)}*Y^2 + C' = 0"
     else:
         centro = None
@@ -352,7 +358,7 @@ def clasificar_cuadrica(
             tipo = "cilindro_parabolico"
             ecuacion_red = f"{texto_autovalor(l1)}*X^2 + 2*p*Y = 0"
         elif r_M == 2 or r_M == 1:
-            tipo = "planos_paralelos"
+            tipo = _degenerada(A44, G, H, I, J)
             ecuacion_red = f"{texto_autovalor(l1)}*X^2 + C' = 0"
         else:
             tipo = "degenerada"

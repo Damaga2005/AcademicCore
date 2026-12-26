@@ -52,5 +52,8 @@ Column {
             }
         }
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.tertiary; text: "Para mejorar el resultado, compra más precisa la primera de la lista." }
+        SimPick { key: "versus"; visible: !!root.d.cloud; label: "cada muestra, según"; field: 80; rows: (root.d.cloud?.choices ?? []).map(c => ({"id": c, "text": c})); current: root.d.cloud?.ref ?? ""; onPicked: id => sim.set("versus", id) }
+        AcPlot { objectName: "simPlot"; visible: !!root.d.cloud && !!sim.figure; width: parent.width; height: 300; figure: sim.figure }
+        AcText { objectName: "cloudText"; visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: root.d.cloud?.text ?? "" }
     }
 }

@@ -82,11 +82,18 @@ class Bridge(QObject):
 
     def run(self, done, fn, *args, **kwargs) -> bool:
         """`fn` en otro hilo y `done(resultado)` en el de la interfaz; False si está ocupado."""
+        return self._launch(plazo.MAX_OPERACION_S, done, fn, *args, **kwargs)
+
+    def run_long(self, done, fn, *args, **kwargs) -> bool:
+        """Sin el tope de 60 s: lo que depende de cuántos datos hay, como una copia de seguridad."""
+        return self._launch(None, done, fn, *args, **kwargs)
+
+    def _launch(self, limit, done, fn, *args, **kwargs) -> bool:
         if self.busy:
             return False
         self._stopper, self._done = plazo.Detenedor(), done
         self.clearError()
-        worker = ServiceWorker(fn, *args, **kwargs).limita(plazo.MAX_OPERACION_S, self._stopper)
+        worker = ServiceWorker(fn, *args, **kwargs).limita(limit, self._stopper)
         # métodos de un QObject: la señal cruza de hilo en cola y se atiende aquí
         worker.signals.finished.connect(self._finished)
         worker.signals.failed.connect(self._failed)

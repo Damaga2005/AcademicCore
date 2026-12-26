@@ -301,3 +301,29 @@ def test_el_resolutor_no_declara_espurias_sin_motivo():
     """A spurious solution would be reported by name; none of these should be."""
     for ecuacion in SOLUBLES:
         assert ecuaciones_casos.resolver(ecuacion).espurias == (), ecuacion
+
+
+@pytest.mark.parametrize("texto,coefs,esperado", [
+    ("x^2-2000000*x+3=0", (1, -2000000, 3), 2), ("x^2-1000000007*x+3=0", (1, -1000000007, 3), 2), ("3*x^2+5000001*x-2=0", (3, 5000001, -2), 2),
+    ("x^3-1000003*x^2+7*x-1000000007=0", (1, -1000003, 7, -1000000007), 1), ("x^4-3000000*x^2+1=0", (1, 0, -3000000, 0, 1), 4)])
+def test_numeros_grandes_ni_se_rechazan_ni_se_cuelgan(texto, coefs, esperado):
+    """Se restaban números casi iguales, o √r se simplificaba tanteando sin fin. Cada solución, con 60 cifras, cambia el signo del polinomio."""
+    import time
+    from decimal import Decimal, localcontext
+
+    from academic_core.domain.circuits.mathlab import ecuacion_general as EG
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    antes = time.perf_counter()
+    sols = EG.resolver(mx.parse(texto.removesuffix("=0")), "x").soluciones
+    assert len(sols) == esperado and all(s.exacta is not None for s in sols) and time.perf_counter() - antes < 30
+    with localcontext() as ctx:
+        ctx.prec = 60
+
+        def p(x):
+            v = Decimal(0)
+            for c in coefs:
+                v = v * x + c
+            return v
+        for s in sols:
+            x = Decimal(s.valor)
+            assert p(x * (1 - Decimal("1e-13"))) * p(x * (1 + Decimal("1e-13"))) < 0, (texto, s.valor)

@@ -74,5 +74,17 @@ AcCard {
             }
         }
     }
+    Column {
+        visible: (root.c.pieces ?? []).length > 0
+        width: parent.width
+        spacing: 8
+        Repeater { model: root.c.numbers ?? []; SimInput { required property var modelData; label: modelData.name; unit: modelData.unit; key: modelData.id; value: root.a[modelData.id] ?? ""; onCommitted: text => turn.set(key, text) } }
+        Hint { visible: text !== ""; text: root.c.beta ?? "" }
+        AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: "Supón tú el estado y mira si se cumple" }
+        Repeater {
+            model: root.c.pieces ?? []
+            SimPick { required property var modelData; label: modelData.ref; key: "states:" + modelData.ref; field: 190; rows: modelData.rows; current: root.a.chosen?.[modelData.ref] ?? ""; onPicked: id => turn.set(key, id) }
+        }
+    }
     AcButton { objectName: "turnUsual"; visible: turn.view.touched; small: true; text: "Valores propuestos"; onClicked: turn.usual() }
 }

@@ -2,12 +2,13 @@
 """Los segundos caminos de los modos secundarios: se aplican a algún ejemplo, coinciden y notan un error del 1 %."""
 
 import copy
+import math
 
 import pytest
 
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
 from academic_core.domain.circuits.physics import segundo_camino as S
-from academic_core.domain.circuits.physics.calculadoras import calcular
+from academic_core.domain.circuits.physics.calculadoras import OPERACIONES, calcular
 from academic_core.domain.circuits.physics.unidades_declaradas import completar
 from academic_core.domain.circuits.physics.variantes import casos, datos
 
@@ -68,3 +69,49 @@ def test_seidel_con_datos_que_pierden_precision_ni_verifica_ni_acusa():
     t = s.traza()
     t["sumas"][0] *= 1.5
     assert s.veredicto(t, 0.0, s.cuadra(t, 0.0)) == DISCREPANT
+
+
+#: Los ejemplos que salen de la fórmula sin que nada los compruebe por otro camino, y por qué. Uno nuevo que
+#: aparezca aquí sin apuntarlo es una comprobación perdida; uno que sobre, una ganada.
+SIN_COMPROBAR = {
+    ("gas_ideal_estado", "presion"): "p·V = n·R·T: una sola ecuación",
+    ("gas_ideal_estado", "volumen"): "p·V = n·R·T: una sola ecuación",
+    ("gas_ideal_estado", "temperatura"): "p·V = n·R·T: una sola ecuación",
+    ("entropia_boltzmann", "microestados"): "definición: S = k·ln Ω",
+    ("ciclos_termicos_avanzados", "rankine"): "restas de entalpías dadas",
+    ("aleta_e_intercambiador_cruzado", "ntu_cruzado"): "fórmula ajustada; al lado va la serie exacta",
+    ("perdida_carga_darcy", "turbulento"): "definición de Darcy con f dado",
+    ("singularidades_campos_electrostaticos", "esfera"): "dentro de la esfera el campo es cero",
+    ("moment_dipolar_magnetic_i_efecte_hall", "efecte_hall"): "I·B/(q·n·t): una sola ecuación",
+    ("magnetisme_materia_susceptibilitat_curie", "superconductor_meissner"): "χ = −1 por definición",
+    ("transitori_circuit_rl_i_superconductivitat", "fluxo_superconductor"): "cuanto de flujo h/2e: una constante",
+    ("antena_dipol_radiacio_i_espectre", "patro_angular_dipol"): "sen²θ/r² a partir del máximo dado",
+    ("instrumentos_opticos_aumentos", "lupa"): "depende del convenio del aumento",
+    ("actividad_optica", ""): "definición: α = [α]·l·c",
+    ("calculadora_fisica_nuclear_i_particules", "reaccion_nuclear"): "suma de masas dadas",
+    ("contacto_metal_semiconductor", "p"): "resta de energías dadas",
+    ("degeneracion_sistema_cuantico", "hidrogenoide_con_espin"): "cuenta exacta de estados",
+    ("degeneracion_sistema_cuantico", "oscilador_3d_isotropo"): "cuenta exacta de estados",
+    ("degeneracion_sistema_cuantico", "rotor_rigido"): "cuenta exacta de estados",
+    ("degeneracion_sistema_cuantico", "caja_3d_cubica"): "cuenta exacta de estados",
+    ("secciones_eficaces_235u_evaluadas", ""): "valor leído de una tabla",
+    ("calculadora_medis_amb_perdues_general", "muro_estratificado_d"): "una sola pasada, como los problemas oficiales; al lado va con rebotes",
+}
+
+
+def test_los_que_no_se_comprueban_estan_apuntados():
+    vistos = set()
+    for op in OPERACIONES:
+        for caso in [v for v, _ in casos(op)] or [""]:
+            if calcular({"operacion": op, "entrada": datos(op, caso)}).sello.verdict != VERIFIED:
+                vistos.add((op, caso))
+    assert vistos == set(SIN_COMPROBAR)
+
+
+@pytest.mark.parametrize("perfil, media", [("sech", lambda u: 1 / math.cosh(u)), ("sech2", lambda u: 1 / math.cosh(u) ** 2)])
+def test_la_anchura_de_un_pulso_sech_es_la_exacta(perfil, media):
+    """Antes, 2,62 y 1,76 redondeados: la potencia de pico salía un 0,5 % y un 0,2 % fuera."""
+    v = calcular({"operacion": "ona_pulsada_parametres_i_fwhm", "entrada": datos("ona_pulsada_parametres_i_fwhm", "gaussia") | {"perfil": perfil}}).valores
+    assert media(v["T_fwhm_s"] / 2 / v["T0_s"]) == pytest.approx(0.5, rel=1e-12)
+    area = sum(media(-40 + 80 * (i + 0.5) / 20000) for i in range(20000)) * 80 / 20000
+    assert v["energia_pols_J"] == pytest.approx(v["potencia_pic_W"] * v["T0_s"] * area, rel=1e-9)

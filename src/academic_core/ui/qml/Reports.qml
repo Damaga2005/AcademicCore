@@ -41,7 +41,7 @@ Item {
                 AcButton { id: pdf; objectName: "savePdf"; visible: report.kind === 0; text: "Guardar PDF"; kind: "primary"; onClicked: report.savePdf() }
             }
         }
-        AcSegmented { objectName: "kinds"; visible: report.ready; model: root.width < 520 ? ["Informe", "Paso a paso", "Netlist y materiales"] : ["Informe de práctica", "Paso a paso", "Netlist y materiales"]; controlled: true; small: root.width < 520; currentIndex: report.kind; onPicked: index => report.setKind(index) }
+        AcSegmented { objectName: "kinds"; room: root.width; visible: report.ready; model: root.width < 520 ? ["Informe", "Paso a paso", "Netlist y materiales"] : ["Informe de práctica", "Paso a paso", "Netlist y materiales"]; controlled: true; small: root.width < 520; currentIndex: report.kind; onPicked: index => report.setKind(index) }
     }
 
     Column {

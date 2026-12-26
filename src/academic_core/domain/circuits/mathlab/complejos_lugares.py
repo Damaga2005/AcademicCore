@@ -9,6 +9,7 @@ Incluye: Definiciones públicas: LugarGeometricoResultado, resolver_lugar_geomet
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any
@@ -56,16 +57,20 @@ def _parsear_modulo_z(s: str) -> tuple[Fraction, Fraction] | None:
         t = t[4:-1].strip()
     else:
         return None
+    t = t.replace(" ", "")
     if t == "z":
         return (Fraction(0), Fraction(0))
-    if t.startswith("z-") or t.startswith("z -"):
-        idx = t.find("-")
-        return _parsear_complejo_cadena(t[idx + 1:])
-    if t.startswith("z+") or t.startswith("z +"):
-        idx = t.find("+")
-        re, im = _parsear_complejo_cadena(t[idx + 1:])
-        return (-re, -im)
-    return None
+    if "|" in t or not t.startswith(("z-", "z+")):
+        return None
+    # «z − 1 − 2i» es z + (−1 − 2i): lo de detrás se lee entero, con sus signos, y se cambia de signo
+    resto = t[1:]
+    signo = 1
+    if resto[1:2] == "(" and resto.endswith(")") and resto.count("(") == 1:
+        signo, resto = (-1 if resto[0] == "-" else 1), resto[2:-1]
+    if re.fullmatch(r"(?:[+-]?(?:\d+(?:\.\d+)?)?\*?i|[+-]?\d+(?:\.\d+)?)+", resto) is None:
+        return None
+    x, y = _parsear_complejo_cadena(resto)
+    return (-signo * x, -signo * y)
 
 
 def resolver_lugar_geometrico(

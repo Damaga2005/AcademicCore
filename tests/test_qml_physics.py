@@ -20,6 +20,7 @@ from test_qml_subjects import _click, _overflowing, _page, core, screen  # noqa:
 from academic_core.application import physics_desk as P  # noqa: E402
 from academic_core.ui import qml_nav  # noqa: E402
 from academic_core.ui.qml_physics import PhysicsBridge, axis, scaled  # noqa: E402
+from academic_core.ui.qml_physics_correct import PhysicsCorrectBridge  # noqa: E402
 from academic_core.ui.qml_physics_play import PhysicsPlayBridge  # noqa: E402
 
 RANGE = "alcance_maximo_x_max_m"
@@ -196,6 +197,32 @@ def test_another_problem_forgets_the_play(pair):
     assert play.view["path"] == "cargas.0.q" and not play.view["error"]
 
 
+def test_correcting_by_hand(pair, qapp):
+    desk, _play = pair
+    fix = PhysicsCorrectBridge(desk.nav, desk)
+    fix.check()                                             # sin nada escrito no hace nada
+    assert not fix.busy and not fix.view["ready"]
+    fix.hint()
+    _wait(fix)
+    assert fix.view["hint"].startswith("Calcula ") and not fix.view["lines"]
+    fix.fill()
+    assert "Altura máxima = " in fix.text
+    fix.write("Altura máxima = 3 m")
+    fix.fill()
+    assert fix.text == "Altura máxima = 3 m"                # no pisa lo escrito
+    fix.check()
+    _wait(fix)
+    assert [x["kind"] for x in fix.view["lines"]] == ["bad"] and fix.view["verdict"]["text"] == "Mal"
+    again = PhysicsCorrectBridge(desk.nav, desk)            # se guarda con su problema
+    assert again.text == fix.text
+    desk.solve()                                            # mismos datos u otros: lo escrito sigue, la corrección no
+    _wait(desk)
+    assert fix.text == "Altura máxima = 3 m" and not fix.view["ready"]
+    desk.choose("ciclo_carnot")
+    _wait(desk)
+    assert fix.text == ""
+
+
 # ---------------------------------------------------------------- la pantalla
 
 def test_from_the_statement_to_the_report(opened):
@@ -207,6 +234,20 @@ def test_from_the_statement_to_the_report(opened):
     assert "lente" in physics.ask["name"].lower()
     _click(widget, _named(widget, "physCopy"))
     assert QGuiApplication.clipboard().text() == P.report(physics.found)
+
+
+def test_a_network_is_opened_in_circuits(opened):
+    widget, nav, physics = opened(h=1600)
+    physics.detect("Una resistencia de 4 Ω está en serie con el paralelo de 6 Ω y 12 Ω, todo conectado a 24 V. Halla la corriente total.")
+    _pause(100)
+    assert not _all(widget, "physGuess") and not _all(widget, "physMissed")
+    bench = widget.rootContext().contextProperty("bench")
+    _click(widget, _named(widget, "physToCircuits"))
+    for _ in range(100):                                    # el cálculo empieza al abrirse la pantalla
+        _pause(50)
+        if bench.answers:
+            break
+    assert nav.current == "engineering/circuits" and bench.answers[0]["text"].startswith("3 A")
 
 
 def test_enter_solves_and_keeps_the_field(opened):
@@ -230,6 +271,26 @@ def test_the_catalogue_opens_what_you_search(opened):
     QTest.keyClick(widget, Qt.Key_Return)
     _wait(physics)
     assert physics.view["place"] == "desk" and "carnot" in physics.ask["name"].lower()
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_correcting_on_screen(opened, width):
+    widget, _nav, _physics = opened(width, 1500)
+    fix = widget.rootContext().contextProperty("physfix")
+    card = _named(widget, "physCorrect")
+    card.setProperty("open", True)
+    _named(widget, "physWork").setProperty("text", "v0y = 20·sen(45) = 14,14 m/s\nAltura máxima = 14,14²/9,8 = 20,4 m\nno sé seguir")
+    assert _named(widget, "physCheck").property("enabled")
+    fix.check()
+    _wait(fix)
+    fix.hint()
+    _wait(fix)
+    fix.hint()
+    _wait(fix)
+    QTest.qWait(50)
+    assert [x["kind"] for x in fix.view["lines"]] == ["ok", "bad", "unread"]
+    assert _named(widget, "physTip").property("text").startswith("Calcula ")
+    assert _overflowing(_page(widget)) == []
 
 
 @pytest.mark.parametrize("width", [560, 1440])
@@ -263,7 +324,7 @@ def test_the_drawing_labels_are_all_readable(screen, width, theme):  # noqa: F81
     widget, _nav = screen("learn/physics", width, 1200, **theme)
     physics = widget.rootContext().contextProperty("physics")
     drawn = [(op, case) for op in OPS for case in [v for v, _t in P.casos(op)] or [""] if P.solve(op, datos(op, case), case).sketch]
-    assert len(drawn) == 211 and {op for op, _case in drawn} == set(OPS)
+    assert len(drawn) == 227 and {op for op, _case in drawn} == set(OPS)
     for op, case in drawn:
         physics.take(op, case, datos(op, case))
         _wait(physics)
@@ -314,3 +375,23 @@ def test_a_question_about_a_datum_shows_the_answer_and_where_it_comes_from(pair)
     assert notes["longitud_pendulo_L_m"] == "hallado" and notes["t_s"] == "del ejemplo"
     desk.detect("Un proyectil se lanza a 72 km/h con un ángulo de 30°")
     assert desk.guess["answer"] == ""
+
+
+def test_a_whole_exercise_is_solved_part_by_part(pair):
+    desk, _play = pair
+    desk.detect("Un coche que va a 90 km/h frena con una aceleración de 5 m/s². Calcule:\n a) La distancia que recorre hasta pararse.\n b) El tiempo que tarda en pararse.\n c) ¿De qué color es?")
+    g = desk.guess
+    assert [(p["label"], p["on"], p["done"]) for p in g["parts"]] == [("a", True, False), ("b", False, False), ("c", False, False)] and g["found"]
+    desk.accept()
+    _wait(desk)
+    assert desk.view["kpis"][0]["value"].startswith("62,5")
+    g = desk.guess
+    assert g["parts"][0]["done"] and not g["found"] and not g["missed"] and g["typed"]       # el enunciado se queda
+    desk.part(1)
+    desk.accept()
+    _wait(desk)
+    assert desk.view["kpis"][0]["value"].startswith("5 s")
+    desk.forget()
+    assert not desk.guess["parts"] and not desk.guess["typed"]
+    desk.detect("Un péndulo tiene un periodo de 2 s. ¿Qué longitud tiene?")
+    assert not desk.guess["parts"] and desk.guess["found"]

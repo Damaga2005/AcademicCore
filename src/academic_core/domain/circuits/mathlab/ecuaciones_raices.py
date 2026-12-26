@@ -43,8 +43,21 @@ def _misma_familia(a: Familia, b: Familia) -> bool:
         return False
     if not a.en_x:
         return mx.text(a.base) == mx.text(b.base)
-    valor = mx.valor_real(mx.Div(mx.Sub(a.base, b.base), a.paso), {})
-    return valor is not None and abs(valor - round(valor)) < 1e-9
+    if a.es_punto_unico != b.es_punto_unico:
+        return False                        # un punto no es una familia, aunque esté en ella
+    return _dentro(a, b) and _dentro(b, a)
+
+
+def _dentro(a: Familia, b: Familia) -> bool:
+    """Si todos los puntos de ``a`` son de ``b``: la diferencia de bases y el paso de ``a`` son pasos enteros de ``b``."""
+    if a.en_x != b.en_x or not a.en_x:
+        return a.en_x == b.en_x and mx.text(a.base) == mx.text(b.base) and mx.text(a.paso) == mx.text(b.paso)
+    va, vb, pa, pb = (mx.valor_real(e, {}) for e in (a.base, b.base, a.paso, b.paso))
+    if None in (va, vb, pa, pb):
+        return False
+    if abs(pb) < 1e-12:
+        return abs(pa) < 1e-12 and abs(va - vb) < 1e-9 * max(1.0, abs(va))
+    return all(abs(q - round(q)) < 1e-9 * max(1.0, abs(q)) for q in ((va - vb) / pb, pa / pb))
 
 
 def _deduplica(familias: list[Familia]) -> list[Familia]:
@@ -56,7 +69,14 @@ def _deduplica(familias: list[Familia]) -> list[Familia]:
     """
     salida: list[Familia] = []
     for familia in familias:
-        if not any(_misma_familia(familia, visto) for visto in salida):
+        if any(_dentro(familia, visto) for visto in salida):
+            continue
+        # la que llega puede contener a las que había: x·sen(x) = 0 da antes el punto 0 que la familia 2k·pi
+        dentro = [i for i, visto in enumerate(salida) if _dentro(visto, familia)]
+        if dentro:
+            salida[dentro[0]] = familia
+            salida = [f for i, f in enumerate(salida) if i not in dentro[1:]]
+        else:
             salida.append(familia)
     return salida
 

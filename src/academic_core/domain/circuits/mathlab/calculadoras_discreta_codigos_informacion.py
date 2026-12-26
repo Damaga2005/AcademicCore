@@ -74,40 +74,103 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
     if calculo == "logica":
         r = logica_proposicional.tabla_verdad(e.get("formula", "p -> q"), trace)
         n1 = sum(1 for _, v in r["filas"] if v)
-        g = _grafica([_serie("V/F", list(range(len(r["filas"]))),
-                             [1 if v else 0 for _, v in r["filas"]])],
-                     "valoración", "V", "tabla de verdad")
-        return _ok(peticion, trace,
-                   f"{n1}/{len(r['filas'])} verdaderas en {r['vars']}",
-                   "tabla de verdad", f"{n1} de {len(r['filas'])}", grafica=g)
+        total = len(r["filas"])
+        tabla = {"Es": "una tautología: siempre verdadera" if n1 == total else "una contradicción: siempre falsa" if not n1 else "una contingencia: a veces verdadera y a veces falsa", "Verdadera en": f"{n1} de {total} casos"}
+        if total <= 32:                                     # empieza por todo verdadero, como se escribe a mano
+            orden = sorted(r["filas"], key=lambda fila: [not fila[0][v] for v in r["vars"]])
+            tabla |= {", ".join(f"{v} = {'V' if env[v] else 'F'}" for v in r["vars"]): "verdadera" if valor else "falsa" for env, valor in orden}
+        return _ok(peticion, trace, tabla,
+                   "todos los casos, uno a uno", f"{n1} de {len(r['filas'])}")
     if calculo == "equivalencia":
         r = logica_proposicional.equivalencia(e.get("f", "p -> q"), e.get("g", "no p o q"), trace)
         return _ok(peticion, trace,
                    "equivalentes" if r["equivalentes"] else "NO equivalentes",
                    "equivalencia por tablas", "")
+    if calculo in ("forma_normal", "negacion"):
+        # {"calculo": "forma_normal", "formula": "p -> (q y r)", "forma": "conjuntiva"} · {"calculo": "negacion", "formula": "p -> q"}
+        from academic_core.domain.circuits.mathlab import formas_normales_logica as FN
+
+        f = str(e.get("formula") or "")
+        valor = {"Negación": FN.negar(f, trace)} if calculo == "negacion" else FN.forma_normal(f, str(e.get("forma", "conjuntiva")), trace)
+        return _ok(peticion, trace, valor, "misma tabla de verdad, caso a caso", "")
+    if calculo == "cuantificador" and e.get("cuantificadores"):
+        # {"calculo": "cuantificador", "cuantificadores": [["∀", "x"], ["∃", "y"]], "matriz": "x < y"}
+        from academic_core.domain.circuits.mathlab import formas_normales_logica as FN
+
+        return _ok(peticion, trace, FN.niega_cuantificadores(list(e["cuantificadores"]), str(e.get("matriz") or ""), trace), "cada comparación verdadera o falsa, caso a caso", "")
+    if calculo == "relacion":
+        # {"calculo": "relacion", "parejas": [[1, 1], [2, 2], [1, 2], [2, 1]], "conjunto": [1, 2]}
+        from academic_core.domain.circuits.mathlab import relaciones_binarias
+
+        valor = relaciones_binarias.estudia(list(e.get("parejas") or []), e.get("conjunto"), trace)
+        if e.get("pide") in valor:                          # «¿es transitiva?»: eso, lo primero
+            valor = {e["pide"]: valor[e["pide"]]} | valor
+        return _ok(peticion, trace, valor, "pareja a pareja y con la tabla de ceros y unos", "")
     if calculo == "cuantificador":
         r = logica_proposicional.negar_cuantificador(e.get("cuant", "forall"), e.get("var", "x"),
                                   e.get("matriz", "P(x)"), trace)
         return _ok(peticion, trace, r["negacion"], "negación de cuantificadores",
                    r["negacion"])
+    if calculo == "conjuntos" and e.get("cuentas"):
+        # {"calculo": "conjuntos", "cuentas": ["A ∪ B", "A'"], "conjuntos": {"A": "{1, 2}", "B": "{2, 3}"}, "universal": "{1, 2, 3, 4}"}
+        from academic_core.domain.circuits.mathlab import expresiones_de_conjuntos
+
+        return _ok(peticion, trace, expresiones_de_conjuntos.calcula(list(e["cuentas"]), dict(e.get("conjuntos") or {}), e.get("universal"), trace), "elemento a elemento", "coincide")
     if calculo == "conjuntos":
         r = conjuntos.operacion_conjuntos(e.get("a", []), e.get("b", []),
                                   e.get("op", "union"), trace)
         return _ok(peticion, trace,
-                   f"{r['elementos']} (|·| = {r['cardinal']})",
+                   {"Resultado": ("{" + ", ".join(f"({x[0]}, {x[1]})" if isinstance(x, tuple) else str(x) for x in r["elementos"]) + "}") if r["elementos"] else "∅", "Elementos": r["cardinal"]},
                    "conjuntos por enumeración", f"cardinal {r['cardinal']}")
     if calculo == "potencia":
         r = conjuntos.potencia_n(e.get("n", 3), trace)
+        nombres = list(dict.fromkeys(e.get("elementos") or []))
+        if nombres and len(nombres) == int(e.get("n", 3)) and len(nombres) <= 6:
+            from itertools import combinations
+
+            lista = ["{" + ", ".join(map(str, c)) + "}" if c else "∅" for k in range(len(nombres) + 1) for c in combinations(nombres, k)]
+            if len(lista) == r["cardinal"]:
+                return _ok(peticion, trace, {"Cuántos": f"2^{len(nombres)} = {len(lista)}", "Subconjuntos": ", ".join(lista)}, "todos, uno a uno", f"{len(lista)} subconjuntos")
         return _ok(peticion, trace, f"2^{e.get('n', 3)} = {r['cardinal']}",
                    "conjunto potencia", f"{r['cardinal']} subconjuntos")
     if calculo == "binomio":
         r = binomio.binomio_termino(e.get("n", 5), e.get("k", 2), trace)
         return _ok(peticion, trace, f"C = {r['C']}", "binomio exacto",
                    f"C = {r['C']}")
+    if calculo == "recuento":
+        # {"calculo": "recuento", "grupos": "inglés; francés", "datos": "total = 30; inglés = 18; francés = 15; inglés y francés = 8", "pide": "ninguno"}
+        from academic_core.domain.circuits.mathlab import grupos_solapados
+
+        grupos, datos, pide = ([str(x) for x in v] if isinstance(v, (list, tuple)) else [x.strip() for x in str(v or "").split(";") if x.strip()] for v in (e.get("grupos"), e.get("datos"), e.get("pide")))
+        return _ok(peticion, trace, grupos_solapados.calcula(grupos, datos, pide, trace), "cada dato se vuelve a sumar con los trozos hallados")
     if calculo == "vandermonde":
         r = binomio.vandermonde(e.get("r", 3), e.get("s", 4), e.get("n", 2), trace)
         return _ok(peticion, trace, f"Σ = {r['suma']}", "Vandermonde sumando",
                    f"Σ = {r['suma']}")
+    if calculo == "progresion":
+        # {"calculo": "progresion", "tipo": "aritmetica", "a1": 2, "d": 3, "n": 10}, o dos términos: "lugar": 3, "termino": 8, "lugar2": 7, "termino2": 20
+        from academic_core.domain.circuits.mathlab import progresiones
+
+        tipo = str(e.get("tipo", "aritmetica"))
+        if tipo not in ("aritmetica", "geometrica"):
+            raise C.error("BAD_INPUT", "tipo: aritmetica o geometrica")
+        filas = progresiones.cuenta(tipo, e, trace)
+        if isinstance(filas, dict) and (pide := str(e.get("pide") or "")):          # «suma de los 10 primeros»: eso, lo primero
+            filas = dict(sorted(filas.items(), key=lambda kv: not kv[0].startswith(pide)))
+        return _ok(peticion, trace, filas, "la fórmula de la suma contra sumar los términos, y los datos sustituidos", "coinciden")
+    if calculo == "termino_general":
+        from academic_core.domain.circuits.mathlab import progresiones
+
+        r = progresiones.termino_general(list(e.get("terminos") or []), trace)
+        return _finalizar(peticion, trace, r, aproximado=None, sello=V.Seal(V.VERIFIED, "la fórmula da todos los términos dados", ""),
+                          avisos=("con unos cuantos términos caben infinitas leyes: esta es la más sencilla que los cumple",))
+    if calculo == "recurrencia_general":
+        # {"calculo": "recurrencia_general", "coeficientes": [1, 1], "constante": 0, "iniciales": [0, 1], "desde": 0}
+        from academic_core.domain.circuits.mathlab import mvexpr_presentacion, recurrencia_general
+
+        trace.metodo("recurrencia.lineal", "Se resuelve su ecuación característica", why="las soluciones de una recurrencia lineal son sumas de potencias rⁿ de esas raíces")
+        f_, lista = recurrencia_general.formula(list(e.get("coeficientes") or []), e.get("constante") or 0, list(e.get("iniciales") or []), int(e.get("desde") or 0), trace)
+        return _ok(peticion, trace, {"aₙ": mvexpr_presentacion.pretty(f_), "Los primeros": ", ".join(map(str, lista[:10])) + "…"}, "la fórmula contra los primeros términos, uno a uno", "cuenta exacta, con raíces")
     if calculo == "recurrencia":
         r = recurrencias.recurrencia_lineal(e.get("a", 1), e.get("b", 1), e.get("c", 0),
                                  e.get("f0", 0), e.get("f1", 1),
@@ -124,7 +187,7 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
     if calculo == "ruina":
         r = recurrencias.ruina(e.get("p", "1/2"), e.get("N", 10), trace)
         return _ok(peticion, trace,
-                   f"p = {[f'{float(v):.6g}' for v in r['p_k']]}",
+                   {f"Empezando con {k}": f"{v}" + ("" if v in (0, 1) else f" ≈ {float(v):.6g}") for k, v in enumerate(r["p_k"])} if len(r["p_k"]) <= 40 and all(len(str(v)) <= 40 for v in r["p_k"]) else f"p = {[f'{float(v):.6g}' for v in r['p_k']]}",
                    "ruina del jugador", "recurrencia comprobada")
     if calculo == "sumatorio":
         kw = {k: v for k, v in e.items() if k in ("a1", "d", "r")}
@@ -140,9 +203,13 @@ def _discreta(peticion: C.Peticion) -> C.Resultado:
     if calculo == "cambio":
         r = optimizacion_discreta.cambio_monedas(e.get("cantidad", 0), e.get("sistema", [1]),
                              trace)
+        if r["optimo_pd"] is None:
+            return _ok(peticion, trace, "Con esas monedas no se puede dar la cantidad justa", "todas las cantidades más pequeñas, una a una", "")
+        if r["voraz"] is None:
+            return _ok(peticion, trace, {"Con menos monedas": " + ".join(map(str, r["monedas"])), "Monedas": r["optimo_pd"], "Cogiendo siempre la mayor": "no se llega a la cantidad justa"}, "todas las cantidades más pequeñas, una a una", "")
         vero = "óptimo" if len(r["voraz"]) == r["optimo_pd"] else "NO óptimo"
         return _ok(peticion, trace,
-                   f"voraz {len(r['voraz'])} vs PD {r['optimo_pd']}: {vero}",
+                   {"Con menos monedas": " + ".join(map(str, r["monedas"])) or "ninguna", "Monedas": r["optimo_pd"], "Cogiendo siempre la mayor": f"{len(r['voraz'])} ({' + '.join(map(str, r['voraz'])) or 'ninguna'}): " + ("igual de bueno" if vero == "óptimo" else "no es lo mejor")},
                    "cambio voraz frente a PD", vero)
     if calculo == "tiempo_real":
         r = complejidad_asintotica.tiempo_real(e.get("tareas", []), trace)
@@ -191,7 +258,10 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace, r["cifrado"], "afín",
                    f"a⁻¹ = {r['a_inv']}")
     if calculo == "vigenere":
-        r = cifrado_clasico.vigenere(e.get("texto", "HOLA"), e.get("clave", "CLAVE"), trace)
+        clave = str(e.get("clave", "CLAVE"))
+        if e.get("descifrar"):                              # descifrar es cifrar con la clave contraria
+            clave = "".join(chr((26 - (ord(c) - 65)) % 26 + 65) for c in clave.upper() if "A" <= c <= "Z")
+        r = cifrado_clasico.vigenere(e.get("texto", "HOLA"), clave, trace)
         return _ok(peticion, trace, r["cifrado"], "Vigenère",
                    "clave repetida; ida y vuelta")
     if calculo == "hill":
@@ -218,8 +288,11 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
                    "tabla de GF(2ᵐ)", "u·u⁻¹ = 1 comprobado")
     if calculo == "poli_gfp":
         r = polinomios_gfp.poli_gfp(e.get("coefs", [1, 1, 1]), e.get("p", 2), trace)
-        return _ok(peticion, trace,
-                   "irreducible" if r["irreducible"] else "reducible",
+        escrito = {"Polinomio": polinomios_gfp.escribe(r["coefs"]), "Es": "irreducible" if r["irreducible"] else "reducible"}
+        if r["factores"] and not r["irreducible"]:
+            lider, fs = r["factores"]
+            escrito["Factores"] = ("" if lider == 1 else str(lider)) + "".join(f"({polinomios_gfp.escribe(g)})" + (str(k).translate(str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")) if k > 1 else "") for g, k in fs.items())
+        return _ok(peticion, trace, escrito,
                    "Rabin sobre GF(p)", "")
     if calculo == "codigo":
         r = codigos_correccion.codigo_lineal(e.get("G", [[1, 0, 0, 1, 1, 0, 1]]), trace)
@@ -240,12 +313,15 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
         if r["corrige"] is None:
             return _ok(peticion, trace, "s = 0: sin errores",
                        "síndrome", "s = 0")
-        return _ok(peticion, trace, f"bit {r['corrige']} invertido",
+        return _ok(peticion, trace, {"Bit equivocado": f"el {r['corrige'] + 1}.º por la izquierda", "Palabra corregida": "".join(map(str, r["palabra"])), "Síndrome": "".join(map(str, r["sindrome"]))},
                    "síndrome", f"s = {r['sindrome']}")
+    if calculo == "distancia":
+        r = codigos_correccion.distancia_hamming(e.get("a", ""), e.get("b", ""), trace)
+        return _ok(peticion, trace, {"Distancia": len(r), "Se diferencian en": ("los bits " + ", ".join(f"{i}.º" for i in r) if len(r) > 1 else f"el bit {r[0]}.º") if r else "nada"}, "contar unos en la suma sin llevadas", "coincide")
     if calculo == "crc":
         r = codigos_correccion.crc(e.get("mensaje", [1, 1, 0, 1]), e.get("generador", [1, 0, 1, 1]),
                   trace)
-        return _ok(peticion, trace, f"CRC = {r['crc']}; trama con resto 0",
+        return _ok(peticion, trace, {"CRC": str(r["crc"]), "Se envía": "".join(str(int(b) & 1) for b in [*e.get("mensaje", [1, 1, 0, 1]), *r["crc"]])},
                    "CRC por división", f"CRC = {r['crc']}")
     if calculo == "paridad":
         r = codigos_correccion.paridad(e.get("bits", [1, 0, 1]), trace)
@@ -290,7 +366,7 @@ def _codigos(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace,
                    f"{len(r['grupos'])} grupos {r['grupos']}; pérdida SSE/SST = {r['perdida']}",
                    "microagregación MDAV", "≥ k por grupo; media global intacta",
-                   avisos=(r["aviso"],))
+                   avisos=(r["aviso"], "Los registros se numeran desde 0. Con sus valores, los grupos son: " + "; ".join("{" + ", ".join(str(e["registros"][i]) for i in g) + "}" for g in r["grupos"])))
     if calculo == "dp":
         r = privacidad_datos.dp_laplace(e.get("datos", [1, 2, 3]), e.get("sensibilidad", 1),
                          e.get("epsilon", 1), int(e.get("semilla", 1)), trace)
@@ -333,7 +409,7 @@ def _informacion(peticion: C.Peticion) -> C.Resultado:
                    "desigualdad de Kraft", f"K = {float(r['K']):.6g}")
     if calculo == "capacidad":
         r = N.capacidad(e.get("tipo", "BSC"), e.get("param", "0.1"), trace)
-        return _ok(peticion, trace, f"C = {r['C']:.6g}",
+        return _ok(peticion, trace, f"C = {r['C']:.6g}" + (" bits/s" if e.get("tipo") == "hartley" else ""),
                    "capacidad de canal", f"C = {r['C']:.6g}")
     if calculo == "huffman_check":
         from academic_core.domain.circuits.mathlab import grafos as G

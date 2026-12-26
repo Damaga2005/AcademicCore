@@ -1,6 +1,6 @@
 # Laboratorio de Matemáticas — Especificación de diseño
 
-> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-23), punto UI-8:** calculadora por bloques, ejercicios y «Desde una gráfica». Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); el estado general, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). Que haya pantalla no certifica nada de este laboratorio.
+> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-26), punto UI-8:** calculadora por bloques, ejercicios y «Desde una gráfica». Además: problemas contados con palabras y segunda lectura con IA local, optativa. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); lo hecho, a medias y pendiente, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md), § 5. Que haya pantalla no certifica nada de este laboratorio.
 
 Estado: **especificación v2; implementación amplia en curso y con certificación parcial documentada**. El gate `docs/gates/GATE-MATH-LAB-CERTIFICATION.md` fechado el 2026-10-09 certifica **80 operaciones registradas en esa ejecución**; no demuestra por sí solo que las 121 calculadoras mencionadas en el índice estén certificadas. Las ampliaciones y auditorías del 2026-10-17 constan en `CHANGELOG.md` y sus tests, pero el gate debe volver a ejecutarse para certificar el estado posterior. El plan de entrega contiene **23 fases, ML-0 a ML-22** (no 24) · Revisión documental: 2026-10-18 (la fecha de diseño original se conserva en el historial). **Actualización 2026-10-23**: el gate se ha vuelto a ejecutar sobre `main` (con los PR #7, #8 y #10): `pulido.certifica()` da 125 operaciones comprobadas, 0 fallos y 0 sin muestra; pasos y robustez sin fallos; accesibilidad 125/125 (`docs/gates/GATE-MATH-LAB-CERTIFICATION.md`). Es la certificación del certificador de dominio con sus muestras canónicas, no una prueba de corrección para toda entrada; CI no ha corrido. **Estado vigente 2026-11-19**: 131 operaciones registradas (`pulido.certifica()` 131/0/0; 121 era el índice original y 80/125/127/129 son ejecuciones históricas). Los estados de familia se han reconciliado en `COVERAGE_CATALOG.md` sin confundir registro con certificación.
 Ámbito: desde la aritmética básica hasta las integrales triples, de línea y de superficie, pasando por cálculo, álgebra lineal, ecuaciones diferenciales, transformadas y probabilidad. Cada tema con **ejercicios para resolver, gráficas y solución paso a paso**. **v2** añade la matemática de otras asignaturas del grado que no es de otro laboratorio: matemática discreta y cuerpos finitos, códigos y criptografía, teoría de la información, Markov y refuerzo, optimización y aprendizaje automático, finanzas, señales deterministas, detección y estimación, fasores y polarización, campos y ondas, y mecánica auxiliar (**bloques 8 a 19**). Lo que va a `SIGNALS_LAB.md` y a `CIRCUITS_LAB.md` está en la tabla «qué va dónde» (§16).
@@ -820,6 +820,11 @@ aproximar.
 `verify.check_equivalence` / `numeric_agreement` (el corrector de F9 y el
 operador `igualdad` ya comparaban formas normales: aquí se usan, no se
 repiten).
+
+Operación `geometria` (2026-12-24): rectas, planos y cónicas con nueve cálculos
+(`dos_puntos`, `tres_puntos`, `punto_recta`, `punto_plano`, `dos_rectas`, `dos_planos`,
+`recta_plano`, `rectas_espacio`, `conica`). Sin ejercicio oficial todavía: ver
+`MATHLAB_VALIDACION_OFICIAL.md` §3.
 
 | Requisito de §7 | Cómo está resuelto |
 |---|---|

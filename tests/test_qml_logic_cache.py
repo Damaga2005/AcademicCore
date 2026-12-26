@@ -67,6 +67,23 @@ def test_cache_on_screen(cache):
     assert b.ask["wrong"] == "" and [f["bits"] for f in b.cache["fields"]] == [7, 5]  # una sola fila de 4 vías
 
 
+def test_the_victim_on_screen(cache):
+    view, b = cache()
+    assert not _all(view, "cacheRescued") and not _all(view, "cacheVictim:0")
+    b.example(1)                                            # dos que se pisan
+    b.put("victim", "1")
+    QTest.qWait(80)
+    b.look(2)
+    QTest.qWait(80)
+    assert _item(view, "cacheSaid").property("text").endswith("Pero sigue en la caché víctima: se cambia por la de etiqueta 1, sin ir a la memoria.")
+    assert b.cache["rows"][2][4] == "víctima" and b.cache["victim"] == [{"tag": "4", "dirty": False, "new": True}]
+    assert _all(view, "cacheVictim:0") and _item(view, "cacheAverage").property("text") == "1 + 2/6 · 20 + 4/6 · 1 = 8,33 de media"
+    _type(view, "cacheSwap", "4")
+    assert "4/6 · 4 = 10,33" in _item(view, "cacheAverage").property("text") and _item(view, "cacheRescued").property("now") == 1
+    assert [r[1] for r in b.cache["rescued"]] == ["6", "2", "2", "2", "2", "2"]
+    assert LogicCacheBridge(None).ask["cache"]["victim"] == "1"                    # se guarda
+
+
 def test_paging_on_screen(cache):
     view, b = cache()
     b.go("space")

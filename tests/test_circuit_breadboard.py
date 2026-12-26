@@ -70,8 +70,14 @@ def test_a_dc_supply_has_no_fifty_ohms():
 
 @pytest.mark.parametrize("key", X.TITLES)
 def test_every_example_can_be_powered(key):
-    got = B.state(X.example(key)[0], B.Setup())
-    assert got["supplies"]
+    text = X.example(key)[0]
+    got = B.state(text, B.Setup())
+    assert bool(got["supplies"]) == any(line.startswith("V") for line in text.splitlines())      # los osciladores no llevan fuente dibujada
+
+
+def test_a_schmitt_switches_on_the_board():
+    got = B.live(X.example("schmitt")[0], B.Setup(), ["V(out)"])
+    assert max(got.volts["V(out)"]) == pytest.approx(13, rel=0.01) and min(got.volts["V(out)"]) == pytest.approx(-13, rel=0.01)
 
 
 def test_a_resistor_that_burns():

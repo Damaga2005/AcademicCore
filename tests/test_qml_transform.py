@@ -166,7 +166,7 @@ def test_answer_by_clicking(opened):
 
 @pytest.mark.parametrize("example, mode, key", [("rc", "transitorio", "sim:initial:C1"), ("rc", "laplace_simbolico", "sim:initial:C1"), ("rc", "fasores", "sim:f"),
                                                 ("puente", "thevenin", "sim:load"), ("bjt", "dos_puertos", "sim:family"), ("bjt", "media_banda", "open:CE"),
-                                                ("diodo", "diodo_tramos", "sim:states:D1"), ("bjt", "pequena_senal", "sim:model")])
+                                                ("diodo", "diodo_tramos", "sim:states:D1"), ("bjt", "pequena_senal", "sim:model"), ("bjt", "bjt_clase", "sim:states:Q1")])
 def test_each_mode_shows_its_data(opened, example, mode, key):
     widget, _nav, _b, turn = opened(example=example, mode=mode)
     turn.jump(99)
@@ -174,8 +174,8 @@ def test_each_mode_shows_its_data(opened, example, mode, key):
     assert turn.view["mode"] == mode and _named(widget, key) and _named(widget, "result")
 
 
-@pytest.mark.parametrize("w", [480, 800, 1440])
-@pytest.mark.parametrize("example, mode", [("bjt", "media_banda"), ("rc", "fasores"), ("puente", "thevenin"), ("bjt", "dos_puertos")])
+@pytest.mark.parametrize("w", [390, 480, 800, 1440])
+@pytest.mark.parametrize("example, mode", [("bjt", "bjt_clase"), ("bjt", "media_banda"), ("rc", "fasores"), ("puente", "thevenin"), ("bjt", "dos_puertos")])
 def test_nothing_sticks_out(opened, w, example, mode):
     widget, _nav, _b, turn = opened(w=w, example=example, mode=mode, contrast="high")
     for at in (1, 99):

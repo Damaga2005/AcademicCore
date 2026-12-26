@@ -31,32 +31,6 @@ def _no(mensaje: str) -> UnsupportedError:
 limpio = Q.limpio
 
 
-def _cachea_valor_raiz_real() -> None:
-    """Memoiza la valoración numérica de ``mx.RealRoot`` (no su definición exacta).
-
-    ``mx._raiz_real`` vuelve a aislar por Sturm la raíz en cada aparición; con
-    cinco raíces exactas en una inversa, ``limpio`` y la ida y vuelta repiten
-    ese cálculo cientos de veces. El nodo es inmutable y su valor depende solo
-    de (polinomio, índice), así que memorizarlo no cambia ningún resultado:
-    acelera la comprobación numérica sin tocar la representación exacta.
-    """
-    from functools import lru_cache
-
-    original = mx._raiz_real
-    if getattr(original, "_con_cache", False):
-        return
-
-    @lru_cache(maxsize=1024)
-    def cached(e):
-        return original(e)
-
-    cached._con_cache = True
-    mx._raiz_real = cached
-
-
-_cachea_valor_raiz_real()
-
-
 def _racional(e: mx.Expr) -> mx.Expr:
     from academic_core.domain.circuits.mathlab import multiple as MI
 

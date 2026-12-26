@@ -74,3 +74,36 @@ def test_trayectorias_contrato():
     assert res.operacion == "trayectorias_ortogonales"
     assert res.sello.verdict == V.VERIFIED
     assert "x^2 + y^2 = 2*K*y" in res.exacto
+
+
+@pytest.mark.parametrize("familia, sale", {
+    "4*x^2 + y^2 = c": "y = K*x^(1/4)",                      # antes: y = K*x, con el sello de verificado
+    "y = c*x^2 + 1": "x^2 + 2*y^2 - 4*y = K",                # antes: la de y = c*x^2
+    "r = c*cos(3*theta)": "r = K*raiz(sin(3*θ), 9)",         # antes: r = 2*K*sin(theta)
+    "y = c*x^3": "x^2 + 3*y^2 = K",                          # antes: G(x, y, K) = 0
+    "x^2 - y^2 = c": "y = K/x",
+    "y = c*exp(x)": "2*x + y^2 = K",
+    "y = x + c": "x + y = K",
+    "y = c": "x = K",
+    "r = c*(1 + cos(theta))": "r = K*(1 - cos(θ))",
+    "r = c*exp(2*theta)": "r = K*exp(-1/2*θ)",
+    "r^2 = c*sin(2*theta)": "r = K*sqrt(cos(2*θ))",
+}.items())
+def test_cada_familia_con_la_suya(familia, sale):
+    r = TR.trayectorias_ortogonales(familia, coord="polares" if familia.startswith("r") else "cartesianas")
+    assert r.familia_ortogonal == sale and r.sello.verdict == V.VERIFIED
+
+
+@pytest.mark.parametrize("familia", ["y = tan(x + c)", "y = c*x + c^2", "y = x^2", "y = a*x + b"])
+def test_lo_que_no_se_sabe_no_se_da_por_verificado(familia):
+    from academic_core.errors import AcademicCoreError
+
+    with pytest.raises(AcademicCoreError):
+        TR.trayectorias_ortogonales(familia)
+
+
+def test_ninguna_respuesta_se_queda_sin_curva():
+    for a in (1, 2, 3):
+        for n in (1, 2, 3, -1, -2):
+            r = TR.trayectorias_ortogonales(f"{a}*y = c*x^({n})")
+            assert "G(" not in r.familia_ortogonal and len(r.puntos_comprobados) >= 5

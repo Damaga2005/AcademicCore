@@ -28,9 +28,16 @@ from academic_core.domain.signals.template import FilterTemplate
 
 
 def test_kaiser_figures_and_bessel():
-    spec = W.analyze_window(W.WindowKind.KAISER, 33, beta=6.0)
-    assert spec.sidelobe_db == pytest.approx(-20 - 14.1 * 6 / math.pi)
-    assert spec.null_F_factor == pytest.approx(1 + 6 / math.pi)
+    # The expected figures were the engine's own approximation (-20 - 14.1*b/pi, 1 + b/pi); now they are
+    # read from the transform of SciPy's window, zero-padded.
+    L, pad = 1025, 1 << 19
+    for beta in (0.0, 2.0, 5.0, 6.0, 9.0):
+        spec = W.analyze_window(W.WindowKind.KAISER, L, beta=beta)
+        mag = np.abs(np.fft.rfft(signal.windows.kaiser(L, beta), pad))
+        null = next(i for i in range(1, len(mag) - 1) if mag[i] < mag[i - 1] and mag[i] <= mag[i + 1])
+        assert spec.null_F_factor == pytest.approx(null / pad * L, rel=3e-3)
+        assert spec.sidelobe_db == pytest.approx(20 * math.log10(mag[null:].max() / mag[0]), abs=0.05)
+    assert W.analyze_window(W.WindowKind.KAISER, 33, beta=600.0).sidelobe_db < -5000   # deep, still finite
     for x in (0.0, 1.0, 12.5, 60.0, 300.0):
         assert W.bessel_i0(x) == pytest.approx(float(special.i0(x)), rel=1e-13)
     assert W.bessel_i0(2.0, terms=12) == pytest.approx(float(special.i0(2.0)), rel=1e-13)
@@ -185,3 +192,12 @@ def test_symbolic_degree_roc_and_harmonics():
     t = sp.Symbol("t", real=True)
     assert is_harmonic_of(sp.cos(t), sp.cos(3 * t), t) and is_harmonic_of(sp.cos(t), sp.sin(2 * t), t)
     assert not is_harmonic_of(sp.cos(t), sp.cos(t), t) and not is_harmonic_of(sp.cos(2 * t), sp.cos(3 * t), t)
+
+
+def test_the_kaiser_scalloping_is_read_from_the_window():
+    from academic_core.domain.signals.calculators_suite import calc_c7_windowed_peak_amplitude
+    L = 64
+    w = signal.windows.kaiser(L, 5.0)
+    drop = abs(np.sum(w * np.exp(-1j * np.pi * np.arange(L) / L))) / w.sum()
+    got = calc_c7_windowed_peak_amplitude(1.0, L, W.WindowKind.KAISER).values["scalloping_loss_db"]
+    assert got == pytest.approx(-20 * math.log10(drop), abs=1e-9) and abs(got - 1.5) > 0.05

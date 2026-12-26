@@ -99,4 +99,5 @@ PageFlick {
         AcField { id: tag; objectName: "saveLabel"; width: parent.width; label: "Guardar también una versión con este nombre (opcional)"; placeholderText: "p. ej. antes de cambiar R2" }
         AcText { objectName: "saveReplaces"; visible: keep.replaces; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.warning_ink; text: "Ahí ya hay un circuito con ese nombre: se reemplazará." }
     }
+    MoreTools { width: root.room; area: "engineering/circuits" }
 }

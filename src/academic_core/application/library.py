@@ -20,6 +20,7 @@ from academic_core.application import error_notebook as EN
 from academic_core.application import subject_overview as so
 from academic_core.application.correction import _question_from_snapshot
 from academic_core.application.forms import FormError
+from academic_core.application.ingest import check_zip
 from academic_core.application.labs_catalog import BY_ID
 from academic_core.domain import library as L
 from academic_core.domain import statement as S
@@ -53,6 +54,7 @@ class Imported:
     paired: int = 0
     duplicates: int = 0
     failed: tuple[str, ...] = ()
+    rest: tuple[Proposal, ...] = ()                         # si se para, los que no han entrado
 
 
 @dataclass(frozen=True)
@@ -289,10 +291,15 @@ class LibraryService:
             raise FormError(f"La carpeta tiene {len(found)} archivos; el máximo de una vez es {MAX_FILES}")
         return found
 
-    def propose(self, paths: Iterable[str | Path], subject_id: str = "") -> list[Proposal]:
-        """Lee cada archivo y propone dónde va. No guarda nada."""
-        subjects = self._names()
-        return [self._propose(Path(p), subjects, subject_id) for p in paths]
+    def propose(self, paths: Iterable[str | Path], subject_id: str = "", tell=None) -> list[Proposal]:
+        """Lee cada archivo y propone dónde va. No guarda nada. ``tell(hechos, de cuántos)`` antes de cada uno; si devuelve
+        False, se queda con los ya leídos."""
+        subjects, paths, out = self._names(), list(paths), []
+        for p in paths:
+            if tell is not None and not tell(len(out), len(paths)):
+                break
+            out.append(self._propose(Path(p), subjects, subject_id))
+        return out
 
     def _propose(self, path: Path, subjects: list[L.SubjectName], subject_id: str) -> Proposal:
         from academic_core.resources.adapters import adapter_for, detect_kind
@@ -304,7 +311,11 @@ class LibraryService:
             return Proposal(str(path), path.name, L.Guess(), error="no se pudo leer")
         try:
             kind = detect_kind(path.name, raw[:8])
+            if kind == "zip":
+                check_zip(raw)
         except UnsupportedType:
+            if path.suffix.lower() == ".zip":
+                return Proposal(str(path), path.name, L.Guess(), error=".zip dañado o no seguro")
             return Proposal(str(path), path.name, L.Guess(), error="tipo de archivo no admitido")
         try:
             if kind == "pdf":
@@ -343,13 +354,16 @@ class LibraryService:
     def _answers_of(self, g: L.Guess) -> L.File | None:
         return next((f for f in self.files(g.subject_id) if f.meta.answers and L.same_exam(f.meta, g.meta)), None)
 
-    def take(self, proposals: list[Proposal]) -> Imported:
-        """Importa los que tienen asignatura y categoría, los enunciados antes que sus soluciones."""
+    def take(self, proposals: list[Proposal], tell=None) -> Imported:
+        """Importa los que tienen asignatura y categoría, los enunciados antes que sus soluciones. ``tell``, como en ``propose``."""
         states = self.status(proposals)
         ready = [p for p, s in zip(proposals, states) if s in (NEW, PAIRED)]
         added = paired = 0
         failed = []
-        for p in sorted(ready, key=lambda p: p.guess.meta.answers):
+        ready.sort(key=lambda p: p.guess.meta.answers)
+        for k, p in enumerate(ready):
+            if tell is not None and not tell(k, len(ready)):
+                return Imported(added, paired, states.count(DUPLICATE), tuple(failed), tuple(ready[k:]))
             try:
                 paired += self._take(p)
                 added += 1

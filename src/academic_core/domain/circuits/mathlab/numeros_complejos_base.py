@@ -16,7 +16,7 @@ from fractions import Fraction
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
 from academic_core.domain.circuits.mathlab import trig as T
-from academic_core.errors import UnsupportedError
+from academic_core.errors import UnsupportedError, ValidationError
 
 UNIDAD = "i"
 
@@ -72,7 +72,7 @@ class Complejo:
         import re as _re
 
         limpio = texto.replace(" ", "")
-        if _re.fullmatch(r"[-+]?[0-9./]*[-+]?[0-9./]*\*?[ij]?", limpio) and limpio:
+        if _re.fullmatch(r"[-+]?[0-9./]*[-+]?[0-9./]*\*?[ij]?", limpio) and limpio and not _re.search(r"/[ij]$", limpio):
             plano = limpio.replace("*", "")
             for sufijo in ("i", "j"):
                 if plano.endswith(sufijo):
@@ -98,6 +98,8 @@ class Complejo:
             a, b = cls.de_expresion(e.left), cls.de_expresion(e.right)
             return (a + b if isinstance(e, mx.Add) else a - b if isinstance(e, mx.Sub)
                     else a * b if isinstance(e, mx.Mul) else a / b)
+        if isinstance(e, mx.Pow) and e.base in (mx.Const("e"), mx.Call("exp", (mx.Num(Fraction(1)),))):       # e^(iπ) = −1, exacto
+            return cls.de_expresion(mx.Call("exp", (e.exponent,)))
         if isinstance(e, mx.Pow):
             base = cls.de_expresion(e.base)
             k = mx.exact_value(e.exponent)
@@ -262,6 +264,8 @@ class Complejo:
             return mx.pretty(self.real)
         negativo = _es_negativo(self.imag)
         magnitud = _normaliza(mx.Neg(self.imag)) if negativo else self.imag
+        if negativo and mx.pretty(magnitud).startswith("-"):    # sen(6π/5) ya es negativo: «+ sen(6π/5)·i», no «− (−sen(6π/5))·i»
+            negativo, magnitud = False, self.imag
         parte_i = unidad(magnitud)
         if _es_cero(self.real):
             return ("-" if negativo else "") + parte_i
@@ -353,6 +357,20 @@ def _fuerte(e: mx.Expr) -> mx.Expr:
         return _normaliza(e)
 
 
+def modulo_corto(e: mx.Expr) -> mx.Expr:
+    """El módulo simplificado, con lo que sale de la raíz ya fuera: √8 → 2·√2."""
+    e = _fuerte(e)
+    if not (isinstance(e, mx.Root) and e.degree == 2 and isinstance(e.radicand, mx.Num) and e.radicand.value.denominator == 1):
+        return e
+    dentro, fuera = e.radicand.value.numerator, 1
+    d = 2
+    while d * d <= dentro and d < 10_000:
+        while dentro % (d * d) == 0:
+            dentro, fuera = dentro // (d * d), fuera * d
+        d += 1
+    return e if fuera == 1 else mx.Mul(mx.Num(fuera), mx.Root(2, mx.Num(dentro)))
+
+
 def _normaliza(e: mx.Expr) -> mx.Expr:
     """Fold the arithmetic exactly, then the trigonometry.
 
@@ -394,8 +412,12 @@ class Polar:
     angulo: mx.Expr
 
     def texto(self) -> str:
-        m, a = mx.pretty(_fuerte(self.modulo)), mx.pretty(_fuerte(self.angulo))
+        m, a = mx.pretty(modulo_corto(self.modulo)), mx.pretty(_fuerte(self.angulo))
         return f"{m}·(cos({a}) + i·sen({a}))"
+
+    def exponencial(self) -> str:
+        """Como :meth:`texto`, con la escritura e^(iθ)."""
+        return f"{mx.pretty(modulo_corto(self.modulo))}·e^(i·({mx.pretty(_fuerte(self.angulo))}))"
 
     def como_exponencial(self) -> str:
         return (f"{mx.text(self.modulo)}·e^(i·{mx.text(self.angulo)})")
@@ -443,13 +465,26 @@ def de_moivre(modulo, angulo, n: int) -> tuple[Complejo, ...]:
     if n <= 0:
         raise sin_refuso(f"«{n}» no es un número de raíces: tiene que ser positivo")
     valor = mx.exact_value(modulo)
+    grado = n
+    for d in range(n, 1, -1):                    # ⁴√25 = √5
+        if n % d == 0 and valor and (r := _potencia_exacta(Fraction(valor), d)) is not None:
+            modulo, valor, grado = mx.Num(r), r, n // d
+            break
+    if grado == 1:
+        grado, modulo = 2, mx.Num(Fraction(valor) ** 2)
     raiz = (mx.Num(Fraction(1)) if valor == 1 else
-            mx.Root(n, modulo))          # the unit root has a modulus of one
+            mx.Root(grado, modulo))          # the unit root has a modulus of one
     raices = tuple(Complejo(
         _normaliza(mx.Mul(raiz, mx.Call("cos", (desplazado,)))),
         _normaliza(mx.Mul(raiz, mx.Call("sin", (desplazado,)))))
         for desplazado in (_ramas(angulo, n)))
     return tuple(Complejo(_fuerte(r.real), _fuerte(r.imag)) for r in raices)
+
+
+def _potencia_exacta(v: Fraction, d: int) -> Fraction | None:
+    """r con r^d = v, si es racional."""
+    r = Fraction(round(v.numerator ** (1 / d)), round(v.denominator ** (1 / d))) if 0 < v < 10 ** 300 else None
+    return r if r is not None and r ** d == v else None
 
 
 def _ramas(angulo: mx.Expr, n: int) -> list[mx.Expr]:
@@ -472,6 +507,8 @@ def log_multi(z: Complejo, k: int = 0) -> Polar:
     """
     from fractions import Fraction as F
 
+    if _es_cero(z.real) and _es_cero(z.imag):
+        raise ValidationError("DOMAIN: el 0 no tiene logaritmo, tampoco en los complejos")
     angulo = z.argumento()
     if k:
         angulo = mx.Add(angulo, mx.Mul(mx.Num(F(2 * k)), mx.PI))
@@ -485,6 +522,13 @@ def potencia_principal(z: Complejo, exponente) -> Complejo:
     + i·sen(…)). Antes faltaba el factor |z|^w: √(−4) daba i en lugar de 2i."""
     w = exponente if isinstance(exponente, Complejo) else Complejo.de_expresion(
         exponente if isinstance(exponente, mx.Expr) else mx.Num(Fraction(exponente)))
+    if _es_cero(z.real) and _es_cero(z.imag) and _es_cero(w.imag) and (q := mx.exact_value(w.real)) is not None and Fraction(q) > 0:
+        return z                                            # √0 = 0: el cero no tiene argumento, pero sus raíces sí existen
+    if _es_cero(w.imag) and (q := mx.exact_value(w.real)) is not None and Fraction(q).denominator > 1 and abs(Fraction(q).numerator) <= 12:
+        from academic_core.domain.circuits.mathlab import raices_de_un_complejo
+
+        if (sale := raices_de_un_complejo.exactas(z, Fraction(q).denominator)) is not None:
+            return sale[0] ** Fraction(q).numerator
     lg = log_multi(z)
     ln_r, theta = lg.modulo, lg.angulo
     mod = mx.Call("exp", (mx.Sub(mx.Mul(w.real, ln_r), mx.Mul(w.imag, theta)),))

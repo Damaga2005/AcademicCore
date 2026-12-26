@@ -24,6 +24,7 @@ from contextvars import ContextVar
 from xml.sax.saxutils import escape
 
 from academic_core.documents import math_omml
+from academic_core.documents.ast import section_title
 from academic_core.documents.export import image_type
 from academic_core.documents.math_tex import MathError
 
@@ -193,17 +194,19 @@ def _bloques(n, prefijo: str = "") -> list[str]:
     if k == "list":
         out = []
         for i, item in enumerate(n.children):
-            marca = f"{i + 1}. " if a.get("ordered") else "• "
+            sangria = prefijo if prefijo.isspace() else ""      # dentro de otra lista
+            marca = sangria + (f"{i + 1}. " if a.get("ordered") else "• ")
             hijos = list(item.children)
             for j, c in enumerate(hijos):
-                out.extend(_bloques(c, marca if j == 0 else "   "))
+                out.extend(_bloques(c, marca if j == 0 else sangria + "   "))
         return out
     if k == "list_item":
         return [x for c in n.children for x in _bloques(c, prefijo)]
     if k == "table":
         return [_tabla(n)] + ([_p(_run(a["caption"], cursiva=True))] if a.get("caption") else [])
     if k == "section":
-        cab = [_p(_run(a["title"]), "Heading2")] if a.get("title") else []
+        propio = section_title(n)
+        cab = [_p(_run(propio), "Heading2")] if propio else []
         return cab + [x for c in n.children for x in _bloques(c)]
     return [x for c in n.children for x in _bloques(c)]
 

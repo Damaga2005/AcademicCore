@@ -39,6 +39,8 @@ ColumnLayout {
             spacing: 6
             Repeater { model: root.mistake.data ?? []; AcTag { required property string modelData; text: modelData } }
         }
+        AcText { objectName: "words"; visible: text !== ""; width: parent.width; text: root.mistake.words ?? ""; font.pixelSize: 13; color: Theme.secondary; wrapMode: Text.Wrap }
+        Loader { objectName: "figure"; visible: active; active: root.mistake.box?.items !== undefined; width: parent.width; sourceComponent: SimSheet { box: root.mistake.box; most: 190 } }
         GridLayout {
             width: parent.width
             columns: width >= 300 ? 2 : 1
@@ -120,6 +122,7 @@ ColumnLayout {
         AcSegmented {
             objectName: "choice"
             visible: again.redo.inline ?? false
+            room: again.width - 40
             controlled: true
             model: visible ? again.redo.options.map(o => o.name) : []
             currentIndex: again.redo.chosen && again.redo.chosen.length ? again.redo.chosen[0] : -1

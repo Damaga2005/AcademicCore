@@ -28,7 +28,7 @@ Column {
             spacing: 6
             AcButton { objectName: "waveDraw"; visible: !root.filed; small: true; text: "Dibujarlo"; onClicked: { logicdraw.write(root.a.text); logic.go("draw") } }
             AcButton { objectName: "waveToPlay"; small: true; text: "Usar como estímulos"; Accessible.description: root.filed ? "Prueba el logigrama con la captura" : "Recorre el logigrama con estas ondas"; onClicked: logicplay.fromWaves() }
-            AcButton { objectName: "waveOpen"; small: true; text: root.filed ? "Abrir otra" : "Abrir una captura (CSV)"; onClicked: logicwaves.browse() }
+            AcButton { objectName: "waveOpen"; small: true; text: root.filed ? "Abrir otra" : "Abrir una captura (CSV o VCD)"; onClicked: logicwaves.browse() }
             AcButton { objectName: "waveClose"; visible: root.filed; small: true; text: "Volver al circuito"; onClicked: logicwaves.closeFile() }
         }
         Flow {
@@ -41,7 +41,7 @@ Column {
         WarnNote { objectName: "waveRefused"; visible: root.a.error !== ""; width: ask.inside; text: root.a.error }
         Repeater { model: root.filed ? [] : root.a.notes; Words { required property string modelData; width: ask.inside; color: Theme.warning_ink; text: modelData } }
         Words { visible: !root.filed; width: ask.inside; font.pixelSize: 12; text: "Una señal por línea. Puertas: Y = A·B + C'. Biestables: D(dato, CLK), T(t, CLK), JK(j, k, CLK), SR(s, r, CLK) y LATCH(dato, habilitación). Con ↓CLK, flanco de bajada. Al final pueden ir clr=…, pre=… (actúan a 1) e ini=1. Lo que no definas es una entrada; si su nombre es una palabra, escribe antes «entradas: DATO»." }
-        SimPick { visible: root.filed; key: "waveUnit"; label: "El tiempo del fichero está en"; field: 90; rows: root.a.units; current: root.a.unit; onPicked: id => logicwaves.unit(id) }
+        SimPick { visible: root.filed && root.a.unit !== ""; key: "waveUnit"; label: ask.inside < 330 ? "Tiempo en" : "El tiempo del fichero está en"; field: 90; rows: root.a.units; current: root.a.unit; onPicked: id => logicwaves.unit(id) }
         Repeater { model: root.v.notes ?? []; Words { required property string modelData; width: ask.inside; text: modelData } }
     }
     WarnNote { objectName: "waveFailed"; visible: root.v.error !== ""; width: root.width; text: root.v.error }
@@ -70,7 +70,7 @@ Column {
             plot: logicwaves.plot
             picked: logicwaves.picked
             family: Theme.font
-            colors: ({ "ink": Theme.ink, "dim": Theme.secondary, "grid": Theme.hairline, "soft": Theme.accent_soft, "input": Theme.series[0], "made": Theme.series[1], "bus": Theme.secondary, "mine": Theme.series[2], "wrong": Theme.error_bg, "bad": Theme.error_ink, "mark": Theme.accent, "card": Theme.card })
+            colors: ({ "ink": Theme.ink, "dim": Theme.secondary, "grid": Theme.hairline, "soft": Theme.accent_soft, "input": Theme.series[0], "made": Theme.series[1], "bus": Theme.secondary, "mine": Theme.series[2], "read": Theme.series[2], "wrong": Theme.error_bg, "bad": Theme.error_ink, "mark": Theme.accent, "card": Theme.card })
             activeFocusOnTab: !root.filed
             Accessible.role: Accessible.Graphic
             Accessible.name: "Cronograma"
@@ -117,17 +117,19 @@ Column {
             spacing: 8
             AcButton { objectName: "waveIn"; small: true; text: "+"; Accessible.name: "Acercar"; onClicked: logicwaves.zoom(2) }
             AcButton { objectName: "waveOut"; small: true; text: "−"; enabled: root.v.zoomed; Accessible.name: "Alejar"; onClicked: logicwaves.zoom(0.5) }
-            SimPick { visible: (logicwaves.plot.rows ?? []).some(r => r.bus); key: "waveRadix"; label: "Buses en"; field: 130; rows: root.a.radixes; current: root.a.radix; onPicked: id => logicwaves.radix(id) }
+            SimPick { visible: (logicwaves.plot.rows ?? []).some(r => r.bus && r.tone !== "read"); key: "waveRadix"; label: "Buses en"; field: 130; rows: root.a.radixes; current: root.a.radix; onPicked: id => logicwaves.radix(id) }
             AcButton { objectName: "waveUnmark"; visible: (root.v.marks?.rows.length ?? 0) > 0; small: true; text: "Quitar las marcas"; onClicked: logicwaves.unmark() }
             AcButton { objectName: "waveCopy"; visible: !root.drawing; small: true; text: "Copiar"; onClicked: logicwaves.copy() }
             AcButton { objectName: "waveCsv"; visible: !root.drawing; small: true; text: "Guardar CSV"; onClicked: logicwaves.export("csv") }
             AcButton { objectName: "waveVcd"; visible: !root.drawing; small: true; text: "Guardar VCD"; onClicked: logicwaves.export("vcd") }
+            NoteButton { source: "logicwaves" }
         }
         Flow {
             visible: !root.filed
             width: board.inside
             spacing: 14
-            Row { spacing: 6; AcText { anchors.verticalCenter: parent.verticalCenter; text: "Tramos"; font.pixelSize: 12; color: Theme.secondary } AcSegmented { objectName: "waveSize"; small: true; controlled: true; model: root.a.sizes; currentIndex: root.a.size; onPicked: i => logicwaves.size(Number(root.a.sizes[i])) } }
+            SimPick { visible: board.inside < 420; key: "waveCount"; label: "Tramos"; field: 80; rows: root.a.sizes.map(n => ({ id: n, text: n })); current: root.a.sizes[root.a.size] ?? ""; onPicked: id => logicwaves.size(Number(id)) }
+            Row { visible: board.inside >= 420; spacing: 6; AcText { anchors.verticalCenter: parent.verticalCenter; text: "Tramos"; font.pixelSize: 12; color: Theme.secondary } AcSegmented { objectName: "waveSize"; small: true; controlled: true; model: root.a.sizes; currentIndex: root.a.size; onPicked: i => logicwaves.size(Number(root.a.sizes[i])) } }
             Repeater { model: root.a.times; SimInput { required property var modelData; key: "wave:" + modelData.id; label: modelData.label; unit: "ns"; field: 60; value: modelData.value; onCommitted: text => logicwaves.put(modelData.id, text) } }
         }
         Column {
@@ -153,6 +155,7 @@ Column {
             Words { font.pixelSize: 12; text: "Cuenta el valor de cada tramo cuando la señal ya se ha quedado quieta: ni los retardos ni los pulsos falsos." }
         }
     }
+    LogicSerial { visible: root.v.ready && !root.drawing; width: root.width }
     GridLayout {
         width: root.width
         visible: root.v.ready

@@ -1,4 +1,4 @@
-"""Unidades completadas por nombre y recorrido de las 332 operaciones por el panel real."""
+"""Unidades completadas por nombre y recorrido de las 335 operaciones por el panel real."""
 
 import importlib.util
 import pathlib
@@ -26,13 +26,13 @@ PARTES = 8
 
 
 @pytest.mark.parametrize("parte", range(PARTES))
-def test_las_332_operaciones_abren_calculan_y_muestran_en_el_panel(qtbot, parte):
+def test_las_333_operaciones_abren_calculan_y_muestran_en_el_panel(qtbot, parte):
     ruta = pathlib.Path(__file__).resolve().parents[1] / "tools/physics_trazabilidad_ui.py"
     spec = importlib.util.spec_from_file_location("trazabilidad_ui", ruta)
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     filas = modulo.recorrer(parte, PARTES)
-    assert len(filas) == len(range(parte, 332, PARTES))  # las partes suman las 332
+    assert len(filas) == len(range(parte, 335, PARTES))  # las partes suman las 335
     for criterio in ("menú", "calcula", "magnitudes visibles", "paso a paso", "fórmulas"):
         assert not [f["operacion"] for f in filas if not f[criterio]], criterio
 

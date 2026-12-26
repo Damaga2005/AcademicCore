@@ -87,6 +87,22 @@ def _desired_weight_at(bands: Sequence[Band], F: float) -> Tuple[float, float, i
     raise SignalsError(SignalsStatus.INVALID, f"F={F} fuera de las bandas de diseno")
 
 
+def _at_least_some(bands: Sequence[Band], R: int, type_ii: bool) -> List[float]:
+    """R puntos: dos por banda (uno si no llega) y el resto segun lo ancha que es cada una."""
+    width = sum(hi - lo for lo, hi, _, _ in bands)
+    least = 2 if R >= 2 * len(bands) else 1
+    spare = max(0, R - least * len(bands))
+    wanted = [spare * (hi - lo) / width for lo, hi, _, _ in bands]
+    counts = [least + int(w) for w in wanted]
+    for k in sorted(range(len(bands)), key=lambda k: int(wanted[k]) - wanted[k])[: max(0, R - sum(counts))]:
+        counts[k] += 1
+    points: List[float] = []
+    for (lo, hi, _, _), n in zip(bands, counts):
+        top = hi - (hi - lo) * 0.25 / n if type_ii and hi >= 0.5 - 1e-12 else hi       # con L par, en F = 0.5 el error es cero
+        points += [lo + (top - lo) * i / (n - 1) for i in range(n)] if n > 1 else [(lo + top) / 2.0]
+    return points[:R]
+
+
 @engine_entry
 def design_fir_parks_mcclellan_bands(
     bands: Sequence[Band],
@@ -139,6 +155,8 @@ def design_fir_parks_mcclellan_bands(
         grid_basis_np = np.cos(np.outer(np.asarray(grid_w, dtype=float), k_vec))
         grid_des_np = np.asarray(grid_desired, dtype=float)
         grid_wgt_np = np.asarray(grid_weight, dtype=float)
+        jumps = np.diff(np.asarray(grid_band)) != 0
+        edges_np = np.concatenate([[True], jumps]) | np.concatenate([jumps, [True]])      # primer y ultimo punto de cada banda
         grid_basis = None
     else:
         grid_basis = [_basis(K, type_ii, w) for w in grid_w]
@@ -152,28 +170,39 @@ def design_fir_parks_mcclellan_bands(
     # con L par, donde todo vale cero) puede dar delta = 0 y no hay de donde tirar:
     # entonces se empieza otra vez con otro reparto.
     span = total_width * (1.0 - 0.25 / R) if type_ii else total_width
-    for warp in (1.0, 1.08, 0.92, 1.2, 0.8):
-        extremal_F: List[float] = []
+
+    def spread(warp: float) -> List[float]:
+        points: List[float] = []
         for r in range(R):
             u = span * (r / (R - 1)) ** warp if R > 1 else total_width / 2.0
             acc = 0.0
             for (lo, hi, _, _) in bands:
                 if u <= acc + (hi - lo):
-                    extremal_F.append(lo + (u - acc))
+                    points.append(lo + (u - acc))
                     break
                 acc += hi - lo
             else:
-                extremal_F.append(bands[-1][1])
+                points.append(bands[-1][1])
+        return points
 
+    starts = [spread(warp) for warp in (1.0, 1.08, 0.92, 1.2, 0.8)]
+    # Una banda muy estrecha (quitar 50 Hz) puede quedarse sin ningun punto: todos piden
+    # lo mismo, delta = 0, y el intercambio no arranca. Entonces manda el reparto que le
+    # da los suyos a cada banda; si no, es el ultimo recurso.
+    empty = any(not any(lo <= F <= hi for F in starts[0]) for lo, hi, _, _ in bands)
+    starts.insert(0 if empty else len(starts), _at_least_some(bands, R, type_ii))
+    for extremal_F in starts:
         for iterations in range(1, max_iterations + 1):
             if use_np:
                 mat_np = np.empty((R, R), dtype=float)
                 rhs_np = np.empty(R, dtype=float)
+                wgt_np = np.empty(R, dtype=float)
                 for i, F in enumerate(extremal_F):
                     des, wgt, _ = _desired_weight_at(bands, F)
                     mat_np[i, :K] = np.cos((2.0 * math.pi * F) * k_vec)
                     mat_np[i, K] = (-1.0 if (i & 1) else 1.0) / wgt
                     rhs_np[i] = des
+                    wgt_np[i] = wgt
                 try:
                     sol_np = np.linalg.solve(mat_np, rhs_np)
                     coeffs = sol_np[:K].tolist()
@@ -207,13 +236,16 @@ def design_fir_parks_mcclellan_bands(
                 best = (wmax, coeffs[:], abs(delta), extremal_F[:], iterations)
 
             candidates: List[Tuple[int, float]] = []
-            seen_idx = set()
-            for gi in range(len(grid_F)):
-                is_edge = gi == 0 or gi == len(grid_F) - 1 or grid_band[gi] != grid_band[gi - 1] or grid_band[gi] != grid_band[gi + 1]
-                is_local = 0 < gi < len(grid_F) - 1 and grid_band[gi] == grid_band[gi - 1] == grid_band[gi + 1] and (errors[gi] - errors[gi - 1]) * (errors[gi + 1] - errors[gi]) < 0.0
-                if (is_edge or is_local) and gi not in seen_idx:
-                    candidates.append((gi, errors[gi]))
-                    seen_idx.add(gi)
+            if use_np:
+                steps = np.diff(errors_np)
+                picked = edges_np.copy()
+                picked[1:-1] |= steps[:-1] * steps[1:] < 0.0            # los bordes de banda ya estan dentro
+                candidates = [(gi, errors[gi]) for gi in np.flatnonzero(picked).tolist()]
+            else:
+                for gi in range(len(grid_F)):
+                    is_edge = gi == 0 or gi == len(grid_F) - 1 or grid_band[gi] != grid_band[gi - 1] or grid_band[gi] != grid_band[gi + 1]
+                    if is_edge or (errors[gi] - errors[gi - 1]) * (errors[gi + 1] - errors[gi]) < 0.0:
+                        candidates.append((gi, errors[gi]))
             alt: List[Tuple[int, float]] = []
             for gi, e in candidates:
                 # Con L par el error en F = 0.5 es cero salvo redondeo: no es un extremo.
@@ -224,6 +256,12 @@ def design_fir_parks_mcclellan_bands(
                         alt[-1] = (gi, e)
                 else:
                     alt.append((gi, e))
+            while len(alt) > R + 1:                      # sobran dos: fuera la pareja vecina mas baja, y siguen alternando
+                k = min(range(len(alt) - 1), key=lambda i: max(abs(alt[i][1]), abs(alt[i + 1][1])))
+                if min(abs(alt[0][1]), abs(alt[-1][1])) <= max(abs(alt[k][1]), abs(alt[k + 1][1])):
+                    alt.pop(0 if abs(alt[0][1]) <= abs(alt[-1][1]) else -1)
+                else:
+                    del alt[k:k + 2]
             while len(alt) > R:
                 if abs(alt[0][1]) <= abs(alt[-1][1]):
                     alt.pop(0)
@@ -232,8 +270,14 @@ def design_fir_parks_mcclellan_bands(
             guard = 0
             while len(alt) < R and guard < 4 * R:
                 guard += 1
+                before = alt[:]
                 chosen = {gi for gi, _ in alt}
-                cand_gi = max(range(len(grid_F)), key=lambda gi: abs(errors[gi]) if gi not in chosen else 0.0)
+                if use_np:
+                    free = np.abs(errors_np)
+                    free[list(chosen)] = 0.0
+                    cand_gi = int(np.argmax(free))
+                else:
+                    cand_gi = max(range(len(grid_F)), key=lambda gi: abs(errors[gi]) if gi not in chosen else 0.0)
                 alt.append((cand_gi, errors[cand_gi]))
                 alt.sort(key=lambda t: t[0])
                 alt2: List[Tuple[int, float]] = []
@@ -243,14 +287,19 @@ def design_fir_parks_mcclellan_bands(
                             alt2[-1] = (gi, e)
                     else:
                         alt2.append((gi, e))
+                if alt2 == before:                       # repetirlo daria lo mismo
+                    break
                 alt = alt2
             new_extremal_F = [grid_F[gi] for gi, _ in alt]
 
-            extremal_errs = []
-            for F in extremal_F:
-                des, wgt, _ = _desired_weight_at(bands, F)
-                amp = sum(c * b for c, b in zip(coeffs, _basis(K, type_ii, 2.0 * math.pi * F)))
-                extremal_errs.append(abs(wgt * (des - amp)))
+            if use_np:
+                extremal_errs = (np.abs(rhs_np - mat_np[:, :K] @ sol_np[:K]) * wgt_np).tolist()
+            else:
+                extremal_errs = []
+                for F in extremal_F:
+                    des, wgt, _ = _desired_weight_at(bands, F)
+                    amp = sum(c * b for c, b in zip(coeffs, _basis(K, type_ii, 2.0 * math.pi * F)))
+                    extremal_errs.append(abs(wgt * (des - amp)))
             equiosc = (max(extremal_errs) - min(extremal_errs)) <= 1e-3 * max(1.0, abs(delta)) if extremal_errs else False
             if equiosc and wmax <= abs(delta) * 1.001 + 1e-9:
                 converged = True

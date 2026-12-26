@@ -15,7 +15,7 @@ Column {
             width: parent.width
             spacing: 12
             SimPick { key: "what"; label: "pieza"; field: 130; rows: (root.d.choices ?? []).map(c => ({"id": c, "text": c === "TEMP" ? "Temperatura" : c})); current: sim.view.used.what ?? root.d.ref ?? ""; onPicked: id => sim.set("what", id) }
-            SimInput { key: "values"; label: "valores"; unit: root.d.unit ?? ""; field: 190; value: sim.view.used.values ?? sim.view.asked.values ?? ""; onCommitted: text => sim.set("values", text) }
+            SimInput { key: "values"; label: "valores"; unit: root.d.unit ?? ""; field: Math.min(190, root.width - 130); value: sim.view.used.values ?? sim.view.asked.values ?? ""; onCommitted: text => sim.set("values", text) }
             SimInput { objectName: "ppm"; key: "ppm"; visible: root.d.ref === "TEMP"; label: "resistencias"; unit: "ppm/°C"; field: 80; value: sim.view.used.ppm ?? sim.view.asked.ppm ?? ""; onCommitted: text => sim.set("ppm", text) }
             SimPick { key: "view"; label: "ver"; field: 160; rows: root.d.views ?? []; current: root.d.view ?? ""; onPicked: id => sim.set("view", id) }
         }

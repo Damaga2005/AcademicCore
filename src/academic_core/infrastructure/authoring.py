@@ -56,6 +56,14 @@ class AuthoringStore:
         cx.commit()
         cx.close()
 
+    def forget(self, resource_id: str) -> None:
+        """Out of the list of authored documents; the resource and its versions stay."""
+        cx = self.db.connect()
+        cx.execute("DELETE FROM doc_links WHERE resource_id=?", (resource_id,))
+        cx.execute("DELETE FROM authored WHERE resource_id=?", (resource_id,))
+        cx.commit()
+        cx.close()
+
     def links_of(self, resource_id: str) -> list[dict]:
         cx = self.db.connect()
         rows = cx.execute("SELECT target_kind, target_id FROM doc_links"

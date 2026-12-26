@@ -223,6 +223,11 @@ def descomposicio_vectorial_i_projeccio(entrada: dict[str, Any], traza: Trace) -
 # 3. Parámetros de pulso, FWHM, pico, energía y potencia media (P1.1.6, P1.1.10)
 # ---------------------------------------------------------------------------
 
+#: Anchura a media altura de sech(t/T0) y de sech²(t/T0), en unidades de T0 (en los apuntes, 2,62 y 1,76).
+FWHM_SECH = 2.0 * math.log(2.0 + math.sqrt(3.0))
+FWHM_SECH2 = 2.0 * math.log(1.0 + math.sqrt(2.0))
+
+
 def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Cálculo de parámetros de pulsos electromagnéticos (Gaussiano, Sech, Sech^2), FWHM y potencias."""
     perfil = str(req(entrada, "perfil")).lower()
@@ -251,16 +256,16 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
         if perfil == "gaussia":
             t_fwhm = 2.0 * math.sqrt(math.log(2.0)) * t0
         elif perfil == "sech":
-            t_fwhm = 2.62 * t0
+            t_fwhm = FWHM_SECH * t0
         elif perfil == "sech2":
-            t_fwhm = 1.76 * t0
+            t_fwhm = FWHM_SECH2 * t0
     elif t_fwhm > 0 and t0 <= 0:
         if perfil == "gaussia":
             t0 = t_fwhm / (2.0 * math.sqrt(math.log(2.0)))
         elif perfil == "sech":
-            t0 = t_fwhm / 2.62
+            t0 = t_fwhm / FWHM_SECH
         elif perfil == "sech2":
-            t0 = t_fwhm / 1.76
+            t0 = t_fwhm / FWHM_SECH2
 
     if t_fwhm <= 0:
         if entrada.get("T_fwhm") is None and entrada.get("T0") is None:
@@ -274,9 +279,9 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
     if perfil == "gaussia":
         factor_energia = (t_fwhm / 2.0) * math.sqrt(math.pi / math.log(2.0))
     elif perfil == "sech":
-        factor_energia = math.pi * t_fwhm / 2.62
+        factor_energia = math.pi * t0
     elif perfil == "sech2":
-        factor_energia = t_fwhm / 0.88
+        factor_energia = 2.0 * t0
     else:
         raise error("BAD_INPUT", f"Perfil no soportado: {perfil}")
 

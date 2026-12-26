@@ -50,6 +50,7 @@ AcFormDialog {
         spacing: 8
         AcButton { objectName: "chooseFiles"; text: "Elegir archivos…"; enabled: !shelf.busy; onClicked: shelf.chooseFiles() }
         AcButton { objectName: "chooseFolder"; text: "Importar carpeta…"; enabled: !shelf.busy; onClicked: shelf.chooseFolder() }
-        AcText { visible: shelf.busy; height: 34; verticalAlignment: Text.AlignVCenter; text: "Leyendo los archivos…"; font.pixelSize: 12; color: Theme.tertiary }
+        AcText { visible: shelf.busy; height: 34; verticalAlignment: Text.AlignVCenter; text: shelf.step; font.pixelSize: 12; color: Theme.tertiary }
+        AcButton { objectName: "stopImport"; visible: shelf.busy; text: "Parar"; onClicked: shelf.stop() }
     }
 }

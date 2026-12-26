@@ -180,7 +180,7 @@ def latest(core, labs: list[Work], today: date) -> list[Work]:
             subjects[r["subject_id"]].name if r["subject_id"] in subjects else "Practicar")
     for d in core.authoring_store.recent():
         if found := core.records.get(d["resource_id"]):
-            add(d["updated_at"], "learn/documents", "document", found.title or "Sin título", "Documentos", "")
+            add(d["updated_at"], f"do:learn/documents|{d['resource_id']}", "document", found.title or "Sin título", "Documentos", "")
     return [w for _at_, w in sorted(out, key=lambda x: x[0], reverse=True)]
 
 

@@ -76,12 +76,14 @@ PageFlick {
                 AcText { objectName: "projectLine"; width: Math.min(implicitWidth, parent.width); height: Math.max(pill.height, implicitHeight); verticalAlignment: Text.AlignVCenter; text: root.info.line ?? ""; font.pixelSize: 13; color: Theme.secondary; wrapMode: Text.WordWrap }
             }
         }
-        Row {
+        Flow {
+            Layout.preferredWidth: back.width + report.width + pack.width + 16
+            Layout.maximumWidth: root.width
             Layout.alignment: root.width >= 860 ? Qt.AlignRight | Qt.AlignBottom : Qt.AlignLeft
             spacing: 8
-            AcButton { text: "‹ Proyectos"; onClicked: nav.go("projects") }
-            AcButton { objectName: "projectReport"; text: "Informe"; onClicked: nav.go("reports") }
-            AcButton { objectName: "exportProject"; text: "Exportar proyecto"; kind: "primary"; onClicked: board.export() }
+            AcButton { id: back; text: "‹ Proyectos"; onClicked: nav.go("projects") }
+            AcButton { id: report; objectName: "projectReport"; text: "Informe"; onClicked: nav.go("reports") }
+            AcButton { id: pack; objectName: "exportProject"; text: "Exportar proyecto"; kind: "primary"; onClicked: board.export() }
         }
     }
     Item { width: 1; height: 12 }

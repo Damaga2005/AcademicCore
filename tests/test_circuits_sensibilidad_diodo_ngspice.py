@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import shutil
 import sys
+from dataclasses import replace
 from decimal import Decimal as D
 from pathlib import Path
 
@@ -45,6 +46,15 @@ from academic_core.domain.circuits.units import Quantity  # noqa: E402
 from test_circuits_spice_temperatura import _ngspice  # noqa: E402
 
 _ng = pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice no está instalado")
+
+
+def _version_ngspice() -> int:
+    import re
+    import subprocess
+    salida = subprocess.run(["ngspice", "--version"], capture_output=True, text=True, timeout=30).stdout
+    m = re.search(r"ngspice-(\d+)", salida)
+    return int(m[1]) if m else 0
+
 
 # nombre -> (V1, R1, tarjeta .model, parámetros del motor, parámetros comparables con ngspice)
 CASOS = {
@@ -151,6 +161,10 @@ def test_coincide_con_diferencias_finitas_del_motor(caso):
 @_ng
 @pytest.mark.parametrize("caso", sorted(k for k in CASOS if CASOS[k][4]))
 def test_coincide_con_diferencias_finitas_de_ngspice(caso):
+    if caso == "cola_inversa_ikf_isr" and _version_ngspice() < 47:
+        # el motor sigue la cola inversa de ngspice 47, que conserva la recombinación; la 42 no la lleva
+        # (medido: dV/dN = −1,3e-5 frente a 2,9e-2), así que ahí no es el mismo modelo
+        pytest.skip("ISR en inversa: el motor sigue a ngspice 47 y hay una versión anterior")
     c = _circuito(caso)
     mapa = CASOS[caso][4]
     an = _sens(c, tuple(mapa))
@@ -197,9 +211,13 @@ def test_ramas_que_no_actuan_dan_cero():
     ctx = make_context()
     p = DI.DiodeParams(D("1e-14"), D(1), D("0.025"), Ikf=D("1e-3"), Isr=D("1e-12"), Nr=D(2),
                        Vj=D(1), M=D("0.5"), RevTail=D(1))
-    # en la cola de ngspice no hay rodilla ni recombinación
-    for f in ("Ikf", "Isr", "Nr", "Vj", "M"):
-        assert S._diode_partial(f, D(-1), p, ctx) == 0
+    # en la cola de ngspice no hay rodilla; la recombinación sí sigue, fija en su valor en −3·n·Vt (ngspice 47, `diode._reverse_tail`)
+    assert S._diode_partial("Ikf", D(-1), p, ctx) == 0
+    for f in ("Isr", "Nr", "Vj", "M"):
+        h = D("1e-12")
+        x = getattr(p, f)
+        dif = (DI.shockley_current(D(-1), replace(p, **{f: x * (1 + h)}), ctx) - DI.shockley_current(D(-1), replace(p, **{f: x * (1 - h)}), ctx)) / (2 * h * x)
+        assert dif != 0 and abs(S._diode_partial(f, D(-1), p, ctx) / dif - 1) < D("1e-15")
     # en inversa leve la rodilla no actúa (corriente negativa) y dI/dIkf = 0
     assert S._diode_partial("Ikf", D("-0.01"), p, ctx) == 0
     # sin Ikf/Isr, el resultado es el de la exponencial de siempre

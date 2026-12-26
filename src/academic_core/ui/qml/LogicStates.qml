@@ -128,8 +128,16 @@ Column {
                 family: Theme.font
                 colors: ({ "ink": Theme.ink, "line": Theme.secondary, "card": Theme.card, "soft": Theme.accent_soft, "hot": Theme.accent, "group0": Theme.series[0], "group1": Theme.series[1], "group2": Theme.series[2], "group3": Theme.series[3], "group4": Theme.series[4 % Theme.series.length], "group5": Theme.series[5 % Theme.series.length] })
                 Accessible.role: Accessible.Graphic
+                property string chosen: ""      // el que mueven las flechas
+                activeFocusOnTab: true
+                Keys.onPressed: e => {
+                    const way = ({[Qt.Key_Left]: [-0.05, 0], [Qt.Key_Right]: [0.05, 0], [Qt.Key_Up]: [0, -0.05], [Qt.Key_Down]: [0, 0.05]})[e.key]
+                    if (e.key === Qt.Key_Space || e.key === Qt.Key_Return) { chosen = names[(names.indexOf(chosen) + 1) % names.length]; e.accepted = true }
+                    else if (way && names.includes(chosen)) { const p = where(chosen); logicstates.move(chosen, Math.max(0, Math.min(1, p[0] + way[0])), Math.max(0, Math.min(1, p[1] + way[1]))); logicstates.dropped(); e.accepted = true }
+                }
+                Rectangle { anchors.fill: parent; visible: chart.activeFocus; color: "transparent"; radius: 8; border.width: 2; border.color: Theme.accent }
                 Accessible.name: "Diagrama de estados: " + names.join(", ")
-                Accessible.description: now?.text ?? ""
+                Accessible.description: (now?.text ?? "") + (activeFocus ? (chosen ? " Las flechas mueven " + chosen + "." : " Con espacio eliges un estado y con las flechas lo mueves.") : "")
                 MouseArea {
                     anchors.fill: parent
                     hoverEnabled: true
@@ -152,6 +160,7 @@ Column {
         width: root.width
         readonly property real inside: width - 2 * Theme.card_x
         SimKpis { objectName: "statesFacts"; width: board.inside; rows: root.v.facts ?? [] }
+        NoteButton { source: "logicstates" }
         AcSegmented { objectName: "statesSection"; visible: root.width >= 480; small: true; controlled: true; model: root.a.sections.map(s => s.text); currentIndex: root.a.sections.findIndex(s => s.id === root.a.section); onPicked: i => logicstates.section(root.a.sections[i].id) }
         SimPick { visible: root.width < 480; key: "statesSection"; label: "Ver"; field: 180; rows: root.a.sections; current: root.a.section; onPicked: id => logicstates.section(id) }
         Column {
@@ -229,7 +238,9 @@ Column {
                 AcButton { objectName: "statesFirst"; small: true; text: "Al principio"; enabled: root.a.at >= 0; onClicked: logicstates.go(-1) }
                 AcButton { objectName: "statesBack"; small: true; text: "‹ Atrás"; enabled: root.a.at >= 0; onClicked: logicstates.go(root.a.at - 1) }
                 AcButton { objectName: "statesStep"; small: true; kind: "primary"; text: "Siguiente ciclo ›"; enabled: root.a.at < root.a.last; onClicked: logicstates.go(root.a.at + 1) }
+                FilmButton { key: "statesSave"; bridge: logicstates }
             }
+            WarnNote { objectName: "statesUnsaved"; visible: text !== ""; width: parent.width; text: root.a.unsaved ?? "" }
             Words { visible: root.a.last >= 0; color: Theme.ink; text: logicstates.now?.text ?? "" }
             WaveItem {
                 id: wave

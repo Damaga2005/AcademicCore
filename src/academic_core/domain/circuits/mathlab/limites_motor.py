@@ -1331,11 +1331,27 @@ def _potencias_variables(e: expresiones_ast.Expr, var: str) -> expresiones_ast.E
 
 
 
+def _raiz_de_par(e: expresiones_ast.Expr, var: str, punto: str) -> expresiones_ast.Expr:
+    """En ±∞, √(x²) es x o −x: con la raíz, √(x²) − x son dos series que se anulan enteras."""
+    if punto.lstrip("+-") not in ("oo", "∞", "inf"):
+        return e
+    x = expresiones_ast.Sym(var)
+
+    def rec(n: expresiones_ast.Expr) -> expresiones_ast.Expr:
+        if isinstance(n, expresiones_ast.Root) and n.degree == 2 and _s(n.radicand) == expresiones_ast.Pow(x, expresiones_ast.Num(Fraction(2))) or isinstance(n, expresiones_ast.Call) and n.name == "abs" and n.args == (x,):
+            return expresiones_ast.Neg(x) if punto.startswith("-") else x
+        if isinstance(n, (expresiones_ast.Add, expresiones_ast.Sub, expresiones_ast.Mul, expresiones_ast.Div)):
+            return type(n)(rec(n.left), rec(n.right))
+        return expresiones_ast.Neg(rec(n.arg)) if isinstance(n, expresiones_ast.Neg) else n
+    return rec(e)
+
+
 def limite(expresion: expresiones_ast.Expr, var: str, punto: str, lado: str = "",
            trace: Trace | None = None) -> Limite:
     """``lado`` = «+», «-» or «» (both sides when the point is finite)."""
     import time
 
+    expresion = _raiz_de_par(expresion, var, str(punto).replace(" ", ""))
     if _FIN[0] is not None:
         return _limite_externo(expresion, var, punto, lado, trace)
     _FIN[0] = time.monotonic() + SEGUNDOS
@@ -2134,7 +2150,8 @@ def _potencia(base: str, e) -> str:
     if e == 1:
         return base
     if base.strip("()").replace("−", "").isalpha():
-        return f"{base}{mvexpr_presentacion.superindice(e)}"
+        alto = mvexpr_presentacion.superindice(e)
+        return f"{base}{alto}" if alto != str(e) else f"{base}^({e})" if "/" in alto or alto.startswith("-") else f"{base}^{e}"
     return f"{base}^({e})"
 
 

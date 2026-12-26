@@ -828,8 +828,7 @@ class _TransientSystem:
         # MOS L2 con cargas de transitorio (Meyer + uniones de sustrato,
         # puerto de mos2load.c); L1/EKV siguen estaticos (declarado)
         self.mos_charge_models = {ref: mp for ref, mp in self.mos_models.items()
-                                  if mp.model == MODEL_L2
-                                  or (mp.model == "L1" and mp.Tox > 0)}
+                                  if mp.con_cargas}
 
         self.jfet_list = sorted(
             (c for c in problem.circuit.components

@@ -133,7 +133,7 @@ def parse_unit(symbol: str) -> Unit:
         raise UnitError("empty unit")
     if s == "1":
         return _UNIT_DIMLESS
-    s = s.replace("Ω", "ohm").replace("Ω", "ohm").replace("µ", "u")
+    s = s.replace("Ω", "ohm").replace("Ω", "ohm").replace("µ", "u").replace("\u03bc", "u")      # las dos «mu»: la de micro y la letra griega
     s = _ALIASES.get(s, s)
     s = _ALIASES.get(s.lower(), s) if s not in _BASE_UNITS else s
     for base in _BASE_UNITS_SORTED:
@@ -321,7 +321,7 @@ _QTY_RE = re.compile(
 
 
 def parse_quantity(text: str) -> Quantity:
-    m = _QTY_RE.match(text)
+    m = _QTY_RE.match(text.replace("\u03bc", "\u00b5"))
     if not m:
         raise UnitError(f"cannot parse quantity: {text!r}")
     try:

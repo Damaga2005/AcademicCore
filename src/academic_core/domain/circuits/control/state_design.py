@@ -181,15 +181,24 @@ def _controllability(matrix: Matrix, b: Matrix) -> Matrix:
 
 
 def _poly_from_poles(poles: Sequence[object]) -> tuple:
-    coeffs = [Fraction(1)]
+    """Monic polynomial of ``poles``: real numbers or ``(re, im)`` pairs, which must come with their conjugates."""
+    coeffs = [(Fraction(1), Fraction(0))]
     for pole in poles:
-        p = Fraction(_req_decimal(pole, "pole"))
-        new = [Fraction(0)] * (len(coeffs) + 1)
-        for i, c in enumerate(coeffs):
-            new[i] += c
-            new[i + 1] += -c * p
+        if isinstance(pole, (tuple, list)):
+            if len(pole) != 2:
+                raise ControlError(ControlStatus.INVALID, "a complex pole is a (re, im) pair")
+            re, im = pole
+        else:
+            re, im = pole, 0
+        re, im = (v if isinstance(v, Fraction) else Fraction(_req_decimal(v, "pole")) for v in (re, im))
+        new = [(Fraction(0), Fraction(0))] * (len(coeffs) + 1)
+        for i, (x, y) in enumerate(coeffs):
+            new[i] = (new[i][0] + x, new[i][1] + y)
+            new[i + 1] = (new[i + 1][0] - x * re + y * im, new[i + 1][1] - x * im - y * re)
         coeffs = new
-    return tuple(coeffs)
+    if any(y for _x, y in coeffs):
+        raise ControlError(ControlStatus.INVALID, "complex poles must come in conjugate pairs")
+    return tuple(x for x, _y in coeffs)
 
 
 def _decimal_row(row: Sequence[Fraction]) -> tuple:

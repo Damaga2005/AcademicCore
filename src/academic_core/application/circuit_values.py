@@ -79,11 +79,12 @@ def new_tail(part: K.Part, key: str, value: str) -> str:
     if part.kind in "RCL":
         start = next((w for w in words[1:] if w.upper().startswith("IC=")), "")
         others = [w for w in words[1:] if not w.upper().startswith("IC=")]
+        value = value.replace(" ", "").replace(",", ".").replace("−", "-")
         if key == "ic":
             return " ".join([words[0], *others, *([f"IC={value}"] if value else [])])
         if not value:
             raise ValueError(f"{part.ref}: escribe un valor, por ejemplo 4k7, 100n o 10m")
-        return " ".join([value.replace(" ", ""), *others, *([start] if start else [])])
+        return " ".join([value, *others, *([start] if start else [])])
     if part.kind in "VI":
         now = dict(zip(("dc", "ac", "phase"), source(part.tail), strict=True)) | {key: value.replace(" ", "").replace(",", ".")}
         alt = f"AC {now['ac']} {now['phase']}".strip() if now["ac"] and now["ac"] != "0" else ""

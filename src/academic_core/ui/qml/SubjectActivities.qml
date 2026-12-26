@@ -5,11 +5,12 @@ import QtQuick.Layouts
 
 Column {
     id: root
+    readonly property bool slim: width < 340  // el estado va bajo el nombre
     signal newActivity()
     readonly property bool wide: width >= 760
     spacing: 14
 
-    AcSegmented { objectName: "activityFilter"; controlled: true; model: sheet.activityCounts; currentIndex: sheet.activityFilter; onPicked: index => sheet.filterActivities(index) }
+    AcSegmented { objectName: "activityFilter"; room: root.width; controlled: true; model: sheet.activityCounts; currentIndex: sheet.activityFilter; onPicked: index => sheet.filterActivities(index) }
 
     Item {
         width: parent.width
@@ -30,7 +31,7 @@ Column {
                     Head { Layout.fillWidth: true; text: "ACTIVIDAD" }
                     Head { visible: root.wide; Layout.preferredWidth: 110; text: "TIPO" }
                     Head { Layout.preferredWidth: 80; text: "FECHA" }
-                    Head { Layout.preferredWidth: 100; text: "ESTADO" }
+                    Head { visible: !root.slim; Layout.preferredWidth: 100; text: "ESTADO" }
                     Head { visible: root.wide; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight; text: "PESO" }
                     Head { visible: root.wide; Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight; text: "NOTA" }
                     Item { implicitWidth: 20 }
@@ -59,10 +60,15 @@ Column {
                                 onToggled: sheet.finish(line.modelData.id, checked)
                             }
                         }
-                        AcText { Layout.fillWidth: true; Layout.minimumWidth: 60; text: line.modelData.title; font.weight: Font.Medium; elide: Text.ElideRight }
+                        ColumnLayout {
+                            Layout.fillWidth: true; Layout.minimumWidth: 60
+                            spacing: 0
+                            AcText { Layout.fillWidth: true; text: line.modelData.title; font.weight: Font.Medium; elide: Text.ElideRight }
+                            AcText { visible: root.slim; Layout.fillWidth: true; text: line.modelData.state; font.pixelSize: 11; color: Theme.tertiary; elide: Text.ElideRight }
+                        }
                         AcText { visible: root.wide; Layout.preferredWidth: 110; text: line.modelData.label; color: Theme.secondary; elide: Text.ElideRight }
                         AcText { Layout.preferredWidth: 80; text: line.modelData.day; color: Theme.secondary; elide: Text.ElideRight }
-                        Item { Layout.preferredWidth: 100; implicitHeight: pill.implicitHeight; AcPill { id: pill; text: line.modelData.state; tone: line.modelData.tone } }
+                        Item { visible: !root.slim; Layout.preferredWidth: 100; implicitHeight: pill.implicitHeight; AcPill { id: pill; text: line.modelData.state; tone: line.modelData.tone } }
                         AcText { visible: root.wide; Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight; text: line.modelData.weight; color: Theme.secondary }
                         AcText { visible: root.wide; Layout.preferredWidth: 50; horizontalAlignment: Text.AlignRight; text: line.modelData.score; font.weight: Font.Bold }
                         AcLink { objectName: "openProject"; visible: line.modelData.project !== ""; Layout.preferredWidth: 20; text: "›"; Accessible.name: "Abrir el proyecto: " + line.modelData.title; onClicked: nav.openProject(line.modelData.project) }

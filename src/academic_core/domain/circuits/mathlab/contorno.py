@@ -101,42 +101,20 @@ def _base_parametrica(ec: edo_base.Ecuacion, x: str, trace: Trace):
         raise _no("no se decide el signo de κ²")
     X = expresiones_ast.Sym(x)
     if signo > 0:
-        kappa = _raiz_positiva(k2)
+        kappa = edo_lineal_constante._raiz_positiva(k2)
         modos = [expresiones_ast.Call("cosh", (limpio(expresiones_ast.Mul(kappa, X)),)),
                  expresiones_ast.Call("sinh", (limpio(expresiones_ast.Mul(kappa, X)),))]
         trace.regla("contorno.modos", f"κ² = {mvexpr_presentacion.text(k2)} > 0 (parámetros positivos): "
                     f"y = C₁cosh({mvexpr_presentacion.text(kappa)}{x}) + C₂senh({mvexpr_presentacion.text(kappa)}{x})",
                     why="raíces ±κ del característico")
     else:
-        kappa = _raiz_positiva(_bonito(expresiones_ast.Neg(k2)))
+        kappa = edo_lineal_constante._raiz_positiva(_bonito(expresiones_ast.Neg(k2)))
         modos = [expresiones_ast.Call("cos", (limpio(expresiones_ast.Mul(kappa, X)),)),
                  expresiones_ast.Call("sin", (limpio(expresiones_ast.Mul(kappa, X)),))]
         trace.regla("contorno.modos", f"κ² = {mvexpr_presentacion.text(k2)} < 0: y = C₁cos + C₂sen",
                     why="raíces ±iκ del característico")
     yp = expresiones_ast.Num(Fraction(0)) if Q.es_cero(ec.f) else _bonito(expresiones_ast.Div(ec.f, a0))
     return modos, yp
-
-
-def _raiz_positiva(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
-    """√e con los parámetros positivos: √(c·Π vᵃ) = √c·Π v^(a/2) si los exponentes son pares."""
-    from academic_core.domain.circuits.mathlab import multiple_integrando
-    from academic_core.domain.circuits.mathlab import polinomios_multivariables as P
-
-    try:
-        R = multiple_integrando._racional(e)
-        num, den = (R.left, R.right) if isinstance(R, expresiones_ast.Div) else (R, expresiones_ast.Num(Fraction(1)))
-        pn, pd = P.as_poly(num), P.as_poly(den)
-    except Exception:  # noqa: BLE001
-        return _bonito(expresiones_ast.Root(2, e))
-    if len(pn) == 1 and len(pd) == 1:
-        (mn, cn), = pn.items()
-        (md, cd), = pd.items()
-        if all(k % 2 == 0 for _, k in mn) and all(k % 2 == 0 for _, k in md) and cn > 0 and cd > 0:
-            raiz_n = P.to_expr({tuple((v, k // 2) for v, k in mn): Fraction(1)})
-            raiz_d = P.to_expr({tuple((v, k // 2) for v, k in md): Fraction(1)})
-            c = _bonito(expresiones_ast.Root(2, Q.num(cn / cd)))
-            return _bonito(expresiones_ast.Div(expresiones_ast.Mul(c, raiz_n), raiz_d))
-    return _bonito(expresiones_ast.Root(2, e))
 
 
 def contorno(ecuacion: str, a, b, cond_a: tuple, cond_b: tuple, x: str = "x",
@@ -150,6 +128,8 @@ def contorno(ecuacion: str, a, b, cond_a: tuple, cond_b: tuple, x: str = "x",
         raise _error("BAD_INPUT", "un problema de contorno de dos puntos es de orden 2 y lineal")
     a, b = _leer(a), _leer(b)
     try:
+        if any(mvexpr_walk.variables(k) for k in ec.coefs if k is not None):
+            raise _no("con parámetros, la base en senos hiperbólicos")
         g = edo_lineal_constante.general(ec, trace)
         modos = [Q.a_expr([m], x) for m in g.homogenea]
         yp = Q.a_expr(g.particular, x) if isinstance(g.particular, list) else g.particular

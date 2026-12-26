@@ -17,7 +17,6 @@ from __future__ import annotations
 import hashlib
 import io
 import os
-import shutil
 import tempfile
 import urllib.request
 import zipfile
@@ -2363,12 +2362,28 @@ def _local_name(member: str) -> str:
     return member.replace("/", "__")
 
 
-def _download(ds: Dataset, target: Path) -> None:
+class ItuMapsStopped(ItuMapsError):
+    """Se ha pedido parar la descarga."""
+
+
+def _copy(source, out, tick) -> None:
+    """Copia a trozos cortos, para poder parar pronto, y comprueba que llega todo lo que el servidor anunció."""
+    size, done = (getattr(source, "headers", None) or {}).get("Content-Length"), 0
+    while chunk := source.read(_CHUNK // 16):
+        out.write(chunk)
+        done += len(chunk)
+        tick(len(chunk))
+    if size is not None and done != int(size):
+        raise OSError(f"la conexión se cortó: llegaron {done} de {size} bytes")
+
+
+def _download(ds: Dataset, target: Path, tick=lambda _n: None) -> None:
+    """``tick(bytes)`` por cada trozo; para parar, que lance una excepción."""
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=target.parent, suffix=".part")
     try:
         with os.fdopen(fd, "wb") as out, urllib.request.urlopen(ds.url, timeout=_TIMEOUT_S) as resp:
-            shutil.copyfileobj(resp, out, _CHUNK)
+            _copy(resp, out, tick)
         got = _sha256_file(Path(tmp))
         if got != ds.zip_sha256:
             raise ItuMapsError(f"{ds.name}: SHA-256 del ZIP descargado {got} ≠ {ds.zip_sha256}")
@@ -2452,6 +2467,43 @@ def ensure_member(dataset: str, member: str, *, download: bool = True) -> Path:
     if all((folder / _local_name(m)).exists() for m in ds.members):
         zpath.unlink()                      # todo extraído: el ZIP de origen sobra (se rehace si falta algo)
     return path
+
+
+def has(needs: Mapping) -> bool:
+    """Si están en la caché todos los ficheros de ``{conjunto: (ficheros…)}``. No mira las huellas: eso, al leerlos."""
+    return all((cache_root() / name / _local_name(m)).is_file() for name, members in needs.items() for m in members)
+
+
+def fetch(needs: Mapping, progress=lambda _done: None, stopped=lambda: False) -> None:
+    """Descarga lo que falte de ``{conjunto: (ficheros…)}``, extrae solo eso y borra los ZIP. ``progress(bytes)`` lleva lo
+    descargado en total; si ``stopped()`` da verdadero, para sin dejar nada a medias."""
+    done = 0
+
+    def tick(count: int) -> None:
+        nonlocal done
+        if stopped():
+            raise ItuMapsStopped("Descarga parada")
+        done += count
+        progress(done)
+
+    for name, members in needs.items():
+        if has({name: members}):
+            continue
+        ds, folder = DATASETS[name], cache_root() / name
+        for rest in folder.glob("*.part"):          # de una descarga cortada
+            rest.unlink(missing_ok=True)
+        zpath = folder / "source.zip"
+        if not (zpath.exists() and _sha256_file(zpath) == ds.zip_sha256):
+            try:
+                _download(ds, zpath, tick)
+            except OSError as exc:
+                raise ItuMapsUnavailable(f"{name}: no se pudo descargar ({exc})") from exc
+        for member in members:
+            if stopped():
+                raise ItuMapsStopped("Descarga parada")
+            ensure_member(name, member, download=False)
+        zpath.unlink(missing_ok=True)
+        _NESTED.clear()                             # los ZIP interiores ocupan cientos de MB en memoria
 
 
 def read_member_text(dataset: str, member: str, *, download: bool = True) -> str:

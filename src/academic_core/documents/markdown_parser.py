@@ -13,8 +13,9 @@ import re
 
 from academic_core.documents import ast as A
 
+_MAX_LEVELS = 20
 PARSER_NAME = "markdown-parser"
-PARSER_VERSION = "3.0"
+PARSER_VERSION = "3.1"  # nested lists keep their level; "V_in y V_out" is not italics
 
 # code spans and "\$" are matched first so that nothing inside them is math;
 # "$x$" needs no space inside and no digit after it ("5 $ y 10 $" is money)
@@ -31,9 +32,10 @@ _INLINE_RE = re.compile(
     r"(?P<code>`(?P<code_text>[^`]+)`)"
     r"|(?P<img>!\[(?P<img_alt>[^\]]*)\]\((?P<img_target>[^)\s]+)(?:\s+\"(?P<img_title>[^\"]*)\")?\))"
     r"|(?P<link>\[(?P<link_label>[^\]]+)\]\((?P<link_target>[^)\s]+)(?:\s+\"(?P<link_title>[^\"]*)\")?\))"
-    r"|(?P<strongem>\*\*\*(?P<strongem_ast>[^*]+)\*\*\*|___(?P<strongem_us>[^_]+)___)"
-    r"|(?P<strong>\*\*(?P<strong_ast>[^*]+)\*\*|__(?P<strong_us>[^_]+)__)"
-    r"|(?P<em>\*(?P<em_ast>[^*]+)\*|_(?P<em_us>[^_]+)_)")
+    r"|(?P<strongem>\*\*\*(?P<strongem_ast>[^*]+)\*\*\*|(?<!\w)___(?P<strongem_us>[^_]+)___(?!\w))"
+    r"|(?P<strong>\*\*(?P<strong_ast>[^*]+)\*\*|(?<!\w)__(?P<strong_us>[^_]+)__(?!\w))"
+    r"|(?P<em>\*(?P<em_ast>[^*]+)\*|(?<!\w)_(?P<em_us>[^_]+)_(?!\w))")
+_ITEM_RE = re.compile(r"^(\s*)(?:[-*+]|(\d+)[.)])\s+(.*)$")
 
 
 def parse_inline(s: str) -> list:
@@ -101,6 +103,20 @@ def _split_row(line: str) -> list[str]:
     return [c.strip() for c in line.strip().strip("|").split("|")]
 
 
+def _list(run: list[tuple[int, bool, str]], level: int = 0) -> A.Node:
+    """``(indent, numbered, text)`` lines: what is indented two or more under an item is its sublist."""
+    indent, ordered, _ = run[0]
+    items, at = [], 0
+    while at < len(run):
+        end = at + 1
+        while level < _MAX_LEVELS and end < len(run) and run[end][0] >= indent + 2:
+            end += 1
+        inside = [_list(run[at + 1:end], level + 1)] if end > at + 1 else []
+        items.append(A.list_item([A.paragraph(parse_inline(run[at][2])), *inside]))
+        at = end
+    return A.bullet_list(items, ordered=ordered)
+
+
 def parse_markdown(src: str, filename: str = "") -> A.Document:
     lines = src.splitlines()
     blocks: list = []
@@ -154,13 +170,11 @@ def parse_markdown(src: str, filename: str = "") -> A.Document:
             blocks.append(A.quote(sub.children))
             continue
         if (re.match(r"^(\s*[-*+]\s+)", line) or re.match(r"^(\s*\d+[.)]\s+)", line)):
-            items, ordered = [], bool(re.match(r"^\s*\d+[.)]\s+", line))
-            while i < len(lines) and (re.match(r"^\s*[-*+]\s+", lines[i])
-                                      or re.match(r"^\s*\d+[.)]\s+", lines[i])):
-                text = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", lines[i])
-                items.append(A.list_item([A.paragraph(parse_inline(text))]))
+            run = []
+            while i < len(lines) and (item := _ITEM_RE.match(lines[i])):
+                run.append((len(item.group(1).expandtabs(4)), item.group(2) is not None, item.group(3)))
                 i += 1
-            blocks.append(A.bullet_list(items, ordered=ordered))
+            blocks.append(_list(run))
             continue
         if "|" in line and i + 1 < len(lines) and _is_table_sep(lines[i + 1]):
             header = A.table_row([A.table_cell(parse_inline(c), header=True)

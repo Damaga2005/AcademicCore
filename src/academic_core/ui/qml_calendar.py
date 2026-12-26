@@ -16,6 +16,7 @@ from academic_core.application import subject_overview as so
 from academic_core.application.school_calendar import as_series
 from academic_core.domain.schedule import Series
 
+from .save_file import save
 from .qml_labs import SERIES_OF, SERIES_OTHER
 from .qml_subjects import ACTIVITY_KINDS, DataBridge, activity_fields, day_tag, finish_activity
 
@@ -427,7 +428,7 @@ class CalendarBridge(DataBridge):
     def exportIcs(self) -> None:
         path, _filter = QFileDialog.getSaveFileName(None, "Exportar el calendario", "calendario.ics", "Calendario (*.ics)")
         if path:
-            self._try(lambda: Path(path).write_text(self.core.calendar.export_ics(), encoding="utf-8", newline=""),
+            self._try(lambda: save(path, self.core.calendar.export_ics().encode()),
                       "Calendario exportado")
 
 

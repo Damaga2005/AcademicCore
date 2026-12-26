@@ -31,7 +31,8 @@ Column {
         AcText { width: 118; height: 30; verticalAlignment: Text.AlignVCenter; text: choose.label; font.pixelSize: 13; color: Theme.secondary; elide: Text.ElideRight }
         AcSegmented { objectName: "style_" + choose.key; small: true; model: choose.options.map(o => o[1]); controlled: true; currentIndex: choose.options.findIndex(o => o[0] === root.s[choose.key]); onPicked: index => report.setStyle(choose.key, choose.options[index][0]) }
     }
-    component Check: AcCheckBox { property string key; objectName: "style_" + key; checked: root.s[key] ?? false; onToggled: report.setStyle(key, checked) }
+    component Check: AcCheckBox {
+        width: Math.min(implicitWidth, parent?.width ?? implicitWidth); property string key; objectName: "style_" + key; checked: root.s[key] ?? false; onToggled: report.setStyle(key, checked) }
     component Tint: Flow {
         id: tint
         property string key

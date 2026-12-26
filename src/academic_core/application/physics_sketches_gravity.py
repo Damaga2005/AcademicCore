@@ -15,28 +15,41 @@ def _ellipse(peri: float, apo: float, start: int = 0, stop: int = 360) -> list[P
     return [(a * math.cos(math.radians(t)) - c, q * math.sin(math.radians(t))) for t in range(start, stop + 1, 3)]
 
 
+def masses(bodies: list, spot: list, field: list, strong: float, back: list | None = None, title: str = "Varias masas y el campo que crean en el punto P", name: str = "P") -> Sketch | None:
+    """Masas y lo que pasa en P; ``back`` es de dónde sale lo que se lleva hasta P."""
+    places = [(*m["pos"], 0.0, 0.0)[:3] for m in bodies]
+    p = (*spot, 0.0, 0.0)[:3]
+    seen = (*places, p, *([(*back, 0.0, 0.0)[:3]] if back else []))
+    if any(q[2] for q in seen) or len(places) > 8:
+        return None
+    size = max(max(q[k] for q in seen) - min(q[k] for q in seen) for k in (0, 1))
+    top = max(m["m_kg"] for m in bodies)
+    if size <= 0 or top <= 0:
+        return None
+    b = Board()
+    for i, (m, q) in enumerate(zip(bodies, places, strict=True), 1):
+        b.line(p[:2], q[:2], role="soft", dash=True)
+        b.circle(q[:2], 0.07 * size * (m["m_kg"] / top) ** (1 / 3))
+        level = sum(abs(q[1] - o[1]) < 0.3 * size for o in places[:i - 1])      # a la misma altura, una etiqueta debajo y otra encima, o más abajo si por encima pasa la línea a P
+        b.text((q[0], q[1] + (-0.15 if level % 2 == 0 else 0.15 if p[1] - q[1] < 0.1 * size else -0.27) * size), f"m{sub(i)} = {num(m['m_kg'])} kg")
+    if back:
+        b.arrow(seen[-1][:2], p[:2], "speed", "")
+        b.dot(seen[-1][:2], "ray", "sale")
+    tight = any(0 < q[0] - p[0] < 0.25 * size and abs(q[1] - p[1]) < 0.1 * size for q in places)      # una masa pegada a su derecha taparía el nombre
+    b.dot(p[:2], "force", "" if tight else name)
+    if tight:
+        b.text((p[0], p[1] - 0.15 * size), name)
+    if strong:
+        b.arrow(p[:2], (p[0] + 0.4 * size * field[0] / strong, p[1] + 0.4 * size * field[1] / strong), "force", f"g = {num(strong)} m/s²")
+        b.said.append(f"campo de {num(strong)} m/s²")
+    return b.done(title)
+
+
 @draws("calculadora_camp_gravitatori_newtonia")
 def _satellite(e: dict, v: dict) -> Sketch | None:
     b = Board()
     if e["modo"] == "superposicion_masas":
-        places = [(*m["pos"], 0.0, 0.0)[:3] for m in e["masas"]]
-        p, g = (*e["punto_eval"], 0.0, 0.0)[:3], v["g_vector_m_s2"]
-        if any(q[2] for q in (*places, p)) or len(places) > 8:
-            return None
-        size = max(max(q[k] for q in (*places, p)) - min(q[k] for q in (*places, p)) for k in (0, 1))
-        top = max(m["m_kg"] for m in e["masas"])
-        if size <= 0 or top <= 0:
-            return None
-        for i, (m, q) in enumerate(zip(e["masas"], places, strict=True), 1):
-            b.line(p[:2], q[:2], role="soft", dash=True)
-            b.circle(q[:2], 0.07 * size * (m["m_kg"] / top) ** (1 / 3))
-            b.text((q[0], q[1] - 0.15 * size), f"m{sub(i)} = {num(m['m_kg'])} kg")
-        b.dot(p[:2], "force", "P")
-        strong = v["g_modulo_m_s2"]
-        if strong:
-            b.arrow(p[:2], (p[0] + 0.4 * size * g[0] / strong, p[1] + 0.4 * size * g[1] / strong), "force", f"g = {num(strong)} m/s²")
-            b.said.append(f"campo de {num(strong)} m/s²")
-        return b.done("Varias masas y el campo que crean en el punto P")
+        return masses(e["masas"], e["punto_eval"], v["g_vector_m_s2"], v["g_modulo_m_s2"])
     R, r = e["R_cuerpo_m"], v["radio_orbita_r_m"]
     if not 0 < R < r:
         return None

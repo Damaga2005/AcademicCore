@@ -20,6 +20,7 @@ from academic_core.application import circuit_sketch as K
 from academic_core.application.circuit_scene import G as STEP
 from academic_core.application.circuit_scene import scene
 
+from .save_file import save
 from . import state_store
 from .plot import Cursor, Curva, Ejes, Marcador, limites_redondos
 from .qml_subjects import DataBridge
@@ -34,8 +35,8 @@ def _work(text: str, kind: str, probes: list[str], asked: dict) -> tuple[dict, S
     try:
         r = G.rig(text)
     except (ValueError, ArithmeticError) as exc:
-        return {"nodes": [], "meters": [], "usual": []}, S.Run(kind, error=str(exc))
-    return {"nodes": r.nodes, "meters": r.meters, "usual": G.default_probes(r)}, S.simulate(text, kind, probes, asked)
+        return {"nodes": [], "meters": [], "usual": [], "kinds": []}, S.Run(kind, error=str(exc))
+    return {"nodes": r.nodes, "meters": r.meters, "usual": G.default_probes(r), "kinds": [k for k, _t in S.kinds(text)]}, S.simulate(text, kind, probes, asked)
 
 
 def _shape(text: str) -> list:
@@ -51,7 +52,7 @@ class SimBridge(DataBridge):
         super().__init__(nav.core, parent)
         self.nav, self.bench = nav, bench
         self._kind, self._probes, self._asked, self._for = "op", [], {}, None
-        self._head: dict = {"nodes": [], "meters": [], "usual": []}
+        self._head: dict = {"nodes": [], "meters": [], "usual": [], "kinds": []}
         self._run, self._known = S.Run("op"), {}
         self._open = self._stale = False
         self._cursors = ["", ""]
@@ -165,6 +166,9 @@ class SimBridge(DataBridge):
             for old in ("from", "to", "values"):
                 if self._kind != "par" or old == "values":
                     mine.pop(old, None)
+        if key == "amp":                                      # otro integrado: los datos del anterior no valen
+            for old in ("vos", "ib", "ios", "top", "bottom", "a0", "gbw", "ro", "sr"):
+                mine.pop(old, None)
         if key == "target":
             mine.pop("low", None)
             mine.pop("high", None)
@@ -206,9 +210,9 @@ class SimBridge(DataBridge):
         self.changed.emit()
 
     # -- lo que se ve ---------------------------------------------------------------------------
-    @Property("QVariantList", constant=True)
+    @Property("QVariantList", notify=changed)
     def kinds(self) -> list[dict]:
-        return [{"id": k, "text": t} for k, t in S.KINDS]
+        return [{"id": k, "text": t} for k, t in S.KINDS if k != "gate" or k in self._head["kinds"] or self._kind == k]
 
     @Property("QVariant", notify=changed)
     def view(self) -> dict:
@@ -246,6 +250,10 @@ class SimBridge(DataBridge):
         return Curva(name or c.name, tuple(zip(map(_dec, c.x), map(_dec, ys if ys is not None else c.y), strict=True)), eje=eje,
                      estilo=_STYLES[1] if eje == "der" else "continua", color=f"series{c.probe}")
 
+    @staticmethod
+    def _dashed(c: S.Curve) -> Curva:
+        return Curva(c.name, tuple(zip(map(_dec, c.x), map(_dec, c.y), strict=True)), estilo=_STYLES[1], color=f"series{c.probe}")
+
     def _overlay(self, eje_of=lambda _c: "izq") -> list[Curva]:
         return [Curva(c.name, tuple(zip(c.x, c.y, strict=True)), eje=eje_of(c), estilo="punteada", color=f"series{5 - c.probe % 6}")
                 for c in self._measured.get(self._kind, [])]
@@ -253,23 +261,38 @@ class SimBridge(DataBridge):
     @Property("QVariant", notify=figured)
     def figure(self):
         run = self._run
+        if run.kind == "mc" and not run.error and run.data.get("cloud"):
+            return self._cloud(run.data)
         if run.error or not run.curves:
             return None
         d = run.data
         if run.kind == "ac" or run.kind == "par" and d["view"] == "ac":
             cuts = d.get("cuts", [])
             lines = tuple(Cursor(_dec(f), text) for f, _db, text, _k in cuts) if len(cuts) <= 3 else ()  # más, y los rótulos se pisan
-            return (Ejes("frecuencia", "módulo (dB)", x_log=True, unidad_x="Hz", **_span([c.y for c in run.curves])),
-                    (*map(self._curve, run.curves), *self._overlay()), lines, tuple(Marcador(_dec(f), _dec(db)) for f, db, _t, _k in cuts))
+            return (Ejes("frecuencia", "módulo (dB)", x_log=True, unidad_x="Hz", **_span([c.y for c in (*run.curves, *run.model)])),
+                    (*map(self._curve, run.curves), *map(self._dashed, run.model), *self._overlay()), lines, tuple(Marcador(_dec(f), _dec(db)) for f, db, _t, _k in cuts))
         amps = {c.unit for c in run.curves} == {"A"}
         both = {c.unit for c in run.curves} == {"V", "A"}
         axes = Ejes(d["ref"] if run.kind == "dc" else "t", "corriente" if amps else "tensión", "corriente" if both else "",
                     unidad_x=d["unit"] if run.kind == "dc" else "s", unidad_izq="A" if amps else "V", unidad_der="A" if both else "",
-                    **_span([c.y for c in run.curves if c.unit == ("A" if amps else "V")]), **(_span([c.y for c in run.curves if c.unit == "A"], "y_der_") if both else {}))
+                    **_span([c.y for c in (*run.curves, *run.model) if c.unit == ("A" if amps else "V")]), **(_span([c.y for c in run.curves if c.unit == "A"], "y_der_") if both else {}))
         curves = tuple(self._curve(c, eje="der" if both and c.unit == "A" else "izq") for c in run.curves)
         cursors = (Cursor(_dec(d["now"][0]), d["now"][1]),) if run.kind == "dc" and "now" in d else \
             tuple(Cursor(_dec(self._read[k]), k.upper()) for k in "ab" if k in self._read) if run.kind == "tr" else ()
-        return axes, (*curves, *self._overlay()), cursors
+        return axes, (*curves, *map(self._dashed, run.model), *self._overlay()), cursors
+
+    @staticmethod
+    def _cloud(d: dict):
+        """Las muestras frente al valor de una pieza, su recta y los límites que se admiten."""
+        c, unit = d["cloud"], d["unit"]
+        xs, ys = [x for x, _y in c["dots"]], [y for _x, y in c["dots"]]
+        dots = tuple((_dec(x), _dec(y)) for x, y in c["dots"])
+        ends = (min(xs), max(xs))
+        edges = tuple(Curva("límite", tuple((_dec(x), _dec(v)) for x in ends), estilo="discontinua", color="tertiary") for v in d["limits"])
+        seen = [*ys, *d["limits"]]
+        air = (max(seen) - min(seen)) * 0.05
+        return (Ejes(c["ref"], next(t["text"] for t in d["targets"] if t["id"] == d["target"]), unidad_x=c["unit"], unidad_izq=unit if unit != "dB" else "", x_min=_dec(ends[0]), x_max=_dec(ends[1]), y_min=_dec(min(seen) - air), y_max=_dec(max(seen) + air)),
+                (Curva("Cada muestra", dots, estilo="puntos", color="series0"), *([Curva("Recta que mejor pasa", tuple((_dec(x), _dec(y)) for x, y in c["line"]), color="series1")] if c["line"] else []), *edges), ())
 
     @Property("QVariant", notify=figured)
     def phase(self):
@@ -382,7 +405,7 @@ class SimBridge(DataBridge):
         title = dict(S.KINDS)[self._kind]
         path, _filter = QFileDialog.getSaveFileName(None, f"Guardar los datos: {title}", f"{self._kind}.csv", "Tabla (*.csv)")
         if path:
-            self._try(lambda: Path(path).write_text(S.to_csv(self._run), encoding="utf-8"), "Datos guardados")
+            self._try(lambda: save(path, S.to_csv(self._run)), "Datos guardados")
 
 
 def _dec(v) -> Decimal:

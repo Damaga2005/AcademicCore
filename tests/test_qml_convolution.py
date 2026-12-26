@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import QPointF, Qt  # noqa: E402
 from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from test_qml_bench import own_state  # noqa: E402, F401 - fixture automática
@@ -148,7 +148,7 @@ def test_the_screen(opened):
     assert _named(widget, "convError")[0].isVisible() and not any(i.isVisible() for i in _named(widget, "convResultPlot"))
 
 
-@pytest.mark.parametrize("width", [1440, 1024, 800, 640])
+@pytest.mark.parametrize("width", [1440, 1024, 800, 640, 390])
 def test_nothing_overflows(opened, width):
     widget, _nav, conv = opened(width)
     for name in ("echo", "list", "auto", "delay", "rects", "rc"):
@@ -156,3 +156,39 @@ def test_nothing_overflows(opened, width):
         _wait(conv)
         QTest.qWait(80)
         assert _overflowing(_page(widget)) == [], name
+        slide, card = _named(widget, "convSlide")[0], _named(widget, "convSteps")[0]
+        assert slide.mapToItem(card, QPointF(slide.width(), 0)).x() <= card.width() + 1 and slide.width() > 120, name
+
+
+@pytest.mark.parametrize("name,many", [("echo", 19), ("delay", 11), ("rects", 41)])
+def test_the_slide_can_be_taken_away(qapp, tmp_path, name, many):
+    from PySide6.QtGui import QImageReader
+    b = ConvolutionBridge(qml_nav.Nav(core=None))
+    b.start()
+    _wait(b)
+    b.example(name)
+    _wait(b)
+    film, at = b.film(), b.view["now"]
+    assert len(film.ms) == many
+    shots = [film.frame(k, 0.5) for k in (0, many // 2, many - 1)]
+    assert shots[0] != shots[1] != shots[2]
+    said = []
+    b.said.connect(said.append)
+    b.saveTo(str(tmp_path / "c.gif"), "gif")
+    assert said == ["Guardado «c.gif»"] and QImageReader(str(tmp_path / "c.gif")).imageCount() == many and b.view["now"] == at
+    b.saveTo(str(tmp_path / "no" / "c.gif"), "gif")
+    assert b.view["wrong"] == "No se ha podido guardar ahí."
+    b.put("first", "[1 2")                              # lo que no se entiende no se guarda
+    _wait(b)
+    b.saveTo(str(tmp_path / "d.gif"), "gif")
+    assert not (tmp_path / "d.gif").exists()
+
+
+def test_a_long_signal_takes_only_some_steps(qapp):
+    from academic_core.ui.qml_convolution import MOST
+    b = ConvolutionBridge(qml_nav.Nav(core=None))
+    b.start()
+    _wait(b)
+    b.put("first", "u[n] - u[n-150]")
+    _wait(b)
+    assert b.view["ready"] and 48 < len(b.film().ms) <= MOST

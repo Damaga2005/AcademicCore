@@ -10,7 +10,7 @@ final-value theorem is gated on its pole condition.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from fractions import Fraction
 
@@ -557,6 +557,9 @@ def _measure(times: tuple, values: tuple) -> _Measured:
     for v in tail:
         total = ctx.add(total, v)
     yss = ctx.divide(total, Decimal(len(tail)))
+    if yss < 0:  # a response that settles below zero is measured upside down
+        up = _measure(times, tuple(ctx.minus(v) for v in values))
+        return replace(up, steady_state=yss)
 
     kmax = 0
     for i in range(1, n):

@@ -158,6 +158,30 @@ def _q(v: Decimal, unidad: str) -> Quantity:
     return Quantity(v, parse_unit(unidad))
 
 
+def _capacidades_mos(ref: str, crudos: dict, entorno) -> dict:
+    """Solapes (CGSO, CGDO, CGBO en F/m) y uniones de sustrato (CBD, CBS: el total en F, no por
+    superficie) de una tarjeta MOS, con PB, MJ y FC si hay uniones."""
+    from academic_core.domain.circuits.units import Quantity as _Qty
+    from academic_core.domain.circuits.units import Unit as _Unit
+    por_metro = _Unit("F/m", "F", "", (-1, -3, 4, 2, 0, 0, 0), Decimal(1))
+    out: dict = {}
+    for campo, clave in (("Cgso", "CGSO"), ("Cgdo", "CGDO"), ("Cgbo", "CGBO")):
+        v = _num(crudos.get(clave, "0"), entorno, f"{ref}.{clave}")
+        if v > 0:
+            out[campo] = _Qty(v, por_metro)
+    for campo, clave in (("Cjbd", "CBD"), ("Cjbs", "CBS")):
+        v = _num(crudos.get(clave, "0"), entorno, f"{ref}.{clave}")
+        if v > 0:
+            out[campo] = _q(v, "F")
+    if "Cjbd" in out or "Cjbs" in out:
+        for campo, clave, unidad in (("Pb", "PB", "V"), ("Mj", "MJ", "1"), ("Fc", "FC", "1")):
+            if clave in crudos:
+                v = _num(crudos[clave], entorno, f"{ref}.{clave}")
+                if v > 0:
+                    out[campo] = _q(v, unidad)
+    return out
+
+
 def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff, avisos):
     """Parametros del motor para un MOS LEVEL=2 (ngspice MOS2, subconjunto DC
     de `mna.mosfet_nivel2`): Kp POR CUADRO (sin W/Le), W y Le explicitos.
@@ -248,25 +272,12 @@ def _params_mos2(ref, polaridad, signo, val, crudos, entorno, instancia, w, leff
                                  _Unit("1/m^2", "m", "", (0, -2, 0, 0, 0, 0, 0), Decimal(1)))
     _fld("Xj", "XJ", "m")
     _fld("Neff", "NEFF", "1")
-    _dims_cap = {"F/m": (-1, -3, 4, 2, 0, 0, 0), "F/m^2": (-1, -4, 4, 2, 0, 0, 0)}
-    for _campo, _clave, _uni in (("Cgso", "CGSO", "F/m"), ("Cgdo", "CGDO", "F/m"),
-                                 ("Cgbo", "CGBO", "F/m"), ("Cbd", "CBD", "F/m^2"),
-                                 ("Cbs", "CBS", "F/m^2")):
-        if _clave in crudos and _num(crudos[_clave], entorno, f"{ref}.{_clave}") > 0:
-            params[_campo] = _Qty(_num(crudos[_clave], entorno, f"{ref}.{_clave}"),
-                                  _Unit(_uni, "F", "", _dims_cap[_uni], Decimal(1)))
+    params.update(_capacidades_mos(ref, crudos, entorno))
     for _campo, _clave in (("Ad", "AD"), ("As", "AS")):
         if _clave in instancia:
             _av = _num(instancia[_clave], entorno, f"{ref}.{_clave}")
             if _av > 0:
                 params[_campo] = _Qty(_av, _Unit("m^2", "m", "", (0, 2, 0, 0, 0, 0, 0), Decimal(1)))
-    if ("Cbd" in params or "Cbs" in params):
-        if "PB" in crudos:
-            params["Pb"] = _q(_num(crudos["PB"], entorno, f"{ref}.PB"), "V")
-        if "MJ" in crudos:
-            params["Mj"] = _q(_num(crudos["MJ"], entorno, f"{ref}.MJ"), "1")
-        if "FC" in crudos:
-            params["Fc"] = _q(_num(crudos["FC"], entorno, f"{ref}.FC"), "1")
     if "U0" in crudos or "UO" in crudos:
         _u0k = "U0" if "U0" in crudos else "UO"
         _u0 = _num(crudos[_u0k], entorno, f"{ref}.{_u0k}")
@@ -484,17 +495,15 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     params[motor_n] = _q(n, "1")
             # cargas de union (2026-12-14): deplexion (CJE/CJC por AREA, con
             # VJE/MJE de ngspice por defecto) y difusion TF/TR constantes;
-            # XTF/PTF (TF dependiente) no se modelan: se avisa y vale TF pelado
-            for _xtf in ("XTF", "PTF"):
-                if _xtf in crudos and _num(crudos[_xtf], entorno, f"{ref}.{_xtf}") != 0:
-                    avisos.append(f"{ref}: {_xtf} = {crudos[_xtf]} (TF dependiente de la "
-                                  "polarizacion) no se modela: se usa TF constante")
+            # XTF, VTF, ITF y PTF entran como parámetros del motor (GUMMEL_POON)
             for _cjo, _motor_c, _vdef, _motor_v, _mdef, _motor_m in (
                     ("CJE", "Cje", "0.75", "Vje", "0.33", "Mje"),
                     ("CJC", "Cjc", "0.75", "Vjc", "0.33", "Mjc")):
                 if _cjo in crudos and _num(crudos[_cjo], entorno, f"{ref}.{_cjo}") > 0:
-                    _vk = _cjo[0] + _cjo[2]  # VJE / VJC
-                    _mk = "M" + _cjo[2]      # MJE / MJC
+                    # VJE/PE y MJE/ME (o VJC/PC y MJC/MC). Hasta 2026-12-26 la clave se componía mal
+                    # («CE» en vez de «VJE») y los valores de la tarjeta se perdían sin aviso
+                    _vk = _motor_v.upper() if _motor_v.upper() in crudos else "P" + _cjo[2]
+                    _mk = _motor_m.upper() if _motor_m.upper() in crudos else "M" + _cjo[2]
                     params[_motor_c] = _q(_num(crudos[_cjo], entorno, f"{ref}") * area, "F")
                     params[_motor_v] = _q(_num(crudos.get(_vk, _vdef), entorno, f"{ref}"), "V")
                     params[_motor_m] = _q(_num(crudos.get(_mk, _mdef), entorno, f"{ref}"), "1")
@@ -605,6 +614,8 @@ def aplica(letra: str, ref: str, modelo: dict, instancia: dict,
                     if _tox <= 0:
                         raise EntradaInvalida(f"{ref}: TOX tiene que ser > 0")
                     params["Tox"] = _q(_tox, "m")
+                params.update(_capacidades_mos(ref, crudos, entorno))
+                if {"Tox", "Cgso", "Cgdo", "Cgbo"} & set(params):
                     params["W"] = _q(w, "m")
                     params["Le"] = _q(leff, "m")
                 # diodos de sustrato L1 (como L2): JS x Ad/As o IS (defecto 1e-14)
@@ -932,7 +943,7 @@ ALIAS_DINAMICA = {"D": {"CJ0": "CJO", "CJ": "CJO", "MJ": "M", "PB": "VJ"},
 #: dinámica de la pieza no se importa (falla cerrado; la continua sí)
 DINAMICA_NO = {
     "D": {},
-    "Q": {"XTF": "TF dependiente de la polarización (XTF)"},
+    "Q": {},
     "M": {},
     "J": {},
 }
@@ -996,6 +1007,8 @@ def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
     usados = sorted(k for k in crudos if k in DINAMICA[letra])
     avisos = []
     _trans = [k for k in usados if letra == "Q" and k in CARGAS_Q]
+    if letra in ("M", "J"):         # sus capacidades son parámetros del motor (mna/mosfet.py, mna/jfet.py)
+        _trans += [k for k in usados if k != "M"]
     if letra == "D":
         _trans += [k for k in usados
                    if k in {"CJO", "CJ0", "CJ", "TT", "CJSW", "VJSW", "MJSW"}
@@ -1010,7 +1023,7 @@ def dinamica(letra: str, ref: str, modelo: dict, instancia: dict,
         avisos.append(f"{ref}: CJSW sin PJ (perimetro 0): ngspice lo multiplica "
                       "por 0; sin capacidad lateral")
     if _trans:
-        _que = "cargas del diodo" if letra == "D" else "cargas GP"
+        _que = {"D": "cargas del diodo", "Q": "cargas GP"}.get(letra, "capacidades del transistor")
         avisos.append(f"{ref}: {', '.join(_trans)} entran en el AC de pequeña señal y "
                       f"en el transitorio ({_que})")
     texto = {k: str(x) for k, x in out.items()}

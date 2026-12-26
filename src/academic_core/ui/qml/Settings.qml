@@ -9,7 +9,7 @@ PageFlick {
     readonly property bool wide: width >= 860
     readonly property var v: settings.values
     readonly property var look: settings.look
-    readonly property var blocks: [looks, profile, reports, projects, review, search, keys, data_, parts, about]
+    readonly property var blocks: [looks, profile, reports, projects, review, statements, search, keys, data_, parts, about]
 
     Component.onCompleted: settings.load()
 
@@ -69,7 +69,7 @@ PageFlick {
             width: 200
             spacing: 2
             Repeater {
-                model: ["Apariencia", "Perfil", "Informes", "Proyectos", "Repaso", "Búsqueda", "Atajos", "Datos", "Componentes", "Acerca de"]
+                model: ["Apariencia", "Perfil", "Informes", "Proyectos", "Repaso", "Enunciados", "Búsqueda", "Atajos", "Datos", "Componentes", "Acerca de"]
                 AbstractButton {
                     id: jump
                     required property int index
@@ -100,7 +100,7 @@ PageFlick {
                 note: "El aspecto es de este equipo. Lo demás va con tus datos, y en la copia de seguridad."
                 SettingsRow {
                     title: "Tema"; note: "«Seguir el sistema» usa el modo claro u oscuro del sistema operativo"
-                    AcSegmented { objectName: "mode"; controlled: true; model: ["Seguir el sistema", "Claro", "Oscuro"]; currentIndex: root.look.modeIndex; onPicked: index => settings.setMode(index) }
+                    AcSegmented { objectName: "mode"; controlled: true; model: [root.width < 420 ? "Sistema" : "Seguir el sistema", "Claro", "Oscuro"]; currentIndex: root.look.modeIndex; onPicked: index => settings.setMode(index) }
                 }
                 SettingsRow {
                     small: true
@@ -114,7 +114,7 @@ PageFlick {
                         spacing: 4
                         Repeater { model: root.look.swatches; Rectangle { required property string modelData; width: 16; height: 16; radius: 4; color: modelData } }
                     }
-                    AcSegmented { objectName: "vision"; controlled: true; model: ["Estándar", "Aptos para daltonismo"]; currentIndex: root.look.vision ? 1 : 0; onPicked: index => settings.setLook("vision", index === 1) }
+                    AcSegmented { objectName: "vision"; controlled: true; model: ["Estándar", root.width < 420 ? "Daltonismo" : "Aptos para daltonismo"]; currentIndex: root.look.vision ? 1 : 0; onPicked: index => settings.setLook("vision", index === 1) }
                 }
                 SettingsRow {
                     title: "Densidad"; note: "Compacta muestra más filas en tablas y listas"
@@ -190,7 +190,8 @@ PageFlick {
                 }
                 SettingsRow {
                     title: "Tipos que acepta el banco"; note: "Los de otras clases, como un .zip, se aceptan siempre"
-                    Row {
+                    Grid {
+                        columns: root.width < 420 ? 2 : 4
                         spacing: 6
                         Repeater { model: settings.types; ToggleChip { required property var modelData; objectName: "type_" + modelData.id; text: modelData.name; on: modelData.on; onClicked: settings.toggleType(modelData.id) } }
                     }
@@ -208,6 +209,12 @@ PageFlick {
                 TextRow { key: "gaps"; title: "Días entre repasos"; size: 120; note: "Cuaderno de errores · tras el primer acierto, el segundo…, separados por comas; si faltan, se repite el último" }
                 TextRow { key: "practice_gaps"; title: "Días hasta repetir un ejercicio"; size: 120; note: "Practicar · si te ha costado, si bien y si fácil" }
                 FlagRow { key: "notify"; title: "Avisar en Inicio cuando toque repasar" }
+            }
+
+            SettingsBlock {
+                id: statements
+                title: "Enunciados"
+                FlagRow { key: "ai_read"; title: "Segunda lectura con la IA de este equipo"; note: "En Física y en Circuitos lee los enunciados que la app no entiende; en Física, además, comprueba los que sí. Hace falta tener Ollama con el modelo qwen3:4b. Nada sale del equipo. Sin tarjeta gráfica tarda y ocupa el procesador" }
             }
 
             SettingsBlock {
@@ -246,8 +253,30 @@ PageFlick {
                     AcButton { objectName: "openFolder"; text: "Abrir carpeta de datos"; enabled: settings.folder !== ""; onClicked: settings.openFolder() }
                 }
                 SettingsRow {
-                    title: "Copia de seguridad"; note: "Todo en un archivo .zip, y se comprueba al terminar"
-                    AcButton { objectName: "backup"; text: settings.busy ? "Espera…" : "Crear copia…"; enabled: !settings.busy && settings.folder !== ""; onClicked: settings.backup() }
+                    objectName: "backupRow"
+                    title: "Copia de seguridad"; note: settings.restore.text; error: settings.dataErrors.backup
+                    Row {
+                        spacing: 8
+                        visible: !settings.restore.pending
+                        AcButton { objectName: "backup"; text: settings.busy ? "Espera…" : "Crear…"; enabled: !settings.busy && settings.folder !== ""; onClicked: settings.backup() }
+                        AcButton { objectName: "restore"; visible: !settings.busy; text: "Recuperar…"; enabled: settings.folder !== ""; onClicked: settings.openBackup() }
+                    }
+                    Row {
+                        spacing: 8
+                        visible: settings.restore.pending
+                        AcButton { objectName: "restoreCancel"; text: "No cambiar"; onClicked: settings.cancelRestore() }
+                        AcButton { objectName: "restoreClose"; kind: "primary"; text: "Cerrar la app"; onClicked: settings.closeApp() }
+                    }
+                }
+                SettingsRow {
+                    visible: settings.restore.before.length > 0
+                    title: "Volver a lo de antes"; note: "Lo que había al recuperar una copia. Sigue en la carpeta de datos hasta que la borres tú"
+                    AcButton { objectName: "restoreBack"; text: "Volver…"; enabled: !settings.busy; onClicked: undo.open() }
+                }
+                SettingsRow {
+                    objectName: "spareRow"
+                    title: "Espacio en disco"; note: settings.spare.text; error: settings.dataErrors.spare
+                    AcButton { objectName: "spare"; text: settings.busy ? "Espera…" : settings.spare.any ? "Borrarlos…" : "Buscar lo que sobra"; enabled: !settings.busy && settings.folder !== ""; onClicked: settings.spare.any ? free.open() : settings.lookForSpare() }
                 }
                 SettingsRow {
                     title: "Asignaturas"; note: "En JSON, para pasarlas a otro equipo"
@@ -318,6 +347,35 @@ PageFlick {
         }
     }
 
+    Connections { target: settings; function onArchiveReady() { restoring.open() } }
+    AcConfirmDialog {
+        id: restoring
+        objectName: "restoreDialog"
+        width: Math.min(400, parent ? parent.width - 40 : 400)
+        title: "¿Recuperar esta copia?"
+        message: settings.restore.ask
+        acceptText: "Recuperar"
+        onAccepted: settings.confirmRestore()
+        onRejected: settings.cancelRestore()
+    }
+    AcConfirmDialog {
+        id: undo
+        objectName: "undoDialog"
+        width: Math.min(400, parent ? parent.width - 40 : 400)
+        title: "¿Volver a lo de antes?"
+        message: "Se pone lo de la carpeta «" + (settings.restore.before[0] ?? "") + "» al volver a abrir la app. Lo de ahora se guarda aparte."
+        acceptText: "Volver"
+        onAccepted: settings.goBack(settings.restore.before[0])
+    }
+    AcConfirmDialog {
+        id: free
+        objectName: "spareDialog"
+        width: Math.min(400, parent ? parent.width - 40 : 400)
+        title: "¿Borrar lo que no se usa?"
+        message: settings.spare.ask
+        acceptText: "Borrar"
+        onAccepted: settings.freeSpare()
+    }
     AcConfirmDialog {
         id: confirm
         title: "¿Volver a los ajustes de fábrica?"

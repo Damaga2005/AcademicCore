@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 import uuid
 import zipfile
 
@@ -249,7 +251,7 @@ def test_the_index_goes_to_each_block(screen):  # noqa: F811
     widget, _nav = screen("settings")
     page = _page(widget)
     jumps = [i for i in _items(page) if i.objectName() == "jump"]
-    assert len(jumps) == 10
+    assert len(jumps) == 11
     seen = []
     for jump in jumps:
         _click(widget, jump)
@@ -258,7 +260,7 @@ def test_the_index_goes_to_each_block(screen):  # noqa: F811
     assert seen == sorted(seen) and seen[0] < 100 < seen[2]
 
 
-@pytest.mark.parametrize("width", [1440, 1100, 800, 480])
+@pytest.mark.parametrize("width", [1440, 1100, 800, 480, 390])
 @pytest.mark.parametrize("look", [{}, {"mode": "dark"}, {"contrast": "high"}])
 def test_nothing_overflows(screen, core, width, look):  # noqa: F811
     s = AppSettings(core.personal)
@@ -305,3 +307,113 @@ def test_without_a_core(qapp):
     bridge.load()
     bridge.setText("name", "Ana")
     assert bridge.values["name"] == "Ana" and bridge.folder == "" and bridge.components == [] and not bridge.busy
+
+
+# -- lo que ocupa y no usa nada --------------------------------------------------------------------
+def _aged(core, sha):  # noqa: F811
+    at = time.time() - 3 * 24 * 3600
+    os.utime(core.blobs._path(sha), (at, at))
+    return sha
+
+
+def test_a_removed_file_can_be_freed(screen, core, tmp_path):  # noqa: F811
+    keep, gone = tmp_path / "una.txt", tmp_path / "dos.txt"
+    keep.write_text("se queda")
+    gone.write_text("se quita " * 200)
+    pid = core.projects.create("Amplificador", SID).stable_id
+    files = [core.projects.file(pid, core.projects.add_file(pid, p)) for p in (keep, gone)]
+    shas = [_aged(core, f.sha) for f in files]
+    widget, _nav = screen("settings", 1440, 1000)
+    b = widget.rootContext().contextProperty("settings")
+    said = []
+    b.said.connect(said.append)
+    b.lookForSpare()
+    _wait()
+    assert not b.spare["any"] and "No sobra nada" in b.spare["text"]
+    core.projects.delete_file(pid, files[1].id)
+    b.lookForSpare()
+    _wait()
+    assert b.spare["text"] == "Ya no usa nada: 1 archivo, 1,8 kB"
+    button = next(i for i in _items(_top(widget)) if i.objectName() == "spare")
+    assert button.property("text") == "Borrarlos…"
+    button.clicked.emit()                                   # primero pregunta
+    QTest.qWait(80)
+    dialog = widget.rootObject().findChild(QObject, "spareDialog")
+    assert dialog.property("opened") and core.blobs.exists(shas[1])
+    dialog.accept()
+    _wait()
+    assert said == ["Liberados 1,8 kB"] and not core.blobs.exists(shas[1])
+    assert core.projects.content(core.projects.file(pid, files[0].id)) == b"se queda" and not b.spare["any"]
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_row_fits(screen, core, width):  # noqa: F811
+    _aged(core, core.blobs.put_bytes(b"suelto"))
+    widget, _nav = screen("settings", width, 1000, mode="light" if width > 400 else "dark")
+    b = widget.rootContext().contextProperty("settings")
+    b.lookForSpare()
+    _wait()
+    assert b.spare["any"] and _overflowing(_page(widget)) == []
+
+
+# -- recuperar una copia ---------------------------------------------------------------------------
+def test_restore_from_the_screen(screen, core, tmp_path, monkeypatch):  # noqa: F811
+    from academic_core.application.restore import Restore
+    path = tmp_path / "copia.zip"
+    core.projects.create("De la copia", SID)
+    core.backup.export_zip(path, core.blobs.root)
+    core.projects.create("Posterior", SID)
+    widget, _nav = screen("settings", 390, 1000, mode="dark")
+    b = widget.rootContext().contextProperty("settings")
+    root = widget.rootObject()
+    pick = lambda p: monkeypatch.setattr(qml_settings.QFileDialog, "getOpenFileName", lambda *a: (str(p), ""))  # noqa: E731
+    bad = tmp_path / "mala.zip"
+    bad.write_text("nada")
+    pick(bad)
+    b.openBackup()
+    _wait()
+    assert "no es una copia" in b.dataErrors["backup"] and b.errorMessage == "" and not root.findChild(QObject, "restoreDialog").property("opened")
+    pick(path)
+    b.openBackup()
+    _wait()
+    dialog = root.findChild(QObject, "restoreDialog")
+    assert dialog.property("opened") and "1 proyecto y" in b.restore["ask"] and b.dataErrors["backup"] == ""
+    dialog.reject()
+    QTest.qWait(80)
+    assert not b.restore["pending"] and not core.restore.pending
+    b.openBackup()
+    _wait()
+    dialog.accept()
+    QTest.qWait(80)
+    assert b.restore["pending"] and "al volver a abrir" in b.restore["text"] and _overflowing(_page(widget)) == []
+    b.cancelRestore()
+    assert not b.restore["pending"]
+    b.openBackup()
+    _wait()
+    dialog.accept()
+    QTest.qWait(80)
+    kept = Restore(core.settings.storage.location).apply()  # como al abrir la app
+    b.refresh()
+    assert b.restore["before"] == [kept] and not b.restore["pending"]
+    QTest.qWait(50)
+    assert _overflowing(_page(widget)) == []
+    undo = root.findChild(QObject, "undoDialog")
+    undo.open()
+    QTest.qWait(80)
+    assert kept in undo.property("message")
+    undo.accept()
+    QTest.qWait(80)
+    assert b.restore["pending"]
+
+
+def test_long_jobs_have_no_time_limit(bridge, monkeypatch):
+    """Una copia de muchos datos no se corta a los 60 s."""
+    from academic_core.application import plazo
+    monkeypatch.setattr(plazo, "MAX_OPERACION_S", 0.05)
+    got = []
+    bridge.run_long(got.append, lambda: time.sleep(0.2) or "copia")
+    _wait()
+    assert got == ["copia"]
+    bridge.run(got.append, lambda: [time.sleep(0.01) for _ in range(50)])
+    _wait()
+    assert got == ["copia"] and bridge.errorMessage

@@ -12,10 +12,34 @@ from __future__ import annotations
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contrato as C
+from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
+from academic_core.domain.circuits.mathlab import mvexpr_walk
 from academic_core.domain.circuits.mathlab import verify as V
-from academic_core.domain.circuits.mathlab.calculadoras_base import _finalizar
+from academic_core.domain.circuits.mathlab.calculadoras_base import _expresion_de, _finalizar, _presentable
 from academic_core.domain.circuits.mathlab.trace import Trace
+
+
+def _en_un_punto(exprs: list, punto: object, nombres: tuple[str, ...] | list[str], trace: Trace) -> list[str]:
+    """Cada expresión con las coordenadas del punto puestas."""
+    if isinstance(punto, (list, tuple)) and len(punto) <= len(nombres):
+        punto = dict(zip(nombres, punto, strict=False))
+    if not isinstance(punto, dict):
+        raise C.error("BAD_INPUT", "el punto se da con un valor para cada coordenada")
+    valores = {str(k): _expresion_de({"v": str(v)}, "v") for k, v in punto.items()}
+    if any(mvexpr_walk.variables(v) for v in valores.values()):
+        raise C.error("BAD_INPUT", "las coordenadas del punto tienen que ser números")
+    fuera = []
+    for e in exprs:
+        for k, v in valores.items():
+            e = mvexpr_walk.substitute(e, k, v)
+        e = _presentable(e, Trace(), profunda=True)
+        if not mvexpr_walk.variables(e) and mvexpr_evaluacion_especiales.evaluate(e) is None:
+            raise C.error("BAD_INPUT", "en ese punto no existe")
+        fuera.append(mvexpr_presentacion.pretty(e))
+    donde = ", ".join(f"{k} = {mvexpr_presentacion.pretty(v)}" for k, v in valores.items())
+    trace.regla("operadores.punto", f"Con {donde}: {', '.join(fuera)}", why="primero se deriva y al final se sustituye: al revés, todas las derivadas de un número saldrían 0")
+    return fuera
 
 
 def _operadores_calc(peticion: C.Peticion) -> C.Resultado:
@@ -53,14 +77,16 @@ def _operadores_calc(peticion: C.Peticion) -> C.Resultado:
 
     def vec(v):
         return "(" + ", ".join(mvexpr_presentacion.pretty(c) for c in v) + ")"
-    if calculo == "gradiente":
-        texto = "∇V = " + vec(OP.gradiente(dato("V"), sistema, trace))
-    elif calculo == "divergencia":
-        texto = "∇·F = " + mvexpr_presentacion.pretty(OP.divergencia(dato("campo"), sistema, trace))
-    elif calculo == "rotacional":
-        texto = "∇×F = " + vec(OP.rotacional(dato("campo"), sistema, trace))
-    elif calculo == "laplaciano":
-        texto = "∇²V = " + mvexpr_presentacion.pretty(OP.laplaciano(dato("V"), sistema, trace))
+    if calculo in ("gradiente", "divergencia", "rotacional", "laplaciano"):
+        nombre = {"gradiente": "∇V", "divergencia": "∇·F", "rotacional": "∇×F", "laplaciano": "∇²V"}[calculo]
+        sale = getattr(OP, calculo)(dato("V" if calculo in ("gradiente", "laplaciano") else "campo"), sistema, trace)
+        lista = list(sale) if calculo in ("gradiente", "rotacional") else [sale]
+        texto = f"{nombre} = " + (vec(lista) if len(lista) > 1 else mvexpr_presentacion.pretty(sale))
+        if e.get("punto") is not None:
+            coordenadas = {"cartesianas": ("x", "y", "z"), "cilindricas": ("r", "phi", "z"), "esfericas": ("r", "theta", "phi")}.get(sistema, ("x", "y", "z"))
+            en = _en_un_punto(lista, e["punto"], coordenadas, trace)
+            filas = {"En el punto": f"({', '.join(en)})" if len(en) > 1 else en[0], nombre: texto.split(" = ", 1)[1]}
+            return _finalizar(peticion, trace, filas, aproximado=None, sello=V.Seal(V.VERIFIED, "derivadas exactas; segundo camino en cartesianas o identidad comprobada", texto))
     elif calculo == "poisson":
         texto = "ρ = " + mvexpr_presentacion.text(OP.poisson(dato("V"), sistema, trace))
     elif calculo == "cambio_base":
@@ -150,7 +176,7 @@ def _numericos_calc(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "lu":
         L, U, perm, x = numericos_lambert_lu.lu(dato("matriz"), e.get("b"), trace)
         texto = ("L = [" + "; ".join(", ".join(map(str, f)) for f in L) + "], U = [" +
-                 "; ".join(", ".join(map(str, f)) for f in U) + f"], P = {perm}")
+                 "; ".join(", ".join(map(str, f)) for f in U) + "], P = [" + "; ".join(", ".join(str(int(j == p)) for j in range(len(perm))) for p in perm) + "]")
         if x is not None:
             texto += ", x = (" + ", ".join(map(str, x)) + ")"
     elif calculo in ("jacobi", "gauss_seidel"):

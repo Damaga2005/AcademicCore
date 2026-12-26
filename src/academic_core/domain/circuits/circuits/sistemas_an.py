@@ -15,7 +15,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.circuits import _mnaut as M
-from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calc_dispositivos import _entero, _num, _q
 from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
 from academic_core.domain.circuits.circuits.canonicos import gauss
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
@@ -181,12 +181,12 @@ def calc_dac(tipo: str, n_bits: str, vref: str, codigo: str | None = None, r: st
     tp = tipo.strip().lower()
     if tp not in ("r2r", "ponderado"):
         raise EntradaInvalida("tipo: r2r o ponderado")
-    N = int(_num(n_bits, "N"))
+    N = _entero(n_bits, "N", 1, 12)
     Vref, R = _q(vref, "V", "Vref"), _q(r, "ohm", "R")
     if not (1 <= N <= 12) or min(Vref, R) <= 0:
         raise EntradaInvalida("1 ≤ N ≤ 12, Vref > 0 y R > 0")
     Rf = _q(rf, "ohm", "Rf") if rf else R / 2             # R_f = R/2 da los pesos binarios 2^(k−N)
-    D = int(_num(codigo, "código")) if codigo is not None else None
+    D = _entero(codigo, "código", 0) if codigo is not None else None
     if D is not None and not (0 <= D < 2 ** N):
         raise EntradaInvalida(f"el código debe estar en [0, {2 ** N - 1}]")
     desv = {k: Fraction(Decimal(str(v))) for k, v in (desviaciones or {}).items()}
@@ -445,7 +445,7 @@ def calc_interruptor_sh(ron: str, rcarga: str, ch: str | None = None, rs: str = 
         out["ganancia_Ron"] = RL / (Ron + RL)
         out["error_Ron"] = -Ron / (Ron + RL)
         out["Ron_max_para_LSB"] = None
-        nb = int(_num(n_bits, "N"))
+        nb = _entero(n_bits, "N", 1, 64)
         Vfs = _q(vfs, "V", "Vfs")
         if nb < 1 or Vfs <= 0:
             raise EntradaInvalida("N ≥ 1 y Vfs > 0")

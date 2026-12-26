@@ -208,6 +208,54 @@ def test_a_file_that_looks_like_another_subjects_is_flagged(inside, tmp_path):
     assert (inside.proposals[0]["subject"], inside.proposals[0]["level"]) == (SID, "media")
 
 
+def _many(tmp_path, n=6):
+    out = []
+    for k in range(n):
+        f = tmp_path / f"apunts_{k}.txt"
+        f.write_text(f"texto {k}")
+        out.append(f)
+    return out
+
+
+def test_many_files_can_be_stopped(inside, core, tmp_path, monkeypatch):
+    """Lo que ya ha entrado se queda; lo demás sigue en la lista."""
+    from academic_core.application import plazo
+    monkeypatch.setattr(plazo, "MAX_OPERACION_S", 0.01)     # no cuenta: con muchos PDF se pasa del minuto
+    seen, said, before = [], [], len(core.library.files())
+    inside.stepChanged.connect(lambda: seen.append(inside.step))
+    inside.said.connect(said.append)
+    inside.propose(_many(tmp_path))
+    inside.propose([tmp_path / "otro.txt"])
+    assert said == ["Espera a que termine lo que está leyendo"]
+    _wait()
+    assert len(inside.proposals) == 6 and seen[0] == "Leyendo los archivos…" and seen[-1] == "Leyendo 6 de 6…"
+    real = type(core.library)._take
+
+    def two(self, p):
+        if len(core.library.files()) == before + 1:
+            inside.stop()
+        return real(self, p)
+    monkeypatch.setattr(type(core.library), "_take", two)
+    inside.take()
+    _wait()
+    assert len(core.library.files()) == before + 2 and "4 sin importar" in said[-1]
+    assert inside.importing and len(inside.proposals) == inside.ready == 4
+    monkeypatch.setattr(type(core.library), "_take", real)
+    inside.take()
+    _wait()
+    assert len(core.library.files()) == before + 6 and not inside.importing
+
+
+def test_closing_while_it_reads(inside, core, tmp_path):
+    inside.propose(_many(tmp_path))
+    inside.cancelImport()
+    _wait()
+    assert not inside.importing and not inside.busy
+    inside.propose(_many(tmp_path, 1))
+    _wait()
+    assert len(inside.proposals) == 1
+
+
 # -- buscar ----------------------------------------------------------------------------------------------
 def test_search(shelf):
     shelf.nav.go("learn/library")
@@ -540,7 +588,7 @@ def _full(core, folder):  # noqa: F811
 
 
 @pytest.mark.parametrize("theme", [{}, {"mode": "dark"}, {"mode": "dark", "contrast": "high"}], ids=["light", "dark", "contrast"])
-@pytest.mark.parametrize("width", [1440, 1100, 800, 480])
+@pytest.mark.parametrize("width", [1440, 1100, 800, 480, 390])
 def test_nothing_overflows(screen, core, folder, width, theme):  # noqa: F811
     f = _full(core, folder)
     widget, nav = screen("learn/library", width, **theme)
@@ -585,3 +633,116 @@ def test_the_subject_sheet_leads_to_its_library(screen, core):  # noqa: F811
     _click(widget, next(i for i in _items(widget.rootObject())
                         if i.isVisible() and str(i.property("text") or "").startswith("Biblioteca · ")))
     assert (nav.current, nav.shelfId) == ("library/subject", SID)
+
+
+def test_each_folder_shows_its_files_and_a_damaged_one_keeps_its_name(screen, core, filled, tmp_path):  # noqa: F811
+    widget, nav = screen("learn/library")
+    shelf = _shelf(widget)
+    broken = tmp_path / "apunts trencats.pdf"
+    broken.write_bytes(b"%PDF-1.4 roto")
+    filled.take(filled.propose([pdf(tmp_path / "apunts bons.pdf", "\n".join(["Tema 1. Fourier: toda señal periódica es una suma de senos"] * 6)), broken], SID))
+    shelf.refresh()
+    assert all(s["picture"] == "" for s in shelf.sheets[SID] if "bons" in s["title"] or "trencats" in s["title"])       # primero los nombres, sin esperar
+    QTest.qWait(400)
+    mine = shelf.sheets[SID]
+    assert 2 <= len(mine) <= 4 and all(s["title"] and s["kind"] for s in mine)
+    assert next(s for s in mine if "bons" in s["title"])["picture"].startswith("image://covers/")
+    assert next(s for s in mine if "trencats" in s["title"])["picture"] == ""
+    card = next(i for i in _all(widget, "studying") if i.property("text").startswith("Senyals"))
+    assert card.property("note") == f"{sum(f.subject_id == SID for f in filled.files())} archivos"
+    assert len([i for i in _items(card) if i.objectName() == "folderSheet"]) == len(mine)
+
+
+# -- soltar en una carpeta ---------------------------------------------------------------------------------
+def _own(core, subject):
+    return {f.filename: f for f in core.library.files() if f.subject_id == subject}
+
+
+def _drop(b, subject, *paths):
+    b.dropInto(subject, [QUrl.fromLocalFile(str(p)) for p in paths])
+    _wait()
+
+
+def test_a_clear_file_is_saved_at_once(shelf, core, tmp_path):
+    got = []
+    shelf.received.connect(got.append)
+    note = {c["id"]: c["note"] for c in shelf.studying}
+    f = pdf(tmp_path / "Tema 4 - Fourier.pdf", "Tema 4. Fourier")
+    _drop(shelf, CALC, f)
+    assert _own(core, CALC)[f.name].tab == L.NOTES and f.exists() and f.name not in _own(core, SID)
+    assert got == [CALC] and not shelf.importing and shelf.heard[-1] == "«Tema 4 - Fourier.pdf» guardado en Càlcul: Apuntes"
+    after = {c["id"]: c["note"] for c in shelf.studying}
+    assert int(after[CALC].split()[0]) == int(note[CALC].split()[0]) + 1 and after[SID] == note[SID]
+    assert "Fourier" in shelf.sheets[CALC][-1]["title"]              # lo último, delante
+    _drop(shelf, CALC, f)                                             # otra vez el mismo
+    assert got == [CALC] and "ya lo tenías" in shelf.heard[-1] and {c["id"]: c["note"] for c in shelf.studying} == after
+
+
+def test_a_doubtful_file_is_shown_before_saving(shelf, core, tmp_path):
+    got, before = [], len(core.library.files())
+    shelf.received.connect(got.append)
+    (tmp_path / "IMG_9.txt").write_text("x")                          # no se sabe qué es
+    (tmp_path / "SiS_final_gen2020.txt").write_text("y")              # parece de otra asignatura
+    (tmp_path / "cosa.bin").write_bytes(b"\x00\x01")                  # no se admite
+    (tmp_path / "apunts 7.txt").write_text("z")
+    _drop(shelf, CALC, *(tmp_path / n for n in ("IMG_9.txt", "SiS_final_gen2020.txt", "cosa.bin", "apunts 7.txt")))
+    assert len(core.library.files()) == before + 1 and got == [CALC] and "3 por revisar" in shelf.heard[-1]
+    assert shelf.importing and {r["name"] for r in shelf.proposals} == {"IMG_9.txt", "SiS_final_gen2020.txt", "cosa.bin"}
+    assert {r["subject"] for r in shelf.proposals if not r["error"]} == {CALC}
+
+
+def test_a_folder_a_web_address_and_a_missing_file(shelf, core, tmp_path):
+    before = len(core.library.files())
+    shelf.dropInto(CALC, [QUrl("https://example.com/a.pdf")])
+    assert "ningún archivo" in shelf.heard[-1] and not shelf.busy
+    (tmp_path / "todo").mkdir()
+    for n in range(3):
+        (tmp_path / "todo" / f"apunts {n}.txt").write_text(f"t{n}")
+    shelf.dropInto(CALC, [QUrl.fromLocalFile(str(tmp_path / "todo"))])
+    assert shelf.dropTarget == CALC and shelf.busy
+    shelf.dropInto(SID, [QUrl.fromLocalFile(str(tmp_path / "todo"))])
+    assert shelf.heard[-1].startswith("Espera")
+    _wait()
+    assert len(core.library.files()) == before + 3 and "3 archivos guardados en Càlcul" in shelf.heard[-1]
+    _drop(shelf, CALC, tmp_path / "no esta.pdf")
+    assert shelf.importing and shelf.proposals[0]["error"] == "no se pudo leer"
+
+
+def test_dropping_on_the_screen(screen, core, filled, tmp_path):  # noqa: F811
+    from test_qml_folder_card import QDragEnterEvent, QDropEvent, _drag
+    widget, _nav = screen("learn/library")
+    card = next(i for i in _all(widget, "studying") if i.property("text") == "Càlcul")
+    n = len(_own(core, CALC))
+    url = QUrl.fromLocalFile(str(pdf(tmp_path / "Tema 4 - Fourier.pdf", "x"))).toString()
+    at = card.mapToScene(QPointF(110, 120)).toPoint()
+    _drag(widget, QDragEnterEvent, at, [url])
+    _drag(widget, QDropEvent, at, [url])
+    _wait()
+    QTest.qWait(250)
+    assert len(_own(core, CALC)) == n + 1
+    assert next(i for i in _all(widget, "studying") if i.property("text") == "Càlcul") == card      # la misma, no una nueva
+    assert card.property("note") == f"{n + 1} archivos" and next(i for i in _items(card) if i.objectName() == "folderDone").isVisible()
+
+
+def test_a_folder_keeps_its_colour(screen, core, filled, tmp_path):  # noqa: F811
+    from test_qml_folder_card import P
+
+    def colour(widget):
+        glow = next(i for i in _all(widget, "studying") if i.property("text").startswith("Senyals")).property("glow")
+        return [c if isinstance(c, str) else c.name() for c in (glow.toVariant() if hasattr(glow, "toVariant") else glow)]
+    board, blue = tmp_path / "apunts pissarra.png", tmp_path / "Tema 4 - Fourier.pdf"
+    board.write_bytes(P.sample_picture("board"))
+    blue.write_bytes(P.sample_pdf("Fourier", ["uno"], "#2B4C9B"))
+    filled.take(filled.propose([board], SID))
+    widget, _nav = screen("learn/library")
+    shelf = _shelf(widget)
+    QTest.qWait(400)
+    green = colour(widget)
+    assert len(green) == 3 and green == shelf.sheets[SID][-1]["colors"]
+    _drop(shelf, SID, blue)
+    QTest.qWait(400)
+    assert "Fourier" in shelf.sheets[SID][-1]["title"] and shelf.sheets[SID][-1]["colors"] != green      # delante hay otra
+    assert colour(widget) == green
+    again = LibraryBridge(qml_nav.Nav(core=core))                      # al volver a abrir la app
+    again.load()
+    assert again.dyes[SID]["colors"] == green
