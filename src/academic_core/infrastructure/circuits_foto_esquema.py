@@ -359,6 +359,10 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
         raise EsquemaFotoError("OCR no disponible: instala Tesseract para leer esquemas en foto")
 
     gris = V.cargar(bytes(datos))
+    # Estimar iluminación real del papel eliminando trazos oscuros con cierre morfológico
+    fondo = cv2.morphologyEx(gris, cv2.MORPH_CLOSE, np.ones((31, 31), np.uint8))
+    if float(np.std(fondo)) > 12.0:
+        gris = V.igualar_fondo(gris)
     binaria = V.tinta(gris)
     h, w = binaria.shape[:2]
 

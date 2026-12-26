@@ -218,18 +218,75 @@ def _tess_base_args(ruta_tess: str) -> list[str]:
     return [ruta_tess, "--tessdata-dir", td] if td else [ruta_tess]
 
 
-def texto_documento(
+@dataclass(frozen=True)
+class ResultadoOCR:
+    texto: str
+    confianza_media: float
+    palabras_baja_confianza: tuple[str, ...]
+    estrategia: str
+    angulo_deg: float
+
+
+def _ocr_tsv(ruta_tess: str, payload: bytes, idiomas: tuple[str | None, ...], tiempo: float) -> tuple[str, float, tuple[str, ...]]:
+    """Ejecuta Tesseract en modo TSV para obtener texto + confianza media + palabras dudosas (<60%)."""
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as fh:
+            fh.write(payload)
+            tmp = fh.name
+        mejor_texto, mejor_conf, mejor_bajas = "", -1.0, ()
+        for lang in idiomas:
+            cmd = [*_tess_base_args(ruta_tess), tmp, "stdout", "--oem", "3", "--psm", "6"] + (["-l", lang] if lang else []) + ["-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=0"]
+            p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tiempo, check=False)
+            if p.returncode != 0 or not p.stdout.strip():
+                continue
+            lineas_map: dict[tuple[str, str, str], list[str]] = {}
+            confs: list[float] = []
+            bajas: list[str] = []
+            for row in p.stdout.splitlines()[1:]:
+                cols = row.split("\t")
+                if len(cols) < 12:
+                    continue
+                word = cols[11].strip()
+                if not word:
+                    continue
+                try:
+                    c = float(cols[10])
+                except ValueError:
+                    c = -1.0
+                if c >= 0:
+                    confs.append(c)
+                    if c < 60.0 and any(ch.isalnum() for ch in word):
+                        bajas.append(word)
+                key = (cols[2], cols[3], cols[4])
+                lineas_map.setdefault(key, []).append(word)
+            texto = "\n".join(" ".join(ws) for ws in lineas_map.values()).strip()
+            if texto:
+                media = sum(confs) / len(confs) if confs else 0.0
+                if media > mejor_conf:
+                    mejor_texto, mejor_conf, mejor_bajas = texto, media, tuple(bajas[:12])
+                break
+        return mejor_texto, max(0.0, mejor_conf), mejor_bajas
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def texto_documento_con_confianza(
     datos: bytes,
     *,
     idiomas: tuple[str | None, ...] = ("spa+eng", "eng", None),
     preprocesar: bool = True,
     tiempo: float = 120.0,
-) -> str:
-    """Lee un bloque de texto (enunciado, hoja o página escaneada) con Tesseract local.
+) -> ResultadoOCR:
+    """OCR multi-estrategia con puntuación de confianza y preprocesado adaptativo (sombras, CLAHE, inclinación).
 
-    Si OpenCV está disponible y ``preprocesar=True``, iguala el fondo (sombras), corrige
-    inclinaciones moderadas, amplía texto pequeño a ~32 px y añade margen blanco para
-    mejorar la precisión de Tesseract. Sin Tesseract lanza ``VisionNoDisponible``.
+    Prueba primero una pasada limpia (rápida y óptima para capturas y PDFs); si la confianza
+    media es < 78 % o el texto es muy corto, prueba automáticamente igualado de sombras + CLAHE
+    y alto contraste, eligiendo la estrategia con mejor confianza.
     """
     if not isinstance(datos, (bytes, bytearray)) or not datos:
         raise ValueError("la imagen está vacía")
@@ -238,63 +295,93 @@ def texto_documento(
         raise VisionNoDisponible(
             "OCR no disponible: tesseract no está instalado o no está en el PATH")
     payload = bytes(datos)
-    sufijo = ".png"
-    if preprocesar:
-        try:
-            cv2, np = _cv()
-            gris = cargar(payload)
-            fondo = cv2.GaussianBlur(gris, (0, 0), 25)
-            if float(np.std(fondo)) > 12.0:
-                gris = igualar_fondo(gris)
-            try:
-                ang = inclinacion(gris)
-                if 0.4 <= abs(ang) <= 8.0:
-                    gris = rotar(gris, -ang)
-            except Exception:  # noqa: BLE001
-                pass
-            h_txt = alto_de_texto(componentes(tinta(gris)))
-            if 0 < h_txt < 28.0:
-                fac = min(3.0, 36.0 / h_txt)
-                gris = cv2.resize(gris, None, fx=fac, fy=fac, interpolation=cv2.INTER_CUBIC)
-            gris = cv2.copyMakeBorder(gris, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=255)
-            payload = a_png(gris)
-        except VisionNoDisponible:
-            pass
-    if not preprocesar or payload is bytes(datos):
-        if payload.startswith(b"\xff\xd8"):
-            sufijo = ".jpg"
-        elif payload[:4] == b"GIF8":
-            sufijo = ".gif"
-        elif payload[:2] == b"BM":
-            sufijo = ".bmp"
-        elif payload[:4] in (b"II*\x00", b"MM\x00*"):
-            sufijo = ".tiff"
+    ang_corr = 0.0
+    if not preprocesar:
+        txt, conf, bajas = _ocr_tsv(ruta_tess, payload, idiomas, tiempo)
+        return ResultadoOCR(txt, conf, bajas, "directa", 0.0)
+    try:
+        cv2, np = _cv()
+        gris = cargar(payload)
+    except VisionNoDisponible:
+        txt, conf, bajas = _ocr_tsv(ruta_tess, payload, idiomas, tiempo)
+        return ResultadoOCR(txt, conf, bajas, "sin_opencv", 0.0)
+
+    try:
+        ang = inclinacion(gris)
+        if 0.4 <= abs(ang) <= 10.0:
+            gris = rotar(gris, -ang)
+            ang_corr = float(ang)
+    except Exception:  # noqa: BLE001
+        pass
+
+    h_txt = alto_de_texto(componentes(tinta(gris)))
+    if 0 < h_txt < 28.0:
+        fac = min(3.0, 36.0 / h_txt)
+        gris = cv2.resize(gris, None, fx=fac, fy=fac, interpolation=cv2.INTER_CUBIC)
+
+    def _pad(img):
+        return a_png(cv2.copyMakeBorder(img, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=255))
+
+    fondo = cv2.GaussianBlur(gris, (0, 0), 25)
+    std_fondo = float(np.std(fondo))
+    img_limpia = igualar_fondo(gris) if std_fondo > 12.0 else gris
+    txt_a, conf_a, bajas_a = _ocr_tsv(ruta_tess, _pad(img_limpia), idiomas, tiempo)
+    mejor = ResultadoOCR(txt_a, conf_a, bajas_a, "limpia", ang_corr)
+
+    if conf_a >= 78.0 and len(txt_a) >= 8:
+        return mejor
+
+    # Estrategia B: igualado de sombras + CLAHE + binarización Otsu (fotos de móvil con sombra o papel oscuro)
+    eq = igualar_fondo(gris)
+    clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8)).apply(eq)
+    _thr, otsu = cv2.threshold(clahe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    txt_b, conf_b, bajas_b = _ocr_tsv(ruta_tess, _pad(otsu), idiomas, tiempo)
+    if txt_b and (conf_b > mejor.confianza_media + 2.0 or (not mejor.texto and txt_b)):
+        mejor = ResultadoOCR(txt_b, conf_b, bajas_b, "sombras_clahe", ang_corr)
+
+    if mejor.confianza_media >= 82.0 and len(mejor.texto) >= 8:
+        return mejor
+
+    # Estrategia C: realce de nitidez (unsharp mask) para escaneos borrosos o lápiz suave
+    blur = cv2.GaussianBlur(eq, (0, 0), 1.5)
+    sharp = cv2.addWeighted(eq, 1.6, blur, -0.6, 0)
+    txt_c, conf_c, bajas_c = _ocr_tsv(ruta_tess, _pad(sharp), idiomas, tiempo)
+    if txt_c and (conf_c > mejor.confianza_media + 2.0 or (not mejor.texto and txt_c)):
+        mejor = ResultadoOCR(txt_c, conf_c, bajas_c, "nitidez", ang_corr)
+
+    return mejor
+
+
+def texto_documento(
+    datos: bytes,
+    *,
+    idiomas: tuple[str | None, ...] = ("spa+eng", "eng", None),
+    preprocesar: bool = True,
+    tiempo: float = 120.0,
+) -> str:
+    """Lee un bloque de texto (enunciado, hoja o página escaneada) con Tesseract local."""
+    res = texto_documento_con_confianza(datos, idiomas=idiomas, preprocesar=preprocesar, tiempo=tiempo)
+    if res.texto:
+        return res.texto
+    # Respaldo directo si TSV devolvió vacío
+    ruta_tess = tesseract()
+    if ruta_tess is None:
+        raise VisionNoDisponible("OCR no disponible: tesseract no está instalado o no está en el PATH")
     tmp = None
     try:
-        with tempfile.NamedTemporaryFile(suffix=sufijo, delete=False) as fh:
-            fh.write(payload)
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as fh:
+            fh.write(bytes(datos))
             tmp = fh.name
         ultimo = None
         for lang in idiomas:
-            for extra in (["--oem", "3", "--psm", "6"], []):
-                cmd = [*_tess_base_args(ruta_tess), tmp, "stdout", *extra] + (["-l", lang] if lang else [])
-                ultimo = subprocess.run(
-                    cmd,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=tiempo,
-                    check=False,
-                )
-                if ultimo.returncode == 0 and ultimo.stdout.strip():
-                    return ultimo.stdout
+            cmd = [*_tess_base_args(ruta_tess), tmp, "stdout"] + (["-l", lang] if lang else [])
+            ultimo = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tiempo, check=False)
+            if ultimo.returncode == 0 and ultimo.stdout.strip():
+                return ultimo.stdout
         if ultimo is None or ultimo.returncode != 0:
             detalle = (ultimo.stderr.strip()[:200] if ultimo is not None else "")
             raise InfrastructureError(f"tesseract falló: {detalle}")
         return ultimo.stdout
-    except subprocess.TimeoutExpired as exc:
-        raise InfrastructureError(f"tesseract tardó más de {int(tiempo)} s") from exc
     finally:
         if tmp is not None:
             try:
