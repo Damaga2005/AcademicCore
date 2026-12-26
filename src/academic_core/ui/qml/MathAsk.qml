@@ -39,6 +39,7 @@ AcCard {
             spacing: 6
             AcButton { id: go; objectName: "mathDetect"; text: "Detectar"; onClicked: maths.detect(input.text) }
             AcButton { objectName: "mathPhoto"; kind: "ghost"; text: "Foto / PDF…"; onClicked: maths.fromPhoto() }
+            AcButton { objectName: "mathClip"; kind: "ghost"; text: "Pegar captura"; onClicked: maths.fromClipboard() }
         }
     }
     Flow {

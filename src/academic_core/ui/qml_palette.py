@@ -150,6 +150,27 @@ class PaletteBridge(Bridge):
         self._read = (line, list(res.entradas))
         self._find()
 
+    @Slot()
+    def fromClipboard(self) -> None:  # noqa: N802
+        from academic_core.application import statement_ocr as O
+
+        from .qml_clipboard import clipboard_image_png
+
+        self.clearError()
+        data = clipboard_image_png()
+        if not data:
+            self._show(ValueError("No hay ninguna imagen en el portapapeles (usa Win+Shift+S para capturar)."))
+            return
+        try:
+            res = O.leer_enunciado_imagen(data)
+        except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
+            self._show(exc)
+            return
+        line = " ".join(res.texto.split())[:200]
+        self._query = line
+        self._read = (line, list(res.entradas))
+        self._find()
+
     def _ask_where(self) -> None:
         """Mira si lo escrito es un problema; si mientras se escribe más, se lee otra vez lo último."""
         said = self._query

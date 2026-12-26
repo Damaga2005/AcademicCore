@@ -835,13 +835,33 @@ class BenchBridge(DataBridge):
         if path:
             self.loadPhotoFile(path, text)
 
+    @Slot(str)
+    def pastePhoto(self, text: str = "") -> None:  # noqa: N802
+        """Pega una captura del portapapeles (esquema o captura completa texto+esquema) y la resuelve."""
+        from .qml_clipboard import clipboard_image_png
+
+        data = clipboard_image_png()
+        if not data:
+            self._statement = {"text": text, "wiring": self._statement.get("wiring", ""), "read": [], "netlist": "", "error": "No hay ninguna imagen en el portapapeles (captura con Win+Shift+S).", "elsewhere": {}}
+            self.changed.emit()
+            return
+        self._loadPhotoBytes(data, text)
+
     @Slot(str, str)
     def loadPhotoFile(self, path: str, text: str = "") -> None:  # noqa: N802
         """Lee la foto del esquema, rellena las conexiones y, si hay enunciado, interpreta y resuelve."""
+        try:
+            data = Path(path).read_bytes()
+        except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
+            self._statement = {"text": text, "wiring": self._statement.get("wiring", ""), "read": [], "netlist": "", "error": D.pretty(str(exc)), "elsewhere": {}}
+            self.changed.emit()
+            return
+        self._loadPhotoBytes(data, text)
+
+    def _loadPhotoBytes(self, data: bytes, text: str = "") -> None:  # noqa: N802
         from academic_core.application import circuit_photo as P
 
         try:
-            data = Path(path).read_bytes()
             res = P.resolver_foto_y_enunciado(data, text) if text.strip() else P.resolver_captura_examen(data)
         except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
             self._statement = {"text": text, "wiring": self._statement.get("wiring", ""), "read": [], "netlist": "", "error": D.pretty(str(exc)), "elsewhere": {}}

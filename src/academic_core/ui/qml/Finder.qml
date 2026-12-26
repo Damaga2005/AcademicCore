@@ -46,7 +46,7 @@ Popup {
             TextField {
                 id: input
                 objectName: "paletteInput"
-                anchors { left: glass.right; leftMargin: 10; right: ocrBtn.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                anchors { left: glass.right; leftMargin: 10; right: clipBtn.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 padding: 0
                 placeholderText: root.width >= 600 ? "Buscar o ir a — asignaturas, exámenes, proyectos, errores, calculadoras…" : "Buscar o ir a…"
                 placeholderTextColor: Theme.tertiary
@@ -63,6 +63,7 @@ Popup {
                 Keys.onReturnPressed: finder.choose(list.currentIndex)
                 Keys.onEnterPressed: finder.choose(list.currentIndex)
             }
+            AcButton { id: clipBtn; objectName: "paletteClip"; anchors { right: ocrBtn.left; rightMargin: 4; verticalCenter: parent.verticalCenter } small: true; kind: "ghost"; text: "Pegar captura"; onClicked: finder.fromClipboard() }
             AcButton { id: ocrBtn; objectName: "palettePhoto"; anchors { right: esc.left; rightMargin: 8; verticalCenter: parent.verticalCenter } small: true; kind: "ghost"; text: "Foto / PDF"; onClicked: finder.fromPhoto() }
             Key { id: esc; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: "Esc" }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.hairline }

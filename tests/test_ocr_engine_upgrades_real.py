@@ -107,3 +107,52 @@ def test_shadowed_circuit_schematic_photo_solved_exactly(qapp):
     ans = circuit_desk.study(esquema.netlist)
     volts = sorted(abs(v) for k, v in ans.table.tensiones.items() if k != "0")
     assert volts == [Fraction(6, 1), Fraction(12, 1)]
+
+
+def test_osd_autorotates_upside_down_180_photo(qapp):
+    """Una foto tomada boca abajo (180°) se endereza sola con Tesseract OSD y se lee bien."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    from PySide6.QtGui import QTransform
+
+    img = QImage(1150, 320, QImage.Format.Format_ARGB32)
+    img.fill(QColor("white"))
+    p = QPainter(img)
+    p.setPen(QColor("black"))
+    font = QFont("Arial")
+    font.setPixelSize(34)
+    p.setFont(font)
+    p.drawText(60, 100, "Un LED de 2 V y 20 mA se alimenta con 5 V.")
+    p.drawText(60, 180, "¿Qué resistencia hace falta para encender el LED?")
+    p.end()
+    rotated = img.transformed(QTransform().rotate(180))
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    rotated.save(buf, "PNG")
+
+    res = vision.texto_documento_con_confianza(bytes(buf.data()))
+    assert "LED" in res.texto and "20" in res.texto, (res.texto, res.angulo_deg)
+
+
+def test_clipboard_image_png_roundtrip_to_ocr(qapp):
+    """Pegar una captura desde el portapapeles (simulando Win+Shift+S) devuelve PNG válido y lo resuelve OCR."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    from PySide6.QtGui import QGuiApplication
+
+    from academic_core.ui.qml_clipboard import clipboard_image_png
+
+    img = QImage(900, 180, QImage.Format.Format_ARGB32)
+    img.fill(QColor("white"))
+    p = QPainter(img)
+    p.setPen(QColor("black"))
+    font = QFont("Arial")
+    font.setPixelSize(34)
+    p.setFont(font)
+    p.drawText(50, 100, "Pasa 45 a binario")
+    p.end()
+    QGuiApplication.clipboard().setImage(img)
+    png = clipboard_image_png()
+    assert png is not None and png.startswith(b"\x89PNG")
+    res = statement_ocr.leer_enunciado_imagen(png)
+    assert "45" in res.texto and "binario" in res.texto.lower()

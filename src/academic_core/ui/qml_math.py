@@ -307,6 +307,25 @@ class MathBridge(_Saved):
             return
         self.detect(" ".join(res.texto.split()))
 
+    @Slot()
+    def fromClipboard(self) -> None:  # noqa: N802
+        from academic_core.application import statement_ocr as O
+
+        from .qml_clipboard import clipboard_image_png
+
+        data = clipboard_image_png()
+        if not data:
+            self._message = "No hay ninguna imagen en el portapapeles (captura con Win+Shift+S)."
+            self.changed.emit()
+            return
+        try:
+            res = O.leer_enunciado_imagen(data, dominio="matematicas")
+        except Exception as exc:  # noqa: BLE001
+            self._message = str(exc)
+            self.changed.emit()
+            return
+        self.detect(" ".join(res.texto.split()))
+
     @Property(QObject, constant=True)
     def second(self) -> EquationReader:
         return self._second

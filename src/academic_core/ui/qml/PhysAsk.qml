@@ -39,6 +39,7 @@ AcCard {
             spacing: 6
             AcButton { id: find; objectName: "physDetect"; text: "Leer el enunciado"; onClicked: physics.detect(input.text) }
             AcButton { objectName: "physPhoto"; kind: "ghost"; text: "Foto / PDF…"; onClicked: physics.fromPhoto() }
+            AcButton { objectName: "physClip"; kind: "ghost"; text: "Pegar captura"; onClicked: physics.fromClipboard() }
         }
     }
     Flow {

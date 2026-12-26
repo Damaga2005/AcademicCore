@@ -227,6 +227,43 @@ class ResultadoOCR:
     angulo_deg: float
 
 
+def detectar_orientacion_deg(ruta_tess: str, payload: bytes, tiempo: float = 20.0) -> int:
+    """Detecta rotación gruesa (0, 90, 180 o 270°) con Tesseract OSD si ``osd.traineddata`` existe."""
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as fh:
+            fh.write(payload)
+            tmp = fh.name
+        # OSD siempre reside en el tessdata del sistema (junto al binario) aunque el usuario use tessdata propio
+        cmd = [ruta_tess, tmp, "stdout", "--psm", "0"]
+        p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tiempo, check=False)
+        out = (p.stdout or "") + "\n" + (p.stderr or "")
+        m_rot = re.search(r"Rotate:\s*(0|90|180|270)\b", out)
+        m_conf = re.search(r"Orientation confidence:\s*(\d+(?:\.\d+)?)", out)
+        if m_rot and m_conf and float(m_conf[1]) >= 2.0:
+            return int(m_rot[1])
+        return 0
+    except Exception:  # noqa: BLE001
+        return 0
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def _rotar_recto(gris, grados: int):
+    cv2, _np = _cv()
+    if grados == 90:
+        return cv2.rotate(gris, cv2.ROTATE_90_CLOCKWISE)
+    if grados == 180:
+        return cv2.rotate(gris, cv2.ROTATE_180)
+    if grados == 270:
+        return cv2.rotate(gris, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    return gris
+
+
 def _ocr_tsv(ruta_tess: str, payload: bytes, idiomas: tuple[str | None, ...], tiempo: float) -> tuple[str, float, tuple[str, ...]]:
     """Ejecuta Tesseract en modo TSV para obtener texto + confianza media + palabras dudosas (<60%)."""
     tmp = None
@@ -306,11 +343,26 @@ def texto_documento_con_confianza(
         txt, conf, bajas = _ocr_tsv(ruta_tess, payload, idiomas, tiempo)
         return ResultadoOCR(txt, conf, bajas, "sin_opencv", 0.0)
 
+    # 1) Rectificación automática de perspectiva solo si los 4 bordes son oscuros (hoja sobre mesa)
+    try:
+        bordes = np.concatenate([gris[0, :], gris[-1, :], gris[:, 0], gris[:, -1]])
+        if float(np.median(bordes)) < 110.0 and float(np.median(gris)) > float(np.median(bordes)) + 40.0:
+            if (esquinas := esquinas_papel(gris, fraccion_min=0.25)) is not None:
+                gris = enderezar(gris, esquinas)
+    except Exception:  # noqa: BLE001
+        pass
+
+    # 2) Auto-orientación 90°/180°/270° si el texto está girado o boca abajo (OSD)
+    rot_gruesa = detectar_orientacion_deg(ruta_tess, a_png(gris))
+    if rot_gruesa in (90, 180, 270):
+        gris = _rotar_recto(gris, rot_gruesa)
+        ang_corr += float(rot_gruesa)
+
     try:
         ang = inclinacion(gris)
         if 0.4 <= abs(ang) <= 10.0:
             gris = rotar(gris, -ang)
-            ang_corr = float(ang)
+            ang_corr += float(ang)
     except Exception:  # noqa: BLE001
         pass
 

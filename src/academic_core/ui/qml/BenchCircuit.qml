@@ -130,6 +130,7 @@ AcCard {
             spacing: 8
             AcButton { objectName: "interpret"; kind: "primary"; text: "Interpretar y resolver"; onClicked: bench.interpret(statement.text, wiring.text) }
             AcButton { objectName: "loadPhoto"; text: "Foto del esquema…"; onClicked: bench.loadPhoto(statement.text) }
+            AcButton { objectName: "pastePhoto"; kind: "ghost"; text: "Pegar captura"; onClicked: bench.pastePhoto(statement.text) }
         }
         Note { objectName: "statementError"; visible: words.s.error !== "" && !words.s.elsewhere.go; tone: "error"; text: "⚠ " + words.s.error }
         Note { objectName: "statementSecond"; visible: bench.second.view.text !== ""; tone: bench.second.view.warn ? "warning" : "info"; text: [bench.second.view.text, ...bench.second.view.taken].join("\n") }
