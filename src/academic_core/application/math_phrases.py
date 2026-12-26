@@ -483,7 +483,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (rf"(?P<what>gradiente|plano tangente)\s+(?:de |a |al |del )?(?:la )?(?:superficie |grafica )?(?:de )?(?P<f>.+?)\s+en\s+(?:el punto )?(?P<at>{_VEC})", _gradient_at),
     (r"(?:descompon(?:er)?|descomposicion|escribe|separa)?\s*(?:de )?(?:en )?(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)\s*(?:de |:)?\s*(?P<f>.+)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
     (r"(?P<f>[^=]*[a-z][^=]*/[^=]*[a-z][^=]*?)\s+en (?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)", lambda g: _form("fracciones_simples", "Partir una fracción en fracciones simples")(g) if not re.search(r"[a-z]{4,}", plain(g["f"])) else []),
-    (r"descompon(?:er)?\s+(?P<f>[^=]*[a-z][^=]*?)(?:\s+en (?:producto de )?factores)?", _split_it),
+    (r"descompon(?:er)?\s+(?:en (?:producto de )?factores\s+)?(?P<f>(?=[^=]*[a-z])(?:(?!\s+en (?:producto de )?factores)[^=])+)(?:\s+en (?:producto de )?factores)?", _split_it),
     (r"(?:descompon(?:er)?|escribe|separa)\s+(?P<f>.+?)\s+(?:en |como )(?:fracciones (?:simples|parciales)|suma de fracciones(?: simples)?)", _form("fracciones_simples", "Partir una fracción en fracciones simples")),
     (r"(?:suma|resta|opera|calcula|junta)\s+(?:las fracciones\s+)?(?P<f>[^=,;∫]*/[^=,;∫]*)", lambda g: [Guess("simplificar", _body(g["f"]), "Una cuenta con fracciones")] if readable(g["f"]) and not re.search(r"\b(?:de|del|a|hasta|entre) ", g["f"]) and len(_letters(g["f"])) > 1 else []),
     (r"complet(?:a|ar|ando)\s+(?:el |los )?cuadrados?\s*(?:de |en |:)?\s*(?P<f>[^=]+)", _form("completar_cuadrado", "Completar el cuadrado")),

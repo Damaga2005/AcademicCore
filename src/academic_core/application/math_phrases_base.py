@@ -95,7 +95,7 @@ def var(text: str) -> str:
 def body(text: str) -> str:
     """La fórmula, sin «la función» ni «f(x) =» delante."""
     t = re.sub(r"^(?:(?:la|el|de|del|funci[oó]n|curva|expresi[oó]n|polinomio)\s+)+", "", text.strip(), flags=re.IGNORECASE)
-    return re.sub(r"^(?:[a-zA-Z]\(\w\)|y)\s*=\s*", "", t).strip(" ,.;:")
+    return re.sub(r"^(?:[a-zA-Z]\s*\(\s*\w(?:\s*[,;]\s*\w){0,3}\s*\)|y)\s*=\s*", "", t).strip(" ,.;:")
 
 
 def number(text: str) -> int | None:

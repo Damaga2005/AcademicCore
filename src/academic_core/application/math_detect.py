@@ -13,6 +13,7 @@ from academic_core.application.math_catalog import plain
 from academic_core.application.math_entry import split
 from academic_core.application.math_phrases_angles_and_chases import angles_and_chases
 from academic_core.application.math_phrases_percentages_backwards import backwards
+from academic_core.application.math_phrases_savings_and_loans import savings_and_loans
 from academic_core.application.math_phrases_rates import rates
 from academic_core.application.math_phrases_same_thing import same_thing
 from academic_core.application.math_phrases_vat import vat
@@ -433,7 +434,7 @@ def detect(text: str) -> list[Guess]:
     if pairs := two_variables(text):
         found = pairs
     elif not found:
-        found = grouped_data(text) or draws_and_tests(text)
+        found = grouped_data(text) or draws_and_tests(text) or savings_and_loans(text)
     if found and _PART.match(found[0].why):
         return found
     each = [(p.label, detect(p.text)) for p in parts(text)]      # cada apartado aparte: que uno no se entienda no esconde los demás

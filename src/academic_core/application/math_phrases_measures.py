@@ -43,7 +43,7 @@ _NOTHING = re.compile(
     r"halla\w*|calcul\w*|encuentr\w*|encontrar|determin\w*|averigu\w*|di|cual|cuales|cuanto|dimension(?:es)?|medidas?|lados?|base|altura|rectangul[oa]s?|rectangular(?:es)?|numeros?|positivos|dos|descomp\w+|sumandos|partes|en|"
     r"forma|figura|entre|todos|todas|tal|tales|para|debe|deben|tener|ser|posible|lo|mas|modo|manera|caja|cajas|deposito|cilindro|cilindric[oa]s?|lata|bote|vaso|sin|tapa|tapadera|abiert[oa]s?|por|arriba|cerrad[oa]s?|cuadrad[ao]s?|"
     r"triangulo|construir|fabricar|hacer|cercar|vallar|campo|terreno|parcela|finca|jardin|huerto|granjero|agricultor|rio|muro|pared|junto|limita|lado|necesita|necesario|gast\w+|us\w+|utili\w+|emple\w+|cuando|como|queda|total|dicho|dichos|producto|suma|"
-    r"longitud|radio|numero|cantidad|si|cumplen?|optim\w+|mayor|menor|valores|ese|esos|esta|este|recta|recto)\b")
+    r"longitud|radio|numero|cantidad|si|hacen?|hagan?|cumplen?|optim\w+|mayor|menor|valores|ese|esos|esta|este|recta|recto)\b")
 
 
 def _tidy(t: str) -> tuple[str, str] | None:

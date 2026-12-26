@@ -20,6 +20,8 @@
   la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
 - Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
   se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
+- Matemáticas, ahorros y préstamos en cualquier orden (`math_phrases_savings_and_loans.py`): cuánto se obtiene, cuánto hay que poner, a qué interés, cuándo se duplica y la cuota de un préstamo. Si no se
+  dice si el interés es simple o compuesto, no se contesta. Además, «f(x,y) = …» ya se entiende en los puntos críticos (antes daba error), y «descompón x²−4 en factores».
 - Matemáticas, sorteos y contrastes contados con palabras (`math_phrases_draws_and_tests.py`): elegir varios de un grupo de dos clases, varias cartas de una baraja, varios que aciertan cada uno con su
   probabilidad, si una moneda o un dado están trucados, si la media ha cambiado, la nota del 10 % mejor, la media de una muestra, la función de distribución de una densidad y una tabla de contingencia.
   Corregido: «se sacan 5 cartas de una baraja francesa, ¿al menos un as?» se leía como una sola carta y daba 0; y «rey» no existía en la baraja de 52.
