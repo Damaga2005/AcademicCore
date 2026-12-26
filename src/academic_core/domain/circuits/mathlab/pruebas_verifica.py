@@ -620,6 +620,35 @@ def verifica(certificado: object) -> dict:
                           f"«verdadero»/True")
             conclusiones.append(prod)
 
+        elif regla == "deduccion_proposicional":
+            import itertools
+            from academic_core.domain.circuits.mathlab import logica_proposicional as LP
+            if not isinstance(antes, dict) or "premisas" not in antes or "conclusion" not in antes:
+                _rechazar(f"paso {k}: deduccion_proposicional requiere dict con 'premisas' y 'conclusion'")
+            premisas_raw = antes["premisas"]
+            concl_raw = antes["conclusion"]
+            if not isinstance(premisas_raw, (list, tuple)) or not (1 <= len(premisas_raw) <= 16):
+                _rechazar(f"paso {k}: deduccion_proposicional requiere 1..16 premisas")
+            if not isinstance(concl_raw, str) or not concl_raw.strip():
+                _rechazar(f"paso {k}: deduccion_proposicional requiere conclusión no vacía")
+            try:
+                premisas_ast = [LP._parse_logica(str(p)) for p in premisas_raw]
+                concl_ast = LP._parse_logica(concl_raw)
+            except Exception as exc:  # noqa: BLE001
+                _rechazar(f"paso {k}: fórmula proposicional inválida: {exc}")
+            variables = sorted({v for f in (*premisas_ast, concl_ast) for v in LP._vars_logica(f)})
+            if len(variables) > 8:
+                _rechazar(f"paso {k}: deduccion_proposicional admite como máximo 8 variables (llegaron {len(variables)})")
+            for vals in itertools.product((False, True), repeat=len(variables)):
+                env = dict(zip(variables, vals))
+                if all(LP._eval_logica(p, env) for p in premisas_ast) and not LP._eval_logica(concl_ast, env):
+                    ce = ", ".join(f"{v}={'V' if val else 'F'}" for v, val in env.items())
+                    _rechazar(f"paso {k}: la conclusión no se deduce de las premisas (contraejemplo: {ce})")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de deduccion_proposicional debe ser «verdadero»/True")
+            conclusiones.append(_Booleano(True, enunciado=("deduccion_proposicional", tuple(str(p) for p in premisas_raw), concl_raw)))
+
         else:  # regla == "teorema": el llamador suministra el dato comprobado
             ref = paso.get("referencia", paso.get("teorema"))
             if not isinstance(ref, str) or ref not in teoremas:

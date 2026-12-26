@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -69,6 +70,17 @@ def analiza_pdf(contenido: bytes) -> Borrador:
     return con_prefijo_fuente(analiza(texto), "pdf")
 
 
+_OCR_REF_L = re.compile(r"\b([RCLVI])l(?=\s*=)")
+_OCR_KOHM = re.compile(r"\b([kKmM]?)0hm\b", re.IGNORECASE)
+
+
+def _normaliza_ocr_circuitos(texto: str) -> str:
+    """Corrige confusiones típicas de Tesseract (``Rl =`` -> ``R1 =``, ``k0hm`` -> ``kohm``) sin alterar ``RL =``."""
+    limpio = texto.replace("\f", "\n")
+    limpio = _OCR_REF_L.sub(r"\g<1>1", limpio)
+    return _OCR_KOHM.sub(r"\g<1>ohm", limpio)
+
+
 def analiza_imagen(contenido: bytes) -> Borrador:
     """OCR de una imagen de enunciado con `tesseract` si está en el PATH; sin él, se rehúsa.
 
@@ -116,4 +128,4 @@ def analiza_imagen(contenido: bytes) -> Borrador:
                 os.unlink(tmp)
             except OSError:
                 pass
-    return con_prefijo_fuente(analiza(r.stdout.replace("\f", "\n")), "ocr")
+    return con_prefijo_fuente(analiza(_normaliza_ocr_circuitos(r.stdout)), "ocr")

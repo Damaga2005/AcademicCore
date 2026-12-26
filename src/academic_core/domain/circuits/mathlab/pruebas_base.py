@@ -23,7 +23,7 @@ REGLAS = (
     "desigualdad_cadena", "congruencia", "por_casos",
     "induccion_polinomica", "absurdo",
     "recurrencia_lineal", "raiz_exacta", "division_polinomica",
-    "induccion_suma", "induccion_producto",
+    "induccion_suma", "induccion_producto", "deduccion_proposicional",
 )
 
 #: topes duros del dominio de cada regla (no prueban corrección por sí solos).
