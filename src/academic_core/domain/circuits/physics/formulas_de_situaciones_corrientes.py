@@ -55,6 +55,14 @@ C = C1/n ; Q = C*V ; V = n*V1 ; U = C*V**2/2
 n:cuantas:>:Cuántos son::n ; C1:capacidad_1_F:+:Capacidad de cada uno:F:C_1 ; C:capacidad_total_F:+:Capacidad equivalente:F:C_{eq} ; V:tension_V:+:Tensión de la pila:V ; Q:carga_C:+:Carga entre todos:C ; Q1:carga_1_C:+:Carga de cada uno:C:Q_1 ; U:energia_J:+:Energía guardada entre todos:J
 C = n*C1 ; Q = C*V ; Q = n*Q1 ; U = C*V**2/2
 > n=3 C1=6e-6 V=12 | la misma tensión en todos
+# dos_condensadores_serie | Dos condensadores en serie
+C1:capacidad_1_F:+:Primera capacidad:F:C_1 ; C2:capacidad_2_F:+:Segunda capacidad:F:C_2 ; C:capacidad_total_F:+:Capacidad equivalente:F:C_{eq} ; V:tension_V:+:Tensión de la pila:V ; Q:carga_C:+:Carga de cada uno:C ; V1:tension_1_V:+:Tensión en el primero:V:V_1 ; V2:tension_2_V:+:Tensión en el segundo:V:V_2 ; U:energia_J:+:Energía guardada entre los dos:J
+1/C = 1/C1 + 1/C2 ; Q = C*V ; Q = C1*V1 ; Q = C2*V2 ; U = C*V**2/2
+> C1=4e-6 C2=6e-6 V=10 | los dos se cargan con la misma carga
+# dos_condensadores_paralelo | Dos condensadores en paralelo
+C1:capacidad_1_F:+:Primera capacidad:F:C_1 ; C2:capacidad_2_F:+:Segunda capacidad:F:C_2 ; C:capacidad_total_F:+:Capacidad equivalente:F:C_{eq} ; V:tension_V:+:Tensión de la pila:V ; Q:carga_C:+:Carga entre los dos:C ; Q1:carga_1_C:+:Carga del primero:C:Q_1 ; Q2:carga_2_C:+:Carga del segundo:C:Q_2 ; U:energia_J:+:Energía guardada entre los dos:J
+C = C1 + C2 ; Q = C*V ; Q1 = C1*V ; Q2 = C2*V ; U = C*V**2/2
+> C1=4e-6 C2=6e-6 V=10 | la misma tensión en los dos
 # tres_resistencias_serie | Tres resistencias en serie
 R1:resistencia_1_Ohm:+:Primera resistencia:Ω:R_1 ; R2:resistencia_2_Ohm:+:Segunda resistencia:Ω:R_2 ; R3:resistencia_3_Ohm:+:Tercera resistencia:Ω:R_3 ; R:resistencia_total_Ohm:+:Resistencia equivalente:Ω:R_{eq} ; V:tension_V:+:Tensión de la pila:V ; I:corriente_A:+:Corriente:A ; P:potencia_W:+:Potencia total:W
 R = R1 + R2 + R3 ; V = I*R ; P = V*I
@@ -68,8 +76,8 @@ n:indice_prisma:>:Índice del prisma::n ; A:angulo_prisma_deg:<:Ángulo del pris
 A = 2*r ; D = 2*i - A ; sin(i) = n*sin(r)
 > n=1.5 A=60 | fuera hay aire, y el rayo cruza el prisma en paralelo a la base
 # prensa_y_peso | Prensa hidráulica que levanta un peso
-F1:fuerza_1_N:+:Fuerza en el émbolo pequeño:N:F_1 ; S1:superficie_1_m2:+:Superficie del pequeño:m²:S_1 ; m:masa_kg:+:Masa que levanta el grande:kg ; F2:fuerza_2_N:+:Fuerza en el émbolo grande:N:F_2 ; S2:superficie_2_m2:+:Superficie del grande:m²:S_2 ; {g}
-F2 = m*g ; F1/S1 = F2/S2
+F1:fuerza_1_N:+:Fuerza en el émbolo pequeño:N:F_1 ; S1:superficie_1_m2:+:Superficie del pequeño:m²:S_1 ; m:masa_kg:+:Masa que levanta el grande:kg ; F2:fuerza_2_N:+:Fuerza en el émbolo grande:N:F_2 ; S2:superficie_2_m2:+:Superficie del grande:m²:S_2 ; D1:diametro_1_m:+:Diámetro del pequeño:m:D_1 ; D2:diametro_2_m:+:Diámetro del grande:m:D_2 ; R1:radio_1_m:+:Radio del pequeño:m:R_1 ; R2:radio_2_m:+:Radio del grande:m:R_2 ; {g}
+F2 = m*g ; F1/S1 = F2/S2 ; S1 = pi*D1**2/4 ; S2 = pi*D2**2/4 ; D1 = 2*R1 ; D2 = 2*R2
 > S1=0.001 S2=0.02 m=1000 g=9.8 | los dos émbolos están a la misma altura
 # curva_sin_derrapar | Coche en una curva llana
 v:velocidad_maxima_m_s:+:Velocidad máxima sin derrapar:m/s:v_{max} ; mu:coeficiente_rozamiento:+:Coeficiente de rozamiento::\\mu ; R:radio_m:+:Radio de la curva:m:R ; m:masa_kg:+:Masa:kg ; Fr:fuerza_rozamiento_N:+:Rozamiento que hace falta a esa velocidad:N:F_r ; {g}
@@ -171,6 +179,10 @@ F = m*g ; F = b*v ; Pa = F*v
 f:distancia_focal_m:-:Distancia focal, positiva si es convergente:m ; P:potencia_en_dioptrias:-:Potencia, en dioptrías:1/m
 P = 1/f
 > f=0.25 | lente delgada en el aire
+# lupa | Mirar con una lupa
+f:distancia_focal_m:+:Distancia focal:m ; x:distancia_del_objeto_m:+:Distancia del objeto a la lupa:m:x ; A:aumento_de_la_imagen:-:Aumento de la imagen, positivo si se ve derecha::A ; M:aumento_con_el_ojo_relajado:+:Aumento con el ojo relajado::M ; pp:punto_proximo_m:+:Lo más cerca que el ojo enfoca:m:d_0 ; P:potencia_en_dioptrias:+:Potencia, en dioptrías:1/m
+A = f/(f - x) ; M = pp/f ; P = 1/f
+> f=0.05 x=0.03 pp=0.25 | lente delgada; con el ojo relajado, el objeto está justo en el foco
 # gafas_de_miope | Gafas para ver de lejos
 x:hasta_donde_ve_m:+:Hasta dónde ve bien sin gafas:m:x ; f:distancia_focal_m:-:Distancia focal, positiva si es convergente:m ; P:potencia_en_dioptrias:-:Potencia, en dioptrías:1/m
 f = -x ; P = 1/f

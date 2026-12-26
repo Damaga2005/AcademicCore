@@ -512,6 +512,8 @@ def fill(op: str, case: str, text: str, unknown: str = "", apart: int = -1) -> t
         out["posicion_objeto_s_m"] *= -1
     if "s_objeto_m" in taken and out["s_objeto_m"] > 0:
         out["s_objeto_m"] *= -1
+    if "distancia_focal_f_m" in taken and out["distancia_focal_f_m"] > 0 and re.search(r"divergente|biconcava", fold(text)) and "convergente" not in fold(text):
+        out["distancia_focal_f_m"] *= -1                    # la de una lente divergente es negativa
     if "radio_curvatura_R_m" in taken and out["radio_curvatura_R_m"] > 0 and re.search(r"espejo[^.]{0,30}concav", fold(text)):
         out["radio_curvatura_R_m"] *= -1                    # el centro de un espejo cóncavo está delante, como el objeto
     if "en_kelvin" in out and any(found[i].unit in ("°C", "K") for i, _v in taken.values()):

@@ -31,8 +31,8 @@ n:moles:+:Cantidad de gas:mol ; Te:temperatura_K:+:Temperatura:K:T ; V1:volumen_
 p1*V1 = n*Rg*Te ; p2*V2 = p1*V1 ; W = n*Rg*Te*log(V2/V1) ; Q = W
 > n=2 Te=300 V1=0.01 V2=0.02 | gas ideal, y tan despacio que siempre está en equilibrio
 # frigorifico | Frigorífico o bomba de calor
-Qf:calor_que_saca_J:+:Calor que saca del lado frío:J:Q_f ; W:trabajo_J:+:Trabajo que gasta:J ; Qc:calor_que_echa_J:+:Calor que echa en el lado caliente:J:Q_c ; ef:eficiencia_como_frigorifico:+:Eficiencia como frigorífico::\\varepsilon_f ; ec:eficiencia_como_bomba_de_calor:>:Eficiencia como bomba de calor::\\varepsilon_c
-Qc = Qf + W ; ef = Qf/W ; ec = Qc/W
+Qf:calor_que_saca_J:+:Calor que saca del lado frío:J:Q_f ; W:trabajo_J:+:Trabajo que gasta:J ; Qc:calor_que_echa_J:+:Calor que echa en el lado caliente:J:Q_c ; ef:eficiencia_como_frigorifico:+:Eficiencia como frigorífico::\\varepsilon_f ; ec:eficiencia_como_bomba_de_calor:>:Eficiencia como bomba de calor::\\varepsilon_c ; P:potencia_W:+:Potencia que gasta:W ; t:tiempo_s:+:Tiempo:s
+W = P*t ; Qc = Qf + W ; ef = Qf/W ; ec = Qc/W
 > Qf=300 W=100 | en cada ciclo la máquina vuelve al mismo estado
 # enfriar_y_congelar | Agua que se enfría y se congela
 m:masa_kg:+:Masa:kg ; T1:temperatura_del_agua_C:0:Temperatura del agua:°C:T_1 ; ca:calor_especifico_agua_J_kgK:+:Calor específico del agua:J/(kg·K):c_a ; Lf:calor_de_fusion_J_kg:+:Calor latente de fusión:J/kg:L_f ; Q1:calor_al_enfriar_J:0:Calor que suelta al enfriarse hasta 0 °C:J:Q_1 ; Q2:calor_al_congelarse_J:+:Calor que suelta al congelarse:J:Q_2 ; Q:calor_total_J:+:Calor que hay que quitarle:J:Q ; V:volumen_m3:+:Volumen de agua:m³:V ; rho:densidad_kg_m3:+:Densidad del agua:kg/m³:\\rho

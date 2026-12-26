@@ -8,6 +8,7 @@ Las constantes que el enunciado calla (g en la Tierra, el agua, la masa del elec
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field, replace
 
@@ -76,6 +77,8 @@ def _value(a: D.Amount, v: Letra, topic: str) -> float | None:
         return a.value if v.letra == "b" else a.value * 299792458.0 if v.unidad == "m/s" and topic != "relatividad" else None
     if a.unit == "rpm" and v.unidad == "rad/s" and topic == "rueda_que_acelera":      # aquí las dos velocidades son del mismo giro
         return convertir(a.value, "rpm", "rad/s")
+    if topic == "giro_que_se_cierra" and v.unidad == "rad/s" and a.unit in ("Hz", "rpm", "rev/s"):      # vueltas de algo que gira, no una oscilación
+        return a.value * (math.pi / 30 if a.unit == "rpm" else 2 * math.pi)
     if (a.unit.endswith("Hz") or a.unit == "rpm") and v.unidad == "rad/s" or a.unit == "rad/s" and v.unidad == "Hz":      # misma dimensión, pero no es lo mismo
         return None
     if (a.unit, v.unidad) in _UNITS:
@@ -390,7 +393,7 @@ _HOURS_AND = re.compile(r"\b(\d{1,2}) ?h(?:oras?)?,? (?:y )?(\d{1,2}) ?min(?:uto
 #: «5 x 4 x 3 m»: los tres en metros
 _BOX = re.compile(rf"\b({_NUM}) ?[x×] ?({_NUM}) ?[x×] ?({_NUM}) ?m\b(?![²³/])")
 #: «pasa de 0,2 Wb a 0 en 0,1 s»: el cero lleva la unidad del otro
-_TO_ZERO = re.compile(rf"(\bde {_NUM} ?)([^\W\d_]{{1,3}})( (?:a|hasta)) 0(?= en\b|,(?!\d)|;|\?)")
+_TO_ZERO = re.compile(rf"(\bde {_NUM} ?)([^\W\d_]{{1,3}}(?:/[hs])?)( (?:a|hasta)) 0(?= en\b|[,.](?!\d)|;|\?)")
 #: «g = 9,8», sin unidad
 _BARE_G = re.compile(r"((?<![\w.])g ?= ?(?:9[.,]8\d*|10))(?= y\b| e\b|,(?!\d)|;|\.(?!\d)|\)|\?|$)")
 
@@ -406,6 +409,26 @@ def _masses_alike(text: str) -> str:
     return _MASS.sub(lambda m: f"{float(m[1].replace(',', '.')) * grams[m[2]]:.12f}".rstrip("0").rstrip(".").replace(".", ",") + " g", text) if all(re.fullmatch(r"\d+(?:[.,]\d+)?", m[1]) for m in _MASS.finditer(text)) else text
 
 
+#: «inercia 4 kg·m². Al cerrarlos la inercia baja a 1,6»
+_INERTIA_TOO = re.compile(r"(\binercia (?:baja|pasa|se reduce|disminuye|sube|aumenta) (?:a|hasta) \d+(?:[.,]\d+)?)(?!\s?(?:kg|[.,]?\d))", re.IGNORECASE)
+#: «da 300 vueltas en 1 minuto», «tarda 5 s en dar 10 vueltas»: lo que gira cada segundo (si no va cada vez más deprisa o más despacio)
+_TURNS_IN = re.compile(rf"\b(?:da|dan|dio|dando|hace|completa|realiza)\s+({_NUM})\s+(?:vueltas|revoluciones)(?: completas)?\s+(?:en|cada)\s+({_NUM})\s?(s|segundos?|min|minutos?|h|horas?)\b", re.IGNORECASE)
+_IN_TURNS = re.compile(rf"\btarda\s+({_NUM})\s?(s|segundos?|min|minutos?|h|horas?)\s+en\s+(?:dar|hacer|completar)\s+({_NUM})\s+(?:vueltas|revoluciones)(?: completas)?", re.IGNORECASE)
+_NOT_STEADY = r"aceler|fren|repos|para\b|deten|detien|arranca|espira|bobina|solenoide|toroid|cuerda|muelle|satelite|orbita|planeta"
+#: «lanzo una piedra», «dejo caer», «hemos calentado»: lo mismo que «se lanza una piedra»
+_SAID_BY_ME = tuple((re.compile(rf"\b(?:{me})\b", re.IGNORECASE), it) for me, it in (
+    ("tiro de|tiramos de", "se tira de"), ("lanzo|lanzamos|he lanzado|tiro|tiramos|arrojo|arrojamos", "se lanza"), ("dejo caer|dejamos caer|suelto|soltamos", "se deja caer"), ("caliento|calentamos", "se calienta"), ("mezclo|mezclamos", "se mezcla"),
+    ("echo|echamos|meto|metemos|vierto|vertemos", "se echa"), ("cuelgo|colgamos", "se cuelga"), ("conecto|conectamos", "se conecta"), ("empujo|empujamos", "se empuja"), ("estiro|estiramos", "se estira"), ("comprimo|comprimimos", "se comprime"),
+    ("levanto|levantamos|subo|subimos", "se sube"), ("arrastro|arrastramos", "se arrastra"), ("disparo|disparamos", "se dispara"), ("sumerjo|sumergimos", "se sumerge"), ("ilumino|iluminamos", "se ilumina")))
+
+
+def _turning(turns: str, time: str, unit: str, asks_frequency: bool) -> str:
+    each = float(turns.replace(",", ".")) / float(time.replace(",", ".")) / {"s": 1, "m": 60, "h": 3600}[unit[0].lower()]
+    if asks_frequency:                                      # «da una vuelta en 0,5 s»: el dato no puede ser lo que se pregunta
+        return f"da una vuelta en {1 / each:.12g} s".replace(".", ",")
+    return f"gira a {each:.12g} vueltas por segundo".replace(".", ",")
+
+
 def _listed(text: str) -> str:
     """Una tabla en una línea, «Tiempo (h): 4, 16», con la unidad en cada número: «Tiempo: 4 h y 16 h»."""
     text = re.sub(r"\b([A-Za-z])_\d{2,}[-\w]*(?=\s*=)", r"\1", text)                      # «M_222-Rn = 222 u»: el primer 222 es del nombre
@@ -413,6 +436,13 @@ def _listed(text: str) -> str:
     text = _OF_EARTH.sub(_like_earth, text)
     text = _MILLIONS.sub(lambda m: f"{m[1]}·10⁶ {m[2] or ''}", text)
     text = _EXOPLANET.sub("exoplaneta", re.sub(rf"exoplaneta,? (?={_EXOPLANET.pattern})", "", text))
+    for me, it in _SAID_BY_ME:
+        text = me.sub(it, text)
+    if not re.search(_NOT_STEADY, D.fold(text)):
+        often = "frecuencia" in D.fold(text)
+        text = _IN_TURNS.sub(lambda m: _turning(m[3], m[1], m[2], often), _TURNS_IN.sub(lambda m: _turning(m[1], m[2], m[3], often), text))
+    if "kg·m²" in text:
+        text = _INERTIA_TOO.sub(r"\1 kg·m²", text)
     text = _FROM_REST.sub(r"\1 \3\2\3", text)
     text = _ICE_AT_ZERO.sub(r"\1", text)
     text = _HOURS_AND.sub(lambda m: f"{int(m[1]) * 60 + int(m[2])} min", text)

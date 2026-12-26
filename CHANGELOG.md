@@ -20,6 +20,10 @@
   la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
 - Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
   se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
+- Física: corregidas tres respuestas equivocadas. Una tubería que «se estrecha a 2 cm» daba la velocidad del otro lado; «300 vueltas en 1 minuto» se tomaba como una sola vuelta; y una lente
+  divergente sin la palabra «focal» se resolvía como convergente si se daba el tamaño del objeto. Doce temas nuevos (202): lupa, dos condensadores, tirar con la cuerda inclinada, primer principio, hielo que acaba en
+  agua, franjas de dos rendijas, tubos abiertos y cerrados, mover una carga, átomos de un elemento y peso de un volumen. La prensa admite radios y diámetros, el frigorífico la potencia, y se entiende hablar en primera
+  persona («lanzo», «dejo caer», «tiro de»). Comprobado con cuentas hechas aparte (`tests/test_physics_frenos_lupas_y_calor.py`), sin examen oficial.
 - Matemáticas: la coma decimal se entiende también en listas de probabilidades («B(10, 0,3)», «P(1)=0,2, P(2)=0,5»). Corregida la media (y mediana, moda, varianza, cuartiles) de unos datos con decimales a la española: «media de 12,5; 13; 14,5; 12» se hacía con 12, 5, 13, 14, 5 y 12.
   Nuevo lector de problemas que dan primero los datos y luego preguntan (`math_phrases_told_first.py`): resumir unas notas, combinar ropa o menús, quitar o añadir un dato a una media, edades, vaciar un depósito,
   células que se dividen, y «dado f(x)…, halla el vértice y los cortes».
