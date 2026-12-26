@@ -52,7 +52,8 @@
   una resistencia («la de 20 Ω») añadía otra; un condensador que se descarga se calculaba cargándose; la tensión o la corriente de una sola pieza se tomaba por la de la
   fuente. Ahora la unión se comprueba (`physics_networks.py`) y lo que es un circuito se ofrece abrir en Circuitos (`tests/test_physics_networks.py`, a mano).
 - Buscador general (Ctrl K): un problema o una cuenta escritos ahí se reconocen y se abren ya resueltos en Física, Matemáticas o Circuitos (`statement_where.py`). Solo sale lo
-  que se ha leído entero, y lo que se llama como lo escrito va delante (`tests/test_qml_palette.py`).
+  que se ha leído entero, y lo que se llama como lo escrito va delante (`tests/test_qml_palette.py`). También una función lógica (`F = A·B + A'·C`, `Σm(1,3,5)`),
+  un sistema `y[n] = …` o `H(z) = …`, una convolución o correlación, una DFT, una transformada de Fourier y `G(s) = …`, cada una en su laboratorio (`statement_labs.py`).
 - Circuitos contados con palabras: ramas en paralelo («la primera tiene 4 Ω y 8 Ω en serie y la segunda 12 Ω»), pilas iguales en serie «la corriente total es de 4 A», «dos de ellas en paralelo
   y la tercera en serie» y «en paralelo con R2 se conecta una carga». Dos lecturas falsas corregidas: una reactancia o impedancia en ohmios se tomaba por resistencia, y la
   penúltima frase salía como las tres en paralelo.

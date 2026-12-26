@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Dónde se resuelve un enunciado escrito en el buscador general: en Física, en Matemáticas o en Circuitos.
+"""Dónde se resuelve un enunciado escrito en el buscador general: en Física, en Matemáticas, en Circuitos o en el laboratorio que toque.
 
 Solo cuenta lo que se ha leído entero: si faltan datos o sobran, no se ofrece, porque al abrirlo no saldría la respuesta.
 """
@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 from academic_core.application.palette import SOLVE, Entry
+from academic_core.application.statement_labs import found
 
 NOTE = "Resolver lo que has escrito · "
 
@@ -40,9 +41,12 @@ def _circuits(text: str) -> Entry | None:
 def where(text: str) -> list[Entry]:
     """Las pantallas que saben resolver ``text``; ninguna si no trae ni un número ni una cuenta."""
     text = " ".join(text.split())
-    if len(text) < 3 or not re.search(r"\d|[=^+*/∫√]", text):
+    if len(text) < 3 or not re.search(r"\d|[=^+*/∫√()⊕]|\b(?:AND|OR|XOR|NOT|NAND|NOR|XNOR)\b", text):
         return []
-    return [e for look in (_physics, _maths, _circuits) if (e := look(text))]
+    own = list(found(text))
+    said = [e for look in (_physics, _maths, _circuits) if (e := look(text))]
+    # «F = A·B» también se puede leer como una ecuación: primero, la pantalla que es suya
+    return [*own, *(e for e in said if not (own and e.title == "Una ecuación"))]
 
 
 __all__ = ["where"]

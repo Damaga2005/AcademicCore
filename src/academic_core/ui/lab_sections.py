@@ -6,6 +6,7 @@ enseña la pantalla; las de «Tiempos» y «Asíncronos», que están escritas e
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -107,4 +108,29 @@ def visit(key: str, go: Callable[[str], None], bridge: Callable[[str], object]) 
     return True
 
 
-__all__ = ["Section", "sections", "visit"]
+#: lo que un enunciado del buscador escribe en cada pantalla: (pantalla, ((puente, método, argumentos…), …)); «{k}» es el dato k
+_TELL = {
+    "logic": (_LOGIC, (("logic", "go", "table"), ("logictable", "go", "study"), ("logictable", "write", "{0}"))),
+    "system": ("engineering/signals", (("dsys", "put", "system", "{0}"),)),
+    "conv": ("engineering/convolution", (("conv", "setKind", "{2}"), ("conv", "setMode", "conv"), ("conv", "put", "first", "{0}"), ("conv", "put", "second", "{1}"))),
+    "corr": ("engineering/convolution", (("conv", "setKind", "{2}"), ("conv", "setMode", "corr"), ("conv", "put", "first", "{0}"), ("conv", "put", "second", "{1}"))),
+    "dft": ("engineering/dft", (("dft", "setMode", "make"), ("dft", "put", "text", "{0}"), ("dft", "put", "window", "rect"), ("dft", "put", "L", "{1}"), ("dft", "put", "N", "{2}"), ("dft", "put", "fm", ""))),
+    "fourier": ("engineering/fourier", (("fou", "put", "period", ""), ("fou", "setFilter", "none"), ("fou", "put", "signal", "{0}"))),
+    "loop": ("engineering/control", (("loop", "study_plant", "{0}", {"kind": "none"}),)),
+}
+
+
+def tell(what: str, go: Callable[[str], None], bridge: Callable[[str], object]) -> bool:
+    """``clase|[datos]``, como lo escribe ``statement_labs``: abre la pantalla y pone ahí esos datos."""
+    kind, _bar, args = what.partition("|")
+    if kind not in _TELL:
+        return False
+    route, asks = _TELL[kind]
+    given = {f"{{{k}}}": str(v) for k, v in enumerate(json.loads(args))}
+    go(route)
+    for name, method, *rest in asks:
+        getattr(bridge(name), method)(*(given.get(x, x) if isinstance(x, str) else x for x in rest))
+    return True
+
+
+__all__ = ["Section", "sections", "tell", "visit"]

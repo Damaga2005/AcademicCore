@@ -347,3 +347,38 @@ def test_it_opens_there_already_solved(screen, text, page, bridge, good):  # noq
         if good(b):
             break
     assert nav.current == page and good(b)
+
+
+@pytest.mark.parametrize("text, page, good", [
+    ("F = A·B + A'·C", "engineering/digital-logic", lambda c: c("logic")._place == "table" and c("logictable")._found and c("logictable")._table.outs == (("F", "01010011"),)),
+    ("simplifica Σm(1,3,5)", "engineering/digital-logic", lambda c: c("logictable")._found and c("logictable")._table.outs[0][1] == "01010100"),
+    ("y[n] = 0.5 y[n-1] + x[n]", "engineering/signals", lambda c: c("dsys")._texts["system"] == "y[n] = 0.5 y[n-1] + x[n]" and not c("dsys")._found.error),
+    ("convolución de {1,2,3} y {1,1}", "engineering/convolution", lambda c: [c("conv")._texts[k] for k in ("mode", "kind", "first", "second")] == ["conv", "n", "{1,2,3}", "{1,1}"]),
+    ("convolución de Π(t) y 2Π(t/3)", "engineering/convolution", lambda c: [c("conv")._texts[k] for k in ("mode", "kind", "first", "second")] == ["conv", "t", "Π(t)", "2Π(t/3)"]),
+    ("DFT de 8 puntos de {1,2,3,4}", "engineering/dft", lambda c: c("dft")._mode == "make" and [c("dft")._texts["make"][k] for k in ("text", "L", "N")] == ["{1,2,3,4}", "4", "8"]),
+    ("transformada de Fourier de rect(t)", "engineering/fourier", lambda c: c("fou")._texts["signal"] == "rect(t)" and c("fou")._texts["period"] == ""),
+    ("G(s) = 10/(s(s+2))", "engineering/control", lambda c: c("loop")._mode == "tf" and c("loop")._texts == {"g": "10/(s(s+2))", "kind": "none"}),
+])
+def test_it_goes_to_its_own_laboratory(screen, text, page, good):  # noqa: F811
+    widget, nav = screen("home")
+    context = widget.rootContext().contextProperty
+    finder = context("finder")
+    _heard(finder, text)
+    assert finder._rows[0][0] == P.SOLVE
+    finder.choose(0)
+    for _ in range(300):
+        QTest.qWait(20)
+        if good(context):
+            break
+    assert nav.current == page and good(context)
+
+
+@pytest.mark.parametrize("text", ["S = v·t", "x' = 2", "f(x) = x^2", "45 en binario"])
+def test_mathematics_keeps_what_is_its_own(finder, text):
+    assert [where for _t, where in _heard(finder, text)] == ["Matemáticas"]
+
+
+def test_an_unknown_order_does_nothing(screen):  # noqa: F811
+    _widget, nav = screen("home")
+    nav.go('tell:otra|["x"]')
+    assert nav.current == "home"

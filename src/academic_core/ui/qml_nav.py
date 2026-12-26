@@ -113,6 +113,7 @@ class Nav(QObject):
     changed = Signal()
     sectionsChanged = Signal()
     searchRequested = Signal()
+    tellRequested = Signal(str)
     partRequested = Signal(str)  # una sección de dentro de un laboratorio (lab_sections)
     message = Signal(str)
     fileRequested = Signal(int, int)  # abrir un archivo del proyecto por una página
@@ -312,6 +313,9 @@ class Nav(QObject):
             route_id, _bar, what = key[len("do:"):].partition("|")
             self.go(route_id)
             self.asked.emit(route_id, what)
+            return
+        if key.startswith("tell:"):  # un enunciado escrito en el buscador
+            self.tellRequested.emit(key[len("tell:"):])
             return
         if key.startswith("part:"):
             self.partRequested.emit(key[len("part:"):])
@@ -549,6 +553,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("finder", finder)
     nav.searchRequested.connect(finder.toggle)
     context = widget.rootContext().contextProperty
+    nav.tellRequested.connect(lambda what: lab_sections.tell(what, nav.go, context))
     nav.partRequested.connect(lambda key: lab_sections.visit(key, nav.go, context))
     report.lab, report.sim = context("lab"), context("sim")
     widget.rootContext().setContextProperty("notes", NotesBridge(nav, desk, {name: context(name) for name in NotesBridge.SOURCES}, widget))
