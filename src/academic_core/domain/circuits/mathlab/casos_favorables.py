@@ -254,6 +254,7 @@ def carta(baraja: int, rasgos: list[str], junta: str, trace: Trace, sabiendo: li
     def tiene(rasgo: str) -> Callable[[tuple[str, str]], bool]:
         no = rasgo.startswith("no ")
         r = rasgo.removeprefix("no ")
+        r = {"rey": "K", "reina": "Q", "jota": "J"}.get(r, r) if baraja == 52 else r
         nombres = _GRUPOS[r].get(baraja, ()) if r in _GRUPOS else (r,)
         if not set(nombres) & {*_PALOS[baraja], *_NUMEROS[baraja]}:
             raise error("BAD_INPUT", f"en una baraja de {baraja} no hay «{r}»")

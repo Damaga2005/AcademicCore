@@ -401,7 +401,7 @@ _CARD = {"as": "as", "rey": "rey", "sota": "sota", "caballo": "caballo", "oro": 
 
 
 def _card(t: str) -> list[Guess]:
-    if not re.search(r"\b(?:baraja|naipe)\b", t) or re.search(r"\b(?:sabiendo|no|ni|dos|tres|cuatro|cinco|cartas (?!de una))\b", re.sub(r"\b(?:40|52|48) cartas\b", " ", t)):
+    if not re.search(r"\b(?:baraja|naipe)\b", t) or re.search(r"\b(?:sabiendo|no|ni|dos|tres|cuatro|cinco|cartas (?!de una)|(?:[2-9]|\d\d) cartas)\b", re.sub(r"\b(?:40|52|48) cartas\b", " ", t)):
         return []
     deck = 52 if re.search(r"\b(?:francesa|inglesa|poker|52)\b", t) else 40 if re.search(r"\b(?:espanola|40)\b", t) else 0
     q = re.sub(r"\b(?:de |en )?(?:una |la )?(?:baraja|naipe)(?: (?:espanola|francesa|inglesa|de poker))?(?: de)?(?: \d+(?: cartas)?)?", " ", t)

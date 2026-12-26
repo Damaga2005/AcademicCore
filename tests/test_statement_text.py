@@ -52,3 +52,11 @@ def test_maths_answers_the_same(text, change):
         g = math_detect.detect(t)[0]
         return g.op, [(r["label"], r["text"]) for r in math_solver.solve(g.op, g.entry).rows]
     assert answer(VARIANTS[change](text)) == answer(text)
+
+
+@pytest.mark.parametrize("text", ["Una muestra radiactiva se reduce de 800 g a 100 g en 15 días. ¿Cuál es su periodo de semidesintegración?", "Una muestra radiactiva se reduce de 0,8 kg a 100 g en 15 días. ¿Cuál es su periodo de semidesintegración?",
+                                  "Una muestra radiactiva se reduce de 800 g a 0,1 kg en 15 días. ¿Cuál es su periodo de semidesintegración?", "Una muestra radiactiva se reduce de 800 mg a 0,1 g en 15 días. ¿Cuál es su periodo de semidesintegración?"])
+def test_two_masses_of_the_same_sample_in_different_units(text):
+    """Se quedaba con los números, 800 y 0,1, sin mirar que una iba en gramos y otra en kilos: salía un día."""
+    r = physics_detect.detect(text)[0]
+    assert [x.value for x in physics_desk.solve(r.op, r.entry, r.case).rows if x.key in r.entry["pide"].split(",")] == [pytest.approx(5 * 86400)]

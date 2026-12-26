@@ -20,6 +20,10 @@
   la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
 - Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
   se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
+- Matemáticas, sorteos y contrastes contados con palabras (`math_phrases_draws_and_tests.py`): elegir varios de un grupo de dos clases, varias cartas de una baraja, varios que aciertan cada uno con su
+  probabilidad, si una moneda o un dado están trucados, si la media ha cambiado, la nota del 10 % mejor, la media de una muestra, la función de distribución de una densidad y una tabla de contingencia.
+  Corregido: «se sacan 5 cartas de una baraja francesa, ¿al menos un as?» se leía como una sola carta y daba 0; y «rey» no existía en la baraja de 52.
+- Física, muestra radiactiva con las dos masas en unidades distintas («de 800 g a 0,1 kg»): se comparaban los números sin mirar la unidad.
 - Matemáticas y Física: el enunciado se limpia antes de leerlo (`statement_text.py`). Con «Ejercicio 3.» o «(2 puntos)», dos espacios seguidos, sin «¿?» o con la pregunta
   antes que los datos, algunos problemas daban otro resultado, porque el 3 o el 2 se tomaban por datos («semivida 8 días, ¿qué porcentaje queda a los 24?» sin «¿?»: 5 % en vez de 12,5 %).
   Comprobado cambiando así los enunciados de las propias pruebas: en Física, de 56 respuestas distintas a 2 (`tests/test_statement_text.py` guarda una muestra).

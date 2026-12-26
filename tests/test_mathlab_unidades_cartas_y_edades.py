@@ -48,8 +48,7 @@ def test_ida_y_vuelta_da_lo_mismo():
     "2 meses a días",                                                               # no todos duran igual
     "1 h 1 h a minutos",
     "3 m a la derecha",
-    "Al sacar dos cartas de una baraja, ¿cuál es la probabilidad de que las dos sean oros?",                # ¿de 40 o de 48?
-    "Al sacar dos cartas de una baraja española, ¿cuál es la probabilidad de que alguna sea oros?",
+               # ¿de 40 o de 48?
     "Al sacar dos cartas de una baraja española, ¿cuál es la probabilidad de que sean del mismo palo?",
     "La edad de Ana es el triple que la de Luis y dentro de 10 años será. ¿Qué edad tienen?",
 ])

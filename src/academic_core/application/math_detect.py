@@ -24,6 +24,7 @@ from academic_core.application.math_phrases_subspaces import subspaces
 from academic_core.application.math_phrases_chance_in_short import bayes_symbols, chance_in_short
 from academic_core.application.math_phrases_classic_problems import classic_problems
 from academic_core.application.math_phrases_comparing_groups import comparing_groups
+from academic_core.application.math_phrases_draws_and_tests import draws_and_tests
 from academic_core.application.math_phrases_grouped_data import grouped_data
 from academic_core.application.math_phrases_two_variables import two_variables
 from academic_core.application.math_phrases_conics import conics
@@ -432,7 +433,7 @@ def detect(text: str) -> list[Guess]:
     if pairs := two_variables(text):
         found = pairs
     elif not found:
-        found = grouped_data(text)
+        found = grouped_data(text) or draws_and_tests(text)
     if found and _PART.match(found[0].why):
         return found
     each = [(p.label, detect(p.text)) for p in parts(text)]      # cada apartado aparte: que uno no se entienda no esconde los demás

@@ -395,6 +395,17 @@ _TO_ZERO = re.compile(rf"(\bde {_NUM} ?)([^\W\d_]{{1,3}})( (?:a|hasta)) 0(?= en\
 _BARE_G = re.compile(r"((?<![\w.])g ?= ?(?:9[.,]8\d*|10))(?= y\b| e\b|,(?!\d)|;|\.(?!\d)|\)|\?|$)")
 
 
+_MASS = re.compile(rf"(?<![\w,.·^])({_NUM}) ?(kg|g|mg|µg|μg)\b(?!/)")
+
+
+def _masses_alike(text: str) -> str:
+    """De una muestra que se desintegra importa cuánto queda respecto a cuánto había: «de 800 g a 0,1 kg», las dos en gramos."""
+    if len({m[2] for m in _MASS.finditer(text)}) < 2 or not re.search(r"radiactiv|semivida|semidesintegracion|desintegr", D.fold(text)):
+        return text
+    grams = {"kg": 1000.0, "g": 1.0, "mg": 1e-3, "µg": 1e-6, "μg": 1e-6}
+    return _MASS.sub(lambda m: f"{float(m[1].replace(',', '.')) * grams[m[2]]:.12f}".rstrip("0").rstrip(".").replace(".", ",") + " g", text) if all(re.fullmatch(r"\d+(?:[.,]\d+)?", m[1]) for m in _MASS.finditer(text)) else text
+
+
 def _listed(text: str) -> str:
     """Una tabla en una línea, «Tiempo (h): 4, 16», con la unidad en cada número: «Tiempo: 4 h y 16 h»."""
     text = re.sub(r"\b([A-Za-z])_\d{2,}[-\w]*(?=\s*=)", r"\1", text)                      # «M_222-Rn = 222 u»: el primer 222 es del nombre
@@ -408,7 +419,7 @@ def _listed(text: str) -> str:
     text = _BOX.sub(r"\1 m x \2 m x \3 m", text)
     text = _TO_ZERO.sub(r"\1\2\3 0 \2", text)
     text = _BARE_G.sub(r"\1 m/s²", text)
-    text = _LITERAL.sub(" ", text)
+    text = _masses_alike(_LITERAL.sub(" ", text))
     text = _PER_METRE.sub(r"\1/m", text)
     text = _HALF.sub(lambda m: f"0,5 {m[1]}", text)
     if re.search(r"temperatura (?:final|de equilibrio)|a que temperatura|(?:convert|transform)\w+[^.]{0,20} en hielo", D.fold(text)):
