@@ -94,7 +94,7 @@ class BenchBridge(DataBridge):
         self._tries: dict[str, dict] = {}
         self._at = 0
         self._comparison, self._spread, self._percent = [], {}, "5"
-        self._statement = {"text": STATEMENT[0], "wiring": STATEMENT[1], "read": [], "netlist": "", "error": "", "elsewhere": {}}
+        self._statement = {"text": STATEMENT[0], "wiring": STATEMENT[1], "read": [], "netlist": "", "error": "", "elsewhere": {}, "preview": ""}
         style = state_store.schematic_style()
         self._style = style if style in ("iec", "ansi") else "ansi"
         self._begin()
@@ -867,8 +867,16 @@ class BenchBridge(DataBridge):
             self._statement = {"text": text, "wiring": self._statement.get("wiring", ""), "read": [], "netlist": "", "error": D.pretty(str(exc)), "elsewhere": {}}
             self.changed.emit()
             return
+        import base64
+
         self._second.forget()
         wiring_photo = res.esquema.netlist
+        preview_uri = ""
+        try:
+            annotated = P.anotar_esquema_png(data, res.esquema)
+            preview_uri = "data:image/png;base64," + base64.b64encode(annotated).decode("ascii")
+        except Exception:  # noqa: BLE001
+            preview_uri = ""
         self._statement = {
             "text": text,
             "wiring": wiring_photo,
@@ -876,6 +884,7 @@ class BenchBridge(DataBridge):
             "netlist": res.netlist,
             "error": "",
             "elsewhere": {},
+            "preview": preview_uri,
         }
 
         def go() -> None:

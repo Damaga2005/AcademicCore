@@ -97,4 +97,9 @@ def resolver_captura_examen(imagen_bytes: bytes) -> ResultadoFotoCircuito:
         return resolver_foto_y_enunciado(imagen_bytes, "")
 
 
-__all__ = ["ResultadoFotoCircuito", "resolver_captura_examen", "resolver_foto_y_enunciado"]
+def anotar_esquema_png(imagen_bytes: bytes, esquema: CF.EsquemaFoto) -> bytes:
+    """Devuelve la vista previa PNG anotada con las cajas y nodos reconocidos."""
+    return CF.anotar_esquema_png(imagen_bytes, esquema)
+
+
+__all__ = ["ResultadoFotoCircuito", "anotar_esquema_png", "resolver_captura_examen", "resolver_foto_y_enunciado"]

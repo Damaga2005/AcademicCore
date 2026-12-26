@@ -137,6 +137,13 @@ AcCard {
         AcButton { objectName: "statementSecondOpen"; visible: bench.second.view.state === "read"; kind: "primary"; text: "Abrir la calculadora ›"; onClicked: bench.second.open() }
         ElsewhereNote { objectName: "statementElsewhere"; width: parent.width; place: words.s.elsewhere }
         Column {
+            visible: (words.s.preview ?? "") !== ""
+            width: parent.width
+            spacing: 4
+            AcText { text: "Componentes detectados en la foto"; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.secondary }
+            Image { objectName: "statementPhotoPreview"; width: Math.min(parent.width, 520); height: 240; fillMode: Image.PreserveAspectFit; smooth: true; source: words.s.preview ?? "" }
+        }
+        Column {
             visible: words.s.read.length > 0
             width: parent.width
             spacing: 3

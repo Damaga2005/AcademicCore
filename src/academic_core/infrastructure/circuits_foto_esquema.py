@@ -346,6 +346,61 @@ def _extraer_redes_con_cruces(cables_clean):
     return n_nets, net_map, net_stats, True
 
 
+def _es_mas_en_mitad(binaria, x0: int, y0: int, x1: int, y1: int) -> float:
+    """Puntuación de presencia de signo ``+`` frente a ``−`` en una subregión interior.
+
+    Un signo ``+`` tiene tanto trazos horizontales como verticales; un ``−`` solo horizontales.
+    """
+    cv2, np = V._cv()
+    if x1 <= x0 + 6 or y1 <= y0 + 6:
+        return 0.0
+    sub = binaria[y0:y1, x0:x1]
+    kv = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(5, (y1 - y0) // 4)))
+    vert = cv2.morphologyEx(sub, cv2.MORPH_OPEN, kv)
+    return float(np.sum(vert > 0))
+
+
+def _polaridad_invertida_fuente(binaria, body: V.Caja, vertical: bool) -> bool:
+    """Devuelve True si dentro de una fuente de tensión el signo ``+`` está en el segundo terminal (abajo o derecha)."""
+    # Recortar un margen interior para ignorar el contorno circular de la fuente
+    mx = max(6, body.ancho // 5)
+    my = max(6, body.alto // 5)
+    ix0, iy0 = body.x0 + mx, body.y0 + my
+    ix1, iy1 = body.x1 - mx, body.y1 - my
+    if ix1 <= ix0 + 8 or iy1 <= iy0 + 8:
+        return False
+    if vertical:
+        ym = (iy0 + iy1) // 2
+        s_top = _es_mas_en_mitad(binaria, ix0, iy0, ix1, ym)
+        s_bot = _es_mas_en_mitad(binaria, ix0, ym, ix1, iy1)
+        return s_bot > s_top + 12.0
+    xm = (ix0 + ix1) // 2
+    s_izq = _es_mas_en_mitad(binaria, ix0, iy0, xm, iy1)
+    s_der = _es_mas_en_mitad(binaria, xm, iy0, ix1, iy1)
+    return s_der > s_izq + 12.0
+
+
+def anotar_esquema_png(datos: bytes, esquema: EsquemaFoto) -> bytes:
+    """Dibuja sobre la foto original las cajas de componentes reconocidos y sus nodos asignados (PNG)."""
+    cv2, np = V._cv()
+    arr = np.frombuffer(bytes(datos), dtype=np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if img is None:
+        gris = V.cargar(bytes(datos))
+        img = cv2.cvtColor(gris, cv2.COLOR_GRAY2BGR)
+    for comp in esquema.componentes:
+        c = comp.caja
+        color = (46, 158, 72) if comp.confianza >= 70 else (0, 145, 225)
+        cv2.rectangle(img, (c.x0, c.y0), (c.x1, c.y1), color, 2)
+        etiqueta = f"{comp.ref} {comp.valor} ({','.join(comp.nodos)})".strip()
+        ty = max(18, c.y0 - 6)
+        cv2.putText(img, etiqueta, (c.x0, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2, cv2.LINE_AA)
+    ok, buf = cv2.imencode(".png", img)
+    if not ok:
+        raise EsquemaFotoError("no se pudo generar la vista previa anotada")
+    return bytes(buf)
+
+
 def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
     """Lee un esquema de circuito desde una imagen PNG/JPEG/BMP y devuelve su netlist SPICE.
 
@@ -440,19 +495,28 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
             avisos.append(f"{ref}: toca {len(tocadas)} redes (se esperaban {esperados}); requiere revisión manual.")
             continue
         if esperados == 2:
-            if body.alto >= body.ancho:
+            vertical = body.alto >= body.ancho
+            if vertical:
                 tocadas.sort(key=lambda t: t[2])
             else:
                 tocadas.sort(key=lambda t: t[1])
-            orden = (tocadas[0][0], tocadas[1][0])
+            if ref[0] == "V" and _polaridad_invertida_fuente(binaria, body, vertical):
+                orden = (tocadas[1][0], tocadas[0][0])
+                avisos.append(f"{ref}: polaridad '+' detectada en el terminal inferior/derecho (fuente invertida).")
+            else:
+                orden = (tocadas[0][0], tocadas[1][0])
         else:
             if ref[0] == "O":
                 # Operacional (O1 p n salida): salida = terminal más a la derecha, entradas (+, -) a la izquierda
                 por_x = sorted(tocadas, key=lambda t: t[1])
                 salida = por_x[-1][0]
                 entradas = sorted(por_x[:-1], key=lambda t: t[2])
-                orden = (entradas[0][0], entradas[1][0], salida)
-                avisos.append(f"{ref}: operacional ideal (p, n, salida) por geometría; confirma las entradas + y −.")
+                if _polaridad_invertida_fuente(binaria, body, True):
+                    orden = (entradas[1][0], entradas[0][0], salida)
+                    avisos.append(f"{ref}: operacional con '+' abajo y '−' arriba; confirma las entradas.")
+                else:
+                    orden = (entradas[0][0], entradas[1][0], salida)
+                    avisos.append(f"{ref}: operacional ideal (p, n, salida) por geometría; confirma las entradas + y −.")
             else:
                 # 3 terminales (Q: C B E; M: D G S): terminal superior = C/D, inferior = E/S, lateral = B/G
                 por_y = sorted(tocadas, key=lambda t: t[2])
@@ -497,4 +561,4 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
     )
 
 
-__all__ = ["ComponenteFoto", "EsquemaFoto", "EsquemaFotoError", "leer_esquema_imagen"]
+__all__ = ["ComponenteFoto", "EsquemaFoto", "EsquemaFotoError", "anotar_esquema_png", "leer_esquema_imagen"]
