@@ -27,8 +27,12 @@ class _Keeper(QObject):
             settings.setValue(GEOMETRY_KEY, window.saveGeometry())
             settings.sync()
             for name in ("report", "desk"):
-                window.rootContext().contextProperty(name).flush()
-            window.rootContext().contextProperty("link").maps.stop()      # si no, el programa espera a la descarga
+                bridge = window.rootContext().contextProperty(name)
+                if bridge is not None:
+                    bridge.flush()
+            link = window.rootContext().contextProperty("link")
+            if link is not None:
+                link.maps.stop()      # si no, el programa espera a la descarga
         return False
 
 
