@@ -339,3 +339,159 @@ def test_gan_ni_desde_la_formula_de_la_fuente():
     esperado = _math.sqrt(gan.nc_cm3_300 * gan.nv_cm3_300) * _math.exp(
         -eg_ev("GaN", 300.0) / (2.0 * kt_ev))
     assert gan.ni_cm3_300 == pytest.approx(esperado, rel=1e-9)
+
+
+@pytest.mark.parametrize("tol", [-1.0, float("nan"), float("inf"), True, "nan"])
+def test_corrector_rechaza_tolerancias_invalidas(tol):
+    ref = _ref_oscilador()
+    with pytest.raises(ValueError, match="tolerancia_relativa"):
+        diagnosticar(ref, _respuesta_completa(ref), tolerancia_relativa=tol)
+
+
+def test_corrector_no_ignora_unidades_desconocidas():
+    ref = _ref_oscilador()
+    resp = _respuesta_completa(ref)
+    resp["omega0"] = (resp["omega0"][0], "unidad-inventada")
+    resultado = diagnosticar(ref, resp)
+    assert any(d.clave == "omega0" and d.categoria == "unidad_no_reconocida"
+               for d in resultado.diagnosticos)
+
+
+@pytest.mark.parametrize("entrada", [float("nan"), float("inf"), True, object(), (1.0,), (1.0, "m", "extra")])
+def test_corrector_clasifica_entradas_invalidas(entrada):
+    ref = _ref_oscilador()
+    resp = _respuesta_completa(ref)
+    resp["omega0"] = entrada
+    resultado = diagnosticar(ref, resp)
+    assert any(d.clave == "omega0" and d.categoria == "entrada_invalida"
+               for d in resultado.diagnosticos)
+
+
+def test_corrector_detecta_unidad_ausente_y_convierte_temperaturas_afines():
+    from academic_core.domain.circuits.physics.contrato import ResultadoFisica
+    from academic_core.domain.circuits.physics.corrector import diagnosticar as corregir
+
+    ref = ResultadoFisica(
+        operacion="test_temperatura",
+        valores={"temperatura": 300.0},
+        unidades={"temperatura": "K"},
+    )
+    sin_unidad = corregir(ref, {"temperatura": 300.0})
+    assert any(d.categoria == "unidad_ausente" for d in sin_unidad.diagnosticos)
+    celsius = corregir(ref, {"temperatura": (26.85, "°C")})
+    assert celsius.veredicto == "correcto"
+    fahrenheit = corregir(ref, {"temperatura": (80.33, "°F")}, tolerancia_relativa=1e-3)
+    assert fahrenheit.veredicto == "correcto"
+
+
+def test_corrector_no_acepta_unidad_de_referencia_desconocida():
+    from academic_core.domain.circuits.physics.contrato import ResultadoFisica
+    from academic_core.domain.circuits.physics.corrector import diagnosticar as corregir
+
+    ref = ResultadoFisica(operacion="test_unidad", valores={"x": 1.0}, unidades={"x": "unidad-rara"})
+    resultado = corregir(ref, {"x": (1.0, "m")})
+    assert any(d.categoria == "unidad_referencia_no_reconocida"
+               for d in resultado.diagnosticos)
+    # el mismo texto es la misma unidad: se compara el valor sin convertir
+    assert corregir(ref, {"x": (1.0, "unidad-rara")}).veredicto == "correcto"
+    assert corregir(ref, {"x": (2.0, "unidad-rara")}).veredicto == "incorrecto"
+
+
+@pytest.mark.parametrize("sin_unidad", ["1", "-", "adimensional"])
+def test_corrector_magnitudes_sin_unidad(sin_unidad):
+    from academic_core.domain.circuits.physics.contrato import ResultadoFisica
+
+    ref = ResultadoFisica(operacion="test_adim", valores={"eta": 0.5}, unidades={"eta": sin_unidad})
+    for respuesta in (0.5, (0.5, None), (0.5, "1"), (50.0, "%")):
+        assert diagnosticar(ref, {"eta": respuesta}).veredicto == "correcto", respuesta
+    assert [d.categoria for d in diagnosticar(ref, {"eta": (0.5, "kg")}).diagnosticos] == [
+        "unidad_sin_referencia"]
+
+
+def test_corrector_referencia_cero_admite_redondeo():
+    from academic_core.domain.circuits.physics.contrato import ResultadoFisica
+
+    ref = ResultadoFisica(operacion="test_cero", valores={"x": 0.0}, unidades={"x": "m"})
+    assert diagnosticar(ref, {"x": (1e-12, "m")}).veredicto == "correcto"
+    assert diagnosticar(ref, {"x": (1.0, "m")}).veredicto == "incorrecto"
+
+
+def test_corrector_acepta_la_respuesta_del_propio_motor_en_todo_el_registro():
+    import math as _m
+
+    from academic_core.domain.circuits.physics.muestras import MUESTRAS
+
+    malos = []
+    for op, entrada in MUESTRAS.items():
+        ref = calcular({"operacion": op, "entrada": entrada})
+        numeros = {k: v for k, v in ref.valores.items()
+                   if isinstance(v, (int, float)) and not isinstance(v, bool)}
+        resultado = diagnosticar(ref, {k: (v, ref.unidades.get(k)) for k, v in numeros.items()})
+        # un resultado infinito no se puntúa (referencia_invalida); todo lo demás debe acertar
+        if resultado.aciertos != sum(_m.isfinite(v) for v in numeros.values()):
+            malos.append((op, [(d.clave, d.categoria) for d in resultado.diagnosticos]))
+    assert len(MUESTRAS) == 332
+    assert malos == []
+
+
+def test_corrector_no_aplica_tolerancia_absoluta_de_un_si_a_magnitudes_pequenas():
+    from dataclasses import replace
+    ref = _ref_oscilador()
+    valores = dict(ref.valores)
+    unidades = dict(ref.unidades)
+    valores["longitud_micro"] = 1e-12
+    unidades["longitud_micro"] = "m"
+    ref = replace(ref, valores=valores, unidades=unidades)
+    respuesta = _respuesta_completa(ref)
+    respuesta["longitud_micro"] = (1e-6, "m")
+    resultado = diagnosticar(ref, respuesta, tolerancia_relativa=1e-3)
+    assert any(d.clave == "longitud_micro" for d in resultado.diagnosticos)
+    assert resultado.aciertos < resultado.total
+
+
+def test_corrector_none_como_unidad_se_trata_como_unidad_ausente():
+    ref = _ref_oscilador()
+    respuesta = _respuesta_completa(ref)
+    respuesta["omega0"] = (respuesta["omega0"][0], None)
+    resultado = diagnosticar(ref, respuesta)
+    assert any(d.clave == "omega0" and d.categoria == "unidad_ausente"
+               for d in resultado.diagnosticos)
+
+
+def test_corrector_clasifica_unidad_de_referencia_de_tipo_invalido():
+    from dataclasses import replace
+    ref = _ref_oscilador()
+    unidades = dict(ref.unidades)
+    unidades["omega0"] = object()
+    ref = replace(ref, unidades=unidades)
+    resultado = diagnosticar(ref, _respuesta_completa(ref))
+    assert any(d.clave == "omega0" and d.categoria == "unidad_referencia_no_reconocida"
+               for d in resultado.diagnosticos)
+
+
+def test_corrector_detecta_unidades_dimensionalmente_incompatibles():
+    ref = _ref_oscilador()
+    respuesta = _respuesta_completa(ref)
+    respuesta["omega0"] = (respuesta["omega0"][0], "kg")
+    resultado = diagnosticar(ref, respuesta)
+    assert any(d.clave == "omega0" and d.categoria == "dimensional"
+               for d in resultado.diagnosticos)
+
+
+def test_corrector_no_puntua_referencias_no_finitas_ni_no_representables():
+    from dataclasses import replace
+    ref = _ref_oscilador()
+    for valor in (float("nan"), float("inf"), 10 ** 10000):
+        valores = dict(ref.valores)
+        valores["omega0"] = valor
+        caso = replace(ref, valores=valores)
+        resultado = diagnosticar(caso, {"omega0": (1.0, "rad/s")})
+        assert any(d.clave == "omega0" and d.categoria == "referencia_invalida"
+                   for d in resultado.diagnosticos)
+
+
+@pytest.mark.parametrize("respuesta", [None, [], "texto", 3])
+def test_corrector_exige_mapping_de_respuesta(respuesta):
+    ref = _ref_oscilador()
+    with pytest.raises(TypeError, match="mapping"):
+        diagnosticar(ref, respuesta)
