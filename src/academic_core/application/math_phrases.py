@@ -218,11 +218,56 @@ def _partial(g: dict) -> list[Guess]:
     return [Guess("derivar", {"expr": f, "var": g["var"]} | ({"orden": n} if n > 1 else {}), "Una derivada parcial" if len(_letters(f)) > 1 else "Una derivada")]
 
 
+_ORDER_OF = {"segunda": 2, "tercera": 3, "cuarta": 4, "quinta": 5}
+_POINT = rf",?\s+en\s+(?:el punto )?(?:[a-z]\s*=\s*)?(?P<at>{_VEC})"
+
+
+def _several_at(calculo: str, key: str, why: str):
+    """Divergencia, rotacional, laplaciano, hessiana o jacobiana en un punto."""
+    def build(g: dict) -> list[Guess]:
+        at = [str(v) for v in _vector(g["at"])]
+        if key == "campo" or calculo == "jacobiana":
+            parts = [str(c) for c in _vector(g["f"])]
+            if not readable(parts) or len(parts) not in (2, 3):
+                return []
+            names = _coordinates("+".join(parts))
+        else:
+            parts, names = _body(g["f"]), _coordinates(_body(g["f"]))
+            if not readable(parts):
+                return []
+        names = ["x", "y", "z"][:len(at)] if set(names) <= {"x", "y", "z"} and len(at) >= len(names) else names
+        if len(at) != len(names) or any(_letters(v) for v in at):
+            return []
+        point = dict(zip(names, at, strict=True))
+        if calculo in ("hessiana", "jacobiana"):
+            return [Guess("multivar", {"calculo": calculo, key: parts, "vars": names, "punto": point}, why)]
+        return [Guess("operadores", {"calculo": calculo, key: parts + ["0"] * (3 - len(parts)) if key == "campo" else parts, "sistema": "cartesianas", "punto": point}, why)] if set(names) <= {"x", "y", "z"} else []
+    return build
+
+
+def _partial_at(g: dict) -> list[Guess]:
+    f = _body(g["f"])
+    names = _coordinates(f)
+    at = _at(names, g["at"]) if readable(f) else None
+    if not at or g["var"] not in at or any(_letters(str(v)) for v in at.values()):
+        return []
+    order = _ORDER_OF.get((g.get("nth") or "").strip(), 1)
+    try:
+        d = mvexpr_parser.parse(f)
+        for _ in range(order):
+            d = derive_mv.differentiate(d, g["var"])
+    except (AcademicCoreError, ValueError, RecursionError):
+        return []
+    return [Guess("evaluar", {"expr": mvexpr_presentacion.text(d), "valores": {k: str(v) for k, v in at.items()}}, "La derivada parcial en un punto: primero se deriva y luego se sustituye"), Guess("derivar", {"expr": f, "var": g["var"]} | ({"orden": order} if order > 1 else {}), "También, la derivada parcial")]
+
+
 def _derivative_at(g: dict) -> list[Guess]:
     """f′(2) con f(x) = x³: la derivada, y su valor."""
     f = _body(g["f"])
+    if not readable(f):
+        return []
     var = g.get("var") or _var(f)
-    order = len(g.get("primes") or "'")
+    order = _ORDER_OF.get((g.get("nth") or "").strip(), 0) or len(g.get("primes") or "'")
     if order == 1 and _letters(f) == [var]:
         return [Guess("derivar", {"expr": f, "var": var, "punto": g["a"]}, "La derivada en un punto, y su recta tangente")]
     try:
@@ -538,6 +583,15 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"(?P<f>[a-z]\([a-z]\)\s*=[^=;]+)\s*[;,]\s*[a-z]\((?P<a>[^()]+)\)(?:\s*=?\s*)", _value_of),
     (r"(?P<f>[a-z]\([a-z]\)\s*=[^=;]+)\s*[;,]\s*[a-z](?P<primes>'+)\((?P<a>[^()]+)\)(?:\s*=?\s*)", _derivative_at),
     (r"serie de potencias\s*(?:de )?(?P<f>.+)", lambda g: [Guess("serie", {"calculo": "suma_potencias", "termino": _body(g["f"]), "var": "n", "x": "x"}, "La suma de una serie de potencias")]),
+    (rf"divergencia\s+(?:de |del campo )?(?P<f>{_VEC}){_POINT}", _several_at("divergencia", "campo", "La divergencia de un campo en un punto")),
+    (rf"rotacional\s+(?:de |del campo )?(?P<f>{_VEC}){_POINT}", _several_at("rotacional", "campo", "El rotacional de un campo en un punto")),
+    (rf"laplaciano\s+(?:de )?(?P<f>.+?){_POINT}", _several_at("laplaciano", "V", "Un laplaciano en un punto")),
+    (rf"(?:matriz )?hessian[ao]\s+(?:de )?(?P<f>.+?){_POINT}", _several_at("hessiana", "expr", "La matriz hessiana en un punto")),
+    (rf"(?:matriz )?jacobian[ao]\s+(?:de |del )?(?P<f>{_VEC}){_POINT}", _several_at("jacobiana", "fs", "La matriz jacobiana en un punto")),
+    (rf"derivada(?: parcial)?(?: (?P<nth>segunda|tercera))?(?: parcial)?\s+(?:con )?respecto (?:de|a|del|al)\s+(?P<var>[a-z])\s+(?:de |a )(?P<f>.+?){_POINT}", _partial_at),
+    (rf"derivada(?: parcial)?(?: (?P<nth>segunda|tercera))?(?: parcial)?\s+(?:de )?(?P<f>.+?)\s+(?:con )?respecto (?:de|a|del|al)\s+(?P<var>[a-z]){_POINT}", _partial_at),
+    (r"derivada\s+(?:de )?(?P<f>.+?)\s+(?:con )?respecto (?:a|de)\s+(?P<var>[a-z]),?\s+en\s+(?:el punto )?(?:(?P=var)\s*=\s*)?(?P<a>[^\s,()=]+)", _derivative_at),
+    (r"(?:(?P<nth>segunda|tercera|cuarta|quinta) derivada|derivada (?P<nth2>segunda|tercera|cuarta|quinta))\s+(?:de )?(?P<f>.+?),?\s+en\s+(?:el punto )?(?:(?P<var>[a-z])\s*=\s*)?(?P<a>[^\s,()=]+)", lambda g: _derivative_at(g | {"nth": g.get("nth") or g.get("nth2")})),
     (r"derivada\s+(?:de )?(?P<f>.+?),?\s+en\s+(?:el punto )?(?:(?P<var>[a-z])\s*=\s*)?(?P<a>[^\s,()=]+)", _derivative_at),
     (rf"divergencia\s+(?:de |del campo )?(?P<u>{_VEC})", _field("divergencia", "La divergencia de un campo")),
     (rf"rotacional\s+(?:de |del campo )?(?P<u>{_VEC})", _field("rotacional", "El rotacional de un campo")),

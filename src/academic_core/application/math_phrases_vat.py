@@ -11,7 +11,7 @@ from academic_core.application.math_phrases_base import Guess
 _N = r"\d+(?:[.,]\d+)?"
 _PRICE = re.compile(rf"(?P<n>{_N}) ?(?:€|euros?\b)")
 _TAX = re.compile(rf"(?P<p>{_N}) ?(?:%|por ciento)")
-_WITHOUT = r"\bsin (?:el )?iva\b|\bantes del? (?:impuestos?|iva)\b|\bbase imponible\b"
+_WITHOUT = r"\bsin (?:(?:incluir|contar|aplicar|sumar|anadir|tener en cuenta|ningun)(?:le)? )?(?:el )?iva\b|\bantes del? (?:impuestos?|iva)\b|\bbase imponible\b"
 _WITH = r"\b(?:con|incluye|incluid[oa]|incluyendo) (?:el |un )?(?:\d+(?:[.,]\d+)? ?(?:%|por ciento) de )?iva\b|\biva(?: del?)?(?: el)?[ (]*(?:\d+(?:[.,]\d+)? ?(?:%|por ciento))?[ )]*inclui\w+"
 _ADDED = rf"\bmas (?:el |un )?(?:iva\b|{_N} ?(?:%|por ciento) de iva)|\b(?:anad|sum|aplic)\w* (?:el |un )?(?:iva\b|{_N} ?(?:%|por ciento) de iva)"
 _AMOUNT = r"\b(?:cuanto iva|cuanto (?:es|supone|se paga|pago|pagas|corresponde)(?: de| por)?(?: el)? iva|cuanto hay de iva|importe del iva|que iva se paga)\b"

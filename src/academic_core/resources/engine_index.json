@@ -14355,7 +14355,7 @@
   "academic_core.domain.circuits.circuits.trazador:traza_mosfet":{"polaridad": "NMOS", "kp": "2e-3", "vto": "1", "lam": "0.02", "vds_max": "5", "vgs_escalones": "2", "puntos": "11"},
   "academic_core.domain.circuits.circuits.ventana_tiempo:recorta":{"tiempos": "()", "valores": "()", "lo": "0", "hi": "1"},
   "academic_core.domain.circuits.circuits.wien_amplitud:amplitud_desfase_diodos":{"r": "10000", "c": "10e-9", "rg": "10000", "rf1": "350000", "rf2": "1e-3", "vsat": "10", "saturacion": "recorta"},
-  "academic_core.domain.circuits.circuits.wien_amplitud:amplitud_wien_diodos":{"r": "10000", "c": "16e-9", "rg": "10000", "rf1": "25000", "rf2": "1e-3", "vsat": "5", "saturacion": "recorta"},
+  "academic_core.domain.circuits.circuits.wien_amplitud:amplitud_wien_diodos":{"r": "10000", "c": "16e-9", "rg": "10000", "rf1": "20500", "rf2": "1e-3", "vsat": "2", "saturacion": "recorta"},
   "academic_core.domain.circuits.comms.bits:Alphabet.create":{"order": "16"},
   "academic_core.domain.circuits.comms.bits:bit_rate":{"symbol_rate_hz": "1000", "bits_per_symbol": "2"},
   "academic_core.domain.circuits.comms.bits:log2_int":{"order": "2"},

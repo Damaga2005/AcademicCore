@@ -419,8 +419,26 @@ def _asked_first(found: list[Guess], low: str) -> list[Guess]:
     return [replace(found[0], entry={**e, "pide": what}), *found[1:]] if what else found
 
 
+#: aquí todo lo escrito son fórmulas: una palabra suelta dentro se tomaría por un producto de letras
+_ONLY_FORMULAS = ("derivar", "primitiva", "integrar", "evaluar", "simplificar", "factorizar", "limite", "taylor", "estudio", "transformar")
+
+
+def _all_formulas(guess: Guess) -> bool:
+    if guess.op not in _ONLY_FORMULAS:
+        return True
+    if guess.op == "evaluar" and isinstance(guess.entry, dict) and (at := guess.entry.get("valores")):
+        names = set(re.findall(r"[^\W\d_]\w*", expr := str(guess.entry.get("expr")))) | set(re.findall(r"[^\W\d_]", expr))
+        if names and not set(at) & names:                    # «RSA con p = 61»: se da p, y en la fórmula no hay p
+            return False
+    return readable(guess.entry)
+
+
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
+    return [g for g in _detect_all(text) if _all_formulas(g)]
+
+
+def _detect_all(text: str) -> list[Guess]:
     if not _LETTER_BY_LETTER.search(text):
         text = bare_statement(text)
     try:

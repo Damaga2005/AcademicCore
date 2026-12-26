@@ -70,6 +70,8 @@ def savings_and_loans(text: str) -> list[Guess]:  # noqa: C901, PLR0911 - una pr
         before = re.search(r"\bque capital (?:hay|habia|tengo|debo|inicial)|\bcuanto (?:hay|habia|tengo|debo) que (?:poner|invertir|depositar|ingresar)|\bcuanto (?:hay que|debo|tengo que) (?:poner|invertir|depositar|ingresar)", t)
         if before:
             return [Guess("evaluar", f"{_number(money[0])}/(1+{rate})^({years})" if kind == "compuesto" else f"{_number(money[0])}/(1+{rate}*({years}))", f"Lo que hay que poner hoy, en euros: se deshace el interés {kind}")]
+        if re.search(r"\bpara (?:tener|obtener|conseguir|reunir|llegar a|juntar|acabar con)\b|\bcapital inicial\b", t):          # el dinero que se dice es el del final, y no se ha entendido qué se pide
+            return []
         if not re.search(r"\bcuanto\b|\bcapital final\b|\binteres(?:es)?\b.*\b(?:produce|gana|genera)|\bque (?:capital|cantidad|dinero)\b|\b(?:calcula|halla)\b", t):
             return []
         return [Guess("finanzas", {"calculo": "interes", "C0": _number(money[0]), "r": rate, "t": str(years), "modo": kind}, f"Interés {kind}, anual" + ("" if per == 1 else f"; {times[0][0]} {times[0][1]} son {years} de año"))]

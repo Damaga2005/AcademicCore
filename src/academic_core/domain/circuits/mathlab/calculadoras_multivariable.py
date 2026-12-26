@@ -28,6 +28,7 @@ from academic_core.domain.circuits.mathlab.calculadoras_base import (
     pliega_constante,
 )
 from academic_core.domain.circuits.mathlab.calculadoras_factorizar import _factorizar
+from academic_core.domain.circuits.mathlab.calculadoras_operadores_numericos import _en_un_punto
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -100,6 +101,10 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
             raise C.error("BAD_INPUT", "falta la lista 'fs' para «jacobiana»")
         J = calculo_hessiano.jacobiana(fs, vars, trace)
         texto = "[" + "; ".join(", ".join(mvexpr_presentacion.text(h) for h in fila) for fila in J) + "]"
+        if e.get("punto") is not None:
+            en = _en_un_punto([h for fila in J for h in fila], e["punto"], vars, trace)
+            de = len(J[0])
+            return _finalizar(peticion, trace, {"En el punto": "[" + "; ".join(", ".join(en[i:i + de]) for i in range(0, len(en), de)) + "]", "Jacobiana": texto}, aproximado=None, sello=V.Seal(V.VERIFIED, "derivadas exactas", texto))
     elif calculo == "cadena":
         sust = {str(k): mvexpr_parser.parse(str(v)) for k, v in dict(e.get("sust", {})).items()}
         texto = mvexpr_presentacion.text(calculo_hessiano.cadena(_expresion_de(e, "expr", "f"), sust, str(e.get("t", "t")),
@@ -116,8 +121,12 @@ def _multivar(peticion: C.Peticion) -> C.Resultado:
         H, clase = calculo_hessiano.hessiana(_expresion_de(e, "expr", "f"), vars,
                                dict(e["punto"]) if e.get("punto") else None, trace,
                                simbolica=True)
-        texto = ("[" + "; ".join(", ".join(mvexpr_presentacion.pretty(h) for h in fila) for fila in H) + "]"
-                 + f" → {clase}")
+        texto = "[" + "; ".join(", ".join(mvexpr_presentacion.pretty(h) for h in fila) for fila in H) + "]"
+        if e.get("punto"):
+            en = _en_un_punto([h for fila in H for h in fila], e["punto"], vars, trace)
+            de = len(H)
+            return _finalizar(peticion, trace, {"En el punto": "[" + "; ".join(", ".join(en[i:i + de]) for i in range(0, len(en), de)) + "]", "Hessiana": texto, "Si el punto es crítico": clase}, aproximado=None, sello=V.Seal(V.VERIFIED, "derivadas exactas", texto))
+        texto += f" → {clase}"
     elif calculo == "criticos":
         f_ = _expresion_de(e, "expr", "f")
         if not any(mvexpr_walk.depends(pliega_constante(f_) if not mvexpr_walk.variables(f_) - set(vars)

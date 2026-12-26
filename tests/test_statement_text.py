@@ -60,3 +60,11 @@ def test_two_masses_of_the_same_sample_in_different_units(text):
     """Se quedaba con los números, 800 y 0,1, sin mirar que una iba en gramos y otra en kilos: salía un día."""
     r = physics_detect.detect(text)[0]
     assert [x.value for x in physics_desk.solve(r.op, r.entry, r.case).rows if x.key in r.entry["pide"].split(",")] == [pytest.approx(5 * 86400)]
+
+
+@pytest.mark.parametrize("text", ["derivada rara de x^3 en 2", "Un móvil recorre s(t) = t² + 3t metros chunga. ¿Qué velocidad lleva en t = 2?", "RSA con p=61, q=53, e=17, mensaje raro 65",
+                                  "¿Qué capital raro hay que poner al 4 % de interés compuesto para tener 6000 € en 5 años?",
+                                  "La altura rara en cm de 4 personas es 160, 170, 175, 180 y su peso 55, 65, 70, 80. Halla la recta de regresión de la altura sobre el peso"])
+def test_a_word_is_never_a_product_of_letters_nor_ignored(text):
+    """«derivada segunda de x^4 en 2» daba 32·e²·a·d²·g·n·s·u: las letras de «segunda», multiplicadas."""
+    assert not math_detect.detect(text)

@@ -218,6 +218,8 @@ def two_variables(text: str) -> list[Guess]:
                 over = r"\b{}\w*\s+(?:sobre|en funcion de|respecto (?:a|de)|frente a|a partir de)\s*(?:l|la|el|las|los)?\s*{}"
                 if re.search(over.format(names["x"], names["y"]), whole):
                     pide = "xy"
+                elif re.search(r"\b(?:recta|regresion)(?: de regresion)? (?:del?|de (?:la|los|las)) (?![xy]\b)[a-z]{3,}\w* (?:sobre|en funcion de|frente a) (?![xy]\b)[a-z]", whole) and not re.search(over.format(names["y"], names["x"]), whole):
+                    return []                                    # se dice cuál sobre cuál, y no se reconoce: no se elige una
             again, rest = _estimate(rest, names)
             at |= again
         else:
