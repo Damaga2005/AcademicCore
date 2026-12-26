@@ -56,11 +56,20 @@ _LIST = re.compile(rf"{_D}(?:(?:\s*;\s*|,\s+|\s+(?:y|e)\s+){_D})+")
 _SUMMARIES = re.compile(r"\b(?:medias?|promedio|medianas?|modas?|varianzas?|cuasivarianzas?|desviaci[oó]n(?:es)?|cuartil(?:es)?|percentil(?:es)?|rangos?|coeficiente de variaci[oó]n|datos)\b", re.IGNORECASE)
 
 
+#: donde las cantidades son probabilidades o parámetros: «B(10, 0,3)», «probabilidades 0,2, k, 0,3»
+_CHANCES = re.compile(r"\b[BNX]\s*\(|~|\b(?:binomial|normal|probabilidad(?:es)?|entrop[ií]a|markov|esperanza|uniforme|exponencial|poisson)\b", re.IGNORECASE)
+_LISTED = re.compile(rf"(?:{_D}|\b[a-zA-Z]\b)(?:(?:\s*;\s*|,\s+|\s+(?:y|e)\s+)(?:{_D}|\b[a-zA-Z]\b))+")
+_CHANCE = re.compile(r"((?:\bP\s*\([^()]*\)|\b[pP])\s*=\s*|\bprobabilidad(?: de)? )0,(\d+)(?![\d]|,\d)")
+
+
 def decimal_commas(text: str) -> str:
     """«media de 12,5; 13; 14,5»: en una lista separada con «;», «, » o «y», la coma pegada entre dos cifras es la de los decimales."""
-    if not _SUMMARIES.search(text):
+    summary, chances = _SUMMARIES.search(text), _CHANCES.search(text)
+    if chances:
+        text = _CHANCE.sub(r"\g<1>0.\2", text)
+    if not summary and not chances:
         return text
-    return _LIST.sub(lambda m: re.sub(r"(?<=\d),(?=\d)", ".", m[0]), text)
+    return (_LISTED if chances else _LIST).sub(lambda m: re.sub(r"(?<=\d),(?=\d)", ".", m[0]), text)
 
 
 __all__ = ["bare_statement", "decimal_commas"]

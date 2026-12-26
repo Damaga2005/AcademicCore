@@ -49,3 +49,14 @@ def test_other_questions_are_left(text):
 def test_the_comma_of_the_decimals_is_not_another_number(text, data):
     """«media de 12,5; 13; 14,5; 12» se hacía con 12, 5, 13, 14, 5 y 12: salía 10,17 en vez de 13."""
     assert [float(v) for v in math_detect.detect(text)[0].entry["datos"]] == data
+
+
+@pytest.mark.parametrize("comma, point", [
+    ("P(X<=3) con X ~ B(10, 0,3)", "P(X<=3) con X ~ B(10, 0.3)"), ("P(X<=3) con X ~ B(10; 0,3)", "P(X<=3) con X ~ B(10, 0.3)"),
+    ("X toma los valores 1, 2, 3 con probabilidades 0,2, k, 0,3. Calcula P(X>=2)", "X toma los valores 1, 2, 3 con probabilidades 0.2, k, 0.3. Calcula P(X>=2)"),
+    ("Esperanza de una variable con P(1)=0,2, P(2)=0,5, P(3)=0,3", "Esperanza de una variable con P(1)=0.2, P(2)=0.5, P(3)=0.3"),
+    ("cadena de Markov con matriz [[0,9, 0,1],[0,5, 0,5]] distribución estacionaria", "cadena de Markov con matriz [[0.9, 0.1],[0.5, 0.5]] distribución estacionaria"),
+    ("entropía de 0,5; 0,25; 0,25", "entropía de 0.5, 0.25, 0.25"),
+])
+def test_probabilities_with_a_comma(comma, point):
+    assert _rows(comma) == _rows(point)

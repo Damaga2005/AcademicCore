@@ -20,7 +20,7 @@
   la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
 - Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
   se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
-- Matemáticas: corregida la media (y mediana, moda, varianza, cuartiles) de unos datos con decimales a la española: «media de 12,5; 13; 14,5; 12» se hacía con 12, 5, 13, 14, 5 y 12.
+- Matemáticas: la coma decimal se entiende también en listas de probabilidades («B(10, 0,3)», «P(1)=0,2, P(2)=0,5»). Corregida la media (y mediana, moda, varianza, cuartiles) de unos datos con decimales a la española: «media de 12,5; 13; 14,5; 12» se hacía con 12, 5, 13, 14, 5 y 12.
   Nuevo lector de problemas que dan primero los datos y luego preguntan (`math_phrases_told_first.py`): resumir unas notas, combinar ropa o menús, quitar o añadir un dato a una media, edades, vaciar un depósito,
   células que se dividen, y «dado f(x)…, halla el vértice y los cortes».
 - Matemáticas: corregido un disparate, «derivada segunda de x⁴ en x = 2» daba un producto de letras (las de la palabra «segunda»). Ahora se calcula, y en general una palabra que no se entiende dentro de
