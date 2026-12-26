@@ -22,7 +22,7 @@ _NOUNS = (
     (r"rombo", "rombo"), (r"cubo", "cubo"), (r"esfera|bola", "esfera"), (r"cilindro", "cilindro"), (r"cono", "cono"),
 )
 _ALSO = {
-    "círculo": {"perimetro": "longitud", "superficie": "área", "longitud de la circunferencia": "longitud"}, "cubo": {"lado": "arista", "superficie": "área", "area total": "área"},
+    "círculo": {"perimetro": "longitud", "superficie": "área", "longitud de la circunferencia": "longitud"}, "rectángulo": {"largo": "base", "longitud": "base", "ancho": "altura", "anchura": "altura", "alto": "altura"}, "cubo": {"lado": "arista", "superficie": "área", "area total": "área"},
     "triángulo isósceles": {"lados iguales": "lado igual", "altura sobre la base": "altura"}, "triángulo rectángulo": {"catetos": "cateto", "el otro cateto": "otro cateto"},
     "rombo": {"diagonales": "diagonal", "la otra diagonal": "otra diagonal"}, "pirámide de base cuadrada": {"apotema": "altura de una cara", "arista de la base": "lado de la base", "lado": "lado de la base"},
     "prisma de base cuadrada": {"arista de la base": "lado de la base", "lado": "lado de la base"},
@@ -36,7 +36,37 @@ def _names(figure: str) -> dict[str, str]:
     """Cómo se puede llamar cada medida, sin acentos."""
     f = FIGURAS[figure]
     out = {plain(n): n for n in (*f.basicas.values(), *f.medidas)} | _ALSO.get(figure, {})
+    if figure in ("cilindro", "cono"):
+        out["diametro"] = "radio"                                                           # vale la mitad: se divide al leerlo
     return out | ({"superficie": "área", "area total": "área"} if "área" in f.medidas else {})
+
+
+def _flat(g: dict) -> list[Guess]:
+    """El área de un triángulo o de un trapecio, con las medidas en cualquier orden: «6 cm de base y 4 cm de altura»."""
+    tidy = _tidy(re.sub(r"\s+", " ", plain(g["all"])).strip())
+    if tidy is None:
+        return []
+    t, unit = tidy
+    t = t.strip(" .?¿")
+    high = re.search(rf"\baltura (?:de |= ?)?({_V})(?![\d/*^])|({_V}) de altura\b", t)
+    if not high or re.search(r"rectangulo|isosceles|equilatero|\blados?\b|catet|angulo\b(?<!triangulo)|volumen|piramide|prisma", t):
+        return []
+    rest = f"{t[:high.start()]} {t[high.end():]}"
+    if "trapecio" in t:
+        base = re.search(rf"\bbases (?:de |que miden |miden |son )?({_V}) (?:y|e) (?:de )?({_V})(?![\d/*^])", rest)
+        pide, form = "del trapecio", "({b}+{c})*{h}/2"
+    else:
+        base = re.search(rf"\bbase (?:de |= ?)?({_V})(?![\d/*^])()|({_V}) de base\b()", rest)
+        pide, form = "del triángulo", "{b}*{h}/2"
+    if not base or not re.search(r"\barea\b", rest):
+        return []
+    left = f"{rest[:base.start()]} {rest[base.end():]}"
+    left = re.sub(r"\b(?:area|triangulo|trapecio)\b", " ", left)
+    if re.search(r"\d", left) or _NOTHING.sub(" ", left).strip():
+        return []
+    found = [x.replace(",", ".").strip() for x in base.groups() if x]
+    values = dict(zip(("b", "c"), found, strict=False)) | {"h": (high[1] or high[2]).replace(",", ".").strip()}
+    return [Guess("simplificar", {"expr": form.format(**{k: f"({v})" for k, v in values.items()})}, f"El área {pide}" + (f", en {unit}²" if unit else ""))]
 
 
 def _figures(g: dict) -> list[Guess]:
@@ -57,19 +87,22 @@ def _figures(g: dict) -> list[Guess]:
         t = f"{t[:m.start()]} {m[1]} {m[2]} {'otro cateto' if m[1] == 'cateto' else 'otra diagonal'} {m[3]} {t[m.end():]}"
     t = t.replace(noun[0], " ", 1) if figure != "círculo" else re.sub(r"\b(?:circulo|circunferencia)\b", " ", t)
     words = sorted(names, key=len, reverse=True)
+    also = rf"(?!\s*de (?:{'|'.join(map(re.escape, words))})\b(?! (?:de |= ?)?\d))"      # «volumen de una esfera de 3 de radio»: el 3 es del radio
     data: dict[str, str] = {}
     for word in words:
         w = re.escape(word)
-        m = re.search(rf"\b{w}\b(?: (?:de|es|es de|mide|vale|igual a|es igual a|sea))* ?=? ?(?P<v>{_V})(?![\d/*^]|\s*[+*/^])", t) or re.search(rf"(?<![\d.,/])(?P<v>{_V}) de {w}\b", t)
+        m = re.search(rf"\b{w}\b(?: (?:de|es|es de|mide|vale|igual a|es igual a|sea))* ?=? ?(?P<v>{_V})(?![\d/*^]|\s*[+*/^]){also}", t) or re.search(rf"(?<![\d.,/])(?P<v>{_V}) de {w}\b", t)
         if m:
             name = names[word]
             if name in data:
                 return []
-            data[name] = re.sub(r"\s+", "", m["v"]).replace(",", ".")
+            data[name] = re.sub(r"\s+", "", m["v"]).replace(",", ".") + ("/2" if word == "diametro" and name == "radio" else "")
             t = f"{t[:m.start()]} . {t[m.end():]}"
     asked = []
     for word in words:
         if m := re.search(rf"\b{re.escape(word)}\b", t):
+            if word == "diametro" and names[word] == "radio":
+                return []                                     # se pide el diámetro y la figura solo dice el radio
             if names[word] not in asked:
                 asked.append(names[word])
             t = f"{t[:m.start()]} , {t[m.end():]}"
@@ -81,6 +114,7 @@ def _figures(g: dict) -> list[Guess]:
     return [Guess("geometria", entry, f"Las medidas de {'una' if figure.split()[0] in ('esfera', 'pirámide') else 'un'} {figure} con los datos que hay" + (f", en {unit}" if unit else ""))]
 
 
-RULES = ((r"(?P<all>.*\b(?:triangulo (?:equilatero|isosceles|rectangulo)|hexagono|piramide|prisma|circulo|circunferencia|cuadrado|rectangulo|rombo|cubo|esfera|bola|cilindro|cono)\b.*)", _figures),)
+RULES = ((r"(?P<all>.*\b(?:triangulo (?:equilatero|isosceles|rectangulo)|hexagono|piramide|prisma|circulo|circunferencia|cuadrado|rectangulo|rombo|cubo|esfera|bola|cilindro|cono)\b.*)", _figures),
+         (r"(?P<all>.*\b(?:triangulo|trapecio)\b.*)", _flat))
 
 __all__ = ["RULES"]

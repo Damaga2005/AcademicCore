@@ -141,14 +141,103 @@ def _polar(raw: str) -> list[Guess]:
     return math_detect._read(f"escribe {m['z'].strip()} {re.sub('^a ', 'en ', m['to'].lower())}")
 
 
+def _rectangle(t: str) -> list[Guess]:
+    """«El perímetro de un rectángulo es 40 cm y la base mide el triple que la altura. ¿Cuánto mide cada lado?»"""
+    side = {"base": "base", "largo": "base", "longitud": "base", "ancho": "altura", "anchura": "altura", "altura": "altura", "alto": "altura"}
+    s = "|".join(side)
+    m = re.fullmatch(rf"(?:el (?P<w>perimetro|area) de un (?:rectangulo|terreno rectangular|campo rectangular) (?:es|mide|vale)|un (?:rectangulo|terreno rectangular|campo rectangular) (?:tiene|mide) (?:un )?(?:de )?(?P<w2>perimetro|area)(?: de)?)"
+                     rf" (?:de )?(?P<v>{_N})(?: ?(?P<u>mm|cm|dm|m|km)[²2]?)?\s*(?:y|,|\.)\s*(?:si )?(?:(?:el|la|su) )?(?P<a>{s}) (?:mide |es |tiene )?"
+                     rf"(?:(?:el |la )?(?P<k>{'|'.join(_TIMES)}|mitad)|(?P<d>{_N})(?: ?(?:mm|cm|dm|m|km))? (?P<more>mas|menos)) (?:que|de)(?:l| el| la| su)? (?P<b>{s})"
+                     rf"\s*[.,;]\s*(?:¿\s*)?(?:cuanto miden? (?:cada lado|cada uno|sus lados|los lados)|cuales son sus (?:dimensiones|medidas|lados)|(?:halla|calcula|determina|encuentra) (?:las |sus |los )?(?:dimensiones|medidas|lados)(?: del rectangulo)?|que dimensiones tiene)", t)
+    if not m or side[m["a"]] == side[m["b"]]:
+        return []
+    x, y = ("x", "y") if side[m["a"]] == "base" else ("y", "x")
+    link = (f"{x} = {y}/2" if m["k"] == "mitad" else f"{x} = {_TIMES[m['k']]}*{y}") if m["k"] else f"{x} = {y} {'+' if m['more'] == 'mas' else '-'} {_v(m['d'])}"
+    whole = f"2*x + 2*y = {_v(m['v'])}" if (m["w"] or m["w2"]) == "perimetro" else f"x*y = {_v(m['v'])}"
+    return [Guess("resolver", {"ecuaciones": f"{whole}; {link}"}, "x es la base e y la altura" + (f", en {m['u']}" if m["u"] else ""))]
+
+
+def _ladder(t: str) -> list[Guess]:
+    """«Una escalera de 5 m se apoya en una pared a 3 m del suelo. ¿A qué distancia está el pie?»: la escalera es la hipotenusa."""
+    m = re.fullmatch(rf"una escalera de (?P<c>{_N}) ?(?P<u>m|cm)(?: de (?:largo|longitud))? (?:se apoya|esta apoyada|apoyada|llega|alcanza)[a-zñ ]*? (?:a |una altura de )+(?P<h>{_N}) ?(?P<u2>m|cm)(?: (?:del suelo|de altura|de alto))?\s*[.,;]\s*(?:¿\s*)?"
+                     r"(?:a (?:que|cuanta) distancia (?:de la pared )?(?:esta|queda)[a-zñ ]*?(?:el )?(?:pie|base)[a-zñ ]*|(?:cuanto|que distancia) (?:hay|separa)[a-zñ ]*(?:pie|base)[a-zñ ]*)", t)
+    if not m or m["u"] != m["u2"] or not re.search(r"suelo|altura|alto|llega|alcanza", t) or float(_v(m["c"])) <= float(_v(m["h"])):
+        return []
+    return [Guess("evaluar", f"sqrt({_v(m['c'])}^2 - {_v(m['h'])}^2)", f"La escalera es la hipotenusa: por Pitágoras, en {m['u']}")]
+
+
+def _class(t: str) -> list[Guess]:
+    """«En una clase de 30 hay 18 chicas. Si elijo dos al azar, ¿qué probabilidad hay de que sean dos chicas?»: sin devolver."""
+    m = re.fullmatch(rf"en una? (?:clase|grupo|equipo|curso|reunion|empresa|caja|lote) (?:de|con) (?P<t>\d+)(?: (?:alumnos|personas|estudiantes|trabajadores|piezas|bombillas))? hay (?P<a>\d+) (?P<w>[a-zñ]+)\s*[.,;]\s*(?:si )?(?:se )?(?:elijo|elegimos|eligen|elige|escogen|escojo|cojo|cogen|sacan|saco|tomo|toman)(?: al azar)?(?: a)? (?P<n>{_COUNT})(?: (?:alumnos|personas|estudiantes|trabajadores|piezas|bombillas))?(?: al azar)?"
+                     rf"\s*[.,;]\s*(?:¿\s*)?(?:que|cual es la|calcula la|halla la) probabilidad (?:hay (?:de )?|tengo (?:de )?|de )?que (?:las |los )?(?:(?P<q>{_COUNT}|ambas|ambos|todas|todos) )?(?:(?:sean|son) )?(?:(?P<q2>{_COUNT}) )?(?P<w2>[a-zñ]+)", t)
+    if not m or m["w"] != m["w2"]:
+        return []
+    total, good, n = int(m["t"]), int(m["a"]), _int(m["n"])
+    said = m["q2"] or m["q"]
+    k = n if said in ("ambas", "ambos", "todas", "todos") else _int(said) if said else 0
+    if not 0 < k <= n <= total or not good <= total or "sean" not in t and "son" not in t:
+        return []
+    if m["q2"] and m["q"] and _K.get(m["q"], m["q"]) != n and m["q"] not in ("ambas", "ambos", "todas", "todos"):
+        return []
+    from academic_core.application.math_phrases_draws_and_tests import _law_guess
+
+    return _law_guess("hipergeometrica", {"N": total, "K": good, "n": n}, f"X={k}", f"Se eligen {n} de {total} sin devolver: una hipergeométrica con {good} {m['w']}")
+
+
+def _one_to(t: str) -> list[Guess]:
+    """«¿Cuánto suman los números del 1 al 100?»"""
+    m = re.fullmatch(r"(?:cuanto suman|(?:calcula |halla |cuanto (?:es|vale) |cual es )?(?:la )?suma de) (?:todos )?(?:los )?(?:numeros )?(?:(?P<kind>pares|impares|enteros|naturales) )?(?:que hay )?(?:del?|desde(?: el)?) (?P<a>\d+) (?:al?|hasta(?: el)?) (?P<b>\d+)", t)
+    if not m or int(m["b"]) <= int(m["a"]):
+        return []
+    a, b, step = int(m["a"]), int(m["b"]), 1
+    if m["kind"] in ("pares", "impares"):
+        odd, step = m["kind"] == "impares", 2
+        a, b = a + (a % 2 != odd), b - (b % 2 != odd)
+    n = (b - a) // step + 1
+    return [Guess("evaluar", f"({a} + {b})*{n}/2", f"Son {n} números de {step} en {step}: el primero más el último, por la mitad de cuántos hay")] if n > 1 else []
+
+
+def _hours(t: str) -> list[Guess]:
+    """«3,75 horas en horas y minutos»: lo que pasa de la hora, por 60."""
+    m = re.fullmatch(rf"(?:(?:cuanto|cuantas horas y minutos|que hora) (?:es|son) |pasa |convierte |expresa )?(?P<h>{_N}) (?P<u>horas?|minutos?) (?:(?:a|en) (?:horas y minutos|horas, minutos y segundos|minutos y segundos)|son cuantas horas y minutos)", t)
+    if not m or "a minutos y segundos" in t and m["u"].startswith("hora"):
+        return []
+    seconds = Fraction(_v(m["h"])) * (3600 if m["u"].startswith("hora") else 60)
+    return [Guess("evaluar", {"calculo": "tiempo", "segundos": [int(seconds)]}, "Lo que pasa de cada hora, por 60, son minutos; y lo que pasa del minuto, por 60, segundos")] if seconds.denominator == 1 else []
+
+
+def _which_k(raw: str) -> list[Guess]:
+    """«¿Para qué valor de k tiene x² + kx + 9 = 0 solución única?»: lo mismo que «halla k para que… tenga solución única»."""
+    m = re.fullmatch(r"\s*¿?\s*[Pp]ara qu[eé] valor(?:es)? de (?P<k>[a-z]) (?P<h>tiene|admite|es|son) (?P<e>.+?=\s*-?[\w^²+*/ ()-]+?) (?P<w>(?:una |dos |infinitas )?(?:[uú]nica )?(?:soluci[oó]n|ra[ií]z|ra[ií]ces|soluciones)\b.*)", raw.strip(" .?"))
+    if not m or m["h"] in ("es", "son"):
+        return []
+    from academic_core.application import math_detect
+
+    return math_detect._read(f"halla {m['k']} para que {m['e']} tenga {m['w']}")
+
+
+def _taylor(raw: str) -> list[Guess]:
+    """«Desarrolla e^x en serie de Taylor hasta orden 4»: lo mismo que «Taylor de e^x en 0 de orden 4»."""
+    how = r"en (?:serie|polinomio) de (?:[Tt]aylor|[Mm]ac ?[Ll]aurin)"
+    m = re.fullmatch(rf"\s*(?:[Dd]esarrolla|[Ee]scribe|[Ee]xpresa) (?:(?:la )?funci[oó]n )?(?:{how} (?:(?:de )?(?:la )?funci[oó]n )?(?P<f>.+?)|(?P<g>.+?) {how})(?:,? (?:en|alrededor de|en torno a|centrad[oa] en)(?: el punto)? (?:x ?= ?)?(?P<c>-?[\w./]+))?,? (?:hasta (?:el )?|de |con )(?:orden|grado|t[eé]rminos? de (?:orden|grado)) (?P<n>\d+)(?:,? (?:en|alrededor de|en torno a|centrad[oa] en)(?: el punto)? (?:x ?= ?)?(?P<c2>-?[\w./]+))?", raw.strip(" ."))
+    if not m:
+        return []
+    from academic_core.application import math_detect
+
+    f = re.sub(r"^(?:[a-z]\s*\([a-z]\)|y)\s*=\s*", "", (m["f"] or m["g"]).strip(" ,"))
+    return math_detect._read(f"taylor de {f} en {m['c'] or m['c2'] or 0} de orden {m['n']}")
+
+
 def told_first(text: str) -> list[Guess]:
+    if found := _which_k(text) or _taylor(text):
+        return found
     if found := _polar(text):
         return found
     t = re.sub(r"\s+", " ", plain(text)).strip(" .?!¿")
     t = re.sub(r"\? *", ". ", t)
     if len(t) > 400:
         return []
-    for read in (_data, _clothes, _one_less, _plus_its_part, _ages, _tank, _multiples, _splits):
+    for read in (_data, _clothes, _one_less, _plus_its_part, _ages, _tank, _multiples, _splits, _rectangle, _ladder, _class, _one_to, _hours):
         if found := read(t):
             return found
     return []

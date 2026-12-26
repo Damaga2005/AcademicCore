@@ -20,6 +20,9 @@
   la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
 - Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
   se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
+- Matemáticas: corregida una familia de respuestas equivocadas: en «volumen de una esfera de 3 cm de radio» (y cilindros, conos, cubos, pirámides, hexágonos, circunferencias) el 3 se tomaba como volumen.
+  `raiz(x)` sin índice ya es la raíz cuadrada (daba error). Se leen además compras y cambio, entradas de dos precios, la parte de un total, baldosas, litros de una piscina, mapas a escala, la nota que
+  falta, matrículas, horas y minutos y «desarrolla… en serie de Taylor» (`math_phrases_two_prices.py`, `math_phrases_daily_measures.py`). Comprobado solo con cuentas a mano, sin examen oficial.
 - Física: la respuesta sale en la unidad que se pide («¿… en km/h?», «¿cuántos litros…?»), con la del desarrollo debajo (`physics_asked_unit.py`). Corregido el conversor de unidades: 1 rev/s se convertía en
   1 rad/s y 60 rpm en 6,28 Hz; un hercio y un radián por segundo ya no se convierten entre sí. Corregidas además «50 personas de 70000 g» (se contaba una), «300 vueltas completas en 1 minuto» y el prisma metido en
   agua, que se resolvía como si tuviera una sola cara.

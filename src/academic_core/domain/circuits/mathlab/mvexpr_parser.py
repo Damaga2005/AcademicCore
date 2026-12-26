@@ -307,8 +307,10 @@ class _Parser:
 
     def _call(self, name: str, args: list[Expr], depth: int) -> Expr:
         if name == "root":
+            if len(args) == 1:
+                return Root(2, args[0])                       # raiz(x), sin índice, es la cuadrada
             if len(args) != 2:
-                raise invalid("PARSE_ERROR", "raiz(x, n) necesita exactamente 2 argumentos")
+                raise invalid("PARSE_ERROR", "raiz(x, n) necesita 1 o 2 argumentos")
             degree = exact_integer(args[1])
             if degree is None or not 1 <= degree <= MAX_ROOT_DEGREE:
                 raise invalid(
