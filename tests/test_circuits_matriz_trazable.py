@@ -82,3 +82,114 @@ def test_los_metodos_de_ci1_se_enlazan_por_importar_el_modulo():
 def test_un_simbolo_sin_mencion_en_pruebas_queda_sin_prueba(monkeypatch):
     # el contador de SIN_PRUEBA no puede dar por probado lo que ningún test nombra
     assert ML.pruebas_de("c", "tramos", "SimboloQueNingunaPruebaNombra") == []
+
+
+def test_scanner_ast_distingue_mencion_de_invocacion():
+    solo_mencion = """def test_x():
+    # calcular(x)
+    texto = "calcular(x)"
+"""
+    assert not ML._contiene_llamada(solo_mencion, "calcular")
+    llamada = """def test_x():
+    assert calcular(2) == 2
+"""
+    assert ML._contiene_llamada(llamada, "calcular")
+    atributo = """def test_x(obj):
+    obj.calcular(2)
+"""
+    assert ML._contiene_llamada(atributo, "calcular")
+
+
+def test_scanner_reconoce_dispatch_literal_de_metodo_ci1():
+    texto = """from academic_core.domain.circuits.circuits import metodo_nodal
+from academic_core.domain.circuits.circuits import solver as S
+def test_nodal():
+    resultado = S.resolver_dc(circuito(), metodo="NODAL")
+    assert resultado.sello.ok
+"""
+    assert ML._despacha_metodo(texto, "metodo_nodal")
+    assert not ML._despacha_metodo(texto, "metodo_mallas")
+    assert "test_circuits_ci1.py" in ML.pruebas_que_invocan("metodo_nodal")
+
+
+def test_scanner_no_confunde_mencion_textual_con_dispatch():
+    texto = """def test_x():
+    texto = 'resolver_dc(metodo="NODAL") metodo_nodal'
+"""
+    assert not ML._despacha_metodo(texto, "metodo_nodal")
+
+
+def test_evidencia_ast_exige_import_del_modulo_correcto_y_asercion_local():
+    correcto = """from academic_core.domain.circuits.circuits.invariantes import kcl as comprobar
+def test_kcl():
+    resultado = comprobar(circuito)
+    assert resultado.ok
+"""
+    incorrecto = """from academic_core.domain.circuits.rf.margins import kcl
+def test_kcl():
+    resultado = kcl(circuito)
+    assert resultado.ok
+"""
+    hallazgos = ML._evidencia_en_test(
+        correcto, "academic_core.domain.circuits.circuits.invariantes", "kcl")
+    assert hallazgos == [{
+        "test": "test_kcl",
+        "invocacion": "directa",
+        "asercion_en_funcion": True,
+    }]
+    assert ML._evidencia_en_test(
+        incorrecto, "academic_core.domain.circuits.circuits.invariantes", "kcl") == []
+
+
+def test_evidencia_ast_reconoce_alias_de_modulo():
+    texto = """from academic_core.domain.circuits.circuits import invariantes as inv
+def test_kvl():
+    assert inv.kvl(circuito).ok
+"""
+    hallazgos = ML._evidencia_en_test(
+        texto, "academic_core.domain.circuits.circuits.invariantes", "kvl")
+    assert hallazgos and hallazgos[0]["invocacion"] == "directa"
+    assert hallazgos[0]["asercion_en_funcion"] is True
+
+
+def test_analiza_expone_evidencia_separada_del_estado_heuristico():
+    fila = next(f for f in ML.analiza()["filas"] if f["id"] == "CI-CCE-05")
+    assert "evidencia_invocacion" in fila
+    assert "pruebas_invocadas" in fila
+    assert "pruebas_con_asercion" in fila
+    # ENLAZADO conserva el significado histórico; no se renombra como verificado.
+    assert fila["estado"] in {"ENLAZADO", "SIN_PRUEBA", "SIN_ENLACE"}
+
+
+def test_evidencia_ast_reconoce_metodo_ci1_despachado_por_solver():
+    texto = """from academic_core.domain.circuits.circuits import metodo_nodal
+from academic_core.domain.circuits.circuits import solver as S
+def test_nodal():
+    resultado = S.resolver_dc(circuito(), metodo="NODAL")
+    assert resultado.sello.ok
+"""
+    hallazgos = ML._evidencia_en_test(
+        texto,
+        "academic_core.domain.circuits.circuits.metodo_nodal",
+        "ejecuta",
+    )
+    assert hallazgos == [{
+        "test": "test_nodal",
+        "invocacion": "dispatch",
+        "asercion_en_funcion": True,
+    }]
+
+
+def test_evidencia_ci1_no_acepta_solver_homonimo_ajeno():
+    texto = """from academic_core.domain.circuits.circuits import metodo_nodal
+from unrelated.package import solver as S
+def test_nodal():
+    resultado = S.resolver_dc(circuito(), metodo="NODAL")
+    assert resultado.sello.ok
+"""
+    hallazgos = ML._evidencia_en_test(
+        texto,
+        "academic_core.domain.circuits.circuits.metodo_nodal",
+        "ejecuta",
+    )
+    assert hallazgos == []
