@@ -262,7 +262,7 @@ def _tokens(told: _Told, marked: str, apart: set[int] = frozenset()) -> list[str
     f = _fold(marked)
     refs = {p.ref.lower(): k for k, p in enumerate(told.parts)}
     out: list[str] = []
-    word = re.compile(rf"‹(\d+|v)›|\b({_REF})\b|\b(serie|paralelo)s?\b|\bdivisor\b|\bcon\b|\by\b|,|\b(?:ellas|ellos|ambas|ambos|conjunto|anterior(?:es)?|asociacion anterior)\b" + (_WAY if re.search(r"\bramas?\b", f) else ""))
+    word = re.compile(rf"‹(\d+|v)›|\b({_REF})\b|\b(serie|paralelo)s?\b|\bdivisor\b|\bcon\b|\by\b|,|\b(?:ellas|ellos|ambas|ambos|conjunto|anterior(?:es)?|asociacion anterior|todo(?: ello)?)\b" + (_WAY if re.search(r"\bramas?\b", f) else ""))
     bare = []
     for m in word.finditer(f):
         if m[1] and m[1] != "v":
@@ -285,7 +285,7 @@ def _tokens(told: _Told, marked: str, apart: set[int] = frozenset()) -> list[str
             out.append(m[0])
         elif m.lastgroup == "way":
             out.append(_BRANCH)
-        elif m[0].startswith(("conjunto", "anterior", "asoc", "ell", "amb")):
+        elif m[0].startswith(("conjunto", "anterior", "asoc", "ell", "amb", "todo")):
             out.append("conjunto")
     # primero se dan los valores («R1 = 10 Ω, R2 = 20 Ω») y luego se unen por su nombre: solo cuenta lo segundo
     if bare:

@@ -150,15 +150,14 @@ El usuario pidió parar el 2026-12-26 y dejar escrito el estado. Nada de lo que 
 
 ### 5.2 Lo que se sabe que no se lee o no se resuelve
 
-- **Matemáticas**: Σ 1/(2n)! y parecidas salen con decimales y su cota, no como cosh;
-  autovalores de grado 3 con raíces anidadas; bonoloto y quiniela;
-  comisiones con condiciones; en «números consecutivos» solo se ve el primero. *(Ya resueltos: simplificación de `(e^(2x) − 1)/(e^x − 1)` y `1/(x + a) + 1/(x − a)`, estimadores `sesgo_y_ecm`, y nombre del día de la semana en el lector.)*
-- **Física**: persona y bicicleta como dos masas; un patinador que empuja a otro; ocho apartados de la UCM (A3a, A3b, B1a, B1b, B3a, B3b, B4a y B4b). *(Ya resueltos: «va y viene cada 3 s», latidos por minuto, volumen en litros, cable de sección cuadrada y carga en el centro de un cuadrado.)*
-- **Circuitos contados con palabras**: «y todo en serie con una de 4 Ω», dos parejas de grupos, la corriente de una rama para hallar la fuente, bombillas dadas por su potencia.
+- **Matemáticas**: autovalores de grado 3 con raíces anidadas; bonoloto y quiniela;
+  comisiones con condiciones; en «números consecutivos» solo se ve el primero. *(Ya resueltos: series cerradas `cosh`/`sinh` como `Σ 1/(2n)! → cosh(1)`, simplificación de `(e^(2x) − 1)/(e^x − 1)` y `1/(x + a) + 1/(x − a)`, estimadores `sesgo_y_ecm`, y nombre del día de la semana en el lector.)*
+- **Física**: ocho apartados de la UCM (A3a, A3b, B1a, B1b, B3a, B3b, B4a y B4b). *(Ya resueltos: persona y bicicleta como dos masas, patinador que empuja a otro, «va y viene cada 3 s», latidos por minuto, volumen en litros, cable de sección cuadrada y carga en el centro de un cuadrado.)*
+- **Circuitos contados con palabras**: dos parejas de grupos, la corriente de una rama para hallar la fuente, bombillas dadas por su potencia. *(Ya resuelto: «y todo en serie con…».)*
 - **Simulación**: sin corriente de entrada, límite de corriente ni salida de saturación del op-amp en el transitorio; uniones `CJ·AD` de un MOS importado (se avisa); algún
   bipolar con β fija no arranca en el motor exacto.
 - **Lógica digital, en el buscador**: *(ya resueltos en `statement_logic.py`: «diseña un sumador completo», «un reloj de 50 MHz se divide entre 5000» y De Morgan de una expresión; siguen abiertos ejercicios de exámenes DG-12).*
-- **Señales, en el buscador**: transformada inversa, serie de Fourier de una onda dicha con palabras, Chebyshev por orden y corte, FIR por número de coeficientes, capacidad de Shannon.
+- **Señales, en el buscador**: *(ya resueltos en `statement_signals.py` y `lab_sections.py`: transformada inversa por dualidad, serie de Fourier de onda dicha con palabras, Chebyshev con orden/corte/rizado, FIR por número de coeficientes y capacidad de Shannon).*
 - **IA**: no está en Lógica digital ni en Señales; en Circuitos no comprueba lo que ya se entiende; no encadena pasos; sin medir con exámenes oficiales, en Windows ni con tarjeta gráfica.
 
 ### 5.3 Lo que no está demostrado

@@ -141,6 +141,8 @@ RULES: tuple[tuple[str, str, dict], ...] = (
         "asks": {"F": r"fuerza media(?! (?:de|es) ?\d)|que fuerza|la fuerza (?:que|del|media)", "J": r"(?:que|el|su) impulso(?! (?:de|es) ?\d)", "v": _ASK_V, "t": _TIME}, "given": (_REST, (r"en reposo|parad[oa]|quiet[oa]", "v0", 0.0, "estaba parado"), (r"adquiere(?!.*(?:\biba\b|llega|\bva a\b|velocidad inicial))", "v0", 0.0, "se supone que estaba parado")), "never": r"rozamiento|cohete", "turns": ((_AGAINST, "v"),)}),
     ("choque_elastico", r"cho(?:ca|que)\w*.{0,60}elastic|elastic\w*.{0,60}cho(?:ca|que)", {
         "cues": {"w1": r"(?:despues|tras).{0,40}#", "w2": r"(?:despues|tras).{0,40}#"}, "asks": {"w1": r"velocidad(?:es)?(?: final(?:es)?| despues| tras|.{0,40}(?:despues|tras))|que velocidad"}, "given": ((r"en reposo|parad[oa]|quiet[oa]|inmovil", "v2", 0.0, "la segunda está quieta"),), "never": r"inelastic|angulo|°|altura|pendulo|muelle|pared|suelo|rebota", "turns": ((_HEAD_ON, "v2"),)}),
+    ("empujarse", r"(?:patinador|persona|astronauta|nino|nina|chico|chica|cuerpo|bloque)[^.]{0,60}empuja[^.]{0,40}(?:otro|otra|entre si)|se empujan", {
+        "cues": {"v1": r"(?:primero|uno|sale)[^#]{0,20}#"}, "asks": {"v2": _ASK_V, "E": r"energia"}, "never": r"rozamiento|plano|cuerda|polea|muelle|fuerza de \d"}),
     ("energia_al_caer", _PASSING, {
         "cues": {"h": r"desnivel.{0,8}#", "h2": r"(?:cuando|al|si) (?:esta|este|pasa|pase|llega|se encuentr|encontr).{0,30}#|\ba # (?:del|sobre el) suelo|hasta (?:una altura de |los )?#", "h1": r"(?:desde|altura de|de|a) (?:una altura de |los )?#", "v0": r"(?:lanza|velocidad inicial|sale|parte con|a|con).{0,60}#", "m": r"#", "v": r"(?:llega|choca|impacta).{0,20}#"},
         "asks": {"Ec": r"energia cinetica", "v": _ASK_V},

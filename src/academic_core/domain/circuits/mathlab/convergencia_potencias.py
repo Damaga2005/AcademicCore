@@ -723,6 +723,12 @@ def _familia_taylor(resto: mx.Expr, T: Termino, n: str, k: int, m: Fraction,
     if fa == 2 and fb == 1 and k == 2 and m == 1 and alt:
         return ("sin", lambda y, B, Bm, K: LM._limpio(mx.Mul(K, mx.Call("sin", (B,)))), 0,
                 num)
+    if fa == 2 and fb == 0 and k == 2 and m == 0 and not alt:
+        return ("cosh", lambda y, B, Bm, K: LM._limpio(mx.Mul(K, mx.Call("cosh", (B,)))), 0,
+                num)
+    if fa == 2 and fb == 1 and k == 2 and m == 1 and not alt:
+        return ("sinh", lambda y, B, Bm, K: LM._limpio(mx.Mul(K, mx.Call("sinh", (B,)))), 0,
+                num)
     return None
 
 

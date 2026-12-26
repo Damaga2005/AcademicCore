@@ -110,7 +110,30 @@ def _amounts(text: str) -> list[D.Amount]:
         if not a.unit and re.search(r"(?:[^\W\d]{3,}-|\b[A-Z][a-z]?-|_)$", text[:k]) and a.value == int(a.value):       # «Radón-222», «M_222»: es un nombre
             continue
         out.append(a)
-    return _cubes(text, _areas(text, out))
+    return _riders(text, _cubes(text, _areas(text, out)))
+
+
+_RIDER_PAIR = re.compile(r"(?:persona|ciclista|nino|nina|chico|chica|conductor|pasajero)[^.,;]{0,30}?(?:y|en|con|sobre) (?:una?|su|la|el) (?:bicicleta|bici|moto|patinete|patin|carro|carrito|trineo|barca|bote)")
+
+
+def _riders(text: str, found: list[D.Amount]) -> list[D.Amount]:
+    """«Una persona de 60 kg en una bicicleta de 15 kg»: dos masas que se mueven juntas suman una sola masa total."""
+    said = D.fold(text)
+    if not _RIDER_PAIR.search(said) or re.search(r"choca|choque|empuja|separa|baja de|salta", said):
+        return found
+    masses = [(i, a, m) for i, a in enumerate(found) if a.unit and (m := convertir(a.value, a.unit, "kg")) is not None]
+    if len(masses) != 2:
+        return found
+    (i1, a1, m1), (i2, a2, m2) = masses
+    if i2 != i1 + 1:
+        return found
+    k1 = text.find(a1.text)
+    k2 = text.find(a2.text, k1 + len(a1.text)) if k1 >= 0 else -1
+    if k1 < 0 or k2 < 0:
+        return found
+    total = m1 + m2
+    merged = replace(a1, value=total, unit="kg", text=text[k1:k2 + len(a2.text)])
+    return [*found[:i1], merged, *found[i2 + 1:]]
 
 
 _CUBE = re.compile(r"\bcubo\b(?: (?:macizo|solido|homogeneo))?(?: (?:de|con) [a-zñ]+)?,? (?:de|que tiene|con|tiene|mide) $")

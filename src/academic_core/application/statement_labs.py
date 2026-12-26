@@ -12,7 +12,18 @@ from collections.abc import Iterator
 
 from academic_core.application.palette import SOLVE, Entry
 from academic_core.application.statement_logic import digital
-from academic_core.application.statement_signals import bit_rate, butterworth, modulated, pulse, sampled
+from academic_core.application.statement_signals import (
+    bit_rate,
+    butterworth,
+    chebyshev,
+    fir_taps,
+    fourier_series_words,
+    inverse_fourier,
+    modulated,
+    pulse,
+    sampled,
+    shannon,
+)
 from academic_core.application.statement_tools import tools
 from academic_core.errors import AcademicCoreError
 
@@ -104,7 +115,7 @@ def _energy(text: str) -> Entry | None:
 
 
 def _told(text: str) -> Entry | None:
-    asked = next((a for look in (sampled, bit_rate, modulated, butterworth) if (a := look(text))), None)
+    asked = next((a for look in (sampled, bit_rate, modulated, butterworth, chebyshev, fir_taps, shannon, fourier_series_words, inverse_fourier) if (a := look(text))), None)
     return _entry(asked[0], asked[1], asked[2], *asked[3]) if asked else None
 
 

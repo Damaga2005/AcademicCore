@@ -108,6 +108,114 @@ def butterworth(text: str) -> Asked | None:
     return None if D.design(mode, {**D.usual(mode), "tipo": "butterworth", **texts}).error else ("filter", f"Un Butterworth paso {kind[0].lower()} de orden {order[1]}, con sus piezas", "Analógico y filtros", given)
 
 
+def chebyshev(text: str) -> Asked | None:
+    """Un Chebyshev tipo I analógico cuando se dan orden, corte y rizado en banda de paso (dB)."""
+    from academic_core.application import filter_design as D
+    kind = re.findall(r"(?i)\bpaso[ -]?(bajo|alto)s?\b", text)
+    if not re.search(r"(?i)\bchebyshev\b", text) or len(kind) != 1 or re.search(r"(?i)\bdigital\b|\bFIR\b|\bIIR\b|muestre|\bf[ms] ?=", text):
+        return None
+    values, unit, found = _rates(text)
+    order = re.search(r"(?i)\b(?:orden|de) (\d{1,2})(?:[ºo°]? orden)?\b(?! ?[kM]?Hz)", text) or re.search(r"(?i)\b(\d{1,2})[ºo°]? orden\b", text)
+    ripple = re.search(rf"(?i)(?:rizado|ap|banda de paso)[^\d]{{0,16}}({_NUM}) ?dB\b|({_NUM}) ?dB\b(?=[^\d]{{0,16}}rizado)", text)
+    if len(found) != 1 or order is None or ripple is None:
+        return None
+    ap = (ripple[1] or ripple[2]).replace(".", ",")
+    mode, corner = f"paso_{kind[0].lower()}", values[0] * _SIZE[unit[:-2]]
+    far = corner * 10 if mode == "paso_bajo" else corner / 10
+    given = (mode, _plain(corner), _plain(far), ap, "20", "0", order[1])
+    texts = dict(zip(("fp", "fs", "ap", "as", "spare", "n"), given[1:], strict=True))
+    return None if D.design(mode, {**D.usual(mode), "tipo": "chebyshev1", **texts}).error else ("chebyshev", f"Un Chebyshev paso {kind[0].lower()} de orden {order[1]} y {ap} dB de rizado", "Analógico y filtros", given)
+
+
+def fir_taps(text: str) -> Asked | None:
+    """Un filtro FIR por número de coeficientes, frecuencia de corte y frecuencia de muestreo."""
+    from academic_core.application import filter_study as F
+    if not re.search(r"(?i)\bFIR\b", text):
+        return None
+    kind_m = re.findall(r"(?i)\bpaso[ -]?(bajo|alto)s?\b", text)
+    if len(kind_m) != 1:
+        return None
+    taps = re.search(r"(?i)\b(\d{1,3}) ?(?:coeficientes?|taps?|muestras?)\b|\b(?:orden|longitud|N ?=) ?(\d{1,3})\b", text)
+    values, unit, found = _rates(text)
+    if taps is None or len(found) != 2:
+        return None
+    n_taps = taps[1] or taps[2]
+    fs_idx = [i for i, m in enumerate(found) if re.search(r"(?i)(?:muestre\w*|f[ms] ?=)[^\d]{0,16}$", text[:m.start()])]
+    if len(fs_idx) != 1:
+        return None
+    fs_val = values[fs_idx[0]] * _SIZE[unit[:-2]]
+    fc_val = values[1 - fs_idx[0]] * _SIZE[unit[:-2]]
+    if fc_val <= 0 or fs_val <= 2 * fc_val:
+        return None
+    kind = "lowpass" if kind_m[0].lower() == "bajo" else "highpass"
+    keep = _plain(fc_val)
+    stop_val = min(fc_val * Fraction(3, 2), (fs_val / 2) * Fraction(9, 10)) if kind == "lowpass" else fc_val * Fraction(2, 3)
+    stop = _plain(stop_val)
+    fm = _plain(fs_val)
+    res = F.study(kind, keep, stop, "1", "40", fm, "hamming", n_taps, "", "")
+    return None if res.error else ("filter_fir", f"Filtro FIR paso {kind_m[0].lower()} de {n_taps} coeficientes", "Diseñar un filtro", (kind, fm, keep, stop, n_taps))
+
+
+def shannon(text: str) -> Asked | None:
+    """Capacidad de Shannon de un canal con ancho de banda B y relación señal-ruido en dB."""
+    from academic_core.application import digital_link_study as D
+    if not re.search(r"(?i)\bshannon\b|capacidad de(?:l)? canal", text):
+        return None
+    values, unit, found = _rates(text)
+    snr = re.search(rf"(?i)(?:snr|s/n|relaci[oó]n se[ñn]al[ /-](?:a )?ruido)[^\d]{{0,16}}({_NUM}) ?dB\b|({_NUM}) ?dB\b", text)
+    if len(found) != 1 or snr is None:
+        return None
+    band_hz = _plain(values[0] * _SIZE[unit[:-2]])
+    snr_db = (snr[1] or snr[2]).replace(".", ",")
+    res = D.study("qpsk", "1000", "0,5", snr_db, "0,00001", band_hz)
+    return None if res.error else ("shannon", f"Capacidad de Shannon en {band_hz} Hz con SNR de {snr_db} dB", "Comunicaciones", (band_hz, snr_db))
+
+
+def fourier_series_words(text: str) -> Asked | None:
+    """«Serie de Fourier de una onda cuadrada de periodo 2 s» → señal base + periodo."""
+    from academic_core.application import fourier_study as S
+    if not re.search(r"(?i)serie de fourier", text):
+        return None
+    per = re.search(rf"(?i)per[ií]odo(?: de| T ?=)? ?({_NUM})(?: ?(?:s|segundos?))?", text)
+    if per is None:
+        return None
+    T = Fraction(per[1].replace(",", "."))
+    if T <= 0:
+        return None
+    amp_m = re.search(rf"(?i)(?:amplitud|altura)(?: de)? ?({_NUM})", text)
+    amp = "" if amp_m is None or Fraction(amp_m[1].replace(",", ".")) == 1 else amp_m[1].replace(".", ",")
+    if re.search(r"(?i)\bcuadrad[ao]\b", text):
+        sig = f"{amp}Π(t/{_plain(T / 2)})"
+    elif re.search(r"(?i)\btriangular\b", text):
+        sig = f"{amp}Λ(t/{_plain(T / 2)})"
+    elif (w := re.search(rf"(?i)(?:ancho|anchura|duraci[oó]n)(?: de)? ?({_NUM})", text)):
+        sig = f"{amp}Π(t/{w[1].replace('.', ',')})"
+    else:
+        return None
+    p_str = _plain(T)
+    return None if S.study(sig, p_str, "s").error else ("fourier_periodic", f"Serie de Fourier (T = {p_str} s) y espectro", "Señales y Fourier", (sig, p_str))
+
+
+def inverse_fourier(text: str) -> Asked | None:
+    """Transformada inversa de Fourier de pares clásicos por dualidad: Π(f/B) ↔ B·sinc(Bt), sinc(f/B) ↔ B·Π(Bt)."""
+    from academic_core.application import fourier_study as S
+    m = re.search(r"(?i)(?:transformada inversa de fourier|antitransformada(?: de fourier)?|fourier inversa)(?: de)?\s*:?\s*(?:X\(f\)\s*=\s*)?(.+?)\s*[.?]?$", text.strip())
+    if not m:
+        return None
+    expr = m[1].strip().replace(" ", "")
+    if r := re.fullmatch(rf"(?i)(?:({_NUM})[·*]?)?(?:Π|rect)\(f/({_NUM})\)", expr):
+        a = Fraction((r[1] or "1").replace(",", "."))
+        b = Fraction(r[2].replace(",", "."))
+        sig = f"{_plain(a * b)}·sinc({_plain(b)}t)"
+    elif r := re.fullmatch(rf"(?i)(?:({_NUM})[·*]?)?sinc\(({_NUM})[·*]?f\)", expr):
+        a = Fraction((r[1] or "1").replace(",", "."))
+        b = Fraction(r[2].replace(",", "."))
+        sig = f"{_plain(a / b)}·Π(t/{_plain(b)})"
+    else:
+        return None
+    return None if S.study(sig).error else ("fourier", f"Transformada inversa: x(t) = {sig}", "Señales y Fourier", (sig,))
+
+
 def pulse(text: str) -> str | None:
     """«un pulso rectangular de ancho 2 y altura 3» → 3Π(t/2)."""
     m = re.fullmatch(rf"(?i)(?:un |el )?(?:pulso|puerta|ventana|pico) (rectangular|cuadrad[oa]|triangular)(?: centrad[oa](?: en (?:0|el origen|cero))?)?,? (?:de|con) (?:un |una )?(?:(?:ancho|anchura|duraci[oó]n|base|longitud)(?: total)? (?:de )?)?({_NUM})(?: ?(?:s|segundos?))?(?:,? (?:y|con|de) (?:una )?(?:altura|amplitud)(?: de)? ({_NUM}))?", text.strip())
@@ -120,4 +228,4 @@ def pulse(text: str) -> str | None:
     return f"{high}{'Λ' if m[1].lower().startswith('tri') else 'Π'}(t/{_plain(wide)})" if wide else None
 
 
-__all__ = ["bit_rate", "butterworth", "modulated", "pulse", "sampled"]
+__all__ = ["bit_rate", "butterworth", "chebyshev", "fir_taps", "fourier_series_words", "inverse_fourier", "modulated", "pulse", "sampled", "shannon"]
