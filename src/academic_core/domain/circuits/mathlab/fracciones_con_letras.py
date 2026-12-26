@@ -126,12 +126,99 @@ def ordenado(e: A.Expr) -> A.Expr | None:
     return s
 
 
+def _exp_arg(e: A.Expr) -> tuple[int, A.Expr] | None:
+    """Si ``e`` es ``exp(k·u)`` o ``e^(k·u)`` con entero k ≠ 0 (|k| ≤ 8), devuelve ``(k, u)``."""
+    arg: A.Expr | None = None
+    if isinstance(e, A.Call) and e.name == "exp" and len(e.args) == 1:
+        arg = e.args[0]
+    elif isinstance(e, A.Pow) and isinstance(e.base, A.Sym) and e.base.name == "e":
+        arg = e.exponent
+    if arg is None:
+        return None
+    if isinstance(arg, A.Mul) and isinstance(arg.left, A.Num) and Fraction(arg.left.value).denominator == 1:
+        k = int(arg.left.value)
+        if 0 < abs(k) <= 8:
+            return k, arg.right
+    if isinstance(arg, A.Neg):
+        return -1, arg.arg
+    return 1, arg
+
+
+def simplifica_exp_racional(e: A.Expr) -> tuple[A.Expr, list[str]] | None:
+    """Simplifica cocientes racionales en ``e^(k·u)`` sustituyendo ``u_exp = e^u``.
+
+    Ejemplo: ``(e^(2x) − 1)/(e^x − 1)`` → ``e^x + 1`` (con restricción ``e^x − 1 ≠ 0``).
+    """
+    base_arg: list[A.Expr] = []
+    marca = "__u_exp__"
+
+    def sub(node: A.Expr) -> A.Expr:
+        hit = _exp_arg(node)
+        if hit is not None:
+            k, u = hit
+            if not base_arg:
+                base_arg.append(u)
+            elif u != base_arg[0]:
+                raise _NoEs
+            u_sym = A.Sym(marca)
+            if k == 1:
+                return u_sym
+            if k > 0:
+                return A.Pow(u_sym, A.Num(Fraction(k)))
+            return A.Div(A.Num(Fraction(1)), u_sym if k == -1 else A.Pow(u_sym, A.Num(Fraction(-k))))
+        if isinstance(node, A.Num):
+            return node
+        if isinstance(node, A.Neg):
+            return A.Neg(sub(node.arg))
+        if isinstance(node, A.Add):
+            return A.Add(sub(node.left), sub(node.right))
+        if isinstance(node, A.Sub):
+            return A.Sub(sub(node.left), sub(node.right))
+        if isinstance(node, A.Mul):
+            return A.Mul(sub(node.left), sub(node.right))
+        if isinstance(node, A.Div):
+            return A.Div(sub(node.left), sub(node.right))
+        if isinstance(node, A.Pow):
+            return A.Pow(sub(node.base), node.exponent)
+        raise _NoEs
+
+    def desub(node: A.Expr, u: A.Expr) -> A.Expr:
+        if isinstance(node, A.Sym) and node.name == marca:
+            return A.Call("exp", (u,))
+        if isinstance(node, A.Neg):
+            return A.Neg(desub(node.arg, u))
+        if isinstance(node, A.Add):
+            return A.Add(desub(node.left, u), desub(node.right, u))
+        if isinstance(node, A.Sub):
+            return A.Sub(desub(node.left, u), desub(node.right, u))
+        if isinstance(node, A.Mul):
+            return A.Mul(desub(node.left, u), desub(node.right, u))
+        if isinstance(node, A.Div):
+            return A.Div(desub(node.left, u), desub(node.right, u))
+        if isinstance(node, A.Pow):
+            return A.Pow(desub(node.base, u), desub(node.exponent, u))
+        return node
+
+    try:
+        sust = sub(e)
+        if not base_arg:
+            return None
+        res, notas = _acorta(sust)
+    except (_NoEs, UnsupportedError):
+        return None
+    u = base_arg[0]
+    vuelto = desub(res, u)
+    etiq = mvexpr_presentacion.pretty(A.Call("exp", (u,)))
+    return vuelto, [n.replace(marca, etiq) for n in notas]
+
+
 def en_una(e: A.Expr) -> A.Expr | None:
     """Una sola fracción sin factores comunes, con una letra o con varias; None si no es una cuenta de fracciones de polinomios."""
     try:
         return _acorta(e)[0]
     except (_NoEs, UnsupportedError):
-        return None
+        res = simplifica_exp_racional(e)
+        return None if res is None else res[0]
 
 
 def _acorta(e: A.Expr) -> tuple[A.Expr, list[str]]:

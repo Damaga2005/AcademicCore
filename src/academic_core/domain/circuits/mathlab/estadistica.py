@@ -74,6 +74,41 @@ def _num(v: Fraction | float) -> str:
 
 
 @dataclass(frozen=True)
+class SesgoECM:
+    esperanza: Fraction
+    parametro: Fraction
+    varianza: Fraction
+    sesgo: Fraction
+    ecm: Fraction
+    insesgado: bool
+    traza: Trace
+
+
+def sesgo_y_ecm(esperanza, parametro, varianza) -> SesgoECM:
+    """Calcula exactamente en ℚ el sesgo ``B(θ̂) = E[θ̂] − θ`` y el error cuadrático medio ``ECM = Var(θ̂) + B²``."""
+    e_val = probabilidad_base.fraccion(esperanza, "esperanza")
+    theta = probabilidad_base.fraccion(parametro, "parámetro")
+    var = probabilidad_base.fraccion(varianza, "varianza")
+    if var < 0:
+        raise _error("BAD_INPUT", "la varianza de un estimador no puede ser negativa")
+    sesgo = e_val - theta
+    ecm = var + sesgo * sesgo
+    traza = Trace()
+    traza.regla("est.sesgo", f"B(θ̂) = E[θ̂] − θ = {_num(e_val)} − {_num(theta)} = {_num(sesgo)}")
+    traza.regla("est.insesgadez", "Insesgado (B = 0)" if sesgo == 0 else f"Sesgado (B = {_num(sesgo)})")
+    traza.regla("est.ecm", f"ECM(θ̂) = Var(θ̂) + B(θ̂)² = {_num(var)} + ({_num(sesgo)})² = {_num(ecm)}")
+    return SesgoECM(
+        esperanza=e_val,
+        parametro=theta,
+        varianza=var,
+        sesgo=sesgo,
+        ecm=ecm,
+        insesgado=(sesgo == 0),
+        traza=traza,
+    )
+
+
+@dataclass(frozen=True)
 class Descriptiva:
     n: int
     media: Fraction
