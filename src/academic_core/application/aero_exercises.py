@@ -122,6 +122,8 @@ class AeroExerciseService:
     sus intentos corregidos quedan registrados.
     """
 
+    tolerance = ANSWER_REL_TOL
+
     def __init__(self, repo=None):
         self.repo = repo
 
@@ -189,6 +191,15 @@ class AeroExerciseService:
         return [] if self.repo is None else self.repo.intentos(student_id, limit)
 
     def check(self, key: str, answer: str, student_id: str | None = None) -> AeroAnswer:
+        """Corrige y guarda el intento."""
+        res = self.grade(key, answer, student_id)
+        if self.repo is not None and student_id:
+            self.repo.registra_intento(student_id, key, str(answer).strip(), res.correct, str(res.engine_value),
+                                       str(res.relative_error), res.verified)
+        return res
+
+    def grade(self, key: str, answer: str, student_id: str | None = None) -> AeroAnswer:
+        """Corrige sin guardar nada."""
         ex = self.get(key, student_id)
         try:
             given = Decimal(str(answer).strip().replace(",", "."))
@@ -198,12 +209,8 @@ class AeroExerciseService:
             raise ValidationError("invalid answer: must be finite")
         value, verified, trace = self.engine_value(key, student_id)
         rel = (given - value).copy_abs() / value.copy_abs() if value != 0 else given.copy_abs()
-        res = AeroAnswer(key, bool(verified and rel <= ANSWER_REL_TOL), value, ex.unit, rel,
-                         verified, trace.to_json())
-        if self.repo is not None and student_id:
-            self.repo.registra_intento(student_id, key, str(answer).strip(), res.correct, str(value),
-                                       str(rel), verified)
-        return res
+        return AeroAnswer(key, bool(verified and rel <= ANSWER_REL_TOL), value, ex.unit, rel,
+                          verified, trace.to_json())
 
     def evidence(self, key: str, answer: str | None, *, student_id: str, session_id: str,
                  assessment_id: str, attempt_number: int = 1, concepts: tuple = (),

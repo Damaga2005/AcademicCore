@@ -18,10 +18,8 @@ from typing import Any
 
 from academic_core.domain.circuits.physics import modos_inversos
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import avanzar, contraste, integral
 from academic_core.domain.circuits.physics.contrato import (
-    DISCREPANT,
-    VERIFIED,
-    Seal,
     Trace,
     error,
     falta,
@@ -68,8 +66,7 @@ def llei_faraday_camp_induit_no_conservatiu(entrada: dict[str, Any], traza: Trac
     fem_mod = N * abs(dphi_dt)
     fem_camino2 = N * e_nc * (2.0 * math.pi * r) if r > 0 else 0.0
 
-    diferencia = abs(fem_mod - fem_camino2)
-    sello = Seal(VERIFIED if diferencia <= 1e-12 * fem_mod else DISCREPANT, "faraday.camp_induit", f"E_nc={e_nc:.4e}")
+    sello = contraste("faraday.camp_induit", f"E_nc={e_nc:.4e}", (fem_mod, fem_camino2))
 
     traza.add(
         kind="metodo",
@@ -120,7 +117,13 @@ def fem_moviment_vareta_rails_frenat(entrada: dict[str, Any], traza: Trace) -> d
     fuerza_freno = (B**2 * l_dist**2 * v) / R
     potencia_joule = corrent**2 * R
 
-    sello = Seal(VERIFIED, "fem.moviment.rails", f"fem={fem:.4f} V")
+    # lo que gasta la resistencia es lo que quita el freno; y si se suelta, frena según m·v′ = −F(v)
+    pares = [(fuerza_freno * v, potencia_joule)]
+    if m > 0 and v > 0:
+        tau = m * R / (B**2 * l_dist**2)
+        final = avanzar(lambda _t, y: (y[1], -(B * l_dist) ** 2 * y[1] / (R * m), (B * l_dist * y[1]) ** 2 / R), (0.0, v, 0.0), 40.0 * tau, 4000)
+        pares += [(v * tau, final[0]), (0.5 * m * v**2, final[2])]
+    sello = contraste("fem.moviment.rails", f"fem={fem:.4f} V", *pares, rel=1e-7)
     traza.add(
         kind="metodo",
         rule="fem.moviment.vareta",
@@ -160,11 +163,11 @@ def fem_moviment_vareta_rails_frenat(entrada: dict[str, Any], traza: Trace) -> d
         unidades["distancia_parada_total_m"] = "m"
         unidades["energia_cinetica_inicial_J"] = "J"
 
-    grafica_fem = None
-    if "tau_frenat_s" in valores:  # sin masa o con la varilla quieta no hay frenado que dibujar
-        _tau_f = valores["tau_frenat_s"]
-        _xs_g, _ys_g = _muestrear(lambda t: v * math.exp(-t / _tau_f), 0.0, 5.0 * _tau_f)
-        grafica_fem = _grafica_xy([_serie_xy("v(t)", _xs_g, _ys_g)], "t (s)", "v (m/s)", "Frenado exponencial de la varilla en raíles")
+    if "tau_frenat_s" not in valores:                        # sin masa o parada no hay frenado que dibujar
+        return {"valores": valores, "unidades": unidades, "sello": sello, "hipotesis": (("resistencia_de_rails_negligible", "cumplida"),)}
+    _tau_f = valores["tau_frenat_s"]
+    _xs_g, _ys_g = _muestrear(lambda t: v * math.exp(-t / _tau_f), 0.0, 5.0 * _tau_f)
+    grafica_fem = _grafica_xy([_serie_xy("v(t)", _xs_g, _ys_g)], "t (s)", "v (m/s)", "Frenado exponencial de la varilla en raíles")
 
     return {
         **({"grafica": grafica_fem} if grafica_fem is not None else {}),
@@ -210,7 +213,11 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
         fem_max = N * abs(B) * A * abs(omega)  # amplitud: el signo de B solo cambia la fase
         fem_rms = fem_max / math.sqrt(2.0)
 
-        sello = Seal(VERIFIED, "generador.ca.sinusoidal", f"fem_max={fem_max:.2f} V")
+        # Faraday sobre el flujo N·B·A·cos(ωt): la derivada cuando pasa por cero y la media del cuadrado en una vuelta
+        paso = 1e-3                                          # rad
+        pico = omega * N * B * A * (math.cos(math.pi / 2 - paso) - math.cos(math.pi / 2 + paso)) / (2.0 * paso) if omega else 0.0
+        media = integral(lambda a: (N * B * A * omega * math.sin(a)) ** 2, 0.0, 2.0 * math.pi) / (2.0 * math.pi)
+        sello = contraste("generador.ca.sinusoidal", f"fem_max={fem_max:.2f} V", (fem_max, abs(pico)), (abs(fem_rms), math.sqrt(media)), rel=1e-6)
         traza.add(
             kind="metodo",
             rule="generador.ca.rotacio",
@@ -253,7 +260,9 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
         delta_phi = factor_angle * N * B * A
         q_total = delta_phi / R_circuit
 
-        sello = Seal(VERIFIED, "bobina.giratoria.integrador", f"Q={q_total*1e6:.2f} uC")
+        # la carga es la corriente sumada mientras gira: ∫N·B·A·sen θ dθ/R
+        giro = integral(lambda a: N * B * A * math.sin(a) / R_circuit, 0.0, math.radians(angle_deg), 200)
+        sello = contraste("bobina.giratoria.integrador", f"Q={q_total*1e6:.2f} uC", (q_total, giro, 1e-5 * N * B * A / R_circuit))
         traza.add(
             kind="metodo",
             rule="bobina.giratoria.flux",
@@ -309,7 +318,9 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
         n = N / l_longitud
         L_ind = mu_efectiva * (n**2) * A * l_longitud
 
-        sello = Seal(VERIFIED, "autoinduccio.solenoide", f"L={L_ind*1e3:.4f} mH")
+        # por la energía: con 1 A, U = B²/(2μ)·volumen = L/2
+        campo = mu_efectiva * n
+        sello = contraste("autoinduccio.solenoide", f"L={L_ind*1e3:.4f} mH", (L_ind, 2.0 * campo**2 / (2.0 * mu_efectiva) * A * l_longitud))
         traza.add(
             kind="metodo",
             rule="inductancia.solenoide.geometria",
@@ -347,7 +358,9 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
             raise error("BAD_INPUT", "0 < a < b, H > 0 y N > 0 requeridos")
 
         L_ind = (MU_0 * N**2 * H / (2.0 * math.pi)) * math.log(b / a)
-        sello = Seal(VERIFIED, "autoinduccio.toroide_rectangular", f"L={L_ind*1e3:.4f} mH")
+        # por la energía: con 1 A, el campo μ₀N/(2πr) sumado en coronas; r = a·e^w
+        energia = integral(lambda w: (MU_0 * N / (2.0 * math.pi * a * math.exp(w))) ** 2 / (2.0 * MU_0) * 2.0 * math.pi * (a * math.exp(w)) ** 2 * H, 0.0, math.log(b / a), 20)
+        sello = contraste("autoinduccio.toroide_rectangular", f"L={L_ind*1e3:.4f} mH", (L_ind, 2.0 * energia))
 
         traza.add(
             kind="metodo",
@@ -379,7 +392,9 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
             raise error("BAD_INPUT", "0 < r1 < r2 requeridos para cable coaxial")
 
         l_per_metre = (MU_0 / (2.0 * math.pi)) * math.log(r2 / r1)
-        sello = Seal(VERIFIED, "autoinduccio.cable_coaxial", f"L/l={l_per_metre*1e6:.2f} uH/m")
+        # por la energía entre los dos conductores, con 1 A y por metro; r = r1·e^w
+        energia = integral(lambda w: (MU_0 / (2.0 * math.pi * r1 * math.exp(w))) ** 2 / (2.0 * MU_0) * 2.0 * math.pi * (r1 * math.exp(w)) ** 2, 0.0, math.log(r2 / r1), 20)
+        sello = contraste("autoinduccio.cable_coaxial", f"L/l={l_per_metre*1e6:.2f} uH/m", (l_per_metre, 2.0 * energia))
 
         traza.add(
             kind="metodo",
@@ -428,7 +443,9 @@ def inductancia_mutua_solenoides(entrada: dict[str, Any], traza: Trace) -> dict[
     L2 = MU_0 * (n2**2) * a2 * l_long
 
     k_acoblament = M_mutua / math.sqrt(L1 * L2)
-    sello = Seal(VERIFIED, "inductancia.mutua.coaxial", f"M={M_mutua*1e3:.4f} mH")
+    # reciprocidad: el flujo en el de fuera cuando la corriente va por el de dentro, y al revés; y k = r1/r2 si miden lo mismo
+    ida, vuelta = N2 * (MU_0 * n1) * a1, N1 * (MU_0 * n2) * a1
+    sello = contraste("inductancia.mutua.coaxial", f"M={M_mutua*1e3:.4f} mH", (M_mutua, ida), (M_mutua, vuelta), (k_acoblament, r1 / r2))
 
     traza.add(
         kind="metodo",
@@ -473,7 +490,7 @@ def energia_densitat_magnetica_inductor(entrada: dict[str, Any], traza: Trace) -
         L = float(entrada["L"])
         I = float(entrada["I"])
         um_energia = 0.5 * L * I**2
-        sello = Seal(VERIFIED, "energia.magnetica.inductor", f"Um={um_energia:.4f} J")
+        sello = contraste("energia.magnetica.inductor", f"Um={um_energia:.4f} J", (um_energia, integral(lambda i: L * i, 0.0, I, 4)))      # el trabajo de subir la corriente
 
         traza.add(
             kind="metodo",
@@ -499,7 +516,8 @@ def energia_densitat_magnetica_inductor(entrada: dict[str, Any], traza: Trace) -
         ue = 0.5 * EPSILON_0 * (E**2)
         u_tot = ue + um
         energia_total = u_tot * volum
-        sello = Seal(VERIFIED, "densitat.energia.electromagnetica", f"u={u_tot:.2f} J/m3")
+        # la magnética, como la eléctrica de un campo E = c·B; la suma, la norma de (E, cB)
+        sello = contraste("densitat.energia.electromagnetica", f"u={u_tot:.2f} J/m3", (u_tot, 0.5 * EPSILON_0 * math.hypot(E, _cte("c") * B) ** 2), rel=1e-8)
 
         traza.add(
             kind="metodo",
@@ -557,7 +575,9 @@ def transitori_circuit_rl_i_superconductivitat(entrada: dict[str, Any], traza: T
             v_l = L * di_dt
             v_r = i_t * R
 
-            sello = Seal(VERIFIED, "transitori.rl.establiment", f"I(t)={i_t:.4f} A")
+            hasta = min(t, 40.0 * tau)
+            otra = avanzar(lambda _t, y: ((fem - R * y[0]) / L,), (0.0,), hasta)[0]                  # la ecuación del circuito, paso a paso
+            sello = contraste("transitori.rl.establiment", f"I(t)={i_t:.4f} A", (i_t, otra), (v_l + v_r, fem), rel=1e-7)
             traza.add(
                 kind="metodo",
                 rule="circuit.rl.establiment",
@@ -601,7 +621,9 @@ def transitori_circuit_rl_i_superconductivitat(entrada: dict[str, Any], traza: T
             u_inicial = 0.5 * L * i0**2
             u_t = 0.5 * L * i_t**2
             w_dissipada = u_inicial - u_t
-            sello = Seal(VERIFIED, "transitori.rl.desconnexio", f"I(t)={i_t:.4f} A")
+            hasta = min(t, 40.0 * tau)
+            otra, calor = avanzar(lambda _t, y: (-R * y[0] / L, R * y[0] ** 2), (i0, 0.0), hasta)    # la ecuación del circuito, paso a paso
+            sello = contraste("transitori.rl.desconnexio", f"I(t)={i_t:.4f} A", (i_t, otra, 0.1 * i0), (w_dissipada, calor), rel=1e-7)
 
             traza.add(
                 kind="metodo",
@@ -636,7 +658,7 @@ def transitori_circuit_rl_i_superconductivitat(entrada: dict[str, Any], traza: T
     elif mode == "fluxo_superconductor":
         n_quants = int(req(entrada, "n"))
         phi_total = n_quants * FLUXON_0
-        sello = Seal(VERIFIED, "superconductor.fluxo", f"Phi={phi_total:.4e} Wb")
+        sello = contraste("superconductor.fluxo", f"Phi={phi_total:.4e} Wb", (phi_total, n_quants * math.pi * _cte("hbar") / E_CHARGE))
 
         traza.add(
             kind="metodo",

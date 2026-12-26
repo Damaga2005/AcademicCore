@@ -25,7 +25,7 @@ from academic_core.domain.identity import validate
 # Gestion fixed categories (teoria/examenes/laboratorios/otros) + the F4.1
 # subject tabs (guía docente, apuntes, problemas). Gestion values map 1:1.
 DOC_CATEGORIES = ("guia_docente", "teoria", "apuntes", "problemas",
-                  "examenes", "laboratorios", "otros")
+                  "examenes", "laboratorios", "otros", "libros")
 GESTION_CATEGORIES = ("teoria", "examenes", "laboratorios", "otros")
 STUDY_SECTIONS = ("examenes_anteriores", "teoria", "ejercicios", "laboratorio")
 BLOB_STATES = ("stored", "missing")

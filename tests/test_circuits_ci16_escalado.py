@@ -185,7 +185,7 @@ def test_la_comparacion_detecta_una_imagen_pixelada(imagenes, tmp_path):
 #: los pintores de Circuitos (inventario de A8) y cuántos mapas de bits crean; solo el lienzo del
 #: esquema los usa (sprites y caché, con el `devicePixelRatio` real: lo cubre la prueba del 200 %)
 MAPAS_DE_BITS = {"schematic": 4, "bloques": 0, "plot": 0, "smith": 0, "lab_view": 0, "control": 0,
-                 "waveform": 0, "digital_editor": 0}
+                 "waveform": 0, "digital_editor": 0, "digital_pintura": 0}
 
 
 def _cuenta_mapas(fuente: str) -> tuple[int, int]:

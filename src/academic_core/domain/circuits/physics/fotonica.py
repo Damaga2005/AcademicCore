@@ -99,7 +99,7 @@ def enlace_optico_modulado(entrada: dict[str, Any], traza: Trace) -> dict[str, A
     p_out_mw = 10.0 ** (p_out_dbm / 10.0)
     p_lineal_mw = (10.0 ** (p_in_dbm / 10.0)) * (10.0 ** (-atenuacion / 10.0)) \
         * (10.0 ** (-insercion / 10.0)) * (10.0 ** (ganancia / 10.0))
-    verificado = math.isclose(p_out_mw, p_lineal_mw, rel_tol=1e-9, abs_tol=1e-15)
+    verificado = math.isclose(p_out_mw, p_lineal_mw, rel_tol=1e-9)
     corriente_media = (p_out_mw / 1000.0) * responsividad
     traza.add(
         kind="metodo", rule="enlace_optico.presupuesto_modulado",

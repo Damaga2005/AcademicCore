@@ -225,7 +225,7 @@ ESPERADOS: dict[str, Esperado] = {
     "deteccion": _txt("1.5", "0.5"),
     "refuerzo": _txt("t = 2", "P(→0) = 1"),
     "finanzas": _numero_tras("VAN", _VAN, 1e-3),
-    "ejercicio": _txt("'3/2'"),
+    "ejercicio": _txt("'-12/5'"),                           # 3x − 7 = 8x + 5
     "compleja": _num(-0.5j),
     "residuo": _num(-0.5j),
     "laurent": _txt("1/(z - 0)^2", "1/(z - 0)^1", "1/2", "1/6*(z - 0)"),

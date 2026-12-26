@@ -998,7 +998,8 @@ def diagrama_bandas(na: str = "1e17 cm-3", nd: str = "1e16 cm-3", v: str = "0 V"
     NA, ND = _leer(na, "concentracion", "Na"), _leer(nd, "concentracion", "Nd")
     V = _q(v, "V", "V")
     T = _temperatura(t, "T")
-    NI = _leer(ni, "concentracion", "ni") if ni is not None else mat.ni * _CM3
+    # sin n_i dada, la del material a esa temperatura (antes, la de 300 K a cualquiera)
+    NI = _leer(ni, "concentracion", "ni") if ni is not None else _ni_de(mat, T, "practica", False)
     if min(NA, ND, NI) <= 0:
         raise EntradaInvalida("Na, Nd y n_i tienen que ser positivas")
     if puntos < 11:
@@ -1032,17 +1033,18 @@ def diagrama_bandas(na: str = "1e17 cm-3", nd: str = "1e16 cm-3", v: str = "0 V"
             ei.append(e_i)
             ec.append(e_i + eg / 2)
             ev.append(e_i - eg / 2)
-            efp.append(_CERO if x <= xn else -V)
-            efn.append(-V if x >= -xp else _CERO)
+            # en directa los electrones del lado n suben qV: E_F,n − E_F,p = qV
+            efp.append(_CERO if x <= xn else V)
+            efn.append(V if x >= -xp else _CERO)
         verificacion = _verifica_bandas(xs, ec, ev, efn, efp, xp, xn, NA, ND,
-                                        eps, vbi, V, eg)
+                                        eps, vbi, V, eg, vt * (ND / NI).ln())
     return DiagramaBandas(tuple(xs), tuple(ec), tuple(ev), tuple(ei), tuple(efn),
                           tuple(efp), xp, xn, vbi, V, eg, verificacion,
                           "energías en eV con E_F,p = 0; V > 0 en directa; "
                           "aproximación de vaciamiento y de Shockley")
 
 
-def _verifica_bandas(xs, ec, ev, efn, efp, xp, xn, NA, ND, eps, vbi, V, eg) -> tuple:
+def _verifica_bandas(xs, ec, ev, efn, efp, xp, xn, NA, ND, eps, vbi, V, eg, ei_n) -> tuple:
     return (
         ("E_C − E_V = E_g en todo punto",
          all(_cerca(c - vv, eg, Decimal("1e-30")) for c, vv in zip(ec, ev)),
@@ -1051,9 +1053,12 @@ def _verifica_bandas(xs, ec, ev, efn, efp, xp, xn, NA, ND, eps, vbi, V, eg) -> t
          _cerca(ec[0] - ec[-1], vbi - V, Decimal("1e-30")),
          f"E_C(p) − E_C(n) = {ec[0] - ec[-1]} eV; V_bi − V = {vbi - V} V"),
         ("los pseudoniveles se separan qV en la zona vaciada",
-         all(_cerca(p - n, V, Decimal("1e-30")) for x, n, p in zip(xs, efn, efp)
+         all(_cerca(n - p, V, Decimal("1e-30")) for x, n, p in zip(xs, efn, efp)
              if -xp <= x <= xn),
          f"V = {V} V"),
+        ("en la zona n neutra, E_F,n queda donde pide N_d",
+         _cerca(efn[-1] - (ec[-1] - eg / 2), ei_n, Decimal("1e-30")),
+         f"E_F,n − E_i = kT·ln(N_d/n_i) = {ei_n} eV"),
         ("el potencial es continuo en x = 0",
          _cerca(Q_C * NA * xp * xp / (2 * eps), (vbi - V) - Q_C * ND * xn * xn / (2 * eps),
                 Decimal("1e-30")),

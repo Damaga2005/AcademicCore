@@ -388,6 +388,10 @@ def test_diagrama_de_bandas(v):
     vt = KB * 300 / Q
     vbi = vt * mp.log(mp.mpf("1e23") * mp.mpf("1e22") / mp.mpf("1e16") ** 2)
     assert abs((_m(d.ec[0]) - _m(d.ec[-1])) - (vbi - _m(v.split()[0]))) < mp.mpf("1e-25")
+    # en directa el nivel de los electrones queda qV por encima del de los huecos, y a la distancia de E_C que pide N_d
+    aplicada = _m(v.split()[0])
+    assert abs(_m(d.efn[-1]) - _m(d.efp[0]) - aplicada) < mp.mpf("1e-25")
+    assert abs((_m(d.ec[-1]) - _m(d.efn[-1])) - (_m(d.eg) / 2 - vt * mp.log(mp.mpf("1e22") / mp.mpf("1e16")))) < mp.mpf("1e-20")
     svg = svg_bandas(d)
     assert svg.startswith("<svg") and "E_F,n" in svg and "zona de carga espacial" in svg
     with pytest.raises(EntradaInvalida):

@@ -776,7 +776,7 @@ def informe_dc_a_latex_doc(inf) -> str:
             if tex:
                 lineas.append(rf"  \[ {tex} \]")
             if p.motivo:
-                lineas.append(rf"  \emph{{{p.motivo.replace('_', r'\_')}}}")
+                lineas.append(r"  \emph{" + p.motivo.replace("_", r"\_") + "}")
         lineas.append(r"\end{enumerate}")
     cajas = {f"V_{k}": v for k, v in sorted(inf.solucion.tensiones.items())}
     cajas.update({f"I_{k}": v for k, v in sorted(inf.solucion.corrientes.items())})

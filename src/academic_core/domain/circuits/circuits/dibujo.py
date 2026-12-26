@@ -263,12 +263,16 @@ def _funde(circuito: Circuit, queda: str, quita: str) -> Circuit:
     """Cortocircuito: todo lo que iba a `quita` va a `queda`."""
     if queda == quita:
         return circuito
+    if quita in ("0", "GND"):                 # la referencia no se pierde nunca
+        queda, quita = quita, queda
     out = []
     for c in circuito.components:
         pines = {p: (queda if n == quita else n)
                  for p, n in c.pins.items()}
+        parametros = {k: (queda if k in ("cp", "cn") and v == quita else v)
+                      for k, v in c.parameters.items()}
         out.append(Component(c.ref, c.type, c.value, pines,
-                             dict(c.parameters), dict(c.metadata or {})))
+                             parametros, dict(c.metadata or {})))
     return _nuevo(circuito.name, out, circuito.notes)
 
 
@@ -277,11 +281,14 @@ def _qdec(f: Fraction) -> Decimal:
 
 
 def _nudos_flotantes(comps: list[Component]) -> list[Component]:
-    """Pega a «0» lo que quedó colgando al quitar dinámica/fuentes.
+    """Limpia lo que quedó colgando al quitar dispositivos y fuentes.
 
-    Si un C sale de media banda, sus nodos quedan con ese pin suelto:
-    en el dibujo eso es un cuelgue visible y en el solver un error. El
-    pin se suelta y el nodo que queda sin nada desaparece con el nodo.
+    Una fuente de tensión con los dos bornes al aire se va. Una pieza que
+    conserva un borne en el circuito se queda como está: por ella no pasa
+    corriente, y atarla a «0» daría otro circuito (la R de puerta de un MOSFET,
+    cuyo nodo sigue mandando en ``gm·vgs``, dejaba de existir).
+    Solo una fuente de corriente con un borne al aire se ata a «0»: no tiene
+    otra solución.
     """
     if not comps:
         return comps
@@ -297,7 +304,8 @@ def _nudos_flotantes(comps: list[Component]) -> list[Component]:
         if c.type.upper() in ("V", "E") and all(
                 n in sueltos for n in c.pins.values()):
             continue
-        pines = {p: (n if n not in sueltos or n in ("0", "GND") else "0")
+        pines = {p: (n if c.type.upper() not in ("I", "G", "F") or n not in sueltos
+                     or n in ("0", "GND") else "0")
                  for p, n in c.pins.items()}
         out.append(Component(c.ref, c.type, c.value, pines,
                              dict(c.parameters), dict(c.metadata or {})))
@@ -379,66 +387,211 @@ def _replay_continua(circuito: Circuit, sust, col: "_Colector") -> None:
 # Media banda: C a hilo, L fuera, fuentes DC a tierra AC
 # ---------------------------------------------------------------------------
 
-def a_media_banda(circuito: Circuit, _col: "_Colector | None" = None
-                  ) -> Transformacion:
-    """Media banda con cada sustitución registrada."""
-    for c in circuito.components:
-        if c.type.upper() in ("D", "Q", "M", "J"):
-            return Transformacion(
-                "media_banda", circuito, (), False,
-                f"{c.ref} ({c.type}) pide su incremental: "
-                "usa el modo pequena_senal")
+_NO_LINEALES = ("D", "Q", "M", "J")
+
+
+def _tiene_alterna(c: Component) -> bool:
+    return "ac_mag" in (c.parameters or {})
+
+
+def a_media_banda(circuito: Circuit, _col: "_Colector | None" = None, *,
+                  abiertos=(), modelo_bjt: str = "pi", va: dict | None = None,
+                  simplificar: bool = False, conserva=()) -> Transformacion:
+    """Media banda con cada sustitución registrada.
+
+    Con diodos o transistores (CI-18) la secuencia empieza por su pequeña señal
+    —fuentes de continua a tierra de alterna y cada dispositivo por su
+    incremental— y sigue con los C en corto y las L abiertas, todo seguido.
+
+    ``abiertos``: refs de los C que a media banda **no** son de paso (los de
+    décimas de pF, que solo cuentan en alta frecuencia) y quedan abiertos.
+
+    Una R que se queda con los dos extremos en el mismo nodo (la de emisor con
+    su condensador de desacoplo) no hace nada: se quita y se dice.
+    """
+    fuera = {str(r).upper() for r in abiertos}
+    sobran = fuera - {c.ref.upper() for c in circuito.components if c.type.upper() == "C"}
+    if sobran:
+        raise EntradaInvalida(f"abiertos: {', '.join(sorted(sobran))} no es un condensador del circuito")
     sust: list[Sustitucion] = []
-    comps = list(circuito.components)
-    for c in circuito.components:
+    previo = circuito
+    if any(c.type.upper() in _NO_LINEALES for c in circuito.components):
+        ps = a_pequena_senal(circuito, _col=_col, modelo_bjt=modelo_bjt, va=va)
+        if not ps.aplicable:
+            return Transformacion("media_banda", ps.circuito, ps.sustituciones, False, ps.motivo_no)
+        previo = ps.circuito
+        sust.extend(ps.sustituciones)
+    propias: list[Sustitucion] = []
+    for c in previo.components:
         t = c.type.upper()
-        if t == "V" and "ac_mag" not in (c.parameters or {}):
-            sust.append(Sustitucion(c.ref, "fuente DC", "cortocircuito",
-                                    "en alterna la continua es tierra",
-                                    "TR-SS-2"))
-        elif t == "I" and "ac_mag" not in (c.parameters or {}):
-            sust.append(Sustitucion(c.ref, "fuente DC", "abierto",
-                                    "en alterna la continua no pasa",
-                                    "TR-SS-2"))
+        if t in ("V", "I") and not _tiene_alterna(c) and previo is circuito:
+            propias.append(Sustitucion(c.ref, "fuente DC", "cortocircuito",
+                                       "en alterna la continua es tierra", "TR-SS-2")
+                           if t == "V" else
+                           Sustitucion(c.ref, "fuente DC", "abierto",
+                                       "en alterna la continua no pasa", "TR-SS-2"))
+        elif t == "C" and c.ref.upper() in fuera:
+            propias.append(Sustitucion(c.ref, "condensador", "abierto",
+                                       "es tan pequeño que a media banda no deja pasar",
+                                       "TR-SS-3"))
         elif t == "C":
-            sust.append(Sustitucion(c.ref, "condensador", "cortocircuito",
-                                    "a media banda el C es un hilo",
-                                    "TR-SS-3"))
+            propias.append(Sustitucion(c.ref, "condensador", "cortocircuito",
+                                       "a media banda el C es un hilo", "TR-SS-3"))
         elif t == "L":
-            sust.append(Sustitucion(c.ref, "bobina", "abierto",
-                                    "a media banda la L no deja pasar",
-                                    "TR-SS-4"))
-    base = _nuevo(circuito.name, comps, circuito.notes)
-    for s in sust:
-        comp = next(x for x in base.components if x.ref == s.ref)
-        if s.despues == "cortocircuito":
-            # el hilo se hace fundiendo sus nodos; el componente se va
+            propias.append(Sustitucion(c.ref, "bobina", "abierto",
+                                       "a media banda la L no deja pasar", "TR-SS-4"))
+    base = _nuevo(circuito.name, list(previo.components), circuito.notes)
+    unidos: dict[str, str] = {}         # nodo que desaparece → el que ocupa su sitio
+
+    def quita(ref: str, funde: bool) -> None:
+        nonlocal base
+        comp = next(x for x in base.components if x.ref == ref)
+        if funde:                       # el hilo se hace fundiendo sus nodos
             nets = list(comp.pins.values())
+            antes = set(base.nets)
             base = _funde(base, nets[0], nets[1])
-        base = _nuevo(base.name, [x for x in base.components
-                                  if x.ref != s.ref], base.notes)
+            for n in antes - set(base.nets):
+                otro = nets[0] if n == nets[1] else nets[1]
+                unidos.update({k: otro for k, v in unidos.items() if v == n} | {n: otro})
+        base = _nuevo(base.name, [x for x in base.components if x.ref != ref], base.notes)
+
+    def aplica(s: Sustitucion) -> None:
+        sust.append(s)
         if _col is not None:
             _col.paso(base, s)
+
+    if previo is not circuito:          # las de continua ya son tierra de alterna: sus nodos se unen
+        for c in previo.components:
+            if c.type.upper() == "V" and not _tiene_alterna(c) and c.value is not None and c.value.value == 0:
+                quita(c.ref, True)
+    for s in propias:
+        quita(s.ref, s.despues == "cortocircuito")
+        aplica(s)
+    for c in list(base.components):
+        if c.type.upper() == "R" and len(set(c.pins.values())) == 1:
+            quita(c.ref, False)
+            aplica(Sustitucion(c.ref, "resistencia", "sin efecto",
+                               "sus dos extremos han quedado en el mismo nodo", "TR-SS-3"))
+
+    if simplificar:                     # TR-SS-7: R en paralelo y en serie, de una en una
+        lista = list(base.components)
+        k = 0
+
+        def fresca(tipo: str) -> str:
+            nonlocal k
+            k += 1
+            return f"{tipo}{9150 + k}"
+
+        def foto(s: Sustitucion) -> None:
+            nonlocal base
+            base = _nuevo(base.name, list(lista), base.notes)
+            aplica(s)
+        modelo = {d.upper() for x in sust if x.regla.startswith("TR-SS-5") for d in x.destinos}
+        _asocia_resistencias(base, lista, [], fresca, [unidos.get(str(n), n) for n in conserva or ()], modelo, foto)
+
+    def no(motivo: str) -> Transformacion:
+        return Transformacion("media_banda", base, tuple(sust), False, motivo)
+
     # segundo camino: ni C, ni L, ni fuente DC intacta sobreviven
     for c in base.components:
         if c.type.upper() in ("C", "L"):
-            return Transformacion("media_banda", base, tuple(sust), False,
-                                  f"{c.ref} sobrevivió a la banda")
-        if c.type.upper() in ("V", "I") and "ac_mag" not in (
-                c.parameters or {}):
-            return Transformacion("media_banda", base, tuple(sust), False,
-                                  f"fuente DC {c.ref} sobrevivió")
+            return no(f"{c.ref} sobrevivió a la banda")
+        if c.type.upper() in ("V", "I") and not _tiene_alterna(c):
+            return no(f"fuente DC {c.ref} sobrevivió")
+    if not base.components:
+        return no("la banda ha colapsado: no queda ningún elemento (ganancia 0)")
     if not any(n.upper() in ("0", "GND") for n in base.nets):
-        return Transformacion("media_banda", base, tuple(sust), False,
-                              "la banda se llevó la referencia: la salida "
-                              "ha quedado en tierra (ganancia 0)")
+        return no("la banda se llevó la referencia: la salida ha quedado en tierra (ganancia 0)")
     for c in base.components:
         if len(set(c.pins.values())) == 1:
-            return Transformacion("media_banda", base, tuple(sust), False,
-                                  f"{c.ref} queda con los dos pines en "
-                                  f"{list(c.pins.values())[0]}: la banda "
-                                  "ha colapsado (ganancia 0)")
+            return no(f"{c.ref} queda con los dos pines en {list(c.pins.values())[0]}: "
+                      "la banda ha colapsado (ganancia 0)")
+    if any(_tiene_alterna(c) for c in base.components):
+        ok, det, nodos = _banda_por_ac(previo, base, fuera)
+        if not ok:
+            return no(det)
+        return Transformacion("media_banda", base, tuple(sust), datos={"ac": det, "nodos": nodos, "unidos": unidos})
     return Transformacion("media_banda", base, tuple(sust))
+
+
+def _con_valor(c: Component, v: Decimal) -> Component:
+    return Component(c.ref, c.type, Quantity(v, c.value.unit), dict(c.pins),
+                     dict(c.parameters), dict(c.metadata or {}))
+
+
+def _excitado(circuito: Circuit, solo_alterna: bool = True) -> Circuit:
+    """``solve_ac`` lee el valor de cada fuente como fasor: se pone ahí el de alterna (con su fase)."""
+    out = []
+    for c in circuito.components:
+        p = c.parameters or {}
+        if c.type.upper() in ("V", "I") and "ac_mag" in p:
+            mag = p["ac_mag"]
+            mag = mag if hasattr(mag, "to_base") else Quantity(Decimal(str(mag)), c.value.unit)
+            nuevo = Component(c.ref, c.type, mag, dict(c.pins), dict(p), dict(c.metadata or {}))
+            if Decimal(str(p.get("ac_phase") or 0)):
+                nuevo.parameters["phase"] = Decimal(str(p["ac_phase"]))
+            out.append(nuevo)
+        elif c.type.upper() in ("V", "I") and solo_alterna and c.value is not None:
+            out.append(_con_valor(c, Decimal(0)))
+        else:
+            out.append(c)
+    return _nuevo(circuito.name + "_ac", out, circuito.notes)
+
+
+def _fasores_de(circuito: Circuit, f: str) -> dict:
+    """``{nodo: (re, im)}`` del circuito ya excitado."""
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    sol = solve_ac(circuito, f)
+    if sol.status != ACStatus.SOLVED:
+        raise EntradaInvalida(f"no se resuelve en alterna: {sol.status.value}")
+    out = {}
+    for v in sol.node_voltages:
+        z = getattr(v, "value", getattr(v, "phasor", None))
+        partes = (z, Decimal(0)) if isinstance(z, Decimal) else (z.re, z.im)
+        out[str(v.node)] = tuple(_qdec(x) if isinstance(x, Fraction) else x for x in partes)
+    return out
+
+
+def impedancia_entre(circuito: Circuit, a: str, b: str, f: str) -> tuple:
+    """``(re, im)`` de la impedancia entre dos nodos, con las fuentes independientes apagadas y 1 A de prueba."""
+    from academic_core.domain.circuits.ac.impedance import deactivate_sources
+    red = deactivate_sources(circuito)
+    usados = {c.ref.upper() for c in red}
+    ref = next(f"I{k}" for k in range(9000, 9999) if f"I{k}" not in usados)
+    red.append(Component(ref, "I", Quantity(Decimal(1), parse_unit("A")), {"+": a, "-": b}, {}))
+    v = _fasores_de(_nuevo(circuito.name + "_z", red, circuito.notes), f)
+    cero = (Decimal(0), Decimal(0))
+    va, vb = v.get(a, cero), v.get(b, cero)
+    return va[0] - vb[0], va[1] - vb[1]
+
+
+def _banda_por_ac(previo: Circuit, banda: Circuit, abiertos: set) -> tuple:
+    """El circuito sin C ni L contra el de antes con los C y L llevados al límite.
+
+    Cada C de paso se hace 10¹² veces mayor (y cada C declarado abierto o cada L
+    al revés): las tensiones de los nodos que quedan tienen que coincidir. No
+    dice a qué frecuencias vale la aproximación, solo que el redibujado es fiel.
+    """
+    mil = Decimal(10) ** 12
+    limite = _nuevo(previo.name, [
+        _con_valor(c, c.value.value * mil) if c.type.upper() == "L"
+        or c.type.upper() == "C" and c.ref.upper() not in abiertos
+        else _con_valor(c, c.value.value / mil) if c.type.upper() == "C" else c
+        for c in previo.components], previo.notes)
+    try:
+        a = _fasores_de(_excitado(banda), "1 kHz")
+        b = _fasores_de(_excitado(limite), "1 kHz")
+    except Exception as exc:  # noqa: BLE001 - cualquier rechazo del motor se declara
+        return False, f"el circuito de media banda no se resuelve: {exc}", {}
+    comunes = [n for n in a if n in b and n.upper() not in ("0", "GND")]
+    if not comunes:
+        return False, "sin nodos que comparar", {}
+    techo = max(max(abs(x) for x in b[n]) for n in comunes) or Decimal(1)
+    peor = max(max(abs(x - y) for x, y in zip(a[n], b[n], strict=True)) for n in comunes) / techo
+    if peor > Decimal("1e-4"):
+        return False, f"el circuito de media banda no coincide con el completo ({peor:.2g})", {}
+    return True, f"coincide con el completo con los C y L en el límite ({len(comunes)} nodos)", a
 
 
 # ---------------------------------------------------------------------------
@@ -1071,14 +1224,19 @@ def a_thevenin(circuito: Circuit, polo_a: str, polo_b: str,
             if isinstance(f, Fraction) else f
 
     nuevo = Circuit(circuito.name + "_th")
+    con_r = res._r_th_exact is not None and res._r_th_exact != 0
+    # Vth en serie con Rth hasta el puerto: el nodo entre las dos es interno (CI-16)
+    dentro = "th"
+    while dentro in circuito.nets:
+        dentro += "_"
     nuevo.add(Component("V1", "V",
                         Quantity(_qd(res._v_th_exact), parse_unit("V")),
-                        {"+": polo_a, "-": polo_b}))
+                        {"+": dentro if con_r else polo_a, "-": polo_b}))
     dests = ["V1"]
-    if res._r_th_exact is not None and res._r_th_exact != 0:
+    if con_r:
         nuevo.add(Component("R1", "R",
                             Quantity(_qd(res._r_th_exact), parse_unit("ohm")),
-                            {"1": polo_a, "2": polo_b}))
+                            {"1": dentro, "2": polo_a}))
         dests.append("R1")
     sust = (Sustitucion("red", f"{len(circuito.components)} componentes",
                         f"Vth = {res.v_th.format()}, "
@@ -1099,6 +1257,8 @@ def a_thevenin(circuito: Circuit, polo_a: str, polo_b: str,
     return Transformacion("thevenin", nuevo, sust,
                           datos={"Vth": str(res.v_th),
                                  "Rth": str(res.r_th),
+                                 "vth": _qd(res._v_th_exact),
+                                 "rth": _qd(res._r_th_exact or 0),
                                  "cargas": len(verifs)})
 
 
@@ -1106,10 +1266,23 @@ def a_thevenin(circuito: Circuit, polo_a: str, polo_b: str,
 # Fasores: misma red, una frecuencia (chequeo real, no poesía)
 # ---------------------------------------------------------------------------
 
+def _cifras(v: Decimal, unidad: str) -> str:
+    from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
+    return magnitud(v, unidad)
+
+
 def a_fasores(circuito: Circuit, f: str,
               _col: "_Colector | None" = None) -> Transformacion:
-    """El esquema en régimen sinusoidal: topología intacta, convenio fijo."""
-    from academic_core.domain.circuits.circuits.contrato import magnitud
+    """El esquema en régimen sinusoidal: misma topología, cada elemento por su impedancia (CI-19).
+
+    La R se queda en R, el C pasa a ``1/(jωC)`` y la L a ``jωL``; cada fuente, a
+    su fasor. Si ninguna fuente dice su alterna (``AC 1``), su valor se toma como
+    amplitud, y se declara. Con alguna de alterna, las de continua valen 0: a esta
+    frecuencia no hay continua. ``datos["nodos"]`` son los fasores ya resueltos.
+    Los dispositivos no lineales entran por su pequeña señal.
+    """
+    from academic_core.domain.circuits.circuits.contrato import con_precision, magnitud
+    from academic_core.domain.circuits.math.trig import decimal_pi
     q = magnitud(f, "Hz", "f")
     if q.to_base() <= 0:
         raise EntradaInvalida("f positiva")
@@ -1120,10 +1293,60 @@ def a_fasores(circuito: Circuit, f: str,
                 "fasores", circuito, (), False,
                 f"{c.ref} va a otra frecuencia ({fr}): el fasorial "
                 "pide una sola")
-    return Transformacion(
-        "fasores", circuito, (),
-        datos={"f": f, "convenio": "pico, e^+jωt",
-               "nudos": sorted(circuito.nets)})
+    sust: list[Sustitucion] = []
+    base = circuito
+    if any(c.type.upper() in _NO_LINEALES for c in circuito.components):
+        ps = a_pequena_senal(circuito, f, _col=_col)
+        if not ps.aplicable:
+            return Transformacion("fasores", ps.circuito, ps.sustituciones, False, ps.motivo_no)
+        base = ps.circuito
+        sust.extend(ps.sustituciones)
+    alterna = any(_tiene_alterna(c) for c in base.components)
+    zetas: dict = {}
+    fuentes: dict = {}
+    with con_precision():
+        w = 2 * decimal_pi() * q.to_base()
+        for c in base.components:
+            t = c.type.upper()
+            if t in ("C", "L", "R") and c.value is not None:
+                v = Decimal(c.value.to_base())
+                if t == "C" and v == 0:
+                    return Transformacion("fasores", circuito, tuple(sust), False, f"{c.ref} vale 0: no tiene impedancia")
+                zetas[c.ref] = (v, Decimal(0)) if t == "R" else (Decimal(0), -1 / (w * v) if t == "C" else w * v)
+                x = zetas[c.ref][0 if t == "R" else 1]
+                signo = "" if t == "R" else "−j" if t == "C" else "j"
+                s = Sustitucion(c.ref, {"C": "condensador", "L": "bobina", "R": "resistencia"}[t],
+                                f"Z = {signo}{_cifras(abs(x), 'Ω')}",
+                                {"C": "Z = 1/(jωC): la corriente adelanta 90° a la tensión",
+                                 "L": "Z = jωL: la corriente retrasa 90° a la tensión",
+                                 "R": "una resistencia es igual a cualquier frecuencia"}[t], "TR-F-1")
+            elif t in ("V", "I") and c.value is not None:
+                p = c.parameters or {}
+                if base is not circuito and not _tiene_alterna(c):
+                    continue                       # la pequeña señal ya la ha puesto a cero
+                mag = p.get("ac_mag", c.value)
+                mag = Decimal(mag.to_base() if hasattr(mag, "to_base") else str(mag))
+                fase = Decimal(str(p.get("ac_phase") or 0))
+                if alterna and not _tiene_alterna(c):
+                    mag = Decimal(0)
+                fuentes[c.ref] = (mag, fase)
+                motivo = ("a esta frecuencia no hay continua" if alterna and not _tiene_alterna(c) else
+                          "su amplitud y su fase" if alterna else
+                          "no dice su alterna: se toma su valor como amplitud")
+                s = Sustitucion(c.ref, "fuente", f"fasor {_cifras(mag, 'V' if t == 'V' else 'A')} ∠ {fase.normalize():f}°",
+                                motivo, "TR-F-1")
+            else:
+                continue
+            sust.append(s)
+            if _col is not None:
+                _col.paso(base, s)
+    datos = {"f": f, "convenio": "pico, e^+jωt", "nudos": sorted(circuito.nets),
+             "impedancias": zetas, "fuentes": fuentes}
+    try:
+        datos["nodos"] = _fasores_de(_excitado(base, solo_alterna=alterna), f)
+    except Exception as exc:  # noqa: BLE001 - el esquema vale aunque la red no tenga solución
+        datos["sin_nodos"] = str(exc)
+    return Transformacion("fasores", base, tuple(sust), datos=datos)
 
 
 # ---------------------------------------------------------------------------
@@ -1325,12 +1548,25 @@ def a_dos_puertos(circuito: Circuit, a1: str, b1: str, a2: str, b2: str,
               parametros.strip().lower())
     if fn is None:
         raise EntradaInvalida("parámetros: z, y, h, g o abcd")
+    # lo que excita un puerto no es del cuadripolo (CI-17): una V entre sus dos
+    # bornes lo cortocircuitaría al anularla. Las demás independientes se anulan.
+    puertos = ({a1, b1}, {a2, b2})
+    fuentes = [c.ref for c in circuito.components if c.type.upper() == "V"
+               and set(c.pins.values()) in puertos]
+    red = circuito
     try:
-        mat = fn(circuito, PortDefinition(a1, b1), PortDefinition(a2, b2),
+        if any(c.type.upper() in _NO_LINEALES for c in circuito.components):
+            ps = a_pequena_senal(circuito, f)
+            if not ps.aplicable:
+                return Transformacion("dos_puertos", circuito, (), False, ps.motivo_no)
+            red = ps.circuito
+        if fuentes:
+            red = _nuevo(red.name, [c for c in red.components if c.ref not in fuentes], red.notes)
+        mat = fn(red, PortDefinition(a1, b1), PortDefinition(a2, b2),
                  f)
     except Exception as exc:
         return Transformacion("dos_puertos", circuito, (), False, str(exc))
-    vals = {}
+    vals, partes = {}, {}
     pref = parametros.strip().lower()[0]
     for k in ("a11", "a12", "a21", "a22"):
         e = getattr(mat, k, None)
@@ -1338,12 +1574,17 @@ def a_dos_puertos(circuito: Circuit, a1: str, b1: str, a2: str, b2: str,
             # cada familia nombra sus entradas (z11, y11, h11, ...)
             e = getattr(mat, pref + k[1:], None)
         vals[k] = None if e is None or e.value is None else str(e.value)
+        z = None if e is None else e.value
+        if z is not None:
+            par = (z, Decimal(0)) if isinstance(z, (Decimal, Fraction)) else (z.re, z.im)
+            partes[k] = tuple(_qdec(x) if isinstance(x, Fraction) else x for x in par)
     sust = (Sustitucion(f"{a1}/{b1}→{a2}/{b2}", "red completa",
                         f"matriz {parametros}",
                         "desde fuera solo se ven cuatro números",
                         "TR-2P-2"),)
     return Transformacion("dos_puertos", circuito, sust,
                           datos={"matriz": parametros, "valores": vals,
+                                 "partes": partes, "sin_fuentes": tuple(fuentes),
                                  "f": f})
 
 
@@ -1427,7 +1668,10 @@ def _transforma(circuito: Circuit, modo: str, *, col: "_Colector | None" = None,
     if modo == "continua":
         return a_continua(circuito, _col=col)
     if modo == "media_banda":
-        return a_media_banda(circuito, _col=col)
+        return a_media_banda(circuito, _col=col, abiertos=tuple(kw.get("abiertos", ()) or ()),
+                             modelo_bjt=kw.get("modelo_bjt", "pi"), va=kw.get("va"),
+                             simplificar=bool(kw.get("simplificar", False)),
+                             conserva=tuple(kw.get("conserva", ()) or ()))
     if modo == "transitorio":
         return a_transitorio(circuito, kw.get("condiciones", {}), _col=col)
     if modo == "conmutacion":

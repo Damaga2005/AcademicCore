@@ -43,9 +43,8 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
 - **2021-12-21**: Ej1.2 (T≥19 µs) y Ej1.3 (X(f) analógica del 5-2: máx 3·10⁻⁴ en
   ±500 kHz) registrados; sin asertar en test (transformada en deltas). Ej1.6:
   amplitud oficial Ac=20 con el convenio de Nyquist |X|=A·L (doble banda lateral
-  solapada); el motor devuelve 40 (A=2|X|/L) → **discrepancia del motor** registrada;
-  ES-70 solo aserta la frecuencia 500 kHz.
-  *(Hoy, 2026-12-23: defecto corregido en el motor; da 20 y ES-70 lo comprueba.)*
+  solapada). El motor devolvía 40 (A=2|X|/L); **corregido el 2026-12-23** en
+  `solve_inverse_spectrum`, y ES-70 ya compara la amplitud.
 - **2021-12-20**: Ej2.4-6 (Xm(f), T≤12,5 µs, filtro ideal Π(f/(2Bx))) registrados;
   ES-72 aserta DSF, Pp y la condición de no solape en el límite.
 - **2023-05-23 (G10)**: Ej1 es el mismo ejercicio de pulsos que 2020-01-10 Ej2 de la
@@ -83,7 +82,7 @@ Fecha de proceso: 2026-12-14. Fuente: 11 PDF de controles/parciales aportados po
   estos controles, no duplican ES-06/ES-09 previos).
 - *(Hoy: la de la ventana triangular era de transcripción y la del bin de Nyquist está corregida.)*
 - Discrepancias registradas (motor vs oficial): ventana triangular (2021 Ej1),
-  bin de Nyquist (2021-12-21 Ej1.6), factor de modulación B (2024/2025 Ej1),
+  bin de Nyquist (2021-12-21 Ej1.6, corregido el 2026-12-23), factor de modulación B (2024/2025 Ej1),
   plegado imagen >Nyquist (2025 Ej1). Erratas oficiales: tachadura 200→150 Hz y
   «Ao=0» (2021-05-25 Ej1).
 - Parciales/no soportados: Ej1a-c de 2019 (sin enunciado), X(f) en deltas de

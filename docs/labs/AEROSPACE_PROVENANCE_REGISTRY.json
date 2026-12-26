@@ -170,6 +170,19 @@
       "sha256": "22d6f5a1834e37fd0539a43a8a9af753a00b745ec3f56217b7550386700d9ef9"
     },
     {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 168583,
+          "kind": "spec",
+          "path": "docs/labs/AEROSPACE_LAB.md",
+          "source_id": "spec-maestra"
+        }
+      ],
+      "sha256": "256dbabfa8c1f4628e7b0af210b9c884b73f194240882215692167e0064dc519"
+    },
+    {
       "doc_occurrences": [
         {
           "file": "docs/labs/AEROSPACE_VALIDACION_OFICIAL.md",
@@ -1204,6 +1217,19 @@
       "in_repo": false,
       "matrix": [],
       "sha256": "ea9da050f1ece5d8d640781a0e6e94758924d07d064e42a3499507c56a825c1a"
+    },
+    {
+      "doc_occurrences": [],
+      "in_repo": true,
+      "matrix": [
+        {
+          "bytes": 149659,
+          "kind": "spec",
+          "path": "docs/labs/COVERAGE_CATALOG.md",
+          "source_id": "catalogo-cobertura"
+        }
+      ],
+      "sha256": "ed42d1e6a05d3ce3bfe1ea6555fc0ed8c13daa123c8d86b5ffdf2d485a519766"
     },
     {
       "doc_occurrences": [

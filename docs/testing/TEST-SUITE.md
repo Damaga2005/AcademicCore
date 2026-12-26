@@ -1,5 +1,7 @@
 # Suite global de tests (D5)
 
+> **Pruebas de la app QML (rama `ui/qml-base`).** Son `tests/test_qml_*.py`: abren cada pantalla sin ventana, pulsan y escriben, y fallan con cualquier aviso de QML. Cómo se pasan y se escriben: [`COMO_SE_TRABAJA_QML.md`](../ux/COMO_SE_TRABAJA_QML.md), § 8.
+
 > Documento canónico de la suite. Infraestructura CI: `docs/testing/CI.md`
 > (D4). Estrategia histórica resumida en `docs/testing/STRATEGY.md`.
 

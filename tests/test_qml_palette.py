@@ -1,0 +1,276 @@
+# SPDX-License-Identifier: MIT
+"""UI-18: puente y pantalla de la paleta Ctrl+K."""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from PySide6.QtCore import QObject, Qt, QThreadPool  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
+from test_library import filled, folder  # noqa: E402, F401 - fixtures
+from test_qml_subjects import (  # noqa: E402, F401 - fixtures
+    SID, _box, _click, _items, _named, _page, _top, core, screen,
+)
+
+from academic_core.application import palette as P  # noqa: E402
+from academic_core.application.app_settings import AppSettings  # noqa: E402
+from academic_core.ui import qml_nav, qml_palette, routes, state_store  # noqa: E402
+from academic_core.ui.qml_palette import PaletteBridge  # noqa: E402
+
+
+@pytest.fixture
+def finder(qapp, core):  # noqa: F811
+    bridge = PaletteBridge(qml_nav.Nav(core=core))
+    bridge._calculators = [P.Entry(P.CALCULATOR, "Divisor", "Calculadora", "calculator:x", "calculadora")]
+    return bridge
+
+
+def _titles(finder):
+    return [e.title for _g, e in finder._rows]
+
+
+def _pick(finder, query, title=None):
+    finder.toggle()
+    finder.search(query)
+    finder.choose(_titles(finder).index(title) if title else 0)
+
+
+def _open(widget, query=""):
+    QTest.keyClick(widget, Qt.Key_K, Qt.ControlModifier)
+    QThreadPool.globalInstance().waitForDone(20000)
+    QTest.qWait(250)
+    QTest.keyClicks(widget, query)
+    QTest.qWait(60)
+
+
+def _shown(widget):
+    return widget.rootObject().findChild(QObject, "palette").property("visible")
+
+
+# -- puente --------------------------------------------------------------------------------------------
+def test_starts_with_actions_and_areas(finder):
+    finder.toggle()
+    heads = [r["head"] for r in finder.rows if r["head"]]
+    assert heads == ["Acciones", "Ir a"] and finder.count == ""
+    assert _titles(finder)[len(qml_palette.ACTIONS):] == [label for _k, label, _i in routes.RAIL]
+    finder.search("senyals")
+    assert finder.rows[0]["title"] == "<b>Senyals</b> i Sistemes" and finder.rows[0]["head"] == "Asignaturas"
+    finder.search("zzzz")
+    assert finder.rows == [] and finder.count == "0 resultados"
+    finder.toggle()
+    assert not finder.isOpen and finder.rows == []
+    finder.search("senyals")
+    assert finder.rows == []
+
+
+def test_every_place_and_action_exists(finder, core):  # noqa: F811
+    nav = finder.nav
+    offered = {e.go for e in qml_palette.places(nav)}
+    assert not {i for i in offered if i.startswith(("learn/subject/", "projects/")) or i in ("library/subject", "library/year")}
+    nav.openSubject(SID)
+    nav.openProject(core.projects.create("Mío", SID).stable_id)
+    inside = {e.go: e.note for e in qml_palette.places(nav)}
+    assert inside["learn/subject/grades"] == "Senyals i Sistemes" and inside["projects/files"] == "Mío"
+    asked = []
+    nav.asked.connect(lambda where, what: asked.append((where, what)))
+    for go in [*inside, *(a[2] for a in qml_palette.ACTIONS)]:
+        nav.go(go)
+        assert nav.current == go.removeprefix("do:").partition("|")[0], go
+    assert len(asked) == len(qml_palette.ACTIONS) + len(qml_palette.AERO) + len(qml_palette.CIRCUITS)
+
+
+def test_text_is_never_markup(finder, core):  # noqa: F811
+    core.projects.create("<img src=x> & <b>uno</b>", SID)
+    finder.toggle()
+    finder.search("uno")
+    assert finder.rows[0]["title"] == "&lt;img src=x&gt; &amp; &lt;b&gt;<b>uno</b>&lt;/b&gt;"
+
+
+def test_recents(finder, core):  # noqa: F811
+    nav = finder.nav
+    pid = core.projects.create("Mi proyecto", SID).stable_id
+    _pick(finder, "mi proyecto")
+    assert nav.current == "projects/summary" and nav.projectId == pid and not finder.isOpen
+    _pick(finder, "física", "Física")
+    _pick(finder, "mi proyecto")
+    finder.toggle()
+    assert _titles(finder)[:2] == ["Mi proyecto", "Física"] and finder.rows[0]["head"] == "Recientes"
+    finder.close()
+    core.projects.delete(pid)
+    finder.toggle()
+    assert _titles(finder)[0] == "Física"  # el proyecto ya no existe
+    finder.close()
+    AppSettings(core.personal).set("recents", False)
+    before = state_store.search_recents()
+    _pick(finder, "senyals")
+    finder.toggle()
+    assert state_store.search_recents() == before and finder.rows[0]["head"] == "Acciones"
+    state_store.shell_settings().setValue(state_store.SEARCH_RECENTS_KEY, '[1, {"kind": "route"}, {"kind": 1, "ref": "a", "label": "b"}]')
+    assert state_store.search_recents() == []
+
+
+def test_one_broken_source_does_not_hide_the_rest(finder, core, monkeypatch):  # noqa: F811
+    def broken():
+        raise RuntimeError("tabla dañada")
+    monkeypatch.setattr(core.error_notebook, "all", broken)
+    finder.toggle()
+    assert finder.errorMessage and "tabla" not in finder.errorMessage
+    finder.search("senyals")
+    assert _titles(finder)[0] == "Senyals i Sistemes"
+
+
+def test_calculators_arrive_later(qapp, core, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(P, "calculators", lambda: [P.Entry(P.CALCULATOR, "Divisor cargado", "", "calculator:x", "calculadora")])
+    bridge = PaletteBridge(qml_nav.Nav(core=core))
+    bridge.toggle()
+    bridge.search("divisor cargado")
+    QThreadPool.globalInstance().waitForDone(20000)
+    QTest.qWait(50)
+    assert _titles(bridge) == ["Divisor cargado"]
+    bridge.choose(0)
+    assert bridge.nav.current == "engineering/calculators"
+    bridge.choose(5)  # ya cerrada
+
+
+def test_without_a_core(qapp, monkeypatch):
+    monkeypatch.setattr(P, "calculators", list)
+    bridge = PaletteBridge(qml_nav.Nav())
+    bridge.toggle()
+    bridge.search("ajustes")
+    bridge.choose(0)
+    assert bridge.nav.current == "settings"
+
+
+# -- pantalla ------------------------------------------------------------------------------------------
+def test_keyboard(screen):  # noqa: F811
+    widget, nav = screen("home")
+    _open(widget)
+    assert _shown(widget) and _named(widget, "paletteInput").property("activeFocus")
+    rows = _named(widget, "paletteList")
+    QTest.keyClick(widget, Qt.Key_Up)  # da la vuelta
+    assert rows.property("currentIndex") == rows.property("count") - 1
+    QTest.keyClick(widget, Qt.Key_Down)
+    assert rows.property("currentIndex") == 0
+    QTest.keyClick(widget, Qt.Key_Down)
+    QTest.keyClicks(widget, "senyals")
+    assert rows.property("currentIndex") == 0
+    QTest.keyClick(widget, Qt.Key_Return)
+    QTest.qWait(200)
+    assert nav.current == "learn/subject/summary" and not _shown(widget)
+    for close in (Qt.Key_Escape, None):
+        _open(widget)
+        assert _shown(widget) and _named(widget, "paletteInput").property("text") == ""
+        if close:
+            QTest.keyClick(widget, close)
+        else:
+            QTest.keyClick(widget, Qt.Key_K, Qt.ControlModifier)
+        QTest.qWait(200)
+        assert not _shown(widget) and not widget.rootContext().contextProperty("finder").isOpen
+
+
+def test_mouse(screen):  # noqa: F811
+    widget, nav = screen("home")
+    _click(widget, _named(widget, "search"))
+    QTest.qWait(200)
+    _click(widget, [i for i in _items(_top(widget)) if i.objectName() == "paletteRow" and i.property("text").startswith("Repasar")][0])
+    assert nav.current == "errors"
+    _open(widget, "zzzz")
+    assert _named(widget, "paletteEmpty").property("text").startswith("Sin resultados")
+    QTest.mouseClick(widget, Qt.LeftButton, Qt.NoModifier, widget.rect().bottomRight() * 0.98)
+    QTest.qWait(200)
+    assert not _shown(widget)
+
+
+def test_actions_do_what_they_say(screen, core):  # noqa: F811
+    widget, nav = screen("home")
+    _open(widget, "nuevo proyecto")
+    QTest.keyClick(widget, Qt.Key_Return)
+    QTest.qWait(200)
+    assert nav.current == "projects" and _named(widget, "newForm")
+    for query, tab in (("importar calendario", 0), ("atenea", 2)):
+        _open(widget, query)
+        QTest.keyClick(widget, Qt.Key_Return)
+        QTest.qWait(200)
+        assert nav.current == "calendar" and _named(widget, "setupTabs").property("currentIndex") == tab
+        QTest.keyClick(widget, Qt.Key_Escape)
+        QTest.qWait(200)
+    for query, kind in (("paso a paso", 1), ("netlist", 2), ("exportar informe", 0)):
+        _open(widget, query)
+        QTest.keyClick(widget, Qt.Key_Return)
+        QTest.qWait(200)
+        assert nav.current == "reports" and widget.rootContext().contextProperty("report").kind == kind
+    _open(widget, "balance de enlace")
+    QTest.keyClick(widget, Qt.Key_Return)
+    QTest.qWait(200)
+    assert _named(widget, "aeroTabs").property("currentIndex") == 3
+
+
+def test_results_open_what_they_say(screen, core, tmp_path):  # noqa: F811
+    from academic_core.domain.entities import Task
+    pid = core.projects.create("Mi proyecto", SID).stable_id
+    path = tmp_path / "osciloscopi.csv"
+    path.write_text("t,v\n0,1\n")
+    fid = core.projects.add_file(pid, path)
+    day = date.today() + timedelta(days=40)
+    core.planning.add_task(Task("task:x:task:00001", SID, "Entrega final", day=day))
+    widget, nav = screen("home")
+    context = widget.rootContext().contextProperty
+    _open(widget, "oscilo")
+    QTest.keyClick(widget, Qt.Key_Return)
+    QTest.qWait(150)
+    assert nav.current == "projects/files" and nav.projectId == pid
+    assert [i.property("opened") for i in _items(_page(widget)) if i.metaObject().className().startswith("ProjectFiles")] == [fid]
+    QTest.keyClick(widget, Qt.Key_Escape)  # la vista previa del archivo
+    QTest.qWait(150)
+    _open(widget, "entrega final")
+    QTest.keyClick(widget, Qt.Key_Return)
+    QTest.qWait(150)
+    assert nav.current == "calendar" and context("agenda")._day == day and context("agenda")._view == "day"
+
+
+def test_a_document_opens_by_its_page_and_a_mistake_by_itself(screen, core, filled):  # noqa: F811
+    from test_qml_library import _questions
+    exam = next(f for f in core.library.files(SID) if f.tab == "ex" or f.label.startswith(("Final", "Parcial")))
+    _questions(core, exam)
+    core.library.answer(SID, exam.resource_id, "1", "31 W")
+    mistake, = core.error_notebook.all()
+    widget, nav = screen("home")
+    context = widget.rootContext().contextProperty
+    _open(widget, "potencia")
+    finder = context("finder")
+    finder.choose([e.go for _g, e in finder._rows].index(f"mistake:{mistake.key}"))
+    assert nav.current == "errors" and context("notebook")._key == mistake.key
+    f, page, text = next((f, n, text) for f in core.library.files(SID) for n, text in core.library.pages(f.resource_id, f.kind) if len(text.split()) > 2)
+    word = max(text.split(), key=lambda w: w.isalpha() and len(w))
+    hit = next(e for e in P.inside_documents(core, word) if e.go.startswith(f"library:{SID}|{f.resource_id}"))
+    nav.go(hit.go)
+    QTest.qWait(100)
+    assert context("shelf")._open == (SID, f.resource_id) and context("shelf")._page == int(hit.go.split("|")[2])
+
+
+@pytest.mark.parametrize("width", [1440, 800, 480])
+@pytest.mark.parametrize("look", [{}, {"mode": "dark"}, {"contrast": "high"}])
+def test_nothing_overflows(screen, core, width, look):  # noqa: F811
+    core.projects.create("Un_título_larguísimo_sin_espacios_" * 6, SID)
+    widget, _nav = screen("home", width=width, height=700, **look)
+    _open(widget, "un")
+    box = widget.rootObject().findChild(QObject, "palette").property("contentItem")
+    x, y, w, h = _box(box)
+    assert x >= 0 and x + w <= width and y + h <= 700
+    inner = [i for i in _items(box) if i.isVisible() and i.width() and i.metaObject().className().startswith(("AcText", "Finder"))]
+    assert len(inner) > 6 and all(_box(i)[0] >= x - 1 and _box(i)[0] + i.width() <= x + w + 1 for i in inner)
+
+
+def test_geometry_matches_the_mockup(screen):  # noqa: F811
+    """Caja de la maqueta (`nxPalOpen`) a 1440×900, y filas con las medidas de su primera regla `.nxpr`."""
+    widget, _nav = screen("home")
+    _open(widget)
+    x, y, w, _h = _box(widget.rootObject().findChild(QObject, "palette").property("contentItem"))
+    assert (x, y, w) == pytest.approx((400, 81, 640), abs=3)
+    rows = [i for i in _items(_top(widget)) if i.objectName() == "paletteRow"]
+    assert _box(rows[0])[0] == pytest.approx(406, abs=3) and _box(rows[0])[2] == pytest.approx(628, abs=3)
+    assert _box(rows[0])[3] == pytest.approx(48, abs=4)

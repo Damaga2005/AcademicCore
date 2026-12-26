@@ -18,6 +18,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contraste import avanzar, contraste
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -61,13 +62,9 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
             sin_theta = math.sqrt(max(0.0, 1.0 - cos_theta**2))
             f_mod_camino2 = abs(q) * v_mod * b_mod * sin_theta
 
-            diferencia = abs(f_mod - f_mod_camino2)
-            sello = Seal(
-                VERIFIED if (diferencia <= 1e-6 * abs(q) * v_mod * b_mod
-                             and abs(dot_v) <= 1e-9 * f_mod * v_mod and abs(dot_b) <= 1e-9 * f_mod * b_mod) else DISCREPANT,
-                "lorentz.particula.vectorial",
-                f"F_mod={f_mod:.4e}, dot_v={dot_v:.2e}",
-            )
+            tope = abs(q) * v_mod * b_mod
+            sello = contraste("lorentz.particula.vectorial", f"F_mod={f_mod:.4e}, dot_v={dot_v:.2e}",
+                              (f_mod, f_mod_camino2, 20.0 * tope), (dot_v, 0.0, tope * v_mod), (dot_b, 0.0, tope * b_mod))
 
             traza.add(
                 kind="metodo",
@@ -106,7 +103,8 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
             theta_rad = math.radians(theta_deg)
             f_mod = abs(q * v_mod * b_mod * math.sin(theta_rad))
 
-            sello = Seal(VERIFIED, "lorentz.particula.escalar", f"F={f_mod:.4e}")
+            # v × B con B a lo largo de x: solo cuenta la parte de v que no va con B
+            sello = contraste("lorentz.particula.escalar", f"F={f_mod:.4e}", (f_mod, _transversal(q, v_mod, b_mod, theta_rad), 20.0 * q * v_mod * b_mod))
             traza.add(
                 kind="metodo",
                 rule="lorentz.particula.escalar",
@@ -141,7 +139,7 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
             sin_t = math.sqrt(max(0.0, 1.0 - cos_t**2))
             f_mod_camino2 = abs(corrent) * l_mod * b_mod * sin_t
 
-            sello = Seal(VERIFIED if abs(f_mod - f_mod_camino2) <= 1e-6 * abs(corrent) * l_mod * b_mod else DISCREPANT, "lorentz.fil.vectorial", f"F={f_mod:.4e}")
+            sello = contraste("lorentz.fil.vectorial", f"F={f_mod:.4e}", (f_mod, f_mod_camino2, 20.0 * corrent * l_mod * b_mod))
             traza.add(
                 kind="metodo",
                 rule="lorentz.fil.vectorial",
@@ -171,7 +169,7 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
             theta_deg = num(entrada, "theta_deg")
             theta_rad = math.radians(theta_deg)
             f_mod = abs(corrent * L_mod * b_mod * math.sin(theta_rad))
-            sello = Seal(VERIFIED, "lorentz.fil.escalar", f"F={f_mod:.4e}")
+            sello = contraste("lorentz.fil.escalar", f"F={f_mod:.4e}", (f_mod, _transversal(corrent, L_mod, b_mod, theta_rad), 20.0 * corrent * L_mod * b_mod))
             traza.add(
                 kind="metodo",
                 rule="lorentz.fil.escalar",
@@ -214,8 +212,9 @@ def moviment_carrega_camp_magnetic(entrada: dict[str, Any], traza: Trace) -> dic
     pas_helix = v_para * t_periodo
 
     r_camino2 = (m * v_perp) / (abs(q) * B)
-    diferencia_r = abs(r_radi - r_camino2)
-    sello = Seal(VERIFIED if diferencia_r <= 1e-12 * r_radi else DISCREPANT, "moviment.ciclotronic.orbita", f"r={r_radi:.4f}")
+    # y la trayectoria, paso a paso: tras media vuelta está al otro lado, a un diámetro
+    media = avanzar(lambda _t, y: (y[2], y[3], omega * y[3], -omega * y[2]), (0.0, 0.0, 0.0, v_perp), 0.5 * t_periodo)
+    sello = contraste("moviment.ciclotronic.orbita", f"r={r_radi:.4f}", (r_radi, r_camino2), (2.0 * abs(r_radi), math.hypot(media[0], media[1])), rel=1e-8)
 
     traza.add(
         kind="metodo",
@@ -284,7 +283,7 @@ def selector_velocitats_wien(entrada: dict[str, Any], traza: Trace) -> dict[str,
     f_neta = f_magn - f_elec
 
     v_camino2 = abs(f_elec) / (abs(q) * B)
-    sello = Seal(VERIFIED if abs(v_sel - v_camino2) <= 1e-12 * v_sel else DISCREPANT, "selector.velocitats.wien", f"v={v_sel:.4e}")
+    sello = Seal(VERIFIED if math.isclose(v_sel, v_camino2, rel_tol=1e-12) else DISCREPANT, "selector.velocitats.wien", f"v={v_sel:.4e}")
 
     if abs(v_particula - v_sel) < 1e-9 * v_sel:
         desviacio = "sense_desviacio"
@@ -322,6 +321,18 @@ def selector_velocitats_wien(entrada: dict[str, Any], traza: Trace) -> dict[str,
     }
 
 
+def _transversal(cuanto: float, largo: float, b: float, angulo: float) -> float:
+    """|cuanto·(l × B)| con l en el plano xy y B a lo largo de x, por la identidad |l × B|² = l²B² − (l·B)²."""
+    punto = largo * b * math.cos(angulo)
+    return abs(cuanto) * math.sqrt(max(0.0, (largo * b - punto) * (largo * b + punto)))
+
+
+def _desvio(qm: float, e: float, v0: float, x1: float, x2: float) -> float:
+    """Lo que se desvía el haz, siguiendo su movimiento: entre las placas con aceleración y luego recto hasta la pantalla."""
+    y, vy = avanzar(lambda _t, s: (s[1], qm * e), (0.0, 0.0), x1 / v0, 50)
+    return y + vy * x2 / v0
+
+
 def experiment_thomson_relacio_qm(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Experimento de Thomson para la determinación de la relación q/m del electrón (Tipler §26.2)."""
     E = num(entrada, "E")
@@ -338,7 +349,7 @@ def experiment_thomson_relacio_qm(entrada: dict[str, Any], traza: Trace) -> dict
         dy = float(entrada["delta_y"])
         factor_geom = x1 * (0.5 * x1 + x2)
         qm_exp = (dy * v0**2) / (E * factor_geom)
-        sello = Seal(VERIFIED, "thomson.qm.mesura", f"qm={qm_exp:.4e}")
+        sello = contraste("thomson.qm.mesura", f"qm={qm_exp:.4e}", (dy, _desvio(qm_exp, E, v0, x1, x2)))
 
         traza.add(
             kind="metodo",
@@ -379,7 +390,7 @@ def experiment_thomson_relacio_qm(entrada: dict[str, Any], traza: Trace) -> dict
         dy1 = 0.5 * qm_teorico * (E / v0**2) * (x1**2)
         dy2 = qm_teorico * (E / v0**2) * x1 * x2
         dy_total = dy1 + dy2
-        sello = Seal(VERIFIED, "thomson.desviacio.teorica", f"dy={dy_total*1e3:.2f} mm")
+        sello = contraste("thomson.desviacio.teorica", f"dy={dy_total*1e3:.2f} mm", (dy_total, _desvio(qm_teorico, E, v0, x1, x2)))
 
         traza.add(
             kind="metodo",
@@ -433,8 +444,9 @@ def espectrometre_masses_separacio_isotops(entrada: dict[str, Any], traza: Trace
     separacio_diametral = 2.0 * abs(r2 - r1)
 
     r2_camino2 = r1 * math.sqrt(m2 / m1)
-    diferencia = abs(r2 - r2_camino2)
-    sello = Seal(VERIFIED if diferencia <= 1e-12 * r2 else DISCREPANT, "espectrometre.masses.isotops", f"dx={separacio_diametral*1e3:.2f} mm")
+    # energía: q·ΔV = ½·m·v², y en el imán r = m·v/(q·B)
+    r1_camino2 = m1 * math.sqrt(2.0 * q * delta_v / m1) / (q * B)
+    sello = contraste("espectrometre.masses.isotops", f"dx={separacio_diametral*1e3:.2f} mm", (r1, r1_camino2), (r2, r2_camino2))
 
     traza.add(
         kind="metodo",
@@ -494,8 +506,7 @@ def ciclotro_energia_i_frequencia(entrada: dict[str, Any], traza: Trace) -> dict
     k_max_MeV = k_max_eV / 1e6
 
     k_camino2 = (q**2 * B**2 * R**2) / (2.0 * m)
-    diferencia = abs(k_max_J - k_camino2)
-    sello = Seal(VERIFIED if diferencia <= 1e-12 * k_max_J else DISCREPANT, "ciclotro.energia.frequencia", f"K_max={k_max_MeV:.3f} MeV")
+    sello = contraste("ciclotro.energia.frequencia", f"K_max={k_max_MeV:.3f} MeV", (k_max_J, k_camino2), (v_max * t_periodo, 2.0 * math.pi * R))
 
     traza.add(
         kind="metodo",
@@ -549,6 +560,11 @@ def ciclotro_energia_i_frequencia(entrada: dict[str, Any], traza: Trace) -> dict
     }
 
 
+def _hall(metodo: str, detalle: str, vh: float, vd: float, n: float, q: float, corriente: float, b: float, grueso: float, ancho: float) -> Seal:
+    """En equilibrio la fuerza eléctrica iguala a la magnética, y la corriente es la carga que pasa por la sección."""
+    return contraste(metodo, detalle, (q * vh / ancho, q * vd * b), (abs(corriente), abs(n * q * vd * ancho * grueso)))
+
+
 def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Momento dipolar magnético de espiras / bobinas y Efecto Hall de conductores (Tipler §§26.3, 26.4)."""
     mode = str(req(entrada, "mode")).lower()
@@ -575,7 +591,9 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
         tau = mu * B * math.sin(theta_rad)
         U = - mu * B * math.cos(theta_rad)
 
-        sello = Seal(VERIFIED, "dipol.magnetic.espira", f"tau={tau:.4e} N*m")
+        paso = 1e-3                                          # el momento es la pendiente de la energía al girar
+        pendiente = -mu * B * (math.cos(theta_rad + paso) - math.cos(theta_rad - paso)) / (2.0 * paso)
+        sello = contraste("dipol.magnetic.espira", f"tau={tau:.4e} N*m", (tau, pendiente, mu * B), (math.hypot(tau, U), abs(mu * B)), rel=1e-6)
         traza.add(
             kind="metodo",
             rule="dipol.magnetic.torsio.energia",
@@ -620,7 +638,7 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
             n = abs(I) * B / (t * q * vh)
             rh = 1.0 / (n * q)
             vd = vh / (B * w)
-            sello = Seal(VERIFIED, "efecte.hall.densitat_n", f"n={n:.3e}")
+            sello = _hall("efecte.hall.densitat_n", f"n={n:.3e}", vh, vd, n, q, I, B, t, w)
 
             traza.add(
                 kind="metodo",
@@ -656,7 +674,7 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
             vh = (abs(I) * B) / (n * q * t)
             vd = vh / (B * w)
             rh = 1.0 / (n * q)
-            sello = Seal(VERIFIED, "efecte.hall.voltatge", f"VH={vh*1e6:.2f} uV")
+            sello = _hall("efecte.hall.voltatge", f"VH={vh*1e6:.2f} uV", vh, vd, n, q, I, B, t, w)
 
             traza.add(
                 kind="metodo",

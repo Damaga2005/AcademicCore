@@ -28,7 +28,7 @@ class ResultadoVAE:
 
     def resumen(self) -> str:
         return (
-            f"VAE Loss Summary:\n"
+            f"Pérdida de un VAE:\n"
             f"  Pérdida Total = {self.perdida_total:.6f}\n"
             f"  Reconstrucción (MSE) = {self.reconstruccion_mse:.6f}\n"
             f"  Divergencia KL = {self.kl_divergencia:.6f}\n"
@@ -84,7 +84,7 @@ class ResultadoGAN:
 
     def resumen(self) -> str:
         return (
-            f"GAN Loss Summary:\n"
+            f"Pérdida de una GAN:\n"
             f"  Pérdida Discriminador = {self.loss_discriminador:.6f}\n"
             f"  Pérdida Generador (no-saturante) = {self.loss_generador:.6f}\n"
             f"  D(x_real) promedio = {self.prob_real_media:.4f}\n"

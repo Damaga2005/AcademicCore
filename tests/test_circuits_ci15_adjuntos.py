@@ -67,6 +67,12 @@ def _cuaderno_json() -> str:
     return json.dumps(_cuaderno_a_dict(cu), sort_keys=True)
 
 
+def _dibujo_json() -> str:
+    from academic_core.application.circuit_examples import example
+    text, sketch, asks = example("divisor")
+    return json.dumps({"version": 1, "text": text, "sketch": sketch.to_dict(), "asks": [asks]})
+
+
 def _banco_json() -> str:
     from f8n_lab_common import add_ok, new_session, op_definition, voltmeter
     from academic_core.domain.circuits.lab import MeasurementSpec, VoltageProbe, run_experiment
@@ -93,7 +99,7 @@ def _ejercicio_json() -> str:
 
 
 CONTENIDOS = {"cuaderno": _cuaderno_json, "ejercicio": _ejercicio_json,
-              "informe": lambda: "# Informe\nVout = 3.33 V\n", "banco_medida": _banco_json}
+              "informe": lambda: "# Informe\nVout = 3.33 V\n", "banco_medida": _banco_json, "dibujo": _dibujo_json}
 
 
 # ---------------------------------------------------------------------------------------
@@ -180,7 +186,7 @@ def test_el_mismo_ref_reemplaza_y_otro_ref_no(svc):
                               "nivel": 1, "veredicto": "v", "puntos": "1", "total": "1",
                               "errores": [1], "pasos_fallados": []})),
     ("informe", ""), ("informe", "   \n"), ("informe", "a\x00b"),
-    ("banco_medida", "no es json"), ("banco_medida", "{}"),
+    ("banco_medida", "no es json"), ("banco_medida", "{}"), ("dibujo", "{}"), ("dibujo", '{"version": 1, "text": "", "sketch": []}'),
     ("banco_medida", json.dumps({"schema": "f8n-lab/9"})),
 ])
 def test_un_contenido_invalido_se_rechaza_sin_guardar_nada(svc, clase, contenido):

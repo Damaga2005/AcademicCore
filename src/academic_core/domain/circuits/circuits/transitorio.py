@@ -592,7 +592,7 @@ def _orden_n(tramos, ref, estado, traza):
 def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
                     t_ini, t_fin, x0: Decimal, tau, evalua_fn, traza: Traza,
                     etiqueta: str, ics: dict | None = None,
-                    tolera_fallo: bool = False) -> bool:
+                    tolera_fallo: bool = False, ventanas=None) -> bool:
     """Un subintervalo contra su gemelo numérico (lineal + `ic`).
 
     Tiempos en Fraction o Decimal indistintamente; la comparación va
@@ -626,45 +626,64 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
     cfg = TransientConfig(
         method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
         reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False)
-    try:
-        num = solve_transient(gemelo, cfg)
-    except Exception:  # solo se tolera si se pidió
-        if tolera_fallo:
-            return False
-        raise
-    if num.status != TransientStatus.COMPLETED:
-        if tolera_fallo:
-            return False
-        raise InvarianteRota(
-            f"el numérico no completa {etiqueta}: {num.status}")
-    a, b = redes
-    va = num.node_trajectory(a) or ()
-    vb = num.node_trajectory(b) or ()
-    ic = num.inductor_current(ref) if tipo == "L" else None
-    pares = []
-    for j, t_raw in enumerate(num.times):
-        from academic_core.domain.circuits.circuits.contrato import (
-            con_precision,
-        )
-        with con_precision():
-            s = _D(t_raw)
-            if s > dur:
+    def desvio(cfg_, desde=D(0)):
+        """El peor desvío relativo contra el numérico (a partir de ``desde``); None si no arranca."""
+        try:
+            num = solve_transient(gemelo, cfg_)
+        except Exception:  # solo se tolera si se pidió
+            if tolera_fallo:
+                return None
+            raise
+        if num.status != TransientStatus.COMPLETED:
+            if tolera_fallo:
+                return None
+            raise InvarianteRota(
+                f"el numérico no completa {etiqueta}: {num.status}")
+        a, b = redes
+        va = num.node_trajectory(a) or ()
+        vb = num.node_trajectory(b) or ()
+        ic = num.inductor_current(ref) if tipo == "L" else None
+        pares = []
+        for j, t_raw in enumerate(num.times):
+            from academic_core.domain.circuits.circuits.contrato import (
+                con_precision,
+            )
+            with con_precision():
+                s = _D(t_raw)
+                if s > dur or s < desde:
+                    continue
+                # s == dur es el borde exacto: fin sin aritmética intermedia
+                # (con t_fin infinito no hay borde: ini+s siempre vale)
+                xa = evalua_fn(ini + s) if fin is None else evalua_fn(
+                    fin if s == dur else ini + s)
+            xn = (va[j] - vb[j]) if tipo == "C" else ic[j]
+            pares.append((xa, xn))
+        # Desvío relativo al pico del tramo: si x cruza por cero (−3 V → 3 V),
+        # el relativo punto a punto divide por ~0 y rechaza una fórmula buena.
+        escala = max((max(abs(xa), abs(xn)) for xa, xn in pares), default=D(0))
+        peor = D(0)
+        for xa, xn in pares:
+            if xa == 0 and xn == 0:
                 continue
-            # s == dur es el borde exacto: fin sin aritmética intermedia
-            # (con t_fin infinito no hay borde: ini+s siempre vale)
-            xa = evalua_fn(ini + s) if fin is None else evalua_fn(
-                fin if s == dur else ini + s)
-        xn = (va[j] - vb[j]) if tipo == "C" else ic[j]
-        pares.append((xa, xn))
-    # Desvío relativo al pico del tramo: si x cruza por cero (−3 V → 3 V),
-    # el relativo punto a punto divide por ~0 y rechaza una fórmula buena.
-    escala = max((max(abs(xa), abs(xn)) for xa, xn in pares), default=D(0))
-    peor = D(0)
-    for xa, xn in pares:
-        if xa == 0 and xn == 0:
-            continue
-        denom = max(abs(xa), abs(xn), escala, D("1e-30"))
-        peor = max(peor, abs(xa - xn) / denom)
+            denom = max(abs(xa), abs(xn), escala, D("1e-30"))
+            peor = max(peor, abs(xa - xn) / denom)
+        return peor
+
+    peor, como = desvio(cfg), "TR de paso fijo"
+    if peor is None:
+        return False
+    if peor > D("1e-3") and ventanas is not None:
+        # 400 pasos iguales no siguen a la vez un modo rápido y uno lento, ni muchos ciclos de
+        # una oscilación: el que se aparta es el gemelo. Se repite por ventanas, cada una con el
+        # paso de lo que hay en ella; el umbral es el mismo y basta una que no coincida.
+        otras = [desvio(TransientConfig(
+            method=metodo, tstop=largo, h_init=largo / n, h_min=largo / n, h_max=largo / n,
+            reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False), desde)
+            for metodo, largo, n, desde in ventanas(dur)]
+        if otras and None not in otras:
+            peor = max(otras)
+            como = "por ventanas: " + ", ".join(
+                f"{metodo} hasta {float(largo):.3g} s" for metodo, largo, _n, _d in ventanas(dur))
     if peor > D("1e-3"):
         raise InvarianteRota(
             f"{etiqueta} se aparta del numérico ({peor}): "
@@ -672,7 +691,7 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
     traza.anade("VERIFY", "TRES_CONSTANTES",
                 f"{etiqueta} contra transitorio numérico",
                 despues=f"peor desvío relativo {peor}",
-                motivo="misma EDO y condición con ic; TR tolerancia 1e-9")
+                motivo=f"misma EDO y condición con ic; {como}")
     return True
 
 

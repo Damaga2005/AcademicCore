@@ -19,6 +19,9 @@ APP = "Academic Core"
 APPEARANCE_KEY = "appearance"  # system | light | dark
 CONTRAST_KEY = "appearance/contrast"  # normal | high (CI-16 A10)
 VISION_KEY = "appearance/vision"      # normal | daltonismo (CI-16 A10)
+DENSITY_KEY = "appearance/density"    # normal | compact (UI-17, pantallas QML)
+MOTION_KEY = "appearance/motion"      # 1 | 0 (UI-17)
+DENSITIES = ("normal", "compact")
 CONTRASTES = ("normal", "high")
 VISIONES = ("normal", "daltonismo")
 
@@ -94,6 +97,18 @@ class Tokens:
     # CI-16 A10: qué variante es (no cambia el estilo; lo lee quien quiera decirlo)
     contrast: str = "normal"   # normal | high
     vision: str = "normal"     # normal | daltonismo
+    # UI-17: densidad de las pantallas QML; row_cut se quita arriba y abajo de cada fila
+    density: str = "normal"    # normal | compact
+    card_x: int = 20
+    card_y: int = 18
+    row_cut: int = 0
+    scrim: str = "#47141719"  # detrás de la búsqueda, como la maqueta
+    # UI-12: la pantalla del osciloscopio, oscura también en modo claro
+    scope_card: str = "#0B1117"
+    scope_ink: str = "#E8EEF3"
+    scope_secondary: str = "#8AA0B4"
+    scope_hairline: str = "#24303B"
+    scope_series: tuple = ("#7FB2E5", "#F2A65A", "#7BD389", "#B9A6F0", "#F2C94C", "#9FB0BA")
 
 
 LIGHT = Tokens(
@@ -241,6 +256,16 @@ def ajustes_guardados() -> tuple[str, str, str]:
     return (str(st.value(APPEARANCE_KEY, "system")),
             contraste if contraste in CONTRASTES else "normal",
             vision if vision in VISIONES else "normal")
+
+
+def saved_density() -> str:
+    value = str(QSettings(ORG, APP).value(DENSITY_KEY, "normal"))
+    return value if value in DENSITIES else "normal"
+
+
+def saved_motion() -> bool:
+    """Sin elegir nada, con animaciones (el sistema puede quitarlas: ``motion.reduced_motion``)."""
+    return str(QSettings(ORG, APP).value(MOTION_KEY, "1")) != "0"
 
 
 _STATE_BG = {
@@ -754,3 +779,51 @@ def save_vision(vision: str) -> None:
     if vision not in VISIONES:
         raise ValueError(f"visión del color desconocida: {vision!r}")
     QSettings(ORG, APP).setValue(VISION_KEY, vision)
+
+
+def save_density(density: str) -> None:
+    if density not in DENSITIES:
+        raise ValueError(f"densidad desconocida: {density!r}")
+    QSettings(ORG, APP).setValue(DENSITY_KEY, density)
+
+
+def save_motion(on: bool) -> None:
+    QSettings(ORG, APP).setValue(MOTION_KEY, "1" if on else "0")
+
+
+# -- UI-20: tokens de la maqueta para las pantallas QML (docs/ux/maqueta/proto.html) ---------
+# Los widgets siguen con LIGHT/DARK; cuando no quede ninguno, estos pasan a ser los únicos.
+QML_LIGHT = replace(
+    LIGHT, ground="#F6F7F9", sidebar="#FBFBFC", ink="#14171A", secondary="#5B6168",
+    tertiary="#666C74", hairline="#E7E9EC", accent_hover="#335F8D", accent_soft="#E8EFF7",
+    success_ink="#1C7648", success_bg="#E6F4EC", warning_ink="#9A6100", warning_bg="#FBF1DC",
+    error_ink="#B3261E", error_bg="#FBE9E7", card_header="#FBFBFC", shadow="#0F101828", idle_bg="#F1F3F5", idle_ink="#5B6168",
+    border_control="#84888D",  # maqueta: #8A9098 y #D9DCE1; no llegan a AA (4,5:1 y 3:1)
+)
+QML_DARK = replace(
+    DARK, ground="#15181C", card="#1E2227", popover="#1E2227", ink="#E7E9EC",
+    secondary="#AEB4BB", tertiary="#949BA4", border_control="#737880", hairline="#2E333A", accent="#7FA9D6",
+    accent_soft="#22344A", success_bg="#16301F", warning_bg="#33290F", error_bg="#3A1A17",
+    card_header="#22262B", field="#262B31", shadow="#66000000",
+)
+
+
+def tokens_qml(modo: str, contraste: str = "normal", vision: str = "normal", densidad: str = "normal",
+               animado: bool = True) -> Tokens:
+    """Como :func:`tokens_de`, pero con la paleta de la maqueta cuando el contraste es normal."""
+    t = tokens_de(modo, contraste, vision)
+    if contraste != "high":
+        t = replace(QML_DARK if t.mode == "dark" else QML_LIGHT, vision=t.vision, series=t.series)
+    if densidad == "compact":
+        t = replace(t, density=densidad, card_x=14, card_y=12, row_cut=4)
+    return t if animado else replace(t, motion_fast=0, motion_base=0, motion_slow=0)
+
+# Colores fijos (iguales en claro y oscuro) que antes estaban escritos en las vistas.
+AERO_TRACK_3D = "#FF2828"
+AERO_ECLIPSE = "#828282"
+AERO_NIGHT = "#78121626"  # AARRGGBB
+AERO_SUN = "#DCA028"
+AERO_ORBIT = "#DC3C3C"
+AERO_CURVE = "#285AC8"
+PHYSICS_PALETTE = ("#8ecae6", "#ffb703", "#90be6d", "#f28482", "#bdb2ff", "#ffc8dd")
+PHYSICS_FILL = "#4a7fb5"

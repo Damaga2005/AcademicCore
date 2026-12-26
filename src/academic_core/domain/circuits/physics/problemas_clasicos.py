@@ -15,7 +15,9 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, NUMERIC_ONLY, VERIFIED, Seal
+from academic_core.domain.circuits.physics.bessel import cero_bessel, signo_por_serie
 from academic_core.domain.circuits.physics.constantes import valor as _cte
+from academic_core.domain.circuits.physics.contraste import iguales
 from academic_core.domain.circuits.physics.contrato import error, num, req
 
 
@@ -224,13 +226,19 @@ def osciladores_acoplados_modos_normales(entrada: dict[str, Any], traza: Trace) 
     else:
         dif1, dif2 = -acople / (semi - h), semi - h
     r1, r2 = m1 * dif1 / k2, m1 * dif2 / k2
+
+    def _cumple(lam: float, r: float) -> bool:
+        """Las dos ecuaciones de movimiento con (1, r) y esa pulsación: es lo que ata la razón con la frecuencia."""
+        una, otra = ((k1 + k2), -lam * m1, -k2 * r), ((k2 + k3) * r, -lam * m2 * r, -k2)
+        return all(abs(sum(x)) <= 1e-9 * sum(abs(y) for y in x) for x in (una, otra))
     ortogonalidad = m1 * 1.0 * 1.0 + m2 * r1 * r2
     residuo1 = a_coef * lam1 * lam1 + b_coef * lam1 + c_coef
     residuo2 = a_coef * lam2 * lam2 + b_coef * lam2 + c_coef
-    escala = max(1.0, abs(c_coef))
+    escala = b_coef * b_coef / a_coef
     verificado = (
-        abs(residuo1) <= 1e-9 * escala and abs(residuo2) <= 1e-9 * escala
-        and abs(ortogonalidad) <= 1e-9 * max(1.0, abs(m1) + abs(m2 * r1 * r2))
+        _cumple(lam1, r1) and _cumple(lam2, r2)
+        and abs(residuo1) <= 1e-9 * escala and abs(residuo2) <= 1e-9 * escala
+        and abs(ortogonalidad) <= 1e-9 * (abs(m1) + abs(m2 * r1 * r2))
     )
     traza.add(
         kind="metodo", rule="oscilaciones.acoplados_modos_normales",
@@ -275,7 +283,7 @@ def batidos_ondas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     envolvente = 2.0 * amplitud * math.cos(math.pi * (f1 - f2) * t_eval)
     y_producto = envolvente * math.cos(math.pi * (f1 + f2) * t_eval)
     y_directa = amplitud * (math.cos(w1 * t_eval) + math.cos(w2 * t_eval))
-    verificado = math.isclose(y_producto, y_directa, rel_tol=0.0, abs_tol=1e-9 * max(1.0, abs(y_directa)))
+    verificado = math.isclose(y_producto, y_directa, rel_tol=0.0, abs_tol=amplitud * (1e-9 + 1e-15 * math.pi * (f1 + f2) * t_eval))
     periodo_batido = 1.0 / f_batido if f_batido > 0 else 0.0
     traza.add(
         kind="metodo", rule="ondas.batidos_suma_senoidal",
@@ -308,7 +316,7 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
     aleta: Q = sqrt(h*P*k*A) * theta_b * tanh(m*Lc), m = sqrt(h*P/(k*A)),
     Lc = L + A/P (longitud corregida de punta). Segundo camino: flujo en
     la base desde el perfil analitico T(x).
-    ntu_cruzado: eps = 1 - exp((exp(-NTU^0.78*Cr)-1)/(Cr*NTU^0.22)) (Cr>0);
+    ntu_cruzado: eps = 1 - exp(NTU^0.22/Cr*(exp(-Cr*NTU^0.78)-1)) (Cr>0);
     Cr=0 -> eps = 1-exp(-NTU).
     """
     modo = req(entrada, "modo")
@@ -336,14 +344,14 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         lc = longitud + (0.0 if adiabatica else area_t / perimetro)
         calor = math.sqrt(h_conv * perimetro * k_cond * area_t) * theta_b * math.tanh(m_param * lc)
         q_max = h_conv * perimetro * lc * theta_b
-        eficiencia = calor / q_max if q_max != 0 else 0.0
+        eficiencia = calor / q_max if q_max else 0.0
         # Segundo camino: derivada numerica del perfil en la base
         def _theta(x: float) -> float:
             return theta_b * math.cosh(m_param * (lc - x)) / math.cosh(m_param * lc)
         h_step = lc * 1e-6
         derivada_base = (_theta(h_step) - _theta(0.0)) / h_step
         calor2 = -k_cond * area_t * derivada_base
-        verificado = math.isclose(calor, calor2, rel_tol=1e-3, abs_tol=1e-9)
+        verificado = math.isclose(calor, calor2, rel_tol=1e-3)
         valores = {
             "Q_aleta_W": calor, "eficiencia_aleta": eficiencia,
             "parametro_m_1_m": m_param, "Q_max_con_longitud_corregida_W": q_max,
@@ -374,12 +382,12 @@ def aleta_e_intercambiador_cruzado(entrada: dict[str, Any], traza: Trace) -> dic
         elif ntu == 0.0:
             efectividad = 0.0
         else:
-            efectividad = 1.0 - math.exp((math.exp(-(ntu ** 0.78) * cr) - 1.0) / (cr * ntu ** 0.22))
+            efectividad = 1.0 - math.exp(ntu ** 0.22 / cr * (math.exp(-cr * ntu ** 0.78) - 1.0))
         q = efectividad * c_min * (t_h_in - t_c_in)
         t_h_out = t_h_in - q / ch
         t_c_out = t_c_in + q / cc
         q_frio = cc * (t_c_out - t_c_in)
-        verificado = math.isclose(q, q_frio, rel_tol=1e-9, abs_tol=1e-9)
+        verificado = math.isclose(q, q_frio, rel_tol=1e-9)
         valores = {
             "efectividad": efectividad, "NTU": ntu, "relacion_capacidades_Cr": cr,
             "Q_W": q, "T_caliente_out_K": t_h_out, "T_frio_out_K": t_c_out,
@@ -520,8 +528,8 @@ def potenciales_gauge(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     phi_punto = phi0 + sum(grad_phi[i] * punto[i] for i in range(3))
     res_e = [e_pred[i] - e_dado[i] for i in range(3)]
     res_b = [b_pred[i] - b_dado[i] for i in range(3)]
-    escala_e = max(1.0, max(abs(x) for x in e_dado))
-    escala_b = max(1.0, max(abs(x) for x in b_dado))
+    escala_e = max(abs(x) for x in (*e_dado, *e_pred))
+    escala_b = max(abs(x) for x in (*b_dado, *b_pred))
     verificado = (
         all(abs(x) <= 1e-9 * escala_e for x in res_e)
         and all(abs(x) <= 1e-9 * escala_b for x in res_b)
@@ -607,8 +615,8 @@ def rotacion_libre_euler_general(entrada: dict[str, Any], traza: Trace) -> dict[
     e0, et = energia(w0), energia(w)
     l0, lt = modulo_l(w0), modulo_l(w)
     verificado = (
-        math.isclose(e0, et, rel_tol=1e-6, abs_tol=1e-12)
-        and math.isclose(l0, lt, rel_tol=1e-6, abs_tol=1e-12)
+        math.isclose(e0, et, rel_tol=1e-6)
+        and math.isclose(l0, lt, rel_tol=1e-6)
     )
     traza.add(
         kind="metodo", rule="solido.rotacion_libre_euler_rk4",
@@ -652,11 +660,11 @@ def potencial_efectivo_orbita(entrada: dict[str, Any], traza: Trace) -> dict[str
     disc = mu * mu + 2.0 * eps * h_esp * h_esp
     if disc < -1e-12 * mu * mu:
         raise error("BAD_INPUT", "estado imposible: discriminante negativo (eps por debajo del minimo de U_eff)")
-    raiz = math.sqrt(max(0.0, disc))
-    raices = [h_esp * h_esp / (mu + raiz)]  # forma estable del periapsis
-    if eps < 0:
-        raices.append((mu + raiz) / (-2.0 * eps))
-    raices.sort()
+    raiz = math.sqrt(disc)
+    if eps == 0.0:
+        raices = [h_esp * h_esp / (2.0 * mu)]
+    else:
+        raices = sorted(r for r in (h_esp * h_esp / (mu + raiz), -(mu + raiz) / (2.0 * eps)) if r > 0)      # sin restar mu de raiz
     if not raices:
         raise error("BAD_INPUT", "sin puntos de retorno positivos con estos datos")
     r_peri = raices[0]
@@ -665,7 +673,7 @@ def potencial_efectivo_orbita(entrada: dict[str, Any], traza: Trace) -> dict[str
     excentricidad = math.sqrt(max(0.0, 1.0 + 2.0 * eps * h_esp * h_esp / (mu * mu)))
     u_eval = h_esp * h_esp / (2.0 * r_eval * r_eval) - mu / r_eval
     residuo_peri = abs(h_esp * h_esp / (2.0 * r_peri * r_peri) - mu / r_peri - eps)
-    verificado = residuo_peri <= 1e-9 * max(1.0, abs(eps), h_esp * h_esp / (2.0 * r_peri * r_peri), mu / r_peri)
+    verificado = residuo_peri <= 1e-9 * (abs(eps) + mu / r_peri)
     traza.add(
         kind="metodo", rule="gravitacion.potencial_efectivo_orbital",
         label="Potencial efectivo orbital y puntos de retorno",
@@ -766,7 +774,7 @@ def tensor_tensiones_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     vm = math.sqrt(0.5 * ((s1 - s2) ** 2 + (s2 - sz) ** 2 + (sz - s1) ** 2))
     i1 = sx + sy + sz
     i1_p = s1 + s2 + sz
-    verificado = math.isclose(i1, i1_p, rel_tol=1e-9, abs_tol=1e-6)
+    verificado = iguales(i1, i1_p, escala=abs(sx) + abs(sy) + abs(sz))
     fluencia = "en fluencia (von Mises >= limite)" if vm >= limite else "en regimen elastico"
     traza.add(
         kind="metodo", rule="continuo.tensor_tensiones_mohr",
@@ -899,12 +907,12 @@ def verificacion_contorno_interfaz(entrada: dict[str, Any], traza: Trace) -> dic
     res_h_tan = _norm(_tangencial([h2[i] - h1[i] for i in range(3)]))
     res_d_nor = sum((d2[i] - d1[i]) * nrm[i] for i in range(3)) - sigma_libre
     res_b_nor = sum((b2[i] - b1[i]) * nrm[i] for i in range(3))
-    escala = max(1.0, _norm(e1), _norm(e2))
+    # cada residuo, frente a su propio campo (antes frente a 1: D ~ 1e-11 C/m2 y B ~ 1e-6 T pasaban siempre)
     verificado = (
-        res_e_tan <= 1e-9 * escala
-        and abs(res_d_nor) <= 1e-9 * max(1.0, abs(sigma_libre))
-        and abs(res_b_nor) <= 1e-9 * max(1.0, _norm(b1), _norm(b2))
-        and res_h_tan <= 1e-9 * max(1.0, _norm(h1), _norm(h2))
+        res_e_tan <= 1e-9 * max(_norm(e1), _norm(e2))
+        and abs(res_d_nor) <= 1e-9 * max(_norm(d1), _norm(d2), abs(sigma_libre))
+        and abs(res_b_nor) <= 1e-9 * max(_norm(b1), _norm(b2))
+        and res_h_tan <= 1e-9 * max(_norm(h1), _norm(h2))
     )
     traza.add(
         kind="metodo", rule="maxwell.contorno_interfaz_plana",
@@ -1023,48 +1031,44 @@ def transmisibilidad_vibracion(entrada: dict[str, Any], traza: Trace) -> dict[st
 def membrana_circular_modos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Modos propios de una membrana circular tensa (PHY-WAV-002).
 
-    f_mn = alfa_mn * c / (2*pi*a), c = sqrt(T/sigma), con ceros de Bessel
-    tabulados para los modos soportados. Segundo camino: omega = alfa*c/a
-    y f = omega/(2*pi).
+    f_mn = alfa_mn * c / (2*pi*a), c = sqrt(T/sigma), con alfa_mn el
+    n-esimo cero de J_m. Segundo camino: la serie de J_m cambia de signo ahi.
     """
     tension = num(entrada, "tension_superficial_N_m")
     densidad_sup = num(entrada, "densidad_superficial_kg_m2")
     radio = num(entrada, "radio_m")
     m_raw = req(entrada, "modo_angular")
     n_raw = req(entrada, "modo_radial")
-    ceros = {
-        (0, 1): 2.4048, (0, 2): 5.5201, (1, 1): 3.8317, (1, 2): 7.0156,
-        (2, 1): 5.1356, (2, 2): 8.4172, (3, 1): 6.3802,
-    }
     if isinstance(m_raw, bool) or isinstance(n_raw, bool) or int(m_raw) != m_raw or int(n_raw) != n_raw:
         raise error("BAD_INPUT", "modo_angular y modo_radial deben ser enteros")
     clave_modo = (int(m_raw), int(n_raw))
-    if clave_modo not in ceros:
-        raise error("BAD_INPUT", f"modo no tabulado: {clave_modo}; disponibles: {sorted(ceros)}")
+    if not (0 <= clave_modo[0] <= 50 and 1 <= clave_modo[1] <= 50):
+        raise error("BAD_INPUT", "modo_angular va de 0 a 50 y modo_radial de 1 a 50")
     if min(tension, densidad_sup, radio) <= 0:
         raise error("BAD_INPUT", "tension/densidad_superficial/radio deben ser > 0")
     velocidad_onda = math.sqrt(tension / densidad_sup)
-    omega = ceros[clave_modo] * velocidad_onda / radio
+    cero = cero_bessel(*clave_modo)
+    omega = cero * velocidad_onda / radio
     frecuencia = omega / (2.0 * math.pi)
-    frecuencia2 = ceros[clave_modo] * velocidad_onda / (2.0 * math.pi * radio)
-    verificado = math.isclose(frecuencia, frecuencia2, rel_tol=1e-12, abs_tol=0.0)
+    # la serie de potencias cambia de signo justo ahi, y del modo n-esimo del lado que toca
+    verificado = signo_por_serie(clave_modo[0], cero * (1 - 1e-11)) == (-1) ** (clave_modo[1] - 1) == -signo_por_serie(clave_modo[0], cero * (1 + 1e-11))
     traza.add(
         kind="metodo", rule="ondas.membrana_circular_modos",
         label="Modos propios de membrana circular tensa",
         before=f"modo={clave_modo}, a={radio:g} m, c={velocidad_onda:.6g} m/s",
         after=f"f={frecuencia:.6g} Hz, omega={omega:.6g} rad/s",
-        why="Separacion de variables en coordenadas polares con ceros de Bessel; segundo camino: omega/(2pi) directo.",
+        why="Separacion de variables en coordenadas polares con ceros de Bessel; segundo camino: la serie de potencias de J_m cambia de signo en el cero.",
     )
     return {
         "valores": {
             "frecuencia_Hz": frecuencia, "omega_rad_s": omega,
-            "velocidad_onda_m_s": velocidad_onda, "cero_de_bessel": ceros[clave_modo],
+            "velocidad_onda_m_s": velocidad_onda, "cero_de_bessel": cero,
         },
         "unidades": {
             "frecuencia_Hz": "Hz", "omega_rad_s": "rad/s",
             "velocidad_onda_m_s": "m/s", "cero_de_bessel": "1",
         },
-        "sello": Seal(VERIFIED if verificado else DISCREPANT, "f_omega_doble_imagen", f"f={frecuencia:.6g}"),
+        "sello": Seal(VERIFIED if verificado else DISCREPANT, "cero_de_bessel_por_serie", f"alfa={cero:.6g}"),
         "hipotesis": (
             ("membrana_flexible_sin_rigidez_a_flexion", "asumida"),
             ("borde_fijo_circular", "asumida"),

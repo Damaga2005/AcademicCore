@@ -213,7 +213,7 @@ def test_examen_final_enero_2020_identificacion_guia_dos_longitudes():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
     # a) Frecuencias de corte: fcA = 12 GHz, fcB = 14 GHz
     assert math.isclose(res.valores["fcA_GHz"], 12.0, rel_tol=1e-2)
     assert math.isclose(res.valores["fcB_GHz"], 14.0, rel_tol=1e-2)
@@ -250,7 +250,7 @@ def test_examen_final_enero_2023_fc_TM_y_corrientes():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
     # Dimensiones deducidas: a = 3 cm, b = 2 cm
     assert math.isclose(res.valores["dimension_a_cm"], 3.0, rel_tol=1e-2)
     assert math.isclose(res.valores["dimension_b_cm"], 2.0, rel_tol=1e-2)

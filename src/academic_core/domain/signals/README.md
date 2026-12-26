@@ -26,6 +26,26 @@ Selección de módulos; el paquete tiene 97. El catálogo generado de funciones 
 | [`conv_view.py`](conv_view.py) | Convolución lineal y circular discreta, regímenes temporales transitorio y permanente. |
 | [`lti.py`](lti.py) | Comprobador de linealidad, invarianza temporal, causalidad y estabilidad BIBO; modelo de eco FIR, cancelador inverso IIR y reverberadores. |
 | [`transfer_function.py`](transfer_function.py) | `TransferFunctionZ` y `TransferFunctionS`, raíces complejas de Durand-Kerner, estabilidad, Bode, expansión en fracciones `residuez` y series de Fourier. |
+| [`rational_z.py`](rational_z.py) | Polinomios en $z^{-1}$ con fracciones exactas: producto, división, factor común y factores repetidos. |
+| [`system_text.py`](system_text.py) | Lee un sistema escrito (ecuación en diferencias, $h[n]$ o $H(z)$) y su entrada; rechaza los no lineales o variantes diciendo por qué. |
+| [`system_analysis.py`](system_analysis.py) | Polos y ceros con multiplicidad, $h[n]$ en forma cerrada, $\sum|h[n]|$, extremos de $|H(F)|$, retardo de grupo, fase lineal e inverso. |
+| [`continuous_text.py`](continuous_text.py) | Lee $x(t)$ escrita como en clase (Π, Λ, u, δ, sinc, cos, exp, $|t|$, potencias) y la pasa a trozos exactos. |
+| [`piecewise_exponential.py`](piecewise_exponential.py) | Señales a trozos $\sum c\,t^m e^{st}$: producto, desplazamiento, repetición periódica e integrales en forma cerrada. |
+| [`exact_fourier.py`](exact_fourier.py) | Transformada, coeficientes $a_k$, energía, potencia y autocorrelación sin muestrear, y por la tabla. |
+| [`piecewise_sequence.py`](piecewise_sequence.py) | Señales discretas a trozos $\sum c\,n^m a^n$, con listas, $p_L$, $u[-n]$ y $a^{|n|}$; exactas si los números son racionales. |
+| [`closed_convolution.py`](closed_convolution.py) | Convolución y correlación en forma cerrada por tramos, en $n$ y en $t$. |
+| [`band_plan.py`](band_plan.py) | Reparto de bandas en FDM con racionales: $f_m$ mínima, solapes, márgenes de las portadoras y recuperación. |
+| [`dft_model.py`](dft_model.py) | Leer una DFT: $L$ por los ceros con su intervalo, y portadora, tono y amplitudes con un multiplexor delante. |
+| [`filter_spec.py`](filter_spec.py) | De una plantilla al filtro FIR o IIR más pequeño que la cumple, medido, en secciones y con los coeficientes redondeados. |
+| [`gray_ber.py`](gray_ber.py) | BER exacta de M-PSK y M-QAM con etiquetas Gray, y los símbolos con su etiqueta. |
+| [`eye_pattern.py`](eye_pattern.py) | Diagrama de ojo de una PAM con coseno alzado, medido sobre las trazas. |
+| [`line_codes.py`](line_codes.py) | Diez códigos de línea: niveles, espectro con bits al azar y rachas sin cambios. |
+| [`pcm.py`](pcm.py) | Cuantificar con escalón uniforme o con las leyes µ y A, con el ruido previsto. |
+| [`rate_change.py`](rate_change.py) | Cambiar fm por L/M: filtro de Kaiser con la atenuación pedida y cuentas en polifase. |
+| [`window_measure.py`](window_measure.py) | Ocho ventanas medidas (lóbulos, ruido, pérdida entre bins) y si separan dos tonos. |
+| [`pulse_compression.py`](pulse_compression.py) | Pulsos codificados, filtro adaptado y probabilidad de acertar el eco. |
+| [`sound_map.py`](sound_map.py) | Espectrograma de un sonido, cambio de $f_m$ con filtro ideal y teclas DTMF dentro de una grabación. |
+| [`sampling_rules.py`](sampling_rules.py) | Plegado de frecuencias, $f_m$ válidas para una banda (también paso banda) y caída del convertidor D/A. |
 | [`fir_design.py`](fir_design.py) | Síntesis FIR por ventanas y muestreo en frecuencia, estimador Bellanger/Herrmann, clasificador de fase lineal (Tipos I a IV). |
 | [`iir_design.py`](iir_design.py) | Síntesis IIR por bilineal con prewarping, órdenes de Butterworth, Chebyshev I y Cauer/Elíptico (con integrales AGM exactas), secciones SOS y `sv_iir_d2`. |
 | [`windows.py`](windows.py) | Ventanas (Rectangular, Triangular, Hann, Hamming, Blackman, Kaiser con $I_0$ de Bessel), medidas analíticas y ganancia coherente. |

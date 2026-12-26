@@ -1313,7 +1313,7 @@ _CLAVES_STA = {"reloj": ("periodo", "subida", "bajada"),
                "latch": ("tcd", "tpd", "tcdq", "tpdq", "ts", "th", "reloj"),
                "entrada": ("reloj", "min", "max"),
                "salida": ("reloj", "max")}
-_OPCIONALES_STA = {"reloj": (), "ff": ("flanco",), "latch": ("nivel",), "entrada": ("flanco",),
+_OPCIONALES_STA = {"reloj": (), "ff": ("flanco",), "latch": ("nivel", "pulso"), "entrada": ("flanco",),
                    "salida": ("min", "flanco")}
 
 
@@ -1327,8 +1327,8 @@ def _es_sta(texto: str) -> bool:
 def red_sta_de_texto(texto: str) -> STA.RedSTA:
     """Red con fases de reloj y latches desde texto: ``reloj P periodo=.. subida=..
     bajada=..``, ``ff F tcd=.. tpd=.. ts=.. th=.. reloj=P [flanco=asc|desc]``,
-    ``latch L tcd=.. tpd=.. tcdq=.. tpdq=.. ts=.. th=.. reloj=P [nivel=alto|bajo]``,
-    ``comb C tcd=.. tpd=..``, ``entradas: ..`` (sin restricción) y ``ORIGEN -> DESTINO``.
+    ``latch L tcd=.. tpd=.. tcdq=.. tpdq=.. ts=.. th=.. reloj=P [nivel=alto|bajo]
+    [pulso=..]``, ``comb C tcd=.. tpd=..``, ``entradas: ..`` (sin restricción) y ``ORIGEN -> DESTINO``.
     Entradas y salidas externas con restricción: ``entrada E reloj=P min=.. max=..
     [flanco=asc|desc]`` (cambia entre min y max tras el flanco) y ``salida O reloj=P max=..
     [min=..] [flanco=asc|desc]`` (el dato max antes del flanco y estable hasta min antes).
@@ -1388,7 +1388,7 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
             elif tipo == "latch":
                 els.append(STA.latch(pal[1], vals["tcd"], vals["tpd"], vals["tcdq"], vals["tpdq"],
                                      vals["ts"], vals["th"], vals["reloj"],
-                                     vals.get("nivel", "alto")))
+                                     vals.get("nivel", "alto"), vals.get("pulso")))
             elif tipo == "entrada":
                 els.append(STA.entrada_ext(pal[1], vals["reloj"], vals["min"], vals["max"],
                                            vals.get("flanco", "asc")))

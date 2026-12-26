@@ -38,7 +38,7 @@ _HERRAMIENTA = 4
 _CERROJO = threading.Lock()
 
 _CARPETA = __file__.replace("\\", "/").rsplit("/", 1)[0] + "/"
-_SIN_OBSERVAR = ("contrato", "unidades", "constantes", "comprobaciones", "guia", "formulas",
+_SIN_OBSERVAR = ("contraste", "contrato", "unidades", "constantes", "comprobaciones", "guia", "formulas",
                  "sustituciones", "simbolos", "latex", "bloques", "inventario", "muestras", "graficas")
 
 _GRIEGAS = {

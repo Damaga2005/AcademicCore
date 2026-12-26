@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
+from academic_core.application import forms
 from academic_core.application.ids import allocate
 from academic_core.domain import career as CR
 from academic_core.domain import course_material as CM
@@ -103,10 +104,84 @@ class EvaluationService:
             raise _err(str(e), "AC-ACD-004") from e
         self.repo.set_score(component_id, value)
 
+    def save_parts(self, subject_id: str, parts: list[dict], *, scheme_id: str = "",
+                   name: str = "Evaluación") -> EV.AssessmentScheme:
+        """Create or edit a scheme from flat rows: ``{id, name, weight, count, min_grade}``.
+
+        ``count`` > 1 makes a block of equal tests («Laboratorio» × 4). Rows keep the
+        marks of the part whose ``id`` they carry; nothing marked is dropped."""
+        self._subject(subject_id)
+        old = next((s for s in self.repo.schemes_of(subject_id) if s.stable_id == scheme_id), None)
+        if scheme_id and old is None:
+            raise _err(f"unknown scheme: {scheme_id}", "AC-ACD-002")
+        before = {i.stable_id: i for i in (*old.components, *old.blocks)} if old else {}
+        rows = []
+        for p in parts:
+            label = forms.text(p.get("name", ""), "el nombre de una parte")
+            weight = forms.number(str(p.get("weight", "")), f"peso de «{label}»", 0, 100)
+            count = forms.number(str(p.get("count") or 1), f"número de pruebas de «{label}»", 1, 50)
+            if count != int(count):
+                raise forms.FormError(f"Número de pruebas de «{label}»: escribe un número entero")
+            minimum = forms.number(str(p.get("min_grade") or ""), f"nota mínima de «{label}»",
+                                   0, 10, optional=True)
+            rows.append((before.get(p.get("id", "")), label, weight, int(count), minimum))
+        if not rows or not sum(r[2] for r in rows):
+            raise forms.FormError("Añade al menos una parte con peso")
+        kept = {r[0].stable_id for r in rows if r[0]}
+        for gone in (i for key, i in before.items() if key not in kept):
+            members = gone.members() if isinstance(gone, EV.AssessmentBlock) else [gone]
+            if any(m.score is not None for m in members):
+                raise forms.FormError(f"«{gone.name}» tiene notas: bórralas antes de quitarla")
+        for _prev, label, _weight, count, minimum in rows:
+            if count > 1 and minimum is not None:
+                raise forms.FormError(f"«{label}»: la nota mínima solo vale en partes de una prueba")
+        built: list[tuple] = []
+        for prev, label, weight, count, minimum in rows:  # check everything before allocating ids
+            members = prev.members() if isinstance(prev, EV.AssessmentBlock) else [prev] if prev else []
+            marked = sum(m.score is not None for m in members)
+            if marked > count:
+                raise forms.FormError(f"«{label}» ya tiene {marked} notas: bórralas antes de dejar "
+                                      f"{count} prueba{'s' if count > 1 else ''}")
+            while len(members) > count:
+                members.remove(next(m for m in reversed(members) if m.score is None))
+            built.append((prev, label, weight, count, minimum, members))
+        scheme = EV.AssessmentScheme(old.stable_id if old else allocate(self.academic, "scheme", subject_id),
+                                     subject_id, name, order=old.order if old else
+                                     len(self.repo.schemes_of(subject_id)))
+        for order, (prev, label, weight, count, minimum, members) in enumerate(built):
+            if count == 1:
+                m = members[0] if members else None
+                scheme.components.append(EV.AssessmentComponent(
+                    m.stable_id if m else allocate(self.academic, "component", subject_id),
+                    label, weight, m.kind if m else "otro", m.score if m else None, minimum, order))
+                continue
+            was_block = isinstance(prev, EV.AssessmentBlock)
+            block = EV.AssessmentBlock(
+                prev.stable_id if was_block else allocate(self.academic, "block", subject_id),
+                label, weight, order=order)
+            for i in range(count):
+                m = members[i] if i < len(members) else None
+                block.components.append(EV.AssessmentComponent(
+                    m.stable_id if m else allocate(self.academic, "component", subject_id),
+                    m.name if m and was_block else f"{label} {i + 1}",
+                    m.weight if m and was_block else members[-1].weight if was_block and members else 1,
+                    m.kind if m else "otro", m.score if m else None,
+                    m.min_grade if m and was_block else None, i))
+            scheme.blocks.append(block)
+        self.repo.save_scheme(scheme)
+        return scheme
+
     def evaluate(self, subject_id: str) -> EV.SubjectEvaluation:
         s = self._subject(subject_id)
         return EV.evaluate_subject(self.repo.schemes_of(subject_id), s.final_grade,
                                    s.scheme_rule)
+
+    def evaluate_all(self, subjects: list[Subject]) -> dict[str, EV.SubjectEvaluation]:
+        """``evaluate`` of many: one query for the subjects without schemes (most of a plan)."""
+        having = self.repo.subjects_with_schemes()
+        return {s.stable_id: EV.evaluate_subject(
+            self.repo.schemes_of(s.stable_id) if s.stable_id in having else [], s.final_grade,
+            s.scheme_rule) for s in subjects}
 
     def required_score(self, scheme_id: str, subject_id: str,
                        target: str = "5") -> Decimal | None:
@@ -139,6 +214,7 @@ class AgendaItem:
     end: str
     task_kind: str = ""
     overdue: bool = False
+    room: str = ""  # class sessions
 
 
 @dataclass(frozen=True)
@@ -194,7 +270,7 @@ class CourseDetail:
 
 class CareerService:
     def __init__(self, academic, planning, evaluation: EvaluationService, material,
-                 spaces, series, personal):
+                 spaces, series, personal, school):
         self.academic = academic
         self.planning = planning
         self.evaluation = evaluation
@@ -202,6 +278,7 @@ class CareerService:
         self.spaces = spaces
         self.series = series
         self.personal = personal
+        self.school = school  # SchoolCalendar
 
     # -- status ------------------------------------------------------------
     def change_status(self, subject_id: str, target: str) -> CR.StatusChange:
@@ -231,10 +308,10 @@ class CareerService:
     # -- building blocks -------------------------------------------------------
     def _graded(self, subjects: list[Subject]) -> list[CR.GradedCredit]:
         out = []
-        for s in subjects:
-            if s.state == "no_elegida":
-                continue
-            ev = self.evaluation.evaluate(s.stable_id)
+        chosen = [s for s in subjects if s.state != "no_elegida"]
+        results = self.evaluation.evaluate_all(chosen)
+        for s in chosen:
+            ev = results[s.stable_id]
             out.append(CR.GradedCredit(s.stable_id, Decimal(str(s.credits)), ev.grade, ev.state))
         return out
 
@@ -262,7 +339,7 @@ class CareerService:
 
     def agenda(self, start: date, end: date, subject_ids: set[str] | None = None,
                include_done: bool = False) -> list[AgendaItem]:
-        """Tasks + expanded class sessions within [start, end]."""
+        """Tasks + the class sessions really given within [start, end]."""
         items: list[AgendaItem] = []
         for t in self.planning.all_tasks():
             if t.day is None or not (start <= t.day <= end):
@@ -273,16 +350,9 @@ class CareerService:
                 continue
             items.append(AgendaItem("task", t.stable_id, t.title, t.subject_id, t.day,
                                     t.start, t.end, t.kind))
-        for r in self.series.all():
-            if subject_ids is not None and r["subject_id"] not in subject_ids:
-                continue
-            ser = S.Series(r["subject_id"], r["kind"], r["weekday"], r["start"], r["end"],
-                           date.fromisoformat(r["first_day"]), date.fromisoformat(r["last_day"]),
-                           r["interval_weeks"], r["room"])
-            for d in S.expand_sessions(ser):
-                if start <= d <= end:
-                    items.append(AgendaItem("session", r["stable_id"] or str(r["id"]),
-                                            r["kind"], r["subject_id"], d, r["start"], r["end"]))
+        items += [AgendaItem("session", x.ref, x.series.kind, x.series.subject_id, x.day,
+                             x.series.start, x.series.end, room=x.series.room)
+                  for x in self.school.sessions(start, end, subject_ids) if x.state == "si"]
         return sorted(items, key=lambda i: (i.day, i.start or "99:99", i.kind, i.ref))
 
     # -- views ----------------------------------------------------------------
@@ -554,6 +624,21 @@ class PlanningService:
                 self.personal.add_milestone(nxt)
                 return nxt
         raise _err(f"unknown milestone: {stable_id}", "AC-ACD-002")
+
+    def rate_topic(self, subject_id: str, topic: str, state: str, today: date) -> PL.StudyConcept:
+        """How well the student says a topic goes. Stored as the study concept of that name;
+        its next review date is left alone (scheduling belongs to F11)."""
+        key = topic.strip().casefold()
+        known = next((c for c in self.personal.concepts(subject_id)
+                      if c.name.strip().casefold() == key), None)
+        try:
+            c = PL.StudyConcept(known.stable_id if known else
+                                allocate(self.academic, "concept", subject_id), subject_id,
+                                topic.strip(), state, today, known.next_review if known else None)
+        except DomainError as e:
+            raise _err(str(e), "AC-ACD-004") from e
+        self.personal.add_concept(c)
+        return c
 
     def add_note(self, text: str) -> PL.QuickNote:
         try:

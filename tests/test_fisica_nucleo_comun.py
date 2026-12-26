@@ -495,3 +495,13 @@ def test_corrector_exige_mapping_de_respuesta(respuesta):
     ref = _ref_oscilador()
     with pytest.raises(TypeError, match="mapping"):
         diagnosticar(ref, respuesta)
+
+
+def test_un_dato_fuera_de_dominio_da_un_error_que_se_entiende():
+    """Antes salía el «math domain error» de Python. Se nombra el dato negativo."""
+    from academic_core.domain.circuits.physics.muestras import MUESTRAS
+    from academic_core.domain.circuits.physics.calculadoras import calcular
+    from academic_core.errors import ValidationError
+    for op, dato in (("ona_plana_medi_permetivitat_i_potencia_ajustada", "epsilon_r"), ("escalfament_termic_pols_electromagnetic", "calor_especific_J_kg_K")):
+        with pytest.raises(ValidationError, match=f"número negativo.*{dato}|{dato}.*(positiv|no puede ser negativ)"):
+            calcular({"operacion": op, "entrada": {**MUESTRAS[op], dato: -1.0}})

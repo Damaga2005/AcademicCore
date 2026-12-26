@@ -149,6 +149,15 @@ class NativePDFBackend(PDFBackend):
             raise UnsupportedOperation("rendering needs pypdfium2")
         return pdfium.render_png(data, page, dpi)
 
+    def extract_layout(self, data: bytes) -> list[str]:
+        """El texto de cada página colocado como se ve: columnas con espacios y huecos con líneas vacías."""
+        try:
+            return [p.extract_text(extraction_mode="layout") or "" for p in self._reader(data).pages]
+        except PDFError:
+            raise
+        except Exception as e:
+            raise PDFError(f"unreadable pdf: {e}")
+
     def merge(self, pdfs: list[bytes]) -> bytes:
         from pypdf import PdfWriter
         if not pdfs:

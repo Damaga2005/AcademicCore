@@ -392,6 +392,37 @@ def test_pulse_exact_cases():
     assert root_raised_cosine_pulse(0.0, 1.0, 0.0) == 1.0
 
 
+def _cho_yoon(M, x):
+    """Exact Gray square-QAM BER, Cho and Yoon, IEEE Trans. Commun. 50(7), 2002: written apart from the engine."""
+    side, bits = math.isqrt(M), int(math.log2(M)) // 2
+    total = mp.mpf(0)
+    for k in range(1, bits + 1):
+        for i in range(side - side // 2 ** k):
+            total += (-1) ** (i * 2 ** (k - 1) // side) * (2 ** (k - 1) - (2 * i * 2 ** (k - 1) + side) // (2 * side)) \
+                * mp.erfc((2 * i + 1) * mp.sqrt(3 * bits * x / (M - 1)))
+    return total / side / bits
+
+
+def _psk8(x):
+    """Exact Gray 8-PSK BER: the phase density integrated with mpmath, sector by sector."""
+    g = 3 * x
+    density = lambda a: (mp.exp(-g) / (2 * mp.pi) + mp.sqrt(g / mp.pi) * mp.cos(a) / 2  # noqa: E731
+                         * mp.exp(-g * mp.sin(a) ** 2) * (1 + mp.erf(mp.sqrt(g) * mp.cos(a))))
+    gray = (0b000, 0b001, 0b011, 0b010, 0b110, 0b111, 0b101, 0b100)
+    h, total = mp.pi / 4, mp.mpf(0)
+    for j in range(1, 8):
+        bits = mp.mpf(sum((gray[i] ^ gray[(i + j) % 8]).bit_count() for i in range(8))) / 8
+        total += bits * mp.quad(density, [(2 * j - 1) * mp.pi / 8 + h * f for f in (0, .005, .025, .125, .5, .875, .975, .995, 1)])
+    return total / 3
+
+
+@pytest.mark.parametrize("db", [-10.0, 0.0, 6.0, 14.0, 20.0])
+def test_psk8_ber_against_the_phase_density(db):
+    """Not correctly rounded (float quadrature): 1e-11 relative is what 200 Gauss nodes give up to 20 dB."""
+    ref = float(_psk8(mp.power(10, mp.mpf(db) / 10)))
+    assert compute_ber(ModulationKind.PSK8, db) == pytest.approx(ref, rel=1e-11)
+
+
 def test_ber_is_correctly_rounded_from_the_exact_db_definition():
     r = random.Random(11)
     pts = [r.uniform(-10, 30) for _ in range(N // 2)] + [0.0, 10.0, 20.0, -10.0]
@@ -400,11 +431,8 @@ def test_ber_is_correctly_rounded_from_the_exact_db_definition():
         assert compute_ber(ModulationKind.BPSK, db) == rn(_Q(mp.sqrt(2 * x)))
         assert compute_ber(ModulationKind.QPSK, db) == rn(_Q(mp.sqrt(2 * x)))
         assert compute_ber(ModulationKind.BFSK, db) == rn(_Q(mp.sqrt(x)))
-        assert compute_ber(ModulationKind.PSK8, db) == rn(min(mp.mpf(1) / 2, mp.mpf(2) / 3
-                                                             * _Q(mp.sqrt(6 * x) * mp.sin(mp.pi / 8))))
-        for kind, M, k in ((ModulationKind.QAM16, 16, 4), (ModulationKind.QAM64, 64, 6), (None, 256, 8)):
-            p = 2 * (1 - 1 / mp.sqrt(M)) * _Q(mp.sqrt(3 * k * x / (M - 1)))
-            ref = rn(min(mp.mpf(1) / 2, (2 * p - p * p) / k))
+        for kind, M in ((ModulationKind.QAM16, 16), (ModulationKind.QAM64, 64), (None, 256)):
+            ref = rn(_cho_yoon(M, x))  # 2026-12-24: the exact BER; before, SER/k
             assert ber_square_qam(M, db) == ref
             if kind is not None:
                 assert compute_ber(kind, db) == ref

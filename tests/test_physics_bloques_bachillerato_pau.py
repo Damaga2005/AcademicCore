@@ -39,7 +39,7 @@ class TestCinematicaElemental:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == "solo_numerico"
+        assert res.sello.verdict == "verificado"
         assert res.valores["x_final_m"] == 110.0
         assert res.valores["distancia_recorrida_m"] == 100.0
 
@@ -109,7 +109,7 @@ class TestCinematicaElemental:
             },
         })
         assert res_mcu.ok is True
-        assert res_mcu.sello.verdict == "solo_numerico"
+        assert res_mcu.sello.verdict == "verificado"
         assert math.isclose(res_mcu.valores["v_lineal_m_s"], 5.0, rel_tol=1e-5)
         # ac = v^2 / R = 25 / 0.5 = 50 m/s^2
         assert math.isclose(res_mcu.valores["aceleracion_centripeta_m_s2"], 50.0, rel_tol=1e-5)
@@ -201,7 +201,7 @@ class TestCampGravitatori:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == "solo_numerico"
+        assert res.sello.verdict == "verificado"
         # Altura geoestacionaria típica ~ 35786 km (~3.58e4 km)
         assert math.isclose(res.valores["altura_geoestacionaria_km"], 35786.0, rel_tol=0.02)
         # Periodo exactamente 1 día sideral ~ 86164 s
@@ -274,7 +274,7 @@ class TestElectromagnetismoCanonico:
             },
         })
         assert res.ok is True
-        assert res.sello.verdict == "solo_numerico"
+        assert res.sello.verdict == "verificado"  # se repite sumando Biot-Savart a lo largo del hilo
         assert res.valores["tipo_interaccion"] == "atraccion"
         # F/L = mu0 * I1 * I2 / (2*pi*d) = 2e-7 * 15 * 20 / 0.10 = 6e-4 N/m = 600 uN/m
         assert math.isclose(res.valores["fuerza_por_longitud_uN_m"], 600.0, rel_tol=1e-3)

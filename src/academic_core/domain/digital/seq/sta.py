@@ -37,6 +37,13 @@ k = ⌊(o_i − c_j)/T⌋ + 1; el hold se mira contra el cierre anterior, c_j + 
   o_i + mín(tcd_i, tcdq_i) (latch: antes de abrirse no cambia; después, como pronto, con
   tcdq); holgura = q_i + S_ij − (c_j + (k − 1)·T + th_j).
 
+- **Latch de pulso** (``latch(..., pulso=w)``): se abre en su flanco y se cierra w después. El
+  pulso no se estira con el periodo. Es lo que hace un biestable, pero dejando pasar el dato
+  mientras dura: el dato que sale al abrirse un pulso lo captura **la primera ventana que se
+  abre después**, no el mismo pulso, y el hold se mira contra el cierre de la ventana de antes.
+  Un latch normal abierto a la vez que otro sí deja pasar el dato en esa misma ventana. El
+  periodo no puede ser menor que w.
+
 Con un solo reloj y todos los biestables de subida coincide con :mod:`temporizacion` (es la
 prueba diferencial). :func:`periodo_exacto` escala T conservando las fases como
 **fracciones** del periodo y da el intervalo exacto de periodos que cumplen (mínimo y, si lo
@@ -108,6 +115,10 @@ TEXTOS = {
     "sta.e.flanco": "{n}: flanco asc o desc",
     "sta.e.tcd_tpd": "{n}: tcd > tpd",
     "sta.e.nivel": "{n}: transparente con el reloj alto o bajo",
+    "sta.que.pulso": "pulso de {n}",
+    "sta.e.pulso_corto": "{n}: el pulso tiene que durar algo",
+    "sta.e.pulso_largo": "{n}: el pulso ({w}) dura más que el periodo de su reloj ({t})",
+    "sta.pulso_largo": "el pulso dura más que el periodo: {lista}",
     "sta.e.tcd_tpd_latch": "{n}: un tcd mayor que su tpd",
     "sta.e.min_max": "{n}: retardo mínimo mayor que el máximo",
     "sta.e.reloj_repetido": "reloj repetido «{n}»",
@@ -230,6 +241,7 @@ class Elemento:
     modo: str | None = None          # ff: "asc"/"desc"; latch: "alto"/"bajo"
     tcdq: Fraction | None = None     # latch: D → Q
     tpdq: Fraction | None = None
+    pulso: Fraction | None = None    # latch de pulso: cuánto está abierto, sea cual sea el periodo
 
 
 def ff(nombre, tcd, tpd, ts, th, reloj, flanco="asc") -> Elemento:
@@ -242,12 +254,18 @@ def ff(nombre, tcd, tpd, ts, th, reloj, flanco="asc") -> Elemento:
     return e
 
 
-def latch(nombre, tcd, tpd, tcdq, tpdq, ts, th, reloj, nivel="alto") -> Elemento:
+def latch(nombre, tcd, tpd, tcdq, tpdq, ts, th, reloj, nivel="alto",
+          pulso=None) -> Elemento:
+    """``pulso``: si se da, el latch se abre donde se abriría (subida con «alto», bajada con
+    «bajo») y se cierra ese tiempo después, no en el otro flanco."""
     if nivel not in ("alto", "bajo"):
         raise _bad(_m("sta.e.nivel", n=_campo(nombre)))
     e = Elemento(str(nombre), "latch", _f(tcd, _q("tcd", nombre)), _f(tpd, _q("tpd", nombre)),
                  _f(ts, _q("ts", nombre)), _f(th, _q("th", nombre), True), str(reloj), nivel,
-                 _f(tcdq, _q("tcdq", nombre)), _f(tpdq, _q("tpdq", nombre)))
+                 _f(tcdq, _q("tcdq", nombre)), _f(tpdq, _q("tpdq", nombre)),
+                 None if pulso is None else _f(pulso, _q("pulso", nombre)))
+    if e.pulso == 0:
+        raise _bad(_m("sta.e.pulso_corto", n=_campo(nombre)))
     if e.tcd > e.tpd or e.tcdq > e.tpdq:
         raise _bad(_m("sta.e.tcd_tpd_latch", n=_campo(nombre)))
     return e
@@ -321,6 +339,9 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
             raise _bad(_m("sta.e.elemento_repetido", n=e.nombre))
         if e.tipo != "comb" and e.reloj not in rel:
             raise _bad(_m("sta.e.reloj_desconocido", n=e.nombre, r=_campo(e.reloj)))
+        if e.pulso is not None and e.pulso > rel[e.reloj].periodo:
+            raise _bad(_m("sta.e.pulso_largo", n=_campo(e.nombre), w=_tt(e.pulso),
+                          t=_tt(rel[e.reloj].periodo)))
         els[e.nombre] = e
     ent = tuple(map(str, entradas))
     nombres = list(rel) + list(els) + list(ent)
@@ -364,7 +385,8 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
 
 def ventana(red: RedSTA, nombre: str, escala: Fraction = Fraction(1)) -> tuple[Fraction, Fraction]:
     """(apertura, cierre) de la primera ventana del elemento secuencial (cierre ≥ apertura;
-    puede pasar del periodo de su reloj). ``escala`` multiplica las fases y los periodos."""
+    puede pasar del periodo de su reloj). ``escala`` multiplica las fases y los periodos, pero
+    no lo que dura un pulso."""
     e = red.elementos[nombre]
     r = red.relojes[e.reloj]
     T, s, b = r.periodo * escala, r.subida * escala, r.bajada * escala
@@ -372,6 +394,8 @@ def ventana(red: RedSTA, nombre: str, escala: Fraction = Fraction(1)) -> tuple[F
         t = s if e.modo == "asc" else b
         return t, t
     o, c = (s, b) if e.modo == "alto" else (b, s)
+    if e.pulso is not None:
+        return o, o + e.pulso
     return o, c if c > o else c + T
 
 
@@ -486,12 +510,13 @@ def instancias(red: RedSTA, nombre: str) -> int:
 
 def captura(red: RedSTA, i: str, m: int, j: str, escala: Fraction = Fraction(1)):
     """Qué ventana de ``j`` captura el dato lanzado por la ventana ``m`` de ``i``: la del
-    primer cierre de ``j`` estrictamente posterior a la apertura. Devuelve
+    primer cierre de ``j`` estrictamente posterior a la apertura; si ``j`` es un latch de
+    pulso, la primera que se abre estrictamente después. Devuelve
     (lanzamiento, n, k, cierre, cierre_anterior): ventana n de j desplazada k hiperperiodos."""
     oi = ventana(red, i, escala)[0] + m * periodo_de(red, i, escala)
-    cj = ventana(red, j, escala)[1]
+    oj, cj = ventana(red, j, escala)
     Tj = periodo_de(red, j, escala)
-    ell = floor((oi - cj) / Tj) + 1
+    ell = floor((oi - (cj if red.elementos[j].pulso is None else oj)) / Tj) + 1
     N = instancias(red, j)
     return oi, ell % N, ell // N, cj + ell * Tj, cj + (ell - 1) * Tj
 
@@ -522,6 +547,7 @@ class InformeSTA:
     hold_ventanas: list = field(default_factory=list)
     hiper: Fraction = Fraction(0)
     motivo: str = ""
+    pulsos_largos: tuple = ()  # latches de pulso que no caben en el periodo
 
     @property
     def cumple(self) -> bool:
@@ -530,7 +556,8 @@ class InformeSTA:
     @property
     def cumple_setup(self) -> bool:
         """Solo el lado del setup (y la convergencia de los latches), sin mirar el hold."""
-        return self.converge and all(p.holgura >= 0 for p in self.setup)
+        return (self.converge and not self.pulsos_largos
+                and all(p.holgura >= 0 for p in self.setup))
 
 
 def analizar(red: RedSTA, escala: Fraction = Fraction(1)) -> InformeSTA:
@@ -568,7 +595,9 @@ def analizar(red: RedSTA, escala: Fraction = Fraction(1)) -> InformeSTA:
             break
         Q = nuevo
     inf = InformeSTA(red.periodo * escala, converge, llegada={j: A.get((j, 0)) for j in seq},
-                     salida={j: Q[(j, 0)] for j in seq}, salidas=dict(Q), hiper=H)
+                     salida={j: Q[(j, 0)] for j in seq}, salidas=dict(Q), hiper=H,
+                     pulsos_largos=tuple(j for j in seq if els[j].pulso is not None
+                                         and els[j].pulso > periodo_de(red, j, escala)))
     if not converge:
         inf.motivo = _m("sta.no_converge")
         return inf
@@ -604,6 +633,8 @@ def analizar(red: RedSTA, escala: Fraction = Fraction(1)) -> InformeSTA:
     malos = [p for p in inf.setup if p.holgura < 0] + [p for p in inf.hold if p.holgura < 0]
     inf.motivo = _m("sta.se_cumple") if not malos else _m("sta.fallan", lista=", ".join(
         f"{p.origen}→{p.destino}" for p in malos))
+    if inf.pulsos_largos:
+        inf.motivo = _m("sta.pulso_largo", lista=", ".join(inf.pulsos_largos))
     return inf
 
 
@@ -688,6 +719,12 @@ def periodo_minimo(red: RedSTA, precision="0.001") -> tuple[Fraction, Fraction] 
 # una recta a·s + b con b ≤ 0 y a < 0 es negativa en todo s > 0. Entonces cada desigualdad
 # vale en un [x, ∞) o en ninguna parte, y la viabilidad sí es monótona (no hay máximo).
 #
+# Latches de pulso: el cierre es (apertura)·s + w, con w fijo, así que las rectas siguen siendo
+# rectas (w va al término independiente) y qué ventana captura sigue sin depender de s, porque
+# para ellos se decide con las aperturas. Se añade la recta T·s − w ≥ 0. El corolario también
+# vale: en sus rectas la pendiente es ≥ 0 (la captura se abre después de lanzar, y la ventana
+# de antes se abrió antes o a la vez).
+#
 # :func:`periodo_exacto` busca los extremos con el método de Newton sobre g: en un punto que
 # no cumple toma la recta activa (la que da el mínimo, o la de un ciclo positivo) y salta a su
 # raíz. Como esa recta acota g por encima en todo s, la raíz nunca pasa del extremo; como la
@@ -719,7 +756,8 @@ def _estructura(red: RedSTA):
         for i, (S, L) in cam[j].items():
             for m in range(instancias(red, i)):
                 _o, n, k, c, c0 = captura(red, i, m, j)
-                entra[(j, n)].append((i, m, L, S, k, c, c0))
+                w = els[j].pulso or Fraction(0)
+                entra[(j, n)].append((i, m, L, S, k, (c - w, w), (c0 - w, w)))
     return nodos, abre, entra
 
 
@@ -730,7 +768,7 @@ def _evaluar(red: RedSTA, est, s, solo_setup: bool = False):
     nodos, abre, entra = est
     H = red.hiper
     Q = {nd: (abre[nd], els[nd[0]].tpd) for nd in nodos}
-    pred: dict = dict.fromkeys(nodos)
+    rondas: list = []
     converge = False
     cambiados: list = []
     for _ in range(len(nodos) + 2):
@@ -746,44 +784,49 @@ def _evaluar(red: RedSTA, est, s, solo_setup: bool = False):
                         mejor, de = cand, ((i, m), (-k * H, L + e.tpdq))
             nuevo[nd], npred[nd] = mejor, de
         cambiados = [nd for nd in nodos if _clave(nuevo[nd], s) != _clave(Q[nd], s)]
-        Q, pred = nuevo, npred
+        Q = nuevo
+        rondas.append(npred)
         if not cambiados:
             converge = True
             break
     if not converge:
-        # ciclo de peso positivo en el grafo de predecesores
+        # Un nodo que aún crece en la última ronda debe su valor a un recorrido con tantos arcos
+        # como rondas: más que nodos, así que repite alguno. Quitar un ciclo de peso ≤ 0 daría
+        # el mismo valor o más con menos arcos, y habría salido antes: todo ciclo de ese
+        # recorrido pesa > 0. Por eso se vuelve atrás ronda a ronda y no con los últimos
+        # predecesores, que con empates pueden formar otro ciclo de peso 0.
         nd = cambiados[0]
-        for _ in range(len(nodos) + 1):
+        visto, arcos, ciclo = {nd: 0}, [], []
+        for pred in reversed(rondas):
             if pred[nd] is None:
                 break
-            nd = pred[nd][0]
-        visto, x = [], nd
-        while pred[x] is not None and x not in visto:
-            visto.append(x)
-            x = pred[x][0]
-        if pred[x] is None:
-            raise _bad(_m("sta.e.ciclo"))
-        ciclo, y = [], x
-        while True:
-            ciclo.append(pred[y][1])
-            y = pred[y][0]
-            if y == x:
+            nd, arco = pred[nd]
+            arcos.append(arco)
+            if nd in visto:
+                ciclo = arcos[visto[nd]:]
                 break
+            visto[nd] = len(arcos)
+        if not ciclo:
+            raise _bad(_m("sta.e.ciclo"))
         G = sum((p[0] for p in ciclo), Fraction(0))
         D = sum((p[1] for p in ciclo), Fraction(0))
         if not _clave((G, D), s) > _clave((Fraction(0), Fraction(0)), s):
             raise _bad(_m("sta.e.peso"))
         return False, (-G, -D)
     peor = None
+    for j in {n for n, _k in nodos if els[n].pulso is not None}:
+        linea = (periodo_de(red, j), -els[j].pulso)
+        if peor is None or _clave(linea, s) < _clave(peor, s):
+            peor = linea
     for (j, _n), lista in entra.items():
         e = els[j]
         for i, m, L, S, _k, c, c0 in lista:
             ei = els[i]
             qa, qb = Q[(i, m)]
             u = red.incertidumbre if i != j else 0
-            rectas = [(c - qa, -e.ts - qb - L - u)]
+            rectas = [(c[0] - qa, c[1] - e.ts - qb - L - u)]
             if not solo_setup:
-                rectas.append((abre[(i, m)] - c0, (min(ei.tcd, ei.tcdq) if ei.tipo == "latch"
+                rectas.append((abre[(i, m)] - c0[0], -c0[1] + (min(ei.tcd, ei.tcdq) if ei.tipo == "latch"
                                                    else ei.tcd) + S - e.th - u))
             for linea in rectas:
                 if peor is None or _clave(linea, s) < _clave(peor, s):

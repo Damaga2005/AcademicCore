@@ -24,9 +24,7 @@ Aquí no se calcula nada: todo pasa por ``contract.calcular``.
 from __future__ import annotations
 
 import html
-import importlib
 import json
-import pkgutil
 import re
 
 from PySide6.QtCore import QEvent, QObject, Qt, QThreadPool, QTimer
@@ -37,7 +35,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
-from academic_core.domain.circuits import mathlab as _ml
+from academic_core.application import math_catalog
+from academic_core.application.math_catalog import BLOQUES
 from academic_core.domain.circuits.mathlab import contrato as C
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_presentacion
@@ -45,48 +44,15 @@ from academic_core.ui.lab_view import PlotView, PlotView3D
 from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.workers import ServiceWorker
 
-#: §9: bloques 0 a 7 y los cuatro grupos de v2; cada operación en su bloque
-BLOQUES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("0 · Aritmética y álgebra", ("simplificar", "evaluar", "racional", "factorizar",
-                                  "polinomios", "resolver",
-                                  "resolver_inequidad", "igualdad", "transformar", "dimensional",
-                                  "quintica", "porcentajes", "impuestos", "cotas", "sup_inf", "grupos", "verifica_demostracion")),
-    ("1 · Funciones", ("ramas", "caracteristicas", "estudio", "soluciones", "transformacion_grafica",
-                       "triangulo")),
-    ("2 · Cálculo", ("derivar", "limite", "taylor", "integrar", "primitiva", "riemann", "impropia",
-                     "tfc", "inversa", "teorema", "aplicacion_integral", "extremos_absolutos",
-                     "a_trozos", "aproximar", "serie", "gamma", "diferenciabilidad",
-                     "compleja", "residuo", "laurent", "integral_contorno", "sustitucion_euler")),
-    ("3 · Álgebra lineal", ("algebra", "lineal", "matriz", "teorema_lineal", "espacios",
-                            "complejo")),
-    ("4 · Vectorial", ("rn", "gradiente", "multivar", "multiple", "vectorial", "vectores", "operadores",
-                       "comprobar_gradiente")),
-    ("5 · EDO y transformadas", ("edo", "laplace", "fourier", "transformada_z", "contorno",
-                                 "distribucion", "edp", "especiales", "legendre", "armonicos", "bessel",
-                                 "hilbert", "proyeccion_l2", "trayectorias", "trayectorias_ortogonales")),
-    ("6 · Probabilidad", ("probabilidad", "variable_aleatoria", "vector_aleatorio",
-                          "aproximacion_normal", "estadistica", "intervalo_confianza", "contraste",
-                          "regresion", "estimador", "proceso", "tabla_estadistica", "comunicaciones",
-                          "montecarlo", "cola_mm1", "grandes_numeros")),
-    ("7 · Numéricos", ("metodo_numerico", "numericos", "ieee754", "ieee754_operacion", "matlab", "octave")),
-    ("Discreta y códigos", ("discreta", "modular", "codigos", "informacion", "huffman", "grafo",
-                            "demuestra", "gestion_proyectos", "cpm", "pert", "evm")),
-    ("Datos e IA", ("markov", "refuerzo", "aprende", "finanzas", "ml_avanzado", "autograd", "vae", "gan", "atencion")),
-    ("Señales y detección", ("senales", "deteccion", "fasor", "polarizacion", "robotica", "cinematica", "pid", "kalman")),
-    ("Campos y física", ("campos", "fisica", "cristalografia", "bragg", "fiabilidad")),
-)
-
 #: claves de una entrada estructurada que llevan una fórmula a previsualizar
 _FORMULAS = ("expr", "f", "g", "termino", "integrando", "V", "ecuacion", "funcion", "F")
 
-RESPALDO = {"E": "E · sale en exámenes reales", "G": "G · de la guía"}
+RESPALDO = {"E": "E · sale en exámenes reales", "G": "G · de la guía", "P": "P · propuesto por la aplicación"}
 
 
 def operaciones() -> tuple[str, ...]:
     """Todas las operaciones registradas (cargar los módulos las registra)."""
-    for m in pkgutil.iter_modules(_ml.__path__):
-        importlib.import_module(f"{_ml.__name__}.{m.name}")
-    return C.operaciones()
+    return math_catalog.operations()
 
 
 def muestra(op: str) -> str:

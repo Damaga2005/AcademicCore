@@ -18,6 +18,10 @@ Conventions (frozen, tested):
   * A non-SOLVED derived solve degrades every entry of the requested
     matrix to UNDEFINED carrying the solver status — never a silent
     fallback, never a replaced verdict.
+  * If 1 A cannot be forced into a port (singular solve: an ideal op-amp
+    input takes no current), the same condition is solved with 1 V across it
+    and the port current is read back; ratios are formed with that current.
+    Only for y, g and ABCD: z and h are defined by an imposed port current.
   * Ports must share no non-reference net (shared ground is fine):
     a shared net would carry the drive's return current into the
     other port's terminal, violating its open/short boundary
@@ -293,26 +297,76 @@ def _assemble(kind, circuit, port1, port2, frequency, entries, conds,
         provenance=provenance, diagnostics=tuple(diagnostics), digest=digest)
 
 
-def _open_values(circuit, drive, other, frequency, mode):
-    """Run one open-circuit drive; return (ok, res, v_drive, v_other, tag)."""
+def _drive_voltage(circuit, drive: PortDefinition, frequency, mode: NumericMode,
+                   shorted: PortDefinition | None = None):
+    """1 V across the drive port, the other open (or shorted with 0 V).
+
+    Only used when 1 A cannot be forced: an ideal op-amp input or a MOSFET
+    gate takes no current, so the current drive is singular while the voltage
+    drive is well posed. Returns (solution, tag, drive ref, short ref).
+    """
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.circuit import Circuit, Component
+
+    derived = deactivate_sources(circuit)
+    used = {c.ref.upper() for c in derived}
+    dref = _free_ref(used, "V")
+    used.add(dref)
+    volts = parse_unit("V")
+    derived.append(Component(dref, "V", Quantity(Decimal(1), volts),
+                             {"+": drive.node_a, "-": drive.node_b}, {}))
+    sref = None
+    if shorted is not None:
+        sref = _free_ref(used, "V")
+        derived.append(Component(sref, "V", Quantity(Decimal(0), volts),
+                                 {"+": shorted.node_a, "-": shorted.node_b}, {}))
+    fresh = Circuit(f"{circuit.name}+{dref}{sref or ''}")
+    for c in derived:
+        fresh.add(c)
+    tag = (f" [current drive singular: test voltage {dref}=1V across "
+           f"({drive.node_a},{drive.node_b}), other port "
+           f"{'shorted by ' + sref if sref else 'open'}]")
+    return solve_ac(fresh, frequency, mode), tag, dref, sref
+
+
+def _open_values(circuit, drive, other, frequency, mode,
+                 by_voltage=False):
+    """Run one open-circuit drive; return (ok, res, v_drive, v_other, i_drive, tag)."""
     from academic_core.domain.circuits.ac.solution import ACStatus
 
     res, tag = _drive_open(circuit, drive, frequency, mode)
-    if res.status != ACStatus.SOLVED:
-        return False, res, None, None, tag
-    return True, res, _port_voltage(res, drive), _port_voltage(res, other), tag
+    if res.status == ACStatus.SOLVED:
+        v = _port_voltage(res, drive)
+        return True, res, v, _port_voltage(res, other), _one_like(v), tag
+    if not by_voltage:
+        return False, res, None, None, None, tag
+    by_v, tag_v, dref, _s = _drive_voltage(circuit, drive, frequency, mode)
+    if by_v.status == ACStatus.SOLVED:
+        i = by_v.current_of(dref)
+        assert i is not None
+        return True, by_v, _port_voltage(by_v, drive), _port_voltage(by_v, other), -i, tag_v
+    return False, res, None, None, None, tag
 
 
-def _short_values(circuit, drive, shorted, frequency, mode):
-    """Run one short-circuit drive; return (ok, res, v_drive, i_short, tag)."""
+def _short_values(circuit, drive, shorted, frequency, mode,
+                 by_voltage=False):
+    """Run one short-circuit drive; return (ok, res, v_drive, i_short, i_drive, tag)."""
     from academic_core.domain.circuits.ac.solution import ACStatus
 
     res, tag, vref = _drive_short(circuit, drive, shorted, frequency, mode)
-    if res.status != ACStatus.SOLVED:
-        return False, res, None, None, tag
-    i_unknown = res.current_of(vref)
-    assert i_unknown is not None
-    return True, res, _port_voltage(res, drive), -i_unknown, tag
+    if res.status == ACStatus.SOLVED:
+        i_unknown = res.current_of(vref)
+        assert i_unknown is not None
+        v = _port_voltage(res, drive)
+        return True, res, v, -i_unknown, _one_like(v), tag
+    if not by_voltage:
+        return False, res, None, None, None, tag
+    by_v, tag_v, dref, sref = _drive_voltage(circuit, drive, frequency, mode, shorted)
+    if by_v.status == ACStatus.SOLVED:
+        i, i_short = by_v.current_of(dref), by_v.current_of(sref)
+        assert i is not None and i_short is not None
+        return True, by_v, _port_voltage(by_v, drive), -i_short, -i, tag_v
+    return False, res, None, None, None, tag
 
 
 def _need2(cond_a_ok, cond_b_ok, status_a, status_b, tag_a, tag_b):
@@ -331,9 +385,9 @@ def z_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
                  ) -> TwoPortParameters:
     """Open-circuit impedance matrix: drive each port with 1 A in turn."""
     _check_ports(circuit, port1, port2)
-    ok_a, res_a, v1a, v2a, tag_a = _open_values(
+    ok_a, res_a, v1a, v2a, i1a, tag_a = _open_values(
         circuit, port1, port2, frequency, mode)
-    ok_b, res_b, v2b, v1b, tag_b = _open_values(
+    ok_b, res_b, v2b, v1b, i2b, tag_b = _open_values(
         circuit, port2, port1, frequency, mode)
     units = _UNITS["z"]
     diags = [f"z-matrix via open-circuit drives{tag_a}{tag_b}"]
@@ -346,10 +400,10 @@ def z_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
                          diags + bad)
     # I1 = I2 = 1 A by construction; z11 = V1A, z21 = V2A, ...
     entries = (
-        _ratio(v1a, _one_like(v1a), units[0][0], "z11 = V1/I1, port2 open"),
-        _ratio(v1b, _one_like(v1b), units[0][1], "z12 = V1/I2, port1 open"),
-        _ratio(v2a, _one_like(v2a), units[1][0], "z21 = V2/I1, port2 open"),
-        _ratio(v2b, _one_like(v2b), units[1][1], "z22 = V2/I2, port1 open"),
+        _ratio(v1a, i1a, units[0][0], "z11 = V1/I1, port2 open"),
+        _ratio(v1b, i2b, units[0][1], "z12 = V1/I2, port1 open"),
+        _ratio(v2a, i1a, units[1][0], "z21 = V2/I1, port2 open"),
+        _ratio(v2b, i2b, units[1][1], "z22 = V2/I2, port1 open"),
     )
     return _assemble("z", circuit, port1, port2, frequency, entries,
                      ("port2-open drive port1", "port1-open drive port2"),
@@ -361,10 +415,10 @@ def y_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
                  ) -> TwoPortParameters:
     """Short-circuit admittance matrix: drive each port with 1 A in turn."""
     _check_ports(circuit, port1, port2)
-    ok_c, res_c, v1c, i2c, tag_c = _short_values(
-        circuit, port1, port2, frequency, mode)
-    ok_d, res_d, v2d, i1d, tag_d = _short_values(
-        circuit, port2, port1, frequency, mode)
+    ok_c, res_c, v1c, i2c, i1c, tag_c = _short_values(
+        circuit, port1, port2, frequency, mode, True)
+    ok_d, res_d, v2d, i1d, i2d, tag_d = _short_values(
+        circuit, port2, port1, frequency, mode, True)
     units = _UNITS["y"]
     diags = [f"y-matrix via short-circuit drives{tag_c}{tag_d}"]
     good, bad = _need2(ok_c, ok_d, res_c.status.value, res_d.status.value,
@@ -377,10 +431,10 @@ def y_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
                          diags + bad)
     # I1 = 1 A in cond C, I2 = 1 A in cond D by construction.
     entries = (
-        _ratio(_one_like(v1c), v1c, units[0][0], "y11 = I1/V1, port2 shorted"),
+        _ratio(i1c, v1c, units[0][0], "y11 = I1/V1, port2 shorted"),
         _ratio(i1d, v2d, units[0][1], "y12 = I1/V2, port1 shorted"),
         _ratio(i2c, v1c, units[1][0], "y21 = I2/V1, port2 shorted"),
-        _ratio(_one_like(v2d), v2d, units[1][1], "y22 = I2/V2, port1 shorted"),
+        _ratio(i2d, v2d, units[1][1], "y22 = I2/V2, port1 shorted"),
     )
     return _assemble("y", circuit, port1, port2, frequency, entries,
                      ("port2-shorted drive port1",
@@ -393,9 +447,9 @@ def h_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
                  ) -> TwoPortParameters:
     """Hybrid matrix: port1-open drive port2, plus port2-shorted drive port1."""
     _check_ports(circuit, port1, port2)
-    ok_b, res_b, v2b, v1b, tag_b = _open_values(
+    ok_b, res_b, v2b, v1b, i2b, tag_b = _open_values(
         circuit, port2, port1, frequency, mode)
-    ok_c, res_c, v1c, i2c, tag_c = _short_values(
+    ok_c, res_c, v1c, i2c, i1c, tag_c = _short_values(
         circuit, port1, port2, frequency, mode)
     units = _UNITS["h"]
     diags = [f"h-matrix via mixed drives{tag_b}{tag_c}"]
@@ -409,10 +463,10 @@ def h_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
                          diags + bad)
     # Cond B: I1 = 0, I2 = 1 A. Cond C: I1 = 1 A, V2 = 0.
     entries = (
-        _ratio(v1c, _one_like(v1c), units[0][0], "h11 = V1/I1, port2 shorted"),
+        _ratio(v1c, i1c, units[0][0], "h11 = V1/I1, port2 shorted"),
         _ratio(v1b, v2b, units[0][1], "h12 = V1/V2, port1 open"),
-        _ratio(i2c, _one_like(i2c), units[1][0], "h21 = I2/I1, port2 shorted"),
-        _ratio(_one_like(v2b), v2b, units[1][1], "h22 = I2/V2, port1 open"),
+        _ratio(i2c, i1c, units[1][0], "h21 = I2/I1, port2 shorted"),
+        _ratio(i2b, v2b, units[1][1], "h22 = I2/V2, port1 open"),
     )
     return _assemble("h", circuit, port1, port2, frequency, entries,
                      ("port1-open drive port2",
@@ -426,10 +480,10 @@ def g_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
     """Inverse-hybrid matrix: port2-open drive port1, plus port1-shorted
     drive port2."""
     _check_ports(circuit, port1, port2)
-    ok_a, res_a, v1a, v2a, tag_a = _open_values(
-        circuit, port1, port2, frequency, mode)
-    ok_d, res_d, v2d, i1d, tag_d = _short_values(
-        circuit, port2, port1, frequency, mode)
+    ok_a, res_a, v1a, v2a, i1a, tag_a = _open_values(
+        circuit, port1, port2, frequency, mode, True)
+    ok_d, res_d, v2d, i1d, i2d, tag_d = _short_values(
+        circuit, port2, port1, frequency, mode, True)
     units = _UNITS["g"]
     diags = [f"g-matrix via mixed drives{tag_a}{tag_d}"]
     good, bad = _need2(ok_a, ok_d, res_a.status.value, res_d.status.value,
@@ -442,10 +496,10 @@ def g_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
                          diags + bad)
     # Cond A: I1 = 1 A, I2 = 0. Cond D: I2 = 1 A, V1 = 0.
     entries = (
-        _ratio(_one_like(v1a), v1a, units[0][0], "g11 = I1/V1, port2 open"),
-        _ratio(i1d, _one_like(i1d), units[0][1], "g12 = I1/I2, port1 shorted"),
+        _ratio(i1a, v1a, units[0][0], "g11 = I1/V1, port2 open"),
+        _ratio(i1d, i2d, units[0][1], "g12 = I1/I2, port1 shorted"),
         _ratio(v2a, v1a, units[1][0], "g21 = V2/V1, port2 open"),
-        _ratio(v2d, _one_like(v2d), units[1][1], "g22 = V2/I2, port1 shorted"),
+        _ratio(v2d, i2d, units[1][1], "g22 = V2/I2, port1 shorted"),
     )
     return _assemble("g", circuit, port1, port2, frequency, entries,
                      ("port2-open drive port1",
@@ -460,10 +514,10 @@ def abcd_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
     I1 = C·V2 - D·I2, where I1/I2 both ENTER their ports. Uses the
     port2-open drive (A, C) and the port2-shorted drive (B, D)."""
     _check_ports(circuit, port1, port2)
-    ok_a, res_a, v1a, v2a, tag_a = _open_values(
-        circuit, port1, port2, frequency, mode)
-    ok_c, res_c, v1c, i2c, tag_c = _short_values(
-        circuit, port1, port2, frequency, mode)
+    ok_a, res_a, v1a, v2a, i1a, tag_a = _open_values(
+        circuit, port1, port2, frequency, mode, True)
+    ok_c, res_c, v1c, i2c, i1c, tag_c = _short_values(
+        circuit, port1, port2, frequency, mode, True)
     units = _UNITS["abcd"]
     diags = [f"abcd-matrix via open+short drives{tag_a}{tag_c}"]
     good, bad = _need2(ok_a, ok_c, res_a.status.value, res_c.status.value,
@@ -481,8 +535,8 @@ def abcd_parameters(circuit, port1: PortDefinition, port2: PortDefinition,
     entries = (
         _ratio(v1a, v2a, units[0][0], "A = V1/V2, port2 open"),
         _ratio(_neg(v1c), i2c, units[0][1], "B = -V1/I2, port2 shorted"),
-        _ratio(_one_like(v2a), v2a, units[1][0], "C = I1/V2, port2 open"),
-        _ratio(_neg(_one_like(i2c)), i2c, units[1][1],
+        _ratio(i1a, v2a, units[1][0], "C = I1/V2, port2 open"),
+        _ratio(_neg(i1c), i2c, units[1][1],
                "D = -I1/I2, port2 shorted"),
     )
     return _assemble("abcd", circuit, port1, port2, frequency, entries,

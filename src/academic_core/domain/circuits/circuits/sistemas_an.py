@@ -34,7 +34,7 @@ registra(Calculadora(
     (("Kd", "V/rad"), ("Ko", "rad/s/V"), ("tau", "s"), ("N", "1"), ("theta_max", "rad")),
     ("Kv", "wn", "fn", "zeta", "hold", "sobreimpulso", "t_establecimiento"),
     "K_v = K_dK_o; F = 1/(1+sτ): ω_n = √(K_v/(Nτ)), ζ = ½·√(N/(K_vτ)); hold = K_vθ_max; M_p = e^{−πζ/√(1−ζ²)}",
-    "detector sinusoidal (θ_max = π/2) y lazo lineal para señales pequeñas; sin retardos adicionales",
+    "detector triangular (lineal hasta θ_max) o senoidal, y lazo lineal para señales pequeñas; sin retardos adicionales",
     "integración RK4 del lazo (lineal y con detector sen θ_e): sobreimpulso medido y frontera del rango de enganche", "AN"))
 
 
@@ -127,7 +127,7 @@ def calc_pll(kd: str, ko: str, tau: str, n: str = "1", theta_max: str = "1.57079
     else:
         det = "sin simulación (simula=False): fórmulas directas"
     return _res(calc, "ω_n = √(K_v/(Nτ)); ζ = ½√(N/(K_vτ))", out, f"Kd={kd}, Ko={ko}, τ={tau}, N={n}", tr, ok, det, "rad/s",
-                hipotesis=("lazo lineal para señales pequeñas", "detector sinusoidal"))
+                hipotesis=("lazo lineal para señales pequeñas", f"detector {det_}"))
 
 
 # ---------------------------------------------------------------------------
@@ -325,7 +325,7 @@ def calc_inl_dnl(tipo: str, tabla: list, ajuste: str = "extremos", n_bits: str |
                else all(vals[c + 1] >= vals[c] for c in range(n - 1)),
                "codigos_perdidos": perdidos, "no_monotonos": no_monotono}
         tr.anade("lsb", f"recta de {aj}", despues=f"LSB = {lsb}", motivo="la pendiente de la recta define el LSB real")
-        tr.anade("errores", "DNL_k, INL_k", despues=f"DNL_max = {out['DNL_max']}, INL_max = {out['INL_max']}, perdidos = {perdidos}",
+        tr.anade("errores", "DNL_k, INL_k", despues=f"DNL_max = {out['DNL_max']}, INL_max = {out['INL_max']}, perdidos = {perdidos or 'ninguno'}",
                  motivo="DNL < −1 en un DAC indica no monotonicidad; en un ADC, DNL = −1 es un código perdido")
     ok, det = True, ""
     with con_precision():

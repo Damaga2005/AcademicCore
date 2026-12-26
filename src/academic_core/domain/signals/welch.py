@@ -115,11 +115,10 @@ def estimate_psd_welch(
     # Convert to dB/Hz (relative to 1 V^2/Hz)
     psd_db = [10.0 * math.log10(max(1e-18, p)) for p in psd_v2]
 
-    # Numerical integration using trapezoidal rule to verify Parseval's power
+    # Parseval: every bin counts whole. The DC and Nyquist bins are not doubled
+    # above, so halving them here (trapezoidal rule) lost up to a third of a DC level.
     df = fm / float(n_fft)
-    integrated_power = 0.5 * (psd_v2[0] + psd_v2[-1]) * df
-    for i in range(1, len(psd_v2) - 1):
-        integrated_power += psd_v2[i] * df
+    integrated_power = sum(psd_v2) * df
 
     # Empirical time domain power
     time_power = sum(abs(v) ** 2 for v in vals) / float(N_total)

@@ -66,7 +66,7 @@ def test_ones_estacionaries_tubs_armonics():
         },
     })
     assert res.ok
-    assert res.sello.verdict == "solo_numerico"
+    assert res.sello.verdict == "verificado"
     # f1 = v / (4L) = 340 / 4 = 85 Hz
     assert math.isclose(res.valores["frecuencia_fundamental_hz"], 85.0, rel_tol=1e-4)
     assert math.isclose(res.valores["longitud_onda_armonico_m"], 4.0, rel_tol=1e-4)

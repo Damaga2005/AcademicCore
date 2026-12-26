@@ -143,7 +143,9 @@ def antena(e, v):
 
 def rendija(e, v):
     lam, a = float(e["longitud_onda_m"]), float(e["ancho_rendija_a_m"])
-    ok = cerca(v["angulo_primer_minimo_rad"] * a, lam)
+    seno = lam / a  # a·sen(θ) = λ, sin aproximar el ángulo
+    ok = (cerca(math.sin(v["angulo_primer_minimo_rad"]) * a, lam)
+          and cerca(v["ancho_lineal_central_m"], 2 * float(e["distancia_pantalla_D_m"]) * seno / math.sqrt(1 - seno * seno)))
     if "intensidad_eval_W_m2" in v:
         th = math.radians(float(e["angulo_eval_deg"]))
         k = 2 * PI / lam * math.sin(th)

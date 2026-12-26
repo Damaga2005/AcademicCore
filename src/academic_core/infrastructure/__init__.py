@@ -19,7 +19,7 @@ from academic_core.infrastructure.resources import FtsResourceIndexer, SqliteRes
 from academic_core.infrastructure.academic_store import (
     CourseMaterialRepository, EvaluationRepository, LegacyRepository,
     MasteryRepository, PersonalRepository,
-    QBankRepository, SearchHistoryRepository, SeriesRepository,
+    QBankRepository, SchoolCalendarRepository, SearchHistoryRepository, SeriesRepository,
     StudySpaceRepository, TutorRepository,
 )
 from academic_core.infrastructure.llm import (
@@ -47,7 +47,7 @@ __all__ = ["Database", "AcademicRepository", "GradebookRepository",
            "BlobNotFound", "CorruptBlob", "FileBlobStore", "TooLarge",
            "FtsResourceIndexer", "SqliteResourceRecords",
            "CourseMaterialRepository", "EvaluationRepository", "LegacyRepository",
-           "PersonalRepository", "QBankRepository", "SearchHistoryRepository", "SeriesRepository",
+           "PersonalRepository", "QBankRepository", "SchoolCalendarRepository", "SearchHistoryRepository", "SeriesRepository",
            "StudySpaceRepository", "MasteryRepository", "SyncLogRepository", "FileTransport", "SyncRejected",
            "CloudTransport", "MemoryCloudTransport", "OneDriveFolderTransport",
            "CloudError", "CloudOffline", "CloudAuthError", "CloudConflict",

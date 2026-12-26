@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics.contraste import contraste
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -82,8 +83,10 @@ def calculadora_snell_reflexio_total(entrada: dict[str, Any], traza: Trace) -> d
     if entrada.get("angulo_vertice_prisma_deg") is not None and not reflexion_total:
         A_deg = num(entrada, "angulo_vertice_prisma_deg")
         A_rad = math.radians(A_deg)
-        # Desviación mínima en prisma simétrico: sin((delta_min + A)/2) = n * sin(A/2)
-        sin_min = (max(n1, n2) / min(n1, n2)) * math.sin(0.5 * A_rad)  # el prisma es el medio denso
+        # Desviación mínima en prisma simétrico: sin((delta_min + A)/2) = n * sin(A/2),
+        # con n el del prisma respecto a lo que lo rodea. El prisma es el medio de mayor índice:
+        # el rayo puede llegar a él desde fuera (n1 < n2) o a su cara de salida desde dentro (n1 > n2).
+        sin_min = (max(n1, n2) / min(n1, n2)) * math.sin(0.5 * A_rad)
         if sin_min <= 1.0:
             delta_min_rad = 2.0 * math.asin(sin_min) - A_rad
             desviacion_prisma_deg = math.degrees(delta_min_rad)
@@ -238,11 +241,12 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
         s_prima = n2 / inv_n2_s_prime
         aumento_lateral_m = (n1 * s_prima) / (n2 * s)
 
-        # segundo camino: invariante de Abbe n (1/R - 1/s) igual a ambos lados
-        abbe_1 = n1 * (1.0 / R - 1.0 / s)
-        abbe_2 = n2 * (1.0 / R - 1.0 / s_prima)
-        ok = abs(abbe_1 - abbe_2) <= 1e-9 * (n2 / abs(R) + n2 / abs(s_prima))
-        sello = Seal(VERIFIED if ok else DISCREPANT, "dioptre.esferic", f"s'={s_prima:.3f} m")
+        # un rayo de verdad, con la ley de Snell exacta, que entra muy cerca del eje: dónde lo vuelve a cortar
+        h = 1e-5 * min(abs(R), abs(s)) * min(1.0, n2 / n1)
+        flecha = h * h / (R * (1.0 + math.sqrt(1.0 - (h / R) ** 2)))
+        normal, sube = math.asin(h / R), math.atan(h / (flecha - s))
+        sale = math.asin(max(-1.0, min(1.0, n1 / n2 * math.sin(sube + normal)))) - normal
+        sello = contraste("dioptre.esferic", f"s'={s_prima:.3f} m", (n2 / s_prima, -n2 * math.tan(sale) / h, max(n1, n2) * (1.0 / abs(R) + 1.0 / abs(s))), rel=1e-5)
         return {
             "valores": {
                 "posicion_imagen_s_prima_m": s_prima,
@@ -319,8 +323,8 @@ def calculadora_optica_matricial_abcd(entrada: dict[str, Any], traza: Trace) -> 
     # Parámetros del sistema equivalente
     if C != 0 and abs(C) > 1e-12 * max(1.0, abs(A), abs(D)):
         f_efectiva = -1.0 / C
-        focal_posterior_BFL = -A / C   # del plano de salida al foco imagen
-        focal_frontal_FFL = -D / C     # del foco objeto al plano de entrada
+        focal_posterior_BFL = -A / C
+        focal_frontal_FFL = -D / C
     else:
         f_efectiva = float("inf")
         focal_posterior_BFL = float("inf")

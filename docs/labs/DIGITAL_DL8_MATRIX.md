@@ -126,6 +126,50 @@ vacío).
 | DL8-25 | Plantillas (detector de secuencia, semáforo, ascensor, expendedora) | `seq/plantillas.py` (9: detector de secuencia Moore/Mealy con o sin solapamiento, flanco, antirrebote, divisor, semáforo, ascensor, expendedora, protocolo) | semáforo, ascensor, expendedora y protocolo son modelos didácticos con enunciado propio (docstring) | `test_detector_de_secuencia_contra_subcadenas` (150 patrones × 4 variantes), `test_plantillas_validas_y_texto_ida_y_vuelta`; oficial Q09B-P3B | búsqueda de subcadenas | hecho (las de enunciado propio solo se prueban como bien formadas, no contra una especificación independiente) |
 | DL8-26 | Validación oficial (regla 11) | `tests/test_dl8_validacion_oficial.py`, filas `DL-8` de `DIGITAL_VALIDACION_OFICIAL.md` | entradas = nuestra transcripción de las figuras | 114 casos (2026-12-03) | respuestas de la solución oficial; las de Kuphaldt, contra el extracto archivado (`test_kuphaldt_citas_en_el_archivo`); las de Georgia Tech, contra el PDF del curso (no archivado: sin licencia abierta; SHA-256 en el catálogo) | 113 coinciden, 1 discrepa (HH2E-5-57C-HOLD, desliz de la solución), 0 sin soporte; excluidos con motivo en su §4. 2026-12-04: + 4 de síntesis de FSM de Harris & Harris (3.23, 3.25, 3.27, 3.29): 3 coinciden y 1 discrepa (HH2E-3-29: la ecuación impresa de S'1 contradice la tabla de la propia solución); HH2E-3-23 es el primer caso con indiferentes (código no usado) y respuesta mínima impresa. Recuento total al día en `DIGITAL_VALIDACION_OFICIAL.md` §2 |
 
+## 2 bis. Latches y préstamo de tiempo: respuestas publicadas (2026-12-23)
+
+N. Weste y D. Harris, *CMOS VLSI Design*, 4.ª ed., cap. 10. Respuestas:
+<https://pages.hmc.edu/harris/cmosvlsi/4e/solutions4eodd.pdf> (soluciones impares, SHA-256
+`709b026f3c8923bc1c0e5a34cf4b3576511922233a880491559185ac4fa0a93e`). Figuras 10.54 y 10.55:
+<https://pages.hmc.edu/harris/cmosvlsi/4e/figures/cmos10.ppt>. Los enunciados están en el libro.
+Prueba: `tests/test_logic_phases.py`, por `application.logic_phases` (entrada pública sobre
+`seq.sta`). Comparación exacta, sin tolerancia: son sumas de enteros. Es transcripción nuestra
+de las figuras y de la tabla 10.5. Como pide el enunciado de 10.9 y 10.11, los retardos de los
+latches van dentro de la lógica (0 en el circuito). Este recuento va aparte del de
+`DIGITAL_VALIDACION_OFICIAL.md`.
+
+| Caso | Pregunta | Oficial | Motor | Resultado |
+|---|---|---|---|---|
+| `WH4-10.5b` | lo más que se puede tomar prestado, dos fases al 50 %, 500 ps | 225 ps | 225 ps | coincide |
+| `WH4-10.9a-1200` | 550, 580, 450, 200; quién toma prestado | nadie | nadie | coincide |
+| `WH4-10.9a-1000` | lo mismo a 1000 ps | 50 L1, 130 L2, 80 L3 | igual | coincide |
+| `WH4-10.9a-800` | lo mismo a 800 ps | 150 L1, 330 L2; L3 no llega | igual | coincide |
+| `WH4-10.9b-1200` | 300, 600, 400, 550 | nadie | nadie | coincide |
+| `WH4-10.9b-1000` | lo mismo a 1000 ps | 100 L2, 50 L4 | igual | coincide |
+| `WH4-10.9b-800` | lo mismo a 800 ps | 200 L2, 200 L3, 350 L4, 250 L1; L2 no llega | igual | coincide |
+| `WH4-10.11a` | periodo mínimo con 100 ps de desfase; 300, 400, 200, 350 | 700 ps | 700 ps | coincide |
+| `WH4-10.11b` | lo mismo; 300, 400, 400, 550 | 825 ps | 825 ps | coincide |
+| `WH4-10.11c` | lo mismo; 300, 900, 200, 350 | 1200 ps | 1200 ps | coincide |
+| `WH4-10.1a` | lo más que puede tardar la lógica con biestables, 500 ps | 385 ps | 385 ps | coincide |
+| `WH4-10.1c` | lo mismo con latches de pulso de 80 ps | 460 ps | 460 ps | coincide |
+| `WH4-10.3a` | lo menos que tiene que tardar la lógica, biestables | 0 | 0 | coincide |
+| `WH4-10.3b` | lo mismo, dos fases al 50 % | 0 | 0 | coincide |
+| `WH4-10.3d` | lo mismo, latches de pulso de 80 ps | 75 ps | 75 ps | coincide |
+| `WH4-10.5d` | lo más que se puede tomar prestado, pulso de 80 ps | 55 ps | 55 ps | coincide |
+
+En alcance 19: 16 coinciden, 0 discrepan, 0 sin soporte, 3 parciales.
+
+- **Parciales, no cuentan como resueltas:** `WH4-10.1b`, `10.3c` y `10.5c`. Para que el motor dé
+  la respuesta, la prueba tendría que elegir cómo se reparte la lógica o calcular cuándo baja
+  cada fase.
+- **Fuera:** 10.5a es de biestables, que no toman prestado. 10.7 es una demostración, y del 10.13
+  al 10.25 son de otros temas (dominó, simulación de transistores, metaestabilidad).
+
+Esto valida esos 16 casos, no el análisis en general. Aparte, 1200 circuitos al azar, 600 de ellos
+con latches de pulso, coinciden con una cuenta ciclo a ciclo escrita en la prueba. Esa prueba
+encontró un fallo de `periodo_exacto`: con un lazo justo y otro demasiado lento a la vez podía
+acabar en «error interno». Corregido.
+
 ## 3. Mutaciones
 
 Script en el scratchpad de la sesión (no versionado): cada mutante se aplica a una copia del
@@ -318,9 +362,9 @@ Tras las dos pruebas: 24 de 25 detectados, y el que queda es equivalente.
   simulaciones, una muestra; el argumento de que vale siempre es el comentario de `sta`); y la cota es conservadora (los caminos falsos cuentan). La
   incertidumbre está en el dominio (`crear_red`) y, desde la cuarta tanda, también en el
   texto de la pestaña (`incertidumbre U`) y en el lienzo (campo «Lienzo: incertidumbre de
-  reloj»). Sin caso oficial de latches ni de las E/S externas de `sta`: el único problema
+  reloj»). Sin caso oficial de las E/S externas de `sta`; de latches, los de § 2 bis (hasta el 2026-12-23, ninguno: el único problema
   resuelto de latches encontrado con enunciado (Berkeley EE251B, 2024) pide inicio de
-  sesión, y las soluciones de Weste y Harris (7.5–7.19) no traen el enunciado; WUSTL valida
+  sesión, y las soluciones de Weste y Harris (7.5–7.19) no traen el enunciado); WUSTL valida
   el desfase, el requisito de una entrada y el cambio de una salida en `temporizacion` (un
   reloj), no en `sta`.
 - `distinguir`: desde 2026-12-04 cada respuesta lleva un **certificado** que se comprueba

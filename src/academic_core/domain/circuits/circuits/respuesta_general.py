@@ -201,7 +201,7 @@ def calc_excitacion_general(num, den, excitacion, tiempos):
         calc.id, "y(t) = Σ c·y_g(t−t₀)·u(t−t₀)",
         {"y": y, "estable": estable, "descomposicion": [(b[0], b[1], b[2], b[3]) for b in base],
          "desviacion_convolucion": desv},
-        tr, Sello(veredicto, "convolución numérica h*x (Gauss–Legendre compuesto)", det),
+        tr, Sello(veredicto, "convolución numérica de h con x (Gauss–Legendre compuesto)", det),
         f"H = {N}/{Dn}", (), calc.validez)
 
 
@@ -372,7 +372,7 @@ def calc_fourier_filtro(forma: str, amplitud, periodo, num, den,
     veredicto = (VERIFICADO if (ok is True and p_ok) else DIFIERE if ok is False or not p_ok
                  else FUERA_DE_RANGO)
     return Resultado(
-        calc.id, "y(t) = Σ |H(jkω₀)|·c_k·cos|sen(kω₀t + ∠H)",
+        calc.id, "y(t) = Σ |H(jkω₀)|·c_k·cos(kω₀t + ∠H), o seno",
         {"armonicos": armon, "K": K, "potencia_total": p_total, "dc_in": dc, "dc_out": dc_out,
          "salida": salida, "entrada": entrada, "w0": w0, "parseval_ok": p_ok},
         tr, Sello(veredicto, "simulación ZOH exacta del espacio de estados + Parseval",

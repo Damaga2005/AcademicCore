@@ -9,6 +9,7 @@ a una etiqueta informativa (la vista 2D sigue siendo la principal).
 
 from __future__ import annotations
 
+from academic_core.ui import theme
 import math
 import struct
 from functools import lru_cache

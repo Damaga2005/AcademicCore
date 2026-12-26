@@ -1,5 +1,7 @@
 # Laboratorio de Física para la Ingeniería — Especificación de diseño (PHYSICS_LAB)
 
+> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-23), punto UI-9:** enunciado y datos, jugar con los datos, datos medidos y ejercicios. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); el estado general, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). Que haya pantalla no certifica nada de este laboratorio.
+
 > Auditoría integral de trazabilidad (seis dimensiones, 36 áreas): [PHYSICS_TRACEABILITY_AUDIT.md](PHYSICS_TRACEABILITY_AUDIT.md).  
 > Inventario consolidado de funcionalidades y evidencias pendientes: [PHYSICS_PENDING_GAPS.md](PHYSICS_PENDING_GAPS.md). Informe documental; no sustituye la especificación ni la matriz de huecos.
 

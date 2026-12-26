@@ -326,19 +326,23 @@ def _ps_exacto(config, gm, rpi, rc, re, rs, rl, rb):
 
 def calc_bjt_configuraciones(config: str, gm: str, beta: str, rc: str = "inf", re: str = "inf",
                              rs: str = "0 ohm", rl: str = "inf", rb: str = "inf"):
-    """Parámetros de pequeña señal de la etapa; ``re``/``rc``/``rl`` pueden ser ``inf`` (abiertos)."""
+    """Parámetros de pequeña señal de la etapa; ``rc``/``rl``/``rb`` pueden ser ``inf`` (abiertos).
+
+    En emisor común ``re`` es la parte **sin desacoplar**: si no se da, el emisor va a masa en alterna."""
     calc = CALC["CI-CALC-bjt-configuraciones"]
     cfg = config.strip().lower()
     if cfg not in ("ec", "cc", "bc"):
         raise EntradaInvalida("config: ec, cc o bc")
     from academic_core.domain.circuits.circuits.etapas import _carga
-    Gm, B = _num(gm, "gm"), _num(beta, "beta")
+    Gm, B = _q(gm, "S", "gm"), _num(beta, "beta")
     RC, RE, RL, RB = _carga(rc, "RC"), _carga(re, "RE"), _carga(rl, "RL"), _carga(rb, "RB")
     Rs = _q(rs, "ohm", "Rs")
     if Gm <= 0 or B <= 0 or Rs < 0:
         raise EntradaInvalida("g_m, β > 0 y R_s ≥ 0")
     if cfg == "ec" and RC is None:
         raise EntradaInvalida("el emisor común necesita R_C")
+    if cfg == "ec" and RE is None:
+        RE = Decimal(0)
     if cfg == "cc" and RE is None:
         raise EntradaInvalida("el colector común necesita R_E")
     if cfg == "bc" and (RC is None or RE is None):
@@ -349,8 +353,7 @@ def calc_bjt_configuraciones(config: str, gm: str, beta: str, rc: str = "inf", r
         rcl = _par(RC, RL) if RC is not None else RL
         rel = _par(RE, RL) if RE is not None else RL
         if cfg == "ec":
-            re_ext = RE if RE is not None else Decimal(0)
-            rin_t = rpi + (B + 1) * re_ext
+            rin_t = rpi + (B + 1) * RE
             rin = _par(rin_t, RB)
             avo = -B * (RC) / rin_t
             av = -B * rcl / rin_t
@@ -493,7 +496,7 @@ def calc_frecuencias_bjt(gm: str, beta: str, rs: str, rb: str, rc: str, re: str,
                          c1: str, c2: str, ce: str, cpi: str, cmu: str):
     """``f_L`` y ``f_H`` aproximadas y exactas del emisor común con ``C_E``."""
     calc = CALC["CI-CALC-bjt-frecuencias"]
-    Gm, B = _num(gm, "gm"), _num(beta, "beta")
+    Gm, B = _q(gm, "S", "gm"), _num(beta, "beta")
     Rs, RB, RC, RE, RL = (_q(x, "ohm", n) for x, n in ((rs, "Rs"), (rb, "RB"), (rc, "RC"), (re, "RE"), (rl, "RL")))
     C1, C2, CE, Cpi, Cmu = (_q(x, "F", n) for x, n in
                             ((c1, "C1"), (c2, "C2"), (ce, "CE"), (cpi, "Cπ"), (cmu, "Cμ")))

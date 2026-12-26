@@ -263,27 +263,21 @@ def _group_roots_with_multiplicity(roots: List[complex], tol: float = 1e-4) -> L
     # tol=1e-4: las raices multiples calculadas por Durand-Kerner se
     # dispersan ~eps^(1/m) (p. ej. ~6e-6 para multiplicidad triple); el
     # valor representativo es el centroide del grupo, mucho mas preciso
-    # que cualquier raiz individual. Agrupacion por encadenamiento.
-    entries: List[PoleZeroMultiplicityEntry] = []
-    sums: List[complex] = []
-    last_root = None
+    # que cualquier raiz individual. Se compara con todas las del grupo: dos pares
+    # conjugados con la misma parte real se intercalan al ordenarlos.
+    groups: List[List[complex]] = []
     for r in sorted(roots, key=lambda z: (round(z.real, 6), round(z.imag, 6))):
-        if entries and last_root is not None and abs(r - last_root) <= tol * max(1.0, abs(r)):
-            sums[-1] += r
-            e = entries[-1]
-            mean = sums[-1] / (e.multiplicity + 1)
-            entries[-1] = PoleZeroMultiplicityEntry(
-                value=mean, multiplicity=e.multiplicity + 1,
-                magnitude=abs(mean), angle_deg=math.degrees(cmath.phase(mean)) if abs(mean) > 0 else 0.0,
-            )
-        else:
-            sums.append(r)
-            entries.append(PoleZeroMultiplicityEntry(
-                value=r, multiplicity=1, magnitude=abs(r),
-                angle_deg=math.degrees(cmath.phase(r)) if abs(r) > 0 else 0.0,
-            ))
-        last_root = r
-    return entries
+        near = [g for g in groups if any(abs(r - q) <= tol * max(1.0, abs(r)) for q in g)]
+        merged = [r, *(q for g in near for q in g)]
+        groups = [g for g in groups if not any(g is n for n in near)] + [merged]
+    entries: List[PoleZeroMultiplicityEntry] = []
+    for g in groups:
+        mean = sum(g) / len(g)
+        entries.append(PoleZeroMultiplicityEntry(
+            value=mean, multiplicity=len(g), magnitude=abs(mean),
+            angle_deg=math.degrees(cmath.phase(mean)) if abs(mean) > 0 else 0.0,
+        ))
+    return sorted(entries, key=lambda e: (round(e.value.real, 6), round(e.value.imag, 6)))
 
 
 def _mag2_cos_polynomial(coeffs: Sequence[complex]) -> List[float]:
@@ -1770,7 +1764,7 @@ class FourierSeriesAnalyzer:
 class ResidueZResult:
     """Partial fraction expansion of H(z) = B(z) / A(z).
 
-    H(z) = sum_{k} r_k / (1 - p_k * z^-1) + sum_{j} direct_terms[j] * z^-j.
+    H(z) = sum_{k} r_k / (1 - p_k * z^-1)^m_k + sum_{j} direct_terms[j] * z^-j, con m_k = 1, 2, … si p_k se repite.
     """
 
     residues: List[complex]
@@ -1817,35 +1811,16 @@ def residuez(
     while len(rem_b) < n_poles:
         rem_b.append(complex(0.0, 0.0))
 
-    residues: List[complex] = []
-    for i, p_i in enumerate(poles):
-        if abs(p_i) < 1e-12:
-            residues.append(complex(0.0, 0.0))
-            continue
+    # Los polos repetidos dan (1 - p z^-1)^-1, ^-2, ...: uno por orden, como scipy.signal.residuez.
+    from academic_core.domain.signals.system_analysis import residues_at
 
-        num_at_p = complex(0.0, 0.0)
-        p_inv = 1.0 / p_i
-        for k_idx, bk in enumerate(rem_b):
-            num_at_p += bk * (p_inv ** k_idx)
-
-        denom_at_p = complex(1.0, 0.0)
-        for j, p_j in enumerate(poles):
-            if i != j:
-                denom_at_p *= (1.0 - p_j * p_inv)
-
-        if abs(denom_at_p) > 1e-15:
-            r_i = num_at_p / denom_at_p
-        else:
-            # Handle pole multiplicity/clustering via tiny perturbation
-            p_pert = p_i * (1.0 + 1e-6)
-            p_pert_inv = 1.0 / p_pert
-            num_pert = sum(bk * (p_pert_inv ** k_idx) for k_idx, bk in enumerate(rem_b))
-            denom_pert = complex(1.0, 0.0)
-            for j, p_j in enumerate(poles):
-                if i != j:
-                    denom_pert *= (1.0 - p_j * p_pert_inv)
-            r_i = num_pert / denom_pert if abs(denom_pert) > 1e-15 else complex(0.0, 0.0)
-        residues.append(r_i)
+    groups = [(e.value, e.multiplicity) for e in _group_roots_with_multiplicity(poles) if abs(e.value) >= 1e-12]
+    poles, residues, orders = [], [], []
+    for i, (p_i, times) in enumerate(groups):
+        found = residues_at(rem_b, groups, i)
+        poles += [p_i] * times
+        residues += found
+        orders += range(1, times + 1)
 
     formula_parts: List[str] = []
 
@@ -1866,9 +1841,10 @@ def residuez(
             continue
         if abs(r) < 1e-6:
             continue
+        growth = "" if orders[i] == 1 else "(n + 1) * " if orders[i] == 2 else f"C(n + {orders[i] - 1}, {orders[i] - 1}) * "
         conj_idx = None
         for j in range(i + 1, len(poles)):
-            if j not in visited and abs(poles[j] - p.conjugate()) < 1e-5 and abs(residues[j] - r.conjugate()) < 1e-5:
+            if j not in visited and orders[j] == orders[i] and abs(poles[j] - p.conjugate()) < 1e-5 and abs(residues[j] - r.conjugate()) < 1e-5:
                 conj_idx = j
                 break
 
@@ -1881,7 +1857,7 @@ def residuez(
             phi = cmath.phase(r)
             phi_str = f" + {phi:.4f}" if phi >= 0 else f" - {abs(phi):.4f}"
             _add_term(
-                f"{A_r:.4f} * ({r_pole:.4f})^n * cos({theta:.4f} * n{phi_str}) * u[n]",
+                f"{A_r:.4f} * {growth}({r_pole:.4f})^n * cos({theta:.4f} * n{phi_str}) * u[n]",
                 is_negative=False,
             )
         else:
@@ -1890,12 +1866,12 @@ def residuez(
                 r_val = r.real
                 p_val = p.real
                 _add_term(
-                    f"{abs(r_val):.4f} * ({p_val:.4f})^n * u[n]",
+                    f"{abs(r_val):.4f} * {growth}({p_val:.4f})^n * u[n]",
                     is_negative=(r_val < 0),
                 )
             else:
                 _add_term(
-                    f"({r.real:.4f} + {r.imag:.4f}j) * ({p.real:.4f} + {p.imag:.4f}j)^n * u[n]",
+                    f"({r.real:.4f} + {r.imag:.4f}j) * {growth}({p.real:.4f} + {p.imag:.4f}j)^n * u[n]",
                     is_negative=False,
                 )
 

@@ -447,20 +447,20 @@ def normaliza_entrada(texto: str) -> str:
             texto = texto[:m.start()] + f"factorial({texto[m.start():fin]})" + texto[fin + 1:]
     # |…| → abs(…): una barra abre si lo anterior es inicio, operador o «(»
     if "|" in texto:
-        out, pila = [], 0
+        out, pila = [], []
         for k, c in enumerate(texto):
             if c != "|":
                 out.append(c)
                 continue
             previo = "".join(out).rstrip()
-            abre = not previo or previo[-1] in "+-*/^(,=" or pila == 0
+            abre = not previo or previo[-1] in "+-*/^(,=" or not pila
             if abre:
-                out.append("abs(")
-                pila += 1
+                funcion = bool(re.search(r"(?<![A-Za-z])(ln|log|exp|sqrt|sen|sin|cos)$", previo))      # ln|x| es ln(|x|)
+                out.append("(abs(" if funcion else "abs(")
+                pila.append(funcion)
             else:
-                out.append(")")
-                pila -= 1
-        if pila != 0:
+                out.append("))" if pila.pop() else ")")
+        if pila:
             raise invalid("PARSE_ERROR", "barras de valor absoluto sin cerrar")
         texto = "".join(out)
     return texto

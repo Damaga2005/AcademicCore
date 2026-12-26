@@ -42,25 +42,26 @@ def _resolver(peticion: C.Peticion) -> C.Resultado:
         ecuacion, var = str(entrada), "x"
     trace = Trace()
     _objetivo_declarado(trace, "resolver")
-    trace.metodo(
-        "resolver.estrategia",
-        "se lleva la ecuación a una forma que uno de los casos de T-12 sepa resolver",
-        why=("una ecuación trigonométrica no se resuelve «a ojo»: se reduce a "
-             "sin/cos/tan igual a una constante, a una combinación con fase, o a un "
-             "polinomio en una de las tres, y cada caso trae su propio "
-             "procedimiento (§5.5b)"),
-        alternatives=(
-            ("resolver numéricamente y devolver las raíces halladas",
-             "encontraría soluciones, pero no daría la familia ni el porqué, y "
-             "no se podría decir si son todas (§5.1)"),
-        ),
-        before=ecuacion,
-    )
     izquierda, derecha = ecuaciones_casos.separar(ecuacion)
     expresion = expresiones_ast.Sub(mvexpr_parser.parse(izquierda), mvexpr_parser.parse(derecha))
     trigonometrica = any(isinstance(n, expresiones_ast.Call) and n.name in (
         "sin", "cos", "tan", "cot", "sec", "csc") and var in mvexpr_walk.variables(n)
         for n in _nodos_de(expresion))
+    if trigonometrica:
+        trace.metodo(
+            "resolver.estrategia",
+            "se lleva la ecuación a una forma que uno de los casos de T-12 sepa resolver",
+            why=("una ecuación trigonométrica no se resuelve «a ojo»: se reduce a "
+                 "sin/cos/tan igual a una constante, a una combinación con fase, o a un "
+                 "polinomio en una de las tres, y cada caso trae su propio "
+                 "procedimiento (§5.5b)"),
+            alternatives=(
+                ("resolver numéricamente y devolver las raíces halladas",
+                 "encontraría soluciones, pero no daría la familia ni el porqué, y "
+                 "no se podría decir si son todas (§5.1)"),
+            ),
+            before=ecuacion,
+        )
     resolucion = None
     if trigonometrica:
         try:
@@ -304,6 +305,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
     exponenciales, logarítmicas, Lambert y el resto por barrido con forma exacta
     reconocida; cada solución sustituida en la ecuación."""
     from academic_core.domain.circuits.mathlab import ecuacion_general as EG
+    from academic_core.domain.circuits.mathlab import pasos_polinomio
 
     if mvexpr_walk.variables(expresion) - {var}:
         despejada = _despeja(expresion, var, trace)
@@ -326,6 +328,7 @@ def _resolver_general(peticion, expresion, var, trace) -> C.Resultado:
         sello = V.Seal(V.VERIFIED, "diferencia de los miembros idénticamente nula", donde)
         return _finalizar(peticion, trace, [f"identidad: {donde}"], aproximado=None,
                           sello=sello)
+    pasos_polinomio.pasos(expresion, var, trace)
     r = EG.resolver(expresion, var, trace)
     texto = r.texto(var)
     exactas = all(sol.exacta is not None for sol in r.soluciones)

@@ -1,5 +1,7 @@
 # Laboratorio de Señales y Sistemas — Especificación de diseño
 
+> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-23), punto UI-10:** nueve pantallas (sistemas discretos, Fourier, convolución, muestreo y FDM, leer una DFT, escuchar, filtros, comunicaciones y muestras). Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); el estado general, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). Que haya pantalla no certifica nada de este laboratorio.
+>
 > **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Es la especificación: las cifras de pruebas y el estado de fases son los de su fecha. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 
 > Auditoría integral de trazabilidad: [SIGNALS_TRACEABILITY_AUDIT.md](SIGNALS_TRACEABILITY_AUDIT.md).  
@@ -1655,7 +1657,7 @@ El motor certificado `dsp/` trabaja en `Decimal` con topes deliberados: `MAX_FFT
 
 ### 24.3 Implementación de la vía rápida
 
-- **NumPy es opcional** (D2, decidido; se añade a `requirements.txt` como **recomendado**, nunca obligatorio). Con NumPy: `numpy.fft`, `convolve`, ventanas vectorizadas, remuestreo. **Sin NumPy**: implementación en Python puro (`cmath`, listas o `array`) de una FFT radix-2 iterativa más Bluestein para `N` arbitrario, **límite blando `N ≤ 2¹⁶`** con aviso, hilo aparte y barra de progreso. El laboratorio **sigue funcionando** sin NumPy con funcionalidad reducida declarada en pantalla.
+- **Cambiado el 2026-12-24: NumPy es dependencia del programa** (decisión del usuario); lo que sigue es la decisión anterior. **NumPy es opcional** (D2, decidido; se añade a `requirements.txt` como **recomendado**, nunca obligatorio). Con NumPy: `numpy.fft`, `convolve`, ventanas vectorizadas, remuestreo. **Sin NumPy**: implementación en Python puro (`cmath`, listas o `array`) de una FFT radix-2 iterativa más Bluestein para `N` arbitrario, **límite blando `N ≤ 2¹⁶`** con aviso, hilo aparte y barra de progreso. El laboratorio **sigue funcionando** sin NumPy con funcionalidad reducida declarada en pantalla.
 - El código del dominio **no importa NumPy directamente**: usa un pequeño **adaptador** (`signals/backend.py`) con una sola implementación activa por proceso y la misma API; las pruebas corren con las dos.
 - Operaciones por bloques (`fft` por tramos del STFT) para acotar memoria.
 

@@ -313,7 +313,7 @@ registra(Calculadora(
 
 def calc_margen_dinamico_mos(idq: str, vdsq: str, vgsq: str, vt: str, rd: str, rl: str,
                              rs1: str = "0 ohm"):
-    """Incrementos de ``i_D`` hasta tall y hasta tríode (exacto y aproximado)."""
+    """Incrementos de ``i_D`` hasta tall y hasta tríodo (exacto y aproximado)."""
     calc = CALC["CI-CALC-margen-mos"]
     Id = _q(idq, "A", "IDQ")
     Vds = _q(vdsq, "V", "VDSQ")
@@ -340,7 +340,7 @@ def calc_margen_dinamico_mos(idq: str, vdsq: str, vgsq: str, vt: str, rd: str, r
         d_triodo_aprox = (Vds - vov) / rac
         d_corte = -Id
         lim_exacto = min(Id, d_triodo_exacto)
-        limita = "corte" if Id < d_triodo_exacto else "tríode"
+        limita = "corte" if Id < d_triodo_exacto else "tríodo"
         vo_pico = lim_exacto * rdl
         tr.anade("recta-ac", "Δv_ds = −Δi_D(R_D∥R_L + R_S1)",
                  despues=f"R_ac = {rac} Ω",

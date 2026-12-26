@@ -68,15 +68,15 @@ Pruebas sin señales y sin revisión a mano: 0 (no auditadas a mano: su cumplimi
 | `test_signals_exam_practice_cases.py` | `test_es39_tdm_de_n_canales_cotas_simbolicas` | cuenta sobre la salida | 219, 220, 221 | cumple: tdm_timing simbólico; 214-216 transcriben la oficial 1/(2B) y T/N |
 | `test_signals_exam_tanda1.py` | `test_es41_final_2025_reverberator_errata_en_apartado_7` | dato calculado | 104 | cumple: 15+2/1.8 es el valor oficial corregido (errata documentada) |
 | `test_signals_exam_tanda1.py` | `test_es42_final_2025_rectificador_puerta_y_potencias` | dato calculado | 128 | cumple: half_wave_rectify, average_power, fundamental_period; puerta centrada con su Ty |
-| `test_signals_exam_tanda1.py` | `test_es45_final_2023q2_pulso_rectangular_h_y_salida` | dato calculado | 201, 209, 219 | cumple: H(f), salida, Ey y Py=0 (asymptotic_average_power) por el motor |
-| `test_signals_exam_tanda1.py` | `test_es47_final_2024q1_coeficientes_fourier_periodicas` | dato calculado | 248 | cumple: 0.2251·e^{-jπ/4} es el valor oficial |
-| `test_signals_exam_tanda1.py` | `test_es50_final_2021_06_exponencial_menos40db_y_muestreo` | dato calculado | 324 | cumple: h(t) transcrita (from_exponential_impulse); G_dB(0) y fa=-60 dB por el motor; dt=1/fs con la fs oficial elegida |
-| `test_signals_exam_tanda1.py` | `test_es51_final_2021_06_tren_alternado_coeficientes` | dato calculado | 344 | cumple: a_k por el analizador; b_k por through_impulse_response (errata ×2 documentada) |
-| `test_signals_exam_tanda1.py` | `test_es55_final_2020_01_10_tremolo_dft_pico` | cuenta sobre la salida | 454 | cumple: z(t) del motor desde el enunciado; Ty por fundamental_period; pico por positive_frequency_peak |
-| `test_signals_exam_tanda1.py` | `test_es56_final_2020_01_10_pulsos_ortogonales_discreto` | búsqueda | 475 | cumple: reflect + periodize + DFT; R(0) por value_at |
-| `test_signals_exam_tanda1.py` | `test_es58_final_2023q1_pulso_bifasico_autocorrelacion` | cuenta sobre la salida | 508, 513 | excluido: solución oficial ilegible: los esperados salen de la definición |
-| `test_signals_exam_tanda1.py` | `test_es59_final_2023q1_dft_p5_delta_desconocidas` | dato calculado | 538, 539, 541, 542, 543, 545 | cumple: valores oficiales con √2 |
-| `test_signals_exam_tanda1.py` | `test_es62_final_2023q1_muestreo_banda_5b` | dato calculado | 608 | cumple: ancho de banda por fdm_total_bandwidth_hz y periodo de Z_m por sampled_spectrum_period_hz desde B, 2B, 3B y fm |
+| `test_signals_exam_tanda1.py` | `test_es45_final_2023q2_pulso_rectangular_h_y_salida` | dato calculado | 205, 213, 223 | cumple: H(f), salida, Ey y Py=0 (asymptotic_average_power) por el motor |
+| `test_signals_exam_tanda1.py` | `test_es47_final_2024q1_coeficientes_fourier_periodicas` | dato calculado | 252 | cumple: 0.2251·e^{-jπ/4} es el valor oficial |
+| `test_signals_exam_tanda1.py` | `test_es50_final_2021_06_exponencial_menos40db_y_muestreo` | dato calculado | 328 | cumple: h(t) transcrita (from_exponential_impulse); G_dB(0) y fa=-60 dB por el motor; dt=1/fs con la fs oficial elegida |
+| `test_signals_exam_tanda1.py` | `test_es51_final_2021_06_tren_alternado_coeficientes` | dato calculado | 348 | cumple: a_k por el analizador; b_k por through_impulse_response (errata ×2 documentada) |
+| `test_signals_exam_tanda1.py` | `test_es55_final_2020_01_10_tremolo_dft_pico` | cuenta sobre la salida | 458 | cumple: z(t) del motor desde el enunciado; Ty por fundamental_period; pico por positive_frequency_peak |
+| `test_signals_exam_tanda1.py` | `test_es56_final_2020_01_10_pulsos_ortogonales_discreto` | búsqueda | 479 | cumple: reflect + periodize + DFT; R(0) por value_at |
+| `test_signals_exam_tanda1.py` | `test_es58_final_2023q1_pulso_bifasico_autocorrelacion` | cuenta sobre la salida | 512, 517 | excluido: solución oficial ilegible: los esperados salen de la definición |
+| `test_signals_exam_tanda1.py` | `test_es59_final_2023q1_dft_p5_delta_desconocidas` | dato calculado | 542, 543, 545, 546, 547, 549 | cumple: valores oficiales con √2 |
+| `test_signals_exam_tanda1.py` | `test_es62_final_2023q1_muestreo_banda_5b` | dato calculado | 612 | cumple: ancho de banda por fdm_total_bandwidth_hz y periodo de Z_m por sampled_spectrum_period_hz desde B, 2B, 3B y fm |
 | `test_signals_exam_tanda2.py` | `test_es67_control_2020_12_retardo_instancia_parametrica` | cuenta sobre la salida | 160, 162, 163 | cumple: Eid y Lx simbólicos: Lx=4Eid por pulse_length_for_energy; n0, b, t0 y máximos por estimate_rect_channel |
 | `test_signals_exam_tanda2.py` | `test_es69_control_2021_05_reverberacion_sala` | dato calculado | 205, 209 | cumple: p6 transcrita del enunciado |
 | `test_signals_exam_tanda2.py` | `test_es72_parcial_2021_12_tren_triangular_dsf_potencia` | dato calculado | 284, 285, 286 | cumple: t mod 4 transcribe la periodicidad |

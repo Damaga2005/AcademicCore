@@ -190,6 +190,13 @@ class AcademicRepository:
                     link.order, link.email, link.office, link.virtual_url))
         cx.commit(); cx.close()
 
+    def detach_staff(self, subject_id: str, professor_id: str) -> None:
+        """Unlinks; the professor record stays (other subjects may share it)."""
+        cx = self.db.connect()
+        cx.execute("DELETE FROM subject_staff WHERE subject_id=? AND professor_id=?",
+                   (subject_id, professor_id))
+        cx.commit(); cx.close()
+
     def staff_of(self, subject_id: str) -> list[tuple[E.Professor, E.SubjectStaff]]:
         cx = self.db.connect()
         rows = cx.execute(
@@ -447,6 +454,12 @@ class PlanningRepository:
                          r["score"] if "score" in keys else None,
                          r["notes"] if "notes" in keys else "")
 
+    def all_projects(self) -> list[E.Project]:
+        cx = self.db.connect()
+        rows = cx.execute("SELECT * FROM projects ORDER BY stable_id").fetchall()
+        cx.close()
+        return [self._project(r) for r in rows]
+
     def projects_of(self, subject_id: str) -> list[E.Project]:
         cx = self.db.connect()
         rows = cx.execute("SELECT * FROM projects WHERE subject_id=?", (subject_id,)).fetchall()
@@ -456,6 +469,11 @@ class PlanningRepository:
     def delete_project(self, stable_id: str) -> None:
         cx = self.db.connect()
         cx.execute("DELETE FROM deadlines WHERE target_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_details WHERE project_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_tasks WHERE project_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_files WHERE project_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_labs WHERE project_id=?", (stable_id,))
+        cx.execute("DELETE FROM project_reports WHERE project_id=?", (stable_id,))
         cx.execute("DELETE FROM projects WHERE stable_id=?", (stable_id,))
         cx.commit(); cx.close()
 
@@ -535,6 +553,14 @@ class PlanningRepository:
         rows = cx.execute("SELECT * FROM tasks ORDER BY day, stable_id").fetchall(); cx.close()
         return [self._task(r) for r in rows]
 
+    def subjects_with_activities(self) -> list[str]:
+        """Subjects with exams, assignments, projects or labs (tasks apart: see ``all_tasks``)."""
+        cx = self.db.connect()
+        rows = cx.execute(" UNION ".join(f"SELECT subject_id FROM {t}" for t in
+                                         ("exams", "assignments", "projects", "labs"))).fetchall()
+        cx.close()
+        return sorted(r[0] for r in rows if r[0])
+
     def delete_task(self, stable_id: str) -> None:
         cx = self.db.connect()
         if cx.execute("SELECT 1 FROM study_spaces WHERE exam_task_id=?",
@@ -551,6 +577,20 @@ class PlanningRepository:
                          (target_id, due.isoformat(), label))
         cx.commit(); cx.close()
         return cur.lastrowid
+
+    def all_deadlines(self) -> list[E.Deadline]:
+        cx = self.db.connect()
+        rows = cx.execute("SELECT * FROM deadlines ORDER BY due").fetchall(); cx.close()
+        return [E.Deadline(r["target_id"], datetime.fromisoformat(r["due"]), r["label"]) for r in rows]
+
+    def set_deadline(self, target_id: str, due: datetime | None) -> None:
+        """The only one of that target; ``None`` removes it."""
+        cx = self.db.connect()
+        cx.execute("DELETE FROM deadlines WHERE target_id=?", (target_id,))
+        if due is not None:
+            cx.execute("INSERT INTO deadlines(target_id, due, label) VALUES (?,?,'')",
+                       (target_id, due.isoformat()))
+        cx.commit(); cx.close()
 
     def deadlines_of(self, target_id: str) -> list[E.Deadline]:
         cx = self.db.connect()

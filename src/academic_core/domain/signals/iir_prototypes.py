@@ -463,7 +463,13 @@ def _sos_from_z_poles_zeros(z_poles: List[complex], finite_zeros: List[complex],
             b1 = -(z1.real + z2.real)
             b2 = z1.real * z2.real
         sections.append(SOSSection(b=(1.0, float(b1), float(b2)), a=(1.0, float(a1), float(a2))))
-    # 2) Secciones reales (primer orden rellenadas a segundo orden con b2=a2=0).
+    # 2) Dos polos reales con un par de ceros complejos: banda eliminada ancha de
+    # orden impar, donde el polo real del prototipo da dos polos reales.
+    while zero_pairs and len(real_poles) >= 2:
+        p1, p2 = real_poles.pop(0), real_poles.pop(0)
+        z1, z2 = zero_pairs.pop(0)
+        sections.append(SOSSection(b=(1.0, float(-(z1 + z2).real), float((z1 * z2).real)), a=(1.0, float(-(p1.real + p2.real)), float(p1.real * p2.real))))
+    # 3) Secciones reales (primer orden rellenadas a segundo orden con b2=a2=0).
     for p in real_poles:
         z1 = real_zeros.pop(0)
         sections.append(SOSSection(b=(1.0, float(-z1.real), 0.0), a=(1.0, float(-p.real), 0.0)))

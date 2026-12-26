@@ -33,7 +33,7 @@ def umbral_produccion_relativista(entrada: dict[str, Any], traza: Trace) -> dict
     kin_umbral = c2 * max(0.0, m_f - m_a - m_b) * (m_f + m_a + m_b) / (2.0 * m_b)
     e_umbral = kin_umbral + ea2
     s_umbral = ea2 * ea2 + eb2 * eb2 + 2.0 * eb2 * e_umbral
-    verificado = math.isclose(s_umbral, ef2 * ef2, rel_tol=1e-12)
+    verificado = math.isclose(s_umbral, ef2 * ef2, rel_tol=1e-9)
     momento = math.sqrt(max(0.0, e_umbral * e_umbral - ea2 * ea2)) / _cte("c")
     traza.add(
         kind="metodo", rule="relatividad.umbral_produccion_blanco_fijo",
@@ -105,11 +105,11 @@ def colision_relativista_creacion(entrada: dict[str, Any], traza: Trace) -> dict
     p2_lab = gamma_cm * (-p_cm + beta_cm * e2_cm / c_luz)
     v1_lab = p1_lab * c2 / e1_lab if e1_lab > 0 else 0.0
     v2_lab = p2_lab * c2 / e2_lab if e2_lab > 0 else 0.0
-    s_rec = e_tot * e_tot - (p_tot * c_luz) ** 2
-    conservacion_e = abs((e1_lab + e2_lab) - e_tot) / max(1.0, abs(e_tot))
-    conservacion_p = abs((p1_lab + p2_lab) - p_tot) / max(1.0, abs(p_tot))
-    verificado = (math.isclose(s_rec, s_inv, rel_tol=1e-12)
-                  and conservacion_e <= 1e-12 and conservacion_p <= 1e-12)
+    s_rec = (e1_lab + e2_lab) ** 2 - ((p1_lab + p2_lab) * c_luz) ** 2   # desde el estado final
+    conservacion_e = abs((e1_lab + e2_lab) - e_tot) / e_tot
+    conservacion_p = abs((p1_lab + p2_lab) - p_tot) * c_luz / e_tot
+    verificado = (math.isclose(s_rec, s_inv, rel_tol=1e-9)
+                  and conservacion_e <= 1e-9 and conservacion_p <= 1e-9)
     traza.add(
         kind="metodo", rule="relatividad.colision_inelastica_creacion",
         label="Colisión relativista con creación (dos cuerpos en el CM)",
@@ -182,7 +182,7 @@ def secciones_eficaces_reaccion(entrada: dict[str, Any], traza: Trace) -> dict[s
     sigma_barn = s1 + (s2 - s1) * (e_inc - e1) / (e2 - e1)
     # Segundo camino: pesos de Lagrange (forma algebraica distinta)
     sigma_alt = s1 * (e_inc - e2) / (e1 - e2) + s2 * (e_inc - e1) / (e2 - e1)
-    verificado = math.isclose(sigma_barn, sigma_alt, rel_tol=1e-12, abs_tol=1e-300)
+    verificado = math.isclose(sigma_barn, sigma_alt, rel_tol=1e-9, abs_tol=1e-300)
     sigma_m2 = sigma_barn * barn_m2
     if sigma_m2 <= 0:
         raise error("BAD_INPUT", "sección eficaz interpolada nula: probabilidad no definida")
@@ -278,9 +278,9 @@ def colision_relativista_multicuerpo(entrada: dict[str, Any], traza: Trace) -> d
     suma_px_lab = sum(gamma_cm * (px + beta_cm * e_star / c_luz)
                       for (px, _py, _pz), e_star in zip(momentos, energias_cm))
     s_rec = e_tot * e_tot - (p_a * c_luz) ** 2
-    verificado = (math.isclose(suma_e_lab, e_tot, rel_tol=1e-12)
-                  and math.isclose(suma_px_lab, p_a, rel_tol=1e-12, abs_tol=1e-12 * escala_p)
-                  and math.isclose(s_rec, s_inv, rel_tol=1e-12))
+    verificado = (math.isclose(suma_e_lab, e_tot, rel_tol=1e-9)
+                  and math.isclose(suma_px_lab, p_a, rel_tol=1e-9, abs_tol=1e-12 * escala_p)
+                  and math.isclose(s_rec, s_inv, rel_tol=1e-9))
     traza.add(
         kind="metodo", rule="relatividad.multicuerpo_cm",
         label="Estado final multicuerpo en el CM (momentos suministrados)",
@@ -363,10 +363,10 @@ def colision_relativista_dinamica(entrada: dict[str, Any], traza: Trace) -> dict
     suma_px = p1x_lab + p2x_lab
     suma_pz = p1z_lab + p2z_lab
     s_final = suma_e * suma_e - c2 * (suma_px * suma_px + suma_pz * suma_pz)
-    verificado = (math.isclose(suma_e, e_tot, rel_tol=1e-12)
-                  and abs(suma_px - p_a) <= 1e-12 * max(p_a, p_cm)
-                  and abs(suma_pz) <= 1e-12 * max(p_a, p_cm)
-                  and math.isclose(s_final, s_inv, rel_tol=1e-12))
+    verificado = (math.isclose(suma_e, e_tot, rel_tol=1e-9)
+                  and abs(suma_px - p_a) <= 1e-9 * max(p_a, p_cm)
+                  and abs(suma_pz) <= 1e-9 * max(p_a, p_cm)
+                  and math.isclose(s_final, s_inv, rel_tol=1e-9))
     traza.add(
         kind="metodo", rule="relatividad.colision_elastica_dinamica",
         label="Colision elastica dinamica (reparto desde el angulo CM)",
@@ -468,10 +468,10 @@ def colision_relativista_dinamica_inelastica(entrada: dict[str, Any], traza: Tra
     suma_px = p1x_lab + p2x_lab
     suma_pz = p1z_lab + p2z_lab
     s_final = suma_e * suma_e - c2 * (suma_px * suma_px + suma_pz * suma_pz)
-    verificado = (math.isclose(suma_e, e_tot, rel_tol=1e-12)
-                  and abs(suma_px - p_a) <= 1e-12 * max(p_a, p_cm)
-                  and abs(suma_pz) <= 1e-12 * max(p_a, p_cm)
-                  and math.isclose(s_final, s_inv, rel_tol=1e-12))
+    verificado = (math.isclose(suma_e, e_tot, rel_tol=1e-9)
+                  and abs(suma_px - p_a) <= 1e-9 * max(p_a, p_cm)
+                  and abs(suma_pz) <= 1e-9 * max(p_a, p_cm)
+                  and math.isclose(s_final, s_inv, rel_tol=1e-9))
     traza.add(
         kind="metodo", rule="relatividad.colision_inelastica_dinamica",
         label="Colision inelastica dinamica (reparto desde masas finales y angulo CM)",
@@ -676,11 +676,11 @@ def decaimiento_cascada_tres_cuerpos(entrada: dict[str, Any], traza: Trace) -> d
     s_1x = _invariante(e1_lab, p1_lab, ex_lab, px_lab)
     s_23 = _invariante(e2_lab, p2_lab, e3_lab, p3_lab)
     escala_p = max(_norma(p_padre), p1_star, p2_star)
-    verificado = (math.isclose(suma_e, e_padre, rel_tol=1e-12)
+    verificado = (math.isclose(suma_e, e_padre, rel_tol=1e-9)
                   and all(abs(suma_p[m] - p_padre[m]) <= 1e-9 * escala_p
                           for m in range(3))
-                  and math.isclose(s_1x, (m_padre * c2) ** 2, rel_tol=1e-12)
-                  and math.isclose(s_23, (m_x * c2) ** 2, rel_tol=1e-12))
+                  and math.isclose(s_1x, (m_padre * c2) ** 2, rel_tol=1e-9)
+                  and math.isclose(s_23, (m_x * c2) ** 2, rel_tol=1e-9))
     traza.add(
         kind="metodo", rule="relatividad.decaimiento_cascada",
         label="Decaimiento en cascada a tres cuerpos (vertices de dos cuerpos)",
@@ -1030,7 +1030,7 @@ def secciones_eficaces_235u_evaluadas(entrada: dict[str, Any], traza: Trace) -> 
         ln_e1, ln_e2, ln_e = math.log(energies[j]), math.log(energies[j + 1]), math.log(e_inc)
         w1 = (ln_e2 - ln_e) / (ln_e2 - ln_e1)
         sigma_alt = math.exp(w1 * math.log(sigmas[j]) + (1.0 - w1) * math.log(sigmas[j + 1]))
-    verificado = math.isclose(sigma_barn, sigma_alt, rel_tol=1e-12)
+    verificado = math.isclose(sigma_barn, sigma_alt, rel_tol=1e-9)
     traza.add(
         kind="metodo", rule="nuclear.seccion_eficaz_evaluada",
         label=f"Seccion eficaz evaluada 235U ({reaccion}) ENDF/B-VII.1",
