@@ -43,7 +43,8 @@ AcCard {
         AcText { text: "Por ejemplo"; height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
         Repeater { model: root.g.examples; ToggleChip { required property string modelData; required property int index; objectName: "mathTry:" + index; limit: root.inside; text: modelData; onClicked: { input.text = modelData; maths.detect(modelData) } } }
     }
-    WarnNote { objectName: "mathMissed"; visible: root.g.missed; width: root.inside; text: "No reconozco el problema. Prueba con la fórmula sola, o elige la operación debajo." }
+    WarnNote { objectName: "mathMissed"; visible: root.g.missed && !root.g.elsewhere.go; width: root.inside; text: "No reconozco el problema. Prueba con la fórmula sola, o elige la operación debajo." }
+    ElsewhereNote { objectName: "mathElsewhere"; width: root.inside; place: root.g.elsewhere }
     Rectangle {
         objectName: "mathGuess"
         visible: root.g.found

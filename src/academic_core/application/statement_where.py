@@ -49,4 +49,10 @@ def where(text: str) -> list[Entry]:
     return [*own, *(e for e in said if not (own and e.title == "Una ecuación"))]
 
 
-__all__ = ["where"]
+def elsewhere(text: str, here: str) -> dict:
+    """Para la pantalla ``here`` que no lo entiende: el primer laboratorio que sí, o ``{}``."""
+    e = next((e for e in where(text) if e.note != NOTE + here), None)
+    return {"lab": e.note.removeprefix(NOTE), "title": e.title[:1].lower() + e.title[1:], "go": e.go} if e else {}
+
+
+__all__ = ["elsewhere", "where"]

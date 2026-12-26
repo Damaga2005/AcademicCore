@@ -16,6 +16,7 @@ from academic_core.application import math_detect as D
 from academic_core.application import math_entry as E
 from academic_core.application import math_solver as M
 from academic_core.application.math_text import pretty
+from academic_core.application.statement_where import elsewhere
 from academic_core.errors import ValidationError
 
 from .plot import Curva, Ejes, limites_redondos
@@ -97,6 +98,7 @@ class MathBridge(_Saved):
         self._level, self._at, self._discover, self._whole = "paso", 0, False, False
         self._recent: list[dict] = []
         self._guess, self._guesses, self._typed = 0, [], ""
+        self._other_lab: dict = {}                          # quién lo resuelve, si aquí no se entiende
         self._unread: tuple[str, ...] = ()                  # apartados del enunciado que no se entienden
         self._fill: list[int] = []
         self._shade: list[int] = []
@@ -262,6 +264,7 @@ class MathBridge(_Saved):
         self._typed, self._guess = text, 0
         self._guesses = D.detect(text)
         self._unread = D.unread(text, self._guesses)
+        self._other_lab = elsewhere(text, "Matemáticas") if text.strip() and not self._guesses else {}
         self.guessed.emit()
 
     @Slot(int)
@@ -290,7 +293,7 @@ class MathBridge(_Saved):
     @Property("QVariant", notify=guessed)
     def guess(self) -> dict:
         g = self._guesses[self._guess] if self._guesses else None
-        return {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "name": self._title(g.op, g.entry) if g else "", "why": g.why if g else "", "tex": E.statement(g.op, g.entry) if g else "", "text": pretty(E.write(g.entry) if isinstance(g.entry, str) else "") if g else "",
+        return {"typed": self._typed, "found": bool(g), "missed": bool(self._typed.strip()) and not g, "elsewhere": self._other_lab if self._typed.strip() and not g else {}, "name": self._title(g.op, g.entry) if g else "", "why": g.why if g else "", "tex": E.statement(g.op, g.entry) if g else "", "text": pretty(E.write(g.entry) if isinstance(g.entry, str) else "") if g else "",
                 "unread": ", ".join(f"{k})" for k in self._unread) if g else "", "parts": bool(g) and g.why.startswith("Apartado "), "others": [{"i": i, "text": o.why if o.why.startswith("Apartado ") else self._title(o.op, o.entry)} for i, o in enumerate(self._guesses) if i != self._guess], "examples": list(D.EXAMPLES)}
 
     @staticmethod

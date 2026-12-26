@@ -382,3 +382,30 @@ def test_an_unknown_order_does_nothing(screen):  # noqa: F811
     _widget, nav = screen("home")
     nav.go('tell:otra|["x"]')
     assert nav.current == "home"
+
+
+@pytest.mark.parametrize("bridge, page, text, note, lab, there", [
+    ("maths", "learn/math", "Una lente de 20 cm de focal y un objeto a 30 cm. ¿Dónde se forma la imagen?", "mathElsewhere", "Física", "learn/physics"),
+    ("maths", "learn/math", NETWORK, "mathElsewhere", "Circuitos", "engineering/circuits"),
+    ("physics", "learn/physics", "deriva x^2 sin(x)", "physElsewhere", "Matemáticas", "learn/math"),
+    ("physics", "learn/physics", "G(s) = 10/(s(s+2))", "physElsewhere", "Control", "engineering/control"),
+])
+def test_a_laboratory_says_whose_it_is(screen, bridge, page, text, note, lab, there):  # noqa: F811
+    widget, nav = screen("home", 1440, 1400)
+    nav.go(page)
+    b = widget.rootContext().contextProperty(bridge)
+    b.detect(text)
+    QTest.qWait(80)
+    assert not b.guess["found"] and b.guess["elsewhere"]["lab"] == lab
+    seen = widget.rootObject().findChild(QObject, note)
+    assert seen.property("visible") and seen.property("height") > 0
+    _click(widget, next(i for i in seen.childItems() if i.objectName() == "elsewhereOpen"))
+    assert nav.current == there
+
+
+def test_what_nobody_knows_is_still_said(screen):  # noqa: F811
+    widget, nav = screen("home", 1440, 1400)
+    nav.go("learn/physics")
+    b = widget.rootContext().contextProperty("physics")
+    b.detect("Un pato verde de 3 patas")
+    assert b.guess["missed"] and b.guess["elsewhere"] == {}
