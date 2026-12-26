@@ -86,7 +86,7 @@ def db(modo: str, valor: str, direccion: str = "a_db"):
     found = _call("db")(modo, valor, direccion)
     if "dBm" in found.valor:
         return found
-    return replace(found, valor={"nivel": Decimal(str(found.valor["dB"])) if not hasattr(found.valor["dB"], "numerator") else Decimal(found.valor["dB"].numerator) / Decimal(found.valor["dB"].denominator),
+    return replace(found, valor={"nivel" + (f"_{modo}" if modo in ("dbm", "dbw", "dbv", "dbu", "dbuv") else ""): Decimal(str(found.valor["dB"])) if not hasattr(found.valor["dB"], "numerator") else Decimal(found.valor["dB"].numerator) / Decimal(found.valor["dB"].denominator),
                                  {"W": "potencia", "V": "tension"}.get(_LEVEL.get(modo, ""), "razon"): found.valor["valor"]})
 
 

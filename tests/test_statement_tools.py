@@ -26,6 +26,26 @@ from academic_core.application.statement_tools import read
     ("¿Cuál es la constante de tiempo de un circuito RC con R = 10 kΩ y C = 100 nF?", "rc-tau", "tau", "1 ms"),
     ("¿Cuál es el valor comercial E24 más cercano a 4,32 kΩ?", "serie-e", "nominal", "4,3 kΩ"),
     ("Un circuito RLC serie con R = 10 Ω, L = 10 mH y C = 100 µF. ¿Cuál es la frecuencia de resonancia?", "resonancia", "f0", "159,2 Hz"),
+    ("Un transformador ideal de 230 V a 12 V alimenta una carga de 6 Ω. ¿Qué corriente hay en el primario?", "trafo", "I1", "104,3 mA"),       # 24 W/230 V
+    ("Un transformador de 1000 espiras en el primario y 50 en el secundario se conecta a 230 V y alimenta 8 Ω. ¿Qué corriente hay en el secundario?", "trafo", "I2", "1,438 A"),
+    ("Un puente de Wheatstone con R1 = 100 Ω, R2 = 200 Ω, R3 = 150 Ω. ¿Qué R4 lo equilibra?", "wheatstone", "R4_equilibrio", "300 Ω"),
+    ("Un amplificador operacional inversor con R1 = 1 kΩ y R2 = 10 kΩ. ¿Qué ganancia tiene?", "opamp", "Av", "−10"),
+    ("Un amplificador no inversor con R1 = 1 kΩ y R2 = 9 kΩ. ¿Qué ganancia tiene?", "opamp", "Av", "10"),
+    ("Un motor de 2 kW con factor de potencia 0,8 a 230 V. ¿Qué corriente absorbe?", "potencia-ac", "I", "10,87 A"),              # 2000/(230·0,8)
+    ("¿Qué capacidad hace falta para corregir el factor de potencia de 0,7 a 0,95 de una carga de 5 kW a 230 V y 50 Hz?", "potencia-ac", "C", "208,1 µF"),
+    ("Una carga de 230 V consume 10 A con factor de potencia 0,8. ¿Qué potencia reactiva tiene?", "potencia-ac", "Q", "1380 var"),
+    ("Una pila de 12 V y resistencia interna 0,5 Ω. ¿Cuál es la corriente de cortocircuito?", "ohm-potencia", "I", "24 A"),
+    ("¿Cuál es la reactancia de una bobina de 10 mH a 50 Hz?", "impedancia", "Z_mod", "3,142 Ω"),
+    ("Un condensador de 100 nF y una bobina de 10 mH. ¿Frecuencia de resonancia?", "resonancia", "f0", "5,033 kHz"),
+    ("Un filtro paso alto con R = 10 kΩ y C = 10 nF. ¿Frecuencia de corte?", "filtro-rc", "fc", "1,592 kHz"),
+    ("Un ADC de 10 bits con referencia de 5 V. ¿Cuál es su resolución?", "adc", "LSB", "4,883 mV"),                               # 5/1024
+    ("Un PWM con ciclo de trabajo del 25 % y 12 V. ¿Cuál es la tensión media?", "valor-eficaz", "Vmed", "3 V"),
+    ("¿Cuántos dB son una ganancia de tensión de 100?", "db", "nivel", "40 dB"),
+    ("¿Cuántos dBm son 100 mW?", "db", "nivel_dbm", "20 dBm"),
+    ("¿Cuántos mW son −10 dBm?", "db", "potencia", "100 µW"),
+    ("Un transistor NPN con β = 100, RB = 100 kΩ, VBB = 3 V, RC = 2 kΩ y VCC = 12 V. ¿Corriente de colector?", "bjt-polarizacion", "IC", "2,3 mA"),
+    ("Un disparador de Schmitt inversor con R1 = 10 kΩ, R2 = 47 kΩ y saturación de 13 V. ¿Cuáles son los umbrales?", "schmitt", "Vth", "2,281 V"),
+    ("Un transistor disipa 5 W con una resistencia térmica de 10 °C/W y 25 °C de ambiente. ¿Qué temperatura alcanza la unión?", "termica", "Tj", "75 °C"),
     ("Una fuente de 10 V con 5 Ω en serie. ¿Qué resistencia de carga recibe la máxima potencia?", "thevenin-carga", "Pmax", "5 W"),
 ])
 def test_opened_already_filled(text, tool, key, value):
@@ -51,6 +71,8 @@ def test_star_to_delta():
     "Un LED de 2 V se alimenta con 5 V. ¿Qué resistencia hace falta?",                          # falta la corriente
     "Un transistor NPN con β = 100, RB = 100 kΩ y VBB = 5 V. ¿Corriente de colector?",          # la base tiene su propia fuente
     "Un divisor de tensión con 10 kΩ, 20 kΩ y 30 kΩ a 12 V. ¿Tensión de salida?",               # ¿cuál es la salida?
+    "¿Qué ganancia son 40 dB?",                                                                 # ¿de tensión o de potencia?
+    "Un transformador de 230 V a 12 V con un rendimiento del 90 % alimenta 6 Ω. ¿Corriente del primario?",
     "Diseña un divisor para obtener 3,3 V con 12 V",
     "Un LED de 2 V, 20 mA y 5 mm se alimenta con 5 V a 25 °C. ¿Qué resistencia hace falta?",     # sobran cantidades
     "Una resistencia de 10 Ω a 5 V. ¿Qué corriente pasa?",

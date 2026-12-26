@@ -43,7 +43,7 @@ registra(Calculadora(
     "Newton de producción (Ebers–Moll) con I_S calibrada para pasar por el punto hallado", "DE"))
 
 
-def _newton_bjt(vcc, rb_b, rf, rc, re, r2, beta, vbe, ic_obj):
+def _newton_bjt(vcc, rb_b, rf, rc, re, r2, beta, vbe, ic_obj, vbb=None):
     """Q con Ebers–Moll: ``I_S`` tal que ``V_BE`` produce ``ic_obj``; devuelve (V_C, V_E, V_B)."""
     from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
     vt = Decimal("0.02585")
@@ -55,7 +55,9 @@ def _newton_bjt(vcc, rb_b, rf, rc, re, r2, beta, vbe, ic_obj):
     if rf is not None:                                   # realimentación colector → base
         c.add(Component("R1", "R", P(rf, "ohm"), {"1": "c", "2": "b"}))
     else:
-        c.add(Component("R1", "R", P(rb_b, "ohm"), {"1": "vcc", "2": "b"}))
+        if vbb is not None:
+            c.add(Component("V2", "V", P(vbb, "V"), {"+": "vbb", "-": "0"}))
+        c.add(Component("R1", "R", P(rb_b, "ohm"), {"1": "vcc" if vbb is None else "vbb", "2": "b"}))
     if r2 is not None:
         c.add(Component("R2", "R", P(r2, "ohm"), {"1": "b", "2": "0"}))
     n_e = "0"
@@ -75,8 +77,8 @@ def _newton_bjt(vcc, rb_b, rf, rc, re, r2, beta, vbe, ic_obj):
 
 def calc_bjt_polarizacion(vcc: str, rc: str, beta: str, rb: str | None = None, re: str = "0 ohm",
                           topologia: str = "base_fija", r2: str | None = None,
-                          vbe: str = "0.7 V"):
-    """Punto Q según la topología y su recta de carga; ``rb`` es ``R_B`` o ``R_F`` (o ``R_1`` del divisor)."""
+                          vbe: str = "0.7 V", vbb: str | None = None):
+    """Punto Q según la topología y su recta de carga; ``rb`` es ``R_B`` o ``R_F`` (o ``R_1`` del divisor). ``vbb``, si la base tiene su propia fuente."""
     calc = CALC["CI-CALC-bjt-polarizacion"]
     top = topologia.strip().lower()
     if top not in ("base_fija", "realimentacion", "divisor"):
@@ -87,6 +89,9 @@ def calc_bjt_polarizacion(vcc: str, rc: str, beta: str, rb: str | None = None, r
         raise EntradaInvalida("falta rb (R_B, R_F o R_1)")
     RB = _q(rb, "ohm", "RB")
     R2 = _q(r2, "ohm", "R2") if r2 is not None else None
+    Vbb = _q(vbb, "V", "VBB") if vbb is not None else None
+    if Vbb is not None and top != "base_fija":
+        raise EntradaInvalida("una fuente propia de la base solo va con la base fija")
     if top == "divisor" and R2 is None:
         raise EntradaInvalida("el divisor necesita r2")
     if min(Vcc, RC, RB, B, Vbe) <= 0 or RE < 0 or (R2 is not None and R2 <= 0):
@@ -97,7 +102,7 @@ def calc_bjt_polarizacion(vcc: str, rc: str, beta: str, rb: str | None = None, r
             ib = (vth - Vbe) / (rth + (B + 1) * (RE + rc_efectiva_fb))
             return ib
         if top == "base_fija":
-            vth, rth = Vcc, RB
+            vth, rth = Vcc if Vbb is None else Vbb, RB
             ib = activa(vth, rth)
             f_ib = lambda ib_: ib_
         elif top == "realimentacion":
@@ -142,7 +147,7 @@ def calc_bjt_polarizacion(vcc: str, rc: str, beta: str, rb: str | None = None, r
     if region == "activa":
         try:
             vc, ve, vb = _newton_bjt(Vcc, RB, RB if top == "realimentacion" else None, RC, RE,
-                                     R2 if top == "divisor" else None, B, Vbe, ic)
+                                     R2 if top == "divisor" else None, B, Vbe, ic, Vbb)
             ic_m = (Vcc - vc) / RC
             if top == "realimentacion":
                 ic_m = (Vcc - vc) / RC - ib                 # I_C = corriente de RC − I_B
@@ -159,7 +164,7 @@ def calc_bjt_polarizacion(vcc: str, rc: str, beta: str, rb: str | None = None, r
     return _res(calc, "I_B = (V_th − V_BE)/(R_th + (β+1)R_E)",
                 {"IB": ib, "IC": ic, "VCE": vce, "region": region, "recta_VCE0": recta_vcc,
                  "recta_IC0": recta_ic, "estabilidad_beta": est, "topologia": top},
-                f"Vcc={vcc}, RC={rc}, RB={rb}, RE={re}, β={beta}", tr, ok, det, "A",
+                f"Vcc={vcc}, RC={rc}, RB={rb}, RE={re}, β={beta}" + (f", VBB={vbb}" if vbb is not None else ""), tr, ok, det, "A",
                 hipotesis=("V_BE fijo", "β constante", "sin efecto Early"))
 
 

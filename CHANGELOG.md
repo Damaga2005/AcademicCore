@@ -4,8 +4,12 @@
 
 - Enunciados que abren una calculadora ya rellena (`application/statement_tools.py`): LED y su resistencia, zéner, transistor con resistencia de base, divisor,
   estrella y triángulo, 555, código de colores, regulador lineal, trifásica, valor eficaz, constante de tiempo, valor comercial, rectificador, resonancia y carga
-  de máxima potencia. Se ofrecen en el buscador, en Física, en Matemáticas y en Circuitos («esto lo resuelve…»); si sobra o falta una cantidad, no. Son 19 frases
-  comprobadas a mano (`tests/test_statement_tools.py`), sin exámenes oficiales. El zéner admite no llevar carga, y un dato que falta se dice por su nombre.
+  de máxima potencia. Se ofrecen en el buscador, en Física, en Matemáticas y en Circuitos («esto lo resuelve…»); si sobra o falta una cantidad, no. Son unas 40
+  frases comprobadas a mano (`tests/test_statement_tools.py`), sin exámenes oficiales. También transformador con carga, R4 de un puente en equilibrio, ganancia
+  de un operacional, motor por su potencia y factor de potencia, condensador para corregirlo, reactancia, filtro, ADC, decibelios, PWM, Schmitt y térmica. El zéner admite no llevar carga, y un dato que falta se dice por su nombre.
+- Calculadoras: el transformador da también las dos corrientes; el puente de Wheatstone, la R4 que lo equilibra; la resonancia se calcula sin R; la potencia en
+  alterna admite P en vez de I y el factor de potencia en vez del ángulo; el transistor admite una fuente propia para la base; y los dBm, dBV… se escriben con
+  su unidad (salían como «dB»).
 - Circuitos contados con palabras: bombillas, planchas, faros o estufas dados por su potencia, por su resistencia V²/P (`tests/test_circuit_told_appliances.py`).
   Si no se sabe para qué tensión son, se rechaza. «¿Qué carga recibe la máxima potencia?» se contestaba con la corriente de la resistencia dada: ahora no.
 - Al abrir una calculadora desde el buscador, la página se quedaba arriba y no se veía: ahora baja hasta ella (`Reacher.qml`).

@@ -12,17 +12,18 @@ import re
 import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from academic_core.application import circuit_tools as T
 from academic_core.application.palette import SOLVE, Entry
 from academic_core.domain.circuits.circuits.calc_ac import color_de_banda
 
-_UNITS = {"V": r"mv|kv|v|voltios?|milivoltios?", "A": r"[mµμu]a|a|amperios?|miliamperios?|microamperios?", "Ω": r"[kKmM]?(?:Ω|Ω|ohmios?|ohms?)|kiloohmios?|megaohmios?|k(?![\w])", "W": r"[mk]?w|vatios?|kilovatios?",
-          "F": r"[pnµμum]?f|faradios?|microfaradios?|nanofaradios?|picofaradios?", "H": r"[nµμum]?h(?!z)|henrios?|milihenrios?|microhenrios?", "Hz": r"[kmg]?hz|hercios?|kilohercios?|megahercios?", "s": r"[mµμun]?s|segundos?|milisegundos?|microsegundos?",
-          "%": r"%|por ciento", "dB": r"db"}
+_UNITS = {"V": r"mv|kv|v|voltios?|milivoltios?", "A": r"[mµμu]a|(?-i:A)|amperios?|miliamperios?|microamperios?", "Ω": r"[kKmM]?(?:Ω|Ω|ohmios?|ohms?)|kiloohmios?|megaohmios?|k(?![\w])", "W": r"[mk]?w|vatios?|kilovatios?",
+          "F": r"[pnµμum]f|(?-i:F)|faradios?|microfaradios?|nanofaradios?|picofaradios?", "H": r"[nµμum]h(?!z)|(?-i:H)|henrios?|milihenrios?|microhenrios?", "Hz": r"[kmg]?hz|hercios?|kilohercios?|megahercios?", "s": r"[mµμun]?s|segundos?|milisegundos?|microsegundos?",
+          "%": r"%|por ciento", "dB": r"dbm?", "bits": r"bits?"}
 _WORDS = {"voltio": "V", "milivoltio": "mV", "amperio": "A", "miliamperio": "mA", "microamperio": "uA", "ohmio": "ohm", "ohm": "ohm", "kiloohmio": "kohm", "megaohmio": "Mohm", "vatio": "W", "kilovatio": "kW", "faradio": "F", "microfaradio": "uF",
           "nanofaradio": "nF", "picofaradio": "pF", "henrio": "H", "milihenrio": "mH", "microhenrio": "uH", "hercio": "Hz", "kilohercio": "kHz", "megahercio": "MHz", "segundo": "s", "milisegundo": "ms", "microsegundo": "us"}
-_ALL = "|".join(f"(?P<{name}>{how})" for name, how in zip(("V", "A", "R", "W", "F", "H", "Hz", "s", "pc", "dB"), _UNITS.values(), strict=True))
+_ALL = "|".join(f"(?P<{name}>{how})" for name, how in zip(("V", "A", "R", "W", "F", "H", "Hz", "s", "pc", "dB", "bits"), _UNITS.values(), strict=True))
 #: «10 kΩ», «β = 100»; el número de «R1» o de «E24» es parte de un nombre
 _AMOUNT = re.compile(rf"(?<![\w.,])(?P<n>[-−]?\d+(?:[.,]\d+)?)(?:\s?(?:{_ALL})(?![\wΩ]))?", re.IGNORECASE)
 _KIND = {"R": "Ω", "pc": "%"}
@@ -75,7 +76,8 @@ def _amounts(text: str) -> list[_Amount]:
         before = text[found[i - 1].end() if i else 0:m.start()]
         after = text[m.end():found[i + 1].start() if i + 1 < len(found) else len(text)]
         near = _fold(re.split(r"[.;?]\s", before)[-1]) + "#" + _fold(re.split(r"[.;?¿]", after)[0])
-        out.append(_Amount(m["n"].replace(",", ".").replace("−", "-") + (" " + _unit(written) if written and kind != "%" else ""), kind, near))
+        value = m["n"].replace(",", ".").replace("−", "-")
+        out.append(_Amount(f"{Decimal(value) / 100:f}" if kind == "%" else f"{value} {_unit(written)}" if written and kind not in ("bits", "dB") else value, kind, near))
     return out
 
 
@@ -86,6 +88,22 @@ _RECIPES = (
     _Recipe("bjt-polarizacion", "Un transistor con resistencia de base: su punto de trabajo", r"\btransistor\b|\bbjt\b|\bnpn\b", r"corriente|punto|region|\bic\b|\bvce\b|tension|satur|activa",
             (("beta", "", r"(?:β|beta|hfe|ganancia)[^#]*#"), ("rb", "Ω", r"\brb\b[^#]*#|\bbase[^#]*#|#[^#]{0,12}\bbase"), ("rc", "Ω", r"\brc\b[^#]*#|colector[^#]*#|#[^#]{0,16}colector"), ("vcc", "V", r"\bvcc\b[^#]*#|alimenta[^#]*#|bateria[^#]*#|fuente[^#]*#")), "IC", {"topologia": "base_fija"},
             never=r"\bvbb\b|\bre\b|emisor (?:de|con)|\bpnp\b|divisor|darlington|alterna|ganancia (?:de tension|en tension)|\br1\b|\br2\b"),
+    _Recipe("bjt-polarizacion", "Un transistor con una fuente para la base: su punto de trabajo", r"\btransistor\b|\bbjt\b|\bnpn\b", r"corriente|punto|region|\bic\b|\bvce\b|tension|satur|activa",
+            (("vbb", "V", r"\bvbb\b[^#]*#"), ("beta", "", r"(?:β|beta|hfe|ganancia)[^#]*#"), ("rb", "Ω", r"\brb\b[^#]*#|\bbase[^#]*#|#[^#]{0,12}\bbase"), ("rc", "Ω", r"\brc\b[^#]*#|colector[^#]*#|#[^#]{0,16}colector"), ("vcc", "V", r"\bvcc\b[^#]*#")), "IC", {"topologia": "base_fija"},
+            never=r"\bre\b|emisor (?:de|con)|\bpnp\b|divisor|darlington|alterna|ganancia (?:de tension|en tension)|\br1\b|\br2\b"),
+    _Recipe("trafo", "Un transformador ideal con su carga", r"\btransformador\b", r"primario|secundario|corriente|intensidad|impedancia|potencia|tension", (("rl", "Ω", ""),), "I1", never=r"rendimiento|perdid|\breal\b|trifasic|rectific|cortocircuit"),
+    _Recipe("wheatstone", "La resistencia que equilibra un puente", r"\bwheatstone\b|\bpuente\b", r"equilibr", (("r1", "Ω", r"\br_?1\b[^#]*#"), ("r2", "Ω", r"\br_?2\b[^#]*#"), ("r3", "Ω", r"\br_?3\b[^#]*#")), "R4_equilibrio", never=r"galga|diodo|rectific|\bmaxwell\b"),
+    _Recipe("opamp", "La ganancia de un amplificador inversor", r"\binversor\b", r"ganancia", (("rf", "Ω", r"\br_?f\b[^#]*#||realiment[^#]*#||\br_?2\b[^#]*#"), ("r1", "Ω", "")), "Av", {"tipo": "inversor", "v1": "1 V"}, never=r"no inversor|\bcmos\b|\bonda|mos"),
+    _Recipe("opamp", "La ganancia de un amplificador no inversor", r"\bno inversor\b", r"ganancia", (("rf", "Ω", r"\br_?f\b[^#]*#||realiment[^#]*#||\br_?2\b[^#]*#"), ("r1", "Ω", "")), "Av", {"tipo": "no-inversor", "v1": "1 V"}),
+    _Recipe("potencia-ac", "Mejorar el factor de potencia con un condensador", r"factor de potencia|\bfp\b|cos ?(?:φ|fi|phi)", r"condensador|capacidad|corregir|mejorar", (("fp", "", r"\b(?:de|desde) #|\b(?:es|tiene|con) [^#]*#"), ("fp_obj", "", ""), ("vrms", "V", ""), ("f", "Hz", ""), ("p", "W", "")), "C", never=r"trifasic|triangulo|estrella"),
+    _Recipe("potencia-ac", "Potencia y corriente con factor de potencia", r"factor de potencia|\bfp\b|cos ?(?:φ|fi|phi)", r"corriente|intensidad|potencia|reactiva|aparente", (("fp", "", r"factor de potencia[^#]*#|\bfp\b[^#]*#|cos[^#]*#"), ("vrms", "V", ""), ("irms", "A", ""), ("p", "W", "")), "P", optional=("irms", "p"),
+            never=r"trifasic|triangulo|estrella|corregir|mejorar|rendimiento|aumentar|capacitiv|adelant"),
+    _Recipe("ohm-potencia", "La corriente de cortocircuito", r"resistencia interna", r"corriente de cortocircuito|intensidad de cortocircuito|cortocircuit", (("r", "Ω", ""), ("v", "V", "")), "I"),
+    _Recipe("filtro-rc", "La frecuencia de corte de un filtro", r"\bpaso ?-?(?:alto|bajo)s?\b", r"frecuencia de corte", (("r", "Ω", ""), ("c", "F", ""), ("l", "H", "")), "fc", optional=("c", "l"), never=r"\bdos\b|segundo orden|butter|operacional|activo|carga"),
+    _Recipe("impedancia", "La reactancia a esa frecuencia", r"\breactancia\b|\bimpedancia\b", r"reactancia|impedancia", (("f", "Hz", ""),), "Z_mod", {"conexion": "serie"}, never=r"paralelo|corriente|tension|resistencia|\bserie\b"),
+    _Recipe("adc", "La resolución de un convertidor", r"\badc\b|\bconvertidor\b|\bconversor\b|analogico|\bcad\b", r"resolucion|\blsb\b|escalon|cuantific", (("n", "bits", ""), ("vfs", "V", "")), "LSB", never=r"\bdac\b|\bcodigo\b|±|bipolar|de -"),
+    _Recipe("schmitt", "Los umbrales de un disparador de Schmitt", r"\bschmitt\b", r"umbral|histeresis|tension", (("r1", "Ω", r"\br_?1\b[^#]*#"), ("r2", "Ω", r"\br_?2\b[^#]*#"), ("vsat", "V", "")), "Vth", never=r"\bref|\b555\b"),
+    _Recipe("termica", "La temperatura de la unión", r"temperatura|termica", r"temperatura (?:de la|en la|alcanza)|a que temperatura", (("p", "W", ""), ("rth", "", r"#[^#]{0,2}(?:°|º)?c/w|#k/w"), ("ta", "", r"#[^#]{0,2}(?:°|º)c\b(?!/)")), "Tj", never=r"maxim|\bcaja\b|disipador"),
     _Recipe("divisor", "Un divisor de tensión", r"\bdivisor(?: de tension| resistivo)?\b", r"tension|salida|vout", (("rl", "Ω", r"\bcarga[^#]*#|\brl[^#]*#"), ("r1", "Ω", ""), ("r2", "Ω", ""), ("vin", "V", "")), "Vout", optional=("rl",), never=r"corriente|dise[nñ]|para (?:obtener|conseguir|que)|base|transistor|condensador|bobina|potencia"),
     _Recipe("delta-y", "De triángulo a estrella", r"\b(?:en|de|un|conectadas en) (?:triangulo|delta)\b.*\bestrella\b|\ba estrella\b.*\b(?:triangulo|delta)\b", r"estrella", (("r1", "Ω", ""), ("r2", "Ω", ""), ("r3", "Ω", "")), "Ra", {"sentido": "delta"}, never=r"\ben estrella\b.*\b(?:a|en) (?:triangulo|delta)\b|linea|fase|motor|\bv\b"),
     _Recipe("delta-y", "De estrella a triángulo", r"\b(?:en|de|una|conectadas en) (?:estrella)\b.*\b(?:triangulo|delta)\b|\ba (?:triangulo|delta)\b.*\bestrella\b", r"triangulo|delta", (("r1", "Ω", ""), ("r2", "Ω", ""), ("r3", "Ω", "")), "", {"sentido": "y"}, never=r"\ben (?:triangulo|delta)\b.*\b(?:a|en) estrella\b|\ba estrella\b|linea|fase|motor|\bv\b"),
@@ -95,10 +113,12 @@ _RECIPES = (
     _Recipe("regulador-lineal", "Lo que disipa un regulador lineal", r"\bregulador(?: lineal)?\b|\b78\d\d\b", r"disipa|rendimiento|potencia", (("vo", "V", r"salida[^#]*#||#[^#]{0,14}salida||\bda #||\ba #||regulador de #"), ("io", "A", ""), ("vin", "V", "")), "Pd", never=r"zener|conmutad|buck|°|temperatura"),
     _Recipe("trifasica", "Una carga trifásica equilibrada", r"\btrifasic", r"potencia", (("fp", "", r"factor de potencia[^#]*#|\bfp\b[^#]*#|cos[^#]*#"), ("vlinea", "V", r""), ("ilinea", "A", "")), "P", never=r"rectificador|fase de|tension de fase|corriente de fase|impedancia|motor de"),
     _Recipe("valor-eficaz", "El valor eficaz de una onda", r"\b(?:senoidal|sinusoidal|seno|senoide|cuadrada|triangular)\b.*\b(?:pico|amplitud|maxim)|\b(?:pico|amplitud|maxim)\w*\b.*\b(?:senoidal|sinusoidal|seno|senoide|cuadrada|triangular)\b", r"eficaz|\brms\b|valor medio", (("vp", "V", ""),), "Vrms", never=r"pico a pico|continua|rectific|offset|desplaz|ciclo de trabajo|pwm"),
+    _Recipe("valor-eficaz", "La tensión media y eficaz de un PWM", r"\bpwm\b|ciclo de trabajo", r"\bmedi[ao]\b|eficaz|\brms\b", (("duty", "%", ""), ("vp", "V", "")), "Vmed", {"forma": "pwm"}, never=r"\bbuck\b|\bboost\b|convertidor|reductor|elevador|senoid|de -|±"),
+    _Recipe("db", "Decibelios", r"\bdb\b|\bdbm\b|decibelio", r"\bdbm?\b|decibelio", (), ""),
     _Recipe("rc-tau", "La constante de tiempo", r"\brc\b|\brl\b|condensador|bobina|autoinduccion", r"constante de tiempo", (("r", "Ω", ""), ("c", "F", ""), ("l", "H", "")), "tau", optional=("c", "l"), never=r"paralelo|\bdos\b|se descarga"),
     _Recipe("serie-e", "El valor comercial más cercano", r"\b(?:valor (?:comercial|normalizado|estandar)|serie e ?\d+)\b", r"cercan|comercial|normalizado|proxim", (("valor", "Ω", ""),), "nominal"),
     _Recipe("rectificador", "Un rectificador con condensador", r"\brectificador\b", r"rizado|tension|continua", (("vrms", "V", ""), ("f", "Hz", ""), ("c", "F", ""), ("i", "A", "")), "rizado", never=r"zener|bobina|trifasic|tiristor|de pico|sin condensador|precision"),
-    _Recipe("resonancia", "La frecuencia de resonancia", r"\bresonancia\b", r"resonancia|factor de calidad|ancho de banda", (("r", "Ω", ""), ("l", "H", ""), ("c", "F", "")), "f0", never=r"corriente|tension|a \d+ ?hz"),
+    _Recipe("resonancia", "La frecuencia de resonancia", r"\bresonancia\b", r"resonancia|factor de calidad|ancho de banda", (("r", "Ω", ""), ("l", "H", ""), ("c", "F", "")), "f0", optional=("r",), never=r"corriente|tension|a \d+ ?hz"),
     _Recipe("thevenin-carga", "La carga que recibe más potencia", r"\bmaxima potencia\b|\bpotencia maxima\b|\bmaxima transferencia\b", r"carga|resistencia|potencia", (("rth", "Ω", ""), ("vth", "V", "")), "Pmax", never=r"en paralelo|alterna|\bhz\b|\bdos\b|\by otra\b|disipa|soporta"),
 )
 
@@ -124,6 +144,33 @@ def _by_name(r: _Recipe, said: str, given: list[_Amount]) -> dict[str, str] | No
         if given or len(bands) not in (4, 5) or re.search(r"\bled\b|cable", said):
             return None
         return {"bandas": ", ".join(bands), "cifras": str(len(bands))}
+    if r.tool == "db":
+        if len(given) != 1 or re.search(r"\batenua|\bsuma|sonid|sonor|ruido|\bdistancia", said):
+            return None
+        one, mode = given[0], "dbm" if re.search(r"\bdbm\b", said) else "amplitud" if re.search(r"\b(?:tension|voltaje|amplitud)", said) else "potencia" if "potencia" in said else ""
+        if one.kind == "dB":
+            return {"modo": mode, "valor": one.value, "direccion": "de_db"} if mode and re.search(r"\bm?w\b|vatio|ganancia|cuant[ao]s? veces|relacion|razon|potencia", said) else None
+        if mode == "dbm":
+            return {"modo": mode, "valor": one.value, "direccion": "a_db"} if one.kind == "W" else None
+        return {"modo": mode, "valor": one.value, "direccion": "a_db"} if mode and not one.kind else None
+    if r.tool == "trafo":
+        volts, bare = [a for a in given if a.kind == "V"], [a for a in given if not a.kind]
+        placed = _placed(r, [a for a in given if a.kind not in ("V", "")])
+        if placed and len(volts) == 2 and not bare and not re.search(r"\d ?v(?:oltios)? (?:en el |del )?secundario.*\d ?v(?:oltios)? (?:en el |del )?primario", said):
+            return placed | {"n": f"{volts[0].value.split()[0]}/{volts[1].value.split()[0]}", "v1": volts[0].value} if all(v.value.endswith((" V", " v")) for v in volts) else None
+        if placed and len(volts) == 1 and len(bare) == 2 and "espiras" in said and re.search(r"primario", bare[0].near + said[:said.find("secundario") if "secundario" in said else 0]):
+            return placed | {"n": f"{bare[0].value}/{bare[1].value}", "v1": volts[0].value}
+        return None
+    if r.tool == "filtro-rc":
+        placed, kind = _placed(r, given), [k for k in ("alto", "bajo") if re.search(rf"\bpaso ?-?{k}", said)]
+        return placed | {"tipo": {"alto": "pa", "bajo": "pb"}[kind[0]] + ("-rc" if "c" in placed else "-rl")} if placed and len(kind) == 1 and ("c" in placed) != ("l" in placed) else None
+    if r.tool == "impedancia":
+        one = [a for a in given if a.kind in ("H", "F")]
+        placed = _placed(r, [a for a in given if a not in one])
+        return placed | {"elementos": f"{'L' if one[0].kind == 'H' else 'C'}={one[0].value}"} if placed and len(one) == 1 else None
+    if r.tool == "schmitt":
+        placed = _placed(r, given)
+        return placed | {"tipo": "no_inversor" if "no inversor" in said else "inversor"} if placed and "inversor" in said else None
     if r.tool == "delta-y" and len(given) == 1 and re.search(r"\btres (?:resistencias|resistores)(?: iguales)?\b", said):
         return _placed(r, given * 3)
     if r.tool == "serie-e":
@@ -133,8 +180,8 @@ def _by_name(r: _Recipe, said: str, given: list[_Amount]) -> dict[str, str] | No
     if r.tool == "resonancia":
         placed = _placed(r, given)
         kind = [k for k in ("serie", "paralelo") if re.search(rf"\b{k}\b", said)]
-        return placed | {"topo": kind[0]} if placed and len(kind) == 1 else None
-    if r.tool == "valor-eficaz":
+        return placed | {"topo": kind[0] if kind else "serie"} if placed and (len(kind) == 1 or not kind and "r" not in placed) else None      # sin R no importa: f0 es la misma
+    if r.tool == "valor-eficaz" and "forma" not in r.fixed:
         forms = {"seno": r"\b(?:senoidal|sinusoidal|seno|senoide)\b", "cuadrada": r"\bcuadrada\b", "triangular": r"\btriangular\b"}
         placed, kind = _placed(r, given), [k for k, how in forms.items() if re.search(how, said)]
         return placed | {"forma": kind[0]} if placed and len(kind) == 1 else None

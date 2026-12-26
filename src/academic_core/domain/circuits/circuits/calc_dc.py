@@ -352,22 +352,28 @@ registra(Calculadora(
     "CI-CALC-wheatstone", "dc", "Puente de Wheatstone",
     (("R1", "ohm"), ("R2", "ohm"), ("R3", "ohm"), ("R4", "ohm"),
      ("Vs", "V")),
-    ("equilibrio", "Vdiag"), "puente de cuatro brazos",
+    ("equilibrio", "R4_equilibrio", "Vdiag"), "puente de cuatro brazos",
     "equilibrado cuando R1/R2 = R3/R4", "MNA (diagonal nula o no)", "CCE"))
 
 
-def calc_wheatstone(r1, r2, r3, r4, vs):
-    """Equilibrio + tensión de diagonal."""
+def calc_wheatstone(r1, r2, r3, r4=None, vs=None):
+    """Equilibrio, la R4 que lo da y, con ``r4`` y ``vs``, la tensión de diagonal. Sin ``r4``, el puente se toma equilibrado."""
     calc = CALC["CI-CALC-wheatstone"]
     R = [Fraction(_base(_mag(v, "ohm", f"R{i + 1}")))
-         for i, v in enumerate((r1, r2, r3, r4))]
-    Vs = Fraction(_base(_mag(vs, "V", "Vs")))
+         for i, v in enumerate((r1, r2, r3) if r4 is None else (r1, r2, r3, r4))]
+    Vs = Fraction(1) if vs is None else Fraction(_base(_mag(vs, "V", "Vs")))
     if any(x <= 0 for x in R):
         from academic_core.domain.circuits.circuits.contrato import (
             EntradaInvalida,
         )
         raise EntradaInvalida("ramas positivas")
     t = Traza()
+    justa = R[1] * R[2] / R[0]
+    t.anade("equilibrio", "R1/R2 = R3/R4 → R4 = R2·R3/R1",
+            despues=f"R4 = {float(justa):.6g} Ω",
+            motivo="los dos divisores dan la misma tensión y la diagonal queda a 0 V")
+    if r4 is None:
+        R.append(justa)
     r1, r2, r3, r4 = R
     equil = (r1 * r4 == r2 * r3)
     vb = Vs * r2 / (r1 + r2)
@@ -378,7 +384,7 @@ def calc_wheatstone(r1, r2, r3, r4, vs):
             motivo="diagonal en alta impedancia: no se cargan")
     ok, det = _puente_por_mna(R, Vs, vb - vc)
     return _res(calc, "Vdiag = Vs·R2/(R1+R2) − Vs·R4/(R3+R4)",
-                {"equilibrio": equil, "Vdiag": vb - vc},
+                {"equilibrio": equil, "R4_equilibrio": justa, **({} if vs is None else {"Vdiag": vb - vc})},
                 f"{r1}, {r2}, {r3}, {r4} con {vs}", t, ok, det, "V",
                 ("diagonal en alta impedancia",))
 

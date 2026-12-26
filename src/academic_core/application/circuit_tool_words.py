@@ -14,7 +14,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     # tensión, corriente, tiempo
     "vcc": ("V_CC", "V", "alimentación"), "vdd": ("V_DD", "V", "alimentación"), "vs": ("V_S", "V", "fuente"), "vi": ("V_I", "V", "entrada"),
     "vrms": ("V_rms", "V", "valor eficaz del secundario"), "vz": ("V_Z", "V", "tensión zéner"), "vf": ("V_F", "V", "caída en directa"),
-    "vbe": ("V_BE", "V", "tensión base-emisor"), "vbc": ("V_BC", "V", "tensión base-colector"), "vce": ("V_CE", "V", "tensión colector-emisor"),
+    "bjt-polarizacion.vbb": ("V_BB", "V", "si la base tiene su fuente"), "vbe": ("V_BE", "V", "tensión base-emisor"), "vbc": ("V_BC", "V", "tensión base-colector"), "vce": ("V_CE", "V", "tensión colector-emisor"),
     "vceq": ("V_CEQ", "V", "tensión de reposo"), "vcesat": ("V_CE,sat", "V", "saturación"), "ve": ("V_E", "V", "tensión de emisor"), "va": ("V_A", "V", "tensión de Early"),
     "vds": ("V_DS", "V", "tensión drenador-fuente"), "vdsq": ("V_DSQ", "V", "tensión de reposo"), "vgs": ("V_GS", "V", "tensión puerta-fuente"),
     "vgsq": ("V_GSQ", "V", "tensión de reposo"), "vds_sat": ("V_DS,sat", "V", "en lugar de V_GS"), "vsb": ("V_SB", "V", "fuente-sustrato"),

@@ -315,27 +315,45 @@ registra(Calculadora(
     "potencia compleja + fp recalculado con C", "AC"))
 
 
-def calc_potencia_ac(vrms: str, irms: str, phi: str, f: str | None = None,
-                     fp_obj: str | None = None):
-    """P, Q, S, fp (adelanto/retardo) y C para corregir el fp."""
+def calc_potencia_ac(vrms: str, irms: str | None = None, phi: str | None = None, f: str | None = None,
+                     fp_obj: str | None = None, p: str | None = None, fp: str | None = None):
+    """P, Q, S, I, fp (adelanto/retardo) y C para corregir el fp. La carga se da por I o por P, y por φ o por su fp (en retardo)."""
     calc = CALC["CI-CALC-potencia-ac"]
     V = _qdec(Fraction(_base(_mag(vrms, "V", "Vrms"))))
-    I = _qdec(Fraction(_base(_mag(irms, "A", "Irms"))))
-    if V <= 0 or I < 0:
-        raise EntradaInvalida("Vrms > 0, Irms ≥ 0")
-    ph = _deg_a_rad(_fase(phi))
+    if (irms is None) == (p is None):
+        raise EntradaInvalida("la carga se da por su corriente o por su potencia, una de las dos")
+    if (phi is None) == (fp is None):
+        raise EntradaInvalida("el desfase se da por φ o por el factor de potencia, uno de los dos")
     t = Traza()
     with con_precision():
-        c, s = decimal_cos(ph), decimal_sin(ph)
+        if fp is not None:
+            c = _qdec(Fraction(_base(_mag(fp, "1", "factor de potencia"))))
+            if not 0 < c <= 1:
+                raise EntradaInvalida("el factor de potencia va entre 0 y 1")
+            s = (1 - c * c).sqrt()
+            ph = decimal_atan2(s, c)
+        else:
+            ph = _deg_a_rad(_fase(phi))
+            c, s = decimal_cos(ph), decimal_sin(ph)
+        if p is not None:
+            activa = _qdec(Fraction(_base(_mag(p, "W", "P"))))
+            if V <= 0 or activa <= 0 or c <= 0:
+                raise EntradaInvalida("Vrms > 0, P > 0 y |φ| < 90°")
+            I = activa / (V * c)
+            t.anade("corriente", "I = P/(V·cosφ)", despues=f"I = {I} A", motivo="solo la parte en fase con V da potencia activa")
+        else:
+            I = _qdec(Fraction(_base(_mag(irms, "A", "Irms"))))
+        if V <= 0 or I < 0:
+            raise EntradaInvalida("Vrms > 0, Irms ≥ 0")
         P, Q, S = V * I * c, V * I * s, V * I
-        fp = abs(c)
+        cosfi = abs(c)
         car = "adelanto (capacitiva)" if s < 0 else \
             "retardo (inductiva)" if s > 0 else "resistiva pura"
     t.anade("potencia", "P = VI·cosφ, Q = VI·sinφ",
-            despues=f"P = {P} W, Q = {Q} var, S = {S} VA, fp = {fp} "
+            despues=f"P = {P} W, Q = {Q} var, S = {S} VA, fp = {cosfi} "
                     f"en {car}",
             motivo="el signo de Q dice quién adelanta a quién")
-    out = {"P": P, "Q": Q, "S": S, "fp": fp}
+    out = {"P": P, "Q": Q, "S": S, "fp": cosfi, "I": I}
     if fp_obj is not None:
         if f is None:
             raise EntradaInvalida("corregir el fp necesita f")
@@ -365,7 +383,7 @@ def calc_potencia_ac(vrms: str, irms: str, phi: str, f: str | None = None,
         ok_c = True
     ok, det = _potencia_por_compleja(V, I, ph, P, Q, S)
     return _res(calc, "S = P + jQ",
-                out, f"{vrms}, {irms}, φ = {phi}", t,
+                out, f"{vrms}, {irms or p}, " + (f"φ = {phi}" if fp is None else f"fp = {fp}"), t,
                 ok and ok_c, det if ok else det, "W/var/VA",
                 conv=(("ac", "eficaz, phi = adelanto de V sobre I"),))
 
@@ -408,21 +426,28 @@ registra(Calculadora(
     "|Z| evaluada en f0, f1 y f2 (R y R√2, o R/√2)", "AC"))
 
 
-def calc_resonancia(topo: str, r: str, l: str, c: str):
-    """f0, Q, BW, f1/f2 y sobretensión en L (serie) o corriente (paralelo)."""
+def calc_resonancia(topo: str, r: str | None = None, l: str = "", c: str = ""):
+    """f0, Q, BW, f1/f2 y sobretensión en L (serie) o corriente (paralelo). Sin ``r``, solo f0."""
     calc = CALC["CI-CALC-resonancia"]
     tp = topo.strip().lower()
     if tp not in ("serie", "paralelo"):
         raise EntradaInvalida("topología: serie o paralelo")
-    R = _qdec(Fraction(_base(_mag(r, "ohm", "R"))))
+    if not l or not c:
+        raise EntradaInvalida("faltan L o C")
+    R = _qdec(Fraction(_base(_mag(r, "ohm", "R")))) if r is not None else None
     L = _qdec(Fraction(_base(_mag(l, "H", "L"))))
     C = _qdec(Fraction(_base(_mag(c, "F", "C"))))
-    if min(R, L, C) <= 0:
+    if min(L, C) <= 0 or R is not None and R <= 0:
         raise EntradaInvalida("R, L y C positivos")
     t = Traza()
     with con_precision():
         w0 = 1 / (L * C).sqrt()
         f0 = w0 / (2 * decimal_pi())
+        if R is None:
+            xl, xc = 2 * decimal_pi() * f0 * L, 1 / (2 * decimal_pi() * f0 * C)
+            t.anade("resonancia", "f0 = 1/(2π√LC)", despues=f"f0 = {f0} Hz", motivo="se anulan las reactancias; Q y el ancho de banda piden R")
+            return _res(calc, "f0 = 1/(2π√LC)", {"f0": f0}, f"{topo} L={l}, C={c}", t, abs(xl - xc) <= xl * Decimal("1e-12"),
+                        f"a f0, ωL = {xl} Ω y 1/(ωC) = {xc} Ω", "Hz", conv=(("ac", "pico, e^+jωt"),))
         q = (w0 * L / R) if tp == "serie" else (R / (w0 * L))
         bw = f0 / q
         # las exactas: |X| = R en serie (|B| = 1/R en paralelo); f1·f2 = f0² y f2 − f1 = BW con cualquier Q
@@ -519,14 +544,14 @@ def calc_trifasica(conexion: str, vlinea: str, ilinea: str, fp: str):
 registra(Calculadora(
     "CI-CALC-trafo", "ac", "Transformador ideal y reflejo",
     (("n", "1"), ("V1", "V"), ("RL", "ohm")),
-    ("V2", "Zvista"),
+    ("V2", "Zvista", "I2", "I1", "P"),
     "ideal sin pérdidas ni dispersión, carga resistiva",
     "acoplo perfecto, régimen permanente",
     "puerto medido con fuente de prueba", "AC"))
 
 
 def calc_transformador(n: str, v1: str, rl: str):
-    """V2 = V1/n y Z vista = n²·RL, con medida en el primario."""
+    """V2 = V1/n, Z vista = n²·RL y las dos corrientes, con medida en el primario."""
     calc = CALC["CI-CALC-trafo"]
     nn = Fraction(_base(_mag(n, "1", "relación n")))
     V1 = _qdec(Fraction(_base(_mag(v1, "V", "V1"))))
@@ -540,9 +565,14 @@ def calc_transformador(n: str, v1: str, rl: str):
     t.anade("trafo", "V2 = V1/n; Zvista = n²·RL",
             despues=f"V2 = {v2} V, Zvista = {zvista} Ω",
             motivo="el flujo común fija voltios por espira")
+    i2 = v2 / RL
+    i1 = i2 / nd
+    t.anade("corrientes", "I2 = V2/RL; I1 = I2/n",
+            despues=f"I2 = {i2} A, I1 = {i1} A",
+            motivo="sin pérdidas, V1·I1 = V2·I2")
     ok, det = _trafo_por_mna(nn, RL, zvista)
     return _res(calc, "V2 = V1/n; Zvista = n²·RL",
-                {"V2": v2, "Zvista": zvista},
+                {"V2": v2, "Zvista": zvista, "I2": i2, "I1": i1, "P": v2 * i2},
                 f"n={n}, V1={v1}, RL={rl}", t, ok, det, "V/ohm",
                 conv=(("ac", "ideal, pico, e^+jωt"),))
 
