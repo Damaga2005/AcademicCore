@@ -256,10 +256,23 @@ Rectangle {
                 color: Theme.secondary
                 text: "Esta pantalla aún no se ha pasado a la interfaz nueva."
             }
+            PickStrip {
+                id: labTabs
+                visible: nav.labTabs.length > 0
+                anchors.top: heading.bottom
+                anchors.topMargin: visible ? (page.ownHeading ? 0 : 10) : 0
+                width: parent.width
+                height: visible ? bar.implicitHeight : 0
+                bar.objectName: "labTabs"
+                bar.small: parent.width < 960
+                rows: nav.labTabs
+                now: nav.current
+                onChosen: id => nav.go(id)
+            }
             Loader {
                 objectName: "screen"
-                anchors.top: heading.bottom
-                anchors.topMargin: page.ownHeading ? 0 : nav.current === "labs" ? 14 : 12
+                anchors.top: labTabs.visible ? labTabs.bottom : heading.bottom
+                anchors.topMargin: labTabs.visible ? 12 : (page.ownHeading ? 0 : nav.current === "labs" ? 14 : 12)
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: page.bleeds ? -20 : 0  // se desplaza hasta el borde, como la maqueta
                 width: parent.width

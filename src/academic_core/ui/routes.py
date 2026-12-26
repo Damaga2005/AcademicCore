@@ -231,10 +231,26 @@ RAIL_LABELS = {
 RAIL_GROUPS = {
     "practice/exercises": "Practicar",
     "labs": "Laboratorios",
-    "engineering/signals": "Señales y sistemas",
-    "engineering/circuits": "Circuitos",
-    "engineering/devices": "Electrónica",
 }
+
+#: laboratorios con varias rutas agrupadas bajo una sola entrada en la barra lateral
+LAB_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("engineering/signals", "Señales y sistemas", (
+        "engineering/signals", "engineering/fourier", "engineering/convolution",
+        "engineering/multiplex", "engineering/dft", "engineering/listen",
+        "engineering/filter-design", "engineering/comms", "engineering/samples",
+        "engineering/signals-drill",
+    )),
+    ("engineering/circuits", "Circuitos", (
+        "engineering/circuits", "engineering/transform",
+        "engineering/analysis", "engineering/lab",
+    )),
+    ("engineering/devices", "Electrónica", (
+        "engineering/devices", "engineering/analog", "engineering/control",
+        "engineering/measurement", "engineering/rf", "engineering/power",
+        "engineering/calculators",
+    )),
+)
 
 #: (clave, etiqueta, rutas). La primera ruta es la de entrada.
 RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -278,6 +294,11 @@ def rail_entry(route_id: str) -> tuple[str, str, tuple[str, ...]]:
     return next(entry for entry in RAIL if route_id in entry[2])
 
 
+def lab_group(route_id: str) -> tuple[str, str, tuple[str, ...]] | None:
+    """Grupo de laboratorio (entrada, título, subrutas) al que pertenece ``route_id``, o ``None``."""
+    return next((entry for entry in LAB_GROUPS if route_id in entry[2]), None)
+
+
 def rail_crumbs(route: Route, subject: str | None = None,
                 project: str | None = None, shelf: str = "") -> list[tuple[str, str | None]]:
     _key, label, ids = rail_entry(route.id)
@@ -288,5 +309,7 @@ def rail_crumbs(route: Route, subject: str | None = None,
         trail.append((subject or "Sin asignatura", "learn/subject/summary"))
     if route.area == "projects":
         trail.append((project or "Sin proyecto", "projects/summary"))
+    if (group := lab_group(route.id)) is not None:
+        trail.append((group[1], group[0] if route.id != group[0] else None))
     trail.append((shelf if shelf and route.id in ("library/subject", "library/year") else route.label, None))
     return trail

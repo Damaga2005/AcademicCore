@@ -152,3 +152,32 @@ def test_crumbs_never_go_under_the_search_box(shell):
             assert fits == (crumbs.opacity() == 1) == crumbs.isEnabled(), (route, width)
             seen.add(fits)
     assert seen == {True, False}
+
+
+def test_labs_sidebar_groups_signals_circuits_electronics(qapp):
+    nav = qml_nav.Nav()
+    nav.go("labs")
+    assert [s["label"] for s in nav.sections] == [
+        "Todos", "Matemáticas", "Física", "Lógica digital", "Aeroespacial",
+        "Señales y sistemas", "Circuitos", "Electrónica",
+    ]
+    assert nav.labTabs == []
+
+    nav.go("engineering/fourier")
+    assert [s["label"] for s in nav.sections if s["active"]] == ["Señales y sistemas"]
+    assert len(nav.labTabs) == 10
+    assert nav.labTabs[1] == {"id": "engineering/fourier", "text": "Señales y Fourier"}
+    assert [c["text"] for c in nav.crumbs] == ["Laboratorios", "Señales y sistemas", "Señales y Fourier"]
+
+    nav.go("engineering/analysis")
+    assert [s["label"] for s in nav.sections if s["active"]] == ["Circuitos"]
+    assert [t["text"] for t in nav.labTabs] == ["Resolver", "Transformar", "Simular y medir", "Laboratorio virtual"]
+
+    nav.go("engineering/control")
+    assert [s["label"] for s in nav.sections if s["active"]] == ["Electrónica"]
+    assert len(nav.labTabs) == 7
+    assert any(t["id"] == "engineering/control" for t in nav.labTabs)
+
+    nav.go("engineering/digital-logic")
+    assert [s["label"] for s in nav.sections if s["active"]] == ["Lógica digital"]
+    assert nav.labTabs == []

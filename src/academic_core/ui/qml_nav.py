@@ -201,6 +201,8 @@ class Nav(QObject):
             return self._project_sections()
         if key == "library":
             return self._library_sections()
+        if key == "labs":
+            return self._lab_sections()
         if key == "practice":
             return [{"id": i, "label": routes.rail_route(i).label, "group": routes.RAIL_GROUPS.get(i, ""),
                      "active": i == self.current or (i == ids[0] and self.current == "practice/exercise"),
@@ -208,6 +210,34 @@ class Nav(QObject):
         return [{"id": i, "label": routes.rail_route(i).label, "active": i == self.current,
                  "group": routes.RAIL_GROUPS.get(i, "")}
                 for i in ids]
+
+    def _lab_sections(self) -> list[dict]:
+        """Una entrada por laboratorio; los agrupados muestran sus apartados en pestañas arriba."""
+        grouped = {m: entry for entry in routes.LAB_GROUPS for m in entry[2]}
+        seen: set[str] = set()
+        out: list[dict] = []
+        for rid in routes.rail_entry("labs")[2]:
+            if rid in grouped:
+                entry_id, label, members = grouped[rid]
+                if entry_id in seen:
+                    continue
+                seen.add(entry_id)
+                out.append({"id": entry_id, "label": label,
+                            "active": self.current in members,
+                            "group": routes.RAIL_GROUPS.get(entry_id, "")})
+            else:
+                out.append({"id": rid, "label": routes.rail_route(rid).label,
+                            "active": rid == self.current,
+                            "group": routes.RAIL_GROUPS.get(rid, "")})
+        return out
+
+    @Property("QVariantList", notify=changed)
+    def labTabs(self) -> list[dict]:
+        """Pestañas internas de los laboratorios agrupados (Señales, Circuitos, Electrónica)."""
+        group = routes.lab_group(self.current)
+        if group is None:
+            return []
+        return [{"id": rid, "text": routes.rail_route(rid).label} for rid in group[2]]
 
     def set_exercise_count(self, count: int) -> None:
         """Los de la asignatura elegida en Practicar, para la columna de secciones."""
