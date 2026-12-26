@@ -613,6 +613,20 @@ _COLOR_DE_DIGITO = {v: k for k, v in _DIGITO.items()
                       if k != "marron"}
 _COLOR_DE_DIGITO[1] = "marrón"
 
+#: otras maneras de decirlos, además del femenino («roja», «amarilla»)
+_OTRO_NOMBRE = {"cafe": "marrón", "café": "marrón", "morado": "violeta", "lila": "violeta"}
+
+
+def color_de_banda(palabra: str) -> str | None:
+    """El color de banda que nombra una palabra suelta («roja» → «rojo»), o ``None`` si no es ninguno."""
+    p = palabra.strip().lower()
+    for uno in (p, p[:-1] + "o" if p.endswith("a") else p):
+        uno = _OTRO_NOMBRE.get(uno, uno)
+        if uno in _MULT:
+            return "marrón" if uno == "marron" else uno
+    return None
+
+
 registra(Calculadora(
     "CI-CALC-colores", "unidades", "Código de colores de resistencias",
     (("bandas", "1"), ("valor", "ohm"), ("cifras", "1")),
@@ -634,7 +648,7 @@ def calc_colores(bandas: str | None = None, valor: str | None = None,
     if bandas is not None and valor is not None:
         raise EntradaInvalida("bandas o valor, no las dos")
     if bandas is not None:
-        cols = bandas.replace(";", " ").replace(",", " ").lower().split()
+        cols = [color_de_banda(c) or c for c in bandas.replace(";", " ").replace(",", " ").lower().split()]
         # n cifras: n−1 dígitos + multiplicador + tolerancia (+ tempco).
         # La tolerancia siempre va en cols[n−1]; el tempco, si lo hay, en
         # cols[n] (4 bandas: tol; 5 bandas: tol + tempco).

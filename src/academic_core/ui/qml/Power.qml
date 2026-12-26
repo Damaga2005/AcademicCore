@@ -16,6 +16,6 @@ PageFlick {
     PickStrip { width: root.room; bar.objectName: "powerPlace"; now: cable.place; rows: [{ id: "converter", text: "Convertidor DC-DC" }, { id: "cable", text: "Elegir un cable" }]; onChosen: id => cable.go(id) }
     Loader { active: cable.place === "converter"; visible: active; width: root.room; sourceComponent: ConverterBench { width: root.room } }
     Loader { active: cable.place === "cable"; visible: active; width: root.room; sourceComponent: CableBench { width: root.room } }
-    ToolDesk { id: desk; width: root.room; area: "power"; onReach: item => Qt.callLater(() => { root.contentY = Math.max(0, Math.min(root.contentHeight - root.height, desk.y + item.mapToItem(desk, 0, 0).y - 8)) }) }
+    ToolDesk { width: root.room; area: "power" }
     MoreTools { width: root.room; area: "engineering/power" }
 }

@@ -22,6 +22,7 @@ from academic_core.application import circuit_sketch as K
 from academic_core.application.circuit_autolayout import draw
 from academic_core.application.circuit_scene import G, scene, svg
 from academic_core.application.circuit_values import fields, kind_name, new_tail, set_model
+from academic_core.application.statement_where import elsewhere
 from academic_core.domain.circuits.circuits.lectura_respuesta import magnitud
 
 from .save_file import save
@@ -90,7 +91,7 @@ class BenchBridge(DataBridge):
         self._tries: dict[str, dict] = {}
         self._at = 0
         self._comparison, self._spread, self._percent = [], {}, "5"
-        self._statement = {"text": STATEMENT[0], "wiring": STATEMENT[1], "read": [], "netlist": "", "error": ""}
+        self._statement = {"text": STATEMENT[0], "wiring": STATEMENT[1], "read": [], "netlist": "", "error": "", "elsewhere": {}}
         style = state_store.schematic_style()
         self._style = style if style in ("iec", "ansi") else "ansi"
         self._begin()
@@ -798,11 +799,11 @@ class BenchBridge(DataBridge):
     def interpret(self, text: str, wiring: str) -> None:
         if wiring.strip() == STATEMENT[1] and text.strip() != STATEMENT[0]:       # las conexiones del ejemplo no son las de otro enunciado
             wiring = ""
-        self._statement = {"text": text, "wiring": wiring, "read": [], "netlist": "", "error": ""}
+        self._statement = {"text": text, "wiring": wiring, "read": [], "netlist": "", "error": "", "elsewhere": {}}
         try:
             found = D.from_statement(text, wiring)
         except Exception as exc:  # noqa: BLE001 — frontera: se enseña lo que no se ha entendido
-            self._statement["error"] = D.pretty(str(exc))
+            self._statement |= {"error": D.pretty(str(exc)), "elsewhere": elsewhere(text, "Circuitos")}
             self.changed.emit()
             return
         self._statement |= {"read": found["read"], "netlist": found["text"]}

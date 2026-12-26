@@ -285,6 +285,16 @@ class ToolsBridge(_Saved):
         self._used(self.tool)
         self._choose()
 
+    @Slot(str, str)
+    def fill(self, tool: str, values: str) -> None:
+        """Una calculadora con sus casillas ya puestas, desde un enunciado del buscador."""
+        if not (area := T.home(tool)):
+            return
+        self._texts[tool] = {str(k): str(v) for k, v in json.loads(values).items()}
+        self._tools[area] = tool
+        self._used(tool)
+        self.start(area)
+
     @Slot()
     def example(self) -> None:
         self._texts.pop(self.tool, None)

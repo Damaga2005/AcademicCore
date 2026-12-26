@@ -11,6 +11,7 @@ import re
 from collections.abc import Iterator
 
 from academic_core.application.palette import SOLVE, Entry
+from academic_core.application.statement_tools import tools
 from academic_core.errors import AcademicCoreError
 
 _VERB = r"(?:calcula|halla|haz|dibuja|resuelve|obt[eé]n|simplifica|minimiza|analiza|estudia)?\s*"
@@ -77,6 +78,7 @@ def _loop(text: str) -> Entry | None:
 
 
 def found(text: str) -> Iterator[Entry]:
+    yield from tools(text)
     for look in (_logic, _system, _convolution, _dft, _fourier, _loop):
         try:
             e = look(text)

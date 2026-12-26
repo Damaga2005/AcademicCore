@@ -9,7 +9,8 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QObject, Qt, QThreadPool  # noqa: E402
+from PySide6.QtCore import QObject, QPointF, Qt, QThreadPool  # noqa: E402
+from PySide6.QtQuick import QQuickItem  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from test_library import filled, folder  # noqa: E402, F401 - fixtures
 from test_qml_subjects import (  # noqa: E402, F401 - fixtures
@@ -357,6 +358,8 @@ def test_it_opens_there_already_solved(screen, text, page, bridge, good):  # noq
     ("convolución de Π(t) y 2Π(t/3)", "engineering/convolution", lambda c: [c("conv")._texts[k] for k in ("mode", "kind", "first", "second")] == ["conv", "t", "Π(t)", "2Π(t/3)"]),
     ("DFT de 8 puntos de {1,2,3,4}", "engineering/dft", lambda c: c("dft")._mode == "make" and [c("dft")._texts["make"][k] for k in ("text", "L", "N")] == ["{1,2,3,4}", "4", "8"]),
     ("transformada de Fourier de rect(t)", "engineering/fourier", lambda c: c("fou")._texts["signal"] == "rect(t)" and c("fou")._texts["period"] == ""),
+    ("Un LED de 2 V y 20 mA se alimenta con 5 V. ¿Qué resistencia hace falta?", "engineering/devices", lambda c: c("kit").tool == "led-serie" and any(v["value"] == "150 Ω" for v in c("kit").result["values"])),
+    ("Pasa a estrella un triángulo de 30, 60 y 90 Ω", "engineering/calculators", lambda c: c("kit").tool == "delta-y" and [v["value"] for v in c("kit").result["values"]][:3] == ["15 Ω", "10 Ω", "30 Ω"]),
     ("G(s) = 10/(s(s+2))", "engineering/control", lambda c: c("loop")._mode == "tf" and c("loop")._texts == {"g": "10/(s(s+2))", "kind": "none"}),
 ])
 def test_it_goes_to_its_own_laboratory(screen, text, page, good):  # noqa: F811
@@ -401,6 +404,23 @@ def test_a_laboratory_says_whose_it_is(screen, bridge, page, text, note, lab, th
     assert seen.property("visible") and seen.property("height") > 0
     _click(widget, next(i for i in seen.childItems() if i.objectName() == "elsewhereOpen"))
     assert nav.current == there
+
+
+def test_circuits_says_whose_it_is(screen):  # noqa: F811
+    widget, nav = screen("home", 1440, 800)
+    nav.go("engineering/circuits")
+    b = widget.rootContext().contextProperty("bench")
+    b.interpret("Un LED de 2 V y 20 mA se alimenta con 5 V. ¿Qué resistencia hace falta?", "")
+    assert b.statement["error"] and b.statement["elsewhere"]["lab"] == "Calculadoras"
+    nav.go(b.statement["elsewhere"]["go"])
+    assert nav.current == "engineering/devices" and widget.rootContext().contextProperty("kit").tool == "led-serie"
+    form = None
+    for _ in range(100):                                          # y la página baja hasta ella: arriba hay un banco entero
+        QTest.qWait(40)
+        form = form or widget.rootObject().findChild(QQuickItem, "tool")
+        if form is not None and 0 <= form.mapToScene(QPointF(0, 0)).y() < 400:
+            break
+    assert 0 <= form.mapToScene(QPointF(0, 0)).y() < 400
 
 
 def test_what_nobody_knows_is_still_said(screen):  # noqa: F811

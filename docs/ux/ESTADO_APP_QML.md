@@ -67,6 +67,8 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-12 | `engineering/circuits`, `analysis`, `transform`, `lab`, `devices`, `analog`, `control`, `measurement`, `rf`, `power`, `calculators` | Resolver, simular y medir, transformar, laboratorio virtual, y un banco más sus calculadoras en cada tema | Subir una foto (CI-15), exámenes (CI-13), resto de CI-24 |
 | UI-13 | `engineering/aerospace` | Órbitas, maniobras, cobertura, balance de enlace | Nubes, centelleo y R0,01 piden descargar los mapas de la UIT (unos 820 MB) |
 
+**Enunciado → calculadora** (2026-12-26): `application/statement_tools.py` reconoce problemas corrientes de electrónica y abre la calculadora con las casillas puestas (`tell:tool|…` → `ToolsBridge.fill`). Una fila de `_RECIPES` por problema; toda cantidad del enunciado tiene que caer en una casilla. No leído todavía: ganancia de un operacional sin tensión de entrada, transistor con VBB, corriente del primario de un transformador, motor por su potencia, R4 de un puente en equilibrio.
+
 **«Más cálculos»** (2026-12-25) está en las 24 pantallas de laboratorio: como apartado en Matemáticas, Física, Lógica digital y Aeroespacial, y plegado al pie en los demás. Enseña todo lo público de `academic_core.domain` que es de un laboratorio, y 12 servicios de `application/` que ninguna pantalla nueva usaba (`EXTRA`, en `tools/engine_index.py`): 1 334 módulos y 12 343 piezas (funciones, objetos que crear, y lo que se hace con ellos), con buscador, formulario, resultado, «Copiar» y «Al documento…». Qué módulo va a qué pantalla lo dice `AREAS`, en `application/engine_run.py`.
 
 Sus límites:

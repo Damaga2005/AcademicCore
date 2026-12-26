@@ -14,6 +14,6 @@ PageFlick {
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Op-amp, etapas, realimentación, filtros, osciladores y conversión A/D. Arriba, un diseñador de filtros; abajo, las calculadoras analógicas con sus pasos." }
     }
     FilterBench { width: root.room }
-    ToolDesk { id: desk; width: root.room; area: "analog"; onReach: item => Qt.callLater(() => { root.contentY = Math.max(0, Math.min(root.contentHeight - root.height, desk.y + item.mapToItem(desk, 0, 0).y - 8)) }) }
+    ToolDesk { width: root.room; area: "analog" }
     MoreTools { width: root.room; area: "engineering/analog" }
 }

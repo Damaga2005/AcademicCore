@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 _N = r"\d+(?:[.,]\d+)?(?:\s?[·x]\s?10\^?[-−]?\d+)?"
 _WORDS = {"kiloohmios": "kΩ", "kilohmios": "kΩ", "megaohmios": "MΩ", "ohmios": "Ω", "ohmio": "Ω", "ohms": "Ω", "ohm": "Ω", "microfaradios": "µF", "nanofaradios": "nF",
@@ -92,6 +93,74 @@ def _sentences(text: str) -> tuple[str, str]:
         else:
             said.append(piece)
     return " ".join(said), " ".join(asked)
+
+
+_GEAR = r"bombillas?|lamparas?|planchas?|faros?|estufas?|calefactor(?:es)?|radiador(?:es)?|hornos?|tostador(?:a|as|es)?|secador(?:es)?|hervidor(?:es)?|calentador(?:es)?|focos?"
+_RATED = re.compile(rf"\b(?P<what>{_GEAR}|otr[ao]s?)(?P<of>(?: \w+){{0,2}}? de) (?P<w>{_N}) ?(?P<k>k?)w\b(?P<at>(?: (?:a|y|para)|,| ?/) ?(?P<v>{_N}) ?v\b(?! (?:de|en) (?:la )?(?:red|fuente))(?: cada una)?)?")
+
+
+def _by_power(said: str, asked: str) -> tuple[str, str, dict[str, str]]:
+    """«Una bombilla de 60 W y otra de 40 W a 230 V»: cada aparato, por su resistencia V²/P. Lo leído y la pregunta con ellas, y cómo se dijo cada una.
+
+    Si solo se da una tensión es a la vez la suya y la de la red, y eso vale si van en paralelo o si es uno solo."""
+    said = re.sub(rf"(?i)\b((?:{_GEAR}|otr[ao]s?) de) ({_N} ?V) ?(?:y|,|/) ?({_N} ?k?W)\b", r"\1 \3 y \2", said)
+    f = _fold(said)
+    found = list(_RATED.finditer(f))
+    if not found or found[0]["what"].startswith("otr"):
+        return said, asked, {}
+    volts = re.findall(rf"({_N}) ?v\b", f)
+    own = [m for m in found if m["v"]]
+    if len(volts) == 1:
+        own, rated = [], volts[0]
+        if re.search(r"\bserie\b", f) or "paralelo" not in f and (len(found) > 1 or found[0]["what"].endswith("s")):
+            raise NotTold("no sé para qué tensión son los aparatos, o cómo se unen: con una potencia hace falta la tensión a la que la dan", sure=True)
+    elif not volts or len(own) != len(found) and not (len(own) == 1 and own[0] is found[-1]):
+        raise NotTold("no sé para qué tensión es cada aparato: di «de 60 W y 230 V»", sure=True)
+    else:
+        rated = own[-1]["v"]
+    named: dict[str, str] = {}
+    of_kind: dict[str, set[str]] = {}
+    out, last, kind, by_watts = [], 0, "", {}
+    for m in found:
+        kind = kind if m["what"].startswith("otr") else m["what"]
+        watts, at = Decimal(_plain(m["w"])) * (1000 if m["k"] else 1), Decimal(_plain(m["v"] if own and m["v"] else rated))
+        if not watts or not at:
+            raise NotTold("un aparato de 0 W o de 0 V no dice su resistencia")
+        ohms = f"{(at * at / watts).quantize(Decimal('1e-12')).normalize():f} Ω"
+        named[ohms] = f"{said[m.start('w'):m.end('w')]} {'kW' if m['k'] else 'W'} a {str(at).replace('.', ',')} V, V²/P = {float(at * at / watts):.4g} Ω".replace(".", ",")
+        of_kind.setdefault(re.sub(r"(?<=[aeiou])s$|(?<=r)es$", "", kind), set()).add(ohms)
+        by_watts.setdefault(watts, ohms)
+        many = m["what"].endswith("s")
+        out += [said[last:m.start()], ("otras" if many else "otra") if m["what"].startswith("otr") else "bombillas" if many else "bombilla", " de ", ohms]
+        last = m.end() if own else m.end("k") + 1
+    out.append(said[last:])
+    return "".join(out), _asked_gear(asked, of_kind, by_watts), named
+
+
+def _plain(number: str) -> str:
+    return _spice(number, "")
+
+
+def _asked_gear(asked: str, of_kind: dict[str, set[str]], by_watts: dict[Decimal, str]) -> str:
+    """«la de 40 W», «la plancha», «cada bombilla»: en la pregunta, por su resistencia."""
+    def watts(m: re.Match) -> str:
+        if (one := by_watts.get(Decimal(_plain(m[1])) * (1000 if m[2] else 1))) is None:
+            raise NotTold(f"no sé de qué son los {m[0]}")
+        return one
+    asked = re.sub(rf"({_N}) ?(k?)W\b", watts, asked)
+    f, out, last = _fold(asked), [], 0
+    for m in re.finditer(rf"\b(la|el|cada|una|las|los) ({_GEAR})\b(?! de {_N})(?! (?:\w+ )?de {_N})", f):
+        kind = re.sub(r"(?<=[aeiou])s$|(?<=r)es$", "", m[2])
+        mine = of_kind.get(kind, set())
+        if m[1] in ("cada", "las", "los"):
+            new = "cada una"
+        elif len(mine) == 1:
+            new = "la de " + next(iter(mine))
+        else:
+            raise NotTold(f"no sé cuál es «{asked[m.start():m.end()]}»: di su potencia")
+        out += [asked[last:m.start()], new]
+        last = m.end()
+    return "".join(out) + asked[last:]
 
 
 def _read_parts(said: str) -> tuple[_Told, str]:
@@ -534,9 +603,12 @@ def read(statement: str) -> dict | None:
     """``{"text", "asks", "read"}`` como ``circuit_desk.from_statement``; ``None`` si el texto no cuenta un circuito con palabras."""
     text = _tidy(statement)
     said, asked = _sentences(text)
+    if re.search(r"\b(?:maxima potencia|potencia maxima|maxima transferencia)\b", _fold(text)):
+        raise NotTold("aquí se busca la carga, y la red no la dice: está en Calculadoras, «Carga y máxima potencia»", sure=True)
+    said, asked, gear = _by_power(said, asked)
     whole = not any(m[3] in _KIND for m in _AMOUNT.finditer(said))
     if whole:
-        said = " ".join(x for x in (said, asked) if x)
+        said, _none, gear = _by_power(" ".join(x for x in (said, asked) if x), "")
         if not any(m[3] in _KIND for m in _AMOUNT.finditer(said)):
             return None
     told, marked = _read_parts(said)
@@ -619,7 +691,7 @@ def read(statement: str) -> dict | None:
     elif told.inner:
         raise NotTold("hay una resistencia interna y no veo de qué fuente")
     lines += [f"{p.ref} {p.nodes[0]} {p.nodes[1]} {p.value}" for p in told.parts]
-    read_.append("Piezas: " + ", ".join(f"{p.ref} = {p.text}" for p in told.parts))
+    read_.append("Piezas: " + ", ".join(f"{p.ref} = {gear.get(p.text, p.text)}" for p in told.parts))
     if len(told.parts) > 1:
         read_.append("Unión: " + _say(node, told.parts)[1:-1] + (f" ({how})" if how else "") + " · + es en serie y ∥ en paralelo")
     if any(p.ref.startswith("VD") for p in told.parts):

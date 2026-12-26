@@ -13,24 +13,8 @@ Column {
     signal summoned                // la han pedido desde fuera: la página la enseña
     objectName: "moreTools"
     spacing: 14
-    function reach(item) {         // la página que lo lleva, hasta ahí
-        for (var p = root.parent; p && p.contentY === undefined; p = p.parent) {}
-        if (p) down.go(p, item)
-    }
-    Timer {                        // y sigue ahí mientras lo de arriba termina de calcularse y crece; si se mueve la página a mano, la deja
-        id: down
-        property var page
-        property var item
-        property int left: 0
-        property real last: -1
-        interval: 60
-        repeat: true
-        function go(p, i) { page = p; item = i; left = 40; last = -1; restart() }
-        onTriggered: {
-            if (!page || !item || --left < 0 || page.moving || last >= 0 && Math.abs(page.contentY - last) > 1) { stop(); return }
-            page.contentY = last = Math.max(0, Math.min(page.contentHeight - page.height, item.mapToItem(page.contentItem, 0, 0).y - 8))
-        }
-    }
+    function reach(item) { down.go(item) }  // la página que lo lleva, hasta ahí
+    Reacher { id: down }
     function ask(tool) { root.wanted = tool; root.summoned(); if (!root.fixed) root.open = true; if (body.item) body.item.take() }
     Connections { target: nav; function onEngineAsked(route, tool) { if (route === root.area) root.ask(tool) } }
     AcCard {

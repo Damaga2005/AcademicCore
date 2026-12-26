@@ -82,7 +82,8 @@ def test_solo_calc_ac_nombra_colores_de_bandas():
     # «violeta» y «marrón» no salen en otro sentido en Circuitos; física nuclear
     # los usa para los quarks (otro laboratorio, sin bandas).
     # circuit_tool_measurement solo tiene los colores que se escriben de ejemplo en la calculadora, que da su valor.
-    fuera = {"relativitat_nuclear_particules.py", "circuit_tool_measurement.py"}
+    # physics_phrases_everyday habla de luz violeta en un prisma.
+    fuera = {"relativitat_nuclear_particules.py", "circuit_tool_measurement.py", "physics_phrases_everyday.py"}
     con = sorted(p.name for p in src.rglob("*.py")
                  if p.name not in fuera
                  and re.search(r"\b(violeta|marrón)\b", p.read_text(encoding="utf-8")))

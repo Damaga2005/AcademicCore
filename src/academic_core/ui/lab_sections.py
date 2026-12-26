@@ -116,6 +116,7 @@ _TELL = {
     "corr": ("engineering/convolution", (("conv", "setKind", "{2}"), ("conv", "setMode", "corr"), ("conv", "put", "first", "{0}"), ("conv", "put", "second", "{1}"))),
     "dft": ("engineering/dft", (("dft", "setMode", "make"), ("dft", "put", "text", "{0}"), ("dft", "put", "window", "rect"), ("dft", "put", "L", "{1}"), ("dft", "put", "N", "{2}"), ("dft", "put", "fm", ""))),
     "fourier": ("engineering/fourier", (("fou", "put", "period", ""), ("fou", "setFilter", "none"), ("fou", "put", "signal", "{0}"))),
+    "tool": ("{0}", (("kit", "fill", "{1}", "{2}"),)),
     "loop": ("engineering/control", (("loop", "study_plant", "{0}", {"kind": "none"}),)),
 }
 
@@ -127,7 +128,7 @@ def tell(what: str, go: Callable[[str], None], bridge: Callable[[str], object]) 
         return False
     route, asks = _TELL[kind]
     given = {f"{{{k}}}": str(v) for k, v in enumerate(json.loads(args))}
-    go(route)
+    go(given.get(route, route))
     for name, method, *rest in asks:
         getattr(bridge(name), method)(*(given.get(x, x) if isinstance(x, str) else x for x in rest))
     return True
