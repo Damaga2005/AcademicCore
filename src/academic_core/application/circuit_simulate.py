@@ -58,6 +58,9 @@ def _say(exc: Exception) -> str:
     text = pretty(str(exc))
     if "difieren" in text or "discrepa" in text:
         return "El cálculo no sale igual con un paso más fino, así que no se enseña. Prueba con un tiempo más corto o una señal más lenta."
+    if "transitorio" in text and ("diverged" in text or "paso interno" in text):
+        return ("El cálculo se atasca en algún instante: suele pasar cuando algo cambia de golpe sin nada que lo frene. Pon un condensador pequeño donde "
+                "salta la tensión, o capacidades en el modelo del transistor o del diodo (TT, CJO, CJE, CJC).")
     if "régimen permanente" in text and "es un cable" in text:
         return text.split(". Pide el transitorio")[0][:1].upper() + text.split(". Pide el transitorio")[0][1:] + ". Arranca desde reposo."
     if "Jacobian" in text or "initial DC solve" in text:
@@ -317,6 +320,37 @@ def _times(circuit) -> tuple[float, float]:
     return slow, swing
 
 
+def _grows(circuit) -> bool:
+    """¿Hay una oscilación que crece en torno al punto de trabajo?"""
+    from academic_core.domain.circuits.circuits.modos_naturales import modos
+    try:
+        return any(z.real > 1e-6 * abs(z) and abs(z.imag) > 1e-6 * abs(z) for z in modos(circuit))
+    except Exception:  # noqa: BLE001 — solo sirve para proponer una ventana
+        return False
+
+
+def _edge(circuit) -> float:
+    """La subida o bajada más corta que lleva escrita una fuente PULSE; 0 si no hay."""
+    from academic_core.domain.circuits.circuits.ondas_spice import onda
+    out = []
+    for c in circuit.components:
+        text = str((c.parameters or {}).get("tran") or "")
+        if text.upper().startswith("PULSE"):
+            wave = onda(text, "V", Decimal(1), Decimal(0))
+            out += [float(wave[k]) for k in ("tr", "tf") if wave[k]]
+    return min(out, default=0.0)
+
+
+def _switching(circuit) -> float:
+    """Sin señal y con dos transistores o más, puede ser un astable: en el punto de trabajo están los dos saturados y sus tiempos
+    no dicen nada del periodo, que es de R·C. La mitad del producto de todas las R por todas las C; 0 si no es el caso."""
+    if sum(c.type.upper() in "QMJ" for c in circuit.components) < 2 or any((c.parameters or {}).get("wave") or (c.parameters or {}).get("tran")
+                                                                       for c in circuit.components):
+        return 0.0
+    r, c = (sum(float(x.value.to_base()) for x in circuit.components if x.type.upper() == k) for k in "RC")
+    return r * c / 2
+
+
 def _initial(r: Rig, rig: G.Loaded, start: str) -> dict:
     """Tensión de cada C y corriente de cada L en t = 0: lo escrito con IC= manda; con ``op``, las del circuito de antes."""
     ic = {}
@@ -341,7 +375,8 @@ def _initial(r: Rig, rig: G.Loaded, start: str) -> dict:
 
 def _setup(r: Rig, probes: list[str], asked: dict) -> tuple:
     """Las señales, el arranque y la ventana del osciloscopio."""
-    slow, swing = _times(G.load(r, []).circuit) if r.storage else (0.0, 0.0)
+    bare = G.load(r, []).circuit if r.storage else None
+    slow, swing = _times(bare) if bare is not None else (0.0, 0.0)
     signals = asked.get("signals") or {}
     seen = min(slow, swing) if swing and slow else slow      # si oscila mucho antes de calmarse, la señal va al ritmo de la oscilación
     waves = {x.ref: G.wave_of(r, x, signals.get(x.ref), seen) for x in r.sources}
@@ -357,6 +392,10 @@ def _setup(r: Rig, probes: list[str], asked: dict) -> tuple:
         end = (2 if rings else 5) / min(freqs)
     else:
         end = Decimal(repr(G.round_nice(5 * max(slow, swing)) if not slow else 5 * slow)) if slow or swing else Decimal("0.001")
+        if bare is not None and 5 * _switching(bare) > end:
+            end = Decimal(repr(G.round_nice(5 * _switching(bare))))
+        elif swing and end < RINGS * Decimal(repr(swing)) and _grows(bare):
+            end = Decimal(repr(G.round_nice(RINGS * swing)))     # un oscilador: lo que interesa es cómo arranca y a qué amplitud llega
         if swing and end > RINGS * Decimal(repr(swing)):
             end = Decimal(repr(G.round_nice(RINGS * swing)))
     if asked.get("end"):
@@ -400,6 +439,9 @@ def _integrate(rig: G.Loaded, probes: list[str], end: Decimal, start: str, ic: d
     steps = STEPS if not top else min(MAX_STEPS // 16, max(STEPS, int(end * top * 80)))
     if swing and period is None:                             # el trapecio se retrasa en cada oscilación: para perder 10⁻³ hacen falta ~150·n^1,5 pasos
         steps = min(MAX_STEPS // 4, max(steps, int(40 * (float(end) / swing) ** 1.5)))
+    edge = _edge(rig.circuit)                                # cuatro puntos por flanco, si caben: si no, sus picos no se ven
+    if edge and 4 * float(end) / edge <= MAX_STEPS // 16:
+        steps = max(steps, int(4 * float(end) / edge) + 1)
     params = {"tstop": end, "mira": where[:1], "sondas": where, "tolerancia": "pico"}
     if period is not None:
         # sin C ni L no hay estado que buscar: un periodo cualquiera ya es el régimen permanente

@@ -264,3 +264,50 @@ def test_una_fuente_solo_de_alterna_no_polariza():
     c = _lee("V2 a 0 AC 1\nR1 a b 1k\nR2 b 0 1k\nV1 d 0 5\nR3 d c 1k\nQ1 c b 0 X\n.model X NPN(IS=1e-15 BF=100)\n")
     r = corre(c, Analisis("AC", {"f1": "10", "f2": "100", "n": 2, "fuente": "V2", "entrada": "a", "salida": "c"}))
     assert all(float(db) < -150 for _f, db in r.puntos)
+
+
+ASTABLE = ("V1 vcc 0 5\nR1 vcc c1 1k\nR2 vcc c2 1k\nR3 vcc b1 47k\nR4 vcc b2 47k\nC1 c1 b2 10n\nC2 c2 b1 11n\n"
+           "Q1 c1 b1 0 X\nQ2 c2 b2 0 X\n.model X NPN(IS=1e-14 BF=100{cargas})\n")
+
+
+@pytest.mark.parametrize("cargas", [" TF=.4n CJE=10p CJC=4p", ""])
+def test_el_astable_conmuta_cuando_dice_ngspice(cargas):
+    """Subidas de v(c1) por 2,5 V: 52,94 µs y 760,99 µs en ngspice 42 (``uic``, pasos de 100 ns y de 10 ns, Gear y
+    trapecio). Con pasos largos el integrador apagaba el salto o elegía el otro transistor. Sin capacidades ngspice no
+    llega al final («timestep too small»); se pide lo mismo con 1 % de margen."""
+    r = corre(_lee(ASTABLE.format(cargas=cargas)), Analisis("TRAN", {
+        "mira": "c1", "tstop": "9e-4", "h": "1e-6", "tolerancia": "pico"}))
+    trazas = [(float(t), float(v)) for t, v in r.puntos]
+    subidas = [t1 for (t1, a), (_t2, b) in zip(trazas, trazas[1:]) if a < 2.5 <= b]
+    assert subidas == pytest.approx([52.94e-6, 760.99e-6], rel=1e-2, abs=1.5e-6)
+
+
+def test_oscilador_en_anillo_de_tres_inversores():
+    """Cruces por 2,5 V subiendo, el segundo y el octavo: 0,5828 ns y 2,6849 ns en ngspice 42 (``uic``)."""
+    red = "V1 vcc 0 5\n" + "".join(
+        f"M{2 * k + 1} n{(k + 1) % 3} n{k} 0 0 N W=4u L=1u\nM{2 * k + 2} n{(k + 1) % 3} n{k} vcc vcc P W=10u L=1u\n"
+        f"C{k + 1} n{k} 0 20f\n" for k in range(3)) + (
+        ".model N NMOS(VTO=.7 KP=1e-4 TOX=20n)\n.model P PMOS(VTO=-.8 KP=4e-5 TOX=20n)\n")
+    r = corre(_lee(red), Analisis("TRAN", {"mira": "n0", "tstop": "3e-9", "h": "5e-12", "tolerancia": "pico",
+                                           "ic": {"C1": "5"}}))
+    trazas = [(float(t), float(v)) for t, v in r.puntos]
+    subidas = [t1 + (2.5 - a) / (b - a) * (t2 - t1) for (t1, a), (t2, b) in zip(trazas, trazas[1:]) if a < 2.5 <= b]
+    assert subidas[1] == pytest.approx(0.5828e-9, rel=3e-3)
+    assert subidas[7] == pytest.approx(2.6849e-9, rel=3e-3)
+
+
+def test_el_salto_puede_caer_medio_paso_antes_pero_no_otro_valor():
+    """La comparación entre las dos corridas: un salto movido una muestra vale; una meseta distinta o un salto movido
+    más, no; y sin el integrador de paso propio, tampoco."""
+    from academic_core.domain.circuits.circuits.sim_transitorio import compara
+    D = Decimal
+    r2 = {"tiempos": [D(k) for k in range(13)], "nudos": {"a": [D(0)] * 6 + [D(5)] * 7}, "uniones": True}
+
+    def r1(ys, uniones=True):
+        return {"tiempos": [D(2 * k) for k in range(7)], "nudos": {"a": [D(y) for y in ys]}, "uniones": uniones}
+    assert compara(r1([0, 0, 0, 5, 5, 5, 5]), r2, "a", True) == 0
+    assert compara(r1([0, 0, 0, 0, 5, 5, 5]), r2, "a", True) == 0          # el salto, entre 6 y 8 en vez de entre 5 y 6
+    assert compara(r1([0, 0, 0, 0, 0, 5, 5]), r2, "a", True) > 100
+    assert compara(r1([0, 0, 0, 5, 5, "4.9", 5]), r2, "a", True) > 1
+    assert compara(r1([0, 0, 0, "5.1", 5, 5, 5]), r2, "a", True) > 1
+    assert compara(r1([0, 0, 0, 0, 5, 5, 5], False), r2, "a", True) > 100

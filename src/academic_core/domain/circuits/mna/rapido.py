@@ -124,6 +124,20 @@ class FactorLU:
             x[col] = acc / diag
         return x
 
+    def signo(self) -> int:
+        """Signo del determinante: el de los pivotes por la paridad de qué fila hizo de pivote en cada columna."""
+        s, fila_de = 1, {}
+        for col, p, diag, _resto in self.u:
+            fila_de[col] = p
+            if diag < 0:
+                s = -s
+        while fila_de:
+            inicio, j = fila_de.popitem()
+            while j != inicio:
+                j = fila_de.pop(j)
+                s = -s
+        return s
+
 
 def factoriza(filas: list) -> FactorLU:
     """Factoriza `filas` (lista de dicts {col: float|complex}); no las modifica."""
@@ -681,14 +695,34 @@ def _estado_linea(x: list, linea: tuple) -> tuple:
 def _con_fugas(sis: SistemaRapido, filas: list, b: list) -> list:
     """Newton con una fuga a masa en cada terminal de los dispositivos, que se va quitando («gmin stepping» de
     SPICE): partiendo de cero, los MOS están cortados y sus nudos quedan al aire. La última vuelta es sin fuga."""
-    from academic_core.domain.circuits.mna.rapido_no_lineal import newton
+    from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia, newton
     nudos = {i for d in sis.dispositivos for i in d.idx if i is not None}
     x = None
     for fuga in (1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-12, 0.0):
         con = [dict(f) for f in filas]
         for i in nudos if fuga else ():
             _suma(con[i], i, fuga)
-        x = newton(con, b, sis.dispositivos, x)
+        try:
+            x = newton(con, b, sis.dispositivos, x)
+        except SinConvergencia:
+            return _subiendo_fuentes(sis, filas, b)
+    return x
+
+
+def _subiendo_fuentes(sis: SistemaRapido, filas: list, b: list) -> list:
+    """Newton subiendo todas las fuentes (y las tensiones impuestas) de cero a su valor, a trozos que se ajustan."""
+    from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia, newton
+    x, hecho, trozo = None, 0.0, 0.1
+    while hecho < 1.0:
+        meta = min(1.0, hecho + trozo)
+        try:
+            x = newton(filas, [meta * v for v in b], sis.dispositivos, x)
+        except SinConvergencia:
+            trozo /= 4.0
+            if trozo < 1e-3:
+                raise
+            continue
+        hecho, trozo = meta, trozo * 1.5
     return x
 
 

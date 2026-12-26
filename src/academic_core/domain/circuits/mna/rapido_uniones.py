@@ -12,7 +12,12 @@ de `mna.rapido` no lo aguanta: oscila, y al recalcular el estado en cada quiebro
   (L-estable), así que no oscila;
 * **paso interno** elegido por el error estimado en cada tensión; los instantes que se devuelven son los de la
   rejilla pedida, siempre pisados y nunca interpolados;
+* **conmutaciones**: donde un circuito con realimentación está a punto de saltar (un astable, un biestable) hay un
+  modo que crece, y un paso implícito mucho mayor que su tiempo lo apaga: sigue el equilibrio inestable y no
+  conmuta. Se ve en el signo del determinante de la matriz del paso, que cambia; ese paso se rehace más corto;
 * tras cada quiebro, un paso diminuto de Euler hacia atrás: las corrientes de carga justo después no se conocen.
+
+A un transistor sin ninguna capacidad se le pone una despreciable (`_parasitas`): sin ella un salto no tiene duración.
 
 La carga de puerta de un MOS (Meyer) no es función de las tensiones: se acumula como en ngspice, con la media
 de la capacidad al principio y al final de cada etapa. El exceso de fase (PTF) no está aquí: `admite` lo dice.
@@ -37,9 +42,11 @@ ARRANQUE, MINIMO = 1e-4, 1e-10
 MAX_PASOS = 400_000
 #: si Newton ha necesitado más vueltas con la matriz de antes, esa matriz ya no se parece a la del circuito y no
 #: sirve para medir el error (un diodo que se vacía pasa de nF a pF en un paso): se rehace
-VUELTAS = 4
+VUELTAS = 2
 #: pasos seguidos sin convergencia tras los que se deja el trapecio y se arranca con Euler
 FALLOS = 3
+#: por debajo de esta fracción del paso pedido ya no se busca un modo que crezca
+QUIETO = 1e-7
 
 
 def _tiene_carga(d) -> bool:
@@ -52,8 +59,8 @@ def _tiene_carga(d) -> bool:
 
 
 def admite(sis) -> bool:
-    """¿Hay carga en alguna unión y este integrador sabe con todo el circuito?"""
-    con = [d for d in sis.dispositivos if _tiene_carga(d)]
+    """¿Hay carga en alguna unión, o transistores con condensadores o bobinas, y sabe con todo el circuito?"""
+    con = [d for d in sis.dispositivos if _tiene_carga(d) or (d.tipo != "D" and (sis.caps or sis.bobs))]
     return bool(con) and not any(d.tipo == "Q" and d.p.Ptf is not None and d.p.Tf is not None for d in con)
 
 
@@ -124,15 +131,20 @@ class _Cargas:
         return q, c, cruces, memoria
 
 
-class SinPaso(Exception):
-    """El paso interno ha llegado al mínimo sin que la ecuación converja o cumpla la tolerancia."""
+def _parasitas(sis, h: float) -> list:
+    """Un transistor sin capacidades conmuta en tiempo nulo, y al saltar (un astable) no hay estado siguiente que
+    buscar. Se le pone una mínima entre base y emisor (puerta y fuente): con 1 kΩ, una diezmilésima del paso pedido, y
+    nunca más de la diezmilésima del menor C del circuito. Entre base y colector no: la ganancia la multiplicaría."""
+    c = min([1e-7 * h] + [1e-4 * x[3] for x in sis.caps])
+    return [("", d.idx[1], d.idx[2], c) for d in sis.dispositivos if d.tipo != "D" and not _tiene_carga(d)]
 
 
 def integra(sis, h: float, pasos: int, inicio: tuple, t0: float, h_final: float | None = None,
-            finura: float = 1.0):
+            finura: float = 1.0, reposo: bool = False):
     """Como `mna.rapido.transitorio` (misma forma de resultado): `pasos` pasos `h` y, si se da, uno de `h_final`.
 
-    `inicio` = (x, ic, vl, historia de las líneas, cargas o None). `finura` < 1 aprieta la tolerancia."""
+    `inicio` = (x, ic, vl, historia de las líneas, cargas o None). `finura` < 1 aprieta la tolerancia. `reposo`: las
+    uniones empiezan descargadas, como los condensadores (`uic` en SPICE), y no en equilibrio con ellos."""
     from academic_core.domain.circuits.math.trig import make_context
     from academic_core.domain.circuits.mna import rapido as R
     from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia, newton
@@ -140,7 +152,7 @@ def integra(sis, h: float, pasos: int, inicio: tuple, t0: float, h_final: float 
     ctx = make_context()
     n = sis.n
     cargas = _Cargas(sis)
-    caps = [(ref, i1, i2, c) for ref, i1, i2, c in sis.caps]
+    caps = [(ref, i1, i2, c) for ref, i1, i2, c in sis.caps] + _parasitas(sis, h)
     bobs = [(ref, k, ind) for ref, k, ind in sis.bobs]
     nc, nl = len(caps), len(bobs)
     atenua = R._atenuaciones(sis)
@@ -158,10 +170,11 @@ def integra(sis, h: float, pasos: int, inicio: tuple, t0: float, h_final: float 
         q_dev = [v for d in cargas.disp for v in guardado[d.ref][0]]
         mem = {pos: guardado[d.ref][1] for d, pos in zip(cargas.disp, cargas.donde) if d.tipo == "M"}
     else:
-        r = cargas.en(x, None)
+        r = cargas.en([0.0] * n if reposo else x, None)
         if r is None:
             raise R.SingularRapido("cargas de unión no finitas en el estado inicial")
         q_dev, mem = r[0], r[3]
+    reales = nc - sum(1 for c in caps if not c[0])
     q = lineales(x) + list(q_dev)            # carga de cada C, flujo de cada L, carga de cada unión
     i = None                                 # sus derivadas; None: aún no se conocen (tras un quiebro)
     hist0 = inicio[3] if len(inicio) > 3 and inicio[3] else {}
@@ -230,6 +243,30 @@ def integra(sis, h: float, pasos: int, inicio: tuple, t0: float, h_final: float 
         qn = lineales(xn) + r[0]
         return xn, qn, [a0 * a + p for a, p in zip(qn, pasado)], r[3], lu, r[1], vueltas
 
+    def signo_corto():
+        """El signo del determinante con un paso infinitamente corto, o None si no hay nada que amplifique."""
+        from academic_core.domain.circuits.mna.rapido_no_lineal import evalua
+        if all(d.tipo == "D" for d in sis.dispositivos):
+            return None
+        corto = 1e14 / h
+        filas_ = matriz(corto)
+        estatica = evalua(x, sis.dispositivos)
+        r_ = cargas.en(x, None)
+        if estatica is None or r_ is None:
+            return None
+        bloques = list(estatica[1])
+        for (ip, im, _s), cc in zip(cargas.ramas, r_[1]):
+            bloques.append(((ip, im), (ip, im), ((corto * cc, -corto * cc), (-corto * cc, corto * cc))))
+        for filas_i, cols_i, mat in bloques:
+            for ri, fila in zip(filas_i, mat):
+                for ci, v in zip(cols_i, fila):
+                    if ri is not None and ci is not None and v:
+                        R._suma(filas_[ri], ci, v)
+        try:
+            return R.factoriza(filas_).signo()
+        except R.SingularRapido:
+            return None
+
     def error(lu, a0, hh, i0, i1, i2, xn, qn, c_dev):
         """El error local de cada estado (tensión de cada capacidad, corriente de cada bobina), en fracciones de
         su tolerancia: el de las cargas pasado por la matriz del circuito. Las demás incógnitas (la corriente de
@@ -269,7 +306,6 @@ def integra(sis, h: float, pasos: int, inicio: tuple, t0: float, h_final: float 
             peor = max(peor, abs(dx[kk]) / (finura * (REL * pico_l[j] + ABS * 1e-3)))
         return peor
 
-    tiempos, estados = [t0], [x + [0.0]]
     metas = [t0 + k * h for k in range(1, pasos + 1)]
     if h_final is not None:
         metas.append(metas[-1] + h_final)
@@ -277,7 +313,16 @@ def integra(sis, h: float, pasos: int, inicio: tuple, t0: float, h_final: float 
     paso = ARRANQUE * h
     t, total = t0, 0
     lu, lu_a0, filas, x_ant, h_ant = None, None, None, None, None
-    fallo, seguidos = "", 0
+    if reposo and (cargas.disp or reales < nc):
+        q[reales:nc] = [0.0] * (nc - reales)
+        # las tensiones de t = 0 son las que hay con las uniones aún sin cargar: un paso instantáneo
+        nada = 1e-9 * h
+        try:
+            x = etapa(t0, 1.0 / nada, [-v / nada for v in q], matriz(1.0 / nada), None, x, (q[nc + nl:], mem))[0]
+        except SinConvergencia:
+            pass
+    tiempos, estados = [t0], [x + [0.0]]
+    fallo, seguidos, signo = "", 0, signo_corto()
     for meta in metas:
         while meta - t > minimo:
             total += 1
@@ -319,6 +364,12 @@ def integra(sis, h: float, pasos: int, inicio: tuple, t0: float, h_final: float 
                     i, paso = None, min(paso, ARRANQUE * h)
                 continue
             seguidos = 0
+            if signo is not None and lu.signo() != signo:
+                if hh <= QUIETO * h:
+                    signo = lu.signo()          # no era un modo que crece: la referencia no valía
+                    continue
+                fallo, paso = "un modo que crece más deprisa que el paso", hh / 4.0
+                continue
             if e > 1.0:
                 fallo, paso = f"error {e:.3g} veces la tolerancia", hh * max(0.1, 0.9 * e ** (-1.0 / 3.0))
                 continue
@@ -349,7 +400,7 @@ def integra(sis, h: float, pasos: int, inicio: tuple, t0: float, h_final: float 
         fin[d.ref] = (tuple(q[nc + nl + pos:nc + nl + sigue]), mem.get(pos))
     i = i or [0.0] * len(q)
     return R.TrazaRapida(tiempos, estados, sis,
-                         ({ref.upper(): i[j] for j, (ref, *_r) in enumerate(caps)},
+                         ({ref.upper(): i[j] for j, (ref, *_r) in enumerate(caps) if ref},
                           {ref.upper(): i[nc + j] for j, (ref, *_r) in enumerate(bobs)}, hist, fin, {}))
 
 

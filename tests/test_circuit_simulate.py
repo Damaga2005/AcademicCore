@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 import re
+from decimal import Decimal
 
 import pytest
 
@@ -269,3 +270,26 @@ def test_the_cloud_follows_the_piece():
     lo, hi = (float(v.replace(",", ".")) for v in re.search(r"entre el ([\d,]+) y el ([\d,]+) %", kept["note"]).groups())
     assert lo < share < hi and hi - lo < 5
     assert "cloud" not in run("V1 a 0 10\nR1 a 0 1k", "mc", ["V(a)"], n="30").data
+
+
+def test_astable_and_ring_oscillator_show_several_periods_without_choosing_the_time():
+    """Antes el astable se dibujaba 30 µs (su periodo es de 0,7 ms) o acababa en un mensaje en inglés; el anillo, 70 ps."""
+    def rises(text, probe):
+        run = S.simulate(text, "tr", [probe], {})
+        assert not run.error, run.error
+        ys = [float(y) for y in run.curves[0].y]
+        half = (max(ys) + min(ys)) / 2
+        return sum(a < half <= b for a, b in zip(ys, ys[1:]))
+    pair = ("V1 vcc 0 5\nR1 vcc c1 1k\nR2 vcc c2 1k\nR3 vcc b1 47k\nR4 vcc b2 47k\nC1 c1 b2 10n\nC2 c2 b1 11n\nQ1 c1 b1 0 X\nQ2 c2 b2 0 X\n"
+            ".model X NPN(IS=1e-14 BF=100)")
+    ring = "V1 vcc 0 5\n" + "\n".join(f"M{2 * i + 1} n{(i + 1) % 3} n{i} 0 0 N W=4u L=1u\nM{2 * i + 2} n{(i + 1) % 3} n{i} vcc vcc P W=10u L=1u\n"
+                                      f"C{i + 1} n{i} 0 20f" + (" IC=5" if i == 0 else "") for i in range(3)) + \
+        "\n.model N NMOS(VTO=.7 KP=1e-4 TOX=20n)\n.model P PMOS(VTO=-.8 KP=4e-5 TOX=20n)"
+    assert rises(pair, "V(c1)") >= 4 and rises(ring, "V(n0)") >= 4
+
+
+def test_short_edges_keep_their_peaks():
+    """El pico por la capacidad puerta-drenador dura menos que un paso de la ventana: se perdía y salía 5,0 V de máximo."""
+    run = S.simulate("V1 vcc 0 5\nV2 g 0 PULSE(0 5 1n .1n .1n 5n 10n)\nM1 d g 0 0 N W=4u L=1u\nM2 d g vcc vcc P W=10u L=1u\nC1 d 0 50f\n"
+                     ".model N NMOS(VTO=.7 KP=1e-4 TOX=20n CGDO=300p)\n.model P PMOS(VTO=-.8 KP=4e-5 TOX=20n CGDO=300p)", "tr", ["V(d)"], {})
+    assert max(run.curves[0].y) > Decimal("5.2") and min(run.curves[0].y) < Decimal("-0.1")       # ngspice 42: 5,2507 y −0,1458

@@ -716,7 +716,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             if k == 0:
                 saltos = de_golpe
         if motor == "rapido":
-            res = _tramo_rapido(trozo, impuesto, metodo, h, a, b, finura)
+            res = _tramo_rapido(trozo, impuesto, metodo, h, a, b, finura, k == 0 and inicio == "reposo")
         else:
             tramo = _con_ic(trozo, impuesto, f"{circuito.name}@{a}", set(ics) - set(impuesto))
             if branin is not None:
@@ -788,7 +788,7 @@ _SLIVER = Decimal("1e-12")
 
 
 def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal,
-                  b: Decimal, finura: float = 1.0):
+                  b: Decimal, finura: float = 1.0, reposo: bool = False):
     """Un trozo con `mna.rapido`, devuelto con la forma del resultado de
     `solve_transient` que usa `integra` (tiempos relativos al trozo, Decimal).
 
@@ -817,7 +817,7 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
               for r, v in ics.items() if r.startswith("__dyn_qp__")}
     from academic_core.domain.circuits.mna import rapido_uniones as U
     if metodo == "TR" and U.admite(sis):
-        return _tramo_con_uniones(tramo, sis, ics, vc, il, hist, h, a, b, finura)
+        return _tramo_con_uniones(tramo, sis, ics, vc, il, hist, h, a, b, finura, reposo)
     try:
         if dyn_qf and "__x__" in ics and len(ics["__x__"]) == sis.n:
             inicio = (tuple(float(v) for v in ics["__x__"]),
@@ -862,9 +862,9 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
 
 
 def _tramo_con_uniones(tramo: Circuit, sis, ics: dict, vc: dict, il: dict, hist: dict, h: Decimal, a: Decimal,
-                       b: Decimal, finura: float = 1.0):
+                       b: Decimal, finura: float = 1.0, reposo: bool = False):
     """`_tramo_rapido` con carga en las uniones (`mna.rapido_uniones`): el estado de un trozo a otro son todas las
-    incógnitas y las cargas, bajo la clave ``__uniones__``; nada se recalcula en un quiebro."""
+    incógnitas y las cargas, bajo la clave ``__uniones__``; nada se recalcula en un quiebro. `reposo`: también las uniones empiezan descargadas."""
     from types import SimpleNamespace
 
     from academic_core.domain.circuits.mna import rapido as R
@@ -881,7 +881,7 @@ def _tramo_con_uniones(tramo: Circuit, sis, ics: dict, vc: dict, il: dict, hist:
             inicio = (previo[0], {}, {}, hist, previo[1])
         else:
             inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a), hist) + (hist, None)
-        tr = U.integra(sis, float(hh), n, inicio, float(a), h_final, finura)
+        tr = U.integra(sis, float(hh), n, inicio, float(a), h_final, finura, reposo)
     except R.SingularRapido as exc:
         raise InvarianteRota(f"transitorio rápido en [{a}, {b}] s: {exc}") from None
     tiempos = [hh * k for k in range(n + 1)] + ([dur] if h_final is not None else [])
@@ -930,12 +930,28 @@ FINURA_SEGUNDO = 0.2
 PICO_MINIMO = Decimal("1e-12")
 
 
+#: fracción del pico que tiene que cambiar una traza entre dos muestras para tratarla como un salto
+SALTO = Decimal("0.2")
+
+
 def compara(r1: dict, r2: dict, nudo: str, al_pico: bool = False) -> Decimal:
     """Peor diferencia (en unidades de la tolerancia) en los instantes comunes.
 
     `al_pico`: la tolerancia es 10⁻³ del pico de la traza en toda ella. La de siempre es relativa a cada
-    instante y, donde una senoidal cruza por cero, exige 10⁻⁶ del pico: para una gráfica no hace falta."""
+    instante y, donde una senoidal cruza por cero, exige 10⁻⁶ del pico: para una gráfica no hace falta.
+
+    Con el integrador de paso propio (`uniones`) y `al_pico`, donde la segunda traza salta más de `SALTO` del pico entre
+    dos muestras suyas vecinas se admite que el salto caiga hasta medio paso antes o después: el instante de una
+    conmutación no se conoce mejor que lo que separa dos puntos de la gráfica, y a ese lado el valor es otro del todo."""
     d2 = dict(zip(r2["tiempos"], r2["nudos"][nudo]))
+    vecinos = {}
+    if al_pico and r1.get("uniones") and r2.get("uniones"):
+        y2 = r2["nudos"][nudo]
+        umbral = SALTO * max(abs(y) for y in y2)
+        for i, t in enumerate(r2["tiempos"]):
+            cerca = y2[max(0, i - 1):i + 2]
+            if any(abs(p - q) > umbral for p, q in zip(cerca, cerca[1:])):
+                vecinos[t] = (min(cerca), max(cerca))
     y1 = r1["nudos"][nudo]
     pico = max(abs(y) for y in y1)
     escala = max(Decimal(1), pico)
@@ -948,6 +964,8 @@ def compara(r1: dict, r2: dict, nudo: str, al_pico: bool = False) -> Decimal:
         comunes += 1
         tol = REL_SEGUNDO * max(pico, PICO_MINIMO) if al_pico else \
             REL_SEGUNDO * max(abs(a), abs(b)) + ABS_SEGUNDO * escala
+        if t in vecinos:
+            b = min(max(a, vecinos[t][0]), vecinos[t][1])
         peor = max(peor, abs(a - b) / tol)
     if comunes < 2:
         raise InvarianteRota("el segundo camino no comparte instantes con el primero")
@@ -1581,7 +1599,7 @@ def onda_csv(texto: str, magnitud: str = "V", max_filas: int = MAX_FILAS_CSV) ->
 
 
 def _uniones_en_el_rapido(circuito: Circuit) -> bool:
-    """¿Hay carga en alguna unión y el motor rápido la integra? Si no lo ensambla, que hable el exacto."""
+    """¿Lo integra `mna.rapido_uniones` (transistores, o carga en alguna unión)? Si no lo ensambla, que hable el exacto."""
     from academic_core.domain.circuits.mna import rapido as R
     from academic_core.domain.circuits.mna import rapido_uniones as U
     if not any(c.type.upper() in ("D", "Q", "M", "J") for c in circuito.components):
@@ -1641,7 +1659,7 @@ def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True, *,
             raise EntradaInvalida(f"motor rápido: {exc}") from None
         return "rapido", "pedido: motor rápido (coma flotante, LU dispersa)"
     if transitorio and rapido_posible and _uniones_en_el_rapido(circuito):
-        return "rapido", ("transistores o diodos con carga en las uniones: el motor rápido adapta el paso por dentro "
+        return "rapido", ("transistores, o diodos con carga en la unión: el motor rápido adapta el paso por dentro "
                           "a tiempos mucho menores que el pedido")
     ok, motivo = R.conviene(circuito)
     if ok and not rapido_posible:

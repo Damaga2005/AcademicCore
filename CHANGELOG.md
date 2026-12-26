@@ -25,6 +25,11 @@
   esquina de la fuente y elige por dentro pasos tan pequeños como haga falta. La simulación lo usa sola. Comparado con ngspice 42 en más de 200 circuitos al azar
   de unas pocas formas (diodos, dos bipolares, inversores MOS, dos JFET, rectificador, elevador, emisor común); valores guardados en
   `tests/test_circuits_uniones_ngspice.py`. El motor exacto sigue rechazando la mayoría de los de diodos, bipolares y MOS.
+- Circuitos, osciladores y circuitos que conmutan solos: el astable de dos transistores no se simulaba (acababa en un mensaje en inglés, o se dibujaban 30 µs de
+  un periodo de 0,7 ms). El integrador se quedaba en el equilibrio inestable con pasos largos; ahora detecta que hay un modo que crece y acorta el paso. «Desde
+  reposo» supone descargadas también las uniones, como `uic` en SPICE. Al transistor sin capacidades se le pone una despreciable. La ventana propuesta enseña
+  varios periodos, y los flancos cortos llevan puntos suficientes para que se vean sus picos. Al comparar las dos corridas, un salto puede caer medio paso antes o
+  después. Contra ngspice 42: astable, anillo de tres inversores y Colpitts; monoestable, biestable y Schmitt solo se ha visto que salen y tienen sentido.
 - Circuitos, en alterna, también comparado con ngspice: la capacidad de un bipolar con `VAF` o `IKF` salía hasta 4 veces la buena; `XTF` ya se admite; el motor
   rápido no contaba los solapes ni las uniones del MOS; y con dos dispositivos en paralelo se podían cruzar sus datos.
 - Circuitos, lectura de SPICE: se perdían `VJE`, `MJE`, `VJC` y `MJC` del bipolar; `CBD` y `CBS` de un MOS de nivel 2 se tomaban por metro cuadrado;
