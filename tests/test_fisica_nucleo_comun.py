@@ -430,7 +430,7 @@ def test_corrector_acepta_la_respuesta_del_propio_motor_en_todo_el_registro():
         # un resultado infinito no se puntúa (referencia_invalida); todo lo demás debe acertar
         if resultado.aciertos != sum(_m.isfinite(v) for v in numeros.values()):
             malos.append((op, [(d.clave, d.categoria) for d in resultado.diagnosticos]))
-    assert len(MUESTRAS) == 332
+    assert len(MUESTRAS) == 335
     assert malos == []
 
 
