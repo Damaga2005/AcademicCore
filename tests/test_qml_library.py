@@ -633,3 +633,21 @@ def test_the_subject_sheet_leads_to_its_library(screen, core):  # noqa: F811
     _click(widget, next(i for i in _items(widget.rootObject())
                         if i.isVisible() and str(i.property("text") or "").startswith("Biblioteca · ")))
     assert (nav.current, nav.shelfId) == ("library/subject", SID)
+
+
+def test_each_folder_shows_its_files_and_a_damaged_one_keeps_its_name(screen, core, filled, tmp_path):  # noqa: F811
+    widget, nav = screen("learn/library")
+    shelf = _shelf(widget)
+    broken = tmp_path / "apunts trencats.pdf"
+    broken.write_bytes(b"%PDF-1.4 roto")
+    filled.take(filled.propose([pdf(tmp_path / "apunts bons.pdf", "\n".join(["Tema 1. Fourier: toda señal periódica es una suma de senos"] * 6)), broken], SID))
+    shelf.refresh()
+    assert all(s["picture"] == "" for sheets in shelf.sheets.values() for s in sheets)       # primero los nombres, sin esperar
+    QTest.qWait(400)
+    mine = shelf.sheets[SID]
+    assert 2 <= len(mine) <= 4 and all(s["title"] and s["kind"] for s in mine)
+    assert next(s for s in mine if "bons" in s["title"])["picture"].startswith("image://covers/")
+    assert next(s for s in mine if "trencats" in s["title"])["picture"] == ""
+    card = next(i for i in _all(widget, "studying") if i.property("text").startswith("Senyals"))
+    assert card.property("note") == f"{sum(f.subject_id == SID for f in filled.files())} archivos"
+    assert len([i for i in _items(card) if i.objectName() == "folderSheet"]) == len(mine)

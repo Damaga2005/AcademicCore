@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import QRectF, QSize, Qt
@@ -20,7 +21,7 @@ TEXTS = (".txt", ".md", ".docx", ".doc", ".odt", ".html", ".tex")
 @dataclass
 class Cover:
     image: QImage = field(default_factory=QImage)          # nula: se pinta una portada con el nombre
-    colors: list[str] = field(default_factory=list)
+    colors: list[str] = field(default_factory=list)       # vacía: sin color propio
 
 
 def _top(raw: bytes, name: str) -> QImage:
@@ -69,7 +70,9 @@ def cover(raw: bytes, name: str) -> Cover:
     painter.setClipPath(shape)
     painter.drawImage(0, 0, seen)
     painter.end()
-    return Cover(out, [QColor(strips.pixel(x, 0)).name() for x in range(3)])
+    colours = [QColor(strips.pixel(x, 0)) for x in range(3)]
+    grey = all(max(c.red(), c.green(), c.blue()) - min(c.red(), c.green(), c.blue()) < 24 for c in colours)
+    return Cover(out, [] if grey else [c.name() for c in colours])          # una hoja de texto no da color: lo pone el tema
 
 
 def tone(name: str) -> str:
@@ -85,13 +88,18 @@ class Covers(QQuickImageProvider):
         super().__init__(QQuickImageProvider.ImageType.Image)
         self.made: dict[str, Cover] = {}
 
-    def sheet(self, key: str, title: str, name: str, raw: bytes) -> dict:
-        """Una hoja de ``AcFolderCard.sheets``."""
-        if key not in self.made:
-            self.made[key] = cover(raw, name)
-        c = self.made[key]
+    @staticmethod
+    def plain(title: str, name: str) -> dict:
+        """Una hoja de ``AcFolderCard.sheets`` sin miniatura: la portada con su nombre y su tipo."""
         ending = name.rsplit(".", 1)[-1].upper() if "." in name else "Archivo"
-        return {"title": title, "kind": ending, "tone": tone(name), "picture": "" if c.image.isNull() else f"image://covers/{key}", "colors": c.colors}
+        return {"title": title, "kind": ending, "tone": tone(name), "picture": "", "colors": []}
+
+    def sheet(self, key: str, title: str, name: str, read: Callable[[], bytes]) -> dict:
+        """La misma hoja con su miniatura, si se puede sacar. Solo se lee el archivo la primera vez."""
+        if key not in self.made:
+            self.made[key] = cover(read(), name) if name.lower().endswith((".pdf", *IMAGES)) else Cover()
+        c = self.made[key]
+        return self.plain(title, name) | {"picture": "" if c.image.isNull() else f"image://covers/{key}", "colors": c.colors}
 
     def requestImage(self, key: str, size: QSize, _wanted: QSize) -> QImage:  # noqa: N802 - Qt override
         image = self.made[key].image if key in self.made else QImage()

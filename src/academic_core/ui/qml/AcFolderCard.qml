@@ -16,10 +16,11 @@ AbstractButton {
     readonly property int beat: animated ? 200 : 0
     readonly property bool plain: Theme.contrast === "high"
     readonly property real head: 40                       // aire de arriba, para el abanico
+    readonly property real calm: Math.min(0.56, 1 - (words.height + 17) / 114)     // a qué altura del frente acaba el color
     readonly property var first: sheets[count - 1] ?? ({})
     readonly property var glow: plain || count === 0 ? [] : first.colors?.length === 3 ? first.colors : [paint(first), paint(first), paint(first)]
     // una portada sin miniatura: los pares de estado del tema, al revés
-    function look(it) { return ({pdf: "error", image: "success", text: "info"})[it.tone ?? ""] ?? "idle" }
+    function look(it) { return ({pdf: "info", image: "success"})[it.tone ?? ""] ?? "idle" }
     function paint(it) { return Theme[look(it) + "_ink"] }
 
     implicitWidth: 220
@@ -73,7 +74,7 @@ AbstractButton {
             }
             Outline {
                 height: folder.height; step: 11; cut: width * 0.4
-                fill: root.plain ? Theme.card : root.glow.length ? Qt.tint(Theme.card, Qt.alpha(root.glow[1], 0.6)) : Theme.control
+                fill: root.plain ? Theme.card : root.glow.length ? Qt.tint(Theme.card, Qt.alpha(root.glow[1], 0.85)) : Theme.control
                 edge: Theme.hairline
             }
 
@@ -111,6 +112,7 @@ AbstractButton {
                         source: page.it.picture ?? ""
                         smooth: true; mipmap: true; antialiasing: true
                     }
+                    Rectangle { visible: picture.shown; anchors.fill: parent; radius: 10; color: "transparent"; border.color: Theme.hairline; antialiasing: true }
                     Rectangle {                           // el nombre, siempre sobre fondo liso
                         visible: picture.shown
                         x: 7; y: 7
@@ -122,14 +124,6 @@ AbstractButton {
                     AcText { visible: !picture.shown; x: 11; y: 9; width: kind.x - x - 8; text: page.it.title ?? ""; textFormat: Text.PlainText; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme[page.look + "_bg"]; elide: Text.ElideRight }
                     AcText { id: kind; visible: !picture.shown; x: page.width - implicitWidth - 11; y: 10; text: page.it.kind ?? ""; textFormat: Text.PlainText; font.pixelSize: 10; color: Theme[page.look + "_bg"] }
                 }
-            }
-            AcIcon {
-                objectName: "folderEmpty"
-                visible: root.count === 0
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 20; size: 20
-                // Lucide «folder-open» (ISC), resources/icons/lucide
-                path: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'
             }
 
             // el frente: el color de la hoja de delante arriba, y liso donde va el texto
@@ -148,22 +142,31 @@ AbstractButton {
                 height: front.height; step: front.step; high: true; cut: front.cut
                 gradient: LinearGradient {
                     x1: 0; y1: 0; x2: 0; y2: front.height
-                    GradientStop { position: 0; color: Qt.alpha(Theme.card, 0.45) }
-                    GradientStop { position: 0.3; color: Qt.alpha(Theme.card, 0.78) }
-                    GradientStop { position: 0.56; color: Theme.card }          // de aquí abajo va el texto
+                    GradientStop { position: 0; color: Qt.alpha(Theme.card, 0.12) }
+                    GradientStop { position: root.calm / 2; color: Qt.alpha(Theme.card, 0.5) }
+                    GradientStop { position: root.calm; color: Theme.card }          // de aquí abajo va el texto
                     GradientStop { position: 1; color: Theme.card }
                 }
                 edge: root.visualFocus ? Theme.accent : Theme.hairline
                 edgeWidth: root.visualFocus ? 2 : 1
+            }
+            AcIcon {
+                objectName: "folderEmpty"
+                visible: root.count === 0
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: (57 + 143 - words.height - size) / 2; size: 24            // en medio del hueco liso del frente, entre el escalón y el texto
+                // Lucide «folder-open» (ISC), resources/icons/lucide
+                path: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'
             }
         }
     }
 
     contentItem: Item {
         Column {
+            id: words
             anchors { left: parent.left; right: go.left; bottom: parent.bottom; leftMargin: 16; rightMargin: 8; bottomMargin: 13 }
             spacing: 2
-            AcText { width: parent.width; text: root.text; textFormat: Text.PlainText; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+            AcText { width: parent.width; text: root.text; textFormat: Text.PlainText; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
             AcText { visible: text !== ""; width: parent.width; text: root.note; textFormat: Text.PlainText; font.pixelSize: 11; color: Theme.secondary; elide: Text.ElideRight }
         }
         Rectangle {                                       // no es otro botón: toda la carpeta abre lo mismo

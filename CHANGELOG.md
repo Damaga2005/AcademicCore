@@ -1,10 +1,11 @@
 # Changelog
 
-## 2026-12-26 — Carpeta animada, en prueba, en la rama `ui/qml-base`
+## 2026-12-26 — Biblioteca: carpetas animadas, en la rama `ui/qml-base`
 
 - Pieza nueva `AcFolderCard.qml`: carpeta de 220 × 160 con hasta cuatro miniaturas que se abren en abanico con el ratón o el foco. Las miniaturas salen de la primera
-  página del PDF o de la foto (`ui/qml_covers.py`); si no hay, una portada con el nombre y el tipo. **Todavía no está en ninguna pantalla de la app**: se ve con
-  `python tools/qml_folder_preview.py` (0, 1 y 4 archivos; admite archivos propios) y en la galería.
+  página del PDF o de la foto (`ui/qml_covers.py`); si no hay, una portada con el nombre y el tipo. En la Biblioteca, cada asignatura que se
+  cursa es una carpeta; las miniaturas se hacen de una en una, sin esperar por ellas. El recuento por tipo (exámenes, apuntes…) ya no sale en la portada, solo el total.
+  Prueba suelta: `python tools/qml_folder_preview.py` (0, 1 y 4 archivos; admite archivos propios).
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 

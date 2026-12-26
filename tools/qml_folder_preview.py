@@ -92,8 +92,8 @@ def folders(covers: Covers, own: list[Path]) -> list[dict]:
         ("Final 24-25", "final.pdf", sample_pdf("Examen final", ["1. Calcula la potencia media de x(t).", "2. Dibuja el espectro de la salida.", "3. ¿Es estable el sistema?"], "#2B4C9B")),
         ("Espectrograma", "voz.png", sample_picture("spectrum")),
         ("Pizarra 12 nov", "pizarra.jpg", sample_picture("board"))]
-    many = [covers.sheet(f"m{n}", *f) for n, f in enumerate(files)]
-    one = [covers.sheet("o", "Práctica 3. Memoria", "memoria.docx", b"")]
+    many = [covers.sheet(f"m{n}", title, name, lambda raw=raw: raw) for n, (title, name, raw) in enumerate(files)]
+    one = [covers.plain("Práctica 3. Memoria", "memoria.docx")]
     return [{"name": "Cálculo", "note": "Sin archivos", "sheets": []}, {"name": "Física", "note": "1 archivo", "sheets": one},
             {"name": "Señales y Sistemas", "note": f"{len(many)} archivos", "sheets": many}]
 

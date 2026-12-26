@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QSize, Qt, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QSize, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtQuick import QQuickImageProvider
 from PySide6.QtWidgets import QFileDialog
@@ -28,6 +28,7 @@ from academic_core.domain import library as L
 
 from .save_file import save
 from . import state_store
+from .qml_covers import Covers
 from .qml_labs import ICONS, ROUTE_OF, SERIES_OF, SERIES_OTHER
 from .qml_projects import _local, _pdf, count, picture_of, size_text
 from .qml_subjects import DataBridge
@@ -82,8 +83,12 @@ def clock(seconds: int) -> str:
     return f"{seconds // 3600}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"
 
 
+COVER_LIMIT = 20_000_000  # bytes: de un archivo mayor no se saca miniatura
+
+
 class LibraryBridge(DataBridge):
     changed = Signal()
+    sheetsChanged = Signal()
     importChanged = Signal()
     stepChanged = Signal()
     _told = Signal(int, int)  # desde el otro hilo
@@ -95,6 +100,11 @@ class LibraryBridge(DataBridge):
         self.nav = nav
         self._files: list[L.File] = []
         self._rows: list[so.Row] = []
+        self.covers = Covers()
+        self._sheets: dict[str, list[dict]] = {}
+        self._later: list[tuple[str, int, L.File]] = []  # miniaturas por hacer: de una en una, sin parar la pantalla
+        self._cover_timer = QTimer(self, interval=0)
+        self._cover_timer.timeout.connect(self._next_cover)
         self._topics: list[dict] = []
         self._shown_subject = ""
         self._tab, self._exam, self._year, self._term, self._current_only = L.EXAMS, "", "", "", False
@@ -135,6 +145,7 @@ class LibraryBridge(DataBridge):
             self._files = []
             self._show(exc)
         self._read_subject()
+        self._fill_folders()
         self.changed.emit()
         self.viewerChanged.emit()
 
@@ -176,8 +187,43 @@ class LibraryBridge(DataBridge):
 
     @Property("QVariantList", notify=changed)
     def studying(self) -> list[dict]:
-        return [{"id": r.id, "name": r.name, "series": self._series(r), "counts": self._counts(r.id)}
+        return [{"id": r.id, "name": r.name, "series": self._series(r), "counts": self._counts(r.id), "note": self._folder_note(r.id)}
                 for r in sorted(self._rows, key=lambda r: r.name) if r.state == "cursando"]
+
+    def _folder_note(self, subject_id: str) -> str:
+        n = sum(f.subject_id == subject_id for f in self._files)
+        return count(n, "archivo") if n else "Sin archivos"
+
+    def _fill_folders(self) -> None:
+        """Hasta cuatro archivos por carpeta: los favoritos, luego los apuntes, luego lo demás. El primero va delante."""
+        self._sheets, self._later = {}, []
+        for row in self._rows:
+            if row.state != "cursando":
+                continue
+            files = sorted((f for f in self._files if f.subject_id == row.id), key=lambda f: (not f.meta.favourite, f.tab != L.NOTES))[:4][::-1]
+            self._sheets[row.id] = [self.covers.plain(f.label, f.filename) for f in files]
+            self._later += [(row.id, n, f) for n, f in enumerate(files) if f.size <= COVER_LIMIT]
+        self.sheetsChanged.emit()
+        if self._later:
+            self._cover_timer.start()
+
+    def _next_cover(self) -> None:
+        if not self._later:
+            self._cover_timer.stop()
+            return
+        subject_id, n, f = self._later.pop(0)
+        try:
+            key = f"{f.resource_id}/{self.core.records.get(f.resource_id).current_version}"
+            made = self.covers.sheet(key, f.label, f.filename, lambda: self.service.content(f.resource_id))
+        except Exception:  # noqa: BLE001 - archivo ausente o dañado: se queda la portada con su nombre
+            return
+        if made["picture"]:
+            self._sheets[subject_id] = [made if k == n else s for k, s in enumerate(self._sheets[subject_id])]
+            self.sheetsChanged.emit()
+
+    @Property("QVariantMap", notify=sheetsChanged)
+    def sheets(self) -> dict:
+        return self._sheets
 
     @Property("QVariantList", notify=changed)
     def years(self) -> list[dict]:

@@ -467,6 +467,7 @@ def create_shell(nav: Nav, mode: str = "light", contrast: str = "normal",
     widget.rootContext().setContextProperty("desk", desk)
     shelf = LibraryBridge(nav, widget)
     widget.engine().addImageProvider("library", LibraryPictures(shelf))
+    widget.engine().addImageProvider("covers", shelf.covers)
     widget.rootContext().setContextProperty("shelf", shelf)
     bench = BenchBridge(nav, widget)
     widget.rootContext().setContextProperty("bench", bench)

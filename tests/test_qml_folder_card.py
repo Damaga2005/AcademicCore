@@ -108,7 +108,7 @@ def test_with_the_keyboard_and_without_motion(preview):
 @pytest.mark.parametrize("contrast", ["normal", "high"])
 def test_every_text_can_be_read(mode, contrast):
     t = theme.tokens_qml(mode, contrast)
-    pairs = [(t.ink, t.card), (t.secondary, t.card)] + [(getattr(t, f"{s}_bg"), getattr(t, f"{s}_ink")) for s in ("error", "success", "info", "idle")]
+    pairs = [(t.ink, t.card), (t.secondary, t.card)] + [(getattr(t, f"{s}_bg"), getattr(t, f"{s}_ink")) for s in ("success", "info", "idle")]
     assert min(ratio(a, b) for a, b in pairs) >= 4.5
 
 
@@ -132,6 +132,14 @@ def test_a_real_page_a_blank_one_and_a_damaged_one(qapp):
         assert cover(raw, name).image.isNull(), name                    # y entonces se pinta una portada con su nombre
 
 
+def test_a_page_of_plain_text_gives_no_colour(qapp):
+    def text(p):
+        for n in range(12):
+            p.drawText(200, 600 + 500 * n, "Toda señal periódica se puede escribir como una suma de senos y cosenos")
+    made = cover(_page(text), "a.pdf")
+    assert not made.image.isNull() and made.colors == []
+
+
 def test_a_tall_or_tiny_picture_fills_the_sheet(qapp):
     for w, h in ((40, 900), (900, 40), (3, 3)):
         image = QImage(w, h, QImage.Format.Format_RGB32)
@@ -144,3 +152,14 @@ def test_a_tall_or_tiny_picture_fills_the_sheet(qapp):
         image.save(buffer, "PNG")
         made = cover(bytes(data), "a.png")
         assert made.image.isNull() or made.image.size() == SIZE
+
+
+def test_a_long_name_takes_two_lines_and_the_colour_ends_above_it(preview):
+    widget, cards = preview()
+    before = cards[2].property("calm")
+    cards[2].setProperty("text", "Fundamentos de Ingeniería Electrónica y Comunicaciones por Satélite")
+    QTest.qWait(50)
+    words = next(i for i in _walk(cards[2]) if i.property("text") == cards[2].property("text") and i.property("lineCount"))
+    assert words.property("lineCount") == 2 and words.property("truncated")
+    top = words.mapToItem(cards[2], QPointF(0, 0)).y() - cards[2].property("head") - 46        # desde el borde del frente
+    assert cards[2].property("calm") * 114 <= top and cards[2].property("calm") < before
