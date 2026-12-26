@@ -64,7 +64,7 @@ def test_said(text, said):
     ("Una resistencia de 10 Ω y otra de 20 Ω se conectan a 12 V. ¿Qué corriente circula?", "cómo se unen"),
     ("En el circuito de la figura, V1 = 12 V, R1 = 2 kΩ, R2 = 4 kΩ. Calcula la corriente por R1.", "cómo se unen"),
     ("Una pila de 9 V y otra de 6 V en serie con una resistencia de 100 Ω. ¿Qué corriente circula?", "6 V"),
-    ("Dos pilas de 1,5 V en serie alimentan una resistencia de 10 Ω. ¿Corriente?", "más de una fuente"),
+    ("Dos pilas de 1,5 V en paralelo alimentan una resistencia de 10 Ω. ¿Corriente?", "más de una fuente"),
     ("Una resistencia de 2 Ω en serie con una de 6 Ω y en paralelo con otra de 3 Ω, a 12 V. ¿Intensidad total?", "dos maneras"),
     ("Tres resistencias de 10 Ω y 20 Ω en serie conectadas a 12 V. ¿Corriente?", "solo veo el valor de 2"),
     ("Dos resistencias de 10 Ω en serie conectadas a 12 V y una tolerancia del 5 %. ¿Corriente?", "el 5"),
@@ -116,3 +116,43 @@ def test_random_networks(seed):
     text = rnd.choice((f"Tenemos {said}. Se conecta a una pila de {volts} V. ¿Qué potencia total entrega?", f"Una fuente de {volts} V alimenta {said}. Calcula la potencia total."))
     found, got = told(text)
     assert abs(got[0]) == pytest.approx(volts ** 2 / total, rel=2e-3), (text, found["read"])
+
+
+@pytest.mark.parametrize("text, values", [
+    ("Dos ramas en paralelo conectadas a 24 V: la primera tiene 4 Ω y 8 Ω en serie y la segunda 12 Ω. ¿Qué corriente da la fuente?", {"I(V1)": -4}),
+    ("Un circuito tiene dos ramas en paralelo alimentadas a 30 V. En la primera hay una resistencia de 10 Ω y otra de 5 Ω; en la segunda, una de 15 Ω. Calcula la corriente por cada resistencia.",
+     {"I(R1)": 2, "I(R2)": 2, "I(R3)": 2}),
+    ("Una resistencia de 2 Ω está en serie con dos ramas en paralelo: una rama con 3 Ω y 5 Ω, y otra rama con 8 Ω. La fuente es de 12 V. ¿Qué corriente total circula?", {"I(R1)": 2}),
+    ("Se conectan a 20 V dos ramas en paralelo, una con 10 Ω y otra con 20 Ω y 30 Ω en serie. Halla la potencia de la de 30 Ω.", {"P(R3)": 4.8}),
+    ("Una fuente de 24 V alimenta dos ramas en paralelo. La rama 1 tiene una resistencia de 4 Ω en serie con otra de 8 Ω. La rama 2 tiene una resistencia de 6 Ω. Calcula la intensidad de cada rama.",
+     {"I(R1)": 2, "I(R3)": 4}),
+    ("Tres pilas de 1,5 V en serie se conectan a dos resistencias de 10 Ω y 5 Ω en paralelo. ¿Qué corriente pasa por cada una?", {"I(R1)": 0.45, "I(R2)": 0.9}),
+    ("Dos resistencias en paralelo de 8 Ω y 24 Ω. La corriente total es de 4 A. ¿Qué tensión hay en ellas?", {"V(a)": 24}),
+    ("Se dispone de una pila de 9 V y de tres resistencias iguales de 3 kΩ, dos de ellas en paralelo y la tercera en serie con ellas. Calcula la intensidad total.", {"I(R3)": 0.002}),
+    ("Una fuente de 10 V y dos resistencias en serie, R1 = 2 kΩ y R2 = 3 kΩ. En paralelo con R2 se conecta una carga RL = 6 kΩ. ¿Qué tensión hay en la carga?", {"V(b)": 5}),
+])
+def test_branches_cells_and_total_current(text, values):
+    """A mano."""
+    found = D.from_statement(text, "")
+    assert {a: D.answer(found["text"], a).value for a in found["asks"]} == pytest.approx(values)
+
+
+@pytest.mark.parametrize("text", [
+    "Tres ramas en paralelo a 12 V: la primera tiene 4 Ω y la segunda 6 Ω. ¿Corriente total?",
+    "Dos ramas en paralelo a 12 V con 4 Ω y 6 Ω y 8 Ω. ¿Corriente total?",
+])
+def test_a_branch_without_its_parts_is_refused(text):
+    with pytest.raises(ValueError, match="rama"):
+        D.from_statement(text, "")
+
+
+@pytest.mark.parametrize("text", [
+    "En un circuito RL serie con R = 30 Ω y XL = 40 Ω a 100 V, ¿qué intensidad circula?",                   # antes 1,43 A: sumaba la reactancia como una resistencia
+    "Una resistencia de 50 Ω y una impedancia de 40 Ω en serie a 100 V. ¿Corriente?",
+    "Tres resistencias de 10 Ω, 20 Ω y 30 Ω, dos de ellas en paralelo y la tercera en serie, a 20 V. ¿Corriente total?",
+    "Tres resistencias de 10 Ω conectadas a 20 V, dos de ellas en paralelo. ¿Corriente total?",
+    "Dos resistencias de 10 Ω y 20 Ω en serie se conectan en paralelo a una pila de 9 V. ¿Corriente?",
+])
+def test_no_number_when_it_is_another_circuit(text):
+    with pytest.raises(ValueError):
+        D.from_statement(text, "")

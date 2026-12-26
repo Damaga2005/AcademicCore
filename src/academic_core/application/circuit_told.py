@@ -50,6 +50,8 @@ class _Told:
     charge: str = ""                                              # la tensión a la que ya está cargado el condensador
     through: bool = False                                         # la corriente dada es la que circula, no la de una fuente
     at: str = ""                                                  # el instante por el que se pregunta
+    cells: int = 1                                                # pilas iguales, una detrás de otra
+    branches: list[Part] = field(default_factory=list)            # la primera pieza de cada rama: por ella pasa la corriente de la rama
 
 
 def _fold(t: str) -> str:
@@ -126,7 +128,8 @@ def _read_parts(said: str) -> tuple[_Told, str]:
                 raise NotTold(f"los {words} son de una pieza, no de la fuente: escribe las conexiones", sure=True)
             if unit == "A" and re.search(r"\b(?:circula|pasa|atraviesa|recorre)\w*\b", gap):
                 told.through = True
-            near = told.through or re.search(r"\bentre (?:sus|los) (?:extremos|bornes) (?:\w+ ){0,5}$", gap) or re.search(_SOURCE, gap) or \
+            total = unit == "A" and re.search(r"\b(?:corriente|intensidad) total (?:es |vale )?(?:de |= ?)?$", gap)
+            near = total or told.through or re.search(r"\bentre (?:sus|los) (?:extremos|bornes) (?:\w+ ){0,5}$", gap) or re.search(_SOURCE, gap) or \
                 (unit == "V" and re.search(r"\b(?:a|con|v\w{0,3} ?=|v\w{0,3} de) $", gap)) or \
                 (kind_before in ("Hz", "") and re.search(_SOURCE, before))
             if not near:
@@ -134,9 +137,15 @@ def _read_parts(said: str) -> tuple[_Told, str]:
             if told.source:
                 raise NotTold("hay más de una fuente")
             told.source = ("V" if unit == "V" else "I", value, words)
+            if unit == "V" and (cells := re.search(r"\b(dos|tres|cuatro|cinco|seis|[2-9]) (?:pilas|baterias)(?: iguales)? de $", gap)) and \
+                    (after := re.match(r" (?:cada una )?en serie\b(?! con)", said[m.end():])):
+                told.cells = _COUNT.get(cells[1]) or int(cells[1])
+                last = m.end() + after.end()
             out.append(" ‹V› ")
         elif unit in _KIND:
             kind = _KIND[unit]
+            if unit == "Ω" and (other := re.search(r"\b(?:reactancia|impedancia)[^,;.‹]{0,30}$|\b[xz][lc]? ?(?:=|:|de|es de) ?$", gap)):
+                raise NotTold(f"los {words} son una {'impedancia' if 'imp' in other[0] or other[0].startswith('z') else 'reactancia'}, no una resistencia: escribe la bobina o el condensador y la frecuencia", sure=True)
             if kind == "R" and re.search(r"(?:resistencia|r) interna[^,;]{0,12}$", gap):
                 told.inner = Part("Ri", value, f"la interna, {words}")
             else:
@@ -161,9 +170,9 @@ def _read_parts(said: str) -> tuple[_Told, str]:
         kind_before = unit
     out.append(said[last:])
     marked = re.sub(r"\s+", " ", "".join(out))
-    if re.search(r"\b(?:dos|tres|cuatro|cinco|seis|[2-9]|otr[ao]s?) (?:pilas?|baterias?|fuentes?|generador(?:es)?)\b", _fold(marked)):
+    if told.cells == 1 and re.search(r"\b(?:dos|tres|cuatro|cinco|seis|[2-9]|otr[ao]s?) (?:pilas?|baterias?|fuentes?|generador(?:es)?)\b", _fold(marked)):
         raise NotTold("hay más de una fuente: escribe las conexiones")
-    if left := re.search(r"(?<![\w‹.,])\d+(?:[.,]\d+)?(?![\w›])", re.sub(r"\b\d+(?= (?:resistencias?|resistores|condensadores|bobinas|piezas|componentes)\b)", "", marked)):
+    if left := re.search(r"(?<![\w‹.,])\d+(?:[.,]\d+)?(?![\w›])", re.sub(r"\b\d+(?= (?:resistencias?|resistores|condensadores|bobinas|piezas|componentes|ramas)\b)|(?<=\brama )\d", "", marked)):
         raise NotTold(f"no sé qué hacer con el {left[0]}")
     for many in re.finditer(r"\b(dos|tres|cuatro|cinco|seis|[2-9]|1\d) (resistencias|resistores|condensadores|bobinas|bombillas|lamparas)\b", _fold(marked)):
         kind = {"c": "C", "bob": "L"}.get(many[2][:3] if many[2][0] == "b" else many[2][0], "R")
@@ -173,15 +182,18 @@ def _read_parts(said: str) -> tuple[_Told, str]:
     return told, marked
 
 
-_SER, _PAR = "serie", "paralelo"
+_SER, _PAR, _BRANCH = "serie", "paralelo", "rama"
+#: por dónde empieza lo de cada rama: «la primera tiene…», «una rama con…», «otra con…», «la de abajo»
+_WAY = (r"|(?P<way>\b(?:la |una |otra |en )*(?:(?:primera|segunda|tercera|cuarta|quinta)(?: rama)?|(?:una|otra) rama|rama (?:\d|de (?:arriba|abajo|la izquierda|la derecha)|superior|inferior|izquierda|derecha|central)"
+        r"|(?:una|otra) (?=con\b|tiene\b|formada\b)|de (?:arriba|abajo|en medio))\b)")
 
 
-def _tokens(told: _Told, marked: str) -> list[str]:
+def _tokens(told: _Told, marked: str, apart: set[int] = frozenset()) -> list[str]:
     """La frase reducida a piezas (``‹0›``), ``serie``, ``paralelo``, ``con``, ``y`` y ``conjunto``."""
     f = _fold(marked)
     refs = {p.ref.lower(): k for k, p in enumerate(told.parts)}
     out: list[str] = []
-    word = re.compile(rf"‹(\d+|v)›|\b({_REF})\b|\b(serie|paralelo)s?\b|\bdivisor\b|\bcon\b|\by\b|,|\b(?:ellas|ellos|ambas|ambos|conjunto|anterior(?:es)?|asociacion anterior)\b")
+    word = re.compile(rf"‹(\d+|v)›|\b({_REF})\b|\b(serie|paralelo)s?\b|\bdivisor\b|\bcon\b|\by\b|,|\b(?:ellas|ellos|ambas|ambos|conjunto|anterior(?:es)?|asociacion anterior)\b" + (_WAY if re.search(r"\bramas?\b", f) else ""))
     bare = []
     for m in word.finditer(f):
         if m[1] and m[1] != "v":
@@ -202,17 +214,84 @@ def _tokens(told: _Told, marked: str) -> list[str]:
                 out.append("con")
         elif m[0] in ("y", ","):
             out.append(m[0])
+        elif m.lastgroup == "way":
+            out.append(_BRANCH)
         elif m[0].startswith(("conjunto", "anterior", "asoc", "ell", "amb")):
             out.append("conjunto")
     # primero se dan los valores («R1 = 10 Ω, R2 = 20 Ω») y luego se unen por su nombre: solo cuenta lo segundo
     if bare:
-        if set(bare) != set(range(len(told.parts))):
+        if set(bare) != set(range(len(told.parts))) - apart:
             raise NotTold("no se dice cómo se conectan todas las piezas")
         first = next(i for i, t in enumerate(out) if t == f"‹{bare[0]}›" and out.count(t) > 1) if any(out.count(f"‹{k}›") > 1 for k in bare) else 0
         firsts = [i for k in set(bare) for i in [out.index(f"‹{k}›")] if out.count(f"‹{k}›") > 1]
         out = [t for i, t in enumerate(out) if i not in firsts] if first or firsts else out
     # «en serie con» y detrás la fuente: no une piezas
     return [t for i, t in enumerate(out) if not (t == "con" and not any(x.startswith("‹") or x in (_SER, _PAR, "conjunto") for x in out[i + 1:]))]
+
+
+def _some_of_them(told: _Told, marked: str) -> object | None:
+    """«Tres resistencias iguales, dos de ellas en paralelo y la tercera en serie»: solo si son iguales da lo mismo cuáles sean."""
+    f = re.sub(r"\s+", " ", _fold(marked))
+    m = re.search(r"\b(dos|tres|cuatro) (?:de ellas |de ellos |estan |conectad[ao]s )*en (serie|paralelo)\b(?! con)[^.;‹]{0,20}?(?:,|\by\b)[^.;‹]{0,12}?\b(?:la|el|las|los) (tercer[ao]|cuart[ao]|quint[ao]|otr[ao]s?(?: dos| tres)?|restantes?)"
+                  r"[^.;‹]{0,24}\ben (serie|paralelo)\b", f)
+    if m is None:
+        if re.search(r"\b(?:una|uno|dos|tres|algunas) de ell[ao]s\b", f):
+            raise NotTold("no veo cuáles son las que se unen: ponles nombre (R1, R2…)", sure=True)
+        return None
+    k, n = _COUNT[m[1]], len(told.parts)
+    rest = {"o": n - k if m[3].endswith("s") else 1, "r": 1 if m[3] == "restante" else n - k}.get(m[3][0], 1) if " " not in m[3] else _COUNT[m[3].split()[1]]
+    if len({(p.ref[0], p.value) for p in told.parts}) != 1 or k + rest != n or m[2] == m[4]:
+        raise NotTold("no veo cuáles son las que se unen: ponles nombre (R1, R2…)", sure=True)
+    return _join(m[4], [_join(m[2], list(range(k))), *range(k, n)])
+
+
+def _graft(told: _Told, marked: str) -> tuple[str, list[tuple[int, str, int]]]:
+    """«En paralelo con R2 se conecta una carga RL = 6 kΩ»: se aparta la frase y se pone después sobre la pieza que nombra."""
+    refs, more = {p.ref.lower(): k for k, p in enumerate(told.parts)}, []
+
+    def take(m: re.Match) -> str:
+        if m[2] not in refs or refs[m[2]] == int(m[3]):
+            return m[0]
+        more.append((refs[m[2]], m[1], int(m[3])))
+        return "."
+    f = _fold(marked)
+    rest = re.sub(rf"(?:^|(?<=[.;,])|\by) ?en (serie|paralelo) con (?:la resistencia |el condensador |la bobina )?({_REF}) (?:se |hay |conecta|coloca|pone|añade|monta|esta )[^.;‹]*‹(\d+)›", take, f)
+    return (rest, more) if more else (marked, [])
+
+
+def _put(node, at: int, kind: str, new: int):
+    if isinstance(node, int):
+        return _join(kind, [node, new]) if node == at else node
+    return _join(node[0], [_put(x, at, kind, new) for x in node[1]])
+
+
+def _branches(tokens: list[str], told: _Told, said: str) -> object:
+    """«Dos ramas en paralelo: la primera tiene A y B, la segunda C»: dentro de una rama todo va seguido si no se dice otra cosa."""
+    cuts = [i for i, t in enumerate(tokens) if t == _BRANCH]
+    many = re.search(r"\b(dos|tres|cuatro|cinco|seis|[2-9]) ramas\b", _fold(said))
+    if len(cuts) < 2 or (many and (_COUNT.get(many[1]) or int(many[1])) != len(cuts)):
+        raise NotTold("no veo qué hay en cada rama: di «la primera tiene…, la segunda…»", sure=True)
+    before = [t for t in tokens[:cuts[0]] if t not in (",", "y", _PAR)]
+    first = [int(t[1:-1]) for t in before if t.startswith("‹")]
+    if before[len(first):] not in ([], [_SER, "con"], [_SER]) or any(not t.startswith("‹") for t in before[:len(first)]) or (first and _SER not in before):
+        raise NotTold("no veo cómo se une lo de antes de las ramas", sure=True)
+    ways = []
+    for a, b in zip(cuts, [*cuts[1:], len(tokens)]):
+        mine = tokens[a + 1:b]
+        while mine and mine[-1] in (_PAR, ",", "y", "con"):       # «…y la segunda con 8 Ω, en paralelo»
+            mine.pop()
+        left = _Reader(mine).whole()
+        if not left:
+            raise NotTold("hay una rama sin nada", sure=True)
+        ways.append(_join(_SER, left) if len(left) > 1 else left[0])
+
+    def head(x) -> Part | None:                                   # por la que pasa toda la corriente de la rama
+        if isinstance(x, int):
+            return told.parts[x]
+        return next((told.parts[y] for y in x[1] if isinstance(y, int)), None) if x[0] == _SER else None
+    told.branches = [p for x in ways if (p := head(x))] if all(head(x) for x in ways) else []
+    group = _join(_PAR, ways)
+    return _join(_SER, [*first, group]) if first else group
 
 
 Node = object                                                     # una pieza (int) o ("serie" | "paralelo", [Node…])
@@ -300,6 +379,8 @@ class _Reader:
                     self.i += 1
                     if len(left) > 1:
                         left = [_join(t, left)]
+                    elif left and isinstance(left[0], tuple) and left[0][0] != t:
+                        raise NotTold(f"no veo qué está en {t}", sure=True)
                     elif not left:
                         raise NotTold(f"no veo qué está en {t}")
                 continue
@@ -368,10 +449,14 @@ def _targets(clause: str, told: _Told) -> list[Part]:
     got += [p for m in _AMOUNT.finditer(clause) if m[3] in _KIND for p in told.parts if p.value == _spice(m[1], m[2]) and p.ref[0] == _KIND[m[3]] and p not in got]
     if got:
         return got
-    of = {"R": r"(?:cada|las|ambas|una de las) (?:una|resistencias?|dos|tres)\b", "C": r"\bcondensador", "L": r"\bbobina", "V": r"\b(?:led|diodo)\b"}
+    if re.search(r"\bcarga\b", f) and (load := [p for p in told.parts if p.ref == "RL"]):
+        return load
+    if told.branches and re.search(r"\bramas?\b", f):
+        return told.branches if re.search(r"\bcada\b|\bramas\b", f) else []
+    of = {"R": r"(?:cada|las|ambas|una de las) (?:una|resistencias?|dos|tres)\b", "C": r"\bcondensador", "L": r"\bbobina", "": r"\bcada (?:uno|elemento|componente|pieza)\b", "V": r"\b(?:led|diodo)\b"}
     for kind, words in of.items():
         if re.search(words, f):
-            return [p for p in told.parts if p.ref[0] == kind]
+            return [p for p in told.parts if p.ref.startswith(kind)]
     if re.search(r"\b(?:la|una|esa) resistencia\b(?! (?:equivalente|total|interna))", f):
         only = [p for p in told.parts if p.ref[0] == "R"]
         return only if len(only) == 1 else []
@@ -474,7 +559,8 @@ def read(statement: str) -> dict | None:
         return amp
     if not told.source and not told.inner and (all(p.ref[0] != "R" for p in told.parts) or len(told.parts) == 1):
         raise NotTold("no veo la fuente: di a qué tensión se conecta")
-    tokens = _tokens(told, marked)
+    marked, more = _graft(told, marked)
+    tokens = _tokens(told, marked, {new for _at, _kind, new in more})
     joined = [t for t in tokens if t in (_SER, _PAR)]
     f = _fold(said)
     if not joined and len(told.parts) == 2 and (re.search(r"a traves de|\b(?:led|diodo)\b|\b(?:circuito|filtro)[^.,;]{0,12} (?:rc|rl)\b", f)):
@@ -488,13 +574,19 @@ def read(statement: str) -> dict | None:
             node = (_SER, [kinds["L"], kinds["R"]])
     elif len(told.parts) == 1:
         node, how = 0, ""
+    elif some := _some_of_them(told, marked):
+        node, how = some, ""
     elif not joined:
         raise NotTold("el enunciado no dice cómo se unen las piezas (en serie, en paralelo); escribe las conexiones")
+    elif _BRANCH in tokens or re.search(r"\bramas\b", f):
+        node, how = _branches(tokens, told, said), ""
     else:
         left = _Reader(tokens).whole()
         if len(left) != 1:
             raise NotTold("no se dice cómo se une todo: " + ", ".join(_say(x, told.parts) for x in left))
         node, how = left[0], ""
+    for at, kind, new in more:
+        node = _put(node, at, kind, new)
     seen: list[int] = []
 
     def walk(x) -> None:
@@ -518,11 +610,11 @@ def read(statement: str) -> dict | None:
         kind, value, words = told.source
         value = f"AC {value}" if told.freq else value
         plus = "s" if told.inner else top
-        lines.append(f"V1 {plus} 0 {value}" if kind == "V" else f"I1 0 {top} {value}")
+        lines += [f"V{k + 1} {plus if k == 0 else f'p{k}'} {'0' if k == told.cells - 1 else f'p{k + 1}'} {value}" for k in range(told.cells)] if kind == "V" else [f"I1 0 {top} {value}"]
         if told.inner:
             told.inner.nodes = ("s", top)
             lines.append(f"Ri s {top} {told.inner.value}")
-        read_.append(("Fuente de " if kind == "V" else "Fuente de corriente de ") + words + (f" y {told.freq.replace('.', ',')}" if told.freq else "")
+        read_.append(("Fuente de " if kind == "V" else "Fuente de corriente de ") + words + (f", {told.cells} seguidas" if told.cells > 1 else "") + (f" y {told.freq.replace('.', ',')}" if told.freq else "")
                      + (f", con {told.inner.text} en serie" if told.inner else ""))
     elif told.inner:
         raise NotTold("hay una resistencia interna y no veo de qué fuente")

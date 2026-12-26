@@ -53,6 +53,9 @@
   fuente. Ahora la unión se comprueba (`physics_networks.py`) y lo que es un circuito se ofrece abrir en Circuitos (`tests/test_physics_networks.py`, a mano).
 - Buscador general (Ctrl K): un problema o una cuenta escritos ahí se reconocen y se abren ya resueltos en Física, Matemáticas o Circuitos (`statement_where.py`). Solo sale lo
   que se ha leído entero, y lo que se llama como lo escrito va delante (`tests/test_qml_palette.py`).
+- Circuitos contados con palabras: ramas en paralelo («la primera tiene 4 Ω y 8 Ω en serie y la segunda 12 Ω»), pilas iguales en serie «la corriente total es de 4 A», «dos de ellas en paralelo
+  y la tercera en serie» y «en paralelo con R2 se conecta una carga». Dos lecturas falsas corregidas: una reactancia o impedancia en ohmios se tomaba por resistencia, y la
+  penúltima frase salía como las tres en paralelo.
 - Circuitos, en alterna, también comparado con ngspice: la capacidad de un bipolar con `VAF` o `IKF` salía hasta 4 veces la buena; `XTF` ya se admite; el motor
   rápido no contaba los solapes ni las uniones del MOS; y con dos dispositivos en paralelo se podían cruzar sus datos.
 - Circuitos, lectura de SPICE: se perdían `VJE`, `MJE`, `VJC` y `MJC` del bipolar; `CBD` y `CBS` de un MOS de nivel 2 se tomaban por metro cuadrado;
