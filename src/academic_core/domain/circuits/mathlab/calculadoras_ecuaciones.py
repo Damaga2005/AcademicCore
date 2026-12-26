@@ -1046,6 +1046,22 @@ def _aproximar(peticion: C.Peticion) -> C.Resultado:
 # ---------------------------------------------------------------------------
 
 
+def _en_muestras(expr: expresiones_ast.Expr, c) -> str:
+    """El periodo de x[n]. Con T = p/q vale p, o un divisor suyo si las muestras coinciden antes; con T = r·π no hay ninguno: los enteros no caen dos veces en el mismo sitio."""
+    if c.periodo is None:
+        return ""
+    if c.en_pi:
+        return "no es periódica (ningún número entero de muestras es un número entero de periodos)"
+    p = c.periodo.numerator
+    if p > 5000:
+        return ""
+    x = [mvexpr_evaluacion_especiales.valor_real(expr, {"n": k}) for k in range(p)]
+    if any(v is None for v in x):
+        return ""
+    N = next(d for d in range(1, p + 1) if p % d == 0 and all(abs(x[k] - x[(k + d) % p]) <= 1e-9 * max(1.0, abs(x[k])) for k in range(p)))
+    return "se repite cada muestra: es constante" if N == 1 else f"se repite cada {N} muestras"
+
+
 def _caracteristicas(peticion: C.Peticion) -> C.Resultado:
     from academic_core.domain.circuits.mathlab import graficas_caracteristicas
     from academic_core.domain.circuits.mathlab import graficas_verificacion
@@ -1082,9 +1098,13 @@ def _caracteristicas(peticion: C.Peticion) -> C.Resultado:
             trace.cambio("graficas.hecho", linea.strip(),
                          why="calculado, no dibujado: un píxel no es un dato",
                          before=mvexpr_presentacion.text(expr), after=linea.strip())
+    texto = c.texto()
+    if var == "n" and (en_muestras := _en_muestras(expr, c)):
+        trace.regla("graficas.muestras", en_muestras, why="n solo toma valores enteros: el periodo tiene que ser un número entero de muestras")
+        texto = "\n".join((*(ls := texto.split("\n"))[:1], f"  con n entera: {en_muestras}", *ls[1:]))
     grafica = graficas_verificacion.grafica(expr, var)
     sello = graficas_verificacion.verifica(c, var)
-    return _finalizar(peticion, trace, c.texto(), grafica=grafica, sello=sello,
+    return _finalizar(peticion, trace, texto, grafica=grafica, sello=sello,
                       avisos=tuple(h for h in c.hipotesis))
 
 

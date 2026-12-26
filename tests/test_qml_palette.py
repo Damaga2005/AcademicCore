@@ -365,6 +365,9 @@ def test_it_opens_there_already_solved(screen, text, page, bridge, good):  # noq
     ("Detecta 1001 con una máquina de Mealy sin solapamiento", "engineering/digital-logic", lambda c: c("logicstates")._way == "detector" and c("logicstates")._det == {"pattern": "1001", "overlap": False, "kind": "mealy"}),
     ("Una señal de 7 kHz se muestrea a 10 kHz, ¿qué alias aparece?", "engineering/multiplex", lambda c: c("mux")._mode == "tones" and any("3 kHz" in cell for row in c("mux")._found.table for cell in row)),
     ("¿A qué frecuencia hay que muestrear una señal de 3,4 kHz?", "engineering/multiplex", lambda c: c("mux")._mode == "band" and any("6,8 kHz" in k["value"] for k in c("mux")._found.kpi)),
+    ("Tasa de bits de audio a 44,1 kHz, 16 bits y 2 canales", "engineering/multiplex", lambda c: c("mux")._mode == "turns" and any(k["value"].startswith("1411,2 kbit/s") for k in c("mux")._found.kpi)),
+    ("FM con desviación de 75 kHz y moduladora de 15 kHz, ¿ancho de banda por Carson?", "engineering/comms", lambda c: any(k["value"] == "180 kHz" for k in c("comms")._found.kpi)),
+    ("Diseña un filtro paso bajo Butterworth de orden 4 a 1 kHz", "engineering/analog", lambda c: any(k["name"] == "Corte a −3 dB" and k["value"] == "1 kHz" for k in c("filters")._found.kpi) and any(k["value"] == "4" for k in c("filters")._found.kpi)),
     ("Relación señal ruido de un cuantificador de 12 bits", "engineering/analog", lambda c: c("kit").tool == "adc" and any(v["value"].startswith("74") for v in c("kit").result["values"])),
     ("G(s) = 10/(s(s+2))", "engineering/control", lambda c: c("loop")._mode == "tf" and c("loop")._texts == {"g": "10/(s(s+2))", "kind": "none"}),
 ])

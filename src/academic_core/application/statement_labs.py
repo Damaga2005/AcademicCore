@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator
-from fractions import Fraction
 
 from academic_core.application.palette import SOLVE, Entry
 from academic_core.application.statement_logic import digital
+from academic_core.application.statement_signals import bit_rate, butterworth, modulated, pulse, sampled
 from academic_core.application.statement_tools import tools
 from academic_core.errors import AcademicCoreError
 
@@ -37,6 +37,7 @@ def _logic(text: str) -> Entry | None:
 
 def _system(text: str) -> Entry | None:
     from academic_core.application.discrete_system import study
+    text = re.sub(r"(?<=\S)\s*[,.;]?\s*¿[^?]*\?\s*$", "", text).rstrip("? ")         # «…, ¿es estable?»: la pantalla lo dice
     m = re.search(r"\b(?:y|h)\s*\[\s*n\s*\]\s*=.*|\bH\s*\(\s*z\s*\)\s*=.*", text)
     if not m or study(m[0], "u[n]").error:
         return None
@@ -46,6 +47,8 @@ def _system(text: str) -> Entry | None:
 def _convolution(text: str) -> Entry | None:
     from academic_core.application.convolution_study import study
     head = rf"(?i){_VERB}(?:la )?(convoluci[oó]n|correlaci[oó]n|convoluciona|correlaciona)(?: (?:de|entre))?\s*:?\s*"
+    if own := re.fullmatch(rf"(?i){_VERB}(?:la )?autocorrelaci[oó]n(?: de)?\s*:?\s*({_SEQUENCE})\s*[.?]?", text):
+        text = f"correlación de {own[1]} y {own[1]}"
     m, kind = re.fullmatch(rf"{head}({_SEQUENCE})\s+(?:y|con|\*|∗)\s+({_SEQUENCE})\s*[.?]?", text), "n"
     if not m:
         m, kind = re.fullmatch(rf"{head}(.*\(.*t.*\).*?)\s+(?:y|con|∗)\s+(.*\(.*t.*\).*?)\s*[.?]?", text), "t"
@@ -70,31 +73,16 @@ def _dft(text: str) -> Entry | None:
 
 def _fourier(text: str) -> Entry | None:
     from academic_core.application.fourier_study import study
-    m = re.fullmatch(rf"(?i){_VERB}(?:la )?transformada de fourier (?:de |del )?(?:x\(t\)\s*=\s*)?(.+?)\s*[.?]?", text)
-    return _entry("fourier", "Su transformada de Fourier y su espectro", "Señales y Fourier", m[1]) if m and not study(m[1]).error else None
+    m = re.fullmatch(rf"(?i){_VERB}(?:la |el )?(?:transformada de fourier|espectro|fourier) (?:de |del )?(?:x\(t\)\s*=\s*)?(.+?)\s*[.?]?", text)
+    if not m:
+        return None
+    signal = pulse(m[1]) or m[1]
+    return None if study(signal).error else _entry("fourier", "Su transformada de Fourier y su espectro", "Señales y Fourier", signal)
 
 
-def _sampled(text: str) -> Entry | None:
-    """Una señal con su frecuencia y a cuánto se muestrea: el alias, o la frecuencia mínima si es eso lo que se pregunta."""
-    from academic_core.application import sampling_study as S
-    if not re.search(r"(?i)\bmuestre\w*|\bnyquist\b", text):
-        return None
-    found = re.findall(r"(?i)(\d+(?:[.,]\d+)?) ?([km]?)hz\b", text)
-    if len(found) not in (1, 2) or len(re.findall(r"\d+(?:[.,]\d+)?", text)) != len(found):
-        return None
-    size = {"": 1, "k": 10**3, "m": 10**6}
-    unit = {"": "Hz", "k": "kHz", "m": "MHz"}[max((u.lower() for _n, u in found), key=size.__getitem__)]
-    values = [str(Fraction(n.replace(",", ".")) * size[u.lower()] / size[unit[:-2].lower()]) for n, u in found]
-    values = [str(float(Fraction(v))) if "/" in v else v for v in values]
-    if len(found) == 1:
-        if not re.search(r"(?i)m[ií]nim|nyquist|a qu[eé] frecuencia|al menos", text) or re.search(r"(?i)\b(?:se muestrea|muestread[oa]|muestreo) (?:a|de|con) \d", text) or S.band("0", values[0], "", unit).error:
-            return None
-        return _entry("nyquist", "La frecuencia de muestreo mínima", "Muestreo y modulación", "0", values[0], "", unit)
-    rate = [i for i, m in enumerate(re.finditer(r"(?i)\d+(?:[.,]\d+)? ?[km]?hz\b", text)) if re.search(r"(?i)\b(?:muestre\w*|f[ms] ?=)[^\d]{0,25}$", text[:m.start()])]
-    if len(rate) != 1 or not re.search(r"(?i)alias|solap|se ve|aparec|que frecuencia|qu[eé] frecuencia|recuper", text):
-        return None
-    tone, fm = f"cos(2π·{values[1 - rate[0]].replace('.', ',')}t)", values[rate[0]]
-    return None if S.tones(tone, fm, unit).error else _entry("alias", "La señal muestreada y dónde aparece", "Muestreo y modulación", tone, fm, unit)
+def _told(text: str) -> Entry | None:
+    asked = next((a for look in (sampled, bit_rate, modulated, butterworth) if (a := look(text))), None)
+    return _entry(asked[0], asked[1], asked[2], *asked[3]) if asked else None
 
 
 def _loop(text: str) -> Entry | None:
@@ -106,7 +94,7 @@ def _loop(text: str) -> Entry | None:
 def found(text: str) -> Iterator[Entry]:
     yield from tools(text)
     yield from digital(text)
-    for look in (_logic, _system, _convolution, _dft, _fourier, _sampled, _loop):
+    for look in (_logic, _system, _convolution, _dft, _fourier, _told, _loop):
         try:
             e = look(text)
         except (AcademicCoreError, ValueError):                   # se parecía, pero su pantalla no lo lee

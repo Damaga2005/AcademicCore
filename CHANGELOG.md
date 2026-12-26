@@ -5,6 +5,11 @@
 - El buscador entiende preguntas corrientes de Lógica digital («pasa 0x3F a binario», «−5 en complemento a dos con 8 bits», «¿cuántos chips de 16K × 4…?», «diseña un
   contador módulo 10», «detecta 1001 con una máquina de Mealy») y de muestreo («una señal de 7 kHz se muestrea a 10 kHz, ¿qué alias aparece?»), y abre la calculadora
   o la pantalla ya rellena. De 50 frases escritas antes de empezar, 13 llevaban a algún sitio y ahora unas 40. Si no está claro de qué es un número, no se ofrece.
+- Señales, desde el buscador y con palabras: el espectro de un pulso, los bits por segundo de un audio, la banda de una AM o una FM, un Butterworth por su orden y su
+  corte, la autocorrelación, y «y[n] = …, ¿es estable?». Sin leer todavía: serie de Fourier de una onda dicha con palabras, energía y potencia, capacidad de Shannon,
+  convolución circular, FIR por número de coeficientes.
+- El periodo de una secuencia: «sen(3πn/4)» decía 8/3, que es el de la función; ahora dice además que con n entera se repite cada 8 muestras, y «cos(3n)», que no es
+  periódica.
 - Matemáticas, respuesta equivocada corregida: en «20 l de aceite de 4 € con otros 10 l y sale a 5 €, ¿a cuánto está el segundo?» el 5 se tomaba por el precio del
   segundo. También con concentraciones, que antes no se leían.
 - La segunda lectura con IA, también en Matemáticas: plantea la ecuación de los problemas que las reglas no entienden («suman 30 y Ana tiene 4 más que Juan») y
