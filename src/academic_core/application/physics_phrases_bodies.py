@@ -103,11 +103,39 @@ def _in_line(text: str, said: str) -> D.Reading | None:
     return D.Reading(BODIES, str(entry["modo"]), "el punto donde se compensan", entry, tuple(taken), (), ())
 
 
+def _square_center(text: str, said: str, asked: str) -> D.Reading | None:
+    """Cuatro cargas iguales en los vértices de un cuadrado de lado L, con una carga de prueba en el centro."""
+    if _SPOT.search(text) or "cuadrado" not in said or "centro" not in said:
+        return None
+    if not re.search(r"fuerza|campo|potencial|energia|trabajo", asked):
+        return None
+    found = [a for a in D.amounts(text) if a.unit]
+    charges = [(a, x) for a in found if a.unit != "°C" and (x := convertir(a.value, a.unit, "C")) is not None]
+    sides = [(a, x) for a in found if (x := convertir(a.value, a.unit, "m")) is not None]
+    if len(sides) != 1 or not charges:
+        return None
+    side_a, side_m = sides[0]
+    if len(charges) == 2 and re.search(r"cuatro cargas|vertices", said):
+        q_v, q_c = charges[0], charges[1]
+        verts = [(0.0, 0.0, 0.0), (side_m, 0.0, 0.0), (side_m, side_m, 0.0), (0.0, side_m, 0.0)]
+        fixed = [{"q": q_v[1], "pos": list(p)} for p in verts]
+        entry: dict[str, object] = {"modo": "cargas", "cargas": fixed, "carga_prueba_C": q_c[1], "punto": [side_m / 2.0, side_m / 2.0, 0.0]}
+        taken = (
+            D.Taken("cargas", "Cuatro cargas en los vértices", q_v[0].text, q_v[1], True),
+            D.Taken("cargas", "Lado del cuadrado", side_a.text, side_m, True),
+            D.Taken("carga_prueba_C", "Carga en el centro", q_c[0].text, q_c[1], True),
+        )
+        return D.Reading(BODIES, "cargas", "la fuerza y el potencial en el centro de un cuadrado", entry, taken, (), ())
+    return None
+
+
 def bodies(text: str) -> D.Reading | None:
     from academic_core.application.physics_phrases import _question
 
     folded = re.sub(r"\s+", " ", D.fold(text))
     asked = _question(folded)
+    if (sq := _square_center(text, folded, asked)) is not None:
+        return sq
     if re.search(_NULL, asked) or "distancia" in asked and re.search(r"campo gravitatorio[^.]{0,30}(?:superior|mayor|igual)", folded):
         if (r := _in_line(text, folded)) is not None:
             return r

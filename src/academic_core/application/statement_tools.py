@@ -19,7 +19,7 @@ from academic_core.application.palette import SOLVE, Entry
 from academic_core.domain.circuits.circuits.calc_ac import color_de_banda
 
 _UNITS = {"V": r"mv|kv|v|voltios?|milivoltios?", "A": r"[mµμu]a|(?-i:A)|amperios?|miliamperios?|microamperios?", "Ω": r"[kKmM]?(?:Ω|Ω|ohmios?|ohms?)|kiloohmios?|megaohmios?|k(?![\w])", "W": r"[mk]?w|vatios?|kilovatios?",
-          "F": r"[pnµμum]f|(?-i:F)|faradios?|microfaradios?|nanofaradios?|picofaradios?", "H": r"[nµμum]h(?!z)|(?-i:H)|henrios?|milihenrios?|microhenrios?", "Hz": r"[kmg]?hz|hercios?|kilohercios?|megahercios?", "s": r"[mµμun]?s|segundos?|milisegundos?|microsegundos?",
+          "F": r"[fpnµμum]f|(?-i:F)|faradios?|microfaradios?|nanofaradios?|picofaradios?|femtofaradios?", "H": r"[nµμum]h(?!z)|(?-i:H)|henrios?|milihenrios?|microhenrios?", "Hz": r"[kmg]?hz|hercios?|kilohercios?|megahercios?|gigahercios?", "s": r"[mµμun]?s|segundos?|milisegundos?|microsegundos?",
           "%": r"%|por ciento", "dB": r"dbm?", "bits": r"bits?"}
 _WORDS = {"voltio": "V", "milivoltio": "mV", "amperio": "A", "miliamperio": "mA", "microamperio": "uA", "ohmio": "ohm", "ohm": "ohm", "kiloohmio": "kohm", "megaohmio": "Mohm", "vatio": "W", "kilovatio": "kW", "faradio": "F", "microfaradio": "uF",
           "nanofaradio": "nF", "picofaradio": "pF", "henrio": "H", "milihenrio": "mH", "microhenrio": "uH", "hercio": "Hz", "kilohercio": "kHz", "megahercio": "MHz", "segundo": "s", "milisegundo": "ms", "microsegundo": "us"}
@@ -122,6 +122,14 @@ _RECIPES = (
     _Recipe("rectificador", "Un rectificador con condensador", r"\brectificador\b", r"rizado|tension|continua", (("vrms", "V", ""), ("f", "Hz", ""), ("c", "F", ""), ("i", "A", "")), "rizado", never=r"zener|bobina|trifasic|tiristor|de pico|sin condensador|precision"),
     _Recipe("resonancia", "La frecuencia de resonancia", r"\bresonancia\b", r"resonancia|factor de calidad|ancho de banda", (("r", "Ω", ""), ("l", "H", ""), ("c", "F", "")), "f0", optional=("r",), never=r"corriente|tension|a \d+ ?hz"),
     _Recipe("thevenin-carga", "La carga que recibe más potencia", r"\bmaxima potencia\b|\bpotencia maxima\b|\bmaxima transferencia\b", r"carga|resistencia|potencia", (("rth", "Ω", ""), ("vth", "V", "")), "Pmax", never=r"en paralelo|alterna|\bhz\b|\bdos\b|\by otra\b|disipa|soporta"),
+    _Recipe("dcdc", "Un convertidor DC-DC: ciclo de trabajo y rizados", r"\b(?:buck[ -]?boost|buck|boost|reductor|elevador)\b", r"ciclo de trabajo|\bduty\b|rizado|corriente|tension|salida|modo",
+            (("vo", "V", r"salida[^#]*#||#[^#]{0,14}salida||\ba #||\bvo\b[^#]*#"), ("vg", "V", ""), ("f", "Hz", ""), ("l", "H", ""), ("c", "F", ""), ("r", "Ω", "")), "D", never=r"aislad|flyback|forward|cuk|sepic|compensador"),
+    _Recipe("orden-filtro", "El orden Butterworth mínimo", r"\bbutterworth\b", r"\borden\b",
+            (("ap", "dB", r"\bap\b[^#]*#||paso[^#]*#||rizado[^#]*#||"), ("as_", "dB", ""), ("fp", "Hz", r"\bfp\b[^#]*#||paso[^#]*#||corte[^#]*#||"), ("fs", "Hz", "")), "N", never=r"chebyshev|eliptic|bessel|digital|fir"),
+    _Recipe("sallen-key", "Un filtro activo Sallen-Key paso bajo", r"\bsallen[ -]?key\b", r"resistencia|valor|dise[nñ]|calcul|ganancia",
+            (("fc", "Hz", ""), ("c", "F", ""), ("q", "", r"\bq\b[^#]*#|calidad[^#]*#")), "R", never=r"paso alto|pasabanda|banda|relacion"),
+    _Recipe("inversor-energia", "Potencia dinámica de un inversor CMOS", r"\binversor\b.*\bcmos\b|\bcmos\b.*\binversor\b|\bpuerta cmos\b", r"potencia|energia|disipa|consum",
+            (("cl", "F", ""), ("vdd", "V", ""), ("f", "Hz", "")), "P", never=r"estatica|fuga|cortocircuito|retardo"),
 )
 
 
@@ -196,6 +204,10 @@ def _by_name(r: _Recipe, said: str, given: list[_Amount]) -> dict[str, str] | No
     if r.tool == "thevenin-carga":
         placed = _placed(r, given)
         return placed | {"rl": placed["rth"]} if placed else None      # la máxima se lleva con una carga igual a la de dentro
+    if r.tool == "dcdc":
+        placed = _placed(r, given)
+        topo = "buckboost" if re.search(r"\bbuck[ -]?boost\b", said) else "boost" if re.search(r"\b(?:boost|elevador)\b", said) else "buck"
+        return placed | {"topologia": topo} if placed else None
     if r.tool == "divisor":
         placed = _placed(r, given)
         ohms = [a for a in given if a.kind == "Ω"]

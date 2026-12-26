@@ -237,13 +237,7 @@ def solve(form: dict, say: Text = PLAIN) -> dict:
     shannon = LP.shannon_max_rate_bps(bandwidth_hz=x["b"] * 1_000_000,
                                       snr_linear=from_db10(res.cn_db)) / 1_000_000
     ptx_min = from_db10(x["ptx"] - (res.margin_db - wanted))
-    out.update(ok=res.margin_db >= wanted, levels=_levels(x, say), cards=[
-        {"label": "C/N0", "value": say.fmt(res.cn0_dbhz, 2), "unit": "dBHz", "note": "PIRE − pérdidas + G/T − k"},
-        {"label": "C/N", "value": say.fmt(res.cn_db, 2), "unit": "dB", "note": f"en B = {say.fmt(x['b'], 2)} MHz"},
-        {"label": "Eb/N0", "value": say.fmt(res.ebno_db, 2), "unit": "dB",
-         "note": f"necesaria {say.fmt(res.required_ebno_db, 2)} dB"},
-        {"label": "Margen", "value": say.fmt(res.margin_db, 2), "unit": "dB", "note": margin_note(res.margin_db)},
-    ], rows=[
+    rows = [
         ["PIRE", f"{say.fmt(res.eirp_dbw, 2)} dBW"],
         ["Pérdida en espacio libre", f"{say.fmt(res.fspl_db, 2)} dB"],
         ["Otras pérdidas del trayecto", f"{say.fmt(x['path'], 2)} dB"],
@@ -253,6 +247,30 @@ def solve(form: dict, say: Text = PLAIN) -> dict:
         ["Rb máximo (margen 0)", f"{say.fmt(max_rate, 2)} Mbit/s"],
         ["Capacidad de Shannon en B", f"{say.fmt(shannon, 2)} Mbit/s"],
         ["Ptx mínima para el margen", f"{say.fmt(ptx_min, 2)} W"],
-    ], steps=ST.leg_steps(x, x["statement"], say))
+    ]
+    if str(form.get("ci_db", "")).strip():
+        ci_val = say.read(form, "ci_db", "C/I")
+        cni = LP.composite_cn_ci_db(cn_db=res.cn_db, ci_db=ci_val)
+        rows.append(["C/(N+I) compuesto", f"{say.fmt(cni, 2)} dB (con C/I = {say.fmt(ci_val, 2)} dB)"])
+    if str(form.get("div_km", "")).strip():
+        sep_km = say.read(form, "div_km", "Separación de sitios")
+        lr_val = say.read(form, f"{name}_lr", "Lluvia")
+        elev_val = say.read(form, "air_elev", "Elevación") if str(form.get("air_elev", "")).strip() else Decimal("30")
+        freq_val = say.read(form, f"{name}_f", "Frecuencia")
+        if lr_val > 0 and sep_km > 0:
+            gain_db, joint_db = LP.joint_site_attenuation_from_geometry(
+                single_site_attenuation_db=lr_val,
+                separation_km=sep_km,
+                frequency_ghz=freq_val,
+                elevation_deg=elev_val,
+            )
+            rows.append(["Diversidad de emplazamiento", f"G_D = {say.fmt(gain_db, 2)} dB → A_conjunta = {say.fmt(joint_db, 2)} dB"])
+    out.update(ok=res.margin_db >= wanted, levels=_levels(x, say), cards=[
+        {"label": "C/N0", "value": say.fmt(res.cn0_dbhz, 2), "unit": "dBHz", "note": "PIRE − pérdidas + G/T − k"},
+        {"label": "C/N", "value": say.fmt(res.cn_db, 2), "unit": "dB", "note": f"en B = {say.fmt(x['b'], 2)} MHz"},
+        {"label": "Eb/N0", "value": say.fmt(res.ebno_db, 2), "unit": "dB",
+         "note": f"necesaria {say.fmt(res.required_ebno_db, 2)} dB"},
+        {"label": "Margen", "value": say.fmt(res.margin_db, 2), "unit": "dB", "note": margin_note(res.margin_db)},
+    ], rows=rows, steps=ST.leg_steps(x, x["statement"], say))
     _warm(out["rows"], x, say)
     return out

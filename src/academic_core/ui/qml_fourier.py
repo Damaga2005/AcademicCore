@@ -106,6 +106,52 @@ class FourierBridge(_Saved):
         self.changed.emit()
         self.figured.emit()
 
+    @Slot()
+    def loadFromAbove(self) -> None:  # noqa: N802
+        import math
+        import re
+
+        if not self._found.periodic or not self._found.table:
+            return
+
+        def _eval_num(expr: str) -> float | None:
+            s = expr.strip().replace("−", "-").replace(",", ".").replace("·", "*").replace("°", "")
+            if not s or s in ("—", "-"):
+                return None
+            s = re.sub(r"(\d)\s*π", r"\1*pi", s).replace("π", "pi")
+            if not re.fullmatch(r"[\d.\s+\-*/()pi]+", s):
+                return None
+            try:
+                return float(eval(s, {"__builtins__": {}}, {"pi": math.pi}))
+            except Exception:
+                return None
+
+        parts = []
+        for row in self._found.table:
+            if not isinstance(row, (list, tuple)) or len(row) < 4:
+                continue
+            k_raw = str(row[0]).strip().lstrip("±")
+            try:
+                k_val = int(k_raw)
+            except ValueError:
+                continue
+            if k_val < 0:
+                continue
+            mag = _eval_num(str(row[2]))
+            if mag is None or abs(mag) < 1e-12:
+                continue
+            phase_raw = str(row[3]).strip()
+            phase_val = _eval_num(phase_raw)
+            mag_s = f"{mag:.6g}".replace(".", ",")
+            if phase_val is not None and abs(phase_val) > 1e-9:
+                deg = phase_val if "°" in phase_raw else math.degrees(phase_val)
+                deg_s = f"{deg:.4g}".replace(".", ",")
+                parts.append(f"{k_val}: {mag_s}∠{deg_s}°")
+            else:
+                parts.append(f"{k_val}: {mag_s}")
+        if parts:
+            self.synthesize("; ".join(parts[:12]))
+
     @Property("QVariant", notify=changed)
     def synth(self) -> dict:
         return {**self._synth, "text": self._synth_text}

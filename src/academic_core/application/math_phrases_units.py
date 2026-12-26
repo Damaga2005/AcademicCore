@@ -113,10 +113,16 @@ def _clock(g: dict) -> list[Guess]:
 
 
 _DAYS = "lunes|martes|miercoles|jueves|viernes|sabado|domingo"
+_WEEK = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+_WEEK_IDX = {k: i for i, k in enumerate(_DAYS.split("|"))}
 
 
 def _weekday(g: dict) -> list[Guess]:
-    return [Guess("modular", {"calculo": "division", "a": int(g["n"]), "b": 7}, f"Los días de la semana se repiten cada 7: el resto son los días que hay que contar desde el {g['d']}")]
+    n = int(g["n"])
+    idx = _WEEK_IDX[g["d"]]
+    rem = n % 7
+    target = _WEEK[(idx + rem) % 7]
+    return [Guess("modular", {"calculo": "division", "a": n, "b": 7}, f"Los días de la semana se repiten cada 7: resto {rem}, así que contando desde { _WEEK[idx] } será {target}")]
 
 
 _U = r"[a-zµμ²³0-9^/ ]*?[a-z²³](?:\^?[23])?"

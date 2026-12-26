@@ -29,6 +29,7 @@ PageFlick {
             width: synthCard.inside
             spacing: 8
             CommitField { id: synthField; objectName: "fourierSynthInput"; Layout.fillWidth: true; name: "Coeficientes c_k"; value: fou.synth.text ?? ""; placeholderText: "0: 0,5; 1: 0,6366∠-90°; 3: 0,2122∠-90°"; onCommitted: text => fou.synthesize(text) }
+            AcButton { objectName: "fourierSynthFromAbove"; visible: (fou.view.periodic ?? false) && (fou.view.ready ?? false); small: true; text: "Cargar de arriba"; onClicked: fou.loadFromAbove() }
             AcButton { objectName: "fourierSynthRun"; small: true; kind: "primary"; text: "Sintetizar"; onClicked: fou.synthesize(synthField.text) }
         }
         WarnNote { visible: (fou.synth.error ?? "") !== ""; width: synthCard.inside; text: fou.synth.error ?? "" }

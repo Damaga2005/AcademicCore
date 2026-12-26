@@ -88,7 +88,11 @@ def test_a_missing_value_is_said_by_its_name():
 @pytest.mark.parametrize("text, tool, key, value", [
     ("Relación señal ruido de un cuantificador de 12 bits", "adc", "SQNR_dB", "74 dB"),                                                          # 6,02·12 + 1,76
     ("Un DAC de 8 bits con 5 V de referencia y entrada 128, ¿qué salida da?", "dac", "Vo_magnitud", "2,5 V"),                                     # 5·128/256
+    ("Un convertidor buck de 12 V a 5 V con L = 47 µH, C = 100 µF, R = 5 Ω y f = 100 kHz. ¿Qué ciclo de trabajo tiene?", "dcdc", "D", "0,4167"),
+    ("Un filtro paso bajo Butterworth con Ap = 1 dB a 1 kHz y As = 40 dB a 2 kHz. ¿Qué orden hace falta?", "orden-filtro", "N", "8"),
+    ("Un filtro Sallen-Key a 1 kHz con C = 10 nF y Q = 0,7071. ¿Qué resistencias hacen falta?", "sallen-key", "R", "15,92 kΩ"),
+    ("Un inversor CMOS con capacidad de carga 50 fF a 1,8 V y 1 GHz. ¿Qué potencia dinámica disipa?", "inversor-energia", "P", "162 µW"),
 ])
 def test_converters(text, tool, key, value):
     r, values = read(text)
-    assert r.tool == tool and next(v["value"] for v in circuit_tools.run(tool, values).values if v["key"] == key) == value
+    assert r.tool == tool and next(v["value"] for v in circuit_tools.run(tool, values).values if v["key"] == key).replace("\u202f", " ") == value

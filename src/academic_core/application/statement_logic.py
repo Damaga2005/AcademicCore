@@ -187,6 +187,13 @@ def _sizes(t: str) -> Entry | None:
 
 
 def _clock(t: str) -> Entry | None:
+    if re.search(r"\breloj\b", t, re.I) and (m := re.search(r"(\d+(?:[.,]\d+)?) ?([kmg]?hz)\b.*?\b(?:divide|dividid[oa]|divisor|entre|por)\b[^\d]{0,12}(\d+(?:[.,]\d+)?)\b", t, re.I)):
+        from fractions import Fraction
+        scale = {"hz": 1, "khz": 10**3, "mhz": 10**6, "ghz": 10**9}[m[2].lower()]
+        f_hz = Fraction(m[1].replace(",", ".")) * scale / Fraction(m[3].replace(",", "."))
+        if f_hz > 0:
+            val_txt = f"{float(f_hz):g} Hz"
+            return _calc("reloj", "Reloj dividido: frecuencia y periodo de salida", {"valor": val_txt})
     if re.search(r"\breloj\b", t, re.I) and re.search(r"\b(?:periodo|frecuencia)\b", t, re.I):
         found = re.findall(r"(\d+(?:[.,]\d+)?) ?([kmg]?hz|[nupm]?s)\b", t, re.I)
         if len(found) == 1 and len(re.findall(r"\d+(?:[.,]\d+)?", t)) == 1:
@@ -217,6 +224,14 @@ def _words(raw: str) -> Entry | None:
 
 
 def _gates(t: str) -> Entry | None:
+    if re.search(r"\bsumador completo\b|\bfull adder\b", t, re.I):
+        return _screen("logic", "Sumador completo: tabla de verdad de S = A ⊕ B ⊕ C", "A XOR B XOR C")
+    if re.search(r"\bsemisumador\b|\bmedio sumador\b|\bhalf adder\b", t, re.I):
+        return _screen("logic", "Semisumador: tabla de verdad de S = A ⊕ B", "A XOR B")
+    if m := re.search(r"\bde morgan\b(?: de| a| para)?\s*:?\s*(.+)$", t, re.I):
+        expr = m[1].strip(" .?¿")
+        if expr and re.search(r"[a-z]", expr, re.I):
+            return _screen("logic", "De Morgan: tabla de verdad y forma equivalente", expr.upper())
     if m := re.search(r"\bpuerta (nand|nor|and|or|xor|xnor) de (\d|" + "|".join(_WORDS) + r") entradas\b", t, re.I):
         n = int(_WORDS.get(m[2].lower(), m[2]))
         return _screen("logic", f"Una puerta {m[1].upper()} de {n} entradas: su tabla", f"{m[1].upper()}({', '.join('ABCDEF'[:n])})") if 2 <= n <= 6 else None
