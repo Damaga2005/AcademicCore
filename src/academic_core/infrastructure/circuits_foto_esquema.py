@@ -23,9 +23,9 @@ from dataclasses import dataclass
 from academic_core.errors import InfrastructureError
 from academic_core.infrastructure import vision as V
 
-_REF_RE = re.compile(r"^(?P<kind>[RCLVIDQM])(?P<idx>\d+|L|S|F|IN|OUT)$", re.IGNORECASE)
+_REF_RE = re.compile(r"^(?P<kind>[RCLVIDQMOU])(?P<idx>\d+|L|S|F|IN|OUT)$", re.IGNORECASE)
 _REF_VAL_RE = re.compile(
-    r"^(?P<ref>[RCLVIDQM](?:\d+|L|S|F))\s*[=:]?\s*(?P<val>(?:NPN|PNP|NMOS|PMOS|D|\d+(?:[.,]\d+)?\s*(?:[kKmMuUµμnNpPfF]?(?:ohm|ohms|Ω|Ω|F|H|V|A)|[kKmM])?))$",
+    r"^(?P<ref>[RCLVIDQMOU](?:\d+|L|S|F))\s*[=:]?\s*(?P<val>(?:NPN|PNP|NMOS|PMOS|OPAMP|D|\d+(?:[.,]\d+)?\s*(?:[kKmMuUµμnNpPfF]?(?:ohm|ohms|Ω|Ω|F|H|V|A)|[kKmM])?))$",
     re.IGNORECASE,
 )
 _GND_RE = re.compile(r"^(?:GND|0V?|MASA|TIERRA)$", re.IGNORECASE)
@@ -183,10 +183,11 @@ def _emparejar_etiquetas(palabras: list[V.PalabraOCR]) -> tuple[list[tuple[str, 
             usadas.add(j)
             if extra_j is not None:
                 usadas.add(extra_j)
-        elif kind in ("Q", "M", "D"):
-            # Semiconductores etiquetados solo por referencia ("Q1", "M1", "D1")
-            default_mod = {"Q": "NPN", "M": "NMOS", "D": "D"}[kind]
-            pares.append((ref, default_mod, w.caja, int(w.confianza)))
+        elif kind in ("Q", "M", "D", "O", "U"):
+            # Semiconductores y operacionales etiquetados solo por referencia ("Q1", "M1", "D1", "O1", "U1")
+            default_mod = {"Q": "NPN", "M": "NMOS", "D": "D", "O": "", "U": ""}[kind]
+            ref_out = f"O{ref[1:]}" if kind == "U" else ref
+            pares.append((ref_out, default_mod, w.caja, int(w.confianza)))
             usadas.add(i)
         else:
             # Componentes etiquetados solo por referencia ("R1", "V1"...) cuyos valores vienen en el enunciado
@@ -371,23 +372,29 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
     if not cuerpos:
         raise EsquemaFotoError("no se han detectado cuerpos de componentes en el esquema")
 
-    asignados: list[tuple[str, str, V.Caja, int]] = []
-    cuerpos_usados: set[int] = set()
-    for ref, val, caja_lbl, conf in pares:
-        mejor_k = None
-        mejor_d = 1e9
+    # Emparejamiento global por menor distancia (evita que texto de enunciado lejano robe un cuerpo)
+    candidatos: list[tuple[float, int, int]] = []
+    for p_idx, (ref, val, caja_lbl, conf) in enumerate(pares):
         lx, ly = _centro(caja_lbl)
         for k, body in enumerate(cuerpos):
-            if k in cuerpos_usados:
-                continue
             bx, by = _centro(body)
             d = math.hypot(bx - lx, by - ly)
-            if d < mejor_d and d <= max(body.ancho, body.alto) * 3.5 + 90:
-                mejor_d = d
-                mejor_k = k
-        if mejor_k is not None:
-            cuerpos_usados.add(mejor_k)
-            asignados.append((ref, val, cuerpos[mejor_k], conf))
+            if d <= max(body.ancho, body.alto) * 3.5 + 90:
+                candidatos.append((d, p_idx, k))
+    candidatos.sort(key=lambda item: item[0])
+
+    asignados: list[tuple[str, str, V.Caja, int]] = []
+    cuerpos_usados: set[int] = set()
+    pares_usados: set[int] = set()
+    refs_usadas: set[str] = set()
+    for _d, p_idx, k in candidatos:
+        ref, val, _caja_lbl, conf = pares[p_idx]
+        if k in cuerpos_usados or p_idx in pares_usados or ref in refs_usadas:
+            continue
+        cuerpos_usados.add(k)
+        pares_usados.add(p_idx)
+        refs_usadas.add(ref)
+        asignados.append((ref, val, cuerpos[k], conf))
 
     if not asignados:
         raise EsquemaFotoError("no se pudo asociar ninguna etiqueta de componente con un cuerpo del esquema")
@@ -417,7 +424,7 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
 
     bruto_comp: list[tuple[str, str, tuple[int, ...], V.Caja, int]] = []
     for ref, val, body, conf in asignados:
-        esperados = 3 if ref[0] in ("Q", "M") else 2
+        esperados = 3 if ref[0] in ("Q", "M", "O") else 2
         x0, y0 = max(0, body.x0 - 14), max(0, body.y0 - 14)
         x1, y1 = min(w, body.x1 + 14), min(h, body.y1 + 14)
         patch = net_map[y0:y1, x0:x1]
@@ -435,11 +442,19 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
                 tocadas.sort(key=lambda t: t[1])
             orden = (tocadas[0][0], tocadas[1][0])
         else:
-            # 3 terminales (Q: C B E; M: D G S): terminal superior = C/D, inferior = E/S, lateral = B/G
-            por_y = sorted(tocadas, key=lambda t: t[2])
-            top, mid, bot = por_y[0][0], por_y[1][0], por_y[2][0]
-            orden = (top, mid, bot)
-            avisos.append(f"{ref} ({val}): orden geométrico asignado (C/D, B/G, E/S); confirma el patillaje.")
+            if ref[0] == "O":
+                # Operacional (O1 p n salida): salida = terminal más a la derecha, entradas (+, -) a la izquierda
+                por_x = sorted(tocadas, key=lambda t: t[1])
+                salida = por_x[-1][0]
+                entradas = sorted(por_x[:-1], key=lambda t: t[2])
+                orden = (entradas[0][0], entradas[1][0], salida)
+                avisos.append(f"{ref}: operacional ideal (p, n, salida) por geometría; confirma las entradas + y −.")
+            else:
+                # 3 terminales (Q: C B E; M: D G S): terminal superior = C/D, inferior = E/S, lateral = B/G
+                por_y = sorted(tocadas, key=lambda t: t[2])
+                top, mid, bot = por_y[0][0], por_y[1][0], por_y[2][0]
+                orden = (top, mid, bot)
+                avisos.append(f"{ref} ({val}): orden geométrico asignado (C/D, B/G, E/S); confirma el patillaje.")
         bruto_comp.append((ref, val, orden, body, conf))
 
     if not bruto_comp:

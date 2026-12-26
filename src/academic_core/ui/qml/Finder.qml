@@ -46,7 +46,7 @@ Popup {
             TextField {
                 id: input
                 objectName: "paletteInput"
-                anchors { left: glass.right; leftMargin: 10; right: esc.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                anchors { left: glass.right; leftMargin: 10; right: ocrBtn.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 padding: 0
                 placeholderText: root.width >= 600 ? "Buscar o ir a — asignaturas, exámenes, proyectos, errores, calculadoras…" : "Buscar o ir a…"
                 placeholderTextColor: Theme.tertiary
@@ -57,11 +57,13 @@ Popup {
                 background: null
                 Accessible.name: "Buscar o ir a"
                 onTextEdited: { finder.search(text); list.currentIndex = 0; list.positionViewAtBeginning() }
+                Connections { target: finder; function onChanged() { if (finder.query !== input.text) input.text = finder.query } }
                 Keys.onDownPressed: root.step(1)
                 Keys.onUpPressed: root.step(-1)
                 Keys.onReturnPressed: finder.choose(list.currentIndex)
                 Keys.onEnterPressed: finder.choose(list.currentIndex)
             }
+            AcButton { id: ocrBtn; objectName: "palettePhoto"; anchors { right: esc.left; rightMargin: 8; verticalCenter: parent.verticalCenter } small: true; kind: "ghost"; text: "Foto / PDF"; onClicked: finder.fromPhoto() }
             Key { id: esc; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: "Esc" }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.hairline }
         }

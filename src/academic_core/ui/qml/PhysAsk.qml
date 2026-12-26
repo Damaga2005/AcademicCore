@@ -32,9 +32,14 @@ AcCard {
             Accessible.name: "El enunciado del problema"
             Keys.onReturnPressed: event => { if (event.modifiers & Qt.ShiftModifier) event.accepted = false; else if (root.g.found && root.g.typed === text) physics.accept(); else physics.detect(text) }
             background: Rectangle { radius: 8; color: Theme.card; border.width: input.activeFocus ? 2 : 1; border.color: input.activeFocus ? Theme.accent : Theme.border_control }
-            Connections { target: physics; function onGuessed() { if (!physics.guess.typed) input.text = "" } }
+            Connections { target: physics; function onGuessed() { if (physics.guess.typed !== input.text) input.text = physics.guess.typed } }
         }
-        AcButton { id: find; objectName: "physDetect"; Layout.alignment: Qt.AlignTop; text: "Leer el enunciado"; onClicked: physics.detect(input.text) }
+        Column {
+            Layout.alignment: Qt.AlignTop
+            spacing: 6
+            AcButton { id: find; objectName: "physDetect"; text: "Leer el enunciado"; onClicked: physics.detect(input.text) }
+            AcButton { objectName: "physPhoto"; kind: "ghost"; text: "Foto / PDF…"; onClicked: physics.fromPhoto() }
+        }
     }
     Flow {
         visible: !root.g.found && root.g.parts.length === 0

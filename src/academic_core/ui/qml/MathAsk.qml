@@ -32,9 +32,14 @@ AcCard {
             Accessible.name: "El problema, escrito o pegado"
             Keys.onReturnPressed: event => { if (event.modifiers & Qt.ShiftModifier) event.accepted = false; else if (root.g.found && root.g.typed === text) maths.accept(); else maths.detect(text) }
             background: Rectangle { radius: 8; color: Theme.card; border.width: input.activeFocus ? 2 : 1; border.color: input.activeFocus ? Theme.accent : Theme.border_control }
-            Connections { target: maths; function onGuessed() { if (!maths.guess.typed) input.text = "" } }
+            Connections { target: maths; function onGuessed() { if (maths.guess.typed !== input.text) input.text = maths.guess.typed } }
         }
-        AcButton { id: go; objectName: "mathDetect"; Layout.alignment: Qt.AlignTop; text: "Detectar"; onClicked: maths.detect(input.text) }
+        Column {
+            Layout.alignment: Qt.AlignTop
+            spacing: 6
+            AcButton { id: go; objectName: "mathDetect"; text: "Detectar"; onClicked: maths.detect(input.text) }
+            AcButton { objectName: "mathPhoto"; kind: "ghost"; text: "Foto / PDF…"; onClicked: maths.fromPhoto() }
+        }
     }
     Flow {
         visible: !root.g.found

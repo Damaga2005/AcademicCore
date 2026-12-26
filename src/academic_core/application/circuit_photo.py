@@ -69,4 +69,32 @@ def resolver_foto_y_enunciado(imagen_bytes: bytes, enunciado: str = "") -> Resul
     )
 
 
-__all__ = ["ResultadoFotoCircuito", "resolver_foto_y_enunciado"]
+def _extraer_enunciado_de_captura(imagen_bytes: bytes) -> str:
+    """Extrae las frases del enunciado de una captura única que contiene texto + esquema."""
+    import re
+
+    from academic_core.application import statement_ocr as O
+    from academic_core.infrastructure import vision as V
+
+    bruto = V.texto_documento(imagen_bytes)
+    limpio = O.normalizar_texto_cientifico(bruto)
+    lineas = []
+    for ln in limpio.splitlines():
+        s = ln.strip()
+        if not s:
+            continue
+        if len(s.split()) >= 3 or re.search(r"[=?¿]|calcul|hall|determin|tensi[oó]n|corriente|potencia", s, re.I):
+            lineas.append(s)
+    return " ".join(lineas).strip()
+
+
+def resolver_captura_examen(imagen_bytes: bytes) -> ResultadoFotoCircuito:
+    """Resuelve una **única captura de examen** que incluye el texto del enunciado y la figura del circuito."""
+    enunciado = _extraer_enunciado_de_captura(imagen_bytes)
+    try:
+        return resolver_foto_y_enunciado(imagen_bytes, enunciado)
+    except Exception:
+        return resolver_foto_y_enunciado(imagen_bytes, "")
+
+
+__all__ = ["ResultadoFotoCircuito", "resolver_captura_examen", "resolver_foto_y_enunciado"]

@@ -257,6 +257,59 @@ def test_foto_sin_valores_mas_enunciado_resuelve_exacto(qapp, tmp_path):
     assert res.respuestas and all(not a.error for a in res.respuestas)
 
 
+def _render_captura_examen_unica_png() -> bytes:
+    """Una sola captura de examen: texto del enunciado arriba y figura del circuito (sin valores) debajo."""
+    img = QImage(960, 760, QImage.Format.Format_ARGB32)
+    img.fill(QColor("white"))
+    p = QPainter(img)
+    p.setPen(QPen(QColor("black"), 4))
+    font = QFont("Arial")
+    font.setPixelSize(26)
+    p.setFont(font)
+
+    # Enunciado arriba
+    p.drawText(40, 55, "En el circuito de la figura, V1 = 12 V, R1 = 2 kohm y R2 = 4 kohm.")
+    p.drawText(40, 98, "Calcula la corriente por R2 y la tensión en R2.")
+
+    # Figura del circuito debajo (desplazada +140 px en Y)
+    dy = 140
+    p.drawLine(180, 220 + dy, 180, 110 + dy)
+    p.drawLine(180, 110 + dy, 340, 110 + dy)
+    p.drawLine(480, 110 + dy, 640, 110 + dy)
+    p.drawLine(640, 110 + dy, 640, 220 + dy)
+    p.drawLine(180, 340 + dy, 180, 490 + dy)
+    p.drawLine(180, 490 + dy, 640, 490 + dy)
+    p.drawLine(640, 490 + dy, 640, 360 + dy)
+
+    p.drawEllipse(120, 220 + dy, 120, 120)
+    p.drawRect(340, 82 + dy, 140, 56)
+    p.drawRect(612, 220 + dy, 56, 140)
+
+    p.drawText(35, 290 + dy, "V1")
+    p.drawText(390, 62 + dy, "R1")
+    p.drawText(690, 295 + dy, "R2")
+    p.drawText(390, 535 + dy, "GND")
+
+    p.end()
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.save(buf, "PNG")
+    return bytes(buf.data())
+
+
+def test_captura_unica_texto_y_esquema_juntos(qapp):
+    """Una sola imagen con enunciado arriba + figura sin valores debajo → solución exacta automática."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    from academic_core.application import circuit_photo
+
+    res = circuit_photo.resolver_captura_examen(_render_captura_examen_unica_png())
+    volts = sorted(abs(v) for k, v in res.hechos.table.tensiones.items() if k != "0")
+    assert volts == [Fraction(8, 1), Fraction(12, 1)], (res.netlist, res.hechos.table.tensiones)
+    r2_row = next(e for e in res.hechos.table.elementos if e.ref == "R2")
+    assert abs(r2_row.i) == Fraction(1, 500)
+
+
 def test_circuits_photo_schematic_fails_closed_on_blank_image(qapp):
     if vision.tesseract() is None:
         pytest.skip("tesseract no disponible")

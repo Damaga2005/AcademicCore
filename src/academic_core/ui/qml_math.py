@@ -279,6 +279,34 @@ class MathBridge(_Saved):
         else:                                               # no es de plantear una ecuación, o es de otro laboratorio
             self._second.forget()
 
+    @Slot()
+    def fromPhoto(self) -> None:  # noqa: N802
+        from PySide6.QtWidgets import QFileDialog
+
+        path, _f = QFileDialog.getOpenFileName(
+            None,
+            "Leer enunciado desde foto o PDF",
+            "",
+            "Imágenes y PDF (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.pdf);;Todos (*)",
+        )
+        if path:
+            self.fromPhotoFile(path)
+
+    @Slot(str)
+    def fromPhotoFile(self, path: str) -> None:  # noqa: N802
+        from pathlib import Path
+
+        from academic_core.application import statement_ocr as O
+
+        try:
+            data = Path(path).read_bytes()
+            res = O.leer_enunciado_pdf(data) if path.lower().endswith(".pdf") else O.leer_enunciado_imagen(data)
+        except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
+            self._message = str(exc)
+            self.changed.emit()
+            return
+        self.detect(" ".join(res.texto.split()))
+
     @Property(QObject, constant=True)
     def second(self) -> EquationReader:
         return self._second

@@ -842,7 +842,7 @@ class BenchBridge(DataBridge):
 
         try:
             data = Path(path).read_bytes()
-            res = P.resolver_foto_y_enunciado(data, text)
+            res = P.resolver_foto_y_enunciado(data, text) if text.strip() else P.resolver_captura_examen(data)
         except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
             self._statement = {"text": text, "wiring": self._statement.get("wiring", ""), "read": [], "netlist": "", "error": D.pretty(str(exc)), "elsewhere": {}}
             self.changed.emit()

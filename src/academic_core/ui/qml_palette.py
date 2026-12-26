@@ -119,6 +119,37 @@ class PaletteBridge(Bridge):
             self._query = text
             self._find()
 
+    @Slot()
+    def fromPhoto(self) -> None:  # noqa: N802
+        from PySide6.QtWidgets import QFileDialog
+
+        path, _f = QFileDialog.getOpenFileName(
+            None,
+            "Leer enunciado desde foto o PDF",
+            "",
+            "Imágenes y PDF (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.pdf);;Todos (*)",
+        )
+        if path:
+            self.fromPhotoFile(path)
+
+    @Slot(str)
+    def fromPhotoFile(self, path: str) -> None:  # noqa: N802
+        from pathlib import Path
+
+        from academic_core.application import statement_ocr as O
+
+        self.clearError()
+        try:
+            data = Path(path).read_bytes()
+            res = O.leer_enunciado_pdf(data) if path.lower().endswith(".pdf") else O.leer_enunciado_imagen(data)
+        except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
+            self._show(exc)
+            return
+        line = " ".join(res.texto.split())[:200]
+        self._query = line
+        self._read = (line, list(res.entradas))
+        self._find()
+
     def _ask_where(self) -> None:
         """Mira si lo escrito es un problema; si mientras se escribe más, se lee otra vez lo último."""
         said = self._query
