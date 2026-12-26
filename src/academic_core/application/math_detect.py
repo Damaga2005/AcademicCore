@@ -41,6 +41,7 @@ from academic_core.application.math_phrases_systems import ode_system
 from academic_core.application.math_phrases_named_matrix import written_out
 from academic_core.application.math_phrases_statement import at_a_point, rewritten
 from academic_core.application.statement_parts import parts
+from academic_core.application.statement_text import bare_statement
 from academic_core.domain.circuits.mathlab import edo_datos_iniciales, mvexpr_parser, mvexpr_walk
 from academic_core.errors import AcademicCoreError
 
@@ -383,10 +384,14 @@ def _in_base_ten(text: str) -> str:
 _THOUSANDS = r"(?<![\w.,])[1-9]\d{0,2}\.\d{3}(?![\w.,])"
 
 
+#: un mensaje que hay que respetar letra a letra
+_LETTER_BY_LETTER = re.compile(r"[«\"“']\w|\ben (?:ascii|morse|c[eé]sar|binario)\b", re.IGNORECASE)
+
+
 def _tidy(text: str) -> str:
     """Una frase empieza en mayúscula y a veces lleva dos espacios: ninguna de las dos cosas cambia lo que pide."""
     t = text.strip()
-    if "\n" in t or re.search(r"[«\"“']\w|\ben (?:ascii|morse|c[eé]sar|binario)\b", t, re.I):      # un programa, o un mensaje que hay que respetar letra a letra
+    if "\n" in t or _LETTER_BY_LETTER.search(t):      # un programa, o un mensaje que hay que respetar letra a letra
         return text
     t = re.sub(r"[ \t\u00a0]{2,}", " ", t)
     t = re.sub(r"^(?i:(calcul|hall|determin)ar|(encontr)ar|obtener|obtenga)(?= )", lambda m: "obten" if m[2] is None and m[1] is None else "encuentra" if m[2] else m[1].lower() + "a", t)      # «calcular» pide lo mismo que «calcula»
@@ -414,8 +419,10 @@ def _asked_first(found: list[Guess], low: str) -> list[Guess]:
 
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
+    if not _LETTER_BY_LETTER.search(text):
+        text = bare_statement(text)
     try:
-        found = _asked_first(vat(text) or _any_order(text) or backwards(text), " ".join(plain(text).split()))
+        found = _asked_first(_with_vat(text) or backwards(text), " ".join(plain(text).split()))
     except (ArithmeticError, ValueError):                     # «el 1/0 %», «2² oros», una llave sin cerrar: el dato no es un número, y no se adivina
         found = []
     if (not found or found[0].op != "variable_aleatoria" or "%" in text or text.count("(") > 1) and (law := named_law(text)) and (len(law) > 1 or not found or found[0].op != "variable_aleatoria" or "%" in text):
@@ -440,6 +447,15 @@ def unread(text: str, found: list[Guess]) -> tuple[str, ...]:
     said = [m[1] for g in found if (m := _PART.match(g.why))]
     every = [p.label for p in parts(text)]
     return tuple(k for k in every if k not in said) if said and len(said) < len(every) else ()
+
+
+def _with_vat(text: str) -> list[Guess]:
+    """Si las dos lecturas del IVA se contradicen, vale la que mira qué precio se da y cuál se pide."""
+    found = _any_order(text)
+    if found and (found[0].op != "porcentajes" or not isinstance(found[0].entry, dict)):
+        return found
+    taxed = vat(text)
+    return taxed if taxed and (not found or found[0].entry.get("antes") != taxed[0].entry["antes"]) else found or taxed or []
 
 
 def _any_order(text: str) -> list[Guess]:

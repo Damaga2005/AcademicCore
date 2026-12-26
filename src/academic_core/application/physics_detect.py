@@ -14,6 +14,7 @@ from functools import lru_cache
 
 from academic_core.application.physics_terms import term
 from academic_core.application.physics_titles import TITLES
+from academic_core.application.statement_text import bare_statement
 from academic_core.domain.circuits.physics.unidades import convertir, convertir_salto, parse_unidad
 from academic_core.domain.circuits.physics.variantes import VARIANTES, casos, datos
 
@@ -621,7 +622,7 @@ def detect(text: str, limit: int = 5) -> list[Reading]:
 
     if not text.strip():
         return []
-    text = degrees(text)
+    text = degrees(bare_statement(re.sub(r"\s+", " ", text)))
     scored = []
     for (op, case), (score, why) in _scores(text).items():
         case = case or (casos(op)[0][0] if casos(op) else "")

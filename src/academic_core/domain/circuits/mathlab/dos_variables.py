@@ -354,7 +354,7 @@ def dos_variables(e: dict, trace: Trace) -> DosVariables:
         if desde == "datos":
             trace.regla("dos_variables.r", f"r = σxy/(σx·σy) = {_entre(s.cov, 1)[:-2]}/√({_suelto(s.vx)}·{_suelto(s.vy)}) = {s.r:.6g}")
         fuerte = "no hay relación lineal" if abs(s.r) < 1e-12 else ("directa" if s.r > 0 else "inversa") + (", exacta" if abs(s.r) > 1 - 1e-12 else ", fuerte" if abs(s.r) >= 0.8 else ", débil" if abs(s.r) < 0.5 else ", moderada")
-        medida = {"r": f"{s.r:.6g}", "r²": _n(r2) if isinstance(r2, Fraction) else f"{r2:.6g}", "Relación": fuerte}
+        medida = {"r": f"{s.r:.10g}", "r²": _n(r2) if isinstance(r2, Fraction) else f"{r2:.6g}", "Relación": fuerte}
         # las dos rectas por separado y r tienen que encajar
         by, bx = recta("yx")[1], (s.cov if s.cov is not None else s.r * math.sqrt(s.vx * s.vy)) / s.vy
         if abs(float(by) * float(bx) - s.r * s.r) > 1e-9:

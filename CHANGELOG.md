@@ -20,6 +20,9 @@
   la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
 - Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
   se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
+- Matemáticas y Física: el enunciado se limpia antes de leerlo (`statement_text.py`). Con «Ejercicio 3.» o «(2 puntos)», dos espacios seguidos, sin «¿?» o con la pregunta
+  antes que los datos, algunos problemas daban otro resultado, porque el 3 o el 2 se tomaban por datos («semivida 8 días, ¿qué porcentaje queda a los 24?» sin «¿?»: 5 % en vez de 12,5 %).
+  Comprobado cambiando así los enunciados de las propias pruebas: en Física, de 56 respuestas distintas a 2 (`tests/test_statement_text.py` guarda una muestra).
 - Circuitos, Resolver, comparado con un nodal propio (numpy) y con la exponencial de la matriz de estado (scipy) en circuitos sorteados
   (`tests/test_circuit_desk_against_own_nodal.py`, `tests/test_circuit_requests.py`). Los valores que daba eran buenos; fallaba esto:
   - `IC=5m` se leía como 5 metros: la bobina arrancaba con 5 A en vez de 5 mA. Ahora es un número de SPICE; también se admite coma y espacios en la ficha de la pieza.

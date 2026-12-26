@@ -14,7 +14,7 @@ from academic_core.application.math_phrases_base import Guess
 
 _N = r"-?\d+(?:[.,]\d+)?"
 _ABOUT = re.compile(r"\bregresion|\bcorrelacion|\bcovarianza|\bdeterminacion\b|\br\s?(?:²|\^\s?2)|\bajust|\brecta que mejor|\bminimos cuadrados|\bnube de puntos|\bdiagrama de dispersion")
-_NOT_THIS = re.compile(r"\bvector aleatorio|\bdensidad|\bmatri[zc]|\bproceso|\bautocorrelacion|\bconjunta|\bdiscret|\bcos\b|\bsen\b|\bplano|\bfuncion a trozos|\bajusta la ecuacion|\bprecio|\bcorrelacion cruzada")
+_NOT_THIS = re.compile(r"\bvector aleatorio|\bdensidad|\bmatri[zc]|\bproceso|\bautocorrelacion|\bconjunta|\bdiscret|\bcos\b|\bsen\b|\bplano|\bfuncion a trozos|\bajusta la ecuacion|\bprecio|\bcorrelacion cruzada|\[[^\]]*\d\s+-?\d[^\]]*;")
 #: el grupo atómico, (?>…), evita que «1,1,1,1…x» se pruebe de todas las maneras: cada coma puede separar o ser de un decimal
 _RUN = rf"(?<![\w.,-]){_N}(?>(?:(?:\s*;\s*|,\s+(?:y\s+|e\s+)?|\s+y\s+|\s+|,){_N})+)(?!\w)"
 _MODELS = (("parabola", r"\bparabol\w+|\bcuadratic\w+|\bsegundo grado|\bpolinomio de grado (?:2|dos)"), ("exponencial", r"\bexponencial\w*|(?:=\s*)?[ab]\s?[·*]?\s?e\s?\^\s?\(?[a-z]\s?[·*]?\s?x\)?"),

@@ -74,7 +74,7 @@ def test_curves_against_numpy_at_random():
 ASKED = {
     "Halla la recta de regresión de Y sobre X para x: 1, 2, 3, 4, 5 e y: 2, 4, 5, 4, 5": ("Recta de Y sobre X", "y = 2,2 + 0,6·x"),
     "Recta de regresión de los puntos (1,2), (2,3), (3,5), (4,4). Estima y para x=6": ("y para x = 6", "6,3"),
-    "Las notas de matemáticas de 5 alumnos son 5, 6, 7, 8, 9 y las de física 4, 6, 6, 8, 9. Calcula el coeficiente de correlación": ("r", "0,973329"),
+    "Las notas de matemáticas de 5 alumnos son 5, 6, 7, 8, 9 y las de física 4, 6, 6, 8, 9. Calcula el coeficiente de correlación": ("r", "0,9733285268"),
     "Las notas de matemáticas son 5, 6, 7, 8, 9 y las de física 4, 6, 6, 8, 9. ¿Qué nota se espera en física para un 7 en matemáticas? Usa la recta de regresión": ("y para x = 7", "6,6"),
     "Con x = 1, 2, 3, 4 e y = 3, 5, 7, 9, ¿qué valor de y se espera para x = 10?": ("y para x = 10", "21"),
     "Media 5 y desviación 2 en X, media 10 y desviación 3 en Y, coeficiente de correlación 0,8. Recta de regresión de Y sobre X": ("Recta de Y sobre X", "y = 4 + 1,2·x"),
