@@ -11,6 +11,7 @@ from PySide6.QtGui import QGuiApplication
 from academic_core.application import physics_catalog as K
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
+from academic_core.application.physics_asked_unit import asked_unit, in_unit
 from academic_core.application.physics_charts import Chart
 from academic_core.application.physics_terms import BY_TOPIC, term, unit_text
 from academic_core.application.statement_parts import Part, parts
@@ -64,6 +65,7 @@ class PhysicsBridge(_Saved):
         self._recent: list[dict] = []
         self._guesses: list[D.Reading] = []
         self._guess, self._typed = 0, ""
+        self._unit = self._next_unit = ""                   # en la que se pide la respuesta, si se dice
         self._parts: tuple[Part, ...] = ()                  # los apartados, si el enunciado los trae
         self._part, self._parts_done = 0, set()
         self._place, self._search, self._tab = "desk", "", "steps"
@@ -89,7 +91,7 @@ class PhysicsBridge(_Saved):
 
     def _put(self, found: P.Solved) -> None:
         self._found = found
-        new = {"op": found.op, "case": found.case, "entry": found.entry, "text": self._line(found), "result": "; ".join(f"{r.name} {P.with_unit(r.text, r.unit)}" for r in found.kpis[:2])}
+        new = {"op": found.op, "case": found.case, "entry": found.entry, "text": self._line(found), "result": "; ".join(f"{r.name} {in_unit(r, self._unit) or P.with_unit(r.text, r.unit)}" for r in found.kpis[:2])}
         self._recent = [new, *(r for r in self._recent if (r["op"], r["case"], r["entry"]) != (new["op"], new["case"], new["entry"]))][:_RECENT]
         self._save()
         self.solved.emit()
@@ -101,7 +103,8 @@ class PhysicsBridge(_Saved):
     def _set(self, op: str, case: str, entry: dict | None = None, origin: dict | None = None) -> None:
         self._op, self._case = op, case or first_case(op)
         self._entry = P.datos(self._op, self._case) if entry is None else entry
-        self._texts, self._from = {}, origin or {}
+        self._texts, self._from, self._unit = {}, origin or {}, self._next_unit
+        self._next_unit = ""
         self._found, self._message, self._place = None, "", "desk"
         self.asked.emit()
         self.wrote.emit()
@@ -246,6 +249,7 @@ class PhysicsBridge(_Saved):
             else:
                 self._typed = ""
             self.guessed.emit()
+            self._next_unit = asked_unit(self._parts[self._part].text if self._parts else said)
             self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}))
 
     @Slot()
@@ -327,7 +331,7 @@ class PhysicsBridge(_Saved):
         out = {"place": self._place, "ready": s is not None, "error": self._message, "working": self.busy, "tab": self._tab}
         if s is not None:
             tabs = [("steps", "Desarrollo"), ("all", "Magnitudes"), ("assume", "Hipótesis"), *([("plot", "Gráfica")] if s.graph else []), ("report", "Informe")]
-            out |= {"kpis": [{"name": r.name + (f" {r.symbol}" if r.symbol else ""), "value": P.with_unit(r.text, r.unit), "note": ""} for r in s.kpis], "main": [self._row(r) for r in s.rows if not r.given and r.value is None][:4] if len(s.kpis) < 2 else [],
+            out |= {"kpis": [{"name": r.name + (f" {r.symbol}" if r.symbol else ""), "value": in_unit(r, self._unit) or P.with_unit(r.text, r.unit), "note": P.with_unit(r.text, r.unit) if in_unit(r, self._unit) else ""} for r in s.kpis], "main": [self._row(r) for r in s.rows if not r.given and r.value is None][:4] if len(s.kpis) < 2 else [],
                     "rows": [self._row(r) for r in s.rows], "seal": s.seal, "warnings": list(s.warnings), "doubts": [h["text"] + (f": {h['said']}" if h["said"] else "") for h in s.hypotheses if h["level"] == "bad"], "hypotheses": list(s.hypotheses), "steps": list(s.steps), "report": P.report(s)}
             out["tab"] = self._tab if self._tab in dict(tabs) else "steps"
         return out | {"tabs": [{"id": i, "text": t} for i, t in tabs]}

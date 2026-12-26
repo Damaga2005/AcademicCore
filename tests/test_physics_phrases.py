@@ -210,7 +210,7 @@ def test_prismas(texto, primero):
 
 
 @pytest.mark.parametrize("texto", ["Un prisma de ángulo 60° sumergido en agua tiene una desviación mínima de 20°. ¿Cuál es su índice?",
-                                   "Un prisma de 60° de vidrio de índice 1,5 está sumergido en agua. Un rayo incide con 40°. ¿Con qué ángulo sale?"])
+                                   "Un prisma de 60° de vidrio de índice 1,5 está sumergido en un líquido. Un rayo incide con 40°. ¿Con qué ángulo sale?"])
 def test_prismas_que_no_son_de_este_tema(texto):
     assert by_topic(texto) is None
 

@@ -77,7 +77,7 @@ def _value(a: D.Amount, v: Letra, topic: str) -> float | None:
         return a.value if v.letra == "b" else a.value * 299792458.0 if v.unidad == "m/s" and topic != "relatividad" else None
     if a.unit == "rpm" and v.unidad == "rad/s" and topic == "rueda_que_acelera":      # aquí las dos velocidades son del mismo giro
         return convertir(a.value, "rpm", "rad/s")
-    if topic == "giro_que_se_cierra" and v.unidad == "rad/s" and a.unit in ("Hz", "rpm", "rev/s"):      # vueltas de algo que gira, no una oscilación
+    if topic in ("giro_que_se_cierra", "rueda_que_acelera") and v.unidad == "rad/s" and a.unit in ("Hz", "rpm", "rev/s"):      # vueltas de algo que gira, no una oscilación
         return a.value * (math.pi / 30 if a.unit == "rpm" else 2 * math.pi)
     if (a.unit.endswith("Hz") or a.unit == "rpm") and v.unidad == "rad/s" or a.unit == "rad/s" and v.unidad == "Hz":      # misma dimensión, pero no es lo mismo
         return None
@@ -349,7 +349,7 @@ _PER_METRE = re.compile(rf"\b({_NUM} ?(?:g|kg|N|Ω|V)) por metro\b(?! cuadrado| 
 #: «medio litro», «media hora»: no «un punto medio»
 _HALF = re.compile(r"\bmedi[oa] (litro|kilo|kilogramo|metro|kilómetro|kilometro|minuto|segundo|hora|tonelada|mol)\b", re.IGNORECASE)
 #: «3 pisos de 3 m» son 9 m, y «50 personas de 70 kg», 3500 kg
-_FLOORS = re.compile(rf"\b(\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez) (pisos|plantas|escalones|pelda[nñ]os|personas|cajas|sacos|ladrillos|pasajeros)((?: [a-zñáéíóú]+)?) de ({_NUM}) (cm|m|kg|metros|kilos)\b(?: cada un[oa])?", re.IGNORECASE)
+_FLOORS = re.compile(rf"\b(\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez) (pisos|plantas|escalones|pelda[nñ]os|personas|cajas|sacos|ladrillos|pasajeros)((?: [a-zñáéíóú]+)?) de ({_NUM}) (cm|m|kg|g|metros|kilos|gramos)\b(?: cada un[oa])?", re.IGNORECASE)
 #: «contra otra igual»: la masa es la misma
 _SAME_AGAIN = re.compile(r"\b((?:contra|con|a) otr[oa](?: (?:bola|pelota|coche|vagón|vagon|bloque|cuerpo|carrito))?) (?:igual|idéntic[oa]|identic[oa]|de la misma masa)\b", re.IGNORECASE)
 _COUNT = {"dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9, "diez": 10}
@@ -412,7 +412,7 @@ def _masses_alike(text: str) -> str:
 #: «inercia 4 kg·m². Al cerrarlos la inercia baja a 1,6»
 _INERTIA_TOO = re.compile(r"(\binercia (?:baja|pasa|se reduce|disminuye|sube|aumenta) (?:a|hasta) \d+(?:[.,]\d+)?)(?!\s?(?:kg|[.,]?\d))", re.IGNORECASE)
 #: «da 300 vueltas en 1 minuto», «tarda 5 s en dar 10 vueltas»: lo que gira cada segundo (si no va cada vez más deprisa o más despacio)
-_TURNS_IN = re.compile(rf"\b(?:da|dan|dio|dando|hace|completa|realiza)\s+({_NUM})\s+(?:vueltas|revoluciones)(?: completas)?\s+(?:en|cada)\s+({_NUM})\s?(s|segundos?|min|minutos?|h|horas?)\b", re.IGNORECASE)
+_TURNS_IN = re.compile(rf"\b(?:da|dan|dio|dando|hace|completa|realiza)\s+({_NUM})\s+(?:vueltas|revoluciones)(?: \w+)?\s+(?:en|cada)\s+({_NUM})\s?(s|segundos?|min|minutos?|h|horas?)\b", re.IGNORECASE)
 _IN_TURNS = re.compile(rf"\btarda\s+({_NUM})\s?(s|segundos?|min|minutos?|h|horas?)\s+en\s+(?:dar|hacer|completar)\s+({_NUM})\s+(?:vueltas|revoluciones)(?: completas)?", re.IGNORECASE)
 _NOT_STEADY = r"aceler|fren|repos|para\b|deten|detien|arranca|espira|bobina|solenoide|toroid|cuerda|muelle|satelite|orbita|planeta"
 #: «lanzo una piedra», «dejo caer», «hemos calentado»: lo mismo que «se lanza una piedra»
@@ -438,6 +438,8 @@ def _listed(text: str) -> str:
     text = _EXOPLANET.sub("exoplaneta", re.sub(rf"exoplaneta,? (?={_EXOPLANET.pattern})", "", text))
     for me, it in _SAID_BY_ME:
         text = me.sub(it, text)
+    text = re.sub(rf"({_NUM}) ?(?:rev/s|rps|r\.p\.s\.?)(?!\w|²|\^)", r"\1 vueltas por segundo", text)
+    text = re.sub(rf"\bde 0 (a|hasta) ({_NUM}) vueltas por segundo", r"de 0 vueltas por segundo \1 \2 vueltas por segundo", text)
     if not re.search(_NOT_STEADY, D.fold(text)):
         often = "frecuencia" in D.fold(text)
         text = _IN_TURNS.sub(lambda m: _turning(m[3], m[1], m[2], often), _TURNS_IN.sub(lambda m: _turning(m[1], m[2], m[3], often), text))

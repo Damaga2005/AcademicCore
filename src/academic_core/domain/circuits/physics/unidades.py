@@ -46,7 +46,7 @@ _ESPECIALES: dict[str, tuple[tuple[int, ...], float]] = {
     "mpa": (_PRESSURE, 1e6),
     "pa": (_PRESSURE, 1.0),
     "rpm": (_FREQ, 2.0 * math.pi / 60.0),
-    "rev": (_ADIM, 1.0),
+    "rev": (_ADIM, 2.0 * math.pi),
     "deg": (_ADIM, math.pi / 180.0),
     "grados": (_ADIM, math.pi / 180.0),
     "grado": (_ADIM, math.pi / 180.0),
@@ -188,6 +188,11 @@ def parse_unidad(unidad: str) -> tuple[tuple[int, ...], float] | None:
     return tuple(dim), factor
 
 
+def _de_ciclos(unidad: str) -> bool:
+    """Si cuenta vueltas o ciclos cada segundo (hercios), y no radianes."""
+    return bool(re.fullmatch(r"[kMGTmµu]?Hz", unidad.strip()))
+
+
 def convertir(valor: float, unidad_origen: str, unidad_destino: str) -> float | None:
     """Convierte entre unidades de la misma dimension; None si no comparables."""
     if not unidad_origen or not unidad_destino:
@@ -198,6 +203,12 @@ def convertir(valor: float, unidad_origen: str, unidad_destino: str) -> float | 
     info_d = parse_unidad(unidad_destino)
     if info_o is None or info_d is None or info_o[0] != info_d[0]:
         return None
+    if _de_ciclos(unidad_origen) != _de_ciclos(unidad_destino):      # un hercio y un radián por segundo tienen las mismas dimensiones, pero no son lo mismo
+        otra = (unidad_destino if _de_ciclos(unidad_origen) else unidad_origen).strip()
+        if otra.startswith("rad"):
+            return None
+        if otra == "rpm" or otra.startswith("rev"):          # vueltas, que el motor cuenta en radianes
+            valor = valor * 2.0 * math.pi if _de_ciclos(unidad_origen) else valor / (2.0 * math.pi)
     uo = unidad_origen.strip().lower()
     ud = unidad_destino.strip().lower()
     if uo in ("°c", "celsius") and ud in ("k", "kelvin"):

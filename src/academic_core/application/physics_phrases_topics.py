@@ -117,7 +117,7 @@ RULES: tuple[tuple[str, str, dict], ...] = (
     ("circular", r"\bgira|circular|rueda|noria|vueltas|disco|tiovivo|centripeta|curva", {
         "cues": {"r": r"#", "v": r"#", "T": r"(?:vuelta (?:completa )?(?:en|cada)|periodo.{0,8}) ?#|una vuelta.{0,14}#", "f": r"#", "m": r"#", "F": r"#", "w": r"#", "ac": r"#"},
         "asks": {"v": r"velocidad(?: lineal| tangencial)(?! (?:de|es) ?\d)|(?:que|a que|con que) velocidad (?!angular)|velocidad (?:de|con que|en) (?:un punto|se mueve|la que|el borde|la punta|el extremo)", "w": r"velocidad angular(?! (?:de|es) ?\d)", "T": _ASK_T, "f": _ASK_F, "ac": r"aceleracion (?:centripeta|normal)|que aceleracion", "F": r"fuerza centripeta|que fuerza|la fuerza|tension", "r": r"que radio|el radio"},
-        "never": r"\d (?:vueltas|revoluciones) (?:en|cada|durante) |campo|satelite|orbita|planeta|proton|electron|espira|bobina|peralt|rozamiento|inercia|vertical|angular de|aceleracion angular"}),
+        "never": r"\d (?:vueltas|revoluciones)\b(?! (?:por|al|cada) (?:minuto|segundo))|campo|satelite|orbita|planeta|proton|electron|espira|bobina|peralt|rozamiento|inercia|vertical|angular de|aceleracion angular"}),
     # -- fuerzas y energía
     ("plano_inclinado", r"(?:plano|rampa|pendiente|cuesta|tobogan|ladera)", {
         "cues": {"al": r"#", "mu": r"#", "m": r"#", "L": r"(?:longitud|largo|recorre|baja|desliza|mide|rampa de|plano de|despues de|tras).{0,16}#|#.{0,4}de (?:longitud|largo)", "t": r"(?:tarda|en|al cabo de|durante) #", "v": r"(?:llega|velocidad).{0,16}#", "a": r"aceleracion.{0,14}#", "N": r"normal.{0,8}#", "Fr": r"rozamiento de #"},

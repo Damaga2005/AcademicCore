@@ -35,7 +35,7 @@ _MIXED = r"mixto|en serie.*en paralelo|en paralelo.*en serie|interna|distint|otr
 
 EVERYDAY: tuple[tuple[str, str, dict], ...] = (
     ("consumo", r"kwh|kilovatio|€|euros?\b", {
-        "cues": {"P": r"#", "td": r"# (?:al|cada|por|diari\w+)(?: dia)?", "D": r"(?:al|cada|por) dia[^#]*#|diari\w+[^#]*#|durante #[^#]*(?:(?:al|cada|por) dia|diari)", "t": r"#", "E": r"$^", "K": r"#", "p": _PRICE, "C": r"(?:factura|se paga|pagamos|cuesta en total|gasto) [^@#]{0,20}#"},
+        "cues": {"P": r"#", "td": r"#(?: \w+)? (?:al|cada|por|diari\w+)(?: dia)?", "D": r"(?:al|cada|por) dia[^#]*#|diari\w+[^#]*#|durante #[^#]*(?:(?:al|cada|por) dia|diari)", "t": r"#", "E": r"$^", "K": r"#", "p": _PRICE, "C": r"(?:factura|se paga|pagamos|cuesta en total|gasto) [^@#]{0,20}#"},
         "asks": {"C": r"cuanto (?:cuesta|costara|se paga|pagamos|vale|dinero|gasta en dinero)|que (?:coste|importe)|(?:el|su) (?:coste|importe|precio)(?! (?:del?|por) (?:kwh|kilovatio))|cuantos euros", "K": r"cuant[oa]s (?:kwh|kilovatios)|(?:energia|consum\w*|gasta)[^.|?]{0,30}(?:en )?kwh|cuanta energia", "t": _TIME + r"|cuantas horas", "P": r"que potencia"},
         "given": ((r"(?:(?:al|cada|por) dia|diari).*\b(?:un|al|cada) mes\b(?! de)|\b(?:un|al|cada) mes\b(?! de).*(?:(?:al|cada|por) dia|diari)", "D", 2592000.0, "un mes de 30 días"),), "never": r"\bmasa\b|litros|calient|rendimiento|voltios|resistencia de|semana|al ano"}),
     ("pasar_por_un_tunel", r"tren.{0,120}(?:tunel|puente)|(?:tunel|puente).{0,120}tren", {

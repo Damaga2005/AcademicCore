@@ -20,6 +20,9 @@
   la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
 - Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
   se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
+- Física: la respuesta sale en la unidad que se pide («¿… en km/h?», «¿cuántos litros…?»), con la del desarrollo debajo (`physics_asked_unit.py`). Corregido el conversor de unidades: 1 rev/s se convertía en
+  1 rad/s y 60 rpm en 6,28 Hz; un hercio y un radián por segundo ya no se convierten entre sí. Corregidas además «50 personas de 70000 g» (se contaba una), «300 vueltas completas en 1 minuto» y el prisma metido en
+  agua, que se resolvía como si tuviera una sola cara.
 - Física: corregidas tres respuestas equivocadas. Una tubería que «se estrecha a 2 cm» daba la velocidad del otro lado; «300 vueltas en 1 minuto» se tomaba como una sola vuelta; y una lente
   divergente sin la palabra «focal» se resolvía como convergente si se daba el tamaño del objeto. Doce temas nuevos (202): lupa, dos condensadores, tirar con la cuerda inclinada, primer principio, hielo que acaba en
   agua, franjas de dos rendijas, tubos abiertos y cerrados, mover una carga, átomos de un elemento y peso de un volumen. La prensa admite radios y diámetros, el frigorífico la potencia, y se entiende hablar en primera
