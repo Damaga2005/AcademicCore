@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from academic_core.domain.circuits.ac import capacidades
@@ -71,6 +71,7 @@ from academic_core.domain.circuits.math.trig import (
     make_context,
 )
 from academic_core.domain.circuits.mna.bjt import (
+    bjt_charges,
     bjt_conductances,
     bjt_jacobian,
     bjt_terminal_currents,
@@ -686,6 +687,21 @@ def solve_small_signal_ac(
     # el punto DC: (ref, pin_a, pin_b o None = tierra, C)
     caps: list[tuple[str, str, str | None, Decimal]] = []
 
+    # dQbe/dVbc de los bipolares: corriente j·w·X·(Vb − Vc) que entra por B y sale por E
+    transcaps: list[tuple[str, Decimal]] = []
+
+    def difusion(c, bp, tf, gf, vc0, vb0, ve0) -> Decimal:
+        """La conductancia que, por Tf, da la capacidad de difusión BE con 1/qb y XTF; apunta la transcapacidad."""
+        if not tf or not (bp.carga_de_base or bp.Xtf is not None):
+            return gf
+        solo = replace(bp, Tf=tf, Tr=None, Cje=None, Vje=None, Mje=None, Cjc=None, Vjc=None, Mjc=None)
+        ch = bjt_charges(vc0, vb0, ve0, solo, ctx)
+        if ch is None:
+            return gf
+        if ch[1][2]:
+            transcaps.append((c.ref, ch[1][2]))
+        return ctx.divide(ch[1][0], tf)
+
     def add_caps(c, pares) -> None:
         caps.extend((c.ref, a, b, cap) for a, b, cap in pares if cap)
 
@@ -745,12 +761,6 @@ def solve_small_signal_ac(
                 bp = extract_bjt_params(c)
             except InvalidCircuitError as exc:
                 return SmallSignalACResult(status=ACStatus.INVALID, diagnostics=(str(exc),))
-            if getattr(bp, "Xtf", None) is not None:
-                return SmallSignalACResult(
-                    status=ACStatus.INVALID,
-                    diagnostics=(f"{c.ref}: XTF en AC no modelado: el término "
-                                 "cruzado dQbe/dVbc no tiene sello en la pequeña "
-                                 "señal (sí está en el transitorio)",))
             vc0 = get_dc_v(c.pins["C"])
             vb0 = get_dc_v(c.pins["B"])
             ve0 = get_dc_v(c.pins["E"])
@@ -803,7 +813,8 @@ def solve_small_signal_ac(
                     pin_s, v_s = "B", s * get_dc_v(c.pins["B"])
                 else:
                     pin_s, v_s = "C", -s * get_dc_v(c.pins["C"])
-                add_caps(c, capacidades.de_bjt(din, s * vbe0, s * (vb0 - vc0), v_s, gf, gr,
+                add_caps(c, capacidades.de_bjt(din, s * vbe0, s * (vb0 - vc0), v_s,
+                                               difusion(c, bp, Decimal(str(din.get("TF") or 0)), gf, vc0, vb0, ve0), gr,
                                                pin_s))
             elif bp.con_cargas:
                 # cargas GP nativas (parametros Cje/Tf/...): las mismas
@@ -816,7 +827,7 @@ def solve_small_signal_ac(
                          "FC": str(bp.Fc or "0.5"), "CJS": "0", "VJS": "0.75",
                          "MJS": "0"}
                 add_caps(c, capacidades.de_bjt(din_q, s * vbe0, s * (vb0 - vc0),
-                                               Decimal(0), gf, gr))
+                                               Decimal(0), difusion(c, bp, bp.Tf, gf, vc0, vb0, ve0), gr))
         elif t == "M":
             try:
                 mp = extract_mosfet_params(c)
@@ -867,12 +878,17 @@ def solve_small_signal_ac(
                 din_m = {"CGS": str(2 * _cm[0] + mp.Cgso * mp.W),
                          "CGD": str(2 * _cm[1] + mp.Cgdo * mp.W),
                          "CGB": str(2 * _cm[2] + mp.Cgbo * mp.Le),
-                         "CBD": str(mp.Cbd * mp.Ad), "CBS": str(mp.Cbs * mp.As),
+                         "CBD": str(mp.Cjbd), "CBS": str(mp.Cjbs),
                          "PB": str(mp.Pb), "MJ": str(mp.Mj), "FC": str(mp.Fc)}
                 add_caps(c, capacidades.de_mos(din_m, s * (vb0 - vd0), s * (vb0 - vs0)))
             elif din:
                 s = 1 if mp.polarity == "NMOS" else -1
                 add_caps(c, capacidades.de_mos(din, s * (vb0 - vd0), s * (vb0 - vs0)))
+            elif mp.solapes_o_uniones:          # nivel 1 con sus propias capacidades
+                s = 1 if mp.polarity == "NMOS" else -1
+                add_caps(c, capacidades.de_mos(
+                    {"CGS": mp.Cgso * mp.W, "CGD": mp.Cgdo * mp.W, "CGB": mp.Cgbo * mp.Le, "CBD": mp.Cjbd,
+                     "CBS": mp.Cjbs, "PB": mp.Pb, "MJ": mp.Mj, "FC": mp.Fc}, s * (vb0 - vd0), s * (vb0 - vs0)))
             if getattr(mp, "model", "L1") == "L1" and mp.Tox > 0:
                 # Meyer de nivel 1 (2*C en el OP, como L2) sobre lo anterior
                 from academic_core.domain.circuits.mna.mosfet_nivel2 import (
@@ -1248,6 +1264,16 @@ def solve_small_signal_ac(
             matrix[i1][i2] = matrix[i1][i2] - y
             matrix[i2][i1] = matrix[i2][i1] - y
 
+    for ref, cross in transcaps:
+        y = DecimalComplex(Decimal(0), ctx.multiply(omega, cross))
+        ib, ic_, ie_ = (idx(pins_of[ref][k]) for k in ("B", "C", "E"))
+        for row, sign in ((ib, 1), (ie_, -1)):
+            if row is None:
+                continue
+            for col, val in ((ib, y if sign > 0 else -y), (ic_, -y if sign > 0 else y)):
+                if col is not None:
+                    matrix[row][col] = matrix[row][col] + val
+
     # 6. Linear Complex Solve
     lin_prob = ComplexLinearProblem.from_sequences(matrix, rhs)
     if observer is not None:
@@ -1481,6 +1507,12 @@ def solve_small_signal_ac(
         extra[f"{ref}:{pa}"] = extra.get(f"{ref}:{pa}", DecimalComplex.zero()) + i_c
         if pb:
             extra[f"{ref}:{pb}"] = extra.get(f"{ref}:{pb}", DecimalComplex.zero()) - i_c
+    for ref, cross in transcaps:
+        i_x = DecimalComplex(Decimal(0), ctx.multiply(omega, cross)) * (node_v(pins_of[ref]["B"]) - node_v(pins_of[ref]["C"]))
+        for leg, cur in (("B", i_x), ("E", -i_x)):
+            net = pins_of[ref][leg]
+            net_kcl_leaving[net] = net_kcl_leaving.get(net, DecimalComplex.zero()) + cur
+            extra[f"{ref}:{leg}"] = extra.get(f"{ref}:{leg}", DecimalComplex.zero()) + cur
     if extra:
         from dataclasses import replace as _replace
         branch_currents_list = [_replace(bc, current=bc.current + extra[bc.ref])
@@ -1516,6 +1548,8 @@ def solve_small_signal_ac(
     }
     if caps:                       # solo si las hay: no cambia la huella de lo anterior
         prov_dict["capacidades"] = [[r, a, b or "0", str(x)] for r, a, b, x in caps]
+    if transcaps:
+        prov_dict["transcapacidades"] = [[r, str(x)] for r, x in transcaps]
     digest = hashlib.sha256(json.dumps(prov_dict, sort_keys=True).encode("utf-8")).hexdigest()
 
     diagnostics = [

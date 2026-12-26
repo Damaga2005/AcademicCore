@@ -40,7 +40,7 @@ I_D = I_S·(I_F − I_R),                  I_S = 2·N·K_p·U_T²
   dispositivo y la hipótesis de región de `sim_op`, que comprueba las desigualdades del EKV y no las del nivel 1.
 - La procedencia lo dice (`model: EKV-simplified`, y `N` y `Ut` por dispositivo).
 - **Falla cerrado**:
-  - la sensibilidad respecto a un parámetro del MOSFET EKV da `UNSUPPORTED`, porque las derivadas de
+  - (desde 2026-12-26 ya se calcula, ver `tests/test_circuits_ci7_ola44_ekv.py`; lo que sigue es de su fecha) la sensibilidad respecto a un parámetro del MOSFET EKV da `UNSUPPORTED`, porque las derivadas de
     `sensitivity.py` son del nivel 1; la de otros parámetros sí se calcula;
   - la exportación SPICE no escribe una tarjeta `LEVEL=1` falsa: avisa de que no hay equivalente. El EKV de ngspice
     es otro modelo, con otros parámetros.

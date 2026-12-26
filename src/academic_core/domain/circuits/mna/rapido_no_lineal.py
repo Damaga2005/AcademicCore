@@ -59,7 +59,7 @@ class _F:
                  "Tt", "Cjo", "Cjsw", "Vjsw", "Mjsw", "W", "Le", "Tox", "Uexp",
                  "Ucrit", "Vmax",
                  "Delta", "Xj", "Xd", "Neff", "U0", "Cgso", "Cgdo", "Cgbo",
-                 "Cbd", "Cbs", "Ad", "As", "Pb", "Mj", "Isbd", "Isbs", "Vtsub",
+                 "Cjbd", "Cjbs", "Pb", "Mj", "Isbd", "Isbs", "Vtsub",
                  "Nfs")
 
     def __init__(self, **kw):
@@ -68,6 +68,9 @@ class _F:
 
     @property
     def con_cargas(self):
+        if self.model is not None:                  # MOS: como `MOSParams.con_cargas`
+            return self.model == "L2" or (self.model == "L1" and any(
+                (self.Tox, self.Cgso, self.Cgdo, self.Cgbo, self.Cjbd, self.Cjbs)))
         return any(x is not None for x in (self.Cje, self.Cjc, self.Tf, self.Tr))
 
     @property
@@ -135,15 +138,16 @@ def _params_mos(comp):
                   Xd=(float(p.Xd) if p.Xd is not None else None),
                   Neff=float(p.Neff), U0=float(p.U0),
                   Cgso=float(p.Cgso), Cgdo=float(p.Cgdo), Cgbo=float(p.Cgbo),
-                  Cbd=float(p.Cbd), Cbs=float(p.Cbs), Ad=float(p.Ad),
-                  As=float(p.As), Pb=float(p.Pb), Mj=float(p.Mj),
+                  Cjbd=float(p.Cjbd), Cjbs=float(p.Cjbs), Pb=float(p.Pb), Mj=float(p.Mj),
                   Fc=float(p.Fc), Isbd=float(p.Isbd), Isbs=float(p.Isbs),
                   Vtsub=float(p.Vtsub), Nfs=float(p.Nfs))
     return _F(polarity=p.polarity, Kp=float(p.Kp), Vto=float(p.Vto),
               Lambda=float(p.Lambda), Phi=float(p.Phi), Gamma=float(p.Gamma),
               model=p.model, N=float(p.N), Ut=float(p.Ut),
               Tox=float(p.Tox), W=float(p.W), Le=float(p.Le),
-              Isbd=float(p.Isbd), Isbs=float(p.Isbs), Vtsub=float(p.Vtsub))
+              Isbd=float(p.Isbd), Isbs=float(p.Isbs), Vtsub=float(p.Vtsub),
+              Cgso=float(p.Cgso), Cgdo=float(p.Cgdo), Cgbo=float(p.Cgbo), Cjbd=float(p.Cjbd),
+              Cjbs=float(p.Cjbs), Pb=float(p.Pb), Mj=float(p.Mj), Fc=float(p.Fc))
 
 
 def _ptf_delta_f(vc, vb, ve, p, prev, h, h_prev):
@@ -219,7 +223,7 @@ def extrae_dispositivos(circuito, prob):
         t = c.type.upper()
         if t == "D":
             out.append(Dispositivo("D", (ni(c.pins["A"]), ni(c.pins["K"])),
-                                   _params_diodo(c)))
+                                   _params_diodo(c), ref=c.ref))
         elif t == "Q":
             pb = _params_bjt(c)
             rbb = None
@@ -232,10 +236,10 @@ def extrae_dispositivos(circuito, prob):
         elif t == "M":
             out.append(Dispositivo("M", (ni(c.pins["D"]), ni(c.pins["G"]),
                                         ni(c.pins["S"]), ni(c.pins["B"])),
-                                   _params_mos(c)))
+                                   _params_mos(c), ref=c.ref))
         elif t == "J":
             out.append(Dispositivo("J", (ni(c.pins["D"]), ni(c.pins["G"]),
-                                        ni(c.pins["S"])), _params_jfet(c)))
+                                        ni(c.pins["S"])), _params_jfet(c), ref=c.ref))
     return tuple(out)
 
 
@@ -246,7 +250,10 @@ def _cola_inversa(vd, p):
         return None
     a = 3.0 * p.n * p.Vt / (math.e * vd)
     a3 = a * a * a
-    return -p.Is * (1.0 + a3), 3.0 * p.Is * a3 / vd
+    i = -p.Is * (1.0 + a3)
+    if p.Isr is not None:                      # como `diode._reverse_tail`: la recombinación queda fija en -3·n·Vt
+        i += _recombinacion(-3.0 * p.n * p.Vt, p)[0]
+    return i, 3.0 * p.Is * a3 / vd
 
 
 def _recombinacion(vd, p):
@@ -457,13 +464,13 @@ def _bjt_cargas_f(vc, vb, ve, p):
     qjc, cjc = _deplexion_f(vr, p.Cjc or 0.0, p.Vjc or 1.0, p.Mjc or 0.0, fc) if p.Cjc else (0.0, 0.0)
     cross = 0.0
     if p.Tf is not None:
-        if p.Xtf is not None and vf > 0:
+        if (p.Xtf is not None or p.Vaf is not None or p.Var is not None or p.Ikf is not None or p.Ikr is not None) and vf > 0:
             inv = _inversa_qb_f(vf, vr, if_v, ir_v, gf, gr, p)
             if inv is None:
                 return None
             w, dw_f, dw_r = inv
             ovtf = 1.0 / (1.44 * p.Vtf) if p.Vtf is not None else 0.0
-            argtf = p.Xtf * _exp(vr * ovtf) if ovtf else p.Xtf
+            argtf = (p.Xtf or 0.0) * (_exp(vr * ovtf) if ovtf else 1.0)
             arg2 = argtf
             if p.Itf is not None:
                 _den = if_v + p.Itf
@@ -925,6 +932,7 @@ def _mos2_punto_f(vd, vg, vs, vb, p, _extra=False):
     if p.Nfs:
         vgsx = max(lvgs, von)
     gammad = gamasd / eta
+    _clamped = False
     if gammad > 0:
         gammd2 = gammad * gammad
         argv = (vgsx - vbin) / eta + phi_min_vbs
@@ -1133,7 +1141,9 @@ def _mos1_meyer_caps_f(vd, vg, vs, vb, p):
         if inv is None:
             return None
         return (inv[1], inv[0], inv[2])
-    if not p.Tox or not p.W or not p.Le or not p.Phi:
+    if not p.Tox:
+        return (0.0, 0.0, 0.0)
+    if not p.W or not p.Le or not p.Phi:
         return None
     lvgs = s * (vg - vs)
     lvbs = s * (vb - vs)
@@ -1169,10 +1179,10 @@ def _mos_charge_state_f(vd, vg, vs, vb, p, prev):
     if cm is None:
         return None
     fc = p.Fc if p.Fc is not None else 0.5
-    qbd, cbd = (_deplexion_f(vbd_n, p.Cbd * p.Ad, p.Pb, p.Mj, fc)
-               if p.Cbd and p.Ad else (0.0, 0.0))
-    qbs, cbs = (_deplexion_f(vbs_n, p.Cbs * p.As, p.Pb, p.Mj, fc)
-               if p.Cbs and p.As else (0.0, 0.0))
+    qbd, cbd = (_deplexion_f(vbd_n, p.Cjbd, p.Pb, p.Mj, fc)
+               if p.Cjbd else (0.0, 0.0))
+    qbs, cbs = (_deplexion_f(vbs_n, p.Cjbs, p.Pb, p.Mj, fc)
+               if p.Cjbs else (0.0, 0.0))
     ov = ((p.Cgso or 0.0) * p.W, (p.Cgdo or 0.0) * p.W, (p.Cgbo or 0.0) * p.Le)
     vs_n = (vgs_n, vgd_n, vgb_n)
     if prev is None:
@@ -1491,7 +1501,7 @@ def evalua(x, dispositivos, prep=None, con_bloques=True):
 
 def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
            congelar=False, lu_previa=None, devolver_lu=False,
-           aceptar_delta=False):
+           aceptar_delta=False, precision=1e-7):
     """Resuelve ``G·x − b + dev(x) (+ extra) = 0`` en flotante.
 
     `extra`: callable opcional `x -> (aportes, bloques)` con la misma forma
@@ -1505,6 +1515,7 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
     congelada, paso completo sin limitar y correccion <= 1e-7*escala con
     residuo en x ya <= 1e-6 de escala: el punto nuevo queda a O(delta) del
     verificado en x, y el contraste de trayectoria de `corre` lo acota).
+    `precision`: corrección relativa con la que se da por convergido.
     """
     from academic_core.domain.circuits.mna.rapido import SingularRapido, factoriza
 
@@ -1607,7 +1618,7 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
         if aceptar_delta and congelar and lu_fija is not None and paso == 1.0:
             _esc_d = max(1.0, max(map(abs, x), default=0.0))
             _delta_d = max(map(abs, dx), default=0.0)
-            if _delta_d <= 1e-7 * _esc_d and \
+            if _delta_d <= precision * _esc_d and \
                     nf <= 1e-6 * max(1.0, gmax * _esc_d + bmax):
                 xn = [xi + di for xi, di in zip(x, dx)]
                 if all(map(math.isfinite, xn)):
@@ -1641,7 +1652,7 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
         desde_factor += 1
         # residuo relativo a la escala de filas (con gc=2C/h grande, un
         # residuo absoluto de 1e-8 sería pedir más que el propio flotante)
-        if delta <= 1e-7 * escala and nf <= 1e-8 * max(1.0, gmax * escala + bmax):
+        if delta <= precision * escala and nf <= 1e-8 * max(1.0, gmax * escala + bmax):
             return (x, lu_fija, iteraciones) if devolver_lu else x
         if congelar and lu_fija is not None and desde_factor >= 15:
             lu_fija = None

@@ -21,7 +21,7 @@ Seguridad: `.INCLUDE`/`.LIB` se rechazan siempre (leen ficheros); ni
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import Context, Decimal
 
 from academic_core.domain.circuits.circuit import (
     Circuit, CircuitError, Component, _REF_RE,
@@ -921,10 +921,12 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
             dc = _valor_spice(m.group(1), unidad)
         except EntradaInvalida:
             pass
-    m = re.search(r"\bAC\s+([^\s]+)(?:\s+([^\s]+))?", up)
+    # «AC 1 SIN(0 1 1k)»: lo que sigue a la magnitud solo es la fase si no es una palabra (DC o la onda)
+    palabra = r"(?!(?:DC|SIN|PULSE|PWL|EXP|SFFM|AM)\b)"
+    m = re.search(r"\bAC(?=\s|$)(?:\s+" + palabra + r"([^\s]+)(?:\s+" + palabra + r"([^\s]+))?)?", up)
     if m:
         try:
-            ac = (_valor_spice(m.group(1), unidad),
+            ac = (_valor_spice(m.group(1) or "1", unidad),      # «AC» a secas vale 1, como en SPICE
                   m.group(2) or "0")
         except EntradaInvalida:
             pass
@@ -934,14 +936,22 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
             fin = up.find(")", m.start())
             tran = (w, up[m.start():fin + 1 if fin >= 0 else len(up)])
             break
-    if dc is None and ac is not None:
-        # «V1 a 0 5 AC 1»: el valor pelado de delante es la continua
+    if dc is None and (ac is not None or tran is not None):
+        # «V1 a 0 5 AC 1», «V1 a 0 5 SIN(…)»: el valor pelado de delante es la continua
         try:
             dc = _valor_spice(toks[3], unidad)
         except EntradaInvalida:
             pass
+    inicial = Decimal(0)
+    if dc is None and tran is not None:
+        # sin DC, en continua SPICE toma lo que vale la onda en t = 0
+        from academic_core.domain.circuits.circuits.ondas_spice import en_cero
+        try:
+            inicial = en_cero(f"{tran[0]}{tran[1][len(tran[0]):]}")
+        except EntradaInvalida:         # una onda que no se sabe simular
+            pass
     valor = dc if dc is not None else (ac[0] if ac else None)
-    solo_ac = dc is None and ac is not None and tran is None
+    solo_ac = dc is None and ac is not None
     if valor is None and not any(
             k in up for k in ("DC", "AC", "SIN", "PULSE", "PWL", "EXP",
                               "SFFM", "AM")):
@@ -951,9 +961,8 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
         except EntradaInvalida:
             pass
     if valor is None and tran is not None:
-        # SIN/PULSE/... sin DC: el valor DC por defecto de SPICE es 0
-        valor = Quantity(Decimal(0), parse_unit(unidad))
-        inf.avisos.append(f"{ref}: sin DC explícito, DC = 0 (por defecto en SPICE)")
+        valor = Quantity(inicial, parse_unit(unidad))
+        inf.avisos.append(f"{ref}: sin DC explícito, en continua vale {inicial} {unidad} (la onda en t = 0, como en SPICE)")
     if valor is None:
         raise EntradaInvalida(
             f"{ref}: sin DC ni AC legible ({resto!r})")
@@ -964,9 +973,11 @@ def _fuente(toks: list, c: Circuit, inf: InformeSpice) -> None:
         inf.avisos.append(f"{ref}: signo I negado (convenio SPICE→canónico)")
     comp = Component(ref, letra, valor, {"+": toks[1], "-": toks[2]})
     if solo_ac:
-        # en SPICE vale 0 V de continua (CI-4). `value` sigue siendo la amplitud porque los
+        # en SPICE vale 0 V de continua, o lo que valga su onda en t = 0 (CI-4). `value` sigue siendo la amplitud porque los
         # análisis en alterna la leen de ahí; quien resuelva en continua mira esta marca
         comp.metadata["solo_ac"] = True
+        if inicial:
+            comp.metadata["continua"] = str(-inicial if letra == "I" else inicial)
     if ac is not None:
         # claves del motor de pequeña señal (`ac/small_signal.py`): magnitud y
         # fase por separado (antes «ac» = "1 0", que ese motor no sabe leer)
@@ -1538,12 +1549,12 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
                                          ("Vmax", "VMAX", 1), ("Delta", "DELTA", 1),
                                          ("Xj", "XJ", 1), ("Neff", "NEFF", 1), ("U0", "U0", 1),
                                          ("Cgso", "CGSO", 1), ("Cgdo", "CGDO", 1),
-                                         ("Cgbo", "CGBO", 1), ("Cbd", "CBD", 1),
-                                         ("Cbs", "CBS", 1), ("Pb", "PB", 1),
+                                         ("Cgbo", "CGBO", 1), ("Pb", "PB", 1),
                                          ("Mj", "MJ", 1), ("Fc", "FC", 1),
                                          ("Nfs", "NFS", Decimal("0.0001"))):
                 if b(motor):
                     texto += f" {clave}={b(motor) * escala}"
+            texto += _uniones_mos(b)
             _isbd, _isbs = b("Isbd"), b("Isbs")
             if _isbd is None and _isbs is None:
                 texto += " IS=0"
@@ -1568,15 +1579,19 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             for clave, nombre_sp in (("Lambda", "LAMBDA"), ("Phi", "PHI"), ("Gamma", "GAMMA")):
                 if b(clave) or not omite_nulos:
                     texto += f" {nombre_sp}={b(clave) or 0}"
+            # la línea va sin W ni L (KP ya es el total) y SPICE pone 100 µm: las capacidades por metro y por
+            # metro cuadrado se escriben para que, con esas medidas, den el mismo total
+            w = (b("W") or _MEDIDA_SPICE) / _MEDIDA_SPICE
+            le = (b("Le") or _MEDIDA_SPICE) / _MEDIDA_SPICE
             if b("Tox") is not None:
-                texto += f" TOX={b('Tox')}"
+                texto += f" TOX={_corto(b('Tox') / (w * le))}"
+            for motor, clave, escala in (("Cgso", "CGSO", w), ("Cgdo", "CGDO", w), ("Cgbo", "CGBO", le),
+                                         ("Pb", "PB", 1), ("Mj", "MJ", 1), ("Fc", "FC", 1)):
+                if b(motor):
+                    texto += f" {clave}={_corto(b(motor) * escala)}"
+            texto += _uniones_mos(b)
             if b("Isbd") is not None and b("Isbd") == b("Isbs"):
                 texto += f" IS={b('Isbd')}"
-                if b("W") is not None and (b("W") != Decimal("0.0001")
-                                           or b("Le") != Decimal("0.0001")):
-                    aviso = (f"{comp.ref}: TOX de nivel 1 exportado sin W/L en la "
-                             "linea (KP del motor ya es total): ngspice usara "
-                             "W=L=100um para las capacidades Meyer")
             tipo = str(pr.get("polarity", "NMOS")).upper()
         elif t == "J" and None not in (b("Idss"), b("Vp")):
             vt = None
@@ -1617,6 +1632,25 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
         aviso = (f"{comp.ref}: Vt = {vt} V no es kT/q a 27 °C; ngspice usará "
                  f"{VT_TNOM:.6g} V y el punto de trabajo diferirá")
     return nombre, tipo, texto, aviso
+
+
+#: W y L de un MOS que no las lleva escritas, en ngspice, LTspice y PSpice (m)
+_MEDIDA_SPICE = Decimal("0.0001")
+
+
+def _corto(v: Decimal) -> Decimal:
+    """`v` con 15 cifras como mucho: las que lee un simulador en coma flotante."""
+    return Context(prec=15).plus(v).normalize()
+
+
+def _uniones_mos(b) -> str:
+    """`CBD`/`CBS` de la tarjeta: el total de cada unión a 0 V, dado así (Cjbd) o por área (Cbd·Ad)."""
+    texto = ""
+    for total, por_area, area, clave in (("Cjbd", "Cbd", "Ad", "CBD"), ("Cjbs", "Cbs", "As", "CBS")):
+        v = b(total) if b(total) is not None else b(por_area) * b(area) if None not in (b(por_area), b(area)) else None
+        if v:
+            texto += f" {clave}={_corto(v)}"
+    return texto
 
 
 #: parámetro del motor → clave de la tarjeta `.MODEL` cuando es directa (W = L)

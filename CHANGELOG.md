@@ -20,6 +20,18 @@
   la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
 - Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
   se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
+- Circuitos, transitorio con pulsos y dispositivos que guardan carga (diodos con `TT`/`CJO`, bipolares, MOS, JFET): casi siempre se rechazaba, y en algún caso
+  salía mal sin avisar (un diodo que tarda en cortar, un JFET con más de 1 V de error). `mna/rapido_uniones.py` lo integra de otra forma: conserva la carga en cada
+  esquina de la fuente y elige por dentro pasos tan pequeños como haga falta. La simulación lo usa sola. Comparado con ngspice 42 en más de 200 circuitos al azar
+  de unas pocas formas (diodos, dos bipolares, inversores MOS, dos JFET, rectificador, elevador, emisor común); valores guardados en
+  `tests/test_circuits_uniones_ngspice.py`. El motor exacto sigue rechazando la mayoría de los de diodos, bipolares y MOS.
+- Circuitos, en alterna, también comparado con ngspice: la capacidad de un bipolar con `VAF` o `IKF` salía hasta 4 veces la buena; `XTF` ya se admite; el motor
+  rápido no contaba los solapes ni las uniones del MOS; y con dos dispositivos en paralelo se podían cruzar sus datos.
+- Circuitos, lectura de SPICE: se perdían `VJE`, `MJE`, `VJC` y `MJC` del bipolar; `CBD` y `CBS` de un MOS de nivel 2 se tomaban por metro cuadrado;
+  `AC 1 SIN(…)` leía «SIN(0» como fase; una fuente solo con `AC 1` metía 1 V de continua en el punto de trabajo (en SPICE, 0) y una solo con `SIN(2 …)` o
+  `PULSE(3 …)`, 0 en vez de lo que vale al empezar. Al exportar un MOS se escriben sus capacidades de modo que se lean igual.
+- Circuitos, fallos del motor corregidos: (1) la sensibilidad de un MOS de nivel 2, o de uno con drenador y fuente cambiados, salía mal sin avisar, a veces con el signo al revés; (2) la de un diodo con `ISR` en inversa se dejaba un término; (3) la simulación rápida del diodo se dejaba ese mismo término; (4) el MOS de nivel 2 con `NFS` se paraba con un error muy por debajo del umbral.
+- Circuitos: la sensibilidad de continua ya admite Gummel-Poon, EKV y los JFET que salen de un modelo SPICE; antes se rechazaban. Comprobado volviendo a resolver el circuito con el valor un poco movido (`tests/test_circuits_sensibilidad_transistores.py`).
 - Las dos «μ»: la letra griega y el signo de micro son caracteres distintos y casi ningún lector del motor aceptaba los dos. Ahora valen igual en unidades de física, componentes de circuitos, SPICE, KiCad, digital y corrector. Corregido de paso: en las expresiones de SPICE, `10µ` valía 10 en vez de 0,00001.
 - Física, respuestas equivocadas corregidas: un choque con el otro coche en reposo o de frente usaba la misma velocidad para los dos, y un suelo «con μ = 0,3» se resolvía sin rozamiento. El flujo por una espira admite ya el campo perpendicular (0°), y «UA» se lee como unidad astronómica (se tomaba por microamperio).
 - Física, preguntas cortas: energía que equivale a una masa, tiempo en la nave y en la Tierra (en años), bala que atraviesa una tabla, calor de un hornillo, planeta a tantas UA, barco que flota, alcanzar al que salió antes (tema nuevo), vientres de una cuerda. Comprobado con cuentas hechas a mano, no con exámenes oficiales (`tests/test_physics_preguntas_cortas.py`, `tests/test_las_dos_mus.py`).

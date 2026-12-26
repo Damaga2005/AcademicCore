@@ -402,8 +402,7 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
         # MOS2: capacidades de pequena senal (Meyer 2*C+solape en el OP +
         # uniones con Fc, como la pequena senal exacta)
         for d in sis.dispositivos:
-            if d.tipo == "M" and (getattr(d.p, "model", "L1") == "L2"
-                                  or getattr(d.p, "Tox", 0)):
+            if d.tipo == "M" and d.p.con_cargas:
                 from academic_core.domain.circuits.mna.rapido_no_lineal import (
                     _deplexion_f,
                     _mos1_meyer_caps_f,
@@ -428,15 +427,15 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
                     _sella_c(filas, d.idx[1], d.idx[0], 1j * w * _cgd_t)
                 if _cgb_t:
                     _sella_c(filas, d.idx[1], d.idx[3], 1j * w * _cgb_t)
-                if d.p.Cbd and d.p.Ad:
+                if d.p.Cjbd:
                     _vbd = _s3 * (_vv3(_xo, d.idx[3]) - _vv3(_xo, d.idx[0]))
-                    _cbd = _deplexion_f(_vbd, d.p.Cbd * d.p.Ad, d.p.Pb, d.p.Mj,
+                    _cbd = _deplexion_f(_vbd, d.p.Cjbd, d.p.Pb, d.p.Mj,
                                         d.p.Fc if d.p.Fc is not None else 0.5)[1]
                     if _cbd:
                         _sella_c(filas, d.idx[3], d.idx[0], 1j * w * _cbd)
-                if d.p.Cbs and d.p.As:
+                if d.p.Cjbs:
                     _vbs = _s3 * (_vv3(_xo, d.idx[3]) - _vv3(_xo, d.idx[2]))
-                    _cbs = _deplexion_f(_vbs, d.p.Cbs * d.p.As, d.p.Pb, d.p.Mj,
+                    _cbs = _deplexion_f(_vbs, d.p.Cjbs, d.p.Pb, d.p.Mj,
                                         d.p.Fc if d.p.Fc is not None else 0.5)[1]
                     if _cbs:
                         _sella_c(filas, d.idx[3], d.idx[2], 1j * w * _cbs)
@@ -471,20 +470,20 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
         from academic_core.domain.circuits.mna.rapido_no_lineal import _bjt_cargas_f, _v as _vv
         for d in sis.dispositivos:
             if d.tipo == "Q" and d.p.con_cargas:
-                if d.p.Xtf is not None:
-                    raise NoSoportado(
-                        "BJT con XTF en la AC rápida: el término cruzado "
-                        "dQbe/dVbc no está sellado (cae a la pequeña señal "
-                        "exacta, que también lo declara no soportado)")
                 ch = _bjt_cargas_f(_vv(_xo, d.idx[0]), _vv(_xo, d.idx[1]),
                                    _vv(_xo, d.idx[2]), d.p)
                 if ch is None:
                     raise SingularRapido("capacidades de unión no finitas en el OP")
-                (_q, (cbe_q, cbc_q, _cross_q)) = ch
+                (_q, (cbe_q, cbc_q, cross_q)) = ch
                 if cbe_q:
                     _sella_c(filas, d.idx[1], d.idx[2], 1j * w * cbe_q)
                 if cbc_q:
                     _sella_c(filas, d.idx[1], d.idx[0], 1j * w * cbc_q)
+                if cross_q:                     # dQbe/dVbc: filas B/E, columnas B/C (bjtacld.c, xcmcb)
+                    for fila, signo in ((d.idx[1], 1), (d.idx[2], -1)):
+                        if fila is not None:
+                            _suma(filas[fila], d.idx[1], signo * 1j * w * cross_q)
+                            _suma(filas[fila], d.idx[0], -signo * 1j * w * cross_q)
     for _ref, i1, i2, c in sis.caps:
         _sella_c(filas, i1, i2, 1j * w * c)
     for _ref, k, ind in sis.bobs:
@@ -679,6 +678,20 @@ def _estado_linea(x: list, linea: tuple) -> tuple:
     return v(p1) - v(p2), x[k1], v(s1) - v(s2), x[k2]
 
 
+def _con_fugas(sis: SistemaRapido, filas: list, b: list) -> list:
+    """Newton con una fuga a masa en cada terminal de los dispositivos, que se va quitando («gmin stepping» de
+    SPICE): partiendo de cero, los MOS están cortados y sus nudos quedan al aire. La última vuelta es sin fuga."""
+    from academic_core.domain.circuits.mna.rapido_no_lineal import newton
+    nudos = {i for d in sis.dispositivos for i in d.idx if i is not None}
+    x = None
+    for fuga in (1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-12, 0.0):
+        con = [dict(f) for f in filas]
+        for i in nudos if fuga else ():
+            _suma(con[i], i, fuga)
+        x = newton(con, b, sis.dispositivos, x)
+    return x
+
+
 def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
                    il: dict | None = None, t0: float = 0.0,
                    hist: dict | None = None) -> tuple:
@@ -733,8 +746,11 @@ def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
         try:
             x = newton(filas, bb, sis.dispositivos, congelar=(modo == "estado"))
         except SinConvergencia as exc:
-            raise SingularRapido(
-                f"estado inicial no lineal sin solución única: {exc}") from None
+            try:
+                x = _con_fugas(sis, filas, bb)
+            except SinConvergencia:
+                raise SingularRapido(
+                    f"estado inicial no lineal sin solución única: {exc}") from None
     else:
         try:
             x = factoriza(filas).resuelve(bb)
@@ -855,8 +871,7 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
                        if (d.tipo == "Q" and d.p.con_cargas)
                        or (d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None
                                                or d.p.Cjsw is not None))
-                       or (d.tipo == "M" and (getattr(d.p, "model", "L1") == "L2"
-                                               or getattr(d.p, "Tox", 0)))
+                       or (d.tipo == "M" and d.p.con_cargas)
                        or (d.tipo == "J" and (d.p.Cgs is not None
                                               or d.p.Cgd is not None))]
         if _idx_cargas:

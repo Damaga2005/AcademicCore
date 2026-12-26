@@ -412,6 +412,9 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
         if conmutados:
             raise EntradaInvalida(f"{analisis.tipo}: {', '.join(conmutados)} son interruptores "
                                   "controlados por tiempo; solo se simulan en TRAN (§8.13)")
+    # «V1 a 0 AC 1» vale 0 en continua; el 1 está en `ac_mag`, que es de donde lo toma la alterna
+    from academic_core.domain.circuits.circuits.resolutor import _continua_de_fuentes
+    circuito = _continua_de_fuentes(circuito)
     from academic_core.domain.circuits.circuits.lineas import en_continua, tiene_lineas
     lineas = tiene_lineas(circuito)
     if lineas and _en_continua(analisis):
@@ -740,14 +743,6 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from academic_core.domain.circuits.circuits.sim_transitorio import elige_motor
     motor, motivo = elige_motor(circuito, params.get("motor", "auto"))
     traza.anade("ASSUME", "AC", f"motor {motor}", motivo=motivo)
-    if motor == "rapido" and any(
-            c.type.upper() == "Q"
-            and (c.parameters or {}).get("Xtf") is not None
-            for c in circuito.components):
-        traza.anade("ASSUME", "AC", "motor exacto (pequeña señal)",
-                    motivo="XTF: el término cruzado dQbe/dVbc no está en la AC "
-                           "rápida; la exacta lo declara no soportado")
-        return _ac_pequena_senal(circuito, params, freqs, traza)
     if motor == "rapido":
         return _ac_rapido(circuito, params, freqs, traza)
     if {c.type.upper() for c in circuito.components} & {"D", "Q", "M", "J"}:
@@ -899,17 +894,7 @@ def _bloques_decimales(circuito, sis, x_op):
 
     bloques = []
     for d in sis.dispositivos:
-        # el componente de cada dispositivo: mismo tipo y mismos pines indexados
-        comp = None
-        for c in circuito.components:
-            if c.type.upper() != d.tipo:
-                continue
-            pins = []
-            orden = {"D": ("A", "K"), "Q": ("C", "B", "E"),
-                     "M": ("D", "G", "S", "B"), "J": ("D", "G", "S")}[d.tipo]
-            if tuple(sis.nudos.get(c.pins[k]) for k in orden) == d.idx:
-                comp = c
-                break
+        comp = next((c for c in circuito.components if c.ref == d.ref), None)
         if comp is None:
             return None
         if d.tipo == "D":

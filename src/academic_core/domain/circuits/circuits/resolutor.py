@@ -238,7 +238,8 @@ class Resolucion:
 
 
 def _continua_de_fuentes(c: Circuit) -> Circuit:
-    """Una fuente escrita solo con «AC 1» vale 0 en continua (SPICE); el lector la marca y aquí se aplica."""
+    """Una fuente escrita solo con «AC 1» vale 0 en continua (SPICE), o lo que valga su onda en t = 0; el lector la
+    marca y aquí se aplica."""
     if not any((x.metadata or {}).get("solo_ac") for x in c.components):
         return c
     from dataclasses import replace
@@ -247,7 +248,8 @@ def _continua_de_fuentes(c: Circuit) -> Circuit:
     nuevo = Circuit(c.name)
     nuevo.notes, nuevo.parametros = c.notes, dict(c.parametros)
     for x in c.components:
-        nuevo.add(replace(x, value=Quantity(Decimal(0), x.value.unit)) if (x.metadata or {}).get("solo_ac") else x)
+        marcas = x.metadata or {}
+        nuevo.add(replace(x, value=Quantity(Decimal(marcas.get("continua", "0")), x.value.unit)) if marcas.get("solo_ac") else x)
     nuevo.nets.update(c.nets)
     return nuevo
 
