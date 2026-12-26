@@ -30,7 +30,7 @@ def asked_unit(text: str) -> str:
             continue
         for m in re.finditer(r"\bcuant[ao]s |\b(?:en|a) (?!el\b|la\b|los\b|las\b|un)", piece):      # «en 5 s» lleva número: es un dato
             unit = next((u for how, u in _SAID if how.match(piece, m.end())), "")
-            if unit and (len(unit) > 1 or m[0].startswith("cuant") or re.match(r"[a-z]{3}", piece[m.end():])):
+            if unit and (len(unit) > 1 or unit == "L" or m[0].startswith("cuant") or re.match(r"[a-z]{3}", piece[m.end():])):
                 found.add(unit)
         if not found and re.search(r"\bcuant[ao]s (?:pasan|pasaran|han pasado|transcurren|duran)\b", piece):      # «pasan 3 años en la nave; ¿cuántos pasan en la Tierra?»
             found |= {u for w, u in (("años", "años"), ("dias", "días"), ("horas", "h"), ("minutos", "min")) if re.search(rf"\d {w}\b", said)}

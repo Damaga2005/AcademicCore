@@ -465,6 +465,38 @@ def _turning(turns: str, time: str, unit: str, asks_frequency: bool) -> str:
 _MU = re.compile(r"(?:(?<!coeficiente de rozamiento )(?<!rozamiento ))(?<![\w·*/])[\u03bc\u00b5](?:_?[cde]|ₖ|ₑ)?\s?=\s?([01](?:[.,]\d+)?)(?![\d.,]*\s?(?:[·*x×]|kg|g/|T|H|N|m\b|%|e-))")
 
 
+#: «va y viene cada 3 s»: periodo de 3 s
+_BACK_FORTH = re.compile(rf"\bva y viene cada\s+({_NUM})\s?(s|segundos?|min|minutos?)\b", re.IGNORECASE)
+#: «72 latidos por minuto», «60 pulsaciones por minuto», «72 lpm», «72 bpm»
+_BEATS = re.compile(rf"\b({_NUM})\s*(?:(?:latidos|pulsaciones)\s+(?:por|al|cada)\s+minuto|lpm|bpm)\b", re.IGNORECASE)
+#: «sección cuadrada de lado 2 mm» → «sección 4 mm²»
+_SQUARE_SECTION = re.compile(rf"\bsecci[oó]n cuadrada de(?: lado)?\s+({_NUM})\s?(mm|cm|m)\b(?![²³])", re.IGNORECASE)
+
+
+def _square_area(m: re.Match) -> str:
+    side = float(m[1].replace(",", "."))
+    area = side * side
+    return f"sección {area:.12g} {m[2]}²".replace(".", ",")
+
+
+def _beats_to_freq(m: re.Match, said: str) -> str:
+    bpm = float(m[1].replace(",", "."))
+    if bpm <= 0:
+        return m[0]
+    if "frecuencia" in said:
+        return f"un periodo de {60.0 / bpm:.12g} s".replace(".", ",")
+    return f"una frecuencia de {bpm / 60.0:.12g} Hz".replace(".", ",")
+
+
+def _back_and_forth(m: re.Match, said: str) -> str:
+    t = float(m[1].replace(",", ".")) * (60.0 if m[2].lower().startswith("m") else 1.0)
+    if t <= 0:
+        return m[0]
+    if "periodo" in said and "frecuencia" not in said:
+        return f"oscila con una frecuencia de {1.0 / t:.12g} Hz".replace(".", ",")
+    return f"oscila con un periodo de {t:.12g} s".replace(".", ",")
+
+
 #: «pierde 3 m/s cada segundo»: 3 m/s²
 _EACH_SECOND = re.compile(rf"\b({_NUM}) ?m/s (?:por|cada|en cada) segundo\b")
 
@@ -475,6 +507,10 @@ def _listed(text: str) -> str:
     text = grown(_FADES.sub(_fading, text))
     text = _OF_EARTH.sub(_like_earth, text)
     text = _EACH_SECOND.sub(r"\1 m/s²", text)
+    text = _SQUARE_SECTION.sub(_square_area, text)
+    said_now = D.fold(text)
+    text = _BACK_FORTH.sub(lambda m: _back_and_forth(m, said_now), text)
+    text = _BEATS.sub(lambda m: _beats_to_freq(m, said_now), text)
     text = _MILLIONS.sub(lambda m: f"{m[1]}·10⁶ {m[2] or ''}", text)
     text = _EXOPLANET.sub("exoplaneta", re.sub(rf"exoplaneta,? (?={_EXOPLANET.pattern})", "", text))
     for me, it in _SAID_BY_ME:

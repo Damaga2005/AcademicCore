@@ -1074,6 +1074,56 @@ def joint_site_attenuation_db(*, single_site_attenuation_db: object, diversity_g
     return make_context().subtract(a, g)
 
 
+def joint_site_attenuation_from_geometry(
+    *,
+    single_site_attenuation_db: object,
+    separation_km: object,
+    frequency_ghz: object,
+    elevation_deg: object,
+    baseline_angle_deg: object = 0,
+) -> tuple[Decimal, Decimal]:
+    """Calcula en un solo paso la ganancia de diversidad (ITU-R P.618) y la atenuación conjunta (EN-13).
+
+    Devuelve ``(diversity_gain_db, joint_attenuation_db)``.
+    """
+    from .propagation import site_diversity_gain
+    a = _nonneg(single_site_attenuation_db, "A")
+    g = site_diversity_gain(
+        separation_km=separation_km,
+        single_site_attenuation_db=a,
+        frequency_ghz=frequency_ghz,
+        elevation_deg=elevation_deg,
+        baseline_angle_deg=baseline_angle_deg,
+    )
+    g_val = g.gain_db if hasattr(g, "gain_db") else _nonneg(g, "G")
+    g_clamped = min(g_val, a)
+    return g_clamped, joint_site_attenuation_db(single_site_attenuation_db=a, diversity_gain_db=g_clamped)
+
+
+def composite_cn_ci_db(*, cn_db: object, ci_db: object) -> Decimal:
+    """Relación compuesta portadora a ruido + interferencia: (C/(N+I))⁻¹ = (C/N)⁻¹ + (C/I)⁻¹ en dB (EN-20)."""
+    cn_lin = from_db10(_dec(cn_db, "C/N"))
+    ci_lin = from_db10(_dec(ci_db, "C/I"))
+    ctx = make_context()
+    inv = ctx.add(ctx.divide(_D(1), cn_lin), ctx.divide(_D(1), ci_lin))
+    return to_db10(ctx.divide(_D(1), inv))
+
+
+def link_budget_steps(**kwargs) -> tuple[tuple[str, str], ...]:
+    """Desglose paso a paso E0 del presupuesto de enlace (EN-23) desde ``statement_link_budget``."""
+    res = statement_link_budget(**kwargs)
+    return (
+        ("PIRE", f"{res.eirp_dbw:.3f} dBW"),
+        ("FSPL", f"{res.fspl_db:.3f} dB"),
+        ("Pr", f"{res.received_power_dbw:.3f} dBW"),
+        ("C/N0", f"{res.cn0_dbhz:.3f} dB·Hz"),
+        ("C/N", f"{res.cn_db:.3f} dB"),
+        ("Eb/N0", f"{res.ebno_db:.3f} dB"),
+        ("Eb/N0 req.", f"{res.required_ebno_db:.3f} dB"),
+        ("Margen", f"{res.margin_db:.3f} dB"),
+    )
+
+
 def earth_station_sidelobe_envelope_dbi(*, off_axis_deg: object, d_over_lambda: object) -> Decimal:
     """Envolvente de lóbulos laterales de estación terrena, Rec. ITU-R S.580-6 recomienda 1:
     G = 29 − 25·log10 φ dBi (objetivo que no debe superar al menos el 90 % de los picos), para

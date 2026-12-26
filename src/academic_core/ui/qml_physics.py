@@ -73,6 +73,7 @@ class PhysicsBridge(_Saved):
         self._unit = self._next_unit = ""                   # en la que se pide la respuesta, si se dice
         self._parts: tuple[Part, ...] = ()                  # los apartados, si el enunciado los trae
         self._part, self._parts_done = 0, set()
+        self._parts_results: dict[int, list[str]] = {}      # resultados obtenidos en apartados previos para encadenar
         self._place, self._search, self._tab = "desk", "", "steps"
         super().__init__(nav, parent)
         self._second = SecondReading(nav.core, self)
@@ -238,14 +239,24 @@ class PhysicsBridge(_Saved):
     # -- el enunciado
     @Slot(str)
     def detect(self, text: str) -> None:
-        self._typed, self._parts, self._parts_done = text, parts(text), set()
+        self._typed, self._parts, self._parts_done, self._parts_results = text, parts(text), set(), {}
         self.part(0)
+
+    def _chained_text(self, base: str) -> str:
+        """Añade resultados de apartados ya resueltos cuando el apartado actual necesita encadenarse."""
+        prev = [item for idx, items in sorted(self._parts_results.items()) if idx != self._part for item in items]
+        return f"{base} Datos anteriores: {'; '.join(prev)}." if prev else base
 
     @Slot(int)
     def part(self, i: int) -> None:
-        """Lee un apartado; sin apartados, el enunciado entero."""
+        """Lee un apartado; sin apartados, el enunciado entero. Si faltan datos, encadena resultados previos."""
         self._part, self._guess = max(0, min(i, len(self._parts) - 1)), 0
-        self._guesses = D.detect(self._parts[self._part].text if self._parts else self._typed)
+        raw_text = self._parts[self._part].text if self._parts else self._typed
+        self._guesses = D.detect(raw_text)
+        if self._parts and self._parts_results and (not self._guesses or (self._guesses[0].missing and not self._guesses[0].back)):
+            chained = D.detect(self._chained_text(raw_text))
+            if chained and (not self._guesses or not chained[0].missing or chained[0].back):
+                self._guesses = chained
         self._wired = is_circuit(self._typed) if not self._parts else False
         self._other_lab = elsewhere(self._typed, "Física") if self._typed.strip() and not self._guesses and not self._wired and not self._parts else {}
         self.guessed.emit()
@@ -289,11 +300,17 @@ class PhysicsBridge(_Saved):
             self.guessed.emit()
             self._next_unit = asked_unit(self._parts[self._part].text if self._parts else said)
             self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said or t.text in whole_amounts(said) else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}), reading=True)
+            if self._parts and self._found is not None:
+                self._parts_results[self._part] = [
+                    f"{r.name} = {P.shown(r.value, 6)} {r.unit}".strip()
+                    for r in self._found.rows
+                    if r.value is not None and not r.given and r.unit
+                ][:4]
 
     @Slot()
     def forget(self) -> None:
         self._second.forget()
-        self._guesses, self._typed, self._parts = [], "", ()
+        self._guesses, self._typed, self._parts, self._parts_results = [], "", (), {}
         self.guessed.emit()
 
     @staticmethod
