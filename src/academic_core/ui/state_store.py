@@ -22,6 +22,7 @@ SEARCH_RECENTS_KEY = "search/recents"
 SEARCH_RECENTS_LIMIT = 6
 SCHEMATIC_STYLE_KEY = "circuits/schematic_style"
 SUBJECT_TOOLS_KEY = "labs/subject_tools"
+FOLDER_DYES_KEY = "library/folder_dyes"
 
 
 def shell_settings() -> QSettings:
@@ -49,6 +50,21 @@ def set_schematic_style(style_id: str, settings: QSettings | None = None) -> Non
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()  # microseconds: orders same-second visits
+
+
+def folder_dyes(settings: QSettings | None = None) -> dict[str, dict]:
+    """``{asignatura: {"colors": [tres] o [], "tone": tipo}}``: el color que tomó cada carpeta con sus primeros archivos."""
+    raw = (settings or shell_settings()).value(FOLDER_DYES_KEY, "{}")
+    try:
+        items = json.loads(str(raw))
+    except (TypeError, ValueError):
+        return {}
+    return {k: v for k, v in items.items() if isinstance(v, dict) and isinstance(v.get("colors"), list)} if isinstance(items, dict) else {}
+
+
+def set_folder_dye(subject_id: str, colors: list[str], tone: str, settings: QSettings | None = None) -> None:
+    st = settings or shell_settings()
+    st.setValue(FOLDER_DYES_KEY, json.dumps(folder_dyes(st) | {subject_id: {"colors": colors, "tone": tone}}))
 
 
 def recent_routes(settings: QSettings | None = None) -> list[dict]:

@@ -11,6 +11,7 @@ AbstractButton {
     id: root
     property var sheets: []
     property string note
+    property var dye: sheets[count - 1]                   // {colors, tone}: de dónde sale el color; si no se dice, de la hoja de delante
     property bool animated: Theme.motion_slow > 0
     property bool takesFiles: false
     property bool taking: false                           // guardando lo que se ha soltado
@@ -22,7 +23,7 @@ AbstractButton {
     readonly property bool plain: Theme.contrast === "high"
     readonly property real head: 40                       // aire de arriba, para el abanico
     readonly property real calm: Math.min(0.56, 1 - (words.height + 17) / 114)     // a qué altura del frente acaba el color
-    readonly property var first: sheets[count - 1] ?? ({})
+    readonly property var first: dye ?? sheets[count - 1] ?? ({})
     readonly property var glow: plain || count === 0 ? [] : first.colors?.length === 3 ? first.colors : [paint(first), paint(first), paint(first)]
     // una portada sin miniatura: los pares de estado del tema, al revés
     function look(it) { return ({pdf: "info", text: "info", image: "success"})[it.tone ?? ""] ?? "idle" }

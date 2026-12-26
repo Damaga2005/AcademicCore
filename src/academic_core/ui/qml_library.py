@@ -104,6 +104,7 @@ class LibraryBridge(DataBridge):
         self._rows: list[so.Row] = []
         self.covers = Covers()
         self._sheets: dict[str, list[dict]] = {}
+        self._dyes = state_store.folder_dyes()
         self._later: list[tuple[str, int, L.File]] = []  # miniaturas por hacer: de una en una, sin parar la pantalla
         self._cover_timer = QTimer(self, interval=0)
         self._cover_timer.timeout.connect(self._next_cover)
@@ -206,6 +207,8 @@ class LibraryBridge(DataBridge):
             files = sorted((f for f in reversed(self._files) if f.subject_id == row.id), key=lambda f: (not f.meta.favourite, f.tab != L.NOTES))[:4][::-1]
             self._sheets[row.id] = [self.covers.ready(f.resource_id, f.label, f.filename) for f in files]
             self._later += [(row.id, n, f) for n, f in enumerate(files) if f.size <= COVER_LIMIT]
+            if files and files[-1].size > COVER_LIMIT:
+                self._fix_dye(row.id)
         self.sheetsChanged.emit()
         if self._later:
             self._cover_timer.start()
@@ -218,10 +221,24 @@ class LibraryBridge(DataBridge):
         try:
             made = self.covers.sheet(f.resource_id, self.core.records.get(f.resource_id).current_version, f.label, f.filename, lambda: self.service.content(f.resource_id))
         except Exception:  # noqa: BLE001 - archivo ausente o dañado: se queda la portada con su nombre
-            return
+            made = self._sheets[subject_id][n]
         if made != self._sheets[subject_id][n]:
             self._sheets[subject_id] = [made if k == n else s for k, s in enumerate(self._sheets[subject_id])]
             self.sheetsChanged.emit()
+        if n == len(self._sheets[subject_id]) - 1:
+            self._fix_dye(subject_id)
+
+    def _fix_dye(self, subject_id: str) -> None:
+        """El color de la hoja de delante la primera vez que hay archivos; luego la carpeta lo mantiene, entre lo que entre."""
+        if subject_id not in self._dyes:
+            front = self._sheets[subject_id][-1]
+            self._dyes[subject_id] = {"colors": front["colors"], "tone": front["tone"]}
+            state_store.set_folder_dye(subject_id, front["colors"], front["tone"])
+            self.sheetsChanged.emit()
+
+    @Property("QVariantMap", notify=sheetsChanged)
+    def dyes(self) -> dict:
+        return self._dyes
 
     @Property("QVariantMap", notify=sheetsChanged)
     def sheets(self) -> dict:

@@ -90,6 +90,7 @@ PageFlick {
                     text: modelData.name
                     note: modelData.note
                     sheets: shelf.sheets[modelData.id] ?? []
+                    dye: shelf.dyes[modelData.id]
                     takesFiles: !shelf.busy
                     taking: shelf.busy && shelf.dropTarget === modelData.id
                     onFilesDropped: urls => shelf.dropInto(modelData.id, urls)

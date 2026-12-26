@@ -722,3 +722,27 @@ def test_dropping_on_the_screen(screen, core, filled, tmp_path):  # noqa: F811
     assert len(_own(core, CALC)) == n + 1
     assert next(i for i in _all(widget, "studying") if i.property("text") == "Càlcul") == card      # la misma, no una nueva
     assert card.property("note") == f"{n + 1} archivos" and next(i for i in _items(card) if i.objectName() == "folderDone").isVisible()
+
+
+def test_a_folder_keeps_its_colour(screen, core, filled, tmp_path):  # noqa: F811
+    from test_qml_folder_card import P
+
+    def colour(widget):
+        glow = next(i for i in _all(widget, "studying") if i.property("text").startswith("Senyals")).property("glow")
+        return [c if isinstance(c, str) else c.name() for c in (glow.toVariant() if hasattr(glow, "toVariant") else glow)]
+    board, blue = tmp_path / "apunts pissarra.png", tmp_path / "Tema 4 - Fourier.pdf"
+    board.write_bytes(P.sample_picture("board"))
+    blue.write_bytes(P.sample_pdf("Fourier", ["uno"], "#2B4C9B"))
+    filled.take(filled.propose([board], SID))
+    widget, _nav = screen("learn/library")
+    shelf = _shelf(widget)
+    QTest.qWait(400)
+    green = colour(widget)
+    assert len(green) == 3 and green == shelf.sheets[SID][-1]["colors"]
+    _drop(shelf, SID, blue)
+    QTest.qWait(400)
+    assert "Fourier" in shelf.sheets[SID][-1]["title"] and shelf.sheets[SID][-1]["colors"] != green      # delante hay otra
+    assert colour(widget) == green
+    again = LibraryBridge(qml_nav.Nav(core=core))                      # al volver a abrir la app
+    again.load()
+    assert again.dyes[SID]["colors"] == green

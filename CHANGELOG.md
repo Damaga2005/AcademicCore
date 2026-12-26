@@ -7,6 +7,7 @@
   cursa es una carpeta; las miniaturas se hacen de una en una, sin esperar por ellas. El recuento por tipo (exámenes, apuntes…) ya no sale en la portada, solo el total.
   Soltar archivos o carpetas del ordenador encima de una la abre, y al soltar los guarda ahí con un visto. Se guarda sin preguntar solo lo que se reconoce por el nombre;
   lo dudoso (no se sabe qué es, o parece de otra asignatura) abre la revisión de siempre, y lo repetido se avisa y no suma.
+  Cada carpeta toma el color de sus primeros archivos y lo mantiene al añadir más y al volver a abrir la app.
   Prueba suelta: `python tools/qml_folder_preview.py` (0, 1 y 4 archivos; admite archivos propios).
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
