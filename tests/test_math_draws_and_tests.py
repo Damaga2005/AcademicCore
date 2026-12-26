@@ -28,7 +28,6 @@ def _number(text):
     ("Se extraen 5 cartas de una baraja española. Probabilidad de que haya exactamente 2 oros", comb(10, 2) * comb(30, 3) / comb(40, 5)),
     ("Se extraen 5 cartas de una baraja francesa. Probabilidad de que haya al menos un as", 1 - comb(48, 5) / comb(52, 5)),
     ("Al sacar dos cartas de una baraja española, ¿cuál es la probabilidad de que alguna sea oros?", 1 - comb(30, 2) / comb(40, 2)),
-    ("Al sacar dos cartas de una baraja, ¿cuál es la probabilidad de que las dos sean oros?", comb(10, 2) / comb(40, 2)),
     ("Se saca una carta de una baraja de 52. Probabilidad de que sea un rey", 4 / 52),
     ("Tres amigos aciertan con probabilidad 0,5, 0,6 y 0,8. Probabilidad de que acierte al menos uno", 1 - .5 * .4 * .2),
     ("Tres amigos aciertan con probabilidad 0,5, 0,6 y 0,8. Probabilidad de que acierte solo uno", .5 * .4 * .2 + .5 * .6 * .2 + .5 * .4 * .8),

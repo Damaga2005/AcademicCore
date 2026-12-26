@@ -68,6 +68,8 @@ def _cards(t: str) -> list[Guess]:
         return []
     what = [w for w in _DECK if re.search(rf"\b{w}\b", split[1])]
     deck = 52 if re.search(r"\b(?:francesa|inglesa|poker|52)\b", t) or any(not _DECK[w][0] for w in what) else 40
+    if not re.search(r"\b(?:espanola|francesa|inglesa|poker|40|52)\b", t):      # ¿de 40, de 48 o de 52?
+        return []
     got = _event(split[1], True, _int(n[1]))
     rest = re.sub(rf"\b(?:40|52)\b|\b{re.escape(n[1])} cartas", " ", split[0])
     if len(what) != 1 or not (good := _DECK[what[0]][deck == 52]) or got is None or _left(got[1]) or re.search(r"\bno\b", got[1]) or _left(rest):
