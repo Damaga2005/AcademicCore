@@ -102,13 +102,15 @@ Ejemplos que se cargan con un clic · lo escrito se conserva al volver · result
 
 ## 6. QML: piezas y trampas
 
-Piezas que se reutilizan: `PageFlick` y `SplitPage` (página), `AcCard`, `FoldCard` (tarjeta plegable), `CommitField` (campo que avisa al terminar), `AcButton`, `ToggleChip`, `SimPick` (elegir una de varias; mejor que `AcSegmented` en tarjetas estrechas), `SimKpis` (cifras; cada una con `name`, `value` y `note`), `WarnNote`, `NoteBox`, `StepList`, `MonoText`, `AcPlot`. `Gallery.qml` enseña las `Ac*`.
+Piezas que se reutilizan: `PageFlick` y `SplitPage` (página), `AcCard`, `FoldCard` (tarjeta plegable), `CommitField` (campo que avisa al terminar), `AcButton`, `ToggleChip`, `SimPick` (elegir una de varias; mejor que `AcSegmented` en tarjetas estrechas), `SimKpis` (cifras; cada una con `name`, `value` y `note`), `WarnNote`, `NoteBox`, `StepList`, `MonoText`, `AcPlot`, `AcFolderCard` (carpeta con miniaturas, a la que se le pueden soltar archivos). `Gallery.qml` enseña las `Ac*`.
 
 Trampas que ya han costado tiempo:
 
 - **Cualquier aviso de QML hace fallar la prueba.** Los datos pueden llegar vacíos: `puente.view?.rows ?? []`.
 - **Los puentes tienen que funcionar con `core` a `None`**: muchas pruebas montan el marco sin base de datos.
-- Una lista que cambia de tamaño se pinta con `model: lista.length` y, dentro, `readonly property var it: lista[index] ?? ({})`.
+- Una lista que cambia de tamaño se pinta con `model: lista.length` y, dentro, `readonly property var it: lista[index] ?? ({})`. Con `model: lista`, cada cambio rehace las piezas y corta sus animaciones.
+- Para «ratón encima» en una pieza animada usa un `HoverHandler`, no `hovered`: en las pruebas sin pantalla `hovered` no cambia. Las animaciones duran 0 si `Theme.motion_slow` es 0.
+- Miniaturas de archivos: `ui/qml_covers.py`. `python tools/qml_folder_preview.py` enseña la carpeta suelta; con `--shots carpeta` saca las capturas.
 - No llames `data` a una propiedad, ni `top` a la de un `Item`: ya existen.
 - Un fichero nuevo solo se llama `Ac…` si es una pieza general y sale en `Gallery.qml`.
 - En `_Saved`, cada puente declara **sus** señales `changed` y `figured`. Declararlas también en la clase base hace que Qt se caiga.

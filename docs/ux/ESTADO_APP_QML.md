@@ -2,7 +2,7 @@
 
 Qué hay hecho, qué falta y en qué punto está la rama. Para saber **cómo** se trabaja, lee [`COMO_SE_TRABAJA_QML.md`](COMO_SE_TRABAJA_QML.md).
 
-Foto del **2026-12-26**, rama `ui/qml-base`. **El trabajo está parado aquí a petición del usuario.** Para continuar, § 5. Los recuentos salen del código, no de la memoria; si el código ha cambiado, manda el código.
+Foto del **2026-12-26**, rama `ui/qml-base`. **La lista de pendientes está parada a petición del usuario**; después solo se ha hecho lo que ha pedido: las carpetas animadas de la Biblioteca. Para continuar, § 5. Los recuentos salen del código, no de la memoria; si el código ha cambiado, manda el código.
 
 ## 1. Lo primero que hay que saber
 
@@ -17,12 +17,12 @@ Foto del **2026-12-26**, rama `ui/qml-base`. **El trabajo está parado aquí a p
 
 | Qué | Cuánto |
 |---|---|
-| Ficheros QML (`src/academic_core/ui/qml/`) | 301 |
-| Módulos `ui/qml_*.py` (puentes y dibujo) | 113 |
+| Ficheros QML (`src/academic_core/ui/qml/`) | 303 |
+| Módulos `ui/qml_*.py` (puentes y dibujo) | 114 |
 | Módulos de `application/` | 383 |
-| Pruebas `tests/test_qml_*.py` | 88 ficheros |
+| Pruebas `tests/test_qml_*.py` | 89 ficheros |
 | Migraciones nuevas | 037 calendario, 038 proyectos, 039 informes, 040 errores, 041 biblioteca, 042 práctica |
-| Diferencia con `main` (`731d46a`) | 190 commits; 1963 ficheros, 276 413 líneas añadidas, 6 373 quitadas (hasta `867547f`) |
+| Diferencia con `main` (`731d46a`) | 195 commits; 1969 ficheros, 277 722 líneas añadidas, 6 451 quitadas (hasta `fc234fe`) |
 
 ## 3. Pantallas
 
@@ -47,7 +47,7 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-2 | `home` | Continuar donde se dejó, mes, próximas entregas, errores de hoy | Leer el calendario de la escuela |
 | UI-3 | `calendar` | Semana y mes, días A/B, festivos, clases, importar `.ics` | Anular o mover una sola clase; leer el PDF de la escuela |
 | UI-4 | `learn/subjects`, `learn/subject/…` | Lista y ficha: actividades, notas, planificación, guía | Horas de estudio; fórmulas de nota con máximo o mínimo |
-| UI-5 | `learn/library`, `library/…` | Una carpeta animada por asignatura (`AcFolderCard`), donde se sueltan archivos para guardarlos, exámenes y apuntes, apartados, simulacro, «Preparar examen» | Anotar sobre el PDF; llevar los datos de un apartado al laboratorio |
+| UI-5 | `learn/library`, `library/…` | Una carpeta animada por asignatura (`AcFolderCard`), donde se sueltan archivos para guardarlos, exámenes y apuntes, apartados, simulacro, «Preparar examen» | Anotar sobre el PDF; llevar los datos de un apartado al laboratorio; elegir a mano el color de una carpeta. Soltar archivos solo se ha probado simulado, no desde el Explorador de Windows |
 | UI-6 | `practice/…`, `learn/mastery` | Ejercicios, exámenes con reloj, plan del día, dominio | Ejercicios de más materias |
 | UI-14 | `projects`, `projects/…` | Resumen, tareas, checklist, archivos, circuitos | «Guardar en el proyecto» desde los laboratorios |
 | UI-15 | `reports` | Informe de práctica con diseños, vista previa y PDF; paso a paso; netlist | Probar el lector de enunciados con enunciados reales |
@@ -104,13 +104,14 @@ Casi nada de Estados, Tiempos y Asíncronos estaba en la maqueta: se añadió pe
 - Cada pantalla tiene pruebas que la abren, pulsan y escriben, con cualquier aviso de QML contado como fallo.
 - Los servicios de `application/` tienen pruebas propias, contra cuentas hechas de otra manera cuando se ha podido.
 - Hay ejercicios publicados pasados por el motor (regla 11 de `AGENTS.md`). Los casos y su resultado están en las matrices: `docs/labs/DIGITAL_DL*_MATRIX.md`, `DIGITAL_VALIDACION_OFICIAL.md`, `CIRCUITS_VALIDACION_OFICIAL.md`, `MATHLAB_VALIDACION_OFICIAL.md` y `AEROSPACE_VALIDACION_OFICIAL.md`.
-- Última pasada de **todas** las pruebas de pantalla: 2026-12-24, los 71 ficheros `tests/test_qml_*.py` que había entonces (hoy son 88; después solo se han pasado los afectados), tras traer `main`, en Linux sin pantalla. Fallaron tres casos: dos de `test_qml_calculators.py` (el motor ganó 20 calculadoras que la app no tenía; añadidas el 2026-12-24) y uno de `test_qml_filter_design.py`, que agotó la espera con la máquina cargada y pasa al repetirlo solo.
+- Última pasada de **todas** las pruebas de pantalla: 2026-12-24, los 71 ficheros `tests/test_qml_*.py` que había entonces (hoy son 89; después solo se han pasado los afectados), tras traer `main`, en Linux sin pantalla. Fallaron tres casos: dos de `test_qml_calculators.py` (el motor ganó 20 calculadoras que la app no tenía; añadidas el 2026-12-24) y uno de `test_qml_filter_design.py`, que agotó la espera con la máquina cargada y pasa al repetirlo solo.
 
 **Sin comprobar**
 
 - La suite completa (unas 8 horas) y la CI.
 - Windows: solo se han abierto las gráficas en una ventana real. El resto, en Linux sin pantalla.
 - Lector de pantalla, escalado de Windows, instalador y tiempo de arranque.
+- Biblioteca: arrastrar archivos con un ratón real, y las miniaturas con PDF de verdad del usuario. Se ha hecho con sucesos simulados y archivos de muestra.
 - Rendimiento con datos o circuitos grandes.
 - Sin ningún ejercicio oficial: varias máquinas a la vez, scan y autoprueba, entre dos relojes, cables que se tocan, y los formatos x86-64, Sv32 y Sv39 de las tablas de páginas.
 
@@ -138,7 +139,7 @@ El usuario pidió parar el 2026-12-26 y dejar escrito el estado. Nada de lo que 
 | Parte | Hecho | A medias | Sin hacer |
 |---|---|---|---|
 | **Marco, buscador, ajustes** | Todas las rutas del menú; Ctrl+K resuelve cuentas y problemas de los laboratorios; claro, oscuro, contraste; recorrido con teclado | Accesibilidad: sin lector de pantalla ni escalado de Windows probados | Abrir la app nueva por defecto; instalador construido y probado; Windows |
-| **Organizarse y estudiar** | Calendario, asignaturas con notas y «¿y si saco…?», biblioteca, práctica, proyectos, informes, errores, documentos | Informes: el lector de enunciados no se ha probado con prácticas reales | Anotar sobre el PDF; horas de estudio; leer el calendario de la escuela en PDF; anular una sola clase; sincronizar entre equipos |
+| **Organizarse y estudiar** | Calendario, asignaturas con notas y «¿y si saco…?», biblioteca con carpetas animadas donde se sueltan archivos, práctica, proyectos, informes, errores, documentos | Informes: el lector de enunciados no se ha probado con prácticas reales | Anotar sobre el PDF; horas de estudio; leer el calendario de la escuela en PDF; anular una sola clase; sincronizar entre equipos |
 | **Matemáticas** | Calculadora por bloques con pasos, problemas contados, gráfica → función, ejercicios, segunda lectura con IA | Lectura de enunciados: por frases reconocidas, no cualquiera | Lista en 5.2 |
 | **Física** | Enunciado con sus apartados, pasos, datos medidos, corregir un desarrollo escrito, respuesta en la unidad pedida, segunda lectura con IA | De 134 apartados oficiales copiados, 98 coinciden y 5 van a medias; 204 operaciones sin dibujo | Encadenar un apartado con el siguiente; problemas con dos incógnitas; lista en 5.2 |
 | **Circuitos** | Resolver, simular (transitorio con carga en los dispositivos, op-amp de verdad), transformar, laboratorio virtual, control (estados, linealizar, identificar), cables, calculadoras que se rellenan solas, circuitos contados con palabras | Transitorios rígidos lentos o rechazados; motor exacto que rechaza casi todos los circuitos con semiconductores | Foto (CI-15), exámenes (CI-13), pantalla propia para esquemas eléctricos y osciladores de RF |
@@ -174,7 +175,7 @@ El usuario pidió parar el 2026-12-26 y dejar escrito el estado. Nada de lo que 
 2. **Que la app nueva sea la normal**: hoy se abre con `--qml`. Falta probarla en Windows.
 3. *(AE-1, las pérdidas del receptor en G/T y C/N₀, quedó arreglado al traer `main`.)*
 4. **Informes, NX-6**: «Al documento…» está en Aeroespacial, Señales y Sistemas, Circuitos y Electrónica, Lógica digital, calculadoras, Matemáticas y Física. El paso a paso se guarda como GIF, MP4, PDF o PNG en Circuitos, en las ondas sobre el logigrama, en Convolución y en todo «Estados» de Lógica digital menos el mapa y los tiempos de una memoria (`ui/step_film.py`, `ui/qml_films.py` y `ui/step_tables.py`); también en Asíncronos (contadores de rizado y recorrido de un circuito con lazos); los pasos de Matemáticas, también (`ui/step_pages.py`). En Señales, fuera de Convolución, y en Tiempos y Aeroespacial no hay pasos que reproducir. La tabla «teoría, simulación y medida» ya se rellena sola (`application/compare_table.py`).
-5. **Accesibilidad (UI-27) e instalador (UI-28).** Las pantallas y los diálogos se recorren ya sin ratón y con nombre en cada control (`tests/test_qml_accessibility.py`); faltan los diálogos con datos dentro, un lector de pantalla de verdad y el escalado de Windows. El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado.
+5. **Accesibilidad (UI-27) e instalador (UI-28).** Las pantallas y los diálogos se recorren ya sin ratón y con nombre en cada control (`tests/test_qml_accessibility.py`); faltan los diálogos con datos dentro, un lector de pantalla de verdad y el escalado de Windows. El `.spec` ya incluye QML y letras; el instalador no se ha construido ni ejecutado. **Mirar antes de construirlo:** `_sobra()`, en `packaging/windows/academicore.spec`, quita todo lo de `PySide6/qml/`, pensado para la ventana antigua; leyéndolo, parece que dejaría la app nueva sin los módulos de QtQuick. Sin comprobar.
 6. *(Aeroespacial: AE-10, AE-11 y AE-13, hechos el 2026-12-24. Queda validar con exámenes de la asignatura, AE-14.)*
 7. **Circuitos**: foto (CI-15), exámenes (CI-13), dibujo final en fasores y Laplace, transitorios rígidos (unos 7 s). Un ejercicio generado ya abre su circuito en Resolver, y de ahí al laboratorio.
 8. **Lógica digital**: lazos con transistores de paso (DG-10); exámenes (DG-12); segmentación más larga; fugas; límites de las memorias dinámicas; modelos de práctica de la DE2, que siguen solo en la ventana antigua.
@@ -211,7 +212,7 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 | `board` | `qml_projects.py` | `projects`, `search`, `subject_overview` | `test_qml_projects.py`, `test_projects.py`, `test_subject_overview.py` |
 | `notebook` | `qml_errors.py` | `error_notebook`, `subject_overview` | `test_qml_errors.py`, `test_error_notebook.py`, `test_subject_overview.py` |
 | `report` | `qml_reports.py` | `forms`, `report_html`, `reports`, `subject_overview` | `test_qml_reports.py`, `test_reports.py`, `test_subject_overview.py` |
-| `shelf` | `qml_library.py` | `forms`, `labs_catalog`, `library`, `subject_overview` | `test_qml_library.py`, `test_library.py`, `test_subject_overview.py` |
+| `shelf` | `qml_library.py`, `qml_covers.py` (miniaturas) | `forms`, `labs_catalog`, `library`, `subject_overview` | `test_qml_library.py`, `test_qml_folder_card.py`, `test_library.py`, `test_subject_overview.py` |
 | `bench` | `qml_bench.py` | `circuit_autolayout`, `circuit_desk`, `circuit_examples`, `circuit_files`, `circuit_scene`, `circuit_sketch`, `circuit_values`, `forms` | `test_qml_bench.py`, `test_circuit_desk.py`, `test_circuit_sketch.py` |
 | `sim` | `qml_sim.py` | `circuit_examples`, `circuit_rig`, `circuit_scene`, `circuit_simulate`, `circuit_class_model` (motor: `circuits/estados_barrido.py`), `circuit_gate`, `circuit_real_opamp` (motor: `sintesis_opamp.py`, `opamp_lab.OPAMPS`), `circuit_sketch` (Monte Carlo: `circuits/dispersion_mc.py` y `wilson` de `histograma_mc.py`) | `test_qml_sim.py`, `test_circuit_simulate.py`, `test_circuit_real_opamp.py`, `test_circuit_sketch.py` |
 | `turn` | `qml_transform.py` | `circuit_autolayout`, `circuit_examples`, `circuit_rig`, `circuit_scene`, `circuit_sketch`, `circuit_transform`, `circuit_class_model` | `test_qml_transform.py`, `test_circuit_sketch.py`, `test_circuit_transform.py`, `test_circuit_class_model.py` |

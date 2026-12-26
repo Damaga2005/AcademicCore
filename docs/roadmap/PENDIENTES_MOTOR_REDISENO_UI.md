@@ -223,7 +223,7 @@ Tokens de la maqueta (de su CSS) que la base QML tiene que reproducir: fondo `#F
 | UI-25 | Informes a PDF | Decidir cómo se genera el PDF paginado del informe sin navegador (p. ej. `QPdfWriter`/`QPainter` con la maquetación hecha en el dominio) y que la vista previa QML y el PDF salgan iguales; comprobarlo con las pruebas de PDF de la maqueta (índice, números de página, cortes) | Hecho con `QPdfWriter`/`QPainter`: la vista previa y el PDF salen de las mismas páginas (`ui/report_pages.py`, UI-15; `tests/test_qml_reports.py`). No se han pasado las pruebas de PDF de la maqueta |
 | UI-26 | Pruebas | Pruebas de cada pantalla (pytest-qt / Qt Quick Test) y comparación de capturas con la maqueta (ver «Fidelidad medible») | Parcial: `tools/ui_compara.py <ruta> <ruta de la maqueta>` deja juntas las dos capturas (1440×900 y 800×900, claro) para mirarlas; no decide si son iguales. Usada con UI-7, UI-4, UI-3 (la semana), UI-14 (la lista y Circuitos), UI-15 (el informe), UI-16, UI-5 (la portada y una asignatura), UI-2, UI-6, UI-17 y UI-18 (con `--buscar`) |
 | UI-27 | Accesibilidad y teclado | Orden de foco, atajos (Ctrl+K, Esc, flechas), nombres accesibles, contraste en claro y oscuro, escalado de Windows (100 %–200 %) | Parcial: Ctrl+K, Esc, flechas, foco y nombres accesibles puestos en cada pantalla, y contraste comprobado en los colores base. `tests/test_qml_accessibility.py` recorre todas las pantallas y secciones: cada control con nombre y al alcance del tabulador. También los diálogos, abiertos sin datos. Falta probar con un lector de pantalla de verdad y el escalado de Windows |
-| UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Parcial: el `.spec` incluye los módulos de Qt Quick, los QML y la letra. No se ha construido ni ejecutado el instalador, ni medido nada |
+| UI-28 | Instalador | Incluir los módulos de Qt Quick, los ficheros QML y las fuentes en el `.spec` de PyInstaller y el instalador NSIS; medir tamaño y tiempo de arranque antes y después | Parcial: el `.spec` incluye los módulos de Qt Quick, los QML y la letra. No se ha construido ni ejecutado el instalador, ni medido nada. Antes de construirlo hay que mirar `_sobra()`: quita lo de `PySide6/qml/`, que la app nueva parece necesitar (sin comprobar) |
 
 Cómo se ha medido (2026-12-07): las 204 rutas de la maqueta, agrupadas en pantallas, frente a las 19 rutas de `src/academic_core/ui/routes.py` y los paneles que abre `ui/main_window.py`. Se ha comprobado que la pantalla existe y qué pestañas tiene; **el contenido no se ha comparado elemento a elemento**: «existe» no quiere decir «igual que la maqueta». Antes de trabajar una pantalla, compara su contenido con la maqueta y anota aquí las diferencias.
 
@@ -415,6 +415,14 @@ Lo que falta:
 - Rehacer no cambia el Dominio ni el plan.
 - Inicio avisa de los errores que tocan hoy (UI-2). La búsqueda (UI-18) encuentra cada fallo por su enunciado, tipo y concepto.
 - La exportación académica no incluye el cuaderno; la copia de seguridad sí.
+
+#### UI-5: carpetas de la Biblioteca (2026-12-26)
+
+Pedido por el usuario; se aparta de la maqueta en la portada de la Biblioteca.
+
+- **Hecho:** cada asignatura que se cursa es una carpeta (`AcFolderCard.qml`) con hasta cuatro miniaturas en abanico (`ui/qml_covers.py`): favoritos, luego apuntes, luego el resto. Se le sueltan archivos o carpetas: lo que se reconoce por el nombre se guarda al momento, lo dudoso abre la revisión y lo repetido no suma. Mantiene el color que tomó con sus primeros archivos (`state_store.folder_dyes`).
+- **Límites:** la portada ya no da el recuento por tipo, solo el total; el color no se elige a mano; de archivos de más de 20 MB, o con la primera página casi en blanco, sale una portada con el nombre; «Toda la carrera» sigue con tarjetas.
+- **Pruebas:** `tests/test_qml_folder_card.py` y `tests/test_qml_library.py`. **Sin probar:** arrastrar desde el Explorador de Windows y con PDF reales del usuario.
 
 #### UI-5: comparación con la maqueta (2026-12-22)
 
