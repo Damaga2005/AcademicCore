@@ -64,6 +64,11 @@
 - Física entiende además: la presión que hace un peso sobre varios apoyos (tema nuevo `presion_de_un_peso`), el gasto al mes de un aparato, millas náuticas, nudos y
   pulgadas, preguntas de una palabra («¿Potencia?»), señales de radio, y otras (`tests/test_physics_everyday_measures.py`, 28 casos a mano; sin exámenes oficiales).
   Un tramo con dos velocidades y dos masas que hay que sumar siguen sin leerse.
+- Matemáticas, preguntas que hacían caer al lector («las agujas del reloj a las 3», «combinaciones con repetición de 5 en grupos de 3» y otras cuatro formas): corregidas.
+  `tests/test_math_phrases_never_fall.py` inventa frases con la forma de cada una de las 524 reglas y comprueba que ninguna revienta; no prueba que la respuesta sea buena.
+- Matemáticas entiende notas medias y ponderadas, la nota que falta, velocidad media de dos tramos, repartos, recetas, mapas, sombras, «al menos un día de tres»,
+  dónde se cortan dos rectas, para qué valores se cumple una desigualdad, una razón trigonométrica a partir de otra y cuentas dichas con «más» o «entre»
+  (`math_phrases_marks_and_shares.py`, `math_phrases_cuts_and_ratios.py`, `math_phrases_proportions.py`; comprobado a mano).
 - Circuitos contados con palabras: ramas en paralelo («la primera tiene 4 Ω y 8 Ω en serie y la segunda 12 Ω»), pilas iguales en serie «la corriente total es de 4 A», «dos de ellas en paralelo
   y la tercera en serie» y «en paralelo con R2 se conecta una carga». Dos lecturas falsas corregidas: una reactancia o impedancia en ohmios se tomaba por resistencia, y la
   penúltima frase salía como las tres en paralelo.

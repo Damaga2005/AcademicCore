@@ -25,6 +25,9 @@ from academic_core.application.math_phrases_subspaces import subspaces
 from academic_core.application.math_phrases_chance_in_short import bayes_symbols, chance_in_short
 from academic_core.application.math_phrases_classic_problems import classic_problems
 from academic_core.application.math_phrases_boxes_and_timetables import boxes_and_timetables
+from academic_core.application.math_phrases_cuts_and_ratios import cuts_and_ratios
+from academic_core.application.math_phrases_marks_and_shares import marks_and_shares
+from academic_core.application.math_phrases_proportions import proportions
 from academic_core.application.math_phrases_class_problems import class_problems
 from academic_core.application.math_phrases_comparing_groups import comparing_groups
 from academic_core.application.math_phrases_daily_measures import daily_measures
@@ -472,7 +475,7 @@ def _detect_all(text: str) -> list[Guess]:
     elif pairs := two_variables(text):
         found = pairs
     elif not found:
-        found = grouped_data(text) or draws_and_tests(text) or savings_and_loans(text) or told_first(text) or two_prices(text) or daily_measures(text) or class_problems(text) or boxes_and_timetables(text)
+        found = grouped_data(text) or draws_and_tests(text) or savings_and_loans(text) or told_first(text) or two_prices(text) or daily_measures(text) or class_problems(text) or boxes_and_timetables(text) or marks_and_shares(text) or cuts_and_ratios(text) or proportions(text)
     if found and _PART.match(found[0].why):
         return found
     each = [(p.label, detect(p.text)) for p in parts(text)]      # cada apartado aparte: que uno no se entienda no esconde los demás

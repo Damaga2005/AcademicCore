@@ -157,10 +157,12 @@ def _dice(g: dict) -> list[Guess]:
 
 def _taken(g: dict) -> list[Guess]:
     kind = plain(g["w"]) + ("_rep" if g.get("rep") else "")
-    return [Guess("probabilidad", {"calculo": "combinatoria", "tipo": kind, "n": int(g["n"]), "k": int(g["k"])}, "Un recuento: " + plain(g["w"]) + (" con repetición" if g.get("rep") else ""))]
+    return [Guess("probabilidad", {"calculo": "combinatoria", "tipo": kind, "n": int(g["n"]), "k": int(g.get("k") or g["k2"])}, "Un recuento: " + plain(g["w"]) + (" con repetición" if g.get("rep") else ""))]
 
 
 def _interest(g: dict) -> list[Guess]:
+    if "/" in g["r"]:                                       # «al 4/57 %» no es un tipo de interés
+        return []
     r = str(Decimal(g["r"].replace(",", ".")) / 100)
     mode = "simple" if g["w"].lower() == "simple" else "compuesto"
     return [Guess("finanzas", {"calculo": "interes", "C0": _value(g["c"]), "r": r, "t": _value(g["t"]), "modo": mode}, f"Interés {mode}, anual")]
@@ -423,7 +425,7 @@ RULES = tuple((p.replace("N)", f"{_N})"), b) for p, b in (
     (r"volumen de (?:la |una )?esfera\s+de radio\s+(?P<a>[^ ]+)", _made("4/3*pi*({a})^3", "El volumen de una esfera, 4/3·π·r³")),
     (r"(?:area|superficie) de (?:la |una )?esfera\s+de radio\s+(?P<a>[^ ]+)", _made("4*pi*({a})^2", "La superficie de una esfera, 4π·r²")),
     (r"(?:probabilidad de )?(?:sacar |obtener |que salga |que sumen )?(?:una )?(?:suma |sumar )?(?:de )?(?P<s>\d+)\s+(?:al lanzar|con|al tirar|lanzando|tirando)\s+(?P<n>\w+)\s+dados?", _dice),
-    (r"(?P<w>combinaciones|variaciones)\s+(?P<rep>con repeticion\s+)?de\s+(?P<n>\d+)\s+(?:elementos\s+)?(?:tomad[oa]s\s+)?(?:de\s+(?P<k>\d+)\s+en\s+\d+|en grupos de\s+\d+)", _taken),
+    (r"(?P<w>combinaciones|variaciones)\s+(?P<rep>con repeticion\s+)?de\s+(?P<n>\d+)\s+(?:elementos\s+)?(?:tomad[oa]s\s+)?(?:de\s+(?P<k>\d+)\s+en\s+\d+|en grupos de\s+(?P<k2>\d+))", _taken),
     (r"interes\s+(?P<w>compuesto|simple)\s+(?:de |para |con )?(?P<c>N)\s*(?:€|euros)?\s+al\s+(?P<r>N)\s*(?:%|por ciento)\s*(?:anual\s+)?(?:durante|en|a)\s+(?P<t>N)\s+a[nñ]os?", _interest),
     (r"(?P<a>\d+/\d+)\s+(?:de|del)\s+(?P<b>N)", _made("({a})*({b})", "La fracción de una cantidad")),
     (r"(?:un angulo de |cuantos radianes son )(?P<f>\(\d+(?:\.\d+)?\*pi/180\))(?:[.,;]? ¿?(?:cuantos radianes (?:son|es|mide)|a radianes|en radianes))?", _made("{f}", "Grados en radianes")),      # «30°» ya viene pasado

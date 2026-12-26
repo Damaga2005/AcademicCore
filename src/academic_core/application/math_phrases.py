@@ -473,6 +473,8 @@ def _base(g: dict) -> list[Guess]:
         return []
     if start is None:
         start = 10 if re.fullmatch(r"-?\d+", n) else 16
+    if start == 10 and not re.fullmatch(r"-?\d+", n):       # «b2 decimal»: en base 10 no hay letras
+        return []
     return [Guess("modular", {"calculo": "base", "n": int(n) if start == 10 else n.upper(), "desde": start, "base": end}, "Un cambio de base")]
 
 

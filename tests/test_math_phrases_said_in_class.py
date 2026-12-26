@@ -17,6 +17,7 @@ from academic_core.application.math_detect import detect
     ("¿Qué números son divisores de 36?", "1, 2, 3, 4, 6, 9, 12, 18, 36"),
     ("Expresa 75° en radianes", "5/12·π"),
     ("¿Cuál es la probabilidad de sacar dos ases seguidos de una baraja española?", "1/130"),    # 4/40 · 3/39
+    ("¿Cuál es la probabilidad de sacar dos ases seguidos de una baraja española con reemplazamiento?", "1/100"),    # 4/40 · 4/40
     ("¿Cuál es la probabilidad de sacar tres copas de una baraja española?", "3/247"),           # 10·9·8 / (40·39·38)
     ("Un mapa está a escala 1:50000. ¿Cuánto son 4 cm?", "2"),                                   # km
     ("En un mapa a escala 1:200000, ¿qué distancia real representan 3,5 cm?", "7"),
@@ -74,7 +75,6 @@ def test_para_que_valores_hay_infinitas_soluciones():
     "Un tren sale a las 23:15 y llega a las 13:05. ¿Cuánto tarda?",      # no se sabe si es al día siguiente
     "Término 20 de la sucesión 3, 7, 12, ...",                           # no es una progresión
     "El 40 % de los alumnos estudia inglés y el 20 % de los que estudian inglés estudia francés. ¿Qué porcentaje estudia los dos?",      # el 20 % no es del total
-    "¿Cuál es la probabilidad de sacar dos ases seguidos de una baraja española con reemplazamiento?",       # es otra cuenta
     "¿Cuántos litros caben en una piscina de 10 m por 5 m?",                                                 # falta la profundidad
     "un padre tiene 40 años y su hijo 10. ¿Dentro de cuántos años la edad del abuelo será el doble de la del hijo?",      # del abuelo no se dice nada
 ])

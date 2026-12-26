@@ -65,6 +65,8 @@ def _consecutive(g: dict) -> list[Guess]:
 
 
 def _ages(g: dict) -> list[Guess]:
+    if "q1" not in g or "q2" not in g:                      # no dice la edad de quién
+        return []
     old, young, k = _num(g["a"]), _num(g["b"]), _TIMES.get(g.get("k") or "") or _num(g["times"])
     same = lambda w: re.sub(r"^(?:el|la|su|mi|un|una) ", "", plain(w)).strip()  # noqa: E731
     who = [same(g[w]) for w in ("w1", "w2", "q1", "q2")]

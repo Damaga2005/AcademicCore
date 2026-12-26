@@ -431,6 +431,7 @@ _SUITS = {"oros": 10, "copas": 10, "espadas": 10, "bastos": 10, "corazones": 13,
 def _cards(t: str) -> list[Guess]:
     """«Al sacar dos cartas, que las dos sean oros»: todas iguales; sin devolver, salvo que se diga."""
     t = re.sub(r"\b([234]) (?=cartas|naipes)", lambda m: {"2": "dos", "3": "tres", "4": "cuatro"}[m[1]] + " ", t)
+    t = re.sub(rf"\b(sacar|saco|sacamos|extraer) (dos|tres|cuatro) ({'|'.join(_SUITS)}|ases|reyes|figuras|rojas|negras)(?: seguid[oa]s)?\b", r"\1 \2 cartas y que sean \3", t)
     m = re.search(r"\b(?:sacar|extraer|sacan|extraen|saco|sacamos|coger|cogen|robar|elegir) (dos|tres|cuatro) (?:cartas|naipes)\b", t)
     if not m or not re.search(r"\bbaraja\b", t):
         return []

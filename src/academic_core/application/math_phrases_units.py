@@ -104,7 +104,7 @@ def _scale(g: dict) -> list[Guess]:
 
 
 def _clock(g: dict) -> list[Guess]:
-    h, m = int(g["h"]), int(g["m"] or 0)
+    h, m = int(g["h"]), int(g.get("m") or 0)
     if h > 23 or m > 59:
         return []
     a = Fraction(30 * (h % 12)) - Fraction(11 * m, 2)

@@ -43,7 +43,10 @@ def _progression(g: dict) -> list[Guess]:
     if not terms and (m := re.search(rf"(?<![=\w])({_N}(?:\s*,\s*{_N}){{2,}})", data)):      # «la progresión 2, 5, 8, …»: se comprueba que lo sea
         from fractions import Fraction
 
-        v = [Fraction(x.replace(",", ".")) for x in re.findall(_N, re.sub(r"\s*,\s*", " ", m[1]))]
+        listed = re.findall(_N, re.sub(r"\s*,\s*", " ", m[1]))
+        if any("/" in x and re.search(r"[.,]|/0+$", x) for x in listed):      # «37.6/7» no es una fracción
+            return []
+        v = [Fraction(x.replace(",", ".")) for x in listed]
         steps = {b - a for a, b in zip(v, v[1:], strict=False)} if kind == "aritmetica" else {b / a for a, b in zip(v, v[1:], strict=False)} if all(v) else set()
         if len(steps) != 1:
             return []

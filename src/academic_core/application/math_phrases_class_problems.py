@@ -57,7 +57,7 @@ def _mixed(t: str) -> list[Guess]:
 
 def _last_digit(t: str) -> list[Guess]:
     """«¿En qué cifra acaba 7^2023?», «resto de 2^100 entre 7»."""
-    m = re.fullmatch(r"(?:(?:en que (?:cifra|numero) (?:acaba|termina)|(?:halla |calcula |cual es )?la (?:ultima cifra|cifra de las unidades) de) |(?P<r>(?:(?:halla |calcula |cual es )?el )?resto (?:de|al) (?:dividir )?))(?P<b>\d+) ?(?:\^|elevado a) ?\(?(?P<e>\d+)\)?(?: (?:entre|dividido (?:entre|por)|por) (?P<k>\d+))?", t)
+    m = re.fullmatch(r"(?:(?:en que (?:cifra|numero) (?:acaba|termina)|(?:halla |calcula |cual es )?(?:la (?:ultima cifra|cifra de las unidades)|el (?:ultimo digito|digito de las unidades)) de) |(?P<r>(?:(?:halla |calcula |cual es )?el )?resto (?:de|al) (?:dividir )?))(?P<b>\d+) ?(?:\^|elevado a) ?\(?(?P<e>\d+)\)?(?: (?:entre|dividido (?:entre|por)|por) (?P<k>\d+))?", t)
     if not m or bool(m["r"]) != bool(m["k"]):
         return []
     from academic_core.application.math_phrases_numbers import power_remainder

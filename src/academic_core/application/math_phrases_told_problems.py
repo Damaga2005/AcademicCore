@@ -61,9 +61,10 @@ def _interpolated(g: dict) -> list[Guess]:
 
 
 def _vertex(g: dict) -> list[Guess]:
-    (h, k), (p, q) = (vector(v) for v in re.findall(VEC, g["ps"]))
-    if h == p:
+    a, b = (vector(v) for v in re.findall(VEC, g["ps"]))
+    if len(a) != 2 or len(b) != 2 or a[0] == b[0]:
         return []
+    (h, k), (p, q) = a, b
     return [Guess("simplificar", f"(({q}) - ({k}))/(({p}) - ({h}))^2*(x - ({h}))^2 + ({k})", "La parábola de eje vertical: y = a·(x − h)² + k, con el vértice en (h, k)")]
 
 
