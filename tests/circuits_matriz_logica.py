@@ -126,7 +126,6 @@ def _pruebas_de(modulo: str, nombre: str) -> list:
             if nombre in t and ultimo in t and pn.search(t) and pm.search(t)]
 
 
-
 def _contiene_llamada(texto: str, nombre: str) -> bool:
     """Detecta una llamada AST por nombre; no confunde comentarios ni cadenas."""
     try:
@@ -198,87 +197,69 @@ def _dotted(nodo) -> str:
     return ""
 
 
-@lru_cache(maxsize=8192)
-def _evidencia_en_test(texto: str, modulo: str, nombre: str) -> list[dict]:
-    """Busca invocaciones importadas del módulo y aserciones en la misma función test."""
+@lru_cache(maxsize=None)
+def _resumen_ast(texto: str) -> tuple[tuple, tuple]:
+    """(importaciones, funciones de test) de un fichero, con un solo análisis AST.
+
+    Importaciones: ``(módulo, nombre | None, alias)``. Funciones: ``(nombre, llamadas,
+    tiene_aserción)``, con cada llamada como ``(objetivo, literales de metodo=)``.
+    """
     try:
         arbol = ast.parse(texto)
     except SyntaxError:
-        return []
-    padre, ultimo = modulo.rpartition(".")[0], modulo.rpartition(".")[2]
-    importaciones_directas: set[str] = set()
-    alias_modulo: set[str] = set()
-    alias_solver: set[str] = set()
-    resolver_directo: set[str] = set()
-    metodo_importado = False
+        return (), ()
+    importaciones, funciones = [], []
     for nodo in ast.walk(arbol):
         if isinstance(nodo, ast.ImportFrom) and nodo.module:
-            if nodo.module == modulo:
-                for alias in nodo.names:
-                    if alias.name == nombre:
-                        importaciones_directas.add(alias.asname or alias.name)
-            if nodo.module == padre:
-                for alias in nodo.names:
-                    if alias.name == ultimo:
-                        alias_modulo.add(alias.asname or alias.name)
-                    if alias.name in {nombre, ultimo}:
-                        metodo_importado = True
-                    if alias.name == "solver":
-                        alias_solver.add(alias.asname or alias.name)
-            if nodo.module == f"{padre}.solver":
-                for alias in nodo.names:
-                    if alias.name == "resolver_dc":
-                        resolver_directo.add(alias.asname or alias.name)
+            importaciones += [(nodo.module, a.name, a.asname or a.name) for a in nodo.names]
         elif isinstance(nodo, ast.Import):
-            for alias in nodo.names:
-                if alias.name == modulo:
-                    alias_modulo.add(alias.asname or alias.name)
-                if alias.name == f"{padre}.solver":
-                    alias_solver.add(alias.asname or alias.name)
-    # CI-1 reexporta sus métodos en el paquete circuits y los despacha por literal.
-    metodo = nombre in _METODOS_DC and metodo_importado
-    esperado = _METODOS_DC.get(nombre)
+            importaciones += [(a.name, None, a.asname or a.name) for a in nodo.names]
+        elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)) and nodo.name.startswith("test_"):
+            llamadas, asercion = [], False
+            for n in ast.walk(nodo):
+                if isinstance(n, ast.Assert):
+                    asercion = True
+                elif isinstance(n, ast.Call):
+                    objetivo = _dotted(n.func)
+                    asercion = asercion or objetivo.endswith(".raises")
+                    llamadas.append((objetivo, tuple(
+                        kw.value.value for kw in n.keywords
+                        if kw.arg == "metodo" and isinstance(kw.value, ast.Constant))))
+            funciones.append((nodo.name, tuple(llamadas), asercion))
+    return tuple(importaciones), tuple(funciones)
+
+
+def _evidencia_en_test(texto: str, modulo: str, nombre: str) -> list[dict]:
+    """Busca invocaciones importadas del módulo y aserciones en la misma función test."""
+    padre, _, ultimo = modulo.rpartition(".")
+    # CI-1 reexporta sus métodos en el paquete circuits y los despacha por literal;
+    # el símbolo enlazado es ``metodo_x:ejecuta``, así que manda el nombre del módulo.
+    esperado = _METODOS_DC.get(ultimo)
+    if ultimo not in texto or (nombre not in texto and esperado is None):
+        return []  # sin mención no puede haber invocación: evita analizar el fichero
+    importaciones, funciones = _resumen_ast(texto)
+    directas = {f"{modulo}.{nombre}"}
+    solver = {f"{padre}.solver.resolver_dc"}
+    metodo_importado = False
+    for origen, importado, alias in importaciones:
+        if (origen, importado) == (modulo, nombre):
+            directas.add(alias)
+        if (origen, importado) in {(padre, ultimo), (modulo, None)}:
+            directas.add(f"{alias}.{nombre}")
+        if (origen, importado) == (padre, ultimo):
+            metodo_importado = True
+        if (origen, importado) in {(padre, "solver"), (f"{padre}.solver", None)}:
+            solver.add(f"{alias}.resolver_dc")
+        if (origen, importado) == (f"{padre}.solver", "resolver_dc"):
+            solver.add(alias)
     resultados = []
-    for funcion in ast.walk(arbol):
-        if not isinstance(funcion, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        if not funcion.name.startswith("test_"):
-            continue
-        llamadas = []
-        for nodo in ast.walk(funcion):
-            if not isinstance(nodo, ast.Call):
-                continue
-            objetivo = _dotted(nodo.func)
-            directa = (
-                (isinstance(nodo.func, ast.Name) and nodo.func.id in importaciones_directas)
-                or any(objetivo == f"{alias}.{nombre}" for alias in alias_modulo)
-                or objetivo == f"{modulo}.{nombre}"
-            )
-            resolver_llamada = (
-                isinstance(nodo.func, ast.Name) and nodo.func.id in resolver_directo
-            ) or (
-                isinstance(nodo.func, ast.Attribute)
-                and nodo.func.attr == "resolver_dc"
-                and _dotted(nodo.func.value) in alias_solver
-            ) or objetivo == f"{padre}.solver.resolver_dc"
-            dispatch = metodo and resolver_llamada and any(
-                kw.arg == "metodo" and isinstance(kw.value, ast.Constant)
-                and kw.value.value == esperado for kw in nodo.keywords
-            )
-            if directa or dispatch:
-                llamadas.append("dispatch" if dispatch else "directa")
-        if llamadas:
-            asercion = any(
-                isinstance(n, ast.Assert)
-                or (isinstance(n, ast.Call) and (
-                    _dotted(n.func) == "pytest.raises"
-                    or _dotted(n.func).endswith(".raises")
-                ))
-                for n in ast.walk(funcion)
-            )
+    for test, llamadas, asercion in funciones:
+        despacho = esperado is not None and metodo_importado and any(
+            objetivo in solver and esperado in metodos for objetivo, metodos in llamadas)
+        if despacho or any(objetivo in directas for objetivo, _ in llamadas):
             resultados.append({
-                "test": funcion.name,
-                "invocacion": "dispatch" if "dispatch" in llamadas else "directa",
+                "test": test,
+                "invocacion": "dispatch" if despacho else "directa",
                 "asercion_en_funcion": asercion,
             })
     return resultados
@@ -288,8 +269,9 @@ def evidencia_invocacion(prefijo: str, modulo: str, nombre: str) -> list[dict]:
     """Evidencia AST auxiliar por símbolo; no certifica corrección del oráculo."""
     nombre_mod = _nombre_modulo(prefijo, modulo)
     evidencias = []
-    for fichero, texto in _tests().items():
-        for hallazgo in _evidencia_en_test(texto, nombre_mod, nombre):
+    # quien invoca también menciona: basta mirar los ficheros ya enlazados
+    for fichero in pruebas_de(prefijo, modulo, nombre):
+        for hallazgo in _evidencia_en_test(_tests()[fichero], nombre_mod, nombre):
             evidencias.append({"fichero": fichero, **hallazgo})
     return evidencias
 
@@ -298,7 +280,7 @@ def pruebas_que_invocan(nombre: str) -> list:
     """Compatibilidad auxiliar de nombre; no se usa como estado de matriz."""
     return [
         fichero for fichero, texto in _tests().items()
-        if _contiene_llamada(texto, nombre) or _despacha_metodo(texto, nombre)
+        if nombre in texto and (_contiene_llamada(texto, nombre) or _despacha_metodo(texto, nombre))
     ]
 
 

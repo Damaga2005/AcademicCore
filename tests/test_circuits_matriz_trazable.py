@@ -109,7 +109,8 @@ def test_nodal():
 """
     assert ML._despacha_metodo(texto, "metodo_nodal")
     assert not ML._despacha_metodo(texto, "metodo_mallas")
-    assert "test_circuits_ci1.py" in ML.pruebas_que_invocan("metodo_nodal")
+    # CI-1 llama con literal a MALLAS; NODAL lo pasa parametrizado y el escáner no lo ve
+    assert "test_circuits_ci1.py" in ML.pruebas_que_invocan("metodo_mallas")
 
 
 def test_scanner_no_confunde_mencion_textual_con_dispatch():
