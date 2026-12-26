@@ -35,6 +35,8 @@ class FourierBridge(_Saved):
         self._texts = {"signal": text, "period": period, "unit": unit, "terms": "10", "filter": "none", "low": "", "high": ""}
         self._view = "size"
         self._found = S.Study()
+        self._synth_text = "0: 0,5; 1: 0,6366∠-90°; 3: 0,2122∠-90°; 5: 0,1273∠-90°"
+        self._synth = S.synthesize_series(self._synth_text, period, unit)
         super().__init__(nav, parent)
 
     def _load(self, d: dict) -> None:
@@ -96,6 +98,26 @@ class FourierBridge(_Saved):
     def copyCode(self) -> None:  # noqa: N802
         if self._found.code:
             QGuiApplication.clipboard().setText(self._found.code)
+
+    @Slot(str)
+    def synthesize(self, text: str) -> None:
+        self._synth_text = text.strip()
+        self._synth = S.synthesize_series(self._synth_text, self._texts["period"] or "1", self._texts["unit"])
+        self.changed.emit()
+        self.figured.emit()
+
+    @Property("QVariant", notify=changed)
+    def synth(self) -> dict:
+        return {**self._synth, "text": self._synth_text}
+
+    @Property("QVariant", notify=figured)
+    def synthPlot(self):  # noqa: N802
+        if not self._synth.get("ready") or not self._synth.get("x"):
+            return None
+        xs, ys = self._synth["x"], self._synth["y"]
+        lo, hi = limites_redondos([_dec(min(*ys, 0.0)), _dec(max(*ys, 0.0))])
+        curve = Curva("x(t) sintetizada", tuple((_dec(a), _dec(b)) for a, b in zip(xs, ys, strict=True)), estilo="continua", color="series0")
+        return Ejes(f"t ({self._synth['unit']})", "x(t)", x_min=_dec(min(xs)), x_max=_dec(max(xs)), y_min=lo, y_max=hi), (curve,), ()
 
     @Property("QVariant", notify=changed)
     def view(self) -> dict:

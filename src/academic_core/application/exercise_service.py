@@ -72,3 +72,37 @@ class ExerciseService:
         return ExerciseResult(key=key, equation=entry["source"],
                               inputs=tuple(sorted(inputs.items())),
                               text=result.short(), digest=result.digest)
+
+    # -- Integración SignalsLab (generación y corrección deterministas) -----------------------
+    def signals_families(self) -> tuple[tuple[str, str], ...]:
+        from academic_core.domain.signals.exercise_generator import EXERCISE_FAMILIES
+        return EXERCISE_FAMILIES
+
+    def generate_signals_exercise(self, family: str, seed: int = 20260930, level: int = 1):
+        from academic_core.domain.signals.errors import SignalsError
+        from academic_core.domain.signals.exercise_generator import generate_exercise
+        cid = new_correlation_id()
+        try:
+            ex = generate_exercise(family, seed=seed, level=level)
+        except SignalsError as exc:
+            log_event(logger, logging.WARNING, "AC-VAL-002", "application.exercise",
+                      "generate_signals_exercise", f"invalid signals family {family} [cid={cid}]")
+            raise ValidationError(exc.message) from exc
+        log_event(logger, logging.INFO, "AC-OK-002", "application.exercise",
+                  "generate_signals_exercise", f"generated {ex.exercise_id} [cid={cid}]")
+        return ex
+
+    def grade_signals_exercise(self, exercise, student_answer):
+        from academic_core.domain.signals.errors import SignalsError
+        from academic_core.domain.signals.exercise_corrector import grade_exercise
+        cid = new_correlation_id()
+        try:
+            report = grade_exercise(exercise, student_answer)
+        except SignalsError as exc:
+            log_event(logger, logging.WARNING, "AC-VAL-003", "application.exercise",
+                      "grade_signals_exercise", f"invalid signals answer [cid={cid}]")
+            raise ValidationError(exc.message) from exc
+        log_event(logger, logging.INFO, "AC-OK-003", "application.exercise",
+                  "grade_signals_exercise",
+                  f"graded {report.exercise_id} passed={report.passed} [cid={cid}]")
+        return report

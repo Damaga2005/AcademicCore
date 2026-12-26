@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // UI-10, «Señales y Fourier»: una señal escrita, o la base de una periódica, y su espectro.
 import QtQuick
+import QtQuick.Layouts
 
 PageFlick {
     id: root
@@ -18,5 +19,22 @@ PageFlick {
     WaveInput { width: root.room }
     WaveSpectrum { visible: fou.view.ready; width: root.room }
     WavePower { visible: fou.view.ready; width: root.room }
+    FoldCard {
+        id: synthCard
+        objectName: "fourierSynthCard"
+        width: root.room
+        title: "Síntesis de Fourier desde coeficientes"
+        AcText { width: synthCard.inside; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: "Escribe pares k: valor (real, a+bj o M∠φ°) para reconstruir x(t) y comprobar Parseval." }
+        RowLayout {
+            width: synthCard.inside
+            spacing: 8
+            CommitField { id: synthField; objectName: "fourierSynthInput"; Layout.fillWidth: true; name: "Coeficientes c_k"; value: fou.synth.text ?? ""; placeholderText: "0: 0,5; 1: 0,6366∠-90°; 3: 0,2122∠-90°"; onCommitted: text => fou.synthesize(text) }
+            AcButton { objectName: "fourierSynthRun"; small: true; kind: "primary"; text: "Sintetizar"; onClicked: fou.synthesize(synthField.text) }
+        }
+        WarnNote { visible: (fou.synth.error ?? "") !== ""; width: synthCard.inside; text: fou.synth.error ?? "" }
+        SimKpis { visible: fou.synth.ready ?? false; width: synthCard.inside; rows: fou.synth.kpi ?? [] }
+        AcPlot { visible: fou.synth.ready ?? false; width: synthCard.inside; height: 240; figure: fou.synthPlot }
+        AcText { visible: (fou.synth.ready ?? false) && (fou.synth.check?.text ?? "") !== ""; width: synthCard.inside; wrapMode: Text.WordWrap; font.pixelSize: 12; color: (fou.synth.check?.ok ?? false) ? Theme.success_ink : Theme.warning_ink; text: ((fou.synth.check?.ok ?? false) ? "✓ " : "⚠ ") + (fou.synth.check?.text ?? "") + " · " + (fou.synth.check?.note ?? "") }
+    }
     MoreTools { width: root.room; area: "engineering/fourier" }
 }

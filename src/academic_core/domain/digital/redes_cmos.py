@@ -323,7 +323,13 @@ class Oscilacion:
 
 
 def _dentro_de_lazo(c: Circuito) -> list[str]:
-    lee = {e.salida: {g for r in (e.nmos, e.pmos) for _k, g in hojas(r)} & set(c.nodos) for e in c.elementos if isinstance(e, Etapa)}
+    nodos = set(c.nodos)
+    lee: dict[str, set[str]] = {}
+    for e in c.elementos:
+        if isinstance(e, Etapa):
+            lee[e.salida] = {g for r in (e.nmos, e.pmos) for _k, g in hojas(r)} & nodos
+        else:
+            lee[e.salida] = {e.entrada, e.puerta} & nodos
 
     def llega(desde: str, a: str) -> bool:
         vistos, faltan = set(), [desde]
@@ -339,13 +345,24 @@ def _dentro_de_lazo(c: Circuito) -> list[str]:
     return [n for n in c.nodos if llega(n, n)]
 
 
+def _resistencia_paso(e: Paso, d: Datos) -> Fraction:
+    if e.tipo == "n":
+        return resistencia(e, d, "n")
+    if e.tipo == "p":
+        return resistencia(e, d, "p")
+    rn, rp = resistencia(e, d, "n"), resistencia(e, d, "p")
+    return rn * rp / (rn + rp)
+
+
 def oscila(c: Circuito, d: Datos, entradas: dict[str, int]) -> Oscilacion | None:
     """Con las entradas quietas, el circuito cambia solo una y otra vez: su periodo, con los mismos ``R·C`` que ``retardo``.
 
-    ``None`` si se queda quieto o si no se puede asegurar: hay transistores de paso, un nodo en cortocircuito o sin capacidad, o no se repite.
+    Incluye lazos con transistores de paso y puertas de transmisión (DG-10).
+    Devuelve ``None`` si se queda quieto, si un paso abre el lazo (flotante) o degrada el nivel,
+    si hay un nodo en cortocircuito o sin capacidad, o si no se repite.
     Se arranca con un único cambio dando vueltas, que es el modo que se mantiene en un anillo."""
     lazo = _dentro_de_lazo(c)
-    if not lazo or any(isinstance(e, Paso) for e in c.elementos):
+    if not lazo:
         return None
     v: dict = {**dict.fromkeys(c.nodos, "X"), **entradas}
     for semilla in lazo:                                    # se fija un nodo y el resto se deduce; si con eso no basta, otro
@@ -356,7 +373,10 @@ def oscila(c: Circuito, d: Datos, entradas: dict[str, int]) -> Oscilacion | None
         fijos = {n for n in c.nodos if v[n] in (0, 1)}
         for _ in c.nodos:
             for e in c.elementos:
-                if e.salida not in fijos and v[e.salida] == "X" and (y := _etapa(e, v, v)[0]) in (0, 1):
+                if e.salida in fijos or v[e.salida] != "X":
+                    continue
+                y, como = _etapa(e, v, v) if isinstance(e, Etapa) else _paso(e, v, v)
+                if como == "ok" and y in (0, 1):
                     v[e.salida] = y
     if any(v[n] not in (0, 1) for n in c.nodos):
         return None
@@ -365,16 +385,31 @@ def oscila(c: Circuito, d: Datos, entradas: dict[str, int]) -> Oscilacion | None
     for _ in range(64 * len(c.nodos)):
         for e in c.elementos:
             x = e.salida
-            y, como = _etapa(e, v, v)
-            if como not in ("ok", "flotante"):
-                return None
-            if y == v[x]:
-                espera.pop(x, None)
-            elif x not in espera:
-                r = cuadros(e.pmos if y else e.nmos, v, "p" if y else "n") * resistencia(e, d, "p" if y else "n")
-                if not (r and cs[x]):
+            if isinstance(e, Etapa):
+                y, como = _etapa(e, v, v)
+                if como not in ("ok", "flotante"):
                     return None
-                espera[x] = (ahora + r * cs[x], y, r * cs[x])
+                if y == v[x]:
+                    espera.pop(x, None)
+                elif x not in espera:
+                    r = cuadros(e.pmos if y else e.nmos, v, "p" if y else "n") * resistencia(e, d, "p" if y else "n")
+                    if not (r and cs[x]):
+                        return None
+                    espera[x] = (ahora + r * cs[x], y, r * cs[x])
+            else:
+                y, como = _paso(e, v, v)
+                if como == "flotante":
+                    espera.pop(x, None)
+                    continue
+                if como != "ok" or y not in (0, 1):
+                    return None
+                if y == v[x]:
+                    espera.pop(x, None)
+                elif x not in espera:
+                    r = _resistencia_paso(e, d)
+                    if not (r and cs[x]):
+                        return None
+                    espera[x] = (ahora + r * cs[x], y, r * cs[x])
         if not espera:
             return None
         clave = (tuple(v[n] for n in c.nodos), tuple(sorted((n, t - ahora, y) for n, (t, y, _r) in espera.items())))

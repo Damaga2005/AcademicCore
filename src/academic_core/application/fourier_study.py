@@ -884,4 +884,79 @@ def study(text: str, period: str = "", unit: str = "s", K: int = 10, kind: str =
     return out
 
 
-__all__ = ["EXAMPLES", "FILTERS", "Formula", "Study", "UNITS", "VIEWS", "exact", "formula", "study"]
+def _parse_complex_coeff(raw: str) -> complex:
+    s = raw.strip().replace(",", ".").replace("−", "-").replace(" ", "")
+    if not s:
+        raise P.fail("Falta el valor de un coeficiente.")
+    if "∠" in s:
+        mag_s, ang_s = s.split("∠", 1)
+        deg = ang_s.endswith("°")
+        ang_v = float(ang_s.rstrip("°"))
+        rad = math.radians(ang_v) if deg else ang_v
+        return cmath.rect(float(mag_s), rad)
+    s = s.replace("i", "j")
+    return complex(s)
+
+
+def synthesize_series(coeffs_text: str, period: str, unit: str = "ms", samples: int = 400) -> dict:
+    """Sintetiza x(t) = Σ c_k · e^{j 2π k t / T} desde pares ``k: valor`` (con simetría hermítica si solo se dan k ≥ 0)."""
+    if unit not in UNITS:
+        return {"ready": False, "error": "No conozco esa unidad de tiempo."}
+    try:
+        T = float(_number(period, "El periodo")) if period.strip() else 1.0
+        if not (1e-9 <= T <= 1e9):
+            return {"ready": False, "error": "El periodo se sale de rango."}
+    except SignalsError as exc:
+        return {"ready": False, "error": exc.message}
+    coeffs: dict[int, complex] = {}
+    for item in [p.strip() for p in coeffs_text.replace("\n", ";").split(";") if p.strip()]:
+        if ":" not in item:
+            return {"ready": False, "error": f"Escribe cada armónico como «k: valor» (por ejemplo, 0: 0,5; 1: 0,636∠-90°). Falló «{item}»."}
+        k_s, v_s = item.split(":", 1)
+        try:
+            k = int(k_s.strip())
+            if abs(k) > MOST_TERMS:
+                return {"ready": False, "error": f"El armónico k = {k} supera el límite (±{MOST_TERMS})."}
+            val = _parse_complex_coeff(v_s)
+            if not (math.isfinite(val.real) and math.isfinite(val.imag)):
+                return {"ready": False, "error": f"Coeficiente no finito en k = {k}."}
+            coeffs[k] = val
+        except (ValueError, SignalsError):
+            return {"ready": False, "error": f"No entiendo el coeficiente «{item}»."}
+    if not coeffs:
+        return {"ready": False, "error": "Escribe al menos un coeficiente (por ejemplo, 0: 0,5; 1: 0,636∠-90°)."}
+    # Si el usuario solo introdujo k >= 0, aplicamos simetría hermítica c_{-k} = c_k* para señal real
+    if all(k >= 0 for k in coeffs):
+        for k, v in list(coeffs.items()):
+            if k > 0:
+                coeffs[-k] = v.conjugate()
+    n = max(64, min(1000, int(samples)))
+    xs = [-T + 2.0 * T * i / (n - 1) for i in range(n)]
+    ys = []
+    max_imag = 0.0
+    for t in xs:
+        z = sum(v * cmath.exp(1j * TAU * k * t / T) for k, v in coeffs.items())
+        ys.append(z.real)
+        max_imag = max(max_imag, abs(z.imag))
+    p_parseval = sum(abs(v) ** 2 for v in coeffs.values())
+    # Integración numérica independiente sobre un periodo [0, T)
+    m = 512
+    p_time = sum(abs(sum(v * cmath.exp(1j * TAU * k * (i / m)) for k, v in coeffs.items())) ** 2 for i in range(m)) / m
+    dc = coeffs.get(0, 0j).real
+    rms = math.sqrt(max(0.0, p_parseval))
+    pk = max(ys) - min(ys)
+    parseval_ok = abs(p_parseval - p_time) <= max(1e-6, 1e-3 * max(p_parseval, 1.0))
+    return {
+        "ready": True, "error": "", "x": xs, "y": ys, "unit": unit, "count": len(coeffs),
+        "kpi": [
+            {"name": "Valor medio (c₀)", "value": num(round(dc, 4)), "note": "componente continua"},
+            {"name": "Potencia (Parseval)", "value": num(round(p_parseval, 4)), "note": f"RMS = {num(round(rms, 4))}"},
+            {"name": "Pico a pico", "value": num(round(pk, 4)), "note": f"{len(coeffs)} coeficientes"},
+        ],
+        "check": {"ok": parseval_ok, "text": "Parseval: Σ|c_k|² coincide con la potencia en el tiempo",
+                  "note": f"Σ|c_k|² = {num(round(p_parseval, 5))} frente a (1/T)∫|x|²dt = {num(round(p_time, 5))}"},
+        "note": "Parte imaginaria residual despreciable (señal real)." if max_imag < 1e-6 else f"Aviso: los coeficientes no son hermíticos (Im máx = {num(round(max_imag, 4))}); se dibuja Re{{x(t)}}.",
+    }
+
+
+__all__ = ["EXAMPLES", "FILTERS", "Formula", "Study", "UNITS", "VIEWS", "exact", "formula", "study", "synthesize_series"]
