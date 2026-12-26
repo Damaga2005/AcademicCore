@@ -36,3 +36,9 @@ def test_other_sequences(text, said):
 def test_a_function_of_x_says_nothing_about_samples():
     assert not any("muestra" in v for v in _rows("¿Es periódica sen(2x)?").values())
     assert detect("¿Es periódica la señal?") == []
+
+
+@pytest.mark.parametrize("a", [Fraction(1, 2), Fraction(2, 3), Fraction(-1, 3)])
+def test_the_energy_of_a_decaying_sequence(a):
+    g = detect(f"Energía de la señal x[n] = ({a})^n u[n]")[0]
+    assert solve(g.op, g.entry).rows[0]["text"] == str(1 / (1 - a * a))

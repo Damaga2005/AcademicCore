@@ -1,6 +1,6 @@
 # Laboratorio Aeroespacial y de Telecomunicación Espacial — Especificación de diseño
 
-> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-23), punto UI-13:** órbitas, maniobras, cobertura y balance de enlace. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); el estado general, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). Que haya pantalla no certifica nada de este laboratorio.
+> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-26), punto UI-13:** órbitas, maniobras, cobertura y balance de enlace. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); lo hecho, a medias y pendiente, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md), § 5. Que haya pantalla no certifica nada de este laboratorio.
 
 Documento de **especificación**: no describe código escrito, describe lo que se va a construir y en qué orden. Se redacta **solo con lectura** del repositorio `C:\Users\dmart\Documents\AcademicCore`, de `guias_upc\` y de los documentos hermanos de `C:\Users\dmart\Downloads\labs\`. No se ha tocado el repositorio, ni OneDrive, ni `guias_upc\`.
 

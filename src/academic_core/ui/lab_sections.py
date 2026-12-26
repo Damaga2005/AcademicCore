@@ -114,6 +114,7 @@ _TELL = {
     "system": ("engineering/signals", (("dsys", "put", "system", "{0}"),)),
     "conv": ("engineering/convolution", (("conv", "setKind", "{2}"), ("conv", "setMode", "conv"), ("conv", "put", "first", "{0}"), ("conv", "put", "second", "{1}"))),
     "corr": ("engineering/convolution", (("conv", "setKind", "{2}"), ("conv", "setMode", "corr"), ("conv", "put", "first", "{0}"), ("conv", "put", "second", "{1}"))),
+    "circular": ("engineering/convolution", (("conv", "setKind", "n"), ("conv", "setMode", "conv"), ("conv", "put", "first", "{0}"), ("conv", "put", "second", "{1}"), ("conv", "put", "points", "{2}"))),
     "dft": ("engineering/dft", (("dft", "setMode", "make"), ("dft", "put", "text", "{0}"), ("dft", "put", "window", "rect"), ("dft", "put", "L", "{1}"), ("dft", "put", "N", "{2}"), ("dft", "put", "fm", ""))),
     "fourier": ("engineering/fourier", (("fou", "put", "period", ""), ("fou", "setFilter", "none"), ("fou", "put", "signal", "{0}"))),
     "digital": (_LOGIC, (("logic", "go", "calcs"), ("logickit", "fill", "{0}", "{1}"))),

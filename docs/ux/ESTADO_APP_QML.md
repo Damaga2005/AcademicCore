@@ -2,7 +2,7 @@
 
 Qué hay hecho, qué falta y en qué punto está la rama. Para saber **cómo** se trabaja, lee [`COMO_SE_TRABAJA_QML.md`](COMO_SE_TRABAJA_QML.md).
 
-Foto del **2026-12-23**, rama `ui/qml-base`, código en `fd178a6`. Los recuentos salen del código, no de la memoria; si el código ha cambiado, manda el código.
+Foto del **2026-12-26**, rama `ui/qml-base`. **El trabajo está parado aquí a petición del usuario.** Para continuar, § 5. Los recuentos salen del código, no de la memoria; si el código ha cambiado, manda el código.
 
 ## 1. Lo primero que hay que saber
 
@@ -17,12 +17,12 @@ Foto del **2026-12-23**, rama `ui/qml-base`, código en `fd178a6`. Los recuentos
 
 | Qué | Cuánto |
 |---|---|
-| Ficheros QML (`src/academic_core/ui/qml/`) | 290 |
-| Módulos `ui/qml_*.py` (puentes y dibujo) | 107 |
-| Objetos Python a la vista de QML | 73 (`nav` y 72 puentes) |
-| Pruebas `tests/test_qml_*.py` | 82 ficheros |
+| Ficheros QML (`src/academic_core/ui/qml/`) | 301 |
+| Módulos `ui/qml_*.py` (puentes y dibujo) | 113 |
+| Módulos de `application/` | 383 |
+| Pruebas `tests/test_qml_*.py` | 88 ficheros |
 | Migraciones nuevas | 037 calendario, 038 proyectos, 039 informes, 040 errores, 041 biblioteca, 042 práctica |
-| Diferencia con `main` (`731d46a`) | 1091 ficheros, 155133 líneas añadidas, 4302 quitadas |
+| Diferencia con `main` (`731d46a`) | 190 commits; 1963 ficheros, 276 413 líneas añadidas, 6 373 quitadas (hasta `867547f`) |
 
 ## 3. Pantallas
 
@@ -67,11 +67,13 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-12 | `engineering/circuits`, `analysis`, `transform`, `lab`, `devices`, `analog`, `control`, `measurement`, `rf`, `power`, `calculators` | Resolver, simular y medir, transformar, laboratorio virtual, y un banco más sus calculadoras en cada tema | Subir una foto (CI-15), exámenes (CI-13), resto de CI-24 |
 | UI-13 | `engineering/aerospace` | Órbitas, maniobras, cobertura, balance de enlace | Nubes, centelleo y R0,01 piden descargar los mapas de la UIT (unos 820 MB) |
 
-**Segunda lectura con IA** (2026-12-26): opcional, con Ollama en el propio equipo. En Física propone lo que no se entiende y comprueba lo que sí; en Circuitos propone la calculadora. Piezas, medidas y límites en `docs/ux/LECTURA_CON_IA.md`. En Matemáticas y Lógica digital no está.
+**Segunda lectura con IA** (2026-12-26): opcional, con Ollama en el propio equipo. En Física y en Matemáticas propone lo que no se entiende y comprueba lo que sí; en Circuitos solo propone la calculadora. Piezas, medidas y límites en `docs/ux/LECTURA_CON_IA.md`. En Lógica digital y en Señales no está.
+
+**Frases de Lógica digital y de Señales en el buscador** (2026-12-26): `application/statement_logic.py` (bases, complemento a dos, códigos, memorias, contadores, detectores de secuencia…) y `application/statement_signals.py` con `statement_labs.py` (muestreo y alias, bits por segundo, banda de AM y FM, espectro de un pulso, energía y potencia, Butterworth por orden y corte, convolución circular, autocorrelación, estabilidad de una ecuación en diferencias). Si no está claro de qué es un número, no se ofrece.
 
 **Enunciado → calculadora** (2026-12-26): `application/statement_tools.py` reconoce problemas corrientes de electrónica y abre la calculadora con las casillas puestas (`tell:tool|…` → `ToolsBridge.fill`). Una fila de `_RECIPES` por problema; toda cantidad del enunciado tiene que caer en una casilla. No leído todavía: ciclo de trabajo de un buck o un boost sin sus componentes, corriente de un MOSFET por su K, código de un ADC, coeficiente de reflexión, caída en un cable.
 
-**«Más cálculos»** (2026-12-25) está en las 24 pantallas de laboratorio: como apartado en Matemáticas, Física, Lógica digital y Aeroespacial, y plegado al pie en los demás. Enseña todo lo público de `academic_core.domain` que es de un laboratorio, y 12 servicios de `application/` que ninguna pantalla nueva usaba (`EXTRA`, en `tools/engine_index.py`): 1 334 módulos y 12 343 piezas (funciones, objetos que crear, y lo que se hace con ellos), con buscador, formulario, resultado, «Copiar» y «Al documento…». Qué módulo va a qué pantalla lo dice `AREAS`, en `application/engine_run.py`.
+**«Más cálculos»** (2026-12-25) está en las 24 pantallas de laboratorio: como apartado en Matemáticas, Física, Lógica digital y Aeroespacial, y plegado al pie en los demás. Enseña todo lo público de `academic_core.domain` que es de un laboratorio, y 12 servicios de `application/` que ninguna pantalla nueva usaba (`EXTRA`, en `tools/engine_index.py`): unas 12 300 piezas de 1 348 módulos (funciones, objetos que crear, y lo que se hace con ellos), con buscador, formulario, resultado, «Copiar» y «Al documento…». Qué módulo va a qué pantalla lo dice `AREAS`, en `application/engine_run.py`.
 
 Sus límites:
 
@@ -102,7 +104,7 @@ Casi nada de Estados, Tiempos y Asíncronos estaba en la maqueta: se añadió pe
 - Cada pantalla tiene pruebas que la abren, pulsan y escriben, con cualquier aviso de QML contado como fallo.
 - Los servicios de `application/` tienen pruebas propias, contra cuentas hechas de otra manera cuando se ha podido.
 - Hay ejercicios publicados pasados por el motor (regla 11 de `AGENTS.md`). Los casos y su resultado están en las matrices: `docs/labs/DIGITAL_DL*_MATRIX.md`, `DIGITAL_VALIDACION_OFICIAL.md`, `CIRCUITS_VALIDACION_OFICIAL.md`, `MATHLAB_VALIDACION_OFICIAL.md` y `AEROSPACE_VALIDACION_OFICIAL.md`.
-- Última pasada de todas las pruebas de pantalla: 2026-12-24, los 71 ficheros `tests/test_qml_*.py`, tras traer `main`, en Linux sin pantalla. Fallaron tres casos: dos de `test_qml_calculators.py` (el motor ganó 20 calculadoras que la app no tenía; añadidas el 2026-12-24) y uno de `test_qml_filter_design.py`, que agotó la espera con la máquina cargada y pasa al repetirlo solo.
+- Última pasada de **todas** las pruebas de pantalla: 2026-12-24, los 71 ficheros `tests/test_qml_*.py` que había entonces (hoy son 88; después solo se han pasado los afectados), tras traer `main`, en Linux sin pantalla. Fallaron tres casos: dos de `test_qml_calculators.py` (el motor ganó 20 calculadoras que la app no tenía; añadidas el 2026-12-24) y uno de `test_qml_filter_design.py`, que agotó la espera con la máquina cargada y pasa al repetirlo solo.
 
 **Sin comprobar**
 
@@ -127,9 +129,46 @@ Vistas durante la rama o al fusionar. Compruébalo antes de darlas por tuyas.
 - `test_aero_ui_advanced` no libera sus ventanas y pasa de 10 GB: córrelo por trozos.
 - `test_dl7_cierre::test_muestrame_por_que_en_las_pestanas` falló una vez dentro de una tanda larga y sola pasa: sin aclarar.
 
-## 5. Lo que queda, por orden sugerido
+## 5. Hecho, a medias y pendiente
 
-Es una lista, no un encargo. El usuario pidió parar de añadir cosas después de los dibujos de bloques y, más tarde (2026-12-24), **seguir añadiendo y endureciendo la app**.
+El usuario pidió parar el 2026-12-26 y dejar escrito el estado. Nada de lo que sigue es un encargo hasta que lo diga.
+
+### 5.1 De un vistazo
+
+| Parte | Hecho | A medias | Sin hacer |
+|---|---|---|---|
+| **Marco, buscador, ajustes** | Todas las rutas del menú; Ctrl+K resuelve cuentas y problemas de los laboratorios; claro, oscuro, contraste; recorrido con teclado | Accesibilidad: sin lector de pantalla ni escalado de Windows probados | Abrir la app nueva por defecto; instalador construido y probado; Windows |
+| **Organizarse y estudiar** | Calendario, asignaturas con notas y «¿y si saco…?», biblioteca, práctica, proyectos, informes, errores, documentos | Informes: el lector de enunciados no se ha probado con prácticas reales | Anotar sobre el PDF; horas de estudio; leer el calendario de la escuela en PDF; anular una sola clase; sincronizar entre equipos |
+| **Matemáticas** | Calculadora por bloques con pasos, problemas contados, gráfica → función, ejercicios, segunda lectura con IA | Lectura de enunciados: por frases reconocidas, no cualquiera | Lista en 5.2 |
+| **Física** | Enunciado con sus apartados, pasos, datos medidos, corregir un desarrollo escrito, respuesta en la unidad pedida, segunda lectura con IA | De 134 apartados oficiales copiados, 98 coinciden y 5 van a medias; 204 operaciones sin dibujo | Encadenar un apartado con el siguiente; problemas con dos incógnitas; lista en 5.2 |
+| **Circuitos** | Resolver, simular (transitorio con carga en los dispositivos, op-amp de verdad), transformar, laboratorio virtual, control (estados, linealizar, identificar), cables, calculadoras que se rellenan solas, circuitos contados con palabras | Transitorios rígidos lentos o rechazados; motor exacto que rechaza casi todos los circuitos con semiconductores | Foto (CI-15), exámenes (CI-13), pantalla propia para esquemas eléctricos y osciladores de RF |
+| **Señales** | Nueve pantallas, ejercicios, frases del buscador | Comunicaciones: sin APSK ni EVM | Síntesis de Fourier; frases de 5.2 |
+| **Lógica digital** | Logigrama, tablas, cronogramas, estados, tiempos, asíncronos, transistores, desde una foto, calculadoras, frases del buscador | DG-2, DG-6, DG-10, DG-11 | Exámenes (DG-12); guía de usuario de la app nueva |
+| **Aeroespacial** | Órbitas, maniobras, cobertura, enlace | AE-6, AE-8, AE-14 | Mapas de la UIT (unos 820 MB); exámenes de la asignatura |
+| **Todo el motor** | «Más cálculos»: lo público del motor, en su laboratorio | Unas 3 000 piezas con ejemplo; las demás sin probar una a una | Pantalla cuidada para metrología, satélites, órbitas avanzadas y otras |
+
+### 5.2 Lo que se sabe que no se lee o no se resuelve
+
+- **Matemáticas**: Σ 1/(2n)! y parecidas salen con decimales y su cota, no como cosh;
+  autovalores de grado 3 con raíces anidadas; `(e^(2x) − 1)/(e^x − 1)` y `1/(x + a) + 1/(x − a)` no se simplifican; bonoloto y quiniela;
+  comisiones con condiciones; estimadores (sesgo, error cuadrático medio); el día de la semana da solo el resto; en «números consecutivos» solo se ve el primero.
+- **Física**: persona y bicicleta como dos masas; un patinador que empuja a otro; «va y viene cada 3 s»; latidos por minuto; volumen en litros enseñado en m³; carga en el
+  centro de un cuadrado; cable de sección cuadrada; ocho apartados de la UCM (A3a, A3b, B1a, B1b, B3a, B3b, B4a y B4b).
+- **Circuitos contados con palabras**: «y todo en serie con una de 4 Ω», dos parejas de grupos, la corriente de una rama para hallar la fuente, bombillas dadas por su potencia.
+- **Simulación**: sin corriente de entrada, límite de corriente ni salida de saturación del op-amp en el transitorio; uniones `CJ·AD` de un MOS importado (se avisa); algún
+  bipolar con β fija no arranca en el motor exacto.
+- **Lógica digital, en el buscador**: «diseña un sumador completo», «un reloj de 50 MHz se divide entre 5000», De Morgan de una expresión.
+- **Señales, en el buscador**: transformada inversa, serie de Fourier de una onda dicha con palabras, Chebyshev por orden y corte, FIR por número de coeficientes, capacidad de Shannon.
+- **IA**: no está en Lógica digital ni en Señales; en Circuitos no comprueba lo que ya se entiende; no encadena pasos; sin medir con exámenes oficiales, en Windows ni con tarjeta gráfica.
+
+### 5.3 Lo que no está demostrado
+
+- **La suite completa no se ha pasado y la CI no ha corrido en esta rama.** Cada entrega se probó con las pruebas de lo tocado.
+- Los lectores de enunciados se han probado sobre todo con frases escritas para ello, no con exámenes oficiales. Lo que sí es oficial está en las matrices de `docs/labs/`.
+- En esta rama se subieron varias veces respuestas equivocadas que se corrigieron después (están una a una en `CHANGELOG.md`). Es razonable suponer que quedan otras.
+- Un error de prueba apareció una vez y no se ha podido repetir ni explicar.
+
+### 5.4 Por orden sugerido
 
 1. **Llevar la rama a `main`** (§ 6): solo si el usuario lo pide; ya se deshizo una vez.
 2. **Que la app nueva sea la normal**: hoy se abre con `--qml`. Falta probarla en Windows.
@@ -239,7 +278,8 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 | `engine` | `qml_engine.py` | `engine_run`, `engine_values` | `test_qml_engine.py`, `test_engine_run.py` |
 | `samples` | `qml_samples.py` | `noise_spectrum_study`, `pulse_detection_study`, `quantization_study`, `rate_change_study`, `window_study` | `test_qml_studies.py` |
 | `settings` | `qml_settings.py` | `app_settings`, `circuits_archivos`, `components`, `disk_space`, `forms`, `restore` | `test_qml_settings.py`, `test_app_settings.py`, `test_disk_space.py`, `test_restore.py` |
-| `finder` | `qml_palette.py` | `app_settings`, `circuit_examples`, `palette` | `test_qml_palette.py`, `test_app_settings.py`, `test_palette.py` |
+| `finder` | `qml_palette.py` | `app_settings`, `circuit_examples`, `palette`, `statement_where`, `statement_labs`, `statement_logic`, `statement_signals`, `statement_tools` | `test_qml_palette.py`, `test_palette.py`, `test_statement_logic.py`, `test_statement_signals.py`, `test_statement_tools.py` |
+| `physics.second`, `maths.second` y el del banco | `qml_second_reading.py` | `statement_ai`, `statement_ai_equations`, `statement_ai_tools` | `test_qml_second_reading.py`, `test_statement_ai.py`, `test_statement_ai_equations.py`, `test_statement_ai_tools.py` |
 | `orbit` | `qml_orbit.py` | ninguno: llama al motor | `test_qml_orbit.py` |
 | `maneuver` | `qml_maneuver.py` | ninguno: llama al motor | `test_qml_orbit.py` |
 | `coverage` | `qml_coverage.py` | ninguno: llama al motor | `test_qml_orbit.py` |
@@ -247,4 +287,4 @@ Al traer más cambios de `main`, repite el método: mira qué corrige cada lado 
 
 ## 8. En qué orden se hizo
 
-`git log origin/main..HEAD --reverse --oneline` da los 95 commits. A grandes rasgos: base y marco (UI-20 a UI-23) → Aeroespacial y portada → Asignaturas, Calendario, Proyectos, Informes, Errores, Biblioteca, Inicio, Practicar, Ajustes y Buscar → Circuitos → Señales → Matemáticas → Física → Lógica digital. Cada uno tiene su entrada en `CHANGELOG.md`.
+`git log origin/main..HEAD --reverse --oneline` da los commits. A grandes rasgos: base y marco (UI-20 a UI-23) → Aeroespacial y portada → Asignaturas, Calendario, Proyectos, Informes, Errores, Biblioteca, Inicio, Practicar, Ajustes y Buscar → Circuitos → Señales → Matemáticas → Física → Lógica digital → todo el motor en «Más cálculos» (2026-12-25) → lectura de enunciados en todos los laboratorios e IA local (2026-12-26). Cada uno tiene su entrada en `CHANGELOG.md`.

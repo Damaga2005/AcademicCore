@@ -1,6 +1,6 @@
 # Laboratorio de Señales y Sistemas — Especificación de diseño
 
-> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-23), punto UI-10:** nueve pantallas (sistemas discretos, Fourier, convolución, muestreo y FDM, leer una DFT, escuchar, filtros, comunicaciones y muestras). Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); el estado general, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md). Que haya pantalla no certifica nada de este laboratorio.
+> **En la app nueva (QML, rama `ui/qml-base`, 2026-12-26), punto UI-10:** nueve pantallas (sistemas discretos, Fourier, convolución, muestreo y FDM, leer una DFT, escuchar, filtros, comunicaciones y muestras). Además: ejercicios y preguntas corrientes escritas en el buscador. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); lo hecho, a medias y pendiente, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md), § 5. Que haya pantalla no certifica nada de este laboratorio.
 >
 > **Estado a 2026-12-23:** [`SIGNALS_ESTADO.md`](SIGNALS_ESTADO.md). Es la especificación: las cifras de pruebas y el estado de fases son los de su fecha. El 2026-12-23 se endureció el motor (las entradas no válidas fallan con `SignalsError`) y la última batería local dio 4294 tests, 0 fallos, 9 omitidos o con fallo esperado, sin CI.
 

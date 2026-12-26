@@ -6,8 +6,12 @@
   contador módulo 10», «detecta 1001 con una máquina de Mealy») y de muestreo («una señal de 7 kHz se muestrea a 10 kHz, ¿qué alias aparece?»), y abre la calculadora
   o la pantalla ya rellena. De 50 frases escritas antes de empezar, 13 llevaban a algún sitio y ahora unas 40. Si no está claro de qué es un número, no se ofrece.
 - Señales, desde el buscador y con palabras: el espectro de un pulso, los bits por segundo de un audio, la banda de una AM o una FM, un Butterworth por su orden y su
-  corte, la autocorrelación, y «y[n] = …, ¿es estable?». Sin leer todavía: serie de Fourier de una onda dicha con palabras, energía y potencia, capacidad de Shannon,
-  convolución circular, FIR por número de coeficientes.
+  corte, la autocorrelación, y «y[n] = …, ¿es estable?». También la energía o la potencia de una señal y la convolución circular. Sin
+  leer todavía: serie de Fourier de una onda dicha con palabras, capacidad de Shannon, FIR por número de coeficientes.
+- Motor, series numéricas, respuestas equivocadas corregidas: Σ (1/4)ⁿ/(2n+1) daba arctan(−1/4) y es ln 3; Σ (−1/4)ⁿ/(2n+1) y Σ 1/(4ⁿ(2n+1)) también salían mal. Se casaba
+  el término con una serie conocida sin ajustar el punto y sin comprobarlo; ahora se compara siempre con la suma de los términos. Además, (1/3)^(2n) y 8ⁿ/9ⁿ se escriben como una
+  sola potencia (9/8 en vez de `1/(1 − exp(2·ln(1/3)))`), y la suma de dos series se hace por partes si las dos tienen forma exacta.
+- Documentación puesta al día: hecho, a medias y pendiente por laboratorio, en `docs/ux/ESTADO_APP_QML.md`, § 5.
 - El periodo de una secuencia: «sen(3πn/4)» decía 8/3, que es el de la función; ahora dice además que con n entera se repite cada 8 muestras, y «cos(3n)», que no es
   periódica.
 - Matemáticas, respuesta equivocada corregida: en «20 l de aceite de 4 € con otros 10 l y sale a 5 €, ¿a cuánto está el segundo?» el 5 se tomaba por el precio del

@@ -262,9 +262,9 @@ University (Institution)
 
 ## Desktop Application (UX 2026)
 
-> **A new interface is being built in Qt Quick / QML on the branch `ui/qml-base`.** Every menu route except *Documents* has a
+> **A new interface is being built in Qt Quick / QML on the branch `ui/qml-base`.** Every menu route has a
 > QML screen on the real engine and database. `python -m academic_core --qml` opens it; without the option you get the Qt Widgets application described
-> below. State and known gaps: [`docs/ux/ESTADO_APP_QML.md`](docs/ux/ESTADO_APP_QML.md). How it is built and how to continue:
+> below. Done, partial and pending, per lab (2026-12-26): [`docs/ux/ESTADO_APP_QML.md`](docs/ux/ESTADO_APP_QML.md), § 5. The full test suite and CI have not been run on that branch. How it is built and how to continue:
 > [`docs/ux/COMO_SE_TRABAJA_QML.md`](docs/ux/COMO_SE_TRABAJA_QML.md) (both in Spanish).
 
 A PySide6 desktop app over the same certified core. The redesign changed how the product is organised and

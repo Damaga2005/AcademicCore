@@ -33,6 +33,10 @@ def _asked(text):
     ("Autocorrelación de {1,2,3}", ["corr", "{1,2,3}", "{1,2,3}", "n"]),
     ("Ecuación en diferencias y[n] = 0.5 y[n-1] + x[n], ¿es estable?", ["system", "y[n] = 0.5 y[n-1] + x[n]"]),
     ("¿Es estable H(z) = 1/(1-2z^-1)?", ["system", "H(z) = 1/(1-2z^-1)"]),
+    ("Convolución circular de {1,2,3,4} y {1,1,0,0}", ["circular", "{1,2,3,4}", "{1,1,0,0}", "4"]),
+    ("Convolución circular de {1,2,3} y {1,1} con N = 5", ["circular", "{1,2,3}", "{1,1}", "5"]),
+    ("Potencia media de 3cos(2πt)", ["fourier", "3cos(2πt)"]),
+    ("Energía de un pulso rectangular de ancho 2", ["fourier", "Π(t/2)"]),
     ("DFT de [1, 0, 1, 0]", ["dft", "{1, 0, 1, 0}", "4", "4"]),
 ])
 def test_what_it_opens(text, asked):
@@ -43,6 +47,7 @@ def test_what_it_opens(text, asked):
     "Una señal de 7 kHz se muestrea a 10 kHz con 8 bits y 3 canales, ¿qué alias aparece?",                       # sobran datos
     "Muestreo a 8 kHz", "Velocidad de 5 kHz y 8 bits", "FM con moduladora de 15 kHz, ¿ancho de banda?",          # falta la desviación
     "Diseña un filtro paso bajo Butterworth digital de orden 4 a 1 kHz", "Filtro paso alto Chebyshev de orden 3 a 500 Hz",      # el corte de un Chebyshev no son 3 dB para todos
+    "Energía de una pelota de 2 kg a 3 m/s", "Potencia media de e^(-2t)u(t)",                                      # esa no es de potencia
     "Un canal de 3 kHz a 8 bits por segundo",
 ])
 def test_what_is_not_clear_is_not_offered(text):

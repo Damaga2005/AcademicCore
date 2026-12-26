@@ -601,6 +601,7 @@ _RULES = [(re.compile(p), b) for p, b in (
     (r"(?:evalua|valor (?:numerico )?de|calcula|sustituye(?: en)?)?\s*(?P<f>(?:[a-z]\([a-z]\)\s*=\s*)?[^=]+?)\s*,?\s+(?:en|para|cuando|con|si)\s+(?P<at>[a-z]\s*=\s*[^=]+(?:(?:,|;| y| e|\s)\s*[a-z]\s*=\s*[^=]+)*)", _evaluate),
     (rf"(?:estudio|estudia|representa|dibuja|grafica|analiza|dominio(?: y recorrido)?|recorrido|imagen|asintotas?|monotonia|crecimiento|curvatura|concavidad|convexidad|simetria|(?:puntos? de )?(?:inflexion|corte)|cortes(?: con los ejes)?|intervalos de \w+)\s+(?:de |del )?{_CURVE}(?P<f>.+)", _study),
     (rf"(?:periodo|amplitud|frecuencia|fase|paridad|caracteristicas)\s+(?:de |del )?{_CURVE}(?P<f>.+)", _wave),
+    (r"energia (?:de )?(?:la (?:senal|secuencia) )?(?:x\[n\] ?= ?)?(?P<f>[^=\[\]]+?) ?[·*]? ?u ?\[n\]", lambda g: [Guess("serie", {"calculo": "suma", "termino": f"({_body(g['f'])})^2", "n0": 0}, "La energía de una secuencia: la suma de sus cuadrados, desde n = 0")]),
     (r"es periodica (?:la (?:funcion|senal|secuencia) )?(?:x\[n\] ?= ?|x\(t\) ?= ?|f\(x\) ?= ?)?(?P<f>[^¿?]*\b(?:sen|sin|cos|tan|tg)[^¿?]*)", _wave),
     (r"(?:(?:la )?transformada )?(?:inversa de (?:la transformada de )?laplace|de laplace inversa|laplace inversa|inversa de laplace|antitransformada(?: de laplace)?)\s*(?:de )?(?P<f>.+)", _transform("laplace", "F", "inversa", "Una transformada inversa de Laplace")),
     (r"(?:transformada )?(?:inversa z|z inversa|inversa de la transformada z)\s*(?:de )?(?P<f>.+)", _transform("transformada_z", "X", "inversa", "Una transformada Z inversa")),

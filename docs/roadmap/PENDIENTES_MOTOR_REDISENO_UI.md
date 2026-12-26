@@ -6,9 +6,9 @@ La maqueta HTML del rediseño define todo lo que tiene que tener la app; la app 
 2. **Pantallas** (ids UI-): la decisión de hacer la interfaz en QML, la base QML que hay que construir y cada pantalla de la maqueta frente a la app, con su estado.
 3. **Puntos apuntados al rediseñar las pantallas** (ids SS-, DG-, MA-, FI-, CI-, AE-, NX-): lo que necesitan las pantallas nuevas de la maqueta HTML (`docs/ux/maqueta/proto.html`), comparadas con el código real. El estado de cada punto está en su tabla y en su ficha.
 
-Escrito el 2026-12-07 · estados revisados el 2026-12-23 en la rama `ui/qml-base` · Maqueta: `docs/ux/maqueta/proto.html`.
+Escrito el 2026-12-07 · estados revisados el 2026-12-26 en la rama `ui/qml-base` · Maqueta: `docs/ux/maqueta/proto.html`.
 
-Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md) (qué hay hecho) y [`COMO_SE_TRABAJA_QML.md`](../ux/COMO_SE_TRABAJA_QML.md) (cómo se hace). La parte 1 (panorama por laboratorio) es la foto del 2026-12-07 y no se ha rehecho.
+Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md) (qué hay hecho) y [`COMO_SE_TRABAJA_QML.md`](../ux/COMO_SE_TRABAJA_QML.md) (cómo se hace). El resumen de lo hecho, lo que va a medias y lo que queda, por laboratorio, está en su § 5. La parte 1 (panorama por laboratorio) es la foto del 2026-12-07 y no se ha rehecho.
 
 ## Cómo trabajar esta lista
 
@@ -21,7 +21,7 @@ Si vienes a continuar el trabajo, empieza por [`ESTADO_APP_QML.md`](../ux/ESTADO
 
 ## Resumen de los puntos de la parte 3
 
-La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-24: 69 hechos o cerrados, 16 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-14, NX-1, NX-2, NX-5, NX-6, NX-9, NX-11, NX-12) y 4 pendientes (DG-12, CI-1, CI-15, CI-13). «Hecho» es con sus pruebas propias, no certificado.
+La tabla cuenta los puntos por **tipo**, no por estado. Por estado, a 2026-12-26 (sin cambios desde el 24: lo hecho después no estaba en esta lista): 69 hechos o cerrados, 16 en parte (DG-2, DG-6, DG-10, DG-11, FI-4, CI-24, AE-6, AE-8, AE-14, NX-1, NX-2, NX-5, NX-6, NX-9, NX-11, NX-12) y 4 pendientes (DG-12, CI-1, CI-15, CI-13). «Hecho» es con sus pruebas propias, no certificado.
 
 | Laboratorio | Puntos | Fallos | Falta | Conectar | Validar | Fuera |
 |---|---|---|---|---|---|---|
@@ -611,7 +611,7 @@ Lo que falta:
 ##### Circuitos contados con palabras
 
 `application/circuit_told.py` (`tests/test_circuit_told.py`) lee en «Desde el enunciado» redes serie-paralelo con una fuente, sin escribir conexiones. No lee: figuras, dos
-fuentes, ramas descritas en frases separadas («la primera rama tiene…»), bombillas dadas por su potencia, transistores, ni condensadores en serie en continua. Sin exámenes oficiales.
+fuentes, «y todo en serie con una de 4 Ω», dos parejas de grupos, la corriente de una rama para hallar la fuente, bombillas dadas por su potencia, transistores, ni condensadores en serie en continua. Sin exámenes oficiales.
 
 ##### Simular y medir
 

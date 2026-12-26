@@ -80,6 +80,29 @@ def _fourier(text: str) -> Entry | None:
     return None if study(signal).error else _entry("fourier", "Su transformada de Fourier y su espectro", "Señales y Fourier", signal)
 
 
+def _circular(text: str) -> Entry | None:
+    """La convolución circular; sin decir N, el largo de la más larga."""
+    from academic_core.application.convolution_study import study
+    m = re.fullmatch(rf"(?i){_VERB}(?:la )?convoluci[oó]n circular(?: de (?P<N>\d+) puntos)?(?: (?:de|entre))?\s*:?\s*(\{{[^{{}}]*\}})\s+(?:y|con)\s+(\{{[^{{}}]*\}})(?:,? (?:con|de|en) (?:N ?= ?)?(?P<M>\d+)(?: puntos)?)?\s*[.?]?", text)
+    if not m:
+        return None
+    size = m["N"] or m["M"] or str(max(len(re.split(r"[;,]", x)) for x in (m[2], m[3])))
+    r = study("conv", "n", m[2], m[3], None, size)
+    return None if r.error or r.circular_error else _entry("circular", f"La convolución circular de {size} puntos", "Convolución y correlación", m[2], m[3], size)
+
+
+def _energy(text: str) -> Entry | None:
+    """«Energía de e^(-2t)u(t)», «potencia media de 3cos(2πt)»: la pantalla de Fourier da la que toca."""
+    from academic_core.application.fourier_study import study
+    m = re.fullmatch(rf"(?i){_VERB}(?:la )?(energ[ií]a|potencia media|potencia|valor eficaz) (?:de |del )(?:la se[nñ]al )?(?:x\(t\)\s*=\s*)?([^=]+?)\s*[.?]?", text)
+    if not m:
+        return None
+    signal = pulse(m[2]) or m[2]
+    r = study(signal)
+    name = "Energía" if m[1].lower().startswith("energ") else "Potencia media"
+    return _entry("fourier", f"{'Su energía' if name == 'Energía' else 'Su potencia media'}, y su espectro", "Señales y Fourier", signal) if not r.error and any(k["name"] == name for k in r.kpi) else None
+
+
 def _told(text: str) -> Entry | None:
     asked = next((a for look in (sampled, bit_rate, modulated, butterworth) if (a := look(text))), None)
     return _entry(asked[0], asked[1], asked[2], *asked[3]) if asked else None
@@ -94,7 +117,7 @@ def _loop(text: str) -> Entry | None:
 def found(text: str) -> Iterator[Entry]:
     yield from tools(text)
     yield from digital(text)
-    for look in (_logic, _system, _convolution, _dft, _fourier, _told, _loop):
+    for look in (_logic, _system, _convolution, _dft, _fourier, _circular, _energy, _told, _loop):
         try:
             e = look(text)
         except (AcademicCoreError, ValueError):                   # se parecía, pero su pantalla no lo lee

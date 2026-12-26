@@ -333,6 +333,10 @@ def _serie(peticion: C.Peticion) -> C.Resultado:
         sello = V.Seal(V.VERIFIED if decididos else V.NUMERIC_ONLY,
                        "radio por el cociente; extremos como series numéricas", texto)
     elif calculo == "suma":
+        junto = suma_series.con_una_razon(T.expr, T.var)
+        if junto != T.expr:
+            trace.cambio("suma.una_base", "todas las potencias de n, con exponente n", why="a^(k·n + c) es a^c·(a^k)ⁿ", before=mvexpr_presentacion.text(T.expr), after=mvexpr_presentacion.text(junto))
+            T = convergencia_base.Termino(junto, T.factoriales, T.var)
         try:
             valor = suma_series.suma(T, n0, trace)
         except UnsupportedError:
