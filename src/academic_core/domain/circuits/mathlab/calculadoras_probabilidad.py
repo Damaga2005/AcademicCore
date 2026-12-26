@@ -752,11 +752,13 @@ def _aproximacion_normal(peticion: C.Peticion) -> C.Resultado:
 
 @_con_discrepancia
 def _estadistica(peticion: C.Peticion) -> C.Resultado:
-    """``{"datos": [2, 4, 4, 5, ...]}`` (o el texto con los datos)."""
+    """``{"datos": [2, 4, 4, 5, ...]}`` (o el texto con los datos); y ``clases``, ``cambio`` y ``tipificar``: ver ``datos_agrupados``."""
     from academic_core.domain.circuits.mathlab import estadistica as E
     from academic_core.domain.circuits.mathlab import valores_exactos
 
     e = peticion.entrada
+    if isinstance(e, dict) and (que := next((k for k in ("clases", "cambio", "tipificar") if e.get(k)), "")):
+        return _agrupada_o_a_escala(peticion, e, que)
     datos = e.get("datos") if isinstance(e, dict) else e
     if not isinstance(datos, (list, tuple)):
         raise C.error("BAD_INPUT",
@@ -808,6 +810,21 @@ def _estadistica(peticion: C.Peticion) -> C.Resultado:
                                   f"{d.q1}–{d.q3}, mediana {d.mediana}")
     return _ok(peticion, trace, exacto, "Σ(x − x̄)² = Σx² − n·x̄² y recuento de la mediana "
                "(exactos)", d.texto(), grafica=grafica)
+
+
+def _agrupada_o_a_escala(peticion: C.Peticion, e: dict, que: str) -> C.Resultado:
+    from academic_core.domain.circuits.mathlab import datos_agrupados as DA
+
+    trace = Trace()
+    if que != "clases":
+        return _ok(peticion, trace, (DA.cambio_de_escala if que == "cambio" else DA.tipificar)(e, trace), "cuenta exacta, con fracciones")
+    exacto = DA.agrupados(e, trace)
+    clases = [[float(probabilidad_base.fraccion(v)) for v in c] for c in e["clases"]]
+    alto = [float(probabilidad_base.fraccion(v)) / (b - a) for v, (a, b) in zip(e["frecuencias"], clases, strict=True)]
+    k = clases[0][1] - clases[0][0] if len({round(b - a, 9) for a, b in clases}) == 1 else 1.0
+    xs, ys = [v for a, b in clases for v in (a, a, b, b)], [v for h in alto for v in (0.0, h * k, h * k, 0.0)]
+    grafica = _grafica([C.Serie("histograma", tuple(xs), tuple(ys))], "x", "frecuencia" if k != 1.0 else "frecuencia por unidad de anchura", "histograma de los datos agrupados")
+    return _ok(peticion, trace, exacto, "la varianza, por sus dos fórmulas", grafica=grafica)
 
 
 def _ponderada(peticion: C.Peticion, datos, pesos) -> C.Resultado:
@@ -874,11 +891,13 @@ def _contraste(peticion: C.Peticion) -> C.Resultado:
 
 @_con_discrepancia
 def _regresion(peticion: C.Peticion) -> C.Resultado:
-    """``{"x": [...], "y": [...]}``."""
+    """``{"x": [...], "y": [...]}``; con ``"desde"`` (datos, resumen o rectas), las dos rectas, estimaciones y otras curvas: ver ``dos_variables``."""
     from academic_core.domain.circuits.mathlab import estadistica as E
 
     e = _dict(peticion, "regresion")
     trace = Trace()
+    if e.get("desde"):
+        return _dos_variables(peticion, e, trace)
     r = E.regresion(e["x"], e["y"], trace)
     xs = [float(probabilidad_base.fraccion(v)) for v in e["x"]]
     ys = [float(probabilidad_base.fraccion(v)) for v in e["y"]]
@@ -893,6 +912,25 @@ def _regresion(peticion: C.Peticion) -> C.Resultado:
         exacto = dict(sorted(exacto.items(), key=lambda kv: (kv[0] != str(e["pide"]), not kv[0].startswith(str(e["pide"])))))
     return _ok(peticion, trace, exacto, "Xᵀe = 0 y Σe² = Syy(1 − r²) exactos", r.texto(),
                grafica=grafica)
+
+
+def _dos_variables(peticion: C.Peticion, e: dict, trace: Trace) -> C.Resultado:
+    from academic_core.domain.circuits.mathlab import dos_variables as DV
+
+    d = DV.dos_variables(e, trace)
+    xs, ys = [p[0] for p in d.puntos], [p[1] for p in d.puntos]
+    en_x = float(probabilidad_base.fraccion(e["en_x"])) if e.get("en_x") is not None else None
+    lejos = [v for v in (*xs, en_x, d.centro[0] if d.centro else None) if v is not None]
+    a, b = (min(lejos), max(lejos)) if lejos else (0.0, 1.0)
+    if b - a < 1e-9:                                         # solo el punto de las medias: una ventana a su alrededor
+        ancho = max(1.0, abs(a) / 2)
+        a, b = a - ancho, b + ancho
+    series = [C.Serie("datos", tuple(xs), tuple(ys))] if xs else []
+    if d.curva is not None:
+        series.append(_serie("Y sobre X" if d.otra else "ajuste", d.curva, a, b, 2 if str(e.get("modelo") or "recta") == "recta" else 160))
+    if d.otra is not None:
+        series.append(_serie("X sobre Y", d.otra, a, b, 2))
+    return _ok(peticion, trace, d.exacto, d.como, "", aproximado=d.aproximado, grafica=_grafica(series, "x", "y", "los datos y lo que se ajusta a ellos"))
 
 
 @_con_discrepancia
@@ -910,8 +948,8 @@ def _estimador(peticion: C.Peticion) -> C.Resultado:
         return _ok(peticion, trace, exacto, "comparación analítica formal de tasas asintóticas de ECM",
                    res["justificacion"])
     r = E.estimadores(str(e["familia"]), e["datos"], trace, e)
-    exacto = {**{f"momentos {k}": _t(v) for k, v in r.momentos.items()},
-              **{f"MV {k}": _t(v) for k, v in r.mv.items()}}
+    momentos, mv = {f"momentos {k}": _t(v) for k, v in r.momentos.items()}, {f"MV {k}": _t(v) for k, v in r.mv.items()}
+    exacto = mv | momentos if e.get("primero") == "mv" else momentos | mv
     lo, hi = r.rango
     grafica = _grafica([_serie("log L", r.logL, lo, hi)], next(iter(r.mv)), "log L",
                        "log-verosimilitud; su máximo es el estimador MV")

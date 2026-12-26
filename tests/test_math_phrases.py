@@ -80,7 +80,7 @@ def test_every_example_of_the_box_works() -> None:
     ("función inversa de 2x+3", "f⁻¹(x): (x - 3)/2"), ("composición de x^2 y x+1", "(x + 1)²"), ("racionaliza 1/(1+sqrt(2))", "√2 - 1"), ("2sen²x - 1 = 0", "x = 1/4·π + 1/2·π·k,  k ∈ ℤ"),
     # números
     ("convierte 255 a binario", "255 en base 2 es 11111111"), ("FF de hexadecimal a decimal", "FF en base 16 es 255 en base 10"), ("e^(i*pi)", "-1"), ("conjugado de 2-3i", "2 + 3i"), ("argumento de 1+i", "Argumento: 1/4·π"), ("raíces cúbicas de 8i", "√3 + i"),
-    ("autovectores de [2 0; 0 3]", "λ = 2: (1, 0)"), ("regresión lineal de (1,2),(2,3),(3,5)", "a: 1/3"),
+    ("autovectores de [2 0; 0 3]", "λ = 2: (1, 0)"), ("regresión lineal de (1,2),(2,3),(3,5)", "Recta de Y sobre X: y = 1/3 + 1,5·x"),
     # series, áreas y diferenciales
     ("radio de convergencia de x^n/n", "R = 1"), ("serie de fourier de x en [-pi, pi]", "bₙ = -2*(-1)^n/n"), ("(x^2+y^2)dx + 2xy dy = 0", "x*y^2 + 1/3*x^3 = C"),
     # geometría

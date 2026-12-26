@@ -610,9 +610,10 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
 
     entrada_si = normalizar_entradas(peticion_obj.entrada)
     rechazar_no_fisicos(entrada_si, op)
-    rechazar_mas_rapido_que_la_luz(entrada_si, op)
+    clasicas = "velocidades" in peticion_obj.convenciones and peticion_obj.convenciones["velocidades"] == "clasicas"
+    sin_relatividad = rechazar_mas_rapido_que_la_luz(entrada_si, op, clasicas)
     res = _ejecutar(op, fn, entrada_si, traza)
-    rechazar_mas_rapido_que_la_luz(res.get("valores", {}), op)
+    sin_relatividad = rechazar_mas_rapido_que_la_luz(res.get("valores", {}), op, clasicas) or sin_relatividad
     # el tipo de solución dice cómo se resolvió, no si hubo segundo camino: sale del sello original
     veredicto_original = str(res["sello"].verdict).lower() if res.get("sello") is not None else ""
     if res.get("sello") is not None:
@@ -621,7 +622,7 @@ def calcular(peticion: PeticionFisica | dict[str, Any]) -> ResultadoFisica:
 
     # contrato: pares (hipótesis, estado); algunas operaciones devuelven solo el texto
     hipotesis = tuple((h, "supuesta") if isinstance(h, str) else h for h in res.get("hipotesis", ()))
-    avisos = tuple(res.get("avisos", ()))
+    avisos = tuple(res.get("avisos", ())) + sin_relatividad
     if peticion_obj.modelo is not None:
         comprobaciones = {n: e == "cumplida" for n, e in hipotesis}
         validadas, avisos_modelo = peticion_obj.modelo.validar(comprobaciones)

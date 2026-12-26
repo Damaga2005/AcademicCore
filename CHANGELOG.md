@@ -10,6 +10,16 @@
 - Matemáticas, enunciados: el límite se puede decir en cualquier orden («límite cuando x tiende a 0 de sen(x)/x», «¿hacia qué tiende (2n+1)/(n+3)?»); leyes de
   probabilidad por su nombre (`math_phrases_named_laws.py`: t de Student, χ², F, hipergeométrica, gamma, beta, Weibull, Rayleigh, Z…), con probabilidad,
   cuantil o «k tal que», comprobadas con scipy (`tests/test_math_named_laws.py`). Con dos preguntas se contestan las dos: antes se callaba la segunda.
+- Matemáticas, dos variables (`dos_variables.py`, `math_phrases_two_variables.py`): las dos rectas de regresión, estimar x o y con aviso si se sale de los datos,
+  tablas con frecuencias, a partir de medias, desviaciones y r, o a partir de las dos rectas; y ajustes de parábola, exponencial, potencial y logarítmica.
+  Se piden con palabras. Comparado con scipy y numpy en datos al azar (`tests/test_math_two_variables.py`); no se ha pasado ningún examen oficial.
+- Física: el rechazo de velocidades mayores que la de la luz impedía un problema del MIT resuelto a propósito sin relatividad; con
+  `convenciones={"velocidades": "clasicas"}` la cuenta se hace y se avisa.
+- Matemáticas, tablas y muestras (`datos_agrupados.py`, `math_phrases_grouped_data.py`): media, mediana, moda, cuartiles y percentiles de datos en intervalos, con su
+  histograma; tipificar y comparar notas; sumar o multiplicar todos los datos; estimadores, encuestas y tablas «xi, fi» dichas con palabras. «Desviación media» daba
+  la desviación típica. Los números, contra numpy (`tests/test_math_grouped_data.py`).
+- Matemáticas, respuestas equivocadas según el orden de las frases, corregidas: si en el problema de una prueba médica el porcentaje de enfermos se decía al final,
+  se tomaba otro como tal (salía 19/22 en vez de 95/392); y «¿cuánto cuesta con IVA algo de 100 € sin IVA?» quitaba el IVA en vez de ponerlo.
 - Circuitos, Resolver, comparado con un nodal propio (numpy) y con la exponencial de la matriz de estado (scipy) en circuitos sorteados
   (`tests/test_circuit_desk_against_own_nodal.py`, `tests/test_circuit_requests.py`). Los valores que daba eran buenos; fallaba esto:
   - `IC=5m` se leía como 5 metros: la bobina arrancaba con 5 A en vez de 5 mA. Ahora es un número de SPICE; también se admite coma y espacios en la ficha de la pieza.

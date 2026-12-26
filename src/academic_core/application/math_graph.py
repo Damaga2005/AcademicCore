@@ -119,7 +119,7 @@ def _work(a: A.Ajuste, r: Reading, lo: float, hi: float) -> list[tuple[str, str,
         ("Primitiva", "primitiva", {"expr": a.expr}), (f"Integral de {fmt(lo)} a {fmt(hi)}", "integrar", {"integrando": a.expr, "var": "x", "desde": _entry(lo), "hasta": _entry(hi)}),
         ("Límite en +∞", "limite", {"expr": a.expr, "var": "x", "punto": "oo"}), ("Dónde vale cero", "resolver", f"{a.expr} = 0")]
     if len(r.points) <= 60 and len({x for x, _y in r.points}) > 1:
-        out.append(("Recta de regresión, con pasos", "regresion", {"x": [_exact(x) for x, _y in r.points], "y": [_exact(y) for _x, y in r.points]}))
+        out.append(("Recta de regresión, con pasos", "regresion", {"desde": "datos", "x": [_exact(x) for x, _y in r.points], "y": [_exact(y) for _x, y in r.points]}))
     return out
 
 

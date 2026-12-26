@@ -71,7 +71,8 @@ def test_ps3_2_io_fuerza_y_potencia_parcial():
 def _rango(B):
     v = math.sqrt(2 * 1e6 * E / ME)                          # no relativista
     r = calcular({"operacion": "moviment_carrega_camp_magnetic",
-                  "entrada": {"m": ME, "q": E, "B": B, "v": v, "theta_deg": 90.0}}).valores
+                  "entrada": {"m": ME, "q": E, "B": B, "v": v, "theta_deg": 90.0},
+                  "convenciones": {"velocidades": "clasicas"}}).valores      # la solución oficial hace la cuenta clásica, aunque v > c
     return 2 * r["radi_orbita_m"]
 
 

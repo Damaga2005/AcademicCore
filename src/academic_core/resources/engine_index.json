@@ -3729,6 +3729,10 @@
 "academic_core.domain.circuits.mathlab.curvatura":{"about":"Curvatura, radio y centro de la circunferencia osculatriz de una curva plana, y curvatura y torsión de una en el espacio.","items":[
   ["calcula","f","En t0, o como fórmula si no se da.",[["r","list","",null,""],["t","text","",null,""],["t0","object","academic_core.domain.circuits.mathlab.expresiones_ast:Expr",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],""],
   ["por_puntos","f","La curvatura de otra manera: el radio de la circunferencia por tres puntos muy juntos.",[["r","list","",null,""],["t","text","",null,""],["x0","num","float",null,""]],""]]},
+"academic_core.domain.circuits.mathlab.datos_agrupados":{"about":"Datos agrupados en intervalos, y qué les pasa a la media y a la desviación al cambiar de escala o al tipificar.","items":[
+  ["agrupados","f","{\"clases\": [[0, 10], …], \"frecuencias\": […]}, con pide para lo que va delante.",[["e","dict","",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],""],
+  ["cambio_de_escala","f","{\"cambio\": {\"media\": 5, \"desviacion\": 2, \"por\": 3, \"mas\": 1}}: cada dato x pasa a ser por·x + mas.",[["e","dict","",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],""],
+  ["tipificar","f","{\"tipificar\": [[7, 6, 2], [6, 5, \"0.5\"]]}: cada valor con su media y su desviación, y cuál destaca más.",[["e","dict","",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],""]]},
 "academic_core.domain.circuits.mathlab.datos_posibles":{"about":"Datos que no pueden ser: una masa negativa, una desviación típica negativa, una «covarianza» que daría varianzas negativas.","items":[
   ["covarianza","f","Simétrica y sin varianzas negativas en ninguna dirección. Lo que no se pueda leer lo dirá quien la use.",[["M","any","",null,""],["nombre","text","",null,""]],""],
   ["revisa","f","",[["operacion","text","",null,""],["entrada","any","",null,""]],""]]},
@@ -3901,6 +3905,10 @@
 "academic_core.domain.circuits.mathlab.dos_sucesos":{"about":"Las probabilidades de dos sucesos A y B a partir de las que se den: P(A∩B), P(A∪B), P(A|B), P(B|A) y si son independientes.","items":[
   ["calcula","f","Todas las que salen de los datos. Con dos datos no salen todas: entonces solo vale si lo que se pide está entre ellas.",[["datos","dict","",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""],["pide","text","","",""],["independientes","bool","","False",""]],""],
   ["delante","f","Las mismas filas, con lo que se pregunta delante: «no A|B, B».",[["filas","dict","",null,""],["pide","text","",null,""]],""]]},
+"academic_core.domain.circuits.mathlab.dos_variables":{"about":"Estadística de dos variables: las dos rectas de regresión, estimar un valor y otros ajustes.","items":[
+  ["Resumen","o","Lo que hace falta para las rectas; las desviaciones entran al cuadrado.",[["mx","num","Fraction",null,""],["my","num","Fraction",null,""],["vx","num","Fraction",null,""],["vy","num","Fraction",null,""],["cov","num","Fraction",null,""],["r","num","float",null,""],["n","int","","0",""]],"academic_core.domain.circuits.mathlab.dos_variables:Resumen"],
+  ["DosVariables","o","",[["exacto","dict","","",""],["curva","any","","",""],["otra","any","","",""],["puntos","list","","()",""],["centro","list","","",""],["aproximado","num","float","",""],["como","text","","",""]],"academic_core.domain.circuits.mathlab.dos_variables:DosVariables"],
+  ["dos_variables","f","Ver el módulo. pide: yx, xy, ambas, r, r2 o covarianza: lo que va lo primero.",[["e","dict","",null,""],["trace","trace","academic_core.domain.circuits.mathlab.trace:Trace",null,""]],"academic_core.domain.circuits.mathlab.dos_variables:DosVariables"]]},
 "academic_core.domain.circuits.mathlab.ecuacion_coeficientes":{"about":"Ecuaciones polinómicas y racionales cuyos coeficientes llevan π, e, raíces, exponenciales o logaritmos de números: x² − 2πx + 1 = 0.","items":[
   ["Hallada","o","",[["exacta","any","",null,""],["valor","any","",null,""]],"academic_core.domain.circuits.mathlab.ecuacion_coeficientes:Hallada"],
   ["alto","f","Un número real, con 60 cifras.",[["e","object","academic_core.domain.circuits.mathlab.expresiones_ast:Expr",null,""]],""],
@@ -8417,7 +8425,7 @@
 "academic_core.domain.circuits.physics.entradas_fisicas":{"about":"Datos que no pueden ser negativos, clasificados clave por clave.","items":[
   ["no_admite_signo","f","",[["clave","text","",null,""],["operacion","text","",null,""]],""],
   ["rechazar_no_fisicos","f","",[["entrada","dict","",null,""],["operacion","text","",null,""]],""],
-  ["rechazar_mas_rapido_que_la_luz","f","Las fórmulas clásicas dan velocidades sin tope: por encima de c el resultado no puede ser.",[["valores","dict","",null,""],["operacion","text","",null,""]],""]]},
+  ["rechazar_mas_rapido_que_la_luz","f","Las fórmulas clásicas dan velocidades sin tope: por encima de c el resultado no puede ser.",[["valores","dict","",null,""],["operacion","text","",null,""],["clasicas","bool","","False",""]],""]]},
 "academic_core.domain.circuits.physics.enunciado":{"about":"PHYSICS_LAB: asistente de enunciado (recomendar operacion + borrador de datos).","items":[
   ["Sugerencia","o","",[["operacion","text","",null,""],["puntuacion","int","",null,""],["terminos","list","str",null,""]],"academic_core.domain.circuits.physics.enunciado:Sugerencia"],
   ["Extraccion","o","",[["entrada","dict","",null,""],["faltantes","list","str",null,""],["sin_asignar","list","str",null,""],["puntuacion","int","","0",""]],"academic_core.domain.circuits.physics.enunciado:Extraccion"],

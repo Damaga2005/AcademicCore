@@ -612,6 +612,8 @@ def otra_medida(pide: str, datos, d) -> str:
         i = int(h)
         entre = y[i] + (h - i) * (y[min(i + 1, len(y) - 1)] - y[i])
         return str(entre) + ("" if entre == contando else f" interpolando; {contando} si se cuentan los datos sin interpolar")
+    if pide == "desviación media":
+        return str(sum((abs(v - d.media) for v in x), Fraction(0)) / len(x))
     if pide == "rango intercuartílico":
         return str(d.q3 - d.q1)
     return ""

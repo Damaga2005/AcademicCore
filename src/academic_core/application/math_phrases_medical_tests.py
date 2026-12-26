@@ -35,6 +35,17 @@ def _result(text: str) -> bool | None:
     return plus if plus != minus else None
 
 
+def _how_many_ill(clauses: list[str]) -> int | None:
+    """Cuál de los tres porcentajes dice cuántos enfermos hay. No siempre es el primero: «detecta el 95 % de los enfermos… El 1 % está enfermo»."""
+    about = [i for i, c in enumerate(clauses) if re.search(rf"\b(?:{_ILL}|enfermedad|virus|infeccion|dolencia)\b", c) and not _HEALTHY.search(c)
+             and not re.search(rf"positiv|negativ|test|sensibilidad|especificidad|{_RIGHT}", c)]
+    if about and about[0] == 0:
+        return 0
+    inside = rf"\bde (?:los|las) (?:que (?:est[ae]n|{_HAS}) )?(?:\w+ )?(?:{_ILL})\b|\b(?:en|a) (?:los|las) (?:{_ILL})\b"      # «y en el 95 % de los enfermos»: es lo que hace la prueba con ellos
+    about = [i for i in about if not re.search(inside, clauses[i]) and re.search(rf"\b(?:esta|estan|{_HAS}|hay|es|son|afecta\w*|prevalencia|incidencia)\b", clauses[i])]
+    return about[0] if len(about) == 1 else None
+
+
 def medical_test(t: str) -> list[Guess]:
     marks = list(re.finditer(_PC, t))
     if len(marks) != 3 or len(re.findall(r"\d+(?:[.,]\d+)?", t)) != 3 or not re.search(r"\b(?:test|prueba|analisis|diagnostico)\b", t):
@@ -49,12 +60,14 @@ def medical_test(t: str) -> list[Guess]:
         clauses.append(t[start:m.start()] + " " + t[m.end():cut])
         start = cut
     tail = t[start:]
-    if not re.search(rf"\b(?:{_ILL}|enfermedad|virus|infeccion|dolencia)\b", clauses[0]) or _HEALTHY.search(clauses[0]) or re.search(r"positiv|negativ|test|sensibilidad|especificidad", clauses[0]):
+    k = _how_many_ill(clauses)
+    if k is None:
         return []
-    ill = _share(marks[0][1])
+    ill = _share(marks[k][1])
+    rest = [(m, c) for i, (m, c) in enumerate(zip(marks, clauses, strict=True)) if i != k]
     positive: dict[bool, Fraction] = {}
     said: bool | str | None = None
-    for m, text in zip(marks[1:], clauses[1:]):
+    for m, text in rest:
         p = _share(m[1])
         name = next((x for x in _NAMED if re.search(x[0], text)), None)
         if name:

@@ -129,6 +129,13 @@ def _formula(text: str) -> str:
     return tex(re.sub(r"\be\^\(−", "e^(-", t))
 
 
+def _curve_with_decimals(text: str) -> str:
+    """«y = 2.2 + 0.6·x», «y = 1.99·e^(0.5·x)»: una recta o una curva ajustada, que con decimales no pasa por :func:`_formula`."""
+    if not re.fullmatch(r"[a-z] = (?=.*\d\.\d)(?=.*[xy])(?:[−+·\d. ()^²]|e(?=\^)|ln (?=x)|[xy](?![a-z]))+", text):
+        return ""
+    return re.sub(r"\^\(([^()]*)\)", r"^{\1}", text).replace("−", "-").replace(".", "{,}").replace("·", r"\,").replace("²", "^{2}").replace("ln ", r"\ln ")
+
+
 def _points(text: str) -> str:
     """«(√5, 0), (−√5, 0)»: uno o varios puntos o vectores."""
     out = []
@@ -214,7 +221,7 @@ def _row(value: object, label: str = "") -> dict:
         if m[1].strip() == m[2]:
             return _row(m[2], label)
         return {"label": label, "tex": rf"{_formula(m[1])} \approx {m[2].replace('.', ',')}", "text": _comma(text)}
-    return {"label": label, "tex": _points(text) or _formula(text), "text": text if re.search(r"[A-Za-z]\.[a-z]|0x", text) else _comma(text)}
+    return {"label": label, "tex": _points(text) or _formula(text) or _curve_with_decimals(text), "text": text if re.search(r"[A-Za-z]\.[a-z]|0x", text) else _comma(text)}
 
 
 def _apart(line: str) -> list[str]:

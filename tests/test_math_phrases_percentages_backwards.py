@@ -81,3 +81,17 @@ def test_paralelas_con_pregunta():
 ])
 def test_no_se_inventa(phrase):
     assert detect(phrase) == []
+
+
+@pytest.mark.parametrize("text, said", [
+    ("¿Cuánto cuesta con un IVA del 21 % un producto que cuesta 100 € sin IVA?", "121"),
+    ("¿Cuánto cuesta con un IVA del 21 %? Un producto cuesta 100 € sin IVA.", "121"),
+    ("Un producto cuesta 100 € sin IVA. ¿Cuánto cuesta con un IVA del 21 %?", "121"),
+    ("¿Cuánto cuesta sin IVA un producto que cuesta 121 € con un IVA del 21 %?", "100"),
+    ("¿Cuánto cuesta sin IVA? Un producto cuesta 121 € con un IVA del 21 %.", "100"),
+])
+def test_the_price_says_of_itself_if_it_carries_vat(text, said):
+    from academic_core.application import math_detect, math_solver
+
+    (g, *_others) = math_detect.detect(text)
+    assert math_solver.solve(g.op, g.entry).rows[0]["text"] == said

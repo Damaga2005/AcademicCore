@@ -56,7 +56,7 @@
 | Viñeta | Referencias | Estado | Nota / límite | Pruebas (ficheros) | Indicio regla 11 |
 |---|---|---|---|---|---|
 | clasificación del circuito | `CI-CCE-32` | ENLAZADO | — | `test_circuits_ci27_teoremas.py` | — |
-| KCL/KVL | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+41) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
+| KCL/KVL | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+42) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | nodos | `CI-CCE-05` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci31_recortadores.py`<br>`test_circuits_ci6_rendimiento_op.py` | — |
 | supernodos | `CI-CCE-05` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci31_recortadores.py`<br>`test_circuits_ci6_rendimiento_op.py` | — |
 | mallas | `CI-CCE-06` | ENLAZADO_CON_LIMITE | CI-CCE-06: R, V e I: la tensión de cada fuente de corriente es una incógnita y la fuente aporta su restricción (sistema aumentado equivalente a la supermalla); con ciclos fundamentales toda I de un circuito con solución única es cuerda de una sola malla; corte o lazo solo de fuentes de corriente o I colgante → sistema singular; dependientes, op-amp y trafo siguen rechazados | `test_circuits_ci1.py`<br>`test_circuits_ci1_mallas_paralelo.py`<br>`test_circuits_ci1_supermallas.py` | — |
@@ -85,9 +85,9 @@
 
 | Viñeta | Referencias | Estado | Nota / límite | Pruebas (ficheros) | Indicio regla 11 |
 |---|---|---|---|---|---|
-| resistivo | `CI-CCE-01`<br>`CI-CCE-02` | ENLAZADO | — | `test_basic_tools.py`<br>`test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>(+44) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
+| resistivo | `CI-CCE-01`<br>`CI-CCE-02` | ENLAZADO | — | `test_basic_tools.py`<br>`test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>(+45) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | divisores | `CI-CCE-03` | ENLAZADO | — | `test_circuits_ci14_ampliaciones.py`<br>`test_circuits_ci8.py` | — |
-| potencia | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+41) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
+| potencia | `CI-CCE-01` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+42) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | energía | `c.transitorio_metricas:balance_energia` | ENLAZADO | `transitorio_metricas.energia_almacenada` existe pero ninguna prueba la nombra | `test_circuits_capacidades_2026_11_30.py`<br>`test_circuits_mit_ocw_6013_6622_motor2.py` | `test_circuits_mit_ocw_6013_6622_motor2.py` |
 | conservación | `CI-CCE-01`<br>`CI-CCE-31` | ENLAZADO | — | `test_circuits_altet.py`<br>`test_circuits_auditoria.py`<br>`test_circuits_boix_rull.py`<br>(+110) | `test_circuits_examen_cce_20240112.py`<br>`test_circuits_examenes_tc_resueltos.py`<br>(+6) |
 | superposición | `CI-CCE-08` | ENLAZADO | — | `test_circuits_ci1.py`<br>`test_circuits_ci14_trazas_contenidos.py` | — |

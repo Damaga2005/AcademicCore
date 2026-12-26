@@ -25,9 +25,9 @@ def _numbers(t: str) -> list[object]:
 
 # -- datos
 _WHAT = (("coeficiente de variacion", "coeficiente"), ("media geometrica", "media geométrica"), ("media armonica", "media armónica"), ("cuasivarianza", "cuasivarianza"), ("varianza muestral", "cuasivarianza"),
-         ("desviacion tipica muestral", "desviación típica (n − 1)"), ("cuasidesviacion", "desviación típica (n − 1)"), ("rango intercuartilico", "rango intercuartílico"), ("recorrido", "rango"), ("rango", "rango"))
+         ("desviacion tipica muestral", "desviación típica (n − 1)"), ("cuasidesviacion", "desviación típica (n − 1)"), ("desviacion media", "desviación media"), ("desviacion absoluta media", "desviación media"), ("rango intercuartilico", "rango intercuartílico"), ("recorrido", "rango"), ("rango", "rango"))
 _USUAL = (("mediana", "mediana"), ("desviacion", "desviación típica (n)"), ("varianza", "varianza (n)"), ("media", "media"), ("cuartiles", "q"))
-_ONE = r"(?:coeficiente de variacion|mediana|media(?: aritmetica| geometrica| armonica)?|moda|cuasivarianza|varianza(?: muestral)?|desviacion(?: tipica| estandar)?(?: muestral)?|cuasidesviacion(?: tipica)?|cuartiles|rango(?: intercuartilico)?|recorrido)"
+_ONE = r"(?:coeficiente de variacion|mediana|media(?: aritmetica| geometrica| armonica)?|moda|cuasivarianza|varianza(?: muestral)?|desviacion(?: tipica| estandar| media| absoluta media)?(?: muestral)?|cuasidesviacion(?: tipica)?|cuartiles|rango(?: intercuartilico)?|recorrido)"
 
 
 def _summary(g: dict) -> list[Guess]:

@@ -37,6 +37,11 @@ def vat(raw: str) -> list[Guess] | None:
     cut = t.rfind("¿")
     if m:
         asked, told = t[:m.end()], t[m.end():]
+    elif beside := re.match(r"[^.;?¿\d]{0,12}?\b(?P<w>sin|antes del?) (?:el )?iva\b", t[prices[0].end():]):       # «¿cuánto cuesta con el 21 % de IVA algo de 100 € sin IVA?»: el precio dice de sí mismo que no lo lleva
+        rest = t[:prices[0].start()] + t[prices[0].end() + beside.end():]
+        return None if re.search(_WITHOUT, rest) else on
+    elif (first := t.find("?")) > 0 and re.search(r"[a-z]", t[first:]) and cut <= 0:      # la pregunta va delante
+        asked, told = t[:first], t[first:]
     elif cut > 0:
         asked, told = t[cut:], t[:cut]
     elif q := re.search(r"\b(?:cuanto|cual es|que precio|calcula|halla)\b(?!.*\b(?:cuanto|cual es|que precio|calcula|halla)\b)", t):

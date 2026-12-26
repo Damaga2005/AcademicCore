@@ -173,14 +173,21 @@ _OTRA_COSA = _claves("energia_densitat_i_forca_condensador integrador_edo_conver
                      "incidencia_normal_dielectric_reflexio_transmissio calculadora_schrodinger_pou_i_tunel")
 
 
-def rechazar_mas_rapido_que_la_luz(valores: dict[str, Any], operacion: str) -> None:
-    """Las fórmulas clásicas dan velocidades sin tope: por encima de c el resultado no puede ser."""
+def rechazar_mas_rapido_que_la_luz(valores: dict[str, Any], operacion: str, clasicas: bool = False) -> tuple[str, ...]:
+    """Las fórmulas clásicas dan velocidades sin tope: por encima de c el resultado no puede ser.
+
+    ``clasicas``: el ejercicio pide a propósito la cuenta sin relatividad (``convenciones={"velocidades": "clasicas"}``);
+    entonces se hace y se devuelve el aviso.
+    """
     if operacion in _OTRA_COSA or operacion.startswith("niveles_moleculares"):
-        return
+        return ()
     for clave, valor in valores.items():
         electron = operacion == "banda_parabolica_dos" and clave == "velocidad_grupo_m_s"      # la del electrón en el cristal
         if not electron and (not _ES_VELOCIDAD.match(clave) or _NO_MATERIAL.search(clave)):
             continue
         for x in _numeros(valor):
             if _C * (1 + 1e-9) < abs(x) < float("inf"):      # infinito: «no hay velocidad máxima», en un peralte
+                if clasicas:
+                    return (f"Cuenta clásica, porque se ha pedido así: hay una velocidad de {x:.3g} m/s, mayor que la de la luz, y eso no puede ser. Con relatividad sale otra cosa.",)
                 raise error("DOMAIN", f"sale o se da una velocidad de {x:.3g} m/s, mayor que la de la luz: la fórmula clásica no vale ahí, hace falta relatividad.")
+    return ()

@@ -24,6 +24,8 @@ from academic_core.application.math_phrases_subspaces import subspaces
 from academic_core.application.math_phrases_chance_in_short import bayes_symbols, chance_in_short
 from academic_core.application.math_phrases_classic_problems import classic_problems
 from academic_core.application.math_phrases_comparing_groups import comparing_groups
+from academic_core.application.math_phrases_grouped_data import grouped_data
+from academic_core.application.math_phrases_two_variables import two_variables
 from academic_core.application.math_phrases_conics import conics
 from academic_core.application.math_phrases_equations_of_change import equations_of_change
 from academic_core.application.math_phrases_logic_and_graphs import logic_and_graphs
@@ -413,13 +415,17 @@ def _asked_first(found: list[Guess], low: str) -> list[Guess]:
 def detect(text: str) -> list[Guess]:
     """Las operaciones que encajan, la mejor delante; ninguna si queda alguna palabra sin entender."""
     try:
-        found = _asked_first(_any_order(text) or vat(text) or backwards(text), " ".join(plain(text).split()))
+        found = _asked_first(vat(text) or _any_order(text) or backwards(text), " ".join(plain(text).split()))
     except (ArithmeticError, ValueError):                     # «el 1/0 %», «2² oros», una llave sin cerrar: el dato no es un número, y no se adivina
         found = []
     if (not found or found[0].op != "variable_aleatoria" or "%" in text or text.count("(") > 1) and (law := named_law(text)) and (len(law) > 1 or not found or found[0].op != "variable_aleatoria" or "%" in text):
         found = law
     if groups := comparing_groups(text):
         found = groups
+    if pairs := two_variables(text):
+        found = pairs
+    elif not found:
+        found = grouped_data(text)
     if found and _PART.match(found[0].why):
         return found
     each = [(p.label, detect(p.text)) for p in parts(text)]      # cada apartado aparte: que uno no se entienda no esconde los demás

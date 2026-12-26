@@ -41,3 +41,15 @@ def test_si_no_se_sabe_de_quien_habla_no_se_propone(texto):
 ])
 def test_frases_de_probabilidad(texto, sale):
     assert _primera(texto) == sale
+
+
+@pytest.mark.parametrize("text", [
+    "Una prueba detecta la enfermedad en el 95 % de los enfermos y da positivo en el 3 % de los sanos. El 1 % está enfermo. Si da positivo, ¿cuál es la probabilidad de estar enfermo?",
+    "Un test da negativo en el 97 % de los sanos y positivo en el 95 % de los enfermos. La enfermedad afecta al 1 % de la población. ¿Cuál es la probabilidad de estar enfermo si el test da positivo?",
+    "El 1 % de la población tiene una enfermedad. El test da positivo en el 95 % de los enfermos y en el 3 % de los sanos. ¿Cuál es la probabilidad de estar enfermo si da positivo?",
+    "Un análisis detecta el virus en el 95 % de los infectados, pero da positivo en el 3 % de los no infectados. Hay un 1 % de infectados. Probabilidad de estar infectado si da positivo",
+])
+def test_the_ill_can_be_told_first_or_last(text):
+    """0,95·0,01 / (0,95·0,01 + 0,03·0,99) = 95/392, se diga en el orden que se diga. Antes el primer porcentaje era siempre el de enfermos."""
+    (g, *_others) = math_detect.detect(text)
+    assert math_solver.solve(g.op, g.entry).rows[0]["text"] == "95/392"
