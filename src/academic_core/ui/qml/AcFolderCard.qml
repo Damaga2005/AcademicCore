@@ -2,6 +2,7 @@
 // Carpeta con hasta cuatro hojas: apiladas y asomando; con el ratón encima o el foco, suben y se abren en abanico.
 // `sheets`: [{title, kind, tone, picture, colors}], la de delante la última. Con `picture` se ve el archivo; sin ella, una portada con su nombre y su tipo.
 // Los colores del frente y del fondo salen de las propias miniaturas (`colors`, tres de izquierda a derecha); sin ellas, los del tema.
+// Con `takesFiles` se le pueden soltar archivos: se abre, caen dentro y sale `filesDropped(urls)`. `confirm()` enseña el visto cuando ya están guardados.
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
@@ -11,7 +12,11 @@ AbstractButton {
     property var sheets: []
     property string note
     property bool animated: Theme.motion_slow > 0
-    readonly property bool open: over.hovered || visualFocus
+    property bool takesFiles: false
+    property bool taking: false                           // guardando lo que se ha soltado
+    signal filesDropped(var urls)
+    readonly property bool dragging: drop.containsDrag
+    readonly property bool open: dragging || fall.running || (!rest.running && (over.hovered || visualFocus))
     readonly property int count: Math.min(sheets.length, 4)
     readonly property int beat: animated ? 200 : 0
     readonly property bool plain: Theme.contrast === "high"
@@ -20,7 +25,7 @@ AbstractButton {
     readonly property var first: sheets[count - 1] ?? ({})
     readonly property var glow: plain || count === 0 ? [] : first.colors?.length === 3 ? first.colors : [paint(first), paint(first), paint(first)]
     // una portada sin miniatura: los pares de estado del tema, al revés
-    function look(it) { return ({pdf: "info", image: "success"})[it.tone ?? ""] ?? "idle" }
+    function look(it) { return ({pdf: "info", text: "info", image: "success"})[it.tone ?? ""] ?? "idle" }
     function paint(it) { return Theme[look(it) + "_ink"] }
 
     implicitWidth: 220
@@ -29,6 +34,38 @@ AbstractButton {
     Accessible.name: text + (note ? ", " + note : "")
     Keys.onReturnPressed: clicked()
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+    Timer { id: rest; interval: 1500 }                    // recién soltado se cierra, aunque el ratón siga encima
+    DropArea {
+        id: drop
+        objectName: "folderDrop"
+        anchors.fill: parent
+        enabled: root.takesFiles && !root.taking
+        onEntered: drag => drag.accepted = drag.urls.length > 0
+        onDropped: event => {
+            if (!event.urls.length) return
+            const urls = event.urls
+            event.accept(Qt.CopyAction)                   // copia: que el explorador no borre el original
+            rest.restart()
+            if (root.animated) {
+                falling.name = urls.length > 1 ? urls.length + " archivos" : decodeURIComponent(urls[0].toString().replace(/\/+$/, "").split("/").pop())
+                falling.from = Qt.point(event.x - falling.width / 2, event.y - root.head - falling.height / 2)
+                fall.restart()
+            }
+            root.filesDropped(urls)
+        }
+    }
+    property real nudge: dragging ? 6 : 0                 // la solapa se aparta al pasar por encima con un archivo
+    Behavior on nudge { Move {} }
+    property real hop: 0
+    readonly property real lift: nudge + hop
+    function confirm() { rest.restart(); if (animated) done.restart(); else still.restart() }
+    Timer { id: still; interval: 1400 }
+    SequentialAnimation {
+        id: done
+        NumberAnimation { target: root; property: "hop"; to: -4; duration: 110; easing.type: Easing.OutCubic }
+        NumberAnimation { target: root; property: "hop"; to: 0; duration: 140; easing.type: Easing.OutCubic }
+        PauseAnimation { duration: 1150 }
+    }
 
     component Move: NumberAnimation { duration: root.beat; easing.type: Easing.OutCubic }
     // contorno con un escalón: la pestaña del fondo a la izquierda, la del frente a la derecha
@@ -126,10 +163,30 @@ AbstractButton {
                 }
             }
 
+            Rectangle {                                   // lo que se ha soltado, cayendo dentro
+                id: falling
+                property string name
+                property point from
+                objectName: "folderFalling"
+                visible: fall.running
+                width: 160; height: 52; radius: 10
+                color: Theme.card
+                border.color: Theme.hairline
+                antialiasing: true
+                AcText { anchors { fill: parent; margins: 10 } text: falling.name; textFormat: Text.PlainText; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight }
+                ParallelAnimation {
+                    id: fall
+                    NumberAnimation { target: falling; property: "x"; from: falling.from.x; to: (folder.width - falling.width) / 2; duration: 320; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: falling; property: "y"; from: Math.min(falling.from.y, 10); to: 66; duration: 320; easing.type: Easing.InCubic }
+                    NumberAnimation { target: falling; property: "scale"; from: 1; to: 0.82; duration: 320 }
+                }
+            }
+
             // el frente: el color de la hoja de delante arriba, y liso donde va el texto
-            Outline { id: front; height: 114; step: 11; high: true; cut: width * 0.5; fill: Theme.card }
+            Outline { id: front; anchors.bottomMargin: -root.lift; height: 114; step: 11; high: true; cut: width * 0.5; fill: Theme.card }
             Outline {
                 visible: root.glow.length === 3
+                anchors.bottomMargin: -root.lift
                 height: front.height; step: front.step; high: true; cut: front.cut
                 gradient: LinearGradient {
                     x1: 0; y1: 0; x2: front.width; y2: 0
@@ -139,6 +196,7 @@ AbstractButton {
                 }
             }
             Outline {
+                anchors.bottomMargin: -root.lift
                 height: front.height; step: front.step; high: true; cut: front.cut
                 gradient: LinearGradient {
                     x1: 0; y1: 0; x2: 0; y2: front.height
@@ -147,27 +205,42 @@ AbstractButton {
                     GradientStop { position: root.calm; color: Theme.card }          // de aquí abajo va el texto
                     GradientStop { position: 1; color: Theme.card }
                 }
-                edge: root.visualFocus ? Theme.accent : Theme.hairline
-                edgeWidth: root.visualFocus ? 2 : 1
+                edge: root.visualFocus || root.dragging ? Theme.accent : Theme.hairline
+                edgeWidth: root.visualFocus || root.dragging ? 2 : 1
             }
             AcIcon {
                 objectName: "folderEmpty"
                 visible: root.count === 0
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: (57 + 143 - words.height - size) / 2; size: 24            // en medio del hueco liso del frente, entre el escalón y el texto
+                y: root.lift + (57 + 143 - words.height - size) / 2; size: 24            // en medio del hueco liso del frente, entre el escalón y el texto
                 // Lucide «folder-open» (ISC), resources/icons/lucide
                 path: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'
+            }
+            Rectangle {
+                objectName: "folderDone"
+                readonly property bool on: done.running || still.running
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: -36
+                width: 30; height: 30; radius: 15
+                color: Theme.success_ink
+                opacity: on ? 1 : 0
+                visible: opacity > 0
+                scale: on || !root.animated ? 1 : 0.4
+                Behavior on opacity { Move {} }
+                Behavior on scale { Move {} }
+                AcIcon { anchors.centerIn: parent; size: 16; color: Theme.success_bg; path: '<path d="M20 6 9 17l-5-5"/>' }
             }
         }
     }
 
     contentItem: Item {
+        transform: Translate { y: root.lift }
         Column {
             id: words
             anchors { left: parent.left; right: go.left; bottom: parent.bottom; leftMargin: 16; rightMargin: 8; bottomMargin: 13 }
             spacing: 2
             AcText { width: parent.width; text: root.text; textFormat: Text.PlainText; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
-            AcText { visible: text !== ""; width: parent.width; text: root.note; textFormat: Text.PlainText; font.pixelSize: 11; color: Theme.secondary; elide: Text.ElideRight }
+            AcText { visible: text !== ""; width: parent.width; text: root.dragging ? "Suelta para guardar aquí" : root.taking ? "Guardando…" : root.note; textFormat: Text.PlainText; font.pixelSize: 11; color: Theme.secondary; elide: Text.ElideRight }
         }
         Rectangle {                                       // no es otro botón: toda la carpeta abre lo mismo
             id: go

@@ -642,7 +642,7 @@ def test_each_folder_shows_its_files_and_a_damaged_one_keeps_its_name(screen, co
     broken.write_bytes(b"%PDF-1.4 roto")
     filled.take(filled.propose([pdf(tmp_path / "apunts bons.pdf", "\n".join(["Tema 1. Fourier: toda señal periódica es una suma de senos"] * 6)), broken], SID))
     shelf.refresh()
-    assert all(s["picture"] == "" for sheets in shelf.sheets.values() for s in sheets)       # primero los nombres, sin esperar
+    assert all(s["picture"] == "" for s in shelf.sheets[SID] if "bons" in s["title"] or "trencats" in s["title"])       # primero los nombres, sin esperar
     QTest.qWait(400)
     mine = shelf.sheets[SID]
     assert 2 <= len(mine) <= 4 and all(s["title"] and s["kind"] for s in mine)
@@ -651,3 +651,74 @@ def test_each_folder_shows_its_files_and_a_damaged_one_keeps_its_name(screen, co
     card = next(i for i in _all(widget, "studying") if i.property("text").startswith("Senyals"))
     assert card.property("note") == f"{sum(f.subject_id == SID for f in filled.files())} archivos"
     assert len([i for i in _items(card) if i.objectName() == "folderSheet"]) == len(mine)
+
+
+# -- soltar en una carpeta ---------------------------------------------------------------------------------
+def _own(core, subject):
+    return {f.filename: f for f in core.library.files() if f.subject_id == subject}
+
+
+def _drop(b, subject, *paths):
+    b.dropInto(subject, [QUrl.fromLocalFile(str(p)) for p in paths])
+    _wait()
+
+
+def test_a_clear_file_is_saved_at_once(shelf, core, tmp_path):
+    got = []
+    shelf.received.connect(got.append)
+    note = {c["id"]: c["note"] for c in shelf.studying}
+    f = pdf(tmp_path / "Tema 4 - Fourier.pdf", "Tema 4. Fourier")
+    _drop(shelf, CALC, f)
+    assert _own(core, CALC)[f.name].tab == L.NOTES and f.exists() and f.name not in _own(core, SID)
+    assert got == [CALC] and not shelf.importing and shelf.heard[-1] == "«Tema 4 - Fourier.pdf» guardado en Càlcul: Apuntes"
+    after = {c["id"]: c["note"] for c in shelf.studying}
+    assert int(after[CALC].split()[0]) == int(note[CALC].split()[0]) + 1 and after[SID] == note[SID]
+    assert "Fourier" in shelf.sheets[CALC][-1]["title"]              # lo último, delante
+    _drop(shelf, CALC, f)                                             # otra vez el mismo
+    assert got == [CALC] and "ya lo tenías" in shelf.heard[-1] and {c["id"]: c["note"] for c in shelf.studying} == after
+
+
+def test_a_doubtful_file_is_shown_before_saving(shelf, core, tmp_path):
+    got, before = [], len(core.library.files())
+    shelf.received.connect(got.append)
+    (tmp_path / "IMG_9.txt").write_text("x")                          # no se sabe qué es
+    (tmp_path / "SiS_final_gen2020.txt").write_text("y")              # parece de otra asignatura
+    (tmp_path / "cosa.bin").write_bytes(b"\x00\x01")                  # no se admite
+    (tmp_path / "apunts 7.txt").write_text("z")
+    _drop(shelf, CALC, *(tmp_path / n for n in ("IMG_9.txt", "SiS_final_gen2020.txt", "cosa.bin", "apunts 7.txt")))
+    assert len(core.library.files()) == before + 1 and got == [CALC] and "3 por revisar" in shelf.heard[-1]
+    assert shelf.importing and {r["name"] for r in shelf.proposals} == {"IMG_9.txt", "SiS_final_gen2020.txt", "cosa.bin"}
+    assert {r["subject"] for r in shelf.proposals if not r["error"]} == {CALC}
+
+
+def test_a_folder_a_web_address_and_a_missing_file(shelf, core, tmp_path):
+    before = len(core.library.files())
+    shelf.dropInto(CALC, [QUrl("https://example.com/a.pdf")])
+    assert "ningún archivo" in shelf.heard[-1] and not shelf.busy
+    (tmp_path / "todo").mkdir()
+    for n in range(3):
+        (tmp_path / "todo" / f"apunts {n}.txt").write_text(f"t{n}")
+    shelf.dropInto(CALC, [QUrl.fromLocalFile(str(tmp_path / "todo"))])
+    assert shelf.dropTarget == CALC and shelf.busy
+    shelf.dropInto(SID, [QUrl.fromLocalFile(str(tmp_path / "todo"))])
+    assert shelf.heard[-1].startswith("Espera")
+    _wait()
+    assert len(core.library.files()) == before + 3 and "3 archivos guardados en Càlcul" in shelf.heard[-1]
+    _drop(shelf, CALC, tmp_path / "no esta.pdf")
+    assert shelf.importing and shelf.proposals[0]["error"] == "no se pudo leer"
+
+
+def test_dropping_on_the_screen(screen, core, filled, tmp_path):  # noqa: F811
+    from test_qml_folder_card import QDragEnterEvent, QDropEvent, _drag
+    widget, _nav = screen("learn/library")
+    card = next(i for i in _all(widget, "studying") if i.property("text") == "Càlcul")
+    n = len(_own(core, CALC))
+    url = QUrl.fromLocalFile(str(pdf(tmp_path / "Tema 4 - Fourier.pdf", "x"))).toString()
+    at = card.mapToScene(QPointF(110, 120)).toPoint()
+    _drag(widget, QDragEnterEvent, at, [url])
+    _drag(widget, QDropEvent, at, [url])
+    _wait()
+    QTest.qWait(250)
+    assert len(_own(core, CALC)) == n + 1
+    assert next(i for i in _all(widget, "studying") if i.property("text") == "Càlcul") == card      # la misma, no una nueva
+    assert card.property("note") == f"{n + 1} archivos" and next(i for i in _items(card) if i.objectName() == "folderDone").isVisible()

@@ -47,7 +47,7 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-2 | `home` | Continuar donde se dejó, mes, próximas entregas, errores de hoy | Leer el calendario de la escuela |
 | UI-3 | `calendar` | Semana y mes, días A/B, festivos, clases, importar `.ics` | Anular o mover una sola clase; leer el PDF de la escuela |
 | UI-4 | `learn/subjects`, `learn/subject/…` | Lista y ficha: actividades, notas, planificación, guía | Horas de estudio; fórmulas de nota con máximo o mínimo |
-| UI-5 | `learn/library`, `library/…` | Una carpeta animada por asignatura (`AcFolderCard`), exámenes y apuntes, apartados, simulacro, «Preparar examen» | Anotar sobre el PDF; llevar los datos de un apartado al laboratorio |
+| UI-5 | `learn/library`, `library/…` | Una carpeta animada por asignatura (`AcFolderCard`), donde se sueltan archivos para guardarlos, exámenes y apuntes, apartados, simulacro, «Preparar examen» | Anotar sobre el PDF; llevar los datos de un apartado al laboratorio |
 | UI-6 | `practice/…`, `learn/mastery` | Ejercicios, exámenes con reloj, plan del día, dominio | Ejercicios de más materias |
 | UI-14 | `projects`, `projects/…` | Resumen, tareas, checklist, archivos, circuitos | «Guardar en el proyecto» desde los laboratorios |
 | UI-15 | `reports` | Informe de práctica con diseños, vista previa y PDF; paso a paso; netlist | Probar el lector de enunciados con enunciados reales |

@@ -10,9 +10,10 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPoint, QPointF, Qt, qInstallMessageHandler  # noqa: E402
-from PySide6.QtGui import QImage, QPainter, QPdfWriter  # noqa: E402
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QMimeData, QPoint, QPointF, Qt, QUrl, qInstallMessageHandler  # noqa: E402
+from PySide6.QtGui import QColor, QDragEnterEvent, QDragLeaveEvent, QDropEvent, QImage, QPainter, QPdfWriter  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
 from test_theme_contrast import ratio  # noqa: E402
 
 from academic_core.ui import qml_base, theme  # noqa: E402
@@ -132,6 +133,11 @@ def test_a_real_page_a_blank_one_and_a_damaged_one(qapp):
         assert cover(raw, name).image.isNull(), name                    # y entonces se pinta una portada con su nombre
 
 
+def test_the_paper_does_not_wash_the_colour_out(qapp):
+    blue = QColor(cover(P.sample_pdf("Tema", ["uno"], "#2B4C9B"), "a.pdf").colors[1])
+    assert blue.blue() - blue.red() > 70 and blue.lightness() < 140
+
+
 def test_a_page_of_plain_text_gives_no_colour(qapp):
     def text(p):
         for n in range(12):
@@ -163,3 +169,55 @@ def test_a_long_name_takes_two_lines_and_the_colour_ends_above_it(preview):
     assert words.property("lineCount") == 2 and words.property("truncated")
     top = words.mapToItem(cards[2], QPointF(0, 0)).y() - cards[2].property("head") - 46        # desde el borde del frente
     assert cards[2].property("calm") * 114 <= top and cards[2].property("calm") < before
+
+
+def _drag(widget, kind, at, urls):
+    """Lo que manda el sistema al arrastrar desde el explorador de archivos."""
+    mime = QMimeData()
+    if urls is None:
+        mime.setText("solo texto")
+    else:
+        mime.setUrls([QUrl(u) for u in urls])
+    where = at if kind is not QDropEvent else QPointF(at)
+    event = kind(where, Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    QApplication.sendEvent(widget, event)
+    return event
+
+
+def _label(card, text):
+    return any(i.property("text") == text and i.isVisible() for i in _walk(card))
+
+
+@pytest.mark.parametrize("animated", [True, False])
+def test_files_dropped_on_a_folder(preview, animated):
+    widget, cards = preview()
+    qml_base.apply_theme("light", animated=animated)
+    card, heard = cards[2], []
+    card.filesDropped.connect(lambda urls: heard.append([QUrl(u).fileName() for u in (urls.toVariant() if hasattr(urls, "toVariant") else urls)]))
+    at = card.mapToScene(QPointF(110, 120)).toPoint()
+    _drag(widget, QDragEnterEvent, at, ["file:///x/Tema%204.pdf"])
+    assert not card.property("dragging")                            # sin `takesFiles` no se deja
+    card.setProperty("takesFiles", True)
+    for nothing in (None, []):                                       # un texto, o una lista vacía
+        _drag(widget, QDragEnterEvent, at, nothing)
+        assert not card.property("dragging")
+        QApplication.sendEvent(widget, QDragLeaveEvent())
+    _drag(widget, QDragEnterEvent, at, ["file:///x/Tema%204.pdf"])
+    QTest.qWait(300)
+    assert card.property("dragging") and _turns(card) == OPEN and _label(card, "Suelta para guardar aquí")
+    QApplication.sendEvent(widget, QDragLeaveEvent())
+    QTest.qWait(300)
+    assert not card.property("open") and heard == []
+    _drag(widget, QDragEnterEvent, at, ["file:///x/Tema%204.pdf"])
+    dropped = _drag(widget, QDropEvent, at, ["file:///x/Tema%204.pdf"])
+    assert heard == [["Tema 4.pdf"]] and dropped.dropAction() == Qt.DropAction.CopyAction
+    falling, done = (next(i for i in _walk(card) if i.objectName() == n) for n in ("folderFalling", "folderDone"))
+    assert falling.isVisible() is animated and (not animated or _label(card, "Tema 4.pdf"))
+    QTest.qWait(700)
+    assert not card.property("open") and not falling.isVisible() and not done.isVisible()
+    card.metaObject().invokeMethod(card, "confirm")
+    QTest.qWait(300)
+    assert done.isVisible() and card.property("hop") == 0
+    QTest.qWait(1700)
+    assert not done.isVisible()
+    qml_base.apply_theme("light")

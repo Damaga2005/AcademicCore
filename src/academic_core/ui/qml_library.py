@@ -89,6 +89,8 @@ COVER_LIMIT = 20_000_000  # bytes: de un archivo mayor no se saca miniatura
 class LibraryBridge(DataBridge):
     changed = Signal()
     sheetsChanged = Signal()
+    targetChanged = Signal()
+    received = Signal(str)  # la asignatura en la que ha entrado lo soltado
     importChanged = Signal()
     stepChanged = Signal()
     _told = Signal(int, int)  # desde el otro hilo
@@ -112,6 +114,7 @@ class LibraryBridge(DataBridge):
         self._query, self._hits = "", []
         self._proposals: list[LB.Proposal] | None = None
         self._into: tuple[int, str] | None = None  # (tema, categoría) de «+ Añadir»
+        self._target, self._doubt, self._asked = "", [], 0  # lo soltado en una carpeta: en cuál, lo que hay que mirar, cuántos eran
         self._left = 0  # los que se quedaron sin importar
         self._at = (0, 0)  # por qué archivo va, y cuántos son
         self._halt = self._unwanted = False
@@ -195,13 +198,13 @@ class LibraryBridge(DataBridge):
         return count(n, "archivo") if n else "Sin archivos"
 
     def _fill_folders(self) -> None:
-        """Hasta cuatro archivos por carpeta: los favoritos, luego los apuntes, luego lo demás. El primero va delante."""
+        """Hasta cuatro archivos por carpeta: los favoritos, luego los apuntes, luego lo demás; lo último, antes. El primero va delante."""
         self._sheets, self._later = {}, []
         for row in self._rows:
             if row.state != "cursando":
                 continue
-            files = sorted((f for f in self._files if f.subject_id == row.id), key=lambda f: (not f.meta.favourite, f.tab != L.NOTES))[:4][::-1]
-            self._sheets[row.id] = [self.covers.plain(f.label, f.filename) for f in files]
+            files = sorted((f for f in reversed(self._files) if f.subject_id == row.id), key=lambda f: (not f.meta.favourite, f.tab != L.NOTES))[:4][::-1]
+            self._sheets[row.id] = [self.covers.ready(f.resource_id, f.label, f.filename) for f in files]
             self._later += [(row.id, n, f) for n, f in enumerate(files) if f.size <= COVER_LIMIT]
         self.sheetsChanged.emit()
         if self._later:
@@ -213,11 +216,10 @@ class LibraryBridge(DataBridge):
             return
         subject_id, n, f = self._later.pop(0)
         try:
-            key = f"{f.resource_id}/{self.core.records.get(f.resource_id).current_version}"
-            made = self.covers.sheet(key, f.label, f.filename, lambda: self.service.content(f.resource_id))
+            made = self.covers.sheet(f.resource_id, self.core.records.get(f.resource_id).current_version, f.label, f.filename, lambda: self.service.content(f.resource_id))
         except Exception:  # noqa: BLE001 - archivo ausente o dañado: se queda la portada con su nombre
             return
-        if made["picture"]:
+        if made != self._sheets[subject_id][n]:
             self._sheets[subject_id] = [made if k == n else s for k, s in enumerate(self._sheets[subject_id])]
             self.sheetsChanged.emit()
 
@@ -483,15 +485,73 @@ class LibraryBridge(DataBridge):
 
     @Slot("QVariantList")
     def dropFiles(self, urls: list) -> None:
-        paths = [Path(QUrl(u).toLocalFile()) for u in urls if QUrl(u).isLocalFile()]
+        paths = self._dropped_paths(urls)
+        if paths is not None:
+            self.propose(paths)
+
+    def _dropped_paths(self, urls: list) -> list[Path] | None:
         out: list[Path] = []
         try:
-            for p in paths:
+            for p in (Path(QUrl(u).toLocalFile()) for u in urls if QUrl(u).isLocalFile()):
                 out += self.service.files_in(p) if p.is_dir() else [p]
         except FormError as exc:
             self.said.emit(str(exc))
+            return None
+        return out
+
+    @Property(str, notify=targetChanged)
+    def dropTarget(self) -> str:
+        return self._target
+
+    @Slot(str, "QVariantList")
+    def dropInto(self, subject_id: str, urls: list) -> None:
+        """Soltado en la carpeta de una asignatura: lo que se reconoce sin dudas se guarda; lo demás se abre para revisarlo."""
+        paths = self._dropped_paths(urls)
+        if paths is None:
             return
-        self.propose(out)
+        if self.busy or not paths:
+            self.said.emit("Espera a que termine lo que está leyendo" if self.busy else "Ahí no hay ningún archivo de este ordenador")
+            return
+        self._target, self._doubt, self._asked = subject_id, [], len(paths)
+        self.targetChanged.emit()
+        self._begin(self._drop_read, self.service.propose, paths, subject_id)
+
+    def _drop_read(self, found: list[LB.Proposal]) -> None:
+        clear = []
+        for p, state in zip(found, self.service.status(found)):
+            sure = state == LB.DUPLICATE or (state != LB.PENDING and p.guess.level == L.SURE)
+            (clear if sure else self._doubt).append(p)
+        self._asked -= len(found)                          # los que no ha llegado a leer
+        if clear:
+            self._begin(lambda r: self._drop_saved(r, clear), self.service.take, clear)
+        else:
+            self._drop_saved(LB.Imported(), clear)
+
+    def _drop_saved(self, r: LB.Imported, clear: list[LB.Proposal]) -> None:
+        target, doubt = self._target, [*self._doubt, *r.rest]
+        self.refresh()
+        self.nav.changed.emit()
+        row = self._row(target)
+        where = f" en {row.name}" if row else ""
+        if r.added == 1 == len(clear):
+            first = f"«{clear[0].name}» guardado{where}: {CATEGORY_NAMES.get(clear[0].guess.category, 'Otros')}"
+        else:
+            first = count(r.added, "archivo guardado", "archivos guardados") + where if r.added else ""
+        parts = [first, count(r.duplicates, "ya lo tenías", "ya los tenías") if r.duplicates else "",
+                 count(len(doubt), "por revisar", "por revisar") if doubt else "",
+                 count(self._asked, "sin leer", "sin leer") if self._asked else "", *r.failed]
+        self.said.emit(" · ".join(p for p in parts if p))
+        if r.added:
+            self.received.emit(target)
+        if doubt:
+            self._proposals = [*(self._proposals or ()), *doubt]
+            self.importChanged.emit()
+
+    @Slot(object)
+    def _failed(self, exc) -> None:
+        super()._failed(exc)
+        if self.nav.current == "learn/library" and not self.importing:      # ahí no hay dónde leer el error
+            self.said.emit(self.errorMessage)
 
     def propose(self, paths: list[Path]) -> None:
         """Lee los archivos en otro hilo: con muchos PDF tarda."""

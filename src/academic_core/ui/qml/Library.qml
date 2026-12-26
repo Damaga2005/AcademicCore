@@ -75,20 +75,26 @@ PageFlick {
             AcText { width: parent.width; text: shelf.errorMessage !== "" ? shelf.errorMessage : "La Biblioteca guarda los archivos por asignatura. Añade antes una en Asignaturas."; color: Theme.secondary; wrapMode: Text.WordWrap }
             AcButton { text: "Ir a Asignaturas"; onClicked: nav.go("learn/subjects") }
         }
-        Part { visible: shelf.studying.length > 0; text: "Cursando"; note: shelf.studying.length + (shelf.studying.length === 1 ? " asignatura" : " asignaturas") }
+        Part { visible: shelf.studying.length > 0; text: "Cursando"; note: shelf.studying.length + (shelf.studying.length === 1 ? " asignatura" : " asignaturas") + ". Suelta archivos en una carpeta para guardarlos." }
         Flow {
             width: parent.width
             spacing: 28; leftPadding: 14; rightPadding: 14            // lo que sobresale el abanico
             Repeater {
-                model: shelf.studying
+                model: shelf.studying.length              // por posición: al guardar no se rehacen, y se ve el visto
                 AcFolderCard {
-                    required property var modelData
+                    id: mine
+                    required property int index
+                    readonly property var modelData: shelf.studying[index] ?? ({id: "", name: "", note: ""})
                     objectName: "studying"
                     z: open ? 1 : 0
                     text: modelData.name
                     note: modelData.note
                     sheets: shelf.sheets[modelData.id] ?? []
+                    takesFiles: !shelf.busy
+                    taking: shelf.busy && shelf.dropTarget === modelData.id
+                    onFilesDropped: urls => shelf.dropInto(modelData.id, urls)
                     onClicked: nav.go("library:" + modelData.id)
+                    Connections { target: shelf; function onReceived(id) { if (id === mine.modelData.id) mine.confirm() } }
                 }
             }
         }

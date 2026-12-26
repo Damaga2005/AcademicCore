@@ -52,6 +52,24 @@ def _blank(image: QImage) -> bool:
     return sum(abs(g - usual) > 12 for g in greys) < 0.02 * len(greys)
 
 
+def _colours(image: QImage) -> list[str]:
+    """El color de cada tercio, sin que lo aclare el papel: cada punto cuenta según lo vivo que es. Una hoja de texto no da ninguno: lo pone el tema."""
+    small = image.scaled(48, 36, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    sums = [[0.0] * 4 for _ in range(3)]
+    for x in range(48):
+        for y in range(36):
+            c = QColor(small.pixel(x, y))
+            rgb = (c.red(), c.green(), c.blue())
+            weight = max(0, max(rgb) - min(rgb) - 20) ** 2
+            for k, v in enumerate((*rgb, 1)):
+                sums[x // 16][k] += weight * v
+    total = [sum(s[k] for s in sums) for k in range(4)]
+    if total[3] < 0.02 * 48 * 36 * 60 ** 2:                 # menos de un 2 % de la hoja con color claro de ver
+        return []
+    parts = [s if s[3] > 0.05 * total[3] else total for s in sums]
+    return [QColor(*(round(s[k] / s[3]) for k in range(3))).name() for s in parts]
+
+
 def cover(raw: bytes, name: str) -> Cover:
     full = _top(raw, name)
     if full.isNull():
@@ -60,7 +78,6 @@ def cover(raw: bytes, name: str) -> Cover:
     seen = wide.copy((wide.width() - SIZE.width()) // 2, 0, SIZE.width(), SIZE.height())          # de una página, lo de arriba
     if _blank(seen):
         return Cover()
-    strips = seen.scaled(3, 1, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
     out = QImage(SIZE, QImage.Format.Format_ARGB32_Premultiplied)
     out.fill(Qt.GlobalColor.transparent)
     painter = QPainter(out)
@@ -70,9 +87,7 @@ def cover(raw: bytes, name: str) -> Cover:
     painter.setClipPath(shape)
     painter.drawImage(0, 0, seen)
     painter.end()
-    colours = [QColor(strips.pixel(x, 0)) for x in range(3)]
-    grey = all(max(c.red(), c.green(), c.blue()) - min(c.red(), c.green(), c.blue()) < 24 for c in colours)
-    return Cover(out, [] if grey else [c.name() for c in colours])          # una hoja de texto no da color: lo pone el tema
+    return Cover(out, _colours(seen))
 
 
 def tone(name: str) -> str:
@@ -87,6 +102,7 @@ class Covers(QQuickImageProvider):
     def __init__(self) -> None:
         super().__init__(QQuickImageProvider.ImageType.Image)
         self.made: dict[str, Cover] = {}
+        self.last: dict[str, str] = {}          # de cada archivo, la última versión vista
 
     @staticmethod
     def plain(title: str, name: str) -> dict:
@@ -94,11 +110,19 @@ class Covers(QQuickImageProvider):
         ending = name.rsplit(".", 1)[-1].upper() if "." in name else "Archivo"
         return {"title": title, "kind": ending, "tone": tone(name), "picture": "", "colors": []}
 
-    def sheet(self, key: str, title: str, name: str, read: Callable[[], bytes]) -> dict:
+    def ready(self, file_id: str, title: str, name: str) -> dict:
+        """Lo que ya se tenga hecho, sin leer nada."""
+        return self._dress(self.last.get(file_id, ""), title, name)
+
+    def sheet(self, file_id: str, version: str, title: str, name: str, read: Callable[[], bytes]) -> dict:
         """La misma hoja con su miniatura, si se puede sacar. Solo se lee el archivo la primera vez."""
+        key = self.last[file_id] = f"{file_id}/{version}"
         if key not in self.made:
             self.made[key] = cover(read(), name) if name.lower().endswith((".pdf", *IMAGES)) else Cover()
-        c = self.made[key]
+        return self._dress(key, title, name)
+
+    def _dress(self, key: str, title: str, name: str) -> dict:
+        c = self.made.get(key) or Cover()
         return self.plain(title, name) | {"picture": "" if c.image.isNull() else f"image://covers/{key}", "colors": c.colors}
 
     def requestImage(self, key: str, size: QSize, _wanted: QSize) -> QImage:  # noqa: N802 - Qt override
